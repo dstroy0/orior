@@ -166,7 +166,8 @@ EMBED_INLINE void dbus_u32(const PosixPickerCtx *args)
     const unsigned char bytes[4] = {(unsigned char)(args->value & 0xffu), (unsigned char)((args->value >> 8u) & 0xffu),
                                     (unsigned char)((args->value >> 16u) & 0xffu), (unsigned char)(args->value >> 24u)};
     EMBED_CALL(dbus_align, PosixPickerCtx, .message = args->message, .alignment = 4ULL);
-    EMBED_CALL(dbus_append, PosixPickerCtx, .message = args->message, .bytes_bytess = bytes, .size = sizeof(bytes));
+    EMBED_CALL(dbus_append, PosixPickerCtx, .message = args->message, .bytes_bytess = bytes,
+               .size = EMBED_SIZEOF(bytes));
 }
 
 // a 32-bit number written back at `at`, as the length of an array goes back after the call writes its items
@@ -228,7 +229,7 @@ EMBED_INLINE void dbus_call_begin(const PosixPickerCtx *args)
     unsigned long long *body_length_at = args->body_length_at;
     *message = (DbusWritten){args->bytes, 0ULL, args->capacity, 1};
     static const unsigned char s_head[4] = {'l', DBUS_CALL, 0u, 1u};
-    EMBED_CALL(dbus_append, PosixPickerCtx, .message = message, .bytes_bytess = s_head, .size = sizeof(s_head));
+    EMBED_CALL(dbus_append, PosixPickerCtx, .message = message, .bytes_bytess = s_head, .size = EMBED_SIZEOF(s_head));
     *body_length_at = message->at;
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = message, .value = 0u);
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = message, .value = args->serial);
@@ -441,7 +442,8 @@ static int dbus_message_read(const PosixPickerCtx *args)
         if (((code == DBUS_PATH) || (code == DBUS_MEMBER)) && ((type[0] == 'o') || (type[0] == 's')))
         {
             char *const into = (code == DBUS_PATH) ? message->path : message->member;
-            const embed_word into_capacity = (code == DBUS_PATH) ? sizeof(message->path) : sizeof(message->member);
+            const embed_word into_capacity =
+                (code == DBUS_PATH) ? EMBED_SIZEOF(message->path) : EMBED_SIZEOF(message->member);
             VerbaLinea copied = {into, into_capacity, 0ULL};
             mmgr_line_put_n(&copied, (const char *)args->bytes + string_at + 4ULL,
                             EMBED_CALL(dbus_u32_get, PosixPickerCtx, .bytes_read = args->bytes, .at = string_at));
@@ -507,29 +509,29 @@ static int dbus_connect(void)
     char address[512];
     char path[256];
     int abstract = 0;
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "DBUS_SESSION_BUS_ADDRESS",
-                   .value_out = address, .capacity = sizeof(address)))
+                   .value_out = address, .capacity = EMBED_SIZEOF(address)))
     {
-        const char *const at_path =
-            cellul.find(&(CatenaFinitaCfg){.src = address, .cap = sizeof(address), .other = "path=", .other_cap = 8u});
+        const char *const at_path = cellul.find(
+            &(CatenaFinitaCfg){.src = address, .cap = EMBED_SIZEOF(address), .other = "path=", .other_cap = 8u});
         const char *const at_abstract = cellul.find(
-            &(CatenaFinitaCfg){.src = address, .cap = sizeof(address), .other = "abstract=", .other_cap = 16u});
+            &(CatenaFinitaCfg){.src = address, .cap = EMBED_SIZEOF(address), .other = "abstract=", .other_cap = 16u});
         const char *from;
-        if (at_path != NULL)
+        if (at_path != EMBED_NULL)
         {
             from = at_path + 5;
         }
-        else if (at_abstract != NULL)
+        else if (at_abstract != EMBED_NULL)
         {
             from = at_abstract + 9;
         }
         else
         {
-            from = NULL;
+            from = EMBED_NULL;
         }
-        abstract = (at_path == NULL) && (at_abstract != NULL);
-        if (from != NULL)
+        abstract = (at_path == EMBED_NULL) && (at_abstract != EMBED_NULL);
+        if (from != EMBED_NULL)
         {
             mmgr_line_put_n(&named, from,
                             (embed_word)EMBED_CALL(
@@ -540,25 +542,26 @@ static int dbus_connect(void)
     if (named.at == 0ULL)
     {
         char folder[256];
-        mmgr_line_put(&named, EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                                         .name = "XDG_RUNTIME_DIR", .value_out = folder, .capacity = sizeof(folder))
-                                  ? folder
-                                  : "");
+        mmgr_line_put(&named,
+                      EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
+                                 .name = "XDG_RUNTIME_DIR", .value_out = folder, .capacity = EMBED_SIZEOF(folder))
+                          ? folder
+                          : "");
         mmgr_line_put(&named, "/bus");
     }
     const unsigned long long length = mmgr_line_finish(&named);
     KernelAddressLocal socket_address;
-    memor.set(&(MemoriaCfg){.dst = &socket_address, .val = 0, .bytes = sizeof(socket_address)});
+    memor.set(&(MemoriaCfg){.dst = &socket_address, .val = 0, .bytes = EMBED_SIZEOF(socket_address)});
     socket_address.sun_family = KERNEL_AF_UNIX;
     const unsigned long long offset = abstract ? 1ULL : 0ULL;
-    if ((length == 0ULL) || (length + offset >= sizeof(socket_address.sun_path)))
+    if ((length == 0ULL) || (length + offset >= EMBED_SIZEOF(socket_address.sun_path)))
     {
         return -1;
     }
     memor.cpy(&(MemoriaCfg){.dst = socket_address.sun_path + offset, .src = path, .bytes = length});
     const int bus = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
     // an address's length is far below what a kernel_socklen counts
-    const kernel_socklen size = (kernel_socklen)(offsetof(KernelAddressLocal, sun_path) + offset + length);
+    const kernel_socklen size = (kernel_socklen)(EMBED_OFFSETOF(KernelAddressLocal, sun_path) + offset + length);
     if ((bus < 0) || (kernel_connect(bus, (const struct sockaddr *)&socket_address, size) != 0))
     {
         if (bus >= 0)
@@ -570,11 +573,11 @@ static int dbus_connect(void)
     (void)kernel_fcntl(bus, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
     // the reader's id, its decimal digits each written as two hexadecimal ones, as EXTERNAL authentication names it
     char id[24];
-    VerbaLinea id_line = {id, sizeof(id), 0ULL};
+    VerbaLinea id_line = {id, EMBED_SIZEOF(id), 0ULL};
     mmgr_line_decimal(&id_line, kernel_getuid(), 1u);
     (void)mmgr_line_finish(&id_line);
     char line[128];
-    VerbaLinea auth = {line, sizeof(line), 0ULL};
+    VerbaLinea auth = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_ch(&auth, '\0');
     mmgr_line_put(&auth, "AUTH EXTERNAL ");
     for (const char *digit = id; *digit != '\0'; digit += 1)
@@ -587,7 +590,7 @@ static int dbus_connect(void)
     unsigned long long got = 0ULL;
     int authorized = mmgr_line_ok(&auth) &&
                      EMBED_CALL(dbus_send, PosixPickerCtx, .socket = bus, .bytes_bytess = line, .size = auth.at);
-    while (authorized && (got + 1ULL < sizeof(answer)) && ((got < 2ULL) || (answer[got - 1ULL] != '\n')))
+    while (authorized && (got + 1ULL < EMBED_SIZEOF(answer)) && ((got < 2ULL) || (answer[got - 1ULL] != '\n')))
     {
         authorized =
             EMBED_CALL(dbus_receive, PosixPickerCtx, .socket = bus, .bytes_bytess_other = answer + got, .size = 1ULL);
@@ -613,7 +616,7 @@ EMBED_INLINE int dbus_uri_path(const PosixPickerCtx *args)
     }
     const char *at = cellul.chr(&(CatenaFinitaCfg){.src = args->uri + 7, .cap = PATH_MAX_LEN, .byte = '/'});
     VerbaLinea decoded = {args->path, args->capacity_bytes, 0ULL};
-    if (at != NULL)
+    if (at != EMBED_NULL)
     {
         EMBED_CALL(text_size_set.append_unescaped, TextSizeSetCfg, .out = &decoded, .text = at,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}));
@@ -640,13 +643,13 @@ EMBED_INLINE int dbus_response_read(const PosixPickerCtx *args)
         char key[64];
         if (!EMBED_CALL(dbus_body_string, PosixPickerCtx,
                         .message_dbus_message_pointer_other = args->message_dbus_message_pointer_other,
-                        .at_pointer = &at, .text_out = key, .capacity_bytes = sizeof(key)) ||
+                        .at_pointer = &at, .text_out = key, .capacity_bytes = EMBED_SIZEOF(key)) ||
             (at >= args->message_dbus_message_pointer_other->body_size))
         {
             return 0;
         }
         const char *type = (const char *)args->message_dbus_message_pointer_other->body + at + 1ULL;
-        const int uris = cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "uris", .cap = sizeof(key)}) &&
+        const int uris = cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "uris", .cap = EMBED_SIZEOF(key)}) &&
                          (type[0] == 'a') && (type[1] == 's');
         at += 1ULL + args->message_dbus_message_pointer_other->body[at] + 1ULL;
         if (uris)
@@ -658,7 +661,7 @@ EMBED_INLINE int dbus_response_read(const PosixPickerCtx *args)
                                .at = (at + 3ULL) & ~3ULL) > 0u) &&
                    EMBED_CALL(dbus_body_string, PosixPickerCtx,
                               .message_dbus_message_pointer_other = args->message_dbus_message_pointer_other,
-                              .at_pointer = &first, .text_out = uri, .capacity_bytes = sizeof(uri)) &&
+                              .at_pointer = &first, .text_out = uri, .capacity_bytes = EMBED_SIZEOF(uri)) &&
                    EMBED_CALL(dbus_uri_path, PosixPickerCtx, .uri = uri, .path = args->path,
                               .capacity_bytes = args->capacity_bytes);
         }
@@ -682,29 +685,31 @@ int platform_file_pick(const PathCapacityCtx *args)
     unsigned long long body_at = 0ULL;
     int chosen = bus >= 0;
     // the connection named to the bus
-    EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message, .capacity = sizeof(s_message),
-               .serial = 1u, .destination = "org.freedesktop.DBus", .object = "/org/freedesktop/DBus",
-               .interface = "org.freedesktop.DBus", .member = "Hello", .signature = "", .body_length_at = &body_at);
+    EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message,
+               .capacity = EMBED_SIZEOF(s_message), .serial = 1u, .destination = "org.freedesktop.DBus",
+               .object = "/org/freedesktop/DBus", .interface = "org.freedesktop.DBus", .member = "Hello",
+               .signature = "", .body_length_at = &body_at);
     EMBED_CALL(dbus_call_end, PosixPickerCtx, .message = &message, .body_length_at_value = body_at, .head = message.at);
     chosen = chosen && message.fits &&
              EMBED_CALL(dbus_send, PosixPickerCtx, .socket = bus, .bytes_bytess = s_message, .size = message.at) &&
-             EMBED_CALL(dbus_reply, PosixPickerCtx, .socket = bus, .bytes = s_message, .capacity = sizeof(s_message),
-                        .serial = 1u, .message_dbus_message_pointer = &read);
+             EMBED_CALL(dbus_reply, PosixPickerCtx, .socket = bus, .bytes = s_message,
+                        .capacity = EMBED_SIZEOF(s_message), .serial = 1u, .message_dbus_message_pointer = &read);
     // the portal's answers heard, every request's Response signal
-    EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message, .capacity = sizeof(s_message),
-               .serial = 2u, .destination = "org.freedesktop.DBus", .object = "/org/freedesktop/DBus",
-               .interface = "org.freedesktop.DBus", .member = "AddMatch", .signature = "s", .body_length_at = &body_at);
+    EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message,
+               .capacity = EMBED_SIZEOF(s_message), .serial = 2u, .destination = "org.freedesktop.DBus",
+               .object = "/org/freedesktop/DBus", .interface = "org.freedesktop.DBus", .member = "AddMatch",
+               .signature = "s", .body_length_at = &body_at);
     unsigned long long head = message.at;
     EMBED_CALL(dbus_string, PosixPickerCtx, .message = &message,
                .text = "type='signal',interface='org.freedesktop.portal.Request',member='Response'");
     EMBED_CALL(dbus_call_end, PosixPickerCtx, .message = &message, .body_length_at_value = body_at, .head = head);
     chosen = chosen && message.fits &&
              EMBED_CALL(dbus_send, PosixPickerCtx, .socket = bus, .bytes_bytess = s_message, .size = message.at) &&
-             EMBED_CALL(dbus_reply, PosixPickerCtx, .socket = bus, .bytes = s_message, .capacity = sizeof(s_message),
-                        .serial = 2u, .message_dbus_message_pointer = &read);
+             EMBED_CALL(dbus_reply, PosixPickerCtx, .socket = bus, .bytes = s_message,
+                        .capacity = EMBED_SIZEOF(s_message), .serial = 2u, .message_dbus_message_pointer = &read);
     // the chooser asked for: a file to open, a folder, or a file to save
-    EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message, .capacity = sizeof(s_message),
-               .serial = 3u, .destination = "org.freedesktop.portal.Desktop",
+    EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message,
+               .capacity = EMBED_SIZEOF(s_message), .serial = 3u, .destination = "org.freedesktop.portal.Desktop",
                .object = "/org/freedesktop/portal/desktop", .interface = "org.freedesktop.portal.FileChooser",
                .member = (args->type == PICK_SAVE) ? "SaveFile" : "OpenFile", .signature = "ssa{sv}",
                .body_length_at = &body_at);
@@ -735,18 +740,19 @@ int platform_file_pick(const PathCapacityCtx *args)
     unsigned long long handle_at = 0ULL;
     chosen = chosen && message.fits &&
              EMBED_CALL(dbus_send, PosixPickerCtx, .socket = bus, .bytes_bytess = s_message, .size = message.at) &&
-             EMBED_CALL(dbus_reply, PosixPickerCtx, .socket = bus, .bytes = s_message, .capacity = sizeof(s_message),
-                        .serial = 3u, .message_dbus_message_pointer = &read) &&
+             EMBED_CALL(dbus_reply, PosixPickerCtx, .socket = bus, .bytes = s_message,
+                        .capacity = EMBED_SIZEOF(s_message), .serial = 3u, .message_dbus_message_pointer = &read) &&
              EMBED_CALL(dbus_body_string, PosixPickerCtx, .message_dbus_message_pointer_other = &read,
-                        .at_pointer = &handle_at, .text_out = handle, .capacity_bytes = sizeof(handle));
+                        .at_pointer = &handle_at, .text_out = handle, .capacity_bytes = EMBED_SIZEOF(handle));
     // the reader's answer waited for: the Response signal of the request the portal named
     while (chosen)
     {
         chosen = EMBED_CALL(dbus_message_read, PosixPickerCtx, .socket = bus, .bytes = s_message,
-                            .capacity = sizeof(s_message), .message_dbus_message_pointer = &read);
-        const int answered = chosen && (read.type == DBUS_SIGNAL) &&
-                             cellul.eq(&(CatenaFinitaCfg){.src = read.member, .other = "Response", .cap = 64u}) &&
-                             cellul.eq(&(CatenaFinitaCfg){.src = read.path, .other = handle, .cap = sizeof(handle)});
+                            .capacity = EMBED_SIZEOF(s_message), .message_dbus_message_pointer = &read);
+        const int answered =
+            chosen && (read.type == DBUS_SIGNAL) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = read.member, .other = "Response", .cap = 64u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = read.path, .other = handle, .cap = EMBED_SIZEOF(handle)});
         if (answered)
         {
             chosen = EMBED_CALL(dbus_response_read, PosixPickerCtx, .message_dbus_message_pointer_other = &read,

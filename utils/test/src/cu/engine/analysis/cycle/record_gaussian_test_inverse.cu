@@ -66,11 +66,11 @@ int gaussian_inverse_build(unsigned int floors, GaussianLoaded *loaded, EngineEr
     const unsigned int field_bits[2] = {GAUSSIAN_TEST_INVERSE_FIELD_BITS, GAUSSIAN_TEST_INVERSE_FIELD_BITS};
     const unsigned int field_offset[2] = {0u, 32u};
     const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {2u, 0u, 0u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     const KeymathRecordRequest encode_request = {steps,       3u + (GAUSSIAN_TEST_INVERSE_STEPS_PER_FLOOR * floors),
                                                  field_bits,  2u,
                                                  1u,          outputs,
-                                                 2u * floors, NULL,
+                                                 2u * floors, EMBED_NULL,
                                                  0u,          &loaded->key,
                                                  error};
     const KeyScheduleRecordRequest layout_request = {&loaded->key,    field_offset, 2u, in_limbs, 1,
@@ -81,7 +81,7 @@ int gaussian_inverse_build(unsigned int floors, GaussianLoaded *loaded, EngineEr
 
 void gaussian_inverse_release(GaussianLoaded *loaded)
 {
-    if (loaded->record != NULL)
+    if (loaded->record != EMBED_NULL)
     {
         cycle_record_release(loaded->record);
     }
@@ -94,22 +94,27 @@ void gaussian_inverse_release(GaussianLoaded *loaded)
 int gaussian_inverse_run(const GaussianLoaded *loaded, const unsigned int *atoms, unsigned int lanes,
                          unsigned int *host_out, unsigned int *device_out, EngineError *error)
 {
-    const embed_word out_bytes = (embed_word)lanes * loaded->layout.out_limbs * sizeof(unsigned int);
+    const embed_word out_bytes = (embed_word)lanes * loaded->layout.out_limbs * EMBED_SIZEOF(unsigned int);
     const CycleRecordHostRequest host = {
-        &loaded->layout, {atoms, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, host_out, error};
+        &loaded->layout, {atoms, EMBED_NULL, EMBED_NULL}, {lanes, 0ULL, 0ULL}, EMBED_NULL, lanes, host_out, error};
     const int host_ran = cycle_record_run_host(&host) == (long)lanes;
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_record = NULL;
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
     const int placed =
-        (platform_device_room_taken((embed_word)lanes * 2u * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                    (void **)&device_atoms)) &&
+        (platform_device_room_taken((embed_word)lanes * 2u * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                    1, (void **)&device_atoms)) &&
         (platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_record)) &&
-        (platform_device_crossed_into(device_atoms, atoms, (embed_word)lanes * 2u * sizeof(unsigned int)));
+        (platform_device_crossed_into(device_atoms, atoms, (embed_word)lanes * 2u * EMBED_SIZEOF(unsigned int)));
     int device_ran = 0;
     if (placed != 0)
     {
-        const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, device_record, error};
+        const CycleRecordRunRequest run = {loaded->record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {lanes, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           lanes,
+                                           device_record,
+                                           error};
         device_ran = (cycle_record_run(&run) == (long)lanes) &&
                      (platform_device_crossed_out(device_out, device_record, out_bytes));
     }

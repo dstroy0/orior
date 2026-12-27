@@ -76,14 +76,14 @@ typedef struct
     int result;
 } ScriptsProcessesJob;
 
-// the job of a use: the running program of the host and the key into `process` with its use counted, NULL where none
-// runs
+// the job of a use: the running program of the host and the key into `process` with its use counted, EMBED_NULL where
+// none runs
 static void processes_used_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
     ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
-    call->process = NULL;
-    for (unsigned int at = 0u; (call->process == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
+    call->process = EMBED_NULL;
+    for (unsigned int at = 0u; (call->process == EMBED_NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
     {
         if ((s_processes[at].state == SCRIPTS_PROCESS_RUNNING) && (s_processes[at].host == call->host) &&
             (s_processes[at].key == call->key))
@@ -102,13 +102,13 @@ static void processes_let_go_job(void *context)
     call->process->uses -= 1u;
 }
 
-// the job of a claim: the first free place taken for a new program into `process`, NULL where none is free
+// the job of a claim: the first free place taken for a new program into `process`, EMBED_NULL where none is free
 static void processes_claimed_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
     ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
-    call->process = NULL;
-    for (unsigned int at = 0u; (call->process == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
+    call->process = EMBED_NULL;
+    for (unsigned int at = 0u; (call->process == EMBED_NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
     {
         if (s_processes[at].state == SCRIPTS_PROCESS_FREE)
         {
@@ -170,7 +170,7 @@ static void processes_host_ended_job(void *context)
 // the state of the place `process` set to `state` as a job of the programs
 static void processes_state_set(ScriptsProcess *process, unsigned int state)
 {
-    ScriptsProcessesJob call = {process, NULL, 0ULL, state, 0};
+    ScriptsProcessesJob call = {process, EMBED_NULL, 0ULL, state, 0};
     job_ring_run(&s_processes_jobs, processes_state_job, &call);
 }
 
@@ -209,7 +209,7 @@ static int processes_key(const ScriptsProcessesCtx *args, unsigned long long *ke
         EMBED_CALL(processes_arg, ScriptsProcessesCtx, .json = args->json, .args = args->args, .index = args->index);
     const int number = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                   .node = node, .type = CFG_JSON_NUMBER);
-    const char *const text = number ? args->json->text + args->json->node[node].text : NULL;
+    const char *const text = number ? args->json->text + args->json->node[node].text : EMBED_NULL;
     const char *end = text;
     *key = number ? cellul.to_ulong_in(&(TransfiguroCfg){.src = text, .end = &end, .base = 10u}) : 0ULL;
     return number && (end == text + args->json->node[node].length);
@@ -221,24 +221,24 @@ static int processes_key(const ScriptsProcessesCtx *args, unsigned long long *ke
 static int processes_used(const Lsp *host, unsigned long long key, const unsigned char *bytes, unsigned long long size,
                           int kill)
 {
-    ScriptsProcessesJob found = {NULL, host, key, 0u, 0};
+    ScriptsProcessesJob found = {EMBED_NULL, host, key, 0u, 0};
     job_ring_run(&s_processes_jobs, processes_used_job, &found);
     ScriptsProcess *const process = found.process;
-    int done = process != NULL;
-    if ((process != NULL) && (bytes != NULL))
+    int done = process != EMBED_NULL;
+    if ((process != EMBED_NULL) && (bytes != EMBED_NULL))
     {
         done = EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = process->spawned.in,
                           .bytes = bytes, .size = size);
     }
-    else if ((process != NULL) && kill)
+    else if ((process != EMBED_NULL) && kill)
     {
         EMBED_CALL(cols_internal.spawn_group_kill, ColsCtx, .spawned_read = &process->spawned);
     }
-    else if (process != NULL)
+    else if (process != EMBED_NULL)
     {
         EMBED_CALL(spawned_internal.spawn_input_close, SpawnedCtx, .spawned = &process->spawned);
     }
-    if (process != NULL)
+    if (process != EMBED_NULL)
     {
         job_ring_run(&s_processes_jobs, processes_let_go_job, &found);
         EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_processes_wake);
@@ -249,7 +249,7 @@ static int processes_used(const Lsp *host, unsigned long long key, const unsigne
 // one reader of a program ended and counted off, and the program marked ended where it was the last: 1 where it was
 static int processes_reader_ended(ScriptsProcess *process)
 {
-    ScriptsProcessesJob call = {process, NULL, 0ULL, 0u, 0};
+    ScriptsProcessesJob call = {process, EMBED_NULL, 0ULL, 0u, 0};
     job_ring_run(&s_processes_jobs, processes_reader_ended_job, &call);
     return call.result;
 }
@@ -260,7 +260,7 @@ static void processes_drained(ScriptsProcess *process)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_processes_wake);
-        ScriptsProcessesJob call = {process, NULL, 0ULL, 0u, 0};
+        ScriptsProcessesJob call = {process, EMBED_NULL, 0ULL, 0u, 0};
         job_ring_run(&s_processes_jobs, processes_uses_job, &call);
         if (call.result == 0)
         {
@@ -274,7 +274,7 @@ static void processes_drained(ScriptsProcess *process)
 EMBED_INLINE void processes_notify(const ScriptsProcessesCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unsent = {why, sizeof(why), 0ULL};
+    VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = args->process->host,
                      .method = "orior/process", .params = args->text,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}),
@@ -288,7 +288,7 @@ static void processes_ended(ScriptsProcess *process)
     long long code = 0LL;
     code = EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &process->spawned, .code = &code);
     char text[96];
-    VerbaLinea ended = {text, sizeof(text), 0ULL};
+    VerbaLinea ended = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&ended, "{\"key\":");
     mmgr_line_decimal(&ended, process->key, 1u);
     mmgr_line_put(&ended, ",\"exit\":");
@@ -329,14 +329,14 @@ static void processes_read(void *context)
     // the text that the reader sends is a temporary cell, which it takes as it starts and gives back as it ends
     PlatformPoolPass pass;
     int open = platform_pool_pass_entered(&pass);
-    char *const text = open ? g_platform_guard->temporary_buf_alloc(capacity, g_scripts_owner) : NULL;
+    char *const text = open ? g_platform_guard->temporary_buf_alloc(capacity, g_scripts_owner) : EMBED_NULL;
     if (open)
     {
         platform_pool_pass_left(&pass);
     }
-    unsigned long long got = (text != NULL)
+    unsigned long long got = (text != EMBED_NULL)
                                  ? EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                                              .pipe_handle = pipe, .piece = piece, .capacity = sizeof(piece))
+                                              .pipe_handle = pipe, .piece = piece, .capacity = EMBED_SIZEOF(piece))
                                  : 0ULL;
     while (open && (got != 0ULL))
     {
@@ -359,7 +359,7 @@ static void processes_read(void *context)
         }
         platform_pool_pass_left(&pass);
         got = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = pipe,
-                         .piece = piece, .capacity = sizeof(piece));
+                         .piece = piece, .capacity = EMBED_SIZEOF(piece));
     }
     open = open && platform_pool_pass_entered(&pass);
     if (open)
@@ -382,18 +382,18 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     const char *const program = EMBED_CALL(
         json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
         .node = EMBED_CALL(processes_arg, ScriptsProcessesCtx, .json = args->json, .args = args->args, .index = 0u),
-        .length_pointer = NULL);
+        .length_pointer = EMBED_NULL);
     const unsigned int listed =
         EMBED_CALL(processes_arg, ScriptsProcessesCtx, .json = args->json, .args = args->args, .index = 1u);
-    if ((program == NULL) || (args->root == NULL) ||
+    if ((program == EMBED_NULL) || (args->root == EMBED_NULL) ||
         !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args, .index = 3u}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = command_line_message((args->root == NULL) ? "scripts-processes.no-project-open"
-                                                                     : "scripts-processes.no-program-or-key"));
+                   .text = command_line_message((args->root == EMBED_NULL) ? "scripts-processes.no-project-open"
+                                                                           : "scripts-processes.no-program-or-key"));
         return;
     }
-    // the program, then each word of the list, then the NULL that ends the words
+    // the program, then each word of the list, then the EMBED_NULL that ends the words
     const char *words[CLI_SCRIPTS_PROCESS_WORDS + 2u];
     words[0] = program;
     unsigned int count = 1u;
@@ -402,8 +402,8 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     while ((node != JSON_NONE) && (count <= CLI_SCRIPTS_PROCESS_WORDS))
     {
         words[count] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                                  .node = node, .length_pointer = NULL);
-        if (words[count] == NULL)
+                                  .node = node, .length_pointer = EMBED_NULL);
+        if (words[count] == EMBED_NULL)
         {
             EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
                        .text = command_line_message("scripts-processes.argument-start-not-string"));
@@ -419,11 +419,11 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
                    .text = command_line_message("scripts-processes.start-too-many-arguments"));
         return;
     }
-    words[count] = NULL;
-    ScriptsProcessesJob claimed = {NULL, NULL, 0ULL, 0u, 0};
+    words[count] = EMBED_NULL;
+    ScriptsProcessesJob claimed = {EMBED_NULL, EMBED_NULL, 0ULL, 0u, 0};
     job_ring_run(&s_processes_jobs, processes_claimed_job, &claimed);
     ScriptsProcess *const process = claimed.process;
-    if (process == NULL)
+    if (process == EMBED_NULL)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
                    .text = command_line_message("scripts-processes.no-more-programs-run"));
@@ -432,20 +432,21 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = process->id, .src = args->id, .cap = NAME_MAX_LEN});
     process->host = args->lsp;
     process->key = key;
-    memor.set(&(MemoriaCfg){.dst = &process->spawned, .val = 0, .bytes = sizeof(process->spawned)});
+    memor.set(&(MemoriaCfg){.dst = &process->spawned, .val = 0, .bytes = EMBED_SIZEOF(process->spawned)});
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the box is temporary: the child reads it as it starts, and the start gives it back
-    SystemCallsBox *const box = g_platform_guard->temporary_buf_alloc(sizeof(SystemCallsBox), g_scripts_owner);
+    SystemCallsBox *const box = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(SystemCallsBox), g_scripts_owner);
     char name[NAME_MAX_LEN];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, args->id);
     mmgr_line_put(&named, "_");
     mmgr_line_decimal(&named, key, 1u);
-    const int boxed =
-        (mmgr_line_finish(&named) != 0ULL) && (box != NULL) && box_made(args->root, program, name, NULL, box, &err_msg);
-    const PlatformSetting temporary[3] = {
-        {"TMPDIR", boxed ? box->cache : NULL}, {"TMP", boxed ? box->cache : NULL}, {"TEMP", boxed ? box->cache : NULL}};
+    const int boxed = (mmgr_line_finish(&named) != 0ULL) && (box != EMBED_NULL) &&
+                      box_made(args->root, program, name, EMBED_NULL, box, &err_msg);
+    const PlatformSetting temporary[3] = {{"TMPDIR", boxed ? box->cache : EMBED_NULL},
+                                          {"TMP", boxed ? box->cache : EMBED_NULL},
+                                          {"TEMP", boxed ? box->cache : EMBED_NULL}};
     const int spawned =
         boxed && EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &process->spawned,
                             .words = words, .folder = args->root, .settings = temporary, .count = 3u, .detached = 1,
@@ -487,7 +488,7 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
         json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
         .node = EMBED_CALL(processes_arg, ScriptsProcessesCtx, .json = args->json, .args = args->args, .index = 1u),
         .length_pointer = &length);
-    if ((data == NULL) || !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key))
+    if ((data == EMBED_NULL) || !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
                    .text = command_line_message("scripts-processes.write-no-key-no"));
@@ -497,8 +498,8 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(capacity, g_scripts_owner);
     unsigned long long size = 0ULL;
     const int decoded =
-        (bytes != NULL) && EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = data, .length = length,
-                                      .out_bytes = bytes, .capacity = capacity, .size_pointer = &size);
+        (bytes != EMBED_NULL) && EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = data, .length = length,
+                                            .out_bytes = bytes, .capacity = capacity, .size_pointer = &size);
     const int written = decoded && processes_used(args->lsp, key, bytes, size, 0);
     g_platform_guard->buf_release(bytes, g_scripts_owner);
     if (written)
@@ -516,7 +517,7 @@ static void processes_handled(const CliScriptsProcessCtx *args, int kill)
 {
     unsigned long long key = 0ULL;
     const int done = processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key) &&
-                     processes_used(args->lsp, key, NULL, 0ULL, kill);
+                     processes_used(args->lsp, key, EMBED_NULL, 0ULL, kill);
     if (!done)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
@@ -539,6 +540,6 @@ void cli_scripts_process_kill(const CliScriptsProcessCtx *args)
 void cli_scripts_processes_end(const Lsp *host)
 {
     // every running program of the host, its group ended inside one job. The end of a group waits on no program
-    ScriptsProcessesJob call = {NULL, host, 0ULL, 0u, 0};
+    ScriptsProcessesJob call = {EMBED_NULL, host, 0ULL, 0u, 0};
     job_ring_run(&s_processes_jobs, processes_host_ended_job, &call);
 }

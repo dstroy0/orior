@@ -61,7 +61,7 @@ static int macro_setting(const char *prefix, const char *name, char key[NAME_MAX
 // the settings in orior's folder, for this call alone. The caller releases them
 static StateEntries macro_entries(void)
 {
-    StateEntries entries = {NULL, g_view_owner, 0u};
+    StateEntries entries = {EMBED_NULL, g_view_owner, 0u};
     char folder[PATH_MAX_LEN];
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
@@ -72,8 +72,8 @@ static StateEntries macro_entries(void)
 
 // ---- the keys of the retained macros ----
 
-// The macro `name` with the keys `keys`, or with none where `keys` is NULL or empty. 1, or 0 where the table is full or
-// a text does not fit
+// The macro `name` with the keys `keys`, or with none where `keys` is EMBED_NULL or empty. 1, or 0 where the table is
+// full or a text does not fit
 static int macro_bound(const char *name, const char *keys)
 {
     unsigned int at = 0u;
@@ -81,7 +81,7 @@ static int macro_bound(const char *name, const char *keys)
     {
         at += 1u;
     }
-    if ((keys == NULL) || (keys[0] == '\0'))
+    if ((keys == EMBED_NULL) || (keys[0] == '\0'))
     {
         if (at < s_bound_count)
         {
@@ -91,8 +91,8 @@ static int macro_bound(const char *name, const char *keys)
         return 1;
     }
     MacroBinding binding;
-    VerbaLinea name_line = {binding.name, sizeof(binding.name), 0ULL};
-    VerbaLinea keys_line = {binding.keys, sizeof(binding.keys), 0ULL};
+    VerbaLinea name_line = {binding.name, EMBED_SIZEOF(binding.name), 0ULL};
+    VerbaLinea keys_line = {binding.keys, EMBED_SIZEOF(binding.keys), 0ULL};
     mmgr_line_put(&name_line, name);
     mmgr_line_put(&keys_line, keys);
     if ((at == MACRO_BOUND) || (mmgr_line_finish(&name_line) == 0ULL) || (mmgr_line_finish(&keys_line) == 0ULL))
@@ -112,15 +112,15 @@ void cli_macro_commands_read(const StateEntries *entries)
         char key[PATH_MAX_LEN];
         char value[NAME_MAX_LEN];
         const char *const read =
-            state_entry_key(&(StateEntryCfg){.entries = entries, .at = at, .out = key, .capacity = sizeof(key)});
-        if ((read == NULL) ||
+            state_entry_key(&(StateEntryCfg){.entries = entries, .at = at, .out = key, .capacity = EMBED_SIZEOF(key)});
+        if ((read == EMBED_NULL) ||
             !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = MACRO_KEYS_KEY, .cap = PATH_MAX_LEN}))
         {
             continue;
         }
-        (void)macro_bound(read + sizeof(MACRO_KEYS_KEY) - 1u,
+        (void)macro_bound(read + EMBED_SIZEOF(MACRO_KEYS_KEY) - 1u,
                           state_entry_value(&(StateEntryCfg){
-                              .entries = entries, .key = read, .out = value, .capacity = sizeof(value)}));
+                              .entries = entries, .key = read, .out = value, .capacity = EMBED_SIZEOF(value)}));
     }
 }
 
@@ -133,7 +133,7 @@ const char *cli_macro_commands_keyed(const char *keys)
             return s_bound[at].name;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // ---- the record ----
@@ -158,7 +158,7 @@ void cli_macro_commands_taken(const ViewInput *input)
     const char *const text = typed ? input->text : input->name;
     const unsigned long long size =
         typed ? input->length : cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_MACRO_BYTES});
-    VerbaLinea line = {s_text + s_length, sizeof(s_text) - s_length, 0ULL};
+    VerbaLinea line = {s_text + s_length, EMBED_SIZEOF(s_text) - s_length, 0ULL};
     input_line_put(
         &(InputLineCfg){.put = &line, .type = typed ? INPUT_LINE_TEXT : INPUT_LINE_KEY, .text = text, .size = size});
     if (mmgr_line_finish(&line) == 0ULL)
@@ -196,7 +196,7 @@ static void macro_inputs(const char *key, const char *text, unsigned long long s
         char line[CLI_MACRO_BYTES];
         InputLine read = {0};
         at += input_line_read(&(InputLineCfg){
-            .text = text + at, .size = size - at, .out = line, .capacity = sizeof(line), .line = &read});
+            .text = text + at, .size = size - at, .out = line, .capacity = EMBED_SIZEOF(line), .line = &read});
         if (read.type == INPUT_LINE_NONE)
         {
             continue;
@@ -205,7 +205,7 @@ static void macro_inputs(const char *key, const char *text, unsigned long long s
                                     ? (ViewInput){.type = VIEW_TEXT, .text = line, .length = read.length}
                                     : (ViewInput){.type = EDITOR_VIEW_KEY, .name = line};
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (!cli_column_input(key, &input))
         {
             (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &input, .err_msg = &err_msg);
@@ -218,7 +218,7 @@ static void macro_inputs(const char *key, const char *text, unsigned long long s
 static int macro_play(const CliViewCommandsCfg *args)
 {
     unsigned long long times = 1ULL;
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = PATH_MAX_LEN});
@@ -231,19 +231,19 @@ static int macro_play(const CliViewCommandsCfg *args)
     }
     char retained[CLI_MACRO_BYTES];
     const char *text = s_text;
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         char key[NAME_MAX_LEN];
         StateEntries entries = macro_entries();
         text = macro_setting(MACRO_KEY, name, key)
                    ? state_entry_value(&(StateEntryCfg){
-                         .entries = &entries, .key = key, .out = retained, .capacity = sizeof(retained)})
-                   : NULL;
+                         .entries = &entries, .key = key, .out = retained, .capacity = EMBED_SIZEOF(retained)})
+                   : EMBED_NULL;
         state_entries_release(&(StateEntriesCfg){.entries = &entries});
     }
-    if ((text == NULL) || (text[0] == '\0'))
+    if ((text == EMBED_NULL) || (text[0] == '\0'))
     {
-        return macro_refused((name != NULL) ? "window-notice.no-macro-named" : "window-notice.no-macro");
+        return macro_refused((name != EMBED_NULL) ? "window-notice.no-macro-named" : "window-notice.no-macro");
     }
     const int displayed = editor_view_displayed();
     char view[NAME_MAX_LEN];
@@ -294,16 +294,16 @@ static int macro_forget(const CliViewCommandsCfg *args)
     {
         return macro_refused("window-notice.no-macro-named");
     }
-    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = NULL);
-    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = keys, .value = NULL);
-    (void)macro_bound(args->words[0], NULL);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = EMBED_NULL);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = keys, .value = EMBED_NULL);
+    (void)macro_bound(args->words[0], EMBED_NULL);
     return 1;
 }
 
 // the retained macro of the first word with the keys of the second, or with none where there is no second word
 static int macro_keys(const CliViewCommandsCfg *args)
 {
-    const char *const keys = (args->count > 1u) ? args->words[1] : NULL;
+    const char *const keys = (args->count > 1u) ? args->words[1] : EMBED_NULL;
     char key[NAME_MAX_LEN];
     if (!macro_setting(MACRO_KEYS_KEY, args->words[0], key) || !macro_bound(args->words[0], keys))
     {
@@ -322,18 +322,19 @@ static void macro_rows(const StateEntries *entries, const char *command, const c
     {
         char key[PATH_MAX_LEN];
         const char *const read =
-            state_entry_key(&(StateEntryCfg){.entries = entries, .at = at, .out = key, .capacity = sizeof(key)});
-        if ((read == NULL) || !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = MACRO_KEY, .cap = PATH_MAX_LEN}))
+            state_entry_key(&(StateEntryCfg){.entries = entries, .at = at, .out = key, .capacity = EMBED_SIZEOF(key)});
+        if ((read == EMBED_NULL) ||
+            !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = MACRO_KEY, .cap = PATH_MAX_LEN}))
         {
             continue;
         }
-        const char *const name = read + sizeof(MACRO_KEY) - 1u;
+        const char *const name = read + EMBED_SIZEOF(MACRO_KEY) - 1u;
         if (lined && (rows == 0u))
         {
             menus_own_line();
         }
         char label[LABEL_MAX_LEN];
-        VerbaLinea line = {label, sizeof(label), 0ULL};
+        VerbaLinea line = {label, EMBED_SIZEOF(label), 0ULL};
         mmgr_line_put(&line, before);
         mmgr_line_put(&line, (before[0] != '\0') ? "  " : "");
         mmgr_line_put(&line, name);
@@ -373,7 +374,7 @@ int cli_macro_commands_command(const CliViewCommandsCfg *args)
         {"macro-forget", 1u, macro_forget}, {"macro-keys", 1u, macro_keys},     {"macro-play", 0u, macro_play},
         {"macro-record", 0u, macro_record}, {"macro-retain", 1u, macro_retain},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (macro_is(args->name, s_commands[at].name))
         {

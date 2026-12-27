@@ -149,7 +149,7 @@ static void method_recorded(const LspRecvCfg *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->method, .cap = LSP_METHOD_LEN});
     const unsigned long long at = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                                  .word = &s_received_size);
-    if (at + length + 1ULL < sizeof(s_received))
+    if (at + length + 1ULL < EMBED_SIZEOF(s_received))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_received + at, .src = args->method, .bytes = length});
         s_received[at + length] = '|';
@@ -160,14 +160,14 @@ static void method_recorded(const LspRecvCfg *args)
 }
 
 // The stand-in server started in a folder of its own, with its request callback `on_request`. Its box also holds the
-// folders of `more`. The return is NULL where it did not start. With no Python, the call ignores the case
+// folders of `more`. The return is EMBED_NULL where it did not start. With no Python, the call ignores the case
 static Lsp *server_started_in(const char *name, void (*on_request)(const LspRecvCfg *args), void *context,
                               const PlatformBox *more, char *dir)
 {
     char python[PATH_MAX_LEN];
     char script[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
         TEST_IGNORE_MESSAGE("no Python on this machine");
@@ -175,17 +175,18 @@ static Lsp *server_started_in(const char *name, void (*on_request)(const LspRecv
     cli_unity_folder(name, dir);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "are_in.py", .joined = script);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script,
-                                .bytes = s_are_in, .size = sizeof(s_are_in) - 1u));
+                                .bytes = s_are_in, .size = EMBED_SIZEOF(s_are_in) - 1u));
     const char *const args[1] = {script};
     return EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .program = python, .request = args, .count = 1u, .root = dir,
-                      .options = "null", .length = 4ULL, .settings = NULL, .setting_count = 0u, .recv = on_request,
-                      .context = context, .methods = s_taken, .method_count = 1u, .more = more, .err_msg = &err_msg);
+                      .options = "null", .length = 4ULL, .settings = EMBED_NULL, .setting_count = 0u,
+                      .recv = on_request, .context = context, .methods = s_taken, .method_count = 1u, .more = more,
+                      .err_msg = &err_msg);
 }
 
 // The stand-in started as server_started_in starts it, in a box with no folders past its own
 static Lsp *server_started(const char *name, void (*on_request)(const LspRecvCfg *args), void *context, char *dir)
 {
-    return server_started_in(name, on_request, context, NULL, dir);
+    return server_started_in(name, on_request, context, EMBED_NULL, dir);
 }
 
 // a server that opened a file and took the request to end, and what it left in its record, once for the process
@@ -194,15 +195,15 @@ static void ended_run_result(void)
     char dir[PATH_MAX_LEN];
     char file[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (s_ended_run_result)
     {
         return;
     }
     s_ended_run_result = 1;
-    Lsp *const server = server_started("lsp_are_in", request_answered_null, NULL, dir);
-    s_ended_started = (server != NULL) && EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
-    if (server == NULL)
+    Lsp *const server = server_started("lsp_are_in", request_answered_null, EMBED_NULL, dir);
+    s_ended_started = (server != EMBED_NULL) && EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
+    if (server == EMBED_NULL)
     {
         return;
     }
@@ -219,15 +220,15 @@ static void ended_run_result(void)
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
     }
     s_ended_alive_after = EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
-    VerbaLinea open_line = {s_open_text, sizeof(s_open_text), 0ULL};
+    VerbaLinea open_line = {s_open_text, EMBED_SIZEOF(s_open_text), 0ULL};
     EMBED_CALL(lsp_context.open_each, LspContextCfg, .lsp = server, .each = open_recorded, .context = &open_line);
     s_open_size = open_line.at;
-    VerbaLinea required = {s_open_requested, sizeof(s_open_requested), 0ULL};
+    VerbaLinea required = {s_open_requested, EMBED_SIZEOF(s_open_requested), 0ULL};
     EMBED_CALL(open_recorded, EachPathTextLengthCfg, .context = &required, .path = file, .text = "one\n",
                .length = 4ULL);
     (void)mmgr_line_finish(&required);
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 200u);
-    VerbaLinea complaint = {s_ended_complaint, sizeof(s_ended_complaint), 0ULL};
+    VerbaLinea complaint = {s_ended_complaint, EMBED_SIZEOF(s_ended_complaint), 0ULL};
     EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
     s_ended_complaint_size = complaint.at;
     EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
@@ -252,16 +253,16 @@ static void box_complaint_read(const char *name, const char *outside_name, int l
     char dir[PATH_MAX_LEN];
     char outside[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder(outside_name, outside);
     const char *const writes[1] = {outside};
     const PlatformBox more = {.writes = writes, .write_count = 1u};
-    Lsp *const server = server_started_in(name, request_answered_null, NULL, listed ? &more : NULL, dir);
+    Lsp *const server = server_started_in(name, request_answered_null, EMBED_NULL, listed ? &more : EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     char outside_file[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = outside, .relative = "written.txt", .joined = outside_file);
     char params[PATH_MAX_LEN * 2u];
-    VerbaLinea params_line = {params, sizeof(params), 0ULL};
+    VerbaLinea params_line = {params, EMBED_SIZEOF(params), 0ULL};
     mmgr_line_put(&params_line, "{\"outside\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &params_line, .text = outside_file,
                .length = CLI_UNITY_LENGTH(outside_file));
@@ -277,8 +278,9 @@ static void box_complaint_read(const char *name, const char *outside_name, int l
         complaint.at = 0ULL;
         EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
         (void)mmgr_line_finish(&complaint);
-        notified = cellul.find(&(CatenaFinitaCfg){
-                       .src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = POOL_BYTES}) != NULL;
+        notified =
+            cellul.find(&(CatenaFinitaCfg){
+                .src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = POOL_BYTES}) != EMBED_NULL;
     }
     *alive = EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
     EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = server);
@@ -314,7 +316,7 @@ void test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is(void)
 void test_a_server_is_shared_while_a_caller_has_it(void)
 {
     char dir[PATH_MAX_LEN];
-    Lsp *const server = server_started("shared", NULL, NULL, dir);
+    Lsp *const server = server_started("shared", EMBED_NULL, EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     const int alone = EMBED_CALL(lsp_context.shared, LspContextCfg, .lsp = server);
     EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = server);
@@ -332,8 +334,8 @@ void test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0(void
 {
     char dir[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Lsp *const server = server_started("lsp_passed", request_answered_null, NULL, dir);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Lsp *const server = server_started("lsp_passed", request_answered_null, EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     LspAnswer answer;
     TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = server, .method = "orior/echo",
@@ -352,8 +354,8 @@ void test_an_answers_cell_stays_allocated_until_the_caller_releases_it(void)
 {
     char dir[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Lsp *const server = server_started("lsp_passed", request_answered_null, NULL, dir);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Lsp *const server = server_started("lsp_passed", request_answered_null, EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     const unsigned long long before = mmgr_owner_in_use(g_servers_owner);
     LspAnswer answer;
@@ -371,8 +373,8 @@ void test_a_request_the_server_refuses_returns_nothing_and_records_its_reason(vo
 {
     char dir[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Lsp *const server = server_started("lsp_passed", request_answered_null, NULL, dir);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Lsp *const server = server_started("lsp_passed", request_answered_null, EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     const unsigned long long before = mmgr_owner_in_use(g_servers_owner);
     LspAnswer answer;
@@ -384,7 +386,7 @@ void test_a_request_the_server_refuses_returns_nothing_and_records_its_reason(vo
     (void)mmgr_line_finish(&err_msg);
     // the failure names the last line of the server's errors
     char complaint_text[LSP_COMPLAINT];
-    VerbaLinea complaint = {complaint_text, sizeof(complaint_text), 0ULL};
+    VerbaLinea complaint = {complaint_text, EMBED_SIZEOF(complaint_text), 0ULL};
     EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
     (void)mmgr_line_finish(&complaint);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("refused", why, complaint_text);
@@ -398,8 +400,8 @@ void test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_tim
 {
     char dir[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Lsp *const server = server_started("lsp_passed", request_answered_null, NULL, dir);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Lsp *const server = server_started("lsp_passed", request_answered_null, EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     LspAnswer answer;
     TEST_ASSERT_FALSE(EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = server,
@@ -418,17 +420,17 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
     char dir[PATH_MAX_LEN];
     char log_path[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("lsp_stray_home", home);
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_received_size, .value = 0u);
-    Lsp *const server = server_started("lsp_stray", method_recorded, NULL, dir);
+    Lsp *const server = server_started("lsp_stray", method_recorded, EMBED_NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = server, .method = "orior/stray",
                                 .params = "null", .length = 4ULL, .err_msg = &err_msg));
     char complaint_text[LSP_COMPLAINT * 2u];
-    VerbaLinea complaint = {complaint_text, sizeof(complaint_text), 0ULL};
+    VerbaLinea complaint = {complaint_text, EMBED_SIZEOF(complaint_text), 0ULL};
     const unsigned long long until = clock_milliseconds() + 5000ULL;
     int refused = 0;
     int listed = 0;
@@ -438,8 +440,9 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
         complaint.at = 0ULL;
         EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
         (void)mmgr_line_finish(&complaint);
-        refused = cellul.find(&(CatenaFinitaCfg){
-                      .src = complaint_text, .cap = complaint.at, .other = "refused", .other_cap = POOL_BYTES}) != NULL;
+        refused =
+            cellul.find(&(CatenaFinitaCfg){
+                .src = complaint_text, .cap = complaint.at, .other = "refused", .other_cap = POOL_BYTES}) != EMBED_NULL;
         listed = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_received_size) != 0u;
     }
     EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = server);
@@ -449,7 +452,7 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
                          EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_received_size));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "confinement.jsonl", .joined = log_path);
     char logged[1024];
-    const unsigned long long size = qry_member_file_read(log_path, (unsigned char *)logged, sizeof(logged) - 1u);
+    const unsigned long long size = qry_member_file_read(log_path, (unsigned char *)logged, EMBED_SIZEOF(logged) - 1u);
     TEST_ASSERT_TRUE(size != QRY_MEMBER_UNREAD);
     logged[size] = '\0';
     CLI_TEST_ASSERT_CONTAINS("\"event\":\"dropped\"", logged);
@@ -460,7 +463,7 @@ void test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_
 {
     char complaint_text[LSP_COMPLAINT * 2u];
     int alive = 0;
-    box_complaint_read("lsp_box", "lsp_box_outside", 0, complaint_text, sizeof(complaint_text), &alive);
+    box_complaint_read("lsp_box", "lsp_box_outside", 0, complaint_text, EMBED_SIZEOF(complaint_text), &alive);
     // Linux and macOS hold the box to its folders and refuse the network. Windows holds it to its job (platform.h)
 #if defined(_WIN32)
     CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network opened", complaint_text);
@@ -474,7 +477,7 @@ void test_a_server_writes_a_folder_that_its_box_lists_beside_its_own(void)
 {
     char complaint_text[LSP_COMPLAINT * 2u];
     int alive = 0;
-    box_complaint_read("lsp_box_more", "lsp_box_more_outside", 1, complaint_text, sizeof(complaint_text), &alive);
+    box_complaint_read("lsp_box_more", "lsp_box_more_outside", 1, complaint_text, EMBED_SIZEOF(complaint_text), &alive);
     // Each system lets the server write the folder that the box lists. Linux and macOS still refuse the network
     // (platform.h)
 #if defined(_WIN32)

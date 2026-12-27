@@ -155,7 +155,7 @@ static const char *const s_comms_view_commands[COMMS_VIEWS] = {"comms-channels",
 // which runs every command. Else the Requests view takes its own action
 static void comms_action(const GuiPaneCfg *args)
 {
-    const char *command = NULL;
+    const char *command = EMBED_NULL;
     if ((args->which >= COMMS_CHOOSE) && (args->which < COMMS_CHOOSE + COMMS_VIEWS))
     {
         command = s_comms_view_commands[args->which - COMMS_CHOOSE];
@@ -164,11 +164,11 @@ static void comms_action(const GuiPaneCfg *args)
     {
         command = "comms-refresh";
     }
-    if (command != NULL)
+    if (command != EMBED_NULL)
     {
-        if (args->command_run != NULL)
+        if (args->command_run != EMBED_NULL)
         {
-            (void)args->command_run(args->context, command, NULL, 0u);
+            (void)args->command_run(args->context, command, EMBED_NULL, 0u);
         }
         return;
     }
@@ -267,14 +267,14 @@ static void comms_read(const GuiPaneCfg *args)
     }
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *comms_row_text(const GuiPaneCfg *args)
 {
     static CommsRow s_named;
     if (!EMBED_CALL(comms_pane.row, CommsPaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.name_length;
     return s_named.name;
@@ -288,7 +288,7 @@ static unsigned int comms_action_named(const GuiPaneCfg *args)
         unsigned long long length = 0ULL;
         const char *const label =
             EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_CHOOSE + at, .length_out = &length);
-        if ((label != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = label, .cap = 32ULL}))
+        if ((label != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = label, .cap = 32ULL}))
         {
             return COMMS_CHOOSE + at;
         }

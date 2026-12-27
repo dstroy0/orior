@@ -31,7 +31,7 @@ static const char *parsed_text(CliRequestsText text)
 static const char *request_key(const CliRequest *request)
 {
     static char s_key[256];
-    VerbaLinea line = {s_key, sizeof(s_key), 0ULL};
+    VerbaLinea line = {s_key, EMBED_SIZEOF(s_key), 0ULL};
     EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &s_parsed, .request = request,
                .out = &line);
     (void)mmgr_line_finish(&line);
@@ -65,9 +65,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;
@@ -78,7 +78,7 @@ void tearDown(void)
 
 void test_a_files_three_requests_and_its_variable_are_read(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     TEST_ASSERT_EQUAL_UINT(3u, s_parsed.count);
     TEST_ASSERT_EQUAL_UINT(1u, s_parsed.variables);
     TEST_ASSERT_EQUAL_STRING("base", parsed_text(s_parsed.variable_name[0]));
@@ -87,7 +87,7 @@ void test_a_files_three_requests_and_its_variable_are_read(void)
 
 void test_a_requests_name_method_continued_address_and_line_are_read(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     const CliRequest *const list = &s_parsed.requests[0];
     TEST_ASSERT_EQUAL_STRING("List them", parsed_text(list->name));
     TEST_ASSERT_EQUAL_STRING("GET", parsed_text(list->method));
@@ -97,7 +97,7 @@ void test_a_requests_name_method_continued_address_and_line_are_read(void)
 
 void test_a_requests_headers_are_read_and_it_has_no_body(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     const CliRequest *const list = &s_parsed.requests[0];
     TEST_ASSERT_EQUAL_UINT(1u, list->headers);
     TEST_ASSERT_EQUAL_STRING("Accept", parsed_text(list->header_name[0]));
@@ -107,7 +107,7 @@ void test_a_requests_headers_are_read_and_it_has_no_body(void)
 
 void test_a_request_named_with_no_redirect_and_its_body_is_read(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     const CliRequest *const make = &s_parsed.requests[1];
     TEST_ASSERT_EQUAL_STRING("make", parsed_text(make->name));
     TEST_ASSERT_FALSE(make->redirect);
@@ -117,7 +117,7 @@ void test_a_request_named_with_no_redirect_and_its_body_is_read(void)
 
 void test_a_body_read_from_a_file_names_it(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     const CliRequest *const upload = &s_parsed.requests[2];
     TEST_ASSERT_EQUAL_STRING("GET", parsed_text(upload->method));
     TEST_ASSERT_TRUE(upload->has_body_file);
@@ -126,21 +126,21 @@ void test_a_body_read_from_a_file_names_it(void)
 
 void test_a_line_names_the_request_it_is_in(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     TEST_ASSERT_EQUAL_PTR(&s_parsed.requests[1], EMBED_CALL(cli_requests_internal.at, CliRequestsCtx,
                                                             .parsed_read = &s_parsed, .line_u64 = 14ULL));
 }
 
 void test_a_line_above_the_first_names_the_first(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     TEST_ASSERT_EQUAL_PTR(&s_parsed.requests[0], EMBED_CALL(cli_requests_internal.at, CliRequestsCtx,
                                                             .parsed_read = &s_parsed, .line_u64 = 0ULL));
 }
 
 void test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line(void)
 {
-    text_parsed(s_file, sizeof(s_file) - 1u);
+    text_parsed(s_file, EMBED_SIZEOF(s_file) - 1u);
     TEST_ASSERT_EQUAL_STRING("make", request_key(&s_parsed.requests[1]));
     TEST_ASSERT_EQUAL_STRING("From a file", request_key(&s_parsed.requests[2]));
 }
@@ -148,16 +148,16 @@ void test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line(void)
 void test_a_request_with_no_name_is_keyed_by_its_method_and_address(void)
 {
     static const char s_bare[] = "http://example.com/upload";
-    text_parsed(s_bare, sizeof(s_bare) - 1u);
+    text_parsed(s_bare, EMBED_SIZEOF(s_bare) - 1u);
     TEST_ASSERT_EQUAL_STRING("GET http://example.com/upload", request_key(&s_parsed.requests[0]));
 }
 
 void test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes(void)
 {
     static const char s_bare[] = "http://example.com/upload";
-    text_parsed(s_bare, sizeof(s_bare) - 1u);
+    text_parsed(s_bare, EMBED_SIZEOF(s_bare) - 1u);
     TEST_ASSERT_EQUAL_UINT(1u, s_parsed.requests_capacity);
-    TEST_ASSERT_LESS_OR_EQUAL_UINT64((2u * sizeof(s_bare)) + 64u, s_parsed.text_capacity);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64((2u * EMBED_SIZEOF(s_bare)) + 64u, s_parsed.text_capacity);
 }
 
 // the parses of a thread beside the test: how many it does, and how many gave other requests than the file has
@@ -171,7 +171,7 @@ static unsigned int parses_wrong(CliRequestsParsed *parsed)
     for (unsigned int at = 0u; at < PARSES_BESIDE; at += 1u)
     {
         const int read = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
-                                    .text = s_file, .size = sizeof(s_file) - 1ULL, .parsed = parsed);
+                                    .text = s_file, .size = EMBED_SIZEOF(s_file) - 1ULL, .parsed = parsed);
         wrong += (read && (parsed->count == 3u)) ? 0u : 1u;
     }
     g_platform_guard->buf_release(parsed->requests, g_requests_owner);

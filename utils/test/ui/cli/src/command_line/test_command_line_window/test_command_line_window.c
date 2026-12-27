@@ -13,7 +13,7 @@
 
 // ---- the stand-ins ----
 
-// the far tree that ORIOR_REMOTE names and the far imp that ORIOR_REMOTE_IMP names, each NULL for none
+// the far tree that ORIOR_REMOTE names and the far imp that ORIOR_REMOTE_IMP names, each EMBED_NULL for none
 static const char *s_remote;
 static const char *s_imp;
 
@@ -21,14 +21,14 @@ static int environment_read_given(const QueryNameValueCtx *args)
 {
     const char *const value =
         cellul.eq(&(CatenaFinitaCfg){
-            .src = args->name, .cap = NAME_MAX_LEN, .other = "ORIOR_REMOTE", .other_cap = sizeof("ORIOR_REMOTE")})
+            .src = args->name, .cap = NAME_MAX_LEN, .other = "ORIOR_REMOTE", .other_cap = EMBED_SIZEOF("ORIOR_REMOTE")})
             ? s_remote
             : s_imp;
-    if (value != NULL)
+    if (value != EMBED_NULL)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->value_out, .src = value, .cap = args->capacity});
     }
-    return value != NULL;
+    return value != EMBED_NULL;
 }
 
 // What the start of the remote mode got: its host, its user, its command and its folder. Then whether it starts
@@ -40,10 +40,10 @@ static int s_begins;
 
 static int remote_mode_begun_given(const CliRemoteModeCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_host, .src = args->host, .cap = sizeof(s_host)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_user, .src = args->user, .cap = sizeof(s_user)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = sizeof(s_command)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_folder, .src = args->folder, .cap = sizeof(s_folder)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_host, .src = args->host, .cap = EMBED_SIZEOF(s_host)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_user, .src = args->user, .cap = EMBED_SIZEOF(s_user)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = EMBED_SIZEOF(s_command)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_folder, .src = args->folder, .cap = EMBED_SIZEOF(s_folder)});
     if (!s_begins)
     {
         mmgr_line_put(args->err_msg, "no link");
@@ -77,8 +77,8 @@ static char s_why[ERR_MSG_MAX_LEN];
 void setUp(void)
 {
     cli_unity_begun();
-    s_remote = NULL;
-    s_imp = NULL;
+    s_remote = EMBED_NULL;
+    s_imp = EMBED_NULL;
     s_host[0] = '\0';
     s_user[0] = '\0';
     s_command[0] = '\0';
@@ -86,18 +86,19 @@ void setUp(void)
     s_begins = 1;
     s_programs_closed = 0;
     s_why[0] = '\0';
-    memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
+    memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = EMBED_SIZEOF(s_window)});
 }
 
 void tearDown(void)
 {
 }
 
-// the remote mode begun where ORIOR_REMOTE names `remote`, NULL for none: what the call returns, with why in s_why
+// the remote mode begun where ORIOR_REMOTE names `remote`, EMBED_NULL for none: what the call returns, with why in
+// s_why
 static int begun(const char *remote)
 {
     s_remote = remote;
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int began = window_remote_begun(&err_msg);
     (void)mmgr_line_finish(&err_msg);
     return began;
@@ -137,7 +138,7 @@ void test_the_far_imp_is_the_one_that_orior_remote_imp_names(void)
 
 void test_no_far_tree_an_address_that_does_not_read_or_ssh_with_no_user_begins_nothing(void)
 {
-    TEST_ASSERT_FALSE(begun(NULL));
+    TEST_ASSERT_FALSE(begun(EMBED_NULL));
     TEST_ASSERT_FALSE(begun("me@host:"));
     TEST_ASSERT_FALSE(begun("host:/srv/tree"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-window.type-remote-folder-user"), s_why);
@@ -147,10 +148,10 @@ void test_no_far_tree_an_address_that_does_not_read_or_ssh_with_no_user_begins_n
 void test_a_command_past_its_room_says_so_and_a_mode_that_does_not_begin_says_why(void)
 {
     static char s_long_imp[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_long_imp, .val = 'i', .bytes = sizeof(s_long_imp) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_imp, .val = 'i', .bytes = EMBED_SIZEOF(s_long_imp) - 1u});
     s_imp = s_long_imp;
     static char s_far[PATH_MAX_LEN];
-    VerbaLinea far = {s_far, sizeof(s_far), 0ULL};
+    VerbaLinea far = {s_far, EMBED_SIZEOF(s_far), 0ULL};
     mmgr_line_put(&far, "me@host:/");
     // the longest address that ORIOR_REMOTE holds, whose quoted folder and the longest imp pass the command's room
     for (unsigned int at = 0u; at < (PATH_MAX_LEN - 10u); at += 1u)
@@ -160,7 +161,7 @@ void test_a_command_past_its_room_says_so_and_a_mode_that_does_not_begin_says_wh
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&far));
     TEST_ASSERT_FALSE(begun(s_far));
     TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-window.remote-folder-too-long"), s_why);
-    s_imp = NULL;
+    s_imp = EMBED_NULL;
     s_begins = 0;
     TEST_ASSERT_FALSE(begun("me@host:/srv/tree"));
     TEST_ASSERT_EQUAL_STRING("no link", s_why);

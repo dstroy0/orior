@@ -146,7 +146,7 @@ static void core_rule_sum_into(SeriesRule *into, const SeriesRule *rule,
 {
     SeriesRule taken = SERIES_RULE_NONE;
     operation(rule, &taken);
-    if (factor != NULL)
+    if (factor != EMBED_NULL)
     {
         series_rule_scaled(&taken, factor, 0u, &taken);
     }
@@ -162,7 +162,7 @@ static void core_rule_t(const SeriesRule *field, const SeriesRulePolynomial *min
     series_rule_scaled(field, minus_b, 0u, &inner);
     core_rule_d_eta(&d_eta);
     core_rule_sum_into(&inner, field, series_rule_slope_eta, &d_eta);
-    core_rule_sum_into(&inner, field, series_rule_euler, NULL);
+    core_rule_sum_into(&inner, field, series_rule_euler, EMBED_NULL);
     core_rule_over_l(&inner, out);
     series_rule_released(&inner);
     series_rule_polynomial_released(&d_eta);
@@ -617,7 +617,7 @@ int program_main(int count, char **arguments)
                      "every exact value stored");
     PlatformFile *const record = record_open(arguments[1], &cfg, "report.record");
     int recorded = 0;
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         static const char *const s_written_names[8] = {
             "theta, the system's coefficient of X^k", "theta, the rule's left side less its right",

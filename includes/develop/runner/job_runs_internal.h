@@ -43,7 +43,7 @@
 #define JOB_RUNS_TEXT_MAX (LINES_MAX * 64u)
 #define JOB_RUNS_SPANS_MAX (LINES_MAX * 4u)
 #define JOB_RUNS_REPORTS_SHIFT 8u
-#define JOB_RUNS_REPORTS_RING_BYTES ((1ULL << JOB_RUNS_REPORTS_SHIFT) * sizeof(EmbedTicketRingSlot))
+#define JOB_RUNS_REPORTS_RING_BYTES ((1ULL << JOB_RUNS_REPORTS_SHIFT) * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 // A group of the jobs: its name, and the place of its first job among the jobs in group order, and how many it has.
 // Also how many of them the filter lets through, and that count's digits with their bytes. Last, whether it is open
@@ -89,9 +89,10 @@ typedef struct
 } JobRunsRings;
 #define JOB_RUNS_SET_TEXT_AT 0ULL
 #define JOB_RUNS_SET_LINE_AT RINGS_ALIGNED(JOB_RUNS_TEXT_MAX)
-#define JOB_RUNS_SET_SPAN_AT (JOB_RUNS_SET_LINE_AT + RINGS_ALIGNED((unsigned long long)LINES_MAX * sizeof(JobRunsLine)))
+#define JOB_RUNS_SET_SPAN_AT                                                                                           \
+    (JOB_RUNS_SET_LINE_AT + RINGS_ALIGNED((unsigned long long)LINES_MAX * EMBED_SIZEOF(JobRunsLine)))
 #define JOB_RUNS_SET_BYTES                                                                                             \
-    (JOB_RUNS_SET_SPAN_AT + RINGS_ALIGNED((unsigned long long)JOB_RUNS_SPANS_MAX * sizeof(TerminalXtermSpan)))
+    (JOB_RUNS_SET_SPAN_AT + RINGS_ALIGNED((unsigned long long)JOB_RUNS_SPANS_MAX * EMBED_SIZEOF(TerminalXtermSpan)))
 #define JOB_RUNS_RING_BYTES ((unsigned long long)JOB_RUNS_MAX * JOB_RUNS_SET_BYTES)
 
 // the ring positions its byte stream and its segments only over counts of two's powers

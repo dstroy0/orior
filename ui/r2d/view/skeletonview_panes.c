@@ -35,22 +35,25 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
     {"Weights", R2D_SKELETONVIEW_WEIGHTS_PARTS, 1, skeletonview_weights_laid, skeletonview_weights_press,
      skeletonview_weights_right_press, skeletonview_weights_wheel, skeletonview_weights_dragged,
      skeletonview_weights_draw, R2D_SKELETONVIEW_WEIGHTS_SLIDER, R2D_SKELETON_WEIGHTS_SLIDERS},
-    {"Mesh Tools", R2D_SKELETONVIEW_SOFT_PARTS, 0, skeletonview_soft_laid, skeletonview_soft_press, NULL, NULL,
-     skeletonview_soft_dragged, skeletonview_soft_draw, R2D_SKELETONVIEW_SOFT_SLIDER, R2D_SKELETON_SOFT_SLIDERS},
+    {"Mesh Tools", R2D_SKELETONVIEW_SOFT_PARTS, 0, skeletonview_soft_laid, skeletonview_soft_press, EMBED_NULL,
+     EMBED_NULL, skeletonview_soft_dragged, skeletonview_soft_draw, R2D_SKELETONVIEW_SOFT_SLIDER,
+     R2D_SKELETON_SOFT_SLIDERS},
     {"Animations", R2D_SKELETONVIEW_LIST_PIN, 0, skeletonview_animations_laid, skeletonview_animations_press,
-     skeletonview_animations_right_press, skeletonview_animations_wheel, NULL, skeletonview_animations_draw, 0u, 0u},
+     skeletonview_animations_right_press, skeletonview_animations_wheel, EMBED_NULL, skeletonview_animations_draw, 0u,
+     0u},
     {"Skins", R2D_SKELETONVIEW_LIST_PARTS, 0, skeletonview_skins_laid, skeletonview_skins_press,
      skeletonview_skins_right_press, skeletonview_skins_wheel, skeletonview_skins_dragged, skeletonview_skins_draw, 0u,
      0u},
-    {"Playback", R2D_SKELETONVIEW_PLAYBACK_PARTS, 0, skeletonview_playback_laid, skeletonview_playback_press, NULL,
-     NULL, skeletonview_playback_dragged, skeletonview_playback_draw, R2D_SKELETONVIEW_PLAYBACK_SLIDER,
-     R2D_SKELETON_PLAYBACK_SLIDERS},
-    {"Slot Color", R2D_SKELETONVIEW_TINT_PARTS, 0, skeletonview_tint_laid, skeletonview_tint_press, NULL, NULL, NULL,
-     skeletonview_tint_draw, 0u, 0u},
-    {"Ghosting", R2D_SKELETONVIEW_GHOST_PARTS, 0, skeletonview_ghosts_laid, skeletonview_ghosts_press, NULL, NULL,
-     skeletonview_ghosts_dragged, skeletonview_ghosts_draw, R2D_SKELETONVIEW_GHOST_SLIDER, R2D_SKELETON_GHOST_SLIDERS},
-    {"Metrics", R2D_SKELETONVIEW_METRICS_PARTS, 0, skeletonview_metrics_laid, skeletonview_metrics_press, NULL, NULL,
-     NULL, skeletonview_metrics_draw, 0u, 0u},
+    {"Playback", R2D_SKELETONVIEW_PLAYBACK_PARTS, 0, skeletonview_playback_laid, skeletonview_playback_press,
+     EMBED_NULL, EMBED_NULL, skeletonview_playback_dragged, skeletonview_playback_draw,
+     R2D_SKELETONVIEW_PLAYBACK_SLIDER, R2D_SKELETON_PLAYBACK_SLIDERS},
+    {"Slot Color", R2D_SKELETONVIEW_TINT_PARTS, 0, skeletonview_tint_laid, skeletonview_tint_press, EMBED_NULL,
+     EMBED_NULL, EMBED_NULL, skeletonview_tint_draw, 0u, 0u},
+    {"Ghosting", R2D_SKELETONVIEW_GHOST_PARTS, 0, skeletonview_ghosts_laid, skeletonview_ghosts_press, EMBED_NULL,
+     EMBED_NULL, skeletonview_ghosts_dragged, skeletonview_ghosts_draw, R2D_SKELETONVIEW_GHOST_SLIDER,
+     R2D_SKELETON_GHOST_SLIDERS},
+    {"Metrics", R2D_SKELETONVIEW_METRICS_PARTS, 0, skeletonview_metrics_laid, skeletonview_metrics_press, EMBED_NULL,
+     EMBED_NULL, EMBED_NULL, skeletonview_metrics_draw, 0u, 0u},
     {"Outline", R2D_SKELETONVIEW_OUTLINE_PARTS, 1, skeletonview_outline_laid, skeletonview_outline_press,
      skeletonview_outline_right_press, skeletonview_outline_wheel, skeletonview_outline_dragged,
      skeletonview_outline_draw, 0u, 0u},
@@ -60,19 +63,19 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
     {"Export", R2D_SKELETONVIEW_EXPORT_PARTS, 0, skeletonview_export_laid, skeletonview_export_press,
      skeletonview_export_right_press, skeletonview_export_wheel, skeletonview_export_dragged, skeletonview_export_draw,
      R2D_SKELETONVIEW_EXPORT_PREVIEW + R2D_SKELETONVIEW_EXPORT_PREVIEW_SLIDER, 1u},
-    {"Pack Settings", R2D_SKELETONVIEW_PACK_PARTS, 0, skeletonview_pack_laid, skeletonview_pack_press, NULL, NULL, NULL,
-     skeletonview_pack_draw, 0u, 0u},
-    {"Texture Packer", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_packer_laid, skeletonview_packer_press, NULL,
-     NULL, NULL, skeletonview_packer_draw, 0u, 0u},
+    {"Pack Settings", R2D_SKELETONVIEW_PACK_PARTS, 0, skeletonview_pack_laid, skeletonview_pack_press, EMBED_NULL,
+     EMBED_NULL, EMBED_NULL, skeletonview_pack_draw, 0u, 0u},
+    {"Texture Packer", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_packer_laid, skeletonview_packer_press,
+     EMBED_NULL, EMBED_NULL, EMBED_NULL, skeletonview_packer_draw, 0u, 0u},
     {"Texture Unpacker", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_unpacker_laid, skeletonview_unpacker_press,
-     NULL, NULL, NULL, skeletonview_unpacker_draw, 0u, 0u},
+     EMBED_NULL, EMBED_NULL, EMBED_NULL, skeletonview_unpacker_draw, 0u, 0u},
     {"Audio", R2D_SKELETONVIEW_AUDIO_PARTS, 0, skeletonview_audio_laid, skeletonview_audio_press,
      skeletonview_audio_right_press, skeletonview_audio_wheel, skeletonview_audio_dragged, skeletonview_audio_draw,
      R2D_SKELETONVIEW_AUDIO_VOLUME, 1u},
-    {"Problems", R2D_SKELETONVIEW_PROBLEMS_PARTS, 1, skeletonview_problems_laid, skeletonview_problems_press, NULL,
-     skeletonview_problems_wheel, NULL, skeletonview_problems_draw, 0u, 0u},
-    {"Import PSD", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_psd_laid, skeletonview_psd_press, NULL, NULL, NULL,
-     skeletonview_psd_draw, 0u, 0u},
+    {"Problems", R2D_SKELETONVIEW_PROBLEMS_PARTS, 1, skeletonview_problems_laid, skeletonview_problems_press,
+     EMBED_NULL, skeletonview_problems_wheel, EMBED_NULL, skeletonview_problems_draw, 0u, 0u},
+    {"Import PSD", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_psd_laid, skeletonview_psd_press, EMBED_NULL,
+     EMBED_NULL, EMBED_NULL, skeletonview_psd_draw, 0u, 0u},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
@@ -199,7 +202,7 @@ unsigned int skeletonview_panes_right_press(const SkeletonviewCtx *args)
     const unsigned int pane = (work->index - R2D_SKELETONVIEW_PANE(0u)) / R2D_SKELETONVIEW_PANE_SPAN;
     const unsigned int part = (work->index - R2D_SKELETONVIEW_PANE(0u)) % R2D_SKELETONVIEW_PANE_SPAN;
     const int own = (part >= R2D_SKELETONVIEW_PANE_OWN) && (part < s_view_panes[pane].parts);
-    return (own && (s_view_panes[pane].right_press != NULL))
+    return (own && (s_view_panes[pane].right_press != EMBED_NULL))
                ? s_view_panes[pane].right_press(
                      &(SkeletonviewCtx){.work = work, .shown = args->shown, .laid = args->laid, .at = part})
                : WORK_TAKEN;
@@ -216,7 +219,7 @@ int skeletonview_panes_wheel(const SkeletonviewCtx *args)
     }
     // the pane under the pointer takes the wheel, also where it has no list
     const unsigned int pane = (index - R2D_SKELETONVIEW_PANE(0u)) / R2D_SKELETONVIEW_PANE_SPAN;
-    if (s_view_panes[pane].wheel != NULL)
+    if (s_view_panes[pane].wheel != EMBED_NULL)
     {
         (void)s_view_panes[pane].wheel(args);
     }
@@ -237,7 +240,8 @@ int skeletonview_panes_dragged(const SkeletonviewCtx *args)
     int taken = 0;
     for (unsigned int pane = 0u; !taken && (pane < R2D_SKELETON_PANES); pane += 1u)
     {
-        taken = panes->pane[pane].open && (s_view_panes[pane].dragged != NULL) && s_view_panes[pane].dragged(args);
+        taken =
+            panes->pane[pane].open && (s_view_panes[pane].dragged != EMBED_NULL) && s_view_panes[pane].dragged(args);
     }
     return taken;
 }

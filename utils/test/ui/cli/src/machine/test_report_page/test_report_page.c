@@ -23,10 +23,10 @@ void tearDown(void)
 
 void test_a_page_stays_within_its_limit_and_names_its_template_and_category(void)
 {
-    memor.set(&(MemoriaCfg){.dst = s_logs, .val = 'x', .bytes = sizeof(s_logs) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_logs, .val = 'x', .bytes = EMBED_SIZEOF(s_logs) - 1u});
     const Report report = {"ui", "t", "w", "", s_logs, "a_program"};
-    VerbaLinea page = {s_page, sizeof(s_page), 0ULL};
-    EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &report, .root = NULL, .out = &page);
+    VerbaLinea page = {s_page, EMBED_SIZEOF(s_page), 0ULL};
+    EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &report, .root = EMBED_NULL, .out = &page);
     (void)mmgr_line_finish(&page);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(REPORT_ADDRESS + 200u, page.at);
     CLI_TEST_ASSERT_CONTAINS("template=bug_report.yml", s_page);

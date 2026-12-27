@@ -25,13 +25,13 @@ static int own_row(unsigned int at, CommandLineItem *item, char *text)
     char *const command = text + LABEL_MAX_LEN;
     char *const args = command + LABEL_MAX_LEN;
     VerbaLinea label_line = {label, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&label_line, (item->label != NULL) ? item->label : "");
+    mmgr_line_put(&label_line, (item->label != EMBED_NULL) ? item->label : "");
     (void)mmgr_line_finish(&label_line);
     VerbaLinea command_line = {command, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&command_line, (item->command != NULL) ? item->command : "");
+    mmgr_line_put(&command_line, (item->command != EMBED_NULL) ? item->command : "");
     (void)mmgr_line_finish(&command_line);
     VerbaLinea args_line = {args, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&args_line, (item->args != NULL) ? item->args : "");
+    mmgr_line_put(&args_line, (item->args != EMBED_NULL) ? item->args : "");
     (void)mmgr_line_finish(&args_line);
     item->label = label;
     item->command = command;
@@ -79,7 +79,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -99,9 +99,9 @@ int program_main(int word_count, char **words)
 
     EditorShape shape;
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
-                         .size = sizeof(s_text) - 1u, .shape = &shape),
+                         .size = EMBED_SIZEOF(s_text) - 1u, .shape = &shape),
               "the text is stored");
-    EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = NULL);
+    EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = EMBED_NULL);
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = s_key, .path = s_path, .line = 4ULL);
     cli_check(EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u) == 5u, "five crumbs are");
     cli_check(crumb_is(0u, CLI_CRUMB_FOLDER, "src") && crumb_is(1u, CLI_CRUMB_FOLDER, "code") &&
@@ -139,8 +139,8 @@ int program_main(int word_count, char **words)
     // a row cut short: the crumbs that fit whole, none drawn in part
     const Rect second = EMBED_CALL(gui_crumbs.place, GuiCrumbsCfg, .index = 1u);
     const Rect narrow = {0, 0, second.x + second.width + 4, 40};
-    (void)EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = NULL, .palette = palette, .size = size, .x_f32 = 10.0f,
-                     .baseline = 26, .clip = narrow, .scale = 100);
+    (void)EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = EMBED_NULL, .palette = palette, .size = size,
+                     .x_f32 = 10.0f, .baseline = 26, .clip = narrow, .scale = 100);
     const Rect last = EMBED_CALL(gui_crumbs.place, GuiCrumbsCfg, .index = 1u);
     cli_check((EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) == 2u) &&
                   (last.x + last.width <= narrow.x + narrow.width),
@@ -179,7 +179,7 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u) == 0u),
               "with the setting off no crumb is positioned");
     EMBED_CALL(cli_crumbs.displayed_set, CliCrumbsCfg, .on = 1);
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .path = NULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .path = EMBED_NULL);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

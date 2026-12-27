@@ -89,7 +89,7 @@ typedef struct
 
 // the notebooks open as models at once, at max, and the place in the models' cell of the model `at_`
 #define CLI_NOTEBOOK_MODELS_MAX 64u
-#define CLI_NOTEBOOK_MODEL_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookModel *))
+#define CLI_NOTEBOOK_MODEL_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliNotebookModel *))
 
 // A notebook open as a model, in one cell of its own with its key and its path after it. Its place stays fixed while it
 // stands open, and the kernel's receiver gets it as its context. Also the tree that the code read its file into, and
@@ -103,8 +103,8 @@ typedef struct
 // whether it changed since its save. Also its kernel, the kernel's state, and the kernel's name, display text and
 // language, each in the model's own bytes. Also the sentence last asked of it in the model's own bytes, with its bytes.
 //
-// Also whether a job has its kernel, and the text of the kernel that the job starts, NULL for none. Also whether the
-// notebook let that kernel go. Also the row of the kernel to start after the job, one more than its place, 0 for
+// Also whether a job has its kernel, and the text of the kernel that the job starts, EMBED_NULL for none. Also whether
+// the notebook let that kernel go. Also the row of the kernel to start after the job, one more than its place, 0 for
 // none, and whether the reader chose that one. Also the last turn given to a cell, and whether the notebook closed.
 // A closed one stays in its place until the job ends, because the receiver of the kernel has it as its context.
 //
@@ -166,15 +166,15 @@ typedef struct
 
 // the places in the model's movable cells of the cell `at_`, of the row the cell `at_` starts at, of the output `at_`
 // and of the gone cell `at_`
-#define CLI_NOTEBOOK_CELL_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookCell))
+#define CLI_NOTEBOOK_CELL_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliNotebookCell))
 #define CLI_NOTEBOOK_FIRST_ROW_AT(model_, at_)                                                                         \
-    ((model_)->first_row_at + ((unsigned long long)(at_) * sizeof(unsigned int)))
-#define CLI_NOTEBOOK_OUTPUT_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookOutput))
-#define CLI_NOTEBOOK_GONE_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookGone))
+    ((model_)->first_row_at + ((unsigned long long)(at_) * EMBED_SIZEOF(unsigned int)))
+#define CLI_NOTEBOOK_OUTPUT_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliNotebookOutput))
+#define CLI_NOTEBOOK_GONE_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliNotebookGone))
 
-// the model open under `key`, NULL for none (notebook_cells.c)
+// the model open under `key`, EMBED_NULL for none (notebook_cells.c)
 CliNotebookModel *cli_notebook_model_of(const CliNotebookModelCtx *args);
-// the model that a model's place stands for, NULL past the last, for the step and the kernels (notebook_cells.c)
+// the model that a model's place stands for, EMBED_NULL past the last, for the step and the kernels (notebook_cells.c)
 CliNotebookModel *cli_notebook_model_at(const CliNotebookModelCtx *args);
 // the key of the cell `cell`'s document, or of its output `output` where that is not CLI_NOTEBOOK_NONE, written into
 // `out`. The size of `out` is for the model's key and CLI_NOTEBOOK_KEY_MORE (notebook_cells.c)

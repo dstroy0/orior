@@ -24,8 +24,8 @@ static int path_goes(const char *path, const char *folder, const char *related, 
     char again[REDDO2D_ART_PATH];
     EMBED_CALL(r2d_path_related, R2dPathCfg, .path = path, .folder = folder, .name_out = made);
     const int fits = EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = made, .folder = folder, .name_out = again);
-    return fits && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = related, .cap = sizeof(made)) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = again, .other = whole, .cap = sizeof(again));
+    return fits && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = related, .cap = EMBED_SIZEOF(made)) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = again, .other = whole, .cap = EMBED_SIZEOF(again));
 }
 
 int program_main(int word_count, char **words)

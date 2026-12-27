@@ -9,12 +9,12 @@
 
 extern "C" long residual_program(const EngineResidualRequest *request, EngineStep program[RESIDUAL_STEPS])
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return RESIDUAL_ERROR;
     }
     EngineError *const error = request->error;
-    if (!RESIDUAL_CHECK(program != NULL, &program, error, ENGINE_ERROR_REQUEST))
+    if (!RESIDUAL_CHECK(program != EMBED_NULL, &program, error, ENGINE_ERROR_REQUEST))
     {
         return RESIDUAL_ERROR;
     }
@@ -42,16 +42,16 @@ extern "C" long residual_program(const EngineResidualRequest *request, EngineSte
     {
         return RESIDUAL_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = RESIDUAL_STEPS * sizeof(EngineStep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = RESIDUAL_STEPS * EMBED_SIZEOF(EngineStep), .val = 0);
     unsigned int at = 0u;
     // the comb runs before the save, and both terms take it alike
     program[at].operation = ENGINE_COMB;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[at].orders, .src = request->comb,
-               .bytes = sizeof(program[at].orders));
+               .bytes = EMBED_SIZEOF(program[at].orders));
     at += 1u;
     program[at].operation = ENGINE_SMOOTH;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[at].orders, .src = request->smooth_orders,
-               .bytes = sizeof(program[at].orders));
+               .bytes = EMBED_SIZEOF(program[at].orders));
     at += 1u;
     for (unsigned int spacing = 0u; spacing < ENGINE_SPACINGS; spacing += 1u)
     {
@@ -67,7 +67,7 @@ extern "C" long residual_program(const EngineResidualRequest *request, EngineSte
     at += 1u;
     program[at].operation = ENGINE_SMOOTH;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[at].orders, .src = request->background_orders,
-               .bytes = sizeof(program[at].orders));
+               .bytes = EMBED_SIZEOF(program[at].orders));
     at += 1u;
     for (unsigned int spacing = 0u; spacing < ENGINE_SPACINGS; spacing += 1u)
     {

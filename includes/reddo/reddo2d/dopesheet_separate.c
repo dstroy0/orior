@@ -176,7 +176,7 @@ static int separate_part_made(const Reddo2dDopesheetCfg *args, const SeparateTim
         entry->values[curve] = from->values[place];
         entry->rise[curve] = from->rise[place];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->handles[curve], .src = from->handles[place],
-                   .bytes = sizeof(entry->handles[curve]));
+                   .bytes = EMBED_SIZEOF(entry->handles[curve]));
     }
     return separate_lines_put(args, entry, part == 1u);
 }
@@ -283,26 +283,26 @@ static void separate_piece_cut(const SeparateKey *key, const SeparateKey *next, 
 // the piece of the step of `axis` over the span `span`
 static SeparatePiece separate_piece(const SeparateAxis *axis, const SeparateSpan *span)
 {
-    const SeparateKey *const key = (axis->passed != 0u) ? &axis->keys[axis->passed - 1u] : NULL;
-    const SeparateKey *const next = (axis->passed < axis->count) ? &axis->keys[axis->passed] : NULL;
-    const int begins = (key != NULL) && (key->tick == span->tick);
-    const int ends = (next != NULL) ? (next->tick == span->next_tick) : (span->next_tick < 0LL);
-    const int moves = (key != NULL) && (next != NULL);
+    const SeparateKey *const key = (axis->passed != 0u) ? &axis->keys[axis->passed - 1u] : EMBED_NULL;
+    const SeparateKey *const next = (axis->passed < axis->count) ? &axis->keys[axis->passed] : EMBED_NULL;
+    const int begins = (key != EMBED_NULL) && (key->tick == span->tick);
+    const int ends = (next != EMBED_NULL) ? (next->tick == span->next_tick) : (span->next_tick < 0LL);
+    const int moves = (key != EMBED_NULL) && (next != EMBED_NULL);
     // the setup pose holds up to the first key, as a stepped key does
-    const int holds = (next != NULL) && ((key == NULL) || (key->curve == REDDO2D_CURVE_STEPPED));
+    const int holds = (next != EMBED_NULL) && ((key == EMBED_NULL) || (key->curve == REDDO2D_CURVE_STEPPED));
     // a step that holds its value moves only where it jumps to another value at the next key
     int jumps = 0;
     for (unsigned int curve = 0u; curve < axis->curves; curve += 1u)
     {
-        const double value = (key != NULL) ? key->value[curve] : (double)axis->rest[curve];
+        const double value = (key != EMBED_NULL) ? key->value[curve] : (double)axis->rest[curve];
         jumps = jumps || (holds && ends && (next->value[curve] != value));
     }
     const unsigned int rested = holds ? REDDO2D_CURVE_STEPPED : REDDO2D_CURVE_LINEAR;
     SeparatePiece piece = {
-        .curve = (key != NULL) ? key->curve : rested, .flat = holds ? !jumps : !moves, .whole = begins && ends};
+        .curve = (key != EMBED_NULL) ? key->curve : rested, .flat = holds ? !jumps : !moves, .whole = begins && ends};
     for (unsigned int curve = 0u; curve < axis->curves; curve += 1u)
     {
-        const double value = (key != NULL) ? key->value[curve] : (double)axis->rest[curve];
+        const double value = (key != EMBED_NULL) ? key->value[curve] : (double)axis->rest[curve];
         const double end = (holds && ends) ? next->value[curve] : value;
         const float across = holds ? 1.0f : SEPARATE_THIRD;
         piece.value[curve] = value;
@@ -353,13 +353,13 @@ static void separate_key_taken(const Reddo2dDopesheetEntry *entry, unsigned int 
 }
 
 // The key of both at one time of the join from the pieces `pieces` of the two parts. `held` has the key of each part at
-// that time, NULL where a part has none. The key goes on the entry of the first of them, and the entry of the other
-// loses its statement. `span` is the time up to the next key, 0 where none is. 1, or 0 where the text has no room
+// that time, EMBED_NULL where a part has none. The key goes on the entry of the first of them, and the entry of the
+// other loses its statement. `span` is the time up to the next key, 0 where none is. 1, or 0 where the text has no room
 static int separate_joined(const Reddo2dDopesheetCfg *args, const SeparateTimelines *lines, const SeparatePiece *pieces,
                            const SeparateKey *const *held, double span)
 {
-    const SeparateKey *const lead = (held[0] != NULL) ? held[0] : held[1];
-    const int both = (held[0] != NULL) && (held[1] != NULL);
+    const SeparateKey *const lead = (held[0] != EMBED_NULL) ? held[0] : held[1];
+    const int both = (held[0] != EMBED_NULL) && (held[1] != EMBED_NULL);
     Reddo2dDopesheetEntry *const entry = &args->entries[lead->at];
     const SeparatePiece *const moves = pieces[0].flat ? &pieces[1] : &pieces[0];
     const int flat = pieces[0].flat && pieces[1].flat;
@@ -380,7 +380,7 @@ static int separate_joined(const Reddo2dDopesheetCfg *args, const SeparateTimeli
             entry->values[place] = (float)pieces[part].value[own];
             entry->rise[place] = (float)(pieces[part].end[own] - pieces[part].value[own]);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->handles[place], .src = pieces[part].handles[own],
-                       .bytes = sizeof(entry->handles[place]));
+                       .bytes = EMBED_SIZEOF(entry->handles[place]));
         }
     }
     entry->span = (span > 0.0) ? span : 1.0;
@@ -403,26 +403,26 @@ static int separate_walked(const Reddo2dDopesheetCfg *args, const SeparateTimeli
     int put = 1;
     while (put && ((axes[0].passed < axes[0].count) || (axes[1].passed < axes[1].count)))
     {
-        const SeparateKey *heads[2] = {NULL, NULL};
+        const SeparateKey *heads[2] = {EMBED_NULL, EMBED_NULL};
         for (unsigned int part = 0u; part < 2u; part += 1u)
         {
-            heads[part] = (axes[part].passed < axes[part].count) ? &axes[part].keys[axes[part].passed] : NULL;
+            heads[part] = (axes[part].passed < axes[part].count) ? &axes[part].keys[axes[part].passed] : EMBED_NULL;
         }
-        const int second = (heads[0] == NULL) || ((heads[1] != NULL) && (heads[1]->tick < heads[0]->tick));
+        const int second = (heads[0] == EMBED_NULL) || ((heads[1] != EMBED_NULL) && (heads[1]->tick < heads[0]->tick));
         const SeparateKey *const lead = second ? heads[1] : heads[0];
-        const SeparateKey *next = NULL;
+        const SeparateKey *next = EMBED_NULL;
         for (unsigned int part = 0u; part < 2u; part += 1u)
         {
-            const int here = (heads[part] != NULL) && (heads[part]->tick == lead->tick);
-            heads[part] = here ? heads[part] : NULL;
+            const int here = (heads[part] != EMBED_NULL) && (heads[part]->tick == lead->tick);
+            heads[part] = here ? heads[part] : EMBED_NULL;
             // a key at the time of the join passes, and it adds 1
             axes[part].passed += (unsigned int)here;
             const SeparateKey *const after =
-                (axes[part].passed < axes[part].count) ? &axes[part].keys[axes[part].passed] : NULL;
-            next = ((after != NULL) && ((next == NULL) || (after->tick < next->tick))) ? after : next;
+                (axes[part].passed < axes[part].count) ? &axes[part].keys[axes[part].passed] : EMBED_NULL;
+            next = ((after != EMBED_NULL) && ((next == EMBED_NULL) || (after->tick < next->tick))) ? after : next;
         }
-        const SeparateSpan span = {lead->tick, lead->time, (next != NULL) ? next->tick : -1LL,
-                                   (next != NULL) ? next->time : lead->time};
+        const SeparateSpan span = {lead->tick, lead->time, (next != EMBED_NULL) ? next->tick : -1LL,
+                                   (next != EMBED_NULL) ? next->time : lead->time};
         const SeparatePiece pieces[2] = {separate_piece(&axes[0], &span), separate_piece(&axes[1], &span)};
         put = separate_joined(args, lines, pieces, heads, span.next_time - span.time);
     }
@@ -454,8 +454,8 @@ static int separate_join(const Reddo2dDopesheetCfg *args, const SeparateTimeline
         return 1;
     }
     SeparateKey *const keys = (SeparateKey *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)records * sizeof(SeparateKey), args->owner);
-    if (keys == NULL)
+        (unsigned long long)records * EMBED_SIZEOF(SeparateKey), args->owner);
+    if (keys == EMBED_NULL)
     {
         return 0;
     }
@@ -471,7 +471,7 @@ static int separate_join(const Reddo2dDopesheetCfg *args, const SeparateTimeline
             }
         }
     }
-    const unsigned int sorted = statement_sorted(keys, records, sizeof(SeparateKey), separate_order, args->owner);
+    const unsigned int sorted = statement_sorted(keys, records, EMBED_SIZEOF(SeparateKey), separate_order, args->owner);
     axes[0].keys = keys;
     axes[1].keys = keys + axes[0].count;
     const int put = (sorted != REDDO2D_NONE) && separate_walked(args, lines, axes);

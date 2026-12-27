@@ -38,8 +38,8 @@ typedef struct R2dSkeletonListCfg R2dSkeletonListCfg;
 
 // The lists of the `count` rows at `rows_read` into `shown_out`, from its `first` entries on. `places_read` has the
 // place of the record of each row. `skin` is the place of the active skin, and `animation` is the name of the active
-// animation, NULL for none. The `pins` pins at `pins_read` are the places of their skins, the top one first. A closed
-// folder shows no entry under it
+// animation, EMBED_NULL for none. The `pins` pins at `pins_read` are the places of their skins, the top one first. A
+// closed folder shows no entry under it
 void r2d_skeleton_list_read(const R2dSkeletonListCfg *args);
 
 struct R2dSkeletonListCfg

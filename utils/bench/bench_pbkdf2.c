@@ -37,7 +37,7 @@ int program_main(int word_count, char **words)
                                "abandon abandon abandon about";
     static const char salt[] = "mnemonic";
 
-    char password[sizeof(base)];
+    char password[EMBED_SIZEOF(base)];
     unsigned char seed[BIP39_SEED_BYTES];
     unsigned char fold = 0u;
 
@@ -46,12 +46,12 @@ int program_main(int word_count, char **words)
     {
         // A different first letter each trial. Thus nothing can move out of the loop, and the work is identical to a
         // real candidate.
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = password, .src = base, .bytes = sizeof(base));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = password, .src = base, .bytes = EMBED_SIZEOF(base));
         password[0] = (char)('a' + (trial % 26u));
         if (!pbkdf2_hmac_sha512(
                 password, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                 salt, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = salt, .cap = PLATFORM_TEXT_TO_TERMINATOR),
-                BIP39_ITERATIONS, seed, sizeof(seed)))
+                BIP39_ITERATIONS, seed, EMBED_SIZEOF(seed)))
         {
             {
                 VerbaLinea *const output_line = platform_line_out();
@@ -61,7 +61,7 @@ int program_main(int word_count, char **words)
             }
             return 1;
         }
-        fold ^= seed[trial % sizeof(seed)];
+        fold ^= seed[trial % EMBED_SIZEOF(seed)];
     }
     const unsigned long long ended = platform_clock_ns();
 

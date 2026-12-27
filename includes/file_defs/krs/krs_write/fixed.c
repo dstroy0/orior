@@ -34,7 +34,7 @@ static inline int fixed_text_order(const char *left, const char *right, embed_wo
 
 // The four fixed registers the kernel the system accepted leaves at its probe place. The lines come in this order.
 static const char *const s_fixed_names[] = {"zero", "lane_number", "record", "index"};
-#define KRS_FIXED_NAMES ((unsigned int)(sizeof(s_fixed_names) / sizeof(s_fixed_names[0])))
+#define KRS_FIXED_NAMES ((unsigned int)(EMBED_SIZEOF(s_fixed_names) / EMBED_SIZEOF(s_fixed_names[0])))
 
 // The max fixed lines a ruleset gives, and the longest line.
 #define KRS_FIXED_GIVEN_MAX 64u
@@ -61,21 +61,21 @@ static unsigned int s_registers;
 // Return the count. Return 0 if there is no path or no file.
 static unsigned int fixed_given_read(const char *krs_path, KrsFixedGiven *given)
 {
-    const unsigned char *file_bytes = NULL;
+    const unsigned char *file_bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     unsigned long long file_at = 0ULL;
     unsigned int count = 0u;
-    if ((krs_path == NULL) || !qry_member_file_blob(krs_path, &file_bytes, &file_size))
+    if ((krs_path == EMBED_NULL) || !qry_member_file_blob(krs_path, &file_bytes, &file_size))
     {
         return 0u;
     }
     char line[KRS_FIXED_LINE];
-    while (line_read(file_bytes, file_size, &file_at, line, sizeof(line)) && (count < KRS_FIXED_GIVEN_MAX))
+    while (line_read(file_bytes, file_size, &file_at, line, EMBED_SIZEOF(line)) && (count < KRS_FIXED_GIVEN_MAX))
     {
         char type[64];
         char name[64];
         const char *at = line;
-        if (!line_word(&at, type, sizeof(type)) || !line_word(&at, name, sizeof(name)) ||
+        if (!line_word(&at, type, EMBED_SIZEOF(type)) || !line_word(&at, name, EMBED_SIZEOF(name)) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "fixed",
                          .ci = EMBED_FALSE)))
         {
@@ -84,12 +84,12 @@ static unsigned int fixed_given_read(const char *krs_path, KrsFixedGiven *given)
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
         {
-            VerbaLinea buffer_line = mmgr_line_over(given[count].name, sizeof(given[count].name));
+            VerbaLinea buffer_line = mmgr_line_over(given[count].name, EMBED_SIZEOF(given[count].name));
             mmgr_line_put(&buffer_line, name);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(given[count].line, sizeof(given[count].line));
+            VerbaLinea buffer_line = mmgr_line_over(given[count].line, EMBED_SIZEOF(given[count].line));
             mmgr_line_put(&buffer_line, line);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -98,8 +98,8 @@ static unsigned int fixed_given_read(const char *krs_path, KrsFixedGiven *given)
     return count;
 }
 
-// Return the line the ruleset gave `name` before this run, of the `count` lines in `given`. Return NULL if it gave
-// none.
+// Return the line the ruleset gave `name` before this run, of the `count` lines in `given`. Return EMBED_NULL if it
+// gave none.
 static const char *fixed_given_of(const KrsFixedGiven *given, unsigned int count, const char *name)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -110,7 +110,7 @@ static const char *fixed_given_of(const KrsFixedGiven *given, unsigned int count
             return given[at].line;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Return 1 if `name` is one of the four names the kernel's probe place answers for.
@@ -142,7 +142,7 @@ static void fixed_answers_read(const char *ksc_path, int *answered, unsigned lon
         unsigned long long bits = 0ULL;
         const char *const text = kfile_lines_line(&s_file, &walk, line);
         const char *read = text;
-        if (text == NULL)
+        if (text == EMBED_NULL)
         {
             continue;
         }
@@ -202,17 +202,19 @@ static void fixed_register_add(const char *name, const char *line)
 {
     const char *const equals = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                           .other = "= ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if ((equals == NULL) || (s_registers >= KRS_FIXED_GIVEN_MAX))
+    if ((equals == EMBED_NULL) || (s_registers >= KRS_FIXED_GIVEN_MAX))
     {
         return;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_register[s_registers].name, sizeof(s_register[s_registers].name));
+        VerbaLinea buffer_line =
+            mmgr_line_over(s_register[s_registers].name, EMBED_SIZEOF(s_register[s_registers].name));
         mmgr_line_put(&buffer_line, name);
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_register[s_registers].text, sizeof(s_register[s_registers].text));
+        VerbaLinea buffer_line =
+            mmgr_line_over(s_register[s_registers].text, EMBED_SIZEOF(s_register[s_registers].text));
         mmgr_line_put(&buffer_line, equals + 2);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -235,12 +237,12 @@ unsigned int krs_fixed_read(const char *ksc_path, const char *krs_path)
         if (answered[name] != 0)
         {
             char line[KRS_FIXED_LINE];
-            fixed_line_of(name, number[name], top, line, sizeof(line));
+            fixed_line_of(name, number[name], top, line, EMBED_SIZEOF(line));
             fixed_register_add(s_fixed_names[name], line);
             continue;
         }
         const char *const given_text = fixed_given_of(s_given, givens, s_fixed_names[name]);
-        if (given_text != NULL)
+        if (given_text != EMBED_NULL)
         {
             fixed_register_add(s_fixed_names[name], given_text);
         }
@@ -283,19 +285,19 @@ int krs_fixed_placed(char *text, embed_word room)
     for (const char *walk = text; *walk != '\0';)
     {
         const char before = (walk == text) ? ' ' : walk[-1];
-        const KrsFixedRegister *found = NULL;
-        for (unsigned int each = 0u; (found == NULL) && (each < s_registers); each += 1u)
+        const KrsFixedRegister *found = EMBED_NULL;
+        for (unsigned int each = 0u; (found == EMBED_NULL) && (each < s_registers); each += 1u)
         {
             const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_register[each].text,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR);
             const int whole = !fixed_word_character(before) && (before != '{') &&
                               (fixed_text_order(walk, s_register[each].text, (embed_word)(length)) == 0) &&
                               !fixed_word_character(walk[length]);
-            found = (whole && fixed_numeric(s_register[each].text)) ? &s_register[each] : NULL;
+            found = (whole && fixed_numeric(s_register[each].text)) ? &s_register[each] : EMBED_NULL;
         }
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
-            if ((at + 2u) >= sizeof(placed))
+            if ((at + 2u) >= EMBED_SIZEOF(placed))
             {
                 return 0;
             }
@@ -304,13 +306,13 @@ int krs_fixed_placed(char *text, embed_word room)
             walk += 1;
             continue;
         }
-        VerbaLinea formed_line_1 = mmgr_line_over(placed + at, sizeof(placed) - at);
+        VerbaLinea formed_line_1 = mmgr_line_over(placed + at, EMBED_SIZEOF(placed) - at);
         mmgr_line_put(&formed_line_1, "{");
         mmgr_line_put(&formed_line_1, found->name);
         mmgr_line_put(&formed_line_1, "}");
         (void)mmgr_line_finish(&formed_line_1);
         const int added = (int)formed_line_1.at;
-        if ((added < 0) || ((at + (embed_word)added) >= sizeof(placed)))
+        if ((added < 0) || ((at + (embed_word)added) >= EMBED_SIZEOF(placed)))
         {
             return 0;
         }
@@ -346,13 +348,14 @@ unsigned int krs_fixed_written(char *out, embed_word cap, embed_word *at, const 
         if (answered[name] != 0)
         {
             char line[KRS_FIXED_LINE];
-            fixed_line_of(name, number[name], top, line, sizeof(line));
+            fixed_line_of(name, number[name], top, line, EMBED_SIZEOF(line));
             *at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = cap, .at = *at, .text = line});
             *at = verba_littera.ch(&(VerbaLitteraCfg){.out = out, .cap = cap, .at = *at, .ch = '\n'});
             written += 1u;
             const char *const before = fixed_given_of(s_given, givens, s_fixed_names[name]);
-            if ((before != NULL) && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = before,
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = line, .ci = EMBED_FALSE)))
+            if ((before != EMBED_NULL) &&
+                (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = before, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = line, .ci = EMBED_FALSE)))
             {
                 removed[removals] = before;
                 removals += 1u;
@@ -360,7 +363,7 @@ unsigned int krs_fixed_written(char *out, embed_word cap, embed_word *at, const 
             continue;
         }
         const char *const given_text = fixed_given_of(s_given, givens, s_fixed_names[name]);
-        if (given_text != NULL)
+        if (given_text != EMBED_NULL)
         {
             *at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = cap, .at = *at, .text = given_text});
             *at = verba_littera.ch(&(VerbaLitteraCfg){.out = out, .cap = cap, .at = *at, .ch = '\n'});
@@ -389,7 +392,7 @@ unsigned int krs_fixed_written(char *out, embed_word cap, embed_word *at, const 
     if (removals != 0u)
     {
         char krf[1200];
-        krf_path_beside(ksc_path, krf, sizeof(krf));
+        krf_path_beside(ksc_path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed(krf, "krs", "replaced", removed, removals))
         {
             VerbaLinea *const output_line = platform_line_out();

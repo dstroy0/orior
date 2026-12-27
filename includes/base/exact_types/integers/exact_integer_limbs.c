@@ -82,7 +82,7 @@ void limbs_long_product(embed_u32 *result, const embed_u32 *left, embed_word lef
     const embed_word columns = left_count + right_count;
     if ((left_count == 0u) || (right_count == 0u))
     {
-        memor.set(&(MemoriaCfg){.dst = result, .bytes = columns * sizeof(result[0]), .val = 0u});
+        memor.set(&(MemoriaCfg){.dst = result, .bytes = columns * EMBED_SIZEOF(result[0]), .val = 0u});
         return;
     }
     embed_u64 low = 0u;
@@ -155,8 +155,8 @@ static void limbs_karatsuba_in(embed_u32 *result, const embed_u32 *left, const e
     embed_u32 *const left_sum = work;
     embed_u32 *const right_sum = &work[high + 1u];
     embed_u32 *const middle = &work[2u * (high + 1u)];
-    memor.cpy(&(MemoriaCfg){.dst = left_sum, .src = &left[low], .bytes = high * sizeof(embed_u32)});
-    memor.cpy(&(MemoriaCfg){.dst = right_sum, .src = &right[low], .bytes = high * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = left_sum, .src = &left[low], .bytes = high * EMBED_SIZEOF(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = right_sum, .src = &right[low], .bytes = high * EMBED_SIZEOF(embed_u32)});
     left_sum[high] = limbs_accumulate(left_sum, high, left, low); // NOSONAR
     right_sum[high] = limbs_accumulate(right_sum, high, right, low);
     limbs_product_in(middle, left_sum, high + 1u, right_sum, high + 1u, rest);
@@ -195,7 +195,7 @@ static void limbs_product_in(embed_u32 *result, const embed_u32 *left, embed_wor
     }
     embed_u32 *const slice = work;
     embed_u32 *const rest = &work[2u * right_count];
-    memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(embed_u32), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * EMBED_SIZEOF(embed_u32), .val = 0u});
     for (embed_word start = 0u; start < left_count; start += right_count)
     {
         const embed_word piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
@@ -211,8 +211,8 @@ int limbs_product(embed_u32 *result, const embed_u32 *left, embed_word left_coun
                   embed_word right_count)
 {
     const embed_word needed = limbs_product_work(left_count, right_count);
-    embed_u32 *const work = (needed == 0u) ? NULL : exact_work_taken(needed, 0);
-    if ((needed != 0u) && (work == NULL))
+    embed_u32 *const work = (needed == 0u) ? EMBED_NULL : exact_work_taken(needed, 0);
+    if ((needed != 0u) && (work == EMBED_NULL))
     {
         return 0;
     }
@@ -297,7 +297,7 @@ void fermat_shift(embed_u32 *result, const embed_u32 *value, embed_word shift, e
     shift = negated ? (shift - bits) : shift;
     const embed_word limb_shift = shift / LIMB_BITS;
     const unsigned int part = (unsigned int)(shift % LIMB_BITS);
-    memor.set(&(MemoriaCfg){.dst = scratch, .bytes = ((2u * limbs) + 2u) * sizeof(embed_u32), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = scratch, .bytes = ((2u * limbs) + 2u) * EMBED_SIZEOF(embed_u32), .val = 0u});
     for (embed_word at = 0u; at <= limbs; at++)
     {
         scratch[at + limb_shift] |= value[at] << part;
@@ -307,7 +307,7 @@ void fermat_shift(embed_u32 *result, const embed_u32 *value, embed_word shift, e
         }
     }
     // value . 2^shift < 2^(2n). The part above n is below 2^n and its top word is zero
-    memor.cpy(&(MemoriaCfg){.dst = result, .src = scratch, .bytes = limbs * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = result, .src = scratch, .bytes = limbs * EMBED_SIZEOF(embed_u32)});
     result[limbs] = 0u;
     fermat_subtract(result, result, &scratch[limbs], limbs);
     if (negated)

@@ -198,10 +198,10 @@ static void edit_fresh_read(EditWalk *walk)
         walk->whole
             ? g_platform_guard->temporary_buf_alloc(
                   (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner)
-            : NULL;
-    walk->fresh =
-        g_platform_guard->temporary_buf_alloc(((embed_word)args->fresh_count + 1u) * sizeof(EditFresh), args->owner);
-    walk->whole = walk->whole && (walk->fresh_cell != NULL) && (walk->fresh != NULL);
+            : EMBED_NULL;
+    walk->fresh = g_platform_guard->temporary_buf_alloc(((embed_word)args->fresh_count + 1u) * EMBED_SIZEOF(EditFresh),
+                                                        args->owner);
+    walk->whole = walk->whole && (walk->fresh_cell != EMBED_NULL) && (walk->fresh != EMBED_NULL);
     if (!walk->whole)
     {
         return;
@@ -217,8 +217,8 @@ static void edit_fresh_read(EditWalk *walk)
         walk->read.keys[at].time = edit_tick_seconds(dopesheet_tick(args->fresh_read[at].time + args->shift));
         walk->fresh[at] = (EditFresh){&walk->read.keys[at], at};
     }
-    walk->whole = walk->whole && (statement_sorted(walk->fresh, args->fresh_count, sizeof(EditFresh), edit_fresh_order,
-                                                   args->owner) != REDDO2D_NONE);
+    walk->whole = walk->whole && (statement_sorted(walk->fresh, args->fresh_count, EMBED_SIZEOF(EditFresh),
+                                                   edit_fresh_order, args->owner) != REDDO2D_NONE);
 }
 
 // The place of the first key of the animation that is not before `record` in the order of the table
@@ -297,11 +297,11 @@ static unsigned int edit_segments_found(EditWalk *walk)
     unsigned int fresh = 0u;
     while ((at < args->places_count) || (fresh < args->fresh_count))
     {
-        const Reddo2dKey *const named = (at < args->places_count) ? &keys[args->places_read[at]] : NULL;
-        const Reddo2dKey *const added = (fresh < args->fresh_count) ? walk->fresh[fresh].record : NULL;
+        const Reddo2dKey *const named = (at < args->places_count) ? &keys[args->places_read[at]] : EMBED_NULL;
+        const Reddo2dKey *const added = (fresh < args->fresh_count) ? walk->fresh[fresh].record : EMBED_NULL;
         // the table has the timelines in their order, and so have the two lists
-        const int names = (named != NULL) &&
-                          ((added == NULL) || edit_same_run(named, added) || (skeleton_key_order(named, added) < 0));
+        const int names = (named != EMBED_NULL) && ((added == EMBED_NULL) || edit_same_run(named, added) ||
+                                                    (skeleton_key_order(named, added) < 0));
         EditSegment *const segment = &walk->segments[walk->segments_count];
         *segment = edit_segment_found(walk, names ? named : added, &at, &fresh);
         segment->run.from = total;
@@ -334,13 +334,13 @@ static EditKey edit_key_held(const EditWalk *walk, unsigned int place, unsigned 
                    .fate = goes ? EDIT_GOES : ((tick != home) ? EDIT_MOVES : EDIT_STAYS),
                    .next = REDDO2D_NONE,
                    .previous = REDDO2D_NONE};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.bezier, .src = record->bezier, .bytes = sizeof(key.bezier));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.bezier, .src = record->bezier, .bytes = EMBED_SIZEOF(key.bezier));
     key.entry.time = record->time;
     key.entry.curve = record->curve;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.entry.bezier, .src = record->bezier,
-               .bytes = sizeof(key.entry.bezier));
+               .bytes = EMBED_SIZEOF(key.entry.bezier));
     key.entry.statement = record->line;
-    dopesheet_curve_taken(skeleton, record, joined ? &skeleton->keys[place + 1u] : NULL, &key.entry);
+    dopesheet_curve_taken(skeleton, record, joined ? &skeleton->keys[place + 1u] : EMBED_NULL, &key.entry);
     return key;
 }
 
@@ -427,7 +427,7 @@ static void edit_segment_ordered(EditWalk *walk, EditSegment *segment)
     while (walk->whole && covered)
     {
         covered = 0;
-        const unsigned int sorted = statement_sorted(keys, segment->keys, sizeof(EditKey),
+        const unsigned int sorted = statement_sorted(keys, segment->keys, EMBED_SIZEOF(EditKey),
                                                      timed ? edit_timed_order : edit_key_order, walk->args->owner);
         walk->whole = sorted != REDDO2D_NONE;
         unsigned int last = 0u;
@@ -462,8 +462,8 @@ static unsigned int edit_beside(const EditWalk *walk, const EditSegment *segment
     const unsigned int outside = (way != 0u) ? (segment->run.place + segment->run.out) : (segment->run.place - 1u);
     const int stands = (outside >= walk->begun) && (outside < walk->ended);
     const Reddo2dKey *const other =
-        inside ? walk->keys[beside].record : (stands ? &walk->args->skeleton_read->keys[outside] : NULL);
-    const int joined = (other != NULL) && dopesheet_same_timeline(record, other);
+        inside ? walk->keys[beside].record : (stands ? &walk->args->skeleton_read->keys[outside] : EMBED_NULL);
+    const int joined = (other != EMBED_NULL) && dopesheet_same_timeline(record, other);
     *place_out = !joined ? REDDO2D_NONE : (inside ? walk->keys[beside].place : outside);
     return (inside && joined) ? beside : REDDO2D_NONE;
 }
@@ -501,8 +501,8 @@ static void edit_key_joined(EditWalk *walk, const EditSegment *segment, unsigned
         return;
     }
     EditKey *const after = &walk->keys[next];
-    EditKey *const before = (previous != REDDO2D_NONE) ? &walk->keys[previous] : NULL;
-    const int stays = (before != NULL) && (before->fate == EDIT_STAYS) && (after->fate == EDIT_STAYS) &&
+    EditKey *const before = (previous != REDDO2D_NONE) ? &walk->keys[previous] : EMBED_NULL;
+    const int stays = (before != EMBED_NULL) && (before->fate == EDIT_STAYS) && (after->fate == EDIT_STAYS) &&
                       (before->entry.curves == key->entry.curves);
     const unsigned int curve = !stays                        ? REDDO2D_CURVE_LINEAR
                                : (before->entry.owned != 0u) ? before->entry.own
@@ -550,7 +550,7 @@ static unsigned int edit_place_lined(const EditWalk *walk, const EditSegment *se
 // 1 where the key `key` has a bezier of its own to the next key
 static int edit_bends(const EditKey *key)
 {
-    return (key != NULL) && (key->entry.owned != 0u) && (key->entry.own == REDDO2D_CURVE_BEZIER);
+    return (key != EMBED_NULL) && (key->entry.owned != 0u) && (key->entry.own == REDDO2D_CURVE_BEZIER);
 }
 
 // 1 where the two handles of the key `key` go in one line. Both of its curves are beziers then
@@ -571,9 +571,9 @@ static int edit_differs(float one)
 static void edit_step_scaled(EditWalk *walk, unsigned int at, const float (*values)[REDDO2D_CURVES])
 {
     EditKey *const key = &walk->keys[at];
-    const EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : NULL;
+    const EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : EMBED_NULL;
     const EditKey *const next = &walk->keys[key->next];
-    const EditKey *const after = (next->next != REDDO2D_NONE) ? next : NULL;
+    const EditKey *const after = (next->next != REDDO2D_NONE) ? next : EMBED_NULL;
     for (unsigned int curve = 0u; curve < key->entry.curves; curve += 1u)
     {
         const float before = values[1][curve] - values[0][curve];
@@ -596,7 +596,7 @@ static void edit_step_scaled(EditWalk *walk, unsigned int at, const float (*valu
 static void edit_key_lined(EditWalk *walk, unsigned int at, const float *values)
 {
     EditKey *const key = &walk->keys[at];
-    EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : NULL;
+    EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : EMBED_NULL;
     if ((key->next == REDDO2D_NONE) || (key->entry.automatic != 0u) || !edit_linked(previous, key))
     {
         return;
@@ -644,10 +644,10 @@ static void edit_segment_followed(EditWalk *walk, const EditSegment *segment)
         {
             const unsigned int own = segment->run.from + at;
             const EditKey *const key = &walk->keys[own];
-            const EditKey *const next = (key->next != REDDO2D_NONE) ? &walk->keys[key->next] : NULL;
+            const EditKey *const next = (key->next != REDDO2D_NONE) ? &walk->keys[key->next] : EMBED_NULL;
             float values[2][REDDO2D_CURVES] = {{0.0f}};
             // the two keys of a step stand for two keys that follow each other in the table
-            const int steps = (next != NULL) && (key->was != REDDO2D_NONE) && (next->was == (key->was + 1u)) &&
+            const int steps = (next != EMBED_NULL) && (key->was != REDDO2D_NONE) && (next->was == (key->was + 1u)) &&
                               edit_bends(key) && (next->entry.curves == key->entry.curves);
             if ((lines == 0u) && steps && ((key->fresh | next->fresh) != 0u))
             {
@@ -717,13 +717,14 @@ static void edit_segment_turned(EditWalk *walk, const EditSegment *segment)
         {
             continue;
         }
-        EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : NULL;
-        const EditKey *const next = (key->next != REDDO2D_NONE) ? &walk->keys[key->next] : NULL;
+        EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : EMBED_NULL;
+        const EditKey *const next = (key->next != REDDO2D_NONE) ? &walk->keys[key->next] : EMBED_NULL;
         dopesheet_automatic_placed(&key->entry, edit_seconds(walk, segment->run.from + at),
-                                   (previous != NULL) ? &previous->entry : NULL, edit_seconds(walk, key->previous),
-                                   (next != NULL) ? &next->entry : NULL, edit_seconds(walk, key->next));
+                                   (previous != EMBED_NULL) ? &previous->entry : EMBED_NULL,
+                                   edit_seconds(walk, key->previous), (next != EMBED_NULL) ? &next->entry : EMBED_NULL,
+                                   edit_seconds(walk, key->next));
         // the handle into the key lies in the curve of the key before it, where that is a bezier
-        if ((previous != NULL) && dopesheet_curve_bezier(&previous->entry))
+        if ((previous != EMBED_NULL) && dopesheet_curve_bezier(&previous->entry))
         {
             previous->turned = 1u;
         }
@@ -856,8 +857,8 @@ static unsigned int edit_listed(EditWalk *walk, int comes, EditAt *list)
         const int leaves = !comes && (key->fresh == 0u) && (key->fate != EDIT_STAYS);
         count += (leaves || (comes && (key->fate == EDIT_MOVES))) ? 1u : 0u;
     }
-    walk->whole = walk->whole &&
-                  (statement_sorted(list, count, sizeof(EditAt), edit_at_order, walk->args->owner) != REDDO2D_NONE);
+    walk->whole = walk->whole && (statement_sorted(list, count, EMBED_SIZEOF(EditAt), edit_at_order,
+                                                   walk->args->owner) != REDDO2D_NONE);
     return count;
 }
 
@@ -952,8 +953,8 @@ static void edit_curve_kept(const EditWalk *walk, EditKey *key, unsigned int cur
 {
     Reddo2dDopesheetEntry *const entry = &key->entry;
     const int bends =
-        (curve == REDDO2D_CURVE_BEZIER) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry->bezier, .other = bezier, .bytes = sizeof(entry->bezier)) != 0);
+        (curve == REDDO2D_CURVE_BEZIER) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry->bezier, .other = bezier,
+                                                       .bytes = EMBED_SIZEOF(entry->bezier)) != 0);
     const int other = (entry->curve != curve) || bends;
     if ((walk->args->own == 0) || (key->fresh == 0u) || !other || (entry->curves == 0u) || (entry->owned != 0u))
     {
@@ -981,11 +982,11 @@ static unsigned int edit_keys_put(EditWalk *walk, const EditAt *comes, unsigned 
         key->row = lines + key->entry.lead;
         key->time = time;
         key->curve = curve;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->bezier, .src = bezier, .bytes = sizeof(key->bezier));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->bezier, .src = bezier, .bytes = EMBED_SIZEOF(key->bezier));
         edit_curve_kept(walk, key, curve, bezier);
         dopesheet_key_put(&walk->put.line, (key->fresh != 0u) ? walk->args->fresh_text : walk->taken.cell, &key->entry,
                           edit_seconds(walk, comes[at].at),
-                          (key->next != REDDO2D_NONE) ? &walk->keys[key->next].entry : NULL,
+                          (key->next != REDDO2D_NONE) ? &walk->keys[key->next].entry : EMBED_NULL,
                           edit_seconds(walk, key->next));
         lines += key->entry.lines;
     }
@@ -1083,14 +1084,14 @@ static unsigned int edit_inside_put(EditWalk *walk, const EditAt *gone, unsigned
     return at;
 }
 
-// The runs of one time of the text. `home` has the keys that leave it, NULL where none does, with the `gone_count` keys
-// at `gone`. The `count` keys at `comes` come to it. `time` is the `time` of the text, NULL where the text has none,
-// and a new one then goes at the line `line`
+// The runs of one time of the text. `home` has the keys that leave it, EMBED_NULL where none does, with the
+// `gone_count` keys at `gone`. The `count` keys at `comes` come to it. `time` is the `time` of the text, EMBED_NULL
+// where the text has none, and a new one then goes at the line `line`
 static void edit_time_put(EditWalk *walk, const EditHome *home, const EditAt *gone, unsigned int gone_count,
                           const EditTime *time, unsigned int line, const EditAt *comes, unsigned int count)
 {
     const unsigned int begun = (unsigned int)platform_text_size(&walk->put);
-    if (time == NULL)
+    if (time == EMBED_NULL)
     {
         const EditKey *const leader = &walk->keys[comes[0].at];
         const double seconds = edit_seconds(walk, comes[0].at);
@@ -1100,7 +1101,7 @@ static void edit_time_put(EditWalk *walk, const EditHome *home, const EditAt *go
         edit_run_put(walk, line, 0u, 0u, 0u, lines, begun);
         return;
     }
-    const int left = (home != NULL) && (home->stays == 0u);
+    const int left = (home != EMBED_NULL) && (home->stays == 0u);
     if (left && (count == 0u))
     {
         edit_run_put(walk, time->line, time->end - time->line, home->from, home->bytes, 0u, begun);
@@ -1112,26 +1113,27 @@ static void edit_time_put(EditWalk *walk, const EditHome *home, const EditAt *go
         front += 1u;
     }
     // the first key of the time gives the `time` its curve. A key that stays has that curve
-    const EditKey *const leader = ((front != 0u) || left) ? &walk->keys[comes[0].at] : NULL;
-    const int bends = (leader != NULL) && (leader->entry.curve == REDDO2D_CURVE_BEZIER) &&
+    const EditKey *const leader = ((front != 0u) || left) ? &walk->keys[comes[0].at] : EMBED_NULL;
+    const int bends = (leader != EMBED_NULL) && (leader->entry.curve == REDDO2D_CURVE_BEZIER) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = leader->entry.bezier, .other = time->bezier,
-                                  .bytes = sizeof(time->bezier)) != 0);
-    const int turns = (leader != NULL) && ((leader->entry.curve != time->curve) || bends);
+                                  .bytes = EMBED_SIZEOF(time->bezier)) != 0);
+    const int turns = (leader != EMBED_NULL) && ((leader->entry.curve != time->curve) || bends);
     Reddo2dDopesheetTurn turn = {.tick = time->tick, .curve = {time->curve, time->curve}};
     for (unsigned int way = 0u; way < 2u; way += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = turn.bezier[way], .src = time->bezier, .bytes = sizeof(time->bezier));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = turn.bezier[way], .src = time->bezier,
+                   .bytes = EMBED_SIZEOF(time->bezier));
     }
     if (turns)
     {
         turn.curve[1] = leader->entry.curve;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = turn.bezier[1], .src = leader->entry.bezier,
-                   .bytes = sizeof(turn.bezier[1]));
+                   .bytes = EMBED_SIZEOF(turn.bezier[1]));
         const StatementLine read = edit_line_read(walk, time->line);
         const unsigned int from = (unsigned int)platform_text_size(&walk->taken);
         edit_line_taken(walk);
         // the `time` keeps the digits of its time
-        StatementWord words[REDDO2D_WORDS] = {{NULL, 0u}};
+        StatementWord words[REDDO2D_WORDS] = {{EMBED_NULL, 0u}};
         unsigned int count_read = 0u;
         (void)statement_words_split(read.text, read.length, words, &count_read);
         mmgr_line_put(&walk->put.line, "time ");
@@ -1197,8 +1199,8 @@ static void edit_times_put(EditWalk *walk, const EditAt *leaves, unsigned int le
         }
         if (walk->whole)
         {
-            edit_time_put(walk, homed ? &home : NULL, &leaves[gone], leave - gone, stands ? &time : NULL, line,
-                          &comes[first], come - first);
+            edit_time_put(walk, homed ? &home : EMBED_NULL, &leaves[gone], leave - gone, stands ? &time : EMBED_NULL,
+                          line, &comes[first], come - first);
         }
         home_at += homed ? 1u : 0u;
     }
@@ -1225,7 +1227,7 @@ static void edit_turned_put(EditWalk *walk)
         key->entry.lines = 1u;
         key->entry.lead = 0u;
         dopesheet_key_put(&walk->put.line, walk->taken.cell, &key->entry, edit_seconds(walk, at),
-                          (key->next != REDDO2D_NONE) ? &walk->keys[key->next].entry : NULL,
+                          (key->next != REDDO2D_NONE) ? &walk->keys[key->next].entry : EMBED_NULL,
                           edit_seconds(walk, key->next));
         walk->whole = walk->whole && mmgr_line_ok(&walk->taken.line) && mmgr_line_ok(&walk->put.line);
         const unsigned int bytes = (unsigned int)platform_text_size(&walk->put) - to;
@@ -1300,13 +1302,13 @@ static void edit_curve_recorded(const EditWalk *walk, unsigned int at, Reddo2dKe
     record->automatic = key->entry.automatic;
     record->separate = key->entry.separate;
     // a key that loses its curve has none of its numbers, as the read leaves it
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record->handles, .val = 0, .bytes = sizeof(record->handles));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record->handles, .val = 0, .bytes = EMBED_SIZEOF(record->handles));
     const int bezier = (key->entry.owned != 0u) && (key->entry.own == REDDO2D_CURVE_BEZIER);
     for (unsigned int curve = 0u; bezier && (curve < key->entry.curves); curve += 1u)
     {
         double numbers[4];
         dopesheet_curve_numbers(&key->entry, curve, edit_seconds(walk, at),
-                                (key->next != REDDO2D_NONE) ? &walk->keys[key->next].entry : NULL,
+                                (key->next != REDDO2D_NONE) ? &walk->keys[key->next].entry : EMBED_NULL,
                                 edit_seconds(walk, key->next), numbers);
         for (unsigned int each = 0u; each < 4u; each += 1u)
         {
@@ -1351,7 +1353,7 @@ static void edit_segments_put(EditWalk *walk, const unsigned int *lines, const D
     const Reddo2dKey *const records = walk->args->skeleton_read->keys;
     Reddo2dDopesheetEdit *const edit = walk->args->edit;
     Reddo2dDopesheetTurn *const turns = dopesheet_array_copied(&walk->turns, walk->args->owner);
-    walk->whole = walk->whole && (turns != NULL);
+    walk->whole = walk->whole && (turns != EMBED_NULL);
     for (unsigned int each = 0u; walk->whole && (each < walk->segments_count); each += 1u)
     {
         const unsigned int first = walk->segments[each].run.from;
@@ -1369,16 +1371,17 @@ static void edit_segments_put(EditWalk *walk, const unsigned int *lines, const D
             const int moved = key->fate == EDIT_MOVES;
             record.time = key->time;
             record.curve = key->curve;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record.bezier, .src = key->bezier, .bytes = sizeof(record.bezier));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record.bezier, .src = key->bezier,
+                       .bytes = EMBED_SIZEOF(record.bezier));
             record.line = moved ? (lines[key->run] + key->row) : (record.line + shift.lines);
             // the turns of an edit are below the lines of its text
             const Reddo2dDopesheetTurn *const turn =
-                moved ? NULL : dopesheet_turn_found(turns, (unsigned int)walk->turns.count, key->home);
-            if (turn != NULL)
+                moved ? EMBED_NULL : dopesheet_turn_found(turns, (unsigned int)walk->turns.count, key->home);
+            if (turn != EMBED_NULL)
             {
                 record.curve = turn->curve[1];
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record.bezier, .src = turn->bezier[1],
-                           .bytes = sizeof(record.bezier));
+                           .bytes = EMBED_SIZEOF(record.bezier));
             }
             if (key->turned != 0u)
             {
@@ -1396,7 +1399,7 @@ static void edit_segments_put(EditWalk *walk, const unsigned int *lines, const D
     {
         walk->whole = platform_array_appended(&edit->turns, &turns[at]);
     }
-    if (turns != NULL)
+    if (turns != EMBED_NULL)
     {
         g_platform_guard->buf_release(turns, walk->args->owner);
     }
@@ -1427,11 +1430,12 @@ static void edit_closed(EditWalk *walk)
     // the runs of an edit are below the lines of its text
     const unsigned int count = (unsigned int)walk->runs.count;
     unsigned int *const lines =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(unsigned int), walk->args->owner);
-    DopesheetShift *const shifts =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(DopesheetShift), walk->args->owner);
-    walk->whole = walk->whole && (runs != NULL) && (lines != NULL) && (shifts != NULL) &&
-                  (statement_sorted(runs, count, sizeof(EditRun), edit_run_order, walk->args->owner) != REDDO2D_NONE);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int), walk->args->owner);
+    DopesheetShift *const shifts = g_platform_guard->temporary_buf_alloc(
+        ((embed_word)count + 1u) * EMBED_SIZEOF(DopesheetShift), walk->args->owner);
+    walk->whole =
+        walk->whole && (runs != EMBED_NULL) && (lines != EMBED_NULL) && (shifts != EMBED_NULL) &&
+        (statement_sorted(runs, count, EMBED_SIZEOF(EditRun), edit_run_order, walk->args->owner) != REDDO2D_NONE);
     if (walk->whole)
     {
         edit_runs_joined(walk, runs, count, lines, shifts);
@@ -1442,7 +1446,7 @@ static void edit_closed(EditWalk *walk)
     void *const cells[3] = {shifts, lines, runs};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        if (cells[at] != NULL)
+        if (cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(cells[at], walk->args->owner);
         }
@@ -1481,13 +1485,13 @@ static void edit_walk_begun(EditWalk *walk, const Reddo2dDopesheetEditCfg *args)
         walk->begun = (before->keys != 0u) ? (before->first_key + before->keys) : walk->begun;
     }
     walk->ended = walk->begun + walk->animation->keys;
-    platform_array_begun(&walk->homes, sizeof(EditHome), owner, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&walk->runs, sizeof(EditRun), owner, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&walk->turns, sizeof(Reddo2dDopesheetTurn), owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&walk->homes, EMBED_SIZEOF(EditHome), owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&walk->runs, EMBED_SIZEOF(EditRun), owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&walk->turns, EMBED_SIZEOF(Reddo2dDopesheetTurn), owner, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&walk->line, REDDO2D_FILE_BYTES, owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&walk->taken, REDDO2D_FILE_BYTES, owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&walk->put, REDDO2D_FILE_BYTES, owner, PLATFORM_TIER_TEMPORARY);
-    walk->whole = (walk->line.cell != NULL) && (walk->taken.cell != NULL) && (walk->put.cell != NULL);
+    walk->whole = (walk->line.cell != EMBED_NULL) && (walk->taken.cell != EMBED_NULL) && (walk->put.cell != EMBED_NULL);
 }
 
 // the texts, the tables and the cells of the walk given back
@@ -1502,7 +1506,7 @@ static void edit_walk_ended(EditWalk *walk)
     void *const cells[4] = {walk->keys, walk->segments, walk->fresh, walk->fresh_cell};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if (cells[at] != NULL)
+        if (cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(cells[at], walk->args->owner);
         }
@@ -1527,18 +1531,19 @@ int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args)
         edit_fresh_read(&walk);
     }
     const embed_word room = (embed_word)args->places_count + args->fresh_count + 1u;
-    walk.segments = g_platform_guard->temporary_buf_alloc(room * sizeof(EditSegment), args->owner);
-    walk.whole = walk.whole && (walk.segments != NULL);
+    walk.segments = g_platform_guard->temporary_buf_alloc(room * EMBED_SIZEOF(EditSegment), args->owner);
+    walk.whole = walk.whole && (walk.segments != EMBED_NULL);
     walk.count = walk.whole ? edit_segments_found(&walk) : 0u;
-    walk.keys = g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * sizeof(EditKey), args->owner);
+    walk.keys =
+        g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * EMBED_SIZEOF(EditKey), args->owner);
     EditAt *const lists =
-        g_platform_guard->temporary_buf_alloc(((2u * (embed_word)walk.count) + 2u) * sizeof(EditAt), args->owner);
-    walk.whole = walk.whole && (walk.keys != NULL) && (lists != NULL);
+        g_platform_guard->temporary_buf_alloc(((2u * (embed_word)walk.count) + 2u) * EMBED_SIZEOF(EditAt), args->owner);
+    walk.whole = walk.whole && (walk.keys != EMBED_NULL) && (lists != EMBED_NULL);
     if (walk.whole)
     {
         edit_walked(&walk, lists, &lists[walk.count + 1u]);
     }
-    if (lists != NULL)
+    if (lists != EMBED_NULL)
     {
         g_platform_guard->buf_release(lists, args->owner);
     }
@@ -1588,8 +1593,8 @@ static unsigned int edit_group_found(const EditKey *listed, unsigned int count)
     return (at > 0u) ? listed[at - 1u].entry.group : key->place;
 }
 
-// The keys that a take gives, into `keys` where it is not NULL. That is each named key, and with `timelines` 1 each key
-// of its run. The answer is their count
+// The keys that a take gives, into `keys` where it is not EMBED_NULL. That is each named key, and with `timelines` 1
+// each key of its run. The answer is their count
 static unsigned int edit_taken_listed(const EditWalk *walk, EditKey *keys)
 {
     const Reddo2dDopesheetEditCfg *const args = walk->args;
@@ -1603,7 +1608,7 @@ static unsigned int edit_taken_listed(const EditWalk *walk, EditKey *keys)
         for (unsigned int at = first; at < end; at += 1u)
         {
             const int held = (named < args->places_count) && (args->places_read[named] == at);
-            if (keys != NULL)
+            if (keys != EMBED_NULL)
             {
                 keys[count] = edit_key_held(walk, at, REDDO2D_NONE);
                 keys[count].entry.selected = (unsigned int)held;
@@ -1622,11 +1627,12 @@ int reddo2d_dopesheet_edit_taken(const Reddo2dDopesheetEditCfg *args)
 {
     EditWalk walk;
     edit_walk_begun(&walk, args);
-    walk.count = edit_taken_listed(&walk, NULL);
-    walk.keys = g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * sizeof(EditKey), args->owner);
+    walk.count = edit_taken_listed(&walk, EMBED_NULL);
+    walk.keys =
+        g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * EMBED_SIZEOF(EditKey), args->owner);
     EditAt *const leaves =
-        g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * sizeof(EditAt), args->owner);
-    walk.whole = walk.whole && (walk.keys != NULL) && (leaves != NULL);
+        g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * EMBED_SIZEOF(EditAt), args->owner);
+    walk.whole = walk.whole && (walk.keys != EMBED_NULL) && (leaves != EMBED_NULL);
     if (walk.whole)
     {
         (void)edit_taken_listed(&walk, walk.keys);
@@ -1641,11 +1647,11 @@ int reddo2d_dopesheet_edit_taken(const Reddo2dDopesheetEditCfg *args)
         // a text of keys is below REDDO2D_FILE_BYTES, which an unsigned int holds
         entry.from = (unsigned int)platform_text_size(args->text_out);
         (void)mmgr_line_put_n(&args->text_out->line, lines, entry.bytes);
-        walk.whole =
-            mmgr_line_ok(&args->text_out->line) && platform_array_appended(args->fresh_out, &entry) &&
-            ((args->places_out == NULL) || platform_array_appended(args->places_out, &walk.keys[leaves[at].at].place));
+        walk.whole = mmgr_line_ok(&args->text_out->line) && platform_array_appended(args->fresh_out, &entry) &&
+                     ((args->places_out == EMBED_NULL) ||
+                      platform_array_appended(args->places_out, &walk.keys[leaves[at].at].place));
     }
-    if (leaves != NULL)
+    if (leaves != EMBED_NULL)
     {
         g_platform_guard->buf_release(leaves, args->owner);
     }

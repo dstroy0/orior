@@ -130,7 +130,7 @@ static void rigid_boxed(PhysicsRigid *rigid)
 // the layers that the mask of the effector of `surface` picks, into `mask_out`. The answer is 0 for no such mask
 static unsigned int rigid_masked(const PhysicsRigid *rigid, const PhysicsSurface *surface, embed_u32 *mask_out)
 {
-    if ((rigid->effectors == NULL) || (surface->effector == PHYSICS_NO_EFFECTOR))
+    if ((rigid->effectors == EMBED_NULL) || (surface->effector == PHYSICS_NO_EFFECTOR))
     {
         return 0u;
     }
@@ -292,10 +292,10 @@ static void rigid_swept(PhysicsRigid *rigid)
         }
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_pairs.pair, .scratch = s_pairs.spare, .count = s_pairs.count,
-                     .bytes = sizeof(RigidPair), .order = rigid_pair_order);
+                     .bytes = EMBED_SIZEOF(RigidPair), .order = rigid_pair_order);
 }
 
-// the contact that the step before kept with the key of `pair`, NULL for none
+// the contact that the step before kept with the key of `pair`, EMBED_NULL for none
 static const PhysicsRigidKept *rigid_kept_found(const PhysicsRigid *rigid, const RigidPair *pair)
 {
     unsigned int low = 0u;
@@ -312,7 +312,7 @@ static const PhysicsRigidKept *rigid_kept_found(const PhysicsRigid *rigid, const
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // `value` kept at the most of 32 bits
@@ -448,7 +448,7 @@ static void rigid_point_made(const PhysicsRigid *rigid, PhysicsRigidContact *con
     point.one_y = (embed_i32)place[1];
     point.other_x = (embed_i32)other_place[0];
     point.other_y = (embed_i32)other_place[1];
-    for (unsigned int before = 0u; (kept != NULL) && (before < kept->count); before += 1u)
+    for (unsigned int before = 0u; (kept != EMBED_NULL) && (before < kept->count); before += 1u)
     {
         const int same = kept->feature[before] == point.feature;
         point.normal = same ? kept->normal[before] : point.normal;
@@ -474,7 +474,7 @@ unsigned int rigid_stops(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed o
                           ((surface->trigger | other->trigger) == 0u) && (free == 0u));
 }
 
-// the contact of this step with the key of `pair`, NULL for none
+// the contact of this step with the key of `pair`, EMBED_NULL for none
 static const PhysicsRigidContact *rigid_contact_found(const PhysicsRigid *rigid, const RigidPair *pair)
 {
     unsigned int low = 0u;
@@ -491,14 +491,14 @@ static const PhysicsRigidContact *rigid_contact_found(const PhysicsRigid *rigid,
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 unsigned int rigid_lets_pass(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box, const embed_i64 *normal)
 {
     const RigidPair pair = rigid_pair_of(rigid, box, other_box);
     const PhysicsRigidContact *const found = rigid_contact_found(rigid, &pair);
-    if ((found != NULL) && ((found->state & PHYSICS_CONTACT_PASSES) != 0u))
+    if ((found != EMBED_NULL) && ((found->state & PHYSICS_CONTACT_PASSES) != 0u))
     {
         return 1u;
     }
@@ -525,7 +525,7 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
     PhysicsHull hull;
     PhysicsHull other_hull;
     PhysicsManifold manifold;
-    if (still && (kept == NULL))
+    if (still && (kept == EMBED_NULL))
     {
         return;
     }
@@ -547,7 +547,7 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
     }
     // two edges give no contact, and thus one of the two units at most has a turn of its own
     const int turned = other_piece->ghosts != 0u;
-    const unsigned int touched = (kept != NULL) ? (kept->state & PHYSICS_CONTACT_TOUCHES) : 0u;
+    const unsigned int touched = (kept != EMBED_NULL) ? (kept->state & PHYSICS_CONTACT_TOUCHES) : 0u;
     PhysicsRigidContact *const contact = &rigid->contact[rigid->contacts];
     // each pair is in the table once, and thus the contacts stay inside their bound
     rigid->contacts += 1u;
@@ -580,7 +580,7 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
     // a trigger has its state alone
     contact->count = ((contact->state & PHYSICS_CONTACT_TRIGGER) != 0u) ? 0u : manifold.count;
     // a contact that passes goes on until the two part, and thus a body that slows inside a platform falls out again
-    const unsigned int passed = (kept != NULL) ? (kept->state & PHYSICS_CONTACT_PASSES) : 0u;
+    const unsigned int passed = (kept != EMBED_NULL) ? (kept->state & PHYSICS_CONTACT_PASSES) : 0u;
     if ((contact->count != 0u) && !still &&
         (((passed != 0u) && (overlaps != 0u)) || (rigid_contact_passes(rigid, contact, surface, other_surface) != 0u)))
     {
@@ -597,7 +597,7 @@ void rigid_contacts_made(PhysicsRigid *rigid)
     {
         rigid_contact_made(rigid, &s_pairs.pair[at]);
     }
-    if (rigid->effectors != NULL)
+    if (rigid->effectors != EMBED_NULL)
     {
         rigid_contacts_grouped(rigid);
     }

@@ -71,7 +71,7 @@ static embed_u32 ended(void)
 {
     const embed_u32 marked = EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg,
                                         .compositor = &s_compositor, .surface = 0u, .layer = COMPOSITOR_CONTENT);
-    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
     return marked;
@@ -127,7 +127,7 @@ static int region_composed(embed_u32 image, embed_i32 x, embed_i32 y, embed_u32 
                    .width = 4u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .flip = flip, .lit = lit,
                    .normals = lit ? TEST_NORMALS : 0u, .masked = masked, .mask = masked ? TEST_MASK : 0u);
     (void)ended();
-    __builtin_memcpy(s_region, s_pixels, sizeof(s_region));
+    __builtin_memcpy(s_region, s_pixels, EMBED_SIZEOF(s_region));
     return recorded;
 }
 
@@ -209,7 +209,7 @@ static void refusals_checked(void)
     embed_u32 marked = 0u;
     begun();
     (void)ended();
-    __builtin_memcpy(s_region, s_pixels, sizeof(s_region));
+    __builtin_memcpy(s_region, s_pixels, EMBED_SIZEOF(s_region));
     const CompositorSpriteCfg empty = colors_sprite(10.0, 10.0, 0.0, 0.0, 0.0, 0.0);
     CompositorSpriteCfg none = colors_sprite(10.0, 10.0, 1.0, 0.0, 0.0, 1.0);
     none.reach_x = 0.0;
@@ -252,7 +252,7 @@ static int spot_set(float x, float y, embed_u32 style)
                                  .normals = COMPOSITOR_NORMALS_ACCURATE,
                                  .normal_distance = 4.0f};
     return EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = &s_compositor, .surface = 0u,
-                      .lamps = &lamp, .count = 1u, .points = NULL, .point_count = 0u, .styles = NULL);
+                      .lamps = &lamp, .count = 1u, .points = EMBED_NULL, .point_count = 0u, .styles = EMBED_NULL);
 }
 
 // the gray at x, y through the matrix of the four numbers, with the normals of the image `normals`
@@ -402,7 +402,7 @@ int program_main(int word_count, char **words)
     (void)words;
     const CompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_GROUND, .retained = 0u) &&
                   image_named(TEST_COLORS, s_colors, 4u, 2u) && image_named(TEST_PAIR, s_pair, 2u, 1u) &&
@@ -414,7 +414,7 @@ int program_main(int word_count, char **words)
     changes_checked();
     refusals_checked();
     rows_checked();
-    const CompositorRoomCfg room = {&s_compositor, s_room, sizeof(s_room), 2u, 4u, 4u};
+    const CompositorRoomCfg room = {&s_compositor, s_room, EMBED_SIZEOF(s_room), 2u, 4u, 4u};
     cli_check(compositor_lamp.roomed(&room), "the compositor takes the room of its lamps");
     lamps_checked();
     return cli_on_check();

@@ -44,17 +44,17 @@ static unsigned char *check_file(const char *path, unsigned long long *bytes)
     *bytes = 0ULL;
     if (!platform_file_size(path, bytes))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // The bytes last past this call until program_main gives them back. No call below the caller holds that life: the
     // persistent tier
     unsigned char *const cell =
         (unsigned char *)platform_cell_taken(*bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned long long got = 0ULL;
-    if ((cell == NULL) || !platform_file_read_at(path, 0ULL, cell, *bytes, &got) || (got != *bytes))
+    if ((cell == EMBED_NULL) || !platform_file_read_at(path, 0ULL, cell, *bytes, &got) || (got != *bytes))
     {
         platform_cell_released(cell, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return cell;
 }
@@ -97,8 +97,8 @@ static void check_vectors(const unsigned char *const *inputs, const unsigned lon
 {
     unsigned long long matched[CHECK_INPUTS_MAX];
     unsigned long long total[CHECK_INPUTS_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = matched, .bytes = sizeof(matched), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = total, .bytes = sizeof(total), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = matched, .bytes = EMBED_SIZEOF(matched), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = total, .bytes = EMBED_SIZEOF(total), .val = 0);
     unsigned long long streams_bytes = 0ULL;
     unsigned int whole = (unsigned int)platform_file_size(streams_path, &streams_bytes);
     unsigned long long at = 0ULL;
@@ -118,7 +118,8 @@ static void check_vectors(const unsigned char *const *inputs, const unsigned lon
             break;
         }
         const DeflateZlibRecipe recipe = {head[4], head[5], head[6], head[7]};
-        const long long written = check_encode(inputs[index], input_bytes[index], out, capacity, NULL, 0ULL, recipe);
+        const long long written =
+            check_encode(inputs[index], input_bytes[index], out, capacity, EMBED_NULL, 0ULL, recipe);
         const unsigned int same =
             (written >= 0LL) && ((unsigned long long)written == length) && check_same(out, expected, length);
         matched[index] += same ? 1ULL : 0ULL;
@@ -156,7 +157,7 @@ static void check_against(const unsigned char *text, unsigned long long text_byt
                           unsigned long long capacity, unsigned char *copy)
 {
     const DeflateZlibRecipe defaults = {6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT};
-    const long long length = check_encode(text, text_bytes, out, capacity, NULL, 0ULL, defaults);
+    const long long length = check_encode(text, text_bytes, out, capacity, EMBED_NULL, 0ULL, defaults);
     if ((length < 8LL) || (((unsigned long long)length + 3ULL) > capacity))
     {
         check_line("the text writes a stream to match: bytes", (unsigned long long)length, 0);
@@ -168,26 +169,26 @@ static void check_against(const unsigned char *text, unsigned long long text_byt
     copy[bytes + 1ULL] = 0x5Au;
     copy[bytes + 2ULL] = 0x00u;
     check_line("a stream that matches, with no output, gives its bytes:", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, defaults) == length);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, defaults) == length);
     check_line("a stream that matches with bytes after it gives its own bytes:", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes + 3ULL, defaults) == length);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes + 3ULL, defaults) == length);
     check_line("a stream cut by a byte differs: bytes", bytes - 1ULL,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes - 1ULL, defaults) == DEFLATE_ZLIB_DIFFERS);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes - 1ULL, defaults) == DEFLATE_ZLIB_DIFFERS);
     const unsigned long long places[3] = {2ULL, bytes / 2ULL, bytes - 1ULL};
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
         copy[places[place]] ^= 0x01u;
         check_line("a stream with a changed byte differs, at", places[place],
-                   check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, defaults) == DEFLATE_ZLIB_DIFFERS);
+                   check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, defaults) == DEFLATE_ZLIB_DIFFERS);
         copy[places[place]] ^= 0x01u;
     }
     const DeflateZlibRecipe fast = {1u, 8u, 15u, DEFLATE_ZLIB_DEFAULT};
     check_line("another level's stream differs from the defaults': bytes", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, fast) == DEFLATE_ZLIB_DIFFERS);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, fast) == DEFLATE_ZLIB_DIFFERS);
     check_line("a stream past its room is an error: room", bytes - 1ULL,
-               check_encode(text, text_bytes, out, bytes - 1ULL, NULL, 0ULL, defaults) == ENGINE_BYTES_ERROR);
+               check_encode(text, text_bytes, out, bytes - 1ULL, EMBED_NULL, 0ULL, defaults) == ENGINE_BYTES_ERROR);
     check_line("a stream that just fits its room gives its bytes: room", bytes,
-               check_encode(text, text_bytes, out, bytes, NULL, 0ULL, defaults) == length);
+               check_encode(text, text_bytes, out, bytes, EMBED_NULL, 0ULL, defaults) == length);
 }
 
 static void check_refusals(const unsigned char *text, unsigned long long text_bytes, unsigned char *out,
@@ -199,14 +200,14 @@ static void check_refusals(const unsigned char *text, unsigned long long text_by
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         check_line("settings out of zlib's range are an error, case", at,
-                   check_encode(text, text_bytes, out, capacity, NULL, 0ULL, outside[at]) == ENGINE_BYTES_ERROR);
+                   check_encode(text, text_bytes, out, capacity, EMBED_NULL, 0ULL, outside[at]) == ENGINE_BYTES_ERROR);
     }
     const DeflateZlibRecipe defaults = {6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT};
     check_line("no output and no stream to match is an error: bytes", text_bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, NULL, 0ULL, defaults) == ENGINE_BYTES_ERROR);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL, defaults) == ENGINE_BYTES_ERROR);
     check_line("no input with bytes to read is an error: bytes", text_bytes,
-               check_encode(NULL, text_bytes, out, capacity, NULL, 0ULL, defaults) == ENGINE_BYTES_ERROR);
-    check_line("no request is an error: bytes", 0ULL, deflate_zlib_encode(NULL) == ENGINE_BYTES_ERROR);
+               check_encode(EMBED_NULL, text_bytes, out, capacity, EMBED_NULL, 0ULL, defaults) == ENGINE_BYTES_ERROR);
+    check_line("no request is an error: bytes", 0ULL, deflate_zlib_encode(EMBED_NULL) == ENGINE_BYTES_ERROR);
 }
 
 int program_main(int count, char **words)
@@ -226,7 +227,7 @@ int program_main(int count, char **words)
     for (unsigned int index = 0u; index < input_count; index += 1u)
     {
         inputs[index] = check_file(words[index + 2u], &input_bytes[index]);
-        read &= (inputs[index] != NULL) ? 1u : 0u;
+        read &= (inputs[index] != EMBED_NULL) ? 1u : 0u;
         largest = (input_bytes[index] > largest) ? input_bytes[index] : largest;
     }
     // a stored block costs 5 bytes in 65535, and the stream's header and trailer 6
@@ -235,8 +236,8 @@ int program_main(int count, char **words)
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const copy =
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    check_line("the inputs read: inputs", input_count, read && (out != NULL) && (copy != NULL));
-    if (read && (out != NULL) && (copy != NULL) && (input_count > CHECK_TEXT_INPUT))
+    check_line("the inputs read: inputs", input_count, read && (out != EMBED_NULL) && (copy != EMBED_NULL));
+    if (read && (out != EMBED_NULL) && (copy != EMBED_NULL) && (input_count > CHECK_TEXT_INPUT))
     {
         check_vectors(inputs, input_bytes, input_count, words[1], out, copy, capacity);
         check_against(inputs[CHECK_TEXT_INPUT], input_bytes[CHECK_TEXT_INPUT], out, capacity, copy);

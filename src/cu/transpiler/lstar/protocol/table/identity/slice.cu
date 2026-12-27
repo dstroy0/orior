@@ -29,8 +29,9 @@ struct RenderNames
 static void render_names_begun(RenderNames *names)
 {
     names->locals = 0u;
-    platform_array_begun(&names->more, sizeof(RenderName), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = names->counts, .bytes = sizeof(names->counts), .val = 0);
+    platform_array_begun(&names->more, EMBED_SIZEOF(RenderName), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = names->counts, .bytes = EMBED_SIZEOF(names->counts), .val = 0);
 }
 
 static void render_names_ended(RenderNames *names)
@@ -60,7 +61,7 @@ static const RenderName *render_name(RenderNames *names, const char *key, embed_
         }
     }
     RenderName given;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = sizeof(given), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = EMBED_SIZEOF(given), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = given.key, .src = key, .bytes = key_length);
     given.key_length = key_length;
     given.type = type;
@@ -100,7 +101,7 @@ static void link_render(const Link *link, RenderNames *names, PlatformText *out)
         }
         (void)mmgr_line_put_n(&out->line, &marked[mark], next - mark);
         char key[RENDER_KEY_BYTES];
-        VerbaLinea key_line = mmgr_line_over(key, sizeof(key));
+        VerbaLinea key_line = mmgr_line_over(key, EMBED_SIZEOF(key));
         unsigned int type = 0u;
         if (part == '\x01')
         {
@@ -182,7 +183,7 @@ unsigned long long windows_walked(const Question *question, unsigned long long f
         {
             hash = (hash ^ (unsigned char)bytes[each]) * 1099511628211ULL;
         }
-        if (identities != NULL)
+        if (identities != EMBED_NULL)
         {
             identities[at - first] = hash;
         }
@@ -217,15 +218,15 @@ static unsigned long long chain_longest(const Questions *questions)
     return longest;
 }
 
-// a cell of the temporary tier that holds the identities of the longest chain's windows from one link. NULL where the
-// pool cannot meet it, said
+// a cell of the temporary tier that holds the identities of the longest chain's windows from one link. EMBED_NULL where
+// the pool cannot meet it, said
 static unsigned long long *identities_taken(const Questions *questions)
 {
     const unsigned long long longest = chain_longest(questions);
-    unsigned long long *const identities =
-        (unsigned long long *)platform_cell_taken(((longest != 0ULL) ? longest : 1ULL) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (identities == NULL)
+    unsigned long long *const identities = (unsigned long long *)platform_cell_taken(
+        ((longest != 0ULL) ? longest : 1ULL) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    if (identities == EMBED_NULL)
     {
         identity_path_said("orior_klq_identity", ": the pool cannot meet the identities of one chain");
     }
@@ -234,7 +235,7 @@ static unsigned long long *identities_taken(const Questions *questions)
 
 int windows_counted(const Questions *questions, Windows *windows)
 {
-    windows->window = NULL;
+    windows->window = EMBED_NULL;
     windows->count = 0ULL;
     // a chain of L links has L(L+1)/2 windows
     unsigned long long count = 0ULL;
@@ -244,11 +245,11 @@ int windows_counted(const Questions *questions, Windows *windows)
         count += (links * (links + 1ULL)) / 2ULL;
     }
     unsigned long long *const identities = identities_taken(questions);
-    windows->window = (identities != NULL)
-                          ? (Window *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(Window),
+    windows->window = (identities != EMBED_NULL)
+                          ? (Window *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * EMBED_SIZEOF(Window),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                          : NULL;
-    if (windows->window == NULL)
+                          : EMBED_NULL;
+    if (windows->window == EMBED_NULL)
     {
         platform_cell_released(identities, platform_place_g_program_owner);
         identity_path_said("orior_klq_identity", ": the pool cannot meet the windows of the chains");
@@ -286,7 +287,7 @@ int window_occurrence(const Windows *windows, unsigned long long identity, Occur
                                                     [identity](const Window &one) { return one.identity < identity; });
     const unsigned long long after = identity_lower(windows->window, windows->count,
                                                     [identity](const Window &one) { return one.identity <= identity; });
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = occurrence, .bytes = sizeof(*occurrence), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = occurrence, .bytes = EMBED_SIZEOF(*occurrence), .val = 0);
     if (first == after)
     {
         return 0;
@@ -322,12 +323,12 @@ static int chains_write(const Questions *questions, const char *folder)
     }
     // the identities of the constituents read, at max one a link, and of the wholes, one a question
     unsigned long long *const constituents = (unsigned long long *)platform_cell_taken(
-        ((total_links != 0ULL) ? total_links : 1ULL) * sizeof(unsigned long long), platform_place_g_program_owner,
+        ((total_links != 0ULL) ? total_links : 1ULL) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
         PLATFORM_TIER_TEMPORARY);
     unsigned long long *const wholes = (unsigned long long *)platform_cell_taken(
-        ((questions->count != 0ULL) ? questions->count : 1ULL) * sizeof(unsigned long long),
+        ((questions->count != 0ULL) ? questions->count : 1ULL) * EMBED_SIZEOF(unsigned long long),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((identities == NULL) || (constituents == NULL) || (wholes == NULL))
+    if ((identities == EMBED_NULL) || (constituents == EMBED_NULL) || (wholes == EMBED_NULL))
     {
         platform_cell_released(wholes, platform_place_g_program_owner);
         platform_cell_released(constituents, platform_place_g_program_owner);
@@ -354,7 +355,7 @@ static int chains_write(const Questions *questions, const char *folder)
         {
             continue;
         }
-        const unsigned long long whole_identity = windows_walked(current, 0ULL, ~0ULL, NULL);
+        const unsigned long long whole_identity = windows_walked(current, 0ULL, ~0ULL, EMBED_NULL);
         const Occurrence whole = window_at(&windows, whole_identity);
         wholes[whole_count] = whole_identity;
         whole_count += 1ULL;
@@ -403,7 +404,7 @@ static int chains_write(const Questions *questions, const char *folder)
             constituent_count += 1u;
             for (unsigned int within = link; within < (link + length); within += 1u)
             {
-                const Occurrence primitive = window_at(&windows, windows_walked(current, within, 1ULL, NULL));
+                const Occurrence primitive = window_at(&windows, windows_walked(current, within, 1ULL, EMBED_NULL));
                 mmgr_line_ch(&primitive_row.line, ' ');
                 address_text(questions, primitive.question, primitive.link, &primitive_row.line);
                 // the literal operands and the distances of the targets, in the order the link writes them
@@ -498,13 +499,15 @@ int slice_found(const Question *one, const Question *other, const Link **left, c
 {
     PlatformArray first;
     PlatformArray second;
-    platform_array_begun(&first, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&second, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&first, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&second, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     links_past(one, other, &first);
     links_past(other, one, &second);
     const int single = (first.count == 1ULL) && (second.count == 1ULL);
-    *left = NULL;
-    *right = NULL;
+    *left = EMBED_NULL;
+    *right = EMBED_NULL;
     if (single)
     {
         // a place links_past gives is the first occurrence of its link's exact text
@@ -536,16 +539,17 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
     // the stick's text, kept until the run writes the host's questions from it
     embed_word stick_size = 0u;
     char *const stick_bytes = run_file_read(stick_path, &stick_size);
-    if (stick_bytes != NULL)
+    if (stick_bytes != EMBED_NULL)
     {
         identity_text_mode(stick_bytes, &stick_size);
     }
-    const CarrierPiece stick = {(stick_bytes != NULL) ? stick_bytes : "", stick_size};
+    const CarrierPiece stick = {(stick_bytes != EMBED_NULL) ? stick_bytes : "", stick_size};
     // the numbers the host computes, at max two a slice and one a question, and the identities of the slices
     PlatformArray queried;
     PlatformArray identities;
-    platform_array_begun(&queried, sizeof(IdentityName), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&identities, sizeof(SliceIdentity), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&queried, EMBED_SIZEOF(IdentityName), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&identities, EMBED_SIZEOF(SliceIdentity), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     RunWritten file;
     run_written_begun(&file, identity_path_joined(folder, "/slices.txt").text, 0);
     unsigned int slices = 0u;
@@ -553,8 +557,8 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
     {
         for (unsigned long long other = one + 1ULL; other < questions.count; other += 1ULL)
         {
-            const Link *found_left = NULL;
-            const Link *found_right = NULL;
+            const Link *found_left = EMBED_NULL;
+            const Link *found_right = EMBED_NULL;
             if (!slice_found(&questions.question[one], &questions.question[other], &found_left, &found_right))
             {
                 continue;
@@ -568,7 +572,7 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
             const Link *const lead_link = swapped ? found_right : found_left;
             const Link *const rite_link = swapped ? found_left : found_right;
             SliceIdentity identity;
-            VerbaLinea identity_line = mmgr_line_over(identity.text, sizeof(identity.text));
+            VerbaLinea identity_line = mmgr_line_over(identity.text, EMBED_SIZEOF(identity.text));
             mmgr_line_put(&identity_line, lead_link->type.text);
             mmgr_line_ch(&identity_line, '\t');
             mmgr_line_put(&identity_line, rite_link->type.text);
@@ -617,13 +621,13 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
         if (ours[0] != '\0')
         {
             char path[PLATFORM_PATH_BYTES];
-            VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&path_line, ours);
             mmgr_line_ch(&path_line, '/');
             mmgr_line_put(&path_line, question->number.text);
             mmgr_line_put(&path_line, ".bin");
             (void)mmgr_line_finish(&path_line);
-            const unsigned char *binary = NULL;
+            const unsigned char *binary = EMBED_NULL;
             unsigned long long bytes = 0ULL;
             written = qry_member_file_blob(path, &binary, &bytes);
         }

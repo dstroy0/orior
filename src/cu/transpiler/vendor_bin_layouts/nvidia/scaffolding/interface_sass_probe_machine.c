@@ -33,7 +33,7 @@ void sass_machine_listing(SassMachine *machine, const SassListing *listing)
     for (unsigned int number = 0u; number < listing->count; number += 1u)
     {
         const SassInstruction *const instruction = &listing->instructions[number];
-        SassForm *found_form = NULL;
+        SassForm *found_form = EMBED_NULL;
         // an instruction the listing gave no encoding for shows nothing about how its form encodes
         if ((instruction->low != 0ULL) || (instruction->high != 0ULL))
         {
@@ -220,7 +220,7 @@ static int sass_form_unprinted(SassForm *form, const SassInstructionParts *base,
     sass_form_turned(&sibling);
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/form_");
         mmgr_line_decimal(&buffer_line, number, 3u);
@@ -270,7 +270,7 @@ static int sass_form_fields(SassForm *form, const char *architecture, const char
     sass_form_turned(form);
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/form_");
         mmgr_line_decimal(&buffer_line, number, 3u);
@@ -326,9 +326,10 @@ static int sass_operation_named(const char *operation)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (length != 0u) && (operation[length - 1u] != '.') &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "INVALID", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL) &&
+                       .other = "INVALID", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .ci = EMBED_FALSE) == EMBED_NULL) &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "???", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL);
+                       .other = "???", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == EMBED_NULL);
 }
 
 // 1 where `text` is an instruction that the machine can store a form from. The disassembler took it, and it names an
@@ -396,7 +397,7 @@ unsigned int sass_machine_widen(SassMachine *machine, const char *architecture, 
             sass_form_turned(&machine->form[number]);
             char path[1024];
             {
-                VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+                VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
                 mmgr_line_put(&buffer_line, folder);
                 mmgr_line_put(&buffer_line, "/widen_");
                 mmgr_line_decimal(&buffer_line, number, 4u);
@@ -410,7 +411,7 @@ unsigned int sass_machine_widen(SassMachine *machine, const char *architecture, 
             for (unsigned int bit = 0u; bit < SASS_BITS; bit += 1u)
             {
                 SassInstructionParts parts;
-                SassForm *found_form = NULL;
+                SassForm *found_form = EMBED_NULL;
                 const char *const text = s_texts[1u + bit];
                 // what the decoder reported about this one bit, for the .ksc. It refused the encoding, took it and
                 // printed no line, or named it. Every bit of every form goes through here. The call counts them, and
@@ -459,14 +460,14 @@ int sass_machine_fields(SassMachine *machine, const char *architecture, const ch
     }
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/machine");
         (void)mmgr_line_finish(&buffer_line);
     }
     // the disassembler defines the part SM86 and everything else here defines it sm_86
     {
-        VerbaLinea buffer_line = mmgr_line_over(machine->part, sizeof(machine->part));
+        VerbaLinea buffer_line = mmgr_line_over(machine->part, EMBED_SIZEOF(machine->part));
         mmgr_line_put(&buffer_line, "sm_");
         mmgr_line_put(&buffer_line, architecture + 2);
         (void)mmgr_line_finish(&buffer_line);
@@ -567,7 +568,7 @@ unsigned int sass_machine_sweep(SassMachine *machine, const char *architecture, 
             }
             char path[1024];
             {
-                VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+                VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
                 mmgr_line_put(&buffer_line, folder);
                 mmgr_line_put(&buffer_line, "/sweep_");
                 mmgr_line_decimal(&buffer_line, which, 1u);
@@ -599,7 +600,7 @@ unsigned int sass_machine_sweep(SassMachine *machine, const char *architecture, 
                              ? 1u
                              : 0u;
                 SassInstructionParts parts;
-                SassForm *found_form = NULL;
+                SassForm *found_form = EMBED_NULL;
                 // a swept encoding came from no form, and the call reads it as it reads a widened one. The call keeps
                 // each operation that the decoder names whose operands are all types that the assembler can put
                 if (sass_widened_matches(text, &parts))
@@ -634,7 +635,7 @@ int sass_machine_same(const SassMachine *machine, const char *machines)
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, machines);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, machine->part);

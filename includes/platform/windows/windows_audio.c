@@ -61,7 +61,7 @@ static int windows_audio_found(WindowsAudio *output, const char *id)
             return 1;
         }
         (void)IMMDevice_Release(output->endpoint);
-        output->endpoint = NULL;
+        output->endpoint = EMBED_NULL;
     }
     return SUCCEEDED(
         IMMDeviceEnumerator_GetDefaultAudioEndpoint(output->enumerator, eRender, eConsole, &output->endpoint));
@@ -74,23 +74,23 @@ static int windows_audio_begun(WindowsAudio *output, const char *id)
     const WAVEFORMATEX format = {.wFormatTag = WAVE_FORMAT_PCM,
                                  .nChannels = AUDIO_CHANNELS,
                                  .nSamplesPerSec = AUDIO_RATE,
-                                 .nAvgBytesPerSec = AUDIO_RATE * AUDIO_CHANNELS * sizeof(embed_i16),
-                                 .nBlockAlign = AUDIO_CHANNELS * sizeof(embed_i16),
+                                 .nAvgBytesPerSec = AUDIO_RATE * AUDIO_CHANNELS * EMBED_SIZEOF(embed_i16),
+                                 .nBlockAlign = AUDIO_CHANNELS * EMBED_SIZEOF(embed_i16),
                                  .wBitsPerSample = 16u,
                                  .cbSize = 0u};
     const DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
                         AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
-    if (FAILED(
-            CoCreateInstance(&s_enumerator_class, NULL, CLSCTX_ALL, &s_enumerator_id, (void **)&output->enumerator)) ||
+    if (FAILED(CoCreateInstance(&s_enumerator_class, EMBED_NULL, CLSCTX_ALL, &s_enumerator_id,
+                                (void **)&output->enumerator)) ||
         !windows_audio_found(output, id) ||
-        FAILED(IMMDevice_Activate(output->endpoint, &s_client_id, CLSCTX_ALL, NULL, (void **)&output->client)) ||
+        FAILED(IMMDevice_Activate(output->endpoint, &s_client_id, CLSCTX_ALL, EMBED_NULL, (void **)&output->client)) ||
         FAILED(IAudioClient_Initialize(output->client, AUDCLNT_SHAREMODE_SHARED, flags, WINDOWS_AUDIO_BUFFER_UNITS, 0,
-                                       &format, NULL)))
+                                       &format, EMBED_NULL)))
     {
         return 0;
     }
-    output->ready = CreateEventW(NULL, FALSE, FALSE, NULL);
-    return (output->ready != NULL) && SUCCEEDED(IAudioClient_SetEventHandle(output->client, output->ready)) &&
+    output->ready = CreateEventW(EMBED_NULL, FALSE, FALSE, EMBED_NULL);
+    return (output->ready != EMBED_NULL) && SUCCEEDED(IAudioClient_SetEventHandle(output->client, output->ready)) &&
            SUCCEEDED(IAudioClient_GetBufferSize(output->client, &output->frames)) &&
            SUCCEEDED(IAudioClient_GetService(output->client, &s_render_id, (void **)&output->render)) &&
            SUCCEEDED(IAudioClient_Start(output->client));
@@ -108,7 +108,7 @@ static void windows_audio_played(AudioDevice *device, WindowsAudio *output)
             continue;
         }
         UINT32 padding = 0u;
-        BYTE *out = NULL;
+        BYTE *out = EMBED_NULL;
         going = SUCCEEDED(IAudioClient_GetCurrentPadding(output->client, &padding));
         const UINT32 room = going ? (output->frames - padding) : 0u;
         going = going && SUCCEEDED(IAudioRenderClient_GetBuffer(output->render, room, &out));
@@ -125,27 +125,27 @@ static void windows_audio_played(AudioDevice *device, WindowsAudio *output)
 // each handle of `output` given back, the output stopped first
 static void windows_audio_ended(WindowsAudio *output)
 {
-    if (output->client != NULL)
+    if (output->client != EMBED_NULL)
     {
         (void)IAudioClient_Stop(output->client);
     }
-    if (output->render != NULL)
+    if (output->render != EMBED_NULL)
     {
         (void)IAudioRenderClient_Release(output->render);
     }
-    if (output->client != NULL)
+    if (output->client != EMBED_NULL)
     {
         (void)IAudioClient_Release(output->client);
     }
-    if (output->endpoint != NULL)
+    if (output->endpoint != EMBED_NULL)
     {
         (void)IMMDevice_Release(output->endpoint);
     }
-    if (output->enumerator != NULL)
+    if (output->enumerator != EMBED_NULL)
     {
         (void)IMMDeviceEnumerator_Release(output->enumerator);
     }
-    if (output->ready != NULL)
+    if (output->ready != EMBED_NULL)
     {
         (void)CloseHandle(output->ready);
     }
@@ -155,7 +155,7 @@ static void windows_audio_ended(WindowsAudio *output)
 static void windows_audio_run(void *context)
 {
     AudioDevice *const device = (AudioDevice *)context;
-    const HRESULT entered = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    const HRESULT entered = CoInitializeEx(EMBED_NULL, COINIT_MULTITHREADED);
     WindowsAudio output = {0};
     if (windows_audio_begun(&output, device->id))
     {
@@ -175,7 +175,7 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
     AudioDevice *const device = args->device;
     device->mixer = args->mixer;
     audio_device_named(args);
-    device->output = NULL;
+    device->output = EMBED_NULL;
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->given, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 0u);
@@ -187,15 +187,15 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
 // text
 static int windows_audio_described(IMMDevice *endpoint, AudioOutput *output)
 {
-    LPWSTR id = NULL;
-    IPropertyStore *properties = NULL;
+    LPWSTR id = EMBED_NULL;
+    IPropertyStore *properties = EMBED_NULL;
     PROPVARIANT name = {0};
     int whole = SUCCEEDED(IMMDevice_GetId(endpoint, &id)) && platform_narrow(id, output->id, AUDIO_OUTPUT_BYTES) &&
                 SUCCEEDED(IMMDevice_OpenPropertyStore(endpoint, STGM_READ, &properties)) &&
                 SUCCEEDED(IPropertyStore_GetValue(properties, &s_name_key, &name)) && (name.vt == VT_LPWSTR) &&
                 platform_narrow(name.pwszVal, output->name, AUDIO_OUTPUT_BYTES);
     (void)PropVariantClear(&name);
-    if (properties != NULL)
+    if (properties != EMBED_NULL)
     {
         (void)IPropertyStore_Release(properties);
     }
@@ -206,29 +206,30 @@ static int windows_audio_described(IMMDevice *endpoint, AudioOutput *output)
 unsigned int audio_device_listed(const AudioDeviceCfg *args)
 {
     // the thread of the caller can have COM in another mode, which serves these calls too
-    const HRESULT entered = CoInitializeEx(NULL, COINIT_MULTITHREADED);
-    IMMDeviceEnumerator *enumerator = NULL;
-    IMMDeviceCollection *outputs = NULL;
+    const HRESULT entered = CoInitializeEx(EMBED_NULL, COINIT_MULTITHREADED);
+    IMMDeviceEnumerator *enumerator = EMBED_NULL;
+    IMMDeviceCollection *outputs = EMBED_NULL;
     UINT most = 0u;
     unsigned int count = 0u;
     const int listed =
-        SUCCEEDED(CoCreateInstance(&s_enumerator_class, NULL, CLSCTX_ALL, &s_enumerator_id, (void **)&enumerator)) &&
+        SUCCEEDED(
+            CoCreateInstance(&s_enumerator_class, EMBED_NULL, CLSCTX_ALL, &s_enumerator_id, (void **)&enumerator)) &&
         SUCCEEDED(IMMDeviceEnumerator_EnumAudioEndpoints(enumerator, eRender, DEVICE_STATE_ACTIVE, &outputs)) &&
         SUCCEEDED(IMMDeviceCollection_GetCount(outputs, &most));
     for (UINT at = 0u; listed && (at < most) && (count < AUDIO_OUTPUTS); at += 1u)
     {
-        IMMDevice *endpoint = NULL;
+        IMMDevice *endpoint = EMBED_NULL;
         if (SUCCEEDED(IMMDeviceCollection_Item(outputs, at, &endpoint)))
         {
             count += windows_audio_described(endpoint, &args->outputs_out[count]) ? 1u : 0u;
             (void)IMMDevice_Release(endpoint);
         }
     }
-    if (outputs != NULL)
+    if (outputs != EMBED_NULL)
     {
         (void)IMMDeviceCollection_Release(outputs);
     }
-    if (enumerator != NULL)
+    if (enumerator != EMBED_NULL)
     {
         (void)IMMDeviceEnumerator_Release(enumerator);
     }

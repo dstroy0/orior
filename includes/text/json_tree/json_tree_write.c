@@ -60,11 +60,11 @@ EMBED_INLINE int json_character_escape(const JsonTreeWriteCtx *args)
         break;
     }
     default: {
-        escape = NULL;
+        escape = EMBED_NULL;
         break;
     }
     }
-    if (escape != NULL)
+    if (escape != EMBED_NULL)
     {
         mmgr_line_put(args->out, escape);
         return 1;
@@ -135,7 +135,7 @@ EMBED_INLINE void lossy_run_append(const JsonTreeWriteCtx *args)
     const unsigned long long capacity =
         (args->out->at < args->out->capacity) ? (args->out->capacity - args->out->at - 1ULL) : 0ULL;
     unsigned long long fits = args->to;
-    if ((args->out->flush == NULL) && ((args->to - args->from) > capacity))
+    if ((args->out->flush == EMBED_NULL) && ((args->to - args->from) > capacity))
     {
         // the characters that fit end where the next begins: a byte that continues a character begins none
         fits = args->from + capacity;

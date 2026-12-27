@@ -172,7 +172,7 @@ unsigned int reddo2d_export_overlay_drawn(const Reddo2dExportOverlayCfg *args)
                 ((embed_word)args->outlines_read[at].count * OVERLAY_VERTEX_BYTES);
     }
     char *const text = g_platform_guard->temporary_buf_alloc(room, args->owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

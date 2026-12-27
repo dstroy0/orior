@@ -235,14 +235,14 @@ static inline int view_is(const char *text)
 {
     char now[WRITE_TEXT] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = now);
-    return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = sizeof(now)}) != 0;
+    return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = EMBED_SIZEOF(now)}) != 0;
 }
 
 // one undo in the view of the game, then the step that reads it
 static inline void undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg) &&
                   editor_stepped(),
               "the view takes the undo, and the step reads it");
@@ -257,7 +257,7 @@ static inline int picks_begun(const char *folder)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);

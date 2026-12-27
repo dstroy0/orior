@@ -53,7 +53,7 @@ unsigned int r2d_skeleton_key_mark_made(const R2dSkeletonKeyMarkCfg *args)
     }
     *args->names_count_out = count;
     return EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = args->marks_out, .count = marks,
-                      .bytes = sizeof(unsigned long long), .order = r2d_skeleton_sorted.name_order,
+                      .bytes = EMBED_SIZEOF(unsigned long long), .order = r2d_skeleton_sorted.name_order,
                       .owner = args->owner);
 }
 
@@ -65,11 +65,12 @@ unsigned int r2d_skeleton_key_mark_selected(const R2dSkeletonKeyMarkCfg *args)
         const R2dSkeletonKeyName *const each = &args->names_read[at];
         args->selected_out[count] = (R2dSkeletonKeySelected){each->name, each->line, 0u};
         // a selected key adds 1, and another key 0
-        count += (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
-                                          .count = args->lines, .bytes = sizeof(unsigned int), .name = each->line);
+        count +=
+            (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
+                                     .count = args->lines, .bytes = EMBED_SIZEOF(unsigned int), .name = each->line);
     }
     return EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = args->selected_out, .count = count,
-                      .bytes = sizeof(R2dSkeletonKeySelected), .order = r2d_skeleton_sorted.name_order,
+                      .bytes = EMBED_SIZEOF(R2dSkeletonKeySelected), .order = r2d_skeleton_sorted.name_order,
                       .owner = args->owner);
 }
 
@@ -81,7 +82,7 @@ unsigned int r2d_skeleton_key_mark_carried(const R2dSkeletonKeyMarkCfg *args)
     {
         const unsigned int place =
             EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = selected, .count = args->count,
-                       .bytes = sizeof(R2dSkeletonKeySelected), .name = args->names_read[at].name, .wide = 1);
+                       .bytes = EMBED_SIZEOF(R2dSkeletonKeySelected), .name = args->names_read[at].name, .wide = 1);
         const int found = (place < args->count) && (selected[place].name == args->names_read[at].name);
         selected[found ? place : 0u].found |= found ? 1u : 0u;
         args->lines_out[kept] = args->names_read[at].line;
@@ -93,7 +94,7 @@ unsigned int r2d_skeleton_key_mark_carried(const R2dSkeletonKeyMarkCfg *args)
         args->lines_out[kept] = selected[at].line;
         const int stands =
             EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->names_read, .count = args->names,
-                       .bytes = sizeof(R2dSkeletonKeyName), .name = selected[at].line);
+                       .bytes = EMBED_SIZEOF(R2dSkeletonKeyName), .name = selected[at].line);
         // a selected key with no name after the edit adds its line, or nothing
         kept += (unsigned int)(args->stays && (selected[at].found == 0u) && stands);
     }

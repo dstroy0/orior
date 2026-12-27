@@ -41,7 +41,7 @@ static int capsule_composed(float x0, float y0, float x1, float y1, float radius
                    .radius = (embed_i32)(radius * 65536.0f), .color = TEST_RED);
     *marked = EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor,
                          .surface = 0u, .layer = COMPOSITOR_CONTENT);
-    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
     return recorded;
@@ -132,7 +132,7 @@ int program_main(int word_count, char **words)
     (void)words;
     const CompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = 0xff000000u, .retained = 0u),
               "the compositor and its surface open");

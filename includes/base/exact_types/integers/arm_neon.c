@@ -187,7 +187,7 @@ const OriorExactArm *orior_exact_neon_arm(void)
 
 const OriorExactArm *orior_exact_neon_arm(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 #endif /* ORIOR_NEON_USABLE */

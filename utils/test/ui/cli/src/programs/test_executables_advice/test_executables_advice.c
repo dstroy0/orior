@@ -37,7 +37,7 @@ static int output_given(const ExecutablesNameCtx *args)
 // python where the test finds it, 0 where it does not
 static int program_given(const ExecutablesToolCfg *args)
 {
-    if (s_python == NULL)
+    if (s_python == EMBED_NULL)
     {
         return 0;
     }
@@ -52,14 +52,14 @@ static const char *unstarted_given(const ExecutablesRootCfg *args)
     return s_unstarted;
 }
 
-// a text read as the tree reads it, NULL for a file that ends in refused.py, as where the read fails
+// a text read as the tree reads it, EMBED_NULL for a file that ends in refused.py, as where the read fails
 static char *text_given(const ExecutablesWalkCtx *args)
 {
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     if ((length >= 10ULL) &&
         cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 10ULL, .other = "refused.py", .cap = POOL_BYTES}))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return executables_text_alloc(args);
 }
@@ -93,9 +93,9 @@ static const char *last_given(const TextByteCfg *args)
 static const TextByteNs s_test_text_byte = {.last = last_given, .hex_digit = text_hex_digit};
 static const ExecutablesNameNs s_test_name = {.output = output_given};
 static const ExecutablesWalkNs s_test_walk = {.pending_append = executables_pending_append,
-                                                 .found_append = executables_found_append,
-                                                 .walk_alloc = executables_walk_alloc,
-                                                 .text_alloc = text_given};
+                                              .found_append = executables_found_append,
+                                              .walk_alloc = executables_walk_alloc,
+                                              .text_alloc = text_given};
 static const ExecutablesToolNs s_test_tool = {.program = program_given};
 static const ExecutablesHostNs s_test_host = {
     .vsenv = executables_vsenv, .dotnet_installed = executables_dotnet_installed, .unstarted = unstarted_given};
@@ -121,7 +121,7 @@ static embed_u8 s_lines_text[LINES_TEXT];
 static RunnerLine s_lines_records[LINES_MAX];
 // what the advice printed, each line after a `|`
 static char s_printed[4096];
-static VerbaLinea s_print = {s_printed, sizeof(s_printed), 0ULL};
+static VerbaLinea s_print = {s_printed, EMBED_SIZEOF(s_printed), 0ULL};
 // the folder of a case's files
 static char s_dir[PATH_MAX_LEN];
 
@@ -159,7 +159,7 @@ static void run_advised(const char *id)
 static void assert_printed_message(const char *id)
 {
     char required[1024];
-    VerbaLinea line = {required, sizeof(required), 0ULL};
+    VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, command_line_message(id));
     (void)mmgr_line_finish(&line);
@@ -181,7 +181,7 @@ static void module_listed(const EachModuleImportersCfg *args)
 static void assert_missing(const char *text, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     EMBED_CALL(executables_text_each_internal.pyinstaller_missing, ExecutablesTextEachCtx, .text = text,
                .each_callback = module_listed, .context = &line);
     CLI_TEST_ASSERT_TEXT(required, out, line.at);
@@ -198,7 +198,7 @@ static void folder_made(const char *name)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_lines, .val = 0, .bytes = sizeof(s_lines)});
+    memor.set(&(MemoriaCfg){.dst = &s_lines, .val = 0, .bytes = EMBED_SIZEOF(s_lines)});
     s_lines.text_bytes = s_lines_text;
     s_lines.line_bytes = s_lines_records;
     s_print.at = 0ULL;
@@ -206,7 +206,7 @@ void setUp(void)
     s_dotnet_out = "";
     s_dotnet_ran = 1;
     s_python = "/usr/bin/python3";
-    s_unstarted = NULL;
+    s_unstarted = EMBED_NULL;
     s_name_past_a_path = 0;
     s_colon_first = 0;
     cli_unity_folder("executables_advice", s_dir);
@@ -353,7 +353,7 @@ void test_a_build_of_a_spec_without_pyinstaller_names_the_python_to_install_it_w
 
 void test_a_build_of_a_spec_without_pyinstaller_names_python_where_none_is_found(void)
 {
-    s_python = NULL;
+    s_python = EMBED_NULL;
     line_built("No module named PyInstaller");
     advised("executable/app.spec:app");
     CLI_TEST_ASSERT_CONTAINS("python", s_printed);
@@ -371,13 +371,13 @@ void test_a_spec_has_its_warn_file_beside_it_under_build(void)
 {
     char folder[PATH_MAX_LEN];
     char spec[PATH_MAX_LEN];
-    VerbaLinea line = {spec, sizeof(spec), 0ULL};
+    VerbaLinea line = {spec, EMBED_SIZEOF(spec), 0ULL};
     cli_unity_file(s_dir, "build/app/warn-app.txt", "missing module named x - imported by y\n");
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "/app.spec");
     (void)mmgr_line_finish(&line);
-    char *const warned = EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec,
-                                    .folder_out = folder);
+    char *const warned =
+        EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec, .folder_out = folder);
     TEST_ASSERT_NOT_NULL(warned);
     TEST_ASSERT_EQUAL_STRING("missing module named x - imported by y\n", warned);
     TEST_ASSERT_EQUAL_STRING(s_dir, folder);
@@ -395,10 +395,10 @@ void test_a_spec_named_alone_has_its_warn_file_under_the_folder_of_the_moment(vo
 void test_a_spec_named_with_a_backslash_or_no_extension_reads_its_stem(void)
 {
     char folder[PATH_MAX_LEN];
-    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx,
-                                .spec = "sub\\.hidden", .folder_out = folder));
-    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = "",
+    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = "sub\\.hidden",
                                 .folder_out = folder));
+    TEST_ASSERT_NULL(
+        EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = "", .folder_out = folder));
 }
 
 void test_a_warn_file_lists_each_missing_module_with_its_importers(void)
@@ -414,8 +414,8 @@ void test_a_spec_past_the_length_of_a_path_has_no_warn_file(void)
     char spec[PATH_MAX_LEN];
     memor.set(&(MemoriaCfg){.dst = spec, .val = 'a', .bytes = PATH_MAX_LEN - 6u});
     memor.cpy(&(MemoriaCfg){.dst = spec + PATH_MAX_LEN - 6u, .src = ".spec", .bytes = 6u});
-    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec,
-                                .folder_out = folder));
+    TEST_ASSERT_NULL(
+        EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec, .folder_out = folder));
 }
 
 void test_a_spec_in_a_folder_past_the_length_of_a_path_has_no_warn_file(void)
@@ -424,8 +424,8 @@ void test_a_spec_in_a_folder_past_the_length_of_a_path_has_no_warn_file(void)
     char spec[PATH_MAX_LEN];
     memor.set(&(MemoriaCfg){.dst = spec, .val = 'd', .bytes = PATH_MAX_LEN - 12u});
     memor.cpy(&(MemoriaCfg){.dst = spec + PATH_MAX_LEN - 12u, .src = "/a.spec", .bytes = 8u});
-    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec,
-                                .folder_out = folder));
+    TEST_ASSERT_NULL(
+        EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec, .folder_out = folder));
 }
 
 void test_a_warn_file_line_longer_than_the_heading_that_does_not_start_with_it_names_no_module(void)

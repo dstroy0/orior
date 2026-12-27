@@ -31,12 +31,12 @@ static void text_kept(char *out, unsigned long long capacity, const char *text)
 
 static void notice_given(const NoticesCfg *args)
 {
-    text_kept(s_notice, sizeof(s_notice), args->text);
+    text_kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
 }
 
 static int clipboard_given(const SizeTextCtx *args)
 {
-    text_kept(s_copied, sizeof(s_copied), args->text);
+    text_kept(s_copied, EMBED_SIZEOF(s_copied), args->text);
     return 1;
 }
 
@@ -44,7 +44,7 @@ static int view_command_given(const CliViewCommandsCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "show-changes", .cap = LABEL_MAX_LEN}))
     {
-        text_kept(s_changes, sizeof(s_changes), args->words[0]);
+        text_kept(s_changes, EMBED_SIZEOF(s_changes), args->words[0]);
         *args->ran_out = 1;
     }
     return 1;
@@ -52,7 +52,7 @@ static int view_command_given(const CliViewCommandsCfg *args)
 
 static int ask_given(const CliViewCommandsCfg *args)
 {
-    text_kept(s_asked, sizeof(s_asked), args->name);
+    text_kept(s_asked, EMBED_SIZEOF(s_asked), args->name);
     return 1;
 }
 
@@ -102,8 +102,8 @@ static int remove_given(const CliCommentsCfg *args)
 static int forge_find_given(const CliForgeCommentsCfg *args)
 {
     CliForgeComment *const comment = args->comment_out;
-    text_kept(comment->path, sizeof(comment->path), "b.c");
-    text_kept(comment->text, sizeof(comment->text), "and here");
+    text_kept(comment->path, EMBED_SIZEOF(comment->path), "b.c");
+    text_kept(comment->text, EMBED_SIZEOF(comment->text), "and here");
     comment->line = 7ULL;
     comment->done = s_forge_done;
     return s_forge_there && comment_id(args->id, "P1");
@@ -173,13 +173,13 @@ void tearDown(void)
 {
 }
 
-// the command `name` run on the comment `id` with the word `word`, each NULL for none. What the command gave, -1 where
-// the module has no command of the name
+// the command `name` run on the comment `id` with the word `word`, each EMBED_NULL for none. What the command gave, -1
+// where the module has no command of the name
 static int ran(const char *name, const char *id, const char *word)
 {
     const char *const words[2] = {id, word};
     int answer = -1;
-    const unsigned int count = ((id != NULL) ? 1u : 0u) + ((word != NULL) ? 1u : 0u);
+    const unsigned int count = ((id != EMBED_NULL) ? 1u : 0u) + ((word != EMBED_NULL) ? 1u : 0u);
     (void)cli_comment_commands_command(
         &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = "", .ran_out = &answer});
     return answer;
@@ -199,22 +199,22 @@ static void waits(const char *path, unsigned long long line)
 
 void test_a_comment_opens_its_file_where_its_line_is_now(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-open", "1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-open", "1", EMBED_NULL));
     waits("a.c", 2ULL);
     // the forge counts its lines from 1
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-open", "P1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-open", "P1", EMBED_NULL));
     waits("b.c", 6ULL);
 }
 
 void test_a_comment_shows_the_changes_of_its_file_and_copies_its_body(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-changes", "1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-changes", "1", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("a.c", s_changes);
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-changes", "P1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-changes", "P1", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("b.c", s_changes);
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-copy", "1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-copy", "1", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("look here", s_copied);
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-copy", "P1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-copy", "P1", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("and here", s_copied);
     TEST_ASSERT_EQUAL_STRING(command_line_message("review-comments.copied"), s_notice);
 }
@@ -225,11 +225,11 @@ void test_a_comment_resolves_by_its_word_and_turns_over_with_none(void)
     TEST_ASSERT_EQUAL_INT(1, s_done);
     TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "1", "done"));
     TEST_ASSERT_EQUAL_INT(1, s_done);
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "1", EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(0, s_done);
     TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "1", "open"));
     TEST_ASSERT_EQUAL_INT(0, s_done);
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "P1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "P1", EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(1, s_forge_done);
     TEST_ASSERT_EQUAL_INT(1, ran("comment-resolve", "P1", "open"));
     TEST_ASSERT_EQUAL_INT(0, s_forge_done);
@@ -238,27 +238,27 @@ void test_a_comment_resolves_by_its_word_and_turns_over_with_none(void)
 void test_a_comment_goes_and_a_forge_that_refuses_says_why(void)
 {
     s_forge_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("comment-delete", "P1", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("comment-delete", "P1", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
     s_notice[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(0, ran("comment-resolve", "P1", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("comment-resolve", "P1", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
     s_forge_takes = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-delete", "P1", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-delete", "1", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-delete", "P1", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-delete", "1", EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(0, s_there);
     TEST_ASSERT_EQUAL_INT(0, s_forge_there);
 }
 
 void test_a_command_with_no_id_asks_and_an_id_of_no_comment_says_so(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("comment-open", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("comment-open", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("comment-open", s_asked);
-    TEST_ASSERT_EQUAL_INT(0, ran("comment-open", "9", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("comment-open", "9", EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     s_notice[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(0, ran("comment-open", "P9", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("comment-open", "P9", EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     TEST_ASSERT_NULL(cli_view_opens_taken());
-    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", "1", NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", "1", EMBED_NULL));
 }

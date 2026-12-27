@@ -321,7 +321,7 @@ static void warning_attachment_listed(const Reddo2dWarningCfg *args, unsigned in
         most.fixes = 1u;
         warning_listed_put(list, most);
     }
-    if ((args->images_read != NULL) && (((args->images_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL))
+    if ((args->images_read != EMBED_NULL) && (((args->images_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL))
     {
         Reddo2dProblem image = plain;
         image.kind = REDDO2D_PROBLEM_IMAGE;
@@ -342,7 +342,7 @@ unsigned int reddo2d_warning_listed(const Reddo2dWarningCfg *args)
     {
         warning_attachment_listed(args, at, &list);
     }
-    for (unsigned int at = 0u; (args->sounds_read != NULL) && (at < skeleton->count.events); at += 1u)
+    for (unsigned int at = 0u; (args->sounds_read != EMBED_NULL) && (at < skeleton->count.events); at += 1u)
     {
         if (((args->sounds_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL)
         {

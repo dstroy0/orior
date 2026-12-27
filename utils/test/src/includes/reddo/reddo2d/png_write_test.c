@@ -43,7 +43,7 @@ static int read_back(unsigned long long size, unsigned int width, unsigned int h
         return 0;
     }
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_read_pixels, .other = s_pixels,
-                      .bytes = (embed_word)width * height * sizeof(Color)) == 0;
+                      .bytes = (embed_word)width * height * EMBED_SIZEOF(Color)) == 0;
 }
 
 static void colors_checked(void)
@@ -61,8 +61,8 @@ static void colors_checked(void)
     }
     const unsigned long long bound = EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = width, .height = height);
     unsigned long long size = 0ULL;
-    cli_check((bound != 0ULL) && (bound <= sizeof(s_file)) &&
-                  (written(width, height, sizeof(s_file), &size) == REDDO2D_READ) && (size <= bound),
+    cli_check((bound != 0ULL) && (bound <= EMBED_SIZEOF(s_file)) &&
+                  (written(width, height, EMBED_SIZEOF(s_file), &size) == REDDO2D_READ) && (size <= bound),
               "a raster writes as a file inside its bound");
     const unsigned char signature[8] = {0x89u, 'P', 'N', 'G', '\r', '\n', 0x1au, '\n'};
     cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_file, .other = signature, .bytes = 8u) == 0,
@@ -77,7 +77,7 @@ static void plain_checked(void)
         s_pixels[at] = 0xff3060c0u;
     }
     unsigned long long size = 0ULL;
-    cli_check((written(CHECK_PLAIN_SIDE, CHECK_PLAIN_SIDE, sizeof(s_file), &size) == REDDO2D_READ) &&
+    cli_check((written(CHECK_PLAIN_SIDE, CHECK_PLAIN_SIDE, EMBED_SIZEOF(s_file), &size) == REDDO2D_READ) &&
                   (size < 1024ULL) && read_back(size, CHECK_PLAIN_SIDE, CHECK_PLAIN_SIDE),
               "a page of one color packs far below its rows, and reads back");
 }
@@ -116,10 +116,10 @@ static void repeat_checked(void)
     for (unsigned int y = group; y < height; y += group)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_pixels + ((embed_word)y * CHECK_SIDE), .src = s_pixels,
-                   .bytes = (embed_word)group * CHECK_SIDE * sizeof(Color));
+                   .bytes = (embed_word)group * CHECK_SIDE * EMBED_SIZEOF(Color));
     }
     unsigned long long size = 0ULL;
-    cli_check((written(CHECK_SIDE, height, sizeof(s_file), &size) == REDDO2D_READ) && (size < 131072ULL) &&
+    cli_check((written(CHECK_SIDE, height, EMBED_SIZEOF(s_file), &size) == REDDO2D_READ) && (size < 131072ULL) &&
                   read_back(size, CHECK_SIDE, height),
               "rows that repeat 16 KiB apart over 3 parts pack to 1 in 32 of their bytes at most, and read back");
 }
@@ -136,8 +136,8 @@ static void mixed_checked(void)
                                                                : (0xff000000u | (ramp << 8u));
     }
     unsigned long long size = 0ULL;
-    cli_check((written(CHECK_SIDE, CHECK_SIDE, sizeof(s_file), &size) == REDDO2D_READ) && (size < (1ULL << 21u)) &&
-                  read_back(size, CHECK_SIDE, CHECK_SIDE),
+    cli_check((written(CHECK_SIDE, CHECK_SIDE, EMBED_SIZEOF(s_file), &size) == REDDO2D_READ) &&
+                  (size < (1ULL << 21u)) && read_back(size, CHECK_SIDE, CHECK_SIDE),
               "a page of short matches and of noise packs to half of its bytes at most, and reads back");
 }
 
@@ -150,9 +150,10 @@ static void small_checked(void)
         const unsigned int width = 1u + (at % 8u);
         const unsigned int height = 1u + (at / 8u);
         unsigned long long size = 0ULL;
-        right += ((written(width, height, sizeof(s_file), &size) == REDDO2D_READ) && read_back(size, width, height))
-                     ? 1u
-                     : 0u;
+        right +=
+            ((written(width, height, EMBED_SIZEOF(s_file), &size) == REDDO2D_READ) && read_back(size, width, height))
+                ? 1u
+                : 0u;
     }
     cli_check(right == 64u, "each page of 1 to 8 pixels a side reads back");
 }
@@ -163,7 +164,7 @@ static void refusals_checked(void)
                   (EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = REDDO2D_PNG_SIDE + 1u, .height = 4u) == 0ULL),
               "a side of 0 or past the most has no bound");
     unsigned long long size = 7ULL;
-    cli_check((written(0u, 4u, sizeof(s_file), &size) == REDDO2D_RANGE) &&
+    cli_check((written(0u, 4u, EMBED_SIZEOF(s_file), &size) == REDDO2D_RANGE) &&
                   (written(4u, 4u, 40u, &size) == REDDO2D_TOO_LARGE) && (size == 7ULL),
               "a side of 0 and a room below the bound are refusals that write no size");
 }

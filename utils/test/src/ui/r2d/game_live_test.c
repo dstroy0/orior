@@ -161,9 +161,9 @@ static int view_holds(const char *line)
 {
     char text[1024] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // the key `name` to the view. 1 where the view took it
@@ -333,7 +333,7 @@ static void written_checked(void)
     cli_check(near(handle_read(HERO).x, handle_read(CRATE).x - room_pixels(140), 1), "the handle is at the new place");
     cli_check(world_steps(1u) && row_is(ROW_X, "62"), "the instance goes on from there");
     (void)row_typed(ROW_X, "wide");
-    cli_check((shown_read().field_refusal != NULL) && (shown_read().editing == ROW_X),
+    cli_check((shown_read().field_refusal != EMBED_NULL) && (shown_read().editing == ROW_X),
               "a word that is no number does not go in, and the edit stays open");
     (void)EMBED_CALL(r2d_game_editor.keyed, R2dGameEditorCfg, .key = s_check.key, .name = "Escape");
     (void)row_typed(ROW_VISIBLE, "false");
@@ -441,7 +441,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

@@ -50,8 +50,8 @@ typedef struct
     unsigned int count;
 } DefinitionsWords;
 
-// The kept rows in a movable cell sized to them, NULL where there are none, and how many. Then the path and the key
-// that the rows are for. Then whether the key is a name of the file's map. Then whether the word under the cursor
+// The kept rows in a movable cell sized to them, EMBED_NULL where there are none, and how many. Then the path and the
+// key that the rows are for. Then whether the key is a name of the file's map. Then whether the word under the cursor
 // stands for a key that the bridge does not hold. Then the cursor's line and the word under it, as the last read found
 // them. Last, the search's text, and whether a change to it waits for the next read.
 static const CarcerMovableEntry *s_definitions_cell;
@@ -100,21 +100,21 @@ EMBED_INLINE void definitions_refused(const DefinitionsCtx *args)
         return;
     }
     args->build->refused = 1;
-    VerbaLinea why = {args->build->why, sizeof(args->build->why), 0ULL};
+    VerbaLinea why = {args->build->why, EMBED_SIZEOF(args->build->why), 0ULL};
     char line_text[24];
-    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+    VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
     mmgr_line_decimal(&line, args->line + 1ULL, 1u);
     (void)mmgr_line_finish(&line);
     char rows_text[24];
-    VerbaLinea rows = {rows_text, sizeof(rows_text), 0ULL};
+    VerbaLinea rows = {rows_text, EMBED_SIZEOF(rows_text), 0ULL};
     mmgr_line_decimal(&rows, CLI_DEFINITIONS_ROWS, 1u);
     (void)mmgr_line_finish(&rows);
-    command_line_message_put(
-        &(MessageCfg){.id = args->name,
-                      .out = &why,
-                      .names = (const char *const[]){"path", "line", "rows"},
-                      .values = (const char *const[]){(args->path != NULL) ? args->path : "", line_text, rows_text},
-                      .count = 3u});
+    command_line_message_put(&(MessageCfg){
+        .id = args->name,
+        .out = &why,
+        .names = (const char *const[]){"path", "line", "rows"},
+        .values = (const char *const[]){(args->path != EMBED_NULL) ? args->path : "", line_text, rows_text},
+        .count = 3u});
     (void)mmgr_line_finish(&why);
 }
 
@@ -123,7 +123,7 @@ EMBED_INLINE void definitions_refused(const DefinitionsCtx *args)
 EMBED_INLINE void definitions_row_added(const DefinitionsCtx *args)
 {
     DefinitionsBuild *const build = args->build;
-    const char *const path = (args->path != NULL) ? args->path : "";
+    const char *const path = (args->path != EMBED_NULL) ? args->path : "";
     const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
     if (build->refused)
     {
@@ -204,7 +204,7 @@ EMBED_INLINE void definitions_type_read(const DefinitionsCtx *args)
     DefinitionsBuild *const build = args->build;
     const char *const type = EMBED_CALL(definitions_ending, DefinitionsCtx, .path = args->path);
     const unsigned long long type_length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = PATH_MAX_LEN});
-    VerbaLinea table = {build->table, sizeof(build->table), 0ULL};
+    VerbaLinea table = {build->table, EMBED_SIZEOF(build->table), 0ULL};
     mmgr_line_put(&table, DEFINITIONS_TABLE_HEAD);
     mmgr_line_put_n(&table, type, type_length);
     mmgr_line_ch(&table, '/');
@@ -242,7 +242,7 @@ EMBED_INLINE void definitions_words_read(const DefinitionsCtx *args)
     DefinitionsWords *const words = args->words;
     words->count = 0u;
     char text[DEFINITIONS_LINE_ROOM];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = args->view, .first = args->line, .last = args->line,
                     .out = &line))
     {
@@ -352,8 +352,8 @@ EMBED_INLINE const char *definitions_text(const DefinitionsCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->build->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->build->json,
                                       .object = args->node, .name = args->name),
-                   .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+                   .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }
 
 // the `line` of a node of the bridge's tree, counted from 0, 0 where it has none
@@ -405,7 +405,7 @@ EMBED_INLINE unsigned int definitions_member(const DefinitionsCtx *args)
 EMBED_INLINE unsigned long long definitions_note_text(const DefinitionsCtx *args)
 {
     char text[CLI_DEFINITIONS_TEXT * 2u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(
         &line, EMBED_CALL(definitions_text, DefinitionsCtx, .build = args->build, .node = args->node, .name = "word"));
     mmgr_line_ch(&line, ' ');
@@ -413,7 +413,7 @@ EMBED_INLINE unsigned long long definitions_note_text(const DefinitionsCtx *args
         &line, EMBED_CALL(definitions_text, DefinitionsCtx, .build = args->build, .node = args->node, .name = "rest"));
     if (!mmgr_line_ok(&line))
     {
-        return sizeof(text);
+        return EMBED_SIZEOF(text);
     }
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
@@ -492,13 +492,13 @@ EMBED_INLINE void definitions_pairs_read(const DefinitionsCtx *args)
     {
         count += 1u;
         char text[CLI_DEFINITIONS_TEXT * 2u];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line,
                       EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = pair, .name = "first"));
         mmgr_line_put(&line, " ~ ");
         mmgr_line_put(&line,
                       EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = pair, .name = "second"));
-        const unsigned long long length = mmgr_line_ok(&line) ? line.at : sizeof(text);
+        const unsigned long long length = mmgr_line_ok(&line) ? line.at : EMBED_SIZEOF(text);
         // the verdict under the pair, the empty text where the pair has none
         const unsigned int verdict =
             EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = pair, .name = "verdict");
@@ -571,18 +571,18 @@ EMBED_INLINE void definitions_maps_read(const DefinitionsCtx *args)
             const char *const language =
                 EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = map, .name = "language");
             char aside[CLI_DEFINITIONS_TEXT * 2u];
-            VerbaLinea line = {aside, sizeof(aside), 0ULL};
+            VerbaLinea line = {aside, EMBED_SIZEOF(aside), 0ULL};
             mmgr_line_put(&line, named);
             if ((key[0] != '\0') && !EMBED_CALL(definitions_is, DefinitionsCtx, .text = key, .word = named))
             {
                 mmgr_line_put(&line, " \xE2\x86\x92 ");
                 mmgr_line_put(&line, key);
             }
-            EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_MAP, .depth = 1u,
-                       .text = language,
-                       .text_length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = POOL_BYTES}),
-                       .aside = aside, .aside_length = mmgr_line_ok(&line) ? line.at : sizeof(aside), .path = map_path,
-                       .line = EMBED_CALL(definitions_line, DefinitionsCtx, .build = build, .node = entry));
+            EMBED_CALL(
+                definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_MAP, .depth = 1u,
+                .text = language, .text_length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = POOL_BYTES}),
+                .aside = aside, .aside_length = mmgr_line_ok(&line) ? line.at : EMBED_SIZEOF(aside), .path = map_path,
+                .line = EMBED_CALL(definitions_line, DefinitionsCtx, .build = build, .node = entry));
             const unsigned int type =
                 EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = entry, .name = "type");
             if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json, .node = type,
@@ -659,12 +659,12 @@ EMBED_INLINE const char *definitions_klq_head(const DefinitionsCtx *args)
 EMBED_INLINE void definitions_tree_released(const DefinitionsCtx *args)
 {
     DefinitionsBuild *const build = args->build;
-    if (build->json.node != NULL)
+    if (build->json.node != EMBED_NULL)
     {
         g_platform_guard->buf_release(build->json.node, mmgr_owner_of_buf(platform_pool_series(), build->json.node));
     }
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &build->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // The key of the name `word` in the map of the file at `path`, the empty text where the map does not name it
@@ -717,7 +717,7 @@ EMBED_INLINE void definitions_bridge_read(const DefinitionsCtx *args)
     unsigned int key = EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = keys, .name = word);
     const int held = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json,
                                 .node = key, .type = CFG_JSON_OBJECT);
-    if (!held && (args->under != NULL) && (args->under[0] != '\0'))
+    if (!held && (args->under != EMBED_NULL) && (args->under[0] != '\0'))
     {
         word = args->under;
         key = EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = keys, .name = word);
@@ -777,11 +777,11 @@ EMBED_INLINE void definitions_listed_read(const DefinitionsCtx *args)
 EMBED_INLINE void definitions_released(const DefinitionsCtx *args)
 {
     (void)args;
-    if (s_definitions_cell != NULL)
+    if (s_definitions_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_definitions_cell, g_editor_owner);
     }
-    s_definitions_cell = NULL;
+    s_definitions_cell = EMBED_NULL;
     s_definitions_count = 0u;
     s_definitions_path[0] = '\0';
     s_definitions_word[0] = '\0';
@@ -797,16 +797,16 @@ EMBED_INLINE void definitions_published(const DefinitionsCtx *args)
     if (build->refused)
     {
         build->row[0] = (CliDefinitionsRow){.kind = CLI_DEFINITIONS_REFUSED};
-        memor.cpy(&(MemoriaCfg){.dst = build->row[0].text, .src = build->why, .bytes = sizeof(build->why)});
+        memor.cpy(&(MemoriaCfg){.dst = build->row[0].text, .src = build->why, .bytes = EMBED_SIZEOF(build->why)});
         build->count = 1u;
     }
     if (build->count == 0u)
     {
         return;
     }
-    const embed_word bytes = (embed_word)build->count * sizeof(CliDefinitionsRow);
+    const embed_word bytes = (embed_word)build->count * EMBED_SIZEOF(CliDefinitionsRow);
     s_definitions_cell = g_platform_guard->movable_buf_alloc(bytes, g_editor_owner);
-    if (s_definitions_cell == NULL)
+    if (s_definitions_cell == EMBED_NULL)
     {
         return;
     }
@@ -820,16 +820,16 @@ EMBED_INLINE void definitions_memory_refused(const DefinitionsCtx *args)
 {
     (void)args;
     CliDefinitionsRow row = {.kind = CLI_DEFINITIONS_REFUSED};
-    VerbaLinea why = {row.text, sizeof(row.text), 0ULL};
+    VerbaLinea why = {row.text, EMBED_SIZEOF(row.text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "definitions.not-enough-memory", .out = &why});
     (void)mmgr_line_finish(&why);
-    s_definitions_cell = g_platform_guard->movable_buf_alloc(sizeof(row), g_editor_owner);
-    if (s_definitions_cell == NULL)
+    s_definitions_cell = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(row), g_editor_owner);
+    if (s_definitions_cell == EMBED_NULL)
     {
         return;
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_definitions_cell, .offset = 0u, .src = &row, .bytes = sizeof(row)});
+        &(CarcerMovableCfg){.cell = s_definitions_cell, .offset = 0u, .src = &row, .bytes = EMBED_SIZEOF(row)});
     s_definitions_count = 1u;
 }
 
@@ -846,20 +846,20 @@ EMBED_INLINE int definitions_kept(const DefinitionsCtx *args)
 }
 
 // The rows built for the key `word` of the file at `path`, or for the search's text `query` where it is not empty. The
-// word `under` stands for the key where the bridge does not hold it, and NULL gives no such word
+// word `under` stands for the key where the bridge does not hold it, and EMBED_NULL gives no such word
 EMBED_INLINE void definitions_built(const DefinitionsCtx *args)
 {
-    DefinitionsBuild *const build = g_platform_guard->temporary_buf_alloc(sizeof(*build), g_editor_owner);
-    if (build == NULL)
+    DefinitionsBuild *const build = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*build), g_editor_owner);
+    if (build == EMBED_NULL)
     {
-        EMBED_CALL(definitions_memory_refused, DefinitionsCtx, .build = NULL);
+        EMBED_CALL(definitions_memory_refused, DefinitionsCtx, .build = EMBED_NULL);
         return;
     }
     build->count = 0u;
     build->refused = 0;
     build->why[0] = '\0';
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &build->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     if (args->query[0] != '\0')
     {
         EMBED_CALL(definitions_listed_read, DefinitionsCtx, .build = build, .query = args->query, .root = args->root);
@@ -879,17 +879,18 @@ int cli_definitions_read(const CliDefinitionsCfg *args)
     char under[NAME_MAX_LEN];
     under[0] = '\0';
     Position cursor = {0ULL, 0ULL};
-    if ((args->key == NULL) || (args->path == NULL) ||
-        !view_cursor(&(ViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = NULL}))
+    if ((args->key == EMBED_NULL) || (args->path == EMBED_NULL) ||
+        !view_cursor(&(ViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = EMBED_NULL}))
     {
         const int had = s_definitions_count != 0u;
-        EMBED_CALL(definitions_released, DefinitionsCtx, .build = NULL);
+        EMBED_CALL(definitions_released, DefinitionsCtx, .build = EMBED_NULL);
         return had;
     }
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     if (!EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = args->key, .line_value = cursor.line,
-                    .col_value = cursor.col, .from = &from, .to = &to, .word_text = under, .capacity = sizeof(under)))
+                    .col_value = cursor.col, .from = &from, .to = &to, .word_text = under,
+                    .capacity = EMBED_SIZEOF(under)))
     {
         under[0] = '\0';
     }
@@ -917,10 +918,10 @@ int cli_definitions_read(const CliDefinitionsCfg *args)
     }
     char query[CLI_DEFINITIONS_QUERY];
     (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed_read = &s_definitions_query, .dst = query,
-                     .capacity = sizeof(query));
-    EMBED_CALL(definitions_released, DefinitionsCtx, .build = NULL);
+                     .capacity = EMBED_SIZEOF(query));
+    EMBED_CALL(definitions_released, DefinitionsCtx, .build = EMBED_NULL);
     s_definitions_stale = 0;
-    if (path_length >= sizeof(s_definitions_path))
+    if (path_length >= EMBED_SIZEOF(s_definitions_path))
     {
         return 1;
     }
@@ -930,8 +931,8 @@ int cli_definitions_read(const CliDefinitionsCfg *args)
     s_definitions_line = cursor.line;
     s_definitions_mapped = mapped;
     s_definitions_fallback = fallback;
-    EMBED_CALL(definitions_built, DefinitionsCtx, .path = args->path, .word = key, .under = fallback ? under : NULL,
-               .mapped = mapped, .query = query, .root = args->root);
+    EMBED_CALL(definitions_built, DefinitionsCtx, .path = args->path, .word = key,
+               .under = fallback ? under : EMBED_NULL, .mapped = mapped, .query = query, .root = args->root);
     return 1;
 }
 
@@ -949,9 +950,9 @@ int cli_definitions_row(const CliDefinitionsCfg *args)
     }
     return g_platform_guard->movable_buf_read(
                &(CarcerMovableCfg){.cell = s_definitions_cell,
-                                   .offset = (embed_word)args->at * sizeof(CliDefinitionsRow),
+                                   .offset = (embed_word)args->at * EMBED_SIZEOF(CliDefinitionsRow),
                                    .dst = args->row,
-                                   .bytes = sizeof(CliDefinitionsRow)}) != 0;
+                                   .bytes = EMBED_SIZEOF(CliDefinitionsRow)}) != 0;
 }
 
 const char *cli_definitions_word(const CliDefinitionsCfg *args)

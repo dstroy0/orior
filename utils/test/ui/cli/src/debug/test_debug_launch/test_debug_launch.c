@@ -23,7 +23,7 @@ static CliDebugPlan s_plan;
 static const Json *s_tree;
 // whether the replay of a recording begins
 static int s_replays;
-// the adapter that each start gives, NULL for one that fails, and the program, its words and PATH it started with
+// the adapter that each start gives, EMBED_NULL for one that fails, and the program, its words and PATH it started with
 static Dap s_adapter;
 static Dap *s_adapter_given;
 static char s_started[256];
@@ -63,13 +63,13 @@ static unsigned int s_ready_at;
 static int listed(const char *list, const char *word)
 {
     char between[64];
-    VerbaLinea line = {between, sizeof(between), 0ULL};
+    VerbaLinea line = {between, EMBED_SIZEOF(between), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
     return cellul.find(&(CatenaFinitaCfg){.src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) !=
-           NULL;
+           EMBED_NULL;
 }
 
 // `text` put after what `out` holds, which has room for `size`, ended
@@ -99,13 +99,13 @@ static void *recording_given(const CliRecordingCfg *args)
 {
     (void)args;
     static int s_replay;
-    return s_replays ? &s_replay : NULL;
+    return s_replays ? &s_replay : EMBED_NULL;
 }
 
 // the adapter that each start gives, with why where it gives none
 static Dap *adapter_or_why(VerbaLinea *err_msg)
 {
-    if (s_adapter_given == NULL)
+    if (s_adapter_given == EMBED_NULL)
     {
         mmgr_line_put(err_msg, "the adapter did not start");
     }
@@ -114,13 +114,13 @@ static Dap *adapter_or_why(VerbaLinea *err_msg)
 
 static Dap *within_given(const DapEmitCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_started, .src = "within", .cap = sizeof(s_started)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_started, .src = "within", .cap = EMBED_SIZEOF(s_started)});
     return adapter_or_why(args->err_msg);
 }
 
 static Dap *connect_given(const DapEndsProgramCfg *args)
 {
-    VerbaLinea line = {s_started, sizeof(s_started), 0ULL};
+    VerbaLinea line = {s_started, EMBED_SIZEOF(s_started), 0ULL};
     mmgr_line_put(&line, "connect ");
     mmgr_line_put(&line, args->host);
     mmgr_line_ch(&line, ':');
@@ -132,7 +132,7 @@ static Dap *connect_given(const DapEndsProgramCfg *args)
 
 static Dap *start_given(const DapProgramCfg *args)
 {
-    VerbaLinea line = {s_started, sizeof(s_started), 0ULL};
+    VerbaLinea line = {s_started, EMBED_SIZEOF(s_started), 0ULL};
     mmgr_line_put(&line, args->program);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -167,7 +167,7 @@ static int found_given(const ToolchainsIdFolderCfg *args)
 
 static void path_given(const ToolchainsCountPathCfg *args)
 {
-    VerbaLinea ahead = {s_ahead, sizeof(s_ahead), 0ULL};
+    VerbaLinea ahead = {s_ahead, EMBED_SIZEOF(s_ahead), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(&ahead, (at > 0u) ? ":" : "");
@@ -179,7 +179,7 @@ static void path_given(const ToolchainsCountPathCfg *args)
 
 static void complaint_given(const DapCfg *args)
 {
-    if (s_complaint != NULL)
+    if (s_complaint != EMBED_NULL)
     {
         mmgr_line_put(args->out, s_complaint);
     }
@@ -194,12 +194,12 @@ static void stop_given(const DapCfg *args)
 static int request_given(const CliDebugSessionCommandCtx *args)
 {
     CliDebugAnswer *const answer = args->answer;
-    appended(s_requests, sizeof(s_requests), ",");
-    appended(s_requests, sizeof(s_requests), args->command);
+    appended(s_requests, EMBED_SIZEOF(s_requests), ",");
+    appended(s_requests, EMBED_SIZEOF(s_requests), args->command);
     const unsigned long long written = platform_text_size(&answer->args);
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "setExceptionBreakpoints", .cap = POOL_BYTES}))
     {
-        VerbaLinea sent = {s_exceptions, sizeof(s_exceptions), 0ULL};
+        VerbaLinea sent = {s_exceptions, EMBED_SIZEOF(s_exceptions), 0ULL};
         mmgr_line_put_n(&sent, answer->args.cell, written);
         (void)mmgr_line_finish(&sent);
     }
@@ -214,7 +214,7 @@ static int request_given(const CliDebugSessionCommandCtx *args)
                                                                                                       : "{}";
     g_platform_guard->buf_release(answer->json.node, mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&answer->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &answer->json,
                               .text = reply, .size = CLI_UNITY_LENGTH(reply), .nodes_more = 0u, .text_more = 0ULL,
                               .err_msg = args->err_msg, .owner = g_debug_owner);
@@ -252,8 +252,8 @@ static void full_given(const JupyterRootCtx *args)
 
 static int set_given(const CliDebugSessionCtx *args)
 {
-    appended(s_set, sizeof(s_set), " ");
-    appended(s_set, sizeof(s_set), args->file);
+    appended(s_set, EMBED_SIZEOF(s_set), " ");
+    appended(s_set, EMBED_SIZEOF(s_set), args->file);
     return 1;
 }
 
@@ -264,7 +264,7 @@ static int send_given(const DapErrMsgCommandCfg *args)
         mmgr_line_put(args->err_msg, "the pipe closed");
         return 0;
     }
-    VerbaLinea line = {s_launch, sizeof(s_launch), 0ULL};
+    VerbaLinea line = {s_launch, EMBED_SIZEOF(s_launch), 0ULL};
     mmgr_line_put(&line, args->command);
     mmgr_line_ch(&line, ' ');
     mmgr_line_put_n(&line, args->arguments, args->length);
@@ -284,7 +284,7 @@ static int answer_given(const DapErrMsgCommandSeqCfg *args)
 
 static int wait_given(const DapErrMsgCommandSeqCfg *args)
 {
-    *args->answer = (LspAnswer){NULL, NULL, 0ULL, 0};
+    *args->answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL, 0};
     if (!s_launched)
     {
         mmgr_line_put(args->err_msg, "the launch did not answer");
@@ -438,9 +438,9 @@ static unsigned int s_start;
 static unsigned int s_options;
 // what the start wrote, and what it says of why it failed
 static char s_written[1024];
-static VerbaLinea s_out = {s_written, sizeof(s_written), 0ULL};
+static VerbaLinea s_out = {s_written, EMBED_SIZEOF(s_written), 0ULL};
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // each place of the sessions in use, or free
 static void places_reserved(int reserved)
@@ -470,7 +470,7 @@ static void tree_given(const char *text)
 static int started(void)
 {
     return EMBED_CALL(debug_start, DebugRootCfg, .root = "/r", .json = s_tree, .start = s_start, .options = s_options,
-                      .sink = NULL, .out = &s_out, .err_msg = &s_err);
+                      .sink = EMBED_NULL, .out = &s_out, .err_msg = &s_err);
 }
 
 // the text of what `line` holds, ended
@@ -484,27 +484,27 @@ void setUp(void)
 {
     cli_unity_begun();
     s_place = &s_cli_debug.sessions[0];
-    memor.set(&(MemoriaCfg){.dst = s_place, .val = 0, .bytes = sizeof(*s_place)});
+    memor.set(&(MemoriaCfg){.dst = s_place, .val = 0, .bytes = EMBED_SIZEOF(*s_place)});
     places_reserved(0);
     s_pid = 0ULL;
     s_plan_fails = 0;
     s_plan_stores = 1;
     s_start_dropped = 0;
-    memor.set(&(MemoriaCfg){.dst = &s_plan, .val = 0, .bytes = sizeof(s_plan)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.name, .src = "a.out", .cap = sizeof(s_plan.name)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.tool, .src = "LLVM", .cap = sizeof(s_plan.tool)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.language, .src = "c", .cap = sizeof(s_plan.language)});
+    memor.set(&(MemoriaCfg){.dst = &s_plan, .val = 0, .bytes = EMBED_SIZEOF(s_plan)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.name, .src = "a.out", .cap = EMBED_SIZEOF(s_plan.name)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.tool, .src = "LLVM", .cap = EMBED_SIZEOF(s_plan.tool)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.language, .src = "c", .cap = EMBED_SIZEOF(s_plan.language)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.program, .src = "/usr/bin/lldb-dap", .cap = PATH_MAX_LEN});
     s_plan.request = "launch";
     tree_given(s_case);
     s_replays = 1;
-    memor.set(&(MemoriaCfg){.dst = &s_adapter, .val = 0, .bytes = sizeof(s_adapter)});
+    memor.set(&(MemoriaCfg){.dst = &s_adapter, .val = 0, .bytes = EMBED_SIZEOF(s_adapter)});
     s_adapter_given = &s_adapter;
     s_started[0] = '\0';
     s_ends_program = -1;
     s_tools_found = " python ";
     s_ahead[0] = '\0';
-    s_complaint = NULL;
+    s_complaint = EMBED_NULL;
     s_stops = 0u;
     s_requests[0] = '\0';
     s_failing = "";
@@ -545,8 +545,8 @@ void test_a_start_with_every_place_in_use_says_so(void)
 
 void test_a_start_with_no_tree_open_is_refused_before_it_takes_a_place(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(debug_start, DebugRootCfg, .root = NULL, .json = s_tree, .start = s_start,
-                                 .options = s_options, .sink = NULL, .out = &s_out, .err_msg = &s_err));
+    TEST_ASSERT_FALSE(EMBED_CALL(debug_start, DebugRootCfg, .root = EMBED_NULL, .json = s_tree, .start = s_start,
+                                 .options = s_options, .sink = EMBED_NULL, .out = &s_out, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), text_of(&s_err));
     TEST_ASSERT_FALSE(s_place->reserved);
 }
@@ -613,7 +613,7 @@ void test_a_recorded_run_replays_in_impero(void)
     TEST_ASSERT_EQUAL_STRING("within", s_started);
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
                          .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|recorded|", .other_cap = POOL_BYTES}) !=
-                     NULL);
+                     EMBED_NULL);
 }
 
 void test_a_recording_with_no_memory_to_replay_gives_its_place_back(void)
@@ -628,7 +628,7 @@ void test_a_recording_with_no_memory_to_replay_gives_its_place_back(void)
 void test_a_debugger_that_listens_is_connected_to(void)
 {
     s_plan.listening = 1;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.host, .src = "127.0.0.1", .cap = sizeof(s_plan.host)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plan.host, .src = "127.0.0.1", .cap = EMBED_SIZEOF(s_plan.host)});
     s_plan.port = 4711u;
     s_plan.ends_program = 1;
     s_ready_at = 3u;
@@ -652,7 +652,7 @@ void test_a_debugger_that_listens_and_stays_silent_serves_another_client(void)
 
 void test_an_adapter_that_does_not_start_gives_its_place_back(void)
 {
-    s_adapter_given = NULL;
+    s_adapter_given = EMBED_NULL;
     TEST_ASSERT_FALSE(started());
     TEST_ASSERT_EQUAL_STRING("the adapter did not start", text_of(&s_err));
     TEST_ASSERT_FALSE(s_place->reserved);
@@ -721,7 +721,7 @@ void test_the_process_the_adapter_reports_is_listed_by_its_low_bits(void)
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
                          .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|5|", .other_cap = POOL_BYTES}) !=
-                     NULL);
+                     EMBED_NULL);
 }
 
 void test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them(void)
@@ -735,13 +735,14 @@ void test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_the
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|42|child", .other_cap = POOL_BYTES}) != NULL);
+            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|42|child", .other_cap = POOL_BYTES}) !=
+        EMBED_NULL);
 }
 
 void test_more_filters_than_a_session_holds_are_cut_at_its_max(void)
 {
     static char capabilities[2048];
-    VerbaLinea line = {capabilities, sizeof(capabilities), 0ULL};
+    VerbaLinea line = {capabilities, EMBED_SIZEOF(capabilities), 0ULL};
     mmgr_line_put(&line, "{\"exceptionBreakpointFilters\":[");
     for (unsigned int at = 0u; at < CLI_DEBUG_FILTERS + 2u; at += 1u)
     {
@@ -759,7 +760,7 @@ void test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut(
     // a filter of NAME_MAX_LEN bytes, then a filter "ok" whose label passes its room
     static char capabilities[NAME_MAX_LEN * 4u];
     static char label[NAME_MAX_LEN];
-    VerbaLinea line = {capabilities, sizeof(capabilities), 0ULL};
+    VerbaLinea line = {capabilities, EMBED_SIZEOF(capabilities), 0ULL};
     mmgr_line_put(&line, "{\"exceptionBreakpointFilters\":[{\"filter\":\"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
@@ -809,7 +810,7 @@ void test_launch_arguments_past_their_line_are_not_sent(void)
 {
     // a launch's arguments of more bytes than its line grows to
     static char text[(1u << 20u) + 256u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "{\"start\":{\"spec\":{\"program\":\"gdb\"},\"arguments\":{\"pad\":\"");
     for (unsigned int at = 0u; at < (1u << 20u); at += 1u)
     {

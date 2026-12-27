@@ -160,7 +160,7 @@ static unsigned int atlas_values_split(AtlasCtx *read, AtlasPiece rest)
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest.text + at, .cap = rest.length - at, .byte = ',');
         // a comma lies inside the rest
-        const unsigned int end = (comma != NULL) ? (unsigned int)(comma - rest.text) : rest.length;
+        const unsigned int end = (comma != EMBED_NULL) ? (unsigned int)(comma - rest.text) : rest.length;
         const AtlasPiece value = atlas_trimmed((AtlasPiece){.text = rest.text + at, .length = end - at});
         if ((read->values == ATLAS_VALUES) || (value.length == 0u))
         {
@@ -168,7 +168,7 @@ static unsigned int atlas_values_split(AtlasCtx *read, AtlasPiece rest)
         }
         read->value[read->values] = value;
         read->values += 1u;
-        if (comma == NULL)
+        if (comma == EMBED_NULL)
         {
             return REDDO2D_READ;
         }
@@ -191,7 +191,7 @@ static unsigned int atlas_numbers_read(AtlasCtx *read)
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = value.text, .bytes = value.length);
         digits[value.length] = '\0';
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const embed_iword number = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = digits, .end = &end);
         if ((end != (digits + value.length)) || (number < -2147483647L) || (number > 2147483647L))
         {
@@ -225,7 +225,7 @@ static unsigned int atlas_decimal_read(AtlasPiece value, double *number)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = value.text, .bytes = value.length);
     digits[value.length] = '\0';
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     *number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
     return (end == (digits + value.length)) ? REDDO2D_READ : REDDO2D_NUMBER;
 }
@@ -253,7 +253,8 @@ static unsigned int atlas_scale_read(const AtlasCtx *read, Reddo2dAtlasPage *pag
 // REDDO2D_READ, or REDDO2D_UNKNOWN for a word of no row
 static unsigned int atlas_page_words(const AtlasCtx *read, unsigned int codes[2])
 {
-    static const AtlasWord *const s_words[ATLAS_PAGE_KEYS] = {NULL, s_formats, s_filters, s_repeats, s_truths, NULL};
+    static const AtlasWord *const s_words[ATLAS_PAGE_KEYS] = {EMBED_NULL, s_formats, s_filters,
+                                                              s_repeats,  s_truths,  EMBED_NULL};
     static const unsigned int s_counts[ATLAS_PAGE_KEYS] = {
         0u, ATLAS_FORMATS, ATLAS_FILTERS, ATLAS_REPEATS, ATLAS_TRUTHS, 0u};
     unsigned int answer = REDDO2D_READ;
@@ -357,11 +358,11 @@ static unsigned int atlas_region_numbers(const AtlasCtx *read, Reddo2dAtlasRegio
         break;
     case ATLAS_SPLIT:
         region->has_split = 1u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->split, .src = number, .bytes = sizeof(region->split));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->split, .src = number, .bytes = EMBED_SIZEOF(region->split));
         break;
     case ATLAS_PAD:
         region->has_pad = 1u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->pad, .src = number, .bytes = sizeof(region->pad));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->pad, .src = number, .bytes = EMBED_SIZEOF(region->pad));
         break;
     case ATLAS_DURATION:
         if (number[0] < 0)
@@ -377,7 +378,7 @@ static unsigned int atlas_region_numbers(const AtlasCtx *read, Reddo2dAtlasRegio
         break;
     default:
         region->has_box = 1u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->box, .src = number, .bytes = sizeof(region->box));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->box, .src = number, .bytes = EMBED_SIZEOF(region->box));
         break;
     }
     return REDDO2D_READ;
@@ -471,7 +472,7 @@ static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, unsigned int
             return REDDO2D_TABLE_FULL;
         }
         Reddo2dAtlasPage *const put = &atlas->pages[atlas->pages_count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = put, .val = 0, .bytes = sizeof(*put));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = put, .val = 0, .bytes = EMBED_SIZEOF(*put));
         put->format = REDDO2D_ATLAS_RGBA8888;
         put->filter_min = REDDO2D_ATLAS_NEAREST;
         put->filter_mag = REDDO2D_ATLAS_NEAREST;
@@ -484,7 +485,7 @@ static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, unsigned int
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dAtlasRegion *const put = &atlas->regions[atlas->regions_count];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = put, .val = 0, .bytes = sizeof(*put));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = put, .val = 0, .bytes = EMBED_SIZEOF(*put));
     put->page = atlas->pages_count - 1u;
     put->index = REDDO2D_ATLAS_NO_INDEX;
     put->line = number;
@@ -532,7 +533,7 @@ static int atlas_paired(const AtlasCtx *read, unsigned int split)
 static unsigned int atlas_pair_put(const AtlasCtx *read, const AtlasLineCfg *args)
 {
     Reddo2dAtlas *const atlas = read->atlas;
-    if (atlas->pairs == NULL)
+    if (atlas->pairs == EMBED_NULL)
     {
         return REDDO2D_READ;
     }
@@ -551,11 +552,11 @@ static unsigned int atlas_pair_put(const AtlasCtx *read, const AtlasLineCfg *arg
     return REDDO2D_READ;
 }
 
-// the place of the `:` of the line, NULL for a line with none and for a name in double quotes
+// the place of the `:` of the line, EMBED_NULL for a line with none and for a name in double quotes
 static const char *atlas_colon(AtlasPiece line)
 {
     return atlas_quoted(line.text, line.length)
-               ? NULL
+               ? EMBED_NULL
                : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':');
 }
 
@@ -564,7 +565,7 @@ int atlas_line_paired(const AtlasLineCfg *args)
     AtlasCtx read = {.in = *args->in};
     const AtlasPiece line = {.text = args->text, .length = args->length};
     const char *const colon = atlas_colon(line);
-    if ((colon == NULL) || (read.in == ATLAS_IN_NONE))
+    if ((colon == EMBED_NULL) || (read.in == ATLAS_IN_NONE))
     {
         return 0;
     }
@@ -579,7 +580,7 @@ unsigned int atlas_line_read(const AtlasLineCfg *args)
     const int quoted = atlas_quoted(line.text, line.length);
     const char *const colon = atlas_colon(line);
     unsigned int answer = REDDO2D_READ;
-    if (colon == NULL)
+    if (colon == EMBED_NULL)
     {
         // a quoted line holds its two quotes at the least
         const AtlasPiece name = quoted ? (AtlasPiece){.text = line.text + 1, .length = line.length - 2u} : line;

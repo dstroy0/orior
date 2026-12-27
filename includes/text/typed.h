@@ -10,7 +10,7 @@
 
 typedef struct TypedCfg TypedCfg;
 
-// The typed bytes: the cell that they are in with their end, NULL while the reader typed none, and how many
+// The typed bytes: the cell that they are in with their end, EMBED_NULL while the reader typed none, and how many
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -24,8 +24,8 @@ void typed_put(const TypedCfg *args);
 void typed_erase(const TypedCfg *args);
 // the cell given back, and the bytes none
 void typed_release(const TypedCfg *args);
-// the bytes of `typed_read`, or of `typed` where that is NULL, copied with their end into `dst`, `capacity` at max. How
-// many the call copied
+// the bytes of `typed_read`, or of `typed` where that is EMBED_NULL, copied with their end into `dst`, `capacity` at
+// max. How many the call copied
 unsigned long long typed_copy(const TypedCfg *args);
 
 struct TypedCfg

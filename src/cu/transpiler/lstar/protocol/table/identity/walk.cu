@@ -24,7 +24,7 @@ static void register_probe_ended(RegisterProbe *probe)
 {
     platform_array_ended(&probe->code);
     platform_cell_released(probe->named, platform_place_g_program_owner);
-    probe->named = NULL;
+    probe->named = EMBED_NULL;
     probe->named_count = 0ULL;
 }
 
@@ -93,9 +93,9 @@ static int register_probe_read(const char *engine, const HostCases *cases, Stall
         return 0;
     }
     probe->named = (unsigned long long *)platform_cell_taken(((instructions != 0ULL) ? (instructions * fields) : 1ULL) *
-                                                                 sizeof(unsigned long long),
+                                                                 EMBED_SIZEOF(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (probe->named == NULL)
+    if (probe->named == EMBED_NULL)
     {
         return 0;
     }
@@ -185,12 +185,12 @@ static int identity_last(const char *engine, const char *answers, const char *ks
     IdentityCode turned;
     identity_code_begun(&turned, PLATFORM_TIER_TEMPORARY);
     PlatformArray links;
-    platform_array_begun(&links, sizeof(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&links, EMBED_SIZEOF(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long entry_at = 0ULL; (entry_at < host.count) && (probe_count < WALK_PROBES_MAX);
          entry_at += 1ULL)
     {
         RegisterProbe *const probe = &s_probes[probe_count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = probe, .bytes = sizeof(*probe), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = probe, .bytes = EMBED_SIZEOF(*probe), .val = 0);
         identity_code_begun(&probe->code, PLATFORM_TIER_TEMPORARY);
         if (!register_probe_read(engine, &host.chain[entry_at], stall, group, fields, &s_question, &queries, &links,
                                  &turned, probe))
@@ -220,7 +220,7 @@ static int identity_last(const char *engine, const char *answers, const char *ks
     }
     RunWritten table;
     char blob_path[CARRIER_TEXT_MAX];
-    VerbaLinea blob_line = mmgr_line_over(blob_path, sizeof(blob_path));
+    VerbaLinea blob_line = mmgr_line_over(blob_path, EMBED_SIZEOF(blob_path));
     mmgr_line_ch(&blob_line, '/');
     mmgr_line_put(&blob_line, blob);
     (void)mmgr_line_finish(&blob_line);
@@ -240,7 +240,8 @@ static int identity_last(const char *engine, const char *answers, const char *ks
             const RegisterProbe *const probe = &s_probes[at];
             register_renamed(&probe->code, group, fields, probe->renamed, (unsigned long long)number, &turned);
             const HostCases *const probe_host = host_cases_of(&host, probe->number.text);
-            truthy = (probe_host != NULL) && stall_alike(&turned, probe_host, s_walk_places, &s_question, &queries);
+            truthy =
+                (probe_host != EMBED_NULL) && stall_alike(&turned, probe_host, s_walk_places, &s_question, &queries);
         }
         VerbaLinea *const line = &table.text.line;
         mmgr_line_ch(line, token);
@@ -290,7 +291,7 @@ static int identity_last(const char *engine, const char *answers, const char *ks
         return 1;
     }
     char row[64];
-    VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
+    VerbaLinea row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
     mmgr_line_put(&row_line, "run answers ");
     mmgr_line_hex(&row_line, (unsigned long long)last, 8u);
     mmgr_line_put(&row_line, " ");
@@ -319,20 +320,20 @@ static int identity_last(const char *engine, const char *answers, const char *ks
 
 // The fields `names` of the .ksc into `group`, and the stall field into `stall`: 1, or 0 with the reason printed where
 // the .ksc gives one of them not
-int walk_fields(const char *ksc, const char *mode, const char *const names[3], const char *missing,
-                StallField *stall, StallField group[3])
+int walk_fields(const char *ksc, const char *mode, const char *const names[3], const char *missing, StallField *stall,
+                StallField group[3])
 {
     StallFields fields;
     stall_fields(ksc, &fields);
     const StallField *const stall_field = field_of(&fields, "stall");
-    int whole = stall_field != NULL;
+    int whole = stall_field != EMBED_NULL;
     for (unsigned int at = 0u; whole && (at < 3u); at += 1u)
     {
         const StallField *const field = field_of(&fields, names[at]);
-        whole = field != NULL;
+        whole = field != EMBED_NULL;
         group[at] = whole ? *field : group[at];
     }
-    *stall = (stall_field != NULL) ? *stall_field : *stall;
+    *stall = (stall_field != EMBED_NULL) ? *stall_field : *stall;
     stall_fields_ended(&fields);
     if (!whole)
     {

@@ -26,7 +26,7 @@ static Reddo2dEditMesh s_made;
 
 static void image_cleared(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_pixels, .val = 0, .bytes = sizeof(s_pixels));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_pixels, .val = 0, .bytes = EMBED_SIZEOF(s_pixels));
 }
 
 // the pixels from `left`, `top` to `right`, `bottom` at the color `color`

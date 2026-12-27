@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// qasm_exact_test.cu: the exact port against the values of its models: the gates, the MPS qubits, the symbols and the lens
+// qasm_exact_test.cu: the exact port against the values of its models: the gates, the MPS qubits, the symbols and the
+// lens
 #include "../../../includes/platform/platform.h"
 
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 // The four Python models' demonstrations, run on the port, each result checked against the value the Python printed
 // (exact_qubits.py, mps_qubits.py, symbolic_qubits.py and boundary_lens.py 13 13 8 6 2024 1 16 30).
@@ -43,7 +44,8 @@ static long qasm_test_ghz(const QasmTestTarget *target, unsigned int sites, Engi
 
 static long qasm_test_ghz_t(const QasmTestTarget *target, unsigned int sites, EngineError *error);
 
-static long qasm_test_scrambler(const QasmTestTarget *target, unsigned int sites, unsigned int depth, EngineError *error);
+static long qasm_test_scrambler(const QasmTestTarget *target, unsigned int sites, unsigned int depth,
+                                EngineError *error);
 
 static long qasm_test_scrambler_six(const QasmTestTarget *target, unsigned int sites, EngineError *error);
 
@@ -86,15 +88,15 @@ static QasmNumber qasm_test_controlled_t_back[16];
 static void qasm_test_mps_qubits(QasmResults *results)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long start = engine_clock_microseconds();
 
     // Bell
-    QasmChain bell = {NULL, 0u, NULL};
-    const QasmTestTarget on_bell = {&bell, NULL};
+    QasmChain bell = {EMBED_NULL, 0u, EMBED_NULL};
+    const QasmTestTarget on_bell = {&bell, EMBED_NULL};
     const unsigned int bell_bonds[1] = {2u};
-    const int bell_built =
-        (qasm_chain_alloc(&bell, qasm_field_of_numbers(), 2u, &error) == 0L) && (qasm_test_ghz(&on_bell, 2u, &error) == 0L);
+    const int bell_built = (qasm_chain_alloc(&bell, qasm_field_of_numbers(), 2u, &error) == 0L) &&
+                           (qasm_test_ghz(&on_bell, 2u, &error) == 0L);
     qasm_test_check(results,
                     bell_built && qasm_test_bonds_are(&bell, bell_bonds) && (qasm_chain_elements(&bell) == 8ULL) &&
                         qasm_test_norm_is_one(&bell, &error) &&
@@ -103,8 +105,8 @@ static void qasm_test_mps_qubits(QasmResults *results)
                     "mps: Bell, bond [2], 8 elements, <psi|psi> exactly 1, <00| = <11| = 1/2*sqrt2 + 0 i");
 
     // GHZ-6
-    QasmChain ghz_six = {NULL, 0u, NULL};
-    const QasmTestTarget on_ghz_six = {&ghz_six, NULL};
+    QasmChain ghz_six = {EMBED_NULL, 0u, EMBED_NULL};
+    const QasmTestTarget on_ghz_six = {&ghz_six, EMBED_NULL};
     const unsigned int ghz_six_bonds[5] = {2u, 2u, 2u, 2u, 2u};
     const int ghz_six_built = (qasm_chain_alloc(&ghz_six, qasm_field_of_numbers(), 6u, &error) == 0L) &&
                               (qasm_test_ghz(&on_ghz_six, 6u, &error) == 0L);
@@ -116,8 +118,8 @@ static void qasm_test_mps_qubits(QasmResults *results)
                     "mps: GHZ-6, bonds [2, 2, 2, 2, 2], 40 elements, <psi|psi> exactly 1");
 
     // GHZ-4, then a controlled-T on the last pair
-    QasmChain ghz_t = {NULL, 0u, NULL};
-    const QasmTestTarget on_ghz_t = {&ghz_t, NULL};
+    QasmChain ghz_t = {EMBED_NULL, 0u, EMBED_NULL};
+    const QasmTestTarget on_ghz_t = {&ghz_t, EMBED_NULL};
     const unsigned int ghz_t_bonds[3] = {2u, 2u, 2u};
     const int ghz_t_built = (qasm_chain_alloc(&ghz_t, qasm_field_of_numbers(), 4u, &error) == 0L) &&
                             (qasm_test_ghz_t(&on_ghz_t, 4u, &error) == 0L);
@@ -130,8 +132,8 @@ static void qasm_test_mps_qubits(QasmResults *results)
 
     // GHZ-100
     const unsigned long long hundred_start = engine_clock_microseconds();
-    QasmChain ghz_hundred = {NULL, 0u, NULL};
-    const QasmTestTarget on_ghz_hundred = {&ghz_hundred, NULL};
+    QasmChain ghz_hundred = {EMBED_NULL, 0u, EMBED_NULL};
+    const QasmTestTarget on_ghz_hundred = {&ghz_hundred, EMBED_NULL};
     const int hundred_built = (qasm_chain_alloc(&ghz_hundred, qasm_field_of_numbers(), 100u, &error) == 0L) &&
                               (qasm_test_ghz(&on_ghz_hundred, 100u, &error) == 0L);
     unsigned int widest = 0u;
@@ -159,8 +161,8 @@ static void qasm_test_mps_qubits(QasmResults *results)
 
     // the scrambler: 10 qubits, depth 6
     const unsigned long long scrambler_start = engine_clock_microseconds();
-    QasmChain scrambled = {NULL, 0u, NULL};
-    const QasmTestTarget on_scrambled = {&scrambled, NULL};
+    QasmChain scrambled = {EMBED_NULL, 0u, EMBED_NULL};
+    const QasmTestTarget on_scrambled = {&scrambled, EMBED_NULL};
     const unsigned int scrambled_bonds[9] = {2u, 3u, 6u, 8u, 8u, 8u, 6u, 3u, 2u};
     const int scrambled_built = (qasm_chain_alloc(&scrambled, qasm_field_of_numbers(), 10u, &error) == 0L) &&
                                 (qasm_test_scrambler(&on_scrambled, 10u, 6u, &error) == 0L);
@@ -190,9 +192,9 @@ static void qasm_test_mps_qubits(QasmResults *results)
     }
 
     // reversibility on the compact form
-    QasmChain round_trip = {NULL, 0u, NULL};
-    QasmChain ground = {NULL, 0u, NULL};
-    const QasmTestTarget on_round_trip = {&round_trip, NULL};
+    QasmChain round_trip = {EMBED_NULL, 0u, EMBED_NULL};
+    QasmChain ground = {EMBED_NULL, 0u, EMBED_NULL};
+    const QasmTestTarget on_round_trip = {&round_trip, EMBED_NULL};
     int turned = (qasm_chain_alloc(&round_trip, qasm_field_of_numbers(), 5u, &error) == 0L) &&
                  (qasm_chain_alloc(&ground, qasm_field_of_numbers(), 5u, &error) == 0L) &&
                  (qasm_test_one(&on_round_trip, qasm_test_hadamard, 0u, &error) == 0L) &&
@@ -235,12 +237,13 @@ static void qasm_test_mps_qubits(QasmResults *results)
     qasm_test_check(
         results,
         sealed &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = six_root, .other = six_again, .bytes = sizeof(six_root)) == 0) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = six_root, .other = t_root, .bytes = sizeof(six_root)) != 0),
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = six_root, .other = six_again, .bytes = EMBED_SIZEOF(six_root)) ==
+             0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = six_root, .other = t_root, .bytes = EMBED_SIZEOF(six_root)) != 0),
         "mps: the chain's seal repeats, and two different states seal differently");
 
     EngineError engine_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = sizeof(engine_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = EMBED_SIZEOF(engine_error), .val = 0);
     qasm_test_check(results,
                     qasm_test_error_here(qasm_chain_apply_two(&bell, qasm_test_cnot, 1u, &engine_error), &engine_error),
                     "mps: a two-site gate on the last site errors, a request error from qasm");
@@ -334,7 +337,7 @@ static long qasm_test_lens(const QasmChain *chain, const QasmRationalFunction *c
                            EngineError *error)
 {
     QasmRationalFunction operators[12];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = operators, .bytes = sizeof(operators), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = operators, .bytes = EMBED_SIZEOF(operators), .val = 0);
     long status = 0L;
     for (unsigned int site = 0u; (status == 0L) && (site < chain->sites); site += 1u)
     {
@@ -354,23 +357,22 @@ static long qasm_test_lens(const QasmChain *chain, const QasmRationalFunction *c
 static void qasm_test_symbolic_qubits(QasmResults *results)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long start = engine_clock_microseconds();
     QasmTestSymbols symbols;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &symbols, .bytes = sizeof(symbols), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &symbols, .bytes = EMBED_SIZEOF(symbols), .val = 0);
     const int symbols_built = (qasm_test_symbols(&symbols, &error) == 0L);
     qasm_test_check(results, symbols_built, "symbolic: the gates and observables build over Q(sqrt2)[i](w)");
 
     // the delta-Bell state (|00> + w|11>)/sqrt2
-    QasmChain bell = {NULL, 0u, NULL};
+    QasmChain bell = {EMBED_NULL, 0u, EMBED_NULL};
     const unsigned int bell_bonds[1] = {2u};
-    const int bell_built = symbols_built &&
-                           (qasm_chain_alloc(&bell, qasm_field_of_functions(), 2u, &error) == 0L) &&
+    const int bell_built = symbols_built && (qasm_chain_alloc(&bell, qasm_field_of_functions(), 2u, &error) == 0L) &&
                            (qasm_chain_apply_one(&bell, symbols.hadamard, 0u, &error) == 0L) &&
                            (qasm_chain_apply_two(&bell, symbols.cnot, 0u, &error) == 0L) &&
                            (qasm_chain_apply_two(&bell, symbols.cphase, 0u, &error) == 0L);
     QasmRationalFunction value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = sizeof(value), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = EMBED_SIZEOF(value), .val = 0);
     const unsigned char zeros[2] = {0u, 0u};
     const unsigned char ones[2] = {1u, 1u};
     qasm_test_check(results,
@@ -385,10 +387,10 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     QasmRationalFunction xx;
     QasmRationalFunction zz;
     QasmRationalFunction x0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &norm, .bytes = sizeof(norm), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &xx, .bytes = sizeof(xx), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &zz, .bytes = sizeof(zz), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &x0, .bytes = sizeof(x0), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &norm, .bytes = EMBED_SIZEOF(norm), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &xx, .bytes = EMBED_SIZEOF(xx), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &zz, .bytes = EMBED_SIZEOF(zz), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &x0, .bytes = EMBED_SIZEOF(x0), .val = 0);
     const QasmRationalFunction *const identities[2] = {symbols.identity, symbols.identity};
     const QasmRationalFunction *const both_x[3] = {symbols.pauli_x, symbols.pauli_x, symbols.pauli_x};
     const QasmRationalFunction *const both_z[2] = {symbols.pauli_z, symbols.pauli_z};
@@ -409,10 +411,10 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
                     "symbolic: <Z0 Z1> = 1 and <X0> = 0");
 
     // delta-GHZ3
-    QasmChain ghz = {NULL, 0u, NULL};
+    QasmChain ghz = {EMBED_NULL, 0u, EMBED_NULL};
     const unsigned int ghz_bonds[2] = {2u, 2u};
     QasmRationalFunction xxx;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &xxx, .bytes = sizeof(xxx), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &xxx, .bytes = EMBED_SIZEOF(xxx), .val = 0);
     const int ghz_read = symbols_built && (qasm_chain_alloc(&ghz, qasm_field_of_functions(), 3u, &error) == 0L) &&
                          (qasm_chain_apply_one(&ghz, symbols.hadamard, 0u, &error) == 0L) &&
                          (qasm_chain_apply_two(&ghz, symbols.cnot, 0u, &error) == 0L) &&
@@ -425,7 +427,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
                     "symbolic: delta-GHZ3, bonds [2, 2], <X0 X1 X2> = (1/2 + (1/2)w^2) / (w)");
 
     // a single-qubit phase couples nothing: the product stays rank 1
-    QasmChain product = {NULL, 0u, NULL};
+    QasmChain product = {EMBED_NULL, 0u, EMBED_NULL};
     const unsigned int product_bonds[2] = {1u, 1u};
     int product_built = symbols_built && (qasm_chain_alloc(&product, qasm_field_of_functions(), 3u, &error) == 0L);
     for (unsigned int site = 0u; (product_built != 0) && (site < 3u); site += 1u)
@@ -437,7 +439,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
                     "symbolic: |+++> with a phase on wire 0 retains bonds [1, 1]");
 
     // host against host: w = e^{i pi/4} specializes the symbolic reading to the controlled-T one
-    QasmChain numeric = {NULL, 0u, NULL};
+    QasmChain numeric = {EMBED_NULL, 0u, EMBED_NULL};
     QasmNumber symbolic_xx = qasm_number_zero;
     QasmNumber numeric_xx = qasm_number_zero;
     QasmNumber symbolic_norm = qasm_number_zero;
@@ -470,7 +472,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     // The evaluation forms one power past the highest. w^(bits - 1) at w = 2 is
     // 2^(bits - 1), which the width represents; the power past it, 2^bits, does not.
     QasmRationalFunction widest;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = EMBED_SIZEOF(widest), .val = 0);
     QasmNumber two = qasm_number_zero;
     QasmNumber evaluated = qasm_number_zero;
     OriorExactInteger top_bit;
@@ -496,11 +498,11 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     qasm_rational_function_release(&widest);
 
     EngineError engine_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = sizeof(engine_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = EMBED_SIZEOF(engine_error), .val = 0);
     QasmRationalFunction zero_function;
     QasmRationalFunction inverse;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &zero_function, .bytes = sizeof(zero_function), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &inverse, .bytes = sizeof(inverse), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &zero_function, .bytes = EMBED_SIZEOF(zero_function), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &inverse, .bytes = EMBED_SIZEOF(inverse), .val = 0);
     const int zero_set = (qasm_rational_function_set(&zero_function, &qasm_number_zero, 0, &error) == 0L);
     qasm_test_check(
         results,
@@ -534,7 +536,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
 static void qasm_test_boundary_lens(QasmResults *results)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long start = engine_clock_microseconds();
     // lens_counts: every round from 16 to 30 read 126, 130, 0, 30, 14, 64, 64, True, True
     int every = 1;
@@ -542,7 +544,7 @@ static void qasm_test_boundary_lens(QasmResults *results)
     {
         const QasmLensRequest request = {13u, 13u, 8u, 6u, 2024ULL, 0ULL, rounds};
         QasmLensMeasurement measurement;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = EMBED_SIZEOF(measurement), .val = 0);
         const int read = (qasm_lens_read(&request, &measurement, &error) == 0L);
         const int ok = read && (measurement.raw_rank == 126u) && (measurement.complement == 130u) &&
                        (measurement.lift_extra_rank == 0u) && (measurement.forward_vanish == 30u) &&
@@ -586,10 +588,10 @@ static void qasm_test_boundary_lens(QasmResults *results)
     qasm_test_check(
         results,
         (qasm_lens_seal_check(&seal_request, clean, flipped, &error) == 0L) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = clean, .other = flipped, .bytes = sizeof(clean)) != 0),
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = clean, .other = flipped, .bytes = EMBED_SIZEOF(clean)) != 0),
         "lens: one flipped generator bit changes the seal");
     EngineError engine_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = sizeof(engine_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = EMBED_SIZEOF(engine_error), .val = 0);
     QasmLensMeasurement measurement;
     const QasmLensRequest too_wide = {13u, 13u, 8u, QASM_LENS_BITS_MAX + 1u, 2024ULL, 0ULL, 30u};
     qasm_test_check(results,
@@ -652,21 +654,21 @@ static char qasm_test_text[QASM_NUMBER_TEXT_CAPACITY];
 // f_str's text of a number, without the float the Python printed beside it
 static int qasm_test_number_is(const QasmNumber *value, const char *expected, EngineError *error)
 {
-    return (qasm_number_text(value, qasm_test_text, sizeof(qasm_test_text), error) == 0L) &&
+    return (qasm_number_text(value, qasm_test_text, EMBED_SIZEOF(qasm_test_text), error) == 0L) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qasm_test_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = expected, .ci = EMBED_FALSE));
 }
 
 static int qasm_test_short_is(const QasmNumber *value, const char *expected, EngineError *error)
 {
-    return (qasm_number_short_text(value, qasm_test_text, sizeof(qasm_test_text), error) == 0L) &&
+    return (qasm_number_short_text(value, qasm_test_text, EMBED_SIZEOF(qasm_test_text), error) == 0L) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qasm_test_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = expected, .ci = EMBED_FALSE));
 }
 
 static int qasm_test_function_is(const QasmRationalFunction *value, const char *expected, EngineError *error)
 {
-    return (qasm_rational_function_text(value, qasm_test_text, sizeof(qasm_test_text), error) == 0L) &&
+    return (qasm_rational_function_text(value, qasm_test_text, EMBED_SIZEOF(qasm_test_text), error) == 0L) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qasm_test_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = expected, .ci = EMBED_FALSE));
 }
@@ -711,7 +713,7 @@ static void qasm_test_gates(void)
 
 static long qasm_test_one(const QasmTestTarget *target, const QasmNumber *gate, unsigned int site, EngineError *error)
 {
-    if (target->chain != NULL)
+    if (target->chain != EMBED_NULL)
     {
         return qasm_chain_apply_one(target->chain, gate, site, error);
     }
@@ -721,7 +723,7 @@ static long qasm_test_one(const QasmTestTarget *target, const QasmNumber *gate, 
 
 static long qasm_test_two(const QasmTestTarget *target, const QasmNumber *gate, unsigned int site, EngineError *error)
 {
-    if (target->chain != NULL)
+    if (target->chain != EMBED_NULL)
     {
         return qasm_chain_apply_two(target->chain, gate, site, error);
     }
@@ -748,7 +750,8 @@ static long qasm_test_ghz_t(const QasmTestTarget *target, unsigned int sites, En
 }
 
 // build_scrambler: |+..+>, then bricks of controlled-T, H on every wire between bricks
-static long qasm_test_scrambler(const QasmTestTarget *target, unsigned int sites, unsigned int depth, EngineError *error)
+static long qasm_test_scrambler(const QasmTestTarget *target, unsigned int sites, unsigned int depth,
+                                EngineError *error)
 {
     long status = 0L;
     for (unsigned int site = 0u; (status == 0L) && (site < sites); site += 1u)
@@ -815,14 +818,14 @@ static int qasm_test_norm_is_one(const QasmChain *chain, EngineError *error)
 static void qasm_test_exact_qubits(QasmResults *results)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     QasmNumber norm = qasm_number_zero;
     const unsigned long long start = engine_clock_microseconds();
 
     // Bell: H0, CNOT 0 -> 1
-    QasmDense bell = {0u, NULL};
-    const QasmExactGate hadamard_zero = {QASM_EXACT_GATE_H, 0u, 0u, NULL};
-    const QasmExactGate cnot_zero_one = {QASM_EXACT_GATE_CNOT, 0u, 1u, NULL};
+    QasmDense bell = {0u, EMBED_NULL};
+    const QasmExactGate hadamard_zero = {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL};
+    const QasmExactGate cnot_zero_one = {QASM_EXACT_GATE_CNOT, 0u, 1u, EMBED_NULL};
     const int bell_built = (qasm_dense_alloc(&bell, 2u, &error) == 0L) &&
                            (qasm_dense_apply(&bell, &hadamard_zero, &error) == 0L) &&
                            (qasm_dense_apply(&bell, &cnot_zero_one, &error) == 0L);
@@ -838,8 +841,8 @@ static void qasm_test_exact_qubits(QasmResults *results)
                     "exact: Bell <psi|psi> is exactly 1");
 
     // GHZ3: H0, CNOT 0 -> 1, CNOT 0 -> 2
-    QasmDense ghz = {0u, NULL};
-    const QasmExactGate cnot_zero_two = {QASM_EXACT_GATE_CNOT, 0u, 2u, NULL};
+    QasmDense ghz = {0u, EMBED_NULL};
+    const QasmExactGate cnot_zero_two = {QASM_EXACT_GATE_CNOT, 0u, 2u, EMBED_NULL};
     const int ghz_built = (qasm_dense_alloc(&ghz, 3u, &error) == 0L) &&
                           (qasm_dense_apply(&ghz, &hadamard_zero, &error) == 0L) &&
                           (qasm_dense_apply(&ghz, &cnot_zero_one, &error) == 0L) &&
@@ -856,7 +859,7 @@ static void qasm_test_exact_qubits(QasmResults *results)
                     "exact: GHZ3 |000> = |111> = 1/2*sqrt2 + 0 i, the rest 0, <psi|psi> exactly 1");
 
     // Bell, then the controlled-T: an exact e^{i pi/4} phase on |11>
-    QasmDense phased = {0u, NULL};
+    QasmDense phased = {0u, EMBED_NULL};
     const QasmExactGate controlled_t = {QASM_EXACT_GATE_CONTROLLED_PHASE, 0u, 1u, &qasm_number_eighth_turn};
     const int phased_built = (qasm_dense_alloc(&phased, 2u, &error) == 0L) &&
                              (qasm_dense_apply(&phased, &hadamard_zero, &error) == 0L) &&
@@ -869,10 +872,10 @@ static void qasm_test_exact_qubits(QasmResults *results)
                     "exact: Bell + controlled-T, |11> = 1/2 + 1/2 i, <psi|psi> exactly 1");
 
     // reversibility: a unitary run, then its exact inverse, back to |000>
-    QasmDense round_trip = {0u, NULL};
-    QasmDense ground = {0u, NULL};
-    const QasmExactGate cnot_one_two = {QASM_EXACT_GATE_CNOT, 1u, 2u, NULL};
-    const QasmExactGate hadamard_two = {QASM_EXACT_GATE_H, 2u, 0u, NULL};
+    QasmDense round_trip = {0u, EMBED_NULL};
+    QasmDense ground = {0u, EMBED_NULL};
+    const QasmExactGate cnot_one_two = {QASM_EXACT_GATE_CNOT, 1u, 2u, EMBED_NULL};
+    const QasmExactGate hadamard_two = {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL};
     const QasmExactGate controlled_t_back = {QASM_EXACT_GATE_CONTROLLED_PHASE, 0u, 1u, &qasm_number_eighth_turn_back};
     const QasmExactGate forward[5] = {hadamard_zero, cnot_zero_one, controlled_t, cnot_one_two, hadamard_two};
     const QasmExactGate inverse[5] = {hadamard_two, cnot_one_two, controlled_t_back, cnot_zero_one, hadamard_zero};
@@ -902,17 +905,18 @@ static void qasm_test_exact_qubits(QasmResults *results)
         (qasm_dense_seal(&bell, tampered, &error) == 0L);
     qasm_test_check(
         results,
-        sealed && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = clean, .other = again, .bytes = sizeof(clean)) == 0) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = clean, .other = tampered, .bytes = sizeof(clean)) != 0),
+        sealed &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = clean, .other = again, .bytes = EMBED_SIZEOF(clean)) == 0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = clean, .other = tampered, .bytes = EMBED_SIZEOF(clean)) != 0),
         "exact: the seal repeats, and one rational moved by 1/10^9 changes it");
 
     // errors: a qubit past the state, and a division by zero
     EngineError engine_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = sizeof(engine_error), .val = 0);
-    const QasmExactGate over_limit = {QASM_EXACT_GATE_H, 2u, 0u, NULL};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = EMBED_SIZEOF(engine_error), .val = 0);
+    const QasmExactGate over_limit = {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL};
     qasm_test_check(results, qasm_test_error_here(qasm_dense_apply(&phased, &over_limit, &engine_error), &engine_error),
                     "exact: a gate on a qubit past the state errors, a request error from qasm");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = sizeof(engine_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = EMBED_SIZEOF(engine_error), .val = 0);
     QasmRational quotient;
     const QasmRational zero_rational = QASM_RATIONAL_ZERO_INITIALIZER;
     qasm_test_check(
@@ -938,10 +942,10 @@ static void qasm_test_exact_qubits(QasmResults *results)
 // compact against dense on six qubits, all 64 amplitudes
 static int qasm_test_cross(QasmTestBuild build, EngineError *error)
 {
-    QasmChain chain = {NULL, 0u, NULL};
-    QasmDense dense = {0u, NULL};
-    const QasmTestTarget on_chain = {&chain, NULL};
-    const QasmTestTarget on_dense = {NULL, &dense};
+    QasmChain chain = {EMBED_NULL, 0u, EMBED_NULL};
+    QasmDense dense = {0u, EMBED_NULL};
+    const QasmTestTarget on_chain = {&chain, EMBED_NULL};
+    const QasmTestTarget on_dense = {EMBED_NULL, &dense};
     int agree = (qasm_chain_alloc(&chain, qasm_field_of_numbers(), 6u, error) == 0L) &&
                 (qasm_dense_alloc(&dense, 6u, error) == 0L) && (build(&on_chain, 6u, error) == 0L) &&
                 (build(&on_dense, 6u, error) == 0L);

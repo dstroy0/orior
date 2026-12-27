@@ -33,7 +33,7 @@
 static inline unsigned bench_seed(unsigned when_unset)
 {
     char requested[32];
-    if (platform_environment("BENCH_SEED", requested, sizeof(requested)) == 0ULL)
+    if (platform_environment("BENCH_SEED", requested, EMBED_SIZEOF(requested)) == 0ULL)
     {
         return when_unset;
     }

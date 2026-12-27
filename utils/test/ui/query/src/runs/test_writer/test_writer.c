@@ -26,14 +26,14 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
 }
 
-// Whether the stand-ins answer, and the step that fails, NULL for none. Then the .qry of the run that this process is
-// a member of, NULL for none, and whether a writer runs. Last, the output of a program
+// Whether the stand-ins answer, and the step that fails, EMBED_NULL for none. Then the .qry of the run that this
+// process is a member of, EMBED_NULL for none, and whether a writer runs. Last, the output of a program
 static int s_stand;
 static const char *s_refused;
 static const char *s_member_of;
@@ -45,7 +45,7 @@ static unsigned long long s_output_at;
 static int refused(const char *step)
 {
     called(step);
-    return (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    return (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
 }
 
 static int writer_runs_given(const char *path)
@@ -60,7 +60,7 @@ static QryShared *joined_given(const char *path)
     {
         return qry_member_joined(path);
     }
-    return refused("join") ? NULL : (QryShared *)(void *)&s_shared;
+    return refused("join") ? EMBED_NULL : (QryShared *)(void *)&s_shared;
 }
 
 static const char *path_given(void)
@@ -310,26 +310,27 @@ static void tree_required(void)
 static void writer_built(const char *name, char *out, QueryWriter *writer)
 {
     char compiler[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     tree_required();
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                    .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
+                    .role = QUERY_ROLE_C, .path = compiler, .capacity = EMBED_SIZEOF(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
     char under[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {under, sizeof(under), 0ULL};
+    VerbaLinea line = {under, EMBED_SIZEOF(under), 0ULL};
     mmgr_line_put(&line, "build/query_test/");
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = under, .joined = out);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
-    memor.set(&(MemoriaCfg){.dst = writer, .val = 0, .bytes = sizeof(*writer)});
+    memor.set(&(MemoriaCfg){.dst = writer, .val = 0, .bytes = EMBED_SIZEOF(*writer)});
     err_msg.at = 0ULL;
-    const int built = EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
-                                 .programs = &s_programs, .name = "orior_qry_writer", .out_text = out,
-                                 .binary = writer->binary, .capacity = sizeof(writer->binary), .err_msg = &err_msg);
+    const int built =
+        EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
+                   .programs = &s_programs, .name = "orior_qry_writer", .out_text = out, .binary = writer->binary,
+                   .capacity = EMBED_SIZEOF(writer->binary), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     // where the build fails, the message gives the build's own error
     TEST_ASSERT_TRUE_MESSAGE(built, s_error);
@@ -341,7 +342,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
 // whether the latest record `name` of the run contains `text`
 static int latest_is(const QueryWriter *writer, const char *name, const char *text)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     return EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = writer, .name = name,
                       .bytes_u8s = &bytes, .size_pointer = &size) &&
@@ -358,7 +359,7 @@ static void run_lived(void)
         return;
     }
     char out[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     writer_built("writer", out, &s_writer);
     s_life.run_result = 1;
     s_life.running_before_start = EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_writer);
@@ -373,7 +374,7 @@ static void run_lived(void)
     (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_writer, .name = "a.txt",
                      .bytes = "one\ntwo\n", .size = 8ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg);
     s_life.record_read = latest_is(&s_writer, "a.txt", "one\ntwo\n");
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     s_life.absent_read = EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_writer,
                                     .name = "none.txt", .bytes_u8s = &bytes, .size_pointer = &size);
@@ -385,7 +386,7 @@ static void run_lived(void)
     (void)EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &waited);
     s_life.running_after_stop = EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_writer);
     s_life.read_after_stop = latest_is(&s_writer, "a.txt", "one\ntwo\n");
-    VerbaLinea line = {s_life.whole, sizeof(s_life.whole), 0ULL};
+    VerbaLinea line = {s_life.whole, EMBED_SIZEOF(s_life.whole), 0ULL};
     s_life.patterns_read = EMBED_CALL(query_count_name_internal.writer_read, QueryCountNameCtx, .writer = &s_writer,
                                       .name = "a.txt", .joined = &line);
     s_life.full_size = line.at;
@@ -397,8 +398,8 @@ void setUp(void)
     cli_unity_begun();
     s_programs = query_on_path();
     s_stand = 0;
-    s_refused = NULL;
-    s_member_of = NULL;
+    s_refused = EMBED_NULL;
+    s_member_of = EMBED_NULL;
     s_writer_running = 0;
     s_filed_by_program = 0;
     s_output = "";
@@ -413,9 +414,10 @@ void tearDown(void)
 void test_the_c_compiler_is_found_on_the_path_or_reported(void)
 {
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    const int found = EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                                 .role = QUERY_ROLE_C, .path = path, .capacity = sizeof(path), .err_msg = &err_msg);
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    const int found =
+        EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
+                   .role = QUERY_ROLE_C, .path = path, .capacity = EMBED_SIZEOF(path), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     if (found)
     {
@@ -430,9 +432,9 @@ void test_the_c_compiler_is_found_on_the_path_or_reported(void)
 void test_a_program_adjacent_nvcc_is_looked_for_adjacent_it(void)
 {
     char nvcc[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                    .role = QUERY_ROLE_NVCC, .path = nvcc, .capacity = sizeof(nvcc), .err_msg = &err_msg))
+                    .role = QUERY_ROLE_NVCC, .path = nvcc, .capacity = EMBED_SIZEOF(nvcc), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no nvcc is found");
     }
@@ -442,11 +444,11 @@ void test_a_program_adjacent_nvcc_is_looked_for_adjacent_it(void)
     char other[QUERY_PATH_MAX_LEN];
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                                .role = QUERY_ROLE_NVDISASM, .path = nvdisasm, .capacity = sizeof(nvdisasm),
+                                .role = QUERY_ROLE_NVDISASM, .path = nvdisasm, .capacity = EMBED_SIZEOF(nvdisasm),
                                 .err_msg = &err_msg));
     // the folder of nvcc's real file, which a link to nvcc points into
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = nvcc,
-                                .full = real, .capacity = sizeof(real)));
+                                .full = real, .capacity = EMBED_SIZEOF(real)));
     folder_of(real, one);
     folder_of(nvdisasm, other);
     TEST_ASSERT_EQUAL_STRING(one, other);
@@ -454,11 +456,11 @@ void test_a_program_adjacent_nvcc_is_looked_for_adjacent_it(void)
 
 void test_a_missing_program_is_reported_by_its_name(void)
 {
-    const QueryPrograms nothing = {nothing_found, NULL, NULL};
+    const QueryPrograms nothing = {nothing_found, EMBED_NULL, EMBED_NULL};
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(nothing.program, QueryEachRolePathCapacityErrMsgCfg, .context = nothing.context,
-                                 .role = QUERY_ROLE_PYTHON, .path = path, .capacity = sizeof(path),
+                                 .role = QUERY_ROLE_PYTHON, .path = path, .capacity = EMBED_SIZEOF(path),
                                  .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&err_msg));
     TEST_ASSERT_EQUAL_STRING("python is not found", s_error);
@@ -520,10 +522,10 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
     static char s_console[4096];
     char out[QUERY_PATH_MAX_LEN];
     char python[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     writer_built("tee", out, &s_writer);
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                    .role = QUERY_ROLE_PYTHON, .path = python, .capacity = sizeof(python), .err_msg = &err_msg))
+                    .role = QUERY_ROLE_PYTHON, .path = python, .capacity = EMBED_SIZEOF(python), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no Python to tee with");
     }
@@ -534,16 +536,16 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &s_writer));
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_err_msg_writer_internal.writer_join, QueryErrMsgWriterCtx, .writer_out = &s_writer));
-    QueryContext context = {s_root, &s_programs, {print_discarded, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}},
-                            0u,     ""};
+    QueryContext context = {
+        s_root, &s_programs, {print_discarded, EMBED_NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
     const char *const words[4] = {python, "-c", "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)",
-                                  NULL};
+                                  EMBED_NULL};
     long long code = 0LL;
     err_msg.at = 0ULL;
     const int teed =
         EMBED_CALL(query_words_name_internal.writer_tee, QueryWordsNameCtx, .writer = &s_writer, .context = &context,
                    .name = "teed", .words = words, .code = &code, .err_msg = &err_msg);
-    VerbaLinea console = {s_console, sizeof(s_console), 0ULL};
+    VerbaLinea console = {s_console, EMBED_SIZEOF(s_console), 0ULL};
     // the tee writes a piece at a time, a blob each: every blob joined is the console
     (void)EMBED_CALL(query_count_name_internal.writer_read, QueryCountNameCtx, .writer = &s_writer,
                      .name = "teed.console", .joined = &console);
@@ -566,7 +568,7 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
 // the writer of the run at runs/r.qry, a member of it as `member`
 static QueryWriter s_stood;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -578,12 +580,12 @@ static void stood_up(int member)
 {
     s_stand = 1;
     s_calls[0] = '\0';
-    s_refused = NULL;
-    memor.set(&(MemoriaCfg){.dst = &s_stood, .val = 0, .bytes = sizeof(s_stood)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_stood.qry, .src = "runs/r.qry", .cap = sizeof(s_stood.qry)});
+    s_refused = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = &s_stood, .val = 0, .bytes = EMBED_SIZEOF(s_stood)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_stood.qry, .src = "runs/r.qry", .cap = EMBED_SIZEOF(s_stood.qry)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_stood.binary, .src = "orior_qry_writer", .cap = 64u});
     s_stood.member = member;
-    s_member_of = member ? "runs/r.qry" : NULL;
+    s_member_of = member ? "runs/r.qry" : EMBED_NULL;
     s_err.at = 0ULL;
     s_why[0] = '\0';
 }
@@ -620,7 +622,7 @@ void test_membership_is_the_run_this_process_is_in_or_one_it_joins_again(void)
     s_member_of = "runs/other.qry";
     TEST_ASSERT_TRUE(EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = &s_stood));
     TEST_ASSERT_EQUAL_STRING(" join", s_calls);
-    s_member_of = NULL;
+    s_member_of = EMBED_NULL;
     s_refused = "join";
     TEST_ASSERT_FALSE(EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = &s_stood));
     s_stood.member = 0;
@@ -720,9 +722,9 @@ void test_a_file_left_that_a_program_of_the_run_filed_keeps_its_record(void)
 // a program teed by `name` with the words `program`: whether it ran, its code into `code`
 static int teed_of(const char *name, long long *code)
 {
-    static const char *const s_words[2] = {"program", NULL};
+    static const char *const s_words[2] = {"program", EMBED_NULL};
     QueryContext context;
-    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = sizeof(context)});
+    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = EMBED_SIZEOF(context)});
     context.root = "/tree";
     s_err.at = 0ULL;
     return EMBED_CALL(query_words_name_internal.writer_tee, QueryWordsNameCtx, .writer = &s_stood, .context = &context,
@@ -750,8 +752,8 @@ void test_a_tee_that_cannot_start_or_name_its_console_runs_nothing(void)
     TEST_ASSERT_EQUAL_STRING("program: it could not be started", why_read());
     // a name with no room left for `.console` after it
     static char s_long[QRY_NAME_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     stood_up(1);
     TEST_ASSERT_FALSE(teed_of(s_long, &code));
     TEST_ASSERT_EQUAL_STRING("", s_calls);

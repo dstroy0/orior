@@ -40,11 +40,11 @@ typedef struct
 // `data_format` is one of the formats REDDO2D_DATA_JSON to REDDO2D_DATA_MINIMAL. `essential` is 1 where the values that
 // the ruleset marks as `nonessential` stay out.
 //
-// `notes` is the line of the notes, NULL for an export that refuses what the version does not hold. `newest` is the
-// ruleset of the newest version. `lost` has each thing that has its note, with their count.
+// `notes` is the line of the notes, EMBED_NULL for an export that refuses what the version does not hold. `newest` is
+// the ruleset of the newest version. `lost` has each thing that has its note, with their count.
 //
-// `pose` is the setup pose with each bone active, which measures a path with no `lengths`. It is NULL up to the first
-// of those paths, and `owner` owns its cell.
+// `pose` is the setup pose with each bone active, which measures a path with no `lengths`. It is EMBED_NULL up to the
+// first of those paths, and `owner` owns its cell.
 //
 // Where `pretty` is 1, each member has a line of its own, with a tab for each bracket round it. `depth` is the count of
 // the open brackets. `nested` is 1 where the last element of the open bracket is a bracket. A list of numbers stays on
@@ -72,7 +72,7 @@ typedef struct
     const CellOwner *owner;
 } SpineWrite;
 
-// a text of a source under its key, with its length. A NULL text is not there
+// a text of a source under its key, with its length. An EMBED_NULL text is not there
 typedef struct
 {
     const char *key;
@@ -100,8 +100,8 @@ typedef struct
 // A source. It holds the keys of its record in reddo2d, with the row of its values and the bits of the values that it
 // gives. A key that is a digit is the place of a value itself. `extra` is one more number under the key `extra_key`.
 //
-// Then come its texts, its links and its lists. `weighted` is the attachment of a list of `vertices` with weights, NULL
-// for none. `held` is a key that the record has beside its values, such as `shape`, NULL for none
+// Then come its texts, its links and its lists. `weighted` is the attachment of a list of `vertices` with weights,
+// EMBED_NULL for none. `held` is a key that the record has beside its values, such as `shape`, EMBED_NULL for none
 typedef struct
 {
     const StatementKey *keys;
@@ -132,7 +132,8 @@ int spine_write_rested(const SpineWrite *write, unsigned int record, const char 
 void spine_write_texts_checked(SpineWrite *write, unsigned int record, const SpineSource *source);
 // the value `value` of reddo2d in the units of the file, by the sign and the scale of `rule`
 double spine_write_turned(const Reddo2dRule *rule, double value);
-// The member `name` begun, or an element where `name` is NULL: the comma before it, and its name of `length` bytes
+// The member `name` begun, or an element where `name` is EMBED_NULL: the comma before it, and its name of `length`
+// bytes
 void spine_write_member(SpineWrite *write, const char *name, unsigned int length);
 // the member `name` begun as above, and its bracket `bracket` opened
 void spine_write_opened(SpineWrite *write, const char *name, char bracket);

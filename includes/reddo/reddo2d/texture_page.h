@@ -9,8 +9,8 @@
 #include "texture_pack.h"
 
 // The box of `image` that stays, copied from `canvas`, which holds the whole image, onto `page` at its place. A `mask`
-// that is not NULL gives the pixels of the box that go (pack_ground.h). With Duplicate padding, each edge of an image
-// with no mask goes on into half of its padding. An edge with whitespace stripped does not
+// that is not EMBED_NULL gives the pixels of the box that go (pack_ground.h). With Duplicate padding, each edge of an
+// image with no mask goes on into half of its padding. An edge with whitespace stripped does not
 void texture_image_put(const Reddo2dPackSettings *settings, const Reddo2dTextureImage *image, const Raster *canvas,
                        const embed_u64 *mask, const Raster *page);
 // The page `page` ended by the settings, with the place of each image of its table for the lines of Debug. The answer

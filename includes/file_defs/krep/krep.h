@@ -24,7 +24,7 @@ extern "C"
     // caller counts the bytes of a k-file before the write, thus the cell does not grow
     typedef struct
     {
-        char *cell;               // The cell of the file's bytes, NULL before the begin and after the end.
+        char *cell;               // The cell of the file's bytes, EMBED_NULL before the begin and after the end.
         unsigned long long bytes; // The bytes of the file.
         VerbaLinea line;          // The line that the writes go through.
     } KrepFileWrite;
@@ -89,7 +89,7 @@ extern "C"
     // The head's words of `stream`, in kcr.h's order. The first crystal of a shard gives the base of the others
     void krep_crystal_words(const EngineStream *stream, unsigned long long head[KREP_CRYSTAL_HEAD_WORDS]);
 
-    // The bytes of the crystal of `stream`. `base` is NULL for a crystal file. For a crystal of a shard it is the
+    // The bytes of the crystal of `stream`. `base` is EMBED_NULL for a crystal file. For a crystal of a shard it is the
     // shard's base: all 0 for the first crystal, then the first crystal's words (kcr.h)
     unsigned long long krep_crystal_bytes(const EngineStream *stream, const unsigned long long *base);
 
@@ -97,9 +97,9 @@ extern "C"
 
     int krep_crystal_read(const KrepCrystalRequest *request);
 
-    // The crystal of `stream` and `seal` written through `line`. With `base` NULL these are the bytes of a crystal
-    // file. Otherwise they are a part of a shard against that base, with no k-file head and two roots. 1, or 0 with
-    // the error set
+    // The crystal of `stream` and `seal` written through `line`. With `base` EMBED_NULL these are the bytes of a
+    // crystal file. Otherwise they are a part of a shard against that base, with no k-file head and two roots. 1, or 0
+    // with the error set
     int krep_crystal_put(VerbaLinea *line, const EngineStream *stream, const EngineSeal *seal,
                          const unsigned long long *base, EngineError *error);
 
@@ -146,7 +146,7 @@ extern "C"
     typedef struct
     {
         unsigned long long kind;
-        const unsigned char *bytes; // [BORROWS] the caller's bytes on a write; NULL on an index.
+        const unsigned char *bytes; // [BORROWS] the caller's bytes on a write; EMBED_NULL on an index.
         unsigned long long count;
         unsigned long long at; // where the part's bytes start in the file, on an index.
     } KrepShardPart;
@@ -165,8 +165,8 @@ extern "C"
 
     // The parts of the shard at `path`, found from its head and its tags alone, each read by its place in the file. A
     // reader then holds one part at a time and never the whole shard. `*count` takes the count of parts, and `parts`
-    // takes up to `capacity` of them: NULL and 0 count them alone. `*parent` takes the parent's format where
-    // `parent` is not NULL. The end tag must end the file. 1, or 0 with the error set
+    // takes up to `capacity` of them: EMBED_NULL and 0 count them alone. `*parent` takes the parent's format where
+    // `parent` is not EMBED_NULL. The end tag must end the file. 1, or 0 with the error set
     int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *parts, unsigned long long capacity,
                            unsigned long long *count, EngineError *error);
 

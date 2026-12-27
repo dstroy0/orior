@@ -76,12 +76,12 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     const unsigned long long length = (unsigned long long)(to - from);
     const unsigned long long capacity = (length < CLI_GIT_MESSAGE) ? (length + 1ULL) : CLI_GIT_MESSAGE;
     const unsigned long long many = args->count;
-    const unsigned long long parts = many * sizeof(CliGitPart);
-    const unsigned long long pointers = ((many + 8ULL) + (many * 2ULL)) * sizeof(const char *);
-    const unsigned long long marks = many * (sizeof(unsigned int) + sizeof(int));
+    const unsigned long long parts = many * EMBED_SIZEOF(CliGitPart);
+    const unsigned long long pointers = ((many + 8ULL) + (many * 2ULL)) * EMBED_SIZEOF(const char *);
+    const unsigned long long marks = many * (EMBED_SIZEOF(unsigned int) + EMBED_SIZEOF(int));
     char *const cell =
         g_platform_guard->temporary_buf_alloc(parts + pointers + marks + (many * PATH_MAX_LEN) + capacity, g_git_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("git-commit.not-enough-memory-commit"));
         return 0;
@@ -159,7 +159,7 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
     }
     PlatformText run_result;
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_git_owner, PLATFORM_TIER_TEMPORARY);
-    if (run_result.cell == NULL)
+    if (run_result.cell == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("git-commit.not-enough-memory-commit"));
         return 0;
@@ -221,7 +221,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     }
     static const char *const s_where[3] = {"rev-parse", "--git-path", "orior-commit-index"};
     char named[PATH_MAX_LEN];
-    VerbaLinea where = {named, sizeof(named), 0ULL};
+    VerbaLinea where = {named, EMBED_SIZEOF(named), 0ULL};
     if (!EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
                     .request = s_where, .count = 3u, .out = &where, .err_msg = err_msg) ||
         (mmgr_line_finish(&where) == 0ULL))
@@ -230,14 +230,14 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     }
     char index[PATH_MAX_LEN];
     const int absolute = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = named) != 0ULL;
-    VerbaLinea joined = {index, sizeof(index), 0ULL};
+    VerbaLinea joined = {index, EMBED_SIZEOF(index), 0ULL};
     mmgr_line_put(&joined, absolute ? "" : args->folder);
     mmgr_line_put(&joined, absolute ? "" : "/");
     mmgr_line_put(&joined, named);
     mmgr_line_finish(&joined);
     PlatformText run_result;
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_git_owner, PLATFORM_TIER_TEMPORARY);
-    if (run_result.cell == NULL)
+    if (run_result.cell == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("git-commit.not-enough-memory-commit"));
         return 0;
@@ -245,12 +245,12 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     static const char *const s_head[2] = {"read-tree", "HEAD"};
     static const char *const s_empty[2] = {"read-tree", "--empty"};
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea ignored = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     int made =
         EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = s_head, .count = 2u,
-                   .index = index, .input = NULL, .length = 0ULL, .out = &run_result.line, .err_msg = &ignored) ||
+                   .index = index, .input = EMBED_NULL, .length = 0ULL, .out = &run_result.line, .err_msg = &ignored) ||
         EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = s_empty, .count = 2u,
-                   .index = index, .input = NULL, .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
+                   .index = index, .input = EMBED_NULL, .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
     if (made && (args->full_files_count != 0u))
     {
         platform_text_reset(&run_result);
@@ -261,24 +261,24 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
             EMBED_CALL(cli_displayed_words, GitCommitCtx, .committing = args->committing, .paths = args->whole,
                        .count = args->full_files_count, .first = 0u, .at = 3u);
         made = EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder,
-                          .request = args->committing->words, .count = words, .index = index, .input = NULL,
+                          .request = args->committing->words, .count = words, .index = index, .input = EMBED_NULL,
                           .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
     }
     for (unsigned int at = 0u; made && (at < args->part_count); at += 1u)
     {
         static const char *const s_hash[3] = {"hash-object", "-w", "--stdin"};
         char blob[NAME_MAX_LEN];
-        VerbaLinea hashed = {blob, sizeof(blob), 0ULL};
+        VerbaLinea hashed = {blob, EMBED_SIZEOF(blob), 0ULL};
         made = EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = s_hash,
                           .count = 3u, .index = index, .input = args->parts[at].text, .length = args->parts[at].length,
                           .out = &hashed, .err_msg = err_msg) &&
                (mmgr_line_finish(&hashed) != 0ULL);
         char list_entries[PATH_MAX_LEN * 2u];
-        VerbaLinea listing = {list_entries, sizeof(list_entries), 0ULL};
+        VerbaLinea listing = {list_entries, EMBED_SIZEOF(list_entries), 0ULL};
         const char *const ls[4] = {"ls-files", "-s", "--", args->parts[at].path};
         made = made &&
                EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = ls, .count = 4u,
-                          .index = index, .input = NULL, .length = 0ULL, .out = &listing, .err_msg = err_msg);
+                          .index = index, .input = EMBED_NULL, .length = 0ULL, .out = &listing, .err_msg = err_msg);
         mmgr_line_finish(&listing);
         // the mode the index gives the file, its first word, else a plain file's
         unsigned long long mode_length = 0ULL;
@@ -287,7 +287,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
             .size = mode_length + cellul.len(&(CatenaFinitaCfg){.src = list_entries + mode_length, .cap = POOL_BYTES}),
             .set = " \t\n");
         char info[PATH_MAX_LEN + NAME_MAX_LEN];
-        VerbaLinea cacheinfo = {info, sizeof(info), 0ULL};
+        VerbaLinea cacheinfo = {info, EMBED_SIZEOF(info), 0ULL};
         if (mode_length != 0ULL)
         {
             mmgr_line_put_n(&cacheinfo, list_entries, mode_length);
@@ -301,18 +301,18 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
         mmgr_line_ch(&cacheinfo, ',');
         mmgr_line_put(&cacheinfo, args->parts[at].path);
         const char *const update[4] = {"update-index", "--add", "--cacheinfo", info};
-        made =
-            made && (mmgr_line_finish(&cacheinfo) != 0ULL) &&
-            EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = update, .count = 4u,
-                       .index = index, .input = NULL, .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
+        made = made && (mmgr_line_finish(&cacheinfo) != 0ULL) &&
+               EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = update,
+                          .count = 4u, .index = index, .input = EMBED_NULL, .length = 0ULL, .out = &run_result.line,
+                          .err_msg = err_msg);
     }
     if (made)
     {
         platform_text_reset(&run_result);
         const char *const commit[3] = {"commit", "-m", args->committing->message};
-        made =
-            EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = commit, .count = 3u,
-                       .index = index, .input = NULL, .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
+        made = EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = commit,
+                          .count = 3u, .index = index, .input = EMBED_NULL, .length = 0ULL, .out = &run_result.line,
+                          .err_msg = err_msg);
     }
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = index);
     if (made)
@@ -329,7 +329,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
                                .count = 1u, .first = args->full_files_count + at, .at = words);
         }
         char reset_buf[PATH_MAX_LEN];
-        VerbaLinea reset = {reset_buf, sizeof(reset_buf), 0ULL};
+        VerbaLinea reset = {reset_buf, EMBED_SIZEOF(reset_buf), 0ULL};
         made = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
                           .request = args->committing->words, .count = words, .out = &reset, .err_msg = err_msg);
     }
@@ -363,7 +363,7 @@ EMBED_INLINE int cli_own(const GitCommitCtx *args)
             EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = args->committing->repos,
                        .count = args->committing->repositories.count, .path = args->paths[at],
                        .length = cellul.len(&(CatenaFinitaCfg){.src = args->paths[at], .cap = POOL_BYTES}));
-        if (owner == NULL)
+        if (owner == EMBED_NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "git-commit.no-repository-contains",
                                                    .out = args->err_msg,
@@ -412,7 +412,7 @@ EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
     EMBED_CALL(cli_repo_folder, GitCommitCtx, .committing = args->committing, .root = args->root, .repo = args->repo,
                .folder_out = folder);
     char error[PATH_MAX_LEN];
-    VerbaLinea why = {error, sizeof(error), 0ULL};
+    VerbaLinea why = {error, EMBED_SIZEOF(error), 0ULL};
     mmgr_line_put(args->out, (args->out->at != args->from) ? "\n" : "");
     const unsigned long long line_at = args->out->at;
     GitCommitCtx committing = *args;
@@ -562,7 +562,7 @@ int cli_git_resolve(const CliGitRootErrMsgPathCfg *args)
     }
     const char *const arguments[3] = {"add", "--", displayed};
     char out_buf[PATH_MAX_LEN];
-    VerbaLinea out = {out_buf, sizeof(out_buf), 0ULL};
+    VerbaLinea out = {out_buf, EMBED_SIZEOF(out_buf), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = folder,
                       .request = arguments, .count = 3u, .out = &out, .err_msg = args->err_msg);
 }
@@ -577,7 +577,7 @@ int cli_git_rollback(const CliGitRootErrMsgPathCfg *args)
         return 0;
     }
     char head[PATH_MAX_LEN + 8u];
-    VerbaLinea named = {head, sizeof(head), 0ULL};
+    VerbaLinea named = {head, EMBED_SIZEOF(head), 0ULL};
     mmgr_line_put(&named, "HEAD:");
     mmgr_line_put(&named, displayed);
     mmgr_line_finish(&named);
@@ -597,7 +597,7 @@ int cli_git_rollback(const CliGitRootErrMsgPathCfg *args)
     }
     const char *const arguments[6] = {"restore", "--source=HEAD", "--staged", "--worktree", "--", displayed};
     char out_buf[PATH_MAX_LEN];
-    VerbaLinea out = {out_buf, sizeof(out_buf), 0ULL};
+    VerbaLinea out = {out_buf, EMBED_SIZEOF(out_buf), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = folder,
                       .request = arguments, .count = 6u, .out = &out, .err_msg = args->err_msg);
 }

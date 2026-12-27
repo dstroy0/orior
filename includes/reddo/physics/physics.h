@@ -312,8 +312,8 @@ void physics_body_boxed(const PhysicsCfg *args);
 
 // The box `box` moved by `dx` across, then by `dy` down, against `tiles`. Each move stops at the edge of the first
 // solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops, and for the side of the solid
-// tiles that a box goes off. The whole move goes into `went_out`, across and then down, NULL for none. An edge that
-// goes past the end of the places stays at that end, and the move does not change by it.
+// tiles that a box goes off. The whole move goes into `went_out`, across and then down, EMBED_NULL for none. An edge
+// that goes past the end of the places stays at that end, and the move does not change by it.
 //
 // A box that lies on a solid tile first goes off it to open tiles inside the grid. That move goes down to the edge of
 // a row, or not down. It also goes across to the edge of a column, or not across. Of these, the move with the least
@@ -352,8 +352,8 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 // then goes back to its length, and the ends share the move by `parent_share`. A root is heavy by the stiffness: it
 // moves by the part of its share that the stiffness does not hold.
 //
-// Then each point moves from its place before the substep against `tiles`, NULL for none. It stops above `floor`, a
-// place down, 0 for none. A stop is a contact, and its depth is the part of the move that the stop takes off. Static
+// Then each point moves from its place before the substep against `tiles`, EMBED_NULL for none. It stops above `floor`,
+// a place down, 0 for none. A stop is a contact, and its depth is the part of the move that the stop takes off. Static
 // friction cancels a move along the contact of at most `static_friction` times the depth.
 //
 // Last, each link goes back to its length again, after the contacts, and `tiles` stop each of those moves. Thus static

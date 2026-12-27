@@ -105,14 +105,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/cu/unit/engine/nbody/division/test_division/test_division.cu");
-  run_test(test_a_step_is_written_at_the_next_place_and_its_place_returned, "test_a_step_is_written_at_the_next_place_and_its_place_returned", 42);
-  run_test(test_a_step_past_the_program_is_counted_and_not_written, "test_a_step_past_the_program_is_counted_and_not_written", 53);
-  run_test(test_a_constant_is_written_as_its_low_and_high_words, "test_a_constant_is_written_as_its_low_and_high_words", 63);
-  run_test(test_a_voxel_size_of_zero_on_any_axis_is_refused, "test_a_voxel_size_of_zero_on_any_axis_is_refused", 72);
-  run_test(test_the_program_fills_every_step, "test_the_program_fills_every_step", 79);
-  run_test(test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit, "test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit", 84);
-  run_test(test_the_mass_output_is_one_less_the_difference_of_the_mass_bands, "test_the_mass_output_is_one_less_the_difference_of_the_mass_bands", 96);
-  run_test(test_the_last_step_is_the_product_of_the_mass_and_axis_outputs, "test_the_last_step_is_the_product_of_the_mass_and_axis_outputs", 106);
+  run_test(test_a_step_is_written_at_the_next_place_and_its_place_returned, "test_a_step_is_written_at_the_next_place_and_its_place_returned", 43);
+  run_test(test_a_step_past_the_program_is_counted_and_not_written, "test_a_step_past_the_program_is_counted_and_not_written", 54);
+  run_test(test_a_constant_is_written_as_its_low_and_high_words, "test_a_constant_is_written_as_its_low_and_high_words", 64);
+  run_test(test_a_voxel_size_of_zero_on_any_axis_is_refused, "test_a_voxel_size_of_zero_on_any_axis_is_refused", 73);
+  run_test(test_the_program_fills_every_step, "test_the_program_fills_every_step", 80);
+  run_test(test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit, "test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit", 85);
+  run_test(test_the_mass_output_is_one_less_the_difference_of_the_mass_bands, "test_the_mass_output_is_one_less_the_difference_of_the_mass_bands", 98);
+  run_test(test_the_last_step_is_the_product_of_the_mass_and_axis_outputs, "test_the_last_step_is_the_product_of_the_mass_and_axis_outputs", 108);
 
   return UNITY_END();
 }

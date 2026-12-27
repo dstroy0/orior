@@ -218,7 +218,7 @@ typedef struct
     embed_atomic_u32 readers;
     embed_atomic_u64 calls;
     embed_atomic_u32 failed;
-    // why the pool failed, the first reason a reader gave, NULL where it has not
+    // why the pool failed, the first reason a reader gave, EMBED_NULL where it has not
     const char *why;
 } MsqPool;
 

@@ -725,8 +725,8 @@ unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args);
 // The verb of the timeline `timeline`, as a key of the timeline names it. It is "event" for the timeline of events
 const char *reddo2d_skeleton_timeline(const Reddo2dSkeletonCfg *args);
 // The count of the curves of the key `key_read` of `skeleton_read`, REDDO2D_CURVES at most. The value of each curve at
-// the key goes into `values_out` where it is not NULL, which holds REDDO2D_CURVES. A channel of a color goes from 0
-// to 1. A deform key gives 0, or 1 where `end` is 1 and the key ends the step before it
+// the key goes into `values_out` where it is not EMBED_NULL, which holds REDDO2D_CURVES. A channel of a color goes from
+// 0 to 1. A deform key gives 0, or 1 where `end` is 1 and the key ends the step before it
 unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args);
 // The value of each curve of the timeline of the key `key_read` at rest into `values_out`, in the units of the key.
 // That is the setup pose of the record where `setup` is 1, and the default of Spine where it is 0. A key of a bone

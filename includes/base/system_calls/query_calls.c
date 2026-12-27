@@ -19,7 +19,7 @@ int query_process_start(const QueryStartedCtx *args)
     // a mode that the query does not name sends the output and the errors to nothing
     const unsigned int mode = ((args->output >= 0) && (args->output < 4)) ? (unsigned int)args->output : 0u;
     char why[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const PlatformStart start = {.words = args->words,
                                  .folder = args->folder,
                                  .output = s_query_outputs[mode],
@@ -96,7 +96,7 @@ int query_environment_write(const QueryNameOutCtx *args)
 {
     char s_value[QUERY_ENVIRONMENT_MAX_LEN];
     const int read = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = args->name,
-                                .value_out = s_value, .capacity = sizeof(s_value));
+                                .value_out = s_value, .capacity = EMBED_SIZEOF(s_value));
     if (read)
     {
         mmgr_line_put(args->out, s_value);
@@ -104,26 +104,26 @@ int query_environment_write(const QueryNameOutCtx *args)
     return read && mmgr_line_ok(args->out);
 }
 
-// the sinks of this thread's writes to the terminal, its output and its errors. NULL where they go to the standard
-// output and its errors
+// the sinks of this thread's writes to the terminal, its output and its errors. EMBED_NULL where they go to the
+// standard output and its errors
 static _Thread_local VerbaLinea *t_query_terminal_sink;
 static _Thread_local VerbaLinea *t_query_terminal_errors_sink;
 
 void query_terminal_sink(const QueryErrorsCtx *args)
 {
     t_query_terminal_sink = args->sink;
-    t_query_terminal_errors_sink = (args->errors_sink != NULL) ? args->errors_sink : args->sink;
+    t_query_terminal_errors_sink = (args->errors_sink != EMBED_NULL) ? args->errors_sink : args->sink;
 }
 
 int query_terminal_sinks(void)
 {
-    return t_query_terminal_sink != NULL;
+    return t_query_terminal_sink != EMBED_NULL;
 }
 
 int query_terminal_sunk(const QueryErrorsCtx *args)
 {
     VerbaLinea *const sink = args->errors ? t_query_terminal_errors_sink : t_query_terminal_sink;
-    if (sink == NULL)
+    if (sink == EMBED_NULL)
     {
         return 0;
     }

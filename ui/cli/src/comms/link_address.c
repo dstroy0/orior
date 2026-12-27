@@ -100,7 +100,7 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
     EMBED_CALL(address_trim, LinkAddressCtx, .text = args->text, .start = &start, .size = &size);
     const char *const trimmed = args->text + start;
     const char *const first = memor.chr(&(MemoriaCfg){.src = trimmed, .val = ':', .bytes = (embed_word)size});
-    int read = first != NULL;
+    int read = first != EMBED_NULL;
     if (read)
     {
         const unsigned long long first_size = (unsigned long long)(first - trimmed);
@@ -125,7 +125,7 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
         {
             const char *const second =
                 memor.chr(&(MemoriaCfg){.src = rest, .val = ':', .bytes = (embed_word)remainder_size});
-            read = second != NULL;
+            read = second != EMBED_NULL;
             if (read)
             {
                 args->address_out->way = docker ? CLI_LINK_DOCKER : CLI_LINK_WSL;
@@ -148,7 +148,7 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
     if (!read)
     {
         char address[PATH_MAX_LEN];
-        VerbaLinea address_line = {address, sizeof(address), 0ULL};
+        VerbaLinea address_line = {address, EMBED_SIZEOF(address), 0ULL};
         (void)mmgr_line_put_n(&address_line, trimmed, size);
         (void)mmgr_line_finish(&address_line);
         command_line_message_put(&(MessageCfg){.id = "link.address-not-valid",
@@ -175,18 +175,19 @@ void cli_link_machine(const CliLinkOutCfg *args)
     const char *const at = EMBED_CALL(
         text_byte.last, TextByteCfg, .text = args->address->name,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->address->name, .cap = POOL_BYTES}), .byte = '@');
-    mmgr_line_put(args->out, ((args->address->way == CLI_LINK_SSH) && (at != NULL)) ? (at + 1) : args->address->name);
+    mmgr_line_put(args->out,
+                  ((args->address->way == CLI_LINK_SSH) && (at != EMBED_NULL)) ? (at + 1) : args->address->name);
 }
 
 void cli_link_runs(const CliLinkAddressCfg *args)
 {
     Words *words = args->words;
-    memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
+    memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = EMBED_SIZEOF(*words)});
     if (args->address->way == CLI_LINK_SSH)
     {
         if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg, .variable = "ORIOR_SSH", .words = words))
         {
-            memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
+            memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = EMBED_SIZEOF(*words)});
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "ssh");
         }
@@ -210,7 +211,7 @@ void cli_link_runs(const CliLinkAddressCfg *args)
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = alive[at]);
         }
-        if (args->forward != NULL)
+        if (args->forward != EMBED_NULL)
         {
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "-R");
@@ -258,11 +259,11 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
     EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = args->address, .line = args->line,
                .terminal = 0, .words = &words);
     RunResult *const run_result = run_result_alloc();
-    const int started =
-        !words.full && EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words.word_text, .folder = NULL,
-                                  .settings = NULL, .count = 0u, .input = (args->input != NULL) ? args->input : "",
-                                  .length = (args->input != NULL) ? args->size : 0ULL, .run_result = run_result,
-                                  .err_msg = args->err_msg);
+    const int started = !words.full && EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words.word_text,
+                                                  .folder = EMBED_NULL, .settings = EMBED_NULL, .count = 0u,
+                                                  .input = (args->input != EMBED_NULL) ? args->input : "",
+                                                  .length = (args->input != EMBED_NULL) ? args->size : 0ULL,
+                                                  .run_result = run_result, .err_msg = args->err_msg);
     if (words.full)
     {
         mmgr_line_put(args->err_msg, command_line_message("link-address.line-longer-than-impero"));
@@ -281,7 +282,7 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
         else
         {
             char machine[PATH_MAX_LEN];
-            VerbaLinea machine_line = {machine, sizeof(machine), 0ULL};
+            VerbaLinea machine_line = {machine, EMBED_SIZEOF(machine), 0ULL};
             EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = args->address, .out = &machine_line);
             (void)mmgr_line_finish(&machine_line);
             command_line_message_put(&(MessageCfg){.id = "link.machine-unreachable",

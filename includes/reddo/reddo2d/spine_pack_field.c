@@ -56,7 +56,7 @@ static void pack_float(SpinePack *pack, double value)
 {
     const float narrow = (float)value;
     unsigned int bits = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &narrow, .bytes = sizeof(bits));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &narrow, .bytes = EMBED_SIZEOF(bits));
     // the exponent of an infinity and of a NaN has each bit set
     spine_pack_refused(pack, (bits & 0x7f800000u) == 0x7f800000u, REDDO2D_RANGE);
     pack_bytes(pack, bits, 4u);
@@ -87,7 +87,7 @@ unsigned int spine_pack_list(const SpinePack *pack, const char *name)
 
 SpineRules spine_pack_rules(const SpinePack *pack, unsigned int record)
 {
-    SpineRules rules = {NULL, 0u};
+    SpineRules rules = {EMBED_NULL, 0u};
     if (record != REDDO2D_NONE)
     {
         const Reddo2dRuleRecord *const found = &pack->json.rules->records[record];
@@ -134,7 +134,7 @@ unsigned int spine_pack_found(const SpinePackName *table, unsigned int count, co
     return REDDO2D_NONE;
 }
 
-// the row or the list of the member `member` among `rows`, NULL for none
+// the row or the list of the member `member` among `rows`, EMBED_NULL for none
 static const Reddo2dRule *pack_row(SpineRules rows, const char *member)
 {
     for (unsigned int at = 0u; at < rows.count; at += 1u)
@@ -144,7 +144,7 @@ static const Reddo2dRule *pack_row(SpineRules rows, const char *member)
             return &rows.rows[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the node of the member `member` of the object `node`, 0 where it has none or a null
@@ -160,17 +160,17 @@ static unsigned int pack_given(const SpinePack *pack, const SpinePackItem *item,
 {
     unsigned int found = pack_member(pack, item->node, member);
     const Reddo2dRule *row = pack_row(item->rows, member);
-    if ((found == 0u) && (row != NULL) && (row->from[0] != '\0'))
+    if ((found == 0u) && (row != EMBED_NULL) && (row->from[0] != '\0'))
     {
         found = pack_member(pack, item->node, row->from);
         row = pack_row(item->rows, row->from);
     }
-    if ((found == 0u) && ((row == NULL) || (row->defaulted == 0u)) && (item->base != 0u))
+    if ((found == 0u) && ((row == EMBED_NULL) || (row->defaulted == 0u)) && (item->base != 0u))
     {
         found = pack_member(pack, item->base, member);
         row = pack_row(item->base_rows, member);
     }
-    *fallback = (row != NULL) ? row->fallback : 0.0;
+    *fallback = (row != EMBED_NULL) ? row->fallback : 0.0;
     return found;
 }
 
@@ -179,7 +179,7 @@ static double pack_number(SpinePack *pack, const SpinePackItem *item, const char
 {
     double value = 0.0;
     const unsigned int found = pack_given(pack, item, member, &value);
-    const unsigned int answer = spine_number(&pack->json, found, NULL, &value);
+    const unsigned int answer = spine_number(&pack->json, found, EMBED_NULL, &value);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
     return value;
 }
@@ -190,25 +190,25 @@ static embed_bool pack_truth(SpinePack *pack, const SpinePackItem *item, const c
     double fallback = 0.0;
     const unsigned int found = pack_given(pack, item, member, &fallback);
     embed_bool value = fallback != 0.0;
-    const unsigned int answer = spine_truth(&pack->json, found, NULL, &value);
+    const unsigned int answer = spine_truth(&pack->json, found, EMBED_NULL, &value);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
     return value;
 }
 
 // The color `member` of `item`, of `digits` hex digits. One that is not there is the default of `field`, else the
-// default of its row, else each bit set. `field` is NULL for a flag
+// default of its row, else each bit set. `field` is EMBED_NULL for a flag
 static unsigned int pack_color(SpinePack *pack, const SpinePackItem *item, const char *member, const Reddo2dRule *field,
                                unsigned int digits)
 {
     const unsigned int found = pack_member(pack, item->node, member);
     const Reddo2dRule *const row = pack_row(item->rows, member);
     double value = 4294967295.0;
-    value = ((row != NULL) && (row->defaulted != 0u)) ? row->fallback : value;
-    value = ((field != NULL) && (field->defaulted != 0u)) ? field->fallback : value;
+    value = ((row != EMBED_NULL) && (row->defaulted != 0u)) ? row->fallback : value;
+    value = ((field != EMBED_NULL) && (field->defaulted != 0u)) ? field->fallback : value;
     if (found != 0u)
     {
         char text[REDDO2D_CHAIN_BYTES];
-        unsigned int answer = spine_text(&pack->json, found, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
+        unsigned int answer = spine_text(&pack->json, found, EMBED_NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
         // the text is below REDDO2D_CHAIN_BYTES bytes
         const unsigned int length =
             (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_CHAIN_BYTES);
@@ -244,9 +244,9 @@ static unsigned int pack_code(SpinePack *pack, const SpinePackItem *item, const 
     char text[REDDO2D_CHAIN_BYTES];
     const unsigned int found = pack_member(pack, item->node, member);
     const Reddo2dRule *const row = pack_row(item->rows, member);
-    const unsigned int answer = spine_text(&pack->json, found, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
+    const unsigned int answer = spine_text(&pack->json, found, EMBED_NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
-    return pack_word_code(pack, fields, at, ((found == 0u) && (row != NULL)) ? row->fallback_word : text);
+    return pack_word_code(pack, fields, at, ((found == 0u) && (row != EMBED_NULL)) ? row->fallback_word : text);
 }
 
 // The text at the node `node` as its count plus 1 and its bytes. A node of 0 is the count `none` alone
@@ -258,7 +258,7 @@ static void pack_text(SpinePack *pack, unsigned int node, unsigned int none)
         return;
     }
     char text[REDDO2D_CHAIN_BYTES];
-    const unsigned int answer = spine_text(&pack->json, node, NULL, SPINE_TEXT, text, REDDO2D_CHAIN_BYTES);
+    const unsigned int answer = spine_text(&pack->json, node, EMBED_NULL, SPINE_TEXT, text, REDDO2D_CHAIN_BYTES);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
     // the text is below REDDO2D_CHAIN_BYTES bytes
     const unsigned int length =
@@ -315,7 +315,7 @@ static unsigned int pack_place(SpinePack *pack, SpinePackItem *item, const Reddo
                                const Reddo2dRule *row)
 {
     const CfgJsonToken *const token = &pack->json.tokens[node];
-    const char *const fallback = (row != NULL) ? row->fallback_word : "";
+    const char *const fallback = (row != EMBED_NULL) ? row->fallback_word : "";
     const char *const text = (node != 0u) ? (pack->json.text + token->start) : fallback;
     // a name of the JSON and a word of the ruleset are far inside an unsigned int
     const unsigned int length = (node != 0u) ? (unsigned int)(token->end - token->start)
@@ -331,7 +331,7 @@ static unsigned int pack_place(SpinePack *pack, SpinePackItem *item, const Reddo
     if (item->keyed)
     {
         item->base = pack->names[found].node;
-        item->base_rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, field->other, NULL));
+        item->base_rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, field->other, EMBED_NULL));
     }
     return pack->names[found].place;
 }
@@ -394,11 +394,11 @@ static embed_bool pack_follows(SpinePack *pack, const SpinePackItem *item, Spine
     const Reddo2dRule *const skinned = spine_rule_found(rows, "skin");
     embed_bool moves = EMBED_TRUE;
     const unsigned int answer =
-        spine_truth(&pack->json, spine_key_member(&pack->json, node, rows, "timelines"), NULL, &moves);
+        spine_truth(&pack->json, spine_key_member(&pack->json, node, rows, "timelines"), EMBED_NULL, &moves);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
     const embed_bool same_skin =
         (skin != 0u) ? pack_named_same(pack, skin, item->skin)
-                     : ((skinned != NULL) &&
+                     : ((skinned != EMBED_NULL) &&
                         (cfg_json_names(pack->json.text, &pack->json.tokens[item->skin], skinned->fallback_word) != 0));
     return moves && (slot != 0u) && (source != 0u) && pack_named_same(pack, slot, item->above) &&
            pack_named_same(pack, source, item->name) && same_skin;
@@ -409,8 +409,8 @@ static embed_bool pack_follows(SpinePack *pack, const SpinePackItem *item, Spine
 static void pack_followers(SpinePack *pack, const SpinePackItem *item, const Reddo2dRule *field)
 {
     const SpineRules rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, "attachment", "linkedmesh"));
-    const unsigned int attachment = spine_ruled(&pack->json, "attachment", NULL);
-    const unsigned int skins = spine_record_member(&pack->json, 0u, spine_ruled(&pack->json, "skin", NULL));
+    const unsigned int attachment = spine_ruled(&pack->json, "attachment", EMBED_NULL);
+    const unsigned int skins = spine_record_member(&pack->json, 0u, spine_ruled(&pack->json, "skin", EMBED_NULL));
     unsigned int found[REDDO2D_SLOTS];
     unsigned int count = 0u;
     unsigned int skin = skins + 1u;
@@ -454,15 +454,15 @@ static void pack_followers(SpinePack *pack, const SpinePackItem *item, const Red
 static void pack_maps(SpinePack *pack, SpineRules fields, unsigned int at, unsigned int node)
 {
     static const char *const s_numbers[] = {"offset", "max", "scale"};
-    const unsigned int record = spine_ruled(&pack->json, "map", NULL);
+    const unsigned int record = spine_ruled(&pack->json, "map", EMBED_NULL);
     SpinePackItem map;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &map, .val = 0u, .bytes = sizeof(map));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &map, .val = 0u, .bytes = EMBED_SIZEOF(map));
     map.rows = spine_record_rules(&pack->json, record);
     unsigned int key = node + 1u;
     for (unsigned int from = 0u; (pack->answer == REDDO2D_READ) && (from < spine_count(&pack->json, node)); from += 1u)
     {
         char name[REDDO2D_CHAIN_BYTES];
-        unsigned int answer = spine_text(&pack->json, key, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+        unsigned int answer = spine_text(&pack->json, key, EMBED_NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
         spine_pack_refused(pack, answer != REDDO2D_READ, answer);
         const unsigned int targets = spine_record_member(&pack->json, key + 1u, record);
         map.node = key + 1u;
@@ -472,7 +472,7 @@ static void pack_maps(SpinePack *pack, SpineRules fields, unsigned int at, unsig
         unsigned int target = targets + 1u;
         for (unsigned int to = 0u; (pack->answer == REDDO2D_READ) && (to < spine_count(&pack->json, targets)); to += 1u)
         {
-            answer = spine_text(&pack->json, target, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+            answer = spine_text(&pack->json, target, EMBED_NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
             spine_pack_refused(pack, answer != REDDO2D_READ, answer);
             map.node = target + 1u;
             spine_pack_byte(pack, pack_word_code(pack, fields, at, name));
@@ -494,7 +494,7 @@ static void pack_places(SpinePack *pack, SpinePackItem *item, const Reddo2dRule 
     spine_pack_varint(pack, count);
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_pack_varint(pack, pack_place(pack, item, field, element, NULL));
+        spine_pack_varint(pack, pack_place(pack, item, field, element, EMBED_NULL));
         element = pack->json.tokens[element].next;
     }
 }
@@ -503,7 +503,7 @@ static void pack_places(SpinePack *pack, SpinePackItem *item, const Reddo2dRule 
 static double pack_element(SpinePack *pack, unsigned int *element)
 {
     double value = 0.0;
-    const unsigned int answer = spine_number(&pack->json, *element, NULL, &value);
+    const unsigned int answer = spine_number(&pack->json, *element, EMBED_NULL, &value);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
     *element = pack->json.tokens[*element].next;
     return value;
@@ -532,7 +532,8 @@ static double pack_vertices_count(SpinePack *pack, const SpinePackItem *item)
 {
     const Reddo2dRule *const counted = spine_rule_found(item->rows, "count");
     const unsigned int uvs = spine_key_member(&pack->json, item->node, item->rows, "uvs");
-    return (counted != NULL) ? pack_number(pack, item, counted->member) : ((double)spine_count(&pack->json, uvs) / 2.0);
+    return (counted != EMBED_NULL) ? pack_number(pack, item, counted->member)
+                                   : ((double)spine_count(&pack->json, uvs) / 2.0);
 }
 
 // Whether the array `array` of the vertices of `item` has weights, as it is then not two numbers for each vertex
@@ -591,14 +592,14 @@ static void pack_list_checked(SpinePack *pack, const SpinePackItem *item, const 
         return;
     }
     const Reddo2dRule *const hull = spine_rule_found(item->rows, "hull");
-    const double edge = (hull != NULL) ? pack_number(pack, item, hull->member) : 0.0;
+    const double edge = (hull != EMBED_NULL) ? pack_number(pack, item, hull->member) : 0.0;
     const double held = (pack_vertices_count(pack, item) * field->vertices) + (edge * field->hull) + field->more;
     spine_pack_refused(pack, ((double)spine_count(&pack->json, array) * field->part) != held, REDDO2D_RANGE);
 }
 
 unsigned int spine_pack_curve(const SpinePack *pack, unsigned int node)
 {
-    const SpineRules rules = spine_record_rules(&pack->json, spine_ruled(&pack->json, "key", NULL));
+    const SpineRules rules = spine_record_rules(&pack->json, spine_ruled(&pack->json, "key", EMBED_NULL));
     const unsigned int curve = (node != 0u) ? spine_key_member(&pack->json, node, rules, "curve") : 0u;
     const unsigned int given =
         (pack->json.tokens[curve].type == CFG_JSON_ARRAY) ? SPINE_CURVE_BEZIER : SPINE_CURVE_STEPPED;
@@ -622,7 +623,7 @@ static void pack_curve(SpinePack *pack, const SpinePackItem *item, embed_bool ty
     {
         return;
     }
-    const SpineRules rules = spine_record_rules(&pack->json, spine_ruled(&pack->json, "key", NULL));
+    const SpineRules rules = spine_record_rules(&pack->json, spine_ruled(&pack->json, "key", EMBED_NULL));
     const unsigned int curve = spine_key_member(&pack->json, item->past, rules, "curve");
     spine_pack_refused(pack, spine_count(&pack->json, curve) != (SPINE_CURVE_NUMBERS * item->curves), REDDO2D_RANGE);
     pack_numbers(pack, curve, EMBED_TRUE);
@@ -639,8 +640,8 @@ static void pack_nested(SpinePack *pack, const Reddo2dRule *field, unsigned int 
         spine_pack_varint(pack, count);
     }
     SpinePackItem nested;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &nested, .val = 0u, .bytes = sizeof(nested));
-    nested.rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, field->other, NULL));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &nested, .val = 0u, .bytes = EMBED_SIZEOF(nested));
+    nested.rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, field->other, EMBED_NULL));
     nested.node = listed ? (node + 1u) : node;
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
@@ -655,12 +656,12 @@ static void pack_nested(SpinePack *pack, const Reddo2dRule *field, unsigned int 
 static void pack_typed(SpinePack *pack, const SpinePackItem *item, unsigned int node)
 {
     char word[REDDO2D_CHAIN_BYTES];
-    const unsigned int answer = spine_text(&pack->json, node, NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
+    const unsigned int answer = spine_text(&pack->json, node, EMBED_NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
     spine_pack_refused(pack, answer != REDDO2D_READ, answer);
     const SpineRules fields = spine_pack_rules(pack, spine_pack_record(pack, word, word));
     spine_pack_refused(pack, fields.count == 0u, REDDO2D_UNKNOWN);
     SpinePackItem typed = *item;
-    typed.rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, word, NULL));
+    typed.rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, word, EMBED_NULL));
     spine_pack_fields(pack, fields, &typed);
 }
 
@@ -683,10 +684,10 @@ static unsigned int pack_flag(SpinePack *pack, const SpinePackItem *item, SpineR
         set = pack_number(pack, item, flag->member) != 0.0;
         break;
     case REDDO2D_TEST_OTHER: {
-        const embed_bool colored = (row != NULL) && (row->kind == REDDO2D_RULE_COLOR);
-        const double value =
-            colored ? (double)pack_color(pack, item, flag->member, NULL, 8u) : pack_number(pack, item, flag->member);
-        set = value != ((row != NULL) ? row->fallback : 0.0);
+        const embed_bool colored = (row != EMBED_NULL) && (row->kind == REDDO2D_RULE_COLOR);
+        const double value = colored ? (double)pack_color(pack, item, flag->member, EMBED_NULL, 8u)
+                                     : pack_number(pack, item, flag->member);
+        set = value != ((row != EMBED_NULL) ? row->fallback : 0.0);
         break;
     }
     case REDDO2D_TEST_WEIGHTED:

@@ -101,7 +101,7 @@ static void peaks_cells_given(PeaksCells *cells)
     platform_device_given(cells->found, platform_place_g_program_owner);
     platform_device_given(cells->ranks, platform_place_g_program_owner);
     platform_device_given(cells->flags, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = sizeof(*cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = EMBED_SIZEOF(*cells), .val = 0);
 }
 
 extern "C" unsigned long long peaks_most(unsigned int depth, unsigned int height, unsigned int width)
@@ -116,32 +116,32 @@ extern "C" unsigned long long peaks_bytes(unsigned int depth, unsigned int heigh
     const unsigned long long voxels = (unsigned long long)depth * height * width;
     const unsigned long long most = peaks_most(depth, height, width);
     // the scan of the flags gives its cells back before the call takes the cells of the points
-    const unsigned long long scanned = platform_device_scanned_bytes(voxels, sizeof(unsigned int));
-    const unsigned long long points =
-        platform_cell_bytes(most * sizeof(unsigned int)) + platform_cell_bytes(most * limbs * sizeof(unsigned int));
-    return (2ULL * platform_cell_bytes(voxels * sizeof(unsigned int))) + ((scanned > points) ? scanned : points);
+    const unsigned long long scanned = platform_device_scanned_bytes(voxels, EMBED_SIZEOF(unsigned int));
+    const unsigned long long points = platform_cell_bytes(most * EMBED_SIZEOF(unsigned int)) +
+                                      platform_cell_bytes(most * limbs * EMBED_SIZEOF(unsigned int));
+    return (2ULL * platform_cell_bytes(voxels * EMBED_SIZEOF(unsigned int))) + ((scanned > points) ? scanned : points);
 }
 
 extern "C" long peaks_find(const PeaksRequest *request)
 {
-    if ((request == NULL) || (request->device_residual == NULL) || (request->depth == 0u) || (request->height == 0u) ||
-        (request->width == 0u) || (request->limbs == 0u))
+    if ((request == EMBED_NULL) || (request->device_residual == EMBED_NULL) || (request->depth == 0u) ||
+        (request->height == 0u) || (request->width == 0u) || (request->limbs == 0u))
     {
         return PEAKS_ERROR;
     }
     const unsigned long long voxels = (unsigned long long)request->depth * request->height * request->width;
-    if ((voxels > 0x7FFFFFFFULL) ||
-        (((unsigned long long)request->capacity != 0ULL) && ((request->voxels == NULL) || (request->levels == NULL))))
+    if ((voxels > 0x7FFFFFFFULL) || (((unsigned long long)request->capacity != 0ULL) &&
+                                     ((request->voxels == EMBED_NULL) || (request->levels == EMBED_NULL))))
     {
         return PEAKS_ERROR;
     }
     // The cells of the call last until it returns, and it gives them back there: the temporary tier of the device
     PeaksCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
-    int ok = platform_device_room_taken((embed_word)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                        (void **)&cells.flags) &&
-             platform_device_room_taken((embed_word)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                        (void **)&cells.ranks);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
+    int ok = platform_device_room_taken((embed_word)voxels * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                        1, (void **)&cells.flags) &&
+             platform_device_room_taken((embed_word)voxels * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                        1, (void **)&cells.ranks);
     // the voxel count is below 2^31, checked above. It narrows to unsigned int and to int exactly
     const unsigned int count = (unsigned int)voxels;
     const unsigned int blocks = (count + PEAKS_THREADS - 1u) / PEAKS_THREADS;
@@ -153,8 +153,8 @@ extern "C" long peaks_find(const PeaksRequest *request)
     ok = ok && platform_device_waited() && platform_device_scanned(cells.flags, cells.ranks, count, 0);
     unsigned int last_rank = 0u;
     unsigned int last_flag = 0u;
-    ok = ok && (platform_device_crossed_out(&last_rank, &cells.ranks[count - 1u], sizeof(unsigned int))) &&
-         (platform_device_crossed_out(&last_flag, &cells.flags[count - 1u], sizeof(unsigned int)));
+    ok = ok && (platform_device_crossed_out(&last_rank, &cells.ranks[count - 1u], EMBED_SIZEOF(unsigned int))) &&
+         (platform_device_crossed_out(&last_flag, &cells.flags[count - 1u], EMBED_SIZEOF(unsigned int)));
     const unsigned int found = last_rank + last_flag;
     if ((ok == 0) || (found > request->capacity))
     {
@@ -163,17 +163,18 @@ extern "C" long peaks_find(const PeaksRequest *request)
     }
     // the device counts the points before the call takes their cells, at that count
     const embed_word level_words = (embed_word)found * request->limbs;
-    ok = (found == 0u) || (platform_device_room_taken((embed_word)found * sizeof(unsigned int),
+    ok = (found == 0u) || (platform_device_room_taken((embed_word)found * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&cells.found) &&
-                           platform_device_room_taken(level_words * sizeof(unsigned int),
+                           platform_device_room_taken(level_words * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&cells.levels));
     if (ok && (found != 0u))
     {
         PLATFORM_DEVICE_LAUNCH(peaks_place_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, cells.flags,
                                cells.ranks, count, request->limbs, cells.found, cells.levels);
         ok = (platform_device_waited()) &&
-             (platform_device_crossed_out(request->voxels, cells.found, (embed_word)found * sizeof(unsigned int))) &&
-             (platform_device_crossed_out(request->levels, cells.levels, level_words * sizeof(unsigned int)));
+             (platform_device_crossed_out(request->voxels, cells.found,
+                                          (embed_word)found * EMBED_SIZEOF(unsigned int))) &&
+             (platform_device_crossed_out(request->levels, cells.levels, level_words * EMBED_SIZEOF(unsigned int)));
     }
     peaks_cells_given(&cells);
     return (ok != 0) ? (long)found : PEAKS_ERROR;

@@ -20,7 +20,7 @@ void tearDown(void)
 void test_a_path_is_scrubbed_whatever_its_case(void)
 {
     char scrubbed[256];
-    VerbaLinea line = {scrubbed, sizeof(scrubbed), 0ULL};
+    VerbaLinea line = {scrubbed, EMBED_SIZEOF(scrubbed), 0ULL};
     EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "at D:\\Git\\Tree\\x.rs", .root = "d:\\git\\tree",
                .out = &line);
     (void)mmgr_line_finish(&line);
@@ -32,7 +32,7 @@ void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void)
     for (unsigned int at = 0u; at < 21u; at += 1u)
     {
         char error[64];
-        VerbaLinea error_line = {error, sizeof(error), 0ULL};
+        VerbaLinea error_line = {error, EMBED_SIZEOF(error), 0ULL};
         mmgr_line_put(&error_line, "error ");
         mmgr_line_decimal(&error_line, at, 2u);
         mmgr_line_put(&error_line, " in D:\\Git\\Tree\\x.rs");
@@ -40,7 +40,7 @@ void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void)
         EMBED_CALL(machine_report_text.save, ReportTextCfg, .text = error, .root = "d:\\git\\tree");
     }
     char recent[4096];
-    VerbaLinea line = {recent, sizeof(recent), 0ULL};
+    VerbaLinea line = {recent, EMBED_SIZEOF(recent), 0ULL};
     EMBED_CALL(report_root_out.recent, ReportRootOutCfg, .out = &line);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_NULL(cellul.find(
@@ -75,7 +75,7 @@ void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_store
 {
     char home[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("report_home", home);
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));

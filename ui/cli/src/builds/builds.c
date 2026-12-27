@@ -24,7 +24,7 @@ unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
     char lower[NAME_MAX_LEN];
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
-    if (length >= sizeof(lower))
+    if (length >= EMBED_SIZEOF(lower))
     {
         return 0u;
     }
@@ -96,19 +96,19 @@ static void cli_build_check_with(const CliBuildsPathCfg *args, CliBuildCheckCell
     }
     EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &cell->found, .out = args->out);
     g_platform_guard->buf_release(cell->found.finding, g_build_owner);
-    cell->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
+    cell->found = (CliBuildFindings){EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, 0};
     g_platform_guard->buf_release(starts, g_build_owner);
 }
 
 void cli_build_check(const CliBuildsPathCfg *args)
 {
-    CliBuildCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_build_owner);
-    if (cell == NULL)
+    CliBuildCheckCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_build_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_build_check_with(args, cell);
     g_platform_guard->buf_release(cell, g_build_owner);
 }
@@ -190,7 +190,7 @@ EMBED_INLINE void builds_wrapper_whole(const BuildsCtx *args)
     for (unsigned int at = 0u; at < system_facts()->program_end_count; at += 1u)
     {
         char named[PATH_MAX_LEN];
-        VerbaLinea line = {named, sizeof(named), 0ULL};
+        VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
         mmgr_line_put(&line, joined);
         mmgr_line_put(&line, system_facts()->program_ends[at]);
         if ((mmgr_line_finish(&line) != 0ULL) &&
@@ -209,7 +209,7 @@ int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
                                          "settings.gradle.kts"};
     char positions[9][PATH_MAX_LEN];
     unsigned int count = 0u;
-    if (args->path != NULL)
+    if (args->path != EMBED_NULL)
     {
         EMBED_CALL(builds_copy, BuildsCtx, .from = args->path, .out = positions[count]);
         count += 1u;
@@ -287,32 +287,32 @@ static void builds_snapshots_job(void *context)
     (void)context;
     char folder[PATH_MAX_LEN];
     char program[PATH_MAX_LEN];
-    const char *flags[2] = {NULL, NULL};
+    const char *flags[2] = {EMBED_NULL, EMBED_NULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int good = 0;
-    if (cli_build_snapshots_words(&(CliBuildsPathRootCfg){.path = NULL,
+    if (cli_build_snapshots_words(&(CliBuildsPathRootCfg){.path = EMBED_NULL,
                                                           .root = s_snapshots.root,
                                                           .folder_out = folder,
                                                           .program_out = program,
                                                           .flags_out = flags,
                                                           .err_msg = &err_msg}))
     {
-        const char *const words[4] = {program, flags[0], flags[1], NULL};
+        const char *const words[4] = {program, flags[0], flags[1], EMBED_NULL};
         RunResult *const run_result = run_result_alloc();
         const int ran =
-            (run_result != NULL) &&
-            EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = folder, .settings = NULL,
-                       .count = 0u, .input = "", .length = 0ULL, .run_result = run_result, .err_msg = &err_msg);
+            (run_result != EMBED_NULL) && EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words,
+                                                     .folder = folder, .settings = EMBED_NULL, .count = 0u, .input = "",
+                                                     .length = 0ULL, .run_result = run_result, .err_msg = &err_msg);
         good = ran && (run_result->code == 0LL);
-        if (run_result == NULL)
+        if (run_result == EMBED_NULL)
         {
             mmgr_line_put(&err_msg, command_line_message("builds.pool-no-room-output"));
         }
         else if (ran && !good)
         {
             char code[24];
-            VerbaLinea code_line = {code, sizeof(code), 0ULL};
+            VerbaLinea code_line = {code, EMBED_SIZEOF(code), 0ULL};
             mmgr_line_decimal_signed(&code_line, run_result->code);
             (void)mmgr_line_finish(&code_line);
             command_line_message_put(&(MessageCfg){.id = "builds.snapshots-update-exit-code",
@@ -321,7 +321,7 @@ static void builds_snapshots_job(void *context)
                                                    .values = (const char *const[]){code},
                                                    .count = 1u});
         }
-        if (run_result != NULL)
+        if (run_result != EMBED_NULL)
         {
             EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         }
@@ -335,7 +335,7 @@ static void builds_snapshots_job(void *context)
 int cli_build_snapshots_update(const CliBuildsPathRootCfg *args)
 {
     // the snapshots are a tree's, and a window with no tree passes none
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("root.no-folder-open"));
         return 0;
@@ -348,11 +348,11 @@ int cli_build_snapshots_update(const CliBuildsPathRootCfg *args)
     cli_build_snapshots_waited();
     EMBED_CALL(builds_copy, BuildsCtx, .from = args->root, .out = s_snapshots.root);
     EMBED_ATOMIC_STORE(&s_snapshots.running, 1u);
-    s_snapshots.thread = (Thread){builds_snapshots_job, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_snapshots.thread = (Thread){builds_snapshots_job, EMBED_NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     s_snapshots.started = 1;
     if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_snapshots.thread))
     {
-        builds_snapshots_job(NULL);
+        builds_snapshots_job(EMBED_NULL);
     }
     return 1;
 }

@@ -40,10 +40,10 @@ const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node)
         count->skins, count->animations, count->attachments, count->attachments, count->attachments};
     if ((node == REDDO2D_NONE) || (kind > REDDO2D_NODE_PATH) || (at >= counts[kind]))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     embed_word front = 0u;
-    const Reddo2dAttachment *one = NULL;
+    const Reddo2dAttachment *one = EMBED_NULL;
     switch (kind)
     {
     case REDDO2D_SKELETON_BONE:
@@ -261,7 +261,7 @@ static unsigned int offers_duplicated(const Reddo2dEditTreeCfg *args)
 
 const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args)
 {
-    return (args->nodes != 0u) ? tree_names_own(args->skeleton_read, args->nodes_read[0]) : NULL;
+    return (args->nodes != 0u) ? tree_names_own(args->skeleton_read, args->nodes_read[0]) : EMBED_NULL;
 }
 
 unsigned int reddo2d_edit_tree_offered(const Reddo2dEditTreeCfg *args)
@@ -271,7 +271,7 @@ unsigned int reddo2d_edit_tree_offered(const Reddo2dEditTreeCfg *args)
     {
         const unsigned int place = args->nodes_read[node];
         // a node that is not in its table has no name and no option
-        if (tree_names_own(args->skeleton_read, place) == NULL)
+        if (tree_names_own(args->skeleton_read, place) == EMBED_NULL)
         {
             return 0u;
         }

@@ -16,7 +16,7 @@ void cli_validate_finding_append(const CliValidateLengthCtx *args)
     const char *message = args->message_text;
     const char *lifted = args->lifted;
     const unsigned long long lifted_size =
-        (lifted != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = lifted, .cap = POOL_BYTES}) + 1ULL : 0ULL;
+        (lifted != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = lifted, .cap = POOL_BYTES}) + 1ULL : 0ULL;
     if ((args->work->finding_count == CLI_VALIDATE_FINDINGS) ||
         (args->work->finding_used + args->length + 1ULL + lifted_size > CLI_VALIDATE_FINDING_TEXT))
     {
@@ -29,7 +29,7 @@ void cli_validate_finding_append(const CliValidateLengthCtx *args)
     args->work->finding_text[put->message + args->length] = '\0';
     args->work->finding_used += args->length + 1ULL;
     put->lifted = CLI_VALIDATE_NONE;
-    if (lifted != NULL)
+    if (lifted != EMBED_NULL)
     {
         put->lifted = args->work->finding_used;
         memor.cpy(&(MemoriaCfg){.dst = args->work->finding_text + put->lifted, .src = lifted, .bytes = lifted_size});
@@ -95,7 +95,7 @@ static void report_barriers(CliValidateWorkState *work)
                         .src = tool->barriers[again_barrier].name, .other = stopping->name, .cap = POOL_BYTES}));
         }
         char lifted[1024];
-        VerbaLinea lifted_line = {lifted, sizeof(lifted), 0ULL};
+        VerbaLinea lifted_line = {lifted, EMBED_SIZEOF(lifted), 0ULL};
         if (work->stuck[key])
         {
             command_line_message_put(
@@ -113,7 +113,7 @@ static void report_barriers(CliValidateWorkState *work)
         {
             work->lifted[key] = 1;
             char setting[VALIDATE_REPORT_SETTING];
-            VerbaLinea setting_line = {setting, sizeof(setting), 0ULL};
+            VerbaLinea setting_line = {setting, EMBED_SIZEOF(setting), 0ULL};
             EMBED_CALL(report_setting, ValidateReportCtx, .work = work, .out = &setting_line, .key = key);
             (void)mmgr_line_finish(&setting_line);
             command_line_message_put(&(MessageCfg){.id = "validate-report.passes-at",
@@ -129,7 +129,7 @@ static void report_barriers(CliValidateWorkState *work)
         unsigned long long first_line = bounds.stop;
         first_line -= bounds.stop - bounds.cut;
         char msg_buf[8192];
-        VerbaLinea msg = {msg_buf, sizeof(msg_buf), 0ULL};
+        VerbaLinea msg = {msg_buf, EMBED_SIZEOF(msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "validate-report.stopped-check-here",
                                                .out = &msg,
                                                .names = (const char *const[]){"name", "about"},
@@ -201,8 +201,9 @@ static void report_sort(const ValidateReportCtx *args)
         right += take_right ? 1u : 0u;
         left += take_right ? 0u : 1u;
     }
-    memor.cpy(&(MemoriaCfg){
-        .dst = found + args->from, .src = sorting + args->from, .bytes = (args->to - args->from) * sizeof(found[0])});
+    memor.cpy(&(MemoriaCfg){.dst = found + args->from,
+                            .src = sorting + args->from,
+                            .bytes = (args->to - args->from) * EMBED_SIZEOF(found[0])});
 }
 
 // a count in its sentence, from the catalog ID `one` where it is 1 and `many` otherwise. A "; " goes before it where
@@ -282,12 +283,15 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
             lifted += 1u;
         }
     }
-    (void)memor.sort(&(MemoriaCfg){
-        .dst = raised, .scratch = room, .count = lifted, .bytes = sizeof(raised[0]), .order = report_raised_order});
+    (void)memor.sort(&(MemoriaCfg){.dst = raised,
+                                   .scratch = room,
+                                   .count = lifted,
+                                   .bytes = EMBED_SIZEOF(raised[0]),
+                                   .order = report_raised_order});
     if (lifted > 0u)
     {
         char settings[VALIDATE_REPORT_SETTING * CLI_VALIDATE_BARRIERS];
-        VerbaLinea settings_line = {settings, sizeof(settings), 0ULL};
+        VerbaLinea settings_line = {settings, EMBED_SIZEOF(settings), 0ULL};
         for (unsigned int at = 0u; at < lifted; at += 1u)
         {
             if (args->work->has_grown[raised[at].key])
@@ -319,7 +323,7 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
     {
         // the trusted axioms as one list, then the sentence that names them and the theorems
         char axioms[ERR_MSG_MAX_LEN];
-        VerbaLinea axioms_line = {axioms, sizeof(axioms), 0ULL};
+        VerbaLinea axioms_line = {axioms, EMBED_SIZEOF(axioms), 0ULL};
         for (unsigned int index = 0u;
              EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                         .array = tool->trusted, .index = index) != JSON_NONE;
@@ -329,7 +333,7 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                               .array = tool->trusted, .index = index),
-                           .length_pointer = NULL);
+                           .length_pointer = EMBED_NULL);
             mmgr_line_put(&axioms_line, (index > 0u) ? ", " : "");
             mmgr_line_put(&axioms_line, axiom);
         }
@@ -401,12 +405,12 @@ typedef struct
 static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValidateReportCell *cell)
 {
     char untrusted_text[1u << 16u];
-    VerbaLinea untrusted = {untrusted_text, sizeof(untrusted_text), 0ULL};
+    VerbaLinea untrusted = {untrusted_text, EMBED_SIZEOF(untrusted_text), 0ULL};
     report_barriers(args->work);
     // the axiom answers in a cell of the call, one at most for each of the last check's messages
     const unsigned long long counted = (args->work->last.count != 0u) ? args->work->last.count : 1u;
-    CliAxioms *const axioms = g_platform_guard->temporary_buf_alloc(counted * sizeof(CliAxioms), g_plugins_owner);
-    if (axioms == NULL)
+    CliAxioms *const axioms = g_platform_guard->temporary_buf_alloc(counted * EMBED_SIZEOF(CliAxioms), g_plugins_owner);
+    if (axioms == EMBED_NULL)
     {
         return;
     }
@@ -423,10 +427,10 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
     // the findings as the sort merges them, in a cell of this call sized to their count
     CliFinding *const sorting =
         (args->work->finding_count != 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)args->work->finding_count * sizeof(CliFinding),
-                                                    g_plugins_owner)
-            : NULL;
-    if (sorting != NULL)
+            ? g_platform_guard->temporary_buf_alloc(
+                  (unsigned long long)args->work->finding_count * EMBED_SIZEOF(CliFinding), g_plugins_owner)
+            : EMBED_NULL;
+    if (sorting != EMBED_NULL)
     {
         EMBED_CALL(report_sort, ValidateReportCtx, .work = args->work, .from = 0u, .to = args->work->finding_count,
                    .sorting = sorting);
@@ -452,7 +456,7 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
                     : 0ULL;
     }
     const int passed = !args->work->late && (math == 0ULL) && (blocked == 0ULL) && (gaps == 0ULL);
-    VerbaLinea verdict = {cell->verdict, sizeof(cell->verdict), 0ULL};
+    VerbaLinea verdict = {cell->verdict, EMBED_SIZEOF(cell->verdict), 0ULL};
     EMBED_CALL(report_verdict, ValidateReportCtx, .work = args->work, .out = &verdict, .passed = passed, .math = math,
                .blocked = blocked, .untrusted = &untrusted);
     const char *const name = args->work->tool.name;
@@ -463,7 +467,7 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->report, .text = args->path,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}));
     mmgr_line_put(args->report, ",\"project\":");
-    if (args->project == NULL)
+    if (args->project == EMBED_NULL)
     {
         mmgr_line_put(args->report, "null");
     }
@@ -489,13 +493,13 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
 
 void cli_validate_report(const CliValidateProjectCtx *args)
 {
-    CliValidateReportCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_plugins_owner);
-    if (cell == NULL)
+    CliValidateReportCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_plugins_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_validate_report_with(args, cell);
     g_platform_guard->buf_release(cell, g_plugins_owner);
 }

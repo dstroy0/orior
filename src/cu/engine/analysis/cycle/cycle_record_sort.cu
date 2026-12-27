@@ -290,12 +290,13 @@ static int cycle_sort_radix(const CycleRecordSortRequest *request, EngineError *
     const unsigned long long fill_needed = (count + CYCLE_BLOCK - 1ULL) / CYCLE_BLOCK;
     const unsigned int fill_blocks =
         (unsigned int)((fill_needed < CYCLE_RECORD_BLOCKS_MAX) ? fill_needed : CYCLE_RECORD_BLOCKS_MAX);
-    void *spare_cell = NULL;
-    void *counts_cell = NULL;
+    void *spare_cell = EMBED_NULL;
+    void *counts_cell = EMBED_NULL;
     // the spare order and the counts, temporary cells of the pool of the device that go back before the sort returns
-    int ok = CYCLE_CHECK(tessera_job_cell_taken(count * sizeof(unsigned int), CYCLE_SORT_PLACE, &spare_cell) &&
-                             tessera_job_cell_taken(entries * sizeof(unsigned int), CYCLE_SORT_PLACE, &counts_cell),
-                         request, error, ENGINE_ERROR_RESOURCE);
+    int ok =
+        CYCLE_CHECK(tessera_job_cell_taken(count * EMBED_SIZEOF(unsigned int), CYCLE_SORT_PLACE, &spare_cell) &&
+                        tessera_job_cell_taken(entries * EMBED_SIZEOF(unsigned int), CYCLE_SORT_PLACE, &counts_cell),
+                    request, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read the cells as the lanes and the counts that they hold
     unsigned int *const spare = (unsigned int *)spare_cell;
     unsigned int *const counts = (unsigned int *)counts_cell;
@@ -351,7 +352,7 @@ static unsigned long long cycle_sort_width(const CycleRecordSortRequest *request
 static unsigned long long cycle_sort_shared_bytes(const CycleRecordSortRequest *request)
 {
     const unsigned long long limbs = (request->bits + 31ULL) / 32ULL;
-    return cycle_sort_width(request) * (limbs + 1ULL) * sizeof(unsigned int);
+    return cycle_sort_width(request) * (limbs + 1ULL) * EMBED_SIZEOF(unsigned int);
 }
 
 extern "C" unsigned long long cycle_record_sort_bytes(const CycleRecordSortRequest *request)
@@ -364,13 +365,13 @@ extern "C" unsigned long long cycle_record_sort_bytes(const CycleRecordSortReque
     // the spare order, and the counts of each digit in each run of the radix
     const unsigned long long threads =
         (request->count < CYCLE_SORT_THREADS_MAX) ? request->count : CYCLE_SORT_THREADS_MAX;
-    return platform_cell_bytes(request->count * sizeof(unsigned int)) +
-           platform_cell_bytes(CYCLE_SORT_DIGITS * threads * sizeof(unsigned int));
+    return platform_cell_bytes(request->count * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(CYCLE_SORT_DIGITS * threads * EMBED_SIZEOF(unsigned int));
 }
 
 extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }

@@ -117,8 +117,8 @@ typedef struct
     (((unsigned long long)VIEW_EVENTS * VIEW_EVENT_SEGMENT) + VIEW_EVENT_BYTES +                                       \
      ((unsigned long long)VIEW_ORDERS * VIEW_ORDER_SEGMENT) +                                                          \
      ((unsigned long long)VIEW_SURFACES * ((unsigned long long)VIEW_HITS_SLOTS + 1ULL) *                               \
-      (sizeof(ViewHits) + ((unsigned long long)(clients_) * sizeof(Rect)))) +                                          \
-     ((unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS * sizeof(EmbedTicketRingSlot)))
+      (EMBED_SIZEOF(ViewHits) + ((unsigned long long)(clients_) * EMBED_SIZEOF(Rect)))) +                              \
+     ((unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS * EMBED_SIZEOF(EmbedTicketRingSlot)))
 
 // What wakes the system's thread, from any thread
 typedef void (*ViewWoken)(void *context);

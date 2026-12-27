@@ -43,8 +43,8 @@ struct DebugDebugPaneCtx
 
 #define BAR_SESSION 4u
 
-// A step: its command as the catalog lists it, and what it needs to act. Also the request it sends, NULL for Restart
-// and Stop. The step's label and keys are its catalog row's
+// A step: its command as the catalog lists it, and what it needs to act. Also the request it sends, EMBED_NULL for
+// Restart and Stop. The step's label and keys are its catalog row's
 typedef struct
 {
     const char *command;
@@ -60,8 +60,8 @@ static const BarStep s_steps[DEBUG_STEPS] = {
     {"step-out", BAR_PAUSED, "stepOut"},
     {"step-back", BAR_BACK, "stepBack"},
     {"reverse-continue", BAR_BACK, "reverseContinue"},
-    {"restart-debug", BAR_LAST, NULL},
-    {"stop-debug", BAR_SESSION, NULL},
+    {"restart-debug", BAR_LAST, EMBED_NULL},
+    {"stop-debug", BAR_SESSION, EMBED_NULL},
 };
 
 // `length` bytes of `text` put at the end of the store's text cell with an end after them. The code takes the cell anew

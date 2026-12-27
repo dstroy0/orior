@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pdf_filters.c: the streams of a PDF file decoded, as section 7.4 of ISO 32000 gives the filters. Each filter reads the
-// bytes that the one before it gives. A stream with damage gives the bytes before the damage. The filter of an image
-// ends the walk, and pdf_images.c decodes its bytes
+// pdf_filters.c: the streams of a PDF file decoded, as section 7.4 of ISO 32000 gives the filters. Each filter reads
+// the bytes that the one before it gives. A stream with damage gives the bytes before the damage. The filter of an
+// image ends the walk, and pdf_images.c decodes its bytes
 #include "pdf_internal.h"
 
 #include "../../codecs/inflate/inflate.h"
@@ -22,12 +22,12 @@ static const unsigned char *filter_flate(PdfDocument *document, const unsigned c
     for (unsigned long long room = (size * 6ULL) + 1024ULL; room <= FILTER_MOST; room *= 2ULL)
     {
         unsigned char *const out = pdf_taken(document, room);
-        if (out == NULL)
+        if (out == EMBED_NULL)
         {
-            return NULL;
+            return EMBED_NULL;
         }
-        const long long count = inflate_zlib_part(
-            &(EngineBytesRequest){.in = bytes, .in_bytes = size, .out = out, .out_capacity = room});
+        const long long count =
+            inflate_zlib_part(&(EngineBytesRequest){.in = bytes, .in_bytes = size, .out = out, .out_capacity = room});
         // a count is not negative
         if ((unsigned long long)count < room)
         {
@@ -36,11 +36,11 @@ static const unsigned char *filter_flate(PdfDocument *document, const unsigned c
         }
         pdf_let(document, cells);
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// The LZW data `bytes` decoded into `out` of `room` bytes, counted alone where `out` is NULL. `early` is 1 where a code
-// grows one code before it has to. The result is the count of the bytes
+// The LZW data `bytes` decoded into `out` of `room` bytes, counted alone where `out` is EMBED_NULL. `early` is 1 where
+// a code grows one code before it has to. The result is the count of the bytes
 static unsigned long long filter_lzw_run(const unsigned char *bytes, unsigned long long size, int early,
                                          unsigned char *out, unsigned long long room)
 {
@@ -89,9 +89,8 @@ static unsigned long long filter_lzw_run(const unsigned char *bytes, unsigned lo
             return count;
         }
         const unsigned long long start = count;
-        const unsigned long long length =
-            (code < 256u) ? 1ULL : (fresh ? before_length + 1ULL : s_length[code]);
-        if (out != NULL)
+        const unsigned long long length = (code < 256u) ? 1ULL : (fresh ? before_length + 1ULL : s_length[code]);
+        if (out != EMBED_NULL)
         {
             if (length > (room - count))
             {
@@ -123,9 +122,9 @@ static unsigned long long filter_lzw_run(const unsigned char *bytes, unsigned lo
 static const unsigned char *filter_lzw(PdfDocument *document, const unsigned char *bytes, unsigned long long size,
                                        int early, unsigned long long *out_size)
 {
-    const unsigned long long room = filter_lzw_run(bytes, size, early, NULL, 0ULL);
-    unsigned char *const out = (room <= FILTER_MOST) ? pdf_taken(document, room) : NULL;
-    if (out != NULL)
+    const unsigned long long room = filter_lzw_run(bytes, size, early, EMBED_NULL, 0ULL);
+    unsigned char *const out = (room <= FILTER_MOST) ? pdf_taken(document, room) : EMBED_NULL;
+    if (out != EMBED_NULL)
     {
         *out_size = filter_lzw_run(bytes, size, early, out, room);
     }
@@ -138,12 +137,12 @@ static const unsigned char *filter_hex(PdfDocument *document, const unsigned cha
 {
     const unsigned char *const mark = memor.chr(&(MemoriaCfg){.src = bytes, .val = '>', .bytes = size});
     // the mark is inside the data
-    const unsigned long long end = (mark != NULL) ? (unsigned long long)(mark - bytes) : size;
+    const unsigned long long end = (mark != EMBED_NULL) ? (unsigned long long)(mark - bytes) : size;
     unsigned char *const out = pdf_taken(document, (end / 2ULL) + 1ULL);
     unsigned long long count = 0ULL;
     unsigned int half = 0u;
     unsigned int digits = 0u;
-    for (unsigned long long at = 0ULL; (out != NULL) && (at < end); at += 1ULL)
+    for (unsigned long long at = 0ULL; (out != EMBED_NULL) && (at < end); at += 1ULL)
     {
         const unsigned int byte = bytes[at];
         const unsigned int lower = byte | 0x20u;
@@ -160,7 +159,7 @@ static const unsigned char *filter_hex(PdfDocument *document, const unsigned cha
             count += 1ULL;
         }
     }
-    if ((out != NULL) && ((digits % 2u) != 0u))
+    if ((out != EMBED_NULL) && ((digits % 2u) != 0u))
     {
         out[count] = (unsigned char)((half << 4u) & 0xffu);
         count += 1ULL;
@@ -178,7 +177,7 @@ static const unsigned char *filter_85(PdfDocument *document, const unsigned char
     unsigned long long count = 0ULL;
     unsigned long long group = 0ULL;
     unsigned int digits = 0u;
-    for (unsigned long long at = 0ULL; (out != NULL) && (at < size) && (bytes[at] != '~'); at += 1ULL)
+    for (unsigned long long at = 0ULL; (out != EMBED_NULL) && (at < size) && (bytes[at] != '~'); at += 1ULL)
     {
         const unsigned int byte = bytes[at];
         if ((byte == 'z') && (digits == 0u))
@@ -204,7 +203,7 @@ static const unsigned char *filter_85(PdfDocument *document, const unsigned char
             digits = 0u;
         }
     }
-    if ((out != NULL) && (digits > 1u))
+    if ((out != EMBED_NULL) && (digits > 1u))
     {
         // a last group of n digits gives n - 1 bytes, with the highest digit for each that is not there
         for (unsigned int one = digits; one < 5u; one += 1u)
@@ -221,7 +220,7 @@ static const unsigned char *filter_85(PdfDocument *document, const unsigned char
     return out;
 }
 
-// the runs of RunLength put into `out`, counted alone where it is NULL
+// the runs of RunLength put into `out`, counted alone where it is EMBED_NULL
 static unsigned long long filter_runs(const unsigned char *bytes, unsigned long long size, unsigned char *out)
 {
     unsigned long long count = 0ULL;
@@ -234,7 +233,7 @@ static unsigned long long filter_runs(const unsigned char *bytes, unsigned long 
         {
             const unsigned long long plain =
                 ((size - at) < (length + 1ULL)) ? (size - at) : (unsigned long long)length + 1ULL;
-            if (out != NULL)
+            if (out != EMBED_NULL)
             {
                 memor.cpy(&(MemoriaCfg){.dst = out + count, .src = bytes + at, .bytes = plain});
             }
@@ -243,7 +242,7 @@ static unsigned long long filter_runs(const unsigned char *bytes, unsigned long 
         }
         else if (at < size)
         {
-            if (out != NULL)
+            if (out != EMBED_NULL)
             {
                 memor.set(&(MemoriaCfg){.dst = out + count, .val = bytes[at], .bytes = 257u - length});
             }
@@ -271,8 +270,8 @@ static unsigned int filter_paeth(unsigned int left, unsigned int above, unsigned
     return (to_above <= to_corner) ? above : corner;
 }
 
-// The predictor that `options` names taken off the `size` bytes of `bytes`. The filters of PNG start each row with their
-// number. The filter of TIFF adds the sample before, at 8 bits a sample
+// The predictor that `options` names taken off the `size` bytes of `bytes`. The filters of PNG start each row with
+// their number. The filter of TIFF adds the sample before, at 8 bits a sample
 static const unsigned char *filter_predicted(PdfDocument *document, PdfValue options, const unsigned char *bytes,
                                              unsigned long long size, unsigned long long *out_size)
 {
@@ -288,7 +287,7 @@ static const unsigned char *filter_predicted(PdfDocument *document, PdfValue opt
     if ((colors < 1LL) || (colors > 32LL) || (depth < 1LL) || (depth > 16LL) || (columns < 1LL) ||
         (columns > (1LL << 26u)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the bounds keep each count inside 63 bits
     const unsigned long long stride = (unsigned long long)(((colors * depth * columns) + 7LL) / 8LL);
@@ -296,9 +295,9 @@ static const unsigned char *filter_predicted(PdfDocument *document, PdfValue opt
     const unsigned long long row_bytes = stride + ((predictor >= 10LL) ? 1ULL : 0ULL);
     const unsigned long long rows = (size + row_bytes - 1ULL) / row_bytes;
     unsigned char *const out = pdf_taken(document, rows * stride);
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = rows * stride});
     for (unsigned long long row = 0ULL; row < rows; row += 1ULL)
@@ -310,14 +309,14 @@ static const unsigned char *filter_predicted(PdfDocument *document, PdfValue opt
         left -= (predictor >= 10LL) ? 1ULL : 0ULL;
         left = (left < stride) ? left : stride;
         unsigned char *const to = out + (row * stride);
-        const unsigned char *const above = (row > 0ULL) ? to - stride : NULL;
+        const unsigned char *const above = (row > 0ULL) ? to - stride : EMBED_NULL;
         // the filter of TIFF at another depth passes the row as it is
         const int plain = (predictor < 10LL) && (depth != 8LL);
         for (unsigned long long at = 0ULL; at < left; at += 1ULL)
         {
             const unsigned int before = (at >= step) ? to[at - step] : 0u;
-            const unsigned int over = (above != NULL) ? above[at] : 0u;
-            const unsigned int corner = ((above != NULL) && (at >= step)) ? above[at - step] : 0u;
+            const unsigned int over = (above != EMBED_NULL) ? above[at] : 0u;
+            const unsigned int corner = ((above != EMBED_NULL) && (at >= step)) ? above[at - step] : 0u;
             unsigned int predicted = 0u;
             predicted = (filter == 1u) ? before : predicted;
             predicted = (filter == 2u) ? over : predicted;
@@ -337,7 +336,7 @@ static const unsigned char *filter_predicted(PdfDocument *document, PdfValue opt
 static PdfValue filter_key(PdfDocument *document, PdfValue dictionary, const char *key, const char *brief)
 {
     const PdfValue value = pdf_key(document, dictionary, key);
-    return (value.bytes != NULL) ? value : pdf_key(document, dictionary, brief);
+    return (value.bytes != EMBED_NULL) ? value : pdf_key(document, dictionary, brief);
 }
 
 unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsigned char *bytes,
@@ -346,7 +345,7 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
     const PdfValue filters = filter_key(document, dictionary, "Filter", "F");
     const PdfValue options = filter_key(document, dictionary, "DecodeParms", "DP");
     const int several = pdf_kind(filters) == PDF_TOKEN_ARRAY;
-    const unsigned int count = several ? pdf_count(filters) : ((filters.bytes != NULL) ? 1u : 0u);
+    const unsigned int count = several ? pdf_count(filters) : ((filters.bytes != EMBED_NULL) ? 1u : 0u);
     *out = bytes;
     *out_size = size;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -361,7 +360,7 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
             const int early = pdf_whole(pdf_key(document, option, "EarlyChange"), 1LL) != 0LL;
             *out = flate ? filter_flate(document, *out, *out_size, &made)
                          : filter_lzw(document, *out, *out_size, early, &made);
-            *out = (*out != NULL) ? filter_predicted(document, option, *out, made, &made) : NULL;
+            *out = (*out != EMBED_NULL) ? filter_predicted(document, option, *out, made, &made) : EMBED_NULL;
         }
         else if (pdf_named(filter, "ASCIIHexDecode") || pdf_named(filter, "AHx"))
         {
@@ -373,9 +372,9 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
         }
         else if (pdf_named(filter, "RunLengthDecode") || pdf_named(filter, "RL"))
         {
-            const unsigned long long room = filter_runs(*out, *out_size, NULL);
-            unsigned char *const run = (room <= FILTER_MOST) ? pdf_taken(document, room) : NULL;
-            made = (run != NULL) ? filter_runs(*out, *out_size, run) : 0ULL;
+            const unsigned long long room = filter_runs(*out, *out_size, EMBED_NULL);
+            unsigned char *const run = (room <= FILTER_MOST) ? pdf_taken(document, room) : EMBED_NULL;
+            made = (run != EMBED_NULL) ? filter_runs(*out, *out_size, run) : 0ULL;
             *out = run;
         }
         else if (pdf_named(filter, "CCITTFaxDecode") || pdf_named(filter, "CCF"))
@@ -390,7 +389,7 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
         {
             return (pdf_named(filter, "DCTDecode") || pdf_named(filter, "DCT")) ? PDF_STREAM_JPEG : PDF_STREAM_OTHER;
         }
-        if (*out == NULL)
+        if (*out == EMBED_NULL)
         {
             *out_size = 0ULL;
             return PDF_STREAM_NONE;
@@ -402,7 +401,7 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
 
 int pdf_stream_found(PdfDocument *document, PdfValue value, const unsigned char **out, unsigned long long *size)
 {
-    *out = NULL;
+    *out = EMBED_NULL;
     *size = 0ULL;
     // a stream stands in the file itself, after its dictionary
     if ((value.bytes != document->bytes) || (pdf_kind(value) != PDF_TOKEN_DICTIONARY))
@@ -436,19 +435,18 @@ int pdf_stream_found(PdfDocument *document, PdfValue value, const unsigned char 
 
 unsigned int pdf_stream(PdfDocument *document, PdfValue value, const unsigned char **out, unsigned long long *size)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long stored = 0ULL;
     if (!pdf_stream_found(document, value, &bytes, &stored))
     {
-        *out = NULL;
+        *out = EMBED_NULL;
         *size = 0ULL;
         return PDF_STREAM_NONE;
     }
     return pdf_decoded(document, value, bytes, stored, out, size);
 }
 
-int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned char **bytes,
-                      unsigned long long *size)
+int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned char **bytes, unsigned long long *size)
 {
     const PdfValue contents = pdf_key(document, page->dictionary, "Contents");
     if (pdf_kind(contents) != PDF_TOKEN_ARRAY)
@@ -460,7 +458,7 @@ int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned 
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int cells = document->cells;
-        const unsigned char *part = NULL;
+        const unsigned char *part = EMBED_NULL;
         unsigned long long part_size = 0ULL;
         (void)pdf_stream(document, pdf_item(document, contents, at), &part, &part_size);
         whole += part_size + 1ULL;
@@ -468,17 +466,17 @@ int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned 
     }
     unsigned char *const joined = pdf_taken(document, whole);
     unsigned long long put = 0ULL;
-    if (joined == NULL)
+    if (joined == EMBED_NULL)
     {
         return 0;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int cells = document->cells;
-        const unsigned char *part = NULL;
+        const unsigned char *part = EMBED_NULL;
         unsigned long long part_size = 0ULL;
         (void)pdf_stream(document, pdf_item(document, contents, at), &part, &part_size);
-        if ((part != NULL) && ((put + part_size + 1ULL) <= whole))
+        if ((part != EMBED_NULL) && ((put + part_size + 1ULL) <= whole))
         {
             memor.cpy(&(MemoriaCfg){.dst = joined + put, .src = part, .bytes = part_size});
             put += part_size;

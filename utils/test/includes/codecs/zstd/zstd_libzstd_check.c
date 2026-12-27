@@ -50,17 +50,17 @@ static unsigned char *check_file(const char *path, unsigned long long *bytes)
     *bytes = 0ULL;
     if (!platform_file_size(path, bytes))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // The bytes last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     unsigned char *const cell =
         (unsigned char *)platform_cell_taken(*bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned long long got = 0ULL;
-    if ((cell == NULL) || !platform_file_read_at(path, 0ULL, cell, *bytes, &got) || (got != *bytes))
+    if ((cell == EMBED_NULL) || !platform_file_read_at(path, 0ULL, cell, *bytes, &got) || (got != *bytes))
     {
         platform_cell_released(cell, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return cell;
 }
@@ -122,8 +122,8 @@ static void check_vectors(const unsigned char *const *inputs, const unsigned lon
     unsigned long long refusals = 0ULL;
     unsigned long long decoded_same = 0ULL;
     unsigned long long decoded_total = 0ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = matched, .bytes = sizeof(matched), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = total, .bytes = sizeof(total), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = matched, .bytes = EMBED_SIZEOF(matched), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = total, .bytes = EMBED_SIZEOF(total), .val = 0);
     unsigned long long frames_bytes = 0ULL;
     unsigned int whole = (unsigned int)platform_file_size(frames_path, &frames_bytes);
     unsigned long long at = 0ULL;
@@ -143,7 +143,8 @@ static void check_vectors(const unsigned char *const *inputs, const unsigned lon
             break;
         }
         const ZstdLibzstdRecipe recipe = {(int)(unsigned int)check_word(&head[4], 4u), head[8]};
-        const long long written = check_encode(inputs[index], input_bytes[index], out, capacity, NULL, 0ULL, recipe);
+        const long long written =
+            check_encode(inputs[index], input_bytes[index], out, capacity, EMBED_NULL, 0ULL, recipe);
         if (head[9] == 0u)
         {
             refused += (written == ENGINE_BYTES_ERROR) ? 1ULL : 0ULL;
@@ -180,10 +181,8 @@ static void check_vectors(const unsigned char *const *inputs, const unsigned lon
             mmgr_line_put(line, " bytes against ");
             mmgr_line_decimal(line, length, 1u);
             mmgr_line_put(line, ", first difference at ");
-            mmgr_line_decimal(line,
-                              check_parted(out, (written >= 0LL) ? (unsigned long long)written : 0ULL, expected,
-                                           length),
-                              1u);
+            mmgr_line_decimal(
+                line, check_parted(out, (written >= 0LL) ? (unsigned long long)written : 0ULL, expected, length), 1u);
             mmgr_line_ch(line, '\n');
             platform_line_out_ended();
         }
@@ -218,8 +217,7 @@ static void check_own_frames(const unsigned char *const *inputs, const unsigned 
                     ? 1ULL
                     : 0ULL;
     }
-    check_line("every input through zstd_encode reads back by zstd_decode: inputs", input_count,
-               same == input_count);
+    check_line("every input through zstd_encode reads back by zstd_decode: inputs", input_count, same == input_count);
 }
 
 // The frame to match, against the text at level 3: whole, with bytes after it, changed, cut, and past the room given
@@ -227,7 +225,7 @@ static void check_against(const unsigned char *text, unsigned long long text_byt
                           unsigned long long capacity, unsigned char *copy)
 {
     const ZstdLibzstdRecipe level_3 = {3, 0u};
-    const long long length = check_encode(text, text_bytes, out, capacity, NULL, 0ULL, level_3);
+    const long long length = check_encode(text, text_bytes, out, capacity, EMBED_NULL, 0ULL, level_3);
     if ((length < 16LL) || (((unsigned long long)length + 3ULL) > capacity))
     {
         check_line("the text writes a frame to match: bytes", (unsigned long long)length, 0);
@@ -239,29 +237,29 @@ static void check_against(const unsigned char *text, unsigned long long text_byt
     copy[bytes + 1ULL] = 0x5Au;
     copy[bytes + 2ULL] = 0x00u;
     check_line("a frame that matches, with no output, gives its bytes:", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, level_3) == length);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, level_3) == length);
     check_line("a frame that matches with bytes after it gives its own bytes:", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes + 3ULL, level_3) == length);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes + 3ULL, level_3) == length);
     check_line("a frame cut by a byte differs: bytes", bytes - 1ULL,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes - 1ULL, level_3) == ZSTD_LIBZSTD_DIFFERS);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes - 1ULL, level_3) == ZSTD_LIBZSTD_DIFFERS);
     const unsigned long long places[3] = {2ULL, bytes / 2ULL, bytes - 1ULL};
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
         copy[places[place]] ^= 0x01u;
         check_line("a frame with a changed byte differs, at", places[place],
-                   check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, level_3) == ZSTD_LIBZSTD_DIFFERS);
+                   check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, level_3) == ZSTD_LIBZSTD_DIFFERS);
         copy[places[place]] ^= 0x01u;
     }
     const ZstdLibzstdRecipe level_4 = {4, 0u};
     check_line("another level's frame differs from level 3's: bytes", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, level_4) == ZSTD_LIBZSTD_DIFFERS);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, level_4) == ZSTD_LIBZSTD_DIFFERS);
     const ZstdLibzstdRecipe summed = {3, 1u};
     check_line("the frame with a checksum differs from the one without: bytes", bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, copy, bytes, summed) == ZSTD_LIBZSTD_DIFFERS);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, copy, bytes, summed) == ZSTD_LIBZSTD_DIFFERS);
     check_line("a frame past its room is an error: room", bytes - 1ULL,
-               check_encode(text, text_bytes, out, bytes - 1ULL, NULL, 0ULL, level_3) == ENGINE_BYTES_ERROR);
+               check_encode(text, text_bytes, out, bytes - 1ULL, EMBED_NULL, 0ULL, level_3) == ENGINE_BYTES_ERROR);
     check_line("a frame that just fits its room gives its bytes: room", bytes,
-               check_encode(text, text_bytes, out, bytes, NULL, 0ULL, level_3) == length);
+               check_encode(text, text_bytes, out, bytes, EMBED_NULL, 0ULL, level_3) == length);
 }
 
 static void check_refusals(const unsigned char *text, unsigned long long text_bytes, unsigned char *out,
@@ -271,14 +269,14 @@ static void check_refusals(const unsigned char *text, unsigned long long text_by
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         check_line("settings out of range, or a search the writer lacks, are an error, case", at,
-                   check_encode(text, text_bytes, out, capacity, NULL, 0ULL, outside[at]) == ENGINE_BYTES_ERROR);
+                   check_encode(text, text_bytes, out, capacity, EMBED_NULL, 0ULL, outside[at]) == ENGINE_BYTES_ERROR);
     }
     const ZstdLibzstdRecipe level_3 = {3, 0u};
     check_line("no output and no frame to match is an error: bytes", text_bytes,
-               check_encode(text, text_bytes, NULL, 0ULL, NULL, 0ULL, level_3) == ENGINE_BYTES_ERROR);
+               check_encode(text, text_bytes, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL, level_3) == ENGINE_BYTES_ERROR);
     check_line("no input with bytes to read is an error: bytes", text_bytes,
-               check_encode(NULL, text_bytes, out, capacity, NULL, 0ULL, level_3) == ENGINE_BYTES_ERROR);
-    check_line("no request is an error: bytes", 0ULL, zstd_libzstd_encode(NULL) == ENGINE_BYTES_ERROR);
+               check_encode(EMBED_NULL, text_bytes, out, capacity, EMBED_NULL, 0ULL, level_3) == ENGINE_BYTES_ERROR);
+    check_line("no request is an error: bytes", 0ULL, zstd_libzstd_encode(EMBED_NULL) == ENGINE_BYTES_ERROR);
 }
 
 // Each decoded chunk coded again at level 3 with no checksum, against its frame, one pair at a time
@@ -293,9 +291,10 @@ static int check_pairs(int count, char **words)
         unsigned char *const decoded = check_file(words[at], &decoded_bytes);
         unsigned char *const frame = check_file(words[at + 1], &frame_bytes);
         const ZstdLibzstdRecipe level_3 = {3, 0u};
-        const long long written = ((decoded != NULL) && (frame != NULL))
-                                      ? check_encode(decoded, decoded_bytes, NULL, 0ULL, frame, frame_bytes, level_3)
-                                      : ENGINE_BYTES_ERROR;
+        const long long written =
+            ((decoded != EMBED_NULL) && (frame != EMBED_NULL))
+                ? check_encode(decoded, decoded_bytes, EMBED_NULL, 0ULL, frame, frame_bytes, level_3)
+                : ENGINE_BYTES_ERROR;
         const int matched = (written >= 0LL) && ((unsigned long long)written == frame_bytes);
         same += matched ? 1ULL : 0ULL;
         pairs += 1ULL;
@@ -336,7 +335,7 @@ int program_main(int count, char **words)
     for (unsigned int index = 0u; index < input_count; index += 1u)
     {
         inputs[index] = check_file(words[index + 2u], &input_bytes[index]);
-        read &= (inputs[index] != NULL) ? 1u : 0u;
+        read &= (inputs[index] != EMBED_NULL) ? 1u : 0u;
         largest = (input_bytes[index] > largest) ? input_bytes[index] : largest;
     }
     // a raw block costs 3 bytes in 131072, and the frame's header and checksum 22
@@ -345,8 +344,8 @@ int program_main(int count, char **words)
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const copy =
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    check_line("the inputs read: inputs", input_count, read && (out != NULL) && (copy != NULL));
-    if (read && (out != NULL) && (copy != NULL) && (input_count > CHECK_TEXT_INPUT))
+    check_line("the inputs read: inputs", input_count, read && (out != EMBED_NULL) && (copy != EMBED_NULL));
+    if (read && (out != EMBED_NULL) && (copy != EMBED_NULL) && (input_count > CHECK_TEXT_INPUT))
     {
         check_vectors(inputs, input_bytes, input_count, words[1], out, copy, capacity);
         check_own_frames(inputs, input_bytes, input_count, out, copy, capacity);

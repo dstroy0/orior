@@ -20,7 +20,7 @@ static char s_said[4096];
 
 static void said(const char *word)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -28,7 +28,7 @@ static void said(const char *word)
 
 static void said_id(const char *word, unsigned long long id)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     mmgr_line_decimal(&line, id, 1u);
@@ -47,7 +47,7 @@ static CliDebugSession *take_given(const CliDebugErrMsgIdCtx *args)
     if ((args->id == 0ULL) || (args->id > 3ULL) || (args->id == s_take_refused))
     {
         mmgr_line_put(args->err_msg, "no session");
-        return NULL;
+        return EMBED_NULL;
     }
     return &s_sessions[args->id];
 }
@@ -55,7 +55,7 @@ static CliDebugSession *take_given(const CliDebugErrMsgIdCtx *args)
 static CliDebugSession *native_get_given(const CliDebugErrMsgIdCtx *args)
 {
     const unsigned long long native = (args->id <= 3ULL) ? s_native_of[args->id] : 0ULL;
-    return (native != 0ULL) ? &s_sessions[native] : NULL;
+    return (native != 0ULL) ? &s_sessions[native] : EMBED_NULL;
 }
 
 static void let_go_given(const CliDebugSessionErrMsgCtx *args)
@@ -91,18 +91,18 @@ static int lldb_command_given(const CliDebugSessionErrMsgCtx *args)
     return 1;
 }
 
-// the request of a session: its arguments, and the body it answers, NULL for none
+// the request of a session: its arguments, and the body it answers, EMBED_NULL for none
 static char s_arguments[1024];
 static const char *s_reply;
 
 static int request_given(const CliDebugSessionCommandCtx *args)
 {
     said(args->command);
-    VerbaLinea arguments = {s_arguments, sizeof(s_arguments), 0ULL};
+    VerbaLinea arguments = {s_arguments, EMBED_SIZEOF(s_arguments), 0ULL};
     mmgr_line_put_n(&arguments, args->answer->args.line.out, args->answer->args.line.at);
     (void)mmgr_line_finish(&arguments);
     platform_text_reset(&args->answer->args);
-    if (s_reply == NULL)
+    if (s_reply == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "no answer");
         return 0;
@@ -123,7 +123,7 @@ static int dap_request_given(const DapErrMsgCfg *args)
     said("request:");
     said(args->command);
     said(args->arguments);
-    args->answer->message = NULL;
+    args->answer->message = EMBED_NULL;
     if (!s_dap_answers)
     {
         mmgr_line_put(args->err_msg, "unanswered");
@@ -288,7 +288,8 @@ static int commanded(const char *text)
 // orior's script loaded in lldb: what the call answers
 static int scripted(void)
 {
-    const int done = cli_debug_lldb_script_source(&(CliDebugSessionErrMsgCtx){.session = &s_sessions[2], .err_msg = &s_why});
+    const int done =
+        cli_debug_lldb_script_source(&(CliDebugSessionErrMsgCtx){.session = &s_sessions[2], .err_msg = &s_why});
     (void)mmgr_line_finish(&s_why);
     return done;
 }
@@ -297,7 +298,7 @@ static int scripted(void)
 static const char *stack_of(const char *path)
 {
     static char s_stack[512];
-    VerbaLinea line = {s_stack, sizeof(s_stack), 0ULL};
+    VerbaLinea line = {s_stack, EMBED_SIZEOF(s_stack), 0ULL};
     mmgr_line_put(&line, "{\"stackFrames\":[{\"id\":1},{\"id\":2,\"source\":{\"path\":\"");
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, "\"}}]}");
@@ -309,7 +310,7 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("debug_step", s_temporary);
-    memor.set(&(MemoriaCfg){.dst = s_sessions, .val = 0, .bytes = sizeof(s_sessions)});
+    memor.set(&(MemoriaCfg){.dst = s_sessions, .val = 0, .bytes = EMBED_SIZEOF(s_sessions)});
     for (unsigned int id = 1u; id < 4u; id += 1u)
     {
         s_sessions[id].info.id = id;
@@ -324,14 +325,14 @@ void setUp(void)
     s_script_loads = 1;
     s_command_runs = 1;
     s_command_answer = "1";
-    s_reply = NULL;
+    s_reply = EMBED_NULL;
     s_arguments[0] = '\0';
     s_dap_answers = 1;
     s_dap_sends = 1;
     s_steps = 1;
     s_said[0] = '\0';
-    s_out = (VerbaLinea){s_out_buf, sizeof(s_out_buf), 0ULL};
-    s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
+    s_out = (VerbaLinea){s_out_buf, EMBED_SIZEOF(s_out_buf), 0ULL};
+    s_why = (VerbaLinea){s_why_buf, EMBED_SIZEOF(s_why_buf), 0ULL};
 }
 
 void tearDown(void)
@@ -423,7 +424,7 @@ void test_a_script_whose_file_cannot_be_written_says_where(void)
     TEST_ASSERT_EQUAL_STRING("", s_said);
     char script[PATH_MAX_LEN];
     char expected[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_temporary, .relative = "orior-lldb/orior_lldb.py",
                .joined = script);
     command_line_message_put(&(MessageCfg){.id = "debug-step.cannot-write-lldb-script",
@@ -581,7 +582,7 @@ void test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint(vo
 void test_a_step_across_that_set_no_breakpoint_marks_nothing(void)
 {
     static const char *const s_counts[] = {"0", "", "  ", "3x", "12345678901234567890"};
-    for (unsigned int at = 0u; at < (sizeof(s_counts) / sizeof(s_counts[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_counts) / EMBED_SIZEOF(s_counts[0])); at += 1u)
     {
         s_said[0] = '\0';
         s_command_answer = s_counts[at];

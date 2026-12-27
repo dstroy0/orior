@@ -32,7 +32,7 @@ void r2d_skeleton_transform_copy_put(const R2dSkeletonTransformCopyCfg *args);
 // 1 where `copied` has the name `name`
 int r2d_skeleton_transform_copy_named(const R2dSkeletonTransformCopyCfg *args);
 // The transform of `copied` for the thing `at` of the selection with the name `name`. With `by_name` at 1 the names
-// give it. Else its place gives it, or the only transform goes onto each. NULL for none
+// give it. Else its place gives it, or the only transform goes onto each. EMBED_NULL for none
 const Reddo2dEditTransform *r2d_skeleton_transform_copy_given(const R2dSkeletonTransformCopyCfg *args);
 // The order `order_out` after a change of the selection `shape` to the bits `picks`. A vertex that the selection lost
 // goes out, and a new one goes to the end. Another selection begins with no vertex

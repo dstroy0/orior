@@ -102,7 +102,7 @@ EMBED_INLINE unsigned int cli_exact(const JsonNumberCtx *args)
     double value = args->value;
     int *point = args->point;
     unsigned long long bits = 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = &bits, .src = &value, .bytes = sizeof(bits)});
+    memor.cpy(&(MemoriaCfg){.dst = &bits, .src = &value, .bytes = EMBED_SIZEOF(bits)});
     // the exponent's field is 11 bits
     const unsigned int field = (unsigned int)((bits >> 52u) & 0x7ffULL);
     unsigned long long mantissa = bits & ((1ULL << 52u) - 1ULL);
@@ -192,7 +192,7 @@ EMBED_INLINE unsigned int cli_round(const JsonNumberCtx *args)
 EMBED_INLINE int cli_reads_back(const JsonNumberCtx *args)
 {
     char text[CLI_NUMBER_SHORTEST + 16u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_ch(&line, args->cut_read[0]);
     mmgr_line_ch(&line, '.');
     mmgr_line_put_n(&line, args->cut_read + 1, args->count - 1u);
@@ -206,7 +206,7 @@ void json_tree_json_double(const JsonTreeOutValueCfg *args)
 {
     double value = args->value_f64;
     unsigned long long bits = 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = &bits, .src = &value, .bytes = sizeof(bits)});
+    memor.cpy(&(MemoriaCfg){.dst = &bits, .src = &value, .bytes = EMBED_SIZEOF(bits)});
     if (((bits >> 52u) & 0x7ffULL) == 0x7ffULL)
     {
         mmgr_line_put(args->out, "null");

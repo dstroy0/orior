@@ -91,7 +91,7 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
     }
     // the outline of each `slot` on show, from 1, and 0 for none
     unsigned int outline_of[REDDO2D_SLOTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = outline_of, .val = 0, .bytes = sizeof(outline_of));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = outline_of, .val = 0, .bytes = EMBED_SIZEOF(outline_of));
     for (unsigned int at = 0u; named && (at < args->state->viewport->outline_count); at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];

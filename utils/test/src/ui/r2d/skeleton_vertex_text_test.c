@@ -47,7 +47,7 @@ static R2dSkeletonVertexRead used(void (*use)(const Reddo2dSkeleton *skeleton, v
     s_answer = 0;
     read.run.key = s_text;
     read.run.lines = text_lines;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = r2d_skeleton_vertex_text_read, .context = &read, .owner = g_view_owner);
     return read;
 }
@@ -57,7 +57,7 @@ static int holds(const char *text, embed_word bytes, const char *said)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = 1024u);
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = bytes, .other = said, .other_len = length) !=
-           NULL;
+           EMBED_NULL;
 }
 
 // 1 where the write replaces the lines from `first` to `last` from 0, and has `said` in it
@@ -96,16 +96,16 @@ static void put(const Reddo2dSkeleton *skeleton, void *context)
 {
     static const float s_transform[3] = {30.0f, 2.0f, 1.0f};
     const R2dSkeletonVertexRead *const read = (const R2dSkeletonVertexRead *)context;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_view_owner);
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_view_owner);
     const Reddo2dEditCfg values = {.transform_read = s_transform};
-    if ((pose != NULL) && vertices_moved(skeleton, pose))
+    if ((pose != EMBED_NULL) && vertices_moved(skeleton, pose))
     {
         s_answer = EMBED_CALL(r2d_skeleton_vertex_text.put, R2dSkeletonVertexTextCfg, .read = read,
                               .skeleton_read = skeleton, .vertices_read = &s_made, .line = read->line,
-                              .head = (read->at == 1u) ? reddo2d_edit_mesh.transformed : NULL, .values_read = &values,
-                              .write_out = &s_write);
+                              .head = (read->at == 1u) ? reddo2d_edit_mesh.transformed : EMBED_NULL,
+                              .values_read = &values, .write_out = &s_write);
     }
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         g_platform_guard->buf_release(pose, g_view_owner);
     }
@@ -115,8 +115,8 @@ static void put(const Reddo2dSkeleton *skeleton, void *context)
 static void carried(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonVertexRead *const read = (R2dSkeletonVertexRead *)context;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_view_owner);
-    if (pose == NULL)
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_view_owner);
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -130,18 +130,18 @@ static void carried(const Reddo2dSkeleton *skeleton, void *context)
                                        .sources_read = s_sources};
         EMBED_CALL(r2d_skeleton_vertex_text.carried, R2dSkeletonVertexTextCfg, .read_out = read,
                    .values_read = &change);
-        s_answer = read->run.cell != NULL;
+        s_answer = read->run.cell != EMBED_NULL;
     }
     // a run that stands after the pose in the pool goes back first
-    if ((read->run.cell != NULL) && (read->run.line != 0u))
+    if ((read->run.cell != EMBED_NULL) && (read->run.line != 0u))
     {
         cli_check(holds(read->run.cell, read->run.bytes, "1 0"), "the run has the moved vertex");
     }
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read->run);
-    if (read->run.cell != NULL)
+    if (read->run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(read->run.cell, g_view_owner);
-        read->run.cell = NULL;
+        read->run.cell = EMBED_NULL;
     }
     g_platform_guard->buf_release(pose, g_view_owner);
 }

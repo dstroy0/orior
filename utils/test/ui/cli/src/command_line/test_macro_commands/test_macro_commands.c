@@ -21,7 +21,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -50,7 +50,7 @@ static int ran(const char *name, const char *first, const char *second)
     (void)cli_macro_commands_command(
         &(CliViewCommandsCfg){.name = name,
                               .words = words,
-                              .count = ((first != NULL) ? 1u : 0u) + ((second != NULL) ? 1u : 0u),
+                              .count = ((first != EMBED_NULL) ? 1u : 0u) + ((second != EMBED_NULL) ? 1u : 0u),
                               .root = s_tree,
                               .ran_out = &answer});
     return answer;
@@ -59,13 +59,13 @@ static int ran(const char *name, const char *first, const char *second)
 void setUp(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     views_ended();
     cli_unity_folder("build/macro_tree", s_tree);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME",
-                                .value = s_tree));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_tree));
     cli_view_switches_begin();
     s_notice[0] = '\0';
     s_records = 0;
@@ -74,8 +74,8 @@ void setUp(void)
     s_bound_count = 0u;
     s_played = 0;
     // the settings of the case before go
-    (void)ran("macro-forget", "two", NULL);
-    (void)ran("macro-forget", "three", NULL);
+    (void)ran("macro-forget", "two", EMBED_NULL);
+    (void)ran("macro-forget", "three", EMBED_NULL);
 }
 
 void tearDown(void)
@@ -87,14 +87,14 @@ void tearDown(void)
 static void displayed(const char *text)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, "a.txt", text);
-    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.txt", 20u, 80u, NULL, &err_msg) >= 0, why);
+    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.txt", 20u, 80u, EMBED_NULL, &err_msg) >= 0, why);
 }
 
 static void text_taken(const EachTextLengthCfg *args)
 {
-    VerbaLinea line = {s_read, sizeof(s_read), 0ULL};
+    VerbaLinea line = {s_read, EMBED_SIZEOF(s_read), 0ULL};
     (void)mmgr_line_put_n(&line, args->text, args->length);
     (void)mmgr_line_finish(&line);
 }
@@ -123,10 +123,10 @@ static void key_pressed(const char *name)
 
 void test_the_macro_records_what_the_view_takes(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", EMBED_NULL, EMBED_NULL));
     text_typed("a", 1ULL);
     TEST_ASSERT_EQUAL_STRING("", cli_macro_commands_text());
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(cli_macro_commands_records());
     TEST_ASSERT_EQUAL_STRING(command_line_message("macro.recording"), s_notice);
     text_typed("ab", 2ULL);
@@ -134,23 +134,23 @@ void test_the_macro_records_what_the_view_takes(void)
     text_typed("c\\d\ne", 5ULL);
     // an input of the pointer is no part of a macro
     cli_macro_commands_taken(&(ViewInput){.type = VIEW_POSITION});
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_FALSE(cli_macro_commands_records());
     TEST_ASSERT_EQUAL_STRING("text ab\nkey Enter\ntext c\\\\d\\ne\n", cli_macro_commands_text());
     TEST_ASSERT_EQUAL_STRING(command_line_message("macro.recorded"), s_notice);
     // a second record begins empty
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", cli_macro_commands_text());
 }
 
 void test_a_full_macro_ends_with_its_last_whole_line(void)
 {
     static char s_long[1000];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long)});
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", NULL, NULL));
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long)});
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-record", EMBED_NULL, EMBED_NULL));
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
-        text_typed(s_long, sizeof(s_long));
+        text_typed(s_long, EMBED_SIZEOF(s_long));
     }
     TEST_ASSERT_FALSE(cli_macro_commands_records());
     TEST_ASSERT_EQUAL_STRING(command_line_message("macro.full"), s_notice);
@@ -159,17 +159,17 @@ void test_a_full_macro_ends_with_its_last_whole_line(void)
 
 void test_the_macro_plays_in_the_view(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-macro"), s_notice);
-    (void)ran("macro-record", NULL, NULL);
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
     text_typed("a\\b", 3ULL);
     key_pressed("Enter");
-    (void)ran("macro-record", NULL, NULL);
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", NULL, NULL));
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-file"), s_notice);
     TEST_ASSERT_FALSE(cli_macro_commands_played_taken());
     displayed("");
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-play", "2", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-play", "2", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("a\\b\na\\b\n", shown());
     TEST_ASSERT_TRUE(cli_macro_commands_played_taken());
     TEST_ASSERT_FALSE(cli_macro_commands_played_taken());
@@ -179,48 +179,48 @@ void test_a_macro_types_over_the_block_of_column_mode(void)
 {
     char key[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)ran("macro-record", NULL, NULL);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
     text_typed("+", 1ULL);
-    (void)ran("macro-record", NULL, NULL);
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
     displayed("one\ntwo\n");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = "column-mode", .value = "true"));
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                      .input = &(ViewInput){.type = VIEW_POSITION, .row = 1ULL, .column = 0ULL, .shift = 1},
                      .err_msg = &err_msg);
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-play", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-play", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("+one\n+two\n", shown());
 }
 
 void test_a_retained_macro_plays_by_its_name(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-retain", "two", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-retain", "two", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("macro.none"), s_notice);
-    (void)ran("macro-record", NULL, NULL);
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
     text_typed("x", 1ULL);
-    (void)ran("macro-record", NULL, NULL);
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-retain", "two", NULL));
-    (void)ran("macro-record", NULL, NULL);
-    (void)ran("macro-record", NULL, NULL);
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-retain", "two", EMBED_NULL));
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
+    (void)ran("macro-record", EMBED_NULL, EMBED_NULL);
     displayed("");
     TEST_ASSERT_EQUAL_INT(1, ran("macro-play", "3", "two"));
     TEST_ASSERT_EQUAL_STRING("xxx", shown());
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", "nowhere", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", "nowhere", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-macro-named"), s_notice);
     // a play row, a line and a forget row
     menus_own_begin();
     cli_macro_commands_rows();
     TEST_ASSERT_EQUAL_UINT(3u, menus_own_count());
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-forget", "two", NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", "two", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-forget", "two", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-play", "two", EMBED_NULL));
     menus_own_begin();
     cli_macro_commands_rows();
     TEST_ASSERT_EQUAL_UINT(0u, menus_own_count());
     // a command with no name asks for it, and there is no person here to answer
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-retain", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-forget", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("macro-keys", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-retain", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-forget", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("macro-keys", EMBED_NULL, EMBED_NULL));
 }
 
 void test_the_keys_of_a_macro_name_it(void)
@@ -236,15 +236,15 @@ void test_the_keys_of_a_macro_name_it(void)
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     TEST_ASSERT_EQUAL_STRING("two", cli_macro_commands_keyed("Ctrl+Alt+F12"));
     TEST_ASSERT_EQUAL_STRING("three", cli_macro_commands_keyed("Ctrl+Alt+F11"));
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-keys", "two", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-keys", "two", EMBED_NULL));
     TEST_ASSERT_NULL(cli_macro_commands_keyed("Ctrl+Alt+F12"));
-    TEST_ASSERT_EQUAL_INT(1, ran("macro-forget", "three", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("macro-forget", "three", EMBED_NULL));
     TEST_ASSERT_NULL(cli_macro_commands_keyed("Ctrl+Alt+F11"));
     // the table is full at its bound
     for (unsigned int at = 0u; at < MACRO_BOUND; at += 1u)
     {
         char name[NAME_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "n");
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);

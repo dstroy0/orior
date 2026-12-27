@@ -79,7 +79,7 @@ int reddo2d_dopesheet_sequenced(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_sequence_hit, dopesheet_sequence_put, REDDO2D_TIMELINE_SEQUENCE);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }

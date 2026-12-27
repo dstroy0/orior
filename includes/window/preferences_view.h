@@ -80,12 +80,12 @@ EMBED_TABLE_LAYOUT(PreferencePalettesNs, each, colors, set);
 // no saved value.
 //
 // `ranged` gives 1 where the count `key` has a range. It puts the ends of the range into the row
-// `row_out`, and into `percent_out` the value that the count starts with. Each of the four is NULL where the program
-// has no use for it.
+// `row_out`, and into `percent_out` the value that the count starts with. Each of the four is EMBED_NULL where the
+// program has no use for it.
 //
-// Then comes the command that opens Preferences. `rights` and `palettes` are NULL where the program
-// has no plugins. Last, `root` gives the tree that the program has open. It is NULL where the program opens no tree,
-// and it gives NULL while none is open
+// Then comes the command that opens Preferences. `rights` and `palettes` are EMBED_NULL where the program
+// has no plugins. Last, `root` gives the tree that the program has open. It is EMBED_NULL where the program opens no
+// tree, and it gives EMBED_NULL while none is open
 typedef struct
 {
     void (*applied)(const WindowPreferencesViewCfg *args);
@@ -163,7 +163,7 @@ void window_preferences_view_end(const WindowPreferencesViewCfg *args);
 void window_preferences_view_settings_read(const WindowPreferencesViewCfg *args);
 // The setting `key` at the text `value` taken, where it is one that each program takes. 1 where it is
 int window_preferences_view_setting_apply(const WindowPreferencesViewCfg *args);
-// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
+// the setting `key` saved as `value` in orior's folder, or taken out where `value` is EMBED_NULL
 void window_preferences_view_setting_save(const WindowPreferencesViewCfg *args);
 // the zoom in percent times the scale `system_scale` of the system, as a scale
 int window_preferences_view_scale(const WindowPreferencesViewCfg *args);
@@ -211,7 +211,7 @@ void window_preferences_view_paused(const WindowPreferencesViewCfg *args);
 void window_preferences_view_shown(const WindowPreferencesViewCfg *args);
 // the next time in milliseconds that the lattice of the window paints
 unsigned long long window_preferences_view_deadline_ms(const WindowPreferencesViewCfg *args);
-// The raster of the window, to present. Its pixels are NULL until the window has a size
+// The raster of the window, to present. Its pixels are EMBED_NULL until the window has a size
 const Raster *window_preferences_view_raster(const WindowPreferencesViewCfg *args);
 
 typedef struct

@@ -199,7 +199,7 @@ static int pdf_stream(PdfWrite *write, unsigned int number, const unsigned char 
     // the fixed codes take 9 bits at most for each byte, and the zlib stream adds 2 bytes before and 4 after
     const unsigned long long capacity = size + (size / 8ULL) + 64ULL;
     unsigned char *const packed = g_platform_guard->temporary_buf_alloc(capacity + 6ULL, g_preview_owner);
-    if (packed == NULL)
+    if (packed == EMBED_NULL)
     {
         return 0;
     }
@@ -239,7 +239,7 @@ static CliPreviewItem pdf_item(const CliPreviewItems *items, unsigned int at)
 {
     CliPreviewItem item = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+        .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = EMBED_SIZEOF(item)});
     return item;
 }
 
@@ -286,7 +286,7 @@ static void pdf_marked(PdfWrite *write)
         const CliPreviewItem item = pdf_item(items, at);
         const unsigned int file =
             (item.type == CLI_PREVIEW_ITEM_TEXT) ? latex_file_of(item.face, item.flags) : LATEX_FILES;
-        if ((file >= LATEX_FILES) || (write->files[file].font == NULL))
+        if ((file >= LATEX_FILES) || (write->files[file].font == EMBED_NULL))
         {
             continue;
         }
@@ -363,8 +363,8 @@ static unsigned int pdf_sum(const unsigned char *bytes, unsigned long long lengt
 }
 
 // The subset of the font for the glyphs that `marks` marks, with their glyph ids, and its size. A glyph with no mark
-// has no outline. The call writes the bytes into `cell` where that is not NULL, a cell of the size and zero. 0 where
-// the font lacks a table that a subset needs
+// has no outline. The call writes the bytes into `cell` where that is not EMBED_NULL, a cell of the size and zero. 0
+// where the font lacks a table that a subset needs
 static unsigned long long pdf_subset(const Font *font, const unsigned int *marks, unsigned char *cell)
 {
     unsigned long long at[PDF_KEPT] = {0};
@@ -400,7 +400,7 @@ static unsigned long long pdf_subset(const Font *font, const unsigned int *marks
         place[kept] = total;
         total += has[kept] ? pdf_padded(size[kept]) : 0ULL;
     }
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return total;
     }
@@ -504,7 +504,8 @@ static void pdf_font_name(const Font *font, unsigned int file, char *name)
         {
             const unsigned int code = pdf_u16(font, text + (2ULL * unit));
             named = (code > 0x20u) && (code < 0x7fu) &&
-                    (cellul.chr(&(CatenaFinitaCfg){.src = "()<>[]{}/%#", .cap = 11u, .byte = (uint8_t)code}) == NULL);
+                    (cellul.chr(&(CatenaFinitaCfg){.src = "()<>[]{}/%#", .cap = 11u, .byte = (embed_u8)code}) ==
+                     EMBED_NULL);
             // a safe character is ASCII, a char
             mmgr_line_ch(&line, (char)code);
         }
@@ -539,7 +540,7 @@ static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int numbe
     }
     PlatformText cmap;
     platform_text_begun(&cmap, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_TEMPORARY);
-    if (cmap.cell == NULL)
+    if (cmap.cell == EMBED_NULL)
     {
         return 0;
     }
@@ -666,7 +667,7 @@ static int pdf_font(PdfWrite *write, unsigned int file)
     mmgr_line_put(out, " /CapHeight ");
     pdf_number(out, pdf_em(font, capital));
     mmgr_line_put(out, " /StemV 80");
-    const unsigned long long size = embedded ? pdf_subset(font, marks, NULL) : 0ULL;
+    const unsigned long long size = embedded ? pdf_subset(font, marks, EMBED_NULL) : 0ULL;
     if (size != 0ULL)
     {
         mmgr_line_put(out, " /FontFile2 ");
@@ -678,14 +679,14 @@ static int pdf_font(PdfWrite *write, unsigned int file)
     if (size != 0ULL)
     {
         unsigned char *const cell = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             return 0;
         }
         memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = size});
         (void)pdf_subset(font, marks, cell);
         char entries[40];
-        VerbaLinea line = {entries, sizeof(entries), 0ULL};
+        VerbaLinea line = {entries, EMBED_SIZEOF(entries), 0ULL};
         mmgr_line_put(&line, " /Length1 ");
         mmgr_line_decimal(&line, size, 1u);
         (void)mmgr_line_finish(&line);
@@ -705,7 +706,7 @@ static void pdf_run(const PdfWrite *write, const CliPreviewItem *item, const lon
                     VerbaLinea *annots)
 {
     const unsigned int file = latex_file_of(item->face, item->flags);
-    if ((file >= LATEX_FILES) || (write->files[file].font == NULL))
+    if ((file >= LATEX_FILES) || (write->files[file].font == EMBED_NULL))
     {
         return;
     }
@@ -790,12 +791,12 @@ static int pdf_sheet(PdfWrite *write, unsigned int at, unsigned int first, unsig
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     *objects = 0u;
-    unsigned char *const bytes = pdf_picture_path(write, at, path) ? latex_picture_pdf(path, &size) : NULL;
+    unsigned char *const bytes = pdf_picture_path(write, at, path) ? latex_picture_pdf(path, &size) : EMBED_NULL;
     const int read =
-        (bytes != NULL) &&
+        (bytes != EMBED_NULL) &&
         (EMBED_CALL(formats_pdf.form, PdfCfg, .bytes = bytes, .size = size,
                     .page = pdf_item(write->items, write->picture[at]).page, .number = write->first_picture + at,
-                    .first = first, .objects = objects, .out = (first != 0u) ? &write->out.line : NULL,
+                    .first = first, .objects = objects, .out = (first != 0u) ? &write->out.line : EMBED_NULL,
                     .begun = pdf_sheet_begun, .context = write, .owner = g_preview_owner) == PDF_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     return read;
@@ -811,8 +812,8 @@ static int pdf_pictures_listed(PdfWrite *write)
         count += (pdf_item(write->items, at).type == CLI_PREVIEW_ITEM_PICTURE) ? 1u : 0u;
     }
     write->picture = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)count + 1ULL) * 3ULL * sizeof(unsigned int), g_preview_owner);
-    if (write->picture == NULL)
+        ((unsigned long long)count + 1ULL) * 3ULL * EMBED_SIZEOF(unsigned int), g_preview_owner);
+    if (write->picture == EMBED_NULL)
     {
         return 0;
     }
@@ -850,7 +851,7 @@ static int pdf_jpeg(PdfWrite *write, unsigned int number, const char *path, cons
         return 0;
     }
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
-    const int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got);
+    const int read = (bytes != EMBED_NULL) && platform_file_read(path, bytes, size, &got);
     if (read)
     {
         VerbaLinea *const out = &write->out.line;
@@ -898,7 +899,7 @@ static int pdf_picture(PdfWrite *write, unsigned int at, unsigned int first)
     const unsigned long long pixels = (unsigned long long)width * height;
     unsigned char *const samples = g_platform_guard->temporary_buf_alloc(pixels * 3ULL, g_preview_owner);
     int put = 0;
-    if (samples != NULL)
+    if (samples != EMBED_NULL)
     {
         for (unsigned long long pixel = 0ULL; pixel < pixels; pixel += 1ULL)
         {
@@ -909,7 +910,7 @@ static int pdf_picture(PdfWrite *write, unsigned int at, unsigned int first)
             samples[(3ULL * pixel) + 2ULL] = (unsigned char)BLUE_OF(color);
         }
         char entries[128];
-        VerbaLinea named = {entries, sizeof(entries), 0ULL};
+        VerbaLinea named = {entries, EMBED_SIZEOF(entries), 0ULL};
         mmgr_line_put(&named, " /Type /XObject /Subtype /Image /Width ");
         mmgr_line_decimal(&named, width, 1u);
         mmgr_line_put(&named, " /Height ");
@@ -1024,7 +1025,7 @@ static int pdf_pages(PdfWrite *write, unsigned int first_page, const char *resou
     PlatformText annots;
     platform_text_begun(&content, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&annots, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_TEMPORARY);
-    int put = (content.cell != NULL) && (annots.cell != NULL);
+    int put = (content.cell != EMBED_NULL) && (annots.cell != EMBED_NULL);
     for (unsigned int page = 0u; put && (page < items->pages); page += 1u)
     {
         platform_text_reset(&content);
@@ -1083,7 +1084,7 @@ static int pdf_document(PdfWrite *write, const char *title)
     // its contents for each page
     unsigned int fonts = 0u;
     char resources[16u * LATEX_FILES];
-    VerbaLinea named = {resources, sizeof(resources), 0ULL};
+    VerbaLinea named = {resources, EMBED_SIZEOF(resources), 0ULL};
     for (unsigned int file = 0u; file < LATEX_FILES; file += 1u)
     {
         if (!write->files[file].used)
@@ -1108,9 +1109,9 @@ static int pdf_document(PdfWrite *write, const char *title)
     }
     const unsigned int first_page = write->sheets_end;
     const unsigned int objects = first_page - 1u + (2u * items->pages);
-    write->offsets = g_platform_guard->temporary_buf_alloc((unsigned long long)objects * sizeof(unsigned long long),
-                                                           g_preview_owner);
-    if (write->offsets == NULL)
+    write->offsets = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)objects * EMBED_SIZEOF(unsigned long long), g_preview_owner);
+    if (write->offsets == EMBED_NULL)
     {
         return 0;
     }
@@ -1177,27 +1178,27 @@ static void pdf_refused(VerbaLinea *err_msg)
 // once. 1, or 0 with why given
 static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *items)
 {
-    PdfWrite *const write = g_platform_guard->temporary_buf_alloc(sizeof(PdfWrite), g_preview_owner);
-    if (write == NULL)
+    PdfWrite *const write = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(PdfWrite), g_preview_owner);
+    if (write == EMBED_NULL)
     {
         pdf_refused(args->err_msg);
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = write, .val = 0, .bytes = sizeof(PdfWrite)});
+    memor.set(&(MemoriaCfg){.dst = write, .val = 0, .bytes = EMBED_SIZEOF(PdfWrite)});
     write->items = items;
     unsigned int glyphs = 0u;
     for (unsigned int file = 0u; file < LATEX_FILES; file += 1u)
     {
         write->files[file].font = latex_file_font(file);
         write->files[file].base = glyphs;
-        glyphs += (write->files[file].font != NULL) ? write->files[file].font->glyphs : 0u;
+        glyphs += (write->files[file].font != EMBED_NULL) ? write->files[file].font->glyphs : 0u;
     }
-    const unsigned long long mark_bytes = ((unsigned long long)glyphs + 1ULL) * sizeof(unsigned int);
+    const unsigned long long mark_bytes = ((unsigned long long)glyphs + 1ULL) * EMBED_SIZEOF(unsigned int);
     unsigned int *const marks = g_platform_guard->temporary_buf_alloc(mark_bytes, g_preview_owner);
     char *const text =
         g_platform_guard->temporary_buf_alloc((unsigned long long)items->text_bytes + 1ULL, g_preview_owner);
     platform_text_begun(&write->out, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_MOVABLE);
-    int written = (marks != NULL) && (text != NULL);
+    int written = (marks != EMBED_NULL) && (text != EMBED_NULL);
     if (written)
     {
         memor.set(&(MemoriaCfg){.dst = marks, .val = 0, .bytes = mark_bytes});
@@ -1215,12 +1216,12 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
                 pdf_components(write->files[file].font, marks + write->files[file].base);
             }
         }
-        written = pdf_pictures_listed(write) && pdf_document(write, (args->title != NULL) ? args->title : "") &&
+        written = pdf_pictures_listed(write) && pdf_document(write, (args->title != EMBED_NULL) ? args->title : "") &&
                   mmgr_line_ok(&write->out.line);
         g_platform_guard->buf_release(write->picture, g_preview_owner);
     }
-    const char *const bytes = written ? platform_text_bytes(&write->out) : NULL;
-    if (bytes == NULL)
+    const char *const bytes = written ? platform_text_bytes(&write->out) : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         pdf_refused(args->err_msg);
         written = 0;
@@ -1234,7 +1235,7 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
                                                .count = 1u});
         written = 0;
     }
-    else if (args->pages_out != NULL)
+    else if (args->pages_out != EMBED_NULL)
     {
         *args->pages_out = items->pages;
     }
@@ -1255,11 +1256,11 @@ int cli_latex_pdf_written(const CliLatexPdfCfg *args)
         return 0;
     }
     const int written = pdf_items_written(args, &items);
-    if (items.cell != NULL)
+    if (items.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(items.cell, g_preview_owner);
     }
-    if (items.text_cell != NULL)
+    if (items.text_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(items.text_cell, g_preview_owner);
     }

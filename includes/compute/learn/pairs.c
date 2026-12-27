@@ -23,11 +23,12 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
     static const char *const s_usage = "pairs takes frame|fixed|pair|cost|writings|stall|register|past|queue|curve|"
                                        "text_identity|stick [<words>] [--part <part>] [--to <language>] [--dry] "
                                        "[--seed <n>] [--trace <folder>]";
-    memor.set(&(MemoriaCfg){.dst = mode, .val = 0, .bytes = sizeof(*mode)});
+    memor.set(&(MemoriaCfg){.dst = mode, .val = 0, .bytes = EMBED_SIZEOF(*mode)});
     mode->part = "sm_86";
     mode->to = "sass";
     int known = 0;
-    for (unsigned int at = 0u; (args->count != 0u) && (at < (sizeof(s_modes) / sizeof(s_modes[0]))); at += 1u)
+    for (unsigned int at = 0u; (args->count != 0u) && (at < (EMBED_SIZEOF(s_modes) / EMBED_SIZEOF(s_modes[0])));
+         at += 1u)
     {
         known =
             known ||
@@ -61,13 +62,13 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
         }
         else
         {
-            field = NULL;
+            field = EMBED_NULL;
         }
         if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "--dry", .cap = POOL_BYTES}))
         {
             mode->dry = 1;
         }
-        else if (field != NULL)
+        else if (field != EMBED_NULL)
         {
             if ((at + 1u) >= args->count)
             {
@@ -135,14 +136,14 @@ int query_pairs_tools_words(const QueryPairsPartContextDryCtx *args)
     char faulted[QUERY_PATH_MAX_LEN];
     char layout[QUERY_PATH_MAX_LEN];
     char name[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&line, QUERY_TABLE "/");
     mmgr_line_put(&line, args->part);
     mmgr_line_put(&line, ".khw");
     mmgr_line_finish(&line);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context, .under = name,
                .path_out = machine);
-    VerbaLinea faulted_line = {name, sizeof(name), 0ULL};
+    VerbaLinea faulted_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&faulted_line, QUERY_TABLE "/");
     mmgr_line_put(&faulted_line, args->part);
     mmgr_line_put(&faulted_line, ".faulted.txt");
@@ -162,7 +163,7 @@ void query_pairs_words_add(const QueryPairsPartDryCtx *args)
     QueryWords *words = args->words;
     char reader[64];
     EMBED_CALL(query_pairs_part_name_internal.part_read, QueryPairsPartNameCtx, .part = args->part, .name = reader,
-               .capacity = sizeof(reader));
+               .capacity = EMBED_SIZEOF(reader));
     // the carrier's words: its dry flags first where `dry`, as it reads them, then the faulted table of the part, its
     // gated list and its lessons. Then the machine file and the layout, the pop, dry with the vendor's object alone,
     // and the cross with the vendor's reader
@@ -234,7 +235,7 @@ int query_pairs_configs(const QueryPairsPartContextCtx *args)
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         char name[QUERY_PATH_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, QUERY_TABLE "/");
         mmgr_line_put(&line, args->part);
         mmgr_line_ch(&line, '.');
@@ -264,7 +265,7 @@ int query_host_answer(const QueryPairsContextCtx *args)
     QueryContext *context = args->context;
     const QueryRun *run = args->run;
     VerbaLinea *err_msg = args->err_msg;
-    const unsigned char *questions = NULL;
+    const unsigned char *questions = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                     .name = "host_questions.cpp", .bytes_u8s = &questions, .size_pointer = &size))
@@ -275,13 +276,13 @@ int query_host_answer(const QueryPairsContextCtx *args)
     char source[QUERY_PATH_MAX_LEN];
     char program[QUERY_PATH_MAX_LEN];
     char base[64];
-    VerbaLinea source_line = {source, sizeof(source), 0ULL};
+    VerbaLinea source_line = {source, EMBED_SIZEOF(source), 0ULL};
     mmgr_line_put(&source_line, args->out);
     mmgr_line_put(&source_line, "/host_questions.cpp");
     mmgr_line_finish(&source_line);
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "host_questions", .binary = base,
-               .capacity = sizeof(base));
-    VerbaLinea program_line = {program, sizeof(program), 0ULL};
+               .capacity = EMBED_SIZEOF(base));
+    VerbaLinea program_line = {program, EMBED_SIZEOF(program), 0ULL};
     mmgr_line_put(&program_line, args->out);
     mmgr_line_ch(&program_line, '/');
     mmgr_line_put(&program_line, base);
@@ -299,15 +300,15 @@ int query_host_answer(const QueryPairsContextCtx *args)
     static char s_cxx[QUERY_PATH_MAX_LEN];
     if (!EMBED_CALL(context->programs->program, QueryEachRolePathCapacityErrMsgCfg,
                     .context = context->programs->context, .role = QUERY_ROLE_CXX, .path = s_cxx,
-                    .capacity = sizeof(s_cxx), .err_msg = err_msg))
+                    .capacity = EMBED_SIZEOF(s_cxx), .err_msg = err_msg))
     {
         return 0;
     }
-    const char *const compile[8] = {s_cxx, "-std=c++17", "-O0", "-fwrapv", "-w", "-o", program, NULL};
+    const char *const compile[8] = {s_cxx, "-std=c++17", "-O0", "-fwrapv", "-w", "-o", program, EMBED_NULL};
     static const char *s_compile[9];
-    memor.cpy(&(MemoriaCfg){.dst = s_compile, .src = compile, .bytes = sizeof(compile)});
+    memor.cpy(&(MemoriaCfg){.dst = s_compile, .src = compile, .bytes = EMBED_SIZEOF(compile)});
     s_compile[7] = source;
-    s_compile[8] = NULL;
+    s_compile[8] = EMBED_NULL;
     long long code = -1LL;
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "host_questions_compile", .words = s_compile, .code = &code,
@@ -320,7 +321,7 @@ int query_host_answer(const QueryPairsContextCtx *args)
         mmgr_line_put(err_msg, command_line_message("pairs.host-questions-did-not"));
         return 0;
     }
-    const char *const answer[2] = {program, NULL};
+    const char *const answer[2] = {program, EMBED_NULL};
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "host_answers.txt", .words = answer, .code = &code,
                     .err_msg = err_msg))
@@ -351,7 +352,7 @@ typedef struct
 EMBED_INLINE int query_identity_writer(const PairsCtx *args)
 {
     static const unsigned int s_capacities[4] = {1024u, 64u, 1024u, 1024u};
-    memor.set(&(MemoriaCfg){.dst = s_writer_setting, .val = 0, .bytes = sizeof(s_writer_setting)});
+    memor.set(&(MemoriaCfg){.dst = s_writer_setting, .val = 0, .bytes = EMBED_SIZEOF(s_writer_setting)});
     unsigned int at = 0u;
     for (unsigned int field = 0u; field < 4u; field += 1u)
     {
@@ -378,7 +379,7 @@ static int query_pairs_mode_run(const PairsCtx *args)
     const QueryPairsMode *mode = args->mode;
     VerbaLinea *err_msg = args->err_msg;
     // a trace's folder cut short would put the traces in another folder
-    if ((mode->trace != NULL) &&
+    if ((mode->trace != EMBED_NULL) &&
         (cellul.len(&(CatenaFinitaCfg){.src = mode->trace, .cap = QUERY_PATH_MAX_LEN}) == QUERY_PATH_MAX_LEN))
     {
         mmgr_line_put(err_msg, command_line_message("pairs.trace-too-long"));
@@ -397,7 +398,7 @@ static int query_pairs_mode_run(const PairsCtx *args)
     {
         char name[QUERY_PATH_MAX_LEN];
         char path[QUERY_PATH_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, QUERY_TABLE "/");
         mmgr_line_put(&line, mode->part);
         mmgr_line_ch(&line, '.');
@@ -416,9 +417,9 @@ static int query_pairs_mode_run(const PairsCtx *args)
         }
     }
     context->settings = 0u;
-    if (mode->seed != NULL)
+    if (mode->seed != EMBED_NULL)
     {
-        char *end = NULL;
+        char *end = EMBED_NULL;
         const unsigned long long seed = (unsigned long long)EMBED_CALL(
             cellul.to_ulong_in, TransfiguroCfg, .src = mode->seed, .end = (const char **)(&end), .base = 10);
         if ((end == mode->seed) || (*end != '\0'))
@@ -454,10 +455,11 @@ static int query_pairs_mode_run(const PairsCtx *args)
     {
         return -1;
     }
-    context->setting[context->settings] = (QuerySetting){"identity.writer", s_writer_setting, sizeof(s_writer_setting)};
+    context->setting[context->settings] =
+        (QuerySetting){"identity.writer", s_writer_setting, EMBED_SIZEOF(s_writer_setting)};
     context->settings += 1u;
     // the ruleset of the language the mode writes forms in, which the identity reads its forms from
-    VerbaLinea ruleset = {s_ruleset_setting, sizeof(s_ruleset_setting), 0ULL};
+    VerbaLinea ruleset = {s_ruleset_setting, EMBED_SIZEOF(s_ruleset_setting), 0ULL};
     mmgr_line_put(&ruleset, mode->to);
     mmgr_line_put(&ruleset, ".krs");
     context->setting[context->settings] = (QuerySetting){"identity.ruleset", s_ruleset_setting, ruleset.at};
@@ -481,8 +483,9 @@ static int query_pairs_mode_run(const PairsCtx *args)
         return -1;
     }
     char folder[QUERY_PATH_MAX_LEN];
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = folder, .src = (mode->trace != NULL) ? mode->trace : QUERY_PAIRS_FOLDER, .cap = sizeof(folder)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder,
+                                         .src = (mode->trace != EMBED_NULL) ? mode->trace : QUERY_PAIRS_FOLDER,
+                                         .cap = EMBED_SIZEOF(folder)});
     int code = -1;
     if (cellul.eq(&(CatenaFinitaCfg){.src = mode->mode, .other = "text_identity", .cap = POOL_BYTES}))
     {
@@ -513,7 +516,7 @@ int query_pairs_pair(const QueryLoopsContextErrMsgPartCfg *args)
     const char *seed = args->seed;
     const char *trace = args->trace;
     QueryPairsMode mode;
-    memor.set(&(MemoriaCfg){.dst = &mode, .val = 0, .bytes = sizeof(mode)});
+    memor.set(&(MemoriaCfg){.dst = &mode, .val = 0, .bytes = EMBED_SIZEOF(mode)});
     mode.mode = "pair";
     mode.part = part;
     mode.to = to;

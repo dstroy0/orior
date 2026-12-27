@@ -35,7 +35,7 @@ EMBED_INLINE void search_hit_write(const CommandLineSearchCtx *args)
     const unsigned long long line_capacity = path_length + length + CLI_SEARCH_LINE_MORE;
     char *const line_cell = g_platform_guard->temporary_buf_alloc(line_capacity, g_command_line_owner);
     VerbaLinea line = mmgr_line_over(line_cell, line_capacity);
-    mmgr_line_put(&line, (path != NULL) ? path : "");
+    mmgr_line_put(&line, (path != EMBED_NULL) ? path : "");
     static const char *const s_numbers[2] = {"line", "col"};
     for (unsigned int number = 0u; number < 2u; number += 1u)
     {
@@ -51,7 +51,7 @@ EMBED_INLINE void search_hit_write(const CommandLineSearchCtx *args)
     mmgr_line_put(&line, ": ");
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    const char *const found = (text != NULL) ? text : "";
+    const char *const found = (text != EMBED_NULL) ? text : "";
     EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = found, .size = length, .from_u64s = &from,
                .to_u64s = &to);
     mmgr_line_put_n(&line, found + from, to - from);
@@ -73,7 +73,7 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
     const char *named = args->named;
     CliSearching how = {0, 0, 0, 0};
     char query_text[1u << 12u];
-    VerbaLinea query = {query_text, sizeof(query_text), 0ULL};
+    VerbaLinea query = {query_text, EMBED_SIZEOF(query_text), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const int is_case = cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--case", .cap = POOL_BYTES});
@@ -100,7 +100,7 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
     }
     char root_text[PATH_MAX_LEN];
     char why[1u << 14u];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
                     .err_msg = &err_msg))
     {
@@ -110,7 +110,7 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
     }
     PlatformText found;
     platform_text_begun(&found, CLI_SEARCH_HITS_CAPACITY, platform_place_g_command_line_owner, PLATFORM_TIER_TEMPORARY);
-    if (found.cell == NULL)
+    if (found.cell == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("command-line-search.not-enough-memory-search"));
@@ -125,8 +125,8 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
         return WRONG;
     }
     Json hits;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &hits, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &hits, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     err_msg.at = 0ULL;
     const unsigned int list =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &hits, .text = found.cell,
@@ -141,20 +141,20 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
         EMBED_CALL(search_hit_write, CommandLineSearchCtx, .hits = &hits, .hit = hit);
     }
     g_platform_guard->buf_release(hits.node, mmgr_owner_of_buf(platform_pool_series(), hits.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&hits), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&hits),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return any ? 0 : 1;
 }
 
 int command_line_console_search(const CommandLineWordsCountCtx *args)
 {
-    CliConsoleSearchCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliConsoleSearchCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_console_search_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return done;

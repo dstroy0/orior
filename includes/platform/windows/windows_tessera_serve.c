@@ -36,21 +36,21 @@ typedef struct
 static HANDLE tessera_serve_handle(unsigned long long word)
 {
     // Explicit cast takes the word back as the handle that it widened from
-    return (HANDLE)(uintptr_t)word;
+    return (HANDLE)(embed_address)word;
 }
 
 // the word that holds a handle
 static unsigned long long tessera_serve_word(HANDLE handle)
 {
     // Explicit cast keeps the handle as the word that the caller holds
-    return (unsigned long long)(uintptr_t)handle;
+    return (unsigned long long)(embed_address)handle;
 }
 
 // a pipe instance at the daemon's endpoint, the first where `first` is 1. INVALID_HANDLE_VALUE where the system made
 // none
 static HANDLE tessera_serve_instance(const TesseraServe *serve, int first)
 {
-    SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), serve->security, FALSE};
+    SECURITY_ATTRIBUTES security = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), serve->security, FALSE};
     return CreateNamedPipeA(serve->endpoint,
                             PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0u),
                             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
@@ -68,7 +68,7 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
     serve->endpoint = endpoint;
     // the descriptor lives as long as the process, and every instance of the pipe takes it
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorA(s_serve_pipe_security, SDDL_REVISION_1, &serve->security,
-                                                              NULL))
+                                                              EMBED_NULL))
     {
         return TESSERA_SERVE_UNSECURED;
     }
@@ -83,7 +83,7 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
 
 TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link, unsigned long long *pid)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = sizeof(*link), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = EMBED_SIZEOF(*link), .val = 0);
     *pid = 0ULL;
     // the call makes again the instance that the last peer took, before the wait
     if (tessera_serve_handle(serve->listening) == INVALID_HANDLE_VALUE)
@@ -97,14 +97,14 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
     }
     const HANDLE listening = tessera_serve_handle(serve->listening);
     OVERLAPPED connecting;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &connecting, .bytes = sizeof(connecting), .val = 0);
-    connecting.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &connecting, .bytes = EMBED_SIZEOF(connecting), .val = 0);
+    connecting.hEvent = CreateEventA(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
     DWORD moved = 0u;
     const int connected =
-        (connecting.hEvent != NULL) &&
+        (connecting.hEvent != EMBED_NULL) &&
         (ConnectNamedPipe(listening, &connecting) || (GetLastError() == ERROR_PIPE_CONNECTED) ||
          ((GetLastError() == ERROR_IO_PENDING) && GetOverlappedResult(listening, &connecting, &moved, TRUE)));
-    if (connecting.hEvent != NULL)
+    if (connecting.hEvent != EMBED_NULL)
     {
         CloseHandle(connecting.hEvent);
     }
@@ -112,10 +112,10 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
     // after it reads data from the pipe (tessera_peer_user)
     ULONG named_pid = 0u;
     const int named = connected && GetNamedPipeClientProcessId(listening, &named_pid);
-    const HANDLE wake = named ? CreateEventA(NULL, FALSE, FALSE, NULL) : NULL;
+    const HANDLE wake = named ? CreateEventA(EMBED_NULL, FALSE, FALSE, EMBED_NULL) : EMBED_NULL;
     // the instance goes to the peer, or away, and the next call makes the next
     serve->listening = tessera_serve_word(INVALID_HANDLE_VALUE);
-    if (wake == NULL)
+    if (wake == EMBED_NULL)
     {
         DisconnectNamedPipe(listening);
         CloseHandle(listening);
@@ -147,7 +147,7 @@ int tessera_peer_user(const TesseraPeerLink *link, char tag[TESSERA_PEER_USER_TA
     {
         return 0;
     }
-    HANDLE token = NULL;
+    HANDLE token = EMBED_NULL;
     const int opened = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token) != 0;
     if (!RevertToSelf())
     {
@@ -157,14 +157,14 @@ int tessera_peer_user(const TesseraPeerLink *link, char tag[TESSERA_PEER_USER_TA
         platform_process_ended(1);
     }
     // the user of the token: TOKEN_USER, then its SID, at most the longest SID
-    _Alignas(8) unsigned char user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    _Alignas(8) unsigned char user[EMBED_SIZEOF(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
     DWORD length = 0u;
-    const int read = opened && GetTokenInformation(token, TokenUser, user, (DWORD)sizeof(user), &length);
+    const int read = opened && GetTokenInformation(token, TokenUser, user, (DWORD)EMBED_SIZEOF(user), &length);
     if (opened)
     {
         CloseHandle(token);
     }
-    const PSID sid = read ? ((const TOKEN_USER *)user)->User.Sid : NULL;
+    const PSID sid = read ? ((const TOKEN_USER *)user)->User.Sid : EMBED_NULL;
     if (!read || !IsValidSid(sid) || (GetLengthSid(sid) > TESSERA_PEER_USER_BYTES))
     {
         return 0;
@@ -181,13 +181,13 @@ int tessera_peer_reading_begun(TesseraPeerLink *link)
     // The link keeps its read across the calls of the serve until the link ends, and no call holds that life. The
     // read thus goes on the persistent tier
     TesseraServeReading *const reading = (TesseraServeReading *)platform_cell_cleared(
-        1u, sizeof(TesseraServeReading), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (reading == NULL)
+        1u, EMBED_SIZEOF(TesseraServeReading), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (reading == EMBED_NULL)
     {
         return 0;
     }
-    reading->overlapped.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
-    if (reading->overlapped.hEvent == NULL)
+    reading->overlapped.hEvent = CreateEventA(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    if (reading->overlapped.hEvent == EMBED_NULL)
     {
         platform_cell_released(reading, platform_place_g_program_owner);
         return 0;
@@ -206,7 +206,7 @@ TesseraPeerWait tessera_peer_waited(TesseraPeerLink *link, unsigned char *bytes,
     {
         ResetEvent(reading->overlapped.hEvent);
         const int started =
-            ReadFile(pipe, bytes, capacity, NULL, &reading->overlapped) || (GetLastError() == ERROR_IO_PENDING);
+            ReadFile(pipe, bytes, capacity, EMBED_NULL, &reading->overlapped) || (GetLastError() == ERROR_IO_PENDING);
         if (!started)
         {
             return TESSERA_PEER_ENDED;
@@ -233,7 +233,7 @@ TesseraPeerWait tessera_peer_waited(TesseraPeerLink *link, unsigned char *bytes,
 void tessera_peer_reading_ended(TesseraPeerLink *link)
 {
     TesseraServeReading *const reading = (TesseraServeReading *)link->reading;
-    if (reading == NULL)
+    if (reading == EMBED_NULL)
     {
         return;
     }
@@ -246,21 +246,21 @@ void tessera_peer_reading_ended(TesseraPeerLink *link)
     }
     CloseHandle(reading->overlapped.hEvent);
     platform_cell_released(reading, platform_place_g_program_owner);
-    link->reading = NULL;
+    link->reading = EMBED_NULL;
 }
 
 int tessera_peer_written(const TesseraPeerLink *link, const unsigned char *bytes, unsigned int size)
 {
     const HANDLE pipe = tessera_serve_handle(link->stream);
     OVERLAPPED writing;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writing, .bytes = sizeof(writing), .val = 0);
-    writing.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
-    if (writing.hEvent == NULL)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writing, .bytes = EMBED_SIZEOF(writing), .val = 0);
+    writing.hEvent = CreateEventA(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    if (writing.hEvent == EMBED_NULL)
     {
         return 0;
     }
     DWORD moved = 0u;
-    const int started = WriteFile(pipe, bytes, size, NULL, &writing) || (GetLastError() == ERROR_IO_PENDING);
+    const int started = WriteFile(pipe, bytes, size, EMBED_NULL, &writing) || (GetLastError() == ERROR_IO_PENDING);
     const int done = started && GetOverlappedResult(pipe, &writing, &moved, TRUE) && (moved == size);
     CloseHandle(writing.hEvent);
     return done;
@@ -280,7 +280,7 @@ void tessera_peer_closed(const TesseraPeerLink *link)
 }
 
 // Where the daemon runs as a service: its handle with the service manager, its status and the words that the service
-// runs it with. Its run and its stop follow. The handle is NULL where the daemon runs by hand
+// runs it with. Its run and its stop follow. The handle is EMBED_NULL where the daemon runs by hand
 static SERVICE_STATUS_HANDLE s_serve_service;
 static SERVICE_STATUS s_serve_status;
 static int s_serve_count;
@@ -290,7 +290,7 @@ static void (*s_serve_stop)(void);
 
 void tessera_service_told(TesseraServiceState state, unsigned long long beat_microseconds)
 {
-    if (s_serve_service == NULL)
+    if (s_serve_service == EMBED_NULL)
     {
         return;
     }
@@ -327,8 +327,8 @@ static void WINAPI tessera_service_main(DWORD count, LPSTR *words)
 {
     (void)count;
     (void)words;
-    s_serve_service = RegisterServiceCtrlHandlerExA(s_serve_service_name, tessera_service_heard, NULL);
-    if (s_serve_service == NULL)
+    s_serve_service = RegisterServiceCtrlHandlerExA(s_serve_service_name, tessera_service_heard, EMBED_NULL);
+    if (s_serve_service == EMBED_NULL)
     {
         return;
     }
@@ -349,7 +349,7 @@ int tessera_service_dispatched(char *name, int count, char **arguments, int (*ru
     s_serve_arguments = arguments;
     s_serve_run = run;
     s_serve_stop = stop;
-    SERVICE_TABLE_ENTRYA services[2] = {{s_serve_service_name, tessera_service_main}, {NULL, NULL}};
+    SERVICE_TABLE_ENTRYA services[2] = {{s_serve_service_name, tessera_service_main}, {EMBED_NULL, EMBED_NULL}};
     return StartServiceCtrlDispatcherA(services) ? 0 : 1;
 }
 #endif

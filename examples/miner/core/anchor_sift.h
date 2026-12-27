@@ -87,7 +87,7 @@ extern "C"
      * @brief Returns the arm to run for this corpus and this needle length.
      *
      * @param[in] plan Corpus statistics and the needle length [BORROWS].
-     * @return         The arm to call. Never NULL.
+     * @return         The arm to call. Never EMBED_NULL.
      * @note Every arm is sound. Thus the choice costs speed and never correctness. That makes a
      *       wrong dispatch a performance defect instead of a wrong answer.
      * @note The rule comes from the cycle measurements and belongs to the machine that produced them.

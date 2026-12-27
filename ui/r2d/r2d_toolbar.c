@@ -29,7 +29,7 @@ int r2d_toolbar_pressed(const R2dCfg *args)
 void r2d_toolbar_moved(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const unsigned int at = (args->input != NULL) ? r2d_toolbar_hit(r2d, args->input) : TOOLBAR_BUTTONS;
+    const unsigned int at = (args->input != EMBED_NULL) ? r2d_toolbar_hit(r2d, args->input) : TOOLBAR_BUTTONS;
     r2d->owed = (at != r2d->toolbar_pointed) || r2d->owed;
     r2d->toolbar_pointed = at;
 }
@@ -40,7 +40,7 @@ static void toolbar_skeleton_run(R2d *r2d, unsigned int at)
 {
     const unsigned long long now_ms = clock_milliseconds();
     // two commands can come between two frames, and thus the code reads the state of the editor here again
-    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = EMBED_NULL, .shown_out = &r2d->shown);
     const int way = r2d->shown.playing;
     const int held = r2d->paused_way;
     if (at == TOOLBAR_PLAY)
@@ -84,16 +84,16 @@ int r2d_toolbar_run(const R2dCfg *args)
     }
     else if (at == TOOLBAR_PLAY)
     {
-        EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = NULL);
-        EMBED_CALL(gameview_play.turned, GameviewPlayCfg, .name = NULL);
+        EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = EMBED_NULL);
+        EMBED_CALL(gameview_play.turned, GameviewPlayCfg, .name = EMBED_NULL);
     }
     else if (at == TOOLBAR_PAUSE)
     {
-        EMBED_CALL(r2d_game_play.paused, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_game_play.paused, R2dGameEditorCfg, .key = EMBED_NULL);
     }
     else
     {
-        EMBED_CALL(r2d_game_play.stepped, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_game_play.stepped, R2dGameEditorCfg, .key = EMBED_NULL);
     }
     return 1;
 }
@@ -125,7 +125,7 @@ void r2d_toolbar_drawn(const R2dCfg *args)
         const RasterMask *const mask_bits =
             EMBED_CALL(window_icons.icon, IconsCfg, .name = r2d_toolbar_entry(at)->icon, .size = icon_side,
                        .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS);
-        if (mask_bits != NULL)
+        if (mask_bits != EMBED_NULL)
         {
             const Color drawn = lit ? palette->well : (pointed ? palette->top_menu_bright : palette->top_menu_text);
             // the icon's side is far inside what an int represents
@@ -160,11 +160,11 @@ void r2d_tool_used(const R2dCfg *args)
     }
     else if (args->at == R2D_GAME_TOOL_BATCHING)
     {
-        EMBED_CALL(r2d_game_editor.batched, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_game_editor.batched, R2dGameEditorCfg, .key = EMBED_NULL);
     }
     else if (args->at == R2D_GAME_TOOL_PROFILER)
     {
-        EMBED_CALL(r2d_game_editor.profiled, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_game_editor.profiled, R2dGameEditorCfg, .key = EMBED_NULL);
     }
 }
 

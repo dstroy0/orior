@@ -60,18 +60,18 @@ int cli_preview_pdf_layout(const CliPreviewPdfCfg *args)
     PdfHead head = {0};
     unsigned long long size = 0ULL;
     unsigned char *const bytes = latex_picture_pdf(args->path, &size);
-    if ((bytes == NULL) || (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .head = &head,
-                                       .owner = g_preview_owner) != PDF_READ))
+    if ((bytes == EMBED_NULL) || (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .head = &head,
+                                             .owner = g_preview_owner) != PDF_READ))
     {
         g_platform_guard->buf_release(bytes, g_preview_owner);
         return 0;
     }
     const unsigned int pages = (head.pages < SHEET_MOST) ? head.pages : SHEET_MOST;
     float (*const sizes)[2] =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)pages * sizeof(sizes[0]), g_preview_owner);
-    int read =
-        (sizes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .head = &head,
-                                       .sizes = sizes, .sizes_most = pages, .owner = g_preview_owner) == PDF_READ);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)pages * EMBED_SIZEOF(sizes[0]), g_preview_owner);
+    int read = (sizes != EMBED_NULL) &&
+               (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .head = &head, .sizes = sizes,
+                           .sizes_most = pages, .owner = g_preview_owner) == PDF_READ);
     // a path is below PATH_MAX_LEN bytes
     const unsigned int path_bytes =
         (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
@@ -99,14 +99,15 @@ int cli_preview_pdf_layout(const CliPreviewPdfCfg *args)
     items.order_at = CLI_PREVIEW_BLOCK_AT(&items, items.blocks);
     items.height = SHEET_GAP + ((int)items.pages * (items.page_height + SHEET_GAP));
     const unsigned long long cell_bytes = CLI_PREVIEW_ORDER_AT(&items, items.blocks);
-    unsigned char *const placed = read ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : NULL;
-    if (placed != NULL)
+    unsigned char *const placed =
+        read ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : EMBED_NULL;
+    if (placed != EMBED_NULL)
     {
         sheets_placed(placed, (const float (*)[2])sizes, path_bytes, &items);
         items.cell = g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner);
         items.text_cell = g_platform_guard->movable_buf_alloc(path_bytes, g_preview_owner);
     }
-    read = (items.cell != NULL) && (items.text_cell != NULL);
+    read = (items.cell != EMBED_NULL) && (items.text_cell != EMBED_NULL);
     if (read)
     {
         (void)g_platform_guard->movable_buf_write(
@@ -118,8 +119,9 @@ int cli_preview_pdf_layout(const CliPreviewPdfCfg *args)
     else
     {
         // a call that gives back no cell does nothing
-        (void)((items.cell != NULL) && g_platform_guard->movable_buf_release(items.cell, g_preview_owner));
-        (void)((items.text_cell != NULL) && g_platform_guard->movable_buf_release(items.text_cell, g_preview_owner));
+        (void)((items.cell != EMBED_NULL) && g_platform_guard->movable_buf_release(items.cell, g_preview_owner));
+        (void)((items.text_cell != EMBED_NULL) &&
+               g_platform_guard->movable_buf_release(items.text_cell, g_preview_owner));
     }
     g_platform_guard->buf_release(placed, g_preview_owner);
     g_platform_guard->buf_release(sizes, g_preview_owner);

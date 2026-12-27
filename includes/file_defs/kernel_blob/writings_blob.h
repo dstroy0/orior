@@ -26,6 +26,6 @@ typedef struct
     char text[248];
 } WritingsBlobRow;
 
-EMBED_STATIC_ASSERT(sizeof(WritingsBlobRow) == 256u, "WritingsBlobRow must be the 256 bytes of a row");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(WritingsBlobRow) == 256u, "WritingsBlobRow must be the 256 bytes of a row");
 
 #endif

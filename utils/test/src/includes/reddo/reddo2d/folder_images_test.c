@@ -60,9 +60,9 @@ static void raster_written(const char *relative, const Raster *raster)
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     path_of(relative, path);
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = raster->width, .height = raster->height,
-                   .raster = raster, .out = s_bytes, .room = sizeof(s_bytes), .size_out = &size, .owner = g_view_owner);
+    const unsigned int answer = EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = raster->width,
+                                           .height = raster->height, .raster = raster, .out = s_bytes,
+                                           .room = EMBED_SIZEOF(s_bytes), .size_out = &size, .owner = g_view_owner);
     (void)((answer == REDDO2D_READ) && platform_file_written(path, s_bytes, size));
 }
 
@@ -78,8 +78,8 @@ static void image_written(const char *relative, unsigned int width, unsigned int
     raster_written(relative, &raster);
 }
 
-// the folder `images` of the check packed into the folder `out` as the atlas `ui`, with the skeleton `project`, NULL
-// for none
+// the folder `images` of the check packed into the folder `out` as the atlas `ui`, with the skeleton `project`,
+// EMBED_NULL for none
 static unsigned int packed(const char *images, const char *out, const char *project)
 {
     char folder[PATH_MAX_LEN];
@@ -87,13 +87,13 @@ static unsigned int packed(const char *images, const char *out, const char *proj
     char skeleton[PATH_MAX_LEN];
     path_of(images, folder);
     path_of(out, into);
-    path_of((project != NULL) ? project : "", skeleton);
+    path_of((project != EMBED_NULL) ? project : "", skeleton);
     folder_made(out);
     const char *const projects[] = {skeleton};
     return EMBED_CALL(reddo2d_export.folder, Reddo2dExportCfg, .folder = folder, .out = into, .project = "ui",
-                      .packer_read = &s_packer, .projects_read = projects, .projects = (project != NULL) ? 1u : 0u,
-                      .refused_out = s_refused, .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line,
-                      .step_out = &s_step);
+                      .packer_read = &s_packer, .projects_read = projects,
+                      .projects = (project != EMBED_NULL) ? 1u : 0u, .refused_out = s_refused, .sheet = &s_sheet,
+                      .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
 }
 
 // the atlas `relative` read into the tables of the check: the count of its regions
@@ -106,7 +106,7 @@ static unsigned int atlas_read(const char *relative)
     s_atlas = (Reddo2dAtlas){
         .pages = s_pages, .pages_room = CHECK_REGIONS, .regions = s_regions, .regions_room = CHECK_REGIONS};
     // the atlas of the check is a few hundred bytes
-    return (platform_file_read(path, s_file, sizeof(s_file), &size) &&
+    return (platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &size) &&
             (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = s_file, .length = (unsigned int)size,
                         .atlas = &s_atlas, .line_out = &line, .owner = g_view_owner) == REDDO2D_READ))
                ? s_atlas.regions_count
@@ -139,7 +139,7 @@ static void folders_checked(void)
     image_written("tree/lost/old.png", 5u, 5u, 0xffffffffu);
     text_written("tree/lost/pack.json", "{\nignore: true\n}\n");
     packer_begun();
-    cli_check((packed("tree", "plain", NULL) == REDDO2D_READ) && (atlas_read("plain/ui.atlas") == 4u) &&
+    cli_check((packed("tree", "plain", EMBED_NULL) == REDDO2D_READ) && (atlas_read("plain/ui.atlas") == 4u) &&
                   (s_atlas.pages_count == 3u) &&
                   EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_file, .cap = 256u,
                              .other = "ui.png\nsize:16,16\nfilter:Linear,Linear\npma:true\nhero\n"),
@@ -153,13 +153,13 @@ static void folders_checked(void)
     s_packer.combine_folders = 1u;
     s_packer.flatten_paths = 1u;
     s_packer.use_indexes = 1u;
-    cli_check((packed("tree", "one", NULL) == REDDO2D_READ) && (atlas_read("one/ui.atlas") == 4u) &&
+    cli_check((packed("tree", "one", EMBED_NULL) == REDDO2D_READ) && (atlas_read("one/ui.atlas") == 4u) &&
                   (s_atlas.pages_count == 1u) && (region_of("button", REDDO2D_ATLAS_NO_INDEX).page == 0u) &&
                   (region_of("walk", 2).page == 0u),
               "Combine subdirectories, Flatten paths and Indexes give one page, plain names and an index");
     text_written("tree/menu/pack.json", "{ filterMin: Nearest, filterMag: Nearest }");
     cli_check(
-        (packed("tree", "own", NULL) == REDDO2D_READ) && (atlas_read("own/ui.atlas") == 4u) &&
+        (packed("tree", "own", EMBED_NULL) == REDDO2D_READ) && (atlas_read("own/ui.atlas") == 4u) &&
             (s_atlas.pages_count == 2u) &&
             (s_pages[region_of("button", REDDO2D_ATLAS_NO_INDEX).page].filter_min == REDDO2D_ATLAS_NEAREST) &&
             (region_of("icon", REDDO2D_ATLAS_NO_INDEX).page == region_of("button", REDDO2D_ATLAS_NO_INDEX).page) &&
@@ -177,8 +177,8 @@ static void scales_checked(void)
     s_packer.scales_count = 2u;
     s_packer.scales[1] = 0.5;
     s_packer.suffixes_count = 2u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_packer.suffixes[1], .src = "-half", .bytes = sizeof("-half"));
-    cli_check((packed("scaled", "scales", NULL) == REDDO2D_READ) && (atlas_read("scales/ui-half.atlas") == 2u) &&
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_packer.suffixes[1], .src = "-half", .bytes = EMBED_SIZEOF("-half"));
+    cli_check((packed("scaled", "scales", EMBED_NULL) == REDDO2D_READ) && (atlas_read("scales/ui-half.atlas") == 2u) &&
                   (region_of("a", REDDO2D_ATLAS_NO_INDEX).original_width == 4u) &&
                   (region_of("half/b", REDDO2D_ATLAS_NO_INDEX).original_width == 4u) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_pages[1].name, .other = "ui-half2.png", .cap = 32u) &&
@@ -197,12 +197,12 @@ static void reduced_checked(void)
     packer_begun();
     s_packer.most[0] = 48.0;
     s_packer.most[1] = 48.0;
-    const unsigned int plain = packed("reduced", "two", NULL);
+    const unsigned int plain = packed("reduced", "two", EMBED_NULL);
     (void)atlas_read("two/ui.atlas");
     const unsigned int pages = s_atlas.pages_count;
-    const unsigned int large = packed("wide", "large", NULL);
+    const unsigned int large = packed("wide", "large", EMBED_NULL);
     s_packer.auto_scale = 1u;
-    const unsigned int reduced = packed("reduced", "less", NULL);
+    const unsigned int reduced = packed("reduced", "less", EMBED_NULL);
     const unsigned int regions = atlas_read("less/ui.atlas");
     const unsigned int side = region_of("a", REDDO2D_ATLAS_NO_INDEX).original_width;
     cli_check((plain == REDDO2D_READ) && (pages == 2u) && (reduced == REDDO2D_READ) && (regions == 2u) &&
@@ -214,12 +214,12 @@ static void reduced_checked(void)
         EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_file, .cap = 128u, .other = "\nscale:0.6", .other_len = 10u) &&
             !EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_file, .cap = 128u, .other = "99", .other_len = 2u),
         "the atlas gives the scale with the fewest digits");
-    cli_check((large == REDDO2D_TOO_LARGE) && (packed("wide", "less", NULL) == REDDO2D_READ) &&
+    cli_check((large == REDDO2D_TOO_LARGE) && (packed("wide", "less", EMBED_NULL) == REDDO2D_READ) &&
                   (atlas_read("less/ui.atlas") == 1u) && (s_pages[0].width <= 48u),
               "Auto scale reduces an image that is larger than a page");
     s_packer.most[0] = 4096.0;
     s_packer.most[1] = 4096.0;
-    cli_check((packed("reduced", "less", NULL) == REDDO2D_READ) && (atlas_read("less/ui.atlas") == 2u) &&
+    cli_check((packed("reduced", "less", EMBED_NULL) == REDDO2D_READ) && (atlas_read("less/ui.atlas") == 2u) &&
                   (region_of("a", REDDO2D_ATLAS_NO_INDEX).original_width == 32u) && (s_pages[0].scale == 0.0f),
               "with room on one page, Auto scale keeps the scale");
 }
@@ -243,7 +243,7 @@ static void patches_checked(void)
     const Raster raster = {.width = 8u, .height = 7u, .pixels = s_patch};
     raster_written("patch/panel.9.png", &raster);
     packer_begun();
-    const unsigned int answer = packed("patch", "patched", NULL);
+    const unsigned int answer = packed("patch", "patched", EMBED_NULL);
     const unsigned int count = atlas_read("patched/ui.atlas");
     const Reddo2dAtlasRegion panel = region_of("panel", REDDO2D_ATLAS_NO_INDEX);
     cli_check((answer == REDDO2D_READ) && (count == 1u) && (panel.width == 6u) && (panel.height == 5u) &&
@@ -256,7 +256,7 @@ static void patches_checked(void)
     s_patch[6] = 0xff000000u;
     folder_made("wrongpatch");
     raster_written("wrongpatch/panel.9.png", &raster);
-    cli_check((packed("wrongpatch", "refused", NULL) == REDDO2D_UNREAD) &&
+    cli_check((packed("wrongpatch", "refused", EMBED_NULL) == REDDO2D_UNREAD) &&
                   EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_refused, .cap = REDDO2D_ART_PATH,
                              .other = "wrongpatch/panel.9.png", .other_len = 22u),
               "a second line at one side refuses with the path of the file");
@@ -286,7 +286,7 @@ static void meshes_checked(void)
     raster_written("project/images/body.png", &raster);
     text_written("project/meshed.skeleton", s_meshed);
     packer_begun();
-    cli_check((packed("project/images", "bare", NULL) == REDDO2D_READ) && (atlas_read("bare/ui.atlas") == 1u) &&
+    cli_check((packed("project/images", "bare", EMBED_NULL) == REDDO2D_READ) && (atlas_read("bare/ui.atlas") == 1u) &&
                   (region_of("body", REDDO2D_ATLAS_NO_INDEX).width == 1u),
               "with no skeleton, the whitespace goes");
     cli_check((packed("project/images", "kept", "project/meshed.skeleton") == REDDO2D_READ) &&
@@ -362,7 +362,7 @@ static void source_checked(void)
     settings.pack = 1u;
     settings.pack_source = REDDO2D_PACK_FOLDERS;
     const Reddo2dExportCfg call = {.text = s_exported,
-                                   .length = sizeof(s_exported) - 1u,
+                                   .length = EMBED_SIZEOF(s_exported) - 1u,
                                    .folder = folder,
                                    .out = into,
                                    .settings_read = &settings,
@@ -384,19 +384,19 @@ static void source_checked(void)
               "Attachments packs the images on show alone, and an atlas for each skeleton has its name");
 }
 
-// the atlas `relative` of the check unpacked into the folder `out` of the check, with the skeleton `project`, NULL for
-// none
+// the atlas `relative` of the check unpacked into the folder `out` of the check, with the skeleton `project`,
+// EMBED_NULL for none
 static unsigned int unpacked(const char *relative, const char *out, const char *project, unsigned int *count)
 {
     char path[PATH_MAX_LEN];
     char into[PATH_MAX_LEN];
     char skeleton[PATH_MAX_LEN];
-    path_of((project != NULL) ? project : "", skeleton);
+    path_of((project != EMBED_NULL) ? project : "", skeleton);
     const char *const projects[] = {skeleton};
     path_of(relative, path);
     path_of(out, into);
     return EMBED_CALL(reddo2d_atlas_unpack.unpacked, Reddo2dAtlasUnpackCfg, .path = path, .out = into,
-                      .projects_read = projects, .projects = (project != NULL) ? 1u : 0u, .sheet = &s_sheet,
+                      .projects_read = projects, .projects = (project != EMBED_NULL) ? 1u : 0u, .sheet = &s_sheet,
                       .count_out = count, .refused_out = s_refused, .line_out = &s_line, .owner = g_view_owner);
 }
 
@@ -463,7 +463,7 @@ static void cleared_checked(void)
     unsigned int count = 0u;
     Color corner = 0u;
     Color inside = 0u;
-    cli_check((unpacked("polygons/ui.atlas", "joined", NULL, &count) == REDDO2D_READ) && (count == 3u) &&
+    cli_check((unpacked("polygons/ui.atlas", "joined", EMBED_NULL, &count) == REDDO2D_READ) && (count == 3u) &&
                   (pixels_counted("joined/low.png", green, 0u, 0u, &corner) != 0u),
               "with no skeleton, an image from Polygons has parts of the other images");
     cli_check((unpacked("polygons/ui.atlas", "cleared", "halved/halved.skeleton", &count) == REDDO2D_READ) &&
@@ -499,45 +499,45 @@ static void unpack_checked(void)
     s_packer.most[0] = 16.0;
     s_packer.most[1] = 32.0;
     unsigned int count = 0u;
-    const unsigned int answer = packed("bars", "barred", NULL);
+    const unsigned int answer = packed("bars", "barred", EMBED_NULL);
     cli_check((answer == REDDO2D_READ) && (atlas_read("barred/ui.atlas") == 3u) &&
                   ((s_regions[0].rotate + s_regions[1].rotate + s_regions[2].rotate) > 0.0f),
               "a bar turns on a page that is not wide");
-    cli_check((unpacked("barred/ui.atlas", "unbarred", NULL, &count) == REDDO2D_READ) && (count == 3u) &&
+    cli_check((unpacked("barred/ui.atlas", "unbarred", EMBED_NULL, &count) == REDDO2D_READ) && (count == 3u) &&
                   images_same("bars/one_1.png", "unbarred/one_1.png") &&
                   images_same("bars/one_2.png", "unbarred/one_2.png") &&
                   images_same("bars/deep/three.png", "unbarred/deep/three.png"),
               "the unpack gives each image back, with no turn and with its whitespace");
     s_packer.premultiply = 1u;
-    cli_check((packed("bars", "carried", NULL) == REDDO2D_READ) &&
-                  (unpacked("carried/ui.atlas", "uncarried", NULL, &count) == REDDO2D_READ) &&
+    cli_check((packed("bars", "carried", EMBED_NULL) == REDDO2D_READ) &&
+                  (unpacked("carried/ui.atlas", "uncarried", EMBED_NULL, &count) == REDDO2D_READ) &&
                   images_same("bars/deep/three.png", "uncarried/deep/three.png"),
               "the colors of a page with pma go back to straight ones");
-    cli_check((unpacked("patched/ui.atlas", "unpatched", NULL, &count) == REDDO2D_READ) && (count == 1u) &&
+    cli_check((unpacked("patched/ui.atlas", "unpatched", EMBED_NULL, &count) == REDDO2D_READ) && (count == 1u) &&
                   images_same("patch/panel.9.png", "unpatched/panel.9.png"),
               "a ninepatch comes back with its lines");
     text_written("barred/out.atlas", "ui.png\nsize:16,16\na\nbounds:0,0,2,2\n../../b\nbounds:0,0,2,2\n");
-    cli_check((unpacked("barred/out.atlas", "unsafe", NULL, &count) == REDDO2D_UNKNOWN) && (s_line == 5u),
+    cli_check((unpacked("barred/out.atlas", "unsafe", EMBED_NULL, &count) == REDDO2D_UNKNOWN) && (s_line == 5u),
               "a name that goes out of the folder refuses at its line");
     text_written("barred/past.atlas", "ui.png\nsize:16,16\na\nbounds:10,0,20,2\n");
-    cli_check((unpacked("barred/past.atlas", "unsafe", NULL, &count) == REDDO2D_RANGE) && (s_line == 3u),
+    cli_check((unpacked("barred/past.atlas", "unsafe", EMBED_NULL, &count) == REDDO2D_RANGE) && (s_line == 3u),
               "a region past its page refuses at its line");
 }
 
 static void refused_checked(void)
 {
     packer_begun();
-    cli_check((packed("none", "refused", NULL) == REDDO2D_NAME_UNKNOWN) && (s_refused[0] != '\0'),
+    cli_check((packed("none", "refused", EMBED_NULL) == REDDO2D_NAME_UNKNOWN) && (s_refused[0] != '\0'),
               "a folder that is not there refuses");
     folder_made("wrong");
     text_written("wrong/pack.json", "{\npaddingX: 1\nfilterMin: Wrong\n}");
-    cli_check((packed("wrong", "refused", NULL) == REDDO2D_UNKNOWN) && (s_line == 3u) &&
+    cli_check((packed("wrong", "refused", EMBED_NULL) == REDDO2D_UNKNOWN) && (s_line == 3u) &&
                   EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_refused, .cap = REDDO2D_ART_PATH,
                              .other = "wrong/pack.json", .other_len = 15u),
               "a wrong word in a pack.json refuses at its line");
     text_written("wrong/pack.json", "{}");
     text_written("wrong/image.png", "this is no image of any kind");
-    cli_check((packed("wrong", "refused", NULL) == REDDO2D_UNREAD) &&
+    cli_check((packed("wrong", "refused", EMBED_NULL) == REDDO2D_UNREAD) &&
                   EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_refused, .cap = REDDO2D_ART_PATH,
                              .other = "wrong/image.png", .other_len = 15u),
               "a file that is no image refuses");

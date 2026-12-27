@@ -65,14 +65,14 @@ static void motion_one(PhysicsBodies *bodies, unsigned int at)
 static MotionLanes motion_lanes(const embed_i32 *table, unsigned int at)
 {
     MotionLanes lanes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = sizeof(lanes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = EMBED_SIZEOF(lanes));
     return lanes;
 }
 
 // the eight lanes `lanes` put back in the table `table` from the body `at`
 static void motion_lanes_put(embed_i32 *table, unsigned int at, MotionLanes lanes)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &lanes, .bytes = sizeof(lanes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &lanes, .bytes = EMBED_SIZEOF(lanes));
 }
 
 // the gravity and the move of the eight bodies from `at`

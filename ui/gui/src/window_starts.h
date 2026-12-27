@@ -8,7 +8,8 @@
 
 typedef struct WindowModulesCfg WindowModulesCfg;
 
-// The entries of the folder of the program, the folder of the tree, NULL for none, and the call that wakes the view
+// The entries of the folder of the program, the folder of the tree, EMBED_NULL for none, and the call that wakes the
+// view
 struct WindowModulesCfg
 {
     const StateEntries *entries;

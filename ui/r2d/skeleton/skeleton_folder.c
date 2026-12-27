@@ -46,7 +46,7 @@ static int folder_put(char *made, const char *front, embed_word bytes, const cha
     return mmgr_line_finish(&line) != 0u;
 }
 
-// the name of the node `node` as Rename takes it, or NULL for no such node
+// the name of the node `node` as Rename takes it, or EMBED_NULL for no such node
 static const char *folder_node_name(const Reddo2dSkeleton *skeleton, unsigned int node)
 {
     return EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .nodes_read = &node,
@@ -67,7 +67,7 @@ static int folder_vacant(const Reddo2dSkeleton *skeleton, unsigned int kind, con
     for (unsigned int at = 0u; vacant && (at < records); at += 1u)
     {
         const char *const name = folder_node_name(skeleton, REDDO2D_SKELETON_PLACE(kind, at));
-        vacant = (name == NULL) || !folder_starts(name, path);
+        vacant = (name == EMBED_NULL) || !folder_starts(name, path);
     }
     return vacant;
 }
@@ -85,7 +85,7 @@ int r2d_skeleton_folder_vacant(const R2dSkeletonFolderCfg *args)
         EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = args->path, .cap = stem, .other = "0123456789");
     const char *const last = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->path, .cap = stem, .byte = '/');
     // the last slash stands in the path, and the name after it keeps one byte at the least
-    const embed_word front = (last != NULL) ? ((embed_word)(last - args->path) + 1u) : 0u;
+    const embed_word front = (last != EMBED_NULL) ? ((embed_word)(last - args->path) + 1u) : 0u;
     stem -= ((stem - digits) > front) ? digits : 0u;
     int fits = 1;
     int vacant = 0;
@@ -93,7 +93,7 @@ int r2d_skeleton_folder_vacant(const R2dSkeletonFolderCfg *args)
     for (unsigned int number = 2u; fits && !vacant; number += 1u)
     {
         char end[16];
-        VerbaLinea line = mmgr_line_over(end, sizeof(end));
+        VerbaLinea line = mmgr_line_over(end, EMBED_SIZEOF(end));
         mmgr_line_decimal(&line, number, 1u);
         mmgr_line_ch(&line, '/');
         (void)mmgr_line_finish(&line);
@@ -113,12 +113,12 @@ int r2d_skeleton_folder_named(const R2dSkeletonFolderCfg *args)
     }
     embed_word slashes = 0u;
     const char *at = whole;
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
         // the rest of the name is shorter than the whole name
         at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = folder_length(at), .byte = '/');
-        slashes += (at != NULL) ? 1u : 0u;
-        at = (at != NULL) ? (at + 1) : NULL;
+        slashes += (at != EMBED_NULL) ? 1u : 0u;
+        at = (at != EMBED_NULL) ? (at + 1) : EMBED_NULL;
     }
     return EMBED_CALL(reddo2d_tree_folder.depth, Reddo2dTreeFolderCfg, .name = whole) == slashes;
 }
@@ -154,7 +154,7 @@ void r2d_skeleton_folder_dropped(const R2dSkeletonFolderCfg *args)
         args->path_out[(bytes != 0u) ? (bytes - 1u) : 0u] = '\0';
         const char *const last = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->path_out,
                                             .cap = REDDO2D_CHAIN_BYTES, .byte = '/');
-        args->path_out[(last != NULL) ? ((embed_word)(last - args->path_out) + 1u) : 0u] = '\0';
+        args->path_out[(last != EMBED_NULL) ? ((embed_word)(last - args->path_out) + 1u) : 0u] = '\0';
         depth -= 1u;
     }
 }
@@ -162,17 +162,18 @@ void r2d_skeleton_folder_dropped(const R2dSkeletonFolderCfg *args)
 // The new name of the record `name` of the move `read` into `made`. 1, or 0 where the record stays
 static int folder_name_made(const R2dSkeletonFolderRead *read, const char *name, char *made)
 {
-    if (read->given != NULL)
+    if (read->given != EMBED_NULL)
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made, .src = read->given, .cap = REDDO2D_CHAIN_BYTES);
         return 1;
     }
-    if ((read->from != NULL) && !folder_starts(name, read->from))
+    if ((read->from != EMBED_NULL) && !folder_starts(name, read->from))
     {
         return 0;
     }
-    const embed_word strip =
-        (read->from != NULL) ? read->strip : EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = name);
+    const embed_word strip = (read->from != EMBED_NULL)
+                                 ? read->strip
+                                 : EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = name);
     return folder_put(made, read->path_out, folder_length(read->path_out), name + strip) && !folder_equal(made, name);
 }
 
@@ -185,13 +186,13 @@ static void folder_names_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolder
         const unsigned int place = read->nodes[node];
         const int plain = (kind == REDDO2D_SKELETON_SKIN) && (REDDO2D_SKELETON_INDEX(place) == read->plain);
         const char *const name =
-            ((REDDO2D_SKELETON_KIND(place) == kind) && !plain) ? folder_node_name(skeleton, place) : NULL;
+            ((REDDO2D_SKELETON_KIND(place) == kind) && !plain) ? folder_node_name(skeleton, place) : EMBED_NULL;
         char *const made = names->made[names->count];
-        if ((name == NULL) || !folder_name_made(read, name, made))
+        if ((name == EMBED_NULL) || !folder_name_made(read, name, made))
         {
             continue;
         }
-        if ((read->followed != NULL) && folder_equal(name, read->followed))
+        if ((read->followed != EMBED_NULL) && folder_equal(name, read->followed))
         {
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->followed_out, .src = made,
                        .cap = REDDO2D_CHAIN_BYTES);
@@ -210,7 +211,7 @@ static int folder_path_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolderRe
         return folder_put(read->path_out, read->to, folder_length(read->to), "") || (read->to[0] == '\0');
     }
     const char *const name = folder_node_name(skeleton, read->lead);
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         return 0;
     }
@@ -227,25 +228,25 @@ void r2d_skeleton_folder_moved(const Reddo2dSkeleton *skeleton, void *context)
     R2dSkeletonFolderRead *const read = (R2dSkeletonFolderRead *)context;
     read->followed_out[0] = '\0';
     // a folder does not move into itself
-    const int inside = (read->from != NULL) && !read->grows && (read->strip < folder_length(read->from)) &&
+    const int inside = (read->from != EMBED_NULL) && !read->grows && (read->strip < folder_length(read->from)) &&
                        folder_starts(read->to, read->from);
     if (inside || (read->count == 0u) || !folder_path_made(skeleton, read))
     {
         return;
     }
-    const embed_word each = sizeof(char *) + sizeof(unsigned int) + REDDO2D_CHAIN_BYTES;
+    const embed_word each = EMBED_SIZEOF(char *) + EMBED_SIZEOF(unsigned int) + REDDO2D_CHAIN_BYTES;
     unsigned char *const cell =
         g_platform_guard->temporary_buf_alloc(((embed_word)read->count + 1u) * each, read->run.owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the pointers come first at the alignment of the cell, then the nodes, and then the texts
     const embed_word room = (embed_word)read->count + 1u;
-    FolderNames names = {
-        .names = (const char **)(void *)cell,
-        .nodes = (unsigned int *)(void *)(cell + (room * sizeof(char *))),
-        .made = (char (*)[REDDO2D_CHAIN_BYTES])(void *)(cell + (room * (sizeof(char *) + sizeof(unsigned int))))};
+    FolderNames names = {.names = (const char **)(void *)cell,
+                         .nodes = (unsigned int *)(void *)(cell + (room * EMBED_SIZEOF(char *))),
+                         .made = (char (*)[REDDO2D_CHAIN_BYTES])(
+                             void *)(cell + (room * (EMBED_SIZEOF(char *) + EMBED_SIZEOF(unsigned int))))};
     folder_names_made(skeleton, read, &names);
     // the cell of the run outlasts that of the names, and so the names go to the text first
     if (names.count != 0u)
@@ -254,11 +255,11 @@ void r2d_skeleton_folder_moved(const Reddo2dSkeleton *skeleton, void *context)
                          .nodes_read = names.nodes, .names_read = names.names, .nodes = names.count,
                          .options = REDDO2D_RENAME_KEEP_PATH);
     }
-    if (read->from != NULL)
+    if (read->from != EMBED_NULL)
     {
         // a folder that goes under another one keeps the end of its own path
         const char *const rest = read->from + read->strip;
-        VerbaLinea line = mmgr_line_over(read->path_out, sizeof(read->path_out));
+        VerbaLinea line = mmgr_line_over(read->path_out, EMBED_SIZEOF(read->path_out));
         mmgr_line_put(&line, read->to);
         mmgr_line_put(&line, rest);
         (void)mmgr_line_finish(&line);

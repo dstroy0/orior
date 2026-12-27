@@ -23,7 +23,7 @@ static void file_written(const char *root, const char *relative, const char *tex
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
         path[past_slash - 1ULL] = '\0';
@@ -83,7 +83,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -103,7 +103,7 @@ int program_main(int word_count, char **words)
 
     const GuiPaneTable *const table = gui_search_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "search") == table, "the Search tool has the table");
-    EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = NULL, .entries = NULL);
+    EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = EMBED_NULL, .entries = EMBED_NULL);
     cli_check((EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 0u) && report_is(""),
               "nothing is listed and nothing reported before a search");
     cli_check(EMBED_CALL(cli_search_pane.deadline_ms, CliSearchPaneCfg, .at = 0u) == 0ULL,
@@ -111,9 +111,10 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_search_pane.type, CliSearchPaneCfg, .text = "alpha", .size = 5ULL, .now_ms = 1000ULL);
     char query[CLI_SEARCH_QUERY_MAX];
     const unsigned long long length = EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = sizeof(query), .other = "alpha", .other_cap = 6u}) &&
-                  (length == 5ULL),
-              "the text typed is the query");
+    cli_check(
+        cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = EMBED_SIZEOF(query), .other = "alpha", .other_cap = 6u}) &&
+            (length == 5ULL),
+        "the text typed is the query");
     cli_check(EMBED_CALL(cli_search_pane.deadline_ms, CliSearchPaneCfg, .at = 0u) == 1000ULL + CLI_SEARCH_REST_MS,
               "the search waits the rest after the typing");
     cli_check(!EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = s_root, .now_ms = 1100ULL),
@@ -215,12 +216,12 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
                   search_ran("next-scope"),
               "the structural search choice runs Toggle Structural Search, and Next Scope runs by its ID");
-    cli_check(
-        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = " beta", .length = 5ULL,
-                   .root = s_root) &&
-            (EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query) == 10ULL) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = sizeof(query), .other = "alpha beta", .other_cap = 11u}),
-        "text typed while the field has the keys reaches the query");
+    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = " beta", .length = 5ULL,
+                         .root = s_root) &&
+                  (EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query) == 10ULL) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = query, .cap = EMBED_SIZEOF(query), .other = "alpha beta", .other_cap = 11u}),
+              "text typed while the field has the keys reaches the query");
     cli_check(
         EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Escape", .root = s_root) &&
             !pane->keys,
@@ -234,7 +235,7 @@ int program_main(int word_count, char **words)
               "the longer query finds its one line with the match's bytes");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Search", .tree = "");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(
         EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open) &&
             cellul.eq(&(CatenaFinitaCfg){.src = open.path, .cap = POOL_BYTES, .other = "a.txt", .other_cap = 6u}) &&
@@ -244,7 +245,7 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 1u),
               "a file's row pressed closes its lines and opens no file");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

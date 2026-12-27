@@ -65,7 +65,7 @@ static void query_run_walk(const EachNameIsFolderCfg *args)
     QueryRunsWalk *const walk = (QueryRunsWalk *)args->context;
     const unsigned long long number = EMBED_CALL(query_run_number, RunFolderCtx, .name = name, .is_folder = is_folder);
     // a walk passed no storage counts the runs and finds the highest number
-    if ((number != 0ULL) && (walk->path == NULL))
+    if ((number != 0ULL) && (walk->path == EMBED_NULL))
     {
         walk->count += 1u;
         walk->highest = (number > walk->highest) ? number : walk->highest;
@@ -108,7 +108,7 @@ unsigned int query_runs_each(const QueryFolderNumberCtx *args)
 
 unsigned int query_runs_count(const QueryFolderMaxCtx *args)
 {
-    QueryRunsWalk counting = {args->folder, NULL, NULL, 0u, 0u, 0ULL};
+    QueryRunsWalk counting = {args->folder, EMBED_NULL, EMBED_NULL, 0u, 0u, 0ULL};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                .each = query_run_walk, .context_bytess = &counting);
     return counting.count;
@@ -117,8 +117,8 @@ unsigned int query_runs_count(const QueryFolderMaxCtx *args)
 int query_runs_alloc(const QueryFolderRunsCtx *args)
 {
     QueryRuns *runs = args->runs;
-    *runs = (QueryRuns){NULL, NULL, 0u};
-    QueryRunsWalk counting = {args->folder, NULL, NULL, 0u, 0u, 0ULL};
+    *runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
+    QueryRunsWalk counting = {args->folder, EMBED_NULL, EMBED_NULL, 0u, 0u, 0ULL};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                .each = query_run_walk, .context_bytess = &counting);
     if (counting.count == 0u)
@@ -126,15 +126,16 @@ int query_runs_alloc(const QueryFolderRunsCtx *args)
         return 1;
     }
     runs->number = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)counting.count * sizeof(unsigned long long), g_query_owner);
-    runs->path = (runs->number != NULL) ? g_platform_guard->temporary_buf_alloc(
-                                              (unsigned long long)counting.count * QUERY_PATH_MAX_LEN, g_query_owner)
-                                        : NULL;
-    if (runs->path == NULL)
+        (unsigned long long)counting.count * EMBED_SIZEOF(unsigned long long), g_query_owner);
+    runs->path = (runs->number != EMBED_NULL)
+                     ? g_platform_guard->temporary_buf_alloc((unsigned long long)counting.count * QUERY_PATH_MAX_LEN,
+                                                             g_query_owner)
+                     : EMBED_NULL;
+    if (runs->path == EMBED_NULL)
     {
         g_platform_guard->buf_release(runs->number, g_query_owner);
         g_platform_guard->buf_release(runs->path, g_query_owner);
-        *runs = (QueryRuns){NULL, NULL, 0u};
+        *runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
         return 0;
     }
     runs->count = EMBED_CALL(query_folder_number_internal.runs_each, QueryFolderNumberCtx, .folder = args->folder,
@@ -162,7 +163,7 @@ EMBED_INLINE void query_civil(const RunFolderCtx *args)
 void query_next_name(const QueryFolderCapacityCtx *args)
 {
     // the highest number of the folder's runs, found by a walk that counts
-    QueryRunsWalk counting = {args->folder, NULL, NULL, 0u, 0u, 0ULL};
+    QueryRunsWalk counting = {args->folder, EMBED_NULL, EMBED_NULL, 0u, 0u, 0ULL};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                .each = query_run_walk, .context_bytess = &counting);
     const unsigned long long highest = counting.highest;
@@ -192,9 +193,9 @@ void query_by_name(const QueryCapacityPathNameCtx *args)
     char full_top[QUERY_PATH_MAX_LEN];
     char full_path[QUERY_PATH_MAX_LEN];
     const int both = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->top,
-                                .full = full_top, .capacity = sizeof(full_top)) &&
+                                .full = full_top, .capacity = EMBED_SIZEOF(full_top)) &&
                      EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->path,
-                                .full = full_path, .capacity = sizeof(full_path));
+                                .full = full_path, .capacity = EMBED_SIZEOF(full_path));
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = full_top, .cap = POOL_BYTES});
     if (both &&
         EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = full_path, .other_pointer = full_top, .size = length) &&
@@ -226,7 +227,7 @@ int query_open(const QueryCapacityQryPathCtx *args)
         mmgr_line_put(&named_line, args->qry_path);
         return mmgr_line_finish(&named_line) != 0ULL;
     }
-    if (args->crystal == NULL)
+    if (args->crystal == EMBED_NULL)
     {
         return 0;
     }
@@ -237,7 +238,7 @@ int query_open(const QueryCapacityQryPathCtx *args)
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = POOL_BYTES}), .set = "/\\");
     base = (base_end != 0ULL) ? (args->qry_path + base_end) : base;
     char restored[QUERY_PATH_MAX_LEN];
-    VerbaLinea restored_line = {restored, sizeof(restored), 0ULL};
+    VerbaLinea restored_line = {restored, EMBED_SIZEOF(restored), 0ULL};
     mmgr_line_put_n(&restored_line, args->qry_path, (unsigned long long)(base - args->qry_path));
     mmgr_line_put(&restored_line, "restored");
     VerbaLinea named_line = {args->named, args->capacity, 0ULL};
@@ -254,10 +255,10 @@ int query_open(const QueryCapacityQryPathCtx *args)
     {
         return 1;
     }
-    const char *const words[5] = {args->crystal, "read", args->qry_path, args->named, NULL};
+    const char *const words[5] = {args->crystal, "read", args->qry_path, args->named, EMBED_NULL};
     PlatformProgram read;
     return EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &read, .words = words,
-                      .folder = NULL, .output = QUERY_OUTPUT_NONE) &&
+                      .folder = EMBED_NULL, .output = QUERY_OUTPUT_NONE) &&
            (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &read) == 0LL);
 }
 
@@ -265,7 +266,7 @@ int query_crystal(const QueryCapacityRootCtx *args)
 {
     char base[64];
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "qry_crystal", .binary = base,
-               .capacity = sizeof(base));
+               .capacity = EMBED_SIZEOF(base));
     VerbaLinea line = {args->program, args->capacity, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/build/qry_crystal/engine/");
@@ -278,11 +279,11 @@ unsigned int query_retain_max(void)
 {
     char retain_text[32];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "QRY_RETAINED",
-                    .value_out = retain_text, .capacity = sizeof(retain_text)))
+                    .value_out = retain_text, .capacity = EMBED_SIZEOF(retain_text)))
     {
         return QUERY_RETAIN_MAX;
     }
-    char *end = NULL;
+    char *end = EMBED_NULL;
     const unsigned long max = (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = retain_text,
                                                         .end = (const char **)(&end), .base = 10);
     // a count recorded is far below what an unsigned int represents
@@ -292,7 +293,7 @@ unsigned int query_retain_max(void)
 void query_runs_prune(const QueryFolderMaxCtx *args)
 {
     char restored[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {restored, sizeof(restored), 0ULL};
+    VerbaLinea line = {restored, EMBED_SIZEOF(restored), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_put(&line, "/restored");
     if (mmgr_line_finish(&line) != 0ULL)
@@ -307,7 +308,7 @@ void query_runs_prune(const QueryFolderMaxCtx *args)
     }
     g_platform_guard->buf_release(runs.number, g_query_owner);
     g_platform_guard->buf_release(runs.path, g_query_owner);
-    runs = (QueryRuns){NULL, NULL, 0u};
+    runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
 }
 
 int query_latest_run(const QueryLoopsFolderCfg *args)
@@ -317,10 +318,10 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
     const QueryWriter *writer = args->writer;
     const char *crystal = args->crystal;
     char own_full[QUERY_PATH_MAX_LEN] = "";
-    if (args->own != NULL)
+    if (args->own != EMBED_NULL)
     {
         EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->own, .full = own_full,
-                   .capacity = sizeof(own_full));
+                   .capacity = EMBED_SIZEOF(own_full));
     }
     QueryRuns runs;
     (void)EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = folder, .runs = &runs);
@@ -330,10 +331,10 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
         char named[QUERY_PATH_MAX_LEN];
         char named_full[QUERY_PATH_MAX_LEN];
         if (!EMBED_CALL(query_capacity_qry_path_internal.open, QueryCapacityQryPathCtx, .qry_path = runs.path[at],
-                        .crystal = crystal, .named = named, .capacity = sizeof(named)) ||
-            ((args->own != NULL) &&
+                        .crystal = crystal, .named = named, .capacity = EMBED_SIZEOF(named)) ||
+            ((args->own != EMBED_NULL) &&
              EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = named, .full = named_full,
-                        .capacity = sizeof(named_full)) &&
+                        .capacity = EMBED_SIZEOF(named_full)) &&
              (cellul.eq(&(CatenaFinitaCfg){.src = named_full, .other = own_full, .cap = POOL_BYTES}))))
         {
             continue;
@@ -344,7 +345,7 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
         memor.cpy(&(MemoriaCfg){.dst = s_other.qry,
                                 .src = named,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) + 1u});
-        const unsigned char *bytes = NULL;
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         if (EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_other, .name = name,
                        .bytes_u8s = &bytes, .size_pointer = &size))
@@ -356,6 +357,6 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
     }
     g_platform_guard->buf_release(runs.number, g_query_owner);
     g_platform_guard->buf_release(runs.path, g_query_owner);
-    runs = (QueryRuns){NULL, NULL, 0u};
+    runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
     return latest == 1;
 }

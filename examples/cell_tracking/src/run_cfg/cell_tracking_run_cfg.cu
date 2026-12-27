@@ -91,7 +91,7 @@ char *cfg_copy(const char *piece)
     // The copy lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
     char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (copy != NULL)
+    if (copy != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = piece, .bytes = size);
     }
@@ -103,7 +103,7 @@ char *cfg_copy(const char *piece)
 bool name_output(TreeRules *rules, RunInputs *inputs, unsigned int output, const char *path)
 {
     platform_cell_released(inputs->outputs[output], platform_place_g_program_owner);
-    inputs->outputs[output] = path ? cfg_copy(path) : NULL;
+    inputs->outputs[output] = path ? cfg_copy(path) : EMBED_NULL;
     const char *const output_name = inputs->outputs[output];
     rules->export_directory = (output == 2u) ? output_name : rules->export_directory;
     rules->object_directory = (output == 3u) ? output_name : rules->object_directory;
@@ -113,12 +113,12 @@ bool name_output(TreeRules *rules, RunInputs *inputs, unsigned int output, const
 }
 
 // the file a named output writes: its own path, or index.html in the vis directory. The export and the object are
-// directories and write no file here. They give NULL, as does an index path longer than a path may be (reported)
+// directories and write no file here. They give EMBED_NULL, as does an index path longer than a path may be (reported)
 static const char *output_file(const char *output_name, unsigned int output, char *index_path, embed_word capacity)
 {
     if ((output == 2u) || (output == 3u))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (output != 4u)
     {
@@ -140,7 +140,7 @@ static const char *output_file(const char *output_name, unsigned int output, cha
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     return index_path;
 }
@@ -174,13 +174,13 @@ bool probe_output(const RunInputs *inputs, unsigned int output)
         return true;
     }
     char index_path[ENGINE_PATH_CAPACITY];
-    const char *const file = output_file(output_name, output, index_path, sizeof(index_path));
+    const char *const file = output_file(output_name, output, index_path, EMBED_SIZEOF(index_path));
     if (!file)
     {
         return false;
     }
     PlatformFile *const measurement = platform_file_open(file, "rb");
-    const bool existed = (measurement != NULL);
+    const bool existed = (measurement != EMBED_NULL);
     if (measurement)
     {
         platform_file_close(measurement);
@@ -216,7 +216,7 @@ bool probe_output(const RunInputs *inputs, unsigned int output)
 bool open_output(TreeRules *rules, const RunInputs *inputs, unsigned int output)
 {
     const char *const output_name = inputs->outputs[output];
-    PlatformFile **const files[RUN_OUTPUTS] = {&rules->edges,     &rules->coherence, NULL,          NULL,
+    PlatformFile **const files[RUN_OUTPUTS] = {&rules->edges,     &rules->coherence, EMBED_NULL,    EMBED_NULL,
                                                &rules->vis_index, &rules->pool,      &rules->nodes, &rules->submission};
     if (output_name && !engine_directories_make(output_name, (output >= 2u) && (output <= 4u)))
     {
@@ -235,7 +235,7 @@ bool open_output(TreeRules *rules, const RunInputs *inputs, unsigned int output)
         return true;
     }
     char index_path[ENGINE_PATH_CAPACITY];
-    const char *const name = output_file(output_name, output, index_path, sizeof(index_path));
+    const char *const name = output_file(output_name, output, index_path, EMBED_SIZEOF(index_path));
     if (!name)
     {
         return false;
@@ -360,11 +360,11 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int capacity = (unsigned int)(length / 2u) + 4u;
     CfgJsonToken *const tokens = (CfgJsonToken *)platform_cell_taken(
-        (embed_word)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)capacity * EMBED_SIZEOF(CfgJsonToken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     bool ok = text && tokens && (platform_file_read_items(text, 1u, length, file) == length);
     platform_file_close(file);
     CfgJsonParse parse;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = sizeof(parse), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = EMBED_SIZEOF(parse), .val = 0);
     ok = ok && cfg_json_parse(text, length, tokens, capacity, &parse);
     if (text && tokens && parse.reason)
     {
@@ -391,7 +391,7 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
         const CfgJsonToken *const token = &tokens[value];
         if (cfg_json_names(text, &tokens[key], "scheme"))
         {
-            ok = (cfg_json_string(text, token, word, sizeof(word)) &&
+            ok = (cfg_json_string(text, token, word, EMBED_SIZEOF(word)) &&
                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                               .other = CFG_SCHEME, .ci = EMBED_FALSE))) ||
                  cfg_error(path, text, token->start, "scheme is not cell_tracking.cfg");
@@ -436,7 +436,7 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
                 }
                 if (cfg_json_names(text, &tokens[rule], "climb"))
                 {
-                    const bool read = cfg_json_string(text, setting, word, sizeof(word));
+                    const bool read = cfg_json_string(text, setting, word, EMBED_SIZEOF(word));
                     int mode = -1;
                     for (int at = 0; read && (at < 4); at += 1)
                     {
@@ -504,17 +504,17 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
                     continue;
                 }
                 const bool none = (tokens[paths[at]].type == CFG_JSON_NULL);
-                ok = none || cfg_json_string(text, &tokens[paths[at]], word, sizeof(word)) ||
+                ok = none || cfg_json_string(text, &tokens[paths[at]], word, EMBED_SIZEOF(word)) ||
                      cfg_error(path, text, tokens[paths[at]].start, errors[at]);
                 platform_cell_released(*fields[at], platform_place_g_program_owner);
-                *fields[at] = (ok && !none) ? cfg_copy(word) : NULL;
+                *fields[at] = (ok && !none) ? cfg_copy(word) : EMBED_NULL;
             }
             if (ok && species)
             {
-                ok = cfg_json_string(text, &tokens[species], word, sizeof(word)) ||
+                ok = cfg_json_string(text, &tokens[species], word, EMBED_SIZEOF(word)) ||
                      cfg_error(path, text, tokens[species].start, "species is a name");
                 platform_cell_released(inputs->species, platform_place_g_program_owner);
-                inputs->species = ok ? cfg_copy(word) : NULL;
+                inputs->species = ok ? cfg_copy(word) : EMBED_NULL;
             }
             if (ok && voxel)
             {
@@ -544,14 +544,14 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
                 inputs->count = 0u;
                 // The samples last in the inputs until first_samples or the next cfg: the persistent tier
                 inputs->samples =
-                    (char **)platform_cell_cleared((embed_word)tokens[samples].count + 1u, sizeof(char *),
+                    (char **)platform_cell_cleared((embed_word)tokens[samples].count + 1u, EMBED_SIZEOF(char *),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
                 for (unsigned int at = 0u; ok && (at < tokens[samples].count); at += 1u)
                 {
                     const unsigned int element = samples + 1u + at;
-                    ok = cfg_json_string(text, &tokens[element], word, sizeof(word)) ||
+                    ok = cfg_json_string(text, &tokens[element], word, EMBED_SIZEOF(word)) ||
                          cfg_error(path, text, tokens[element].start, "a sample is a name");
-                    inputs->samples[at] = ok ? cfg_copy(word) : NULL;
+                    inputs->samples[at] = ok ? cfg_copy(word) : EMBED_NULL;
                     inputs->count += (unsigned int)ok;
                 }
             }
@@ -569,15 +569,15 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
             {
                 const CfgJsonToken *const setting = &tokens[output + 1u];
                 int at = -1;
-                for (int name = 0; name < (int)(sizeof(OUTPUT_NAMES) / sizeof(OUTPUT_NAMES[0])); name += 1)
+                for (int name = 0; name < (int)(EMBED_SIZEOF(OUTPUT_NAMES) / EMBED_SIZEOF(OUTPUT_NAMES[0])); name += 1)
                 {
                     at = cfg_json_names(text, &tokens[output], OUTPUT_NAMES[name]) ? name : at;
                 }
                 const bool none = (setting->type == CFG_JSON_NULL);
                 ok = ((at >= 0) || cfg_error(path, text, tokens[output].start, "output has no such output")) &&
-                     (none || cfg_json_string(text, setting, word, sizeof(word)) ||
+                     (none || cfg_json_string(text, setting, word, EMBED_SIZEOF(word)) ||
                       cfg_error(path, text, setting->start, "an output is a path or null")) &&
-                     name_output(rules, inputs, (unsigned int)at, none ? NULL : word);
+                     name_output(rules, inputs, (unsigned int)at, none ? EMBED_NULL : word);
                 output = tokens[output + 1u].next;
             }
         }
@@ -612,10 +612,11 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
 bool first_samples(RunInputs *inputs, bool from_source)
 {
     const char *const directory = from_source ? inputs->source : inputs->set;
-    char **names = NULL;
-    const embed_word count = (directory != NULL) ? (embed_word)(from_source ? engine_source_samples(directory, &names)
-                                                                            : engine_set_samples(directory, &names))
-                                                 : 0u;
+    char **names = EMBED_NULL;
+    const embed_word count = (directory != EMBED_NULL)
+                                 ? (embed_word)(from_source ? engine_source_samples(directory, &names)
+                                                            : engine_set_samples(directory, &names))
+                                 : 0u;
     const embed_word taken = (count < inputs->first) ? count : inputs->first;
     for (embed_word at = taken; at < count; at += 1u)
     {

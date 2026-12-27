@@ -30,10 +30,10 @@ extern "C" unsigned int engine_sort_unique(unsigned long long *keys, unsigned in
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)(count) * (unsigned long long)(sizeof(unsigned long long)),
+            platform_cell_taken((unsigned long long)(count) * (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(unsigned long long), .scratch = sort_room,
-                         .count = count, .order = engine_order_keys);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = EMBED_SIZEOF(unsigned long long),
+                         .scratch = sort_room, .count = count, .order = engine_order_keys);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     unsigned int unique_count = 1u;
@@ -50,15 +50,15 @@ extern "C" unsigned int engine_sort_unique(unsigned long long *keys, unsigned in
 
 extern "C" long engine_key_encode(const EngineStep *steps, unsigned int count, CycleKey **key, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENGINE_ERROR;
     }
-    if (!ENGINE_CHECK(key != NULL, &key, error, ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK(key != EMBED_NULL, &key, error, ENGINE_ERROR_REQUEST))
     {
         return ENGINE_ERROR;
     }
-    *key = NULL;
+    *key = EMBED_NULL;
     EngineKey math;
     const KeymathEncodeRequest encode_request = {steps, count, &math, error};
     if (!ENGINE_CHECK(keymath_encode(&encode_request) != KEYMATH_ERROR, steps, error, ENGINE_ERROR_REQUEST))
@@ -94,21 +94,22 @@ static int engine_record_layout_device(const EngineRecordRequest *request, Engin
                                           request->tables,       request->table_count, request->reuse};
     char report_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *const report =
-        (platform_environment("CYCLE_RECORD_REPORT", report_text, sizeof(report_text)) != 0ULL) ? report_text : NULL;
-    return layout_device_agrees(&layout_request, layout, (report != NULL) && (report[0] == '1'));
+        (platform_environment("CYCLE_RECORD_REPORT", report_text, EMBED_SIZEOF(report_text)) != 0ULL) ? report_text
+                                                                                                      : EMBED_NULL;
+    return layout_device_agrees(&layout_request, layout, (report != EMBED_NULL) && (report[0] == '1'));
 }
 
 extern "C" long engine_record_encode(const EngineRecordRequest *request, CycleRecord **record, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENGINE_ERROR;
     }
-    if (!ENGINE_CHECK((request != NULL) && (record != NULL), request, error, ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK((request != EMBED_NULL) && (record != EMBED_NULL), request, error, ENGINE_ERROR_REQUEST))
     {
         return ENGINE_ERROR;
     }
-    *record = NULL;
+    *record = EMBED_NULL;
     EngineRecordKey math;
     const KeymathRecordRequest encode_request = {request->steps,
                                                  request->count,
@@ -140,8 +141,8 @@ extern "C" long engine_record_encode(const EngineRecordRequest *request, CycleRe
         key_schedule_record_release(&layout);
         return ENGINE_ERROR;
     }
-    for (unsigned int output = 0u;
-         (request->output_offset != NULL) && (request->output_bits != NULL) && (output < request->output_count);
+    for (unsigned int output = 0u; (request->output_offset != EMBED_NULL) && (request->output_bits != EMBED_NULL) &&
+                                   (output < request->output_count);
          output += 1u)
     {
         request->output_offset[output] = layout.step_table[request->outputs[output]].out_offset;
@@ -154,15 +155,15 @@ extern "C" long engine_record_encode(const EngineRecordRequest *request, CycleRe
 
 extern "C" long engine_record_bytes(const EngineRecordRequest *request, EngineRecordBytes *bytes, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENGINE_ERROR;
     }
-    if (!ENGINE_CHECK((request != NULL) && (bytes != NULL), request, error, ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK((request != EMBED_NULL) && (bytes != EMBED_NULL), request, error, ENGINE_ERROR_REQUEST))
     {
         return ENGINE_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .bytes = sizeof(*bytes), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .bytes = EMBED_SIZEOF(*bytes), .val = 0);
     // the encode and the layout of the host, as engine_record_encode runs them
     EngineRecordKey math;
     const KeymathRecordRequest encode_request = {request->steps,
@@ -216,7 +217,7 @@ extern "C" unsigned long long engine_record_sweep_bytes(const EngineRecordBytes 
 {
     // the takes of engine_record_sweep, in its order: the records, each member that no member before it shares, and
     // the index. The run takes its own cells while the sweep keeps these
-    unsigned long long bytes = platform_cell_bytes(request->count * record->out_limbs * sizeof(unsigned int));
+    unsigned long long bytes = platform_cell_bytes(request->count * record->out_limbs * EMBED_SIZEOF(unsigned int));
     for (unsigned int member = 0u; member < record->members; member += 1u)
     {
         int shared = 0;
@@ -226,23 +227,25 @@ extern "C" unsigned long long engine_record_sweep_bytes(const EngineRecordBytes 
                                 (request->bodies[earlier] == request->bodies[member]) &&
                                 (record->in_limbs[earlier] == record->in_limbs[member]));
         }
-        bytes += (shared != 0)
-                     ? 0ULL
-                     : platform_cell_bytes(request->bodies[member] * record->in_limbs[member] * sizeof(unsigned int));
+        bytes +=
+            (shared != 0)
+                ? 0ULL
+                : platform_cell_bytes(request->bodies[member] * record->in_limbs[member] * EMBED_SIZEOF(unsigned int));
     }
-    bytes +=
-        (request->index != NULL) ? platform_cell_bytes(request->count * record->members * sizeof(unsigned int)) : 0ULL;
+    bytes += (request->index != EMBED_NULL)
+                 ? platform_cell_bytes(request->count * record->members * EMBED_SIZEOF(unsigned int))
+                 : 0ULL;
     return bytes + cycle_record_run_bytes(record->out_limbs, request->count);
 }
 
 extern "C" long engine_record_host(const EngineRecordRequest *request, const EngineRecordSweep *sweep)
 {
-    if ((sweep == NULL) || (sweep->error == NULL))
+    if ((sweep == EMBED_NULL) || (sweep->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     EngineError *const error = sweep->error;
-    if (!ENGINE_CHECK(request != NULL, request, error, ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK(request != EMBED_NULL, request, error, ENGINE_ERROR_REQUEST))
     {
         return ENGINE_ERROR;
     }
@@ -273,7 +276,7 @@ extern "C" long engine_record_host(const EngineRecordRequest *request, const Eng
         return ENGINE_ERROR;
     }
     CycleRecordHostRequest run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     run.layout = &layout;
     for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
     {
@@ -291,25 +294,25 @@ extern "C" long engine_record_host(const EngineRecordRequest *request, const Eng
 
 extern "C" long engine_record_sweep(const EngineRecordSweep *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     EngineError *const error = request->error;
     const unsigned int members = cycle_record_members(request->record);
-    const embed_word index_words = (request->index != NULL) ? (embed_word)request->count * members : 0u;
+    const embed_word index_words = (request->index != EMBED_NULL) ? (embed_word)request->count * members : 0u;
     const embed_word out_words = (embed_word)request->count * cycle_record_out_limbs(request->record);
     CycleRecordRunRequest run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     run.error = error;
     // The members and the index cross in, and the records are a room. Each is a cell of the job, given back after the
     // records cross out
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
-    void *cell = NULL;
-    int ok = ENGINE_CHECK((members != 0u) && (out_words != 0u) && (request->sweep_microseconds != NULL), request, error,
-                          ENGINE_ERROR_REQUEST) &&
-             ENGINE_CHECK(tessera_job_cells_room(&cells, out_words * sizeof(unsigned int), &cell), request, error,
+    void *cell = EMBED_NULL;
+    int ok = ENGINE_CHECK((members != 0u) && (out_words != 0u) && (request->sweep_microseconds != EMBED_NULL), request,
+                          error, ENGINE_ERROR_REQUEST) &&
+             ENGINE_CHECK(tessera_job_cells_room(&cells, out_words * EMBED_SIZEOF(unsigned int), &cell), request, error,
                           ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
     unsigned int *const device_out = (unsigned int *)cell;
@@ -327,17 +330,17 @@ extern "C" long engine_record_sweep(const EngineRecordSweep *request)
         const embed_word in_words = (embed_word)request->bodies[member] * in_limbs;
         ok = (shared != member) ||
              (ENGINE_CHECK(in_words != 0u, &request->bodies[member], error, ENGINE_ERROR_REQUEST) &&
-              ENGINE_CHECK(
-                  tessera_job_cells_in(&cells, request->magnitudes[member], in_words * sizeof(unsigned int), &cell),
-                  &request->magnitudes[member], error, ENGINE_ERROR_RESOURCE));
+              ENGINE_CHECK(tessera_job_cells_in(&cells, request->magnitudes[member],
+                                                in_words * EMBED_SIZEOF(unsigned int), &cell),
+                           &request->magnitudes[member], error, ENGINE_ERROR_RESOURCE));
         run.device_in[member] = (shared != member) ? run.device_in[shared] : (const unsigned int *)cell;
         run.bodies[member] = request->bodies[member];
     }
     if (ok && (index_words != 0u))
     {
-        ok = ENGINE_CHECK(tessera_job_cells_in(&cells, request->index, index_words * sizeof(unsigned int), &cell),
+        ok = ENGINE_CHECK(tessera_job_cells_in(&cells, request->index, index_words * EMBED_SIZEOF(unsigned int), &cell),
                           request->index, error, ENGINE_ERROR_RESOURCE);
-        run.device_index = (ok != 0) ? (const unsigned int *)cell : NULL;
+        run.device_index = (ok != 0) ? (const unsigned int *)cell : EMBED_NULL;
     }
     const unsigned long long started = engine_clock_microseconds();
     run.record = request->record;
@@ -345,8 +348,9 @@ extern "C" long engine_record_sweep(const EngineRecordSweep *request)
     run.device_out = device_out;
     ok = ok && (cycle_record_run(&run) == (long)request->count);
     *request->sweep_microseconds = engine_clock_microseconds() - started;
-    ok = ok && ENGINE_CHECK(tessera_job_crossed_out(request->records, device_out, out_words * sizeof(unsigned int)),
-                            request->records, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         ENGINE_CHECK(tessera_job_crossed_out(request->records, device_out, out_words * EMBED_SIZEOF(unsigned int)),
+                      request->records, error, ENGINE_ERROR_RESOURCE);
     tessera_job_cells_given(&cells);
     return (ok != 0) ? (long)request->count : ENGINE_ERROR;
 }

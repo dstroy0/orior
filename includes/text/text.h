@@ -4,8 +4,8 @@
 // text cut into words at it. Also the count of the characters and UTF-16 units of a text (text.c)
 #ifndef TEXT_H
 #define TEXT_H
-#include "../base/bounds/bounds.h"
 #include "../../deps/mmgr/src/verba_scribo/verba_linea.h"
+#include "../base/bounds/bounds.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct TextSizeAtCfg TextSizeAtCfg;
@@ -105,7 +105,7 @@ unsigned long long text_back_end(const TextAtSizeClassesCfg *args);
 // The first place from `at` below `size` whose byte is of neither, `size` where there is none. The place past the last
 // such byte before `at`, 0 where there is none. The first place from `at` with `first` and then `second`, `size` where
 // there is none. The number that the decimal digits from `at` below `size` write, all ones past 19 digits, with the
-// place past them in `end` where it is not NULL. Each walks a word at a time
+// place past them in `end` where it is not EMBED_NULL. Each walks a word at a time
 unsigned long long text_to_class(const TextAtSizeClassesCfg *args);
 unsigned long long text_end_class(const TextAtSizeClassesCfg *args);
 unsigned long long text_back_end_class(const TextAtSizeClassesCfg *args);
@@ -115,7 +115,7 @@ unsigned long long text_text_number(const TextAtSizeCfg *args);
 // read goes a word at a time to the word of the unit, and a byte at a time inside it
 unsigned long long text_unit_byte(const TextAtSizeCfg *args);
 // the number that the hex digits from `at` below `size` write, in either case, all ones past 16 digits. The place past
-// them goes into `end` where it is not NULL
+// them goes into `end` where it is not EMBED_NULL
 unsigned long long text_text_hex(const TextAtSizeCfg *args);
 
 // the bytes of `size` bytes of `text` its whitespace at the start takes; and the length of the text with its
@@ -151,8 +151,8 @@ int text_find_last(const TextSizeAtCfg *args);
 // bytes. 1 with the end in `end`, or 0 where no quote starts at `at`
 int text_quoted_end(const TextAtSizeCfg *args);
 
-// the last place of `byte` in `length` bytes of `text`, or NULL where it is not there; and the value of the hex digit
-// `byte`, 16 where it is none
+// the last place of `byte` in `length` bytes of `text`, or EMBED_NULL where it is not there; and the value of the hex
+// digit `byte`, 16 where it is none
 const char *text_last(const TextByteCfg *args);
 unsigned int text_hex_digit(const TextByteCfg *args);
 

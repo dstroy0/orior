@@ -166,7 +166,7 @@ static void arto_sieve_said(int errors, VerbaLinea *line)
 static void arto_sieve_failed(const char *source, const char *what)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "arto: ");
     mmgr_line_put(&line, source);
     mmgr_line_put(&line, ": ");
@@ -183,22 +183,23 @@ static int arto_sieve_priced(const unsigned short *lanes, const unsigned long lo
     EngineStream stream;
     unsigned int floors = 0u;
     unsigned int kept = 0u;
-    int ok = entry_iapx_encode(lanes, extent, planes, NULL, &stream, &floors, error);
+    int ok = entry_iapx_encode(lanes, extent, planes, EMBED_NULL, &stream, &floors, error);
     // The flat form is one job of the coder, on one core. The workers of the byte form thus code beside it
     const unsigned long long raw = 2ULL * extent[0] * extent[1] * extent[2] * extent[3];
     // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
-    CompressionBytesInput input = {(const unsigned char *)lanes, raw, NULL, ~0ULL};
-    CompressionBytesPending pending = {NULL};
+    CompressionBytesInput input = {(const unsigned char *)lanes, raw, EMBED_NULL, ~0ULL};
+    CompressionBytesPending pending = {EMBED_NULL};
     ok = ok && compression_bytes_begun(&input, 1u, &pending, error);
-    ok = ok && entry_iapx_formed(lanes, planes, ENTRY_FORM_WORDS | ENTRY_FORM_FLAT, NULL, NULL, &stream, &kept, error);
+    ok = ok && entry_iapx_formed(lanes, planes, ENTRY_FORM_WORDS | ENTRY_FORM_FLAT, EMBED_NULL, EMBED_NULL, &stream,
+                                 &kept, error);
     // the end runs after a failure too, as its workers read the lanes
     ok = compression_bytes_ended(&pending, error) && ok;
-    const EntryBytesAhead ahead = {NULL, input.length};
-    ok = ok && entry_iapx_formed(lanes, planes, ENTRY_FORM_WORDS | ENTRY_FORM_BYTES | ENTRY_FORM_RAW, &ahead, NULL,
-                                 &stream, &kept, error);
+    const EntryBytesAhead ahead = {EMBED_NULL, input.length};
+    ok = ok && entry_iapx_formed(lanes, planes, ENTRY_FORM_WORDS | ENTRY_FORM_BYTES | ENTRY_FORM_RAW, &ahead,
+                                 EMBED_NULL, &stream, &kept, error);
     if (ok != 0)
     {
-        *bytes = krep_crystal_bytes(&stream, NULL);
+        *bytes = krep_crystal_bytes(&stream, EMBED_NULL);
     }
     return ok;
 }
@@ -416,7 +417,7 @@ static NoiseField arto_sieve_cropped(ArtoSieveRun *run)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &run->crop[frame * crop_plane],
                    .src = &field->samples[(frame * plane) + above],
-                   .bytes = (embed_word)(crop_plane * sizeof(unsigned short)));
+                   .bytes = (embed_word)(crop_plane * EMBED_SIZEOF(unsigned short)));
     }
     return (NoiseField){
         .samples = run->crop, .frames = field->frames, .rows = run->crop_rows, .columns = field->columns};
@@ -614,8 +615,8 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
 {
     const int clips = arto_sieve_readers[at].kind == ARTO_READ_CLIPS;
     unsigned long long count = 0ULL;
-    const int counted = clips ? noise_clips_read(&run->field, run->top, NULL, 0ULL, &count)
-                              : noise_impulses_read(&run->field, NULL, 0ULL, &count, ARTO_SIEVE_PLACE);
+    const int counted = clips ? noise_clips_read(&run->field, run->top, EMBED_NULL, 0ULL, &count)
+                              : noise_impulses_read(&run->field, EMBED_NULL, 0ULL, &count, ARTO_SIEVE_PLACE);
     if (counted == 0)
     {
         return ARTO_READ_FAILED;
@@ -626,9 +627,9 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
         return ARTO_READ_EMPTY;
     }
     NoisePoint *const points =
-        (NoisePoint *)platform_cell_taken(count * sizeof(NoisePoint), ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY);
+        (NoisePoint *)platform_cell_taken(count * EMBED_SIZEOF(NoisePoint), ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long read_count = 0ULL;
-    const int read = (points != NULL) &&
+    const int read = (points != EMBED_NULL) &&
                      (clips ? noise_clips_read(&run->field, run->top, points, count, &read_count)
                             : noise_impulses_read(&run->field, points, count, &read_count, ARTO_SIEVE_PLACE)) &&
                      (read_count == count);
@@ -639,10 +640,10 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
     const unsigned long long rows = (count + side - 1ULL) / side;
     const unsigned long long square = rows * side;
     unsigned short *const squares = (unsigned short *)platform_cell_cleared(
-        ARTO_SIEVE_POINT_PLANES * square, sizeof(unsigned short), ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY);
+        ARTO_SIEVE_POINT_PLANES * square, EMBED_SIZEOF(unsigned short), ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long plane = (unsigned long long)run->field.rows * run->field.columns;
     unsigned long long last = 0ULL;
-    for (unsigned long long point = 0ULL; (read != 0) && (squares != NULL) && (point < count); point += 1ULL)
+    for (unsigned long long point = 0ULL; (read != 0) && (squares != EMBED_NULL) && (point < count); point += 1ULL)
     {
         const NoisePoint *const one = &points[point];
         const unsigned long long address =
@@ -656,7 +657,7 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
     }
     const unsigned long long extent[4] = {ARTO_SIEVE_POINT_PLANES, 1ULL, rows, side};
     unsigned long long bytes = 0ULL;
-    const int priced = (read != 0) && (squares != NULL) &&
+    const int priced = (read != 0) && (squares != EMBED_NULL) &&
                        arto_sieve_priced(squares, extent, ARTO_SIEVE_POINT_PLANES, &bytes, &run->error);
     platform_cell_released(squares, ARTO_SIEVE_PLACE);
     run->points[at] = points;
@@ -664,7 +665,7 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
     if ((priced == 0) || (noise_term_stripped(&run->field, &run->terms[at]) == 0))
     {
         platform_cell_released(points, ARTO_SIEVE_PLACE);
-        run->points[at] = NULL;
+        run->points[at] = EMBED_NULL;
         return ARTO_READ_FAILED;
     }
     *own = bytes + ARTO_SIEVE_COUNT_BYTES;
@@ -726,7 +727,7 @@ static void arto_sieve_restored(ArtoSieveRun *run, unsigned int at)
         (void)noise_term_restored(&run->field, &run->terms[at]);
         // a reader of points took their cell at its read, and the field now holds them again
         platform_cell_released(run->points[at], ARTO_SIEVE_PLACE);
-        run->points[at] = NULL;
+        run->points[at] = EMBED_NULL;
     }
 }
 
@@ -748,7 +749,7 @@ static void arto_sieve_offer_said(const ArtoSieveRun *run, unsigned int at, cons
 {
     const ArtoSieveReader *const reader = &arto_sieve_readers[at];
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, pass);
     mmgr_line_put(&line, reader->name);
     arto_sieve_names(&line, reader);
@@ -776,7 +777,7 @@ static void arto_sieve_offer_said(const ArtoSieveRun *run, unsigned int at, cons
 static void arto_sieve_empty_said(const ArtoSieveRun *run, unsigned int at, const char *pass)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, pass);
     mmgr_line_put(&line, arto_sieve_readers[at].name);
     mmgr_line_put(&line, ": no term");
@@ -845,7 +846,7 @@ static int arto_sieve_alone(ArtoSieveRun *run, unsigned long long start, unsigne
 static void arto_sieve_skip_said(unsigned int at, unsigned long long alone, unsigned long long held)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  sieve, ");
     mmgr_line_put(&line, arto_sieve_readers[at].name);
     mmgr_line_put(&line, ": no term kept yet, and its sum alone of ");
@@ -906,7 +907,7 @@ static int arto_sieve_sieved(ArtoSieveRun *run)
 static void arto_sieve_unread(void)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  no reader yet:");
     unsigned int listed = 0u;
     for (unsigned int place = 0u; place < NOISE_CATALOG_COUNT; place += 1u)
@@ -950,7 +951,7 @@ static void arto_sieve_ended(const char *source, const ArtoSieveRun *run, unsign
                              unsigned long long lanes, unsigned long long differ)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, source);
     mmgr_line_put(&line, ": the sieve ends at ");
     mmgr_line_decimal(&line, run->sieve.held, 1u);
@@ -968,7 +969,7 @@ static void arto_sieve_ended(const char *source, const ArtoSieveRun *run, unsign
 
 static void *arto_sieve_cell(int ok, unsigned long long bytes)
 {
-    return ok ? platform_cell_taken(bytes, ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY) : NULL;
+    return ok ? platform_cell_taken(bytes, ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY) : EMBED_NULL;
 }
 
 // The cells of the run, on the temporary tier above the source's lanes. They go back last first, the order that the
@@ -1015,31 +1016,34 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
     const unsigned long long band_tables = ARTO_SIEVE_RANK_BANDS * (unsigned long long)NOISE_SITE_VALUES;
     const unsigned long long site_most = (lanes < band_tables) ? lanes : band_tables;
     most = (site_most > most) ? site_most : most;
-    run->source = (unsigned short *)arto_sieve_cell(1, lanes * sizeof(unsigned short));
+    run->source = (unsigned short *)arto_sieve_cell(1, lanes * EMBED_SIZEOF(unsigned short));
     // the tables fill their last row past their values
-    run->coded = (unsigned short *)arto_sieve_cell(run->source != NULL,
-                                                   (most + ARTO_SIEVE_TABLE_COLUMNS) * sizeof(unsigned short));
-    run->ranks = (unsigned short *)arto_sieve_cell(run->coded != NULL, ARTO_SIEVE_LANE_VALUES * sizeof(unsigned short));
-    run->site_ranks = (unsigned short *)arto_sieve_cell(run->ranks != NULL, site_tables * sizeof(unsigned short));
-    run->band_ranks = (unsigned short *)arto_sieve_cell(run->site_ranks != NULL, band_tables * sizeof(unsigned short));
-    run->crop =
-        (unsigned short *)arto_sieve_cell(run->band_ranks != NULL, (unsigned long long)field->frames * run->crop_rows *
-                                                                       field->columns * sizeof(unsigned short));
-    run->remainders = (unsigned short *)arto_sieve_cell(run->crop != NULL, lanes * sizeof(unsigned short));
-    int ok = run->remainders != NULL;
+    run->coded = (unsigned short *)arto_sieve_cell(run->source != EMBED_NULL,
+                                                   (most + ARTO_SIEVE_TABLE_COLUMNS) * EMBED_SIZEOF(unsigned short));
+    run->ranks = (unsigned short *)arto_sieve_cell(run->coded != EMBED_NULL,
+                                                   ARTO_SIEVE_LANE_VALUES * EMBED_SIZEOF(unsigned short));
+    run->site_ranks =
+        (unsigned short *)arto_sieve_cell(run->ranks != EMBED_NULL, site_tables * EMBED_SIZEOF(unsigned short));
+    run->band_ranks =
+        (unsigned short *)arto_sieve_cell(run->site_ranks != EMBED_NULL, band_tables * EMBED_SIZEOF(unsigned short));
+    run->crop = (unsigned short *)arto_sieve_cell(run->band_ranks != EMBED_NULL, (unsigned long long)field->frames *
+                                                                                     run->crop_rows * field->columns *
+                                                                                     EMBED_SIZEOF(unsigned short));
+    run->remainders = (unsigned short *)arto_sieve_cell(run->crop != EMBED_NULL, lanes * EMBED_SIZEOF(unsigned short));
+    int ok = run->remainders != EMBED_NULL;
     for (unsigned int at = 0u; at < ARTO_SIEVE_READERS; at += 1u)
     {
         // a reader of a term holds its values, and the count names it: the others hold none
         if (run->counts[at] != 0ULL)
         {
-            run->values[at] = (unsigned short *)arto_sieve_cell(ok, run->counts[at] * sizeof(unsigned short));
-            ok = ok && (run->values[at] != NULL);
+            run->values[at] = (unsigned short *)arto_sieve_cell(ok, run->counts[at] * EMBED_SIZEOF(unsigned short));
+            ok = ok && (run->values[at] != EMBED_NULL);
         }
     }
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run->source, .src = field->samples,
-                   .bytes = (embed_word)lanes * sizeof(unsigned short));
+                   .bytes = (embed_word)lanes * EMBED_SIZEOF(unsigned short));
     }
     return ok;
 }
@@ -1063,7 +1067,7 @@ static void arto_sieve_cells_released(ArtoSieveRun *run)
 static void arto_sieve_begun(const char *source, const ArtoSieveRun *run, unsigned long long start)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, source);
     mmgr_line_put(&line, ": ");
     mmgr_line_decimal(&line, run->field.frames, 1u);
@@ -1094,7 +1098,7 @@ static int arto_sieve_field(const char *name, unsigned short *lanes, const unsig
                             unsigned long long element, unsigned int goal, ArtoSieveTotal *total)
 {
     ArtoSieveRun run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     const unsigned long long count = entry_lanes(extent);
     // A wide element lays its planes of 16 bits along t, each a tower of its own. A term across those planes would mix
     // the words of one sample. The sieve thus takes an element of one plane alone
@@ -1153,7 +1157,7 @@ static int arto_sieve_tile(void *context, unsigned long long tile, unsigned long
     ArtoSieveTiles *const run = (ArtoSieveTiles *)context;
     run->tiles = tiles;
     char name[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea named = mmgr_line_over(name, sizeof(name));
+    VerbaLinea named = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&named, run->source);
     mmgr_line_put(&named, ", tile ");
     mmgr_line_decimal(&named, tile + 1ULL, 1u);
@@ -1164,10 +1168,10 @@ static int arto_sieve_tile(void *context, unsigned long long tile, unsigned long
         return 0;
     }
     (void)mmgr_line_finish(&named);
-    if (lanes == NULL)
+    if (lanes == EMBED_NULL)
     {
         char text[ARTO_SIEVE_LINE_BYTES];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, name);
         mmgr_line_put(&line, ": one value throughout, and no crystal\n");
         arto_sieve_said(0, &line);
@@ -1180,7 +1184,7 @@ static int arto_sieve_tile(void *context, unsigned long long tile, unsigned long
 static void arto_sieve_tiles_ended(const char *source, unsigned long long tiles, const ArtoSieveTotal *total)
 {
     char text[ARTO_SIEVE_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, source);
     mmgr_line_put(&line, ": the sieve over ");
     mmgr_line_decimal(&line, tiles, 1u);
@@ -1202,12 +1206,12 @@ static void arto_sieve_tiles_ended(const char *source, unsigned long long tiles,
 static int arto_sieve_gridded(const char *source, const char *axes, unsigned int goal, unsigned long long lanes_most)
 {
     EngineSampleRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EntryPrefer prefer;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &prefer, .bytes = sizeof(prefer), .val = 0);
-    const EntryCrystalIngest ingest = {source, NULL, axes, 0u, NULL, &record, &error, lanes_most, prefer};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &prefer, .bytes = EMBED_SIZEOF(prefer), .val = 0);
+    const EntryCrystalIngest ingest = {source, EMBED_NULL, axes, 0u, EMBED_NULL, &record, &error, lanes_most, prefer};
     ArtoSieveTiles run = {source, goal, 0ULL, {0ULL, 0ULL, 0ULL, 0ULL, 0ULL}};
     if (entry_tiles_each(&ingest, arto_sieve_tile, &run) == 0)
     {
@@ -1225,20 +1229,20 @@ int arto_sieve(const char *source, const char *member, const char *axes, unsigne
     unsigned long long images = 0ULL;
     int tiled = 0;
     EngineError counted;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counted, .bytes = sizeof(counted), .val = 0);
-    if ((member == NULL) && (entry_shard_images(source, axes, lanes_most, &images, &tiled, &counted) != 0) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counted, .bytes = EMBED_SIZEOF(counted), .val = 0);
+    if ((member == EMBED_NULL) && (entry_shard_images(source, axes, lanes_most, &images, &tiled, &counted) != 0) &&
         (tiled != 0) && (images == 1ULL))
     {
         return arto_sieve_gridded(source, axes, goal, lanes_most);
     }
     ArtoSieveTotal total;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &total, .bytes = sizeof(total), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &total, .bytes = EMBED_SIZEOF(total), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     EngineParent parent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = sizeof(parent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = EMBED_SIZEOF(parent), .val = 0);
     unsigned long long lane_offset = 0ULL;
     const EngineSourceRequest request = {.path = source,
                                          .member = member,
@@ -1249,7 +1253,7 @@ int arto_sieve(const char *source, const char *member, const char *axes, unsigne
                                          .parent = &parent,
                                          .error = &error};
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    unsigned short *lanes = NULL;
+    unsigned short *lanes = EMBED_NULL;
     if (engine_source_read(&request, extent, &lanes) != 0L)
     {
         krep_side_release(&side);

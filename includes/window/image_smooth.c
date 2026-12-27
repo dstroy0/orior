@@ -112,7 +112,7 @@ static int smooth_finished(SmoothDraw *draw, int row)
     // the width on show is above 0
     const unsigned int across = (unsigned int)draw->shown.width;
     memor.set(&(MemoriaCfg){
-        .dst = draw->plain[at], .val = 0, .bytes = 2u * (embed_word)across * SMOOTH_CHANNELS * sizeof(float)});
+        .dst = draw->plain[at], .val = 0, .bytes = 2u * (embed_word)across * SMOOTH_CHANNELS * EMBED_SIZEOF(float)});
     for (unsigned int column = 0u; column < across; column += 1u)
     {
         const SmoothPlace *const place = &draw->columns[column];
@@ -145,8 +145,8 @@ static int smooth_line(SmoothDraw *draw, int inside, float mixed, int cubic)
     const unsigned int size = draw->args->source.height;
     const unsigned int across = (unsigned int)draw->shown.width;
     const SmoothPlace place = smooth_place(inside, draw->args->place.height, size, cubic);
-    memor.set(
-        &(MemoriaCfg){.dst = draw->sums, .val = 0, .bytes = (embed_word)across * SMOOTH_CHANNELS * sizeof(float)});
+    memor.set(&(MemoriaCfg){
+        .dst = draw->sums, .val = 0, .bytes = (embed_word)across * SMOOTH_CHANNELS * EMBED_SIZEOF(float)});
     // a kept row fits an int
     const int near = (int)smooth_kept(place.near, size);
     if (!smooth_finished(draw, near))
@@ -195,8 +195,8 @@ static int smooth_mean(const SmoothDraw *draw, int inside)
     const unsigned int from = smooth_covered(inside, args->place.height, args->source.height);
     const unsigned int next = smooth_covered(inside + 1, args->place.height, args->source.height);
     const unsigned int end = (next > from) ? next : (from + 1u);
-    memor.set(
-        &(MemoriaCfg){.dst = draw->sums, .val = 0, .bytes = (embed_word)across * SMOOTH_CHANNELS * sizeof(float)});
+    memor.set(&(MemoriaCfg){
+        .dst = draw->sums, .val = 0, .bytes = (embed_word)across * SMOOTH_CHANNELS * EMBED_SIZEOF(float)});
     for (unsigned int row = from; row < end; row += 1u)
     {
         if (!smooth_read(draw, row))
@@ -228,10 +228,11 @@ void window_image_smoothed(const WindowImageCfg *args, Rect shown)
     // the shown rectangle is inside the raster, and its sides are above 0
     const embed_word across = (embed_word)shown.width;
     const embed_word floats = across * SMOOTH_CHANNELS;
-    const embed_word bytes = ((embed_word)args->source.width * sizeof(Color)) + (across * sizeof(Color)) +
-                             (across * sizeof(SmoothPlace)) + (((2u * SMOOTH_TAPS) + 1u) * floats * sizeof(float));
+    const embed_word bytes = ((embed_word)args->source.width * EMBED_SIZEOF(Color)) + (across * EMBED_SIZEOF(Color)) +
+                             (across * EMBED_SIZEOF(SmoothPlace)) +
+                             (((2u * SMOOTH_TAPS) + 1u) * floats * EMBED_SIZEOF(float));
     float *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_raster_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }

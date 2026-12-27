@@ -4,6 +4,8 @@
 #ifndef PRECEPTS_H
 #define PRECEPTS_H
 
+#include "embed_types.h"
+
 #include "../../../../includes/compute/engine/engine_precepts/engine_precepts_calls.h"
 
 // One precept written as a tree over the others: what a target that does not have it gets instead. These rewrites are
@@ -60,6 +62,6 @@ static const PreceptRewrite s_precept_web[] = {
     {PRECEPT_BRA, 1u, {{PRECEPT_JCC, PRECEPT_ONES, PRECEPT_LEFT}}},
 };
 
-#define PRECEPT_WEB_COUNT (sizeof(s_precept_web) / sizeof(s_precept_web[0]))
+#define PRECEPT_WEB_COUNT (EMBED_SIZEOF(s_precept_web) / EMBED_SIZEOF(s_precept_web[0]))
 
 #endif

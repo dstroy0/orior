@@ -18,10 +18,10 @@ Process *container_processes_alloc(const ContainerCfg *args)
 {
     unsigned int *count = args->count_pointer;
     Process *const processes =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)PROCESSES_MAX * sizeof(Process), args->owner);
-    *count = (processes != NULL) ? EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx,
-                                              .processes = processes, .capacity_u32 = PROCESSES_MAX)
-                                 : 0u;
+        g_platform_guard->temporary_buf_alloc((unsigned long long)PROCESSES_MAX * EMBED_SIZEOF(Process), args->owner);
+    *count = (processes != EMBED_NULL) ? EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx,
+                                                    .processes = processes, .capacity_u32 = PROCESSES_MAX)
+                                       : 0u;
     return processes;
 }
 
@@ -106,14 +106,14 @@ int container_restarts_dy(const ContainerRestartsAtCfg *args)
     memor.move_down(
         &(MemoriaCfg){.dst = &args->restarts->death[0],
                       .src = &args->restarts->death[first],
-                      .bytes = (embed_word)(args->restarts->deaths - first) * sizeof(args->restarts->death[0])});
+                      .bytes = (embed_word)(args->restarts->deaths - first) * EMBED_SIZEOF(args->restarts->death[0])});
     args->restarts->deaths -= first;
     if (args->restarts->deaths >= RESTARTS_MAX)
     {
         memor.move_down(
             &(MemoriaCfg){.dst = &args->restarts->death[0],
                           .src = &args->restarts->death[1],
-                          .bytes = (embed_word)(args->restarts->deaths - 1u) * sizeof(args->restarts->death[0])});
+                          .bytes = (embed_word)(args->restarts->deaths - 1u) * EMBED_SIZEOF(args->restarts->death[0])});
         args->restarts->deaths -= 1u;
     }
     args->restarts->death[args->restarts->deaths] = args->at;

@@ -8,8 +8,8 @@
 //
 // test_testing.c: tests are found as pytest and unittest find them, a tree's configuration sets pytest's rules, and a
 // tree is searched for its tests
-#include "ui/cli/src/tests/testing.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/tests/testing.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_toml[] = "[project]\nname = \"x\"\n\n[tool.pytest.ini_options]\ntestpaths = [\"checks\"]\n"
@@ -21,7 +21,7 @@ static CliTestRules s_rules;
 
 static char s_ids[4096];
 
-static VerbaLinea s_found = {s_ids, sizeof(s_ids), 0ULL};
+static VerbaLinea s_found = {s_ids, EMBED_SIZEOF(s_ids), 0ULL};
 
 static unsigned int s_count;
 
@@ -62,9 +62,9 @@ static void tree_file(const char *dir, const char *name, const char *text)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = name, .joined = path);
-    char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
-                                   .length_value = CLI_UNITY_LENGTH(path), .byte = '/');
-    if (slash != NULL)
+    char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = CLI_UNITY_LENGTH(path), .byte = '/');
+    if (slash != EMBED_NULL)
     {
         slash[0] = '\0';
         TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
@@ -99,7 +99,7 @@ void test_a_pyproject_sets_the_test_paths(void)
 {
     char values[256];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = s_toml,
-                                .size = sizeof(s_toml) - 1u, .section = "[tool.pytest.ini_options]",
+                                .size = EMBED_SIZEOF(s_toml) - 1u, .section = "[tool.pytest.ini_options]",
                                 .rules = &s_rules));
     TEST_ASSERT_EQUAL_STRING("checks", rule_values(&s_rules.paths, values));
 }
@@ -108,7 +108,7 @@ void test_a_pyproject_sets_the_test_files(void)
 {
     char values[256];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = s_toml,
-                                .size = sizeof(s_toml) - 1u, .section = "[tool.pytest.ini_options]",
+                                .size = EMBED_SIZEOF(s_toml) - 1u, .section = "[tool.pytest.ini_options]",
                                 .rules = &s_rules));
     TEST_ASSERT_EQUAL_STRING("check_*.py", rule_values(&s_rules.files, values));
 }
@@ -117,7 +117,7 @@ void test_a_pyproject_sets_the_test_functions(void)
 {
     char values[256];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = s_toml,
-                                .size = sizeof(s_toml) - 1u, .section = "[tool.pytest.ini_options]",
+                                .size = EMBED_SIZEOF(s_toml) - 1u, .section = "[tool.pytest.ini_options]",
                                 .rules = &s_rules));
     TEST_ASSERT_EQUAL_STRING("check", rule_values(&s_rules.functions, values));
 }
@@ -126,7 +126,7 @@ void test_a_pytest_ini_value_of_many_lines_is_read(void)
 {
     char values[256];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = s_ini,
-                                .size = sizeof(s_ini) - 1u, .section = "[pytest]", .rules = &s_rules));
+                                .size = EMBED_SIZEOF(s_ini) - 1u, .section = "[pytest]", .rules = &s_rules));
     TEST_ASSERT_EQUAL_STRING("tests|more", rule_values(&s_rules.paths, values));
 }
 
@@ -134,7 +134,7 @@ void test_a_pytest_ini_sets_the_test_classes(void)
 {
     char values[256];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = s_ini,
-                                .size = sizeof(s_ini) - 1u, .section = "[pytest]", .rules = &s_rules));
+                                .size = EMBED_SIZEOF(s_ini) - 1u, .section = "[pytest]", .rules = &s_rules));
     TEST_ASSERT_EQUAL_STRING("Should*", rule_values(&s_rules.classes, values));
 }
 
@@ -186,7 +186,7 @@ void test_a_test_is_written_as_the_window_reads_one_and_the_python_tests_come_fi
 {
     char dir[PATH_MAX_LEN];
     char text[256];
-    VerbaLinea out = {text, sizeof(text), 0ULL};
+    VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
     const CliTest test = {"tests/test_a.py::test_a", "tests/test_a.py", "", "test_a", 1u};
     EMBED_CALL(cli_testing.test_write, CliTestingCfg, .test = &test, .out = &out);
     CLI_TEST_ASSERT_TEXT("{\"id\":\"tests/test_a.py::test_a\",\"file\":\"tests/"
@@ -194,6 +194,6 @@ void test_a_test_is_written_as_the_window_reads_one_and_the_python_tests_come_fi
                          text, out.at);
     tree_written(dir);
     EMBED_CALL(cli_testing_root.tests_python_find, CliTestingRootCfg, .root = dir, .each = found_recorded,
-               .context = NULL);
+               .context = EMBED_NULL);
     CLI_TEST_ASSERT_TEXT("pkg/b_test.py::test_b|tests/test_a.py::test_a", s_ids, s_found.at);
 }

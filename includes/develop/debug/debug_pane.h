@@ -353,8 +353,8 @@ EMBED_TABLE_STORAGE DebugPaneInputNs debug_pane_input EMBED_UNUSED = {
 
 // The pane's own commands (debug_pane.c). Whether `name` is one, and the least words that it takes. Then the
 // command `name` run with `count` words for the tree at `root`. With no session, Open Disassembly View reads
-// the bytecode of line `line` of the Python file at `path`, counted from 0, where `path` is not NULL. It writes what it
-// did to the console: 1, or 0 where it refused, with the reason on the console
+// the bytecode of line `line` of the Python file at `path`, counted from 0, where `path` is not EMBED_NULL. It writes
+// what it did to the console: 1, or 0 where it refused, with the reason on the console
 int debug_pane_command_is(const DebugPaneCommandCfg *args);
 unsigned int debug_pane_command_least(const DebugPaneCommandCfg *args);
 int debug_pane_command(const DebugPaneCommandCfg *args);

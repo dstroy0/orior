@@ -121,7 +121,7 @@ static void export_line(const DbExportCtx *args)
         {
             const unsigned int column = args->export->order[at];
             const char *const name = args->export->open->results.columns[column].name;
-            VerbaLinea line = {piece, sizeof(piece), 0ULL};
+            VerbaLinea line = {piece, EMBED_SIZEOF(piece), 0ULL};
             mmgr_line_put(&line, (at > 0u) ? "," : "");
             EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
                        .text_bytes = (const unsigned char *)name,
@@ -178,7 +178,7 @@ static void export_results_line(const EachLineSizeCfg *args)
     // terminator
     const unsigned long long capacity = (size < CLI_DB_EXPORT_ROW) ? (size + 1ULL) : CLI_DB_EXPORT_ROW;
     char *const texts = g_platform_guard->temporary_buf_alloc(capacity, g_db_owner);
-    if (texts == NULL)
+    if (texts == EMBED_NULL)
     {
         export->broke = 1;
         return;
@@ -188,7 +188,7 @@ static void export_results_line(const EachLineSizeCfg *args)
     for (unsigned long long at = 1ULL; (at < size) && (count < export->columns);)
     {
         while ((at < size) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " ,", .cap = POOL_BYTES, .byte = args->line[at]}) != NULL))
+               (cellul.chr(&(CatenaFinitaCfg){.src = " ,", .cap = POOL_BYTES, .byte = args->line[at]}) != EMBED_NULL))
         {
             at += 1ULL;
         }
@@ -198,7 +198,7 @@ static void export_results_line(const EachLineSizeCfg *args)
         }
         if (args->line[at] == 'n')
         {
-            export->values[count] = (CliDbValue){NULL, 0ULL, 1};
+            export->values[count] = (CliDbValue){EMBED_NULL, 0ULL, 1};
             count += 1u;
             at += 4ULL;
             continue;
@@ -281,7 +281,7 @@ EMBED_INLINE void export_order(const DbExportCtx *args)
         }
         memor.move_up(&(MemoriaCfg){.dst = &args->export->order[at + 1u],
                                     .src = &args->export->order[at],
-                                    .bytes = (embed_word)(count - at) * sizeof(args->export->order[0])});
+                                    .bytes = (embed_word)(count - at) * EMBED_SIZEOF(args->export->order[0])});
         args->export->order[at] = column;
         count += 1u;
     }
@@ -302,11 +302,11 @@ int cli_db_export(const CliDbOutCfg *args)
     }
     // a row's values, the columns' order, then the bytes not yet written, each list on its type's boundary
     const unsigned int columns = (results->column_count != 0u) ? results->column_count : 1u;
-    const unsigned long long values_bytes = columns * sizeof(CliDbValue);
-    const unsigned long long order_bytes = columns * sizeof(unsigned int);
+    const unsigned long long values_bytes = columns * EMBED_SIZEOF(CliDbValue);
+    const unsigned long long order_bytes = columns * EMBED_SIZEOF(unsigned int);
     char *const cell =
         g_platform_guard->temporary_buf_alloc(values_bytes + order_bytes + CLI_DB_EXPORT_CAPACITY, g_db_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("db-export.cells-cannot-meet-export"));
@@ -351,9 +351,10 @@ int cli_db_export(const CliDbOutCfg *args)
                           .work = export_read_on, .context = &read_state, .failure = failure);
         results->beyond += export->written - before;
         results->has_done = read && read_state.done;
-        memor.cpy(&(MemoriaCfg){
-            .dst = results->done, .bytes = sizeof(results->done), .src = results->has_done ? read_state.tag : ""});
-        if (read && (args->progress != NULL))
+        memor.cpy(&(MemoriaCfg){.dst = results->done,
+                                .bytes = EMBED_SIZEOF(results->done),
+                                .src = results->has_done ? read_state.tag : ""});
+        if (read && (args->progress != EMBED_NULL))
         {
             EMBED_CALL(args->progress, EachWrittenCfg, .context = args->context, .written = export->written);
         }
@@ -369,7 +370,7 @@ int cli_db_export(const CliDbOutCfg *args)
     if (broke)
     {
         char msg_buf[PATH_MAX_LEN + 64u];
-        VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
+        VerbaLinea line = {msg_buf, EMBED_SIZEOF(msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "db-export.file-could-not-written",
                                                .out = &line,
                                                .names = (const char *const[]){"path"},

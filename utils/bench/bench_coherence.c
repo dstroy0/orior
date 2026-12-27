@@ -68,13 +68,13 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
+    const embed_word type_count = EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]);
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const absent = (embed_u8 *)platform_cell_taken(NEEDLE_BYTES * NEEDLES_PER_ROW,
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
-    if ((corpus == NULL) || (absent == NULL))
+    if ((corpus == EMBED_NULL) || (absent == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -143,13 +143,13 @@ int program_main(int argc, char **argv)
 
         if (found.period == 0u)
         {
-            VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof period_text);
+            VerbaLinea buffer_line = mmgr_line_over(period_text, EMBED_SIZEOF(period_text));
             mmgr_line_put(&buffer_line, "none");
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof period_text);
+            VerbaLinea buffer_line = mmgr_line_over(period_text, EMBED_SIZEOF(period_text));
             mmgr_line_decimal(&buffer_line, (unsigned long long)found.period, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -161,7 +161,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(entropy), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 7u);
@@ -171,7 +171,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(found.agreement), 4u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
@@ -179,7 +179,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(found.at_chance), 4u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
@@ -187,7 +187,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(found.margin), 4u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 8u);
@@ -273,7 +273,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(independent[which]), 0u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
@@ -281,7 +281,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(predicted_flat[which]), 9u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 15u);
@@ -289,7 +289,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(predicted_coherent[which]), 9u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 15u);
@@ -297,7 +297,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(measured), 9u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 15u);
@@ -400,15 +400,15 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)orior_anchors_for(&plan)), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)orior_anchors_for(&plan)), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(probes_four), 6u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 15u);
@@ -416,7 +416,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(probes_chosen), 6u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 15u);
@@ -424,7 +424,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(
                     &linea_piece_line,
                     (double)((probes_four > 0.0) ? (100.0 * (probes_four - probes_chosen) / probes_four) : 0.0), 1u, 0u,

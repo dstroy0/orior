@@ -11,15 +11,16 @@ static const char *const s_control_or_wait[] = {
     "BRA",      "BRX",   "JMP", "JMX",    "CALL",      "RET", "EXIT", "BSSY", "BSYNC",  "BREAK",  "BMOV",
     "WARPSYNC", "YIELD", "BAR", "DEPBAR", "NANOSLEEP", "BPT", "RTT",  "KILL", "RPCMOV", "RETIRE", "PMTRIG"};
 
-// the `size` bytes at `bytes` copied into a cell of the temporary tier, terminated; NULL where the pool cannot meet it
+// the `size` bytes at `bytes` copied into a cell of the temporary tier, terminated; EMBED_NULL where the pool cannot
+// meet it
 static char *run_bytes_copied(const unsigned char *bytes, unsigned long long size, embed_word *copied)
 {
     char *const cell =
         (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         *copied = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     // a blob is at max the buffer's bytes, which an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cell, .src = bytes, .bytes = (embed_word)size);
@@ -30,24 +31,24 @@ static char *run_bytes_copied(const unsigned char *bytes, unsigned long long siz
 
 char *run_blob_read(const char *name, embed_word *size)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long blob_size = 0ULL;
-    if (!qry_member_blob(name, &bytes, &blob_size, NULL))
+    if (!qry_member_blob(name, &bytes, &blob_size, EMBED_NULL))
     {
         *size = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     return run_bytes_copied(bytes, blob_size, size);
 }
 
 char *run_file_read(const char *path, embed_word *size)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     if (!qry_member_file_blob(path, &bytes, &file_size))
     {
         *size = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     return run_bytes_copied(bytes, file_size, size);
 }
@@ -56,7 +57,7 @@ int run_closed(RunWritten *written)
 {
     QryShared *const run = qry_member_run();
     const char *const path = written->path.text;
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "orior_klq_identity: no query writer runs to write ");
@@ -70,7 +71,7 @@ int run_closed(RunWritten *written)
     }
     const unsigned long long size = platform_text_size(&written->text);
     const char *const bytes = platform_text_bytes(&written->text);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }
@@ -82,8 +83,8 @@ int run_closed(RunWritten *written)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    return qry_member_append((last != NULL) ? (last + 1) : path, bytes, size, QRY_ORDINARY) != 0;
+    const char *const last = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+    return qry_member_append((last != EMBED_NULL) ? (last + 1) : path, bytes, size, QRY_ORDINARY) != 0;
 }
 
 int rule_broken(const char *link)
@@ -96,7 +97,7 @@ int rule_broken(const char *link)
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = link, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
         // the guard ends at its space, which lies past the link's start. A guard with no space after it leaves the
         // operation at the link's start
-        guarded = (space != NULL) ? ((embed_word)(space - link) + 1u) : 0u;
+        guarded = (space != EMBED_NULL) ? ((embed_word)(space - link) + 1u) : 0u;
     }
     const embed_word end = (guarded < text.length)
                                ? guarded + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &link[guarded],
@@ -107,7 +108,7 @@ int rule_broken(const char *link)
     {
         return 0;
     }
-    for (embed_word at = 0u; at < (sizeof(s_control_or_wait) / sizeof(s_control_or_wait[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(s_control_or_wait) / EMBED_SIZEOF(s_control_or_wait[0])); at += 1u)
     {
         if (identity_piece_is(operation, s_control_or_wait[at]))
         {
@@ -134,7 +135,8 @@ static void numbers_decimal(const char *text, embed_word length, PlatformText *o
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = digits,
                    .bytes = (digits_length < 31u) ? digits_length : 31u);
         mmgr_line_decimal(&out->line,
-                          EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL, .base = 16), 1u);
+                          EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = EMBED_NULL, .base = 16),
+                          1u);
         at = (embed_word)whole.to;
     }
     table_walk_ended(&walk);
@@ -203,9 +205,9 @@ static void placeholders_named(CarrierPiece text, const char *placeholder, Link 
             continue;
         }
         LinkPlaceholder *const named = &link->placeholders[link->placeholder_count];
-        t_link_full |= !identity_name_set(named->placeholder, sizeof(named->placeholder), placeholder,
+        t_link_full |= !identity_name_set(named->placeholder, EMBED_SIZEOF(named->placeholder), placeholder,
                                           PLATFORM_TEXT_TO_TERMINATOR);
-        t_link_full |= !identity_name_set(named->name, sizeof(named->name), each, length);
+        t_link_full |= !identity_name_set(named->name, EMBED_SIZEOF(named->name), each, length);
         link->placeholder_count += 1u;
     }
     table_walk_ended(&walk);
@@ -254,7 +256,7 @@ static unsigned long long piece_hex(CarrierPiece piece)
     const embed_word length = (piece.length < 31u) ? piece.length : 31u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = piece.text, .bytes = length);
     const int prefixed = (number[0] == '0') && ((number[1] == 'x') || (number[1] == 'X'));
-    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = prefixed ? &number[2] : number, .end = NULL,
+    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = prefixed ? &number[2] : number, .end = EMBED_NULL,
                       .base = 16);
 }
 
@@ -298,7 +300,7 @@ int link_read(CarrierPiece line, Link *link)
         }
     }
     // the written text kept in the link, which the pieces below read through `written`
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = sizeof(*link), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = EMBED_SIZEOF(*link), .val = 0);
     t_link_full |= !IDENTITY_SET(link->exact, bare.text, bare.length);
     if (addressed)
     {
@@ -338,7 +340,7 @@ int link_read(CarrierPiece line, Link *link)
             }
             operand_type(trimmed(piece), &type);
             char number[LINK_PLACEHOLDER_BYTES];
-            VerbaLinea number_line = mmgr_line_over(number, sizeof(number));
+            VerbaLinea number_line = mmgr_line_over(number, EMBED_SIZEOF(number));
             mmgr_line_decimal(&number_line, placeholder, 1u);
             (void)mmgr_line_finish(&number_line);
             placeholders_named(piece, number, link);
@@ -365,7 +367,7 @@ int link_read(CarrierPiece line, Link *link)
         const char *const at_space =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = plain.text, .cap = plain.length, .byte = ' ');
         // the guard ends at its space, which lies past the text's start
-        operation_first = (at_space != NULL) ? ((embed_word)(at_space - plain.text) + 1u) : plain.length;
+        operation_first = (at_space != EMBED_NULL) ? ((embed_word)(at_space - plain.text) + 1u) : plain.length;
     }
     // the operation up to its space, and its name up to its point or its space
     const embed_word left = (operation_first < plain.length) ? (plain.length - operation_first) : 0u;
@@ -380,7 +382,7 @@ int link_read(CarrierPiece line, Link *link)
     const CarrierPiece operation_name = {&plain.text[operation_first], name_end - operation_first};
     static const char *const s_aimed[] = {"BRA", "JMP", "CALL", "BSSY"};
     int transfers = 0;
-    for (embed_word at = 0u; at < (sizeof(s_aimed) / sizeof(s_aimed[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(s_aimed) / EMBED_SIZEOF(s_aimed[0])); at += 1u)
     {
         transfers |= identity_piece_is(operation_name, s_aimed[at]) ? 1 : 0;
     }
@@ -405,7 +407,7 @@ int link_read(CarrierPiece line, Link *link)
                 t_link_full |=
                     !link_word_put(link->targets, &link->target_count, LINK_LITERALS_MAX, each.text, each.length);
                 char distance_text[32];
-                VerbaLinea distance_line = mmgr_line_over(distance_text, sizeof(distance_text));
+                VerbaLinea distance_line = mmgr_line_over(distance_text, EMBED_SIZEOF(distance_text));
                 mmgr_line_put(&distance_line, (distance < 0) ? "." : ".+");
                 mmgr_line_decimal_signed(&distance_line, distance);
                 const embed_word distance_length = mmgr_line_finish(&distance_line);
@@ -499,25 +501,25 @@ struct QuestionNamed
 };
 
 // The rows of the manifest whose number is 4 bytes, into one cell of the temporary tier that the caller gives back,
-// sorted by number. A number the manifest gives twice keeps each row in the order written. NULL where the file does
-// not read, holds no such row, or the pool cannot meet the cell
+// sorted by number. A number the manifest gives twice keeps each row in the order written. EMBED_NULL where the file
+// does not read, holds no such row, or the pool cannot meet the cell
 static QuestionNamed *manifest_read(const char *manifest, unsigned long long *count)
 {
     *count = 0ULL;
     embed_word manifest_size = 0u;
     char *const table = run_file_read(manifest, &manifest_size);
-    const CarrierPiece rows = {(table != NULL) ? table : "", manifest_size};
-    QuestionNamed *named = NULL;
+    const CarrierPiece rows = {(table != EMBED_NULL) ? table : "", manifest_size};
+    QuestionNamed *named = EMBED_NULL;
     // two walks: the first counts the rows, and the second fills one cell taken once at that count
     for (unsigned int walk = 0u; walk < 2u; walk += 1u)
     {
         if (walk == 1u)
         {
-            named = (*count != 0ULL) ? (QuestionNamed *)platform_cell_cleared(*count, sizeof(QuestionNamed),
+            named = (*count != 0ULL) ? (QuestionNamed *)platform_cell_cleared(*count, EMBED_SIZEOF(QuestionNamed),
                                                                               platform_place_g_program_owner,
                                                                               PLATFORM_TIER_TEMPORARY)
-                                     : NULL;
-            if (named == NULL)
+                                     : EMBED_NULL;
+            if (named == EMBED_NULL)
             {
                 break;
             }
@@ -530,12 +532,12 @@ static QuestionNamed *manifest_read(const char *manifest, unsigned long long *co
             const char *const first =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = row.text, .cap = row.length, .byte = '\t');
             // the first tab lies at or past the row's start
-            const embed_word first_at = (first != NULL) ? (embed_word)(first - row.text) : row.length;
+            const embed_word first_at = (first != EMBED_NULL) ? (embed_word)(first - row.text) : row.length;
             const char *const second = (first_at < row.length)
                                            ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &row.text[first_at + 1u],
                                                         .cap = row.length - first_at - 1u, .byte = '\t')
-                                           : NULL;
-            if ((first_at != 4u) || (second == NULL))
+                                           : EMBED_NULL;
+            if ((first_at != 4u) || (second == EMBED_NULL))
             {
                 continue;
             }
@@ -547,29 +549,31 @@ static QuestionNamed *manifest_read(const char *manifest, unsigned long long *co
                 const CarrierPiece text = trimmed(carrier_after(row, second_at + 1u));
                 (void)IDENTITY_SET(entry->number, row.text, 4u);
                 (void)IDENTITY_SET(entry->category, &row.text[5], second_at - 5u);
-                (void)identity_name_set(entry->text, sizeof(entry->text), text.text, text.length);
+                (void)identity_name_set(entry->text, EMBED_SIZEOF(entry->text), text.text, text.length);
             }
             *count += 1ULL;
         }
     }
     platform_cell_released(table, platform_place_g_program_owner);
-    if ((named != NULL) && !identity_sorted(named, *count, [](const QuestionNamed &one, const QuestionNamed &other) {
+    if ((named != EMBED_NULL) &&
+        !identity_sorted(named, *count, [](const QuestionNamed &one, const QuestionNamed &other) {
             return identity_order_text(one.number.text, other.number.text) < 0;
         }))
     {
         platform_cell_released(named, platform_place_g_program_owner);
-        named = NULL;
+        named = EMBED_NULL;
     }
-    *count = (named != NULL) ? *count : 0ULL;
+    *count = (named != EMBED_NULL) ? *count : 0ULL;
     return named;
 }
 
-// the manifest's row of `number`, the last it gives where it gives the number twice, or NULL where it gives none
+// the manifest's row of `number`, the last it gives where it gives the number twice, or EMBED_NULL where it gives none
 static const QuestionNamed *manifest_row(const QuestionNamed *named, unsigned long long count, const char *number)
 {
     const unsigned long long after = identity_lower(
         named, count, [number](const QuestionNamed &row) { return identity_order_text(row.number.text, number) <= 0; });
-    return ((after != 0ULL) && identity_same(named[after - 1ULL].number.text, number)) ? &named[after - 1ULL] : NULL;
+    return ((after != 0ULL) && identity_same(named[after - 1ULL].number.text, number)) ? &named[after - 1ULL]
+                                                                                       : EMBED_NULL;
 }
 
 // the files that did not read, said
@@ -602,12 +606,12 @@ int question_ordered(Question *question)
 
 int questions_read(const char *listing, const char *manifest, Questions *questions)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = questions, .bytes = sizeof(*questions), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = questions, .bytes = EMBED_SIZEOF(*questions), .val = 0);
     unsigned long long named_count = 0ULL;
     QuestionNamed *const named = manifest_read(manifest, &named_count);
     embed_word listing_size = 0u;
     char *const file = run_file_read(listing, &listing_size);
-    if ((file == NULL) || (named == NULL))
+    if ((file == EMBED_NULL) || (named == EMBED_NULL))
     {
         platform_cell_released(file, platform_place_g_program_owner);
         platform_cell_released(named, platform_place_g_program_owner);
@@ -627,14 +631,15 @@ int questions_read(const char *listing, const char *manifest, Questions *questio
         {
             // The questions last past this call, until their caller ends them: the persistent tier
             questions->question =
-                (Question *)platform_cell_cleared((counts[0] != 0ULL) ? counts[0] : 1ULL, sizeof(Question),
+                (Question *)platform_cell_cleared((counts[0] != 0ULL) ? counts[0] : 1ULL, EMBED_SIZEOF(Question),
                                                   platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-            questions->links = (Link *)platform_cell_cleared((counts[1] != 0ULL) ? counts[1] : 1ULL, sizeof(Link),
+            questions->links = (Link *)platform_cell_cleared((counts[1] != 0ULL) ? counts[1] : 1ULL, EMBED_SIZEOF(Link),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             questions->places = (unsigned long long *)platform_cell_cleared(
-                (counts[1] != 0ULL) ? counts[1] : 1ULL, sizeof(unsigned long long), platform_place_g_program_owner,
-                PLATFORM_TIER_PERSISTENT);
-            whole = (questions->question != NULL) && (questions->links != NULL) && (questions->places != NULL);
+                (counts[1] != 0ULL) ? counts[1] : 1ULL, EMBED_SIZEOF(unsigned long long),
+                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            whole = (questions->question != EMBED_NULL) && (questions->links != EMBED_NULL) &&
+                    (questions->places != EMBED_NULL);
             if (!whole)
             {
                 break;
@@ -643,7 +648,7 @@ int questions_read(const char *listing, const char *manifest, Questions *questio
         int ended = 1;
         unsigned long long question_at = 0ULL;
         unsigned long long link_at = 0ULL;
-        Question *question = NULL;
+        Question *question = EMBED_NULL;
         embed_word cut = 0u;
         CarrierPiece line;
         while (identity_line_next(listing_text, &cut, &line))
@@ -658,10 +663,10 @@ int questions_read(const char *listing, const char *manifest, Questions *questio
                     question = &questions->question[question_at];
                     (void)IDENTITY_SET(question->number, number, number_length);
                     const QuestionNamed *const row = manifest_row(named, named_count, question->number.text);
-                    if (row != NULL)
+                    if (row != EMBED_NULL)
                     {
                         (void)IDENTITY_SET_TEXT(question->category, row->category.text);
-                        (void)identity_name_set(question->text, sizeof(question->text), row->text,
+                        (void)identity_name_set(question->text, EMBED_SIZEOF(question->text), row->text,
                                                 PLATFORM_TEXT_TO_TERMINATOR);
                     }
                     question->chain = &questions->links[link_at];
@@ -732,8 +737,8 @@ void member_context(const Question *question, const char *position, PlatformText
         return;
     }
     ContextEntry *const entries = (ContextEntry *)platform_cell_taken(
-        CONTEXT_ENTRIES_MAX * sizeof(ContextEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (entries == NULL)
+        CONTEXT_ENTRIES_MAX * EMBED_SIZEOF(ContextEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (entries == EMBED_NULL)
     {
         return;
     }
@@ -819,7 +824,7 @@ int question_integer(const Question *question)
     static const char *const s_categories[] = {"operator",  "compound", "unary",    "conversion",   "conditional",
                                                "statement", "test",     "pressure", "text_identity"};
     int integer = 0;
-    for (embed_word at = 0u; at < (sizeof(s_categories) / sizeof(s_categories[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(s_categories) / EMBED_SIZEOF(s_categories[0])); at += 1u)
     {
         integer |= identity_same(question->category.text, s_categories[at]) ? 1 : 0;
     }

@@ -191,12 +191,12 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
                       const embed_u8 *needle, embed_word needle_len, const OriorRasterProbe *probes,
                       embed_word probe_count)
 {
-    if ((pixels == NULL) || (config == NULL) || (corpus == NULL) || (needle == NULL) || (config->width == 0u) ||
-        (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
+    if ((pixels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
+        (config->width == 0u) || (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0;
     }
-    if ((probes == NULL) && (probe_count != 0u))
+    if ((probes == EMBED_NULL) && (probe_count != 0u))
     {
         return 0;
     }
@@ -206,7 +206,7 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
     embed_u8 *const filled =
         (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
                                           (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (filled == NULL)
+    if (filled == EMBED_NULL)
     {
         return 0;
     }

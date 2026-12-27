@@ -48,8 +48,9 @@ EMBED_INLINE unsigned long long dialog_length(const DialogCtx *args)
 EMBED_INLINE void dialog_copy(const DialogCtx *args)
 {
     const unsigned long long length =
-        (args->text != NULL) ? EMBED_CALL(dialog_length, DialogCtx, .text = args->text, .capacity = args->capacity)
-                             : 0ULL;
+        (args->text != EMBED_NULL)
+            ? EMBED_CALL(dialog_length, DialogCtx, .text = args->text, .capacity = args->capacity)
+            : 0ULL;
     if (length != 0ULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->destination, .src = args->text, .bytes = length});
@@ -85,8 +86,8 @@ EMBED_INLINE unsigned int dialog_lines(const DialogCtx *args)
     // body read so far as a count, which never runs back
     unsigned int lines = 1u;
     for (const char *ended = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = body, .cap = DIALOG_BODY, .byte = '\n');
-         ended != NULL; ended = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ended + 1,
-                                           .cap = DIALOG_BODY - (embed_word)(ended + 1 - body), .byte = '\n'))
+         ended != EMBED_NULL; ended = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ended + 1,
+                                                 .cap = DIALOG_BODY - (embed_word)(ended + 1 - body), .byte = '\n'))
     {
         lines += 1u;
     }
@@ -132,14 +133,14 @@ EMBED_INLINE int dialog_button_measure(const DialogCtx *args)
 
 void dialog_init(const DialogCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->dialog, .val = 0, .bytes = sizeof(*args->dialog)});
+    memor.set(&(MemoriaCfg){.dst = args->dialog, .val = 0, .bytes = EMBED_SIZEOF(*args->dialog)});
     args->dialog->pointed = DIALOG_BUTTONS_MAX;
     args->dialog->pressed = DIALOG_BUTTONS_MAX;
 }
 
 int dialog_ask(const DialogAskCfg *args)
 {
-    if ((args->count == 0u) || (args->count > DIALOG_BUTTONS_MAX) || (args->labels == NULL))
+    if ((args->count == 0u) || (args->count > DIALOG_BUTTONS_MAX) || (args->labels == EMBED_NULL))
     {
         return 0;
     }
@@ -149,7 +150,7 @@ int dialog_ask(const DialogAskCfg *args)
     for (unsigned int at = 0u; at < DIALOG_BUTTONS_MAX; at += 1u)
     {
         EMBED_CALL(dialog_copy, DialogCtx, .destination = dialog->label[at],
-                   .text = (at < args->count) ? args->labels[at] : NULL, .capacity = DIALOG_LABEL);
+                   .text = (at < args->count) ? args->labels[at] : EMBED_NULL, .capacity = DIALOG_LABEL);
     }
     dialog->buttons = args->count;
     dialog->preferred = (args->preferred < args->count) ? args->preferred : 0u;
@@ -183,7 +184,7 @@ void dialog_want(const DialogWantCfg *args)
     const unsigned int lines = EMBED_CALL(dialog_lines, DialogCtx, .dialog_read = dialog);
     for (unsigned int at = 0u; at < lines; at += 1u)
     {
-        const char *text = NULL;
+        const char *text = EMBED_NULL;
         unsigned long long length = 0ULL;
         if (EMBED_CALL(dialog_line, DialogCtx, .dialog_read = dialog, .at = at, .line_text = &text,
                        .line_length = &length))
@@ -320,7 +321,7 @@ void dialog_key(const DialogKeyCfg *args)
     DialogChange *const change = args->change;
     change->type = DIALOG_NOTHING;
     change->button = DIALOG_BUTTONS_MAX;
-    if (!dialog->displayed || (dialog->buttons == 0u) || (args->name == NULL))
+    if (!dialog->displayed || (dialog->buttons == 0u) || (args->name == EMBED_NULL))
     {
         return;
     }
@@ -478,7 +479,7 @@ void dialog_draw(const DialogDrawCfg *args)
     // lattice with no tint and no grain
     const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = args->ground, .color = palette->deep,
                                    .glass = palette->glass, .grain = palette->grain);
-    const Under clear = {args->ground, 0u, NULL, 0u, palette->deep};
+    const Under clear = {args->ground, 0u, EMBED_NULL, 0u, palette->deep};
     EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
                .background_fill = table, .rect = clip, .radius = 0u, .inner = palette->glass);
     // The sheet is in from the sides in the ground of the editor, at the opacity of the editor. The head band at its
@@ -513,7 +514,8 @@ void dialog_draw(const DialogDrawCfg *args)
                          sheet.width - outline.left_width - outline.right_width,
                          sheet.height - outline.top_width - outline.bottom_width};
     EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = raster, .work = sheet, .inside = inside,
-               .radius = pane_radius, .lines = &outline, .holes = NULL, .count = 0u, .table = table, .clear = clear);
+               .radius = pane_radius, .lines = &outline, .holes = EMBED_NULL, .count = 0u, .table = table,
+               .clear = clear);
     // the title in the head band, and the close mark at its right
     const Rect close = EMBED_CALL(window_dialog_read.close_rect, DialogReadCfg, .dialog_read = dialog);
     EMBED_CALL(dialog_text_draw, DialogCtx, .raster = raster, .scale = scale,
@@ -527,7 +529,7 @@ void dialog_draw(const DialogDrawCfg *args)
     const unsigned int lines = EMBED_CALL(dialog_lines, DialogCtx, .dialog_read = dialog);
     for (unsigned int at = 0u; at < lines; at += 1u)
     {
-        const char *text = NULL;
+        const char *text = EMBED_NULL;
         unsigned long long length = 0ULL;
         if (EMBED_CALL(dialog_line, DialogCtx, .dialog_read = dialog, .at = at, .line_text = &text,
                        .line_length = &length))

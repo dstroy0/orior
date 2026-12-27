@@ -10,7 +10,7 @@ void skeleton_act_picture_changed(const SkeletonActCfg *args)
     args->owns->picture->attachment = REDDO2D_NONE;
     args->owns->picture->slot = REDDO2D_NONE;
     args->owns->picture->drawn = 0;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
 }
 
 int skeleton_act_picture_followed(const SkeletonActCfg *args)
@@ -86,7 +86,7 @@ int skeleton_act_playback_between_shown(const SkeletonActCfg *args)
         .frames = args->state->play->span.frames, .loop = args->state->play->loop, .way = args->state->play->playing);
     args->owns->playback->played = 1;
     args->owns->playback->next_ms = args->now_ms + PLAYBACK_STEP_MS;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
     return 1;
 }
 
@@ -111,7 +111,7 @@ int skeleton_act_playback_released_called(const SkeletonActCfg *args)
     }
     skeleton_work_cursor_placed(
         &(SkeletonWorkCfg){.state = args->state, .key = args->args->key, .line_u64 = cursor.line + 1ULL});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     return 1;
 }
 
@@ -123,15 +123,15 @@ void skeleton_act_pose_begun(const SkeletonActCfg *args)
     unsigned int step = 0u;
     // with no text, the pose bake takes a copy of the skeleton
     const EachTextLengthCfg *const text = args->args_each_text_length_cfg;
-    if ((args->skeleton != NULL) || (text->length < R2D_SHEETS_TEXT))
+    if ((args->skeleton != EMBED_NULL) || (text->length < R2D_SHEETS_TEXT))
     {
         // the length is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
-        (void)EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = (text != NULL) ? text->text : NULL,
-                         .length = (text != NULL) ? (unsigned int)text->length : 0u, .skeleton_read = args->skeleton,
-                         .folder = folder, .sheet = &args->owns->viewport->pose_sheet, .owner = g_skeleton_owner,
-                         .line_out = &line, .step_out = &step,
-                         .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
-                         .culled = skeleton_read_culled(&(SkeletonReadCfg){.state = args->state}));
+        (void)EMBED_CALL(
+            reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = (text != EMBED_NULL) ? text->text : EMBED_NULL,
+            .length = (text != EMBED_NULL) ? (unsigned int)text->length : 0u, .skeleton_read = args->skeleton,
+            .folder = folder, .sheet = &args->owns->viewport->pose_sheet, .owner = g_skeleton_owner, .line_out = &line,
+            .step_out = &step, .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
+            .culled = skeleton_read_culled(&(SkeletonReadCfg){.state = args->state}));
     }
 }
 
@@ -150,7 +150,7 @@ int skeleton_act_pose_sheet_drawn(const SkeletonActCfg *args)
     const Reddo2dSkeleton *const skeleton = &args->owns->viewport->pose_sheet.skeleton;
     Reddo2dPose *const pose = skeleton_work_pose_shown_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return 0;
     }
@@ -187,12 +187,12 @@ int skeleton_act_pose_sheet_drawn(const SkeletonActCfg *args)
 int skeleton_act_pose_sheet_opened(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
+    if (args->owns->viewport->pose_sheet.pose_bake.cell == EMBED_NULL)
     {
         skeleton_act_mesh_pose_begun(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
         args->owns->viewport->posed_puts = editor->head.puts;
     }
-    return args->owns->viewport->pose_sheet.pose_bake.cell != NULL;
+    return args->owns->viewport->pose_sheet.pose_bake.cell != EMBED_NULL;
 }
 
 // The pose on show drawn into the view of the pose bake by `key`, and its frame onto the sharp frame. The answer is
@@ -202,7 +202,7 @@ static unsigned int act_sharp_posed(const SkeletonActCfg *args, const SharpKey *
     Reddo2dSheet *const sheet = &args->owns->viewport->pose_sheet;
     Reddo2dPose *const pose = skeleton_work_pose_shown_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = &sheet->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -236,19 +236,19 @@ int skeleton_act_sharp_drawn(const SkeletonActCfg *args)
     }
     SharpKey key;
     // the compare reads each byte, and so the bytes between the parts are clear too
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = EMBED_SIZEOF(key));
     skeleton_call_highlight_pose_read(&(SkeletonCallCfg){.state = args->state, .out_out_out = &key.pose});
     key.view = *asked->view_read;
     key.smoothing =
         RASTER_SMOOTHED(EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_SMOOTHING));
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &sharp->asked, .bytes = sizeof(key)) != 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &sharp->asked, .bytes = EMBED_SIZEOF(key)) != 0)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sharp->asked, .src = &key, .bytes = sizeof(key));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sharp->asked, .src = &key, .bytes = EMBED_SIZEOF(key));
         sharp->asked_ms = asked->now_ms;
     }
-    const int open = args->state->viewport->pose_sheet.pose_bake.cell != NULL;
+    const int open = args->state->viewport->pose_sheet.pose_bake.cell != EMBED_NULL;
     const int same =
-        open && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &sharp->key, .bytes = sizeof(key)) == 0);
+        open && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &sharp->key, .bytes = EMBED_SIZEOF(key)) == 0);
     const unsigned long long cost = sharp->draw_ns + (open ? 0ULL : sharp->open_ns);
     const int moves = (args->state->play->playing != 0) || (asked->now_ms < (sharp->asked_ms + SHARP_REST_MS));
     if (!same && moves && (cost > SHARP_MOST_NS))
@@ -267,7 +267,7 @@ int skeleton_act_sharp_drawn(const SkeletonActCfg *args)
         sharp->draw_ns = platform_clock_ns() - drawing;
         // another thread can hold the planes of the temporary tier, and the draw then comes again after a rest
         sharp->due_ms = (answer == REDDO2D_NO_CELL) ? (asked->now_ms + SHARP_REST_MS) : 0ULL;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sharp->key, .src = &key, .bytes = sizeof(key));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sharp->key, .src = &key, .bytes = EMBED_SIZEOF(key));
         sharp->key.smoothing = (answer == REDDO2D_NO_CELL) ? 0u : key.smoothing;
     }
     *asked->frame_out = sharp->frame;
@@ -287,7 +287,7 @@ void skeleton_act_pose_bones_posed(const SkeletonActCfg *args)
             .key = editor->key,
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_edit_pose_bones_put_used,
-                                          &(SkeletonEditCfg){.state = args->state, .owns = args->owns}, NULL}});
+                                          &(SkeletonEditCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
     }
 }
 
@@ -296,7 +296,7 @@ int skeleton_act_highlight_drawn(const SkeletonActCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     HighlightKey key;
     // the compare reads each byte, and so the bytes between the parts are clear too
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = EMBED_SIZEOF(key));
     skeleton_call_highlight_pose_read(&(SkeletonCallCfg){.state = args->state, .out_out_out = &key.pose});
     key.hovered = args->owns->highlight->hovered;
     const int chosen =
@@ -307,14 +307,15 @@ int skeleton_act_highlight_drawn(const SkeletonActCfg *args)
                    .hovered = args->owns->highlight->hovered,
                    .picks_read = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state})
                                      ? args->state->picks->slot_picks
-                                     : NULL,
+                                     : EMBED_NULL,
                    .slots_out = key.slots);
     if (!chosen)
     {
         skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         return 0;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->highlight->key, .bytes = sizeof(key)) == 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->highlight->key,
+                   .bytes = EMBED_SIZEOF(key)) == 0)
     {
         return 0;
     }
@@ -335,7 +336,7 @@ int skeleton_act_highlight_drawn(const SkeletonActCfg *args)
                    .layer = &layer, .owner = g_skeleton_owner))
     {
         args->owns->highlight->layer = layer;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->owns->highlight->key, .src = &key, .bytes = sizeof(key));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->owns->highlight->key, .src = &key, .bytes = EMBED_SIZEOF(key));
     }
     return 1;
 }
@@ -351,9 +352,9 @@ int skeleton_act_ghosts_posed(const SkeletonActCfg *args)
     const Reddo2dSkeleton *const skeleton = &args->owns->viewport->pose_sheet.skeleton;
     Reddo2dPose *const pose =
         skeleton_act_ghosts_sheet_begun(&(SkeletonActCfg){.state = args->state, .owns = args->owns})
-            ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner)
-            : NULL;
-    if (pose == NULL)
+            ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner)
+            : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return 0;
     }
@@ -373,8 +374,9 @@ int skeleton_act_ghosts_posed(const SkeletonActCfg *args)
         const int own = ((args->owns->ghosts->bones[bone / 64u] >> (bone % 64u)) & 1ULL) != 0ULL;
         pose->slots[slot].attachment = own ? pose->slots[slot].attachment : REDDO2D_NONE;
     }
-    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose, .physics = NULL, .physics_mode = REDDO2D_PHYSICS_NONE);
-    if (args->shape != NULL)
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose, .physics = EMBED_NULL,
+               .physics_mode = REDDO2D_PHYSICS_NONE);
+    if (args->shape != EMBED_NULL)
     {
         args->shape->count = skeleton_read_pose_outlined(&(SkeletonReadCfg){.state = args->state,
                                                                             .skeleton = skeleton,
@@ -456,7 +458,7 @@ int skeleton_act_ghosts_pixels(const SkeletonActCfg *args)
         return 1;
     }
     const R2dSheetFrame *const frame = &args->ghost->sheet;
-    int held = (args->shape == NULL) ||
+    int held = (args->shape == EMBED_NULL) ||
                skeleton_read_ghosts_outlined(
                    &(SkeletonReadCfg){.state = args->state, .frame = args->ghost->frame, .shape_out = args->shape});
     for (unsigned int row = 0u; held && (row < frame->height); row += 1u)
@@ -482,15 +484,15 @@ void skeleton_act_ghosts_drawn(const SkeletonActCfg *args)
     const unsigned int width = args->state->editor->head.width;
     // the plane of a ghost comes first, then the two rows of its edge
     const embed_word cells = most + (2u * (embed_word)width);
-    Color *const plane = g_platform_guard->temporary_buf_alloc(cells * sizeof(Color), g_skeleton_owner);
-    if (plane == NULL)
+    Color *const plane = g_platform_guard->temporary_buf_alloc(cells * EMBED_SIZEOF(Color), g_skeleton_owner);
+    if (plane == EMBED_NULL)
     {
         args->owns->ghosts->layer.width = 0u;
         args->owns->ghosts->layer.height = 0u;
         return;
     }
     Color *const rows = plane + most;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .val = 0, .bytes = 2u * (embed_word)width * sizeof(Color));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .val = 0, .bytes = 2u * (embed_word)width * EMBED_SIZEOF(Color));
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const R2dSkeletonGhost *const ghost = &args->owns->ghost_list[at];
@@ -503,7 +505,7 @@ void skeleton_act_ghosts_drawn(const SkeletonActCfg *args)
                                                                    .owns = args->owns,
                                                                    .ghost = ghost,
                                                                    .plane = plane,
-                                                                   .shape = rayed ? args->shape : NULL,
+                                                                   .shape = rayed ? args->shape : EMBED_NULL,
                                                                    .out = &pixels})
                     : (rayed &&
                        skeleton_act_ghosts_shaped(&(SkeletonActCfg){
@@ -535,14 +537,15 @@ void skeleton_act_ghosts_made(const SkeletonActCfg *args)
     // the overview of the Dopesheet has each key in the order of its frames
     const int listed = (args->state->dopesheet->sheet_rows != 0u) &&
                        (args->state->dopesheet->sheet[0].kind == REDDO2D_DOPESHEET_OVERVIEW);
-    const unsigned int count = EMBED_CALL(
-        r2d_skeleton_ghost.listed, R2dSkeletonGhostCfg, .settings = &args->owns->ghosts->settings,
-        .at = skeleton_read_frames(&(SkeletonReadCfg){.state = args->state}), .frames = args->state->play->span.frames,
-        .loops = loops, .keys = listed ? &args->state->dopesheet->keys[args->state->dopesheet->sheet[0].first] : NULL,
-        .key_count = listed ? args->state->dopesheet->sheet[0].keys : 0u, .ghosts_out = args->owns->ghost_list,
-        .spare = args->owns->ghosts_spare, .room = GHOSTS_MOST);
-    GhostShape *const shapes = g_platform_guard->temporary_buf_alloc(2u * sizeof(GhostShape), g_skeleton_owner);
-    if (shapes == NULL)
+    const unsigned int count =
+        EMBED_CALL(r2d_skeleton_ghost.listed, R2dSkeletonGhostCfg, .settings = &args->owns->ghosts->settings,
+                   .at = skeleton_read_frames(&(SkeletonReadCfg){.state = args->state}),
+                   .frames = args->state->play->span.frames, .loops = loops,
+                   .keys = listed ? &args->state->dopesheet->keys[args->state->dopesheet->sheet[0].first] : EMBED_NULL,
+                   .key_count = listed ? args->state->dopesheet->sheet[0].keys : 0u,
+                   .ghosts_out = args->owns->ghost_list, .spare = args->owns->ghosts_spare, .room = GHOSTS_MOST);
+    GhostShape *const shapes = g_platform_guard->temporary_buf_alloc(2u * EMBED_SIZEOF(GhostShape), g_skeleton_owner);
+    if (shapes == EMBED_NULL)
     {
         return;
     }
@@ -570,7 +573,7 @@ void skeleton_act_preview_shown(const SkeletonActCfg *args)
         .slider = preview->slider,
         .first = preview->first,
         .ready = preview->ready,
-        .list = preview->ready ? skeleton->animations : NULL,
+        .list = preview->ready ? skeleton->animations : EMBED_NULL,
         .list_count = preview->ready ? skeleton->count.animations : 0u,
         .frame = preview->frame,
         // the size of the box of a skeleton is far inside the range of a float

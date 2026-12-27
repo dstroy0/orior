@@ -157,7 +157,7 @@ EMBED_INLINE int cli_list_end(const PythonPathsParseCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->py->item + args->py->items,
                             .src = args->py->stack + args->mark,
-                            .bytes = length * sizeof(unsigned int)});
+                            .bytes = length * EMBED_SIZEOF(unsigned int)});
     *first = args->py->items;
     *count = length;
     args->py->items += length;

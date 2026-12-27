@@ -47,9 +47,9 @@ typedef struct
     unsigned int real;
     unsigned int naxis;
     unsigned long long sizes[3];
-    // the BZERO value text, or NULL for no card
+    // the BZERO value text, or EMBED_NULL for no card
     const char *zero;
-    // the BSCALE value text, or NULL for no card
+    // the BSCALE value text, or EMBED_NULL for no card
     const char *scale;
     // 1 where the top bit of each element flips between the stored word and the element
     unsigned int flip;
@@ -59,20 +59,20 @@ typedef struct
 } CheckImage;
 
 static const CheckImage s_images[] = {
-    {"unsigned16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "32768", NULL, 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
-    {"signed16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
-    {"unsigned8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, NULL, "1.0", 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
-    {"signed8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "-128", NULL, 1u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"unsigned16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "32768", EMBED_NULL, 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"signed16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"unsigned8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, EMBED_NULL, "1.0", 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"signed8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "-128", EMBED_NULL, 1u, ENGINE_ELEMENT_SIGNED, 0u},
     {"realzero", 16u, 0u, 3u, {5ULL, 3ULL, 4ULL}, "3.276800000000000E+04", "1.0E0", 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
-    {"signed32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"signed32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
     {"unsigned32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "2147483648", "1", 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
-    {"signed64", 64u, 0u, 2u, {4ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
-    {"real32", 32u, 1u, 3u, {5ULL, 3ULL, 2ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_FLOAT, 0u},
+    {"signed64", 64u, 0u, 2u, {4ULL, 3ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"real32", 32u, 1u, 3u, {5ULL, 3ULL, 2ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_FLOAT, 0u},
     {"real64", 64u, 1u, 2u, {4ULL, 3ULL, 0ULL}, "1.5", "0.25", 0u, ENGINE_ELEMENT_FLOAT, 0u},
     // BSCALE 2 scales the physical values. The stored integers are what the file keeps, and they go in as they are
     {"scaled", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "0", "2.0", 0u, ENGINE_ELEMENT_SIGNED, 0u},
     // a BZERO that is not the half range leaves the sign as stored
-    {"offset8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "100", NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u}};
+    {"offset8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "100", EMBED_NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_at;
@@ -105,7 +105,7 @@ static void put_card(const char *name, const char *value)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = card, .bytes = 80u, .val = ' ');
     const embed_word name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = card, .src = name, .bytes = name_length);
-    if (value != NULL)
+    if (value != EMBED_NULL)
     {
         card[8] = '=';
         const embed_word value_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 70u);
@@ -118,7 +118,7 @@ static void put_card(const char *name, const char *value)
 static void put_number(const char *name, unsigned long long number)
 {
     char text[24];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&line, number, 1u);
     (void)mmgr_line_finish(&line);
     put_card(name, text);
@@ -135,7 +135,7 @@ static void put_fill(unsigned char byte)
 
 static void put_end(void)
 {
-    put_card("END", NULL);
+    put_card("END", EMBED_NULL);
     put_fill(' ');
 }
 
@@ -198,11 +198,11 @@ static void put_image(const CheckImage *image, unsigned int extension)
         put_number("PCOUNT", 0ULL);
         put_number("GCOUNT", 1ULL);
     }
-    if (image->scale != NULL)
+    if (image->scale != EMBED_NULL)
     {
         put_card("BSCALE", image->scale);
     }
-    if (image->zero != NULL)
+    if (image->zero != EMBED_NULL)
     {
         put_card("BZERO", image->zero);
     }
@@ -283,23 +283,23 @@ static unsigned int check_elements(const CheckImage *image, unsigned long long f
 static void check_bridge(const char *name, const char *path, const char *member, const EngineArrayExtent *extent)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const EngineArrayRead read = {path,  member,        &s_tools, extent, 0ULL, extent->sizes[0],
-                                  s_out, sizeof(s_out), &side,    &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
+    const EngineArrayRead read = {path,  member, &s_tools, extent, 0ULL, extent->sizes[0], s_out, EMBED_SIZEOF(s_out),
+                                  &side, &error};
     const long long got = fits_read(&read);
     const unsigned long long expected =
         (s_side_expected != 0ULL) ? s_side_expected : (s_at - (unsigned long long)((got > 0LL) ? got : 0LL));
     check_line(name, "the read with side bytes gives one leaf, the file less its image",
-               (got > 0LL) && (side.leaves == 1ULL) && (side.member_bytes != NULL) && (side.member_bytes[0] == s_at) &&
-                   (side.byte_start[1] == expected));
+               (got > 0LL) && (side.leaves == 1ULL) && (side.member_bytes != EMBED_NULL) &&
+                   (side.member_bytes[0] == s_at) && (side.byte_start[1] == expected));
     if ((got <= 0LL) || (side.leaves != 1ULL))
     {
         return;
     }
     const long long written =
-        fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+        fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     check_line(
         name, "the file comes back byte for byte with its CRC-32",
         (written == (long long)s_at) &&
@@ -309,16 +309,16 @@ static void check_bridge(const char *name, const char *path, const char *member,
     // whole would come back whatever its elements
     s_out[got - 1LL] ^= 0x01u;
     const long long changed =
-        fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+        fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     s_out[got - 1LL] ^= 0x01u;
     check_line(name, "an element one off does not pass as the file",
                (changed < 0LL) || (zip_crc32(s_rebuilt, (unsigned long long)changed) != side.member_crc[0]));
     // a set that names a file shorter than its header. The writer once laid the header before it looked
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = EMBED_SIZEOF(s_rebuilt), .val = 0xCC);
     side.member_bytes[0] = 1ULL;
     const long long shorter = fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, 1ULL, &error);
     unsigned int kept = 1u;
-    for (unsigned long long at = 1ULL; at < sizeof(s_rebuilt); at += 1ULL)
+    for (unsigned long long at = 1ULL; at < EMBED_SIZEOF(s_rebuilt); at += 1ULL)
     {
         kept &= (s_rebuilt[at] == 0xCCu) ? 1u : 0u;
     }
@@ -334,13 +334,13 @@ static void check_bridge(const char *name, const char *path, const char *member,
     platform_cell_released(side.member_bytes, platform_place_g_program_owner);
 }
 
-// The describe, the whole read and the bridge of the unit at `member` (NULL for the reader's own choice)
+// The describe, the whole read and the bridge of the unit at `member` (EMBED_NULL for the reader's own choice)
 static void check_image(const CheckImage *image, const char *name, const char *path, const char *member)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
     const EngineDescribeRequest describe = {path, member, &s_tools, &extent, &error};
     const int described = (fits_describe(&describe) == 0L);
     check_line(name, "the describe gives the image's axes, sizes and element",
@@ -350,8 +350,8 @@ static void check_image(const CheckImage *image, const char *name, const char *p
         return;
     }
     const unsigned long long count = check_count(image);
-    const EngineArrayRead read = {path,  member,        &s_tools, &extent, 0ULL, extent.sizes[0],
-                                  s_out, sizeof(s_out), NULL,     &error};
+    const EngineArrayRead read = {
+        path, member, &s_tools, &extent, 0ULL, extent.sizes[0], s_out, EMBED_SIZEOF(s_out), EMBED_NULL, &error};
     const long long got = fits_read(&read);
     check_line(name, "the read gives every element, little-endian, as drawn",
                (got == (long long)(count * (image->bits / 8u))) && check_elements(image, 0ULL, count));
@@ -361,9 +361,9 @@ static void check_image(const CheckImage *image, const char *name, const char *p
 static void check_refused(const char *name, const char *what, const char *path, const char *member)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
     const EngineDescribeRequest describe = {path, member, &s_tools, &extent, &error};
     check_line(name, what, fits_describe(&describe) != 0L);
 }
@@ -374,9 +374,9 @@ static void check_bytes_form(const char *name, const char *what, const char *pat
                              unsigned long long rows, unsigned long long columns, unsigned long long at)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
     const EngineDescribeRequest describe = {path, member, &s_tools, &extent, &error};
     const int described = (fits_describe(&describe) == 0L);
     check_line(name, what,
@@ -387,11 +387,12 @@ static void check_bytes_form(const char *name, const char *what, const char *pat
     {
         return;
     }
-    const EngineArrayRead read = {path, member, &s_tools, &extent, 0ULL, rows, s_out, sizeof(s_out), NULL, &error};
+    const EngineArrayRead read = {path,       member, &s_tools, &extent, 0ULL, rows, s_out, EMBED_SIZEOF(s_out),
+                                  EMBED_NULL, &error};
     const long long got = fits_read(&read);
     check_line(
         name, "the read gives the unit's bytes as the file holds them",
-        (got == (long long)(rows * columns)) && ((rows * columns) <= sizeof(s_out)) &&
+        (got == (long long)(rows * columns)) && ((rows * columns) <= EMBED_SIZEOF(s_out)) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_file + at, .bytes = (embed_word)got) == 0));
     check_bridge(name, path, member, &extent);
 }
@@ -399,17 +400,17 @@ static void check_bytes_form(const char *name, const char *what, const char *pat
 static void check_singles(const char *folder)
 {
     char path[512];
-    for (unsigned int at = 0u; at < (sizeof(s_images) / sizeof(s_images[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_images) / EMBED_SIZEOF(s_images[0])); at += 1u)
     {
         const CheckImage *const image = &s_images[at];
         s_at = 0ULL;
         put_image(image, 0u);
-        if (!check_written(folder, image->name, s_at, path, sizeof(path)))
+        if (!check_written(folder, image->name, s_at, path, EMBED_SIZEOF(path)))
         {
             check_line(image->name, "the file was not written", 0);
             continue;
         }
-        check_image(image, image->name, path, NULL);
+        check_image(image, image->name, path, EMBED_NULL);
         check_image(image, image->name, path, "0");
         check_refused(image->name, "a member past the last unit is refused", path, "1");
     }
@@ -418,8 +419,8 @@ static void check_singles(const char *folder)
     s_at = 0ULL;
     put_image(planes, 0u);
     check_line("truncated", "the file was written",
-               check_written(folder, "truncated", s_at - CHECK_BLOCK, path, sizeof(path)));
-    check_refused("truncated", "a file short of its data is refused", path, NULL);
+               check_written(folder, "truncated", s_at - CHECK_BLOCK, path, EMBED_SIZEOF(path)));
+    check_refused("truncated", "a file short of its data is refused", path, EMBED_NULL);
 }
 
 // A primary of no data, a binary table with a heap and then the 3-axis image. The walk must step over the table by its
@@ -452,12 +453,12 @@ static void check_units(const char *folder)
     }
     put_fill(0u);
     put_image(image, 1u);
-    if (!check_written(folder, "units", s_at, path, sizeof(path)))
+    if (!check_written(folder, "units", s_at, path, EMBED_SIZEOF(path)))
     {
         check_line("units", "the file was not written", 0);
         return;
     }
-    check_image(image, "units", path, NULL);
+    check_image(image, "units", path, EMBED_NULL);
     check_image(image, "units", path, "2");
     // the primary of no data is its header, 36 cards of 80 bytes; the table is its 3 rows of 8 bytes, its heap
     // left in the side bytes
@@ -468,14 +469,16 @@ static void check_units(const char *folder)
     check_refused("units", "a member that is not a number is refused", path, "SCI");
     // planes 1 and 2 of 4, each 3 rows of 5 elements
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
-    const EngineDescribeRequest describe = {path, NULL, &s_tools, &extent, &error};
-    const EngineArrayRead read = {path, NULL, &s_tools, &extent, 1ULL, 3ULL, s_out, sizeof(s_out), NULL, &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
+    const EngineDescribeRequest describe = {path, EMBED_NULL, &s_tools, &extent, &error};
+    const EngineArrayRead read = {path,  EMBED_NULL,          &s_tools,   &extent, 1ULL, 3ULL,
+                                  s_out, EMBED_SIZEOF(s_out), EMBED_NULL, &error};
     const long long got = (fits_describe(&describe) == 0L) ? fits_read(&read) : -1LL;
     check_line("units", "planes 1 and 2 read alone", (got == 60LL) && check_elements(image, 15ULL, 30ULL));
-    const EngineArrayRead past = {path, NULL, &s_tools, &extent, 3ULL, 5ULL, s_out, sizeof(s_out), NULL, &error};
+    const EngineArrayRead past = {path,  EMBED_NULL,          &s_tools,   &extent, 3ULL, 5ULL,
+                                  s_out, EMBED_SIZEOF(s_out), EMBED_NULL, &error};
     check_line("units", "planes past the last are refused", fits_read(&past) < 0LL);
 }
 
@@ -495,12 +498,12 @@ typedef struct
 } CheckTiled;
 
 static const CheckImage s_tiled_images[] = {
-    {"rice16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, "32768", NULL, 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
-    {"plio8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
-    {"hcomp16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"rice16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, "32768", EMBED_NULL, 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"plio8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"hcomp16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
     // 4,800 bytes of image from a table and heap of one block: the image outgrows the file after its data
-    {"plio_wide", 8u, 0u, 2u, {800ULL, 6ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 1u},
-    {"rice8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u}};
+    {"plio_wide", 8u, 0u, 2u, {800ULL, 6ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 1u},
+    {"rice8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u}};
 
 static const CheckTiled s_tiled[] = {
     {"tiled_rice", &s_tiled_images[0], "'RICE_1  '", 0u, 2u},
@@ -567,7 +570,7 @@ static unsigned long long check_tile_coded(const CheckTiled *tiled, unsigned lon
     }
     if (tiled->algorithm[1] == 'P')
     {
-        const long long words = plio_encode(s_values, count, s_list, sizeof(s_list) / sizeof(s_list[0]));
+        const long long words = plio_encode(s_values, count, s_list, EMBED_SIZEOF(s_list) / EMBED_SIZEOF(s_list[0]));
         if ((words < 0LL) || ((unsigned long long)words * 2ULL > capacity))
         {
             return 0ULL;
@@ -589,7 +592,7 @@ static unsigned long long check_tile_coded(const CheckTiled *tiled, unsigned lon
 static void put_text_number(const char *name, const char *before, unsigned long long number, const char *after)
 {
     char text[40];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, before);
     mmgr_line_decimal(&line, number, 1u);
     mmgr_line_put(&line, after);
@@ -620,7 +623,7 @@ static void put_tiled(const CheckTiled *tiled, unsigned long long *tile_bytes)
         const unsigned long long first_row = (unsigned long long)tile * CHECK_TILE_ROWS;
         const unsigned long long rows =
             ((image->sizes[1] - first_row) < CHECK_TILE_ROWS) ? (image->sizes[1] - first_row) : CHECK_TILE_ROWS;
-        tile_bytes[tile] = check_tile_coded(tiled, first_row, rows, tiles[tile], sizeof(tiles[tile]));
+        tile_bytes[tile] = check_tile_coded(tiled, first_row, rows, tiles[tile], EMBED_SIZEOF(tiles[tile]));
         // a byte after the stream, which the coder reads past but would not write
         if ((tile == 0u) && (tiled->foreign == CHECK_FOREIGN_BYTE))
         {
@@ -668,7 +671,7 @@ static void put_tiled(const CheckTiled *tiled, unsigned long long *tile_bytes)
         put_card("ZNAME2", "'SMOOTH  '");
         put_number("ZVAL2", 0ULL);
     }
-    if (image->zero != NULL)
+    if (image->zero != EMBED_NULL)
     {
         put_card("BZERO", image->zero);
     }
@@ -692,14 +695,14 @@ static void put_tiled(const CheckTiled *tiled, unsigned long long *tile_bytes)
 static void check_tiled(const char *folder)
 {
     char path[512];
-    for (unsigned int at = 0u; at < (sizeof(s_tiled) / sizeof(s_tiled[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_tiled) / EMBED_SIZEOF(s_tiled[0])); at += 1u)
     {
         const CheckTiled *const tiled = &s_tiled[at];
         unsigned long long tile_bytes[CHECK_TILES];
         put_tiled(tiled, tile_bytes);
         check_line(tiled->name, "every tile coded",
                    (tile_bytes[0] != 0ULL) && (tile_bytes[1] != 0ULL) && (tile_bytes[2] != 0ULL));
-        if (!check_written(folder, tiled->name, s_at, path, sizeof(path)))
+        if (!check_written(folder, tiled->name, s_at, path, EMBED_SIZEOF(path)))
         {
             check_line(tiled->name, "the file was not written", 0);
             continue;
@@ -707,7 +710,7 @@ static void check_tiled(const char *folder)
         // the side bytes: one kind byte a tile, then the file less the tiles the coder gives back
         s_side_expected =
             CHECK_TILES + s_at - tile_bytes[1] - tile_bytes[2] - ((tiled->foreign != 0u) ? 0ULL : tile_bytes[0]);
-        check_image(tiled->image, tiled->name, path, NULL);
+        check_image(tiled->image, tiled->name, path, EMBED_NULL);
         check_image(tiled->image, tiled->name, path, "1");
         s_side_expected = 0ULL;
         check_bytes_form(tiled->name, "the primary of no data reads as its header", path, "0", 36ULL, 80ULL, 0ULL);
@@ -721,8 +724,8 @@ static void check_groups(const char *folder)
 {
     char path[512];
     // 3 groups of 2 parameters and 5 by 3 elements: 17 words a row
-    static const CheckImage groups = {"groups", 16u, 0u, 2u, {17ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED,
-                                      0u};
+    static const CheckImage groups = {
+        "groups", 16u, 0u, 2u, {17ULL, 3ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u};
     s_at = 0ULL;
     put_card("SIMPLE", "T");
     put_number("BITPIX", 16ULL);
@@ -742,12 +745,12 @@ static void check_groups(const char *folder)
         s_at += 2ULL;
     }
     put_fill(0u);
-    if (!check_written(folder, "groups", s_at, path, sizeof(path)))
+    if (!check_written(folder, "groups", s_at, path, EMBED_SIZEOF(path)))
     {
         check_line("groups", "the file was not written", 0);
         return;
     }
-    check_image(&groups, "groups", path, NULL);
+    check_image(&groups, "groups", path, EMBED_NULL);
     check_image(&groups, "groups", path, "0");
 }
 
@@ -769,12 +772,13 @@ static void check_headers(const char *folder)
     put_number("PCOUNT", 0ULL);
     put_number("GCOUNT", 1ULL);
     put_end();
-    if (!check_written(folder, "headers", s_at, path, sizeof(path)))
+    if (!check_written(folder, "headers", s_at, path, EMBED_SIZEOF(path)))
     {
         check_line("headers", "the file was not written", 0);
         return;
     }
-    check_bytes_form("headers", "the reader's own choice is the primary's header", path, NULL, 36ULL, 80ULL, 0ULL);
+    check_bytes_form("headers", "the reader's own choice is the primary's header", path, EMBED_NULL, 36ULL, 80ULL,
+                     0ULL);
     check_bytes_form("headers", "the extension of no data reads as its header", path, "1", 36ULL, 80ULL, CHECK_BLOCK);
     check_refused("headers", "a member past the last unit is refused", path, "2");
 }
@@ -789,7 +793,7 @@ static unsigned long long s_streamed_at;
 static int check_sink(void *context, unsigned long long at, const unsigned char *bytes, unsigned long long count)
 {
     (void)context;
-    if ((at != s_streamed_at) || ((s_streamed_at + count) > sizeof(s_streamed)))
+    if ((at != s_streamed_at) || ((s_streamed_at + count) > EMBED_SIZEOF(s_streamed)))
     {
         return 0;
     }
@@ -815,11 +819,11 @@ static void check_side_release(EngineSideBytes *side)
 static long long check_shard_written(const EngineSideBytes *side, unsigned int out, unsigned long long leaves)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     FitsShardWriter writer;
     s_streamed_at = 0ULL;
-    long ok =
-        fits_shard_begun(&writer, side, (out != 0u) ? s_rebuilt : NULL, sizeof(s_rebuilt), check_sink, NULL, &error);
+    long ok = fits_shard_begun(&writer, side, (out != 0u) ? s_rebuilt : EMBED_NULL, EMBED_SIZEOF(s_rebuilt), check_sink,
+                               EMBED_NULL, &error);
     for (unsigned long long leaf = 0ULL; (ok == 0L) && (leaf < leaves); leaf += 1ULL)
     {
         ok = fits_shard_leaf(&writer, s_slices[leaf], s_slice_bytes[leaf], &error);
@@ -851,13 +855,13 @@ static void check_shard(const char *folder)
     }
     put_fill(0u);
     put_image(&s_images[5], 1u);
-    if (!check_written(folder, "shard", s_at, path, sizeof(path)))
+    if (!check_written(folder, "shard", s_at, path, EMBED_SIZEOF(path)))
     {
         check_line("shard", "the file was not written", 0);
         return;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long places[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long count = 0ULL;
     const FitsImagesRequest images = {path, &s_tools, places, 4ULL, &count, &error};
@@ -873,21 +877,21 @@ static void check_shard(const char *folder)
     {
         char member[2] = {(char)('0' + places[leaf]), '\0'};
         EngineArrayExtent extent;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
         const EngineDescribeRequest describe = {path, member, &s_tools, &extent, &error};
         const int described = (fits_describe(&describe) == 0L);
         // the read asks for every plane, which the describe gives
-        const EngineArrayRead slice = {path, member,          &s_tools,       &extent,
-                                       0ULL, extent.sizes[0], s_slices[leaf], sizeof(s_slices[leaf]),
-                                       NULL, &error};
+        const EngineArrayRead slice = {path,       member,          &s_tools,       &extent,
+                                       0ULL,       extent.sizes[0], s_slices[leaf], EMBED_SIZEOF(s_slices[leaf]),
+                                       EMBED_NULL, &error};
         const long long got = described ? fits_read(&slice) : -1LL;
         s_slice_bytes[leaf] = (got > 0LL) ? (unsigned long long)got : 0ULL;
         read &= (got > 0LL) ? 1u : 0u;
     }
     check_line("shard", "each image reads alone", read);
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const FitsShardRequest shard = {path, &s_tools, places, 3ULL, &side, &error, NULL};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
+    const FitsShardRequest shard = {path, &s_tools, places, 3ULL, &side, &error, EMBED_NULL};
     // the side bytes: the tiles' kinds, then the file less the tiles the coder gives back and the two plain images
     const unsigned long long holes =
         tile_bytes[0] + tile_bytes[1] + tile_bytes[2] + s_slice_bytes[1] + s_slice_bytes[2];
@@ -920,8 +924,8 @@ static void check_shard(const char *folder)
     check_line("shard", "an element one off in any image fails the streaming writer's CRC-32", caught);
     check_line("shard", "a leaf left out fails the writer", check_shard_written(&side, 0u, 2ULL) < 0LL);
     check_line("shard", "the one-leaf bridge refuses a side of three leaves",
-               fits_member_write(&side, 0ULL, s_slices[0], s_slice_bytes[0], s_rebuilt, sizeof(s_rebuilt), &error) <
-                   0LL);
+               fits_member_write(&side, 0ULL, s_slices[0], s_slice_bytes[0], s_rebuilt, EMBED_SIZEOF(s_rebuilt),
+                                 &error) < 0LL);
     check_side_release(&side);
 }
 
@@ -929,7 +933,7 @@ static void check_shard(const char *folder)
 static int check_placed_sink(void *context, unsigned long long at, const unsigned char *bytes, unsigned long long count)
 {
     (void)context;
-    if ((at + count) > sizeof(s_streamed))
+    if ((at + count) > EMBED_SIZEOF(s_streamed))
     {
         return 0;
     }
@@ -944,24 +948,24 @@ static int check_placed_sink(void *context, unsigned long long at, const unsigne
 static long long check_grid_written(const EngineSideBytes *side, const char *path, unsigned long long spoiled)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_streamed, .bytes = sizeof(s_streamed), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_streamed, .bytes = EMBED_SIZEOF(s_streamed), .val = 0);
     FitsShardWriter writer;
     s_streamed_at = 0ULL;
-    long ok = fits_shard_begun(&writer, side, NULL, 0ULL, check_placed_sink, NULL, &error);
+    long ok = fits_shard_begun(&writer, side, EMBED_NULL, 0ULL, check_placed_sink, EMBED_NULL, &error);
     ok = (ok == 0L) ? fits_shard_grid(&writer, &error) : -1L;
     const unsigned long long tiles = writer.grid.tiles_y * writer.grid.tiles_x;
     for (unsigned long long tile = 0ULL; (ok == 0L) && (tile < tiles); tile += 1ULL)
     {
         if (writer.grid.kinds[tile] == FITS_GRID_CONSTANT)
         {
-            ok = fits_shard_tile(&writer, NULL, 0ULL, &error);
+            ok = fits_shard_tile(&writer, EMBED_NULL, 0ULL, &error);
             continue;
         }
         EngineArrayExtent extent;
         unsigned long long bytes = 0ULL;
         fits_grid_tile_extent(&writer.grid, tile, &extent, &bytes);
-        ok = ((bytes <= sizeof(s_rebuilt)) &&
+        ok = ((bytes <= EMBED_SIZEOF(s_rebuilt)) &&
               (fits_grid_tile_read(&writer.grid, path, &s_tools, tile, s_rebuilt, &error) == 0L))
                  ? 0L
                  : -1L;
@@ -980,32 +984,33 @@ static long long check_grid_written(const EngineSideBytes *side, const char *pat
 static void check_grid(const char *folder)
 {
     static const CheckImage s_flat = {
-        "flat16", 16u, 0u, 2u, {37ULL, 30ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 1u};
+        "flat16", 16u, 0u, 2u, {37ULL, 30ULL, 0ULL}, EMBED_NULL, EMBED_NULL, 0u, ENGINE_ELEMENT_SIGNED, 1u};
     char path[512];
     s_at = 0ULL;
     put_image(&s_flat, 0u);
     put_image(&s_images[5], 1u);
-    if (!check_written(folder, "grid", s_at, path, sizeof(path)))
+    if (!check_written(folder, "grid", s_at, path, EMBED_SIZEOF(path)))
     {
         check_line("grid", "the file was not written", 0);
         return;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // the plain image's elements, as its crystal gives them
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
     const EngineDescribeRequest describe = {path, "1", &s_tools, &extent, &error};
     const int described = (fits_describe(&describe) == 0L);
     const EngineArrayRead slice = {
-        path, "1", &s_tools, &extent, 0ULL, extent.sizes[0], s_slices[1], sizeof(s_slices[1]), NULL, &error};
+        path,       "1",   &s_tools, &extent, 0ULL, extent.sizes[0], s_slices[1], EMBED_SIZEOF(s_slices[1]),
+        EMBED_NULL, &error};
     const long long got = described ? fits_read(&slice) : -1LL;
     s_slice_bytes[1] = (got > 0LL) ? (unsigned long long)got : 0ULL;
     check_line("grid", "the plain image reads alone", got > 0LL);
     const unsigned long long places[2] = {0ULL, 1ULL};
     const unsigned long long sides[2] = {8ULL, 0ULL};
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     const FitsShardRequest shard = {path, &s_tools, places, 2ULL, &side, &error, sides};
     const int sided = (got > 0LL) && (fits_shard_side(&shard) == 0L) && (side.leaves == 2ULL);
     check_line("grid", "the side bytes take the image as a grid and the plain one whole", sided);
@@ -1025,7 +1030,7 @@ static void check_grid(const char *folder)
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (embed_word)s_at) == 0));
     // the first tile that the coder gives back, its last element one off
     unsigned long long spoiled = 0ULL;
-    while ((spoiled < 20ULL) && (side.pixel_stored != NULL) &&
+    while ((spoiled < 20ULL) && (side.pixel_stored != EMBED_NULL) &&
            (check_grid_written(&side, path, spoiled) == (long long)s_at) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (embed_word)s_at) == 0))
     {
@@ -1044,7 +1049,7 @@ int program_main(int count, char **words)
         platform_line_out_ended();
         return 2;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_tools, .bytes = sizeof(s_tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_tools, .bytes = EMBED_SIZEOF(s_tools), .val = 0);
     s_tools.read = check_read;
     s_tools.size = check_size;
     check_singles(words[1]);

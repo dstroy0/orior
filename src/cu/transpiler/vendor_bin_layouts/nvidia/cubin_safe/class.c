@@ -13,7 +13,7 @@
 int cubin_class_control_or_wait(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high)
 {
     const TablesClass *const class_ = tables_class_of(tables, low, high);
-    if (class_ == NULL)
+    if (class_ == EMBED_NULL)
     {
         return 0;
     }
@@ -21,7 +21,7 @@ int cubin_class_control_or_wait(const struct TablesSetTag *tables, unsigned long
     // `exit_`, `iadd3_noimm__RRR_RRR`
     char operation[TABLES_NAME];
     unsigned int length = 0u;
-    while ((length + 1u < sizeof(operation)) && (class_->name[length] != '\0') && (class_->name[length] != '_'))
+    while ((length + 1u < EMBED_SIZEOF(operation)) && (class_->name[length] != '\0') && (class_->name[length] != '_'))
     {
         // the name's bytes are ASCII characters and digits, which toupper takes as unsigned char
         operation[length] = (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (unsigned char)class_->name[length]);
@@ -40,5 +40,5 @@ int cubin_class_control_or_wait(const struct TablesSetTag *tables, unsigned long
 int cubin_class_illegal(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high)
 {
     const TablesClass *const class_ = tables_class_of(tables, low, high);
-    return (class_ != NULL) && !tables_class_legal(tables, class_, low, high, NULL);
+    return (class_ != EMBED_NULL) && !tables_class_legal(tables, class_, low, high, EMBED_NULL);
 }

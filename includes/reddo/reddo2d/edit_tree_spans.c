@@ -44,18 +44,18 @@ int tree_spans_read(const Reddo2dEditCfg *args, TreeSpans *spans)
         span->end = (unsigned int)platform_text_size(&lines);
     }
     const embed_word bytes = whole ? (embed_word)platform_text_size(&lines) : 0u;
-    spans->text = whole ? g_platform_guard->temporary_buf_alloc(bytes + 1u, args->owner) : NULL;
-    if (spans->text != NULL)
+    spans->text = whole ? g_platform_guard->temporary_buf_alloc(bytes + 1u, args->owner) : EMBED_NULL;
+    if (spans->text != EMBED_NULL)
     {
         spans->text[bytes] = '\0';
         if ((bytes != 0u) && !platform_text_read(&lines, 0ULL, spans->text, bytes))
         {
             g_platform_guard->buf_release(spans->text, args->owner);
-            spans->text = NULL;
+            spans->text = EMBED_NULL;
         }
     }
     platform_text_ended(&lines);
-    return spans->text != NULL;
+    return spans->text != EMBED_NULL;
 }
 
 void tree_spans_cut(const Reddo2dSkeleton *skeleton, TreeSpans *spans, const char *const *blocks)
@@ -63,7 +63,7 @@ void tree_spans_cut(const Reddo2dSkeleton *skeleton, TreeSpans *spans, const cha
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         const Reddo2dAnimation *const animation = &skeleton->animations[at];
-        const unsigned int keys = ((blocks != NULL) && (blocks[at] != NULL)) ? 0u : animation->keys;
+        const unsigned int keys = ((blocks != EMBED_NULL) && (blocks[at] != EMBED_NULL)) ? 0u : animation->keys;
         for (unsigned int each = 0u; each < keys; each += 1u)
         {
             const unsigned int line = skeleton->keys[animation->first_key + each].line;
@@ -88,12 +88,12 @@ void tree_spans_cut(const Reddo2dSkeleton *skeleton, TreeSpans *spans, const cha
 // 1 where the walk takes the whole block of the animation `at`
 static int spans_block_taken(const TreeNamesWalk *walk, unsigned int at)
 {
-    return walk->copies && (walk->names->animation[at] != NULL);
+    return walk->copies && (walk->names->animation[at] != EMBED_NULL);
 }
 
-// The lines of the walk `walk` put into `spans`, or counted alone where its table is NULL. Those are the lines outside
-// of the animations with the statement of each animation, the blocks that take a copy, and the keys that `keyed` takes.
-// With `copies`, a key of `deform` has the rest of its block. The answer is 1 where such a key is there
+// The lines of the walk `walk` put into `spans`, or counted alone where its table is EMBED_NULL. Those are the lines
+// outside of the animations with the statement of each animation, the blocks that take a copy, and the keys that
+// `keyed` takes. With `copies`, a key of `deform` has the rest of its block. The answer is 1 where such a key is there
 static int spans_found(const TreeNamesWalk *walk, TreeSpans *spans)
 {
     const Reddo2dSkeleton *const skeleton = walk->names->args->skeleton_read;
@@ -104,11 +104,11 @@ static int spans_found(const TreeNamesWalk *walk, TreeSpans *spans)
     for (unsigned int at = 0u; at <= skeleton->count.animations; at += 1u)
     {
         const int tail = at == skeleton->count.animations;
-        const Reddo2dAnimation *const animation = tail ? NULL : &skeleton->animations[at];
+        const Reddo2dAnimation *const animation = tail ? EMBED_NULL : &skeleton->animations[at];
         const int block = !tail && spans_block_taken(walk, at);
         const TreeSpan span = {.line = first, .last = tail ? last : (block ? animation->end_line : animation->line)};
         const int some = span.last >= span.line;
-        if ((spans->span != NULL) && some)
+        if ((spans->span != EMBED_NULL) && some)
         {
             spans->span[count] = span;
         }
@@ -120,7 +120,7 @@ static int spans_found(const TreeNamesWalk *walk, TreeSpans *spans)
             const Reddo2dKey *const key = &skeleton->keys[animation->first_key + each];
             const int taken = walk->keyed(walk->context, key);
             const int body = taken && walk->copies && (key->timeline == REDDO2D_TIMELINE_DEFORM);
-            if ((spans->span != NULL) && taken)
+            if ((spans->span != EMBED_NULL) && taken)
             {
                 spans->span[count] =
                     (TreeSpan){.line = key->line, .last = body ? (animation->end_line - 1u) : key->line};
@@ -145,20 +145,21 @@ int tree_names_walked(const TreeNamesWalk *walk)
     TreeNames *const names = walk->names;
     const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
     const CellOwner *const owner = names->args->owner;
-    if (names->args->lines == NULL)
+    if (names->args->lines == EMBED_NULL)
     {
         walk->walked(walk->context, (TreeSpan){.line = 1u, .end = names->args->length}, 0);
         return 1;
     }
-    TreeSpans spans = {.span = NULL};
+    TreeSpans spans = {.span = EMBED_NULL};
     const int bodied = spans_found(walk, &spans);
-    spans.span = g_platform_guard->temporary_buf_alloc(((embed_word)spans.count + 1u) * sizeof(TreeSpan), owner);
-    if (spans.span == NULL)
+    spans.span = g_platform_guard->temporary_buf_alloc(((embed_word)spans.count + 1u) * EMBED_SIZEOF(TreeSpan), owner);
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
     (void)spans_found(walk, &spans);
-    const int sorted = statement_sorted(spans.span, spans.count, sizeof(TreeSpan), spans_order, owner) != REDDO2D_NONE;
+    const int sorted =
+        statement_sorted(spans.span, spans.count, EMBED_SIZEOF(TreeSpan), spans_order, owner) != REDDO2D_NONE;
     if (sorted && bodied)
     {
         tree_spans_cut(skeleton, &spans, names->animation);

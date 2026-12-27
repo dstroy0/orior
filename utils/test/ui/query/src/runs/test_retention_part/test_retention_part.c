@@ -30,7 +30,7 @@ static void line_printed(const EachLineSizeCfg *args)
 {
     if (s_line_count < 8u)
     {
-        VerbaLinea line = {s_lines[s_line_count], sizeof(s_lines[0]), 0ULL};
+        VerbaLinea line = {s_lines[s_line_count], EMBED_SIZEOF(s_lines[0]), 0ULL};
         mmgr_line_put_n(&line, args->line, args->size);
         (void)mmgr_line_finish(&line);
         s_line_count += 1u;
@@ -65,8 +65,8 @@ void setUp(void)
         at[0] = (at[0] == '\\') ? '/' : at[0];
     }
     s_programs = query_on_path();
-    s_context =
-        (QueryContext){s_root, &s_programs, {line_printed, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
+    s_context = (QueryContext){
+        s_root, &s_programs, {line_printed, EMBED_NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
     s_line_count = 0u;
     account_written();
 }
@@ -105,7 +105,7 @@ void test_no_process_is_not_this_trees(void)
 void test_the_parts_allowed_use_defaults_to_ten(void)
 {
     TEST_ASSERT_EQUAL_INT64(
-        10LL, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = NULL));
+        10LL, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = EMBED_NULL));
 }
 
 void test_the_parts_allowed_use_is_read(void)
@@ -159,7 +159,7 @@ static const char *run_path_given(void *context)
 static void tree_file(const char *name, const char *text, int runnable, char *path)
 {
     char made[QUERY_PATH_MAX_LEN];
-    char *const out = (path != NULL) ? path : made;
+    char *const out = (path != EMBED_NULL) ? path : made;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = name, .joined = out);
     char folder[QUERY_PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = out, .out = folder));
@@ -178,16 +178,16 @@ static void tree_made(void)
     cli_unity_folder("retention_part_tree", s_tree);
     s_smi[0] = '\0';
     s_nvcc[0] = '\0';
-    s_own_programs = (QueryPrograms){program_given, run_path_given, NULL};
-    s_own =
-        (QueryContext){s_tree, &s_own_programs, {line_printed, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
+    s_own_programs = (QueryPrograms){program_given, run_path_given, EMBED_NULL};
+    s_own = (QueryContext){
+        s_tree, &s_own_programs, {line_printed, EMBED_NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
 }
 
 // nvidia-smi: the processes on the part from apps.txt, and the part's use from use.txt
 static void smi_written(const char *apps, const char *use)
 {
-    tree_file("smi/apps.txt", apps, 0, NULL);
-    tree_file("smi/use.txt", use, 0, NULL);
+    tree_file("smi/apps.txt", apps, 0, EMBED_NULL);
+    tree_file("smi/use.txt", use, 0, EMBED_NULL);
     tree_file("smi/nvidia-smi",
               "#!/bin/sh\ncase \"$1\" in\n--query-compute-apps=*) cat \"$(dirname \"$0\")/apps.txt\";;\n"
               "*) cat \"$(dirname \"$0\")/use.txt\";;\nesac\n",
@@ -199,7 +199,7 @@ static char s_why[QUERY_LINE_MAX_LEN];
 
 static int part_free(void)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int free_now = EMBED_CALL(query_retention_context_err_msg_internal.part_free, QueryRetentionContextErrMsgCtx,
                                     .context = &s_own, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -218,11 +218,11 @@ void test_a_part_with_no_nvidia_smi_or_one_that_fails_or_is_not_there_is_not_fre
     TEST_ASSERT_FALSE(part_free());
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', s_why[0]);
     // a program that is not there does not start
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_smi, .src = "/no/such/nvidia-smi", .cap = sizeof(s_smi)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_smi, .src = "/no/such/nvidia-smi", .cap = EMBED_SIZEOF(s_smi)});
     TEST_ASSERT_FALSE(part_free());
     // a tree whose path passes the room of a path holds no process
     static char s_long[QUERY_PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = EMBED_SIZEOF(s_long) - 1u});
     TEST_ASSERT_FALSE(
         EMBED_CALL(query_retention_root_internal.on_the_part, QueryRetentionRootCtx, .apps = "", .root = s_long));
 }
@@ -235,7 +235,7 @@ void test_a_part_that_runs_the_trees_program_or_is_used_past_its_bound_is_not_fr
     tree_made();
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("QRY_PART_USED", "10"));
     char program[QUERY_PATH_MAX_LEN + 8u];
-    VerbaLinea line = {program, sizeof(program), 0ULL};
+    VerbaLinea line = {program, EMBED_SIZEOF(program), 0ULL};
     mmgr_line_put(&line, s_tree);
     mmgr_line_put(&line, "/bin/run\n");
     (void)mmgr_line_finish(&line);
@@ -264,16 +264,16 @@ void test_the_runs_of_a_folder_but_the_newest_are_kept_as_their_crystals_where_t
     // The crystal of query1 is smaller than its run, that of query2 no smaller, and query4's does not check. query5 is
     // the newest, which runs
     static char s_run[2048];
-    memor.set(&(MemoriaCfg){.dst = s_run, .val = 'r', .bytes = sizeof(s_run) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_run, .val = 'r', .bytes = EMBED_SIZEOF(s_run) - 1u});
     static const char *const s_names[4] = {"runs/query1-a.qry", "runs/query2-a.qry", "runs/query4-a.qry",
                                            "runs/query5-a.qry"};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        tree_file(s_names[at], s_run, 0, NULL);
+        tree_file(s_names[at], s_run, 0, EMBED_NULL);
     }
-    tree_file("runs/notes.txt", "not a run", 0, NULL);
+    tree_file("runs/notes.txt", "not a run", 0, EMBED_NULL);
     // a crystal folder of a run kept before, which is no .qry
-    tree_file("runs/query3-a/c", "x", 0, NULL);
+    tree_file("runs/query3-a/c", "x", 0, EMBED_NULL);
     char crystal[QUERY_PATH_MAX_LEN];
     tree_file("crystal",
               "#!/bin/sh\nmkdir -p \"$3\"\ncase \"$2\" in\n*query1-*) printf x > \"$3/c\"; echo \"stored small\";;\n"
@@ -302,26 +302,26 @@ void test_the_crystals_program_builds_once_and_again_only_where_its_sources_chan
     TEST_ASSERT_FALSE(EMBED_CALL(query_retention_context_internal.crystal_build, QueryRetentionContextCtx,
                                  .context = &s_own, .binary = binary));
     char was_path[4096];
-    const int had_path = platform_environment("PATH", was_path, sizeof(was_path)) != 0ULL;
+    const int had_path = platform_environment("PATH", was_path, EMBED_SIZEOF(was_path)) != 0ULL;
     tree_file("nvcc",
               "#!/bin/sh\nwhile [ $# -gt 0 ]; do\nif [ \"$1\" = -o ]; then shift; out=$1; fi\nshift\ndone\n"
               "touch \"$out\"\n",
               1, s_nvcc);
-    tree_file("src/cu/transpiler/lstar/protocol/qry_crystal.c", "int x;\n", 0, NULL);
-    tree_file("src/cu/engine/engine.h", "int y;\n", 0, NULL);
+    tree_file("src/cu/transpiler/lstar/protocol/qry_crystal.c", "int x;\n", 0, EMBED_NULL);
+    tree_file("src/cu/engine/engine.h", "int y;\n", 0, EMBED_NULL);
     // a build folder that is a file: the call makes no folder for the engine
-    tree_file("build", "a file", 0, NULL);
+    tree_file("build", "a file", 0, EMBED_NULL);
     const int no_engine = EMBED_CALL(query_retention_context_internal.crystal_build, QueryRetentionContextCtx,
                                      .context = &s_own, .binary = binary);
     char build[QUERY_PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "build", .joined = build);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = build);
     // The engine's build fails, then builds, and the program builds. A second build finds it current
-    tree_file("src/build_engine.sh", "exit 1\n", 0, NULL);
+    tree_file("src/build_engine.sh", "exit 1\n", 0, EMBED_NULL);
     s_line_count = 0u;
     const int engine_failed = EMBED_CALL(query_retention_context_internal.crystal_build, QueryRetentionContextCtx,
                                          .context = &s_own, .binary = binary);
-    tree_file("src/build_engine.sh", "exit 0\n", 0, NULL);
+    tree_file("src/build_engine.sh", "exit 0\n", 0, EMBED_NULL);
     const int built = EMBED_CALL(query_retention_context_internal.crystal_build, QueryRetentionContextCtx,
                                  .context = &s_own, .binary = binary);
     const int current = EMBED_CALL(query_retention_context_internal.crystal_build, QueryRetentionContextCtx,

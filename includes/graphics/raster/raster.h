@@ -58,8 +58,8 @@ typedef struct
 
 // A raster. It holds its size and its pixels, row after row with no gap, in a cell of the cellblock. Where its pixels
 // belong to a framebuffer, it holds their pages, the bytes of those pages and how far into them the pixels start. The
-// pages are NULL for any other raster. Last, it holds the part that a frame writes. An empty clip lets the frame write
-// the whole raster, and a clip that is not empty stops each write outside it
+// pages are EMBED_NULL for any other raster. Last, it holds the part that a frame writes. An empty clip lets the frame
+// write the whole raster, and a clip that is not empty stops each write outside it
 typedef struct
 {
     unsigned int width;
@@ -99,7 +99,7 @@ int raster_init(const RasterWidthXCfg *args);
 // The third call draws a line from x0, y0 to x1, y1 in `color`, one pixel wide
 void raster_fill(const RasterRectColorCfg *args);
 void raster_round(const RasterRectColorCfg *args);
-// The ground that a cut lays bare. It is the source raster, pixel for pixel, or `color` where the raster is NULL.
+// The ground that a cut lays bare. It is the source raster, pixel for pixel, or `color` where the raster is EMBED_NULL.
 // `over` goes over it by its alpha.
 //
 // Where the caller gives a grain, `grain_color` goes over that. Its alpha is the alpha that the tile of `grain` bytes,
@@ -439,9 +439,9 @@ struct RasterOneCfg
 // are `clear`. The result is the factor. It is 0 where the source is larger than the target or either has no pixels,
 // and then the target does not change.
 //
-// Where `part` is not NULL, the call puts the rectangle `part` of the source alone, cut to the source, at the same
-// factor and place. The bands and the rest of the target do not change. The target rectangle that it wrote goes into
-// `written_out` where that is not NULL, empty where it wrote nothing (raster_scaled.c)
+// Where `part` is not EMBED_NULL, the call puts the rectangle `part` of the source alone, cut to the source, at the
+// same factor and place. The bands and the rest of the target do not change. The target rectangle that it wrote goes
+// into `written_out` where that is not EMBED_NULL, empty where it wrote nothing (raster_scaled.c)
 unsigned int raster_scaled(const RasterScaledCfg *args);
 
 struct RasterScaledCfg
@@ -458,9 +458,9 @@ struct RasterScaledCfg
 // `linear` is 1, it blends the four pixels round that place, and a place past an edge takes the pixel of the edge. Else
 // it takes the pixel that holds the place.
 //
-// Where `part` is not NULL, only the pixels of the target inside `part` change. The clip of the target stops each write
-// outside it. The call takes no cell. The answer is 1, or 0 where a raster has no pixels, a size is below 1, or `place`
-// is not inside the target (raster_stretched.c)
+// Where `part` is not EMBED_NULL, only the pixels of the target inside `part` change. The clip of the target stops each
+// write outside it. The call takes no cell. The answer is 1, or 0 where a raster has no pixels, a size is below 1, or
+// `place` is not inside the target (raster_stretched.c)
 unsigned int raster_stretched(const RasterStretchedCfg *args);
 
 struct RasterStretchedCfg

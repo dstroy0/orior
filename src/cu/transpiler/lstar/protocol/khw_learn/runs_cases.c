@@ -71,14 +71,14 @@ void khw_run_write(unsigned long long *low, unsigned long long *high, unsigned i
 void khw_plan_passed(const char *pass, unsigned long long questions)
 {
     char line[128];
-    VerbaLinea formed_line_1 = mmgr_line_over(line, sizeof(line));
+    VerbaLinea formed_line_1 = mmgr_line_over(line, EMBED_SIZEOF(line));
     mmgr_line_put(&formed_line_1, pass);
     mmgr_line_put(&formed_line_1, " ");
     mmgr_line_decimal(&formed_line_1, questions, 1u);
     mmgr_line_put(&formed_line_1, "\n");
     (void)mmgr_line_finish(&formed_line_1);
     const int length = (int)formed_line_1.at;
-    if ((length > 0) && (qry_member_run() != NULL))
+    if ((length > 0) && (qry_member_run() != EMBED_NULL))
     {
         // the line fits its room, and its length is positive
         qry_member_append("plan.txt", line, (unsigned long long)length, QRY_ORDINARY);
@@ -179,7 +179,7 @@ int khw_turning_case(KhwAnswered *form, KhwStaged *stage)
         // the turn words of a wide form, read in the low word of the answer
         stage->word[0][0] = WIDE_TURN_FIRST;
         stage->word[0][1] = WIDE_TURN_SECOND;
-        stage->expected = khw_stage_expected(stage, NULL);
+        stage->expected = khw_stage_expected(stage, EMBED_NULL);
         return 1;
     }
     unsigned int gave = 0u;
@@ -205,7 +205,7 @@ unsigned long long khw_stage_expected(const KhwStaged *stage, const RunQuestion 
     unsigned int word[WIDE_CASE_WORDS] = {stage->word[0][0], stage->word[0][1], 0u, 0u};
     wide_case_words(word);
     unsigned long long answered = 0ULL;
-    (void)wide_answer(stage->form->wide, word, (question != NULL) ? question->cases_address : 0ULL, &answered);
+    (void)wide_answer(stage->form->wide, word, (question != EMBED_NULL) ? question->cases_address : 0ULL, &answered);
     return wide_recorded(stage->form->wide, word, answered, WIDE_LOW);
 }
 
@@ -235,7 +235,7 @@ int khw_run_answer(const char *ksc, const char *question, unsigned long long *va
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
         const char *const text = kfile_lines_line(&s_file, &walk, line);
-        if ((text != NULL) && ksc_row_read(text, "run", &s_row) &&
+        if ((text != EMBED_NULL) && ksc_row_read(text, "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -257,7 +257,7 @@ int khw_run_answer(const char *ksc, const char *question, unsigned long long *va
 int khw_vendor_run(const KhwVendorWriter *writer, const char *mode, const char *answers)
 {
     const char *const command[] = {writer->machine_writer, writer->part, writer->path, writer->layout,
-                                   writer->mnemonics,      answers,      mode,         NULL};
+                                   writer->mnemonics,      answers,      mode,         EMBED_NULL};
     const int clean = vendor_writer_run(command, KHW_MACHINE_NAME, "khw_write", mode);
     if (clean)
     {
@@ -304,13 +304,13 @@ int khw_runs_read(KhwAnswered *answered, const char *text)
         else
         {
             if (!line_unsigned(&rest, &answered->first[run]) || !line_unsigned(&rest, &answered->last[run]) ||
-                !line_word(&rest, place, sizeof(place)))
+                !line_word(&rest, place, EMBED_SIZEOF(place)))
             {
                 return 0;
             }
             // the none mark, with its type's character after it where the run is no register's, or the place with its
             // character after it. The character's place among the four is its type, and no character is a register's
-            const char *end = NULL;
+            const char *end = EMBED_NULL;
             const int none =
                 (khw_written_text_order(place, KHW_PLACE_NONE_TEXT,
                                         (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KHW_PLACE_NONE_TEXT,
@@ -322,12 +322,12 @@ int khw_runs_read(KhwAnswered *answered, const char *text)
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR))
                        : end;
             // Explicit cast reads the character as the byte that the search takes
-            const char *const character = ((end != NULL) && (*end != '\0'))
+            const char *const character = ((end != EMBED_NULL) && (*end != '\0'))
                                               ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = KHW_TYPE_CHARACTERS,
-                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)*end)
-                                              : NULL;
+                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)*end)
+                                              : EMBED_NULL;
             answered->type[run] =
-                (character != NULL) ? (unsigned int)(character - KHW_TYPE_CHARACTERS) : KHW_TYPE_REGISTER;
+                (character != EMBED_NULL) ? (unsigned int)(character - KHW_TYPE_CHARACTERS) : KHW_TYPE_REGISTER;
         }
     }
     return 1;

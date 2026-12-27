@@ -21,7 +21,7 @@ static embed_u64 ground_below(unsigned int count)
 // the word `word` of the row `row` of `mask`
 static embed_u64 ground_mask_word(const PackMask *mask, unsigned int row, unsigned int word)
 {
-    if (mask->bits != NULL)
+    if (mask->bits != EMBED_NULL)
     {
         return mask->bits[((embed_word)row * PACK_GROUND_WORDS(mask->width)) + word];
     }
@@ -87,7 +87,7 @@ void pack_ground_cleared(const PackGroundCfg *args)
 {
     PackGround *const ground = args->ground;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ground->bits, .val = 0u,
-               .bytes = (embed_word)ground->height * PACK_GROUND_STRIDE(ground->width) * sizeof(embed_u64));
+               .bytes = (embed_word)ground->height * PACK_GROUND_STRIDE(ground->width) * EMBED_SIZEOF(embed_u64));
 }
 
 int pack_ground_fit(const PackGroundCfg *args)
@@ -186,7 +186,7 @@ static unsigned int ground_bits(embed_u64 word)
 unsigned long long pack_ground_counted(const PackGroundCfg *args)
 {
     const PackMask *const mask = &args->mask;
-    if (mask->bits == NULL)
+    if (mask->bits == EMBED_NULL)
     {
         return (unsigned long long)mask->width * mask->height;
     }

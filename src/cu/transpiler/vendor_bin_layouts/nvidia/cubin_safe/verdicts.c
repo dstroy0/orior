@@ -24,16 +24,16 @@ typedef struct
     unsigned int room;
 } CubinSafeList;
 
-static CubinSafeList s_gated = {NULL, 0u, 0u};
+static CubinSafeList s_gated = {EMBED_NULL, 0u, 0u};
 static int s_verdict_ready = 0;
 
 // the encodings that a conference admitted past rule 3: the lessons of the admitted cause that the carrier loads
 // (`orior_cubin_run --lessons`)
-static CubinSafeList s_admitted = {NULL, 0u, 0u};
+static CubinSafeList s_admitted = {EMBED_NULL, 0u, 0u};
 
 // the reaches that a conference admitted past rule 6, from the lessons of the reach cause in the same blob. Each is the
 // highest register named in its low word, and the count of registers declared in its high word
-static CubinSafeList s_reaches = {NULL, 0u, 0u};
+static CubinSafeList s_reaches = {EMBED_NULL, 0u, 0u};
 
 static int cubin_safe_encoding_order(const void *left, const void *right)
 {
@@ -50,7 +50,7 @@ static int cubin_safe_encoding_order(const void *left, const void *right)
 static void cubin_safe_list_clear(CubinSafeList *list)
 {
     platform_cell_released(list->encoding, platform_place_g_program_owner);
-    list->encoding = NULL;
+    list->encoding = EMBED_NULL;
     list->count = 0u;
     list->room = 0u;
 }
@@ -65,7 +65,7 @@ static unsigned long long cubin_safe_lines_counted(const char *bytes, unsigned l
         const char *const line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + at,
                                                               .bytes = (embed_word)(size - at), .val = '\n');
         // Explicit cast reads the place past the newline as an offset into the bytes
-        at = (line_end != NULL) ? ((unsigned long long)(line_end - bytes) + 1ULL) : size;
+        at = (line_end != EMBED_NULL) ? ((unsigned long long)(line_end - bytes) + 1ULL) : size;
         lines += 1ULL;
     }
     return lines;
@@ -85,17 +85,17 @@ static int cubin_safe_list_taken(CubinSafeList *list, unsigned long long room)
     {
         return 0;
     }
-    list->encoding = (CubinSafeEncoding *)platform_cell_taken(room * sizeof(CubinSafeEncoding),
+    list->encoding = (CubinSafeEncoding *)platform_cell_taken(room * EMBED_SIZEOF(CubinSafeEncoding),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     // Explicit cast keeps the room that the check above holds to an unsigned int
-    list->room = (list->encoding != NULL) ? (unsigned int)room : 0u;
-    return list->encoding != NULL;
+    list->room = (list->encoding != EMBED_NULL) ? (unsigned int)room : 0u;
+    return list->encoding != EMBED_NULL;
 }
 
 // Each line of the `size` bytes at `bytes` that reads as an encoding, put after the encodings of `list`. A gated line
-// is `<low> <high>` where `cause` is NULL. A lesson line is `lesson <cause> * <low> <high>`, as `lesson admitted *` or
-// `lesson reach *`. The call passes over every other line. The return is 1, or 0 where the lines pass the room of the
-// list
+// is `<low> <high>` where `cause` is EMBED_NULL. A lesson line is `lesson <cause> * <low> <high>`, as `lesson admitted
+// *` or `lesson reach *`. The call passes over every other line. The return is 1, or 0 where the lines pass the room of
+// the list
 static int cubin_safe_list_filled(CubinSafeList *list, const char *bytes, unsigned long long size, const char *cause)
 {
     char line[CUBIN_SAFE_GATED_LINE];
@@ -105,16 +105,17 @@ static int cubin_safe_list_filled(CubinSafeList *list, const char *bytes, unsign
         // the next line, as much of it as a gated line contains
         const char *const line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + at,
                                                               .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word length = (line_end != NULL) ? (embed_word)(line_end - (bytes + at)) : (embed_word)(size - at);
-        const embed_word copied = (length < (sizeof(line) - 1u)) ? length : (sizeof(line) - 1u);
+        const embed_word length =
+            (line_end != EMBED_NULL) ? (embed_word)(line_end - (bytes + at)) : (embed_word)(size - at);
+        const embed_word copied = (length < (EMBED_SIZEOF(line) - 1u)) ? length : (EMBED_SIZEOF(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + at, .bytes = copied);
         line[copied] = '\0';
         at += (unsigned long long)length + 1ULL;
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
         const char *read = line;
-        const int named = (cause == NULL) || (line_characters(&read, "lesson ") && line_characters(&read, cause) &&
-                                              line_characters(&read, "* "));
+        const int named = (cause == EMBED_NULL) || (line_characters(&read, "lesson ") &&
+                                                    line_characters(&read, cause) && line_characters(&read, "* "));
         if (!named || !line_number(&read, 1, &low) || !line_number(&read, 1, &high))
         {
             continue;
@@ -138,13 +139,13 @@ static int cubin_safe_list_sorted(CubinSafeList *list)
     {
         return 1;
     }
-    void *const spare = platform_cell_taken((unsigned long long)list->count * sizeof(CubinSafeEncoding),
+    void *const spare = platform_cell_taken((unsigned long long)list->count * EMBED_SIZEOF(CubinSafeEncoding),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = list->encoding, .bytes = sizeof(CubinSafeEncoding),
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = list->encoding, .bytes = EMBED_SIZEOF(CubinSafeEncoding),
                      .scratch = spare, .count = list->count, .order = cubin_safe_encoding_order);
     platform_cell_released(spare, platform_place_g_program_owner);
     unsigned int kept = 1u;
@@ -203,8 +204,8 @@ int cubin_safe_verdict_read(const char *gated, unsigned long long gated_size, co
     // contains nothing: the verdict stays unloaded and the airlock blocks every code from the part
     const unsigned long long room = cubin_safe_lines_counted(gated, gated_size) +
                                     cubin_safe_lines_counted(faulted, faulted_size) + CUBIN_SAFE_GATED_ADDED;
-    if (!cubin_safe_list_taken(&s_gated, room) || !cubin_safe_list_filled(&s_gated, gated, gated_size, NULL) ||
-        !cubin_safe_list_filled(&s_gated, faulted, faulted_size, NULL) || !cubin_safe_list_sorted(&s_gated))
+    if (!cubin_safe_list_taken(&s_gated, room) || !cubin_safe_list_filled(&s_gated, gated, gated_size, EMBED_NULL) ||
+        !cubin_safe_list_filled(&s_gated, faulted, faulted_size, EMBED_NULL) || !cubin_safe_list_sorted(&s_gated))
     {
         cubin_safe_verdict_clear();
         return 0;
@@ -216,7 +217,7 @@ int cubin_safe_verdict_read(const char *gated, unsigned long long gated_size, co
 int cubin_safe_verdict_added(const char *bytes, unsigned long long size)
 {
     // lines past the room of the list leave none at all: the verdict unloaded and every code blocked from the part
-    if (!cubin_safe_list_filled(&s_gated, bytes, size, NULL) || !cubin_safe_list_sorted(&s_gated))
+    if (!cubin_safe_list_filled(&s_gated, bytes, size, EMBED_NULL) || !cubin_safe_list_sorted(&s_gated))
     {
         cubin_safe_verdict_clear();
         return 0;
@@ -236,8 +237,8 @@ int cubin_safe_verdict_load(const char *path)
     char *const bytes = (char *)platform_cell_taken((size != 0ULL) ? size : 1ULL, platform_place_g_program_owner,
                                                     PLATFORM_TIER_TEMPORARY);
     unsigned long long read = 0ULL;
-    const int whole = (bytes != NULL) && platform_file_read(path, bytes, size, &read) && (read == size);
-    const int loaded = whole && cubin_safe_verdict_read(bytes, size, NULL, 0ULL);
+    const int whole = (bytes != EMBED_NULL) && platform_file_read(path, bytes, size, &read) && (read == size);
+    const int loaded = whole && cubin_safe_verdict_read(bytes, size, EMBED_NULL, 0ULL);
     platform_cell_released(bytes, platform_place_g_program_owner);
     if (!loaded)
     {
@@ -307,5 +308,5 @@ const char *cubin_safe_name(unsigned int verdict)
         "a read of the constant bank past the bank, or of a bank the container has none of",
         "an encoding its class's conditions name illegal, a register out of range or misaligned",
         "a late result with no write barrier, which its readers read before it is back"};
-    return (verdict < (sizeof(s_names) / sizeof(s_names[0]))) ? s_names[verdict] : "unknown";
+    return (verdict < (EMBED_SIZEOF(s_names) / EMBED_SIZEOF(s_names[0]))) ? s_names[verdict] : "unknown";
 }

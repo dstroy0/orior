@@ -128,7 +128,7 @@ unsigned int r2d_skeleton_ghost_listed(const R2dSkeletonGhostCfg *args)
     const unsigned int count = ghost_keys_listed(args, ghost_frames_listed(args, 0u));
     if (count > 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = args->ghosts_out, .bytes = sizeof(R2dSkeletonGhost),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = args->ghosts_out, .bytes = EMBED_SIZEOF(R2dSkeletonGhost),
                          .scratch = args->spare, .count = count, .order = ghost_order);
     }
     // the ghost of the frame on show has the color of Before

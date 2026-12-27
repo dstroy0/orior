@@ -93,7 +93,7 @@ static void ksg_tree(const unsigned char *node_key, const KsgCheckLeaves *leaves
     unsigned char both[2u * KSG_SIGNUM_BYTES];
     ksg_tree(node_key, leaves, from, from + split, both);
     ksg_tree(node_key, leaves, from + split, to, both + KSG_SIGNUM_BYTES);
-    obsignatio_host_digest(node_key, OBSIGNATIO_MODE_KEYED, both, sizeof(both), out, KSG_SIGNUM_BYTES);
+    obsignatio_host_digest(node_key, OBSIGNATIO_MODE_KEYED, both, EMBED_SIZEOF(both), out, KSG_SIGNUM_BYTES);
 }
 
 // the root of `leaves` over `size` bytes made again whole, into `root`
@@ -111,14 +111,14 @@ static void ksg_root_again(const KsgCheckLeaves *leaves, unsigned long long size
         rooted[8u + at] = (unsigned char)((unsigned long long)KSG_LINE_MAX >> (8u * at));
     }
     ksg_tree(node_key, leaves, 0u, leaves->count, rooted + 16u);
-    obsignatio_host_digest(file_key, OBSIGNATIO_MODE_KEYED, rooted, sizeof(rooted), root, KSG_SIGNUM_BYTES);
+    obsignatio_host_digest(file_key, OBSIGNATIO_MODE_KEYED, rooted, EMBED_SIZEOF(rooted), root, KSG_SIGNUM_BYTES);
 }
 
 // a text of `lines` lines, each its number and characters after it, a line of `long_line` bytes among them where it is
 // not 0: its size
 static unsigned long long ksg_text(unsigned int lines, unsigned int long_line)
 {
-    const embed_word room = sizeof(s_text);
+    const embed_word room = EMBED_SIZEOF(s_text);
     embed_word text = 0u;
     for (unsigned int line = 0u; line < lines; line += 1u)
     {

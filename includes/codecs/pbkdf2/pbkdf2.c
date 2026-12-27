@@ -26,7 +26,7 @@ static void hmac_key_prepare(HmacKey *prepared, const void *key, embed_word key_
 {
     // step (1): append zeros to the key to make a B byte string
     unsigned char block[HMAC_BLOCK_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = sizeof(block), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = EMBED_SIZEOF(block), .val = 0);
     if (key_bytes > HMAC_BLOCK_BYTES)
     {
         sha512(key, key_bytes, block);
@@ -45,9 +45,9 @@ static void hmac_key_prepare(HmacKey *prepared, const void *key, embed_word key_
         outer_pad[at] = (unsigned char)(block[at] ^ 0x5Cu);
     }
     sha512_begun(&prepared->inner);
-    sha512_taken(&prepared->inner, inner_pad, sizeof(inner_pad));
+    sha512_taken(&prepared->inner, inner_pad, EMBED_SIZEOF(inner_pad));
     sha512_begun(&prepared->outer);
-    sha512_taken(&prepared->outer, outer_pad, sizeof(outer_pad));
+    sha512_taken(&prepared->outer, outer_pad, EMBED_SIZEOF(outer_pad));
 }
 
 // the tag under `prepared` of the `first_bytes` bytes at `first` and then the `second_bytes` bytes at `second`.
@@ -64,7 +64,7 @@ static void hmac_tag(const HmacKey *prepared, const void *first, embed_word firs
 
     // steps (6) and (7): append the result of step (4) to K XOR opad, and apply H
     Sha512 outer = prepared->outer;
-    sha512_taken(&outer, inner_digest, sizeof(inner_digest));
+    sha512_taken(&outer, inner_digest, EMBED_SIZEOF(inner_digest));
     sha512_ended(&outer, tag);
 }
 
@@ -73,7 +73,7 @@ void hmac_sha512(const void *key, embed_word key_bytes, const void *message, emb
 {
     HmacKey prepared;
     hmac_key_prepare(&prepared, key, key_bytes);
-    hmac_tag(&prepared, message, message_bytes, NULL, 0u, tag);
+    hmac_tag(&prepared, message, message_bytes, EMBED_NULL, 0u, tag);
 }
 
 int pbkdf2_hmac_sha512(const void *password, embed_word password_bytes, const void *salt, embed_word salt_bytes,
@@ -100,12 +100,12 @@ int pbkdf2_hmac_sha512(const void *password, embed_word password_bytes, const vo
             (unsigned char)((index >> 8u) & 0xFFu), (unsigned char)(index & 0xFFu)};
         unsigned char chained[HMAC_SHA512_BYTES];
         unsigned char block[HMAC_SHA512_BYTES];
-        hmac_tag(&prepared, salt, salt_bytes, counter, sizeof(counter), chained);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = chained, .bytes = sizeof(block));
+        hmac_tag(&prepared, salt, salt_bytes, counter, EMBED_SIZEOF(counter), chained);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = chained, .bytes = EMBED_SIZEOF(block));
 
         for (unsigned long round = 1u; round < iterations; round += 1u)
         {
-            hmac_tag(&prepared, chained, sizeof(chained), NULL, 0u, chained);
+            hmac_tag(&prepared, chained, EMBED_SIZEOF(chained), EMBED_NULL, 0u, chained);
             for (embed_word at = 0u; at < HMAC_SHA512_BYTES; at += 1u)
             {
                 block[at] ^= chained[at];

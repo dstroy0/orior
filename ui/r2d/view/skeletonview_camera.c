@@ -21,7 +21,7 @@
 // the zooms of the wheel and the slider, the pixels of one unit of the pose
 static const float s_zooms[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.5f,  1.0f,  2.0f,  3.0f,  4.0f,  5.0f,
                                 6.0f,   8.0f,        10.0f, 12.0f,       16.0f, 20.0f, 24.0f, 32.0f, 48.0f, 64.0f};
-#define CAMERA_ZOOMS ((unsigned int)(sizeof(s_zooms) / sizeof(s_zooms[0])))
+#define CAMERA_ZOOMS ((unsigned int)(EMBED_SIZEOF(s_zooms) / EMBED_SIZEOF(s_zooms[0])))
 
 // The zoom `at` of the wheel and the slider. A larger Bone scale is for a larger skeleton, and each zoom shows more of
 // it
@@ -262,7 +262,7 @@ unsigned int skeletonview_camera_press(const SkeletonviewCtx *args)
     const unsigned int part = index - R2D_SKELETONVIEW_CAMERA;
     if (part == R2D_SKELETONVIEW_CAMERA_RULER)
     {
-        EMBED_CALL(r2d_skeleton_camera.ruled, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_camera.ruled, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     const int framed = !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box);
     if ((part == R2D_SKELETONVIEW_CAMERA_SLIDER) && framed)
@@ -492,7 +492,7 @@ static int camera_selection(const SkeletonviewCtx *args, float box[4])
     {
         const Reddo2dBakeBone *const bone = &shown->bones[at];
         const int picked =
-            (shown->bone_picks != NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
+            (shown->bone_picks != EMBED_NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
         if (picked || ((unsigned long long)head->bone_lines[at] == args->lit))
         {
             box[0] = found ? box[0] : bone->x0;

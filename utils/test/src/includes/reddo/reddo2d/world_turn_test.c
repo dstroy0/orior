@@ -104,10 +104,10 @@ static const embed_i32 s_walk_roots[2][2] = {{0, REDDO2D_FIXED(4)}, {REDDO2D_FIX
 
 // The sprites of the check, in the order of their names. The box of the hero goes 1 pixel left, 4 up and 3 right of its
 // origin. The walk has the same box, 2 frames and a root motion, and it moves one frame in each step
-static const Reddo2dSprite s_sprites[2] = {
-    {"a.hero", 1u, 0, REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3), REDDO2D_FIXED(0), NULL, NULL, NULL},
-    {"a.walk", 2u, REDDO2D_FIXED(1), REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3), REDDO2D_FIXED(0),
-     s_walk_roots, NULL, NULL}};
+static const Reddo2dSprite s_sprites[2] = {{"a.hero", 1u, 0, REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3),
+                                            REDDO2D_FIXED(0), EMBED_NULL, EMBED_NULL, EMBED_NULL},
+                                           {"a.walk", 2u, REDDO2D_FIXED(1), REDDO2D_FIXED(-1), REDDO2D_FIXED(-4),
+                                            REDDO2D_FIXED(3), REDDO2D_FIXED(0), s_walk_roots, EMBED_NULL, EMBED_NULL}};
 
 // the length of a terminated text of the check, a few hundred bytes at most
 static unsigned int length_of(const char *text)
@@ -122,7 +122,7 @@ static unsigned int begun(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return REDDO2D_NO_CELL;
     }

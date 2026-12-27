@@ -64,9 +64,9 @@ static void check_that(int passed, const char *what, unsigned int precept, unsig
 static unsigned char *monolith_file(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
     const long size = platform_file_tell(file);
@@ -76,14 +76,14 @@ static unsigned char *monolith_file(const char *path)
     unsigned char *const bytes =
         (size > 0L) ? (unsigned char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner,
                                                            PLATFORM_TIER_PERSISTENT)
-                    : NULL;
+                    : EMBED_NULL;
     const int read =
-        (bytes != NULL) && (platform_file_read_items(bytes, 1u, (embed_word)size, file) == (embed_word)size);
+        (bytes != EMBED_NULL) && (platform_file_read_items(bytes, 1u, (embed_word)size, file) == (embed_word)size);
     platform_file_close(file);
     if (read == 0)
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return bytes;
 }
@@ -112,7 +112,7 @@ static unsigned int monolith_count_given(int count_of_words, char **words, int p
 {
     // Explicit cast narrows the signed word of the read to the long of a count, which a count of words fits
     const long given = (count_of_words > place)
-                           ? (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[place], .end = NULL)
+                           ? (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[place], .end = EMBED_NULL)
                            : otherwise;
     return (given > 0L) ? (unsigned int)given : 1u;
 }
@@ -125,7 +125,7 @@ static int monolith_answers(void *entry, void *in, void *out, unsigned int runs,
         {1u, 1u},           {0u, 0u},           {3u, 5u},          {0xdeadbeefu, 0u}, {0xdeadbeefu, 1u},
         {0xdeadbeefu, 31u}, {0xdeadbeefu, 33u}, {0x80000000u, 4u}, {0x7fffffffu, 1u}, {0xffffffffu, 0x12345678u},
     };
-    const unsigned int case_count = (unsigned int)(sizeof(cases) / sizeof(cases[0]));
+    const unsigned int case_count = (unsigned int)(EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]));
     unsigned long long least = ~0ULL;
     unsigned long long max = 0ULL;
     for (unsigned int at = 0u; at < case_count; at += 1u)
@@ -135,9 +135,10 @@ static int monolith_answers(void *entry, void *in, void *out, unsigned int runs,
         for (unsigned int run = 0u; run < runs; run += 1u)
         {
             void *arguments[2] = {&in, &out};
-            const int ran = platform_device_crossed_into(in, given, sizeof(given)) &&
+            const int ran = platform_device_crossed_into(in, given, EMBED_SIZEOF(given)) &&
                             platform_device_library_launched(entry, 1u, 1u, 0u, arguments) &&
-                            platform_device_waited() && platform_device_crossed_out(answered, out, sizeof(answered));
+                            platform_device_waited() &&
+                            platform_device_crossed_out(answered, out, EMBED_SIZEOF(answered));
             if (ran == 0)
             {
                 {
@@ -184,11 +185,12 @@ static int monolith_answers(void *entry, void *in, void *out, unsigned int runs,
 static int monolith_costs(void *entry, unsigned int turns, unsigned int cost_runs)
 {
     // the words of the costs, cells of the pool of the device that the call gives back before it returns
-    void *cycles = NULL;
-    void *sink = NULL;
-    if (!platform_device_room_taken(MONOLITH_SECTIONS * sizeof(unsigned long long), platform_place_g_program_owner, 1,
-                                    &cycles) ||
-        !platform_device_room_taken(MONOLITH_SECTIONS * sizeof(unsigned int), platform_place_g_program_owner, 1, &sink))
+    void *cycles = EMBED_NULL;
+    void *sink = EMBED_NULL;
+    if (!platform_device_room_taken(MONOLITH_SECTIONS * EMBED_SIZEOF(unsigned long long),
+                                    platform_place_g_program_owner, 1, &cycles) ||
+        !platform_device_room_taken(MONOLITH_SECTIONS * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
+                                    &sink))
     {
         platform_device_given(cycles, platform_place_g_program_owner);
         {
@@ -217,8 +219,8 @@ static int monolith_costs(void *entry, unsigned int turns, unsigned int cost_run
         unsigned long long counted[MONOLITH_SECTIONS] = {0ULL};
         void *arguments[6] = {&left, &right, &turns, &flag, &cycles, &sink};
         const int ran = platform_device_library_launched(entry, 1u, 1u, 0u, arguments) && platform_device_waited() &&
-                        platform_device_crossed_out(counted, cycles, sizeof(counted)) &&
-                        platform_device_crossed_out(last, sink, sizeof(last));
+                        platform_device_crossed_out(counted, cycles, EMBED_SIZEOF(counted)) &&
+                        platform_device_crossed_out(last, sink, EMBED_SIZEOF(last));
         if (ran == 0)
         {
             platform_device_given(sink, platform_place_g_program_owner);
@@ -497,18 +499,19 @@ int program_main(int count_of_words, char **words)
     const unsigned int turns = monolith_count_given(count_of_words, words, 3, 10000L);
     const unsigned int cost_runs = monolith_count_given(count_of_words, words, 4, 8L);
     unsigned char *const image = monolith_file(words[1]);
-    void *module = NULL;
-    void *answers = NULL;
-    void *costs = NULL;
+    void *module = EMBED_NULL;
+    void *answers = EMBED_NULL;
+    void *costs = EMBED_NULL;
     // the words in and out, cells of the pool of the device that the program gives back before it returns
-    void *in = NULL;
-    void *out = NULL;
-    const int opened =
-        (image != NULL) && platform_device_library_loaded(image, &module) &&
-        platform_device_library_kernel(module, "monolith", &answers) &&
-        platform_device_library_kernel(module, "monolith_cost", &costs) &&
-        platform_device_room_taken(MONOLITH_IN_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 1, &in) &&
-        platform_device_room_taken(MONOLITH_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 1, &out);
+    void *in = EMBED_NULL;
+    void *out = EMBED_NULL;
+    const int opened = (image != EMBED_NULL) && platform_device_library_loaded(image, &module) &&
+                       platform_device_library_kernel(module, "monolith", &answers) &&
+                       platform_device_library_kernel(module, "monolith_cost", &costs) &&
+                       platform_device_room_taken(MONOLITH_IN_WORDS * EMBED_SIZEOF(unsigned int),
+                                                  platform_place_g_program_owner, 1, &in) &&
+                       platform_device_room_taken(MONOLITH_OUT_WORDS * EMBED_SIZEOF(unsigned int),
+                                                  platform_place_g_program_owner, 1, &out);
     if (opened == 0)
     {
         {

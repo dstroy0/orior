@@ -77,11 +77,11 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
 {
     *length = 0ULL;
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    unsigned char *bytes = NULL;
+    unsigned char *bytes = EMBED_NULL;
     const long size = (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END) == 0) ? platform_file_tell(file) : -1L;
     if ((size > 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0))
     {
@@ -89,7 +89,7 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
         // the persistent tier
         bytes = (unsigned char *)platform_cell_taken((embed_word)size, platform_place_g_program_owner,
                                                      PLATFORM_TIER_PERSISTENT);
-        if ((bytes != NULL) && (platform_file_read_items(bytes, 1u, (embed_word)size, file) == (embed_word)size))
+        if ((bytes != EMBED_NULL) && (platform_file_read_items(bytes, 1u, (embed_word)size, file) == (embed_word)size))
         {
             *length = (unsigned long long)size;
         }
@@ -98,7 +98,7 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
     if (*length == 0ULL)
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return bytes;
 }
@@ -107,7 +107,7 @@ static int job_ticket_sealed(const char *lost_path)
 {
     // the ticket's last line is "seal " and 64 hex digits, and it seals every byte above it
     char path[ENGINE_PATH_CAPACITY];
-    VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+    VerbaLinea formed_line_1 = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&formed_line_1, lost_path);
 #if defined(_WIN32)
     mmgr_line_put(&formed_line_1, "\\");
@@ -120,9 +120,9 @@ static int job_ticket_sealed(const char *lost_path)
     unsigned long long length = 0ULL;
     // the test compares a non-negative length whole against the capacity
     unsigned char *const text =
-        ((named > 0) && ((embed_word)named < sizeof(path))) ? job_file_read(path, &length) : NULL;
+        ((named > 0) && ((embed_word)named < EMBED_SIZEOF(path))) ? job_file_read(path, &length) : EMBED_NULL;
     const unsigned long long line = 5ULL + (2ULL * OBSIGNATIO_SIGNUM_BYTES) + 1ULL;
-    int passed = (text != NULL) && (length > line) &&
+    int passed = (text != EMBED_NULL) && (length > line) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + (length - line), .other = "seal ", .bytes = 5u) == 0);
     const unsigned long long body = passed ? (length - line) : 0ULL;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
@@ -135,11 +135,11 @@ static int job_ticket_sealed(const char *lost_path)
         signum[byte] = (unsigned char)value;
     }
     const char note[] = "precalc saved\n";
-    passed = passed && (body >= (sizeof(note) - 1u)) &&
-             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + body - (sizeof(note) - 1u), .other = note,
-                         .bytes = sizeof(note) - 1u) == 0);
+    passed = passed && (body >= (EMBED_SIZEOF(note) - 1u)) &&
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + body - (EMBED_SIZEOF(note) - 1u), .other = note,
+                         .bytes = EMBED_SIZEOF(note) - 1u) == 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioSealRequest seal = {text, body, signum, &error};
     passed = passed && (obsignatio_seal_verify(&seal) == 1L);
     platform_cell_released(text, platform_place_g_program_owner);
@@ -175,13 +175,13 @@ int program_main(int count, char **arguments)
         return 1;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
     unsigned long long luid = 0ULL;
 #if defined(_WIN32)
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = EMBED_SIZEOF(luid));
 #endif
     submit.luid = luid;
     // a signum of this run alone: the history contains nothing for it before its first job
@@ -196,7 +196,7 @@ int program_main(int count, char **arguments)
     submit.error = &error;
 
     // 1: admitted on its declaration, then grows past it
-    TesseraClient *client = NULL;
+    TesseraClient *client = EMBED_NULL;
     TesseraTicket ticket;
     long answer = tessera_job_submit(&submit, &client, &ticket);
     job_check((answer == 0L) && (ticket.over_budget == 0u) && (ticket.lost == 0u) &&
@@ -210,13 +210,13 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    void *device_memory = NULL;
+    void *device_memory = EMBED_NULL;
     job_check(platform_device_room_taken(JOB_TEST_BYTES, platform_place_g_program_owner, 1, (void **)&device_memory),
               "the job takes device memory");
     job_check(platform_device_filled(device_memory, (unsigned char)(1), JOB_TEST_BYTES), "the job touches it");
     (void)platform_device_waited();
     job_sleep_milliseconds(400u);
-    answer = (client != NULL) ? tessera_job_release(client, &ticket, &error) : -1L;
+    answer = (client != EMBED_NULL) ? tessera_job_release(client, &ticket, &error) : -1L;
     job_check(answer == 0L, "the job releases");
     // the process took its whole pool before the submit, and the daemon counts it as located. The take comes from
     // inside the pool. Thus the job does not grow past its declaration
@@ -286,7 +286,7 @@ int program_main(int count, char **arguments)
     // the daemon's ticket of the lost job is in the daemon's own folder, which the run gave it
     char daemon_lost[ENGINE_PATH_CAPACITY];
     const int daemon_named = tessera_path_lost(arguments[1], submit.device, ticket.identity, &submit.signum,
-                                               daemon_lost, sizeof(daemon_lost));
+                                               daemon_lost, EMBED_SIZEOF(daemon_lost));
     job_check((answer == 0L) && daemon_named && job_ticket_sealed(daemon_lost),
               "the daemon's lost ticket is sealed with the precalc note in it");
 
@@ -295,7 +295,7 @@ int program_main(int count, char **arguments)
     submit.declared = 2ULL * properties.memory_bytes;
     submit.override_budget = 1u;
     answer = tessera_job_submit(&submit, &client, &ticket);
-    job_check((answer == TESSERA_ERROR) && (client == NULL), "a job past the whole device is refused, not held");
+    job_check((answer == TESSERA_ERROR) && (client == EMBED_NULL), "a job past the whole device is refused, not held");
     job_check((ticket.needed == submit.declared) && (ticket.room != 0ULL) && (ticket.room < ticket.needed),
               "the refusal gives the bytes that the job needs and the room that the device can give");
     job_check(ticket.waited < 5000000ULL, "the refusal comes at once");

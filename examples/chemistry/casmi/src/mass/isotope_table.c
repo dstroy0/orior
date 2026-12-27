@@ -131,11 +131,11 @@ static int table_decimal_read(const char *text, unsigned int places, long long *
         return 0;
     }
     // The uncertainty counts units of the last written place, which is unit_scale units at places.
-    if (uncertainty != NULL)
+    if (uncertainty != EMBED_NULL)
     {
         *uncertainty = spread * unit_scale;
     }
-    if (estimated != NULL)
+    if (estimated != EMBED_NULL)
     {
         *estimated = flagged;
     }
@@ -161,26 +161,26 @@ static int table_interval_read(const char *text, long long *low, long long *high
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ',');
     const char *const close =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
-    if (comma == NULL || close == NULL || close < comma)
+    if (comma == EMBED_NULL || close == EMBED_NULL || close < comma)
     {
         return 1;
     }
     char end[64];
     const embed_word low_length = (embed_word)(comma - (text + 1));
     const embed_word high_length = (embed_word)(close - (comma + 1));
-    if (low_length == 0u || low_length >= sizeof(end) || high_length == 0u || high_length >= sizeof(end))
+    if (low_length == 0u || low_length >= EMBED_SIZEOF(end) || high_length == 0u || high_length >= EMBED_SIZEOF(end))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = end, .src = text + 1, .bytes = low_length);
     end[low_length] = '\0';
-    if (!table_decimal_read(end, TABLE_MASS_PLACES, low, NULL, NULL))
+    if (!table_decimal_read(end, TABLE_MASS_PLACES, low, EMBED_NULL, EMBED_NULL))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = end, .src = comma + 1, .bytes = high_length);
     end[high_length] = '\0';
-    return table_decimal_read(end, TABLE_MASS_PLACES, high, NULL, NULL);
+    return table_decimal_read(end, TABLE_MASS_PLACES, high, EMBED_NULL, EMBED_NULL);
 }
 
 static const char *table_field(const char *line, const char *name)
@@ -189,7 +189,7 @@ static const char *table_field(const char *line, const char *name)
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                     .ci = EMBED_FALSE))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return line + length;
 }
@@ -210,7 +210,7 @@ int program_main(int argument_count, char **arguments)
         return 2;
     }
     PlatformFile *const input = platform_file_open(arguments[1], "rb");
-    if (input == NULL)
+    if (input == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -226,27 +226,27 @@ int program_main(int argument_count, char **arguments)
     unsigned int count = 0u;
     unsigned int line_number = 0u;
     TableIsotope current;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = sizeof(current), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = EMBED_SIZEOF(current), .val = 0);
     int refused = 0;
-    while (!refused && (platform_file_text_read(line, (int)sizeof(line), input) != NULL))
+    while (!refused && (platform_file_text_read(line, (int)EMBED_SIZEOF(line), input) != EMBED_NULL))
     {
         line_number += 1u;
-        const char *value = NULL;
-        if ((value = table_field(line, "Atomic Number = ")) != NULL)
+        const char *value = EMBED_NULL;
+        if ((value = table_field(line, "Atomic Number = ")) != EMBED_NULL)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = sizeof(current), .val = 0);
-            current.atomic_number = (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                            .src = value, .end = NULL, .base = 10);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = EMBED_SIZEOF(current), .val = 0);
+            current.atomic_number = (unsigned int)(unsigned long)EMBED_CALL(
+                cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = EMBED_NULL, .base = 10);
             current.composition = -1LL;
             current.composition_uncertainty = -1LL;
             current.weight_low = -1LL;
             current.weight_high = -1LL;
         }
-        else if ((value = table_field(line, "Atomic Symbol = ")) != NULL)
+        else if ((value = table_field(line, "Atomic Symbol = ")) != EMBED_NULL)
         {
             embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \r\n");
-            if (length == 0u || length >= sizeof(current.symbol))
+            if (length == 0u || length >= EMBED_SIZEOF(current.symbol))
             {
                 {
                     EngineNote engine_note;
@@ -263,12 +263,12 @@ int program_main(int argument_count, char **arguments)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = current.symbol, .src = value, .bytes = length);
             current.symbol[length] = '\0';
         }
-        else if ((value = table_field(line, "Mass Number = ")) != NULL)
+        else if ((value = table_field(line, "Mass Number = ")) != EMBED_NULL)
         {
             current.mass_number = (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                          .src = value, .end = NULL, .base = 10);
+                                                                          .src = value, .end = EMBED_NULL, .base = 10);
         }
-        else if ((value = table_field(line, "Relative Atomic Mass = ")) != NULL)
+        else if ((value = table_field(line, "Relative Atomic Mass = ")) != EMBED_NULL)
         {
             if (!table_decimal_read(value, TABLE_MASS_PLACES, &current.mass, &current.mass_uncertainty,
                                     &current.mass_estimated))
@@ -286,13 +286,13 @@ int program_main(int argument_count, char **arguments)
                 continue;
             }
         }
-        else if ((value = table_field(line, "Isotopic Composition = ")) != NULL)
+        else if ((value = table_field(line, "Isotopic Composition = ")) != EMBED_NULL)
         {
             const char *const start = value + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value,
                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             if ((*start != '\r' && *start != '\n' && *start != '\0') &&
                 !table_decimal_read(start, TABLE_COMPOSITION_PLACES, &current.composition,
-                                    &current.composition_uncertainty, NULL))
+                                    &current.composition_uncertainty, EMBED_NULL))
             {
                 {
                     EngineNote engine_note;
@@ -307,7 +307,7 @@ int program_main(int argument_count, char **arguments)
                 continue;
             }
         }
-        else if ((value = table_field(line, "Standard Atomic Weight = ")) != NULL)
+        else if ((value = table_field(line, "Standard Atomic Weight = ")) != EMBED_NULL)
         {
             if (count >= TABLE_ISOTOPES_MAX || current.symbol[0] == '\0' || current.mass == 0LL)
             {
@@ -347,7 +347,7 @@ int program_main(int argument_count, char **arguments)
         return 1;
     }
     PlatformFile *const output = platform_file_open(arguments[2], "wb");
-    if (output == NULL)
+    if (output == EMBED_NULL)
     {
         {
             EngineNote engine_note;

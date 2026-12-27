@@ -132,7 +132,7 @@ void window_key_take(const GuiWindowCtx *args)
             // the words that the command had, then the words typed after a space
             char typed[2u * NAME_MAX_LEN];
             char command[LABEL_MAX_LEN];
-            VerbaLinea typed_line = {typed, sizeof(typed), 0ULL};
+            VerbaLinea typed_line = {typed, EMBED_SIZEOF(typed), 0ULL};
             const CliViewQuestion *const question = cli_view_commands_question();
             if (question->given[0] != '\0')
             {
@@ -141,7 +141,7 @@ void window_key_take(const GuiWindowCtx *args)
             }
             mmgr_line_put(&typed_line, words_box->text);
             (void)mmgr_line_finish(&typed_line);
-            memor.cpy(&(MemoriaCfg){.dst = command, .src = question->command, .bytes = sizeof(command)});
+            memor.cpy(&(MemoriaCfg){.dst = command, .src = question->command, .bytes = EMBED_SIZEOF(command)});
             // the pattern the box opened with, still whole, is no words the reader typed
             const int typed_some = !words_box->selected;
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_WORDS);
@@ -182,7 +182,7 @@ void window_key_take(const GuiWindowCtx *args)
     {
         char joined[2u * GUI_WINDOW_CHORD];
         const int joins =
-            EMBED_CALL(gui_chord.join, GuiChordCfg, .name = name, .joined = joined, .capacity = sizeof(joined));
+            EMBED_CALL(gui_chord.join, GuiChordCfg, .name = name, .joined = joined, .capacity = EMBED_SIZEOF(joined));
         gui_redraw.owe();
         if (joins)
         {
@@ -218,7 +218,7 @@ void window_key_take(const GuiWindowCtx *args)
     {
         const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
                                       .place = window->frame.editor, .scale = window->frame.scale);
-        menus_own_open(&(MenusCfg){.rows = NULL,
+        menus_own_open(&(MenusCfg){.rows = EMBED_NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
                                    .x = caret.x,
@@ -228,14 +228,14 @@ void window_key_take(const GuiWindowCtx *args)
     }
     // the panel gives a key that the catalog binds to its menu's command back as that command's ID. The window runs it
     // as it runs any command
-    const char *terminal_command = NULL;
+    const char *terminal_command = EMBED_NULL;
     if ((menus_levels() == 0u) && !args->on &&
         terminal_tabs_key(&(TerminalTabsCfg){.name = name, .command_out = &terminal_command}))
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
-    if (terminal_command != NULL)
+    if (terminal_command != EMBED_NULL)
     {
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = terminal_command);
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
@@ -283,7 +283,7 @@ void window_key_take(const GuiWindowCtx *args)
     }
     // the reference peek takes its keys while it is open on the view displayed, ahead of the panes
     {
-        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
         const int peeked = EMBED_CALL(gui_reference_peek.key, GuiReferencePeekCfg, .name = name,
                                       .key = gui_frames.displayed_key(), .open_out = &open);
         if (peeked == GUI_REFERENCE_PEEK_OPEN)
@@ -327,7 +327,7 @@ void window_key_take(const GuiWindowCtx *args)
     }
     // a retained macro bound to the keys plays once
     const char *const macro = cli_macro_commands_keyed(name);
-    if (macro != NULL)
+    if (macro != EMBED_NULL)
     {
         const char *const words[1] = {macro};
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = "macro-play",

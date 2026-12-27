@@ -181,7 +181,7 @@ EMBED_INLINE void store_url_key(const SchemaStoreCtx *args)
 {
     const char *const scheme =
         cellul.find(&(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
-    const char *const rest = (scheme != NULL) ? scheme + 3 : args->url;
+    const char *const rest = (scheme != EMBED_NULL) ? scheme + 3 : args->url;
     unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
     size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = rest, .at = size, .set = "#/");
     mmgr_line_put_n(args->out, rest, size);
@@ -192,14 +192,14 @@ int cli_schema_cache_path(const CliSchemaUrlCtx *args)
     char folder[PATH_MAX_LEN];
     char schemas[PATH_MAX_LEN];
     char key[PATH_MAX_LEN];
-    VerbaLinea line = {key, sizeof(key), 0ULL};
+    VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
     EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->url, .out = &line);
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder) || !mmgr_line_ok(&line))
     {
         return 0;
     }
     char name[PATH_MAX_LEN];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     for (unsigned long long at = 0ULL; at < line.at;)
     {
         unsigned long long length = 0ULL;
@@ -303,7 +303,8 @@ EMBED_INLINE void store_missed(const SchemaStoreCtx *args)
 }
 
 // the text of the document at `key`: the bundled meta-schemas first for a URL, and otherwise its file mapped where it
-// lies, with 1 in `mapped`. Its bytes and size, NULL where none is or its file is larger than CLI_SCHEMA_DOCUMENT_TEXT
+// lies, with 1 in `mapped`. Its bytes and size, EMBED_NULL where none is or its file is larger than
+// CLI_SCHEMA_DOCUMENT_TEXT
 EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
 {
     unsigned long long *size = args->size_pointer;
@@ -312,10 +313,10 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
     const char *path = args->key;
     char path_buf[PATH_MAX_LEN];
     if (cellul.find(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) !=
-        NULL)
+        EMBED_NULL)
     {
         char required[PATH_MAX_LEN];
-        VerbaLinea line = {required, sizeof(required), 0ULL};
+        VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
         EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->key, .out = &line);
         for (unsigned int at = 0u; at < 5u; at += 1u)
         {
@@ -329,18 +330,18 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
         if (!EMBED_CALL(cli_schema_url_internal.cache_path, CliSchemaUrlCtx, .work = args->work, .url = args->key,
                         .out_capacity = path_buf))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         path = path_buf;
     }
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = size, .owner = g_schema_owner);
-    if ((bytes != NULL) && (*size > CLI_SCHEMA_DOCUMENT_TEXT))
+    if ((bytes != EMBED_NULL) && (*size > CLI_SCHEMA_DOCUMENT_TEXT))
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_schema_owner);
-        return NULL;
+        return EMBED_NULL;
     }
-    *mapped = (bytes != NULL);
+    *mapped = (bytes != EMBED_NULL);
     return (const char *)bytes;
 }
 
@@ -352,7 +353,7 @@ EMBED_INLINE unsigned int store_read(const SchemaStoreCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     char *const stripped = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_schema_owner);
-    if (stripped == NULL)
+    if (stripped == EMBED_NULL)
     {
         return JSON_NONE;
     }
@@ -361,14 +362,14 @@ EMBED_INLINE unsigned int store_read(const SchemaStoreCtx *args)
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = stripped, .size = size) + 1u;
     CfgJsonToken *const tokens = (tokens_max <= CLI_SCHEMA_TOKENS)
                                      ? g_platform_guard->temporary_buf_alloc(
-                                           (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_schema_owner)
-                                     : NULL;
+                                           (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_schema_owner)
+                                     : EMBED_NULL;
     unsigned int root = JSON_NONE;
-    if ((tokens != NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &args->store->json,
-                                       .nodes = tokens_max, .text_u64 = size))
+    if ((tokens != EMBED_NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg,
+                                             .json = &args->store->json, .nodes = tokens_max, .text_u64 = size))
     {
         char why[256];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         root =
             EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &args->store->json,
                        .text = stripped, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
@@ -398,7 +399,7 @@ unsigned int cli_schema_load(const CliSchemaStoreCtx *args)
     const char *const text = EMBED_CALL(store_text_get, SchemaStoreCtx, .work = args->work, .key = args->key_read,
                                         .size_pointer = &size, .mapped = &mapped);
     const unsigned int root =
-        ((text != NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = size))
+        ((text != EMBED_NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = size))
             ? EMBED_CALL(store_read, SchemaStoreCtx, .work = args->work, .store = args->store, .text = text,
                          .size = size)
             : JSON_NONE;

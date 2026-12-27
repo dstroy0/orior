@@ -105,12 +105,12 @@ int cli_cargo_result_line(const CliCargoReportLineCfg *args)
     unsigned long long length = split - 5ULL;
     EMBED_CALL(report_trim, CargoReportCtx, .text = args->line_text, .start = &start, .length = &length);
     static const char s_panic[] = " - should panic";
-    while ((length >= sizeof(s_panic) - 1ULL) &&
-           (memor.cmp(&(MemoriaCfg){.src = args->line_text + start + length - (sizeof(s_panic) - 1ULL),
+    while ((length >= EMBED_SIZEOF(s_panic) - 1ULL) &&
+           (memor.cmp(&(MemoriaCfg){.src = args->line_text + start + length - (EMBED_SIZEOF(s_panic) - 1ULL),
                                     .other = s_panic,
-                                    .bytes = sizeof(s_panic) - 1ULL}) == 0))
+                                    .bytes = EMBED_SIZEOF(s_panic) - 1ULL}) == 0))
     {
-        length -= sizeof(s_panic) - 1ULL;
+        length -= EMBED_SIZEOF(s_panic) - 1ULL;
     }
     unsigned long long message_at = split + 5ULL;
     unsigned long long message_size = args->size - message_at;
@@ -193,7 +193,7 @@ int cli_cargo_position_get(const CliCargoReportSizeTextPathCfg *args)
 EMBED_INLINE int report_failure_by_name(const CargoReportCtx *args)
 {
     static const char s_tail[] = " stdout ----";
-    const unsigned long long tail = sizeof(s_tail) - 1ULL;
+    const unsigned long long tail = EMBED_SIZEOF(s_tail) - 1ULL;
     return EMBED_CALL(report_starts, CargoReportCtx, .text = args->out, .start_value = args->start_value,
                       .length_value = args->length_value, .head = "---- ") &&
            (args->length_value >= 5ULL + tail) &&
@@ -310,12 +310,12 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
                 : 0u;
     }
     CliCargoFailure *const failures = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)named + 1ULL) * sizeof(CliCargoFailure), g_tests_owner);
+        ((unsigned long long)named + 1ULL) * EMBED_SIZEOF(CliCargoFailure), g_tests_owner);
     char *const texts = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_tests_owner);
     VerbaLinea text = mmgr_line_over(texts, size + 1ULL);
     unsigned int count = 0u;
     at = 0ULL;
-    while ((failures != NULL) && (texts != NULL) &&
+    while ((failures != EMBED_NULL) && (texts != EMBED_NULL) &&
            EMBED_CALL(report_line, CargoReportCtx, .text = out, .size = size, .at = &at, .start = &start,
                       .length = &length) &&
            (count < named))
@@ -326,7 +326,7 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
             continue;
         }
         static const char s_tail[] = " stdout ----";
-        const unsigned long long tail = sizeof(s_tail) - 1ULL;
+        const unsigned long long tail = EMBED_SIZEOF(s_tail) - 1ULL;
         CliCargoFailure *const failure = &failures[count];
         failure->name = start + 5ULL;
         failure->name_size = length - 5ULL - tail;
@@ -351,7 +351,7 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
         {
             EMBED_CALL(args->each, EachNameMessagePathLineCfg, .context = args->context, .name = out + failure->name,
                        .name_size = failure->name_size, .message = texts + failure->message,
-                       .message_size = failure->message_size, .path = failure->positioned ? failure->path : NULL,
+                       .message_size = failure->message_size, .path = failure->positioned ? failure->path : EMBED_NULL,
                        .line = failure->line);
         }
     }
@@ -385,8 +385,8 @@ int cli_cargo_build_error(const CliCargoReportSizeCfg *args)
                                        .start = &start, .length = &size_of);
          reserved += 1u)
     {
-        while ((size_of > 0ULL) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = args->output[start]}) != NULL))
+        while ((size_of > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
+                                        .src = " \t", .cap = POOL_BYTES, .byte = args->output[start]}) != EMBED_NULL))
         {
             start += 1ULL;
             size_of -= 1ULL;
@@ -465,7 +465,7 @@ void cli_cargo_workspace_get(const CliCargoReportCfg *args)
         unsigned long long start = 0ULL;
         unsigned long long length = 0ULL;
         int workspace_table = 0;
-        while ((bytes != NULL) && !workspace_table &&
+        while ((bytes != EMBED_NULL) && !workspace_table &&
                EMBED_CALL(report_line, CargoReportCtx, .text = (const char *)bytes, .size = size, .at = &at,
                           .start = &start, .length = &length))
         {
@@ -486,6 +486,6 @@ void cli_cargo_workspace_get(const CliCargoReportCfg *args)
             going = 0;
             continue;
         }
-        memor.cpy(&(MemoriaCfg){.dst = folder, .src = above, .bytes = sizeof(folder)});
+        memor.cpy(&(MemoriaCfg){.dst = folder, .src = above, .bytes = EMBED_SIZEOF(folder)});
     }
 }

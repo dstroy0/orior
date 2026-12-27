@@ -35,7 +35,7 @@ void gui_caret_blurred_set(const GuiCaretCfg *args)
 // 1 where the caret stands still: no cursor is, the system asks for less motion, or another window has the keys
 static int gui_caret_still(void)
 {
-    return (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) ||
+    return (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL) ||
            gui_chrome_record.state()->motion_still || s_caret.blurred;
 }
 

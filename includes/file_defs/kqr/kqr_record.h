@@ -84,7 +84,7 @@ extern "C"
     int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, embed_word room);
 
     // the record of `member`, put together into `record` from the rows of the table KQR_TABLE of the finished run at
-    // `path` (krep_viewed_at). It is the record named `name` in the run, or the first one where `name` is NULL.
+    // `path` (krep_viewed_at). It is the record named `name` in the run, or the first one where `name` is EMBED_NULL.
     //
     // The call lets go of the old contents of `record`. The result is 1, or 0 with the reason in `error`, which has
     // room for `room`. The record is open in both cases. Where the read stopped, it is an empty record of `member`

@@ -16,7 +16,7 @@ int cli_line_history_on(void);
 int cli_line_history_step(void);
 // the next step reads the history of the same file again, as after a save
 void cli_line_history_stale(void);
-// the history of the file on display, or NULL where Git Blame is off or git has none
+// the history of the file on display, or EMBED_NULL where Git Blame is off or git has none
 const CliLineHistory *cli_line_history(void);
 
 #endif

@@ -16,7 +16,7 @@ int skeleton_edit_bone_tipped_called(const SkeletonEditCfg *args)
     args->owns->bone->cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
     args->owns->bone->line = editor->head.bone_lines[bone];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->bone->picks, .val = 0,
-               .bytes = sizeof(args->owns->bone->picks));
+               .bytes = EMBED_SIZEOF(args->owns->bone->picks));
     for (unsigned int at = 0u; at < editor->head.bones; at += 1u)
     {
         const int picked =

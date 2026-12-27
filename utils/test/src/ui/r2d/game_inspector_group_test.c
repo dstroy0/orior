@@ -38,8 +38,8 @@ static int row_is(const char *key, unsigned int turn, const char *value)
 {
     R2dGameEditorRow row;
     return (row_find(key, turn, &row) != R2D_GAME_EDITOR_NONE) &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = row.value, .other = value, .cap = sizeof(row.value)}) != 0) &&
-           (row.length == cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(row.value)}));
+           (cellul.eq(&(CatenaFinitaCfg){.src = row.value, .other = value, .cap = EMBED_SIZEOF(row.value)}) != 0) &&
+           (row.length == cellul.len(&(CatenaFinitaCfg){.src = value, .cap = EMBED_SIZEOF(row.value)}));
 }
 
 // the key `name` to the editor
@@ -105,7 +105,7 @@ static void values_checked(void)
                   row_is("parent", OF_INSTANCE, "") && row_is("image_angle", OF_INSTANCE, ""),
               "a value that is alike shows as it is");
     cli_check((row_entered("x", OF_INSTANCE, 0u, "") == R2D_GAME_EDITOR_TAKEN) && view_is(s_game) &&
-                  (shown_read().field_refusal == NULL) && (shown_read().editing == R2D_GAME_EDITOR_NONE),
+                  (shown_read().field_refusal == EMBED_NULL) && (shown_read().editing == R2D_GAME_EDITOR_NONE),
               "the field of a dash with no change writes nothing");
     cli_check(row_entered("x", OF_INSTANCE, 0u, "5") == R2D_GAME_EDITOR_WRITTEN, "an edit writes the text");
     cli_check(view_is(PICKS_HEAD "instance crate 5 12 name one\ninstance crate 5 12 name two\n" LINES_REST) &&
@@ -117,7 +117,7 @@ static void values_checked(void)
               "the field of an equal value begins with that value");
     undo_checked(s_game);
     cli_check((row_entered("x", OF_INSTANCE, 1u, "") == R2D_GAME_EDITOR_TAKEN) && view_is(s_game) &&
-                  (shown_read().field_refusal != NULL),
+                  (shown_read().field_refusal != EMBED_NULL),
               "an empty place has a refusal, and no line changes");
     (void)keyed("Escape");
 }
@@ -224,16 +224,16 @@ static void names_checked(void)
     undone();
     group_picked(BIT(ONE) | BIT(TWO), ONE);
     cli_check((row_entered("name", OF_INSTANCE, 0u, "three") == R2D_GAME_EDITOR_TAKEN) && view_is(s_game) &&
-                  (shown_read().field_refusal != NULL),
+                  (shown_read().field_refusal != EMBED_NULL),
               "the name of an instance that is not selected has a refusal");
     (void)keyed("Escape");
     cli_check((row_entered("name", OF_INSTANCE, 1u, "") == R2D_GAME_EDITOR_TAKEN) && view_is(s_game) &&
-                  (shown_read().field_refusal != NULL),
+                  (shown_read().field_refusal != EMBED_NULL),
               "a selected parent cannot lose its name");
     (void)keyed("Escape");
     cli_check(
         (row_entered("name", OF_INSTANCE, 0u, L64 L64 L64 L16 L16 L16 "abcdefghijklmn") == R2D_GAME_EDITOR_TAKEN) &&
-            view_is(s_game) && (shown_read().field_refusal != NULL),
+            view_is(s_game) && (shown_read().field_refusal != EMBED_NULL),
         "a name whose number goes past the bound has a refusal");
     (void)keyed("Escape");
     group_picked(BIT(ONE) | BIT(THREE), ONE);

@@ -20,9 +20,10 @@ static int window_pointer_drive(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
     const PointerDrive *const pointed = args->pointed;
-    const unsigned int hand =
-        (pointed->hand != NULL) ? EMBED_CALL(window_hands.named, WindowHandsCfg, .name = pointed->hand, .make = 1) : 0u;
-    if ((pointed->hand != NULL) && (hand == 0u))
+    const unsigned int hand = (pointed->hand != EMBED_NULL)
+                                  ? EMBED_CALL(window_hands.named, WindowHandsCfg, .name = pointed->hand, .make = 1)
+                                  : 0u;
+    if ((pointed->hand != EMBED_NULL) && (hand == 0u))
     {
         return 0;
     }
@@ -47,8 +48,8 @@ static int window_pointer_drive(const GuiWindowCtx *args)
 }
 
 // The command `name` run by the CLI with its `count` `words`, whoever asked for it. The window then draws what the
-// command left. The catalog's `item` comes where a person chose a row or pressed the keys of one, and NULL where the
-// command comes by its name alone. 1, or 0 where the CLI refused it or has no such command
+// command left. The catalog's `item` comes where a person chose a row or pressed the keys of one, and EMBED_NULL where
+// the command comes by its name alone. 1, or 0 where the CLI refused it or has no such command
 int window_command_run(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
@@ -58,12 +59,12 @@ int window_command_run(const GuiWindowCtx *args)
     const int known =
         EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = args->name, .words = args->words,
                    .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(), .ran_out = &ran,
-                   .item = args->item, .console = (args->item != NULL) && args->item->console);
-    const int keyed = cli_item_commands_key_taken() != NULL;
+                   .item = args->item, .console = (args->item != EMBED_NULL) && args->item->console);
+    const int keyed = cli_item_commands_key_taken() != EMBED_NULL;
     const int terminal = cli_item_commands_terminal_taken();
     const PointerDrive *const pointed = cli_door_commands_pointer_taken();
     const CliDoorAsk *const asked = cli_door_commands_ask_taken();
-    if (pointed != NULL)
+    if (pointed != EMBED_NULL)
     {
         // Each input that the pointer drives owes the frame that its handler finds, and the command owes none
         ran = EMBED_CALL(window_pointer_drive, GuiWindowCtx, .window_read = window, .pointed = pointed);
@@ -72,7 +73,7 @@ int window_command_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
     }
-    if (asked != NULL)
+    if (asked != EMBED_NULL)
     {
         // The dialog is modal over the window that has the focus. The door waits until a person answers, and the
         // answer is the label of the button
@@ -103,7 +104,7 @@ int window_command_run(const GuiWindowCtx *args)
         const char *const met = keyed ? "view" : (terminal ? "terminal" : "window");
         const char *const outcome = known ? (ran ? "ran" : "refused") : (args->keyed ? "passed" : "none");
         char text[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line, "command ");
         mmgr_line_put(&line, args->name);
         mmgr_line_ch(&line, ' ');
@@ -123,7 +124,7 @@ int window_command_run(const GuiWindowCtx *args)
 int window_command_named(const char *command, const char *const *words, unsigned int count)
 {
     const WindowWindow *const window = window_own_read();
-    if (window == NULL)
+    if (window == EMBED_NULL)
     {
         return 0;
     }
@@ -167,7 +168,7 @@ int window_pane_command(void *context, const char *name, const char *const *word
 void window_bar_tool_pressed(const GuiWindowCtx *args)
 {
     const TopMenuTool *const tool = window_own_top_tool(args->at);
-    if (tool == NULL)
+    if (tool == EMBED_NULL)
     {
         return;
     }
@@ -177,5 +178,5 @@ void window_bar_tool_pressed(const GuiWindowCtx *args)
         gui_redraw.owe();
         return;
     }
-    (void)window_command_named(tool->name, NULL, 0u);
+    (void)window_command_named(tool->name, EMBED_NULL, 0u);
 }

@@ -51,7 +51,7 @@ static void part_registered(const char *name, const char *grant, char *key)
 {
     const char *const grants[1] = {grant};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .listen = grants, .listens = 1u,
                                 .send_grant = grants, .send_grants = 1u, .key_out = key, .err_msg = &err_msg));
 }
@@ -60,7 +60,7 @@ static void part_registered(const char *name, const char *grant, char *key)
 static int sent(const char *key, const char *channel, const char *body)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long delivered = 0ULL;
     return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel, .body = body,
                       .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
@@ -99,7 +99,7 @@ void test_two_parts_and_a_channel_list_by_name_with_their_counts(void)
     part_registered("alpha", "demo/*", s_alpha);
     unsigned int listener = 0u;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_zeta, .channel = "demo/one",
                                 .recv = received, .listener = &listener, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(sent(s_alpha, "demo/one", "{\"n\":1}"));
@@ -231,16 +231,16 @@ void test_the_eight_comms_commands_run_by_name_and_no_other(void)
     char open_text[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
-        VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
+        VerbaLinea clipboard = {clipboard_text, EMBED_SIZEOF(clipboard_text), 0ULL};
+        VerbaLinea open_out = {open_text, EMBED_SIZEOF(open_text), 0ULL};
         int displayed = 0;
         TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = s_names[at],
                                             .clipboard = &clipboard, .open_out = &open_out,
                                             .displayed_out = &displayed),
                                  s_names[at]);
     }
-    VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
-    VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
+    VerbaLinea clipboard = {clipboard_text, EMBED_SIZEOF(clipboard_text), 0ULL};
+    VerbaLinea open_out = {open_text, EMBED_SIZEOF(open_text), 0ULL};
     int displayed = 0;
     TEST_ASSERT_FALSE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "terminal-view", .clipboard = &clipboard,
                                  .open_out = &open_out, .displayed_out = &displayed));

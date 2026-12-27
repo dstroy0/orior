@@ -117,7 +117,7 @@ extern "C"
     typedef struct CliScriptsTreeCfg CliScriptsTreeCfg;
     typedef struct CliScriptsQuestionCfg CliScriptsQuestionCfg;
 
-    // the tree that a plugin's files calls read and write in, a copy of `root` kept, none where `root` is NULL
+    // the tree that a plugin's files calls read and write in, a copy of `root` kept, none where `root` is EMBED_NULL
     // (scripts_calls.c)
     void cli_scripts_set_tree(const CliScriptsTreeCfg *args);
     // A call that needs a right that the reader did not answer yet waits, and the window asks the reader in a dialog.

@@ -164,7 +164,7 @@ static embed_atomic_u32 s_pending_took;
 static embed_atomic_u32 s_stale;
 static embed_atomic_u32 s_lost;
 
-// What a row walk is after: the row it asks for, the rows it passes, and where the row goes, NULL to count alone.
+// What a row walk is after: the row it asks for, the rows it passes, and where the row goes, EMBED_NULL to count alone.
 // Last, whether the walk reached the row it asks for
 typedef struct
 {
@@ -306,7 +306,7 @@ void cli_qry_run_write(const CliQryPathRootCfg *args)
         EMBED_ATOMIC_STORE(&s_lost, 1u);
     }
     EMBED_ATOMIC_STORE(&s_stale, 1u);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
@@ -317,7 +317,7 @@ void cli_qry_runs_lose(const CliQryOutRootCfg *args)
     (void)args;
     EMBED_ATOMIC_STORE(&s_lost, 1u);
     EMBED_ATOMIC_STORE(&s_stale, 1u);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
@@ -362,7 +362,7 @@ EMBED_INLINE void runs_walk(const QryListedCtx *args)
     runs->folders = 0u;
     runs->folder_used = 0u;
     (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = runs_files_walked,
-                     .context = NULL);
+                     .context = EMBED_NULL);
     runs->walked = 1;
 }
 
@@ -384,7 +384,7 @@ EMBED_INLINE unsigned int runs_lessons_read(const QryListedCtx *args)
     const char *const text = (const char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                       .size_pointer = &size, .owner = g_qry_listing_owner);
     unsigned int count = 0u;
-    for (unsigned long long at = 0ULL; (text != NULL) && (at < size) && (runs->lessons < RUNS_LESSONS);)
+    for (unsigned long long at = 0ULL; (text != EMBED_NULL) && (at < size) && (runs->lessons < RUNS_LESSONS);)
     {
         const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                                   .at = at, .size = size, .set = "\n");
@@ -433,7 +433,7 @@ EMBED_INLINE unsigned long long runs_hash(const QryListedCtx *args)
     return hash;
 }
 
-// the entry of the open run at `path`, NULL where the run is not open
+// the entry of the open run at `path`, EMBED_NULL where the run is not open
 EMBED_INLINE RunsOpened *runs_opened_of(const QryListedCtx *args)
 {
     Runs *const runs = s_runs;
@@ -445,7 +445,7 @@ EMBED_INLINE RunsOpened *runs_opened_of(const QryListedCtx *args)
             return &runs->opened[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // An entry of the folder `folder` of runs, read. A .qry is a run, listed under the folder with its size and whether
@@ -457,7 +457,7 @@ static void runs_entry(const EachNameIsFolderCfg *args)
     RunsFolder *const folder = &runs->folder[listing->folder];
     const char *const folder_path = runs->folder_text + folder->path;
     char relative[PATH_MAX_LEN];
-    VerbaLinea line = {relative, sizeof(relative), 0ULL};
+    VerbaLinea line = {relative, EMBED_SIZEOF(relative), 0ULL};
     if (folder_path[0] != '\0')
     {
         mmgr_line_put(&line, folder_path);
@@ -515,16 +515,16 @@ EMBED_INLINE void runs_panic_notice(const QryListedCtx *args)
     const char *const path = runs->text + run->path;
     const unsigned long long hash = EMBED_CALL(runs_hash, QryListedCtx, .path = path,
                                                .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = RUNS_TEXT}));
-    RunsNoticed *noticed = NULL;
+    RunsNoticed *noticed = EMBED_NULL;
     for (unsigned int at = 0u; at < runs->noticed_count; at += 1u)
     {
         noticed = (runs->noticed[at].hash == hash) ? &runs->noticed[at] : noticed;
     }
-    if ((noticed != NULL) && (noticed->panicked == run->panicked))
+    if ((noticed != EMBED_NULL) && (noticed->panicked == run->panicked))
     {
         return;
     }
-    if (noticed == NULL)
+    if (noticed == EMBED_NULL)
     {
         // the table full, its oldest entry takes the new run
         const unsigned int at = (runs->noticed_count < RUNS_NOTICED) ? runs->noticed_count : 0u;
@@ -534,7 +534,7 @@ EMBED_INLINE void runs_panic_notice(const QryListedCtx *args)
     }
     noticed->panicked = run->panicked;
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = "qry-listed.panicked-blob",
                       .out = &line,
@@ -578,7 +578,7 @@ EMBED_INLINE void runs_list(const QryListedCtx *args)
         (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = full, .each = runs_entry,
                          .context_bytess = &listing);
         EMBED_CALL(sort_records, SortRecordsCfg, .base = runs->run + folder->first, .count = folder->count,
-                   .size = sizeof(RunsRun), .order = runs_order);
+                   .size = EMBED_SIZEOF(RunsRun), .order = runs_order);
     }
     runs->live = 0u;
     runs->panicked = 0u;
@@ -756,13 +756,13 @@ EMBED_INLINE int runs_any_opened_live(const QryListedCtx *args)
     return 0;
 }
 
-// The cell taken where none is, and everything of a tree other than `root` let go. Returns the cell, or NULL where
-// the pool has none for it
+// The cell taken where none is, and everything of a tree other than `root` let go. Returns the cell, or EMBED_NULL
+// where the pool has none for it
 EMBED_INLINE Runs *runs_of(const QryListedCtx *args)
 {
     // the one record of the runs listed lies outside the pool, where it punches no hole in the persistent tier
     static Runs s_record;
-    if (s_runs == NULL)
+    if (s_runs == EMBED_NULL)
     {
         // the record is static and thus zero, and a page of it comes into memory only as a run fills it
         s_runs = &s_record;
@@ -797,7 +797,7 @@ void cli_runs_pane_begin(const CliRunsPaneCfg *args)
 
 void cli_runs_pane_relist(const CliRunsPaneCfg *args)
 {
-    if ((args->root != NULL) && (EMBED_CALL(runs_of, QryListedCtx, .root = args->root) != NULL))
+    if ((args->root != EMBED_NULL) && (EMBED_CALL(runs_of, QryListedCtx, .root = args->root) != EMBED_NULL))
     {
         EMBED_CALL(runs_list, QryListedCtx, .root = args->root, .now_ms = args->now_ms);
     }
@@ -805,10 +805,10 @@ void cli_runs_pane_relist(const CliRunsPaneCfg *args)
 
 int cli_runs_pane_step(const CliRunsPaneCfg *args)
 {
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         // no tree: the rows of the last go
-        const int listed = (s_runs != NULL) && s_runs->listed;
+        const int listed = (s_runs != EMBED_NULL) && s_runs->listed;
         if (listed)
         {
             s_runs->listed = 0;
@@ -820,7 +820,7 @@ int cli_runs_pane_step(const CliRunsPaneCfg *args)
         return listed;
     }
     Runs *const runs = EMBED_CALL(runs_of, QryListedCtx, .root = args->root);
-    if (runs == NULL)
+    if (runs == EMBED_NULL)
     {
         return 0;
     }
@@ -852,7 +852,7 @@ int cli_runs_pane_step(const CliRunsPaneCfg *args)
 unsigned long long cli_runs_pane_deadline_ms(const CliRunsPaneCfg *args)
 {
     const Runs *const runs = s_runs;
-    if ((runs == NULL) || !runs->listed || (args->root == NULL))
+    if ((runs == EMBED_NULL) || !runs->listed || (args->root == EMBED_NULL))
     {
         return 0ULL;
     }
@@ -874,7 +874,7 @@ unsigned long long cli_runs_pane_deadline_ms(const CliRunsPaneCfg *args)
 EMBED_INLINE int rows_put(const QryListedCtx *args)
 {
     RowsWalk *const walk = args->walk;
-    if ((walk->row != NULL) && (walk->count == walk->want))
+    if ((walk->row != EMBED_NULL) && (walk->count == walk->want))
     {
         *walk->row = *args->row;
         walk->found = 1;
@@ -998,7 +998,7 @@ EMBED_INLINE int rows_detail(const QryListedCtx *args)
 EMBED_INLINE int rows_walk(const QryListedCtx *args)
 {
     const Runs *const runs = s_runs;
-    if ((runs == NULL) || !runs->listed)
+    if ((runs == EMBED_NULL) || !runs->listed)
     {
         return 0;
     }
@@ -1036,11 +1036,11 @@ EMBED_INLINE int rows_walk(const QryListedCtx *args)
                                                 .size = run->size,
                                                 .live = run->live,
                                                 .panicked = run->panicked,
-                                                .open = opened != NULL}))
+                                                .open = opened != EMBED_NULL}))
             {
                 return 1;
             }
-            if ((opened != NULL) && EMBED_CALL(rows_detail, QryListedCtx, .walk = args->walk, .opened = opened))
+            if ((opened != EMBED_NULL) && EMBED_CALL(rows_detail, QryListedCtx, .walk = args->walk, .opened = opened))
             {
                 return 1;
             }
@@ -1078,14 +1078,14 @@ EMBED_INLINE int rows_walk(const QryListedCtx *args)
 unsigned int cli_runs_pane_rows(const CliRunsPaneCfg *args)
 {
     (void)args;
-    RowsWalk walk = {0u, 0u, NULL, 0};
+    RowsWalk walk = {0u, 0u, EMBED_NULL, 0};
     (void)EMBED_CALL(rows_walk, QryListedCtx, .walk = &walk);
     return walk.count;
 }
 
 int cli_runs_pane_row(const CliRunsPaneCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->row, .val = 0, .bytes = sizeof(*args->row)});
+    memor.set(&(MemoriaCfg){.dst = args->row, .val = 0, .bytes = EMBED_SIZEOF(*args->row)});
     RowsWalk walk = {args->at, 0u, args->row, 0};
     return EMBED_CALL(rows_walk, QryListedCtx, .walk = &walk);
 }
@@ -1094,23 +1094,23 @@ void cli_runs_pane_toggle(const CliRunsPaneCfg *args)
 {
     Runs *const runs = s_runs;
     CliRunsRow row;
-    if ((runs == NULL) || (args->root == NULL) ||
+    if ((runs == EMBED_NULL) || (args->root == EMBED_NULL) ||
         !EMBED_CALL(cli_runs_pane.row, CliRunsPaneCfg, .at = args->at, .row = &row) || (row.type != CLI_RUNS_ROW_RUN))
     {
         return;
     }
     RunsOpened *const opened = EMBED_CALL(runs_opened_of, QryListedCtx, .path = row.path);
-    if (opened != NULL)
+    if (opened != EMBED_NULL)
     {
         opened->used = 0;
         return;
     }
-    RunsOpened *free_entry = NULL;
+    RunsOpened *free_entry = EMBED_NULL;
     for (unsigned int at = 0u; at < RUNS_OPENED; at += 1u)
     {
-        free_entry = (!runs->opened[at].used && (free_entry == NULL)) ? &runs->opened[at] : free_entry;
+        free_entry = (!runs->opened[at].used && (free_entry == EMBED_NULL)) ? &runs->opened[at] : free_entry;
     }
-    if (free_entry == NULL)
+    if (free_entry == EMBED_NULL)
     {
         // every entry in use: the read takes over the first entry
         free_entry = &runs->opened[0];
@@ -1125,6 +1125,6 @@ void cli_runs_pane_toggle(const CliRunsPaneCfg *args)
 void cli_runs_pane_marks(const CliRunsPaneCfg *args)
 {
     const Runs *const runs = s_runs;
-    *args->live_out = ((runs != NULL) && runs->listed) ? runs->live : 0u;
-    *args->panicked_out = ((runs != NULL) && runs->listed) ? runs->panicked : 0u;
+    *args->live_out = ((runs != EMBED_NULL) && runs->listed) ? runs->live : 0u;
+    *args->panicked_out = ((runs != EMBED_NULL) && runs->listed) ? runs->panicked : 0u;
 }

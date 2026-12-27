@@ -42,7 +42,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     char instructions[QUERY_PATH_MAX_LEN];
     char latencies[QUERY_PATH_MAX_LEN];
     char line_text[QUERY_PATH_MAX_LEN + 128u];
-    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+    VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
     for (unsigned int at = 0u; at < required; at += 1u)
     {
         EMBED_CALL(query_tables_out_internal.get, QueryTablesOutCtx, .out = out, .arch = s_requested[at],
@@ -98,7 +98,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         return -1;
     }
     char mount[QUERY_PATH_MAX_LEN + 8u];
-    VerbaLinea mount_line = {mount, sizeof(mount), 0ULL};
+    VerbaLinea mount_line = {mount, EMBED_SIZEOF(mount), 0ULL};
     mmgr_line_put(&mount_line, context->root);
     mmgr_line_put(&mount_line, ":/tree");
     mmgr_line_finish(&mount_line);
@@ -116,8 +116,8 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     EMBED_CALL(query_tables_folder_internal.in, QueryTablesFolderCtx, .folder = out, .name = "captures",
                .path = captures);
     static QueryWords s_docker_words;
-    memor.set(&(MemoriaCfg){.dst = &s_docker_words, .val = 0, .bytes = sizeof(s_docker_words)});
-    static const char *const s_head[6] = {"run", "--rm", "-v", NULL, QUERY_TABLES_IMAGE, "sh"};
+    memor.set(&(MemoriaCfg){.dst = &s_docker_words, .val = 0, .bytes = EMBED_SIZEOF(s_docker_words)});
+    static const char *const s_head[6] = {"run", "--rm", "-v", EMBED_NULL, QUERY_TABLES_IMAGE, "sh"};
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_docker_words,
                .word_text = s_docker);
     for (unsigned int at = 0u; at < 6u; at += 1u)
@@ -136,24 +136,24 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = inside_disassembler);
     }
-    for (unsigned int at = 0u; query_mmgr_includes[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; query_mmgr_includes[at] != EMBED_NULL; at += 1u)
     {
         char include[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
                    .path_read = query_mmgr_includes[at], .inside = inside_disassembler);
-        VerbaLinea include_line = {include, sizeof(include), 0ULL};
+        VerbaLinea include_line = {include, EMBED_SIZEOF(include), 0ULL};
         mmgr_line_put(&include_line, "-I");
         mmgr_line_put(&include_line, inside_disassembler);
         mmgr_line_finish(&include_line);
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = include);
     }
-    for (unsigned int at = 0u; query_mmgr_settings[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; query_mmgr_settings[at] != EMBED_NULL; at += 1u)
     {
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_docker_words,
                    .word_text = query_mmgr_settings[at]);
     }
-    for (unsigned int at = 0u; query_mmgr_line[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; query_mmgr_line[at] != EMBED_NULL; at += 1u)
     {
         EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
                    .path_read = query_mmgr_line[at], .inside = inside_disassembler);
@@ -219,7 +219,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     {
         char capture_name[32];
         char capture[QUERY_PATH_MAX_LEN];
-        VerbaLinea capture_line = {capture_name, sizeof(capture_name), 0ULL};
+        VerbaLinea capture_line = {capture_name, EMBED_SIZEOF(capture_name), 0ULL};
         mmgr_line_put(&capture_line, s_missing[at]);
         mmgr_line_put(&capture_line, ".capture");
         mmgr_line_finish(&capture_line);
@@ -227,7 +227,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
                    .path = capture);
         EMBED_CALL(query_tables_out_internal.get, QueryTablesOutCtx, .out = out, .arch = s_missing[at],
                    .instructions = instructions, .latencies = latencies);
-        const char *const funnel[5] = {s_funnel, capture, instructions, latencies, NULL};
+        const char *const funnel[5] = {s_funnel, capture, instructions, latencies, EMBED_NULL};
         if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                         .context = context, .run = run, .name = "orior_tables_funnel", .words = funnel, .code = &code,
                         .err_msg = err_msg))
@@ -284,9 +284,9 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
     }
     else
     {
-        *mode = NULL;
+        *mode = EMBED_NULL;
     }
-    if (*mode == NULL)
+    if (*mode == EMBED_NULL)
     {
         return 0;
     }
@@ -337,7 +337,7 @@ int query_tables_run(const QueryLoopCfg *args)
     const char *const *words = args->words;
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    const char *mode = NULL;
+    const char *mode = EMBED_NULL;
     const int parsed = EMBED_CALL(query_loops_err_msg_words_count_mode.read_state, QueryLoopsErrMsgWordsCountModeCfg,
                                   .words = words, .count = count, .mode = &mode, .err_msg = err_msg);
     if (parsed < 0)
@@ -351,7 +351,7 @@ int query_tables_run(const QueryLoopCfg *args)
         return -1;
     }
     char why[QUERY_LINE_MAX_LEN];
-    VerbaLinea failed = {why, sizeof(why), 0ULL};
+    VerbaLinea failed = {why, EMBED_SIZEOF(why), 0ULL};
     int code = -1;
     if (parsed == 0)
     {
@@ -382,7 +382,7 @@ int query_tables_run(const QueryLoopCfg *args)
                             .err_msg = &failed))
         {
             static QueryWords s_words;
-            memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+            memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
             EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                        .word_text = s_reader);
             EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,

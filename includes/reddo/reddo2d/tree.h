@@ -9,7 +9,7 @@
 // an attachment of the `slot`. The attachment of the active skin stands under its placeholder.
 //
 // With `every_skin`, the attachment of each skin but `default` stands there, in the order of the file. `skins_read`
-// then has a bit for each skin that shows, and the active skin always does. It is NULL for each skin.
+// then has a bit for each skin that shows, and the active skin always does. It is EMBED_NULL for each skin.
 //
 // Then come the groups Constraints, Draw Order, Skins, Events and Animations, each with its records under it, in the
 // order of the file. Last come the groups Images and Audio with the files of their folders (media_files.h). The bones
@@ -83,18 +83,18 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 // and its constraints.
 //
 // A bone whose bit in `bones_shown` is 0 shows no row, nor do the bones under it. A constraint whose bit in
-// `constraints_shown` is 0 shows no row in the group Constraints. A NULL for either shows each record. The rows under
-// a skin stay.
+// `constraints_shown` is 0 shows no row in the group Constraints. An EMBED_NULL for either shows each record. The rows
+// under a skin stay.
 //
-// `order_read` has the `slot` at each place of the draw order, 0 for the back, and lays the rows of Draw Order. A NULL
-// gives the order of the file. Its folders are of the kind REDDO2D_TREE_DRAWN, and a folder shows once for each run of
-// its slots. With `slot_folders` at 1 the slots under a bone stand in their folders too, of the kind
+// `order_read` has the `slot` at each place of the draw order, 0 for the back, and lays the rows of Draw Order. A
+// EMBED_NULL gives the order of the file. Its folders are of the kind REDDO2D_TREE_DRAWN, and a folder shows once for
+// each run of its slots. With `slot_folders` at 1 the slots under a bone stand in their folders too, of the kind
 // REDDO2D_TREE_SLOT. A folder then shows under each bone that has a `slot` in it.
 //
 //
 //
-// `images_read` and `audio_read` are the files under Images and under Audio, NULL for none. The name of a row of a file
-// comes from them too
+// `images_read` and `audio_read` are the files under Images and under Audio, EMBED_NULL for none. The name of a row of
+// a file comes from them too
 unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args);
 // The name that the row `row` shows. A bone and a `slot` show the last link of their chain. A group shows its title
 // as Spine names it. Each other record shows its name with its folders. The path of a folder is the first `path` bytes

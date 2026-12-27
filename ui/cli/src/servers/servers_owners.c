@@ -58,13 +58,13 @@ Lsp *servers_owner_answering(const ServersPathLspCtx *args)
 {
     if (servers_path_lsp_internal.slice(args))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     Lsp *const server = servers_path_lsp_internal.owner_get(args);
-    if ((server != NULL) && EMBED_CALL(servers_internal.slicing, ServersCtx, .server_read = server))
+    if ((server != EMBED_NULL) && EMBED_CALL(servers_internal.slicing, ServersCtx, .server_read = server))
     {
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
-        return NULL;
+        return EMBED_NULL;
     }
     return server;
 }

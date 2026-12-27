@@ -17,19 +17,19 @@ int servers_plugin_program(const ServersErrMsgJsonCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->server_u32, .name = "program"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     const char *const toolchain =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->server_u32, .name = "toolchain"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     args->folder_out[0] = '\0';
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("servers-plugins-program.plugin-server-no-program"));
         return 0;
     }
-    if (toolchain == NULL)
+    if (toolchain == EMBED_NULL)
     {
         VerbaLinea integer = {args->program, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&integer, name);
@@ -52,7 +52,7 @@ int servers_plugin_program(const ServersErrMsgJsonCtx *args)
     }
     g_platform_guard->buf_release(manifest_json.node, mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&manifest_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const char *const names[1] = {name};
     if ((tool == JSON_NONE) || (found.folder[0] == '\0') ||
         !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder, .found = found.program,
@@ -108,10 +108,10 @@ void servers_plugin_args(const ServersJsonServerCtx *args)
          item != JSON_NONE; item = args->json->node[item].next)
     {
         const char *const arg = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                           .json_read = args->json, .node = item, .length_pointer = NULL);
-        const char *const text = (arg != NULL) ? arg : "";
+                                           .json_read = args->json, .node = item, .length_pointer = EMBED_NULL);
+        const char *const text = (arg != EMBED_NULL) ? arg : "";
         char word_text[PATH_MAX_LEN * 2u];
-        VerbaLinea written = {word_text, sizeof(word_text), 0ULL};
+        VerbaLinea written = {word_text, EMBED_SIZEOF(word_text), 0ULL};
         EMBED_CALL(servers_text_internal.plugin_folder_append, ServersTextCtx, .written = &written, .text = text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .folder = args->folder,
                    .escaped = 0);

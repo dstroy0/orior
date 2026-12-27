@@ -102,14 +102,14 @@ void khw_name_composed(const KhwForm *form, char *written, embed_word room);
 // guard
 void khw_guard_field_set(unsigned int first, unsigned int bits);
 // The vendor's instruction set that gives the qualifiers of a form of a relation that the `qualified` row reads
-// (read.h). With NULL, no form takes a qualifier of the instruction set
+// (read.h). With EMBED_NULL, no form takes a qualifier of the instruction set
 struct TablesSetTag;
 void khw_tables_set(const struct TablesSetTag *tables);
 void khw_text_composed(const KhwForm *form, char *written, embed_word room);
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
 // `machine` begun for the part `part` with the forms of the `size` bytes at `found`, the machine file as the pass found
-// it. These are the forms that the part answered for before the pass. Where `found` is NULL, the machine begins with
-// no form. The result is 1, or 0 where the bytes do not read as a machine file
+// it. These are the forms that the part answered for before the pass. Where `found` is EMBED_NULL, the machine begins
+// with no form. The result is 1, or 0 where the bytes do not read as a machine file
 int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part);
 // The forms of `machine` that the `size` bytes at `left` name, taken out (sass_machine_form_left). Each line of them is
 // `<relation> <low> <high>`, the encoding in hex. A line names the form of that relation at that encoding, and no

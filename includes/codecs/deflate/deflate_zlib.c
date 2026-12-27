@@ -172,11 +172,11 @@ typedef struct
 static void deflate_zlib_byte(DeflateZlibState *s, unsigned int value)
 {
     const unsigned char byte = (unsigned char)(value & 0xFFu);
-    if ((s->against != NULL) && ((s->written >= s->against_bytes) || (s->against[s->written] != byte)))
+    if ((s->against != EMBED_NULL) && ((s->written >= s->against_bytes) || (s->against[s->written] != byte)))
     {
         s->differs = 1u;
     }
-    if (s->out != NULL)
+    if (s->out != EMBED_NULL)
     {
         if (s->written >= s->out_capacity)
         {
@@ -289,7 +289,7 @@ static void deflate_zlib_tables(DeflateZlibState *s)
         }
     }
     unsigned short bl_count[DEFLATE_ZLIB_MAX_BITS + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bl_count, .bytes = sizeof(bl_count), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bl_count, .bytes = EMBED_SIZEOF(bl_count), .val = 0);
     for (unsigned int n = 0u; n < (DEFLATE_ZLIB_L_CODES + 2u); n += 1u)
     {
         const unsigned int len = (n <= 143u) ? 8u : ((n <= 255u) ? 9u : ((n <= 279u) ? 7u : 8u));
@@ -308,7 +308,7 @@ static void deflate_zlib_tables(DeflateZlibState *s)
     s->d_shape =
         (DeflateZlibShape){s->static_dtree, deflate_zlib_extra_dbits, 0u, DEFLATE_ZLIB_D_CODES, DEFLATE_ZLIB_MAX_BITS};
     s->bl_shape =
-        (DeflateZlibShape){NULL, deflate_zlib_extra_blbits, 0u, DEFLATE_ZLIB_BL_CODES, DEFLATE_ZLIB_MAX_BL_BITS};
+        (DeflateZlibShape){EMBED_NULL, deflate_zlib_extra_blbits, 0u, DEFLATE_ZLIB_BL_CODES, DEFLATE_ZLIB_MAX_BL_BITS};
     s->l_desc = (DeflateZlibTree){s->dyn_ltree, 0, &s->l_shape};
     s->d_desc = (DeflateZlibTree){s->dyn_dtree, 0, &s->d_shape};
     s->bl_desc = (DeflateZlibTree){s->bl_tree, 0, &s->bl_shape};
@@ -405,7 +405,7 @@ static void deflate_zlib_bit_lengths(DeflateZlibState *s, const DeflateZlibTree 
         }
         const unsigned long long f = tree[n].freq;
         s->opt_len += f * (unsigned long long)(bits + xbits);
-        if (stree != NULL)
+        if (stree != EMBED_NULL)
         {
             s->static_len += f * (unsigned long long)(stree[n].len + xbits);
         }
@@ -485,7 +485,7 @@ static void deflate_zlib_tree_built(DeflateZlibState *s, DeflateZlibTree *desc)
         tree[node].freq = 1u;
         s->depth[node] = 0u;
         s->opt_len -= 1ULL;
-        if (stree != NULL)
+        if (stree != EMBED_NULL)
         {
             s->static_len -= stree[node].len;
         }
@@ -736,8 +736,8 @@ static void deflate_zlib_symbols_sent(DeflateZlibState *s, const DeflateZlibNode
     deflate_zlib_code_sent(s, DEFLATE_ZLIB_END_BLOCK, ltree);
 }
 
-// zlib's _tr_flush_block: the block as stored, static or dynamic, whichever zlib finds shortest. `buf` is NULL where
-// the window no longer holds the block's bytes
+// zlib's _tr_flush_block: the block as stored, static or dynamic, whichever zlib finds shortest. `buf` is EMBED_NULL
+// where the window no longer holds the block's bytes
 static void deflate_zlib_block_flushed(DeflateZlibState *s, const unsigned char *buf, unsigned long long stored_len,
                                        unsigned int last)
 {
@@ -750,7 +750,7 @@ static void deflate_zlib_block_flushed(DeflateZlibState *s, const unsigned char 
     {
         opt_lenb = static_lenb;
     }
-    if (((stored_len + 4ULL) <= opt_lenb) && (buf != NULL))
+    if (((stored_len + 4ULL) <= opt_lenb) && (buf != EMBED_NULL))
     {
         deflate_zlib_stored_block(s, buf, stored_len, last);
     }
@@ -776,7 +776,7 @@ static void deflate_zlib_block_flushed(DeflateZlibState *s, const unsigned char 
 // zlib's FLUSH_BLOCK_ONLY. 1 to go on, 0 where the stream already differs or passes its room
 static unsigned int deflate_zlib_flushed(DeflateZlibState *s, unsigned int last)
 {
-    const unsigned char *const buf = (s->block_start >= 0LL) ? &s->window[(unsigned int)s->block_start] : NULL;
+    const unsigned char *const buf = (s->block_start >= 0LL) ? &s->window[(unsigned int)s->block_start] : EMBED_NULL;
     deflate_zlib_block_flushed(s, buf, (unsigned long long)((long long)s->strstart - s->block_start), last);
     s->block_start = (long long)s->strstart;
     return (s->differs == 0u) && (s->overflow == 0u);
@@ -1196,7 +1196,7 @@ static unsigned int deflate_zlib_huff(DeflateZlibState *s)
 
 static void deflate_zlib_released(DeflateZlibState *s)
 {
-    if (s == NULL)
+    if (s == EMBED_NULL)
     {
         return;
     }
@@ -1207,15 +1207,15 @@ static void deflate_zlib_released(DeflateZlibState *s)
     platform_cell_released(s, platform_place_g_program_owner);
 }
 
-// The state for `recipe`, as zlib's deflateInit2 and deflateReset set it, or NULL
+// The state for `recipe`, as zlib's deflateInit2 and deflateReset set it, or EMBED_NULL
 static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
 {
     // the state and its tables end with the encode that begins them: cells of the temporary tier
     DeflateZlibState *const s = (DeflateZlibState *)platform_cell_cleared(
-        1u, sizeof(DeflateZlibState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (s == NULL)
+        1u, EMBED_SIZEOF(DeflateZlibState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (s == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // zlib writes a window of 8 bits as one of 9
     s->w_bits = (recipe->window_bits == 8u) ? 9u : recipe->window_bits;
@@ -1230,16 +1230,16 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
     s->sym_end = (lit_bufsize - 1u) * 3u;
     s->window = (unsigned char *)platform_cell_cleared((embed_word)s->window_size, 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
-    s->prev = (unsigned short *)platform_cell_cleared(s->w_size, sizeof(unsigned short), platform_place_g_program_owner,
-                                                      PLATFORM_TIER_TEMPORARY);
-    s->head = (unsigned short *)platform_cell_cleared(s->hash_size, sizeof(unsigned short),
+    s->prev = (unsigned short *)platform_cell_cleared(s->w_size, EMBED_SIZEOF(unsigned short),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    s->head = (unsigned short *)platform_cell_cleared(s->hash_size, EMBED_SIZEOF(unsigned short),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     s->sym_buf = (unsigned char *)platform_cell_taken((embed_word)lit_bufsize * 3u, platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY);
-    if ((s->window == NULL) || (s->prev == NULL) || (s->head == NULL) || (s->sym_buf == NULL))
+    if ((s->window == EMBED_NULL) || (s->prev == EMBED_NULL) || (s->head == EMBED_NULL) || (s->sym_buf == EMBED_NULL))
     {
         deflate_zlib_released(s);
-        return NULL;
+        return EMBED_NULL;
     }
     s->level = recipe->level;
     s->strategy = recipe->strategy;
@@ -1257,16 +1257,16 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
 
 long long deflate_zlib_encode(const DeflateZlibRequest *request)
 {
-    const DeflateZlibRecipe *const recipe = (request != NULL) ? &request->recipe : NULL;
-    if ((recipe == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) ||
-        ((request->out == NULL) && (request->against == NULL)) || (recipe->level < 1u) || (recipe->level > 9u) ||
-        (recipe->memory_level < 1u) || (recipe->memory_level > 9u) || (recipe->window_bits < 8u) ||
-        (recipe->window_bits > 15u) || (recipe->strategy > DEFLATE_ZLIB_FIXED))
+    const DeflateZlibRecipe *const recipe = (request != EMBED_NULL) ? &request->recipe : EMBED_NULL;
+    if ((recipe == EMBED_NULL) || ((request->in == EMBED_NULL) && (request->in_bytes != 0ULL)) ||
+        ((request->out == EMBED_NULL) && (request->against == EMBED_NULL)) || (recipe->level < 1u) ||
+        (recipe->level > 9u) || (recipe->memory_level < 1u) || (recipe->memory_level > 9u) ||
+        (recipe->window_bits < 8u) || (recipe->window_bits > 15u) || (recipe->strategy > DEFLATE_ZLIB_FIXED))
     {
         return ENGINE_BYTES_ERROR;
     }
     DeflateZlibState *const s = deflate_zlib_begun(recipe);
-    if (s == NULL)
+    if (s == EMBED_NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -1310,7 +1310,7 @@ long long deflate_zlib_encode(const DeflateZlibRequest *request)
             }
         }
     }
-    const unsigned int differs = (s->differs != 0u) || ((s->against != NULL) && (whole == 0u));
+    const unsigned int differs = (s->differs != 0u) || ((s->against != EMBED_NULL) && (whole == 0u));
     const unsigned int overflow = s->overflow;
     const unsigned long long written = s->written;
     deflate_zlib_released(s);

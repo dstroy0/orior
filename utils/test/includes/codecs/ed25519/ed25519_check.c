@@ -44,7 +44,7 @@ static unsigned int s_failed;
 // one check reported: passed, or failed, by `what`
 static void ed25519_check(int passed, const char *what)
 {
-    VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ULL, NULL, NULL, 0ULL};
+    VerbaLinea line = {s_line_bytes, EMBED_SIZEOF(s_line_bytes), 0ULL, EMBED_NULL, EMBED_NULL, 0ULL};
     mmgr_line_put(&line, passed ? "  ok   " : "  FAIL ");
     mmgr_line_put(&line, what);
     mmgr_line_ch(&line, '\n');
@@ -106,19 +106,20 @@ int program_main(int argc, char **argv)
     unsigned char message[64];
     unsigned char signature[ED25519_SIGNATURE_BYTES];
     unsigned char signed_now[ED25519_SIGNATURE_BYTES];
-    for (unsigned int at = 0u; at < (sizeof(s_vectors) / sizeof(s_vectors[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_vectors) / EMBED_SIZEOF(s_vectors[0])); at += 1u)
     {
         (void)ed25519_bytes_of(s_vectors[at].seed, seed);
         (void)ed25519_bytes_of(s_vectors[at].public_key, public_key);
         const embed_word length = ed25519_bytes_of(s_vectors[at].message, message);
         (void)ed25519_bytes_of(s_vectors[at].signature, signature);
         ed25519_public_of(seed, made);
-        ed25519_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = public_key, .bytes = sizeof(made)) == 0,
-                      "the seed's public key is RFC 8032's");
-        ed25519_signed(seed, public_key, message, length, signed_now);
         ed25519_check(
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = signed_now, .other = signature, .bytes = sizeof(signature)) == 0,
-            "the signature is RFC 8032's byte for byte");
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = public_key, .bytes = EMBED_SIZEOF(made)) == 0,
+            "the seed's public key is RFC 8032's");
+        ed25519_signed(seed, public_key, message, length, signed_now);
+        ed25519_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = signed_now, .other = signature,
+                                 .bytes = EMBED_SIZEOF(signature)) == 0,
+                      "the signature is RFC 8032's byte for byte");
         ed25519_check(ed25519_verify(public_key, message, length, signature), "and it verifies");
         message[0] ^= 1u;
         ed25519_check(!ed25519_verify(public_key, message, (length > 0u) ? length : 1u, signature),
@@ -143,7 +144,7 @@ int program_main(int argc, char **argv)
     const embed_word length = ed25519_bytes_of(s_vectors[2].message, message);
     ed25519_check(!ed25519_verify(public_key, message, length, signature),
                   "a signature with L added to its S is refused, no second form of it verifying");
-    VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ULL, NULL, NULL, 0ULL};
+    VerbaLinea line = {s_line_bytes, EMBED_SIZEOF(s_line_bytes), 0ULL, EMBED_NULL, EMBED_NULL, 0ULL};
     mmgr_line_put(&line, "ed25519 check: ");
     mmgr_line_decimal(&line, s_passed + s_failed, 1u);
     mmgr_line_put(&line, " checks, ");

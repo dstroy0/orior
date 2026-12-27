@@ -86,7 +86,7 @@ static int sass_probe_main(int count, char **arguments)
     {
         char name[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "form_");
             mmgr_line_decimal(&buffer_line, number, 1u);
             (void)mmgr_line_finish(&buffer_line);
@@ -154,7 +154,7 @@ static int sass_probe_main(int count, char **arguments)
     }
     // every instruction listed, assembled back from its text alone, then disassembled and same to that text
     SassCheck tally;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = sizeof(tally), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = EMBED_SIZEOF(tally), .val = 0);
     unsigned int differed = 0u;
     if (sass_list(probe, "kernel", &s_sass_kernel))
     {
@@ -164,7 +164,7 @@ static int sass_probe_main(int count, char **arguments)
     {
         char name[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "form_");
             mmgr_line_decimal(&buffer_line, number, 1u);
             (void)mmgr_line_finish(&buffer_line);
@@ -205,7 +205,7 @@ static int sass_probe_main(int count, char **arguments)
     // A count of them beside the questions would read as a break where it is a frontier. The call counts and names them
     // on their own
     SassCheck reached;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reached, .bytes = sizeof(reached), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reached, .bytes = EMBED_SIZEOF(reached), .val = 0);
     unsigned int resident_differed = 0u;
     if (sass_list(probe, "resident", &s_sass_resident))
     {
@@ -247,7 +247,7 @@ static int sass_probe_main(int count, char **arguments)
     {
         char name[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "form_");
             mmgr_line_decimal(&buffer_line, number, 1u);
             (void)mmgr_line_finish(&buffer_line);
@@ -358,7 +358,7 @@ static int sass_list(const SassProbe *probe, const char *name, SassListing *list
     char cubin[1024];
     char output[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(cubin, sizeof(cubin));
+        VerbaLinea buffer_line = mmgr_line_over(cubin, EMBED_SIZEOF(cubin));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
@@ -366,7 +366,7 @@ static int sass_list(const SassProbe *probe, const char *name, SassListing *list
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        VerbaLinea buffer_line = mmgr_line_over(output, EMBED_SIZEOF(output));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
@@ -375,11 +375,11 @@ static int sass_list(const SassProbe *probe, const char *name, SassListing *list
     }
     // the tools read the cubin where the run holds it as a stream, or at its path (qry_member_tool_path)
     char read[1024];
-    if (!qry_member_tool_path(cubin, read, sizeof(read)))
+    if (!qry_member_tool_path(cubin, read, EMBED_SIZEOF(read)))
     {
         return 0;
     }
-    const char *const command[] = {"nvdisasm", "-c", "-hex", read, NULL};
+    const char *const command[] = {"nvdisasm", "-c", "-hex", read, EMBED_NULL};
     const int status = sass_run(command, output);
     if (status != 0)
     {
@@ -411,14 +411,14 @@ static int sass_list(const SassProbe *probe, const char *name, SassListing *list
     }
     // the rest of the cubin as cuobjdump reads it: its sections, symbols, segments and the kernel's attributes
     {
-        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        VerbaLinea buffer_line = mmgr_line_over(output, EMBED_SIZEOF(output));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, ".elf");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *const elf[] = {"cuobjdump", "-elf", read, NULL};
+    const char *const elf[] = {"cuobjdump", "-elf", read, EMBED_NULL};
     const int elf_status = sass_run(elf, output);
     if (elf_status != 0)
     {
@@ -656,7 +656,7 @@ static int sass_fields(const SassProbe *probe, const SassOperation *operation)
     }
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/opcode_");
         mmgr_line_hex(&buffer_line, operation->key, 3u);
@@ -689,7 +689,7 @@ static int sass_fields(const SassProbe *probe, const SassOperation *operation)
     SassParts base;
     sass_parts_read(s_sass_texts[0], &base);
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/opcode_");
         mmgr_line_hex(&buffer_line, operation->key, 3u);
@@ -746,12 +746,13 @@ static int sass_fields(const SassProbe *probe, const SassOperation *operation)
         if (!joined)
         {
             run_start = bit;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_category, .src = category, .bytes = sizeof(run_category));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_example, .src = example, .bytes = sizeof(run_example));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_category, .src = category,
+                       .bytes = EMBED_SIZEOF(run_category));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_example, .src = example, .bytes = EMBED_SIZEOF(run_example));
         }
     }
     const char *const bits_bytes = platform_text_bytes(&bits_text);
-    const int filed = mmgr_line_ok(bits) && (bits_bytes != NULL) &&
+    const int filed = mmgr_line_ok(bits) && (bits_bytes != EMBED_NULL) &&
                       (qry_member_written(path, bits_bytes, platform_text_size(&bits_text)) != 0ULL);
     platform_text_ended(&bits_text);
     if (!filed)
@@ -778,7 +779,7 @@ static int sass_cubin_same(const SassProbe *probe, const char *name, unsigned in
     char was[256];
     char now[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
@@ -791,26 +792,26 @@ static int sass_cubin_same(const SassProbe *probe, const char *name, unsigned in
         return 0;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, ".cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!sass_cubin_answer_toolchain(probe, path, was, sizeof(was)))
+    if (!sass_cubin_answer_toolchain(probe, path, was, EMBED_SIZEOF(was)))
     {
         return 0;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, "_written.cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!sass_cubin_answer(probe, path, now, sizeof(now)))
+    if (!sass_cubin_answer(probe, path, now, EMBED_SIZEOF(now)))
     {
         return 0;
     }
@@ -908,7 +909,7 @@ static void sass_compiles_count(const char *output)
 {
     const char *const emitted = "\ncubin 0 ";
     if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = emitted,
-                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
     {
         sass_class_count(SASS_CHANNEL_COMPILE, SASS_CLASS_ANSWERS);
         sass_class_count(SASS_CHANNEL_COMPILE, SASS_CLASS_ANSWERS);
@@ -916,7 +917,7 @@ static void sass_compiles_count(const char *output)
     for (const char *line =
              EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-         line != NULL;
+         line != EMBED_NULL;
          line = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
     {
@@ -925,7 +926,7 @@ static void sass_compiles_count(const char *output)
     for (const char *line =
              EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "errored: nvJitLink", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-         line != NULL;
+         line != EMBED_NULL;
          line = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "errored: nvJitLink", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
     {
@@ -942,14 +943,14 @@ static int sass_questions_read(SassProbe *probe, const char *output)
             ? output
             : EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "\nsm_", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (line == NULL)
+    if (line == EMBED_NULL)
     {
         return 0;
     }
     const unsigned long version = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                             .src = line + ((*line == '\n') ? 4 : 3), .end = NULL, .base = 10);
+                                             .src = line + ((*line == '\n') ? 4 : 3), .end = EMBED_NULL, .base = 10);
     {
-        VerbaLinea buffer_line = mmgr_line_over(probe->architecture, sizeof(probe->architecture));
+        VerbaLinea buffer_line = mmgr_line_over(probe->architecture, EMBED_SIZEOF(probe->architecture));
         mmgr_line_put(&buffer_line, "SM");
         mmgr_line_decimal(&buffer_line, version, 1u);
         (void)mmgr_line_finish(&buffer_line);
@@ -958,11 +959,11 @@ static int sass_questions_read(SassProbe *probe, const char *output)
     for (const char *entry =
              EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-         entry != NULL;
+         entry != EMBED_NULL;
          entry = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = entry + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
     {
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         const unsigned long number =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = entry + 7, .end = &after, .base = 10);
         if ((number != (unsigned long)probe->questions) || (probe->questions == SASS_QUESTIONS) || (*after != ' '))
@@ -1002,12 +1003,12 @@ static int sass_questions_compile(SassProbe *probe)
 {
     char output[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        VerbaLinea buffer_line = mmgr_line_over(output, EMBED_SIZEOF(output));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/cubins.out");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *const command[] = {probe->prober, "cubins", probe->folder, NULL};
+    const char *const command[] = {probe->prober, "cubins", probe->folder, EMBED_NULL};
     const int status = sass_run(command, output);
     sass_compiles_count(sass_output());
     if ((status != 0) || !sass_questions_read(probe, sass_output()))
@@ -1057,28 +1058,29 @@ static int sass_queries_main(SassProbe *probe, const char *path)
     {
         char name[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "form_");
             mmgr_line_decimal(&buffer_line, number - 1u, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
         if (number == 0u)
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "kernel");
             (void)mmgr_line_finish(&buffer_line);
         }
         const unsigned int was_same = same_count;
         char into[40];
         {
-            VerbaLinea buffer_line = mmgr_line_over(into, sizeof(into));
+            VerbaLinea buffer_line = mmgr_line_over(into, EMBED_SIZEOF(into));
             mmgr_line_put(&buffer_line, name);
             mmgr_line_put(&buffer_line, "_written");
             (void)mmgr_line_finish(&buffer_line);
         }
         const int listed = sass_list(probe, name, &s_sass_form);
         unsigned int named = 0u;
-        const int same = listed && sass_cubin_related(probe, &s_sass_machine, &s_sass_form, name, NULL, into, &named) &&
+        const int same = listed &&
+                         sass_cubin_related(probe, &s_sass_machine, &s_sass_form, name, EMBED_NULL, into, &named) &&
                          sass_cubin_same(probe, name, &same_count);
         {
             VerbaLinea *const output_line = platform_line_out();

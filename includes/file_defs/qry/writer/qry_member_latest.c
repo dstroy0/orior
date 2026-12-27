@@ -12,7 +12,7 @@ unsigned long long qry_member_gathered(const char *name, unsigned char *gathered
     const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned long long at = 0ULL;
     unsigned long long size = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_member_read(&at, &record))
     {
         if ((record->name_length != named) ||
@@ -46,7 +46,7 @@ int qry_member_latest(const char *name, const QryRecord **record, unsigned long 
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = latest + 1, .other = name, .bytes = length) == 0))
         {
             *record = latest;
-            if (place != NULL)
+            if (place != EMBED_NULL)
             {
                 *place = at - 1ULL;
             }
@@ -61,7 +61,7 @@ static int qry_member_named_order(const void *left, const void *right)
 {
     const embed_iword order =
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QryNamed *)left)->name,
-                   .other = ((const QryNamed *)right)->name, .bytes = sizeof(((const QryNamed *)left)->name));
+                   .other = ((const QryNamed *)right)->name, .bytes = EMBED_SIZEOF(((const QryNamed *)left)->name));
     return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
 }
 
@@ -70,14 +70,14 @@ unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigne
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        records[named[at].at] = NULL;
+        records[named[at].at] = EMBED_NULL;
     }
     // what this thread passed taken into the run first, so that the latest is what this thread last wrote
     qry_member_settled();
     QryShared *const run = qry_member_run();
-    if ((run == NULL) || (count == 0u) ||
-        !EMBED_CALL(memor.sort, MemoriaCfg, .dst = named, .scratch = scratch, .count = count, .bytes = sizeof(QryNamed),
-                    .order = qry_member_named_order))
+    if ((run == EMBED_NULL) || (count == 0u) ||
+        !EMBED_CALL(memor.sort, MemoriaCfg, .dst = named, .scratch = scratch, .count = count,
+                    .bytes = EMBED_SIZEOF(QryNamed), .order = qry_member_named_order))
     {
         return 0u;
     }
@@ -91,7 +91,7 @@ unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigne
             continue;
         }
         QryNamed key;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = key.name, .bytes = sizeof(key.name), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = key.name, .bytes = EMBED_SIZEOF(key.name), .val = 0);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.name, .src = QRY_RECORD_NAME(record),
                    .bytes = record->name_length);
         // the first name of the sorted names that does not come before the name of the record
@@ -112,10 +112,10 @@ unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigne
         // each entry of the name gets the record, the latest, where the walk did not find one for it before
         for (; (low < count) && (qry_member_named_order(&named[low], &key) == 0); low += 1u)
         {
-            if (records[named[low].at] == NULL)
+            if (records[named[low].at] == EMBED_NULL)
             {
                 records[named[low].at] = record;
-                if (places != NULL)
+                if (places != EMBED_NULL)
                 {
                     places[named[low].at] = at - 1ULL;
                 }
@@ -129,9 +129,9 @@ unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigne
 // the order of two names of qry_member_named_counted, their bytes with the zeros after each end
 static int qry_member_gathered_order(const void *left, const void *right)
 {
-    const embed_iword order =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QryGathered *)left)->name,
-                   .other = ((const QryGathered *)right)->name, .bytes = sizeof(((const QryGathered *)left)->name));
+    const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QryGathered *)left)->name,
+                                         .other = ((const QryGathered *)right)->name,
+                                         .bytes = EMBED_SIZEOF(((const QryGathered *)left)->name));
     return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
 }
 
@@ -144,7 +144,7 @@ static unsigned int qry_member_gathered_first(const QryGathered *named, unsigned
     {
         return count;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key->name, .bytes = sizeof(key->name), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key->name, .bytes = EMBED_SIZEOF(key->name), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->name, .src = QRY_RECORD_NAME(record), .bytes = record->name_length);
     unsigned int low = 0u;
     unsigned int high = count;
@@ -175,9 +175,9 @@ unsigned long long qry_member_named_counted(QryGathered *named, QryGathered *scr
     qry_member_settled();
     QryShared *const run = qry_member_run();
     *to = qry_member_scheduled(run);
-    if ((run == NULL) || (count == 0u) ||
+    if ((run == EMBED_NULL) || (count == 0u) ||
         !EMBED_CALL(memor.sort, MemoriaCfg, .dst = named, .scratch = scratch, .count = count,
-                    .bytes = sizeof(QryGathered), .order = qry_member_gathered_order))
+                    .bytes = EMBED_SIZEOF(QryGathered), .order = qry_member_gathered_order))
     {
         *to = 0ULL;
         return 0ULL;
@@ -225,19 +225,19 @@ int qry_member_file(const char *path, const QryRecord **record)
 {
     // a file that the run takes in fits half a ring, as each record does. The code appends it from its mapped bytes
     char name[QRY_NAME_MAX_LEN + 1u];
-    if (!qry_member_file_name(path, name, sizeof(name)))
+    if (!qry_member_file_name(path, name, EMBED_SIZEOF(name)))
     {
         return 0;
     }
-    if (qry_member_latest(name, record, NULL))
+    if (qry_member_latest(name, record, EMBED_NULL))
     {
         return 1;
     }
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = platform_file_mapped(path, &size);
-    const int appended = (bytes != NULL) && (size <= (QRY_WRITER_RING_BYTES / 2ULL)) &&
+    const int appended = (bytes != EMBED_NULL) && (size <= (QRY_WRITER_RING_BYTES / 2ULL)) &&
                          qry_member_append(name, bytes, size, QRY_ORDINARY);
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         platform_file_unmapped(bytes, size);
     }
@@ -246,12 +246,12 @@ int qry_member_file(const char *path, const QryRecord **record)
         return 0;
     }
     qry_member_settled();
-    return qry_member_latest(name, record, NULL);
+    return qry_member_latest(name, record, EMBED_NULL);
 }
 
 int qry_member_blob(const char *name, const unsigned char **blob, unsigned long long *size, unsigned long long *place)
 {
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     if (!qry_member_latest(name, &record, place))
     {
         return 0;

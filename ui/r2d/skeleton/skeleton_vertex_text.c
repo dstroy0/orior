@@ -34,7 +34,7 @@ static void vertex_called(const Reddo2dSkeleton *skeleton, void *context)
 void r2d_skeleton_vertex_text_read(const Reddo2dSkeleton *skeleton, void *context)
 {
     const R2dSkeletonVertexRead *const read = (const R2dSkeletonVertexRead *)context;
-    if (read->called != NULL)
+    if (read->called != EMBED_NULL)
     {
         vertex_called(skeleton, context);
     }
@@ -51,7 +51,7 @@ static void vertex_span_put(const R2dSkeletonVertexTextCfg *args, const VertexBl
     const char *const end = block->from + block->from_length;
     const char *const last = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = block->from,
                                         .end = end, .lines = (unsigned long long)block->lines - 1ULL);
-    if (last == NULL)
+    if (last == EMBED_NULL)
     {
         return;
     }
@@ -74,7 +74,7 @@ static int vertex_block_put(const R2dSkeletonVertexTextCfg *args, const VertexBl
 {
     const char *const rest = EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = block->text,
                                         .end = block->text + block->length);
-    VerbaLinea out = mmgr_line_over(args->write_out->put, sizeof(args->write_out->put));
+    VerbaLinea out = mmgr_line_over(args->write_out->put, EMBED_SIZEOF(args->write_out->put));
     Reddo2dEditCfg line = *values;
     line.text = block->text;
     // the first line of a block of a text under REDDO2D_FILE_BYTES fits an unsigned int
@@ -95,7 +95,7 @@ static int vertex_block_put(const R2dSkeletonVertexTextCfg *args, const VertexBl
 }
 
 // The lines of the block of the attachment `at` of `skeleton` into `block`, from the run of the read. The cell of the
-// text is the answer, and the caller gives it back. NULL where the lines do not read
+// text is the answer, and the caller gives it back. EMBED_NULL where the lines do not read
 static char *vertex_block_taken(const R2dSkeletonVertexRead *read, const Reddo2dSkeleton *skeleton, unsigned int at,
                                 VertexBlock *block)
 {
@@ -117,19 +117,20 @@ int r2d_skeleton_vertex_text_put(const R2dSkeletonVertexTextCfg *args)
         EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton_read,
                    .kind = REDDO2D_LINE_ATTACHMENT, .line = args->line);
     VertexBlock block = {.line = args->line};
-    char *const from = (at != REDDO2D_NONE) ? vertex_block_taken(read, args->skeleton_read, at, &block) : NULL;
-    if (from == NULL)
+    char *const from = (at != REDDO2D_NONE) ? vertex_block_taken(read, args->skeleton_read, at, &block) : EMBED_NULL;
+    if (from == EMBED_NULL)
     {
         return 0;
     }
     // with a head, the block goes into a cell first, as its first line goes onto the write from another text
-    char *const cell =
-        (args->head != NULL) ? g_platform_guard->temporary_buf_alloc(R2D_SKELETON_BLOCK_BYTES, read->run.owner) : NULL;
+    char *const cell = (args->head != EMBED_NULL)
+                           ? g_platform_guard->temporary_buf_alloc(R2D_SKELETON_BLOCK_BYTES, read->run.owner)
+                           : EMBED_NULL;
     unsigned int lines = 0u;
     int put = 0;
-    if ((args->head == NULL) || (cell != NULL))
+    if ((args->head == EMBED_NULL) || (cell != EMBED_NULL))
     {
-        VerbaLinea out = mmgr_line_over((cell != NULL) ? cell : args->write_out->put, R2D_SKELETON_BLOCK_BYTES);
+        VerbaLinea out = mmgr_line_over((cell != EMBED_NULL) ? cell : args->write_out->put, R2D_SKELETON_BLOCK_BYTES);
         put = EMBED_CALL(reddo2d_edit.vertices_written, Reddo2dEditCfg, .text = from,
                          // a block of a text under REDDO2D_FILE_BYTES fits an unsigned int
                          .length = (unsigned int)block.from_length, .line = 1u, .skeleton_read = args->skeleton_read,
@@ -138,7 +139,7 @@ int r2d_skeleton_vertex_text_put(const R2dSkeletonVertexTextCfg *args)
         block.length = out.at;
         block.lines = lines;
     }
-    if (put && (cell == NULL))
+    if (put && (cell == EMBED_NULL))
     {
         vertex_span_put(args, &block, block.length);
     }
@@ -146,7 +147,7 @@ int r2d_skeleton_vertex_text_put(const R2dSkeletonVertexTextCfg *args)
     {
         put = vertex_block_put(args, &block, args->head, args->values_read);
     }
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, read->run.owner);
     }
@@ -166,8 +167,8 @@ int r2d_skeleton_vertex_text_stated(const R2dSkeletonVertexTextCfg *args)
     VertexBlock block = {.line = read->line};
     char *const from = ((at != REDDO2D_NONE) && (skeleton->attachments[at].type == type))
                            ? vertex_block_taken(read, skeleton, at, &block)
-                           : NULL;
-    if (from == NULL)
+                           : EMBED_NULL;
+    if (from == EMBED_NULL)
     {
         return 0;
     }
@@ -203,10 +204,10 @@ static int vertex_run_differs(const R2dSkeletonRun *run)
         char *const from = EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = &read, .line = piece.line,
                                       .last = piece.line + piece.out - 1u, .length_out = &length);
         // the last line of a piece has its line end, and the lines of the text come with none
-        differs = (from == NULL) || (piece.bytes != ((embed_word)length + 1u)) ||
+        differs = (from == EMBED_NULL) || (piece.bytes != ((embed_word)length + 1u)) ||
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = run->cell + piece.from, .other = from,
                               .bytes = (embed_word)length) != 0);
-        if (from != NULL)
+        if (from != EMBED_NULL)
         {
             g_platform_guard->buf_release(from, run->owner);
         }

@@ -8,8 +8,8 @@
 #include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// The messages that the test's adapter writes, read one at a time. The read gives the reason at their end, NULL for
-// an end with none
+// The messages that the test's adapter writes, read one at a time. The read gives the reason at their end, EMBED_NULL
+// for an end with none
 static const char *s_messages[8];
 static unsigned int s_message_count;
 static unsigned int s_message_at;
@@ -53,11 +53,11 @@ static char *message_given(const LspReaderSizeCfg *args)
 {
     if (s_message_at >= s_message_count)
     {
-        if (s_refusal != NULL)
+        if (s_refusal != EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, s_refusal);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const text = s_messages[s_message_at];
     s_message_at += 1u;
@@ -76,14 +76,14 @@ static int send_given(const LspWriterLockCfg *args)
         mmgr_line_put(args->err_msg, "the pipe closed");
         return 0;
     }
-    VerbaLinea line = {s_sent, sizeof(s_sent), 0ULL};
+    VerbaLinea line = {s_sent, EMBED_SIZEOF(s_sent), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put_n(&line, args->parts[at].bytes, args->parts[at].size);
     }
     (void)mmgr_line_finish(&line);
     s_sends += 1u;
-    if (s_after_send != NULL)
+    if (s_after_send != EMBED_NULL)
     {
         s_after_send();
     }
@@ -172,11 +172,11 @@ static void emit_given(void *context, const char *event, const char *body, unsig
 {
     (void)context;
     s_emits += 1u;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_event, .src = event, .cap = sizeof(s_event)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_event, .src = event, .cap = EMBED_SIZEOF(s_event)});
     if (s_emits == 1u)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_first_event, .src = event, .cap = sizeof(s_first_event)});
-        VerbaLinea line = {s_first_body, sizeof(s_first_body), 0ULL};
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_first_event, .src = event, .cap = EMBED_SIZEOF(s_first_event)});
+        VerbaLinea line = {s_first_body, EMBED_SIZEOF(s_first_body), 0ULL};
         mmgr_line_put_n(&line, body, size);
         (void)mmgr_line_finish(&line);
     }
@@ -231,8 +231,8 @@ static void dap_within_let_go(const DebugDapCtx *args)
 
 // what a call says of why it failed
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
-// the adapter that the case's answer goes to, and the answer that a send gets, NULL for none
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+// the adapter that the case's answer goes to, and the answer that a send gets, EMBED_NULL for none
 static Dap *s_dap;
 static const char *s_answer;
 
@@ -254,7 +254,7 @@ static Dap *dap_made(unsigned int type)
     TEST_ASSERT_NOT_NULL(dap);
     dap->type = type;
     dap->emit = emit_given;
-    dap->context = NULL;
+    dap->context = EMBED_NULL;
     s_dap = dap;
     return dap;
 }
@@ -276,8 +276,8 @@ static const char *why_read(void)
 static unsigned long long sent(Dap *dap, const char *command)
 {
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = command, .arguments = NULL,
-                                .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = command,
+                                .arguments = EMBED_NULL, .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
     return seq;
 }
 
@@ -291,7 +291,7 @@ static int waited(Dap *dap, unsigned long long seq, LspAnswer *answer)
 // the answer that s_answer names, read as the adapter's response to the request just sent
 static void answered_now(void)
 {
-    if (s_answer == NULL)
+    if (s_answer == EMBED_NULL)
     {
         return;
     }
@@ -309,20 +309,20 @@ static void answered_now(void)
 static int sent_holds(const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_sent, .cap = sizeof(s_sent), .other = part, .other_cap = POOL_BYTES}) != NULL;
+               .src = s_sent, .cap = EMBED_SIZEOF(s_sent), .other = part, .other_cap = POOL_BYTES}) != EMBED_NULL;
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = s_daps, .val = 0, .bytes = sizeof(s_daps)});
+    memor.set(&(MemoriaCfg){.dst = s_daps, .val = 0, .bytes = EMBED_SIZEOF(s_daps)});
     s_message_count = 0u;
     s_message_at = 0u;
-    s_refusal = NULL;
+    s_refusal = EMBED_NULL;
     s_sent[0] = '\0';
     s_sends = 0u;
     s_send_fails = 0;
-    s_after_send = NULL;
+    s_after_send = EMBED_NULL;
     s_thread_runs = 0;
     s_threads = 0u;
     s_line_count = 0u;
@@ -342,8 +342,8 @@ void setUp(void)
     s_first_body[0] = '\0';
     s_err.at = 0ULL;
     s_why[0] = '\0';
-    s_dap = NULL;
-    s_answer = NULL;
+    s_dap = EMBED_NULL;
+    s_answer = EMBED_NULL;
 }
 
 void tearDown(void)
@@ -584,7 +584,7 @@ void test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why(voi
     read_through(dap, 1);
     TEST_ASSERT_EQUAL_UINT64(25ULL, dap->complaint_size);
     char last[64];
-    VerbaLinea out = {last, sizeof(last), 0ULL};
+    VerbaLinea out = {last, EMBED_SIZEOF(last), 0ULL};
     EMBED_CALL(dap_complaint, DapCfg, .dap = dap, .out = &out);
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("fatal: no gdb", last);
@@ -594,7 +594,7 @@ void test_an_adapter_that_wrote_no_errors_reports_nothing(void)
 {
     Dap *const dap = dap_made(DAP_PROGRAM);
     char last[64];
-    VerbaLinea out = {last, sizeof(last), 0ULL};
+    VerbaLinea out = {last, EMBED_SIZEOF(last), 0ULL};
     EMBED_CALL(dap_complaint, DapCfg, .dap = dap, .out = &out);
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("", last);
@@ -647,8 +647,8 @@ void test_a_request_past_the_waiters_is_refused(void)
         dap->waiters[at].state = DAP_WAIT_ASKED;
     }
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause", .arguments = NULL,
-                                 .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
+                                 .arguments = EMBED_NULL, .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING(command_line_message("dap.no-more-requests-wait"), why_read());
     TEST_ASSERT_EQUAL_UINT(0u, s_sends);
 }
@@ -658,7 +658,7 @@ void test_a_request_that_does_not_send_waits_on_nothing(void)
     Dap *const dap = dap_made(DAP_SOCKET);
     s_send_fails = 1;
     LspAnswer answer;
-    TEST_ASSERT_FALSE(EMBED_CALL(dap_request, DapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_request, DapErrMsgCfg, .dap = dap, .command = "pause", .arguments = EMBED_NULL,
                                  .length = 0ULL, .wait = 1000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("the pipe closed", why_read());
     TEST_ASSERT_EQUAL_UINT(DAP_WAIT_NONE, dap->waiters[0].state);
@@ -670,12 +670,12 @@ void test_a_request_answered_as_it_is_sent_gives_its_answer(void)
     s_answer = "{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":{\"ok\":1}}";
     s_after_send = answered_now;
     LspAnswer answer;
-    TEST_ASSERT_TRUE(EMBED_CALL(dap_request, DapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_request, DapErrMsgCfg, .dap = dap, .command = "pause", .arguments = EMBED_NULL,
                                 .length = 0ULL, .wait = 1000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("{\"ok\":1}", answer.text);
     g_platform_guard->buf_release(answer.message, g_debug_owner);
     // a second response to the same request finds no request that waits
-    s_after_send = NULL;
+    s_after_send = EMBED_NULL;
     answered_now();
 }
 

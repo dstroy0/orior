@@ -107,7 +107,7 @@ typedef struct
     unsigned char factors[MP3_CHANNELS][MP3_PLACES];
     unsigned char positions[MP3_PLACES];
 } Mp3State;
-_Static_assert(sizeof(Mp3State) <= MP3_CELL_BYTES, "mp3.c: the cell of a read holds its state");
+_Static_assert(EMBED_SIZEOF(Mp3State) <= MP3_CELL_BYTES, "mp3.c: the cell of a read holds its state");
 
 // Where the sound of a file lies: the byte of its first frame of sound, and the head that each frame matches. Then come
 // the samples that the encoder added at the start and at the end, and the count of the samples of the frames
@@ -169,8 +169,8 @@ static int mp3_head_matches(const Mp3Head *one, const Mp3Head *other)
 }
 
 // The byte of the first whole frame from `at` on, with its head into `head`, or the length of the file for none. A
-// frame matches `like`, where it is not NULL. A first frame has a frame that matches it after it, or the end of the
-// file
+// frame matches `like`, where it is not EMBED_NULL. A first frame has a frame that matches it after it, or the end of
+// the file
 static unsigned int mp3_frame_found(const Mp3Cfg *args, unsigned int at, const Mp3Head *like, Mp3Head *head)
 {
     while ((at + 4u) <= args->length)
@@ -182,7 +182,7 @@ static unsigned int mp3_frame_found(const Mp3Cfg *args, unsigned int at, const M
             Mp3Head after;
             const int ends = (args->length - next) < 4u;
             const int followed = !ends && mp3_head_read(args->text + next, &after) && mp3_head_matches(head, &after);
-            if ((like != NULL) ? mp3_head_matches(like, head) : (ends || followed))
+            if ((like != EMBED_NULL) ? mp3_head_matches(like, head) : (ends || followed))
             {
                 return at;
             }
@@ -190,7 +190,7 @@ static unsigned int mp3_frame_found(const Mp3Cfg *args, unsigned int at, const M
         const unsigned char *const sync = EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text + at + 1u, .val = 0xff,
                                                      .bytes = args->length - at - 1u);
         // the byte lies inside the file, whose length is an unsigned int
-        at = (sync != NULL) ? (unsigned int)(sync - args->text) : args->length;
+        at = (sync != EMBED_NULL) ? (unsigned int)(sync - args->text) : args->length;
     }
     return args->length;
 }
@@ -241,7 +241,7 @@ static int mp3_walked(const Mp3Cfg *args, Mp3Walk *walk)
                                   ((args->text[8] & 127u) << 7u) | (args->text[9] & 127u);
         at = (size < (args->length - 10u)) ? (size + 10u) : 0u;
     }
-    at = mp3_frame_found(args, at, NULL, &walk->head);
+    at = mp3_frame_found(args, at, EMBED_NULL, &walk->head);
     if (at >= args->length)
     {
         return 0;
@@ -542,7 +542,7 @@ static void mp3_lines_read(Mp3State *state, Mp3Bits *bits, const Mp3Side *side, 
 {
     float *const lines = state->lines[channel];
     const unsigned char *const factors = state->factors[channel];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .val = 0, .bytes = MP3_LINES * sizeof(float));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .val = 0, .bytes = MP3_LINES * EMBED_SIZEOF(float));
     unsigned int at = 0u;
     unsigned int place = 0u;
     // the line after the band, and the place after the region
@@ -718,7 +718,7 @@ static void mp3_short_ordered(Mp3State *state, float *lines, const unsigned char
     }
     // the lines of the bands lie inside a granule
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lines, .src = state->order,
-               .bytes = (embed_word)(from - lines) * sizeof(float));
+               .bytes = (embed_word)(from - lines) * EMBED_SIZEOF(float));
 }
 
 // the eight butterflies between each two of the first `bands` bands
@@ -806,7 +806,7 @@ static void mp3_slot_sounded(Mp3State *state, unsigned int channel, unsigned int
 {
     float *const ring = state->ring[channel];
     float *const newest = ring + (place * 2u * MP3_BANDS);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = newest, .val = 0, .bytes = 2u * MP3_BANDS * sizeof(float));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = newest, .val = 0, .bytes = 2u * MP3_BANDS * EMBED_SIZEOF(float));
     for (unsigned int band = 0u; band < MP3_BANDS; band += 1u)
     {
         const float size = state->lines[channel][(band * MP3_SLOTS) + slot];
@@ -816,7 +816,7 @@ static void mp3_slot_sounded(Mp3State *state, unsigned int channel, unsigned int
             newest[value] += size * row[value];
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = MP3_BANDS * sizeof(float));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = MP3_BANDS * EMBED_SIZEOF(float));
     for (unsigned int part = 0u; part < 16u; part += 1u)
     {
         // each odd part gives its second half, and each even part its first one
@@ -878,7 +878,7 @@ static void mp3_granule_sounded(Mp3State *state, Mp3Out *out)
 // the tables of `state` worked out, and the rest at 0
 static void mp3_state_begun(Mp3State *state)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .val = 0, .bytes = sizeof(*state));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .val = 0, .bytes = EMBED_SIZEOF(*state));
     for (unsigned int value = 0u; value < MP3_POWERS; value += 1u)
     {
         state->powers[value] = (float)value * arith_cbrt_f32((float)value);
@@ -1030,7 +1030,7 @@ unsigned int mp3_read(const Mp3Cfg *args)
             }
             else
             {
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = state->lines, .val = 0, .bytes = sizeof(state->lines));
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = state->lines, .val = 0, .bytes = EMBED_SIZEOF(state->lines));
             }
             mp3_granule_sounded(state, &out);
         }

@@ -42,7 +42,7 @@ typedef struct
 } FontPlace;
 
 // The counts of the curves and the matrices of one glyph as they fill. Then the number of the next stroke in the order
-// of the program. `amount` holds the share of each stroke to draw, from 0 to 1, and NULL draws each stroke whole.
+// of the program. `amount` holds the share of each stroke to draw, from 0 to 1, and EMBED_NULL draws each stroke whole.
 // Where `length` is there, the walk draws nothing and puts the length of each stroke in it, in design units
 typedef struct
 {
@@ -199,15 +199,15 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
     {
         return;
     }
-    if (made->length != NULL)
+    if (made->length != EMBED_NULL)
     {
         made->length[number] = EMBED_CALL(font_length_of, FontBakeCtx, .stroke = args->stroke, .place = args->place);
         return;
     }
     const FontStroke *const stroke = args->stroke;
     const float share =
-        (stroke->kind == FONT_STROKE_DOT) ? 1.0f : ((made->amount != NULL) ? made->amount[number] : 1.0f);
-    if ((made->amount != NULL) && (made->amount[number] <= 0.0f))
+        (stroke->kind == FONT_STROKE_DOT) ? 1.0f : ((made->amount != EMBED_NULL) ? made->amount[number] : 1.0f);
+    if ((made->amount != EMBED_NULL) && (made->amount[number] <= 0.0f))
     {
         return;
     }
@@ -225,7 +225,7 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
         {
             const FontEdge *const edge = &args->program->edge[stroke->edge_first + at];
             FontInverseCurve *const outline = &s_curve[made->curves];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = outline, .val = 0, .bytes = sizeof(*outline));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = outline, .val = 0, .bytes = EMBED_SIZEOF(*outline));
             outline->degree = (edge->kind == FONT_STROKE_CUBIC) ? 3u : ((edge->kind == FONT_STROKE_QUAD) ? 2u : 1u);
             for (unsigned int control = 0u; control < 4u; control += 1u)
             {
@@ -242,7 +242,7 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
         return;
     }
     FontInverseCurve *const curve = &s_curve[made->curves];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = sizeof(*curve));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = EMBED_SIZEOF(*curve));
     curve->degree = (stroke->kind == FONT_STROKE_CUBIC) ? 3u : ((stroke->kind == FONT_STROKE_QUAD) ? 2u : 1u);
     for (unsigned int control = 0u; control < 4u; control += 1u)
     {
@@ -261,7 +261,7 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
     if ((share >= 1.0f) && (stroke->kind != FONT_STROKE_DOT) && (stroke->tip == FONT_TIP_HOOK))
     {
         FontInverseCurve *const hook = &s_curve[made->curves];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = hook, .val = 0, .bytes = sizeof(*hook));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = hook, .val = 0, .bytes = EMBED_SIZEOF(*hook));
         EMBED_CALL(font_hook_made, FontHookCtx, .stroke = stroke, .half = curve->half_to, .curve_out = hook);
         hook->matrix = made->matrices;
         made->curves += 1u;
@@ -360,16 +360,16 @@ EMBED_INLINE void font_order_put(const FontBakeCtx *args)
 {
     const FontProgram *const program = args->program;
     FontSheetGlyph *const record = args->record;
-    const FontOrder *found = NULL;
+    const FontOrder *found = EMBED_NULL;
     for (unsigned int at = 0u; at < program->orders; at += 1u)
     {
         const FontOrder *const order = &program->order[at];
         const int ours = order->glyph == args->glyph;
         found = (ours && (order->layer == args->layer) && (args->layer != FONT_BASE)) ? order : found;
-        found = (ours && (order->layer == FONT_BASE) && (found == NULL)) ? order : found;
+        found = (ours && (order->layer == FONT_BASE) && (found == EMBED_NULL)) ? order : found;
     }
     record->pieces = 0u;
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         EMBED_CALL(font_order_made, FontBakeCtx, .program = program, .glyph = args->glyph, .record = record);
         return;
@@ -386,10 +386,10 @@ EMBED_INLINE void font_facts_put(const FontBakeCtx *args)
 {
     FontSheetGlyph *const record = args->record;
     const FontCategory *const category = font_program_category(args->program, args->code);
-    record->width = (category != NULL) ? category->width : 1u;
-    record->step = (category != NULL) ? category->step : FONT_DIRECTION_NONE;
-    record->joins = (category != NULL) ? category->joins : 0u;
-    record->onto = (category != NULL) ? category->onto : FONT_DIRECTION_NONE;
+    record->width = (category != EMBED_NULL) ? category->width : 1u;
+    record->step = (category != EMBED_NULL) ? category->step : FONT_DIRECTION_NONE;
+    record->joins = (category != EMBED_NULL) ? category->joins : 0u;
+    record->onto = (category != EMBED_NULL) ? category->onto : FONT_DIRECTION_NONE;
 }
 
 // the form of the glyph of the base `base` in the layer `layer`, or `base` where the layer has none
@@ -410,8 +410,9 @@ EMBED_INLINE unsigned int font_form_of(const FontBakeCtx *args)
 EMBED_INLINE unsigned int font_layer_of(const FontBakeCfg *args)
 {
     const FontProgram *const program = args->program;
-    const embed_word length =
-        (args->tag != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->tag, .cap = FONT_PROGRAM_TAG) : 0u;
+    const embed_word length = (args->tag != EMBED_NULL)
+                                  ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->tag, .cap = FONT_PROGRAM_TAG)
+                                  : 0u;
     for (unsigned int layer = 0u; (length != 0u) && (length < FONT_PROGRAM_TAG) && (layer < program->layers);
          layer += 1u)
     {
@@ -432,8 +433,8 @@ unsigned long long font_bake_bytes(const FontBakeCfg *args)
         return 0ULL;
     }
     const FontProgram *const program = args->program;
-    return ((unsigned long long)program->coded * sizeof(FontSheetGlyph)) +
-           ((unsigned long long)program->kerns * sizeof(FontKern));
+    return ((unsigned long long)program->coded * EMBED_SIZEOF(FontSheetGlyph)) +
+           ((unsigned long long)program->kerns * EMBED_SIZEOF(FontKern));
 }
 
 unsigned long long font_bake_frame_bytes(const FontBakeCfg *args)
@@ -443,7 +444,7 @@ unsigned long long font_bake_frame_bytes(const FontBakeCfg *args)
         return 0ULL;
     }
     // the floats of a cell two columns wide
-    return (unsigned long long)args->pixels * 2ULL * FONT_PROGRAM_COLUMN(args->pixels) * sizeof(float);
+    return (unsigned long long)args->pixels * 2ULL * FONT_PROGRAM_COLUMN(args->pixels) * EMBED_SIZEOF(float);
 }
 
 // A design length in pixels, rounded to the nearest
@@ -454,7 +455,7 @@ EMBED_INLINE int font_pixels_of(const FontBakeCtx *args)
 }
 
 // The cell of the glyph `glyph`, `width` cells wide, drawn into `bytes_out` at a byte a pixel, `width` columns a row.
-// The share of each stroke comes from `amount`, and NULL draws each stroke whole. The draw's floats go in `cover`
+// The share of each stroke comes from `amount`, and EMBED_NULL draws each stroke whole. The draw's floats go in `cover`
 typedef struct
 {
     const FontProgram *program;
@@ -470,7 +471,7 @@ typedef struct
 } FontCoverCtx;
 EMBED_INLINE void font_cover_drawn(const FontCoverCtx *args)
 {
-    FontMade made = {0u, 0u, 0u, args->amount, NULL};
+    FontMade made = {0u, 0u, 0u, args->amount, EMBED_NULL};
     font_glyph_made(&(FontBakeCtx){.program = args->program,
                                    .glyph = args->glyph,
                                    .place = {0.0f, 0.0f, 1.0f, 1.0f},
@@ -511,15 +512,15 @@ EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
         const unsigned int code = program->by_code[at].code;
         const unsigned int drawn =
             EMBED_CALL(font_form_of, FontBakeCtx, .program = program, .layer = args->layer, .base = base);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_record, .val = 0, .bytes = sizeof(s_record));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_record, .val = 0, .bytes = EMBED_SIZEOF(s_record));
         s_record.code = code;
         EMBED_CALL(font_facts_put, FontBakeCtx, .program = program, .code = code, .record = &s_record);
         EMBED_CALL(font_order_put, FontBakeCtx, .program = program, .glyph = drawn, .layer = args->layer,
                    .record = &s_record);
         if (!g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = sheet->cell,
-                                                                     .offset = at * sizeof(FontSheetGlyph),
+                                                                     .offset = at * EMBED_SIZEOF(FontSheetGlyph),
                                                                      .src = &s_record,
-                                                                     .bytes = sizeof(FontSheetGlyph)}))
+                                                                     .bytes = EMBED_SIZEOF(FontSheetGlyph)}))
         {
             return FONT_NO_CELL;
         }
@@ -531,10 +532,11 @@ EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
         const FontKern pixels_kern = {
             kern->left, kern->right,
             EMBED_CALL(font_pixels_of, FontBakeCtx, .center_x = (float)kern->units, .pixels_a_unit = pixels_a_unit)};
-        if (!g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = sheet->cell,
-                                                                     .offset = sheet->kern_at + (at * sizeof(FontKern)),
-                                                                     .src = &pixels_kern,
-                                                                     .bytes = sizeof(FontKern)}))
+        if (!g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = sheet->cell,
+                                    .offset = sheet->kern_at + (at * EMBED_SIZEOF(FontKern)),
+                                    .src = &pixels_kern,
+                                    .bytes = EMBED_SIZEOF(FontKern)}))
         {
             return FONT_NO_CELL;
         }
@@ -545,7 +547,7 @@ EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
 unsigned int font_bake(const FontBakeCfg *args)
 {
     FontSheet *const sheet = args->sheet_out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0, .bytes = sizeof(*sheet));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0, .bytes = EMBED_SIZEOF(*sheet));
     const FontProgram *const program = args->program;
     if ((args->pixels < FONT_PROGRAM_PIXELS_MIN) || (args->pixels > FONT_PROGRAM_PIXELS_MAX))
     {
@@ -569,17 +571,17 @@ unsigned int font_bake(const FontBakeCfg *args)
                                                .pixels_a_unit = pixels_a_unit);
     sheet->glyphs = program->coded;
     sheet->kerns = program->kerns;
-    sheet->kern_at = (unsigned long long)program->coded * sizeof(FontSheetGlyph);
+    sheet->kern_at = (unsigned long long)program->coded * EMBED_SIZEOF(FontSheetGlyph);
     sheet->owner = args->owner;
-    sheet->cell = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, args->owner) : NULL;
-    unsigned int answer = ((sheet->cell == NULL) && (bytes != 0ULL)) ? FONT_NO_CELL : FONT_READ;
+    sheet->cell = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, args->owner) : EMBED_NULL;
+    unsigned int answer = ((sheet->cell == EMBED_NULL) && (bytes != 0ULL)) ? FONT_NO_CELL : FONT_READ;
     answer = (answer == FONT_READ)
                  ? EMBED_CALL(font_sheet_filled, FontSheetFillCtx, .bake = args, .sheet = sheet, .layer = layer)
                  : answer;
-    if ((answer != FONT_READ) && (sheet->cell != NULL))
+    if ((answer != FONT_READ) && (sheet->cell != EMBED_NULL))
     {
         (void)g_platform_guard->movable_buf_release(sheet->cell, args->owner);
-        sheet->cell = NULL;
+        sheet->cell = EMBED_NULL;
     }
     return answer;
 }
@@ -629,7 +631,7 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
 {
     const FontProgram *const program = args->program;
     FontSheetGlyph *const record = args->glyph_out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0, .bytes = sizeof(*record));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0, .bytes = EMBED_SIZEOF(*record));
     if ((args->pixels < FONT_PROGRAM_PIXELS_MIN) || (args->pixels > FONT_PROGRAM_PIXELS_MAX))
     {
         return FONT_PIXELS;
@@ -638,7 +640,7 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
     {
         return FONT_RANGE;
     }
-    if ((args->room == NULL) || (args->room_bytes < font_bake_frame_bytes(args)))
+    if ((args->room == EMBED_NULL) || (args->room_bytes < font_bake_frame_bytes(args)))
     {
         return FONT_NO_CELL;
     }
@@ -657,9 +659,9 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
     const float pen = (float)args->pen / 100.0f;
     static float s_length[FONT_PROGRAM_STROKES];
     static float s_amount[FONT_PROGRAM_STROKES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_length, .val = 0, .bytes = sizeof(s_length));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_amount, .val = 0, .bytes = sizeof(s_amount));
-    FontMade measured = {0u, 0u, 0u, NULL, s_length};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_length, .val = 0, .bytes = EMBED_SIZEOF(s_length));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_amount, .val = 0, .bytes = EMBED_SIZEOF(s_amount));
+    FontMade measured = {0u, 0u, 0u, EMBED_NULL, s_length};
     font_glyph_made(&(FontBakeCtx){.program = program,
                                    .glyph = drawn,
                                    .place = {0.0f, 0.0f, 1.0f, 1.0f},
@@ -684,9 +686,9 @@ int font_sheet_glyph(const FontSheetCfg *args)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         if (!g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = sheet->cell,
-                                                                    .offset = middle * sizeof(FontSheetGlyph),
+                                                                    .offset = middle * EMBED_SIZEOF(FontSheetGlyph),
                                                                     .dst = args->glyph,
-                                                                    .bytes = sizeof(FontSheetGlyph)}))
+                                                                    .bytes = EMBED_SIZEOF(FontSheetGlyph)}))
         {
             return 0;
         }
@@ -711,9 +713,9 @@ int font_sheet_kern(const FontSheetCfg *args)
         FontKern kern = {0u, 0u, 0};
         if (!g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = sheet->cell,
-                                    .offset = sheet->kern_at + (middle * sizeof(FontKern)),
+                                    .offset = sheet->kern_at + (middle * EMBED_SIZEOF(FontKern)),
                                     .dst = &kern,
-                                    .bytes = sizeof(FontKern)}))
+                                    .bytes = EMBED_SIZEOF(FontKern)}))
         {
             return 0;
         }
@@ -742,9 +744,9 @@ int font_sheet_move(const FontSheetCfg *args)
 void font_sheet_release(const FontSheetCfg *args)
 {
     FontSheet *const sheet = args->sheet_out;
-    if (sheet->cell != NULL)
+    if (sheet->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(sheet->cell, sheet->owner);
-        sheet->cell = NULL;
+        sheet->cell = EMBED_NULL;
     }
 }

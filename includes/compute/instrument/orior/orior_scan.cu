@@ -141,7 +141,7 @@ extern "C" embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embe
      * returned. */
     orior_steer_scan_counted(1);
 
-    if ((corpus == NULL) || (alive == NULL) || (alignments == 0u))
+    if ((corpus == EMBED_NULL) || (alive == EMBED_NULL) || (alignments == 0u))
     {
         return 0u;
     }
@@ -154,10 +154,10 @@ extern "C" embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embe
     // The call gives the cells back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
-    void *cell[3] = {NULL, NULL, NULL};
+    void *cell[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int ok = tessera_job_cells_in(&cells, host_corpus, (unsigned long long)corpus_bytes, &cell[0]) &&
              tessera_job_cells_in(&cells, host_alive, (unsigned long long)alignments, &cell[1]) &&
-             tessera_job_cells_room(&cells, sizeof(unsigned int), &cell[2]);
+             tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned int), &cell[2]);
     // Explicit casts read each cell as the bytes and the count that it holds
     const unsigned char *const device_corpus = (const unsigned char *)cell[0];
     const unsigned char *const device_alive = (const unsigned char *)cell[1];
@@ -171,7 +171,7 @@ extern "C" embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embe
         ok = (platform_device_waited()) && (platform_device_waited());
     }
     unsigned int host_count = 0u;
-    ok = ok && tessera_job_crossed_out(&host_count, device_located, sizeof(unsigned int));
+    ok = ok && tessera_job_crossed_out(&host_count, device_located, EMBED_SIZEOF(unsigned int));
     tessera_job_cells_given(&cells);
     const embed_word answer = (ok != 0) ? (embed_word)host_count : (embed_word)-1;
 
@@ -186,5 +186,5 @@ extern "C" const OriorSteerEngine *orior_steer_cuda_engine(void)
 {
     static const OriorSteerEngine engine = {"cuda", orior_steer_truthy_after_cuda};
 
-    return orior_steer_cuda_available() ? &engine : NULL;
+    return orior_steer_cuda_available() ? &engine : EMBED_NULL;
 }

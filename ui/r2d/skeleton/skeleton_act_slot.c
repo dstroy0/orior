@@ -40,7 +40,7 @@ void skeleton_act_drawn_laid(const SkeletonActCfg *args)
     }
     unsigned int order[REDDO2D_SLOTS];
     skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = args->state, .order = order});
-    const embed_word bytes = (embed_word)drawn->slots * sizeof(order[0]);
+    const embed_word bytes = (embed_word)drawn->slots * EMBED_SIZEOF(order[0]);
     // the answer of a compare is 0 for the same bytes
     if ((bytes == 0u) ||
         ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = order, .other = drawn->laid, .bytes = bytes) == 0))
@@ -57,7 +57,7 @@ void skeleton_act_drawn_laid(const SkeletonActCfg *args)
         return;
     }
     // another order can part a folder or make one whole, and that is another count of rows
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
 }
 
 void skeleton_act_slot_shown(const SkeletonActCfg *args)
@@ -120,7 +120,7 @@ void skeleton_act_visible_states(const SkeletonActCfg *args)
             const R2dSkeletonTimelineKey *const key =
                 skeleton_read_visible_key(&(SkeletonReadCfg){.state = args->state, .slot = place});
             const unsigned int keyed =
-                ((key != NULL) && (key->frame == skeleton_read_place(&(SkeletonReadCfg){.state = args->state})))
+                ((key != EMBED_NULL) && (key->frame == skeleton_read_place(&(SkeletonReadCfg){.state = args->state})))
                     ? R2D_SKELETON_EDITOR_KEY_KEYED
                     : R2D_SKELETON_EDITOR_KEY_NONE;
             held->key_state =

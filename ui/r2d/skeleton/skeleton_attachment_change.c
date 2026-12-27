@@ -83,7 +83,7 @@ void r2d_skeleton_attachment_change_slotted(const R2dSkeletonAttachmentChangeCfg
     // each attachment takes at most one of the names, and thus one past their count is free
     for (unsigned int number = 1u; fits && !vacant && (number <= (skeleton->count.attachments + 1u)); number += 1u)
     {
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&line, own->name);
         if (number > 1u)
         {
@@ -106,8 +106,8 @@ void r2d_skeleton_attachment_change_slot_made(const R2dSkeletonAttachmentChangeC
     R2dSkeletonRun *const run = args->run;
     const unsigned int source = attachment_found(args);
     const embed_word room = ATTACHMENT_PARENT_ADDS;
-    run->cell = (source != REDDO2D_NONE) ? g_platform_guard->temporary_buf_alloc(room, run->owner) : NULL;
-    if (run->cell == NULL)
+    run->cell = (source != REDDO2D_NONE) ? g_platform_guard->temporary_buf_alloc(room, run->owner) : EMBED_NULL;
+    if (run->cell == EMBED_NULL)
     {
         return;
     }
@@ -117,11 +117,12 @@ void r2d_skeleton_attachment_change_slot_made(const R2dSkeletonAttachmentChangeC
     VerbaLinea out = mmgr_line_over(run->cell, room);
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    const int made = EMBED_CALL(
-        reddo2d_edit_bone.slot_made, Reddo2dEditCfg, .skeleton_read = skeleton, .text = run->text,
-        // a text under REDDO2D_FILE_BYTES fits an unsigned int
-        .length = (unsigned int)run->length, .bone = args->bone, .value_word = (slash != NULL) ? (slash + 1) : name,
-        .out = &out, .places_out = places, .lines_out = &line);
+    const int made =
+        EMBED_CALL(reddo2d_edit_bone.slot_made, Reddo2dEditCfg, .skeleton_read = skeleton, .text = run->text,
+                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                   .length = (unsigned int)run->length, .bone = args->bone,
+                   .value_word = (slash != EMBED_NULL) ? (slash + 1) : name, .out = &out, .places_out = places,
+                   .lines_out = &line);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
                .line = made ? line : 0u);
 }

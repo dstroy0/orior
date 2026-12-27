@@ -21,7 +21,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 static const unsigned int s_sizes[] = {3u, 7u, 15u, 31u, 63u};
-#define SIZE_COUNT (sizeof(s_sizes) / sizeof(s_sizes[0]))
+#define SIZE_COUNT (EMBED_SIZEOF(s_sizes) / EMBED_SIZEOF(s_sizes[0]))
 
 static unsigned long long s_checks = 0ULL;
 static unsigned long long s_failed = 0ULL;
@@ -192,7 +192,7 @@ static void check_refusals(void)
 {
     unsigned long long row_cost[128];
     long long scaled[128];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = row_cost, .bytes = sizeof(row_cost), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = row_cost, .bytes = EMBED_SIZEOF(row_cost), .val = 0);
     for (unsigned int links = 0u; links < 128u; links += 1u)
     {
         const int covered = ((links == 3u) || (links == 7u) || (links == 15u) || (links == 31u) || (links == 63u));

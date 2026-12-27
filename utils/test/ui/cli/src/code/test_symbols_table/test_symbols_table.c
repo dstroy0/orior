@@ -106,11 +106,11 @@ void test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_re
     TEST_ASSERT_TRUE_MESSAGE(area_declared, "area is declared in src/area.c");
     g_platform_guard->buf_release(scratch, mmgr_owner_of_buf(platform_pool_series(), scratch));
     // a file written anew moves its stamp, which the tree reports where nothing else reports its changes
-    s_stamp_line = (VerbaLinea){s_stamps, sizeof(s_stamps), 0ULL};
+    s_stamp_line = (VerbaLinea){s_stamps, EMBED_SIZEOF(s_stamps), 0ULL};
     cli_unity_file(s_tree, "src/use.c",
                    "#include \"shape.h\"\nint use(void)\n{\n    return area(1) + area(2) + SIDES;\n}\n");
     EMBED_CALL(symbols_context.tree_stamp, SymbolsContextCfg, .root = s_tree, .emit = stamp_recorded,
-               .context = NULL);
+               .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_stamp_line);
     CLI_TEST_ASSERT_CONTAINS("src/use.c", s_stamps);
 }

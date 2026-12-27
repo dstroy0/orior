@@ -30,7 +30,7 @@ void symbols_find_line_write(const SymbolsFindCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_code_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }

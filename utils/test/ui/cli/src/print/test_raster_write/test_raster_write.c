@@ -75,7 +75,7 @@ static unsigned long long small_page_compressed(void)
         s_page[(3u * 300u + across) * 3u] = (unsigned char)(across % 7u);
     }
     s_page[5u * 900u + 10u] = 0u;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_print_layout.compress, CliPrintLayoutCfg, .page = &page, .out = &out);
     return out.at;
 }

@@ -60,7 +60,7 @@ static const ExportRow s_rows[] = {
      .place = EXPORT_AT(animation_type),
      .moves = 1u,
      .spread = 1u,
-     .words = {"All", NULL, "Single", "Current"}},
+     .words = {"All", EMBED_NULL, "Single", "Current"}},
     {.label = "Animation",
      .line = "Animations",
      .form = R2D_SKELETON_EXPORT_TEXT,
@@ -77,7 +77,7 @@ static const ExportRow s_rows[] = {
      .formats = EXPORT_IMAGES,
      .place = EXPORT_AT(skin_type),
      .spread = 1u,
-     .words = {"All", NULL, "Single", "Current"}},
+     .words = {"All", EMBED_NULL, "Single", "Current"}},
     {.label = "Skin",
      .line = "Skins",
      .form = R2D_SKELETON_EXPORT_TEXT,
@@ -257,7 +257,7 @@ static const ExportRow s_rows[] = {
      .formats = EXPORT_BIT(REDDO2D_FORMAT_PSD),
      .place = EXPORT_AT(encoding),
      .group = 1u,
-     .words = {"RAW", NULL, NULL, "RLE", "ZLIB"}},
+     .words = {"RAW", EMBED_NULL, EMBED_NULL, "RLE", "ZLIB"}},
     {.label = "Encoding",
      .form = R2D_SKELETON_EXPORT_CHOICE,
      .formats = EXPORT_VIDEO,
@@ -509,7 +509,7 @@ static const ExportRow s_rows[] = {
      .words = {"Single atlas", "Atlas per skeleton", "Atlas per skin"}},
     {.label = "Open after export", .formats = EXPORT_DATA | EXPORT_IMAGES, .place = EXPORT_AT(opens), .foot = 1u},
 };
-#define EXPORT_TABLE_ROWS ((unsigned int)(sizeof(s_rows) / sizeof(s_rows[0])))
+#define EXPORT_TABLE_ROWS ((unsigned int)(EMBED_SIZEOF(s_rows) / EMBED_SIZEOF(s_rows[0])))
 _Static_assert(EXPORT_TABLE_ROWS <= R2D_SKELETON_EXPORT_SHOWN,
                "skeleton_export_rows.c: the rows pass R2D_SKELETON_EXPORT_SHOWN");
 

@@ -40,7 +40,7 @@ typedef struct
     const CliVersionsSection *section;
     CliVersionsRead *versions;
 } VersionCatalogAliasesCtx;
-// the string a table's field keyed `key` contains, NULL where it contains none
+// the string a table's field keyed `key` contains, EMBED_NULL where it contains none
 EMBED_INLINE const CliVersionsField *aliases_text_get(const VersionCatalogAliasesCtx *args)
 {
     const char *key = args->key;
@@ -48,7 +48,7 @@ EMBED_INLINE const CliVersionsField *aliases_text_get(const VersionCatalogAliase
                                        .versions = args->versions, .first = args->table->first, .key = key);
     if ((at == CLI_VERSIONS_NONE) || (args->versions->parsed.field[at].shape != CLI_VERSIONS_TEXT))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &args->versions->parsed.field[at];
 }
@@ -91,12 +91,12 @@ void cli_versions_describe(const CliVersionCatalogFieldOutCtx *args)
                                                     .versions = args->versions, .table = args->field, .key = "name");
     const CliVersionsField *const id = EMBED_CALL(aliases_text_get, VersionCatalogAliasesCtx,
                                                   .versions = args->versions, .table = args->field, .key = "id");
-    if (module != NULL)
+    if (module != EMBED_NULL)
     {
         EMBED_CALL(aliases_append, VersionCatalogAliasesCtx, .versions = args->versions, .out = args->out,
                    .field = module);
     }
-    else if ((group != NULL) && (name != NULL))
+    else if ((group != EMBED_NULL) && (name != EMBED_NULL))
     {
         EMBED_CALL(aliases_append, VersionCatalogAliasesCtx, .versions = args->versions, .out = args->out,
                    .field = group);
@@ -104,7 +104,7 @@ void cli_versions_describe(const CliVersionCatalogFieldOutCtx *args)
         EMBED_CALL(aliases_append, VersionCatalogAliasesCtx, .versions = args->versions, .out = args->out,
                    .field = name);
     }
-    else if (id != NULL)
+    else if (id != EMBED_NULL)
     {
         EMBED_CALL(aliases_append, VersionCatalogAliasesCtx, .versions = args->versions, .out = args->out, .field = id);
     }
@@ -113,13 +113,13 @@ void cli_versions_describe(const CliVersionCatalogFieldOutCtx *args)
     const CliVersionsField *const reference =
         EMBED_CALL(aliases_text_get, VersionCatalogAliasesCtx, .versions = args->versions, .table = args->field,
                    .key = "version.ref");
-    if (version != NULL)
+    if (version != EMBED_NULL)
     {
         mmgr_line_ch(args->out, ':');
         EMBED_CALL(aliases_append, VersionCatalogAliasesCtx, .versions = args->versions, .out = args->out,
                    .field = version);
     }
-    else if (reference != NULL)
+    else if (reference != EMBED_NULL)
     {
         mmgr_line_put(args->out, ", version ");
         EMBED_CALL(aliases_append, VersionCatalogAliasesCtx, .versions = args->versions, .out = args->out,
@@ -189,14 +189,15 @@ EMBED_INLINE int aliases_alloc(const VersionCatalogAliasesCtx *args)
         args->versions->parsed.used + (16ULL * count) + (2ULL * args->versions->parsed.items);
     // the capacity is under CLI_VERSIONS_ALIASES_TEXT. Thus it fits an unsigned int
     aliases->capacity = (unsigned int)((capacity < CLI_VERSIONS_ALIASES_TEXT) ? capacity : CLI_VERSIONS_ALIASES_TEXT);
-    aliases->alias = g_platform_guard->temporary_buf_alloc((count + 1ULL) * sizeof(CliVersionsAlias), g_versions_owner);
+    aliases->alias =
+        g_platform_guard->temporary_buf_alloc((count + 1ULL) * EMBED_SIZEOF(CliVersionsAlias), g_versions_owner);
     aliases->text = g_platform_guard->temporary_buf_alloc(aliases->capacity + 1ULL, g_versions_owner);
-    if ((aliases->alias == NULL) || (aliases->text == NULL))
+    if ((aliases->alias == EMBED_NULL) || (aliases->text == EMBED_NULL))
     {
         g_platform_guard->buf_release(aliases->text, g_versions_owner);
         g_platform_guard->buf_release(aliases->alias, g_versions_owner);
-        aliases->alias = NULL;
-        aliases->text = NULL;
+        aliases->alias = EMBED_NULL;
+        aliases->text = EMBED_NULL;
         aliases->count = 0u;
         aliases->used = 0u;
         aliases->capacity = 0u;
@@ -209,8 +210,8 @@ EMBED_INLINE int aliases_alloc(const VersionCatalogAliasesCtx *args)
 static int cli_versions_aliases_read(const CliVersionCatalogTextSizeAliasesCtx *args)
 {
     const char *text = args->text;
-    args->aliases->alias = NULL;
-    args->aliases->text = NULL;
+    args->aliases->alias = EMBED_NULL;
+    args->aliases->text = EMBED_NULL;
     args->aliases->count = 0u;
     args->aliases->used = 0u;
     args->aliases->capacity = 0u;
@@ -258,13 +259,13 @@ static int cli_versions_aliases_read(const CliVersionCatalogTextSizeAliasesCtx *
 
 int cli_versions_aliases(const CliVersionCatalogTextSizeAliasesCtx *args)
 {
-    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_versions_owner);
-    if (versions == NULL)
+    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*versions), g_versions_owner);
+    if (versions == EMBED_NULL)
     {
         return 0;
     }
     // the catalog of this call starts zero
-    memor.set(&(MemoriaCfg){.dst = versions, .val = 0, .bytes = sizeof(*versions)});
+    memor.set(&(MemoriaCfg){.dst = versions, .val = 0, .bytes = EMBED_SIZEOF(*versions)});
     CliVersionCatalogTextSizeAliasesCtx named = *args;
     named.versions = versions;
     const int done = cli_versions_aliases_read(&named);

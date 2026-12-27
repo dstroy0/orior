@@ -417,8 +417,9 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     (void)editor_stepped(key, "skel/girl.skeleton");
     // the draw takes the icons, and the check draws over a clear raster
     EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
-    memor.set(&(MemoriaCfg){
-        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster->pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
     const unsigned int head = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head");
     const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
@@ -615,12 +616,12 @@ static void lists_checked(Work *work, const WindowFrame *frame)
                   list_holds(pins, 1u, "helm") && (list_outlined() == crown),
               "a drag of a pinned skin changes the order, and the viewport follows");
     const int made = list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_BUTTON, 1u);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check((made == (int)WORK_EDITED) && (shown_read().lists.count[skins] == 4u) && list_holds(pins, 0u, "crown") &&
                   list_holds(pins, 1u, "helm"),
               "New makes a skin, and the pins stay on their skins");
     text_undone(key);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_UNPIN, 1u);
     (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_UNPIN, 1u);
     cli_check((shown_read().lists.count[pins] == 0u) && (shown_read().lists.pinned == 0u) && (list_outlined() == 0u),

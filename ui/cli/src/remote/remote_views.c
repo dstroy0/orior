@@ -115,7 +115,7 @@ static int views_sent(CliRemoteLink *link, unsigned int kind, const char *path, 
     const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     unsigned char *const message =
         g_platform_guard->temporary_buf_alloc(1ULL + path_bytes + size + 1ULL, g_remote_owner);
-    if ((message == NULL) || (link == NULL))
+    if ((message == EMBED_NULL) || (link == EMBED_NULL))
     {
         g_platform_guard->buf_release(message, g_remote_owner);
         return 0;
@@ -125,7 +125,7 @@ static int views_sent(CliRemoteLink *link, unsigned int kind, const char *path, 
     memor.cpy(&(MemoriaCfg){.dst = message + 1, .src = path, .bytes = path_bytes});
     memor.cpy(&(MemoriaCfg){.dst = message + 1ULL + path_bytes, .src = field, .bytes = size});
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int sent =
         EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = link, .channel = CLI_REMOTE_VIEWS, .bytes = message,
                    .size = 1ULL + path_bytes + size, .err_msg = &err_msg) == CLI_REMOTE_QUEUED;
@@ -140,7 +140,7 @@ static int views_given(unsigned int kind, const char *path, const void *field, u
     const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     unsigned char *const message =
         g_platform_guard->temporary_buf_alloc(1ULL + path_bytes + size + 1ULL, g_remote_owner);
-    if (message == NULL)
+    if (message == EMBED_NULL)
     {
         return 0;
     }
@@ -149,24 +149,24 @@ static int views_given(unsigned int kind, const char *path, const void *field, u
     memor.cpy(&(MemoriaCfg){.dst = message + 1, .src = path, .bytes = path_bytes});
     memor.cpy(&(MemoriaCfg){.dst = message + 1ULL + path_bytes, .src = field, .bytes = size});
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int given =
         cli_remote_mode_sent(CLI_REMOTE_VIEWS, message, 1ULL + path_bytes + size, &err_msg) == CLI_REMOTE_QUEUED;
     g_platform_guard->buf_release(message, g_remote_owner);
     return given;
 }
 
-// the path of the file whose view is under `key`, NULL where the key is no file's
+// the path of the file whose view is under `key`, EMBED_NULL where the key is no file's
 static const char *views_path_of(const char *key)
 {
-    const embed_word head = sizeof(VIEW_KEY_HEAD) - 1u;
+    const embed_word head = EMBED_SIZEOF(VIEW_KEY_HEAD) - 1u;
     return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = key, .cap = PATH_MAX_LEN + head, .other = VIEW_KEY_HEAD,
                       .other_cap = head)
                ? key + head
-               : NULL;
+               : EMBED_NULL;
 }
 
-// The wait below `below` of the file `path` that holds it, asked, come or refused, or NULL where none is. 1 into
+// The wait below `below` of the file `path` that holds it, asked, come or refused, or EMBED_NULL where none is. 1 into
 // `naming_out` where a wait below `below` is in `VIEW_NAMING`. The caller is in a pass
 static RemoteViewWait *views_wait_of(const char *path, unsigned int below, int *naming_out)
 {
@@ -183,7 +183,7 @@ static RemoteViewWait *views_wait_of(const char *path, unsigned int below, int *
             return wait;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the pass of this thread through the turnstiles of the waits begun, at the address of a local of its caller
@@ -195,15 +195,15 @@ static unsigned int views_entered(const void *address)
 }
 
 // The wait of the file `path` that holds it taken from `from` to `to` with one compare-and-swap. The swap runs inside
-// the pass of its find. The wait, or NULL where none holds the path in `from`
+// the pass of its find. The wait, or EMBED_NULL where none holds the path in `from`
 static RemoteViewWait *views_wait_moved(const char *path, embed_u32 from, embed_u32 to)
 {
     int naming = 0;
     const unsigned int place = views_entered(&naming);
     RemoteViewWait *const found = views_wait_of(path, CLI_REMOTE_VIEWS_MAX, &naming);
-    const int moved = (found != NULL) && EMBED_ATOMIC_CAS_32(&found->state, &from, to);
+    const int moved = (found != EMBED_NULL) && EMBED_ATOMIC_CAS_32(&found->state, &from, to);
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
-    return moved ? found : NULL;
+    return moved ? found : EMBED_NULL;
 }
 
 // The caller's own wait `wait` of the file `path` taken from `from` to `to` with one compare-and-swap. The swap runs
@@ -223,11 +223,11 @@ static void views_wait_freed(RemoteViewWait *wait)
 {
     EMBED_ATOMIC_STORE(&wait->state, VIEW_FREEING);
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_views.turnstiles);
-    if (wait->cell != NULL)
+    if (wait->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(wait->cell, g_remote_owner);
     }
-    wait->cell = NULL;
+    wait->cell = EMBED_NULL;
     wait->size = 0ULL;
     EMBED_ATOMIC_STORE(&wait->state, VIEW_NONE);
 }
@@ -253,31 +253,31 @@ static int views_asked(const char *path, VerbaLinea *err_msg)
         at += 1u;
     }
     RemoteViewWait *const wait = &s_views.waits[at];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->path, .src = path, .cap = sizeof(wait->path)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->path, .src = path, .cap = EMBED_SIZEOF(wait->path)});
     EMBED_ATOMIC_STORE(&wait->state, VIEW_ASKED);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_views.named_wake);
     // A lower wait of the path keeps it, and this one goes back. The call reads a lower wait in `VIEW_NAMING` once it
     // has its name, and sleeps on the wake of the names until then
     int naming = 1;
-    const RemoteViewWait *lower = NULL;
+    const RemoteViewWait *lower = EMBED_NULL;
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_views.named_wake);
         const unsigned int place = views_entered(&naming);
         lower = views_wait_of(path, at, &naming);
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
-        if ((lower != NULL) || !naming)
+        if ((lower != EMBED_NULL) || !naming)
         {
             break;
         }
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_views.named_wake, .seen = seen);
     }
-    if ((lower != NULL) && views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
+    if ((lower != EMBED_NULL) && views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
     {
         views_wait_freed(wait);
         return CLI_REMOTE_VIEW_WAITS;
     }
-    if ((lower == NULL) && !views_given(VIEWS_OPEN, path, NULL, 0ULL) &&
+    if ((lower == EMBED_NULL) && !views_given(VIEWS_OPEN, path, EMBED_NULL, 0ULL) &&
         views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
     {
         views_wait_freed(wait);
@@ -294,32 +294,32 @@ int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context
     const unsigned int place = views_entered(&naming);
     const RemoteViewWait *const holder = views_wait_of(path, CLI_REMOTE_VIEWS_MAX, &naming);
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
-    if ((holder == NULL) && !naming)
+    if ((holder == EMBED_NULL) && !naming)
     {
         return views_asked(path, err_msg);
     }
     RemoteViewWait *const refused = views_wait_moved(path, VIEW_REFUSED, VIEW_TAKING);
-    if (refused != NULL)
+    if (refused != EMBED_NULL)
     {
         mmgr_line_put(err_msg, refused->why);
         views_wait_freed(refused);
         return CLI_REMOTE_VIEW_REFUSED;
     }
     RemoteViewWait *const wait = views_wait_moved(path, VIEW_CAME, VIEW_TAKING);
-    if (wait == NULL)
+    if (wait == EMBED_NULL)
     {
         return CLI_REMOTE_VIEW_WAITS;
     }
     // the call reads the text into a copy of its own, on its own thread, and passes the copy on
     const unsigned long long size = wait->size;
     char *const copy = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_remote_owner);
-    if (copy != NULL)
+    if (copy != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = wait->cell, .offset = 0ULL, .dst = copy, .bytes = size});
     }
     views_wait_freed(wait);
-    if (copy == NULL)
+    if (copy == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("remote-views.not-enough-memory-text"));
         return CLI_REMOTE_VIEW_REFUSED;
@@ -332,22 +332,22 @@ int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context
 void cli_remote_view_input(const char *key, const ViewInput *input)
 {
     const char *const path = views_path_of(key);
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         return;
     }
-    const char *const name = (input->name != NULL) ? input->name : "";
+    const char *const name = (input->name != EMBED_NULL) ? input->name : "";
     const unsigned long long name_bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN}) + 1ULL;
-    const unsigned long long text_bytes = (input->text != NULL) ? input->length : 0ULL;
+    const unsigned long long text_bytes = (input->text != EMBED_NULL) ? input->length : 0ULL;
     const unsigned long long size = (VIEWS_NUMBERS * 8ULL) + name_bytes + text_bytes;
     unsigned char *const field = g_platform_guard->temporary_buf_alloc(size, g_remote_owner);
-    if (field == NULL)
+    if (field == EMBED_NULL)
     {
         return;
     }
     // The numbers in the order of the input, a signed number as its two's complement
     const unsigned long long numbers[VIEWS_NUMBERS] = {input->type,
-                                                       input->name != NULL,
+                                                       input->name != EMBED_NULL,
                                                        input->pointer,
                                                        input->row,
                                                        input->column,
@@ -378,7 +378,7 @@ void cli_remote_view_input(const char *key, const ViewInput *input)
 int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
 {
     const char *const path = views_path_of(key);
-    const int sent = (path != NULL) && views_given(VIEWS_SAVE, path, NULL, 0ULL);
+    const int sent = (path != EMBED_NULL) && views_given(VIEWS_SAVE, path, EMBED_NULL, 0ULL);
     if (!sent)
     {
         mmgr_line_put(err_msg, command_line_message("remote-views.link-remote-host-cannot-2"));
@@ -425,7 +425,7 @@ static void views_refusal_written(const char *path, const unsigned char *field, 
         }
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_views.refusal_wake, .seen = seen);
     }
-    VerbaLinea why = {s_views.refusal, sizeof(s_views.refusal), 0ULL};
+    VerbaLinea why = {s_views.refusal, EMBED_SIZEOF(s_views.refusal), 0ULL};
     mmgr_line_put(&why, path);
     mmgr_line_put(&why, ": ");
     mmgr_line_put_n(&why, (const char *)field, field_size);
@@ -453,17 +453,17 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
         // The far server's report goes to this window's problems as a report of its own servers would. Its cell is
         // the servers' own, and the problems give it back as the servers' report
         const CarcerMovableEntry *const report =
-            (field_size != 0ULL) ? g_platform_guard->movable_buf_alloc(field_size, g_servers_owner) : NULL;
-        if (report != NULL)
+            (field_size != 0ULL) ? g_platform_guard->movable_buf_alloc(field_size, g_servers_owner) : EMBED_NULL;
+        if (report != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = field, .bytes = field_size});
         }
         const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = command_line_root()});
         int taken = 0;
-        EMBED_CALL(sink.diagnostics, ServerDiagnosticsCfg, .context = sink.context, .path = path, .item = NULL,
+        EMBED_CALL(sink.diagnostics, ServerDiagnosticsCfg, .context = sink.context, .path = path, .item = EMBED_NULL,
                    .count = 0u, .report = report, .taken = &taken);
-        if ((report != NULL) && !taken)
+        if ((report != EMBED_NULL) && !taken)
         {
             servers_report_release(&(ServersReportCfg){.report = report});
         }
@@ -472,26 +472,27 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
     // the asked wait of the path found and taken into `VIEW_FILLING` with one compare-and-swap, in one pass
     RemoteViewWait *const wait = ((bytes[0] == VIEWS_TEXT) || (bytes[0] == VIEWS_REFUSED))
                                      ? views_wait_moved(path, VIEW_ASKED, VIEW_FILLING)
-                                     : NULL;
-    if ((bytes[0] == VIEWS_TEXT) && (wait != NULL))
+                                     : EMBED_NULL;
+    if ((bytes[0] == VIEWS_TEXT) && (wait != EMBED_NULL))
     {
         wait->cell = g_platform_guard->movable_buf_alloc(field_size + 1ULL, g_remote_owner);
         wait->size = field_size;
-        if (wait->cell != NULL)
+        if (wait->cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = wait->cell, .offset = 0ULL, .src = field, .bytes = field_size});
         }
         else
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = wait->why, .src = command_line_message("remote-views.no-memory"), .cap = sizeof(wait->why)});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->why,
+                                                 .src = command_line_message("remote-views.no-memory"),
+                                                 .cap = EMBED_SIZEOF(wait->why)});
         }
-        EMBED_ATOMIC_STORE(&wait->state, (wait->cell != NULL) ? VIEW_CAME : VIEW_REFUSED);
+        EMBED_ATOMIC_STORE(&wait->state, (wait->cell != EMBED_NULL) ? VIEW_CAME : VIEW_REFUSED);
     }
-    else if (wait != NULL)
+    else if (wait != EMBED_NULL)
     {
-        VerbaLinea why = {wait->why, sizeof(wait->why), 0ULL};
+        VerbaLinea why = {wait->why, EMBED_SIZEOF(wait->why), 0ULL};
         mmgr_line_put_n(&why, (const char *)field, field_size);
         (void)mmgr_line_finish(&why);
         EMBED_ATOMIC_STORE(&wait->state, VIEW_REFUSED);
@@ -528,7 +529,7 @@ static unsigned long long views_report_size(const CarcerMovableEntry *report)
 {
     ServerReportHead head = {0u, 0ULL};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     unsigned long long end = SERVER_REPORT_ITEM_AT(head.count);
     const unsigned long long path_length =
         g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = report, .offset = head.path_at});
@@ -540,7 +541,7 @@ static unsigned long long views_report_size(const CarcerMovableEntry *report)
     {
         ServerStoredDiagnostic item;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .dst = &item, .bytes = EMBED_SIZEOF(item)});
         const unsigned long long message_end = item.message_at + item.message_length + 1ULL;
         end = (message_end > end) ? message_end : end;
     }
@@ -553,15 +554,16 @@ void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsi
     // The report in a movable cell of its own after its head, pushed under the next ticket from the server's thread.
     // The server waits while the place of its ticket holds the ticket of one lap before
     const RemoteViewFarHead head = {link, channel, size};
-    const CarcerMovableEntry *const message = g_platform_guard->movable_buf_alloc(sizeof(head) + size, g_remote_owner);
-    if (message == NULL)
+    const CarcerMovableEntry *const message =
+        g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(head) + size, g_remote_owner);
+    if (message == EMBED_NULL)
     {
         return;
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = message, .offset = sizeof(head), .src = bytes, .bytes = size});
+        &(CarcerMovableCfg){.cell = message, .offset = EMBED_SIZEOF(head), .src = bytes, .bytes = size});
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_far_ticket, 1u);
     for (;;)
     {
@@ -595,7 +597,7 @@ static void views_far_moved(void)
         }
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-        void *popped = NULL;
+        void *popped = EMBED_NULL;
         embed_u64 found = 0u;
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_far_turnstiles, address, &s_far_ring,
                          stamp, &popped, &found);
@@ -605,12 +607,12 @@ static void views_far_moved(void)
         EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_far_wake);
         // Explicit cast reads the job of the place as the token of the cell that the server pushed
         const CarcerMovableEntry *const message = (const CarcerMovableEntry *)popped;
-        RemoteViewFarHead head = {NULL, 0ULL, 0ULL};
+        RemoteViewFarHead head = {EMBED_NULL, 0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
-        // A server pushes a cell only where it took one (cli_remote_far_queued), and the test of NULL never passes. The
-        // coverage report drops it
-        if ((message == NULL) || (s_far.count == VIEWS_QUEUED_MAX)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
+        // A server pushes a cell only where it took one (cli_remote_far_queued), and the test of EMBED_NULL never
+        // passes. The coverage report drops it
+        if ((message == EMBED_NULL) || (s_far.count == VIEWS_QUEUED_MAX)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         {
             (void)g_platform_guard->movable_buf_release(message, g_remote_owner);
             continue;
@@ -625,11 +627,11 @@ static void views_far_moved(void)
 // far end's step, and the report goes back to the server as the call returns
 static void views_far_reported(const ServerDiagnosticsCfg *args)
 {
-    const unsigned long long report_size = (args->report != NULL) ? views_report_size(args->report) : 0ULL;
+    const unsigned long long report_size = (args->report != EMBED_NULL) ? views_report_size(args->report) : 0ULL;
     const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     const unsigned long long size = 1ULL + path_bytes + report_size;
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_remote_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -660,7 +662,7 @@ static void views_serve_text(const EachTextLengthCfg *args)
 {
     const RemoteViewServe *const serve = args->context;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     if (!serve->opening)
     {
         (void)EMBED_CALL(servers_root.change, ServersRootCfg, .path = serve->full, .text = args->text,
@@ -668,10 +670,10 @@ static void views_serve_text(const EachTextLengthCfg *args)
         return;
     }
     ServersSink sink;
-    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = sizeof(sink)});
+    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = EMBED_SIZEOF(sink)});
     sink.diagnostics = views_far_reported;
     sink.context = serve->link;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = sink.tree, .src = serve->root, .cap = sizeof(sink.tree)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = sink.tree, .src = serve->root, .cap = EMBED_SIZEOF(sink.tree)});
     int served = 0;
     (void)EMBED_CALL(servers_root.open, ServersRootCfg, .root = serve->root, .path = serve->full,
                      .language = serve->language, .text = args->text, .size = args->length, .sink = &sink,
@@ -704,12 +706,14 @@ void cli_remote_views_far_step(void)
         const RemoteViewQueued *const queued = &s_far.queued[sent];
         unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(queued->size, g_remote_owner);
         unsigned int answer = CLI_REMOTE_REFUSED;
-        if ((bytes != NULL) && (queued->link != NULL))
+        if ((bytes != EMBED_NULL) && (queued->link != EMBED_NULL))
         {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = queued->message, .offset = sizeof(RemoteViewFarHead), .dst = bytes, .bytes = queued->size});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = queued->message,
+                                                                         .offset = EMBED_SIZEOF(RemoteViewFarHead),
+                                                                         .dst = bytes,
+                                                                         .bytes = queued->size});
             char why[128];
-            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
             answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = queued->link, .channel = queued->channel,
                                 .bytes = bytes, .size = queued->size, .err_msg = &err_msg);
         }
@@ -735,7 +739,7 @@ void cli_remote_views_far_ended(const CliRemoteLink *link)
     views_far_moved();
     for (unsigned int at = 0u; at < s_far.count; at += 1u)
     {
-        s_far.queued[at].link = (s_far.queued[at].link == link) ? NULL : s_far.queued[at].link;
+        s_far.queued[at].link = (s_far.queued[at].link == link) ? EMBED_NULL : s_far.queued[at].link;
     }
 }
 
@@ -767,8 +771,8 @@ static void views_input_applied(const char *key, const unsigned char *field, uns
     }
     // each number goes back to the width of its own field, as the near end sent it
     const ViewInput input = {.type = (unsigned int)numbers[0],
-                             .name = (numbers[1] != 0ULL) ? name : NULL,
-                             .text = (text_bytes != 0ULL) ? (name + name_bytes) : NULL,
+                             .name = (numbers[1] != 0ULL) ? name : EMBED_NULL,
+                             .text = (text_bytes != 0ULL) ? (name + name_bytes) : EMBED_NULL,
                              .length = text_bytes,
                              .pointer = (unsigned int)numbers[2],
                              .row = numbers[3],
@@ -784,14 +788,14 @@ static void views_input_applied(const char *key, const unsigned char *field, uns
                              .to = {numbers[14], numbers[15]},
                              .alt = (int)(long long)numbers[17]};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &input, .err_msg = &err_msg);
 }
 
 void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const unsigned char *bytes,
                                 unsigned long long size)
 {
-    if ((size < 2ULL) || (root == NULL))
+    if ((size < 2ULL) || (root == EMBED_NULL))
     {
         return;
     }
@@ -802,13 +806,13 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
     {
         return;
     }
-    char key[PATH_MAX_LEN + sizeof(VIEW_KEY_HEAD)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(VIEW_KEY_HEAD)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, VIEW_KEY_HEAD);
     mmgr_line_put(&keyed, path);
     char full[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if ((mmgr_line_finish(&keyed) == 0ULL) || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root,
                                                           .relative = path, .joined = full, .err_msg = &err_msg))
     {
@@ -822,12 +826,12 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
         unsigned long long text_size = 0ULL;
         const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                      .size_pointer = &text_size, .owner = g_remote_owner);
-        if (text == NULL)
+        if (text == EMBED_NULL)
         {
             mmgr_line_put(&err_msg, command_line_message("remote-views.far-file-could-not"));
         }
-        if ((text == NULL) ||
-            (view_file_open(root, path, CLI_REMOTE_VIEW_ROWS, CLI_REMOTE_VIEW_COLUMNS, NULL, &err_msg) < 0))
+        if ((text == EMBED_NULL) ||
+            (view_file_open(root, path, CLI_REMOTE_VIEW_ROWS, CLI_REMOTE_VIEW_COLUMNS, EMBED_NULL, &err_msg) < 0))
         {
             g_platform_guard->buf_release((void *)(embed_word)text, g_remote_owner);
             views_refused(link, path, &err_msg);
@@ -850,7 +854,7 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
     {
         if (EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = key, .full = full, .err_msg = &err_msg))
         {
-            (void)views_sent(link, VIEWS_SAVED, path, NULL, 0ULL);
+            (void)views_sent(link, VIEWS_SAVED, path, EMBED_NULL, 0ULL);
         }
         else
         {

@@ -48,7 +48,7 @@ static const CliSymbolsTreeAtNs s_test_at = {.branch_read = branch_read_given, .
 
 static char *copy_alloc_given(void)
 {
-    return s_copy_refused ? NULL : g_platform_guard->temporary_buf_alloc(4096u, g_code_owner);
+    return s_copy_refused ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(4096u, g_code_owner);
 }
 
 static const CliDeclaration *declarations_given(const CliSymbolsTreeBranchScratchCfg *args)
@@ -67,8 +67,8 @@ static int leaves_given(const CliSymbolsPathCtx *args)
         return 0;
     }
     args->read->text = args->text;
-    args->read->leaf = g_platform_guard->temporary_buf_alloc(sizeof(s_leaves), g_leaves_owner);
-    memor.cpy(&(MemoriaCfg){.dst = args->read->leaf, .src = s_leaves, .bytes = sizeof(s_leaves)});
+    args->read->leaf = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(s_leaves), g_leaves_owner);
+    memor.cpy(&(MemoriaCfg){.dst = args->read->leaf, .src = s_leaves, .bytes = EMBED_SIZEOF(s_leaves)});
     args->read->count = s_leaf_count;
     return 1;
 }
@@ -119,7 +119,7 @@ static unsigned int s_offers;
 
 static void offered(const DeclaredCfg *args)
 {
-    VerbaLinea line = {s_offered, sizeof(s_offered), CLI_UNITY_LENGTH(s_offered)};
+    VerbaLinea line = {s_offered, EMBED_SIZEOF(s_offered), CLI_UNITY_LENGTH(s_offered)};
     mmgr_line_put_n(&line, args->name, args->length);
     mmgr_line_ch(&line, ':');
     mmgr_line_put(&line, args->type);
@@ -138,16 +138,16 @@ static void leaf_put(unsigned long long from, unsigned long long to, unsigned lo
 void setUp(void)
 {
     cli_unity_begun();
-    if (s_cell == NULL)
+    if (s_cell == EMBED_NULL)
     {
-        s_cell = g_platform_guard->movable_buf_alloc(sizeof(s_texts), g_code_owner);
+        s_cell = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(s_texts), g_code_owner);
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_cell, .src = s_texts, .bytes = sizeof(s_texts)});
+            &(CarcerMovableCfg){.cell = s_cell, .src = s_texts, .bytes = EMBED_SIZEOF(s_texts)});
     }
     s_file = 7u;
     s_branch = (CliTreeBranch){0};
     s_branch.cell = s_cell;
-    s_branch.bytes = sizeof(s_texts);
+    s_branch.bytes = EMBED_SIZEOF(s_texts);
     s_branch.used = 1;
     s_branch.count = 5u;
     // alpha, a function; alp, a macro; al, a type; beta, a variable; and alpha again
@@ -191,14 +191,14 @@ static void line_leaves(void)
 static int completed(unsigned int line, unsigned int col)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return symbols_complete(&(SymbolsPathTextSizeCfg){.path = "a.c",
-                                                             .text = s_text,
-                                                             .size = sizeof(s_text) - 1u,
-                                                             .each_declared = offered,
-                                                             .line = line,
-                                                             .col = col,
-                                                             .err_msg = &err_msg});
+                                                      .text = s_text,
+                                                      .size = EMBED_SIZEOF(s_text) - 1u,
+                                                      .each_declared = offered,
+                                                      .line = line,
+                                                      .col = col,
+                                                      .err_msg = &err_msg});
 }
 
 void test_the_names_that_begin_with_the_word_typed_come_from_the_branch_then_the_line_each_once(void)
@@ -252,14 +252,14 @@ void test_no_cell_for_the_names_passed_on_offers_none_and_says_why(void)
     line_leaves();
     s_text_refused = 1;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_FALSE(symbols_complete(&(SymbolsPathTextSizeCfg){.path = "a.c",
-                                                                        .text = s_text,
-                                                                        .size = sizeof(s_text) - 1u,
-                                                                        .each_declared = offered,
-                                                                        .line = 1u,
-                                                                        .col = 5u,
-                                                                        .err_msg = &err_msg}));
+                                                                 .text = s_text,
+                                                                 .size = EMBED_SIZEOF(s_text) - 1u,
+                                                                 .each_declared = offered,
+                                                                 .line = 1u,
+                                                                 .col = 5u,
+                                                                 .err_msg = &err_msg}));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING(command_line_message("symbols-complete.not-enough-memory-completions"), why);
     TEST_ASSERT_EQUAL_UINT(0u, s_offers);

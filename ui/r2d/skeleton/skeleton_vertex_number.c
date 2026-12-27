@@ -30,7 +30,7 @@ int r2d_skeleton_vertex_number_read(const R2dSkeletonVertexNumberCfg *args)
     static const unsigned long long s_none[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
     const Reddo2dSkeleton *const skeleton = args->pose_read->skeleton;
     const Reddo2dEditVertices *const vertices = args->vertices_read;
-    const unsigned long long *const held = (args->picks_read != NULL) ? args->picks_read : s_none;
+    const unsigned long long *const held = (args->picks_read != EMBED_NULL) ? args->picks_read : s_none;
     unsigned long long picked = 0ULL;
     for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
     {
@@ -118,7 +118,7 @@ void r2d_skeleton_vertex_number_pasted(const R2dSkeletonVertexNumberCfg *args)
     const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[vertices->slot].bone];
     float *const places = args->place_out;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = vertices->world,
-               .bytes = 2u * REDDO2D_EDIT_VERTICES * sizeof(float));
+               .bytes = 2u * REDDO2D_EDIT_VERTICES * EMBED_SIZEOF(float));
     for (unsigned int at = 0u; at < paste->count; at += 1u)
     {
         const unsigned int vertex = paste->vertex[at];

@@ -54,7 +54,7 @@ static inline int line_text_order(const char *left, const char *right, embed_wor
 
 int run_channel_key_gated(const char *refused)
 {
-    return line_text_order(refused, RUN_GATE_KEY_RULE, (embed_word)(sizeof(RUN_GATE_KEY_RULE) - 1u)) == 0;
+    return line_text_order(refused, RUN_GATE_KEY_RULE, (embed_word)(EMBED_SIZEOF(RUN_GATE_KEY_RULE) - 1u)) == 0;
 }
 
 // `message`, passed to the trace of the run. Where there is no run, the call reports it to none
@@ -68,15 +68,15 @@ void run_channel_trace_line(const char *message)
 // `message` written as the refusal of `question`, cut at the room the refusal has
 void run_channel_refused(RunQuestion *question, const char *message)
 {
-    VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
-    mmgr_line_put_max(&refused, message, sizeof(question->refused) - 1u);
+    VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
+    mmgr_line_put_max(&refused, message, EMBED_SIZEOF(question->refused) - 1u);
     mmgr_line_finish(&refused);
 }
 
 // how the carrier ended and its code, `the carrier <ending>, code <hex>`, written as the refusal of `question`
 void run_channel_ending_refused(RunQuestion *question, const InterfaceAnswer *answer)
 {
-    VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+    VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
     mmgr_line_put(&refused, "the carrier ");
     mmgr_line_put(&refused, interface_ending_name(answer->ending));
     mmgr_line_put(&refused, ", code ");
@@ -103,8 +103,8 @@ void run_channel_conference_called(const RunQuestion *question, const char *how,
     char identity[96];
     char name[160];
     run_channel_identity(question, &numbered);
-    kqr_identity_text(&numbered, identity, sizeof(identity));
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    kqr_identity_text(&numbered, identity, EMBED_SIZEOF(identity));
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, QRY_CONFERENCE_CALL);
     mmgr_line_ch(&name_line, '_');
     mmgr_line_put(&name_line, identity);
@@ -112,7 +112,7 @@ void run_channel_conference_called(const RunQuestion *question, const char *how,
     // a blob's name takes no space: each space of the identity an underscore
     for (const char *space =
              EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-         space != NULL;
+         space != EMBED_NULL;
          space = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = space, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' '))
     {
         name[space - name] = '_';
@@ -121,7 +121,7 @@ void run_channel_conference_called(const RunQuestion *question, const char *how,
     // the account and what the carrier reported after it, a record at max half a ring, what the carrier reported cut
     // to it
     static char s_conference[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea whole = {s_conference, sizeof(s_conference), 0ULL};
+    VerbaLinea whole = {s_conference, EMBED_SIZEOF(s_conference), 0ULL};
     mmgr_line_put(&whole, "teacher: the question of ");
     mmgr_line_decimal(&whole, question->code_size, 0u);
     mmgr_line_put(&whole, " bytes of code, ");
@@ -166,11 +166,11 @@ static int run_channel_probe_late(const RunQuestion *question)
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((embed_word)question->place * 16u),
-               .bytes = sizeof(low));
+               .bytes = EMBED_SIZEOF(low));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = question->code + ((embed_word)question->place * 16u) + 8u,
-               .bytes = sizeof(high));
+               .bytes = EMBED_SIZEOF(high));
     const char *const operation = cubin_safe_mnemonic(low, high);
-    return (operation != NULL) && (sass_operation_schedule_named(operation) == SASS_SCHEDULE_LATE);
+    return (operation != EMBED_NULL) && (sass_operation_schedule_named(operation) == SASS_SCHEDULE_LATE);
 }
 
 // the identity of a question as R stores it: the hash of its code, its registers, and its shape and launches. Then its
@@ -191,7 +191,7 @@ void run_channel_identity(const RunQuestion *question, KqrIdentity *identity)
     }
     unsigned long long cases = 0xcbf29ce484222325ULL;
     const unsigned char *const words = (const unsigned char *)question->word;
-    const embed_word bytes = (embed_word)question->cases * sizeof(question->word[0]);
+    const embed_word bytes = (embed_word)question->cases * EMBED_SIZEOF(question->word[0]);
     for (embed_word at = 0u; at < bytes; at += 1u)
     {
         cases = (cases ^ words[at]) * 0x100000001b3ULL;

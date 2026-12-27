@@ -38,14 +38,14 @@ void tearDown(void)
 {
     g_platform_guard->buf_release(s_work->json.node, mmgr_owner_of_buf(platform_pool_series(), s_work->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->manifest.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_work->manifest.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->manifest),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->output, g_plugins_owner);
     g_platform_guard->buf_release(s_work, g_plugins_owner);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 void test_a_theorems_untrusted_axioms_are_reported_at_its_declaration(void)
@@ -60,12 +60,12 @@ void test_a_theorems_untrusted_axioms_are_reported_at_its_declaration(void)
     s_work->finding_count = 0u;
     s_work->finding_used = 0ULL;
     EMBED_CALL(cli_validate_size_internal.messages_get, CliValidateSizeCtx, .work = s_work, .output = s_answers,
-               .size = sizeof(s_answers) - 1u, .messages = &s_work->last);
+               .size = EMBED_SIZEOF(s_answers) - 1u, .messages = &s_work->last);
     // the answers' cell, one for each message, as the report takes it
     CliAxioms axioms[1];
     const unsigned int answers = cli_validate_mathematics(&(CliValidateAnswersCtx){.work = s_work, .axioms = axioms});
     TEST_ASSERT_EQUAL_UINT(1u, answers);
-    VerbaLinea untrusted = {s_untrusted, sizeof(s_untrusted), 0ULL};
+    VerbaLinea untrusted = {s_untrusted, EMBED_SIZEOF(s_untrusted), 0ULL};
     EMBED_CALL(cli_validate_answers_internal.axioms_report, CliValidateAnswersCtx, .work = s_work, .answers = answers,
                .untrusted = &untrusted, .axioms = axioms);
     TEST_ASSERT_EQUAL_UINT(1u, s_work->finding_count);

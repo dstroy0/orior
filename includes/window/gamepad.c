@@ -60,7 +60,7 @@ static int gamepad_order(const char *word, const char *text, unsigned int length
     return (bytes != 0) ? bytes : ((word_length < length) ? -1 : ((word_length > length) ? 1 : 0));
 }
 
-// the field whose name is the `length` bytes at `text`, by a binary search, NULL where none has it
+// the field whose name is the `length` bytes at `text`, by a binary search, EMBED_NULL where none has it
 static const GamepadField *gamepad_field_found(const char *text, unsigned int length)
 {
     unsigned int low = 0u;
@@ -76,13 +76,13 @@ static const GamepadField *gamepad_field_found(const char *text, unsigned int le
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 unsigned int gamepad_button_found(const GamepadCfg *args)
 {
     const GamepadField *const field = gamepad_field_found(args->text, args->length);
-    return ((field == NULL) || (field->axis != 0u)) ? GAMEPAD_BUTTONS : field->place;
+    return ((field == EMBED_NULL) || (field->axis != 0u)) ? GAMEPAD_BUTTONS : field->place;
 }
 
 // The 16 bits of the GUID at the digit `at`, low byte first, as SDL writes them
@@ -91,7 +91,7 @@ static unsigned int gamepad_guid_word(const char *guid, unsigned int at)
     char digits[5] = {guid[at], guid[at + 1u], guid[at + 2u], guid[at + 3u], '\0'};
     // four hex digits are 16 bits, inside an unsigned int
     const unsigned int written =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = 16u);
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = EMBED_NULL, .base = 16u);
     return ((written & 0xffu) << 8u) | (written >> 8u);
 }
 
@@ -150,7 +150,7 @@ static unsigned int gamepad_field_put(const GamepadCfg *args, const char *text, 
                                       GamepadMapping *mapping)
 {
     const char *const colon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = ':');
-    if (colon == NULL)
+    if (colon == EMBED_NULL)
     {
         return (length == 0u) ? GAMEPAD_READ : GAMEPAD_UNKNOWN;
     }
@@ -168,7 +168,7 @@ static unsigned int gamepad_field_put(const GamepadCfg *args, const char *text, 
     // a `+` or a `-` before the name of an axis names the half of the axis that the control drives
     const unsigned int half = (name_length > 1u) && ((text[0] == '+') || (text[0] == '-'));
     const GamepadField *const field = gamepad_field_found(text + half, name_length - half);
-    if (field == NULL)
+    if (field == EMBED_NULL)
     {
         return GAMEPAD_READ;
     }
@@ -191,7 +191,7 @@ unsigned int gamepad_mapping_read(const GamepadCfg *args)
 {
     const char *const text = args->text;
     GamepadMapping *const mapping = args->mapping_out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mapping, .val = 0, .bytes = sizeof(*mapping));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mapping, .val = 0, .bytes = EMBED_SIZEOF(*mapping));
     if ((args->length < GAMEPAD_GUID_DIGITS) ||
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = GAMEPAD_GUID_DIGITS, .other = s_hex) !=
          GAMEPAD_GUID_DIGITS))
@@ -210,7 +210,7 @@ unsigned int gamepad_mapping_read(const GamepadCfg *args)
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = args->length - at, .byte = ',');
         // the comma lies inside the line
-        const unsigned int stop = (comma != NULL) ? (unsigned int)(comma - text) : args->length;
+        const unsigned int stop = (comma != EMBED_NULL) ? (unsigned int)(comma - text) : args->length;
         const unsigned int front = (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at,
                                                             .cap = stop - at, .other = s_blanks);
         const unsigned int back =
@@ -238,7 +238,7 @@ static unsigned int gamepad_line(const GamepadCfg *args, unsigned int at, unsign
     const char *const end =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = args->length - at, .byte = '\n');
     // the line end lies inside the file
-    const unsigned int stop = (end != NULL) ? (unsigned int)(end - text) : args->length;
+    const unsigned int stop = (end != EMBED_NULL) ? (unsigned int)(end - text) : args->length;
     const unsigned int front =
         (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = stop - at, .other = s_blanks);
     const unsigned int back =
@@ -318,22 +318,22 @@ unsigned int gamepad_mappings_read(const GamepadCfg *args)
     }
     if (count >= 2u)
     {
-        void *const spare =
-            g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(GamepadMapping), args->owner);
-        if (spare == NULL)
+        void *const spare = g_platform_guard->temporary_buf_alloc(
+            (unsigned long long)count * EMBED_SIZEOF(GamepadMapping), args->owner);
+        if (spare == EMBED_NULL)
         {
             return GAMEPAD_NO_CELL;
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = mappings, .bytes = sizeof(GamepadMapping), .scratch = spare,
-                         .count = count, .order = gamepad_mapping_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = mappings, .bytes = EMBED_SIZEOF(GamepadMapping),
+                         .scratch = spare, .count = count, .order = gamepad_mapping_order);
         g_platform_guard->buf_release(spare, args->owner);
     }
     // the last line of each device stays, each in the place after the one before it
     unsigned int kept = 0u;
     for (unsigned int each = 0u; each < count; each += 1u)
     {
-        const GamepadMapping *const next = (each + 1u < count) ? &mappings[each + 1u] : NULL;
-        const unsigned int later = (next != NULL) && (next->vendor == mappings[each].vendor) &&
+        const GamepadMapping *const next = (each + 1u < count) ? &mappings[each + 1u] : EMBED_NULL;
+        const unsigned int later = (next != EMBED_NULL) && (next->vendor == mappings[each].vendor) &&
                                    (next->product == mappings[each].product) &&
                                    (next->version == mappings[each].version);
         if (later == 0u)
@@ -376,7 +376,7 @@ const GamepadMapping *gamepad_mapping_found(const GamepadCfg *args)
     return ((at < args->count) && (mappings[at].vendor == key.vendor) && (mappings[at].product == key.product) &&
             (mappings[at].version == 0u))
                ? &mappings[at]
-               : NULL;
+               : EMBED_NULL;
 }
 
 // The value of the raw control from 0 to GAMEPAD_FULL. A button or a bit of a hat is full on or off. A whole

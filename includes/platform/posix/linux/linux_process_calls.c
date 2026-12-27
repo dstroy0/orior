@@ -63,7 +63,7 @@ kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
         answer = linux_call4(LINUX_CALL_WAIT4, (long)process, (long)status, (long)options, 0L);
     }
     // the kernel writes the status where a child ended, and not where none did
-    linux_written((answer > 0L) ? answer : -1L, status, sizeof(*status));
+    linux_written((answer > 0L) ? answer : -1L, status, EMBED_SIZEOF(*status));
     // Explicit cast narrows the number of the child that ended, or 0, or -1
     return (kernel_pid)linux_answered(answer);
 }
@@ -72,7 +72,7 @@ int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)
 {
     // the use of the resources of the child, the fifth word, is none
     const long answer = linux_call5(LINUX_CALL_WAITID, (long)which, (long)id, (long)child, (long)options, 0L);
-    linux_written(answer, child, sizeof(*child));
+    linux_written(answer, child, EMBED_SIZEOF(*child));
     // Explicit cast narrows an answer of -1 or 0
     return (int)linux_answered(answer);
 }
@@ -118,8 +118,8 @@ unsigned int kernel_processors(void)
 {
     // the processors of the mask of the process, a bit for each, which 1024 bits hold on any machine of the tree
     embed_u64 affinity[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = affinity, .bytes = sizeof(affinity), .val = 0);
-    const long bytes = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)sizeof(affinity), (long)affinity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = affinity, .bytes = EMBED_SIZEOF(affinity), .val = 0);
+    const long bytes = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)EMBED_SIZEOF(affinity), (long)affinity);
     unsigned int count = 0u;
     // each word of the mask that the kernel wrote, its set bits counted
     for (long word = 0L; (word * 8L) < bytes; word += 1L)
@@ -139,7 +139,7 @@ int kernel_gethostname(char *name, embed_word capacity)
 {
     LinuxNames names;
     const long answer = linux_call1(LINUX_CALL_UNAME, (long)&names);
-    linux_written(answer, &names, sizeof(names));
+    linux_written(answer, &names, EMBED_SIZEOF(names));
     if (linux_answered(answer) < 0L)
     {
         return -1;
@@ -191,7 +191,7 @@ void linux_signal_returned(void);
 KernelHandler kernel_signal(int number, KernelHandler handler)
 {
     LinuxAction asked;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = sizeof(asked), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = EMBED_SIZEOF(asked), .val = 0);
     asked.handler = handler;
 #if defined(__x86_64__)
     asked.flags = LINUX_SA_RESTART | LINUX_SA_RESTORER;
@@ -201,7 +201,7 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
     asked.flags = LINUX_SA_RESTART;
 #endif
     LinuxAction before;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &before, .bytes = sizeof(before), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &before, .bytes = EMBED_SIZEOF(before), .val = 0);
     // the mask of the signals is 8 bytes to the kernel
     const long answer = linux_call4(LINUX_CALL_RT_SIGACTION, (long)number, (long)&asked, (long)&before, 8L);
     return (linux_answered(answer) < 0L) ? KERNEL_SIG_DFL : before.handler;
@@ -335,8 +335,8 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     const embed_word page = kernel_page_bytes();
     const embed_word stack = (stack_bytes + page - 1u) & ~(page - 1u);
     const embed_word storage = linux_storage_bytes();
-    const embed_word bytes = stack + storage + sizeof(KernelThread) + 64u;
-    void *const area = kernel_mmap(NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+    const embed_word bytes = stack + storage + EMBED_SIZEOF(KernelThread) + 64u;
+    void *const area = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                                    KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
     if (area == KERNEL_MAP_FAILED)
     {
@@ -344,7 +344,8 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     }
     // Explicit casts step through the pages as bytes, and place the record past the storage at its alignment
     unsigned char *const base = (unsigned char *)area;
-    KernelThread *const record = (KernelThread *)(((uintptr_t)(base + stack + storage) + 63u) & ~(uintptr_t)63u);
+    KernelThread *const record =
+        (KernelThread *)(((embed_address)(base + stack + storage) + 63u) & ~(embed_address)63u);
     record->run = run;
     record->context = context;
     record->area = area;
@@ -355,7 +356,7 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     // the top of the stack holds the record, which the new thread takes first
     void **const top = (void **)(base + stack - 16u);
     top[0] = record;
-    top[1] = NULL;
+    top[1] = EMBED_NULL;
     const long answer = linux_thread_cloned(record, top, pointer);
     if (linux_answered(answer) < 0L)
     {
@@ -399,7 +400,7 @@ int kernel_affinity_set(embed_u64 affinity)
     // the mask in one word of 64 bits, the size of the set that the kernel reads
     const embed_u64 set = affinity;
     // Explicit cast narrows an answer of -1 or 0
-    return (int)linux_answered(linux_call3(LINUX_CALL_SCHED_SETAFFINITY, 0L, (long)sizeof(set), (long)&set));
+    return (int)linux_answered(linux_call3(LINUX_CALL_SCHED_SETAFFINITY, 0L, (long)EMBED_SIZEOF(set), (long)&set));
 }
 
 int kernel_affinity_read(embed_u64 *affinity)
@@ -407,7 +408,7 @@ int kernel_affinity_read(embed_u64 *affinity)
     // The kernel writes the set at the length that it keeps, and a set of 1024 bits holds any set of the kernel. The
     // first word holds the first 64 processors
     embed_u64 set[16] = {0u};
-    const long answer = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)sizeof(set), (long)set);
+    const long answer = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)EMBED_SIZEOF(set), (long)set);
     *affinity = set[0];
     return (answer < 0L) ? (int)linux_answered(answer) : 0;
 }

@@ -31,7 +31,7 @@ void cli_compile_found_alloc(const CliCompileDbFoundTopCtx *args)
     CliFoundFolders *found = args->found;
     char (*const paths)[PATH_MAX_LEN] =
         g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_COMPILE_FOUND * PATH_MAX_LEN, g_compile_owner);
-    *found = (CliFoundFolders){paths, 0u, (paths != NULL) ? CLI_COMPILE_FOUND : 0u};
+    *found = (CliFoundFolders){paths, 0u, (paths != EMBED_NULL) ? CLI_COMPILE_FOUND : 0u};
 }
 
 // A folder still to look in below a build, and its depth
@@ -74,10 +74,10 @@ typedef struct
 // the folders below `top` walked, each passed to `each` with its depth: whether to look below it
 EMBED_INLINE void cli_walked_below(const CompileDbCtx *args)
 {
-    CliBelow below = {NULL, 0u, CLI_COMPILE_PENDING, NULL, 0u};
+    CliBelow below = {EMBED_NULL, 0u, CLI_COMPILE_PENDING, EMBED_NULL, 0u};
     below.pending = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_COMPILE_PENDING * sizeof(CliBelowFolder), g_compile_owner);
-    if (below.pending == NULL)
+        (unsigned long long)CLI_COMPILE_PENDING * EMBED_SIZEOF(CliBelowFolder), g_compile_owner);
+    if (below.pending == EMBED_NULL)
     {
         return;
     }
@@ -90,7 +90,7 @@ EMBED_INLINE void cli_walked_below(const CompileDbCtx *args)
     {
         below.count -= 1u;
         char folder[PATH_MAX_LEN];
-        memor.cpy(&(MemoriaCfg){.dst = folder, .src = below.pending[below.count].path, .bytes = sizeof(folder)});
+        memor.cpy(&(MemoriaCfg){.dst = folder, .src = below.pending[below.count].path, .bytes = EMBED_SIZEOF(folder)});
         const unsigned int depth = below.pending[below.count].depth;
         if (!EMBED_CALL(args->each, EachFolderDepthCfg, .context = args->context, .folder = folder, .depth = depth) ||
             (depth >= CLI_COMPILE_DEPTH))
@@ -151,7 +151,7 @@ void cli_compile_folders_by_name(const CliCompileDbFoundCtx *args)
 {
     unsigned int count = args->count;
     args->found->count = 0u;
-    CliNamedSearch search = {args->tail, count, NULL, args->found};
+    CliNamedSearch search = {args->tail, count, EMBED_NULL, args->found};
     EMBED_CALL(cli_walked_below, CompileDbCtx, .top = args->top, .each = cli_tail_each, .context = &search);
 }
 
@@ -170,7 +170,7 @@ static int cli_name_each(const EachFolderDepthCfg *args)
 void cli_compile_files_by_name(const CliCompileDbFoundTopCtx *args)
 {
     args->found->count = 0u;
-    CliNamedSearch search = {NULL, 0u, args->name, args->found};
+    CliNamedSearch search = {EMBED_NULL, 0u, args->name, args->found};
     EMBED_CALL(cli_walked_below, CompileDbCtx, .top = args->top, .each = cli_name_each, .context = &search);
 }
 
@@ -241,7 +241,7 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
         }
         else
         {
-            if (size < (sizeof(word_text) - 1ULL))
+            if (size < (EMBED_SIZEOF(word_text) - 1ULL))
             {
                 word_text[size] = character;
                 size += 1ULL;
@@ -290,20 +290,20 @@ unsigned int cli_compile_json_read(const CliCompileDbPathCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_compile_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return JSON_NONE;
     }
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = (const char *)bytes, .size = size) + 1u;
-    CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)tokens_max * sizeof(CfgJsonToken), g_compile_owner);
+    CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_compile_owner);
     unsigned int root = JSON_NONE;
-    if ((tokens != NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = args->json,
-                                       .nodes = tokens_max, .text_u64 = size))
+    if ((tokens != EMBED_NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = args->json,
+                                             .nodes = tokens_max, .text_u64 = size))
     {
         char why[NAME_MAX_LEN];
-        VerbaLinea unread = {why, sizeof(why), 0ULL};
+        VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
         root = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json,
                           .text = (const char *)bytes, .size = size, .tokens = tokens, .tokens_max = tokens_max,
                           .err_msg = &unread);

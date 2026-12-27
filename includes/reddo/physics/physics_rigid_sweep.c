@@ -33,7 +33,7 @@ static RigidWays s_ways;
 
 void rigid_ways_begun(const PhysicsRigid *rigid)
 {
-    const embed_word bytes = rigid->count * sizeof(embed_i32);
+    const embed_word bytes = rigid->count * EMBED_SIZEOF(embed_i32);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_ways.x, .src = rigid->x, .bytes = bytes);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_ways.y, .src = rigid->y, .bytes = bytes);
 }

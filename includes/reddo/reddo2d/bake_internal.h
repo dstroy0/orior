@@ -76,9 +76,9 @@ typedef struct
 } BakeMeasure;
 
 // The region of an attachment. It holds its kind, and the place of its group in the art or of its part among the parts.
-// It holds the document that draws it and the run of its shapes, NULL for an attachment that does not draw. Then comes
-// the transform from the units of the run to the units of the bone, as the keys of the attachment place it. The reach
-// of a region is half the width and half the height of its image, and 0 for inline shapes.
+// It holds the document that draws it and the run of its shapes, EMBED_NULL for an attachment that does not draw. Then
+// comes the transform from the units of the run to the units of the bone, as the keys of the attachment place it. The
+// reach of a region is half the width and half the height of its image, and 0 for inline shapes.
 //
 // A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Then comes the
 // place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent. Last come
@@ -193,8 +193,8 @@ typedef struct
 //
 // Then come the lanes of the bake, which draw its frames at the same time (bake_lane.c). `whole` is the bake that a
 // lane is a copy of, and the bake itself for the first lane. `room` is the room of the paint of a lane or of a pose
-// bake (svg.h), NULL where the paint takes its own cells. `reach` is the left, the top, the right and the bottom of
-// what the blends of the frame wrote, and a right of 0 is nothing.
+// bake (svg.h), EMBED_NULL where the paint takes its own cells. `reach` is the left, the top, the right and the bottom
+// of what the blends of the frame wrote, and a right of 0 is nothing.
 //
 // Then come the companions. `companions` has a bit for each kind that the pass at hand draws. `companion` is the clear
 // raster that the image of a companion draws into. Each frame of a companion starts at the flat normal or at white, and
@@ -264,8 +264,8 @@ typedef struct
 // the move
 VectorTransform bake_placed(float x, float y, float rotation, float scale_x, float scale_y);
 // The box of the covered pixels of `raster` into `box`: left, top, width and height. No pixel outside the box `within`
-// has cover, and NULL is the whole raster. The rows go through memor.run and memor.run_last. 1, or 0 where no pixel
-// has a covered byte
+// has cover, and EMBED_NULL is the whole raster. The rows go through memor.run and memor.run_last. 1, or 0 where no
+// pixel has a covered byte
 unsigned int bake_covered(const Raster *raster, const unsigned int *within, unsigned int *box);
 // the box `box` of `raster` made clear again, one row at a time
 void bake_cleared(const Raster *raster, const unsigned int *box);

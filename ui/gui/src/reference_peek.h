@@ -46,8 +46,8 @@ typedef struct GuiReferencePeekCfg GuiReferencePeekCfg;
 #define GUI_REFERENCE_PEEK_PREVIEW_THIRDS 2
 // The peek opened on the line `line` of the view `key`, with the results of `from`. The table's result on that line of
 // the view's file `path` is the chosen one, else its first result. One place is the file `path` at `position`. The
-// title of callers is `name`, NULL for a title of the chosen file. The preview reads the files of the tree `root`.
-// Returns 1, or 0 where the table holds no result.
+// title of callers is `name`, EMBED_NULL for a title of the chosen file. The preview reads the files of the tree
+// `root`. Returns 1, or 0 where the table holds no result.
 //
 // Then the peek closed, and whether it is open
 int gui_reference_peek_open(const GuiReferencePeekCfg *args);

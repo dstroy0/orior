@@ -21,10 +21,10 @@
 static void window_question_shown(void)
 {
     const CliViewQuestion *const question = cli_view_commands_question_taken();
-    if (question != NULL)
+    if (question != EMBED_NULL)
     {
-        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_WORDS, .text = NULL, .label = question->label,
-                   .hint = question->hint);
+        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_WORDS, .text = EMBED_NULL,
+                   .label = question->label, .hint = question->hint);
         gui_redraw.owe();
     }
 }
@@ -90,10 +90,10 @@ static void window_wish_done(const GuiWindowCtx *args, const CliViewWish *asked)
 static void window_opens_done(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    for (const CliViewOpen *open = cli_view_opens_taken(); open != NULL; open = cli_view_opens_taken())
+    for (const CliViewOpen *open = cli_view_opens_taken(); open != EMBED_NULL; open = cli_view_opens_taken())
     {
         EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open->path,
-                   .place = open->placed ? &open->place : NULL);
+                   .place = open->placed ? &open->place : EMBED_NULL);
         char opened[PATH_MAX_LEN];
         const int displayed = editor_view_displayed();
         // a far file opens as its text comes, and the view on display is among the views where it is not negative
@@ -172,7 +172,7 @@ void window_tab_wish_done(const GuiWindowCtx *args)
     }
     if (((wish & CLI_TAB_WISH_MENU) != 0u) || bookmarks || processes)
     {
-        menus_own_open(&(MenusCfg){.rows = NULL,
+        menus_own_open(&(MenusCfg){.rows = EMBED_NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
                                    .x = window->frame.editor.x,
@@ -201,7 +201,7 @@ static void window_compare_done(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &window->frame);
         }
-        window_file_reread(NULL, path);
+        window_file_reread(EMBED_NULL, path);
     }
 }
 
@@ -240,7 +240,7 @@ static void window_history_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_HISTORY_WISH_MENU) != 0u)
     {
-        menus_own_open(&(MenusCfg){.rows = NULL,
+        menus_own_open(&(MenusCfg){.rows = EMBED_NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
                                    .x = window->frame.editor.x,
@@ -256,12 +256,12 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     const WindowWindow *const window = args->window_read;
     const unsigned int wish = cli_symbol_commands_wish_taken();
     const CliSymbolPeek *const peek = cli_symbol_commands_peek_taken();
-    if (peek != NULL)
+    if (peek != EMBED_NULL)
     {
         (void)EMBED_CALL(gui_reference_peek.open, GuiReferencePeekCfg,
                          .from = peek->one ? GUI_REFERENCE_PEEK_ONE : GUI_REFERENCE_PEEK_TABLE, .key = peek->key,
                          .line = peek->line, .path = peek->path, .position = peek->place,
-                         .name = (peek->name[0] != '\0') ? peek->name : NULL, .root = command_line_root());
+                         .name = (peek->name[0] != '\0') ? peek->name : EMBED_NULL, .root = command_line_root());
     }
     if ((wish & CLI_SYMBOL_WISH_SHOWN) != 0u)
     {
@@ -279,7 +279,7 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     {
         const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
                                       .place = window->frame.editor, .scale = window->frame.scale);
-        menus_own_open(&(MenusCfg){.rows = NULL,
+        menus_own_open(&(MenusCfg){.rows = EMBED_NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
                                    .x = caret.x,
@@ -314,8 +314,8 @@ static void window_project_wish_done(const GuiWindowCtx *args)
     {
         CommandLineItem item;
         const int named = menus_named(&(MenusCfg){.name = "open-remote", .item = &item});
-        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .label = named ? item.input : NULL,
-                   .hint = named ? item.hint : NULL);
+        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_REMOTE,
+                   .label = named ? item.input : EMBED_NULL, .hint = named ? item.hint : EMBED_NULL);
     }
     if ((wish & CLI_PROJECT_WISH_TRUST) != 0u)
     {

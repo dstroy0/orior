@@ -30,7 +30,7 @@ extern "C"
      * @note NO ENGINE HERE IS NARROWER THAN THE PROOF. bench_lattice takes a callback, and the python cascade needs no
      *       bytes. Its `survivors` indexes a dict by symbol, and `positions_by_symbol` builds that dict from any
      *       iterable of values. It requires equality and hashability only, and a crystallography example feeds it
-     *       element strings. A C entry that took only a `uint8_t *` would be narrower than the proof that it
+     *       element strings. A C entry that took only an `embed_u8 *` would be narrower than the proof that it
      *       implements. It would also be narrower than the python engine of the tests.
      * @note The two are not equivalent, and the difference runs this way. A dict key must be hashable, and this oracle
      *       tests only whether two positions are equal. A value with no hash, or with an expensive equality and a false
@@ -180,7 +180,7 @@ extern "C"
                                            *   class, written during the call [BORROWS]. */
         embed_word classes_length;        /**< Entries each of the three above contains. Must reach
                                            *   `length`, since every position can be its own class. */
-        embed_word *distinct;             /**< Where the call writes the class count, or NULL [BORROWS]. */
+        embed_word *distinct;             /**< Where the call writes the class count, or EMBED_NULL [BORROWS]. */
     } OriorFieldProjection;
 
     int orior_field_project(const OriorFieldProjection *args);
@@ -229,7 +229,7 @@ extern "C"
                                            *   `corpus_length + needle_length`, since every joint
                                            *   position can be its own class. */
         embed_word *distinct;             /**< Where the call writes the class count over the JOINT
-                                           *   field, or NULL [BORROWS]. */
+                                           *   field, or EMBED_NULL [BORROWS]. */
     } OriorFieldPairProjection;
 
     /**

@@ -51,7 +51,7 @@ void query_crystals(const QueryRetentionContextOwnCtx *args);
 // it (retention.c)
 void query_median_print(const QueryRetentionContextFolderCtx *args);
 // every folder under `root` that holds a run's .qry, with .git and every `restored` pruned, sorted into `found`, which
-// has room for `capacity`. Or counted where `found` is NULL. Their count
+// has room for `capacity`. Or counted where `found` is EMBED_NULL. Their count
 unsigned int query_folders_with_runs(const QueryRetentionRootFoundCtx *args);
 // one folder of runs kept
 void query_retention_folder(const QueryRetentionContextOwnCtx *args);
@@ -59,7 +59,7 @@ void query_retention_folder(const QueryRetentionContextOwnCtx *args);
 void query_crystals_reject(const QueryRetentionContextFreePartCtx *args);
 // whether a line of nvidia-smi's processes names a program under `root` (retention_part.c)
 int query_on_the_part(const QueryRetentionRootCtx *args);
-// the part's allowed use in percent that `supplied` reads, 10 where it is NULL or no number
+// the part's allowed use in percent that `supplied` reads, 10 where it is EMBED_NULL or no number
 long long query_part_used_max(const QueryRetentionInputCtx *args);
 // a writer for the run at `qry`, in the image of `own`, with this process no member of it (retention.c)
 void query_writer_get(const QueryRetentionOwnCtx *args);

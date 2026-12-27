@@ -70,7 +70,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -86,7 +86,7 @@ static embed_word line_byte(const char *text, embed_word length, unsigned int li
     for (unsigned int step = 1u; step < line; step += 1u)
     {
         const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
-        at = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
+        at = (end != EMBED_NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return at;
 }
@@ -121,7 +121,7 @@ static int splits(const SplitCase *split)
 {
     static char s_put[CHECK_TEXT];
     static char s_new[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
     unsigned int line = 0u;
     const unsigned long long picks[REDDO2D_POSE_BONE_WORDS] = {split->picks};
@@ -143,12 +143,12 @@ static int splits(const SplitCase *split)
     {
         return 0;
     }
-    VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
+    VerbaLinea joined = mmgr_line_over(s_new, EMBED_SIZEOF(s_new));
     const embed_word rest = line_byte(split->text, length, places[1]);
     (void)mmgr_line_put_n(&joined, split->text, line_byte(split->text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
     (void)mmgr_line_put_n(&joined, split->text + rest, length - rest);
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = split->whole, .cap = sizeof(s_new)) ==
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = split->whole, .cap = EMBED_SIZEOF(s_new)) ==
         EMBED_FALSE)
     {
         cli_check(0, s_new);

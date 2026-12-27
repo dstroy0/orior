@@ -37,7 +37,7 @@ static JpegWriteCfg write_call(unsigned int width, unsigned int height, unsigned
                           .quality = quality,
                           .ground = 0xffffffffu,
                           .out = s_file,
-                          .room = sizeof(s_file),
+                          .room = EMBED_SIZEOF(s_file),
                           .size_out = &s_size};
 }
 
@@ -117,14 +117,14 @@ void test_the_file_has_its_markers_and_each_symbol_of_its_tables_once(void)
     TEST_ASSERT_EQUAL_UINT(JPEG_WRITTEN, formats_jpeg_write.written(&call));
     static const unsigned char s_start[20] = {0xffu, 0xd8u, 0xffu, 0xe0u, 0u, 16u, 'J', 'F', 'I', 'F',
                                               0u,    1u,    1u,    0u,    0u, 1u,  0u,  1u,  0u,  0u};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_start, s_file, sizeof(s_start));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_start, s_file, EMBED_SIZEOF(s_start));
     // at quality 50 the first steps are those of T.81, in the order of the scans
     static const unsigned char s_steps[9] = {0xffu, 0xdbu, 0u, 132u, 0u, 16u, 11u, 12u, 14u};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_steps, s_file + 20u, sizeof(s_steps));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_steps, s_file + 20u, EMBED_SIZEOF(s_steps));
     // the frame at 8 bits a sample, 10 down and 20 across, with half the chroma
-    static const unsigned char s_frame[19] = {0xffu, 0xc0u, 0u,    17u, 8u, 0u,    10u, 0u, 20u, 3u,
-                                              1u,    0x22u, 0u,    2u,  0x11u, 1u, 3u,  0x11u, 1u};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_frame, s_file + 154u, sizeof(s_frame));
+    static const unsigned char s_frame[19] = {0xffu, 0xc0u, 0u, 17u, 8u,    0u, 10u, 0u,    20u, 3u,
+                                              1u,    0x22u, 0u, 2u,  0x11u, 1u, 3u,  0x11u, 1u};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_frame, s_file + 154u, EMBED_SIZEOF(s_frame));
     const unsigned char *table = s_file + 173u;
     TEST_ASSERT_EQUAL_HEX(0xc4u, table[1]);
     table += 4u;
@@ -195,7 +195,7 @@ void test_a_higher_quality_has_less_error_and_more_bytes(void)
     }
     unsigned long long size = 0ULL;
     unsigned long long error = ~0ULL;
-    for (unsigned int at = 0u; at < (sizeof(s_quality) / sizeof(s_quality[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_quality) / EMBED_SIZEOF(s_quality[0])); at += 1u)
     {
         round_made(SIDE, SIDE, s_quality[at]);
         const unsigned long long made = error_of(SIDE * SIDE);

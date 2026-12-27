@@ -383,7 +383,7 @@ static void lanes_checked(void)
                    .floor = CHECK_PIXELS(90), .mirrored = mirrored);
     }
     const int same =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &scalar, .bytes = sizeof(scalar)) == 0;
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &scalar, .bytes = EMBED_SIZEOF(scalar)) == 0;
     cli_check(same, "the lanes and the scalar form give the same places over 60 steps, stiff and then limp");
 }
 
@@ -418,7 +418,7 @@ static void reach_checked(void)
     const PhysicsRagdoll before = s_ragdoll;
     EMBED_CALL(physics_ragdoll.reached, PhysicsCfg, .ragdoll = &s_ragdoll, .reaches = &reach, .count = 1u);
     const int still =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &before, .bytes = sizeof(before)) == 0;
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &before, .bytes = EMBED_SIZEOF(before)) == 0;
     cli_check(still, "a reach whose place is on its root moves nothing");
 }
 
@@ -449,7 +449,7 @@ static void reach_lanes_checked(void)
         EMBED_CALL(physics_ragdoll.reached_scalar, PhysicsCfg, .ragdoll = &scalar, .reaches = reaches, .count = 5u);
     }
     const int same =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &scalar, .bytes = sizeof(scalar)) == 0;
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &scalar, .bytes = EMBED_SIZEOF(scalar)) == 0;
     const int moved = s_ragdoll.target_x[19] != (CHECK_PIXELS(100 + 57));
     cli_check(same && moved, "the lanes and the scalar form give the same targets over 40 calls of five reaches");
 }

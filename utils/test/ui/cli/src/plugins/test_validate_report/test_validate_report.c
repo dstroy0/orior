@@ -59,7 +59,7 @@ static void finding_put(CliValidateWorkState *work, const char *type, unsigned i
                                                         .finding = &finding,
                                                         .message_text = message,
                                                         .length = CLI_UNITY_LENGTH(message),
-                                                        .lifted = NULL});
+                                                        .lifted = EMBED_NULL});
 }
 
 static unsigned int mathematics_given(const CliValidateAnswersCtx *args)
@@ -95,7 +95,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -126,7 +126,7 @@ static const CliValidateAnswersNs s_test_answers = {.axioms_report = axioms_give
 
 // the report that a case writes
 static char s_report_text[1u << 16u];
-static VerbaLinea s_report = {s_report_text, sizeof(s_report_text), 0ULL};
+static VerbaLinea s_report = {s_report_text, EMBED_SIZEOF(s_report_text), 0ULL};
 
 // a message of the check `messages` at `line`: its severity, its text and its type
 static void message_put(CliProverMessages *messages, unsigned int line, unsigned int severity, const char *text,
@@ -165,7 +165,7 @@ static void reported(const char *project)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
+    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = EMBED_SIZEOF(s_work)});
     s_work.tool.name = "lean";
     s_work.tool.patience = 120ULL;
     s_work.tool.trusted = JSON_NONE;
@@ -193,7 +193,7 @@ void test_a_check_that_found_nothing_passes(void)
 {
     memor.cpy(&(MemoriaCfg){.dst = s_work.checks, .src = "{\"n\":1}", .bytes = 7u});
     s_work.checks_size = 7ULL;
-    reported(NULL);
+    reported(EMBED_NULL);
     CLI_TEST_ASSERT_CONTAINS("{\"tool\":\"lean\",\"file\":\"Main.lean\",\"project\":null,\"passes\":true",
                              s_report_text);
     CLI_TEST_ASSERT_CONTAINS(command_line_message("validate-report.checks"), s_report_text);
@@ -212,7 +212,7 @@ void test_a_check_of_theorems_names_their_count_and_its_project(void)
 void test_a_check_past_its_patience_fails(void)
 {
     s_work.late = 1;
-    reported(NULL);
+    reported(EMBED_NULL);
     CLI_TEST_ASSERT_CONTAINS("\"passes\":false", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("120", s_report_text);
 }
@@ -247,7 +247,7 @@ void test_each_barrier_the_first_check_stopped_at_is_a_finding_with_what_its_lif
     s_last_barrier[3] = 0;
     message_put(&s_work.last, 4u, 1u, "elsewhere", "barrier");
     s_last_barrier[4] = 1;
-    reported(NULL);
+    reported(EMBED_NULL);
     CLI_TEST_ASSERT_CONTAINS("\"passes\":false", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("heartbeats 400000", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("4096", s_report_text);
@@ -276,7 +276,7 @@ void test_two_lifted_barriers_are_named_in_the_order_of_their_names(void)
     s_first_barrier[1] = 1;
     message_put(&s_work.first, 7u, 1u, "m", "barrier");
     s_first_barrier[2] = 2;
-    reported(NULL);
+    reported(EMBED_NULL);
     CLI_TEST_ASSERT_CONTAINS("alpha 9, zeta 8", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("\"passes\":true", s_report_text);
 }
@@ -285,7 +285,7 @@ void test_mathematics_that_the_check_found_wrong_fails_it_once_or_more(void)
 {
     s_math_lines[0] = 7u;
     s_math_count = 1u;
-    reported(NULL);
+    reported(EMBED_NULL);
     CLI_TEST_ASSERT_CONTAINS("\"passes\":false", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("\"type\":\"math\",\"barrier\":null,\"message\":\"a goal is left\",\"lifted\":null",
                              s_report_text);
@@ -293,7 +293,7 @@ void test_mathematics_that_the_check_found_wrong_fails_it_once_or_more(void)
     s_work.finding_used = 0ULL;
     s_math_lines[1] = 2u;
     s_math_count = 2u;
-    reported(NULL);
+    reported(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(2u, s_work.findings[0].line);
 }
 
@@ -301,9 +301,9 @@ void test_an_audit_takes_out_the_mathematics_that_a_better_message_repeats_and_n
 {
     static const char s_trusted[] = "[\"propext\", \"Quot.sound\"]";
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_work.json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     s_work.tool.trusted =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_work.json,
                    .text = s_trusted, .size = CLI_UNITY_LENGTH(s_trusted), .nodes_more = 0u, .text_more = 0ULL,
@@ -317,7 +317,7 @@ void test_an_audit_takes_out_the_mathematics_that_a_better_message_repeats_and_n
     s_untrusted = 1;
     finding_put(&s_work, "note", 1u, 0u, 3u, "a note");
     finding_put(&s_work, "math", 4u, 2u, 1u, "another column");
-    reported(NULL);
+    reported(EMBED_NULL);
     g_platform_guard->buf_release(s_work.json.node, g_plugins_owner);
     TEST_ASSERT_EQUAL_UINT(3u, s_work.finding_count);
     CLI_TEST_ASSERT_CONTAINS("pi_irrational", s_report_text);
@@ -331,7 +331,7 @@ void test_a_flag_or_an_own_setting_is_named_in_the_verdict(void)
     finding_put(&s_work, "axiom", 9u, 0u, 1u, "an axiom");
     memor.cpy(&(MemoriaCfg){.dst = s_work.own, .src = "maxRecDepth 2000", .bytes = 16u});
     s_work.own_size = 16ULL;
-    reported(NULL);
+    reported(EMBED_NULL);
     CLI_TEST_ASSERT_CONTAINS("\"passes\":false", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("maxRecDepth 2000", s_report_text);
 }
@@ -342,7 +342,7 @@ void test_findings_of_one_line_go_in_the_order_of_their_columns(void)
     finding_put(&s_work, "note", 5u, 2u, 3u, "b");
     finding_put(&s_work, "note", 2u, 7u, 3u, "a");
     finding_put(&s_work, "note", 5u, 2u, 3u, "b2");
-    reported(NULL);
+    reported(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(2u, s_work.findings[0].line);
     TEST_ASSERT_EQUAL_UINT(2u, s_work.findings[1].col);
     TEST_ASSERT_EQUAL_STRING("b", s_work.finding_text + s_work.findings[1].message);
@@ -369,15 +369,15 @@ void test_a_finding_past_the_max_or_past_its_text_is_left_out(void)
 void test_a_report_whose_cells_the_pool_refuses_writes_nothing_or_its_findings_unsorted(void)
 {
     cli_unity_pool_filled(g_plugins_owner);
-    reported(NULL);
+    reported(EMBED_NULL);
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_STRING("", s_report_text);
     s_grants = 1u;
-    reported(NULL);
+    reported(EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("", s_report_text);
     finding_put(&s_work, "note", 5u, 0u, 3u, "late");
     finding_put(&s_work, "note", 1u, 0u, 3u, "early");
     s_grants = 2u;
-    reported(NULL);
+    reported(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(5u, s_work.findings[0].line);
 }

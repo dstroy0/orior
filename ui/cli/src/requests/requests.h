@@ -55,9 +55,9 @@ int cli_requests_environments(const CliRequestsTextCfg *args);
 // tree's .gitignore. Its path in the tree goes into `out` as a JSON string. 1, or 0 with why given (requests_values.c)
 int cli_requests_private_init(const CliRequestsTextCfg *args);
 
-// the answer that the request at line `line` of the file at `path` gets in environment `env`, none where it is NULL.
-// The text of the file is `size` bytes of `text`. The answer goes first among the request's last answers, and into
-// `out`. 1, or 0 with why given (requests_send.c)
+// the answer that the request at line `line` of the file at `path` gets in environment `env`, none where it is
+// EMBED_NULL. The text of the file is `size` bytes of `text`. The answer goes first among the request's last answers,
+// and into `out`. 1, or 0 with why given (requests_send.c)
 int cli_requests_sent_at(const CliRequestsTextCfg *args);
 // the answers stored for the request named `key` of the file at `path`, the last first, written into `out` with the key
 // (requests_history.c)
@@ -218,9 +218,9 @@ typedef struct CliRequestsPaneCfg CliRequestsPaneCfg;
 // the pane begun, with `woken` to wake the view's thread when an answer comes in (requests_pane.c)
 void cli_requests_pane_begin(const CliRequestsPaneCfg *args);
 // the request that the cursor of the view `key` at `path` is in at `line`, sent on a worker of its own. Where `key` is
-// NULL, that is the displayed view's request. The tree is at `root`, the command line's where `root` is NULL. The
-// worker reads the stored answers again. Returns 1 where the send started, or 0 where a send runs or nothing is to send
-// (requests_pane.c)
+// EMBED_NULL, that is the displayed view's request. The tree is at `root`, the command line's where `root` is
+// EMBED_NULL. The worker reads the stored answers again. Returns 1 where the send started, or 0 where a send runs or
+// nothing is to send (requests_pane.c)
 int cli_requests_pane_send(const CliRequestsPaneCfg *args);
 // whether a send runs, and the wait until a send that runs ends its job (requests_pane.c)
 int cli_requests_pane_sending(const CliRequestsPaneCfg *args);
@@ -247,7 +247,8 @@ void cli_requests_pane_check(const CliRequestsPaneCfg *args);
 // the two checked answers compared: 1 where the code compared them (requests_pane.c)
 int cli_requests_pane_compare(const CliRequestsPaneCfg *args);
 // the curl line of the request at `line` of the view `key` at `path`, in the environment chosen, written into `out`.
-// Where `key` is NULL, that is the displayed view's request, as for a send. 1, or 0 with why written (requests_pane.c)
+// Where `key` is EMBED_NULL, that is the displayed view's request, as for a send. 1, or 0 with why written
+// (requests_pane.c)
 int cli_requests_pane_curl(const CliRequestsPaneCfg *args);
 // the same curl line put on the system's clipboard: 1 where it went (requests_pane.c)
 int cli_requests_pane_copy(const CliRequestsPaneCfg *args);

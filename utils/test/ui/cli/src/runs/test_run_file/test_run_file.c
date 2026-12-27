@@ -26,39 +26,38 @@
 // whether the stand-ins answer, and the manifest's text
 static int s_stand;
 static const char *s_manifest;
-// the program that the search finds for the toolchain of the id `s_found_id`, NULL where it finds none
+// the program that the search finds for the toolchain of the id `s_found_id`, EMBED_NULL where it finds none
 static const char *s_found_id;
 static const char *s_found_program;
-// the one program that a folder holds, NULL for none, and whether the make of a folder fails
+// the one program that a folder holds, EMBED_NULL for none, and whether the make of a folder fails
 static const char *s_folder_program;
 static int s_folder_refused;
 
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (!s_stand || (s_manifest == NULL))
+    if (!s_stand || (s_manifest == EMBED_NULL))
     {
         return toolchains_manifest(args);
     }
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned long long size = CLI_UNITY_LENGTH(s_manifest);
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
+        (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
-                                .nodes_max = tokens_max + 1u, .text_max = size + 1ULL,
-                                .owner = g_toolchains_owner));
+                                .nodes_max = tokens_max + 1u, .text_max = size + 1ULL, .owner = g_toolchains_owner));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
     g_platform_guard->buf_release(tokens, g_toolchains_owner);
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
-    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
-                      .object = root, .name = "tools");
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out, .object = root,
+                      .name = "tools");
 }
 
 static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
@@ -70,18 +69,16 @@ static void find_given(const ToolchainsJsonCfg *args)
         toolchains_find(args);
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = sizeof(*args->found)});
-    const char *const id =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                      .object = args->tool, .name = "id"),
-                   .length_pointer = NULL);
-    if ((s_found_program != NULL) && (id != NULL) &&
+    memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = EMBED_SIZEOF(*args->found)});
+    const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                         .json_read = args->json, .object = args->tool, .name = "id"),
+                                      .length_pointer = EMBED_NULL);
+    if ((s_found_program != EMBED_NULL) && (id != EMBED_NULL) &&
         cellul.eq(&(CatenaFinitaCfg){.src = id, .other = s_found_id, .cap = POOL_BYTES}))
     {
         args->found->has_program = 1;
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = args->found->program, .src = s_found_program, .cap = PATH_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found->program, .src = s_found_program, .cap = PATH_MAX_LEN});
     }
 }
 
@@ -93,7 +90,7 @@ static int program_in_given(const ToolchainsDirCfg *args)
     {
         return toolchains_program_in(args);
     }
-    if ((s_folder_program == NULL) ||
+    if ((s_folder_program == EMBED_NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = args->names[0], .other = s_folder_program, .cap = POOL_BYTES}))
     {
         return 0;
@@ -133,10 +130,10 @@ void setUp(void)
 {
     cli_unity_begun();
     s_stand = 0;
-    s_manifest = NULL;
-    s_found_id = NULL;
-    s_found_program = NULL;
-    s_folder_program = NULL;
+    s_manifest = EMBED_NULL;
+    s_found_id = EMBED_NULL;
+    s_found_program = EMBED_NULL;
+    s_folder_program = EMBED_NULL;
     s_folder_refused = 0;
 }
 
@@ -147,7 +144,7 @@ void tearDown(void)
 void test_a_path_is_quoted_for_the_shell(void)
 {
     char quoted[256];
-    VerbaLinea line = {quoted, sizeof(quoted), 0ULL};
+    VerbaLinea line = {quoted, EMBED_SIZEOF(quoted), 0ULL};
     EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = &line, .path = "a b/it's.py");
     CLI_TEST_ASSERT_TEXT("'a b/it'\\''s.py'", quoted, line.at);
 }
@@ -156,8 +153,8 @@ void test_a_language_with_no_run_line_is_refused(void)
 {
     char why[1024];
     char run_result[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {run_result, sizeof(run_result), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {run_result, EMBED_SIZEOF(run_result), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_run_file.line, CliRunFileCfg, .root = ".", .path = "a.json", .language = "json",
                                  .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
@@ -174,8 +171,8 @@ static char s_ran[8192];
 // into s_why
 static int ran(const char *path, const char *language)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    VerbaLinea out = {s_ran, sizeof(s_ran), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+    VerbaLinea out = {s_ran, EMBED_SIZEOF(s_ran), 0ULL};
     const int done = cli_run_file_line(
         &(CliRunFileCfg){.root = s_tree, .path = path, .language = language, .out = &out, .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
@@ -219,7 +216,7 @@ void test_a_name_no_folder_holds_an_open_brace_and_a_folder_not_made_fail_the_li
     CLI_TEST_ASSERT_CONTAINS("missing", s_why);
     // the call cuts a key past a name's room to it, and no folder holds it
     static char s_long[NAME_MAX_LEN + 64u];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "{\"tools\":[{\"id\":\"t\",\"runs\":{\"zz\":\"{");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
@@ -240,8 +237,8 @@ void test_a_name_no_folder_holds_an_open_brace_and_a_folder_not_made_fail_the_li
     TEST_ASSERT_EQUAL_STRING(command_line_message("run-file.build-run-cannot-make"), s_why);
     // a tree whose build folder passes a path's room
     s_folder_refused = 0;
-    memor.set(&(MemoriaCfg){.dst = s_tree, .val = 'r', .bytes = sizeof(s_tree) - 1u});
-    s_tree[sizeof(s_tree) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_tree, .val = 'r', .bytes = EMBED_SIZEOF(s_tree) - 1u});
+    s_tree[EMBED_SIZEOF(s_tree) - 1u] = '\0';
     TEST_ASSERT_FALSE(ran("a.zz", "zz"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("run-file.build-run-cannot-make"), s_why);
 }
@@ -262,7 +259,7 @@ void test_a_line_needs_a_toolchain_whose_program_the_search_finds(void)
 
 void test_a_file_name_splits_at_its_last_dot_but_not_at_a_dot_that_starts_it(void)
 {
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     unsigned long long stem = 0ULL;
     TEST_ASSERT_EQUAL_STRING("c", cli_name_split(&(RunFileCtx){.path = "dir/a.b.c", .name = &name, .stem = &stem}));
     TEST_ASSERT_EQUAL_UINT64(3ULL, stem);
@@ -278,7 +275,7 @@ static char s_many[8192];
 
 void test_the_ways_to_run_a_file_stop_at_their_max(void)
 {
-    VerbaLinea line = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea line = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     mmgr_line_put(&line, "{\"tools\":[");
     for (unsigned int at = 0u; at < CLI_RUN_NAMED + 6u; at += 1u)
     {

@@ -28,7 +28,7 @@ int edit_weights_vertex_picked(const Reddo2dWeightsCfg *args, unsigned int verte
 {
     const unsigned long long *const picks = args->vertex_picks;
     unsigned long long any = 0ULL;
-    for (unsigned int word = 0u; (picks != NULL) && (word < REDDO2D_EDIT_VERTEX_WORDS); word += 1u)
+    for (unsigned int word = 0u; (picks != EMBED_NULL) && (word < REDDO2D_EDIT_VERTEX_WORDS); word += 1u)
     {
         any |= picks[word];
     }
@@ -38,7 +38,7 @@ int edit_weights_vertex_picked(const Reddo2dWeightsCfg *args, unsigned int verte
 // the part of a change that the vertex `vertex` takes: 1 for a picked vertex, else its share of the soft selection
 static float weights_vertex_share(const Reddo2dWeightsCfg *args, unsigned int vertex)
 {
-    const float soft = (args->shares_read != NULL) ? args->shares_read[vertex] : 0.0f;
+    const float soft = (args->shares_read != EMBED_NULL) ? args->shares_read[vertex] : 0.0f;
     return edit_weights_vertex_picked(args, vertex) ? 1.0f : soft;
 }
 
@@ -97,7 +97,7 @@ void edit_weights_filled(Reddo2dEditWeights *weights, const Reddo2dPose *pose, u
     for (unsigned int bone = 0u; bone < weights->bones; bone += 1u)
     {
         // Prune can come with no pose, and each bone is then its origin alone
-        const float length = (pose != NULL) ? pose->bones[weights->bone[bone]].local.length : 0.0f;
+        const float length = (pose != EMBED_NULL) ? pose->bones[weights->bone[bone]].local.length : 0.0f;
         const float far = edit_weights_bone_far(weights->place[vertex][bone], length);
         const int near = weights_has(open, bone) && ((least < 0.0f) || (far < least));
         nearest = near ? bone : nearest;
@@ -162,7 +162,7 @@ static void weights_bind_put(const Reddo2dPose *pose, unsigned int bone, float *
     const Reddo2dPoseBone *const own = &pose->bones[bone];
     const float matrix[REDDO2D_BIND_NUMBERS] = {
         own->a, own->b, own->c, own->d, own->world_x - pose->x, own->world_y - pose->y};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bind, .src = matrix, .bytes = sizeof(matrix));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bind, .src = matrix, .bytes = EMBED_SIZEOF(matrix));
 }
 
 // The place in the list of the bone `bone` of the skeleton. A bone that is not there goes at the end, with the matrix
@@ -225,11 +225,11 @@ int reddo2d_weights_taken(const Reddo2dWeightsCfg *args)
     weights->locked = 0ULL;
     weights->vertices = set->vertices;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bone, .src = set->bind_bone,
-               .bytes = weights->bones * sizeof(unsigned int));
+               .bytes = weights->bones * EMBED_SIZEOF(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bind, .src = set->bind,
-               .bytes = (embed_word)weights->bones * REDDO2D_BIND_NUMBERS * sizeof(float));
+               .bytes = (embed_word)weights->bones * REDDO2D_BIND_NUMBERS * EMBED_SIZEOF(float));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->world, .src = set->world,
-               .bytes = 2u * (embed_word)set->vertices * sizeof(float));
+               .bytes = 2u * (embed_word)set->vertices * EMBED_SIZEOF(float));
     for (unsigned int each = 0u; (set->weighted != 0u) && (each < set->weights); each += 1u)
     {
         if (weights_bone_put(args, set->bone[each]) == REDDO2D_NONE)
@@ -344,7 +344,7 @@ int reddo2d_weights_bound(const Reddo2dWeightsCfg *args)
     }
     Reddo2dWeightsCfg whole = *args;
     whole.bone_picks = 0ULL;
-    whole.vertex_picks = NULL;
+    whole.vertex_picks = EMBED_NULL;
     return !first || (weights->bones == 0u) || reddo2d_weights_automatic(&whole);
 }
 
@@ -358,7 +358,8 @@ static void weights_arranged(Reddo2dEditWeights *weights, const unsigned int *or
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         bones[at] = weights->bone[order[at]];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bind[at], .src = weights->bind[order[at]], .bytes = sizeof(bind[at]));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bind[at], .src = weights->bind[order[at]],
+                   .bytes = EMBED_SIZEOF(bind[at]));
         locked |= (weights_has(weights->locked, order[at]) ? 1ULL : 0ULL) << at;
     }
     for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
@@ -371,12 +372,13 @@ static void weights_arranged(Reddo2dEditWeights *weights, const unsigned int *or
             place[at][0] = weights->place[vertex][order[at]][0];
             place[at][1] = weights->place[vertex][order[at]][1];
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->weight[vertex], .src = row, .bytes = count * sizeof(float));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->weight[vertex], .src = row,
+                   .bytes = count * EMBED_SIZEOF(float));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->place[vertex], .src = place,
-                   .bytes = 2u * (embed_word)count * sizeof(float));
+                   .bytes = 2u * (embed_word)count * EMBED_SIZEOF(float));
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bone, .src = bones, .bytes = count * sizeof(unsigned int));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bind, .src = bind, .bytes = count * sizeof(bind[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bone, .src = bones, .bytes = count * EMBED_SIZEOF(unsigned int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bind, .src = bind, .bytes = count * EMBED_SIZEOF(bind[0]));
     weights->locked = locked;
     weights->bones = count;
 }
@@ -527,10 +529,10 @@ unsigned int edit_weights_neighbors(const Reddo2dWeightsCfg *args, unsigned int 
 {
     const Reddo2dEditMesh *const mesh = args->mesh_read;
     const Reddo2dEditVertices *const set = args->vertices_read;
-    const unsigned int ring = (mesh != NULL) ? mesh->hull : set->vertices;
-    const unsigned int edges = (mesh != NULL) ? mesh->edges : 0u;
+    const unsigned int ring = (mesh != EMBED_NULL) ? mesh->hull : set->vertices;
+    const unsigned int edges = (mesh != EMBED_NULL) ? mesh->edges : 0u;
     // an open path has no side from its last vertex to its first
-    const int open = (mesh == NULL) && (set->type == REDDO2D_ATTACHMENT_PATH) && (set->closed == 0u);
+    const int open = (mesh == EMBED_NULL) && (set->type == REDDO2D_ATTACHMENT_PATH) && (set->closed == 0u);
     const unsigned int sides = (open && (ring != 0u)) ? (ring - 1u) : ring;
     if (at < sides)
     {
@@ -682,26 +684,26 @@ int reddo2d_weights_put(const Reddo2dWeightsCfg *args)
     const Reddo2dEditVertices *const from = args->vertices_read;
     const Reddo2dEditWeights *const weights = args->weights_read;
     Reddo2dEditMesh *const mesh = args->mesh_out;
-    Reddo2dEditVertices *const to = (mesh != NULL) ? &mesh->set : args->vertices_out;
+    Reddo2dEditVertices *const to = (mesh != EMBED_NULL) ? &mesh->set : args->vertices_out;
     const Reddo2dPoseBone *const slot = &args->pose_read->bones[args->pose_read->skeleton->slots[from->slot].bone];
     if ((weights->bones == 0u) && !weights_turns(slot))
     {
         return 0;
     }
-    if (mesh != NULL)
+    if (mesh != EMBED_NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mesh, .src = args->mesh_read, .bytes = sizeof(Reddo2dEditMesh));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mesh, .src = args->mesh_read, .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     }
     edit_vertices_emptied(to, from);
     to->weighted = (weights->bones != 0u) ? 1u : 0u;
     to->vertices = weights->vertices;
     to->binds = weights->bones;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind_bone, .src = weights->bone,
-               .bytes = weights->bones * sizeof(unsigned int));
+               .bytes = weights->bones * EMBED_SIZEOF(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind, .src = weights->bind,
-               .bytes = (embed_word)weights->bones * REDDO2D_BIND_NUMBERS * sizeof(float));
+               .bytes = (embed_word)weights->bones * REDDO2D_BIND_NUMBERS * EMBED_SIZEOF(float));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->world, .src = weights->world,
-               .bytes = 2u * (embed_word)weights->vertices * sizeof(float));
+               .bytes = 2u * (embed_word)weights->vertices * EMBED_SIZEOF(float));
     for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
     {
         if (weights->bones == 0u)
@@ -747,7 +749,7 @@ int reddo2d_weights_put(const Reddo2dWeightsCfg *args)
         to->number[head] = (float)((to->numbers - head - 1u) / 3u);
     }
     edit_weights_world_put(to, args->pose_read);
-    if (mesh != NULL)
+    if (mesh != EMBED_NULL)
     {
         edit_mesh_ordered(mesh);
     }
@@ -804,7 +806,7 @@ static int weights_weld_found(const Reddo2dWeightsCfg *args, const float *place,
     share[2] = 0.0f;
     const int over = (least >= 0.0f) && (least <= (EDIT_WELD_NEAR * EDIT_WELD_NEAR));
     const Reddo2dEditMesh *const mesh = args->mesh_read;
-    for (unsigned int at = 0u; !over && (mesh != NULL) && (at < mesh->triangles); at += 1u)
+    for (unsigned int at = 0u; !over && (mesh != EMBED_NULL) && (at < mesh->triangles); at += 1u)
     {
         const unsigned int *const corner = &mesh->triangle[3u * at];
         const float *const one = &world[2u * corner[0]];

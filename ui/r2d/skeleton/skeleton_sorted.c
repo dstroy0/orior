@@ -28,7 +28,7 @@ unsigned int r2d_skeleton_sorted_made(const R2dSkeletonSortedCfg *args)
         return args->count;
     }
     void *const spare = g_platform_guard->temporary_buf_alloc((embed_word)args->count * args->bytes, args->owner);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return 0u;
     }
@@ -43,7 +43,7 @@ unsigned int r2d_skeleton_sorted_lines(const R2dSkeletonSortedCfg *args)
     unsigned int *const lines = (unsigned int *)args->dst;
     const unsigned int count =
         EMBED_CALL(r2d_skeleton_sorted_made, R2dSkeletonSortedCfg, .dst = lines, .count = args->count,
-                   .bytes = sizeof(unsigned int), .order = r2d_skeleton_sorted_line_order, .owner = args->owner);
+                   .bytes = EMBED_SIZEOF(unsigned int), .order = r2d_skeleton_sorted_line_order, .owner = args->owner);
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {

@@ -69,7 +69,7 @@ static unsigned long long text_lines(void)
 static void xterm_open(unsigned int columns, unsigned int rows)
 {
     char lines[64];
-    TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(lines), rows);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(EMBED_SIZEOF(lines), rows);
     for (unsigned int at = 0u; (at + 1u) < rows; at += 1u)
     {
         lines[at] = '\n';
@@ -78,9 +78,9 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_path,
                                 .bytes = lines, .size = rows - 1u));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char shape_text[128];
-    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea shape = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = s_path, .out = &shape,
                                 .err_msg = &err_msg));
     s_stored = 1;
@@ -95,25 +95,24 @@ static void xterm_open(unsigned int columns, unsigned int rows)
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
     }
     TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the xterm's file is whole within ten seconds");
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
     TEST_ASSERT_EQUAL_UINT64(rows, text_lines());
-    TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &s_xterm,
-                                .columns = columns, .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = columns,
+                                .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
 }
 
 // the bytes of the line `line` of the paged text under `key` into s_text, as many as s_text fits and ended by a 0:
 // their count
 static unsigned long long line_raw(const char *key, unsigned long long line)
 {
-    const char *start = NULL;
+    const char *start = EMBED_NULL;
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size = ((cell != NULL) && (count != 0ULL))
+    const unsigned long long size = ((cell != EMBED_NULL) && (count != 0ULL))
                                         ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
                                         : 0ULL;
-    const unsigned long long fits = (size < (sizeof(s_text) - 1u)) ? size : (sizeof(s_text) - 1u);
+    const unsigned long long fits = (size < (EMBED_SIZEOF(s_text) - 1u)) ? size : (EMBED_SIZEOF(s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = s_text, .src = start, .bytes = fits});
     s_text[fits] = '\0';
     g_platform_guard->buf_release(cell, g_checks_owner);
@@ -138,8 +137,8 @@ static unsigned long long line_bytes(const char *key, unsigned long long line)
 static const char *line_characters(const char *key, unsigned long long line)
 {
     // the bytes read as unsigned are the same bytes
-    unsigned long long size = EMBED_CALL(terminal_xterm_plain, TerminalXtermPlainCfg,
-                                         .bytes = (unsigned char *)s_text, .size = line_bytes(key, line));
+    unsigned long long size = EMBED_CALL(terminal_xterm_plain, TerminalXtermPlainCfg, .bytes = (unsigned char *)s_text,
+                                         .size = line_bytes(key, line));
     while ((size > 0ULL) && (s_text[size - 1ULL] == ' '))
     {
         size -= 1ULL;
@@ -175,8 +174,8 @@ void tearDown(void)
     }
 }
 
-// the shell `words` started on an 80 by 24 xterm, and `typed` typed into it at once where it is not NULL. The xterm
-// drains the shell until the shell exits or ten seconds pass. Then the call hangs up on the shell and drains it
+// the shell `words` started on an 80 by 24 xterm, and `typed` typed into it at once where it is not EMBED_NULL. The
+// xterm drains the shell until the shell exits or ten seconds pass. Then the call hangs up on the shell and drains it
 // until it ends. Returns 1 where the shell ended of itself
 static int shell_run(const char *const *words, const char *typed)
 {
@@ -184,13 +183,13 @@ static int shell_run(const char *const *words, const char *typed)
     static Wake s_pause;
     xterm_open(80u, 24u);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int started = EMBED_CALL(terminal_shell.start, TerminalShellCfg, .shell = &s_shell, .xterm = &s_xterm,
                                    .words = words, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(started, why);
     const unsigned long long typed_size =
-        (typed != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = POOL_BYTES}) : 0ULL;
+        (typed != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = POOL_BYTES}) : 0ULL;
     EMBED_CALL(terminal_shell.write, TerminalShellCfg, .shell = &s_shell, .bytes = (const unsigned char *)typed,
                .size = typed_size);
     const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
@@ -207,12 +206,11 @@ static int shell_run(const char *const *words, const char *typed)
     const unsigned long long end_last_ms = clock_milliseconds() + 10000ULL;
     while ((s_shell.state == TERMINAL_SHELL_RUNNING) && (clock_milliseconds() < end_last_ms))
     {
-        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &s_shell, .xterm = NULL,
+        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &s_shell, .xterm = EMBED_NULL,
                          .now_ms = clock_milliseconds());
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_pause, .milliseconds_u64 = 5ULL);
     }
-    TEST_ASSERT_EQUAL_INT_MESSAGE(TERMINAL_SHELL_EXITED, s_shell.state,
-                                  "the shell hung up on ends within ten seconds");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(TERMINAL_SHELL_EXITED, s_shell.state, "the shell hung up on ends within ten seconds");
     return ended;
 }
 
@@ -233,18 +231,18 @@ static int xterm_holds(const char *text)
 // `text`, a C string, typed where the panel takes the keys: 1 where it does
 static int typed(const char *text)
 {
-    return terminal_tabs_text(&(TerminalTabsCfg){
-        .bytes = text, .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})});
+    return terminal_tabs_text(
+        &(TerminalTabsCfg){.bytes = text, .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})});
 }
 
 void test_what_a_shell_writes_reaches_its_xterm_and_its_end_is_printed_after_it(void)
 {
 #if defined(_WIN32)
-    const char *const words[4] = {"cmd.exe", "/c", "echo shell_heard", NULL};
+    const char *const words[4] = {"cmd.exe", "/c", "echo shell_heard", EMBED_NULL};
 #else
-    const char *const words[4] = {"/bin/sh", "-c", "printf shell_heard", NULL};
+    const char *const words[4] = {"/bin/sh", "-c", "printf shell_heard", EMBED_NULL};
 #endif
-    TEST_ASSERT_TRUE(shell_run(words, NULL));
+    TEST_ASSERT_TRUE(shell_run(words, EMBED_NULL));
     TEST_ASSERT_TRUE(xterm_holds("shell_heard"));
     TEST_ASSERT_TRUE(xterm_holds("[exited 0]"));
 }
@@ -252,9 +250,9 @@ void test_what_a_shell_writes_reaches_its_xterm_and_its_end_is_printed_after_it(
 void test_text_typed_while_a_shell_starts_reaches_it_once_the_shell_settles(void)
 {
 #if defined(_WIN32)
-    const char *const words[5] = {"cmd.exe", "/v:on", "/c", "set /p line=? & echo got !line!", NULL};
+    const char *const words[5] = {"cmd.exe", "/v:on", "/c", "set /p line=? & echo got !line!", EMBED_NULL};
 #else
-    const char *const words[4] = {"/bin/sh", "-c", "printf '? '; read line; printf 'got %s' \"$line\"", NULL};
+    const char *const words[4] = {"/bin/sh", "-c", "printf '? '; read line; printf 'got %s' \"$line\"", EMBED_NULL};
 #endif
     TEST_ASSERT_TRUE(shell_run(words, "abc\r"));
     TEST_ASSERT_TRUE(xterm_holds("got abc"));

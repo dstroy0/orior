@@ -17,14 +17,14 @@
 static const char *s_bridge;
 // what the command wrote to its output and to its errors, each line ended
 static char s_out_text[1u << 18u];
-static VerbaLinea s_out = {s_out_text, sizeof(s_out_text), 0ULL};
+static VerbaLinea s_out = {s_out_text, EMBED_SIZEOF(s_out_text), 0ULL};
 static char s_err_text[4096];
-static VerbaLinea s_err = {s_err_text, sizeof(s_err_text), 0ULL};
+static VerbaLinea s_err = {s_err_text, EMBED_SIZEOF(s_err_text), 0ULL};
 
 static unsigned int bridge_given(const CliBridgeCfg *args)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json,
                       .text = s_bridge, .size = CLI_UNITY_LENGTH(s_bridge), .nodes_more = 0u, .text_more = 0ULL,
                       .err_msg = &err_msg, .owner = g_command_line_owner);
@@ -80,7 +80,7 @@ static CommandLineTextSizeNs s_test_text_size;
     "{\"alpha\": [{\"type\": \"v\"}]}}, {\"path\": \"x\", \"entries\": {\"beta\": []}}, {\"path\": \"y\"}, "           \
     "{\"path\": \"z\", \"entries\": {\"alpha\": 7}}]}"
 
-// the bridge shown for `word`, NULL for none: the command's code
+// the bridge shown for `word`, EMBED_NULL for none: the command's code
 static int shown(const char *word)
 {
     s_out.at = 0ULL;
@@ -109,7 +109,7 @@ void tearDown(void)
 void test_a_bridge_with_no_klq_says_where_it_looks(void)
 {
     s_bridge = "{}";
-    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(NULL));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS(CLI_BRIDGE_DIR, s_err_text);
     s_bridge = "[]";
     TEST_ASSERT_EQUAL_INT(NO_CODE, shown("alpha"));
@@ -117,7 +117,7 @@ void test_a_bridge_with_no_klq_says_where_it_looks(void)
 
 void test_each_key_is_listed_with_its_pairs_counted_and_padded_to_the_longest(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, shown(NULL));
+    TEST_ASSERT_EQUAL_INT(0, shown(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("alpha  4 pairs, 1 open, 1 closed\nb\ngamma\n", s_out_text);
 }
 
@@ -132,7 +132,7 @@ void test_a_word_that_names_no_key_lists_the_keys_that_contain_it(void)
 void test_keys_that_are_no_object_list_nothing(void)
 {
     s_bridge = "{\"klq\": {\"keys\": 7}}";
-    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(NULL));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_out_text);
 }
 
@@ -166,9 +166,9 @@ void test_a_line_past_its_buffer_is_written_empty(void)
 {
     static char s_big[1u << 18u];
     static char s_long[(1u << 16u) + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_put(&line, "{\"klq\": {\"path\": \"a.klq\", \"keys\": {\"k\": {\"pairs\": [{\"first\": \"");
     mmgr_line_put(&line, s_long);
     mmgr_line_put(&line, "\", \"verdict\": {\"word\": \"");
@@ -186,9 +186,9 @@ void test_a_ruleset_line_past_its_buffer_is_written_empty(void)
 {
     static char s_big[(1u << 17u) + 512u];
     static char s_long[(1u << 16u) + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 't', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 't', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_put(
         &line,
         "{\"klq\": {\"keys\": {\"k\": {}}}, \"rulesets\": [{\"path\": \"r\", \"entries\": {\"k\": [{\"type\": \"");
@@ -203,7 +203,7 @@ void test_a_ruleset_line_past_its_buffer_is_written_empty(void)
 void test_a_bridge_whose_cell_the_pool_refuses_says_so(void)
 {
     cli_unity_pool_filled(g_command_line_owner);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(NULL));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(EMBED_NULL));
     cli_unity_pool_emptied();
     CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-bridge.not-enough-memory-show"), s_err_text);
 }

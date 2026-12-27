@@ -14,7 +14,7 @@
 
 // the folders and files mounted beside the tree, each under its name, in the order of their mounts. They are records in
 // a movable cell that the process holds, grown as mounts fill it, with its token handed to readers
-#define MOUNTS_FIRST (4ULL * sizeof(Mount))
+#define MOUNTS_FIRST (4ULL * EMBED_SIZEOF(Mount))
 
 static const CarcerMovableEntry *s_mounts_cell;
 static unsigned long long s_mounts_bytes;
@@ -23,7 +23,7 @@ static unsigned int s_mounts;
 int command_line_is_tree_root(const WordsErrMsgCtx *args)
 {
     char marker[PATH_MAX_LEN];
-    VerbaLinea line = {marker, sizeof(marker), 0ULL};
+    VerbaLinea line = {marker, EMBED_SIZEOF(marker), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, TREE_MARKER);
@@ -77,19 +77,19 @@ EMBED_INLINE int mounts_grown(const RootCtx *args)
     const unsigned long long doubled = (s_mounts_bytes != 0ULL) ? (s_mounts_bytes * 2ULL) : MOUNTS_FIRST;
     const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_machine_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
-    for (unsigned long long at = 0ULL; at < s_mounts_bytes; at += sizeof(Mount))
+    for (unsigned long long at = 0ULL; at < s_mounts_bytes; at += EMBED_SIZEOF(Mount))
     {
         Mount mount;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_mounts_cell, .offset = (embed_word)at, .dst = &mount, .bytes = sizeof(mount)});
+            .cell = s_mounts_cell, .offset = (embed_word)at, .dst = &mount, .bytes = EMBED_SIZEOF(mount)});
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = &mount, .bytes = sizeof(mount)});
+            &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = &mount, .bytes = EMBED_SIZEOF(mount)});
     }
-    if (s_mounts_cell != NULL)
+    if (s_mounts_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_mounts_cell, g_machine_owner);
     }
@@ -102,7 +102,7 @@ EMBED_INLINE int tree_above(const RootCtx *args)
 {
     char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->start, .full = folder,
-                    .capacity = sizeof(folder)))
+                    .capacity = EMBED_SIZEOF(folder)))
     {
         return 0;
     }
@@ -113,16 +113,16 @@ EMBED_INLINE int tree_above(const RootCtx *args)
             return EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = folder,
                               .full = args->tree, .capacity = PATH_MAX_LEN);
         }
-        char *slash = NULL;
+        char *slash = EMBED_NULL;
         const unsigned long long slash_end =
             EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = folder,
                        .at = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .set = "/\\");
         slash = (slash_end != 0ULL) ? (folder + (slash_end - 1ULL)) : slash;
         // a root is where the path keeps no separator past the separator that ends its top
         const unsigned long long top = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = folder);
-        if ((slash == NULL) || (slash == folder) || ((top != 0ULL) && (slash == (folder + top - 1ULL))))
+        if ((slash == EMBED_NULL) || (slash == folder) || ((top != 0ULL) && (slash == (folder + top - 1ULL))))
         {
-            if ((slash != NULL) && (slash[1] != '\0'))
+            if ((slash != EMBED_NULL) && (slash[1] != '\0'))
             {
                 slash[1] = '\0';
                 continue;
@@ -137,9 +137,9 @@ int tree_on_find(const TreeCtx *args)
 {
     char named[PATH_MAX_LEN];
     char err_buf[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_ROOT",
-                   .value_out = named, .capacity = sizeof(named)) &&
+                   .value_out = named, .capacity = EMBED_SIZEOF(named)) &&
         EMBED_CALL(path_err_msg_full_internal.tree_at, PathErrMsgFullCtx, .path = named, .full = args->tree,
                    .err_msg = &err_msg))
     {
@@ -147,21 +147,21 @@ int tree_on_find(const TreeCtx *args)
     }
     char here[PATH_MAX_LEN];
     if (EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = here,
-                   .capacity_bytes = sizeof(here)) &&
+                   .capacity_bytes = EMBED_SIZEOF(here)) &&
         EMBED_CALL(tree_above, RootCtx, .start = here, .tree = args->tree))
     {
         return 1;
     }
     char program[PATH_MAX_LEN];
     if (EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                   .capacity_bytes = sizeof(program)))
+                   .capacity_bytes = EMBED_SIZEOF(program)))
     {
-        char *slash = NULL;
+        char *slash = EMBED_NULL;
         const unsigned long long slash_end =
             EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
                        .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = POOL_BYTES}), .set = "/\\");
         slash = (slash_end != 0ULL) ? (program + (slash_end - 1ULL)) : slash;
-        if (slash != NULL)
+        if (slash != EMBED_NULL)
         {
             *slash = '\0';
             return EMBED_CALL(tree_above, RootCtx, .start = program, .tree = args->tree);
@@ -174,7 +174,7 @@ int command_line_mount(const PathErrMsgNameCtx *args)
 {
     char full[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->path, .full = full,
-                    .capacity = sizeof(full)) ||
+                    .capacity = EMBED_SIZEOF(full)) ||
         (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = full) &&
          !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full)))
     {
@@ -188,8 +188,10 @@ int command_line_mount(const PathErrMsgNameCtx *args)
     Mount mount;
     for (unsigned int at = 0u; at < s_mounts; at += 1u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_mounts_cell, .offset = (embed_word)(at) * sizeof(Mount), .dst = &mount, .bytes = sizeof(Mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_mounts_cell,
+                                                                     .offset = (embed_word)(at)*EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(Mount)});
         if (cellul.eq(&(CatenaFinitaCfg){.src = mount.path, .other = full, .cap = PATH_MAX_LEN}))
         {
             memor.cpy(
@@ -199,7 +201,7 @@ int command_line_mount(const PathErrMsgNameCtx *args)
             return args->name_out[0] != '\0';
         }
     }
-    if (!EMBED_CALL(mounts_grown, RootCtx, .needed = ((unsigned long long)s_mounts + 1ULL) * sizeof(Mount)))
+    if (!EMBED_CALL(mounts_grown, RootCtx, .needed = ((unsigned long long)s_mounts + 1ULL) * EMBED_SIZEOF(Mount)))
     {
         mmgr_line_put(args->err_msg, command_line_message("root.window-no-room-another"));
         return 0;
@@ -211,7 +213,7 @@ int command_line_mount(const PathErrMsgNameCtx *args)
     const char *const base =
         full + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = full, .at = saved, .set = "/\\");
     char stem[NAME_MAX_LEN];
-    VerbaLinea stem_line = {stem, sizeof(stem), 0ULL};
+    VerbaLinea stem_line = {stem, EMBED_SIZEOF(stem), 0ULL};
     EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = &stem_line, .text = base, .set = "/\\", .with = "_");
     if ((mmgr_line_finish(&stem_line) == 0ULL) || (stem[0] == '\0'))
     {
@@ -228,9 +230,9 @@ int command_line_mount(const PathErrMsgNameCtx *args)
         for (unsigned int at = 0u; !reserved && (at < s_mounts); at += 1u)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_mounts_cell,
-                                                                         .offset = (embed_word)(at) * sizeof(Mount),
+                                                                         .offset = (embed_word)(at)*EMBED_SIZEOF(Mount),
                                                                          .dst = &mount,
-                                                                         .bytes = sizeof(Mount)});
+                                                                         .bytes = EMBED_SIZEOF(Mount)});
             reserved = cellul.eq(&(CatenaFinitaCfg){.src = mount.name, .other = args->name_out, .cap = NAME_MAX_LEN});
         }
         if (!reserved)
@@ -246,9 +248,9 @@ int command_line_mount(const PathErrMsgNameCtx *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = mount.name, .src = args->name_out, .cap = NAME_MAX_LEN});
     memor.cpy(&(MemoriaCfg){.dst = mount.path, .src = full, .bytes = PATH_MAX_LEN});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_mounts_cell,
-                                                                  .offset = (embed_word)(s_mounts) * sizeof(Mount),
+                                                                  .offset = (embed_word)(s_mounts)*EMBED_SIZEOF(Mount),
                                                                   .src = &mount,
-                                                                  .bytes = sizeof(Mount)});
+                                                                  .bytes = EMBED_SIZEOF(Mount)});
     s_mounts += 1u;
     return 1;
 }
@@ -260,17 +262,19 @@ void command_line_unmount(const ErrMsgNameCtx *args)
     for (unsigned int at = 0u; at < s_mounts; at += 1u)
     {
         Mount mount;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_mounts_cell, .offset = (embed_word)(at) * sizeof(Mount), .dst = &mount, .bytes = sizeof(Mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_mounts_cell,
+                                                                     .offset = (embed_word)(at)*EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(Mount)});
         if (!cellul.eq(&(CatenaFinitaCfg){.src = mount.name, .other = args->name, .cap = NAME_MAX_LEN}))
         {
             if (remaining != at)
             {
                 (void)g_platform_guard->movable_buf_write(
                     &(CarcerMovableCfg){.cell = s_mounts_cell,
-                                        .offset = (embed_word)(remaining) * sizeof(Mount),
+                                        .offset = (embed_word)(remaining)*EMBED_SIZEOF(Mount),
                                         .src = &mount,
-                                        .bytes = sizeof(Mount)});
+                                        .bytes = EMBED_SIZEOF(Mount)});
             }
             remaining += 1u;
         }
@@ -297,7 +301,7 @@ int machine_inside(const JupyterRootCtx *args)
     {
         const char *const slash =
             cellul.chr(&(CatenaFinitaCfg){.src = args->relative + 1, .cap = POOL_BYTES, .byte = '/'});
-        const embed_word length = (slash != NULL)
+        const embed_word length = (slash != EMBED_NULL)
                                       ? (embed_word)(slash - args->relative - 1)
                                       : cellul.len(&(CatenaFinitaCfg){.src = args->relative + 1, .cap = POOL_BYTES});
         int found = 0;
@@ -305,9 +309,9 @@ int machine_inside(const JupyterRootCtx *args)
         {
             Mount mount;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_mounts_cell,
-                                                                         .offset = (embed_word)(at) * sizeof(Mount),
+                                                                         .offset = (embed_word)(at)*EMBED_SIZEOF(Mount),
                                                                          .dst = &mount,
-                                                                         .bytes = sizeof(Mount)});
+                                                                         .bytes = EMBED_SIZEOF(Mount)});
             if ((cellul.len(&(CatenaFinitaCfg){.src = mount.name, .cap = NAME_MAX_LEN}) == length) &&
                 EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = mount.name, .other_pointer = args->relative + 1,
                            .size = length))
@@ -325,9 +329,9 @@ int machine_inside(const JupyterRootCtx *args)
                                                    .count = 1u});
             return 0;
         }
-        rest = (slash != NULL) ? (slash + 1) : "";
+        rest = (slash != EMBED_NULL) ? (slash + 1) : "";
     }
-    else if (args->root != NULL)
+    else if (args->root != EMBED_NULL)
     {
         mmgr_line_put(&line, args->root);
     }
@@ -371,7 +375,7 @@ int machine_inside(const JupyterRootCtx *args)
 void machine_full(const JupyterRootCtx *args)
 {
     char err_buf[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = args->relative,
                     .joined = args->joined, .err_msg = &err_msg))
     {
@@ -379,7 +383,7 @@ void machine_full(const JupyterRootCtx *args)
         const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->relative) != 0ULL;
         VerbaLinea line = {args->joined, PATH_MAX_LEN, 0ULL};
         // with no tree open, a path under the tree has no place, and the empty path names nothing to open
-        if (whole || (args->root != NULL))
+        if (whole || (args->root != EMBED_NULL))
         {
             mmgr_line_put(&line, whole ? "" : args->root);
             mmgr_line_put(&line, whole ? "" : "/");
@@ -411,9 +415,9 @@ void command_line_relative(const PathRootCtx *args)
         for (unsigned int at = 0u; at < s_mounts; at += 1u)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_mounts_cell,
-                                                                         .offset = (embed_word)(at) * sizeof(Mount),
+                                                                         .offset = (embed_word)(at)*EMBED_SIZEOF(Mount),
                                                                          .dst = &mount,
-                                                                         .bytes = sizeof(Mount)});
+                                                                         .bytes = EMBED_SIZEOF(Mount)});
             const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = PATH_MAX_LEN});
             if (EMBED_CALL(machine_starts_with, RootCtx, .path = args->path, .base = mount.path) && (length >= longest))
             {
@@ -423,10 +427,11 @@ void command_line_relative(const PathRootCtx *args)
         }
         if (found < s_mounts)
         {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_mounts_cell,
-                                                                         .offset = (embed_word)(found) * sizeof(Mount),
-                                                                         .dst = &mount,
-                                                                         .bytes = sizeof(Mount)});
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = s_mounts_cell,
+                                    .offset = (embed_word)(found)*EMBED_SIZEOF(Mount),
+                                    .dst = &mount,
+                                    .bytes = EMBED_SIZEOF(Mount)});
             mmgr_line_ch(&line, '@');
             mmgr_line_put(&line, mount.name);
             rest = args->path + longest;

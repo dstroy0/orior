@@ -43,18 +43,18 @@ static SkeletonTextKept s_kept;
 // bytes again as room takes its place. 1, or 0 where the pool has no room, and there is then no cell
 static int text_room_taken(embed_word bytes)
 {
-    if ((s_kept.cell != NULL) && (bytes <= s_kept.room))
+    if ((s_kept.cell != EMBED_NULL) && (bytes <= s_kept.room))
     {
         return 1;
     }
-    if (s_kept.cell != NULL)
+    if (s_kept.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(s_kept.cell, g_skeleton_owner);
     }
     s_kept.room = bytes + (bytes / 2u);
     s_kept.cell = g_platform_guard->persistent_buf_alloc(s_kept.room, g_skeleton_owner);
-    s_kept.room = (s_kept.cell != NULL) ? s_kept.room : 0u;
-    return s_kept.cell != NULL;
+    s_kept.room = (s_kept.cell != EMBED_NULL) ? s_kept.room : 0u;
+    return s_kept.cell != EMBED_NULL;
 }
 
 // the records of a table with room for TEXT_RECORDS new ones, and with no more than `most`
@@ -98,10 +98,10 @@ static int text_kept_read(const char *text, unsigned long long length)
     // and the links a sixteenth. The rest holds their alignment. Each share is below the bytes of the cell, which an
     // unsigned int counts
     const embed_word spare = ((s_kept.room - bytes) > TEXT_SPARE) ? (s_kept.room - bytes) : 0u;
-    counts.keys += (unsigned int)((spare / 2u) / sizeof(Reddo2dKey));
-    counts.numbers += (unsigned int)((spare / 4u) / sizeof(float));
+    counts.keys += (unsigned int)((spare / 2u) / EMBED_SIZEOF(Reddo2dKey));
+    counts.numbers += (unsigned int)((spare / 4u) / EMBED_SIZEOF(float));
     counts.strings += (unsigned int)(spare / 8u);
-    counts.links += (unsigned int)((spare / 16u) / sizeof(unsigned int));
+    counts.links += (unsigned int)((spare / 16u) / EMBED_SIZEOF(unsigned int));
     unsigned int line = 0u;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_kept.cell,
                .skeleton = &s_kept.skeleton);
@@ -143,7 +143,7 @@ static void text_given(const EachTextLengthCfg *given)
     SkeletonTextCfg use = *(const SkeletonTextCfg *)given->context;
     use.text = given->text;
     use.length = given->length;
-    if ((use.run != NULL) && !use.lined)
+    if ((use.run != EMBED_NULL) && !use.lined)
     {
         use.run->text = given->text;
         use.run->length = given->length;
@@ -170,7 +170,7 @@ static void text_setup_given(const EachTextLengthCfg *given)
                                         // a text under REDDO2D_FILE_BYTES fits an embed_word
                                         .cap = (embed_word)given->length, .byte = '\n');
     use->run->text = given->text;
-    use->run->length = (stop != NULL) ? ((unsigned long long)(stop - given->text) + 1ULL) : 0ULL;
+    use->run->length = (stop != EMBED_NULL) ? ((unsigned long long)(stop - given->text) + 1ULL) : 0ULL;
     use->run->owner = g_skeleton_owner;
     use->run->past = EMBED_CALL(reddo2d_skeleton_line.tail, Reddo2dSkeletonLineCfg, .skeleton_read = &s_kept.skeleton);
     text_kept_used(use);
@@ -181,14 +181,14 @@ void skeleton_text_used(const SkeletonTextCfg *args)
     SkeletonTextCfg use = *args;
     R2dTextMarks marks;
     const int kept = r2d_text_marks(args->key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads;
-    if (use.run != NULL)
+    if (use.run != EMBED_NULL)
     {
         use.run->key = args->key;
         use.run->lines = skeleton_text_lines;
         use.run->total = marks.lines;
         use.run->owner = g_skeleton_owner;
     }
-    if (kept && ((use.run == NULL) || use.lined))
+    if (kept && ((use.run == EMBED_NULL) || use.lined))
     {
         text_kept_used(&use);
         return;
@@ -218,7 +218,7 @@ Reddo2dSkeleton *skeleton_text_kept(const char *key)
     R2dTextMarks marks;
     const int kept =
         r2d_text_marks(key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads && (s_kept.uses == 0u);
-    return kept ? &s_kept.skeleton : NULL;
+    return kept ? &s_kept.skeleton : EMBED_NULL;
 }
 
 // a use that only reads the text
@@ -239,7 +239,7 @@ static int text_fits(const Reddo2dSkeleton *skeleton, const Reddo2dSkeletonCount
 int skeleton_text_roomed(const char *key, const Reddo2dSkeletonCounts *more)
 {
     const Reddo2dSkeleton *skeleton = skeleton_text_kept(key);
-    if ((skeleton != NULL) && text_fits(skeleton, more))
+    if ((skeleton != EMBED_NULL) && text_fits(skeleton, more))
     {
         return 1;
     }
@@ -252,7 +252,7 @@ int skeleton_text_roomed(const char *key, const Reddo2dSkeletonCounts *more)
     skeleton_text_used(&(SkeletonTextCfg){.key = key, .use = text_only_read});
     s_kept.more = (Reddo2dSkeletonCounts){.keys = 0u};
     skeleton = skeleton_text_kept(key);
-    return (skeleton != NULL) && text_fits(skeleton, more);
+    return (skeleton != EMBED_NULL) && text_fits(skeleton, more);
 }
 
 void skeleton_text_followed(const char *key)
@@ -276,7 +276,7 @@ static int text_ends_at(const char *key, Position at)
     const unsigned int last = (unsigned int)marks.lines;
     char *const text = EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = &run, .line = last, .last = last,
                                   .length_out = &length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -293,7 +293,7 @@ int skeleton_text_replaced(const R2dTextCfg *input)
     const int plain = (input->from.col == 0ULL) && (whole == (input->to.col == 0ULL));
     // Lines that come after a last line with no line end begin with that line end, and the last line stays. A last line
     // that the replace takes out can also come in with a line end or with none
-    const int ends = (kept != NULL) && !plain && text_ends_at(input->key, input->to);
+    const int ends = (kept != EMBED_NULL) && !plain && text_ends_at(input->key, input->to);
     const int opens = ends && (input->from.line == input->to.line) && (input->from.col == input->to.col) &&
                       (input->from.col != 0ULL) && (input->length > 1ULL) && (input->text[0] == '\n');
     if (!r2d_text.replaced(input))
@@ -305,7 +305,7 @@ int skeleton_text_replaced(const R2dTextCfg *input)
         opens ? 0ULL : ((input->to.line - input->from.line) + ((input->to.col != 0ULL) ? 1ULL : 0ULL));
     const unsigned long long first = input->from.line + (opens ? 2ULL : 1ULL);
     const unsigned long long skipped = opens ? 1ULL : 0ULL;
-    if ((kept != NULL) && (plain || opens || (ends && (input->from.col == 0ULL))) &&
+    if ((kept != EMBED_NULL) && (plain || opens || (ends && (input->from.col == 0ULL))) &&
         (input->length < REDDO2D_FILE_BYTES) &&
         // the lines and the bytes of a text under REDDO2D_FILE_BYTES fit an unsigned int. The lines of a skeleton count
         // from 1, and those of a view from 0
@@ -324,8 +324,8 @@ static int text_pieces_written(const char *key, const R2dSkeletonRun *run, const
                                unsigned int count)
 {
     FilePageEdit *const edits =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(FilePageEdit), g_skeleton_owner);
-    if (edits == NULL)
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * EMBED_SIZEOF(FilePageEdit), g_skeleton_owner);
+    if (edits == EMBED_NULL)
     {
         return 0;
     }
@@ -347,20 +347,20 @@ int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run)
     // the pieces of a run are below the lines of its text
     const unsigned int count = (unsigned int)run->pieces.count;
     Reddo2dSkeletonPiece *const pieces = dopesheet_array_copied(&run->pieces, g_skeleton_owner);
-    if (pieces == NULL)
+    if (pieces == EMBED_NULL)
     {
         return 0;
     }
     Reddo2dSkeleton *const kept = skeleton_text_kept(key);
     const int taken = text_pieces_written(key, run, pieces, count);
-    if (taken && (kept != NULL) &&
+    if (taken && (kept != EMBED_NULL) &&
         (EMBED_CALL(reddo2d_skeleton.pieces_put, Reddo2dSkeletonCfg, .skeleton = kept, .pieces_read = pieces,
                     .pieces_count = count, .text = run->cell, .way = run->way,
                     .owner = g_skeleton_owner) == REDDO2D_READ))
     {
         skeleton_text_followed(key);
     }
-    else if (kept != NULL)
+    else if (kept != EMBED_NULL)
     {
         // the skeleton can have a part of the pieces, and the next use reads the text
         skeleton_text_lost();
@@ -373,8 +373,8 @@ int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run)
 // keys, costs more there than one read of the text
 #define TEXT_STEP_WRITES 64u
 
-// A step of undo in the skeleton that r2d keeps: the skeleton, or NULL once it needs a read. Then the count of its
-// writes
+// A step of undo in the skeleton that r2d keeps: the skeleton, or EMBED_NULL once it needs a read. Then the count of
+// its writes
 typedef struct
 {
     Reddo2dSkeleton *kept;
@@ -388,10 +388,10 @@ static void text_step_wrote(const R2dTextCfg *write, void *context)
     const int whole = (write->length == 0ULL) || (write->text[write->length - 1ULL] == '\n');
     const int plain = (write->from.col == 0ULL) && (write->to.col == 0ULL) && whole;
     stepped->writes += 1u;
-    if ((stepped->kept == NULL) || !plain || (stepped->writes > TEXT_STEP_WRITES) ||
+    if ((stepped->kept == EMBED_NULL) || !plain || (stepped->writes > TEXT_STEP_WRITES) ||
         (write->length >= REDDO2D_FILE_BYTES))
     {
-        stepped->kept = NULL;
+        stepped->kept = EMBED_NULL;
         return;
     }
     // The lines and the bytes of a text under REDDO2D_FILE_BYTES fit an unsigned int. The lines of a skeleton count
@@ -407,16 +407,16 @@ static void text_step_wrote(const R2dTextCfg *write, void *context)
     unsigned int put = reddo2d_skeleton.keys_put(&change);
     // the lines outside of the animations are no lines of keys, and that refusal leaves the tables as they were
     put = (put == REDDO2D_UNKNOWN) ? reddo2d_skeleton.put(&change) : put;
-    stepped->kept = (put == REDDO2D_READ) ? stepped->kept : NULL;
+    stepped->kept = (put == REDDO2D_READ) ? stepped->kept : EMBED_NULL;
 }
 
 int skeleton_text_stepped(const R2dTextCfg *args)
 {
     TextStepped stepped = {.kept = skeleton_text_kept(args->key)};
-    const int kept = stepped.kept != NULL;
+    const int kept = stepped.kept != EMBED_NULL;
     const int whole = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = args->key, .name = args->name,
                                  .err_msg = args->err_msg, .wrote = text_step_wrote, .context = &stepped);
-    if (whole && (stepped.kept != NULL))
+    if (whole && (stepped.kept != EMBED_NULL))
     {
         skeleton_text_followed(args->key);
     }
@@ -434,8 +434,8 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
     const Reddo2dSkeleton *const kept = skeleton_text_kept(args->key);
     Reddo2dSkeletonCounts more;
     // a run is under REDDO2D_FILE_BYTES, and it fits an unsigned int
-    if ((kept == NULL) || (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = run->cell,
-                                      .length = (unsigned int)run->bytes, .counts_out = &more) != REDDO2D_READ))
+    if ((kept == EMBED_NULL) || (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = run->cell,
+                                            .length = (unsigned int)run->bytes, .counts_out = &more) != REDDO2D_READ))
     {
         return 0;
     }
@@ -447,9 +447,10 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
     const unsigned int adds[] = {more.bones,  more.slots,      more.skins, more.constraints, more.attachments,
                                  more.shapes, more.numbers,    more.links, more.events,      more.keys,
                                  more.tags,   more.animations, more.names, more.strings,     more.psds};
-    _Static_assert(sizeof(counts) == ((sizeof(rooms) / sizeof(rooms[0])) * sizeof(unsigned int)),
+    _Static_assert(EMBED_SIZEOF(counts) ==
+                       ((EMBED_SIZEOF(rooms) / EMBED_SIZEOF(rooms[0])) * EMBED_SIZEOF(unsigned int)),
                    "skeleton_text.c: each count has its room");
-    for (unsigned int at = 0u; at < (sizeof(adds) / sizeof(adds[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(adds) / EMBED_SIZEOF(adds[0])); at += 1u)
     {
         // the counts of two texts under REDDO2D_FILE_BYTES are far inside an unsigned int
         *rooms[at] += adds[at];
@@ -459,7 +460,7 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
     // the tables of a text under REDDO2D_FILE_BYTES fit an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
         (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_skeleton_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -467,12 +468,13 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
     EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = kept, .counts = &counts, .cell = cell,
                .skeleton = &copy);
     Reddo2dSkeletonPiece *const pieces = dopesheet_array_copied(&run->pieces, g_skeleton_owner);
-    const int put = (pieces != NULL) && (EMBED_CALL(reddo2d_skeleton.pieces_put, Reddo2dSkeletonCfg, .skeleton = &copy,
-                                                    .pieces_read = pieces,
-                                                    // the pieces of a run are below the lines of its text
-                                                    .pieces_count = (unsigned int)run->pieces.count, .text = run->cell,
-                                                    .way = run->way, .owner = g_skeleton_owner) == REDDO2D_READ);
-    if (pieces != NULL)
+    const int put =
+        (pieces != EMBED_NULL) &&
+        (EMBED_CALL(reddo2d_skeleton.pieces_put, Reddo2dSkeletonCfg, .skeleton = &copy, .pieces_read = pieces,
+                    // the pieces of a run are below the lines of its text
+                    .pieces_count = (unsigned int)run->pieces.count, .text = run->cell, .way = run->way,
+                    .owner = g_skeleton_owner) == REDDO2D_READ);
+    if (pieces != EMBED_NULL)
     {
         g_platform_guard->buf_release(pieces, g_skeleton_owner);
     }
@@ -501,8 +503,8 @@ void skeleton_text_lost(void)
 int skeleton_text_copied(const char *key, SkeletonTextCopy *copy)
 {
     const Reddo2dSkeleton *const kept = skeleton_text_kept(key);
-    copy->cell = NULL;
-    return (kept != NULL) && skeleton_text_copy_made(kept, copy);
+    copy->cell = EMBED_NULL;
+    return (kept != EMBED_NULL) && skeleton_text_copy_made(kept, copy);
 }
 
 int skeleton_text_copy_made(const Reddo2dSkeleton *skeleton, SkeletonTextCopy *copy)
@@ -510,10 +512,10 @@ int skeleton_text_copy_made(const Reddo2dSkeleton *skeleton, SkeletonTextCopy *c
     // the tables of a text under REDDO2D_FILE_BYTES fit an embed_word
     const embed_word tables =
         (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &skeleton->count);
-    copy->bytes = tables + sizeof(Reddo2dSkeleton);
+    copy->bytes = tables + EMBED_SIZEOF(Reddo2dSkeleton);
     // the copy has pointers into its own cell, and it outlasts the call that makes it: the persistent tier
     copy->cell = g_platform_guard->persistent_buf_alloc(copy->bytes, g_skeleton_owner);
-    if (copy->cell == NULL)
+    if (copy->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -521,29 +523,30 @@ int skeleton_text_copy_made(const Reddo2dSkeleton *skeleton, SkeletonTextCopy *c
     EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .cell = copy->cell,
                .skeleton = &copy->skeleton);
     Reddo2dSkeleton head = copy->skeleton;
-    head.bones = NULL;
-    head.slots = NULL;
-    head.skins = NULL;
-    head.constraints = NULL;
-    head.attachments = NULL;
-    head.shapes = NULL;
-    head.numbers = NULL;
-    head.links = NULL;
-    head.events = NULL;
-    head.animations = NULL;
-    head.keys = NULL;
-    head.tags = NULL;
-    head.names = NULL;
-    head.strings = NULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unsigned char *)copy->cell + tables, .src = &head, .bytes = sizeof(head));
+    head.bones = EMBED_NULL;
+    head.slots = EMBED_NULL;
+    head.skins = EMBED_NULL;
+    head.constraints = EMBED_NULL;
+    head.attachments = EMBED_NULL;
+    head.shapes = EMBED_NULL;
+    head.numbers = EMBED_NULL;
+    head.links = EMBED_NULL;
+    head.events = EMBED_NULL;
+    head.animations = EMBED_NULL;
+    head.keys = EMBED_NULL;
+    head.tags = EMBED_NULL;
+    head.names = EMBED_NULL;
+    head.strings = EMBED_NULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unsigned char *)copy->cell + tables, .src = &head,
+               .bytes = EMBED_SIZEOF(head));
     return 1;
 }
 
 void skeleton_text_copy_ended(SkeletonTextCopy *copy)
 {
-    if (copy->cell != NULL)
+    if (copy->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(copy->cell, g_skeleton_owner);
-        copy->cell = NULL;
+        copy->cell = EMBED_NULL;
     }
 }

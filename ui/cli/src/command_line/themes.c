@@ -45,27 +45,27 @@ typedef struct
 // the theme at `at` of `themes_read`, read into `theme`, which stays zero where the themes have no cell
 EMBED_INLINE void theme_at_read(const ThemesCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->theme, .val = 0, .bytes = sizeof(*args->theme)});
-    if (args->themes_read->cell != NULL)
+    memor.set(&(MemoriaCfg){.dst = args->theme, .val = 0, .bytes = EMBED_SIZEOF(*args->theme)});
+    if (args->themes_read->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->themes_read->cell,
-                                .offset = (unsigned long long)args->at * sizeof(CliTheme),
+                                .offset = (unsigned long long)args->at * EMBED_SIZEOF(CliTheme),
                                 .dst = args->theme,
-                                .bytes = sizeof(CliTheme)});
+                                .bytes = EMBED_SIZEOF(CliTheme)});
     }
 }
 
 // `theme_read` written as the theme at `at` of `themes_read`
 EMBED_INLINE void theme_at_write(const ThemesCtx *args)
 {
-    if (args->themes_read->cell != NULL)
+    if (args->themes_read->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->themes_read->cell,
-                                .offset = (unsigned long long)args->at * sizeof(CliTheme),
+                                .offset = (unsigned long long)args->at * EMBED_SIZEOF(CliTheme),
                                 .src = args->theme_read,
-                                .bytes = sizeof(CliTheme)});
+                                .bytes = EMBED_SIZEOF(CliTheme)});
     }
 }
 
@@ -73,20 +73,20 @@ int cli_themes_init(const CliThemesOwnerCfg *args)
 {
     CliThemes *const themes = args->themes;
     themes->cell =
-        g_platform_guard->movable_buf_alloc((unsigned long long)CLI_THEMES_MAX * sizeof(CliTheme), args->owner);
+        g_platform_guard->movable_buf_alloc((unsigned long long)CLI_THEMES_MAX * EMBED_SIZEOF(CliTheme), args->owner);
     themes->owner = args->owner;
     themes->count = 0u;
-    return themes->cell != NULL;
+    return themes->cell != EMBED_NULL;
 }
 
 void cli_themes_free(const CliThemesOwnerCfg *args)
 {
     CliThemes *const themes = args->themes;
-    if (themes->cell != NULL)
+    if (themes->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(themes->cell, themes->owner);
     }
-    themes->cell = NULL;
+    themes->cell = EMBED_NULL;
     themes->count = 0u;
 }
 
@@ -104,17 +104,17 @@ int cli_theme_get(const CliThemesAtCfg *args)
 EMBED_INLINE void theme_text_copy(const ThemesCtx *args)
 {
     VerbaLinea line = {args->out_text, args->capacity, 0ULL};
-    mmgr_line_put(&line, (args->text != NULL) ? args->text : "");
+    mmgr_line_put(&line, (args->text != EMBED_NULL) ? args->text : "");
     (void)mmgr_line_finish(&line);
 }
 
-// the string member `name` of the object `node`, NULL where none is or it is no string
+// the string member `name` of the object `node`, EMBED_NULL where none is or it is no string
 EMBED_INLINE const char *theme_member_text(const ThemesCtx *args)
 {
     const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                            .object = args->node, .name = args->name);
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json, .node = member,
-                      .length_pointer = NULL);
+                      .length_pointer = EMBED_NULL);
 }
 
 // the theme `node` read into `theme`. 1, or 0 where the object names no theme of the window's scheme. The call leaves
@@ -127,15 +127,16 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     const char *const base = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = args->node, .name = "base");
     const unsigned int colors = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = args->node, .name = "colors");
-    if ((name == NULL) || (name[0] == '\0') || (base == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = base, .other = s_base, .cap = sizeof(s_base)}) ||
+    if ((name == EMBED_NULL) || (name[0] == '\0') || (base == EMBED_NULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = base, .other = s_base, .cap = EMBED_SIZEOF(s_base)}) ||
         !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = colors,
                     .type = CFG_JSON_OBJECT))
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = theme, .val = 0, .bytes = sizeof(*theme)});
-    EMBED_CALL(theme_text_copy, ThemesCtx, .text = name, .out_text = theme->name, .capacity = sizeof(theme->name));
+    memor.set(&(MemoriaCfg){.dst = theme, .val = 0, .bytes = EMBED_SIZEOF(*theme)});
+    EMBED_CALL(theme_text_copy, ThemesCtx, .text = name, .out_text = theme->name,
+               .capacity = EMBED_SIZEOF(theme->name));
     for (unsigned int member = json->node[colors].first; member != JSON_NONE; member = json->node[member].next)
     {
         unsigned long long length = 0ULL;
@@ -143,13 +144,14 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
                                              .json_read = json, .node = member, .length_pointer = &length);
         Color color = 0u;
         const char *const key = json->text + json->node[member].key;
-        if ((value != NULL) && (theme->colors < CLI_THEME_COLORS) &&
+        if ((value != EMBED_NULL) && (theme->colors < CLI_THEME_COLORS) &&
             (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_THEME_NAME}) < CLI_THEME_NAME) &&
             EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = value, .length = length,
                        .current = 0xff000000u, .color_pointer = &color))
         {
             CliThemeColor *const one = &theme->color[theme->colors];
-            EMBED_CALL(theme_text_copy, ThemesCtx, .text = key, .out_text = one->name, .capacity = sizeof(one->name));
+            EMBED_CALL(theme_text_copy, ThemesCtx, .text = key, .out_text = one->name,
+                       .capacity = EMBED_SIZEOF(one->name));
             one->color = color;
             theme->colors += 1u;
         }
@@ -164,19 +166,19 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     {
         const char *const pattern =
             EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = item, .name = "pattern");
-        if ((pattern == NULL) || (pattern[0] == '\0') || (theme->icons >= CLI_THEME_ICONS))
+        if ((pattern == EMBED_NULL) || (pattern[0] == '\0') || (theme->icons >= CLI_THEME_ICONS))
         {
             continue;
         }
         CliThemeIcon *const icon = &theme->icon[theme->icons];
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = pattern, .out_text = icon->pattern,
-                   .capacity = sizeof(icon->pattern));
+                   .capacity = EMBED_SIZEOF(icon->pattern));
         EMBED_CALL(theme_text_copy, ThemesCtx,
                    .text = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = item, .name = "mark"),
-                   .out_text = icon->mark, .capacity = sizeof(icon->mark));
+                   .out_text = icon->mark, .capacity = EMBED_SIZEOF(icon->mark));
         EMBED_CALL(theme_text_copy, ThemesCtx,
                    .text = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = item, .name = "color"),
-                   .out_text = icon->color, .capacity = sizeof(icon->color));
+                   .out_text = icon->color, .capacity = EMBED_SIZEOF(icon->color));
         theme->icons += 1u;
     }
     // The image's path, none where the path passes its bound. Then its share, which stays the default where the
@@ -186,10 +188,10 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = json, .object = args->node, .name = "image"),
                                          .length_pointer = &image_length);
-    if ((image != NULL) && (image_length < CLI_THEME_IMAGE))
+    if ((image != EMBED_NULL) && (image_length < CLI_THEME_IMAGE))
     {
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = image, .out_text = theme->image,
-                   .capacity = sizeof(theme->image));
+                   .capacity = EMBED_SIZEOF(theme->image));
     }
     theme->image_share = CLI_THEME_IMAGE_SHARE;
     const unsigned int share = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -214,10 +216,10 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
 EMBED_INLINE unsigned int theme_tree_alloc(const CliThemesTextCfg *args, Json *json)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    if ((args->text == NULL) || (args->size == 0ULL))
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    if ((args->text == EMBED_NULL) || (args->size == 0ULL))
     {
         return JSON_NONE;
     }
@@ -237,12 +239,12 @@ void cli_themes_read(const CliThemesTextCfg *args)
         return;
     }
     // each theme read into a record of this call, then written into the themes' cell
-    CliTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), args->owner);
+    CliTheme *const one = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*one), args->owner);
     for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                         .node = root, .type = CFG_JSON_ARRAY)
                                  ? json.node[root].first
                                  : JSON_NONE;
-         (one != NULL) && (item != JSON_NONE) && (themes->count < CLI_THEMES_MAX); item = json.node[item].next)
+         (one != EMBED_NULL) && (item != JSON_NONE) && (themes->count < CLI_THEMES_MAX); item = json.node[item].next)
     {
         if (EMBED_CALL(theme_object_read, ThemesCtx, .json = &json, .node = item, .theme = one))
         {
@@ -320,7 +322,7 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
     {
         char value[CLI_THEME_COLOR_TEXT];
         EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = theme->color[at].color, .text = value,
-                   .size = sizeof(value), .alpha_always = 0);
+                   .size = EMBED_SIZEOF(value), .alpha_always = 0);
         EMBED_CALL(theme_member_write, ThemesCtx, .out = out, .pretty = pretty, .indent = inner + 1u, .node = at,
                    .name = theme->color[at].name, .text = value);
     }
@@ -373,8 +375,8 @@ void cli_themes_text(const CliThemesOutCfg *args)
     const CliThemes *const themes = args->themes_read;
     mmgr_line_ch(args->out, '[');
     // each theme read into a record of this call for the write
-    CliTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), themes->owner);
-    for (unsigned int at = 0u; (one != NULL) && (at < themes->count); at += 1u)
+    CliTheme *const one = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*one), themes->owner);
+    for (unsigned int at = 0u; (one != EMBED_NULL) && (at < themes->count); at += 1u)
     {
         EMBED_CALL(theme_at_read, ThemesCtx, .themes_read = themes, .at = at, .theme = one);
         mmgr_line_put(args->out, (at != 0u) ? "," : "");
@@ -394,7 +396,7 @@ unsigned int cli_theme_find(const CliThemesNameCfg *args)
 {
     const CliThemes *const themes = args->themes_read;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_THEME_NAME});
-    if ((themes->cell == NULL) || (length >= CLI_THEME_NAME))
+    if ((themes->cell == EMBED_NULL) || (length >= CLI_THEME_NAME))
     {
         return themes->count;
     }
@@ -403,7 +405,7 @@ unsigned int cli_theme_find(const CliThemesNameCfg *args)
     {
         if (g_platform_guard->movable_buf_compare(
                 &(CarcerMovableCfg){.cell = themes->cell,
-                                    .offset = (unsigned long long)at * sizeof(CliTheme),
+                                    .offset = (unsigned long long)at * EMBED_SIZEOF(CliTheme),
                                     .src = args->name,
                                     .bytes = length + 1ULL}) == 0)
         {
@@ -422,7 +424,8 @@ EMBED_INLINE int theme_name_taken(const CliThemesNameCfg *args)
 
 void cli_theme_free_name(const CliThemesNameCfg *args)
 {
-    const char *const wanted = ((args->name != NULL) && (args->name[0] != '\0')) ? args->name : CLI_THEME_BASE_NAME;
+    const char *const wanted =
+        ((args->name != EMBED_NULL) && (args->name[0] != '\0')) ? args->name : CLI_THEME_BASE_NAME;
     if (!theme_name_taken(&(CliThemesNameCfg){.themes_read = args->themes_read, .name = wanted}))
     {
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = wanted, .out_text = args->name_out, .capacity = CLI_THEME_NAME);
@@ -460,23 +463,23 @@ void cli_theme_free_name(const CliThemesNameCfg *args)
 unsigned int cli_theme_add(const CliThemesAtNameCfg *args)
 {
     CliThemes *const themes = args->themes;
-    if ((themes->count >= CLI_THEMES_MAX) || (themes->cell == NULL))
+    if ((themes->count >= CLI_THEMES_MAX) || (themes->cell == EMBED_NULL))
     {
         return themes->count;
     }
     // the theme made in a record of this call: the one at `from` under the new name, or an empty one
-    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
-    if (theme == NULL)
+    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*theme), themes->owner);
+    if (theme == EMBED_NULL)
     {
         return themes->count;
     }
-    memor.set(&(MemoriaCfg){.dst = theme, .val = 0, .bytes = sizeof(*theme)});
+    memor.set(&(MemoriaCfg){.dst = theme, .val = 0, .bytes = EMBED_SIZEOF(*theme)});
     if (args->from < themes->count)
     {
         EMBED_CALL(theme_at_read, ThemesCtx, .themes_read = themes, .at = args->from, .theme = theme);
     }
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->name, .out_text = theme->name,
-               .capacity = sizeof(theme->name));
+               .capacity = EMBED_SIZEOF(theme->name));
     EMBED_CALL(theme_at_write, ThemesCtx, .themes_read = themes, .at = themes->count, .theme_read = theme);
     g_platform_guard->buf_release(theme, themes->owner);
     themes->count += 1u;
@@ -491,14 +494,14 @@ void cli_theme_remove(const CliThemesAtCfg *args)
         return;
     }
     // each theme after the one taken out moved down one place through a record of this call
-    CliTheme *const moved = g_platform_guard->temporary_buf_alloc(sizeof(*moved), themes->owner);
-    for (unsigned int at = args->at + 1u; (moved != NULL) && (at < themes->count); at += 1u)
+    CliTheme *const moved = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*moved), themes->owner);
+    for (unsigned int at = args->at + 1u; (moved != EMBED_NULL) && (at < themes->count); at += 1u)
     {
         EMBED_CALL(theme_at_read, ThemesCtx, .themes_read = themes, .at = at, .theme = moved);
         EMBED_CALL(theme_at_write, ThemesCtx, .themes_read = themes, .at = at - 1u, .theme_read = moved);
     }
     g_platform_guard->buf_release(moved, themes->owner);
-    themes->count -= (moved != NULL) ? 1u : 0u;
+    themes->count -= (moved != EMBED_NULL) ? 1u : 0u;
 }
 
 // the theme at `at` of `themes_read`, read into `theme`, changed by `each`, and written back. The answer is that of
@@ -510,8 +513,8 @@ EMBED_INLINE int theme_changed(const CliThemesAtCfg *args, int (*each)(const The
     {
         return 0;
     }
-    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
-    if (theme == NULL)
+    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*theme), themes->owner);
+    if (theme == EMBED_NULL)
     {
         return 0;
     }
@@ -531,7 +534,7 @@ EMBED_INLINE int theme_changed(const CliThemesAtCfg *args, int (*each)(const The
 static int theme_renamed(const ThemesCtx *args)
 {
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->name, .out_text = args->theme->name,
-               .capacity = sizeof(args->theme->name));
+               .capacity = EMBED_SIZEOF(args->theme->name));
     return 1;
 }
 
@@ -569,7 +572,7 @@ static int theme_color_changed(const ThemesCtx *args)
     {
         CliThemeColor *const one = &theme->color[theme->colors];
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->name, .out_text = one->name,
-                   .capacity = sizeof(one->name));
+                   .capacity = EMBED_SIZEOF(one->name));
         one->color = args->color;
         theme->colors += 1u;
         return 1;
@@ -599,8 +602,8 @@ int cli_theme_color_get(const CliThemesAtColorCfg *args)
     {
         return 0;
     }
-    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
-    if (theme == NULL)
+    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*theme), themes->owner);
+    if (theme == EMBED_NULL)
     {
         return 0;
     }
@@ -646,16 +649,17 @@ static int theme_icon_changed(const ThemesCtx *args)
     }
     CliThemeIcon *const icon = &theme->icon[place];
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->pattern, .out_text = icon->pattern,
-               .capacity = sizeof(icon->pattern));
-    EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->mark, .out_text = icon->mark, .capacity = sizeof(icon->mark));
+               .capacity = EMBED_SIZEOF(icon->pattern));
+    EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->mark, .out_text = icon->mark,
+               .capacity = EMBED_SIZEOF(icon->mark));
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->color_text, .out_text = icon->color,
-               .capacity = sizeof(icon->color));
+               .capacity = EMBED_SIZEOF(icon->color));
     return 1;
 }
 
 void cli_theme_icon_set(const CliThemesAtIconCfg *args)
 {
-    if ((args->pattern == NULL) || (args->pattern[0] == '\0'))
+    if ((args->pattern == EMBED_NULL) || (args->pattern[0] == '\0'))
     {
         return;
     }
@@ -682,7 +686,7 @@ static int theme_icon_removed(const ThemesCtx *args)
 
 void cli_theme_icon_remove(const CliThemesAtIconCfg *args)
 {
-    if (args->pattern == NULL)
+    if (args->pattern == EMBED_NULL)
     {
         return;
     }
@@ -694,7 +698,7 @@ void cli_theme_icon_remove(const CliThemesAtIconCfg *args)
 static int theme_image_changed(const ThemesCtx *args)
 {
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->image, .out_text = args->theme->image,
-               .capacity = sizeof(args->theme->image));
+               .capacity = EMBED_SIZEOF(args->theme->image));
     args->theme->image_share = args->share;
     return 1;
 }
@@ -761,7 +765,7 @@ EMBED_INLINE int theme_pattern_covers(const ThemesCtx *args)
 const CliThemeIcon *cli_theme_icon_match(const CliThemeNameCfg *args)
 {
     const CliTheme *const theme = args->theme_read;
-    for (unsigned int at = 0u; (theme != NULL) && (at < theme->icons); at += 1u)
+    for (unsigned int at = 0u; (theme != EMBED_NULL) && (at < theme->icons); at += 1u)
     {
         if (EMBED_CALL(theme_pattern_covers, ThemesCtx, .pattern = theme->icon[at].pattern, .name = args->name,
                        .length = args->length))
@@ -769,5 +773,5 @@ const CliThemeIcon *cli_theme_icon_match(const CliThemeNameCfg *args)
             return &theme->icon[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }

@@ -59,19 +59,19 @@ static inline int energy_phase_sums(SimResults *results, const long long *values
                                     unsigned long long range, long long *sums)
 {
     const unsigned long long phase_count = energy_phase_base(range + 1ULL);
-    long long *device_values = NULL;
-    long long *device_sums = NULL;
+    long long *device_values = EMBED_NULL;
+    long long *device_sums = EMBED_NULL;
     int ok = sim_status_check(results,
-                              !platform_device_room_taken(length * sizeof(long long), platform_place_g_program_owner, 1,
-                                                          (void **)&device_values),
+                              !platform_device_room_taken(length * EMBED_SIZEOF(long long),
+                                                          platform_place_g_program_owner, 1, (void **)&device_values),
                               "energy: values");
     ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(phase_count * sizeof(long long),
+                                !platform_device_room_taken(phase_count * EMBED_SIZEOF(long long),
                                                             platform_place_g_program_owner, 1, (void **)&device_sums),
                                 "energy: sums");
-    ok = ok &&
-         sim_status_check(results, !platform_device_crossed_into(device_values, values, length * sizeof(long long)),
-                          "energy: upload");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_into(device_values, values, length * EMBED_SIZEOF(long long)),
+                                "energy: upload");
     if (ok)
     {
         // the phase count is below 2^31 for every range here
@@ -81,9 +81,9 @@ static inline int energy_phase_sums(SimResults *results, const long long *values
         ok = sim_status_check(results, !platform_device_waited(), "energy: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "energy: run");
     }
-    ok = ok &&
-         sim_status_check(results, !platform_device_crossed_out(sums, device_sums, phase_count * sizeof(long long)),
-                          "energy: sums read");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_out(sums, device_sums, phase_count * EMBED_SIZEOF(long long)),
+                                "energy: sums read");
     platform_device_given(device_sums, platform_place_g_program_owner);
     platform_device_given(device_values, platform_place_g_program_owner);
     return ok;
@@ -211,14 +211,15 @@ static inline unsigned long long energy_recover_bytes(unsigned long long length,
         return 0ULL;
     }
     const unsigned long long top = (range < (length - 1ULL)) ? range : (length - 1ULL);
-    return platform_cell_bytes(length * sizeof(long long)) +
-           platform_cell_bytes(energy_phase_base(top + 1ULL) * sizeof(long long));
+    return platform_cell_bytes(length * EMBED_SIZEOF(long long)) +
+           platform_cell_bytes(energy_phase_base(top + 1ULL) * EMBED_SIZEOF(long long));
 }
 
 static inline void energy_shuffle(const long long *values, long long *shuffled, unsigned long long length,
                                   unsigned long long key)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = values, .bytes = (embed_word)length * sizeof(long long));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = values,
+               .bytes = (embed_word)length * EMBED_SIZEOF(long long));
     // fewer than two values shuffle to themselves, and length - 1 would wrap at 0
     if (length < 2ULL)
     {
@@ -336,25 +337,26 @@ PLATFORM_DEVICE_KERNEL(energy_welford_kernel, const long long *values, unsigned 
 static inline int energy_welford(SimResults *results, const long long *values, unsigned long long length,
                                  unsigned long long period, long long *numerators, unsigned long long *denominators)
 {
-    long long *device_values = NULL;
-    long long *device_numerators = NULL;
-    unsigned long long *device_denominators = NULL;
+    long long *device_values = EMBED_NULL;
+    long long *device_numerators = EMBED_NULL;
+    unsigned long long *device_denominators = EMBED_NULL;
     int ok = sim_status_check(results,
-                              !platform_device_room_taken(length * sizeof(long long), platform_place_g_program_owner, 1,
-                                                          (void **)&device_values),
+                              !platform_device_room_taken(length * EMBED_SIZEOF(long long),
+                                                          platform_place_g_program_owner, 1, (void **)&device_values),
                               "welford: values");
-    ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(period * sizeof(long long), platform_place_g_program_owner,
-                                                            1, (void **)&device_numerators),
-                                "welford: means");
     ok = ok &&
          sim_status_check(results,
-                          !platform_device_room_taken(period * sizeof(unsigned long long),
-                                                      platform_place_g_program_owner, 1, (void **)&device_denominators),
+                          !platform_device_room_taken(period * EMBED_SIZEOF(long long), platform_place_g_program_owner,
+                                                      1, (void **)&device_numerators),
                           "welford: means");
     ok = ok &&
-         sim_status_check(results, !platform_device_crossed_into(device_values, values, length * sizeof(long long)),
-                          "welford: upload");
+         sim_status_check(results,
+                          !platform_device_room_taken(period * EMBED_SIZEOF(unsigned long long),
+                                                      platform_place_g_program_owner, 1, (void **)&device_denominators),
+                          "welford: means");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_into(device_values, values, length * EMBED_SIZEOF(long long)),
+                                "welford: upload");
     if (ok)
     {
         // a period is far below 2^31
@@ -364,13 +366,14 @@ static inline int energy_welford(SimResults *results, const long long *values, u
         ok = sim_status_check(results, !platform_device_waited(), "welford: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "welford: run");
     }
+    ok = ok &&
+         sim_status_check(results,
+                          !platform_device_crossed_out(numerators, device_numerators, period * EMBED_SIZEOF(long long)),
+                          "welford: read");
     ok = ok && sim_status_check(results,
-                                !platform_device_crossed_out(numerators, device_numerators, period * sizeof(long long)),
+                                !platform_device_crossed_out(denominators, device_denominators,
+                                                             period * EMBED_SIZEOF(unsigned long long)),
                                 "welford: read");
-    ok = ok && sim_status_check(
-                   results,
-                   !platform_device_crossed_out(denominators, device_denominators, period * sizeof(unsigned long long)),
-                   "welford: read");
     platform_device_given(device_denominators, platform_place_g_program_owner);
     platform_device_given(device_numerators, platform_place_g_program_owner);
     platform_device_given(device_values, platform_place_g_program_owner);
@@ -381,8 +384,9 @@ static inline int energy_welford(SimResults *results, const long long *values, u
 // denominators
 static inline unsigned long long energy_welford_bytes(unsigned long long length, unsigned long long period)
 {
-    return platform_cell_bytes(length * sizeof(long long)) + platform_cell_bytes(period * sizeof(long long)) +
-           platform_cell_bytes(period * sizeof(unsigned long long));
+    return platform_cell_bytes(length * EMBED_SIZEOF(long long)) +
+           platform_cell_bytes(period * EMBED_SIZEOF(long long)) +
+           platform_cell_bytes(period * EMBED_SIZEOF(unsigned long long));
 }
 
 static inline int energy_reduction(const long long *noisy, const long long *target, unsigned long long length,

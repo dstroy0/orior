@@ -73,7 +73,7 @@ static void nest_key_put(VerbaLinea *out, const char *key);
 // 1 where `edit` has the change `change`
 static int nest_changes(const GameNestEdit *edit, unsigned int change)
 {
-    const int named = (change == NEST_CHANGE_NAME) ? (edit->name != NULL) : (edit->parented != 0u);
+    const int named = (change == NEST_CHANGE_NAME) ? (edit->name != EMBED_NULL) : (edit->parented != 0u);
     return (change < GAME_TOOL_VALUES) ? (int)((edit->written >> change) & 1u) : named;
 }
 
@@ -87,7 +87,7 @@ static NestSpan nest_span(const GameNestLineCfg *args, const Reddo2dGameKey *key
                      .from = (unsigned int)(statement_word_from(args->text, word) - args->text),
                      .to = (unsigned int)(statement_word_end(args->text + args->length, word) - args->text)};
     // the key stands after other words of the line, and a blank is before it
-    const int out = (change == NEST_CHANGE_PARENT) && (args->edit->parent == NULL);
+    const int out = (change == NEST_CHANGE_PARENT) && (args->edit->parent == EMBED_NULL);
     span.from = out ? (key->from - 1u) : span.from;
     return span;
 }
@@ -103,7 +103,7 @@ static void nest_value_put(const GameNestLineCfg *args, unsigned int change)
     {
         statement_name_put(args->out, args->edit->name);
     }
-    else if (args->edit->parent != NULL)
+    else if (args->edit->parent != EMBED_NULL)
     {
         statement_name_put(args->out, args->edit->parent);
     }
@@ -163,12 +163,12 @@ unsigned int game_nest_line_end(const GameNestLineCfg *args)
     const char *const end =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = start, .cap = args->length - args->at, .byte = '\n');
     // the end is inside the text, whose length is an unsigned int
-    return (end != NULL) ? (unsigned int)(end - args->text) : args->length;
+    return (end != EMBED_NULL) ? (unsigned int)(end - args->text) : args->length;
 }
 
 int game_nest_line_put(const GameNestLineCfg *args)
 {
-    const unsigned int begin = (args->game != NULL) ? args->game->placements[args->index].at : args->at;
+    const unsigned int begin = (args->game != EMBED_NULL) ? args->game->placements[args->index].at : args->at;
     Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
     unsigned int count = 0u;
     const int reads = (begin < args->length) &&
@@ -190,12 +190,12 @@ int game_nest_line_put(const GameNestLineCfg *args)
     }
     const unsigned int last = nest_last(args, keys, count);
     mmgr_line_put_n(args->out, args->text + at, last - at);
-    if ((args->edit->name != NULL) && (keys[NEST_NAME].at == REDDO2D_NONE))
+    if ((args->edit->name != EMBED_NULL) && (keys[NEST_NAME].at == REDDO2D_NONE))
     {
         nest_key_put(args->out, keys[NEST_NAME].key);
         statement_name_put(args->out, args->edit->name);
     }
-    if ((args->edit->parented != 0u) && (args->edit->parent != NULL) && (keys[NEST_PARENT].at == REDDO2D_NONE))
+    if ((args->edit->parented != 0u) && (args->edit->parent != EMBED_NULL) && (keys[NEST_PARENT].at == REDDO2D_NONE))
     {
         nest_key_put(args->out, keys[NEST_PARENT].key);
         statement_name_put(args->out, args->edit->parent);
@@ -234,7 +234,7 @@ int game_nest_line_named(const GameNestLineCfg *args)
     const Reddo2dGame *const game = args->game;
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->base, .cap = REDDO2D_CHAIN_BYTES);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->base, .cap = length, .byte = '.');
-    const char *const link = (dot != NULL) ? (dot + 1) : args->base;
+    const char *const link = (dot != EMBED_NULL) ? (dot + 1) : args->base;
     const embed_word letters = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = link, .cap = REDDO2D_CHAIN_BYTES);
     // The greatest number after the link and a `_` among the names of the instances, and whether one has the link
     // alone. A number past the count of the instances cannot be in the way of a number up to that count

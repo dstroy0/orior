@@ -6,9 +6,9 @@
 //
 // Stand-ins take the step's words, the tools and the runs of the teacher, the carrier and the clock, and the run's
 // lines. The tree of the case, its folders, its part's files and the copies of a dry pass stay the tree's own
+#include "includes/compute/learn/learn_internal.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/compute/learn/learn_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space
@@ -16,7 +16,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -25,9 +25,10 @@ static void called(const char *word)
 // whether `word` is among the calls
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
 // the step that the words read as, and whether they read
@@ -52,7 +53,8 @@ static int bar0_given(void)
     return s_bar0;
 }
 
-// The tool that the system lacks, NULL for none, whether nvdisasm is there, and whether a run starts, reads and ends
+// The tool that the system lacks, EMBED_NULL for none, whether nvdisasm is there, and whether a run starts, reads and
+// ends
 static const char *s_tool_missing;
 static int s_nvdisasm;
 static int s_starts;
@@ -63,7 +65,7 @@ static int s_base_compiled;
 
 static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
-    if ((s_tool_missing != NULL) &&
+    if ((s_tool_missing != EMBED_NULL) &&
         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_tool_missing, .cap = 64u}))
     {
         mmgr_line_put(args->err_msg, "no such tool");
@@ -111,7 +113,7 @@ static int base_compile_given(const QueryLoopsContextErrMsgCfg *args)
     return s_base_compiled;
 }
 
-// The program that fails to start, and the program that ends with a code and that code, NULL for none
+// The program that fails to start, and the program that ends with a code and that code, EMBED_NULL for none
 static const char *s_fails;
 static const char *s_coded;
 static long long s_code;
@@ -121,7 +123,7 @@ static char s_seeds_words[2048];
 static char s_writer_words[2048];
 static char s_carrier_words[2048];
 
-// the text that records the words of the program `name`, or NULL where the case records none of them
+// the text that records the words of the program `name`, or EMBED_NULL where the case records none of them
 static char *words_of(const char *name)
 {
     static const char *const s_names[4] = {"orior_khw_learn", "seeds.txt", "orior_khw_machine_write",
@@ -134,30 +136,30 @@ static char *words_of(const char *name)
             return texts[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
     called(args->name);
     char *const recorded = words_of(args->name);
-    if (recorded != NULL)
+    if (recorded != EMBED_NULL)
     {
-        VerbaLinea line = {recorded, sizeof(s_teacher_words), 0ULL};
-        for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+        VerbaLinea line = {recorded, EMBED_SIZEOF(s_teacher_words), 0ULL};
+        for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
         {
             mmgr_line_put(&line, (at > 0u) ? " " : "");
             mmgr_line_put(&line, args->words[at]);
         }
         (void)mmgr_line_finish(&line);
     }
-    if ((s_fails != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_fails, .cap = 64u}))
+    if ((s_fails != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_fails, .cap = 64u}))
     {
         mmgr_line_put(args->err_msg, "it did not start");
         return 0;
     }
     const int coded =
-        (s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u});
+        (s_coded != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u});
     *args->code = coded ? s_code : 0LL;
     return 1;
 }
@@ -249,7 +251,7 @@ static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryFiles s_files;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -260,9 +262,10 @@ static const char *why_read(void)
 // whether the reason holds `text`
 static int why_holds(const char *text)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = why_read(), .cap = sizeof(s_why), .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = why_read(),
+                                          .cap = EMBED_SIZEOF(s_why),
+                                          .other = text,
+                                          .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != EMBED_NULL;
 }
 
 // the step of the case run: the code that it answers
@@ -270,14 +273,14 @@ static int learned(void)
 {
     s_err.at = 0ULL;
     s_calls[0] = '\0';
-    return query_learn_run(&(QueryLoopCfg){.context = &s_context, .words = NULL, .count = 0u, .err_msg = &s_err});
+    return query_learn_run(&(QueryLoopCfg){.context = &s_context, .words = EMBED_NULL, .count = 0u, .err_msg = &s_err});
 }
 
 // `text` written as the file at `path`, its folder made
 static void written(const char *path, const char *text)
 {
     char folder[QUERY_PATH_MAX_LEN];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = sizeof(folder)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = EMBED_SIZEOF(folder)});
     *(char *)EMBED_CALL(text_byte.last, TextByteCfg, .text = folder, .length_value = CLI_UNITY_LENGTH(folder),
                         .byte = '/') = '\0';
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
@@ -289,18 +292,18 @@ void setUp(void)
 {
     cli_unity_begun();
     s_calls[0] = '\0';
-    s_step = (QueryLearnStep){QUERY_LEARN_PASS, "turns", NULL, 3u};
+    s_step = (QueryLearnStep){QUERY_LEARN_PASS, "turns", EMBED_NULL, 3u};
     s_step_read = 1;
     s_bar0 = 1;
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_nvdisasm = 1;
     s_starts = 1;
     s_reads = 1;
     s_ends = 1;
     s_files_added = 1;
     s_base_compiled = 1;
-    s_fails = NULL;
-    s_coded = NULL;
+    s_fails = EMBED_NULL;
+    s_coded = EMBED_NULL;
     s_code = 0LL;
     s_teacher_words[0] = '\0';
     s_seeds_words[0] = '\0';
@@ -310,7 +313,7 @@ void setUp(void)
     s_forms = 0u;
     s_questions = 2u;
     cli_unity_folder("learn_steps", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_root;
     EMBED_CALL(query_loops_root.files_get, QueryLoopsRootCfg, .root = s_root, .part = "sm_86", .files = &s_files);
     s_err.at = 0ULL;
@@ -337,7 +340,7 @@ void test_a_step_whose_words_or_tools_or_folder_fail_ends_at_once(void)
         TEST_ASSERT_EQUAL_INT(-1, learned());
         TEST_ASSERT_EQUAL_STRING("", s_calls);
     }
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     // a tree whose build folder is a file
     char build[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = &s_context, .under = "build",
@@ -368,7 +371,7 @@ void test_the_clock_with_no_driver_or_tool_or_run_ends_at_once(void)
     s_bar0 = 1;
     s_tool_missing = "orior_bus_clock";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_starts = 0;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(" start", s_calls);
@@ -383,7 +386,7 @@ void test_the_clock_whose_reads_or_run_or_end_fail_answers_minus_one(void)
     s_reads = 1;
     s_fails = "orior_bus_clock";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_fails = NULL;
+    s_fails = EMBED_NULL;
     s_ends = 0;
     TEST_ASSERT_EQUAL_INT(-1, learned());
 }
@@ -413,7 +416,7 @@ void test_a_pass_with_no_tool_or_run_or_files_ends_without_the_teacher(void)
 {
     s_tool_missing = "orior_measuring_stick_query";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_nvdisasm = 0;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     s_nvdisasm = 1;
@@ -434,7 +437,7 @@ void test_a_pass_with_no_tool_or_run_or_files_ends_without_the_teacher(void)
 
 void test_a_seeded_discover_passes_its_seeds_to_the_teacher(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", EMBED_NULL, 0u};
     TEST_ASSERT_EQUAL_INT(0, learned());
     TEST_ASSERT_EQUAL_STRING(" start seeds.txt orior_khw_learn end", s_calls);
     TEST_ASSERT_EQUAL_STRING("orior_khw_learn teach --discover --seeds seeds.txt -- carry", s_teacher_words);
@@ -442,14 +445,14 @@ void test_a_seeded_discover_passes_its_seeds_to_the_teacher(void)
 
 void test_a_seeded_discover_asks_the_seeds_of_the_parts_instruction_set(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", EMBED_NULL, 0u};
     TEST_ASSERT_EQUAL_INT(0, learned());
     // the listing as a full path, as the run reads a file at a path under its top and the words name it from here
     char listing[QUERY_PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = "listing.sass",
-                                .full = listing, .capacity = sizeof(listing)));
+                                .full = listing, .capacity = EMBED_SIZEOF(listing)));
     char expected[2048];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "orior_sass_listing_seeds ");
     mmgr_line_put(&line, listing);
     mmgr_line_put(&line, " --modifiers --table ");
@@ -461,29 +464,29 @@ void test_a_seeded_discover_asks_the_seeds_of_the_parts_instruction_set(void)
 
 void test_seeds_that_fail_end_the_pass(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", EMBED_NULL, 0u};
     s_tool_missing = "orior_sass_listing_seeds";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_fails = "seeds.txt";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_fails = NULL;
+    s_fails = EMBED_NULL;
     s_coded = "seeds.txt";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.seeds-not-passed"), why_read());
     // a listing whose full path passes the room runs no seeds
-    s_coded = NULL;
+    s_coded = EMBED_NULL;
     static char s_long[QUERY_PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
-    s_step = (QueryLearnStep){QUERY_LEARN_SEED, s_long, NULL, 0u};
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, s_long, EMBED_NULL, 0u};
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.seeds-not-passed"), why_read());
     TEST_ASSERT_FALSE(called_any(" seeds.txt"));
-    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", EMBED_NULL, 0u};
     // a seed whose files did not read runs no seeds
-    s_coded = NULL;
+    s_coded = EMBED_NULL;
     s_reads = 0;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(" start end", s_calls);
@@ -493,7 +496,7 @@ void test_seeds_that_fail_end_the_pass(void)
 
 void test_rounds_run_the_teacher_on_the_tree_s_files(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_ROUNDS, NULL, NULL, 12u};
+    s_step = (QueryLearnStep){QUERY_LEARN_ROUNDS, EMBED_NULL, EMBED_NULL, 12u};
     s_coded = "orior_khw_learn";
     s_code = 2LL;
     TEST_ASSERT_EQUAL_INT(2, learned());
@@ -502,10 +505,10 @@ void test_rounds_run_the_teacher_on_the_tree_s_files(void)
 
 void test_rounds_with_no_tool_or_run_or_files_end_at_once(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_ROUNDS, NULL, NULL, 12u};
+    s_step = (QueryLearnStep){QUERY_LEARN_ROUNDS, EMBED_NULL, EMBED_NULL, 12u};
     s_tool_missing = "orior_measuring_stick_query";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_nvdisasm = 0;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     s_nvdisasm = 1;
@@ -525,7 +528,7 @@ void test_rounds_with_no_tool_or_run_or_files_end_at_once(void)
 
 void test_a_dry_pass_copies_the_tree_s_files_and_carries_its_questions(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, EMBED_NULL, EMBED_NULL, 1u};
     written(s_files.machine, "khw");
     written(s_files.costs, "ksc");
     written(s_files.record, "kqr");
@@ -533,21 +536,22 @@ void test_a_dry_pass_copies_the_tree_s_files_and_carries_its_questions(void)
     TEST_ASSERT_TRUE(called_any("verdicts"));
     TEST_ASSERT_TRUE(called_any("  the protocol put 2 questions; each checked by cubin_safe with the part taken out:"));
     TEST_ASSERT_TRUE(called_any(" orior_cubin_run "));
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = s_teacher_words, .cap = sizeof(s_teacher_words), .other = "-- dry", .other_cap = 7u}) !=
-                     NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = s_teacher_words, .cap = EMBED_SIZEOF(s_teacher_words), .other = "-- dry", .other_cap = 7u}) !=
+        EMBED_NULL);
 }
 
 // 1 where `words` hold `text`
 static int words_hold(const char *words, const char *text)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = words, .cap = 2048u, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
+               .src = words, .cap = 2048u, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != EMBED_NULL;
 }
 
 void test_a_dry_pass_carries_its_questions_against_the_kernel_s_places(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, EMBED_NULL, EMBED_NULL, 1u};
     written(s_files.machine, "khw");
     written(s_files.costs, "ksc");
     written(s_files.record, "kqr");
@@ -562,9 +566,9 @@ void test_a_dry_pass_carries_its_questions_against_the_kernel_s_places(void)
     TEST_ASSERT_TRUE(words_hold(s_carrier_words, "sm_86_gate.khw"));
     TEST_ASSERT_FALSE(words_hold(s_carrier_words, s_files.machine));
     const char *const writer = cellul.find(&(CatenaFinitaCfg){
-        .src = s_calls, .cap = sizeof(s_calls), .other = " orior_khw_machine_write", .other_cap = 25u});
-    const char *const carrier = cellul.find(
-        &(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls), .other = " orior_cubin_run", .other_cap = 17u});
+        .src = s_calls, .cap = EMBED_SIZEOF(s_calls), .other = " orior_khw_machine_write", .other_cap = 25u});
+    const char *const carrier = cellul.find(&(CatenaFinitaCfg){
+        .src = s_calls, .cap = EMBED_SIZEOF(s_calls), .other = " orior_cubin_run", .other_cap = 17u});
     TEST_ASSERT_NOT_NULL(writer);
     TEST_ASSERT_NOT_NULL(carrier);
     TEST_ASSERT_TRUE(writer < carrier);
@@ -572,14 +576,14 @@ void test_a_dry_pass_carries_its_questions_against_the_kernel_s_places(void)
 
 void test_a_dry_pass_whose_gate_file_is_not_written_carries_nothing(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, EMBED_NULL, EMBED_NULL, 1u};
     written(s_files.machine, "khw");
     written(s_files.costs, "ksc");
     written(s_files.record, "kqr");
     s_fails = "orior_khw_machine_write";
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_FALSE(called_any(" orior_cubin_run"));
-    s_fails = NULL;
+    s_fails = EMBED_NULL;
     s_coded = "orior_khw_machine_write";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
@@ -589,14 +593,14 @@ void test_a_dry_pass_whose_gate_file_is_not_written_carries_nothing(void)
 
 void test_a_dry_pass_whose_files_cannot_be_copied_says_which(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, EMBED_NULL, EMBED_NULL, 1u};
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_TRUE(why_holds(s_files.machine));
 }
 
 void test_a_dry_pass_that_did_not_run_or_put_no_question_fails(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, EMBED_NULL, EMBED_NULL, 1u};
     written(s_files.machine, "khw");
     written(s_files.costs, "ksc");
     written(s_files.record, "kqr");
@@ -604,14 +608,14 @@ void test_a_dry_pass_that_did_not_run_or_put_no_question_fails(void)
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.protocol-did-not-run"), why_read());
-    s_coded = NULL;
+    s_coded = EMBED_NULL;
     s_questions = 0u;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.protocol-put-no-question"), why_read());
     s_questions = 2u;
     s_fails = "orior_cubin_run";
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    s_fails = NULL;
+    s_fails = EMBED_NULL;
     s_coded = "orior_cubin_run";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
@@ -621,7 +625,7 @@ void test_a_dry_pass_that_did_not_run_or_put_no_question_fails(void)
 
 void test_an_enumeration_tells_the_place_of_its_questions(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, "0x10", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, "0x10", EMBED_NULL, 0u};
     s_nvdisasm = 0;
     s_tool_missing = "orior_measuring_stick_query";
     TEST_ASSERT_EQUAL_INT(0, learned());
@@ -632,7 +636,7 @@ void test_an_enumeration_tells_the_place_of_its_questions(void)
 
 void test_an_enumeration_seeds_from_the_forms_of_its_work_or_of_the_run(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, "0x10", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, "0x10", EMBED_NULL, 0u};
     s_forms_work = 4u;
     TEST_ASSERT_EQUAL_INT(0, learned());
     TEST_ASSERT_EQUAL_STRING("orior_khw_learn teach --position 0x10 --forms forms_work.txt -- dry", s_teacher_words);
@@ -645,12 +649,12 @@ void test_an_enumeration_seeds_from_the_forms_of_its_work_or_of_the_run(void)
 
 void test_an_enumeration_that_did_not_run_or_put_no_question_fails(void)
 {
-    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, "0x10", NULL, 0u};
+    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, "0x10", EMBED_NULL, 0u};
     s_coded = "orior_khw_learn";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.enumerate-did-not-run"), why_read());
-    s_coded = NULL;
+    s_coded = EMBED_NULL;
     s_questions = 0u;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.enumerate-put-no-question"), why_read());
@@ -659,9 +663,9 @@ void test_an_enumeration_that_did_not_run_or_put_no_question_fails(void)
 void test_an_enumeration_whose_place_passes_its_line_tells_no_place(void)
 {
     static char place[QUERY_PATH_MAX_LEN + 200u];
-    memor.set(&(MemoriaCfg){.dst = place, .val = 'p', .bytes = sizeof(place) - 1u});
-    place[sizeof(place) - 1u] = '\0';
-    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, place, NULL, 0u};
+    memor.set(&(MemoriaCfg){.dst = place, .val = 'p', .bytes = EMBED_SIZEOF(place) - 1u});
+    place[EMBED_SIZEOF(place) - 1u] = '\0';
+    s_step = (QueryLearnStep){QUERY_LEARN_ENUMERATE, place, EMBED_NULL, 0u};
     TEST_ASSERT_EQUAL_INT(0, learned());
     TEST_ASSERT_FALSE(called_any("  the place"));
     TEST_ASSERT_TRUE(called_any("  cross-check them: imp protocol cross [--base <cu>]"));

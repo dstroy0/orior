@@ -57,7 +57,7 @@ static int tree_skin_open(unsigned int active, unsigned long long opened, unsign
 // the count of the files of a node, 0 for a node with no list
 static unsigned int tree_files(const Reddo2dMediaFiles *files)
 {
-    return (files != NULL) ? files->count : 0u;
+    return (files != EMBED_NULL) ? files->count : 0u;
 }
 
 // the last link of the chain `chain`, the whole chain where it has no dot
@@ -65,7 +65,7 @@ static const char *tree_link_last(const char *chain)
 {
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    return (dot != NULL) ? (dot + 1) : chain;
+    return (dot != EMBED_NULL) ? (dot + 1) : chain;
 }
 
 // the name of the record `place` of the kind `kind`: a skin, a constraint, an event, an animation, or a `slot`
@@ -360,10 +360,10 @@ static void tree_lists_laid(TreeWalk *walk)
     walk->slot_first[0] = 0u;
 }
 
-// 1 where the bit of `place` in `bits` is on, or where `bits` is NULL
+// 1 where the bit of `place` in `bits` is on, or where `bits` is EMBED_NULL
 static int tree_shown(const unsigned long long *bits, unsigned int place)
 {
-    return (bits == NULL) || (((bits[place >> 6u] >> (place & 63u)) & 1ULL) != 0ULL);
+    return (bits == EMBED_NULL) || (((bits[place >> 6u] >> (place & 63u)) & 1ULL) != 0ULL);
 }
 
 // Each root bone and the bones under it, depth first, by a stack of each bone and the next of its children. A bone
@@ -474,7 +474,7 @@ static void tree_order_put(TreeWalk *walk)
     const char *before = "";
     for (unsigned int at = slots; at > 0u; at -= 1u)
     {
-        const unsigned int slot = (walk->order != NULL) ? walk->order[at - 1u] : (at - 1u);
+        const unsigned int slot = (walk->order != EMBED_NULL) ? walk->order[at - 1u] : (at - 1u);
         const unsigned int depth = tree_folders_put(walk, REDDO2D_TREE_DRAWN, slot, before, 1u);
         tree_put(walk, REDDO2D_TREE_DRAWN, slot, depth, skeleton->slots[slot].line);
         before = tree_record_name(skeleton, REDDO2D_TREE_DRAWN, slot);
@@ -540,7 +540,7 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     walk.active =
         ((args->active != 0u) && (args->active <= skeleton->count.skins)) ? (args->active - 1u) : REDDO2D_NONE;
     walk.every_skin = args->every_skin != 0u;
-    walk.listed = (args->skins_read != NULL) ? *args->skins_read : ~0ULL;
+    walk.listed = (args->skins_read != EMBED_NULL) ? *args->skins_read : ~0ULL;
     walk.opened = args->opened;
     walk.bones_shown = args->bones_shown;
     walk.constraints_shown = args->constraints_shown;

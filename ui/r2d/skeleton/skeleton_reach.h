@@ -14,8 +14,8 @@ typedef struct R2dSkeletonReachCfg R2dSkeletonReachCfg;
 // where it has a bit in `viewed_read`, and where its fact of `facts_read` lets a press select it
 unsigned int r2d_skeleton_reach_bone(const R2dSkeletonReachCfg *args);
 // The bone whose tip is nearest the place and no farther than `grip`, REDDO2D_NONE for none. A bone counts where it has
-// a bit in `viewed_read`, and a bit in `picks_read` or its statement at the line `line`. `picks_read` is NULL for no
-// picks. A bone shorter than the grip gives way to the tool
+// a bit in `viewed_read`, and a bit in `picks_read` or its statement at the line `line`. `picks_read` is EMBED_NULL for
+// no picks. A bone shorter than the grip gives way to the tool
 unsigned int r2d_skeleton_reach_tip(const R2dSkeletonReachCfg *args);
 
 struct R2dSkeletonReachCfg

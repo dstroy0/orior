@@ -80,7 +80,7 @@ static void door_answered(DoorHeld *held, int done, const char *text)
 // the answer of a door macro command put to wait: the text of `line`, or the message `id` with the macro's name
 static int macro_answered(const char *name, int ok, const char *id, VerbaLinea *line)
 {
-    if (ok && (id != NULL))
+    if (ok && (id != EMBED_NULL))
     {
         command_line_message_put(&(MessageCfg){.id = id,
                                                .out = line,
@@ -95,7 +95,7 @@ static int macro_answered(const char *name, int ok, const char *id, VerbaLinea *
 static int macro_record(const CliViewCommandsCfg *args)
 {
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     const int ok = EMBED_CALL(cli_door_macro.record, CliDoorMacroCfg, .name = args->words[0], .err_msg = &line);
     return macro_answered(args->words[0], ok, "macro.recording-name", &line);
 }
@@ -104,15 +104,15 @@ static int macro_stop(const CliViewCommandsCfg *args)
 {
     (void)args;
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     const int ok = EMBED_CALL(cli_door_macro.stop, CliDoorMacroCfg, .out = &line, .err_msg = &line);
-    return macro_answered(NULL, ok, NULL, &line);
+    return macro_answered(EMBED_NULL, ok, EMBED_NULL, &line);
 }
 
 static int macro_forget(const CliViewCommandsCfg *args)
 {
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     const int ok = EMBED_CALL(cli_door_macro.forget, CliDoorMacroCfg, .name = args->words[0], .err_msg = &line);
     return macro_answered(args->words[0], ok, "macro.forgot-name", &line);
 }
@@ -120,7 +120,7 @@ static int macro_forget(const CliViewCommandsCfg *args)
 static int macro_list(const CliViewCommandsCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_door_macro.list, CliDoorMacroCfg, .out = NULL);
+    EMBED_CALL(cli_door_macro.list, CliDoorMacroCfg, .out = EMBED_NULL);
     return door_holds(&s_door.macro);
 }
 
@@ -128,7 +128,7 @@ static int macro_list(const CliViewCommandsCfg *args)
 static int macro_send(const CliViewCommandsCfg *args)
 {
     int times = 1;
-    const char *sender = NULL;
+    const char *sender = EMBED_NULL;
     for (unsigned int at = 1u; at < args->count; at += 1u)
     {
         if (door_is(args->words[at], "--as") && (at + 1u < args->count))
@@ -142,11 +142,11 @@ static int macro_send(const CliViewCommandsCfg *args)
         }
     }
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     // pointer_words_number gives no number less than 0
     const int ok = EMBED_CALL(cli_door_macro.send, CliDoorMacroCfg, .name = args->words[0],
                               .times = (unsigned long long)times, .sender = sender, .err_msg = &line);
-    return ok ? door_holds(&s_door.macro) : macro_answered(NULL, 0, NULL, &line);
+    return ok ? door_holds(&s_door.macro) : macro_answered(EMBED_NULL, 0, EMBED_NULL, &line);
 }
 
 // ---- the sessions ----
@@ -164,17 +164,17 @@ static int sessions_begun(int begun, VerbaLinea *err_msg)
 static int sessions_join(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int begun = EMBED_CALL(cli_sessions.join, CliSessionsCfg, .address = args->words[0], .root = args->root,
-                                 .request = (args->count > 1u) ? args->words + 1 : NULL, .count = args->count - 1u,
-                                 .err_msg = &err_msg);
+                                 .request = (args->count > 1u) ? args->words + 1 : EMBED_NULL,
+                                 .count = args->count - 1u, .err_msg = &err_msg);
     return sessions_begun(begun, &err_msg);
 }
 
 static int sessions_leave(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int begun = EMBED_CALL(cli_sessions.leave, CliSessionsCfg, .address = args->words[0], .err_msg = &err_msg);
     return sessions_begun(begun, &err_msg);
 }
@@ -182,18 +182,18 @@ static int sessions_leave(const CliViewCommandsCfg *args)
 static int sessions_send(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int begun = EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = args->words[0], .command = args->words[1],
-                                 .request = (args->count > 2u) ? args->words + 2 : NULL, .count = args->count - 2u,
-                                 .err_msg = &err_msg);
+                                 .request = (args->count > 2u) ? args->words + 2 : EMBED_NULL,
+                                 .count = args->count - 2u, .err_msg = &err_msg);
     return sessions_begun(begun, &err_msg);
 }
 
 static int sessions_list(const CliViewCommandsCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = NULL);
-    return sessions_begun(1, NULL);
+    EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = EMBED_NULL);
+    return sessions_begun(1, EMBED_NULL);
 }
 
 // ---- the inputs, the dialog and the telemetry ----
@@ -290,7 +290,7 @@ void cli_door_commands_begin(void)
     s_door.asked = 0;
 }
 
-// `held` is the wait that the command joins, or NULL. `least` is the count of the words that the command needs
+// `held` is the wait that the command joins, or EMBED_NULL. `least` is the count of the words that the command needs
 typedef struct
 {
     const char *name;
@@ -300,24 +300,24 @@ typedef struct
 } DoorCommand;
 
 static const DoorCommand s_commands[] = {
-    {"ask", 3u, NULL, door_ask},
+    {"ask", 3u, EMBED_NULL, door_ask},
     {"door-forget", 1u, &s_door.macro, macro_forget},
     {"door-macros", 0u, &s_door.macro, macro_list},
     {"door-record", 1u, &s_door.macro, macro_record},
     {"door-send", 1u, &s_door.macro, macro_send},
     {"door-stop", 0u, &s_door.macro, macro_stop},
-    {"pointer", 1u, NULL, door_pointer},
-    {"raw", 1u, NULL, door_raw},
+    {"pointer", 1u, EMBED_NULL, door_pointer},
+    {"raw", 1u, EMBED_NULL, door_raw},
     {"session-join", 1u, &s_door.sessions, sessions_join},
     {"session-leave", 1u, &s_door.sessions, sessions_leave},
     {"session-send", 2u, &s_door.sessions, sessions_send},
     {"sessions", 0u, &s_door.sessions, sessions_list},
-    {"telemetry", 1u, NULL, door_telemetry},
+    {"telemetry", 1u, EMBED_NULL, door_telemetry},
 };
 
-#define DOOR_COMMANDS (sizeof(s_commands) / sizeof(s_commands[0]))
+#define DOOR_COMMANDS (EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]))
 
-// the row of the command `name`, or NULL
+// the row of the command `name`, or EMBED_NULL
 static const DoorCommand *door_named(const char *name)
 {
     for (unsigned int at = 0u; at < DOOR_COMMANDS; at += 1u)
@@ -327,13 +327,13 @@ static const DoorCommand *door_named(const char *name)
             return &s_commands[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int cli_door_commands_command(const CliViewCommandsCfg *args)
 {
     const DoorCommand *const row = door_named(args->name);
-    if (row == NULL)
+    if (row == EMBED_NULL)
     {
         return 0;
     }
@@ -361,7 +361,7 @@ void cli_door_commands_came(const CliViewCommandsCfg *args)
     s_door.door = 1;
     const DoorCommand *const row = door_named(args->name);
     // a macro takes no command that acts on the macros
-    if (cli_door_macro_recording() && ((row == NULL) || (row->held != &s_door.macro)))
+    if (cli_door_macro_recording() && ((row == EMBED_NULL) || (row->held != &s_door.macro)))
     {
         (void)EMBED_CALL(cli_door_macro.recorded, CliDoorMacroCfg, .command = args->name, .request = args->words,
                          .count = args->count);
@@ -377,7 +377,7 @@ int cli_door_commands_step(void)
 {
     const int again = s_door.macro.waits || s_door.sessions.waits;
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     int done = 0;
     if (s_door.motion.waits)
     {
@@ -389,13 +389,13 @@ int cli_door_commands_step(void)
         s_door.moved_y = 0LL;
         door_answered(&s_door.motion, 1, text);
     }
-    line = (VerbaLinea){text, sizeof(text), 0ULL};
+    line = (VerbaLinea){text, EMBED_SIZEOF(text), 0ULL};
     if (s_door.macro.waits && EMBED_CALL(cli_door_macro.step, CliDoorMacroCfg, .out = &line, .done = &done))
     {
         (void)mmgr_line_finish(&line);
         door_answered(&s_door.macro, done, text);
     }
-    line = (VerbaLinea){text, sizeof(text), 0ULL};
+    line = (VerbaLinea){text, EMBED_SIZEOF(text), 0ULL};
     if (s_door.sessions.waits && EMBED_CALL(cli_sessions.step, CliSessionsCfg, .out = &line, .done = &done))
     {
         (void)mmgr_line_finish(&line);
@@ -408,14 +408,14 @@ const PointerDrive *cli_door_commands_pointer_taken(void)
 {
     const int pointed = s_door.pointed;
     s_door.pointed = 0;
-    return pointed ? &s_door.pointer : NULL;
+    return pointed ? &s_door.pointer : EMBED_NULL;
 }
 
 const CliDoorAsk *cli_door_commands_ask_taken(void)
 {
     const int asked = s_door.asked;
     s_door.asked = 0;
-    return asked ? &s_door.ask : NULL;
+    return asked ? &s_door.ask : EMBED_NULL;
 }
 
 const CliDoorInput *cli_door_commands_input(void)

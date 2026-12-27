@@ -82,7 +82,7 @@ static unsigned int read_of(const char *text, unsigned int *line)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -174,7 +174,7 @@ static const Reddo2dAttachment *attachment_of(unsigned int slot, const char *nam
 {
     const unsigned int at = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
                                        .skin = 0u, .slot = slot, .name = name);
-    return (at == REDDO2D_NONE) ? NULL : &s_skeleton.attachments[at];
+    return (at == REDDO2D_NONE) ? EMBED_NULL : &s_skeleton.attachments[at];
 }
 
 static void attachments_checked(void)
@@ -183,15 +183,16 @@ static void attachments_checked(void)
     const Reddo2dAttachment *const hat = attachment_of(0u, "hat");
     const Reddo2dAttachment *const box = attachment_of(1u, "hitbox");
     const Reddo2dAttachment *const mark = attachment_of(1u, "mark");
-    cli_check((sleeve != NULL) && (hat != NULL) && (box != NULL) && (mark != NULL) &&
-                  (attachment_of(1u, "sleeve") == NULL),
+    cli_check((sleeve != EMBED_NULL) && (hat != EMBED_NULL) && (box != EMBED_NULL) && (mark != EMBED_NULL) &&
+                  (attachment_of(1u, "sleeve") == EMBED_NULL),
               "each attachment is found by its skin, its `slot` and its name, and no other is");
-    cli_check((sleeve != NULL) && same(sleeve->path, "arm-left") && near(sleeve->value[REDDO2D_ATTACHMENT_X], 2.0) &&
+    cli_check((sleeve != EMBED_NULL) && same(sleeve->path, "arm-left") &&
+                  near(sleeve->value[REDDO2D_ATTACHMENT_X], 2.0) &&
                   near(sleeve->value[REDDO2D_ATTACHMENT_SCALE_X], 2.0) &&
                   near(sleeve->value[REDDO2D_ATTACHMENT_SCALE_Y], 1.0) && (sleeve->shapes == 0u),
               "a region names its image, and takes the scale and the color that it leaves out");
-    const Reddo2dShape *const circle = (hat != NULL) ? &s_skeleton.shapes[hat->first_shape] : NULL;
-    cli_check((hat != NULL) && same(hat->path, "hat") && (hat->shapes == 2u) && (circle != NULL) &&
+    const Reddo2dShape *const circle = (hat != EMBED_NULL) ? &s_skeleton.shapes[hat->first_shape] : EMBED_NULL;
+    cli_check((hat != EMBED_NULL) && same(hat->path, "hat") && (hat->shapes == 2u) && (circle != EMBED_NULL) &&
                   (circle->kind == REDDO2D_SHAPE_CIRCLE) && (circle->number[2] == 6.0f) &&
                   (circle->color == 0xc03030ffu) && (circle->stroke == 0.0f) &&
                   (circle[1].kind == REDDO2D_SHAPE_PATH) && (circle[1].stroke == 2.0f) &&
@@ -199,11 +200,11 @@ static void attachments_checked(void)
                   EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_skeleton.strings + circle[1].data,
                              .other = "M 0 0 L 4 4", .cap = 11u),
               "a region of shapes has its own name for an image, and each shape holds its numbers, color and pen");
-    cli_check((box != NULL) && (box->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) && (box->numbers == 8u) &&
+    cli_check((box != EMBED_NULL) && (box->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) && (box->numbers == 8u) &&
                   (s_skeleton.numbers[box->first_number + 4u] == 24.0f) &&
                   near(box->value[REDDO2D_ATTACHMENT_COLOR], (double)0x00ff00ffu),
               "the lines of `vertices` add their points to one polygon");
-    cli_check((mark != NULL) && (mark->type == REDDO2D_ATTACHMENT_POINT) &&
+    cli_check((mark != EMBED_NULL) && (mark->type == REDDO2D_ATTACHMENT_POINT) &&
                   near(mark->value[REDDO2D_ATTACHMENT_Y], 5.0),
               "a point needs no body and no `end`");
     cli_check((s_skeleton.skins[0].links == 1u) &&
@@ -416,7 +417,7 @@ static void long_checked(void)
 {
     const embed_word room = ((embed_word)CHECK_LONG_KEYS * CHECK_LONG_BYTES) + 64u;
     char *const text = g_platform_guard->temporary_buf_alloc(room, g_view_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         cli_check(0, "the text of the long animation has a cell");
         return;
@@ -443,7 +444,7 @@ static void long_checked(void)
     // the tables of the check fit a size
     const embed_word bytes = (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
-    int whole = cell != NULL;
+    int whole = cell != EMBED_NULL;
     if (whole)
     {
         EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);

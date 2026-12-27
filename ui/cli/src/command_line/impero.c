@@ -44,11 +44,11 @@ static int impero_with(const ImperoCtx *args)
     {
         return scratch->outcome.code;
     }
-    VerbaLinea launch = {scratch->words, sizeof(scratch->words), 0ULL};
+    VerbaLinea launch = {scratch->words, EMBED_SIZEOF(scratch->words), 0ULL};
     EMBED_CALL(command_line_launch_out.launch_words, CommandLineLaunchOutCfg, .launch = &scratch->outcome,
                .out = &launch);
     (void)mmgr_line_finish(&launch);
-    VerbaLinea msg = {scratch->msg_buf, sizeof(scratch->msg_buf), 0ULL};
+    VerbaLinea msg = {scratch->msg_buf, EMBED_SIZEOF(scratch->msg_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "impero.acts-window-which-impero",
                                            .out = &msg,
                                            .names = (const char *const[]){"words"},
@@ -65,11 +65,11 @@ int program_main(int count, char **supplied)
     command_line_catalog_alloc();
     // inside a Flatpak's sandbox the machine's own programs run on the machine
     char why[4096];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(cli_host_into.prepare, CliHostIntoCfg, .err_msg = &err_msg) == -1LL)
     {
         char line[4096u + 8u];
-        VerbaLinea msg = {line, sizeof(line), 0ULL};
+        VerbaLinea msg = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&msg, "orior: ");
         mmgr_line_put_n(&msg, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = line,
@@ -77,14 +77,15 @@ int program_main(int count, char **supplied)
     }
     // every process a command starts is under this one, and ends with it
     (void)container_init();
-    CliImperoScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    CliImperoScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scratch), g_command_line_owner);
     // where the cells cannot meet the process, it ends as a step that could not start
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return NO_CODE;
     }
     // the cell starts zero, as the statics did
-    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = EMBED_SIZEOF(*scratch)});
     const int code = EMBED_CALL(impero_with, ImperoCtx, .count = count, .supplied = supplied, .scratch = scratch);
     g_platform_guard->buf_release(scratch, g_command_line_owner);
     return code;

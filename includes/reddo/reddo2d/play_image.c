@@ -58,14 +58,15 @@ static unsigned int image_taken(Reddo2dPlay *play, unsigned int image, int read,
         return REDDO2D_RANGE;
     }
     // The image lasts as long as the play, past this call: the persistent tier
-    Color *const cell = (Color *)g_platform_guard->persistent_buf_alloc((embed_word)pixels * sizeof(Color), owner);
-    if (cell == NULL)
+    Color *const cell =
+        (Color *)g_platform_guard->persistent_buf_alloc((embed_word)pixels * EMBED_SIZEOF(Color), owner);
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (embed_word)pixels * sizeof(Color));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (embed_word)pixels * EMBED_SIZEOF(Color));
     // each side is inside PLAY_DRAWN_PIXELS, far inside an unsigned int
-    const Raster taken = {(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster taken = {(unsigned int)width, (unsigned int)height, cell, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     play->images[image] = read ? taken : play->images[image];
     play->taken[image] = read ? 1u : play->taken[image];
     play->drawn[image] = read ? play->drawn[image] : taken;
@@ -130,7 +131,7 @@ static unsigned int image_path(Reddo2dPlay *play, unsigned int image, char *path
 static unsigned int image_svg_painted(Reddo2dPlay *play, unsigned int image, int read, const char *path,
                                       unsigned int scale, const CellOwner *owner)
 {
-    char *bytes = NULL;
+    char *bytes = EMBED_NULL;
     unsigned int length = 0u;
     unsigned int answer = play_file_read(path, owner, &bytes, &length);
     if (answer != REDDO2D_READ)
@@ -151,7 +152,7 @@ static int image_outlined(const Reddo2dPlay *play, unsigned int image)
     for (unsigned int sprite = 0u; !outlined && (scene->cutoffs_count != 0u) && (sprite < scene->sprites_count);
          sprite += 1u)
     {
-        const unsigned int frames = (scene->live[sprite] == NULL) ? scene->sprites[sprite].frames : 0u;
+        const unsigned int frames = (scene->live[sprite] == EMBED_NULL) ? scene->sprites[sprite].frames : 0u;
         for (unsigned int index = 0u; !outlined && (index < frames); index += 1u)
         {
             outlined = scene->frames[scene->first[sprite] + index].image == image;
@@ -226,7 +227,7 @@ static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const Cell
     {
         return REDDO2D_READ;
     }
-    char *bytes = NULL;
+    char *bytes = EMBED_NULL;
     unsigned int length = 0u;
     answer = play_file_read(path, owner, &bytes, &length);
     if (answer != REDDO2D_READ)
@@ -313,7 +314,7 @@ static unsigned int image_companion_sized(Reddo2dPlay *play, unsigned int image)
 {
     const Raster *const companion = &play->drawn[image];
     const Raster *const base = &play->drawn[play->scene.images[image].part];
-    if ((companion->pixels == NULL) || ((companion->width == base->width) && (companion->height == base->height)))
+    if ((companion->pixels == EMBED_NULL) || ((companion->width == base->width) && (companion->height == base->height)))
     {
         return REDDO2D_READ;
     }
@@ -335,11 +336,11 @@ unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const Cell
         const int baked = image_baked(play, image) || image_companion_baked(play, image);
         const int own = (scale > 1u) && image_own_size(play, image);
         play->scene.image_step[image] = own ? scale : 1u;
-        const int absent = image_companion(play, image) && (play->images[image].pixels == NULL);
+        const int absent = image_companion(play, image) && (play->images[image].pixels == EMBED_NULL);
         char path[REDDO2D_MAP_PATH_BYTES];
         answer = baked ? REDDO2D_READ : image_path(play, image, path);
         // an SVG that the read painted at the scale 1 is its own drawn image at that scale
-        const int painted = (scale == 1u) && (play->images[image].pixels != NULL);
+        const int painted = (scale == 1u) && (play->images[image].pixels != EMBED_NULL);
         const int svg = (answer == REDDO2D_READ) && !baked && !painted && image_is_svg(path);
         play->drawn[image] = ((scale == 1u) || own) ? play->images[image] : (Raster){0};
         answer = (answer != REDDO2D_READ)                    ? answer
@@ -361,7 +362,7 @@ unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args)
     unsigned int line = 0u;
     const unsigned int answer =
         EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
-                   .program = (play->font_read != 0u) ? &play->font : NULL, .size = play->game.font_size,
+                   .program = (play->font_read != 0u) ? &play->font : EMBED_NULL, .size = play->game.font_size,
                    .scale = args->scale, .compositor = args->compositor, .owner = args->owner, .line_out = &line);
     return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
 }

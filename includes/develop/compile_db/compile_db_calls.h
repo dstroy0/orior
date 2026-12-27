@@ -18,7 +18,7 @@ typedef struct
 } VsEnvironment;
 
 // Visual Studio's environment for a program that runs as cl does, read once, from the newest Visual Studio with its C++
-// tools that vswhere finds. Returns NULL off Windows or where vswhere finds none (windows_compile_db.c,
+// tools that vswhere finds. Returns EMBED_NULL off Windows or where vswhere finds none (windows_compile_db.c,
 // posix_compile_db.c)
 const VsEnvironment *compile_db_vs_environment(void);
 

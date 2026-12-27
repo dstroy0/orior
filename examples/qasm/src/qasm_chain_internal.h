@@ -11,7 +11,7 @@
     engine_error_check((condition_), (type_), ENGINE_MODULE_QASM, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
                        (error_))
 
-#define QASM_MATRIX_EMPTY {NULL, 0u, 0u, NULL}
+#define QASM_MATRIX_EMPTY {EMBED_NULL, 0u, 0u, EMBED_NULL}
 
 // room for one element of either field, for a temporary
 typedef union {

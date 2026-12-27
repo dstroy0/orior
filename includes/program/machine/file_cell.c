@@ -13,9 +13,9 @@ unsigned char *machine_file_piece_alloc(const CommandLinePathCtx *args)
     unsigned long long *size = args->size_pointer;
     *size = 0ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(args->count_u64 + FILE_SLACK, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // no bytes asked of a file are none, whether it opens or not
     if (!EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = args->from,
@@ -24,7 +24,7 @@ unsigned char *machine_file_piece_alloc(const CommandLinePathCtx *args)
     {
         g_platform_guard->buf_release(cell, args->owner);
         *size = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     // the call does not zero a take, and it zeroes the slack after the read bytes
     memor.set(&(MemoriaCfg){.dst = cell + *size, .val = 0, .bytes = FILE_SLACK});
@@ -39,7 +39,7 @@ unsigned char *machine_file_alloc(const CommandLinePathCtx *args)
     return EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &whole)
                ? EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = args->path, .from = 0ULL,
                             .count_u64 = whole, .size_pointer = size, .owner = args->owner)
-               : NULL;
+               : EMBED_NULL;
 }
 
 unsigned char *machine_file_alloc_utf8(const CommandLinePathCtx *args)
@@ -47,11 +47,12 @@ unsigned char *machine_file_alloc_utf8(const CommandLinePathCtx *args)
     unsigned long long *size = args->size_pointer;
     unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                             .size_pointer = size, .owner = args->owner);
-    if ((bytes != NULL) && !EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg, .text_bytes = bytes, .size = *size))
+    if ((bytes != EMBED_NULL) &&
+        !EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg, .text_bytes = bytes, .size = *size))
     {
         g_platform_guard->buf_release(bytes, args->owner);
         *size = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     return bytes;
 }
@@ -80,7 +81,7 @@ static void tree_bytes_each(const EachNameIsFolderCfg *args)
         }
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = walk->path, .cap = PATH_MAX_LEN});
-    VerbaLinea line = {walk->path, sizeof(walk->path), length};
+    VerbaLinea line = {walk->path, EMBED_SIZEOF(walk->path), length};
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     if (mmgr_line_finish(&line) == 0ULL)
@@ -112,7 +113,7 @@ typedef struct
 // command_line_tree_bytes, working in `cell`
 static unsigned long long tree_bytes_with(const PathRootCtx *args, TreeBytesCell *cell)
 {
-    VerbaLinea line = {cell->walk.path, sizeof(cell->walk.path), 0ULL};
+    VerbaLinea line = {cell->walk.path, EMBED_SIZEOF(cell->walk.path), 0ULL};
     mmgr_line_put(&line, args->root);
     cell->walk.bytes = 0ULL;
     if (mmgr_line_finish(&line) != 0ULL)
@@ -126,13 +127,13 @@ static unsigned long long tree_bytes_with(const PathRootCtx *args, TreeBytesCell
 
 unsigned long long command_line_tree_bytes(const PathRootCtx *args)
 {
-    TreeBytesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_machine_owner);
-    if (cell == NULL)
+    TreeBytesCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_machine_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const unsigned long long done = tree_bytes_with(args, cell);
     g_platform_guard->buf_release(cell, g_machine_owner);
     return done;

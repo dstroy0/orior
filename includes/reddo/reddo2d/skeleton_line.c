@@ -56,21 +56,22 @@ const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args)
 {
     const char *from = args->text;
     // the walk jumps from each line end to the next
-    for (unsigned long long at = 0ULL; (at < args->lines) && (from != NULL); at += 1ULL)
+    for (unsigned long long at = 0ULL; (at < args->lines) && (from != EMBED_NULL); at += 1ULL)
     {
         const char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (embed_word)(args->end - from));
-        from = (next != NULL) ? (next + 1) : NULL;
+        from = (next != EMBED_NULL) ? (next + 1) : EMBED_NULL;
     }
     return from;
 }
 
 const char *reddo2d_skeleton_line_stop(const Reddo2dSkeletonLineCfg *args)
 {
-    const char *const next = (args->text != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n',
-                                                               .bytes = (embed_word)(args->end - args->text))
-                                                  : NULL;
-    return (next != NULL) ? next : args->end;
+    const char *const next = (args->text != EMBED_NULL)
+                                 ? EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n',
+                                              .bytes = (embed_word)(args->end - args->text))
+                                 : EMBED_NULL;
+    return (next != EMBED_NULL) ? next : args->end;
 }
 
 unsigned long long reddo2d_skeleton_line_skins(const Reddo2dSkeletonLineCfg *args)

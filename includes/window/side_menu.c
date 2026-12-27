@@ -33,7 +33,7 @@ _Static_assert(SIDE_MENU_TOOLS_MAX <= 32u, "the frame's mask of hidden icons hol
 // the count of the side_menu's tools, SIDE_MENU_TOOLS_MAX at most, and 0 where the side_menu has no list
 EMBED_INLINE unsigned int side_menu_count(const SideMenuCtx *args)
 {
-    const unsigned int count = (args->side_menu_read->tools != NULL) ? args->side_menu_read->tools_count : 0u;
+    const unsigned int count = (args->side_menu_read->tools != EMBED_NULL) ? args->side_menu_read->tools_count : 0u;
     return (count < SIDE_MENU_TOOLS_MAX) ? count : SIDE_MENU_TOOLS_MAX;
 }
 
@@ -68,9 +68,9 @@ void side_menu_init(const SideMenuInitCfg *args)
     *args->panes = (SidePanes){SIDE_MENU_NONE, SIDE_MENU_NONE, SIDE_MENU_NONE, 0};
     args->side_menu->marks_error = 0u;
     args->side_menu->marks_signal = 0u;
-    args->side_menu->tools = NULL;
+    args->side_menu->tools = EMBED_NULL;
     args->side_menu->tools_count = 0u;
-    memor.set(&(MemoriaCfg){.dst = args->side_menu->docks, .val = 0, .bytes = sizeof(args->side_menu->docks)});
+    memor.set(&(MemoriaCfg){.dst = args->side_menu->docks, .val = 0, .bytes = EMBED_SIZEOF(args->side_menu->docks)});
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_buttons);
 }
 
@@ -101,7 +101,7 @@ Rect side_menu_button(const SideMenuCfg *args)
         side + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDE_MENU_BUTTON_GAP, .scale = scale);
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDE_MENU_PAD, .scale = scale);
     // the strip that holds the button: the strip that the caller passes, else that of the frame
-    const Rect strip = (args->strip != NULL) ? *args->strip : args->frame->side_menu;
+    const Rect strip = (args->strip != EMBED_NULL) ? *args->strip : args->frame->side_menu;
     const int x = strip.x + ((strip.width - side) / 2);
     const unsigned int count = EMBED_CALL(side_menu_count, SideMenuCtx, .side_menu_read = args->side_menu_read);
     // a side_menu with no tools has no button
@@ -272,7 +272,7 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
         // each tool's icon on the glass, then its bead of water over the icon
         const RasterMask *const mask_bits =
             EMBED_CALL(window_icons.icon, IconsCfg, .name = tools[at].glyph, .size = icon, .stroke = stroke);
-        if (mask_bits != NULL)
+        if (mask_bits != EMBED_NULL)
         {
             Color color;
             if (pointed)

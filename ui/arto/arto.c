@@ -192,7 +192,7 @@ static void arto_usage(void)
 static void arto_failed(const char *path, const char *what, const EngineError *error)
 {
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "arto: ");
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, ": ");
@@ -219,7 +219,7 @@ static void arto_failed(const char *path, const char *what, const EngineError *e
 // the words parsed. 0 where they name no run arto has
 static int arto_parsed(int argc, char **argv, ArtoArgs *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args, .bytes = sizeof(*args), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args, .bytes = EMBED_SIZEOF(*args), .val = 0);
     args->argc = argc;
     args->argv = argv;
     int at = 1;
@@ -287,10 +287,10 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
         }
         else if (arto_same(word, "-n"))
         {
-            const char *end = NULL;
+            const char *end = EMBED_NULL;
             const unsigned long long channel =
                 EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1], .end = &end, .base = 10);
-            if ((end == NULL) || (*end != '\0') || (end == argv[at + 1]) || (channel > 0xFFFFFFFFULL))
+            if ((end == EMBED_NULL) || (*end != '\0') || (end == argv[at + 1]) || (channel > 0xFFFFFFFFULL))
             {
                 return 0;
             }
@@ -298,11 +298,11 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
         }
         else if (arto_same(word, "-M"))
         {
-            const char *end = NULL;
+            const char *end = EMBED_NULL;
             const unsigned long long memory =
                 EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1], .end = &end, .base = 10);
             // a budget under one lane's working bytes holds no crystal at all
-            if ((end == NULL) || (*end != '\0') || (end == argv[at + 1]) || (memory < ENTRY_TILE_LANE_BYTES))
+            if ((end == EMBED_NULL) || (*end != '\0') || (end == argv[at + 1]) || (memory < ENTRY_TILE_LANE_BYTES))
             {
                 return 0;
             }
@@ -348,7 +348,7 @@ static int arto_compress(const ArtoArgs *args)
     const char *const source = args->argv[args->first_path];
     char crystal[ENTRY_PATH_CAPACITY];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // A parent is a file, or a folder that is one store, as zarr keeps its chunks. The read finds the source's format,
     // and refuses a folder that holds none it reads
     if (!entry_exists(source))
@@ -363,7 +363,7 @@ static int arto_compress(const ArtoArgs *args)
     {
         stem_length -= 1ULL;
     }
-    if (stem_length >= sizeof(stem))
+    if (stem_length >= EMBED_SIZEOF(stem))
     {
         arto_failed(source, "the crystal's path is too long", &error);
         return 0;
@@ -375,14 +375,15 @@ static int arto_compress(const ArtoArgs *args)
     const unsigned long long lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
     unsigned long long images = 0ULL;
     int tiled = 0;
-    if ((args->member == NULL) && (entry_shard_images(source, args->axes, lanes_most, &images, &tiled, &error) == 0))
+    if ((args->member == EMBED_NULL) &&
+        (entry_shard_images(source, args->axes, lanes_most, &images, &tiled, &error) == 0))
     {
         arto_failed(source, "its images were not counted", &error);
         return 0;
     }
     // A tile of a FITS or zarr image keeps the image's own axes, and an order of other axes has no tile to take it. A
     // TIFF grid takes the axes of -a (entry_shard_images)
-    if ((tiled != 0) && (args->axes != NULL) && (entry_parent_format(source) != KREP_PARENT_TIFF))
+    if ((tiled != 0) && (args->axes != EMBED_NULL) && (entry_parent_format(source) != KREP_PARENT_TIFF))
     {
         arto_failed(source, "-a takes no image tiled under -M", &error);
         return 0;
@@ -390,9 +391,9 @@ static int arto_compress(const ArtoArgs *args)
     // A zarr store's files come back from its shard alone. A store of one image thus goes into a shard too
     const int sharded =
         (images >= 2ULL) || (tiled != 0) || ((images != 0ULL) && (entry_parent_format(source) == KREP_PARENT_ZARR));
-    const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
-                                          : arto_suffixed(crystal, sizeof(crystal), stem,
-                                                          sharded ? ENTRY_SHARD_SUFFIX : ENTRY_CRYSTAL_SUFFIX);
+    const int named = (args->out != EMBED_NULL) ? arto_suffixed(crystal, EMBED_SIZEOF(crystal), args->out, "")
+                                                : arto_suffixed(crystal, EMBED_SIZEOF(crystal), stem,
+                                                                sharded ? ENTRY_SHARD_SUFFIX : ENTRY_CRYSTAL_SUFFIX);
     if (named == 0)
     {
         arto_failed(source, "the crystal's path is too long", &error);
@@ -410,7 +411,7 @@ static int arto_compress(const ArtoArgs *args)
         return 0;
     }
     EngineSampleRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     const EntryCrystalIngest ingest = {source,  args->member, args->axes, args->channel, crystal,
                                        &record, &error,       lanes_most, args->prefer};
     if ((sharded ? entry_shard_ingest(&ingest) : entry_crystal_ingest(&ingest)) == 0)
@@ -420,7 +421,7 @@ static int arto_compress(const ArtoArgs *args)
         return 0;
     }
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, crystal);
     mmgr_line_put(&line, ": ");
     if (sharded)
@@ -469,9 +470,9 @@ static int arto_decompress(const ArtoArgs *args)
     const char *const crystal = args->argv[args->first_path];
     char folder[ENTRY_PATH_CAPACITY];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int named = (args->out != NULL) ? arto_suffixed(folder, sizeof(folder), args->out, "")
-                                          : arto_suffixed(folder, sizeof(folder), crystal, ".parent");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int named = (args->out != EMBED_NULL) ? arto_suffixed(folder, EMBED_SIZEOF(folder), args->out, "")
+                                                : arto_suffixed(folder, EMBED_SIZEOF(folder), crystal, ".parent");
     if (named == 0)
     {
         arto_failed(crystal, "the folder's path is too long", &error);
@@ -479,16 +480,16 @@ static int arto_decompress(const ArtoArgs *args)
     }
     EngineView view;
     EngineSampleRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     if (entry_is_shard(crystal))
     {
-        if (entry_shard_filed(crystal, folder, NULL, args->memory / ENTRY_TILE_LANE_BYTES, &record, &error) == 0)
+        if (entry_shard_filed(crystal, folder, EMBED_NULL, args->memory / ENTRY_TILE_LANE_BYTES, &record, &error) == 0)
         {
             arto_failed(crystal, "its parent was not written from its crystals", &error);
             return 0;
         }
         char said[ARTO_LINE_BYTES];
-        VerbaLinea told = mmgr_line_over(said, sizeof(said));
+        VerbaLinea told = mmgr_line_over(said, EMBED_SIZEOF(said));
         mmgr_line_put(&told, folder);
         mmgr_line_put(&told, ": the parent written again from every crystal, checked against its CRC-32 and size\n");
         arto_say(0, &told);
@@ -506,7 +507,7 @@ static int arto_decompress(const ArtoArgs *args)
         arto_failed(crystal, "its parent's format has no bridge yet", &error);
         return 0;
     }
-    const int filed = entry_parent_filed(&view, folder, NULL, &error);
+    const int filed = entry_parent_filed(&view, folder, EMBED_NULL, &error);
     engine_view_release(&view);
     if (filed == 0)
     {
@@ -514,7 +515,7 @@ static int arto_decompress(const ArtoArgs *args)
         return 0;
     }
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, ": the parent written again, each member checked against its CRC-32 and size\n");
     arto_say(0, &line);
@@ -525,21 +526,21 @@ static int arto_decompress(const ArtoArgs *args)
 static int arto_test(const char *crystal, unsigned long long lanes_most)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineStream head;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = EMBED_SIZEOF(head), .val = 0);
     EngineSampleRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
-    unsigned short *volume = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
+    unsigned short *volume = EMBED_NULL;
     EngineSignum root;
     // the members ask for the construction set beside the crystal, and so the check covers the pair
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     // a shard's crystals share one construction set, and so its check writes the parent again in memory too
     const int sharded = entry_is_shard(crystal);
     if (sharded)
     {
-        if (entry_shard_filed(crystal, NULL, NULL, lanes_most, &record, &error) == 0)
+        if (entry_shard_filed(crystal, EMBED_NULL, EMBED_NULL, lanes_most, &record, &error) == 0)
         {
             arto_failed(crystal, "did not verify against its seals and its parent", &error);
             return 0;
@@ -554,7 +555,7 @@ static int arto_test(const char *crystal, unsigned long long lanes_most)
     engine_side_release(&side);
     platform_cell_released(volume, platform_place_g_program_owner);
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, crystal);
     mmgr_line_put(&line, ": every root of its seal verifies, root ");
     entry_signum_text(&line, &root);
@@ -567,24 +568,24 @@ static int arto_test(const char *crystal, unsigned long long lanes_most)
 static int arto_shard_list(const char *shard)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long count = 0ULL;
-    int ok = krep_shard_indexed(shard, NULL, NULL, 0ULL, &count, &error) != 0;
+    int ok = krep_shard_indexed(shard, EMBED_NULL, EMBED_NULL, 0ULL, &count, &error) != 0;
     // the parts and each crystal's bytes end with this call: cells of the temporary tier
     KrepShardPart *const parts =
-        ok ? (KrepShardPart *)platform_cell_cleared((embed_word)count + 1u, sizeof(KrepShardPart),
+        ok ? (KrepShardPart *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(KrepShardPart),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     unsigned long long indexed = 0ULL;
     // the first crystal reads against a base of all 0, and each later one against the first one's words (kcr.h)
     unsigned long long base[KREP_CRYSTAL_HEAD_WORDS] = {0ULL};
     int based = 0;
-    ok = ok && (parts != NULL) && (krep_shard_indexed(shard, NULL, parts, count, &indexed, &error) != 0) &&
+    ok = ok && (parts != EMBED_NULL) && (krep_shard_indexed(shard, EMBED_NULL, parts, count, &indexed, &error) != 0) &&
          (indexed == count);
     for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
     {
         char text[ARTO_LINE_BYTES];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, shard);
         mmgr_line_put(&line, " part ");
         mmgr_line_decimal(&line, part, 1u);
@@ -592,14 +593,14 @@ static int arto_shard_list(const char *shard)
         if (parts[part].kind == KSH_PART_CRYSTAL)
         {
             EngineStream head;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = EMBED_SIZEOF(head), .val = 0);
             EngineSeal seal;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = EMBED_SIZEOF(seal), .val = 0);
             // one crystal's bytes at a time, from the disk; the parse copies what it keeps
             unsigned char *const bytes = (unsigned char *)platform_cell_taken(
                 (embed_word)parts[part].count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             KrepFileRead crystal = {bytes, parts[part].count, 0ULL, 0};
-            ok = (bytes != NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
+            ok = (bytes != EMBED_NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
                  (krep_crystal_parse(&crystal, &head, &seal, base, &error) != 0);
             if (ok && !based)
             {
@@ -645,9 +646,9 @@ static int arto_list(const char *crystal)
         return arto_shard_list(crystal);
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineStream head;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = EMBED_SIZEOF(head), .val = 0);
     EngineSignum root;
     unsigned long long bytes = 0ULL;
     if ((krep_crystal_head(crystal, &head, &root, &error) == 0) || (platform_file_size(crystal, &bytes) == 0))
@@ -656,7 +657,7 @@ static int arto_list(const char *crystal)
         return 0;
     }
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, crystal);
     mmgr_line_put(&line, ": ");
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
@@ -774,9 +775,9 @@ static int arto_mount_listed(void *context, const char *name, unsigned long long
     const unsigned long long blocks = (bytes + ARTO_MOUNT_BLOCK - 1ULL) / ARTO_MOUNT_BLOCK;
     // the mount serves the file's blocks until it ends, and no call holds that life: the persistent tier
     embed_atomic_u32 *const filled = (embed_atomic_u32 *)platform_cell_cleared(
-        (embed_word)((blocks != 0ULL) ? blocks : 1ULL), sizeof(embed_atomic_u32), platform_place_g_program_owner,
+        (embed_word)((blocks != 0ULL) ? blocks : 1ULL), EMBED_SIZEOF(embed_atomic_u32), platform_place_g_program_owner,
         PLATFORM_TIER_PERSISTENT);
-    if ((filled == NULL) || ((ctx->names_used + length) > ctx->names_capacity))
+    if ((filled == EMBED_NULL) || ((ctx->names_used + length) > ctx->names_capacity))
     {
         platform_cell_released(filled, platform_place_g_program_owner);
         return 0;
@@ -842,13 +843,13 @@ static void arto_mount_bridged(ArtoMountCtx *ctx, unsigned long long crystal)
     char folder[ENTRY_PATH_CAPACITY];
     char named[ENTRY_PATH_CAPACITY];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSampleRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     ctx->bridging = crystal;
     const EntryFileHeard heard = {arto_mount_placed, ctx};
-    int ok = arto_suffixed(named, sizeof(named), arto_base(path), ".parent") &&
-             arto_cached(ctx, named, folder, sizeof(folder));
+    int ok = arto_suffixed(named, EMBED_SIZEOF(named), arto_base(path), ".parent") &&
+             arto_cached(ctx, named, folder, EMBED_SIZEOF(folder));
     if (ok && entry_is_shard(path))
     {
         ok = entry_shard_filed(path, folder, &heard, ctx->lanes_most, &record, &error);
@@ -879,7 +880,7 @@ static void arto_mount_bridged(ArtoMountCtx *ctx, unsigned long long crystal)
         return;
     }
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, ": its parent written to ");
     mmgr_line_put(&line, folder);
@@ -976,7 +977,7 @@ static long long arto_mount_read(void *context, unsigned long long index, unsign
     }
     char cached[ENTRY_PATH_CAPACITY];
     unsigned long long got = 0ULL;
-    const int read = arto_cached(ctx, ctx->files[index].path, cached, sizeof(cached)) &&
+    const int read = arto_cached(ctx, ctx->files[index].path, cached, EMBED_SIZEOF(cached)) &&
                      platform_file_read_at(cached, at, out, count, &got) && (got == count);
     // a read is at max the mount's 131072 bytes, which a long long holds
     return read ? (long long)count : -1LL;
@@ -987,7 +988,7 @@ static long long arto_mount_read(void *context, unsigned long long index, unsign
 static int arto_mount_tree(ArtoMountCtx *ctx)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long counted = 0ULL;
     for (int pass = 0; pass < 2; pass += 1)
     {
@@ -1009,14 +1010,14 @@ static int arto_mount_tree(ArtoMountCtx *ctx)
             counted = ctx->file_count;
             // the mount serves the tree until it ends, and no call holds that life: the persistent tier
             ctx->files =
-                (PlatformMountFile *)platform_cell_cleared((embed_word)counted + 1u, sizeof(PlatformMountFile),
+                (PlatformMountFile *)platform_cell_cleared((embed_word)counted + 1u, EMBED_SIZEOF(PlatformMountFile),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             ctx->held =
-                (ArtoMountFile *)platform_cell_cleared((embed_word)counted + 1u, sizeof(ArtoMountFile),
+                (ArtoMountFile *)platform_cell_cleared((embed_word)counted + 1u, EMBED_SIZEOF(ArtoMountFile),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             ctx->names = (char *)platform_cell_taken((embed_word)ctx->names_capacity + 1u,
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-            if ((ctx->files == NULL) || (ctx->held == NULL) || (ctx->names == NULL))
+            if ((ctx->files == EMBED_NULL) || (ctx->held == EMBED_NULL) || (ctx->names == EMBED_NULL))
             {
                 arto_text(1, "arto: the mount's tree takes more memory than -M gives\n");
                 return 0;
@@ -1029,10 +1030,10 @@ static int arto_mount_tree(ArtoMountCtx *ctx)
 // The cells of the mount back to the pool, and the files that it wrote into the cache removed
 static void arto_mount_released(ArtoMountCtx *ctx)
 {
-    for (unsigned long long file = 0ULL; (ctx->held != NULL) && (file < ctx->file_count); file += 1ULL)
+    for (unsigned long long file = 0ULL; (ctx->held != EMBED_NULL) && (file < ctx->file_count); file += 1ULL)
     {
         char cached[ENTRY_PATH_CAPACITY];
-        if (arto_cached(ctx, ctx->files[file].path, cached, sizeof(cached)))
+        if (arto_cached(ctx, ctx->files[file].path, cached, EMBED_SIZEOF(cached)))
         {
             (void)platform_file_removed(cached);
         }
@@ -1050,10 +1051,10 @@ static int arto_mount(const ArtoArgs *args)
     ArtoMountCtx *const ctx = &s_mount;
     char cache[ENTRY_PATH_CAPACITY];
     // the cache sits beside the mount where -o names none, since a cache under the mount would hide behind it
-    const int named = (args->out != NULL) ? arto_suffixed(cache, sizeof(cache), args->out, "")
-                                          : arto_suffixed(cache, sizeof(cache), args->folder, ".cache");
+    const int named = (args->out != EMBED_NULL) ? arto_suffixed(cache, EMBED_SIZEOF(cache), args->out, "")
+                                                : arto_suffixed(cache, EMBED_SIZEOF(cache), args->folder, ".cache");
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     if ((named == 0) || (platform_folders_made(cache, 0700u) == 0))
     {
         arto_failed(cache, "the cache folder was not made", &error);
@@ -1063,18 +1064,20 @@ static int arto_mount(const ArtoArgs *args)
     ctx->lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
     ctx->crystal_count = (unsigned long long)(args->argc - args->first_path);
     // the mount serves the crystals until it ends, and no call holds that life: the persistent tier
-    ctx->crystals = (ArtoMountCrystal *)platform_cell_cleared((embed_word)ctx->crystal_count, sizeof(ArtoMountCrystal),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    ctx->asked = (unsigned long long *)platform_cell_cleared((embed_word)ctx->crystal_count, sizeof(unsigned long long),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    int ok = (ctx->crystals != NULL) && (ctx->asked != NULL);
+    ctx->crystals =
+        (ArtoMountCrystal *)platform_cell_cleared((embed_word)ctx->crystal_count, EMBED_SIZEOF(ArtoMountCrystal),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    ctx->asked =
+        (unsigned long long *)platform_cell_cleared((embed_word)ctx->crystal_count, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    int ok = (ctx->crystals != EMBED_NULL) && (ctx->asked != EMBED_NULL);
     for (unsigned long long crystal = 0ULL; ok && (crystal < ctx->crystal_count); crystal += 1ULL)
     {
         ctx->crystals[crystal].path = args->argv[args->first_path + (int)crystal];
     }
     ok = ok && arto_mount_tree(ctx);
     char said[ARTO_LINE_BYTES];
-    VerbaLinea err_msg = mmgr_line_over(said, sizeof(said));
+    VerbaLinea err_msg = mmgr_line_over(said, EMBED_SIZEOF(said));
     if (ok)
     {
         ctx->mount.files = ctx->files;
@@ -1083,7 +1086,7 @@ static int arto_mount(const ArtoArgs *args)
         ctx->mount.opened = arto_mount_opened;
         ctx->mount.read = arto_mount_read;
         char text[ARTO_LINE_BYTES];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, args->folder);
         mmgr_line_put(&line, ": ");
         mmgr_line_decimal(&line, ctx->file_count, 1u);
@@ -1113,7 +1116,7 @@ static int arto_mount(const ArtoArgs *args)
 static void arto_phases_said(unsigned long long total)
 {
     char text[ARTO_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned long long phased = 0ULL;
     for (unsigned int phase = 0u; phase < (unsigned int)ENTRY_PHASE_COUNT; phase += 1u)
     {

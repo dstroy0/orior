@@ -29,7 +29,7 @@ static char s_error[256];
 // the connection `name` of `type`, the rest empty, into `connection`
 static void connection_set(CliDbConnection *connection, const char *name, const char *type)
 {
-    memor.set(&(MemoriaCfg){.dst = connection, .val = 0, .bytes = sizeof(*connection)});
+    memor.set(&(MemoriaCfg){.dst = connection, .val = 0, .bytes = EMBED_SIZEOF(*connection)});
     memor.cpy(&(MemoriaCfg){.dst = connection->name, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = connection->type, .src = type, .bytes = CLI_UNITY_LENGTH(type) + 1u});
 }
@@ -44,25 +44,24 @@ static void text_set(char *out, const char *text)
 static const char *names_listing(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea list_entries = {s_out, sizeof(s_out), 0ULL};
-    (void)EMBED_CALL(cli_db_out_root.list, CliDbOutRootCfg, .root = s_root, .opens = NULL, .count = 0u,
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea list_entries = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    (void)EMBED_CALL(cli_db_out_root.list, CliDbOutRootCfg, .root = s_root, .opens = EMBED_NULL, .count = 0u,
                      .out = &list_entries, .err_msg = &err_msg);
     unsigned int list = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_out, list_entries.at, &list);
-    VerbaLinea line = {s_names, sizeof(s_names), 0ULL};
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = list, .index = at) != JSON_NONE;
+    VerbaLinea line = {s_names, EMBED_SIZEOF(s_names), 0ULL};
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = list, .index = at) != JSON_NONE;
          at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
-        mmgr_line_put(&line,
-                      cli_unity_member_text(
-                          EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                     .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                          .json_read = json, .array = list, .index = at),
-                                     .name = "connection"),
-                          "name"));
+        mmgr_line_put(&line, cli_unity_member_text(
+                                 EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                            .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                                 .json_read = json, .array = list, .index = at),
+                                            .name = "connection"),
+                                 "name"));
     }
     (void)mmgr_line_finish(&line);
     return s_names;
@@ -72,12 +71,12 @@ static const char *names_listing(void)
 static void connections_stored(void)
 {
     CliDbConnection lite;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_folder("db_json", s_root);
     connection_set(&lite, "local", "sqlite");
     text_set(lite.file, "data/app.db");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &lite,
-                                .was = NULL, .err_msg = &err_msg));
+                                .was = EMBED_NULL, .err_msg = &err_msg));
     connection_set(&s_prod, "prod", "postgres");
     text_set(s_prod.host, "db.example");
     text_set(s_prod.user, "app");
@@ -86,7 +85,7 @@ static void connections_stored(void)
     s_prod.matters = 1;
     text_set(s_prod.guard, "read-only");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &s_prod,
-                                .was = NULL, .err_msg = &err_msg));
+                                .was = EMBED_NULL, .err_msg = &err_msg));
 }
 
 void setUp(void)
@@ -107,7 +106,7 @@ void test_connections_are_stored_each_by_its_name(void)
 void test_a_name_another_connection_has_is_refused(void)
 {
     CliDbConnection renamed;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     connections_stored();
     renamed = s_prod;
     text_set(renamed.name, "local");
@@ -118,7 +117,7 @@ void test_a_name_another_connection_has_is_refused(void)
 void test_a_connection_renamed_stays_in_its_position(void)
 {
     CliDbConnection renamed;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     connections_stored();
     renamed = s_prod;
     text_set(renamed.name, "live");
@@ -133,14 +132,14 @@ void test_no_password_is_stored_in_the_file(void)
     char path[PATH_MAX_LEN];
     connections_stored();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "databases.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, sizeof(text) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text) - 1u);
     text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
     CLI_TEST_ASSERT_NOT_CONTAINS("password", text);
 }
 
 void test_a_connection_is_removed(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     connections_stored();
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_db_root_name.remove, CliDbRootNameCfg, .root = s_root, .name = "local", .err_msg = &err_msg));
@@ -150,7 +149,7 @@ void test_a_connection_is_removed(void)
 void test_a_connections_account_names_its_server_and_its_tunnel(void)
 {
     char account[256];
-    VerbaLinea line = {account, sizeof(account), 0ULL};
+    VerbaLinea line = {account, EMBED_SIZEOF(account), 0ULL};
     connections_stored();
     EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &s_prod, .out = &line);
     CLI_TEST_ASSERT_TEXT("postgres://app@db.example:5432/app via me@bastion", account, line.at);
@@ -159,7 +158,7 @@ void test_a_connections_account_names_its_server_and_its_tunnel(void)
 // the connection that the JSON `text` writes read into `connection`: what the read returns, why into s_error
 static int connection_read(const char *text, CliDbConnection *connection)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     unsigned int root = JSON_NONE;
     const Json *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
     const int got = EMBED_CALL(cli_db_connection_err_msg.connection_get, CliDbConnectionErrMsgCfg,

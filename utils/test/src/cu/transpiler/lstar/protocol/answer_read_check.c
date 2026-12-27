@@ -66,22 +66,22 @@ int program_main(int argc, char **argv)
     check_that(reads[1] == ANSWER_GRAY, "the case with no bracket reads gray inside it");
 
     const unsigned long long apart_words[4] = {2ULL, 0ULL, 6ULL, 8ULL};
-    const AnswerTally apart = answer_tally_read(cases, 4u, RUN_ANSWERED, apart_words, NULL);
+    const AnswerTally apart = answer_tally_read(cases, 4u, RUN_ANSWERED, apart_words, EMBED_NULL);
     check_that(apart.read == ANSWER_APART, "a query apart on one case is apart");
     check_that(apart.first_apart == 2u, "the first case apart is named");
 
-    const AnswerTally refused = answer_tally_read(cases, 4u, RUN_ILLEGAL, alike_words, NULL);
+    const AnswerTally refused = answer_tally_read(cases, 4u, RUN_ILLEGAL, alike_words, EMBED_NULL);
     check_that(refused.read == ANSWER_REFUSED, "a query the part ended is refused");
-    const AnswerTally nothing = answer_tally_read(cases, 4u, RUN_NOTHING, alike_words, NULL);
+    const AnswerTally nothing = answer_tally_read(cases, 4u, RUN_NOTHING, alike_words, EMBED_NULL);
     check_that(nothing.read == ANSWER_NOTHING, "a query nothing came back from is nothing");
-    const AnswerTally gated = answer_tally_read(cases, 4u, RUN_GATED, alike_words, NULL);
+    const AnswerTally gated = answer_tally_read(cases, 4u, RUN_GATED, alike_words, EMBED_NULL);
     check_that(gated.read == ANSWER_GRAY, "a query the gate blocked is gray");
 
     const AnswerBracket unbracketed[2] = {{0, 0ULL, 0ULL}, {0, 0ULL, 0ULL}};
     const unsigned long long words[2] = {1ULL, 2ULL};
-    check_that(answer_tally_read(unbracketed, 2u, RUN_ANSWERED, words, NULL).read == ANSWER_GRAY,
+    check_that(answer_tally_read(unbracketed, 2u, RUN_ANSWERED, words, EMBED_NULL).read == ANSWER_GRAY,
                "a query no case of which is bracketed is gray");
-    check_that(answer_tally_read(unbracketed, 2u, RUN_ILLEGAL, words, NULL).read == ANSWER_GRAY,
+    check_that(answer_tally_read(unbracketed, 2u, RUN_ILLEGAL, words, EMBED_NULL).read == ANSWER_GRAY,
                "and stays gray where the part ended it");
 
     {

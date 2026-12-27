@@ -92,7 +92,7 @@ typedef struct
 int comms_granted(const CommsCtx *args);
 
 // the first of `required`, `count` of them, that no grant of `part` from `from`, `granted_count` of them, contains
-// within it. NULL where a grant holds each
+// within it. EMBED_NULL where a grant holds each
 const char *comms_beyond(const CommsCtx *args);
 
 // whether `channel` fits a channel's room. A channel comes off the wire from any part that joined, and every record of

@@ -30,13 +30,13 @@ EMBED_INLINE void keychain_errors(const PosixKeychainCtx *args)
     unsigned long long end = args->run_result->err_size;
     while ((start < end) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->run_result->err[start]}) != NULL))
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->run_result->err[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
     while ((end > start) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->run_result->err[end - 1u]}) != NULL))
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->run_result->err[end - 1u]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -56,7 +56,7 @@ EMBED_INLINE void keychain_service(const PosixKeychainCtx *args)
 int command_line_keychain_store(const ErrMsgServiceCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_buf = {why, sizeof(why), 0ULL};
+    VerbaLinea err_buf = {why, EMBED_SIZEOF(why), 0ULL};
     char named[NAME_MAX_LEN];
     EMBED_CALL(keychain_service, PosixKeychainCtx, .service = args->service, .name = named);
     RunResult *const run_result = run_result_alloc();
@@ -82,14 +82,14 @@ int command_line_keychain_read(const ServiceCtx *args)
 {
     char *out = args->out;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_buf = {why, sizeof(why), 0ULL};
+    VerbaLinea err_buf = {why, EMBED_SIZEOF(why), 0ULL};
     char named[NAME_MAX_LEN];
     EMBED_CALL(keychain_service, PosixKeychainCtx, .service = args->service, .name = named);
     const char *words[KEYCHAIN_WORDS];
     keychain_lookup_words(words, named, args->account);
     RunResult *const run_result = run_result_alloc();
-    const int found = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                                 .count = 0u, .run_result = run_result, .err_msg = &err_buf) &&
+    const int found = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL,
+                                 .settings = EMBED_NULL, .count = 0u, .run_result = run_result, .err_msg = &err_buf) &&
                       (run_result->code == 0LL);
     if (found)
     {
@@ -113,8 +113,8 @@ int command_line_keychain_forget(const ErrMsgServiceCtx *args)
     keychain_clear_words(words, named, args->account);
     RunResult *const run_result = run_result_alloc();
     const int run_result_well =
-        EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                   .run_result = run_result, .err_msg = args->err_msg);
+        EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                   .count = 0u, .run_result = run_result, .err_msg = args->err_msg);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return run_result_well;
 }

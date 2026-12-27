@@ -30,17 +30,17 @@ int program_main(int count_of_words, char **words)
     }
     // the program reads each as hexadecimal, and stores it at the width that the query carries
     const unsigned int qualifier =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[1], .end = NULL, .base = 16);
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[1], .end = EMBED_NULL, .base = 16);
     const unsigned long long from =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[2], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[2], .end = EMBED_NULL, .base = 16);
     const unsigned long long count =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = EMBED_NULL, .base = 16);
     const unsigned long long stride =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = EMBED_NULL, .base = 16);
     const unsigned long long turns =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[5], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[5], .end = EMBED_NULL, .base = 16);
     const unsigned int word =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[6], .end = NULL, .base = 16);
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[6], .end = EMBED_NULL, .base = 16);
     for (unsigned long long number = 0ULL; number < count; number += 1ULL)
     {
         Query query = {0};
@@ -51,7 +51,7 @@ int program_main(int count_of_words, char **words)
         query_put(&query);
         // an address in hex and two numbers, each in the room of a 64-bit word's digits
         char text[64];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_hex(&line, query.address, 0u);
         mmgr_line_ch(&line, ' ');
         mmgr_line_decimal(&line, query.bit, 0u);

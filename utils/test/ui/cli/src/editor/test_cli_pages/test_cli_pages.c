@@ -117,8 +117,8 @@ static PagesShape shape_indexed(const char *key)
     for (;;)
     {
         char why[256];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+        VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
         (void)EMBED_CALL(cli_pages_path.shape, CliPagesPathCfg, .key = key, .out = &out, .err_msg = &err_msg);
         const PagesShape shape = shape_of(out.at);
         if (shape.indexed || (clock_milliseconds() > until))
@@ -141,9 +141,9 @@ static void file_written(const char *name, const char *text, unsigned long long 
 static void lines_file_opened(const char *key)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     for (unsigned int number = 0u; number < 5000u; number += 1u)
     {
         mmgr_line_put(&text, "line ");
@@ -162,7 +162,7 @@ static void long_file_written(char *path)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "long.txt", .joined = path);
     if (!s_long_written)
     {
-        VerbaLinea text = {s_long, sizeof(s_long), 0ULL};
+        VerbaLinea text = {s_long, EMBED_SIZEOF(s_long), 0ULL};
         s_long_written = 1;
         for (unsigned int number = 0u; number < 400u; number += 1u)
         {
@@ -184,8 +184,8 @@ static void long_file_written(char *path)
 static void long_file_opened(const char *key)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     long_file_written(path);
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = key, .path = path, .out = &out, .err_msg = &err_msg));
@@ -226,9 +226,9 @@ static void mixed_run_result(void)
     char path[PATH_MAX_LEN];
     CliPagesView view = {1980ULL, 20ULL, 0ULL, 1960ULL, 2050ULL, 1972ULL, 2008ULL, 0ULL};
     CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
-    VerbaLinea text = {s_mixed, sizeof(s_mixed), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea text = {s_mixed, EMBED_SIZEOF(s_mixed), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     if (s_mixed_run_result)
     {
         return;
@@ -290,14 +290,14 @@ static void wide_run_result(void)
     static char s_wide[32u * 8192u];
     static const char s_last[] = "the last line\n";
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     if (s_wide_run_result)
     {
         return;
     }
     s_wide_run_result = 1;
-    memor.set(&(MemoriaCfg){.dst = s_wide, .val = 'w', .bytes = sizeof(s_wide)});
+    memor.set(&(MemoriaCfg){.dst = s_wide, .val = 'w', .bytes = EMBED_SIZEOF(s_wide)});
     for (unsigned int line = 1u; line <= 32u; line += 1u)
     {
         s_wide[(line * 8192u) - 1u] = '\n';
@@ -308,11 +308,11 @@ static void wide_run_result(void)
     for (unsigned int part = 0u; written && (part < 282u); part += 1u)
     {
         written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_wide,
-                             .size = sizeof(s_wide), .fresh = 0);
+                             .size = EMBED_SIZEOF(s_wide), .fresh = 0);
     }
     written = written && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_last,
-                                    .size = sizeof(s_last) - 1u, .fresh = 0);
-    s_wide_total = (282ULL * sizeof(s_wide)) + sizeof(s_last) - 1u;
+                                    .size = EMBED_SIZEOF(s_last) - 1u, .fresh = 0);
+    s_wide_total = (282ULL * EMBED_SIZEOF(s_wide)) + EMBED_SIZEOF(s_last) - 1u;
     s_wide_opened = written && EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "wide", .path = path,
                                           .out = &out, .err_msg = &err_msg);
     s_wide_lines = shape_indexed("wide").lines;
@@ -321,12 +321,12 @@ static void wide_run_result(void)
     err_msg.at = 0ULL;
     (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "wide", .needle = &needle,
                      .max = 10ULL, .out = &out, .err_msg = &err_msg);
-    text_stored(s_wide_found, sizeof(s_wide_found), s_out, out.at);
-    text_stored(s_wide_find_error, sizeof(s_wide_find_error), s_error, err_msg.at);
+    text_stored(s_wide_found, EMBED_SIZEOF(s_wide_found), s_out, out.at);
+    text_stored(s_wide_find_error, EMBED_SIZEOF(s_wide_find_error), s_error, err_msg.at);
     out.at = 0ULL;
     err_msg.at = 0ULL;
     s_wide_saved = EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = "wide", .out = &out, .err_msg = &err_msg);
-    text_stored(s_wide_save_error, sizeof(s_wide_save_error), s_error, err_msg.at);
+    text_stored(s_wide_save_error, EMBED_SIZEOF(s_wide_save_error), s_error, err_msg.at);
     s_wide_sized = EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &s_wide_size);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "wide");
 }
@@ -348,29 +348,30 @@ static void pages_tear_down(void)
 void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
 {
     static char s_key[PATH_MAX_LEN];
-    for (unsigned int at = 0u; (at + 1u) < sizeof(s_key); at += 1u)
+    for (unsigned int at = 0u; (at + 1u) < EMBED_SIZEOF(s_key); at += 1u)
     {
         s_key[at] = 'k';
     }
-    s_key[sizeof(s_key) - 1u] = '\0';
+    s_key[EMBED_SIZEOF(s_key) - 1u] = '\0';
     char path[PATH_MAX_LEN];
     file_written("keyed.txt", "one\ntwo\n", 8ULL, path);
     char shape_text[128];
-    VerbaLinea out = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea out = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &out, .err_msg = &err_msg));
     const CliPaged *one = s_cli_paged;
-    while ((one != NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = PATH_MAX_LEN}))
+    while ((one != EMBED_NULL) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = PATH_MAX_LEN}))
     {
         one = one->next;
     }
     TEST_ASSERT_NOT_NULL(one);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one->key, .cap = NAME_MAX_LEN});
     char kept[NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = kept, .src = one->key, .bytes = sizeof(kept)});
-    kept[sizeof(kept) - 1u] = '\0';
+    memor.cpy(&(MemoriaCfg){.dst = kept, .src = one->key, .bytes = EMBED_SIZEOF(kept)});
+    kept[EMBED_SIZEOF(kept) - 1u] = '\0';
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = kept);
     TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u, length);
 }
@@ -386,8 +387,8 @@ void test_a_file_ending_in_a_newline_has_an_empty_line_last(void)
 void test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each(void)
 {
     const DocNeedle needle = {"line 0", 0, 1, 0};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     lines_file_opened("read");
     (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "read", .needle = &needle,
                      .max = 10ULL, .out = &out, .err_msg = &err_msg);
@@ -444,9 +445,9 @@ void test_a_view_moving_far_through_short_lines_is_positioned_no_more_than_a_ste
     char path[PATH_MAX_LEN];
     CliPagesView view = {19000ULL, 20ULL, 64ULL, 19000ULL, 19020ULL, 0ULL, 0ULL, 0ULL};
     CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
-    VerbaLinea text = {s_rows, sizeof(s_rows), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea text = {s_rows, EMBED_SIZEOF(s_rows), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     for (unsigned int number = 0u; number < 20000u; number += 1u)
     {
         mmgr_line_put(&text, "row ");
@@ -496,8 +497,8 @@ static char s_save_path[PATH_MAX_LEN];
 
 static void save_opened(const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     file_written("saved.txt", text, CLI_UNITY_LENGTH(text), s_save_path);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "saved", .path = s_save_path, .shared = 1,
                                 .out = &out, .err_msg = &err_msg));
@@ -507,7 +508,7 @@ static void save_opened(const char *text)
 // `text` typed at the start of the line `line` from 0
 static void save_typed(unsigned long long line, const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const Edit edit = {.from = {line, 0ULL}, .to = {line, 0ULL}, .text = text, .length = CLI_UNITY_LENGTH(text)};
     const Edit *const changes[1] = {&edit};
     const unsigned int edits[1] = {1u};
@@ -517,7 +518,7 @@ static void save_typed(unsigned long long line, const char *text)
 
 static void save_begun(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = "saved", .err_msg = &err_msg), s_error);
 }
@@ -529,7 +530,7 @@ static CliPagesSave save_ended(void)
     const unsigned long long until = clock_milliseconds() + 20000ULL;
     while ((state == CLI_PAGES_SAVE_GOES_ON) && (clock_milliseconds() < until))
     {
-        VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+        VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
         state = EMBED_CALL(cli_pages_path.save_state, CliPagesPathCfg, .key = "saved", .err_msg = &err_msg);
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
@@ -547,19 +548,19 @@ static void save_done(void)
 static void save_file_is(const char *expected)
 {
     unsigned long long size = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(s_save_path, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(s_save_path, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT(expected, s_out, size);
 }
 
 static void save_line_is(unsigned long long line, const char *expected)
 {
-    const char *start = NULL;
+    const char *start = EMBED_NULL;
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = "saved", .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
     TEST_ASSERT_NOT_NULL(cell);
     TEST_ASSERT_EQUAL_UINT64(1ULL, count);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_error, .src = start, .cap = sizeof(s_error)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_error, .src = start, .cap = EMBED_SIZEOF(s_error)});
     g_platform_guard->buf_release(cell, g_checks_owner);
     TEST_ASSERT_EQUAL_STRING(expected, s_error);
 }
@@ -676,14 +677,14 @@ void test_an_edit_waits_for_the_read_of_a_file_that_changed(void)
     save_opened("one\ntwo\n");
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_save_path,
                                 .bytes = "zero\none\ntwo\n", .size = 13ULL));
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const Edit edit = {.from = {1ULL, 0ULL}, .to = {1ULL, 0ULL}, .text = "x", .length = 1ULL};
     const Edit *const changes[1] = {&edit};
     const unsigned int edits[1] = {1u};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_pages_edit, CliPagesOutErrMsgCfg, .key = "saved", .changes = changes,
                                  .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0ULL);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "saved", .path = s_save_path, .shared = 1,
                                 .out = &out, .err_msg = &err_msg));
@@ -752,8 +753,8 @@ static void save_waited(const ViewWrittenCfg *args)
 void test_a_save_of_a_second_text_begins_while_the_first_goes_on(void)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     file_written("second.txt", "two\n", 4ULL, path);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "second", .path = path, .shared = 1,
                                 .out = &out, .err_msg = &err_msg));
@@ -782,14 +783,14 @@ void test_more_saves_than_places_each_write_their_own_file(void)
 {
     static char s_keys[SAVE_TEXTS][16];
     static char s_paths[SAVE_TEXTS][PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     for (unsigned int at = 0u; at < SAVE_TEXTS; at += 1u)
     {
-        VerbaLinea key = {s_keys[at], sizeof(s_keys[at]), 0ULL};
+        VerbaLinea key = {s_keys[at], EMBED_SIZEOF(s_keys[at]), 0ULL};
         mmgr_line_put(&key, "many");
         mmgr_line_decimal(&key, at, 2u);
         (void)mmgr_line_finish(&key);
-        VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+        VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
         file_written(s_keys[at], "one\n", 4ULL, s_paths[at]);
         TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_keys[at], .path = s_paths[at],
                                     .shared = 1, .out = &out, .err_msg = &err_msg));
@@ -810,7 +811,7 @@ void test_more_saves_than_places_each_write_their_own_file(void)
         // the release waits for the save of its text
         EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_keys[at]);
         unsigned long long size = 0ULL;
-        TEST_ASSERT_TRUE(platform_file_read(s_paths[at], s_out, sizeof(s_out), &size));
+        TEST_ASSERT_TRUE(platform_file_read(s_paths[at], s_out, EMBED_SIZEOF(s_out), &size));
         TEST_ASSERT_EQUAL_UINT64(10ULL, size);
         CLI_TEST_ASSERT_TEXT(s_keys[at], s_out, 6ULL);
     }
@@ -891,7 +892,7 @@ static unsigned long long text_lines(void)
 static void xterm_open(unsigned int columns, unsigned int rows)
 {
     char lines[64];
-    TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(lines), rows);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(EMBED_SIZEOF(lines), rows);
     for (unsigned int at = 0u; (at + 1u) < rows; at += 1u)
     {
         lines[at] = '\n';
@@ -901,9 +902,9 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_path,
                                 .bytes = lines, .size = rows - 1u));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char shape_text[128];
-    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea shape = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = s_path, .out = &shape,
                                 .err_msg = &err_msg));
     s_stored = 1;
@@ -928,13 +929,15 @@ static void xterm_open(unsigned int columns, unsigned int rows)
 // ended by a 0: their count
 static unsigned long long line_raw(const char *key, unsigned long long line)
 {
-    const char *start = NULL;
+    const char *start = EMBED_NULL;
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size =
-        ((cell != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
-    const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
+    const unsigned long long size = ((cell != EMBED_NULL) && (count != 0ULL))
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
+                                        : 0ULL;
+    const unsigned long long fits =
+        (size < (EMBED_SIZEOF(terminal_s_text) - 1u)) ? size : (EMBED_SIZEOF(terminal_s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = start, .bytes = fits});
     terminal_s_text[fits] = '\0';
     g_platform_guard->buf_release(cell, g_checks_owner);
@@ -1006,13 +1009,14 @@ static const char *const s_fixture_pages[] = {
     "test_a_wrapping_view_whose_lines_are_held_is_positioned_the_step_below_them",
     "test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each",
     "test_find_reaches_the_line_end_a_block_wider_than_a_read_state",
-    NULL};
-static const char *const s_fixture_terminal[] = {"test_a_character_past_ascii_is_read_whole_across_two_reads", NULL};
+    EMBED_NULL};
+static const char *const s_fixture_terminal[] = {"test_a_character_past_ascii_is_read_whole_across_two_reads",
+                                                 EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

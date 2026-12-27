@@ -35,7 +35,7 @@ static const Reddo2dAttachment *dopesheet_deform_source(const Reddo2dDopesheetCf
 }
 
 // The walk of the offsets of the put. It holds the first place and the last place whose offset is not 0, and the
-// line of `vertices` that the write fills. The write is NULL for the walk that finds the run
+// line of `vertices` that the write fills. The write is EMBED_NULL for the walk that finds the run
 typedef struct
 {
     unsigned int first;
@@ -51,7 +51,7 @@ static void dopesheet_deform_visited(const Reddo2dDopesheetCfg *args, const floa
                                      unsigned int number, DopesheetDeformWalk *walk)
 {
     const double offset = dopesheet_deform_rounded((double)args->numbers_read[number] - (double)setup[number]);
-    if (walk->out == NULL)
+    if (walk->out == EMBED_NULL)
     {
         walk->first = ((offset != 0.0) && (walk->first == REDDO2D_NONE)) ? place : walk->first;
         walk->last = (offset != 0.0) ? place : walk->last;
@@ -120,7 +120,7 @@ static int dopesheet_deform_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKe
 static int dopesheet_deform_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    DopesheetDeformWalk walk = {REDDO2D_NONE, REDDO2D_NONE, NULL, 0u};
+    DopesheetDeformWalk walk = {REDDO2D_NONE, REDDO2D_NONE, EMBED_NULL, 0u};
     dopesheet_deform_walked(args, &walk);
     statement_name_put(out, skeleton->slots[args->slot].name);
     mmgr_line_put(out, ".deform(");
@@ -166,7 +166,7 @@ int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const int fits = (args->slot < skeleton->count.slots) && (args->attachment < skeleton->count.attachments) &&
-                     (args->numbers_read != NULL) && (skeleton->fps > 0.0);
+                     (args->numbers_read != EMBED_NULL) && (skeleton->fps > 0.0);
     const unsigned int type = fits ? dopesheet_deform_source(args)->type : REDDO2D_NONE;
     if ((type != REDDO2D_ATTACHMENT_PATH) && (type != REDDO2D_ATTACHMENT_MESH) &&
         (type != REDDO2D_ATTACHMENT_BOUNDINGBOX) && (type != REDDO2D_ATTACHMENT_CLIPPING))
@@ -175,7 +175,7 @@ int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_deform_hit, dopesheet_deform_put, REDDO2D_TIMELINE_DEFORM);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }

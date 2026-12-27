@@ -77,7 +77,7 @@ static void bytes_written(const char *name, const void *bytes, unsigned long lon
 // `text` saved as the file `path` of s_dir: 1, or 0 with why in s_error
 static int text_saved(const char *path, const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int saved =
         EMBED_CALL(cli_archive_size_data.write, CliArchiveSizeDataCfg, .root = s_dir, .path = path,
                    .data = (const unsigned char *)text, .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg);
@@ -100,12 +100,12 @@ static void run_written(void)
 // did not run whole
 static int python_run_result(const char *code, char *out, unsigned long long capacity)
 {
-    const char *const words[5] = {s_python, "-c", code, s_dir, NULL};
+    const char *const words[5] = {s_python, "-c", code, s_dir, EMBED_NULL};
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
-    const int whole = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                                 .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+    const int whole = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL,
+                                 .settings = EMBED_NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                       (run_result->code == 0LL);
     VerbaLinea line = {out, capacity, 0ULL};
     for (unsigned long long at = 0ULL; whole && (at < run_result->out_size); at += 1ULL)
@@ -136,7 +136,7 @@ static void python_archives_created(void)
     char out[1024];
     cli_unity_folder("archive_python", s_dir);
     EMBED_CALL(runner_name.python, RunnerNameCfg, .path = s_python);
-    if (!python_run_result(s_make, out, sizeof(out)))
+    if (!python_run_result(s_make, out, EMBED_SIZEOF(out)))
     {
         TEST_IGNORE_MESSAGE("no Python to write the archives with");
     }
@@ -158,7 +158,7 @@ void test_a_runs_record_is_not_written_back_and_its_file_is_unchanged(void)
     TEST_ASSERT_FALSE(text_saved("query1-x.qry/questions.txt", "changed"));
     CLI_TEST_ASSERT_CONTAINS("not written back", s_error);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "query1-x.qry", .joined = path);
-    const unsigned long long read = qry_member_file_read(path, (unsigned char *)s_read, sizeof(s_read));
+    const unsigned long long read = qry_member_file_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
     TEST_ASSERT_EQUAL_UINT64(s_run_size, read);
     TEST_ASSERT_EQUAL_MEMORY(s_run, s_read, s_run_size);
 }
@@ -173,6 +173,6 @@ void test_python_reads_what_orior_saved_back(void)
     python_archives_created();
     TEST_ASSERT_TRUE_MESSAGE(text_saved("py.zip/notes.txt", "written by orior"), s_error);
     TEST_ASSERT_TRUE_MESSAGE(text_saved("py.tar.gz/pkg/a.txt", "tar text, written by orior"), s_error);
-    TEST_ASSERT_TRUE(python_run_result(s_check, out, sizeof(out)));
+    TEST_ASSERT_TRUE(python_run_result(s_check, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("written by orior|3000|tar text, written by orior", out);
 }

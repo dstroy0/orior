@@ -63,11 +63,11 @@ void test_copy_over_replaces_the_target_with_the_staged_file(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = target,
                                 .bytes = "old", .size = 3ULL));
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_raised_from.copy_over, CliRaisedFromCfg, .from = staged, .to = target, .err_msg = &err_msg));
     char text[64];
-    const unsigned long long size = qry_member_file_read(target, (unsigned char *)text, sizeof(text));
+    const unsigned long long size = qry_member_file_read(target, (unsigned char *)text, EMBED_SIZEOF(text));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     CLI_TEST_ASSERT_TEXT("new text", text, size);
 }

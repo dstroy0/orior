@@ -39,29 +39,29 @@ typedef struct
     VerbaLinea *out;
     VerbaLinea *err_msg;
 } PrintsCtx;
-// the starts of a line that prints, by the extension of its file, the list ended by NULL
+// the starts of a line that prints, by the extension of its file, the list ended by EMBED_NULL
 EMBED_INLINE const char *const *cli_starts(const PrintsCtx *args)
 {
     const char *extension = args->extension;
-    static const char *const s_py[] = {"print(", "pprint(", "pprint.pprint(", NULL};
+    static const char *const s_py[] = {"print(", "pprint(", "pprint.pprint(", EMBED_NULL};
     static const char *const s_js[] = {"console.log(",  "console.debug(", "console.info(",
                                        "console.warn(", "console.error(", "console.trace(",
-                                       "console.dir(",  "console.table(", NULL};
-    static const char *const s_rs[] = {"dbg!(", "println!(", "eprintln!(", "print!(", "eprint!(", NULL};
-    static const char *const s_c[] = {"printf(",      "fprintf(stderr", "fprintf(stdout", "puts(", "std::cout <<",
-                                      "std::cerr <<", "cout <<",        "cerr <<",        NULL};
+                                       "console.dir(",  "console.table(", EMBED_NULL};
+    static const char *const s_rs[] = {"dbg!(", "println!(", "eprintln!(", "print!(", "eprint!(", EMBED_NULL};
+    static const char *const s_c[] = {"printf(",      "fprintf(stderr", "fprintf(stdout", "puts(",   "std::cout <<",
+                                      "std::cerr <<", "cout <<",        "cerr <<",        EMBED_NULL};
     static const char *const s_go[] = {"fmt.Println(", "fmt.Printf(", "fmt.Print(", "log.Println(",
-                                       "log.Printf(",  "println(",    NULL};
+                                       "log.Printf(",  "println(",    EMBED_NULL};
     static const char *const s_java[] = {
-        "System.out.println(", "System.out.print(", "System.err.println(", "println(", "print(", NULL};
-    static const char *const s_rb[] = {"puts ", "puts(", "p ", "pp ", "print ", NULL};
-    static const char *const s_php[] = {"var_dump(", "print_r(", "echo ", "error_log(", NULL};
-    static const char *const s_lua[] = {"print(", NULL};
-    static const char *const s_r[] = {"print(", "cat(", NULL};
-    static const char *const s_m[] = {"disp(", "fprintf(", "println(", "@show ", NULL};
-    static const char *const s_swift[] = {"print(", "debugPrint(", NULL};
-    static const char *const s_cs[] = {"Console.WriteLine(", "Console.Write(", "Debug.WriteLine(", NULL};
-    static const char *const s_none[] = {NULL};
+        "System.out.println(", "System.out.print(", "System.err.println(", "println(", "print(", EMBED_NULL};
+    static const char *const s_rb[] = {"puts ", "puts(", "p ", "pp ", "print ", EMBED_NULL};
+    static const char *const s_php[] = {"var_dump(", "print_r(", "echo ", "error_log(", EMBED_NULL};
+    static const char *const s_lua[] = {"print(", EMBED_NULL};
+    static const char *const s_r[] = {"print(", "cat(", EMBED_NULL};
+    static const char *const s_m[] = {"disp(", "fprintf(", "println(", "@show ", EMBED_NULL};
+    static const char *const s_swift[] = {"print(", "debugPrint(", EMBED_NULL};
+    static const char *const s_cs[] = {"Console.WriteLine(", "Console.Write(", "Debug.WriteLine(", EMBED_NULL};
+    static const char *const s_none[] = {EMBED_NULL};
     static const struct
     {
         const char *extension;
@@ -74,7 +74,7 @@ EMBED_INLINE const char *const *cli_starts(const PrintsCtx *args)
                 {"kt", s_java},     {"kts", s_java},   {"scala", s_java}, {"groovy", s_java}, {"rb", s_rb},
                 {"php", s_php},     {"lua", s_lua},    {"r", s_r},        {"m", s_m},         {"jl", s_m},
                 {"swift", s_swift}, {"dart", s_swift}, {"cs", s_cs}};
-    for (unsigned int at = 0u; at < (sizeof(s_by) / sizeof(s_by[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_by) / EMBED_SIZEOF(s_by[0])); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = s_by[at].extension, .cap = POOL_BYTES}))
         {
@@ -92,7 +92,7 @@ int cli_prints_line(const CliPrintsPathCfg *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
     (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = extension,
-                     .capacity = sizeof(extension), .text = (dot != NULL) ? (dot + 1) : "");
+                     .capacity = EMBED_SIZEOF(extension), .text = (dot != EMBED_NULL) ? (dot + 1) : "");
     // the line with the whitespace at its start left off
     unsigned long long from = 0ULL;
     while (from < args->length)
@@ -107,7 +107,7 @@ int cli_prints_line(const CliPrintsPathCfg *args)
         }
         from += step;
     }
-    for (const char *const *start = EMBED_CALL(cli_starts, PrintsCtx, .extension = extension); start[0] != NULL;
+    for (const char *const *start = EMBED_CALL(cli_starts, PrintsCtx, .extension = extension); start[0] != EMBED_NULL;
          start += 1)
     {
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = start[0], .cap = POOL_BYTES});

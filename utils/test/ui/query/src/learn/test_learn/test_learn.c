@@ -31,8 +31,8 @@ static char s_error[512];
 // the step's `count` words read into s_step: 1, or 0 where the step's read refuses them
 static int step_read(const char *const *words, unsigned int count)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = &s_step, .val = 0, .bytes = sizeof(s_step)});
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_step, .val = 0, .bytes = EMBED_SIZEOF(s_step)});
     return EMBED_CALL(query_learn_words_internal.step_read, QueryLearnWordsCtx, .words = words, .count = count,
                       .step = &s_step, .err_msg = &err_msg);
 }
@@ -40,7 +40,7 @@ static int step_read(const char *const *words, unsigned int count)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     learn_set_up();
 }
 
@@ -152,7 +152,7 @@ void test_an_unknown_step_is_refused(void)
 
 void test_no_words_are_refused(void)
 {
-    TEST_ASSERT_FALSE(step_read(NULL, 0u));
+    TEST_ASSERT_FALSE(step_read(EMBED_NULL, 0u));
 }
 
 void test_each_pass_is_read_and_a_pass_with_other_words_is_refused(void)
@@ -190,7 +190,7 @@ static char s_calls[8192];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -199,13 +199,14 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the text that the run's writer holds, whether the tree has a crystal, and
-// the output of the service controller
+// The step that fails, EMBED_NULL for none. Then the text that the run's writer holds, whether the tree has a crystal,
+// and the output of the service controller
 static const char *s_refused;
 static const char *s_held;
 static unsigned long long s_held_size;
@@ -219,7 +220,7 @@ static unsigned int s_carried_count;
 static int refused(const char *step)
 {
     called(step);
-    return (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    return (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
 }
 
 static int latest_given(const QueryCountNameCtx *args)
@@ -234,7 +235,7 @@ static char *read_alloc_given(const QueryCountNameCtx *args)
 {
     if (refused("read"))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const cell = g_platform_guard->persistent_buf_alloc(s_held_size + 1u, g_query_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_held, .bytes = (embed_word)s_held_size});
@@ -250,8 +251,8 @@ static int crystal_given(const QueryCapacityRootCtx *args)
 
 static int relay_given(const QueryCountFolderCtx *args)
 {
-    called((args->crystal != NULL) ? "with-crystal" : "no-crystal");
-    VerbaLinea line = {s_carried, sizeof(s_carried), 0ULL};
+    called((args->crystal != EMBED_NULL) ? "with-crystal" : "no-crystal");
+    VerbaLinea line = {s_carried, EMBED_SIZEOF(s_carried), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(&line, (at == 0u) ? "" : " ");
@@ -325,7 +326,7 @@ static QueryRun s_run;
 static void learn_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_held = "";
     s_held_size = 0ULL;
     s_crystal = 1;
@@ -334,9 +335,9 @@ static void learn_set_up(void)
     s_carried[0] = '\0';
     s_carried_count = 0u;
     cli_unity_folder("learn", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_root;
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
 }
 
 // `text` kept by the run's writer
@@ -367,7 +368,7 @@ void test_a_runs_lines_are_those_that_are_not_blank(void)
 static int files_added(int lessons)
 {
     char why[64];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(query_learn_err_msg_internal.files_add, QueryLearnErrMsgCtx, .err_msg = &err_msg,
                       .context = &s_context, .run_out = &s_run, .lessons = lessons);
 }
@@ -375,7 +376,7 @@ static int files_added(int lessons)
 void test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer(void)
 {
     char expected[3 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms_work.txt ");
     mmgr_line_put(&line, s_root);
@@ -398,10 +399,10 @@ void test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer(void)
 void test_the_teachers_words_name_the_part_its_files_and_the_writer(void)
 {
     QueryFiles files;
-    memor.set(&(MemoriaCfg){.dst = &files, .val = 0, .bytes = sizeof(files)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = files.layout, .src = "L", .cap = sizeof(files.layout)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = files.mnemonics, .src = "N", .cap = sizeof(files.mnemonics)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = files.fields, .src = "F", .cap = sizeof(files.fields)});
+    memor.set(&(MemoriaCfg){.dst = &files, .val = 0, .bytes = EMBED_SIZEOF(files)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = files.layout, .src = "L", .cap = EMBED_SIZEOF(files.layout)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = files.mnemonics, .src = "N", .cap = EMBED_SIZEOF(files.mnemonics)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = files.fields, .src = "F", .cap = EMBED_SIZEOF(files.fields)});
     EMBED_CALL(query_learn_words_words_internal.teacher_words, QueryLearnWordsWordsCtx, .words_words_pointer = &s_words,
                .machine = "M", .files = &files, .writer = "W");
     TEST_ASSERT_EQUAL_UINT(6u, s_words.count);
@@ -436,7 +437,7 @@ void test_the_gates_verdicts_are_counted_and_printed_in_their_order(void)
 void test_a_verdict_past_its_room_is_cut_at_127_bytes(void)
 {
     static char s_text[160];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "the gate: ");
     for (unsigned int at = 0u; at < 130u; at += 1u)
     {
@@ -460,7 +461,7 @@ void test_verdicts_past_the_lists_room_are_not_counted(void)
 {
     // 257 verdicts, each its own: "the gate: " and three letters
     static char s_text[257u * 20u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int at = 0u; at < 257u; at += 1u)
     {
         char word[4] = {(char)('a' + ((at / 26u / 26u) % 26u)), (char)('a' + ((at / 26u) % 26u)),

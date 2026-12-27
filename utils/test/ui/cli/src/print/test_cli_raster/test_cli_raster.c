@@ -120,19 +120,19 @@ static void listing_drawn(void)
     }
     s_drawn_once = 1;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_print_alloc();
     if (!EMBED_CALL(cli_print_json.faces, CliPrintJsonCfg, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("the system has no monospace face");
     }
     s_has_face = 1;
-    memor.set(&(MemoriaCfg){.dst = &s_layout, .val = 0, .bytes = sizeof(s_layout)});
+    memor.set(&(MemoriaCfg){.dst = &s_layout, .val = 0, .bytes = EMBED_SIZEOF(s_layout)});
     memor.cpy(&(MemoriaCfg){.dst = s_layout.paper, .src = "a4", .bytes = 3u});
     s_layout.copies = 1u;
     unsigned int read = JSON_NONE;
-    const Json *const json = cli_unity_parsed(s_text, sizeof(s_text) - 1u, &read);
-    CliPrintListing *listing = NULL;
+    const Json *const json = cli_unity_parsed(s_text, EMBED_SIZEOF(s_text) - 1u, &read);
+    CliPrintListing *listing = EMBED_NULL;
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
@@ -205,7 +205,7 @@ void test_the_text_is_within_the_margins_adjacent_the_top(void)
 void test_the_pwg_rasters_header_names_its_type_and_the_pages_width(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pwg_begin, CliPrintLayoutListingOutCfg, .out = &out);
     EMBED_CALL(cli_print_layout.pwg_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .layout = &s_layout,
                .dpi = 150u, .count = 1u);
@@ -218,7 +218,7 @@ void test_the_pwg_rasters_header_names_its_type_and_the_pages_width(void)
 void test_the_pwg_raster_contains_the_page(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pwg_begin, CliPrintLayoutListingOutCfg, .out = &out);
     EMBED_CALL(cli_print_layout.pwg_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .layout = &s_layout,
                .dpi = 150u, .count = 1u);
@@ -230,7 +230,7 @@ void test_the_pwg_raster_contains_the_page(void)
 void test_apples_raster_names_its_type(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_print_layout.urf_begin, CliPrintLayoutCfg, .out = &out, .count = 1u);
     EMBED_CALL(cli_print_layout.urf_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .dpi = 150u);
     TEST_ASSERT_GREATER_THAN_UINT64(44ULL, out.at);
@@ -240,7 +240,7 @@ void test_apples_raster_names_its_type(void)
 void test_apples_raster_contains_the_page(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_print_layout.urf_begin, CliPrintLayoutCfg, .out = &out, .count = 1u);
     EMBED_CALL(cli_print_layout.urf_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .dpi = 150u);
     TEST_ASSERT_EQUAL_UINT64(RASTER_PAGE, decompressed((const unsigned char *)s_out + 12u + 32u, out.at - 44u, 1240ULL,
@@ -253,7 +253,7 @@ void test_a_landscape_page_is_wider_than_tall(void)
     listing_drawn();
     // a render gives its faces back as it ends; a second render takes them again
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.faces, CliPrintJsonCfg, .err_msg = &err_msg));
     s_layout.landscape = 1;
     s_layout.gray = 1;
@@ -267,7 +267,7 @@ void test_a_turned_landscape_page_is_portrait(void)
     listing_drawn();
     // a render gives its faces back as it ends; a second render takes them again
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.faces, CliPrintJsonCfg, .err_msg = &err_msg));
     s_layout.landscape = 1;
     s_layout.gray = 1;

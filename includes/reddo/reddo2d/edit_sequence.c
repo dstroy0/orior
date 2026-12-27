@@ -22,14 +22,14 @@ static int sequence_line_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-// The lines that change put at `lines`, where it is not NULL. They are the line of the attachment, and the line of each
-// sequence key of an attachment that has no sequence now. The answer is their count
+// The lines that change put at `lines`, where it is not EMBED_NULL. They are the line of the attachment, and the line
+// of each sequence key of an attachment that has no sequence now. The answer is their count
 static unsigned int sequence_lines_put(const Reddo2dEditCfg *args, unsigned int *lines)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const attachment = &skeleton->attachments[args->attachment];
     unsigned int count = 1u;
-    if (lines != NULL)
+    if (lines != EMBED_NULL)
     {
         lines[0] = attachment->line;
     }
@@ -37,7 +37,7 @@ static unsigned int sequence_lines_put(const Reddo2dEditCfg *args, unsigned int 
     {
         const Reddo2dKey *const key = &skeleton->keys[at];
         const int goes = (key->timeline == REDDO2D_TIMELINE_SEQUENCE) && edit_key_attached(key, attachment);
-        if (goes && (lines != NULL))
+        if (goes && (lines != EMBED_NULL))
         {
             lines[count] = key->line;
         }
@@ -70,7 +70,7 @@ static int sequence_statement_put(const Reddo2dEditCfg *args, const StatementLin
 {
     const embed_word room = (embed_word)statement->length + SEQUENCE_ADDS;
     char *const cell = (char *)g_platform_guard->temporary_buf_alloc(2ULL * room, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -78,15 +78,15 @@ static int sequence_statement_put(const Reddo2dEditCfg *args, const StatementLin
     unsigned int length = statement->length;
     int fits = 1;
     // an attachment with no new path keeps the path of its statement
-    for (unsigned int word = (args->value_word != NULL) ? 0u : 1u; fits && (word < SEQUENCE_WORDS); word += 1u)
+    for (unsigned int word = (args->value_word != EMBED_NULL) ? 0u : 1u; fits && (word < SEQUENCE_WORDS); word += 1u)
     {
         char value[(2u * REDDO2D_CHAIN_BYTES) + 3u];
-        VerbaLinea made = mmgr_line_over(value, sizeof(value));
+        VerbaLinea made = mmgr_line_over(value, EMBED_SIZEOF(value));
         const int given = sequence_value_put(args, word, &made);
         (void)mmgr_line_finish(&made);
         VerbaLinea out = mmgr_line_over(cell + ((word % 2u) * room), room);
         fits = EMBED_CALL(reddo2d_edit.attachment_keyed, Reddo2dEditCfg, .text = text, .length = length,
-                          .key_word = s_sequence_words[word], .value_word = given ? value : NULL, .out = &out);
+                          .key_word = s_sequence_words[word], .value_word = given ? value : EMBED_NULL, .out = &out);
         text = cell + ((word % 2u) * room);
         // a statement is a line of the text, and its length fits an unsigned int
         length = (unsigned int)out.at;
@@ -110,9 +110,9 @@ static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines
     unsigned int number = 1u;
     unsigned int passed = 0u;
     int fits = 1;
-    while (fits && (passed < count) && ((spans != NULL) || (at < args->length)))
+    while (fits && (passed < count) && ((spans != EMBED_NULL) || (at < args->length)))
     {
-        if (spans != NULL)
+        if (spans != EMBED_NULL)
         {
             text.text = spans->text;
             text.length = spans->span[passed].end;
@@ -129,8 +129,8 @@ static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines
             Reddo2dSkeletonPiece piece = {.line = number, .out = 1u, .from = statement_put_bytes(args->out)};
             fits = (number != own) || sequence_statement_put(args, &line);
             piece.bytes = statement_put_bytes(args->out) - piece.from;
-            fits = fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &piece));
-            args->places_out[1] = ((spans != NULL) || (next < args->length)) ? (number + 1u) : 0u;
+            fits = fits && ((args->pieces_out == EMBED_NULL) || platform_array_appended(args->pieces_out, &piece));
+            args->places_out[1] = ((spans != EMBED_NULL) || (next < args->length)) ? (number + 1u) : 0u;
             put = next;
             passed += 1u;
         }
@@ -143,9 +143,10 @@ static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines
 // The same from the lines that the caller gives. 0 too where a line does not read or the pool has no cell
 static int sequence_spans_walked(const Reddo2dEditCfg *args, const unsigned int *lines, unsigned int count)
 {
-    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(TreeSpan), args->owner),
-                       .count = count};
-    if (spans.span == NULL)
+    TreeSpans spans = {
+        .span = g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(TreeSpan), args->owner),
+        .count = count};
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
@@ -182,18 +183,19 @@ int reddo2d_edit_sequence_put(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    const unsigned int count = sequence_lines_put(args, NULL);
+    const unsigned int count = sequence_lines_put(args, EMBED_NULL);
     // the line of the attachment is one of the lines, and so the count is 1 at least
-    unsigned int *const lines =
-        (unsigned int *)g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(unsigned int), args->owner);
-    if (lines == NULL)
+    unsigned int *const lines = (unsigned int *)g_platform_guard->temporary_buf_alloc(
+        (embed_word)count * EMBED_SIZEOF(unsigned int), args->owner);
+    if (lines == EMBED_NULL)
     {
         return 0;
     }
     (void)sequence_lines_put(args, lines);
-    int made = statement_sorted(lines, count, sizeof(unsigned int), sequence_line_order, args->owner) != REDDO2D_NONE;
+    int made =
+        statement_sorted(lines, count, EMBED_SIZEOF(unsigned int), sequence_line_order, args->owner) != REDDO2D_NONE;
     args->places_out[0] = lines[0];
-    if (args->lines_out != NULL)
+    if (args->lines_out != EMBED_NULL)
     {
         // the keys before the attachment go, and its line goes up by them
         unsigned int before = 0u;
@@ -204,8 +206,8 @@ int reddo2d_edit_sequence_put(const Reddo2dEditCfg *args)
         *args->lines_out = attachment->line - before;
     }
     made = made &&
-           ((args->lines != NULL) ? sequence_spans_walked(args, lines, count)
-                                  : sequence_walked(args, lines, count, NULL)) &&
+           ((args->lines != EMBED_NULL) ? sequence_spans_walked(args, lines, count)
+                                        : sequence_walked(args, lines, count, EMBED_NULL)) &&
            (mmgr_line_ok(args->out) != EMBED_FALSE);
     g_platform_guard->buf_release(lines, args->owner);
     return made;

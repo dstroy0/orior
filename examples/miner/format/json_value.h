@@ -173,7 +173,7 @@ inline unsigned int node_taken(JsonParse *parse)
     }
     const unsigned int node = document->node_count;
     document->node_count += 1u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &document->node[node], .bytes = sizeof(JsonNode), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &document->node[node], .bytes = EMBED_SIZEOF(JsonNode), .val = 0);
     return node;
 }
 
@@ -281,7 +281,7 @@ inline bool parse_string(JsonParse *parse, unsigned int *text)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = &source[parse->at], .bytes = 4u);
             digits[4] = '\0';
             const unsigned code = (unsigned)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits,
-                                                                      .end = NULL, .base = 16);
+                                                                      .end = EMBED_NULL, .base = 16);
             parse->at += 4u;
             // Stratum carries hex and ASCII identifiers. The parser folds anything above the basic
             // range to a placeholder. It has no UTF-8 encoder, because that encoder would never run.
@@ -414,13 +414,13 @@ inline bool parse_value(JsonParse *parse, unsigned int out)
                             .other = "-+.eE0123456789");
     const embed_word length = parse->at - number_start;
     char digits[64];
-    if ((length == 0u) || (length >= sizeof(digits)))
+    if ((length == 0u) || (length >= EMBED_SIZEOF(digits)))
     {
         return false;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = &source[number_start], .bytes = length);
     digits[length] = '\0';
-    char *end = NULL;
+    char *end = EMBED_NULL;
     const double number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = (const char **)(&end));
     if (end == digits)
     {

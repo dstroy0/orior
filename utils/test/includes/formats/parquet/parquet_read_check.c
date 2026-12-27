@@ -188,15 +188,15 @@ static void put_file(unsigned int spoiled)
     s_at = 0ULL;
     put_bytes(PARQUET_MAGIC, PARQUET_MAGIC_BYTES);
     CheckChunk word = {s_at, 0ULL, 0ULL};
-    put_page(7LL, s_word_dictionary, sizeof(s_word_dictionary), 3ULL);
+    put_page(7LL, s_word_dictionary, EMBED_SIZEOF(s_word_dictionary), 3ULL);
     word.data = s_at;
-    put_page(5LL, s_word_page_first, sizeof(s_word_page_first), 8ULL);
-    put_page(5LL, s_word_page_second, sizeof(s_word_page_second), 200ULL);
+    put_page(5LL, s_word_page_first, EMBED_SIZEOF(s_word_page_first), 8ULL);
+    put_page(5LL, s_word_page_second, EMBED_SIZEOF(s_word_page_second), 200ULL);
     word.bytes = s_at - word.first;
     CheckChunk count = {s_at, 0ULL, 0ULL};
-    put_page(7LL, s_count_dictionary, sizeof(s_count_dictionary), 3ULL);
+    put_page(7LL, s_count_dictionary, EMBED_SIZEOF(s_count_dictionary), 3ULL);
     count.data = s_at;
-    put_page(8LL, s_count_page, sizeof(s_count_page), CHECK_ROWS);
+    put_page(8LL, s_count_page, EMBED_SIZEOF(s_count_page), CHECK_ROWS);
     s_file[s_at - 1ULL] = (spoiled != 0u) ? 0x03u : s_file[s_at - 1ULL];
     count.bytes = s_at - count.first;
     const unsigned long long footer = s_at;
@@ -305,7 +305,7 @@ static void check_word(const char *path, const ParquetFooter *footer)
 {
     ParquetColumn column;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const int read = parquet_column_read(&s_tools, path, footer, 0u, 0u, &column, &error);
     check_line("word", "the column reads", read);
     if (!read)
@@ -341,7 +341,7 @@ static void check_count(const char *path, const ParquetFooter *footer)
 {
     ParquetColumn column;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const int read = parquet_column_read(&s_tools, path, footer, 0u, 1u, &column, &error);
     check_line("count", "the column reads", read);
     if (!read)
@@ -362,23 +362,23 @@ static void check_count(const char *path, const ParquetFooter *footer)
                                .bytes = (embed_word)value_bytes) == 0));
     check_line("count", "the values fill one cell at their count, and a fixed width keeps no lengths",
                (column.values.room == column.values.count) && (column.lengths.count == 0ULL) &&
-                   (column.lengths.bytes == NULL));
+                   (column.lengths.bytes == EMBED_NULL));
     parquet_column_release(&column);
 }
 
 static void check_members(const char *path)
 {
-    char **names = NULL;
+    char **names = EMBED_NULL;
     const unsigned int count = parquet_members(&s_tools, path, &names);
     const char *const expected[3] = {"footer", "0/word", "0/count"};
-    int named = (count == 3u) && (names != NULL) && (names[3] == NULL);
+    int named = (count == 3u) && (names != EMBED_NULL) && (names[3] == EMBED_NULL);
     for (unsigned int at = 0u; named && (at < 3u); at += 1u)
     {
         named = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = names[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = expected[at], .ci = EMBED_FALSE);
     }
     check_line("members", "the footer, then each leaf of the row group", named);
-    for (unsigned int at = 0u; (names != NULL) && (at < count); at += 1u)
+    for (unsigned int at = 0u; (names != EMBED_NULL) && (at < count); at += 1u)
     {
         platform_cell_released(names[at], platform_place_g_program_owner);
     }
@@ -391,15 +391,15 @@ static void check_spoiled(const char *folder)
     put_file(1u);
     check_line("spoiled", "the file writes", check_written(folder, "spoiled", path) != 0u);
     ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(
-        sizeof(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        EMBED_SIZEOF(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int described = (footer != NULL) && parquet_footer_read(&s_tools, path, footer, &error);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int described = (footer != EMBED_NULL) && parquet_footer_read(&s_tools, path, footer, &error);
     ParquetColumn column;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = sizeof(column), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = EMBED_SIZEOF(column), .val = 0);
     const int read = described && parquet_column_read(&s_tools, path, footer, 0u, 1u, &column, &error);
     check_line("spoiled", "an index past the dictionary does not read, and the column holds no cell",
-               described && !read && (column.values.bytes == NULL) && (column.definition == NULL));
+               described && !read && (column.values.bytes == EMBED_NULL) && (column.definition == EMBED_NULL));
     platform_cell_released(footer, platform_place_g_program_owner);
 }
 
@@ -412,7 +412,7 @@ int program_main(int count, char **words)
         platform_line_out_ended();
         return 2;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_tools, .bytes = sizeof(s_tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_tools, .bytes = EMBED_SIZEOF(s_tools), .val = 0);
     s_tools.read = check_read;
     s_tools.size = check_size;
     s_tools.decode[ENGINE_CODEC_RAW] = check_raw;
@@ -420,10 +420,10 @@ int program_main(int count, char **words)
     put_file(0u);
     check_line("file", "the file writes", check_written(words[1], "dictionary", path) != 0u);
     ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(
-        sizeof(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        EMBED_SIZEOF(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int described = (footer != NULL) && parquet_footer_read(&s_tools, path, footer, &error);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int described = (footer != EMBED_NULL) && parquet_footer_read(&s_tools, path, footer, &error);
     check_line("file", "the footer names two leaves and one row group of 208 rows",
                described && (footer->leaf_count == 2u) && (footer->row_group_count == 1u) &&
                    (footer->row_group[0].rows == CHECK_ROWS) && (footer->leaf[0].definition_max == 1u));

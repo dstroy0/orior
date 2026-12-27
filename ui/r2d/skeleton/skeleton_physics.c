@@ -42,11 +42,11 @@ void r2d_skeleton_physics_rested(const R2dSkeletonPhysicsCfg *args)
         Reddo2dPhysicsConstraint *const constraint = &args->physics->constraints[at];
         if ((args->constraint == REDDO2D_NONE) || (args->constraint == at))
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = constraint, .val = 0, .bytes = sizeof(*constraint));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = constraint, .val = 0, .bytes = EMBED_SIZEOF(*constraint));
             constraint->reset = 1u;
         }
     }
-    if (args->state != NULL)
+    if (args->state != EMBED_NULL)
     {
         args->state->still = 0u;
         args->state->forwarded = -1.0;
@@ -108,8 +108,8 @@ unsigned long long r2d_skeleton_physics_deadline(const R2dSkeletonPhysicsCfg *ar
 int r2d_skeleton_physics_wants(const R2dSkeletonPhysicsCfg *args)
 {
     const R2dSkeletonPhysics *const state = args->state_read;
-    const int same =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &state->key, .other = args->key, .bytes = sizeof(state->key)) == 0;
+    const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = &state->key, .other = args->key,
+                                .bytes = EMBED_SIZEOF(state->key)) == 0;
     return !same || (state->mode != R2D_SKELETON_PHYSICS_FORWARD) || (state->forwarded != args->moment);
 }
 
@@ -123,8 +123,8 @@ void r2d_skeleton_physics_forwarded(const R2dSkeletonPhysicsCfg *args)
     const unsigned int loops = (args->moment < animation->start) ? 1u : 0u;
     const double round = (loops != 0u) ? animation->duration : 0.0;
     const double time = (args->moment + round) - animation->start;
-    const int same =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &state->key, .other = args->key, .bytes = sizeof(state->key)) == 0;
+    const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = &state->key, .other = args->key,
+                                .bytes = EMBED_SIZEOF(state->key)) == 0;
     const int goes_on = same && (state->mode == R2D_SKELETON_PHYSICS_FORWARD) && (state->forwarded >= 0.0) &&
                         (state->track.loop == loops) && (state->track.track_time <= time);
     if (!goes_on)

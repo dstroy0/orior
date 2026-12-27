@@ -46,7 +46,8 @@ static const char s_text[] = "game bodies\n"
 
 // the sprite of the game: a rock of 1 frame, 8 pixels across and down, with its origin in its middle
 static const Reddo2dSprite s_sprites[1] = {
-    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), NULL, NULL, NULL},
+    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), EMBED_NULL, EMBED_NULL,
+     EMBED_NULL},
 };
 
 // the length of a terminated text of the check, a few hundred bytes at most
@@ -88,7 +89,7 @@ static unsigned int row_of(const char *object)
 
 static void bodies_checked(void)
 {
-    cli_check(read_of(s_text, &s_game, s_cell, sizeof(s_cell)) == REDDO2D_READ, "the game of the bodies reads");
+    cli_check(read_of(s_text, &s_game, s_cell, EMBED_SIZEOF(s_cell)) == REDDO2D_READ, "the game of the bodies reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game, .sprites = s_sprites,
                          .sprites_count = 1u, .room_width = 400u, .room_height = 80u) == REDDO2D_READ,
               "the world of the bodies begins");
@@ -109,11 +110,11 @@ static void bodies_checked(void)
                   (spin <= (CHECK_SPIN + CHECK_SPIN_NEAR)),
               "an impulse 4 pixels above the center turns the box by 0.375 radians in each step");
     cli_check(read_of("game refused\nobject rock density 17\n", &s_game_refused, s_cell_refused,
-                      sizeof(s_cell_refused)) == REDDO2D_RANGE,
+                      EMBED_SIZEOF(s_cell_refused)) == REDDO2D_RANGE,
               "a density past REDDO2D_DENSITY_MOST stops the read");
     cli_check(read_of("game refused\nobject rock\nvariable rock knock 1\nstep.rock physics_apply_impulse(px self.knock "
                       "0)\n",
-                      &s_game_refused, s_cell_refused, sizeof(s_cell_refused)) == REDDO2D_UNKNOWN,
+                      &s_game_refused, s_cell_refused, EMBED_SIZEOF(s_cell_refused)) == REDDO2D_UNKNOWN,
               "a unit before a value from a variable stops the read");
 }
 

@@ -43,8 +43,9 @@ static RunResult s_refused = {s_nothing, 0ULL, s_nothing, 0ULL, 1, -1LL, 0};
 RunResult *run_result_alloc(void)
 {
     // the result is its caller's call's own, given back as the call ends
-    RunResultWorkState *const work_state = g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_runs_owner);
-    if (work_state == NULL)
+    RunResultWorkState *const work_state =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work_state), g_runs_owner);
+    if (work_state == EMBED_NULL)
     {
         return &s_refused;
     }
@@ -63,7 +64,7 @@ typedef struct
 // the work state that contains `run_result`, one run_result_alloc took from the cells
 EMBED_INLINE RunResultWorkState *capacity_get(const RanCtx *args)
 {
-    return (RunResultWorkState *)(void *)((char *)args->run_result - offsetof(RunResultWorkState, run_result));
+    return (RunResultWorkState *)(void *)((char *)args->run_result - EMBED_OFFSETOF(RunResultWorkState, run_result));
 }
 
 void runner_run_result_free(const WordsCtx *args)
@@ -92,7 +93,7 @@ EMBED_INLINE void pipe_drain(const RanCtx *args)
 {
     char reserve[4096];
     while (EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = args->pipe,
-                      .piece = reserve, .capacity = sizeof(reserve)) != 0ULL)
+                      .piece = reserve, .capacity = EMBED_SIZEOF(reserve)) != 0ULL)
     {
         // the code drops each read piece
     }
@@ -106,17 +107,17 @@ static void pipe_read(const RanCtx *args)
     char **text = args->text;
     unsigned long long *size = args->size;
     int *whole = args->whole;
-    RunResultPiece *first = NULL;
-    RunResultPiece *last = NULL;
+    RunResultPiece *first = EMBED_NULL;
+    RunResultPiece *last = EMBED_NULL;
     unsigned long long total = 0ULL;
     int going = 1;
     while (going)
     {
-        if ((last == NULL) || (last->size == RUN_RESULT_PIECE))
+        if ((last == EMBED_NULL) || (last->size == RUN_RESULT_PIECE))
         {
             RunResultPiece *const piece =
-                g_platform_guard->temporary_buf_alloc(sizeof(RunResultPiece) + RUN_RESULT_PIECE, g_runs_owner);
-            if (piece == NULL)
+                g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(RunResultPiece) + RUN_RESULT_PIECE, g_runs_owner);
+            if (piece == EMBED_NULL)
             {
                 *whole = 0;
                 EMBED_CALL(pipe_drain, RanCtx, .pipe = args->pipe);
@@ -124,9 +125,9 @@ static void pipe_read(const RanCtx *args)
                 continue;
             }
             piece->bytes = (char *)(void *)(piece + 1);
-            piece->next = NULL;
+            piece->next = EMBED_NULL;
             piece->size = 0ULL;
-            if (last != NULL)
+            if (last != EMBED_NULL)
             {
                 last->next = piece;
             }
@@ -147,13 +148,14 @@ static void pipe_read(const RanCtx *args)
         last->size += got;
         total += got;
     }
-    char *const joined = (total != 0ULL) ? g_platform_guard->temporary_buf_alloc(total + 1ULL, g_runs_owner) : NULL;
-    *whole = *whole && ((total == 0ULL) || (joined != NULL));
+    char *const joined =
+        (total != 0ULL) ? g_platform_guard->temporary_buf_alloc(total + 1ULL, g_runs_owner) : EMBED_NULL;
+    *whole = *whole && ((total == 0ULL) || (joined != EMBED_NULL));
     unsigned long long at = 0ULL;
-    for (RunResultPiece *piece = first; piece != NULL;)
+    for (RunResultPiece *piece = first; piece != EMBED_NULL;)
     {
         RunResultPiece *const next = piece->next;
-        if (joined != NULL)
+        if (joined != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = joined + at, .src = piece->bytes, .bytes = (embed_word)piece->size});
             at += piece->size;
@@ -161,12 +163,12 @@ static void pipe_read(const RanCtx *args)
         g_platform_guard->buf_release(piece, g_runs_owner);
         piece = next;
     }
-    if (joined != NULL)
+    if (joined != EMBED_NULL)
     {
         joined[at] = '\0';
     }
-    *text = (joined != NULL) ? joined : s_nothing;
-    *size = (joined != NULL) ? at : 0ULL;
+    *text = (joined != EMBED_NULL) ? joined : s_nothing;
+    *size = (joined != EMBED_NULL) ? at : 0ULL;
 }
 
 // what the program reports went wrong read until it ends
@@ -217,7 +219,7 @@ static void on_watch(void *context)
 int on_run(const WordsCtx *args)
 {
     return EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = args->words, .folder = args->folder,
-                      .settings = args->settings, .count = args->count, .input = NULL, .length = 0ULL,
+                      .settings = args->settings, .count = args->count, .input = EMBED_NULL, .length = 0ULL,
                       .milliseconds_u64 = 0ULL, .run_result = args->run_result, .err_msg = args->err_msg);
 }
 
@@ -254,7 +256,7 @@ int runner_run_result_within(const WordsCtx *args)
     args->run_result->code = -1LL;
     args->run_result->stopped = 0;
     const int started =
-        (input != NULL)
+        (input != EMBED_NULL)
             ? EMBED_CALL(words_err_msg_internal.spawn_piped_as, WordsErrMsgCtx, .spawned = &work_state->spawned,
                          .words = args->words, .folder = args->folder, .settings = args->settings, .count = args->count,
                          .detached = 1, .priority = args->priority, .err_msg = args->err_msg)
@@ -272,7 +274,7 @@ int runner_run_result_within(const WordsCtx *args)
     work_state->limit = args->milliseconds_u64;
     EMBED_ATOMIC_STORE(&work_state->finished, 0u);
     // the wake starts at its first generation before any job of the run reads it
-    memor.set(&(MemoriaCfg){.dst = &work_state->ended, .val = 0, .bytes = sizeof(work_state->ended)});
+    memor.set(&(MemoriaCfg){.dst = &work_state->ended, .val = 0, .bytes = EMBED_SIZEOF(work_state->ended)});
     work_state->watcher = (Thread){on_watch, work_state};
     // The reader, the writer and the watcher run as jobs of their own, the reader and the writer here where no thread
     // starts. A watcher that cannot start leaves the run to take its time. The run waits on their tickets before it
@@ -281,8 +283,8 @@ int runner_run_result_within(const WordsCtx *args)
                          EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->watcher);
     const int read_state = EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->reader);
     const int write_state =
-        (input != NULL) && EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->writer);
-    if ((input != NULL) && !write_state)
+        (input != EMBED_NULL) && EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->writer);
+    if ((input != EMBED_NULL) && !write_state)
     {
         input_write(work_state);
     }

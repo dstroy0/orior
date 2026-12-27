@@ -48,7 +48,7 @@ static int text_read(void)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = s_length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -66,13 +66,13 @@ static void pose_kept(float *numbers)
         const Reddo2dPoseValues *const local = &s_pose.bones[bone].local;
         const float values[8] = {local->x,       local->y,       local->rotation, local->scale_x,
                                  local->scale_y, local->shear_x, local->shear_y,  (float)local->inherit};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &numbers[at], .src = values, .bytes = sizeof(values));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &numbers[at], .src = values, .bytes = EMBED_SIZEOF(values));
         at += 8u;
     }
     for (unsigned int slot = 0u; slot < s_skeleton.count.slots; slot += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &numbers[at], .src = s_pose.slots[slot].color,
-                   .bytes = 4u * sizeof(float));
+                   .bytes = 4u * EMBED_SIZEOF(float));
         // the places of an attachment and of a `slot` are a few, and a float holds them whole
         numbers[at + 4u] = (float)s_pose.slots[slot].attachment;
         numbers[at + 5u] = (float)s_pose.order[slot];
@@ -94,7 +94,7 @@ static void pose_kept(float *numbers)
 // the pose of the animation at each time of the check into `walk`
 static void poses_walked(float walk[CHECK_TIMES][CHECK_NUMBERS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = walk, .val = 0, .bytes = sizeof(s_before));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = walk, .val = 0, .bytes = EMBED_SIZEOF(s_before));
     for (unsigned int time = 0u; time < CHECK_TIMES; time += 1u)
     {
         EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
@@ -114,7 +114,7 @@ static unsigned int line_byte(unsigned int line)
         const char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = s_text + at, .val = '\n', .bytes = s_length - at);
         // the line end lies inside the text of the check
-        at = (next != NULL) ? (unsigned int)(next - s_text) + 1u : s_length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - s_text) + 1u : s_length;
     }
     return at;
 }
@@ -122,7 +122,7 @@ static unsigned int line_byte(unsigned int line)
 // the head of the check and `animations` as the text of the check, read. 1 where it reads
 static int begun(const char *animations)
 {
-    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    VerbaLinea line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
     mmgr_line_put(&line, s_head);
     mmgr_line_put(&line, animations);
     // a text of the check is under CHECK_TEXT
@@ -169,13 +169,13 @@ static unsigned int cleaned(unsigned long long animations)
     unsigned int places[2] = {0u, 0u};
     unsigned int given = 0u;
     const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
-    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    VerbaLinea out = mmgr_line_over(s_change, EMBED_SIZEOF(s_change));
     VerbaLinea own;
-    pieces_out_begun(&own, s_asked, sizeof(s_asked));
+    pieces_out_begun(&own, s_asked, EMBED_SIZEOF(s_asked));
     const unsigned int gone = EMBED_CALL(reddo2d_dopesheet_clean.unused, Reddo2dDopesheetCfg,
                                          .skeleton_read = &s_skeleton, .animations_read = picks, .unused_out = s_keys);
     PlatformArray *const pieces = pieces_begun();
-    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+    platform_array_begun(&s_own, EMBED_SIZEOF(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);
     // the same Clean Up from the lines that it asks for
     const int asked = EMBED_CALL(reddo2d_edit_tree.cleaned, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
@@ -194,7 +194,7 @@ static unsigned int cleaned(unsigned long long animations)
     {
         return (out.at == 0u) ? 0u : REDDO2D_NONE;
     }
-    VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea all = mmgr_line_over(s_whole, EMBED_SIZEOF(s_whole));
     const unsigned int to = line_byte(places[1]);
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
@@ -228,11 +228,12 @@ static int case_checked(const char *before, const char *after, unsigned int gone
         return 0;
     }
     poses_walked(s_after);
-    const embed_word head = sizeof(s_head) - 1u;
+    const embed_word head = EMBED_SIZEOF(s_head) - 1u;
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = after, .cap = CHECK_TEXT);
     return ((s_length - head) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_text + head, .other = after, .bytes = length) == 0) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_before, .other = s_after, .bytes = sizeof(s_before)) == 0) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_before, .other = s_after, .bytes = EMBED_SIZEOF(s_before)) ==
+            0) &&
            (s_skeleton.animations[0].duration == duration) && (cleaned(~0ULL) == 0u);
 }
 
@@ -348,10 +349,10 @@ static void several_checked(void)
     const unsigned int gone = read ? cleaned(5ULL) : REDDO2D_NONE;
     static const char s_wanted[] = "animation one\n" CHECK_ONCE "end\nanimation two\n" CHECK_ONCE
                                    "root.arm.scale(1 1)\nend\nanimation three\n" CHECK_ONCE "end\n";
-    const embed_word head = sizeof(s_head) - 1u;
-    cli_check((gone == 2u) && ((s_length - head) == (sizeof(s_wanted) - 1u)) &&
+    const embed_word head = EMBED_SIZEOF(s_head) - 1u;
+    cli_check((gone == 2u) && ((s_length - head) == (EMBED_SIZEOF(s_wanted) - 1u)) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_text + head, .other = s_wanted,
-                              .bytes = sizeof(s_wanted) - 1u) == 0),
+                              .bytes = EMBED_SIZEOF(s_wanted) - 1u) == 0),
               "Clean Up of two animations is one run, and the animation between them stays");
     cli_check(begun("animation still\nend\n") && (cleaned(1ULL) == 0u),
               "an animation with no key has nothing to clean");
@@ -367,7 +368,7 @@ static int rated_as(const char *before, double fps, const char *after)
     static char s_out[CHECK_TEXT];
     s_length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = before, .cap = CHECK_TEXT);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = before, .cap = CHECK_TEXT);
-    VerbaLinea out = mmgr_line_over(s_out, sizeof(s_out));
+    VerbaLinea out = mmgr_line_over(s_out, EMBED_SIZEOF(s_out));
     unsigned int lines[2] = {0u, 0u};
     const int made =
         text_read() && EMBED_CALL(reddo2d_dopesheet_rate.rated, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
@@ -444,7 +445,7 @@ static void stepped_checked(void)
                                 "root.rotate(deg 40)\n"
                                 "root.translate(px 8 0)\n"
                                 "end\n";
-    s_length = (unsigned int)sizeof(s_nod) - 1u;
+    s_length = (unsigned int)EMBED_SIZEOF(s_nod) - 1u;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_nod, .cap = CHECK_TEXT);
     const int read = text_read();
     float turns[3] = {0.0f, 0.0f, 0.0f};
@@ -484,8 +485,8 @@ static void joined_checked(void)
                                   "time 2\n"
                                   "root.rotate(deg 40)\n"
                                   "end\n";
-    const unsigned int head = (unsigned int)sizeof(s_head) - 1u;
-    s_length = head + (unsigned int)sizeof(s_joins) - 1u;
+    const unsigned int head = (unsigned int)EMBED_SIZEOF(s_head) - 1u;
+    s_length = head + (unsigned int)EMBED_SIZEOF(s_joins) - 1u;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_head, .cap = CHECK_TEXT);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text + head, .src = s_joins, .cap = CHECK_TEXT - head);
     const int read = text_read();

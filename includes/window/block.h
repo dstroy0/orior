@@ -56,16 +56,17 @@ enum
 int block_init(const BlockSizeCfg *args);
 void block_free(const BlockSizeCfg *args);
 unsigned long long block_raster_bytes(const BlockSizeCfg *args);
-// The calls on the parts. Each gives NULL where the block has no pages.
+// The calls on the parts. Each gives EMBED_NULL where the block has no pages.
 //   - the ring of part `part`, positioned anew over the span of the part, its segments those of the part. The call
-//     commits the pages of each segment as far as `bytes` reach. The result is the ring, or NULL where `bytes` pass a
-//     segment.
+//     commits the pages of each segment as far as `bytes` reach. The result is the ring, or EMBED_NULL where `bytes`
+//     pass a segment.
 //   - the ring as it is.
-//   - `bytes` from the start of segment `segment` of part `part`, committed. The result is the span, or NULL where
+//   - `bytes` from the start of segment `segment` of part `part`, committed. The result is the span, or EMBED_NULL
+//   where
 //     `bytes` pass a segment.
 //   - `bytes` taken at `*cursor` from the start of part `part`, across its segments, committed. The cursor moves past
-//     them to the boundary of a word. The result is the span, or NULL where the take passes the part. The cursor then
-//     stays as it was.
+//     them to the boundary of a word. The result is the span, or EMBED_NULL where the take passes the part. The cursor
+//     then stays as it was.
 mmgr_ring *block_ring(const BlockPartCfg *args);
 mmgr_ring *block_ring_read(const BlockPartCfg *args);
 unsigned char *window_block_span(const BlockPartCfg *args);
@@ -86,7 +87,7 @@ int block_framebuffer_init(const BlockFramebufferCfg *args);
 int block_framebuffer_fit(const BlockFramebufferCfg *args);
 
 // The pages of the system that the block sits in, as the system of the caller gives them:
-//   - `bytes` of pages reserved, NULL where the system gives none.
+//   - `bytes` of pages reserved, EMBED_NULL where the system gives none.
 //   - `bytes` of pages at `at` committed, 1 or 0.
 //   - `bytes` of committed pages at `at` given back, their addresses still reserved.
 //   - the reserve at `at` given back whole, `bytes` of it.

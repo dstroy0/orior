@@ -145,7 +145,7 @@ EMBED_INLINE void icons_outline_filled(const IconsCtx *args)
 {
     unsigned char *const counts =
         EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FILL_WORK, .bytes = args->width);
-    if (counts == NULL)
+    if (counts == EMBED_NULL)
     {
         return;
     }
@@ -205,7 +205,7 @@ EMBED_INLINE void pen_cog(const IconsCtx *args)
     EMBED_CALL(icons_outline_placed, IconsCtx, .pen_read = args->pen_read, .outline = outline);
 }
 
-// the shape named `name`, or NULL. The table is in the byte order of the names, and the search halves it
+// the shape named `name`, or EMBED_NULL. The table is in the byte order of the names, and the search halves it
 EMBED_INLINE const IconShape *icons_shape(const IconsCtx *args)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = ICONS_NAME);
@@ -239,20 +239,20 @@ EMBED_INLINE const IconShape *icons_shape(const IconsCtx *args)
             low = middle + 1u;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int icon_exists(const IconsCfg *args)
 {
     unsigned int index = 0u;
-    return EMBED_CALL(icons_shape, IconsCtx, .name = args->name, .index = &index) != NULL;
+    return EMBED_CALL(icons_shape, IconsCtx, .name = args->name, .index = &index) != EMBED_NULL;
 }
 
 void icons_init(const IconsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_icons, .val = 0, .bytes = sizeof(s_icons)});
+    memor.set(&(MemoriaCfg){.dst = &s_icons, .val = 0, .bytes = EMBED_SIZEOF(s_icons)});
     s_icons.shapes = args->shapes;
-    s_icons.shapes_count = (args->shapes != NULL) ? args->shapes_count : 0u;
+    s_icons.shapes_count = (args->shapes != EMBED_NULL) ? args->shapes_count : 0u;
     s_icons.ready = 1;
 }
 
@@ -269,7 +269,7 @@ void icons_end(const IconsCfg *args)
     {
         if (s_icons.entry[at].used)
         {
-            s_icons.entry[at].mask_bits.cover = NULL;
+            s_icons.entry[at].mask_bits.cover = EMBED_NULL;
             s_icons.entry[at].used = 0;
         }
     }
@@ -284,23 +284,23 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
     const unsigned long long pixels = (unsigned long long)args->size * args->size;
     // the coverage floats lie in the icons' work part of the block, one icon's at a time
     float *const floats = (float *)(void *)EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_ICON_WORK,
-                                                      .bytes = pixels * sizeof(*floats));
+                                                      .bytes = pixels * EMBED_SIZEOF(*floats));
     // the cover comes from the covers ring of the block. The cache empties that ring before it as it fills
     unsigned char *const cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_ICON_COVERS,
                                             .cursor = &s_icons.covers_used, .bytes = pixels);
-    if ((floats == NULL) || (cover == NULL))
+    if ((floats == EMBED_NULL) || (cover == EMBED_NULL))
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = floats, .val = 0, .bytes = pixels * sizeof(*floats)});
+    memor.set(&(MemoriaCfg){.dst = floats, .val = 0, .bytes = pixels * EMBED_SIZEOF(*floats)});
     Pen pen;
-    memor.set(&(MemoriaCfg){.dst = &pen, .val = 0, .bytes = sizeof(pen)});
+    memor.set(&(MemoriaCfg){.dst = &pen, .val = 0, .bytes = EMBED_SIZEOF(pen)});
     pen.cover = floats;
     pen.side = args->size;
     // a shape on its own box fits the square by the longer side of the box, centered along its shorter side. A shape
     // on no box of its own is on the square of the icon
     static const float s_square[4] = {0.0f, 0.0f, ICON_UNITS, ICON_UNITS};
-    const float *const box = (args->shape->box != NULL) ? args->shape->box : s_square;
+    const float *const box = (args->shape->box != EMBED_NULL) ? args->shape->box : s_square;
     const float box_width = box[2];
     const float box_height = box[3];
     const float longer = (box_width > box_height) ? box_width : box_height;
@@ -319,7 +319,7 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
     }
     for (unsigned int part = 0u; part < ICONS_PATHS; part += 1u)
     {
-        if (args->shape->path[part] != NULL)
+        if (args->shape->path[part] != EMBED_NULL)
         {
             VectorOutline path = icons_outline_empty();
             EMBED_CALL(icons_path_read, IconsCtx, .pen_read = &pen, .d = args->shape->path[part], .outline = &path);
@@ -334,7 +334,7 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
         EMBED_CALL(vector_cover.capsule, VectorCfg, .cover = pen.cover, .width = pen.side, .height = pen.side, .x0 = x,
                    .y0 = y, .x1 = x, .y1 = y, .radius = fill[2] * pen.scale);
     }
-    if (args->shape->filled != NULL)
+    if (args->shape->filled != EMBED_NULL)
     {
         VectorOutline filled = icons_outline_empty();
         EMBED_CALL(icons_path_read, IconsCtx, .pen_read = &pen, .d = args->shape->filled, .outline = &filled);
@@ -360,9 +360,9 @@ const RasterMask *icon_get(const IconsCfg *args)
     float stroke = args->stroke;
     unsigned int index = 0u;
     const IconShape *const shape = EMBED_CALL(icons_shape, IconsCtx, .name = args->name, .index = &index);
-    if ((shape == NULL) || (size == 0u))
+    if ((shape == EMBED_NULL) || (size == 0u))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
     {
@@ -380,7 +380,7 @@ const RasterMask *icon_get(const IconsCfg *args)
         {
             if (s_icons.entry[at].used)
             {
-                s_icons.entry[at].mask_bits.cover = NULL;
+                s_icons.entry[at].mask_bits.cover = EMBED_NULL;
                 s_icons.entry[at].used = 0;
             }
         }
@@ -391,7 +391,7 @@ const RasterMask *icon_get(const IconsCfg *args)
     if (!EMBED_CALL(icons_draw, IconsCtx, .shape = shape, .size = size, .stroke = stroke,
                     .mask_bits = &entry->mask_bits))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     entry->used = 1;
     entry->icon = index;

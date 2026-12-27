@@ -51,10 +51,10 @@ typedef struct
     int answer;
 } SheetsJob;
 
-// the movable cell `cell` given back, none where it is NULL
+// the movable cell `cell` given back, none where it is EMBED_NULL
 static void sheets_cell_released(const CarcerMovableEntry *cell)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_servers_owner);
     }
@@ -65,21 +65,21 @@ void r2d_sheets_released(R2dSheetMade *made)
     for (unsigned int page = 0u; page < REDDO2D_PAGES; page += 1u)
     {
         sheets_cell_released(made->pages[page]);
-        made->pages[page] = NULL;
+        made->pages[page] = EMBED_NULL;
     }
     sheets_cell_released(made->frames);
     sheets_cell_released(made->spans);
     sheets_cell_released(made->bones);
     sheets_cell_released(made->outlines);
     sheets_cell_released(made->images);
-    made->frames = NULL;
-    made->spans = NULL;
-    made->bones = NULL;
-    made->outlines = NULL;
-    made->images = NULL;
+    made->frames = EMBED_NULL;
+    made->spans = EMBED_NULL;
+    made->bones = EMBED_NULL;
+    made->outlines = EMBED_NULL;
+    made->images = EMBED_NULL;
 }
 
-// the place of the file of `key`, else NULL. The table holds R2D_SHEETS places, and each read walks it whole
+// the place of the file of `key`, else EMBED_NULL. The table holds R2D_SHEETS places, and each read walks it whole
 static SheetsPlace *sheets_found(const char *key)
 {
     for (unsigned int at = 0u; at < R2D_SHEETS; at += 1u)
@@ -90,15 +90,15 @@ static SheetsPlace *sheets_found(const char *key)
             return place;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The place for a new file of the check `run`: an empty place, else the place with the oldest read, its sheet given
 // back. A check of the tree takes only a place of a check of the tree. Thus it gives back no sheet of an open file.
-// NULL where no place is free to it
+// EMBED_NULL where no place is free to it
 static SheetsPlace *sheets_freed(unsigned long long run)
 {
-    SheetsPlace *oldest = NULL;
+    SheetsPlace *oldest = EMBED_NULL;
     for (unsigned int at = 0u; at < R2D_SHEETS; at += 1u)
     {
         SheetsPlace *const place = &s_sheets.places[at];
@@ -107,9 +107,9 @@ static SheetsPlace *sheets_freed(unsigned long long run)
             return place;
         }
         const int free_to_run = (run != 0ULL) || (place->run == 0ULL);
-        oldest = (free_to_run && ((oldest == NULL) || (place->read_at < oldest->read_at))) ? place : oldest;
+        oldest = (free_to_run && ((oldest == EMBED_NULL) || (place->read_at < oldest->read_at))) ? place : oldest;
     }
-    if (oldest != NULL)
+    if (oldest != EMBED_NULL)
     {
         r2d_sheets_released(&oldest->made);
         oldest->used = 0;
@@ -122,8 +122,8 @@ static void sheets_marked_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_found(job->key);
-    job->answer = (place != NULL) ? 1 : 0;
-    if (place != NULL)
+    job->answer = (place != EMBED_NULL) ? 1 : 0;
+    if (place != EMBED_NULL)
     {
         *job->mark_out = place->made.mark;
     }
@@ -142,15 +142,15 @@ static void sheets_put_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     SheetsPlace *place = sheets_found(job->key);
-    if ((place != NULL) && (job->run < place->run))
+    if ((place != EMBED_NULL) && (job->run < place->run))
     {
         job->answer = 0;
         return;
     }
-    if (place == NULL)
+    if (place == EMBED_NULL)
     {
         place = sheets_freed(job->run);
-        if (place == NULL)
+        if (place == EMBED_NULL)
         {
             job->answer = 0;
             return;
@@ -189,14 +189,14 @@ unsigned long long r2d_sheets_count(void)
     return EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_sheets.count);
 }
 
-// The place of a read whose puts are the puts of the head that its reader holds, its clock moved. NULL where the store
-// keeps no such sheet
+// The place of a read whose puts are the puts of the head that its reader holds, its clock moved. EMBED_NULL where the
+// store keeps no such sheet
 static SheetsPlace *sheets_read(const SheetsJob *job)
 {
     SheetsPlace *const place = sheets_found(job->key);
-    if ((place == NULL) || (place->made.head.puts != job->args->puts))
+    if ((place == EMBED_NULL) || (place->made.head.puts != job->args->puts))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     s_sheets.clock += 1ULL;
     place->read_at = s_sheets.clock;
@@ -208,8 +208,8 @@ static void sheets_head_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     SheetsPlace *const place = sheets_found(job->key);
-    job->answer = (place != NULL) ? 1 : 0;
-    if (place != NULL)
+    job->answer = (place != EMBED_NULL) ? 1 : 0;
+    if (place != EMBED_NULL)
     {
         s_sheets.clock += 1ULL;
         place->read_at = s_sheets.clock;
@@ -222,11 +222,12 @@ static void sheets_span_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_read(job);
-    job->answer = (place != NULL) && (job->args->at < place->made.head.spans) &&
-                  g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.spans,
-                                                                         .offset = job->args->at * sizeof(R2dSheetSpan),
-                                                                         .dst = job->args->span_out,
-                                                                         .bytes = sizeof(R2dSheetSpan)});
+    job->answer =
+        (place != EMBED_NULL) && (job->args->at < place->made.head.spans) &&
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.spans,
+                                                               .offset = job->args->at * EMBED_SIZEOF(R2dSheetSpan),
+                                                               .dst = job->args->span_out,
+                                                               .bytes = EMBED_SIZEOF(R2dSheetSpan)});
 }
 
 // the job of a frame: its record read from the cell of the frames
@@ -235,11 +236,11 @@ static void sheets_frame_job(void *context)
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_read(job);
     job->answer =
-        (place != NULL) && (job->args->at < place->made.head.frames) &&
+        (place != EMBED_NULL) && (job->args->at < place->made.head.frames) &&
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.frames,
-                                                               .offset = job->args->at * sizeof(R2dSheetFrame),
+                                                               .offset = job->args->at * EMBED_SIZEOF(R2dSheetFrame),
                                                                .dst = job->args->frame_out,
-                                                               .bytes = sizeof(R2dSheetFrame)});
+                                                               .bytes = EMBED_SIZEOF(R2dSheetFrame)});
 }
 
 // the job of a row: its pixels read from the cell of its page, inside the page
@@ -248,20 +249,20 @@ static void sheets_row_job(void *context)
     SheetsJob *const job = (SheetsJob *)context;
     const CliServersSheetsCfg *const args = job->args;
     const SheetsPlace *const place = sheets_read(job);
-    const R2dSheetHead *const head = (place != NULL) ? &place->made.head : NULL;
+    const R2dSheetHead *const head = (place != EMBED_NULL) ? &place->made.head : EMBED_NULL;
     const unsigned int page = args->page;
-    if ((head == NULL) || (page >= head->pages) || (place->made.pages[page] == NULL) ||
+    if ((head == EMBED_NULL) || (page >= head->pages) || (place->made.pages[page] == EMBED_NULL) ||
         (args->y >= head->page_height[page]) || (args->x > head->page_width[page]) ||
         (args->width > head->page_width[page] - args->x))
     {
         job->answer = 0;
         return;
     }
-    job->answer = g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = place->made.pages[page],
-                            .offset = (((embed_word)args->y * head->page_width[page]) + args->x) * sizeof(embed_u32),
-                            .dst = args->row_out,
-                            .bytes = (embed_word)args->width * sizeof(embed_u32)});
+    job->answer = g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = place->made.pages[page],
+        .offset = (((embed_word)args->y * head->page_width[page]) + args->x) * EMBED_SIZEOF(embed_u32),
+        .dst = args->row_out,
+        .bytes = (embed_word)args->width * EMBED_SIZEOF(embed_u32)});
 }
 
 // the job of the bones of a frame: the run of its bones read from the cell of the bones
@@ -269,9 +270,10 @@ static void sheets_bones_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_read(job);
-    const embed_word bytes = (place != NULL) ? (embed_word)place->made.head.bones * sizeof(Reddo2dBakeBone) : 0u;
+    const embed_word bytes =
+        (place != EMBED_NULL) ? (embed_word)place->made.head.bones * EMBED_SIZEOF(Reddo2dBakeBone) : 0u;
     job->answer =
-        (place != NULL) && (place->made.bones != NULL) && (job->args->at < place->made.head.frames) &&
+        (place != EMBED_NULL) && (place->made.bones != EMBED_NULL) && (job->args->at < place->made.head.frames) &&
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = place->made.bones, .offset = job->args->at * bytes, .dst = job->args->bones_out, .bytes = bytes});
 }
@@ -283,10 +285,11 @@ static void sheets_outlines_job(void *context)
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_read(job);
     const CliServersSheetsCfg *const args = job->args;
-    const R2dSheetHead *const head = (place != NULL) ? &place->made.head : NULL;
-    const embed_word records = (head != NULL) ? (embed_word)head->outlines * sizeof(Reddo2dBakeOutline) : 0u;
-    const embed_word places = (head != NULL) ? (embed_word)head->outline_room * 2u * sizeof(float) : 0u;
-    const int found = (place != NULL) && (place->made.outlines != NULL) && (args->at < head->frames) &&
+    const R2dSheetHead *const head = (place != EMBED_NULL) ? &place->made.head : EMBED_NULL;
+    const embed_word records =
+        (head != EMBED_NULL) ? (embed_word)head->outlines * EMBED_SIZEOF(Reddo2dBakeOutline) : 0u;
+    const embed_word places = (head != EMBED_NULL) ? (embed_word)head->outline_room * 2u * EMBED_SIZEOF(float) : 0u;
+    const int found = (place != EMBED_NULL) && (place->made.outlines != EMBED_NULL) && (args->at < head->frames) &&
                       (head->outlines <= args->count) && (head->outline_room <= args->room);
     const embed_word offset = (embed_word)args->at * (records + places);
     job->answer =
@@ -303,18 +306,19 @@ static void sheets_image_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_found(job->key);
-    const unsigned int count = ((place != NULL) && (place->made.images != NULL)) ? place->made.head.images : 0u;
+    const unsigned int count =
+        ((place != EMBED_NULL) && (place->made.images != EMBED_NULL)) ? place->made.head.images : 0u;
     Reddo2dBakeImage *const image = job->args->image_out;
     for (unsigned int at = 0u; (job->answer == 0) && (at < count); at += 1u)
     {
-        job->answer =
-            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.images,
-                                                                   .offset = (embed_word)at * sizeof(Reddo2dBakeImage),
-                                                                   .dst = image,
-                                                                   .bytes = sizeof(Reddo2dBakeImage)}) &&
-            (image->width != 0u) && (image->height != 0u) &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = image->name, .other = job->args->name,
-                       .cap = REDDO2D_CHAIN_BYTES);
+        job->answer = g_platform_guard->movable_buf_read(
+                          &(CarcerMovableCfg){.cell = place->made.images,
+                                              .offset = (embed_word)at * EMBED_SIZEOF(Reddo2dBakeImage),
+                                              .dst = image,
+                                              .bytes = EMBED_SIZEOF(Reddo2dBakeImage)}) &&
+                      (image->width != 0u) && (image->height != 0u) &&
+                      EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = image->name, .other = job->args->name,
+                                 .cap = REDDO2D_CHAIN_BYTES);
     }
 }
 
@@ -323,13 +327,14 @@ static void sheets_images_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_found(job->key);
-    const unsigned int count = ((place != NULL) && (place->made.images != NULL)) ? place->made.head.images : 0u;
-    job->answer =
-        (count != 0u) && (count <= job->args->count) &&
-        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.images,
-                                                               .offset = 0u,
-                                                               .dst = job->args->images_out,
-                                                               .bytes = (embed_word)count * sizeof(Reddo2dBakeImage)});
+    const unsigned int count =
+        ((place != EMBED_NULL) && (place->made.images != EMBED_NULL)) ? place->made.head.images : 0u;
+    job->answer = (count != 0u) && (count <= job->args->count) &&
+                  g_platform_guard->movable_buf_read(
+                      &(CarcerMovableCfg){.cell = place->made.images,
+                                          .offset = 0u,
+                                          .dst = job->args->images_out,
+                                          .bytes = (embed_word)count * EMBED_SIZEOF(Reddo2dBakeImage)});
 }
 
 void r2d_sheets_key(const char *path, char *key_out)
@@ -407,5 +412,5 @@ static void sheets_end_job(void *context)
 
 void r2d_sheets_ended(void)
 {
-    job_ring_run(&s_sheets_jobs, sheets_end_job, NULL);
+    job_ring_run(&s_sheets_jobs, sheets_end_job, EMBED_NULL);
 }

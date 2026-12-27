@@ -86,11 +86,11 @@ static int check_expect(const char *index_text, const char *path)
     const unsigned long long bytes = s_files[index].bytes;
     unsigned char *const out = (unsigned char *)platform_cell_taken((embed_word)bytes, platform_place_g_program_owner,
                                                                     PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long at = 0ULL; (out != NULL) && (at < bytes); at += 1ULL)
+    for (unsigned long long at = 0ULL; (out != EMBED_NULL) && (at < bytes); at += 1ULL)
     {
         out[at] = check_byte(index, at);
     }
-    const int written = (out != NULL) && platform_file_written(path, out, bytes);
+    const int written = (out != EMBED_NULL) && platform_file_written(path, out, bytes);
     platform_cell_released(out, platform_place_g_program_owner);
     return written ? 0 : 1;
 }
@@ -119,7 +119,7 @@ static long long check_named_read(void *context, unsigned long long index, unsig
 static int check_named(const char *kind, const char *folder)
 {
     static char s_path[300];
-    const char *path = NULL;
+    const char *path = EMBED_NULL;
     const unsigned int length = ((kind[0] == '2') && (kind[1] == '5')) ? ((kind[2] == '5') ? 255u : 256u) : 0u;
     if (length != 0u)
     {
@@ -143,7 +143,7 @@ static int check_named(const char *kind, const char *folder)
     s_named.opened = check_named_opened;
     s_named.read = check_named_read;
     char said[512];
-    VerbaLinea err_msg = mmgr_line_over(said, sizeof(said));
+    VerbaLinea err_msg = mmgr_line_over(said, EMBED_SIZEOF(said));
     const int served = platform_mount_served(&s_named, folder, &err_msg);
     if (!served)
     {
@@ -178,7 +178,7 @@ int program_main(int count, char **words)
     s_ctx.mount.opened = check_opened;
     s_ctx.mount.read = check_read;
     char said[512];
-    VerbaLinea err_msg = mmgr_line_over(said, sizeof(said));
+    VerbaLinea err_msg = mmgr_line_over(said, EMBED_SIZEOF(said));
     const int served = platform_mount_served(&s_ctx.mount, words[2], &err_msg);
     if (s_ctx.started)
     {

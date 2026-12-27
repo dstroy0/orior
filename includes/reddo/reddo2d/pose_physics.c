@@ -71,7 +71,7 @@ static void physics_spring_put(PhysicsSpring *spring, const PhysicsUpdate *updat
 void pose_physics_reset(Reddo2dPhysicsConstraint *state, double time)
 {
     const float step = state->clock.step;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .val = 0, .bytes = sizeof(*state));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .val = 0, .bytes = EMBED_SIZEOF(*state));
     state->clock.step = step;
     state->last_time = time;
     state->reset = 1u;
@@ -197,7 +197,7 @@ void pose_physics_applied(Reddo2dPose *pose, unsigned int constraint_at, unsigne
     const Reddo2dConstraint *const constraint = &skeleton->constraints[constraint_at];
     const float *const values = pose->constraint[constraint_at];
     const unsigned int mode = pose->physics_mode;
-    if ((pose->physics == NULL) || (mode == REDDO2D_PHYSICS_NONE) || (values[REDDO2D_PHYSICS_MIX] == 0.0f))
+    if ((pose->physics == EMBED_NULL) || (mode == REDDO2D_PHYSICS_NONE) || (values[REDDO2D_PHYSICS_MIX] == 0.0f))
     {
         return;
     }

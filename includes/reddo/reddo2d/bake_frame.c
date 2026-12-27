@@ -178,7 +178,7 @@ static void frame_clip_ended(Bake *bake)
     for (unsigned int y = clip->box[1]; y < clip->box[3]; y += 1u)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover + ((embed_word)y * bake->width) + clip->box[0], .val = 0u,
-                   .bytes = (embed_word)(clip->box[2] - clip->box[0]) * sizeof(float));
+                   .bytes = (embed_word)(clip->box[2] - clip->box[0]) * EMBED_SIZEOF(float));
     }
 }
 
@@ -257,7 +257,7 @@ static void frame_reach_ended(Bake *bake)
             bake_companion_filled(&bake->companion_frame[kind], within, kind);
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = reach, .val = 0u, .bytes = sizeof(bake->reach));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = reach, .val = 0u, .bytes = EMBED_SIZEOF(bake->reach));
 }
 
 // The layer of the region `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. Only
@@ -318,12 +318,12 @@ static unsigned int frame_samples_drawn(Bake *bake, CompositorTrianglesCfg *tria
     // both sides widen before the product
     const embed_word pixels = (embed_word)within[2] * within[3];
     unsigned long long *const sums =
-        g_platform_guard->temporary_buf_alloc((pixels + 1u) * sizeof(*sums), bake->args->owner);
-    if (sums == NULL)
+        g_platform_guard->temporary_buf_alloc((pixels + 1u) * EMBED_SIZEOF(*sums), bake->args->owner);
+    if (sums == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .val = 0u, .bytes = pixels * sizeof(*sums));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .val = 0u, .bytes = pixels * EMBED_SIZEOF(*sums));
     int drawn = 1;
     for (unsigned int sample = 0u; drawn && (sample < (1u << power)); sample += 1u)
     {
@@ -439,7 +439,7 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     const unsigned int answer = EMBED_CALL(
         reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
         .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
-        .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL, .owner = args->owner,
+        .images = (region->document == &bake->whole->shapes.document) ? bake->images : EMBED_NULL, .owner = args->owner,
         .shape_out = &shape, .premultiplied = 1u, .room = bake->room, .smoothing = args->smoothing, .reach_out = reach);
     // a mesh draws into the same layer, with no clip
     bake->layer.clip = (Rect){0, 0, 0, 0};
@@ -462,9 +462,9 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
     {
         const unsigned int slot = bake->pose.order[place];
         const unsigned int at = bake->pose.slots[slot].attachment;
-        const Reddo2dAttachment *const attachment = (at == REDDO2D_NONE) ? NULL : &skeleton->attachments[at];
+        const Reddo2dAttachment *const attachment = (at == REDDO2D_NONE) ? EMBED_NULL : &skeleton->attachments[at];
         const Reddo2dPoseBone *const bone = &bake->pose.bones[skeleton->slots[slot].bone];
-        const unsigned int type = (attachment == NULL) ? REDDO2D_NONE : attachment->type;
+        const unsigned int type = (attachment == EMBED_NULL) ? REDDO2D_NONE : attachment->type;
         if ((type == REDDO2D_ATTACHMENT_CLIPPING) && (clip_end == REDDO2D_NONE) && (attachment->vertices >= 3u))
         {
             frame_clip_filled(bake, slot);
@@ -480,9 +480,9 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
             frame_point_added(frame, slot, attachment, bone);
         }
         // the region of the image that a sequence shows
-        const unsigned int record = (attachment == NULL) ? 0u : bake_record_shown(bake, slot);
-        const int region = (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[record].document != NULL) &&
-                           (bake->args->live == NULL);
+        const unsigned int record = (attachment == EMBED_NULL) ? 0u : bake_record_shown(bake, slot);
+        const int region = (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[record].document != EMBED_NULL) &&
+                           (bake->args->live == EMBED_NULL);
         const int mesh = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH);
         const unsigned int clipped = (clip_end != REDDO2D_NONE) ? 1u : 0u;
         unsigned int answer = region ? frame_region_drawn(bake, slot, record, clipped) : REDDO2D_READ;
@@ -521,7 +521,7 @@ static void frame_trimmed(Bake *bake, BakeFrame *frame)
     frame->width = box[2u];
     frame->height = box[3u];
     // a width inside a frame widens to a size
-    const embed_word row_bytes = (embed_word)box[2u] * sizeof(Color);
+    const embed_word row_bytes = (embed_word)box[2u] * EMBED_SIZEOF(Color);
     Blake3 digest;
     blake3_begun(&digest);
     for (unsigned int raster = 0u; raster <= REDDO2D_COMPANIONS; raster += 1u)
@@ -573,7 +573,7 @@ void bake_pose_stepped(Bake *bake, unsigned int animation, double time)
 {
     if (animation == REDDO2D_NONE)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = &bake->setup, .bytes = sizeof(Reddo2dPose));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = &bake->setup, .bytes = EMBED_SIZEOF(Reddo2dPose));
         EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &bake->pose);
     }
     else
@@ -586,24 +586,24 @@ void bake_pose_stepped(Bake *bake, unsigned int animation, double time)
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
 {
     bake_pose_stepped(bake, animation, time);
-    if (bake->args->bones_out != NULL)
+    if (bake->args->bones_out != EMBED_NULL)
     {
         frame_bones_put(bake, bake->frames_count);
     }
-    if (bake->args->outlines_out != NULL)
+    if (bake->args->outlines_out != EMBED_NULL)
     {
         const embed_word frame = bake->frames_count;
         EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = bake->skeleton, .pose_read = &bake->pose,
                    .scale = bake->args->scale, .images_read = bake->args->images_out,
-                   .images = (bake->args->images_out != NULL) ? bake->skeleton->count.attachments : 0u,
+                   .images = (bake->args->images_out != EMBED_NULL) ? bake->skeleton->count.attachments : 0u,
                    .outlines_out = bake->args->outlines_out + (frame * bake->outlines),
                    .places_out = bake->args->places_out + (frame * 2u * bake->outline_room));
     }
     BakeFrame *const frame = &bake->frames[bake->frames_count];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = EMBED_SIZEOF(BakeFrame));
     frame->animation = animation;
     frame->index = index;
-    if (bake->args->live != NULL)
+    if (bake->args->live != EMBED_NULL)
     {
         bake_live_posed(bake, bake->frames_count);
     }
@@ -621,7 +621,7 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
 {
     // the draw writes its boxes and its points on a record of its own, and the record of the frame stays
     BakeFrame drawn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &drawn, .val = 0u, .bytes = sizeof(BakeFrame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &drawn, .val = 0u, .bytes = EMBED_SIZEOF(BakeFrame));
     const unsigned int answer = frame_slots_drawn(bake, &drawn);
     const Color *pixels = bake->frame.pixels;
     for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
@@ -629,7 +629,7 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
         pixels = (((bake->companions >> kind) & 1u) != 0u) ? bake->companion_frame[kind].pixels : pixels;
     }
     // a width and the rows inside a frame and a page widen to a size
-    const embed_word row_bytes = (embed_word)frame->width * sizeof(Color);
+    const embed_word row_bytes = (embed_word)frame->width * EMBED_SIZEOF(Color);
     for (unsigned int line = 0u; (answer == REDDO2D_READ) && (line < frame->height); line += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg,
@@ -649,7 +649,7 @@ unsigned int bake_frame_posed(Bake *bake, unsigned int *box)
 {
     // a pose bake measures one frame, and its record takes the boxes and the points of the pose
     BakeFrame *const frame = &bake->frames[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = EMBED_SIZEOF(BakeFrame));
     const unsigned int answer = frame_slots_drawn(bake, frame);
     if ((answer != REDDO2D_READ) || (frame_covered(bake, box) == 0u))
     {

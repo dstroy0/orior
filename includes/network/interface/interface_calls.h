@@ -15,7 +15,8 @@
 #define IPC_CLIENTS 2u
 #define IPC_RECV_SHIFT 6u
 #define IPC_RECV_QUEUE (1u << IPC_RECV_SHIFT)
-#define INTERFACE_CLIENTS_RING_BYTES ((unsigned long long)IPC_CLIENTS * IPC_RECV_QUEUE * sizeof(EmbedTicketRingSlot))
+#define INTERFACE_CLIENTS_RING_BYTES                                                                                   \
+    ((unsigned long long)IPC_CLIENTS * IPC_RECV_QUEUE * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 typedef struct IpcErrMsgCtx IpcErrMsgCtx;
 typedef struct IpcListenerCtx IpcListenerCtx;
@@ -44,7 +45,7 @@ typedef struct
 typedef struct
 {
     unsigned long long waiting;
-    wchar_t name[PATH_MAX_LEN];
+    embed_u16 name[PATH_MAX_LEN];
 } IpcListener;
 
 // a new listener in `listener`, and its address in `address`, with room for PATH_MAX_LEN. The next process to

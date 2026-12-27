@@ -29,7 +29,7 @@ static int reply_read_given(const ReplyPathCfg *args)
     s_reads += 1u;
     if (s_reads == s_read_refused)
     {
-        args->reply_out->text = NULL;
+        args->reply_out->text = EMBED_NULL;
         args->reply_out->size = 0ULL;
         return 0;
     }
@@ -126,12 +126,12 @@ static void model_written(void)
     reply_file("target-short.json", "{\"artifacts\": [{\"path\": \"ab\"}]}");
     // the debug build's file by its full path, the build's own folder, as JSON writes it
     char quoted[PATH_MAX_LEN * 2u];
-    VerbaLinea json = {quoted, sizeof(quoted), 0ULL};
+    VerbaLinea json = {quoted, EMBED_SIZEOF(quoted), 0ULL};
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json, .text = s_build,
                .length = CLI_UNITY_LENGTH(s_build));
     TEST_ASSERT_TRUE(mmgr_line_finish(&json));
     char target[PATH_MAX_LEN * 3u];
-    VerbaLinea line = {target, sizeof(target), 0ULL};
+    VerbaLinea line = {target, EMBED_SIZEOF(target), 0ULL};
     mmgr_line_put(&line, "{\"artifacts\": [{\"path\": ");
     mmgr_line_put(&line, quoted);
     mmgr_line_put(&line, "}]}");
@@ -143,7 +143,7 @@ static void model_written(void)
 static const char *built(const char *name)
 {
     static char s_joined[PATH_MAX_LEN];
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
+    VerbaLinea line = {s_joined, EMBED_SIZEOF(s_joined), 0ULL};
     mmgr_line_put(&line, s_build);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -158,7 +158,7 @@ void setUp(void)
     cli_unity_folder("executables_cmake", s_build);
     s_out[0] = '\0';
     s_why[0] = '\0';
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_read_refused = 0u;
     s_reads = 0u;
     s_meson_runs = 1;
@@ -236,7 +236,7 @@ void test_a_target_with_no_file_but_libraries_or_none_is_refused(void)
     model_written();
     TEST_ASSERT_FALSE(artifact_found("lib", "Release"));
     TEST_ASSERT_EQUAL_STRING("CMake has no file for lib", said());
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(artifact_found("none", "Release"));
     TEST_ASSERT_EQUAL_STRING("CMake has no file for none", said());
 }
@@ -290,7 +290,7 @@ void test_a_code_model_with_no_configuration_says_so(void)
     TEST_ASSERT_FALSE(artifact_found("app", "Release"));
     TEST_ASSERT_EQUAL_STRING("CMake's code model contains no target app", said());
     reply_file("codemodel-v2.json", "{\"configurations\": []}");
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(artifact_found("app", "Release"));
     TEST_ASSERT_EQUAL_STRING("CMake's code model contains no configuration", said());
 }
@@ -318,7 +318,7 @@ void test_a_meson_executable_with_no_file_or_none_named_is_refused(void)
                   "{\"name\": \"app\", \"type\": \"executable\", \"filename\": [\"/b/app\"]}]";
     TEST_ASSERT_FALSE(meson_found("app"));
     TEST_ASSERT_EQUAL_STRING("Meson has no executable app", said());
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(meson_found("missing"));
     TEST_ASSERT_EQUAL_STRING("Meson has no executable missing", said());
 }

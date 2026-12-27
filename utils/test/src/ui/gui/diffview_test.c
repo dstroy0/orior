@@ -36,8 +36,8 @@ static int git_ran(const char *const *request, unsigned int count, const char *w
 {
     char out_text[4096];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int ran = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                .out = &out, .count = count, .err_msg = &err_msg, .request = request);
     cli_check(ran, why_not);
@@ -55,13 +55,13 @@ static void file_written(const char *relative, const char *text, unsigned long l
 }
 
 // the check's file's text into `text`: a line `line N` each, the second written `second` and `added` put after the
-// last where not NULL: its bytes
+// last where not EMBED_NULL: its bytes
 static unsigned long long lines_written(char *text, const char *second, const char *added)
 {
     VerbaLinea line = {text, DIFFVIEW_TEXT, 0ULL};
     for (unsigned int at = 0u; at < DIFFVIEW_LINES; at += 1u)
     {
-        if ((at == 1u) && (second != NULL))
+        if ((at == 1u) && (second != EMBED_NULL))
         {
             mmgr_line_put(&line, second);
         }
@@ -72,7 +72,7 @@ static unsigned long long lines_written(char *text, const char *second, const ch
         }
         mmgr_line_ch(&line, '\n');
     }
-    if (added != NULL)
+    if (added != EMBED_NULL)
     {
         mmgr_line_put(&line, added);
         mmgr_line_ch(&line, '\n');
@@ -126,7 +126,7 @@ static void reopened(Work *work, const WindowFrame *frame, const char *second)
     char text[DIFFVIEW_TEXT];
     file_written("a.txt", text, lines_written(text, second, "put in"));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                          .source = CLI_DIFF_VIEW_HEAD, .path = "a.txt", .err_msg = &err_msg),
               "the file opens against the last commit again");
@@ -151,7 +151,7 @@ static int command_ran(void *context, const char *name, const char *const *words
 // view open. A compare of two files takes no comment
 static void comments_checked(Work *work, const WindowFrame *frame, const Palette *palette, Raster *raster, Color ground)
 {
-    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = NULL);
+    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = EMBED_NULL);
     (void)EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .name = "Home");
     const int body_y = frame->editor.y + GUI_DIFFVIEW_BAR;
     const int middle = frame->editor.x + (frame->editor.width / 2);
@@ -231,7 +231,7 @@ static void comments_checked(Work *work, const WindowFrame *frame, const Palette
 
     // a compare of two files has no file whose changes it shows, and its numbers take no comment
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                          .source = CLI_DIFF_VIEW_FILES, .path = "a.txt", .other_path = "same.txt", .err_msg = &err_msg),
               "two files open side by side");
@@ -251,7 +251,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -270,7 +270,7 @@ int program_main(int word_count, char **words)
     // the repository: the file committed, then its second line indented and a line put after its last
     cli_check_folder("diffview_tree", s_root);
     char out_text[1024];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why),
               "a repository is in the check's folder");
     const char *const name_set[3] = {"config", "user.name", "Check"};
@@ -278,7 +278,7 @@ int program_main(int word_count, char **words)
     const char *const added[3] = {"add", "-A", "."};
     const char *const committed[6] = {"-c", "commit.gpgsign=false", "commit", "-q", "-m", "first"};
     char text[DIFFVIEW_TEXT];
-    file_written("a.txt", text, lines_written(text, NULL, NULL));
+    file_written("a.txt", text, lines_written(text, EMBED_NULL, EMBED_NULL));
     file_written("same.txt", "one\n", 4ULL);
     (void)git_ran(name_set, 3u, "the repository has a committer's name");
     (void)git_ran(email_set, 3u, "and address");
@@ -287,7 +287,7 @@ int program_main(int word_count, char **words)
     file_written("a.txt", text, lines_written(text, "    line 1", "put in"));
 
     char open_why[ERR_MSG_MAX_LEN];
-    VerbaLinea open_err = {open_why, sizeof(open_why), 0ULL};
+    VerbaLinea open_err = {open_why, EMBED_SIZEOF(open_why), 0ULL};
     cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                          .source = CLI_DIFF_VIEW_HEAD, .path = "a.txt", .err_msg = &open_err),
               "the file opens against the last commit");
@@ -424,7 +424,7 @@ int program_main(int word_count, char **words)
                   WORK_OUTSIDE,
               "the editor is the editor's again");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

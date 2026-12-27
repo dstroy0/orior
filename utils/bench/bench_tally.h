@@ -46,7 +46,7 @@ static inline int bench_tally_order(const void *left, const void *right)
  */
 static inline void bench_tally_sorted(embed_u32 *values, embed_u32 *scratch, embed_word count)
 {
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(embed_u32), .scratch = scratch,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = EMBED_SIZEOF(embed_u32), .scratch = scratch,
                      .count = count, .order = bench_tally_order);
 }
 

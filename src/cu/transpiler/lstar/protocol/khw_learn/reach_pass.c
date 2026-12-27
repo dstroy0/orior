@@ -46,11 +46,11 @@ static const KhwComposedForm s_reach_head[] = {
 static const KhwComposedForm s_reach_tail[] = {
     {KHW_REACH_TEXT, "word_set", {"R1", "0x0"}, 2u},
     {KHW_REACH_TEXT, "global_store_wide", {"R2", "0x0", "R0"}, 3u},
-    {KHW_REACH_TEXT, "return", {NULL}, 0u},
+    {KHW_REACH_TEXT, "return", {EMBED_NULL}, 0u},
 };
 
-#define KHW_REACH_HEAD (sizeof(s_reach_head) / sizeof(s_reach_head[0]))
-#define KHW_REACH_TAIL (sizeof(s_reach_tail) / sizeof(s_reach_tail[0]))
+#define KHW_REACH_HEAD (EMBED_SIZEOF(s_reach_head) / EMBED_SIZEOF(s_reach_head[0]))
+#define KHW_REACH_TAIL (EMBED_SIZEOF(s_reach_tail) / EMBED_SIZEOF(s_reach_tail[0]))
 // the head, the two forms of the word, and the tail
 #define KHW_REACH_FORMS (KHW_REACH_HEAD + 2u + KHW_REACH_TAIL)
 
@@ -67,7 +67,7 @@ static int khw_reach_composed(const KhwPassCfg *args, const char *ruleset, embed
     static char s_texts[KHW_REACH_TEXTS][KHW_COMPOSED_TEXT_BYTES];
     static KhwComposedForm s_forms[KHW_REACH_FORMS];
     static char s_register[16];
-    VerbaLinea register_line = mmgr_line_over(s_register, sizeof(s_register));
+    VerbaLinea register_line = mmgr_line_over(s_register, EMBED_SIZEOF(s_register));
     mmgr_line_ch(&register_line, 'R');
     mmgr_line_decimal(&register_line, named, 1u);
     (void)mmgr_line_finish(&register_line);
@@ -124,8 +124,9 @@ static int khw_reach_asked(const KhwPassCfg *args, unsigned int count, unsigned 
 {
     static RunQuestion s_reach_question;
     static RunRows s_rows;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_reach_question, .bytes = sizeof(s_reach_question), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_REACH_CASES, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_reach_question, .bytes = EMBED_SIZEOF(s_reach_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = EMBED_SIZEOF(s_rows.word[0]) * KHW_REACH_CASES,
+               .val = 0);
     s_reach_question.word = s_rows.word;
     s_reach_question.answered = s_rows.answered;
     s_reach_question.code = s_reach_piece[KHW_REACH_TEXT];
@@ -174,9 +175,9 @@ static int khw_reach_asked(const KhwPassCfg *args, unsigned int count, unsigned 
 
 unsigned int khw_reach_queried(const KhwPassCfg *args)
 {
-    const unsigned char *ruleset = NULL;
+    const unsigned char *ruleset = EMBED_NULL;
     unsigned long long ruleset_size = 0ULL;
-    const unsigned char *schema = NULL;
+    const unsigned char *schema = EMBED_NULL;
     unsigned long long schema_size = 0ULL;
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
         !qry_member_file_blob(args->schema_path, &schema, &schema_size))
@@ -221,12 +222,12 @@ unsigned int khw_reach_queried(const KhwPassCfg *args)
             continue;
         }
         char question[64];
-        VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
+        VerbaLinea question_line = mmgr_line_over(question, EMBED_SIZEOF(question));
         mmgr_line_put(&question_line, "register past ");
         mmgr_line_decimal(&question_line, count, 1u);
         (void)mmgr_line_finish(&question_line);
         char row[128];
-        VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
+        VerbaLinea row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
         mmgr_line_put(&row_line, "run answers ");
         mmgr_line_hex(&row_line, count - reached, 8u);
         mmgr_line_ch(&row_line, ' ');

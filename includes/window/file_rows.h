@@ -32,7 +32,7 @@ typedef struct FileMarkCfg FileMarkCfg;
 // mark has its own color, which goes into `color_out`
 unsigned int window_file_rows_mark(const FileMarkCfg *args);
 // The call of a program that gives a mark before the marks of the types, as the icons of a theme do. It answers as the
-// mark does, or FILE_MARK_NONE. NULL takes the marks of the types alone
+// mark does, or FILE_MARK_NONE. EMBED_NULL takes the marks of the types alone
 void window_file_rows_marks_from(unsigned int (*marks)(const FileMarkCfg *args));
 
 // A file in the row `rect` from `x`. Its mark goes in the middle of the icon's box, and its name after the gap in

@@ -19,9 +19,9 @@ static unsigned int text_put(const char *text)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_review, .val = 0, .bytes = sizeof(s_review)});
+    memor.set(&(MemoriaCfg){.dst = &s_review, .val = 0, .bytes = EMBED_SIZEOF(s_review)});
     s_review.text = s_text;
-    s_review.text_capacity = sizeof(s_text);
+    s_review.text_capacity = EMBED_SIZEOF(s_text);
 }
 
 void tearDown(void)

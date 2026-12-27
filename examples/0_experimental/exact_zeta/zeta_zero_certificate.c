@@ -94,7 +94,7 @@ static const char *truth(int value)
  */
 static void *certificate_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -132,9 +132,9 @@ static void refined(Steering *store, const PointList *path, PointList *out)
 {
     // The midpoints and their indices last for this call alone: the temporary tier
     ZetaPoint *const middles = (ZetaPoint *)certificate_memory(platform_cell_taken(
-        (path->count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (path->count + 1u) * EMBED_SIZEOF(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word *const indices = (embed_word *)certificate_memory(platform_cell_taken(
-        (path->count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (path->count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < path->count; at += 1u)
     {
         steering_middle(store, path->at[at], path->at[(at + 1u) % path->count], &middles[at]);
@@ -174,7 +174,7 @@ static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certi
     refined(store, &store->last_paths[0], &path);
     // The entries last in the certificate until the caller gives them back: the persistent tier
     certificate->entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
-        (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (path.count + 1u) * EMBED_SIZEOF(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
     PointRecord kept;
     for (embed_word at = 0u; at < path.count; at += 1u)
@@ -209,11 +209,11 @@ typedef struct
 static CheckRecord check(const Steering *store, const Certificate *certificate)
 {
     CheckRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     record.agree = 1;
     const embed_word edges = certificate->count;
     CheckReading *const reads = (CheckReading *)certificate_memory(platform_cell_taken(
-        (edges + 1u) * sizeof(CheckReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (edges + 1u) * EMBED_SIZEOF(CheckReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < edges; at += 1u)
     {
         const CertificateEntry *const entry = &certificate->entries[at];
@@ -225,7 +225,8 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
             record.agree && orior_exact_equal(&values[0], &values[4]) && orior_exact_equal(&values[1], &values[5]);
         reads[at].point = entry->point;
         reads[at].places = entry->places;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reads[at].value, .src = values, .bytes = sizeof(reads[at].value));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reads[at].value, .src = values,
+                   .bytes = EMBED_SIZEOF(reads[at].value));
     }
     record.edges = edges;
     for (embed_word at = 0u; at < edges; at += 1u)
@@ -326,7 +327,7 @@ static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, em
     }
     // The entries last in the certificate until the caller gives them back: the persistent tier
     certificate->entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
-        (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (path.count + 1u) * EMBED_SIZEOF(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
     for (embed_word at = 0u; at < path.count; at += 1u)
     {
@@ -434,8 +435,8 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
         const char *const verdict = single ? ((count == 0) ? "no zero" : "one zero on the line") : "FAIL";
         char low_text[64];
         char high_text[64];
-        pair_text(&box.low, 3, low_text, sizeof(low_text));
-        pair_text(&box.high, 3, high_text, sizeof(high_text));
+        pair_text(&box.low, 3, low_text, EMBED_SIZEOF(low_text));
+        pair_text(&box.high, 3, high_text, EMBED_SIZEOF(high_text));
         {
             mmgr_line_put(platform_file_line(out), "  [");
             mmgr_line_put(platform_file_line(out), low_text);
@@ -444,7 +445,7 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
             mmgr_line_put(platform_file_line(out), "]   ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)count);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -453,7 +454,7 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
             mmgr_line_put(platform_file_line(out), " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)record.turns);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -462,7 +463,7 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
             mmgr_line_put(platform_file_line(out), " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)searched), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(platform_file_line(out), linea_piece, 9u);
@@ -470,7 +471,7 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
             mmgr_line_put(platform_file_line(out), " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)certificate.count), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(platform_file_line(out), linea_piece, 8u);
@@ -548,8 +549,9 @@ static int report_rejection(PlatformFile *out)
     const CheckRecord record = check(&store, &certificate);
     Certificate shallow;
     shallow.count = certificate.count;
-    shallow.entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
-        (shallow.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    shallow.entries = (CertificateEntry *)certificate_memory(
+        platform_cell_taken((shallow.count + 1u) * EMBED_SIZEOF(CertificateEntry), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < shallow.count; at += 1u)
     {
         shallow.entries[at].point = certificate.entries[at].point;
@@ -558,7 +560,7 @@ static int report_rejection(PlatformFile *out)
     }
     const CheckRecord shallow_record = check(&store, &shallow);
     char ordinate_text[64];
-    pair_text(&ordinate, 3, ordinate_text, sizeof(ordinate_text));
+    pair_text(&ordinate, 3, ordinate_text, EMBED_SIZEOF(ordinate_text));
     {
         mmgr_line_put(platform_file_line(out), "  box around ");
         mmgr_line_put(platform_file_line(out), ordinate_text);
@@ -637,14 +639,14 @@ static int report_floor(PlatformFile *out)
         char chords[32];
         char steps[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(chords, sizeof(chords));
+            VerbaLinea buffer_line = mmgr_line_over(chords, EMBED_SIZEOF(chords));
             mmgr_line_decimal(&buffer_line, (unsigned long long)record.chords, 1u);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(steps, sizeof(steps));
+            VerbaLinea buffer_line = mmgr_line_over(steps, EMBED_SIZEOF(steps));
             mmgr_line_decimal(&buffer_line, (unsigned long long)record.steps, 1u);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
@@ -656,7 +658,7 @@ static int report_floor(PlatformFile *out)
             mmgr_line_put(platform_file_line(out), " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)record.turns);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -681,14 +683,14 @@ static int report_floor(PlatformFile *out)
     char chords[32];
     char steps[32];
     {
-        VerbaLinea buffer_line = mmgr_line_over(chords, sizeof(chords));
+        VerbaLinea buffer_line = mmgr_line_over(chords, EMBED_SIZEOF(chords));
         mmgr_line_decimal(&buffer_line, (unsigned long long)record.chords, 1u);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(steps, sizeof(steps));
+        VerbaLinea buffer_line = mmgr_line_over(steps, EMBED_SIZEOF(steps));
         mmgr_line_decimal(&buffer_line, (unsigned long long)record.steps, 1u);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
@@ -700,7 +702,7 @@ static int report_floor(PlatformFile *out)
         mmgr_line_put(platform_file_line(out), " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)((long long)record.turns);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -728,12 +730,12 @@ static int report_floor(PlatformFile *out)
 int program_main(int argument_count, char **arguments)
 {
     PlatformFile *const out = platform_file_output();
-    const embed_i64 low = (argument_count > 1)
-                              ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[1], .end = NULL)
-                              : 14;
-    const embed_i64 high = (argument_count > 2)
-                               ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL)
-                               : 26;
+    const embed_i64 low = (argument_count > 1) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg,
+                                                                       .src = arguments[1], .end = EMBED_NULL)
+                                               : 14;
+    const embed_i64 high = (argument_count > 2) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg,
+                                                                        .src = arguments[2], .end = EMBED_NULL)
+                                                : 26;
     platform_file_text_put(
         "  the zero certificate: a counted zero checked in one pass, the shape Proth gives a prime\n", out);
     platform_file_text_put("  it claims nothing about the Riemann hypothesis; it certifies the zeros it reaches\n\n",

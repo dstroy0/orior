@@ -87,7 +87,7 @@ static int debug_refused(const char *id)
 static int debug_asked(const CliViewCommandsCfg *args)
 {
     return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
-                      .given = (args->count != 0u) ? args->words[0] : NULL);
+                      .given = (args->count != 0u) ? args->words[0] : EMBED_NULL);
 }
 
 // the Debug pane shown at the foot, with its view `view` on display
@@ -134,16 +134,16 @@ static unsigned int debug_json_read(Json *json, const char *text, unsigned long 
 static int debug_list_read(void (*list)(const DebugOutErrMsgIdStepCfg *args), DebugListed *listed)
 {
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &listed->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     listed->root = JSON_NONE;
     listed->text = g_platform_guard->temporary_buf_alloc(DEBUG_LISTED, g_debug_owner);
-    if (listed->text == NULL)
+    if (listed->text == EMBED_NULL)
     {
         return 0;
     }
     VerbaLinea out = {listed->text, DEBUG_LISTED, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     list(&(DebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg});
     if (mmgr_line_ok(&out))
     {
@@ -181,27 +181,27 @@ static void debug_start_run(void *context)
     {
         debug_stop(&(DebugCfg){.id = one->stops});
     }
-    VerbaLinea err_msg = {s_start.why, sizeof(s_start.why), 0ULL};
+    VerbaLinea err_msg = {s_start.why, EMBED_SIZEOF(s_start.why), 0ULL};
     // what the session is, its number first. A long list of its filters cuts off its end, which this call does not read
     char started[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {started, sizeof(started), 0ULL};
+    VerbaLinea out = {started, EMBED_SIZEOF(started), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char *const text = g_platform_guard->temporary_buf_alloc(one->size + 1ULL, g_debug_owner);
     unsigned int root = JSON_NONE;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = one->request, .offset = 0ULL, .dst = text, .bytes = (embed_word)one->size});
         text[one->size] = '\0';
         root = debug_json_read(&json, text, one->size, &err_msg);
     }
-    s_start.begun =
-        (root != JSON_NONE) &&
-        EMBED_CALL(debug_root.start, DebugRootCfg, .root = (one->root[0] != '\0') ? one->root : NULL, .json = &json,
-                   .start = debug_member(&json, root, "start"), .options = debug_member(&json, root, "options"),
-                   .sink = one->sink, .out = &out, .err_msg = &err_msg);
+    s_start.begun = (root != JSON_NONE) &&
+                    EMBED_CALL(debug_root.start, DebugRootCfg, .root = (one->root[0] != '\0') ? one->root : EMBED_NULL,
+                               .json = &json, .start = debug_member(&json, root, "start"),
+                               .options = debug_member(&json, root, "options"), .sink = one->sink, .out = &out,
+                               .err_msg = &err_msg);
     g_platform_guard->buf_release(json.node, g_debug_owner);
     g_platform_guard->buf_release(text, g_debug_owner);
     (void)mmgr_line_finish(&err_msg);
@@ -209,7 +209,7 @@ static void debug_start_run(void *context)
     s_start.session = 0ULL;
     if (s_start.begun && (out.at > 6ULL))
     {
-        started[(out.at < sizeof(started)) ? out.at : (sizeof(started) - 1u)] = '\0';
+        started[(out.at < EMBED_SIZEOF(started)) ? out.at : (EMBED_SIZEOF(started) - 1u)] = '\0';
         s_start.session = cellul.to_ulong(&(TransfiguroCfg){.src = started + 6});
     }
     EMBED_ATOMIC_STORE(&s_start.ended, 1u);
@@ -230,11 +230,11 @@ static void debug_start_next(void)
     s_start.why[0] = '\0';
     EMBED_ATOMIC_STORE(&s_start.ended, 0u);
     EMBED_CALL(debug_pane_view.hold, DebugPaneViewCfg, .on = 1);
-    s_start.thread = (Thread){debug_start_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_start.thread = (Thread){debug_start_run, EMBED_NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_start.thread))
     {
         // the jobs' ring cannot start a thread, and this thread runs the start
-        debug_start_run(NULL);
+        debug_start_run(EMBED_NULL);
     }
 }
 
@@ -249,7 +249,7 @@ static int debug_begun(const char *start, int below, int mixed, unsigned long lo
         return 0;
     }
     DebugStart *const next = &s_start.next;
-    VerbaLinea kept = {next->start, sizeof(next->start), 0ULL};
+    VerbaLinea kept = {next->start, EMBED_SIZEOF(next->start), 0ULL};
     mmgr_line_put(&kept, start);
     // the JSON of the breakpoints, the start and the options around them. A quote can double each text
     const unsigned long long one =
@@ -259,7 +259,7 @@ static int debug_begun(const char *start, int below, int mixed, unsigned long lo
                                      cellul.len(&(CatenaFinitaCfg){.src = start, .cap = DEBUG_START_TEXT}) + options +
                                      256ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_debug_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return debug_refused("debug.no-memory");
     }
@@ -273,20 +273,20 @@ static int debug_begun(const char *start, int below, int mixed, unsigned long lo
     next->size = mmgr_line_finish(&request);
     const int whole = (next->size != 0ULL) && (mmgr_line_finish(&kept) != 0ULL);
     // the thread reads the request out of a cell that the step gives back
-    next->request = whole ? g_platform_guard->movable_buf_alloc((embed_word)next->size, g_debug_owner) : NULL;
-    if (next->request != NULL)
+    next->request = whole ? g_platform_guard->movable_buf_alloc((embed_word)next->size, g_debug_owner) : EMBED_NULL;
+    if (next->request != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = next->request, .offset = 0ULL, .src = text, .bytes = (embed_word)next->size});
     }
     g_platform_guard->buf_release(text, g_debug_owner);
-    if (next->request == NULL)
+    if (next->request == EMBED_NULL)
     {
         return debug_refused(whole ? "debug.no-memory" : "window-notice.debug-not-started");
     }
     const char *const tree = command_line_root();
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = next->root, .src = (tree != NULL) ? tree : "", .cap = sizeof(next->root)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = next->root, .src = (tree != EMBED_NULL) ? tree : "", .cap = EMBED_SIZEOF(next->root)});
     next->below = below;
     next->mixed = mixed;
     next->stops = stops;
@@ -357,7 +357,7 @@ static int debug_file(const CliViewCommandsCfg *args)
 {
     char path[PATH_MAX_LEN];
     unsigned long long line = 0ULL;
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     if (args->count != 0u)
     {
         mmgr_line_put(&named, args->words[0]);
@@ -378,11 +378,11 @@ static int debug_file(const CliViewCommandsCfg *args)
         return debug_refused(record ? "window-notice.record-debug-python" : "window-notice.debug-c-python");
     }
     char start[DEBUG_START_TEXT];
-    VerbaLinea object = {start, sizeof(start), 0ULL};
+    VerbaLinea object = {start, EMBED_SIZEOF(start), 0ULL};
     mmgr_line_put(&object, record ? "{\"type\":\"record\",\"path\":" : "{\"type\":\"file\",\"path\":");
-    debug_quoted(&object, path, sizeof(path));
+    debug_quoted(&object, path, EMBED_SIZEOF(path));
     mmgr_line_put(&object, ",\"language\":");
-    debug_quoted(&object, language, sizeof(language));
+    debug_quoted(&object, language, EMBED_SIZEOF(language));
     mmgr_line_ch(&object, '}');
     return (mmgr_line_finish(&object) != 0ULL) && debug_begun(start, 0, mixed, 0ULL);
 }
@@ -390,7 +390,7 @@ static int debug_file(const CliViewCommandsCfg *args)
 static int debug_test(const CliViewCommandsCfg *args)
 {
     char start[64u + (2u * NAME_MAX_LEN)];
-    VerbaLinea object = {start, sizeof(start), 0ULL};
+    VerbaLinea object = {start, EMBED_SIZEOF(start), 0ULL};
     mmgr_line_put(&object, "{\"type\":\"test\",\"id\":");
     debug_quoted(&object, args->words[0], NAME_MAX_LEN);
     mmgr_line_ch(&object, '}');
@@ -406,7 +406,7 @@ static int debug_processes_menu(const DebugListed *listed)
     for (unsigned int at = 1u; one != JSON_NONE; at += 1u)
     {
         char number[32];
-        VerbaLinea numbered = {number, sizeof(number), 0ULL};
+        VerbaLinea numbered = {number, EMBED_SIZEOF(number), 0ULL};
         mmgr_line_decimal(&numbered, debug_number(&listed->json, one, "pid"), 1u);
         (void)mmgr_line_finish(&numbered);
         unsigned long long length = 0ULL;
@@ -414,10 +414,10 @@ static int debug_processes_menu(const DebugListed *listed)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &listed->json,
                        .node = debug_member(&listed->json, one, "name"), .length_pointer = &length);
         char label[NAME_MAX_LEN + 32u];
-        VerbaLinea line = {label, sizeof(label), 0ULL};
+        VerbaLinea line = {label, EMBED_SIZEOF(label), 0ULL};
         mmgr_line_put(&line, number);
         mmgr_line_put(&line, "  ");
-        mmgr_line_put_n(&line, (program != NULL) ? program : "", (program != NULL) ? length : 0ULL);
+        mmgr_line_put_n(&line, (program != EMBED_NULL) ? program : "", (program != EMBED_NULL) ? length : 0ULL);
         (void)mmgr_line_finish(&line);
         menus_own_row(
             &(MenusCfg){.item = &(CommandLineItem){label, "attach-process", "", number, "", "", 0, 0, 0, 0, 0u}});
@@ -442,9 +442,9 @@ static int debug_python(const DebugListed *listed, unsigned long long pid)
         const char *const program =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &listed->json,
                        .node = debug_member(&listed->json, one, "name"), .length_pointer = &length);
-        python = (debug_number(&listed->json, one, "pid") == pid) && (program != NULL) &&
+        python = (debug_number(&listed->json, one, "pid") == pid) && (program != EMBED_NULL) &&
                  cellul.has(&(CatenaFinitaCfg){
-                     .src = program, .cap = length, .other = "python", .other_cap = sizeof("python"), .ci = 1});
+                     .src = program, .cap = length, .other = "python", .other_cap = EMBED_SIZEOF("python"), .ci = 1});
         one = debug_listed_at(listed, at);
     }
     return python;
@@ -474,7 +474,7 @@ static int debug_process_joined(const CliViewCommandsCfg *args)
         return menu;
     }
     char start[64u + (NAME_MAX_LEN * 2u)];
-    VerbaLinea object = {start, sizeof(start), 0ULL};
+    VerbaLinea object = {start, EMBED_SIZEOF(start), 0ULL};
     mmgr_line_put(&object, "{\"type\":\"process\",\"pid\":");
     mmgr_line_put(&object, number);
     mmgr_line_put(&object, ",\"language\":");
@@ -492,15 +492,15 @@ static int debug_address_joined(const CliViewCommandsCfg *args)
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = address, .cap = PATH_MAX_LEN});
     const char *const colon = cellul.chr_last(&(CatenaFinitaCfg){.src = address, .cap = length, .byte = ':'});
     // the host is the text before the last colon, or the whole text where it has no colon
-    const embed_word host_length = (colon != NULL) ? (embed_word)(colon - address) : length;
-    const char *const port = (colon != NULL) ? (colon + 1) : "";
-    const embed_word port_length = length - host_length - ((colon != NULL) ? 1u : 0u);
+    const embed_word host_length = (colon != EMBED_NULL) ? (embed_word)(colon - address) : length;
+    const char *const port = (colon != EMBED_NULL) ? (colon + 1) : "";
+    const embed_word port_length = length - host_length - ((colon != EMBED_NULL) ? 1u : 0u);
     // a port of the protocol has five digits at most
     const int port_given =
         (port_length != 0u) && (port_length <= 5u) &&
         (cellul.span(&(CatenaFinitaCfg){.src = port, .cap = port_length, .other = "0123456789"}) == port_length);
     char start[64u + (PATH_MAX_LEN * 2u)];
-    VerbaLinea object = {start, sizeof(start), 0ULL};
+    VerbaLinea object = {start, EMBED_SIZEOF(start), 0ULL};
     mmgr_line_put(&object, "{\"type\":\"address\",\"host\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &object, .text = address,
                .length = host_length);
@@ -531,8 +531,8 @@ static int debug_bar_step(const CliViewCommandsCfg *args, unsigned int step)
     {
         // the begin gives the pane its start again, and thus the start is a copy
         char start[ERR_MSG_MAX_LEN];
-        VerbaLinea kept = {start, sizeof(start), 0ULL};
-        mmgr_line_put(&kept, EMBED_CALL(debug_pane_bar.start, DebugPaneBarCfg, .root = NULL));
+        VerbaLinea kept = {start, EMBED_SIZEOF(start), 0ULL};
+        mmgr_line_put(&kept, EMBED_CALL(debug_pane_bar.start, DebugPaneBarCfg, .root = EMBED_NULL));
         (void)mmgr_line_finish(&kept);
         const unsigned long long followed = EMBED_CALL(debug_pane_bar.session, DebugPaneBarCfg, .root = root);
         const int begun = debug_begun(start, 0, 0, followed);
@@ -574,7 +574,7 @@ static int debug_pane_ran(const CliViewCommandsCfg *args)
     // a line of a file is far inside an unsigned int
     const int ran = EMBED_CALL(debug_pane_commands.command, DebugPaneCommandCfg, .root = command_line_root(),
                                .name = args->name, .words = args->words, .count = args->count,
-                               .path = placed ? whole : NULL, .line = (unsigned int)line);
+                               .path = placed ? whole : EMBED_NULL, .line = (unsigned int)line);
     debug_shown(DEBUG_VIEW_CONSOLE);
     return ran;
 }
@@ -595,7 +595,7 @@ int cli_debug_commands_command(const CliViewCommandsCfg *args)
         {"record", 0u, debug_file},
         {"test-debug", 1u, debug_test},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (debug_is(args->name, s_commands[at].name))
         {
@@ -659,7 +659,7 @@ int cli_debug_commands_step(void)
     }
     // the text around the two numbers has 60 bytes, and each number has 20 digits at most
     char start[160];
-    VerbaLinea object = {start, sizeof(start), 0ULL};
+    VerbaLinea object = {start, EMBED_SIZEOF(start), 0ULL};
     mmgr_line_put(&object, "{\"type\":\"process\",\"pid\":");
     mmgr_line_decimal(&object, process, 1u);
     mmgr_line_put(&object, ",\"language\":\"c\",\"parent\":");

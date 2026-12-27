@@ -117,18 +117,18 @@ struct ObjectsTestRun
 static long objects_test_run(const ObjectsTestCase *test_case, const unsigned int *residual, ObjectsTestRun *run)
 {
     const unsigned int voxels = test_case->depth * test_case->height * test_case->width;
-    const embed_word bytes = (embed_word)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
-    void *device = NULL;
+    const embed_word bytes = (embed_word)voxels * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int);
+    void *device = EMBED_NULL;
     long found = -1L;
     if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
         (platform_device_crossed_into(device, residual, bytes)))
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         unsigned int faces_differ = 0u;
         unsigned int proof_count = 0u;
         MaxTreeObjectsRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         // Explicit cast reads the memory of the device as the residual that crossed into it
         request.device_residual = (const unsigned int *)device;
         request.depth = test_case->depth;
@@ -174,13 +174,13 @@ static int objects_test_signum(const ObjectsTestCase *test_case, const ObjectsTe
                                unsigned char signum[OBSIGNATIO_SIGNUM_BYTES])
 {
     const unsigned int voxels = test_case->depth * test_case->height * test_case->width;
-    const unsigned long long body_bytes = (unsigned long long)run->found * sizeof(EngineBody);
-    const unsigned long long label_bytes = (unsigned long long)voxels * sizeof(unsigned int);
-    const unsigned long long word_bytes = (unsigned long long)((voxels + 63u) / 64u) * sizeof(unsigned long long);
-    const unsigned long long bytes = body_bytes + label_bytes + word_bytes + sizeof(run->level_code);
+    const unsigned long long body_bytes = (unsigned long long)run->found * EMBED_SIZEOF(EngineBody);
+    const unsigned long long label_bytes = (unsigned long long)voxels * EMBED_SIZEOF(unsigned int);
+    const unsigned long long word_bytes = (unsigned long long)((voxels + 63u) / 64u) * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long bytes = body_bytes + label_bytes + word_bytes + EMBED_SIZEOF(run->level_code);
     unsigned char *const message =
         (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (message == NULL)
+    if (message == EMBED_NULL)
     {
         return 0;
     }
@@ -190,11 +190,11 @@ static int objects_test_signum(const ObjectsTestCase *test_case, const ObjectsTe
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + body_bytes + label_bytes, .src = run->words,
                .bytes = (embed_word)word_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + body_bytes + label_bytes + word_bytes, .src = &run->level_code,
-               .bytes = sizeof(run->level_code));
+               .bytes = EMBED_SIZEOF(run->level_code));
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioSignumRequest request = {
-        message, bytes, NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
+        message, bytes, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     const int signed_run = obsignatio_signum(&request) == 0L;
     platform_cell_released(message, platform_place_g_program_owner);
     return signed_run;
@@ -221,18 +221,18 @@ int program_main(int argc, char **argv)
     static const unsigned long long SIGNA[OBJECTS_TEST_CASES] = {0xa8963461d7a1b436ULL, 0xa8963461d7a1b436ULL,
                                                                  0x3514b3eb4b933759ULL, 0x3514b3eb4b933759ULL};
     const unsigned int place = platform_place_g_program_owner;
-    unsigned int *const residual = (unsigned int *)platform_cell_taken((unsigned long long)OBJECTS_TEST_VOXELS_MAX *
-                                                                           ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int),
-                                                                       place, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const residual = (unsigned int *)platform_cell_taken(
+        (unsigned long long)OBJECTS_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int), place,
+        PLATFORM_TIER_TEMPORARY);
     ObjectsTestRun *const run =
-        (ObjectsTestRun *)platform_cell_taken(sizeof(ObjectsTestRun), place, PLATFORM_TIER_TEMPORARY);
-    if ((residual == NULL) || (run == NULL))
+        (ObjectsTestRun *)platform_cell_taken(EMBED_SIZEOF(ObjectsTestRun), place, PLATFORM_TIER_TEMPORARY);
+    if ((residual == EMBED_NULL) || (run == EMBED_NULL))
     {
         return 1;
     }
     // the cells of the tree, taken once for the largest case and a body at most at each voxel, before the cases run
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     unsigned int failed =
         objects_test_check(max_tree_objects_reserve(OBJECTS_TEST_VOXELS_MAX, OBJECTS_TEST_VOXELS_MAX, &reserve_error),
                            "the max tree reserves its cells once");
@@ -244,7 +244,7 @@ int program_main(int argc, char **argv)
         {
             objects_test_residual(test_case, residual);
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = run, .bytes = sizeof(*run), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = run, .bytes = EMBED_SIZEOF(*run), .val = 0);
         run->found = objects_test_run(test_case, residual, run);
         unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
         const int signed_run = (run->found > 0L) && objects_test_signum(test_case, run, signum);

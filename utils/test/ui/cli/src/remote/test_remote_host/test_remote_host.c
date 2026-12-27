@@ -82,7 +82,7 @@ static int s_worker_refused;
 // the clock, and how far it moves at each read
 static unsigned long long s_now;
 static unsigned long long s_tick;
-// orior's folder, NULL where it has none, a folder of the run as it, and whether it finds its own program
+// orior's folder, EMBED_NULL where it has none, a folder of the run as it, and whether it finds its own program
 static const char *s_home;
 static char s_run_home[PATH_MAX_LEN];
 static int s_programless;
@@ -144,7 +144,7 @@ static long long written_given(unsigned long long stream, const void *bytes, uns
         return -1LL;
     }
     unsigned long long taken = ((one->write_room != 0ULL) && (size > one->write_room)) ? one->write_room : size;
-    taken = (taken < (sizeof(one->out) - one->out_size)) ? taken : (sizeof(one->out) - one->out_size);
+    taken = (taken < (EMBED_SIZEOF(one->out) - one->out_size)) ? taken : (EMBED_SIZEOF(one->out) - one->out_size);
     memor.cpy(&(MemoriaCfg){.dst = &one->out[one->out_size], .src = bytes, .bytes = taken});
     one->out_size += taken;
     return (long long)taken;
@@ -266,7 +266,7 @@ static int home_given(const FolderCtx *args)
     {
         return machine_home_folder(args);
     }
-    if (s_home == NULL)
+    if (s_home == EMBED_NULL)
     {
         return 0;
     }
@@ -394,7 +394,7 @@ static const CliRemoteHostNs s_test_host = {.begun = cli_remote_host_begun,
 // the call that a session's body went to, put after those before
 static void dispatched(const char *name)
 {
-    VerbaLinea line = {s_dispatched, sizeof(s_dispatched), CLI_UNITY_LENGTH(s_dispatched)};
+    VerbaLinea line = {s_dispatched, EMBED_SIZEOF(s_dispatched), CLI_UNITY_LENGTH(s_dispatched)};
     mmgr_line_put(&line, (line.at != 0ULL) ? " " : "");
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
@@ -461,7 +461,7 @@ static void *temporary_given(embed_word size, const CellOwner *owner)
     if (s_temporary_refused)
     {
         s_temporary_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return g_platform_guard->temporary_buf_alloc(size, owner);
 }
@@ -521,7 +521,7 @@ void setUp(void)
 {
     cli_unity_begun();
     s_stand = 0;
-    memor.set(&(MemoriaCfg){.dst = s_streams, .val = 0, .bytes = sizeof(s_streams)});
+    memor.set(&(MemoriaCfg){.dst = s_streams, .val = 0, .bytes = EMBED_SIZEOF(s_streams)});
     s_next_stream = 10ULL;
     s_accepts = 0u;
     s_listen_refused = 0;
@@ -562,7 +562,7 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
     char again[PATH_MAX_LEN];
     char other[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = none, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = one, .tree = "/srv/one", .err_msg = &err_msg));
@@ -579,7 +579,7 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
     // the last '/' lies inside the path
     const embed_word folder = (embed_word)(named - one) + 1u;
     CLI_TEST_ASSERT_CONTAINS("/remote/", one);
-    TEST_ASSERT_EQUAL_UINT64(folder + 32u + sizeof(".sock") - 1u,
+    TEST_ASSERT_EQUAL_UINT64(folder + 32u + EMBED_SIZEOF(".sock") - 1u,
                              cellul.len(&(CatenaFinitaCfg){.src = one, .cap = PATH_MAX_LEN}));
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = none, .other = one, .bytes = folder}));
     CLI_TEST_ASSERT_CONTAINS(".sock", one + folder + 32u);
@@ -593,7 +593,7 @@ void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_
 #endif
     char path[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = "/srv/held",
                                 .err_msg = &err_msg));
     TEST_ASSERT_TRUE(host_held(path, "/srv/held", &err_msg));
@@ -604,7 +604,7 @@ void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_
     cli_remote_host_ended();
     // a tree past the room of a path, which a copy would cut to another folder
     static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'f', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'f', .bytes = EMBED_SIZEOF(s_long) - 1u});
     s_long[0] = '/';
     err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(host_held(path, s_long, &err_msg));
@@ -621,7 +621,7 @@ static char s_host_why[1024];
 static VerbaLinea host_why(void)
 {
     s_host_why[0] = '\0';
-    return (VerbaLinea){s_host_why, sizeof(s_host_why), 0ULL};
+    return (VerbaLinea){s_host_why, EMBED_SIZEOF(s_host_why), 0ULL};
 }
 
 void test_a_sessions_body_goes_to_the_call_of_its_channel(void)
@@ -657,12 +657,12 @@ void test_a_hosts_path_needs_oriors_folder_a_path_that_fits_and_a_folder_it_can_
     s_stand = 1;
     char path[PATH_MAX_LEN];
     // with no folder of orior's, no path
-    s_home = NULL;
+    s_home = EMBED_NULL;
     TEST_ASSERT_FALSE(host_pathed(path));
     TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.cannot-find-orior-folder"), s_host_why);
     // a folder whose socket's path passes a path's room
     static char s_long_home[PATH_MAX_LEN - 20u];
-    memor.set(&(MemoriaCfg){.dst = s_long_home, .val = 'h', .bytes = sizeof(s_long_home) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_home, .val = 'h', .bytes = EMBED_SIZEOF(s_long_home) - 1u});
     s_long_home[0] = '/';
     s_home = s_long_home;
     TEST_ASSERT_FALSE(host_pathed(path));
@@ -731,7 +731,7 @@ void test_a_connection_with_its_hello_goes_to_its_session_and_takes_the_place_of
     host_listening();
     unsigned char hello[REMOTE_HELLO_BYTES];
     hello_made(hello, 7u);
-    const unsigned long long first = connection(hello, sizeof(hello));
+    const unsigned long long first = connection(hello, EMBED_SIZEOF(hello));
     TEST_ASSERT_TRUE(host_stepped());
     TEST_ASSERT_EQUAL_UINT(1u, cli_remote_host_sessions());
     TEST_ASSERT_TRUE(s_host.sessions[0].streamed);
@@ -739,12 +739,13 @@ void test_a_connection_with_its_hello_goes_to_its_session_and_takes_the_place_of
     // the session's link reads the hello first, in pieces, then its stream
     unsigned char read[REMOTE_HELLO_BYTES];
     TEST_ASSERT_EQUAL_INT64(10LL, host_read(&s_host.sessions[0], read, 10u));
-    TEST_ASSERT_EQUAL_INT64((long long)(REMOTE_HELLO_BYTES - 10u), host_read(&s_host.sessions[0], read, sizeof(read)));
-    TEST_ASSERT_EQUAL_INT64(0LL, host_read(&s_host.sessions[0], read, sizeof(read)));
+    TEST_ASSERT_EQUAL_INT64((long long)(REMOTE_HELLO_BYTES - 10u),
+                            host_read(&s_host.sessions[0], read, EMBED_SIZEOF(read)));
+    TEST_ASSERT_EQUAL_INT64(0LL, host_read(&s_host.sessions[0], read, EMBED_SIZEOF(read)));
     TEST_ASSERT_EQUAL_INT64(2LL, host_write(&s_host.sessions[0], (const unsigned char *)"ok", 2u));
     // a second connection with the same token takes the first's place, and the first closes
     memor.set(&(MemoriaCfg){.dst = s_host.sessions[0].link.token, .val = 7, .bytes = CLI_REMOTE_TOKEN});
-    const unsigned long long second = connection(hello, sizeof(hello));
+    const unsigned long long second = connection(hello, EMBED_SIZEOF(hello));
     TEST_ASSERT_TRUE(host_stepped());
     TEST_ASSERT_EQUAL_UINT(1u, cli_remote_host_sessions());
     TEST_ASSERT_EQUAL_UINT(1u, s_detaches);
@@ -781,12 +782,12 @@ void test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes(void)
     unsigned char hello[REMOTE_HELLO_BYTES];
     hello_made(hello, 3u);
     hello[4] = 9u;
-    unsigned long long stream = connection(hello, sizeof(hello));
+    unsigned long long stream = connection(hello, EMBED_SIZEOF(hello));
     (void)host_stepped();
     TEST_ASSERT_EQUAL_UINT(1u, s_streams[stream].closed);
     hello[4] = REMOTE_HELLO;
     hello[0] = 1u;
-    stream = connection(hello, sizeof(hello));
+    stream = connection(hello, EMBED_SIZEOF(hello));
     (void)host_stepped();
     TEST_ASSERT_EQUAL_UINT(1u, s_streams[stream].closed);
     hello[0] = (unsigned char)(REMOTE_HELLO_BYTES - 4ULL);
@@ -805,7 +806,7 @@ void test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_streams[stream].closed);
     // a link that cannot begin, and a host with every session in use by another token, have no session for it
     s_begun_refused = 1;
-    stream = connection(hello, sizeof(hello));
+    stream = connection(hello, EMBED_SIZEOF(hello));
     (void)host_stepped();
     TEST_ASSERT_EQUAL_UINT(1u, s_streams[stream].closed);
     s_begun_refused = 0;
@@ -814,7 +815,7 @@ void test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes(void)
         s_host.sessions[at].used = 1;
         memor.set(&(MemoriaCfg){.dst = s_host.sessions[at].link.token, .val = 1, .bytes = CLI_REMOTE_TOKEN});
     }
-    stream = connection(hello, sizeof(hello));
+    stream = connection(hello, EMBED_SIZEOF(hello));
     (void)host_stepped();
     TEST_ASSERT_EQUAL_UINT(1u, s_streams[stream].closed);
     // with every place of a connection in use, the next waits in the listener
@@ -844,7 +845,7 @@ void test_a_host_runs_until_it_holds_no_session_for_its_idle_time(void)
     s_host.sessions[0].used = 1;
     s_steps_used = 3u;
     s_tick = CLI_REMOTE_HOST_IDLE_MS / 4ULL;
-    host_run(NULL);
+    host_run(EMBED_NULL);
     TEST_ASSERT_TRUE(s_steps > 3u);
     TEST_ASSERT_EQUAL_UINT(0u, cli_remote_host_sessions());
     TEST_ASSERT_EQUAL_UINT(1u, s_streams[FAKE_LISTENER].closed);
@@ -905,8 +906,8 @@ void test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not(void)
     cli_remote_host_ended();
     s_listen_refused = 1;
     TEST_ASSERT_FALSE(served());
-    TEST_ASSERT_NOT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_host_why, .cap = sizeof(s_host_why), .other = ": ", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = s_host_why, .cap = EMBED_SIZEOF(s_host_why), .other = ": ", .other_cap = POOL_BYTES}));
 }
 
 void test_a_serve_passes_its_input_to_the_host_and_the_hosts_bytes_to_its_output(void)
@@ -940,11 +941,11 @@ void test_a_serve_ends_where_a_stream_fails_either_way(void)
     s_streams[FAKE_HOST].write_failed = 1;
     TEST_ASSERT_TRUE(served());
     // a host whose read fails
-    memor.set(&(MemoriaCfg){.dst = s_streams, .val = 0, .bytes = sizeof(s_streams)});
+    memor.set(&(MemoriaCfg){.dst = s_streams, .val = 0, .bytes = EMBED_SIZEOF(s_streams)});
     s_streams[FAKE_HOST].read_failed = 1;
     TEST_ASSERT_TRUE(served());
     // an output that refuses the host's bytes
-    memor.set(&(MemoriaCfg){.dst = s_streams, .val = 0, .bytes = sizeof(s_streams)});
+    memor.set(&(MemoriaCfg){.dst = s_streams, .val = 0, .bytes = EMBED_SIZEOF(s_streams)});
     stream_given(FAKE_HOST, "down", 4u);
     s_streams[FAKE_OUTPUT].write_failed = 1;
     TEST_ASSERT_TRUE(served());

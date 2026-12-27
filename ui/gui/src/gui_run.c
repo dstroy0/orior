@@ -93,7 +93,7 @@ static void run_head_draw(const GuiPaneCfg *args)
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
                .text = filter, .length = length, .placeholder = RUN_PLACEHOLDER,
                .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys &&
-                       EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
+                       EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = EMBED_NULL));
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(run_start_rect, RunCtx, .pane = args), .text = RUN_START,
                .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_START, .cap = 256ULL}),
@@ -162,7 +162,7 @@ static void run_action(const GuiPaneCfg *args)
     switch (args->which)
     {
     case GUI_RUN_FIELD:
-        EMBED_CALL(job_runs_field.filter_focus, JobRunsFieldCfg, .length_out = NULL);
+        EMBED_CALL(job_runs_field.filter_focus, JobRunsFieldCfg, .length_out = EMBED_NULL);
         if (args->pane_number != 0u)
         {
             EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
@@ -171,7 +171,7 @@ static void run_action(const GuiPaneCfg *args)
     case GUI_RUN_START: {
         // Start runs as the command that starts the chosen job by its id, through the window
         const char *const chosen[1] = {EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = args->root)};
-        if ((args->command_run != NULL) && (chosen[0][0] != '\0'))
+        if ((args->command_run != EMBED_NULL) && (chosen[0][0] != '\0'))
         {
             (void)args->command_run(args->context, RUN_START_COMMAND, chosen, 1u);
         }
@@ -179,9 +179,9 @@ static void run_action(const GuiPaneCfg *args)
     }
     case GUI_RUN_STOP:
         // Stop runs as the Run menu's Stop, through the window
-        if (args->command_run != NULL)
+        if (args->command_run != EMBED_NULL)
         {
-            (void)args->command_run(args->context, RUN_STOP_COMMAND, NULL, 0u);
+            (void)args->command_run(args->context, RUN_STOP_COMMAND, EMBED_NULL, 0u);
         }
         return;
     default:
@@ -401,7 +401,7 @@ static void run_read(const GuiPaneCfg *args)
 {
     if (args->event == GUI_PANE_DISPLAYED)
     {
-        EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = args->root, .catalog = NULL);
+        EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = args->root, .catalog = EMBED_NULL);
     }
 }
 
@@ -423,14 +423,14 @@ void gui_run_follow(const GuiPaneCfg *args)
     EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = args->pane_number, .scroll_rows = scroll_rows);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *run_row_text(const GuiPaneCfg *args)
 {
     static JobRunRow s_named;
     if (!EMBED_CALL(job_runs_row.row, JobRunsRowCfg, .row_at = args->row, .row_out = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;

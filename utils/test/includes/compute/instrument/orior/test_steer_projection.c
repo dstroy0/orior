@@ -110,19 +110,19 @@ static int check_projection_closes(void)
     // whose mean occupancies differed by a factor of 8.5. Erroring is checked here because a silent
     // degradation is indistinguishable from a good projection at the call site.
     const embed_word wide_len = 400u;
-    embed_u32 *const wide = (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32),
+    embed_u32 *const wide = (embed_u32 *)platform_cell_taken(wide_len * EMBED_SIZEOF(embed_u32),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const wide_ranks =
         (embed_u8 *)platform_cell_taken(wide_len, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 *const wide_class_of = (embed_u32 *)platform_cell_taken(
-        wide_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        wide_len * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 *const wide_members = (embed_u32 *)platform_cell_taken(
-        wide_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        wide_len * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 *const wide_place = (embed_u32 *)platform_cell_taken(
-        wide_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        wide_len * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
-    if ((wide == NULL) || (wide_ranks == NULL) || (wide_class_of == NULL) || (wide_members == NULL) ||
-        (wide_place == NULL))
+    if ((wide == EMBED_NULL) || (wide_ranks == EMBED_NULL) || (wide_class_of == EMBED_NULL) ||
+        (wide_members == EMBED_NULL) || (wide_place == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -220,7 +220,7 @@ static int check_projection_closes(void)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)(error);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -322,7 +322,7 @@ static int check_any_type_agrees(void)
     const embed_word length = 16384u;
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -335,12 +335,12 @@ static int check_any_type_agrees(void)
     build_skewed_field(corpus, length);
 
     embed_u8 needle[24];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 2048u, .bytes = sizeof(needle));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 2048u, .bytes = EMBED_SIZEOF(needle));
 
-    const embed_word alignments = (length - sizeof(needle)) + 1u;
+    const embed_word alignments = (length - EMBED_SIZEOF(needle)) + 1u;
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (survivors == NULL)
+    if (survivors == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -353,13 +353,14 @@ static int check_any_type_agrees(void)
     }
 
     embed_word by_bytes[ORIOR_STEER_ANCHORS];
-    const embed_word placed_bytes = ORIOR_STEER_CALL(
-        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = by_bytes,
-        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = length, .needle = needle,
-        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
+    const embed_word placed_bytes =
+        ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                         .offsets = by_bytes, .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = length,
+                         .needle = needle, .needle_len = EMBED_SIZEOF(needle), .survivors = survivors,
+                         .survivors_length = alignments, .sample_stride = 1u);
 
     const ByteField byte_field = {corpus, needle};
-    const OriorField as_any = {byte_same_at, &byte_field, alignments, sizeof(needle)};
+    const OriorField as_any = {byte_same_at, &byte_field, alignments, EMBED_SIZEOF(needle)};
 
     embed_word by_oracle[ORIOR_STEER_ANCHORS];
     const embed_word placed_oracle =
@@ -410,8 +411,8 @@ static int check_any_type_agrees(void)
     // A field no byte engine can read. Projected to ranks it becomes one that every byte engine can.
     const embed_word sample_len = 4096u;
     embed_u32 *const samples = (embed_u32 *)platform_cell_taken(
-        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (samples == NULL)
+        sample_len * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (samples == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -459,9 +460,10 @@ static int check_any_type_agrees(void)
     }
 
     embed_u32 sample_needle[8];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sample_needle, .src = samples + 1024u, .bytes = sizeof(sample_needle));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sample_needle, .src = samples + 1024u,
+               .bytes = EMBED_SIZEOF(sample_needle));
 
-    const embed_word sample_needle_len = sizeof(sample_needle) / sizeof(sample_needle[0]);
+    const embed_word sample_needle_len = EMBED_SIZEOF(sample_needle) / EMBED_SIZEOF(sample_needle[0]);
     const embed_word sample_alignments = (sample_len - sample_needle_len) + 1u;
 
     const SampleField sample_field = {samples, sample_needle};
@@ -490,13 +492,13 @@ static int check_any_type_agrees(void)
     embed_u8 *const ranks =
         (embed_u8 *)platform_cell_taken(sample_len, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 *const class_of = (embed_u32 *)platform_cell_taken(
-        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        sample_len * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 *const members = (embed_u32 *)platform_cell_taken(
-        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    embed_u32 *const place = (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32),
+        sample_len * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const place = (embed_u32 *)platform_cell_taken(sample_len * EMBED_SIZEOF(embed_u32),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_word classes = 0u;
-    if ((ranks == NULL) || (class_of == NULL) || (members == NULL) || (place == NULL))
+    if ((ranks == EMBED_NULL) || (class_of == EMBED_NULL) || (members == EMBED_NULL) || (place == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -587,7 +589,7 @@ int program_main(int argc, char **argv)
     (void)argv;
     embed_u8 *corpus =
         (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -603,7 +605,7 @@ int program_main(int argc, char **argv)
      * zero. A needle that never occurs grades the rejection path only and never the verification
      * path, and the two are where the arms could disagree. */
     embed_u8 needle[64];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 4096u, .bytes = sizeof(needle));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 4096u, .bytes = EMBED_SIZEOF(needle));
 
     OriorFieldCensus census;
     orior_field_census(corpus, STEER_CORPUS, &census);
@@ -622,10 +624,10 @@ int program_main(int argc, char **argv)
 
     int failed = 0;
     failed += check_counts_agree(corpus, STEER_CORPUS, needle);
-    failed += check_ordering_pays(corpus, STEER_CORPUS, needle, sizeof(needle));
+    failed += check_ordering_pays(corpus, STEER_CORPUS, needle, EMBED_SIZEOF(needle));
     failed += check_dispatch_exact();
     failed += check_exact_matches_double();
-    failed += check_arm_is_wired(corpus, STEER_CORPUS, needle, sizeof(needle));
+    failed += check_arm_is_wired(corpus, STEER_CORPUS, needle, EMBED_SIZEOF(needle));
     failed += check_any_type_agrees();
     failed += check_projection_closes();
 
@@ -644,7 +646,7 @@ int program_main(int argc, char **argv)
     // the domain is what a reader needs.
     embed_u8 *swept =
         (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (swept == NULL)
+    if (swept == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -670,7 +672,7 @@ int program_main(int argc, char **argv)
      * runs from a fresh clone. */
     embed_word natural_len = 0u;
     embed_u8 *natural = read_whole_file(ORIOR_SOURCE_ROOT "/LICENSES/AGPL-3.0-or-later.txt", &natural_len);
-    if (natural != NULL)
+    if (natural != EMBED_NULL)
     {
         failed += grade_field("natural, AGPL English text", natural, natural_len);
         platform_cell_released(natural, platform_place_g_program_owner);

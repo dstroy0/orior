@@ -216,7 +216,7 @@ embed_u64 count_survivors(const Positions &positions, embed_u32 span)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "bench_orbit: ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(workers), 1u);
             mmgr_line_put(&error_line, " seats, past the ");
@@ -284,7 +284,7 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "  2^-k survivors. Anchors collapsed onto one orbit leave far more.\n");
 
     const BenchHexBytes header = bench_hex_bytes(HEADER_HEX);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = sizeof(g_base), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = EMBED_SIZEOF(g_base), .val = 0);
     sha256_header_midstate(&g_base.midstate, header.at);
     g_base.merkle_root_tail = schedule_word_from_header(header.at + 64u);
     g_base.ntime = schedule_word_from_header(header.at + 68u);

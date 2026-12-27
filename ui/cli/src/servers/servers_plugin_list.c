@@ -34,7 +34,7 @@
 #include "servers_messages.h"
 
 // the protocol's name of `language` for the plugin's server. It is its own where the server serves `*`, every language,
-// and `ids` names no other for it. NULL where it does not serve it
+// and `ids` names no other for it. EMBED_NULL where it does not serve it
 const char *servers_plugins_by_name(const ServersPluginsCtx *args)
 {
     int every = 0;
@@ -47,7 +47,7 @@ const char *servers_plugins_by_name(const ServersPluginsCtx *args)
         }
         every = every || cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->language[at], .other = "*", .cap = 2u});
     }
-    return every ? args->language : NULL;
+    return every ? args->language : EMBED_NULL;
 }
 
 // the languages of the plugin's `server` read into its place: each name, and its name in the protocol from `ids`
@@ -65,19 +65,20 @@ void servers_plugins_languages_read(const Json *json, unsigned int server, CliPl
     while ((item != JSON_NONE) && (plugin->languages < SERVERS_LANGUAGES))
     {
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                            .node = item, .length_pointer = NULL);
+                                            .node = item, .length_pointer = EMBED_NULL);
         const char *const named =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = (name != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = json, .object = ids, .name = name)
-                                              : JSON_NONE,
-                       .length_pointer = NULL);
-        if (name != NULL)
+                       .node = (name != EMBED_NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                                 .json_read = json, .object = ids, .name = name)
+                                                    : JSON_NONE,
+                       .length_pointer = EMBED_NULL);
+        if (name != EMBED_NULL)
         {
             (void)cellul.copy(
                 &(CatenaFinitaCfg){.dst = plugin->language[plugin->languages], .src = name, .cap = NAME_MAX_LEN});
-            (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = plugin->named[plugin->languages], .src = (named != NULL) ? named : name, .cap = NAME_MAX_LEN});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = plugin->named[plugin->languages],
+                                                 .src = (named != EMBED_NULL) ? named : name,
+                                                 .cap = NAME_MAX_LEN});
             plugin->languages += 1u;
         }
         item = json->node[item].next;
@@ -106,8 +107,8 @@ int servers_plugins_methods_read(const Json *json, unsigned int server, const ch
     for (unsigned int item = json->node[methods].first; item != JSON_NONE; item = json->node[item].next)
     {
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                            .node = item, .length_pointer = NULL);
-        if (name == NULL)
+                                            .node = item, .length_pointer = EMBED_NULL);
+        if (name == EMBED_NULL)
         {
             mmgr_line_put(err_msg, command_line_message("servers-plugins.method-plugin-server-not"));
             return 0;
@@ -136,7 +137,7 @@ void servers_plugins_open_kept(const EachKeyedEntryCfg *args)
     // the store holds the path beside the key, after the key's end. A path past the bound of a path is not a file
     // that the editor can open, and the hand-over leaves it out
     char path[PATH_MAX_LEN];
-    if (args->entry.adjacent_size >= sizeof(path))
+    if (args->entry.adjacent_size >= EMBED_SIZEOF(path))
     {
         return;
     }

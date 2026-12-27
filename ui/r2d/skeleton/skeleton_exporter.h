@@ -102,7 +102,7 @@ void r2d_skeleton_exporter_pressed(const R2dSkeletonExporterCfg *args);
 void r2d_skeleton_exporter_chose(const R2dSkeletonExporterCfg *args);
 void r2d_skeleton_exporter_slid(const R2dSkeletonExporterCfg *args);
 // The text of the row `at` for its field, or one of the texts from R2D_SKELETON_EXPORTER_OUTPUT on. A row that takes no
-// typed text gives NULL. The text lasts until the next call
+// typed text gives EMBED_NULL. The text lasts until the next call
 const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args);
 // the `length` bytes at `text` put into the row `at`, or into one of the texts
 void r2d_skeleton_exporter_typed(const R2dSkeletonExporterCfg *args);

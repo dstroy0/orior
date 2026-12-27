@@ -110,10 +110,11 @@ unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
 unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // The bake of `skeleton_read` in the skin `skin`, REDDO2D_NONE for the default skin alone. The art is the SVG document
 // `art_read`, or the `parts_count` sorted PNG parts of `parts_read` with the raster of each file in `rasters`. Either
-// can be NULL. Each page goes to `page_put` with `context`, and `atlas` takes the pages and a region for each frame.
+// can be EMBED_NULL. Each page goes to `page_put` with `context`, and `atlas` takes the pages and a region for each
+// frame.
 //
-// Where `companion_put` is not NULL, it takes the companions of each page with `context`. They are one page for each
-// kind that an image of the skeleton has in the art. A normal turns with its image on the page.
+// Where `companion_put` is not EMBED_NULL, it takes the companions of each page with `context`. They are one page for
+// each kind that an image of the skeleton has in the art. A normal turns with its image on the page.
 //
 // A pixel of one image has its texel whole, whatever the alpha of the color. A pixel of more than one has the mean of
 // their texels by their shares of the color. The tint of a `slot` changes no companion. A skeleton that plays live and
@@ -131,20 +132,21 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 //   pages of the atlas, or past REDDO2D_PAGES.
 // - REDDO2D_TEXT_LONG for the name of a region or of a page past REDDO2D_CHAIN_BYTES.
 // - REDDO2D_NO_CELL where the pool has no cell, and the refusal of a paint at the line in `refused_out`.
-// - REDDO2D_STOPPED where `stopped` is not NULL and answered 1 with `context`. The bake then draws no more frames.
+// - REDDO2D_STOPPED where `stopped` is not EMBED_NULL and answered 1 with `context`. The bake then draws no more
+// frames.
 //
-// Where `live` is not NULL, the skeleton plays live, and `live` holds its tables at their counts (live.h). The bake
-// then paints no frame. It fills the capsules and the joints of each frame instead. Each region still holds its pivot,
-// its box, its root and its time, on a page of one clear pixel.
+// Where `live` is not EMBED_NULL, the skeleton plays live, and `live` holds its tables at their counts (live.h). The
+// bake then paints no frame. It fills the capsules and the joints of each frame instead. Each region still holds its
+// pivot, its box, its root and its time, on a page of one clear pixel.
 //
-// Where `bones_out` is not NULL, it takes each bone of each frame, the bones of a frame in the order of the skeleton.
-// The frames are in the order of the bake, and the region of a frame holds its place in that order. Its room is the
-// count of the frames times the count of the bones.
+// Where `bones_out` is not EMBED_NULL, it takes each bone of each frame, the bones of a frame in the order of the
+// skeleton. The frames are in the order of the bake, and the region of a frame holds its place in that order. Its room
+// is the count of the frames times the count of the bones.
 //
-// Where `outlines_out` is not NULL, it takes the outlines of each frame, and `places_out` takes their vertices. Each
-// frame takes the count and the room of reddo2d_bake_outline_room, in the order of the bake.
+// Where `outlines_out` is not EMBED_NULL, it takes the outlines of each frame, and `places_out` takes their vertices.
+// Each frame takes the count and the room of reddo2d_bake_outline_room, in the order of the bake.
 //
-// Where `images_out` is not NULL, it takes the image of each attachment, in the order of the skeleton.
+// Where `images_out` is not EMBED_NULL, it takes the image of each attachment, in the order of the skeleton.
 //
 // Where `setup` is 1, the first frame of the bake is the setup pose, as the setup mode of Spine shows it. Its region
 // has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing. Where
@@ -164,10 +166,10 @@ unsigned int reddo2d_bake_outline_room(const Reddo2dBakeCfg *args);
 // corners (bake_outline.c)
 void reddo2d_bake_outlined(const Reddo2dBakeCfg *args);
 
-// A pose bake: a bake that stays open across calls, and draws one pose at a time. It holds the cell of the bake, NULL
-// where no pose bake is open. Then it holds the frame of the last pose, each pixel multiplied by its alpha. Last comes
-// the box of the pixels with cover: left, top, width and height. The frame is the size of the box of the head at the
-// scale, with no trim
+// A pose bake: a bake that stays open across calls, and draws one pose at a time. It holds the cell of the bake,
+// EMBED_NULL where no pose bake is open. Then it holds the frame of the last pose, each pixel multiplied by its alpha.
+// Last comes the box of the pixels with cover: left, top, width and height. The frame is the size of the box of the
+// head at the scale, with no trim
 typedef struct
 {
     void *cell;
@@ -179,8 +181,8 @@ typedef struct
 // kind of each region and reads the document of the inline shapes. It finds the box of each group of the art, and lays
 // the images of the meshes. Each of these comes once, and stays until the end of the pose bake.
 //
-// Where `view_read` is not NULL, the frame has the size of that view, and `scale` and the box of the head do nothing.
-// Where `images_out` is not NULL, it takes the image of each attachment, as for a bake.
+// Where `view_read` is not EMBED_NULL, the frame has the size of that view, and `scale` and the box of the head do
+// nothing. Where `images_out` is not EMBED_NULL, it takes the image of each attachment, as for a bake.
 //
 // The cells come from `owner` on the persistent tier, as the pose bake outlasts the call. The skeleton and the art stay
 // in place until the end of the pose bake. The answer is REDDO2D_READ, or a refusal as the bake gives it, at the line
@@ -194,7 +196,7 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args);
 // The pose `pose_read` drawn into the frame of the pose bake `pose_bake`, as a frame of a bake draws. The pose is a
 // pose of the world of the skeleton of the pose bake, from the root of the frame (pose.h). The draw first clears the
 // box of the last pose. Then the box takes the pixels with cover, 0 by 0 where no pixel has cover. Where `view_read` is
-// not NULL, the pose draws at the scale and the place of that view, and its size does nothing. The answer is
+// not EMBED_NULL, the pose draws at the scale and the place of that view, and its size does nothing. The answer is
 // REDDO2D_READ, or the refusal of a paint at the line in `refused_out`
 unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args);
 // The image of the attachment `attachment` of the pose bake `pose_bake` into `image_out`. Its pixels stay until the end

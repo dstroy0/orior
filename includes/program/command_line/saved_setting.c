@@ -17,11 +17,11 @@ static struct
     int saved;
 } s_setting;
 
-// the text `from` into `to` of `capacity`, empty where `from` is NULL or does not fit
+// the text `from` into `to` of `capacity`, empty where `from` is EMBED_NULL or does not fit
 static void setting_text(const char *from, char *to, unsigned long long capacity)
 {
     VerbaLinea line = {to, capacity, 0ULL};
-    mmgr_line_put(&line, (from != NULL) ? from : "");
+    mmgr_line_put(&line, (from != EMBED_NULL) ? from : "");
     if (mmgr_line_finish(&line) == 0ULL)
     {
         to[0] = '\0';
@@ -32,7 +32,7 @@ void saved_setting_save(const SavedSettingCfg *args)
 {
     char folder[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return;
@@ -51,8 +51,8 @@ void saved_setting_save(const SavedSettingCfg *args)
 
 void saved_setting_given(const SavedSettingCfg *args)
 {
-    setting_text(args->key, s_setting.key, sizeof(s_setting.key));
-    setting_text(args->value, s_setting.value, sizeof(s_setting.value));
+    setting_text(args->key, s_setting.key, EMBED_SIZEOF(s_setting.key));
+    setting_text(args->value, s_setting.value, EMBED_SIZEOF(s_setting.value));
     s_setting.saved = 1;
 }
 
@@ -83,8 +83,9 @@ int saved_setting_on(const SavedSettingCfg *args)
     char text[NAME_MAX_LEN];
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     const char *const value = state_entry_value(
-        &(StateEntryCfg){.entries = &entries, .key = args->key, .out = text, .capacity = sizeof(text)});
-    const int on = (value != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "true", .cap = NAME_MAX_LEN});
+        &(StateEntryCfg){.entries = &entries, .key = args->key, .out = text, .capacity = EMBED_SIZEOF(text)});
+    const int on =
+        (value != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "true", .cap = NAME_MAX_LEN});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     return on;
 }

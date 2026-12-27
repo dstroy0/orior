@@ -67,9 +67,9 @@ static int marginal_host_question(const MarginalRequest *request, unsigned int q
     const MarginalQuestion *const one = &request->questions[question];
     const MarginalSource *const sources = &request->sources[one->source_first];
     OriorExactInteger *const totals = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)(((embed_word)sources[0].options + MARGINAL_SUMS) * sizeof(OriorExactInteger)),
+        (unsigned long long)(((embed_word)sources[0].options + MARGINAL_SUMS) * EMBED_SIZEOF(OriorExactInteger)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (totals == NULL)
+    if (totals == EMBED_NULL)
     {
         return 0;
     }
@@ -144,13 +144,14 @@ static int marginal_host_question(const MarginalRequest *request, unsigned int q
 
 long marginal_run_host(const MarginalRequest *request)
 {
-    if ((request == NULL) || (request->questions == NULL) || (request->sources == NULL) || (request->options == NULL) ||
-        (request->question_sums == NULL) || (request->option_sums == NULL))
+    if ((request == EMBED_NULL) || (request->questions == EMBED_NULL) || (request->sources == EMBED_NULL) ||
+        (request->options == EMBED_NULL) || (request->question_sums == EMBED_NULL) ||
+        (request->option_sums == EMBED_NULL))
     {
         return MARGINAL_ERROR;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request->option_sums,
-               .bytes = (embed_word)request->option_count * MARGINAL_LIMBS * sizeof(unsigned int), .val = 0);
+               .bytes = (embed_word)request->option_count * MARGINAL_LIMBS * EMBED_SIZEOF(unsigned int), .val = 0);
     for (unsigned int question = 0u; question < request->question_count; question += 1u)
     {
         if ((marginal_arrangements(request, &request->questions[question]) == MARGINAL_ERROR) ||

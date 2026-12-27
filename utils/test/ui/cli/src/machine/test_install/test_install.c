@@ -16,12 +16,12 @@
 
 // The lines that the install said, each ended by a newline, and the calls of the parts, each a word after a space
 static char s_said_text[1u << 18u];
-static VerbaLinea s_said = {s_said_text, sizeof(s_said_text), 0ULL};
+static VerbaLinea s_said = {s_said_text, EMBED_SIZEOF(s_said_text), 0ULL};
 static char s_calls[1024];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -41,7 +41,7 @@ static int s_answer;
 static int asked(void *context, const char *question)
 {
     (void)context;
-    said(NULL, question);
+    said(EMBED_NULL, question);
     return s_answer;
 }
 
@@ -201,7 +201,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's parts of the system, PATH, folders, removal and guard
@@ -234,7 +235,7 @@ static const InstallProgram s_programs[] = {
 // the options of the case, and why a call failed
 static InstallOptions s_options;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -247,14 +248,14 @@ static int installed(void)
 {
     s_err.at = 0ULL;
     return install_install_run(&(InstallCfg){PROGRAMS, .options = &s_options, .err_msg = &s_err, .say = said,
-                                             .asked = asked, .context = NULL});
+                                             .asked = asked, .context = EMBED_NULL});
 }
 
 static int uninstalled(void)
 {
     s_err.at = 0ULL;
     return uninstall_run(&(InstallCfg){PROGRAMS, .options = &s_options, .err_msg = &s_err, .say = said, .asked = asked,
-                                       .context = NULL});
+                                       .context = EMBED_NULL});
 }
 
 // the words `words` read as options: what the read answers
@@ -269,7 +270,7 @@ static int options_read(const char *const *words, unsigned int count)
 static const char *path_of(const char *folder, const char *name)
 {
     static char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -281,7 +282,7 @@ static const char *path_of(const char *folder, const char *name)
 static const char *program_named(const char *name, const char *rest)
 {
     static char named[PATH_MAX_LEN];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, system_facts()->program_end);
     mmgr_line_put(&line, rest);
@@ -300,7 +301,8 @@ static void folder_made(const char *folder, const char *name)
 static int said_any(const char *text)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_said_text, .cap = s_said.at, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
+               .src = s_said_text, .cap = s_said.at, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) !=
+           EMBED_NULL;
 }
 
 void setUp(void)
@@ -334,7 +336,7 @@ void setUp(void)
     s_path_count = 0u;
     s_path_added = 1;
     s_remove_fails = 0;
-    memor.set(&(MemoriaCfg){.dst = &s_options, .val = 0, .bytes = sizeof(s_options)});
+    memor.set(&(MemoriaCfg){.dst = &s_options, .val = 0, .bytes = EMBED_SIZEOF(s_options)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_options.folder, .src = s_into, .cap = PATH_MAX_LEN});
     s_options.accepted = 1;
     s_err.at = 0ULL;
@@ -372,7 +374,7 @@ void test_an_option_that_breaks_its_form_says_why(void)
     TEST_ASSERT_FALSE(options_read((const char *const[]){"-x"}, 1u));
     TEST_ASSERT_FALSE(options_read((const char *const[]){"/a", "/b"}, 2u));
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = why_read(), .cap = sizeof(s_why), .other = "/b", .other_cap = 3u}) != NULL);
+                         .src = why_read(), .cap = EMBED_SIZEOF(s_why), .other = "/b", .other_cap = 3u}) != EMBED_NULL);
 }
 
 // ---- the names on the PATH ----
@@ -395,14 +397,17 @@ void test_a_name_that_another_folder_of_the_path_holds_collides(void)
         5u, install_collision(
                 &(InstallCfg){.name = "imp", .folders = folders, .folder_count = 5u, .own = s_own, .into = s_into}));
     // with no folder of its own named, the program's own tab collides
-    TEST_ASSERT_EQUAL_UINT(2u, install_collision(&(InstallCfg){
-                                   .name = "tab", .folders = folders, .folder_count = 5u, .own = NULL, .into = NULL}));
-    TEST_ASSERT_EQUAL_UINT(0u, install_collision(&(InstallCfg){
-                                   .name = "none", .folders = folders, .folder_count = 5u, .own = NULL, .into = NULL}));
+    TEST_ASSERT_EQUAL_UINT(
+        2u, install_collision(&(InstallCfg){
+                .name = "tab", .folders = folders, .folder_count = 5u, .own = EMBED_NULL, .into = EMBED_NULL}));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, install_collision(&(InstallCfg){
+                .name = "none", .folders = folders, .folder_count = 5u, .own = EMBED_NULL, .into = EMBED_NULL}));
     // with its own folder named and no install folder, the install folder's imp collides
     cli_unity_file(s_into, "imp", "imp");
-    TEST_ASSERT_EQUAL_UINT(3u, install_collision(&(InstallCfg){
-                                   .name = "imp", .folders = folders, .folder_count = 5u, .own = s_own, .into = NULL}));
+    TEST_ASSERT_EQUAL_UINT(
+        3u, install_collision(&(InstallCfg){
+                .name = "imp", .folders = folders, .folder_count = 5u, .own = s_own, .into = EMBED_NULL}));
 }
 
 // ---- the install ----
@@ -564,7 +569,7 @@ void test_an_install_whose_record_cannot_be_written_says_so(void)
 
 void test_an_install_with_no_cell_to_say_a_line_says_none(void)
 {
-    s_refused_size = sizeof(InstallSaidCell);
+    s_refused_size = EMBED_SIZEOF(InstallSaidCell);
     TEST_ASSERT_TRUE(installed());
     TEST_ASSERT_FALSE(said_any(command_line_message("install.done")));
 }
@@ -581,7 +586,7 @@ void test_an_uninstall_undoes_each_line_of_its_record_and_removes_the_folder(voi
 {
     cli_unity_file(s_into, "link", "x");
     static char record[4096];
-    VerbaLinea line = {record, sizeof(record), 0ULL};
+    VerbaLinea line = {record, EMBED_SIZEOF(record), 0ULL};
     mmgr_line_put(&line, "into\t");
     mmgr_line_put(&line, s_into);
     mmgr_line_put(&line, "\nlink\t");
@@ -597,7 +602,7 @@ void test_an_uninstall_undoes_each_line_of_its_record_and_removes_the_folder(voi
 void test_an_uninstall_finds_its_record_in_the_default_folder(void)
 {
     static char record[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {record, sizeof(record), 0ULL};
+    VerbaLinea line = {record, EMBED_SIZEOF(record), 0ULL};
     mmgr_line_put(&line, "into\t");
     mmgr_line_put(&line, s_default);
     (void)mmgr_line_finish(&line);
@@ -617,11 +622,11 @@ void test_the_shared_parts_say_join_record_and_compare_for_each_system(void)
                                        .count = 1u});
     TEST_ASSERT_TRUE(said_any("/x"));
     char joined[PATH_MAX_LEN];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
     TEST_ASSERT_EQUAL_UINT64(5ULL, install_install_joined(&(InstallCtx){.line = &line, .folder = "/a", .name = "bc"}));
     TEST_ASSERT_EQUAL_STRING("/a/bc", joined);
     char record[64];
-    VerbaLinea recorded = {record, sizeof(record), 0ULL};
+    VerbaLinea recorded = {record, EMBED_SIZEOF(record), 0ULL};
     install_install_recorded(&(InstallCtx){.record = &recorded, .text = "link", .other = "/l"});
     (void)mmgr_line_finish(&recorded);
     TEST_ASSERT_EQUAL_STRING("link\t/l\n", record);
@@ -643,7 +648,7 @@ void test_an_uninstall_with_no_record_or_no_folder_in_it_says_so(void)
 static void into_recorded(void)
 {
     static char record[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {record, sizeof(record), 0ULL};
+    VerbaLinea line = {record, EMBED_SIZEOF(record), 0ULL};
     mmgr_line_put(&line, "into\t");
     mmgr_line_put(&line, s_into);
     mmgr_line_ch(&line, '\n');
@@ -776,8 +781,8 @@ void test_a_name_another_folder_answers_to_collides(void)
     cli_unity_file(taken, "imp", "not a program");
 #endif
     char folders[2][PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = folders[0], .src = empty, .bytes = sizeof(folders[0])});
-    memor.cpy(&(MemoriaCfg){.dst = folders[1], .src = taken, .bytes = sizeof(folders[1])});
+    memor.cpy(&(MemoriaCfg){.dst = folders[0], .src = empty, .bytes = EMBED_SIZEOF(folders[0])});
+    memor.cpy(&(MemoriaCfg){.dst = folders[1], .src = taken, .bytes = EMBED_SIZEOF(folders[1])});
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(install_install.collision, InstallCfg, .name = "imp",
                                           .folders = (const char (*)[PATH_MAX_LEN])folders, .folder_count = 2u,
                                           .own = "build/install_test/own", .into = "build/install_test/into"));
@@ -796,7 +801,7 @@ void test_the_own_and_install_folders_do_not_collide(void)
     cli_unity_file(taken, "tab", "not a program");
 #endif
     char folders[1][PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = folders[0], .src = taken, .bytes = sizeof(folders[0])});
+    memor.cpy(&(MemoriaCfg){.dst = folders[0], .src = taken, .bytes = EMBED_SIZEOF(folders[0])});
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(install_install.collision, InstallCfg, .name = "tab",
                                           .folders = (const char (*)[PATH_MAX_LEN])folders, .folder_count = 1u,
                                           .own = taken, .into = "build/install_test/into"));

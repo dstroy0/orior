@@ -27,7 +27,8 @@ int comms_granted(const CommsCtx *args)
     {
         char outer[NAME_MAX_LEN];
         outer[0] = '\0';
-        if ((args->part->grants != NULL) && ((args->from + grant) < args->part->listens + args->part->send_grants))
+        if ((args->part->grants != EMBED_NULL) &&
+            ((args->from + grant) < args->part->listens + args->part->send_grants))
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = args->part->grants,
@@ -41,7 +42,7 @@ int comms_granted(const CommsCtx *args)
 }
 
 // the first of `required`, `count` of them, that no grant of `part` from `from`, `granted_count` of them, contains
-// within it. NULL where a grant holds each
+// within it. EMBED_NULL where a grant holds each
 const char *comms_beyond(const CommsCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -52,7 +53,7 @@ const char *comms_beyond(const CommsCtx *args)
             return args->required[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // whether `channel` fits a channel's room. A channel comes off the wire from any part that joined, and every record of
@@ -110,10 +111,10 @@ int comms_within(const CommsInnerCfg *args)
     {
         return EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = args->outer, .channel = args->inner);
     }
-    VerbaLinea inner_line = {inner_under, sizeof(inner_under), 0ULL};
+    VerbaLinea inner_line = {inner_under, EMBED_SIZEOF(inner_under), 0ULL};
     mmgr_line_put_n(&inner_line, args->inner, inner_length - 2u);
     mmgr_line_finish(&inner_line);
-    VerbaLinea outer_line = {outer_under, sizeof(outer_under), 0ULL};
+    VerbaLinea outer_line = {outer_under, EMBED_SIZEOF(outer_under), 0ULL};
     mmgr_line_put_n(&outer_line, args->outer, outer_length - 2u);
     mmgr_line_finish(&outer_line);
     return (cellul.eq(&(CatenaFinitaCfg){.src = inner_under, .other = outer_under, .cap = POOL_BYTES})) ||
@@ -133,7 +134,8 @@ void comms_grants_put(const CommsViewCtx *args)
     {
         char grant[NAME_MAX_LEN];
         grant[0] = '\0';
-        if ((args->part->grants != NULL) && ((args->grants_from + at) < args->part->listens + args->part->send_grants))
+        if ((args->part->grants != EMBED_NULL) &&
+            ((args->grants_from + at) < args->part->listens + args->part->send_grants))
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = args->part->grants,

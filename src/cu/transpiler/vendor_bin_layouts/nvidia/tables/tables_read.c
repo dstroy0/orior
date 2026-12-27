@@ -40,10 +40,10 @@ static int spans_printed(const TablesSet *set)
     {
         const TablesClass *const class_ = &set->class_[at];
         const TablesField *const bank =
-            (class_->bank[0] != '\0') ? tables_field_by_operand(class_, class_->bank) : NULL;
+            (class_->bank[0] != '\0') ? tables_field_by_operand(class_, class_->bank) : EMBED_NULL;
         const TablesField *const offset =
-            (class_->offset[0] != '\0') ? tables_field_by_operand(class_, class_->offset) : NULL;
-        if ((bank == NULL) || (offset == NULL))
+            (class_->offset[0] != '\0') ? tables_field_by_operand(class_, class_->offset) : EMBED_NULL;
+        if ((bank == EMBED_NULL) || (offset == EMBED_NULL))
         {
             continue;
         }
@@ -116,14 +116,14 @@ static void judgment_put(unsigned long long low, unsigned long long high, const 
     mmgr_line_ch(output_line, ' ');
     mmgr_line_hex(output_line, high, 16u);
     mmgr_line_ch(output_line, ' ');
-    mmgr_line_put(output_line, (judgment->class_ != NULL) ? judgment->class_->name : "-");
+    mmgr_line_put(output_line, (judgment->class_ != EMBED_NULL) ? judgment->class_->name : "-");
     mmgr_line_put(output_line, ((judgment->broken & rules) == 0u) ? " legal " : " illegal ");
     if (judgment->broken == 0u)
     {
         mmgr_line_put(output_line, "none");
     }
     int first = 1;
-    for (unsigned int rule = 0u; rule < (sizeof(s_rule_names) / sizeof(s_rule_names[0])); rule += 1u)
+    for (unsigned int rule = 0u; rule < (EMBED_SIZEOF(s_rule_names) / EMBED_SIZEOF(s_rule_names[0])); rule += 1u)
     {
         if ((judgment->broken & (1u << rule)) != 0u)
         {
@@ -137,11 +137,11 @@ static void judgment_put(unsigned long long low, unsigned long long high, const 
     }
     mmgr_line_put(output_line, " unjudged ");
     mmgr_line_decimal(output_line, judgment->unjudged, 1u);
-    if (judgment->failed != NULL)
+    if (judgment->failed != EMBED_NULL)
     {
         char failed[161];
         const embed_word length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = judgment->failed, .cap = sizeof(failed) - 1u);
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = judgment->failed, .cap = EMBED_SIZEOF(failed) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = failed, .src = judgment->failed, .bytes = length);
         failed[length] = '\0';
         mmgr_line_ch(output_line, ' ');
@@ -161,7 +161,7 @@ static int judged_printed(const TablesSet *set, const unsigned char *pairs, unsi
     const unsigned long long room = line_longest(pairs, size) + 1ULL;
     char *const line =
         (char *)platform_cell_cleared(room, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (line == NULL)
+    if (line == EMBED_NULL)
     {
         return 1;
     }
@@ -169,7 +169,7 @@ static int judged_printed(const TablesSet *set, const unsigned char *pairs, unsi
     // the room of a line is below the size of the text, which an embed_word counts
     while (line_read(pairs, size, &at, line, (embed_word)room))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long low =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line, .end = &end, .base = 16);
         if (end == line)
@@ -177,7 +177,7 @@ static int judged_printed(const TablesSet *set, const unsigned char *pairs, unsi
             continue;
         }
         const unsigned long long high =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = end, .end = NULL, .base = 16);
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = end, .end = EMBED_NULL, .base = 16);
         if (every)
         {
             // each class whose opcode reads the encoding, in the order of the text
@@ -207,7 +207,7 @@ static int encodings_printed(const TablesSet *set, const unsigned char *pairs, u
     const unsigned long long room = line_longest(pairs, size) + 1ULL;
     char *const line =
         (char *)platform_cell_cleared(room, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (line == NULL)
+    if (line == EMBED_NULL)
     {
         return 1;
     }
@@ -215,7 +215,7 @@ static int encodings_printed(const TablesSet *set, const unsigned char *pairs, u
     // the room of a line is below the size of the text, which an embed_word counts
     while (line_read(pairs, size, &at, line, (embed_word)room))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long low =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line, .end = &end, .base = 16);
         if (end == line)
@@ -223,9 +223,9 @@ static int encodings_printed(const TablesSet *set, const unsigned char *pairs, u
             continue;
         }
         const unsigned long long high =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = end, .end = NULL, .base = 16);
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = end, .end = EMBED_NULL, .base = 16);
         char text[512];
-        const TablesPrinted printed = tables_encoding_printed(set, low, high, text, sizeof(text));
+        const TablesPrinted printed = tables_encoding_printed(set, low, high, text, EMBED_SIZEOF(text));
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_hex(output_line, low, 16u);
         mmgr_line_ch(output_line, ' ');
@@ -299,9 +299,10 @@ int program_main(int count, char **words)
     }
     // the instruction set read once, through the run where the run holds it, as measuring_stick_query.c reads
     // it. A file that the process holds in one cell has a size that an embed_word counts
-    const unsigned char *text = NULL;
+    const unsigned char *text = EMBED_NULL;
     unsigned long long size = 0ULL;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet set = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                     EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
     if (!qry_member_file_blob(words[1], &text, &size) || !tables_set_read(&set, text, (embed_word)size) ||
         (set.count == 0u))
     {
@@ -331,12 +332,13 @@ int program_main(int count, char **words)
     }
     if (word_is(words[2], "judge") || word_is(words[2], "classes"))
     {
-        const unsigned char *pairs = NULL;
+        const unsigned char *pairs = EMBED_NULL;
         unsigned long long pairs_size = 0ULL;
         // without a mask, every rule makes an encoding illegal
-        const unsigned int rules = (count > 4) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                          .src = words[4], .end = NULL, .base = 16)
-                                               : TABLES_RULES_EVERY;
+        const unsigned int rules = (count > 4)
+                                       ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4],
+                                                                  .end = EMBED_NULL, .base = 16)
+                                       : TABLES_RULES_EVERY;
         const int code = qry_member_file_blob(words[3], &pairs, &pairs_size)
                              ? judged_printed(&set, pairs, pairs_size, rules, word_is(words[2], "classes"))
                              : 1;
@@ -345,7 +347,7 @@ int program_main(int count, char **words)
     }
     if (word_is(words[2], "print"))
     {
-        const unsigned char *pairs = NULL;
+        const unsigned char *pairs = EMBED_NULL;
         unsigned long long pairs_size = 0ULL;
         const int code =
             qry_member_file_blob(words[3], &pairs, &pairs_size) ? encodings_printed(&set, pairs, pairs_size) : 1;
@@ -356,7 +358,7 @@ int program_main(int count, char **words)
     {
         // a count of variants is small, which an unsigned int holds
         const int code = known_printed(&set, (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                      .src = words[3], .end = NULL, .base = 10));
+                                                                      .src = words[3], .end = EMBED_NULL, .base = 10));
         tables_set_freed(&set);
         return code;
     }
@@ -365,19 +367,20 @@ int program_main(int count, char **words)
     if (((given + 1) < count) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[given],
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "--bank", .ci = EMBED_FALSE)))
     {
-        bank_size = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[given + 1], .end = NULL, .base = 0);
+        bank_size =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[given + 1], .end = EMBED_NULL, .base = 0);
         given += 2;
     }
     for (; (given + 1) < count; given += 2)
     {
         const unsigned long long low =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[given], .end = NULL, .base = 16);
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[given], .end = EMBED_NULL, .base = 16);
         const unsigned long long high =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[given + 1], .end = NULL, .base = 16);
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[given + 1], .end = EMBED_NULL, .base = 16);
         char line[256];
-        const int classed = tables_class_described(&set, low, high, line, sizeof(line));
-        const TablesClass *const class_ = classed ? tables_class_of(&set, low, high) : NULL;
-        const int constant = (class_ != NULL) && (class_->bank[0] != '\0');
+        const int classed = tables_class_described(&set, low, high, line, EMBED_SIZEOF(line));
+        const TablesClass *const class_ = classed ? tables_class_of(&set, low, high) : EMBED_NULL;
+        const int constant = (class_ != EMBED_NULL) && (class_->bank[0] != '\0');
         const char *verdict = "";
         if (constant)
         {

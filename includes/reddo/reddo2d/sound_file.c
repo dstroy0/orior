@@ -19,22 +19,24 @@ static unsigned int sound_answer(unsigned int answer)
 }
 
 // The samples of the `length` bytes at `text`, read into the sound of the call in a cell at the count of its frames.
-// `pcm` has the samples of a decoder, or is NULL for a WAV file
+// `pcm` has the samples of a decoder, or is EMBED_NULL for a WAV file
 static unsigned int sound_text_read(const Reddo2dSoundFileCfg *args, const unsigned char *text, unsigned int length,
                                     const AudioPcm *pcm)
 {
     unsigned int frames = 0u;
     AudioCfg read = {.text = text, .length = length, .pcm = pcm, .rate = args->rate, .frames_out = &frames};
-    unsigned int answer = sound_answer((pcm != NULL) ? audio.pcm_counted(&read) : audio.wave_counted(&read));
+    unsigned int answer = sound_answer((pcm != EMBED_NULL) ? audio.pcm_counted(&read) : audio.wave_counted(&read));
     // each frame holds AUDIO_CHANNELS samples of 16 bits, and a sound with no frame takes a cell of one
-    const embed_word bytes = ((embed_word)frames + ((frames == 0u) ? 1u : 0u)) * AUDIO_CHANNELS * sizeof(embed_i16);
-    void *const cell = (answer == REDDO2D_READ) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner) : NULL;
-    answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    const embed_word bytes =
+        ((embed_word)frames + ((frames == 0u) ? 1u : 0u)) * AUDIO_CHANNELS * EMBED_SIZEOF(embed_i16);
+    void *const cell =
+        (answer == REDDO2D_READ) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner) : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (cell == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         read.frames = (embed_i16 *)cell;
         read.frames_count = frames;
-        answer = sound_answer((pcm != NULL) ? audio.pcm_read(&read) : audio.wave_read(&read));
+        answer = sound_answer((pcm != EMBED_NULL) ? audio.pcm_read(&read) : audio.wave_read(&read));
         *args->sound_out = (AudioSound){.frames = read.frames, .count = frames};
         *args->cell_out = cell;
     }
@@ -56,7 +58,7 @@ static unsigned int sound_coded_counted(const Reddo2dSoundFileCfg *args, const u
         return (answer == MP3_READ) ? REDDO2D_READ : (answer == MP3_LARGE) ? REDDO2D_TOO_LARGE : REDDO2D_SOUND_FORMAT;
     }
     void *const work = g_platform_guard->temporary_buf_alloc(OGG_COUNT_BYTES, args->owner);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -86,11 +88,12 @@ static unsigned int sound_coded_read(const Reddo2dSoundFileCfg *args, const unsi
         return answer;
     }
     // a sound with no frame takes a cell of one
-    const embed_word bytes = ((embed_word)pcm.count + ((pcm.count == 0u) ? 1u : 0u)) * pcm.channels * sizeof(embed_i16);
+    const embed_word bytes =
+        ((embed_word)pcm.count + ((pcm.count == 0u) ? 1u : 0u)) * pcm.channels * EMBED_SIZEOF(embed_i16);
     embed_i16 *const samples = (embed_i16 *)g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-    void *const work = (samples != NULL) ? g_platform_guard->temporary_buf_alloc(cell, args->owner) : NULL;
-    answer = (work == NULL) ? REDDO2D_NO_CELL : answer;
-    if (work != NULL)
+    void *const work = (samples != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(cell, args->owner) : EMBED_NULL;
+    answer = (work == EMBED_NULL) ? REDDO2D_NO_CELL : answer;
+    if (work != EMBED_NULL)
     {
         const int whole = is_ogg ? (EMBED_CALL(ogg.read, OggCfg, .text = text, .length = length, .samples = samples,
                                                .count = pcm.count, .cell = work, .cell_bytes = cell) == OGG_READ)
@@ -100,7 +103,7 @@ static unsigned int sound_coded_read(const Reddo2dSoundFileCfg *args, const unsi
         pcm.samples = samples;
         answer = whole ? sound_text_read(args, text, length, &pcm) : REDDO2D_SOUND_FORMAT;
     }
-    if (samples != NULL)
+    if (samples != EMBED_NULL)
     {
         g_platform_guard->buf_release(samples, args->owner);
     }
@@ -114,7 +117,7 @@ static unsigned int sound_read(const Reddo2dSoundFileCfg *args, const unsigned c
     const int named = length >= 4u;
     if (named && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = "RIFF", .bytes = 4u) == 0))
     {
-        return sound_text_read(args, text, length, NULL);
+        return sound_text_read(args, text, length, EMBED_NULL);
     }
     const int is_ogg = named && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = "OggS", .bytes = 4u) == 0);
     return sound_coded_read(args, text, length, is_ogg);
@@ -123,7 +126,7 @@ static unsigned int sound_read(const Reddo2dSoundFileCfg *args, const unsigned c
 unsigned int reddo2d_sound_file_read(const Reddo2dSoundFileCfg *args)
 {
     *args->sound_out = (AudioSound){0};
-    *args->cell_out = NULL;
+    *args->cell_out = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!platform_file_size(args->path, &size))
     {
@@ -136,7 +139,7 @@ unsigned int reddo2d_sound_file_read(const Reddo2dSoundFileCfg *args)
     // the bytes are at most the bound above, which a size holds. The byte past them keeps an empty file from no cell
     unsigned char *const text =
         (unsigned char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, args->owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

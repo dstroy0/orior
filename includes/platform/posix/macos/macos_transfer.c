@@ -22,16 +22,16 @@ int transfer_memory_opened(VerbaLinea *err_msg)
     char folder[PATH_MAX_LEN];
     char name[96];
     char path[PATH_MAX_LEN];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = EMBED_SIZEOF(secret)))
     {
         mmgr_line_put(err_msg, command_line_message("interface.no-secret"));
         return -1;
     }
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, "orior-transfer-");
     mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
-    for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(secret); at += 1u)
     {
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] >> 4u]);
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] & 15u]);
@@ -67,14 +67,14 @@ const void *transfer_region_taken(int fd, unsigned long long length, unsigned lo
     const int own = transfer_region_made(capacity, err_msg);
     if (own < 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    void *const view = mmap(NULL, (embed_word)capacity, PROT_READ | PROT_WRITE, MAP_SHARED, own, 0);
+    void *const view = mmap(EMBED_NULL, (embed_word)capacity, PROT_READ | PROT_WRITE, MAP_SHARED, own, 0);
     if (view == MAP_FAILED)
     {
         transfer_failed(err_msg, command_line_message("transfer.not-mapped"));
         close(own);
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned long long at = 0ULL; at < length;)
     {
@@ -89,7 +89,7 @@ const void *transfer_region_taken(int fd, unsigned long long length, unsigned lo
                                                    .number_count = 2u});
             munmap(view, (embed_word)capacity);
             close(own);
-            return NULL;
+            return EMBED_NULL;
         }
         // a count read is positive here
         at += (unsigned long long)got;

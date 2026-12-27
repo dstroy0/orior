@@ -14,7 +14,7 @@ int install_default_folder(const InstallCfg *args)
 {
     VerbaLinea folder = {args->folder_out, PATH_MAX_LEN, 0ULL};
     const char *const base = args->local_app_data;
-    if ((base == NULL) || (base[0] == '\0'))
+    if ((base == EMBED_NULL) || (base[0] == '\0'))
     {
         args->folder_out[0] = '\0';
         return 0;
@@ -29,7 +29,7 @@ int install_default_found(const InstallCfg *args)
     char base[PATH_MAX_LEN];
     base[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "LOCALAPPDATA",
-                     .value_out = base, .capacity = sizeof(base));
+                     .value_out = base, .capacity = EMBED_SIZEOF(base));
     return EMBED_CALL(install_default_folder, InstallCfg, .local_app_data = base, .folder_out = args->folder_out);
 }
 
@@ -46,9 +46,9 @@ int install_place(InstallCtx *args)
     char shims[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     char text[PATH_MAX_LEN];
-    VerbaLinea shims_line = {shims, sizeof(shims), 0ULL};
-    VerbaLinea path_line = {path, sizeof(path), 0ULL};
-    VerbaLinea text_line = {text, sizeof(text), 0ULL};
+    VerbaLinea shims_line = {shims, EMBED_SIZEOF(shims), 0ULL};
+    VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
+    VerbaLinea text_line = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(install_shared.joined, InstallCtx, .line = &shims_line, .folder = args->into, .name = INSTALL_SHIMS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = shims))
     {
@@ -111,21 +111,21 @@ int install_removed_later(const InstallCtx *args)
     char home[PATH_MAX_LEN];
     home[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "USERPROFILE",
-                     .value_out = home, .capacity = sizeof(home));
+                     .value_out = home, .capacity = EMBED_SIZEOF(home));
     char temporary[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "TEMP",
-                    .value_out = temporary, .capacity = sizeof(temporary)))
+                    .value_out = temporary, .capacity = EMBED_SIZEOF(temporary)))
     {
-        VerbaLinea temporary_line = {temporary, sizeof(temporary), 0ULL};
+        VerbaLinea temporary_line = {temporary, EMBED_SIZEOF(temporary), 0ULL};
         mmgr_line_put(&temporary_line, (home[0] != '\0') ? home : ".");
         (void)mmgr_line_finish(&temporary_line);
     }
     char script[PATH_MAX_LEN];
-    VerbaLinea script_line = {script, sizeof(script), 0ULL};
+    VerbaLinea script_line = {script, EMBED_SIZEOF(script), 0ULL};
     EMBED_CALL(install_shared.joined, InstallCtx, .line = &script_line, .folder = temporary,
                .name = "orior-uninstall.cmd");
     char text[PATH_MAX_LEN + 128u];
-    VerbaLinea text_line = {text, sizeof(text), 0ULL};
+    VerbaLinea text_line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&text_line, "@echo off\r\nping -n 3 127.0.0.1 >nul\r\nrmdir /s /q \"");
     mmgr_line_put(&text_line, args->into);
     mmgr_line_put(&text_line, "\"\r\ndel \"%~f0\"\r\n");
@@ -141,7 +141,7 @@ int install_removed_later(const InstallCtx *args)
                                                .count = 1u});
         return -1;
     }
-    const char *const words[4] = {"cmd.exe", "/c", script, NULL};
+    const char *const words[4] = {"cmd.exe", "/c", script, EMBED_NULL};
     unsigned int id = 0u;
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))
     {

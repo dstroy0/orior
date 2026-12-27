@@ -158,11 +158,11 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
     }
     whole = (whole == 1u) ? svg_outline_contour_ended(outline, 0u, closed) : 0u;
     // each point of a shape that is not a path is a vertex, and the points have the room of the vertices
-    for (unsigned int at = 0u; (args->vertices != NULL) && (at < outline->points_count); at += 1u)
+    for (unsigned int at = 0u; (args->vertices != EMBED_NULL) && (at < outline->points_count); at += 1u)
     {
         args->vertices[at] = at;
     }
-    if (args->vertices_out != NULL)
+    if (args->vertices_out != EMBED_NULL)
     {
         *args->vertices_out = outline->points_count;
     }

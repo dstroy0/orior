@@ -9,12 +9,13 @@
 // reads the folder of cargo and runs the programs of rustup. It names the setting of the folder of its builds.
 //
 // The servers of Rust and of Python find a type error in their boxes, which need the folders of their toolchains. A
-// hover reads as Markdown in each shape. A workspace edit reads in each of its two shapes. An edit goes in by its UTF-16
-// columns and does not change the line ends. A signature names each parameter by its span.
+// hover reads as Markdown in each shape. A workspace edit reads in each of its two shapes. An edit goes in by its
+// UTF-16 columns and does not change the line ends. A signature names each parameter by its span.
 //
-// A server that requests settings gets its defaults. A file that the check releases stores its diagnostics and wakes its
-// checker. A file names another file in its includes and its imports only. A report of an attribute names it and its
-// class. A completion has the name of the text that it inserts. The check slices a file, one height of a view at a time
+// A server that requests settings gets its defaults. A file that the check releases stores its diagnostics and wakes
+// its checker. A file names another file in its includes and its imports only. A report of an attribute names it and
+// its class. A completion has the name of the text that it inserts. The check slices a file, one height of a view at a
+// time
 #include "embed_atomic.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/develop/servers/servers_internal.h"
@@ -41,7 +42,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -53,7 +54,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;

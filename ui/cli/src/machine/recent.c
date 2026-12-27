@@ -13,7 +13,7 @@
 // the key each list has in orior's folder
 static const char *const s_recent_keys[CLI_RECENT_LISTS] = {"recent.files", "recent.commands"};
 
-// A list. It holds its entries in one movable cell, a 0 after each, NULL where it has none, and the cell's bytes.
+// A list. It holds its entries in one movable cell, a 0 after each, EMBED_NULL where it has none, and the cell's bytes.
 // It also holds the offset where each entry starts, how many, and whether the read from orior's folder ran
 typedef struct
 {
@@ -35,12 +35,13 @@ typedef struct
 } RecentCtx;
 
 // The list `list`'s entries read out of their cell into a temporary cell of `owner`, which the caller in this module
-// gives back. NULL where the list has none or the pool has no cell for it
+// gives back. EMBED_NULL where the list has none or the pool has no cell for it
 EMBED_INLINE char *recent_text_copy(const RecentCtx *args)
 {
     const RecentList *const list = &s_recent[args->list];
-    char *const copy = (list->text != NULL) ? g_platform_guard->temporary_buf_alloc(list->bytes, args->owner) : NULL;
-    if (copy != NULL)
+    char *const copy =
+        (list->text != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(list->bytes, args->owner) : EMBED_NULL;
+    if (copy != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = list->text, .offset = 0ULL, .dst = copy, .bytes = list->bytes});
@@ -66,10 +67,10 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
         at = end + 1ULL;
     }
     // the entries positioned in a temporary cell, then written whole into a movable cell of the list's own
-    char *const cell = (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_machine_owner) : NULL;
+    char *const cell = (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_machine_owner) : EMBED_NULL;
     const CarcerMovableEntry *const retained =
-        (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_machine_owner) : NULL;
-    if ((bytes != 0ULL) && (retained == NULL))
+        (cell != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_machine_owner) : EMBED_NULL;
+    if ((bytes != 0ULL) && (retained == EMBED_NULL))
     {
         g_platform_guard->buf_release(cell, g_machine_owner);
         return;
@@ -92,7 +93,7 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
         }
         at = end + 1ULL;
     }
-    if (retained != NULL)
+    if (retained != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = retained, .offset = 0ULL, .src = cell, .bytes = bytes});
@@ -123,10 +124,11 @@ EMBED_INLINE void recent_read(const RecentCtx *args)
     const unsigned long long size =
         state_entry_size(&(StateEntryCfg){.entries = &entries, .key = s_recent_keys[args->list]});
     char *const value =
-        (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner) : NULL;
-    if ((value != NULL) &&
+        (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner) : EMBED_NULL;
+    if ((value != EMBED_NULL) &&
         (state_entry_value(&(StateEntryCfg){
-             .entries = &entries, .key = s_recent_keys[args->list], .out = value, .capacity = size + 1ULL}) != NULL))
+             .entries = &entries, .key = s_recent_keys[args->list], .out = value, .capacity = size + 1ULL}) !=
+         EMBED_NULL))
     {
         EMBED_CALL(recent_positioned, RecentCtx, .list = args->list, .text = value, .length = size);
     }
@@ -136,13 +138,14 @@ EMBED_INLINE void recent_read(const RecentCtx *args)
 
 void cli_recent_push(const CliRecentCfg *args)
 {
-    if ((args->list >= CLI_RECENT_LISTS) || (args->entry == NULL))
+    if ((args->list >= CLI_RECENT_LISTS) || (args->entry == EMBED_NULL))
     {
         return;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->entry, .cap = PATH_MAX_LEN});
     const int broken =
-        cellul.find(&(CatenaFinitaCfg){.src = args->entry, .cap = length, .other = "\n", .other_cap = 1ULL}) != NULL;
+        cellul.find(&(CatenaFinitaCfg){.src = args->entry, .cap = length, .other = "\n", .other_cap = 1ULL}) !=
+        EMBED_NULL;
     if ((length == 0ULL) || broken)
     {
         return;
@@ -152,14 +155,14 @@ void cli_recent_push(const CliRecentCfg *args)
     // the entries read out, then the entry first and every other entry of the list in its order, a line each, for
     // this push alone
     char *const text = EMBED_CALL(recent_text_copy, RecentCtx, .list = args->list, .owner = g_machine_owner);
-    const unsigned int count = (text != NULL) ? list->count : 0u;
+    const unsigned int count = (text != EMBED_NULL) ? list->count : 0u;
     unsigned long long bytes = length + 1ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         bytes += cellul.len(&(CatenaFinitaCfg){.src = text + list->start[at], .cap = PATH_MAX_LEN}) + 1ULL;
     }
     char *const joined = g_platform_guard->temporary_buf_alloc(bytes + ERR_MSG_MAX_LEN, g_machine_owner);
-    if (joined == NULL)
+    if (joined == EMBED_NULL)
     {
         g_platform_guard->buf_release(text, g_machine_owner);
         return;
@@ -196,7 +199,7 @@ unsigned long long cli_recent_bytes(const CliRecentCfg *args)
     }
     EMBED_CALL(recent_read, RecentCtx, .list = args->list);
     const RecentList *const list = &s_recent[args->list];
-    return (list->text != NULL) ? list->bytes : 0ULL;
+    return (list->text != EMBED_NULL) ? list->bytes : 0ULL;
 }
 
 unsigned int cli_recent_read(const CliRecentCfg *args)

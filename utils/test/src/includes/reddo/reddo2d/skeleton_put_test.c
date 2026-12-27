@@ -76,7 +76,7 @@ static int text_read(CheckText *held, unsigned int more)
     counts.attachments += records;
     counts.shapes += more;
     counts.numbers += more;
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(held->cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(held->cell))
     {
         return 0;
     }
@@ -153,7 +153,7 @@ static unsigned int line_after(const CheckText *held, unsigned int line)
     {
         const char *const end =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = held->text + at, .val = '\n', .bytes = held->length - at);
-        at = (end != NULL) ? ((unsigned int)(end - held->text) + 1u) : held->length;
+        at = (end != EMBED_NULL) ? ((unsigned int)(end - held->text) + 1u) : held->length;
     }
     return at;
 }
@@ -164,7 +164,7 @@ static void text_replaced(unsigned int line, unsigned int count, const char *tex
 {
     const unsigned int from = line_after(&s_live, line - 1u);
     const unsigned int to = line_after(&s_live, line - 1u + count);
-    VerbaLinea out = mmgr_line_over(s_fresh.text, sizeof(s_fresh.text));
+    VerbaLinea out = mmgr_line_over(s_fresh.text, EMBED_SIZEOF(s_fresh.text));
     (void)mmgr_line_put_n(&out, s_live.text, from);
     (void)mmgr_line_put_n(&out, text, length);
     (void)mmgr_line_put_n(&out, s_live.text + to, s_live.length - to);
@@ -181,7 +181,7 @@ static unsigned int run_put(unsigned int line, unsigned int count, const char *t
 
 static void text_begun(void)
 {
-    VerbaLinea out = mmgr_line_over(s_live.text, sizeof(s_live.text));
+    VerbaLinea out = mmgr_line_over(s_live.text, EMBED_SIZEOF(s_live.text));
     mmgr_line_put(&out, "skeleton p\nfps 10\n");
     for (unsigned int at = 0u; at < CHECK_RECORDS; at += 1u)
     {
@@ -216,7 +216,7 @@ static void rounds_checked(void)
         char run[1024];
         const unsigned int first = random_below(CHECK_RECORDS);
         const unsigned int count = 1u + random_below(((CHECK_RECORDS - first) < 3u) ? (CHECK_RECORDS - first) : 3u);
-        VerbaLinea out = mmgr_line_over(run, sizeof(run));
+        VerbaLinea out = mmgr_line_over(run, EMBED_SIZEOF(run));
         for (unsigned int at = first; at < (first + count); at += 1u)
         {
             record_put(&out, at);
@@ -307,7 +307,7 @@ static void records_checked(void)
         const unsigned int most = mixes ? CHECK_MIXED : 2u;
         const unsigned int gone = random_below((rest < most) ? (rest + 1u) : (most + 1u));
         const unsigned int come = mixes ? gone : random_below(3u);
-        VerbaLinea out = mmgr_line_over(run, sizeof(run));
+        VerbaLinea out = mmgr_line_over(run, EMBED_SIZEOF(run));
         if (mixes)
         {
             lines_mixed(&out, first, gone);
@@ -414,10 +414,10 @@ static void skin_checked(void)
         const Reddo2dSkeleton *const skeleton = &s_live.skeleton;
         const unsigned int count = skeleton->count.attachments;
         // a run at the place past the last attachment goes before the end of the skin
-        const Reddo2dAttachment *const one = (count != 0u) ? &skeleton->attachments[random_below(count)] : NULL;
-        const unsigned int way = (one == NULL) ? 3u : random_below(5u);
-        VerbaLinea out = mmgr_line_over(run, sizeof(run));
-        unsigned int line = (one != NULL) ? one->line : skeleton->skins[0].end_line;
+        const Reddo2dAttachment *const one = (count != 0u) ? &skeleton->attachments[random_below(count)] : EMBED_NULL;
+        const unsigned int way = (one == EMBED_NULL) ? 3u : random_below(5u);
+        VerbaLinea out = mmgr_line_over(run, EMBED_SIZEOF(run));
+        unsigned int line = (one != EMBED_NULL) ? one->line : skeleton->skins[0].end_line;
         unsigned int gone = 0u;
         if (way < 2u)
         {

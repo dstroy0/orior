@@ -28,10 +28,10 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
                                .row = from);
         row->type = EMBED_CALL(r2d_skeleton_key_type.row, R2dSkeletonKeyTypeCfg, .skeleton_read = args->skeleton_read,
                                .kind = from->kind, .timeline = from->timeline, .target = from->target);
-        VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
+        VerbaLinea name = mmgr_line_over(row->name, EMBED_SIZEOF(row->name));
         EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                    .animation = args->animation, .row = from, .out = &name);
-        VerbaLinea record = mmgr_line_over(row->record, sizeof(row->record));
+        VerbaLinea record = mmgr_line_over(row->record, EMBED_SIZEOF(row->record));
         EMBED_CALL(reddo2d_dopesheet_row.whole, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                    .row = from, .out = &record);
         // a text with no room ends empty
@@ -74,7 +74,7 @@ void r2d_skeleton_sheet_row_keyed(const R2dSkeletonSheetRowCfg *args)
     {
         const Reddo2dDopesheetKey *const from = &args->keys_read[at];
         const int selected = EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
-                                        .count = args->lines, .bytes = sizeof(unsigned int), .name = from->line);
+                                        .count = args->lines, .bytes = EMBED_SIZEOF(unsigned int), .name = from->line);
         const Reddo2dKey *const key = &args->skeleton_read->keys[from->key];
         args->keys_out[at] = (R2dSkeletonSheetKey){
             .frame = from->frame,

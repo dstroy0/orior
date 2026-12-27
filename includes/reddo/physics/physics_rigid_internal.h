@@ -152,8 +152,8 @@ void rigid_contacts_bounced(PhysicsRigid *rigid);
 void rigid_contacts_kept(PhysicsRigid *rigid);
 
 // The parts of the effectors (physics_effector.c). First is the piece of the side `side` of a contact, 0 for its first
-// body. Then comes the effector of a surface where it has the kind `kind`, else NULL. Last is the part of a variation
-// for the body with the serial `serial` in this step
+// body. Then comes the effector of a surface where it has the kind `kind`, else EMBED_NULL. Last is the part of a
+// variation for the body with the serial `serial` in this step
 const PhysicsPiece *rigid_contact_piece(const PhysicsRigid *rigid, const PhysicsRigidContact *contact,
                                         unsigned int side);
 const PhysicsEffector *rigid_effector(const PhysicsRigid *rigid, const PhysicsSurface *surface, unsigned int kind);

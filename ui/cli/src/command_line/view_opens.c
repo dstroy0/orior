@@ -52,32 +52,32 @@ static int opens_failed(VerbaLinea *err_msg, const char *id)
     return 0;
 }
 
-// the file `path` of the tree left for the view to open, at `place` where that is not NULL. 1, or 0 where it is too
-// long
+// the file `path` of the tree left for the view to open, at `place` where that is not EMBED_NULL. 1, or 0 where it is
+// too long
 static int opens_file(const char *path, const Position *place)
 {
-    VerbaLinea line = {s_opens.open.path, sizeof(s_opens.open.path), 0ULL};
+    VerbaLinea line = {s_opens.open.path, EMBED_SIZEOF(s_opens.open.path), 0ULL};
     mmgr_line_put(&line, path);
     s_opens.waits = mmgr_line_finish(&line) != 0ULL;
-    s_opens.open.placed = place != NULL;
-    s_opens.open.place = (place != NULL) ? *place : (Position){0};
+    s_opens.open.placed = place != EMBED_NULL;
+    s_opens.open.place = (place != EMBED_NULL) ? *place : (Position){0};
     return s_opens.waits;
 }
 
 int cli_view_opens_own(const char *path)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char mounted[NAME_MAX_LEN + 1u];
     mounted[0] = '@';
     if (EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg,
                    .name_out = mounted + 1))
     {
-        return opens_file(mounted, NULL);
+        return opens_file(mounted, EMBED_NULL);
     }
     why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "window-runs.window-cannot-open-file",
                                            .out = &line,
                                            .names = (const char *const[]){"name"},
@@ -95,7 +95,7 @@ static int opens_before(const OpensProblem *one, const OpensProblem *other)
 }
 
 // The problem beside the place `from`, forward or back, with its row into `row`. `from` is the cursor in the file
-// `path` where that is not NULL, and a place that the walk gave before where it is NULL.
+// `path` where that is not EMBED_NULL, and a place that the walk gave before where it is EMBED_NULL.
 //
 // Past the last problem the first comes, and before the first the last. The place found has `found` as 0 where no file
 // has a problem
@@ -110,7 +110,7 @@ static OpensProblem opens_beside(const OpensProblem *from, const char *path, int
         if (row->is_file)
         {
             file += 1u;
-            const int here = (path != NULL) && (start.file == OPENS_FILE_LAST) &&
+            const int here = (path != EMBED_NULL) && (start.file == OPENS_FILE_LAST) &&
                              cellul.eq(&(CatenaFinitaCfg){.src = row->path, .other = path, .cap = PATH_MAX_LEN});
             start.file = here ? file : start.file;
             continue;
@@ -131,7 +131,7 @@ static OpensProblem opens_beside(const OpensProblem *from, const char *path, int
     return chosen;
 }
 
-// the step goes to the problem beside its place, with the cursor in the file `path` where that is not NULL
+// the step goes to the problem beside its place, with the cursor in the file `path` where that is not EMBED_NULL
 static void opens_step(const char *path)
 {
     ProblemRow row;
@@ -162,7 +162,7 @@ static int opens_problem(const CliViewCommandsCfg *args)
     s_opens.forward = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "next-problem", .cap = LABEL_MAX_LEN});
     s_opens.tries = servers_problems_counts().items;
     s_opens.from = (OpensProblem){shown ? OPENS_FILE_LAST : 0u, cursor.line, cursor.col, 0u, 1};
-    opens_step(shown ? path : NULL);
+    opens_step(shown ? path : EMBED_NULL);
     return 1;
 }
 
@@ -172,12 +172,13 @@ static int opens_user_settings(const CliViewCommandsCfg *args)
     (void)args;
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = path))
     {
         return opens_failed(&err_msg, "window-notice.cannot-open-settings");
     }
-    VerbaLinea line = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)})};
+    VerbaLinea line = {path, EMBED_SIZEOF(path),
+                       cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)})};
     mmgr_line_put(&line, "/settings.json");
     if ((mmgr_line_finish(&line) == 0ULL) ||
         !EMBED_CALL(path_err_msg_type_internal.settings_ensure, PathErrMsgTypeCtx, .path_out = path,
@@ -194,9 +195,9 @@ static int opens_tree_settings(const CliViewCommandsCfg *args)
 {
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea line = {path, sizeof(path), 0ULL};
-    if (args->root != NULL)
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
+    if (args->root != EMBED_NULL)
     {
         mmgr_line_put(&line, args->root);
         mmgr_line_put(&line, "/" SETTINGS_TREE);
@@ -206,7 +207,7 @@ static int opens_tree_settings(const CliViewCommandsCfg *args)
     {
         return opens_failed(&err_msg, "window-notice.cannot-open-settings");
     }
-    return opens_file(path, NULL);
+    return opens_file(path, EMBED_NULL);
 }
 
 // Maven's settings of the reader, made where they are not there yet
@@ -215,7 +216,7 @@ static int opens_maven(const CliViewCommandsCfg *args)
     (void)args;
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path))
     {
         return opens_failed(&err_msg, "window-commands.impero-cannot-find-home");
@@ -233,7 +234,7 @@ static int opens_notes(const CliViewCommandsCfg *args)
 {
     (void)args;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     char home[PATH_MAX_LEN];
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
@@ -264,7 +265,7 @@ int cli_view_opens_command(const CliViewCommandsCfg *args)
         {"previous-problem", opens_problem},
         {"show-release-notes", opens_notes},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_commands[at].name, .cap = LABEL_MAX_LEN}))
         {
@@ -281,7 +282,7 @@ const CliViewOpen *cli_view_opens_taken(void)
 {
     const int waits = s_opens.waits;
     s_opens.waits = 0;
-    return waits ? &s_opens.open : NULL;
+    return waits ? &s_opens.open : EMBED_NULL;
 }
 
 int cli_view_opens_place(const char *path, const Position *place)
@@ -295,7 +296,7 @@ int cli_view_opens_file(const char *path)
 {
     // a file that does not open sends no step to a problem after it
     s_opens.tries = 0u;
-    return opens_file(path, NULL);
+    return opens_file(path, EMBED_NULL);
 }
 
 void cli_view_opens_failed(void)
@@ -303,6 +304,6 @@ void cli_view_opens_failed(void)
     if (s_opens.tries != 0u)
     {
         s_opens.tries -= 1u;
-        opens_step(NULL);
+        opens_step(EMBED_NULL);
     }
 }

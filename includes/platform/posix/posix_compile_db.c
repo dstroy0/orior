@@ -7,6 +7,6 @@
 
 const VsEnvironment *compile_db_vs_environment(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 #endif

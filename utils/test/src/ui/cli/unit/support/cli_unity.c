@@ -15,12 +15,12 @@ static void owners_written(void)
 {
     char requested[8];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_CELLS_OWNERS",
-                    .value_out = requested, .capacity = sizeof(requested)))
+                    .value_out = requested, .capacity = EMBED_SIZEOF(requested)))
     {
         return;
     }
     static char s_owners[256ULL * 1024ULL];
-    VerbaLinea owners = {s_owners, sizeof(s_owners), 0ULL};
+    VerbaLinea owners = {s_owners, EMBED_SIZEOF(s_owners), 0ULL};
     mmgr_line_put(&owners, "cells pool ");
     pool_usage_write(&owners);
     mmgr_line_ch(&owners, '\n');
@@ -76,7 +76,7 @@ static void paper_folder_heard(void *context, const char *name, int folder)
 {
     PaperFolders *const folders = (PaperFolders *)context;
     const unsigned long long length = CLI_UNITY_LENGTH(name);
-    if (folder && (folders->count < PAPER_FOLDERS) && (length < sizeof(folders->name[0])))
+    if (folder && (folders->count < PAPER_FOLDERS) && (length < EMBED_SIZEOF(folders->name[0])))
     {
         memor.cpy(&(MemoriaCfg){.dst = folders->name[folders->count], .src = name, .bytes = length + 1ULL});
         folders->count += 1u;
@@ -89,7 +89,7 @@ static void papers_walked(const char *folder, unsigned int depth, void (*heard)(
 {
     static PaperFolders s_folders[PAPER_DEPTHS];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, "/main.tex");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
@@ -108,7 +108,7 @@ static void papers_walked(const char *folder, unsigned int depth, void (*heard)(
     (void)platform_folder_listed(folder, paper_folder_heard, folders);
     for (unsigned int at = 0u; at < folders->count; at += 1u)
     {
-        VerbaLinea under = {path, sizeof(path), 0ULL};
+        VerbaLinea under = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&under, folder);
         mmgr_line_ch(&under, '/');
         mmgr_line_put(&under, folders->name[at]);
@@ -129,12 +129,12 @@ void cli_unity_git(const char *root, const char *const *words, unsigned int coun
     {
         line[at + 1u] = words[at];
     }
-    line[count + 1u] = NULL;
+    line[count + 1u] = EMBED_NULL;
     RunResult *const run_result = run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int run_result_well =
-        EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = root, .settings = NULL, .count = 0u,
+        EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = root, .settings = EMBED_NULL, .count = 0u,
                    .run_result = run_result, .err_msg = &err_msg) &&
         (run_result->code == 0);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -148,12 +148,11 @@ const Json *cli_unity_parsed(const char *text, unsigned long long size, unsigned
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json,
-                       .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
-                       .owner = g_checks_owner);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json, .text = text,
+                       .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
     return &s_json;
 }
 
@@ -161,38 +160,37 @@ void cli_unity_parsed_released(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 const char *cli_unity_member_text(unsigned int node, const char *name)
 {
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                      .object = node, .name = name),
-                   .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &s_json, .object = node, .name = name),
+                                        .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }
 
 unsigned int cli_unity_finding(unsigned int found, const char *code, const char *part)
 {
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = found, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = found, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = &s_json, .array = found, .index = at);
         const char *const message =
-            cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = &s_json, .object = one, .name = "message"),
+            cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                             .object = one, .name = "message"),
                                   "value");
         const int code_matches =
-            (code == NULL) || cellul.eq(&(CatenaFinitaCfg){
-                                  .src = cli_unity_member_text(one, "code"), .other = code, .cap = POOL_BYTES});
+            (code == EMBED_NULL) ||
+            cellul.eq(&(CatenaFinitaCfg){.src = cli_unity_member_text(one, "code"), .other = code, .cap = POOL_BYTES});
         const int part_matches =
-            (part == NULL) ||
+            (part == EMBED_NULL) ||
             (cellul.find(&(CatenaFinitaCfg){
-                 .src = message, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) != NULL);
+                 .src = message, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) != EMBED_NULL);
         if (code_matches && part_matches)
         {
             return one;
@@ -235,7 +233,7 @@ const Completions *cli_unity_build_completed(const char *root, const char *path,
 void cli_unity_server(const char *name, unsigned int port, char *host, unsigned int *at)
 {
     char variable[64];
-    VerbaLinea line = {variable, sizeof(variable), 0ULL};
+    VerbaLinea line = {variable, EMBED_SIZEOF(variable), 0ULL};
     mmgr_line_put(&line, "ORIOR_");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "_ADDRESS");
@@ -244,15 +242,16 @@ void cli_unity_server(const char *name, unsigned int port, char *host, unsigned 
     memor.cpy(&(MemoriaCfg){.dst = host, .src = "127.0.0.1", .bytes = 10u});
     *at = port;
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = variable, .value_out = named,
-                    .capacity = sizeof(named)))
+                    .capacity = EMBED_SIZEOF(named)))
     {
         return;
     }
-    const char *const colon = EMBED_CALL(text_byte.last, TextByteCfg, .text = named,
-                                         .length_value = CLI_UNITY_LENGTH(named), .byte = ':');
+    const char *const colon =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = named, .length_value = CLI_UNITY_LENGTH(named), .byte = ':');
     unsigned long long number = 0ULL;
-    int digits = (colon != NULL) && (colon[1] != '\0');
-    for (const char *character = (colon != NULL) ? colon + 1 : ""; digits && (character[0] != '\0'); character += 1)
+    int digits = (colon != EMBED_NULL) && (colon[1] != '\0');
+    for (const char *character = (colon != EMBED_NULL) ? colon + 1 : ""; digits && (character[0] != '\0');
+         character += 1)
     {
         // Explicit cast reads the byte as its code point
         digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ULL);
@@ -282,7 +281,7 @@ void cli_unity_pool_filled(const CellOwner *owner)
     for (unsigned long long size = 1ULL << 32u; (size >= 8ULL) && (s_unity_fill.count < (1u << 16u));)
     {
         void *const cell = g_platform_guard->temporary_buf_alloc(size, owner);
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             size /= 2ULL;
             continue;
@@ -307,10 +306,10 @@ static _Alignas(16) unsigned char s_unity_frame[1u << 22u];
 const ViewFrame *cli_unity_frame(const char *key)
 {
     const unsigned long long bytes = view_frame_build(&(ViewAtCfg){.key = key});
-    TEST_ASSERT_TRUE(bytes <= sizeof(s_unity_frame));
+    TEST_ASSERT_TRUE(bytes <= EMBED_SIZEOF(s_unity_frame));
     return (bytes != 0ULL) ? view_frame_read(&(ViewAtCfg){
-                                 .key = key, .frame_out = s_unity_frame, .capacity = sizeof(s_unity_frame)})
-                           : NULL;
+                                 .key = key, .frame_out = s_unity_frame, .capacity = EMBED_SIZEOF(s_unity_frame)})
+                           : EMBED_NULL;
 }
 
 // One character of Unity's report onto the output line of the platform, which goes out at each end of a line

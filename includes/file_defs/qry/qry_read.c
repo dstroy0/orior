@@ -23,11 +23,11 @@ int qry_record_read(const unsigned char *bytes, unsigned long long size, unsigne
                     const QryRecord **record)
 {
     QryRecord head;
-    if ((*at > size) || ((size - *at) < sizeof(head)))
+    if ((*at > size) || ((size - *at) < EMBED_SIZEOF(head)))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = bytes + *at, .bytes = sizeof(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = bytes + *at, .bytes = EMBED_SIZEOF(head));
     const unsigned long long whole = QRY_RECORD_BYTES(head.name_length, head.blob_length);
     if ((head.name_length == 0u) || (head.name_length > QRY_NAME_MAX_LEN) || (head.blob_length > size) ||
         (whole > (size - *at)))
@@ -36,7 +36,7 @@ int qry_record_read(const unsigned char *bytes, unsigned long long size, unsigne
     }
     unsigned long long stored_crc = 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &stored_crc, .src = bytes + *at + whole - 8ULL,
-               .bytes = sizeof(stored_crc));
+               .bytes = EMBED_SIZEOF(stored_crc));
     if (qry_record_crc(bytes + *at, whole - 8ULL) != stored_crc)
     {
         return 0;
@@ -50,10 +50,10 @@ int qry_name_file(const char *name, unsigned int length)
 {
     return (length != 0u) && (name[0] != '/') && (name[0] != QRY_ADDED) && (name[0] != QRY_HANDED) &&
            (name[0] != QRY_LET_GO) &&
-           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = '/') != NULL) &&
-           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = ':') == NULL) &&
+           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = '/') != EMBED_NULL) &&
+           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = ':') == EMBED_NULL) &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = length, .other = "..",
-                       .other_cap = sizeof(".."), .ci = EMBED_FALSE) == NULL);
+                       .other_cap = EMBED_SIZEOF(".."), .ci = EMBED_FALSE) == EMBED_NULL);
 }
 
 int qry_record_file(const QryRecord *record, const char **file, unsigned int *length)

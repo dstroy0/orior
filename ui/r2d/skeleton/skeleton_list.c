@@ -51,10 +51,10 @@ static void list_record_put(const R2dSkeletonListCfg *args, unsigned int row)
     R2dSkeletonListsShown *const shown = args->shown_out;
     const int skin = args->rows_read[row].kind == REDDO2D_TREE_SKIN;
     (void)list_put(shown, skin ? R2D_SKELETON_LIST_SKIN_NAMES : R2D_SKELETON_LIST_ANIMATION_NAMES, row);
-    const int active =
-        skin ? (args->places_read[row] == args->skin)
-             : ((args->animation != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->rows_read[row].name,
-                                                        .other = args->animation, .cap = REDDO2D_CHAIN_BYTES));
+    const int active = skin ? (args->places_read[row] == args->skin)
+                            : ((args->animation != EMBED_NULL) &&
+                               EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->rows_read[row].name,
+                                          .other = args->animation, .cap = REDDO2D_CHAIN_BYTES));
     unsigned int *const lit = &shown->active[skin ? R2D_SKELETON_LIST_SKINS : R2D_SKELETON_LIST_ANIMATIONS];
     *lit = active ? row : *lit;
     const unsigned int pin = skin ? list_pin(args, args->places_read[row]) : args->pins;
@@ -70,9 +70,9 @@ void r2d_skeleton_list_read(const R2dSkeletonListCfg *args)
 {
     R2dSkeletonListsShown *const shown = args->shown_out;
     // REDDO2D_NONE has each bit on
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown->rows, .val = 0xff, .bytes = sizeof(shown->rows));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown->active, .val = 0xff, .bytes = sizeof(shown->active));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown->count, .val = 0u, .bytes = sizeof(shown->count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown->rows, .val = 0xff, .bytes = EMBED_SIZEOF(shown->rows));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown->active, .val = 0xff, .bytes = EMBED_SIZEOF(shown->active));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown->count, .val = 0u, .bytes = EMBED_SIZEOF(shown->count));
     shown->pinned = 0u;
     // the depth of the closed folder that hides the rows after it, and a depth past each row for none
     unsigned int hiding = REDDO2D_NONE;

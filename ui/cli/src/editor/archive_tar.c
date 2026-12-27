@@ -52,7 +52,7 @@ EMBED_INLINE void cli_tar_text(const ArchiveTarCtx *args)
     unsigned int end = 0u;
     const unsigned char *const zero = memor.chr(&(MemoriaCfg){.src = args->field, .val = 0, .bytes = length});
     // a 0 found lies in the field, whose length an unsigned int stores
-    end = (zero != NULL) ? (unsigned int)(zero - args->field) : length;
+    end = (zero != EMBED_NULL) ? (unsigned int)(zero - args->field) : length;
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out, .text_bytes = args->field, .length = end);
 }
 
@@ -118,15 +118,15 @@ EMBED_INLINE void cli_tar_member_put(const ArchiveTarCtx *args)
 {
     const unsigned char *const header = args->field;
     char name[PATH_MAX_LEN * 4u];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
-    if (args->long_name != NULL)
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
+    if (args->long_name != EMBED_NULL)
     {
         mmgr_line_put(&line, args->long_name);
     }
     else
     {
         char prefix[PATH_MAX_LEN];
-        VerbaLinea prefixed = {prefix, sizeof(prefix), 0ULL};
+        VerbaLinea prefixed = {prefix, EMBED_SIZEOF(prefix), 0ULL};
         EMBED_CALL(cli_tar_text, ArchiveTarCtx, .field = header + 345, .length = 155u, .out = &prefixed);
         mmgr_line_finish(&prefixed);
         if ((memor.cmp(&(MemoriaCfg){.src = header + 257, .other = "ustar", .bytes = 5u}) == 0) && (prefix[0] != '\0'))
@@ -170,7 +170,7 @@ int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
         }
         if (naming)
         {
-            VerbaLinea line = {long_text, sizeof(long_text), 0ULL};
+            VerbaLinea line = {long_text, EMBED_SIZEOF(long_text), 0ULL};
             has_long = EMBED_CALL(cli_tar_long_read, ArchiveTarCtx, .type = type, .field = bytes + data, .size = length,
                                   .out = &line) ||
                        has_long;
@@ -178,7 +178,7 @@ int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
         else if ((type == '0') || (type == 0u) || (type == '5') || (type == '7'))
         {
             EMBED_CALL(cli_tar_member_put, ArchiveTarCtx, .field = header, .type = type, .size = length, .at = at,
-                       .members = args->members, .long_name = has_long ? long_text : NULL);
+                       .members = args->members, .long_name = has_long ? long_text : EMBED_NULL);
             has_long = 0;
         }
         else
@@ -207,7 +207,7 @@ int cli_tar_with(const CliArchiveBytesSizeCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = header, .src = bytes + args->target->at, .bytes = 512u});
     // the size as eleven octal digits and a 0, and the check as six octal digits, a 0 and a space
     char field[16];
-    VerbaLinea sized = {field, sizeof(field), 0ULL};
+    VerbaLinea sized = {field, EMBED_SIZEOF(field), 0ULL};
     unsigned long long digits = 1ULL;
     for (unsigned long long probe = args->data_size >> 3u; probe != 0ULL; probe >>= 3u)
     {
@@ -277,7 +277,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
         }
         const unsigned char *const zero = memor.chr(
             &(MemoriaCfg){.src = bytes + at, .val = 0, .bytes = (at < args->size) ? (args->size - at) : 0ULL});
-        at = (zero != NULL) ? (unsigned long long)(zero - bytes) : args->size;
+        at = (zero != EMBED_NULL) ? (unsigned long long)(zero - bytes) : args->size;
         if (at >= args->size)
         {
             mmgr_line_put(args->err_msg, command_line_message("archive-tar.gzip-header-ends-too"));
@@ -320,7 +320,7 @@ unsigned long long cli_gzip(const CliArchiveSizeCfg *args)
     {
         return 0ULL;
     }
-    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = s_head, .bytes = sizeof(s_head)});
+    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = s_head, .bytes = EMBED_SIZEOF(s_head)});
     const unsigned long long deflated =
         EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = args->data, .size = args->size,
                    .out = args->out + 10, .capacity = args->capacity - 18ULL);

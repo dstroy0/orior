@@ -259,7 +259,7 @@ int sass_class_read(const char *machines, const char *part)
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, machines);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -278,7 +278,7 @@ int sass_class_read(const char *machines, const char *part)
     s_classed_count = 0u;
     s_forms_length = 0u;
     s_containers_length = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tally, .bytes = sizeof(s_tally), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tally, .bytes = EMBED_SIZEOF(s_tally), .val = 0);
     char line[SASS_TEXT * 8u];
     // the forms are the text of the block of the file in the language of the ruleset (klang.h). They are the lines
     // between its opener and its closer, which the ruleset beside the file reads after its own
@@ -295,14 +295,14 @@ int sass_class_read(const char *machines, const char *part)
     {
         const char *const text = kfile_lines_line(&s_file, &walk, at);
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put(&buffer_line, (text != NULL) ? text : "");
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
+            mmgr_line_put(&buffer_line, (text != EMBED_NULL) ? text : "");
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
         const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        if ((s_forms_length + length) < sizeof(s_forms))
+        if ((s_forms_length + length) < EMBED_SIZEOF(s_forms))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_forms[s_forms_length], .src = line, .bytes = length);
             s_forms_length += length;
@@ -314,8 +314,8 @@ int sass_class_read(const char *machines, const char *part)
         // the file and not to the classification. The call read the block, its opener and its closer above
         const char *const text = kfile_lines_line(&s_file, &walk, at);
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put(&buffer_line, (text != NULL) ? text : "");
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
+            mmgr_line_put(&buffer_line, (text != EMBED_NULL) ? text : "");
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -333,7 +333,7 @@ int sass_class_read(const char *machines, const char *part)
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "field ", .ci = EMBED_FALSE)))
         {
-            if ((s_containers_length + length) < sizeof(s_containers))
+            if ((s_containers_length + length) < EMBED_SIZEOF(s_containers))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_containers[s_containers_length], .src = line,
                            .bytes = length);
@@ -349,15 +349,15 @@ int sass_class_read(const char *machines, const char *part)
         unsigned int word = 0u;
         unsigned int tally = 0u;
         const char *read = line;
-        if (line_characters(&read, "equal ") && line_word(&read, one, sizeof(one)) &&
-            line_word(&read, other, sizeof(other)))
+        if (line_characters(&read, "equal ") && line_word(&read, one, EMBED_SIZEOF(one)) &&
+            line_word(&read, other, EMBED_SIZEOF(other)))
         {
             sass_equal_take(one, other);
             continue;
         }
         read = line;
-        if (line_characters(&read, "count ") && line_word(&read, channel_text, sizeof(channel_text)) &&
-            line_word(&read, class_text, sizeof(class_text)) && line_unsigned(&read, &tally))
+        if (line_characters(&read, "count ") && line_word(&read, channel_text, EMBED_SIZEOF(channel_text)) &&
+            line_word(&read, class_text, EMBED_SIZEOF(class_text)) && line_unsigned(&read, &tally))
         {
             const unsigned int channel = sass_channel_of(channel_text);
             const unsigned int answered = sass_class_of(class_text);
@@ -370,8 +370,8 @@ int sass_class_read(const char *machines, const char *part)
         }
         unsigned long long word_read = 0ULL;
         read = line;
-        const int answered_line = line_word(&read, channel_text, sizeof(channel_text)) &&
-                                  line_word(&read, class_text, sizeof(class_text)) &&
+        const int answered_line = line_word(&read, channel_text, EMBED_SIZEOF(channel_text)) &&
+                                  line_word(&read, class_text, EMBED_SIZEOF(class_text)) &&
                                   line_number(&read, 1, &word_read) && (word_read <= 0xffffffffULL);
         while (answered_line && ((*read == ' ') || (*read == '\t')))
         {
@@ -379,7 +379,7 @@ int sass_class_read(const char *machines, const char *part)
         }
         // the test above bounds the word read inside 32 bits
         word = (unsigned int)word_read;
-        if (answered_line && line_until(&read, '\n', question, sizeof(question)))
+        if (answered_line && line_until(&read, '\n', question, EMBED_SIZEOF(question)))
         {
             const unsigned int channel = sass_channel_of(channel_text);
             const unsigned int answered = sass_class_of(class_text);
@@ -412,14 +412,14 @@ static embed_word s_lines_at;
 static void lines_counted(const char *text, embed_word length)
 {
     s_lines_at = verba_textus.put_n(&(VerbaTextusCfg){
-        .out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .text = text, .text_len = length});
+        .out = s_lines_bytes, .cap = EMBED_SIZEOF(s_lines_bytes), .at = s_lines_at, .text = text, .text_len = length});
 }
 
 // `text` written after the lines written
 static void lines_text(const char *text)
 {
     s_lines_at = verba_textus.put(
-        &(VerbaTextusCfg){.out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .text = text});
+        &(VerbaTextusCfg){.out = s_lines_bytes, .cap = EMBED_SIZEOF(s_lines_bytes), .at = s_lines_at, .text = text});
 }
 
 // `text` written after the lines written, and spaces after it to `columns`
@@ -430,7 +430,7 @@ static void lines_columns(const char *text, embed_word columns)
     for (embed_word pad = length; pad < columns; pad += 1u)
     {
         s_lines_at = verba_littera.ch(
-            &(VerbaLitteraCfg){.out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .ch = ' '});
+            &(VerbaLitteraCfg){.out = s_lines_bytes, .cap = EMBED_SIZEOF(s_lines_bytes), .at = s_lines_at, .ch = ' '});
     }
 }
 
@@ -438,23 +438,26 @@ static void lines_columns(const char *text, embed_word columns)
 static void lines_number(unsigned long long value)
 {
     s_lines_at = verba_numerus.u64(
-        &(VerbaNumerusCfg){.out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .val = value});
+        &(VerbaNumerusCfg){.out = s_lines_bytes, .cap = EMBED_SIZEOF(s_lines_bytes), .at = s_lines_at, .val = value});
 }
 
 // `value` written in lower case base sixteen after the lines written, `digits` digits at the fewest
 static void lines_hex(unsigned long long value, unsigned int digits)
 {
-    s_lines_at = verba_numerus.hex(&(VerbaNumerusCfg){
-        .out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .val = value, .min = (embed_u8)digits});
+    s_lines_at = verba_numerus.hex(&(VerbaNumerusCfg){.out = s_lines_bytes,
+                                                      .cap = EMBED_SIZEOF(s_lines_bytes),
+                                                      .at = s_lines_at,
+                                                      .val = value,
+                                                      .min = (embed_u8)digits});
 }
 
 // the written lines, put by `who` into `file` after every line that it holds (kfile_lines.h). The return is 1, or 0
 // where they did not fit or there was no memory for them
 static int sass_class_lines_put(KscFile *file, Who who)
 {
-    const char **lines = NULL;
+    const char **lines = EMBED_NULL;
     unsigned int count = 0u;
-    const int put_ok = verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_lines_bytes), .at = s_lines_at}) &&
+    const int put_ok = verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_lines_bytes), .at = s_lines_at}) &&
                        kfile_lines_cut(s_lines_bytes, s_lines_at, &lines, &count) &&
                        ((count == 0u) || (kfile_lines_put_by(file, file->lines, lines, count, who) != 0u));
     platform_cell_released(lines, platform_place_g_program_owner);
@@ -465,7 +468,7 @@ int sass_class_write_by(const char *machines, const char *part, Who who)
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, machines);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -556,7 +559,7 @@ int sass_class_write_by(const char *machines, const char *part, Who who)
     static KscFile s_file;
     char first[SASS_TEXT];
     {
-        VerbaLinea buffer_line = mmgr_line_over(first, sizeof(first));
+        VerbaLinea buffer_line = mmgr_line_over(first, EMBED_SIZEOF(first));
         mmgr_line_put(&buffer_line, "ksc ");
         mmgr_line_put(&buffer_line, part);
         (void)mmgr_line_finish(&buffer_line);
@@ -599,7 +602,7 @@ int sass_pipe_read(const char *machines, const char *part)
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, machines);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -621,8 +624,8 @@ int sass_pipe_read(const char *machines, const char *part)
         unsigned int least = 0u;
         unsigned int over = 0u;
         const char *read = kfile_lines_line(&s_file, &walk, at);
-        if ((read != NULL) && line_characters(&read, "pipe ") && line_word(&read, one, sizeof(one)) &&
-            line_word(&read, other, sizeof(other)) && line_unsigned(&read, &least) && line_unsigned(&read, &over))
+        if ((read != EMBED_NULL) && line_characters(&read, "pipe ") && line_word(&read, one, EMBED_SIZEOF(one)) &&
+            line_word(&read, other, EMBED_SIZEOF(other)) && line_unsigned(&read, &least) && line_unsigned(&read, &over))
         {
             sass_pipe_take(one, other, least, over);
         }
@@ -636,7 +639,7 @@ int sass_pipe_write_by(const char *machines, const char *part, Who who)
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, machines);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -658,10 +661,10 @@ int sass_pipe_write_by(const char *machines, const char *part, Who who)
         lines_number(s_pipe[number].over);
         lines_text("\n");
     }
-    const char **pipes = NULL;
+    const char **pipes = EMBED_NULL;
     unsigned int count = 0u;
-    const unsigned int comments = (unsigned int)(sizeof(s_pipe_comment) / sizeof(s_pipe_comment[0]));
-    const int written = verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_lines_bytes), .at = s_lines_at}) &&
+    const unsigned int comments = (unsigned int)(EMBED_SIZEOF(s_pipe_comment) / EMBED_SIZEOF(s_pipe_comment[0]));
+    const int written = verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_lines_bytes), .at = s_lines_at}) &&
                         kfile_lines_cut(s_lines_bytes, s_lines_at, &pipes, &count) && (count == s_pipe_count) &&
                         kdm_read(&s_file, path) && (s_file.lines != 0u) &&
                         kdm_pipes_replaced_by(&s_file, s_pipe_comment, comments, pipes, count, who) &&

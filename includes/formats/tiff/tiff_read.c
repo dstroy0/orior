@@ -10,17 +10,17 @@
 int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned long long pages,
                 unsigned int pages_known, TiffLayout *layout)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
-    if (file->reason != NULL)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
-    if ((text != NULL) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                      .other = "ImageJ=", .ci = EMBED_FALSE)))
+    if ((text != EMBED_NULL) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = text,
+                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "ImageJ=", .ci = EMBED_FALSE)))
     {
         tiff_imagej(file, text, pages, pages_known, layout);
     }
-    else if ((text != NULL) && (tiff_ome_start(text) != NULL))
+    else if ((text != EMBED_NULL) && (tiff_ome_start(text) != EMBED_NULL))
     {
         tiff_ome(file, page, text, pages, pages_known, layout);
     }
@@ -37,12 +37,12 @@ int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned
     {
         tiff_multiply(file, total, layout->extent[axis], &total);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 void tiff_extent(const TiffPage *page, const TiffLayout *layout, EngineArrayExtent *extent)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = sizeof(*extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = EMBED_SIZEOF(*extent), .val = 0);
     for (unsigned int axis = 0u; axis < layout->leading; axis += 1u)
     {
         extent->sizes[axis] = layout->extent[axis];
@@ -73,7 +73,7 @@ void tiff_report(const TiffFile *file)
     EngineNote engine_note;
     engine_note_begun(&engine_note);
     mmgr_line_put(&engine_note.line, "tiff: ");
-    mmgr_line_put(&engine_note.line, (file->path != NULL) ? file->path : "(no path)");
+    mmgr_line_put(&engine_note.line, (file->path != EMBED_NULL) ? file->path : "(no path)");
     mmgr_line_put(&engine_note.line, ": ");
     mmgr_line_put(&engine_note.line, file->reason);
     mmgr_line_ch(&engine_note.line, '\n');
@@ -83,16 +83,16 @@ void tiff_report(const TiffFile *file)
 long tiff_describe(const EngineDescribeRequest *request)
 {
     TiffFile file;
-    TiffChain chain = {{NULL, NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
+    TiffChain chain = {{EMBED_NULL, EMBED_NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
     TiffPage first;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = sizeof(first), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = EMBED_SIZEOF(first), .val = 0);
     tiff_open(&file, request->path, request->member, request->tools);
     unsigned long long offset = file.first_ifd;
-    while ((file.reason == NULL) && (offset != 0ULL))
+    while ((file.reason == EMBED_NULL) && (offset != 0ULL))
     {
         TiffPage page;
-        unsigned long long *offsets = NULL;
-        unsigned long long *counts = NULL;
+        unsigned long long *offsets = EMBED_NULL;
+        unsigned long long *counts = EMBED_NULL;
         tiff_chain_add(&file, &chain, offset);
         tiff_page(&file, offset, &page);
         tiff_page_chunks(&file, &page, &offsets, &counts);
@@ -102,7 +102,7 @@ long tiff_describe(const EngineDescribeRequest *request)
         {
             first = page;
         }
-        else if ((file.reason == NULL) && !tiff_page_same(&first, &page))
+        else if ((file.reason == EMBED_NULL) && !tiff_page_same(&first, &page))
         {
             tiff_fail(&file, "the pages differ in width, height or sample type");
         }
@@ -113,7 +113,7 @@ long tiff_describe(const EngineDescribeRequest *request)
     tiff_layout(&file, &first, text, chain.count, 1u, &layout);
     platform_cell_released(text, platform_place_g_program_owner);
     platform_array_ended(&chain.offsets);
-    if (file.reason != NULL)
+    if (file.reason != EMBED_NULL)
     {
         tiff_report(&file);
         return -1L;
@@ -133,7 +133,7 @@ int tiff_plane_chain(TiffFile *file, const TiffPage *first_page, const TiffLayou
     }
     unsigned long long next = first_page->next;
     tiff_chain_add(file, chain, file->first_ifd);
-    while ((file->reason == NULL) && (chain->count <= top))
+    while ((file->reason == EMBED_NULL) && (chain->count <= top))
     {
         if (next == 0ULL)
         {
@@ -142,7 +142,7 @@ int tiff_plane_chain(TiffFile *file, const TiffPage *first_page, const TiffLayou
         tiff_chain_add(file, chain, next);
         tiff_ifd_next(file, next, &next);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 unsigned long long tiff_plane_page(const TiffLayout *layout, unsigned long long plane)
@@ -160,15 +160,15 @@ unsigned long long tiff_plane_page(const TiffLayout *layout, unsigned long long 
 int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *layout, TiffScratch *scratch,
                 unsigned long long first, unsigned long long end, unsigned char *out, const unsigned char *in)
 {
-    if ((file->reason != NULL) || (first >= end))
+    if ((file->reason != EMBED_NULL) || (first >= end))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (layout->leading == 0u)
     {
         return tiff_page_rows(file, first_page, scratch, first, end, out, in);
     }
-    TiffChain chain = {{NULL, NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
+    TiffChain chain = {{EMBED_NULL, EMBED_NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
     unsigned long long inner = 1ULL;
     for (unsigned int axis = 1u; axis < layout->leading; axis += 1u)
     {
@@ -177,21 +177,21 @@ int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *la
     const unsigned long long plane_first = first * inner;
     const unsigned long long plane_end = end * inner;
     tiff_plane_chain(file, first_page, layout, end, &chain);
-    for (unsigned long long plane = plane_first; (file->reason == NULL) && (plane < plane_end); plane += 1ULL)
+    for (unsigned long long plane = plane_first; (file->reason == EMBED_NULL) && (plane < plane_end); plane += 1ULL)
     {
         TiffPage page;
         tiff_page(file, tiff_chain_at(&chain, tiff_plane_page(layout, plane)), &page);
-        if ((file->reason == NULL) && !tiff_page_same(first_page, &page))
+        if ((file->reason == EMBED_NULL) && !tiff_page_same(first_page, &page))
         {
             tiff_fail(file, "the pages differ in width, height or sample type");
             break;
         }
         const unsigned long long at = (plane - plane_first) * first_page->page_bytes;
-        tiff_page_rows(file, &page, scratch, 0ULL, page.height, (out != NULL) ? &out[at] : NULL,
-                       (in != NULL) ? &in[at] : NULL);
+        tiff_page_rows(file, &page, scratch, 0ULL, page.height, (out != EMBED_NULL) ? &out[at] : EMBED_NULL,
+                       (in != EMBED_NULL) ? &in[at] : EMBED_NULL);
     }
     platform_array_ended(&chain.offsets);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 const char *tiff_leaf_name(const char *path)
@@ -211,7 +211,7 @@ long long tiff_read(const EngineArrayRead *request)
     TiffPage first;
     TiffLayout layout;
     EngineArrayExtent expected;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = EMBED_SIZEOF(scratch), .val = 0);
     const EngineArrayExtent *const given = request->extent;
     unsigned long long total = 0ULL;
     tiff_open(&file, request->path, request->member, request->tools);
@@ -221,21 +221,21 @@ long long tiff_read(const EngineArrayRead *request)
     tiff_layout(&file, &first, text, pages, 0u, &layout);
     platform_cell_released(text, platform_place_g_program_owner);
     tiff_extent(&first, &layout, &expected);
-    if ((file.reason == NULL) && !tiff_extent_equal(&expected, given))
+    if ((file.reason == EMBED_NULL) && !tiff_extent_equal(&expected, given))
     {
         tiff_fail(&file, "the extent given is not this file's extent");
     }
-    if ((file.reason == NULL) && ((request->first > request->end) || (request->end > expected.sizes[0u])))
+    if ((file.reason == EMBED_NULL) && ((request->first > request->end) || (request->end > expected.sizes[0u])))
     {
         tiff_fail(&file, "a range outside axis 0");
     }
     unsigned long long per_index = expected.element_bytes;
-    for (unsigned int axis = 1u; (file.reason == NULL) && (axis < expected.rank); axis += 1u)
+    for (unsigned int axis = 1u; (file.reason == EMBED_NULL) && (axis < expected.rank); axis += 1u)
     {
         tiff_multiply(&file, per_index, expected.sizes[axis], &per_index);
     }
     tiff_multiply(&file, per_index, request->end - request->first, &total);
-    if ((file.reason == NULL) && (total > request->out_capacity))
+    if ((file.reason == EMBED_NULL) && (total > request->out_capacity))
     {
         tiff_fail(&file, "the output buffer is smaller than the range");
     }
@@ -243,15 +243,15 @@ long long tiff_read(const EngineArrayRead *request)
     // Only uncompressed, lossless JPEG and zlib's Deflate chunks come back from their samples. A file of other chunks
     // keeps no side bytes, and its crystal no bridge
     const unsigned int whole = (request->first == 0ULL) && (request->end == expected.sizes[0u]);
-    const unsigned int writing = (file.reason == NULL);
-    scratch.record = (request->side != NULL) && whole && tiff_compression_bridged(first.compression);
-    if (request->side != NULL)
+    const unsigned int writing = (file.reason == EMBED_NULL);
+    scratch.record = (request->side != EMBED_NULL) && whole && tiff_compression_bridged(first.compression);
+    if (request->side != EMBED_NULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->side, .bytes = sizeof(*request->side), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->side, .bytes = EMBED_SIZEOF(*request->side), .val = 0);
     }
     // the overviews of a one-page array derive from it, and its walk builds the first one (tiff_derived.c)
     TiffDerived derived;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &derived, .bytes = sizeof(derived), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &derived, .bytes = EMBED_SIZEOF(derived), .val = 0);
     scratch.derived = &derived;
     if (writing && (scratch.record != 0u) && (layout.leading == 0u))
     {
@@ -259,16 +259,16 @@ long long tiff_read(const EngineArrayRead *request)
     }
     if (writing)
     {
-        tiff_planes(&file, &first, &layout, &scratch, request->first, request->end, request->out, NULL);
+        tiff_planes(&file, &first, &layout, &scratch, request->first, request->end, request->out, EMBED_NULL);
     }
-    if ((file.reason == NULL) && (scratch.record != 0u))
+    if ((file.reason == EMBED_NULL) && (scratch.record != 0u))
     {
         tiff_derived_record(&file, &scratch, &derived);
-        tiff_side_fill(&file, &scratch, tiff_leaf_name(request->path), NULL, 0ULL, request->side);
+        tiff_side_fill(&file, &scratch, tiff_leaf_name(request->path), EMBED_NULL, 0ULL, request->side);
     }
     tiff_derived_release(&derived);
     tiff_scratch_release(&scratch);
-    if (file.reason != NULL)
+    if (file.reason != EMBED_NULL)
     {
         if (writing && (total > 0ULL))
         {

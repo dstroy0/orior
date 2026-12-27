@@ -35,8 +35,8 @@ typedef struct
     unsigned int view;
 } CommsCommand;
 
-// The shown view: its key and its path, each a copy out of the views table in a buffer of the record's own. NULL where
-// no view shows. Also its cursor's line
+// The shown view: its key and its path, each a copy out of the views table in a buffer of the record's own. EMBED_NULL
+// where no view shows. Also its cursor's line
 typedef struct
 {
     const char *key;
@@ -101,7 +101,7 @@ EMBED_INLINE void command_environment(const CommsCommandCfg *args)
 EMBED_INLINE void command_input(const CommsCommandCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if ((args->count != 0u) &&
         !EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = args->words[0], .err_msg = &err_msg))
     {
@@ -113,7 +113,7 @@ EMBED_INLINE void command_input(const CommsCommandCfg *args)
     }
     char on[FONT_PROGRAM_NAME];
     char names[ERR_MSG_MAX_LEN];
-    VerbaLinea listed = {names, sizeof(names), 0ULL};
+    VerbaLinea listed = {names, EMBED_SIZEOF(names), 0ULL};
     EMBED_CALL(plugins_font.inputs, PluginsFontCfg, .err_msg = &listed, .name_out = on);
     (void)mmgr_line_finish(&listed);
     command_line_message_put(&(MessageCfg){.id = (args->count != 0u) ? "plugins-font.input-on" : "plugins-font.inputs",
@@ -140,13 +140,13 @@ EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
     const int named =
         editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_out->key_text}) &&
         view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_out->path_text});
-    displayed_out->key = named ? displayed_out->key_text : NULL;
-    displayed_out->path = named ? displayed_out->path_text : NULL;
+    displayed_out->key = named ? displayed_out->key_text : EMBED_NULL;
+    displayed_out->path = named ? displayed_out->path_text : EMBED_NULL;
     Position cursor = {0ULL, 0ULL};
-    const int placed = (displayed_out->key != NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg,
-                                                                  .key = displayed_out->key, .cursor = &cursor);
+    const int placed = (displayed_out->key != EMBED_NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg,
+                                                                        .key = displayed_out->key, .cursor = &cursor);
     displayed_out->line = cursor.line;
-    return placed && (displayed_out->path != NULL);
+    return placed && (displayed_out->path != EMBED_NULL);
 }
 
 // the reader's private environment file beside the file at `path`, written into `out` as its path in the tree. The call
@@ -154,9 +154,9 @@ EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
 EMBED_INLINE int command_private(const CommsCommandCtx *args)
 {
     char written[PATH_MAX_LEN + 8u];
-    VerbaLinea quoted = {written, sizeof(written), 0ULL};
+    VerbaLinea quoted = {written, EMBED_SIZEOF(written), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_requests_text_table.private_init, CliRequestsTextCfg, .root = command_line_root(),
                     .path = args->path, .out = &quoted, .err_msg = &err_msg) ||
         !mmgr_line_ok(&quoted))
@@ -172,13 +172,13 @@ EMBED_INLINE int command_private(const CommsCommandCtx *args)
     const char *const characters = (root != JSON_NONE)
                                        ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                     .json_read = &read, .node = root, .length_pointer = &length)
-                                       : NULL;
-    if (characters != NULL)
+                                       : EMBED_NULL;
+    if (characters != EMBED_NULL)
     {
         (void)mmgr_line_put_n(args->out, characters, length);
     }
     g_platform_guard->buf_release(read.node, g_comms_owner);
-    return characters != NULL;
+    return characters != EMBED_NULL;
 }
 
 int cli_comms_step(const CliCommsStepCfg *args)
@@ -193,13 +193,13 @@ int cli_comms_step(const CliCommsStepCfg *args)
 
 int comms_command_run(const CommsCommandCfg *args)
 {
-    unsigned int found = sizeof(s_commands) / sizeof(s_commands[0]);
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    unsigned int found = EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]);
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         found =
             cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_commands[at].name, .cap = 32ULL}) ? at : found;
     }
-    if (found == sizeof(s_commands) / sizeof(s_commands[0]))
+    if (found == EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]))
     {
         return 0;
     }
@@ -212,7 +212,7 @@ int comms_command_run(const CommsCommandCfg *args)
         (void)cli_comms_step(&(CliCommsStepCfg){.root = root, .displayed = 1, .force = 1});
         *args->displayed_out = 1;
     }
-    CommsShown displayed = {NULL, NULL, 0ULL};
+    CommsShown displayed = {EMBED_NULL, EMBED_NULL, 0ULL};
     const int on_view = EMBED_CALL(command_displayed, CommsCommandCtx, .displayed_out = &displayed);
     switch (found)
     {

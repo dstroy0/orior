@@ -106,8 +106,8 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
 
     typedef struct
     {
-        const char *path; // named in every error, and read when text is NULL
-        const char *text; // the program itself, or NULL to read path
+        const char *path; // named in every error, and read when text is EMBED_NULL
+        const char *text; // the program itself, or EMBED_NULL to read path
         embed_word length;
         char *reason; // path:line:column: why, on an error
         embed_word reason_capacity;

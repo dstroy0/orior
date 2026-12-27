@@ -14,7 +14,7 @@ extern "C"
 {
 #endif
 
-    // The lift reads the lattice `device_lanes`, 16-bit samples. Where `device_values` is not NULL, it reads that
+    // The lift reads the lattice `device_lanes`, 16-bit samples. Where `device_values` is not EMBED_NULL, it reads that
     // lattice of ints in their place, such as a residual below zero. Its values past ENGINE_COEFFICIENT_LIMIT error
     // on the lift as the values of the coefficients do.
     typedef struct
@@ -79,9 +79,9 @@ extern "C"
     // toward minus infinity as the shift of the kernels. Each constant is one step, which the call puts where a step
     // first reads it. The call puts no edge. The steps go in at `*count`, and the call moves the count past them.
     //
-    // Where `steps` is NULL, the call writes the count and the out registers alone, which sizes a program before the
-    // caller stores it. Where `steps` is not NULL, a program past `step_capacity` errors, and the count stays where it
-    // was.
+    // Where `steps` is EMBED_NULL, the call writes the count and the out registers alone, which sizes a program before
+    // the caller stores it. Where `steps` is not EMBED_NULL, a program past `step_capacity` errors, and the count stays
+    // where it was.
     typedef struct
     {
         unsigned long long extent[4];

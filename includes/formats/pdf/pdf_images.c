@@ -17,7 +17,7 @@
 static PdfValue image_key(PdfDocument *document, PdfValue dictionary, const char *key, const char *brief)
 {
     const PdfValue value = pdf_key(document, dictionary, key);
-    return (value.bytes != NULL) ? value : pdf_key(document, dictionary, brief);
+    return (value.bytes != EMBED_NULL) ? value : pdf_key(document, dictionary, brief);
 }
 
 // the sample at the bit `bit` of the row `row`, of `depth` bits
@@ -67,7 +67,7 @@ static int image_formed(PdfDocument *document, PdfValue dictionary, unsigned int
 static void image_masked(PdfDocument *document, PdfValue mask, int soft, PdfImage *image)
 {
     const unsigned int cells = document->cells;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     ImageForm form;
     const unsigned int type = pdf_stream(document, mask, &bytes, &size);
@@ -111,15 +111,15 @@ static int image_jpeg(PdfDocument *document, const unsigned char *bytes, unsigne
         return 0;
     }
     const unsigned long long pixels = (unsigned long long)head.width * head.height;
-    image->pixels = pdf_taken(document, pixels * sizeof(Color));
-    if (image->pixels == NULL)
+    image->pixels = pdf_taken(document, pixels * EMBED_SIZEOF(Color));
+    if (image->pixels == EMBED_NULL)
     {
         return 0;
     }
     Raster raster = {.pixels = image->pixels};
-    const unsigned int read = EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = bytes, .size = size, .raster = &raster,
-                                         .capacity = pixels, .width_max = head.width, .height_max = head.height,
-                                         .owner = document->owner);
+    const unsigned int read =
+        EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = bytes, .size = size, .raster = &raster, .capacity = pixels,
+                   .width_max = head.width, .height_max = head.height, .owner = document->owner);
     image->width = raster.width;
     image->height = raster.height;
     return read == JPEG_READ;
@@ -140,8 +140,8 @@ static int image_stencil(PdfDocument *document, PdfValue dictionary, const unsig
     image->width = form.width;
     image->height = form.height;
     image->stencil = 1;
-    image->pixels = pdf_taken(document, (unsigned long long)form.width * form.height * sizeof(Color));
-    if (image->pixels == NULL)
+    image->pixels = pdf_taken(document, (unsigned long long)form.width * form.height * EMBED_SIZEOF(Color));
+    if (image->pixels == EMBED_NULL)
     {
         return 0;
     }
@@ -190,8 +190,8 @@ int pdf_image(PdfDocument *document, PdfValue resources, PdfValue dictionary, co
         }
         image->width = form.width;
         image->height = form.height;
-        image->pixels = pdf_taken(document, (unsigned long long)form.width * form.height * sizeof(Color));
-        if (image->pixels == NULL)
+        image->pixels = pdf_taken(document, (unsigned long long)form.width * form.height * EMBED_SIZEOF(Color));
+        if (image->pixels == EMBED_NULL)
         {
             return 0;
         }
@@ -206,7 +206,7 @@ int pdf_image(PdfDocument *document, PdfValue resources, PdfValue dictionary, co
         if (space.kind == PDF_SPACE_LAB)
         {
             decode[1] = 100.0f;
-            memor.cpy(&(MemoriaCfg){.dst = decode + 2, .src = space.range, .bytes = sizeof(space.range)});
+            memor.cpy(&(MemoriaCfg){.dst = decode + 2, .src = space.range, .bytes = EMBED_SIZEOF(space.range)});
         }
         (void)pdf_numbers(document, image_key(document, dictionary, "Decode", "D"), decode, 2u * components);
         // the samples that are clear, a least and a most for each component
@@ -317,8 +317,7 @@ static Color source_color(const void *source, int x, int y)
         for (unsigned int column = (unsigned int)least[0]; (column < image->width) && ((float)column < most[0]);
              column += 1u)
         {
-            const float across =
-                arith_min_f32(most[0], (float)column + 1.0f) - arith_max_f32(least[0], (float)column);
+            const float across = arith_min_f32(most[0], (float)column + 1.0f) - arith_max_f32(least[0], (float)column);
             const Color color = image->pixels[((unsigned long long)row * image->width) + column];
             const float share = across * down;
             const float alpha = share * (float)ALPHA_OF(color);

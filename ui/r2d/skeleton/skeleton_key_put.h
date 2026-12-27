@@ -55,7 +55,7 @@ typedef struct R2dSkeletonKeyPutCfg R2dSkeletonKeyPutCfg;
 // 1. The answer is 1, or 0 where the take has no room.
 //
 // `skeleton` can have the keys of that frame alone. `whole` then has each key, with its animation `whole_animation`. It
-// is NULL where `skeleton` has them
+// is EMBED_NULL where `skeleton` has them
 //
 // the local values of each bone in `pose`, on the timelines whose bits `timelines` holds for the bone
 int r2d_skeleton_key_put_bones(const R2dSkeletonKeyPutCfg *args);
@@ -68,8 +68,8 @@ int r2d_skeleton_key_put_inherits(const R2dSkeletonKeyPutCfg *args);
 // The color of each `slot` in `pose`. `keying` holds the bits of its parts, and `faded` is not 0 where the keys of the
 // `slot` hold its color and its alpha apart
 int r2d_skeleton_key_put_colors(const R2dSkeletonKeyPutCfg *args);
-// the draw order at `places_read`, NULL for no change of it. The next one keys the `count` slots at `places_read`, the
-// slots of a folder in their order
+// the draw order at `places_read`, EMBED_NULL for no change of it. The next one keys the `count` slots at
+// `places_read`, the slots of a folder in their order
 int r2d_skeleton_key_put_order(const R2dSkeletonKeyPutCfg *args);
 int r2d_skeleton_key_put_folder(const R2dSkeletonKeyPutCfg *args);
 // each of the `count` changes of events at `events`

@@ -11,7 +11,7 @@
 static int pick_held(const unsigned int *lines, unsigned int count, unsigned int line)
 {
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = lines, .count = count,
-                      .bytes = sizeof(unsigned int), .name = line);
+                      .bytes = EMBED_SIZEOF(unsigned int), .name = line);
 }
 
 unsigned int r2d_skeleton_sheet_pick_row(const R2dSkeletonSheetPickCfg *args)
@@ -59,7 +59,7 @@ unsigned int r2d_skeleton_sheet_pick_chosen(const R2dSkeletonSheetPickCfg *args)
     // the selection holds only the lines of keys, each once, and thus the keys outside it have room
     const unsigned int joined = (args->adds && args->held) ? 0u : args->under;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->lines_out[kept], .src = args->under_read,
-               .bytes = (embed_word)joined * sizeof(unsigned int));
+               .bytes = (embed_word)joined * EMBED_SIZEOF(unsigned int));
     return kept + joined;
 }
 

@@ -100,11 +100,11 @@ static unsigned int psd_raster_taken(const PsdImport *import, unsigned long long
         return REDDO2D_RANGE;
     }
     // the pixels are REDDO2D_PNG_PIXELS at most, and so each side and the bytes fit their types
-    const embed_word bytes = (embed_word)(width * height) * sizeof(Color);
+    const embed_word bytes = (embed_word)(width * height) * EMBED_SIZEOF(Color);
     raster->width = (unsigned int)width;
     raster->height = (unsigned int)height;
     raster->pixels = g_platform_guard->temporary_buf_alloc(bytes, import->args->owner);
-    if (raster->pixels == NULL)
+    if (raster->pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -114,10 +114,10 @@ static unsigned int psd_raster_taken(const PsdImport *import, unsigned long long
 
 static void psd_raster_given(const PsdImport *import, Raster *raster)
 {
-    if (raster->pixels != NULL)
+    if (raster->pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(raster->pixels, import->args->owner);
-        raster->pixels = NULL;
+        raster->pixels = EMBED_NULL;
     }
 }
 
@@ -140,7 +140,7 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
         const unsigned long long needs = EMBED_CALL(psd_read.room, PsdReadCfg, .layer_read = &import->layers[own]);
         room = (needs > room) ? needs : room;
     }
-    unsigned char *plane = NULL;
+    unsigned char *plane = EMBED_NULL;
     if (answer == REDDO2D_READ)
     {
         answer = (room > REDDO2D_FILE_BYTES) ? REDDO2D_RANGE : REDDO2D_READ;
@@ -149,7 +149,7 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
     {
         // the room is REDDO2D_FILE_BYTES at most, which a size holds
         plane = g_platform_guard->temporary_buf_alloc((embed_word)room, import->args->owner);
-        answer = (plane != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
+        answer = (plane != EMBED_NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
     }
     if (answer == REDDO2D_READ)
     {
@@ -165,7 +165,7 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
         }
         answer = (read == PSD_READ_WHOLE) ? REDDO2D_READ : REDDO2D_MARKUP;
     }
-    if (plane != NULL)
+    if (plane != EMBED_NULL)
     {
         g_platform_guard->buf_release(plane, import->args->owner);
     }
@@ -182,7 +182,7 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
 static void psd_sheet_blended(PsdSheet *to, const PsdSheet *from, Color light, unsigned int mode)
 {
     const PsdReadRect met = psd_rect_met(to->place, from->place);
-    if (from->raster.pixels == NULL)
+    if (from->raster.pixels == EMBED_NULL)
     {
         return;
     }
@@ -353,19 +353,19 @@ static unsigned int psd_record_drawn(const PsdImport *import, unsigned int recor
 // the box of the pixels of `sheet` that are not clear, on the image of the file
 static PsdReadRect psd_pixels_box(const PsdSheet *sheet)
 {
-    const embed_word bytes = (embed_word)sheet->raster.width * sizeof(Color);
+    const embed_word bytes = (embed_word)sheet->raster.width * EMBED_SIZEOF(Color);
     PsdReadRect box = {sheet->place.left, sheet->place.top, 0u, 0u};
     for (unsigned int row = 0u; row < sheet->raster.height; row += 1u)
     {
         const Color *const line = sheet->raster.pixels + ((embed_word)row * sheet->raster.width);
         const embed_word before =
-            EMBED_CALL(memor.run, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / sizeof(Color);
+            EMBED_CALL(memor.run, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / EMBED_SIZEOF(Color);
         if (before == sheet->raster.width)
         {
             continue;
         }
         const embed_word after =
-            EMBED_CALL(memor.run_last, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / sizeof(Color);
+            EMBED_CALL(memor.run_last, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / EMBED_SIZEOF(Color);
         // the counts are the width of the raster at most, which fits an int
         const PsdReadRect own = {sheet->place.left + (int)before, sheet->place.top + (int)row,
                                  sheet->raster.width - (unsigned int)(before + after), 1u};
@@ -396,7 +396,7 @@ static unsigned int psd_scaled(const PsdImport *import, double scale, Raster *ra
 {
     const double width = arith_max(arith_round((double)raster->width * scale), 1.0);
     const double height = arith_max(arith_round((double)raster->height * scale), 1.0);
-    if ((scale == 1.0) || (raster->pixels == NULL))
+    if ((scale == 1.0) || (raster->pixels == EMBED_NULL))
     {
         return REDDO2D_READ;
     }
@@ -473,7 +473,7 @@ unsigned int psd_image_drawn(PsdImport *import, unsigned int at, Raster *raster_
     PsdSheet sheet;
     unsigned int answer = psd_record_drawn(import, image->record, &sheet);
     PsdSheet kept = {.place = {0, 0, 0u, 0u}};
-    if ((answer == REDDO2D_READ) && (sheet.raster.pixels != NULL))
+    if ((answer == REDDO2D_READ) && (sheet.raster.pixels != EMBED_NULL))
     {
         kept.place = psd_kept(import, image, &sheet);
     }
@@ -489,12 +489,12 @@ unsigned int psd_image_drawn(PsdImport *import, unsigned int at, Raster *raster_
     const double scale = (double)settings->scale * (double)image->scale;
     // a padding of the file is not below 0 where it counts
     const unsigned int pad = (image->pad < 0) ? settings->pad : (unsigned int)image->pad;
-    if ((answer == REDDO2D_READ) && (kept.raster.pixels != NULL))
+    if ((answer == REDDO2D_READ) && (kept.raster.pixels != EMBED_NULL))
     {
         answer = psd_scaled(import, scale, &kept.raster);
         answer = (answer == REDDO2D_READ) ? psd_turned(import, (double)image->rotate, pad, &kept.raster) : answer;
     }
-    if ((answer != REDDO2D_READ) || (kept.raster.pixels == NULL))
+    if ((answer != REDDO2D_READ) || (kept.raster.pixels == EMBED_NULL))
     {
         psd_raster_given(import, &kept.raster);
         return answer;

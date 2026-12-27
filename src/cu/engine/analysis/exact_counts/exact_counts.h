@@ -41,7 +41,7 @@ typedef struct
     unsigned long long count_bits;
 } ExactCountsBound;
 
-// The state for totals up to `total_max`, at most EXACT_COUNTS_SIEVE_MAX. NULL where the pool cannot hold it
+// The state for totals up to `total_max`, at most EXACT_COUNTS_SIEVE_MAX. EMBED_NULL where the pool cannot hold it
 ExactCountsCtx *exact_counts_open(unsigned long long total_max);
 
 void exact_counts_close(ExactCountsCtx *counts);
@@ -60,14 +60,14 @@ int exact_counts_laplace_bits(ExactCountsCtx *counts, const unsigned long long *
                               const unsigned long long *ones, unsigned long long contexts, unsigned long long *bits);
 
 // Adds one group's two counts into `bound`. The group is values[index[i]] for i below n, or values[i] where `index` is
-// NULL. 1, or 0 where its span passes EXACT_COUNTS_SPAN_MAX or a count fails
+// EMBED_NULL. 1, or 0 where its span passes EXACT_COUNTS_SPAN_MAX or a count fails
 int exact_counts_group(ExactCountsCtx *counts, const int *values, const unsigned long long *index, unsigned long long n,
                        ExactCountsBound *bound);
 
 // ---- the enumerative code (C0 and C13) ----
 
-// The code of groups of at max `symbols_max` symbols over at max `values_max` values. NULL where the pool cannot hold
-// it
+// The code of groups of at max `symbols_max` symbols over at max `values_max` values. EMBED_NULL where the pool cannot
+// hold it
 typedef struct ExactCodeCtx ExactCodeCtx;
 ExactCodeCtx *exact_code_open(unsigned long long symbols_max, unsigned long long values_max);
 void exact_code_close(ExactCodeCtx *code);
@@ -93,7 +93,7 @@ int exact_code_decode(ExactCodeCtx *code, const unsigned int *rank, unsigned lon
 // steps, and the finish returns S. A total is at max 2^32
 typedef struct ExactArithCtx ExactArithCtx;
 
-// the code of groups over at max `values_max` values. NULL where the pool cannot hold it
+// the code of groups over at max `values_max` values. EMBED_NULL where the pool cannot hold it
 ExactArithCtx *exact_arith_open(unsigned long long values_max);
 void exact_arith_close(ExactArithCtx *arith);
 
@@ -104,7 +104,8 @@ void exact_arith_encode_start(ExactArithCtx *arith, unsigned char *bytes, unsign
 int exact_arith_encode_uniform(ExactArithCtx *arith, unsigned long long value, unsigned long long total);
 
 // The counts of a group of n symbols over `values` values, as their stars and bars. Each of the
-// C(n + values - 1, values - 1) arrangements takes an equal share. 1, or 0 where a count passes the stars left or n + values passes 2^32
+// C(n + values - 1, values - 1) arrangements takes an equal share. 1, or 0 where a count passes the stars left or n +
+// values passes 2^32
 int exact_arith_encode_counts(ExactArithCtx *arith, const unsigned long long *counts, unsigned long long values,
                               unsigned long long n);
 
@@ -126,7 +127,8 @@ int exact_arith_decode_uniform(ExactArithCtx *arith, unsigned long long total, u
 int exact_arith_decode_counts(ExactArithCtx *arith, unsigned long long values, unsigned long long n,
                               unsigned long long *counts);
 
-// the n symbols of a group with `counts` into `symbols`. 1, or 0 where the counts do not sum to n or the stream is wrong
+// the n symbols of a group with `counts` into `symbols`. 1, or 0 where the counts do not sum to n or the stream is
+// wrong
 int exact_arith_decode_group(ExactArithCtx *arith, unsigned long long n, const unsigned long long *counts,
                              unsigned long long values, unsigned int *symbols);
 
@@ -149,21 +151,21 @@ typedef struct
 
 typedef struct ExactTransferCtx ExactTransferCtx;
 
-// The tables, every sum 0. NULL where the pool cannot hold them
+// The tables, every sum 0. EMBED_NULL where the pool cannot hold them
 ExactTransferCtx *exact_transfer_open(void);
 
 void exact_transfer_close(ExactTransferCtx *transfer);
 
 // Adds the pixels of one pair of frames, `before` then `after`, each `width` by `height` samples of 16 bits. Where
-// `mask` is not NULL, the time and the neighbor tables take only the pixels whose mask is 1. A neighbor pair needs
-// both. C18's line sums take every pixel. 1, or 0 where a level's pairs would pass 2^29
+// `mask` is not EMBED_NULL, the time and the neighbor tables take only the pixels whose mask is 1. A neighbor pair
+// needs both. C18's line sums take every pixel. 1, or 0 where a level's pairs would pass 2^29
 int exact_transfer_add(ExactTransferCtx *transfer, const unsigned short *before, const unsigned short *after,
                        unsigned long long width, unsigned long long height, const unsigned char *mask);
 
 // C18's sums over every frame pair added, each an exact integer of EXACT_TRANSFER_LINE_LIMBS limbs of 32 bits, least
-// first. They are the sum of d squared, the sum of the rows' sums of d squared, the columns' and the plane's. A row of W pixels
-// holds W (W - 1) ordered pairs, a column of H holds H (H - 1), and the plane H W (H W - 1). A = X - T of each line
-// is then the sum of its ordered pairs' products
+// first. They are the sum of d squared, the sum of the rows' sums of d squared, the columns' and the plane's. A row of
+// W pixels holds W (W - 1) ordered pairs, a column of H holds H (H - 1), and the plane H W (H W - 1). A = X - T of each
+// line is then the sum of its ordered pairs' products
 #define EXACT_TRANSFER_LINE_SQUARES 0u
 #define EXACT_TRANSFER_LINE_ROWS 1u
 #define EXACT_TRANSFER_LINE_COLUMNS 2u

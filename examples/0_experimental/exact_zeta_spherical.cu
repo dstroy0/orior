@@ -110,7 +110,7 @@ typedef struct
 static unsigned int spherical_step(SphericalProgram *program, EngineRecordOperation operation, unsigned int left,
                                    unsigned int right)
 {
-    if (program->steps != NULL)
+    if (program->steps != EMBED_NULL)
     {
         if (program->count >= program->room)
         {
@@ -143,7 +143,7 @@ static unsigned int spherical_constant(SphericalProgram *program, unsigned long 
 static unsigned int spherical_field(SphericalProgram *program, unsigned int bits)
 {
     const unsigned int field = program->field_count;
-    if (program->field_bits != NULL)
+    if (program->field_bits != EMBED_NULL)
     {
         if (field >= program->field_room)
         {
@@ -340,7 +340,7 @@ static void spherical_build(SphericalStage *stage, unsigned int artanh_terms, un
 
 static int spherical_word(PlatformFile *in, long long *value)
 {
-    return platform_file_read_items(value, sizeof(long long), 1u, in) == 1u;
+    return platform_file_read_items(value, EMBED_SIZEOF(long long), 1u, in) == 1u;
 }
 
 static int spherical_read_constant(PlatformFile *in, SphericalConstant *constant)
@@ -349,12 +349,12 @@ static int spherical_read_constant(PlatformFile *in, SphericalConstant *constant
     int read = spherical_word(in, &limbs) && (limbs >= 0) && (limbs < 4096);
     // the magnitude, a cell of the persistent tier at the count the input gives: the program reads it once and keeps it
     constant->limbs = read ? (unsigned int)limbs : 0u;
-    constant->magnitude =
-        (unsigned int *)platform_cell_cleared((constant->limbs != 0u) ? constant->limbs : 1u, sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    read =
-        read && (constant->magnitude != NULL) &&
-        (platform_file_read_items(constant->magnitude, sizeof(unsigned int), constant->limbs, in) == constant->limbs);
+    constant->magnitude = (unsigned int *)platform_cell_cleared(
+        (constant->limbs != 0u) ? constant->limbs : 1u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
+    read = read && (constant->magnitude != EMBED_NULL) &&
+           (platform_file_read_items(constant->magnitude, EMBED_SIZEOF(unsigned int), constant->limbs, in) ==
+            constant->limbs);
     read = read && spherical_word(in, &constant->sign);
     unsigned int width = read ? (32u * constant->limbs) : 0u;
     while ((width > 0u) && (((constant->magnitude[(width - 1u) / 32u] >> ((width - 1u) % 32u)) & 1u) == 0u))
@@ -372,8 +372,8 @@ static void spherical_put(unsigned int *record, unsigned int offset, unsigned in
     // the value's words, a cell of the temporary tier at the width the field takes, that the call gives back
     const unsigned int words = (bits + 31u) / 32u + 1u;
     unsigned int *const word = (unsigned int *)platform_cell_cleared(
-        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (word == NULL)
+        words, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (word == EMBED_NULL)
     {
         return;
     }
@@ -407,10 +407,10 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
 {
     SphericalProgram *const program = &stage->program;
     const unsigned int fields = program->field_count;
-    const KeymathRecordRequest encode = {
-        program->steps, program->count, program->field_bits, fields, 1u, stage->outputs, stage->output_count, NULL, 0u,
-        &stage->key,    error};
-    int ok = (program->steps != NULL) && (stage->shared != NULL) && !program->full &&
+    const KeymathRecordRequest encode = {program->steps, program->count,      program->field_bits, fields, 1u,
+                                         stage->outputs, stage->output_count, EMBED_NULL,          0u,     &stage->key,
+                                         error};
+    int ok = (program->steps != EMBED_NULL) && (stage->shared != EMBED_NULL) && !program->full &&
              (keymath_record_encode(&encode) != KEYMATH_ERROR);
     sim_check(job, ok, "keymath imprints the spherical program");
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {stage->shared_count, 0u, 0u};
@@ -420,37 +420,39 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
     sim_check(job, ok, "the scheduler positions the spherical program out");
     const unsigned int out_limbs = ok ? stage->layout.out_limbs : 0u;
     const unsigned long long declared =
-        (lanes * out_limbs + stage->shared_count) * sizeof(unsigned int) + (64ULL << 20u);
+        (lanes * out_limbs + stage->shared_count) * EMBED_SIZEOF(unsigned int) + (64ULL << 20u);
     ok = ok && sim_job_submit(job, "exact_zeta_spherical", count, arguments, declared);
     ok = ok && (cycle_record_load(&stage->layout, &stage->record, error) != CYCLE_ERROR);
     sim_check(job, ok, "the spherical program loads onto the device");
-    unsigned int *device_shared = NULL;
-    unsigned int *device_out = NULL;
+    unsigned int *device_shared = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
     ok = ok &&
-         (platform_device_room_taken(stage->shared_count * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&device_shared)) &&
-         (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(stage->shared_count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                     1, (void **)&device_shared)) &&
+         (platform_device_room_taken(lanes * out_limbs * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_out)) &&
-         (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * EMBED_SIZEOF(unsigned int)));
     const CycleRecordRunRequest run = {
-        stage->record, {device_shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, lanes, device_out, error};
+        stage->record, {device_shared, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, lanes, device_out,
+        error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     sim_check(job, ok, "every lane of the grid runs on the device");
     // the records and the host's records, cells of the temporary tier, each 0 before it fills
     stage->record_count = ok ? (lanes * out_limbs) : 0ULL;
     stage->records = (unsigned int *)platform_cell_cleared((stage->record_count != 0ULL) ? stage->record_count : 1ULL,
-                                                           sizeof(unsigned int), platform_place_g_program_owner,
+                                                           EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
                                                            PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        ((checked * out_limbs) != 0ULL) ? (checked * out_limbs) : 1ULL, sizeof(unsigned int),
+        ((checked * out_limbs) != 0ULL) ? (checked * out_limbs) : 1ULL, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (stage->records != NULL) && (host_out != NULL) &&
-         (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
+    ok = ok && (stage->records != EMBED_NULL) && (host_out != EMBED_NULL) &&
+         (platform_device_crossed_out(stage->records, device_out, stage->record_count * EMBED_SIZEOF(unsigned int)));
     const CycleRecordHostRequest host = {
-        &stage->layout, {stage->shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, checked, host_out, error};
+        &stage->layout, {stage->shared, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, checked, host_out,
+        error};
     stage->same = ok && (cycle_record_run_host(&host) == (long)checked) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = stage->records,
-                              .bytes = checked * out_limbs * sizeof(unsigned int)) == 0);
+                              .bytes = checked * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     platform_cell_released(host_out, platform_place_g_program_owner);
     sim_check(job, stage->same, "the host's records equal the device's word for word");
     platform_device_given(device_shared, platform_place_g_program_owner);
@@ -476,7 +478,7 @@ int program_main(int count, char **arguments)
     }
     PlatformFile *in = platform_file_open(arguments[1], "rb");
     long long header[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    int read = (in != NULL);
+    int read = (in != EMBED_NULL);
     for (unsigned int at = 0u; read && (at < 8u); at += 1u)
     {
         read = spherical_word(in, &header[at]);
@@ -493,14 +495,14 @@ int program_main(int count, char **arguments)
     // them to its end
     const unsigned int constant_count = read ? (3u + artanh_terms + cos_terms) : 0u;
     SphericalConstant *const constants = (SphericalConstant *)platform_cell_cleared(
-        (constant_count != 0u) ? constant_count : 1u, sizeof(SphericalConstant), platform_place_g_program_owner,
+        (constant_count != 0u) ? constant_count : 1u, EMBED_SIZEOF(SphericalConstant), platform_place_g_program_owner,
         PLATFORM_TIER_PERSISTENT);
-    read = read && (constants != NULL);
+    read = read && (constants != EMBED_NULL);
     for (unsigned int k = 0u; read && (k < constant_count); k += 1u)
     {
         read = spherical_read_constant(in, &constants[k]);
     }
-    if (in != NULL)
+    if (in != EMBED_NULL)
     {
         platform_file_close(in);
     }
@@ -519,12 +521,12 @@ int program_main(int count, char **arguments)
     }
 
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     SphericalStage stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage.key, .bytes = sizeof(stage.key), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage.layout, .bytes = sizeof(stage.layout), .val = 0);
-    stage.record = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage.key, .bytes = EMBED_SIZEOF(stage.key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage.layout, .bytes = EMBED_SIZEOF(stage.layout), .val = 0);
+    stage.record = EMBED_NULL;
     stage.same = 0;
     unsigned int bits[3u + (2u * SPHERICAL_TERMS)];
     for (unsigned int k = 0u; k < constant_count; k += 1u)
@@ -538,19 +540,20 @@ int program_main(int count, char **arguments)
     program->room = program->count;
     program->field_room = program->field_count;
     program->steps =
-        (EngineRecordStep *)platform_cell_taken((unsigned long long)program->room * sizeof(EngineRecordStep),
+        (EngineRecordStep *)platform_cell_taken((unsigned long long)program->room * EMBED_SIZEOF(EngineRecordStep),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     program->field_bits =
-        (unsigned int *)platform_cell_taken((unsigned long long)program->field_room * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((unsigned long long)program->field_room * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     program->field_offset =
-        (unsigned int *)platform_cell_taken((unsigned long long)program->field_room * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((unsigned long long)program->field_room * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     program->count = 0u;
     program->field_count = 0u;
     program->shared_bits = 0u;
     stage.output_count = 0u;
-    const int taken = (program->steps != NULL) && (program->field_bits != NULL) && (program->field_offset != NULL);
+    const int taken =
+        (program->steps != EMBED_NULL) && (program->field_bits != EMBED_NULL) && (program->field_offset != EMBED_NULL);
     if (taken)
     {
         spherical_build(&stage, artanh_terms, cos_terms, (unsigned int)header[5], (unsigned int)header[6],
@@ -558,14 +561,14 @@ int program_main(int count, char **arguments)
     }
     else
     {
-        program->steps = NULL;
+        program->steps = EMBED_NULL;
     }
     // the shared record, a cell of the temporary tier, 0 before it fills
     stage.shared_count = (program->shared_bits + 31u) / 32u + 1u;
-    stage.shared = (unsigned int *)platform_cell_cleared(stage.shared_count, sizeof(unsigned int),
+    stage.shared = (unsigned int *)platform_cell_cleared(stage.shared_count, EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int grid[2] = {(unsigned int)header[2], 0u};
-    if (taken && (stage.shared != NULL) && !program->full)
+    if (taken && (stage.shared != EMBED_NULL) && !program->full)
     {
         spherical_put(stage.shared, program->field_offset[0], program->field_bits[0], grid, 2u, 1);
         for (unsigned int k = 0u; k < constant_count; k += 1u)
@@ -576,8 +579,8 @@ int program_main(int count, char **arguments)
     }
     int ok = spherical_sweep(&job, &stage, lanes, checked, &error, count, arguments);
 
-    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
-    if (out != NULL)
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : EMBED_NULL;
+    if (out != EMBED_NULL)
     {
         const unsigned int out_limbs = stage.layout.out_limbs;
         {
@@ -621,8 +624,8 @@ int program_main(int count, char **arguments)
         }
         platform_file_close(out);
     }
-    sim_check(&job, out != NULL, "the records are written out");
-    if (stage.record != NULL)
+    sim_check(&job, out != EMBED_NULL, "the records are written out");
+    if (stage.record != EMBED_NULL)
     {
         cycle_record_release(stage.record);
     }

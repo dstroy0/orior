@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // entry_device.cu: whether a program reaches a device. The engine and the device arto link this file with the
-// device's jobs. A C program with no part of the device links entry_no_device.c in its place. The crystal's C pieces thus call the
-// jobs only where the program holds them
+// device's jobs. A C program with no part of the device links entry_no_device.c in its place. The crystal's C pieces
+// thus call the jobs only where the program holds them
+#include "../../codecs/kcr/compression_floors.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_device.h"
-#include "../../codecs/kcr/compression_floors.h"
 #include "entry_crystal.h"
 
 // The start of the device: 0 before it, 1 while a worker runs it, 2 when the program has the answer
@@ -51,7 +51,7 @@ extern "C" CompressionFloorsJob entry_compression_floors(void)
 
 extern "C" const CompressionFloorsSlots *entry_compression_slots(void)
 {
-    return (entry_on_device() != 0) ? compression_floors_slots() : NULL;
+    return (entry_on_device() != 0) ? compression_floors_slots() : EMBED_NULL;
 }
 
 extern "C" int entry_device_room(unsigned long long bytes)
@@ -72,10 +72,9 @@ extern "C" int entry_device_room(unsigned long long bytes)
 extern "C" unsigned long long entry_memory_budget(unsigned long long memory)
 {
     const unsigned long long stage = platform_device_stage_held();
-    const unsigned long long budget =
-        (memory == 0ULL)                              ? (unsigned long long)PLATFORM_DEVICE_POOL_BYTES
-        : (memory > (stage + ENTRY_TILE_LANE_BYTES)) ? (memory - stage)
-                                                      : ENTRY_TILE_LANE_BYTES;
+    const unsigned long long budget = (memory == 0ULL) ? (unsigned long long)PLATFORM_DEVICE_POOL_BYTES
+                                      : (memory > (stage + ENTRY_TILE_LANE_BYTES)) ? (memory - stage)
+                                                                                   : ENTRY_TILE_LANE_BYTES;
     // The start of the device takes the pool, and so the declaration comes first. A pool that already holds its
     // memory keeps it, and the first job then refuses a crystal past it
     (void)platform_device_pool_declared(budget);
@@ -84,7 +83,7 @@ extern "C" unsigned long long entry_memory_budget(unsigned long long memory)
         return (entry_on_device() != 0) ? budget : memory;
     }
     if ((s_device_state == ENTRY_DEVICE_UNSTARTED) &&
-        (platform_worker_started(&s_device_worker, entry_device_started, NULL) != 0))
+        (platform_worker_started(&s_device_worker, entry_device_started, EMBED_NULL) != 0))
     {
         s_device_state = ENTRY_DEVICE_STARTING;
     }

@@ -157,8 +157,8 @@ int skeleton_step_color_put(const SkeletonStepCfg *args);
 int skeleton_step_bone_color_typed(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_bone_color_dragged` (skeleton_editor.h)
 int skeleton_step_bone_color_dragged_called(const SkeletonStepCfg *args);
-// The value `word` for the key `key_word` of each selected bone, NULL to take the key out. `drag` is the step of undo,
-// one of VIEW_DRAG_*. 1 where the text changed
+// The value `word` for the key `key_word` of each selected bone, EMBED_NULL to take the key out. `drag` is the step of
+// undo, one of VIEW_DRAG_*. 1 where the text changed
 int skeleton_step_bone_key_put(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_bone_keys_turned` (skeleton_editor.h)
 int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args);
@@ -232,8 +232,8 @@ int skeleton_step_constraint_positioned(const SkeletonStepCfg *args);
 // The value `value` for the row `at`, and for each other weight with it where Link sliders is on. 1 where the text
 // changed
 int skeleton_step_constraint_put(const SkeletonStepCfg *args);
-// The text of the number in the row `at`, NULL where it takes no change. The two calls after it put the text of the
-// open field, and step the number. Each gives 1 where the text of the view changed
+// The text of the number in the row `at`, EMBED_NULL where it takes no change. The two calls after it put the text of
+// the open field, and step the number. Each gives 1 where the text of the view changed
 int skeleton_step_constraint_typed(const SkeletonStepCfg *args);
 // the number of the row `at` of the properties moved by `steps`. 1 where it changed
 int skeleton_step_constraint_stepped(const SkeletonStepCfg *args);
@@ -299,7 +299,7 @@ int skeleton_step_draw_order_placed_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_draw_order_stepped` (skeleton_editor.h)
 int skeleton_step_draw_order_stepped_called(const SkeletonStepCfg *args);
 // The selected nodes of the tree in the order of their kinds and their places, in a cell of the temporary tier, with
-// their count. A folder gives each of its records. NULL where the pool has no cell
+// their count. A folder gives each of its records. EMBED_NULL where the pool has no cell
 unsigned int *skeleton_step_tree_nodes_taken(const SkeletonStepCfg *args);
 // the text of the view on show read by `use`, which takes the nodes of the selection as its context
 void skeleton_step_row_sets_read(const SkeletonStepCfg *args);
@@ -356,8 +356,8 @@ int skeleton_step_event_changed(const SkeletonStepCfg *args);
 // The field `field` of the picked event put: the number `number`, or the `length` bytes at `text`. 1 where the text of
 // the view changed
 int skeleton_step_event_put(const SkeletonStepCfg *args);
-// The text of the field `field` of the picked event, NULL where it takes no change. The two calls after it put the text
-// of the open field, and step its number. Each gives 1 where the text of the view changed
+// The text of the field `field` of the picked event, EMBED_NULL where it takes no change. The two calls after it put
+// the text of the open field, and step its number. Each gives 1 where the text of the view changed
 int skeleton_step_event_typed(const SkeletonStepCfg *args);
 // the number of the field `field` of the event moved by `steps`. 1 where it changed
 int skeleton_step_event_stepped(const SkeletonStepCfg *args);
@@ -371,7 +371,7 @@ void skeleton_step_favor_shown_selected(const SkeletonStepCfg *args);
 int skeleton_step_favor_grabbed_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_favor_moved` (skeleton_editor.h)
 int skeleton_step_favor_moved_called(const SkeletonStepCfg *args);
-// the text on show of a field with the owner `own`, NULL where it takes no change
+// the text on show of a field with the owner `own`, EMBED_NULL where it takes no change
 const char *skeleton_step_field_text_shown(const SkeletonStepCfg *args);
 // the field `field` past those of the bar opened with its text selected, where the view shows it
 void skeleton_step_field_value_opened(const SkeletonStepCfg *args);
@@ -556,8 +556,8 @@ void skeleton_step_graph_boxed_called(const SkeletonStepCfg *args);
 // the ghosts made again where what they show changed. 1 while they need the pose bake to stay open
 void skeleton_step_ghosts_followed(const SkeletonStepCfg *args);
 // The keys of the timelines whose bits `timelines` holds for each bone written, then each value that they key loses its
-// change. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the timelines. `drag` is the step of
-// undo of the replace. 1 where the text changed
+// change. Where `lines` is not EMBED_NULL, its `lines_count` sorted lines of keys give the timelines. `drag` is the
+// step of undo of the replace. 1 where the text changed
 int skeleton_step_pose_keyed(const SkeletonStepCfg *args);
 // A move of some bones in animate mode. Each of the `count` bones at `bones`
 // keeps its values of `values` as its change, with its bits of `changed`. Auto Key keys them in one write, as one step
@@ -578,7 +578,7 @@ int skeleton_step_deform_automatic(const SkeletonStepCfg *args);
 // goes at the frame on show, with the step of undo `drag`. 1 where the text changed
 int skeleton_step_visible_key(const SkeletonStepCfg *args);
 // The keys of the timelines whose bits `timelines` holds for each bone, at the frame on show, written into the body of
-// the active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the timelines. The
+// the active animation. Where `lines` is not EMBED_NULL, its `lines_count` sorted lines of keys give the timelines. The
 // values are those of the pose at that frame, with its changes. `drag` is the step of undo of the replace. 1 where the
 // text changed
 int skeleton_step_keys_put(const SkeletonStepCfg *args);
@@ -650,10 +650,10 @@ unsigned int skeleton_step_animation_made_called(const SkeletonStepCfg *args);
 // changed
 int skeleton_step_slot_changes_shown(const SkeletonStepCfg *args);
 // The parts `parts` of each selected `slot` changed on show, or keyed where Auto Key is on or `keys` is 1. Each one has
-// its color. With `dark_read` it takes that dark color where it has Tint Black, and with NULL it keeps its own. `drag`
-// is the step of undo. 1 where the text changed
+// its color. With `dark_read` it takes that dark color where it has Tint Black, and with EMBED_NULL it keeps its own.
+// `drag` is the step of undo. 1 where the text changed
 int skeleton_step_slots_changed(const SkeletonStepCfg *args);
-// The word `word` for the key `key_word` in the statement of each selected `slot`, NULL to take the key out. With
+// The word `word` for the key `key_word` in the statement of each selected `slot`, EMBED_NULL to take the key out. With
 // `tinted` at 1 a `slot` without Tint Black keeps its statement
 int skeleton_step_slots_written(const SkeletonStepCfg *args);
 // The color 0xRRGGBBAA of the picked `slot`, or its dark color 0xRRGGBB where `dark` is 1. Setup mode writes it, and
@@ -673,7 +673,7 @@ int skeleton_step_tint_put(const SkeletonStepCfg *args);
 int skeleton_step_tint_picker_put(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_tint_dragged` (skeleton_editor.h)
 int skeleton_step_tint_dragged_called(const SkeletonStepCfg *args);
-// the digits of the field `field` of Slot Color, NULL where no field shows them
+// the digits of the field `field` of Slot Color, EMBED_NULL where no field shows them
 const char *skeleton_step_tint_text(const SkeletonStepCfg *args);
 // the typed text `text` put into the field `field` of Slot Color. 1 where a color changed
 int skeleton_step_tint_typed(const SkeletonStepCfg *args);
@@ -723,7 +723,7 @@ int skeleton_step_run_stayed(const SkeletonStepCfg *args);
 // the change `read` put into the text of the view `key`. 1 where the text changed
 int skeleton_step_visible_written(const SkeletonStepCfg *args);
 // The value `word` for the key `key_word` of the statement at the line `line` from 1 of the text of the view `key`,
-// NULL to take the key out. `drag` is the step of undo. 1 where the text changed
+// EMBED_NULL to take the key out. `drag` is the step of undo. 1 where the text changed
 int skeleton_step_line_word_put(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_visible_turned` (skeleton_editor.h)
 int skeleton_step_visible_turned_called(const SkeletonStepCfg *args);
@@ -775,8 +775,8 @@ int skeleton_step_weights_acted_called(const SkeletonStepCfg *args);
 int skeleton_step_weights_opted_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_weights_slid` (skeleton_editor.h)
 int skeleton_step_weights_slid_called(const SkeletonStepCfg *args);
-// The number of the slider `at` of the floating panes as its field shows it, NULL for no slider. Then a typed text put
-// into it, and a step of it. Each answer is 1 where the text of the skeleton changed
+// The number of the slider `at` of the floating panes as its field shows it, EMBED_NULL for no slider. Then a typed
+// text put into it, and a step of it. Each answer is 1 where the text of the skeleton changed
 const char *skeleton_step_slider_text(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_weights_ordered` (skeleton_editor.h)
 int skeleton_step_weights_ordered_called(const SkeletonStepCfg *args);

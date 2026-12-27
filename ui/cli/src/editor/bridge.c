@@ -40,7 +40,7 @@ typedef struct
     unsigned long long size;
 } CliBridgeFile;
 
-// The bridge folder's files listed: those retained, counted where `file` is NULL, and the max retained
+// The bridge folder's files listed: those retained, counted where `file` is EMBED_NULL, and the max retained
 typedef struct
 {
     CliBridgeFile *file;
@@ -148,7 +148,7 @@ EMBED_INLINE unsigned int sea_number(const BridgeCtx *args)
 {
     Json *json = args->json;
     char digits[24];
-    VerbaLinea line = {digits, sizeof(digits), 0ULL};
+    VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0ULL};
     mmgr_line_decimal(&line, args->value, 1u);
     mmgr_line_finish(&line);
     return EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg, .json = json,
@@ -179,7 +179,7 @@ EMBED_INLINE unsigned int cli_entry(const BridgeCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     char key[PATH_MAX_LEN];
-    VerbaLinea named = {key, sizeof(key), 0ULL};
+    VerbaLinea named = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put_n(&named, name, args->length);
     mmgr_line_finish(&named);
     const unsigned int had =
@@ -251,7 +251,7 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
     const unsigned int identities =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
     // the key the lines are under, as its name in the text
-    const char *key = NULL;
+    const char *key = EMBED_NULL;
     unsigned long long key_length = 0ULL;
     // where the lines under a pair go: the pair's own place in its key, or an identity block
     int under_pair = 0;
@@ -268,7 +268,7 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
         }
         if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "key"))
         {
-            const char *name = NULL;
+            const char *name = EMBED_NULL;
             const unsigned long long length =
                 EMBED_CALL(cli_nth, BridgeCtx, .text = parsed.rest, .length = parsed.remainder_length, .index = 0u,
                            .word_pointer = &name);
@@ -286,8 +286,8 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
         }
         if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "pair"))
         {
-            const char *first = NULL;
-            const char *second = NULL;
+            const char *first = EMBED_NULL;
+            const char *second = EMBED_NULL;
             const unsigned long long first_length =
                 EMBED_CALL(cli_nth, BridgeCtx, .text = parsed.rest, .length = parsed.remainder_length, .index = 0u,
                            .word_pointer = &first);
@@ -295,10 +295,11 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
                 EMBED_CALL(cli_nth, BridgeCtx, .text = parsed.rest, .length = parsed.remainder_length, .index = 1u,
                            .word_pointer = &second);
             const unsigned int owner =
-                (key != NULL) ? EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = keys, .name = key,
-                                           .length = key_length, .made = cli_key_default, .line = 0u)
-                              : EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = keys, .name = first,
-                                           .length = first_length, .made = cli_key_default, .line = 0u);
+                (key != EMBED_NULL)
+                    ? EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = keys, .name = key,
+                                 .length = key_length, .made = cli_key_default, .line = 0u)
+                    : EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = keys, .name = first,
+                                 .length = first_length, .made = cli_key_default, .line = 0u);
             const unsigned int pair =
                 EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
             EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
@@ -353,12 +354,12 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
             under_identity = 0;
             continue;
         }
-        if (!under_pair || (key == NULL))
+        if (!under_pair || (key == EMBED_NULL))
         {
             continue;
         }
         char name[PATH_MAX_LEN];
-        VerbaLinea named = {name, sizeof(name), 0ULL};
+        VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put_n(&named, key, key_length);
         mmgr_line_finish(&named);
         const unsigned int pairs =
@@ -436,13 +437,13 @@ unsigned int cli_bridge_klm(const CliBridgePathCfg *args)
     while (EMBED_CALL(cli_next_line, BridgeCtx, .at = &at, .end = args->text + args->size, .number = &number,
                       .parsed = &parsed))
     {
-        const char *name = NULL;
+        const char *name = EMBED_NULL;
         const unsigned long long name_length =
             EMBED_CALL(cli_nth, BridgeCtx, .text = parsed.rest, .length = parsed.remainder_length, .index = 0u,
                        .word_pointer = &name);
         // the words after the name, one space between each
         const unsigned long long start = args->json->used;
-        const char *word_text = NULL;
+        const char *word_text = EMBED_NULL;
         for (unsigned int index = 1u;
              EMBED_CALL(cli_nth, BridgeCtx, .text = parsed.rest, .length = parsed.remainder_length, .index = index,
                         .word_pointer = &word_text) != 0ULL;
@@ -576,7 +577,7 @@ unsigned int cli_bridge_ruleset(const CliBridgePathCfg *args)
     while (EMBED_CALL(cli_next_line, BridgeCtx, .at = &at, .end = args->text + args->size, .number = &number,
                       .parsed = &parsed))
     {
-        const char *name = NULL;
+        const char *name = EMBED_NULL;
         const unsigned long long name_length =
             EMBED_CALL(cli_nth, BridgeCtx, .text = parsed.rest, .length = parsed.remainder_length, .index = 0u,
                        .word_pointer = &name);
@@ -620,13 +621,13 @@ static void cli_file_each(const EachNameIsFolderCfg *args)
     {
         return;
     }
-    if ((files->file != NULL) && (files->count < files->max))
+    if ((files->file != EMBED_NULL) && (files->count < files->max))
     {
         memor.cpy(&(MemoriaCfg){.dst = files->file[files->count].name,
                                 .src = args->name,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
     }
-    files->count += ((files->file == NULL) || (files->count < files->max)) ? 1u : 0u;
+    files->count += ((files->file == EMBED_NULL) || (files->count < files->max)) ? 1u : 0u;
 }
 
 // whether a file's name ends in an extension the bridge reads
@@ -635,7 +636,7 @@ EMBED_INLINE int cli_bridge_by_name(const BridgeCtx *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
-    const char *const ext = (dot != NULL) ? (dot + 1) : "";
+    const char *const ext = (dot != EMBED_NULL) ? (dot + 1) : "";
     return (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klq", .cap = POOL_BYTES})) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klm", .cap = POOL_BYTES})) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "krs", .cap = POOL_BYTES})) ||
@@ -647,20 +648,20 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     char relative[PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, CLI_BRIDGE_DIR);
     mmgr_line_finish(&line);
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    CliBridgeFiles files = {NULL, 0u, 0u};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    CliBridgeFiles files = {EMBED_NULL, 0u, 0u};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = cli_file_each,
                .context_bytess = &files);
     files = (CliBridgeFiles){
-        g_platform_guard->temporary_buf_alloc((files.count + 1ULL) * sizeof(CliBridgeFile), g_editor_owner), 0u,
+        g_platform_guard->temporary_buf_alloc((files.count + 1ULL) * EMBED_SIZEOF(CliBridgeFile), g_editor_owner), 0u,
         files.count};
-    if (files.file == NULL)
+    if (files.file == EMBED_NULL)
     {
         return JSON_NONE;
     }
@@ -684,15 +685,15 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
     for (unsigned int at = 0u; at < files.count; at += 1u)
     {
         CliBridgeFile *const one = &files.file[at];
-        VerbaLinea file = {path, sizeof(path), 0ULL};
+        VerbaLinea file = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&file, folder);
         mmgr_line_ch(&file, '/');
         mmgr_line_put(&file, one->name);
         one->bytes = (EMBED_CALL(cli_bridge_by_name, BridgeCtx, .name = one->name) && (mmgr_line_finish(&file) != 0ULL))
                          ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                       .size_pointer = &one->size, .owner = g_editor_owner)
-                         : NULL;
-        if (one->bytes != NULL)
+                         : EMBED_NULL;
+        if (one->bytes != EMBED_NULL)
         {
             const unsigned long long lines =
                 1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = (const char *)one->bytes,
@@ -723,7 +724,7 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
     for (unsigned int at = 0u; at < files.count; at += 1u)
     {
         const CliBridgeFile *const one = &files.file[at];
-        if (one->bytes == NULL)
+        if (one->bytes == EMBED_NULL)
         {
             continue;
         }
@@ -733,7 +734,7 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
                        .byte = '.') +
             1;
         const char *const text_of = (const char *)one->bytes;
-        VerbaLinea file = {path, sizeof(path), 0ULL};
+        VerbaLinea file = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&file, folder);
         mmgr_line_ch(&file, '/');
         mmgr_line_put(&file, one->name);

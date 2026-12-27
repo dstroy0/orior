@@ -172,14 +172,14 @@ void compositor_blend_row(const CompositorBlendCfg *args)
     {
         CompositorBytes target;
         CompositorBytes source;
-        __builtin_memcpy(&target, row.target + at, sizeof(target));
-        __builtin_memcpy(&source, row.source + at, sizeof(source));
+        __builtin_memcpy(&target, row.target + at, EMBED_SIZEOF(target));
+        __builtin_memcpy(&source, row.source + at, EMBED_SIZEOF(source));
         if (row.tinted)
         {
             source = blend_tinted_four(source, light, dark);
         }
         const CompositorBytes made = blend_four(target, source, row.mode);
-        __builtin_memcpy(row.target + at, &made, sizeof(made));
+        __builtin_memcpy(row.target + at, &made, EMBED_SIZEOF(made));
     }
 #endif
     blend_rest(&row, at);
@@ -190,15 +190,15 @@ void compositor_region_draw(const CompositorDrawCfg *args)
     const CompositorCommand *const command = args->command;
     const Compositor *const compositor = args->compositor_read;
     const CompositorImage *const image = &compositor->image[command->image];
-    if (image->pixels == NULL)
+    if (image->pixels == EMBED_NULL)
     {
         return;
     }
     // a region with no normal map left to read draws unlit, and so does a region that the lamps light later
     const CompositorImage *const normals =
-        (!args->lamps && (command->normals != 0u) && (compositor->image[command->normals - 1u].pixels != NULL))
+        (!args->lamps && (command->normals != 0u) && (compositor->image[command->normals - 1u].pixels != EMBED_NULL))
             ? &compositor->image[command->normals - 1u]
-            : NULL;
+            : EMBED_NULL;
     const embed_i32 x = COMPOSITOR_PIXEL(command->x);
     const embed_i32 y = COMPOSITOR_PIXEL(command->y);
     const embed_i32 height = COMPOSITOR_PIXEL(command->height);
@@ -221,7 +221,7 @@ void compositor_region_draw(const CompositorDrawCfg *args)
                                                                 .turned = turned});
         embed_u32 *const target = args->target + ((embed_u64)(embed_u32)(row - args->rect.y) * args->stride) +
                                   (embed_u32)(args->left - args->rect.x);
-        if (normals == NULL)
+        if (normals == EMBED_NULL)
         {
             EMBED_CALL(compositor_blend_row, CompositorBlendCfg, .target = target, .source = source, .count = count,
                        .light = command->color, .dark = command->dark, .mode = command->mode);
@@ -229,7 +229,7 @@ void compositor_region_draw(const CompositorDrawCfg *args)
         }
         // A lit row goes through its tint over a clear row, then through the lights, then blends by its mode. A
         // pixel's place is its center
-        __builtin_memset(lit, 0, (embed_u64)count * sizeof(embed_u32));
+        __builtin_memset(lit, 0, (embed_u64)count * EMBED_SIZEOF(embed_u32));
         EMBED_CALL(compositor_blend_row, CompositorBlendCfg, .target = lit, .source = source, .count = count,
                    .light = command->color, .dark = command->dark, .mode = COMPOSITOR_NORMAL);
         EMBED_CALL(compositor_light_row, CompositorLightRowCfg, .pixels = lit,

@@ -42,7 +42,7 @@ unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args)
         return REDDO2D_NOT_TEXT;
     }
     unsigned int counts[GAME_STATEMENTS + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .val = 0, .bytes = sizeof(counts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .val = 0, .bytes = EMBED_SIZEOF(counts));
     for (unsigned int at = 0u; at < args->length;)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
@@ -87,18 +87,18 @@ static unsigned long long game_table_bytes(unsigned int count, unsigned long lon
 #define GAME_TABLES 12u
 static void game_tables_measured(const Reddo2dGameCounts *counts, unsigned long long *bytes)
 {
-    bytes[11] = game_table_bytes(counts->tilemaps, sizeof(Reddo2dTilemap));
-    bytes[10] = game_table_bytes(counts->caster_points, sizeof(Reddo2dCasterPoint));
-    bytes[8] = game_table_bytes(counts->lights, sizeof(Reddo2dLight));
-    bytes[9] = game_table_bytes(counts->light_points, sizeof(Reddo2dLightPoint));
-    bytes[0] = game_table_bytes(counts->objects, sizeof(Reddo2dObject));
-    bytes[1] = game_table_bytes(counts->variables, sizeof(Reddo2dVariable));
-    bytes[2] = game_table_bytes(counts->placements, sizeof(Reddo2dPlacement));
-    bytes[3] = game_table_bytes(counts->atlases, sizeof(Reddo2dGameFile));
-    bytes[4] = game_table_bytes(counts->maps, sizeof(Reddo2dGameFile));
-    bytes[5] = game_table_bytes(counts->rules, sizeof(Reddo2dRule));
-    bytes[6] = game_table_bytes(counts->names, sizeof(Reddo2dNameKey));
-    bytes[7] = game_table_bytes(counts->sounds, sizeof(Reddo2dGameFile));
+    bytes[11] = game_table_bytes(counts->tilemaps, EMBED_SIZEOF(Reddo2dTilemap));
+    bytes[10] = game_table_bytes(counts->caster_points, EMBED_SIZEOF(Reddo2dCasterPoint));
+    bytes[8] = game_table_bytes(counts->lights, EMBED_SIZEOF(Reddo2dLight));
+    bytes[9] = game_table_bytes(counts->light_points, EMBED_SIZEOF(Reddo2dLightPoint));
+    bytes[0] = game_table_bytes(counts->objects, EMBED_SIZEOF(Reddo2dObject));
+    bytes[1] = game_table_bytes(counts->variables, EMBED_SIZEOF(Reddo2dVariable));
+    bytes[2] = game_table_bytes(counts->placements, EMBED_SIZEOF(Reddo2dPlacement));
+    bytes[3] = game_table_bytes(counts->atlases, EMBED_SIZEOF(Reddo2dGameFile));
+    bytes[4] = game_table_bytes(counts->maps, EMBED_SIZEOF(Reddo2dGameFile));
+    bytes[5] = game_table_bytes(counts->rules, EMBED_SIZEOF(Reddo2dRule));
+    bytes[6] = game_table_bytes(counts->names, EMBED_SIZEOF(Reddo2dNameKey));
+    bytes[7] = game_table_bytes(counts->sounds, EMBED_SIZEOF(Reddo2dGameFile));
 }
 
 unsigned long long reddo2d_game_bytes(const Reddo2dGameCfg *args)
@@ -138,7 +138,7 @@ void reddo2d_game_laid(const Reddo2dGameCfg *args)
     game->caster_points = (Reddo2dCasterPoint *)tables[10];
     game->tilemaps = (Reddo2dTilemap *)tables[11];
     game->room = *args->counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = sizeof(game->count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = EMBED_SIZEOF(game->count));
 }
 
 // The place of the line of the rule that the walk keeps, at `at` and the line `line`. The answer is REDDO2D_READ,
@@ -155,7 +155,7 @@ static unsigned int game_rule_kept(GameRead *read, unsigned int at)
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dRule *const rule = &game->rules[game->count.rules];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rule, .val = 0, .bytes = sizeof(*rule));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rule, .val = 0, .bytes = EMBED_SIZEOF(*rule));
     rule->at = at;
     rule->line = read->line;
     game->count.rules += 1u;
@@ -251,7 +251,7 @@ static unsigned int game_names_sorted(Reddo2dGame *game, const CellOwner *owner,
         }
     }
     game->count.names = at;
-    const unsigned int twice = statement_sorted(game->names, at, sizeof(Reddo2dNameKey), game_name_order, owner);
+    const unsigned int twice = statement_sorted(game->names, at, EMBED_SIZEOF(Reddo2dNameKey), game_name_order, owner);
     if (twice == 0u)
     {
         return REDDO2D_READ;
@@ -313,7 +313,7 @@ static unsigned int game_rules_read(Reddo2dGame *game, const char *text, unsigne
         game->view_sized = sizes ? 1u : game->view_sized;
     }
     *line_out = 0u;
-    return (statement_sorted(game->rules, game->count.rules, sizeof(Reddo2dRule), game_rule_order, owner) ==
+    return (statement_sorted(game->rules, game->count.rules, EMBED_SIZEOF(Reddo2dRule), game_rule_order, owner) ==
             REDDO2D_NONE)
                ? REDDO2D_NO_CELL
                : REDDO2D_READ;
@@ -322,15 +322,15 @@ static unsigned int game_rules_read(Reddo2dGame *game, const char *text, unsigne
 unsigned int reddo2d_game_read(const Reddo2dGameCfg *args)
 {
     Reddo2dGame *const game = args->game;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = sizeof(game->count));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->name, .val = 0, .bytes = sizeof(game->name));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = EMBED_SIZEOF(game->count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->name, .val = 0, .bytes = EMBED_SIZEOF(game->name));
     game->view_width = 320u;
     game->view_height = 180u;
     game->speed = 60u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->font, .val = 0, .bytes = sizeof(game->font));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->font, .val = 0, .bytes = EMBED_SIZEOF(game->font));
     game->font_size = 0u;
     game->font_line = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = game->style, .src = s_styles, .bytes = sizeof(game->style));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = game->style, .src = s_styles, .bytes = EMBED_SIZEOF(game->style));
     game->styles_given = 0u;
     game->hdr_scale = 0;
     game->light_scale = 0;
@@ -338,7 +338,7 @@ unsigned int reddo2d_game_read(const Reddo2dGameCfg *args)
     game->crop_frame = REDDO2D_CROP_WINDOWBOX;
     game->grid_snapping = REDDO2D_SNAPPING_NONE;
     game->filter_mode = REDDO2D_FILTER_RETRO_AA;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->head, .val = 0, .bytes = sizeof(game->head));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->head, .val = 0, .bytes = EMBED_SIZEOF(game->head));
     game->view_sized = 0u;
     GameRead read = {.game = game, .text = args->text};
     unsigned int answer = game_verbs_sorted() ? REDDO2D_READ : REDDO2D_UNKNOWN;
@@ -357,8 +357,8 @@ unsigned int reddo2d_game_read(const Reddo2dGameCfg *args)
     answer = (answer == REDDO2D_READ) ? game_rules_read(game, args->text, args->length, args->owner, &line) : answer;
     if (answer != REDDO2D_READ)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = sizeof(game->count));
-        if (args->line_out != NULL)
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = EMBED_SIZEOF(game->count));
+        if (args->line_out != EMBED_NULL)
         {
             *args->line_out = line;
         }
@@ -379,8 +379,9 @@ unsigned int reddo2d_game_checked(const Reddo2dGameCfg *args)
                                      .counts_out = &counts);
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
-    void *const cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : NULL;
-    answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    void *const cell =
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (cell == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer != REDDO2D_READ)
     {
         *args->line_out = 0u;

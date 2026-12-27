@@ -19,7 +19,7 @@ static char s_calls[2048];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -31,9 +31,9 @@ static void called(const char *word)
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json_out,
-                      .text = TEST_MANIFEST, .size = sizeof(TEST_MANIFEST) - 1u, .err_msg = &err_msg,
+                      .text = TEST_MANIFEST, .size = EMBED_SIZEOF(TEST_MANIFEST) - 1u, .err_msg = &err_msg,
                       .owner = g_executables_owner);
 }
 
@@ -45,7 +45,7 @@ static int s_program_beside;
 static char (*path_allocated_given(unsigned int *count, const CellOwner *owner)) [PATH_MAX_LEN] {
     (void)owner;
     *count = 0u;
-    return NULL;
+    return EMBED_NULL;
 }
 
 static void find_given(const ToolchainsJsonCfg *args)
@@ -83,8 +83,8 @@ static char *run_text(const char *text, unsigned long long *size)
 
 static int run_given(const WordsCtx *args)
 {
-    VerbaLinea line = {s_words_seen, sizeof(s_words_seen), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {s_words_seen, EMBED_SIZEOF(s_words_seen), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
         mmgr_line_put(&line, args->words[at]);
@@ -101,14 +101,14 @@ static int run_given(const WordsCtx *args)
     return 1;
 }
 
-// the lines that a job's run printed, NULL after the last
+// the lines that a job's run printed, EMBED_NULL after the last
 static const char *const *s_lines;
 
 static unsigned int lines_count_given(const RunnerLinesIndexCfg *args)
 {
     (void)args;
     unsigned int count = 0u;
-    while ((s_lines != NULL) && (s_lines[count] != NULL))
+    while ((s_lines != EMBED_NULL) && (s_lines[count] != EMBED_NULL))
     {
         count += 1u;
     }
@@ -132,12 +132,12 @@ static unsigned long long lines_read_given(const RunnerLinesIndexCfg *args)
     return CLI_UNITY_LENGTH(s_lines[args->index]);
 }
 
-// the values of a job, each a key and its value, NULL after the last key
+// the values of a job, each a key and its value, EMBED_NULL after the last key
 static const char *const *s_values;
 
 static const char *first_given(const ExecutablesKeyCtx *args)
 {
-    for (unsigned int at = 0u; (s_values != NULL) && (s_values[at] != NULL); at += 2u)
+    for (unsigned int at = 0u; (s_values != EMBED_NULL) && (s_values[at] != EMBED_NULL); at += 2u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = s_values[at], .other = args->key, .cap = 64u}))
         {
@@ -157,7 +157,7 @@ static int s_artifact_found;
 
 static int artifact_given(const ExecutablesNameOutCtx *args)
 {
-    called((args->config != NULL) ? args->config : "meson");
+    called((args->config != EMBED_NULL) ? args->config : "meson");
     VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->build);
     mmgr_line_ch(&line, '/');
@@ -200,7 +200,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // whether the stand-in of the lines' index reads the tree's own index, for the cases of the first suite
@@ -234,7 +235,7 @@ static int s_tree_own;
 // the folder of the case, and why a call failed
 static char s_root[PATH_MAX_LEN];
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err_msg = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -245,9 +246,10 @@ static const char *why_read(void)
 // whether the reason holds `text`
 static int why_holds(const char *text)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = why_read(), .cap = sizeof(s_why), .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = why_read(),
+                                          .cap = EMBED_SIZEOF(s_why),
+                                          .other = text,
+                                          .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != EMBED_NULL;
 }
 
 // ---- the fixture of the first suite of executables.c ----
@@ -263,7 +265,7 @@ static const char *program_in(const char *folder, const char *program)
 {
     static char s_requested[PATH_MAX_LEN];
     char file[NAME_MAX_LEN];
-    VerbaLinea line = {s_requested, sizeof(s_requested), 0ULL};
+    VerbaLinea line = {s_requested, EMBED_SIZEOF(s_requested), 0ULL};
     EMBED_CALL(executables_name_out_folder_internal.program_file, ExecutablesNameOutFolderCtx, .name = program,
                .out = file);
     mmgr_line_put(&line, folder);
@@ -290,8 +292,8 @@ void setUp(void)
     s_out = "";
     s_err = "";
     s_words_seen[0] = '\0';
-    s_lines = NULL;
-    s_values = NULL;
+    s_lines = EMBED_NULL;
+    s_values = EMBED_NULL;
     s_artifact_found = 1;
     s_spec_named = 1;
     cli_unity_folder("executables", s_root);
@@ -352,7 +354,7 @@ static int version_of(const char *out, int patch)
     return executables_version_read(&(ExecutablesVersionCfg){.program = "node",
                                                              .major = &s_major,
                                                              .minor = &s_minor,
-                                                             .patch = patch ? &s_patch : NULL,
+                                                             .patch = patch ? &s_patch : EMBED_NULL,
                                                              .err_msg = &s_err_msg});
 }
 
@@ -417,10 +419,10 @@ void test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line(void)
     TEST_ASSERT_FALSE(output_of((const char *const[]){"build"}, 1u));
     TEST_ASSERT_EQUAL_STRING("cargo build: error: no Cargo.toml", why_read());
     s_starts = 0;
-    TEST_ASSERT_FALSE(output_of(NULL, 0u));
+    TEST_ASSERT_FALSE(output_of(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("cargo : no such program", why_read());
     s_has_program = 0;
-    TEST_ASSERT_FALSE(output_of(NULL, 0u));
+    TEST_ASSERT_FALSE(output_of(EMBED_NULL, 0u));
 }
 
 // ---- the artifact of a job ----
@@ -430,14 +432,14 @@ static int artifact_of(const char *id, char *path)
 {
     s_err_msg.at = 0ULL;
     return executables_init(&(ExecutablesPathCfg){
-        .path = path, .err_msg = &s_err_msg, .values = NULL, .root = s_root, .id = id, .lines = NULL});
+        .path = path, .err_msg = &s_err_msg, .values = EMBED_NULL, .root = s_root, .id = id, .lines = EMBED_NULL});
 }
 
 // the path `rest` under the folder of the case, made a file where `made` is 1
 static const char *under_root(const char *rest, int made)
 {
     static char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, rest);
@@ -458,7 +460,7 @@ static const char *under_root(const char *rest, int made)
 static const char *program_named(const char *rest)
 {
     static char named[PATH_MAX_LEN];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&line, rest);
     mmgr_line_put(&line, system_facts()->program_end);
     (void)mmgr_line_finish(&line);
@@ -479,10 +481,14 @@ void test_an_id_that_names_no_executable_job_or_build_script_says_so(void)
     TEST_ASSERT_FALSE(artifact_of("execut:able/x", path));
     // a tree with an empty name, whose script of no name joins to a path with no parent
     s_err_msg.at = 0ULL;
-    TEST_ASSERT_FALSE(executables_init(&(ExecutablesPathCfg){
-        .path = path, .err_msg = &s_err_msg, .values = NULL, .root = "", .id = "executable/:app", .lines = NULL}));
+    TEST_ASSERT_FALSE(executables_init(&(ExecutablesPathCfg){.path = path,
+                                                             .err_msg = &s_err_msg,
+                                                             .values = EMBED_NULL,
+                                                             .root = "",
+                                                             .id = "executable/:app",
+                                                             .lines = EMBED_NULL}));
     static char expected[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "executables.not-build-script",
                                            .out = &line,
                                            .names = (const char *const[]){"script"},
@@ -497,7 +503,7 @@ void test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target(void)
     char path[PATH_MAX_LEN];
     cli_unity_file(s_root, "Cargo.toml", "[package]\n");
     static char target[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {target, sizeof(target), 0ULL};
+    VerbaLinea line = {target, EMBED_SIZEOF(target), 0ULL};
     mmgr_line_put(&line, "{\"target_directory\":\"");
     // the folder escaped as a JSON string holds it, as a folder of Windows holds backslashes
     // Explicit cast reads the folder's text as its bytes
@@ -544,7 +550,7 @@ void test_cargo_s_target_folder_past_the_room_of_a_path_says_why(void)
     char path[PATH_MAX_LEN];
     cli_unity_file(s_root, "Cargo.toml", "[package]\n");
     static char target[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {target, sizeof(target), 0ULL};
+    VerbaLinea line = {target, EMBED_SIZEOF(target), 0ULL};
     mmgr_line_put(&line, "{\"target_directory\":\"/");
     for (unsigned int at = 1u; at < PATH_MAX_LEN; at += 1u)
     {
@@ -563,7 +569,7 @@ void test_cmake_and_meson_artifacts_come_from_their_build_folders(void)
     TEST_ASSERT_FALSE(artifact_of("executable/CMakeLists.txt:app", path));
     TEST_ASSERT_EQUAL_STRING(" Debug", s_calls);
     static char made[PATH_MAX_LEN];
-    VerbaLinea line = {made, sizeof(made), 0ULL};
+    VerbaLinea line = {made, EMBED_SIZEOF(made), 0ULL};
     mmgr_line_put(&line, "build/Debug/app");
     (void)mmgr_line_finish(&line);
     (void)under_root(made, 1);
@@ -610,38 +616,38 @@ static int dotnet_of(const char *name, char *path)
 {
     s_err_msg.at = 0ULL;
     return executables_dotnet_artifact(
-        &(ExecutablesNameOutErrMsgCtx){.name = name, .out = path, .err_msg = &s_err_msg, .lines = NULL});
+        &(ExecutablesNameOutErrMsgCtx){.name = name, .out = path, .err_msg = &s_err_msg, .lines = EMBED_NULL});
 }
 
 void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
 {
     char path[PATH_MAX_LEN];
     static const char *const lines[5] = {"  app -> /old/app.dll", "noise", "  app -> /out/app.dll  ", "lib -> /x/",
-                                         NULL};
+                                         EMBED_NULL};
     s_lines = lines;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING(program_named("/out/app"), path);
-    static const char *const published[2] = {"app -> /pub/", NULL};
+    static const char *const published[2] = {"app -> /pub/", EMBED_NULL};
     s_lines = published;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING(program_named("/pub/app"), path);
     // a folder on the disk that the line names with no slash, and an assembly with no folder
     static char folder_line[PATH_MAX_LEN + 16u];
-    VerbaLinea line = {folder_line, sizeof(folder_line), 0ULL};
+    VerbaLinea line = {folder_line, EMBED_SIZEOF(folder_line), 0ULL};
     mmgr_line_put(&line, "app -> ");
     mmgr_line_put(&line, s_root);
     (void)mmgr_line_finish(&line);
-    static const char *folder_lines[2] = {NULL, NULL};
+    static const char *folder_lines[2] = {EMBED_NULL, EMBED_NULL};
     folder_lines[0] = folder_line;
     s_lines = folder_lines;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING(under_root(program_named("app"), 0), path);
-    static const char *const bare[2] = {"app -> app.DLL", NULL};
+    static const char *const bare[2] = {"app -> app.DLL", EMBED_NULL};
     s_lines = bare;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING(program_named("app"), path);
     // a line of a file that is neither, which the call takes as it is
-    static const char *const other[2] = {"app -> /out/app.so", NULL};
+    static const char *const other[2] = {"app -> /out/app.so", EMBED_NULL};
     s_lines = other;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING("/out/app.so", path);
@@ -650,17 +656,17 @@ void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         static char near_line[64];
-        VerbaLinea line_text = {near_line, sizeof(near_line), 0ULL};
+        VerbaLinea line_text = {near_line, EMBED_SIZEOF(near_line), 0ULL};
         mmgr_line_put(&line_text, "app -> ");
         mmgr_line_put(&line_text, near[at]);
         (void)mmgr_line_finish(&line_text);
-        static const char *near_lines[2] = {NULL, NULL};
+        static const char *near_lines[2] = {EMBED_NULL, EMBED_NULL};
         near_lines[0] = near_line;
         s_lines = near_lines;
         TEST_ASSERT_TRUE(dotnet_of("app", path));
         TEST_ASSERT_EQUAL_STRING(near[at], path);
     }
-    static const char *const windows[2] = {"app -> C:\\pub\\", NULL};
+    static const char *const windows[2] = {"app -> C:\\pub\\", EMBED_NULL};
     s_lines = windows;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING(program_named("C:\\pub\\app"), path);
@@ -671,7 +677,7 @@ void test_dotnet_s_lines_with_no_line_of_the_project_say_so(void)
     char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(dotnet_of("app", path));
     TEST_ASSERT_TRUE(why_holds("app"));
-    static const char *const lines[3] = {"ap", "lib -> /x/lib.dll", NULL};
+    static const char *const lines[3] = {"ap", "lib -> /x/lib.dll", EMBED_NULL};
     s_lines = lines;
     TEST_ASSERT_FALSE(dotnet_of("app", path));
     // the cell of the lines refused
@@ -682,7 +688,7 @@ void test_dotnet_s_lines_with_no_line_of_the_project_say_so(void)
 void test_a_job_of_dotnet_takes_its_artifact_from_its_lines(void)
 {
     char path[PATH_MAX_LEN];
-    static const char *const lines[2] = {"app -> /none/app.dll", NULL};
+    static const char *const lines[2] = {"app -> /none/app.dll", EMBED_NULL};
     s_lines = lines;
     TEST_ASSERT_FALSE(artifact_of("executable/app.csproj:app", path));
     TEST_ASSERT_TRUE(why_holds("/none/app"));
@@ -697,9 +703,9 @@ void test_a_dotnet_program_is_adjacent_the_assembly_built(void)
     // the tree's own index reads the lines of the old suite's ring
     s_tree_own = 1;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_run_lines, .text = s_built,
-               .length = sizeof(s_built) - 1u);
+               .length = EMBED_SIZEOF(s_built) - 1u);
     TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact, ExecutablesNameOutErrMsgCtx,
                                 .name = "Hello", .lines = &s_run_lines, .out = out, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Debug/net10.0/", "Hello"), out);
@@ -712,9 +718,9 @@ void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(voi
     // the tree's own index reads the lines of the old suite's ring
     s_tree_own = 1;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_run_lines, .text = s_published,
-               .length = sizeof(s_published) - 1u);
+               .length = EMBED_SIZEOF(s_published) - 1u);
     TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact, ExecutablesNameOutErrMsgCtx,
                                 .name = "Hello", .lines = &s_run_lines, .out = out, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Release/net10.0/win-x64/publish/", "Hello"), out);

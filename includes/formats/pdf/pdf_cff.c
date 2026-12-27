@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pdf_cff.c: a compact font read, and its glyphs outlined, as Adobe's notes 5176 and 5177 give the format and the
-// glyph programs of type 2. The font stays as its bytes, and each index gives the range of an entry when a caller asks. A
-// glyph program runs on a stack of numbers, and its lines and curves go into a path through the caller's matrix
+// glyph programs of type 2. The font stays as its bytes, and each index gives the range of an entry when a caller asks.
+// A glyph program runs on a stack of numbers, and its lines and curves go into a path through the caller's matrix
 #include "pdf_internal.h"
 
 // the numbers of a stack, the deepest subroutines, and the operands of a dictionary
@@ -93,7 +93,8 @@ static float cff_operand(const PdfCff *cff, unsigned int first, unsigned long lo
     }
     if (first == 30u)
     {
-        // the digits of a real number, two to a byte: a point, an exponent with or without a minus, a minus, and the end
+        // the digits of a real number, two to a byte: a point, an exponent with or without a minus, a minus, and the
+        // end
         double number = 0.0;
         double place = 1.0;
         int power = 0;
@@ -164,7 +165,7 @@ static unsigned int cff_key(const PdfCff *cff, unsigned long long from, unsigned
         at += (first == 12u) ? 1ULL : 0ULL;
         if (found == operator_named)
         {
-            memor.cpy(&(MemoriaCfg){.dst = out, .src = operand, .bytes = count * sizeof(float)});
+            memor.cpy(&(MemoriaCfg){.dst = out, .src = operand, .bytes = count * EMBED_SIZEOF(float)});
             return count;
         }
         count = 0u;
@@ -198,7 +199,7 @@ static unsigned long long cff_local(const PdfCff *cff, unsigned long long from, 
 
 int pdf_cff_read(const unsigned char *bytes, unsigned long long size, PdfCff *cff)
 {
-    memor.set(&(MemoriaCfg){.dst = cff, .val = 0, .bytes = sizeof(*cff)});
+    memor.set(&(MemoriaCfg){.dst = cff, .val = 0, .bytes = EMBED_SIZEOF(*cff)});
     cff->bytes = bytes;
     cff->size = size;
     unsigned long long from = 0ULL;
@@ -240,7 +241,8 @@ int pdf_cff_read(const unsigned char *bytes, unsigned long long size, PdfCff *cf
     cff->glyphs = cff_half(cff, cff->glyphs_index);
     static const float s_thousandth[6] = {0.001f, 0.0f, 0.0f, 0.001f, 0.0f, 0.0f};
     const int shaped = cff_key(cff, from, to, CFF_MATRIX, operand) == 6u;
-    memor.cpy(&(MemoriaCfg){.dst = cff->matrix, .src = shaped ? operand : s_thousandth, .bytes = sizeof(cff->matrix)});
+    memor.cpy(
+        &(MemoriaCfg){.dst = cff->matrix, .src = shaped ? operand : s_thousandth, .bytes = EMBED_SIZEOF(cff->matrix)});
     cff->parts = 1u;
     cff->local_index[0] = cff_local(cff, from, to);
     if (cff->by_cid)
@@ -258,7 +260,7 @@ int pdf_cff_read(const unsigned char *bytes, unsigned long long size, PdfCff *cf
                 const int own = !shaped && (part == 0u) && (cff_key(cff, from, to, CFF_MATRIX, operand) == 6u);
                 if (own)
                 {
-                    memor.cpy(&(MemoriaCfg){.dst = cff->matrix, .src = operand, .bytes = sizeof(cff->matrix)});
+                    memor.cpy(&(MemoriaCfg){.dst = cff->matrix, .src = operand, .bytes = EMBED_SIZEOF(cff->matrix)});
                 }
             }
         }
@@ -332,7 +334,7 @@ unsigned int pdf_cff_cid(const PdfCff *cff, unsigned int cid)
 
 unsigned int pdf_cff_named(const PdfCff *cff, const char *name, unsigned int length)
 {
-    if (cff->by_cid || (name == NULL))
+    if (cff->by_cid || (name == EMBED_NULL))
     {
         return 0u;
     }
@@ -343,14 +345,14 @@ unsigned int pdf_cff_named(const PdfCff *cff, const char *name, unsigned int len
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
         unsigned long long known_length =
-            (known != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = known, .cap = 64u}) : 0ULL;
+            (known != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = known, .cap = 64u}) : 0ULL;
         // the strings of the font start after the 391 standard ones
         if ((string >= 391u) && cff_entry(cff, cff->names_index, string - 391u, &from, &to))
         {
             known = (const char *)(const void *)(cff->bytes + from);
             known_length = to - from;
         }
-        if ((known != NULL) && (known_length == length) &&
+        if ((known != EMBED_NULL) && (known_length == length) &&
             (memor.cmp(&(MemoriaCfg){.src = known, .other = name, .bytes = length}) == 0))
         {
             return glyph;
@@ -365,7 +367,7 @@ unsigned int pdf_cff_code(const PdfCff *cff, unsigned int code)
     {
         const char *const name = pdf_code_name(PDF_ENCODING_STANDARD, code);
         const unsigned long long length =
-            (name != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64u}) : 0ULL;
+            (name != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64u}) : 0ULL;
         // a name is far inside an unsigned int
         return pdf_cff_named(cff, name, (unsigned int)length);
     }
@@ -395,8 +397,8 @@ unsigned int pdf_cff_code(const PdfCff *cff, unsigned int code)
 
 // ---- the glyph programs ----
 
-// The run of one glyph program. It holds the font, the local subroutines, the path and the matrix to it. Then the stack,
-// the pen, the count of the hints, whether a part of the outline is open, and whether the first width is past
+// The run of one glyph program. It holds the font, the local subroutines, the path and the matrix to it. Then the
+// stack, the pen, the count of the hints, whether a part of the outline is open, and whether the first width is past
 typedef struct
 {
     const PdfCff *cff;
@@ -418,7 +420,7 @@ static void run_closed(CffRun *run)
 {
     if (run->open)
     {
-        pdf_path_step(run->path, PDF_CLOSE, NULL);
+        pdf_path_step(run->path, PDF_CLOSE, EMBED_NULL);
     }
     run->open = 0;
 }
@@ -462,7 +464,8 @@ static void run_width_passed(CffRun *run, int extra)
     if (!run->wide && extra && (run->count != 0u))
     {
         run->count -= 1u;
-        memor.move_down(&(MemoriaCfg){.dst = run->stack, .src = run->stack + 1, .bytes = run->count * sizeof(float)});
+        memor.move_down(
+            &(MemoriaCfg){.dst = run->stack, .src = run->stack + 1, .bytes = run->count * EMBED_SIZEOF(float)});
     }
     run->wide = 1;
 }
@@ -502,8 +505,8 @@ static void run_flat(CffRun *run, int level)
     while ((at + 4u) <= run->count)
     {
         const float *const from = run->stack + at;
-        const float by[6] = {level ? from[0] : other,   level ? other : from[0], from[1], from[2],
-                             level ? from[3] : 0.0f, level ? 0.0f : from[3]};
+        const float by[6] = {level ? from[0] : other, level ? other : from[0], from[1], from[2],
+                             level ? from[3] : 0.0f,  level ? 0.0f : from[3]};
         run_curve(run, by);
         other = 0.0f;
         at += 4u;

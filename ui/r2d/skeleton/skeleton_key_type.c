@@ -42,7 +42,7 @@ static const unsigned int s_types[] = {
     [REDDO2D_TIMELINE_EVENT] = R2D_SKELETON_KEY_EVENT,
     [REDDO2D_TIMELINE_FOLDER] = R2D_SKELETON_KEY_DRAWORDER,
 };
-#define KEY_TYPE_TIMELINES (sizeof(s_types) / sizeof(s_types[0]))
+#define KEY_TYPE_TIMELINES (EMBED_SIZEOF(s_types) / EMBED_SIZEOF(s_types[0]))
 _Static_assert(KEY_TYPE_TIMELINES == REDDO2D_TIMELINES,
                "skeleton_key_type.c: each timeline of the skeleton has a type");
 
@@ -52,7 +52,7 @@ static const unsigned int s_mixes[] = {
     [REDDO2D_CONSTRAINT_PATH] = R2D_SKELETON_KEY_PATH,     [REDDO2D_CONSTRAINT_PHYSICS] = R2D_SKELETON_KEY_PHYSICS,
     [REDDO2D_CONSTRAINT_SLIDER] = R2D_SKELETON_KEY_SLIDER,
 };
-#define KEY_TYPE_CONSTRAINTS (sizeof(s_mixes) / sizeof(s_mixes[0]))
+#define KEY_TYPE_CONSTRAINTS (EMBED_SIZEOF(s_mixes) / EMBED_SIZEOF(s_mixes[0]))
 
 // The place of a key in the order of the rows, in one number. The row is in the high 10 bits, and the frames in parts
 // are in the next 32. The place in the table of keys is in the low 22
@@ -116,8 +116,8 @@ void r2d_skeleton_key_type_mixed(const R2dSkeletonKeyTypeCfg *args)
         return;
     }
     unsigned long long *const places =
-        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(unsigned long long), args->owner);
-    if (places == NULL)
+        g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(unsigned long long), args->owner);
+    if (places == EMBED_NULL)
     {
         return;
     }
@@ -134,9 +134,9 @@ void r2d_skeleton_key_type_mixed(const R2dSkeletonKeyTypeCfg *args)
         }
     }
     // each place holds the number of its key, and thus no two of them are the same
-    const unsigned int sorted =
-        EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = places, .count = put,
-                   .bytes = sizeof(unsigned long long), .order = r2d_skeleton_sorted.name_order, .owner = args->owner);
+    const unsigned int sorted = EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = places, .count = put,
+                                           .bytes = EMBED_SIZEOF(unsigned long long),
+                                           .order = r2d_skeleton_sorted.name_order, .owner = args->owner);
     unsigned int from = 0u;
     while (from < sorted)
     {

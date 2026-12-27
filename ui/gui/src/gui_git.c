@@ -122,9 +122,9 @@ static void git_action(const GuiPaneCfg *args)
         return;
     }
     const char *const command = EMBED_CALL(cli_pane_commands.git, CliPaneCommandsCfg, .which = args->which);
-    if ((command[0] != '\0') && (args->command_run != NULL))
+    if ((command[0] != '\0') && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, command, NULL, 0u);
+        (void)args->command_run(args->context, command, EMBED_NULL, 0u);
     }
 }
 
@@ -388,14 +388,14 @@ static int git_menu(const GuiPaneCfg *args)
     return EMBED_CALL(cli_git_log.menu, CliGitLogCfg, .at = args->row);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *git_row_text(const GuiPaneCfg *args)
 {
     static CliGitLogRow s_named;
     if (!EMBED_CALL(cli_git_log.row, CliGitLogCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;

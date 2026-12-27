@@ -10,7 +10,7 @@
 #include "../container_write.h"
 
 // the layout of a cubin, in the folder of this file in the tree that the build used, read once for each process. The
-// return is NULL where the read failed, with the reason printed
+// return is EMBED_NULL where the read failed, with the reason printed
 static const ContainerLayout *cubin_layout(void)
 {
     static ContainerLayout s_layout;
@@ -22,25 +22,27 @@ static const ContainerLayout *cubin_layout(void)
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
         const char *const back =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-        const char *const slash = (back == NULL) ? forward : ((forward == NULL) || (back > forward)) ? back : forward;
+        const char *const slash = (back == EMBED_NULL)                            ? forward
+                                  : ((forward == EMBED_NULL) || (back > forward)) ? back
+                                                                                  : forward;
         // the folder is __FILE__ up to and with its last slash, and a file named with no folder is in this one
-        const int folder = (slash != NULL) ? (int)((slash - file) + 1) : 0;
+        const int folder = (slash != EMBED_NULL) ? (int)((slash - file) + 1) : 0;
         char path[1024];
         {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put_max(&buffer_line, file, (embed_word)(folder));
             mmgr_line_put(&buffer_line, "elf64_nvidia.tsv");
             (void)mmgr_line_finish(&buffer_line);
         }
         s_read = container_layout_read(&s_layout, path) ? 1 : -1;
     }
-    return (s_read == 1) ? &s_layout : NULL;
+    return (s_read == 1) ? &s_layout : EMBED_NULL;
 }
 
 int cubin_write(const CubinWrite *args, unsigned char *written, unsigned long long room, unsigned long long *size)
 {
     const ContainerLayout *const layout = cubin_layout();
-    if (layout == NULL)
+    if (layout == EMBED_NULL)
     {
         return 0;
     }
@@ -53,7 +55,7 @@ int cubin_kernels_write(const CubinKernels *args, unsigned char *written, unsign
                         unsigned long long *size)
 {
     const ContainerLayout *const layout = cubin_layout();
-    if (layout == NULL)
+    if (layout == EMBED_NULL)
     {
         return 0;
     }
@@ -65,7 +67,7 @@ int cubin_code_of(const unsigned char *pattern, unsigned long long pattern_size,
                   unsigned long long *offset, unsigned long long *size)
 {
     const ContainerLayout *const layout = cubin_layout();
-    return (layout != NULL) && container_part_code(layout, pattern, pattern_size, kernel, offset, size);
+    return (layout != EMBED_NULL) && container_part_code(layout, pattern, pattern_size, kernel, offset, size);
 }
 
 // the value of one hex digit, or 16 where `digit` is none
@@ -86,7 +88,7 @@ unsigned long long cubin_pattern_read(const char *path, unsigned char *pattern, 
                                       unsigned int kernel_room)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -102,12 +104,12 @@ unsigned long long cubin_pattern_read(const char *path, unsigned char *pattern, 
     int fits = 1;
     kernel[0] = '\0';
     char line[512];
-    while (fits && (platform_file_text_read(line, sizeof(line), file) != NULL))
+    while (fits && (platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL))
     {
         char name[256];
         const char *read = line;
         if (line_characters(&read, "container ") && line_characters(&read, "kernel ") &&
-            line_word(&read, name, sizeof(name)))
+            line_word(&read, name, EMBED_SIZEOF(name)))
         {
             {
                 VerbaLinea buffer_line = mmgr_line_over(kernel, kernel_room);
@@ -153,33 +155,34 @@ unsigned int cubin_exits_find(const unsigned char *code, unsigned long long code
                               unsigned int *exits, unsigned int room)
 {
     const ContainerLayout *const layout = cubin_layout();
-    return (layout != NULL) ? container_endings_find(layout, code, code_size, exit_low, exits, room) : 0u;
+    return (layout != EMBED_NULL) ? container_endings_find(layout, code, code_size, exit_low, exits, room) : 0u;
 }
 
 unsigned int cubin_exits_read(const unsigned char *pattern, unsigned long long pattern_size, const char *kernel,
                               unsigned int *exits, unsigned int room)
 {
     const ContainerLayout *const layout = cubin_layout();
-    return (layout != NULL) ? container_exits_read(layout, pattern, pattern_size, kernel, exits, room) : 0u;
+    return (layout != EMBED_NULL) ? container_exits_read(layout, pattern, pattern_size, kernel, exits, room) : 0u;
 }
 
 unsigned int cubin_registers_read(const unsigned char *pattern, unsigned long long pattern_size, const char *kernel)
 {
     const ContainerLayout *const layout = cubin_layout();
-    return (layout != NULL) ? container_registers_read(layout, pattern, pattern_size, kernel) : 0u;
+    return (layout != EMBED_NULL) ? container_registers_read(layout, pattern, pattern_size, kernel) : 0u;
 }
 
 unsigned int cubin_code_sections(const unsigned char *cubin, unsigned long long size, unsigned long long *offsets,
                                  unsigned long long *sizes, unsigned int room)
 {
     const ContainerLayout *const layout = cubin_layout();
-    return (layout != NULL) ? container_code_sections(layout, cubin, size, offsets, sizes, room) : 0u;
+    return (layout != EMBED_NULL) ? container_code_sections(layout, cubin, size, offsets, sizes, room) : 0u;
 }
 
 unsigned int cubin_constant_sections(const unsigned char *cubin, unsigned long long size, unsigned long long *offsets,
                                      unsigned long long *sizes, unsigned int room)
 {
     const ContainerLayout *const layout = cubin_layout();
-    return (layout != NULL) ? container_named_sections(layout, cubin, size, "section.constant", offsets, sizes, room)
-                            : 0u;
+    return (layout != EMBED_NULL)
+               ? container_named_sections(layout, cubin, size, "section.constant", offsets, sizes, room)
+               : 0u;
 }

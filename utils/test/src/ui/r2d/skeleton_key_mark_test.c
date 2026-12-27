@@ -125,7 +125,7 @@ static void rows_used(const Reddo2dSkeleton *skeleton, void *context)
 static void sample_used(void (*use)(const Reddo2dSkeleton *skeleton, void *context))
 {
     int used = 0;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = use, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text reads");
 }

@@ -44,7 +44,7 @@ typedef struct
     int displayed;
 } Crumbs;
 
-static Crumbs s_crumbs = {NULL, 0ULL, 0u, {0}, 0ULL, 0ULL, 1};
+static Crumbs s_crumbs = {EMBED_NULL, 0ULL, 0u, {0}, 0ULL, 0ULL, 1};
 
 // The jobs of the crumbs, on a claim and job ring of their own. Only a job reads and writes them
 static JobRing s_crumbs_jobs = JOB_RING_INIT(s_crumbs_jobs);
@@ -71,7 +71,7 @@ EMBED_INLINE void crumbs_released(const CrumbsCtx *args)
 {
     (void)args;
     (void)g_platform_guard->movable_buf_release(s_crumbs.cell, g_widgets_owner);
-    s_crumbs.cell = NULL;
+    s_crumbs.cell = EMBED_NULL;
     s_crumbs.text_at = 0ULL;
     s_crumbs.count = 0u;
     s_crumbs.path[0] = '\0';
@@ -135,8 +135,9 @@ static void cli_crumbs_begin_run(const CliCrumbsCfg *args)
 {
     char saved_text[16];
     const char *const saved = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = CLI_CRUMBS_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
-    s_crumbs.displayed = (saved == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "false", .cap = 8ULL});
+        .entries = args->entries, .key = CLI_CRUMBS_KEY, .out = saved_text, .capacity = EMBED_SIZEOF(saved_text)});
+    s_crumbs.displayed =
+        (saved == EMBED_NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "false", .cap = 8ULL});
 }
 
 // One cli_crumbs_begin as a job: what the caller asks
@@ -159,12 +160,12 @@ void cli_crumbs_begin(const CliCrumbsCfg *args)
 
 static void cli_crumbs_read_run(const CliCrumbsCfg *args)
 {
-    if (!s_crumbs.displayed || (args->path == NULL) || (args->path[0] == '\0'))
+    if (!s_crumbs.displayed || (args->path == EMBED_NULL) || (args->path[0] == '\0'))
     {
         EMBED_CALL(crumbs_released, CrumbsCtx, .at = 0u);
         return;
     }
-    const int same = (s_crumbs.cell != NULL) &&
+    const int same = (s_crumbs.cell != EMBED_NULL) &&
                      cellul.eq(&(CatenaFinitaCfg){.src = s_crumbs.path, .other = args->path, .cap = PATH_MAX_LEN}) &&
                      (args->line >= s_crumbs.from) && (args->line < s_crumbs.to);
     if (same)
@@ -174,7 +175,7 @@ static void cli_crumbs_read_run(const CliCrumbsCfg *args)
     // the outline read anew for the file, and the declarations the line is in
     unsigned int chain[OUTLINE_DEEPEST + 1u];
     unsigned int chained = 0u;
-    if (args->key != NULL)
+    if (args->key != EMBED_NULL)
     {
         EMBED_CALL(code_outline.read, OutlineCfg, .key = args->key, .path = args->path);
         EMBED_CALL(crumbs_chain_read, CrumbsCtx, .line = args->line, .chain = chain, .chain_count = &chained);
@@ -200,10 +201,10 @@ static void cli_crumbs_read_run(const CliCrumbsCfg *args)
     }
     const unsigned int count = (parts + chained < CLI_CRUMBS_MAX) ? parts + chained : CLI_CRUMBS_MAX;
     // the rows and texts positioned in a scratch of the temporary tier, then written into a movable cell of their bytes
-    const unsigned long long rows_bytes = (unsigned long long)count * sizeof(CrumbStored);
+    const unsigned long long rows_bytes = (unsigned long long)count * EMBED_SIZEOF(CrumbStored);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(rows_bytes + bytes, g_widgets_owner);
     EMBED_CALL(crumbs_released, CrumbsCtx, .at = 0u);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -242,7 +243,7 @@ static void cli_crumbs_read_run(const CliCrumbsCfg *args)
     }
     const embed_word positioned_bytes = (embed_word)rows_bytes + (embed_word)used;
     s_crumbs.cell = g_platform_guard->movable_buf_alloc(positioned_bytes, g_widgets_owner);
-    if (s_crumbs.cell != NULL)
+    if (s_crumbs.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_crumbs.cell, .src = cell, .bytes = positioned_bytes});
@@ -307,9 +308,9 @@ static int cli_crumbs_row_run(const CliCrumbsCfg *args)
     CrumbStored stored = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_crumbs.cell,
-                            .offset = (unsigned long long)args->at * sizeof(stored),
+                            .offset = (unsigned long long)args->at * EMBED_SIZEOF(stored),
                             .dst = &stored,
-                            .bytes = sizeof(stored)});
+                            .bytes = EMBED_SIZEOF(stored)});
     args->row->type = stored.type;
     args->row->length = stored.length;
     args->row->depth = stored.depth;
@@ -371,8 +372,9 @@ EMBED_INLINE int crumbs_menu_built(const CrumbsMenuCtx *args)
     {
         bytes += args->rows[at].label_length + args->rows[at].word_length + 2ULL;
     }
-    char *const texts = (args->count != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_widgets_owner) : NULL;
-    if (texts == NULL)
+    char *const texts =
+        (args->count != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_widgets_owner) : EMBED_NULL;
+    if (texts == EMBED_NULL)
     {
         return 0;
     }
@@ -426,7 +428,7 @@ EMBED_INLINE int crumbs_folder_menu(const CrumbsCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = folder, .src = s_crumbs.path, .bytes = args->at});
     folder[args->at] = '\0';
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int built = 0;
     (void)EMBED_CALL(cli_files_listing.entries_each, CliFilesEntriesCfg, .root = args->root, .dir = folder,
                      .each = crumbs_folder_rows, .context = &built, .err_msg = &err_msg);
@@ -470,7 +472,7 @@ EMBED_INLINE int crumbs_symbol_menu(const CrumbsCtx *args)
         }
         VerbaLinea line = {digits[count], CRUMBS_DIGITS, 0ULL};
         mmgr_line_decimal(&line, row.line, 1u);
-        memor.cpy(&(MemoriaCfg){.dst = names[count], .src = row.name, .bytes = sizeof(names[count])});
+        memor.cpy(&(MemoriaCfg){.dst = names[count], .src = row.name, .bytes = EMBED_SIZEOF(names[count])});
         menu[count] = (CrumbsMenuRow){names[count], row.length, digits[count], mmgr_line_finish(&line)};
         count += 1u;
     }
@@ -486,9 +488,9 @@ static int cli_crumbs_menu_run(const CliCrumbsCfg *args)
     CrumbStored stored = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_crumbs.cell,
-                            .offset = (unsigned long long)args->at * sizeof(stored),
+                            .offset = (unsigned long long)args->at * EMBED_SIZEOF(stored),
                             .dst = &stored,
-                            .bytes = sizeof(stored)});
+                            .bytes = EMBED_SIZEOF(stored)});
     if (stored.type == CLI_CRUMB_SYMBOL)
     {
         return EMBED_CALL(crumbs_symbol_menu, CrumbsCtx, .at = stored.outline, .depth = stored.depth);
@@ -521,7 +523,7 @@ int cli_crumbs_menu(const CliCrumbsCfg *args)
 
 int cli_crumbs_go(const CliCrumbsCfg *args)
 {
-    if ((args->text == NULL) || (args->text[0] == '\0'))
+    if ((args->text == EMBED_NULL) || (args->text[0] == '\0'))
     {
         return 0;
     }
@@ -576,7 +578,7 @@ static void cli_crumbs_displayed_set_run(const CliCrumbsCfg *args)
     }
     // the folder the save writes into and the error line, for the save alone
     char *const folder = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_widgets_owner);
-    if (folder == NULL)
+    if (folder == EMBED_NULL)
     {
         return;
     }

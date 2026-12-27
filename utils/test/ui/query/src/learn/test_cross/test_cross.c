@@ -58,8 +58,8 @@ void tearDown(void)
 void test_the_cross_has_no_base_where_none_is_named(void)
 {
     const char *base = "x";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = NULL,
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = EMBED_NULL,
                                 .count = 0u, .base_pointer = &base, .err_msg = &err_msg));
     TEST_ASSERT_NULL(base);
 }
@@ -68,7 +68,7 @@ void test_the_cross_reads_its_base(void)
 {
     static const char *const s_base[2] = {"--base", "a.cu"};
     const char *base = "x";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = s_base,
                                 .count = 2u, .base_pointer = &base, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("a.cu", base);
@@ -79,7 +79,7 @@ void test_a_base_not_written_as_the_cross_reads_it_is_refused(void)
     static const char *const s_base[2] = {"--base", "a.cu"};
     static const char *const s_word[1] = {"a.cu"};
     const char *base = "x";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = s_word,
                                  .count = 1u, .base_pointer = &base, .err_msg = &err_msg));
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = s_base,
@@ -96,7 +96,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -105,13 +105,14 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then whether the run is one joined and whether the tree has a crystal. Then the
-// exit codes of the carrier and the cross, the list of the latest run, and the line that the carrier writes
+// The step that fails, EMBED_NULL for none. Then whether the run is one joined and whether the tree has a crystal. Then
+// the exit codes of the carrier and the cross, the list of the latest run, and the line that the carrier writes
 static const char *s_refused;
 static int s_joined;
 static int s_crystal;
@@ -126,8 +127,9 @@ static char s_names[1024];
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -140,7 +142,7 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->binary, .src = args->name, .cap = QUERY_PATH_MAX_LEN});
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "tool:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -174,9 +176,9 @@ static int crystal_given(const QueryCapacityRootCtx *args)
 
 static int latest_run_given(const QueryLoopsFolderCfg *args)
 {
-    called((args->crystal != NULL) ? "with-crystal" : "no-crystal");
+    called((args->crystal != EMBED_NULL) ? "with-crystal" : "no-crystal");
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found, .src = "runs/latest.qry", .cap = args->capacity});
-    return !refused("latest", NULL);
+    return !refused("latest", EMBED_NULL);
 }
 
 // the questions.txt of a writer: the latest run's is the step "list", the cross's own run's the step "questions"
@@ -186,14 +188,14 @@ static int writer_latest_given(const QueryCountNameCtx *args)
         cellul.eq(&(CatenaFinitaCfg){.src = args->writer->qry, .other = "runs/latest.qry", .cap = QUERY_PATH_MAX_LEN});
     *args->bytes_u8s = (const unsigned char *)s_list_text;
     *args->size_pointer = CLI_UNITY_LENGTH(s_list_text);
-    return !refused(latest ? "list" : "questions", NULL);
+    return !refused(latest ? "list" : "questions", EMBED_NULL);
 }
 
 static int import_given(const QueryFromWriterCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_names, .src = args->list_entries, .cap = sizeof(s_names)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_names, .src = args->list_entries, .cap = EMBED_SIZEOF(s_names)});
     mmgr_line_put(args->err_msg, s_carried_text);
-    return !refused("import", NULL);
+    return !refused("import", EMBED_NULL);
 }
 
 static int relay_given(const QueryCountFolderCtx *args)
@@ -219,8 +221,8 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     const int carrier = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "cubin_run.txt", .cap = 64u});
     if (carrier)
     {
-        VerbaLinea line = {s_carrier_words, sizeof(s_carrier_words), 0ULL};
-        for (const char *const *word = args->words; *word != NULL; word += 1)
+        VerbaLinea line = {s_carrier_words, EMBED_SIZEOF(s_carrier_words), 0ULL};
+        for (const char *const *word = args->words; *word != EMBED_NULL; word += 1)
         {
             mmgr_line_ch(&line, ' ');
             mmgr_line_put(&line, *word);
@@ -262,12 +264,12 @@ static int s_cells_refused;
 
 static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
-    return s_cells_refused ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
+    return s_cells_refused ? EMBED_NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return s_cells_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return s_cells_refused ? EMBED_NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's steps and guard
@@ -303,7 +305,7 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
 static char s_case_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -318,7 +320,7 @@ static void cross_set_up(void)
     s_guard.temporary_buf_alloc = temporary_refused;
     s_cells_refused = 0;
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_joined = 0;
     s_crystal = 1;
     s_carrier_code = 0LL;
@@ -326,8 +328,8 @@ static void cross_set_up(void)
     s_list_text = "q1 a b c\n";
     s_carried_text = "q1 b";
     s_names[0] = '\0';
-    memor.set(&(MemoriaCfg){.dst = &s_here, .val = 0, .bytes = sizeof(s_here)});
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_here, .val = 0, .bytes = EMBED_SIZEOF(s_here)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_err.at = 0ULL;
     s_why[0] = '\0';
 }
@@ -358,7 +360,7 @@ void test_the_cross_stops_where_a_program_or_its_run_is_missing(void)
     {
         cross_set_up();
         s_refused = s_steps[at];
-        TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+        TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
         TEST_ASSERT_EQUAL_STRING(s_steps[at], why_read() + 3);
         TEST_ASSERT_FALSE(called_any(" end"));
     }
@@ -367,7 +369,7 @@ void test_the_cross_stops_where_a_program_or_its_run_is_missing(void)
 void test_a_run_joined_crosses_its_own_questions_and_names_its_report(void)
 {
     s_joined = 1;
-    TEST_ASSERT_EQUAL_INT(0, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, cross(EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(called_any("crystal"));
     TEST_ASSERT_FALSE(called_any("import"));
     TEST_ASSERT_TRUE(called_any(" questions read cubin_run.txt orior_measuring_stick_query"));
@@ -380,11 +382,13 @@ void test_a_run_joined_crosses_its_own_questions_and_names_its_report(void)
 void test_the_carrier_gives_the_cross_the_code_of_each_question_and_no_dry_record(void)
 {
     s_joined = 1;
-    TEST_ASSERT_EQUAL_INT(0, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, cross(EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS(" orior_cubin_run --dry --diff-output-against-vendor ", s_carrier_words);
     CLI_TEST_ASSERT_CONTAINS(" --list questions.txt", s_carrier_words);
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_carrier_words, .cap = sizeof(s_carrier_words), .other = "--full", .other_cap = sizeof("--full")}));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_carrier_words,
+                                                    .cap = EMBED_SIZEOF(s_carrier_words),
+                                                    .other = "--full",
+                                                    .other_cap = EMBED_SIZEOF("--full")}));
 }
 
 void test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names(void)
@@ -392,7 +396,7 @@ void test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names(void)
     // a line of fewer than three words names nothing, spaces that end a line are no word, and the last line needs no
     // end
     s_list_text = "q1 a b c\n\n  q2\tx  cases2\r\n short line \nq3 y z";
-    TEST_ASSERT_EQUAL_INT(0, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, cross(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("questions.txt\nq1\nb\nq2\ncases2\nq3\nz\n", s_names);
     TEST_ASSERT_TRUE(called_any(" with-crystal latest list import   q1 b relay questions read cubin_run.txt"));
 }
@@ -400,7 +404,7 @@ void test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names(void)
 void test_a_new_run_in_a_tree_with_no_crystal_names_none_to_the_latest(void)
 {
     s_crystal = 0;
-    TEST_ASSERT_EQUAL_INT(0, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, cross(EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(called_any(" no-crystal latest list"));
 }
 
@@ -410,20 +414,20 @@ void test_a_carried_line_too_long_for_its_line_is_not_printed(void)
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = QUERY_LINE_MAX_LEN});
     s_long[QUERY_LINE_MAX_LEN] = '\0';
     s_carried_text = s_long;
-    TEST_ASSERT_EQUAL_INT(0, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, cross(EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(called_any(" import relay"));
 }
 
 void test_a_new_run_stops_where_its_latest_run_or_list_is_not_found(void)
 {
     s_refused = "latest";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS("contains a questions.txt to read", why_read());
     TEST_ASSERT_FALSE(called_any(" list"));
     TEST_ASSERT_TRUE(called_any(" end"));
     cross_set_up();
     s_refused = "list";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("runs/latest.qry contains no questions.txt", why_read());
     TEST_ASSERT_FALSE(called_any("import"));
 }
@@ -431,17 +435,17 @@ void test_a_new_run_stops_where_its_latest_run_or_list_is_not_found(void)
 void test_a_new_run_stops_where_its_list_codes_or_forms_are_not_carried(void)
 {
     s_refused = "import";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("q1 b", why_read());
     TEST_ASSERT_FALSE(called_any("relay"));
     cross_set_up();
     s_refused = "relay";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("no relay", why_read());
     TEST_ASSERT_FALSE(called_any("questions"));
     cross_set_up();
     s_cells_refused = 1;
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(called_any("import"));
     TEST_ASSERT_TRUE(called_any(" end"));
 }
@@ -450,13 +454,13 @@ void test_the_run_stops_where_its_questions_or_files_are_not_read(void)
 {
     s_joined = 1;
     s_refused = "questions";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("the run contains no questions.txt", why_read());
     TEST_ASSERT_FALSE(called_any(" read"));
     cross_set_up();
     s_joined = 1;
     s_refused = "read";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(called_any("cubin_run.txt"));
 }
 
@@ -464,12 +468,12 @@ void test_the_cross_reads_nothing_where_the_carrier_fails_or_did_not_read(void)
 {
     s_joined = 1;
     s_refused = "cubin_run.txt";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(called_any(" orior_measuring_stick_query"));
     cross_set_up();
     s_joined = 1;
     s_carrier_code = 1LL;
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("the carrier did not read the list", why_read());
     TEST_ASSERT_FALSE(called_any(" orior_measuring_stick_query"));
 }
@@ -492,17 +496,17 @@ void test_the_cross_answers_its_code_and_says_where_the_vendors_reader_was_not_r
 {
     s_joined = 1;
     s_refused = "orior_measuring_stick_query";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(called_any("the report is"));
     cross_set_up();
     s_joined = 1;
     s_cross_code = 2LL;
-    TEST_ASSERT_EQUAL_INT(2, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(2, cross(EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(called_any("  cross: the vendor's reader was not reached"));
     cross_set_up();
     s_joined = 1;
     s_cross_code = 1LL;
-    TEST_ASSERT_EQUAL_INT(1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(called_any("was not reached"));
 }
 
@@ -510,6 +514,6 @@ void test_a_run_that_does_not_end_answers_minus_one(void)
 {
     s_joined = 1;
     s_refused = "end";
-    TEST_ASSERT_EQUAL_INT(-1, cross(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, cross(EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(called_any("the report is"));
 }

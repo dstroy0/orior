@@ -113,7 +113,7 @@ unsigned int cli_checkers_file_get(const CliCheckersCtx *args)
     const int input = (cellul.eq(&(CatenaFinitaCfg){.src = supplied, .other = "-", .cap = POOL_BYTES})) ||
                       (cellul.eq(&(CatenaFinitaCfg){.src = supplied, .other = "<stdin>", .cap = POOL_BYTES})) ||
                       (cellul.eq(&(CatenaFinitaCfg){.src = supplied, .other = "stdin", .cap = POOL_BYTES}));
-    if (input && (args->read->path != NULL))
+    if (input && (args->read->path != EMBED_NULL))
     {
         return EMBED_CALL(cli_checkers_path_internal.file, CliCheckersPathCtx, .findings = args->read->findings,
                           .path = args->read->path, .first = 0);
@@ -223,11 +223,11 @@ EMBED_INLINE const char *cli_text(const CheckersReadCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->read->json,
                                       .object = node, .name = args->key),
                    .length_pointer = length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         *length = cellul.len(&(CatenaFinitaCfg){.src = args->otherwise_text, .cap = POOL_BYTES});
     }
-    return (text != NULL) ? text : args->otherwise_text;
+    return (text != EMBED_NULL) ? text : args->otherwise_text;
 }
 
 // the checker's JSON read into a tree sized to it: its root, or JSON_NONE
@@ -235,7 +235,7 @@ EMBED_INLINE unsigned int cli_json_get(const CheckersReadCtx *args)
 {
     unsigned long long size = args->size;
     char why[NAME_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->read->json,
                       .text = args->out, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &unread,
                       .owner = g_toolchains_owner);
@@ -276,7 +276,7 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
                                             .object = one, .name = "fix");
         const unsigned int edits = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = fix, .name = "edits");
-        VerbaLinea fixes = {args->read->fixes, sizeof(args->read->fixes), 0ULL};
+        VerbaLinea fixes = {args->read->fixes, EMBED_SIZEOF(args->read->fixes), 0ULL};
         if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = edits,
                        .type = CFG_JSON_ARRAY))
         {
@@ -329,9 +329,9 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
                               EMBED_CALL(span_is_whole_word, CheckersReadCtx, .read = args->read, .node = end,
                                          .key = "column", .otherwise = 1ULL),
                               2u,
-                              NULL,
+                              EMBED_NULL,
                               0ULL,
-                              NULL,
+                              EMBED_NULL,
                               0ULL,
                               mmgr_line_ok(&fixes) ? args->read->fixes : "[]"};
         finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "message",
@@ -384,9 +384,9 @@ EMBED_INLINE void cli_eslint_read(const CheckersReadCtx *args)
                                               .key = "severity", .otherwise = 0ULL) == 2ULL)
                                       ? 1u
                                       : 2u,
-                                  NULL,
+                                  EMBED_NULL,
                                   0ULL,
-                                  NULL,
+                                  EMBED_NULL,
                                   0ULL,
                                   "[]"};
             finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "message",
@@ -439,7 +439,7 @@ EMBED_INLINE void cli_shellcheck_read(const CheckersReadCtx *args)
                                           .object = one, .name = "code"),
                        .type = CFG_JSON_NUMBER))
         {
-            VerbaLinea written = {code, sizeof(code), 0ULL};
+            VerbaLinea written = {code, EMBED_SIZEOF(code), 0ULL};
             mmgr_line_put(&written, "SC");
             mmgr_line_decimal(&written,
                               EMBED_CALL(span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
@@ -461,7 +461,7 @@ EMBED_INLINE void cli_shellcheck_read(const CheckersReadCtx *args)
                               EMBED_CALL(span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
                                          .key = "endColumn", .otherwise = 1ULL),
                               severity,
-                              NULL,
+                              EMBED_NULL,
                               0ULL,
                               code,
                               cellul.len(&(CatenaFinitaCfg){.src = code, .cap = POOL_BYTES}),
@@ -484,12 +484,12 @@ void cli_checkers_read(const CliCheckersNameCtx *args)
     const char *root = args->root;
     const char *path = args->path;
     CliFindings *findings = args->findings;
-    CliCheckRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_toolchains_owner);
-    if (read == NULL)
+    CliCheckRead *const read = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*read), g_toolchains_owner);
+    if (read == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = EMBED_SIZEOF(*read)});
     read->name = name;
     read->root = root;
     read->path = path;
@@ -522,6 +522,6 @@ void cli_checkers_read(const CliCheckersNameCtx *args)
     }
     g_platform_guard->buf_release(read->json.node, mmgr_owner_of_buf(platform_pool_series(), read->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&read->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(read, g_toolchains_owner);
 }

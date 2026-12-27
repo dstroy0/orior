@@ -20,7 +20,7 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
     unsigned long long tile_width = 0ULL;
     unsigned long long tile_length = 0ULL;
     tiff_entry_scalar(file, &found[TIFF_TAG_SAMPLES_PER_PIXEL], 1ULL, &samples);
-    if ((file->reason == NULL) && (samples != 1ULL))
+    if ((file->reason == EMBED_NULL) && (samples != 1ULL))
     {
         return tiff_fail_number(file, "SamplesPerPixel", samples, "is not supported; only 1 is");
     }
@@ -35,9 +35,9 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
     tiff_entry_scalar(file, &found[TIFF_TAG_SAMPLE_FORMAT], 1ULL, &sample_format);
     tiff_entry_scalar(file, &found[TIFF_TAG_TILE_WIDTH], 0ULL, &tile_width);
     tiff_entry_scalar(file, &found[TIFF_TAG_TILE_LENGTH], 0ULL, &tile_length);
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((page->width == 0ULL) || (page->height == 0ULL))
     {
@@ -87,7 +87,7 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
     {
         tiff_entry_integers(file, &found[TIFF_TAG_SUB_TILE_BLOCK_SIZE], block, 2ULL);
     }
-    if ((file->reason == NULL) && ((interleave != 1ULL) || (block[0u] != 1ULL) || (block[1u] != 1ULL)))
+    if ((file->reason == EMBED_NULL) && ((interleave != 1ULL) || (block[0u] != 1ULL) || (block[1u] != 1ULL)))
     {
         return tiff_fail(file, "a RowInterleaveFactor or SubTileBlockSize other than 1 is not supported");
     }
@@ -118,7 +118,7 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
         }
         unsigned long long tile_samples = 0ULL;
         tiff_multiply(file, tile_width, tile_length, &tile_samples);
-        if ((file->reason == NULL) && (tile_samples > samples_per_page) && (tile_samples > TIFF_TILE_SAMPLES_MAX))
+        if ((file->reason == EMBED_NULL) && (tile_samples > samples_per_page) && (tile_samples > TIFF_TILE_SAMPLES_MAX))
         {
             return tiff_fail(file, "a tile far larger than its page");
         }
@@ -148,15 +148,15 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
     unsigned long long chunk_bytes = 0ULL;
     tiff_multiply(file, page->chunk_width, page->chunk_height, &chunk_samples);
     tiff_multiply(file, chunk_samples, page->element_bytes, &chunk_bytes);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = page, .bytes = sizeof(*page), .val = 0);
-    if (file->reason != NULL)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = page, .bytes = EMBED_SIZEOF(*page), .val = 0);
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned int count_bytes = file->bigtiff ? 8u : 2u;
     const unsigned int value_bytes = file->bigtiff ? 8u : 4u;
@@ -164,7 +164,7 @@ int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page)
     unsigned char head[8u] = {0u};
     if (!tiff_fetch(file, ifd, count_bytes, head))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long entries = tiff_unpack(file, head, count_bytes);
     if ((entries == 0ULL) || (entries > TIFF_ENTRIES_MAX))
@@ -174,12 +174,12 @@ int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page)
     const unsigned long long table_bytes = (entries * entry_bytes) + value_bytes;
     unsigned char *const table = (unsigned char *)platform_cell_taken(
         (embed_word)table_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (table == NULL)
+    if (table == EMBED_NULL)
     {
         return tiff_fail(file, "out of memory");
     }
     TiffEntry found[TIFF_TAGS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = found, .bytes = sizeof(found), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = found, .bytes = EMBED_SIZEOF(found), .val = 0);
     if (tiff_fetch(file, ifd + count_bytes, table_bytes, table))
     {
         for (unsigned long long entry = 0ULL; entry < entries; entry += 1ULL)
@@ -225,11 +225,11 @@ int tiff_page_same(const TiffPage *first, const TiffPage *page)
 
 int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **offsets, unsigned long long **counts)
 {
-    *offsets = NULL;
-    *counts = NULL;
-    if (file->reason != NULL)
+    *offsets = EMBED_NULL;
+    *counts = EMBED_NULL;
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long chunks = page->chunks_across * page->chunks_down;
     if (chunks > file->file_bytes)
@@ -237,17 +237,17 @@ int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **
         return tiff_fail(file, "more strips or tiles than the file has bytes");
     }
     // the caller gives both tables back before its call returns: cells of the temporary tier
-    *offsets = (unsigned long long *)platform_cell_taken((embed_word)(chunks * sizeof(unsigned long long)),
+    *offsets = (unsigned long long *)platform_cell_taken((embed_word)(chunks * EMBED_SIZEOF(unsigned long long)),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    *counts = (unsigned long long *)platform_cell_taken((embed_word)(chunks * sizeof(unsigned long long)),
+    *counts = (unsigned long long *)platform_cell_taken((embed_word)(chunks * EMBED_SIZEOF(unsigned long long)),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((*offsets == NULL) || (*counts == NULL))
+    if ((*offsets == EMBED_NULL) || (*counts == EMBED_NULL))
     {
         tiff_fail(file, "out of memory");
     }
     tiff_entry_integers(file, &page->offsets, *offsets, chunks);
     tiff_entry_integers(file, &page->byte_counts, *counts, chunks);
-    for (unsigned long long chunk = 0ULL; (file->reason == NULL) && (chunk < chunks); chunk += 1ULL)
+    for (unsigned long long chunk = 0ULL; (file->reason == EMBED_NULL) && (chunk < chunks); chunk += 1ULL)
     {
         const unsigned long long offset = (*offsets)[chunk];
         const unsigned long long bytes = (*counts)[chunk];
@@ -256,14 +256,14 @@ int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **
             tiff_fail(file, "a strip or tile runs past the end of the file");
         }
     }
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
         platform_cell_released(*offsets, platform_place_g_program_owner);
         platform_cell_released(*counts, platform_place_g_program_owner);
-        *offsets = NULL;
-        *counts = NULL;
+        *offsets = EMBED_NULL;
+        *counts = EMBED_NULL;
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 static long long tiff_lzw_decode(const EngineBytesRequest *request)
@@ -468,7 +468,7 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     long long produced = ENGINE_BYTES_ERROR;
     if (!tiff_reserve(file, &scratch->chunk, &scratch->chunk_capacity, capacity))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((compression == 1ULL) && (page->bits > 8ULL) && (page->bits < 16ULL))
     {
@@ -479,7 +479,7 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
         if (!tiff_reserve(file, &scratch->packed, &scratch->packed_capacity, taken_rows * row_bytes) ||
             !tiff_fetch(file, offset, taken_rows * row_bytes, scratch->packed))
         {
-            return file->reason == NULL;
+            return file->reason == EMBED_NULL;
         }
         tiff_unpack_rows(scratch->packed, taken_rows, page->chunk_width, (unsigned int)page->bits, scratch->chunk);
         produced = (long long)(taken_rows * page->chunk_width * 2ULL);
@@ -493,17 +493,17 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     {
         tiff_reserve(file, &scratch->packed, &scratch->packed_capacity, bytes);
         tiff_fetch(file, offset, bytes, scratch->packed);
-        if (file->reason != NULL)
+        if (file->reason != EMBED_NULL)
         {
-            return file->reason == NULL;
+            return file->reason == EMBED_NULL;
         }
-        const char *reason = NULL;
+        const char *reason = EMBED_NULL;
         const EngineBytesRequest request = {scratch->packed, bytes, scratch->chunk, capacity};
         produced = ljpeg_decode_rules(&request, &file->rules, &reason);
         if (produced < 0LL)
         {
             return tiff_fail_named(
-                file, "a lossless JPEG chunk does not decode:", (reason != NULL) ? reason : "no reason given");
+                file, "a lossless JPEG chunk does not decode:", (reason != EMBED_NULL) ? reason : "no reason given");
         }
         // The frame need not have the chunk's width, length or components, only its count of samples. Its samples
         // fill the chunk's rows in turn (DNG 1.7.1.0, Chapter 3, "Compression")
@@ -515,22 +515,22 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     else
     {
         const EngineBytesDecode decoder = tiff_chunk_decoder(file, compression);
-        if (decoder == NULL)
+        if (decoder == EMBED_NULL)
         {
             return tiff_fail_number(file, "Compression", compression, "needs a decoder the engine did not supply");
         }
         tiff_reserve(file, &scratch->packed, &scratch->packed_capacity, bytes);
         tiff_fetch(file, offset, bytes, scratch->packed);
-        if (file->reason != NULL)
+        if (file->reason != EMBED_NULL)
         {
-            return file->reason == NULL;
+            return file->reason == EMBED_NULL;
         }
         const EngineBytesRequest request = {scratch->packed, bytes, scratch->chunk, capacity};
         produced = decoder(&request);
     }
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((produced < 0LL) || ((unsigned long long)produced < needed))
     {
@@ -538,7 +538,7 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     }
     scratch->chunk_bytes = (unsigned long long)produced;
     tiff_chunk_turned(file, page, scratch->chunk, rows);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 EngineBytesDecode tiff_chunk_decoder(const TiffFile *file, unsigned long long compression)
@@ -547,9 +547,9 @@ EngineBytesDecode tiff_chunk_decoder(const TiffFile *file, unsigned long long co
     {
         return (compression == 5ULL) ? &tiff_lzw_decode : &tiff_packbits_decode;
     }
-    if (file->tools == NULL)
+    if (file->tools == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return (compression == 50000ULL) ? file->tools->decode[ENGINE_CODEC_ZSTD] : file->tools->decode[ENGINE_CODEC_ZLIB];
 }

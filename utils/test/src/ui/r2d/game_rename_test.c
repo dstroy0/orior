@@ -119,7 +119,7 @@ static void stepped(void)
 static void game_opened(const char *relative)
 {
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = s_check.key,
                          .err_msg = &why),
@@ -146,9 +146,9 @@ static int view_holds(const char *line)
 {
     char text[4096] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // whether the whole text of the view is `text`
@@ -156,14 +156,14 @@ static int view_is(const char *text)
 {
     char now[4096] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = now);
-    return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = sizeof(now)}) != 0;
+    return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = EMBED_SIZEOF(now)}) != 0;
 }
 
 // one undo of the view, and the step after it. 1 where the text is the game of the check again
 static int undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const int taken = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg);
     stepped();
     return taken && view_is(s_shown);
@@ -235,7 +235,7 @@ static int field_is(const char *text)
 {
     const R2dGameEditorShown shown = shown_read();
     return (shown.renaming != 0u) &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = shown.field, .other = text, .cap = sizeof(shown.field)}) != 0);
+           (cellul.eq(&(CatenaFinitaCfg){.src = shown.field, .other = text, .cap = EMBED_SIZEOF(shown.field)}) != 0);
 }
 
 // whether no field is open and the game reads
@@ -323,11 +323,11 @@ static void refused_checked(void)
 {
     chosen(LEFT);
     renamed("loose");
-    cli_check((shown_read().field_refusal != NULL) && field_is("loose") && view_is(s_game),
+    cli_check((shown_read().field_refusal != EMBED_NULL) && field_is("loose") && view_is(s_game),
               "a name that another instance has is a refusal, and the field stays");
     keyed("Escape");
     renamed("");
-    cli_check((shown_read().field_refusal != NULL) && view_is(s_game), "an instance with a child keeps a name");
+    cli_check((shown_read().field_refusal != EMBED_NULL) && view_is(s_game), "an instance with a child keeps a name");
     keyed("Escape");
     // with a name on each instance, no other instance has the empty name
     chosen(POST);
@@ -338,7 +338,7 @@ static void refused_checked(void)
     const int named = posted && settled();
     chosen(LEFT);
     renamed("");
-    cli_check(named && (shown_read().field_refusal != NULL) && view_holds(" name left"),
+    cli_check(named && (shown_read().field_refusal != EMBED_NULL) && view_holds(" name left"),
               "it keeps the name where each other instance has a name too");
     keyed("Escape");
     cli_check(!undone() && undone(), "two undos take the two names back");
@@ -362,7 +362,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

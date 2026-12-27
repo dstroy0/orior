@@ -37,7 +37,7 @@ EMBED_INLINE void pool_log(const PoolCtx *args)
     if (mmgr_line_ok(args->line))
     {
         char text[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line, "cells ");
         mmgr_line_put(&line, args->type);
         mmgr_line_ch(&line, ' ');
@@ -83,12 +83,12 @@ EMBED_INLINE void pool_write(const PoolCtx *args)
 
 void pool_reported(const char *name, const VerbaLinea *report)
 {
-    if ((qry_member_run() == NULL) || !mmgr_line_ok(report))
+    if ((qry_member_run() == EMBED_NULL) || !mmgr_line_ok(report))
     {
         return;
     }
     char named[QRY_NAME_MAX_LEN + 1u];
-    VerbaLinea name_line = {named, sizeof(named), 0u, NULL, NULL, 0u};
+    VerbaLinea name_line = {named, EMBED_SIZEOF(named), 0u, EMBED_NULL, EMBED_NULL, 0u};
     mmgr_line_put(&name_line, "cells/");
     mmgr_line_put(&name_line, name);
     if (mmgr_line_finish(&name_line) != 0u)
@@ -114,7 +114,7 @@ unsigned long long pool_budget_bytes(void)
     static char s_settings[POOL_BUDGET_SETTINGS + 1u];
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
@@ -128,14 +128,14 @@ unsigned long long pool_budget_bytes(void)
     }
     s_settings[size] = '\0';
     static const char s_key[] = "\"" POOL_BUDGET_KEY "\"";
-    const char *const key =
-        cellul.find(&(CatenaFinitaCfg){.src = s_settings, .cap = size, .other = s_key, .other_cap = sizeof(s_key)});
-    if (key == NULL)
+    const char *const key = cellul.find(
+        &(CatenaFinitaCfg){.src = s_settings, .cap = size, .other = s_key, .other_cap = EMBED_SIZEOF(s_key)});
+    if (key == EMBED_NULL)
     {
         return POOL_BYTES;
     }
     // The key is inside the settings, and its place is not negative. Its value is the digits past the colon and quote
-    const unsigned long long after = (unsigned long long)(key - s_settings) + (sizeof(s_key) - 1u);
+    const unsigned long long after = (unsigned long long)(key - s_settings) + (EMBED_SIZEOF(s_key) - 1u);
     const unsigned long long at =
         after + cellul.span(&(CatenaFinitaCfg){.src = s_settings + after, .cap = size - after, .other = " \t\r\n:\""});
     unsigned long long end = at;
@@ -252,7 +252,7 @@ static void pool_telemetry_log_run(void)
         }
     }
     char text[200];
-    VerbaLinea line = {text, sizeof(text), 0u, NULL, NULL, 0u};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0u, EMBED_NULL, EMBED_NULL, 0u};
     mmgr_line_decimal(&line, pool, 1u);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, in_use, 1u);
@@ -321,17 +321,17 @@ static void pool_telemetry_log_job(void *context)
 
 void pool_telemetry_log(void)
 {
-    job_ring_run(&s_pool_telemetry_jobs, pool_telemetry_log_job, NULL);
+    job_ring_run(&s_pool_telemetry_jobs, pool_telemetry_log_job, EMBED_NULL);
 }
 
 void pool_peaks_report(void)
 {
-    if (qry_member_run() == NULL)
+    if (qry_member_run() == EMBED_NULL)
     {
         return;
     }
     char report[96];
-    VerbaLinea line = {report, sizeof(report), 0u, NULL, NULL, 0u};
+    VerbaLinea line = {report, EMBED_SIZEOF(report), 0u, EMBED_NULL, EMBED_NULL, 0u};
     pool_usage_write(&line);
     pool_reported("pool_cells", &line);
     PoolOwnerRead owners[MMGR_CARCER_OWNERS];

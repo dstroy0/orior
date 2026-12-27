@@ -145,7 +145,7 @@ static const unsigned char kcr_bytes_prices[256] = {
 static void kcr_bytes_model_reset(KcrBytesModel *model)
 {
     // Explicit cast reads the model as one run of probabilities, since it holds nothing else
-    kcr_probs_reset((KcrProb *)model, sizeof(*model) / sizeof(KcrProb));
+    kcr_probs_reset((KcrProb *)model, EMBED_SIZEOF(*model) / EMBED_SIZEOF(KcrProb));
 }
 
 // the price of `bit` by `prob`, in sixteenths of a bit
@@ -358,10 +358,10 @@ static unsigned int kcr_bytes_key_bits(unsigned long long count)
 unsigned long long kcr_bytes_work_bytes(unsigned long long count)
 {
     const unsigned long long slots = 1ULL << kcr_bytes_key_bits(count);
-    return KCR_BYTES_ROUNDED(sizeof(KcrBytesModel)) + KCR_BYTES_ROUNDED(slots * sizeof(unsigned int)) +
-           KCR_BYTES_ROUNDED(2ULL * KCR_BYTES_TREE_SLOTS(count) * sizeof(unsigned int)) +
-           KCR_BYTES_ROUNDED(KCR_BYTES_NODES * sizeof(KcrBytesNode)) +
-           KCR_BYTES_ROUNDED(KCR_BYTES_SPAN * sizeof(KcrBytesToken));
+    return KCR_BYTES_ROUNDED(EMBED_SIZEOF(KcrBytesModel)) + KCR_BYTES_ROUNDED(slots * EMBED_SIZEOF(unsigned int)) +
+           KCR_BYTES_ROUNDED(2ULL * KCR_BYTES_TREE_SLOTS(count) * EMBED_SIZEOF(unsigned int)) +
+           KCR_BYTES_ROUNDED(KCR_BYTES_NODES * EMBED_SIZEOF(KcrBytesNode)) +
+           KCR_BYTES_ROUNDED(KCR_BYTES_SPAN * EMBED_SIZEOF(KcrBytesToken));
 }
 
 static unsigned long long kcr_bytes_key(const KcrBytesMatcher *matcher, unsigned long long at)
@@ -478,12 +478,13 @@ static void kcr_bytes_matched(const unsigned char *in, unsigned long long count,
 {
     const unsigned int key_bits = kcr_bytes_key_bits(count);
     const unsigned long long slots = 1ULL << key_bits;
-    unsigned char *const heads = work + KCR_BYTES_ROUNDED(sizeof(KcrBytesModel));
-    unsigned char *const tree = heads + KCR_BYTES_ROUNDED(slots * sizeof(unsigned int));
+    unsigned char *const heads = work + KCR_BYTES_ROUNDED(EMBED_SIZEOF(KcrBytesModel));
+    unsigned char *const tree = heads + KCR_BYTES_ROUNDED(slots * EMBED_SIZEOF(unsigned int));
     unsigned char *const node_part =
-        tree + KCR_BYTES_ROUNDED(2ULL * KCR_BYTES_TREE_SLOTS(count) * sizeof(unsigned int));
-    unsigned char *const token_part = node_part + KCR_BYTES_ROUNDED(KCR_BYTES_NODES * sizeof(KcrBytesNode));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = heads, .bytes = (embed_word)(slots * sizeof(unsigned int)), .val = 0);
+        tree + KCR_BYTES_ROUNDED(2ULL * KCR_BYTES_TREE_SLOTS(count) * EMBED_SIZEOF(unsigned int));
+    unsigned char *const token_part = node_part + KCR_BYTES_ROUNDED(KCR_BYTES_NODES * EMBED_SIZEOF(KcrBytesNode));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = heads, .bytes = (embed_word)(slots * EMBED_SIZEOF(unsigned int)),
+               .val = 0);
     matcher->in = in;
     matcher->in_bytes = count;
     // Explicit cast reads each part of the work, at a boundary of 16, as the array that it holds
@@ -692,7 +693,8 @@ unsigned long long kcr_bytes_encode(const unsigned char *in, unsigned long long 
 {
     unsigned char *const work = (unsigned char *)platform_cell_taken((embed_word)kcr_bytes_work_bytes(count),
                                                                      KCR_BYTES_PLACE, PLATFORM_TIER_TEMPORARY);
-    const unsigned long long length = (work != NULL) ? kcr_bytes_encode_in(in, count, out, capacity, work) : ~0ULL;
+    const unsigned long long length =
+        (work != EMBED_NULL) ? kcr_bytes_encode_in(in, count, out, capacity, work) : ~0ULL;
     platform_cell_released(work, KCR_BYTES_PLACE);
     return length;
 }
@@ -706,8 +708,8 @@ unsigned long long kcr_bytes_encode_in(const unsigned char *in, unsigned long lo
         return ~0ULL;
     }
     KcrBytesMatcher matcher;
-    KcrBytesNode *nodes = NULL;
-    KcrBytesToken *tokens = NULL;
+    KcrBytesNode *nodes = EMBED_NULL;
+    KcrBytesToken *tokens = EMBED_NULL;
     kcr_bytes_matched(in, count, work, &matcher, &nodes, &tokens);
     // Explicit cast reads the first part of the work as the model
     KcrBytesModel *const model = (KcrBytesModel *)(void *)work;
@@ -739,9 +741,9 @@ unsigned long long kcr_bytes_encode_in(const unsigned char *in, unsigned long lo
 int kcr_bytes_decode(const unsigned char *code, unsigned long long length, unsigned char *out, unsigned long long count)
 {
     // the decode reads the model alone, the first part of the work
-    unsigned char *const work = (unsigned char *)platform_cell_taken(KCR_BYTES_ROUNDED(sizeof(KcrBytesModel)),
+    unsigned char *const work = (unsigned char *)platform_cell_taken(KCR_BYTES_ROUNDED(EMBED_SIZEOF(KcrBytesModel)),
                                                                      KCR_BYTES_PLACE, PLATFORM_TIER_TEMPORARY);
-    const int ok = (work != NULL) && kcr_bytes_decode_in(code, length, out, count, work);
+    const int ok = (work != EMBED_NULL) && kcr_bytes_decode_in(code, length, out, count, work);
     platform_cell_released(work, KCR_BYTES_PLACE);
     return ok;
 }

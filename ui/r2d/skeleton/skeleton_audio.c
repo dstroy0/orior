@@ -109,8 +109,8 @@ static void audio_peaks_read(void)
     {
         return;
     }
-    s_list.peaks = (embed_u16 *)g_platform_guard->persistent_buf_alloc(count * sizeof(embed_u16), s_audio.owner);
-    for (unsigned int sound = 0u; (s_list.peaks != NULL) && (sound < s_audio.bank.count); sound += 1u)
+    s_list.peaks = (embed_u16 *)g_platform_guard->persistent_buf_alloc(count * EMBED_SIZEOF(embed_u16), s_audio.owner);
+    for (unsigned int sound = 0u; (s_list.peaks != EMBED_NULL) && (sound < s_audio.bank.count); sound += 1u)
     {
         audio_peaks_put(sound);
     }
@@ -155,7 +155,7 @@ static void audio_bank_read(const R2dSkeletonAudioCfg *args)
                                 .owner = args->owner};
     const int known = reddo2d_sound_bank.digest(&bank) == REDDO2D_READ;
     if (known && s_audio.banked &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = s_audio.digest, .bytes = sizeof(digest)) == 0))
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = s_audio.digest, .bytes = EMBED_SIZEOF(digest)) == 0))
     {
         return;
     }
@@ -164,7 +164,7 @@ static void audio_bank_read(const R2dSkeletonAudioCfg *args)
     // past the bound of the bank, the sounds inside it play
     (void)reddo2d_sound_bank.read(&bank);
     audio_peaks_read();
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_audio.digest, .src = digest, .bytes = sizeof(digest));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_audio.digest, .src = digest, .bytes = EMBED_SIZEOF(digest));
     s_audio.banked = known;
 }
 
@@ -268,10 +268,10 @@ void r2d_skeleton_audio_loudness(const R2dSkeletonAudioCfg *args)
 void r2d_skeleton_audio_ended(const R2dSkeletonAudioCfg *args)
 {
     r2d_skeleton_audio_stopped(args);
-    if (s_list.peaks != NULL)
+    if (s_list.peaks != EMBED_NULL)
     {
         g_platform_guard->buf_release(s_list.peaks, s_audio.owner);
-        s_list.peaks = NULL;
+        s_list.peaks = EMBED_NULL;
     }
     EMBED_CALL(reddo2d_sound_bank.ended, Reddo2dSoundBankCfg, .bank = &s_audio.bank, .owner = s_audio.owner);
     s_audio.count = 0u;
@@ -281,7 +281,7 @@ void r2d_skeleton_audio_ended(const R2dSkeletonAudioCfg *args)
 
 void r2d_skeleton_audio_hidden(const R2dSkeletonAudioCfg *args)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_list.hidden, .src = args->hidden, .bytes = sizeof(s_list.hidden));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_list.hidden, .src = args->hidden, .bytes = EMBED_SIZEOF(s_list.hidden));
     audio_rows_put();
 }
 
@@ -367,7 +367,7 @@ void r2d_skeleton_audio_released(const R2dSkeletonAudioCfg *args)
 
 float r2d_skeleton_audio_peak(const R2dSkeletonAudioCfg *args)
 {
-    const unsigned int count = ((args->sound < s_audio.bank.count) && (s_list.peaks != NULL))
+    const unsigned int count = ((args->sound < s_audio.bank.count) && (s_list.peaks != EMBED_NULL))
                                    ? audio_peaks_counted(s_audio.bank.sounds[args->sound].count)
                                    : 0u;
     const unsigned int first = args->from / R2D_SKELETON_AUDIO_PEAK;

@@ -122,10 +122,10 @@ typedef struct
     char kept[64];
 } LinuxAudioInfo;
 
-_Static_assert((sizeof(LinuxAudioCard) == 376u) && (sizeof(LinuxAudioInfo) == 288u),
+_Static_assert((EMBED_SIZEOF(LinuxAudioCard) == 376u) && (EMBED_SIZEOF(LinuxAudioInfo) == 288u),
                "the texts of a card and of a device lay out as asound.h lays them out");
-_Static_assert(sizeof(LinuxAudioInterval) == 12u, "an interval of asound.h is two bounds and a word of bits");
-_Static_assert((sizeof(long) != 8u) || (offsetof(LinuxAudioParams, fifo_frames) == 536u),
+_Static_assert(EMBED_SIZEOF(LinuxAudioInterval) == 12u, "an interval of asound.h is two bounds and a word of bits");
+_Static_assert((EMBED_SIZEOF(long) != 8u) || (EMBED_OFFSETOF(LinuxAudioParams, fifo_frames) == 536u),
                "the parameters lay out as asound.h lays them out on a 64-bit system");
 
 // The ioctls of a PCM device, as asound.h makes them. Each has a direction, type 'A', a number and the bytes of its
@@ -133,22 +133,22 @@ _Static_assert((sizeof(long) != 8u) || (offsetof(LinuxAudioParams, fifo_frames) 
 #define LINUX_AUDIO_IOCTL(direction_, number_, size_)                                                                  \
     (((unsigned long)(direction_) << 30u) | ((unsigned long)(size_) << 16u) | ((unsigned long)'A' << 8u) |             \
      (unsigned long)(number_))
-#define LINUX_AUDIO_HW_PARAMS LINUX_AUDIO_IOCTL(3u, 0x11u, sizeof(LinuxAudioParams))
+#define LINUX_AUDIO_HW_PARAMS LINUX_AUDIO_IOCTL(3u, 0x11u, EMBED_SIZEOF(LinuxAudioParams))
 #define LINUX_AUDIO_PREPARE LINUX_AUDIO_IOCTL(0u, 0x40u, 0u)
-#define LINUX_AUDIO_WRITE LINUX_AUDIO_IOCTL(1u, 0x50u, sizeof(LinuxAudioTransfer))
+#define LINUX_AUDIO_WRITE LINUX_AUDIO_IOCTL(1u, 0x50u, EMBED_SIZEOF(LinuxAudioTransfer))
 // the ioctls of the control of a card have the type 'U'
 #define LINUX_AUDIO_CONTROL_IOCTL(direction_, number_, size_)                                                          \
     (((unsigned long)(direction_) << 30u) | ((unsigned long)(size_) << 16u) | ((unsigned long)'U' << 8u) |             \
      (unsigned long)(number_))
-#define LINUX_AUDIO_CARD_INFO LINUX_AUDIO_CONTROL_IOCTL(2u, 0x01u, sizeof(LinuxAudioCard))
-#define LINUX_AUDIO_NEXT_DEVICE LINUX_AUDIO_CONTROL_IOCTL(2u, 0x30u, sizeof(int))
-#define LINUX_AUDIO_DEVICE_INFO LINUX_AUDIO_CONTROL_IOCTL(3u, 0x31u, sizeof(LinuxAudioInfo))
+#define LINUX_AUDIO_CARD_INFO LINUX_AUDIO_CONTROL_IOCTL(2u, 0x01u, EMBED_SIZEOF(LinuxAudioCard))
+#define LINUX_AUDIO_NEXT_DEVICE LINUX_AUDIO_CONTROL_IOCTL(2u, 0x30u, EMBED_SIZEOF(int))
+#define LINUX_AUDIO_DEVICE_INFO LINUX_AUDIO_CONTROL_IOCTL(3u, 0x31u, EMBED_SIZEOF(LinuxAudioInfo))
 
 // The parameters `params` set to take any value, then kept to the format of the mixer and a short buffer
 static void linux_audio_asked(LinuxAudioParams *params)
 {
     *params = (LinuxAudioParams){0};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = params->masks, .val = 0xffu, .bytes = sizeof(params->masks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = params->masks, .val = 0xffu, .bytes = EMBED_SIZEOF(params->masks));
     for (unsigned int interval = 0u; interval < LINUX_AUDIO_INTERVALS; interval += 1u)
     {
         params->intervals[interval] = (LinuxAudioInterval){0u, 0xffffffffu, 0u};
@@ -173,7 +173,7 @@ static int linux_audio_prepared(const char *path)
     LinuxAudioParams params;
     linux_audio_asked(&params);
     if ((kernel_ioctl(descriptor, LINUX_AUDIO_HW_PARAMS, &params) == 0) &&
-        (kernel_ioctl(descriptor, LINUX_AUDIO_PREPARE, NULL) == 0))
+        (kernel_ioctl(descriptor, LINUX_AUDIO_PREPARE, EMBED_NULL) == 0))
     {
         return descriptor;
     }
@@ -220,7 +220,7 @@ static long linux_audio_written(int descriptor, const embed_i16 *frames, unsigne
         }
         const int error = kernel_error_last();
         const int again = (error == KERNEL_EINTR) || (error == KERNEL_EAGAIN);
-        if (!again && ((error != KERNEL_EPIPE) || (kernel_ioctl(descriptor, LINUX_AUDIO_PREPARE, NULL) != 0)))
+        if (!again && ((error != KERNEL_EPIPE) || (kernel_ioctl(descriptor, LINUX_AUDIO_PREPARE, EMBED_NULL) != 0)))
         {
             return -1;
         }
@@ -257,7 +257,7 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
     AudioDevice *const device = args->device;
     device->mixer = args->mixer;
     audio_device_named(args);
-    device->output = NULL;
+    device->output = EMBED_NULL;
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->given, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 0u);
@@ -292,8 +292,8 @@ static unsigned int linux_audio_card_listed(int control, unsigned int card, Audi
         mmgr_line_decimal(&id, info.device, 1u);
         mmgr_line_ch(&id, 'p');
         // each text ends inside its bytes, and the two names fit an output
-        told.name[sizeof(told.name) - 1u] = '\0';
-        info.name[sizeof(info.name) - 1u] = '\0';
+        told.name[EMBED_SIZEOF(told.name) - 1u] = '\0';
+        info.name[EMBED_SIZEOF(info.name) - 1u] = '\0';
         VerbaLinea name = mmgr_line_over(outputs[listed].name, AUDIO_OUTPUT_BYTES);
         mmgr_line_put(&name, told.name);
         mmgr_line_put(&name, ", ");

@@ -54,10 +54,10 @@ static void text_written(const char *relative, const char *text)
 static void png_written(const char *relative, Color left, Color right)
 {
     Color pixels[4] = {left, right, left, right};
-    const Raster raster = {2u, 2u, pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster raster = {2u, 2u, pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = 2u, .height = 2u, .raster = &raster, .out = s_png,
-                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     (void)platform_file_written(path, s_png, size);

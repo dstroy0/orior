@@ -32,7 +32,7 @@ typedef struct
 
 // The change `at` among the changes of the text stored under `key` goes into `change_out`. Where `at` is
 // CLI_CHANGE_NONE, it is the change the line `line` is in. Its place goes into `at_out`, and the count of changes into
-// `count_out`, each where not NULL. Returns 1, or 0 where none is there, and the count comes all the same
+// `count_out`, each where not EMBED_NULL. Returns 1, or 0 where none is there, and the count comes all the same
 int cli_document_change_find(const CliChangeCfg *args);
 // The change `by` changes on from the change `at`, and the ends wrap. Where `at` is CLI_CHANGE_NONE, a step down goes
 // to the first change that starts below the line `line`. A step up goes to the last that starts above it, and the ends

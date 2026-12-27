@@ -23,7 +23,7 @@
  *                     ANOTHER? That is the meta level: a pattern across problems, and not inside
  *                     one. It would let a spin start somewhere better than zero.
  *
- * THE BENCH DRAWS THE NULL FROM THE PROCESS ITSELF. If each header is an independent memoryless
+ * THE BENCH DRAWS THE EMBED_NULL FROM THE PROCESS ITSELF. If each header is an independent memoryless
  * search, the first nonce to reach k leading zeros is geometric with mean 2^k. Thus:
  *
  *   - The mean first-winner is 2^k.
@@ -154,7 +154,7 @@ static double metapattern_examine(const embed_u32 *const seed, const embed_u32 *
  * @param[out] shuffled     The same winners, against other headers [BORROWS].
  * @param[in]  sample_count How many.
  *
- * @note DRAW THE NULL, DO NOT DERIVE IT. The search reports the worst of `32 * WINNER_BITS` pairs.
+ * @note DRAW THE EMBED_NULL, DO NOT DERIVE IT. The search reports the worst of `32 * WINNER_BITS` pairs.
  *       The worst of that many draws sits well above the spread of one draw. An assumed floor "near
  *       3 sigma" is a number that nobody measured. Thus destroy the pairs, and run the same search
  *       again. What it reports then IS the floor, on this very sample, with every marginal unchanged.
@@ -212,11 +212,11 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    embed_u32 *const winner = (embed_u32 *)platform_cell_taken(
-        sizeof(embed_u32) * WANTED_HEADERS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    embed_u32 *const seed = (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_HEADERS,
+    embed_u32 *const winner = (embed_u32 *)platform_cell_taken(EMBED_SIZEOF(embed_u32) * WANTED_HEADERS,
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const seed = (embed_u32 *)platform_cell_taken(EMBED_SIZEOF(embed_u32) * WANTED_HEADERS,
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((winner == NULL) || (seed == NULL))
+    if ((winner == EMBED_NULL) || (seed == EMBED_NULL))
     {
         platform_cell_released(winner, platform_place_g_program_owner);
         platform_cell_released(seed, platform_place_g_program_owner);
@@ -328,8 +328,8 @@ int program_main(int argc, char **argv)
     }
 
     embed_u32 *const scratch = (embed_u32 *)platform_cell_taken(
-        sizeof(embed_u32) * sample_count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (scratch == NULL)
+        EMBED_SIZEOF(embed_u32) * sample_count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (scratch == EMBED_NULL)
     {
         platform_cell_released(winner, platform_place_g_program_owner);
         platform_cell_released(seed, platform_place_g_program_owner);
@@ -411,7 +411,7 @@ int program_main(int argc, char **argv)
     for (embed_u32 rung = 2u; rung <= 7u; ++rung)
     {
         (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch, .src = winner,
-                         .bytes = sizeof(embed_u32) * sample_count);
+                         .bytes = EMBED_SIZEOF(embed_u32) * sample_count);
         metapattern_plant(seed, scratch, sample_count, (double)rung);
 
         const double got = metapattern_examine(seed, scratch, sample_count, &at_header, &at_winner);

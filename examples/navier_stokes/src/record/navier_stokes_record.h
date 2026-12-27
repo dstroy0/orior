@@ -13,7 +13,7 @@
 #include "verba_scribo/verba_linea.h"
 
 // the record at the cfg's member `member`, a path from the directory the cfg is in, opened and the cfg written into
-// it: the file, or NULL where the member is missing or the file does not open
+// it: the file, or EMBED_NULL where the member is missing or the file does not open
 PlatformFile *record_open(const char *cfg_path, const RunCfg *cfg, const char *member);
 
 // the room the text of a rational takes at max: two parts, each a sign, "0x" and each limb in eight hex digits, then

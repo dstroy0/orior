@@ -57,9 +57,9 @@ int tiff_number_get(const unsigned char *bytes, unsigned long long end, unsigned
 // what the machine can address (tiff_internal.h)
 static int tiff_part_put(TiffFile *file, TiffScratch *scratch, const unsigned char *bytes, unsigned long long count)
 {
-    if ((file->reason != NULL) || (count == 0ULL))
+    if ((file->reason != EMBED_NULL) || (count == 0ULL))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((unsigned long long)(embed_word)count != count)
     {
@@ -76,16 +76,16 @@ static int tiff_part_put(TiffFile *file, TiffScratch *scratch, const unsigned ch
     {
         return tiff_fail(file, "out of memory");
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // `count` bytes of the file from `offset` put after the parts. They pass through a cell that ends with this call: the
 // temporary tier
 static int tiff_part_fetched(TiffFile *file, TiffScratch *scratch, unsigned long long offset, unsigned long long count)
 {
-    if ((file->reason != NULL) || (count == 0ULL))
+    if ((file->reason != EMBED_NULL) || (count == 0ULL))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((unsigned long long)(embed_word)count != count)
     {
@@ -93,7 +93,7 @@ static int tiff_part_fetched(TiffFile *file, TiffScratch *scratch, unsigned long
     }
     unsigned char *const fetched = (unsigned char *)platform_cell_taken(
         (embed_word)count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (fetched == NULL)
+    if (fetched == EMBED_NULL)
     {
         return tiff_fail(file, "out of memory");
     }
@@ -102,7 +102,7 @@ static int tiff_part_fetched(TiffFile *file, TiffScratch *scratch, unsigned long
         (void)tiff_part_put(file, scratch, fetched, count);
     }
     platform_cell_released(fetched, platform_place_g_program_owner);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 static int tiff_part_number(TiffFile *file, TiffScratch *scratch, unsigned long long value)
@@ -199,8 +199,8 @@ static void tiff_padding_put(TiffFile *file, const TiffPage *page, TiffScratch *
     }
 }
 
-// The padding of a part at `*at` in `in`, which ends at `end`, and `*at` past it. Where `chunk` is not NULL the
-// samples go to their places in it. A walk that takes the parts out of their order passes NULL to step over them
+// The padding of a part at `*at` in `in`, which ends at `end`, and `*at` past it. Where `chunk` is not EMBED_NULL the
+// samples go to their places in it. A walk that takes the parts out of their order passes EMBED_NULL to step over them
 static int tiff_padding_get(TiffFile *file, const TiffPage *page, unsigned char *chunk, const unsigned char *in,
                             unsigned long long end, unsigned long long *at, unsigned long long samples,
                             unsigned long long rows, unsigned long long columns)
@@ -209,7 +209,7 @@ static int tiff_padding_get(TiffFile *file, const TiffPage *page, unsigned char 
     const unsigned long long element_bytes = page->element_bytes;
     if (count == 0ULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (*at >= end)
     {
@@ -234,7 +234,7 @@ static int tiff_padding_get(TiffFile *file, const TiffPage *page, unsigned char 
         {
             return tiff_fail(file, "the side bytes end inside a chunk's part");
         }
-        for (unsigned long long step = 0ULL; (chunk != NULL) && (step < run); step += 1ULL)
+        for (unsigned long long step = 0ULL; (chunk != EMBED_NULL) && (step < run); step += 1ULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chunk + tiff_padding_place(page, rows, columns, index + step),
                        .src = in + *at, .bytes = (embed_word)element_bytes);
@@ -242,7 +242,7 @@ static int tiff_padding_get(TiffFile *file, const TiffPage *page, unsigned char 
         *at += element_bytes;
         index += run;
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // The bits past the samples in the last byte of a packed row: TIFF leaves them to the writer
@@ -327,7 +327,7 @@ static int tiff_packed_encode(TiffFile *file, const TiffPage *page, const TiffSc
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target + (rows * row_bytes), .src = spare + spare_rows,
                    .bytes = (embed_word)past);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // Each sample's difference from the one before it in its row, the Predictor 2 that the read undid (TIFF 6.0,
@@ -409,7 +409,8 @@ static unsigned int tiff_deflate_flags(unsigned int level, unsigned int strategy
 static long long tiff_deflate_tried(const TiffScratch *scratch, unsigned long long inflated_bytes,
                                     unsigned long long bytes, const DeflateZlibRecipe *recipe)
 {
-    const DeflateZlibRequest request = {scratch->inflated, inflated_bytes, NULL, 0ULL, scratch->packed, bytes, *recipe};
+    const DeflateZlibRequest request = {scratch->inflated, inflated_bytes, EMBED_NULL, 0ULL,
+                                        scratch->packed,   bytes,          *recipe};
     return deflate_zlib_encode(&request);
 }
 
@@ -507,7 +508,7 @@ int tiff_deflate_searched(const TiffPage *page, const unsigned char *inflated, u
         return 0;
     }
     TiffScratch scratch;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = EMBED_SIZEOF(scratch), .val = 0);
     // Explicit casts let the scratch name the stream and its bytes, which the search reads and never writes
     scratch.packed = (unsigned char *)packed;     // NOSONAR
     scratch.inflated = (unsigned char *)inflated; // NOSONAR
@@ -530,11 +531,12 @@ int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     if (!tiff_compression_bridged(page->compression) || !found)
     {
         scratch->record = 0u;
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (scratch->holes.element == 0ULL)
     {
-        platform_array_begun(&scratch->holes, sizeof(TiffHole), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        platform_array_begun(&scratch->holes, EMBED_SIZEOF(TiffHole), platform_place_g_program_owner,
+                             PLATFORM_TIER_MOVABLE);
     }
     const TiffHole hole = {offset, bytes, 0ULL};
     if (!platform_array_appended(&scratch->holes, &hole))
@@ -565,15 +567,15 @@ int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     const unsigned long long capacity = (2ULL * bytes) + TIFF_RECIPE_MARGIN;
     if (!tiff_reserve(file, &scratch->recipe, &scratch->recipe_capacity, capacity))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     const EngineBytesRequest request = {scratch->packed, bytes, scratch->recipe, capacity};
     const long long recipe = ljpeg_record(&request, scratch->chunk, data_bytes, &file->rules, &reason);
     if (recipe < 0LL)
     {
-        return tiff_fail_named(file,
-                               "a lossless JPEG chunk gives no recipe:", (reason != NULL) ? reason : "no reason given");
+        return tiff_fail_named(
+            file, "a lossless JPEG chunk gives no recipe:", (reason != EMBED_NULL) ? reason : "no reason given");
     }
     tiff_part_number(file, scratch, (unsigned long long)recipe);
     return tiff_part_put(file, scratch, scratch->recipe, (unsigned long long)recipe);
@@ -593,7 +595,7 @@ static int tiff_deflate_encode(TiffFile *file, const TiffPage *page, TiffScratch
                                         data_bytes,
                                         target,
                                         bytes,
-                                        NULL,
+                                        EMBED_NULL,
                                         0ULL,
                                         (DeflateZlibRecipe){other[0], other[1], other[2], other[3]}};
     const long long written = deflate_zlib_encode(&request);
@@ -601,7 +603,7 @@ static int tiff_deflate_encode(TiffFile *file, const TiffPage *page, TiffScratch
     {
         return tiff_fail(file, "a Deflate chunk writes again to other than its bytes");
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned char *target,
@@ -613,7 +615,7 @@ int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     const unsigned long long end = scratch->parts_in_bytes;
     unsigned long long samples = 0ULL;
     unsigned long long extra = 0ULL;
-    if ((file->reason != NULL) || !tiff_number_get(in, end, &scratch->parts_in_at, &samples))
+    if ((file->reason != EMBED_NULL) || !tiff_number_get(in, end, &scratch->parts_in_at, &samples))
     {
         return tiff_fail(file, "the side bytes end inside a chunk's part");
     }
@@ -645,22 +647,22 @@ int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target + data_bytes, .src = other, .bytes = (embed_word)extra);
         }
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((page->compression == 8ULL) || (page->compression == 32946ULL))
     {
         return tiff_deflate_encode(file, page, scratch, other, extra, target, bytes, rows, data_bytes);
     }
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     const EngineBytesRequest request = {other, extra, target, bytes};
     const long long written = ljpeg_replay(&request, scratch->chunk, data_bytes, &reason);
     if (written < 0LL)
     {
-        return tiff_fail_named(file,
-                               "a lossless JPEG chunk does not replay:", (reason != NULL) ? reason : "no reason given");
+        return tiff_fail_named(
+            file, "a lossless JPEG chunk does not replay:", (reason != EMBED_NULL) ? reason : "no reason given");
     }
     return ((unsigned long long)written == bytes)
-               ? (file->reason == NULL)
+               ? (file->reason == EMBED_NULL)
                : tiff_fail(file, "a lossless JPEG chunk replays to other than its bytes");
 }
 
@@ -672,7 +674,7 @@ void tiff_scratch_release(TiffScratch *scratch)
     platform_text_ended(&scratch->parts);
     platform_cell_released(scratch->recipe, platform_place_g_program_owner);
     platform_cell_released(scratch->inflated, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = sizeof(*scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = EMBED_SIZEOF(*scratch), .val = 0);
 }
 
 static int tiff_hole_order(const void *left, const void *right)
@@ -692,7 +694,7 @@ static void tiff_side_release(EngineSideBytes *side)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
 }
 
 // The table of holes in `out`, in the order of their offsets. Returns its bytes, or 0 where two chunks share bytes
@@ -718,25 +720,25 @@ int tiff_part_skipped(TiffFile *file, const TiffPage *page, const unsigned char 
 {
     unsigned long long samples = 0ULL;
     unsigned long long extra = 0ULL;
-    if ((file->reason != NULL) || !tiff_number_get(in, end, at, &samples) ||
+    if ((file->reason != EMBED_NULL) || !tiff_number_get(in, end, at, &samples) ||
         (samples > (page->chunk_width * page->chunk_height)) || (samples < (rows * page->chunk_width)))
     {
         return tiff_fail(file, "the side bytes end inside a chunk's part");
     }
     // the samples outside the image, as tiff_padding_put lays them, then the count of the other bytes and the bytes
-    if (!tiff_padding_get(file, page, NULL, in, end, at, samples, rows, columns) ||
+    if (!tiff_padding_get(file, page, EMBED_NULL, in, end, at, samples, rows, columns) ||
         !tiff_number_get(in, end, at, &extra) || (extra > (end - *at)))
     {
         return tiff_fail(file, "the side bytes end inside a chunk's part");
     }
     *at += extra;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long long length, unsigned long long whole,
                     unsigned long long *at, TiffHole **holes, unsigned long long *count, unsigned long long *held)
 {
-    *holes = NULL;
+    *holes = EMBED_NULL;
     *count = 0ULL;
     *held = 0ULL;
     unsigned long long listed = 0ULL;
@@ -745,9 +747,9 @@ int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long lo
         return tiff_fail(file, "the side bytes hold no table of holes");
     }
     // the shard's state keeps the table, and the ingest gives the state back before its call returns
-    TiffHole *const table = (TiffHole *)platform_cell_taken((embed_word)((listed + 1ULL) * sizeof(TiffHole)),
+    TiffHole *const table = (TiffHole *)platform_cell_taken((embed_word)((listed + 1ULL) * EMBED_SIZEOF(TiffHole)),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (table == NULL)
+    if (table == EMBED_NULL)
     {
         return tiff_fail(file, "out of memory");
     }
@@ -770,7 +772,7 @@ int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long lo
     }
     *holes = table;
     *count = listed;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const unsigned char *record,
@@ -779,16 +781,16 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     const unsigned long long count = scratch->holes.count;
     const unsigned long long parts_bytes = platform_text_size(&scratch->parts);
     // the sorted holes, the merge and the table end with this call: cells of the temporary tier
-    TiffHole *const sorted = (TiffHole *)platform_cell_taken((embed_word)((count + 1ULL) * sizeof(TiffHole)),
+    TiffHole *const sorted = (TiffHole *)platform_cell_taken((embed_word)((count + 1ULL) * EMBED_SIZEOF(TiffHole)),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    TiffHole *const merge = (TiffHole *)platform_cell_taken((embed_word)((count + 1ULL) * sizeof(TiffHole)),
+    TiffHole *const merge = (TiffHole *)platform_cell_taken((embed_word)((count + 1ULL) * EMBED_SIZEOF(TiffHole)),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const table =
         (unsigned char *)platform_cell_taken((embed_word)(((2ULL * count) + 1ULL) * TIFF_NUMBER_BYTES),
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long table_bytes = 0ULL;
     unsigned long long held = 0ULL;
-    if ((sorted == NULL) || (merge == NULL) || (table == NULL))
+    if ((sorted == EMBED_NULL) || (merge == EMBED_NULL) || (table == EMBED_NULL))
     {
         tiff_fail(file, "out of memory");
     }
@@ -802,7 +804,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
             }
         }
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .scratch = merge, .count = (embed_word)count,
-                         .bytes = sizeof(TiffHole), .order = &tiff_hole_order);
+                         .bytes = EMBED_SIZEOF(TiffHole), .order = &tiff_hole_order);
         table_bytes = tiff_hole_table(sorted, count, table);
         for (unsigned long long hole = 0ULL; hole < count; hole += 1ULL)
         {
@@ -811,8 +813,8 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     }
     platform_cell_released(merge, platform_place_g_program_owner);
     // the head of the derived pages leads the parts where the read derived any, and the stored word names it
-    const unsigned int any_derived = (scratch->derived != NULL) && (scratch->derived->count != 0u);
-    const unsigned char *const head = any_derived ? scratch->derived->head : NULL;
+    const unsigned int any_derived = (scratch->derived != EMBED_NULL) && (scratch->derived->count != 0u);
+    const unsigned char *const head = any_derived ? scratch->derived->head : EMBED_NULL;
     const unsigned long long head_bytes = any_derived ? scratch->derived->head_bytes : 0ULL;
     const unsigned long long kept = file->file_bytes - held;
     const unsigned long long total = record_bytes + table_bytes + kept + head_bytes + parts_bytes;
@@ -820,32 +822,32 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // chunks that share bytes give no table, and the file keeps no side bytes
     int taken = 0;
-    if ((file->reason == NULL) && (table_bytes > 0ULL))
+    if ((file->reason == EMBED_NULL) && (table_bytes > 0ULL))
     {
         // The side is a local of the ingest, which gives it back before its call returns. It outlasts this call, and so
         // it is on the persistent tier
         side->pixel_at = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->pixel_stored = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->byte_start = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->bytes =
             (unsigned char *)(((unsigned long long)(embed_word)total == total)
                                   ? platform_cell_taken((embed_word)total + 1u, platform_place_g_program_owner,
                                                         PLATFORM_TIER_PERSISTENT)
-                                  : NULL);
+                                  : EMBED_NULL);
         side->name_start = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->names = (char *)platform_cell_taken((embed_word)name_length + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_PERSISTENT);
         side->member_crc = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->member_bytes = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        taken = (side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
-                (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
-                (side->member_crc != NULL) && (side->member_bytes != NULL);
+            2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        taken = (side->pixel_at != EMBED_NULL) && (side->pixel_stored != EMBED_NULL) &&
+                (side->byte_start != EMBED_NULL) && (side->bytes != EMBED_NULL) && (side->name_start != EMBED_NULL) &&
+                (side->names != EMBED_NULL) && (side->member_crc != EMBED_NULL) && (side->member_bytes != EMBED_NULL);
         if (!taken)
         {
             tiff_fail(file, "out of memory");
@@ -856,7 +858,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
         platform_cell_released(sorted, platform_place_g_program_owner);
         platform_cell_released(table, platform_place_g_program_owner);
         tiff_side_release(side);
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (record_bytes > 0ULL)
     {
@@ -870,7 +872,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     unsigned long long crc = 0ULL;
     unsigned long long out_at = record_bytes + table_bytes;
     unsigned long long hole = 0ULL;
-    for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < file->file_bytes);)
+    for (unsigned long long at = 0ULL; (file->reason == EMBED_NULL) && (at < file->file_bytes);)
     {
         const unsigned long long left = file->file_bytes - at;
         const unsigned long long block = (left < TIFF_FILL_BLOCK) ? left : TIFF_FILL_BLOCK;
@@ -903,7 +905,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
         at += block;
     }
     platform_cell_released(sorted, platform_place_g_program_owner);
-    if ((file->reason != NULL) || (out_at != (record_bytes + table_bytes + kept)))
+    if ((file->reason != EMBED_NULL) || (out_at != (record_bytes + table_bytes + kept)))
     {
         tiff_side_release(side);
         return tiff_fail(file, "the file read for its side bytes gave other than its bytes outside the chunks");
@@ -926,7 +928,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     side->pixel_stored[0] = ((record_bytes != 0ULL) ? (TIFF_STORED_GRID | record_bytes) : 0ULL) |
                             (any_derived ? TIFF_STORED_DERIVED : 0ULL);
     side->leaves = 1ULL;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // The file's bytes outside its chunks, laid at their offsets in `out` from the side bytes, and the chunks' parts.
@@ -982,7 +984,7 @@ static int tiff_member_laid(TiffFile *file, const unsigned char *bytes, unsigned
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + out_at, .src = bytes + kept_at,
                .bytes = (embed_word)(whole - out_at));
     *parts_at = kept_at + (whole - out_at);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf, const unsigned char *pixels,
@@ -990,7 +992,7 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
                             EngineError *error)
 {
     // a grid's leaf comes back a tile at a time, through tiff_shard_tile
-    if (!TIFF_CHECK((side != NULL) && (out != NULL) && (pixels != NULL) && (leaf < side->leaves) &&
+    if (!TIFF_CHECK((side != EMBED_NULL) && (out != EMBED_NULL) && (pixels != EMBED_NULL) && (leaf < side->leaves) &&
                         ((side->pixel_stored[leaf] & TIFF_STORED_GRID) == 0ULL) &&
                         (side->member_bytes[leaf] <= capacity),
                     side, error, ENGINE_ERROR_REQUEST))
@@ -1003,23 +1005,23 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
     TiffFile laid;
     TiffFile file;
     TiffScratch scratch;
-    TiffChain chain = {{NULL, NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
+    TiffChain chain = {{EMBED_NULL, EMBED_NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
     TiffPage first;
     TiffLayout layout;
     TiffDerived derived;
     unsigned long long parts_at = 0ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &laid, .bytes = sizeof(laid), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = sizeof(first), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &derived, .bytes = sizeof(derived), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &laid, .bytes = EMBED_SIZEOF(laid), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = EMBED_SIZEOF(scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = EMBED_SIZEOF(first), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &derived, .bytes = EMBED_SIZEOF(derived), .val = 0);
     tiff_member_laid(&laid, bytes, length, whole, out, &parts_at);
     // The file's IFDs sit outside its chunks, and thus the file parses again before its chunks are back. Its pages
     // give the layout of the array as the read found it
-    if (laid.reason == NULL)
+    if (laid.reason == EMBED_NULL)
     {
         tiff_open_image(&file, out, whole);
         tiff_page(&file, file.first_ifd, &first);
-        for (unsigned long long offset = file.first_ifd; (file.reason == NULL) && (offset != 0ULL);)
+        for (unsigned long long offset = file.first_ifd; (file.reason == EMBED_NULL) && (offset != 0ULL);)
         {
             TiffPage page;
             tiff_chain_add(&file, &chain, offset);
@@ -1035,7 +1037,7 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
         {
             tiff_multiply(&file, array_bytes, layout.extent[axis], &array_bytes);
         }
-        if ((file.reason == NULL) && (array_bytes != pixel_bytes))
+        if ((file.reason == EMBED_NULL) && (array_bytes != pixel_bytes))
         {
             tiff_fail(&file, "the array is not the size of the file's pages");
         }
@@ -1049,20 +1051,20 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
         {
             tiff_derived_head_read(&file, bytes, length, &scratch.parts_in_at, &first, file.first_ifd, &derived);
         }
-        if ((file.reason == NULL) && (derived.count != 0u) && (layout.leading != 0u))
+        if ((file.reason == EMBED_NULL) && (derived.count != 0u) && (layout.leading != 0u))
         {
             tiff_fail(&file, "the side bytes derive pages from an array of more than one page");
         }
         scratch.derived = &derived;
         const unsigned long long planes = (layout.leading == 0u) ? first.height : layout.extent[0u];
-        tiff_planes(&file, &first, &layout, &scratch, 0ULL, planes, NULL, pixels);
-        for (unsigned int page_at = 0u; (file.reason == NULL) && (page_at < derived.count); page_at += 1u)
+        tiff_planes(&file, &first, &layout, &scratch, 0ULL, planes, EMBED_NULL, pixels);
+        for (unsigned int page_at = 0u; (file.reason == EMBED_NULL) && (page_at < derived.count); page_at += 1u)
         {
             TiffPage page;
             tiff_derived_next(&file, &derived, &page);
-            tiff_page_rows(&file, &page, &scratch, 0ULL, page.height, NULL, derived.level);
+            tiff_page_rows(&file, &page, &scratch, 0ULL, page.height, EMBED_NULL, derived.level);
         }
-        if ((file.reason == NULL) && (scratch.parts_in_at != length))
+        if ((file.reason == EMBED_NULL) && (scratch.parts_in_at != length))
         {
             tiff_fail(&file, "the side bytes hold more parts than the file has chunks");
         }
@@ -1070,9 +1072,9 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
     }
     tiff_derived_release(&derived);
     tiff_scratch_release(&scratch);
-    if (laid.reason != NULL)
+    if (laid.reason != EMBED_NULL)
     {
         tiff_report(&laid);
     }
-    return TIFF_CHECK(laid.reason == NULL, out, error, ENGINE_ERROR_LOGIC) ? (long long)whole : -1LL;
+    return TIFF_CHECK(laid.reason == EMBED_NULL, out, error, ENGINE_ERROR_LOGIC) ? (long long)whole : -1LL;
 }

@@ -76,7 +76,7 @@ unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)
     const int lists = (args->owns->choose->mode == R2D_SKELETON_CHOOSE_BONES) &&
                       ((kind == REDDO2D_CONSTRAINT_TRANSFORM) || (kind == REDDO2D_CONSTRAINT_PATH));
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = line});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     // the pick of a row ends the mode
     job_ring_run(
         args->state->jobs->ring, args->state->jobs->tree_picked,
@@ -130,7 +130,7 @@ unsigned int skeleton_step_choose_begun_called(const SkeletonStepCfg *args)
         .key = args->args->key,
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_edit_choose_selection_read_used,
-                                      &(SkeletonEditCfg){.state = args->state, .owns = args->owns}, NULL}});
+                                      &(SkeletonEditCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
     if (args->owns->choose->list.count == 0u)
     {
         return 0u;
@@ -210,7 +210,7 @@ int skeleton_step_clip_pasted_called(const SkeletonStepCfg *args)
     ClipPasteRead read = {.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns}};
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count});
-    if (nodes == NULL)
+    if (nodes == EMBED_NULL)
     {
         return 0;
     }
@@ -233,11 +233,11 @@ int skeleton_step_clip_pasted_called(const SkeletonStepCfg *args)
                                                                      .factor = 1.0});
     r2d_skeleton_held.released();
     // the toast counts the keys that went in
-    skeleton_call_toasted(&(SkeletonCallCfg){
-        .state = args->state,
-        .owns = args->owns,
-        .toast =
-            &(R2dSkeletonToast){.action = "Paste", .things = {"Keys", NULL}, .counts = {written ? made : 0u, 0u}}});
+    skeleton_call_toasted(&(SkeletonCallCfg){.state = args->state,
+                                             .owns = args->owns,
+                                             .toast = &(R2dSkeletonToast){.action = "Paste",
+                                                                          .things = {"Keys", EMBED_NULL},
+                                                                          .counts = {written ? made : 0u, 0u}}});
     return written;
 }
 
@@ -384,8 +384,8 @@ void skeleton_step_field_value_opened(const SkeletonStepCfg *args)
         skeleton_read_field_read(&(SkeletonReadCfg){.state = args->state, .field = args->field});
     const char *const text = skeleton_step_field_text_shown(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .own = r2d_skeleton_field_rule.owner(&read)});
-    args->owns->field->field_open = text != NULL;
-    if (text != NULL)
+    args->owns->field->field_open = text != EMBED_NULL;
+    if (text != EMBED_NULL)
     {
         args->owns->field->field = args->field;
         // the text is shorter than R2D_SKELETON_FIELD_LONG, far inside an unsigned int
@@ -412,7 +412,8 @@ void skeleton_step_field_opened_called(const SkeletonStepCfg *args)
     }
     const unsigned int number =
         skeleton_read_field_number(&(SkeletonReadCfg){.state = args->state, .field = args->args->at});
-    VerbaLinea line = {args->owns->field->field_text, sizeof(args->owns->field->field_text), 0u, NULL, NULL, 0u};
+    VerbaLinea line = {
+        args->owns->field->field_text, EMBED_SIZEOF(args->owns->field->field_text), 0u, EMBED_NULL, EMBED_NULL, 0u};
     if (number != REDDO2D_NONE)
     {
         const unsigned int part = (args->args->at == R2D_SKELETON_FIELD_FRAME)
@@ -491,13 +492,13 @@ int skeleton_step_trace_made(const SkeletonStepCfg *args)
         // an open pose bake can come from a text where the meshes are regions still, and it then has no image of them
         skeleton_edit_pose_sheet_ended(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
     }
-    if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
+    if (args->owns->viewport->pose_sheet.pose_bake.cell == EMBED_NULL)
     {
         // with Deformed on, the viewport shows the frame of the store, and no pose bake is open
         skeleton_act_mesh_pose_begun(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
         args->owns->viewport->posed_puts = editor->head.puts;
     }
-    if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
+    if (args->owns->viewport->pose_sheet.pose_bake.cell == EMBED_NULL)
     {
         return 0;
     }
@@ -518,7 +519,7 @@ int skeleton_step_trace_made(const SkeletonStepCfg *args)
     if (made)
     {
         // the bits name vertices of another list
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = edit->picks, .val = 0, .bytes = sizeof(edit->picks));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = edit->picks, .val = 0, .bytes = EMBED_SIZEOF(edit->picks));
     }
     return made;
 }
@@ -531,14 +532,14 @@ void skeleton_step_plot_swept(const SkeletonStepCfg *args)
     const Reddo2dSelectBox box =
         skeleton_work_box(&(SkeletonWorkCfg){.state = args->state, .drag_read = args->owns->graph->plot_box});
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->selection, .src = args->owns->key_picks->base,
-               .bytes = (embed_word)args->owns->key_picks->bases * sizeof(unsigned int));
+               .bytes = (embed_word)args->owns->key_picks->bases * EMBED_SIZEOF(unsigned int));
     // the sort keeps each line once
     args->owns->key_picks->selections =
         EMBED_CALL(r2d_skeleton_plot.inside, R2dSkeletonPlotCfg, .rows = args->owns->graph->graph,
                    .rows_count = args->owns->graph->graph_rows, .keys = args->owns->graph->graph_keys, .box = box,
                    .lines_out = args->owns->key_picks->selection, .count = args->owns->key_picks->bases,
                    .room = R2D_SKELETON_EDITOR_SHEET_KEYS);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 void skeleton_step_select_put_called(const SkeletonStepCfg *args)
@@ -546,8 +547,8 @@ void skeleton_step_select_put_called(const SkeletonStepCfg *args)
     (void)args->args;
     const SkeletonEditor *const editor = args->state->editor;
     const SkeletonSelect *const again = args->owns->selects->again;
-    args->owns->selects->again = NULL;
-    if (again == NULL)
+    args->owns->selects->again = EMBED_NULL;
+    if (again == EMBED_NULL)
     {
         return;
     }
@@ -555,9 +556,9 @@ void skeleton_step_select_put_called(const SkeletonStepCfg *args)
     if ((again->bones != 0ULL) && (again->bones == (unsigned long long)editor->head.bones))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->picks->bone_picks, .src = again->bone_picks,
-                   .bytes = sizeof(args->owns->picks->bone_picks));
+                   .bytes = EMBED_SIZEOF(args->owns->picks->bone_picks));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->picks->slot_picks, .src = again->slot_picks,
-                   .bytes = sizeof(args->owns->picks->slot_picks));
+                   .bytes = EMBED_SIZEOF(args->owns->picks->slot_picks));
         // the first is the place of a `slot`, or REDDO2D_NONE
         args->owns->picks->slot_first = (unsigned int)again->first;
         args->owns->picks->pick_bones = editor->head.bones;
@@ -568,7 +569,7 @@ void skeleton_step_select_put_called(const SkeletonStepCfg *args)
     {
         args->owns->weights_others->vertex_count = 0u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = again->vertex_picks,
-                   .bytes = sizeof(args->owns->shape->vertex_picks));
+                   .bytes = EMBED_SIZEOF(args->owns->shape->vertex_picks));
     }
 }
 
@@ -647,7 +648,7 @@ int skeleton_step_run_stayed(const SkeletonStepCfg *args)
         // the statement keeps its line, and so does each statement after it
         (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key, .from = {cursor.line, 0ULL});
     }
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     if (held && (args->state->picked->attachment_row != REDDO2D_NONE))
     {
         // the picked attachment is the selection of the viewport only while its slot shows it
@@ -682,7 +683,7 @@ const char *skeleton_step_slider_text(const SkeletonStepCfg *args)
         skeleton_call_slider_pane(&(SkeletonCallCfg){.state = args->state, .at = args->at, .place_out = &place});
     if (pane == R2D_SKELETON_PANES)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     VerbaLinea line = mmgr_line_over(args->owns->slider_text, R2D_SKELETON_FIELD_BYTES);
     // two places after the point hold each number of a slider

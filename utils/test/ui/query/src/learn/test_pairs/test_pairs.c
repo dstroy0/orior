@@ -9,11 +9,11 @@
 // test_query_pairs.c: the pairs' modes. The cases hold the part's name for the vendor's reader, and the modes and their
 // targets. The dry carrier's flags come first, as the carrier reads them. The kernel goes before the frame and the
 // pairs. The pairs read their words
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/compute/learn/pairs_internal.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/pairs_internal.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void pairs_set_up(void);
@@ -40,7 +40,7 @@ static const char *words_joined(unsigned int from, char *out, unsigned long long
 // the words of the carrier, dry or live
 static void transport_words(int dry)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_pairs_part_dry_internal.words_add, QueryPairsPartDryCtx, .words = &s_words, .transport = "C",
                .cross = "X", .nvdisasm = "N", .machine = "M", .layout = "L", .faulted = "F", .part = "sm_86",
                .dry = dry);
@@ -50,7 +50,7 @@ static void transport_words(int dry)
 static int mode_read(const char *const *words, unsigned int count)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(query_pairs_err_msg_internal.read, QueryPairsErrMsgCtx, .words_characters = words, .count = count,
                       .mode_out = &s_mode, .err_msg = &err_msg);
 }
@@ -69,7 +69,7 @@ void test_a_parts_name_for_the_vendors_reader(void)
 {
     char name[64];
     EMBED_CALL(query_pairs_part_name_internal.part_read, QueryPairsPartNameCtx, .part = "sm_86", .name = name,
-               .capacity = sizeof(name));
+               .capacity = EMBED_SIZEOF(name));
     TEST_ASSERT_EQUAL_STRING("SM86", name);
 }
 
@@ -77,7 +77,7 @@ void test_a_parts_name_with_a_character_after_it(void)
 {
     char name[64];
     EMBED_CALL(query_pairs_part_name_internal.part_read, QueryPairsPartNameCtx, .part = "sm_120a", .name = name,
-               .capacity = sizeof(name));
+               .capacity = EMBED_SIZEOF(name));
     TEST_ASSERT_EQUAL_STRING("SM120A", name);
 }
 
@@ -87,24 +87,24 @@ void test_the_dry_transports_flags_come_first(void)
     TEST_ASSERT_EQUAL_STRING("C --dry --full --faulted F --gated gated.txt --lessons overseer.txt M L --pop C --dry "
                              "--diff-output-against-vendor --faulted F --lessons overseer.txt M L --cross X N SM86 "
                              "airlock.md gated.txt",
-                             words_joined(0u, s_out, sizeof(s_out)));
+                             words_joined(0u, s_out, EMBED_SIZEOF(s_out)));
 }
 
 void test_a_live_transport_has_no_dry_flags(void)
 {
     transport_words(0);
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = words_joined(0u, s_out, sizeof(s_out)),
-                   .other_pointer = "C --faulted F --gated gated.txt --lessons overseer.txt M L ", .size = 58u));
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = words_joined(0u, s_out, EMBED_SIZEOF(s_out)),
+                                .other_pointer = "C --faulted F --gated gated.txt --lessons overseer.txt M L ",
+                                .size = 58u));
 }
 
 void test_a_live_transports_remaining_words_match_the_dry_ones(void)
 {
     char rest[1024];
     transport_words(1);
-    (void)words_joined(11u, rest, sizeof(rest));
+    (void)words_joined(11u, rest, EMBED_SIZEOF(rest));
     transport_words(0);
-    TEST_ASSERT_EQUAL_STRING(rest, words_joined(9u, s_out, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_STRING(rest, words_joined(9u, s_out, EMBED_SIZEOF(s_out)));
 }
 
 void test_a_pairs_words_are_read(void)
@@ -174,7 +174,7 @@ void test_a_flag_with_no_value_is_refused(void)
 
 void test_no_words_are_refused(void)
 {
-    TEST_ASSERT_FALSE(mode_read(NULL, 0u));
+    TEST_ASSERT_FALSE(mode_read(EMBED_NULL, 0u));
 }
 
 void test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree(void)
@@ -182,11 +182,11 @@ void test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_t
     static char s_trace[QUERY_PATH_MAX_LEN + 1u];
     memor.set(&(MemoriaCfg){.dst = s_trace, .val = 't', .bytes = QUERY_PATH_MAX_LEN});
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the run refuses before it reads the context, which the case does not give
     TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(query_loops_context_err_msg_part.pairs_pair, QueryLoopsContextErrMsgPartCfg,
-                                         .context = NULL, .err_msg = &err_msg, .part = "sm_86", .to = "sass", .dry = 1,
-                                         .seed = NULL, .trace = s_trace));
+                                         .context = EMBED_NULL, .err_msg = &err_msg, .part = "sm_86", .to = "sass",
+                                         .dry = 1, .seed = EMBED_NULL, .trace = s_trace));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING(command_line_message("pairs.trace-too-long"), why);
 }
@@ -214,7 +214,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -223,12 +223,13 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the exit codes of the host's compile and of its answers. Then the code
+// The step that fails, EMBED_NULL for none. Then the exit codes of the host's compile and of its answers. Then the code
 // that a mode answers. Last, the vendor's writer as the tools give it
 static const char *s_refused;
 static long long s_compile_code;
@@ -240,8 +241,9 @@ static const char *s_writer;
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -256,7 +258,7 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
     (void)cellul.copy(
         &(CatenaFinitaCfg){.dst = args->binary, .src = writer ? s_writer : args->name, .cap = QUERY_PATH_MAX_LEN});
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "tool:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -278,9 +280,9 @@ static int run_read_given(const QueryCountErrMsgCtx *args)
 {
     s_read_count = args->count;
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_read_first, .src = args->paths_characters[0], .cap = sizeof(s_read_first)});
+        &(CatenaFinitaCfg){.dst = s_read_first, .src = args->paths_characters[0], .cap = EMBED_SIZEOF(s_read_first)});
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_read_last, .src = args->paths_characters[args->count - 1u], .cap = sizeof(s_read_last)});
+        .dst = s_read_last, .src = args->paths_characters[args->count - 1u], .cap = EMBED_SIZEOF(s_read_last)});
     return !refused("read", args->err_msg);
 }
 
@@ -288,8 +290,8 @@ static int latest_given(const QueryCountNameCtx *args)
 {
     static const char s_host[] = "int main(void) { return 0; }\n";
     *args->bytes_u8s = (const unsigned char *)s_host;
-    *args->size_pointer = sizeof(s_host) - 1u;
-    return !refused(args->name, NULL);
+    *args->size_pointer = EMBED_SIZEOF(s_host) - 1u;
+    return !refused(args->name, EMBED_NULL);
 }
 
 // the words of the host's compile, joined by spaces
@@ -300,8 +302,8 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     const int compile = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "host_questions_compile", .cap = 64u});
     if (compile)
     {
-        VerbaLinea line = {s_compile, sizeof(s_compile), 0ULL};
-        for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+        VerbaLinea line = {s_compile, EMBED_SIZEOF(s_compile), 0ULL};
+        for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
         {
             mmgr_line_put(&line, (at == 0u) ? "" : " ");
             mmgr_line_put(&line, args->words[at]);
@@ -329,7 +331,8 @@ static unsigned long long s_seed_read;
 static int mode_given(const char *name, const QueryPairsContextErrMsgCtx *args)
 {
     called(name);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode_folder, .src = args->folder, .cap = sizeof(s_mode_folder)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_mode_folder, .src = args->folder, .cap = EMBED_SIZEOF(s_mode_folder)});
     s_mode_settings = args->context->settings;
     s_seed_read = 0ULL;
     for (unsigned int at = 0u; at < args->context->settings; at += 1u)
@@ -390,7 +393,7 @@ static const QueryPairsContextErrMsgNs s_test_modes = {
 static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -401,7 +404,7 @@ static const char *why_read(void)
 static void pairs_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_compile_code = 0LL;
     s_answer_code = 0LL;
     s_mode_code = 0;
@@ -411,7 +414,7 @@ static void pairs_set_up(void)
     s_mode_folder[0] = '\0';
     s_mode_settings = 0u;
     cli_unity_folder("pairs", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_root;
     s_context.programs = &s_programs;
     s_err.at = 0ULL;
@@ -435,8 +438,7 @@ static void tree_file(const char *relative)
     char path[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));
@@ -450,7 +452,7 @@ static void part_files(const char *part)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         char name[QUERY_PATH_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, QUERY_TABLE "/");
         mmgr_line_put(&line, part);
         mmgr_line_put(&line, s_types[at]);
@@ -476,7 +478,7 @@ void test_the_carriers_words_name_its_tools_and_the_parts_files(void)
 {
     char machine[QUERY_PATH_MAX_LEN];
     char layout[QUERY_PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     TEST_ASSERT_TRUE(EMBED_CALL(query_pairs_part_context_dry_internal.tools_words, QueryPairsPartContextDryCtx,
                                 .part = "sm_86", .context = &s_context, .dry = 1, .words = &s_words,
                                 .err_msg = &s_err));
@@ -495,7 +497,7 @@ void test_the_carriers_words_are_not_given_where_a_tool_is_missing(void)
     {
         pairs_set_up();
         s_refused = s_steps[at];
-        memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+        memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
         TEST_ASSERT_FALSE(EMBED_CALL(query_pairs_part_context_dry_internal.tools_words, QueryPairsPartContextDryCtx,
                                      .part = "sm_86", .context = &s_context, .dry = 0, .words = &s_words,
                                      .err_msg = &s_err));
@@ -508,7 +510,7 @@ void test_a_run_reads_the_parts_files_the_faulted_table_the_bridge_the_rulesets_
 {
     char path[QUERY_PATH_MAX_LEN];
     QueryRun run;
-    memor.set(&(MemoriaCfg){.dst = &run, .val = 0, .bytes = sizeof(run)});
+    memor.set(&(MemoriaCfg){.dst = &run, .val = 0, .bytes = EMBED_SIZEOF(run)});
     TEST_ASSERT_TRUE(EMBED_CALL(query_pairs_part_context_internal.configs, QueryPairsPartContextCtx, .part = "sm_86",
                                 .context = &s_context, .err_msg = &s_err, .run_out = &run));
     TEST_ASSERT_EQUAL_UINT(8u, s_read_count);
@@ -523,7 +525,7 @@ void test_a_run_reads_the_parts_files_the_faulted_table_the_bridge_the_rulesets_
 static int host_answered(const char *out)
 {
     static QueryRun s_run;
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
     s_err.at = 0ULL;
     return EMBED_CALL(query_pairs_context_internal.host_answer, QueryPairsContextCtx, .context = &s_context,
                       .err_msg = &s_err, .run = &s_run, .out = out);
@@ -536,8 +538,8 @@ void test_the_hosts_questions_are_compiled_with_wrapping_and_run_for_its_answers
     // the program's name as the system ends it, host_questions.exe on Windows
     char program[64];
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "host_questions",
-               .binary = program, .capacity = sizeof(program));
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+               .binary = program, .capacity = EMBED_SIZEOF(program));
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "c++ -std=c++17 -O0 -fwrapv -w -o ");
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
@@ -591,7 +593,7 @@ static int pairs_of(const char *text)
 {
     static char s_text[256];
     static const char *s_split[16];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = sizeof(s_text)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = EMBED_SIZEOF(s_text)});
     unsigned int count = 0u;
     for (char *at = s_text; (at[0] != '\0') && (count < 16u);)
     {
@@ -699,7 +701,7 @@ void test_a_part_past_the_writers_room_is_refused(void)
     part_files(s_part);
     TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(query_loops_context_err_msg_part.pairs_pair, QueryLoopsContextErrMsgPartCfg,
                                          .context = &s_context, .err_msg = &s_err, .part = s_part, .to = "sass",
-                                         .dry = 0, .seed = NULL, .trace = NULL));
+                                         .dry = 0, .seed = EMBED_NULL, .trace = EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS(" does not fit the writer's capacity", why_read());
     TEST_ASSERT_FALSE(called_any("tool:orior_klq_identity"));
 }
@@ -708,7 +710,7 @@ void test_a_pair_writes_in_sass_alone_and_its_words_must_be_read(void)
 {
     TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(query_loops_context_err_msg_part.pairs_pair, QueryLoopsContextErrMsgPartCfg,
                                          .context = &s_context, .err_msg = &s_err, .part = "sm_86", .to = "ptx",
-                                         .dry = 0, .seed = NULL, .trace = NULL));
+                                         .dry = 0, .seed = EMBED_NULL, .trace = EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("orior_klq_identity writes forms in sass alone, and --to names ptx", why_read());
     TEST_ASSERT_EQUAL_INT(-1, pairs_of("fly"));
     TEST_ASSERT_EQUAL_STRING("", s_calls);

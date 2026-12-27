@@ -69,11 +69,11 @@ static const TreeRequired s_required[CHECK_ROWS] = {
 static int skeleton_read(void)
 {
     Reddo2dSkeletonCounts counts;
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -145,7 +145,7 @@ static void ordered_checked(void)
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_slots[at].name, .src = s_names[at],
-                   .cap = sizeof(s_slots[at].name));
+                   .cap = EMBED_SIZEOF(s_slots[at].name));
         s_slots[at].line = at + 2u;
     }
     static Reddo2dTreeRow s_rows[64];

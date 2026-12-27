@@ -32,7 +32,7 @@ void tearDown(void)
 void test_a_workers_lines_are_stored_and_read_back_in_the_order_of_the_files(void)
 {
     CliSearchHits stores[2];
-    memor.set(&(MemoriaCfg){.dst = stores, .val = 0, .bytes = sizeof(stores)});
+    memor.set(&(MemoriaCfg){.dst = stores, .val = 0, .bytes = EMBED_SIZEOF(stores)});
     EMBED_CALL(cli_files_search_hits.hits_put, CliFilesSearchHitsCfg, .hits = &stores[1], .file = 1u, .line = 2ULL,
                .col = 3ULL, .text = (const unsigned char *)"second", .size = 6ULL);
     EMBED_CALL(cli_files_search_hits.hits_put, CliFilesSearchHitsCfg, .hits = &stores[0], .file = 0u, .line = 5ULL,

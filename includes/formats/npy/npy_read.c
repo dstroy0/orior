@@ -8,11 +8,11 @@
 #include "memoria_operor/memoria_operor.h"
 #include "npy_internal.h"
 
-static const NpySource npy_empty_source = {NULL, NULL, 0ULL, 0ULL, NULL};
+static const NpySource npy_empty_source = {EMBED_NULL, EMBED_NULL, 0ULL, 0ULL, EMBED_NULL};
 
 static const NpyLayout npy_empty_layout = {{0u, {0ULL}, {'\0'}, 0u, ENGINE_ELEMENT_UNSIGNED}, 0u, 0u, 0ULL, 0ULL};
 
-static const ZipEntry npy_empty_entry = {NULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+static const ZipEntry npy_empty_entry = {EMBED_NULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
 
 static const unsigned char npy_magic[6u] = {0x93u, 'N', 'U', 'M', 'P', 'Y'};
 
@@ -44,7 +44,7 @@ static unsigned int npy_layout(const NpySource *source, NpyLayout *layout)
     unsigned char preamble[12u];
     const unsigned long long preamble_bytes = (source->length < 12ULL) ? source->length : 12ULL;
     if ((preamble_bytes < 10ULL) || !npy_source_fetch(source, 0ULL, preamble_bytes, preamble) ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = preamble, .other = npy_magic, .bytes = sizeof npy_magic) != 0))
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = preamble, .other = npy_magic, .bytes = EMBED_SIZEOF(npy_magic)) != 0))
     {
         return 0u;
     }
@@ -62,7 +62,7 @@ static unsigned int npy_layout(const NpySource *source, NpyLayout *layout)
     }
     unsigned char *const header =
         platform_cell_taken((embed_word)header_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (header == NULL)
+    if (header == EMBED_NULL)
     {
         return 0u;
     }
@@ -96,15 +96,15 @@ static unsigned int npy_zip_open(const EngineIngestTools *tools, const char *pat
         {
             return 0u;
         }
-        const NpySource stored = {tools, path, data_start, entry->uncompressed, NULL};
+        const NpySource stored = {tools, path, data_start, entry->uncompressed, EMBED_NULL};
         *source = stored;
         return 1u;
     }
     unsigned char *const unpacked = npy_fits_memory(entry->uncompressed + 1ULL)
                                         ? platform_cell_taken((embed_word)entry->uncompressed + 1u,
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                        : NULL;
-    if (!NPY_CHECK(unpacked != NULL, entry, error, ENGINE_ERROR_RESOURCE))
+                                        : EMBED_NULL;
+    if (!NPY_CHECK(unpacked != EMBED_NULL, entry, error, ENGINE_ERROR_RESOURCE))
     {
         return 0u;
     }
@@ -126,7 +126,7 @@ static unsigned int npy_zip_candidate(const ZipEntry *entry, const char *member)
     {
         return 0u;
     }
-    if (member == NULL)
+    if (member == EMBED_NULL)
     {
         return 1u;
     }
@@ -153,8 +153,8 @@ static void npy_zip_list(const EngineIngestTools *tools, const char *path, const
         mmgr_line_put(&engine_note.line, " contains ");
         mmgr_line_decimal(&engine_note.line, matches, 1u);
         mmgr_line_put(&engine_note.line, " candidate arrays");
-        mmgr_line_put(&engine_note.line, (member != NULL) ? " named " : "");
-        mmgr_line_put(&engine_note.line, (member != NULL) ? member : "");
+        mmgr_line_put(&engine_note.line, (member != EMBED_NULL) ? " named " : "");
+        mmgr_line_put(&engine_note.line, (member != EMBED_NULL) ? member : "");
         mmgr_line_put(&engine_note.line, "; name one as the member");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
@@ -163,7 +163,7 @@ static void npy_zip_list(const EngineIngestTools *tools, const char *path, const
     for (unsigned long long entry_index = 0ULL; entry_index < archive->entries; entry_index += 1ULL)
     {
         EngineError probe;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = sizeof(probe), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = EMBED_SIZEOF(probe), .val = 0);
         ZipEntry entry = npy_empty_entry;
         if (!zip_entry_next(archive, &at, &entry, &probe))
         {
@@ -174,7 +174,7 @@ static void npy_zip_list(const EngineIngestTools *tools, const char *path, const
             continue;
         }
         NpySource source = npy_empty_source;
-        unsigned char *owned = NULL;
+        unsigned char *owned = EMBED_NULL;
         NpyLayout layout = npy_empty_layout;
         const int parsed =
             npy_zip_open(tools, path, archive, &entry, &source, &owned, &probe) && npy_layout(&source, &layout);
@@ -250,7 +250,7 @@ static unsigned int npy_zip_select(const EngineIngestTools *tools, const char *p
 static unsigned int npy_resolve(const char *path, const char *member, const EngineIngestTools *tools, NpySource *source,
                                 unsigned char **owned, NpyLayout *layout, EngineError *error)
 {
-    *owned = NULL;
+    *owned = EMBED_NULL;
     const long long size = tools->size(path);
     unsigned char magic[4u];
     if (!NPY_CHECK((size >= 4LL) && npy_file_fetch(tools, path, 0ULL, 4ULL, magic), path, error, ENGINE_ERROR_REQUEST))
@@ -259,16 +259,18 @@ static unsigned int npy_resolve(const char *path, const char *member, const Engi
     }
     // a size of at least four converts to unsigned long long exactly
     const unsigned long long file_bytes = (unsigned long long)size;
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = npy_magic, .bytes = sizeof magic) == 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = npy_magic, .bytes = EMBED_SIZEOF(magic)) == 0)
     {
-        const NpySource entire_file = {tools, path, 0ULL, file_bytes, NULL};
+        const NpySource entire_file = {tools, path, 0ULL, file_bytes, EMBED_NULL};
         *source = entire_file;
-        return NPY_CHECK((member == NULL) && npy_layout(source, layout), path, error, ENGINE_ERROR_REQUEST) ? 1u : 0u;
+        return NPY_CHECK((member == EMBED_NULL) && npy_layout(source, layout), path, error, ENGINE_ERROR_REQUEST) ? 1u
+                                                                                                                  : 0u;
     }
-    if (!NPY_CHECK(
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = npy_zip_local, .bytes = sizeof magic) == 0) ||
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = npy_zip_end, .bytes = sizeof magic) == 0),
-            magic, error, ENGINE_ERROR_REQUEST))
+    if (!NPY_CHECK((EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = npy_zip_local,
+                               .bytes = EMBED_SIZEOF(magic)) == 0) ||
+                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = npy_zip_end,
+                                   .bytes = EMBED_SIZEOF(magic)) == 0),
+                   magic, error, ENGINE_ERROR_REQUEST))
     {
         return 0u;
     }
@@ -285,7 +287,7 @@ static unsigned int npy_resolve(const char *path, const char *member, const Engi
     if (!ok)
     {
         platform_cell_released(*owned, platform_place_g_program_owner);
-        *owned = NULL;
+        *owned = EMBED_NULL;
     }
     return ok ? 1u : 0u;
 }
@@ -327,7 +329,7 @@ static unsigned int npy_fortran_copy(const NpySource *source, const NpyLayout *l
     const unsigned long long group = (range < columns) ? range : columns;
     unsigned char *const block = platform_cell_taken((embed_word)(((group - 1ULL) * column_bytes) + run),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         return 0u;
     }
@@ -367,12 +369,12 @@ static unsigned int npy_fortran_copy(const NpySource *source, const NpyLayout *l
 
 long npy_describe(const EngineDescribeRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return -1L;
     }
     NpySource source = npy_empty_source;
-    unsigned char *owned = NULL;
+    unsigned char *owned = EMBED_NULL;
     NpyLayout layout = npy_empty_layout;
     const unsigned int resolved =
         npy_resolve(request->path, request->member, request->tools, &source, &owned, &layout, request->error);
@@ -387,12 +389,12 @@ long npy_describe(const EngineDescribeRequest *request)
 
 long long npy_read(const EngineArrayRead *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return -1LL;
     }
     NpySource source = npy_empty_source;
-    unsigned char *owned = NULL;
+    unsigned char *owned = EMBED_NULL;
     NpyLayout layout = npy_empty_layout;
     const unsigned int resolved =
         npy_resolve(request->path, request->member, request->tools, &source, &owned, &layout, request->error);

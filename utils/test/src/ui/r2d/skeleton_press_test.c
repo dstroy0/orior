@@ -69,7 +69,7 @@ static int moved(const CheckLines *lines, const char *made)
     for (unsigned int at = 0u; at < CHECK_PARTS; at += 1u)
     {
         char asked[CHECK_TEXT];
-        VerbaLinea line = mmgr_line_over(asked, sizeof(asked));
+        VerbaLinea line = mmgr_line_over(asked, EMBED_SIZEOF(asked));
         gives = EMBED_CALL(skeleton_press_lines, Reddo2dSkeletonLinesCfg, .context = s_key, .first = lines[at].first,
                            .last = lines[at].last, .out = &line) &&
                 (mmgr_line_finish(&line) != EMBED_FALSE) && same(asked, lines[at].asked) && gives;
@@ -84,11 +84,11 @@ static int moved(const CheckLines *lines, const char *made)
     gives = EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = &run, .text_out = &text, .made = 1) &&
             skeleton_press_turned(&run) && gives;
     char put[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     lines_pieces_put(&run, s_text, &out);
     gives = (mmgr_line_finish(&out) != EMBED_FALSE) && gives;
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &run);
-    if (run.cell != NULL)
+    if (run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(run.cell, g_skeleton_owner);
     }
@@ -116,7 +116,7 @@ int program_main(int word_count, char **words)
     const CheckLines last[CHECK_PARTS] = {{2u, 2u, "b", "b\n"}, {6u, 6u, "e", "e\n"}};
     cli_check(moved(last, "a\nb\nc\nd\ndd\ne\nf\n"), "a move back to the press gives the first text");
     char none[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(none, sizeof(none));
+    VerbaLinea out = mmgr_line_over(none, EMBED_SIZEOF(none));
     cli_check(!EMBED_CALL(skeleton_press_lines, Reddo2dSkeletonLinesCfg, .context = "check:none", .first = 1u,
                           .last = 1u, .out = &out),
               "a view that is not there gives no lines");

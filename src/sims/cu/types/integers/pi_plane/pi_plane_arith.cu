@@ -138,7 +138,7 @@ int plane_bits(SimResults *results, unsigned int count, unsigned char *bits)
 void plane_refused(const char *why)
 {
     static const char s_head[] = "pi_plane: ";
-    platform_terminal_write(1, s_head, (unsigned long long)(sizeof(s_head) - 1u));
+    platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));
     platform_terminal_write(
         1, why,
         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = why, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -151,7 +151,7 @@ void plane_refused(const char *why)
 void *plane_taken(unsigned long long count, unsigned long long size, int ephemeral)
 {
     void *const cell = platform_cell_taken(count * size, (unsigned int)platform_place_g_program_owner, ephemeral);
-    if ((cell == NULL) && ((count * size) != 0ULL))
+    if ((cell == EMBED_NULL) && ((count * size) != 0ULL))
     {
         plane_refused("the pool gave no cell");
     }
@@ -168,7 +168,7 @@ void plane_given(void *cell)
 void plane_extent_given(PlaneExtent *extent)
 {
     plane_given(extent->cell);
-    extent->cell = NULL;
+    extent->cell = EMBED_NULL;
     extent->cell_count = 0u;
 }
 
@@ -203,9 +203,9 @@ int plane_extent_place(PlaneExtent *extent, const char *name, const long long *r
     extent->height = (unsigned long long)(bottom - top + 1LL);
     extent->width = (unsigned long long)(right - left + 1LL);
     extent->cell_count = (embed_word)(extent->height * extent->width);
-    extent->cell = (long long *)plane_taken(extent->cell_count, sizeof(long long), 0);
+    extent->cell = (long long *)plane_taken(extent->cell_count, EMBED_SIZEOF(long long), 0);
     // every byte 0xFF makes every cell -1
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent->cell, .bytes = extent->cell_count * sizeof(long long),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent->cell, .bytes = extent->cell_count * EMBED_SIZEOF(long long),
                .val = 0xFFu);
     for (embed_word bit = 0u; bit < count; bit += 1u)
     {
@@ -224,8 +224,8 @@ int plane_extent_place(PlaneExtent *extent, const char *name, const long long *r
 
 int plane_rows(PlaneExtent *extent, unsigned int count, unsigned long long width)
 {
-    long long *const rows = (long long *)plane_taken(count, sizeof(long long), 1);
-    long long *const columns = (long long *)plane_taken(count, sizeof(long long), 1);
+    long long *const rows = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
+    long long *const columns = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
     for (unsigned int bit = 0u; bit < count; bit += 1u)
     {
         // the row and column are below the bit count. They fit a signed word
@@ -233,7 +233,7 @@ int plane_rows(PlaneExtent *extent, unsigned int count, unsigned long long width
         columns[bit] = (long long)(bit % width);
     }
     char name[PLANE_NAME_BYTES];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&line, "rows_");
     mmgr_line_decimal(&line, width, 1u);
     (void)mmgr_line_finish(&line);
@@ -246,8 +246,8 @@ int plane_rows(PlaneExtent *extent, unsigned int count, unsigned long long width
 // row k stores k + 1 bits, left aligned
 int plane_tower(PlaneExtent *extent, unsigned int count)
 {
-    long long *const rows = (long long *)plane_taken(count, sizeof(long long), 1);
-    long long *const columns = (long long *)plane_taken(count, sizeof(long long), 1);
+    long long *const rows = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
+    long long *const columns = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
     long long row = 0LL;
     long long start = 0LL;
     for (unsigned int bit = 0u; bit < count; bit += 1u)

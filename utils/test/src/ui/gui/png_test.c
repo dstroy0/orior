@@ -51,8 +51,8 @@ static void head_put(unsigned int width, unsigned int height, unsigned int depth
 {
     static const unsigned char s_signature[8] = {0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au};
     s_size = 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = s_file, .src = s_signature, .bytes = sizeof(s_signature)});
-    s_size = sizeof(s_signature);
+    memor.cpy(&(MemoriaCfg){.dst = s_file, .src = s_signature, .bytes = EMBED_SIZEOF(s_signature)});
+    s_size = EMBED_SIZEOF(s_signature);
     unsigned char head[13];
     head[0] = (unsigned char)(width >> 24u);
     head[1] = (unsigned char)((width >> 16u) & 0xffu);
@@ -67,7 +67,7 @@ static void head_put(unsigned int width, unsigned int height, unsigned int depth
     head[10] = 0u;
     head[11] = 0u;
     head[12] = (unsigned char)adam7;
-    chunk_put("IHDR", head, sizeof(head));
+    chunk_put("IHDR", head, EMBED_SIZEOF(head));
 }
 
 // the Adler-32 of `size` bytes, each byte a step of the sum
@@ -88,8 +88,9 @@ static void data_put(unsigned long long size)
 {
     s_packed[0] = 0x78u;
     s_packed[1] = 0x01u;
-    const unsigned long long packed = EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = s_rows,
-                                                 .size = size, .out = s_packed + 2u, .capacity = sizeof(s_packed) - 6u);
+    const unsigned long long packed =
+        EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = s_rows, .size = size, .out = s_packed + 2u,
+                   .capacity = EMBED_SIZEOF(s_packed) - 6u);
     const unsigned int adler = adler_of(s_rows, size);
     s_packed[packed + 2u] = (unsigned char)(adler >> 24u);
     s_packed[packed + 3u] = (unsigned char)((adler >> 16u) & 0xffu);
@@ -110,14 +111,14 @@ static unsigned long long rows_filtered(const unsigned char *pixels, unsigned lo
     {
         const unsigned int filter = (y + first) % 5u;
         const unsigned char *const row = pixels + ((unsigned long long)y * stride);
-        const unsigned char *const prior = (y != 0u) ? (row - stride) : NULL;
+        const unsigned char *const prior = (y != 0u) ? (row - stride) : EMBED_NULL;
         unsigned char *const out = s_rows + rows_at + ((unsigned long long)y * (stride + 1ULL));
         out[0] = (unsigned char)filter;
         for (unsigned long long at = 0ULL; at < stride; at += 1ULL)
         {
             const int left = (at >= step) ? row[at - step] : 0;
-            const int above = (prior != NULL) ? prior[at] : 0;
-            const int corner = ((prior != NULL) && (at >= step)) ? prior[at - step] : 0;
+            const int above = (prior != EMBED_NULL) ? prior[at] : 0;
+            const int corner = ((prior != EMBED_NULL) && (at >= step)) ? prior[at - step] : 0;
             const int estimate = (left + above) - corner;
             const int to_left = (estimate > left) ? (estimate - left) : (left - estimate);
             const int to_above = (estimate > above) ? (estimate - above) : (above - estimate);
@@ -224,12 +225,11 @@ int program_main(int word_count, char **words)
     static const unsigned char s_rgba[2u * 9u] = {0u, 10u, 20u, 30u, 255u, 40u, 50u, 60u, 128u,
                                                   0u, 70u, 80u, 90u, 0u,   1u,  2u,  3u,  4u};
     head_put(2u, 2u, 8u, 6u, 0u);
-    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_rgba, .bytes = sizeof(s_rgba)});
-    data_put(sizeof(s_rgba));
+    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_rgba, .bytes = EMBED_SIZEOF(s_rgba)});
+    data_put(EMBED_SIZEOF(s_rgba));
     cli_check(read_into(64u, 64u, 64u * 64u) && (s_raster.width == 2u) && (s_raster.height == 2u) &&
-                  (pixel_at(0u, 0u) == RGBA(10u, 20u, 30u, 255u)) &&
-                  (pixel_at(1u, 0u) == RGBA(40u, 50u, 60u, 128u)) && (pixel_at(0u, 1u) == 0u) &&
-                  (pixel_at(1u, 1u) == RGBA(1u, 2u, 3u, 4u)),
+                  (pixel_at(0u, 0u) == RGBA(10u, 20u, 30u, 255u)) && (pixel_at(1u, 0u) == RGBA(40u, 50u, 60u, 128u)) &&
+                  (pixel_at(0u, 1u) == 0u) && (pixel_at(1u, 1u) == RGBA(1u, 2u, 3u, 4u)),
               "RGBA reads pixel for pixel with its alpha, and a clear pixel is 0");
 
     // RGB at 8 bits, 4 by 5, a filter a row
@@ -261,8 +261,8 @@ int program_main(int word_count, char **words)
     static const unsigned char s_key16[2] = {0x12u, 0x34u};
     head_put(3u, 1u, 16u, 0u, 0u);
     chunk_put("tRNS", s_key16, 2ULL);
-    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_gray16, .bytes = sizeof(s_gray16)});
-    data_put(sizeof(s_gray16));
+    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_gray16, .bytes = EMBED_SIZEOF(s_gray16)});
+    data_put(EMBED_SIZEOF(s_gray16));
     cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == 0u) &&
                   (pixel_at(1u, 0u) == FORMATS_RGB(0xabu, 0xabu, 0xabu)) &&
                   (pixel_at(2u, 0u) == FORMATS_RGB(0x12u, 0x12u, 0x12u)),
@@ -271,8 +271,8 @@ int program_main(int word_count, char **words)
     // gray with alpha at 8 bits, 2 by 1
     static const unsigned char s_gray_alpha[5] = {0u, 200u, 100u, 50u, 255u};
     head_put(2u, 1u, 8u, 4u, 0u);
-    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_gray_alpha, .bytes = sizeof(s_gray_alpha)});
-    data_put(sizeof(s_gray_alpha));
+    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_gray_alpha, .bytes = EMBED_SIZEOF(s_gray_alpha)});
+    data_put(EMBED_SIZEOF(s_gray_alpha));
     cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == RGBA(200u, 200u, 200u, 100u)) &&
                   (pixel_at(1u, 0u) == RGBA(50u, 50u, 50u, 255u)),
               "gray with alpha reads both");
@@ -281,27 +281,27 @@ int program_main(int word_count, char **words)
     static const unsigned char s_palette[9] = {255u, 0u, 0u, 0u, 255u, 0u, 0u, 0u, 255u};
     static const unsigned char s_palette_alpha[2] = {0u, 128u};
     head_put(4u, 1u, 2u, 3u, 0u);
-    chunk_put("PLTE", s_palette, sizeof(s_palette));
-    chunk_put("tRNS", s_palette_alpha, sizeof(s_palette_alpha));
+    chunk_put("PLTE", s_palette, EMBED_SIZEOF(s_palette));
+    chunk_put("tRNS", s_palette_alpha, EMBED_SIZEOF(s_palette_alpha));
     s_rows[0] = 0u;
     s_rows[1] = 0x1bu;
     data_put(2ULL);
     cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == 0u) &&
-                  (pixel_at(1u, 0u) == RGBA(0u, 255u, 0u, 128u)) &&
-                  (pixel_at(2u, 0u) == RGBA(0u, 0u, 255u, 255u)) && (pixel_at(3u, 0u) == 0u),
+                  (pixel_at(1u, 0u) == RGBA(0u, 255u, 0u, 128u)) && (pixel_at(2u, 0u) == RGBA(0u, 0u, 255u, 255u)) &&
+                  (pixel_at(3u, 0u) == 0u),
               "a palette gives each entry's color and alpha, and an entry past the palette is clear");
 
     // RGBA at 16 bits, 1 by 1
     static const unsigned char s_rgba16[9] = {0u, 0x10u, 0xffu, 0x20u, 0xffu, 0x30u, 0xffu, 0x80u, 0x01u};
     head_put(1u, 1u, 16u, 6u, 0u);
-    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_rgba16, .bytes = sizeof(s_rgba16)});
-    data_put(sizeof(s_rgba16));
+    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_rgba16, .bytes = EMBED_SIZEOF(s_rgba16)});
+    data_put(EMBED_SIZEOF(s_rgba16));
     cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == RGBA(0x10u, 0x20u, 0x30u, 0x80u)),
               "RGBA at 16 bits takes the high byte of each sample");
 
     // Adam7: RGB 9 by 9, and gray at 1 bit 9 by 3
     static unsigned char s_large[9u * 9u * 3u];
-    for (unsigned int at = 0u; at < sizeof(s_large); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_large); at += 1u)
     {
         s_large[at] = (unsigned char)((at * 37u) & 0xffu);
     }
@@ -319,8 +319,8 @@ int program_main(int word_count, char **words)
     static const unsigned char s_bit_rows[15] = {0u, 0xc0u, 0u, 0x80u, 0u, 0xc0u, 0u,   0xf8u,
                                                  0u, 0x00u, 0u, 0x00u, 0u, 0x55u, 0x00u};
     head_put(9u, 3u, 1u, 0u, 1u);
-    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_bit_rows, .bytes = sizeof(s_bit_rows)});
-    data_put(sizeof(s_bit_rows));
+    memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_bit_rows, .bytes = EMBED_SIZEOF(s_bit_rows)});
+    data_put(EMBED_SIZEOF(s_bit_rows));
     int bit_same = read_into(64u, 64u, 64u * 64u) && (s_raster.width == 9u) && (s_raster.height == 3u);
     for (unsigned int y = 0u; bit_same && (y < 3u); y += 1u)
     {

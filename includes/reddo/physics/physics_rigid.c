@@ -39,7 +39,7 @@ static RigidCompaction s_compaction;
 void physics_rigid_begun(const PhysicsRigidCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
-    (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid, .val = 0, .bytes = sizeof(*rigid));
+    (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid, .val = 0, .bytes = EMBED_SIZEOF(*rigid));
     rigid->rules = *args->rules;
     rigid->type[PHYSICS_RIGID_GROUND] = PHYSICS_RIGID_STATIC;
     rigid->flags[PHYSICS_RIGID_GROUND] = PHYSICS_RIGID_USED | PHYSICS_RIGID_SIMULATED;
@@ -279,7 +279,7 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
     rigid_ways_begun(rigid);
-    if (rigid->effectors != NULL)
+    if (rigid->effectors != EMBED_NULL)
     {
         EMBED_CALL(physics_effector.forced, PhysicsEffectorCfg, .rigid = rigid);
     }
@@ -314,11 +314,11 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
     rigid_contacts_kept(rigid);
     rigid_ways_stopped(rigid);
     rigid_islands_rested(rigid);
-    const embed_word bytes = rigid->count * sizeof(embed_i64);
+    const embed_word bytes = rigid->count * EMBED_SIZEOF(embed_i64);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_x, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_y, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->torque, .val = 0, .bytes = bytes);
-    if (rigid->effectors != NULL)
+    if (rigid->effectors != EMBED_NULL)
     {
         rigid_effectors_ended(rigid);
     }
@@ -365,7 +365,7 @@ static unsigned int rigid_rows_placed(const PhysicsRigid *rigid, const embed_u32
         kept += stays;
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_compaction.gone, .scratch = s_compaction.spare,
-                     .count = s_compaction.gone_count, .bytes = sizeof(embed_u32), .order = rigid_serial_order);
+                     .count = s_compaction.gone_count, .bytes = EMBED_SIZEOF(embed_u32), .order = rigid_serial_order);
     return kept;
 }
 

@@ -110,7 +110,7 @@ static void khw_encoding_printed(unsigned long long low, unsigned long long high
 int khw_answers_written(const KhwAnswered *named, unsigned int count)
 {
     static char s_forms_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    text_begun(s_forms_bytes, sizeof(s_forms_bytes));
+    text_begun(s_forms_bytes, EMBED_SIZEOF(s_forms_bytes));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const KhwAnswered *const answered = &named[at];
@@ -119,7 +119,7 @@ int khw_answers_written(const KhwAnswered *named, unsigned int count)
             continue;
         }
         char relation[64];
-        text_put(khw_relation_named(answered, 0, relation, sizeof(relation)));
+        text_put(khw_relation_named(answered, 0, relation, EMBED_SIZEOF(relation)));
         text_character(' ');
         text_signed(answered->signed_read);
         text_character(' ');
@@ -138,8 +138,8 @@ int khw_answers_written(const KhwAnswered *named, unsigned int count)
 
 int khw_forms_left_written(const KhwLeft *left, unsigned int count)
 {
-    static char s_left_bytes[KHW_FORMS * (sizeof(left[0].relation) + 36u)];
-    text_begun(s_left_bytes, sizeof(s_left_bytes));
+    static char s_left_bytes[KHW_FORMS * (EMBED_SIZEOF(left[0].relation) + 36u)];
+    text_begun(s_left_bytes, EMBED_SIZEOF(s_left_bytes));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         text_put(left[at].relation);
@@ -152,7 +152,7 @@ int khw_forms_left_written(const KhwLeft *left, unsigned int count)
 int khw_forms_work_written(const KhwAnswered *named, unsigned int count)
 {
     static char s_work_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    text_begun(s_work_bytes, sizeof(s_work_bytes));
+    text_begun(s_work_bytes, EMBED_SIZEOF(s_work_bytes));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const KhwAnswered *const answered = &named[at];
@@ -161,7 +161,7 @@ int khw_forms_work_written(const KhwAnswered *named, unsigned int count)
         text_character(' ');
         text_signed(answered->swapped);
         text_character(' ');
-        text_put(khw_relation_named(answered, 1, relation, sizeof(relation)));
+        text_put(khw_relation_named(answered, 1, relation, EMBED_SIZEOF(relation)));
         text_character(' ');
         text_signed(answered->signed_read);
         text_character(' ');

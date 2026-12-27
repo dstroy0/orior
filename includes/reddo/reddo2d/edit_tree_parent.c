@@ -64,7 +64,7 @@ static int parent_named(const TreeNames *names, const char *from, char *made)
     const embed_word length = tree_names_length(from);
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = from, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    const char *const link = (dot != NULL) ? (dot + 1) : from;
+    const char *const link = (dot != EMBED_NULL) ? (dot + 1) : from;
     // Each name of the file and each new one takes at most one of the names that the walk tries. Thus one past their
     // count is free
     const unsigned int most = skeleton->count.names + args->nodes + 1u;
@@ -84,7 +84,7 @@ static int parent_named(const TreeNames *names, const char *from, char *made)
         vacant = fits && edit_chain_vacant(skeleton, made, from, length);
         for (unsigned int at = 0u; vacant && (at < (REDDO2D_BONES + REDDO2D_SLOTS)); at += 1u)
         {
-            vacant = (names->moved[at] == NULL) || !tree_names_same(names->moved[at], made);
+            vacant = (names->moved[at] == EMBED_NULL) || !tree_names_same(names->moved[at], made);
         }
     }
     return vacant && fits;
@@ -126,7 +126,7 @@ static int parent_nodes_named(TreeNames *names)
         const char **const moved = &names->moved[bone ? at : (REDDO2D_BONES + at)];
         char *const made = args->names_out[node];
         made[0] = '\0';
-        if (!stays && (*moved == NULL))
+        if (!stays && (*moved == EMBED_NULL))
         {
             fits = parent_named(names, bone ? skeleton->bones[at].name : skeleton->slots[at].name, made);
             *moved = made;
@@ -144,8 +144,8 @@ static void parent_bone_put(TreeNames *names, StatementLine line, unsigned int b
     char *const cell = g_platform_guard->temporary_buf_alloc(room, args->owner);
     Reddo2dPoseValues values;
     const unsigned int changed = edit_bone_carried(args->poses, bone, args->parent, &values);
-    VerbaLinea made = mmgr_line_over(cell, (cell != NULL) ? room : 0u);
-    const int written = (cell != NULL) &&
+    VerbaLinea made = mmgr_line_over(cell, (cell != EMBED_NULL) ? room : 0u);
+    const int written = (cell != EMBED_NULL) &&
                         EMBED_CALL(reddo2d_edit_written, Reddo2dEditCfg, .text = line.text, .length = line.length,
                                    .values_read = &values, .changed = changed, .out = &made) &&
                         (mmgr_line_finish(&made) != EMBED_FALSE);
@@ -162,7 +162,7 @@ static void parent_bone_put(TreeNames *names, StatementLine line, unsigned int b
         tree_names_line_put(names, valued);
         names->own.text = text;
     }
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, args->owner);
     }
@@ -178,7 +178,7 @@ static unsigned int parent_waits_found(const TreeNames *names, unsigned char *wa
     for (unsigned int at = 0u; (at < skeleton->count.bones) && (skeleton->bones[at].line < line); at += 1u)
     {
         const unsigned int own = skeleton->bones[at].parent;
-        waits[at] = ((names->moved[at] != NULL) || ((own != REDDO2D_NONE) && (waits[own] != 0u))) ? 1u : 0u;
+        waits[at] = ((names->moved[at] != EMBED_NULL) || ((own != REDDO2D_NONE) && (waits[own] != 0u))) ? 1u : 0u;
         first = ((first == 0u) && (waits[at] != 0u)) ? skeleton->bones[at].line : first;
     }
     return first;
@@ -216,11 +216,11 @@ static void parent_lines_ordered(const Reddo2dEditTreeCfg *args, const char *tex
 int reddo2d_edit_tree_ordered(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         return 0;
     }
-    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
+    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {EMBED_NULL};
     unsigned char waits[REDDO2D_BONES] = {0u};
     // an order that no new names follow is no change
     const int named = parent_nodes_named(names) && tree_names_chained(names, links) && tree_names_read(names, 0);
@@ -245,13 +245,13 @@ int reddo2d_edit_tree_ordered(const Reddo2dEditTreeCfg *args)
 int reddo2d_edit_tree_parented(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         return 0;
     }
     names->keeps = 1;
     names->bone_put = parent_bone_put;
-    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
+    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {EMBED_NULL};
     const int parented = parent_nodes_named(names) && tree_names_chained(names, links) && tree_names_renamed(names);
     g_platform_guard->buf_release(names, args->owner);
     return parented;

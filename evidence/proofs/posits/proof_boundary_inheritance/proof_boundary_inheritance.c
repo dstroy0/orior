@@ -102,8 +102,8 @@ static void text_begin(ReachText *text)
  */
 static const char *text_read(ReachText *text)
 {
-    const char *const bytes = mmgr_line_ok(&text->line) ? platform_text_bytes(text) : NULL;
-    if (bytes == NULL)
+    const char *const bytes = mmgr_line_ok(&text->line) ? platform_text_bytes(text) : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         EngineNote engine_note;
         engine_note_begun(&engine_note);
@@ -124,7 +124,7 @@ static const char *text_read(ReachText *text)
 static void text_big(ReachText *text, const OriorExactInteger *value)
 {
     static char digits[40000];
-    big_text(value, digits, sizeof(digits));
+    big_text(value, digits, EMBED_SIZEOF(digits));
     mmgr_line_put(&text->line, digits);
 }
 
@@ -538,7 +538,7 @@ static void blind_reach(const void *context, embed_i64 format_level, embed_i64 h
  */
 static void deposit_at(embed_i64 places, ExactPair *pair)
 {
-    // The places are small, and fit a uint32_t: a probe raises them by one from six or thirty.
+    // The places are small, and fit an embed_u32: a probe raises them by one from six or thirty.
     const embed_u32 digits = (places > (embed_i64)DEPOSIT_PLACES) ? (embed_u32)places : DEPOSIT_PLACES;
     OriorExactInteger top;
     big_set(&top, DEPOSIT_TOP);
@@ -611,7 +611,7 @@ static int report_controls(PlatformFile *out)
     ReachText target;
     text_begin(&target);
     ntt_target(25, &target);
-    const Verdict ntt = boundary_type(ntt_reach, NULL, 0, 25, &target);
+    const Verdict ntt = boundary_type(ntt_reach, EMBED_NULL, 0, 25, &target);
     text_free(&target);
 
     text_begin(&target);
@@ -619,8 +619,8 @@ static int report_controls(PlatformFile *out)
         mmgr_line_put(&target.line, "T:");
         mmgr_line_decimal_signed(&target.line, 531441LL);
     }
-    const Verdict tree = boundary_type(tree_reach, NULL, 0, 7, &target);
-    const Verdict blind = boundary_type(blind_reach, NULL, 0, 7, &target);
+    const Verdict tree = boundary_type(tree_reach, EMBED_NULL, 0, 7, &target);
+    const Verdict blind = boundary_type(blind_reach, EMBED_NULL, 0, 7, &target);
     text_free(&target);
 
     ExactPair truth_pair;
@@ -628,12 +628,12 @@ static int report_controls(PlatformFile *out)
     text_begin(&target);
     mmgr_line_put(&target.line, "P:");
     text_pair(&target, &truth_pair);
-    const Verdict deposit = boundary_type(deposit_reach, NULL, 6, 0, &target);
+    const Verdict deposit = boundary_type(deposit_reach, EMBED_NULL, 6, 0, &target);
     text_free(&target);
 
     text_begin(&target);
-    rational_reach(NULL, 0, 0, &target);
-    const Verdict exact_value = boundary_type(rational_reach, NULL, 0, 0, &target);
+    rational_reach(EMBED_NULL, 0, 0, &target);
+    const Verdict exact_value = boundary_type(rational_reach, EMBED_NULL, 0, 0, &target);
     text_free(&target);
 
     describe(out, "NTT length, prime 119*2^23+1, horizon 2^25", ntt);
@@ -764,7 +764,7 @@ static void evaluate_part(const PiPoly *poly, const OriorExactInteger *denominat
         {
             continue;
         }
-        // The power is a small count of factors of pi. Its magnitude fits a uint32_t.
+        // The power is a small count of factors of pi. Its magnitude fits an embed_u32.
         const embed_u32 magnitude = (term->power < 0) ? (embed_u32)(-term->power) : (embed_u32)term->power;
         OriorExactInteger pi_power;
         big_power(&pi_value, magnitude, &pi_power);
@@ -868,7 +868,7 @@ static void decimal_reach(const void *context, embed_i64 format_level, embed_i64
     const TorusVector *const vector = (const TorusVector *)context;
     TorusVector held;
     within(vector, horizon_level, &held);
-    // The scale is thirty or thirty-one places here, and fits a uint32_t.
+    // The scale is thirty or thirty-one places here, and fits an embed_u32.
     const embed_u32 digits = (embed_u32)format_level;
     OriorExactInteger scale;
     ten_to(digits, &scale);
@@ -929,7 +929,7 @@ static void ring_reach(const void *context, embed_i64 format_level, embed_i64 ho
  */
 static void abc_with_amplitude(const ExactPair *amplitude, TorusVector *vector)
 {
-    // The amplitudes here have at most thirteen places, and the pair fits int64_t.
+    // The amplitudes here have at most thirteen places, and the pair fits embed_i64.
     const embed_i64 top = (embed_i64)amplitude->top.limb[0] | ((embed_i64)amplitude->top.limb[1] << 32);
     const embed_i64 under = (embed_i64)amplitude->under.limb[0] | ((embed_i64)amplitude->under.limb[1] << 32);
     abc_field_fraction(amplitude->top.sign * top, under, 2, 3, vector);
@@ -943,7 +943,7 @@ static void abc_with_amplitude(const ExactPair *amplitude, TorusVector *vector)
  */
 static void generic_with_amplitude(const ExactPair *amplitude, TorusVector *vector)
 {
-    // The amplitudes here have at most thirteen places, and the pair fits int64_t.
+    // The amplitudes here have at most thirteen places, and the pair fits embed_i64.
     const embed_i64 top = (embed_i64)amplitude->top.limb[0] | ((embed_i64)amplitude->top.limb[1] << 32);
     const embed_i64 under = (embed_i64)amplitude->under.limb[0] | ((embed_i64)amplitude->under.limb[1] << 32);
     generic_field_fraction(amplitude->top.sign * top, under, vector);
@@ -979,7 +979,7 @@ static void measured_reach(const void *context, embed_i64 format_level, embed_i6
     TorusVector datum;
     abc_with_amplitude(&amplitude, &datum);
     TorusVector held[3];
-    taylor_velocity(&datum, VISCOSITY, 2u, held, NULL);
+    taylor_velocity(&datum, VISCOSITY, 2u, held, EMBED_NULL);
     TorusVector boxed;
     within(&held[2], horizon_level, &boxed);
     exact_rows(&boxed, reached);
@@ -1043,7 +1043,7 @@ static void ratio_reach(const void *context, embed_i64 format_level, embed_i64 h
     TorusVector datum;
     abc_with_amplitude(&amplitude, &datum);
     TorusVector held[2];
-    taylor_velocity(&datum, VISCOSITY, 1u, held, NULL);
+    taylor_velocity(&datum, VISCOSITY, 1u, held, EMBED_NULL);
     ratio_rows(held, reached);
     vectors_free(held, 2u);
     vec_free(&datum);
@@ -1061,7 +1061,7 @@ static int report_their_sets(PlatformFile *out)
     TorusVector generic;
     generic_field(&generic);
     TorusVector velocities[4];
-    taylor_velocity(&generic, VISCOSITY, 3u, velocities, NULL);
+    taylor_velocity(&generic, VISCOSITY, 3u, velocities, EMBED_NULL);
     // Its modes reach |k|_inf = 2.
     const TorusVector *const second = &velocities[2];
 
@@ -1084,20 +1084,20 @@ static int report_their_sets(PlatformFile *out)
     TorusVector true_datum;
     abc_with_amplitude(&truth_pair, &true_datum);
     TorusVector true_velocities[3];
-    taylor_velocity(&true_datum, VISCOSITY, 2u, true_velocities, NULL);
+    taylor_velocity(&true_datum, VISCOSITY, 2u, true_velocities, EMBED_NULL);
     text_begin(&target);
     exact_rows(&true_velocities[2], &target);
-    const Verdict measured = boundary_type(measured_reach, NULL, 6, 1, &target);
+    const Verdict measured = boundary_type(measured_reach, EMBED_NULL, 6, 1, &target);
     text_free(&target);
     describe(out, "u_2 from A deposited to 6 places, against true A", measured);
 
     // The ratio in which the amplitude cancels: u_1 / u_0 mode by mode is -4 nu pi^2 for either A.
     text_begin(&target);
     ratio_rows(true_velocities, &target);
-    const Verdict ratio = boundary_type(ratio_reach, NULL, 6, 1, &target);
+    const Verdict ratio = boundary_type(ratio_reach, EMBED_NULL, 6, 1, &target);
     const int ratio_all_true =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text_read(&target), .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                   .other = "False", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL;
+                   .other = "False", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == EMBED_NULL;
     text_free(&target);
     describe(out, "u_1/u_0 = -4 nu pi^2, deposit against true A", ratio);
     {
@@ -1159,7 +1159,7 @@ static int report_inheritance(PlatformFile *out)
     TorusVector generic;
     generic_field(&generic);
     TorusVector velocities[DEPTH + 1];
-    taylor_velocity(&generic, VISCOSITY, DEPTH, velocities, NULL);
+    taylor_velocity(&generic, VISCOSITY, DEPTH, velocities, EMBED_NULL);
 
     // Format: in the ring, the scale probe is silent at every order. In decimals, it moves once pi enters.
     int ring_silent[DEPTH + 1];
@@ -1211,10 +1211,10 @@ static int report_inheritance(PlatformFile *out)
     TorusVector abc_dep[DEPTH + 1];
     TorusVector abc_true[DEPTH + 1];
     abc_with_amplitude(&deposit, &datum);
-    taylor_velocity(&datum, VISCOSITY, DEPTH, abc_dep, NULL);
+    taylor_velocity(&datum, VISCOSITY, DEPTH, abc_dep, EMBED_NULL);
     vec_free(&datum);
     abc_with_amplitude(&truth_pair, &datum);
-    taylor_velocity(&datum, VISCOSITY, DEPTH, abc_true, NULL);
+    taylor_velocity(&datum, VISCOSITY, DEPTH, abc_true, EMBED_NULL);
     vec_free(&datum);
     RingRatio rate;
     decay_rate(VISCOSITY, -4, &rate);
@@ -1242,10 +1242,10 @@ static int report_inheritance(PlatformFile *out)
     TorusVector gen_dep[DEPTH + 1];
     TorusVector gen_true[DEPTH + 1];
     generic_with_amplitude(&deposit, &datum);
-    taylor_velocity(&datum, VISCOSITY, DEPTH, gen_dep, NULL);
+    taylor_velocity(&datum, VISCOSITY, DEPTH, gen_dep, EMBED_NULL);
     vec_free(&datum);
     generic_with_amplitude(&truth_pair, &datum);
-    taylor_velocity(&datum, VISCOSITY, DEPTH, gen_true, NULL);
+    taylor_velocity(&datum, VISCOSITY, DEPTH, gen_true, EMBED_NULL);
     vec_free(&datum);
     int gen_gaps[DEPTH + 1];
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
@@ -1352,9 +1352,9 @@ typedef struct
  */
 static void line_zero(embed_word count, LinePoly *poly)
 {
-    poly->values = (OriorExactInteger *)platform_cell_cleared(count, sizeof(OriorExactInteger),
+    poly->values = (OriorExactInteger *)platform_cell_cleared(count, EMBED_SIZEOF(OriorExactInteger),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (poly->values == NULL)
+    if (poly->values == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -1394,7 +1394,7 @@ static void line_copy(const LinePoly *source, LinePoly *copy)
 {
     line_zero(source->count, copy);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy->values, .src = source->values,
-               .bytes = source->count * sizeof(OriorExactInteger));
+               .bytes = source->count * EMBED_SIZEOF(OriorExactInteger));
 }
 
 /**
@@ -1405,7 +1405,7 @@ static void line_copy(const LinePoly *source, LinePoly *copy)
 static void line_free(LinePoly *poly)
 {
     platform_cell_released(poly->values, platform_place_g_program_owner);
-    poly->values = NULL;
+    poly->values = EMBED_NULL;
     poly->count = 0u;
 }
 
@@ -1513,7 +1513,7 @@ static void line_integral(const LinePoly *poly, embed_i64 lower, embed_i64 upper
     big_set(&high, upper);
     for (embed_word at = 0u; at < poly->count; at += 1u)
     {
-        // The exponent is at + 1, a count of coefficients, and fits a uint32_t.
+        // The exponent is at + 1, a count of coefficients, and fits an embed_u32.
         OriorExactInteger high_power;
         OriorExactInteger low_power;
         big_power(&high, (embed_u32)(at + 1u), &high_power);
@@ -1544,7 +1544,7 @@ static void piecewise_free(Piecewise *pieces)
         line_free(&pieces->pieces[at].poly);
     }
     platform_cell_released(pieces->pieces, platform_place_g_program_owner);
-    pieces->pieces = NULL;
+    pieces->pieces = EMBED_NULL;
     pieces->count = 0u;
     pieces->capacity = 0u;
 }
@@ -1558,9 +1558,9 @@ static void piecewise_free(Piecewise *pieces)
  */
 static void piecewise_taken(Piecewise *pieces, embed_word capacity, int tier)
 {
-    pieces->pieces =
-        (LinePiece *)platform_cell_taken((capacity + 1u) * sizeof(LinePiece), platform_place_g_program_owner, tier);
-    if (pieces->pieces == NULL)
+    pieces->pieces = (LinePiece *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(LinePiece),
+                                                      platform_place_g_program_owner, tier);
+    if (pieces->pieces == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -1599,7 +1599,7 @@ static void piecewise_push(Piecewise *pieces, embed_i64 lower, embed_i64 upper, 
     pieces->pieces[pieces->count].lower = lower;
     pieces->pieces[pieces->count].upper = upper;
     pieces->pieces[pieces->count].poly = *poly;
-    poly->values = NULL;
+    poly->values = EMBED_NULL;
     poly->count = 0u;
     pieces->count += 1u;
 }
@@ -1626,7 +1626,7 @@ static int point_order(const void *left, const void *right)
  */
 static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
 {
-    result->pieces = NULL;
+    result->pieces = EMBED_NULL;
     result->count = 0u;
     result->capacity = 0u;
     const embed_word total = pieces->count * 2u;
@@ -1634,9 +1634,9 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
     {
         return;
     }
-    embed_i64 *const points = (embed_i64 *)platform_cell_taken(total * sizeof(embed_i64),
+    embed_i64 *const points = (embed_i64 *)platform_cell_taken(total * EMBED_SIZEOF(embed_i64),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (points == NULL)
+    if (points == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -1654,15 +1654,15 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(total) * (sizeof(embed_i64)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(total) * (EMBED_SIZEOF(embed_i64)),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = points, .bytes = sizeof(embed_i64), .scratch = sort_scratch,
-                         .count = total, .order = point_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = points, .bytes = EMBED_SIZEOF(embed_i64),
+                         .scratch = sort_scratch, .count = total, .order = point_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     embed_word distinct = 0u;

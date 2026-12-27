@@ -100,7 +100,7 @@ static void sum_check(SumResults *results, int passed, const char *what)
 
 static void limbs_set(unsigned int *value, unsigned int limbs, unsigned long long low)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = limbs * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = limbs * EMBED_SIZEOF(unsigned int), .val = 0);
     value[0] = (unsigned int)low;
     value[1] = (unsigned int)(low >> 32u);
 }
@@ -167,7 +167,8 @@ static void sum_closed(unsigned long long first, unsigned long long count, unsig
         limbs_divide(target, limbs, 2u);
         if (side == 0u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = linear, .src = target, .bytes = limbs * sizeof(unsigned int));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = linear, .src = target,
+                       .bytes = limbs * EMBED_SIZEOF(unsigned int));
         }
         else
         {
@@ -180,7 +181,8 @@ static void sum_closed(unsigned long long first, unsigned long long count, unsig
         limbs_divide(target, limbs, 6u);
         if (side == 0u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = square, .src = target, .bytes = limbs * sizeof(unsigned int));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = square, .src = target,
+                       .bytes = limbs * EMBED_SIZEOF(unsigned int));
         }
         else
         {
@@ -217,7 +219,7 @@ typedef struct
 
 static int sum_load(SumLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     EngineRecordStep steps[SUM_TEST_STEPS];
     unsigned int count = 0u;
     steps[count++] = EngineRecordStep{ENGINE_RECORD_LANE, 0u, 0u, 0u};
@@ -229,8 +231,8 @@ static int sum_load(SumLoaded *loaded)
     const unsigned int field_bits[1] = {32u};
     const unsigned int field_offset[1] = {0u};
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {1u, 0u, 0u};
-    const KeymathRecordRequest encode = {steps, count,        field_bits,    1u, 1u, outputs, SUM_TEST_OUTPUTS, NULL,
-                                         0u,    &loaded->key, &loaded->error};
+    const KeymathRecordRequest encode = {
+        steps, count, field_bits, 1u, 1u, outputs, SUM_TEST_OUTPUTS, EMBED_NULL, 0u, &loaded->key, &loaded->error};
     if (keymath_record_encode(&encode) == KEYMATH_ERROR)
     {
         return 0;
@@ -245,7 +247,7 @@ static int sum_load(SumLoaded *loaded)
     if (s_sum_counting != 0)
     {
         sum_count(cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
@@ -278,44 +280,47 @@ static void sum_program(SumResults *results)
     const unsigned int out_limbs = loaded.layout.out_limbs;
     const embed_word words = (embed_word)SUM_TEST_LANES * out_limbs;
     unsigned int *const out = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned long long runs = SUM_TEST_LANES / SUM_TEST_RUN;
     unsigned int *const device_sums =
-        (unsigned int *)platform_cell_taken((embed_word)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)runs * SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_sums =
-        (unsigned int *)platform_cell_taken((embed_word)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)runs * SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int shared[1] = {0u};
-    unsigned int *device_shared = NULL;
-    unsigned int *device_out = NULL;
-    const CycleRecordRunRequest run = {loaded.record, {NULL, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, SUM_TEST_LANES,
-                                       NULL,          &loaded.error};
+    unsigned int *device_shared = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
+    const CycleRecordRunRequest run = {
+        loaded.record, {EMBED_NULL, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, SUM_TEST_LANES, EMBED_NULL,
+        &loaded.error};
     CycleRecordRunRequest sweep = run;
-    int ok = (out != NULL) && (device_sums != NULL) && (host_sums != NULL);
+    int ok = (out != EMBED_NULL) && (device_sums != EMBED_NULL) && (host_sums != EMBED_NULL);
     if (s_sum_counting != 0)
     {
         // the record, the shared atom and the records of the run, kept while the sums run, and the cells of the run.
         // The host's records stand in for the device's
-        s_sum_held = cycle_record_bytes(&loaded.layout) + platform_cell_bytes(sizeof(shared)) +
-                     platform_cell_bytes(words * sizeof(unsigned int));
+        s_sum_held = cycle_record_bytes(&loaded.layout) + platform_cell_bytes(EMBED_SIZEOF(shared)) +
+                     platform_cell_bytes(words * EMBED_SIZEOF(unsigned int));
         sum_count(s_sum_held + cycle_record_run_bytes(out_limbs, SUM_TEST_LANES));
         const CycleRecordHostRequest host = {
-            &loaded.layout, {shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, SUM_TEST_LANES, out, &loaded.error};
+            &loaded.layout, {shared, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, SUM_TEST_LANES, out,
+            &loaded.error};
         ok = ok && (cycle_record_run_host(&host) != CYCLE_ERROR);
         device_out = out;
     }
     else
     {
         ok = ok &&
-             (platform_device_room_taken(sizeof(shared), platform_place_g_program_owner, 1, (void **)&device_shared)) &&
-             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+             (platform_device_room_taken(EMBED_SIZEOF(shared), platform_place_g_program_owner, 1,
+                                         (void **)&device_shared)) &&
+             (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&device_out)) &&
-             (platform_device_crossed_into(device_shared, shared, sizeof(shared)));
+             (platform_device_crossed_into(device_shared, shared, EMBED_SIZEOF(shared)));
         sweep.device_in[0] = device_shared;
         sweep.device_out = device_out;
         ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR) &&
-             (platform_device_crossed_out(out, device_out, words * sizeof(unsigned int)));
+             (platform_device_crossed_out(out, device_out, words * EMBED_SIZEOF(unsigned int)));
     }
     sum_check(results, ok, "the lane program sweeps 2^22 lanes on the device");
     const char *const names[SUM_TEST_OUTPUTS] = {"l", "-l", "l^2", "-l^2"};
@@ -330,7 +335,7 @@ static void sum_program(SumResults *results)
             const unsigned long long group = (cut == 0u) ? SUM_TEST_LANES : SUM_TEST_RUN;
             const unsigned long long cut_runs = SUM_TEST_LANES / group;
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             const int both = (sum_run(1, device_out, SUM_TEST_LANES, group, out_limbs, step->out_offset, step->out_bits,
                                       SUM_TEST_SUM_LIMBS, device_sums, &error) != CYCLE_ERROR) &&
                              (sum_run(0, out, SUM_TEST_LANES, group, out_limbs, step->out_offset, step->out_bits,
@@ -347,14 +352,14 @@ static void sum_program(SumResults *results)
                 }
                 same = same && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &device_sums[r * SUM_TEST_SUM_LIMBS],
                                            .other = &host_sums[r * SUM_TEST_SUM_LIMBS],
-                                           .bytes = SUM_TEST_SUM_LIMBS * sizeof(unsigned int)) == 0);
-                closed =
-                    closed && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &device_sums[r * SUM_TEST_SUM_LIMBS],
-                                          .other = expected, .bytes = SUM_TEST_SUM_LIMBS * sizeof(unsigned int)) == 0);
+                                           .bytes = SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int)) == 0);
+                closed = closed &&
+                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &device_sums[r * SUM_TEST_SUM_LIMBS],
+                                     .other = expected, .bytes = SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int)) == 0);
             }
             char what[160];
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_put(&buffer_line, "sum of ");
                 mmgr_line_put(&buffer_line, names[output]);
                 mmgr_line_put(&buffer_line, " over ");
@@ -364,7 +369,7 @@ static void sum_program(SumResults *results)
             }
             sum_check(results, same, what);
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_put(&buffer_line, "sum of ");
                 mmgr_line_put(&buffer_line, names[output]);
                 mmgr_line_put(&buffer_line, " over ");
@@ -376,7 +381,7 @@ static void sum_program(SumResults *results)
         }
     }
     platform_device_given(device_shared, platform_place_g_program_owner);
-    platform_device_given((s_sum_counting != 0) ? NULL : device_out, platform_place_g_program_owner);
+    platform_device_given((s_sum_counting != 0) ? EMBED_NULL : device_out, platform_place_g_program_owner);
     platform_cell_released(out, platform_place_g_program_owner);
     platform_cell_released(device_sums, platform_place_g_program_owner);
     platform_cell_released(host_sums, platform_place_g_program_owner);
@@ -388,24 +393,24 @@ static void sum_records(SumResults *results)
 {
     const embed_word words = (embed_word)SUM_TEST_RECORDS * SUM_TEST_RECORD_LIMBS;
     unsigned int *const records = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_sums =
-        (unsigned int *)platform_cell_taken((embed_word)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_sums =
-        (unsigned int *)platform_cell_taken((embed_word)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *device_records = NULL;
-    int ok = (records != NULL) && (device_sums != NULL) && (host_sums != NULL);
+        words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_sums = (unsigned int *)platform_cell_taken(
+        (embed_word)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_sums = (unsigned int *)platform_cell_taken(
+        (embed_word)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *device_records = EMBED_NULL;
+    int ok = (records != EMBED_NULL) && (device_sums != EMBED_NULL) && (host_sums != EMBED_NULL);
     if (s_sum_counting != 0)
     {
         // the records, kept while the sums run. The host's records stand in for the device's
-        s_sum_held = platform_cell_bytes(words * sizeof(unsigned int));
+        s_sum_held = platform_cell_bytes(words * EMBED_SIZEOF(unsigned int));
         device_records = records;
     }
     else
     {
-        ok = ok && (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+        ok = ok && (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                                (void **)&device_records));
     }
     sum_check(results, ok, "the random records are allocated on the host and the device");
@@ -433,11 +438,11 @@ static void sum_records(SumResults *results)
                 }
             }
             ok = ok && ((s_sum_counting != 0) ||
-                        platform_device_crossed_into(device_records, records, words * sizeof(unsigned int)));
+                        platform_device_crossed_into(device_records, records, words * EMBED_SIZEOF(unsigned int)));
             for (unsigned int g = 0u; (ok != 0) && (g < SUM_TEST_GROUPS); g += 1u)
             {
                 EngineError error;
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
                 const unsigned long long runs = SUM_TEST_RECORDS / groups[g];
                 const int both =
                     (sum_run(1, device_records, SUM_TEST_RECORDS, groups[g], SUM_TEST_RECORD_LIMBS, offsets[field],
@@ -445,11 +450,12 @@ static void sum_records(SumResults *results)
                     (sum_run(0, records, SUM_TEST_RECORDS, groups[g], SUM_TEST_RECORD_LIMBS, offsets[field],
                              bits[field], SUM_TEST_SUM_LIMBS, host_sums, &error) != CYCLE_ERROR);
                 const int same =
-                    both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_sums, .other = host_sums,
-                                        .bytes = (embed_word)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int)) == 0);
+                    both &&
+                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_sums, .other = host_sums,
+                                .bytes = (embed_word)runs * SUM_TEST_SUM_LIMBS * EMBED_SIZEOF(unsigned int)) == 0);
                 char what[200];
                 {
-                    VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                    VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                     mmgr_line_put(&buffer_line, fills[fill]);
                     mmgr_line_put(&buffer_line, " fields of ");
                     mmgr_line_decimal(&buffer_line, bits[field], 1u);
@@ -468,7 +474,7 @@ static void sum_records(SumResults *results)
     for (int device = 0; (ok != 0) && (device < 2); device += 1)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         const void *const from = (device != 0) ? (const void *)device_records : (const void *)records;
         const unsigned int *const source = (const unsigned int *)from;
         sum_check(results,
@@ -487,7 +493,7 @@ static void sum_records(SumResults *results)
                   (device != 0) ? "the device refuses a run past 2^32 records"
                                 : "the host refuses a run past 2^32 records");
     }
-    platform_device_given((s_sum_counting != 0) ? NULL : device_records, platform_place_g_program_owner);
+    platform_device_given((s_sum_counting != 0) ? EMBED_NULL : device_records, platform_place_g_program_owner);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(device_sums, platform_place_g_program_owner);
     platform_cell_released(host_sums, platform_place_g_program_owner);
@@ -502,7 +508,7 @@ int program_main(int count, char **arguments)
     results.line.out =
         (char *)platform_cell_taken((embed_word)SUM_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }

@@ -73,7 +73,8 @@ int codegen_device(const EngineRecordLayout *layout, const AsmPrinterRuleset *te
 // - `scheduled`: 1 where the call takes `costs`, for a language whose program() splits the lane.
 // - `records`, `lanes`: the asm_printer_counted of the items of the lane.
 // - `printer_load`: the cycle_record_load_bytes of the program of the assembly printer, at the depth of its load.
-// - `printer_run`: the cycle_record_run_bytes of its run over `lanes`, where its record runs compiled. It is 0 where the
+// - `printer_run`: the cycle_record_run_bytes of its run over `lanes`, where its record runs compiled. It is 0 where
+// the
 //   record runs on the interpreter.
 //
 // 0 where the build has no device
@@ -105,16 +106,15 @@ unsigned long long codegen_device_steps_bytes(const LayoutRequest *request, unsi
 
 // The forms of the lane of `layout` as the device decides them, in the order of the text. Each construct takes its
 // scratch from `scratch`, `scratch_count` words (ruleset_scratch). `scalars` is the ruleset_scalars of the ruleset.
-// The call reads them back into `items`, the MachineInstr records that the caller began. Where `costs` is NULL, they are the forms that CodeGenerator::decided gives.
-// Else the call splits the lane into states by `costs`, tells `report` how, and gives the forms as the scheduled
-// decided gives them.
+// The call reads them back into `items`, the MachineInstr records that the caller began. Where `costs` is EMBED_NULL,
+// they are the forms that CodeGenerator::decided gives. Else the call splits the lane into states by `costs`, tells
+// `report` how, and gives the forms as the scheduled decided gives them.
 //
 // The return is 1 where the device decided them. It is 0, with the reason on `error`, where a step is one that the lane
 // does not support or a form breaks the lane. It is also 0 where a device call failed or the build has no device
 int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *scratch,
                           unsigned long long scratch_count, unsigned int scalars, unsigned int places,
-                          const ScheduleCosts *costs, ScheduleReport *report, PlatformArray *items,
-                          VerbaLinea *error);
+                          const ScheduleCosts *costs, ScheduleReport *report, PlatformArray *items, VerbaLinea *error);
 
 // The most bytes of the pool that codegen_device_instrs holds at once for the lane of `layout`, each cell as
 // platform_cell_bytes counts it. `counts` is the lane_counts of the generator after its decided() gave the same forms,
@@ -142,8 +142,8 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
 // The most bytes of the pool that asm_printer_ruleset_device holds at once for the same arguments, each cell as
 // platform_cell_bytes counts it. `text_rules` is the asm_printer_ruleset_build of the host for them, whose capacity and
 // program the device meets the same. 0 where the build has no device
-unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target,
-                                                    const char *header, const AsmPrinterRuleset *text_rules);
+unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target, const char *header,
+                                                    const AsmPrinterRuleset *text_rules);
 
 // 1 where two builds of a ruleset are the same word for word. That covers their scratch and lists, the steps, fields,
 // tables and output of the program, and its layout

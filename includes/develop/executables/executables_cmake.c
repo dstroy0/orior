@@ -162,7 +162,7 @@ EMBED_INLINE unsigned long long executables_configuration(const ExecutablesCmake
         if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->model,
                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->model, .object = item,
                                         .key = "name"),
-                       .out = named, .capacity = sizeof(named)) &&
+                       .out = named, .capacity = EMBED_SIZEOF(named)) &&
             EMBED_CALL(same_case_aside, ExecutablesCmakeCtx, .one = named, .other = args->config))
         {
             return item;
@@ -199,7 +199,7 @@ int executables_cmake_artifact(const ExecutablesNameOutCtx *args)
     char path[PATH_MAX_LEN];
     char file[PATH_MAX_LEN];
     EMBED_CALL(executables_in, ExecutablesCmakeCtx, .folder = reply_folder, .name = index.last, .out = path);
-    Reply reply = {NULL, 0ULL};
+    Reply reply = {EMBED_NULL, 0ULL};
     if (!EMBED_CALL(executables_reply_file, ExecutablesCmakeCtx, .path = path, .reply = &reply,
                     .err_msg = args->err_msg))
     {
@@ -217,7 +217,7 @@ int executables_cmake_artifact(const ExecutablesNameOutCtx *args)
         return 0;
     }
     EMBED_CALL(executables_in, ExecutablesCmakeCtx, .folder = reply_folder, .name = file, .out = path);
-    Reply model = {NULL, 0ULL};
+    Reply model = {EMBED_NULL, 0ULL};
     if (!EMBED_CALL(executables_reply_file, ExecutablesCmakeCtx, .path = path, .reply = &model,
                     .err_msg = args->err_msg))
     {
@@ -251,7 +251,7 @@ int executables_cmake_artifact(const ExecutablesNameOutCtx *args)
         return 0;
     }
     EMBED_CALL(executables_in, ExecutablesCmakeCtx, .folder = reply_folder, .name = file, .out = path);
-    Reply target = {NULL, 0ULL};
+    Reply target = {EMBED_NULL, 0ULL};
     if (!EMBED_CALL(executables_reply_file, ExecutablesCmakeCtx, .path = path, .reply = &target,
                     .err_msg = args->err_msg))
     {
@@ -288,7 +288,7 @@ int executables_meson_artifact(const ExecutablesNameOutCtx *args)
     const char *const arguments[3] = {"introspect", "--targets", args->build};
     RunResult *const run_result = run_result_alloc();
     if (!EMBED_CALL(executables_name_internal.output, ExecutablesNameCtx, .tool = "meson", .name = "meson",
-                    .request = arguments, .count = 3u, .folder = NULL, .run_result = run_result,
+                    .request = arguments, .count = 3u, .folder = EMBED_NULL, .run_result = run_result,
                     .err_msg = args->err_msg))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);

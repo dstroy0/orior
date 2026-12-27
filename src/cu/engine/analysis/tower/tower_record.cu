@@ -12,7 +12,7 @@ static const TowerLiftingStep s_tower_five_three[2] = {{TOWER_BAND_HIGH, -1, 2u,
 static unsigned int tower_record_append(TowerRecordBuilder *builder, EngineRecordOperation operation, unsigned int left,
                                         unsigned int right)
 {
-    if (builder->steps != NULL)
+    if (builder->steps != EMBED_NULL)
     {
         builder->steps[builder->count] = EngineRecordStep{operation, left, right, 0u};
     }
@@ -118,8 +118,8 @@ static void tower_record_line(TowerRecordBuilder *builder, const TowerLiftingSte
     // a band's k-th value sits at 2k or 2k + 1 along the interleaved line, and at k or lows + k along the lifted one.
     // The two bands share one cell, the highs after the lows
     unsigned int *const low = (unsigned int *)platform_cell_taken(
-        (lows + highs) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (low == NULL)
+        (lows + highs) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (low == EMBED_NULL)
     {
         builder->failed = 1;
         return;
@@ -200,12 +200,13 @@ static void tower_record_build(TowerRecordBuilder *builder, const TowerLiftingSt
 
 static long tower_record_run(const TowerRecordRequest *request, int inverse)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
-    if (!TOWER_CHECK((request->in_registers != NULL) && (request->out_registers != NULL) && (request->count != NULL),
+    if (!TOWER_CHECK((request->in_registers != EMBED_NULL) && (request->out_registers != EMBED_NULL) &&
+                         (request->count != EMBED_NULL),
                      request, error, ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
@@ -216,10 +217,10 @@ static long tower_record_run(const TowerRecordRequest *request, int inverse)
         return TOWER_ERROR;
     }
     // no ruleset named is the kernels' 5/3
-    const int named_rules = (request->rules != NULL) || (request->rule_count != 0u);
+    const int named_rules = (request->rules != EMBED_NULL) || (request->rule_count != 0u);
     const TowerLiftingStep *const rules = (named_rules != 0) ? request->rules : s_tower_five_three;
     const unsigned int rule_count = (named_rules != 0) ? request->rule_count : 2u;
-    if (!TOWER_CHECK((rules != NULL) && (rule_count != 0u), request, error, ENGINE_ERROR_REQUEST))
+    if (!TOWER_CHECK((rules != EMBED_NULL) && (rule_count != 0u), request, error, ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
     }
@@ -252,42 +253,42 @@ static long tower_record_run(const TowerRecordRequest *request, int inverse)
     }
     // the registers of the counted build and of the written one, each a copy of the block's registers in a cell
     unsigned int *const named = (unsigned int *)platform_cell_taken(
-        lanes * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        lanes * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const registers = (unsigned int *)platform_cell_taken(
-        lanes * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!TOWER_CHECK((named != NULL) && (registers != NULL), request, error, ENGINE_ERROR_RESOURCE))
+        lanes * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!TOWER_CHECK((named != EMBED_NULL) && (registers != EMBED_NULL), request, error, ENGINE_ERROR_RESOURCE))
     {
         platform_cell_released(named, platform_place_g_program_owner);
         platform_cell_released(registers, platform_place_g_program_owner);
         return TOWER_ERROR;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named, .src = request->in_registers,
-               .bytes = (embed_word)lanes * sizeof(unsigned int));
+               .bytes = (embed_word)lanes * EMBED_SIZEOF(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = registers, .src = request->in_registers,
-               .bytes = (embed_word)lanes * sizeof(unsigned int));
+               .bytes = (embed_word)lanes * EMBED_SIZEOF(unsigned int));
     TowerFloors floors;
     tower_floors(request->extent, &floors);
     // counted first. A program that its step names or the caller's capacity cannot fit errors before any step goes in
     TowerRecordBuilder counted;
-    counted.steps = NULL;
+    counted.steps = EMBED_NULL;
     counted.count = start;
     counted.failed = 0;
-    platform_array_begun(&counted.constants, sizeof(TowerConstant), platform_place_g_program_owner,
+    platform_array_begun(&counted.constants, EMBED_SIZEOF(TowerConstant), platform_place_g_program_owner,
                          PLATFORM_TIER_TEMPORARY);
     tower_record_build(&counted, rules, rule_count, floors, named, inverse);
     platform_array_ended(&counted.constants);
     int ok =
         TOWER_CHECK(counted.failed == 0, &counted, error, ENGINE_ERROR_RESOURCE) &&
-        TOWER_CHECK((counted.count <= 0xFFFFFFFFULL) &&
-                        ((request->steps == NULL) || (counted.count <= (unsigned long long)request->step_capacity)),
+        TOWER_CHECK((counted.count <= 0xFFFFFFFFULL) && ((request->steps == EMBED_NULL) ||
+                                                         (counted.count <= (unsigned long long)request->step_capacity)),
                     request, error, ENGINE_ERROR_REQUEST);
-    if (ok && (request->steps != NULL))
+    if (ok && (request->steps != EMBED_NULL))
     {
         TowerRecordBuilder written;
         written.steps = request->steps;
         written.count = start;
         written.failed = 0;
-        platform_array_begun(&written.constants, sizeof(TowerConstant), platform_place_g_program_owner,
+        platform_array_begun(&written.constants, EMBED_SIZEOF(TowerConstant), platform_place_g_program_owner,
                              PLATFORM_TIER_TEMPORARY);
         tower_record_build(&written, rules, rule_count, floors, registers, inverse);
         platform_array_ended(&written.constants);
@@ -296,7 +297,7 @@ static long tower_record_run(const TowerRecordRequest *request, int inverse)
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out_registers, .src = named,
-                   .bytes = (embed_word)lanes * sizeof(unsigned int));
+                   .bytes = (embed_word)lanes * EMBED_SIZEOF(unsigned int));
         // the check above bounds the count by 2^32 - 1. It narrows to the program's next step exactly
         *request->count = (unsigned int)counted.count;
     }

@@ -19,7 +19,7 @@ static int s_far_answers;
 static int s_answer_passes;
 static unsigned int s_state;
 static unsigned long long s_now;
-// the calls a case puts in the place of a send and of a wait with no time, NULL for none
+// the calls a case puts in the place of a send and of a wait with no time, EMBED_NULL for none
 static void (*s_on_sent)(const unsigned char *bytes, unsigned long long size);
 static void (*s_on_wait)(void);
 // the last answer that the far end queued, its bytes, and the wakes of the asks
@@ -47,13 +47,13 @@ static unsigned int mode_sent_given(unsigned int channel, const unsigned char *b
 {
     (void)channel;
     (void)err_msg;
-    if (s_on_sent != NULL)
+    if (s_on_sent != EMBED_NULL)
     {
         s_on_sent(bytes, size);
     }
     else if (s_far_answers && (s_sent == CLI_REMOTE_QUEUED))
     {
-        cli_remote_symbols_far_taken(NULL, bytes, size);
+        cli_remote_symbols_far_taken(EMBED_NULL, bytes, size);
     }
     return s_sent;
 }
@@ -74,7 +74,8 @@ static void far_queued_given(CliRemoteLink *link, unsigned int channel, const un
     (void)link;
     (void)channel;
     s_far_size = size;
-    memor.cpy(&(MemoriaCfg){.dst = s_far, .src = bytes, .bytes = (size < sizeof(s_far)) ? size : sizeof(s_far)});
+    memor.cpy(
+        &(MemoriaCfg){.dst = s_far, .src = bytes, .bytes = (size < EMBED_SIZEOF(s_far)) ? size : EMBED_SIZEOF(s_far)});
     if (s_answer_passes)
     {
         cli_remote_symbols_taken(bytes, size);
@@ -101,7 +102,7 @@ static unsigned int wake_read_given(const WakeCtx *args)
 static void wake_wait_seen_given(const WakeCtx *args)
 {
     (void)args;
-    if (s_on_wait != NULL)
+    if (s_on_wait != EMBED_NULL)
     {
         s_on_wait();
     }
@@ -156,8 +157,8 @@ static int declarations_given(const SymbolsQueryMaxCfg *args)
     args->each(&(EachFoundCfg){.context = args->context,
                                .name = "x",
                                .name_length = 1ULL,
-                               .type = NULL,
-                               .path = NULL,
+                               .type = EMBED_NULL,
+                               .path = EMBED_NULL,
                                .text = "",
                                .text_length = 0ULL,
                                .line = 7u});
@@ -181,7 +182,7 @@ static int signature_given(const SymbolsPathTextSizeOutCfg *args)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = args->store, .val = 0, .bytes = sizeof(*args->store)});
+    memor.set(&(MemoriaCfg){.dst = args->store, .val = 0, .bytes = EMBED_SIZEOF(*args->store)});
     memor.cpy(&(MemoriaCfg){.dst = args->store->label, .src = "f(int a)", .bytes = 9u});
     memor.cpy(&(MemoriaCfg){.dst = args->store->doc, .src = "does f", .bytes = 7u});
     args->store->panel.length = 8ULL;
@@ -206,7 +207,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -215,7 +216,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
 
 static const CarcerMovableEntry *movable_counted(embed_word size, const CellOwner *owner)
 {
-    return ((owner == g_remote_owner) && s_movable_refused) ? NULL : pool_guard()->movable_buf_alloc(size, owner);
+    return ((owner == g_remote_owner) && s_movable_refused) ? EMBED_NULL : pool_guard()->movable_buf_alloc(size, owner);
 }
 
 // the table of texts as the tree gives it, read before the test's takes its name
@@ -281,7 +282,7 @@ static const SymbolsPathTextSizeOutNs s_test_signature = {.signature_read = sign
 
 // the declarations and names that the near end got, each a line of its own
 static char s_got_text[1024];
-static VerbaLinea s_got = {s_got_text, sizeof(s_got_text), 0ULL};
+static VerbaLinea s_got = {s_got_text, EMBED_SIZEOF(s_got_text), 0ULL};
 // the store of a signature that the near end got
 static SignatureStore s_store;
 // the ask that a case holds in SYMBOLS_ASK_FILLING as the mode's thread does, and its number
@@ -314,13 +315,13 @@ static void name_got(const EachTextLengthCfg *args)
 static int declarations_asked(const char *query)
 {
     return cli_remote_symbols_declarations(
-        &(SymbolsQueryMaxCfg){.query = query, .max = 10u, .each = found_got, .context = NULL});
+        &(SymbolsQueryMaxCfg){.query = query, .max = 10u, .each = found_got, .context = EMBED_NULL});
 }
 
 // the names of the far tree's file `path`: 1 where an answer came
 static int names_asked(const char *path)
 {
-    return cli_remote_symbols_names(&(SymbolsPathEachCfg){.path = path, .each = name_got, .context = NULL});
+    return cli_remote_symbols_names(&(SymbolsPathEachCfg){.path = path, .each = name_got, .context = EMBED_NULL});
 }
 
 // the signature at line 3 and column 9 of the far tree's file `path`, its text "f(", read in `state`
@@ -338,7 +339,7 @@ static void far_handed(unsigned int kind, unsigned int number, const char *field
     remote_number_put(&message[1], number, 4u);
     memor.cpy(&(MemoriaCfg){.dst = message + SYMBOLS_HEAD, .src = field, .bytes = size});
     s_far_size = 0ULL;
-    cli_remote_symbols_far_taken(NULL, message, SYMBOLS_HEAD + size);
+    cli_remote_symbols_far_taken(EMBED_NULL, message, SYMBOLS_HEAD + size);
 }
 
 // the ask that a message sent names taken out of SYMBOLS_ASK_WAITING, as the mode's thread takes it to fill
@@ -356,7 +357,7 @@ static void held_on_sent(const unsigned char *bytes, unsigned long long size)
 }
 
 // the answer that a case crafts, after its head, and its bytes
-static unsigned char s_crafted[SYMBOLS_HEAD + 1u + sizeof(SignatureStore)];
+static unsigned char s_crafted[SYMBOLS_HEAD + 1u + EMBED_SIZEOF(SignatureStore)];
 static unsigned long long s_crafted_size;
 
 // the crafted answer taken for the ask that a message sent names, as the far end would answer it
@@ -384,7 +385,7 @@ static void held_answered(void)
     remote_number_put(&answer[1], s_held_number, 4u);
     answer[SYMBOLS_HEAD] = 0u;
     symbols_ask_set(s_held, s_held_number, SYMBOLS_ASK_WAITING);
-    cli_remote_symbols_taken(answer, sizeof(answer));
+    cli_remote_symbols_taken(answer, EMBED_SIZEOF(answer));
 }
 
 void setUp(void)
@@ -395,8 +396,8 @@ void setUp(void)
     s_answer_passes = 1;
     s_state = CLI_REMOTE_UP;
     s_now = 1000ULL;
-    s_on_sent = NULL;
-    s_on_wait = NULL;
+    s_on_sent = EMBED_NULL;
+    s_on_wait = EMBED_NULL;
     s_far_size = 0ULL;
     s_woken = 0u;
     s_reading = 1;
@@ -418,7 +419,7 @@ void setUp(void)
     s_test_root.tree_walk = walk_given;
     s_got.at = 0ULL;
     s_got_text[0] = '\0';
-    s_held = NULL;
+    s_held = EMBED_NULL;
 }
 
 void tearDown(void)
@@ -448,7 +449,7 @@ void test_the_names_of_a_far_file_come_back_in_order(void)
 
 void test_a_far_signature_comes_back_into_the_store_with_its_panel_pointing_into_it(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, signature_asked(NULL, &s_store));
+    TEST_ASSERT_EQUAL_INT(1, signature_asked(EMBED_NULL, &s_store));
     TEST_ASSERT_EQUAL_STRING("root", s_far_state);
     TEST_ASSERT_EQUAL_STRING("f(", s_far_text);
     TEST_ASSERT_EQUAL_UINT(3u, s_far_line);
@@ -464,11 +465,11 @@ void test_a_far_signature_comes_back_into_the_store_with_its_panel_pointing_into
 
 void test_a_far_signature_not_found_or_with_no_store_gives_nothing(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, signature_asked(NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, signature_asked(EMBED_NULL, EMBED_NULL));
     s_signature_found = 0;
-    TEST_ASSERT_EQUAL_INT(0, signature_asked(NULL, &s_store));
+    TEST_ASSERT_EQUAL_INT(0, signature_asked(EMBED_NULL, &s_store));
     s_grants = 0u;
-    TEST_ASSERT_EQUAL_INT(0, signature_asked(NULL, &s_store));
+    TEST_ASSERT_EQUAL_INT(0, signature_asked(EMBED_NULL, &s_store));
 }
 
 void test_an_ask_the_link_refuses_or_that_no_answer_meets_gives_nothing(void)
@@ -529,25 +530,25 @@ void test_a_declaration_cut_after_any_of_its_fields_ends_the_answer(void)
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         static char s_answer[32];
-        memor.cpy(&(MemoriaCfg){.dst = s_answer, .src = s_whole, .bytes = sizeof(s_whole)});
+        memor.cpy(&(MemoriaCfg){.dst = s_answer, .src = s_whole, .bytes = EMBED_SIZEOF(s_whole)});
         s_answer[s_cuts[at] - 1ULL] = 'z';
         crafted(s_answer, s_cuts[at]);
         TEST_ASSERT_EQUAL_INT(0, declarations_asked("ma"));
     }
     TEST_ASSERT_EQUAL_STRING("", s_got_text);
-    crafted(s_whole, sizeof(s_whole) - 1u);
+    crafted(s_whole, EMBED_SIZEOF(s_whole) - 1u);
     TEST_ASSERT_EQUAL_INT(0, declarations_asked("ma"));
     TEST_ASSERT_EQUAL_STRING("n t p x 7\n", s_got_text);
 }
 
 void test_a_signature_answer_of_its_size_that_says_none_or_that_the_link_refuses_gives_nothing(void)
 {
-    static char s_none[1u + sizeof(SignatureStore)];
-    crafted(s_none, sizeof(s_none));
-    TEST_ASSERT_EQUAL_INT(0, signature_asked(NULL, &s_store));
-    s_on_sent = NULL;
+    static char s_none[1u + EMBED_SIZEOF(SignatureStore)];
+    crafted(s_none, EMBED_SIZEOF(s_none));
+    TEST_ASSERT_EQUAL_INT(0, signature_asked(EMBED_NULL, &s_store));
+    s_on_sent = EMBED_NULL;
     s_sent = CLI_REMOTE_BUSY;
-    TEST_ASSERT_EQUAL_INT(0, signature_asked(NULL, &s_store));
+    TEST_ASSERT_EQUAL_INT(0, signature_asked(EMBED_NULL, &s_store));
 }
 
 void test_the_numbers_of_the_asks_skip_0(void)
@@ -570,10 +571,10 @@ void test_a_message_that_is_no_answer_of_a_waiting_ask_is_passed_over(void)
     static const unsigned char s_ask[SYMBOLS_HEAD] = {SYMBOLS_NAMES, 1u, 0u, 0u, 0u};
     static const unsigned char s_none[SYMBOLS_HEAD] = {SYMBOLS_ANSWER, 0u, 0u, 0u, 0u};
     static const unsigned char s_other[SYMBOLS_HEAD] = {SYMBOLS_ANSWER, 9u, 0u, 0u, 0u};
-    cli_remote_symbols_taken(s_short, sizeof(s_short));
-    cli_remote_symbols_taken(s_ask, sizeof(s_ask));
-    cli_remote_symbols_taken(s_none, sizeof(s_none));
-    cli_remote_symbols_taken(s_other, sizeof(s_other));
+    cli_remote_symbols_taken(s_short, EMBED_SIZEOF(s_short));
+    cli_remote_symbols_taken(s_ask, EMBED_SIZEOF(s_ask));
+    cli_remote_symbols_taken(s_none, EMBED_SIZEOF(s_none));
+    cli_remote_symbols_taken(s_other, EMBED_SIZEOF(s_other));
     TEST_ASSERT_EQUAL_UINT(0u, s_woken);
 }
 
@@ -632,7 +633,7 @@ void test_a_far_ask_whose_cells_the_pool_refuses_gets_no_answer(void)
     far_handed(SYMBOLS_SIGNATURE, 5u, "\3\0\0\0\11\0\0\0p\0\0f(", 13ULL);
     TEST_ASSERT_EQUAL_UINT64(SYMBOLS_HEAD + 1ULL, s_far_size);
     s_far_size = 0ULL;
-    cli_remote_symbols_far_taken(NULL, (const unsigned char *)"\2", 1ULL);
-    symbols_far_job(&(ServersJobCfg){.job = NULL, .size = 1ULL});
+    cli_remote_symbols_far_taken(EMBED_NULL, (const unsigned char *)"\2", 1ULL);
+    symbols_far_job(&(ServersJobCfg){.job = EMBED_NULL, .size = 1ULL});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_far_size);
 }

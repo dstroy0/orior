@@ -85,7 +85,7 @@ static void spine_cut_copied(const Reddo2dAtlasRegion *region, const Raster *pag
     // the region lies inside its page and its frame, as spine_cut_fits holds, and each width widens whole into a size
     const embed_word frame_width = frame->width;
     const embed_word page_width = page->width;
-    const embed_word row_bytes = region->width * sizeof(Color);
+    const embed_word row_bytes = region->width * EMBED_SIZEOF(Color);
     for (unsigned int row = 0u; row < region->height; row += 1u)
     {
         Color *const into = frame->pixels + ((top + row) * frame_width) + left;
@@ -105,13 +105,13 @@ static void spine_cut_copied(const Reddo2dAtlasRegion *region, const Raster *pag
     }
 }
 
-// The refusal `answer` of the region at the place `at` put, at its line of the atlas where `path` is NULL. No later
-// stage takes that region again
+// The refusal `answer` of the region at the place `at` put, at its line of the atlas where `path` is EMBED_NULL. No
+// later stage takes that region again
 static void spine_cut_region_refused(SpineCut *cut, unsigned int answer, const char *path, unsigned int at)
 {
     cut->failed[at] = 1u;
-    spine_cut_refused(cut, answer, (path != NULL) ? path : cut->file,
-                      (path != NULL) ? 0u : cut->atlas.regions[at].line);
+    spine_cut_refused(cut, answer, (path != EMBED_NULL) ? path : cut->file,
+                      (path != EMBED_NULL) ? 0u : cut->atlas.regions[at].line);
 }
 
 // The region `region` of the raster `page`, which spine_cut_fits takes, cut into the file that the last find put into
@@ -119,11 +119,11 @@ static void spine_cut_region_refused(SpineCut *cut, unsigned int answer, const c
 static unsigned int spine_cut_region(SpineCut *cut, const Reddo2dAtlasRegion *region, const Raster *page)
 {
     // the frame fits REDDO2D_PNG_PIXELS, as spine_cut_fits holds, and its bytes fit a size
-    const embed_word bytes = (embed_word)region->original_width * region->original_height * sizeof(Color);
+    const embed_word bytes = (embed_word)region->original_width * region->original_height * EMBED_SIZEOF(Color);
     Raster frame = {.width = region->original_width,
                     .height = region->original_height,
                     .pixels = g_platform_guard->temporary_buf_alloc(bytes, cut->args->owner)};
-    if (frame.pixels == NULL)
+    if (frame.pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -151,7 +151,7 @@ static unsigned int spine_cut_region_next(SpineCut *cut, unsigned int page, unsi
         }
         if (found != REDDO2D_NONE)
         {
-            spine_cut_region_refused(cut, found, NULL, next);
+            spine_cut_region_refused(cut, found, EMBED_NULL, next);
         }
     }
     return next;
@@ -170,7 +170,7 @@ static unsigned int spine_cut_page_read(const SpineCut *cut, Raster *raster)
     }
     // the page is below REDDO2D_FILE_BYTES, and its bytes fit a size
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -196,7 +196,7 @@ static void spine_cut_page(SpineCut *cut, unsigned int page)
     {
         return;
     }
-    Raster raster = {.pixels = NULL};
+    Raster raster = {.pixels = EMBED_NULL};
     const embed_bool fits = spine_cut_joined(cut->page, cut->folder, cut->atlas.pages[page].name, "");
     const unsigned int answer = fits ? spine_cut_page_read(cut, &raster) : REDDO2D_TEXT_LONG;
     if (answer != REDDO2D_READ)
@@ -211,11 +211,11 @@ static void spine_cut_page(SpineCut *cut, unsigned int page)
         const unsigned int put = (in_page == REDDO2D_READ) ? spine_cut_region(cut, region, &raster) : in_page;
         if (put != REDDO2D_READ)
         {
-            spine_cut_region_refused(cut, put, (in_page == REDDO2D_READ) ? cut->target : NULL, at);
+            spine_cut_region_refused(cut, put, (in_page == REDDO2D_READ) ? cut->target : EMBED_NULL, at);
         }
         at = spine_cut_region_next(cut, page, at + 1u);
     }
-    if (raster.pixels != NULL)
+    if (raster.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(raster.pixels, cut->args->owner);
     }
@@ -241,7 +241,7 @@ static void spine_cut_stages(SpineCut *cut)
 // a file of one stage can be that of another one. The answer is REDDO2D_READ or REDDO2D_NO_CELL
 static unsigned int spine_cut_whole(SpineCut *cut)
 {
-    const unsigned int count = spine_cut_files_walked(cut, NULL);
+    const unsigned int count = spine_cut_files_walked(cut, EMBED_NULL);
     if (count == 0u)
     {
         // a page with no region is still read, as each page of the atlas must be there
@@ -249,9 +249,9 @@ static unsigned int spine_cut_whole(SpineCut *cut)
         return REDDO2D_READ;
     }
     // the files are two for each region at most, and the bytes of their names fit a size
-    const embed_word names = (embed_word)count * sizeof(Reddo2dNameKey);
+    const embed_word names = (embed_word)count * EMBED_SIZEOF(Reddo2dNameKey);
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(names + count, cut->args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -262,7 +262,7 @@ static unsigned int spine_cut_whole(SpineCut *cut)
     {
         spine_cut_stages(cut);
     }
-    cut->parts = NULL;
+    cut->parts = EMBED_NULL;
     cut->parts_count = 0u;
     g_platform_guard->buf_release(cell, cut->args->owner);
     return answer;
@@ -280,15 +280,15 @@ static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned in
     unsigned int answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length,
                                      .pages_out = &pages, .regions_out = &regions, .pairs_out = &pairs);
     // each region, page and pair is a line of a text below REDDO2D_FILE_BYTES. Thus the bytes of all of them fit a size
-    const embed_word regions_bytes = (embed_word)regions * sizeof(Reddo2dAtlasRegion);
-    const embed_word pages_bytes = (embed_word)pages * sizeof(Reddo2dAtlasPage);
-    const embed_word pairs_bytes = (embed_word)pairs * sizeof(Reddo2dAtlasPair);
+    const embed_word regions_bytes = (embed_word)regions * EMBED_SIZEOF(Reddo2dAtlasRegion);
+    const embed_word pages_bytes = (embed_word)pages * EMBED_SIZEOF(Reddo2dAtlasPage);
+    const embed_word pairs_bytes = (embed_word)pairs * EMBED_SIZEOF(Reddo2dAtlasPair);
     const embed_word failed_bytes = (embed_word)regions + pages;
     unsigned char *const cell = (answer == REDDO2D_READ)
                                     ? (unsigned char *)g_platform_guard->temporary_buf_alloc(
                                           regions_bytes + pages_bytes + pairs_bytes + failed_bytes + 8u, args->owner)
-                                    : NULL;
-    if (cell == NULL)
+                                    : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }
@@ -313,7 +313,7 @@ static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned in
         answer = spine_cut_whole(cut);
     }
     cut->atlas = (Reddo2dAtlas){0};
-    cut->failed = NULL;
+    cut->failed = EMBED_NULL;
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
 }
@@ -327,11 +327,12 @@ unsigned int spine_cut_atlas(SpineCut *cut)
                           : (size >= REDDO2D_FILE_BYTES) ? REDDO2D_TOO_LARGE
                                                          : REDDO2D_READ;
     // the atlas is below REDDO2D_FILE_BYTES, and its bytes fit a size
-    char *const text =
-        (answer == REDDO2D_READ) ? (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner) : NULL;
-    answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
+    char *const text = (answer == REDDO2D_READ)
+                           ? (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner)
+                           : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (text == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     unsigned int line = 0u;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         unsigned long long got = 0ULL;
         const int filled = platform_file_read(cut->file, text, size, &got);

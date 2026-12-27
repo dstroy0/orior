@@ -15,7 +15,7 @@ void skeleton_call_bone_pressed(const SkeletonCallCfg *args)
     }
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         EMBED_CALL(r2d_skeleton_bone_change.made, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
                    .run = &read->run, .pose = pose, .bone = read->bone, .x = read->args->x, .y = read->args->y);
@@ -72,8 +72,8 @@ void skeleton_call_bone_drawn(const SkeletonCallCfg *args)
     Reddo2dPose *const pose = (read->bone != REDDO2D_NONE)
                                   ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                                         .state = args->state, .owns = args->owns, .skeleton = args->skeleton})
-                                  : NULL;
-    if (pose == NULL)
+                                  : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -102,8 +102,8 @@ void skeleton_call_bone_stretched(const SkeletonCallCfg *args)
     Reddo2dPose *const pose = (bone != REDDO2D_NONE)
                                   ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                                         .state = args->state, .owns = args->owns, .skeleton = args->skeleton})
-                                  : NULL;
-    if (pose == NULL)
+                                  : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -157,7 +157,7 @@ void skeleton_call_bone_parent_moved(const SkeletonCallCfg *args)
     BoneParentRead *const read = (BoneParentRead *)args->context;
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         const R2dSkeletonBoneChangeCfg change = {.skeleton_read = args->skeleton,
                                                  .run = &read->run,
@@ -219,7 +219,7 @@ void skeleton_call_bone_parent_grown(const SkeletonCallCfg *args)
     }
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         EMBED_CALL(r2d_skeleton_bone_change.grown, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
                    .run = &read->run, .pose = pose, .bone = read->lead);
@@ -240,7 +240,7 @@ void skeleton_call_compensate_posed(const SkeletonCallCfg *args)
     (void)args->context;
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -273,9 +273,9 @@ void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
                        skeleton_read_picks_several(&(SkeletonReadCfg){.state = args->state}) &&
                        (args->state->tools->tool < REDDO2D_TOOL_SHEAR);
     Reddo2dPose *const pose = ((bone != REDDO2D_NONE) || shaped)
-                                  ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner)
-                                  : NULL;
-    if (pose == NULL)
+                                  ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner)
+                                  : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -336,7 +336,7 @@ void skeleton_call_drag_skeleton_posed_used(const void *call, const Reddo2dSkele
 int skeleton_call_handle_pressed_called(const SkeletonCallCfg *args)
 {
     const float *const shown = skeleton_work_handles(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    args->owns->handles->held = ((shown != NULL) && (args->args_read->at <= 2u)) ? args->args_read->at : 0u;
+    args->owns->handles->held = ((shown != EMBED_NULL) && (args->args_read->at <= 2u)) ? args->args_read->at : 0u;
     if (args->owns->handles->held == 0u)
     {
         return 0;
@@ -354,7 +354,7 @@ void skeleton_call_transforms_toasted(const SkeletonCallCfg *args)
     const SkeletonTransforms *const transforms = args->state->transforms;
     const int vertices = transforms->holds == TRANSFORMS_VERTICES;
     const R2dSkeletonToast points = {
-        .action = args->action, .things = {"Vertices", NULL}, .counts = {transforms->vertices, 0u}};
+        .action = args->action, .things = {"Vertices", EMBED_NULL}, .counts = {transforms->vertices, 0u}};
     const R2dSkeletonToast items = {.action = args->action,
                                     .things = {"Bones", "Attachments"},
                                     .counts = {transforms->bones.count, transforms->items.count}};
@@ -381,7 +381,7 @@ void skeleton_call_values_items_put(const SkeletonCallCfg *args)
     unsigned int own = REDDO2D_NONE;
     Reddo2dEditDrag *kept = skeleton_work_items_kept(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .at = 0u, .attachment_out = &own});
-    for (unsigned int at = 1u; kept != NULL; at += 1u)
+    for (unsigned int at = 1u; kept != EMBED_NULL; at += 1u)
     {
         Reddo2dPoseValues values;
         const unsigned int changed = skeleton_call_values_one_put(&(SkeletonCallCfg){.state = args->state,
@@ -425,7 +425,7 @@ void skeleton_call_values_set_made(const SkeletonCallCfg *args)
     Reddo2dEditDrag *kept = skeleton_work_bones_kept(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .at = 0u, .bone_out = &own});
     // the kept bones have the order of the table, and there a parent stands before its children
-    for (unsigned int at = 1u; kept != NULL; at += 1u)
+    for (unsigned int at = 1u; kept != EMBED_NULL; at += 1u)
     {
         if (!adds)
         {
@@ -482,8 +482,8 @@ void skeleton_call_values_posed(const SkeletonCallCfg *args)
     Reddo2dPose *const pose = (owned || (args->state->shape->shape != 0u))
                                   ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                                         .state = args->state, .owns = args->owns, .skeleton = args->skeleton})
-                                  : NULL;
-    if (pose == NULL)
+                                  : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -570,16 +570,16 @@ int skeleton_call_values_followed(const SkeletonCallCfg *args)
                                                    args->state->changes->change_serial,
                                                    editor->count,
                                                    args->state->shape->shape};
-    if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->values->marks, .bytes = sizeof(seen)) ==
-         0) &&
+    if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->values->marks,
+                    .bytes = EMBED_SIZEOF(seen)) == 0) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->shape->vertex_picks, .other = args->owns->values->picks,
-                    .bytes = sizeof(args->owns->values->picks)) == 0))
+                    .bytes = EMBED_SIZEOF(args->owns->values->picks)) == 0))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->values->marks, .src = seen, .bytes = sizeof(seen));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->values->marks, .src = seen, .bytes = EMBED_SIZEOF(seen));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->values->picks, .src = args->state->shape->vertex_picks,
-               .bytes = sizeof(args->owns->values->picks));
+               .bytes = EMBED_SIZEOF(args->owns->values->picks));
     ValuesRead read = {.line = cursor.line};
     if (placed)
     {

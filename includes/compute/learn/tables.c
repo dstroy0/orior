@@ -26,7 +26,7 @@ void query_tables_in(const QueryTablesFolderCtx *args)
 void query_tables_get(const QueryTablesOutCtx *args)
 {
     char name[128];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&line, "tables/");
     mmgr_line_put(&line, args->arch);
     mmgr_line_put(&line, "_instructions.txt");
@@ -52,7 +52,7 @@ int query_version_get(const QueryTablesOutputCtx *args)
     {
         const unsigned char *const found = (const unsigned char *)memor.chr(
             &(MemoriaCfg){.src = args->output + from, .val = 'V', .bytes = (embed_word)(size - from)});
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             return 0;
         }
@@ -149,8 +149,9 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
         for (unsigned int at = 0u; (at < args->count) && (arch_count < QUERY_ARCHITECTURES_MAX); at += 1u)
         {
             // a word past an architecture's room names none, and one cut short would name another
-            const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = sizeof(args->arches[0])});
-            if (length == sizeof(args->arches[0]))
+            const embed_word length =
+                cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = EMBED_SIZEOF(args->arches[0])});
+            if (length == EMBED_SIZEOF(args->arches[0]))
             {
                 command_line_message_put(&(MessageCfg){.id = "tables.architecture-too-long",
                                                        .out = err_msg,
@@ -166,7 +167,7 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
     }
     static char s_nvcc[QUERY_PATH_MAX_LEN];
     long long code = -1LL;
-    const char *const list_entries[3] = {s_nvcc, "--list-gpu-arch", NULL};
+    const char *const list_entries[3] = {s_nvcc, "--list-gpu-arch", EMBED_NULL};
     if (!EMBED_CALL(query_tables_path_internal.program, QueryTablesPathCtx, .context_read = context,
                     .role = QUERY_ROLE_NVCC, .path = s_nvcc, .err_msg = err_msg) ||
         !EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
@@ -175,7 +176,7 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
     {
         return 0u;
     }
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                     .name = "nvcc_architectures.txt", .bytes_u8s = &bytes, .size_pointer = &size))
@@ -200,7 +201,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     static char s_nvcc[QUERY_PATH_MAX_LEN];
     long long code = -1LL;
-    const char *const version_words[3] = {s_nvcc, "--version", NULL};
+    const char *const version_words[3] = {s_nvcc, "--version", EMBED_NULL};
     if (!EMBED_CALL(query_tables_path_internal.program, QueryTablesPathCtx, .context_read = context,
                     .role = QUERY_ROLE_NVCC, .path = s_nvcc, .err_msg = err_msg) ||
         !EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
@@ -209,20 +210,20 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     {
         return 0;
     }
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     char version[64];
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                     .name = "nvcc_version.txt", .bytes_u8s = &bytes, .size_pointer = &size) ||
         !EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx, .output = bytes, .size = size,
-                    .version = version, .capacity = sizeof(version)))
+                    .version = version, .capacity = EMBED_SIZEOF(version)))
     {
         mmgr_line_put(err_msg, command_line_message("tables.nvcc-version-names-no"));
         return 0;
     }
     char archive[128];
     EMBED_CALL(query_tables_capacity_internal.archive_by_name, QueryTablesCapacityCtx, .version_read = version,
-               .archive = archive, .capacity = sizeof(archive));
+               .archive = archive, .capacity = EMBED_SIZEOF(archive));
     char download[QUERY_PATH_MAX_LEN];
     char unpacked[QUERY_PATH_MAX_LEN];
     char tar[QUERY_PATH_MAX_LEN];
@@ -246,14 +247,14 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
         return 0;
     }
     char tar_name[160];
-    VerbaLinea tar_line = {tar_name, sizeof(tar_name), 0ULL};
+    VerbaLinea tar_line = {tar_name, EMBED_SIZEOF(tar_name), 0ULL};
     mmgr_line_put(&tar_line, archive);
     mmgr_line_put(&tar_line, ".tar.xz");
     mmgr_line_finish(&tar_line);
     EMBED_CALL(query_tables_folder_internal.in, QueryTablesFolderCtx, .folder = download, .name = tar_name,
                .path = tar);
     char url[512];
-    VerbaLinea url_line = {url, sizeof(url), 0ULL};
+    VerbaLinea url_line = {url, EMBED_SIZEOF(url), 0ULL};
     mmgr_line_put(&url_line, "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvdisasm/linux-x86_64/");
     mmgr_line_put(&url_line, tar_name);
     mmgr_line_finish(&url_line);
@@ -267,7 +268,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
         return 0;
     }
     char fetching[256];
-    VerbaLinea fetching_line = {fetching, sizeof(fetching), 0ULL};
+    VerbaLinea fetching_line = {fetching, EMBED_SIZEOF(fetching), 0ULL};
     mmgr_line_put(&fetching_line, "  the vendor's disassembler for Linux ");
     mmgr_line_put(&fetching_line, version);
     mmgr_line_put(&fetching_line, " fetched");
@@ -276,7 +277,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = fetching);
     }
-    const char *const fetch[7] = {s_curl, "-s", "-f", "-o", tar, url, NULL};
+    const char *const fetch[7] = {s_curl, "-s", "-f", "-o", tar, url, EMBED_NULL};
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "curl", .words = fetch, .code = &code,
                     .err_msg = err_msg) ||
@@ -289,7 +290,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
                                                .count = 1u});
         return 0;
     }
-    const char *const unpack[6] = {s_tar, "-xf", tar, "-C", download, NULL};
+    const char *const unpack[6] = {s_tar, "-xf", tar, "-C", download, EMBED_NULL};
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "tar", .words = unpack, .code = &code,
                     .err_msg = err_msg) ||
@@ -328,7 +329,7 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = cubins) ||
         (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = key) &&
          !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = key,
-                     .bytes = QUERY_TABLES_KEY, .size = sizeof(QUERY_TABLES_KEY) - 1u)))
+                     .bytes = QUERY_TABLES_KEY, .size = EMBED_SIZEOF(QUERY_TABLES_KEY) - 1u)))
     {
         command_line_message_put(&(MessageCfg){.id = "tables.could-not-written",
                                                .out = err_msg,
@@ -338,7 +339,7 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
         return 0;
     }
     char name[32];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, args->arch);
     mmgr_line_put(&name_line, ".cubin");
     mmgr_line_finish(&name_line);
@@ -350,12 +351,12 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
     }
     static char s_nvcc[QUERY_PATH_MAX_LEN];
     char flag[32];
-    VerbaLinea flag_line = {flag, sizeof(flag), 0ULL};
+    VerbaLinea flag_line = {flag, EMBED_SIZEOF(flag), 0ULL};
     mmgr_line_put(&flag_line, "-arch=");
     mmgr_line_put(&flag_line, args->arch);
     mmgr_line_finish(&flag_line);
     long long code = -1LL;
-    const char *const compile[7] = {s_nvcc, flag, "-cubin", "-o", args->cubin, key, NULL};
+    const char *const compile[7] = {s_nvcc, flag, "-cubin", "-o", args->cubin, key, EMBED_NULL};
     if (!EMBED_CALL(query_tables_path_internal.program, QueryTablesPathCtx, .context_read = context,
                     .role = QUERY_ROLE_NVCC, .path = s_nvcc, .err_msg = err_msg) ||
         !EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,

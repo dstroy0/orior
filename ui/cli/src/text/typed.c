@@ -20,10 +20,10 @@ void typed_put(const TypedCfg *args)
     {
         return;
     }
-    if (typed->cell == NULL)
+    if (typed->cell == EMBED_NULL)
     {
         typed->cell = g_platform_guard->movable_buf_alloc(args->max, args->owner);
-        if (typed->cell == NULL)
+        if (typed->cell == EMBED_NULL)
         {
             return;
         }
@@ -40,7 +40,7 @@ void typed_erase(const TypedCfg *args)
 {
     Typed *const typed = args->typed;
     unsigned long long length = typed->length;
-    if ((typed->cell == NULL) || (length == 0ULL))
+    if ((typed->cell == EMBED_NULL) || (length == 0ULL))
     {
         return;
     }
@@ -67,21 +67,21 @@ void typed_release(const TypedCfg *args)
 {
     Typed *const typed = args->typed;
     (void)g_platform_guard->movable_buf_release(typed->cell, args->owner);
-    typed->cell = NULL;
+    typed->cell = EMBED_NULL;
     typed->length = 0ULL;
 }
 
 unsigned long long typed_copy(const TypedCfg *args)
 {
-    const Typed *const typed = (args->typed_read != NULL) ? args->typed_read : args->typed;
-    if ((typed == NULL) || (args->dst == NULL) || (args->capacity == 0ULL))
+    const Typed *const typed = (args->typed_read != EMBED_NULL) ? args->typed_read : args->typed;
+    if ((typed == EMBED_NULL) || (args->dst == EMBED_NULL) || (args->capacity == 0ULL))
     {
         return 0ULL;
     }
     const unsigned long long room = args->capacity - 1ULL;
-    const unsigned long long copied = ((typed->cell != NULL) && (typed->length < room)) ? typed->length
-                                      : (typed->cell != NULL)                           ? room
-                                                                                        : 0ULL;
+    const unsigned long long copied = ((typed->cell != EMBED_NULL) && (typed->length < room)) ? typed->length
+                                      : (typed->cell != EMBED_NULL)                           ? room
+                                                                                              : 0ULL;
     if (copied != 0ULL)
     {
         (void)g_platform_guard->movable_buf_read(

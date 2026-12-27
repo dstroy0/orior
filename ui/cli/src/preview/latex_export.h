@@ -11,8 +11,8 @@
 typedef struct CliLatexExportCfg CliLatexExportCfg;
 
 // The LaTeX file `file` written as a PDF beside it, and the path of the PDF into `pdf_out`, sized for PATH_MAX_LEN. A
-// `file` that is not whole is under `root`, or under the current folder where `root` is NULL. A NULL `file` takes the
-// file of the view on display.
+// `file` that is not whole is under `root`, or under the current folder where `root` is EMBED_NULL. An EMBED_NULL
+// `file` takes the file of the view on display.
 //
 // A file that is open as a view gives its text as the view holds it. Any other file gives its text from the disk.
 // 1, or 0 with why given

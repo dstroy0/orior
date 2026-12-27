@@ -23,7 +23,7 @@ static int recent_named(char *path, int makes)
     {
         return 0;
     }
-    VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+    VerbaLinea line = mmgr_line_over(folder, EMBED_SIZEOF(folder));
     mmgr_line_put(&line, home);
     mmgr_line_put(&line, RECENT_FOLDER);
     const int fits = mmgr_line_ok(&line);
@@ -36,18 +36,18 @@ static int recent_named(char *path, int makes)
     return named && (!makes || platform_folders_made(folder, 0755u));
 }
 
-// The file read into a temporary cell, with its bytes into `size_out`. NULL where the file is not there, is empty or is
-// longer than this file writes one. The caller gives the cell back
+// The file read into a temporary cell, with its bytes into `size_out`. EMBED_NULL where the file is not there, is empty
+// or is longer than this file writes one. The caller gives the cell back
 static char *recent_read(const char *path, unsigned long long *size_out)
 {
     unsigned long long size = 0ULL;
     *size_out = 0ULL;
     if (!platform_file_size(path, &size) || (size == 0ULL) || (size > RECENT_BYTES))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const text = g_platform_guard->temporary_buf_alloc((embed_word)size, g_r2d_owner);
-    if ((text != NULL) && (!platform_file_read(path, text, size, size_out) || (*size_out != size)))
+    if ((text != EMBED_NULL) && (!platform_file_read(path, text, size, size_out) || (*size_out != size)))
     {
         *size_out = 0ULL;
     }
@@ -59,7 +59,7 @@ static embed_word recent_line(const char *text, embed_word size, embed_word at)
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = size - at, .byte = '\n');
     // the end lies inside the text, at or after the start of the line
-    return (end != NULL) ? (embed_word)(end - (text + at)) : (size - at);
+    return (end != EMBED_NULL) ? (embed_word)(end - (text + at)) : (size - at);
 }
 
 void r2d_recent_put(const char *path)
@@ -67,12 +67,12 @@ void r2d_recent_put(const char *path)
     char file[PATH_MAX_LEN];
     char full[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = path, .full = full,
-                    .capacity = sizeof(full)) ||
+                    .capacity = EMBED_SIZEOF(full)) ||
         !recent_named(file, 1))
     {
         return;
     }
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = sizeof(full));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = EMBED_SIZEOF(full));
     // a path with an end of a line in it has no line of its own
     if (recent_line(full, length, 0u) != length)
     {
@@ -81,7 +81,7 @@ void r2d_recent_put(const char *path)
     unsigned long long read = 0ULL;
     char *const text = recent_read(file, &read);
     char *const out = g_platform_guard->temporary_buf_alloc(RECENT_BYTES, g_r2d_owner);
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         VerbaLinea line = mmgr_line_over(out, RECENT_BYTES);
         mmgr_line_put(&line, full);
@@ -108,7 +108,7 @@ void r2d_recent_put(const char *path)
         (void)(fits && platform_file_written(file, out, made));
         g_platform_guard->buf_release(out, g_r2d_owner);
     }
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, g_r2d_owner);
     }
@@ -130,7 +130,7 @@ void r2d_recent_filled(const char *name)
     {
         char path[PATH_MAX_LEN];
         const embed_word bytes = recent_line(text, size, at);
-        VerbaLinea line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
         (void)mmgr_line_put_n(&line, text + at, bytes);
         const int fits = mmgr_line_ok(&line);
         (void)mmgr_line_finish(&line);
@@ -149,7 +149,7 @@ void r2d_recent_filled(const char *name)
         }
         at += bytes + 1u;
     }
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, g_r2d_owner);
     }

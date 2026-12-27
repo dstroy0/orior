@@ -50,7 +50,7 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
                    .synced = &s_send.packed);
     char *const file_cell = g_platform_guard->temporary_buf_alloc(file_capacity, g_machine_owner);
     VerbaLinea file = mmgr_line_over(file_cell, file_capacity);
-    if (file.out == NULL)
+    if (file.out == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "settings-sync-export.not-enough-memory-write",
                                                .out = args->err_msg,
@@ -97,7 +97,7 @@ EMBED_INLINE int cli_git_in(const SettingsSyncExportCtx *args)
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
     char words[NAME_MAX_LEN * 4u];
-    VerbaLinea out = {words, sizeof(words), 0ULL};
+    VerbaLinea out = {words, EMBED_SIZEOF(words), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
                       .request = arguments, .count = count, .out = &out, .err_msg = err_msg);
 }
@@ -108,8 +108,8 @@ EMBED_INLINE int cli_has_remote(const SettingsSyncExportCtx *args)
     static const char *const s_remote[1] = {"remote"};
     char remotes[NAME_MAX_LEN * 4u];
     char why[NAME_MAX_LEN];
-    VerbaLinea out = {remotes, sizeof(remotes), 0ULL};
-    VerbaLinea unrun = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {remotes, EMBED_SIZEOF(remotes), 0ULL};
+    VerbaLinea unrun = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
                       .request = s_remote, .count = 1u, .out = &out, .err_msg = &unrun) &&
            (out.at > 0ULL);
@@ -179,7 +179,7 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
         return 0;
     }
     char why[NAME_MAX_LEN];
-    VerbaLinea quiet = {why, sizeof(why), 0ULL};
+    VerbaLinea quiet = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(cli_git_in, SettingsSyncExportCtx, .folder = args->to, .request = s_diff, .count = 3u,
                    .err_msg = &quiet))
     {
@@ -191,10 +191,11 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
         return 1;
     }
     char name[NAME_MAX_LEN];
-    const int named = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                                 .name = system_facts()->host_variable, .value_out = name, .capacity = sizeof(name));
+    const int named =
+        EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = system_facts()->host_variable,
+                   .value_out = name, .capacity = EMBED_SIZEOF(name));
     char message[NAME_MAX_LEN * 2u];
-    VerbaLinea line = {message, sizeof(message), 0ULL};
+    VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
     command_line_message_put(&(MessageCfg){
         .id = "settings-sync-export.orior-s-settings",
         .out = &line,
@@ -211,7 +212,7 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
     if (EMBED_CALL(cli_has_remote, SettingsSyncExportCtx, .folder = args->to))
     {
         char words[NAME_MAX_LEN * 4u];
-        VerbaLinea pushed = {words, sizeof(words), 0ULL};
+        VerbaLinea pushed = {words, EMBED_SIZEOF(words), 0ULL};
         if (!EMBED_CALL(cli_git_root_out_count_err_msg.push, CliGitRootOutCountErrMsgCfg, .root = args->to,
                         .out = &pushed, .err_msg = err_msg))
         {
@@ -249,7 +250,7 @@ int cli_settings_sync_send(const CliSettingsSyncHomeToCfg *args)
     if (sent && repository && EMBED_CALL(cli_has_remote, SettingsSyncExportCtx, .folder = args->to))
     {
         char words[NAME_MAX_LEN * 4u];
-        VerbaLinea pulled = {words, sizeof(words), 0ULL};
+        VerbaLinea pulled = {words, EMBED_SIZEOF(words), 0ULL};
         sent = EMBED_CALL(cli_git_root_out_count_err_msg.pull, CliGitRootOutCountErrMsgCfg, .root = args->to,
                           .out = &pulled, .err_msg = args->err_msg);
     }

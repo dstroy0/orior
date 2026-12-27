@@ -364,7 +364,8 @@ EMBED_INLINE unsigned int regexp_class(const RegexpAtomsCtx *args)
         regexp->node[made].first = regexp->items;
         regexp->node[made].count = count;
         regexp->node[made].negated = negated;
-        memor.cpy(&(MemoriaCfg){.dst = &regexp->item[regexp->items], .src = items, .bytes = count * sizeof(items[0])});
+        memor.cpy(
+            &(MemoriaCfg){.dst = &regexp->item[regexp->items], .src = items, .bytes = count * EMBED_SIZEOF(items[0])});
         regexp->items += count;
     }
     return made;

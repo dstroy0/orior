@@ -73,24 +73,25 @@ static void exact_only(void)
     const char *const text = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[4];\ncreg c[4];\nx q[0];\ncx q[0],q[1];\n"
                              "swap q[1],q[2];\ns q[2];\ny q[3];\nccx q[2],q[3],q[0];\ncz q[2],q[3];\nmeasure q -> c;\n";
     QasmOutcome outcome;
-    const int ran = read_text("exact.qasm", text, &circuit, reason, sizeof(reason)) && run(&circuit, 0, &outcome, NULL);
+    const int ran =
+        read_text("exact.qasm", text, &circuit, reason, EMBED_SIZEOF(reason)) && run(&circuit, 0, &outcome, EMBED_NULL);
     char bitstring[QASM_CLBITS_MAX + 1u];
-    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
+    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, EMBED_SIZEOF(bitstring));
     const unsigned int zero[QASM_WIDE_LIMBS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     {
         char formed[1024];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "exact gates only: E = 0, p(");
         mmgr_line_put(&formed_line, bitstring);
         mmgr_line_put(&formed_line, ") = 1 exactly, proved");
         (void)mmgr_line_finish(&formed_line);
-        check(
-            ran && (circuit.rounded_gates == 0u) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = zero, .bytes = sizeof(zero)) == 0) &&
-                units_are_power(outcome.peak_units, 2u * QASM_FRACTION_BITS) && (outcome.proved != 0u) &&
-                (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = "1100", .ci = EMBED_FALSE)),
-            formed);
+        check(ran && (circuit.rounded_gates == 0u) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = zero,
+                              .bytes = EMBED_SIZEOF(zero)) == 0) &&
+                  units_are_power(outcome.peak_units, 2u * QASM_FRACTION_BITS) && (outcome.proved != 0u) &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = "1100", .ci = EMBED_FALSE)),
+              formed);
     }
     if (ran)
     {
@@ -106,14 +107,15 @@ static void rxx_split(void)
     const char *const text = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg c[2];\nrxx(2*pi/3) q[0],q[1];\n"
                              "measure q -> c;\n";
     QasmOutcome outcome;
-    const int ran = read_text("rxx.qasm", text, &circuit, reason, sizeof(reason)) && run(&circuit, 0, &outcome, NULL);
+    const int ran =
+        read_text("rxx.qasm", text, &circuit, reason, EMBED_SIZEOF(reason)) && run(&circuit, 0, &outcome, EMBED_NULL);
     char peak[QASM_CLBITS_MAX + 1u];
     char second[QASM_CLBITS_MAX + 1u];
-    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, peak, sizeof(peak));
-    qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ULL, second, sizeof(second));
+    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, peak, EMBED_SIZEOF(peak));
+    qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ULL, second, EMBED_SIZEOF(second));
     {
         char formed[1024];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "rxx(2 pi/3): p(");
         mmgr_line_put(&formed_line, peak);
         mmgr_line_put(&formed_line, ") = 3/4 and p(");
@@ -213,15 +215,15 @@ static void inverse_fourier(void)
     char reason[QASM_REASON_CAPACITY];
     QasmCircuit circuit;
     QasmOutcome outcome;
-    const int read = read_text("fourier.qasm", text, &circuit, reason, sizeof(reason));
-    const int ran = read && run(&circuit, 0, &outcome, NULL);
+    const int read = read_text("fourier.qasm", text, &circuit, reason, EMBED_SIZEOF(reason));
+    const int ran = read && run(&circuit, 0, &outcome, EMBED_NULL);
     char bitstring[QASM_CLBITS_MAX + 1u];
     char wanted[QASM_CLBITS_MAX + 1u];
-    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
-    qasm_bitstring(&circuit, k, wanted, sizeof(wanted));
+    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, EMBED_SIZEOF(bitstring));
+    qasm_bitstring(&circuit, k, wanted, EMBED_SIZEOF(wanted));
     {
         char formed[1024];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "inverse QFT over ");
         mmgr_line_decimal(&formed_line, n, 1u);
         mmgr_line_put(&formed_line, " qubits returns k = ");
@@ -280,17 +282,17 @@ static void measurement(void)
          "100", "registers flattened in declaration order"},
     };
     char reason[QASM_REASON_CAPACITY];
-    for (embed_word at = 0u; at < (sizeof(CASES) / sizeof(CASES[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0])); at += 1u)
     {
         QasmCircuit circuit;
         QasmOutcome outcome;
-        const int read = read_text("measure.qasm", CASES[at].text, &circuit, reason, sizeof(reason));
-        const int ran = read && run(&circuit, 0, &outcome, NULL);
+        const int read = read_text("measure.qasm", CASES[at].text, &circuit, reason, EMBED_SIZEOF(reason));
+        const int ran = read && run(&circuit, 0, &outcome, EMBED_NULL);
         char bitstring[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
+        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, EMBED_SIZEOF(bitstring));
         {
             char formed[1024];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, CASES[at].what);
             mmgr_line_put(&formed_line, ": ");
             mmgr_line_put(&formed_line, bitstring);
@@ -330,13 +332,13 @@ static void fixtures(const char *directory)
         unsigned int proved;
     } FIXTURES[] = {
         {"bernstein_vazirani.qasm", "101101001101", 1u},
-        {"bell.qasm", NULL, 0u},
+        {"bell.qasm", EMBED_NULL, 0u},
     };
-    for (embed_word at = 0u; at < (sizeof(FIXTURES) / sizeof(FIXTURES[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(FIXTURES) / EMBED_SIZEOF(FIXTURES[0])); at += 1u)
     {
         char path[4096];
         {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&buffer_line, directory);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_put(&buffer_line, FIXTURES[at].file);
@@ -345,17 +347,17 @@ static void fixtures(const char *directory)
         char reason[QASM_REASON_CAPACITY];
         reason[0] = '\0';
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         QasmCircuit circuit;
-        const QasmReadRequest request = {path, NULL, 0u, reason, sizeof(reason), &error};
+        const QasmReadRequest request = {path, EMBED_NULL, 0u, reason, EMBED_SIZEOF(reason), &error};
         const int read = qasm_read(&request, &circuit) != QASM_ERROR;
         QasmOutcome outcome;
-        const int ran = read && run(&circuit, 0, &outcome, NULL);
+        const int ran = read && run(&circuit, 0, &outcome, EMBED_NULL);
         char bitstring[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
+        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, EMBED_SIZEOF(bitstring));
         {
             char formed[1024];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "fixture ");
             mmgr_line_put(&formed_line, FIXTURES[at].file);
             mmgr_line_put(&formed_line, ": ");
@@ -364,7 +366,7 @@ static void fixtures(const char *directory)
             mmgr_line_put(&formed_line, (ran && outcome.proved) ? "proved" : "not proved");
             (void)mmgr_line_finish(&formed_line);
             check(ran && (outcome.proved == FIXTURES[at].proved) &&
-                      ((FIXTURES[at].expected == NULL) ||
+                      ((FIXTURES[at].expected == EMBED_NULL) ||
                        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = FIXTURES[at].expected, .ci = EMBED_FALSE))),
                   formed);
@@ -457,9 +459,9 @@ static void device_against_host(void)
         char one[64];
         char two[64];
         char three[64];
-        random_angle(one, sizeof(one));
-        random_angle(two, sizeof(two));
-        random_angle(three, sizeof(three));
+        random_angle(one, EMBED_SIZEOF(one));
+        random_angle(two, EMBED_SIZEOF(two));
+        random_angle(three, EMBED_SIZEOF(three));
         const unsigned int type = next_random(8u);
         if (type == 0u)
         {
@@ -580,20 +582,20 @@ static void device_against_host(void)
     text_add(&built, "measure q -> c;\n");
     char reason[QASM_REASON_CAPACITY];
     QasmCircuit circuit;
-    const int read = read_text("random.qasm", text, &circuit, reason, sizeof(reason));
+    const int read = read_text("random.qasm", text, &circuit, reason, EMBED_SIZEOF(reason));
     const unsigned long long lanes = 1ULL << n;
     unsigned int *const device_state =
-        (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_state =
-        (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmOutcome device;
     QasmOutcome host;
     const int ran = read && run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);
     {
         char formed[1024];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "random circuit, ");
         mmgr_line_decimal(&formed_line, n, 1u);
         mmgr_line_put(&formed_line, " qubits, ");
@@ -604,12 +606,12 @@ static void device_against_host(void)
         (void)mmgr_line_finish(&formed_line);
         check(ran &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
-                              .bytes = (embed_word)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
+                              .bytes = (embed_word)(lanes * QASM_STATE_LIMBS * EMBED_SIZEOF(unsigned int))) == 0) &&
                   (device.peak == host.peak) && (device.runner_up == host.runner_up) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.peak_units, .other = host.peak_units,
-                              .bytes = sizeof(device.peak_units)) == 0) &&
+                              .bytes = EMBED_SIZEOF(device.peak_units)) == 0) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.slack_units, .other = host.slack_units,
-                              .bytes = sizeof(device.slack_units)) == 0) &&
+                              .bytes = EMBED_SIZEOF(device.slack_units)) == 0) &&
                   (device.proved == host.proved),
               formed);
     }
@@ -635,13 +637,13 @@ int program_main(int count, char **arguments)
     const char *const directory = (count > 1) ? arguments[1] : ".";
     // the job reserves the widest run here: 13 qubits
     QasmCircuit widest;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = EMBED_SIZEOF(widest), .val = 0);
     widest.qubits = 13u;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    QasmJob *job = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    QasmJob *job = EMBED_NULL;
     static const unsigned char named[] = "qasm_test";
-    if (qasm_job_submit(named, sizeof(named) - 1u, qasm_device_bytes(&widest), &job, &error) == QASM_ERROR)
+    if (qasm_job_submit(named, EMBED_SIZEOF(named) - 1u, qasm_device_bytes(&widest), &job, &error) == QASM_ERROR)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -668,7 +670,7 @@ int program_main(int count, char **arguments)
     fixtures(directory);
     device_against_host();
     EngineError released;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &released, .bytes = sizeof(released), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &released, .bytes = EMBED_SIZEOF(released), .val = 0);
     qasm_job_release(job, &released);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -721,7 +723,7 @@ static void text_add(Text *text, const char *piece)
 static int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, embed_word capacity)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     reason[0] = '\0';
     const QasmReadRequest request = {
         name,   text,     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR),
@@ -732,7 +734,7 @@ static int read_text(const char *name, const char *text, QasmCircuit *circuit, c
 static int run(const QasmCircuit *circuit, int on_host, QasmOutcome *outcome, unsigned int *state)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const QasmRunRequest request = {circuit, on_host, state, &error};
     if (qasm_run(&request, outcome) == QASM_ERROR)
     {
@@ -864,7 +866,7 @@ static void known_answers(void)
     char *const text =
         (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char reason[QASM_REASON_CAPACITY];
-    for (embed_word at = 0u; at < (sizeof(KNOWN) / sizeof(KNOWN[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(KNOWN) / EMBED_SIZEOF(KNOWN[0])); at += 1u)
     {
         const KnownAnswer *const known = &KNOWN[at];
         Text built = {text, 0u};
@@ -881,11 +883,11 @@ static void known_answers(void)
             built.length += mmgr_line_finish(&formed_line);
         }
         QasmCircuit circuit;
-        if (!read_text("known.qasm", text, &circuit, reason, sizeof(reason)))
+        if (!read_text("known.qasm", text, &circuit, reason, EMBED_SIZEOF(reason)))
         {
             {
                 char formed[1024];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "known answer '");
                 mmgr_line_put(&formed_line, known->body);
                 mmgr_line_put(&formed_line, "' reads (");
@@ -900,17 +902,17 @@ static void known_answers(void)
         QasmOutcome host;
         const unsigned long long lanes = 1ULL << circuit.qubits;
         unsigned int *const device_state =
-            (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const host_state =
-            (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const int ran = run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);
         char bitstring[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? device.peak : 0ULL, bitstring, sizeof(bitstring));
+        qasm_bitstring(&circuit, ran ? device.peak : 0ULL, bitstring, EMBED_SIZEOF(bitstring));
         {
             char formed[1024];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "known answer ");
             mmgr_line_put_columns(&formed_line, known->body, 78u);
             mmgr_line_put(&formed_line, " -> ");
@@ -925,7 +927,7 @@ static void known_answers(void)
                       (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = known->expected, .ci = EMBED_FALSE)) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
-                                  .bytes = (embed_word)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
+                                  .bytes = (embed_word)(lanes * QASM_STATE_LIMBS * EMBED_SIZEOF(unsigned int))) == 0) &&
                       (host.peak == device.peak) && (host.proved == device.proved),
                   formed);
         }
@@ -966,17 +968,17 @@ static void errors(void)
          "r.qasm:3:12:", "inside a gate definition"},
     };
     char reason[QASM_REASON_CAPACITY];
-    for (embed_word at = 0u; at < (sizeof(ERRORS) / sizeof(ERRORS[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(ERRORS) / EMBED_SIZEOF(ERRORS[0])); at += 1u)
     {
         QasmCircuit circuit;
-        const int read = read_text("r.qasm", ERRORS[at].body, &circuit, reason, sizeof(reason));
+        const int read = read_text("r.qasm", ERRORS[at].body, &circuit, reason, EMBED_SIZEOF(reason));
         if (read)
         {
             qasm_release(&circuit);
         }
         {
             char formed[1024];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "errored: ");
             mmgr_line_put(&formed_line, read ? "(it was read)" : reason);
             (void)mmgr_line_finish(&formed_line);
@@ -985,7 +987,7 @@ static void errors(void)
                                   .other = ERRORS[at].prefix, .ci = EMBED_FALSE)) &&
                       (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = ERRORS[at].fragment, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                  .ci = EMBED_FALSE) != NULL),
+                                  .ci = EMBED_FALSE) != EMBED_NULL),
                   formed);
         }
     }
@@ -1009,7 +1011,7 @@ static void ties(void)
     char *const text =
         (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char reason[QASM_REASON_CAPACITY];
-    for (embed_word at = 0u; at < (sizeof(TIES) / sizeof(TIES[0])); at += 1u)
+    for (embed_word at = 0u; at < (EMBED_SIZEOF(TIES) / EMBED_SIZEOF(TIES[0])); at += 1u)
     {
         Text built = {text, 0u};
         {
@@ -1026,12 +1028,12 @@ static void ties(void)
         }
         QasmCircuit circuit;
         QasmOutcome outcome;
-        const int ran =
-            read_text("tie.qasm", text, &circuit, reason, sizeof(reason)) && run(&circuit, 0, &outcome, NULL);
+        const int ran = read_text("tie.qasm", text, &circuit, reason, EMBED_SIZEOF(reason)) &&
+                        run(&circuit, 0, &outcome, EMBED_NULL);
         char peak[QASM_CLBITS_MAX + 1u];
         char second[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, peak, sizeof(peak));
-        qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ULL, second, sizeof(second));
+        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, peak, EMBED_SIZEOF(peak));
+        qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ULL, second, EMBED_SIZEOF(second));
         const int pair = ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = peak, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = TIES[at].one, .ci = EMBED_FALSE)) &&
                           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -1042,7 +1044,7 @@ static void ties(void)
                                       .other = TIES[at].one, .ci = EMBED_FALSE)));
         {
             char formed[1024];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "tie ");
             mmgr_line_put(&formed_line, peak);
             mmgr_line_put(&formed_line, " / ");
@@ -1069,10 +1071,11 @@ static void bound_formula(void)
     QasmCircuit circuit;
     const char *const text = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg c[2];\nh q[0];\ncx q[0],q[1];\n"
                              "measure q -> c;\n";
-    const int read = read_text("bell.qasm", text, &circuit, reason, sizeof(reason));
+    const int read = read_text("bell.qasm", text, &circuit, reason, EMBED_SIZEOF(reason));
     unsigned int wanted[QASM_WIDE_LIMBS] = {0u, 7u << 28u, 0u, 0u, 0u, 0u, 0u, 0u};
     check(read && (circuit.rounded_gates == 1u) && (circuit.exact_gates == 1u) &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = wanted, .bytes = sizeof(wanted)) == 0),
+              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = wanted,
+                          .bytes = EMBED_SIZEOF(wanted)) == 0),
           "bound after one rounded gate on 2 qubits is exactly 7 * 2^60 units");
     if (read)
     {
@@ -1081,10 +1084,10 @@ static void bound_formula(void)
     // a second rounded gate grows it by ceil(3 E / 2^F) and adds the same local term: 7 2^60 + 21 + 7 2^60
     const char *const twice = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg c[2];\nh q[0];\nh q[0];\n"
                               "measure q -> c;\n";
-    const int again = read_text("twice.qasm", twice, &circuit, reason, sizeof(reason));
+    const int again = read_text("twice.qasm", twice, &circuit, reason, EMBED_SIZEOF(reason));
     unsigned int grown[QASM_WIDE_LIMBS] = {21u, 14u << 28u, 0u, 0u, 0u, 0u, 0u, 0u};
-    check(again &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = grown, .bytes = sizeof(grown)) == 0),
+    check(again && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = grown,
+                               .bytes = EMBED_SIZEOF(grown)) == 0),
           "bound after two rounded gates is (1 + 3 / 2^F) 7 2^60 + 7 2^60, rounded up");
     if (again)
     {

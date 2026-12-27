@@ -10,7 +10,7 @@ static long table_file_limbs(TableProgram *program)
     EngineRecordKey key;
     EngineRecordLayout layout;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const KeymathRecordRequest encode_request = {program->steps,
                                                  program->count,
                                                  program->field_bits,
@@ -43,26 +43,32 @@ static long table_file_limbs(TableProgram *program)
 static void table_compose(TableResults *results)
 {
     unsigned int *const values_f =
-        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values_g =
-        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values_h =
-        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const two = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const one = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const oracle = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const reversed = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (values_f != NULL) && (values_g != NULL) && (values_h != NULL) && (atoms != NULL) && (two != NULL) &&
-             (one != NULL) && (oracle != NULL) && (reversed != NULL);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const two =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const one =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const oracle =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const reversed =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (values_f != EMBED_NULL) && (values_g != EMBED_NULL) && (values_h != EMBED_NULL) &&
+             (atoms != EMBED_NULL) && (two != EMBED_NULL) && (one != EMBED_NULL) && (oracle != EMBED_NULL) &&
+             (reversed != EMBED_NULL);
 
     // f(x) = 65535 - x
     TableProgram oracle_f;
@@ -142,7 +148,7 @@ static void table_compose(TableResults *results)
     ok = ok && table_run_host(&oracle_h, atoms, TABLE_TEST_LANES, oracle, &limbs);
     ok = ok && table_run_device(&single, atoms, TABLE_TEST_LANES, one, &limbs);
     ok = ok && table_run_host(&reverse_step, atoms, TABLE_TEST_LANES, reversed, &limbs);
-    const embed_word bytes = (embed_word)TABLE_TEST_LANES * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int);
     table_check(results, ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = two, .other = oracle, .bytes = bytes) == 0),
                 "a table read through a table equals the ops");
     table_check(results, ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = oracle, .bytes = bytes) == 0),
@@ -184,15 +190,16 @@ static void table_reuse(TableResults *results)
     chain.outputs[0] = last;
     chain.output_count = 1u;
 
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const limbs = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * EMBED_SIZEOF(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const reused = (unsigned int *)platform_cell_taken(
-        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    int ok = (atoms != NULL) && (limbs != NULL) && (reused != NULL);
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * EMBED_SIZEOF(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (atoms != EMBED_NULL) && (limbs != EMBED_NULL) && (reused != EMBED_NULL);
     for (unsigned int lane = 0u; lane < TABLE_TEST_LANES; lane += 1u)
     {
         atoms[lane] = table_random();
@@ -208,7 +215,7 @@ static void table_reuse(TableResults *results)
     table_check(results,
                 ok && (a == b) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = limbs, .other = reused,
-                                .bytes = (embed_word)TABLE_TEST_LANES * a * sizeof(unsigned int)) == 0),
+                                .bytes = (embed_word)TABLE_TEST_LANES * a * EMBED_SIZEOF(unsigned int)) == 0),
                 "register reuse leaves the output unchanged");
     table_check(results, (file_limbs > 0L) && (file_reused > 0L) && (file_reused < file_limbs),
                 "register reuse shrinks the file");
@@ -230,7 +237,7 @@ static void table_reuse(TableResults *results)
 static void table_errors(TableResults *results)
 {
     unsigned int *const values = (unsigned int *)platform_cell_cleared(
-        TABLE_TEST_ALPHABET, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        TABLE_TEST_ALPHABET, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // an index wider than the source register's bits
     TableProgram wide;
     table_program_init(&wide);
@@ -297,7 +304,7 @@ int program_main(int count, char **arguments)
     results.line.out = (char *)platform_cell_taken((embed_word)TABLE_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }

@@ -18,7 +18,7 @@ void command_line_words_append(const WordsWordsCtx *args)
     args->words_words_pointer->word_text[args->words_words_pointer->count] =
         args->words_words_pointer->text + args->words_words_pointer->used;
     args->words_words_pointer->count += 1u;
-    args->words_words_pointer->word_text[args->words_words_pointer->count] = NULL;
+    args->words_words_pointer->word_text[args->words_words_pointer->count] = EMBED_NULL;
     // the size is below WORDS_TEXT, checked above
     args->words_words_pointer->used += (unsigned int)size;
 }

@@ -29,13 +29,13 @@ typedef struct
 
 static DriverEvents s_events;
 
-// the subscription, pulled and never waited on, or NULL where none is ready
-static void *s_events_subscription = NULL;
+// the subscription, pulled and never waited on, or EMBED_NULL where none is ready
+static void *s_events_subscription = EMBED_NULL;
 
 int driver_events_subscribed(void)
 {
     void *const library = platform_library_opened("wevtapi.dll");
-    if (library == NULL)
+    if (library == EMBED_NULL)
     {
         return 0;
     }
@@ -43,22 +43,22 @@ int driver_events_subscribed(void)
     *(void **)&s_events.next = platform_library_symbol(library, "EvtNext");
     *(void **)&s_events.render = platform_library_symbol(library, "EvtRender");
     *(void **)&s_events.close = platform_library_symbol(library, "EvtClose");
-    if ((s_events.subscribe == NULL) || (s_events.next == NULL) || (s_events.render == NULL) ||
-        (s_events.close == NULL))
+    if ((s_events.subscribe == EMBED_NULL) || (s_events.next == EMBED_NULL) || (s_events.render == EMBED_NULL) ||
+        (s_events.close == EMBED_NULL))
     {
         return 0;
     }
     // the subscription, pulled and never waited on. The reader sets a signal when the driver writes an error. A pull
     // with no callback needs only that signal
-    void *const signal = CreateEventW(NULL, FALSE, FALSE, NULL);
-    if (signal == NULL)
+    void *const signal = CreateEventW(EMBED_NULL, FALSE, FALSE, EMBED_NULL);
+    if (signal == EMBED_NULL)
     {
         return 0;
     }
-    s_events_subscription =
-        s_events.subscribe(NULL, signal, L"System", L"*[System[Provider[@Name='nvlddmkm'] and (Level=1 or Level=2)]]",
-                           NULL, NULL, NULL, DRIVER_EVENTS_FUTURE);
-    return s_events_subscription != NULL;
+    s_events_subscription = s_events.subscribe(EMBED_NULL, signal, L"System",
+                                               L"*[System[Provider[@Name='nvlddmkm'] and (Level=1 or Level=2)]]",
+                                               EMBED_NULL, EMBED_NULL, EMBED_NULL, DRIVER_EVENTS_FUTURE);
+    return s_events_subscription != EMBED_NULL;
 }
 
 // `event` rendered as its XML into `xml`, which has room for `room`: 1, or 0 where it could not be
@@ -67,17 +67,18 @@ static int driver_event_xml(void *event, char *xml, embed_word room)
     static wchar_t s_wide[16384];
     unsigned long used = 0UL;
     unsigned long properties = 0UL;
-    if (!s_events.render(NULL, event, DRIVER_EVENTS_XML, (unsigned long)sizeof(s_wide), s_wide, &used, &properties))
+    if (!s_events.render(EMBED_NULL, event, DRIVER_EVENTS_XML, (unsigned long)EMBED_SIZEOF(s_wide), s_wide, &used,
+                         &properties))
     {
         return 0;
     }
     // the room is far below what an int counts
-    return WideCharToMultiByte(CP_UTF8, 0u, s_wide, -1, xml, (int)room, NULL, NULL) > 0;
+    return WideCharToMultiByte(CP_UTF8, 0u, s_wide, -1, xml, (int)room, EMBED_NULL, EMBED_NULL) > 0;
 }
 
 unsigned int driver_events_read(DriverEventHeard heard, void *context)
 {
-    if (s_events_subscription == NULL)
+    if (s_events_subscription == EMBED_NULL)
     {
         return 0u;
     }
@@ -89,7 +90,7 @@ unsigned int driver_events_read(DriverEventHeard heard, void *context)
     {
         for (unsigned long at = 0UL; at < returned; at += 1UL)
         {
-            if ((heard != NULL) && driver_event_xml(event[at], s_xml, sizeof(s_xml)))
+            if ((heard != EMBED_NULL) && driver_event_xml(event[at], s_xml, EMBED_SIZEOF(s_xml)))
             {
                 heard(s_xml, context);
             }

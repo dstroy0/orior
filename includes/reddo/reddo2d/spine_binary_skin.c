@@ -115,13 +115,13 @@ static void binary_vertices_put(SpineBinary *binary, unsigned int count, embed_b
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         const unsigned int bones = spine_binary_count(binary);
-        spine_binary_number_put(binary, NULL, (double)bones);
+        spine_binary_number_put(binary, EMBED_NULL, (double)bones);
         for (unsigned int bone = 0u; (binary->answer == REDDO2D_READ) && (bone < bones); bone += 1u)
         {
-            spine_binary_number_put(binary, NULL, (double)spine_binary_count(binary));
+            spine_binary_number_put(binary, EMBED_NULL, (double)spine_binary_count(binary));
             for (unsigned int number = 0u; number < SPINE_WEIGHT_NUMBERS; number += 1u)
             {
-                spine_binary_number_put(binary, NULL, spine_binary_float(binary));
+                spine_binary_number_put(binary, EMBED_NULL, spine_binary_float(binary));
             }
         }
     }
@@ -138,11 +138,11 @@ static unsigned int binary_outline_put(SpineBinary *binary, embed_bool weighted)
     return count;
 }
 
-// The next `count` ints of a mesh put as the member `name`, or only read where `name` is NULL. Each takes 2 bytes up to
-// version 4.1, and from version 4.2 it is an int of 7 bits in each byte
+// The next `count` ints of a mesh put as the member `name`, or only read where `name` is EMBED_NULL. Each takes 2 bytes
+// up to version 4.1, and from version 4.2 it is an int of 7 bits in each byte
 static void binary_places_put(SpineBinary *binary, const char *name, unsigned int count)
 {
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         spine_binary_opened(binary, name, '[');
     }
@@ -151,12 +151,12 @@ static void binary_places_put(SpineBinary *binary, const char *name, unsigned in
         const unsigned int high = binary_flagged(binary) ? 0u : spine_binary_byte(binary);
         const unsigned int value =
             binary_flagged(binary) ? spine_binary_count(binary) : ((high << 8u) | spine_binary_byte(binary));
-        if (name != NULL)
+        if (name != EMBED_NULL)
         {
-            spine_binary_number_put(binary, NULL, (double)value);
+            spine_binary_number_put(binary, EMBED_NULL, (double)value);
         }
     }
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         spine_binary_closed(binary, ']');
     }
@@ -225,7 +225,7 @@ static void binary_mesh_late_put(SpineBinary *binary, unsigned int flags)
     if (binary->version >= SPINE_VERSION(4u, 3u))
     {
         // the `slot` records whose keys can bend the mesh, which the JSON does not hold
-        binary_places_put(binary, NULL, spine_binary_count(binary));
+        binary_places_put(binary, EMBED_NULL, spine_binary_count(binary));
     }
 }
 
@@ -395,7 +395,7 @@ static void binary_names_put(SpineBinary *binary, const char *name, unsigned int
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         const unsigned int place = spine_binary_count(binary);
-        spine_binary_text_put(binary, NULL, spine_binary_found(binary, list, place));
+        spine_binary_text_put(binary, EMBED_NULL, spine_binary_found(binary, list, place));
     }
     spine_binary_closed(binary, ']');
 }
@@ -426,7 +426,7 @@ static void binary_constraints_put(SpineBinary *binary)
             const unsigned int place = spine_binary_count(binary);
             if (spine_binary_found(binary, SPINE_LIST_KINDS, place) == s_kinds[kind].list)
             {
-                spine_binary_text_put(binary, NULL, spine_binary_found(binary, SPINE_LIST_CONSTRAINTS, place));
+                spine_binary_text_put(binary, EMBED_NULL, spine_binary_found(binary, SPINE_LIST_CONSTRAINTS, place));
             }
         }
         spine_binary_closed(binary, ']');
@@ -458,7 +458,7 @@ static void binary_skin_put(SpineBinary *binary, unsigned int name, embed_bool g
     unsigned int count = slots;
     if (listed)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_text_put(binary, "name", name);
         if (given && binary->extra && (binary->version >= SPINE_VERSION(4u, 2u)))
         {

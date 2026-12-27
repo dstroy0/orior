@@ -105,9 +105,9 @@ static unsigned int khw_listed_addresses_put(const KhwSeedsCfg *args, const KhwS
 
 int khw_seeds_listed(const KhwSeedsCfg *args, KhwSeeds *seeds)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(args->name, &bytes, &size, NULL))
+    if (!qry_member_blob(args->name, &bytes, &size, EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -133,7 +133,7 @@ int khw_seeds_listed(const KhwSeedsCfg *args, KhwSeeds *seeds)
     const unsigned int register_bits = khw_part_register_bits();
     const int fields_read = (register_bits != 0u) && container_layout_read(&s_container, args->fields);
     const unsigned int zero = khw_fixed_register("zero");
-    const KhwAnswered *kernel = NULL;
+    const KhwAnswered *kernel = EMBED_NULL;
     for (unsigned int at = 0u; at < args->names; at += 1u)
     {
         const KhwAnswered *const form = &args->named[at];
@@ -141,12 +141,12 @@ int khw_seeds_listed(const KhwSeedsCfg *args, KhwSeeds *seeds)
         {
             continue;
         }
-        if ((kernel == NULL) || ((form->low == args->probe_low) && (form->high == args->probe_high)))
+        if ((kernel == EMBED_NULL) || ((form->low == args->probe_low) && (form->high == args->probe_high)))
         {
             kernel = form;
         }
     }
-    if (kernel == NULL)
+    if (kernel == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -167,7 +167,7 @@ int khw_seeds_listed(const KhwSeedsCfg *args, KhwSeeds *seeds)
     // the seed before the part
     char line[256];
     unsigned long long next = 0ULL;
-    while ((seeds->plain.count < KHW_SEEDS_MAX) && line_read(bytes, size, &next, line, sizeof(line)))
+    while ((seeds->plain.count < KHW_SEEDS_MAX) && line_read(bytes, size, &next, line, EMBED_SIZEOF(line)))
     {
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
@@ -269,12 +269,10 @@ int khw_seeds_listed(const KhwSeedsCfg *args, KhwSeeds *seeds)
         {
             for (unsigned int at = 0u; at < seeds->listed_count; at += 1u)
             {
-                listed_already =
-                    listed_already ||
-                    ((seeds->listed[at].low == qualified_low) && (seeds->listed[at].high == qualified_high));
+                listed_already = listed_already || ((seeds->listed[at].low == qualified_low) &&
+                                                    (seeds->listed[at].high == qualified_high));
             }
-            listed_already =
-                listed_already || khw_form_among(args->named, args->names, qualified_low, qualified_high);
+            listed_already = listed_already || khw_form_among(args->named, args->names, qualified_low, qualified_high);
             if (!listed_already && (seeds->listed_count < KHW_SEEDS_MAX))
             {
                 seeds->listed[seeds->listed_count].low = qualified_low;

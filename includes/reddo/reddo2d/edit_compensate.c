@@ -95,7 +95,7 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args)
     Reddo2dPose *const from = &args->poses[0];
     Reddo2dPose *const to = &args->poses[1];
     const Reddo2dSkeleton *const skeleton = from->skeleton;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dPose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dPose));
     edit_bones_placed(from);
     const int carries = (args->options & REDDO2D_COMPENSATE_BONES) != 0u;
     int acts = 0;
@@ -172,13 +172,13 @@ static void compensate_place(const Reddo2dPoseBone *from, const Reddo2dPoseBone 
     place[1] = ((down * to->a) - (across * to->c)) * inverse;
 }
 
-// the change of the attachment `at` in the write, or NULL where the write only carries it
+// the change of the attachment `at` in the write, or EMBED_NULL where the write only carries it
 static const Reddo2dEditItem *compensate_item(const Reddo2dEditCfg *args, unsigned int at)
 {
-    const Reddo2dEditItem *found = NULL;
-    for (unsigned int each = 0u; (found == NULL) && (each < args->count); each += 1u)
+    const Reddo2dEditItem *found = EMBED_NULL;
+    for (unsigned int each = 0u; (found == EMBED_NULL) && (each < args->count); each += 1u)
     {
-        found = (args->items_read[each].attachment == at) ? &args->items_read[each] : NULL;
+        found = (args->items_read[each].attachment == at) ? &args->items_read[each] : EMBED_NULL;
     }
     return found;
 }
@@ -186,7 +186,7 @@ static const Reddo2dEditItem *compensate_item(const Reddo2dEditCfg *args, unsign
 // the bone that the `slot` `slot` has in the first pose
 static unsigned int compensate_rode(const Reddo2dEditCfg *args, unsigned int slot)
 {
-    return (args->bones != NULL) ? args->bones[slot] : args->poses[0].skeleton->slots[slot].bone;
+    return (args->bones != EMBED_NULL) ? args->bones[slot] : args->poses[0].skeleton->slots[slot].bone;
 }
 
 // The vertices of `vertices_out` moved from the transform `from` of `item` to its transform `to`, on the bone `bone` of
@@ -240,7 +240,7 @@ static int compensate_vertices(const Reddo2dEditCfg *args, unsigned int at, int 
     from->slots[attachment->slot].attachment = shown;
     const Reddo2dEditItem *const item =
         compensate_item(args, (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? attachment->parent : at);
-    if (taken && (item != NULL))
+    if (taken && (item != EMBED_NULL))
     {
         compensate_vertices_changed(args, item, rode);
     }
@@ -287,7 +287,7 @@ static int compensate_carries(const Reddo2dEditCfg *args, unsigned int at)
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
     const unsigned int slot = skeleton->attachments[at].slot;
     const unsigned int bone = skeleton->slots[slot].bone;
-    const int stays = (args->bones != NULL) && (args->bones[slot] == bone) && (args->changed_read[bone] == 0u);
+    const int stays = (args->bones != EMBED_NULL) && (args->bones[slot] == bone) && (args->changed_read[bone] == 0u);
     const int other = ((args->options & REDDO2D_COMPENSATE_ALONE) != 0u) && (at != args->attachment);
     return edit_bone_picked(args->vertex_picks, bone) && !stays && !other;
 }
@@ -317,7 +317,7 @@ static embed_word compensate_headed(const Reddo2dEditCfg *args, const Reddo2dEdi
                                     embed_word room)
 {
     const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n', .bytes = args->length);
-    const embed_word bytes = (next != NULL) ? (embed_word)(next - args->text) : args->length;
+    const embed_word bytes = (next != EMBED_NULL) ? (embed_word)(next - args->text) : args->length;
     const float wrapped = pose_wrapped(item->to.rotation);
     const float transform[3] = {wrapped, item->to.scale_x, item->to.scale_y};
     VerbaLinea made = mmgr_line_over(cell, room);
@@ -332,16 +332,16 @@ static embed_word compensate_headed(const Reddo2dEditCfg *args, const Reddo2dEdi
 }
 
 // The block of an attachment with vertices, the text of `args`, onto `out` with the vertices of `vertices_out`. A mesh
-// takes the rotation and the scale of `item` too, NULL for no change of its own. 1, or 0 for no room
+// takes the rotation and the scale of `item` too, EMBED_NULL for no change of its own. 1, or 0 for no room
 static int compensate_block(const Reddo2dEditCfg *args, const Reddo2dEditItem *item)
 {
     const unsigned int turns = REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) |
                                REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
-    const int heads =
-        (item != NULL) && ((item->changed & turns) != 0u) && (args->vertices_out->type == REDDO2D_ATTACHMENT_MESH);
+    const int heads = (item != EMBED_NULL) && ((item->changed & turns) != 0u) &&
+                      (args->vertices_out->type == REDDO2D_ATTACHMENT_MESH);
     const embed_word room = (embed_word)args->length + COMPENSATE_ADDS;
-    char *const cell = heads ? g_platform_guard->temporary_buf_alloc(room, args->owner) : NULL;
-    if (heads && (cell == NULL))
+    char *const cell = heads ? g_platform_guard->temporary_buf_alloc(room, args->owner) : EMBED_NULL;
+    if (heads && (cell == EMBED_NULL))
     {
         return 0;
     }
@@ -353,7 +353,7 @@ static int compensate_block(const Reddo2dEditCfg *args, const Reddo2dEditItem *i
                    .length = (headed != 0u) ? (unsigned int)headed : args->length, .line = 1u,
                    .skeleton_read = args->poses[0].skeleton, .vertices_read = args->vertices_out, .out = args->out,
                    .lines_out = &lines);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, args->owner);
     }
@@ -375,8 +375,8 @@ static int compensate_attachment(const Reddo2dEditCfg *args, unsigned int at)
     Reddo2dEditDrag drag;
     if (EMBED_CALL(reddo2d_edit_region_begun, Reddo2dEditCfg, .pose_read = from, .attachment = at, .drag = &drag))
     {
-        const Reddo2dPoseValues own = (item != NULL) ? item->to : drag.local;
-        if ((item != NULL) || (rode != bone))
+        const Reddo2dPoseValues own = (item != EMBED_NULL) ? item->to : drag.local;
+        if ((item != EMBED_NULL) || (rode != bone))
         {
             EMBED_CALL(reddo2d_edit_region_placed, Reddo2dEditCfg, .pose_read = from, .bone = rode, .values_read = &own,
                        .drag = &drag);
@@ -393,7 +393,7 @@ static int compensate_attachment(const Reddo2dEditCfg *args, unsigned int at)
                                          world, &drag.local, COMPENSATE_REGION, &values)
                     : 0u;
         EditWalk walk = {.line = 1u};
-        return edit_walk_statement(args, &walk, &values, carried | ((item != NULL) ? item->changed : 0u));
+        return edit_walk_statement(args, &walk, &values, carried | ((item != EMBED_NULL) ? item->changed : 0u));
     }
     // the vertices of a linked mesh stand in the block of its parent
     if ((from->skeleton->attachments[at].type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
@@ -416,8 +416,8 @@ int reddo2d_edit_compensation_deformed(const Reddo2dEditCfg *args)
         ((args->options & REDDO2D_COMPENSATE_IMAGES) != 0u) && edit_bone_picked(args->vertex_picks, bone) &&
         compensate_whole(&from->bones[compensate_rode(args, attachment->slot)]) && compensate_whole(&to->bones[bone]);
     const unsigned int source = (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? attachment->parent : at;
-    return (from->slots[attachment->slot].attachment == at) && (carries || (compensate_item(args, source) != NULL)) &&
-           compensate_vertices(args, at, carries);
+    return (from->slots[attachment->slot].attachment == at) &&
+           (carries || (compensate_item(args, source) != EMBED_NULL)) && compensate_vertices(args, at, carries);
 }
 
 // The things of the write in the order of the text: the bones and the attachments, each table from its next one on
@@ -437,17 +437,17 @@ static TreeSpan compensate_next(const Reddo2dEditCfg *args, CompensateNext *next
     next->attachment = compensate_attachment_next(args, next->attachment);
     const int bone = next->bone < skeleton->count.bones;
     const Reddo2dAttachment *const attachment =
-        (next->attachment < skeleton->count.attachments) ? &skeleton->attachments[next->attachment] : NULL;
+        (next->attachment < skeleton->count.attachments) ? &skeleton->attachments[next->attachment] : EMBED_NULL;
     *bone_out = REDDO2D_NONE;
     *attachment_out = REDDO2D_NONE;
-    if (bone && ((attachment == NULL) || (skeleton->bones[next->bone].line < attachment->line)))
+    if (bone && ((attachment == EMBED_NULL) || (skeleton->bones[next->bone].line < attachment->line)))
     {
         const unsigned int line = skeleton->bones[next->bone].line;
         *bone_out = next->bone;
         next->bone += 1u;
         return (TreeSpan){.line = line, .last = line};
     }
-    if (attachment == NULL)
+    if (attachment == EMBED_NULL)
     {
         return (TreeSpan){.line = 0u, .last = 0u};
     }
@@ -463,8 +463,9 @@ int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
     const embed_word most = (embed_word)skeleton->count.bones + skeleton->count.attachments;
-    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((most + 1u) * sizeof(TreeSpan), args->owner)};
-    if (spans.span == NULL)
+    TreeSpans spans = {.span =
+                           g_platform_guard->temporary_buf_alloc((most + 1u) * EMBED_SIZEOF(TreeSpan), args->owner)};
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
@@ -501,7 +502,7 @@ int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
         args->places_out[0] = spans.span[0].line;
         args->places_out[1] = spans.span[spans.count - 1u].last + 1u;
     }
-    if (spans.text != NULL)
+    if (spans.text != EMBED_NULL)
     {
         g_platform_guard->buf_release(spans.text, args->owner);
     }

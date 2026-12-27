@@ -68,7 +68,7 @@ extern "C"
  * @warning Never size a buffer from this. A width from digits falls short as soon as a build raises the
  *          floor toward the real capacity.
  * @warning A device allocation with that size then falls short by an amount that no check sees. Size
- *          from ORIOR_EXACT_LIMBS or from sizeof(OriorExactInteger), which always match the array.
+ *          from ORIOR_EXACT_LIMBS or from EMBED_SIZEOF(OriorExactInteger), which always match the array.
  * @note Both arms define the floor, as they define the limb count. A build can then raise the floor, and
  *       the assert below decides whether the width holds it.
  * @note A setting that the build cannot change has a guard that no build tests.

@@ -116,7 +116,7 @@
 // the most bytes of the palette's colors as a plugin reads them, with the end
 #define GUI_WINDOW_COLORS_TEXT (1ULL << 16u)
 
-// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
+// the setting `key` saved as `value` in orior's folder, or taken out where `value` is EMBED_NULL
 void window_setting_save(const GuiWindowCtx *args)
 {
     EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->key, .value = args->value);
@@ -167,7 +167,7 @@ void window_plugin_colors_answered(const GuiWindowCtx *args)
     PlatformText out;
     platform_text_begun(&out, GUI_WINDOW_COLORS_TEXT, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long length = 0ULL;
-    if (out.cell != NULL)
+    if (out.cell != EMBED_NULL)
     {
         mmgr_line_ch(&out.line, '{');
         const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette);
@@ -176,13 +176,13 @@ void window_plugin_colors_answered(const GuiWindowCtx *args)
         {
             char name[LABEL_MAX];
             EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
-                       .size = sizeof(name));
+                       .size = EMBED_SIZEOF(name));
             if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "token.", .cap = LABEL_MAX}))
             {
                 continue;
             }
             char value[16];
-            EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .size = sizeof(value),
+            EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .size = EMBED_SIZEOF(value),
                        .color = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette, .at = at),
                        .text = value, .alpha_always = 0);
             if (written)
@@ -196,14 +196,14 @@ void window_plugin_colors_answered(const GuiWindowCtx *args)
             mmgr_line_ch(&out.line, ':');
             EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out.line,
                        .text_bytes = (const unsigned char *)value,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(value)}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = EMBED_SIZEOF(value)}));
         }
         mmgr_line_ch(&out.line, '}');
         length = mmgr_line_finish(&out.line);
     }
     EMBED_CALL(cli_scripts_window.colors_answered, CliScriptsWindowCfg, .colors = (length != 0ULL) ? out.cell : "null",
                .colors_length = (length != 0ULL) ? length : 4ULL);
-    if (out.cell != NULL)
+    if (out.cell != EMBED_NULL)
     {
         platform_text_ended(&out);
     }

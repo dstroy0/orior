@@ -179,10 +179,10 @@ EMBED_INLINE int cli_branch_join_run(const SymbolsCtx *args)
         return 0;
     }
     const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1ULL;
-    const unsigned long long symbols_size = args->walk_read->read_count * sizeof(CliDeclaration);
+    const unsigned long long symbols_size = args->walk_read->read_count * EMBED_SIZEOF(CliDeclaration);
     const unsigned long long bytes = symbols_size + path_length + args->walk_read->read_used;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_code_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -276,7 +276,7 @@ static int cli_branch_walk(const SymbolsCtx *args)
     }
     // the file read into the walk's one cell, used from file to file, which fits the max a file read holds
     unsigned long long mapped_size = 0ULL;
-    const int mapped = (args->walk->file_bytes != NULL) &&
+    const int mapped = (args->walk->file_bytes != EMBED_NULL) &&
                        EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = full, .from = 0ULL,
                                   .bytes_bytes = args->walk->file_bytes, .count_u64 = size, .got = &mapped_size);
     const unsigned long long read = mapped ? mapped_size : QRY_MEMBER_UNREAD;
@@ -320,7 +320,7 @@ static void cli_mount_branch_walk(const EachPathLengthCfg *args)
     const char *path = args->path;
     CliMountWalk *const mount = (CliMountWalk *)args->context;
     char named[PATH_MAX_LEN];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_ch(&line, '@');
     mmgr_line_put(&line, mount->name);
     mmgr_line_ch(&line, '/');
@@ -501,12 +501,12 @@ static void cli_walk_lane_ran(void *context)
     {
         return;
     }
-    lane->walk = g_platform_guard->temporary_buf_alloc(sizeof(*lane->walk), g_code_owner);
-    if (lane->walk != NULL)
+    lane->walk = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*lane->walk), g_code_owner);
+    if (lane->walk != EMBED_NULL)
     {
         *lane->walk = (CliTreeWalk){0};
         lane->walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + FILE_SLACK, g_code_owner);
-        if ((lane->walk->file_bytes != NULL) && !cli_walk_lane_files(lane, &pass))
+        if ((lane->walk->file_bytes != EMBED_NULL) && !cli_walk_lane_files(lane, &pass))
         {
             return;
         }
@@ -574,7 +574,7 @@ static void cli_tree_walk(void *context)
         if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = walk->mount_path[mounted]))
         {
             char named[PATH_MAX_LEN];
-            VerbaLinea line = {named, sizeof(named), 0ULL};
+            VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
             mmgr_line_ch(&line, '@');
             mmgr_line_put(&line, mount.name);
             mount.stopped =
@@ -739,7 +739,7 @@ static void cli_tree_path_list_run(const EachPathLengthCfg *args)
         if (file == BRANCHES_MAX)
         {
             file = EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = path, .folder = 0);
-            if ((file != BRANCHES_MAX) && (listing->emit != NULL))
+            if ((file != BRANCHES_MAX) && (listing->emit != EMBED_NULL))
             {
                 EMBED_CALL(listing->emit, EachPathTypeCfg, .context = listing->context, .path = path,
                            .type = CHANGE_ADDED);
@@ -803,11 +803,11 @@ void symbols_tree_list(const SymbolsContextCfg *args)
         }
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_wake, .seen = wake_seen);
     }
-    CliTreeListing listing = {generation, NULL, NULL};
+    CliTreeListing listing = {generation, EMBED_NULL, EMBED_NULL};
     int git = 0;
     (void)EMBED_CALL(cli_files_root_each_context.list, FilesRootEachContextCfg, .root = args->root,
                      .each = cli_tree_path_list, .context = &listing, .git_pointer = &git);
-    CliTreeListed listed = {generation, git, 1, NULL, NULL};
+    CliTreeListed listed = {generation, git, 1, EMBED_NULL, EMBED_NULL};
     cli_tree_run(cli_tree_listed_job, &listed);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
@@ -997,16 +997,16 @@ void code_tree_mirror(const SymbolsRootCfg *args)
     {
         return;
     }
-    const char **const joining =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)args->count * sizeof(const char *), g_code_owner);
+    const char **const joining = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)args->count * EMBED_SIZEOF(const char *), g_code_owner);
     unsigned char *const ignored = g_platform_guard->temporary_buf_alloc(args->count, g_code_owner);
-    if ((joining == NULL) || (ignored == NULL))
+    if ((joining == EMBED_NULL) || (ignored == EMBED_NULL))
     {
         g_platform_guard->buf_release((void *)joining, g_code_owner);
         g_platform_guard->buf_release(ignored, g_code_owner);
         return;
     }
-    CliTreeListing listing = {generation, NULL, NULL};
+    CliTreeListing listing = {generation, EMBED_NULL, EMBED_NULL};
     unsigned int joins = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -1079,7 +1079,7 @@ static void cli_tree_relisted_job(void *context)
         {
             continue;
         }
-        if (listed->emit != NULL)
+        if (listed->emit != EMBED_NULL)
         {
             char path[PATH_MAX_LEN];
             EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
@@ -1122,7 +1122,7 @@ void symbols_tree_relist(const SymbolsContextCfg *args)
             EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_wake, .seen = wake_seen);
         }
     }
-    cli_tree_run(cli_tree_unseen_job, NULL);
+    cli_tree_run(cli_tree_unseen_job, EMBED_NULL);
     CliTreeListing listing = {generation, args->emit, args->context};
     int git = 0;
     const int whole = EMBED_CALL(cli_files_root_each_context.list, FilesRootEachContextCfg, .root = args->root,
@@ -1202,7 +1202,7 @@ void symbols_tree_stamp(const SymbolsContextCfg *args)
                            next.generation, 0ULL, 0};
         one.stamp = EMBED_CALL(cli_branch_stamp, SymbolsCtx, .size = size, .written = written);
         cli_tree_run(cli_stamp_one_job, &one);
-        if (one.moved && (args->emit != NULL))
+        if (one.moved && (args->emit != EMBED_NULL))
         {
             EMBED_CALL(args->emit, EachPathTypeCfg, .context = args->context, .path = next.path,
                        .type = CHANGE_MODIFIED);
@@ -1234,10 +1234,10 @@ void tree_on_walk(const SymbolsRootCfg *args)
         wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
     }
     // the walk's own cells live for the one walk on its thread: takes of the temporary tier, given back as it ends
-    CliTreeWalk *const walk = g_platform_guard->temporary_buf_alloc(sizeof(*walk), g_code_owner);
-    if (walk == NULL)
+    CliTreeWalk *const walk = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*walk), g_code_owner);
+    if (walk == EMBED_NULL)
     {
-        cli_tree_run(cli_tree_walk_given_job, NULL);
+        cli_tree_run(cli_tree_walk_given_job, EMBED_NULL);
         EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
         return;
     }
@@ -1245,22 +1245,28 @@ void tree_on_walk(const SymbolsRootCfg *args)
     // the mounts' names and paths in one cell sized to them. The code reads each mount out of the process's cell twice:
     // for its size, then for its text
     Mount mount;
-    unsigned long long mount_bytes = 2ULL * mounts.count * sizeof(*walk->mount_name);
+    unsigned long long mount_bytes = 2ULL * mounts.count * EMBED_SIZEOF(*walk->mount_name);
     for (unsigned int at = 0u; at < mounts.count; at += 1u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(mount)});
         mount_bytes += cellul.len(&(CatenaFinitaCfg){.src = mount.name, .cap = NAME_MAX_LEN}) +
                        cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = PATH_MAX_LEN}) + 2ULL;
     }
-    walk->mount_name = (mounts.count != 0u) ? g_platform_guard->temporary_buf_alloc(mount_bytes, g_code_owner) : NULL;
-    walk->mounts = (walk->mount_name != NULL) ? mounts.count : 0u;
-    walk->mount_path = (walk->mount_name != NULL) ? (walk->mount_name + mounts.count) : NULL;
-    char *mount_text = (walk->mount_name != NULL) ? (char *)(void *)(walk->mount_path + mounts.count) : NULL;
+    walk->mount_name =
+        (mounts.count != 0u) ? g_platform_guard->temporary_buf_alloc(mount_bytes, g_code_owner) : EMBED_NULL;
+    walk->mounts = (walk->mount_name != EMBED_NULL) ? mounts.count : 0u;
+    walk->mount_path = (walk->mount_name != EMBED_NULL) ? (walk->mount_name + mounts.count) : EMBED_NULL;
+    char *mount_text =
+        (walk->mount_name != EMBED_NULL) ? (char *)(void *)(walk->mount_path + mounts.count) : EMBED_NULL;
     for (unsigned int at = 0u; at < walk->mounts; at += 1u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(mount)});
         const unsigned long long name_size =
             cellul.len(&(CatenaFinitaCfg){.src = mount.name, .cap = NAME_MAX_LEN}) + 1ULL;
         memor.cpy(&(MemoriaCfg){.dst = mount_text, .src = mount.name, .bytes = name_size});
@@ -1273,9 +1279,9 @@ void tree_on_walk(const SymbolsRootCfg *args)
         mount_text += path_size;
     }
     EMBED_ATOMIC_STORE(&s_walked_mounts, cli_tree_mounts_word());
-    walk->read_text = NULL;
+    walk->read_text = EMBED_NULL;
     walk->text_capacity = 0u;
-    walk->read_symbols = NULL;
+    walk->read_symbols = EMBED_NULL;
     walk->symbol_capacity = 0u;
     walk->read_count = 0u;
     walk->read_used = 0u;
@@ -1304,8 +1310,9 @@ void code_tree_branches_walk(const SymbolsRootCfg *args)
     cli_tree_run(cli_tree_seen_job, &seen);
     const unsigned long long generation = seen.generation;
     const int walked = seen.rooted && (args->count != 0u);
-    CliTreeWalk *const walk = walked ? g_platform_guard->temporary_buf_alloc(sizeof(*walk), g_code_owner) : NULL;
-    if (walk == NULL)
+    CliTreeWalk *const walk =
+        walked ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*walk), g_code_owner) : EMBED_NULL;
+    if (walk == EMBED_NULL)
     {
         return;
     }
@@ -1372,7 +1379,7 @@ _Static_assert(BRANCHES_MAX < PLATFORM_POOL_MOVABLE, "the movable cells cannot n
 _Static_assert((CLI_BRANCH_CHUNKS * CLI_BRANCH_CHUNK) == BRANCHES_MAX, "the chunks cover every place");
 
 static unsigned int s_cell_max;
-// each chunk's cell, NULL where no place of it is in use. Also its places in use, and a bit for each in use
+// each chunk's cell, EMBED_NULL where no place of it is in use. Also its places in use, and a bit for each in use
 static const CarcerMovableEntry *s_chunk[CLI_BRANCH_CHUNKS];
 static unsigned int s_chunk_used[CLI_BRANCH_CHUNKS];
 static unsigned long long s_chunk_bits[CLI_BRANCH_CHUNKS][CLI_BRANCH_CHUNK_WORDS];
@@ -1380,31 +1387,31 @@ static unsigned long long s_chunk_bits[CLI_BRANCH_CHUNKS][CLI_BRANCH_CHUNK_WORDS
 void cli_branch_read(const CliSymbolsTreeAtCfg *args)
 {
     const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
-    if (chunk == NULL)
+    if (chunk == EMBED_NULL)
     {
         // a place of no chunk is free
-        memor.set(&(MemoriaCfg){.dst = args->branch_out, .val = 0, .bytes = sizeof(*args->branch_out)});
+        memor.set(&(MemoriaCfg){.dst = args->branch_out, .val = 0, .bytes = EMBED_SIZEOF(*args->branch_out)});
         return;
     }
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = chunk,
-        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
+        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * EMBED_SIZEOF(CliTreeBranch),
         .dst = args->branch_out,
-        .bytes = sizeof(CliTreeBranch)});
+        .bytes = EMBED_SIZEOF(CliTreeBranch)});
 }
 
 void cli_branch_write(const CliSymbolsTreeAtCfg *args)
 {
     const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
-    if (chunk == NULL)
+    if (chunk == EMBED_NULL)
     {
         return;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = chunk,
-        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
+        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * EMBED_SIZEOF(CliTreeBranch),
         .src = args->branch,
-        .bytes = sizeof(CliTreeBranch)});
+        .bytes = EMBED_SIZEOF(CliTreeBranch)});
 }
 
 // The order: a record for each merged branch, sorted by the hash, `s_ordered` of them, `s_emptied` of them marked
@@ -1435,7 +1442,7 @@ EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedC
     (void)memor.sort(&(MemoriaCfg){.dst = s_run,
                                    .scratch = cell->run_room,
                                    .count = s_run_count,
-                                   .bytes = sizeof(CliBranchRecord),
+                                   .bytes = EMBED_SIZEOF(CliBranchRecord),
                                    .order = cli_record_order});
     // the records kept from the order, moved down over the empty ones, then the merge from the end of both
     unsigned int retained = 0u;
@@ -1473,13 +1480,13 @@ EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedC
 // the run sorted once and merged into the order from its end, each record marked empty taken out as it goes
 EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
 {
-    CliRunMergedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_code_owner);
-    if (cell == NULL)
+    CliRunMergedCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_code_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_run_merged_with(args, cell);
     g_platform_guard->buf_release(cell, g_code_owner);
 }
@@ -1551,16 +1558,16 @@ EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
     {
         return BRANCHES_MAX;
     }
-    if (s_chunk[chunk] == NULL)
+    if (s_chunk[chunk] == EMBED_NULL)
     {
         s_chunk[chunk] = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch), g_code_owner);
-        if (s_chunk[chunk] == NULL)
+            (unsigned long long)CLI_BRANCH_CHUNK * EMBED_SIZEOF(CliTreeBranch), g_code_owner);
+        if (s_chunk[chunk] == EMBED_NULL)
         {
             return BRANCHES_MAX;
         }
         EMBED_CALL(cli_cell_zeroed, SymbolsTableCtx, .entry = s_chunk[chunk],
-                   .bytes = (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch));
+                   .bytes = (unsigned long long)CLI_BRANCH_CHUNK * EMBED_SIZEOF(CliTreeBranch));
     }
     unsigned int bits_at = 0u;
     while (s_chunk_bits[chunk][bits_at] == ~0ULL)
@@ -1589,7 +1596,7 @@ EMBED_INLINE void cli_place_left(const SymbolsTableCtx *args)
     if (s_chunk_used[chunk] == 0u)
     {
         (void)g_platform_guard->movable_buf_release(s_chunk[chunk], g_code_owner);
-        s_chunk[chunk] = NULL;
+        s_chunk[chunk] = EMBED_NULL;
     }
 }
 
@@ -1624,7 +1631,7 @@ static unsigned int cli_name_hash(const char *path, unsigned long long length)
     const char *const slash =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = length, .byte = '/');
     // the slash is inside the path
-    const unsigned long long from = (slash != NULL) ? ((unsigned long long)(slash - path) + 1ULL) : 0ULL;
+    const unsigned long long from = (slash != EMBED_NULL) ? ((unsigned long long)(slash - path) + 1ULL) : 0ULL;
     char name[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = name, .src = path + from, .bytes = (embed_word)(length - from)});
     name[length - from] = '\0';
@@ -1638,7 +1645,7 @@ EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
 {
     unsigned long long bytes = args->bytes;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_code_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return BRANCHES_MAX;
     }
@@ -1778,10 +1785,10 @@ static void cli_tree_clear(void)
     for (unsigned int chunk = 0u; chunk < CLI_BRANCH_CHUNKS; chunk += 1u)
     {
         (void)g_platform_guard->movable_buf_release(s_chunk[chunk], g_code_owner);
-        s_chunk[chunk] = NULL;
+        s_chunk[chunk] = EMBED_NULL;
     }
-    memor.set(&(MemoriaCfg){.dst = s_chunk_used, .val = 0, .bytes = sizeof(s_chunk_used)});
-    memor.set(&(MemoriaCfg){.dst = s_chunk_bits, .val = 0, .bytes = sizeof(s_chunk_bits)});
+    memor.set(&(MemoriaCfg){.dst = s_chunk_used, .val = 0, .bytes = EMBED_SIZEOF(s_chunk_used)});
+    memor.set(&(MemoriaCfg){.dst = s_chunk_bits, .val = 0, .bytes = EMBED_SIZEOF(s_chunk_bits)});
     s_ordered = 0u;
     s_emptied = 0u;
     s_run_count = 0u;
@@ -1804,8 +1811,8 @@ static int cli_tree_names_each_run(const SymbolsPathEachCfg *args)
     CliTreeBranch branch;
     EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
     // the call copies the branch's cell once into a cell of its own, then reads the declarations and names there
-    char *const scratch = branch.used ? cli_branch_copy_alloc() : NULL;
-    if (scratch == NULL)
+    char *const scratch = branch.used ? cli_branch_copy_alloc() : EMBED_NULL;
+    if (scratch == EMBED_NULL)
     {
         return 0;
     }
@@ -1860,7 +1867,7 @@ static void cli_tree_ranked_job(void *context)
     // Explicit cast reads the context as the ranked search
     CliTreeRanking *const ranking = (CliTreeRanking *)context;
     char *const scratch = cli_branch_copy_alloc();
-    for (unsigned int file = 0u; (scratch != NULL) && (file < s_cli_branch_count); file += 1u)
+    for (unsigned int file = 0u; (scratch != EMBED_NULL) && (file < s_cli_branch_count); file += 1u)
     {
         CliTreeBranch one;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &one);
@@ -1909,8 +1916,8 @@ static void cli_tree_found_job(void *context)
     // Explicit cast reads the context as the found declaration
     CliTreeFound *const found = (CliTreeFound *)context;
     char *const scratch = cli_branch_copy_alloc();
-    found->read = scratch != NULL;
-    if (scratch == NULL)
+    found->read = scratch != EMBED_NULL;
+    if (scratch == EMBED_NULL)
     {
         return;
     }
@@ -1924,14 +1931,14 @@ static void cli_tree_found_job(void *context)
                     .branch = branch, .scratch_read = scratch)[found->entry.symbol];
     const char *const path = EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_path,
                                         CliSymbolsTreeBranchScratchCfg, .branch = branch, .scratch_read = scratch);
-    VerbaLinea named = mmgr_line_over(found->name, sizeof(found->name));
+    VerbaLinea named = mmgr_line_over(found->name, EMBED_SIZEOF(found->name));
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &named,
                .text_bytes = (const unsigned char *)(scratch + symbol->name), .length = symbol->length);
     found->name_length = mmgr_line_finish(&named);
-    VerbaLinea typed = mmgr_line_over(found->type, sizeof(found->type));
+    VerbaLinea typed = mmgr_line_over(found->type, EMBED_SIZEOF(found->type));
     mmgr_line_put(&typed, scratch + symbol->type);
     (void)mmgr_line_finish(&typed);
-    VerbaLinea pathed = mmgr_line_over(found->tree_path, sizeof(found->tree_path));
+    VerbaLinea pathed = mmgr_line_over(found->tree_path, EMBED_SIZEOF(found->tree_path));
     mmgr_line_put(&pathed, path);
     (void)mmgr_line_finish(&pathed);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_cli_tree_root, .relative = path, .joined = found->full);
@@ -1945,8 +1952,8 @@ int code_tree_declarations_each(const SymbolsQueryMaxCfg *args)
     // once, and a list that the calls share mixes their results
     const unsigned int capacity = (args->max < CLI_SYMBOLS_FOUND) ? args->max : CLI_SYMBOLS_FOUND;
     const CarcerMovableEntry *const ranked =
-        g_platform_guard->movable_buf_alloc(((capacity != 0u) ? capacity : 1u) * sizeof(CliScored), g_code_owner);
-    if (ranked == NULL)
+        g_platform_guard->movable_buf_alloc(((capacity != 0u) ? capacity : 1u) * EMBED_SIZEOF(CliScored), g_code_owner);
+    if (ranked == EMBED_NULL)
     {
         return 0;
     }
@@ -1958,15 +1965,17 @@ int code_tree_declarations_each(const SymbolsQueryMaxCfg *args)
     for (unsigned int at = 0u; at < ranking.count; at += 1u)
     {
         CliTreeFound found = {.read = 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = ranked, .offset = at * sizeof(CliScored), .dst = &found.entry, .bytes = sizeof(found.entry)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = ranked,
+                                                                     .offset = at * EMBED_SIZEOF(CliScored),
+                                                                     .dst = &found.entry,
+                                                                     .bytes = EMBED_SIZEOF(found.entry)});
         cli_tree_run(cli_tree_found_job, &found);
         if (!found.read)
         {
             continue;
         }
         char line_text[4ULL * CLI_SYMBOL_LINE_MAX];
-        VerbaLinea lined = mmgr_line_over(line_text, sizeof(line_text));
+        VerbaLinea lined = mmgr_line_over(line_text, EMBED_SIZEOF(line_text));
         EMBED_CALL(symbols_find_line_write, SymbolsFindCtx, .path = found.full, .line = found.line, .out = &lined);
         const unsigned long long text_length = mmgr_line_finish(&lined);
         EMBED_CALL(args->each, EachFoundCfg, .context = args->context, .name = found.name,
@@ -2009,11 +2018,11 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
         platform_text_reset(&args->usages_out->texts);
         platform_text_reset(&args->usages_out->paths);
         args->usages_out->noted = 0u;
-        args->usages_out->read = NULL;
+        args->usages_out->read = EMBED_NULL;
         CliEffect *const effect =
             EMBED_CALL(cli_symbols_path_name_internal.effect_init, CliSymbolsPathNameCtx, .path = path,
                        .name = args->usages_out->name, .slicing = 0, .err_msg = err_msg, .scale = scale);
-        if (effect == NULL)
+        if (effect == EMBED_NULL)
         {
             return 0;
         }
@@ -2041,18 +2050,18 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
 }
 
 // the text of the tree's file at `path`, `open_text`'s, else the disk's mapped, its size into `size`, `*mapped` 1 where
-// it is the disk's: NULL where neither has it
+// it is the disk's: EMBED_NULL where neither has it
 EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
 {
     const char *path = args->path;
     unsigned long long *size = args->size_pointer;
     int *mapped = args->mapped;
     char *const supplied =
-        (args->open_text != NULL)
+        (args->open_text != EMBED_NULL)
             ? EMBED_CALL(args->open_text, OpenTextCfg, .context = args->open_text_context, .path = path, .size = size)
-            : NULL;
-    *mapped = supplied == NULL;
-    if (supplied != NULL)
+            : EMBED_NULL;
+    *mapped = supplied == EMBED_NULL;
+    if (supplied != EMBED_NULL)
     {
         return supplied;
     }
@@ -2151,9 +2160,10 @@ static void usages_search_finds(UsagesSearch *search)
         unsigned long long size = 0ULL;
         unsigned long long found = 0ULL;
         char *const text = usages_search_text(search, search->paths + search->path_at[at], &size);
-        search->has[at] = (text != NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text,
-                                                       .length_value = size, .required = search->args->usages_out->name,
-                                                       .size = search->args->usages_out->length, .at_pointer = &found);
+        search->has[at] =
+            (text != EMBED_NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text, .length_value = size,
+                                               .required = search->args->usages_out->name,
+                                               .size = search->args->usages_out->length, .at_pointer = &found);
         g_platform_guard->buf_release(text, g_code_owner);
     }
 }
@@ -2182,21 +2192,21 @@ static void usages_search_walks(UsagesSearch *search, CliUsages *usages)
     {
         const char *const path = search->paths + search->path_at[search->held[at]];
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         unsigned long long size = 0ULL;
         const int goes = EMBED_ATOMIC_LOAD(&search->failed) == 0u;
-        char *const text = goes ? usages_search_text(search, path, &size) : NULL;
-        int walked = (text != NULL) && EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = usages, .path = path,
-                                                  .text = text, .size = size, .err_msg = &err_msg);
+        char *const text = goes ? usages_search_text(search, path, &size) : EMBED_NULL;
+        int walked = (text != EMBED_NULL) && EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = usages,
+                                                        .path = path, .text = text, .size = size, .err_msg = &err_msg);
         usages_search_turn(search, at);
-        if ((text != NULL) && !walked && (EMBED_ATOMIC_LOAD(&search->failed) == 0u))
+        if ((text != EMBED_NULL) && !walked && (EMBED_ATOMIC_LOAD(&search->failed) == 0u))
         {
             err_msg.at = 0ULL;
             usages->refused = 0;
             walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = usages, .path = path, .text = text,
                                 .size = size, .err_msg = &err_msg);
         }
-        if ((text != NULL) && (EMBED_ATOMIC_LOAD(&search->failed) == 0u))
+        if ((text != EMBED_NULL) && (EMBED_ATOMIC_LOAD(&search->failed) == 0u))
         {
             EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = usages, .path = path, .region = JSON_NONE,
                        .defined = args->defined, .line = args->line, .each = args->each, .context = args->context);
@@ -2236,7 +2246,7 @@ static void usages_search_walks_ran(void *context)
         return;
     }
     CliUsages usages;
-    memor.set(&(MemoriaCfg){.dst = &usages, .val = 0, .bytes = sizeof(usages)});
+    memor.set(&(MemoriaCfg){.dst = &usages, .val = 0, .bytes = EMBED_SIZEOF(usages)});
     usages.name = search->args->usages_out->name;
     usages.length = search->args->usages_out->length;
     usages.scale = search->scale;
@@ -2244,8 +2254,8 @@ static void usages_search_walks_ran(void *context)
     platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
-    if ((usages.notes.cell != NULL) && (usages.texts.cell != NULL) && (usages.paths.cell != NULL) &&
-        (usages.regions.cell != NULL))
+    if ((usages.notes.cell != EMBED_NULL) && (usages.texts.cell != EMBED_NULL) && (usages.paths.cell != EMBED_NULL) &&
+        (usages.regions.cell != EMBED_NULL))
     {
         usages_search_walks(search, &usages);
     }
@@ -2299,7 +2309,7 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
 {
     PlatformText paths;
     platform_text_begun(&paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
-    if (paths.cell != NULL)
+    if (paths.cell != EMBED_NULL)
     {
         EMBED_CALL(usages_tree_paths, SymbolsUsagesCtx, .path = args->path, .paths = &paths);
     }
@@ -2313,10 +2323,10 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
     // the place of each path, the paths with the name, and the byte of each path, in one cell sized to the paths
     const unsigned long long room = (unsigned long long)count + 1ULL;
     unsigned int *const path_at =
-        ((paths.cell != NULL) && mmgr_line_ok(&paths.line))
-            ? g_platform_guard->temporary_buf_alloc(room * ((2ULL * sizeof(unsigned int)) + 1ULL), g_code_owner)
-            : NULL;
-    if (path_at == NULL)
+        ((paths.cell != EMBED_NULL) && mmgr_line_ok(&paths.line))
+            ? g_platform_guard->temporary_buf_alloc(room * ((2ULL * EMBED_SIZEOF(unsigned int)) + 1ULL), g_code_owner)
+            : EMBED_NULL;
+    if (path_at == EMBED_NULL)
     {
         platform_text_ended(&paths);
         mmgr_line_put(args->err_msg, command_line_message("symbols-usages.not-enough-memory-usages"));
@@ -2356,13 +2366,13 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
         char *const text =
             EMBED_CALL(usages_text, SymbolsUsagesCtx, .path = args->defined, .open_text = args->open_text,
                        .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
-        if (text == NULL)
+        if (text == EMBED_NULL)
         {
             return 0;
         }
         const int walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = args->usages_out,
                                       .path = args->defined, .text = text, .size = size, .err_msg = args->err_msg);
-        if (mapped && (text != NULL))
+        if (mapped && (text != EMBED_NULL))
         {
             g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_code_owner);
         }
@@ -2407,13 +2417,14 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
     if (at.local && args->definition)
     {
         return EMBED_CALL(symbols_usages_first_dispatch, SymbolsUsagesCtx, .usages = args->usages_out,
-                          .path = args->path, .region = at.region, .defined = NULL, .line = 0u, .each = args->each,
-                          .context = args->context);
+                          .path = args->path, .region = at.region, .defined = EMBED_NULL, .line = 0u,
+                          .each = args->each, .context = args->context);
     }
     if (at.local)
     {
         EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
-                   .region = at.region, .defined = NULL, .line = 0u, .each = args->each, .context = args->context);
+                   .region = at.region, .defined = EMBED_NULL, .line = 0u, .each = args->each,
+                   .context = args->context);
         return 1;
     }
     if (at.defined == JSON_NONE)
@@ -2422,7 +2433,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
     }
     // the call copies the definition out of the notes, which the walks across the tree write over
     char defined[PATH_MAX_LEN];
-    VerbaLinea defined_line = {defined, sizeof(defined), 0ULL};
+    VerbaLinea defined_line = {defined, EMBED_SIZEOF(defined), 0ULL};
     mmgr_line_put(&defined_line, args->usages_out->paths.cell + at.defined);
     (void)mmgr_line_finish(&defined_line);
     if (args->definition)
@@ -2456,12 +2467,12 @@ static int usages_request(const SymbolsUsagesCtx *args)
                    .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
     char name[NAME_MAX_LEN];
     const unsigned long long length =
-        (text != NULL) ? EMBED_CALL(symbols_usages_name_at, SymbolsUsagesCtx, .path = args->path, .text = text,
-                                    .size = size, .line = args->line, .col = args->col, .name = name)
-                       : 0ULL;
+        (text != EMBED_NULL) ? EMBED_CALL(symbols_usages_name_at, SymbolsUsagesCtx, .path = args->path, .text = text,
+                                          .size = size, .line = args->line, .col = args->col, .name = name)
+                             : 0ULL;
     // the four lines begun where a name is at the place, each grown to what it holds
     CliUsages usages;
-    memor.set(&(MemoriaCfg){.dst = &usages, .val = 0, .bytes = sizeof(usages)});
+    memor.set(&(MemoriaCfg){.dst = &usages, .val = 0, .bytes = EMBED_SIZEOF(usages)});
     usages.name = name;
     usages.length = length;
     if (length != 0ULL)
@@ -2471,8 +2482,8 @@ static int usages_request(const SymbolsUsagesCtx *args)
         platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
         platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     }
-    const int made = (length != 0ULL) && (usages.notes.cell != NULL) && (usages.texts.cell != NULL) &&
-                     (usages.paths.cell != NULL) && (usages.regions.cell != NULL);
+    const int made = (length != 0ULL) && (usages.notes.cell != EMBED_NULL) && (usages.texts.cell != EMBED_NULL) &&
+                     (usages.paths.cell != EMBED_NULL) && (usages.regions.cell != EMBED_NULL);
     int read = 0;
     if (made)
     {
@@ -2491,7 +2502,7 @@ static int usages_request(const SymbolsUsagesCtx *args)
     platform_text_ended(&usages.texts);
     platform_text_ended(&usages.paths);
     platform_text_ended(&usages.regions);
-    if (mapped && (text != NULL))
+    if (mapped && (text != EMBED_NULL))
     {
         g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_code_owner);
     }
@@ -2545,7 +2556,7 @@ EMBED_INLINE int cli_effect_include_run(const SymbolsEffectCtx *args)
     // the branch's folder runs to its last slash, at or past its start
     int found =
         !args->angled && EMBED_CALL(cli_effect_tree_file, SymbolsEffectCtx, .folder = path,
-                                    .folder_length = (slash != NULL) ? (unsigned long long)(slash - path) : 0ULL,
+                                    .folder_length = (slash != EMBED_NULL) ? (unsigned long long)(slash - path) : 0ULL,
                                     .named = args->named, .length = length, .out = args->out);
     found = found || EMBED_CALL(cli_effect_tree_file, SymbolsEffectCtx, .folder = "", .folder_length = 0ULL,
                                 .named = args->named, .length = length, .out = args->out);
@@ -2613,13 +2624,13 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
     const char *path = args->path;
     CliEffectBranch *branch = args->branch;
     branch->needles = 0u;
-    branch->declared =
-        args->effect->slicing
-            ? g_platform_guard->temporary_buf_alloc(CLI_EFFECT_DECLARED_MAX * sizeof(CliEffectDeclared), g_code_owner)
-            : NULL;
+    branch->declared = args->effect->slicing
+                           ? g_platform_guard->temporary_buf_alloc(
+                                 CLI_EFFECT_DECLARED_MAX * EMBED_SIZEOF(CliEffectDeclared), g_code_owner)
+                           : EMBED_NULL;
     branch->declareds = 0u;
-    branch->declared_capacity = (branch->declared != NULL) ? CLI_EFFECT_DECLARED_MAX : 0u;
-    if (args->effect->noted != NULL)
+    branch->declared_capacity = (branch->declared != EMBED_NULL) ? CLI_EFFECT_DECLARED_MAX : 0u;
+    if (args->effect->noted != EMBED_NULL)
     {
         return;
     }
@@ -2629,14 +2640,14 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
     {
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
     }
-    const CliTreeBranch *const stored = (file != BRANCHES_MAX) ? &read : NULL;
-    char *const scratch = (stored != NULL) ? cli_branch_copy_alloc() : NULL;
-    if (scratch != NULL)
+    const CliTreeBranch *const stored = (file != BRANCHES_MAX) ? &read : EMBED_NULL;
+    char *const scratch = (stored != EMBED_NULL) ? cli_branch_copy_alloc() : EMBED_NULL;
+    if (scratch != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = stored->cell, .dst = scratch, .bytes = stored->bytes});
     }
-    const unsigned int count = (scratch != NULL) ? stored->count : 0u;
+    const unsigned int count = (scratch != EMBED_NULL) ? stored->count : 0u;
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         const CliDeclaration *const symbol = &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations,
@@ -2767,7 +2778,7 @@ EMBED_INLINE void cli_effect_leaves_walk(const SymbolsEffectCtx *args)
         const unsigned int line = read->leaf[leaf].line;
         const unsigned int line_first = leaf;
         const int active_here = (branch->open == 0u) || branch->condition[branch->open - 1u].active;
-        if ((args->depth == 0u) && (effect->reached != NULL) &&
+        if ((args->depth == 0u) && (effect->reached != EMBED_NULL) &&
             !EMBED_CALL(effect->reached, CliEffectReachedCfg, .context = effect->reached_context, .read = read,
                         .leaf = leaf, .active = active_here))
         {
@@ -2825,17 +2836,17 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
         return;
     }
     const unsigned int path_at = effect->walked[effect->walks - 1u];
-    CliEffectBranch *const branch = g_platform_guard->temporary_buf_alloc(sizeof(CliEffectBranch), g_code_owner);
+    CliEffectBranch *const branch = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliEffectBranch), g_code_owner);
     char full[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = effect->root, .relative = path, .joined = full);
     // the branch the walk starts from is the editor's text where the caller gives one, else every branch is the disk's
-    const int from_disk = (effect->start_text == NULL) ||
+    const int from_disk = (effect->start_text == EMBED_NULL) ||
                           !cellul.eq(&(CatenaFinitaCfg){.src = path, .other = effect->start, .cap = POOL_BYTES});
     unsigned long long size = from_disk ? 0ULL : effect->start_size;
     const unsigned char *bytes;
-    if (branch == NULL)
+    if (branch == EMBED_NULL)
     {
-        bytes = NULL;
+        bytes = EMBED_NULL;
     }
     else if (from_disk)
     {
@@ -2846,9 +2857,9 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     {
         bytes = (const unsigned char *)effect->start_text;
     }
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
-        effect->refused |= branch == NULL;
+        effect->refused |= branch == EMBED_NULL;
         g_platform_guard->buf_release(branch, g_code_owner);
         return;
     }
@@ -2857,16 +2868,17 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     EMBED_CALL(cli_effect_find, SymbolsEffectCtx, .effect = effect, .path = path, .branch = branch);
     const char *const text = (const char *)bytes;
     CliEffectDeclaring declaring = {effect, branch};
-    const int declares = effect->slicing || (effect->noted != NULL);
+    const int declares = effect->slicing || (effect->noted != EMBED_NULL);
     // a sifted walk lexes only the lines the sift finds; every other walk lexes the branch whole
     const int leaved =
         effect->sifting
             ? EMBED_CALL(symbols_effect_sift_read, EffectSiftCtx, .effect = effect, .path = path, .bytes = text,
-                         .size = size, .read = &branch->read, .each = declares ? cli_effect_declaring : NULL,
-                         .context = declares ? &declaring : NULL, .starting = !from_disk, .upto = args->upto)
+                         .size = size, .read = &branch->read, .each = declares ? cli_effect_declaring : EMBED_NULL,
+                         .context = declares ? &declaring : EMBED_NULL, .starting = !from_disk, .upto = args->upto)
             : EMBED_CALL(cli_symbols_path_internal.leaves_declare, CliSymbolsPathCtx, .path = path, .state = "root",
                          .text = text, .size = size, .read = &branch->read,
-                         .each = declares ? cli_effect_declaring : NULL, .context = declares ? &declaring : NULL);
+                         .each = declares ? cli_effect_declaring : EMBED_NULL,
+                         .context = declares ? &declaring : EMBED_NULL);
     branch->read_at =
         (leaved && effect->slicing)
             ? EMBED_CALL(cli_effect_branch_read_append, SymbolsEffectCtx, .effect = effect, .path_u32 = path_at,
@@ -2881,7 +2893,7 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     if (branch->read_at == JSON_NONE)
     {
         g_platform_guard->buf_release(branch->read.leaf, g_leaves_owner);
-        branch->read.leaf = NULL;
+        branch->read.leaf = EMBED_NULL;
         branch->read.count = 0u;
         branch->read.capacity = 0u;
         if (from_disk)
@@ -2926,27 +2938,27 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     const unsigned int values = CLI_EFFECT_VALUES_MAX >> down;
     const unsigned long long texts = CLI_EFFECT_TEXT_CAPACITY >> down;
     // the effect lives for the one walk that takes it: a cell of the temporary tier
-    CliEffect *const effect = g_platform_guard->temporary_buf_alloc(sizeof(CliEffect), g_code_owner);
+    CliEffect *const effect = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliEffect), g_code_owner);
     // the walk's lists and texts in one cell, each at the scale's size
-    const unsigned long long branch_bytes = list * sizeof(CliEffectBranchRead);
-    const unsigned long long macro_bytes = list * sizeof(CliEffectMacro);
-    const unsigned long long seen_bytes = list * sizeof(CliEffectSeen);
-    const unsigned long long leaf_bytes = values * sizeof(CliEffectValueLeaf);
-    const unsigned long long walked_bytes = list * sizeof(unsigned int);
+    const unsigned long long branch_bytes = list * EMBED_SIZEOF(CliEffectBranchRead);
+    const unsigned long long macro_bytes = list * EMBED_SIZEOF(CliEffectMacro);
+    const unsigned long long seen_bytes = list * EMBED_SIZEOF(CliEffectSeen);
+    const unsigned long long leaf_bytes = values * EMBED_SIZEOF(CliEffectValueLeaf);
+    const unsigned long long walked_bytes = list * EMBED_SIZEOF(unsigned int);
     const unsigned long long list_bytes = branch_bytes + macro_bytes + seen_bytes + leaf_bytes + walked_bytes;
     char *const cell =
-        (effect != NULL) ? g_platform_guard->temporary_buf_alloc(list_bytes + texts, g_code_owner) : NULL;
-    if (cell == NULL)
+        (effect != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(list_bytes + texts, g_code_owner) : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         g_platform_guard->buf_release(effect, g_code_owner);
         mmgr_line_put(args->err_msg, command_line_message("symbols-effect.not-enough-memory-analysis"));
-        return NULL;
+        return EMBED_NULL;
     }
     effect->scale = scale;
     effect->text = (VerbaLinea){cell + list_bytes, texts, 0ULL};
     cli_tree_run(cli_tree_root_job, effect->root);
     effect->start = args->path;
-    effect->start_text = NULL;
+    effect->start_text = EMBED_NULL;
     effect->start_size = 0ULL;
     effect->branch_read = (CliEffectBranchRead *)(void *)cell;
     effect->branches_read = 0u;
@@ -2970,16 +2982,16 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     effect->first_line = 0u;
     effect->first_found = 0;
     effect->slicing = slicing;
-    effect->noted = NULL;
-    effect->noted_context = NULL;
-    effect->reached = NULL;
-    effect->reached_context = NULL;
+    effect->noted = EMBED_NULL;
+    effect->noted_context = EMBED_NULL;
+    effect->reached = EMBED_NULL;
+    effect->reached_context = EMBED_NULL;
     effect->refused = 0;
     effect->sifting = 0;
     effect->view_from = 0u;
     effect->view_to = 0u;
-    effect->sift_name = NULL;
-    effect->sift_length = NULL;
+    effect->sift_name = EMBED_NULL;
+    effect->sift_length = EMBED_NULL;
     effect->sift_names = 0u;
     effect->sift_capacity = 0u;
     return effect;
@@ -3002,7 +3014,7 @@ static void cli_effect_init_job(void *context)
 
 CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args)
 {
-    CliTreeJobEffectInit call = {args, NULL};
+    CliTreeJobEffectInit call = {args, EMBED_NULL};
     cli_tree_run(cli_effect_init_job, &call);
     return call.result;
 }
@@ -3011,7 +3023,7 @@ void cli_effect_alloc(const CliSymbolsPathEffectCtx *args)
 {
     const char *path = args->path;
     // a sifted walk sifts for the names the view's lines hold, and for those the slice asked it to besides
-    if (args->effect->sifting && (args->effect->start_text != NULL))
+    if (args->effect->sifting && (args->effect->start_text != EMBED_NULL))
     {
         EMBED_CALL(symbols_effect_sift_view_names, EffectSiftCtx, .effect = args->effect, .path = path);
     }
@@ -3035,7 +3047,7 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
     int seen = 0;
     char *const scratch = cli_branch_copy_alloc();
     unsigned int file = 0u;
-    while (!seen && (scratch != NULL) && (file < s_cli_branch_count))
+    while (!seen && (scratch != EMBED_NULL) && (file < s_cli_branch_count))
     {
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
@@ -3069,8 +3081,8 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = seen ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                          .size_pointer = &size, .owner = g_code_owner)
-                                            : NULL;
-    if (bytes == NULL)
+                                            : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -3103,7 +3115,7 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
         }
     }
     g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-    read.leaf = NULL;
+    read.leaf = EMBED_NULL;
     read.count = 0u;
     read.capacity = 0u;
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_code_owner);
@@ -3166,7 +3178,7 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
     unsigned long long length = args->length;
     args->signature->heads = 0u;
     char *const scratch = cli_branch_copy_alloc();
-    for (unsigned int file = 0u; (scratch != NULL) && (file < s_cli_branch_count); file += 1u)
+    for (unsigned int file = 0u; (scratch != EMBED_NULL) && (file < s_cli_branch_count); file += 1u)
     {
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
@@ -3244,8 +3256,8 @@ static int cli_symbols_signature_read_run(const SymbolsPathTextSizeOutCfg *args)
 {
     const char *path = args->path;
     CliSymbolSignature *const signature =
-        g_platform_guard->temporary_buf_alloc(sizeof(CliSymbolSignature), g_code_owner);
-    if (signature == NULL)
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliSymbolSignature), g_code_owner);
+    if (signature == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("symbols-signature.not-enough-memory-signature"));
         return 0;
@@ -3281,7 +3293,7 @@ static int cli_symbols_signature_read_run(const SymbolsPathTextSizeOutCfg *args)
     }
     const int refused = read.refused;
     g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-    read.leaf = NULL;
+    read.leaf = EMBED_NULL;
     read.count = 0u;
     read.capacity = 0u;
     g_platform_guard->buf_release(signature, g_code_owner);
@@ -3328,14 +3340,16 @@ static int calls_file_read(const SymbolsCallsCtx *args)
 {
     CliCallsFile *file = args->file_out;
     const char *path = args->path;
-    *file = (CliCallsFile){NULL, 0ULL, 0, {NULL, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL}, 0, {NULL}, 0u};
-    char *const supplied = (args->open_text != NULL)
+    *file = (CliCallsFile){
+        EMBED_NULL, 0ULL,         0, {EMBED_NULL, EMBED_NULL, 0u, 0u, 0u, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL},
+        0,          {EMBED_NULL}, 0u};
+    char *const supplied = (args->open_text != EMBED_NULL)
                                ? EMBED_CALL(args->open_text, OpenTextCfg, .context = args->open_text_context,
                                             .path = path, .size = &file->size)
-                               : NULL;
-    file->mapped = supplied == NULL;
+                               : EMBED_NULL;
+    file->mapped = supplied == EMBED_NULL;
     file->text = supplied;
-    if (supplied == NULL)
+    if (supplied == EMBED_NULL)
     {
         char full[PATH_MAX_LEN];
         cli_tree_full(path, full);
@@ -3343,7 +3357,7 @@ static int calls_file_read(const SymbolsCallsCtx *args)
         file->text = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                         .size_pointer = &file->size, .owner = g_code_owner);
     }
-    if (file->text == NULL)
+    if (file->text == EMBED_NULL)
     {
         return 0;
     }
@@ -3354,7 +3368,7 @@ static int calls_file_read(const SymbolsCallsCtx *args)
         return 0;
     }
     platform_text_begun(&file->functions, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
-    if (file->functions.cell == NULL)
+    if (file->functions.cell == EMBED_NULL)
     {
         return -1;
     }
@@ -3375,7 +3389,7 @@ static int cli_symbols_function_at_run(const SymbolsPathContextLineCfg *args)
     {
         EMBED_CALL(symbols_calls_dispatch, SymbolsCallsCtx, .file = &file, .path = args->path,
                    .one = EMBED_CALL(symbols_calls_function_at, SymbolsCallsCtx, .file = &file, .at = at),
-                   .sites = NULL, .count = 0u, .each = args->each, .context = args->context);
+                   .sites = EMBED_NULL, .count = 0u, .each = args->each, .context = args->context);
     }
     if (found < 0)
     {
@@ -3577,7 +3591,7 @@ int symbols_callees(const SymbolsPathContextLineCfg *args)
 EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
 {
     char *const scratch = cli_branch_copy_alloc();
-    for (unsigned int file = 0u; (scratch != NULL) && (file < s_cli_branch_count); file += 1u)
+    for (unsigned int file = 0u; (scratch != EMBED_NULL) && (file < s_cli_branch_count); file += 1u)
     {
         CliTreeBranch branch;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
@@ -3615,8 +3629,8 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
             const unsigned int at =
                 EMBED_CALL(symbols_hints_name_find, SymbolsHintsCtx, .names = args->names, .count = args->count,
                            .name = scratch + declared[each].name, .length = declared[each].length);
-            HintsName *const named = (at < args->count) ? &args->names[at] : NULL;
-            if ((named != NULL) && (named->declared < CLI_SYMBOLS_HEADS))
+            HintsName *const named = (at < args->count) ? &args->names[at] : EMBED_NULL;
+            if ((named != EMBED_NULL) && (named->declared < CLI_SYMBOLS_HEADS))
             {
                 named->file[named->declared] = file;
                 named->line[named->declared] = declared[each].line;
@@ -3644,10 +3658,11 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
                      ? 1u
                      : 0u;
     }
-    HintsName *const names =
-        (calls != 0u) ? g_platform_guard->temporary_buf_alloc(calls * sizeof(HintsName), g_code_owner) : NULL;
+    HintsName *const names = (calls != 0u)
+                                 ? g_platform_guard->temporary_buf_alloc(calls * EMBED_SIZEOF(HintsName), g_code_owner)
+                                 : EMBED_NULL;
     unsigned int count = 0u;
-    for (unsigned int leaf = 0u; (names != NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
+    for (unsigned int leaf = 0u; (names != EMBED_NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
          leaf += 1u)
     {
         if (EMBED_CALL(symbols_hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf, .from = args->from,
@@ -3660,7 +3675,7 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
         }
     }
     // the names sorted once, and each name kept once
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = names, .count = count, .size = sizeof(HintsName),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = names, .count = count, .size = EMBED_SIZEOF(HintsName),
                .order = symbols_hints_name_order);
     unsigned int distinct = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -3673,21 +3688,22 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
     }
     // the heads, one for each name and one more that the code reads each other declaration into
     CliSymbolHead *const heads =
-        (distinct != 0u) ? g_platform_guard->temporary_buf_alloc((distinct + 1u) * sizeof(CliSymbolHead), g_code_owner)
-                         : NULL;
+        (distinct != 0u)
+            ? g_platform_guard->temporary_buf_alloc((distinct + 1u) * EMBED_SIZEOF(CliSymbolHead), g_code_owner)
+            : EMBED_NULL;
     char root[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = root, .src = s_cli_tree_root, .bytes = sizeof(root)});
+    memor.cpy(&(MemoriaCfg){.dst = root, .src = s_cli_tree_root, .bytes = EMBED_SIZEOF(root)});
     char language[NAME_MAX_LEN];
     language[0] = '\0';
     (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->path,
                      .id_out = language);
-    if (heads != NULL)
+    if (heads != EMBED_NULL)
     {
         EMBED_CALL(hints_declarations, SymbolsHintsCtx, .names = names, .count = distinct, .language = language);
         EMBED_CALL(symbols_hints_heads, SymbolsHintsCtx, .names = names, .count = distinct, .heads = heads,
                    .root = root);
     }
-    for (unsigned int leaf = 0u; (heads != NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
+    for (unsigned int leaf = 0u; (heads != EMBED_NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
          leaf += 1u)
     {
         const unsigned int open = EMBED_CALL(symbols_hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf,
@@ -3696,10 +3712,11 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
         const char *const name = (open < read.count)
                                      ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                                   .read_read = &read, .leaf = leaf, .length_pointer = &length)
-                                     : NULL;
-        const unsigned int at = (name != NULL) ? EMBED_CALL(symbols_hints_name_find, SymbolsHintsCtx, .names = names,
-                                                            .count = distinct, .name = name, .length = length)
-                                               : distinct;
+                                     : EMBED_NULL;
+        const unsigned int at = (name != EMBED_NULL)
+                                    ? EMBED_CALL(symbols_hints_name_find, SymbolsHintsCtx, .names = names,
+                                                 .count = distinct, .name = name, .length = length)
+                                    : distinct;
         if ((at < distinct) && (names[at].head != CLI_HINTS_NO_HEAD))
         {
             EMBED_CALL(symbols_hints_arguments, SymbolsHintsCtx, .read = &read, .open = open,

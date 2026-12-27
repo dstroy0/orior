@@ -21,13 +21,13 @@ int cli_fill_line_at(const CliFillTextSizeCtx *args)
                 ? memor.chr(&(MemoriaCfg){.src = args->text + args->line->start,
                                           .val = '\n',
                                           .bytes = (embed_word)(args->size - args->line->start)})
-                : NULL;
-        args->line->end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
+                : EMBED_NULL;
+        args->line->end = (newline != EMBED_NULL) ? (unsigned long long)(newline - args->text) : args->size;
         if (args->line->index == index)
         {
             return 1;
         }
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             return 0;
         }
@@ -61,8 +61,8 @@ int cli_fill_after(const CliFillTextSizeCtx *args)
                                     ? memor.chr(&(MemoriaCfg){.src = args->text + args->line->start,
                                                               .val = '\n',
                                                               .bytes = (embed_word)(args->size - args->line->start)})
-                                    : NULL;
-    args->line->end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
+                                    : EMBED_NULL;
+    args->line->end = (newline != EMBED_NULL) ? (unsigned long long)(newline - args->text) : args->size;
     args->line->index += 1u;
     return 1;
 }

@@ -28,9 +28,9 @@ int period_reserve(unsigned long long voxels, unsigned long long entries, Engine
     {
         return 0;
     }
-    resident->shuffled =
-        (unsigned short *)platform_cell_taken(voxels * sizeof(unsigned short), PERIOD_PLACE, PLATFORM_TIER_PERSISTENT);
-    const int ok = PERIOD_CHECK(resident->shuffled != NULL, &resident->shuffled, error, ENGINE_ERROR_RESOURCE);
+    resident->shuffled = (unsigned short *)platform_cell_taken(voxels * EMBED_SIZEOF(unsigned short), PERIOD_PLACE,
+                                                               PLATFORM_TIER_PERSISTENT);
+    const int ok = PERIOD_CHECK(resident->shuffled != EMBED_NULL, &resident->shuffled, error, ENGINE_ERROR_RESOURCE);
     resident->voxels = (ok != 0) ? voxels : 0ULL;
     return ok;
 }
@@ -42,7 +42,7 @@ unsigned long long period_reserve_bytes(unsigned long long voxels, unsigned long
     {
         return 0ULL;
     }
-    return platform_cell_bytes(voxels * sizeof(unsigned short));
+    return platform_cell_bytes(voxels * EMBED_SIZEOF(unsigned short));
 }
 
 unsigned int period_columns(const PeriodLattice *lattice, EngineError *error)
@@ -57,9 +57,10 @@ int period_count(const PeriodPass *pass, const PeriodLattice *lattice, unsigned 
 {
     (void)error;
     const unsigned short *const lanes = pass->lanes;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pass->histogram, .bytes = PERIOD_VALUES * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pass->histogram, .bytes = PERIOD_VALUES * EMBED_SIZEOF(unsigned int),
+               .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pass->agreement,
-               .bytes = pass->agreement_entries * sizeof(unsigned long long), .val = 0);
+               .bytes = pass->agreement_entries * EMBED_SIZEOF(unsigned long long), .val = 0);
     for (unsigned long long voxel = 0ULL; voxel < pass->voxels; voxel += 1ULL)
     {
         pass->histogram[lanes[voxel]] += 1u;
@@ -101,7 +102,7 @@ int period_shuffled(const PeriodRequest *request, const PeriodLattice *lattice, 
     (void)error;
     unsigned short *const shuffled = s_period_host_resident.shuffled;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = request->lanes,
-               .bytes = (embed_word)lattice->voxels * sizeof(unsigned short));
+               .bytes = (embed_word)lattice->voxels * EMBED_SIZEOF(unsigned short));
     const unsigned long long stride = lattice->stride[axis];
     const unsigned int extent = lattice->extent[axis];
     const unsigned long long lines = lattice->voxels / extent;
@@ -131,8 +132,8 @@ const unsigned short *period_shuffled_lanes(void)
 int period_lanes_crossed(const unsigned short *host_lanes, unsigned long long voxels, const unsigned short **lanes,
                          EngineError *error)
 {
-    const int ok = PERIOD_CHECK((host_lanes != NULL) && (voxels != 0ULL), lanes, error, ENGINE_ERROR_REQUEST);
-    *lanes = (ok != 0) ? host_lanes : NULL;
+    const int ok = PERIOD_CHECK((host_lanes != EMBED_NULL) && (voxels != 0ULL), lanes, error, ENGINE_ERROR_REQUEST);
+    *lanes = (ok != 0) ? host_lanes : EMBED_NULL;
     return ok;
 }
 

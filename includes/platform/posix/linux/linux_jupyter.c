@@ -13,13 +13,13 @@ unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
     char home[PATH_MAX_LEN];
     char under[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "XDG_DATA_HOME",
-                   .value_out = home, .capacity = sizeof(home)))
+                   .value_out = home, .capacity = EMBED_SIZEOF(home)))
     {
         return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
                           .count = args->count, .folder = home, .name = "jupyter");
     }
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
-                    .capacity = sizeof(home)))
+                    .capacity = EMBED_SIZEOF(home)))
     {
         return args->count;
     }

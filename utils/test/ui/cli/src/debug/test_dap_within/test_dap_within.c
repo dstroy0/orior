@@ -53,12 +53,12 @@ static void dap_readers_start(const DebugDapCtx *args)
 
 // the requests that the adapter served, each after a bar, how many, and whether the serve goes on after each
 static char s_served[512];
-static VerbaLinea s_served_line = {s_served, sizeof(s_served), 0ULL};
+static VerbaLinea s_served_line = {s_served, EMBED_SIZEOF(s_served), 0ULL};
 static unsigned int s_serves;
 static int s_goes_on;
 // what a call says of why it failed
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static int serve_given(const DapServeCfg *args)
 {
@@ -72,8 +72,8 @@ static int serve_given(const DapServeCfg *args)
 static Dap *started(void)
 {
     s_thread_runs = 1;
-    Dap *const dap = EMBED_CALL(dap_within, DapEmitCfg, .emit = NULL, .context = NULL, .err_msg = &s_err,
-                                .serve = serve_given, .serve_context = NULL);
+    Dap *const dap = EMBED_CALL(dap_within, DapEmitCfg, .emit = EMBED_NULL, .context = EMBED_NULL, .err_msg = &s_err,
+                                .serve = serve_given, .serve_context = EMBED_NULL);
     TEST_ASSERT_NOT_NULL(dap);
     return dap;
 }
@@ -81,7 +81,7 @@ static Dap *started(void)
 // `text` written by the client to the adapter: what the frame's call answers
 static int written(const char *text)
 {
-    return within_frame(&(SinkBytesSizeCfg){.sink = NULL, .bytes = text, .size = CLI_UNITY_LENGTH(text)});
+    return within_frame(&(SinkBytesSizeCfg){.sink = EMBED_NULL, .bytes = text, .size = CLI_UNITY_LENGTH(text)});
 }
 
 // every frame that the adapter sent read by the client, `capacity` bytes at a time, into `out`, after no more come
@@ -91,8 +91,8 @@ static void read_all(unsigned long long capacity, char *out, unsigned long long 
     VerbaLinea line = {out, out_size, 0ULL};
     char piece[64];
     unsigned long long count = 0ULL;
-    while ((count = within_unframed(&(SourcePieceCapacityCfg){.source = NULL, .piece = piece, .capacity = capacity})) !=
-           0ULL)
+    while ((count = within_unframed(
+                &(SourcePieceCapacityCfg){.source = EMBED_NULL, .piece = piece, .capacity = capacity})) != 0ULL)
     {
         mmgr_line_put_n(&line, piece, count);
     }
@@ -110,7 +110,7 @@ static void served_through(Dap *dap)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = s_daps, .val = 0, .bytes = sizeof(s_daps)});
+    memor.set(&(MemoriaCfg){.dst = s_daps, .val = 0, .bytes = EMBED_SIZEOF(s_daps)});
     EMBED_ATOMIC_STORE(&s_serving, 0u);
     s_thread_runs = 1;
     s_readers = 0u;
@@ -180,7 +180,7 @@ void test_a_request_written_a_byte_at_a_time_with_other_head_lines_is_served_who
     Dap *const dap = started();
     const char frames[] = "Content-Type: x\r\nContent-Length:\t 9 \r\n\r\n{\"seq\":1}"
                           "Content-Length: 2\r\n\r\n{}";
-    for (unsigned int at = 0u; at < sizeof(frames) - 1u; at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(frames) - 1u; at += 1u)
     {
         TEST_ASSERT_TRUE(within_frame(&(SinkBytesSizeCfg){.bytes = frames + at, .size = 1ULL}));
     }
@@ -268,12 +268,12 @@ void test_each_message_the_adapter_sends_is_read_framed_in_pieces(void)
     TEST_ASSERT_TRUE(EMBED_CALL(dap_send, DapMessageCfg, .dap = dap, .message = "{\"a\":1}", .size = 7ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(dap_send, DapMessageCfg, .dap = dap, .message = "{}", .size = 2ULL));
     char read[256];
-    read_all(5ULL, read, sizeof(read));
+    read_all(5ULL, read, EMBED_SIZEOF(read));
     TEST_ASSERT_EQUAL_STRING("Content-Length: 7\r\n\r\n{\"a\":1}Content-Length: 2\r\n\r\n{}", read);
     // a read after the end reads nothing again
     char piece[8];
-    TEST_ASSERT_EQUAL_UINT64(0ULL,
-                             within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)}));
+    TEST_ASSERT_EQUAL_UINT64(
+        0ULL, within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = EMBED_SIZEOF(piece)}));
 }
 
 void test_the_let_go_of_the_adapter_closes_both_ways(void)
@@ -293,8 +293,8 @@ void test_a_new_adapter_gives_back_what_the_one_before_left(void)
     // a request begun and not whole, and a message the client began to read
     TEST_ASSERT_TRUE(written("Content-Length: 5\r\n\r\n{"));
     char piece[4];
-    TEST_ASSERT_EQUAL_UINT64(4ULL,
-                             within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)}));
+    TEST_ASSERT_EQUAL_UINT64(
+        4ULL, within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = EMBED_SIZEOF(piece)}));
     EMBED_ATOMIC_STORE(&s_serving, 0u);
     first->reserved = 0;
     Dap *const second = started();
@@ -363,8 +363,8 @@ static void helper_reads_one(void *context)
     platform_paused(50ULL);
     char piece[32];
     // the head of one message and its two bytes, which frees its place in the ring
-    (void)within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)});
-    (void)within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)});
+    (void)within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = EMBED_SIZEOF(piece)});
+    (void)within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = EMBED_SIZEOF(piece)});
 }
 
 // the helper `run` started on a thread of its own with `context`, into `thread`
@@ -381,7 +381,7 @@ void test_the_client_waits_on_an_empty_queue_until_the_adapter_sends(void)
     helper_started(&helper, helper_sends, dap);
     char piece[64];
     const unsigned long long count =
-        within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)});
+        within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = EMBED_SIZEOF(piece)});
     thread_job_waited(&(ThreadCtx){.thread = &helper});
     TEST_ASSERT_EQUAL_UINT64(21ULL, count);
     TEST_ASSERT_EQUAL_MEMORY("Content-Length: 2\r\n\r\n", piece, 21u);
@@ -391,7 +391,7 @@ void test_a_new_adapter_waits_while_the_one_before_still_serves(void)
 {
     EMBED_ATOMIC_STORE(&s_serving, 1u);
     Thread helper;
-    helper_started(&helper, helper_ends_the_serve, NULL);
+    helper_started(&helper, helper_ends_the_serve, EMBED_NULL);
     Dap *const dap = started();
     thread_job_waited(&(ThreadCtx){.thread = &helper});
     TEST_ASSERT_EQUAL_UINT(DAP_WITHIN, dap->type);
@@ -405,7 +405,7 @@ void test_a_message_past_every_slot_waits_until_the_client_reads_one(void)
         TEST_ASSERT_TRUE(EMBED_CALL(dap_send, DapMessageCfg, .dap = dap, .message = "{}", .size = 2ULL));
     }
     Thread helper;
-    helper_started(&helper, helper_reads_one, NULL);
+    helper_started(&helper, helper_reads_one, EMBED_NULL);
     TEST_ASSERT_TRUE(EMBED_CALL(dap_send, DapMessageCfg, .dap = dap, .message = "[]", .size = 2ULL));
     thread_job_waited(&(ThreadCtx){.thread = &helper});
     // the rest given back as the next adapter positions the rings

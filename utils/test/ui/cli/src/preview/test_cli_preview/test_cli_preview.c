@@ -63,10 +63,9 @@ static int bound(const char *text)
         s_opened = 1;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewInput sized = {.type = VIEW_SIZE, .rows = 10u, .columns = 80u};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = PREVIEW_KEY, .input = &sized,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = PREVIEW_KEY, .input = &sized, .err_msg = &err_msg);
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
     s_now_ms += CLI_PREVIEW_LOOK_MS;
     return EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = PREVIEW_KEY, .now_ms = s_now_ms,
@@ -77,9 +76,9 @@ static int bound(const char *text)
 static void view_input(const ViewInput *input)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(view_input_table.input, ViewInputCfg, .key = PREVIEW_KEY, .input = input,
-                                        .err_msg = &err_msg));
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(view_input_table.input, ViewInputCfg, .key = PREVIEW_KEY, .input = input, .err_msg = &err_msg));
 }
 
 // a step a look later
@@ -97,7 +96,7 @@ static unsigned int bound_run(const char *text)
     const unsigned int count = EMBED_CALL(cli_preview_item.count, CliPreviewItemCfg, .at = 0u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *read = NULL;
+        const char *read = EMBED_NULL;
         const CliPreviewItem *const item =
             EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = at, .text_out = &read);
         if ((item->type == CLI_PREVIEW_ITEM_TEXT) && (item->length == length) &&
@@ -128,7 +127,7 @@ static unsigned int bound_block(unsigned int line)
 static const char *paragraphs(void)
 {
     static char s_text[2048];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int at = 0u; at < 60u; at += 1u)
     {
         mmgr_line_put(&text, "Line ");
@@ -141,22 +140,22 @@ static const char *paragraphs(void)
 
 void test_type_answers_each_ending_and_none_for_others(void)
 {
-    static const char *const s_paths[] = {"a.md",  "b/c.MARKDOWN", "d.mdown", "e.mkd",  "f.mdx", "g.html",
-                                          "h.htm", "i.xhtml",      "j.css",   "k.svg",  "l.mmd", "m.mermaid",
+    static const char *const s_paths[] = {"a.md",  "b/c.MARKDOWN", "d.mdown", "e.mkd",  "f.mdx",  "g.html",
+                                          "h.htm", "i.xhtml",      "j.css",   "k.svg",  "l.mmd",  "m.mermaid",
                                           "n.tex", "o.latex",      "p.ltx",   "q.http", "r.rest", "s.PDF"};
     static const unsigned int s_types[] = {
         CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN,
         CLI_PREVIEW_HTML,     CLI_PREVIEW_HTML,     CLI_PREVIEW_HTML,     CLI_PREVIEW_CSS,      CLI_PREVIEW_SVG,
         CLI_PREVIEW_MERMAID,  CLI_PREVIEW_MERMAID,  CLI_PREVIEW_LATEX,    CLI_PREVIEW_LATEX,    CLI_PREVIEW_LATEX,
         CLI_PREVIEW_REQUESTS, CLI_PREVIEW_REQUESTS, CLI_PREVIEW_PDF};
-    for (unsigned int at = 0u; at < sizeof(s_paths) / sizeof(s_paths[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_paths) / EMBED_SIZEOF(s_paths[0]); at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(s_types[at], EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = s_paths[at]));
     }
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "main.c"));
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "md"));
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "notes.md/readme"));
-    TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = NULL));
+    TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = EMBED_NULL));
 }
 
 void test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures(void)
@@ -164,8 +163,8 @@ void test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures(void)
     // the suite runs in build/cli_unit, two folders under the tree's top
     static const char s_paper[] = "../../theory/theory/quantum/quantum.pdf";
     CliPreviewItems items = {0};
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_preview_pdf.layout, CliPreviewPdfCfg, .path = "../../README.md",
-                                        .items = &items));
+    TEST_ASSERT_EQUAL_INT(
+        0, EMBED_CALL(cli_preview_pdf.layout, CliPreviewPdfCfg, .path = "../../README.md", .items = &items));
     TEST_ASSERT_NULL(items.cell);
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_pdf.layout, CliPreviewPdfCfg, .path = s_paper, .items = &items));
     TEST_ASSERT_EQUAL_UINT(20u, items.pages);
@@ -177,7 +176,7 @@ void test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures(void)
     TEST_ASSERT_EQUAL_INT(items.page_gap + (20 * (items.page_height + items.page_gap)), items.height);
     CliPreviewItem last = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = items.cell, .offset = CLI_PREVIEW_ITEM_AT(39u), .dst = &last, .bytes = sizeof(last)});
+        .cell = items.cell, .offset = CLI_PREVIEW_ITEM_AT(39u), .dst = &last, .bytes = EMBED_SIZEOF(last)});
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ITEM_PICTURE, last.type);
     TEST_ASSERT_EQUAL_UINT(19u, last.page);
     TEST_ASSERT_EQUAL_INT(items.height - items.page_gap - items.page_height, last.y);
@@ -199,16 +198,15 @@ void test_mode_reads_its_word_turns_off_where_it_is_and_is_saved(void)
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_OFF, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode = CLI_PREVIEW_BESIDE, .mode_word = "alone");
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ALONE, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_preview_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_preview_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     char mode_text[NAME_MAX_LEN];
     CLI_TEST_ASSERT_TEXT(
         "alone",
         state_entry_value(&(StateEntryCfg){
-            .entries = &entries, .key = CLI_PREVIEW_MODE_KEY, .out = mode_text, .capacity = sizeof(mode_text)}),
+            .entries = &entries, .key = CLI_PREVIEW_MODE_KEY, .out = mode_text, .capacity = EMBED_SIZEOF(mode_text)}),
         5ULL);
-    EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = NULL);
+    EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_OFF, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = &entries);
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ALONE, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));

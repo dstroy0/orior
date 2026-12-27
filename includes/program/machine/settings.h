@@ -137,7 +137,7 @@ void settings_reader(const SettingsPathCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
 // nothing before. Their texts go in a cell at their max (settings_layers.c)
 void settings_layers(const SettingsRootCfg *args);
-// the text of `key` that the layers set over the reader's own, or under it, NULL where they set none
+// the text of `key` that the layers set over the reader's own, or under it, EMBED_NULL where they set none
 // (settings_written.c)
 const char *settings_layer(const SettingsKeyCfg *args);
 

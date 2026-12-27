@@ -16,12 +16,12 @@ void reddo2d_dopesheet_edit_begun(const Reddo2dDopesheetEditCfg *args)
 {
     Reddo2dDopesheetEdit *const edit = args->edit;
     const unsigned int place = platform_owner_place(args->owner);
-    platform_array_begun(&edit->runs, sizeof(Reddo2dDopesheetRun), place, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&edit->segments, sizeof(Reddo2dDopesheetSegment), place, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&edit->keys, sizeof(Reddo2dKey), place, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&edit->turns, sizeof(Reddo2dDopesheetTurn), place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&edit->runs, EMBED_SIZEOF(Reddo2dDopesheetRun), place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&edit->segments, EMBED_SIZEOF(Reddo2dDopesheetSegment), place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&edit->keys, EMBED_SIZEOF(Reddo2dKey), place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&edit->turns, EMBED_SIZEOF(Reddo2dDopesheetTurn), place, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&edit->text, REDDO2D_FILE_BYTES, place, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&edit->numbers, sizeof(float), place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&edit->numbers, EMBED_SIZEOF(float), place, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&edit->strings, REDDO2D_FILE_BYTES, place, PLATFORM_TIER_MOVABLE);
     edit->animation = 0u;
     edit->first_key = 0u;
@@ -68,7 +68,7 @@ const Reddo2dDopesheetTurn *dopesheet_turn_found(const Reddo2dDopesheetTurn *tur
         low = below ? (middle + 1u) : low;
         high = below ? high : middle;
     }
-    return ((low < count) && (turns[low].tick == tick)) ? &turns[low] : NULL;
+    return ((low < count) && (turns[low].tick == tick)) ? &turns[low] : EMBED_NULL;
 }
 
 void *dopesheet_array_copied(const PlatformArray *array, const CellOwner *owner)
@@ -76,16 +76,16 @@ void *dopesheet_array_copied(const PlatformArray *array, const CellOwner *owner)
     // one element more, so that an empty array has a cell too
     unsigned char *const copy =
         g_platform_guard->temporary_buf_alloc((embed_word)((array->count + 1ULL) * array->element), owner);
-    int whole = copy != NULL;
+    int whole = copy != EMBED_NULL;
     for (unsigned long long at = 0ULL; whole && (at < array->count); at += 1ULL)
     {
         whole = platform_array_read(array, at, copy + (at * array->element));
     }
-    if ((copy != NULL) && !whole)
+    if ((copy != EMBED_NULL) && !whole)
     {
         g_platform_guard->buf_release(copy, owner);
     }
-    return whole ? copy : NULL;
+    return whole ? copy : EMBED_NULL;
 }
 
 // The state of one put: its skeleton, the runs with their shifts, the segments and the turns, each with its count.
@@ -193,11 +193,11 @@ static void put_keys(const EditPut *put)
         Reddo2dKey *const key = &skeleton->keys[animation->first_key + at];
         const Reddo2dDopesheetTurn *const turn =
             dopesheet_turn_found(put->turns, put->turns_count, dopesheet_tick(key->time));
-        if (turn != NULL)
+        if (turn != EMBED_NULL)
         {
             key->curve = turn->curve[put->way ^ 1u];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->bezier, .src = turn->bezier[put->way ^ 1u],
-                       .bytes = sizeof(key->bezier));
+                       .bytes = EMBED_SIZEOF(key->bezier));
         }
     }
 }
@@ -215,7 +215,7 @@ static void put_run_moved(const EditPut *put, unsigned int at, unsigned int adde
     Reddo2dKey *const after = &put->skeleton->keys[first + added];
     const MemoriaCfg run = {.dst = (put->way != 0u) ? before : after,
                             .src = (put->way != 0u) ? after : before,
-                            .bytes = (embed_word)(end - first) * sizeof(Reddo2dKey)};
+                            .bytes = (embed_word)(end - first) * EMBED_SIZEOF(Reddo2dKey)};
     if (up)
     {
         memor.move_up(&run);
@@ -345,7 +345,7 @@ int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args)
     // the tables of an edit have at most a line of the text for each element, which an unsigned int counts
     const unsigned int count = (unsigned int)edit->runs.count;
     DopesheetShift *const shifts =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(DopesheetShift), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * EMBED_SIZEOF(DopesheetShift), args->owner);
     const EditPut put = {.skeleton = args->skeleton,
                          .edit = edit,
                          .shifts = shifts,
@@ -355,7 +355,7 @@ int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args)
                          .turns = turns,
                          .turns_count = (unsigned int)edit->turns.count,
                          .way = (args->back != 0) ? 1u : 0u};
-    int whole = (runs != NULL) && (segments != NULL) && (turns != NULL) && (shifts != NULL) &&
+    int whole = (runs != EMBED_NULL) && (segments != EMBED_NULL) && (turns != EMBED_NULL) && (shifts != EMBED_NULL) &&
                 ((args->back != 0) || put_fits(args->skeleton, edit, &put));
     if (whole)
     {
@@ -376,7 +376,7 @@ int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args)
     void *const cells[4] = {shifts, turns, segments, runs};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if (cells[at] != NULL)
+        if (cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(cells[at], args->owner);
         }
@@ -489,7 +489,7 @@ int reddo2d_dopesheet_edit_netted(const Reddo2dDopesheetEditCfg *args)
         sides[side].count = edits[side]->made ? (unsigned int)edits[side]->runs.count : 0u;
         texts[side] = g_platform_guard->temporary_buf_alloc((embed_word)bytes + 1u, args->owner);
         sides[side].text = texts[side];
-        whole = whole && (sides[side].runs != NULL) && (texts[side] != NULL) &&
+        whole = whole && (sides[side].runs != EMBED_NULL) && (texts[side] != EMBED_NULL) &&
                 ((bytes == 0ULL) || platform_text_read(&edits[side]->text, 0ULL, texts[side], bytes));
     }
     PlatformText was;
@@ -528,7 +528,7 @@ int reddo2d_dopesheet_edit_netted(const Reddo2dDopesheetEditCfg *args)
     void *const cells[4] = {texts[1], sides[1].runs, texts[0], sides[0].runs};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if (cells[at] != NULL)
+        if (cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(cells[at], args->owner);
         }
@@ -553,7 +553,7 @@ unsigned int reddo2d_dopesheet_edit_before(const Reddo2dDopesheetEditCfg *args)
         if (args->line < (run.line + run.out))
         {
             char *const lines = g_platform_guard->temporary_buf_alloc((embed_word)run.bytes + 1u, args->owner);
-            if ((lines != NULL) && platform_text_read(&edit->text, run.from, lines, run.bytes))
+            if ((lines != EMBED_NULL) && platform_text_read(&edit->text, run.from, lines, run.bytes))
             {
                 const char *const end = lines + run.bytes;
                 const char *const first = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg,
@@ -562,7 +562,7 @@ unsigned int reddo2d_dopesheet_edit_before(const Reddo2dDopesheetEditCfg *args)
                     EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = first, .end = end);
                 (void)mmgr_line_put_n(args->out, first, (embed_word)(stop - first));
             }
-            if (lines != NULL)
+            if (lines != EMBED_NULL)
             {
                 g_platform_guard->buf_release(lines, args->owner);
             }

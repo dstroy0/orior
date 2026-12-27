@@ -5,6 +5,8 @@
 #ifndef IDENTITY_SETTINGS_H
 #define IDENTITY_SETTINGS_H
 
+#include "embed_types.h"
+
 // the seed the order of a magnitude's links draws from, one word
 #define IDENTITY_SEED "identity.seed"
 
@@ -29,9 +31,9 @@ typedef struct
 } IdentityWriter;
 
 #ifdef __cplusplus
-static_assert(sizeof(IdentityWriter) == 3136u, "IdentityWriter must be the 3136 bytes of its record");
+static_assert(EMBED_SIZEOF(IdentityWriter) == 3136u, "IdentityWriter must be the 3136 bytes of its record");
 #else
-_Static_assert(sizeof(IdentityWriter) == 3136u, "IdentityWriter must be the 3136 bytes of its record");
+_Static_assert(EMBED_SIZEOF(IdentityWriter) == 3136u, "IdentityWriter must be the 3136 bytes of its record");
 #endif
 
 #endif

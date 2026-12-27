@@ -70,7 +70,7 @@ const char *executables_first(const ExecutablesKeyCtx *args)
 {
     const char *const first =
         EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = args->values, .key = args->key);
-    return ((first != NULL) && (first[0] != '\0')) ? first : args->fallback;
+    return ((first != EMBED_NULL) && (first[0] != '\0')) ? first : args->fallback;
 }
 
 typedef struct
@@ -105,7 +105,7 @@ EMBED_INLINE int zig_target(const ExecutablesJobsCtx *args)
     }
     else
     {
-        zig_processor = NULL;
+        zig_processor = EMBED_NULL;
     }
     const char *zig_system;
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->system, .other = "linux", .cap = POOL_BYTES}))
@@ -123,9 +123,9 @@ EMBED_INLINE int zig_target(const ExecutablesJobsCtx *args)
     }
     else
     {
-        zig_system = NULL;
+        zig_system = EMBED_NULL;
     }
-    if ((zig_processor == NULL) || (zig_system == NULL))
+    if ((zig_processor == EMBED_NULL) || (zig_system == EMBED_NULL))
     {
         return 0;
     }
@@ -154,11 +154,11 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
     char zig[PATH_MAX_LEN + 2u];
     char found[PATH_MAX_LEN];
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int has_zig = EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "zig", .name = "zig",
                                    .path = found, .err_msg = &err_msg);
-    VerbaLinea quoted = {zig, sizeof(zig), 0ULL};
-    const int spaced = cellul.chr(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES, .byte = ' '}) != NULL;
+    VerbaLinea quoted = {zig, EMBED_SIZEOF(zig), 0ULL};
+    const int spaced = cellul.chr(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES, .byte = ' '}) != EMBED_NULL;
     mmgr_line_put(&quoted, (has_zig && spaced) ? "\"" : "");
     mmgr_line_put(&quoted, has_zig ? found : "");
     mmgr_line_put(&quoted, (has_zig && spaced) ? "\"" : "");
@@ -167,8 +167,8 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
     char command[PATH_MAX_LEN + NAME_MAX_LEN];
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "go", .cap = POOL_BYTES}))
     {
-        const char *host_system = NULL;
-        const char *host_processor = NULL;
+        const char *host_system = EMBED_NULL;
+        const char *host_processor = EMBED_NULL;
         EMBED_CALL(executables_system_internal.go_host, ExecutablesSystemCtx, .system = &host_system,
                    .processor = &host_processor);
         const char *const system = EMBED_CALL(executables_key_internal.first, ExecutablesKeyCtx, .values = values,
@@ -187,10 +187,10 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
             EMBED_CALL(zig_target, ExecutablesJobsCtx, .system = system, .processor = processor, .out = target))
         {
             EMBED_CALL(zig_command, ExecutablesJobsCtx, .zig = zig, .language = "cc", .target = target, .out = command,
-                       .capacity = sizeof(command));
+                       .capacity = EMBED_SIZEOF(command));
             EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = "CC", .value = command);
             EMBED_CALL(zig_command, ExecutablesJobsCtx, .zig = zig, .language = "c++", .target = target, .out = command,
-                       .capacity = sizeof(command));
+                       .capacity = EMBED_SIZEOF(command));
             EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = "CXX", .value = command);
         }
         return;
@@ -218,7 +218,7 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
     EMBED_CALL(text_size_from.raise, TextSizeFromCfg, .text_out = upper, .size = upper_size);
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = lower, .size = upper_size, .from = '-', .to = '_');
     char linker[NAME_MAX_LEN * 2u];
-    VerbaLinea named = {linker, sizeof(linker), 0ULL};
+    VerbaLinea named = {linker, EMBED_SIZEOF(linker), 0ULL};
     mmgr_line_put(&named, "CARGO_TARGET_");
     mmgr_line_put(&named, upper);
     mmgr_line_put(&named, "_LINKER");
@@ -230,28 +230,28 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
         (cellul.eq(&(CatenaFinitaCfg){.src = rust + length - 11ULL, .other = "-linux-musl", .cap = POOL_BYTES})) &&
         !on_linux &&
         !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = linker, .value_out = set,
-                    .capacity = sizeof(set)))
+                    .capacity = EMBED_SIZEOF(set)))
     {
         EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = linker, .value = "rust-lld");
     }
     char processor[NAME_MAX_LEN];
     const char *const dash = cellul.chr(&(CatenaFinitaCfg){.src = rust, .cap = POOL_BYTES, .byte = '-'});
-    VerbaLinea part = {processor, sizeof(processor), 0ULL};
-    mmgr_line_put_n(&part, rust, (dash != NULL) ? (unsigned long long)(dash - rust) : length);
+    VerbaLinea part = {processor, EMBED_SIZEOF(processor), 0ULL};
+    mmgr_line_put_n(&part, rust, (dash != EMBED_NULL) ? (unsigned long long)(dash - rust) : length);
     mmgr_line_finish(&part);
     const char *system;
     if (cellul.find(&(CatenaFinitaCfg){.src = rust, .cap = POOL_BYTES, .other = "linux", .other_cap = POOL_BYTES}) !=
-        NULL)
+        EMBED_NULL)
     {
         system = "linux";
     }
     else if (cellul.find(&(CatenaFinitaCfg){
-                 .src = rust, .cap = POOL_BYTES, .other = "windows-gnu", .other_cap = POOL_BYTES}) != NULL)
+                 .src = rust, .cap = POOL_BYTES, .other = "windows-gnu", .other_cap = POOL_BYTES}) != EMBED_NULL)
     {
         system = "windows";
     }
-    else if (cellul.find(
-                 &(CatenaFinitaCfg){.src = rust, .cap = POOL_BYTES, .other = "apple", .other_cap = POOL_BYTES}) != NULL)
+    else if (cellul.find(&(CatenaFinitaCfg){
+                 .src = rust, .cap = POOL_BYTES, .other = "apple", .other_cap = POOL_BYTES}) != EMBED_NULL)
     {
         system = "darwin";
     }
@@ -262,12 +262,12 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
     if (has_zig && EMBED_CALL(zig_target, ExecutablesJobsCtx, .system = system, .processor = processor, .out = target))
     {
         char compiler[NAME_MAX_LEN * 2u];
-        VerbaLinea name = {compiler, sizeof(compiler), 0ULL};
+        VerbaLinea name = {compiler, EMBED_SIZEOF(compiler), 0ULL};
         mmgr_line_put(&name, "CC_");
         mmgr_line_put(&name, lower);
         mmgr_line_finish(&name);
         EMBED_CALL(zig_command, ExecutablesJobsCtx, .zig = zig, .language = "cc", .target = target, .out = command,
-                   .capacity = sizeof(command));
+                   .capacity = EMBED_SIZEOF(command));
         EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = compiler, .value = command);
     }
 }
@@ -314,15 +314,15 @@ EMBED_INLINE void type_params(const ExecutablesJobsCtx *args)
     }
     else if (args->exe->type == TYPE_GO)
     {
-        const char *system = NULL;
-        const char *processor = NULL;
+        const char *system = EMBED_NULL;
+        const char *processor = EMBED_NULL;
         EMBED_CALL(executables_system_internal.go_host, ExecutablesSystemCtx, .system = &system,
                    .processor = &processor);
         // each choice with this machine's first
         const char *const systems_all[3] = {"windows", "linux", "darwin"};
         const char *const processors_all[2] = {"amd64", "arm64"};
-        const char *systems[4] = {system, NULL, NULL, NULL};
-        const char *processors[3] = {processor, NULL, NULL};
+        const char *systems[4] = {system, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+        const char *processors[3] = {processor, EMBED_NULL, EMBED_NULL};
         unsigned int system_count = 1u;
         unsigned int processor_count = 1u;
         for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -371,7 +371,7 @@ void command_line_executables_jobs(const CatalogRootCfg *args)
 {
     const char *root = args->root;
     Catalog *catalog = args->catalog;
-    Executables found = {NULL, 0u, 0u, NULL};
+    Executables found = {EMBED_NULL, 0u, 0u, EMBED_NULL};
     EMBED_CALL(executables_found_internal.read, ExecutablesFoundCtx, .root = root, .found = &found);
     for (unsigned int index = 0u; index < found.count; index += 1u)
     {
@@ -385,7 +385,7 @@ void command_line_executables_jobs(const CatalogRootCfg *args)
                     : 0u;
         }
         char title[PATH_MAX_LEN];
-        VerbaLinea line = {title, sizeof(title), 0ULL};
+        VerbaLinea line = {title, EMBED_SIZEOF(title), 0ULL};
         if (named > 1u)
         {
             char folder[PATH_MAX_LEN];
@@ -419,5 +419,5 @@ void command_line_executables_jobs(const CatalogRootCfg *args)
     }
     g_platform_guard->buf_release(found.item, g_executables_owner);
     g_platform_guard->buf_release(found.order, g_executables_owner);
-    found = (Executables){NULL, 0u, 0u, NULL};
+    found = (Executables){EMBED_NULL, 0u, 0u, EMBED_NULL};
 }

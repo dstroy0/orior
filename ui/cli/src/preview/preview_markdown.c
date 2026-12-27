@@ -120,7 +120,7 @@ typedef struct
 
 // The items as a pass sets them out, in this call's cells: the items and how many, and the blocks and how many. Also
 // the text and its bytes, and the height that every item fills. The count pass carries the counts alone, with its
-// pointers NULL
+// pointers EMBED_NULL
 typedef struct
 {
     CliPreviewItem *item;
@@ -170,10 +170,10 @@ typedef struct
     int quoted;
 } MarkdownCtx;
 
-// the movable cell `cell` released, none where it is NULL
+// the movable cell `cell` released, none where it is EMBED_NULL
 EMBED_INLINE void cell_released(const MarkdownCtx *args)
 {
-    if (args->cell != NULL)
+    if (args->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->cell, g_preview_owner);
     }
@@ -541,7 +541,7 @@ EMBED_INLINE int address_safe(const MarkdownCtx *args)
 {
     char bare[16];
     unsigned int bare_length = 0u;
-    for (unsigned int at = args->from; (at < args->to) && (bare_length < sizeof(bare)); at += 1u)
+    for (unsigned int at = args->from; (at < args->to) && (bare_length < EMBED_SIZEOF(bare)); at += 1u)
     {
         const unsigned char one = (unsigned char)args->text[at];
         if (one <= ' ')
@@ -862,7 +862,7 @@ EMBED_INLINE unsigned int slice_indent(const MarkdownCtx *args)
         columns = (args->text[at] == '\t') ? ((columns / MARKDOWN_TAB) + 1u) * MARKDOWN_TAB : columns + 1u;
         at += 1u;
     }
-    if (args->range_out != NULL)
+    if (args->range_out != EMBED_NULL)
     {
         args->range_out[0][0] = at;
     }
@@ -899,7 +899,7 @@ EMBED_INLINE unsigned int slice_run(const MarkdownCtx *args)
         from + (unsigned int)memor.run(&(MemoriaCfg){.src = args->text + from,
                                                      .bytes = (args->slice->to > from) ? (args->slice->to - from) : 0u,
                                                      .val = (embed_u8)args->character});
-    if (args->range_out != NULL)
+    if (args->range_out != EMBED_NULL)
     {
         args->range_out[0][0] = at;
     }
@@ -1417,8 +1417,8 @@ static void container_positioned(const MarkdownCtx *args)
         return;
     }
     MarkdownLine *const inner =
-        g_platform_guard->temporary_buf_alloc(args->count * sizeof(MarkdownLine), g_preview_owner);
-    if (inner == NULL)
+        g_platform_guard->temporary_buf_alloc(args->count * EMBED_SIZEOF(MarkdownLine), g_preview_owner);
+    if (inner == EMBED_NULL)
     {
         return;
     }
@@ -1461,7 +1461,7 @@ static unsigned int list_positioned(const MarkdownCtx *args)
     const char *const text = args->text;
     int *const y = args->y;
     MarkdownItem first;
-    memor.set(&(MemoriaCfg){.dst = &first, .val = 0, .bytes = sizeof(first)});
+    memor.set(&(MemoriaCfg){.dst = &first, .val = 0, .bytes = EMBED_SIZEOF(first)});
     (void)EMBED_CALL(slice_item, MarkdownCtx, .text = text, .slice = &args->lines[args->at], .item_out = &first);
     unsigned long long number = first.number;
     unsigned int at = args->at;
@@ -1564,7 +1564,7 @@ static unsigned int list_positioned(const MarkdownCtx *args)
         else if (first.ordered)
         {
             char digits[24];
-            VerbaLinea written = {digits, sizeof(digits), 0ULL};
+            VerbaLinea written = {digits, EMBED_SIZEOF(digits), 0ULL};
             mmgr_line_decimal(&written, number, 1u);
             mmgr_line_ch(&written, '.');
             // a number's digits are a few bytes
@@ -1832,8 +1832,9 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     // the lines are the newlines and one: the count is far inside what a word holds
     const unsigned int count = 1u + (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text,
                                                              .size = length, .byte = '\n');
-    MarkdownLine *const lines = g_platform_guard->temporary_buf_alloc(count * sizeof(MarkdownLine), g_preview_owner);
-    if (lines == NULL)
+    MarkdownLine *const lines =
+        g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(MarkdownLine), g_preview_owner);
+    if (lines == EMBED_NULL)
     {
         return 0;
     }
@@ -1854,7 +1855,8 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     const int width = args->width_px - (2 * CLI_PREVIEW_PAD);
     const int first_top = (items->height > 0) ? items->height : CLI_PREVIEW_PAD_TOP;
     // the count pass over the counts the items have, writing nothing
-    MarkdownLaid counted = {NULL, items->items, NULL, items->blocks, NULL, items->text_bytes, items->height};
+    MarkdownLaid counted = {EMBED_NULL, items->items,      EMBED_NULL,   items->blocks,
+                            EMBED_NULL, items->text_bytes, items->height};
     int y = first_top;
     EMBED_CALL(blocks_positioned, MarkdownCtx, .text = text, .items = &counted, .writing = 0, .flow = &flow,
                .lines = lines, .count = count, .x = CLI_PREVIEW_PAD, .y = &y, .width = width, .depth = 0u,
@@ -1862,13 +1864,16 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     // the write pass positions into this call's cells, the items carried before copied out of their cells first
     const unsigned long long item_bytes = CLI_PREVIEW_ITEM_AT(counted.items);
     // after the blocks, their numbers in the order of their lines, which is their own order in Markdown
-    const unsigned long long order_at = item_bytes + ((unsigned long long)counted.blocks * sizeof(CliPreviewBlock));
-    const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * sizeof(unsigned int));
+    const unsigned long long order_at =
+        item_bytes + ((unsigned long long)counted.blocks * EMBED_SIZEOF(CliPreviewBlock));
+    const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * EMBED_SIZEOF(unsigned int));
     unsigned char *const positioning =
-        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : NULL;
-    char *const positioning_text =
-        (counted.text_bytes != 0u) ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner) : NULL;
-    if (((cell_bytes != 0ULL) && (positioning == NULL)) || ((counted.text_bytes != 0u) && (positioning_text == NULL)))
+        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : EMBED_NULL;
+    char *const positioning_text = (counted.text_bytes != 0u)
+                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner)
+                                       : EMBED_NULL;
+    if (((cell_bytes != 0ULL) && (positioning == EMBED_NULL)) ||
+        ((counted.text_bytes != 0u) && (positioning_text == EMBED_NULL)))
     {
         g_platform_guard->buf_release(positioning, g_preview_owner);
         g_platform_guard->buf_release(positioning_text, g_preview_owner);
@@ -1877,7 +1882,8 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     }
     MarkdownLaid positioned = {(CliPreviewItem *)(void *)positioning,
                                items->items,
-                               (positioning != NULL) ? (CliPreviewBlock *)(void *)(positioning + item_bytes) : NULL,
+                               (positioning != EMBED_NULL) ? (CliPreviewBlock *)(void *)(positioning + item_bytes)
+                                                           : EMBED_NULL,
                                items->blocks,
                                positioning_text,
                                items->text_bytes,
@@ -1889,10 +1895,11 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     }
     if (items->blocks != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = items->cell,
-                                                                     .offset = items->block_at,
-                                                                     .dst = positioned.block,
-                                                                     .bytes = items->blocks * sizeof(CliPreviewBlock)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = items->cell,
+                                .offset = items->block_at,
+                                .dst = positioned.block,
+                                .bytes = items->blocks * EMBED_SIZEOF(CliPreviewBlock)});
     }
     if (items->text_bytes != 0u)
     {
@@ -1904,25 +1911,28 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
                .lines = lines, .count = count, .x = CLI_PREVIEW_PAD, .y = &y, .width = width, .depth = 0u,
                .role = CLI_PREVIEW_ROLE_TEXT);
     positioned.height = ((y + CLI_PREVIEW_PAD_FOOT) > positioned.height) ? y + CLI_PREVIEW_PAD_FOOT : positioned.height;
-    unsigned int *const order = (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL;
-    for (unsigned int block = 0u; (order != NULL) && (block < positioned.blocks); block += 1u)
+    unsigned int *const order =
+        (positioning != EMBED_NULL) ? (unsigned int *)(void *)(positioning + order_at) : EMBED_NULL;
+    for (unsigned int block = 0u; (order != EMBED_NULL) && (block < positioned.blocks); block += 1u)
     {
         order[block] = block;
     }
     // the cells the items are in, written once, the cells they was in before released
     const CarcerMovableEntry *const cell =
-        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : EMBED_NULL;
     const CarcerMovableEntry *const text_cell =
-        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner) : NULL;
-    const int stored = ((cell_bytes == 0ULL) || (cell != NULL)) && ((counted.text_bytes == 0u) || (text_cell != NULL));
+        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner)
+                                   : EMBED_NULL;
+    const int stored =
+        ((cell_bytes == 0ULL) || (cell != EMBED_NULL)) && ((counted.text_bytes == 0u) || (text_cell != EMBED_NULL));
     if (stored)
     {
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = positioning, .bytes = cell_bytes});
         }
-        if (text_cell != NULL)
+        if (text_cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = text_cell, .offset = 0u, .src = positioning_text, .bytes = counted.text_bytes});

@@ -20,14 +20,15 @@ typedef struct
 // the note begun, empty, over its own bytes
 static inline void engine_note_begun(EngineNote *note)
 {
-    note->line = mmgr_line_over(note->text, sizeof(note->text));
+    note->line = mmgr_line_over(note->text, EMBED_SIZEOF(note->text));
 }
 
 // the note written whole to the error stream
 static inline void engine_note_written(EngineNote *note)
 {
     const embed_word length = mmgr_line_finish(&note->line);
-    platform_terminal_write(1, note->text, (unsigned long long)((length != 0u) ? length : (sizeof(note->text) - 1u)));
+    platform_terminal_write(1, note->text,
+                            (unsigned long long)((length != 0u) ? length : (EMBED_SIZEOF(note->text) - 1u)));
 }
 
 #endif

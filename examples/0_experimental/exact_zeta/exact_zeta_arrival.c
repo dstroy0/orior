@@ -84,7 +84,7 @@ static const char *truth(int value)
  */
 static void *arrival_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -112,7 +112,7 @@ static embed_i32 digits_for(embed_i64 n0)
 {
     char text[32];
     {
-        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_decimal_signed(&buffer_line, (long long)((n0 > 1) ? n0 : 1));
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -233,7 +233,7 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     const embed_i32 digits = digits_for(n0);
     // The sieve of least prime factors.
     embed_i64 *const least = (embed_i64 *)arrival_memory(platform_cell_taken(
-        ((embed_word)top + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)top + 1u) * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 m = 0; m <= top; m += 1)
     {
         least[m] = m;
@@ -253,7 +253,7 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     }
     // Each wave keeps u, r, q (two parts each) and m^(-1/2) at the work scale.
     OriorExactInteger(*const retained)[7] = (OriorExactInteger(*)[7])arrival_memory(
-        platform_cell_taken(((embed_word)top + 1u) * sizeof(OriorExactInteger[7]), platform_place_g_program_owner,
+        platform_cell_taken(((embed_word)top + 1u) * EMBED_SIZEOF(OriorExactInteger[7]), platform_place_g_program_owner,
                             PLATFORM_TIER_TEMPORARY));
     OriorExactInteger one;
     z_two_to(WORK_BITS, &one);
@@ -303,7 +303,7 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     // The rows last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     embed_i64 *const rows = (embed_i64 *)arrival_memory(platform_cell_taken(
-        (embed_word)top * 7u * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (embed_word)top * 7u * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_i64 m = 1; m <= top; m += 1)
     {
         for (unsigned part = 0u; part < 7u; part += 1u)
@@ -344,35 +344,35 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
     char given[256];
     char taken[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(given, sizeof(given));
+        VerbaLinea buffer_line = mmgr_line_over(given, EMBED_SIZEOF(given));
         mmgr_line_put(&buffer_line, "build/arrival_in_");
         mmgr_line_decimal_signed(&buffer_line, (long long)n0);
         mmgr_line_put(&buffer_line, ".bin");
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(taken, sizeof(taken));
+        VerbaLinea buffer_line = mmgr_line_over(taken, EMBED_SIZEOF(taken));
         mmgr_line_put(&buffer_line, "build/arrival_out_");
         mmgr_line_decimal_signed(&buffer_line, (long long)n0);
         mmgr_line_put(&buffer_line, ".txt");
         (void)mmgr_line_finish(&buffer_line);
     }
     PlatformFile *const input = platform_file_open(given, "wb");
-    if (input == NULL)
+    if (input == EMBED_NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
     const embed_i64 header[6] = {top, n0, sweeps, FLOORS, (top < CHECKED) ? top : CHECKED, top};
-    platform_file_write_items(header, sizeof(embed_i64), 6u, input);
+    platform_file_write_items(header, EMBED_SIZEOF(embed_i64), 6u, input);
     embed_i64 *const rows = seeds(n0, top);
-    platform_file_write_items(rows, sizeof(embed_i64), (embed_word)top * 7u, input);
+    platform_file_write_items(rows, EMBED_SIZEOF(embed_i64), (embed_word)top * 7u, input);
     platform_cell_released(rows, platform_place_g_program_owner);
     platform_file_close(input);
-    const char *const run[4] = {binary, given, taken, NULL};
+    const char *const run[4] = {binary, given, taken, EMBED_NULL};
     (void)platform_program_run(run, "build/exact_zeta_arrival_device.txt");
 
     PlatformFile *const output = platform_file_open(taken, "r");
-    if (output == NULL)
+    if (output == EMBED_NULL)
     {
         zeta_stop("the device wrote no output");
     }
@@ -382,14 +382,14 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
     values->present = (unsigned char *)arrival_memory(
         platform_cell_cleared(values->count, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     values->value = (OriorExactInteger(*)[2])arrival_memory(platform_cell_cleared(
-        values->count, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        values->count, EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     *same = 0;
     steps[0] = '\0';
     static char line[65536];
     int limbs = 0;
     PlatformFields scanned;
-    if (platform_file_text_read(line, sizeof(line), output) == NULL ||
-        !(platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+    if (platform_file_text_read(line, EMBED_SIZEOF(line), output) == EMBED_NULL ||
+        !(platform_fields_text(&scanned, line) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
           platform_field_i32(&scanned, &limbs)))
     {
         zeta_stop("the device output has no width");
@@ -400,14 +400,14 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
     {
         zeta_stop("the device output's width is not 1 word to the exact integer's limbs");
     }
-    while (platform_file_text_read(line, sizeof(line), output) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), output) != EMBED_NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "host",
                        .ci = EMBED_FALSE))
         {
-            *same = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = line + 5, .end = NULL);
+            *same = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = line + 5, .end = EMBED_NULL);
             continue;
         }
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -494,8 +494,8 @@ static void values_free(BoundaryValues *values)
 {
     platform_cell_released(values->present, platform_place_g_program_owner);
     platform_cell_released(values->value, platform_place_g_program_owner);
-    values->present = NULL;
-    values->value = NULL;
+    values->present = EMBED_NULL;
+    values->value = EMBED_NULL;
 }
 
 /**
@@ -588,9 +588,9 @@ static void tally_begin(Tally *tally, embed_i64 first, embed_word count)
     tally->present = (unsigned char *)arrival_memory(
         platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     tally->mean = (OriorExactInteger(*)[2])arrival_memory(platform_cell_cleared(
-        count + 1u, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    tally->runs = (embed_i64 *)arrival_memory(
-        platform_cell_cleared(count + 1u, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        count + 1u, EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    tally->runs = (embed_i64 *)arrival_memory(platform_cell_cleared(
+        count + 1u, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
 }
 
 /**
@@ -758,7 +758,7 @@ static void binary_heard(void *context, const char *name, int folder)
     for (unsigned int which = 0u; which < 2u; which += 1u)
     {
         char path[512];
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, "build/");
         mmgr_line_put_max(&path_line, name, 200u);
         mmgr_line_put(&path_line, "/");
@@ -803,16 +803,16 @@ static void find_binary(char binary[512])
     }
     binary[0] = '\0';
     // the build writes its output to a log, and the last line of it names the program
-    const char *const build[3] = {"bash", DEVICE_BUILD, NULL};
-    const long built = platform_program_run_in(build, NULL, "build/exact_zeta_arrival_build.txt",
+    const char *const build[3] = {"bash", DEVICE_BUILD, EMBED_NULL};
+    const long built = platform_program_run_in(build, EMBED_NULL, "build/exact_zeta_arrival_build.txt",
                                                "build/exact_zeta_arrival_build_errors.txt", 0);
     PlatformFile *const made = platform_file_open("build/exact_zeta_arrival_build.txt", "r");
-    if (made == NULL)
+    if (made == EMBED_NULL)
     {
         zeta_stop("cannot run the build of the device program");
     }
     char line[512];
-    while (platform_file_text_read(line, sizeof(line), made) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), made) != EMBED_NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -863,8 +863,8 @@ static void arrival_constants_stated(const embed_i64 reach[ARRIVAL_PLACES_BOUND]
         count += (reach[places] > 0) ? (1u + (embed_word)reach[places]) : 0u;
     }
     // The keys serve this call alone, which gives them to zeta_constants_stated: the temporary tier
-    ZetaConstantKey *const keys = (ZetaConstantKey *)arrival_memory(
-        platform_cell_taken(count * sizeof(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    ZetaConstantKey *const keys = (ZetaConstantKey *)arrival_memory(platform_cell_taken(
+        count * EMBED_SIZEOF(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word at = 0u;
     for (embed_i32 places = 0; places < ARRIVAL_PLACES_BOUND; places += 1)
     {
@@ -983,8 +983,8 @@ static int main_windows(PlatformFile *out, const embed_i64 *windows, embed_word 
                 continue;
             }
             char spread[64];
-            spread_at(&tally, n, 4, spread, sizeof(spread));
-            VerbaLinea formed_line_1 = mmgr_line_over(text + used, sizeof(text) - used);
+            spread_at(&tally, n, 4, spread, EMBED_SIZEOF(spread));
+            VerbaLinea formed_line_1 = mmgr_line_over(text + used, EMBED_SIZEOF(text) - used);
             mmgr_line_put(&formed_line_1, (used > 0u) ? "  " : "");
             mmgr_line_put(&formed_line_1, "run ");
             mmgr_line_decimal_signed(&formed_line_1, (long long)tally.runs[n - tally.first]);
@@ -1071,7 +1071,7 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
     Tally whole;
     tally_begin(&whole, n0, (embed_word)(count * WINDOW) + 2u);
     double *const spreads = (double *)arrival_memory(platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)count + 1u, EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     int every = 1;
     const double begun = seconds_now();
     OriorExactInteger bar;
@@ -1189,7 +1189,7 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
             continue;
         }
         char spread[64];
-        spread_at(&whole, marks[at], 4, spread, sizeof(spread));
+        spread_at(&whole, marks[at], 4, spread, EMBED_SIZEOF(spread));
         {
             mmgr_line_put(platform_file_line(out), "  the whole stretch at boundary ");
             mmgr_line_decimal_signed(platform_file_line(out), (long long)marks[at]);
@@ -1227,16 +1227,16 @@ int program_main(int argument_count, char **arguments)
     if ((argument_count > 3) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[1],
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "stretch", .ci = EMBED_FALSE)))
     {
-        return main_stretch(out,
-                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL),
-                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL));
+        return main_stretch(
+            out, (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL),
+            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = EMBED_NULL));
     }
     static const embed_i64 defaults[4] = {1000, 10000, 100000, 1000000};
     embed_i64 given[64];
     embed_word count = 0u;
     for (int at = 1; (at < argument_count) && (count < 64u); at += 1)
     {
-        given[count] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = NULL);
+        given[count] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = EMBED_NULL);
         count += 1u;
     }
     return (count > 0u) ? main_windows(out, given, count) : main_windows(out, defaults, 4u);

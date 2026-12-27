@@ -5,6 +5,8 @@
 #ifndef CYCLE_RECORD_OPERATE_H
 #define CYCLE_RECORD_OPERATE_H
 
+#include "embed_types.h"
+
 // Euclid's gcd of the magnitudes by the long division above, into `limbs` of value; scratch contains 5 * WIDE + 2
 #if defined(__CUDACC__)
 template <unsigned int WIDE>
@@ -22,7 +24,7 @@ __device__ static void cycle_record_gcd(const unsigned int *left, unsigned int l
     }
     while (cycle_record_used(smaller, WIDE) != 0u)
     {
-        cycle_record_divide<WIDE>(larger, WIDE, smaller, WIDE, NULL, 0u, rest, WIDE, &scratch[3u * WIDE]);
+        cycle_record_divide<WIDE>(larger, WIDE, smaller, WIDE, EMBED_NULL, 0u, rest, WIDE, &scratch[3u * WIDE]);
         unsigned int *const temporary = larger;
         larger = smaller;
         smaller = rest;
@@ -246,14 +248,14 @@ __device__ static void cycle_record_operate(const CycleRecordLaunch &launch, con
         int result_sign = 1;
         if (step.operation == ENGINE_RECORD_QUOTIENT)
         {
-            *ok = cycle_record_divide<WIDE>(left, step.left_limbs, right, step.right_limbs, value, step.limbs, NULL, 0u,
-                                            scratch);
+            *ok = cycle_record_divide<WIDE>(left, step.left_limbs, right, step.right_limbs, value, step.limbs,
+                                            EMBED_NULL, 0u, scratch);
             result_sign = left_sign * right_sign;
         }
         else if (step.operation == ENGINE_RECORD_REMAINDER)
         {
-            *ok = cycle_record_divide<WIDE>(left, step.left_limbs, right, step.right_limbs, NULL, 0u, value, step.limbs,
-                                            scratch);
+            *ok = cycle_record_divide<WIDE>(left, step.left_limbs, right, step.right_limbs, EMBED_NULL, 0u, value,
+                                            step.limbs, scratch);
             result_sign = left_sign;
         }
         else if (step.operation == ENGINE_RECORD_GCD)

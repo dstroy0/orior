@@ -64,8 +64,8 @@ unsigned int toolchains_tree_tools(const ToolchainsCountCfg *args)
 
 void toolchains_set_environment(const ToolchainsEnvironmentCfg *args)
 {
-    s_has_environment = args->environment != NULL;
-    if (args->environment != NULL)
+    s_has_environment = args->environment != EMBED_NULL;
+    if (args->environment != EMBED_NULL)
     {
         s_environment = *args->environment;
     }
@@ -85,12 +85,12 @@ int toolchains_environment(const ToolchainsCfg *args)
 // The PATH `shell` sets as a login shell, or none where it reports none within the patience: 1, or 0
 int toolchains_path_of_shell(const ToolchainsShellCtx *args)
 {
-    const char *const words[5] = {args->shell, "-l", "-c", "printf '%s' \"$PATH\"", NULL};
+    const char *const words[5] = {args->shell, "-l", "-c", "printf '%s' \"$PATH\"", EMBED_NULL};
     PlatformProgram spawned;
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
-    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = words, .folder = NULL,
-                    .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg))
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
+    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = words,
+                    .folder = EMBED_NULL, .settings = EMBED_NULL, .count = 0u, .detached = 1, .err_msg = &err_msg))
     {
         return 0;
     }
@@ -156,8 +156,8 @@ static void shell_read_state(void *context)
         return;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_toolchains_owner);
-    const int read = (text != NULL) && EMBED_CALL(toolchains_shell_internal.path_of_shell, ToolchainsShellCtx,
-                                                  .shell = shell, .path = text, .size = PATH_TEXT);
+    const int read = (text != EMBED_NULL) && EMBED_CALL(toolchains_shell_internal.path_of_shell, ToolchainsShellCtx,
+                                                        .shell = shell, .path = text, .size = PATH_TEXT);
     ToolchainsShellRead retained = {text, read};
     job_ring_run(&s_shell_jobs, shell_read_stored, &retained);
     g_platform_guard->buf_release(text, g_toolchains_owner);
@@ -218,7 +218,7 @@ static void shell_asked(void *context)
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_shell_path, .cap = POOL_BYTES}) + 1u});
     }
     if (query && EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SHELL",
-                            .value_out = s_shell, .capacity = sizeof(s_shell)))
+                            .value_out = s_shell, .capacity = EMBED_SIZEOF(s_shell)))
     {
         s_shell_thread.run = shell_read_state;
         s_shell_thread.context = s_shell;
@@ -255,7 +255,7 @@ EMBED_INLINE unsigned int toolchains_split(const ToolchainsPathCtx *args)
                                                  .at = begin, .size = size, .set = separators);
         from = at + 1ULL;
         char folder[PATH_MAX_LEN];
-        VerbaLinea line = {folder, sizeof(folder), 0ULL};
+        VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
         mmgr_line_put_n(&line, args->text + begin, at - begin);
         if ((at > begin) && (mmgr_line_finish(&line) != 0ULL))
         {
@@ -291,7 +291,7 @@ EMBED_INLINE unsigned int registry_folders(const ToolchainsPathCtx *args)
     unsigned int capacity = args->capacity;
     // the PATH as the registry stores it and as it reads expanded, a cell of the two
     char *const registry_buf = g_platform_guard->temporary_buf_alloc(2ULL * PATH_TEXT, g_toolchains_owner);
-    if (registry_buf != NULL)
+    if (registry_buf != EMBED_NULL)
     {
         char *const expanded = registry_buf + PATH_TEXT;
         if (EMBED_CALL(out_internal.registry_machine_path, OutCtx, .out = registry_buf, .capacity = PATH_TEXT))
@@ -322,13 +322,13 @@ unsigned int toolchains_path_folders(const ToolchainsCountCfg *args)
     unsigned int count =
         EMBED_CALL(toolchains_count.tree_tools, ToolchainsCountCfg, .folders = folders, .capacity = capacity);
     count = EMBED_CALL(registry_folders, ToolchainsPathCtx, .folders = folders, .count = count, .capacity = capacity);
-    if ((text != NULL) && EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
-                                     .value_out = text, .capacity = PATH_TEXT))
+    if ((text != EMBED_NULL) && EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
+                                           .name = "PATH", .value_out = text, .capacity = PATH_TEXT))
     {
         count = EMBED_CALL(toolchains_split, ToolchainsPathCtx, .text = text, .folders = folders, .count = count,
                            .capacity = capacity);
     }
-    if ((text != NULL) && EMBED_CALL(shell_path, ToolchainsPathCtx, .path = text, .size = PATH_TEXT))
+    if ((text != EMBED_NULL) && EMBED_CALL(shell_path, ToolchainsPathCtx, .path = text, .size = PATH_TEXT))
     {
         count = EMBED_CALL(toolchains_split, ToolchainsPathCtx, .text = text, .folders = folders, .count = count,
                            .capacity = capacity);
@@ -352,11 +352,11 @@ char (*toolchains_path_allocated(unsigned int *count, const CellOwner *owner)) [
     // the max folders the tree's tools, the registry's two paths, the PATH and the shell's PATH name, counted from
     // their texts as toolchains_path_folders reads them
     char *const text = g_platform_guard->temporary_buf_alloc(2ULL * PATH_TEXT, g_toolchains_owner);
-    char *const expanded = (text != NULL) ? text + PATH_TEXT : NULL;
-    if (text == NULL)
+    char *const expanded = (text != EMBED_NULL) ? text + PATH_TEXT : EMBED_NULL;
+    if (text == EMBED_NULL)
     {
         *count = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned int max = TREE_TOOLS;
     if (EMBED_CALL(out_internal.registry_machine_path, OutCtx, .out = text, .capacity = PATH_TEXT))
@@ -380,7 +380,7 @@ char (*toolchains_path_allocated(unsigned int *count, const CellOwner *owner)) [
     g_platform_guard->buf_release(text, g_toolchains_owner);
     char (*const folders)[PATH_MAX_LEN] =
         g_platform_guard->temporary_buf_alloc((unsigned long long)max * PATH_MAX_LEN, owner);
-    *count = (folders != NULL)
+    *count = (folders != EMBED_NULL)
                  ? EMBED_CALL(toolchains_count.path_folders, ToolchainsCountCfg, .folders = folders, .capacity = max)
                  : 0u;
     return folders;
@@ -413,8 +413,8 @@ unsigned int toolchains_system_path(const ToolchainsCountCfg *args)
     }
     char *const text = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_toolchains_owner);
     const unsigned int count =
-        ((text != NULL) && EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
-                                      .value_out = text, .capacity = PATH_TEXT))
+        ((text != EMBED_NULL) && EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
+                                            .name = "PATH", .value_out = text, .capacity = PATH_TEXT))
             ? EMBED_CALL(toolchains_split, ToolchainsPathCtx, .text = text, .folders = folders, .count = 0u,
                          .capacity = capacity)
             : 0u;
@@ -423,7 +423,7 @@ unsigned int toolchains_system_path(const ToolchainsCountCfg *args)
 }
 
 // The folders the reader gave for toolchains, put after the folders where each is a folder, or only counted where
-// `folders` is NULL
+// `folders` is EMBED_NULL
 typedef struct
 {
     char (*folders)[PATH_MAX_LEN];
@@ -438,7 +438,7 @@ static void toolchains_chosen_each(const EachIdFolderCfg *args)
     {
         return;
     }
-    if (chosen->folders == NULL)
+    if (chosen->folders == EMBED_NULL)
     {
         chosen->count += 1u;
         return;
@@ -477,7 +477,7 @@ void toolchains_run_path_with(const ToolchainsCountPathCfg *args)
     const unsigned int bins = EMBED_CALL(toolchains_table.environment, ToolchainsCfg, .environment_out = &environment)
                                   ? environment.bins
                                   : 0u;
-    ChosenFolders counted = {NULL, 0u, 0u};
+    ChosenFolders counted = {EMBED_NULL, 0u, 0u};
     EMBED_CALL(toolchains_context.chosen_each, ToolchainsContextCfg, .each_callback = toolchains_chosen_each,
                .context = &counted);
     // the folders ahead, the environment's, the tree's own tools', those the reader chose and the PATH's, in a cell
@@ -485,7 +485,7 @@ void toolchains_run_path_with(const ToolchainsCountPathCfg *args)
     const unsigned int max = count + bins + TREE_TOOLS + counted.count + path_count;
     char (*const folders)[PATH_MAX_LEN] =
         g_platform_guard->temporary_buf_alloc((unsigned long long)max * PATH_MAX_LEN, g_toolchains_owner);
-    if (folders == NULL)
+    if (folders == EMBED_NULL)
     {
         g_platform_guard->buf_release(path_folders, g_toolchains_owner);
         EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
@@ -540,7 +540,7 @@ void toolchains_run_path_with(const ToolchainsCountPathCfg *args)
 
 void toolchains_run_path(const ToolchainsCountPathCfg *args)
 {
-    EMBED_CALL(toolchains_count_path.run_path_with, ToolchainsCountPathCfg, .ahead = NULL, .count = 0u,
+    EMBED_CALL(toolchains_count_path.run_path_with, ToolchainsCountPathCfg, .ahead = EMBED_NULL, .count = 0u,
                .path = args->path, .size = args->size);
 }
 
@@ -551,20 +551,20 @@ static unsigned long long s_run_bytes;
 static const CarcerMovableEntry *s_system_cell;
 static unsigned long long s_system_bytes;
 
-// the cell `cell` of `bytes` grown to `needed` bytes where it is less: the cell after, NULL where the cells cannot
-// meet it
+// the cell `cell` of `bytes` grown to `needed` bytes where it is less: the cell after, EMBED_NULL where the cells
+// cannot meet it
 EMBED_INLINE const CarcerMovableEntry *toolchains_cell_grown(const ToolchainsPathCtx *args)
 {
     if (args->needed <= *args->bytes)
     {
         return args->cell;
     }
-    if (args->cell != NULL)
+    if (args->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->cell, g_toolchains_owner);
     }
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(args->needed, g_toolchains_owner);
-    *args->bytes = (cell != NULL) ? args->needed : 0ULL;
+    *args->bytes = (cell != EMBED_NULL) ? args->needed : 0ULL;
     return cell;
 }
 
@@ -581,7 +581,7 @@ EMBED_INLINE unsigned int cell_split(const ToolchainsPathCtx *args)
         const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
                                                  .at = from, .size = length, .set = separators);
         char folder[PATH_MAX_LEN];
-        VerbaLinea line = {folder, sizeof(folder), 0ULL};
+        VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
         mmgr_line_put_n(&line, args->text + from, at - from);
         if ((at > from) && (mmgr_line_finish(&line) != 0ULL))
         {
@@ -598,11 +598,11 @@ EMBED_INLINE unsigned int cell_split(const ToolchainsPathCtx *args)
 
 ToolchainsFolders toolchains_run_folders(void)
 {
-    ToolchainsFolders folders = {NULL, 0u};
+    ToolchainsFolders folders = {EMBED_NULL, 0u};
     // the PATH's text in a cell of the temporary tier for the call, and its folders into the process's cell. That is
     // one place for each separator and one more
     char *const text = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_toolchains_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return folders;
     }
@@ -615,19 +615,19 @@ ToolchainsFolders toolchains_run_folders(void)
                             .needed = needed);
     folders.cell = s_run_cell;
     folders.count =
-        (s_run_cell != NULL) ? EMBED_CALL(cell_split, ToolchainsPathCtx, .text = text, .cell = s_run_cell) : 0u;
+        (s_run_cell != EMBED_NULL) ? EMBED_CALL(cell_split, ToolchainsPathCtx, .text = text, .cell = s_run_cell) : 0u;
     g_platform_guard->buf_release(text, g_toolchains_owner);
     return folders;
 }
 
 ToolchainsFolders toolchains_system_folders(void)
 {
-    ToolchainsFolders folders = {NULL, 0u};
+    ToolchainsFolders folders = {EMBED_NULL, 0u};
     // the system's folders, read at their bound into a cell of the temporary tier for the call. The code then writes
     // them into the process's cell at their count
     char (*const scratch)[PATH_MAX_LEN] =
         g_platform_guard->temporary_buf_alloc((unsigned long long)PATH_FOLDERS * PATH_MAX_LEN, g_toolchains_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return folders;
     }
@@ -635,7 +635,7 @@ ToolchainsFolders toolchains_system_folders(void)
         EMBED_CALL(toolchains_count.system_path, ToolchainsCountCfg, .folders = scratch, .capacity = PATH_FOLDERS);
     s_system_cell = EMBED_CALL(toolchains_cell_grown, ToolchainsPathCtx, .cell = s_system_cell,
                                .bytes = &s_system_bytes, .needed = (unsigned long long)count * PATH_MAX_LEN);
-    for (unsigned int at = 0u; (s_system_cell != NULL) && (at < count); at += 1u)
+    for (unsigned int at = 0u; (s_system_cell != EMBED_NULL) && (at < count); at += 1u)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_system_cell,
@@ -644,7 +644,7 @@ ToolchainsFolders toolchains_system_folders(void)
             .bytes = cellul.len(&(CatenaFinitaCfg){.src = scratch[at], .cap = PATH_MAX_LEN}) + 1ULL});
     }
     folders.cell = s_system_cell;
-    folders.count = (s_system_cell != NULL) ? count : 0u;
+    folders.count = (s_system_cell != EMBED_NULL) ? count : 0u;
     g_platform_guard->buf_release(scratch, g_toolchains_owner);
     return folders;
 }
@@ -661,8 +661,8 @@ unsigned int toolchains_folders_for(const ToolchainsJsonCountCfg *args)
          item != JSON_NONE; item = json->node[item].next)
     {
         const char *const pattern = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                               .json_read = json, .node = item, .length_pointer = NULL);
-        if (pattern != NULL)
+                                               .json_read = json, .node = item, .length_pointer = EMBED_NULL);
+        if (pattern != EMBED_NULL)
         {
             (void)EMBED_CALL(toolchains_count.folders_get, ToolchainsCountCfg, .pattern = pattern,
                              .paths = args->paths);
@@ -686,7 +686,7 @@ int toolchains_join(const ToolchainsFolderCfg *args)
         from = at + 1ULL;
         char dir[PATH_MAX_LEN];
         char path_buf[PATH_MAX_LEN];
-        VerbaLinea line = {dir, sizeof(dir), 0ULL};
+        VerbaLinea line = {dir, EMBED_SIZEOF(dir), 0ULL};
         mmgr_line_put_n(&line, args->path_read + begin, at - begin);
         if ((at > begin) && (mmgr_line_finish(&line) != 0ULL))
         {

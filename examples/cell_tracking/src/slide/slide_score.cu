@@ -26,7 +26,7 @@ static ScoreSlidePresence score_slide_results(const unsigned int *partition, uns
         const unsigned int alone = present * ((sharers == 1u) ? 1u : 0u);
         presence.present += present;
         presence.alone += alone;
-        if (ever_alone != NULL)
+        if (ever_alone != EMBED_NULL)
         {
             // alone is 0 or 1. It narrows to unsigned char exactly
             ever_alone[key] |= (unsigned char)alone;
@@ -55,13 +55,13 @@ typedef struct
 static int score_slide_frame(const AnswerKey *key, unsigned int time, const EngineBuffers *buffers,
                              ScoreSlideResults *results, ScoreSlideLevels *levels)
 {
-    levels->levels = NULL;
+    levels->levels = EMBED_NULL;
     levels->count = 0u;
     unsigned int *const key_voxels =
-        (unsigned int *)platform_cell_taken(((embed_word)key->node_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)key->node_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int keys = 0u;
-    for (unsigned int node = 0u; (key_voxels != NULL) && (node < key->node_count); node += 1u)
+    for (unsigned int node = 0u; (key_voxels != EMBED_NULL) && (node < key->node_count); node += 1u)
     {
         const int *const place = &key->node_coordinates[(embed_word)node * 4u];
         // the time re-signs to unsigned int only after the test finds it non-negative
@@ -75,16 +75,17 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
                            (unsigned int)place[3];
         keys += 1u;
     }
-    if ((key_voxels == NULL) || (keys == 0u))
+    if ((key_voxels == EMBED_NULL) || (keys == 0u))
     {
         platform_cell_released(key_voxels, platform_place_g_program_owner);
-        return (key_voxels != NULL) ? 1 : 0;
+        return (key_voxels != EMBED_NULL) ? 1 : 0;
     }
     const unsigned int step_capacity = (2u * keys) + 2u;
-    MaxTreeSlideStep *const steps = (MaxTreeSlideStep *)platform_cell_taken(
-        (embed_word)step_capacity * sizeof(MaxTreeSlideStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    MaxTreeSlideStep *const steps =
+        (MaxTreeSlideStep *)platform_cell_taken((embed_word)step_capacity * EMBED_SIZEOF(MaxTreeSlideStep),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const partitions =
-        (unsigned int *)platform_cell_taken((embed_word)step_capacity * keys * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)step_capacity * keys * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const ever_alone =
         (unsigned char *)platform_cell_cleared(keys, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -93,7 +94,7 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
     unsigned int threshold = 0u;
     unsigned int labelings = 0u;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const MaxTreeSlideRequest request = {.probe_voxels = key_voxels,
                                          .probe_count = keys,
                                          .steps = steps,
@@ -104,9 +105,9 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
                                          .threshold = &threshold,
                                          .labelings = &labelings,
                                          .error = &error};
-    const int steps_succeeded =
-        (steps != NULL) && (partitions != NULL) && (ever_alone != NULL) && (max_tree_slide(&request) == 0L);
-    if ((steps != NULL) && (partitions != NULL) && (ever_alone != NULL) && !steps_succeeded)
+    const int steps_succeeded = (steps != EMBED_NULL) && (partitions != EMBED_NULL) && (ever_alone != EMBED_NULL) &&
+                                (max_tree_slide(&request) == 0L);
+    if ((steps != EMBED_NULL) && (partitions != EMBED_NULL) && (ever_alone != EMBED_NULL) && !steps_succeeded)
     {
         track_error_report("slide", &error);
     }
@@ -150,7 +151,8 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
         }
         for (unsigned int step = 0u; step < step_count; step += 1u)
         {
-            const ScoreSlidePresence presence = score_slide_results(&partitions[(embed_word)step * keys], keys, NULL);
+            const ScoreSlidePresence presence =
+                score_slide_results(&partitions[(embed_word)step * keys], keys, EMBED_NULL);
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, " ");
@@ -178,14 +180,14 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
         results->labelings += labelings;
         // The levels last past this call until the caller gives them back. No call below the caller holds that
         // life: the persistent tier
-        levels->levels = (unsigned int *)platform_cell_taken(((embed_word)step_count + 1u) * sizeof(unsigned int),
+        levels->levels = (unsigned int *)platform_cell_taken(((embed_word)step_count + 1u) * EMBED_SIZEOF(unsigned int),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     }
-    for (unsigned int step = 0u; (levels->levels != NULL) && (step < step_count); step += 1u)
+    for (unsigned int step = 0u; (levels->levels != EMBED_NULL) && (step < step_count); step += 1u)
     {
         levels->levels[step] = steps[step].level;
     }
-    if (levels->levels != NULL)
+    if (levels->levels != EMBED_NULL)
     {
         levels->levels[step_count] = threshold;
         levels->count = step_count + 1u;
@@ -194,7 +196,7 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
     platform_cell_released(steps, platform_place_g_program_owner);
     platform_cell_released(partitions, platform_place_g_program_owner);
     platform_cell_released(ever_alone, platform_place_g_program_owner);
-    return steps_succeeded && (levels->levels != NULL);
+    return steps_succeeded && (levels->levels != EMBED_NULL);
 }
 
 typedef struct
@@ -242,23 +244,24 @@ static int score_peak_levels(const EngineBuffers *buffers, const TreeFrame *fram
     // leaf_count widens from unsigned int to embed_word. leaf_count + 1 cannot wrap before the take sees it
     // The levels last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
-    levels->levels = (unsigned int *)platform_cell_taken(((embed_word)frame->leaf_count + 1u) * sizeof(unsigned int),
-                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    levels->levels =
+        (unsigned int *)platform_cell_taken(((embed_word)frame->leaf_count + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     MaxTreeSlideStep no_step;
     unsigned int step_count = 0u;
     unsigned int threshold = 0u;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const MaxTreeSlideRequest request = {
         .steps = &no_step, .step_capacity = 1u, .step_count = &step_count, .threshold = &threshold, .error = &error};
-    if ((levels->levels == NULL) || (max_tree_slide(&request) != 0L))
+    if ((levels->levels == EMBED_NULL) || (max_tree_slide(&request) != 0L))
     {
-        if (levels->levels != NULL)
+        if (levels->levels != EMBED_NULL)
         {
             track_error_report("peak levels", &error);
         }
         platform_cell_released(levels->levels, platform_place_g_program_owner);
-        levels->levels = NULL;
+        levels->levels = EMBED_NULL;
         return 0;
     }
     for (unsigned int leaf = 0u; leaf < frame->leaf_count; leaf += 1u)
@@ -267,14 +270,15 @@ static int score_peak_levels(const EngineBuffers *buffers, const TreeFrame *fram
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(frame->leaf_count) * (sizeof(unsigned int)),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        void *const sort_scratch =
+            platform_cell_taken((unsigned long long)(frame->leaf_count) * (EMBED_SIZEOF(unsigned int)),
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = levels->levels, .bytes = sizeof(unsigned int),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = levels->levels, .bytes = EMBED_SIZEOF(unsigned int),
                          .scratch = sort_scratch, .count = frame->leaf_count, .order = score_code_descending);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -315,10 +319,10 @@ static unsigned int *score_key_division_voxels(const ScoreKeyDivisions *division
     // The voxels last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     unsigned int *const voxels =
-        (unsigned int *)platform_cell_taken(((embed_word)key->node_count + 1u) * 3u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)key->node_count + 1u) * 3u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     *count = 0u;
-    for (unsigned int node = 0u; (voxels != NULL) && (node < key->node_count); node += 1u)
+    for (unsigned int node = 0u; (voxels != EMBED_NULL) && (node < key->node_count); node += 1u)
     {
         const unsigned int *const successors = &divisions->successors[(embed_word)node * 3u];
         const int *const place = &key->node_coordinates[(embed_word)node * 4u];
@@ -346,10 +350,10 @@ static unsigned int *score_key_cell_voxels(const ScoreKeyDivisions *divisions, u
     // The voxels last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     unsigned int *const voxels =
-        (unsigned int *)platform_cell_taken(((embed_word)key->node_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)key->node_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     *count = 0u;
-    for (unsigned int node = 0u; (voxels != NULL) && (node < key->node_count); node += 1u)
+    for (unsigned int node = 0u; (voxels != EMBED_NULL) && (node < key->node_count); node += 1u)
     {
         const int *const place = &key->node_coordinates[(embed_word)node * 4u];
         // the time re-signs to unsigned int only after the test finds it non-negative
@@ -419,35 +423,35 @@ static int score_overlap_pair(const TreeFrame *earlier, const TreeFrame *later, 
         score_key_division_voxels(divisions, earlier->time, later->time, &key_divisions);
     unsigned int *const key_cell_voxels = score_key_cell_voxels(divisions, earlier->time, &key_cells);
     const unsigned int step_capacity = earlier_levels->count + later_levels->count;
-    if ((division_voxels == NULL) || (key_cell_voxels == NULL) || (step_capacity == 0u))
+    if ((division_voxels == EMBED_NULL) || (key_cell_voxels == EMBED_NULL) || (step_capacity == 0u))
     {
         platform_cell_released(division_voxels, platform_place_g_program_owner);
         platform_cell_released(key_cell_voxels, platform_place_g_program_owner);
-        return (division_voxels != NULL) && (key_cell_voxels != NULL);
+        return (division_voxels != EMBED_NULL) && (key_cell_voxels != EMBED_NULL);
     }
     const unsigned int earlier_probes = key_divisions + key_cells;
     const unsigned int later_probes = 2u * key_divisions;
     const embed_word probes_a_step = (embed_word)earlier_probes + later_probes;
     const unsigned int link_count = 2u * key_divisions;
     unsigned int *const earlier_voxels =
-        (unsigned int *)platform_cell_taken(((embed_word)earlier_probes + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)earlier_probes + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const later_voxels =
-        (unsigned int *)platform_cell_taken(((embed_word)later_probes + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)later_probes + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const links =
-        (unsigned int *)platform_cell_taken(((embed_word)link_count + 1u) * 2u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)link_count + 1u) * 2u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MaxTreeOverlapStep *const steps =
-        (MaxTreeOverlapStep *)platform_cell_taken((embed_word)step_capacity * sizeof(MaxTreeOverlapStep),
+        (MaxTreeOverlapStep *)platform_cell_taken((embed_word)step_capacity * EMBED_SIZEOF(MaxTreeOverlapStep),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MaxTreeOverlapProbe *const probes = (MaxTreeOverlapProbe *)platform_cell_taken(
-        ((embed_word)step_capacity * probes_a_step + 1u) * sizeof(MaxTreeOverlapProbe), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        ((embed_word)step_capacity * probes_a_step + 1u) * EMBED_SIZEOF(MaxTreeOverlapProbe),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const links_present = (unsigned char *)platform_cell_taken(
         ((embed_word)step_capacity * link_count) + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers_ok = (earlier_voxels != NULL) && (later_voxels != NULL) && (links != NULL) && (steps != NULL) &&
-                           (probes != NULL) && (links_present != NULL);
+    const int buffers_ok = (earlier_voxels != EMBED_NULL) && (later_voxels != EMBED_NULL) && (links != EMBED_NULL) &&
+                           (steps != EMBED_NULL) && (probes != EMBED_NULL) && (links_present != EMBED_NULL);
     for (unsigned int division = 0u; buffers_ok && (division < key_divisions); division += 1u)
     {
         earlier_voxels[division] = division_voxels[3u * division];
@@ -464,9 +468,9 @@ static int score_overlap_pair(const TreeFrame *earlier, const TreeFrame *later, 
     }
     unsigned int step_count = 0u;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     MaxTreeOverlapRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
         request.lag[axis] = earlier->lag_to_next[axis];
@@ -672,18 +676,18 @@ static int score_overlap_pair(const TreeFrame *earlier, const TreeFrame *later, 
 }
 
 ScoreSlideResults slide;
-EMBED_CALL(memor.set, MemoriaCfg, .dst = &slide, .bytes = sizeof(slide), .val = 0);
+EMBED_CALL(memor.set, MemoriaCfg, .dst = &slide, .bytes = EMBED_SIZEOF(slide), .val = 0);
 ScoreSlideLevels slide_levels[2];
-EMBED_CALL(memor.set, MemoriaCfg, .dst = slide_levels, .bytes = sizeof(slide_levels), .val = 0);
+EMBED_CALL(memor.set, MemoriaCfg, .dst = slide_levels, .bytes = EMBED_SIZEOF(slide_levels), .val = 0);
 ScoreOverlapResults overlap;
-EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap, .bytes = sizeof(overlap), .val = 0);
+EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap, .bytes = EMBED_SIZEOF(overlap), .val = 0);
 ok = ok && ((rules->overlap == 0) || (max_tree_retain_frames() != 0));
-unsigned int *const key_successors = (rules->overlap != 0) ? score_key_successors(&key) : NULL;
-ok = ok && ((rules->overlap == 0) || (key_successors != NULL));
+unsigned int *const key_successors = (rules->overlap != 0) ? score_key_successors(&key) : EMBED_NULL;
+ok = ok && ((rules->overlap == 0) || (key_successors != EMBED_NULL));
 const ScoreKeyDivisions key_divisions = {&key, key_successors, buffers.height, buffers.width};
 
 platform_cell_released(slide_levels[1].levels, platform_place_g_program_owner);
-slide_levels[1].levels = NULL;
+slide_levels[1].levels = EMBED_NULL;
 slide_levels[1].count = 0u;
 ok = (ok != 0) &&
      ((rules->slide == 0) || (score_slide_frame(&key, frames[frame].time, &buffers, &slide, &slide_levels[1]) != 0));
@@ -695,7 +699,7 @@ ok = (ok != 0) && ((rules->overlap == 0) ||
 
 platform_cell_released(slide_levels[0].levels, platform_place_g_program_owner);
 slide_levels[0] = slide_levels[1];
-slide_levels[1].levels = NULL;
+slide_levels[1].levels = EMBED_NULL;
 slide_levels[1].count = 0u;
 
 if ((ok != 0) && (rules->slide != 0))

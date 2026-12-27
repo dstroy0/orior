@@ -5,6 +5,8 @@
 #ifndef TRANSPILER_LADDER_CALLS_H
 #define TRANSPILER_LADDER_CALLS_H
 
+#include "embed_types.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -242,7 +244,7 @@ extern "C"
         {LADDER_COPY, {0x80000000u}, 1u, 0x80000000u, 0u, 0},
     };
 
-#define LADDER_CASE_COUNT (sizeof(s_ladder_cases) / sizeof(s_ladder_cases[0]))
+#define LADDER_CASE_COUNT (EMBED_SIZEOF(s_ladder_cases) / EMBED_SIZEOF(s_ladder_cases[0]))
 
     // What `anchor` answers for `words` of them, through `answered`. The result is 1, or 0 where there is no answer. A
     // measure has no answer here, because its answer is the system's and follows from no words. A quotient and a

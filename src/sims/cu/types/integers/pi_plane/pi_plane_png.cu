@@ -75,7 +75,7 @@ int plane_png(const char *path, const unsigned char *pixels, unsigned long long 
     const embed_word bytes = 8u + (12u + 13u) + (12u + stream) + 12u;
     PlaneFile file = {(unsigned char *)plane_taken(bytes, 1u, 1), 0u};
     static const unsigned char s_signature[8] = {137u, 80u, 78u, 71u, 13u, 10u, 26u, 10u};
-    plane_put_bytes(&file, s_signature, sizeof(s_signature));
+    plane_put_bytes(&file, s_signature, EMBED_SIZEOF(s_signature));
     const embed_word header_start = file.count;
     file.count += 8u;
     // the extents are below 2^16. They fit the header's words

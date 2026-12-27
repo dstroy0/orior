@@ -69,9 +69,9 @@ typedef struct
 
 // the places in the movable cell: the files' records, the tests' records, the covered files' records, the text and the
 // messages, each at its max
-#define TESTS_FILE_AT(at_) ((unsigned long long)(at_) * sizeof(TestsFile))
-#define TESTS_TEST_AT(at_) (TESTS_FILE_AT(TESTS_FILES) + ((unsigned long long)(at_) * sizeof(TestsTest)))
-#define TESTS_COVER_AT(at_) (TESTS_TEST_AT(TESTS_TESTS) + ((unsigned long long)(at_) * sizeof(TestsCover)))
+#define TESTS_FILE_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(TestsFile))
+#define TESTS_TEST_AT(at_) (TESTS_FILE_AT(TESTS_FILES) + ((unsigned long long)(at_) * EMBED_SIZEOF(TestsTest)))
+#define TESTS_COVER_AT(at_) (TESTS_TEST_AT(TESTS_TESTS) + ((unsigned long long)(at_) * EMBED_SIZEOF(TestsCover)))
 #define TESTS_TEXT_AT(at_) (TESTS_COVER_AT(TESTS_COVERS) + (unsigned long long)(at_))
 #define TESTS_MESSAGE_AT(at_) (TESTS_TEXT_AT(TESTS_TEXT) + (unsigned long long)(at_))
 #define TESTS_CELL_BYTES TESTS_MESSAGE_AT(TESTS_MESSAGES)
@@ -102,7 +102,7 @@ typedef struct
 // the words: a test's outcome at its place, then a file's message count at its place
 #define TESTS_OUTCOME(at_) (&s_tests.words[(at_)])
 #define TESTS_FILE_MESSAGES(file_) (&s_tests.words[TESTS_TESTS + (file_)])
-#define TESTS_WORDS ((unsigned long long)(TESTS_TESTS + TESTS_FILES) * sizeof(unsigned int))
+#define TESTS_WORDS ((unsigned long long)(TESTS_TESTS + TESTS_FILES) * EMBED_SIZEOF(unsigned int))
 
 static Tests s_tests;
 // whether a run goes on, and whether one ended. The window's thread alone reads and writes them
@@ -166,8 +166,10 @@ static void tests_found(const CliTestEachCfg *args)
     TestsFile last = {0u, 0ULL, 0u, 0u, 0};
     if (s_tests.files != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files - 1u), .dst = &last, .bytes = sizeof(last)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_tests.cell,
+                                                                     .offset = TESTS_FILE_AT(s_tests.files - 1u),
+                                                                     .dst = &last,
+                                                                     .bytes = EMBED_SIZEOF(last)});
     }
     if ((s_tests.files == 0u) ||
         (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = s_tests.cell,
@@ -192,7 +194,7 @@ static void tests_found(const CliTestEachCfg *args)
         }
         last = (TestsFile){path, cut, s_tests.tests, 0u, 0};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files), .src = &last, .bytes = sizeof(last)});
+            .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files), .src = &last, .bytes = EMBED_SIZEOF(last)});
         *TESTS_FILE_MESSAGES(s_tests.files) = 0u;
         s_tests.files += 1u;
     }
@@ -201,8 +203,8 @@ static void tests_found(const CliTestEachCfg *args)
         return;
     }
     char label[PATH_MAX_LEN];
-    VerbaLinea line = {label, sizeof(label), 0ULL};
-    if (test->class_name != NULL)
+    VerbaLinea line = {label, EMBED_SIZEOF(label), 0ULL};
+    if (test->class_name != EMBED_NULL)
     {
         mmgr_line_put(&line, test->class_name);
         mmgr_line_put(&line,
@@ -222,12 +224,12 @@ static void tests_found(const CliTestEachCfg *args)
     }
     const TestsTest found = {id, label_at, line.at, test->line, 0, 0u, 0u, 0ULL, 0ULL, 0};
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_tests.cell, .offset = TESTS_TEST_AT(s_tests.tests), .src = &found, .bytes = sizeof(found)});
+        .cell = s_tests.cell, .offset = TESTS_TEST_AT(s_tests.tests), .src = &found, .bytes = EMBED_SIZEOF(found)});
     *TESTS_OUTCOME(s_tests.tests) = CLI_TESTS_NONE;
     s_tests.tests += 1u;
     last.count += 1u;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files - 1u), .src = &last, .bytes = sizeof(last)});
+        .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files - 1u), .src = &last, .bytes = EMBED_SIZEOF(last)});
 }
 
 // the key in orior's folder that holds the Parallel choice
@@ -238,8 +240,8 @@ void cli_tests_pane_begin(const CliTestsPaneCfg *args)
     s_woken = args->woken;
     char saved_text[16];
     const char *const saved = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = TESTS_PARALLEL_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
-    s_parallel = (saved == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "false", .cap = 8ULL});
+        .entries = args->entries, .key = TESTS_PARALLEL_KEY, .out = saved_text, .capacity = EMBED_SIZEOF(saved_text)});
+    s_parallel = (saved == EMBED_NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "false", .cap = 8ULL});
 }
 
 void cli_tests_pane_read(const CliTestsPaneCfg *args)
@@ -248,13 +250,13 @@ void cli_tests_pane_read(const CliTestsPaneCfg *args)
     {
         return;
     }
-    if (s_tests.cell == NULL)
+    if (s_tests.cell == EMBED_NULL)
     {
         // the outcome and message words have a fixed count. Thus they stay fixed outside the pool, where they punch no
         // hole in the persistent tier
         static unsigned int s_words[TESTS_TESTS + TESTS_FILES];
         s_tests.cell = g_platform_guard->movable_buf_alloc(TESTS_CELL_BYTES, g_tests_pane_owner);
-        if (s_tests.cell == NULL)
+        if (s_tests.cell == EMBED_NULL)
         {
             return;
         }
@@ -265,10 +267,10 @@ void cli_tests_pane_read(const CliTestsPaneCfg *args)
     s_tests.tests = 0u;
     s_tests.used = 0u;
     s_tests.messages_used = 0u;
-    if (args->root != NULL)
+    if (args->root != EMBED_NULL)
     {
         EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = args->root, .each = tests_found,
-                   .context = NULL);
+                   .context = EMBED_NULL);
     }
     s_loaded = 1;
 }
@@ -284,14 +286,14 @@ EMBED_INLINE unsigned int tests_file_rows(const TestsPaneCtx *args)
 {
     TestsFile file;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_tests.cell, .offset = TESTS_FILE_AT(args->file), .dst = &file, .bytes = sizeof(file)});
+        .cell = s_tests.cell, .offset = TESTS_FILE_AT(args->file), .dst = &file, .bytes = EMBED_SIZEOF(file)});
     return 1u + (file.closed ? 0u : file.count + *TESTS_FILE_MESSAGES(args->file));
 }
 
 unsigned int cli_tests_pane_rows(const CliTestsPaneCfg *args)
 {
     (void)args;
-    if (s_tests.cell == NULL)
+    if (s_tests.cell == EMBED_NULL)
     {
         return 0u;
     }
@@ -309,7 +311,7 @@ EMBED_INLINE void tests_file_row(const TestsPaneCtx *args)
 {
     TestsFile file;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_tests.cell, .offset = TESTS_FILE_AT(args->file), .dst = &file, .bytes = sizeof(file)});
+        .cell = s_tests.cell, .offset = TESTS_FILE_AT(args->file), .dst = &file, .bytes = EMBED_SIZEOF(file)});
     CliTestsRow *const row = (CliTestsRow *)args->text;
     unsigned int worst = CLI_TESTS_SKIPPED + 1u;
     for (unsigned int at = file.first; at < file.first + file.count; at += 1u)
@@ -358,18 +360,18 @@ EMBED_INLINE void tests_row_text(const TestsPaneCtx *args)
 int cli_tests_pane_row(const CliTestsPaneCfg *args)
 {
     CliTestsRow *const row = args->row;
-    if (s_tests.cell == NULL)
+    if (s_tests.cell == EMBED_NULL)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
+    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = EMBED_SIZEOF(*row)});
     unsigned int file_index = 0u;
     unsigned int under = 0u;
     if (EMBED_CALL(tests_file_of, TestsPaneCtx, .at = args->at, .file_out = &file_index, .text = (char *)&under))
     {
         TestsFile file;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
+            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = EMBED_SIZEOF(file)});
         const unsigned long long path_length = g_platform_guard->movable_buf_measure(
             &(CarcerMovableCfg){.cell = s_tests.cell, .offset = TESTS_TEXT_AT(file.path)});
         EMBED_CALL(tests_row_text, TestsPaneCtx, .at = (unsigned int)TESTS_TEXT_AT(file.path), .length = path_length,
@@ -391,7 +393,7 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
         {
             TestsTest test;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
+                .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = EMBED_SIZEOF(test)});
             const unsigned int outcome = *TESTS_OUTCOME(at);
             if (under == 0u)
             {
@@ -436,7 +438,7 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
         {
             TestsCover cover;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_tests.cell, .offset = TESTS_COVER_AT(at), .dst = &cover, .bytes = sizeof(cover)});
+                .cell = s_tests.cell, .offset = TESTS_COVER_AT(at), .dst = &cover, .bytes = EMBED_SIZEOF(cover)});
             row->passed += cover.ran;
             row->failed += cover.missed;
         }
@@ -444,7 +446,7 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
     }
     TestsCover cover;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_tests.cell, .offset = TESTS_COVER_AT(under - 1u), .dst = &cover, .bytes = sizeof(cover)});
+        .cell = s_tests.cell, .offset = TESTS_COVER_AT(under - 1u), .dst = &cover, .bytes = EMBED_SIZEOF(cover)});
     row->type = CLI_TESTS_ROW_COVER;
     const unsigned long long path_length = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = s_tests.cell, .offset = TESTS_TEXT_AT(cover.path)});
@@ -462,16 +464,16 @@ void cli_tests_pane_toggle(const CliTestsPaneCfg *args)
 {
     unsigned int file_index = 0u;
     unsigned int under = 0u;
-    if ((s_tests.cell != NULL) &&
+    if ((s_tests.cell != EMBED_NULL) &&
         EMBED_CALL(tests_file_of, TestsPaneCtx, .at = args->at, .file_out = &file_index, .text = (char *)&under) &&
         (under == 0u))
     {
         TestsFile file;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
+            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = EMBED_SIZEOF(file)});
         file.closed = !file.closed;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .src = &file, .bytes = sizeof(file)});
+            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .src = &file, .bytes = EMBED_SIZEOF(file)});
     }
 }
 
@@ -484,14 +486,14 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         // the call reads the tree's tests again first. A file of tests written since the last read runs too
         cli_tests_pane_read(args);
     }
-    if (s_tests.cell == NULL)
+    if (s_tests.cell == EMBED_NULL)
     {
         return 0;
     }
     // the names passed to the run are in a copy of the text that lasts the start
     char *const text =
         g_platform_guard->temporary_buf_alloc((unsigned long long)s_tests.used + 1ULL, g_tests_pane_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -503,10 +505,10 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     {
         TestsTest given_test;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &given_test, .bytes = sizeof(given_test)});
+            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &given_test, .bytes = EMBED_SIZEOF(given_test)});
         given_test.given = (int)(0u);
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .src = &given_test, .bytes = sizeof(given_test)});
+            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .src = &given_test, .bytes = EMBED_SIZEOF(given_test)});
     }
     if (args->failed)
     {
@@ -516,18 +518,18 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
             {
                 TestsTest test;
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                    .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
+                    .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = EMBED_SIZEOF(test)});
                 s_supplied[count] = text + test.id;
                 TestsTest given_test;
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_tests.cell,
                                                                              .offset = TESTS_TEST_AT(at),
                                                                              .dst = &given_test,
-                                                                             .bytes = sizeof(given_test)});
+                                                                             .bytes = EMBED_SIZEOF(given_test)});
                 given_test.given = (int)(1u);
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_tests.cell,
                                                                               .offset = TESTS_TEST_AT(at),
                                                                               .src = &given_test,
-                                                                              .bytes = sizeof(given_test)});
+                                                                              .bytes = EMBED_SIZEOF(given_test)});
                 count += 1u;
             }
         }
@@ -544,7 +546,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         {
             TestsFile file;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
+                .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = EMBED_SIZEOF(file)});
             const char *const path = text + file.path;
             // a run with coverage runs the Python files alone, since cargo test records none
             if (args->cover && EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = path))
@@ -559,12 +561,12 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_tests.cell,
                                                                              .offset = TESTS_TEST_AT(at),
                                                                              .dst = &given_test,
-                                                                             .bytes = sizeof(given_test)});
+                                                                             .bytes = EMBED_SIZEOF(given_test)});
                 given_test.given = (int)(1u);
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_tests.cell,
                                                                               .offset = TESTS_TEST_AT(at),
                                                                               .src = &given_test,
-                                                                              .bytes = sizeof(given_test)});
+                                                                              .bytes = EMBED_SIZEOF(given_test)});
             }
         }
         if (count == 0u)
@@ -575,9 +577,9 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         }
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long number = 0ULL;
-    const CliJsonSink sink = {cli_tests_pane_event, NULL};
+    const CliJsonSink sink = {cli_tests_pane_event, EMBED_NULL};
     s_ended = 0;
     s_running = 1;
     const int started = EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = args->root,
@@ -610,7 +612,7 @@ int cli_tests_pane_running(const CliTestsPaneCfg *args)
 int cli_tests_pane_any_failed(const CliTestsPaneCfg *args)
 {
     (void)args;
-    for (unsigned int at = 0u; (s_tests.cell != NULL) && (at < s_tests.tests); at += 1u)
+    for (unsigned int at = 0u; (s_tests.cell != EMBED_NULL) && (at < s_tests.tests); at += 1u)
     {
         if (*TESTS_OUTCOME(at) == CLI_TESTS_FAILED)
         {
@@ -631,7 +633,7 @@ EMBED_INLINE unsigned long long tests_integer(const TestsPaneCtx *args)
                                    ? json->text + json->node[member].text
                                    : "";
     return EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = digits, .at = 0ULL,
-                      .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = POOL_BYTES}), .end = NULL);
+                      .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = POOL_BYTES}), .end = EMBED_NULL);
 }
 
 // a number member of `node` in `json`, written in seconds with a fraction, in milliseconds. 0 where it has none, or
@@ -679,7 +681,7 @@ EMBED_INLINE const char *tests_string(const TestsPaneCtx *args)
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
     *(unsigned long long *)args->file_out = length;
-    return (text != NULL) ? text : "";
+    return (text != EMBED_NULL) ? text : "";
 }
 
 // the test whose name is `text` of `length` bytes: its place, or TESTS_TESTS where none has it
@@ -689,7 +691,7 @@ EMBED_INLINE unsigned int tests_by_id(const TestsPaneCtx *args)
     {
         TestsTest test;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
+            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = EMBED_SIZEOF(test)});
         if (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = s_tests.cell,
                                                                       .offset = TESTS_TEXT_AT(test.id),
                                                                       .src = args->text,
@@ -710,7 +712,7 @@ EMBED_INLINE unsigned int tests_file_holding(const TestsPaneCtx *args)
     {
         TestsFile file;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
+            .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = EMBED_SIZEOF(file)});
         if ((args->at >= file.first) && (args->at < file.first + file.count)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         {
             return file_index;
@@ -725,7 +727,7 @@ EMBED_INLINE void tests_started(const TestsPaneCtx *args)
     unsigned long long length = 0ULL;
     const char *const runner = EMBED_CALL(tests_string, TestsPaneCtx, .json = args->json, .node = args->node,
                                           .name = "runner", .file_out = (unsigned int *)&length);
-    VerbaLinea line = {s_tests.runner, sizeof(s_tests.runner), 0ULL};
+    VerbaLinea line = {s_tests.runner, EMBED_SIZEOF(s_tests.runner), 0ULL};
     mmgr_line_put_n(&line, runner, length);
     (void)mmgr_line_finish(&line);
     // a run's processes are few
@@ -735,7 +737,7 @@ EMBED_INLINE void tests_started(const TestsPaneCtx *args)
     {
         TestsTest test;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
+            .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = EMBED_SIZEOF(test)});
         if (test.given)
         {
             *TESTS_OUTCOME(at) = CLI_TESTS_RUNNING;
@@ -758,8 +760,8 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
         return;
     }
     TestsTest test;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = EMBED_SIZEOF(test)});
     const char *const how = EMBED_CALL(tests_string, TestsPaneCtx, .json = json, .node = outcome, .name = "outcome",
                                        .file_out = (unsigned int *)&length);
     unsigned int result = CLI_TESTS_NONE;
@@ -806,8 +808,8 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
             file_index = EMBED_CALL(tests_file_holding, TestsPaneCtx, .at = at);
         }
     }
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .src = &test, .bytes = sizeof(test)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .src = &test, .bytes = EMBED_SIZEOF(test)});
     if (file_index != TESTS_FILES)
     {
         *TESTS_FILE_MESSAGES(file_index) = *TESTS_FILE_MESSAGES(file_index) + 1u;
@@ -854,15 +856,15 @@ EMBED_INLINE void tests_coverage(const TestsPaneCtx *args)
             for (unsigned int item = json->node[missed].first; item != JSON_NONE; item = json->node[item].next)
             {
                 const char *const digits = json->text + json->node[item].text;
-                const unsigned long long line =
-                    EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = digits, .at = 0ULL,
-                               .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = POOL_BYTES}), .end = NULL);
+                const unsigned long long line = EMBED_CALL(
+                    text_at_size.number, TextAtSizeCfg, .text = digits, .at = 0ULL,
+                    .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = POOL_BYTES}), .end = EMBED_NULL);
                 first = (line < first) ? line : first;
             }
             cover.first_missed = (first != ~0ULL) ? first : 0ULL;
         }
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_tests.cell, .offset = TESTS_COVER_AT(count), .src = &cover, .bytes = sizeof(cover)});
+            .cell = s_tests.cell, .offset = TESTS_COVER_AT(count), .src = &cover, .bytes = EMBED_SIZEOF(cover)});
         count += 1u;
     }
     s_tests.covers = count;
@@ -881,7 +883,7 @@ EMBED_INLINE void tests_done(const TestsPaneCtx *args)
     unsigned long long length = 0ULL;
     const char *const message = EMBED_CALL(tests_string, TestsPaneCtx, .json = json, .node = args->node,
                                            .name = "message", .file_out = (unsigned int *)&length);
-    VerbaLinea line = {s_tests.message, sizeof(s_tests.message), 0ULL};
+    VerbaLinea line = {s_tests.message, EMBED_SIZEOF(s_tests.message), 0ULL};
     mmgr_line_put_n(&line, message, length);
     (void)mmgr_line_finish(&line);
     for (unsigned int at = 0u; at < s_tests.tests; at += 1u)
@@ -898,16 +900,16 @@ EMBED_INLINE void tests_done(const TestsPaneCtx *args)
 // the report `json` of `size` bytes read into the rows, on the window's thread
 static void tests_report_read(const EachJsonSizeCfg *args)
 {
-    if (s_tests.cell == NULL)
+    if (s_tests.cell == EMBED_NULL)
     {
         return;
     }
     Json tree;
     Json *const json = &tree;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char quiet[256];
-    VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = json, .text = args->json, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &ignored, .owner = g_tests_pane_owner);
@@ -931,8 +933,8 @@ static void tests_report_read(const EachJsonSizeCfg *args)
         EMBED_CALL(tests_done, TestsPaneCtx, .json = json, .node = root);
     }
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // A report of a run, in a movable cell of its own: its bytes, then its text and a NUL. The run's thread pushes it on
@@ -941,17 +943,17 @@ static void tests_report_read(const EachJsonSizeCfg *args)
 void cli_tests_pane_event(const EachJsonSizeCfg *args)
 {
     const unsigned long long size = args->size;
-    const unsigned long long bytes = sizeof(size) + size + 1ULL;
+    const unsigned long long bytes = EMBED_SIZEOF(size) + size + 1ULL;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_tests_pane_owner);
     static const char s_end = '\0';
     const int written =
-        (cell != NULL) &&
+        (cell != EMBED_NULL) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &size, .bytes = sizeof(size)}) &&
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &size, .bytes = EMBED_SIZEOF(size)}) &&
         ((size == 0ULL) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                               .cell = cell, .offset = sizeof(size), .src = args->json, .bytes = size})) &&
+                               .cell = cell, .offset = EMBED_SIZEOF(size), .src = args->json, .bytes = size})) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
+            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = EMBED_SIZEOF(s_end)});
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_tests_pane_owner);
@@ -975,24 +977,24 @@ void cli_tests_pane_event(const EachJsonSizeCfg *args)
                      &s_reports, stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_report_turnstiles, address, &s_reports,
                      stamp, (void *)(embed_word)cell, &found);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
 }
 
-// The cell of the next report on the ring, which the window's thread pops, and its place released. The cell, or NULL
-// where no report waits. The caller gives the cell back
+// The cell of the next report on the ring, which the window's thread pops, and its place released. The cell, or
+// EMBED_NULL where no report waits. The caller gives the cell back
 static const CarcerMovableEntry *tests_report_taken(void)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&s_reports, s_report_taken, &stamp))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_report_turnstiles, address, &s_reports,
                      stamp, &popped, &found);
@@ -1009,17 +1011,18 @@ int cli_tests_pane_changed(const CliTestsPaneCfg *args)
 {
     (void)args;
     int changed = 0;
-    for (const CarcerMovableEntry *cell = tests_report_taken(); cell != NULL; cell = tests_report_taken())
+    for (const CarcerMovableEntry *cell = tests_report_taken(); cell != EMBED_NULL; cell = tests_report_taken())
     {
         unsigned long long size = 0ULL;
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
-        const unsigned long long bytes = sizeof(size) + size + 1ULL;
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &size, .bytes = EMBED_SIZEOF(size)});
+        const unsigned long long bytes = EMBED_SIZEOF(size) + size + 1ULL;
         char *const read = g_platform_guard->temporary_buf_alloc(bytes, g_tests_pane_owner);
-        if ((read != NULL) && g_platform_guard->movable_buf_read(
-                                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
+        if ((read != EMBED_NULL) && g_platform_guard->movable_buf_read(
+                                        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
         {
-            tests_report_read(&(EachJsonSizeCfg){.context = NULL, .json = read + sizeof(size), .size = size});
+            tests_report_read(
+                &(EachJsonSizeCfg){.context = EMBED_NULL, .json = read + EMBED_SIZEOF(size), .size = size});
         }
         g_platform_guard->buf_release(read, g_tests_pane_owner);
         (void)g_platform_guard->movable_buf_release(cell, g_tests_pane_owner);
@@ -1038,7 +1041,7 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
 {
     VerbaLinea line = {args->text, CLI_TESTS_SUMMARY, 0ULL};
     *args->failed_out = 0;
-    if (s_tests.cell == NULL)
+    if (s_tests.cell == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -1049,7 +1052,7 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
         {
             TestsTest test;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
+                .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = EMBED_SIZEOF(test)});
             const unsigned int outcome = *TESTS_OUTCOME(at);
             done += (test.given && (outcome != CLI_TESTS_RUNNING) && (outcome != CLI_TESTS_NONE)) ? 1u : 0u;
         }
@@ -1113,7 +1116,7 @@ void cli_tests_pane_parallel_set(const CliTestsPaneCfg *args)
     s_parallel = args->on;
     char folder[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         (void)state_value_save(&(StateValueCfg){

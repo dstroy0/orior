@@ -27,7 +27,7 @@ typedef struct WorkTable WorkTable;
 #define WORK_CURSOR 3u
 #define WORK_EDITED 4u
 
-// The state of the host: the open table, NULL for none, and how many rows the view scrolled off its top
+// The state of the host: the open table, EMBED_NULL for none, and how many rows the view scrolled off its top
 typedef struct
 {
     const WorkTable *open;
@@ -41,15 +41,17 @@ typedef struct
 // - the control or row `index` pressed;
 // - the wheel turned `rows` rows. A turn of none brings the first change of the view into sight;
 // - the key `name` pressed, and `length` bytes of `text` typed. Each of these four gives one of the answers above;
-// - the menu at `index`, built as the own rows of the menus: 1 where it has any, NULL for none;
+// - the menu at `index`, built as the own rows of the menus: 1 where it has any, EMBED_NULL for none;
 // - the view closed, with its data let go;
-// - the pointer moved to x, y while a press on the view holds, which gives one of the answers above. NULL for none;
-// - the press let go. NULL for none;
+// - the pointer moved to x, y while a press on the view holds, which gives one of the answers above. EMBED_NULL for
+// none;
+// - the press let go. EMBED_NULL for none;
 // - the control or row `index` pressed with the right button, which gives one of the answers above. A view that takes
 //   it holds the press until the release, as a press of the left button does. WORK_PASSED leaves the press to the
-//   menu of the view. NULL for none;
-// - the pointer moved to x, y with no press on the view. NULL for none;
-// - the control or row `index` pressed with the middle button, as `right_press` takes the right one. NULL for none.
+//   menu of the view. EMBED_NULL for none;
+// - the pointer moved to x, y with no press on the view. EMBED_NULL for none;
+// - the control or row `index` pressed with the middle button, as `right_press` takes the right one. EMBED_NULL for
+// none.
 struct WorkTable
 {
     const char *name;
@@ -95,7 +97,7 @@ struct WorkTable
 // button gives what a press of the right button gives.
 //
 // A press gives a command to `command_run`, with `context` as its first word. The call gives 1 where the command ran.
-// It is NULL where the program has no commands.
+// It is EMBED_NULL where the program has no commands.
 //
 // A press and a move hold the modifier keys down in `mods`, as MOD_* bits. A press also holds the count of the
 // presses in a row in `clicks`, 2 for a double press

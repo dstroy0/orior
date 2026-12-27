@@ -45,10 +45,10 @@ static int skeleton_made(void)
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     // the text is a few hundred bytes
-    const unsigned int length = (unsigned int)sizeof(s_text) - 1u;
+    const unsigned int length = (unsigned int)EMBED_SIZEOF(s_text) - 1u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }

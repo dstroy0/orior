@@ -34,7 +34,7 @@ int bitwise_record_loaded(BitwiseLoaded *loaded)
     if (s_bitwise_counting != 0)
     {
         bitwise_count(cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     return cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) != CYCLE_ERROR;
@@ -82,7 +82,7 @@ void bitwise_field(BitwiseProgram *program, unsigned int bits)
 
 int bitwise_load(const BitwiseProgram *program, BitwiseLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     const KeymathRecordRequest encode_request = {program->steps,
                                                  program->count,
                                                  program->field_bits,
@@ -90,7 +90,7 @@ int bitwise_load(const BitwiseProgram *program, BitwiseLoaded *loaded)
                                                  1u,
                                                  program->outputs,
                                                  program->output_count,
-                                                 NULL,
+                                                 EMBED_NULL,
                                                  0u,
                                                  &loaded->key,
                                                  &loaded->error};
@@ -128,39 +128,45 @@ void bitwise_run(BitwiseLoaded *loaded, const unsigned int *atoms, unsigned int 
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
-                                         host_out,        &loaded->error};
+    const CycleRecordHostRequest host = {
+        &loaded->layout, {atoms, EMBED_NULL, EMBED_NULL}, {count, 0ULL, 0ULL}, EMBED_NULL, count, host_out,
+        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     if (s_bitwise_counting != 0)
     {
         // the record, the atoms and the records of the run, and the cells of the run
         bitwise_count(cycle_record_bytes(&loaded->layout) +
-                      platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
-                      platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                      platform_cell_bytes((unsigned long long)count * in_limbs * EMBED_SIZEOF(unsigned int)) +
+                      platform_cell_bytes((unsigned long long)count * out_limbs * EMBED_SIZEOF(unsigned int)) +
                       cycle_record_run_bytes(out_limbs, count));
         if (*host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int));
         }
         *device_ran = *host_ran;
         return;
     }
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
+    int ok =
+        (platform_device_room_taken((embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+        (platform_device_room_taken((embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_record)) &&
+        (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
-            &loaded->error};
+        const CycleRecordRunRequest run = {loaded->record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {count, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           count,
+                                           device_record,
+                                           &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok && (platform_device_crossed_out(device_out, device_record,
-                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
+                                                (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);

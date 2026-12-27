@@ -39,7 +39,7 @@ static int pack_gap_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-// a cell of the temporary tier of `count` elements of `size` bytes, NULL where the pool cannot meet it
+// a cell of the temporary tier of `count` elements of `size` bytes, EMBED_NULL where the pool cannot meet it
 static void *pack_cell(unsigned long long count, unsigned long long size)
 {
     return platform_cell_taken(count * size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -328,28 +328,28 @@ int program_main(int argc, char **argv)
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--dims", .ci = EMBED_FALSE))
         {
-            dims = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
+            dims = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = EMBED_NULL);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--fraction", .ci = EMBED_FALSE))
         {
-            fraction = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
+            fraction = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = argv[at + 1], .end = EMBED_NULL);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--candidates", .ci = EMBED_FALSE))
         {
-            candidates = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
+            candidates = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = EMBED_NULL);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--seed", .ci = EMBED_FALSE))
         {
-            seed = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1], .end = NULL,
-                                                  .base = 10);
+            seed = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1],
+                                                  .end = EMBED_NULL, .base = 10);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--wide", .ci = EMBED_FALSE))
         {
-            wide_math = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
+            wide_math = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = EMBED_NULL);
         }
     }
 
@@ -374,11 +374,11 @@ int program_main(int argc, char **argv)
      * a number chosen in advance runs out. */
     int block = 256;
     int batch = 4096;
-    float *scratch = NULL;
-    int *flags = NULL;
-    float *placed = NULL;
+    float *scratch = EMBED_NULL;
+    int *flags = EMBED_NULL;
+    float *placed = EMBED_NULL;
 
-    if (!platform_device_room_taken((embed_word)batch * dims * sizeof(float), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken((embed_word)batch * dims * EMBED_SIZEOF(float), platform_place_g_program_owner, 1,
                                     (void **)&scratch))
     {
         {
@@ -392,7 +392,7 @@ int program_main(int argc, char **argv)
         }
         return 1;
     }
-    (void)platform_device_room_taken((embed_word)batch * sizeof(int), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken((embed_word)batch * EMBED_SIZEOF(int), platform_place_g_program_owner, 1,
                                      (void **)&flags);
 
     /* One batch first, to measure what the middle distance between two points on this surface is.
@@ -411,10 +411,10 @@ int program_main(int argc, char **argv)
         return 1;
     }
     // the batch's points and the gaps of 2000 pairs of them, cells of the temporary tier that this measure gives back
-    float *const some = (float *)pack_cell((unsigned long long)batch * dims, sizeof(float));
-    float *const gaps = (float *)pack_cell(2000ULL, sizeof(float));
-    float *const gaps_room = (float *)pack_cell(2000ULL, sizeof(float));
-    if ((some == NULL) || (gaps == NULL) || (gaps_room == NULL))
+    float *const some = (float *)pack_cell((unsigned long long)batch * dims, EMBED_SIZEOF(float));
+    float *const gaps = (float *)pack_cell(2000ULL, EMBED_SIZEOF(float));
+    float *const gaps_room = (float *)pack_cell(2000ULL, EMBED_SIZEOF(float));
+    if ((some == EMBED_NULL) || (gaps == EMBED_NULL) || (gaps_room == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -425,7 +425,7 @@ int program_main(int argc, char **argv)
         }
         return 1;
     }
-    (void)platform_device_crossed_out(some, scratch, (embed_word)batch * dims * sizeof(float));
+    (void)platform_device_crossed_out(some, scratch, (embed_word)batch * dims * EMBED_SIZEOF(float));
     unsigned int gap_count = 0u;
     for (int pair = 0; pair < 2000; pair++)
     {
@@ -438,7 +438,7 @@ int program_main(int argc, char **argv)
         gaps[gap_count] = pack_root(apart(&some[(embed_word)one * dims], &some[(embed_word)two * dims], dims));
         gap_count += 1u;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = gaps, .bytes = sizeof(float), .scratch = gaps_room,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = gaps, .bytes = EMBED_SIZEOF(float), .scratch = gaps_room,
                      .count = gap_count, .order = pack_gap_order);
     float typical = (gap_count == 0u) ? 1.0f : gaps[gap_count / 2u];
     platform_cell_released(gaps_room, platform_place_g_program_owner);
@@ -448,8 +448,8 @@ int program_main(int argc, char **argv)
     float limit = gap * gap;
 
     int capacity = 300000;
-    if (!platform_device_room_taken((embed_word)capacity * dims * sizeof(float), platform_place_g_program_owner, 1,
-                                    (void **)&placed))
+    if (!platform_device_room_taken((embed_word)capacity * dims * EMBED_SIZEOF(float), platform_place_g_program_owner,
+                                    1, (void **)&placed))
     {
         {
             EngineNote engine_note;
@@ -463,10 +463,10 @@ int program_main(int argc, char **argv)
 
     // a batch's points, which of them clear the set, and the accepted set itself on the host, cells of the temporary
     // tier at their counts that the run gives back as it ends
-    float *const here = (float *)pack_cell((unsigned long long)batch * dims, sizeof(float));
-    int *const clear = (int *)pack_cell((unsigned long long)batch, sizeof(int));
-    float *const mine = (float *)pack_cell((unsigned long long)capacity * dims, sizeof(float));
-    if ((here == NULL) || (clear == NULL) || (mine == NULL))
+    float *const here = (float *)pack_cell((unsigned long long)batch * dims, EMBED_SIZEOF(float));
+    int *const clear = (int *)pack_cell((unsigned long long)batch, EMBED_SIZEOF(int));
+    float *const mine = (float *)pack_cell((unsigned long long)capacity * dims, EMBED_SIZEOF(float));
+    if ((here == EMBED_NULL) || (clear == EMBED_NULL) || (mine == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -499,8 +499,8 @@ int program_main(int argc, char **argv)
             PLATFORM_DEVICE_LAUNCH(clear_of_placed, (wide + block - 1) / block, block, 0u, placed, count, scratch, wide,
                                    dims, limit, flags);
         }
-        (void)platform_device_crossed_out(clear, flags, (embed_word)wide * sizeof(int));
-        (void)platform_device_crossed_out(here, scratch, (embed_word)wide * dims * sizeof(float));
+        (void)platform_device_crossed_out(clear, flags, (embed_word)wide * EMBED_SIZEOF(int));
+        (void)platform_device_crossed_out(here, scratch, (embed_word)wide * dims * EMBED_SIZEOF(float));
         tried += wide;
 
         /* The device reported which candidates clear everything accepted before this batch began. What it
@@ -535,7 +535,7 @@ int program_main(int argc, char **argv)
                 break;
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &mine[(embed_word)count * dims], .src = candidate,
-                       .bytes = (embed_word)dims * sizeof(float));
+                       .bytes = (embed_word)dims * EMBED_SIZEOF(float));
             count++;
             added++;
         }
@@ -543,7 +543,7 @@ int program_main(int argc, char **argv)
         if (added > 0)
         {
             (void)platform_device_crossed_into(placed + (embed_word)was * dims, &mine[(embed_word)was * dims],
-                                               (embed_word)added * dims * sizeof(float));
+                                               (embed_word)added * dims * EMBED_SIZEOF(float));
         }
         if (count >= capacity)
         {

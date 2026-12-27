@@ -79,7 +79,7 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = base, .frame = args->positioned, .palette = palette,
                      .controls_steady = args->positioned->controls_pane_share >= FIXED_ONE);
     // a window with no menu bar has no titles to lay out
-    if (menubar != NULL)
+    if (menubar != EMBED_NULL)
     {
         EMBED_CALL(window_menubar_bar.titles_layout, WindowMenubarBarCfg, .menubar = menubar,
                    .frame = args->positioned);
@@ -90,7 +90,7 @@ int window_stages_init(const WindowStagesAutohideCfg *args)
 {
     Autohide *claim = args->claim;
     const WindowFrame *frame = args->frame;
-    args->stages->stage = NULL;
+    args->stages->stage = EMBED_NULL;
     args->stages->count = 0u;
     const unsigned long long claim_end_ms =
         EMBED_CALL(autohide.animation_end_ms, AutohideCfg, .autohide_read = claim, .time_ms = args->time_ms);
@@ -117,19 +117,19 @@ int window_stages_init(const WindowStagesAutohideCfg *args)
                                         .end_ms = end_ms));
         words += (2ULL * (unsigned long long)args->base->bands) + 2ULL;
         runs += args->base->run_first[args->base->bands];
-        titles += (args->menubar != NULL) ? args->menubar->titles : 0u;
+        titles += (args->menubar != EMBED_NULL) ? args->menubar->titles : 0u;
     }
-    const unsigned long long stage_bytes = (unsigned long long)count * sizeof(WindowStage);
-    const unsigned long long word_bytes = words * sizeof(unsigned int);
-    const unsigned long long run_bytes = runs * sizeof(BaseRun);
-    const unsigned long long title_bytes = titles * sizeof(WindowTitle);
+    const unsigned long long stage_bytes = (unsigned long long)count * EMBED_SIZEOF(WindowStage);
+    const unsigned long long word_bytes = words * EMBED_SIZEOF(unsigned int);
+    const unsigned long long run_bytes = runs * EMBED_SIZEOF(BaseRun);
+    const unsigned long long title_bytes = titles * EMBED_SIZEOF(WindowTitle);
     // the runs and the titles lie on the stages' alignment, and the call pads the words up to it
     const unsigned long long word_capacity = (word_bytes + 7ULL) & ~7ULL;
     // the stages, the words, the runs and the titles lie in the stages part of the block, positioned anew each time
     unsigned char *const cell = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_STAGES,
                                            .bytes = stage_bytes + word_capacity + run_bytes + title_bytes);
     EMBED_CALL(stages_bands_append, StagesCtx, .claim = claim, .panel_bands = &from);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -154,21 +154,21 @@ int window_stages_init(const WindowStagesAutohideCfg *args)
         const unsigned int band_runs = args->base->run_first[bands];
         memor.cpy(&(MemoriaCfg){.dst = word_text,
                                 .src = args->base->band_from,
-                                .bytes = ((unsigned long long)bands + 1ULL) * sizeof(unsigned int)});
+                                .bytes = ((unsigned long long)bands + 1ULL) * EMBED_SIZEOF(unsigned int)});
         memor.cpy(&(MemoriaCfg){.dst = word_text + bands + 1u,
                                 .src = args->base->run_first,
-                                .bytes = ((unsigned long long)bands + 1ULL) * sizeof(unsigned int)});
+                                .bytes = ((unsigned long long)bands + 1ULL) * EMBED_SIZEOF(unsigned int)});
         memor.cpy(&(MemoriaCfg){
-            .dst = run, .src = args->base->run, .bytes = (unsigned long long)band_runs * sizeof(BaseRun)});
+            .dst = run, .src = args->base->run, .bytes = (unsigned long long)band_runs * EMBED_SIZEOF(BaseRun)});
         one->map = (BaseMap){bands, word_text, word_text + bands + 1u, run};
         one->title = title;
         one->titles = 0u;
         one->folded_from = 0u;
-        if (args->menubar != NULL)
+        if (args->menubar != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = title,
                                     .src = args->menubar->title,
-                                    .bytes = (unsigned long long)args->menubar->titles * sizeof(WindowTitle)});
+                                    .bytes = (unsigned long long)args->menubar->titles * EMBED_SIZEOF(WindowTitle)});
             one->titles = args->menubar->titles;
             one->folded_from = args->menubar->folded_from;
         }
@@ -186,9 +186,9 @@ int window_stages_init(const WindowStagesAutohideCfg *args)
 
 const WindowStage *window_stages_at(const WindowStagesReadCfg *args)
 {
-    if (args->stages_read->stage == NULL)
+    if (args->stages_read->stage == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (args->time_ms >= args->stages_read->end_ms)
     {

@@ -66,8 +66,8 @@ static unsigned int ladder_draw(void)
 static OriorExactInteger *ladder_value(void)
 {
     OriorExactInteger *const value = (OriorExactInteger *)platform_cell_taken(
-        sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (value == NULL)
+        EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (value == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -109,9 +109,9 @@ static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger
 {
     const embed_word left_used = ladder_used(left);
     const embed_word right_used = ladder_used(right);
-    embed_u32 *const wide = (embed_u32 *)platform_cell_cleared(left_used + right_used + 1u, sizeof(embed_u32),
+    embed_u32 *const wide = (embed_u32 *)platform_cell_cleared(left_used + right_used + 1u, EMBED_SIZEOF(embed_u32),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (wide == NULL)
+    if (wide == EMBED_NULL)
     {
         return 0;
     }
@@ -185,7 +185,7 @@ static double ladder_divide_seconds(OriorExactStatus (*divide)(const OriorExactI
 }
 
 // the long multiplication, for timing, through the same signature
-static OriorExactInteger *s_long_scratch = NULL;
+static OriorExactInteger *s_long_scratch = EMBED_NULL;
 
 static OriorExactStatus ladder_long(const OriorExactInteger *left, const OriorExactInteger *right,
                                     OriorExactInteger *result)
@@ -193,7 +193,7 @@ static OriorExactStatus ladder_long(const OriorExactInteger *left, const OriorEx
     (void)s_long_scratch;
     const embed_word left_used = ladder_used(left);
     const embed_word right_used = ladder_used(right);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = result->limb, .bytes = sizeof(result->limb), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = result->limb, .bytes = EMBED_SIZEOF(result->limb), .val = 0);
     for (embed_word low = 0u; low < left_used; low++)
     {
         unsigned long long carry = 0ULL;
@@ -251,7 +251,7 @@ int program_main(int argc, char **argv)
     unsigned int size_count = 0u;
     const embed_word marks[] = {1u,   2u,   3u,   31u,  32u,  33u,   63u,   64u,   65u,
                                 100u, 127u, 128u, 129u, 500u, 1023u, 1024u, 1025u, 3000u};
-    for (unsigned int at = 0u; at < (sizeof(marks) / sizeof(marks[0])); at++)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(marks) / EMBED_SIZEOF(marks[0])); at++)
     {
         if (marks[at] <= half)
         {

@@ -110,15 +110,16 @@ static int khw_ksc_path(const char *path, char *ksc, embed_word room)
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
     const embed_word stem =
-        (dot != NULL) ? (embed_word)(dot - path)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const embed_word extension = (dot != NULL) ? sizeof(s_extension) : 1u;
+        (dot != EMBED_NULL) ? (embed_word)(dot - path)
+                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word extension = (dot != EMBED_NULL) ? EMBED_SIZEOF(s_extension) : 1u;
     if ((stem + extension) > room)
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ksc, .src = path, .bytes = stem);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ksc + stem, .src = (dot != NULL) ? s_extension : "", .bytes = extension);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ksc + stem, .src = (dot != EMBED_NULL) ? s_extension : "",
+               .bytes = extension);
     return 1;
 }
 
@@ -128,11 +129,11 @@ static int khw_ksc_path(const char *path, char *ksc, embed_word room)
 // after it. The result is 1, or 0 where the run holds no such forms or no field covers a run
 static int khw_gate_wide_read(const char *ksc, const char *part, KhwWide *wide)
 {
-    const unsigned char *found = NULL;
+    const unsigned char *found = EMBED_NULL;
     unsigned long long found_size = 0ULL;
     unsigned int load_bits = 0u;
     unsigned int store_bits = 0u;
-    if (!qry_member_blob(KHW_FOUND_NAME, &found, &found_size, NULL) ||
+    if (!qry_member_blob(KHW_FOUND_NAME, &found, &found_size, EMBED_NULL) ||
         !khw_machine_begun(&s_machine, found, found_size, part) || !khw_wide_runs_read(&s_machine, wide) ||
         !khw_field_covering_read(ksc, wide->load_first, wide->load_last, &wide->load_first, &load_bits) ||
         !khw_field_covering_read(ksc, wide->store_first, wide->store_last, &wide->store_first, &store_bits))
@@ -169,7 +170,7 @@ int program_main(int count, char **word)
         // the kernel, read out of the container and appended for the protocol as `answers` (kernel_blob.h). It is its
         // head, then the encoding of each place as the container stores it
         char ksc[1024];
-        if (!khw_kernel_read(layout) || !khw_ksc_path(path, ksc, sizeof(ksc)))
+        if (!khw_kernel_read(layout) || !khw_ksc_path(path, ksc, EMBED_SIZEOF(ksc)))
         {
             return 1;
         }
@@ -180,13 +181,14 @@ int program_main(int count, char **word)
         const KernelBlobHead head = {
             s_kernel_places, s_registers, (from < s_kernel_places) ? from : 0u,
             ((place != KHW_PROBE_PLACE_NONE) && (place < s_kernel_places)) ? place : KERNEL_BLOB_PLACE_NONE};
-        static unsigned char s_kernel_blob[sizeof(KernelBlobHead) + sizeof(s_kernel_text)];
+        static unsigned char s_kernel_blob[EMBED_SIZEOF(KernelBlobHead) + EMBED_SIZEOF(s_kernel_text)];
         const embed_word code = (embed_word)s_kernel_places * KHW_INSTRUCTION;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob, .src = &head, .bytes = sizeof(head));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob + sizeof(head), .src = s_kernel_text, .bytes = code);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob, .src = &head, .bytes = EMBED_SIZEOF(head));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob + EMBED_SIZEOF(head), .src = s_kernel_text,
+                   .bytes = code);
         const QryShared *const run = qry_member_run();
-        const int appended =
-            (run != NULL) && (qry_member_append(answers, s_kernel_blob, sizeof(head) + code, QRY_ORDINARY) != 0);
+        const int appended = (run != EMBED_NULL) &&
+                             (qry_member_append(answers, s_kernel_blob, EMBED_SIZEOF(head) + code, QRY_ORDINARY) != 0);
         return appended ? 0 : 1;
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "assemble",
@@ -216,11 +218,11 @@ int program_main(int count, char **word)
         {
             const SassForm *const form = &s_machine.form[at];
             FormsBlobRow *const row = &s_rows[written];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = EMBED_SIZEOF(*row), .val = 0);
             const embed_word relation =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = form->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-            if ((relation == 0u) || (relation >= sizeof(row->relation)) ||
-                !sass_text_placed(form, row->text, sizeof(row->text)))
+            if ((relation == 0u) || (relation >= EMBED_SIZEOF(row->relation)) ||
+                !sass_text_placed(form, row->text, EMBED_SIZEOF(row->text)))
             {
                 continue;
             }
@@ -230,9 +232,9 @@ int program_main(int count, char **word)
             row->high = form->high;
             written += 1u;
         }
-        const unsigned long long bytes = (unsigned long long)written * sizeof(FormsBlobRow);
+        const unsigned long long bytes = (unsigned long long)written * EMBED_SIZEOF(FormsBlobRow);
         const QryShared *const run = qry_member_run();
-        const int appended = (run != NULL) && (qry_member_append(answers, s_rows, bytes, QRY_ORDINARY) != 0);
+        const int appended = (run != EMBED_NULL) && (qry_member_append(answers, s_rows, bytes, QRY_ORDINARY) != 0);
         return appended ? 0 : 1;
     }
     if (!khw_pieces_read(mnemonics))
@@ -246,7 +248,7 @@ int program_main(int count, char **word)
         static TablesSet s_tables;
         char named[256];
         {
-            VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+            VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
             mmgr_line_put(&buffer_line, "build/vendor/nvidia/tables/");
             mmgr_line_put(&buffer_line, part);
             mmgr_line_put(&buffer_line, "_instructions.txt");
@@ -254,9 +256,9 @@ int program_main(int count, char **word)
         }
         // the name is a path from the top of the tree, and the run reads a file at the path under its top
         char tables[512];
-        const unsigned char *text = NULL;
+        const unsigned char *text = EMBED_NULL;
         unsigned long long size = 0ULL;
-        if (!qry_member_top_path(named, tables, sizeof(tables)) || !qry_member_file_blob(tables, &text, &size))
+        if (!qry_member_top_path(named, tables, EMBED_SIZEOF(tables)) || !qry_member_file_blob(tables, &text, &size))
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  orior_khw_machine_write: ");
@@ -287,7 +289,7 @@ int program_main(int count, char **word)
         char ksc[1024];
         unsigned int guard_first = 0u;
         unsigned int guard_bits = 0u;
-        if (khw_ksc_path(path, ksc, sizeof(ksc)) && khw_guard_field_read(ksc, &guard_first, &guard_bits))
+        if (khw_ksc_path(path, ksc, EMBED_SIZEOF(ksc)) && khw_guard_field_read(ksc, &guard_first, &guard_bits))
         {
             khw_guard_field_set(guard_first, guard_bits);
         }
@@ -314,10 +316,10 @@ int program_main(int count, char **word)
     char gate_ksc[1024];
     KhwWide wide;
     const int wide_read =
-        gate && khw_ksc_path(path, gate_ksc, sizeof(gate_ksc)) && khw_gate_wide_read(gate_ksc, part, &wide);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
+        gate && khw_ksc_path(path, gate_ksc, EMBED_SIZEOF(gate_ksc)) && khw_gate_wide_read(gate_ksc, part, &wide);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = EMBED_SIZEOF(s_machine), .val = 0);
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_machine.part, sizeof(s_machine.part));
+        VerbaLinea buffer_line = mmgr_line_over(s_machine.part, EMBED_SIZEOF(s_machine.part));
         mmgr_line_put(&buffer_line, part);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -326,11 +328,11 @@ int program_main(int count, char **word)
     // machine begins with no form
     if (!gate && !costs)
     {
-        const unsigned char *found = NULL;
+        const unsigned char *found = EMBED_NULL;
         unsigned long long found_size = 0ULL;
-        if (!qry_member_blob(KHW_FOUND_NAME, &found, &found_size, NULL))
+        if (!qry_member_blob(KHW_FOUND_NAME, &found, &found_size, EMBED_NULL))
         {
-            found = NULL;
+            found = EMBED_NULL;
             found_size = 0ULL;
         }
         if (!khw_machine_begun(&s_machine, found, found_size, part))
@@ -338,9 +340,9 @@ int program_main(int count, char **word)
             return 1;
         }
         // the found forms that the pass asked again and lets go. Where the run holds no such blob, none goes
-        const unsigned char *left = NULL;
+        const unsigned char *left = EMBED_NULL;
         unsigned long long left_size = 0ULL;
-        if (qry_member_blob(KHW_LEFT_NAME, &left, &left_size, NULL))
+        if (qry_member_blob(KHW_LEFT_NAME, &left, &left_size, EMBED_NULL))
         {
             (void)khw_machine_left(&s_machine, left, left_size);
         }
@@ -368,7 +370,7 @@ int program_main(int count, char **word)
         for (unsigned int at = 0u; at < forms; at += 1u)
         {
             char text[SASS_MACHINE_TEXT];
-            khw_text_composed(&s_form[at], text, sizeof(text));
+            khw_text_composed(&s_form[at], text, EMBED_SIZEOF(text));
             if (text[0] == '\0')
             {
                 continue;
@@ -458,7 +460,7 @@ typedef struct
 static KhwPiece s_piece[KHW_PIECES];
 static unsigned int s_pieces;
 
-// the vendor's instruction set, as khw_tables_set gives it. It is NULL where the writer has none
+// the vendor's instruction set, as khw_tables_set gives it. It is EMBED_NULL where the writer has none
 static const TablesSet *s_tables;
 
 unsigned long long khw_bits_read(unsigned long long low, unsigned long long high, unsigned int first, unsigned int last)
@@ -476,7 +478,7 @@ unsigned long long khw_bits_read(unsigned long long low, unsigned long long high
 int khw_pieces_read(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -489,7 +491,7 @@ int khw_pieces_read(const char *path)
         return 0;
     }
     char line[1024];
-    while (platform_file_text_read(line, sizeof(line), file) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -500,11 +502,11 @@ int khw_pieces_read(const char *path)
         // each tab reached through the line itself, which the loop writes
         const char *const piece_found =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        const char *const reads_found = (piece_found != NULL)
+        const char *const reads_found = (piece_found != EMBED_NULL)
                                             ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = piece_found + 1,
                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t')
-                                            : NULL;
-        if (reads_found == NULL)
+                                            : EMBED_NULL;
+        if (reads_found == EMBED_NULL)
         {
             continue;
         }
@@ -514,23 +516,23 @@ int khw_pieces_read(const char *path)
         *reads = '\0';
         const char *const gloss_found =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = reads + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        char *const gloss = (gloss_found != NULL) ? &line[gloss_found - line] : NULL;
-        if (gloss != NULL)
+        char *const gloss = (gloss_found != EMBED_NULL) ? &line[gloss_found - line] : EMBED_NULL;
+        if (gloss != EMBED_NULL)
         {
             *gloss = '\0';
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].type, sizeof(s_piece[s_pieces].type));
+            VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].type, EMBED_SIZEOF(s_piece[s_pieces].type));
             mmgr_line_put_max(&buffer_line, line, (embed_word)((int)(KHW_PIECE - 1u)));
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].piece, sizeof(s_piece[s_pieces].piece));
+            VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].piece, EMBED_SIZEOF(s_piece[s_pieces].piece));
             mmgr_line_put_max(&buffer_line, piece + 1, (embed_word)((int)(KHW_PIECE - 1u)));
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].reads, sizeof(s_piece[s_pieces].reads));
+            VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].reads, EMBED_SIZEOF(s_piece[s_pieces].reads));
             mmgr_line_put_max(&buffer_line, reads + 1, (embed_word)((int)(KHW_READS - 1u)));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -558,7 +560,7 @@ static int khw_reads_contain(const KhwPiece *piece, const char *word)
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *at = piece->reads;
     while ((at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = word,
-                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)) != NULL)
+                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)) != EMBED_NULL)
     {
         const int before = (at == piece->reads) || (*(at - 1) == ' ');
         const int after = (at[length] == '\0') || (at[length] == ' ');
@@ -571,7 +573,7 @@ static int khw_reads_contain(const KhwPiece *piece, const char *word)
     return 0;
 }
 
-// the piece of type `type` whose reads contain `word`, or NULL where the table gives none
+// the piece of type `type` whose reads contain `word`, or EMBED_NULL where the table gives none
 const char *khw_piece_reading(const char *type, const char *word)
 {
     for (unsigned int at = 0u; at < s_pieces; at += 1u)
@@ -583,10 +585,10 @@ const char *khw_piece_reading(const char *type, const char *word)
             return s_piece[at].piece;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// the piece of type `type` whose own text is `text`, or NULL where the table gives none
+// the piece of type `type` whose own text is `text`, or EMBED_NULL where the table gives none
 static const char *khw_piece_named(const char *type, const char *text)
 {
     for (unsigned int at = 0u; at < s_pieces; at += 1u)
@@ -599,7 +601,7 @@ static const char *khw_piece_named(const char *type, const char *text)
             return s_piece[at].piece;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The name of a form that the part answered `form` of, made from the pieces of the table of the vendor, into
@@ -618,20 +620,20 @@ void khw_name_composed(const KhwForm *form, char *written, embed_word room)
     const char *const type = khw_piece_reading("type", form->relation);
     const char *const operation = khw_piece_reading("operation", form->relation);
     written[0] = '\0';
-    if (operation == NULL)
+    if (operation == EMBED_NULL)
     {
         return;
     }
     embed_word at = 0u;
     VerbaLinea formed_line_1 = mmgr_line_over(&written[at], room - at);
-    mmgr_line_put(&formed_line_1, (type != NULL) ? type : "");
+    mmgr_line_put(&formed_line_1, (type != EMBED_NULL) ? type : "");
     mmgr_line_put(&formed_line_1, operation);
     (void)mmgr_line_finish(&formed_line_1);
     at += (embed_word)(int)formed_line_1.at;
     // the count of sources the part answered fields for, written where the table contains that count for this relation
     char sources[KHW_PIECE];
     {
-        VerbaLinea buffer_line = mmgr_line_over(sources, sizeof(sources));
+        VerbaLinea buffer_line = mmgr_line_over(sources, EMBED_SIZEOF(sources));
         mmgr_line_decimal(&buffer_line, (form->runs > 0u) ? (form->runs - 1u) : 0u, 1u);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -653,7 +655,7 @@ void khw_name_composed(const KhwForm *form, char *written, embed_word room)
     // a test form carries the test that the relation reads. Then comes only the qualifier of the unsigned read, because
     // the vendor writes a signed comparison with no qualifier. Then comes the join of its flag to another
     const char *const test = khw_piece_reading("test", form->relation);
-    if (test != NULL)
+    if (test != EMBED_NULL)
     {
         VerbaLinea formed_line_3 = mmgr_line_over(&written[at], room - at);
         mmgr_line_put(&formed_line_3, ".");
@@ -675,11 +677,11 @@ void khw_name_composed(const KhwForm *form, char *written, embed_word room)
             at += (embed_word)(int)formed_line_6.at;
         }
     }
-    if ((form->signedness_queried != 0) && ((test == NULL) || (form->signed_read == 0)))
+    if ((form->signedness_queried != 0) && ((test == EMBED_NULL) || (form->signed_read == 0)))
     {
         const char *const read_as =
             khw_piece_named("qualifier", (form->signed_read != 0) ? KHW_PIECE_SIGNED : KHW_PIECE_UNSIGNED);
-        if (read_as != NULL)
+        if (read_as != EMBED_NULL)
         {
             VerbaLinea formed_line_4 = mmgr_line_over(&written[at], room - at);
             mmgr_line_put(&formed_line_4, ".");
@@ -689,7 +691,7 @@ void khw_name_composed(const KhwForm *form, char *written, embed_word room)
         }
     }
     const char *const join = khw_piece_reading("join", form->relation);
-    if (join != NULL)
+    if (join != EMBED_NULL)
     {
         VerbaLinea formed_line_5 = mmgr_line_over(&written[at], room - at);
         mmgr_line_put(&formed_line_5, ".");
@@ -698,10 +700,11 @@ void khw_name_composed(const KhwForm *form, char *written, embed_word room)
         at += (embed_word)(int)formed_line_5.at;
     }
     // the qualifiers that the vendor's instruction set gives the encoding, where the `qualified` row reads the relation
-    const TablesClass *const class_ = ((s_tables != NULL) && (khw_piece_reading("qualified", form->relation) != NULL))
-                                          ? tables_class_of(s_tables, form->low, form->high)
-                                          : NULL;
-    if ((class_ != NULL) && (at < room))
+    const TablesClass *const class_ =
+        ((s_tables != EMBED_NULL) && (khw_piece_reading("qualified", form->relation) != EMBED_NULL))
+            ? tables_class_of(s_tables, form->low, form->high)
+            : EMBED_NULL;
+    if ((class_ != EMBED_NULL) && (at < room))
     {
         (void)tables_class_qualified(s_tables, class_, form->low, form->high, &written[at], room - at);
     }
@@ -714,9 +717,9 @@ void khw_tables_set(const struct TablesSetTag *tables)
 
 int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part)
 {
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = machine, .bytes = sizeof(*machine), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = machine, .bytes = EMBED_SIZEOF(*machine), .val = 0);
     }
     else if (!sass_machine_bytes_read(machine, found, size, KHW_FOUND_NAME))
     {
@@ -724,8 +727,8 @@ int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned
     }
     // the part of the pass names the machine, and the field cuts a longer name to what it fits
     {
-        VerbaLinea buffer_line = mmgr_line_over(machine->part, sizeof(machine->part));
-        mmgr_line_put_max(&buffer_line, part, (embed_word)((int)(sizeof(machine->part) - 1u)));
+        VerbaLinea buffer_line = mmgr_line_over(machine->part, EMBED_SIZEOF(machine->part));
+        mmgr_line_put_max(&buffer_line, part, (embed_word)((int)(EMBED_SIZEOF(machine->part) - 1u)));
         (void)mmgr_line_finish(&buffer_line);
     }
     return 1;
@@ -736,13 +739,13 @@ unsigned int khw_machine_left(SassMachine *machine, const unsigned char *left, u
     unsigned int taken_out = 0u;
     unsigned long long at = 0ULL;
     char line[256];
-    while (line_read(left, size, &at, line, sizeof(line)))
+    while (line_read(left, size, &at, line, EMBED_SIZEOF(line)))
     {
         char relation[SASS_MACHINE_TOKEN];
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
         const char *words = line;
-        if (line_word(&words, relation, sizeof(relation)) && line_number(&words, 1, &low) &&
+        if (line_word(&words, relation, EMBED_SIZEOF(relation)) && line_number(&words, 1, &low) &&
             line_number(&words, 1, &high))
         {
             taken_out += (unsigned int)sass_machine_form_left(machine, low, high, relation);
@@ -775,7 +778,7 @@ static inline int kernel_text_order(const char *left, const char *right, embed_w
 // enters, the registers that a thread of it uses, and its code. The result is 1, or 0 with the reason printed
 int khw_kernel_read(const char *path)
 {
-    s_pattern_size = cubin_pattern_read(path, s_pattern, sizeof(s_pattern), s_kernel, sizeof(s_kernel));
+    s_pattern_size = cubin_pattern_read(path, s_pattern, EMBED_SIZEOF(s_pattern), s_kernel, EMBED_SIZEOF(s_kernel));
     if (s_pattern_size == 0ULL)
     {
         return 0;
@@ -796,7 +799,7 @@ int khw_kernel_read(const char *path)
         return 0;
     }
     if ((sizes[0] == 0ULL) || ((sizes[0] % KHW_INSTRUCTION) != 0ULL) ||
-        (sizes[0] > (unsigned long long)sizeof(s_kernel_text)))
+        (sizes[0] > (unsigned long long)EMBED_SIZEOF(s_kernel_text)))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -854,25 +857,25 @@ static unsigned int khw_kernel_forms_store(void)
             ending = ending || (exits[at] == (place * KHW_INSTRUCTION));
         }
         char text[KHW_NAME];
-        if ((ending != 0) && (ends != NULL))
+        if ((ending != 0) && (ends != EMBED_NULL))
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, ends);
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "0x");
             mmgr_line_hex(&buffer_line, low, 16u);
             mmgr_line_hex(&buffer_line, high, 16u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        SassForm *taken = NULL;
+        SassForm *taken = EMBED_NULL;
         const int took = sass_machine_take(&s_machine, text, low, high, &taken);
         // the code stores an end whose encoding differs from the one under its name whole beside it. The gate then
         // stores each end as the system wrote it
-        if (took && (taken != NULL) && ((taken->low != low) || (taken->high != high)) &&
+        if (took && (taken != EMBED_NULL) && ((taken->low != low) || (taken->high != high)) &&
             (s_machine.forms < SASS_MACHINE_FORMS))
         {
             s_machine.form[s_machine.forms] = *taken;
@@ -906,7 +909,7 @@ static int kernel_frame_run(const SassMachine *found, const char *relation, unsi
     for (unsigned int at = 0u; at < found->forms; at += 1u)
     {
         const SassForm *const form = &found->form[at];
-        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation, .cap = sizeof(form->relation),
+        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation, .cap = EMBED_SIZEOF(form->relation),
                         .other = relation, .ci = EMBED_FALSE))
         {
             continue;
@@ -940,13 +943,13 @@ static unsigned int kernel_place_store(unsigned long long low, unsigned long lon
 {
     char text[KHW_NAME];
     {
-        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&buffer_line, "0x");
         mmgr_line_hex(&buffer_line, low, 16u);
         mmgr_line_hex(&buffer_line, high, 16u);
         (void)mmgr_line_finish(&buffer_line);
     }
-    SassForm *taken = NULL;
+    SassForm *taken = EMBED_NULL;
     return sass_machine_take(&s_machine, text, low, high, &taken) ? 1u : 0u;
 }
 
@@ -1022,13 +1025,13 @@ static int khw_runs_read(KhwForm *answered_form, const char *text)
         else
         {
             if (!line_unsigned(&rest, &answered_form->first[run]) || !line_unsigned(&rest, &answered_form->last[run]) ||
-                !line_word(&rest, place, sizeof(place)))
+                !line_word(&rest, place, EMBED_SIZEOF(place)))
             {
                 return 0;
             }
             // the none mark, with its type's character after it where the run is no register's, or the place with its
             // character after it. The character's place among the four is its type, and no character is a register's
-            const char *end = NULL;
+            const char *end = EMBED_NULL;
             const int none =
                 (kernel_text_order(place, SASS_RUN_NO_PLACE_TEXT,
                                    (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
@@ -1040,12 +1043,12 @@ static int khw_runs_read(KhwForm *answered_form, const char *text)
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR))
                        : end;
             // Explicit cast reads the character as the byte that the search takes
-            const char *const character = ((end != NULL) && (*end != '\0'))
+            const char *const character = ((end != EMBED_NULL) && (*end != '\0'))
                                               ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = KHW_TYPE_CHARACTERS,
-                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)*end)
-                                              : NULL;
+                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)*end)
+                                              : EMBED_NULL;
             answered_form->type[run] =
-                (character != NULL) ? (unsigned int)(character - KHW_TYPE_CHARACTERS) : KHW_TYPE_REGISTER;
+                (character != EMBED_NULL) ? (unsigned int)(character - KHW_TYPE_CHARACTERS) : KHW_TYPE_REGISTER;
         }
     }
     return 1;
@@ -1057,9 +1060,9 @@ static int khw_runs_read(KhwForm *answered_form, const char *text)
 static unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int room)
 {
     const QryShared *const run = qry_member_run();
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -1071,7 +1074,7 @@ static unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigne
         }
         return 0u;
     }
-    if (!qry_member_blob(answers, &bytes, &size, NULL))
+    if (!qry_member_blob(answers, &bytes, &size, EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -1089,9 +1092,9 @@ static unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigne
     {
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = bytes + next, .bytes = (embed_word)(size - next), .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + next)) : (embed_word)(size - next);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - (bytes + next)) : (embed_word)(size - next);
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put_max(&buffer_line, (const char *)(bytes + next), (embed_word)((int)length));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -1101,9 +1104,9 @@ static unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigne
             continue;
         }
         KhwForm answered_form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &answered_form, .bytes = sizeof(answered_form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &answered_form, .bytes = EMBED_SIZEOF(answered_form), .val = 0);
         const char *runs_at = line;
-        if (!line_word(&runs_at, answered_form.relation, sizeof(answered_form.relation)) ||
+        if (!line_word(&runs_at, answered_form.relation, EMBED_SIZEOF(answered_form.relation)) ||
             !line_signed(&runs_at, &answered_form.signed_read) ||
             !line_signed(&runs_at, &answered_form.signedness_queried) ||
             !line_number(&runs_at, 1, &answered_form.low) || !line_number(&runs_at, 1, &answered_form.high) ||
@@ -1199,7 +1202,7 @@ static void writings_placed(const char *operand, char place, VerbaLinea *line)
 // text with each as a place. 1, or 0 where the form's text does not read as its operands or does not fit the row
 static int writings_row(const SassForm *form, WritingsBlobRow *row)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = EMBED_SIZEOF(*row), .val = 0);
     SassInstructionParts parts;
     sass_instruction_read(form->text, &parts);
     if (parts.operands != form->operands)
@@ -1207,7 +1210,7 @@ static int writings_row(const SassForm *form, WritingsBlobRow *row)
         return 0;
     }
     const unsigned int table = writings_table(form);
-    VerbaLinea line = mmgr_line_over(row->text, sizeof(row->text));
+    VerbaLinea line = mmgr_line_over(row->text, EMBED_SIZEOF(row->text));
     mmgr_line_put(&line, parts.operation);
     unsigned int sources = 0u;
     for (unsigned int operand = 0u; operand < parts.operands; operand += 1u)
@@ -1255,9 +1258,9 @@ static int khw_writings_appended(const char *path, const char *answers)
             written += 1u;
         }
     }
-    const unsigned long long bytes = (unsigned long long)written * sizeof(WritingsBlobRow);
+    const unsigned long long bytes = (unsigned long long)written * EMBED_SIZEOF(WritingsBlobRow);
     const QryShared *const run = qry_member_run();
-    const int appended = (run != NULL) && (qry_member_append(answers, s_rows, bytes, QRY_ORDINARY) != 0);
+    const int appended = (run != EMBED_NULL) && (qry_member_append(answers, s_rows, bytes, QRY_ORDINARY) != 0);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  orior_khw_machine_write: ");
@@ -1279,8 +1282,8 @@ static int khw_writings_appended(const char *path, const char *answers)
 // what goes back to the run: the number of the call, the count of texts, and the count and code of each text. Then
 // one text with its end. The call sizes each once
 #define ASSEMBLED_BLOB_ROOM                                                                                            \
-    (sizeof(unsigned long long) + sizeof(unsigned int) +                                                               \
-     (ASSEMBLED_BLOB_TEXTS * (sizeof(unsigned int) + (KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX))))
+    (EMBED_SIZEOF(unsigned long long) + EMBED_SIZEOF(unsigned int) +                                                   \
+     (ASSEMBLED_BLOB_TEXTS * (EMBED_SIZEOF(unsigned int) + (KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX))))
 static unsigned char s_assembled[ASSEMBLED_BLOB_ROOM];
 static char s_text[ASSEMBLED_BLOB_TEXT_BYTES + 1u];
 static char s_reason[QRY_NAME_MAX_LEN + 64u];
@@ -1293,7 +1296,7 @@ static int khw_assembled_reason(const char *first, const char *second)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = first, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const embed_word second_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if ((first_length + second_length) <= sizeof(s_reason))
+    if ((first_length + second_length) <= EMBED_SIZEOF(s_reason))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_reason, .src = first, .bytes = first_length);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_reason + first_length, .src = second, .bytes = second_length);
@@ -1311,9 +1314,9 @@ static int khw_assembled_reason(const char *first, const char *second)
 // The return is 1, or 0 with the reason added as ASSEMBLED_BLOB_REASON
 int khw_texts_assembled(const char *path, const char *answers)
 {
-    const unsigned char *texts = NULL;
+    const unsigned char *texts = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(answers, &texts, &size, NULL))
+    if (!qry_member_blob(answers, &texts, &size, EMBED_NULL))
     {
         return khw_assembled_reason("the run contains no ", answers);
     }
@@ -1323,7 +1326,7 @@ int khw_texts_assembled(const char *path, const char *answers)
     }
     // the call's number, the digits after `call ` on the first line
     static const char s_call[] = "call ";
-    unsigned long long from = sizeof(s_call) - 1u;
+    unsigned long long from = EMBED_SIZEOF(s_call) - 1u;
     if ((size < from) ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = texts, .other = s_call, .bytes = (embed_word)from) != 0))
     {
@@ -1341,31 +1344,32 @@ int khw_texts_assembled(const char *path, const char *answers)
     }
     from += 1ULL;
     unsigned int taken = 0u;
-    embed_word written = sizeof(call) + sizeof(taken);
+    embed_word written = EMBED_SIZEOF(call) + EMBED_SIZEOF(taken);
     while (from < size)
     {
         // the rest of the blob, which an embed_word counts as the blob fits the buffer
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = texts + from, .bytes = (embed_word)(size - from), .val = '\f');
-        const embed_word length = (end == NULL) ? 0u : (embed_word)(end - (texts + from));
-        if ((end == NULL) || (taken == ASSEMBLED_BLOB_TEXTS) || (length > ASSEMBLED_BLOB_TEXT_BYTES))
+        const embed_word length = (end == EMBED_NULL) ? 0u : (embed_word)(end - (texts + from));
+        if ((end == EMBED_NULL) || (taken == ASSEMBLED_BLOB_TEXTS) || (length > ASSEMBLED_BLOB_TEXT_BYTES))
         {
             return khw_assembled_reason(answers, " contains a text past the room to assemble it");
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = texts + from, .bytes = length);
         s_text[length] = '\0';
-        const unsigned int instructions =
-            sass_assemble_lines(&s_machine, s_text, SASS_CONTROL_SAFE, s_assembled + written + sizeof(unsigned int),
-                                KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX);
+        const unsigned int instructions = sass_assemble_lines(&s_machine, s_text, SASS_CONTROL_SAFE,
+                                                              s_assembled + written + EMBED_SIZEOF(unsigned int),
+                                                              KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled + written, .src = &instructions,
-                   .bytes = sizeof(instructions));
-        written += sizeof(instructions) + ((embed_word)instructions * KHW_INSTRUCTION);
+                   .bytes = EMBED_SIZEOF(instructions));
+        written += EMBED_SIZEOF(instructions) + ((embed_word)instructions * KHW_INSTRUCTION);
         taken += 1u;
         // past the form feed and the line's end after it
         from = (unsigned long long)(end - texts) + 2ULL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled, .src = &call, .bytes = sizeof(call));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled + sizeof(call), .src = &taken, .bytes = sizeof(taken));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled, .src = &call, .bytes = EMBED_SIZEOF(call));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled + EMBED_SIZEOF(call), .src = &taken,
+               .bytes = EMBED_SIZEOF(taken));
     if (!qry_member_append(ASSEMBLED_BLOB_NAME, s_assembled, written, QRY_ORDINARY))
     {
         return khw_assembled_reason(ASSEMBLED_BLOB_NAME, " could not be appended to the run");

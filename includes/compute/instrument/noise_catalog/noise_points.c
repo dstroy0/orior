@@ -119,7 +119,7 @@ int noise_impulses_read(const NoiseField *field, NoisePoint *points, unsigned lo
         return 0;
     }
     unsigned long long *const census = (unsigned long long *)platform_cell_cleared(
-        NOISE_DEPARTURES, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+        NOISE_DEPARTURES, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     if (census == (unsigned long long *)0)
     {
         return 0;

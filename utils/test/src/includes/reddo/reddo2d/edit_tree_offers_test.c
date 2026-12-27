@@ -49,10 +49,10 @@ static int taken(void)
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     // the text of the check is far inside an unsigned int
-    const unsigned int length = (unsigned int)sizeof(s_text) - 1u;
+    const unsigned int length = (unsigned int)EMBED_SIZEOF(s_text) - 1u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -96,8 +96,8 @@ static int shows(unsigned int node, const char *name)
 {
     const char *const own = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
                                        .nodes_read = &node, .nodes = 1u);
-    return (own != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = name,
-                                        .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE);
+    return (own != EMBED_NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = name,
+                                              .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE);
 }
 
 static void named_checked(void)

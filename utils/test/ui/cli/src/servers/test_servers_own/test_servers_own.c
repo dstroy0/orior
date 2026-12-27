@@ -36,8 +36,8 @@ static void findings_put(const char *path, VerbaLinea *out)
     {
         // 7 MiB of findings, within a file's room of 8 MiB
         static char s_seventh[1u << 20u];
-        memor.set(&(MemoriaCfg){.dst = s_seventh, .val = 's', .bytes = sizeof(s_seventh) - 1u});
-        s_seventh[sizeof(s_seventh) - 1u] = '\0';
+        memor.set(&(MemoriaCfg){.dst = s_seventh, .val = 's', .bytes = EMBED_SIZEOF(s_seventh) - 1u});
+        s_seventh[EMBED_SIZEOF(s_seventh) - 1u] = '\0';
         for (unsigned int at = 0u; at < 7u; at += 1u)
         {
             mmgr_line_put(out, s_seventh);
@@ -47,8 +47,8 @@ static void findings_put(const char *path, VerbaLinea *out)
     if (ends(path, "big.json"))
     {
         static char s_piece[1u << 20u];
-        memor.set(&(MemoriaCfg){.dst = s_piece, .val = 'b', .bytes = sizeof(s_piece) - 1u});
-        s_piece[sizeof(s_piece) - 1u] = '\0';
+        memor.set(&(MemoriaCfg){.dst = s_piece, .val = 'b', .bytes = EMBED_SIZEOF(s_piece) - 1u});
+        s_piece[EMBED_SIZEOF(s_piece) - 1u] = '\0';
         for (unsigned int at = 0u; (at < 10u) && mmgr_line_ok(out); at += 1u)
         {
             mmgr_line_put(out, s_piece);
@@ -121,7 +121,7 @@ static void findings_store_given(const ServersSizeCtx *args)
 {
     TEST_ASSERT_EQUAL_STRING(SERVERS_OWN, args->id);
     TEST_ASSERT_EQUAL_STRING("sinktree", args->sink->tree);
-    VerbaLinea line = {s_found, sizeof(s_found), 0ULL};
+    VerbaLinea line = {s_found, EMBED_SIZEOF(s_found), 0ULL};
     mmgr_line_put_n(&line, args->found, args->size);
     (void)mmgr_line_finish(&line);
     s_always = args->always;
@@ -137,7 +137,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_cell_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_cell_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CliBuildsPathNs s_test_builds = {.build_type_get = build_type_get_given, .build_check = build_check_given};
@@ -211,9 +211,9 @@ static int stored(const Keyed *keyed, const char *key, char *out)
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = keyed->page[place / KEYED_PAGE],
-                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     TEST_ASSERT_TRUE(one.text_size < 256ULL);
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = one.cell, .offset = (embed_word)one.text_at, .dst = out, .bytes = (embed_word)one.text_size});
@@ -259,7 +259,7 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("servers_own", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_sink, .val = 0, .bytes = sizeof(s_sink)});
+    memor.set(&(MemoriaCfg){.dst = &s_sink, .val = 0, .bytes = EMBED_SIZEOF(s_sink)});
     memor.cpy(&(MemoriaCfg){.dst = s_sink.tree, .src = "sinktree", .bytes = 9u});
     s_last = 1;
     s_jobs = 0u;
@@ -346,9 +346,9 @@ void test_a_check_whose_job_cell_the_pool_refuses_runs_no_job(void)
 void test_a_job_shorter_than_its_text_does_nothing(void)
 {
     static CliServersOwnJob s_job;
-    memor.set(&(MemoriaCfg){.dst = &s_job, .val = 0, .bytes = sizeof(s_job)});
+    memor.set(&(MemoriaCfg){.dst = &s_job, .val = 0, .bytes = EMBED_SIZEOF(s_job)});
     s_job.size = 8ULL;
-    own_job(&(ServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
+    own_job(&(ServersJobCfg){.job = &s_job, .size = EMBED_SIZEOF(s_job)});
     TEST_ASSERT_EQUAL_UINT(0u, s_stores);
 }
 
@@ -366,7 +366,7 @@ void test_the_tree_s_files_are_checked_as_the_disk_stores_them(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
     TEST_ASSERT_EQUAL_INT(0, s_always);
     char expected[2048];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     // each path as JSON quotes it, a backslash of a Windows path written twice
     const char *const a = full_of("a.json");
     const char *const had = full_of("had.json");

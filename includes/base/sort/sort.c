@@ -8,7 +8,7 @@
 #include "embed_dispatch_layout.h"
 
 // the quicksort's stack: two bounds a level, a level for each bit of a count
-#define SORT_LEVELS (sizeof(unsigned long long) * 8u)
+#define SORT_LEVELS (EMBED_SIZEOF(unsigned long long) * 8u)
 
 // a word read and written at any alignment, the type the record moves go through
 typedef embed_word EMBED_RAW SortWord;
@@ -29,14 +29,14 @@ typedef struct
 EMBED_INLINE void sort_swapped(const SortCtx *args)
 {
     unsigned long long at = 0ULL;
-    while (at + sizeof(embed_word) <= args->size)
+    while (at + EMBED_SIZEOF(embed_word) <= args->size)
     {
         SortWord *const one_word = (SortWord *)(void *)(args->one + at);
         SortWord *const other_word = (SortWord *)(void *)(args->other + at);
         const embed_word retained = *one_word;
         *one_word = *other_word;
         *other_word = retained;
-        at += sizeof(embed_word);
+        at += EMBED_SIZEOF(embed_word);
     }
     while (at < args->size)
     {

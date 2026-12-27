@@ -54,10 +54,10 @@ static const KhwComposedForm s_late_forms[] = {
     {KHW_LATE_TAIL, "word_set", {"R4", "0x10"}, 2u},
     {KHW_LATE_TAIL, "wide_mul_word_add", {"R10", "R3", "R4", "R8"}, 4u},
     {KHW_LATE_TAIL, "global_store_wide", {"R10", "0x0", "R6"}, 3u},
-    {KHW_LATE_TAIL, "return", {NULL}, 0u},
+    {KHW_LATE_TAIL, "return", {EMBED_NULL}, 0u},
 };
 
-#define KHW_LATE_FORMS (sizeof(s_late_forms) / sizeof(s_late_forms[0]))
+#define KHW_LATE_FORMS (EMBED_SIZEOF(s_late_forms) / EMBED_SIZEOF(s_late_forms[0]))
 
 // The loads that the pass asks, each a form of the ruleset with its arguments. Each writes R0 from the first parameter
 // of the launch, an address, which no fill word equals
@@ -65,7 +65,7 @@ static const KhwComposedForm s_late_loads[] = {
     {KHW_LATE_LOAD, "parameter_load_wide", {"R0", "0x0"}, 2u},
 };
 
-#define KHW_LATE_LOADS (sizeof(s_late_loads) / sizeof(s_late_loads[0]))
+#define KHW_LATE_LOADS (EMBED_SIZEOF(s_late_loads) / EMBED_SIZEOF(s_late_loads[0]))
 
 // the code of each text as the vendor's writer assembled it, and its count of places
 static unsigned char s_late_piece[KHW_LATE_TEXTS][KHW_COMPOSED_PLACES * KHW_INSTRUCTION];
@@ -84,10 +84,10 @@ static void khw_late_unbarred(void)
     {
         unsigned char *const word = &s_late_piece[KHW_LATE_LOAD][(place * KHW_INSTRUCTION) + 8u];
         unsigned long long high = 0ULL;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = word, .bytes = sizeof(high));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = word, .bytes = EMBED_SIZEOF(high));
         high = (high & ~(stall | barrier)) | ((unsigned long long)SASS_STALL_MAX_LEN << (SASS_STALL_FIRST - 64u)) |
                ((unsigned long long)SASS_BARRIER_NONE << (SASS_WRITE_BARRIER_FIRST - 64u));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = &high, .bytes = sizeof(high));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = &high, .bytes = EMBED_SIZEOF(high));
     }
 }
 
@@ -105,8 +105,9 @@ static int khw_late_asked(const KhwPassCfg *args, const char *operation, unsigne
                    .bytes = (embed_word)s_late_places[text] * KHW_INSTRUCTION);
         place += s_late_places[text];
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_late_question, .bytes = sizeof(s_late_question), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_LATE_CASES, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_late_question, .bytes = EMBED_SIZEOF(s_late_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = EMBED_SIZEOF(s_rows.word[0]) * KHW_LATE_CASES,
+               .val = 0);
     s_late_question.word = s_rows.word;
     s_late_question.answered = s_rows.answered;
     s_late_question.code = s_late_code;
@@ -156,7 +157,7 @@ static int khw_late_composed(const KhwPassCfg *args, const char *ruleset, embed_
 {
     static char s_texts[KHW_LATE_TEXTS][KHW_COMPOSED_TEXT_BYTES];
     static KhwComposedForm s_forms[KHW_LATE_FORMS + 1u];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_forms, .src = s_late_forms, .bytes = sizeof(s_late_forms));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_forms, .src = s_late_forms, .bytes = EMBED_SIZEOF(s_late_forms));
     s_forms[KHW_LATE_FORMS] = s_late_loads[load];
     if (!khw_forms_composed(ruleset, ruleset_size, schema, schema_size, s_forms, (unsigned int)(KHW_LATE_FORMS + 1u),
                             s_texts, KHW_LATE_TEXTS) ||
@@ -186,9 +187,9 @@ static int khw_late_composed(const KhwPassCfg *args, const char *ruleset, embed_
 
 unsigned int khw_late_queried(const KhwPassCfg *args)
 {
-    const unsigned char *ruleset = NULL;
+    const unsigned char *ruleset = EMBED_NULL;
     unsigned long long ruleset_size = 0ULL;
-    const unsigned char *schema = NULL;
+    const unsigned char *schema = EMBED_NULL;
     unsigned long long schema_size = 0ULL;
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
         !qry_member_file_blob(args->schema_path, &schema, &schema_size))
@@ -211,7 +212,7 @@ unsigned int khw_late_queried(const KhwPassCfg *args)
         unsigned int late = 0u;
         unsigned int reads = 0u;
         if (!khw_late_composed(args, (const char *)ruleset, (embed_word)ruleset_size, (const char *)schema,
-                               (embed_word)schema_size, load, operation, sizeof(operation)))
+                               (embed_word)schema_size, load, operation, EMBED_SIZEOF(operation)))
         {
             continue;
         }
@@ -244,7 +245,7 @@ unsigned int khw_late_queried(const KhwPassCfg *args)
             platform_line_out_ended();
         }
         char row[128];
-        VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
+        VerbaLinea row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
         mmgr_line_put(&row_line, "run answers ");
         mmgr_line_hex(&row_line, late, 8u);
         mmgr_line_put(&row_line, " late ");

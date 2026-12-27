@@ -9,12 +9,12 @@
 // its line and its reason. The source is a source of r2d and not of the library, and so the suite compiles it in
 #include "includes/platform/platform.h"
 #include "includes/text/messages/messages.h"
-#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "ui/r2d/r2d_bake.c"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what the command wrote on its errors
 static char s_err_text[1u << 16u];
-static VerbaLinea s_err = {s_err_text, sizeof(s_err_text), 0ULL};
+static VerbaLinea s_err = {s_err_text, EMBED_SIZEOF(s_err_text), 0ULL};
 // the folder of the case
 static char s_root[PATH_MAX_LEN];
 
@@ -153,6 +153,6 @@ void test_a_game_that_is_not_there_does_not_read(void)
 
 void test_a_bake_with_no_folder_gives_its_usage(void)
 {
-    TEST_ASSERT_EQUAL_INT(2, baked("dot.skeleton", NULL, 2));
+    TEST_ASSERT_EQUAL_INT(2, baked("dot.skeleton", EMBED_NULL, 2));
     CLI_TEST_ASSERT_CONTAINS(command_line_message("r2d.bake-usage"), s_err_text);
 }

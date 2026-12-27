@@ -78,7 +78,7 @@ unsigned int bake_image_found(const Reddo2dBakeCfg *args, const Reddo2dAttachmen
         // the start and the digits are small whole numbers, which the read holds
         const unsigned int start = (unsigned int)attachment->value[REDDO2D_ATTACHMENT_SEQUENCE_START];
         const unsigned int digits = (unsigned int)attachment->value[REDDO2D_ATTACHMENT_SEQUENCE_DIGITS];
-        mmgr_line_decimal(&line, (uint64_t)start + index, (digits == 0u) ? 1u : digits);
+        mmgr_line_decimal(&line, (embed_u64)start + index, (digits == 0u) ? 1u : digits);
     }
     mmgr_line_put(&line, end);
     *source = REDDO2D_NONE;
@@ -86,14 +86,14 @@ unsigned int bake_image_found(const Reddo2dBakeCfg *args, const Reddo2dAttachmen
     {
         return BAKE_NONE;
     }
-    *source = (args->art_read != NULL) ? EMBED_CALL(reddo2d_svg_document.group, Reddo2dSvgDocumentCfg,
-                                                    .document_read = args->art_read, .name = name)
-                                       : REDDO2D_NONE;
+    *source = (args->art_read != EMBED_NULL) ? EMBED_CALL(reddo2d_svg_document.group, Reddo2dSvgDocumentCfg,
+                                                          .document_read = args->art_read, .name = name)
+                                             : REDDO2D_NONE;
     if (*source != REDDO2D_NONE)
     {
         return BAKE_GROUP;
     }
-    *source = (args->parts_read != NULL)
+    *source = (args->parts_read != EMBED_NULL)
                   ? EMBED_CALL(reddo2d_png_art.imaged, Reddo2dPngArtCfg, .parts_read = args->parts_read,
                                .count = args->parts_count, .name = name)
                   : REDDO2D_NONE;

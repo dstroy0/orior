@@ -102,7 +102,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -126,7 +126,7 @@ static void matrix_read(unsigned int bone, float *matrix)
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
     const Reddo2dPoseBone *const posed = &s_pose.bones[bone];
     const float own[6] = {posed->a, posed->b, posed->c, posed->d, posed->world_x, posed->world_y};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = matrix, .src = own, .bytes = sizeof(own));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = matrix, .src = own, .bytes = EMBED_SIZEOF(own));
 }
 
 // one step of the move: the bytes of its text with their count, and the edit
@@ -161,7 +161,7 @@ static int stepped(const ParentStep *step, const char *const *names, unsigned in
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
     VerbaLinea out;
-    pieces_out_begun(&out, s_change, sizeof(s_change));
+    pieces_out_begun(&out, s_change, EMBED_SIZEOF(s_change));
     VerbaLinea whole = mmgr_line_over(made, CHECK_TEXT);
     PlatformArray *const pieces = pieces_begun();
     if (!EMBED_CALL(step->edit, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .poses = &s_pose,
@@ -202,7 +202,8 @@ static int parented(const char *text, const char *const *names, unsigned int cou
     if (stepped(&step, names, count, parent, s_ordered, chains))
     {
         step.text = s_ordered;
-        step.length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ordered, .cap = sizeof(s_ordered));
+        step.length =
+            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ordered, .cap = EMBED_SIZEOF(s_ordered));
     }
     step.edit = reddo2d_edit_tree.parented;
     step.way = REDDO2D_PIECES_RENAME;
@@ -211,13 +212,13 @@ static int parented(const char *text, const char *const *names, unsigned int cou
         return 0;
     }
     const int same =
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) != EMBED_FALSE;
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = EMBED_SIZEOF(s_new)) != EMBED_FALSE;
     if (!same)
     {
         cli_check(0, s_new);
     }
-    const int reads =
-        text_read(s_new, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_new, .cap = sizeof(s_new)));
+    const int reads = text_read(
+        s_new, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_new, .cap = EMBED_SIZEOF(s_new)));
     const unsigned int made = reads ? place_of(name) : REDDO2D_NONE;
     if (made == REDDO2D_NONE)
     {
@@ -330,7 +331,7 @@ static void long_checked(void)
     char chain[1][REDDO2D_CHAIN_BYTES];
     char change[256];
     VerbaLinea out;
-    pieces_out_begun(&out, change, sizeof(change));
+    pieces_out_begun(&out, change, EMBED_SIZEOF(change));
     PlatformArray *const pieces = pieces_begun();
     cli_check(ready &&
                   EMBED_CALL(reddo2d_edit_tree.parented, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,

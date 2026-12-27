@@ -95,7 +95,8 @@ typedef struct
 // the outputs that passed STAGE_WHOLE_LIMBS, which fail the stage that took them
 static unsigned int s_stage_wide;
 
-// a cell of `count` elements of `size` bytes, each byte 0, on the temporary tier; NULL where the pool cannot meet it
+// a cell of `count` elements of `size` bytes, each byte 0, on the temporary tier; EMBED_NULL where the pool cannot meet
+// it
 static void *stage_cell(unsigned long long count, unsigned long long size)
 {
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner,
@@ -110,7 +111,7 @@ static void stage_cell_released(void *cell)
 static StageWhole stage_whole(unsigned long long value)
 {
     StageWhole whole;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &whole, .bytes = sizeof(whole), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &whole, .bytes = EMBED_SIZEOF(whole), .val = 0);
     whole.limb[0] = (unsigned int)(value & 0xFFFFFFFFULL);
     whole.limb[1] = (unsigned int)(value >> 32u);
     whole.count = 2u;
@@ -156,7 +157,7 @@ static int stage_order_of(const StageWhole &one, const StageWhole &two)
 static StageText stage_text_of(const StageWhole &value)
 {
     StageText text;
-    VerbaLinea line = mmgr_line_over(text.bytes, sizeof(text.bytes));
+    VerbaLinea line = mmgr_line_over(text.bytes, EMBED_SIZEOF(text.bytes));
     if (stage_bits(value) <= 64u)
     {
         const unsigned long long low = (value.count > 0u) ? value.limb[0] : 0u;
@@ -185,12 +186,12 @@ static StageText stage_text_of(const StageWhole &value)
 static StageText stage_decimal_of(const StageWhole &whole, const StageWhole &digits)
 {
     StageText text;
-    VerbaLinea line = mmgr_line_over(text.bytes, sizeof(text.bytes));
+    VerbaLinea line = mmgr_line_over(text.bytes, EMBED_SIZEOF(text.bytes));
     mmgr_line_put(&line, stage_text_of(whole).bytes);
     // the six digits are below 10^6, which the first limb stores
     char fraction[16];
     {
-        VerbaLinea buffer_line = mmgr_line_over(fraction, sizeof(fraction));
+        VerbaLinea buffer_line = mmgr_line_over(fraction, EMBED_SIZEOF(fraction));
         mmgr_line_put(&buffer_line, ".");
         mmgr_line_decimal(&buffer_line, digits.limb[0], 6u);
         (void)mmgr_line_finish(&buffer_line);
@@ -234,7 +235,7 @@ static void stage_output(StageProgram *program, unsigned int step)
 // x / y as (x_num y_den) / (x_den y_num)
 static void stage_ratio_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int x_num = stage_field(program, bits);
     const unsigned int x_den = stage_field(program, bits);
     const unsigned int y_num = stage_field(program, bits);
@@ -246,7 +247,7 @@ static void stage_ratio_program(unsigned int bits, StageProgram *program)
 // the sign of x_num y_den m_den - y_num x_den m_num, +1 where x clears m times y
 static void stage_compare_program(unsigned int bits, unsigned int margin_bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int x_num = stage_field(program, bits);
     const unsigned int x_den = stage_field(program, bits);
     const unsigned int y_num = stage_field(program, bits);
@@ -263,7 +264,7 @@ static void stage_compare_program(unsigned int bits, unsigned int margin_bits, S
 // the runner-up's distance less the nearest's, (n2 d1 - n1 d2) / (d1 d2)
 static void stage_gap_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int n1 = stage_field(program, bits);
     const unsigned int d1 = stage_field(program, bits);
     const unsigned int n2 = stage_field(program, bits);
@@ -277,7 +278,7 @@ static void stage_gap_program(unsigned int bits, StageProgram *program)
 // the mean of a / b and c / d, (a d + c b) / (2 b d)
 static void stage_mean_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int a = stage_field(program, bits);
     const unsigned int b = stage_field(program, bits);
     const unsigned int c = stage_field(program, bits);
@@ -292,7 +293,7 @@ static void stage_mean_program(unsigned int bits, StageProgram *program)
 // the whole part of num / den and the first STAGE_DIGITS digits after the point
 static void stage_digits_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int num = stage_field(program, bits);
     const unsigned int den = stage_field(program, bits);
     stage_output(program, stage_step(program, ENGINE_RECORD_QUOTIENT, num, den));
@@ -318,7 +319,7 @@ static void stage_put(unsigned int *record, unsigned int offset, unsigned int bi
 static StageWhole stage_take(const unsigned int *record, unsigned int offset, unsigned int bits)
 {
     StageWhole value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = sizeof(value), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = EMBED_SIZEOF(value), .val = 0);
     const unsigned int limbs = (bits + 31u) / 32u;
     s_stage_wide += (limbs > STAGE_WHOLE_LIMBS) ? 1u : 0u;
     value.count = (limbs > STAGE_WHOLE_LIMBS) ? STAGE_WHOLE_LIMBS : limbs;
@@ -334,10 +335,11 @@ static StageWhole stage_take(const unsigned int *record, unsigned int offset, un
 static StageWhole stage_whole_of(const unsigned int *limbs, unsigned int count)
 {
     StageWhole value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = sizeof(value), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = EMBED_SIZEOF(value), .val = 0);
     s_stage_wide += (count > STAGE_WHOLE_LIMBS) ? 1u : 0u;
     value.count = (count > STAGE_WHOLE_LIMBS) ? STAGE_WHOLE_LIMBS : count;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value.limb, .src = limbs, .bytes = value.count * sizeof(unsigned int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value.limb, .src = limbs,
+               .bytes = value.count * EMBED_SIZEOF(unsigned int));
     return value;
 }
 
@@ -356,7 +358,7 @@ static int stage_sign(const StageWhole &value, unsigned int bits)
 static void stage_check(SimResults *job, int passed, const char *front, const char *name, const char *back)
 {
     char text[256];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, front);
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, back);
@@ -396,7 +398,7 @@ static int stage_position(SimResults *job, Stage *stage, EngineError *error)
                                          1u,
                                          program->outputs,
                                          program->output_count,
-                                         NULL,
+                                         EMBED_NULL,
                                          0u,
                                          &stage->key,
                                          error};
@@ -421,26 +423,26 @@ static int stage_sweep(SimResults *job, Stage *stage, const unsigned int *record
     stage_check(job, ok, "the ", name, " program loads onto the device");
     const unsigned int out_limbs = stage->layout.out_limbs;
     const unsigned long long out_words = lanes * out_limbs;
-    unsigned int *device_in = NULL;
+    unsigned int *device_in = EMBED_NULL;
     ok = ok &&
-         (platform_device_room_taken(record_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(record_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_in)) &&
-         (platform_device_room_taken(out_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(out_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)(device_out))) &&
-         (platform_device_crossed_into(device_in, records, record_words * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_in, records, record_words * EMBED_SIZEOF(unsigned int)));
     const CycleRecordRunRequest run = {
-        stage->record, {device_in, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, *device_out, error};
+        stage->record, {device_in, EMBED_NULL, EMBED_NULL}, {lanes, 0ULL, 0ULL}, EMBED_NULL, lanes, *device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     stage_check(job, ok, "every lane runs the ", name, " program on the device");
-    *out = (unsigned int *)stage_cell(out_words, sizeof(unsigned int));
-    unsigned int *const host_out = (unsigned int *)stage_cell(out_words, sizeof(unsigned int));
-    ok = ok && (*out != NULL) && (host_out != NULL) &&
-         (platform_device_crossed_out(*out, *device_out, out_words * sizeof(unsigned int)));
+    *out = (unsigned int *)stage_cell(out_words, EMBED_SIZEOF(unsigned int));
+    unsigned int *const host_out = (unsigned int *)stage_cell(out_words, EMBED_SIZEOF(unsigned int));
+    ok = ok && (*out != EMBED_NULL) && (host_out != EMBED_NULL) &&
+         (platform_device_crossed_out(*out, *device_out, out_words * EMBED_SIZEOF(unsigned int)));
     const CycleRecordHostRequest host = {
-        &stage->layout, {records, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, host_out, error};
+        &stage->layout, {records, EMBED_NULL, EMBED_NULL}, {lanes, 0ULL, 0ULL}, EMBED_NULL, lanes, host_out, error};
     const int same = ok && (cycle_record_run_host(&host) == (long)lanes) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = *out,
-                                 .bytes = out_words * sizeof(unsigned int)) == 0);
+                                 .bytes = out_words * EMBED_SIZEOF(unsigned int)) == 0);
     stage_check(job, same, "the host's ", name, " records equal the device's word for word");
     stage_cell_released(host_out);
     platform_device_given(device_in, platform_place_g_program_owner);
@@ -449,7 +451,7 @@ static int stage_sweep(SimResults *job, Stage *stage, const unsigned int *record
 
 static void stage_release(Stage *stage)
 {
-    if (stage->record != NULL)
+    if (stage->record != EMBED_NULL)
     {
         cycle_record_release(stage->record);
     }
@@ -471,8 +473,8 @@ static int stage_table_taken(StageTable *table, unsigned long long rows, unsigne
 {
     table->rows = rows;
     table->fields = fields;
-    table->entry = (StageWhole *)stage_cell(rows * fields, sizeof(StageWhole));
-    return table->entry != NULL;
+    table->entry = (StageWhole *)stage_cell(rows * fields, EMBED_SIZEOF(StageWhole));
+    return table->entry != EMBED_NULL;
 }
 
 static StageWhole *stage_row(const StageTable *table, unsigned long long row)
@@ -483,14 +485,14 @@ static StageWhole *stage_row(const StageTable *table, unsigned long long row)
 static void stage_table_released(StageTable *table)
 {
     stage_cell_released(table->entry);
-    table->entry = NULL;
+    table->entry = EMBED_NULL;
     table->rows = 0ULL;
 }
 
 // positions a stage out over the rows, sweeps it, and gives each lane's outputs in *outputs, one row a lane
 static int stage_rows(SimResults *job, Stage *stage, const StageTable *rows, StageTable *outputs, EngineError *error)
 {
-    outputs->entry = NULL;
+    outputs->entry = EMBED_NULL;
     outputs->rows = 0ULL;
     outputs->fields = stage->program.output_count;
     if (rows->rows == 0ULL)
@@ -499,8 +501,8 @@ static int stage_rows(SimResults *job, Stage *stage, const StageTable *rows, Sta
     }
     int ok = stage_position(job, stage, error);
     const unsigned int limbs = (stage->program.record_bits + 31u) / 32u;
-    unsigned int *const records = (unsigned int *)stage_cell(rows->rows * limbs, sizeof(unsigned int));
-    ok = ok && (records != NULL);
+    unsigned int *const records = (unsigned int *)stage_cell(rows->rows * limbs, EMBED_SIZEOF(unsigned int));
+    ok = ok && (records != EMBED_NULL);
     for (unsigned long long lane = 0ULL; ok && (lane < rows->rows); lane += 1ULL)
     {
         for (unsigned int field = 0u; field < stage->program.fields; field += 1u)
@@ -509,10 +511,10 @@ static int stage_rows(SimResults *job, Stage *stage, const StageTable *rows, Sta
                       stage_row(rows, lane)[field]);
         }
     }
-    unsigned int *out = NULL;
-    unsigned int *device_out = NULL;
+    unsigned int *out = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
     ok = ok && stage_sweep(job, stage, records, rows->rows * limbs, rows->rows, &out, &device_out, error);
-    if (device_out != NULL)
+    if (device_out != EMBED_NULL)
     {
         platform_device_given(device_out, platform_place_g_program_owner);
     }
@@ -607,7 +609,7 @@ static int stage_order_before(unsigned long long one, unsigned long long two)
     {
         return sign < 0;
     }
-    if (s_stage_order->names != NULL)
+    if (s_stage_order->names != EMBED_NULL)
     {
         return stage_text_order(s_stage_order->names[one], s_stage_order->names[two]) < 0;
     }
@@ -626,10 +628,10 @@ static int stage_order_compared(const void *left, const void *right)
 static int stage_order_read(StageOrder *order, const int *signs)
 {
     const unsigned long long count = order->count;
-    int *const table = (int *)stage_cell(count * count, sizeof(int));
-    unsigned long long *const room = (unsigned long long *)stage_cell(count, sizeof(unsigned long long));
-    order->sorted = (unsigned long long *)stage_cell(count, sizeof(unsigned long long));
-    const int taken = (table != NULL) && (room != NULL) && (order->sorted != NULL);
+    int *const table = (int *)stage_cell(count * count, EMBED_SIZEOF(int));
+    unsigned long long *const room = (unsigned long long *)stage_cell(count, EMBED_SIZEOF(unsigned long long));
+    order->sorted = (unsigned long long *)stage_cell(count, EMBED_SIZEOF(unsigned long long));
+    const int taken = (table != EMBED_NULL) && (room != EMBED_NULL) && (order->sorted != EMBED_NULL);
     unsigned long long lane = order->first_lane;
     for (unsigned long long one = 0ULL; taken && (one < count); one += 1ULL)
     {
@@ -645,8 +647,8 @@ static int stage_order_read(StageOrder *order, const int *signs)
     {
         s_stage_order_signs = table;
         s_stage_order = order;
-        EMBED_CALL(memor.sort, MemoriaCfg, .dst = order->sorted, .bytes = sizeof(unsigned long long), .scratch = room,
-                   .count = count, .order = stage_order_compared);
+        EMBED_CALL(memor.sort, MemoriaCfg, .dst = order->sorted, .bytes = EMBED_SIZEOF(unsigned long long),
+                   .scratch = room, .count = count, .order = stage_order_compared);
     }
     stage_cell_released(room);
     stage_cell_released(table);
@@ -656,7 +658,7 @@ static int stage_order_read(StageOrder *order, const int *signs)
 static void stage_order_released(StageOrder *order)
 {
     stage_cell_released(order->sorted);
-    order->sorted = NULL;
+    order->sorted = EMBED_NULL;
 }
 
 // runs the compare program over `count` x and y lanes at margin m, and puts each lane's sign at signs
@@ -668,7 +670,7 @@ static int stage_compare(SimResults *job, Stage *stage, const char *name, const 
     {
         return 1;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = EMBED_SIZEOF(*stage), .val = 0);
     stage->name = name;
     const StageWhole m_num = stage_whole(margin[0]);
     const StageWhole m_den = stage_whole(margin[1]);
@@ -694,7 +696,7 @@ static int stage_compare(SimResults *job, Stage *stage, const char *name, const 
     }
     StageTable outputs;
     ok = ok && stage_rows(job, stage, &rows, &outputs, error);
-    const DeviceRecordStep *step = ok ? &stage->layout.step_table[stage->program.outputs[0]] : NULL;
+    const DeviceRecordStep *step = ok ? &stage->layout.step_table[stage->program.outputs[0]] : EMBED_NULL;
     for (unsigned long long lane = 0ULL; ok && (lane < outputs.rows); lane += 1ULL)
     {
         signs[lane] = stage_sign(stage_row(&outputs, lane)[0], step->out_bits);
@@ -729,9 +731,9 @@ typedef struct
 // the file's lines; 0 where it cannot be read or the pool cannot meet its cells
 static int stage_lines(const char *path, StageLines *lines)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = sizeof(*lines), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = EMBED_SIZEOF(*lines), .val = 0);
     PlatformFile *in = platform_file_open(path, "rb");
-    if (in == NULL)
+    if (in == EMBED_NULL)
     {
         return 0;
     }
@@ -739,8 +741,8 @@ static int stage_lines(const char *path, StageLines *lines)
     const long size = ok ? platform_file_tell(in) : -1L;
     ok = ok && (size >= 0L) && (platform_file_seek(in, 0, PLATFORM_FILE_FROM_START) == 0);
     lines->size = ok ? (unsigned long long)size : 0ULL;
-    lines->bytes = ok ? (char *)stage_cell(lines->size + 1ULL, 1u) : NULL;
-    ok = ok && (lines->bytes != NULL) &&
+    lines->bytes = ok ? (char *)stage_cell(lines->size + 1ULL, 1u) : EMBED_NULL;
+    ok = ok && (lines->bytes != EMBED_NULL) &&
          (platform_file_read_items(lines->bytes, 1u, (embed_word)lines->size, in) == (embed_word)lines->size);
     platform_file_close(in);
     // the lines counted, then their cell taken, then each break made a terminator
@@ -752,7 +754,8 @@ static int stage_lines(const char *path, StageLines *lines)
         {
             const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = lines->bytes + start,
                                                                .bytes = (embed_word)(lines->size - start), .val = '\n');
-            const unsigned long long end = (found != NULL) ? (unsigned long long)(found - lines->bytes) : lines->size;
+            const unsigned long long end =
+                (found != EMBED_NULL) ? (unsigned long long)(found - lines->bytes) : lines->size;
             if (pass == 1)
             {
                 lines->line[count] = lines->bytes + start;
@@ -764,9 +767,9 @@ static int stage_lines(const char *path, StageLines *lines)
         }
         if (pass == 0)
         {
-            lines->line = (char **)stage_cell(count, sizeof(char *));
-            lines->length = (unsigned long long *)stage_cell(count, sizeof(unsigned long long));
-            ok = (lines->line != NULL) && (lines->length != NULL);
+            lines->line = (char **)stage_cell(count, EMBED_SIZEOF(char *));
+            lines->length = (unsigned long long *)stage_cell(count, EMBED_SIZEOF(unsigned long long));
+            ok = (lines->line != EMBED_NULL) && (lines->length != EMBED_NULL);
         }
         lines->count = count;
     }
@@ -778,8 +781,8 @@ static void stage_lines_released(StageLines *lines)
     stage_cell_released(lines->length);
     stage_cell_released(lines->line);
     stage_cell_released(lines->bytes);
-    lines->line = NULL;
-    lines->bytes = NULL;
+    lines->line = EMBED_NULL;
+    lines->bytes = EMBED_NULL;
 }
 
 // A line's tab-separated fields, split in place: field f is the terminated text at field[f]. `count` counts every
@@ -803,7 +806,7 @@ static void stage_split(char *line, StageFields *fields)
         fields->count += 1u;
         char *const tab = (char *)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = start,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        if (tab == NULL)
+        if (tab == EMBED_NULL)
         {
             return;
         }
@@ -823,7 +826,7 @@ static int stage_fields_are(const StageFields *fields, unsigned int wanted)
 static StageText stage_displayed(const char *text, unsigned int width, int pad)
 {
     StageText displayed;
-    VerbaLinea line = mmgr_line_over(displayed.bytes, sizeof(displayed.bytes));
+    VerbaLinea line = mmgr_line_over(displayed.bytes, EMBED_SIZEOF(displayed.bytes));
     unsigned int characters = 0u;
     // each byte is a step of the count of characters: a byte that does not continue a character starts one
     for (const char *at = text; *at != '\0'; at += 1)
@@ -849,7 +852,7 @@ static StageText stage_displayed(const char *text, unsigned int width, int pad)
 // ANDed with a second 32-bit field first
 static void stage_count_program(int masked, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int given = stage_field(program, 32u);
     const unsigned int word = masked ? stage_step(program, ENGINE_RECORD_AND, given, stage_field(program, 32u)) : given;
     const unsigned int halved = stage_step(program, ENGINE_RECORD_QUOTIENT, word, stage_constant(program, 2ULL));
@@ -872,7 +875,7 @@ static void stage_count_program(int masked, StageProgram *program)
 // [m_k >= m] as the quotient of COMPARE(m_k, m) + 2 by 2, and m_k beside it
 static void stage_above_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int shuffled = stage_field(program, bits);
     const unsigned int observed = stage_field(program, bits);
     const unsigned int sign = stage_step(program, ENGINE_RECORD_COMPARE, shuffled, observed);
@@ -889,16 +892,16 @@ static int stage_sums(SimResults *job, const char *what, const unsigned int *dev
 {
     const unsigned int sum_limbs = ((step->out_bits + stage_bits(stage_whole(group)) + 31u) / 32u) + 1u;
     const unsigned long long runs = lanes / group;
-    unsigned int *const device_sums = (unsigned int *)stage_cell(runs * sum_limbs, sizeof(unsigned int));
-    unsigned int *const host_sums = (unsigned int *)stage_cell(runs * sum_limbs, sizeof(unsigned int));
-    int ok = (device_sums != NULL) && (host_sums != NULL);
+    unsigned int *const device_sums = (unsigned int *)stage_cell(runs * sum_limbs, EMBED_SIZEOF(unsigned int));
+    unsigned int *const host_sums = (unsigned int *)stage_cell(runs * sum_limbs, EMBED_SIZEOF(unsigned int));
+    int ok = (device_sums != EMBED_NULL) && (host_sums != EMBED_NULL);
     const CycleRecordSumRequest on_device = {device_out,     lanes,     group,       out_limbs, step->out_offset,
                                              step->out_bits, sum_limbs, device_sums, error};
     const CycleRecordSumRequest on_host = {host_out,       lanes,     group,     out_limbs, step->out_offset,
                                            step->out_bits, sum_limbs, host_sums, error};
     ok = ok && (cycle_record_sum(&on_device) != CYCLE_ERROR) && (cycle_record_sum_host(&on_host) != CYCLE_ERROR);
     ok = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_sums, .other = host_sums,
-                           .bytes = runs * sum_limbs * sizeof(unsigned int)) == 0);
+                           .bytes = runs * sum_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     stage_check(job, ok, "the device's sums of ", what, " equal the host's");
     for (unsigned long long run = 0ULL; ok && (run < runs); run += 1ULL)
     {
@@ -915,8 +918,8 @@ static int stage_summed(SimResults *job, Stage *stage, const unsigned int *recor
                         unsigned long long lanes, unsigned long long group, const unsigned int *outputs,
                         unsigned int output_count, StageTable *sums, EngineError *error)
 {
-    unsigned int *out = NULL;
-    unsigned int *device_out = NULL;
+    unsigned int *out = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
     int ok = stage_sweep(job, stage, records, record_words, lanes, &out, &device_out, error);
     ok = stage_table_taken(sums, output_count, (unsigned int)(lanes / group)) && ok;
     for (unsigned int at = 0u; ok && (at < output_count); at += 1u)
@@ -925,7 +928,7 @@ static int stage_summed(SimResults *job, Stage *stage, const unsigned int *recor
         ok = stage_sums(job, stage->name, device_out, out, lanes, group, stage->layout.out_limbs, step,
                         stage_row(sums, at), error);
     }
-    if (device_out != NULL)
+    if (device_out != EMBED_NULL)
     {
         platform_device_given(device_out, platform_place_g_program_owner);
     }

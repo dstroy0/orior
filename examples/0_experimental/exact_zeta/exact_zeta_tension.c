@@ -50,7 +50,7 @@
  */
 static void *analysis_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -160,8 +160,8 @@ static double number_variance(ZetaTwister *twister, const double *positions, emb
 {
     const double low = positions[0];
     const double high = positions[count - 1u] - length;
-    embed_i64 *const counts = (embed_i64 *)analysis_memory(
-        platform_cell_taken(samples * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const counts = (embed_i64 *)analysis_memory(platform_cell_taken(
+        samples * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 total = 0;
     for (embed_word at = 0u; at < samples; at += 1u)
     {
@@ -195,7 +195,7 @@ static int analyse(const TensionZeros *zeros)
     // The count of zeros fits a machine integer.
     const embed_i64 n_end = zeros->n_start + (embed_i64)count;
     double *const u = (double *)analysis_memory(
-        platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         u[at] = tension_theta_pi(s_values[at]) + 1.0;
@@ -228,7 +228,7 @@ static int analyse(const TensionZeros *zeros)
     }
     const embed_word s_count = count - 1u;
     double *const s_series = (double *)analysis_memory(
-        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(s_count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double mean = 0.0;
     double least = 0.0;
     double most = 0.0;
@@ -268,9 +268,9 @@ static int analyse(const TensionZeros *zeros)
     ZetaTwister twister;
     twister_seed(&twister, TENSION_SEED);
     double *const gaps = (double *)analysis_memory(
-        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(s_count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double *const shuffled = (double *)analysis_memory(
-        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(s_count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word k = 0u; k < s_count; k += 1u)
     {
         gaps[k] = u[k + 1u] - u[k];
@@ -278,21 +278,21 @@ static int analyse(const TensionZeros *zeros)
     }
     for (embed_word at = s_count - 1u; (s_count > 1u) && (at > 0u); at -= 1u)
     {
-        // The count of gaps is small, and the index fits a uint32_t.
+        // The count of gaps is small, and the index fits an embed_u32.
         const embed_word other = twister_below(&twister, (embed_u32)(at + 1u));
         const double held = shuffled[at];
         shuffled[at] = shuffled[other];
         shuffled[other] = held;
     }
     double *const u_shuffled = (double *)analysis_memory(
-        platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     u_shuffled[0] = u[0];
     for (embed_word k = 0u; k < s_count; k += 1u)
     {
         u_shuffled[k + 1u] = u_shuffled[k] + shuffled[k];
     }
     double *const s_shuffled = (double *)analysis_memory(
-        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(s_count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word k = 0u; k < s_count; k += 1u)
     {
         // k fits a machine integer.
@@ -380,11 +380,11 @@ static int analyse(const TensionZeros *zeros)
     static const embed_i64 LIMITS[2] = {100, 10000};
     for (int which = 0; which < 2; which += 1)
     {
-        embed_i64(*powers)[2] = NULL;
+        embed_i64(*powers)[2] = EMBED_NULL;
         const embed_word power_count = tension_prime_powers(LIMITS[which], &powers);
         double weight = 0.0;
-        double *const sizes = (double *)analysis_memory(
-            platform_cell_taken(power_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        double *const sizes = (double *)analysis_memory(platform_cell_taken(
+            power_count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word at = 0u; at < power_count; at += 1u)
         {
             embed_i64 value = 1;
@@ -514,21 +514,21 @@ int program_main(int argument_count, char **arguments)
         }
         return 2;
     }
-    const embed_i64 extra =
-        (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4], .end = NULL)
-                             : 2;
+    const embed_i64 extra = (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg,
+                                                                         .src = arguments[4], .end = EMBED_NULL)
+                                                 : 2;
     embed_i64 given[2] = {0, 0};
     const int has_given = argument_count > 6;
     if (has_given)
     {
-        given[0] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = NULL);
-        given[1] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = NULL);
+        given[0] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = EMBED_NULL);
+        given[1] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = EMBED_NULL);
     }
     TensionZeros zeros;
-    tension_certified_zeros(arguments[1],
-                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL),
-                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL),
-                            extra, has_given ? given : NULL, &zeros);
+    tension_certified_zeros(
+        arguments[1], (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL),
+        (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = EMBED_NULL), extra,
+        has_given ? given : EMBED_NULL, &zeros);
     const int code = analyse(&zeros);
     platform_cell_released(zeros.zeros, platform_place_g_program_owner);
     return code;

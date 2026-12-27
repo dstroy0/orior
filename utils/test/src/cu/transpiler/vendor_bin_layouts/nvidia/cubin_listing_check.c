@@ -89,7 +89,7 @@ static int cut_reads(CubinListingCut *cut, unsigned int at, const char *expected
 {
     // the cut's text is movable: a copy of it, which the cut holds until its next read or its end
     const char *const text = platform_text_bytes(&cut->text);
-    return (text != NULL) && cut->found[at] &&
+    return (text != EMBED_NULL) && cut->found[at] &&
            (cut->size[at] ==
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + cut->start[at], .other = expected,
@@ -102,7 +102,7 @@ int program_main(int argc, char **argv)
     (void)argv;
     const char *const names[3] = {"k_two", "k_absent", "k_one"};
     CubinListingCut cut;
-    check_that(cubin_listing_cut(s_listing, sizeof(s_listing) - 1u, names, 3u, &cut), "the listing is cut");
+    check_that(cubin_listing_cut(s_listing, EMBED_SIZEOF(s_listing) - 1u, names, 3u, &cut), "the listing is cut");
     check_that(cut_reads(&cut, 2u, s_one),
                "lines, labels, unset: k_one reads its instruction lines with each label it sets put as its offset, "
                "forward and back, and the label it does not set retained as printed");
@@ -118,7 +118,7 @@ int program_main(int argc, char **argv)
                                    "        /*0000*/                   BRA `(.L_x_5);\n"
                                    ".L_x_5:";
     const char *const ending[1] = {"k_end"};
-    check_that(cubin_listing_cut(s_ending, sizeof(s_ending) - 1u, ending, 1u, &cut) &&
+    check_that(cubin_listing_cut(s_ending, EMBED_SIZEOF(s_ending) - 1u, ending, 1u, &cut) &&
                    cut_reads(&cut, 0u, "        /*0000*/                   BRA 0x10;\n"),
                "end: a label after the last instruction is at the end of the code, and a listing with no last "
                "newline ends its section");

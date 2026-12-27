@@ -194,9 +194,9 @@ static int view_holds(const char *line)
 {
     char text[4096] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // the key `name` to the view. 1 where the view took it
@@ -313,7 +313,7 @@ static void chosen(unsigned int index)
 static int undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const int taken = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg);
     stepped();
     return taken && view_holds(s_game);
@@ -324,7 +324,7 @@ static int tree_row_is(unsigned int at, const char *name, unsigned int kind, uns
 {
     R2dGameTreeRow row = {0};
     return EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = row.name, .other = name, .cap = sizeof(row.name)}) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = row.name, .other = name, .cap = EMBED_SIZEOF(row.name)}) &&
            (row.kind == kind) && (row.index == index) && (row.depth == depth);
 }
 
@@ -530,7 +530,7 @@ static void named_checked(void)
     chosen(THIRD);
     cli_check(EMBED_CALL(r2d_game_editor.row_pressed, R2dGameEditorCfg, .index = ROW_X) &&
                   !EMBED_CALL(r2d_game_editor.typed, R2dGameEditorCfg, .text = " 4", .length = 2ULL) &&
-                  (shown_read().field_refusal != NULL),
+                  (shown_read().field_refusal != EMBED_NULL),
               "a number takes no blank");
     (void)EMBED_CALL(r2d_game_editor.keyed, R2dGameEditorCfg, .key = s_check.key, .name = "Escape");
 }
@@ -582,7 +582,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

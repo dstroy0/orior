@@ -171,10 +171,11 @@ int r2d_skeleton_key_put_colors(const R2dSkeletonKeyPutCfg *args)
             }
             Reddo2dDopesheetCfg key = key_begun(args);
             key.slot = slot;
-            key.timeline = EMBED_CALL(r2d_skeleton_key_put_color_timeline, R2dSkeletonKeyPutCfg,
-                                      .skeleton = (args->whole != NULL) ? args->whole : args->skeleton,
-                                      .animation = (args->whole != NULL) ? args->whole_animation : args->animation,
-                                      .at = slot, .changed = part, .apart = args->faded[slot]);
+            key.timeline =
+                EMBED_CALL(r2d_skeleton_key_put_color_timeline, R2dSkeletonKeyPutCfg,
+                           .skeleton = (args->whole != EMBED_NULL) ? args->whole : args->skeleton,
+                           .animation = (args->whole != EMBED_NULL) ? args->whole_animation : args->animation,
+                           .at = slot, .changed = part, .apart = args->faded[slot]);
             key.numbers_read = numbers;
             kept = reddo2d_dopesheet.colored(&key);
         }
@@ -184,7 +185,7 @@ int r2d_skeleton_key_put_colors(const R2dSkeletonKeyPutCfg *args)
 
 int r2d_skeleton_key_put_order(const R2dSkeletonKeyPutCfg *args)
 {
-    if (args->places_read == NULL)
+    if (args->places_read == EMBED_NULL)
     {
         return 1;
     }
@@ -324,7 +325,7 @@ void r2d_skeleton_key_put_lines(const R2dSkeletonKeyPutCfg *args)
         const int keyed = (REDDO2D_SKELETON_KIND(each->target) == REDDO2D_SKELETON_BONE) && (tool != REDDO2D_NONE) &&
                           (bone < REDDO2D_BONES) &&
                           EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->places_read,
-                                     .count = args->count, .bytes = sizeof(unsigned int), .name = each->line);
+                                     .count = args->count, .bytes = EMBED_SIZEOF(unsigned int), .name = each->line);
         args->timelines[keyed ? bone : 0u] |= keyed ? (1u << each->timeline) : 0u;
     }
 }

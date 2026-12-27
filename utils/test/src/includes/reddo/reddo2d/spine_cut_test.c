@@ -28,7 +28,7 @@ static char s_root[PATH_MAX_LEN];
 // the file and the line of the refusal of the last cut
 static char s_refused[REDDO2D_ART_PATH];
 static unsigned int s_line;
-// the record of the cuts, NULL where they take none, and the images that the last cut put and those that stay
+// the record of the cuts, EMBED_NULL where they take none, and the images that the last cut put and those that stay
 static Reddo2dImportRecord *s_record;
 static unsigned int s_written;
 static unsigned int s_kept;
@@ -78,7 +78,8 @@ static void page_made(const char *folder, const char *name, Color color)
     const Raster page = {.width = CHECK_PAGE_WIDTH, .height = CHECK_PAGE_HEIGHT, .pixels = pixels};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = CHECK_PAGE_WIDTH, .height = CHECK_PAGE_HEIGHT,
-                     .raster = &page, .out = s_png, .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .raster = &page, .out = s_png, .room = EMBED_SIZEOF(s_png), .size_out = &size,
+                     .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_joined(folder, name, path);
     cli_check((size != 0ULL) && platform_file_written(path, s_png, size), name);
@@ -98,15 +99,15 @@ static Color image_color(const char *folder, const char *name)
     char path[PATH_MAX_LEN];
     path_joined(folder, name, path);
     unsigned long long size = 0ULL;
-    Raster raster = {.pixels = NULL};
+    Raster raster = {.pixels = EMBED_NULL};
     Color color = 0u;
-    if (platform_file_read(path, s_png, sizeof(s_png), &size) &&
+    if (platform_file_read(path, s_png, EMBED_SIZEOF(s_png), &size) &&
         (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_png, .size = size, .raster_out = &raster,
                     .owner = g_view_owner) == REDDO2D_READ))
     {
         color = raster.pixels[0];
     }
-    if (raster.pixels != NULL)
+    if (raster.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(raster.pixels, g_view_owner);
     }
@@ -289,7 +290,7 @@ static void record_ended(const char *folder, const char *file)
     cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = s_record, .path = path,
                          .owner = g_view_owner) == REDDO2D_READ,
               "a record ends");
-    s_record = NULL;
+    s_record = EMBED_NULL;
 }
 
 // a JSON with no `images`, and a folder with no atlas
@@ -329,13 +330,13 @@ static int refusal_once(const char *folder, const char *name, const char *rest)
 {
     char line[PATH_MAX_LEN];
     path_joined(folder, name, line);
-    VerbaLinea more = mmgr_line_over(line, sizeof(line));
-    more.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = sizeof(line));
+    VerbaLinea more = mmgr_line_over(line, EMBED_SIZEOF(line));
+    more.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = EMBED_SIZEOF(line));
     mmgr_line_put(&more, rest);
     const embed_word length = mmgr_line_finish(&more);
     const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_errors, .cap = CHECK_TEXT,
                                          .other = line, .other_len = length);
-    return (first != NULL) && ((first == s_errors) || (first[-1] == '\n')) &&
+    return (first != EMBED_NULL) && ((first == s_errors) || (first[-1] == '\n')) &&
            !EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = first + length, .cap = CHECK_TEXT - length, .other = line,
                        .other_len = length);
 }
@@ -348,7 +349,7 @@ static unsigned int refusals_counted(void)
     for (;;)
     {
         at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = CHECK_TEXT, .byte = '\n');
-        if (at == NULL)
+        if (at == EMBED_NULL)
         {
             return count;
         }

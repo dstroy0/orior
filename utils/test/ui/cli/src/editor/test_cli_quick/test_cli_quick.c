@@ -40,10 +40,10 @@ static const char s_view_text[] = "int top;\n"
                                   "    return 0;\n"
                                   "}\n";
 
-// the file `name` of the tree written with `text`, its folder `folder` made first where it is not NULL
+// the file `name` of the tree written with `text`, its folder `folder` made first where it is not EMBED_NULL
 static void tree_file(const char *folder, const char *name, const char *text)
 {
-    if (folder != NULL)
+    if (folder != EMBED_NULL)
     {
         char path[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = folder, .joined = path);
@@ -64,17 +64,17 @@ void setUp(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     cli_unity_folder("build/harness/quick_tree", s_tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
     tree_file("src", "src/view.rs", "x");
-    tree_file(NULL, "src/view_model.rs", "x");
-    tree_file(NULL, "decl.c", "int gamma_value(void)\n{\n    return 3;\n}\n");
+    tree_file(EMBED_NULL, "src/view_model.rs", "x");
+    tree_file(EMBED_NULL, "decl.c", "int gamma_value(void)\n{\n    return 3;\n}\n");
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = VIEW_KEY, .text = s_view_text,
-                                .size = sizeof(s_view_text) - 1u, .shape = &shape));
+                                .size = EMBED_SIZEOF(s_view_text) - 1u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = VIEW_KEY, .path = "check.c"));
 }
 
@@ -110,15 +110,15 @@ static int text_is(const char *text, unsigned long long length, const char *requ
 static int text_holds(const char *text, unsigned long long length, const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = length, .other = part, .other_cap = CLI_UNITY_LENGTH(part)}) != NULL;
+               .src = text, .cap = length, .other = part, .other_cap = CLI_UNITY_LENGTH(part)}) != EMBED_NULL;
 }
 
 // the box opened by `command` for the tree, the view displayed where `displayed_view`, with `text` typed after
 static void opened(const char *command, int displayed_view, const char *text)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = command, .root = s_tree,
-                                .key = displayed_view ? VIEW_KEY : NULL, .displayed = 8u, .now_ms = 1000ULL));
-    if (text != NULL)
+                                .key = displayed_view ? VIEW_KEY : EMBED_NULL, .displayed = 8u, .now_ms = 1000ULL));
+    if (text != EMBED_NULL)
     {
         EMBED_CALL(cli_quick.type, CliQuickCfg, .text = text, .length = CLI_UNITY_LENGTH(text), .now_ms = 1000ULL);
     }
@@ -134,7 +134,7 @@ void test_a_leading_greater_lists_the_commands_the_ones_run_last_first(void)
 {
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .entry = "save-all");
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .entry = "save");
-    opened("palette", 0, NULL);
+    opened("palette", 0, EMBED_NULL);
     const CliQuickView view = viewed();
     TEST_ASSERT_TRUE(view.open);
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_COMMANDS, view.mode);
@@ -173,18 +173,18 @@ void test_a_leading_colon_answers_the_line_clamped_to_the_view(void)
     EditorShape shape = {0ULL, 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.shape, DocumentTextCfg, .key = VIEW_KEY, .shape = &shape));
     char asked[96];
-    VerbaLinea asked_line = {asked, sizeof(asked), 0ULL};
+    VerbaLinea asked_line = {asked, EMBED_SIZEOF(asked), 0ULL};
     mmgr_line_put(&asked_line, "Type a line number from 1 to ");
     mmgr_line_decimal(&asked_line, shape.lines, 1u);
     mmgr_line_put(&asked_line, " to go to it.");
     (void)mmgr_line_finish(&asked_line);
     char gone[64];
-    VerbaLinea gone_line = {gone, sizeof(gone), 0ULL};
+    VerbaLinea gone_line = {gone, EMBED_SIZEOF(gone), 0ULL};
     mmgr_line_put(&gone_line, "Go to line ");
     mmgr_line_decimal(&gone_line, shape.lines, 1u);
     mmgr_line_put(&gone_line, ", column 3");
     (void)mmgr_line_finish(&gone_line);
-    opened("line", 1, NULL);
+    opened("line", 1, EMBED_NULL);
     CliQuickRow row = row_at(0u);
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_ROW_TEXT, row.type);
     TEST_ASSERT_TRUE(text_is(row.label, row.label_length, asked));
@@ -209,7 +209,7 @@ void test_a_leading_colon_answers_the_line_clamped_to_the_view(void)
 
 void test_an_at_lists_the_views_declarations_with_type_and_line(void)
 {
-    opened("symbol", 1, NULL);
+    opened("symbol", 1, EMBED_NULL);
     const CliQuickView view = viewed();
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_SYMBOLS, view.mode);
     TEST_ASSERT_TRUE(view.rows >= 2u);
@@ -227,7 +227,7 @@ void test_an_at_lists_the_views_declarations_with_type_and_line(void)
     const CliQuickRow best = row_at(0u);
     TEST_ASSERT_TRUE(text_is(best.label, best.label_length, "main"));
     TEST_ASSERT_EQUAL_UINT(4u, best.label_marks[1]);
-    opened("symbol", 0, NULL);
+    opened("symbol", 0, EMBED_NULL);
     const CliQuickRow none = row_at(0u);
     TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a file to go to its symbols."));
 }
@@ -246,7 +246,7 @@ void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.choose, CliQuickCfg, .at = 0u, .choice_out = &choice));
     TEST_ASSERT_EQUAL_STRING("decl.c", choice.path);
     TEST_ASSERT_EQUAL_UINT64(0ULL, choice.place.line);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = "symbol-in-workspace", .root = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = "symbol-in-workspace", .root = EMBED_NULL));
     const CliQuickRow none = row_at(0u);
     TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a project to go to its symbols."));
 }
@@ -270,7 +270,7 @@ void test_a_path_with_line_and_column_opens_the_place_counted_from_0(void)
     TEST_ASSERT_EQUAL_UINT64(11ULL, choice.place.line);
     TEST_ASSERT_EQUAL_UINT64(4ULL, choice.place.col);
     // the file chosen is first among the files opened last, which nothing typed lists
-    opened("file", 0, NULL);
+    opened("file", 0, EMBED_NULL);
     const CliQuickRow opened_last = row_at(0u);
     TEST_ASSERT_TRUE(text_is(opened_last.label, opened_last.label_length, "view.rs"));
     TEST_ASSERT_TRUE(text_is(opened_last.detail, opened_last.detail_length, "src  recently opened"));
@@ -278,7 +278,7 @@ void test_a_path_with_line_and_column_opens_the_place_counted_from_0(void)
 
 void test_search_everywhere_answers_each_type_under_its_heading(void)
 {
-    opened("quick-open", 1, NULL);
+    opened("quick-open", 1, EMBED_NULL);
     const CliQuickView view = viewed();
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_EVERYWHERE, view.mode);
     TEST_ASSERT_TRUE(
@@ -310,7 +310,7 @@ void test_search_everywhere_answers_each_type_under_its_heading(void)
 
 void test_a_step_passes_over_a_heading_and_stops_at_the_first(void)
 {
-    opened("quick-open", 1, NULL);
+    opened("quick-open", 1, EMBED_NULL);
     const CliQuickView view = viewed();
     TEST_ASSERT_EQUAL_UINT(1u, view.chosen);
     EMBED_CALL(cli_quick.step, CliQuickCfg, .by = -1);
@@ -395,7 +395,7 @@ void test_a_command_chosen_answers_its_word_and_runs_first_after(void)
     char text[PATH_MAX_LEN];
     const char *rows[1];
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_recent.read, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .max = 1u,
-                                          .text_out = text, .capacity = sizeof(text), .rows_out = rows));
+                                          .text_out = text, .capacity = EMBED_SIZEOF(text), .rows_out = rows));
     TEST_ASSERT_EQUAL_STRING("close-all", rows[0]);
 }
 

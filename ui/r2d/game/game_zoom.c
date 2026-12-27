@@ -9,7 +9,7 @@
 
 // the shares of a zoom below 1, the largest share first
 static const int s_shares[] = {GAME_ZOOM_FARTHEST, 6, 4, 3, 2};
-#define ZOOM_SHARES ((unsigned int)(sizeof(s_shares) / sizeof(s_shares[0])))
+#define ZOOM_SHARES ((unsigned int)(EMBED_SIZEOF(s_shares) / EMBED_SIZEOF(s_shares[0])))
 
 // the zoom above the whole zoom `zoom`: one more, or a quarter more where that is more
 static int zoom_above(int zoom)

@@ -89,9 +89,9 @@ static void skin_bits_put(const Reddo2dSkeleton *skeleton, const unsigned int *s
                           unsigned long long *bones, unsigned long long *constraints)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bones, .val = 0,
-               .bytes = REDDO2D_POSE_BONE_WORDS * sizeof(unsigned long long));
+               .bytes = REDDO2D_POSE_BONE_WORDS * EMBED_SIZEOF(unsigned long long));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = constraints, .val = 0,
-               .bytes = REDDO2D_POSE_CONSTRAINT_WORDS * sizeof(unsigned long long));
+               .bytes = REDDO2D_POSE_CONSTRAINT_WORDS * EMBED_SIZEOF(unsigned long long));
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         // a bone outside the skins is active, and its bit is 1

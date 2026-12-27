@@ -23,7 +23,8 @@ typedef struct
 // The command of `args` run where it is one of this module, as cli_view_commands_command runs it. 1, or 0 where the
 // name is no command of this module
 int cli_view_opens_command(const CliViewCommandsCfg *args);
-// the file to open, or NULL where there is none. The next call gives NULL until a command leaves a file again
+// the file to open, or EMBED_NULL where there is none. The next call gives EMBED_NULL until a command leaves a file
+// again
 const CliViewOpen *cli_view_opens_taken(void);
 // The file `path` left for the view to open, with no place in it. 1, or 0 where the path is too long
 int cli_view_opens_file(const char *path);

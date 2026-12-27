@@ -27,7 +27,7 @@ static char s_text[2048];
 // The text of the check: the head, the path with its keys and the lines of its body, and the constraint with its keys
 static const char *text_of(const char *keys, const char *body, const char *constraint)
 {
-    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    VerbaLinea line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
     mmgr_line_put(&line, CHECK_HEAD "attachment root.line.line path");
     mmgr_line_put(&line, keys);
     mmgr_line_put(&line, "\n");
@@ -42,7 +42,7 @@ static const char *text_of(const char *keys, const char *body, const char *const
 // the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
 {
-    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(s_text));
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(s_text));
 }
 
 // The text read into the skeleton of the check, then its setup pose put in the world. The answer is the answer of the
@@ -57,7 +57,7 @@ static unsigned int posed(const char *text)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }

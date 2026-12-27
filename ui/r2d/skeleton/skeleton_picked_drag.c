@@ -16,10 +16,10 @@
     (REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y) | REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) |   \
      REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y))
 
-// 1 where the set `bits` has the record `at`, 0 where it is NULL
+// 1 where the set `bits` has the record `at`, 0 where it is EMBED_NULL
 static int picked_held(const unsigned long long *bits, unsigned int at)
 {
-    return (bits != NULL) && (((bits[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
+    return (bits != EMBED_NULL) && (((bits[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
 }
 
 // 1 where the selection has a bone above the bone `bone` of the press
@@ -132,7 +132,7 @@ void r2d_skeleton_picked_drag_begun(const R2dSkeletonPickedDragCfg *args)
     kept->bone = press->bone;
     kept->attachment = press->attachment;
     kept->line = press->line;
-    const int several = !press->alone && (args->bone_picks != NULL);
+    const int several = !press->alone && (args->bone_picks != EMBED_NULL);
     // Bones of Compensation keeps a child bone in its place, and then no selected bone carries another
     const int keeps = (args->options & REDDO2D_COMPENSATE_BONES) != 0u;
     const int carries = (press->tool == REDDO2D_TOOL_TRANSLATE) && (press->axes == REDDO2D_AXES_WORLD);

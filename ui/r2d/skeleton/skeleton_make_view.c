@@ -165,12 +165,13 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
         .sheet_box_count = args->state->dopesheet->sheet_box_count,
         // the bones that Bind holds stand lit in place of the selection
         .bone_picks =
-            (skeleton_read_weights_bound(&(SkeletonReadCfg){.state = args->state}) != NULL)
+            (skeleton_read_weights_bound(&(SkeletonReadCfg){.state = args->state}) != EMBED_NULL)
                 ? skeleton_read_weights_bound(&(SkeletonReadCfg){.state = args->state})
                 : (skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}) ? args->state->picks->bone_picks
-                                                                                      : NULL),
-        .slot_picks =
-            skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}) ? args->state->picks->slot_picks : NULL,
+                                                                                      : EMBED_NULL),
+        .slot_picks = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state})
+                          ? args->state->picks->slot_picks
+                          : EMBED_NULL,
         .bone_boxing = skeleton_read_box_shown(&(SkeletonReadCfg){.state = args->state}),
         .bone_box = {args->state->picks->bone_box[0], args->state->picks->bone_box[1], args->state->picks->bone_box[2],
                      args->state->picks->bone_box[3]},

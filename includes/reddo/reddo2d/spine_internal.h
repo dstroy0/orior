@@ -25,7 +25,7 @@
 #define SPINE_VERSION_LAST SPINE_VERSION(4u, 3u)
 
 // The count of the rows of a static table. The cast narrows an embed_word, and no table of the import holds 100 rows
-#define SPINE_ROWS(rows_) (unsigned int)(sizeof(rows_) / sizeof((rows_)[0]))
+#define SPINE_ROWS(rows_) (unsigned int)(EMBED_SIZEOF(rows_) / EMBED_SIZEOF((rows_)[0]))
 
 // A bone, a `slot` or a constraint of Spine. It holds its name in Spine and its chain in the text. It holds its place
 // in the order of the file, and its node in the JSON. Then come the kind of a constraint, as skeleton.h numbers it, and
@@ -104,11 +104,12 @@ typedef struct
 // each place in the order of the file, the order of a table holds the place of its record.
 //
 // Then come the keys of one animation with their count, and the owner of the cells. Then comes the node of the last
-// read, for the line of a refusal. Last are the text of the notes, NULL for none, and the table of the unknown members
-// with their count. The walk of the members counts them where the table is NULL. `boxed` gets whether the head has its
-// place and its size, NULL where the caller does not close the head.
+// read, for the line of a refusal. Last are the text of the notes, EMBED_NULL for none, and the table of the unknown
+// members with their count. The walk of the members counts them where the table is EMBED_NULL. `boxed` gets whether the
+// head has its place and its size, EMBED_NULL where the caller does not close the head.
 //
-// `parts` takes the images of the attachments, NULL where the caller takes none. `rules` is the ruleset of the version
+// `parts` takes the images of the attachments, EMBED_NULL where the caller takes none. `rules` is the ruleset of the
+// version
 typedef struct
 {
     const char *text;
@@ -166,22 +167,22 @@ typedef struct
 unsigned int spine_member(const SpineImport *import, unsigned int node, const char *name);
 // The count of the elements of the array or of the members of the object `node`, 0 for another node or the node 0
 unsigned int spine_count(const SpineImport *import, unsigned int node);
-// The member `name` of the object `node` read as a number into `value`, or the node `node` itself where `name` is NULL.
-// A number in quotes reads as the same number. The value stays where the node has no such member. The answer is
-// REDDO2D_READ, or REDDO2D_NUMBER for a value that is no finite number
+// The member `name` of the object `node` read as a number into `value`, or the node `node` itself where `name` is
+// EMBED_NULL. A number in quotes reads as the same number. The value stays where the node has no such member. The
+// answer is REDDO2D_READ, or REDDO2D_NUMBER for a value that is no finite number
 unsigned int spine_number(SpineImport *import, unsigned int node, const char *name, double *value);
 // The member `name` read as a truth into `value`, in quotes or not, as above
 unsigned int spine_truth(SpineImport *import, unsigned int node, const char *name, embed_bool *value);
 // The member `name` read as a text of the kind `kind` into `out` of `room` bytes, or the node itself where `name` is
-// NULL. A node with no such member gives an empty text. The answer is REDDO2D_READ, REDDO2D_UNKNOWN for a byte that
-// the kind does not hold, or REDDO2D_TEXT_LONG
+// EMBED_NULL. A node with no such member gives an empty text. The answer is REDDO2D_READ, REDDO2D_UNKNOWN for a byte
+// that the kind does not hold, or REDDO2D_TEXT_LONG
 unsigned int spine_text(SpineImport *import, unsigned int node, const char *name, unsigned int kind, char *out,
                         unsigned int room);
 // The place of the record of the name `name` among the `count` records of `table`, sorted by name, or REDDO2D_NONE
 // where none has it. The name fills REDDO2D_CHAIN_BYTES bytes, with zeros after its end
 unsigned int spine_found(const SpineRecord *table, unsigned int count, const char *name);
-// The place in the table `table` of the record that the member `name` names, or the node itself where `name` is NULL,
-// into `place`. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN, or a refusal of spine_text
+// The place in the table `table` of the record that the member `name` names, or the node itself where `name` is
+// EMBED_NULL, into `place`. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN, or a refusal of spine_text
 unsigned int spine_record_named(SpineImport *import, unsigned int node, const char *name, unsigned int table,
                                 unsigned int *place);
 // whether the terminated words `one` and `other` are the same
@@ -190,14 +191,15 @@ embed_bool spine_same(const char *one, const char *other);
 // owner of the import into `cell`, which the caller gives back. The answer is REDDO2D_READ, or a refusal of
 // reddo2d_rules.bundled (spine_rule.c)
 unsigned int spine_rules_begun(SpineImport *import, Reddo2dRules *rules, void **cell);
-// The place of the record `name` of the type `type` in the ruleset, REDDO2D_NONE for none. A type of NULL takes each
+// The place of the record `name` of the type `type` in the ruleset, REDDO2D_NONE for none. A type of EMBED_NULL takes
+// each
 unsigned int spine_ruled(const SpineImport *import, const char *name, const char *type);
 // the rules of the record `record`, none for the record REDDO2D_NONE
 SpineRules spine_record_rules(const SpineImport *import, unsigned int record);
-// the rule of the key `key` of reddo2d among `rules`, NULL for none
+// the rule of the key `key` of reddo2d among `rules`, EMBED_NULL for none
 const Reddo2dRule *spine_rule_found(SpineRules rules, const char *key);
 // The node of the member of the rule `rule` in the object `node`, by its first name or its second. The answer is 0
-// where the object has none and for a rule of NULL
+// where the object has none and for a rule of EMBED_NULL
 unsigned int spine_ruled_member(const SpineImport *import, unsigned int node, const Reddo2dRule *rule);
 // the node of the member of the key `key` among `rules`, as above
 unsigned int spine_key_member(const SpineImport *import, unsigned int node, SpineRules rules, const char *key);

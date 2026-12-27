@@ -141,7 +141,7 @@ EMBED_INLINE Rect terminal_tab(const TerminalCtx *args)
     for (unsigned int each = 0u;; each += 1u)
     {
         char label_text[PATH_MAX_LEN];
-        VerbaLinea label_line = {label_text, sizeof(label_text), 0ULL};
+        VerbaLinea label_line = {label_text, EMBED_SIZEOF(label_text), 0ULL};
         (void)terminal_tabs_label(&(TerminalTabsCfg){.at = each, .label_out = &label_line});
         (void)mmgr_line_finish(&label_line);
         const int label = EMBED_CALL(terminal_text_width, TerminalCtx, .size = size, .text = label_text);
@@ -257,7 +257,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
                        .y = args->y))
         {
             *args->index = view;
-            if ((args->row != NULL) && (args->column != NULL))
+            if ((args->row != EMBED_NULL) && (args->column != EMBED_NULL))
             {
                 EMBED_CALL(terminal_cell, TerminalCtx, .frame = args->frame, .view = view, .x = args->x, .y = args->y,
                            .row = args->row, .column = args->column);
@@ -336,7 +336,7 @@ EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
                 .color = FRAME_FADED(palette->signal, share));
         }
         char label_text[PATH_MAX_LEN];
-        VerbaLinea label_line = {label_text, sizeof(label_text), 0ULL};
+        VerbaLinea label_line = {label_text, EMBED_SIZEOF(label_text), 0ULL};
         const int exited = terminal_tabs_label(&(TerminalTabsCfg){.at = at, .label_out = &label_line});
         const unsigned long long label_length = mmgr_line_finish(&label_line);
         const Color text = FRAME_FADED(exited ? palette->text_3 : (displayed ? palette->text : palette->text_2), share);
@@ -462,7 +462,7 @@ EMBED_INLINE void terminal_cell_draw(const TerminalCtx *args)
         const GlyphCell *const glyph =
             EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .face = FACE_CODE + bold + italic,
                        .character = args->character, .size = args->size, .color = ink, .advance = &advance);
-        if (glyph != NULL)
+        if (glyph != EMBED_NULL)
         {
             EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = args->raster, .cell = glyph,
                        .x = box.x, .y = box.y + args->baseline, .clip = on);
@@ -535,7 +535,7 @@ EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
     static const char s_foreground[] = "foreground.";
     static const char s_background[] = "background.";
     static const char s_off[] = ".off";
-    const unsigned long long head = sizeof(s_keyword) - 1u;
+    const unsigned long long head = EMBED_SIZEOF(s_keyword) - 1u;
     const int keyword = (args->length >= head) &&
                         (memor.cmp(&(MemoriaCfg){.src = args->token, .other = s_keyword, .bytes = head}) == 0) &&
                         ((args->length == head) || (args->token[head] == '.'));
@@ -556,7 +556,7 @@ EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
         style->marks &= ~(TERMINAL_BOLD | TERMINAL_DIM);
         return 1;
     }
-    for (unsigned int at = 0u; at < (sizeof(s_terminal_marks) / sizeof(s_terminal_marks[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_terminal_marks) / EMBED_SIZEOF(s_terminal_marks[0])); at += 1u)
     {
         const TerminalMark *const one = &s_terminal_marks[at];
         const unsigned long long word_length = cellul.len(&(CatenaFinitaCfg){.src = one->name, .cap = 32ULL});
@@ -574,7 +574,7 @@ EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
             return 1;
         }
     }
-    const unsigned long long side = sizeof(s_foreground) - 1u;
+    const unsigned long long side = EMBED_SIZEOF(s_foreground) - 1u;
     const int foreground =
         (tail_length > side) && (memor.cmp(&(MemoriaCfg){.src = tail, .other = s_foreground, .bytes = side}) == 0);
     const int background =
@@ -663,13 +663,13 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
     const int solid = panel->keys && displayed->focused;
     const ViewFrame *const frame = s_terminal.frame[args->view];
     // the selection's ends in order, nothing chosen where they are together
-    const int anchored =
-        (frame != NULL) && ((frame->anchor.line < frame->cursor.line) ||
-                            ((frame->anchor.line == frame->cursor.line) && (frame->anchor.col < frame->cursor.col)));
-    const Position from = (frame == NULL) ? (Position){0ULL, 0ULL} : (anchored ? frame->anchor : frame->cursor);
-    const Position to = (frame == NULL) ? (Position){0ULL, 0ULL} : (anchored ? frame->cursor : frame->anchor);
+    const int anchored = (frame != EMBED_NULL) &&
+                         ((frame->anchor.line < frame->cursor.line) ||
+                          ((frame->anchor.line == frame->cursor.line) && (frame->anchor.col < frame->cursor.col)));
+    const Position from = (frame == EMBED_NULL) ? (Position){0ULL, 0ULL} : (anchored ? frame->anchor : frame->cursor);
+    const Position to = (frame == EMBED_NULL) ? (Position){0ULL, 0ULL} : (anchored ? frame->cursor : frame->anchor);
     const int selected = (from.line != to.line) || (from.col != to.col);
-    const unsigned int count = (frame != NULL) ? frame->count : 0u;
+    const unsigned int count = (frame != EMBED_NULL) ? frame->count : 0u;
     for (unsigned int y = 0u; (y < count) && (y < displayed->rows); y += 1u)
     {
         const unsigned long long line = frame->row[y].number;
@@ -711,7 +711,7 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
                 }
                 // the run's token name read from the grammar store, cut to the 63 bytes its reading looks at
                 char token[NAME_MAX_LEN];
-                VerbaLinea token_line = {token, sizeof(token), 0ULL};
+                VerbaLinea token_line = {token, EMBED_SIZEOF(token), 0ULL};
                 (void)EMBED_CALL(document_names.read, DocumentNamesCfg, .key = displayed->key, .name = name,
                                  .out = &token_line);
                 const unsigned long long measured = mmgr_line_finish(&token_line);

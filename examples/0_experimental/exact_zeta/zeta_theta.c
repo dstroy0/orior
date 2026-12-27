@@ -20,7 +20,7 @@
  */
 static void *theta_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -47,11 +47,11 @@ static void pi_route(embed_i32 digits, int machin, OriorExactInteger *result)
     {
         zeta_stop("a scale past the kept range");
     }
-    if (retained[machin][digits] == NULL)
+    if (retained[machin][digits] == EMBED_NULL)
     {
         // The value lasts for the whole run in a static table, and nothing gives it back: the persistent tier
-        retained[machin][digits] = (OriorExactInteger *)theta_memory(
-            platform_cell_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        retained[machin][digits] = (OriorExactInteger *)theta_memory(platform_cell_taken(
+            EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         OriorExactInteger scale;
         z_ten_to(digits, &scale);
         if (machin)
@@ -238,8 +238,8 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
     {
         static char x_text[8192];
         static char y_text[8192];
-        z_text(x, x_text, sizeof(x_text));
-        z_text(y, y_text, sizeof(y_text));
+        z_text(x, x_text, EMBED_SIZEOF(x_text));
+        z_text(y, y_text, EMBED_SIZEOF(y_text));
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);

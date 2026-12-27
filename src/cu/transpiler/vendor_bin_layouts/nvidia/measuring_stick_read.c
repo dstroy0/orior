@@ -130,21 +130,21 @@ static void stick_counts_written(VerbaLinea *line, const unsigned int *count, co
 // the reader reads every text. Each operation's number is then its name's place among them. The listed operations are
 // those of nvcc's listing, and each kernel's operations are a range of them. The ruleset's operations are those the
 // forms write
-static StickName *s_name = NULL;
+static StickName *s_name = EMBED_NULL;
 
 static unsigned int s_names = 0u;
 
-static StickKernel *s_kernel = NULL;
+static StickKernel *s_kernel = EMBED_NULL;
 
 static unsigned int s_kernels = 0u;
 
-static StickEngine *s_engine = NULL;
+static StickEngine *s_engine = EMBED_NULL;
 
 static unsigned int s_engines = 0u;
 
-static StickOperations s_listed = {NULL, 0u};
+static StickOperations s_listed = {EMBED_NULL, 0u};
 
-static StickOperations s_ruleset = {NULL, 0u};
+static StickOperations s_ruleset = {EMBED_NULL, 0u};
 
 // the record, a movable text that the run's writer gets whole as the read ends
 static PlatformText s_record;
@@ -202,8 +202,9 @@ static unsigned int manifest_read(const char *path, StickManifest **manifest)
         at = stick_line(&text, at, &line);
         lines += 1u;
     }
-    StickManifest *const read = (StickManifest *)stick_allocated(platform_cell_cleared(
-        (lines != 0u) ? lines : 1u, sizeof(StickManifest), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    StickManifest *const read = (StickManifest *)stick_allocated(
+        platform_cell_cleared((lines != 0u) ? lines : 1u, EMBED_SIZEOF(StickManifest), platform_place_g_program_owner,
+                              PLATFORM_TIER_PERSISTENT));
     unsigned int count = 0u;
     for (embed_word at = 0u; at < text.size;)
     {
@@ -217,7 +218,7 @@ static unsigned int manifest_read(const char *path, StickManifest **manifest)
             continue;
         }
         StickManifest *const one = &read[count];
-        VerbaLinea name = mmgr_line_over(one->name, sizeof(one->name));
+        VerbaLinea name = mmgr_line_over(one->name, EMBED_SIZEOF(one->name));
         mmgr_line_put(&name, s_prefix);
         (void)mmgr_line_put_n(&name, cell[0].at, cell[0].length);
         if (!mmgr_line_ok(&name))
@@ -225,11 +226,13 @@ static unsigned int manifest_read(const char *path, StickManifest **manifest)
             stick_refused("a kernel's name passes its room: ", cell[0].at, cell[0].length);
         }
         (void)mmgr_line_finish(&name);
-        stick_put(one->category, sizeof(one->category), cell[1].at, cell[1].length, "a category passes its room: ");
-        stick_put(one->function, sizeof(one->function), cell[2].at, cell[2].length, "a function passes its room: ");
+        stick_put(one->category, EMBED_SIZEOF(one->category), cell[1].at, cell[1].length,
+                  "a category passes its room: ");
+        stick_put(one->function, EMBED_SIZEOF(one->function), cell[2].at, cell[2].length,
+                  "a function passes its room: ");
         count += 1u;
     }
-    stick_sorted(read, count, sizeof(StickManifest), manifest_order);
+    stick_sorted(read, count, EMBED_SIZEOF(StickManifest), manifest_order);
     unsigned int retained = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -243,7 +246,7 @@ static unsigned int manifest_read(const char *path, StickManifest **manifest)
     return retained;
 }
 
-// the manifest's line of the kernel named `name` among the `count` at `manifest`, or NULL where it has none
+// the manifest's line of the kernel named `name` among the `count` at `manifest`, or EMBED_NULL where it has none
 static const StickManifest *manifest_of(const StickManifest *manifest, unsigned int count, const char *name)
 {
     unsigned int low = 0u;
@@ -260,7 +263,7 @@ static const StickManifest *manifest_of(const StickManifest *manifest, unsigned 
             high = middle;
         }
     }
-    return ((low < count) && (stick_text_order(manifest[low].name, name) == 0)) ? &manifest[low] : NULL;
+    return ((low < count) && (stick_text_order(manifest[low].name, name) == 0)) ? &manifest[low] : EMBED_NULL;
 }
 
 // the counts, one for each name of the table, each 0. The caller gives them back before it returns: the temporary
@@ -268,14 +271,15 @@ static const StickManifest *manifest_of(const StickManifest *manifest, unsigned 
 static unsigned int *counts_taken(void)
 {
     return (unsigned int *)stick_allocated(platform_cell_cleared(
-        s_names + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        s_names + 1u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
 }
 
 // 1 where the kernel's line of the engine's run answers
 static int engine_answers(const StickEngine *entry)
 {
-    return (entry != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->answer,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "answered", .ci = EMBED_FALSE);
+    return (entry != EMBED_NULL) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                      .other = "answered", .ci = EMBED_FALSE);
 }
 
 static int note_text_order(const void *left, const void *right)
@@ -331,7 +335,7 @@ static void record_engine(const StickKernel *stick, unsigned int sticks, unsigne
         stick_counted(&entry->operations, count);
         stick_counted(&stick[at].operations, other);
         parity += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = count, .other = other,
-                              .bytes = s_names * sizeof(unsigned int)) == 0)
+                              .bytes = s_names * EMBED_SIZEOF(unsigned int)) == 0)
                       ? 1u
                       : 0u;
     }
@@ -355,7 +359,7 @@ static void record_engine(const StickKernel *stick, unsigned int sticks, unsigne
     mmgr_line_put(line, (answered != 0u) ? "| kernel | function | steps | nvcc | engine | only nvcc | only "
                                            "the engine |\n|---|---|---|---|---|---|---|\n"
                                          : "The engine answers no kernel.\n");
-    const embed_word prefix = sizeof(s_prefix) - 1u;
+    const embed_word prefix = EMBED_SIZEOF(s_prefix) - 1u;
     for (unsigned int at = 0u; at < sticks; at += 1u)
     {
         const StickEngine *const entry = stick_engine_of(stick[at].name);
@@ -384,13 +388,13 @@ static void record_engine(const StickKernel *stick, unsigned int sticks, unsigne
     // The questions the engine puts: each kernel's note that it does not answer, in one cell at the count of the
     // kernels. They go in the order of their texts once. Each run of one text is one question, and its first kernel
     // is the first of the run. The questions then go in the order of their kernels, the most first
-    StickNote *const notes = (StickNote *)stick_allocated(
-        platform_cell_cleared(sticks + 1u, sizeof(StickNote), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    StickNote *const notes = (StickNote *)stick_allocated(platform_cell_cleared(
+        sticks + 1u, EMBED_SIZEOF(StickNote), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned int noted = 0u;
     for (unsigned int at = 0u; at < sticks; at += 1u)
     {
         const StickEngine *const entry = stick_engine_of(stick[at].name);
-        if ((entry == NULL) || engine_answers(entry))
+        if ((entry == EMBED_NULL) || engine_answers(entry))
         {
             continue;
         }
@@ -399,7 +403,7 @@ static void record_engine(const StickKernel *stick, unsigned int sticks, unsigne
         notes[noted].first = at;
         noted += 1u;
     }
-    stick_sorted(notes, noted, sizeof(StickNote), note_text_order);
+    stick_sorted(notes, noted, EMBED_SIZEOF(StickNote), note_text_order);
     unsigned int questions = 0u;
     for (unsigned int at = 0u; at < noted; at += 1u)
     {
@@ -411,7 +415,7 @@ static void record_engine(const StickKernel *stick, unsigned int sticks, unsigne
         notes[questions] = notes[at];
         questions += 1u;
     }
-    stick_sorted(notes, questions, sizeof(StickNote), note_rank_order);
+    stick_sorted(notes, questions, EMBED_SIZEOF(StickNote), note_rank_order);
     mmgr_line_put(line, "\n## The questions the engine puts\n\nEach kernel the engine does not answer, by the question "
                         "it puts.\n\n");
     mmgr_line_put(line, (questions != 0u) ? "| question | kernels | first kernel |\n|---|---|---|\n"
@@ -461,7 +465,7 @@ int program_main(int argc, char **argv)
         static const char s_usage[] =
             "orior_measuring_stick_read <nvcc listing> <manifest> <sass.krs> <record> [<engine.tsv> <engine "
             "directory>]\n";
-        platform_terminal_write(1, s_usage, (unsigned long long)(sizeof(s_usage) - 1u));
+        platform_terminal_write(1, s_usage, (unsigned long long)(EMBED_SIZEOF(s_usage) - 1u));
         return 2;
     }
     if (argc == 7)
@@ -481,7 +485,7 @@ int program_main(int argc, char **argv)
         engine_note_written(&engine_note);
         return 1;
     }
-    StickManifest *manifest = NULL;
+    StickManifest *manifest = EMBED_NULL;
     const unsigned int manifests = manifest_read(argv[2], &manifest);
     stick_ruleset_operations(argv[3]);
     stick_names_made();
@@ -498,15 +502,15 @@ int program_main(int argc, char **argv)
     for (unsigned int at = 0u; at < s_kernels; at += 1u)
     {
         const StickManifest *const named = manifest_of(manifest, manifests, s_kernel[at].name);
-        if (named == NULL)
+        if (named == EMBED_NULL)
         {
             continue;
         }
         stick[sticks] = s_kernel[at];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stick[sticks].category, .src = named->category,
-                   .bytes = sizeof(stick[sticks].category));
+                   .bytes = EMBED_SIZEOF(stick[sticks].category));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stick[sticks].function, .src = named->function,
-                   .bytes = sizeof(stick[sticks].function));
+                   .bytes = EMBED_SIZEOF(stick[sticks].function));
         sticks += 1u;
     }
     // by category, in the order each first is; and each operation no form writes, the kernels it is in
@@ -548,7 +552,7 @@ int program_main(int argc, char **argv)
 
     platform_text_begun(&s_record, QRY_WRITER_RING_BYTES / 2ULL, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     VerbaLinea *const line = &s_record.line;
-    const embed_word prefix = sizeof(s_prefix) - 1u;
+    const embed_word prefix = EMBED_SIZEOF(s_prefix) - 1u;
     mmgr_line_put(line, "# The measuring stick: nvcc's listing, the answer key\n\n");
     mmgr_line_put(line, "Written by `imp protocol stick` whole on every run. Each kernel of the measuring stick "
                         "(measuring_stick.py), every function of the CUDA language in a kernel of its own, is compiled "
@@ -581,7 +585,7 @@ int program_main(int argc, char **argv)
     }
     // the operations no form writes, in one cell at the count of the names, in the order of the kernels each is in
     StickMissing *const unwritten = (StickMissing *)stick_allocated(platform_cell_cleared(
-        s_names + 1u, sizeof(StickMissing), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        s_names + 1u, EMBED_SIZEOF(StickMissing), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned int unwritten_count = 0u;
     for (unsigned int operation = 0u; operation < s_names; operation += 1u)
     {
@@ -593,7 +597,7 @@ int program_main(int argc, char **argv)
             unwritten_count += 1u;
         }
     }
-    stick_sorted(unwritten, unwritten_count, sizeof(StickMissing), missing_order);
+    stick_sorted(unwritten, unwritten_count, EMBED_SIZEOF(StickMissing), missing_order);
     mmgr_line_put(line, "\n## Operations nvcc writes that no form of sass.krs writes\n\n");
     mmgr_line_put(line, (unwritten_count != 0u) ? "| operation | kernels it is in | first kernel | its function |\n"
                                                   "|---|---|---|---|\n"
@@ -626,12 +630,12 @@ int program_main(int argc, char **argv)
         mmgr_line_decimal(line, stick[at].operations.count, 1u);
         mmgr_line_put(line, " | ");
         stick_counted(&stick[at].operations, count);
-        stick_counts_written(line, count, NULL);
+        stick_counts_written(line, count, EMBED_NULL);
         mmgr_line_put(line, " |\n");
     }
     const int whole = mmgr_line_ok(line) != 0;
     const char *const bytes = platform_text_bytes(&s_record);
-    const int filed = whole && (bytes != NULL) && qry_member_filed(argv[4], bytes, platform_text_size(&s_record));
+    const int filed = whole && (bytes != EMBED_NULL) && qry_member_filed(argv[4], bytes, platform_text_size(&s_record));
     platform_text_ended(&s_record);
     platform_cell_released(other, platform_place_g_program_owner);
     platform_cell_released(count, platform_place_g_program_owner);
@@ -673,7 +677,7 @@ int program_main(int argc, char **argv)
 static void stick_refused(const char *why, const char *piece, embed_word length)
 {
     static const char s_head[] = "orior_measuring_stick_read: ";
-    platform_terminal_write(1, s_head, (unsigned long long)(sizeof(s_head) - 1u));
+    platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));
     platform_terminal_write(
         1, why,
         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = why, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -685,7 +689,7 @@ static void stick_refused(const char *why, const char *piece, embed_word length)
 // `pointer`, or the run ended where the pool gave no cell
 static void *stick_allocated(void *pointer)
 {
-    if (pointer == NULL)
+    if (pointer == EMBED_NULL)
     {
         stick_refused("the pool gave no cell", "", 0u);
     }
@@ -731,10 +735,10 @@ static void stick_sorted(void *elements, unsigned int count, embed_word size,
 // empty, and the reader reads no line of it
 static StickText stick_text_read(const char *path)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     StickText text = {"", 0u};
-    if (qry_member_file_blob(path, &bytes, &size) && (bytes != NULL))
+    if (qry_member_file_blob(path, &bytes, &size) && (bytes != EMBED_NULL))
     {
         text.bytes = (const char *)bytes;
         // a file the run holds whole is at max what an embed_word counts
@@ -751,13 +755,13 @@ static embed_word stick_line(const StickText *text, embed_word at, StickPiece *l
     const char *const newline =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = start, .bytes = text->size - at, .val = '\n');
     // the newline lies within the text, at or past the line's start
-    embed_word length = (newline != NULL) ? (embed_word)(newline - start) : (text->size - at);
-    const embed_word next = at + length + ((newline != NULL) ? 1u : 0u);
+    embed_word length = (newline != EMBED_NULL) ? (embed_word)(newline - start) : (text->size - at);
+    const embed_word next = at + length + ((newline != EMBED_NULL) ? 1u : 0u);
     length -= ((length != 0u) && (start[length - 1u] == '\r')) ? 1u : 0u;
     const char *const zero = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = start, .bytes = length, .val = 0);
     // a byte 0 lies within the line
     line->at = start;
-    line->length = (zero != NULL) ? (embed_word)(zero - start) : length;
+    line->length = (zero != EMBED_NULL) ? (embed_word)(zero - start) : length;
     return next;
 }
 
@@ -860,7 +864,7 @@ static int stick_operation_of(StickPiece line, StickPiece *word)
     at += space;
     const char *const semicolon =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (embed_u8)';');
-    if ((space == 0u) || (semicolon == NULL))
+    if ((space == 0u) || (semicolon == EMBED_NULL))
     {
         return 0;
     }
@@ -897,8 +901,9 @@ static void stick_put(char *into, embed_word room, const char *text, embed_word 
 // `count` operations in one cell of the persistent tier, at least one
 static StickOperation *stick_operations_taken(unsigned int count)
 {
-    return (StickOperation *)stick_allocated(platform_cell_cleared(
-        (count != 0u) ? count : 1u, sizeof(StickOperation), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    return (StickOperation *)stick_allocated(
+        platform_cell_cleared((count != 0u) ? count : 1u, EMBED_SIZEOF(StickOperation), platform_place_g_program_owner,
+                              PLATFORM_TIER_PERSISTENT));
 }
 
 // The tab-apart cells of `line`, at max `max` of them, and the last has the rest of the line. The answer is their
@@ -956,7 +961,7 @@ static void names_gathered(const StickOperations *operations, StickName *names, 
     for (unsigned int at = 0u; at < operations->count; at += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = names[*count].text, .src = operations->operation[at].text,
-                   .bytes = sizeof(names[*count].text));
+                   .bytes = EMBED_SIZEOF(names[*count].text));
         *count += 1u;
     }
 }
@@ -980,7 +985,7 @@ static void stick_names_made(void)
         total += s_engine[engine].operations.count;
     }
     s_name = (StickName *)stick_allocated(platform_cell_cleared(
-        (total != 0u) ? total : 1u, sizeof(StickName), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (total != 0u) ? total : 1u, EMBED_SIZEOF(StickName), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     unsigned int count = 0u;
     names_gathered(&s_listed, s_name, &count);
     names_gathered(&s_ruleset, s_name, &count);
@@ -988,7 +993,7 @@ static void stick_names_made(void)
     {
         names_gathered(&s_engine[engine].operations, s_name, &count);
     }
-    stick_sorted(s_name, count, sizeof(StickName), names_order);
+    stick_sorted(s_name, count, EMBED_SIZEOF(StickName), names_order);
     unsigned int retained = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -1016,7 +1021,7 @@ static int engine_function(StickPiece line, StickPiece *name)
 {
     static const char s_function[] = "Function : ";
     const embed_word spaced = stick_spaced(line.at, line.length);
-    const embed_word opening = sizeof(s_function) - 1u;
+    const embed_word opening = EMBED_SIZEOF(s_function) - 1u;
     if (((spaced + opening) > line.length) ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &line.at[spaced], .other = s_function, .bytes = opening) != 0))
     {
@@ -1034,7 +1039,7 @@ static void engine_listing_made(const StickText *text, int filling, unsigned int
 {
     *kernels = 0u;
     *operations = 0u;
-    StickKernel *kernel = NULL;
+    StickKernel *kernel = EMBED_NULL;
     for (embed_word at = 0u; at < text->size;)
     {
         StickPiece line;
@@ -1045,7 +1050,7 @@ static void engine_listing_made(const StickText *text, int filling, unsigned int
             if (filling)
             {
                 kernel = &s_kernel[*kernels];
-                stick_put(kernel->name, sizeof(kernel->name), piece.at, piece.length,
+                stick_put(kernel->name, EMBED_SIZEOF(kernel->name), piece.at, piece.length,
                           "a kernel's name passes its room: ");
                 kernel->operations.operation = &s_listed.operation[*operations];
                 kernel->operations.count = 0u;
@@ -1060,7 +1065,7 @@ static void engine_listing_made(const StickText *text, int filling, unsigned int
         if (filling)
         {
             StickOperation *const operation = &s_listed.operation[*operations];
-            stick_put(operation->text, sizeof(operation->text), piece.at, piece.length,
+            stick_put(operation->text, EMBED_SIZEOF(operation->text), piece.at, piece.length,
                       "an operation's name passes its room: ");
             kernel->operations.count += 1u;
         }
@@ -1076,11 +1081,12 @@ static void stick_nvcc_read(const char *path)
     unsigned int kernels = 0u;
     unsigned int operations = 0u;
     engine_listing_made(&text, 0, &kernels, &operations);
-    s_kernel = (StickKernel *)stick_allocated(platform_cell_cleared(
-        (kernels != 0u) ? kernels : 1u, sizeof(StickKernel), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    s_kernel =
+        (StickKernel *)stick_allocated(platform_cell_cleared((kernels != 0u) ? kernels : 1u, EMBED_SIZEOF(StickKernel),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     s_listed.operation = stick_operations_taken(operations);
     engine_listing_made(&text, 1, &s_kernels, &s_listed.count);
-    stick_sorted(s_kernel, s_kernels, sizeof(StickKernel), stick_kernel_order);
+    stick_sorted(s_kernel, s_kernels, EMBED_SIZEOF(StickKernel), stick_kernel_order);
     unsigned int retained = 0u;
     for (unsigned int at = 0u; at < s_kernels; at += 1u)
     {
@@ -1095,7 +1101,7 @@ static void stick_nvcc_read(const char *path)
 }
 
 // The operations of the `text` of a listing nvdisasm wrote, in order, NOP left out: their count. They go at
-// `operations` where it is not NULL
+// `operations` where it is not EMBED_NULL
 static unsigned int engine_listed_operations(const StickText *text, StickOperation *operations)
 {
     unsigned int count = 0u;
@@ -1108,9 +1114,9 @@ static unsigned int engine_listed_operations(const StickText *text, StickOperati
         {
             continue;
         }
-        if (operations != NULL)
+        if (operations != EMBED_NULL)
         {
-            stick_put(operations[count].text, sizeof(operations[count].text), word.at, word.length,
+            stick_put(operations[count].text, EMBED_SIZEOF(operations[count].text), word.at, word.length,
                       "an operation's name passes its room: ");
         }
         count += 1u;
@@ -1207,7 +1213,7 @@ static int engine_line_read(StickPiece line, const char *directory, StickEngine 
     {
         return 0;
     }
-    VerbaLinea name = mmgr_line_over(entry->name, sizeof(entry->name));
+    VerbaLinea name = mmgr_line_over(entry->name, EMBED_SIZEOF(entry->name));
     mmgr_line_put(&name, s_prefix);
     (void)mmgr_line_put_n(&name, cell[0].at, cell[0].length);
     if (!mmgr_line_ok(&name))
@@ -1215,12 +1221,12 @@ static int engine_line_read(StickPiece line, const char *directory, StickEngine 
         stick_refused("a kernel's name passes its room: ", cell[0].at, cell[0].length);
     }
     (void)mmgr_line_finish(&name);
-    stick_put(entry->answer, sizeof(entry->answer), cell[1].at, cell[1].length, "an answer passes its room: ");
+    stick_put(entry->answer, EMBED_SIZEOF(entry->answer), cell[1].at, cell[1].length, "an answer passes its room: ");
     // a count of steps is far below 2^32, and the tab after it ends the read of its digits
     entry->steps =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = cell[2].at, .end = NULL, .base = 10);
-    stick_put(entry->note, sizeof(entry->note), cell[4].at, cell[4].length, "a note passes its room: ");
-    entry->operations.operation = NULL;
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = cell[2].at, .end = EMBED_NULL, .base = 10);
+    stick_put(entry->note, EMBED_SIZEOF(entry->note), cell[4].at, cell[4].length, "a note passes its room: ");
+    entry->operations.operation = EMBED_NULL;
     entry->operations.count = 0u;
     entry->agree = 0u;
     entry->text = 0u;
@@ -1229,12 +1235,12 @@ static int engine_line_read(StickPiece line, const char *directory, StickEngine 
         return 1;
     }
     char path[PLATFORM_PATH_BYTES];
-    engine_path(path, sizeof(path), directory, cell[0], ".dis");
+    engine_path(path, EMBED_SIZEOF(path), directory, cell[0], ".dis");
     const StickText listing = stick_text_read(path);
-    const unsigned int count = engine_listed_operations(&listing, NULL);
+    const unsigned int count = engine_listed_operations(&listing, EMBED_NULL);
     entry->operations.operation = stick_operations_taken(count);
     entry->operations.count = engine_listed_operations(&listing, entry->operations.operation);
-    engine_path(path, sizeof(path), directory, cell[0], ".sass");
+    engine_path(path, EMBED_SIZEOF(path), directory, cell[0], ".sass");
     engine_lane_against(path, &entry->operations, &entry->text, &entry->agree);
     return 1;
 }
@@ -1251,8 +1257,9 @@ static void stick_engine_read(const char *table, const char *directory)
         at = stick_line(&text, at, &line);
         lines += 1u;
     }
-    s_engine = (StickEngine *)stick_allocated(platform_cell_cleared(
-        (lines != 0u) ? lines : 1u, sizeof(StickEngine), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    s_engine =
+        (StickEngine *)stick_allocated(platform_cell_cleared((lines != 0u) ? lines : 1u, EMBED_SIZEOF(StickEngine),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     s_engines = 0u;
     for (embed_word at = 0u; at < text.size;)
     {
@@ -1260,7 +1267,7 @@ static void stick_engine_read(const char *table, const char *directory)
         at = stick_line(&text, at, &line);
         s_engines += engine_line_read(line, directory, &s_engine[s_engines]) ? 1u : 0u;
     }
-    stick_sorted(s_engine, s_engines, sizeof(StickEngine), engine_order);
+    stick_sorted(s_engine, s_engines, EMBED_SIZEOF(StickEngine), engine_order);
     unsigned int retained = 0u;
     for (unsigned int at = 0u; at < s_engines; at += 1u)
     {
@@ -1287,10 +1294,10 @@ static int engine_form_operation(const char *text, embed_word length, char *room
         const char *const tab = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[at], .cap = length - at,
                                            .other = "\\t", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         // a found tab lies within the instruction, at or past `at`
-        const embed_word run = (tab != NULL) ? (embed_word)(tab - &text[at]) : (length - at);
+        const embed_word run = (tab != EMBED_NULL) ? (embed_word)(tab - &text[at]) : (length - at);
         (void)mmgr_line_put_n(&line, &text[at], run);
         at += run;
-        if (tab != NULL)
+        if (tab != EMBED_NULL)
         {
             mmgr_line_ch(&line, ' ');
             at += 2u;
@@ -1321,18 +1328,19 @@ static int engine_form_operation(const char *text, embed_word length, char *room
 }
 
 // The operations that the form line `line` writes, counted into `*count`, and put at `operations` from `*count` where
-// it is not NULL. A form line is `form <name> ... = <text>`, and its text's instructions are apart by a written newline
+// it is not EMBED_NULL. A form line is `form <name> ... = <text>`, and its text's instructions are apart by a written
+// newline
 static void engine_form_line(StickPiece line, StickOperation *operations, unsigned int *count)
 {
     static const char s_form[] = "form ";
-    if ((line.length < (sizeof(s_form) - 1u)) ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line.at, .other = s_form, .bytes = sizeof(s_form) - 1u) != 0))
+    if ((line.length < (EMBED_SIZEOF(s_form) - 1u)) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line.at, .other = s_form, .bytes = EMBED_SIZEOF(s_form) - 1u) != 0))
     {
         return;
     }
     const char *const equals = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line.at, .cap = line.length,
                                           .other = " = ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (equals == NULL)
+    if (equals == EMBED_NULL)
     {
         return;
     }
@@ -1344,19 +1352,19 @@ static void engine_form_line(StickPiece line, StickOperation *operations, unsign
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &line.at[at], .cap = line.length - at, .other = "\\n",
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         // a found newline lies within the line, at or past `at`
-        const embed_word length = (newline != NULL) ? (embed_word)(newline - &line.at[at]) : (line.length - at);
+        const embed_word length = (newline != EMBED_NULL) ? (embed_word)(newline - &line.at[at]) : (line.length - at);
         char room[STICK_INSTRUCTION_BYTES];
         StickPiece word;
-        if (engine_form_operation(&line.at[at], length, room, sizeof(room), &word))
+        if (engine_form_operation(&line.at[at], length, room, EMBED_SIZEOF(room), &word))
         {
-            if (operations != NULL)
+            if (operations != EMBED_NULL)
             {
-                stick_put(operations[*count].text, sizeof(operations[*count].text), word.at, word.length,
+                stick_put(operations[*count].text, EMBED_SIZEOF(operations[*count].text), word.at, word.length,
                           "an operation's name passes its room: ");
             }
             *count += 1u;
         }
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             break;
         }
@@ -1370,7 +1378,7 @@ static embed_word engine_line_start(const StickText *text, embed_word at)
     const char *const newline =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text->bytes, .cap = at, .byte = (embed_u8)'\n');
     // a found newline lies before `at`
-    return (newline != NULL) ? ((embed_word)(newline - text->bytes) + 1u) : 0u;
+    return (newline != EMBED_NULL) ? ((embed_word)(newline - text->bytes) + 1u) : 0u;
 }
 
 // the start of the line after the one that holds the place `at` of `text`, or the end of the text
@@ -1379,11 +1387,11 @@ static embed_word engine_line_next(const StickText *text, embed_word at)
     const char *const newline =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text->bytes[at], .bytes = text->size - at, .val = '\n');
     // a found newline lies at or past `at`
-    return (newline != NULL) ? ((embed_word)(newline - text->bytes) + 1u) : text->size;
+    return (newline != EMBED_NULL) ? ((embed_word)(newline - text->bytes) + 1u) : text->size;
 }
 
 // The operations the form lines of `text` write, from the place `from` to the place `past`, counted into `*count` and
-// put at `operations` where it is not NULL
+// put at `operations` where it is not EMBED_NULL
 static void engine_form_lines(const StickText *text, embed_word from, embed_word past, StickOperation *operations,
                               unsigned int *count)
 {
@@ -1397,7 +1405,7 @@ static void engine_form_lines(const StickText *text, embed_word from, embed_word
 
 // The operations of the four texts at `texts`: the first two whole, a .krs each, and the blocks of the ruleset's
 // language of the last two. Each block runs from the line after its opener to the line of its closer. The count goes
-// into `*count`, and the operations at `operations` where it is not NULL
+// into `*count`, and the operations at `operations` where it is not EMBED_NULL
 static void engine_rulesets_made(const StickText *texts, StickOperation *operations, unsigned int *count)
 {
     *count = 0u;
@@ -1432,16 +1440,17 @@ static void stick_ruleset_operations(const char *path)
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const forward = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
-    const char *const slash = ((forward != NULL) && ((back == NULL) || (forward > back))) ? forward : back;
+    const char *const slash = ((forward != EMBED_NULL) && ((back == EMBED_NULL) || (forward > back))) ? forward : back;
     // the separator and the dot lie within the path
-    const embed_word folder = (slash != NULL) ? (embed_word)(slash - path) : 0u;
+    const embed_word folder = (slash != EMBED_NULL) ? (embed_word)(slash - path) : 0u;
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '.');
-    const embed_word stem = ((dot != NULL) && ((slash == NULL) || (dot > slash))) ? (embed_word)(dot - path) : length;
+    const embed_word stem =
+        ((dot != EMBED_NULL) && ((slash == EMBED_NULL) || (dot > slash))) ? (embed_word)(dot - path) : length;
     static const char *const s_beside[3] = {"sm_86.krs", "sm_86.kdm", ".ksc"};
     char files[4][PLATFORM_PATH_BYTES];
     for (unsigned int file = 0u; file < 4u; file += 1u)
     {
-        VerbaLinea line = mmgr_line_over(files[file], sizeof(files[file]));
+        VerbaLinea line = mmgr_line_over(files[file], EMBED_SIZEOF(files[file]));
         if (file == 0u)
         {
             mmgr_line_put(&line, path);
@@ -1449,7 +1458,7 @@ static void stick_ruleset_operations(const char *path)
         else if (file < 3u)
         {
             (void)mmgr_line_put_n(&line, path, folder);
-            mmgr_line_put(&line, (slash != NULL) ? "/" : "");
+            mmgr_line_put(&line, (slash != EMBED_NULL) ? "/" : "");
             mmgr_line_put(&line, s_beside[file - 1u]);
         }
         else
@@ -1469,12 +1478,12 @@ static void stick_ruleset_operations(const char *path)
         texts[file] = stick_text_read(files[file]);
     }
     unsigned int count = 0u;
-    engine_rulesets_made(texts, NULL, &count);
+    engine_rulesets_made(texts, EMBED_NULL, &count);
     s_ruleset.operation = stick_operations_taken(count);
     engine_rulesets_made(texts, s_ruleset.operation, &s_ruleset.count);
 }
 
-// the line of the engine's run for the kernel named `name`, or NULL where the run has none
+// the line of the engine's run for the kernel named `name`, or EMBED_NULL where the run has none
 static const StickEngine *stick_engine_of(const char *name)
 {
     unsigned int low = 0u;
@@ -1491,7 +1500,7 @@ static const StickEngine *stick_engine_of(const char *name)
             high = middle;
         }
     }
-    return ((low < s_engines) && (stick_text_order(s_engine[low].name, name) == 0)) ? &s_engine[low] : NULL;
+    return ((low < s_engines) && (stick_text_order(s_engine[low].name, name) == 0)) ? &s_engine[low] : EMBED_NULL;
 }
 
 // <0, 0 or >0 as the kernel at `left` is named before, with or after the one at `right`
@@ -1522,7 +1531,7 @@ static void stick_escaped(VerbaLinea *line, const char *text)
 // the count of each operation of `operations` into `count`, one for each name of the table
 static void stick_counted(const StickOperations *operations, unsigned int *count)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = s_names * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = s_names * EMBED_SIZEOF(unsigned int), .val = 0);
     for (unsigned int at = 0u; at < operations->count; at += 1u)
     {
         count[operations->operation[at].number] += 1u;
@@ -1530,13 +1539,13 @@ static void stick_counted(const StickOperations *operations, unsigned int *count
 }
 
 // Each operation that `count` holds more of than `less`, `<name> <more>`, apart by ", ", in the order of their names,
-// put on `line`. `less` is NULL where the code takes none away
+// put on `line`. `less` is EMBED_NULL where the code takes none away
 static void stick_counts_written(VerbaLinea *line, const unsigned int *count, const unsigned int *less)
 {
     int first = 1;
     for (unsigned int operation = 0u; operation < s_names; operation += 1u)
     {
-        const unsigned int taken = (less != NULL) ? less[operation] : 0u;
+        const unsigned int taken = (less != EMBED_NULL) ? less[operation] : 0u;
         if (count[operation] > taken)
         {
             mmgr_line_put(line, first ? "" : ", ");

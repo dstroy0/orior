@@ -57,14 +57,14 @@ static char s_results_text[SIM_LINE_CAPACITY + 1ULL];
 // the fixed fields of the record in the order of the file. 0 at the end of the file, -1 where they break the format
 static int probe_header(PlatformFile *file, ProbeRecord *record)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
-    if (platform_file_read_items(&record->magic, sizeof(record->magic), 1u, file) != 1u)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = EMBED_SIZEOF(*record), .val = 0);
+    if (platform_file_read_items(&record->magic, EMBED_SIZEOF(record->magic), 1u, file) != 1u)
     {
         return 0;
     }
     const int ok = (record->magic == PROBE_MAGIC) &&
-                   (platform_file_read_items(&record->has_target, sizeof(unsigned int), 1u, file) == 1u) &&
-                   (platform_file_read_items(&record->length, sizeof(unsigned long long), 6u, file) == 6u);
+                   (platform_file_read_items(&record->has_target, EMBED_SIZEOF(unsigned int), 1u, file) == 1u) &&
+                   (platform_file_read_items(&record->length, EMBED_SIZEOF(unsigned long long), 6u, file) == 6u);
     return ok ? 1 : -1;
 }
 
@@ -90,7 +90,7 @@ static unsigned long long probe_declared(PlatformFile *file)
         for (unsigned long long at = 0ULL; at < (record.length * sequences); at += 1ULL)
         {
             long long value = 0LL;
-            if (platform_file_read_items(&value, sizeof(value), 1u, file) != 1u)
+            if (platform_file_read_items(&value, EMBED_SIZEOF(value), 1u, file) != 1u)
             {
                 return 0ULL;
             }
@@ -171,7 +171,7 @@ static void probe_measurement(const char *name, int status, const EnergyMeasurem
         char text[256];
         VerbaLinea line;
         line.out = text;
-        line.capacity = sizeof(text) - 1u;
+        line.capacity = EMBED_SIZEOF(text) - 1u;
         line.at = 0ULL;
         energy_print(&line, measurement);
         text[line.at] = '\0';
@@ -208,8 +208,8 @@ static void probe_results(SimResults *results)
         // the line end reached through the line itself, which the loop writes
         const char *const end_found =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
-        char *end = (end_found != NULL) ? &at[end_found - at] : NULL;
-        if (end != NULL)
+        char *end = (end_found != EMBED_NULL) ? &at[end_found - at] : EMBED_NULL;
+        if (end != EMBED_NULL)
         {
             *end = '\0';
         }
@@ -220,7 +220,7 @@ static void probe_results(SimResults *results)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        if (end == NULL)
+        if (end == EMBED_NULL)
         {
             break;
         }
@@ -251,16 +251,17 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
     const unsigned long long top =
         (length >= 1ULL) ? ((record->reach < (length - 1ULL)) ? record->reach : (length - 1ULL)) : 0ULL;
     const unsigned long long phase_count = (top >= 2ULL) ? energy_phase_base(top + 1ULL) : 1ULL;
-    long long *const sums = (long long *)platform_cell_cleared((embed_word)phase_count, sizeof(long long),
+    long long *const sums = (long long *)platform_cell_cleared((embed_word)phase_count, EMBED_SIZEOF(long long),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const shuffled = (long long *)platform_cell_cleared(
-        (embed_word)(length + 1ULL), sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(length + 1ULL), EMBED_SIZEOF(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned long long phases = (record->period != 0ULL) ? record->period : 1ULL;
     long long *const welford_numerator = (long long *)platform_cell_cleared(
-        (embed_word)phases, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)phases, EMBED_SIZEOF(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const welford_denominator = (unsigned long long *)platform_cell_cleared(
-        (embed_word)phases, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((sums == NULL) || (shuffled == NULL) || (welford_numerator == NULL) || (welford_denominator == NULL))
+        (embed_word)phases, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((sums == EMBED_NULL) || (shuffled == EMBED_NULL) || (welford_numerator == EMBED_NULL) ||
+        (welford_denominator == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -277,7 +278,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
     const unsigned int places = (unsigned int)record->places;
 
     EnergyMeasurement live;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &live, .bytes = sizeof(live), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &live, .bytes = EMBED_SIZEOF(live), .val = 0);
     (void)platform_device_waited();
     const int recovered = energy_recover(results, values, length, record->reach, sums, &live);
     probe_measurement("recover", recovered, &live, places);
@@ -382,7 +383,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
         }
 
         EnergyMeasurement band;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &band, .bytes = sizeof(band), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &band, .bytes = EMBED_SIZEOF(band), .val = 0);
         unsigned long long reached = 0ULL;
         (void)platform_device_waited();
         const int banded = energy_band_top(results, values, length, record->reach, record->draws, record->key, shuffled,
@@ -430,7 +431,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     PlatformFile *const file = platform_file_open(arguments[1], "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -475,18 +476,20 @@ int program_main(int count, char **arguments)
             break;
         }
         long long *const values =
-            (header > 0) ? (long long *)platform_cell_cleared((embed_word)(record.length + 1ULL), sizeof(long long),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                         : NULL;
+            (header > 0)
+                ? (long long *)platform_cell_cleared((embed_word)(record.length + 1ULL), EMBED_SIZEOF(long long),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                : EMBED_NULL;
         long long *const target =
-            (header > 0) ? (long long *)platform_cell_cleared((embed_word)(record.length + 1ULL), sizeof(long long),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                         : NULL;
-        const int body = (values != NULL) && (target != NULL) &&
-                         (platform_file_read_items(values, sizeof(long long), (embed_word)record.length, file) ==
+            (header > 0)
+                ? (long long *)platform_cell_cleared((embed_word)(record.length + 1ULL), EMBED_SIZEOF(long long),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                : EMBED_NULL;
+        const int body = (values != EMBED_NULL) && (target != EMBED_NULL) &&
+                         (platform_file_read_items(values, EMBED_SIZEOF(long long), (embed_word)record.length, file) ==
                           (embed_word)record.length) &&
                          ((record.has_target == 0u) ||
-                          (platform_file_read_items(target, sizeof(long long), (embed_word)record.length, file) ==
+                          (platform_file_read_items(target, EMBED_SIZEOF(long long), (embed_word)record.length, file) ==
                            (embed_word)record.length));
         if (!body)
         {

@@ -15,7 +15,7 @@ static const char s_resize_question[] = "Scale the texture coordinates to keep t
 static const char *const s_resize_words[R2D_SKELETONVIEW_RESIZE_PARTS] = {"", "Yes", "No"};
 _Static_assert((R2D_SKELETONVIEW_RESIZE_YES == 1u) && (R2D_SKELETONVIEW_RESIZE_PARTS == 3u),
                "skeletonview_resize.c: Yes and No stand after the ground of the pane");
-_Static_assert(sizeof(s_resize_question) <= SKELETONVIEW_WORD_BYTES, "a word of the view holds the question");
+_Static_assert(EMBED_SIZEOF(s_resize_question) <= SKELETONVIEW_WORD_BYTES, "a word of the view holds the question");
 
 void skeletonview_resize_laid(const SkeletonviewCtx *args)
 {
@@ -26,7 +26,7 @@ void skeletonview_resize_laid(const SkeletonviewCtx *args)
     {
         laid->resize_parts[at] = (Rect){0, 0, 0, 0};
     }
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         return;
     }
@@ -99,7 +99,7 @@ unsigned int skeletonview_resize_key(const SkeletonviewCtx *args)
 {
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-    if (shown.resize_name == NULL)
+    if (shown.resize_name == EMBED_NULL)
     {
         return WORK_PASSED;
     }
@@ -121,7 +121,7 @@ void skeletonview_resize_draw(const SkeletonviewCtx *args)
     const SkeletonviewLaid *const laid = args->laid;
     const char *const name = args->shown->resize_name;
     const Rect pane = laid->resize_parts[0];
-    if ((name == NULL) || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = pane))
+    if ((name == EMBED_NULL) || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = pane))
     {
         return;
     }
@@ -132,11 +132,11 @@ void skeletonview_resize_draw(const SkeletonviewCtx *args)
     const Rect title = {pane.x + pad, pane.y + pad, pane.width - (2 * pad), high};
     const Rect question = {title.x, title.y + high, title.width, high};
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x, .text = s_resize_title,
-               .length = sizeof(s_resize_title) - 1u, .color = palette->text);
+               .length = EMBED_SIZEOF(s_resize_title) - 1u, .color = palette->text);
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x + named, .text = name,
                .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = name), .color = palette->text_2);
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = question, .x = question.x,
-               .text = s_resize_question, .length = sizeof(s_resize_question) - 1u, .color = palette->text);
+               .text = s_resize_question, .length = EMBED_SIZEOF(s_resize_question) - 1u, .color = palette->text);
     for (unsigned int at = R2D_SKELETONVIEW_RESIZE_YES; at < R2D_SKELETONVIEW_RESIZE_PARTS; at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->resize_parts[at],

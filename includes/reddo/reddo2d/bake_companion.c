@@ -37,7 +37,7 @@ typedef struct
 // whether the call `args` takes companions. A live skeleton paints nothing, and a pose bake gives no page
 static int companion_asked(const Reddo2dBakeCfg *args)
 {
-    return (args->companion_put != NULL) && (args->live == NULL) && (args->pose_bake == NULL);
+    return (args->companion_put != EMBED_NULL) && (args->live == EMBED_NULL) && (args->pose_bake == EMBED_NULL);
 }
 
 // The kind of the companion `kind` of the image `index` of `attachment` in the art of `args`: BAKE_GROUP, BAKE_PART, or
@@ -316,7 +316,7 @@ static int companion_mesh_drawn(Bake *bake, unsigned int at, const BakeCompanion
                            .source = &companion->image, .positions = bake->positions, .uvs = uvs,
                            .triangles = &triangles[place], .vertices = mesh->vertices, .count = step, .linear = 1,
                            .texels = COMPOSITOR_TEXELS_WEIGHED, .weights = &bake->regions[at].image,
-                           .turn = normals ? turn.way : NULL, .culled = (bake->args->culled != 0u) ? 1 : 0);
+                           .turn = normals ? turn.way : EMBED_NULL, .culled = (bake->args->culled != 0u) ? 1 : 0);
     }
     if (drawn)
     {

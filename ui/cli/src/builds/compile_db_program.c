@@ -76,8 +76,8 @@ EMBED_INLINE int cli_one_get(const CompileDbProgramCtx *args)
     const char *other = args->other;
     char lower[NAME_MAX_LEN];
     // a text past the room is neither of the two, which are short
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = sizeof(lower)});
-    if (length == sizeof(lower))
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = EMBED_SIZEOF(lower)});
+    if (length == EMBED_SIZEOF(lower))
     {
         return 0;
     }
@@ -121,7 +121,7 @@ EMBED_INLINE int cli_reply_file_read(const CompileDbProgramCtx *args)
     if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = reply,
                     .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = reply, .object = args->node,
                                      .key = "jsonFile"),
-                    .out = name, .capacity = sizeof(name)))
+                    .out = name, .capacity = EMBED_SIZEOF(name)))
     {
         return 0;
     }
@@ -137,7 +137,7 @@ EMBED_INLINE int cli_source_want(const CompileDbProgramCtx *args)
     if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                     .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = args->item,
                                      .key = "path"),
-                    .out = path, .capacity = sizeof(path)))
+                    .out = path, .capacity = EMBED_SIZEOF(path)))
     {
         return 0;
     }
@@ -145,7 +145,7 @@ EMBED_INLINE int cli_source_want(const CompileDbProgramCtx *args)
     char compared[PATH_MAX_LEN];
     if (EMBED_CALL(cli_absolute, CompileDbProgramCtx, .path = path))
     {
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = full, .size = sizeof(full), .text = path);
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = full, .size = EMBED_SIZEOF(full), .text = path);
     }
     else
     {
@@ -198,7 +198,7 @@ EMBED_INLINE void cli_chain_compiler(const CompileDbProgramCtx *args)
         if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->chains_file,
                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->chains_file, .object = at,
                                         .key = "language"),
-                       .out = chain_language, .capacity = sizeof(chain_language)) &&
+                       .out = chain_language, .capacity = EMBED_SIZEOF(chain_language)) &&
             (cellul.eq(&(CatenaFinitaCfg){.src = chain_language, .other = args->language, .cap = POOL_BYTES})))
         {
             (void)EMBED_CALL(
@@ -257,24 +257,27 @@ EMBED_INLINE void cli_cmake_target(const CompileDbProgramCtx *args)
     if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                     .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = group,
                                      .key = "language"),
-                    .out = language, .capacity = sizeof(language)))
+                    .out = language, .capacity = EMBED_SIZEOF(language)))
     {
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = language, .size = sizeof(language), .text = "C");
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = language, .size = EMBED_SIZEOF(language), .text = "C");
     }
-    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.tool, .size = sizeof(found.tool), .text = "cmake");
-    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.build, .size = sizeof(found.build), .text = args->build);
+    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.tool, .size = EMBED_SIZEOF(found.tool), .text = "cmake");
+    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.build, .size = EMBED_SIZEOF(found.build),
+               .text = args->build);
     if (!EMBED_CALL(
             reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
             .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = root, .key = "name"),
-            .out = found.target, .capacity = sizeof(found.target)))
+            .out = found.target, .capacity = EMBED_SIZEOF(found.target)))
     {
         found.target[0] = '\0';
     }
-    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.config, .size = sizeof(found.config), .text = args->config);
+    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.config, .size = EMBED_SIZEOF(found.config),
+               .text = args->config);
     if (!EMBED_CALL(cli_absolute, CompileDbProgramCtx, .path = found.program))
     {
         char relative[PATH_MAX_LEN];
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = relative, .size = sizeof(relative), .text = found.program);
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = relative, .size = EMBED_SIZEOF(relative),
+                   .text = found.program);
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->build, .relative = relative,
                    .joined = found.program);
     }
@@ -291,7 +294,7 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
 {
     char index[PATH_MAX_LEN];
     CliStamped stamped;
-    Reply reply = {NULL, 0ULL};
+    Reply reply = {EMBED_NULL, 0ULL};
     if (!EMBED_CALL(cli_compile_db_reply_internal.compile_newest_index, CliCompileDbReplyCtx,
                     .reply = args->reply_folder, .index = index) ||
         !EMBED_CALL(cli_compile_db_path_stamped_internal.compile_stamp, CliCompileDbPathStampedCtx, .path = index,
@@ -303,8 +306,8 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
     const unsigned long long answers =
         EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply,
                    .object = EMBED_CALL(executables_reply.root, ReplyCfg, .reply = &reply), .key = "reply");
-    Reply model = {NULL, 0ULL};
-    Reply chains_file = {NULL, 0ULL};
+    Reply model = {EMBED_NULL, 0ULL};
+    Reply chains_file = {EMBED_NULL, 0ULL};
     const int modelled = EMBED_CALL(cli_reply_file_read, CompileDbProgramCtx, .reply = &reply,
                                     .node = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply,
                                                        .object = answers, .key = "codemodel-v2"),
@@ -326,11 +329,11 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
         EMBED_CALL(
             reply_at_out.string, ReplyAtOutCfg, .reply = &model,
             .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths, .key = "source"),
-            .out = source, .capacity = sizeof(source)) &&
+            .out = source, .capacity = EMBED_SIZEOF(source)) &&
         EMBED_CALL(
             reply_at_out.string, ReplyAtOutCfg, .reply = &model,
             .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths, .key = "build"),
-            .out = build, .capacity = sizeof(build)))
+            .out = build, .capacity = EMBED_SIZEOF(build)))
     {
         // the configuration that gives the build's folder its name, or the first
         const char *named = build;
@@ -350,7 +353,7 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
             if (EMBED_CALL(
                     reply_at_out.string, ReplyAtOutCfg, .reply = &model,
                     .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = at, .key = "name"),
-                    .out = name, .capacity = sizeof(name)) &&
+                    .out = name, .capacity = EMBED_SIZEOF(name)) &&
                 EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = name, .one = named, .other = named))
             {
                 configuration = at;
@@ -361,7 +364,7 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &model,
                         .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = configuration,
                                          .key = "name"),
-                        .out = config, .capacity = sizeof(config)))
+                        .out = config, .capacity = EMBED_SIZEOF(config)))
         {
             config[0] = '\0';
         }
@@ -370,7 +373,7 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
         for (unsigned long long at = EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &model, .array = targets);
              at != REPLY_NONE; at = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = &model, .item = at))
         {
-            Reply target = {NULL, 0ULL};
+            Reply target = {EMBED_NULL, 0ULL};
             if (EMBED_CALL(cli_reply_file_read, CompileDbProgramCtx, .reply = &model, .node = at,
                            .folder = args->reply_folder, .file = &target))
             {
@@ -394,11 +397,11 @@ EMBED_INLINE const char *cli_meson_compiler_type(const CompileDbProgramCtx *args
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = name,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (name + name_end) : name;
-    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = stem, .size = sizeof(stem), .text = name);
+    EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = stem, .size = EMBED_SIZEOF(stem), .text = name);
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = stem,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = POOL_BYTES}), .byte = '.');
-    if ((dot != NULL) && (dot != stem))
+    if ((dot != EMBED_NULL) && (dot != stem))
     {
         stem[dot - stem] = '\0';
     }
@@ -408,8 +411,8 @@ EMBED_INLINE const char *cli_meson_compiler_type(const CompileDbProgramCtx *args
     {
         return "MSVC";
     }
-    return (cellul.find(
-                &(CatenaFinitaCfg){.src = stem, .cap = POOL_BYTES, .other = "clang", .other_cap = POOL_BYTES}) != NULL)
+    return (cellul.find(&(CatenaFinitaCfg){
+                .src = stem, .cap = POOL_BYTES, .other = "clang", .other_cap = POOL_BYTES}) != EMBED_NULL)
                ? "Clang"
                : "GNU";
 }
@@ -424,7 +427,7 @@ EMBED_INLINE int cli_sources_required(const CompileDbProgramCtx *args)
         char path[PATH_MAX_LEN];
         char compared[PATH_MAX_LEN];
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->reply, .at = place, .out = path,
-                        .capacity = sizeof(path)))
+                        .capacity = EMBED_SIZEOF(path)))
         {
             continue;
         }
@@ -443,7 +446,7 @@ EMBED_INLINE void cli_meson_programs(const CompileDbProgramCtx *args)
     char targets_path[PATH_MAX_LEN];
     char build[PATH_MAX_LEN];
     CliStamped stamped;
-    Reply reply = {NULL, 0ULL};
+    Reply reply = {EMBED_NULL, 0ULL};
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->info, .relative = "intro-targets.json",
                .joined = targets_path);
     if (!EMBED_CALL(cli_compile_db_path_stamped_internal.compile_stamp, CliCompileDbPathStampedCtx,
@@ -490,7 +493,7 @@ EMBED_INLINE void cli_meson_programs(const CompileDbProgramCtx *args)
                                          .array = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply,
                                                              .object = target, .key = "filename"),
                                          .index = 0ULL),
-                        .out = found.program, .capacity = sizeof(found.program)))
+                        .out = found.program, .capacity = EMBED_SIZEOF(found.program)))
         {
             continue;
         }
@@ -500,21 +503,22 @@ EMBED_INLINE void cli_meson_programs(const CompileDbProgramCtx *args)
                                          .array = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply,
                                                              .object = group, .key = "compiler"),
                                          .index = 0ULL),
-                        .out = compiler, .capacity = sizeof(compiler)))
+                        .out = compiler, .capacity = EMBED_SIZEOF(compiler)))
         {
             compiler[0] = '\0';
         }
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.tool, .size = sizeof(found.tool), .text = "meson");
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.build, .size = sizeof(found.build), .text = build);
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.tool, .size = EMBED_SIZEOF(found.tool), .text = "meson");
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.build, .size = EMBED_SIZEOF(found.build), .text = build);
         if (!EMBED_CALL(
                 reply_at_out.string, ReplyAtOutCfg, .reply = &reply,
                 .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply, .object = target, .key = "name"),
-                .out = found.target, .capacity = sizeof(found.target)))
+                .out = found.target, .capacity = EMBED_SIZEOF(found.target)))
         {
             found.target[0] = '\0';
         }
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.config, .size = sizeof(found.config), .text = config);
-        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.compiler, .size = sizeof(found.compiler),
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.config, .size = EMBED_SIZEOF(found.config),
+                   .text = config);
+        EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.compiler, .size = EMBED_SIZEOF(found.compiler),
                    .text = EMBED_CALL(cli_meson_compiler_type, CompileDbProgramCtx, .compiler_read = compiler));
         EMBED_CALL(cli_program_append, CompileDbProgramCtx, .search = args->search,
                    .debugging = EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = config, .one = "debug",
@@ -555,19 +559,19 @@ static int cli_compile_db_program_get_with(const CliCompileDbRootFileCfg *args, 
         *program = search->best;
     }
     g_platform_guard->buf_release(search->folders.path, g_compile_owner);
-    search->folders = (CliFoundFolders){NULL, 0u, 0u};
+    search->folders = (CliFoundFolders){EMBED_NULL, 0u, 0u};
     return found;
 }
 
 int cli_compile_db_program_get(const CliCompileDbRootFileCfg *args)
 {
-    CliProgramSearch *const search = g_platform_guard->temporary_buf_alloc(sizeof(*search), g_compile_owner);
-    if (search == NULL)
+    CliProgramSearch *const search = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*search), g_compile_owner);
+    if (search == EMBED_NULL)
     {
         return 0;
     }
     // the cell starts zero, as the static did
-    memor.set(&(MemoriaCfg){.dst = search, .val = 0, .bytes = sizeof(*search)});
+    memor.set(&(MemoriaCfg){.dst = search, .val = 0, .bytes = EMBED_SIZEOF(*search)});
     const int done = cli_compile_db_program_get_with(args, search);
     g_platform_guard->buf_release(search, g_compile_owner);
     return done;

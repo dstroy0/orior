@@ -127,7 +127,7 @@ static int sass_form_relocated(const SassForm *form, const SassPlace *places)
 // distance of a branch reads as the place where it lands, which a number in the same bits does not tell
 static int sass_form_lands(const SassForm *form, const SassForm *other)
 {
-    if ((other == NULL) ||
+    if ((other == EMBED_NULL) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = other->operation, .ci = EMBED_FALSE)) ||
         (form->operands != other->operands))
@@ -220,9 +220,10 @@ static int sass_holder_named(const SassHolder *holder, const SassHolder *sibling
 int sass_encoding_places_built(SassMachine *machine)
 {
     // the machine keeps its places for every assembly of the run, and no call holds that life: the persistent tier
-    SassFormPlaced *const placed_all = platform_cell_taken((embed_word)machine->forms * sizeof(SassFormPlaced) + 1u,
-                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (placed_all == NULL)
+    SassFormPlaced *const placed_all =
+        platform_cell_taken((embed_word)machine->forms * EMBED_SIZEOF(SassFormPlaced) + 1u,
+                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (placed_all == EMBED_NULL)
     {
         return 0;
     }
@@ -246,7 +247,7 @@ int sass_encoding_places_built(SassMachine *machine)
 // - a label before a number of the same operation
 // - then the form that leaves the fewest bits open
 //
-// NULL where none matches it
+// EMBED_NULL where none matches it
 static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned long long low, unsigned long long high,
                                           SassPlace *places)
 {
@@ -259,7 +260,7 @@ static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned l
         holder.form = &machine->form[number];
         unsigned long long open_low = 0ULL;
         unsigned long long open_high = 0ULL;
-        if (placed != NULL)
+        if (placed != EMBED_NULL)
         {
             if (!placed[number].placed || (((low ^ holder.form->low) & ~placed[number].open_low) != 0ULL) ||
                 (((high ^ holder.form->high) & ~placed[number].open_high) != 0ULL))
@@ -267,7 +268,7 @@ static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned l
                 continue;
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = holder.places, .src = placed[number].places,
-                       .bytes = sizeof(holder.places));
+                       .bytes = EMBED_SIZEOF(holder.places));
             holder.open = placed[number].open;
         }
         else
@@ -298,12 +299,12 @@ static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned l
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            return NULL;
+            return EMBED_NULL;
         }
         holders[found_count] = holder;
         found_count += 1u;
     }
-    const SassHolder *found = NULL;
+    const SassHolder *found = EMBED_NULL;
     int found_relocated = 1;
     for (unsigned int number = 0u; number < found_count; number += 1u)
     {
@@ -318,15 +319,15 @@ static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned l
             continue;
         }
         const SassForm *const form = holder->form;
-        const SassForm *const was = (found != NULL) ? found->form : NULL;
+        const SassForm *const was = (found != EMBED_NULL) ? found->form : EMBED_NULL;
         const int relocated = sass_form_relocated(form, holder->places);
         // a form that a value names takes the encoding from the sibling that its name passes, and keeps it from that
         // sibling
-        const int named = (found != NULL) && (sass_holder_named(holder, found, low, high) > 0);
-        const int holder_named = (found != NULL) && (sass_holder_named(found, holder, low, high) > 0);
-        const int fewer = (found == NULL) || named || (!holder_named && (holder->open < found->open));
+        const int named = (found != EMBED_NULL) && (sass_holder_named(holder, found, low, high) > 0);
+        const int holder_named = (found != EMBED_NULL) && (sass_holder_named(found, holder, low, high) > 0);
+        const int fewer = (found == EMBED_NULL) || named || (!holder_named && (holder->open < found->open));
         const int better =
-            (found == NULL) || (found_relocated && !relocated) ||
+            (found == EMBED_NULL) || (found_relocated && !relocated) ||
             ((relocated == found_relocated) && (sass_form_lands(form, was) || (!sass_form_lands(was, form) && fewer)));
         if (better)
         {
@@ -334,11 +335,11 @@ static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned l
             found_relocated = relocated;
         }
     }
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = found->places, .bytes = sizeof(found->places));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = found->places, .bytes = EMBED_SIZEOF(found->places));
     }
-    return (found != NULL) ? found->form : NULL;
+    return (found != EMBED_NULL) ? found->form : EMBED_NULL;
 }
 
 // register `value` of the bank `bank` put on `line`: the bank's zero register `zero` by its name `zero_name`, as RZ,
@@ -363,7 +364,8 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
                               unsigned long long address, char *operand, embed_word room)
 {
     static const char *const s_marks[] = {"", "-", "~", "!"};
-    const char *const mark = (form->mark[at] < (sizeof(s_marks) / sizeof(s_marks[0]))) ? s_marks[form->mark[at]] : "";
+    const char *const mark =
+        (form->mark[at] < (EMBED_SIZEOF(s_marks) / EMBED_SIZEOF(s_marks[0]))) ? s_marks[form->mark[at]] : "";
     if (place->by_text != 0)
     {
         {
@@ -459,11 +461,11 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
             (place->has_offset != 0) ? sass_bits_read(low, high, place->offset.first, place->offset.bits) : 0ULL;
         const char *const wide =
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = base->operand[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = ".64", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                        .other = ".64", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
                 ? ".64"
                 : "";
         char named[16];
-        VerbaLinea named_line = mmgr_line_over(named, sizeof(named));
+        VerbaLinea named_line = mmgr_line_over(named, EMBED_SIZEOF(named));
         sass_register_put(&named_line, "R", "RZ", 255ULL, value);
         mmgr_line_put(&named_line, wide);
         (void)mmgr_line_finish(&named_line);
@@ -475,7 +477,7 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
             const unsigned long long descriptor =
                 sass_bits_read(low, high, place->descriptor.first, place->descriptor.bits);
             const int displayed = (int)sass_bits_read(low, high, SASS_DESCRIPTOR_DISPLAYED, 1u);
-            VerbaLinea descriptor_line = mmgr_line_over(descriptor_text, sizeof(descriptor_text));
+            VerbaLinea descriptor_line = mmgr_line_over(descriptor_text, EMBED_SIZEOF(descriptor_text));
             mmgr_line_put(&descriptor_line, displayed ? "desc[" : "term[");
             sass_register_put(&descriptor_line, "UR", "URZ", SASS_DESCRIPTOR_ZERO, descriptor);
             mmgr_line_put(&descriptor_line, "]");
@@ -509,7 +511,7 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
 {
     SassPlace places[SASS_MACHINE_OPERANDS];
     const SassForm *const form = sass_encoding_form(machine, low, high, places);
-    if (form == NULL)
+    if (form == EMBED_NULL)
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(text, room);
@@ -526,7 +528,7 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
     if ((guard != 7ULL) || (negated != 0ULL))
     {
         char predicate[16];
-        VerbaLinea predicate_line = mmgr_line_over(predicate, sizeof(predicate));
+        VerbaLinea predicate_line = mmgr_line_over(predicate, EMBED_SIZEOF(predicate));
         sass_register_put(&predicate_line, "P", "PT", 7ULL, guard);
         (void)mmgr_line_finish(&predicate_line);
         VerbaLinea formed_line_1 = mmgr_line_over(text + at, room - at);
@@ -544,7 +546,7 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
     for (unsigned int place = 0u; (place < form->operands) && (at < room); place += 1u)
     {
         char operand[SASS_MACHINE_TOKEN];
-        sass_operand_read(form, &base, &places[place], place, low, high, address, operand, sizeof(operand));
+        sass_operand_read(form, &base, &places[place], place, low, high, address, operand, EMBED_SIZEOF(operand));
         VerbaLinea formed_line_3 = mmgr_line_over(text + at, room - at);
         mmgr_line_put(&formed_line_3, (place == 0u) ? " " : ", ");
         mmgr_line_put(&formed_line_3, operand);
@@ -561,7 +563,7 @@ int sass_loop_walk(const SassMachine *machine, const SassLoopWalk *walk, unsigne
     int through = 0;
     SassPlace places[SASS_MACHINE_OPERANDS];
     const SassForm *const form = sass_encoding_form(machine, low, high, places);
-    if (form != NULL)
+    if (form != EMBED_NULL)
     {
         stopped = 1u;
         const unsigned long long guard = sass_bits_read(low, high, SASS_GUARD_FIRST, SASS_GUARD_BITS);
@@ -608,7 +610,7 @@ int sass_loop_walk(const SassMachine *machine, const SassLoopWalk *walk, unsigne
             }
         }
     }
-    if (step != NULL)
+    if (step != EMBED_NULL)
     {
         *step = stopped;
     }

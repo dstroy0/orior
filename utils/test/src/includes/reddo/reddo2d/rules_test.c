@@ -21,7 +21,7 @@
 #define CHECK_CELL_BYTES 262144u
 
 static char s_text[CHECK_TEXT_BYTES];
-static double s_cell[CHECK_CELL_BYTES / sizeof(double)];
+static double s_cell[CHECK_CELL_BYTES / EMBED_SIZEOF(double)];
 static Reddo2dRules s_rules;
 
 // The `length` bytes at `text` counted, laid in the cell of the check and read. The answer is that of the read, with
@@ -32,7 +32,7 @@ static unsigned int read_of(const char *text, unsigned int length, unsigned int 
     const unsigned int answer =
         EMBED_CALL(reddo2d_rules.counted, Reddo2dRulesCfg, .text = text, .length = length, .rules = &s_rules);
     if ((answer != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_rules.bytes, Reddo2dRulesCfg, .rules_read = &s_rules) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_rules.bytes, Reddo2dRulesCfg, .rules_read = &s_rules) > EMBED_SIZEOF(s_cell)))
     {
         return (answer != REDDO2D_READ) ? answer : REDDO2D_TOO_LARGE;
     }
@@ -54,20 +54,20 @@ static unsigned int record_of(const char *name, const char *at, const char *type
                       .type = type);
 }
 
-// the rule of the key `key` in the record `record`, NULL for none
+// the rule of the key `key` in the record `record`, EMBED_NULL for none
 static const Reddo2dRule *rule_of(unsigned int record, const char *key)
 {
     const unsigned int at = (record == REDDO2D_NONE) ? REDDO2D_NONE
                                                      : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg,
                                                                   .rules_read = &s_rules, .record = record, .key = key);
-    return (at == REDDO2D_NONE) ? NULL : &s_rules.rules[at];
+    return (at == REDDO2D_NONE) ? EMBED_NULL : &s_rules.rules[at];
 }
 
 static void spine_checked(void)
 {
     unsigned long long size = 0ULL;
     unsigned int line = 0u;
-    const int read = platform_file_read(CHECK_SPINE, s_text, sizeof(s_text), &size);
+    const int read = platform_file_read(CHECK_SPINE, s_text, EMBED_SIZEOF(s_text), &size);
     // the read takes CHECK_TEXT_BYTES bytes at most, which an unsigned int holds
     const unsigned int answer = read ? read_of(s_text, (unsigned int)size, &line) : REDDO2D_UNREAD;
     cli_check((answer == REDDO2D_READ) && (line == 0u) && same(s_rules.name, "spine4_2") &&
@@ -78,31 +78,31 @@ static void spine_checked(void)
     {
         return;
     }
-    const Reddo2dRule *const y = rule_of(record_of("bone", NULL, NULL), "y");
-    const Reddo2dRule *const color = rule_of(record_of("bone", NULL, NULL), "color");
-    cli_check((y != NULL) && (y->statement == REDDO2D_RULE_ROW) && (y->kind == REDDO2D_RULE_NUMBER) &&
+    const Reddo2dRule *const y = rule_of(record_of("bone", EMBED_NULL, EMBED_NULL), "y");
+    const Reddo2dRule *const color = rule_of(record_of("bone", EMBED_NULL, EMBED_NULL), "color");
+    cli_check((y != EMBED_NULL) && (y->statement == REDDO2D_RULE_ROW) && (y->kind == REDDO2D_RULE_NUMBER) &&
                   (y->negate == REDDO2D_RULE_NEGATED) && (y->defaulted == 1u) && (y->fallback == 0.0) &&
-                  (color != NULL) && (color->kind == REDDO2D_RULE_COLOR) && (color->fallback == 2610666495.0),
+                  (color != EMBED_NULL) && (color->kind == REDDO2D_RULE_COLOR) && (color->fallback == 2610666495.0),
               "a row gives its sign, its kind and its default");
-    const Reddo2dRule *const bend = rule_of(record_of("ik", NULL, NULL), "bendPositive");
-    const Reddo2dRule *const mode = rule_of(record_of("path", NULL, NULL), "positionMode");
-    cli_check((bend != NULL) && (bend->kind == REDDO2D_RULE_TRUTH) && (bend->negate == REDDO2D_RULE_NEGATED) &&
-                  (bend->fallback == 1.0) && (mode != NULL) && same(mode->fallback_word, "percent"),
+    const Reddo2dRule *const bend = rule_of(record_of("ik", EMBED_NULL, EMBED_NULL), "bendPositive");
+    const Reddo2dRule *const mode = rule_of(record_of("path", EMBED_NULL, EMBED_NULL), "positionMode");
+    cli_check((bend != EMBED_NULL) && (bend->kind == REDDO2D_RULE_TRUTH) && (bend->negate == REDDO2D_RULE_NEGATED) &&
+                  (bend->fallback == 1.0) && (mode != EMBED_NULL) && same(mode->fallback_word, "percent"),
               "a truth can turn round, and a word has a default word");
-    const Reddo2dRule *const turned = rule_of(record_of("transform", NULL, NULL), "mixY");
-    const Reddo2dRule *const moved = rule_of(record_of("path", NULL, NULL), "mixY");
-    cli_check((turned != NULL) && same(turned->from, "mixX") && (turned->defaulted == 0u) && (moved != NULL) &&
-                  (moved->from[0] == '\0') && (moved->fallback == 1.0),
+    const Reddo2dRule *const turned = rule_of(record_of("transform", EMBED_NULL, EMBED_NULL), "mixY");
+    const Reddo2dRule *const moved = rule_of(record_of("path", EMBED_NULL, EMBED_NULL), "mixY");
+    cli_check((turned != EMBED_NULL) && same(turned->from, "mixX") && (turned->defaulted == 0u) &&
+                  (moved != EMBED_NULL) && (moved->from[0] == '\0') && (moved->fallback == 1.0),
               "the mix of y of a transform takes the mix of x, and that of a path is 1");
-    const unsigned int mesh = record_of("attachment", NULL, "mesh");
+    const unsigned int mesh = record_of("attachment", EMBED_NULL, "mesh");
     const Reddo2dRule *const edges = rule_of(mesh, "edges");
     const Reddo2dRule *const vertices = rule_of(mesh, "vertices");
     const Reddo2dRule *const bind = rule_of(mesh, "bind");
-    const Reddo2dRule *const shape = rule_of(record_of("attachment", NULL, "region"), "shape");
-    cli_check((edges != NULL) && (edges->statement == REDDO2D_RULE_LIST) && (edges->scale == 2.0) &&
-                  (vertices != NULL) && (vertices->negate == REDDO2D_RULE_NEGATED_ODD) && (vertices->scale == 1.0) &&
-                  (bind != NULL) && (bind->statement == REDDO2D_RULE_NOP) && (shape != NULL) &&
-                  (shape->statement == REDDO2D_RULE_ERR),
+    const Reddo2dRule *const shape = rule_of(record_of("attachment", EMBED_NULL, "region"), "shape");
+    cli_check((edges != EMBED_NULL) && (edges->statement == REDDO2D_RULE_LIST) && (edges->scale == 2.0) &&
+                  (vertices != EMBED_NULL) && (vertices->negate == REDDO2D_RULE_NEGATED_ODD) &&
+                  (vertices->scale == 1.0) && (bind != EMBED_NULL) && (bind->statement == REDDO2D_RULE_NOP) &&
+                  (shape != EMBED_NULL) && (shape->statement == REDDO2D_RULE_ERR),
               "a list gives its signs and its scale, and a key can be a nop or an err");
 }
 
@@ -111,32 +111,32 @@ static void spine_checked(void)
 static void bundled_checked(void)
 {
     unsigned long long size = 0ULL;
-    const int read = platform_file_read(CHECK_SPINE, s_text, sizeof(s_text), &size);
-    const Reddo2dRulesetBundled *found = NULL;
+    const int read = platform_file_read(CHECK_SPINE, s_text, EMBED_SIZEOF(s_text), &size);
+    const Reddo2dRulesetBundled *found = EMBED_NULL;
     for (unsigned int at = 0u; at < bundled_rulesets_count(); at += 1u)
     {
         found = same(bundled_rulesets()[at].name, "spine4_2") ? &bundled_rulesets()[at] : found;
     }
     cli_check(
-        read && (found != NULL) && (found->size == size) &&
+        read && (found != EMBED_NULL) && (found->size == size) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = found->text, .other = s_text, .bytes = (embed_word)size) == 0),
         "the program has the bytes of the ruleset of Spine 4.2");
     Reddo2dRules rules;
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int line = 1u;
     const unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "spine4_2", .rules = &rules,
                                            .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
     cli_check(
-        (answer == REDDO2D_READ) && (cell != NULL) && (line == 0u) && same(rules.version, "4.2") &&
+        (answer == REDDO2D_READ) && (cell != EMBED_NULL) && (line == 0u) && same(rules.version, "4.2") &&
             (EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &rules, .name = "bone") != REDDO2D_NONE),
         "a ruleset of the program reads into a cell of its own");
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
     const unsigned int unknown = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "spine9_9", .rules = &rules,
                                             .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
-    cli_check((unknown == REDDO2D_NAME_UNKNOWN) && (cell == NULL), "a name that no ruleset has is a refusal");
+    cli_check((unknown == REDDO2D_NAME_UNKNOWN) && (cell == EMBED_NULL), "a name that no ruleset has is a refusal");
 }
 
 // whether the word `verb` is a timeline of reddo2d
@@ -154,14 +154,14 @@ static int timeline_known(const char *verb)
 static void version_checked(const char *name, const char *version, unsigned int form)
 {
     Reddo2dRules rules;
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int line = 0u;
     const unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = name, .rules = &rules,
                                            .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
     static const char *const s_records[] = {"head",  "bone", "slot",       "ik",        "transform", "path",
                                             "event", "skin", "attachment", "animation", "key",       "timelines"};
     int whole = (answer == REDDO2D_READ) && same(rules.version, version);
-    for (unsigned int at = 0u; whole && (at < (sizeof(s_records) / sizeof(s_records[0]))); at += 1u)
+    for (unsigned int at = 0u; whole && (at < (EMBED_SIZEOF(s_records) / EMBED_SIZEOF(s_records[0]))); at += 1u)
     {
         whole = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &rules, .name = s_records[at]) !=
                 REDDO2D_NONE;
@@ -174,7 +174,7 @@ static void version_checked(const char *name, const char *version, unsigned int 
         curves += ((rule->statement == REDDO2D_RULE_CURVE) && (rule->kind == form)) ? 1u : 0u;
     }
     cli_check(whole && (curves == 1u), name);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
@@ -199,7 +199,7 @@ static void statements_checked(void)
                                        "row e f number default 2 given true or g\nskip h\nskip i\nrefuse j\n"
                                        "curve k share\n";
     unsigned int line = 0u;
-    const unsigned int answer = read_of(s_statements, (unsigned int)(sizeof(s_statements) - 1u), &line);
+    const unsigned int answer = read_of(s_statements, (unsigned int)(EMBED_SIZEOF(s_statements) - 1u), &line);
     const int counted = (answer == REDDO2D_READ) && (s_rules.records_count == 1u) && (s_rules.rules_count == 5u);
     cli_check(counted, "a skip, a refuse and a curve read");
     if (!counted)
@@ -219,7 +219,7 @@ static void statements_checked(void)
 
 static void timelines_checked(void)
 {
-    const unsigned int bones = record_of("timelines", "bones", NULL);
+    const unsigned int bones = record_of("timelines", "bones", EMBED_NULL);
     unsigned int rows = 0u;
     const unsigned int shear = (bones == REDDO2D_NONE)
                                    ? REDDO2D_NONE
@@ -227,16 +227,17 @@ static void timelines_checked(void)
                                                 .record = bones, .key = "shear", .count_out = &rows);
     cli_check((shear != REDDO2D_NONE) && (rows == 2u) && (s_rules.rules[shear].curves == 2u) &&
                   same(s_rules.rules[shear + 1u].member, "x") && same(s_rules.rules[shear + 2u].member, "y") &&
-                  (rule_of(bones, "0") == NULL),
+                  (rule_of(bones, "0") == EMBED_NULL),
               "a timeline gives its curves and its rows, and a find in its record gives none of them");
-    const unsigned int physics = record_of("timelines", "physics", NULL);
+    const unsigned int physics = record_of("timelines", "physics", EMBED_NULL);
     rows = 9u;
     const unsigned int reset = (physics == REDDO2D_NONE)
                                    ? REDDO2D_NONE
                                    : EMBED_CALL(reddo2d_rules.timeline, Reddo2dRulesCfg, .rules_read = &s_rules,
                                                 .record = physics, .key = "reset", .count_out = &rows);
-    cli_check((reset != REDDO2D_NONE) && (rows == 0u) && (record_of("timelines", "nothing", NULL) == REDDO2D_NONE) &&
-                  (record_of("nothing", NULL, NULL) == REDDO2D_NONE),
+    cli_check((reset != REDDO2D_NONE) && (rows == 0u) &&
+                  (record_of("timelines", "nothing", EMBED_NULL) == REDDO2D_NONE) &&
+                  (record_of("nothing", EMBED_NULL, EMBED_NULL) == REDDO2D_NONE),
               "a timeline can have no rows, and a record that is not there is none");
 }
 
@@ -281,7 +282,7 @@ static void refusals_checked(void)
          "a value from no row"},
         {"rrs 1\nruleset a\nversion 1\nrecord a_name_that_runs_past_the_bytes_of_a_word\n", REDDO2D_TEXT_LONG, 4u,
          "a word past its bound"}};
-    for (unsigned int at = 0u; at < (sizeof(s_refusals) / sizeof(s_refusals[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_refusals) / EMBED_SIZEOF(s_refusals[0])); at += 1u)
     {
         const CheckRefusal *const refusal = &s_refusals[at];
         unsigned int line = 0u;

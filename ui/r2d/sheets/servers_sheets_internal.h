@@ -27,7 +27,7 @@ typedef struct
 // frames and of the animations. Then comes the cell of the bones of each frame, the frames in the order of their table.
 //
 // The cell of the outlines of each frame follows in the same order: the records of a frame, then their vertices. Last
-// is the cell of the images, one for each attachment. A cell is NULL where its table is empty
+// is the cell of the images, one for each attachment. A cell is EMBED_NULL where its table is empty
 typedef struct
 {
     R2dSheetMark mark;

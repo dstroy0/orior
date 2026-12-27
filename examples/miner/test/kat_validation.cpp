@@ -46,8 +46,8 @@ embed_word bytes_from_hex(const char *hex, embed_u8 *bytes, embed_word capacity)
     {
         const char pair[3] = {hex[at], hex[at + 1u], '\0'};
         // strtoul returns at most 0xFF for two hex digits. The cast narrows that to one byte and loses nothing.
-        bytes[count] = (embed_u8)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair, .end = NULL,
-                                                           .base = 16);
+        bytes[count] = (embed_u8)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair,
+                                                           .end = EMBED_NULL, .base = 16);
         count += 1u;
     }
     return count;
@@ -85,7 +85,7 @@ void block_hash_from_digest(const embed_u8 *digest, char *rendered)
     {
         reversed[at] = digest[31u - at];
     }
-    hex_from_bytes(reversed, sizeof(reversed), rendered);
+    hex_from_bytes(reversed, EMBED_SIZEOF(reversed), rendered);
 }
 
 /** @brief True where two terminated texts are equal. */
@@ -105,11 +105,11 @@ struct KatText
 /** @brief A text begun empty. */
 void text_begun(KatText *text)
 {
-    text->line = mmgr_line_over(text->bytes, sizeof(text->bytes));
+    text->line = mmgr_line_over(text->bytes, EMBED_SIZEOF(text->bytes));
     text->bytes[0] = '\0';
 }
 
-/** @brief Up to three pieces of text put at the end of a text, NULL for none. */
+/** @brief Up to three pieces of text put at the end of a text, EMBED_NULL for none. */
 KatText *text_put(KatText *text, const char *first, const char *second = nullptr, const char *third = nullptr)
 {
     const char *const pieces[3] = {first, second, third};
@@ -209,7 +209,7 @@ void test_published_digests()
                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vector.message, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                     digest);
 
-        hex_from_bytes(digest, sizeof(digest), produced);
+        hex_from_bytes(digest, EMBED_SIZEOF(digest), produced);
         text_begun(&name);
         text_begun(&detail);
         report(text_put(&name, "sha256 ", vector.source)->bytes, text_same(produced, vector.expected_digest),
@@ -219,10 +219,10 @@ void test_published_digests()
     // A message of exactly fifty-six bytes forces the length field into a second padding block. That
     // is the boundary a padding bug hides behind.
     embed_u8 boundary[56];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = boundary, .bytes = sizeof(boundary), .val = 'a');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = boundary, .bytes = EMBED_SIZEOF(boundary), .val = 'a');
     embed_u8 digest[32];
-    sha256_hash(boundary, sizeof(boundary), digest);
-    hex_from_bytes(digest, sizeof(digest), produced);
+    sha256_hash(boundary, EMBED_SIZEOF(boundary), digest);
+    hex_from_bytes(digest, EMBED_SIZEOF(digest), produced);
     text_begun(&detail);
     report("sha256 fifty-six byte padding boundary",
            text_same(produced, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"),
@@ -266,7 +266,7 @@ void test_published_headers()
     for (const HeaderVector &vector : HEADER_VECTORS)
     {
         embed_u8 header[KAT_HEADER_BYTES + 1u];
-        const embed_word header_size = bytes_from_hex(vector.header_hex, header, sizeof(header));
+        const embed_word header_size = bytes_from_hex(vector.header_hex, header, EMBED_SIZEOF(header));
         if (header_size != BITCOIN_HEADER_BYTES)
         {
             text_begun(&name);
@@ -331,7 +331,7 @@ embed_u32 header_field_value(const embed_u8 *header, embed_word offset)
  */
 void scan_request_from_header(Sha256ScanRequest *request, const embed_u8 *header)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     sha256_header_midstate(&request->midstate, header);
 
     request->merkle_root_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
@@ -359,7 +359,7 @@ void test_scan_recovers_real_nonce()
     for (const HeaderVector &vector : HEADER_VECTORS)
     {
         embed_u8 header[KAT_HEADER_BYTES];
-        (void)bytes_from_hex(vector.header_hex, header, sizeof(header));
+        (void)bytes_from_hex(vector.header_hex, header, EMBED_SIZEOF(header));
         Sha256ScanRequest request;
         scan_request_from_header(&request, header);
 
@@ -406,7 +406,7 @@ void test_arms_agree()
     }
 
     embed_u8 header[KAT_HEADER_BYTES];
-    (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, sizeof(header));
+    (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, EMBED_SIZEOF(header));
     Sha256ScanRequest request;
     scan_request_from_header(&request, header);
 
@@ -462,7 +462,7 @@ void test_arms_agree_on_easy_target()
     }
 
     embed_u8 header[KAT_HEADER_BYTES];
-    (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, sizeof(header));
+    (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, EMBED_SIZEOF(header));
     Sha256ScanRequest request;
     scan_request_from_header(&request, header);
 
@@ -473,7 +473,8 @@ void test_arms_agree_on_easy_target()
     // A nonzero top word also makes the anchor unsound. Thus this test exercises the fallback
     // path, where every nonce pays the full compare. Test three covers the anchor path, where
     // the real block hashes carry sixty-four leading zero bits.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = sizeof(request.share_target), .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = EMBED_SIZEOF(request.share_target),
+               .val = 0xFF);
     request.share_target[0] = 0x0000FFFFu;
     request.nonce_start = 0u;
     request.nonce_count = 1000000u;
@@ -501,7 +502,7 @@ void test_arms_agree_on_easy_target()
     if (scalar_result.found != 0)
     {
         embed_u8 candidate[KAT_HEADER_BYTES];
-        (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, candidate, sizeof(candidate));
+        (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, candidate, EMBED_SIZEOF(candidate));
         const embed_u32 nonce = scalar_result.winning_nonce;
         candidate[76] = (embed_u8)nonce;
         candidate[77] = (embed_u8)(nonce >> 8);
@@ -509,7 +510,7 @@ void test_arms_agree_on_easy_target()
         candidate[79] = (embed_u8)(nonce >> 24);
 
         embed_u8 digest[32];
-        sha256_double_hash(candidate, sizeof(candidate), digest);
+        sha256_double_hash(candidate, EMBED_SIZEOF(candidate), digest);
         char hash[KAT_HEX_BYTES];
         block_hash_from_digest(digest, hash);
         text_begun(&detail);
@@ -555,7 +556,7 @@ void test_difficulty_conversion()
     sha256_share_target_from_difficulty(target, 1.0);
     text_begun(&detail);
     report("nbits 0x1d00ffff agrees with difficulty one",
-           EMBED_CALL(memor.cmp, MemoriaCfg, .src = from_nbits, .other = target, .bytes = sizeof(target)) == 0,
+           EMBED_CALL(memor.cmp, MemoriaCfg, .src = from_nbits, .other = target, .bytes = EMBED_SIZEOF(target)) == 0,
            text_number(text_put(&detail, "nbits path word one is "), from_nbits[1])->bytes);
 
     // Every target the pool can set must leave the anchor sound. Section 2.2 is only satisfied where
@@ -579,7 +580,7 @@ void measure_scan_rate()
     }
 
     embed_u8 header[KAT_HEADER_BYTES];
-    (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, sizeof(header));
+    (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, EMBED_SIZEOF(header));
     Sha256ScanRequest request;
     scan_request_from_header(&request, header);
 

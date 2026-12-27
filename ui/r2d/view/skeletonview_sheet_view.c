@@ -148,7 +148,7 @@ void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args)
             continue;
         }
         char number[24];
-        VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
+        VerbaLinea line = {number, EMBED_SIZEOF(number), 0u, EMBED_NULL, EMBED_NULL, 0u};
         mmgr_line_decimal(&line, frame, 1u);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,
                    .rect = (Rect){laid->ruler.x, laid->ruler.y, laid->ruler.width, laid->ruler.height / 2}, .x = x + 2,

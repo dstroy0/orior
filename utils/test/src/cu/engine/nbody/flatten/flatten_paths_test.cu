@@ -116,9 +116,9 @@ static void flatten_test_sample(const unsigned long long *extent, unsigned short
 static int flatten_test_npy_written(const char *path, const unsigned long long *extent, const unsigned short *lanes)
 {
     char header[118];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = sizeof(header), .val = ' ');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = EMBED_SIZEOF(header), .val = ' ');
     char dictionary[118];
-    VerbaLinea line = mmgr_line_over(dictionary, sizeof(dictionary));
+    VerbaLinea line = mmgr_line_over(dictionary, EMBED_SIZEOF(dictionary));
     mmgr_line_put(&line, "{'descr': '<u2', 'fortran_order': False, 'shape': (");
     for (unsigned int axis = 0u; axis < 4u; axis++)
     {
@@ -128,17 +128,17 @@ static int flatten_test_npy_written(const char *path, const unsigned long long *
     (void)mmgr_line_finish(&line);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header, .src = dictionary,
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dictionary, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    header[sizeof(header) - 1u] = '\n';
-    const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u, (unsigned char)sizeof(header), 0u};
+    header[EMBED_SIZEOF(header) - 1u] = '\n';
+    const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u, (unsigned char)EMBED_SIZEOF(header), 0u};
     const embed_word values = (embed_word)(extent[0] * extent[1] * extent[2] * extent[3]);
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
-    const int ok = (platform_file_write_items(magic, 1u, sizeof(magic), file) == sizeof(magic)) &&
-                   (platform_file_write_items(header, 1u, sizeof(header), file) == sizeof(header)) &&
-                   (platform_file_write_items(lanes, sizeof(unsigned short), values, file) == values);
+    const int ok = (platform_file_write_items(magic, 1u, EMBED_SIZEOF(magic), file) == EMBED_SIZEOF(magic)) &&
+                   (platform_file_write_items(header, 1u, EMBED_SIZEOF(header), file) == EMBED_SIZEOF(header)) &&
+                   (platform_file_write_items(lanes, EMBED_SIZEOF(unsigned short), values, file) == values);
     return (platform_file_close(file) == 0) && ok;
 }
 
@@ -147,10 +147,10 @@ static unsigned long long flatten_test_signum(const void *bytes, unsigned long l
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // Explicit cast reads the magnitudes as the bytes that the signum reads
-    const ObsignatioSignumRequest request = {(const unsigned char *)bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum,
-                                             OBSIGNATIO_SIGNUM_BYTES,      &error};
+    const ObsignatioSignumRequest request = {
+        (const unsigned char *)bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
         return 0ULL;
@@ -185,8 +185,8 @@ int program_main(int argc, char **argv)
     }
     const unsigned int place = platform_place_g_program_owner;
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        FLATTEN_TEST_VALUES_MAX * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
-    if (lanes == NULL)
+        FLATTEN_TEST_VALUES_MAX * EMBED_SIZEOF(unsigned short), place, PLATFORM_TIER_TEMPORARY);
+    if (lanes == EMBED_NULL)
     {
         return 1;
     }
@@ -203,37 +203,38 @@ int program_main(int argc, char **argv)
     char name_b[] = "sample_b";
     char *const samples[FLATTEN_TEST_SAMPLES] = {name_a, name_b};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSampleRecord records[FLATTEN_TEST_SAMPLES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = records, .bytes = sizeof(records), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = records, .bytes = EMBED_SIZEOF(records), .val = 0);
     EngineSetReport report;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = EMBED_SIZEOF(report), .val = 0);
     report.samples = records;
     const EngineIngestRequest ingest = {source, set, samples, FLATTEN_TEST_SAMPLES, "tzyx", 0u, &error, &report};
     failed += flatten_test_check(engine_ingest_set(&ingest) == 0L, "the ingest seals the samples as a set");
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     FlattenSetRequest flatten;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flatten, .bytes = sizeof(flatten), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flatten, .bytes = EMBED_SIZEOF(flatten), .val = 0);
     flatten.set = set;
     flatten.names = samples;
     flatten.count = FLATTEN_TEST_SAMPLES;
     static const unsigned int SMOOTH[ENGINE_AXES] = {1u, 3u, 3u};
     static const unsigned int BACKGROUND[ENGINE_AXES] = {2u, 8u, 8u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flatten.smooth_orders, .src = SMOOTH,
-               .bytes = sizeof(flatten.smooth_orders));
+               .bytes = EMBED_SIZEOF(flatten.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flatten.background_orders, .src = BACKGROUND,
-               .bytes = sizeof(flatten.background_orders));
+               .bytes = EMBED_SIZEOF(flatten.background_orders));
     flatten.error = &error;
     failed += flatten_test_check(flatten_set(&flatten) != 0, "the flatten packs the bodies of each frame");
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     FlattenResident resident;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &resident, .bytes = sizeof(resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &resident, .bytes = EMBED_SIZEOF(resident), .val = 0);
     const int read = flatten_read(set, &resident, &error) != 0;
     failed += flatten_test_check(read && (resident.bodies != 0ULL), "the read gives the bodies back");
     const unsigned long long word =
-        read ? flatten_test_signum(resident.magnitudes, resident.bodies * resident.layout.limbs * sizeof(unsigned int))
+        read ? flatten_test_signum(resident.magnitudes,
+                                   resident.bodies * resident.layout.limbs * EMBED_SIZEOF(unsigned int))
              : 0ULL;
     {
         VerbaLinea *const output_line = platform_line_out();

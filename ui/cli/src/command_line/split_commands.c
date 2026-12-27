@@ -115,10 +115,10 @@ static int split_open(const CliViewCommandsCfg *args)
 static int split_file(const char *path)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_place_commands_left();
     const int opened =
-        view_file_open(command_line_root(), path, CLI_VIEW_OPENS_ROWS, CLI_VIEW_OPENS_COLUMNS, NULL, &err_msg);
+        view_file_open(command_line_root(), path, CLI_VIEW_OPENS_ROWS, CLI_VIEW_OPENS_COLUMNS, EMBED_NULL, &err_msg);
     if (opened == VIEW_FILE_WAITS)
     {
         return cli_view_opens_file(path);
@@ -190,7 +190,7 @@ int cli_split_commands_command(const CliViewCommandsCfg *args)
         {"tab-split-down", split_open},
         {"tab-split-right", split_open},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (split_is(args->name, s_commands[at].name))
         {

@@ -108,7 +108,7 @@ void test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline(v
 
 void test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return(void)
 {
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int number = 0u; number < 5000u; number += 1u)
     {
         mmgr_line_put(&text, "line ");
@@ -168,7 +168,7 @@ void test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line
                                                      .path = out, .owner = g_checks_owner));
     char read[64];
     unsigned long long size = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(out, read, sizeof(read), &size));
+    TEST_ASSERT_TRUE(platform_file_read(out, read, EMBED_SIZEOF(read), &size));
     TEST_ASSERT_EQUAL_UINT64(23ULL, size);
     TEST_ASSERT_EQUAL_MEMORY("one\r\nTWO\r\nzwei\r\nthree\r\n", read, 23u);
 }
@@ -214,7 +214,7 @@ void test_a_close_removes_the_shadow_that_a_put_wrote(void)
 // `count` lines "line <number>" in s_text: their bytes
 static unsigned long long lines_written(unsigned int count)
 {
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int number = 0u; number < count; number += 1u)
     {
         mmgr_line_put(&text, "line ");
@@ -261,7 +261,7 @@ void test_a_put_that_cuts_a_shadow_cut_short_is_refused(void)
     path_joined("shadow.~", shadow);
     unsigned long long size = 0ULL;
     char bytes[16];
-    TEST_ASSERT_TRUE(platform_file_read(shadow, bytes, sizeof(bytes), &size));
+    TEST_ASSERT_TRUE(platform_file_read(shadow, bytes, EMBED_SIZEOF(bytes), &size));
     // another program cuts the shadow to its first line
     TEST_ASSERT_TRUE(platform_file_written(shadow, bytes, 2ULL));
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, put(1ULL, 2ULL, "x\n"));
@@ -328,7 +328,7 @@ void test_a_list_out_of_order_or_past_the_text_changes_nothing(void)
     const FilePageEdit past[2] = {{1ULL, 2ULL, "x\n", 2ULL}, {3ULL, 5ULL, "y\n", 2ULL}};
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, edits_put(crossed, 2ULL));
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, edits_put(past, 2ULL));
-    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(NULL, 0ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(EMBED_NULL, 0ULL));
     TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
     line_is(1ULL, "two");
 }
@@ -425,7 +425,7 @@ void test_a_list_of_ranges_that_does_not_go_up_is_refused(void)
     const FilePageRange turned[1] = {{2ULL, 1ULL}};
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, ranges_read(crossed, 2ULL, &lines));
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, ranges_read(turned, 1ULL, &lines));
-    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(NULL, 0ULL, &lines));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(EMBED_NULL, 0ULL, &lines));
     TEST_ASSERT_EQUAL_UINT64(0ULL, lines.count);
     EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
 }

@@ -22,12 +22,12 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_cell_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_cell_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
-    return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return s_movable_refused ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -67,7 +67,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -79,7 +79,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -119,12 +119,12 @@ static const char *files_edited(const char *edit)
 {
     static char s_written[4096];
     const unsigned int read = text_parsed(edit);
-    VerbaLinea written = {s_written, sizeof(s_written), 0ULL};
+    VerbaLinea written = {s_written, EMBED_SIZEOF(s_written), 0ULL};
     EMBED_CALL(servers_json_tree_out_internal.workspace_edit_get, ServersJsonTreeOutCtx, .json = s_json, .edit = read,
-               .tree = NULL, .out = &written);
+               .tree = EMBED_NULL, .out = &written);
     (void)mmgr_line_finish(&written);
     const unsigned int files = text_parsed(s_written);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
                                           .array = files, .index = at) != JSON_NONE;
          at += 1u)
@@ -176,8 +176,8 @@ static void diagnostics_recorded(const ServerDiagnosticsCfg *args)
     s_reports += 1u;
     s_count = args->count;
     s_report = args->report;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_shown, .src = args->path, .cap = sizeof(s_shown)});
-    VerbaLinea line = {s_messages, sizeof(s_messages), 0ULL};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_shown, .src = args->path, .cap = EMBED_SIZEOF(s_shown)});
+    VerbaLinea line = {s_messages, EMBED_SIZEOF(s_messages), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -199,7 +199,7 @@ typedef struct
 
 static void file_named(const char *name, EmitFile *file)
 {
-    VerbaLinea line = {file->path, sizeof(file->path), 0ULL};
+    VerbaLinea line = {file->path, EMBED_SIZEOF(file->path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -223,7 +223,7 @@ static const char *full_of(const char *path)
 {
     static char s_full[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = path,
-                                .full = s_full, .capacity = sizeof(s_full)));
+                                .full = s_full, .capacity = EMBED_SIZEOF(s_full)));
     return s_full;
 }
 
@@ -264,7 +264,7 @@ static void diagnostic_written(VerbaLinea *out, unsigned int line, const char *m
 static const char *diagnostics_of(const char *const *messages, unsigned int count)
 {
     static char s_array[8192];
-    VerbaLinea line = {s_array, sizeof(s_array), 0ULL};
+    VerbaLinea line = {s_array, EMBED_SIZEOF(s_array), 0ULL};
     mmgr_line_ch(&line, '[');
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -314,7 +314,7 @@ void test_a_workspace_edits_changes_read_the_first_edit_first(void)
 {
     static char s_edit[4096];
     char uri[PATH_MAX_LEN];
-    VerbaLinea line = {s_edit, sizeof(s_edit), 0ULL};
+    VerbaLinea line = {s_edit, EMBED_SIZEOF(s_edit), 0ULL};
     sample_uri(uri);
     mmgr_line_put(&line, "{\"changes\":{\"");
     mmgr_line_put(&line, uri);
@@ -331,7 +331,7 @@ void test_a_workspace_edits_document_changes_read_a_file_created_not_among_them(
 {
     static char s_edit[4096];
     char uri[PATH_MAX_LEN];
-    VerbaLinea line = {s_edit, sizeof(s_edit), 0ULL};
+    VerbaLinea line = {s_edit, EMBED_SIZEOF(s_edit), 0ULL};
     sample_uri(uri);
     mmgr_line_put(&line, "{\"documentChanges\":[{\"textDocument\":{\"uri\":\"");
     mmgr_line_put(&line, uri);
@@ -346,7 +346,7 @@ void test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_relea
 {
     char uri[PATH_MAX_LEN];
     static char s_edit[4096];
-    VerbaLinea line = {s_edit, sizeof(s_edit), 0ULL};
+    VerbaLinea line = {s_edit, EMBED_SIZEOF(s_edit), 0ULL};
     sample_uri(uri);
     mmgr_line_put(&line, "{\"changes\":{\"");
     mmgr_line_put(&line, uri);
@@ -365,12 +365,12 @@ void test_a_report_of_an_attribute_names_it_and_its_class(void)
 {
     static const char s_report[] = "Cannot access attribute \"render\" for class \"Saving*\"\n  Attribute \"render\" "
                                    "is unknown";
-    const char *name = NULL;
-    const char *class_name = NULL;
+    const char *name = EMBED_NULL;
+    const char *class_name = EMBED_NULL;
     unsigned long long name_size = 0ULL;
     unsigned long long class_size = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = s_report,
-                                .length = sizeof(s_report) - 1u, .name_pointer = &name, .name_size = &name_size,
+                                .length = EMBED_SIZEOF(s_report) - 1u, .name_pointer = &name, .name_size = &name_size,
                                 .class_name = &class_name, .class_size = &class_size));
     CLI_TEST_ASSERT_TEXT("render", name, name_size);
     CLI_TEST_ASSERT_TEXT("Saving", class_name, class_size);
@@ -379,15 +379,15 @@ void test_a_report_of_an_attribute_names_it_and_its_class(void)
 void test_another_report_names_no_attribute(void)
 {
     static const char s_other[] = "Import \"x\" could not be resolved";
-    const char *name = NULL;
-    const char *class_name = NULL;
+    const char *name = EMBED_NULL;
+    const char *class_name = EMBED_NULL;
     unsigned long long name_size = 0ULL;
     unsigned long long class_size = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = s_other,
-                                 .length = sizeof(s_other) - 1u, .name_pointer = &name, .name_size = &name_size,
+                                 .length = EMBED_SIZEOF(s_other) - 1u, .name_pointer = &name, .name_size = &name_size,
                                  .class_name = &class_name, .class_size = &class_size));
     // no message, a name with no end, no class after the name, and a class with no end
-    static const char *const s_broken[4] = {NULL, "Cannot access attribute \"render",
+    static const char *const s_broken[4] = {EMBED_NULL, "Cannot access attribute \"render",
                                             "Cannot access attribute \"render\" of \"Saving\"",
                                             "Cannot access attribute \"render\" for class \"Saving"};
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -425,21 +425,21 @@ void test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers(void)
     TEST_ASSERT_NOT_NULL(s_report);
     ServerReportHead head;
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = s_report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     TEST_ASSERT_EQUAL_UINT(4u, head.count);
     servers_report_release(&(ServersReportCfg){.report = s_report});
-    servers_report_release(&(ServersReportCfg){.report = NULL});
+    servers_report_release(&(ServersReportCfg){.report = EMBED_NULL});
 }
 
-// The file of a report that a later one crosses, NULL where none does. The sink gets the report of the first copy, and
-// before that report lands, another reader stores the diagnostics of the server and reports them
+// The file of a report that a later one crosses, EMBED_NULL where none does. The sink gets the report of the first
+// copy, and before that report lands, another reader stores the diagnostics of the server and reports them
 static const EmitFile *s_crossed;
 
 static void diagnostics_crossed(const ServerDiagnosticsCfg *args)
 {
     const EmitFile *const file = s_crossed;
-    s_crossed = NULL;
-    if (file != NULL)
+    s_crossed = EMBED_NULL;
+    if (file != EMBED_NULL)
     {
         static const char *const s_later[1] = {"later"};
         stored(&s_servers_published, file, diagnostics_of(s_later, 1u));
@@ -470,11 +470,11 @@ void test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored(v
     EmitFile file;
     file_named("b.py", &file);
     stored(&s_servers_published, &file, diagnostics_of((const char *const[]){"a"}, 1u));
-    s_emit_sink.diagnostics = NULL;
+    s_emit_sink.diagnostics = EMBED_NULL;
     TEST_ASSERT_EQUAL_UINT(0u, emitted(&file));
     s_emit_sink.diagnostics = diagnostics_recorded;
     EmitFile untitled = file;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = untitled.uri, .src = "untitled:b", .cap = sizeof(untitled.uri)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = untitled.uri, .src = "untitled:b", .cap = EMBED_SIZEOF(untitled.uri)});
     TEST_ASSERT_EQUAL_UINT(0u, emitted(&untitled));
     // a file with nothing stored gives a report of none, where it gives one
     EmitFile none;
@@ -488,19 +488,21 @@ void test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there(void)
     EmitFile file;
     file_named("sub/c.py", &file);
     stored(&s_servers_published, &file, diagnostics_of((const char *const[]){"a"}, 1u));
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_emit_sink.tree, .src = s_folder, .cap = sizeof(s_emit_sink.tree)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_emit_sink.tree, .src = s_folder, .cap = EMBED_SIZEOF(s_emit_sink.tree)});
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
     TEST_ASSERT_EQUAL_STRING("sub/c.py", s_shown);
     // a tree beside the file shows its whole path
     char beside[PATH_MAX_LEN];
     cli_unity_folder("servers_emit_beside", beside);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_emit_sink.tree, .src = beside, .cap = sizeof(s_emit_sink.tree)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_emit_sink.tree, .src = beside, .cap = EMBED_SIZEOF(s_emit_sink.tree)});
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
     TEST_ASSERT_EQUAL_STRING(full_of(uri_path(&file)), s_shown);
     // a mount of the file's folder shows the file by the mount's name
     char mount_name[NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         command_line_mount(&(PathErrMsgNameCtx){.path = s_folder, .err_msg = &err_msg, .name_out = mount_name}));
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
@@ -508,8 +510,8 @@ void test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there(void)
     TEST_ASSERT_EQUAL_CHAR('@', s_shown[0]);
     // with no tree, the path as it is
     char out_text[PATH_MAX_LEN * 2u];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = NULL, .path = "x/y.py",
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = EMBED_NULL, .path = "x/y.py",
                .out = &out);
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("x/y.py", out_text);
@@ -519,7 +521,7 @@ void test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there(void)
 static const char *shown_from(const char *tree, const char *path)
 {
     static char s_text[PATH_MAX_LEN * 2u];
-    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea out = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = tree, .path = path, .out = &out);
     (void)mmgr_line_finish(&out);
     return s_text;
@@ -529,7 +531,7 @@ void test_a_path_shows_from_the_tree_or_a_mount_by_each_separator(void)
 {
     // the tree itself, and a part of it after `\`, which POSIX keeps in a name and Windows reads as a separator
     char back[PATH_MAX_LEN];
-    VerbaLinea line = {back, sizeof(back), 0ULL};
+    VerbaLinea line = {back, EMBED_SIZEOF(back), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "\\x.py");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
@@ -537,7 +539,7 @@ void test_a_path_shows_from_the_tree_or_a_mount_by_each_separator(void)
     TEST_ASSERT_LESS_THAN_UINT64(CLI_UNITY_LENGTH(back), CLI_UNITY_LENGTH(shown_from(s_folder, back)));
     // the call takes a path and a tree past a path's room as they come
     static char s_long[PATH_MAX_LEN + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = EMBED_SIZEOF(s_long) - 1u});
     TEST_ASSERT_EQUAL_STRING(s_long, shown_from("/nowhere", s_long));
     TEST_ASSERT_EQUAL_STRING(full_of("/a/b.py"), shown_from(s_long, "/a/b.py"));
     // a mount that does not hold the file, then one that is the file's folder, and a file after `\` in it
@@ -545,7 +547,7 @@ void test_a_path_shows_from_the_tree_or_a_mount_by_each_separator(void)
     cli_unity_folder("servers_emit_mount", beside);
     char name[NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(command_line_mount(&(PathErrMsgNameCtx){.path = beside, .err_msg = &err_msg, .name_out = name}));
     TEST_ASSERT_TRUE(command_line_mount(&(PathErrMsgNameCtx){.path = s_folder, .err_msg = &err_msg, .name_out = name}));
     char tree[PATH_MAX_LEN];
@@ -560,7 +562,7 @@ void test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out(void)
     file_named("d.py", &file);
     stored(&s_servers_supplied, &file, "Other x\nSaving render\n");
     static char s_long[1200];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "Cannot access attribute \\\"");
     for (unsigned int at = 0u; at < 1050u; at += 1u)
     {
@@ -578,13 +580,13 @@ void test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out(void)
     TEST_ASSERT_EQUAL_UINT(4u, s_count);
     CLI_TEST_ASSERT_CONTAINS("\"paint\"", s_messages);
     TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_messages, .cap = sizeof(s_messages), .other = "\"render\"", .other_cap = POOL_BYTES}));
+        .src = s_messages, .cap = EMBED_SIZEOF(s_messages), .other = "\"render\"", .other_cap = POOL_BYTES}));
     // A line longer than a window of the reads, a line as long as the one asked for, and a last line with no break.
     // Then a report whose message is an object of a value
     EmitFile other;
     file_named("d2.py", &other);
     static char s_lines[512];
-    VerbaLinea lines = {s_lines, sizeof(s_lines), 0ULL};
+    VerbaLinea lines = {s_lines, EMBED_SIZEOF(s_lines), 0ULL};
     for (unsigned int at = 0u; at < 300u; at += 1u)
     {
         mmgr_line_ch(&lines, 'x');
@@ -625,7 +627,7 @@ void test_a_name_that_a_build_tool_gives_is_not_reported_undefined(void)
     EmitFile more;
     file_named("more/SConstruct", &more);
     char more_folder[PATH_MAX_LEN];
-    VerbaLinea folder_line = {more_folder, sizeof(more_folder), 0ULL};
+    VerbaLinea folder_line = {more_folder, EMBED_SIZEOF(more_folder), 0ULL};
     mmgr_line_put(&folder_line, s_folder);
     mmgr_line_put(&folder_line, "/more");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&folder_line));
@@ -644,7 +646,7 @@ void test_a_name_that_a_build_tool_gives_is_not_reported_undefined(void)
     EmitFile full;
     file_named("full/SConstruct", &full);
     char full_folder[PATH_MAX_LEN];
-    VerbaLinea full_line = {full_folder, sizeof(full_folder), 0ULL};
+    VerbaLinea full_line = {full_folder, EMBED_SIZEOF(full_folder), 0ULL};
     mmgr_line_put(&full_line, s_folder);
     mmgr_line_put(&full_line, "/full");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&full_line));
@@ -738,14 +740,14 @@ void test_the_files_that_report_an_attribute_go_out_again(void)
     s_cell_refused = 0u;
     static char s_long_key[PATH_MAX_LEN + 64u];
     static char s_long_uri[PATH_MAX_LEN + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long_key, .val = 'k', .bytes = sizeof(s_long_key) - 1u});
-    memor.set(&(MemoriaCfg){.dst = s_long_uri, .val = 'u', .bytes = sizeof(s_long_uri) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_key, .val = 'k', .bytes = EMBED_SIZEOF(s_long_key) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_uri, .val = 'u', .bytes = EMBED_SIZEOF(s_long_uri) - 1u});
     static const char s_text[] = "[{\"message\":\"Cannot access attribute \\\"x\\\" for class \\\"C\\\"\"}]";
     TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = &s_servers_published,
                                                               .key = s_long_key,
                                                               .adjacent_value = s_long_uri,
                                                               .text = s_text,
-                                                              .size_value = sizeof(s_text) - 1u}));
+                                                              .size_value = EMBED_SIZEOF(s_text) - 1u}));
     s_reports = 0u;
     EMBED_CALL(servers_sink_key_internal.emit_reporting_attributes, ServersSinkKeyCtx, .sink = &s_emit_sink);
     TEST_ASSERT_EQUAL_UINT(1u, s_reports);

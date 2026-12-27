@@ -42,11 +42,11 @@ EMBED_INLINE void cli_commits_get(const GitListsCtx *args)
                                           .stop = '\x1f', .length_pointer = &id_length);
         const char *const when = EMBED_CALL(cli_git_at_internal.field, CliGitAtCtx, .at = &at, .end = stop,
                                             .stop = '\x1f', .length_pointer = &when_length);
-        const char *const subject = (at <= stop) ? at : NULL;
+        const char *const subject = (at <= stop) ? at : EMBED_NULL;
         line = next;
         long long seconds = 0LL;
-        if ((when == NULL) || !EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx, .text = when,
-                                          .length = when_length, .value = &seconds))
+        if ((when == EMBED_NULL) || !EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx, .text = when,
+                                                .length = when_length, .value = &seconds))
         {
             continue;
         }
@@ -55,7 +55,7 @@ EMBED_INLINE void cli_commits_get(const GitListsCtx *args)
         one->id = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = id,
                              .length = id_length);
         one->when = seconds;
-        one->subject = (subject != NULL)
+        one->subject = (subject != EMBED_NULL)
                            ? EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text,
                                         .from = subject, .length = (unsigned long long)(stop - subject))
                            : 0u;
@@ -87,21 +87,21 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
         // the record's separator, else the end of the output
         const char *const separator =
             (const char *)memor.chr(&(MemoriaCfg){.src = record, .bytes = (embed_word)(end - record), .val = 0x1eu});
-        const char *const stop = (separator != NULL) ? separator : end;
+        const char *const stop = (separator != EMBED_NULL) ? separator : end;
         const char *const next = stop + 1;
         record += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = record, .at = 0ULL,
                              .size = (unsigned long long)(stop - record), .set = "\n");
         const char *at = record;
         unsigned long long lengths[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-        const char *fields[4] = {NULL, NULL, NULL, NULL};
+        const char *fields[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
         for (unsigned int field = 0u; field < 4u; field += 1u)
         {
             fields[field] = EMBED_CALL(cli_git_at_internal.field, CliGitAtCtx, .at = &at, .end = stop, .stop = '\x1f',
                                        .length_pointer = &lengths[field]);
         }
-        const char *const message = (at <= stop) ? at : NULL;
+        const char *const message = (at <= stop) ? at : EMBED_NULL;
         long long when = 0LL;
-        if ((fields[3] != NULL) && (message != NULL) &&
+        if ((fields[3] != EMBED_NULL) && (message != EMBED_NULL) &&
             EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx, .text = fields[1],
                        .length = lengths[1], .value = &when))
         {
@@ -134,7 +134,7 @@ static void cli_elsewhere_each(const IdWhenCreatedCfg *args)
         // the field's separator, else the end of the output
         const char *const separator = (const char *)memor.chr(&(MemoriaCfg){
             .src = message, .bytes = (embed_word)((args->made + args->created_length) - message), .val = 0x1fu});
-        message = (separator != NULL) ? separator : (args->made + args->created_length);
+        message = (separator != EMBED_NULL) ? separator : (args->made + args->created_length);
         message += (message < (args->made + args->created_length)) ? 1 : 0;
     }
     const char *line_end = message;
@@ -197,7 +197,7 @@ void cli_git_elsewhere(const CliGitRootFileErrMsgCfg *args)
         oldest = ((at == 0u) || (elsewhere->found.item[at].when < oldest)) ? elsewhere->found.item[at].when : oldest;
     }
     char since[64];
-    VerbaLinea line = {since, sizeof(since), 0ULL};
+    VerbaLinea line = {since, EMBED_SIZEOF(since), 0ULL};
     mmgr_line_put(&line, "--since=@");
     if (oldest < 0LL)
     {
@@ -268,7 +268,7 @@ int cli_git_commits(const CliGitRootFileErrMsgCfg *args)
 EMBED_INLINE int machine_show(const GitListsCtx *args)
 {
     char named[PATH_MAX_LEN + NAME_MAX_LEN];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&line, args->what);
     mmgr_line_ch(&line, ':');
     mmgr_line_put(&line, args->displayed);
@@ -324,9 +324,9 @@ int cli_git_text_before(const CliGitRootFileCfg *args)
     char folder[PATH_MAX_LEN];
     char displayed[PATH_MAX_LEN];
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char parent[NAME_MAX_LEN];
-    VerbaLinea line = {parent, sizeof(parent), 0ULL};
+    VerbaLinea line = {parent, EMBED_SIZEOF(parent), 0ULL};
     mmgr_line_put(&line, args->id);
     mmgr_line_put(&line, "^1");
     return EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id) && (mmgr_line_finish(&line) != 0ULL) &&
@@ -341,7 +341,7 @@ int cli_git_head_text(const CliGitRootFileStageCfg *args)
     char folder[PATH_MAX_LEN];
     char displayed[PATH_MAX_LEN];
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_git_root_err_msg_internal.adjacent, CliGitRootErrMsgCtx, .root = args->root,
                       .file = args->file, .folder = folder, .displayed = displayed, .err_msg = &err_msg) &&
            EMBED_CALL(machine_show, GitListsCtx, .folder = folder, .what = "HEAD", .displayed = displayed,
@@ -363,7 +363,7 @@ int cli_git_new_by(const CliGitRootIdCfg *args)
     to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
                            .at = (unsigned long long)(to - from), .set = TEXT_WHITE);
     const char *const nul = memor.chr(&(MemoriaCfg){.src = from, .val = 0, .bytes = (unsigned long long)(to - from)});
-    const char *const zero = (nul != NULL) ? nul : to;
+    const char *const zero = (nul != EMBED_NULL) ? nul : to;
     found = found && (zero < to);
     if (found)
     {
@@ -388,7 +388,7 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
         return 0;
     }
     char parent[NAME_MAX_LEN];
-    VerbaLinea line = {parent, sizeof(parent), 0ULL};
+    VerbaLinea line = {parent, EMBED_SIZEOF(parent), 0ULL};
     mmgr_line_put(&line, args->id);
     mmgr_line_put(&line, "^1");
     mmgr_line_finish(&line);
@@ -413,7 +413,7 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
     // the fields of what git wrote, the empty ones passed
     const char *at = result->out;
     const char *const end = result->out + result->out_size;
-    const char *fields[3] = {NULL, NULL, NULL};
+    const char *fields[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     unsigned long long lengths[3] = {0ULL, 0ULL, 0ULL};
     while (args->found_touched_list_pointer->count < CLI_GIT_TOUCHED)
     {
@@ -426,8 +426,8 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
             {
                 fields[read] = EMBED_CALL(cli_git_at_internal.field, CliGitAtCtx, .at = &at, .end = end, .stop = '\0',
                                           .length_pointer = &lengths[read]);
-            } while ((fields[read] != NULL) && (lengths[read] == 0ULL));
-            if (fields[read] == NULL)
+            } while ((fields[read] != EMBED_NULL) && (lengths[read] == 0ULL));
+            if (fields[read] == EMBED_NULL)
             {
                 break;
             }

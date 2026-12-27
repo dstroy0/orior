@@ -23,11 +23,12 @@ static unsigned int fold_kept(const R2dSkeletonTreeRow *row, unsigned int state)
 // 1 where the row `row` had the state `state` at the last read
 static unsigned int fold_held(const R2dSkeletonTreeFoldCfg *args, const R2dSkeletonTreeRow *row, unsigned int state)
 {
-    return args->stays ? fold_kept(row, state)
-                       // the search gives 0 or 1
-                       : (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg,
-                                                  .src = args->folds->ids[state], .count = args->folds->count[state],
-                                                  .bytes = sizeof(unsigned long long), .name = row->id, .wide = 1);
+    return args->stays
+               ? fold_kept(row, state)
+               // the search gives 0 or 1
+               : (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg,
+                                          .src = args->folds->ids[state], .count = args->folds->count[state],
+                                          .bytes = EMBED_SIZEOF(unsigned long long), .name = row->id, .wide = 1);
 }
 
 // the depth of the row `row` as the tables of the depths take it
@@ -38,7 +39,7 @@ static unsigned int fold_depth(const R2dSkeletonTreeRow *row)
 
 R2dSkeletonFolds r2d_skeleton_tree_fold_taken(const R2dSkeletonTreeFoldCfg *args)
 {
-    R2dSkeletonFolds folds = {{NULL}, {0u}};
+    R2dSkeletonFolds folds = {{EMBED_NULL}, {0u}};
     for (unsigned int state = 0u; state < R2D_SKELETON_FOLD_STATES; state += 1u)
     {
         unsigned int count = 0u;
@@ -47,18 +48,20 @@ R2dSkeletonFolds r2d_skeleton_tree_fold_taken(const R2dSkeletonTreeFoldCfg *args
             count += fold_kept(&args->rows_read[at], state);
         }
         unsigned long long *const ids =
-            (count != 0u) ? g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(*ids), args->owner) : NULL;
+            (count != 0u) ? g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(*ids), args->owner)
+                          : EMBED_NULL;
         unsigned int kept = 0u;
-        for (unsigned int at = 0u; (ids != NULL) && (kept < count); at += 1u)
+        for (unsigned int at = 0u; (ids != EMBED_NULL) && (kept < count); at += 1u)
         {
             ids[kept] = args->rows_read[at].id;
             kept += fold_kept(&args->rows_read[at], state);
         }
         folds.ids[state] = ids;
-        folds.count[state] = (ids != NULL) ? EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = ids,
-                                                        .count = count, .bytes = sizeof(*ids),
-                                                        .order = r2d_skeleton_sorted.name_order, .owner = args->owner)
-                                           : 0u;
+        folds.count[state] =
+            (ids != EMBED_NULL)
+                ? EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = ids, .count = count,
+                             .bytes = EMBED_SIZEOF(*ids), .order = r2d_skeleton_sorted.name_order, .owner = args->owner)
+                : 0u;
     }
     return folds;
 }
@@ -68,7 +71,7 @@ void r2d_skeleton_tree_fold_ended(const R2dSkeletonTreeFoldCfg *args)
     // the pool takes its temporary cells back from the last one to the first
     for (unsigned int state = R2D_SKELETON_FOLD_STATES; state > 0u; state -= 1u)
     {
-        if (args->folds->ids[state - 1u] != NULL)
+        if (args->folds->ids[state - 1u] != EMBED_NULL)
         {
             g_platform_guard->buf_release(args->folds->ids[state - 1u], args->owner);
         }
@@ -177,7 +180,7 @@ unsigned int r2d_skeleton_tree_fold_listed(const R2dSkeletonTreeFoldCfg *args)
     }
     // the row of each `slot` in the hierarchy, and then the first group
     unsigned int slots[REDDO2D_SLOTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = slots, .val = 0xff, .bytes = sizeof(slots));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = slots, .val = 0xff, .bytes = EMBED_SIZEOF(slots));
     unsigned int groups = 0u;
     while ((groups < args->count) && (args->rows_read[groups].kind != REDDO2D_TREE_GROUP))
     {

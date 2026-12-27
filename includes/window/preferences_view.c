@@ -85,7 +85,7 @@ void window_preferences_view_toggle(const WindowPreferencesViewCfg *args)
         EMBED_CALL(window_preferences_size.palettes_clear, WindowPreferencesSizeCfg, .preferences = &view->preferences);
         EMBED_CALL(window_preferences_size.palette_add, WindowPreferencesSizeCfg, .preferences = &view->preferences,
                    .text = command_line_message("window-preferences.window-palette"));
-        if (view->program->palettes != NULL)
+        if (view->program->palettes != EMBED_NULL)
         {
             EMBED_CALL(view->program->palettes->each, PluginsEachIdCfg, .each = preferences_palette_id_each,
                        .context = &view->preferences);
@@ -155,7 +155,7 @@ void window_preferences_view_resize(const WindowPreferencesViewCfg *args)
 void window_preferences_view_layout(const WindowPreferencesViewCfg *args)
 {
     WindowPreferencesView *const view = args->view;
-    if (s_preferences_window.raster.pixels != NULL)
+    if (s_preferences_window.raster.pixels != EMBED_NULL)
     {
         EMBED_CALL(window_preferences_view_resize, WindowPreferencesViewCfg, .view = view,
                    .width = view->preferences.width, .height = view->preferences.height,
@@ -355,7 +355,7 @@ void window_preferences_view_draw(const WindowPreferencesViewCfg *args)
 {
     WindowPreferencesView *const view = args->view;
     view->pending = 0;
-    if (s_preferences_window.raster.pixels == NULL)
+    if (s_preferences_window.raster.pixels == EMBED_NULL)
     {
         return;
     }
@@ -363,13 +363,13 @@ void window_preferences_view_draw(const WindowPreferencesViewCfg *args)
     // the lattice under the panes where its last layout was at the window's size, else none, with the deep color for
     // it
     const Raster *const ground = &s_preferences_window.ground.raster;
-    const int positioned = s_preferences_window.ground.positioned && (ground->pixels != NULL) &&
+    const int positioned = s_preferences_window.ground.positioned && (ground->pixels != EMBED_NULL) &&
                            (ground->width == s_preferences_window.raster.width) &&
                            (ground->height == s_preferences_window.raster.height);
     EMBED_CALL(window_preferences_palette_values.draw, WindowPreferencesPaletteValuesCfg,
                .preferences_read = &view->preferences, .raster = &s_preferences_window.raster,
                .palette = window_preferences_view_palette(args), .values = &view->values,
-               .ground = positioned ? ground : NULL, .time_ms = clock_milliseconds());
+               .ground = positioned ? ground : EMBED_NULL, .time_ms = clock_milliseconds());
 }
 
 // The rasters point at nothing, and no draw or paint reads them. The pages of their parts go back. The lattice keeps

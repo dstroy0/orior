@@ -52,10 +52,10 @@ static void text_written(const char *relative, const char *text)
 static void files_written(void)
 {
     Color pixels[4] = {PAGE_RED, PAGE_RED, PAGE_RED, PAGE_RED};
-    const Raster raster = {2u, 2u, pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster raster = {2u, 2u, pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = 2u, .height = 2u, .raster = &raster, .out = s_png,
-                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_of("a.png", path);
     (void)platform_file_written(path, s_png, size);
@@ -81,7 +81,7 @@ static void files_written(void)
 static int begun(const char *lines)
 {
     static char text[2048];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, s_head);
     mmgr_line_put(&line, lines);
     (void)mmgr_line_finish(&line);
@@ -110,7 +110,7 @@ static void drawn(void)
     s_runner.profile = &s_profile;
     EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &s_runner,
                .clip = {0, 0, (int)VIEW_WIDTH, (int)VIEW_HEIGHT}, .whole = 1u, .box_out = &box, .made_out = &made);
-    s_runner.profile = NULL;
+    s_runner.profile = EMBED_NULL;
 }
 
 static void ended(void)
@@ -169,7 +169,7 @@ static void sprites_checked(void)
 static int textures_are(const char *keys, unsigned int normals, unsigned int lights, unsigned int shadows)
 {
     static char text[1024];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "light sun global intensity 0.5\nlight torch spot outer_radius 8 ");
     mmgr_line_put(&line, keys);
     mmgr_line_put(&line, "\nobject hero sprite_index a.hero light torch\ninstance hero 2 3\n");

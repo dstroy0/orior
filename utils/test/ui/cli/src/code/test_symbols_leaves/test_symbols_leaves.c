@@ -30,8 +30,8 @@ void tearDown(void)
 void test_each_line_of_a_long_text_has_the_leaves_of_that_line_alone(void)
 {
     static const char s_line[] = "int one = (two + 0x1f) << three(\"four\"); // five\n";
-    static char s_text[1000u * sizeof(s_line)];
-    const unsigned long long length = sizeof(s_line) - 1ULL;
+    static char s_text[1000u * EMBED_SIZEOF(s_line)];
+    const unsigned long long length = EMBED_SIZEOF(s_line) - 1ULL;
     for (unsigned int line = 0u; line < 1000u; line += 1u)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_text + ((unsigned long long)line * length), .src = s_line, .bytes = length});

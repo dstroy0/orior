@@ -238,7 +238,7 @@ int cli_zip_members(const CliArchiveBytesSizeErrMsgCtx *args)
         }
         const int utf8 = (record.flags & (1ULL << 11u)) != 0ULL;
         char text[PATH_MAX_LEN * 2u];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         if (utf8)
         {
             EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line, .text_bytes = record.name,
@@ -418,7 +418,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
     const unsigned long long deflated_capacity = args->data_size;
     unsigned char *const writing =
         g_platform_guard->temporary_buf_alloc(directory_capacity + deflated_capacity + 1ULL, g_editor_owner);
-    if (writing == NULL)
+    if (writing == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("archive-zip.not-enough-memory-write"));
         return 0;
@@ -466,7 +466,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         unsigned long long crc = record.crc;
         unsigned long long packed = record.packed;
         unsigned long long length = record.size;
-        const unsigned char *body = NULL;
+        const unsigned char *body = EMBED_NULL;
         if (at == args->target->at)
         {
             const unsigned long long deflated =

@@ -46,8 +46,8 @@ int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned 
     // of the temporary tier
     platform_cell_released(*buffer, platform_place_g_program_owner);
     *buffer = (unsigned char *)platform_cell_taken(wanted, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    *capacity = (*buffer != NULL) ? wanted : 0ULL;
-    return *buffer != NULL;
+    *capacity = (*buffer != EMBED_NULL) ? wanted : 0ULL;
+    return *buffer != EMBED_NULL;
 }
 
 int zarr_key(const ZarrLayout *layout, const char *root, const unsigned long long *position, unsigned int rank,
@@ -144,7 +144,7 @@ long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, const unsig
         return ZARR_ERROR;
     }
     const EngineBytesDecode decode = walk->request->tools->decode[chain->codec[0]];
-    if (decode == NULL)
+    if (decode == EMBED_NULL)
     {
         return ZARR_ERROR;
     }
@@ -188,7 +188,7 @@ void zarr_place(const ZarrWalk *walk, const unsigned long long *position, const 
         identity &= (unsigned int)(layout->order[axis] == axis);
     }
     unsigned long long counter[ENGINE_ARRAY_RANK];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counter, .bytes = sizeof(counter), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counter, .bytes = EMBED_SIZEOF(counter), .val = 0);
     unsigned long long source = 0ULL;
     const unsigned long long last = (rank != 0u) ? stored[rank - 1u] : 1ULL;
     const unsigned long long step = (identity != 0u) ? last : 1ULL;

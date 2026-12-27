@@ -77,12 +77,12 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
     // Two relations of one shape are two forms. The text goes into the last form of its shape that holds every operand
     // of it. Where none holds them, the last form of the shape reports the operand that does not go in
     const SassForm *held = sass_machine_form(machine, &parts);
-    while ((held != NULL) && !sass_form_holds(held, &parts, address, target))
+    while ((held != EMBED_NULL) && !sass_form_holds(held, &parts, address, target))
     {
         held = sass_machine_form_before(machine, &parts, held);
     }
-    const SassForm *const form = (held != NULL) ? held : sass_machine_form(machine, &parts);
-    if (form == NULL)
+    const SassForm *const form = (held != EMBED_NULL) ? held : sass_machine_form(machine, &parts);
+    if (form == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -101,10 +101,11 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
         const char *const operand = parts.operand[place];
         const char *const open = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = operand,
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[');
-        const char *const named = (parts.type[place] == SASS_OPERAND_ADDRESS)    ? ((open != NULL) ? (open + 1) : NULL)
+        const char *const named = (parts.type[place] == SASS_OPERAND_ADDRESS)
+                                      ? ((open != EMBED_NULL) ? (open + 1) : EMBED_NULL)
                                   : (parts.type[place] == SASS_OPERAND_REGISTER) ? operand
-                                                                                 : NULL;
-        if ((named == NULL) || (named[0] != 'R') ||
+                                                                                 : EMBED_NULL;
+        if ((named == EMBED_NULL) || (named[0] != 'R') ||
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "RZ",
                         .ci = EMBED_FALSE)))
         {
@@ -302,12 +303,12 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
 }
 
 // one line of a listing, taken from `text` into `line`, with `text` moved past it. The line has the spaces at both
-// ends cut, and the ';' that a listing ends an instruction with dropped. NULL where the text has no more lines
+// ends cut, and the ';' that a listing ends an instruction with dropped. EMBED_NULL where the text has no more lines
 static const char *sass_line_take(const char *text, char *line, embed_word room)
 {
-    if ((text == NULL) || (*text == '\0'))
+    if ((text == EMBED_NULL) || (*text == '\0'))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
@@ -342,12 +343,12 @@ static unsigned long long sass_label_address(const SassLabels *labels, const cha
 {
     const char *const open =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '(');
-    const embed_word length = (open != NULL) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = open + 1,
-                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ")")
-                                             : 0u;
+    const embed_word length = (open != EMBED_NULL) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = open + 1,
+                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ")")
+                                                   : 0u;
     *known = 0;
     unsigned long long found = 0ULL;
-    for (unsigned int at = 0u; (open != NULL) && (at < labels->count); at += 1u)
+    for (unsigned int at = 0u; (open != EMBED_NULL) && (at < labels->count); at += 1u)
     {
         if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = labels->name[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) ==
              length) &&
@@ -373,14 +374,14 @@ static unsigned int sass_line_stall(const SassMachine *machine, const SassInstru
     unsigned int stall = sass_stall_floor(machine, parts->operation);
     unsigned int passed = 0u;
     char line[SASS_MACHINE_TEXT];
-    const char *walk = sass_line_take(rest, line, sizeof(line));
+    const char *walk = sass_line_take(rest, line, EMBED_SIZEOF(line));
     while ((stall < SASS_STALL_MAX_LEN) && (passed < SASS_STALL_MAX_LEN))
     {
         SassInstructionParts next;
-        const int ended = walk == NULL;
+        const int ended = walk == EMBED_NULL;
         if (!ended && !sass_line_is_instruction(line))
         {
-            walk = sass_line_take(walk, line, sizeof(line));
+            walk = sass_line_take(walk, line, EMBED_SIZEOF(line));
             continue;
         }
         if (!ended)
@@ -404,7 +405,7 @@ static unsigned int sass_line_stall(const SassMachine *machine, const SassInstru
             return stall;
         }
         passed += sass_stall_floor(machine, next.operation);
-        walk = sass_line_take(walk, line, sizeof(line));
+        walk = sass_line_take(walk, line, EMBED_SIZEOF(line));
     }
     return stall;
 }
@@ -416,8 +417,8 @@ unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, u
     s_labels.count = 0u;
     char line[SASS_MACHINE_TEXT];
     unsigned long long address = 0ULL;
-    for (const char *walk = sass_line_take(text, line, sizeof(line)); walk != NULL;
-         walk = sass_line_take(walk, line, sizeof(line)))
+    for (const char *walk = sass_line_take(text, line, EMBED_SIZEOF(line)); walk != EMBED_NULL;
+         walk = sass_line_take(walk, line, EMBED_SIZEOF(line)))
     {
         if (sass_line_is_label(line))
         {
@@ -468,8 +469,8 @@ unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, u
         return 0u;
     }
     address = 0ULL;
-    for (const char *walk = sass_line_take(text, line, sizeof(line)); walk != NULL;
-         walk = sass_line_take(walk, line, sizeof(line)))
+    for (const char *walk = sass_line_take(text, line, EMBED_SIZEOF(line)); walk != EMBED_NULL;
+         walk = sass_line_take(walk, line, EMBED_SIZEOF(line)))
     {
         if (!sass_line_is_instruction(line))
         {
@@ -485,7 +486,7 @@ unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, u
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '(');
             // a label of the text names where it is. A symbol is a relocation that the loader fills, and the text
             // tells nothing about where it will be
-            if ((parts.type[place] == SASS_OPERAND_LABEL) && (open != NULL) && (open[1] == '.'))
+            if ((parts.type[place] == SASS_OPERAND_LABEL) && (open != EMBED_NULL) && (open[1] == '.'))
             {
                 target = sass_label_address(&s_labels, parts.operand[place], &known);
             }

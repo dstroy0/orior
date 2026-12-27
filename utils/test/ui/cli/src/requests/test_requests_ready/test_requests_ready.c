@@ -70,9 +70,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;
@@ -84,15 +84,15 @@ void tearDown(void)
 void test_a_request_created_ready_has_its_key_address_and_body_filled_in(void)
 {
     char key[256];
-    VerbaLinea key_line = {key, sizeof(key), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     environments_written();
     char *const body_cell = g_platform_guard->temporary_buf_alloc(4096ULL, g_checks_owner);
     VerbaLinea body = {body_cell, 4096ULL, 0ULL};
     const int ready =
         EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = s_root, .path = "api/v1/calls.http",
-                   .text = s_file, .size = sizeof(s_file) - 1u, .line_u64 = 14ULL, .env = "dev", .sent_out = &s_sent,
-                   .body = &body, .key = &key_line, .err_msg = &err_msg);
+                   .text = s_file, .size = EMBED_SIZEOF(s_file) - 1u, .line_u64 = 14ULL, .env = "dev",
+                   .sent_out = &s_sent, .body = &body, .key = &key_line, .err_msg = &err_msg);
     TEST_ASSERT_TRUE(ready);
     CLI_TEST_ASSERT_TEXT("make", key, key_line.at);
     TEST_ASSERT_EQUAL_STRING("http://localhost:1/v1/items", s_sent.url);
@@ -102,14 +102,14 @@ void test_a_request_created_ready_has_its_key_address_and_body_filled_in(void)
 
 void test_no_environment_leaves_no_host_and_the_request_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     environments_written();
     char *const body_cell = g_platform_guard->temporary_buf_alloc(4096ULL, g_checks_owner);
     VerbaLinea body = {body_cell, 4096ULL, 0ULL};
     const int ready =
         EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = s_root, .path = "api/v1/calls.http",
-                   .text = s_file, .size = sizeof(s_file) - 1u, .line_u64 = 14ULL, .env = NULL, .sent_out = &s_sent,
-                   .body = &body, .key = NULL, .err_msg = &err_msg);
+                   .text = s_file, .size = EMBED_SIZEOF(s_file) - 1u, .line_u64 = 14ULL, .env = EMBED_NULL,
+                   .sent_out = &s_sent, .body = &body, .key = EMBED_NULL, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->buf_release(body.out, g_checks_owner);
     TEST_ASSERT_FALSE(ready);

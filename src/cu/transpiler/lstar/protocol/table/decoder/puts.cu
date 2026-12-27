@@ -35,7 +35,7 @@ static int line_of_the_log(CarrierPiece line)
 
 void put_viewed(const LoggedPut *put, PutView *view)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = view, .bytes = sizeof(*view), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = view, .bytes = EMBED_SIZEOF(*view), .val = 0);
     // the read counts the values each side writes first, and takes their cells once at their count
     unsigned long long write_values[2] = {0ULL, 0ULL};
     embed_word at = 0u;
@@ -53,9 +53,10 @@ void put_viewed(const LoggedPut *put, PutView *view)
     }
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
-        view->writes[side] = (write_values[side] != 0ULL)
-                                 ? (unsigned long long *)decoder_cell(write_values[side], sizeof(unsigned long long))
-                                 : NULL;
+        view->writes[side] =
+            (write_values[side] != 0ULL)
+                ? (unsigned long long *)decoder_cell(write_values[side], EMBED_SIZEOF(unsigned long long))
+                : EMBED_NULL;
     }
     at = 0u;
     while (carrier_piece_next(put->block, '\n', &at, &line))
@@ -85,10 +86,10 @@ void put_viewed(const LoggedPut *put, PutView *view)
                 carrier_named(&read->name, words.word[0].text, words.word[0].length);
             }
             const unsigned long long count = values_counted(&words, 1u);
-            read->values =
-                (count != 0ULL) ? (unsigned long long *)decoder_cell(count, sizeof(unsigned long long)) : NULL;
+            read->values = (count != 0ULL) ? (unsigned long long *)decoder_cell(count, EMBED_SIZEOF(unsigned long long))
+                                           : EMBED_NULL;
             read->count = 0ULL;
-            if (read->values != NULL)
+            if (read->values != EMBED_NULL)
             {
                 values_put(&words, 1u, read->values, &read->count);
             }
@@ -107,7 +108,7 @@ void put_viewed(const LoggedPut *put, PutView *view)
             DecoderWords words;
             decoder_words(carrier_after(line, 7u), &words);
             const unsigned int side = ((words.count > 0u) && decoder_is(words.word[0], "from")) ? 0u : 1u;
-            if (view->writes[side] != NULL)
+            if (view->writes[side] != EMBED_NULL)
             {
                 values_put(&words, 1u, view->writes[side], &view->write_count[side]);
             }
@@ -190,9 +191,9 @@ static int case_viewed(CarrierPiece cases, CaseView *view)
         }
     }
     view->count = case_count;
-    view->operand = (CarrierPiece *)decoder_cell(operand_count, sizeof(CarrierPiece));
-    view->first = (unsigned long long *)decoder_cell(case_count + 1ULL, sizeof(unsigned long long));
-    if ((view->operand == NULL) || (view->first == NULL))
+    view->operand = (CarrierPiece *)decoder_cell(operand_count, EMBED_SIZEOF(CarrierPiece));
+    view->first = (unsigned long long *)decoder_cell(case_count + 1ULL, EMBED_SIZEOF(unsigned long long));
+    if ((view->operand == EMBED_NULL) || (view->first == EMBED_NULL))
     {
         return 0;
     }
@@ -255,8 +256,8 @@ static int case_rest_order(const void *left, const void *right)
 static void operands_deciding(const CaseView *cases, CarrierPiece came_back, CarrierNumbers *deciding)
 {
     const unsigned long long operands = (cases->count == 0ULL) ? 0ULL : (cases->first[1] - cases->first[0]);
-    CaseRest *const rests = (CaseRest *)decoder_cell(cases->count, sizeof(CaseRest));
-    if (rests == NULL)
+    CaseRest *const rests = (CaseRest *)decoder_cell(cases->count, EMBED_SIZEOF(CaseRest));
+    if (rests == EMBED_NULL)
     {
         return;
     }
@@ -277,7 +278,7 @@ static void operands_deciding(const CaseView *cases, CarrierPiece came_back, Car
             rest->skip = operand;
             rest->mark = (mark == '=') ? 1u : ((mark == 'x') ? 2u : 4u);
         }
-        (void)decoder_sorted(rests, rest_count, sizeof(CaseRest), case_rest_order);
+        (void)decoder_sorted(rests, rest_count, EMBED_SIZEOF(CaseRest), case_rest_order);
         int decides = 0;
         unsigned long long run = 0ULL;
         while (!decides && (run < rest_count))
@@ -315,19 +316,19 @@ static int operand_names(CarrierPiece operand, const char *source)
 }
 
 // The file at `path` as the run stores it (qry_member_file_blob), copied into a cell of the temporary tier, terminated,
-// its bytes into `size`. NULL where the file does not read or the pool cannot meet the cell
+// its bytes into `size`. EMBED_NULL where the file does not read or the pool cannot meet the cell
 static char *decoder_file_read(const char *path, embed_word *size)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long read = 0ULL;
     char *const text =
         (qry_member_file_blob(path, &bytes, &read) != 0)
             ? (char *)platform_cell_taken(read + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
-    if (text == NULL)
+            : EMBED_NULL;
+    if (text == EMBED_NULL)
     {
         *size = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     // the run's blob of a file is at max the buffer's bytes, which an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = bytes, .bytes = (embed_word)read);
@@ -354,12 +355,12 @@ static int form_operands(const LoggedPut *put, const PutView *view, const char *
     const CarrierPiece address = put->address;
     const char *const colon =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = address.text, .cap = address.length, .byte = ':');
-    if (colon == NULL)
+    if (colon == EMBED_NULL)
     {
         return 0;
     }
     char path[PLATFORM_PATH_BYTES];
-    VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&path_line, folder);
     mmgr_line_ch(&path_line, '/');
     // the address's carrier ends at its colon, which lies past its start
@@ -368,14 +369,15 @@ static int form_operands(const LoggedPut *put, const PutView *view, const char *
     (void)mmgr_line_finish(&path_line);
     // the place after the colon, in hex, up to the address's end
     char place[32];
-    VerbaLinea place_line = mmgr_line_over(place, sizeof(place));
+    VerbaLinea place_line = mmgr_line_over(place, EMBED_SIZEOF(place));
     // the colon lies within the address
     (void)mmgr_line_put_n(&place_line, colon + 1, address.length - (embed_word)(colon + 1 - address.text));
     (void)mmgr_line_finish(&place_line);
-    const long at = (long)(EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place, .end = NULL, .base = 16) / 16u);
+    const long at =
+        (long)(EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place, .end = EMBED_NULL, .base = 16) / 16u);
     embed_word carrier_size = 0u;
     char *const carrier = decoder_file_read(path, &carrier_size);
-    if (carrier == NULL)
+    if (carrier == EMBED_NULL)
     {
         return 0;
     }

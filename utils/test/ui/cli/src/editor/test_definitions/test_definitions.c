@@ -36,13 +36,13 @@ static void opened(const char *text, const char *path, unsigned long long line, 
                                 .size = CLI_UNITY_LENGTH(text), .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = path));
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_SIZE;
     input.name = "";
     input.rows = 20u;
     input.columns = 80u;
     char error[256];
-    VerbaLinea err_msg = {error, sizeof(error), 0ULL};
+    VerbaLinea err_msg = {error, EMBED_SIZEOF(error), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg));
     input.type = VIEW_POSITION;
@@ -59,7 +59,8 @@ static int read_for(const char *path, int again)
                       .again = again);
 }
 
-// the first row of `kind` whose text is `text`, NULL text for any, into `row`: its place, or the row count for none
+// the first row of `kind` whose text is `text`, EMBED_NULL text for any, into `row`: its place, or the row count for
+// none
 static unsigned int row_found(unsigned int kind, const char *text, CliDefinitionsRow *row)
 {
     const unsigned int count = EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u);
@@ -67,7 +68,7 @@ static unsigned int row_found(unsigned int kind, const char *text, CliDefinition
     {
         TEST_ASSERT_TRUE(EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = at, .row = row));
         if ((row->kind == kind) &&
-            ((text == NULL) ||
+            ((text == EMBED_NULL) ||
              cellul.eq(&(CatenaFinitaCfg){.src = row->text, .other = text, .cap = CLI_DEFINITIONS_TEXT})))
         {
             return at;
@@ -87,7 +88,7 @@ void tearDown(void)
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
-    (void)EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = s_root, .key = NULL, .path = NULL);
+    (void)EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = s_root, .key = EMBED_NULL, .path = EMBED_NULL);
 }
 
 void test_a_files_rows_start_with_its_types_name_and_its_forms(void)
@@ -114,7 +115,7 @@ void test_a_ruleset_outside_the_bridges_folder_has_no_bridge(void)
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
     CliDefinitionsRow row;
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
-                           row_found(CLI_DEFINITIONS_KEY, NULL, &row));
+                           row_found(CLI_DEFINITIONS_KEY, EMBED_NULL, &row));
 }
 
 void test_a_map_outside_the_bridges_folder_shows_the_bridge_of_its_key(void)
@@ -185,7 +186,7 @@ void test_the_search_lists_the_keys_that_hold_its_text_with_their_tally(void)
     TEST_ASSERT_LESS_THAN_UINT(count, listed);
     TEST_ASSERT_EQUAL_STRING("1 pairs, 1 open, 0 closed", row.aside);
     TEST_ASSERT_EQUAL_STRING(CLI_BRIDGE_DIR "/Lstar.klq", row.path);
-    TEST_ASSERT_EQUAL_UINT(count, row_found(CLI_DEFINITIONS_FORM, NULL, &row));
+    TEST_ASSERT_EQUAL_UINT(count, row_found(CLI_DEFINITIONS_FORM, EMBED_NULL, &row));
     EMBED_CALL(cli_definitions.erase, CliDefinitionsCfg, .at = 0u);
     TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query));
     EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
@@ -208,7 +209,7 @@ void test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor(void)
     TEST_ASSERT_LESS_THAN_UINT(count, key);
     TEST_ASSERT_TRUE(head < key);
     TEST_ASSERT_EQUAL_STRING(CLI_BRIDGE_DIR "/Lstar.klq", row.path);
-    const unsigned int pair = row_found(CLI_DEFINITIONS_PAIR, NULL, &row);
+    const unsigned int pair = row_found(CLI_DEFINITIONS_PAIR, EMBED_NULL, &row);
     TEST_ASSERT_TRUE(key < pair);
     TEST_ASSERT_LESS_THAN_UINT(count, pair);
     TEST_ASSERT_EQUAL_UINT(1u, row.depth);
@@ -231,7 +232,7 @@ void test_a_line_that_names_no_key_shows_the_type_alone(void)
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
     CliDefinitionsRow row;
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
-                           row_found(CLI_DEFINITIONS_KEY, NULL, &row));
+                           row_found(CLI_DEFINITIONS_KEY, EMBED_NULL, &row));
     TEST_ASSERT_LESS_THAN_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
                                row_found(CLI_DEFINITIONS_HEAD, "klm", &row));
 }
@@ -259,7 +260,8 @@ void test_no_view_gives_no_rows(void)
 {
     opened("klm cu\n", "x/cu.klm", 0ULL, 0ULL);
     TEST_ASSERT_TRUE(read_for("x/cu.klm", 0));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = s_root, .key = NULL, .path = NULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = s_root, .key = EMBED_NULL, .path = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u));
     CliDefinitionsRow row;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = 0u, .row = &row));

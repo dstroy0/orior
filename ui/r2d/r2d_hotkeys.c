@@ -173,7 +173,7 @@ static const Hotkey s_hotkeys[] = {
     {.command = "delete", .key = "Delete", .shared = 1},
     {.command = "frame-selected", .key = "F", .shared = 1},
 };
-#define HOTKEYS ((unsigned int)(sizeof(s_hotkeys) / sizeof(s_hotkeys[0])))
+#define HOTKEYS ((unsigned int)(EMBED_SIZEOF(s_hotkeys) / EMBED_SIZEOF(s_hotkeys[0])))
 
 // the start of the name of a key that Shift is down for
 #define HOTKEY_SHIFT "Shift+"
@@ -195,7 +195,7 @@ static unsigned int hotkey_known(const char *name)
 {
     unsigned int at = 0u;
     while ((at < HOTKEYS) &&
-           ((s_hotkeys[at].key == NULL) ||
+           ((s_hotkeys[at].key == EMBED_NULL) ||
             !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = s_hotkeys[at].key, .cap = LABEL_MAX_LEN)))
     {
         at += 1u;
@@ -221,7 +221,7 @@ static unsigned int hotkey_animating(const char *name)
     CommandLineItem item;
     while ((at < HOTKEYS) &&
            (!s_hotkeys[at].animates || !menus_named(&(MenusCfg){.name = s_hotkeys[at].command, .item = &item}) ||
-            (item.keys == NULL) || !menus_keys_name(&(MenusCfg){.keys = item.keys, .name = name})))
+            (item.keys == EMBED_NULL) || !menus_keys_name(&(MenusCfg){.keys = item.keys, .name = name})))
     {
         at += 1u;
     }
@@ -232,12 +232,12 @@ static unsigned int hotkey_animating(const char *name)
 static int hotkey_given(R2d *r2d, const Hotkey *hotkey)
 {
     r2d->owed = 1;
-    if (hotkey->act != NULL)
+    if (hotkey->act != EMBED_NULL)
     {
         hotkey->act(hotkey->at);
         return 1;
     }
-    if (hotkey->text == NULL)
+    if (hotkey->text == EMBED_NULL)
     {
         return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .name = hotkey->key) !=
                (int)WORK_PASSED;
@@ -286,7 +286,7 @@ int r2d_hotkey_keyed(const R2dCfg *args)
     // no character
     const int shifted =
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = args->text, .cap = LABEL_MAX_LEN, .other = HOTKEY_SHIFT);
-    const char *const bare = args->text + (shifted ? (sizeof(HOTKEY_SHIFT) - 1u) : 0u);
+    const char *const bare = args->text + (shifted ? (EMBED_SIZEOF(HOTKEY_SHIFT) - 1u) : 0u);
     const int letter = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = bare, .cap = LABEL_MAX_LEN) == 1u;
     r2d->text_taken = letter && ((at != HOTKEYS) || (hotkey_known(bare) != HOTKEYS));
     if ((at == HOTKEYS) && (hotkey_known(args->text) == HOTKEYS))

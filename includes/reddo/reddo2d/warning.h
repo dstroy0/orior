@@ -77,7 +77,7 @@ typedef struct
     Reddo2dWarnings *warnings_out;
     const Reddo2dWarnings *warnings_read;
     // The most bones of a vertex, 0 for no limit. Then come a bit for each attachment with no image in the folder, and
-    // one for each event with no sound there. Each is NULL for none
+    // one for each event with no sound there. Each is EMBED_NULL for none
     unsigned int limit;
     const unsigned long long *images_read;
     const unsigned long long *sounds_read;

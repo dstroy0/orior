@@ -56,7 +56,7 @@ static int notebook_not_opened(void)
 static int notebook_asked(const CliViewCommandsCfg *args)
 {
     return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
-                      .given = (args->count != 0u) ? args->words[0] : NULL);
+                      .given = (args->count != 0u) ? args->words[0] : EMBED_NULL);
 }
 
 static int notebook_modeled(const char *key)
@@ -99,14 +99,14 @@ static int r2d_started(const char *path)
     const char *const root = command_line_root();
     char program[PATH_MAX_LEN];
     char pixels[16];
-    VerbaLinea wide = mmgr_line_over(pixels, sizeof(pixels));
+    VerbaLinea wide = mmgr_line_over(pixels, EMBED_SIZEOF(pixels));
     mmgr_line_decimal(&wide, s_width, 1u);
     (void)mmgr_line_finish(&wide);
     const PlatformSetting settings[2u] = {{"ORIOR_ROOT", root}, {"ORIOR_R2D_WIDTH", pixels}};
-    const char *const words[3u] = {program, path, NULL};
+    const char *const words[3u] = {program, path, EMBED_NULL};
     unsigned int id = 0u;
     // r2d starts outside the job of tab, which ends each process in it. Thus r2d runs on after tab lets it go
-    const int started = (root != NULL) && r2d_program(program) &&
+    const int started = (root != EMBED_NULL) && r2d_program(program) &&
                         EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id,
                                    .settings = settings, .count = (s_width != 0u) ? 2u : 1u);
     return started || notebook_not_opened();
@@ -119,10 +119,10 @@ static int r2d_started(const char *path)
 static void notebook_tab_opened(const char *path)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_place_commands_left();
     const int opened =
-        view_file_open(command_line_root(), path, CLI_VIEW_OPENS_ROWS, CLI_VIEW_OPENS_COLUMNS, NULL, &err_msg);
+        view_file_open(command_line_root(), path, CLI_VIEW_OPENS_ROWS, CLI_VIEW_OPENS_COLUMNS, EMBED_NULL, &err_msg);
     if (opened == VIEW_FILE_WAITS)
     {
         (void)cli_view_opens_file(path);
@@ -146,7 +146,7 @@ static void notebook_text_opened(const EachTextLengthCfg *args)
 static int notebook_opened(const char *key, const char *path)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     NotebookOpen open = {key, path, &err_msg, 0};
     const int read =
         EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = notebook_text_opened, .context = &open);
@@ -180,7 +180,7 @@ static int notebook_open_as(const CliViewCommandsCfg *args)
     char path[PATH_MAX_LEN];
     if (!editor_view_key(&(ViewAtCfg){.at = cli_tab_commands_at(args->words[0]), .key_out = key}))
     {
-        VerbaLinea line = {key, sizeof(key), 0ULL};
+        VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put(&line, VIEW_KEY_HEAD);
         mmgr_line_put(&line, args->words[0]);
         if (mmgr_line_finish(&line) == 0ULL)
@@ -222,7 +222,7 @@ static int notebook_kernel(const CliViewCommandsCfg *args)
 {
     char key[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     notebook_displayed(key);
     return EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg, .key = key, .name = args->words[0],
                       .err_msg = &err_msg) ||
@@ -250,7 +250,7 @@ static const char *const s_kernel_commands[] = {"notebook-add",     "notebook-in
 
 static int notebook_kernel_named(const char *name)
 {
-    for (unsigned int at = 0u; at < sizeof(s_kernel_commands) / sizeof(s_kernel_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_kernel_commands) / EMBED_SIZEOF(s_kernel_commands[0]); at += 1u)
     {
         if (notebook_is(name, s_kernel_commands[at]))
         {
@@ -264,7 +264,7 @@ static int notebook_kernel_named(const char *name)
 static int notebook_missing(const char *id, const char *key)
 {
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){"key"},
@@ -278,7 +278,7 @@ static int notebook_missing(const char *id, const char *key)
 static int notebook_kernel_ran(const char *name, const char *key, unsigned int cell)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!notebook_modeled(key))
     {
         return notebook_missing("notebook-cells.no-notebook-open-under", key);

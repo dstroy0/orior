@@ -37,7 +37,7 @@ static CompressionCells s_other_cells;
 void setUp(void)
 {
     s_state = 0x9E3779B97F4A7C15ULL;
-    for (unsigned int at = 0u; at < sizeof(s_error); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_error); at += 1u)
     {
         ((unsigned char *)&s_error)[at] = 0u;
     }
@@ -70,7 +70,7 @@ static void context_code_round_trip(const unsigned long long extent[4], long lon
         s_coefficients[at] = s_original[at];
     }
     unsigned int floors = 0u;
-    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_scratch) / sizeof(s_scratch[0])));
+    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (EMBED_SIZEOF(s_scratch) / EMBED_SIZEOF(s_scratch[0])));
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_coefficients, s_scratch, &floors));
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
@@ -127,7 +127,7 @@ void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
         s_coefficients[at] = context_code_draw(300LL);
     }
     unsigned int floors = 0u;
-    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_scratch) / sizeof(s_scratch[0])));
+    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (EMBED_SIZEOF(s_scratch) / EMBED_SIZEOF(s_scratch[0])));
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_coefficients, s_scratch, &floors));
     unsigned long long bits = 0ULL;
     unsigned long long chunks = 0ULL;
@@ -140,15 +140,15 @@ void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
     KcrRange range;
     kcr_model_reset(&s_model, 1u);
     kcr_apm_reset(&s_apm[0][0][0], (unsigned long long)KCR_TOKENS * KCR_BUCKETS * KCR_APM_POINTS);
-    kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, sizeof(s_bytes));
+    kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, EMBED_SIZEOF(s_bytes));
     ContextHeadVisit head = {&s_model, &s_apm, &range};
     kcr_context_walk(extent, floors, s_coefficients, &source, context_head_visited, &head);
     const unsigned long long length = kcr_range_finish(&range);
     TEST_ASSERT_EQUAL_UINT64(8ULL * length, bits);
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
-        TEST_ASSERT_EQUAL_UINT8(s_bytes[at], (unsigned char)((stream[at / 4ULL] >> (8u * (unsigned int)(at % 4ULL))) &
-                                                             0xFFu));
+        TEST_ASSERT_EQUAL_UINT8(s_bytes[at],
+                                (unsigned char)((stream[at / 4ULL] >> (8u * (unsigned int)(at % 4ULL))) & 0xFFu));
     }
 }
 
@@ -249,7 +249,8 @@ static void context_strip_round_trip(const unsigned long long extent[4], long lo
     unsigned int floors = 0u;
     if (flat == 0u)
     {
-        TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_strip_scratch) / sizeof(s_strip_scratch[0])));
+        TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <=
+                         (EMBED_SIZEOF(s_strip_scratch) / EMBED_SIZEOF(s_strip_scratch[0])));
         TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_strip_coefficients, s_strip_scratch, &floors));
     }
     unsigned long long chunks = 0ULL;

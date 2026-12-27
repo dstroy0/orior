@@ -69,7 +69,7 @@ static inline double bench_nature_baseline(const embed_u64 *marginal, embed_u64 
     const double pairs = count * (count - 1.0);
 
     double spread[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = spread, .bytes = sizeof(spread), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = spread, .bytes = EMBED_SIZEOF(spread), .val = 0);
     for (unsigned left = 0u; left < 256u; left += 1u)
     {
         const double left_count = (double)marginal[left];

@@ -9,7 +9,7 @@
 static unsigned int root_floors(const unsigned long long extent[4])
 {
     unsigned long long left[4];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left, .src = extent, .bytes = sizeof(left));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left, .src = extent, .bytes = EMBED_SIZEOF(left));
     unsigned int floors = 0u;
     while ((left[0] > 1ULL) || (left[1] > 1ULL) || (left[2] > 1ULL) || (left[3] > 1ULL))
     {
@@ -26,7 +26,7 @@ static unsigned int root_floors(const unsigned long long extent[4])
 unsigned long long root_region(const unsigned long long extent[4], unsigned int floor)
 {
     unsigned long long left[4];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left, .src = extent, .bytes = sizeof(left));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left, .src = extent, .bytes = EMBED_SIZEOF(left));
     for (unsigned int level = 0u; level < floor; level += 1u)
     {
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
@@ -93,8 +93,8 @@ void root_program_place(RootProgram *program, unsigned int bits, unsigned int fi
 
 void root_volume_shaped(RootVolume *volume, const unsigned long long extent[4])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &volume->scene, .bytes = sizeof(volume->scene), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = volume->extent, .src = extent, .bytes = sizeof(volume->extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &volume->scene, .bytes = EMBED_SIZEOF(volume->scene), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = volume->extent, .src = extent, .bytes = EMBED_SIZEOF(volume->extent));
     volume->scene.frames = extent[0];
     volume->scene.extent[0] = extent[1];
     volume->scene.extent[1] = extent[2];
@@ -110,15 +110,15 @@ int root_volume_open(SimResults *results, RootVolume *volume)
 {
     // The volume lasts past this call until root_volume_close. No call below the caller holds that life: the
     // persistent tier
-    volume->host = (unsigned short *)platform_cell_taken((embed_word)volume->lanes * sizeof(unsigned short),
+    volume->host = (unsigned short *)platform_cell_taken((embed_word)volume->lanes * EMBED_SIZEOF(unsigned short),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    volume->rebuilt = (unsigned short *)platform_cell_taken((embed_word)volume->lanes * sizeof(unsigned short),
+    volume->rebuilt = (unsigned short *)platform_cell_taken((embed_word)volume->lanes * EMBED_SIZEOF(unsigned short),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    int ok = (volume->host != NULL) && (volume->rebuilt != NULL);
+    int ok = (volume->host != EMBED_NULL) && (volume->rebuilt != EMBED_NULL);
     sim_check(results, ok, "the volume's host lanes were allocated");
     ok =
         ok && sim_status_check(results,
-                               !platform_device_room_taken(volume->lanes * sizeof(unsigned short),
+                               !platform_device_room_taken(volume->lanes * EMBED_SIZEOF(unsigned short),
                                                            platform_place_g_program_owner, 1, (void **)&volume->device),
                                "device lanes");
     return ok;
@@ -139,13 +139,13 @@ int root_volume_render(SimResults *results, RootVolume *volume, const SimCamera 
     sim_founders_draw(&draws, &volume->scene, volume->body, ROOT_FOUNDERS);
     volume->scene.body = volume->body;
     unsigned long long clipped = 0ULL;
-    int ok = sim_render(results, &volume->scene, camera, volume->device, NULL, NULL, &clipped);
+    int ok = sim_render(results, &volume->scene, camera, volume->device, EMBED_NULL, EMBED_NULL, &clipped);
     sim_check(results, ok && (clipped == 0ULL), "the volume rendered with nothing clipped");
-    ok =
-        ok && (clipped == 0ULL) &&
-        sim_status_check(
-            results, !platform_device_crossed_out(volume->host, volume->device, volume->lanes * sizeof(unsigned short)),
-            "lanes read");
+    ok = ok && (clipped == 0ULL) &&
+         sim_status_check(
+             results,
+             !platform_device_crossed_out(volume->host, volume->device, volume->lanes * EMBED_SIZEOF(unsigned short)),
+             "lanes read");
     return ok;
 }
 
@@ -153,14 +153,14 @@ int root_lift_crystal(SimResults *results, const RootVolume *volume, const Tower
                       int *crystal)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     unsigned int floors = 0u;
     TowerLiftRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
     lift.device_lanes = volume->device;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = volume->extent, .bytes = sizeof(lift.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = volume->extent, .bytes = EMBED_SIZEOF(lift.extent));
     lift.coefficients = &coefficients;
     lift.scratch = &scratch;
     lift.floors = &floors;
@@ -169,9 +169,9 @@ int root_lift_crystal(SimResults *results, const RootVolume *volume, const Tower
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE);
     sim_check(results, ok, "tower_lift accepted the edge program");
-    ok = ok &&
-         sim_status_check(results, !platform_device_crossed_out(crystal, coefficients, volume->lanes * sizeof(int)),
-                          "crystal read");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_out(crystal, coefficients, volume->lanes * EMBED_SIZEOF(int)),
+                                "crystal read");
     return ok;
 }
 
@@ -181,15 +181,15 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
                       int *crystal, unsigned long long *bits, int *exact)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     *exact = 0;
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     unsigned int floors = 0u;
     TowerLiftRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
     lift.device_lanes = volume->device;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = volume->extent, .bytes = sizeof(lift.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = volume->extent, .bytes = EMBED_SIZEOF(lift.extent));
     lift.coefficients = &coefficients;
     lift.scratch = &scratch;
     lift.floors = &floors;
@@ -198,32 +198,34 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE);
     sim_check(results, ok, "tower_lift accepted the edge program");
-    if (ok && (crystal != NULL))
+    if (ok && (crystal != EMBED_NULL))
     {
-        ok = sim_status_check(results, !platform_device_crossed_out(crystal, coefficients, volume->lanes * sizeof(int)),
+        ok = sim_status_check(results,
+                              !platform_device_crossed_out(crystal, coefficients, volume->lanes * EMBED_SIZEOF(int)),
                               "crystal read");
     }
     // the crystal's code runs on the host: the coefficients cross out, and the decoded ones cross back in
     int *const host_coefficients =
-        ok ? (int *)platform_cell_taken((embed_word)volume->lanes * sizeof(int), platform_place_g_program_owner,
+        ok ? (int *)platform_cell_taken((embed_word)volume->lanes * EMBED_SIZEOF(int), platform_place_g_program_owner,
                                         PLATFORM_TIER_TEMPORARY)
-           : NULL;
-    ok = ok && (host_coefficients != NULL) &&
-         sim_status_check(results,
-                          !platform_device_crossed_out(host_coefficients, coefficients, volume->lanes * sizeof(int)),
-                          "coefficients read");
-    const unsigned int *stream = NULL;
+           : EMBED_NULL;
+    ok = ok && (host_coefficients != EMBED_NULL) &&
+         sim_status_check(
+             results, !platform_device_crossed_out(host_coefficients, coefficients, volume->lanes * EMBED_SIZEOF(int)),
+             "coefficients read");
+    const unsigned int *stream = EMBED_NULL;
     // the stream lies in these cells until the decode reads it back
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     if (ok)
     {
         unsigned long long chunks = 0ULL;
-        const unsigned long long *offsets = NULL;
+        const unsigned long long *offsets = EMBED_NULL;
         CompressionContextEncodeRequest code;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
         code.coefficients = host_coefficients;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = volume->extent, .bytes = sizeof(code.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = volume->extent,
+                   .bytes = EMBED_SIZEOF(code.extent));
         code.chunks = &chunks;
         code.bits = bits;
         code.offsets = &offsets;
@@ -234,28 +236,30 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
         ok = (compression_context_encode(&code) == 0L) && (error.type == ENGINE_ERROR_NONE);
         sim_check(results, ok, "the crystal's code coded the crystal");
     }
-    int *device_buffer = NULL;
+    int *device_buffer = EMBED_NULL;
     if (ok)
     {
         ok = (tower_capacity(volume->extent, &device_buffer, &error) == 0L) &&
-             sim_status_check(results,
-                              !platform_device_filled(device_buffer, (unsigned char)(0), volume->lanes * sizeof(int)),
-                              "crystal wipe");
+             sim_status_check(
+                 results, !platform_device_filled(device_buffer, (unsigned char)(0), volume->lanes * EMBED_SIZEOF(int)),
+                 "crystal wipe");
         sim_check(results, ok, "the stored crystal was wiped before decoding");
     }
     if (ok)
     {
         CompressionContextDecodeRequest decode;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &decode, .bytes = sizeof(decode), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &decode, .bytes = EMBED_SIZEOF(decode), .val = 0);
         decode.stream = stream;
         decode.bits = *bits;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = volume->extent, .bytes = sizeof(decode.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = volume->extent,
+                   .bytes = EMBED_SIZEOF(decode.extent));
         decode.coefficients = host_coefficients;
         decode.error = &error;
         decode.planes = 1u;
         ok = (compression_context_decode(&decode) == 0L) && (error.type == ENGINE_ERROR_NONE) &&
              sim_status_check(
-                 results, !platform_device_crossed_into(device_buffer, host_coefficients, volume->lanes * sizeof(int)),
+                 results,
+                 !platform_device_crossed_into(device_buffer, host_coefficients, volume->lanes * EMBED_SIZEOF(int)),
                  "crystal write");
         sim_check(results, ok, "the crystal's code read the crystal back");
     }
@@ -264,11 +268,12 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
     unsigned long long mismatches = 1ULL;
     if (ok)
     {
-        const unsigned short *device_rebuilt = NULL;
+        const unsigned short *device_rebuilt = EMBED_NULL;
         TowerLowerRequest lower;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
         lower.device_lanes = volume->device;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = volume->extent, .bytes = sizeof(lower.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = volume->extent,
+                   .bytes = EMBED_SIZEOF(lower.extent));
         lower.mismatches = &mismatches;
         lower.device_rebuilt = &device_rebuilt;
         lower.rebuilt = volume->rebuilt;
@@ -280,9 +285,9 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
     }
     if (ok)
     {
-        *exact =
-            (mismatches == 0ULL) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = volume->rebuilt, .other = volume->host,
-                                                .bytes = (embed_word)volume->lanes * sizeof(unsigned short)) == 0);
+        *exact = (mismatches == 0ULL) &&
+                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = volume->rebuilt, .other = volume->host,
+                             .bytes = (embed_word)volume->lanes * EMBED_SIZEOF(unsigned short)) == 0);
     }
     return ok;
 }

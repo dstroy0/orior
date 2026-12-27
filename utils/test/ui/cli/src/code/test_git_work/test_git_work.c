@@ -41,7 +41,7 @@ static void held_run(void *context)
 
 static void held_ready(Held *held)
 {
-    memor.set(&(MemoriaCfg){.dst = held, .val = 0, .bytes = sizeof(*held)});
+    memor.set(&(MemoriaCfg){.dst = held, .val = 0, .bytes = EMBED_SIZEOF(*held)});
     held->work = (CliGitWork){.run = held_run, .context = held, .woken = woken_counted};
 }
 
@@ -109,7 +109,7 @@ void test_a_work_that_ended_begins_again(void)
     static Held s_held;
     held_ready(&s_held);
     EMBED_ATOMIC_STORE(&s_held.goes_on, 1u);
-    s_held.work.woken = NULL;
+    s_held.work.woken = EMBED_NULL;
     for (unsigned int at = 0u; at < 40u; at += 1u)
     {
         TEST_ASSERT_TRUE(cli_git_work_begin(&s_held.work));

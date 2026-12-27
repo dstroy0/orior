@@ -60,14 +60,14 @@ static inline embed_word bench_chain_read(const char *path, BenchChainBlock *blo
     // the bytes of the file, one more than the records at max, so that a longer file shows
     static embed_u8 bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
     unsigned long long read = 0ULL;
-    if (platform_file_read(path, bytes, sizeof(bytes), &read) == 0)
+    if (platform_file_read(path, bytes, EMBED_SIZEOF(bytes), &read) == 0)
     {
         return 0u;
     }
-    if ((read == sizeof(bytes)) || ((read % BENCH_CHAIN_RECORD_BYTES) != 0u))
+    if ((read == EMBED_SIZEOF(bytes)) || ((read % BENCH_CHAIN_RECORD_BYTES) != 0u))
     {
         char error_text[256];
-        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+        VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
         mmgr_line_put(&error_line, "bench_chain_records: ");
         mmgr_line_put(&error_line, path);
         mmgr_line_put(&error_line, " holds ");

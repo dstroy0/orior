@@ -35,7 +35,7 @@ void tearDown(void)
 {
     g_platform_guard->buf_release(s_chain.json.node, mmgr_owner_of_buf(platform_pool_series(), s_chain.json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_chain.json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     s_chain.files = 0u;
     s_chain.problems = 0u;
 }
@@ -82,7 +82,7 @@ void test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems(void
     CLI_TEST_ASSERT_CONTAINS("is not an object of settings", s_chain.problem[0]);
     g_platform_guard->buf_release(s_chain.json.node, mmgr_owner_of_buf(platform_pool_series(), s_chain.json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_chain.json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     s_chain.files = 0u;
     s_chain.problems = 0u;
     cli_unity_file(s_root, ".orior/settings.json", "{\"takes\": 3}");

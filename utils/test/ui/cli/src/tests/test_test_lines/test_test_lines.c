@@ -15,18 +15,18 @@
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// whether a pytest verbose line reads as `id` with `outcome`, or, where `id` is NULL, as none
+// whether a pytest verbose line reads as `id` with `outcome`, or, where `id` is EMBED_NULL, as none
 static int pytest_line_is(const char *line, const char *id, const char *outcome)
 {
     unsigned long long at = 0ULL;
     unsigned long long size = 0ULL;
-    const char *read = NULL;
+    const char *read = EMBED_NULL;
     if (!EMBED_CALL(cli_test_runs_size_internal.test_pytest_line, CliTestRunsSizeCtx, .line = line,
                     .size = CLI_UNITY_LENGTH(line), .id_u64s = &at, .id_size = &size, .outcome_pointer = &read))
     {
-        return id == NULL;
+        return id == EMBED_NULL;
     }
-    return (id != NULL) && (size == CLI_UNITY_LENGTH(id)) &&
+    return (id != EMBED_NULL) && (size == CLI_UNITY_LENGTH(id)) &&
            (memor.cmp(&(MemoriaCfg){.src = line + at, .other = id, .bytes = size}) == 0) &&
            cellul.eq(&(CatenaFinitaCfg){.src = read, .other = outcome, .cap = POOL_BYTES});
 }
@@ -35,9 +35,9 @@ static int pytest_line_is(const char *line, const char *id, const char *outcome)
 static int unittest_line_is(const char *line, const char *id, const char *outcome)
 {
     char read_id[PATH_MAX_LEN];
-    const char *read = NULL;
+    const char *read = EMBED_NULL;
     return EMBED_CALL(cli_test_runs_size_line_internal.test_unittest_line, CliTestRunsSizeLineCtx, .line = line,
-                      .size = CLI_UNITY_LENGTH(line), .id_out = read_id, .capacity = sizeof(read_id),
+                      .size = CLI_UNITY_LENGTH(line), .id_out = read_id, .capacity = EMBED_SIZEOF(read_id),
                       .outcome_pointer = &read) &&
            cellul.eq(&(CatenaFinitaCfg){.src = read_id, .other = id, .cap = POOL_BYTES}) &&
            cellul.eq(&(CatenaFinitaCfg){.src = read, .other = outcome, .cap = POOL_BYTES});
@@ -66,7 +66,7 @@ void test_pytests_verbose_line_is_read_with_a_tests_parameters(void)
 
 void test_pytests_summary_is_not_a_result(void)
 {
-    TEST_ASSERT_TRUE(pytest_line_is("FAILED tests/test_a.py::test_one - assert 1 == 2", NULL, NULL));
+    TEST_ASSERT_TRUE(pytest_line_is("FAILED tests/test_a.py::test_one - assert 1 == 2", EMBED_NULL, EMBED_NULL));
 }
 
 void test_unittests_verbose_line_is_read(void)

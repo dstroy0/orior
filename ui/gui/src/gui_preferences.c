@@ -20,7 +20,7 @@ Pointer *gui_preferences_pointer(void)
 
 void gui_preferences_clear(void)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_preferences, .val = 0, .bytes = sizeof(s_preferences)});
+    memor.set(&(MemoriaCfg){.dst = &s_preferences, .val = 0, .bytes = EMBED_SIZEOF(s_preferences)});
 }
 
 int gui_preferences_begin(const GuiPreferencesCfg *args)
@@ -54,9 +54,9 @@ void gui_preferences_row_value(const GuiPreferencesCfg *args)
     for (unsigned int at = 0u; at < values->rows; at += 1u)
     {
         WindowPreferenceRow *const row = &values->row[at];
-        if (cellul.eq(&(CatenaFinitaCfg){.src = row->key, .other = args->key, .cap = sizeof(row->key)}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = row->key, .other = args->key, .cap = EMBED_SIZEOF(row->key)}))
         {
-            VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+            VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
             mmgr_line_put(&value, args->value);
             (void)mmgr_line_finish(&value);
         }

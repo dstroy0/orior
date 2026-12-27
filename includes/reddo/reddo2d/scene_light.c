@@ -308,7 +308,7 @@ static const embed_i32 *light_bound(const Reddo2dWorld *world, unsigned int row,
     {
         return light->value;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = light->value, .bytes = sizeof(light->value));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = light->value, .bytes = EMBED_SIZEOF(light->value));
     for (unsigned int bind = 0u; bind < light->binds; bind += 1u)
     {
         const unsigned int key = light->bound_key[bind];
@@ -489,7 +489,7 @@ static void light_ordered(const LightGather *gather)
     Reddo2dScene *const scene = gather->view->scene;
     if (gather->lamps > 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = scene->lamp_order, .bytes = sizeof(embed_u64),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = scene->lamp_order, .bytes = EMBED_SIZEOF(embed_u64),
                          .scratch = scene->lamp_order_spare, .count = gather->lamps, .order = light_key_order);
     }
     for (unsigned int at = 0u; at < gather->lamps; at += 1u)
@@ -553,12 +553,12 @@ typedef struct
 static void light_point(const LightShape *shape, unsigned int at, const LightPlace *place, float point[2])
 {
     float local[2];
-    if (shape->corners != NULL)
+    if (shape->corners != EMBED_NULL)
     {
         local[0] = shape->corners[at][0];
         local[1] = shape->corners[at][1];
     }
-    else if (shape->outline != NULL)
+    else if (shape->outline != EMBED_NULL)
     {
         // a point of an outline lies inside its frame, far inside the 24 bits of a float
         local[0] = (float)shape->outline[at][0];
@@ -675,7 +675,7 @@ static void light_polygon(LightGather *gather, const LightShape *shape, const Li
 static void light_rectangle(LightGather *gather, const float box[4], const LightCaster *caster)
 {
     const float corners[4][2] = {{box[0], box[1]}, {box[0], box[3]}, {box[2], box[3]}, {box[2], box[1]}};
-    const LightShape shape = {NULL, NULL, corners, 4u};
+    const LightShape shape = {EMBED_NULL, EMBED_NULL, corners, 4u};
     light_polygon(gather, &shape, &s_still, caster);
 }
 
@@ -754,7 +754,7 @@ static void light_body_put(LightBodies *bodies)
         corners[at][0] = bodies->origin[0] + (bodies->axis[0] * local[at][0]) - (bodies->axis[1] * local[at][1]);
         corners[at][1] = bodies->origin[1] + (bodies->axis[1] * local[at][0]) + (bodies->axis[0] * local[at][1]);
     }
-    const LightShape shape = {NULL, NULL, (const float (*)[2])corners, 4u};
+    const LightShape shape = {EMBED_NULL, EMBED_NULL, (const float (*)[2])corners, 4u};
     light_polygon(bodies->gather, &shape, &s_still, bodies->caster);
     bodies->open = 0;
 }
@@ -862,7 +862,7 @@ static void light_limb(void *context, const SceneCapsule *capsule)
         corners[at][0] = end[0] + (radius * ((corner[0] * along[0]) - (corner[1] * along[1])));
         corners[at][1] = end[1] + (radius * ((corner[0] * along[1]) + (corner[1] * along[0])));
     }
-    const LightShape shape = {NULL, NULL, (const float (*)[2])corners, 8u};
+    const LightShape shape = {EMBED_NULL, EMBED_NULL, (const float (*)[2])corners, 8u};
     light_polygon(gather, &shape, &s_still, limbs->caster);
 }
 
@@ -880,7 +880,7 @@ static void light_renderer(LightGather *gather, unsigned int row, unsigned int n
     {
         return;
     }
-    if (scene->live[sprite] != NULL)
+    if (scene->live[sprite] != EMBED_NULL)
     {
         const SceneLive instance =
             scene_live_made(view, row, sprite,
@@ -894,12 +894,12 @@ static void light_renderer(LightGather *gather, unsigned int row, unsigned int n
     // a sprite has far fewer frames than an embed_i32 holds, and an index 0 or more holds in an unsigned int
     const unsigned int shown =
         (index < 0) ? 0u : (((unsigned int)index < frames) ? (unsigned int)index : (frames - 1u));
-    if (scene->outlines != NULL)
+    if (scene->outlines != EMBED_NULL)
     {
         const Reddo2dSceneOutline *const outline =
             &scene->outlines[(scene->caster_cutoff[named] * scene->frames_count) + scene->first[sprite] + shown];
-        const LightShape shape = {(const embed_i32(*)[2]) & scene->outline_points[outline->first], NULL, NULL,
-                                  outline->count};
+        const LightShape shape = {(const embed_i32(*)[2]) & scene->outline_points[outline->first], EMBED_NULL,
+                                  EMBED_NULL, outline->count};
         light_shape(gather, row, &shape, caster);
     }
 }
@@ -918,14 +918,14 @@ static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObj
     const unsigned int named = world->object[row];
     const embed_u32 source = light_code(object->value[REDDO2D_OBJECT_SHADOW_CASTER]);
     const unsigned int sprite = world->sprite[row];
-    const int live = (sprite < scene->sprites_count) && (scene->live[sprite] != NULL);
+    const int live = (sprite < scene->sprites_count) && (scene->live[sprite] != EMBED_NULL);
     const SceneLive instance =
         live ? scene_live_made(
                    view, row, sprite,
                    scene_seen(scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
                    scene_seen(scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y))
              : (SceneLive){0};
-    const int bodies = (source == REDDO2D_CASTER_COLLIDER_2D) && live && (instance.ragdoll != NULL);
+    const int bodies = (source == REDDO2D_CASTER_COLLIDER_2D) && live && (instance.ragdoll != EMBED_NULL);
     const int skinned = (source == REDDO2D_CASTER_SPRITE_SKIN) && live;
     if (bodies)
     {
@@ -940,8 +940,8 @@ static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObj
     const int shaped = (source == REDDO2D_CASTER_SHAPE_EDITOR) && (object->caster_points != 0u);
     if (shaped)
     {
-        const LightShape shape = {NULL, &gather->view->world->game->caster_points[object->caster_first], NULL,
-                                  object->caster_points};
+        const LightShape shape = {EMBED_NULL, &gather->view->world->game->caster_points[object->caster_first],
+                                  EMBED_NULL, object->caster_points};
         light_shape(gather, row, &shape, caster);
     }
     if (source == REDDO2D_CASTER_SPRITE_RENDERER)
@@ -1122,10 +1122,10 @@ static unsigned int light_places(float last, float pitch, unsigned int count)
 }
 
 // The bits of the tiles at the place `place` of `map`, without those of the layers that `hidden` hides. The map has the
-// bits of all of its layers together, for a `hidden` that is NULL
+// bits of all of its layers together, for a `hidden` that is EMBED_NULL
 static embed_u32 light_bits(const Reddo2dMap *map, const unsigned char *hidden, unsigned int place)
 {
-    if (hidden == NULL)
+    if (hidden == EMBED_NULL)
     {
         return map->bits[place];
     }
@@ -1185,8 +1185,9 @@ static void light_tiles(LightGather *gather)
     const SceneView *const view = gather->view;
     const Reddo2dWorld *const world = view->world;
     const unsigned int room = world->room;
-    const Reddo2dMap *const map = ((room != REDDO2D_NONE) && (world->maps != NULL)) ? world->maps[room] : NULL;
-    const embed_u32 bit = (map != NULL) ? view->scene->shadow_bit[room] : 0u;
+    const Reddo2dMap *const map =
+        ((room != REDDO2D_NONE) && (world->maps != EMBED_NULL)) ? world->maps[room] : EMBED_NULL;
+    const embed_u32 bit = (map != EMBED_NULL) ? view->scene->shadow_bit[room] : 0u;
     const unsigned char *const hidden = scene_layers_hidden(view->hidden, room);
     if ((bit == 0u) || (map->width == 0u) || (map->height == 0u))
     {
@@ -1230,10 +1231,10 @@ static LightGather light_gathered(const SceneView *view)
     const Reddo2dGame *const game = view->world->game;
     const Reddo2dScene *const scene = view->scene;
     LightGather gather = {view, (float)view->scale, 0u, 0u, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, 0};
-    const unsigned char *const lights = (view->hidden != NULL) ? view->hidden->lights : NULL;
+    const unsigned char *const lights = (view->hidden != EMBED_NULL) ? view->hidden->lights : EMBED_NULL;
     for (unsigned int light = 0u; light < game->count.lights; light += 1u)
     {
-        const int hidden = (lights != NULL) && (lights[light] != 0u);
+        const int hidden = (lights != EMBED_NULL) && (lights[light] != 0u);
         if ((game->lights[light].kind == REDDO2D_LIGHT_GLOBAL) && !hidden)
         {
             light_put(&gather, light, game->lights[light].value, 0, &s_still);
@@ -1275,9 +1276,10 @@ static unsigned int light_greatest(unsigned int one, unsigned int two, unsigned 
 // and the alignment of their words thus holds
 static embed_u64 light_tables_bytes(unsigned int lamps, unsigned int points, unsigned int edges)
 {
-    return ((embed_u64)lamps * ((2u * sizeof(embed_u64)) + (2u * sizeof(CompositorLamp)) + sizeof(embed_u32))) +
-           ((embed_u64)points * sizeof(CompositorPoint)) +
-           ((embed_u64)edges * (sizeof(CompositorEdge) + sizeof(embed_u32)));
+    return ((embed_u64)lamps *
+            ((2u * EMBED_SIZEOF(embed_u64)) + (2u * EMBED_SIZEOF(CompositorLamp)) + EMBED_SIZEOF(embed_u32))) +
+           ((embed_u64)points * EMBED_SIZEOF(CompositorPoint)) +
+           ((embed_u64)edges * (EMBED_SIZEOF(CompositorEdge) + EMBED_SIZEOF(embed_u32)));
 }
 
 // The tables of the lamps of `scene` laid out in `cell` at `lamps`, `points` and `edges`, in the order that
@@ -1287,19 +1289,19 @@ static void light_tables_laid(Reddo2dScene *scene, unsigned char *cell, unsigned
 {
     unsigned char *place = cell;
     scene->lamp_order = (embed_u64 *)(void *)place;
-    place += (embed_u64)lamps * sizeof(embed_u64);
+    place += (embed_u64)lamps * EMBED_SIZEOF(embed_u64);
     scene->lamp_order_spare = (embed_u64 *)(void *)place;
-    place += (embed_u64)lamps * sizeof(embed_u64);
+    place += (embed_u64)lamps * EMBED_SIZEOF(embed_u64);
     scene->lamps_gathered = (CompositorLamp *)(void *)place;
-    place += (embed_u64)lamps * sizeof(CompositorLamp);
+    place += (embed_u64)lamps * EMBED_SIZEOF(CompositorLamp);
     scene->lamps = (CompositorLamp *)(void *)place;
-    place += (embed_u64)lamps * sizeof(CompositorLamp);
+    place += (embed_u64)lamps * EMBED_SIZEOF(CompositorLamp);
     scene->lamp_points = (CompositorPoint *)(void *)place;
-    place += (embed_u64)points * sizeof(CompositorPoint);
+    place += (embed_u64)points * EMBED_SIZEOF(CompositorPoint);
     scene->edges = (CompositorEdge *)(void *)place;
-    place += (embed_u64)edges * sizeof(CompositorEdge);
+    place += (embed_u64)edges * EMBED_SIZEOF(CompositorEdge);
     scene->edge_group = (embed_u32 *)(void *)place;
-    place += (embed_u64)edges * sizeof(embed_u32);
+    place += (embed_u64)edges * EMBED_SIZEOF(embed_u32);
     scene->lamp_light = (embed_u32 *)(void *)place;
     scene->lamps_room = lamps;
     scene->points_room = points;
@@ -1324,8 +1326,8 @@ static int light_grown(const SceneView *view, const LightGather *gather)
     unsigned char *const cell =
         (compositor->limits.lit != 0u)
             ? (unsigned char *)g_platform_guard->persistent_buf_alloc((embed_word)(tables + room_bytes), view->owner)
-            : NULL;
-    if (cell == NULL)
+            : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -1335,7 +1337,7 @@ static int light_grown(const SceneView *view, const LightGather *gather)
         g_platform_guard->buf_release(cell, view->owner);
         return 0;
     }
-    if (scene->light_cell != NULL)
+    if (scene->light_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(scene->light_cell, view->owner);
     }
@@ -1360,7 +1362,7 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
     // round before it. The second holds every lamp and every edge of a caster, and its cuts add parts. The third
     // holds those parts too
     // an unlit view and a game with no light gather nothing, and thus each count is 0
-    const int unlit = dark || ((view->hidden != NULL) && (view->hidden->unlit != 0u));
+    const int unlit = dark || ((view->hidden != EMBED_NULL) && (view->hidden->unlit != 0u));
     LightGather gather = unlit ? (LightGather){.view = view} : light_gathered(view);
     int fits = unlit || light_fits(view, &gather);
     int grown = fits || light_grown(view, &gather);

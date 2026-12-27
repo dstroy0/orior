@@ -19,30 +19,30 @@
 
 // ---- the stand-ins ----
 
-// the manifest of the case, NULL for the tree's own
+// the manifest of the case, EMBED_NULL for the tree's own
 static const char *s_manifest;
 
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (s_manifest == NULL)
+    if (s_manifest == EMBED_NULL)
     {
         return toolchains_json_nodes_more.manifest(args);
     }
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json_out,
                       .text = s_manifest, .size = CLI_UNITY_LENGTH(s_manifest), .nodes_more = args->nodes_more,
                       .text_more = args->text_more, .err_msg = &err_msg, .owner = g_toolchains_owner);
 }
 
-// the program that the search finds, NULL for the tree's own search
+// the program that the search finds, EMBED_NULL for the tree's own search
 static const char *s_program;
 
 static void find_given(const ToolchainsJsonCfg *args)
 {
-    if (s_program == NULL)
+    if (s_program == EMBED_NULL)
     {
         toolchains_json.find(args);
         return;
@@ -69,8 +69,8 @@ static char *run_cell(const char *text)
 
 static int run_given(const WordsCtx *args)
 {
-    VerbaLinea line = {s_ran, sizeof(s_ran), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {s_ran, EMBED_SIZEOF(s_ran), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
         mmgr_line_put(&line, args->words[at]);
@@ -100,7 +100,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
@@ -130,8 +130,8 @@ static const char s_tools[] = "[{\"id\":\"pipenv\",\"programs\":[\"pipenv\"],\"n
 void setUp(void)
 {
     cli_unity_begun();
-    s_manifest = NULL;
-    s_program = NULL;
+    s_manifest = EMBED_NULL;
+    s_program = EMBED_NULL;
     s_ran[0] = '\0';
     s_starts = 1;
     s_out = "";
@@ -142,7 +142,7 @@ void setUp(void)
     s_refused = 0u;
     s_taken = 0u;
     cli_unity_folder("envs_resolve", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_environment, .val = 0, .bytes = sizeof(s_environment)});
+    memor.set(&(MemoriaCfg){.dst = &s_environment, .val = 0, .bytes = EMBED_SIZEOF(s_environment)});
     s_error[0] = '\0';
 }
 
@@ -153,7 +153,7 @@ void tearDown(void)
 // the environment of `type` resolved at `place` of the tree: what it returns, why into s_error
 static int resolved_at(const char *type, const char *place)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int done = cli_envs_resolve(&(CliEnvsRootCfg){
         .root = s_root, .type = type, .place = place, .environment = &s_environment, .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
@@ -174,7 +174,7 @@ static void venv_made(const char *folder, char *python)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = system_facts()->env_bin, .joined = bin);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = bin));
     char named[NAME_MAX_LEN];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&line, "python");
     mmgr_line_put(&line, system_facts()->program_end);
     (void)mmgr_line_finish(&line);
@@ -187,7 +187,7 @@ static void venv_made(const char *folder, char *python)
 void test_a_tool_not_found_says_so_by_its_name_cut_to_its_room(void)
 {
     static char s_json[NAME_MAX_LEN * 3u];
-    VerbaLinea json = {s_json, sizeof(s_json), 0ULL};
+    VerbaLinea json = {s_json, EMBED_SIZEOF(s_json), 0ULL};
     mmgr_line_put(&json, "[{\"id\":\"pipenv\",\"programs\":[\"orior-no-such-pipenv\"],\"name\":\"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN + 10u; at += 1u)
     {
@@ -277,7 +277,7 @@ void test_pipenv_names_the_virtual_environment_of_the_folder(void)
     char folder[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "store/env-1", .joined = folder);
     static char s_answer[PATH_MAX_LEN + 8u];
-    VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
+    VerbaLinea answer = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
     mmgr_line_put(&answer, "  ");
     mmgr_line_put(&answer, folder);
     mmgr_line_put(&answer, "\r\n");
@@ -325,10 +325,10 @@ void test_no_cell_for_a_tools_answer_says_so(void)
 static const char *nix_answer(const char *const *folders, unsigned int count)
 {
     static char s_answer[PATH_MAX_LEN * 24u];
-    VerbaLinea line = {s_answer, sizeof(s_answer), 0ULL};
+    VerbaLinea line = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
     mmgr_line_put(&line, "{\"variables\": {\"PATH\": {\"type\": \"exported\", \"value\": ");
     char joined[PATH_MAX_LEN * 22u];
-    VerbaLinea list = {joined, sizeof(joined), 0ULL};
+    VerbaLinea list = {joined, EMBED_SIZEOF(joined), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (at > 0u)

@@ -459,26 +459,25 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // pixels of the document to the pixels of the raster. A shape draws its fill, then its stroke, each through its paint:
 // a color, or a linear or radial gradient that its url names. A url that names no gradient takes the paint after it.
 //
-// An image draws a PNG. `images` holds the raster of the href of each image shape at the place of the shape, NULL for
-// none, and `images` can be NULL. An href of a data url in base64 needs no raster.
+// An image draws a PNG. `images` holds the raster of the href of each image shape at the place of the shape, EMBED_NULL
+// for none, and `images` can be EMBED_NULL. An href of a data url in base64 needs no raster.
 //
 // A text draws each character from the first program of `programs` that its font-family names and that holds the
 // character, then from the code face `face`. `programs` holds `programs_count` programs in the order of their names,
-// and `face` can be NULL. A space that no font holds moves half an em. A font-weight widens the pen of a program, and
-// an italic slants each glyph.
-// An image between its pixels goes by `smoothing`, a word of RASTER_SMOOTHED (raster_smooth.h), 0 for none. An image
-// that the file makes pixelated keeps its own.
+// and `face` can be EMBED_NULL. A space that no font holds moves half an em. A font-weight widens the pen of a program,
+// and an italic slants each glyph. An image between its pixels goes by `smoothing`, a word of RASTER_SMOOTHED
+// (raster_smooth.h), 0 for none. An image that the file makes pixelated keeps its own.
 //
 // The pixels of `raster` are straight, or multiplied by their alpha where `premultiplied` is 1. The paint leaves them
 // in the same form.
 //
-// Where `room` is not NULL, it holds the bytes that reddo2d_svg_room gives for the document and the raster. The paint
-// then takes no cell for its outlines, its cover or its row. Its first layer is the raster itself. The raster has clear
-// pixels alone inside its clip, and `premultiplied` is 1. The clip of the raster bounds the paint, and a small clip
-// makes it fast.
+// Where `room` is not EMBED_NULL, it holds the bytes that reddo2d_svg_room gives for the document and the raster. The
+// paint then takes no cell for its outlines, its cover or its row. Its first layer is the raster itself. The raster has
+// clear pixels alone inside its clip, and `premultiplied` is 1. The clip of the raster bounds the paint, and a small
+// clip makes it fast.
 //
-// Where `reach_out` is not NULL, it takes a box: its left, its top, its right and its bottom. The paint writes no pixel
-// outside of it. A right of 0 is no box.
+// Where `reach_out` is not EMBED_NULL, it takes a box: its left, its top, its right and its bottom. The paint writes no
+// pixel outside of it. A right of 0 is no box.
 //
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:

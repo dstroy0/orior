@@ -26,8 +26,8 @@ void skeleton_call_slot_parent_moved_used(const void *call, const Reddo2dSkeleto
 void skeleton_call_slot_parent_placed(const SkeletonCallCfg *args)
 {
     SlotParentRead *const read = (SlotParentRead *)args->context;
-    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * sizeof(Reddo2dPose), g_skeleton_owner);
-    if (poses == NULL)
+    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner);
+    if (poses == EMBED_NULL)
     {
         return;
     }
@@ -49,7 +49,7 @@ void skeleton_call_slot_parent_placed(const SkeletonCallCfg *args)
                    .run = &read->run, .pose = poses, .set_read = args->owns->bone_set, .picks_read = picks,
                    .changed_read = changed, .options = read->options, .attachment = read->attachment,
                    .vertices_out = args->owns->slot_vertices);
-        args->owns->bone_set->rode = NULL;
+        args->owns->bone_set->rode = EMBED_NULL;
     }
     g_platform_guard->buf_release(poses, g_skeleton_owner);
 }
@@ -69,8 +69,8 @@ void skeleton_call_constraint_read(const SkeletonCallCfg *args)
     Reddo2dPose *const pose = (constraint < args->skeleton->count.constraints)
                                   ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                                         .state = args->state, .owns = args->owns, .skeleton = args->skeleton})
-                                  : NULL;
-    if (pose == NULL)
+                                  : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -104,12 +104,13 @@ void skeleton_call_constraint_followed(const SkeletonCallCfg *args)
                                                        args->owns->constraint->serial,
                                                        args->state->skins->serial,
                                                        args->state->play->span.frames};
-    if (args->state->play->playing || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen,
-                                                  .other = args->owns->constraint->marks, .bytes = sizeof(seen)) == 0))
+    if (args->state->play->playing ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->constraint->marks,
+                    .bytes = EMBED_SIZEOF(seen)) == 0))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->constraint->marks, .src = seen, .bytes = sizeof(seen));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->constraint->marks, .src = seen, .bytes = EMBED_SIZEOF(seen));
     R2dSkeletonConstraintRead *const read = &args->owns->constraint->read;
     *read = (R2dSkeletonConstraintRead){.constraint = args->state->picked->constraint_picked};
     args->owns->constraint->row_count = 0u;
@@ -214,7 +215,7 @@ const char *skeleton_call_constraint_text(const SkeletonCallCfg *args)
     return (numbered && !skeleton_read_constraint_locked(
                             &(SkeletonReadCfg){.state = args->state, .rule = args->owns->constraint->rows[args->at]}))
                ? args->owns->constraint->texts[args->at]
-               : NULL;
+               : EMBED_NULL;
 }
 
 const char *skeleton_call_grid_text(const SkeletonCallCfg *args)
@@ -225,7 +226,7 @@ const char *skeleton_call_grid_text(const SkeletonCallCfg *args)
                       (args->state->editor->mode == R2D_SKELETON_EDITOR_SETUP) && (args->at < R2D_SKELETON_GRID_FIELDS);
     return (takes && (args->owns->constraint->grid_texts[args->at][0] != '\0'))
                ? args->owns->constraint->grid_texts[args->at]
-               : NULL;
+               : EMBED_NULL;
 }
 
 int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args)
@@ -238,11 +239,11 @@ int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args)
         args->owns->copied->kind = read->kind;
         args->owns->copied->grid = read->grid;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->copied->values, .src = read->values,
-                   .bytes = sizeof(read->values));
+                   .bytes = EMBED_SIZEOF(read->values));
         skeleton_call_toasted(&(SkeletonCallCfg){
             .state = args->state,
             .owns = args->owns,
-            .toast = &(R2dSkeletonToast){.action = "Copy", .things = {"Constraints", NULL}, .counts = {1u, 0u}}});
+            .toast = &(R2dSkeletonToast){.action = "Copy", .things = {"Constraints", EMBED_NULL}, .counts = {1u, 0u}}});
     }
     return args->owns->copied->held;
 }
@@ -268,7 +269,7 @@ void skeleton_call_event_keys(const SkeletonCallCfg *args)
     {
         // the text can change while a play goes on, and while the Audio pane shows the keys
         skeleton_call_event_audio_read(
-            &(SkeletonCallCfg){.state = args->state, .skeleton = args->skeleton, .context = NULL});
+            &(SkeletonCallCfg){.state = args->state, .skeleton = args->skeleton, .context = EMBED_NULL});
     }
     args->owns->event->key_count =
         EMBED_CALL(r2d_skeleton_timeline_key.read, R2dSkeletonTimelineKeyCfg, .skeleton_read = args->skeleton,
@@ -323,7 +324,7 @@ int skeleton_call_event_taken(const SkeletonCallCfg *args)
                                                                         args->read_out_out}});
     const R2dSkeletonEventChange *const change = skeleton_work_event_change_found(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .event = args->event});
-    if (args->read_out_out->found && (change != NULL) &&
+    if (args->read_out_out->found && (change != EMBED_NULL) &&
         skeleton_read_inherit_animates(&(SkeletonReadCfg){.state = args->state}))
     {
         args->read_out_out->values = change->values;
@@ -342,12 +343,12 @@ void skeleton_call_event_followed(const SkeletonCallCfg *args)
                                                   args->state->picked->event_picked,
                                                   args->owns->event->serial,
                                                   args->state->play->span.frames};
-    if (args->state->play->playing ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->event->marks, .bytes = sizeof(seen)) == 0))
+    if (args->state->play->playing || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->event->marks,
+                                                  .bytes = EMBED_SIZEOF(seen)) == 0))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->event->marks, .src = seen, .bytes = sizeof(seen));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->event->marks, .src = seen, .bytes = EMBED_SIZEOF(seen));
     args->owns->event->read.found = 0;
     if (placed && (args->state->picked->event_picked != REDDO2D_NONE))
     {
@@ -390,7 +391,8 @@ const char *skeleton_call_event_text(const SkeletonCallCfg *args)
     R2dSkeletonEventShown shown;
     skeleton_call_event_shown(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .shown_out_out = &shown});
     const int locked = shown.locked || ((args->field == R2D_SKELETON_EVENT_AUDIO) && shown.audio_locked);
-    return (shown.offered && !locked && (args->field < R2D_SKELETON_EVENT_FIELDS)) ? shown.texts[args->field] : NULL;
+    return (shown.offered && !locked && (args->field < R2D_SKELETON_EVENT_FIELDS)) ? shown.texts[args->field]
+                                                                                   : EMBED_NULL;
 }
 
 void skeleton_call_event_audio_read(const SkeletonCallCfg *args)
@@ -418,12 +420,13 @@ void skeleton_call_event_sounded(const SkeletonCallCfg *args)
         &(SkeletonTextCfg){.key = args->state->editor->key,
                            .use = skeleton_text_use,
                            .context = &(SkeletonTextUse){skeleton_call_event_audio_read_used,
-                                                         &(SkeletonCallCfg){.state = args->state}, NULL}});
+                                                         &(SkeletonCallCfg){.state = args->state}, EMBED_NULL}});
 }
 
 void skeleton_call_separate_cleared(const SkeletonCallCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->separate, .val = 0, .bytes = sizeof((*args->owns->separate)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->separate, .val = 0,
+               .bytes = EMBED_SIZEOF((*args->owns->separate)));
 }
 
 void skeleton_call_separate_skeleton_used(const SkeletonCallCfg *args)
@@ -504,11 +507,11 @@ void skeleton_call_sequence_followed(const SkeletonCallCfg *args)
     // a play shows a new frame each few milliseconds, and the properties follow it as it stops
     const int plays = args->state->play->playing && (row_line == args->owns->sequence->read.row_line);
     if (plays || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->sequence->marks,
-                             .bytes = sizeof(seen)) == 0))
+                             .bytes = EMBED_SIZEOF(seen)) == 0))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->sequence->marks, .src = seen, .bytes = sizeof(seen));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->sequence->marks, .src = seen, .bytes = EMBED_SIZEOF(seen));
     R2dSkeletonSequenceRead *const read = &args->owns->sequence->read;
     *read = (R2dSkeletonSequenceRead){.row_line = row_line, .keyer = REDDO2D_NONE};
     args->owns->sequence->row_count = 0u;
@@ -543,7 +546,7 @@ void skeleton_call_slot_read(const SkeletonCallCfg *args)
     (void)args->context;
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -551,10 +554,10 @@ void skeleton_call_slot_read(const SkeletonCallCfg *args)
     {
         const Reddo2dSlot *const own = &args->skeleton->slots[slot];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->slot->now[slot], .src = pose->slots[slot].color,
-                   .bytes = R2D_SKELETON_SLOT_LIGHTS * sizeof(float));
+                   .bytes = R2D_SKELETON_SLOT_LIGHTS * EMBED_SIZEOF(float));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->owns->slot->now[slot][R2D_SKELETON_SLOT_LIGHTS],
                    .src = pose->slots[slot].dark,
-                   .bytes = (R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS) * sizeof(float));
+                   .bytes = (R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS) * EMBED_SIZEOF(float));
         args->owns->slot->tinted[slot] = (own->given >> REDDO2D_SLOT_DARK) & 1u;
         // a blend is a code of REDDO2D_BLEND_*, a small whole number
         args->owns->slot->blend[slot] = (unsigned int)own->value[REDDO2D_SLOT_BLEND];
@@ -592,12 +595,12 @@ void skeleton_call_slot_followed(const SkeletonCallCfg *args)
                                                  args->state->skins->serial,
                                                  args->owns->slot->serial,
                                                  args->state->play->span.frames};
-    if (args->state->play->playing ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->slot->marks, .bytes = sizeof(seen)) == 0))
+    if (args->state->play->playing || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->slot->marks,
+                                                  .bytes = EMBED_SIZEOF(seen)) == 0))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->slot->marks, .src = seen, .bytes = sizeof(seen));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->slot->marks, .src = seen, .bytes = EMBED_SIZEOF(seen));
     args->owns->slot->count = 0u;
     if (placed)
     {
@@ -605,6 +608,6 @@ void skeleton_call_slot_followed(const SkeletonCallCfg *args)
             .key = editor->key,
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_slot_read_used,
-                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
     }
 }

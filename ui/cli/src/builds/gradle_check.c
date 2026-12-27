@@ -74,7 +74,7 @@ EMBED_INLINE void check_snapshot(const GradleCheckCtx *args)
                                            .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
                                            .count = 1u});
     char line[PATH_MAX_LEN + 64u];
-    VerbaLinea command = {line, sizeof(line), 0ULL};
+    VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
     mmgr_line_put(&command, " --refresh-dependencies dependencies");
     EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = args->check->found, .finding = finding,
@@ -130,9 +130,9 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
             ? memor.chr(&(MemoriaCfg){.src = text + args->after,
                                       .val = '\n',
                                       .bytes = (embed_word)(args->check->script->size - args->after)})
-            : NULL;
+            : EMBED_NULL;
     const unsigned long long line_end =
-        (newline != NULL) ? (unsigned long long)(newline - text) : args->check->script->size;
+        (newline != EMBED_NULL) ? (unsigned long long)(newline - text) : args->check->script->size;
     unsigned long long at = args->after;
     static const char *const s_wrappers[3] = {"platform", "enforcedPlatform", "testFixtures"};
     at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at, .size = line_end,
@@ -160,12 +160,12 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
     const unsigned long long inner_to = ((end > 0u) && (end - 1u > at + 1u)) ? end - 1u : at + 1u;
     const char *const supplied = text + inner_from;
     const unsigned long long input_size = inner_to - inner_from;
-    if (memor.chr(&(MemoriaCfg){.src = supplied, .val = '$', .bytes = (embed_word)input_size}) != NULL)
+    if (memor.chr(&(MemoriaCfg){.src = supplied, .val = '$', .bytes = (embed_word)input_size}) != EMBED_NULL)
     {
         return;
     }
     const char *const at_sign = memor.chr(&(MemoriaCfg){.src = supplied, .val = '@', .bytes = (embed_word)input_size});
-    const unsigned long long bare = (at_sign != NULL) ? (unsigned long long)(at_sign - supplied) : input_size;
+    const unsigned long long bare = (at_sign != EMBED_NULL) ? (unsigned long long)(at_sign - supplied) : input_size;
     unsigned long long third = 0ULL;
     unsigned long long third_size = 0ULL;
     const unsigned int parts = EMBED_CALL(check_parts, GradleCheckCtx, .text = supplied, .size = bare, .third = &third,
@@ -300,9 +300,10 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     const CliBuildLines *lines = args->lines;
     CliBuildFindings *found = args->found;
     CliGradleScript *const script = cli_gradle_text_size_internal.read(args);
-    CliGradleCheckWork *const work =
-        (script != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*work), g_gradle_owner) : NULL;
-    if (work == NULL)
+    CliGradleCheckWork *const work = (script != EMBED_NULL)
+                                         ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work), g_gradle_owner)
+                                         : EMBED_NULL;
+    if (work == EMBED_NULL)
     {
         cli_gradle_release(script);
         return;
@@ -365,7 +366,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
                        .size_pointer = &read, .owner = g_gradle_owner);
         CliVersionsAliases aliases;
         const int whole =
-            (catalog != NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
+            (catalog != EMBED_NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
             EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)catalog, .size = read) &&
             EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases,
                        CliVersionCatalogTextSizeAliasesCtx, .text = (const char *)catalog, .size = read,
@@ -383,8 +384,8 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
                    .aliases_read = &aliases);
         g_platform_guard->buf_release(aliases.text, g_versions_owner);
         g_platform_guard->buf_release(aliases.alias, g_versions_owner);
-        aliases.alias = NULL;
-        aliases.text = NULL;
+        aliases.alias = EMBED_NULL;
+        aliases.text = EMBED_NULL;
         aliases.count = 0u;
         aliases.used = 0u;
         aliases.capacity = 0u;

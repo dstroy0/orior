@@ -12,8 +12,8 @@
 
 #define SHIFT_AGREEMENT_BLOCK 256u
 
-static_assert(sizeof(unsigned int) == 4u, "shift_agreement: unsigned int must be 32 bits, a residue");
-static_assert(sizeof(unsigned long long) == 8u, "shift_agreement: unsigned long long must be 64 bits, a product");
+static_assert(EMBED_SIZEOF(unsigned int) == 4u, "shift_agreement: unsigned int must be 32 bits, a residue");
+static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "shift_agreement: unsigned long long must be 64 bits, a product");
 
 struct AgreementLayout
 {
@@ -61,7 +61,8 @@ int agreement_launched(void);
 // byte 0. 1, or 0 where the pool cannot meet the bytes
 int agreement_cell_taken(void **cell, unsigned long long bytes);
 
-// the cell given back to the pool of the device and the address set to NULL. The call passes over a NULL cell
+// the cell given back to the pool of the device and the address set to EMBED_NULL. The call passes over an EMBED_NULL
+// cell
 void agreement_cell_given(void **cell);
 
 struct AxisTables

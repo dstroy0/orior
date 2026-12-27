@@ -138,7 +138,7 @@ static void nest_edited(const GameNestEntry *entry, unsigned int at, GameNestEdi
         return;
     }
     edit->parented = 1u;
-    edit->parent = (args->parent != REDDO2D_NONE) ? entry->name : NULL;
+    edit->parent = (args->parent != REDDO2D_NONE) ? entry->name : EMBED_NULL;
     Reddo2dTransform frame = {0};
     Reddo2dTransform inside = {0};
     if (!game_frames_frame(&entry->frames, at, &frame) ||

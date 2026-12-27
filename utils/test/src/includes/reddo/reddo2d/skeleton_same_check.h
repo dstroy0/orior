@@ -27,21 +27,21 @@ static int event_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, 
         own.text[text] = 0u;
         held.text[text] = 0u;
     }
-    return same && bytes_same(&own, &held, sizeof(own));
+    return same && bytes_same(&own, &held, EMBED_SIZEOF(own));
 }
 
 // 1 where the `count` numbers from `one_at` on in one are those from `other_at` on in the other
 static int numbers_same(const Reddo2dSkeleton *one, unsigned int one_at, const Reddo2dSkeleton *other,
                         unsigned int other_at, unsigned int count)
 {
-    return bytes_same(&one->numbers[one_at], &other->numbers[other_at], count * sizeof(float));
+    return bytes_same(&one->numbers[one_at], &other->numbers[other_at], count * EMBED_SIZEOF(float));
 }
 
 // the same for the links
 static int links_same(const Reddo2dSkeleton *one, unsigned int one_at, const Reddo2dSkeleton *other,
                       unsigned int other_at, unsigned int count)
 {
-    return bytes_same(&one->links[one_at], &other->links[other_at], count * sizeof(unsigned int));
+    return bytes_same(&one->links[one_at], &other->links[other_at], count * EMBED_SIZEOF(unsigned int));
 }
 
 // 1 where the shapes at `own` and `held` are one in both. The data of a path can lie at two places
@@ -53,7 +53,7 @@ static int shape_same(const Reddo2dSkeleton *one, unsigned int own, const Reddo2
                      bytes_same(&one->strings[left.data], &other->strings[right.data], left.data_length);
     left.data = 0u;
     right.data = 0u;
-    return same && bytes_same(&left, &right, sizeof(left));
+    return same && bytes_same(&left, &right, EMBED_SIZEOF(left));
 }
 
 // 1 where the attachment `at` is one in both, with its body and its texts. Each of them can lie at two places
@@ -97,7 +97,7 @@ static int attachment_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *ot
             both[each]->text[2u * text] = 0u;
         }
     }
-    return same && bytes_same(&own, &held, sizeof(own));
+    return same && bytes_same(&own, &held, EMBED_SIZEOF(own));
 }
 
 // 1 where the constraint `at` is one in both, with its links
@@ -108,7 +108,7 @@ static int constraint_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *ot
     const int same = (own.links == held.links) && links_same(one, own.first_link, other, held.first_link, own.links);
     own.first_link = 0u;
     held.first_link = 0u;
-    return same && bytes_same(&own, &held, sizeof(own));
+    return same && bytes_same(&own, &held, EMBED_SIZEOF(own));
 }
 
 // 1 where the skin `at` is one in both, with its links
@@ -119,7 +119,7 @@ static int skin_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, u
     const int same = (own.links == held.links) && links_same(one, own.first_link, other, held.first_link, own.links);
     own.first_link = 0u;
     held.first_link = 0u;
-    return same && bytes_same(&own, &held, sizeof(own));
+    return same && bytes_same(&own, &held, EMBED_SIZEOF(own));
 }
 
 // 1 where the key `at` is one in both. The offsets of a deform key and the string of an event key can lie at two places
@@ -142,7 +142,7 @@ static int key_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, un
            bytes_same(&one->strings[own.text[0]], &other->strings[held.text[0]], own.text[1]);
     own.text[0] = 0u;
     held.text[0] = 0u;
-    return same && bytes_same(&own, &held, sizeof(own));
+    return same && bytes_same(&own, &held, EMBED_SIZEOF(own));
 }
 
 // 1 where each record of `one` is that of `other`
@@ -154,12 +154,12 @@ static int skeleton_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *othe
                (one->count.keys == other->count.keys) && (one->count.skins == other->count.skins) &&
                (one->count.names == other->count.names) && (one->count.attachments == other->count.attachments) &&
                (one->count.animations == other->count.animations) &&
-               bytes_same(one->bones, other->bones, one->count.bones * sizeof(Reddo2dBone)) &&
-               bytes_same(one->slots, other->slots, one->count.slots * sizeof(Reddo2dSlot)) &&
-               bytes_same(one->tags, other->tags, one->count.tags * sizeof(Reddo2dTag)) &&
-               bytes_same(one->psds, other->psds, one->count.psds * sizeof(Reddo2dPsd)) &&
-               bytes_same(one->names, other->names, one->count.names * sizeof(Reddo2dNameKey)) &&
-               bytes_same(one->animations, other->animations, one->count.animations * sizeof(Reddo2dAnimation));
+               bytes_same(one->bones, other->bones, one->count.bones * EMBED_SIZEOF(Reddo2dBone)) &&
+               bytes_same(one->slots, other->slots, one->count.slots * EMBED_SIZEOF(Reddo2dSlot)) &&
+               bytes_same(one->tags, other->tags, one->count.tags * EMBED_SIZEOF(Reddo2dTag)) &&
+               bytes_same(one->psds, other->psds, one->count.psds * EMBED_SIZEOF(Reddo2dPsd)) &&
+               bytes_same(one->names, other->names, one->count.names * EMBED_SIZEOF(Reddo2dNameKey)) &&
+               bytes_same(one->animations, other->animations, one->count.animations * EMBED_SIZEOF(Reddo2dAnimation));
     for (unsigned int at = 0u; same && (at < one->count.events); at += 1u)
     {
         same = event_same(one, other, at);

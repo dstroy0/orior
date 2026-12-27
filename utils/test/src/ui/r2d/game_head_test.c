@@ -87,18 +87,18 @@ static void text_copied(const EachTextLengthCfg *args)
 static int view_holds(const char *key, const char *lines)
 {
     char text[1024];
-    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = lines, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = lines, .other_cap = length + 1u, .other_len = length});
 }
 
 // One undo of the view `key`. 1 where the view took it
 static int undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     return EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg);
 }
 
@@ -172,7 +172,7 @@ static void head_checked(const WindowFrame *frame)
                   row_holds(11u, "filter_mode", "", 0u),
               "the statements of the camera come after the light render scale");
     char scale[16];
-    VerbaLinea text = mmgr_line_over(scale, sizeof(scale));
+    VerbaLinea text = mmgr_line_over(scale, EMBED_SIZEOF(scale));
     mmgr_line_decimal(&text, shown.scale, 1u);
     (void)mmgr_line_finish(&text);
     cli_check((shown.scale > 1u) && row_holds(12u, "Current Pixel Ratio", scale, 0u),
@@ -209,7 +209,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -225,7 +225,7 @@ int program_main(int word_count, char **words)
     file_written("room/head.game", s_game);
     char key[NAME_MAX_LEN];
     char why_open_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why_open = mmgr_line_over(why_open_text, sizeof(why_open_text));
+    VerbaLinea why_open = mmgr_line_over(why_open_text, EMBED_SIZEOF(why_open_text));
     cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/head.game", .key_out = key,
                          .err_msg = &why_open),
               "the view of the game opens");

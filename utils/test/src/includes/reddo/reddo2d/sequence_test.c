@@ -66,7 +66,7 @@ static unsigned int read_of(const char *text, unsigned int *line)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -114,7 +114,7 @@ static unsigned int shown_of(const char *count, const char *mode)
 {
     char text[1024];
     unsigned int line = 0u;
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&out, CHECK_HEAD "attachment root.body.walk region path walk_ count ");
     mmgr_line_put(&out, count);
     mmgr_line_put(&out, "\nend\nanimation go\ntime 1\nroot.body.sequence(walk ");
@@ -160,7 +160,7 @@ static void raster_kept(Color *kept, const Raster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = raster->pixels,
-                   .bytes = (embed_word)pixels * sizeof(Color));
+                   .bytes = (embed_word)pixels * EMBED_SIZEOF(Color));
     }
 }
 
@@ -198,7 +198,7 @@ static unsigned int baked(const char *text, unsigned int count, unsigned int *re
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .parts_read = s_parts,
                       .parts_count = count, .rasters = s_rasters, .skin = REDDO2D_NONE, .page_side = 64u, .setup = 1u,
                       .atlas = &s_atlas, .page_put = page_kept,
-                      .companion_put = (count == CHECK_PARTS) ? mask_kept : NULL, .owner = g_view_owner,
+                      .companion_put = (count == CHECK_PARTS) ? mask_kept : EMBED_NULL, .owner = g_view_owner,
                       .refused_out = refused);
 }
 

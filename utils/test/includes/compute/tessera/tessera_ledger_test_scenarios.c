@@ -114,7 +114,7 @@ static void test_idle(TestResults *results)
     tessera_ledger_submit(&ledger, &request, 0ULL, &identity, &event);
     tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS);
     tessera_ledger_release(&ledger, identity, 50ULL, 1);
-    test_check(results, tessera_ledger_history(&ledger, &request.owner, &request.signum) == NULL);
+    test_check(results, tessera_ledger_history(&ledger, &request.owner, &request.signum) == EMBED_NULL);
     test_check(results, test_idle_fired(&ledger, 50ULL + 4999ULL) == 0);
     test_check(results, test_idle_fired(&ledger, 50ULL + 5000ULL) == 1);
 
@@ -147,7 +147,7 @@ static void test_refused(TestResults *results)
     test_check(results, (events[0].type == TESSERA_EVENT_REFUSED) && (events[0].identity == first) &&
                             (events[0].bytes == 1500ULL) && (events[0].measured == 1000ULL));
     test_check(results, (events[1].type == TESSERA_EVENT_ADMITTED) && (events[1].identity == second));
-    test_check(results, tessera_ledger_job(&ledger, first) == NULL);
+    test_check(results, tessera_ledger_job(&ledger, first) == EMBED_NULL);
     tessera_ledger_close(&ledger);
 
     // a process with no job holds 900 of the 1000. A job of 200 waits, and its sweep comes each 100 while it waits.
@@ -224,7 +224,7 @@ static const TesseraJob *test_head(const TesseraLedger *ledger)
             return &ledger->jobs[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned long long test_shadow(const TesseraLedger *ledger, unsigned long long wanted)
@@ -284,7 +284,7 @@ static void test_scenario(TestResults *head_results, TestResults *finished, cons
     unsigned long long identities[TEST_SCENARIO_JOBS];
     unsigned long long ends[TEST_SCENARIO_JOBS];
     int running[TEST_SCENARIO_JOBS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = running, .bytes = sizeof(running), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = running, .bytes = EMBED_SIZEOF(running), .val = 0);
     unsigned int submitted = 0u;
     unsigned int done = 0u;
     unsigned long long now = 0ULL;
@@ -315,10 +315,10 @@ static void test_scenario(TestResults *head_results, TestResults *finished, cons
         }
         tessera_ledger_device(&ledger, 0u, capacity, in_use);
         const TesseraJob *const before = test_head(&ledger);
-        const unsigned long long head = (before != NULL) ? before->identity : 0ULL;
+        const unsigned long long head = (before != EMBED_NULL) ? before->identity : 0ULL;
         // the test's bytes stay far below two to the sixty-third
         const int blocked =
-            (before != NULL) && ((long long)before->request.declared > tessera_ledger_headroom(&ledger, 0u));
+            (before != EMBED_NULL) && ((long long)before->request.declared > tessera_ledger_headroom(&ledger, 0u));
         const unsigned long long shadow_before = blocked ? test_shadow(&ledger, before->request.declared) : TEST_NEVER;
         TesseraEvent events[TEST_EVENTS];
         const unsigned long long made = tessera_ledger_admit(&ledger, now, events, TEST_EVENTS);
@@ -338,7 +338,7 @@ static void test_scenario(TestResults *head_results, TestResults *finished, cons
         }
         tessera_ledger_device(&ledger, 0u, capacity, in_use);
         const TesseraJob *const after = tessera_ledger_job(&ledger, head);
-        if (blocked && (after != NULL) && (after->state == TESSERA_JOB_WAITING))
+        if (blocked && (after != EMBED_NULL) && (after->state == TESSERA_JOB_WAITING))
         {
             test_check(head_results, test_shadow(&ledger, after->request.declared) <= shadow_before);
         }
@@ -474,9 +474,9 @@ static void test_owners(TestResults *results)
                             tessera_ledger_release(&ledger, parent, 3ULL, 1));
     TesseraJobRequest second = test_request(51ULL, 4ULL);
     second.owner = test_signum(2ULL);
-    test_check(results, (tessera_ledger_history(&ledger, &suite.owner, &suite.signum) != NULL) &&
+    test_check(results, (tessera_ledger_history(&ledger, &suite.owner, &suite.signum) != EMBED_NULL) &&
                             (tessera_ledger_history(&ledger, &suite.owner, &suite.signum)->peak == 9ULL) &&
-                            (tessera_ledger_history(&ledger, &second.owner, &second.signum) == NULL));
+                            (tessera_ledger_history(&ledger, &second.owner, &second.signum) == EMBED_NULL));
     // its own declaration judges the second user's job of the same signum, and the first user's peak does not
     unsigned long long own = 0ULL;
     test_check(results, tessera_ledger_submit(&ledger, &second, 4ULL, &own, &event) &&

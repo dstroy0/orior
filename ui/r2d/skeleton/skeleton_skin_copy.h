@@ -11,8 +11,8 @@
 // A duplicate: its run, and the name of the skin that it copies. Then come the options of REDDO2D_DUPLICATE_*, and the
 // name of the new skin.
 //
-// A drop has the name of the skin that takes the copies in `into`, NULL for a duplicate. A drop of a placeholder has
-// the place of its `slot`, REDDO2D_NONE for a whole skin, and its name in `attachment`
+// A drop has the name of the skin that takes the copies in `into`, EMBED_NULL for a duplicate. A drop of a placeholder
+// has the place of its `slot`, REDDO2D_NONE for a whole skin, and its name in `attachment`
 typedef struct
 {
     R2dSkeletonRun run;

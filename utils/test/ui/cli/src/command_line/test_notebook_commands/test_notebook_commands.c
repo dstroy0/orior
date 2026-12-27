@@ -47,7 +47,7 @@ static void text_kept(char *out, unsigned long long capacity, const char *text)
 
 static void notice_given(const NoticesCfg *args)
 {
-    text_kept(s_notice, sizeof(s_notice), args->text);
+    text_kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
 }
 
 static const char *root_given(void)
@@ -57,22 +57,22 @@ static const char *root_given(void)
 
 static int ask_given(const CliViewCommandsCfg *args)
 {
-    text_kept(s_asked, sizeof(s_asked), args->name);
+    text_kept(s_asked, EMBED_SIZEOF(s_asked), args->name);
     return 1;
 }
 
 static int started_given(const WordsIdCtx *args)
 {
-    text_kept(s_program, sizeof(s_program), args->words[0]);
-    text_kept(s_file, sizeof(s_file), args->words[1]);
-    text_kept(s_wide, sizeof(s_wide), (args->count > 1u) ? args->settings[1].value : "");
+    text_kept(s_program, EMBED_SIZEOF(s_program), args->words[0]);
+    text_kept(s_file, EMBED_SIZEOF(s_file), args->words[1]);
+    text_kept(s_wide, EMBED_SIZEOF(s_wide), (args->count > 1u) ? args->settings[1].value : "");
     return s_starts;
 }
 
 static int pick_given(const CliNotebookKernelPickCfg *args)
 {
-    text_kept(s_key, sizeof(s_key), args->key);
-    text_kept(s_word, sizeof(s_word), args->name);
+    text_kept(s_key, EMBED_SIZEOF(s_key), args->key);
+    text_kept(s_word, EMBED_SIZEOF(s_word), args->name);
     mmgr_line_put(args->err_msg, s_why);
     return s_answer;
 }
@@ -87,22 +87,22 @@ static unsigned int s_output;
 
 static int add_given(const CliNotebookEditCellCfg *args)
 {
-    text_kept(s_key, sizeof(s_key), args->key);
+    text_kept(s_key, EMBED_SIZEOF(s_key), args->key);
     s_cell = args->cell;
     return s_answer;
 }
 
 static int all_given(const CliNotebookKernelRunCfg *args)
 {
-    text_kept(s_key, sizeof(s_key), args->key);
-    text_kept(s_word, sizeof(s_word), "all");
+    text_kept(s_key, EMBED_SIZEOF(s_key), args->key);
+    text_kept(s_word, EMBED_SIZEOF(s_word), "all");
     return s_answer;
 }
 
 static int stop_given(const CliNotebookKernelStopCfg *args)
 {
-    text_kept(s_key, sizeof(s_key), args->key);
-    text_kept(s_word, sizeof(s_word), "stop");
+    text_kept(s_key, EMBED_SIZEOF(s_key), args->key);
+    text_kept(s_word, EMBED_SIZEOF(s_word), "stop");
     mmgr_line_put(args->err_msg, s_answer ? "" : s_why);
     return s_answer;
 }
@@ -110,21 +110,21 @@ static int stop_given(const CliNotebookKernelStopCfg *args)
 static int restart_all_given(const CliNotebookKernelRunCfg *args)
 {
     const int restarted = all_given(args);
-    text_kept(s_word, sizeof(s_word), "restart all");
+    text_kept(s_word, EMBED_SIZEOF(s_word), "restart all");
     return restarted;
 }
 
 static int interrupt_given(const CliNotebookKernelStopCfg *args)
 {
     const int interrupted = stop_given(args);
-    text_kept(s_word, sizeof(s_word), "interrupt");
+    text_kept(s_word, EMBED_SIZEOF(s_word), "interrupt");
     return interrupted;
 }
 
 static int restart_given(const CliNotebookKernelStopCfg *args)
 {
     const int restarted = stop_given(args);
-    text_kept(s_word, sizeof(s_word), "restart");
+    text_kept(s_word, EMBED_SIZEOF(s_word), "restart");
     return restarted;
 }
 
@@ -132,8 +132,8 @@ static int cell_given(const CliNotebookEditMenuCfg *args)
 {
     s_cell = args->cell;
     s_output = args->output;
-    text_kept(s_key, sizeof(s_key), args->key);
-    text_kept(s_word, sizeof(s_word), args->menu_word);
+    text_kept(s_key, EMBED_SIZEOF(s_key), args->key);
+    text_kept(s_word, EMBED_SIZEOF(s_word), args->menu_word);
     return s_answer;
 }
 
@@ -234,17 +234,17 @@ void tearDown(void)
     views_ended();
 }
 
-// the command `name` with the words `one` and `two`, NULL for none: what it gave, -1 where the module has no command of
-// the name
+// the command `name` with the words `one` and `two`, EMBED_NULL for none: what it gave, -1 where the module has no
+// command of the name
 static int ran(const char *name, const char *one, const char *two)
 {
     const char *const words[2] = {one, two};
     int answer = -1;
     (void)cli_notebook_commands_command(&(CliViewCommandsCfg){.name = name,
                                                               .words = words,
-                                                              .count = (one == NULL)   ? 0u
-                                                                       : (two == NULL) ? 1u
-                                                                                       : 2u,
+                                                              .count = (one == EMBED_NULL)   ? 0u
+                                                                       : (two == EMBED_NULL) ? 1u
+                                                                                             : 2u,
                                                               .root = s_tree,
                                                               .ran_out = &answer});
     return answer;
@@ -267,7 +267,7 @@ static void shows(const char *path, int modeled)
 
 void test_open_as_opens_the_file_and_turns_its_tab(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", EMBED_NULL, EMBED_NULL));
     // a file with no tab opens in one, as a notebook
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
     shows("a.ipynb", 1);
@@ -276,9 +276,9 @@ void test_open_as_opens_the_file_and_turns_its_tab(void)
     // the same again changes nothing, and one word turns it to text and back
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
     shows("a.ipynb", 1);
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", EMBED_NULL));
     shows("a.ipynb", 0);
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", EMBED_NULL));
     shows("a.ipynb", 1);
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "text"));
     shows("a.ipynb", 0);
@@ -293,7 +293,7 @@ void test_open_as_opens_the_file_and_turns_its_tab(void)
 
 void test_open_as_refuses_what_it_cannot_open(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("tab-open-as", s_asked);
     s_asked[0] = '\0';
     // a word that is no kind asks, and opens nothing
@@ -318,8 +318,8 @@ void test_a_skeleton_opens_in_r2d_and_its_tab_stays_text(void)
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "b.txt", "skeleton"));
     TEST_ASSERT_EQUAL_STRING("b.txt", s_file);
     TEST_ASSERT_EQUAL_STRING("1280", s_wide);
-    TEST_ASSERT_TRUE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_program, .cap = sizeof(s_program), .other = "r2d", .other_cap = sizeof("r2d")}));
+    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){
+        .src = s_program, .cap = EMBED_SIZEOF(s_program), .other = "r2d", .other_cap = EMBED_SIZEOF("r2d")}));
     shows("b.txt", 0);
     // with no window there is no width
     cli_notebook_commands_width(0u);
@@ -333,19 +333,19 @@ void test_a_skeleton_opens_in_r2d_and_its_tab_stays_text(void)
 void test_the_kernel_goes_to_the_notebook_on_display(void)
 {
     char key[NAME_MAX_LEN];
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-kernel", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-kernel", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("notebook-kernel", s_asked);
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
     notebook_displayed(key);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-kernel", "python3", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-kernel", "python3", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(key, s_key);
     TEST_ASSERT_EQUAL_STRING("python3", s_word);
     s_answer = 0;
     s_why = "no kernel here";
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-kernel", "python3", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-kernel", "python3", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("no kernel here", s_notice);
     s_why = "";
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-kernel", "python3", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-kernel", "python3", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("notebook-kernel", s_notice);
 }
 
@@ -353,15 +353,15 @@ void test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook(void)
 {
     char key[NAME_MAX_LEN];
     // with no view on display there is no key
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-run", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-run", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_key);
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
     notebook_displayed(key);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-clear", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-clear", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(key, s_key);
     TEST_ASSERT_EQUAL_STRING("notebook-clear", s_word);
     s_answer = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-up", "other", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-up", "other", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("other", s_key);
 }
 
@@ -378,7 +378,7 @@ void test_a_cell_and_its_output_are_the_words_after_the_notebook(void)
     notebook_displayed(key);
     TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", key, "1"));
     TEST_ASSERT_EQUAL_UINT(0u, s_cell);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_NONE, s_cell);
     TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", key, "last"));
     TEST_ASSERT_EQUAL_STRING("notebook-add", s_asked);
@@ -400,7 +400,7 @@ void test_each_command_of_the_kernel_goes_to_the_notebook(void)
     notebook_displayed(key);
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        TEST_ASSERT_EQUAL_INT_MESSAGE(1, ran(s_calls[at].name, NULL, NULL), s_calls[at].name);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, ran(s_calls[at].name, EMBED_NULL, EMBED_NULL), s_calls[at].name);
         TEST_ASSERT_EQUAL_STRING(s_calls[at].word, s_word);
         TEST_ASSERT_EQUAL_STRING(key, s_key);
     }
@@ -409,7 +409,7 @@ void test_each_command_of_the_kernel_goes_to_the_notebook(void)
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         s_notice[0] = '\0';
-        TEST_ASSERT_EQUAL_INT_MESSAGE(0, ran(s_calls[at].name, "other", NULL), s_calls[at].name);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, ran(s_calls[at].name, "other", EMBED_NULL), s_calls[at].name);
         TEST_ASSERT_TRUE_MESSAGE(s_notice[0] != '\0', s_calls[at].name);
     }
     TEST_ASSERT_EQUAL_STRING("", s_word);
@@ -420,15 +420,15 @@ void test_a_refusal_of_the_kernel_gives_one_notice(void)
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
     s_answer = 0;
     s_why = "no kernel runs";
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-interrupt", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-interrupt", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("no kernel runs", s_notice);
     s_notice[0] = '\0';
     // the kernel posts why it did not restart, and the command posts no notice
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-restart", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-restart-run-all", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-restart", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-restart-run-all", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_notice);
     // a stop with no kernel gives no reason of its own
     s_why = "";
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-stop", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-stop", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
 }

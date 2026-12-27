@@ -41,8 +41,8 @@ static const char s_spaces[XTERM_RUN + 1u] = "                                  
 static const char s_line_ends[XTERM_RUN + 1u] = "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
                                                 "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n";
 
-_Static_assert(sizeof(s_spaces) == (XTERM_RUN + 1u), "s_spaces is XTERM_RUN spaces and its end");
-_Static_assert(sizeof(s_line_ends) == (XTERM_RUN + 1u), "s_line_ends is XTERM_RUN line ends and its end");
+_Static_assert(EMBED_SIZEOF(s_spaces) == (XTERM_RUN + 1u), "s_spaces is XTERM_RUN spaces and its end");
+_Static_assert(EMBED_SIZEOF(s_line_ends) == (XTERM_RUN + 1u), "s_line_ends is XTERM_RUN line ends and its end");
 
 typedef struct
 {
@@ -100,22 +100,24 @@ EMBED_INLINE unsigned long long xterm_text_lines(const XtermCtx *args)
 
 // the line `line` of a paged text, read through the pages into a cell of the temporary tier as UTF-16 units. Their
 // count goes into `characters_out`, and the caller gives the cell back with buf_release. Returns the cell,
-// or NULL with the count 0 where the line has no units or the cells cannot meet them. A character past the plane is its
-// two surrogates, and an ill-formed byte is the replacement character
+// or EMBED_NULL with the count 0 where the line has no units or the cells cannot meet them. A character past the plane
+// is its two surrogates, and an ill-formed byte is the replacement character
 EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
 {
-    const char *start = NULL;
+    const char *start = EMBED_NULL;
     unsigned long long count = 0ULL;
     char *const read =
         EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = args->xterm_read->key, .from = args->line,
                    .to = args->line + 1ULL, .line = &start, .count = &count, .owner = g_terminal_owner);
-    const unsigned long long size =
-        ((read != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
+    const unsigned long long size = ((read != EMBED_NULL) && (count != 0ULL))
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
+                                        : 0ULL;
     // a character of one to three bytes is one unit and one of four two: the units are no more than the bytes
     unsigned short *const units =
-        (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size * sizeof(*units), g_terminal_owner) : NULL;
+        (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size * EMBED_SIZEOF(*units), g_terminal_owner)
+                       : EMBED_NULL;
     unsigned long long made = 0ULL;
-    for (unsigned long long at = 0ULL; (units != NULL) && (at < size);)
+    for (unsigned long long at = 0ULL; (units != EMBED_NULL) && (at < size);)
     {
         unsigned long long length = 1ULL;
         const unsigned int character =
@@ -140,12 +142,12 @@ EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
         at += length;
     }
     g_platform_guard->buf_release(read, g_terminal_owner);
-    *args->characters_out = (units != NULL) ? made : 0ULL;
+    *args->characters_out = (units != EMBED_NULL) ? made : 0ULL;
     return units;
 }
 
 // the units of the text's line `line`, copied into a cell of the temporary tier, with their count into
-// `characters_out`. The caller gives the cell back with buf_release. Returns the cell, or NULL with the
+// `characters_out`. The caller gives the cell back with buf_release. Returns the cell, or EMBED_NULL with the
 // count 0 where the line has no units or the cells cannot meet them
 EMBED_INLINE unsigned short *xterm_line_units(const XtermCtx *args)
 {
@@ -154,20 +156,21 @@ EMBED_INLINE unsigned short *xterm_line_units(const XtermCtx *args)
         return xterm_paged_units(args);
     }
     unsigned long long count = 0ULL;
-    if (args->xterm_read->key != NULL)
+    if (args->xterm_read->key != EMBED_NULL)
     {
         (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = args->xterm_read->key,
                          .line = args->line, .count = &count);
     }
     unsigned short *const units =
-        (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_terminal_owner) : NULL;
+        (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(*units), g_terminal_owner)
+                        : EMBED_NULL;
     unsigned long long copied = 0ULL;
-    if (units != NULL)
+    if (units != EMBED_NULL)
     {
         (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = args->xterm_read->key,
                          .line = args->line, .count = &copied, .dst = units, .capacity = count);
     }
-    *args->characters_out = (units != NULL) ? count : 0ULL;
+    *args->characters_out = (units != EMBED_NULL) ? count : 0ULL;
     return units;
 }
 
@@ -186,7 +189,7 @@ EMBED_INLINE unsigned long long xterm_line_count(const XtermCtx *args)
 EMBED_INLINE int xterm_edit(const XtermCtx *args)
 {
     TerminalXterm *const xterm = args->xterm;
-    if ((xterm->key == NULL) || xterm->refused)
+    if ((xterm->key == EMBED_NULL) || xterm->refused)
     {
         return 0;
     }
@@ -195,9 +198,9 @@ EMBED_INLINE int xterm_edit(const XtermCtx *args)
     const unsigned int edits = 1u;
     EditorShape shape = {0ULL, 0ULL};
     char shape_text[128];
-    VerbaLinea shape_out = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea shape_out = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int done = xterm->paged
                          ? EMBED_CALL(document_out.paged_edit, DocumentOutCfg, .err_msg = &err_msg, .key = xterm->key,
                                       .out = &shape_out, .changes = &change, .edits = &edits, .count_u32 = 1u)
@@ -212,7 +215,7 @@ EMBED_INLINE int xterm_edit(const XtermCtx *args)
 // the unit at `at` of the text's units, or of the bytes where the caller passes no units
 EMBED_INLINE unsigned int xterm_unit(const XtermCtx *args)
 {
-    return (args->units != NULL) ? args->units[args->at] : args->bytes[args->at];
+    return (args->units != EMBED_NULL) ? args->units[args->at] : args->bytes[args->at];
 }
 
 // the units that an escape sequence at `at` takes: its escape, its opening, its numbers and its last character. That is
@@ -248,7 +251,7 @@ EMBED_INLINE unsigned long long xterm_sequence_units(const XtermCtx *args)
 // passes no units
 EMBED_INLINE unsigned long long xterm_character_units(const XtermCtx *args)
 {
-    if (args->units == NULL)
+    if (args->units == EMBED_NULL)
     {
         return 1ULL;
     }
@@ -283,7 +286,7 @@ EMBED_INLINE unsigned long long xterm_column_start(const XtermCtx *args)
                          .at = at);
         characters += 1ULL;
     }
-    if (args->characters_out != NULL)
+    if (args->characters_out != EMBED_NULL)
     {
         *args->characters_out = characters;
     }
@@ -294,8 +297,9 @@ EMBED_INLINE unsigned long long xterm_column_start(const XtermCtx *args)
 // count where the row's characters end first
 EMBED_INLINE unsigned long long xterm_column_end(const XtermCtx *args)
 {
-    const unsigned long long start = EMBED_CALL(xterm_column_start, XtermCtx, .units = args->units,
-                                                .units_count = args->units_count, .x = args->x, .characters_out = NULL);
+    const unsigned long long start =
+        EMBED_CALL(xterm_column_start, XtermCtx, .units = args->units, .units_count = args->units_count, .x = args->x,
+                   .characters_out = EMBED_NULL);
     return (start >= args->units_count) ? args->units_count
                                         : (start + EMBED_CALL(xterm_character_units, XtermCtx, .units = args->units,
                                                               .units_count = args->units_count, .at = start));
@@ -1336,7 +1340,8 @@ EMBED_INLINE void xterm_command(const XtermCtx *args)
     TerminalXterm *const xterm = args->xterm;
     const unsigned char *const body = xterm->command;
     const unsigned int size = xterm->command_size;
-    if ((xterm->folder == NULL) || (size < 2u) || (body[0] != (unsigned char)'7') || (body[1] != (unsigned char)';'))
+    if ((xterm->folder == EMBED_NULL) || (size < 2u) || (body[0] != (unsigned char)'7') ||
+        (body[1] != (unsigned char)';'))
     {
         return;
     }
@@ -1344,7 +1349,7 @@ EMBED_INLINE void xterm_command(const XtermCtx *args)
     static const char s_file_scheme[] = "file://";
     unsigned int from = 2u;
     // Explicit cast narrows the scheme's length, seven bytes, to the width the body's places take
-    const unsigned int scheme = (unsigned int)(sizeof(s_file_scheme) - 1u);
+    const unsigned int scheme = (unsigned int)(EMBED_SIZEOF(s_file_scheme) - 1u);
     if (((from + scheme) <= size) &&
         (memor.cmp(&(MemoriaCfg){.src = body + from, .other = s_file_scheme, .bytes = scheme}) == 0))
     {
@@ -1353,7 +1358,7 @@ EMBED_INLINE void xterm_command(const XtermCtx *args)
         const unsigned char *const slash =
             (const unsigned char *)memor.chr(&(MemoriaCfg){.src = body + from, .bytes = size - from, .val = '/'});
         // the slash lies in the body, whose bytes an unsigned int counts
-        from = (slash != NULL) ? (unsigned int)(slash - body) : size;
+        from = (slash != EMBED_NULL) ? (unsigned int)(slash - body) : size;
     }
     VerbaLinea folder = {xterm->folder, xterm->folder_size, 0ULL};
     for (unsigned int at = from; at < size; at += 1u)
@@ -1469,7 +1474,7 @@ EMBED_INLINE void xterm_character_ended(const XtermCtx *args)
                                   .size = xterm->character_size) != 0ULL;
     EMBED_CALL(xterm_characters_put, XtermCtx, .xterm = xterm,
                .bytes = formed ? xterm->character : (const unsigned char *)s_replacement,
-               .size = formed ? xterm->character_size : sizeof(s_replacement), .characters = 1ULL);
+               .size = formed ? xterm->character_size : EMBED_SIZEOF(s_replacement), .characters = 1ULL);
     xterm->character_size = 0u;
 }
 
@@ -1486,7 +1491,7 @@ EMBED_INLINE void xterm_ground(const XtermCtx *args)
         xterm->character_bytes_left = 0u;
         xterm->character_size = 0u;
         EMBED_CALL(xterm_characters_put, XtermCtx, .xterm = xterm, .bytes = (const unsigned char *)s_replacement,
-                   .size = sizeof(s_replacement), .characters = 1ULL);
+                   .size = EMBED_SIZEOF(s_replacement), .characters = 1ULL);
     }
     if (xterm->character_bytes_left > 0u)
     {
@@ -1519,7 +1524,7 @@ EMBED_INLINE void xterm_ground(const XtermCtx *args)
     else if (!leads)
     {
         EMBED_CALL(xterm_characters_put, XtermCtx, .xterm = xterm, .bytes = (const unsigned char *)s_replacement,
-                   .size = sizeof(s_replacement), .characters = 1ULL);
+                   .size = EMBED_SIZEOF(s_replacement), .characters = 1ULL);
     }
     else
     {
@@ -1688,7 +1693,7 @@ void terminal_xterm_write(const TerminalXtermBytesCfg *args)
 int terminal_xterm_init(const TerminalXtermSizeCfg *args)
 {
     TerminalXterm *const xterm = args->xterm;
-    memor.set(&(MemoriaCfg){.dst = xterm, .val = 0, .bytes = sizeof(*xterm)});
+    memor.set(&(MemoriaCfg){.dst = xterm, .val = 0, .bytes = EMBED_SIZEOF(*xterm)});
     xterm->folder = args->folder;
     xterm->folder_size = args->folder_size;
     xterm->columns = (args->columns > 1u) ? args->columns : 2u;
@@ -1852,10 +1857,10 @@ unsigned int terminal_xterm_spans(const TerminalXtermSpansCfg *args)
                 ? index
                 : TERMINAL_SPAN_PLAIN;
         const int bold = (style.marks & TERMINAL_BOLD) != 0u;
-        TerminalXtermSpan *const last = (spans != 0u) ? &args->spans_out[spans - 1u] : NULL;
+        TerminalXtermSpan *const last = (spans != 0u) ? &args->spans_out[spans - 1u] : EMBED_NULL;
         // a line's plain bytes are far fewer than an unsigned int counts, bounded by the capacity passed in
         const unsigned int offset = (unsigned int)plain_count;
-        if ((last != NULL) && ((last->offset + last->length) == offset) && (last->color == color) &&
+        if ((last != EMBED_NULL) && ((last->offset + last->length) == offset) && (last->color == color) &&
             (last->bold == bold))
         {
             last->length += 1u;

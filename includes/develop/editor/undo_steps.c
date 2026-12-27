@@ -39,7 +39,7 @@ typedef struct
 
 void undo_steps_begin(const UndoStepsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->steps, .val = 0, .bytes = sizeof(*args->steps)});
+    memor.set(&(MemoriaCfg){.dst = args->steps, .val = 0, .bytes = EMBED_SIZEOF(*args->steps)});
     args->steps->record = args->size;
     args->steps->owner = args->owner;
     args->steps->released = args->released;
@@ -66,7 +66,7 @@ static UndoEdit edit_read(const CarcerMovableEntry *entry)
 {
     UndoEdit edit = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = entry, .offset = 0ULL, .dst = &edit, .bytes = sizeof(edit)});
+        &(CarcerMovableCfg){.cell = entry, .offset = 0ULL, .dst = &edit, .bytes = EMBED_SIZEOF(edit)});
     return edit;
 }
 
@@ -77,7 +77,7 @@ static void step_released(const UndoStepsCfg *args)
     UndoSteps *const steps = args->steps;
     UndoRecord record;
     EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = steps, .at = args->at, .record = &record);
-    for (const CarcerMovableEntry *entry = record.step.first; entry != NULL;)
+    for (const CarcerMovableEntry *entry = record.step.first; entry != EMBED_NULL;)
     {
         const UndoEdit edit = edit_read(entry);
         steps->save_point_lost = steps->save_point_lost || (entry == steps->save_point);
@@ -85,7 +85,7 @@ static void step_released(const UndoStepsCfg *args)
         (void)g_platform_guard->movable_buf_release(entry, steps->owner);
         entry = edit.after;
     }
-    if (steps->released != NULL)
+    if (steps->released != EMBED_NULL)
     {
         steps->released(&record);
     }
@@ -107,7 +107,7 @@ void undo_steps_end(const UndoStepsCfg *args)
     UndoSteps *const steps = args->steps;
     EMBED_CALL(undo_steps.cut, UndoStepsCfg, .steps = steps, .at = 0u);
     (void)g_platform_guard->movable_buf_release(steps->step, steps->owner);
-    steps->step = NULL;
+    steps->step = EMBED_NULL;
     steps->steps_capacity = 0u;
 }
 
@@ -125,7 +125,7 @@ static int steps_room(UndoSteps *steps)
         const unsigned long long bytes = steps->record;
         const CarcerMovableEntry *const grown =
             g_platform_guard->movable_buf_alloc((embed_word)(capacity * bytes), steps->owner);
-        if (grown == NULL)
+        if (grown == EMBED_NULL)
         {
             return 0;
         }
@@ -143,8 +143,8 @@ static int steps_room(UndoSteps *steps)
     {
         return 1;
     }
-    steps->save_point_lost = steps->save_point_lost || (steps->save_point == NULL);
-    steps->saving_point_lost = steps->saving_point_lost || (steps->saving_point == NULL);
+    steps->save_point_lost = steps->save_point_lost || (steps->save_point == EMBED_NULL);
+    steps->saving_point_lost = steps->saving_point_lost || (steps->saving_point == EMBED_NULL);
     EMBED_CALL(step_released, UndoStepsCfg, .steps = steps, .at = 0u);
     for (unsigned int at = 1u; at < steps->steps; at += 1u)
     {
@@ -157,20 +157,20 @@ static int steps_room(UndoSteps *steps)
 }
 
 // The edit made, published as its step keeps it. It is a movable cell of the record, the text put in and the text
-// taken out, each with its zero. The edit before it is `before`. Returns the cell, or NULL where no cell is there
+// taken out, each with its zero. The edit before it is `before`. Returns the cell, or EMBED_NULL where no cell is there
 static const CarcerMovableEntry *edit_published(const UndoStepsCfg *args, const CarcerMovableEntry *before)
 {
-    const UndoEdit edit = {args->from, args->to, args->end, args->put_length, args->taken_length, before, NULL};
-    const unsigned long long put_at = sizeof(edit);
+    const UndoEdit edit = {args->from, args->to, args->end, args->put_length, args->taken_length, before, EMBED_NULL};
+    const unsigned long long put_at = EMBED_SIZEOF(edit);
     const unsigned long long taken_at = put_at + args->put_length + 1ULL;
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc((embed_word)(taken_at + args->taken_length + 1ULL), args->steps->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &edit, .bytes = sizeof(edit)});
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &edit, .bytes = EMBED_SIZEOF(edit)});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = put_at, .src = args->put, .bytes = args->put_length + 1ULL});
     (void)g_platform_guard->movable_buf_write(
@@ -202,8 +202,8 @@ unsigned int undo_edit_added(const UndoStepsCfg *args)
     {
         return UNDO_NO_STEP;
     }
-    const CarcerMovableEntry *const kept = edit_published(args, joined ? step->last : NULL);
-    if (kept == NULL)
+    const CarcerMovableEntry *const kept = edit_published(args, joined ? step->last : EMBED_NULL);
+    if (kept == EMBED_NULL)
     {
         return UNDO_NO_EDIT;
     }
@@ -220,14 +220,14 @@ unsigned int undo_edit_added(const UndoStepsCfg *args)
         steps->steps += 1u;
         steps->done += 1u;
     }
-    if (step->last != NULL)
+    if (step->last != EMBED_NULL)
     {
         UndoEdit last = edit_read(step->last);
         last.after = kept;
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = step->last, .offset = 0ULL, .src = &last, .bytes = sizeof(last)});
+            &(CarcerMovableCfg){.cell = step->last, .offset = 0ULL, .src = &last, .bytes = EMBED_SIZEOF(last)});
     }
-    step->first = (step->first != NULL) ? step->first : kept;
+    step->first = (step->first != EMBED_NULL) ? step->first : kept;
     step->last = kept;
     step->edits += 1u;
     step->at_ms = args->now_ms;
@@ -246,7 +246,7 @@ int undo_steps_moved(const UndoStepsCfg *args)
         UndoRecord record;
         EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = steps, .at = at, .record = &record);
         const unsigned long long before = to;
-        for (const CarcerMovableEntry *entry = record.step.first; entry != NULL;)
+        for (const CarcerMovableEntry *entry = record.step.first; entry != EMBED_NULL;)
         {
             UndoEdit edit = edit_read(entry);
             const CarcerMovableEntry *const next = edit.after;
@@ -266,11 +266,11 @@ int undo_steps_moved(const UndoStepsCfg *args)
                 edit.to.line += args->lines;
                 edit.end.line += args->lines;
                 (void)g_platform_guard->movable_buf_write(
-                    &(CarcerMovableCfg){.cell = entry, .offset = 0ULL, .src = &edit, .bytes = sizeof(edit)});
+                    &(CarcerMovableCfg){.cell = entry, .offset = 0ULL, .src = &edit, .bytes = EMBED_SIZEOF(edit)});
             }
             entry = next;
         }
-        if (args->moves && (steps->moved != NULL))
+        if (args->moves && (steps->moved != EMBED_NULL))
         {
             steps->moved(&(UndoMovedCfg){.record = &record, .before = before, .after = to, .lines = args->lines});
             EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = steps, .at = at, .record_read = &record);
@@ -282,13 +282,13 @@ int undo_steps_moved(const UndoStepsCfg *args)
 }
 
 // A kept edit's text put in, where `put` is 1, else the text it took out, copied with its zero into a temporary cell.
-// Returns the cell, or NULL where no cell is there to take. The caller gives it back
+// Returns the cell, or EMBED_NULL where no cell is there to take. The caller gives it back
 static char *edit_text_copy(const UndoCtx *args)
 {
     const unsigned long long length = args->put ? args->edit->put_length : args->edit->taken_length;
-    const unsigned long long offset = sizeof(*args->edit) + (args->put ? 0ULL : (args->edit->put_length + 1ULL));
+    const unsigned long long offset = EMBED_SIZEOF(*args->edit) + (args->put ? 0ULL : (args->edit->put_length + 1ULL));
     char *const copy = g_platform_guard->temporary_buf_alloc((embed_word)length + 1u, args->steps->owner);
-    if (copy != NULL)
+    if (copy != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->entry, .offset = offset, .dst = copy, .bytes = length + 1ULL});
@@ -301,12 +301,12 @@ static char *edit_text_copy(const UndoCtx *args)
 static unsigned int step_walked(const UndoStepsCfg *args, int redo)
 {
     const UndoStep *const step = args->record;
-    for (const CarcerMovableEntry *entry = redo ? step->first : step->last; entry != NULL;)
+    for (const CarcerMovableEntry *entry = redo ? step->first : step->last; entry != EMBED_NULL;)
     {
         const UndoEdit edit = edit_read(entry);
         char *const text =
             EMBED_CALL(edit_text_copy, UndoCtx, .steps = args->steps, .entry = entry, .edit = &edit, .put = redo);
-        if (text == NULL)
+        if (text == EMBED_NULL)
         {
             return UNDO_NO_EDIT;
         }
@@ -360,7 +360,7 @@ const CarcerMovableEntry *undo_steps_point(const UndoSteps *steps)
             &(CarcerMovableCfg){.cell = steps->step,
                                 .offset = (unsigned long long)(steps->done - 1u) * steps->record,
                                 .dst = &step,
-                                .bytes = sizeof(step)});
+                                .bytes = EMBED_SIZEOF(step)});
     }
     return step.last;
 }

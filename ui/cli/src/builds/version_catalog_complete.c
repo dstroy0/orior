@@ -62,8 +62,8 @@ EMBED_INLINE const char *complete_section(const VersionCatalogCompleteCtx *args)
         {
             const char *const close = memor.chr(
                 &(MemoriaCfg){.src = text + start + 1u, .val = ']', .bytes = (embed_word)(line_end - start - 1u)});
-            unsigned long long stop = (close != NULL) ? (unsigned long long)(close - text) : line_end;
-            stop = ((stop > start + 1u) && (close == NULL) && (text[stop - 1u] == '\r')) ? stop - 1u : stop;
+            unsigned long long stop = (close != EMBED_NULL) ? (unsigned long long)(close - text) : line_end;
+            stop = ((stop > start + 1u) && (close == EMBED_NULL) && (text[stop - 1u] == '\r')) ? stop - 1u : stop;
             unsigned long long from = 0ULL;
             unsigned long long to = 0ULL;
             EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + start + 1u,
@@ -89,8 +89,8 @@ EMBED_INLINE void complete_names(const VersionCatalogCompleteCtx *args)
     const int read = EMBED_CALL(cli_version_catalog_text_internal.versions_parse, CliVersionCatalogTextCtx,
                                 .versions = args->versions, .text = text, .size = size);
     const unsigned long long capacity = args->versions->parsed.used + 16ULL + (2ULL * args->versions->parsed.items);
-    char *const about_text = read ? g_platform_guard->temporary_buf_alloc(capacity, g_versions_owner) : NULL;
-    for (unsigned int at = 0u; (about_text != NULL) && (at < args->versions->parsed.sections); at += 1u)
+    char *const about_text = read ? g_platform_guard->temporary_buf_alloc(capacity, g_versions_owner) : EMBED_NULL;
+    for (unsigned int at = 0u; (about_text != EMBED_NULL) && (at < args->versions->parsed.sections); at += 1u)
     {
         const CliVersionsSection *const section = &args->versions->parsed.section[at];
         if (!cellul.eq(
@@ -135,7 +135,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     const unsigned long long lead =
         EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = before, .size = before_size);
     if ((lead < before_size) && (before[lead] == '[') &&
-        (memor.chr(&(MemoriaCfg){.src = before, .val = ']', .bytes = (embed_word)before_size}) == NULL))
+        (memor.chr(&(MemoriaCfg){.src = before, .val = ']', .bytes = (embed_word)before_size}) == EMBED_NULL))
     {
         const unsigned long long start =
             EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = args->text, .at = args->at_u64,
@@ -184,7 +184,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
         }
         return;
     }
-    const char *open = NULL;
+    const char *open = EMBED_NULL;
     for (unsigned long long one = before_size; one > 0u; one -= 1u)
     {
         if (before[one - 1u] == '{')
@@ -193,8 +193,9 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
             break;
         }
     }
-    if ((open == NULL) ||
-        (memor.chr(&(MemoriaCfg){.src = open, .val = '}', .bytes = (embed_word)(before + before_size - open)}) != NULL))
+    if ((open == EMBED_NULL) ||
+        (memor.chr(&(MemoriaCfg){.src = open, .val = '}', .bytes = (embed_word)(before + before_size - open)}) !=
+         EMBED_NULL))
     {
         return;
     }
@@ -213,7 +214,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     {
         return;
     }
-    const char *const *keys = NULL;
+    const char *const *keys = EMBED_NULL;
     unsigned int count = 0u;
     if ((section_size == 9u) && (memor.cmp(&(MemoriaCfg){.src = section, .other = "libraries", .bytes = 9u}) == 0))
     {
@@ -231,7 +232,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
         count = 5u;
     }
     char detail_text[1u << 12u];
-    VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
+    VerbaLinea detail = {detail_text, EMBED_SIZEOF(detail_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "version-catalog-complete.key-of-section",
                                            .out = &detail,
                                            .names = (const char *const[]){"section"},
@@ -251,13 +252,13 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
 
 void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args)
 {
-    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_versions_owner);
-    if (versions == NULL)
+    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*versions), g_versions_owner);
+    if (versions == EMBED_NULL)
     {
         return;
     }
     // the catalog of this call starts zero
-    memor.set(&(MemoriaCfg){.dst = versions, .val = 0, .bytes = sizeof(*versions)});
+    memor.set(&(MemoriaCfg){.dst = versions, .val = 0, .bytes = EMBED_SIZEOF(*versions)});
     CliVersionCatalogTextSizeAtCtx named = *args;
     named.versions = versions;
     cli_versions_complete_read(&named);

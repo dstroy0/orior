@@ -61,7 +61,7 @@ static void reads_checked(void)
     r2d_skeleton_run_used(&(EachTextLengthCfg){.text = s_text, .length = text_length(s_text), .context = &used});
     cli_check(used.read && (bones == 2u) && (run.text == s_text) && (run.length == text_length(s_text)),
               "a text of the document goes into the run and to the use");
-    used.run = NULL;
+    used.run = EMBED_NULL;
     used.read = 0;
     r2d_skeleton_run_used(&(EachTextLengthCfg){.text = s_text, .length = text_length(s_text), .context = &used});
     cli_check(used.read, "a use with no run reads the text");
@@ -95,7 +95,7 @@ static int splices(const char *said, unsigned int first, unsigned int last, cons
 {
     static char s_cell[16];
     const embed_word bytes = (embed_word)text_length(said);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_cell, .src = said, .cap = sizeof(s_cell));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_cell, .src = said, .cap = EMBED_SIZEOF(s_cell));
     R2dSkeletonRun run = {.text = s_text, .length = text_length(s_text), .cell = s_cell};
     const unsigned int places[2] = {first, last};
     unsigned long long length = 0ULL;
@@ -103,7 +103,7 @@ static int splices(const char *said, unsigned int first, unsigned int last, cons
                .line = 1u);
     char *const made = EMBED_CALL(r2d_skeleton_run.spliced, R2dSkeletonRunCfg, .run = &run, .owner = g_view_owner,
                                   .length_out = &length);
-    if (made == NULL)
+    if (made == EMBED_NULL)
     {
         return 0;
     }
@@ -155,7 +155,7 @@ static void long_renamed(const Reddo2dSkeleton *skeleton, void *context)
     static const char *const s_names[1] = {"wing"};
     const unsigned int nodes[1] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)};
     R2dSkeletonRun run = {.key = text, .lines = text_lines, .owner = g_view_owner};
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     if (EMBED_CALL(r2d_skeleton_run.renamed, R2dSkeletonRunCfg, .run = &run, .skeleton_read = skeleton,
                    .nodes_read = nodes, .names_read = s_names, .nodes = 1u))
     {
@@ -164,7 +164,7 @@ static void long_renamed(const Reddo2dSkeleton *skeleton, void *context)
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = text, .src = s_put, .cap = LONG_TEXT);
     }
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &run);
-    if (run.cell != NULL)
+    if (run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(run.cell, g_view_owner);
     }

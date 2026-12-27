@@ -24,7 +24,7 @@
 #include "embed_types.h"
 
 // the bytes of one operand of a case: two words of the run channel
-static const unsigned long long s_carrier_operand_bytes = 2ULL * sizeof(unsigned int);
+static const unsigned long long s_carrier_operand_bytes = 2ULL * EMBED_SIZEOF(unsigned int);
 
 // the bytes of a register's name as a link writes it, its terminator among them. Then the registers one link reads at
 // max, and the characters of one link's text that a pattern reads at max
@@ -58,7 +58,7 @@ typedef PlatformArray CarrierLinks;
 // the links begun empty, on the temporary tier where `ephemeral` is 1
 static inline void carrier_links_begun(CarrierLinks *links, int ephemeral)
 {
-    platform_array_begun(links, sizeof(CarrierLink), platform_place_g_program_owner, ephemeral);
+    platform_array_begun(links, EMBED_SIZEOF(CarrierLink), platform_place_g_program_owner, ephemeral);
 }
 
 // the link at `at` [BORROWS]
@@ -126,7 +126,7 @@ struct CarrierPiece
 // the `length` bytes of `text` as a name, cut at the room
 static inline void carrier_named(CarrierName *name, const char *text, embed_word length)
 {
-    VerbaLinea line = mmgr_line_over(name->text, sizeof(name->text));
+    VerbaLinea line = mmgr_line_over(name->text, EMBED_SIZEOF(name->text));
     (void)mmgr_line_put_n(&line, text, length);
     (void)mmgr_line_finish(&line);
 }
@@ -163,9 +163,9 @@ static inline int carrier_piece_next(CarrierPiece text, char separator, embed_wo
     }
     // the separator is a char, and the call compares it as a byte
     const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text.text[*at],
-                                                       .bytes = text.length - *at, .val = (uint8_t)separator);
+                                                       .bytes = text.length - *at, .val = (embed_u8)separator);
     // a separator found lies within the text, past `*at`
-    const embed_word end = (found != NULL) ? (embed_word)(found - text.text) : text.length;
+    const embed_word end = (found != EMBED_NULL) ? (embed_word)(found - text.text) : text.length;
     piece->text = &text.text[*at];
     piece->length = end - *at;
     *at = end + 1u;
@@ -181,8 +181,8 @@ static inline unsigned long long carrier_separators_counted(CarrierPiece text, c
     {
         // the separator is a char, and the call compares it as a byte
         const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text.text[at],
-                                                           .bytes = text.length - at, .val = (uint8_t)separator);
-        if (found == NULL)
+                                                           .bytes = text.length - at, .val = (embed_u8)separator);
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -231,7 +231,7 @@ struct CarrierPatterns
 
 static CarrierPatterns s_carrier_patterns;
 
-// pattern `pattern` read on its first use [BORROWS]; NULL where it did not read
+// pattern `pattern` read on its first use [BORROWS]; EMBED_NULL where it did not read
 static inline const Regexp *carrier_pattern(unsigned int pattern)
 {
     static const char *const s_sources[3] = {"\\b(U?R[0-9]+|P[0-9]+)(\\.hi)?",
@@ -243,11 +243,11 @@ static inline const Regexp *carrier_pattern(unsigned int pattern)
         const RegexpWorkStateCfg work = {&patterns->regexp[pattern], &patterns->work[pattern]};
         regexp_on_capacity(&work);
         char why[256];
-        VerbaLinea error = mmgr_line_over(why, sizeof(why));
+        VerbaLinea error = mmgr_line_over(why, EMBED_SIZEOF(why));
         const RegexpSourceCfg source = {&patterns->regexp[pattern], s_sources[pattern], "", &error};
         patterns->read[pattern] = regexp_read(&source) ? 1 : -1;
     }
-    return (patterns->read[pattern] > 0) ? &patterns->regexp[pattern] : NULL;
+    return (patterns->read[pattern] > 0) ? &patterns->regexp[pattern] : EMBED_NULL;
 }
 
 // a text a pattern reads: its characters, each a byte of the text, and their count
@@ -273,7 +273,7 @@ static inline int carrier_search(unsigned int pattern, const CarrierCharacters *
                                  RegexpSpan *groups)
 {
     const Regexp *const regexp = carrier_pattern(pattern);
-    for (unsigned long long at = from; (regexp != NULL) && (at <= characters->length); at += 1ULL)
+    for (unsigned long long at = from; (regexp != EMBED_NULL) && (at <= characters->length); at += 1ULL)
     {
         const RegexpTextU32sCfg match = {regexp, characters->character, characters->length, at, groups};
         if (regexp_match_into(&match))
@@ -316,7 +316,7 @@ static inline int carrier_is(const CarrierName *name, const char *text)
 static inline CarrierLink carrier_link_read(CarrierPiece text)
 {
     CarrierLink link;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &link, .bytes = sizeof(link), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &link, .bytes = EMBED_SIZEOF(link), .val = 0);
     CarrierPiece rest = carrier_trimmed(text);
     if ((rest.length != 0u) && (rest.text[0] == '@'))
     {
@@ -362,7 +362,7 @@ static inline CarrierLink carrier_link_read(CarrierPiece text)
                 // an offset written 0x... reads as hex, and one written bare as decimal
                 const int hex = (offset.text[0] == '0') && ((offset.text[1] == 'x') || (offset.text[1] == 'X'));
                 link.offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex ? &offset.text[2] : offset.text,
-                                         .end = NULL, .base = hex ? 16u : 10u);
+                                         .end = EMBED_NULL, .base = hex ? 16u : 10u);
             }
         }
         CarrierName named[CARRIER_READS_MAX];
@@ -604,7 +604,7 @@ static inline void carrier_form_reads(const CarrierLinks *links, long cases_defi
             (carrier_definition(links, link.address_register.text, line_at) == cases_defined))
         {
             CarrierName loaded;
-            VerbaLinea loaded_line = mmgr_line_over(loaded.text, sizeof(loaded.text));
+            VerbaLinea loaded_line = mmgr_line_over(loaded.text, EMBED_SIZEOF(loaded.text));
             mmgr_line_put(&loaded_line, "[case ");
             mmgr_line_decimal(&loaded_line, link.offset / s_carrier_operand_bytes, 1u);
             mmgr_line_ch(&loaded_line, ']');
@@ -659,13 +659,13 @@ static inline void carrier_literals(CarrierPiece form_text, CarrierNumbers *lite
             const Regexp *const regexp = carrier_pattern(CARRIER_PATTERN_LITERAL);
             const RegexpTextU32sCfg match = {regexp, characters.character, characters.length, 0ULL, groups};
             // the pattern anchors at both ends, and a match from the first character is the whole operand's
-            if ((regexp != NULL) && regexp_match_into(&match) && (groups[0].to == characters.length))
+            if ((regexp != EMBED_NULL) && regexp_match_into(&match) && (groups[0].to == characters.length))
             {
                 CarrierName number;
                 carrier_named(&number, &operand.text[groups[1].from], (embed_word)(groups[1].to - groups[1].from));
                 const int hex = (number.text[0] == '0') && ((number.text[1] == 'x') || (number.text[1] == 'X'));
                 carrier_number_added(literals, EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                          .src = hex ? &number.text[2] : number.text, .end = NULL,
+                                                          .src = hex ? &number.text[2] : number.text, .end = EMBED_NULL,
                                                           .base = hex ? 16u : 10u));
             }
         }

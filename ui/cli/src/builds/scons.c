@@ -175,7 +175,7 @@ int cli_scons_keyword(const CliSconsFromCtx *args)
     const char *const part = args->file->text + args->from;
     const char *const eq =
         memor.chr(&(MemoriaCfg){.src = part, .val = '=', .bytes = (embed_word)(args->to - args->from)});
-    if (eq == NULL)
+    if (eq == EMBED_NULL)
     {
         return 0;
     }

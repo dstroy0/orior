@@ -17,7 +17,7 @@ static int lost_same(const char *one, const char *other)
 
 void spine_write_lost(SpineWrite *write, const char *table, const char *word)
 {
-    if (write->notes == NULL)
+    if (write->notes == EMBED_NULL)
     {
         spine_write_refused(write, 1, REDDO2D_UNKNOWN);
         return;
@@ -39,35 +39,36 @@ void spine_write_lost(SpineWrite *write, const char *table, const char *word)
     mmgr_line_ch(write->notes, '\n');
 }
 
-// The row of the key `key` in the newest ruleset, in the record of the name and the type of `record`. NULL is none
+// The row of the key `key` in the newest ruleset, in the record of the name and the type of `record`. EMBED_NULL is
+// none
 static const Reddo2dRule *lost_newest(const SpineWrite *write, const Reddo2dRuleRecord *record, const char *key)
 {
     const unsigned int newest = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = write->newest,
-                                           .name = record->name, .at = NULL, .type = record->type);
+                                           .name = record->name, .at = EMBED_NULL, .type = record->type);
     const unsigned int rule = (newest == REDDO2D_NONE)
                                   ? REDDO2D_NONE
                                   : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->newest,
                                                .record = newest, .key = key);
-    const Reddo2dRule *const row = (rule == REDDO2D_NONE) ? NULL : &write->newest->rules[rule];
-    return ((row != NULL) && (row->statement == REDDO2D_RULE_ROW)) ? row : NULL;
+    const Reddo2dRule *const row = (rule == REDDO2D_NONE) ? EMBED_NULL : &write->newest->rules[rule];
+    return ((row != EMBED_NULL) && (row->statement == REDDO2D_RULE_ROW)) ? row : EMBED_NULL;
 }
 
 int spine_write_rested(const SpineWrite *write, unsigned int record, const char *key, double value)
 {
     const Reddo2dRule *const row = lost_newest(write, &write->rules->records[record], key);
-    return (row != NULL) && (row->defaulted != 0u) && (spine_write_turned(row, value) == row->fallback);
+    return (row != EMBED_NULL) && (row->defaulted != 0u) && (spine_write_turned(row, value) == row->fallback);
 }
 
 void spine_write_texts_checked(SpineWrite *write, unsigned int record, const SpineSource *source)
 {
     const Reddo2dRuleRecord *const rows = &write->rules->records[record];
-    for (unsigned int at = 0u; (write->notes != NULL) && (at < SPINE_WRITE_TEXTS); at += 1u)
+    for (unsigned int at = 0u; (write->notes != EMBED_NULL) && (at < SPINE_WRITE_TEXTS); at += 1u)
     {
         const SpineWriteText *const text = &source->texts[at];
-        const int given = (text->key != NULL) && (text->length != 0u);
+        const int given = (text->key != EMBED_NULL) && (text->length != 0u);
         const int ruled = given && (EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules,
                                                .record = record, .key = text->key) != REDDO2D_NONE);
-        if (given && !ruled && (lost_newest(write, rows, text->key) != NULL))
+        if (given && !ruled && (lost_newest(write, rows, text->key) != EMBED_NULL))
         {
             spine_write_lost(write, rows->name, text->key);
         }

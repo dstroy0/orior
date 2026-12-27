@@ -12,7 +12,7 @@ static unsigned int s_stack_top = 0u;
 static void goodstein_refused(const char *why)
 {
     static const char s_head[] = "goodstein: ";
-    platform_terminal_write(1, s_head, (unsigned long long)(sizeof(s_head) - 1u));
+    platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));
     platform_terminal_write(
         1, why,
         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = why, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -74,7 +74,7 @@ unsigned int goodstein_terms(GoodsteinForm form)
 void goodstein_copied(GoodsteinNotation *to, const GoodsteinNotation *from)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->blocks, .src = from->blocks,
-               .bytes = (embed_word)from->count * sizeof(GoodsteinBlock));
+               .bytes = (embed_word)from->count * EMBED_SIZEOF(GoodsteinBlock));
     to->count = from->count;
 }
 
@@ -346,7 +346,7 @@ int goodstein_decrement(GoodsteinNotation *form, unsigned long long base)
     {
         const GoodsteinForm lowest_exponent = goodstein_exponent(whole, last);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = exponent->blocks, .src = lowest_exponent.blocks,
-                   .bytes = (embed_word)lowest_exponent.count * sizeof(GoodsteinBlock));
+                   .bytes = (embed_word)lowest_exponent.count * EMBED_SIZEOF(GoodsteinBlock));
         exponent->count = lowest_exponent.count;
         form->count = last;
     }

@@ -226,7 +226,8 @@ int qasm_rational_is_zero(const QasmRational *value)
 
 long qasm_rational_text(const QasmRational *value, char *text, embed_word capacity, EngineError *error)
 {
-    if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((value != EMBED_NULL) && (text != EMBED_NULL) && (capacity > 0u), value, error,
+                   ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }

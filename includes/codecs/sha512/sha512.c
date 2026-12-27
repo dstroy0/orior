@@ -65,7 +65,7 @@ static void sha512_compress(unsigned long long state[SHA512_STATE_WORDS], const 
         schedule[round] = small_sigma1 + schedule[round - 7u] + small_sigma0 + schedule[round - 16u];
     }
     unsigned long long work[SHA512_STATE_WORDS];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work, .src = state, .bytes = sizeof(work));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work, .src = state, .bytes = EMBED_SIZEOF(work));
     for (unsigned int round = 0u; round < SHA512_SCHEDULE_WORDS; round += 1u)
     {
         const unsigned long long big_sigma1 =
@@ -93,7 +93,7 @@ static void sha512_compress(unsigned long long state[SHA512_STATE_WORDS], const 
 
 void sha512_begun(Sha512 *sha)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sha->state, .src = s_initial_state, .bytes = sizeof(sha->state));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sha->state, .src = s_initial_state, .bytes = EMBED_SIZEOF(sha->state));
     sha->buffered = 0u;
     sha->taken = 0ULL;
 }

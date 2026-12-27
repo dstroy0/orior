@@ -38,7 +38,7 @@ int export_groups_masked(const Reddo2dAtlasGroup *groups, unsigned int count)
 
 void export_triangles_begun(const Reddo2dExportCfg *args, ExportTriangles *triangles)
 {
-    *triangles = (ExportTriangles){.table = NULL, .count = 0u};
+    *triangles = (ExportTriangles){.table = EMBED_NULL, .count = 0u};
     // the place of an owner is a row of the list of owners, which an unsigned int holds
     platform_text_begun(&triangles->text, TRIANGLES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
 }
@@ -63,7 +63,7 @@ static void triangles_mesh_put(const Reddo2dSkeleton *skeleton, const Reddo2dAtt
         if (whole)
         {
             // the line copies the bytes of the record
-            mmgr_line_put_n(&triangles->text.line, (const char *)(const void *)&record, sizeof(record));
+            mmgr_line_put_n(&triangles->text.line, (const char *)(const void *)&record, EMBED_SIZEOF(record));
         }
     }
 }
@@ -76,7 +76,7 @@ unsigned int export_triangles_put(const Reddo2dExportCfg *args, const Reddo2dAtl
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
         const Reddo2dAttachment *const mesh = export_mesh_of(skeleton, attachment);
-        const unsigned int shown = (mesh != NULL) ? export_images_of(args, attachment) : 0u;
+        const unsigned int shown = (mesh != EMBED_NULL) ? export_images_of(args, attachment) : 0u;
         for (unsigned int index = 0u; index < shown; index += 1u)
         {
             ExportImage named = {.attachment = at};
@@ -107,33 +107,33 @@ static int triangles_order(const void *left, const void *right)
     }
     // the difference of two bytes fits an int
     return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->points, .other = other->points,
-                           .bytes = sizeof(one->points));
+                           .bytes = EMBED_SIZEOF(one->points));
 }
 
 unsigned int export_triangles_sorted(const Reddo2dExportCfg *args, ExportTriangles *triangles)
 {
     const unsigned long long size = platform_text_size(&triangles->text);
     // the text is TRIANGLES_BYTES at most, and its count fits an unsigned int
-    triangles->count = (unsigned int)(size / sizeof(Reddo2dTextureTriangle));
+    triangles->count = (unsigned int)(size / EMBED_SIZEOF(Reddo2dTextureTriangle));
     if (triangles->count == 0u)
     {
         return REDDO2D_READ;
     }
     triangles->table = g_platform_guard->temporary_buf_alloc((embed_word)size, args->owner);
-    if ((triangles->table == NULL) || !platform_text_read(&triangles->text, 0ULL, triangles->table, size))
+    if ((triangles->table == EMBED_NULL) || !platform_text_read(&triangles->text, 0ULL, triangles->table, size))
     {
         return REDDO2D_NO_CELL;
     }
     // two equal triangles stay side by side, and the mask takes both
-    const int sorted =
-        (triangles->count < 2u) || (statement_sorted(triangles->table, triangles->count, sizeof(Reddo2dTextureTriangle),
-                                                     triangles_order, args->owner) != REDDO2D_NONE);
+    const int sorted = (triangles->count < 2u) ||
+                       (statement_sorted(triangles->table, triangles->count, EMBED_SIZEOF(Reddo2dTextureTriangle),
+                                         triangles_order, args->owner) != REDDO2D_NONE);
     return sorted ? REDDO2D_READ : REDDO2D_NO_CELL;
 }
 
 void export_triangles_ended(const Reddo2dExportCfg *args, ExportTriangles *triangles)
 {
-    if (triangles->table != NULL)
+    if (triangles->table != EMBED_NULL)
     {
         g_platform_guard->buf_release(triangles->table, args->owner);
     }

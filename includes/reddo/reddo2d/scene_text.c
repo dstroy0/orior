@@ -131,10 +131,10 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args)
     Reddo2dScene *const scene = args->scene;
     const Reddo2dGame *const game = args->game_read;
     scene->text_glyphs_count = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene->text_count, .val = 0, .bytes = sizeof(scene->text_count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene->text_count, .val = 0, .bytes = EMBED_SIZEOF(scene->text_count));
     text_gui_found(scene, game);
     scene->text_scale = (args->scale != 0u) ? args->scale : 1u;
-    if (args->program == NULL)
+    if (args->program == EMBED_NULL)
     {
         return REDDO2D_READ;
     }
@@ -148,7 +148,7 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args)
     const unsigned long long cover_bytes = (unsigned long long)size * 2ULL * FONT_PROGRAM_COLUMN(size);
     unsigned char *const room =
         (unsigned char *)g_platform_guard->temporary_buf_alloc(room_bytes + cover_bytes, args->owner);
-    if (room == NULL)
+    if (room == EMBED_NULL)
     {
         *args->line_out = game->font_line;
         return REDDO2D_NO_CELL;

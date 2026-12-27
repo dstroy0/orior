@@ -106,9 +106,9 @@ unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args)
     }
     // a deform key goes from 0 at its time to 1 at the time of the next key
     values[0] = (line == REDDO2D_TIMELINE_DEFORM) ? (args->end ? 1.0f : 0.0f) : values[0];
-    if (args->values_out != NULL)
+    if (args->values_out != EMBED_NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->values_out, .src = values, .bytes = sizeof(values));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->values_out, .src = values, .bytes = EMBED_SIZEOF(values));
     }
     return count;
 }
@@ -257,5 +257,5 @@ void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
             values[curve] = (float)from[first + curve];
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->values_out, .src = values, .bytes = sizeof(values));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->values_out, .src = values, .bytes = EMBED_SIZEOF(values));
 }

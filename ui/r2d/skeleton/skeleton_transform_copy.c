@@ -20,27 +20,27 @@ void r2d_skeleton_transform_copy_put(const R2dSkeletonTransformCopyCfg *args)
         Reddo2dEditTransform *const copy = &copied->copy[copied->count];
         copy->local = args->drag->local;
         copy->world = args->drag->world;
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = copy->name, .src = args->name, .cap = sizeof(copy->name));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = copy->name, .src = args->name, .cap = EMBED_SIZEOF(copy->name));
         copied->count += 1u;
     }
 }
 
-// the transform of `copied` with the name `name`, or NULL
+// the transform of `copied` with the name `name`, or EMBED_NULL
 static const Reddo2dEditTransform *transform_found(const R2dSkeletonTransformCopied *copied, const char *name)
 {
-    const Reddo2dEditTransform *found = NULL;
-    for (unsigned int at = 0u; (found == NULL) && (at < copied->count); at += 1u)
+    const Reddo2dEditTransform *found = EMBED_NULL;
+    for (unsigned int at = 0u; (found == EMBED_NULL) && (at < copied->count); at += 1u)
     {
         const int own = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = copied->copy[at].name, .other = name,
                                    .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE;
-        found = own ? &copied->copy[at] : NULL;
+        found = own ? &copied->copy[at] : EMBED_NULL;
     }
     return found;
 }
 
 int r2d_skeleton_transform_copy_named(const R2dSkeletonTransformCopyCfg *args)
 {
-    return transform_found(args->copied, args->name) != NULL;
+    return transform_found(args->copied, args->name) != EMBED_NULL;
 }
 
 const Reddo2dEditTransform *r2d_skeleton_transform_copy_given(const R2dSkeletonTransformCopyCfg *args)
@@ -50,7 +50,7 @@ const Reddo2dEditTransform *r2d_skeleton_transform_copy_given(const R2dSkeletonT
         return transform_found(args->copied, args->name);
     }
     const unsigned int place = (args->copied->count == 1u) ? 0u : args->at;
-    return (place < args->copied->count) ? &args->copied->copy[place] : NULL;
+    return (place < args->copied->count) ? &args->copied->copy[place] : EMBED_NULL;
 }
 
 void r2d_skeleton_transform_copy_ordered(const R2dSkeletonTransformCopyCfg *args)
@@ -61,7 +61,8 @@ void r2d_skeleton_transform_copy_ordered(const R2dSkeletonTransformCopyCfg *args
     {
         *order = (R2dSkeletonVertexOrder){.shape = args->shape};
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = order->picks, .other = picks, .bytes = sizeof(order->picks)) == 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = order->picks, .other = picks, .bytes = EMBED_SIZEOF(order->picks)) ==
+        0)
     {
         return;
     }

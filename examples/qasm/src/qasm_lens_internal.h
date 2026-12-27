@@ -45,7 +45,7 @@ typedef struct
     unsigned int word[QASM_LENS_STATE_WORDS];
 } QasmLensState;
 
-_Static_assert(sizeof(QasmLensState) == (4u * QASM_LENS_STATE_WORDS),
+_Static_assert(EMBED_SIZEOF(QasmLensState) == (4u * QASM_LENS_STATE_WORDS),
                "qasm lens: a state has no padding, so memcmp compares its words alone");
 
 typedef struct

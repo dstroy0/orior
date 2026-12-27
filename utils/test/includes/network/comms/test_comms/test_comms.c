@@ -61,11 +61,11 @@ static int message_recorded(const CommsRecvCfg *args)
         &(MemoriaCfg){.dst = received->channel, .src = args->channel, .bytes = CLI_UNITY_LENGTH(args->channel) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = received->from, .src = args->from, .bytes = CLI_UNITY_LENGTH(args->from) + 1u});
     const unsigned long long copy_len =
-        (args->size < sizeof(received->body) - 1u) ? args->size : sizeof(received->body) - 1u;
+        (args->size < EMBED_SIZEOF(received->body) - 1u) ? args->size : EMBED_SIZEOF(received->body) - 1u;
     memor.cpy(&(MemoriaCfg){.dst = received->body, .src = args->body, .bytes = copy_len});
     received->body[copy_len] = '\0';
     const unsigned long long at = CLI_UNITY_LENGTH(received->order);
-    VerbaLinea order = {received->order + at, sizeof(received->order) - at, 0ULL};
+    VerbaLinea order = {received->order + at, EMBED_SIZEOF(received->order) - at, 0ULL};
     mmgr_line_put(&order, (at > 0ULL) ? "|" : "");
     mmgr_line_put(&order, args->channel);
     (void)mmgr_line_finish(&order);
@@ -121,8 +121,8 @@ static void keys_run_result(void)
         return;
     }
     s_keys_run_result = 1;
-    (void)part_registered("one", 0, 0u, NULL, 0u, NULL, 0u, s_key_one, why);
-    (void)part_registered("two", 0, 0u, NULL, 0u, NULL, 0u, s_key_two, why);
+    (void)part_registered("one", 0, 0u, EMBED_NULL, 0u, EMBED_NULL, 0u, s_key_one, why);
+    (void)part_registered("two", 0, 0u, EMBED_NULL, 0u, EMBED_NULL, 0u, s_key_two, why);
 }
 
 // a part of the channels below runs that registers other parts below it, once for the process
@@ -141,22 +141,23 @@ static void under_run_result(void)
         return;
     }
     s_under_run_result = 1;
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)part_registered("runs", 0, 0u, s_runs, 1u, s_runs, 1u, runs, why);
     s_under_created = EMBED_CALL(comms_name.register_under, CommsNameCfg, .parent = runs, .name = "run 7",
                                  .has_process = 1, .process = 7u, .listen = s_run, .listens = 1u, .send_grant = s_run,
                                  .send_grants = 1u, .key_out = run, .err_msg = &err_msg);
     (void)EMBED_CALL(comms_key_process.process_get, CommsKeyProcessCfg, .key = run,
                      .process_pointer = &s_under_process);
-    VerbaLinea greedy_error = {s_greedy_error, sizeof(s_greedy_error), 0ULL};
-    s_greedy_created = EMBED_CALL(comms_name.register_under, CommsNameCfg, .parent = runs, .name = "greedy",
-                                  .has_process = 0, .process = 0u, .listen = s_rust, .listens = 1u, .send_grant = NULL,
-                                  .send_grants = 0u, .key_out = greedy, .err_msg = &greedy_error);
+    VerbaLinea greedy_error = {s_greedy_error, EMBED_SIZEOF(s_greedy_error), 0ULL};
+    s_greedy_created =
+        EMBED_CALL(comms_name.register_under, CommsNameCfg, .parent = runs, .name = "greedy", .has_process = 0,
+                   .process = 0u, .listen = s_rust, .listens = 1u, .send_grant = EMBED_NULL, .send_grants = 0u,
+                   .key_out = greedy, .err_msg = &greedy_error);
     (void)mmgr_line_finish(&greedy_error);
     err_msg.at = 0ULL;
     s_all_created = EMBED_CALL(comms_name.register_under, CommsNameCfg, .parent = runs, .name = "greedy",
-                               .has_process = 0, .process = 0u, .listen = NULL, .listens = 0u, .send_grant = s_all,
-                               .send_grants = 1u, .key_out = greedy, .err_msg = &err_msg);
+                               .has_process = 0, .process = 0u, .listen = EMBED_NULL, .listens = 0u,
+                               .send_grant = s_all, .send_grants = 1u, .key_out = greedy, .err_msg = &err_msg);
 }
 
 // a listener that leaves, once for the process
@@ -173,8 +174,8 @@ static void leave_run_result(void)
         return;
     }
     s_leave_run_result = 1;
-    (void)part_registered("leaving window", 0, 0u, s_all, 1u, NULL, 0u, window, why);
-    (void)part_registered("leaving server", 0, 0u, NULL, 0u, s_files, 1u, server, why);
+    (void)part_registered("leaving window", 0, 0u, s_all, 1u, EMBED_NULL, 0u, window, why);
+    (void)part_registered("leaving server", 0, 0u, EMBED_NULL, 0u, s_files, 1u, server, why);
     (void)part_listening(window, "left", &s_left, why);
     EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = window);
     s_left_delivered = body_sent(server, "left", "1", why);

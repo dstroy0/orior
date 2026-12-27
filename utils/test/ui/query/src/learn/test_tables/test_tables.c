@@ -10,11 +10,11 @@
 // The vendor's archive takes its name from the version. A path goes into the container as the container sees it. The
 // suite keeps the architectures that the words name, and it refuses one past its room
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/compute/learn/tables_internal.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -54,8 +54,8 @@ void test_the_version_is_read_off_nvcc(void)
         "Cuda compilation tools, release 13.3, V13.3.73\nBuild cuda_13.3.r13.3/compiler.38244171_0";
     char version[64];
     TEST_ASSERT_TRUE(EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx,
-                                .output = (const unsigned char *)s_version, .size = sizeof(s_version) - 1u,
-                                .version = version, .capacity = sizeof(version)));
+                                .output = (const unsigned char *)s_version, .size = EMBED_SIZEOF(s_version) - 1u,
+                                .version = version, .capacity = EMBED_SIZEOF(version)));
     TEST_ASSERT_EQUAL_STRING("13.3.73", version);
 }
 
@@ -64,8 +64,8 @@ void test_a_v_inside_a_word_is_not_the_version(void)
     static const char s_version[] = "NVIDIA (R) Cuda compiler driver\nVolta V12.8.93\n";
     char version[64];
     TEST_ASSERT_TRUE(EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx,
-                                .output = (const unsigned char *)s_version, .size = sizeof(s_version) - 1u,
-                                .version = version, .capacity = sizeof(version)));
+                                .output = (const unsigned char *)s_version, .size = EMBED_SIZEOF(s_version) - 1u,
+                                .version = version, .capacity = EMBED_SIZEOF(version)));
     TEST_ASSERT_EQUAL_STRING("12.8.93", version);
 }
 
@@ -74,7 +74,7 @@ void test_no_version_is_read_off_nothing(void)
     char version[64];
     TEST_ASSERT_FALSE(EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx,
                                  .output = (const unsigned char *)"nothing", .size = 7ULL, .version = version,
-                                 .capacity = sizeof(version)));
+                                 .capacity = EMBED_SIZEOF(version)));
 }
 
 void test_the_architectures_are_read_off_nvcc(void)
@@ -82,8 +82,8 @@ void test_the_architectures_are_read_off_nvcc(void)
     static const char s_arches[] = "compute_75 compute_80 compute_120\n";
     char arches[8][16];
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(query_tables_internal.architectures_get, QueryTablesCtx,
-                                          .output = (const unsigned char *)s_arches, .size = sizeof(s_arches) - 1u,
-                                          .arches = arches));
+                                          .output = (const unsigned char *)s_arches,
+                                          .size = EMBED_SIZEOF(s_arches) - 1u, .arches = arches));
     TEST_ASSERT_EQUAL_STRING("sm_75", arches[0]);
     TEST_ASSERT_EQUAL_STRING("sm_80", arches[1]);
     TEST_ASSERT_EQUAL_STRING("sm_120", arches[2]);
@@ -93,7 +93,7 @@ void test_the_vendors_archive_is_named_by_version(void)
 {
     char archive[128];
     EMBED_CALL(query_tables_capacity_internal.archive_by_name, QueryTablesCapacityCtx, .version_read = "13.3.73",
-               .archive = archive, .capacity = sizeof(archive));
+               .archive = archive, .capacity = EMBED_SIZEOF(archive));
     TEST_ASSERT_EQUAL_STRING("cuda_nvdisasm-linux-x86_64-13.3.73-archive", archive);
 }
 
@@ -109,16 +109,16 @@ void test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_ref
 {
     static char s_arches[QUERY_ARCHITECTURES_MAX][16];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     static const char *const s_named[2] = {"sm_86", "sm_90abcdefghij"};
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(query_tables_err_msg_internal.architectures, QueryTablesErrMsgCtx,
-                                          .err_msg = &err_msg, .context = NULL, .run = NULL, .words = s_named,
-                                          .count = 2u, .arches = s_arches));
+                                          .err_msg = &err_msg, .context = EMBED_NULL, .run = EMBED_NULL,
+                                          .words = s_named, .count = 2u, .arches = s_arches));
     TEST_ASSERT_EQUAL_STRING("sm_90abcdefghij", s_arches[1]);
     static const char *const s_long[2] = {"sm_86", "sm_90abcdefghijk"};
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(query_tables_err_msg_internal.architectures, QueryTablesErrMsgCtx,
-                                          .err_msg = &err_msg, .context = NULL, .run = NULL, .words = s_long,
-                                          .count = 2u, .arches = s_arches));
+                                          .err_msg = &err_msg, .context = EMBED_NULL, .run = EMBED_NULL,
+                                          .words = s_long, .count = 2u, .arches = s_arches));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING("sm_90abcdefghijk is no architecture: an architecture's name holds 15 bytes at most", why);
 }
@@ -154,7 +154,7 @@ void test_only_a_compute_word_of_an_architectures_length_names_one(void)
     static const char s_words[] = "sm_86 compute_ compute_1234567890 abcdefgh_10 compute_86";
     char arches[8][16];
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(query_tables_internal.architectures_get, QueryTablesCtx,
-                                          .output = (const unsigned char *)s_words, .size = sizeof(s_words) - 1u,
+                                          .output = (const unsigned char *)s_words, .size = EMBED_SIZEOF(s_words) - 1u,
                                           .arches = arches));
     TEST_ASSERT_EQUAL_STRING("sm_86", arches[0]);
 }
@@ -194,7 +194,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -203,12 +203,13 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the step that ends with a code and that code. Then the text that nvcc
+// The step that fails, EMBED_NULL for none. Then the step that ends with a code and that code. Then the text that nvcc
 // writes, and whether the vendor's archive holds the disassembler
 static const char *s_refused;
 static const char *s_coded;
@@ -222,8 +223,9 @@ static char s_ran[4096];
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -240,7 +242,7 @@ static int program_given(const QueryEachRolePathCapacityErrMsgCfg *args)
                                                                : "other";
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = name, .cap = args->capacity});
     char step[32];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "role:");
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
@@ -252,21 +254,22 @@ static const QueryPrograms s_programs = {.program = program_given};
 // a run by its name, which is its step. Tar unpacks the disassembler where the archive holds it
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
-    VerbaLinea line = {s_ran, sizeof(s_ran), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {s_ran, EMBED_SIZEOF(s_ran), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at == 0u) ? "" : " ");
         mmgr_line_put(&line, args->words[at]);
     }
     (void)mmgr_line_finish(&line);
-    *args->code = ((s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u}))
-                      ? s_code
-                      : 0LL;
+    *args->code =
+        ((s_coded != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u}))
+            ? s_code
+            : 0LL;
     const int fails = refused(args->name, args->err_msg);
     if (!fails && s_archive_whole && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "tar", .cap = 64u}))
     {
         char program[QUERY_PATH_MAX_LEN];
-        VerbaLinea path = {program, sizeof(program), 0ULL};
+        VerbaLinea path = {program, EMBED_SIZEOF(program), 0ULL};
         mmgr_line_put(&path, args->words[4]);
         mmgr_line_put(&path, "/cuda_nvdisasm-linux-x86_64-12.8.93-archive/bin");
         (void)mmgr_line_finish(&path);
@@ -286,11 +289,11 @@ static int latest_given(const QueryCountNameCtx *args)
     *args->bytes_u8s = (const unsigned char *)s_nvcc_text;
     *args->size_pointer = CLI_UNITY_LENGTH(s_nvcc_text);
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "kept:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
-    return !refused(step, NULL);
+    return !refused(step, EMBED_NULL);
 }
 
 static void print_given(const QueryTextCtx *args)
@@ -317,7 +320,7 @@ static char s_out[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryRun s_run;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -328,21 +331,21 @@ static const char *why_read(void)
 static void tables_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
-    s_coded = NULL;
+    s_refused = EMBED_NULL;
+    s_coded = EMBED_NULL;
     s_code = 0LL;
     s_nvcc_text = "compute_75 compute_86\n";
     s_archive_whole = 1;
     s_ran[0] = '\0';
     cli_unity_folder("tables", s_case_root);
-    VerbaLinea line = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea line = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     mmgr_line_put(&line, s_case_root);
     mmgr_line_put(&line, "/" QUERY_TABLES_OUT);
     (void)mmgr_line_finish(&line);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_case_root;
     s_context.programs = &s_programs;
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
     s_err.at = 0ULL;
     s_why[0] = '\0';
 }
@@ -352,7 +355,7 @@ static unsigned int listed(char (*arches)[16])
 {
     s_err.at = 0ULL;
     return EMBED_CALL(query_tables_err_msg_internal.architectures, QueryTablesErrMsgCtx, .err_msg = &s_err,
-                      .context = &s_context, .run = &s_run, .words = NULL, .count = 0u, .arches = arches);
+                      .context = &s_context, .run = &s_run, .words = EMBED_NULL, .count = 0u, .arches = arches);
 }
 
 void test_with_no_words_the_architectures_are_those_the_compiler_lists(void)
@@ -475,13 +478,12 @@ static void out_file(const char *relative)
 {
     char path[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_out);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, relative);
     (void)mmgr_line_finish(&line);
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));
@@ -513,7 +515,7 @@ void test_the_key_is_written_and_compiled_for_an_architecture(void)
     CLI_TEST_ASSERT_CONTAINS("nvcc -arch=sm_86 -cubin -o ", s_ran);
     CLI_TEST_ASSERT_CONTAINS("/cubins/key.cu", s_ran);
     char key[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {key, sizeof(key), 0ULL};
+    VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&line, s_out);
     mmgr_line_put(&line, "/cubins/key.cu");
     (void)mmgr_line_finish(&line);

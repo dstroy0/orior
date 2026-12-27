@@ -37,7 +37,7 @@ static int text_read(const char *text, embed_word length)
     const unsigned int bytes = (unsigned int)length;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = bytes,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -51,12 +51,12 @@ static int text_read(const char *text, embed_word length)
 static int made_matches(unsigned int kind, const unsigned int *bones, unsigned int count, unsigned int target,
                         const char *statement)
 {
-    if (!text_read(s_text, sizeof(s_text) - 1u))
+    if (!text_read(s_text, EMBED_SIZEOF(s_text) - 1u))
     {
         return 0;
     }
     char block[CHECK_TEXT] = {0};
-    VerbaLinea out = mmgr_line_over(block, sizeof(block));
+    VerbaLinea out = mmgr_line_over(block, EMBED_SIZEOF(block));
     unsigned int line = 0u;
     const int made =
         EMBED_CALL(reddo2d_edit_constraint.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .kind = kind,
@@ -66,7 +66,7 @@ static int made_matches(unsigned int kind, const unsigned int *bones, unsigned i
         return !made;
     }
     char text[CHECK_TEXT] = {0};
-    VerbaLinea whole = mmgr_line_over(text, sizeof(text));
+    VerbaLinea whole = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&whole, CHECK_HEAD);
     mmgr_line_put(&whole, block);
     mmgr_line_put(&whole, CHECK_TAIL);
@@ -81,7 +81,7 @@ static int named_matches(const char *statement, const unsigned int *bones, unsig
                          const char *changed)
 {
     char text[CHECK_TEXT] = {0};
-    VerbaLinea whole = mmgr_line_over(text, sizeof(text));
+    VerbaLinea whole = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&whole, CHECK_HEAD);
     mmgr_line_put(&whole, statement);
     mmgr_line_put(&whole, "\n");
@@ -91,7 +91,7 @@ static int named_matches(const char *statement, const unsigned int *bones, unsig
         return 0;
     }
     char put[CHECK_TEXT] = {0};
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     const int named = EMBED_CALL(
         reddo2d_edit_constraint.named, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .constraint = 0u,
         .kind = s_skeleton.constraints[0].kind, .bones = bones, .count = count, .target = target, .text = statement,
@@ -111,22 +111,22 @@ static int named_matches(const char *statement, const unsigned int *bones, unsig
 static int ordered_matches(const unsigned int *order, const char *changed)
 {
     static const char s_three[] = CHECK_HEAD CHECK_THREE CHECK_TAIL;
-    if (!text_read(s_three, sizeof(s_three) - 1u))
+    if (!text_read(s_three, EMBED_SIZEOF(s_three) - 1u))
     {
         return 0;
     }
     char put[CHECK_TEXT] = {0};
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_constraint.ordered, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .order_read = order,
-                   .text = s_three, .length = (unsigned int)(sizeof(s_three) - 1u), .out = &out, .places_out = places);
+    const int made = EMBED_CALL(
+        reddo2d_edit_constraint.ordered, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .order_read = order,
+        .text = s_three, .length = (unsigned int)(EMBED_SIZEOF(s_three) - 1u), .out = &out, .places_out = places);
     if (changed[0] == '\0')
     {
         return !made;
     }
     char text[CHECK_TEXT] = {0};
-    VerbaLinea whole = mmgr_line_over(text, sizeof(text));
+    VerbaLinea whole = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&whole, CHECK_HEAD);
     mmgr_line_put(&whole, put);
     mmgr_line_put(&whole, CHECK_TAIL);
@@ -147,7 +147,7 @@ static void order_checked(void)
     static const char s_three[] = CHECK_HEAD CHECK_THREE CHECK_TAIL;
     unsigned int now[REDDO2D_CONSTRAINTS] = {0u};
     unsigned int settled[REDDO2D_CONSTRAINTS] = {0u};
-    const int read = text_read(s_three, sizeof(s_three) - 1u);
+    const int read = text_read(s_three, EMBED_SIZEOF(s_three) - 1u);
     if (read)
     {
         constraint_order_read(&s_skeleton, now);
@@ -160,7 +160,7 @@ static void order_checked(void)
     static const char s_foldered[] =
         CHECK_HEAD "ik legs/a bones root.arm target \"far goal\" order 0\ntransform legs/b bones \"far goal\" "
                    "target root order 2\nphysics c bone root.arm.palm order 1\n" CHECK_TAIL;
-    const int nested = text_read(s_foldered, sizeof(s_foldered) - 1u);
+    const int nested = text_read(s_foldered, EMBED_SIZEOF(s_foldered) - 1u);
     if (nested)
     {
         constraint_order_foldered(&s_skeleton, "legs/", now);
@@ -180,10 +180,10 @@ static void order_checked(void)
                   ordered_matches(s_twice, ""),
               "a new order changes the statements that need it alone, and each constraint is in it once");
     char block[CHECK_TEXT] = {0};
-    VerbaLinea out = mmgr_line_over(block, sizeof(block));
+    VerbaLinea out = mmgr_line_over(block, EMBED_SIZEOF(block));
     unsigned int line = 0u;
     static const unsigned int s_arm[1] = {CHECK_ARM};
-    const int made = text_read(s_three, sizeof(s_three) - 1u) &&
+    const int made = text_read(s_three, EMBED_SIZEOF(s_three) - 1u) &&
                      EMBED_CALL(reddo2d_edit_constraint.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
                                 .kind = REDDO2D_CONSTRAINT_IK, .bones = s_arm, .count = 1u, .target = CHECK_GOAL,
                                 .out = &out, .lines_out = &line);

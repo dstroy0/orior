@@ -16,8 +16,8 @@ typedef struct CliHistoryBeforeCfg CliHistoryBeforeCfg;
 typedef struct CliHistoryCfg CliHistoryCfg;
 
 // `size` bytes of `text` stored as the newest snapshot of the file at `path` under the tree at `root`. Where the file
-// has none yet and `before` is not NULL, `before_size` bytes of `before`, the text that the file contained, go ahead of
-// it. 1, or 0 with why given
+// has none yet and `before` is not EMBED_NULL, `before_size` bytes of `before`, the text that the file contained, go
+// ahead of it. 1, or 0 with why given
 int cli_history_save(const CliHistoryBeforeCfg *args);
 // the text of the snapshot stored at `at` put into `out`: 1, or 0 with why given
 int cli_history_read(const CliHistoryCfg *args);

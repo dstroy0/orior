@@ -117,13 +117,13 @@ unsigned int skeleton_step_merge_put(const SkeletonStepCfg *args)
     R2dSkeletonSkinCopy copy = skeleton_read_merge_copy(&(SkeletonReadCfg){.state = args->state});
     // the pane is of Duplicate again after this drop
     char into[REDDO2D_CHAIN_BYTES];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = into, .src = copy.into, .cap = sizeof(into));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = into, .src = copy.into, .cap = EMBED_SIZEOF(into));
     args->owns->picked->merge_into[0] = '\0';
     copy.into = into;
-    MergeRead read = {.copy = &copy,
-                      .nodes =
-                          g_platform_guard->temporary_buf_alloc(MERGE_NODES * sizeof(unsigned int), g_skeleton_owner)};
-    if (read.nodes == NULL)
+    MergeRead read = {
+        .copy = &copy,
+        .nodes = g_platform_guard->temporary_buf_alloc(MERGE_NODES * EMBED_SIZEOF(unsigned int), g_skeleton_owner)};
+    if (read.nodes == EMBED_NULL)
     {
         return 0u;
     }
@@ -155,7 +155,7 @@ unsigned int skeleton_step_merge_put(const SkeletonStepCfg *args)
         {
             // the copies do not go, and the attachments of the skin come back
             char why[ERR_MSG_MAX_LEN];
-            VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+            VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
             (void)EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = args->key, .name = "undo", .err_msg = &err_msg);
         }
         read.links = 0u;
@@ -175,14 +175,14 @@ unsigned int skeleton_step_merge_put(const SkeletonStepCfg *args)
     {
         return 0u;
     }
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     // the skin that took the drop is the selection
     const SkeletonTree *const tree = args->state->tree;
     for (unsigned int row = 0u; row < tree->rows; row += 1u)
     {
-        const int own =
-            (tree->tree[row].kind == REDDO2D_TREE_SKIN) &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = tree->tree[row].name, .other = into, .cap = sizeof(into));
+        const int own = (tree->tree[row].kind == REDDO2D_TREE_SKIN) &&
+                        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = tree->tree[row].name, .other = into,
+                                   .cap = EMBED_SIZEOF(into));
         line = own ? tree->tree[row].line : line;
         args->owns->picked->skin_row = own ? row : args->owns->picked->skin_row;
     }

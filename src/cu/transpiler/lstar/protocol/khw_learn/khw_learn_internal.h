@@ -248,7 +248,7 @@ typedef struct
 int khw_turning_case(KhwAnswered *form, KhwStaged *stage);
 // The answer that `question` of the form of `stage` must give over the turn case of the stage. For a wide form, it is
 // the record that the host computes for the low word (wide_recorded). The parameter reads the address of the cases of
-// `question`, or 0 where `question` is NULL. For any other form, it is the answer of the stage
+// `question`, or 0 where `question` is EMBED_NULL. For any other form, it is the answer of the stage
 unsigned long long khw_stage_expected(const KhwStaged *stage, const RunQuestion *question);
 // The address of the wide frame form `form`, from the load or the store of the frame that the pass keeps, with no
 // question. The address is the field that holds the run of the address operand of the kept form. The runs of `form`

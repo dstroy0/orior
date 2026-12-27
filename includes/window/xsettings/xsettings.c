@@ -40,7 +40,7 @@ static int xsettings_found(const XsettingsCtx *args)
 {
     const unsigned char *const data = args->list->data;
     const unsigned long long size = args->list->size;
-    if ((data == NULL) || (size < XSETTINGS_HEAD))
+    if ((data == EMBED_NULL) || (size < XSETTINGS_HEAD))
     {
         return 0;
     }
@@ -95,7 +95,7 @@ int xsettings_animations(const XsettingsCfg *args)
 {
     unsigned long long value_at = 0ULL;
     if (!EMBED_CALL(xsettings_found, XsettingsCtx, .list = args, .name = s_animations,
-                    .name_size = sizeof(s_animations) - 1u, .type = XSETTINGS_INTEGER, .value_at = &value_at))
+                    .name_size = EMBED_SIZEOF(s_animations) - 1u, .type = XSETTINGS_INTEGER, .value_at = &value_at))
     {
         return 0;
     }
@@ -108,7 +108,7 @@ int xsettings_theme_dark(const XsettingsCfg *args)
 {
     unsigned long long value_at = 0ULL;
     if (!EMBED_CALL(xsettings_found, XsettingsCtx, .list = args, .name = s_theme_name,
-                    .name_size = sizeof(s_theme_name) - 1u, .type = XSETTINGS_STRING, .value_at = &value_at))
+                    .name_size = EMBED_SIZEOF(s_theme_name) - 1u, .type = XSETTINGS_STRING, .value_at = &value_at))
     {
         return 0;
     }

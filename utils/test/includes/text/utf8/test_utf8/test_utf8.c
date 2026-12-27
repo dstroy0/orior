@@ -23,7 +23,7 @@ void tearDown(void)
 
 // the bytes of the well-formed character at `at` of the string literal `text_`, its size its bytes before the 0
 #define WHOLE_AT(text_, at_)                                                                                           \
-    EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (text_), .at = (at_), .size = sizeof(text_) - 1u)
+    EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (text_), .at = (at_), .size = EMBED_SIZEOF(text_) - 1u)
 
 void test_whole_takes_ascii_and_two_byte_characters(void)
 {
@@ -81,7 +81,7 @@ void test_whole_takes_no_character_cut_short_or_broken(void)
 
 // the character at `at` of the string literal `text_`, its bytes into `length`
 #define CHARACTER_AT(text_, at_, length_)                                                                              \
-    EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = (text_), .at = (at_), .size = sizeof(text_) - 1u,                 \
+    EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = (text_), .at = (at_), .size = EMBED_SIZEOF(text_) - 1u,           \
                .length = (length_))
 
 void test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead(void)

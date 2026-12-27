@@ -63,9 +63,9 @@ typedef struct GuiEditorCfg GuiEditorCfg;
 #define GUI_FIND_TOGGLE 26
 #define GUI_FIND_COUNT 88
 
-// The editor. It holds the displayed view's frame, read for the window's call alone (editor/view.h), NULL for none.
-// Then the key of the text whose token names it colors, empty for none. Then the count and the serial of its names
-// table as the window last read them (editor/document.h).
+// The editor. It holds the displayed view's frame, read for the window's call alone (editor/view.h), EMBED_NULL for
+// none. Then the key of the text whose token names it colors, empty for none. Then the count and the serial of its
+// names table as the window last read them (editor/document.h).
 //
 // Then the caret's ink, 0 to 255 of its color, which the window sets before a draw where its breath is. Then the
 // caret's rectangle as last drawn, and whether the window kept the pixels under it, with those pixels, row after row.
@@ -95,11 +95,11 @@ typedef struct
     const Palette *colored_palette;
     // whether a space draws as a middle dot and a tab as an arrow, in the quietest text color
     int whitespace;
-    // The commit that last changed each line of the displayed file, NULL while Git Blame is off. Each row then shows
-    // its commit's author and day in a column of GUI_EDITOR_HISTORY_CELLS cells before its number
+    // The commit that last changed each line of the displayed file, EMBED_NULL while Git Blame is off. Each row then
+    // shows its commit's author and day in a column of GUI_EDITOR_HISTORY_CELLS cells before its number
     const CliLineHistory *history;
-    // the displayed file's path under the tree, NULL for none. A row of a line with a breakpoint shows a dot before its
-    // number. A row of a bookmarked line shows a ribbon at the gutter's left edge
+    // the displayed file's path under the tree, EMBED_NULL for none. A row of a line with a breakpoint shows a dot
+    // before its number. A row of a bookmarked line shows a ribbon at the gutter's left edge
     const char *path;
     // whether Column Selection Mode is on. A selection across lines then shows as a block, on each of its lines the
     // span between the anchor's and the cursor's units
@@ -111,7 +111,7 @@ typedef struct
     // whether each bracket of a pair shows in a color of its depth. The colors are the terminal's bright yellow,
     // magenta and cyan in turn
     int pairs;
-    // The hints that show in the text and not in it, NULL for none. A hint shows on its line where its key is the
+    // The hints that show in the text and not in it, EMBED_NULL for none. A hint shows on its line where its key is the
     // frame's key. It takes its cells before the unit at its column, and the code after it moves right by them. The
     // caret and the selection go round it, and a press on it is a press before that unit
     const HintsShown *hints;
@@ -143,7 +143,7 @@ void gui_editor_set_margin(const GuiEditorSetCfg *args);
 void gui_editor_set_caret_color(const GuiEditorSetCfg *args);
 // The pixels `scroll_y` and `scroll_x` that the view scrolled past its first row and its first cell
 void gui_editor_set_scroll(const GuiEditorSetCfg *args);
-// the text whose names the editor colors, `key`, with the count and the serial of its names. NULL is no text
+// the text whose names the editor colors, `key`, with the count and the serial of its names. EMBED_NULL is no text
 void gui_editor_set_names(const GuiEditorSetCfg *args);
 // The editor of the second split shows spaces, a block selection and pairs as the first does. Its line at the
 // formatter's width shows where `on` is 1 and the first shows it

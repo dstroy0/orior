@@ -21,9 +21,9 @@ typedef struct CliCommandJobCfg CliCommandJobCfg;
 // call has it, as a menu's row gives it. Without the item the call reads the first item of the name
 int cli_command_job_is(const CliCommandJobCfg *args);
 // The command `name` with its `count` `words` begun on a bounded job, with a printed tab of its own. It runs on the
-// tree at `root`, or on none where `root` is NULL. 1, or 0 with why given. A refusal comes where the command serves
-// another process on its standard streams, or a command runs already. It also comes where the words pass their room,
-// or no tab or thread is free
+// tree at `root`, or on none where `root` is EMBED_NULL. 1, or 0 with why given. A refusal comes where the command
+// serves another process on its standard streams, or a command runs already. It also comes where the words pass their
+// room, or no tab or thread is free
 int cli_command_job_start(const CliCommandJobCfg *args);
 // the wait for the job of the last command, before the window ends
 void cli_command_job_waited(void);
@@ -33,9 +33,9 @@ int cli_command_job_runs(const CliCommandJobCfg *args);
 struct CliCommandJobCfg
 {
     const char *name;
-    // The catalog's item that the person chose, or NULL where the command comes by its name alone. Two items can give
-    // one name, as Preferences' keys and Help's keys do, and a name alone reads as the first of them. A row that a part
-    // builds reads as its name alone
+    // The catalog's item that the person chose, or EMBED_NULL where the command comes by its name alone. Two items can
+    // give one name, as Preferences' keys and Help's keys do, and a name alone reads as the first of them. A row that a
+    // part builds reads as its name alone
     const CommandLineItem *item;
     const char *const *words;
     unsigned int count;

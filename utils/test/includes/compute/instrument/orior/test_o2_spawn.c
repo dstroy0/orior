@@ -29,7 +29,7 @@
  *   The premise that the target is unique is checked instead of assumed: a repeated target would stall the
  *   descent at its true-occurrence count, and that is a different outcome.
  *
- *   NULL. A flat field matches the needle at every alignment. No probe prunes anything and the
+ *   EMBED_NULL. A flat field matches the needle at every alignment. No probe prunes anything and the
  *   destroy rule ends the composition at depth zero with every alignment still located. A field with
  *   no cheap condition errors, it does not answer.
  *
@@ -162,7 +162,7 @@ static int o2_case_found_past_cap(void)
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int failed = 0;
 
-    if ((corpus == NULL) || (survivors == NULL))
+    if ((corpus == EMBED_NULL) || (survivors == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -289,7 +289,7 @@ static int o2_case_flat_errors(void)
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int failed = 0;
 
-    if ((corpus == NULL) || (survivors == NULL))
+    if ((corpus == EMBED_NULL) || (survivors == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -306,7 +306,7 @@ static int o2_case_flat_errors(void)
     // and prunes nothing.
     embed_u8 needle[O2_NEEDLE];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = corpus, .bytes = O2_CORPUS, .val = 'q');
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = sizeof(needle), .val = 'q');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = EMBED_SIZEOF(needle), .val = 'q');
 
     embed_word depth = 0u;
     embed_u64 survivor_sum = 0u;
@@ -368,7 +368,7 @@ static int o2_case_anytime_superset(void)
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int failed = 0;
 
-    if ((corpus == NULL) || (survivors == NULL))
+    if ((corpus == EMBED_NULL) || (survivors == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -468,7 +468,7 @@ static int o2_case_cost_boundary(void)
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
-    if ((corpus == NULL) || (survivors == NULL))
+    if ((corpus == EMBED_NULL) || (survivors == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -511,7 +511,7 @@ static int o2_case_cost_boundary(void)
         corpus[at] = (embed_u8)(((o2_next(&skew_state) % 10u) == 0u) ? 1u : 0u);
     }
     embed_u8 common_needle[O2_NEEDLE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = common_needle, .bytes = sizeof(common_needle), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = common_needle, .bytes = EMBED_SIZEOF(common_needle), .val = 0);
 
     embed_word skew_depth = 0u;
     embed_u64 skew_sum = 0u;

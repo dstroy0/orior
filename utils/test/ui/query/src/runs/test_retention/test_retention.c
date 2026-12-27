@@ -44,7 +44,7 @@ static void line_printed(const EachLineSizeCfg *args)
 {
     if (s_line_count < 8u)
     {
-        VerbaLinea line = {s_lines[s_line_count], sizeof(s_lines[0]), 0ULL};
+        VerbaLinea line = {s_lines[s_line_count], EMBED_SIZEOF(s_lines[0]), 0ULL};
         mmgr_line_put_n(&line, args->line, args->size);
         (void)mmgr_line_finish(&line);
         s_line_count += 1u;
@@ -57,7 +57,7 @@ static int printed_contains(const char *text)
     for (unsigned int at = 0u; at < s_line_count; at += 1u)
     {
         if (cellul.find(&(CatenaFinitaCfg){
-                .src = s_lines[at], .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != NULL)
+                .src = s_lines[at], .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != EMBED_NULL)
         {
             return 1;
         }
@@ -93,8 +93,8 @@ void setUp(void)
         at[0] = (at[0] == '\\') ? '/' : at[0];
     }
     s_programs = query_on_path();
-    s_context =
-        (QueryContext){s_root, &s_programs, {line_printed, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
+    s_context = (QueryContext){
+        s_root, &s_programs, {line_printed, EMBED_NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
     s_line_count = 0u;
     account_written();
     kept_set_up();
@@ -108,7 +108,7 @@ void tearDown(void)
 void test_the_writers_account_is_read_from_its_record(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(query_retention_blob_internal.account_read, QueryRetentionBlobCtx, .blob = s_blob,
-                                .size = sizeof(s_blob), .account = &s_account));
+                                .size = EMBED_SIZEOF(s_blob), .account = &s_account));
     TEST_ASSERT_EQUAL_UINT64(3ULL, s_account.records);
     TEST_ASSERT_EQUAL_UINT64(1234567ULL, s_account.bytes);
     TEST_ASSERT_EQUAL_DOUBLE(2.25, s_account.ms);
@@ -118,7 +118,7 @@ void test_the_writers_account_is_read_from_its_record(void)
 void test_an_accounts_rate_is_in_mebibytes_a_second(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(query_retention_blob_internal.account_read, QueryRetentionBlobCtx, .blob = s_blob,
-                                .size = sizeof(s_blob), .account = &s_account));
+                                .size = EMBED_SIZEOF(s_blob), .account = &s_account));
     TEST_ASSERT_DOUBLE_WITHIN(
         1e-6, (1234567.0 / 1048576.0) / (2.25 / 1000.0),
         EMBED_CALL(query_retention_internal.account_rate, QueryRetentionCtx, .account_read = &s_account));
@@ -134,7 +134,7 @@ void test_no_time_writing_is_no_rate(void)
 {
     memor.set(&(MemoriaCfg){.dst = s_blob + 40u, .val = 0, .bytes = 8u});
     TEST_ASSERT_TRUE(EMBED_CALL(query_retention_blob_internal.account_read, QueryRetentionBlobCtx, .blob = s_blob,
-                                .size = sizeof(s_blob), .account = &s_account));
+                                .size = EMBED_SIZEOF(s_blob), .account = &s_account));
     TEST_ASSERT_EQUAL_DOUBLE(
         0.0, EMBED_CALL(query_retention_internal.account_rate, QueryRetentionCtx, .account_read = &s_account));
 }
@@ -226,9 +226,9 @@ void test_a_folder_whose_newest_writer_runs_is_left(void)
 {
     char compiler[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                    .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
+                    .role = QUERY_ROLE_C, .path = compiler, .capacity = EMBED_SIZEOF(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
@@ -250,7 +250,7 @@ void test_a_folder_whose_newest_writer_runs_is_left(void)
     s_line_count = 0u;
     s_writer_real = 1;
     EMBED_CALL(query_retention_context_own_internal.folder, QueryRetentionContextOwnCtx, .context = &s_context,
-               .folder = folder, .crystal = NULL, .max = 64u, .own = &s_live.writer);
+               .folder = folder, .crystal = EMBED_NULL, .max = 64u, .own = &s_live.writer);
     const int printed = printed_contains("left as it is, its newest run's writer runs");
     const int stayed = EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = old);
     err_msg.at = 0ULL;
@@ -279,7 +279,7 @@ static char s_calls[8192];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -288,14 +288,15 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then whether a newest run's writer runs, whether the part is free with why where
-// it is not, and whether the crystal's program builds. Last, the persistent cell of the pool that the guard refuses,
-// counted from 1, 0 for none, and the cells counted so far
+// The step that fails, EMBED_NULL for none. Then whether a newest run's writer runs, whether the part is free with why
+// where it is not, and whether the crystal's program builds. Last, the persistent cell of the pool that the guard
+// refuses, counted from 1, 0 for none, and the cells counted so far
 static const char *s_refused;
 static int s_writer_runs;
 static int s_free;
@@ -308,8 +309,9 @@ static unsigned int s_cells;
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -321,14 +323,14 @@ static int refused(const char *step, VerbaLinea *err_msg)
 static int names(const char *text, const char *word)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != NULL;
+               .src = text, .cap = POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
 // a line printed: a step, and the tree's own print where the context has somewhere to print
 static void print_given(const QueryTextCtx *args)
 {
     called(args->text);
-    if (args->context->sink.print != NULL)
+    if (args->context->sink.print != EMBED_NULL)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = args->text);
     }
@@ -387,7 +389,7 @@ static int full_given(const QueryCapacityPathCtx *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->full, .src = args->path, .cap = args->capacity});
     // a path made full is no step of its own, and fails only where the case asks
-    return (s_refused == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = s_refused, .other = "full", .cap = 64u});
+    return (s_refused == EMBED_NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = s_refused, .other = "full", .cap = 64u});
 }
 
 // a writer's account: a run named `slow` writes at a tenth of the others, `bad` holds no account, and `none` no record
@@ -415,13 +417,13 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static void *persistent_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
-    return (s_cells == s_refused_cell) ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
+    return (s_cells == s_refused_cell) ? EMBED_NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
 static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
-    return (s_cells == s_refused_cell) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return (s_cells == s_refused_cell) ? EMBED_NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const QueryTextNsTable s_test_print = {.print = print_given};
@@ -465,7 +467,7 @@ static QueryContext s_kept;
 static void kept_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_writer_real = 0;
     s_writer_runs = 0;
     s_free = 1;
@@ -477,13 +479,13 @@ static void kept_set_up(void)
     s_refused_cell = 0u;
     s_cells = 0u;
     // a writer's record of 3 records, 123456 bytes and 2.25 ms, a tenth of the others' rate
-    memor.cpy(&(MemoriaCfg){.dst = s_slow_blob, .src = s_blob, .bytes = sizeof(s_slow_blob)});
+    memor.cpy(&(MemoriaCfg){.dst = s_slow_blob, .src = s_blob, .bytes = EMBED_SIZEOF(s_slow_blob)});
     memor.set(&(MemoriaCfg){.dst = s_slow_blob + 8u, .val = 0, .bytes = 8u});
     s_slow_blob[8] = (unsigned char)(123456u & 0xffu);
     s_slow_blob[9] = (unsigned char)((123456u >> 8u) & 0xffu);
     s_slow_blob[10] = (unsigned char)((123456u >> 16u) & 0xffu);
     cli_unity_folder("retention", s_tree);
-    memor.set(&(MemoriaCfg){.dst = &s_kept, .val = 0, .bytes = sizeof(s_kept)});
+    memor.set(&(MemoriaCfg){.dst = &s_kept, .val = 0, .bytes = EMBED_SIZEOF(s_kept)});
     s_kept.root = s_tree;
 }
 
@@ -535,8 +537,9 @@ void test_only_a_query_file_with_a_number_a_dash_and_the_qry_ending_marks_a_fold
                                       .root = s_tree, .found = s_found, .capacity = 8u));
     TEST_ASSERT_EQUAL_STRING(in_tree("yes", path), s_found[0]);
     // a walk given no room counts them alone
-    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(query_retention_root_found_internal.folders_with_runs,
-                                          QueryRetentionRootFoundCtx, .root = s_tree, .found = NULL, .capacity = 0u));
+    TEST_ASSERT_EQUAL_UINT(1u,
+                           EMBED_CALL(query_retention_root_found_internal.folders_with_runs, QueryRetentionRootFoundCtx,
+                                      .root = s_tree, .found = EMBED_NULL, .capacity = 0u));
 }
 
 void test_the_folders_found_are_sorted_and_those_past_the_room_are_left(void)
@@ -571,7 +574,7 @@ void test_a_folder_whose_path_passes_a_paths_room_is_not_walked(void)
     // The same tree named through `/.` again and again, its name a few bytes short of a path's room. Then the path of
     // the folder under it passes the room, and a folder on the disk need not be that deep
     static char s_long[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, s_tree);
     while (line.at < (QUERY_PATH_MAX_LEN - 4u))
     {
@@ -586,7 +589,7 @@ void test_a_folder_whose_path_passes_a_paths_room_is_not_walked(void)
 void test_a_writer_whose_path_is_not_made_full_keeps_the_path_given(void)
 {
     QueryWriter own;
-    memor.set(&(MemoriaCfg){.dst = &own, .val = 0, .bytes = sizeof(own)});
+    memor.set(&(MemoriaCfg){.dst = &own, .val = 0, .bytes = EMBED_SIZEOF(own)});
     own.member = 1;
     QueryWriter writer;
     s_refused = "full";
@@ -601,7 +604,7 @@ static void folder_kept(const char *relative, const char *crystal, unsigned int 
 {
     char folder[QUERY_PATH_MAX_LEN];
     QueryWriter own;
-    memor.set(&(MemoriaCfg){.dst = &own, .val = 0, .bytes = sizeof(own)});
+    memor.set(&(MemoriaCfg){.dst = &own, .val = 0, .bytes = EMBED_SIZEOF(own)});
     EMBED_CALL(query_retention_context_own_internal.folder, QueryRetentionContextOwnCtx, .context = &s_kept,
                .own = &own, .folder = in_tree(relative, folder), .crystal = crystal, .max = max);
 }
@@ -629,7 +632,7 @@ void test_a_folder_whose_newest_runs_writer_runs_is_left_as_it_is(void)
     tree_file("r/query1-a.qry");
     tree_file("r/query2-a.qry");
     s_writer_runs = 1;
-    folder_kept("r", NULL, 1u);
+    folder_kept("r", EMBED_NULL, 1u);
     TEST_ASSERT_EQUAL_STRING(" runs   r: left as it is, its newest run's writer runs", s_calls);
 }
 
@@ -638,13 +641,13 @@ void test_a_folder_whose_newest_run_is_a_crystal_or_has_no_runs_is_kept(void)
     tree_file("r/query1-a.qry");
     tree_folder("r/query2-a");
     s_writer_runs = 1;
-    folder_kept("r", NULL, 64u);
+    folder_kept("r", EMBED_NULL, 64u);
     TEST_ASSERT_TRUE(called_any("  r: 1 runs read"));
     TEST_ASSERT_TRUE(called_any("  r: 2 of 2 runs retained"));
     TEST_ASSERT_FALSE(called_any("crystals"));
     kept_set_up();
     tree_folder("e");
-    folder_kept("e", NULL, 64u);
+    folder_kept("e", EMBED_NULL, 64u);
     TEST_ASSERT_EQUAL_STRING("   e: 0 of 0 runs retained", s_calls);
 }
 
@@ -657,7 +660,7 @@ void test_a_folder_whose_cells_are_refused_reads_no_account(void)
         kept_set_up();
         tree_file("r/query1-a.qry");
         s_refused_cell = s_cells_refused[at];
-        folder_kept("r", NULL, 64u);
+        folder_kept("r", EMBED_NULL, 64u);
         TEST_ASSERT_FALSE(called_any("runs read"));
         TEST_ASSERT_TRUE(called_any("  r: 1 of 1 runs retained"));
     }
@@ -666,8 +669,8 @@ void test_a_folder_whose_cells_are_refused_reads_no_account(void)
 void test_a_median_line_past_its_room_is_not_printed(void)
 {
     static char s_folder[QUERY_PATH_MAX_LEN + 128u];
-    memor.set(&(MemoriaCfg){.dst = s_folder, .val = 'x', .bytes = sizeof(s_folder) - 1u});
-    s_folder[sizeof(s_folder) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_folder, .val = 'x', .bytes = EMBED_SIZEOF(s_folder) - 1u});
+    s_folder[EMBED_SIZEOF(s_folder) - 1u] = '\0';
     static char s_names[1][QUERY_PATH_MAX_LEN] = {"query1-a.qry"};
     static const double s_rates[1] = {10.0};
     EMBED_CALL(query_retention_context_folder_internal.median_print, QueryRetentionContextFolderCtx, .context = &s_kept,
@@ -680,7 +683,7 @@ static int retention(unsigned int count)
 {
     static const char *const s_words[1] = {"x"};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return query_retention_run(
         &(QueryLoopCfg){.context = &s_kept, .words = s_words, .count = count, .err_msg = &err_msg});
 }

@@ -118,25 +118,25 @@ unsigned long long platform_line_out_put(const char *bytes, unsigned long long l
 // ---- cells ----
 
 // A cell of `bytes` from the pool, counted to the owner at `place`. An ephemeral cell is on the temporary tier and goes
-// back before the work that took it ends. Any other cell is a resource on the persistent tier. NULL where the pool
-// cannot meet the bytes [RETURNS OWNERSHIP]
+// back before the work that took it ends. Any other cell is a resource on the persistent tier. EMBED_NULL where the
+// pool cannot meet the bytes [RETURNS OWNERSHIP]
 void *platform_cell_taken(unsigned long long bytes, unsigned int place, int ephemeral);
 
 // The bytes of a pool that a cell of `bytes` takes. That is its header word and its owner word, then its payload
 // rounded up to a word, with one word for a cell of 0. The host pool and the pool of the device both count so
 unsigned long long platform_cell_bytes(unsigned long long bytes);
 
-// a cell given back to the pool by the owner that took it. Nothing goes back where the cell is NULL or after
+// a cell given back to the pool by the owner that took it. Nothing goes back where the cell is EMBED_NULL or after
 // platform_close [TAKES OWNERSHIP]
 void platform_cell_released(void *cell, unsigned int place);
 
-// a cell of `count` elements of `size` bytes each, every byte 0, as calloc gives one. NULL where the product of `count`
-// and `size` passes an unsigned long long, or where the pool cannot meet the cell
+// a cell of `count` elements of `size` bytes each, every byte 0, as calloc gives one. EMBED_NULL where the product of
+// `count` and `size` passes an unsigned long long, or where the pool cannot meet the cell
 void *platform_cell_cleared(unsigned long long count, unsigned long long size, unsigned int place, int ephemeral);
 
 // A cell grown to `bytes`. A new cell of that size comes from the same tier. The first `held` bytes of the old cell go
-// into it, and the old cell goes back. NULL where the pool cannot meet the bytes, and the old cell is then as it was
-// [TAKES OWNERSHIP] [RETURNS OWNERSHIP]
+// into it, and the old cell goes back. EMBED_NULL where the pool cannot meet the bytes, and the old cell is then as it
+// was [TAKES OWNERSHIP] [RETURNS OWNERSHIP]
 void *platform_cell_grown(void *cell, unsigned long long held, unsigned long long bytes, unsigned int place,
                           int ephemeral);
 
@@ -144,7 +144,7 @@ void *platform_cell_grown(void *cell, unsigned long long held, unsigned long lon
 
 // A movable cell of `bytes` from the pool, counted to the owner at `place`. It is a resource that the program keeps,
 // and a move of the pool can move it, which leaves no hole behind. The caller reads and writes it through the calls
-// below, by its handle alone. NULL where the pool cannot meet the bytes [RETURNS OWNERSHIP]
+// below, by its handle alone. EMBED_NULL where the pool cannot meet the bytes [RETURNS OWNERSHIP]
 const void *platform_movable_taken(unsigned long long bytes, unsigned int place);
 
 // `count` bytes of `from` written into the movable cell at `offset`: 1, or 0 where the span passes the cell
@@ -156,7 +156,7 @@ int platform_movable_read(const void *cell, unsigned long long offset, void *int
 // 1 where the `count` bytes of the movable cell at `offset` are the `count` bytes at `bytes`
 int platform_movable_same(const void *cell, unsigned long long offset, const void *bytes, unsigned long long count);
 
-// a movable cell given back by the owner that took it. Nothing goes back where the cell is NULL or after
+// a movable cell given back by the owner that took it. Nothing goes back where the cell is EMBED_NULL or after
 // platform_close [TAKES OWNERSHIP]
 void platform_movable_released(const void *cell, unsigned int place);
 
@@ -180,7 +180,7 @@ void platform_movable_released(const void *cell, unsigned int place);
 // `movable` names that cell, and `view` is the last copy that platform_text_bytes gave
 typedef struct
 {
-    char *cell; // The cell of the text, NULL on the movable tier [BORROWS].
+    char *cell; // The cell of the text, EMBED_NULL on the movable tier [BORROWS].
     const void *movable;
     char *view;
     unsigned long long capacity; // The bytes of the cell.
@@ -198,7 +198,7 @@ void platform_text_begun(PlatformText *text, unsigned long long max, unsigned in
 unsigned long long platform_text_size(const PlatformText *text);
 
 // The bytes of the text, terminated [BORROWS]. For a movable text they are a copy in a cell of the temporary tier.
-// The text holds that copy until its next read, reset, cut or end. NULL where the pool cannot meet the copy
+// The text holds that copy until its next read, reset, cut or end. EMBED_NULL where the pool cannot meet the copy
 const char *platform_text_bytes(PlatformText *text);
 
 // `count` bytes of the text from `offset`, copied into `into` [BORROWS]. A movable text gives them from its cell and
@@ -226,13 +226,13 @@ void platform_text_ended(PlatformText *text);
 // in `cell`, in their order.
 //
 // An array on the movable tier holds its elements in a movable cell, which a move of the pool can move. `cell` is then
-// NULL, and the calls read and write its elements by `movable` alone. A grown cell is a new movable cell that takes the
-// elements a page at a time, and the old cell goes back. A table that grows across many calls takes this tier, because
-// its old cells leave no holes
+// EMBED_NULL, and the calls read and write its elements by `movable` alone. A grown cell is a new movable cell that
+// takes the elements a page at a time, and the old cell goes back. A table that grows across many calls takes this
+// tier, because its old cells leave no holes
 typedef struct
 {
-    void *cell;                 // The cell of the elements, NULL on the movable tier [BORROWS].
-    const void *movable;        // The movable cell of the elements, NULL off the movable tier [BORROWS].
+    void *cell;                 // The cell of the elements, EMBED_NULL on the movable tier [BORROWS].
+    const void *movable;        // The movable cell of the elements, EMBED_NULL off the movable tier [BORROWS].
     unsigned long long count;   // The elements that the array holds.
     unsigned long long room;    // The elements that the cell holds.
     unsigned long long element; // The bytes of one element.
@@ -250,7 +250,7 @@ int platform_array_counted(PlatformArray *array, unsigned long long count);
 // The element at `value`, `element` bytes of it, put after the last. 1, or 0 where the pool cannot meet the room
 int platform_array_appended(PlatformArray *array, const void *value);
 
-// the element at `at`, or NULL past the count or on the movable tier [BORROWS]
+// the element at `at`, or EMBED_NULL past the count or on the movable tier [BORROWS]
 void *platform_array_at(const PlatformArray *array, unsigned long long at);
 
 // The element at `at` copied into `into`, `element` bytes of it, on any tier. 1, or 0 past the count or where the pool
@@ -348,7 +348,7 @@ int platform_file_written(const char *path, const void *data, unsigned long long
 int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count);
 
 // the file at `path` mapped whole, for a read where it lies, with its size in `*size`. The result is its bytes, or
-// NULL where the call cannot map it. A file of no bytes maps to bytes of none
+// EMBED_NULL where the call cannot map it. A file of no bytes maps to bytes of none
 const unsigned char *platform_file_mapped(const char *path, unsigned long long *size);
 
 // the `size` bytes at `bytes` that platform_file_mapped mapped, let go
@@ -425,20 +425,20 @@ typedef struct
     int ended;           // One once a read met the end of the file.
     embed_word held;     // The bytes of the buffer that a read holds.
     embed_word taken;    // The bytes of those that the program took.
-    VerbaLinea *through; // The line that the file writes through in place of its own, or NULL.
+    VerbaLinea *through; // The line that the file writes through in place of its own, or EMBED_NULL.
     char refused[1];     // The one byte of the line of a file read. It holds the terminator and no write.
     char buffer[PLATFORM_FILE_BUFFER_BYTES];
 } PlatformFile;
 
 // The file at `path` open in `mode`. An r reads it, a w writes it made new, and an a writes after its end. A + after
 // any of them opens the file for update, which reads it and writes it too, as fopen does. A b after any of them reads
-// or writes its bytes as they are, before or after the +. The answer is the file, a cell of the pool, or NULL where the
-// mode is none of these or the system refused. The caller seeks between a write and a read of a file for update, in
-// either order, as the C library requires
+// or writes its bytes as they are, before or after the +. The answer is the file, a cell of the pool, or EMBED_NULL
+// where the mode is none of these or the system refused. The caller seeks between a write and a read of a file for
+// update, in either order, as the C library requires
 PlatformFile *platform_file_open(const char *path, const char *mode);
 
 // The input stream of the process open as a file read. Its bytes come as they are where `binary` is 1, and as text as
-// stdin reads it otherwise. The answer is the file, a cell of the pool. It is NULL where the process has no input
+// stdin reads it otherwise. The answer is the file, a cell of the pool. It is EMBED_NULL where the process has no input
 // stream or the pool cannot meet the cell
 PlatformFile *platform_file_input(int binary);
 
@@ -448,7 +448,7 @@ PlatformFile *platform_file_input(int binary);
 PlatformFile *platform_file_output(void);
 
 // What a file written holds goes to the system, and then the file closes and its cell goes back. The answer is 0, or
-// PLATFORM_FILE_END where a write or the close failed. NULL is no file and answers PLATFORM_FILE_END
+// PLATFORM_FILE_END where a write or the close failed. EMBED_NULL is no file and answers PLATFORM_FILE_END
 int platform_file_close(PlatformFile *file);
 
 // the line of a file written, which a program writes the file through [BORROWS]
@@ -478,7 +478,7 @@ int platform_file_text_put(const char *text, PlatformFile *file);
 int platform_file_char_put(int character, PlatformFile *file);
 
 // Bytes read into `out` up to a line's end, which it keeps, or `capacity` less one of them, and a terminator after
-// them. The answer is `out`, or NULL where the read met the end of the file or failed before any byte, as fgets
+// them. The answer is `out`, or EMBED_NULL where the read met the end of the file or failed before any byte, as fgets
 // answers
 char *platform_file_text_read(char *out, int capacity, PlatformFile *file);
 
@@ -507,8 +507,8 @@ int platform_file_seek(PlatformFile *file, long long offset, int whence);
 // whitespace
 typedef struct
 {
-    const char *at;                 // The next byte of the text, where `file` is NULL [BORROWS].
-    PlatformFile *file;             // The file, or NULL for a text [BORROWS].
+    const char *at;                 // The next byte of the text, where `file` is EMBED_NULL [BORROWS].
+    PlatformFile *file;             // The file, or EMBED_NULL for a text [BORROWS].
     char run[PLATFORM_FIELD_BYTES]; // The last run of bytes of the file.
 } PlatformFields;
 
@@ -518,11 +518,12 @@ int platform_fields_text(PlatformFields *fields, const char *text);
 // the fields of a file, from its place now: 1
 int platform_fields_file(PlatformFields *fields, PlatformFile *file);
 
-// The next word in `word`, terminated: 1, or 0 where no word comes or the word does not fit in `room` bytes. A NULL
-// `word` skips the word
+// The next word in `word`, terminated: 1, or 0 where no word comes or the word does not fit in `room` bytes. A
+// EMBED_NULL `word` skips the word
 int platform_field_word(PlatformFields *fields, char *word, embed_word room);
 
-// the next number of base 10 in `*value`, which a NULL `value` skips: 1, or 0 where none comes or it passes the type
+// the next number of base 10 in `*value`, which an EMBED_NULL `value` skips: 1, or 0 where none comes or it passes the
+// type
 int platform_field_i32(PlatformFields *fields, int *value);
 int platform_field_u32(PlatformFields *fields, unsigned int *value);
 int platform_field_i64(PlatformFields *fields, long long *value);
@@ -603,7 +604,7 @@ typedef struct
 } PlatformCalendar;
 
 // The element of `count` elements of `size` bytes at `base` that `order` reads as equal to `key`, by halves of the
-// elements. The elements stand in the order of `order`, as bsearch takes them. NULL where no element is equal
+// elements. The elements stand in the order of `order`, as bsearch takes them. EMBED_NULL where no element is equal
 const void *platform_sorted_found(const void *key, const void *base, embed_word count, embed_word size,
                                   int (*order)(const void *key, const void *element));
 
@@ -653,7 +654,7 @@ int platform_each(unsigned long long items, unsigned long long workers,
 #define PLATFORM_CLOSE_HOOKS 32u
 
 // A hook that platform_close runs before it gives the pool back, as atexit runs one. The hooks run in the reverse
-// order of the calls. The answer is 1, or 0 where PLATFORM_CLOSE_HOOKS are there already or the hook is NULL
+// order of the calls. The answer is 1, or 0 where PLATFORM_CLOSE_HOOKS are there already or the hook is EMBED_NULL
 int platform_at_close(void (*hook)(void));
 
 // The pages of the pool kept past platform_close, until the process ends. A caller that gave a device the map of pages
@@ -668,11 +669,11 @@ PLATFORM_NORETURN void platform_process_ended(int code);
 // the process ended at once, as abort ends it: no call of platform_at_close runs, and no stream flushes
 PLATFORM_NORETURN void platform_process_aborted(void);
 
-// The library at `name` loaded, by the search of the system where the name holds no folder. The handle, or NULL where
-// the system cannot load it
+// The library at `name` loaded, by the search of the system where the name holds no folder. The handle, or EMBED_NULL
+// where the system cannot load it
 void *platform_library_opened(const char *name);
 
-// the address of the symbol `name` in a loaded library, or NULL where the library holds no such symbol
+// the address of the symbol `name` in a loaded library, or EMBED_NULL where the library holds no such symbol
 void *platform_library_symbol(void *library, const char *name);
 
 // a loaded library given back to the system
@@ -686,15 +687,16 @@ embed_word platform_module_path(char *path, embed_word room);
 // where the system gives none or the room is short
 embed_word platform_program_path(char *path, embed_word room);
 
-// The program `arguments[0]` run with the arguments after it, up to the NULL that ends them. Its output and its errors
-// go to the file at `log`, which the call makes or replaces. The answer is its exit code, or -1 where it did not start
+// The program `arguments[0]` run with the arguments after it, up to the EMBED_NULL that ends them. Its output and its
+// errors go to the file at `log`, which the call makes or replaces. The answer is its exit code, or -1 where it did not
+// start
 long platform_program_run(const char *const *arguments, const char *log);
 
 // The program `arguments[0]` run with the arguments after it, as platform_program_run runs it, in the folder `folder`,
-// or in the folder of this process where `folder` is NULL. Its output goes to the file at `output`, and its errors to
-// the file at `errors`, or to `output` too where `errors` is NULL. The call makes or replaces each file, or writes
-// after the end of each where `append` is 1. A path of a file counts from the folder of this process. The answer is
-// the exit code of the program, or -1 where it did not start
+// or in the folder of this process where `folder` is EMBED_NULL. Its output goes to the file at `output`, and its
+// errors to the file at `errors`, or to `output` too where `errors` is EMBED_NULL. The call makes or replaces each
+// file, or writes after the end of each where `append` is 1. A path of a file counts from the folder of this process.
+// The answer is the exit code of the program, or -1 where it did not start
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append);
 
@@ -731,11 +733,11 @@ typedef struct
     unsigned int run_count;    // The count of `runs`.
 } PlatformBox;
 
-// a setting of the environment of a program started: `name` set to `value`, or taken out where `value` is NULL
+// a setting of the environment of a program started: `name` set to `value`, or taken out where `value` is EMBED_NULL
 typedef struct
 {
     const char *name;  // The name of the variable [BORROWS].
-    const char *value; // Its value, or NULL to take it out [BORROWS].
+    const char *value; // Its value, or EMBED_NULL to take it out [BORROWS].
 } PlatformSetting;
 
 // A program started. `process` is the handle of its process that the system gives, and `id` its number. `out`,
@@ -784,8 +786,8 @@ typedef struct
 // what one start of a program asks for
 typedef struct
 {
-    const char *const *words;            // The program first, and NULL after the last word [BORROWS].
-    const char *folder;                  // The folder that it runs in, or NULL for the folder of this process.
+    const char *const *words;            // The program first, and EMBED_NULL after the last word [BORROWS].
+    const char *folder;                  // The folder that it runs in, or EMBED_NULL for the folder of this process.
     const PlatformSetting *settings;     // The changes of its environment, after the environment of this process.
     unsigned int setting_count;          // The count of the settings.
     unsigned int priority;               // PLATFORM_PRIORITY_WORK and the rest.
@@ -803,10 +805,10 @@ typedef struct
     unsigned long long processor_mask;   // The first 64 processors that it runs on, or 0 for every processor.
     unsigned long long inherited_handle; // One more handle of this process that it takes on Windows, or 0.
     VerbaLinea *err_msg;                 // Why a start failed.
-    PlatformRefusal *refusal;            // Why a start failed, as the system gave it, or NULL.
+    PlatformRefusal *refusal;            // Why a start failed, as the system gave it, or EMBED_NULL.
     int confined;                        // It starts no child process: the kernel refuses each start.
-    const PlatformBox *box;              // Where `confined`, the box that it and each child of it run in, or NULL.
-    int link;                            // It carries the link of the remote mode, and it starts in that mode too.
+    const PlatformBox *box; // Where `confined`, the box that it and each child of it run in, or EMBED_NULL.
+    int link;               // It carries the link of the remote mode, and it starts in that mode too.
 } PlatformStart;
 
 // The program of `start` started, its output and its errors where `output` sends them. Where `detached`, it heads a job

@@ -210,8 +210,8 @@ void gameview_tool_draw(const GameviewToolCfg *args)
             (EMBED_CALL(window_icons.ready, IconsCfg))
                 ? EMBED_CALL(window_icons.icon, IconsCfg, .name = s_icons[at], .size = (unsigned int)side,
                              .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-                : NULL;
-        if (mask_bits != NULL)
+                : EMBED_NULL;
+        if (mask_bits != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
                        .x = rect.x + ((rect.width - side) / 2), .y = rect.y + ((rect.height - side) / 2),

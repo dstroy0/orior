@@ -87,7 +87,7 @@ EMBED_INLINE float peek_text(const ReferencePeekCtx *args)
 EMBED_INLINE void peek_copied(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea copied = {out, capacity, 0ULL};
-    mmgr_line_put(&copied, (text != NULL) ? text : "");
+    mmgr_line_put(&copied, (text != EMBED_NULL) ? text : "");
     (void)mmgr_line_finish(&copied);
 }
 
@@ -101,12 +101,12 @@ EMBED_INLINE int peek_result_row(unsigned int at, CliReferenceRow *row)
 // The chosen result put on the peek from `row`: its file, place and name, and the lines around it read again
 EMBED_INLINE void peek_chosen(const CliReferenceRow *row)
 {
-    peek_copied(s_peek.path, sizeof(s_peek.path), row->path);
+    peek_copied(s_peek.path, EMBED_SIZEOF(s_peek.path), row->path);
     s_peek.position = (Position){row->line, row->col};
     s_peek.match_at = row->match_at;
     s_peek.match_length = row->match_length;
     // a line of a file is far inside what an unsigned int counts
-    if (!cli_references_preview(&(CliReferencesPlaceCfg){.root = (s_peek.root[0] != '\0') ? s_peek.root : NULL,
+    if (!cli_references_preview(&(CliReferencesPlaceCfg){.root = (s_peek.root[0] != '\0') ? s_peek.root : EMBED_NULL,
                                                          .path = s_peek.path,
                                                          .line = (unsigned int)row->line,
                                                          .preview_out = &s_peek.preview}))
@@ -165,9 +165,9 @@ int gui_reference_peek_open(const GuiReferencePeekCfg *args)
     s_peek.from = args->from;
     s_peek.chosen = 0u;
     s_peek.top = 0u;
-    peek_copied(s_peek.key, sizeof(s_peek.key), args->key);
-    peek_copied(s_peek.root, sizeof(s_peek.root), args->root);
-    peek_copied(s_peek.name, sizeof(s_peek.name), args->name);
+    peek_copied(s_peek.key, EMBED_SIZEOF(s_peek.key), args->key);
+    peek_copied(s_peek.root, EMBED_SIZEOF(s_peek.root), args->root);
+    peek_copied(s_peek.name, EMBED_SIZEOF(s_peek.name), args->name);
     s_peek.line = args->line;
     s_peek.open = 0;
     CliReferenceRow row;
@@ -191,7 +191,7 @@ int gui_reference_peek_open(const GuiReferencePeekCfg *args)
             continue;
         }
         first = (first == rows) ? at : first;
-        if ((args->path != NULL) && (row.line == args->line) &&
+        if ((args->path != EMBED_NULL) && (row.line == args->line) &&
             cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = args->path, .cap = PATH_MAX_LEN}))
         {
             first = at;
@@ -238,7 +238,8 @@ EMBED_INLINE void peek_title(VerbaLinea *out, const char **folder_out, unsigned 
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_peek.path, .cap = PATH_MAX_LEN});
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = s_peek.path, .cap = length, .byte = '/'});
     // a slash that chr_last finds lies inside the path
-    const unsigned long long name_at = (slash != NULL) ? ((unsigned long long)(slash - s_peek.path) + 1ULL) : 0ULL;
+    const unsigned long long name_at =
+        (slash != EMBED_NULL) ? ((unsigned long long)(slash - s_peek.path) + 1ULL) : 0ULL;
     mmgr_line_put(out, s_peek.path + name_at);
     *folder_out = s_peek.path;
     *folder_length_out = (name_at != 0ULL) ? name_at - 1ULL : 0ULL;
@@ -294,7 +295,7 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
             (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_ICON);
         const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .name = "close", .size = side,
                                                        .stroke = ICON_STROKE * (float)side / ICON_UNITS);
-        if (mask_bits != NULL)
+        if (mask_bits != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = peek->raster, .mask_bits = mask_bits,
                        .x = s_places.close.x + ((control - (int)side) / 2),
@@ -303,7 +304,7 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
         }
     }
     char count_text[ERR_MSG_MAX_LEN];
-    VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
+    VerbaLinea count = {count_text, EMBED_SIZEOF(count_text), 0ULL};
     peek_count(&count);
     (void)mmgr_line_finish(&count);
     const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
@@ -313,7 +314,7 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
                      .size = size, .text = count_text, .length = count.at, .color = palette->text_2,
                      .clip = args->clip);
     char title_text[PATH_MAX_LEN];
-    VerbaLinea title = {title_text, sizeof(title_text), 0ULL};
+    VerbaLinea title = {title_text, EMBED_SIZEOF(title_text), 0ULL};
     const char *folder = "";
     unsigned long long folder_length = 0ULL;
     peek_title(&title, &folder, &folder_length);
@@ -347,7 +348,7 @@ EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
         (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = (int)GUI_CODE_SIZE);
     // the numbers take the columns of the last line's number and a gap
     char last_text[24];
-    VerbaLinea last = {last_text, sizeof(last_text), 0ULL};
+    VerbaLinea last = {last_text, EMBED_SIZEOF(last_text), 0ULL};
     mmgr_line_decimal(&last, s_peek.preview.first + s_peek.preview.count, 1u);
     const float text_x = (float)(rect.x + pad) + (peek->cell * (float)(last.at + 2ULL));
     for (unsigned int at = 0u; at < s_peek.preview.count; at += 1u)
@@ -366,7 +367,7 @@ EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
         const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size,
                                         .top = row_y, .pixel_height = row_height);
         char number_text[24];
-        VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
+        VerbaLinea number = {number_text, EMBED_SIZEOF(number_text), 0ULL};
         mmgr_line_decimal(&number, line + 1ULL, 1u);
         (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = (float)(rect.x + pad), .y = baseline,
                          .face = FACE_CODE, .size = size, .text = number_text, .length = number.at,
@@ -425,7 +426,7 @@ EMBED_INLINE void peek_row_draw(const ReferencePeekCtx *args)
     if (row.type == CLI_REFERENCES_ROW_FILE)
     {
         char count_text[24];
-        VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
+        VerbaLinea count = {count_text, EMBED_SIZEOF(count_text), 0ULL};
         mmgr_line_decimal(&count, row.count, 1u);
         const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                                              .size = size, .text = count_text, .length = count.at);
@@ -454,7 +455,7 @@ void gui_reference_peek_draw(const GuiReferencePeekCfg *args)
 {
     s_places = (ReferencePeekPlaces){{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {{0, 0, 0, 0}}, 0u};
     Rect anchor;
-    if (!s_peek.open || (args->key == NULL) ||
+    if (!s_peek.open || (args->key == EMBED_NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = NAME_MAX_LEN}) ||
         !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = args->place,
                     .cell = args->cell, .scale = args->scale, .line = s_peek.line, .col = 0ULL, .rect = &anchor))
@@ -546,7 +547,7 @@ Rect gui_reference_peek_box(const GuiReferencePeekCfg *args)
 
 int gui_reference_peek_key(const GuiReferencePeekCfg *args)
 {
-    if (!s_peek.open || (args->key == NULL) ||
+    if (!s_peek.open || (args->key == EMBED_NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = NAME_MAX_LEN}))
     {
         return GUI_REFERENCE_PEEK_NONE;

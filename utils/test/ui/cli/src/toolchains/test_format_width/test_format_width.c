@@ -21,13 +21,13 @@ static const char *s_tool;
 
 static unsigned int tool_given(const CliFormatLanguageCtx *args)
 {
-    if (s_tool == NULL)
+    if (s_tool == EMBED_NULL)
     {
         return cli_format_language_internal.tool(args);
     }
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                      .json = &args->work->json, .text = s_tool, .size = CLI_UNITY_LENGTH(s_tool), .nodes_more = 0u,
-                      .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_toolchains_owner);
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->work->json,
+                      .text = s_tool, .size = CLI_UNITY_LENGTH(s_tool), .nodes_more = 0u, .text_more = 0ULL,
+                      .err_msg = args->err_msg, .owner = g_toolchains_owner);
 }
 
 static const CliFormatLanguageNsTable s_test_tool = {.tool = tool_given};
@@ -41,7 +41,7 @@ static char s_dir[PATH_MAX_LEN];
 
 static char s_pkg[PATH_MAX_LEN];
 
-// the number `key` of `text`, within `table` where it is not NULL, -1 where it has none
+// the number `key` of `text`, within `table` where it is not EMBED_NULL, -1 where it has none
 static long long number_in(const char *text, const char *table, const char *key)
 {
     unsigned int number = 0u;
@@ -66,7 +66,7 @@ static long long width_of(const char *name, const char *language)
 void setUp(void)
 {
     cli_unity_begun();
-    s_tool = NULL;
+    s_tool = EMBED_NULL;
     cli_unity_folder("format_width", s_dir);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "pkg", .joined = s_pkg);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_pkg));
@@ -91,17 +91,17 @@ void test_a_width_in_another_table_is_not_read(void)
 
 void test_rustfmts_width_is_read_before_any_table(void)
 {
-    TEST_ASSERT_EQUAL_INT64(110LL, number_in("max_width = 110\n[other]\nmax_width = 3\n", NULL, "max_width"));
+    TEST_ASSERT_EQUAL_INT64(110LL, number_in("max_width = 110\n[other]\nmax_width = 3\n", EMBED_NULL, "max_width"));
 }
 
 void test_clang_formats_width_is_read_from_its_yaml(void)
 {
-    TEST_ASSERT_EQUAL_INT64(140LL, number_in("BasedOnStyle: LLVM\nColumnLimit: 140\n", NULL, "ColumnLimit"));
+    TEST_ASSERT_EQUAL_INT64(140LL, number_in("BasedOnStyle: LLVM\nColumnLimit: 140\n", EMBED_NULL, "ColumnLimit"));
 }
 
 void test_prettiers_width_is_read_from_its_json(void)
 {
-    TEST_ASSERT_EQUAL_INT64(100LL, number_in("{ \"semi\": false, \"printWidth\": 100 }", NULL, "printWidth"));
+    TEST_ASSERT_EQUAL_INT64(100LL, number_in("{ \"semi\": false, \"printWidth\": 100 }", EMBED_NULL, "printWidth"));
 }
 
 void test_a_width_is_read_from_the_nearest_folder_above(void)
@@ -141,7 +141,7 @@ void test_markdown_prose_allocs_the_width_where_it_wraps(void)
 void test_a_formatters_name_past_its_room_shows_cut_to_it(void)
 {
     static char s_json[NAME_MAX_LEN * 2u];
-    VerbaLinea json = {s_json, sizeof(s_json), 0ULL};
+    VerbaLinea json = {s_json, EMBED_SIZEOF(s_json), 0ULL};
     mmgr_line_put(&json, "{\"name\":\"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN + 10u; at += 1u)
     {

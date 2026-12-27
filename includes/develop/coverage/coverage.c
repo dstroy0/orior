@@ -21,12 +21,12 @@
 // lane never carries into the high lane
 #define COVERAGE_LANE_OFFSET 0x80000000u
 
-_Static_assert((COVERAGE_TILE_PIXELS * sizeof(embed_i32)) == COVERAGE_TILE_BYTES,
+_Static_assert((COVERAGE_TILE_PIXELS * EMBED_SIZEOF(embed_i32)) == COVERAGE_TILE_BYTES,
                "a tile of 32-bit shares must fill one 64-byte cache line");
-_Static_assert((sizeof(embed_i64) + (6u * sizeof(embed_i32))) == COVERAGE_EDGE_BYTES,
+_Static_assert((EMBED_SIZEOF(embed_i64) + (6u * EMBED_SIZEOF(embed_i32))) == COVERAGE_EDGE_BYTES,
                "an edge's slope and its six 32-bit numbers fill COVERAGE_EDGE_BYTES");
-_Static_assert((sizeof(long long) + (4u * sizeof(unsigned long long)) + (4u * sizeof(int)) +
-                (5u * sizeof(unsigned int)) + 16u) == COVERAGE_SCENE_BYTES_A_CAPACITY,
+_Static_assert((EMBED_SIZEOF(long long) + (4u * EMBED_SIZEOF(unsigned long long)) + (4u * EMBED_SIZEOF(int)) +
+                (5u * EMBED_SIZEOF(unsigned int)) + 16u) == COVERAGE_SCENE_BYTES_A_CAPACITY,
                "a scene's arrays take COVERAGE_SCENE_BYTES_A_CAPACITY for each unit of capacity");
 
 // The edges as a structure of arrays, one entry each. For edge e:
@@ -103,10 +103,10 @@ EMBED_INLINE unsigned int coverage_edges_read(const CoverageCtx *args)
 {
     const CoverageCfg *const cfg = args->cfg;
     CoverageEdges *const edges = args->edges;
-    edges->bound_left = INT32_MAX;
-    edges->bound_right = INT32_MIN;
-    edges->bound_foot = INT32_MAX;
-    edges->bound_top = INT32_MIN;
+    edges->bound_left = 0x7fffffff;
+    edges->bound_right = (-0x7fffffff - 1);
+    edges->bound_foot = 0x7fffffff;
+    edges->bound_top = (-0x7fffffff - 1);
     unsigned int count = 0u;
     unsigned int first = 0u;
     for (unsigned int contour = 0u; contour < cfg->contours; contour += 1u)
@@ -271,17 +271,17 @@ void coverage_draw(const CoverageCfg *args)
     const unsigned long long bytes = (unsigned long long)points * COVERAGE_EDGE_BYTES;
     // the edges lie in the caller's scratch for this draw alone
     unsigned char *const block =
-        ((points != 0u) && (args->scratch_bytes >= bytes)) ? (unsigned char *)args->scratch : NULL;
-    if (block == NULL)
+        ((points != 0u) && (args->scratch_bytes >= bytes)) ? (unsigned char *)args->scratch : EMBED_NULL;
+    if (block == EMBED_NULL)
     {
         // no outline, or no scratch for its edges: the cover shows nothing of it
-        memor.set(
-            &(MemoriaCfg){.dst = args->cover, .val = 0, .bytes = args->width * args->height * sizeof(args->cover[0])});
+        memor.set(&(MemoriaCfg){
+            .dst = args->cover, .val = 0, .bytes = args->width * args->height * EMBED_SIZEOF(args->cover[0])});
         return;
     }
     // the slopes first, on the block's own alignment, and the 32-bit arrays after them
     CoverageEdges edges = {.slope = (embed_i64 *)(void *)block};
-    edges.low_y = (embed_i32 *)(void *)(block + ((unsigned long long)points * sizeof(embed_i64)));
+    edges.low_y = (embed_i32 *)(void *)(block + ((unsigned long long)points * EMBED_SIZEOF(embed_i64)));
     edges.high_y = edges.low_y + points;
     edges.x_low = edges.high_y + points;
     edges.x_least = edges.x_low + points;
@@ -332,7 +332,7 @@ unsigned long long coverage_scene_bytes(const CoverageSceneCfg *args)
 int coverage_scene_init(const CoverageSceneCfg *args)
 {
     CoverageScene *const scene = args->scene;
-    memor.set(&(MemoriaCfg){.dst = scene, .val = 0, .bytes = sizeof(*scene)});
+    memor.set(&(MemoriaCfg){.dst = scene, .val = 0, .bytes = EMBED_SIZEOF(*scene)});
     // the call refuses a target of more wide tiles than the sort counts
     const unsigned long long wides = (((unsigned long long)args->width + COVERAGE_WIDE - 1u) / COVERAGE_WIDE) *
                                      (((unsigned long long)args->height + COVERAGE_TILE - 1u) / COVERAGE_TILE);
@@ -343,8 +343,8 @@ int coverage_scene_init(const CoverageSceneCfg *args)
     const unsigned long long capacity = args->capacity;
     // each capacity's arrays, the 64-bit ones first so each lies on its own alignment, in the caller's block
     unsigned char *const block =
-        (args->block_bytes >= coverage_scene.bytes(args)) ? (unsigned char *)args->block : NULL;
-    if (block == NULL)
+        (args->block_bytes >= coverage_scene.bytes(args)) ? (unsigned char *)args->block : EMBED_NULL;
+    if (block == EMBED_NULL)
     {
         return 0;
     }
@@ -354,33 +354,33 @@ int coverage_scene_init(const CoverageSceneCfg *args)
     scene->block = block;
     unsigned char *at = block;
     scene->slope = (long long *)(void *)at;
-    at += capacity * sizeof(long long);
+    at += capacity * EMBED_SIZEOF(long long);
     scene->tile = (unsigned long long *)(void *)at;
-    at += capacity * sizeof(unsigned long long);
+    at += capacity * EMBED_SIZEOF(unsigned long long);
     scene->tile_spare = (unsigned long long *)(void *)at;
-    at += capacity * sizeof(unsigned long long);
+    at += capacity * EMBED_SIZEOF(unsigned long long);
     scene->key = (unsigned long long *)(void *)at;
-    at += capacity * sizeof(unsigned long long);
+    at += capacity * EMBED_SIZEOF(unsigned long long);
     scene->key_spare = (unsigned long long *)(void *)at;
-    at += capacity * sizeof(unsigned long long);
+    at += capacity * EMBED_SIZEOF(unsigned long long);
     scene->low_y = (int *)(void *)at;
     scene->high_y = scene->low_y + capacity;
     scene->x_low = scene->high_y + capacity;
     scene->way = scene->x_low + capacity;
-    at += 4ULL * capacity * sizeof(int);
+    at += 4ULL * capacity * EMBED_SIZEOF(int);
     scene->command_x = (unsigned int *)(void *)at;
     scene->command_tiles = scene->command_x + capacity;
     scene->command_share = scene->command_tiles + capacity;
     scene->command_color = scene->command_share + capacity;
     scene->command_rows = scene->command_color + capacity;
-    at += 5ULL * capacity * sizeof(unsigned int);
+    at += 5ULL * capacity * EMBED_SIZEOF(unsigned int);
     scene->share = at;
     return 1;
 }
 
 void coverage_scene_free(const CoverageSceneCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->scene, .val = 0, .bytes = sizeof(*args->scene)});
+    memor.set(&(MemoriaCfg){.dst = args->scene, .val = 0, .bytes = EMBED_SIZEOF(*args->scene)});
 }
 
 void coverage_scene_clear(const CoverageSceneCfg *args)
@@ -398,7 +398,7 @@ static void scene_sort(unsigned long long *keys, unsigned long long *spare, unsi
     for (unsigned int shift = 32u; shift < 64u; shift += 16u)
     {
         static unsigned int s_counts[65536];
-        memor.set(&(MemoriaCfg){.dst = s_counts, .val = 0, .bytes = sizeof(s_counts)});
+        memor.set(&(MemoriaCfg){.dst = s_counts, .val = 0, .bytes = EMBED_SIZEOF(s_counts)});
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             s_counts[(from[at] >> shift) & 0xffffu] += 1u;
@@ -428,7 +428,7 @@ static void scene_sort_wides(const unsigned long long *keys, unsigned long long 
                              unsigned int wides)
 {
     static unsigned int s_counts[SCENE_WIDES_MAX];
-    memor.set(&(MemoriaCfg){.dst = s_counts, .val = 0, .bytes = wides * sizeof(s_counts[0])});
+    memor.set(&(MemoriaCfg){.dst = s_counts, .val = 0, .bytes = wides * EMBED_SIZEOF(s_counts[0])});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         s_counts[keys[at] >> 32u] += 1u;
@@ -792,14 +792,15 @@ static void scene_wide_commands(const CoverageScene *scene, const unsigned long 
         {
             const unsigned int local_tile = (scene->command_x[command] + tile) % SCENE_WIDE_TILES;
             unsigned int *const pixels = &scratch[local_tile * 16u];
-            const unsigned char *const shares = (share == SCENE_ROWS) ? NULL : (scene->share + share + (tile * 16u));
+            const unsigned char *const shares =
+                (share == SCENE_ROWS) ? EMBED_NULL : (scene->share + share + (tile * 16u));
             const unsigned int rows = scene->command_rows[command];
             for (unsigned int pixel = 0u; pixel < 16u; pixel += 1u)
             {
                 // a pixel's row inside its tile, from its Morton place
                 const unsigned int pixel_row = ((pixel >> 1u) & 1u) | ((pixel >> 2u) & 2u);
                 const unsigned int pixel_share =
-                    (shares == NULL) ? ((rows >> (8u * pixel_row)) & 0xffu) : shares[pixel];
+                    (shares == EMBED_NULL) ? ((rows >> (8u * pixel_row)) & 0xffu) : shares[pixel];
                 pixels[pixel] = scene_blend(pixels[pixel], color, pixel_share);
             }
         }

@@ -109,13 +109,13 @@ static void waves_checked(void)
     static const unsigned char s_whole[16] = {0x01, 0x00, 0xff, 0xff, 0x00, 0x80, 0xff, 0x7f,
                                               0x10, 0x00, 0x20, 0x00, 0x30, 0x00, 0x40, 0x00};
     wave_begun(&text, 1u, 2u, AUDIO_RATE, 16u, 0);
-    wave_ended(&text, s_whole, sizeof(s_whole));
+    wave_ended(&text, s_whole, EMBED_SIZEOF(s_whole));
     cli_check((wave_taken(&text, frames, &count) == AUDIO_READ) && (count == 4u) && (frames[0] == 1) &&
                   (frames[1] == -1) && (frames[2] == -32768) && (frames[3] == 32767) && (frames[7] == 64),
               "a WAV file of 16 bits in two channels at the rate of the mixer reads as it is");
     static const unsigned char s_half[3] = {0u, 128u, 255u};
     wave_begun(&text, 1u, 1u, AUDIO_RATE / 2u, 8u, 1);
-    wave_ended(&text, s_half, sizeof(s_half));
+    wave_ended(&text, s_half, EMBED_SIZEOF(s_half));
     cli_check((wave_taken(&text, frames, &count) == AUDIO_READ) && (count == 5u) && (frames[0] == -32768) &&
                   (frames[1] == -32768) && (frames[2] == -16384) && (frames[4] == 0) && (frames[6] == 16256) &&
                   (frames[8] == 32512) && (frames[9] == 32512),
@@ -125,14 +125,14 @@ static void waves_checked(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = none.bytes, .src = "RIFX\0\0\0\0WAVE", .bytes = 12u);
     cli_check(wave_taken(&none, frames, &count) == AUDIO_NOT_WAVE, "a file that is not RIFF refuses");
     wave_begun(&text, 3u, 2u, AUDIO_RATE, 16u, 0);
-    wave_ended(&text, s_whole, sizeof(s_whole));
+    wave_ended(&text, s_whole, EMBED_SIZEOF(s_whole));
     const unsigned int floating = wave_taken(&text, frames, &count);
     wave_begun(&text, 1u, 2u, AUDIO_RATE, 24u, 0);
     wave_ended(&text, s_whole, 12u);
     cli_check((floating == AUDIO_FORMAT) && (wave_taken(&text, frames, &count) == AUDIO_FORMAT),
               "a format of floats, or of 24 bits, refuses");
     wave_begun(&text, 1u, 2u, AUDIO_RATE, 16u, 0);
-    wave_ended(&text, s_whole, sizeof(s_whole));
+    wave_ended(&text, s_whole, EMBED_SIZEOF(s_whole));
     text.at -= 4u;
     cli_check(wave_taken(&text, frames, &count) == AUDIO_NOT_WAVE, "a chunk past the end of the file refuses");
 }
@@ -287,7 +287,7 @@ static void lanes_checked(void)
         EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_one, .out = s_lanes, .count = count);
         EMBED_CALL(audio.mixed_scalar, AudioCfg, .mixer = &s_other, .out = s_scalar, .count = count);
         same = same && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_lanes, .other = s_scalar,
-                                   .bytes = count * AUDIO_CHANNELS * sizeof(embed_i16)) == 0);
+                                   .bytes = count * AUDIO_CHANNELS * EMBED_SIZEOF(embed_i16)) == 0);
         frames += count;
     }
     cli_check(same && (frames > AUDIO_BLOCK) && (s_one.voices == s_other.voices),

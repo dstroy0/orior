@@ -21,7 +21,7 @@ TESSERA_CORE int tessera_core_release(TesseraLedger *ledger, unsigned long long 
                                       int finished)
 {
     const TesseraJob *const job = tessera_core_find(ledger, identity);
-    if (job == NULL)
+    if (job == EMBED_NULL)
     {
         return 0;
     }
@@ -65,10 +65,10 @@ TESSERA_CORE int tessera_core_start(TesseraLedger *ledger, TesseraJob *job, unsi
     job->peak = 0ULL;
     job->measures = 0ULL;
     job->started = now;
-    job->expected_end = (previous != NULL) ? tessera_core_sum(now, previous->duration) : TESSERA_FOREVER;
+    job->expected_end = (previous != EMBED_NULL) ? tessera_core_sum(now, previous->duration) : TESSERA_FOREVER;
     job->next_sweep = next_sweep;
     *event = tessera_core_event(TESSERA_EVENT_ADMITTED, job->identity, job->reservation,
-                                (previous != NULL) ? previous->peak : 0ULL);
+                                (previous != EMBED_NULL) ? previous->peak : 0ULL);
     return 1;
 }
 
@@ -126,8 +126,9 @@ TESSERA_CORE unsigned long long tessera_core_lendable(const TesseraLedger *ledge
                                                       unsigned long long needs)
 {
     const TesseraJob *const parent =
-        (job->request.parent != 0ULL) ? tessera_core_find(ledger, job->request.parent) : NULL;
-    if ((parent == NULL) || (parent->state != TESSERA_JOB_RUNNING) || (parent->request.device != job->request.device) ||
+        (job->request.parent != 0ULL) ? tessera_core_find(ledger, job->request.parent) : EMBED_NULL;
+    if ((parent == EMBED_NULL) || (parent->state != TESSERA_JOB_RUNNING) ||
+        (parent->request.device != job->request.device) ||
         !tessera_core_signum_same(&parent->request.owner, &job->request.owner))
     {
         return 0ULL;
@@ -226,7 +227,7 @@ TESSERA_CORE unsigned long long tessera_core_admit(TesseraLedger *ledger, unsign
             continue;
         }
         const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.owner, &job->request.signum);
-        if ((previous == NULL) || !fits)
+        if ((previous == EMBED_NULL) || !fits)
         {
             continue;
         }
@@ -275,7 +276,7 @@ TESSERA_CORE int tessera_core_fire(TesseraLedger *ledger, unsigned long long now
             continue;
         }
         TesseraJob *const job = tessera_core_find(ledger, due.identity);
-        if (job == NULL)
+        if (job == EMBED_NULL)
         {
             continue;
         }

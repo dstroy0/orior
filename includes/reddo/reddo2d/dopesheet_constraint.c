@@ -133,7 +133,7 @@ int reddo2d_dopesheet_constrained(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_constraint_hit, dopesheet_constraint_put, args->timeline);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }

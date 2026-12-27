@@ -43,7 +43,7 @@ void window_wheel(const InputHandlerCfg *args)
     // The wheel over the side, or over the foot panel while a footer tool's pane is in it, scrolls the window's own
     // rows. Over the completion's list it scrolls its rows, and over the editor or the map the text
     const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
-    if ((foot != NULL) &&
+    if ((foot != EMBED_NULL) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = foot, .frame = &window->frame),
                    .x = args->input->x, .y = args->input->y))
@@ -59,7 +59,7 @@ void window_wheel(const InputHandlerCfg *args)
                    .y = args->input->y))
     {
         const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
-        const int moved = (table != NULL) &&
+        const int moved = (table != EMBED_NULL) &&
                           EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table,
                                      .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window),
                                      .frame = &window->frame, .rows = args->input->rows);
@@ -67,8 +67,9 @@ void window_wheel(const InputHandlerCfg *args)
         return;
     }
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
-    if ((definitions != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.column,
-                                            .x = args->input->x, .y = args->input->y))
+    if ((definitions != EMBED_NULL) &&
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.column, .x = args->input->x,
+                   .y = args->input->y))
     {
         const int moved =
             EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
@@ -77,8 +78,8 @@ void window_wheel(const InputHandlerCfg *args)
         return;
     }
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
-    if ((right != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right,
-                                      .x = args->input->x, .y = args->input->y))
+    if ((right != EMBED_NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right,
+                                            .x = args->input->x, .y = args->input->y))
     {
         const int moved =
             EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = right,
@@ -133,10 +134,10 @@ void window_wheel(const InputHandlerCfg *args)
         return;
     }
     const char *const key = gui_frames.displayed_key();
-    if ((key != NULL) && (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.editor,
-                                     .x = args->input->x, .y = args->input->y) ||
-                          EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.map,
-                                     .x = args->input->x, .y = args->input->y)))
+    if ((key != EMBED_NULL) && (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.editor,
+                                           .x = args->input->x, .y = args->input->y) ||
+                                EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.map,
+                                           .x = args->input->x, .y = args->input->y)))
     {
         // a change on display within its settle time stops the wheel, and the text stays under it
         if (!EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0))
@@ -169,8 +170,8 @@ static int window_tip_point(const GuiWindowCtx *args)
     const WindowWindow *const window = args->window_read;
     const WindowFrame *const frame = &window->frame;
     const GuiWindowHit *const hit = args->hit;
-    const char *label = NULL;
-    const char *keys = NULL;
+    const char *label = EMBED_NULL;
+    const char *keys = EMBED_NULL;
     Rect anchor = {args->x, args->y, 1, 1};
     int beside = 0;
     const unsigned int control =
@@ -184,7 +185,7 @@ static int window_tip_point(const GuiWindowCtx *args)
                             .side_menu_read = &gui_chrome_record.state()->side_menu, .frame = frame, .at = hit->index);
         beside = 1;
     }
-    else if ((hit->hit == GUI_HIT_BAR_TOOL) && (window_own_top_tool(hit->index) != NULL))
+    else if ((hit->hit == GUI_HIT_BAR_TOOL) && (window_own_top_tool(hit->index) != EMBED_NULL))
     {
         label = command_line_message(window_own_top_tool(hit->index)->label);
         keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = window_own_top_tool(hit->index)->name);
@@ -194,7 +195,7 @@ static int window_tip_point(const GuiWindowCtx *args)
     {
         // the reader's button's label and keys, whose texts last while the reader's menus do
         CommandLineItem item;
-        const char *icon = NULL;
+        const char *icon = EMBED_NULL;
         if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item, .icon_out = &icon))
         {
             label = item.label;
@@ -334,24 +335,24 @@ void window_move(const InputHandlerCfg *args)
                                 .x = args->input->x, .y = args->input->y));
     const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
     const int pane_moved =
-        (table != NULL) &&
+        (table != EMBED_NULL) &&
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table,
                    .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window),
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
     const int foot_moved =
-        (foot != NULL) &&
+        (foot != EMBED_NULL) &&
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = foot,
                    .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
     const int definitions_moved =
-        (definitions != NULL) &&
+        (definitions != EMBED_NULL) &&
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
     const int right_moved =
-        (right != NULL) &&
+        (right != EMBED_NULL) &&
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = right,
                    .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y);
@@ -360,7 +361,7 @@ void window_move(const InputHandlerCfg *args)
     unsigned long long top = 0ULL;
     if (EMBED_CALL(gui_minimap_position_scale.drag, GuiMinimapPositionScaleCfg, .y = args->input->y, .top = &top))
     {
-        if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+        if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL) &&
             (top != EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->top))
         {
             GuiWindowHit dragged = {GUI_HIT_MAP, 0u, 0u, top, 0ULL};
@@ -376,7 +377,7 @@ void window_move(const InputHandlerCfg *args)
     if (gui_press.state()->column_drag != 0u)
     {
         const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-        if ((moved.hit == GUI_HIT_EDITOR) && (frame != NULL) && (frame->table != 0u) &&
+        if ((moved.hit == GUI_HIT_EDITOR) && (frame != EMBED_NULL) && (frame->table != 0u) &&
             (gui_press.state()->column_drag <= frame->column_count))
         {
             const unsigned long long from = frame->column_offset[gui_press.state()->column_drag - 1u];

@@ -25,7 +25,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
-    return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return s_movable_refused ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 static void pause_given(const QueryMillisecondsCtx *args)
@@ -113,7 +113,7 @@ void test_a_runs_names_come_in_the_order_of_their_first_records(void)
 void test_a_names_records_are_joined(void)
 {
     const unsigned long long size = two_names_written();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_qry_out.member_join, CliQryOutCfg, .data = s_run, .size = size, .name = "b.txt", .out = &out);
     CLI_TEST_ASSERT_TEXT("13", s_out, out.at);
 }
@@ -121,7 +121,7 @@ void test_a_names_records_are_joined(void)
 void test_another_names_records_are_joined(void)
 {
     const unsigned long long size = two_names_written();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_qry_out.member_join, CliQryOutCfg, .data = s_run, .size = size, .name = "a.txt", .out = &out);
     CLI_TEST_ASSERT_TEXT("2", s_out, out.at);
 }
@@ -155,7 +155,7 @@ void test_a_file_written_with_no_run_lands_whole_on_the_disk(void)
     TEST_ASSERT_NULL(qry_member_run());
     TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_filed(path, "abc", 3ULL));
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "abc", 3ULL));
-    TEST_ASSERT_TRUE(platform_file_read(path, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT("abc", s_out, size);
 }
 
@@ -163,7 +163,7 @@ void test_a_file_read_with_no_run_is_written_again_in_its_place(void)
 {
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    const unsigned char *blob = NULL;
+    const unsigned char *blob = EMBED_NULL;
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_rewritten", folder);
     cli_unity_file(folder, "rewritten.txt", "abc");
@@ -171,7 +171,7 @@ void test_a_file_read_with_no_run_is_written_again_in_its_place(void)
     TEST_ASSERT_TRUE(qry_member_file_blob(path, &blob, &size));
     CLI_TEST_ASSERT_TEXT("abc", (const char *)blob, size);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "defg", 4ULL));
-    TEST_ASSERT_TRUE(platform_file_read(path, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT("defg", s_out, size);
 }
 
@@ -184,19 +184,19 @@ void test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_tool", folder);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "tool.cubin", .joined = path);
-    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_tool_written(path, "abc", 3ULL, read, sizeof(read)));
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_tool_written(path, "abc", 3ULL, read, EMBED_SIZEOF(read)));
     TEST_ASSERT_EQUAL_STRING(path, read);
-    TEST_ASSERT_TRUE(qry_member_tool_path(path, again, sizeof(again)));
+    TEST_ASSERT_TRUE(qry_member_tool_path(path, again, EMBED_SIZEOF(again)));
     TEST_ASSERT_EQUAL_STRING(path, again);
-    TEST_ASSERT_TRUE(platform_file_read(read, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(read, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT("abc", s_out, size);
 }
 
 void test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused(void)
 {
     char read[4];
-    TEST_ASSERT_FALSE(qry_member_tool_path("folder/tool.cubin", read, sizeof(read)));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_tool_written("folder/tool.cubin", "abc", 3ULL, read, sizeof(read)));
+    TEST_ASSERT_FALSE(qry_member_tool_path("folder/tool.cubin", read, EMBED_SIZEOF(read)));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_tool_written("folder/tool.cubin", "abc", 3ULL, read, EMBED_SIZEOF(read)));
 }
 
 void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
@@ -212,9 +212,9 @@ void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
     TEST_ASSERT_TRUE(platform_file_size(stream, &size));
     TEST_ASSERT_EQUAL_UINT64(4ULL, size);
-    TEST_ASSERT_TRUE(platform_file_read(stream, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(stream, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT("abcd", s_out, size);
-    TEST_ASSERT_TRUE(platform_file_read(qry, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(qry, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT("held", s_out, size);
 }
 
@@ -227,12 +227,12 @@ void test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stay
     cli_unity_folder("qry_stream_failed", folder);
     cli_unity_file(folder, "run.qry", "held");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
-    // the stream opens, and its write fails: the system reads no bytes at a NULL address
-    TEST_ASSERT_FALSE(qry_writer_stream_put(qry, "listing", 7u, NULL, 16ULL));
+    // the stream opens, and its write fails: the system reads no bytes at an EMBED_NULL address
+    TEST_ASSERT_FALSE(qry_writer_stream_put(qry, "listing", 7u, EMBED_NULL, 16ULL));
     TEST_ASSERT_NOT_EQUAL_INT(0, platform_error_last());
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
     TEST_ASSERT_FALSE(platform_file_size(stream, &size));
-    TEST_ASSERT_TRUE(platform_file_read(qry, s_out, sizeof(s_out), &size));
+    TEST_ASSERT_TRUE(platform_file_read(qry, s_out, EMBED_SIZEOF(s_out), &size));
     CLI_TEST_ASSERT_TEXT("held", s_out, size);
 }
 
@@ -248,17 +248,17 @@ static QryShared *shared_made(const char *path, unsigned long long size)
     const unsigned long long whole = qry_shared_positioned(1ULL << 20u, &members, &places, &run_bytes);
     QryShared *const shared = qry_writer_shared_made(path, whole);
     TEST_ASSERT_NOT_NULL(shared);
-    const unsigned long long head = (sizeof(QryShared) + 63ULL) & ~63ULL;
+    const unsigned long long head = (EMBED_SIZEOF(QryShared) + 63ULL) & ~63ULL;
     shared->members = members;
     shared->places = places;
     shared->run_bytes = run_bytes;
     shared->rings_at = head;
-    shared->schedule_at = head + (members * sizeof(QryRing));
+    shared->schedule_at = head + (members * EMBED_SIZEOF(QryRing));
     shared->records_at = shared->schedule_at + (((places * 8ULL) + 63ULL) & ~63ULL);
     memor.cpy(&(MemoriaCfg){.dst = qry_shared_records(shared), .src = s_run, .bytes = size});
     unsigned long long at = 0ULL;
     unsigned long long count = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     unsigned long long from = 0ULL;
     while (qry_record_read(s_run, size, &at, &record))
     {
@@ -280,7 +280,7 @@ static void path_in(const char *folder, const char *name, char *path)
 // each record that the run gives, named into s_out, a `|` before each
 static void record_named(const CliEachRecordCfg *args)
 {
-    VerbaLinea line = {s_out, sizeof(s_out), CLI_UNITY_LENGTH(s_out)};
+    VerbaLinea line = {s_out, EMBED_SIZEOF(s_out), CLI_UNITY_LENGTH(s_out)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, QRY_RECORD_NAME(args->record), args->record->name_length);
     (void)mmgr_line_finish(&line);
@@ -304,8 +304,8 @@ void test_a_run_whose_writer_writes_is_read_from_its_shared_memory(void)
     TEST_ASSERT_TRUE(cli_qry_ready(&(CliQryPathPanickedCfg){.path = path, .panicked = &panicked}));
     // a name's records joined, and each record named from where a read stopped
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(
         cli_qry_joined_bytes(&(CliQryPathOutCfg){.path = path, .name = "b.txt", .out = &out, .err_msg = &err_msg}));
     CLI_TEST_ASSERT_TEXT("13", s_out, out.at);
@@ -339,7 +339,7 @@ void test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_sto
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         char name[16];
-        VerbaLinea named = {name, sizeof(name), 0ULL};
+        VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&named, "run");
         mmgr_line_decimal(&named, at, 1u);
         (void)mmgr_line_finish(&named);
@@ -357,8 +357,8 @@ void test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_sto
     {
         CliView view;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_views, .offset = (embed_word)at * sizeof(view), .dst = &view, .bytes = sizeof(view)});
-        if (view.run != NULL)
+            .cell = s_views, .offset = (embed_word)at * EMBED_SIZEOF(view), .dst = &view, .bytes = EMBED_SIZEOF(view)});
+        if (view.run != EMBED_NULL)
         {
             EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &view.run->stop, 1u);
         }
@@ -376,7 +376,7 @@ void test_a_view_with_no_room_or_of_a_path_past_its_room_is_none(void)
     QryShared *const shared = shared_made(path, 0ULL);
     const CarcerMovableEntry *const views = s_views;
     const unsigned int capacity = s_views_capacity;
-    s_views = NULL;
+    s_views = EMBED_NULL;
     s_views_capacity = 0u;
     s_movable_refused = 1;
     unsigned long long panicked = 0ULL;
@@ -386,7 +386,7 @@ void test_a_view_with_no_room_or_of_a_path_past_its_room_is_none(void)
     s_views_capacity = capacity;
     // a path past the room of a view's, whose run is there
     static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'q', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'q', .bytes = EMBED_SIZEOF(s_long) - 1u});
     qry_writer_shared_released(shared);
     QryShared *const long_run = shared_made(s_long, 0ULL);
     TEST_ASSERT_FALSE(cli_qry_existing(&(CliQryPathPanickedCfg){.path = s_long, .panicked = &panicked}));
@@ -402,7 +402,7 @@ void test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it(void)
     cli_unity_folder("qry_append", folder);
     path_in(folder, "one.qry", path);
     path_in(folder, "two.qry", other);
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // a record of a priority past ordinary, and a run that no writer writes
     TEST_ASSERT_FALSE(cli_qry_append(&(CliQryPathCfg){
         .path = path, .name = "a", .bytes = "x", .size = 1ULL, .priority = QRY_ORDINARY + 1u, .err_msg = &err_msg}));
@@ -412,7 +412,7 @@ void test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it(void)
     TEST_ASSERT_FALSE(cli_qry_append(&(CliQryPathCfg){
         .path = path, .name = "a", .bytes = "x", .size = 1ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg}));
     static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'q', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'q', .bytes = EMBED_SIZEOF(s_long) - 1u});
     TEST_ASSERT_FALSE(cli_qry_append(&(CliQryPathCfg){
         .path = s_long, .name = "a", .bytes = "x", .size = 1ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg}));
     // the window joins the run, appends, and appends again as a member; a name the run takes no record of
@@ -433,7 +433,7 @@ void test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it(void)
     TEST_ASSERT_FALSE(cli_qry_append(&(CliQryPathCfg){
         .path = other, .name = "a", .bytes = "x", .size = 1ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg}));
     // the window stops the run, and then finds no writer of it
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(cli_qry_stop(&(CliQryPathOutCfg){.path = path, .out = &out, .err_msg = &err_msg}));
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &shared->stop));
     qry_writer_shared_released(shared);
@@ -461,8 +461,8 @@ void test_a_run_read_from_its_file_says_where_its_records_stop(void)
     const unsigned long long size = two_names_written();
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = (const char *)s_run, .size = size - 3ULL));
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_FALSE(
         cli_qry_joined_bytes(&(CliQryPathOutCfg){.path = path, .name = "b.txt", .out = &out, .err_msg = &err_msg}));
     CLI_TEST_ASSERT_TEXT("1", s_out, out.at);

@@ -26,7 +26,7 @@ EMBED_INLINE int query_output_get(const RetentionPartCtx *args)
     embed_word capacity = args->capacity;
     PlatformProgram process;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED))
     {
         return 0;
     }
@@ -51,7 +51,7 @@ EMBED_INLINE int query_output_get(const RetentionPartCtx *args)
 int query_on_the_part(const QueryRetentionRootCtx *args)
 {
     char top[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {top, sizeof(top), 0ULL};
+    VerbaLinea line = {top, EMBED_SIZEOF(top), 0ULL};
     (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = args->root, .from = '\\',
                      .to = '/');
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = top, .size = line.at);
@@ -63,7 +63,7 @@ int query_on_the_part(const QueryRetentionRootCtx *args)
     // that a program is there. Thus no run passes for one that the part let go
     const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->apps, .cap = POOL_BYTES});
     char *const plain = g_platform_guard->temporary_buf_alloc(size + 1u, g_query_owner);
-    if (plain == NULL)
+    if (plain == EMBED_NULL)
     {
         return 1;
     }
@@ -71,18 +71,19 @@ int query_on_the_part(const QueryRetentionRootCtx *args)
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = plain, .size = size, .from = '\\', .to = '/');
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = plain, .size = size);
     const int there =
-        cellul.find(&(CatenaFinitaCfg){.src = plain, .cap = size + 1u, .other = top, .other_cap = sizeof(top)}) != NULL;
+        cellul.find(&(CatenaFinitaCfg){.src = plain, .cap = size + 1u, .other = top, .other_cap = EMBED_SIZEOF(top)}) !=
+        EMBED_NULL;
     g_platform_guard->buf_release(plain, g_query_owner);
     return there;
 }
 
 long long query_part_used_max(const QueryRetentionInputCtx *args)
 {
-    if (args->supplied == NULL)
+    if (args->supplied == EMBED_NULL)
     {
         return 10LL;
     }
-    char *end = NULL;
+    char *end = EMBED_NULL;
     const long long read =
         (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = args->supplied, .end = (const char **)(&end));
     return ((end != args->supplied) && (*end == '\0')) ? read : 10LL;
@@ -92,18 +93,18 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
 {
     static char s_smi[QUERY_PATH_MAX_LEN];
     char ignored_text[QUERY_LINE_MAX_LEN];
-    VerbaLinea ignored = {ignored_text, sizeof(ignored_text), 0ULL};
+    VerbaLinea ignored = {ignored_text, EMBED_SIZEOF(ignored_text), 0ULL};
     if (!EMBED_CALL(args->context->programs->program, QueryEachRolePathCapacityErrMsgCfg,
                     .context = args->context->programs->context, .role = QUERY_ROLE_NVIDIA_SMI, .path = s_smi,
-                    .capacity = sizeof(s_smi), .err_msg = &ignored))
+                    .capacity = EMBED_SIZEOF(s_smi), .err_msg = &ignored))
     {
         mmgr_line_put(args->err_msg, command_line_message("retention-part.no-nvidia-smi-part"));
         return 0;
     }
     static char s_output[65536];
-    const char *const apps[4] = {s_smi, "--query-compute-apps=process_name", "--format=csv,noheader", NULL};
+    const char *const apps[4] = {s_smi, "--query-compute-apps=process_name", "--format=csv,noheader", EMBED_NULL};
     if (!EMBED_CALL(query_output_get, RetentionPartCtx, .words = apps, .output = s_output,
-                    .capacity = sizeof(s_output)))
+                    .capacity = EMBED_SIZEOF(s_output)))
     {
         mmgr_line_put(args->err_msg, command_line_message("retention-part.nvidia-smi-did-not"));
         return 0;
@@ -117,22 +118,22 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
     // the part's allowed use in percent, as QRY_PART_USED gives it, 10 where the environment does not set it or it is
     // no number. A negative bound bounds the part used whatever it reads
     char supplied[32];
-    const long long max =
-        EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx,
-                   .supplied = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                                          .name = "QRY_PART_USED", .value_out = supplied, .capacity = sizeof(supplied))
-                                   ? supplied
-                                   : NULL);
-    const char *const used[4] = {s_smi, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits", NULL};
+    const long long max = EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx,
+                                     .supplied = EMBED_CALL(query_name_value_internal.environment_read,
+                                                            QueryNameValueCtx, .name = "QRY_PART_USED",
+                                                            .value_out = supplied, .capacity = EMBED_SIZEOF(supplied))
+                                                     ? supplied
+                                                     : EMBED_NULL);
+    const char *const used[4] = {s_smi, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits", EMBED_NULL};
     for (unsigned int read_state = 0u; read_state < 5u; read_state += 1u)
     {
-        char *end = NULL;
+        char *end = EMBED_NULL;
         const long long percent =
             EMBED_CALL(query_output_get, RetentionPartCtx, .words = used, .output = s_output,
-                       .capacity = sizeof(s_output))
+                       .capacity = EMBED_SIZEOF(s_output))
                 ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = s_output, .end = (const char **)(&end))
                 : -1LL;
-        if ((end == NULL) || (end == s_output))
+        if ((end == EMBED_NULL) || (end == s_output))
         {
             mmgr_line_put(args->err_msg, command_line_message("retention-part.part-s-use-not"));
             return 0;
@@ -168,7 +169,7 @@ static void query_size_walk(const EachNameIsFolderCfg *args)
 {
     QuerySizeWalk *const walk = (QuerySizeWalk *)args->context;
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, walk->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -183,7 +184,7 @@ static void query_size_walk(const EachNameIsFolderCfg *args)
     }
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = platform_file_mapped(path, &size);
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         platform_file_unmapped(bytes, size);
         walk->total += size;
@@ -244,14 +245,14 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
         crystal_folder[length - 4u] = '\0';
         const unsigned long long began = query_now();
         static char s_output[4096];
-        const char *const words[5] = {args->crystal, "write", paths[at], crystal_folder, NULL};
+        const char *const words[5] = {args->crystal, "write", paths[at], crystal_folder, EMBED_NULL};
         const int written = EMBED_CALL(query_output_get, RetentionPartCtx, .words = words, .output = s_output,
-                                       .capacity = sizeof(s_output));
+                                       .capacity = EMBED_SIZEOF(s_output));
         char text[QUERY_PATH_MAX_LEN + 4096u];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         unsigned long long size = 0ULL;
         const unsigned char *const mapped = platform_file_mapped(paths[at], &size);
-        if (mapped != NULL)
+        if (mapped != EMBED_NULL)
         {
             platform_file_unmapped(mapped, size);
         }
@@ -288,7 +289,7 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
     }
     g_platform_guard->buf_release(list_entries.number, g_query_owner);
     g_platform_guard->buf_release(list_entries.path, g_query_owner);
-    list_entries = (QueryRuns){NULL, NULL, 0u};
+    list_entries = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
 }
 
 int query_crystal_build(const QueryRetentionContextCtx *args)
@@ -297,10 +298,10 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
     char *binary = args->binary;
     static char s_nvcc[QUERY_PATH_MAX_LEN];
     char ignored_text[QUERY_LINE_MAX_LEN];
-    VerbaLinea ignored = {ignored_text, sizeof(ignored_text), 0ULL};
+    VerbaLinea ignored = {ignored_text, EMBED_SIZEOF(ignored_text), 0ULL};
     if (!EMBED_CALL(context->programs->program, QueryEachRolePathCapacityErrMsgCfg,
                     .context = context->programs->context, .role = QUERY_ROLE_NVCC, .path = s_nvcc,
-                    .capacity = sizeof(s_nvcc), .err_msg = &ignored))
+                    .capacity = EMBED_SIZEOF(s_nvcc), .err_msg = &ignored))
     {
         return 0;
     }
@@ -309,7 +310,7 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
                .under = "build/qry_crystal/engine", .path_out = engine);
     char base[64];
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "qry_crystal", .binary = base,
-               .capacity = sizeof(base));
+               .capacity = EMBED_SIZEOF(base));
     VerbaLinea binary_line = {binary, QUERY_PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&binary_line, engine);
     mmgr_line_ch(&binary_line, '/');
@@ -326,10 +327,10 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "BUILD_OUT", .value = engine);
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH",
                .value = context->programs->run_path(context->programs->context));
-    const char *const engine_build[3] = {"bash", script, NULL};
+    const char *const engine_build[3] = {"bash", script, EMBED_NULL};
     PlatformProgram built;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &built, .words = engine_build,
-                    .folder = NULL, .output = QUERY_OUTPUT_NONE) ||
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_NONE) ||
         (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &built) != 0LL))
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context,
@@ -347,7 +348,7 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
     static char *s_objects_text;
     static const char *s_objects[QUERY_WORDS_MAX];
     g_platform_guard->buf_release(s_objects_text, g_query_owner);
-    s_objects_text = NULL;
+    s_objects_text = EMBED_NULL;
     const unsigned int objects =
         EMBED_CALL(query_engine_objects, QueryNvccCtx, .engine = engine, .objects = s_objects, .text = &s_objects_text);
     unsigned long long built_time = 0ULL;
@@ -375,7 +376,7 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
         return 1;
     }
     static QueryWords s_words;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = s_nvcc);
     EMBED_CALL(query_nvcc_host, QueryNvccCtx, .words = &s_words, .programs = context->programs, .msvc = 1);
@@ -383,7 +384,7 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
     char engine_folder[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context, .under = "src/cu/engine",
                .path_out = engine_folder);
-    VerbaLinea include_line = {include, sizeof(include), 0ULL};
+    VerbaLinea include_line = {include, EMBED_SIZEOF(include), 0ULL};
     mmgr_line_put(&include_line, "-I");
     mmgr_line_put(&include_line, engine_folder);
     mmgr_line_finish(&include_line);
@@ -399,7 +400,7 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
                .count = objects);
     PlatformProgram linked;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &linked,
-                    .words = s_words.word_text, .folder = NULL, .output = QUERY_OUTPUT_NONE) ||
+                    .words = s_words.word_text, .folder = EMBED_NULL, .output = QUERY_OUTPUT_NONE) ||
         (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &linked) != 0LL))
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context,

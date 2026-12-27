@@ -42,7 +42,7 @@ int run_arguments(int count, char **arguments, RunRequest *request)
             continue;
         }
         const int valued = (at + 1) < count;
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         if (valued && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "--processors", .ci = EMBED_FALSE)))
         {
@@ -72,7 +72,7 @@ int run_arguments(int count, char **arguments, RunRequest *request)
     request->command = at + 1;
     // a job requests its processors, or is the child of a tessera_run that has the ticket: one or the other
     const int requests_processors = request->processors != 0ULL;
-    const int is_child = request->parent != NULL;
+    const int is_child = request->parent != EMBED_NULL;
     return (at < count) && (request->command < count) && (requests_processors != is_child) &&
            !(is_child && request->child);
 }
@@ -94,7 +94,7 @@ embed_word run_own_path(char *path, embed_word capacity)
 int run_signum(const RunRequest *request, char **arguments, int count, EngineSignum *signum, EngineError *error)
 {
     // the request is the name, then every word of the command, each ended by a zero byte
-    const char *const name = (request->name != NULL) ? request->name : "";
+    const char *const name = (request->name != EMBED_NULL) ? request->name : "";
     unsigned long long bytes =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     for (int at = request->command; at < count; at += 1)
@@ -104,7 +104,7 @@ int run_signum(const RunRequest *request, char **arguments, int count, EngineSig
     }
     unsigned char *const text = (unsigned char *)platform_cell_taken(
         (unsigned long long)((embed_word)bytes), (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -121,8 +121,8 @@ int run_signum(const RunRequest *request, char **arguments, int count, EngineSig
         at_byte +=
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     }
-    const ObsignatioSignumRequest hashed = {text, bytes, NULL, OBSIGNATIO_MODE_HASH, signum->bytes, ENGINE_SIGNUM_BYTES,
-                                            error};
+    const ObsignatioSignumRequest hashed = {
+        text, bytes, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum->bytes, ENGINE_SIGNUM_BYTES, error};
     const int ok = obsignatio_signum(&hashed) == 0L;
     platform_cell_released(text, (unsigned int)platform_place_g_engine_owner);
     return ok;
@@ -145,11 +145,13 @@ int run_path_joined(const char *first, const char *second, char *path, embed_wor
 unsigned long long run_limit(const char *name, unsigned long long fallback)
 {
     char text_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const text = (platform_environment(name, text_text, sizeof(text_text)) != 0ULL) ? text_text : NULL;
-    const char *end = NULL;
+    const char *const text =
+        (platform_environment(name, text_text, EMBED_SIZEOF(text_text)) != 0ULL) ? text_text : EMBED_NULL;
+    const char *end = EMBED_NULL;
     const unsigned long long milliseconds =
-        (text != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = &end, .base = 10) : 0ULL;
-    const int given = (text != NULL) && (end != text) && (*end == '\0') && (milliseconds != 0ULL);
+        (text != EMBED_NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = &end, .base = 10)
+                             : 0ULL;
+    const int given = (text != EMBED_NULL) && (end != text) && (*end == '\0') && (milliseconds != 0ULL);
     return given ? (milliseconds * RUN_THOUSAND) : fallback;
 }
 
@@ -171,7 +173,7 @@ static int run_record_fields(const char *line, char state[RUN_STATE_CAPACITY], u
     while ((count < RUN_NUMBERS) && (walk[0] == ' ') &&
            EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)walk[1]))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         numbers[count] = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk + 1, .end = &end, .base = 10);
         count += 1;
         // past the word that names the next number
@@ -188,12 +190,12 @@ static int run_record_fields(const char *line, char state[RUN_STATE_CAPACITY], u
 int run_record_read(const char *path, char state[RUN_STATE_CAPACITY], unsigned long long numbers[RUN_NUMBERS])
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return -1;
     }
     char line[RUN_RECORD_CAPACITY];
-    const int read = platform_file_text_read(line, sizeof(line), file) != NULL;
+    const int read = platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL;
     platform_file_close(file);
     return read ? run_record_fields(line, state, numbers) : -1;
 }
@@ -237,11 +239,11 @@ static void run_stamp(char *text, embed_word capacity)
 void run_log(const char *records, const char *entry)
 {
     char stamp[32];
-    run_stamp(stamp, sizeof(stamp));
+    run_stamp(stamp, EMBED_SIZEOF(stamp));
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const file =
-        run_path_joined(records, ".log", path, sizeof(path)) ? platform_file_open(path, "ab") : NULL;
-    if (file != NULL)
+        run_path_joined(records, ".log", path, EMBED_SIZEOF(path)) ? platform_file_open(path, "ab") : EMBED_NULL;
+    if (file != EMBED_NULL)
     {
         {
             mmgr_line_put(platform_file_line(file), stamp);

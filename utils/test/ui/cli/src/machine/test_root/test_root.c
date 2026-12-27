@@ -24,7 +24,7 @@ static char s_error[1024];
 static void assert_reads(const char *required, const char *path)
 {
     char text[256];
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, sizeof(text));
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     CLI_TEST_ASSERT_TEXT(required, text, size);
 }
@@ -42,7 +42,7 @@ static void mounted_path(char *relative, const char *mount, const char *rest)
 // `relative` resolved under the tree into `full`: whether it is allowed
 static int resolved(const char *relative, char *full)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = s_tree, .relative = relative, .joined = full,
                       .err_msg = &err_msg);
 }
@@ -65,11 +65,11 @@ void setUp(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "lone.txt", .joined = lone);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = lone,
                                 .bytes = "lone", .size = 4ULL));
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = s_other,
                                 .name_out = s_folder, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = lone,
-                                .name_out = s_file, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = lone, .name_out = s_file,
+                                .err_msg = &err_msg));
 }
 
 void tearDown(void)
@@ -81,9 +81,9 @@ void tearDown(void)
 void test_mounting_a_folder_again_saves_its_name(void)
 {
     char again[NAME_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = s_other,
-                                .name_out = again, .err_msg = &err_msg));
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = s_other, .name_out = again,
+                                .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(s_folder, again);
 }
 
@@ -128,9 +128,9 @@ void test_a_path_of_the_tree_is_written_from_its_top(void)
 void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void)
 {
     char path[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = NULL, .relative = "x/y.rs", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = EMBED_NULL, .relative = "x/y.rs", .joined = path);
     TEST_ASSERT_EQUAL_STRING("", path);
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = NULL, .relative = "/x/y.rs", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = EMBED_NULL, .relative = "/x/y.rs", .joined = path);
     TEST_ASSERT_EQUAL_STRING("/x/y.rs", path);
 }
 
@@ -156,11 +156,11 @@ void test_mounts_past_the_cells_first_size_are_each_reached(void)
     char relative[PATH_MAX_LEN];
     char reached[PATH_MAX_LEN];
     char name[NAME_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_folder("mounts", base);
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "many");
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);

@@ -68,10 +68,9 @@ EMBED_INLINE void kcr_mix_predict(const KcrModel *model, const KcrProb *token, c
     mix->first = model->stretch[kcr_one_4096(token)];
     mix->second = model->stretch[kcr_one_4096(second)];
     mix->third = model->stretch[kcr_one_4096(third)];
-    const long long dot = ((long long)weights[0] * (long long)mix->first) +
-                          ((long long)weights[1] * (long long)mix->second) +
-                          ((long long)weights[2] * (long long)mix->third) +
-                          ((long long)weights[3] * (long long)KCR_MIX_BIAS);
+    const long long dot =
+        ((long long)weights[0] * (long long)mix->first) + ((long long)weights[1] * (long long)mix->second) +
+        ((long long)weights[2] * (long long)mix->third) + ((long long)weights[3] * (long long)KCR_MIX_BIAS);
     const long long scaled = dot >> 16;
     mix->one = kcr_squash((scaled > 2047LL) ? 2047 : ((scaled < -2047LL) ? -2047 : (int)scaled));
     const unsigned int zero = (unsigned int)(4096 - mix->one) << 4;
@@ -145,19 +144,19 @@ unsigned int kcr_range_even(KcrRange *range, unsigned int bit)
 void kcr_model_class_taken(KcrModel *into, const KcrModel *from, unsigned int class_at)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->token[class_at], .src = from->token[class_at],
-               .bytes = sizeof(into->token[class_at]));
+               .bytes = EMBED_SIZEOF(into->token[class_at]));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->weight[class_at], .src = from->weight[class_at],
-               .bytes = sizeof(into->weight[class_at]));
+               .bytes = EMBED_SIZEOF(into->weight[class_at]));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->mantissa[class_at], .src = from->mantissa[class_at],
-               .bytes = sizeof(into->mantissa[class_at]));
+               .bytes = EMBED_SIZEOF(into->mantissa[class_at]));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->sign[class_at], .src = from->sign[class_at],
-               .bytes = sizeof(into->sign[class_at]));
+               .bytes = EMBED_SIZEOF(into->sign[class_at]));
 }
 
 void kcr_model_shared_taken(KcrModel *into, const KcrModel *from)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->second, .src = from->second, .bytes = sizeof(into->second));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->third, .src = from->third, .bytes = sizeof(into->third));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->second, .src = from->second, .bytes = EMBED_SIZEOF(into->second));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->third, .src = from->third, .bytes = EMBED_SIZEOF(into->third));
 }
 
 // One value in one role. Its bit length goes in unary, each step a decision of its own. The two mantissa bits under
@@ -173,7 +172,7 @@ EMBED_INLINE void kcr_value_code_as(KcrRange *range, KcrModel *model, const KcrC
     KcrProb *const token_row = model->token[class_at][contexts->bucket];
     KcrProb *const second_row = model->second[contexts->second];
     KcrProb *const third_row = model->third[contexts->third];
-    int(*const weight_row)[KCR_MIX_INPUTS] = model->weight[class_at];
+    int (*const weight_row)[KCR_MIX_INPUTS] = model->weight[class_at];
     unsigned int length = 0u;
     if (model->mix != 0u)
     {

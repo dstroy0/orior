@@ -85,11 +85,11 @@ static unsigned int check_file_find(const ServersCheckCtx *args)
 {
     // the path with its 0 against each file's text in the cell, the start of each read from the cell's starts
     const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u;
-    for (unsigned int at = 0u; (s_queue.files_cell != NULL) && (at < s_queue.file_count); at += 1u)
+    for (unsigned int at = 0u; (s_queue.files_cell != EMBED_NULL) && (at < s_queue.file_count); at += 1u)
     {
         unsigned long long start = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
+            .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = EMBED_SIZEOF(start)});
         if (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = s_queue.files_cell,
                                                                       .offset = SERVERS_FILES_TEXT_AT(&s_queue, start),
                                                                       .src = args->path,
@@ -103,7 +103,7 @@ static unsigned int check_file_find(const ServersCheckCtx *args)
 // how far the check went, reported where it goes
 EMBED_INLINE void check_progress_emit(const ServersCheckCtx *args)
 {
-    if (args->sink->check_moved != NULL)
+    if (args->sink->check_moved != EMBED_NULL)
     {
         EMBED_CALL(args->sink->check_moved, ServerCheckCfg, .context = args->sink->context, .done = args->done,
                    .total = args->total);
@@ -136,7 +136,7 @@ static void check_checker(void *context)
             }
             EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_queue_ready, .seen = ready);
         }
-        void *popped = NULL;
+        void *popped = EMBED_NULL;
         embed_u64 seen = 0u;
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &ring->turnstiles, address, &ring->ring,
                          stamp, &popped, &seen);
@@ -152,9 +152,9 @@ static void check_checker(void *context)
                              &ring->ring, stamp, &seen);
             return;
         }
-        ServersQueued one = {NULL, 0ULL, SERVERS_NO_FILE, 0u};
+        ServersQueued one = {EMBED_NULL, 0ULL, SERVERS_NO_FILE, 0u};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &one, .bytes = EMBED_SIZEOF(one)});
         // a stale file's marks went with its check's cells. Thus the checker clears only a fresh file's mark
         const int stale = one.generation !=
                           EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.generation);
@@ -163,9 +163,9 @@ static void check_checker(void *context)
             check_run(check_marked_job, &one.file);
             // the path and the name read out of the cell where they lie, the name's length its bytes before its 0
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = cell, .offset = sizeof(one), .dst = path, .bytes = one.size + 1u});
+                &(CarcerMovableCfg){.cell = cell, .offset = EMBED_SIZEOF(one), .dst = path, .bytes = one.size + 1u});
             ServersWaiting waiting = {one.server, ""};
-            const embed_word name_at = sizeof(one) + one.size + 1u;
+            const embed_word name_at = EMBED_SIZEOF(one) + one.size + 1u;
             const embed_word name_size = g_platform_guard->movable_buf_measure(
                 &(CarcerMovableCfg){.cell = cell, .offset = name_at, .bytes = NAME_MAX_LEN - 1u});
             (void)g_platform_guard->movable_buf_read(
@@ -347,8 +347,8 @@ static void cli_servers_check_set_run(const ServersSinkCtx *args)
     unsigned long long done = args->done;
     unsigned long long total = args->total;
     s_queue.on = on;
-    s_queue.has_sink = sink != NULL;
-    if (sink != NULL)
+    s_queue.has_sink = sink != EMBED_NULL;
+    if (sink != EMBED_NULL)
     {
         s_queue.sink = *sink;
     }
@@ -467,11 +467,11 @@ static void cli_servers_check_let_go_run(void)
     s_queue.files_used = 0ULL;
     EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_queue.total, .value = 0ULL);
     EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_queue.done, .value = 0ULL);
-    if (s_queue.files_cell != NULL)
+    if (s_queue.files_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_queue.files_cell, g_servers_check_work_state_owner);
     }
-    s_queue.files_cell = NULL;
+    s_queue.files_cell = EMBED_NULL;
     s_queue.files_max = 0ULL;
     s_queue.file_at_max = 0u;
     servers_check_open_clear();
@@ -501,16 +501,17 @@ void servers_check_let_go(void)
 static char *cli_servers_check_tree_files_run(const ServersRootSizeCtx *args)
 {
     unsigned long long *size = args->size_pointer;
-    const int on = s_queue.on && (s_queue.files_cell != NULL) &&
+    const int on = s_queue.on && (s_queue.files_cell != EMBED_NULL) &&
                    (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = POOL_BYTES}));
     // the cell's texts hold every path it lists, each ended by a 0, read whole into the caller's cell
-    char *const files = on ? g_platform_guard->temporary_buf_alloc(s_queue.files_used + 1ULL, g_servers_owner) : NULL;
+    char *const files =
+        on ? g_platform_guard->temporary_buf_alloc(s_queue.files_used + 1ULL, g_servers_owner) : EMBED_NULL;
     unsigned long long used = 0ULL;
-    for (unsigned int at = 0u; (files != NULL) && (at < s_queue.file_count); at += 1u)
+    for (unsigned int at = 0u; (files != EMBED_NULL) && (at < s_queue.file_count); at += 1u)
     {
         unsigned long long start = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
+            .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = EMBED_SIZEOF(start)});
         const unsigned long long text = SERVERS_FILES_TEXT_AT(&s_queue, start);
         const unsigned long long length =
             g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = s_queue.files_cell, .offset = text}) +
@@ -540,7 +541,7 @@ static void cli_servers_check_tree_files_job(void *context)
 
 char *servers_check_tree_files(const ServersRootSizeCtx *args)
 {
-    CliQueueJobServersCheckTreeFiles call = {args, NULL};
+    CliQueueJobServersCheckTreeFiles call = {args, EMBED_NULL};
     check_run(cli_servers_check_tree_files_job, &call);
     return call.result;
 }
@@ -548,7 +549,7 @@ char *servers_check_tree_files(const ServersRootSizeCtx *args)
 static int cli_servers_check_files_change_run(const ServersFilesCountCtx *args)
 {
     ServersSink *sink = args->sink_out;
-    const int on = s_queue.on && s_queue.has_sink && (s_queue.files_cell != NULL) &&
+    const int on = s_queue.on && s_queue.has_sink && (s_queue.files_cell != EMBED_NULL) &&
                    (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = POOL_BYTES}));
     if (on)
     {
@@ -568,13 +569,15 @@ static int cli_servers_check_files_change_run(const ServersFilesCountCtx *args)
             char relative[PATH_MAX_LEN];
             char path[PATH_MAX_LEN];
             unsigned long long start = 0ULL;
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_queue.files_cell,
+                                                                         .offset = SERVERS_FILE_AT(at),
+                                                                         .dst = &start,
+                                                                         .bytes = EMBED_SIZEOF(start)});
             const unsigned long long text = SERVERS_FILES_TEXT_AT(&s_queue, start);
             const embed_word size =
                 g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = s_queue.files_cell, .offset = text}) +
                 1u;
-            if (size > sizeof(relative))
+            if (size > EMBED_SIZEOF(relative))
             {
                 continue;
             }
@@ -591,7 +594,7 @@ static int cli_servers_check_files_change_run(const ServersFilesCountCtx *args)
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_queue.files_cell,
                                                                               .offset = SERVERS_FILE_AT(remaining),
                                                                               .src = &used,
-                                                                              .bytes = sizeof(used)});
+                                                                              .bytes = EMBED_SIZEOF(used)});
                 used += size;
                 remaining += 1u;
             }

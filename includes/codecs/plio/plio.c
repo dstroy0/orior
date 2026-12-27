@@ -92,7 +92,7 @@ static void plio_run(PlioWriter *writer, long long pv, long long np, long long n
 
 long long plio_encode(const int *values, unsigned long long count, short *out, unsigned long long capacity)
 {
-    if ((values == NULL) || (out == NULL) || (count == 0ULL))
+    if ((values == EMBED_NULL) || (out == EMBED_NULL) || (count == 0ULL))
     {
         return -1LL;
     }
@@ -160,7 +160,7 @@ static unsigned int plio_at(const short *list, unsigned long long words, long lo
 
 int plio_decode(const short *list, unsigned long long words, int *values, unsigned long long count)
 {
-    if ((list == NULL) || (values == NULL) || (words < 7ULL))
+    if ((list == EMBED_NULL) || (values == EMBED_NULL) || (words < 7ULL))
     {
         return 0;
     }

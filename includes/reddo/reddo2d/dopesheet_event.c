@@ -60,7 +60,7 @@ int reddo2d_dopesheet_evented(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_event_hit, dopesheet_event_put, REDDO2D_TIMELINE_EVENT);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }

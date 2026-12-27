@@ -103,7 +103,7 @@ unsigned int skeletonview_search_key(const SkeletonviewCtx *args)
     if (open && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = work->name, .other = "Escape", .cap = 16ULL))
     {
         SkeletonviewLaid laid;
-        EMBED_CALL(r2d_skeleton_search.cleared, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_search.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
         EMBED_CALL(skeletonview_row_revealed, SkeletonviewCtx, .work = work, .key = shown.key, .laid = &laid);
         return WORK_TAKEN;

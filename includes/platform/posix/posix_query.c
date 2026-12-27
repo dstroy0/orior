@@ -33,7 +33,7 @@ static void query_entry_remove(const EachNameIsFolderCfg *args)
         return;
     }
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, removal->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -74,8 +74,8 @@ int query_remove(const QueryPathSecondsCtx *args)
     }
     char at[QUERY_PATH_MAX_LEN];
     char child[QUERY_PATH_MAX_LEN];
-    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = sizeof(at)});
-    if (top == sizeof(at))
+    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = EMBED_SIZEOF(at)});
+    if (top == EMBED_SIZEOF(at))
     {
         return 0;
     }
@@ -92,7 +92,7 @@ int query_remove(const QueryPathSecondsCtx *args)
         }
         if (removal.has_folder)
         {
-            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = sizeof(child)});
+            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = EMBED_SIZEOF(child)});
             memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
             continue;
         }
@@ -124,13 +124,13 @@ int query_file_copy(const QueryFromCtx *args)
     const int target = kernel_open(args->to, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0640);
     int whole = target >= 0;
     char piece[65536];
-    kernel_ssize got = whole ? kernel_read(source, piece, sizeof(piece)) : 0;
+    kernel_ssize got = whole ? kernel_read(source, piece, EMBED_SIZEOF(piece)) : 0;
     while (whole && (got > 0))
     {
         // a read that gave bytes gave a positive count, which a write puts whole or fails. They are the bytes of a
         // file, and the call makes no path of them
         whole = kernel_write(target, piece, (embed_word)got) == got; // NOSONAR
-        got = kernel_read(source, piece, sizeof(piece));
+        got = kernel_read(source, piece, EMBED_SIZEOF(piece));
     }
     kernel_close(source);
     if (target >= 0)
@@ -201,9 +201,9 @@ int query_path_full(const QueryCapacityPathCtx *args)
 {
     char resolved[KERNEL_PATH_BYTES];
     // the kernel's path holds more than a caller's room, and a path past that room gives 0, as on Windows
-    if (kernel_realpath(args->path, resolved, sizeof(resolved)) != NULL)
+    if (kernel_realpath(args->path, resolved, EMBED_SIZEOF(resolved)) != EMBED_NULL)
     {
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = resolved, .cap = sizeof(resolved)});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = resolved, .cap = EMBED_SIZEOF(resolved)});
         if (length >= args->capacity)
         {
             return 0;
@@ -223,7 +223,7 @@ int query_path_full(const QueryCapacityPathCtx *args)
         return args->full[0] != '\0';
     }
     char here[KERNEL_PATH_BYTES];
-    if (kernel_getcwd(here, sizeof(here)) == NULL)
+    if (kernel_getcwd(here, EMBED_SIZEOF(here)) == EMBED_NULL)
     {
         return 0;
     }
@@ -312,7 +312,7 @@ void query_nvcc_host(const QueryNvccCtx *args)
 unsigned int query_engine_objects(const QueryNvccCtx *args)
 {
     // the engine is a library, and its link names no object of its own
-    *args->text = NULL;
+    *args->text = EMBED_NULL;
     return 0u;
 }
 
@@ -320,14 +320,14 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
 void query_engine_link(const QueryNvccCtx *args)
 {
     char library[QUERY_WORD_TEXT_MAX];
-    VerbaLinea library_line = {library, sizeof(library), 0ULL};
+    VerbaLinea library_line = {library, EMBED_SIZEOF(library), 0ULL};
     mmgr_line_put(&library_line, "-L");
     mmgr_line_put(&library_line, args->engine);
     mmgr_line_finish(&library_line);
-    static const char *const s_after[5] = {"-lcell_tracking_engine", "-Xlinker", "-rpath", "-Xlinker", NULL};
+    static const char *const s_after[5] = {"-lcell_tracking_engine", "-Xlinker", "-rpath", "-Xlinker", EMBED_NULL};
     EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = args->words,
                .text = library);
-    for (unsigned int at = 0u; s_after[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; s_after[at] != EMBED_NULL; at += 1u)
     {
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
                    .word_text = s_after[at]);

@@ -200,8 +200,8 @@ typedef struct
 //
 // `piece_first` and `piece_count` are the pieces of a row in `pieces`. `fixed` holds the `fixed_count` pieces of the
 // ground. Then come the contacts of the step in the order of their keys, and those that the step before kept. Last are
-// the effectors that the surfaces name, NULL for none, and the count of the steps. The count picks each variation of an
-// effector.
+// the effectors that the surfaces name, EMBED_NULL for none, and the count of the steps. The count picks each variation
+// of an effector.
 //
 // The caller fills each column of a new row, and its first `island` is the row itself. A caller that writes `angle`
 // writes the sine and the cosine too. A place wraps past 32768 pixels from 0. A speed and a `turn` stop at 16383 pixels

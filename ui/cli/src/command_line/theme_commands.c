@@ -51,7 +51,7 @@ static int theme_refused(const char *id)
 static int theme_refused_name(const char *id, const char *key, const char *value)
 {
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){key},
@@ -96,7 +96,8 @@ const CliThemeState *cli_theme_commands_state(void)
 
 const CliTheme *cli_theme_commands_displayed(void)
 {
-    return ((s_themes.themes.cell != NULL) && (s_themes.chosen < s_themes.themes.count)) ? &s_themes.displayed : NULL;
+    return ((s_themes.themes.cell != EMBED_NULL) && (s_themes.chosen < s_themes.themes.count)) ? &s_themes.displayed
+                                                                                               : EMBED_NULL;
 }
 
 CliThemeWish cli_theme_commands_wish_taken(void)
@@ -122,7 +123,7 @@ void cli_theme_commands_open(void)
 void cli_theme_commands_close(void)
 {
     EMBED_CALL(cli_themes_owner.free, CliThemesOwnerCfg, .themes = &s_themes.themes);
-    s_palette = NULL;
+    s_palette = EMBED_NULL;
 }
 
 void cli_theme_commands_begin(void)
@@ -161,17 +162,17 @@ static void theme_changed(void)
 static void theme_named(const StateEntries *entries)
 {
     char text[NAME_MAX_LEN];
-    const char *const name = state_entry_value(
-        &(StateEntryCfg){.entries = entries, .key = cli_theme_commands_key(), .out = text, .capacity = sizeof(text)});
-    s_themes.chosen = (name != NULL) ? EMBED_CALL(cli_themes_name.find, CliThemesNameCfg,
-                                                  .themes_read = &s_themes.themes, .name = name)
-                                     : s_themes.themes.count;
+    const char *const name = state_entry_value(&(StateEntryCfg){
+        .entries = entries, .key = cli_theme_commands_key(), .out = text, .capacity = EMBED_SIZEOF(text)});
+    s_themes.chosen = (name != EMBED_NULL) ? EMBED_CALL(cli_themes_name.find, CliThemesNameCfg,
+                                                        .themes_read = &s_themes.themes, .name = name)
+                                           : s_themes.themes.count;
     theme_changed();
 }
 
 void cli_theme_commands_read(const StateEntries *entries)
 {
-    if (s_themes.themes.cell == NULL)
+    if (s_themes.themes.cell == EMBED_NULL)
     {
         s_wish.palette = 1;
         return;
@@ -180,13 +181,13 @@ void cli_theme_commands_read(const StateEntries *entries)
     const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = entries, .key = THEME_LIST_KEY});
     char *const cell = ((size != STATE_NONE) && (size < THEME_LIST_TEXT))
                            ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_view_owner)
-                           : NULL;
-    const char *const text = (cell != NULL)
+                           : EMBED_NULL;
+    const char *const text = (cell != EMBED_NULL)
                                  ? state_entry_value(&(StateEntryCfg){
                                        .entries = entries, .key = THEME_LIST_KEY, .out = cell, .capacity = size + 1ULL})
-                                 : NULL;
+                                 : EMBED_NULL;
     EMBED_CALL(cli_themes_text_table.read, CliThemesTextCfg, .themes = &s_themes.themes, .text = text,
-               .size = (text != NULL) ? size : 0ULL, .owner = g_view_owner);
+               .size = (text != EMBED_NULL) ? size : 0ULL, .owner = g_view_owner);
     g_platform_guard->buf_release(cell, g_view_owner);
     theme_named(entries);
 }
@@ -194,7 +195,7 @@ void cli_theme_commands_read(const StateEntries *entries)
 void cli_theme_commands_followed(void)
 {
     // the settings of the reader are in a cell of this call
-    StateEntries entries = {NULL, g_view_owner, 0u};
+    StateEntries entries = {EMBED_NULL, g_view_owner, 0u};
     char folder[PATH_MAX_LEN];
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
@@ -224,7 +225,7 @@ static void theme_saved(void)
 {
     PlatformText out;
     platform_text_begun(&out, THEME_LIST_TEXT, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    if (out.cell != NULL)
+    if (out.cell != EMBED_NULL)
     {
         EMBED_CALL(cli_themes_out.text, CliThemesOutCfg, .themes_read = &s_themes.themes, .out = &out.line);
         if (mmgr_line_finish(&out.line) != 0ULL)
@@ -243,7 +244,7 @@ static void theme_shown(unsigned int at)
     theme_changed();
     const CliTheme *const theme = cli_theme_commands_displayed();
     EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = cli_theme_commands_key(),
-               .value = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
+               .value = (theme != EMBED_NULL) ? theme->name : CLI_THEME_BASE_NAME);
 }
 
 // A theme with a free name near `wanted`, from the theme `from`, the count of the themes for none. Its place, or the
@@ -280,7 +281,7 @@ static unsigned int theme_own(void)
 
 int cli_theme_commands_colored(const char *name, Color color)
 {
-    if (cli_theme_commands_displayed() == NULL)
+    if (cli_theme_commands_displayed() == EMBED_NULL)
     {
         return 0;
     }
@@ -293,7 +294,8 @@ int cli_theme_commands_colored(const char *name, Color color)
 // the count of the colors of the palette, 0 while the window has none
 static unsigned int theme_colors(void)
 {
-    return (s_palette != NULL) ? EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = s_palette) : 0u;
+    return (s_palette != EMBED_NULL) ? EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = s_palette)
+                                     : 0u;
 }
 
 // the place of the color `name` in the palette, or the count of its colors where it has no such color
@@ -304,8 +306,8 @@ unsigned int cli_theme_commands_place(const char *name)
     {
         char named[THEME_WORD];
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = s_palette, .at = at, .name = named,
-                   .size = sizeof(named));
-        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = name, .cap = sizeof(named)}))
+                   .size = EMBED_SIZEOF(named));
+        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = name, .cap = EMBED_SIZEOF(named)}))
         {
             return at;
         }
@@ -315,7 +317,7 @@ unsigned int cli_theme_commands_place(const char *name)
 
 int cli_theme_image_read(const CliThemeImageCfg *args)
 {
-    Reply mapped = {NULL, 0ULL};
+    Reply mapped = {EMBED_NULL, 0ULL};
     if (!EMBED_CALL(reply_path.read, ReplyPathCfg, .path = args->path, .reply_out = &mapped))
     {
         return theme_refused_name("command-line-files.cannot-read", "file", args->path);
@@ -344,7 +346,7 @@ int cli_theme_image_read(const CliThemeImageCfg *args)
 static int theme_choose(const CliViewCommandsCfg *args)
 {
     char name[CLI_THEME_NAME];
-    theme_words(args, name, sizeof(name));
+    theme_words(args, name, EMBED_SIZEOF(name));
     const int base = theme_is(name, CLI_THEME_BASE_NAME) || theme_is(name, "dark");
     const unsigned int at =
         base ? s_themes.themes.count
@@ -363,8 +365,8 @@ static int theme_new(const CliViewCommandsCfg *args)
     (void)args;
     const CliTheme *const theme = cli_theme_commands_displayed();
     char wanted[CLI_THEME_NAME];
-    VerbaLinea line = {wanted, sizeof(wanted), 0ULL};
-    mmgr_line_put(&line, (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
+    VerbaLinea line = {wanted, EMBED_SIZEOF(wanted), 0ULL};
+    mmgr_line_put(&line, (theme != EMBED_NULL) ? theme->name : CLI_THEME_BASE_NAME);
     mmgr_line_put(&line, " 2");
     (void)mmgr_line_finish(&line);
     const unsigned int at = theme_added(wanted, s_themes.chosen);
@@ -419,8 +421,8 @@ static int theme_taken(const CliTheme *read)
 static int theme_import(const CliViewCommandsCfg *args)
 {
     (void)args;
-    char *const cell = g_platform_guard->temporary_buf_alloc(THEME_TEXT + sizeof(CliTheme), g_view_owner);
-    if (cell == NULL)
+    char *const cell = g_platform_guard->temporary_buf_alloc(THEME_TEXT + EMBED_SIZEOF(CliTheme), g_view_owner);
+    if (cell == EMBED_NULL)
     {
         return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
     }
@@ -446,17 +448,18 @@ static int theme_import(const CliViewCommandsCfg *args)
 // the theme that shows, or one with no part for the scheme alone, as text on the clipboard
 static int theme_export(const CliViewCommandsCfg *args)
 {
-    char *const cell = g_platform_guard->temporary_buf_alloc(THEME_TEXT + sizeof(CliTheme), g_view_owner);
-    if (cell == NULL)
+    char *const cell = g_platform_guard->temporary_buf_alloc(THEME_TEXT + EMBED_SIZEOF(CliTheme), g_view_owner);
+    if (cell == EMBED_NULL)
     {
         return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
     }
     const CliTheme *theme = cli_theme_commands_displayed();
-    if (theme == NULL)
+    if (theme == EMBED_NULL)
     {
         CliTheme *const base = (CliTheme *)(void *)(cell + THEME_TEXT);
-        memor.set(&(MemoriaCfg){.dst = base, .val = 0, .bytes = sizeof(*base)});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = base->name, .src = CLI_THEME_BASE_NAME, .cap = sizeof(base->name)});
+        memor.set(&(MemoriaCfg){.dst = base, .val = 0, .bytes = EMBED_SIZEOF(*base)});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = base->name, .src = CLI_THEME_BASE_NAME, .cap = EMBED_SIZEOF(base->name)});
         theme = base;
     }
     VerbaLinea text = mmgr_line_over(cell, THEME_TEXT);
@@ -493,22 +496,22 @@ static int theme_css_path(char *path)
 static int theme_css_export(const CliViewCommandsCfg *args)
 {
     char path[PATH_MAX_LEN];
-    if ((s_palette == NULL) || !theme_css_path(path))
+    if ((s_palette == EMBED_NULL) || !theme_css_path(path))
     {
         return 0;
     }
     char *const cell = g_platform_guard->temporary_buf_alloc(THEME_TEXT, g_view_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
     }
     const CliTheme *const theme = cli_theme_commands_displayed();
     VerbaLinea text = mmgr_line_over(cell, THEME_TEXT);
     cli_theme_css_write(&(CliThemeCssWriteCfg){
-        .palette = s_palette, .name = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME, .out = &text});
+        .palette = s_palette, .name = (theme != EMBED_NULL) ? theme->name : CLI_THEME_BASE_NAME, .out = &text});
     const unsigned long long length = mmgr_line_finish(&text);
     char adjacent[PATH_MAX_LEN];
-    VerbaLinea beside = {adjacent, sizeof(adjacent), 0ULL};
+    VerbaLinea beside = {adjacent, EMBED_SIZEOF(adjacent), 0ULL};
     mmgr_line_put(&beside, path);
     mmgr_line_put(&beside, THEME_CSS_SAVING);
     const int written = (length != 0ULL) && (mmgr_line_finish(&beside) != 0ULL) &&
@@ -529,16 +532,16 @@ static int theme_css_export(const CliViewCommandsCfg *args)
 static int theme_css_import(const CliViewCommandsCfg *args)
 {
     char path[PATH_MAX_LEN];
-    if ((s_palette == NULL) || !theme_css_path(path))
+    if ((s_palette == EMBED_NULL) || !theme_css_path(path))
     {
         return 0;
     }
-    CliTheme *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_view_owner);
-    if (read == NULL)
+    CliTheme *const read = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*read), g_view_owner);
+    if (read == EMBED_NULL)
     {
         return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
     }
-    Reply mapped = {NULL, 0ULL};
+    Reply mapped = {EMBED_NULL, 0ULL};
     int taken = EMBED_CALL(reply_path.read, ReplyPathCfg, .path = path, .reply_out = &mapped);
     if (!taken)
     {
@@ -547,7 +550,7 @@ static int theme_css_import(const CliViewCommandsCfg *args)
     else
     {
         char unread[CLI_THEME_NAME + 1u];
-        VerbaLinea value = {unread, sizeof(unread), 0ULL};
+        VerbaLinea value = {unread, EMBED_SIZEOF(unread), 0ULL};
         taken = cli_theme_css_read(&(CliThemeCssReadCfg){
             .palette = s_palette, .text = mapped.text, .size = mapped.size, .theme_out = read, .unread_out = &value});
         EMBED_CALL(reply_path.let_go, ReplyPathCfg, .path = path, .reply_out = &mapped);
@@ -586,7 +589,7 @@ static int theme_color(const CliViewCommandsCfg *args)
     {
         return theme_refused_name("window-themes.no-color-reads", "name", value);
     }
-    if (cli_theme_commands_displayed() != NULL)
+    if (cli_theme_commands_displayed() != EMBED_NULL)
     {
         EMBED_CALL(cli_themes_at_color.color_set, CliThemesAtColorCfg, .themes = &s_themes.themes,
                    .at = s_themes.chosen, .name = name, .color = color, .on = value[0] != '\0');
@@ -594,8 +597,8 @@ static int theme_color(const CliViewCommandsCfg *args)
     }
     else
     {
-        char key[THEME_WORD + sizeof(THEME_COLOR_KEY)];
-        VerbaLinea line = {key, sizeof(key), 0ULL};
+        char key[THEME_WORD + EMBED_SIZEOF(THEME_COLOR_KEY)];
+        VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put(&line, THEME_COLOR_KEY);
         mmgr_line_put(&line, name);
         (void)mmgr_line_finish(&line);
@@ -603,7 +606,7 @@ static int theme_color(const CliViewCommandsCfg *args)
         if (value[0] != '\0')
         {
             EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = color, .text = text,
-                       .size = sizeof(text));
+                       .size = EMBED_SIZEOF(text));
         }
         EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = text);
         s_wish.palette = 1;
@@ -611,7 +614,7 @@ static int theme_color(const CliViewCommandsCfg *args)
     if (value[0] == '\0')
     {
         // the name is one of the palette, and each of those fits
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_wish.color, .src = name, .cap = sizeof(s_wish.color)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_wish.color, .src = name, .cap = EMBED_SIZEOF(s_wish.color)});
     }
     return 1;
 }
@@ -649,8 +652,8 @@ static int theme_image(const CliViewCommandsCfg *args)
 {
     char given[CLI_THEME_IMAGE];
     char path[CLI_THEME_IMAGE];
-    theme_words(args, given, sizeof(given));
-    VerbaLinea full = {path, sizeof(path), 0ULL};
+    theme_words(args, given, EMBED_SIZEOF(given));
+    VerbaLinea full = {path, EMBED_SIZEOF(path), 0ULL};
     if (given[0] != '\0')
     {
         EMBED_CALL(path_join_internal.onto, PathJoinCtx, .root = args->root, .path = given, .out = &full);
@@ -667,7 +670,7 @@ static int theme_image(const CliViewCommandsCfg *args)
     }
     const CliTheme *const theme = cli_theme_commands_displayed();
     const unsigned int share =
-        ((theme != NULL) && (theme->image[0] != '\0')) ? theme->image_share : CLI_THEME_IMAGE_SHARE;
+        ((theme != EMBED_NULL) && (theme->image[0] != '\0')) ? theme->image_share : CLI_THEME_IMAGE_SHARE;
     const unsigned int at = theme_own();
     if (at >= s_themes.themes.count)
     {
@@ -721,7 +724,7 @@ static int theme_deleted(const CliViewCommandsCfg *args)
 static int theme_renamed(const CliViewCommandsCfg *args)
 {
     char wanted[CLI_THEME_NAME];
-    theme_words(args, wanted, sizeof(wanted));
+    theme_words(args, wanted, EMBED_SIZEOF(wanted));
     if ((wanted[0] == '\0') ||
         cellul.eq(&(CatenaFinitaCfg){.src = wanted, .other = s_themes.displayed.name, .cap = CLI_THEME_NAME}))
     {
@@ -759,11 +762,11 @@ static int theme_scheme(const CliViewCommandsCfg *args)
 // whether a command that needs a cell of the themes, or a theme of the reader, has it. A notice says where it has not
 static int theme_ready(const CliViewCommandsCfg *args, int own)
 {
-    if (s_themes.themes.cell == NULL)
+    if (s_themes.themes.cell == EMBED_NULL)
     {
         return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
     }
-    if (own && (cli_theme_commands_displayed() == NULL))
+    if (own && (cli_theme_commands_displayed() == EMBED_NULL))
     {
         return theme_refused_name("window-themes.base-theme", "name", CLI_THEME_BASE_NAME);
     }
@@ -800,7 +803,7 @@ int cli_theme_commands_command(const CliViewCommandsCfg *args)
         *args->ran_out = theme_scheme(args);
         return 1;
     }
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (!theme_is(args->name, s_commands[at].name))
         {

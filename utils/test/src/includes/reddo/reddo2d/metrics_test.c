@@ -65,14 +65,14 @@ static unsigned int posed(void)
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     // the text of the check is a few thousand bytes
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text,
                                             .length = length, .counts_out = &counts);
     if (counted != REDDO2D_READ)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }

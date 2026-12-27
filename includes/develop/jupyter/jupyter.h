@@ -35,9 +35,9 @@ void jupyter_specs_write(const JupyterOutCfg *args);
 int jupyter_spec_by_name(const JupyterNameCfg *args);
 
 // the kernel `spec`, started in `folder`. Each message that it publishes, and each reply to no request, goes to `recv`.
-// The call gives the kernel, with one reference for its starter, once it answers that it is ready, or NULL with why.
-// Also one more reference to the kernel, for as long as a caller uses it. Also a reference given back: the last one
-// lets the kernel go, after its threads end. The name that it shows (jupyter.c)
+// The call gives the kernel, with one reference for its starter, once it answers that it is ready, or EMBED_NULL with
+// why. Also one more reference to the kernel, for as long as a caller uses it. Also a reference given back: the last
+// one lets the kernel go, after its threads end. The name that it shows (jupyter.c)
 JupyterKernel *jupyter_start(const JupyterSpecCfg *args);
 void jupyter_ref(const JupyterErrMsgKernelFileCfg *args);
 void jupyter_free(const JupyterErrMsgKernelFileCfg *args);

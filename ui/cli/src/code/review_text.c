@@ -93,8 +93,8 @@ int cli_review_share(const CliReviewOneCtx *args)
         EMBED_CALL(text_lines_max, ReviewTextCtx, .review = args->review, .text = other, .size = other_size);
     const unsigned long long words = (2ULL * one_max) + (2ULL * other_max);
     unsigned int *const cell =
-        g_platform_guard->temporary_buf_alloc((words * sizeof(unsigned int)) + one_max, g_review_owner);
-    if (cell == NULL)
+        g_platform_guard->temporary_buf_alloc((words * EMBED_SIZEOF(unsigned int)) + one_max, g_review_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -148,8 +148,8 @@ int cli_review_calls(const CliReviewCtx *args)
     }
     for (const char *at = cellul.find(
              &(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES});
-         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                         .src = at + 1, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES}))
+         at != EMBED_NULL; at = cellul.find(&(CatenaFinitaCfg){
+                               .src = at + 1, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES}))
     {
         // the character before the name, read back to where it starts
         const char *before = at;

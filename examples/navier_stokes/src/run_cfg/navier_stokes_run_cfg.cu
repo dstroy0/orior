@@ -9,7 +9,7 @@
 int run_cfg_open(const char *path, RunCfg *cfg, VerbaLinea *line)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         mmgr_line_put(line, "  the cfg does not open\n");
         return 0;
@@ -22,8 +22,8 @@ int run_cfg_open(const char *path, RunCfg *cfg, VerbaLinea *line)
     // The program reads its cfg once and keeps it to its end: the persistent tier
     cfg->text = rewound
                     ? (char *)platform_cell_taken(size + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                    : NULL;
-    const int read = (cfg->text != NULL) && (platform_file_read_items(cfg->text, 1u, size, file) == size);
+                    : EMBED_NULL;
+    const int read = (cfg->text != EMBED_NULL) && (platform_file_read_items(cfg->text, 1u, size, file) == size);
     platform_file_close(file);
     if (!read)
     {
@@ -36,9 +36,9 @@ int run_cfg_open(const char *path, RunCfg *cfg, VerbaLinea *line)
     // unsigned int counts
     cfg->token_room = (unsigned int)(size + 1u);
     // The tokens of the cfg last with its text to the end of the program: the persistent tier
-    cfg->tokens = (CfgJsonToken *)platform_cell_cleared(cfg->token_room, sizeof(CfgJsonToken),
+    cfg->tokens = (CfgJsonToken *)platform_cell_cleared(cfg->token_room, EMBED_SIZEOF(CfgJsonToken),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (cfg->tokens == NULL)
+    if (cfg->tokens == EMBED_NULL)
     {
         mmgr_line_put(line, "  the cfg's tokens have no room\n");
         return 0;
@@ -63,7 +63,7 @@ unsigned int run_cfg_find(const RunCfg *cfg, const char *path)
     {
         // the name before the next point, at most one byte short of the part's room
         const embed_word length =
-            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = sizeof(part) - 1u, .other = ".");
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = EMBED_SIZEOF(part) - 1u, .other = ".");
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part, .src = walk, .bytes = length);
         part[length] = '\0';
         if ((cfg->tokens[at].type != CFG_JSON_OBJECT) ||
@@ -93,7 +93,7 @@ static int run_cfg_decimal(const RunCfg *cfg, unsigned int at, SimRational *valu
     const void *const point = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = length, .val = '.');
     // the point lies inside the text. The places after it number fewer than the text's bytes
     const unsigned int places =
-        (point != NULL) ? (unsigned int)(length - 1u - (embed_word)((const char *)point - text)) : 0u;
+        (point != EMBED_NULL) ? (unsigned int)(length - 1u - (embed_word)((const char *)point - text)) : 0u;
     if ((orior_exact_from_decimal(text, length, places, &value->numerator) != ORIOR_EXACT_OK) ||
         (sim_exact_power(10ULL, places, &value->denominator) == 0))
     {
@@ -117,7 +117,7 @@ int run_cfg_count(const RunCfg *cfg, const char *path, unsigned long long *value
 
 int run_cfg_rationals(const RunCfg *cfg, const char *path, SimRational **values, unsigned int *count)
 {
-    *values = NULL;
+    *values = EMBED_NULL;
     *count = 0u;
     const unsigned int at = run_cfg_find(cfg, path);
     if ((at == 0u) || (cfg->tokens[at].type != CFG_JSON_ARRAY) || (cfg->tokens[at].count == 0u))
@@ -127,9 +127,9 @@ int run_cfg_rationals(const RunCfg *cfg, const char *path, SimRational **values,
     // The list lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
     SimRational *const list =
-        (SimRational *)platform_cell_taken((unsigned long long)cfg->tokens[at].count * sizeof(SimRational),
+        (SimRational *)platform_cell_taken((unsigned long long)cfg->tokens[at].count * EMBED_SIZEOF(SimRational),
                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (list == NULL)
+    if (list == EMBED_NULL)
     {
         return 0;
     }
@@ -168,7 +168,7 @@ int run_cfg_text(const RunCfg *cfg, const char *path, char *value, embed_word ro
 int run_cfg_beside(const char *cfg_path, const RunCfg *cfg, const char *member, char *path, embed_word room)
 {
     char name[RUN_CFG_TEXT_ROOM];
-    if (run_cfg_text(cfg, member, name, sizeof(name)) == 0)
+    if (run_cfg_text(cfg, member, name, EMBED_SIZEOF(name)) == 0)
     {
         return 0;
     }
@@ -178,8 +178,8 @@ int run_cfg_beside(const char *cfg_path, const RunCfg *cfg, const char *member, 
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = cfg_path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = cfg_path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const separator = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const embed_word folder = (separator != NULL) ? ((embed_word)(separator - cfg_path) + 1u) : 0u;
+    const char *const separator = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+    const embed_word folder = (separator != EMBED_NULL) ? ((embed_word)(separator - cfg_path) + 1u) : 0u;
     VerbaLinea written = mmgr_line_over(path, room);
     (void)mmgr_line_put_n(&written, cfg_path, folder);
     mmgr_line_put(&written, name);

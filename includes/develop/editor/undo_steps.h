@@ -50,11 +50,11 @@ typedef struct
 } UndoStep;
 
 // The steps, in a movable cell of their own. Then their count, the count that the cell has room for, and the count of
-// the done steps. The steps past those are the undone steps. Then the last edit at the last save, NULL for the text as
-// it opened, and whether that point went. The same two follow for a save that goes on.
+// the done steps. The steps past those are the undone steps. Then the last edit at the last save, EMBED_NULL for the
+// text as it opened, and whether that point went. The same two follow for a save that goes on.
 //
 // Then the bytes of a record and the owner of the cells. Last come two calls for the caller's members of a
-// record, NULL for none. One gives them back as their step goes, and one moves their places (undo_steps_moved)
+// record, EMBED_NULL for none. One gives them back as their step goes, and one moves their places (undo_steps_moved)
 typedef struct
 {
     const CarcerMovableEntry *step;
@@ -117,7 +117,7 @@ int undo_steps_moved(const UndoStepsCfg *args);
 // step goes into `record`. An answer of UNDO_*
 unsigned int undo_step_undone(const UndoStepsCfg *args);
 unsigned int undo_step_redone(const UndoStepsCfg *args);
-// the last edit done, NULL where none is, which names the state of the text
+// the last edit done, EMBED_NULL where none is, which names the state of the text
 const CarcerMovableEntry *undo_steps_point(const UndoSteps *steps);
 // the text saved as it is, and whether it changed since
 void undo_steps_saved(const UndoStepsCfg *args);

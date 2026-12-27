@@ -50,26 +50,26 @@ static int probe_take(PlatformFile *file, void *into, embed_word bytes)
 // the record's fixed fields in the file's order; 0 at the end of the file
 static int probe_record(PlatformFile *file, ProbeRecord *record)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
-    if (!probe_take(file, &record->magic, sizeof(record->magic)))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = EMBED_SIZEOF(*record), .val = 0);
+    if (!probe_take(file, &record->magic, EMBED_SIZEOF(record->magic)))
     {
         return 0;
     }
-    int ok = (record->magic == PROBE_MAGIC) && probe_take(file, &record->mode, sizeof(record->mode)) &&
-             probe_take(file, &record->rank, sizeof(record->rank)) &&
-             probe_take(file, &record->has_null_top, sizeof(record->has_null_top));
+    int ok = (record->magic == PROBE_MAGIC) && probe_take(file, &record->mode, EMBED_SIZEOF(record->mode)) &&
+             probe_take(file, &record->rank, EMBED_SIZEOF(record->rank)) &&
+             probe_take(file, &record->has_null_top, EMBED_SIZEOF(record->has_null_top));
     for (unsigned int axis = 0u; ok && (axis < ENGINE_ARRAY_RANK); axis += 1u)
     {
-        ok = probe_take(file, &record->extent[axis], sizeof(record->extent[axis]));
+        ok = probe_take(file, &record->extent[axis], EMBED_SIZEOF(record->extent[axis]));
     }
-    ok = ok && probe_take(file, &record->draws, sizeof(record->draws)) &&
-         probe_take(file, record->content, sizeof(record->content));
+    ok = ok && probe_take(file, &record->draws, EMBED_SIZEOF(record->draws)) &&
+         probe_take(file, record->content, EMBED_SIZEOF(record->content));
     for (unsigned int axis = 0u; ok && (axis < ENGINE_ARRAY_RANK); axis += 1u)
     {
-        ok = probe_take(file, &record->null_top[axis].numerator, sizeof(unsigned long long)) &&
-             probe_take(file, &record->null_top[axis].denominator, sizeof(unsigned long long));
+        ok = probe_take(file, &record->null_top[axis].numerator, EMBED_SIZEOF(unsigned long long)) &&
+             probe_take(file, &record->null_top[axis].denominator, EMBED_SIZEOF(unsigned long long));
     }
-    ok = ok && probe_take(file, &record->lane_count, sizeof(record->lane_count));
+    ok = ok && probe_take(file, &record->lane_count, EMBED_SIZEOF(record->lane_count));
     return ok ? 1 : -1;
 }
 
@@ -78,7 +78,7 @@ static int probe_skip(PlatformFile *file, unsigned long long bytes)
     unsigned char discard[4096];
     while (bytes != 0ULL)
     {
-        const embed_word step = (bytes < sizeof(discard)) ? (embed_word)bytes : sizeof(discard);
+        const embed_word step = (bytes < EMBED_SIZEOF(discard)) ? (embed_word)bytes : EMBED_SIZEOF(discard);
         if (!probe_take(file, discard, step))
         {
             return 0;
@@ -95,7 +95,7 @@ static int probe_skip(PlatformFile *file, unsigned long long bytes)
 static unsigned long long probe_declared(PlatformFile *file, unsigned long long *voxels_most,
                                          unsigned long long *entries_most)
 {
-    unsigned long long lane_bytes_max = sizeof(unsigned short);
+    unsigned long long lane_bytes_max = EMBED_SIZEOF(unsigned short);
     unsigned long long voxels_max = 0ULL;
     unsigned long long entries_max = 0ULL;
     for (;;)
@@ -106,7 +106,7 @@ static unsigned long long probe_declared(PlatformFile *file, unsigned long long 
         {
             break;
         }
-        const unsigned long long lane_bytes = record.lane_count * sizeof(unsigned short);
+        const unsigned long long lane_bytes = record.lane_count * EMBED_SIZEOF(unsigned short);
         if ((read < 0) || !probe_skip(file, lane_bytes))
         {
             return 0ULL;
@@ -241,8 +241,8 @@ static void probe_measurement(const PeriodMeasurement *measurement, const unsign
 static int probe_run(const ProbeRecord *record, const unsigned short *lanes, unsigned long long number)
 {
     const unsigned long long device_lane_count = (record->lane_count != 0ULL) ? record->lane_count : 1ULL;
-    unsigned short *device_lanes = NULL;
-    if (!platform_device_room_taken((embed_word)device_lane_count * sizeof(unsigned short),
+    unsigned short *device_lanes = EMBED_NULL;
+    if (!platform_device_room_taken((embed_word)device_lane_count * EMBED_SIZEOF(unsigned short),
                                     platform_place_g_program_owner, 1, (void **)&device_lanes))
     {
         {
@@ -256,46 +256,48 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
         return 0;
     }
     int ok = platform_device_filled(device_lanes, (unsigned char)(0),
-                                    (embed_word)device_lane_count * sizeof(unsigned short));
+                                    (embed_word)device_lane_count * EMBED_SIZEOF(unsigned short));
     if (ok && (record->lane_count != 0ULL))
     {
-        ok = platform_device_crossed_into(device_lanes, lanes, (embed_word)record->lane_count * sizeof(unsigned short));
+        ok = platform_device_crossed_into(device_lanes, lanes,
+                                          (embed_word)record->lane_count * EMBED_SIZEOF(unsigned short));
     }
     const unsigned int bounded_rank = (record->rank < ENGINE_ARRAY_RANK) ? record->rank : ENGINE_ARRAY_RANK;
     const unsigned long long entries = period_agreement_entries(bounded_rank, record->extent);
     const unsigned long long band_entries = record->draws * bounded_rank;
     unsigned long long *const agreement =
-        (unsigned long long *)platform_cell_cleared((embed_word)(entries + 1ULL), sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)(entries + 1ULL), EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a band past the max this probe supports is passed as none, which only a request in error requests
     PeriodMargin *const band =
         (band_entries <= PROBE_BAND_MAX)
-            ? (PeriodMargin *)platform_cell_cleared((embed_word)(band_entries + 1ULL), sizeof(PeriodMargin),
+            ? (PeriodMargin *)platform_cell_cleared((embed_word)(band_entries + 1ULL), EMBED_SIZEOF(PeriodMargin),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+            : EMBED_NULL;
     PeriodMargin heights[ENGINE_ARRAY_RANK];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = heights, .bytes = sizeof(heights), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = heights, .bytes = EMBED_SIZEOF(heights), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     PeriodMeasurement measurement;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = EMBED_SIZEOF(measurement), .val = 0);
     PeriodRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.lanes = device_lanes;
     request.rank = record->rank;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = record->extent, .bytes = sizeof(request.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = record->extent,
+               .bytes = EMBED_SIZEOF(request.extent));
     request.draws = (record->mode == 0u) ? record->draws : 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.content.bytes, .src = record->content,
-               .bytes = sizeof(request.content.bytes));
-    request.null_top = (record->has_null_top != 0u) ? record->null_top : NULL;
+               .bytes = EMBED_SIZEOF(request.content.bytes));
+    request.null_top = (record->has_null_top != 0u) ? record->null_top : EMBED_NULL;
     request.agreement = agreement;
     request.agreement_capacity = entries;
     request.band = band;
-    request.band_capacity = (band != NULL) ? band_entries : 0ULL;
+    request.band_capacity = (band != EMBED_NULL) ? band_entries : 0ULL;
     request.measurement = &measurement;
     request.error = &error;
     long status = -2L;
-    if (ok && (agreement != NULL))
+    if (ok && (agreement != EMBED_NULL))
     {
         status = (record->mode == 0u) ? period_read(&request) : period_draw(&request, record->draws, heights);
     }
@@ -312,7 +314,7 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     }
     if ((status == 0L) && (record->mode == 0u))
     {
-        probe_measurement(&measurement, agreement, entries, band, (band != NULL) ? band_entries : 0ULL);
+        probe_measurement(&measurement, agreement, entries, band, (band != EMBED_NULL) ? band_entries : 0ULL);
     }
     else if (status == 0L)
     {
@@ -376,7 +378,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     PlatformFile *const file = platform_file_open(arguments[1], "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -415,7 +417,7 @@ int program_main(int count, char **arguments)
     }
     // a probe with no record that the pool covers reserves nothing
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     int ok = (voxels_most == 0ULL) || period_reserve(voxels_most, entries_most, &reserve_error);
     sim_check(&results, ok, "the probe reserves the period pool once, at its most voxels and entries");
     unsigned long long number = 0ULL;
@@ -428,10 +430,10 @@ int program_main(int count, char **arguments)
             break;
         }
         unsigned short *const lanes =
-            (unsigned short *)platform_cell_taken((embed_word)(record.lane_count + 1ULL) * sizeof(unsigned short),
+            (unsigned short *)platform_cell_taken((embed_word)(record.lane_count + 1ULL) * EMBED_SIZEOF(unsigned short),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((read < 0) || (lanes == NULL) ||
-            !probe_take(file, lanes, (embed_word)record.lane_count * sizeof(unsigned short)))
+        if ((read < 0) || (lanes == EMBED_NULL) ||
+            !probe_take(file, lanes, (embed_word)record.lane_count * EMBED_SIZEOF(unsigned short)))
         {
             {
                 VerbaLinea *const output_line = platform_line_out();

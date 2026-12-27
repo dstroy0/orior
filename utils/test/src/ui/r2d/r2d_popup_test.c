@@ -107,7 +107,7 @@ static void stepped(void)
 static void game_opened(const char *relative)
 {
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = s_check.key,
                          .err_msg = &why),
@@ -134,9 +134,9 @@ static int view_holds(const char *line)
 {
     char text[4096] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // the row of the instance `index` in the Hierarchy
@@ -255,7 +255,7 @@ static void row_checked(void)
                                          "create-empty-parent",
                                          "freeform-light-2d",
                                          "global-light-2d"};
-    for (unsigned int row = 0u; row < (sizeof(s_rows) / sizeof(s_rows[0])); row += 1u)
+    for (unsigned int row = 0u; row < (EMBED_SIZEOF(s_rows) / EMBED_SIZEOF(s_rows[0])); row += 1u)
     {
         Input at_row;
         cli_check(row_found(s_rows[row], &at_row), s_rows[row]);
@@ -438,7 +438,7 @@ static void scene_checked(void)
     chosen(LOOSE);
     cli_check((right_dragged(scene, 0u, 0, 0) == 1u) && (shown_read().selected == LOOSE),
               "the press selects nothing else");
-    cli_check(rows_found(s_rows, (unsigned int)(sizeof(s_rows) / sizeof(s_rows[0]))),
+    cli_check(rows_found(s_rows, (unsigned int)(EMBED_SIZEOF(s_rows) / EMBED_SIZEOF(s_rows[0]))),
               "with an instance selected it has the rows of an instance");
     R2dGameTreeEyes eyes = {0};
     cli_check(row_found("isolate", &place) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &s_r2d, .input = &place) &&
@@ -475,7 +475,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

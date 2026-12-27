@@ -17,14 +17,15 @@ static const StatementWords s_layer_words = {reddo2d_room_layers, REDDO2D_ROOM_L
 static const char *const s_overlaps[] = {"additive", "alpha_blend"};
 static const char *const s_normals[] = {"disabled", "fast", "accurate"};
 static const StatementWords s_light_tables[2] = {
-    {s_overlaps, (unsigned int)(sizeof(s_overlaps) / sizeof(s_overlaps[0]))},
-    {s_normals, (unsigned int)(sizeof(s_normals) / sizeof(s_normals[0]))}};
+    {s_overlaps, (unsigned int)(EMBED_SIZEOF(s_overlaps) / EMBED_SIZEOF(s_overlaps[0]))},
+    {s_normals, (unsigned int)(EMBED_SIZEOF(s_normals) / EMBED_SIZEOF(s_normals[0]))}};
 
 // the modes of a blend style, and the channels of its mask after the first, which is none
 static const char *const s_modes[] = {"multiply", "additive", "subtractive"};
-static const StatementWords s_mode_words = {s_modes, (unsigned int)(sizeof(s_modes) / sizeof(s_modes[0]))};
+static const StatementWords s_mode_words = {s_modes, (unsigned int)(EMBED_SIZEOF(s_modes) / EMBED_SIZEOF(s_modes[0]))};
 static const char *const s_channels[] = {"r", "g", "b", "a"};
-static const StatementWords s_channel_words = {s_channels, (unsigned int)(sizeof(s_channels) / sizeof(s_channels[0]))};
+static const StatementWords s_channel_words = {s_channels,
+                                               (unsigned int)(EMBED_SIZEOF(s_channels) / EMBED_SIZEOF(s_channels[0]))};
 
 // The factor that multiplies the color and the factor that adds to it, for each mode, in 16.16. Unity gives these
 // factors to its blend modes
@@ -69,7 +70,7 @@ static const StatementKey s_light_keys[] = {
 
 const StatementKey *game_light_keys(unsigned int *count)
 {
-    *count = (unsigned int)(sizeof(s_light_keys) / sizeof(s_light_keys[0]));
+    *count = (unsigned int)(EMBED_SIZEOF(s_light_keys) / EMBED_SIZEOF(s_light_keys[0]));
     return s_light_keys;
 }
 
@@ -102,7 +103,7 @@ unsigned int game_layers_read(StatementWord word, unsigned int *layers)
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word.text + at, .cap = word.length - at, .byte = ',');
         // the comma, where found, lies inside the word
-        const unsigned int end = (comma != NULL) ? (unsigned int)(comma - word.text) : word.length;
+        const unsigned int end = (comma != EMBED_NULL) ? (unsigned int)(comma - word.text) : word.length;
         unsigned int layer = 0u;
         answer = statement_code((StatementWord){word.text + at, end - at}, &s_layer_words, &layer);
         const unsigned int bit = 1u << layer;
@@ -123,7 +124,7 @@ unsigned int game_rendering_read(StatementWord word, unsigned int *rendering)
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word.text + at, .cap = word.length - at, .byte = ',');
         // the comma, where found, lies inside the word
-        const unsigned int end = (comma != NULL) ? (unsigned int)(comma - word.text) : word.length;
+        const unsigned int end = (comma != EMBED_NULL) ? (unsigned int)(comma - word.text) : word.length;
         unsigned int layer = 0u;
         answer =
             game_whole((StatementWord){word.text + at, end - at}, 0.0, (double)(REDDO2D_RENDERING_LAYERS - 1u), &layer);
@@ -244,11 +245,11 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dLight *const light = &game->lights[game->count.lights];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = light, .val = 0, .bytes = sizeof(*light));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = light, .val = 0, .bytes = EMBED_SIZEOF(*light));
     unsigned int answer = statement_name_set(light->name, words[1]);
     answer = (answer == REDDO2D_READ) ? statement_code(words[2], &s_kind_words, &light->kind) : answer;
     double number[REDDO2D_LIGHT_VALUES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_light_defaults, .bytes = sizeof(number));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_light_defaults, .bytes = EMBED_SIZEOF(number));
     unsigned int given = 0u;
     unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     unsigned int bound[2u * REDDO2D_LIGHT_VALUES] = {0u};
@@ -437,8 +438,8 @@ unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned 
     {
         return answer;
     }
-    if (statement_sorted(game->light_points, game->count.light_points, sizeof(Reddo2dLightPoint), light_point_order,
-                         owner) == REDDO2D_NONE)
+    if (statement_sorted(game->light_points, game->count.light_points, EMBED_SIZEOF(Reddo2dLightPoint),
+                         light_point_order, owner) == REDDO2D_NONE)
     {
         *line_out = 0u;
         return REDDO2D_NO_CELL;

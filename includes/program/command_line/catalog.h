@@ -133,7 +133,7 @@ void catalog_param(const CatalogKeyTypeCfg *args);
 void catalog_choice(const CatalogChoiceCfg *args);
 // a step put on the last job (catalog.c)
 void catalog_step(const CatalogTextProgramCfg *args);
-// an argument put on the last step, with its texts NULL past the last that it holds (catalog.c)
+// an argument put on the last step, with its texts EMBED_NULL past the last that it holds (catalog.c)
 void catalog_arg(const CatalogTypeCfg *args);
 // a word put on the last argument's list (catalog.c)
 void catalog_word(const CatalogWordCfg *args);
@@ -161,9 +161,9 @@ void catalog_job_extent(const CatalogFromIndexCfg *args);
 void command_line_values_begin(const CatalogKeyValuesCfg *args);
 // the `value` put after the values of `key` (catalog.c)
 void command_line_values_append(const CatalogKeyValuesCfg *args);
-// the values of `key`, with their count into `count`, NULL where it has none (catalog.c)
+// the values of `key`, with their count into `count`, EMBED_NULL where it has none (catalog.c)
 const unsigned int *command_line_values_get(const CatalogKeyCfg *args);
-// the first value of `key`, NULL where it has none (catalog.c)
+// the first value of `key`, EMBED_NULL where it has none (catalog.c)
 const char *command_line_values_first(const CatalogKeyCfg *args);
 // the text of the values at the place that the caller gives (catalog.c)
 const char *command_line_values_at(const CatalogTextValuesCfg *args);

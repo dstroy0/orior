@@ -44,8 +44,9 @@ static void asked(const Reddo2dSkeleton *skeleton, void *context)
 static int reads(unsigned int event, unsigned int animation, unsigned int frame, double whole, const char *string)
 {
     EventAsked ask = {.animation = animation, .frame = frame, .read = {.event = event}};
-    const int read = EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
-                                .use = asked, .context = &ask, .owner = g_view_owner);
+    const int read =
+        EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
+                   .use = asked, .context = &ask, .owner = g_view_owner);
     return read && ask.read.found && ask.read.values.whole && (ask.read.line == 4u) &&
            (ask.read.values.amounts[REDDO2D_EVENT_INT] == whole) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ask.read.values.string, .other = string,
@@ -63,18 +64,20 @@ static int types(unsigned int field, const char *text, double had, double number
            (made == number);
 }
 
-// 1 where the field `field` with the number `number` or the text `text` has the value `said` in a statement, NULL for
-// none
+// 1 where the field `field` with the number `number` or the text `text` has the value `said` in a statement, EMBED_NULL
+// for none
 static int states(unsigned int field, double number, const char *text, const char *said)
 {
     char word[R2D_SKELETON_EVENT_WORD];
-    const embed_word length =
-        (text != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_LONG) : 0u;
+    const embed_word length = (text != EMBED_NULL)
+                                  ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_LONG)
+                                  : 0u;
     const char *const made = EMBED_CALL(r2d_skeleton_event_field.word, R2dSkeletonEventFieldCfg, .field = field,
                                         .number = number, .text = text, .length = length, .word_out = word);
-    return ((said == NULL) || (made == NULL)) ? (said == made)
-                                              : (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = said,
-                                                            .cap = sizeof(word)) != EMBED_FALSE);
+    return ((said == EMBED_NULL) || (made == EMBED_NULL))
+               ? (said == made)
+               : (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = said, .cap = EMBED_SIZEOF(word)) !=
+                  EMBED_FALSE);
 }
 
 static double kept(unsigned int field, double number)
@@ -116,10 +119,11 @@ int program_main(int word_count, char **words)
     cli_check((stepped(R2D_SKELETON_EVENT_INTEGER, 4.0, -0.1f) == 3.0) &&
                   (stepped(R2D_SKELETON_EVENT_FLOAT, 1.0, 2.0f) == 3.0),
               "a step of an integer is a whole one");
-    cli_check(states(R2D_SKELETON_EVENT_INTEGER, 5.0, NULL, "5") &&
+    cli_check(states(R2D_SKELETON_EVENT_INTEGER, 5.0, EMBED_NULL, "5") &&
                   states(R2D_SKELETON_EVENT_STRING, 0.0, "ding", "\"ding\""),
               "a value goes into the statement, a text in quotes");
-    cli_check(states(R2D_SKELETON_EVENT_VOLUME, 1.0, NULL, NULL) && states(R2D_SKELETON_EVENT_STRING, 0.0, "", NULL),
+    cli_check(states(R2D_SKELETON_EVENT_VOLUME, 1.0, EMBED_NULL, EMBED_NULL) &&
+                  states(R2D_SKELETON_EVENT_STRING, 0.0, "", EMBED_NULL),
               "a value at its default has no key in the statement");
     return cli_on_check();
 }

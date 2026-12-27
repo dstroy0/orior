@@ -41,7 +41,7 @@ typedef struct
     int dir;
     int ignored;
 } CliFileListed;
-// A folder's entries in one movable cell of the files module, NULL where there are none. The `count` entries come
+// A folder's entries in one movable cell of the files module, EMBED_NULL where there are none. The `count` entries come
 // first, and their text starts at `text_at`, a 0 after each name and path
 typedef struct
 {
@@ -57,7 +57,7 @@ typedef struct
 } CliFilesListedEachCfg;
 // The entries of the folder `dir` of `root`, the top folder where empty, less what the explorer's patterns hide. They
 // go in a cell of `owner`, folders first, then by name, case aside. Where a pattern includes only some names, a folder
-// shows while it holds a file included or a pattern includes it. Returns the cell, or NULL with why given
+// shows while it holds a file included or a pattern includes it. Returns the cell, or EMBED_NULL with why given
 // (files_list.c).
 //
 // The same entries in a movable cell of the files module go to `each` with `context`, and the module gives the cell
@@ -120,9 +120,9 @@ typedef struct
 // time. Then every listing let go (files_list.c).
 //
 // The rows are each listed folder's entries in their order, with an open folder's own after it a level deeper. The row
-// `at` goes into `row` where `row` is not NULL: 1, or 0 past them. Then how many there are. Last, a press on the row
-// `at`, which opens a folder, lists it the first time, or closes it. It returns 1, or 0 where the row is a file, which
-// the caller opens, or past the rows.
+// `at` goes into `row` where `row` is not EMBED_NULL: 1, or 0 past them. Then how many there are. Last, a press on the
+// row `at`, which opens a folder, lists it the first time, or closes it. It returns 1, or 0 where the row is a file,
+// which the caller opens, or past the rows.
 //
 // The explorer: the tree `root` shown, the row `at` into `row`, the row `at` pressed or its menu opened, and the
 // file at `path` opened
@@ -191,9 +191,9 @@ typedef struct
     unsigned int hit_count;
 } CliFileRanked;
 
-// The files that answer a query, in one movable cell of the files module, NULL where none do. The rows come first,
-// `count` of them best first. The places their characters matched start at `hit_at`, and the paths at `text_at`, a 0
-// after each. Last, whether the read of the tree's files runs still, and more can answer
+// The files that answer a query, in one movable cell of the files module, EMBED_NULL where none do. The rows come
+// first, `count` of them best first. The places their characters matched start at `hit_at`, and the paths at `text_at`,
+// a 0 after each. Last, whether the read of the tree's files runs still, and more can answer
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -253,7 +253,7 @@ typedef struct
 
 // Every line in the tree's files that contains the query, at max 2000 of them, less the files the search's patterns
 // hide. Where `set` includes any files, only those count. The lines go out as `[{"path", "line", "col", "text"}]`.
-// Where `each` is not NULL, each goes to it with `context`, and nothing goes out. Returns 1, or 0 with why in
+// Where `each` is not EMBED_NULL, each goes to it with `context`, and nothing goes out. Returns 1, or 0 with why in
 // `err_msg`.
 //
 // Last, every listed file whose path contains each word of the query, case aside, at max 500 of them. The list leaves

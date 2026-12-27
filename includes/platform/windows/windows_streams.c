@@ -116,15 +116,15 @@ int platform_tcp_begun(const char *host, unsigned int port, unsigned long long *
         return 0;
     }
     char service[16];
-    VerbaLinea named = {service, sizeof(service), 0ULL};
+    VerbaLinea named = {service, EMBED_SIZEOF(service), 0ULL};
     mmgr_line_decimal(&named, port, 1u);
     (void)mmgr_line_finish(&named);
     struct addrinfo hints;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &hints, .val = 0, .bytes = sizeof(hints));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &hints, .val = 0, .bytes = EMBED_SIZEOF(hints));
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    struct addrinfo *found = NULL;
-    if ((getaddrinfo(host, service, &hints, &found) != 0) || (found == NULL))
+    struct addrinfo *found = EMBED_NULL;
+    if ((getaddrinfo(host, service, &hints, &found) != 0) || (found == EMBED_NULL))
     {
         return 0;
     }
@@ -135,7 +135,7 @@ int platform_tcp_begun(const char *host, unsigned int port, unsigned long long *
         u_long unwaited = 1u;
         (void)ioctlsocket(made, FIONBIO, &unwaited);
         const BOOL no_delay = TRUE;
-        (void)setsockopt(made, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, sizeof(no_delay));
+        (void)setsockopt(made, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, EMBED_SIZEOF(no_delay));
         // an address of the list that getaddrinfo gave, whose length it gave
         const int connected = connect(made, found->ai_addr, (int)found->ai_addrlen);
         begun = (connected == 0) || (WSAGetLastError() == WSAEWOULDBLOCK);
@@ -158,7 +158,7 @@ void platform_pipe_unwaited(unsigned long long end)
     // A pipe of no name is a pipe of the system's named pipes, and the mode of no wait holds for its write end
     DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
     // Explicit cast reads the integer of the end back as its handle
-    (void)SetNamedPipeHandleState((HANDLE)(uintptr_t)end, &mode, NULL, NULL);
+    (void)SetNamedPipeHandleState((HANDLE)(embed_address)end, &mode, EMBED_NULL, EMBED_NULL);
 }
 
 // the bytes that the system holds in a pipe of the remote mode, beyond which a write with no wait takes none
@@ -166,10 +166,10 @@ void platform_pipe_unwaited(unsigned long long end)
 
 int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_end, int write_unwaited)
 {
-    HANDLE reader = NULL;
-    HANDLE writer = NULL;
+    HANDLE reader = EMBED_NULL;
+    HANDLE writer = EMBED_NULL;
     // no end of the pipe goes to a program that this process starts
-    SECURITY_ATTRIBUTES retained = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
+    SECURITY_ATTRIBUTES retained = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, FALSE};
     if (!CreatePipe(&reader, &writer, &retained, PLATFORM_PIPE_BYTES))
     {
         return 0;
@@ -178,11 +178,11 @@ int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_e
     DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
     if (write_unwaited)
     {
-        (void)SetNamedPipeHandleState(writer, &mode, NULL, NULL);
+        (void)SetNamedPipeHandleState(writer, &mode, EMBED_NULL, EMBED_NULL);
     }
     // Explicit cast keeps each handle as the integer that the platform's ends hold
-    *read_end = (unsigned long long)(uintptr_t)reader;
-    *write_end = (unsigned long long)(uintptr_t)writer;
+    *read_end = (unsigned long long)(embed_address)reader;
+    *write_end = (unsigned long long)(embed_address)writer;
     return 1;
 }
 
@@ -192,7 +192,7 @@ long long platform_pipe_offered(unsigned long long write_end, const void *bytes,
     const DWORD asked = (size > 0x7FFFFFFFULL) ? 0x7FFFFFFFu : (DWORD)size;
     DWORD wrote = 0u;
     // Explicit cast reads the integer of the end back as its handle
-    if (!WriteFile((HANDLE)(uintptr_t)write_end, bytes, asked, &wrote, NULL))
+    if (!WriteFile((HANDLE)(embed_address)write_end, bytes, asked, &wrote, EMBED_NULL))
     {
         const DWORD failure = GetLastError();
         return ((failure == ERROR_NO_DATA) || (failure == ERROR_BROKEN_PIPE)) ? -1LL : 0LL;
@@ -203,7 +203,7 @@ long long platform_pipe_offered(unsigned long long write_end, const void *bytes,
 void platform_pipe_closed(unsigned long long end)
 {
     // Explicit cast reads the integer of the end back as its handle
-    (void)CloseHandle((HANDLE)(uintptr_t)end);
+    (void)CloseHandle((HANDLE)(embed_address)end);
 }
 
 int platform_tcp_joined(unsigned long long stream)
@@ -215,7 +215,7 @@ int platform_tcp_joined(unsigned long long stream)
         return 0;
     }
     int failure = 0;
-    int size = (int)sizeof(failure);
+    int size = (int)EMBED_SIZEOF(failure);
     const int read = getsockopt((SOCKET)stream, SOL_SOCKET, SO_ERROR, (char *)&failure, &size);
     return ((read == 0) && (failure == 0) && ((polled.revents & (POLLERR | POLLHUP)) == 0)) ? 1 : -1;
 }

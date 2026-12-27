@@ -263,7 +263,7 @@ int program_main(int word_count, char **words)
               "a view that takes Escape stays open");
     EMBED_CALL(window_work.close, WorkCfg, .work = &work, .frame = &frame);
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

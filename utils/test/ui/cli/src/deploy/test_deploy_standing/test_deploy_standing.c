@@ -51,7 +51,7 @@ static char s_printed[1u << 16u];
 
 static void print_given(const CliDeployCtx *args)
 {
-    VerbaLinea line = {s_printed, sizeof(s_printed), CLI_UNITY_LENGTH(s_printed)};
+    VerbaLinea line = {s_printed, EMBED_SIZEOF(s_printed), CLI_UNITY_LENGTH(s_printed)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, args->line->out, args->line->at);
     (void)mmgr_line_finish(&line);
@@ -62,15 +62,15 @@ static void position_name_given(const CliDeploySizeCtx *args)
     mmgr_line_put(args->out, args->place->here ? "here" : "host");
 }
 
-// what the machine elsewhere answers, NULL where it does not run, and the command it got
+// what the machine elsewhere answers, EMBED_NULL where it does not run, and the command it got
 static const char *s_remote;
 static unsigned long long s_remote_size;
 static char s_command[4096];
 
 static int remote_run_given(const CliDeploySizeCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->line_text, .cap = sizeof(s_command)});
-    if (s_remote == NULL)
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->line_text, .cap = EMBED_SIZEOF(s_command)});
+    if (s_remote == EMBED_NULL)
     {
         return 0;
     }
@@ -86,12 +86,12 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
     platform_text_begun(text, (s_record_max != 0ULL) ? s_record_max : max, place, tier);
 }
 
-// the record's path, none where it is NULL
+// the record's path, none where it is EMBED_NULL
 static const char *s_record_path;
 
 static int record_path_given(const CliDeployIndexPathCtx *args)
 {
-    if (s_record_path == NULL)
+    if (s_record_path == EMBED_NULL)
     {
         return 0;
     }
@@ -108,7 +108,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CliDeployErrMsgIndexNs s_test_index = {.last_read = last_read_given, .hashes = hashes_given};
@@ -145,14 +145,14 @@ static char s_place[PATH_MAX_LEN];
 static char s_why[256];
 static VerbaLinea s_err_msg;
 
-// a file the run sends, its path and hash, written in the tree's sent folder with `text` where it is not NULL
+// a file the run sends, its path and hash, written in the tree's sent folder with `text` where it is not EMBED_NULL
 static void sent_add(const char *path, const char *hash, const char *text)
 {
     CliDeploySent *const one = &s_sent[s_run.sents];
     one->path = path;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = one->hash, .src = hash, .cap = sizeof(one->hash)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = one->hash, .src = hash, .cap = EMBED_SIZEOF(one->hash)});
     s_run.sents += 1u;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         char folder[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "site", .joined = folder);
@@ -162,7 +162,7 @@ static void sent_add(const char *path, const char *hash, const char *text)
 
 static int existing(unsigned int index, int replace, int remove)
 {
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done =
         EMBED_CALL(cli_deploy_existing, CliDeployErrMsgIndexCtx, .run = &s_run, .work = &s_work, .index = index,
                    .folder = s_place, .replace = replace, .remove = remove, .err_msg = &s_err_msg);
@@ -183,9 +183,9 @@ void setUp(void)
     char site[PATH_MAX_LEN];
     cli_unity_folder("deploy_standing/site", site);
     cli_unity_folder("deploy_standing_place", s_place);
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
-    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
-    memor.set(&(MemoriaCfg){.dst = s_places, .val = 0, .bytes = sizeof(s_places)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = EMBED_SIZEOF(s_work)});
+    memor.set(&(MemoriaCfg){.dst = s_places, .val = 0, .bytes = EMBED_SIZEOF(s_places)});
     s_places[0].here = 1;
     s_run.root = s_root;
     s_run.deployment.name = "site";
@@ -197,16 +197,16 @@ void setUp(void)
     s_run.changed = s_changed;
     s_run.removed_list = s_removed_list;
     s_run.deleted = s_deleted;
-    s_there = NULL;
+    s_there = EMBED_NULL;
     s_there_count = 0u;
-    s_last = NULL;
+    s_last = EMBED_NULL;
     s_last_count = 0u;
     s_hashes_read = 1;
     s_printed[0] = '\0';
-    s_remote = NULL;
+    s_remote = EMBED_NULL;
     s_remote_size = 0ULL;
     s_command[0] = '\0';
-    s_record_path = NULL;
+    s_record_path = EMBED_NULL;
     s_record_max = 0ULL;
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
@@ -305,7 +305,7 @@ void test_a_change_to_be_replaced_and_a_file_gone_to_be_deleted_say_so(void)
     s_there_count = 2u;
     s_last = s_sent_last;
     s_last_count = 1u;
-    sent_add("a.txt", "h-a-now", NULL);
+    sent_add("a.txt", "h-a-now", EMBED_NULL);
     s_run.deployment.in_position = 1;
     TEST_ASSERT_TRUE(existing(0u, 1, 1));
     CLI_TEST_ASSERT_CONTAINS("|a.txt changed on here after the last deploy, and will be replaced:", s_printed);
@@ -341,7 +341,7 @@ void test_a_copy_elsewhere_is_read_by_its_machine(void)
     CLI_TEST_ASSERT_CONTAINS("head -c 65537 ", s_command);
     // the machine does not answer, and the change shows with no difference
     s_printed[0] = '\0';
-    s_remote = NULL;
+    s_remote = EMBED_NULL;
     TEST_ASSERT_TRUE(existing(1u, 0, 0));
     TEST_ASSERT_EQUAL_STRING("|a.txt changed on host after the last deploy, and will be kept:", s_printed);
 }
@@ -386,7 +386,7 @@ void test_our_copy_that_is_not_there_or_no_text_shows_no_difference(void)
     s_there_count = 2u;
     s_last = s_sent_last;
     s_last_count = 2u;
-    sent_add("a.txt", "h-a-now", NULL);
+    sent_add("a.txt", "h-a-now", EMBED_NULL);
     sent_add("b.txt", "h-b-now", "\xff\xfe\n");
     cli_unity_file(s_place, "a.txt", "old\n");
     cli_unity_file(s_place, "b.txt", "old\n");
@@ -436,7 +436,7 @@ static const char *record_read(void)
     unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = s_record_path,
                                             .size_pointer = &size, .owner = g_deploy_owner);
     TEST_ASSERT_NOT_NULL(bytes);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = (const char *)bytes, .cap = sizeof(s_text)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = (const char *)bytes, .cap = EMBED_SIZEOF(s_text)});
     g_platform_guard->buf_release(bytes, g_deploy_owner);
     return s_text;
 }
@@ -446,8 +446,8 @@ void test_the_record_holds_the_files_sent_and_those_kept_in_order(void)
     static char s_path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "records/site.json", .joined = s_path);
     s_record_path = s_path;
-    sent_add("b.txt", "h-b", NULL);
-    sent_add("d.txt", "h-d", NULL);
+    sent_add("b.txt", "h-b", EMBED_NULL);
+    sent_add("d.txt", "h-d", EMBED_NULL);
     static CliDeployPair s_kept[3] = {{"a.txt", "k-a"}, {"b.txt", "k-b"}, {"e.txt", "k-e"}};
     s_changed_list[0] = s_kept;
     s_changed[0] = 3u;
@@ -467,7 +467,7 @@ void test_a_record_past_the_room_of_its_text_is_not_written(void)
     static char s_path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "records/site.json", .joined = s_path);
     s_record_path = s_path;
-    sent_add("b.txt", "h-b", NULL);
+    sent_add("b.txt", "h-b", EMBED_NULL);
     s_record_max = 8ULL;
     recorded(1);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = s_path));

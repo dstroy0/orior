@@ -45,7 +45,7 @@ static embed_word query_trace_find(const char *text, embed_word length, char cha
     const char *const found =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = (embed_u8)character);
     // a byte found lies inside the text, at or past its start
-    return ((found != NULL) && (found < (text + length))) ? (embed_word)(found - text) : length;
+    return ((found != EMBED_NULL) && (found < (text + length))) ? (embed_word)(found - text) : length;
 }
 
 // One line of the table, the `length` bytes at `line`, read onto the end of `trace`. 1, or 0 where it gives no flag
@@ -60,14 +60,14 @@ static int query_trace_line(const char *line, embed_word length, unsigned long l
     QueryTraceFlag *const made = &trace->flags[(trace->count < QUERY_TRACE_FLAGS_MAX) ? trace->count : 0u];
     const int cut =
         (name_at < length) && (trace->count < QUERY_TRACE_FLAGS_MAX) &&
-        query_trace_copied(line, name_at, flag_text, sizeof(flag_text)) &&
-        query_trace_copied(&line[name_at + 1u], name_length, made->name, sizeof(made->name)) &&
+        query_trace_copied(line, name_at, flag_text, EMBED_SIZEOF(flag_text)) &&
+        query_trace_copied(&line[name_at + 1u], name_length, made->name, EMBED_SIZEOF(made->name)) &&
         query_trace_copied((gloss_at < length) ? &line[gloss_at + 1u] : "",
-                           (gloss_at < length) ? (length - gloss_at - 1u) : 0u, made->gloss, sizeof(made->gloss));
-    const unsigned long long word = (cut != 0)
-                                        ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                         .src = flag_text, .end = NULL, .base = 16u)
-                                        : 0ULL;
+                           (gloss_at < length) ? (length - gloss_at - 1u) : 0u, made->gloss, EMBED_SIZEOF(made->gloss));
+    const unsigned long long word =
+        (cut != 0) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = flag_text,
+                                                    .end = EMBED_NULL, .base = 16u)
+                   : 0ULL;
     const int fresh = (cut != 0) && (made->name[0] != '\0') && (query_trace_flag(trace, made->name) == 0ULL);
     if ((fresh == 0) || (word == 0ULL) || ((word & (word - 1ULL)) != 0ULL) || ((*seen_bits & word) != 0ULL))
     {
@@ -86,9 +86,9 @@ int query_trace_read(const char *path, QueryTrace *trace, VerbaLinea *error)
     char *const cell =
         (platform_file_size(path, &size) != 0)
             ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+            : EMBED_NULL;
     unsigned long long read = 0ULL;
-    if ((cell == NULL) || (platform_file_read(path, cell, size, &read) == 0))
+    if ((cell == EMBED_NULL) || (platform_file_read(path, cell, size, &read) == 0))
     {
         platform_cell_released(cell, platform_place_g_program_owner);
         mmgr_line_put(error, path);

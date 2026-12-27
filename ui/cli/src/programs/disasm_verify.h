@@ -67,8 +67,8 @@ typedef struct
 int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args);
 
 // the functions that the IR text `ir`, `size` bytes, defines: each `define` of a function that is no declaration. Their
-// names go into `names` up to `capacity`, and those past the capacity stay out. With `names` NULL, the call counts
-// every one. It returns how many (disasm_verify_read.c)
+// names go into `names` up to `capacity`, and those past the capacity stay out. With `names` EMBED_NULL, the call
+// counts every one. It returns how many (disasm_verify_read.c)
 unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args);
 // the symbol of `name` in the program's symbols as llvm-nm lists them, `text` of `size` bytes. It is `name` itself
 // where the program defines it. Else it is `name` with the suffix that link-time optimization gives a promoted local,
@@ -109,18 +109,18 @@ int cli_disasm_build(const CliDisasmVerifyCompilerCfg *args);
 // list it prints there as the IR's definitions
 int cli_disasm_lifted(const CliDisasmVerifyIrCfg *args);
 // the module's functions that the IR file of the lift defines, read into `names` up to `capacity`, or counted alone
-// with `names` NULL. The call returns how many, or 0 with why
+// with `names` EMBED_NULL. The call returns how many, or 0 with why
 unsigned int cli_disasm_functions(const CliDisasmVerifyIrCfg *args);
 // the functions' symbols in `program`, listed by `lister`, each of `names` into `symbols`. A function that the program
 // does not contain stays as an empty symbol. The call returns how many it contains, or 0 with why where the lister did
 // not run
 unsigned int cli_disasm_symbols(const CliDisasmVerifyCountErrMsgListerCfg *args);
 // the symbols' instructions read from `program` by `disassembler`, in Intel's syntax with each instruction's bytes, as
-// the text that the readers take. They go to `into`. The call returns what the run gave, or NULL with why
+// the text that the readers take. They go to `into`. The call returns what the run gave, or EMBED_NULL with why
 RunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args);
 // Ghidra's analyzer run headless over `program`, loaded as `loader` says, and analyzed by the script alone, in a
 // project under `folder`. The plugin's script comes from the tree at `top`, and runs with the symbols' names. Its lines
-// go to `into`. The call returns the file's bytes, `size` of them, or NULL with why
+// go to `into`. The call returns the file's bytes, `size` of them, or EMBED_NULL with why
 const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args);
 // the program executed, with `help`: 1 where it ends with 0, or 0 with why given
 int cli_disasm_execute(const CliDisasmVerifyCountErrMsgCfg *args);

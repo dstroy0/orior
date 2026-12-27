@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font_input.c: an input of a font program turns keys into text (font_input.h).
 //
-// The keys of an input are sorted by their bytes, and its pairs by their two signs (font_program.c). A binary search
-// finds each.
+// The order of the keys of an input is that of their bytes, and the order of its pairs that of their two signs
+// (font_program.c). A binary search finds each.
 //
 // The caller owns the state, and the state holds every text at a fixed bound. A key that would pass a bound is a
 // refusal: the input takes it and changes nothing
@@ -118,7 +118,7 @@ EMBED_INLINE unsigned int input_key_lower(const InputCtx *args)
     const FontInput *const input = input_of(args->state);
     const FontKey *const keys = &args->state->program->key[input->key_first];
     char sought[FONT_PROGRAM_KEYS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sought, .val = 0, .bytes = sizeof(sought));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sought, .val = 0, .bytes = EMBED_SIZEOF(sought));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sought, .src = args->bytes, .bytes = args->length);
     unsigned int low = 0u;
     unsigned int high = input->keys;
@@ -133,13 +133,13 @@ EMBED_INLINE unsigned int input_key_lower(const InputCtx *args)
     return low;
 }
 
-// The key of the bytes `bytes`, `length` of them, or NULL where the input has none. A run of more bytes than a key
-// holds has no key
+// The key of the bytes `bytes`, `length` of them, or EMBED_NULL where the input has none. A run of more bytes than a
+// key holds has no key
 EMBED_INLINE const FontKey *input_key_exact(const InputCtx *args)
 {
     if ((args->length == 0u) || (args->length >= FONT_PROGRAM_KEYS))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const FontInput *const input = input_of(args->state);
     const unsigned int at =
@@ -148,7 +148,7 @@ EMBED_INLINE const FontKey *input_key_exact(const InputCtx *args)
     return ((at < input->keys) && (key->keys[args->length] == '\0') &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = key->keys, .other = args->bytes, .bytes = args->length) == 0))
                ? key
-               : NULL;
+               : EMBED_NULL;
 }
 
 // 1 where a key longer than `length` bytes begins with the bytes `bytes`. The first such key comes at the lower place,
@@ -240,22 +240,22 @@ EMBED_INLINE unsigned int input_turned(const InputCtx *args)
         {
             return rest;
         }
-        const FontKey *key = NULL;
+        const FontKey *key = EMBED_NULL;
         unsigned int length = (rest < (FONT_PROGRAM_KEYS - 1u)) ? rest : (FONT_PROGRAM_KEYS - 1u);
-        while ((key == NULL) && (length > 0u))
+        while ((key == EMBED_NULL) && (length > 0u))
         {
             key = EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = state->raw + at, .length = length);
-            length -= (key == NULL) ? 1u : 0u;
+            length -= (key == EMBED_NULL) ? 1u : 0u;
         }
         int fit = 1;
-        if (key == NULL)
+        if (key == EMBED_NULL)
         {
             // a typed key is a printable byte of ASCII, a character of its own
             fit = EMBED_CALL(input_put, InputCtx, .code = (unsigned char)state->raw[at], .dst = args->dst,
                              .length_out = args->length_out, .capacity = args->capacity);
             length = 1u;
         }
-        for (unsigned int sign = 0u; fit && (key != NULL) && (sign < key->codes); sign += 1u)
+        for (unsigned int sign = 0u; fit && (key != EMBED_NULL) && (sign < key->codes); sign += 1u)
         {
             fit = EMBED_CALL(input_put, InputCtx, .code = key->code[sign], .dst = args->dst,
                              .length_out = args->length_out, .capacity = args->capacity);
@@ -350,7 +350,7 @@ EMBED_INLINE unsigned int input_flushed(const InputCtx *args)
                          .length_out = &state->commit_length, .capacity = FONT_INPUT_TEXT, .final = 1);
     }
     state->raw_length = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = state->jamo, .val = 0, .bytes = sizeof(state->jamo));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = state->jamo, .val = 0, .bytes = EMBED_SIZEOF(state->jamo));
     state->compose_length = 0ULL;
     state->compose[0] = '\0';
     return ((state->commit_length != 0ULL) ? FONT_INPUT_COMMITTED : 0u) | FONT_INPUT_COMPOSED;
@@ -435,12 +435,12 @@ EMBED_INLINE unsigned int input_jamo(const InputCtx *args)
 
 void font_input_begin(const FontInputCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->state, .val = 0, .bytes = sizeof(*args->state));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->state, .val = 0, .bytes = EMBED_SIZEOF(*args->state));
     args->state->program = args->program;
     args->state->input = args->input;
 }
 
-// A typed key: a key of the input goes on the keys typed, and a byte that no key begins with commits the composition
+// A typed key. A key of the input goes on the keys typed. A byte that no key begins with commits the composition
 // and goes to the view
 EMBED_INLINE unsigned int input_typed(const FontInputCfg *args)
 {
@@ -450,7 +450,7 @@ EMBED_INLINE unsigned int input_typed(const FontInputCfg *args)
     if (input->hangul)
     {
         const FontKey *const key = EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = &byte, .length = 1u);
-        const int jamo = (key != NULL) && (key->codes == 1u) && (key->code[0] >= FONT_JAMO_CONSONANT) &&
+        const int jamo = (key != EMBED_NULL) && (key->codes == 1u) && (key->code[0] >= FONT_JAMO_CONSONANT) &&
                          (key->code[0] < (FONT_JAMO_VOWEL + FONT_JAMO_VOWELS));
         if (!jamo)
         {
@@ -460,9 +460,10 @@ EMBED_INLINE unsigned int input_typed(const FontInputCfg *args)
         return FONT_INPUT_TAKEN | changed | EMBED_CALL(input_composed, InputCtx, .state = state);
     }
     // a byte goes on the keys typed where the input has a key that begins with it, or where a composition waits
-    const int begins = EMBED_CALL(input_key_extends, InputCtx, .state = state, .bytes = &byte, .length = 1u) ||
-                       (EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = &byte, .length = 1u) != NULL) ||
-                       input_composing(state);
+    const int begins =
+        EMBED_CALL(input_key_extends, InputCtx, .state = state, .bytes = &byte, .length = 1u) ||
+        (EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = &byte, .length = 1u) != EMBED_NULL) ||
+        input_composing(state);
     if (!begins)
     {
         return input_composing(state) ? EMBED_CALL(input_flushed, InputCtx, .state = state) : 0u;
@@ -528,7 +529,7 @@ unsigned int font_input_key(const FontInputCfg *args)
     if (args->kind == FONT_INPUT_ESCAPE)
     {
         state->raw_length = 0u;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = state->jamo, .val = 0, .bytes = sizeof(state->jamo));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = state->jamo, .val = 0, .bytes = EMBED_SIZEOF(state->jamo));
         state->compose_length = 0ULL;
         state->compose[0] = '\0';
         return FONT_INPUT_TAKEN | FONT_INPUT_CANCELLED;

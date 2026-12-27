@@ -8,13 +8,13 @@
 
 static int hdf5_heap_open(Hdf5File *file, unsigned long long address, Hdf5Heap *heap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = heap, .bytes = sizeof(*heap), .val = 0);
-    heap->block = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = heap, .bytes = EMBED_SIZEOF(*heap), .val = 0);
+    heap->block = EMBED_NULL;
     const unsigned int offset_bytes = file->offset_bytes;
     const unsigned int length_bytes = file->length_bytes;
     const unsigned long long total = 26ULL + (12ULL * length_bytes) + (3ULL * offset_bytes);
     unsigned char *const header = hdf5_load(file, address, total);
-    if (header == NULL)
+    if (header == EMBED_NULL)
     {
         return 0;
     }
@@ -114,7 +114,7 @@ static int hdf5_heap_locate(Hdf5File *file, const Hdf5Heap *heap, unsigned long 
         const unsigned long long entries = (unsigned long long)rows * heap->width;
         const unsigned long long bytes = head + (entries * file->offset_bytes) + HDF5_SEAL_BYTES;
         unsigned char *const node = hdf5_load(file, indirect, bytes);
-        if (node == NULL)
+        if (node == EMBED_NULL)
         {
             return 0;
         }
@@ -154,14 +154,14 @@ static int hdf5_heap_locate(Hdf5File *file, const Hdf5Heap *heap, unsigned long 
 static int hdf5_heap_block(Hdf5File *file, Hdf5Heap *heap, unsigned long long address, unsigned long long bytes,
                            unsigned long long block_offset)
 {
-    if ((heap->block != NULL) && (heap->block_address == address))
+    if ((heap->block != EMBED_NULL) && (heap->block_address == address))
     {
         return 1;
     }
     platform_cell_released(heap->block, platform_place_g_program_owner);
-    heap->block = NULL;
+    heap->block = EMBED_NULL;
     unsigned char *const block = hdf5_load(file, address, bytes);
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         return 0;
     }
@@ -300,7 +300,7 @@ static Hdf5Walk hdf5_tree2_node(Hdf5File *file, Hdf5Tree2 *tree, unsigned long l
         return hdf5_walk_error(file, "a version 2 B-tree node larger than its node size");
     }
     unsigned char *const node = hdf5_load(file, address, bytes);
-    if (node == NULL)
+    if (node == EMBED_NULL)
     {
         return HDF5_WALK_FAILED;
     }
@@ -352,7 +352,7 @@ static Hdf5Walk hdf5_tree2_walk(Hdf5File *file, unsigned long long address, unsi
         return HDF5_WALK_ON;
     }
     Hdf5Tree2 tree;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tree, .bytes = sizeof(tree), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tree, .bytes = EMBED_SIZEOF(tree), .val = 0);
     tree.type = type;
     tree.visit = visit;
     tree.state = state;
@@ -360,7 +360,7 @@ static Hdf5Walk hdf5_tree2_walk(Hdf5File *file, unsigned long long address, unsi
     tree.hash = hash;
     const unsigned long long total = 22ULL + file->offset_bytes + file->length_bytes;
     unsigned char *const header = hdf5_load(file, address, total);
-    if (header == NULL)
+    if (header == EMBED_NULL)
     {
         return HDF5_WALK_FAILED;
     }
@@ -412,7 +412,7 @@ static Hdf5Walk hdf5_dense_record(Hdf5File *file, void *state, const unsigned ch
     {
         return hdf5_walk_error(file, "a link name record too short to contain a heap identifier");
     }
-    const unsigned char *object = NULL;
+    const unsigned char *object = EMBED_NULL;
     embed_word object_bytes = 0u;
     if (!hdf5_heap_object(file, dense->heap, &record[4u], record_bytes - 4u, &object, &object_bytes))
     {

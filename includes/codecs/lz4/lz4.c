@@ -368,7 +368,7 @@ long long lz4_numcodecs_decode(const EngineBytesRequest *request)
     return (long long)walk.written;
 }
 
-// A walk that writes a record, or counts its bytes where `record` is NULL
+// A walk that writes a record, or counts its bytes where `record` is EMBED_NULL
 typedef struct
 {
     unsigned char *record;
@@ -384,8 +384,8 @@ static void lz4_record_number(Lz4Record *record, unsigned long long value)
         const unsigned int low = (unsigned int)(value & 0x7FULL);
         value >>= 7u;
         const unsigned int byte = low | ((value != 0ULL) ? 0x80u : 0u);
-        record->ok = record->ok && ((record->record == NULL) || (record->written < record->capacity));
-        if (record->ok && (record->record != NULL))
+        record->ok = record->ok && ((record->record == EMBED_NULL) || (record->written < record->capacity));
+        if (record->ok && (record->record != EMBED_NULL))
         {
             record->record[record->written] = (unsigned char)byte;
         }
@@ -395,7 +395,7 @@ static void lz4_record_number(Lz4Record *record, unsigned long long value)
 
 long long lz4_block_parse(const Lz4ParseRequest *request)
 {
-    const Lz4Walk walk = {request->in, request->in_bytes, NULL, 0ULL, 0ULL, 0ULL};
+    const Lz4Walk walk = {request->in, request->in_bytes, EMBED_NULL, 0ULL, 0ULL, 0ULL};
     // the first pass counts the sequences, and the second writes them after the count
     unsigned long long sequences = 0ULL;
     Lz4Record record = {request->record, request->record_capacity, 0ULL, 1};
@@ -568,7 +568,7 @@ long long lz4_block_replay(const Lz4ReplayRequest *request)
         }
     }
     ok = ok && (made == request->data_bytes);
-    if (request->record_used != NULL)
+    if (request->record_used != EMBED_NULL)
     {
         *request->record_used = numbers.at;
     }
@@ -662,9 +662,9 @@ static void lz4_fast_sequence(Lz4Fast *fast, unsigned long long anchor, unsigned
 
 long long lz4_block_fast(const Lz4FastRequest *request)
 {
-    Lz4Fast *const fast =
-        (Lz4Fast *)platform_cell_cleared(1u, sizeof(Lz4Fast), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((fast == NULL) || (request->acceleration == 0u) || (request->data == NULL))
+    Lz4Fast *const fast = (Lz4Fast *)platform_cell_cleared(1u, EMBED_SIZEOF(Lz4Fast), platform_place_g_program_owner,
+                                                           PLATFORM_TIER_TEMPORARY);
+    if ((fast == EMBED_NULL) || (request->acceleration == 0u) || (request->data == EMBED_NULL))
     {
         platform_cell_released(fast, platform_place_g_program_owner);
         return ENGINE_BYTES_ERROR;

@@ -63,7 +63,7 @@ unsigned long long sass_register_value(const char *text)
         return 7ULL;
     }
     const char *const digits = text + ((text[0] == 'U') ? 2u : 1u);
-    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = 10) +
+    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = EMBED_NULL, .base = 10) +
            (sass_high_half(text) ? 1ULL : 0ULL);
 }
 
@@ -74,16 +74,17 @@ unsigned long long sass_constant_value(const char *text, unsigned long long *ban
 {
     const char *const first =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[');
-    const char *const second = (first != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first + 1,
-                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[')
-                                               : NULL;
-    *bank = (first != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = first + 1, .end = NULL, .base = 0)
-                            : 0ULL;
-    if (second == NULL)
+    const char *const second = (first != EMBED_NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first + 1,
+                                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[')
+                                                     : EMBED_NULL;
+    *bank = (first != EMBED_NULL)
+                ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = first + 1, .end = EMBED_NULL, .base = 0)
+                : 0ULL;
+    if (second == EMBED_NULL)
     {
         return 0ULL;
     }
-    const char *walk = NULL;
+    const char *walk = EMBED_NULL;
     unsigned long long offset =
         EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = second + 1, .end = &walk, .base = 0);
     while (*walk == '+')
@@ -98,12 +99,13 @@ static unsigned long long sass_address_value(const char *text, unsigned long lon
 {
     const char *const open =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[');
-    const char *const plus = (open != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
-                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '+')
-                                            : NULL;
-    *offset =
-        (plus != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = plus + 1, .end = NULL, .base = 0) : 0ULL;
-    return (open != NULL) ? sass_register_value(open + 1) : 0ULL;
+    const char *const plus = (open != EMBED_NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
+                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '+')
+                                                  : EMBED_NULL;
+    *offset = (plus != EMBED_NULL)
+                  ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = plus + 1, .end = EMBED_NULL, .base = 0)
+                  : 0ULL;
+    return (open != EMBED_NULL) ? sass_register_value(open + 1) : 0ULL;
 }
 
 // the value that the operand at `place` of `parts` carries, and through `wanted` the field that it must sit in. The
@@ -126,9 +128,10 @@ int sass_operand_value(const SassInstructionParts *parts, unsigned int place, un
         // (cellul.to_ulong_in) stops at the dot, thus the call reads the stem and shifts it. The call shifts a
         // negative number as the 64-bit word that holds it
         const unsigned long long whole =
-            (text[0] == '-') ? (unsigned long long)(-(long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                           .src = text + 1, .end = NULL, .base = 0))
-                             : EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = NULL, .base = 0);
+            (text[0] == '-')
+                ? (unsigned long long)(-(long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text + 1,
+                                                              .end = EMBED_NULL, .base = 0))
+                : EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = EMBED_NULL, .base = 0);
         *value = sass_high_half(text) ? (whole >> 32u) : whole;
         return 1;
     }
@@ -169,12 +172,12 @@ static const SassField *sass_fields_of(unsigned int type, unsigned int *count)
         return s_constant_fields;
     default:
         *count = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
 }
 
-// the field of `type` that starts inside `run`, or NULL where the type takes none there. A run is the bits that the
-// probe saw change one operand. It is the field, and the bits beside it that change the same operand, such as a bit
+// the field of `type` that starts inside `run`, or EMBED_NULL where the type takes none there. A run is the bits that
+// the probe saw change one operand. It is the field, and the bits beside it that change the same operand, such as a bit
 // that sets the type of the operand. Another example is the low bits of an offset that the operation counts in wider
 // units. The run of a constant can lie anywhere inside its field. The run of a frame form is the bits that its place
 // moved, as the run of a parameter is 42 to 44
@@ -182,7 +185,7 @@ static const SassField *sass_field_at(unsigned int type, const SassRun *run)
 {
     unsigned int count = 0u;
     const SassField *const fields = sass_fields_of(type, &count);
-    const SassField *found = NULL;
+    const SassField *found = EMBED_NULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int last = (fields[at].first + fields[at].bits) - 1u;
@@ -198,7 +201,7 @@ int sass_constant_offset_read(unsigned long long low, unsigned long long high, u
 {
     const SassRun run = {0u, first, last, SASS_RUN_NO_PLACE, 0u};
     const SassField *const field = sass_field_at(SASS_OPERAND_CONSTANT, &run);
-    if (field == NULL)
+    if (field == EMBED_NULL)
     {
         return 0;
     }
@@ -215,13 +218,13 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
     sass_instruction_read(form->text, &base);
     for (unsigned int place = 0u; place < form->operands; place += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &places[place], .bytes = sizeof(places[place]), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &places[place], .bytes = EMBED_SIZEOF(places[place]), .val = 0);
         const unsigned int type = form->type[place];
         // a label that names a symbol and not a label of the text is a relocation. The field holds nothing, and the
         // loader fills it. The assembler then checks the instruction against the one that the probe saw the form with
         const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = base.operand[place],
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '(');
-        const int relocated = (type == SASS_OPERAND_LABEL) && ((open == NULL) || (open[1] != '.'));
+        const int relocated = (type == SASS_OPERAND_LABEL) && ((open == EMBED_NULL) || (open[1] != '.'));
         if ((type == SASS_OPERAND_UNKNOWN) || (type == SASS_OPERAND_SYSTEM) || relocated)
         {
             // the assembler checks a system register, and all else that it cannot count, against the own text of the
@@ -260,7 +263,7 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
                 continue;
             }
             const SassField *const field = sass_field_at(type, run);
-            if (field != NULL)
+            if (field != EMBED_NULL)
             {
                 places[place].value = *field;
                 // a field holds no more bits than the run that the probe saw change the operand. The call writes the
@@ -307,14 +310,14 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
         // above puts stays where that field put it
         const int counted = (type == SASS_OPERAND_IMMEDIATE) || (type == SASS_OPERAND_REGISTER) ||
                             (type == SASS_OPERAND_PREDICATE) || (type == SASS_OPERAND_UNIFORM);
-        const SassRun *widest = NULL;
+        const SassRun *widest = EMBED_NULL;
         for (unsigned int number = 0u; (found == 0) && counted && (number < form->runs); number += 1u)
         {
             const SassRun *const run = &form->run[number];
-            const int wider = (widest == NULL) || ((run->last - run->first) > (widest->last - widest->first));
+            const int wider = (widest == EMBED_NULL) || ((run->last - run->first) > (widest->last - widest->first));
             widest = ((run->operand == place) && (run->tied == 0u) && wider) ? run : widest;
         }
-        if ((found == 0) && (widest != NULL))
+        if ((found == 0) && (widest != EMBED_NULL))
         {
             places[place].value.first = widest->first;
             places[place].value.bits = (widest->last - widest->first) + 1u;

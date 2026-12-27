@@ -12,7 +12,7 @@ typedef struct R2dSkeletonToastCfg R2dSkeletonToastCfg;
 #define R2D_SKELETON_TOAST_BYTES 96u
 
 // What a toast says: the action, and the two kinds of things that it took with their counts. The second kind can be
-// NULL
+// EMBED_NULL
 typedef struct
 {
     const char *action;

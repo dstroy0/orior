@@ -30,11 +30,11 @@ void tearDown(void)
 void test_a_text_prints_as_a_pdf_file_of_one_page(void)
 {
     static const char s_text[] = "int main(void)\n{\n    return 0;\n}\n";
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     unsigned long long pages = 0ULL;
     TEST_ASSERT_TRUE_MESSAGE(cli_print_document(&(CliPrintTextOutCfg){.title = "main.c",
                                                                       .text = s_text,
-                                                                      .size = sizeof(s_text) - 1ULL,
+                                                                      .size = EMBED_SIZEOF(s_text) - 1ULL,
                                                                       .path = s_pdf,
                                                                       .pages_out = &pages,
                                                                       .err_msg = &err_msg}),
@@ -60,7 +60,7 @@ static unsigned long long pages_of(const char *line, unsigned long long lines)
         memor.cpy(&(MemoriaCfg){.dst = text + (at * length), .src = line, .bytes = (embed_word)length});
     }
     text[length * lines] = '\0';
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     unsigned long long pages = 0ULL;
     const int printed = cli_print_document(&(CliPrintTextOutCfg){.title = "main.c",
                                                                  .text = text,

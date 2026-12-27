@@ -51,14 +51,14 @@ typedef struct
     const Json *json;
 } CliToolchainsListing;
 
-// a string member of a toolchain found, NULL where it has none
+// a string member of a toolchain found, EMBED_NULL where it has none
 EMBED_INLINE const char *toolchains_text(const CommandLineToolchainsCtx *args)
 {
     const char *name = args->name;
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                          .object = args->tool, .name = name),
-                      .length_pointer = NULL);
+                      .length_pointer = EMBED_NULL);
 }
 
 // a toolchain written: its id, its state as the reader reads it, and its version and program, else its install page
@@ -71,7 +71,7 @@ EMBED_INLINE void toolchains_print(const CommandLineToolchainsCtx *args)
     const char *const state =
         EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json, .tool = args->tool, .name = "state");
     const char *displayed = command_line_message("command-line-toolchains.state-missing");
-    for (unsigned int at = 0u; (at < 4u) && (state != NULL); at += 1u)
+    for (unsigned int at = 0u; (at < 4u) && (state != EMBED_NULL); at += 1u)
     {
         displayed = (cellul.eq(&(CatenaFinitaCfg){.src = state, .other = s_states[at][0], .cap = POOL_BYTES}))
                         ? command_line_message(s_states[at][1])
@@ -86,8 +86,8 @@ EMBED_INLINE void toolchains_print(const CommandLineToolchainsCtx *args)
     const char *const install = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json,
                                            .tool = args->tool, .name = "install");
     char text[CLI_TOOLCHAINS_LINE];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
-    const char *const named = (id != NULL) ? id : "";
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
+    const char *const named = (id != EMBED_NULL) ? id : "";
     mmgr_line_put(&line, "  ");
     mmgr_line_put(&line, named);
     for (unsigned long long characters =
@@ -105,17 +105,17 @@ EMBED_INLINE void toolchains_print(const CommandLineToolchainsCtx *args)
         mmgr_line_ch(&line, ' ');
     }
     mmgr_line_put(&line, "  ");
-    if ((program != NULL) && (version != NULL))
+    if ((program != EMBED_NULL) && (version != EMBED_NULL))
     {
         mmgr_line_put(&line, version);
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, program);
     }
-    else if (program != NULL)
+    else if (program != EMBED_NULL)
     {
         mmgr_line_put(&line, program);
     }
-    else if (install != NULL)
+    else if (install != EMBED_NULL)
     {
         mmgr_line_put(&line, "install: ");
         mmgr_line_put(&line, install);
@@ -128,7 +128,7 @@ static void toolchains_group(const EachGroupCfg *args)
 {
     const CliToolchainsListing *const list_entries = args->context;
     char text[CLI_TOOLCHAINS_LINE];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_ch(&line, '\n');
     mmgr_line_put(&line, args->group);
     EMBED_CALL(toolchains_line_out, CommandLineToolchainsCtx, .line = &line);
@@ -138,7 +138,7 @@ static void toolchains_group(const EachGroupCfg *args)
     {
         const char *const tool_group = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = list_entries->json,
                                                   .tool = tool, .name = "group");
-        if ((tool_group != NULL) &&
+        if ((tool_group != EMBED_NULL) &&
             (cellul.eq(&(CatenaFinitaCfg){.src = tool_group, .other = args->group, .cap = POOL_BYTES})))
         {
             EMBED_CALL(toolchains_print, CommandLineToolchainsCtx, .json = list_entries->json, .tool = tool,
@@ -158,16 +158,16 @@ static int toolchains_list(void)
 {
     PlatformText found;
     platform_text_begun(&found, CLI_TOOLCHAINS_FOUND, platform_place_g_toolchains_words_owner, PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 1, .seen = NULL, .context_read = NULL,
-               .out = &found.line);
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 1, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &found.line);
     const unsigned long long found_size = (mmgr_line_finish(&found.line) != 0ULL) ? platform_text_size(&found) : 0ULL;
     const char *const found_text = found.cell;
     // the tree that holds the found toolchains, for this listing alone
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[512];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     CliToolchainsListing list_entries = {
         (found_size != 0ULL) ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                           .json = &json, .text = found_text, .size = found_size, .nodes_more = 0u,
@@ -183,18 +183,18 @@ static int toolchains_list(void)
             const char *const id =
                 EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = &json, .tool = tool, .name = "id");
             const unsigned long long size =
-                (id != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}) : 0ULL;
+                (id != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}) : 0ULL;
             list_entries.pixel_width = (size > list_entries.pixel_width) ? size : list_entries.pixel_width;
         }
         EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = toolchains_group, .context = &list_entries);
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char folder[PATH_MAX_LEN];
     int on_path = 0;
     char err_buf[1024];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     if (!EMBED_CALL(toolchains_err_msg_folder_on_path.own, ToolchainsErrMsgFolderOnPathCfg, .folder = folder,
                     .on_path = &on_path, .err_msg = &err_msg))
     {
@@ -203,7 +203,7 @@ static int toolchains_list(void)
         return 0;
     }
     char text[CLI_TOOLCHAINS_LINE];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_ch(&line, '\n');
     command_line_message_put(&(MessageCfg){.id = on_path ? "command-line-toolchains.imp-on-path"
                                                          : "command-line-toolchains.impero-not-on-path",
@@ -236,14 +236,14 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
     VerbaLinea *out = args->out_out;
     VerbaLinea *err_msg = args->err_msg_out;
     char setup_line[CLI_TOOLCHAINS_LINE];
-    VerbaLinea setup = {setup_line, sizeof(setup_line), 0ULL};
+    VerbaLinea setup = {setup_line, EMBED_SIZEOF(setup_line), 0ULL};
     const int has_setup = EMBED_CALL(toolchains_id_err_msg.setup_line, ToolchainsIdErrMsgCfg, .id = id, .out = &setup,
                                      .err_msg = err_msg);
     if (!has_setup || (mmgr_line_finish(&setup) == 0u))
     {
         err_msg->at = 0ULL;
         char url_text[PATH_MAX_LEN * 4u];
-        VerbaLinea url = {url_text, sizeof(url_text), 0ULL};
+        VerbaLinea url = {url_text, EMBED_SIZEOF(url_text), 0ULL};
         const int opened = EMBED_CALL(toolchains_id_err_msg.open_install, ToolchainsIdErrMsgCfg, .id = id, .out = &url,
                                       .err_msg = err_msg);
         if (opened)
@@ -257,13 +257,13 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
     // the PATH a setup runs with, as long as the system lets an environment's value be
     char *const path = EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = err_msg)
                            ? g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_toolchains_words_owner)
-                           : NULL;
-    if (path == NULL)
+                           : EMBED_NULL;
+    if (path == EMBED_NULL)
     {
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = 0, .out = out, .err_msg = err_msg);
     }
     char displayed_text[CLI_TOOLCHAINS_LINE + 2u];
-    VerbaLinea displayed = {displayed_text, sizeof(displayed_text), 0ULL};
+    VerbaLinea displayed = {displayed_text, EMBED_SIZEOF(displayed_text), 0ULL};
     mmgr_line_put(&displayed, "$ ");
     mmgr_line_put(&displayed, setup_line);
     // The setup line holds at most CLI_TOOLCHAINS_LINE - 1 bytes, since its finish answered other than 0. With "$ "
@@ -272,7 +272,7 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
                CommandLineTextSizeCtx, .text = displayed_text, .size = mmgr_line_ok(&displayed) ? displayed.at : 0ULL);
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = path, .size = PATH_TEXT);
     const PlatformSetting setting = {"PATH", path};
-    const char *const words[4] = {bash, "-c", setup_line, NULL};
+    const char *const words[4] = {bash, "-c", setup_line, EMBED_NULL};
     long long code = 0LL;
     const int spawned = EMBED_CALL(words_err_msg_settings_internal.spawn_share, WordsErrMsgSettingsCtx, .words = words,
                                    .settings = &setting, .count = 1u, .code = &code, .err_msg = err_msg);
@@ -288,11 +288,11 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
 {
     char out_text[PATH_MAX_LEN * 4u];
     char err_buf[PATH_MAX_LEN * 4u];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
-    const char *const first = (args->count > 0u) ? args->words[0] : NULL;
-    const char *const second = (args->count > 1u) ? args->words[1] : NULL;
-    if ((first != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add", .cap = POOL_BYTES})))
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
+    const char *const first = (args->count > 0u) ? args->words[0] : EMBED_NULL;
+    const char *const second = (args->count > 1u) ? args->words[1] : EMBED_NULL;
+    if ((first != EMBED_NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add", .cap = POOL_BYTES})))
     {
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(command_line_out_err_msg_internal.toolchain_add, CommandLineOutErrMsgCtx,
@@ -300,8 +300,8 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
                                              .err_msg = &err_msg),
                           .out = &out, .err_msg = &err_msg);
     }
-    if ((first == NULL) ||
-        ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "check", .cap = POOL_BYTES})) && (second == NULL)))
+    if ((first == EMBED_NULL) ||
+        ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "check", .cap = POOL_BYTES})) && (second == EMBED_NULL)))
     {
         return toolchains_list();
     }
@@ -378,7 +378,7 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
         // the path alone on its line, for a script to read
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(toolchains_id_program.where, ToolchainsIdProgramCfg, .id = second,
-                                             .program = (args->count == 3u) ? args->words[2] : NULL, .out = &out,
+                                             .program = (args->count == 3u) ? args->words[2] : EMBED_NULL, .out = &out,
                                              .err_msg = &err_msg),
                           .out = &out, .err_msg = &err_msg);
     }

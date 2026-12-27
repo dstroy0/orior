@@ -5,7 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "parquet_internal.h"
 
-_Static_assert(PARQUET_MAGIC_BYTES == (sizeof(PARQUET_MAGIC) - 1u),
+_Static_assert(PARQUET_MAGIC_BYTES == (EMBED_SIZEOF(PARQUET_MAGIC) - 1u),
                "PARQUET_MAGIC_BYTES: must count the bytes of PARQUET_MAGIC without its terminator");
 
 // schema repetition types
@@ -31,7 +31,7 @@ static int parquet_schema_element_read(ParquetCursor *cursor, ParquetFooter *foo
     unsigned long long fixed_bytes = 0ULL;
     unsigned long long repetition_type = PARQUET_REQUIRED;
     unsigned long long children = 0ULL;
-    const unsigned char *name = NULL;
+    const unsigned char *name = EMBED_NULL;
     unsigned long long name_bytes = 0ULL;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != PARQUET_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
@@ -85,7 +85,7 @@ static int parquet_schema_element_read(ParquetCursor *cursor, ParquetFooter *foo
     const unsigned int repetition = parent->repetition_max + ((repetition_type == PARQUET_REPEATED) ? 1u : 0u);
     const unsigned long long separator = (parent->path_bytes == 0ULL) ? 0ULL : 1ULL;
     const unsigned long long path_bytes = parent->path_bytes + separator + name_bytes;
-    if ((name == NULL) || (path_bytes >= PARQUET_PATH_BYTES))
+    if ((name == EMBED_NULL) || (path_bytes >= PARQUET_PATH_BYTES))
     {
         return 0;
     }
@@ -363,9 +363,10 @@ static int parquet_file_metadata_read(ParquetCursor *cursor, ParquetFooter *foot
 
 int parquet_footer_read(const EngineIngestTools *tools, const char *path, ParquetFooter *footer, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = footer, .bytes = sizeof(*footer), .val = 0);
-    if (!PARQUET_CHECK((tools != NULL) && (tools->size != NULL) && (tools->read != NULL) && (path != NULL), &tools,
-                       error, ENGINE_ERROR_REQUEST))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = footer, .bytes = EMBED_SIZEOF(*footer), .val = 0);
+    if (!PARQUET_CHECK((tools != EMBED_NULL) && (tools->size != EMBED_NULL) && (tools->read != EMBED_NULL) &&
+                           (path != EMBED_NULL),
+                       &tools, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -402,7 +403,7 @@ int parquet_footer_read(const EngineIngestTools *tools, const char *path, Parque
     // the bytes of the footer end with this call: the temporary tier
     unsigned char *const text = (unsigned char *)platform_cell_taken(
         (embed_word)footer_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!PARQUET_CHECK(text != NULL, &text, error, ENGINE_ERROR_RESOURCE))
+    if (!PARQUET_CHECK(text != EMBED_NULL, &text, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }

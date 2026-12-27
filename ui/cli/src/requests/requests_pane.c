@@ -55,7 +55,7 @@ typedef struct
 } RequestsLaid;
 
 // the place of the row `at_`'s record in the rows cell
-#define REQUESTS_POSITIONED_AT(at_) ((unsigned long long)(at_) * sizeof(RequestsLaid))
+#define REQUESTS_POSITIONED_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(RequestsLaid))
 
 // A line of a comparison: its sign, and its text as an offset into the comparison's texts and its bytes
 typedef struct
@@ -169,7 +169,7 @@ static void requests_end_pushed(RequestsSend *send)
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_end_turnstiles, address, &s_ends,
                      stamp, send, &found);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
@@ -185,7 +185,7 @@ static int requests_end_taken(void)
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_end_turnstiles, address, &s_ends, stamp,
                      &popped, &found);
@@ -247,7 +247,7 @@ EMBED_INLINE unsigned long long requests_place(const RequestsPaneCtx *args)
 // the row `positioned` put after the rows so far, where the call sets the rows out. The call counts it either way
 EMBED_INLINE void requests_positioned_put(const RequestsPaneCtx *args)
 {
-    if (args->row != NULL)
+    if (args->row != EMBED_NULL)
     {
         args->row[*args->count] = args->positioned;
     }
@@ -275,7 +275,8 @@ EMBED_INLINE unsigned int requests_member(const RequestsPaneCtx *args)
                       .name = args->name);
 }
 
-// the characters of the member `name` of `node`, NULL where it is none or no string, their bytes into `length_out`
+// the characters of the member `name` of `node`, EMBED_NULL where it is none or no string, their bytes into
+// `length_out`
 EMBED_INLINE const char *requests_string(const RequestsPaneCtx *args)
 {
     unsigned long long length = 0ULL;
@@ -370,8 +371,8 @@ EMBED_INLINE unsigned int requests_answer(const RequestsPaneCtx *args)
                : JSON_NONE;
 }
 
-// the value of the header `name` among the pairs `node` of the answers' tree, matched without case: NULL where none
-// is, its bytes into `out`'s place
+// the value of the header `name` among the pairs `node` of the answers' tree, matched without case: EMBED_NULL where
+// none is, its bytes into `out`'s place
 EMBED_INLINE const char *requests_header(const RequestsPaneCtx *args)
 {
     const Json *const json = &s_requests.answers;
@@ -382,14 +383,14 @@ EMBED_INLINE const char *requests_header(const RequestsPaneCtx *args)
                                              .array = args->node, .index = at);
         if (pair == JSON_NONE)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         unsigned long long length = 0ULL;
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                                .json_read = json, .array = pair, .index = 0u),
                                             .length_pointer = &length);
-        int same = (name != NULL) && (length == wanted);
+        int same = (name != EMBED_NULL) && (length == wanted);
         for (unsigned long long character = 0ULL; same && (character < length); character += 1ULL)
         {
             const char one = name[character];
@@ -437,7 +438,7 @@ EMBED_INLINE void requests_pairs_positioned(const RequestsPaneCtx *args)
                                               .array = pair, .index = side),
                            .length_pointer = &length);
             mmgr_line_put(args->line, (side != 0u) ? ": " : "");
-            if (text != NULL)
+            if (text != EMBED_NULL)
             {
                 (void)mmgr_line_put_n(args->line, text, length);
             }
@@ -497,7 +498,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
                                           .name = "failed", .length_out = &length_of);
     const unsigned long long failed_length = length_of;
     RequestsLaid status = {.type = CLI_REQUESTS_ROW_STATUS, .tone = CLI_REQUESTS_TONE_FAILED};
-    if (failed != NULL)
+    if (failed != EMBED_NULL)
     {
         EMBED_CALL(requests_text_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
                    .count = args->count, .positioned = status, .text = failed, .length = failed_length);
@@ -514,7 +515,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
         const char *const reason = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = answer,
                                               .name = "reason", .length_out = &length_of);
         mmgr_line_ch(args->line, ' ');
-        if (reason != NULL)
+        if (reason != EMBED_NULL)
         {
             (void)mmgr_line_put_n(args->line, reason, length_of);
         }
@@ -586,14 +587,14 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
         request_line.offset = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line);
         const char *const method = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = sent,
                                               .name = "method", .length_out = &length_of);
-        if (method != NULL)
+        if (method != EMBED_NULL)
         {
             (void)mmgr_line_put_n(args->line, method, length_of);
         }
         mmgr_line_ch(args->line, ' ');
         const char *const url = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = sent, .name = "url",
                                            .length_out = &length_of);
-        if (url != NULL)
+        if (url != EMBED_NULL)
         {
             (void)mmgr_line_put_n(args->line, url, length_of);
         }
@@ -606,7 +607,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
                    .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_SENT});
         const char *const body = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = sent,
                                             .name = "body", .length_out = &length_of);
-        if ((body != NULL) && (length_of != 0u))
+        if ((body != EMBED_NULL) && (length_of != 0u))
         {
             EMBED_CALL(requests_text_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
                        .count = args->count, .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_SENT}, .text = "",
@@ -616,7 +617,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
                        .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_SENT});
         }
     }
-    if (failed != NULL)
+    if (failed != EMBED_NULL)
     {
         return;
     }
@@ -631,7 +632,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
         RequestsLaid note = {.type = CLI_REQUESTS_ROW_NOTE, .tone = CLI_REQUESTS_TONE_QUIET};
         note.offset = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line);
         char size[REQUESTS_SIZE_TEXT];
-        VerbaLinea size_line = {size, sizeof(size), 0ULL};
+        VerbaLinea size_line = {size, EMBED_SIZEOF(size), 0ULL};
         EMBED_CALL(requests_bytes_put, RequestsPaneCtx, .line = &size_line,
                    .value = EMBED_CALL(requests_tenths, RequestsPaneCtx, .json = json, .node = answer, .name = "size") /
                             10ULL);
@@ -640,7 +641,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
             requests_header, RequestsPaneCtx,
             .node = EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "headers"),
             .name = "content-type", .length_out = &length_of);
-        const int typed = (type != NULL) && (length_of != 0u);
+        const int typed = (type != EMBED_NULL) && (length_of != 0u);
         command_line_message_put(
             &(MessageCfg){.id = typed ? "requests-pane.body-binary-typed" : "requests-pane.body-binary",
                           .out = args->line,
@@ -653,7 +654,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
                    .positioned = note);
         return;
     }
-    if (s_requests.body_text != NULL)
+    if (s_requests.body_text != EMBED_NULL)
     {
         EMBED_CALL(requests_lines_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
                    .count = args->count, .text = s_requests.body_text, .length = s_requests.body_length,
@@ -664,7 +665,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
         RequestsLaid note = {.type = CLI_REQUESTS_ROW_NOTE, .tone = CLI_REQUESTS_TONE_QUIET};
         note.offset = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line);
         char size[REQUESTS_SIZE_TEXT];
-        VerbaLinea size_line = {size, sizeof(size), 0ULL};
+        VerbaLinea size_line = {size, EMBED_SIZEOF(size), 0ULL};
         EMBED_CALL(requests_bytes_put, RequestsPaneCtx, .line = &size_line, .value = s_requests.body_length);
         (void)mmgr_line_finish(&size_line);
         command_line_message_put(&(MessageCfg){.id = "requests-pane.body-truncated",
@@ -690,7 +691,7 @@ EMBED_INLINE unsigned int requests_checked_count(const RequestsPaneCtx *args)
     return count;
 }
 
-// every row of the view positioned, into `row` where it is not NULL, its composed texts written into `line`
+// every row of the view positioned, into `row` where it is not EMBED_NULL, its composed texts written into `line`
 EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
 {
     if (s_requests.refusal_length != 0ULL)
@@ -744,7 +745,7 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
         mmgr_line_put(args->line, "  ");
         unsigned long long length_of = 0ULL;
         if (EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = one, .name = "failed",
-                       .length_out = &length_of) != NULL)
+                       .length_out = &length_of) != EMBED_NULL)
         {
             mmgr_line_put(args->line, "failed");
         }
@@ -773,8 +774,8 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
                .positioned =
                    (RequestsLaid){.type = CLI_REQUESTS_ROW_COMPARE,
                                   .inert = EMBED_CALL(requests_checked_count, RequestsPaneCtx, .at = 0u) != 2u},
-               .text = s_compare, .length = sizeof(s_compare) - 1ULL);
-    for (unsigned int at = 0u; (s_requests.compared != NULL) && (at < s_requests.compared_count); at += 1u)
+               .text = s_compare, .length = EMBED_SIZEOF(s_compare) - 1ULL);
+    for (unsigned int at = 0u; (s_requests.compared != EMBED_NULL) && (at < s_requests.compared_count); at += 1u)
     {
         const RequestsCompared *const compared = &s_requests.compared[at];
         EMBED_CALL(requests_text_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
@@ -789,36 +790,37 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
 }
 
 // the body of the displayed answer laid out. JSON goes into a cell of this call, two spaces a level, and the call
-// returns that cell, NULL for none. The call reads any other text in place in the answers' tree. The first
+// returns that cell, EMBED_NULL for none. The call reads any other text in place in the answers' tree. The first
 // REQUESTS_BODY_MAX bytes of it show, and the call cuts it past them
 EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
 {
     (void)args;
-    s_requests.body_text = NULL;
+    s_requests.body_text = EMBED_NULL;
     s_requests.body_length = 0ULL;
     s_requests.body_cut = 0;
     const unsigned int answer = EMBED_CALL(requests_answer, RequestsPaneCtx, .at = s_requests.displayed);
     if (answer == JSON_NONE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const Json *const json = &s_requests.answers;
     unsigned long long length_of = 0ULL;
     const char *const body = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = answer, .name = "body",
                                         .length_out = &length_of);
     const unsigned long long length = length_of;
-    if (body == NULL)
+    if (body == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const type = EMBED_CALL(
         requests_header, RequestsPaneCtx,
         .node = EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "headers"),
         .name = "content-type", .length_out = &length_of);
-    const unsigned long long type_length = (type != NULL) ? length_of : 0ULL;
+    const unsigned long long type_length = (type != EMBED_NULL) ? length_of : 0ULL;
     int is_json =
-        (type != NULL) &&
-        (cellul.find(&(CatenaFinitaCfg){.src = type, .cap = type_length, .other = "json", .other_cap = 4ULL}) != NULL);
+        (type != EMBED_NULL) &&
+        (cellul.find(&(CatenaFinitaCfg){.src = type, .cap = type_length, .other = "json", .other_cap = 4ULL}) !=
+         EMBED_NULL);
     const unsigned long long first = cellul.span(&(CatenaFinitaCfg){.src = body, .cap = length, .other = " \t\r\n"});
     is_json = is_json || ((first < length) && ((body[first] == '{') || (body[first] == '[')));
     s_requests.body_text = body;
@@ -827,11 +829,11 @@ EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
         EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                    .node = EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "cut"),
                    .type = CFG_JSON_TRUE);
-    char *cell = NULL;
+    char *cell = EMBED_NULL;
     if (is_json)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         Json arranged = {0};
         const unsigned int root =
             EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &arranged,
@@ -841,7 +843,7 @@ EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
             const unsigned long long capacity = EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg,
                                                            .json_read = &arranged, .node = root, .indent = 2u);
             cell = g_platform_guard->temporary_buf_alloc(capacity + 1ULL, g_requests_owner);
-            if (cell != NULL)
+            if (cell != EMBED_NULL)
             {
                 VerbaLinea pretty = {cell, capacity + 1ULL, 0ULL};
                 EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &arranged, .node = root,
@@ -867,10 +869,11 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
 {
     (void)args;
     char *const body = EMBED_CALL(requests_body_positioned, RequestsPaneCtx, .at = 0u);
-    const unsigned long long compared_bytes = (s_requests.compared_cell != NULL) ? s_requests.compared_bytes : 0ULL;
+    const unsigned long long compared_bytes =
+        (s_requests.compared_cell != EMBED_NULL) ? s_requests.compared_bytes : 0ULL;
     unsigned char *const compared =
-        (compared_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(compared_bytes, g_requests_owner) : NULL;
-    if (compared != NULL)
+        (compared_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(compared_bytes, g_requests_owner) : EMBED_NULL;
+    if (compared != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_requests.compared_cell, .offset = 0ULL, .dst = compared, .bytes = compared_bytes});
@@ -878,14 +881,14 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
         s_requests.compared_text = (const char *)compared + s_requests.compared_text_at;
     }
     char counting_bytes[REQUESTS_COUNTING];
-    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+    VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, requests_counted, EMBED_NULL, 0ULL};
     unsigned int count = 0u;
     EMBED_CALL(requests_rows_written, RequestsPaneCtx, .line = &counting, .count = &count);
     const unsigned long long text_bytes = counting.flushed + counting.at;
     const unsigned long long row_bytes = REQUESTS_POSITIONED_AT(count);
     const unsigned long long bytes = row_bytes + text_bytes + 1ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_requests_owner);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         RequestsLaid *const row = (RequestsLaid *)(void *)cell;
         char *const text = (char *)(cell + row_bytes);
@@ -895,11 +898,11 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
         EMBED_CALL(requests_rows_written, RequestsPaneCtx, .line = &text_line, .row = row, .count = &positioned);
         (void)mmgr_line_finish(&text_line);
         const CarcerMovableEntry *const rows_cell = g_platform_guard->movable_buf_alloc(bytes, g_requests_owner);
-        if (rows_cell != NULL)
+        if (rows_cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = rows_cell, .offset = 0ULL, .src = cell, .bytes = bytes});
-            if (s_requests.rows_cell != NULL)
+            if (s_requests.rows_cell != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_release(s_requests.rows_cell, g_requests_owner);
             }
@@ -911,20 +914,20 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
     g_platform_guard->buf_release(cell, g_requests_owner);
     g_platform_guard->buf_release(compared, g_requests_owner);
     g_platform_guard->buf_release(body, g_requests_owner);
-    s_requests.compared = NULL;
-    s_requests.compared_text = NULL;
-    s_requests.body_text = NULL;
+    s_requests.compared = EMBED_NULL;
+    s_requests.compared_text = EMBED_NULL;
+    s_requests.body_text = EMBED_NULL;
 }
 
 // the comparison let go, none located
 EMBED_INLINE void requests_compared_released(const RequestsPaneCtx *args)
 {
     (void)args;
-    if (s_requests.compared_cell != NULL)
+    if (s_requests.compared_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_requests.compared_cell, g_requests_owner);
     }
-    s_requests.compared_cell = NULL;
+    s_requests.compared_cell = EMBED_NULL;
     s_requests.compared_bytes = 0ULL;
     s_requests.compared_text_at = 0ULL;
     s_requests.compared_count = 0u;
@@ -935,7 +938,7 @@ EMBED_INLINE void requests_compared_released(const RequestsPaneCtx *args)
 EMBED_INLINE unsigned int requests_tree_read(const RequestsPaneCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     Json read = {0};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &read, .text = args->text,
@@ -973,7 +976,7 @@ EMBED_INLINE void requests_answers_taken(const RequestsPaneCtx *args)
         unsigned long long length_of = 0ULL;
         const char *const key = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = root, .name = "key",
                                            .length_out = &length_of);
-        s_requests.request_length = ((key != NULL) && (length_of < REQUESTS_KEY)) ? length_of : 0ULL;
+        s_requests.request_length = ((key != EMBED_NULL) && (length_of < REQUESTS_KEY)) ? length_of : 0ULL;
         if (s_requests.request_length != 0ULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = s_requests.request, .src = key, .bytes = s_requests.request_length});
@@ -990,14 +993,14 @@ EMBED_INLINE void requests_answers_taken(const RequestsPaneCtx *args)
 }
 
 // what a call writes into a line read whole. The call runs it once into a line that only counts, takes a cell of that
-// size, and runs it again into it. Its bytes go into `out`'s place. The cell, or NULL where the call failed or the
-// cells cannot meet it. `at` names the call: the answers, 0, or the environments, 1. The cell is of this call
+// size, and runs it again into it. Its bytes go into `out`'s place. The cell, or EMBED_NULL where the call failed or
+// the cells cannot meet it. `at` names the call: the answers, 0, or the environments, 1. The cell is of this call
 EMBED_INLINE char *requests_written(const RequestsPaneCtx *args)
 {
     char counting_bytes[REQUESTS_COUNTING];
-    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+    VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, requests_counted, EMBED_NULL, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const CliRequestsTextCfg asked = {.text = args->text,
                                       .size = args->length,
                                       .out = &counting,
@@ -1009,17 +1012,17 @@ EMBED_INLINE char *requests_written(const RequestsPaneCtx *args)
         (args->at == 0u) ? cli_requests_text_table.answers(&asked) : cli_requests_text_table.environments(&asked);
     if (!counted)
     {
-        if (args->err_msg != NULL)
+        if (args->err_msg != EMBED_NULL)
         {
             (void)mmgr_line_put_n(args->err_msg, why, err_msg.at);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long bytes = counting.flushed + counting.at;
     char *const cell = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_requests_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     VerbaLinea written = {cell, bytes + 1ULL, 0ULL};
     CliRequestsTextCfg again = asked;
@@ -1030,7 +1033,7 @@ EMBED_INLINE char *requests_written(const RequestsPaneCtx *args)
     if (!wrote || !mmgr_line_ok(&written))
     {
         g_platform_guard->buf_release(cell, g_requests_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = written.at;
     return cell;
@@ -1042,7 +1045,7 @@ EMBED_INLINE void requests_envs_read(const RequestsPaneCtx *args)
     unsigned long long length_of = 0ULL;
     char *const written = EMBED_CALL(requests_written, RequestsPaneCtx, .root = args->root, .path = args->path,
                                      .at = 1u, .length_out = &length_of);
-    const unsigned int root = (written != NULL)
+    const unsigned int root = (written != EMBED_NULL)
                                   ? EMBED_CALL(requests_tree_read, RequestsPaneCtx, .tree = &s_requests.envs,
                                                .text = written, .length = length_of)
                                   : JSON_NONE;
@@ -1055,7 +1058,7 @@ EMBED_INLINE void requests_envs_read(const RequestsPaneCtx *args)
     s_requests.env_chosen = (s_requests.env_chosen <= s_requests.env_count) ? s_requests.env_chosen : 0u;
 }
 
-// the name of the environment chosen, NULL for none
+// the name of the environment chosen, EMBED_NULL for none
 EMBED_INLINE const char *requests_env_name(const RequestsPaneCtx *args)
 {
     (void)args;
@@ -1064,8 +1067,8 @@ EMBED_INLINE const char *requests_env_name(const RequestsPaneCtx *args)
                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = &s_requests.envs, .array = s_requests.names_node,
                                                .index = s_requests.env_chosen - 1u),
-                            .length_pointer = NULL)
-               : NULL;
+                            .length_pointer = EMBED_NULL)
+               : EMBED_NULL;
 }
 
 // The send's request sent, its text the text that the document gives. The answer goes first among the request's
@@ -1075,10 +1078,10 @@ static void requests_send_text(const EachTextLengthCfg *args)
 {
     RequestsSend *const send = (RequestsSend *)args->context;
     unsigned long long length_of = 0ULL;
-    VerbaLinea why = {send->why, sizeof(send->why), 0ULL};
+    VerbaLinea why = {send->why, EMBED_SIZEOF(send->why), 0ULL};
     // the call stores the answer, and the stored answers give it to the pane. Thus its own text goes nowhere
     char counting_bytes[REQUESTS_COUNTING];
-    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+    VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, requests_counted, EMBED_NULL, 0ULL};
     if (!cli_requests_text_table.sent_at(&(CliRequestsTextCfg){.text = args->text,
                                                                .size = args->length,
                                                                .out = &counting,
@@ -1086,9 +1089,9 @@ static void requests_send_text(const EachTextLengthCfg *args)
                                                                .line = send->line,
                                                                .root = send->root,
                                                                .path = send->path,
-                                                               .env = (send->env[0] != '\0') ? send->env : NULL}))
+                                                               .env = (send->env[0] != '\0') ? send->env : EMBED_NULL}))
     {
-        send->answer = NULL;
+        send->answer = EMBED_NULL;
         send->answer_length = 0ULL;
         send->why_length = why.at;
         return;
@@ -1096,15 +1099,16 @@ static void requests_send_text(const EachTextLengthCfg *args)
     char *const written =
         EMBED_CALL(requests_written, RequestsPaneCtx, .root = send->root, .path = send->path, .text = args->text,
                    .length = args->length, .line_at = send->line, .at = 0u, .length_out = &length_of, .err_msg = &why);
-    send->answer = (written != NULL) ? g_platform_guard->movable_buf_alloc(length_of + 1ULL, g_requests_owner) : NULL;
-    if (send->answer != NULL)
+    send->answer =
+        (written != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(length_of + 1ULL, g_requests_owner) : EMBED_NULL;
+    if (send->answer != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = send->answer, .offset = 0ULL, .src = written, .bytes = length_of + 1ULL});
     }
     g_platform_guard->buf_release(written, g_requests_owner);
-    send->answer_length = (send->answer != NULL) ? length_of : 0ULL;
-    send->why_length = (send->answer == NULL) ? why.at : 0ULL;
+    send->answer_length = (send->answer != EMBED_NULL) ? length_of : 0ULL;
+    send->why_length = (send->answer == EMBED_NULL) ? why.at : 0ULL;
 }
 
 // A send's job reads the text through the document and stores the answers. It pushes itself on the ring of the ended
@@ -1114,7 +1118,7 @@ static void requests_send_text(const EachTextLengthCfg *args)
 static void requests_send_run(void *context)
 {
     RequestsSend *const send = context;
-    send->answer = NULL;
+    send->answer = EMBED_NULL;
     send->answer_length = 0ULL;
     send->why_length = 0ULL;
     PlatformPoolPass pass;
@@ -1126,7 +1130,7 @@ static void requests_send_run(void *context)
     }
     else
     {
-        VerbaLinea why = {send->why, sizeof(send->why), 0ULL};
+        VerbaLinea why = {send->why, EMBED_SIZEOF(send->why), 0ULL};
         mmgr_line_put(&why, command_line_message("requests-pane.pool-refused-send-pass"));
         send->why_length = mmgr_line_finish(&why);
     }
@@ -1139,9 +1143,9 @@ static void requests_send_run(void *context)
 EMBED_INLINE void requests_view_taken(const RequestsPaneCtx *args)
 {
     CliRequestsPaneCfg *const asked = args->asked;
-    asked->root = (asked->root != NULL) ? asked->root : command_line_root();
+    asked->root = (asked->root != EMBED_NULL) ? asked->root : command_line_root();
     const int displayed = editor_view_displayed();
-    if ((asked->key != NULL) || (displayed < 0))
+    if ((asked->key != EMBED_NULL) || (displayed < 0))
     {
         return;
     }
@@ -1171,12 +1175,13 @@ int cli_requests_pane_send(const CliRequestsPaneCfg *args)
     CliRequestsPaneCfg asked = *args;
     EMBED_CALL(requests_view_taken, RequestsPaneCtx, .asked = &asked);
     args = &asked;
-    if ((args->root == NULL) || (args->path == NULL) || s_out)
+    if ((args->root == EMBED_NULL) || (args->path == EMBED_NULL) || s_out)
     {
         return 0;
     }
     EditorShape shape;
-    if ((args->key == NULL) || !EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->key, .shape = &shape))
+    if ((args->key == EMBED_NULL) ||
+        !EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->key, .shape = &shape))
     {
         return 0;
     }
@@ -1193,17 +1198,17 @@ int cli_requests_pane_send(const CliRequestsPaneCfg *args)
     s_send.line = args->line;
     const char *const env = EMBED_CALL(requests_env_name, RequestsPaneCtx, .at = 0u);
     const unsigned long long env_length =
-        (env != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = env, .cap = sizeof(s_send.env)}) : 0ULL;
-    if (env_length >= sizeof(s_send.env))
+        (env != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = env, .cap = EMBED_SIZEOF(s_send.env)}) : 0ULL;
+    if (env_length >= EMBED_SIZEOF(s_send.env))
     {
         return 0;
     }
     s_send.env[0] = '\0';
-    if (env != NULL)
+    if (env != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_send.env, .src = env, .bytes = env_length + 1ULL});
     }
-    s_send.answer = NULL;
+    s_send.answer = EMBED_NULL;
     s_send.answer_length = 0ULL;
     s_send.why_length = 0ULL;
     s_send.thread = (Thread){requests_send_run, &s_send, PLATFORM_PRIORITY_WORK, {0}, 0u};
@@ -1242,17 +1247,17 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_send.thread);
         s_requests.refusal[0] = '\0';
         s_requests.refusal_length = 0ULL;
-        if ((s_send.answer == NULL) && (s_send.why_length != 0ULL))
+        if ((s_send.answer == EMBED_NULL) && (s_send.why_length != 0ULL))
         {
             memor.cpy(&(MemoriaCfg){.dst = s_requests.refusal, .src = s_send.why, .bytes = s_send.why_length});
             s_requests.refusal[s_send.why_length] = '\0';
             s_requests.refusal_length = s_send.why_length;
         }
-        if (s_send.answer != NULL)
+        if (s_send.answer != EMBED_NULL)
         {
             // the answers read out of the send's cell into a cell of this call, then both given back
             char *const answer = g_platform_guard->temporary_buf_alloc(s_send.answer_length + 1ULL, g_requests_owner);
-            if (answer != NULL)
+            if (answer != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                     .cell = s_send.answer, .offset = 0ULL, .dst = answer, .bytes = s_send.answer_length + 1ULL});
@@ -1261,12 +1266,12 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
             g_platform_guard->buf_release(answer, g_requests_owner);
             (void)g_platform_guard->movable_buf_release(s_send.answer, g_requests_owner);
         }
-        s_send.answer = NULL;
+        s_send.answer = EMBED_NULL;
         s_out = 0;
         EMBED_CALL(requests_rows_positioned, RequestsPaneCtx, .at = 0u);
         changed = 1;
     }
-    if (!args->displayed || (args->root == NULL))
+    if (!args->displayed || (args->root == EMBED_NULL))
     {
         return changed;
     }
@@ -1316,9 +1321,9 @@ static void requests_follow_read(const EachTextLengthCfg *each)
     const unsigned long long size = each->length;
     unsigned long long length_of = 0ULL;
     char request[REQUESTS_KEY];
-    VerbaLinea request_line = {request, sizeof(request), 0ULL};
+    VerbaLinea request_line = {request, EMBED_SIZEOF(request), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int keyed = EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = text, .size = size,
                                  .line = args->line, .out = &request_line, .err_msg = &err_msg) &&
                       mmgr_line_ok(&request_line);
@@ -1342,7 +1347,7 @@ static void requests_follow_read(const EachTextLengthCfg *each)
         EMBED_CALL(requests_written, RequestsPaneCtx, .root = args->root, .path = args->path, .text = text,
                    .length = size, .line_at = args->line, .at = 0u, .length_out = &length_of);
     followed->result = 1;
-    if (written == NULL)
+    if (written == EMBED_NULL)
     {
         EMBED_CALL(requests_answers_taken, RequestsPaneCtx, .text = "", .length = 0ULL);
         return;
@@ -1354,10 +1359,11 @@ static void requests_follow_read(const EachTextLengthCfg *each)
 int cli_requests_pane_follow(const CliRequestsPaneCfg *args)
 {
     const unsigned long long key_length =
-        (args->key != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = PATH_MAX_LEN}) : 0ULL;
+        (args->key != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = PATH_MAX_LEN}) : 0ULL;
     const unsigned long long path_length =
-        (args->path != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) : 0ULL;
-    if ((args->root == NULL) || (key_length == 0ULL) || (key_length >= PATH_MAX_LEN) || (path_length >= PATH_MAX_LEN))
+        (args->path != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) : 0ULL;
+    if ((args->root == EMBED_NULL) || (key_length == 0ULL) || (key_length >= PATH_MAX_LEN) ||
+        (path_length >= PATH_MAX_LEN))
     {
         return 0;
     }
@@ -1393,7 +1399,7 @@ int cli_requests_pane_row(const CliRequestsPaneCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_requests.rows_cell,
                                                                  .offset = REQUESTS_POSITIONED_AT(args->at),
                                                                  .dst = &positioned,
-                                                                 .bytes = sizeof(RequestsLaid)});
+                                                                 .bytes = EMBED_SIZEOF(RequestsLaid)});
     CliRequestsRow *const row = args->row;
     *row = (CliRequestsRow){.type = positioned.type,
                             .tone = positioned.tone,
@@ -1428,7 +1434,7 @@ void cli_requests_pane_toggle(const CliRequestsPaneCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_requests.rows_cell,
                                                                      .offset = REQUESTS_POSITIONED_AT(args->at),
                                                                      .dst = &positioned,
-                                                                     .bytes = sizeof(RequestsLaid)});
+                                                                     .bytes = EMBED_SIZEOF(RequestsLaid)});
     }
     if ((args->at < s_requests.rows) && (positioned.type == CLI_REQUESTS_ROW_GROUP))
     {
@@ -1445,7 +1451,7 @@ void cli_requests_pane_show(const CliRequestsPaneCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_requests.rows_cell,
                                                                      .offset = REQUESTS_POSITIONED_AT(args->at),
                                                                      .dst = &positioned,
-                                                                     .bytes = sizeof(RequestsLaid)});
+                                                                     .bytes = EMBED_SIZEOF(RequestsLaid)});
     }
     if ((args->at < s_requests.rows) && (positioned.type == CLI_REQUESTS_ROW_ANSWER))
     {
@@ -1462,7 +1468,7 @@ void cli_requests_pane_check(const CliRequestsPaneCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_requests.rows_cell,
                                                                      .offset = REQUESTS_POSITIONED_AT(args->at),
                                                                      .dst = &positioned,
-                                                                     .bytes = sizeof(RequestsLaid)});
+                                                                     .bytes = EMBED_SIZEOF(RequestsLaid)});
     }
     if ((args->at < s_requests.rows) && (positioned.type == CLI_REQUESTS_ROW_ANSWER))
     {
@@ -1481,7 +1487,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
     unsigned long long length_of = 0ULL;
     const char *const failed = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = args->node,
                                           .name = "failed", .length_out = &length_of);
-    if (failed != NULL)
+    if (failed != EMBED_NULL)
     {
         (void)mmgr_line_put_n(line, failed, length_of);
         return;
@@ -1489,7 +1495,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
     static const char *const s_head[2] = {"version", "reason"};
     const char *const version = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = args->node,
                                            .name = s_head[0], .length_out = &length_of);
-    if (version != NULL)
+    if (version != EMBED_NULL)
     {
         (void)mmgr_line_put_n(line, version, length_of);
     }
@@ -1500,7 +1506,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
     mmgr_line_ch(line, ' ');
     const char *const reason = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = args->node,
                                           .name = s_head[1], .length_out = &length_of);
-    if (reason != NULL)
+    if (reason != EMBED_NULL)
     {
         (void)mmgr_line_put_n(line, reason, length_of);
     }
@@ -1524,7 +1530,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
                                               .array = pair, .index = side),
                            .length_pointer = &length);
             mmgr_line_put(line, (side != 0u) ? ": " : "");
-            if (text != NULL)
+            if (text != EMBED_NULL)
             {
                 (void)mmgr_line_put_n(line, text, length);
             }
@@ -1551,7 +1557,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
                                         .name = "body", .length_out = &length_of);
     // the body's bytes written in runs between its carriage returns, which stay out
     unsigned long long run = 0ULL;
-    while ((body != NULL) && (run < length_of))
+    while ((body != EMBED_NULL) && (run < length_of))
     {
         const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = body,
                                                  .at = run, .size = length_of, .set = "\r");
@@ -1615,14 +1621,14 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     unsigned long long newlines_max = 0ULL;
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
-        VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+        VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, requests_counted, EMBED_NULL, 0ULL};
         EMBED_CALL(requests_answer_text, RequestsPaneCtx, .line = &counting, .node = sides[side]);
         bytes[side] = counting.flushed + counting.at;
         newlines_max += bytes[side] + 1ULL;
     }
     const unsigned long long text_bytes = bytes[0] + bytes[1] + 2ULL;
     char *const texts = g_platform_guard->temporary_buf_alloc(text_bytes, g_requests_owner);
-    if (texts == NULL)
+    if (texts == EMBED_NULL)
     {
         return 0;
     }
@@ -1635,12 +1641,13 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     // the lines of each set out as the diff reads them, with the starts of the texts' own lines. Also the changes
     // found, at max a change for each line of either, in one cell for this compare. The units' bytes round up to a
     // whole word, as the changes after them begin on one
-    const unsigned long long units_bytes = (((bytes[0] + bytes[1] + 2ULL) * sizeof(unsigned short)) + 7ULL) & ~7ULL;
-    const unsigned long long lines_bytes = (newlines_max + 2ULL) * sizeof(unsigned long long);
-    const unsigned long long hunks_bytes = (newlines_max + 2ULL) * sizeof(EachHunkCfg);
+    const unsigned long long units_bytes =
+        (((bytes[0] + bytes[1] + 2ULL) * EMBED_SIZEOF(unsigned short)) + 7ULL) & ~7ULL;
+    const unsigned long long lines_bytes = (newlines_max + 2ULL) * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long hunks_bytes = (newlines_max + 2ULL) * EMBED_SIZEOF(EachHunkCfg);
     unsigned char *const work =
         g_platform_guard->temporary_buf_alloc((3ULL * lines_bytes) + units_bytes + hunks_bytes, g_requests_owner);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         g_platform_guard->buf_release(texts, g_requests_owner);
         return 0;
@@ -1687,10 +1694,10 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
         listed += hunks[hunk].now_to - hunks[hunk].now_from;
     }
     // the lines then the texts positioned in a cell of this call, written once into a movable cell of the comparison
-    const unsigned long long compared_bytes = (unsigned long long)listed * sizeof(RequestsCompared);
+    const unsigned long long compared_bytes = (unsigned long long)listed * EMBED_SIZEOF(RequestsCompared);
     unsigned char *const cell =
-        diffed ? g_platform_guard->temporary_buf_alloc(compared_bytes + text_bytes, g_requests_owner) : NULL;
-    if (cell == NULL)
+        diffed ? g_platform_guard->temporary_buf_alloc(compared_bytes + text_bytes, g_requests_owner) : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         g_platform_guard->buf_release(work, g_requests_owner);
         g_platform_guard->buf_release(texts, g_requests_owner);
@@ -1735,7 +1742,7 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     g_platform_guard->buf_release(texts, g_requests_owner);
     EMBED_CALL(requests_compared_released, RequestsPaneCtx, .at = 0u);
     s_requests.compared_cell = g_platform_guard->movable_buf_alloc(compared_bytes + text_bytes, g_requests_owner);
-    if (s_requests.compared_cell != NULL)
+    if (s_requests.compared_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_requests.compared_cell, .offset = 0ULL, .src = cell, .bytes = compared_bytes + text_bytes});
@@ -1745,7 +1752,7 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     }
     g_platform_guard->buf_release(cell, g_requests_owner);
     EMBED_CALL(requests_rows_positioned, RequestsPaneCtx, .at = 0u);
-    return s_requests.compared_cell != NULL;
+    return s_requests.compared_cell != EMBED_NULL;
 }
 
 // The curl line of a request. It holds the ask, the line for an error, the cell for its JSON string, and the line over
@@ -1766,7 +1773,7 @@ static void requests_curl_read(const EachTextLengthCfg *each)
     RequestsCurled *const curl = (RequestsCurled *)each->context;
     const CliRequestsPaneCfg *const args = curl->ask;
     char counting_bytes[REQUESTS_COUNTING];
-    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+    VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, requests_counted, EMBED_NULL, 0ULL};
     CliRequestsTextCfg text_asked = {.text = each->text,
                                      .size = each->length,
                                      .out = &counting,
@@ -1777,11 +1784,11 @@ static void requests_curl_read(const EachTextLengthCfg *each)
                                      .env = EMBED_CALL(requests_env_name, RequestsPaneCtx, .at = 0u)};
     const int counted = cli_requests_text_table.curl(&text_asked);
     const unsigned long long bytes = counting.flushed + counting.at;
-    curl->quoted = counted ? g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_requests_owner) : NULL;
-    curl->quoted_line = (VerbaLinea){curl->quoted, (curl->quoted != NULL) ? bytes + 1ULL : 0ULL, 0ULL};
+    curl->quoted = counted ? g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_requests_owner) : EMBED_NULL;
+    curl->quoted_line = (VerbaLinea){curl->quoted, (curl->quoted != EMBED_NULL) ? bytes + 1ULL : 0ULL, 0ULL};
     text_asked.out = &curl->quoted_line;
     curl->curled =
-        (curl->quoted != NULL) && cli_requests_text_table.curl(&text_asked) && mmgr_line_ok(&curl->quoted_line);
+        (curl->quoted != EMBED_NULL) && cli_requests_text_table.curl(&text_asked) && mmgr_line_ok(&curl->quoted_line);
 }
 
 int cli_requests_pane_curl(const CliRequestsPaneCfg *args)
@@ -1790,9 +1797,9 @@ int cli_requests_pane_curl(const CliRequestsPaneCfg *args)
     EMBED_CALL(requests_view_taken, RequestsPaneCtx, .asked = &asked);
     args = &asked;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    RequestsCurled curl = {args, &err_msg, NULL, {NULL, 0ULL, 0ULL}, 0};
-    if ((args->root == NULL) || (args->path == NULL) ||
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    RequestsCurled curl = {args, &err_msg, EMBED_NULL, {EMBED_NULL, 0ULL, 0ULL}, 0};
+    if ((args->root == EMBED_NULL) || (args->path == EMBED_NULL) ||
         !EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = requests_curl_read,
                     .context = &curl))
     {
@@ -1804,7 +1811,7 @@ int cli_requests_pane_curl(const CliRequestsPaneCfg *args)
     const int curled = curl.curled;
     Json read = {0};
     char json_why[ERR_MSG_MAX_LEN];
-    VerbaLinea json_err = {json_why, sizeof(json_why), 0ULL};
+    VerbaLinea json_err = {json_why, EMBED_SIZEOF(json_why), 0ULL};
     const unsigned int root =
         curled ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &read,
                             .text = quoted, .size = quoted_line.at, .err_msg = &json_err, .owner = g_requests_owner)
@@ -1813,8 +1820,8 @@ int cli_requests_pane_curl(const CliRequestsPaneCfg *args)
     const char *const characters = (root != JSON_NONE)
                                        ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                     .json_read = &read, .node = root, .length_pointer = &length)
-                                       : NULL;
-    if (characters != NULL)
+                                       : EMBED_NULL;
+    if (characters != EMBED_NULL)
     {
         (void)mmgr_line_put_n(args->out, characters, length);
     }
@@ -1824,7 +1831,7 @@ int cli_requests_pane_curl(const CliRequestsPaneCfg *args)
     }
     g_platform_guard->buf_release(read.node, g_requests_owner);
     g_platform_guard->buf_release(quoted, g_requests_owner);
-    return characters != NULL;
+    return characters != EMBED_NULL;
 }
 
 int cli_requests_pane_copy(const CliRequestsPaneCfg *args)
@@ -1833,7 +1840,7 @@ int cli_requests_pane_copy(const CliRequestsPaneCfg *args)
     EMBED_CALL(requests_view_taken, RequestsPaneCtx, .asked = &asked);
     args = &asked;
     char counting_bytes[REQUESTS_COUNTING];
-    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+    VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, requests_counted, EMBED_NULL, 0ULL};
     if (!EMBED_CALL(cli_requests_pane.curl, CliRequestsPaneCfg, .root = args->root, .path = args->path,
                     .key = args->key, .line = args->line, .out = &counting))
     {
@@ -1841,10 +1848,10 @@ int cli_requests_pane_copy(const CliRequestsPaneCfg *args)
     }
     const unsigned long long bytes = counting.flushed + counting.at;
     char *const cell = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_requests_owner);
-    VerbaLinea line = {cell, (cell != NULL) ? bytes + 1ULL : 0ULL, 0ULL};
+    VerbaLinea line = {cell, (cell != EMBED_NULL) ? bytes + 1ULL : 0ULL, 0ULL};
     const int curled =
-        (cell != NULL) && EMBED_CALL(cli_requests_pane.curl, CliRequestsPaneCfg, .root = args->root, .path = args->path,
-                                     .key = args->key, .line = args->line, .out = &line);
+        (cell != EMBED_NULL) && EMBED_CALL(cli_requests_pane.curl, CliRequestsPaneCfg, .root = args->root,
+                                           .path = args->path, .key = args->key, .line = args->line, .out = &line);
     const int copied = curled && (mmgr_line_finish(&line) != 0ULL) &&
                        EMBED_CALL(size_text_internal.clipboard_text_write, SizeTextCtx, .size = line.at, .text = cell);
     g_platform_guard->buf_release(cell, g_requests_owner);
@@ -1893,7 +1900,7 @@ int cli_requests_pane_choice(const CliRequestsPaneCfg *args)
                    .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                       .json_read = &s_requests.envs, .array = s_requests.names_node, .index = env - 1u),
                    .length_pointer = &length);
-    row->text = (name != NULL) ? name : "";
-    row->text_length = (name != NULL) ? length : 0ULL;
+    row->text = (name != EMBED_NULL) ? name : "";
+    row->text_length = (name != EMBED_NULL) ? length : 0ULL;
     return 1;
 }

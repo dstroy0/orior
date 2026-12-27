@@ -67,12 +67,13 @@ static unsigned int khw_cost_put(unsigned int place, unsigned int text)
 static int khw_cost_composed(const KhwPassCfg *args)
 {
     static char s_texts[KHW_COST_TEXTS][KHW_COMPOSED_TEXT_BYTES];
-    const unsigned char *ruleset = NULL;
+    const unsigned char *ruleset = EMBED_NULL;
     unsigned long long ruleset_size = 0ULL;
     // no form of the question takes a fixed register of the schema
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
         !khw_forms_composed((const char *)ruleset, (embed_word)ruleset_size, "", 0u, s_cost_forms,
-                            (unsigned int)(sizeof(s_cost_forms) / sizeof(s_cost_forms[0])), s_texts, KHW_COST_TEXTS))
+                            (unsigned int)(EMBED_SIZEOF(s_cost_forms) / EMBED_SIZEOF(s_cost_forms[0])), s_texts,
+                            KHW_COST_TEXTS))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  costs: ");
@@ -83,9 +84,9 @@ static int khw_cost_composed(const KhwPassCfg *args)
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_texts[KHW_COST_BEGIN], .src = KHW_COST_BEGIN_TEXT,
-               .bytes = sizeof(KHW_COST_BEGIN_TEXT));
+               .bytes = EMBED_SIZEOF(KHW_COST_BEGIN_TEXT));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_texts[KHW_COST_END], .src = KHW_COST_END_TEXT,
-               .bytes = sizeof(KHW_COST_END_TEXT));
+               .bytes = EMBED_SIZEOF(KHW_COST_END_TEXT));
     if (!khw_texts_assembled(args->writer_read, s_texts, KHW_COST_TEXTS, s_cost_piece, s_cost_places))
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -109,11 +110,11 @@ static int khw_cost_scheduled(const KhwPassCfg *args, const unsigned char *machi
     static unsigned char s_piece[1][KHW_COMPOSED_PLACES * KHW_INSTRUCTION];
     char listed[256];
     unsigned int places[1] = {0u};
-    if (!khw_form_listed_text(machine, machine_size, form->low, form->high, listed, sizeof(listed)))
+    if (!khw_form_listed_text(machine, machine_size, form->low, form->high, listed, EMBED_SIZEOF(listed)))
     {
         return 0;
     }
-    VerbaLinea line = mmgr_line_over(s_text[0], sizeof(s_text[0]));
+    VerbaLinea line = mmgr_line_over(s_text[0], EMBED_SIZEOF(s_text[0]));
     mmgr_line_put(&line, listed);
     mmgr_line_ch(&line, '\n');
     mmgr_line_put(&line, listed);
@@ -158,9 +159,9 @@ static int khw_cost_counted(const KhwPassCfg *args, unsigned int copies, unsigne
                .src = &args->kernel_text[(args->probe_place + 1u) * KHW_INSTRUCTION],
                .bytes = (embed_word)after * KHW_INSTRUCTION);
     place += after;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_cost_question, .bytes = sizeof(s_cost_question), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_cost_rows.word, .bytes = sizeof(s_cost_rows.word[0]) * KHW_COST_CASES,
-               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_cost_question, .bytes = EMBED_SIZEOF(s_cost_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_cost_rows.word,
+               .bytes = EMBED_SIZEOF(s_cost_rows.word[0]) * KHW_COST_CASES, .val = 0);
     s_cost_question.word = s_cost_rows.word;
     s_cost_question.answered = s_cost_rows.answered;
     s_cost_question.code = s_cost_code;
@@ -210,16 +211,16 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
     // the machine file as the run carried it in, the first blob of its name. The gate uses the file as the run stores
     // it now for the costs questions. In it, the kernel places are forms before the forms that the part answered for.
     // The forms that write a word come from the carried-in file alone
-    const unsigned char *machine = NULL;
+    const unsigned char *machine = EMBED_NULL;
     unsigned long long machine_size = 0ULL;
     char machine_name[QRY_NAME_MAX_LEN + 1u];
     const embed_word named =
-        qry_member_file_name(args->writer_read->path, machine_name, sizeof(machine_name))
+        qry_member_file_name(args->writer_read->path, machine_name, EMBED_SIZEOF(machine_name))
             ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_name, .cap = PLATFORM_TEXT_TO_TERMINATOR)
             : 0u;
     unsigned long long read_at = 0ULL;
-    const QryRecord *record = NULL;
-    while ((named != 0u) && (machine == NULL) && qry_member_read(&read_at, &record))
+    const QryRecord *record = EMBED_NULL;
+    while ((named != 0u) && (machine == EMBED_NULL) && qry_member_read(&read_at, &record))
     {
         if ((record->name_length == named) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record),
                                                           .other = machine_name, .bytes = named) == 0))
@@ -228,7 +229,7 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
             machine_size = record->blob_length;
         }
     }
-    if (machine == NULL)
+    if (machine == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -335,7 +336,7 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
         // The part's .ksc keeps the cost of a form under the row `run answers <least> cost <low> <high> <spread>`.
         // Each number is in hex, as every run row writes it. The word is the least cycles over the copies, less those
         // of the two reads alone. The question is the form and the spread of the threads
-        VerbaLinea row = mmgr_line_over(s_rows[at], sizeof(s_rows[at]));
+        VerbaLinea row = mmgr_line_over(s_rows[at], EMBED_SIZEOF(s_rows[at]));
         mmgr_line_put(&row, "run answers ");
         mmgr_line_hex(&row, s_least[at], 16u);
         mmgr_line_put(&row, " cost ");
@@ -362,7 +363,7 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
     else if (removed.lines != 0u)
     {
         char krf[1200];
-        krf_path_beside(args->ksc_path, krf, sizeof(krf));
+        krf_path_beside(args->ksc_path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();

@@ -65,7 +65,7 @@ static void chain_checked(void)
     R2dSkeletonPickedDragCfg read = {.skeleton_read = &s_skeleton, .at = 4u, .bone_picks = s_picks, .bones_out = bones};
     cli_check((r2d_skeleton_picked_drag.chain(&read) == 3u) && (bones[0] == 1u) && (bones[1] == 3u) && (bones[2] == 4u),
               "the chain has each selected bone above the bone, from the root down");
-    read.bone_picks = NULL;
+    read.bone_picks = EMBED_NULL;
     cli_check((r2d_skeleton_picked_drag.chain(&read) == 1u) && (bones[0] == 4u),
               "with no selection the chain is the bone alone");
 }

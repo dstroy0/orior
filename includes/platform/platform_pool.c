@@ -181,17 +181,17 @@ static embed_bool platform_mover_started(void (*run)(void *context), void *conte
     s_mover_context = context;
     EMBED_ATOMIC_STORE(&s_mover_ending, 0u);
     EMBED_ATOMIC_STORE(&s_mover_ended, 0u);
-    s_mover_thread = (PlatformThread){platform_mover_entered, NULL};
+    s_mover_thread = (PlatformThread){platform_mover_entered, EMBED_NULL};
     const int started = platform_thread_let_go(&s_mover_thread);
     // A thread that did not start leaves no mover to end. A thread that started reads the run, and so the run stays
     if (!started)
     {
-        s_mover_run = NULL;
+        s_mover_run = EMBED_NULL;
     }
     return (embed_bool)started;
 }
 
-static embed_bool platform_mover_waited(uint32_t milliseconds)
+static embed_bool platform_mover_waited(embed_u32 milliseconds)
 {
     if (EMBED_ATOMIC_LOAD(&s_mover_ending) != 0u)
     {
@@ -213,7 +213,7 @@ static embed_word platform_mover_thread_id(void)
 // the mover asked to end, woken, and waited for
 static void platform_mover_ended(void)
 {
-    if (s_mover_run == NULL)
+    if (s_mover_run == EMBED_NULL)
     {
         return;
     }
@@ -232,7 +232,7 @@ static void platform_mover_ended(void)
         (void)EMBED_CALL(embed_word_wait, EmbedWordWaitCfg, .word = &s_mover_wake, .old_value = seen,
                          .nanoseconds = EMBED_WAIT_INFINITE);
     }
-    s_mover_run = NULL;
+    s_mover_run = EMBED_NULL;
 }
 
 static int platform_line_written(void *context, const char *bytes, embed_word size)
@@ -274,7 +274,7 @@ int platform_pool_emptied(unsigned long long bytes)
     // that the pool empties. A request past the pool, or a cell still out, is a refusal, and the mover then starts
     // again
     SeriesCellularum *const record = &platform_site_platform_pool_ctx;
-    const int ran = s_mover_run != NULL;
+    const int ran = s_mover_run != EMBED_NULL;
     platform_mover_ended();
     (void)g_platform_guard->buf_available();
     const int emptied = (s_pool_bytes != 0ULL) && (bytes <= s_pool_bytes) && mmgr_series_cellularum_idle(record);
@@ -333,14 +333,14 @@ static void platform_idle_pages_released(PlatformIdle *idle, unsigned long long 
         if (idle->spans < PLATFORM_IDLE_SPANS)
         {
             // Explicit cast takes the first page back as its address
-            idle->span[idle->spans].at = (void *)(uintptr_t)first;
+            idle->span[idle->spans].at = (void *)(embed_address)first;
             idle->span[idle->spans].bytes = end - first;
             idle->spans += 1u;
         }
 #else
         (void)idle;
         // Explicit cast takes the first page back as its address
-        platform_pages_discarded((void *)(uintptr_t)first, end - first);
+        platform_pages_discarded((void *)(embed_address)first, end - first);
 #endif
     }
 }
@@ -354,7 +354,7 @@ static void platform_idle_each(void *context, void *at, embed_word bytes)
     PlatformIdle *const idle = (PlatformIdle *)context;
     const SeriesCellularum *const record = &platform_site_platform_pool_ctx;
     // Explicit casts read the bounds of the span and the start of the cellblock as integers for the page arithmetic
-    const unsigned long long from = (unsigned long long)(uintptr_t)at;
+    const unsigned long long from = (unsigned long long)(embed_address)at;
     const unsigned long long to = from + (unsigned long long)bytes;
     if (idle->gap_passed)
     {
@@ -362,7 +362,7 @@ static void platform_idle_each(void *context, void *at, embed_word bytes)
         return;
     }
     idle->gap_passed = 1;
-    const unsigned long long base = (unsigned long long)(uintptr_t)record->base;
+    const unsigned long long base = (unsigned long long)(embed_address)record->base;
     const unsigned long long persistent_reach =
         base + (unsigned long long)mmgr_series_cellularum_persistent_high_water(record);
     const unsigned long long temporary_reach =
@@ -388,7 +388,7 @@ void platform_pool_compacted(void)
     // The mover ends first. A sort beside these moves can finish after the caller gives cells back. The mover then
     // records those holes as holes that no sort can fill, and sorts no more. It starts again with no such record
     SeriesCellularum *const record = &platform_site_platform_pool_ctx;
-    const int ran = s_mover_run != NULL;
+    const int ran = s_mover_run != EMBED_NULL;
     platform_mover_ended();
     while (mmgr_movable_buf_move(record))
     {
@@ -429,11 +429,11 @@ int platform_open(unsigned long long bytes)
     const unsigned long long asked = ((bytes < PLATFORM_POOL_BYTES_LEAST) ? PLATFORM_POOL_BYTES_LEAST : bytes) +
                                      (unsigned long long)MMGR_CARCER_REGION_AREA;
     // Explicit cast takes the pages that the system gave as the bytes that the cellblock lies on
-    uint8_t *const storage = (uint8_t *)platform_pages_mapped(asked);
-    if ((storage == NULL) ||
+    embed_u8 *const storage = (embed_u8 *)platform_pages_mapped(asked);
+    if ((storage == EMBED_NULL) ||
         !mmgr_series_cellularum_placed(&platform_site_platform_pool_ctx, storage, (embed_word)asked))
     {
-        if (storage != NULL)
+        if (storage != EMBED_NULL)
         {
             platform_pages_released(storage, asked);
         }
@@ -441,7 +441,7 @@ int platform_open(unsigned long long bytes)
     }
     s_pool_bytes = asked;
     platform_pool_movable_ready();
-    s_line_out = (VerbaLinea){s_block, (embed_word)PLATFORM_LINE_BYTES, 0u, platform_line_written, NULL, 0u};
+    s_line_out = (VerbaLinea){s_block, (embed_word)PLATFORM_LINE_BYTES, 0u, platform_line_written, EMBED_NULL, 0u};
     s_line_out_terminal = platform_terminal_is(0);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_pool_passes_open, .value = 1u);
     return 1;
@@ -473,7 +473,7 @@ static unsigned int s_close_hook_count;
 
 int platform_at_close(void (*hook)(void))
 {
-    if ((hook == NULL) || (s_close_hook_count >= PLATFORM_CLOSE_HOOKS))
+    if ((hook == EMBED_NULL) || (s_close_hook_count >= PLATFORM_CLOSE_HOOKS))
     {
         return 0;
     }
@@ -568,13 +568,13 @@ unsigned long long platform_line_out_put(const char *bytes, unsigned long long l
 void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
 {
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[192];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  platform: a cell of ");
     mmgr_line_decimal(&line, bytes, 1u);
     mmgr_line_put(&line, " bytes went back as a cell of ");
-    mmgr_line_put(&line, (named != NULL) ? named->name : "no owner");
+    mmgr_line_put(&line, (named != EMBED_NULL) ? named->name : "no owner");
     mmgr_line_put(&line, ", and it counts to ");
-    mmgr_line_put(&line, (cell_owner != NULL) ? cell_owner->name : "no owner");
+    mmgr_line_put(&line, (cell_owner != EMBED_NULL) ? cell_owner->name : "no owner");
     mmgr_line_ch(&line, '\n');
     const embed_word length = mmgr_line_finish(&line);
     platform_terminal_write(1, text, (unsigned long long)length);
@@ -587,7 +587,7 @@ static void platform_cell_refused(unsigned long long bytes, int tier, const Cell
     static const char *const s_tier_names[3] = {" bytes on the persistent tier", " bytes on the temporary tier",
                                                 " bytes as a movable cell"};
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[512];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  platform: the pool of ");
     mmgr_line_decimal(&line, s_pool_bytes, 1u);
     mmgr_line_put(&line, " bytes cannot meet a cell of ");
@@ -605,7 +605,7 @@ static void platform_cell_refused(unsigned long long bytes, int tier, const Cell
     platform_terminal_write(1, text, (unsigned long long)length);
     // each owner that holds cells now, with the payload bytes of them
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char held[1024];
-    VerbaLinea held_line = mmgr_line_over(held, sizeof(held));
+    VerbaLinea held_line = mmgr_line_over(held, EMBED_SIZEOF(held));
     mmgr_line_put(&held_line, "    held by");
     for (unsigned int place = 0u; place < (unsigned int)platform_place_count; place += 1u)
     {
@@ -628,12 +628,12 @@ void *platform_cell_taken(unsigned long long bytes, unsigned int place, int ephe
 {
     if (place >= (unsigned int)platform_place_count)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const CellOwner *const owner = &mmgr_owner_table[place];
     void *const cell = ephemeral ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, owner)
                                  : g_platform_guard->persistent_buf_alloc((embed_word)bytes, owner);
-    if ((cell == NULL) && (bytes != 0ULL))
+    if ((cell == EMBED_NULL) && (bytes != 0ULL))
     {
         platform_cell_refused(bytes, (ephemeral != 0) ? PLATFORM_TIER_TEMPORARY : PLATFORM_TIER_PERSISTENT, owner);
     }
@@ -644,10 +644,10 @@ void *platform_cell_cleared(unsigned long long count, unsigned long long size, u
 {
     if ((size != 0ULL) && (count > (~0ULL / size)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     void *const cell = platform_cell_taken(count * size, place, ephemeral);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         memor.set(&(MemoriaCfg){.dst = cell, .bytes = (embed_word)(count * size), .val = 0u});
     }
@@ -657,7 +657,7 @@ void *platform_cell_cleared(unsigned long long count, unsigned long long size, u
 unsigned long long platform_cell_bytes(unsigned long long bytes)
 {
     // the header and the owner word are each one atomic size word, rounded up to the grain of a cell
-    const unsigned long long word = (unsigned long long)mmgr_buf_align_up(sizeof(embed_atomic_word));
+    const unsigned long long word = (unsigned long long)mmgr_buf_align_up(EMBED_SIZEOF(embed_atomic_word));
     const unsigned long long payload =
         (unsigned long long)mmgr_buf_align_up((embed_word)((bytes != 0ULL) ? bytes : 1ULL));
     return (2ULL * word) + payload;
@@ -667,7 +667,7 @@ void platform_cell_released(void *cell, unsigned int place)
 {
     // platform_close gave the pages back, and every cell went with them. A destructor of a static that runs after
     // main returns gives back nothing
-    if ((cell != NULL) && (place < (unsigned int)platform_place_count) && (s_pool_bytes != 0ULL))
+    if ((cell != EMBED_NULL) && (place < (unsigned int)platform_place_count) && (s_pool_bytes != 0ULL))
     {
         g_platform_guard->buf_release(cell, &mmgr_owner_table[place]);
     }
@@ -679,20 +679,20 @@ void platform_cell_released(void *cell, unsigned int place)
 void *platform_cell_grown(void *cell, unsigned long long held, unsigned long long bytes, unsigned int place,
                           int ephemeral)
 {
-    if ((cell != NULL) && (place < (unsigned int)platform_place_count))
+    if ((cell != EMBED_NULL) && (place < (unsigned int)platform_place_count))
     {
         void *const in_place = g_platform_guard->buf_grow(cell, (embed_word)bytes, &mmgr_owner_table[place]);
-        if (in_place != NULL)
+        if (in_place != EMBED_NULL)
         {
             return in_place;
         }
     }
     void *const grown = platform_cell_taken(bytes, place, ephemeral);
-    if (grown == NULL)
+    if (grown == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    if ((cell != NULL) && (held != 0ULL))
+    if ((cell != EMBED_NULL) && (held != 0ULL))
     {
         memor.cpy(&(MemoriaCfg){.dst = grown, .src = cell, .bytes = (embed_word)((held < bytes) ? held : bytes)});
     }
@@ -704,11 +704,11 @@ const void *platform_movable_taken(unsigned long long bytes, unsigned int place)
 {
     if (place >= (unsigned int)platform_place_count)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const CellOwner *const owner = &mmgr_owner_table[place];
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc((embed_word)bytes, owner);
-    if ((cell == NULL) && (bytes != 0ULL))
+    if ((cell == EMBED_NULL) && (bytes != 0ULL))
     {
         platform_cell_refused(bytes, PLATFORM_TIER_MOVABLE, owner);
     }
@@ -718,7 +718,7 @@ const void *platform_movable_taken(unsigned long long bytes, unsigned int place)
 int platform_movable_written(const void *cell, unsigned long long offset, const void *from, unsigned long long count)
 {
     // Explicit cast reads the handle as the entry of the pool that it is
-    return (cell != NULL) &&
+    return (cell != EMBED_NULL) &&
            g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = (const CarcerMovableEntry *)cell,
                                                                    .offset = (embed_word)offset,
                                                                    .src = from,
@@ -728,7 +728,7 @@ int platform_movable_written(const void *cell, unsigned long long offset, const 
 int platform_movable_read(const void *cell, unsigned long long offset, void *into, unsigned long long count)
 {
     // Explicit cast reads the handle as the entry of the pool that it is
-    return (cell != NULL) &&
+    return (cell != EMBED_NULL) &&
            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = (const CarcerMovableEntry *)cell,
                                                                   .offset = (embed_word)offset,
                                                                   .dst = into,
@@ -738,7 +738,7 @@ int platform_movable_read(const void *cell, unsigned long long offset, void *int
 int platform_movable_same(const void *cell, unsigned long long offset, const void *bytes, unsigned long long count)
 {
     // Explicit cast reads the handle as the entry of the pool that it is
-    return (cell != NULL) &&
+    return (cell != EMBED_NULL) &&
            (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = (const CarcerMovableEntry *)cell,
                                                                       .offset = (embed_word)offset,
                                                                       .src = bytes,
@@ -747,7 +747,7 @@ int platform_movable_same(const void *cell, unsigned long long offset, const voi
 
 void platform_movable_released(const void *cell, unsigned int place)
 {
-    if ((cell != NULL) && (place < (unsigned int)platform_place_count) && (s_pool_bytes != 0ULL))
+    if ((cell != EMBED_NULL) && (place < (unsigned int)platform_place_count) && (s_pool_bytes != 0ULL))
     {
         // Explicit cast reads the handle as the entry of the pool that it is
         (void)g_platform_guard->movable_buf_release((const CarcerMovableEntry *)cell, &mmgr_owner_table[place]);
@@ -786,7 +786,7 @@ static int platform_text_moved(PlatformText *text, unsigned long long needed)
     // The take checks the text's place and reports a refusal, as for any movable cell.
     // Explicit cast reads the new handle as the entry of the pool that it is
     const CarcerMovableEntry *const cell = (const CarcerMovableEntry *)platform_movable_taken(capacity, text->place);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -841,7 +841,7 @@ static int platform_text_flushed(void *context, const char *bytes, embed_word si
         return 0;
     }
     char *const cell = (char *)platform_cell_grown(text->cell, held, capacity, text->place, text->tier);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -857,7 +857,7 @@ static void platform_text_lined(PlatformText *text)
 {
     if (text->tier == PLATFORM_TIER_MOVABLE)
     {
-        text->line = mmgr_line_over(text->stage, sizeof(text->stage));
+        text->line = mmgr_line_over(text->stage, EMBED_SIZEOF(text->stage));
         text->line.flush = platform_text_staged;
     }
     else
@@ -872,7 +872,7 @@ static void platform_text_lined(PlatformText *text)
 static void platform_text_unviewed(PlatformText *text)
 {
     platform_cell_released(text->view, text->place);
-    text->view = NULL;
+    text->view = EMBED_NULL;
 }
 
 void platform_text_begun(PlatformText *text, unsigned long long max, unsigned int place, int tier)
@@ -881,10 +881,10 @@ void platform_text_begun(PlatformText *text, unsigned long long max, unsigned in
     text->place = place;
     text->tier = tier;
     text->max = max;
-    text->movable = NULL;
-    text->view = NULL;
-    text->cell = (tier != PLATFORM_TIER_MOVABLE) ? (char *)platform_cell_taken(first, place, tier) : NULL;
-    text->capacity = (text->cell != NULL) ? first : 0ULL;
+    text->movable = EMBED_NULL;
+    text->view = EMBED_NULL;
+    text->cell = (tier != PLATFORM_TIER_MOVABLE) ? (char *)platform_cell_taken(first, place, tier) : EMBED_NULL;
+    text->capacity = (text->cell != EMBED_NULL) ? first : 0ULL;
     platform_text_lined(text);
 }
 
@@ -904,21 +904,21 @@ const char *platform_text_bytes(PlatformText *text)
     (void)mmgr_line_finish(&text->line);
     if (text->tier != PLATFORM_TIER_MOVABLE)
     {
-        return (text->cell != NULL) ? text->cell : "";
+        return (text->cell != EMBED_NULL) ? text->cell : "";
     }
     platform_text_unviewed(text);
     const unsigned long long size = platform_text_size(text);
     const unsigned long long flushed = (unsigned long long)text->line.flushed;
     char *const view = (char *)platform_cell_taken(size + 1ULL, text->place, PLATFORM_TIER_TEMPORARY);
     const int read =
-        (view != NULL) &&
+        (view != EMBED_NULL) &&
         ((flushed == 0ULL) ||
          g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
              .cell = platform_text_movable(text), .offset = 0u, .dst = view, .bytes = (embed_word)flushed}));
     if (read == 0)
     {
         platform_cell_released(view, text->place);
-        return NULL;
+        return EMBED_NULL;
     }
     memor.cpy(&(MemoriaCfg){.dst = view + flushed, .src = text->stage, .bytes = (embed_word)(size - flushed)});
     view[size] = '\0';
@@ -1038,10 +1038,10 @@ void platform_text_ended(PlatformText *text)
     platform_text_unviewed(text);
     platform_movable_released(text->movable, text->place);
     platform_cell_released(text->cell, text->place);
-    text->cell = NULL;
-    text->movable = NULL;
+    text->cell = EMBED_NULL;
+    text->movable = EMBED_NULL;
     text->capacity = 0ULL;
-    text->line = mmgr_line_over(NULL, 0u);
+    text->line = mmgr_line_over(EMBED_NULL, 0u);
 }
 
 // the movable cell of a movable array, as the guard names it
@@ -1059,7 +1059,7 @@ static int platform_array_moved(PlatformArray *array, unsigned long long room)
     // Explicit cast reads the new handle as the entry of the pool that it is
     const CarcerMovableEntry *const cell =
         (const CarcerMovableEntry *)platform_movable_taken(room * array->element, array->place);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -1092,7 +1092,7 @@ static int platform_array_moved(PlatformArray *array, unsigned long long room)
 static int platform_array_movable_cleared(const PlatformArray *array, unsigned long long at, unsigned long long end)
 {
     char page[PLATFORM_TEXT_STAGE_BYTES];
-    memor.set(&(MemoriaCfg){.dst = page, .bytes = sizeof(page), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = page, .bytes = EMBED_SIZEOF(page), .val = 0u});
     int cleared = 1;
     for (unsigned long long from = at; (cleared != 0) && (from < end); from += PLATFORM_TEXT_STAGE_BYTES)
     {
@@ -1108,8 +1108,8 @@ static int platform_array_movable_cleared(const PlatformArray *array, unsigned l
 
 void platform_array_begun(PlatformArray *array, unsigned long long element, unsigned int place, int tier)
 {
-    array->cell = NULL;
-    array->movable = NULL;
+    array->cell = EMBED_NULL;
+    array->movable = EMBED_NULL;
     array->count = 0ULL;
     array->room = 0ULL;
     array->element = element;
@@ -1138,7 +1138,7 @@ int platform_array_counted(PlatformArray *array, unsigned long long count)
         {
             void *const grown = platform_cell_grown(array->cell, array->count * array->element, room * array->element,
                                                     array->place, array->tier);
-            if (grown == NULL)
+            if (grown == EMBED_NULL)
             {
                 return 0;
             }
@@ -1176,8 +1176,8 @@ int platform_array_appended(PlatformArray *array, const void *value)
 void *platform_array_at(const PlatformArray *array, unsigned long long at)
 {
     // Explicit cast reads the cell as its bytes, at the element
-    return ((at < array->count) && (array->cell != NULL)) ? (void *)((char *)array->cell + (at * array->element))
-                                                          : NULL;
+    return ((at < array->count) && (array->cell != EMBED_NULL)) ? (void *)((char *)array->cell + (at * array->element))
+                                                                : EMBED_NULL;
 }
 
 int platform_array_read(const PlatformArray *array, unsigned long long at, void *into)
@@ -1222,8 +1222,8 @@ void platform_array_ended(PlatformArray *array)
 {
     platform_cell_released(array->cell, array->place);
     platform_movable_released(array->movable, array->place);
-    array->cell = NULL;
-    array->movable = NULL;
+    array->cell = EMBED_NULL;
+    array->movable = EMBED_NULL;
     array->count = 0ULL;
     array->room = 0ULL;
 }
@@ -1258,5 +1258,5 @@ const void *platform_sorted_found(const void *key, const void *base, embed_word 
             low = middle + 1u;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }

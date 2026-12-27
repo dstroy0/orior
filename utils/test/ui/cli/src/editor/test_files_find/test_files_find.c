@@ -54,14 +54,14 @@ static int run_given(const WordsCtx *args)
         }
         return s_prefix_starts;
     }
-    VerbaLinea line = {s_words_said, sizeof(s_words_said), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {s_words_said, EMBED_SIZEOF(s_words_said), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
         mmgr_line_put(&line, args->words[at]);
     }
     TEST_ASSERT_TRUE(mmgr_line_finish(&line));
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_folder, .src = args->folder, .cap = sizeof(s_folder)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_folder, .src = args->folder, .cap = EMBED_SIZEOF(s_folder)});
     if (!s_search_starts)
     {
         return 0;
@@ -106,8 +106,8 @@ static unsigned int s_hit_count;
 static void hit_recorded(const CliEachHitCfg *args)
 {
     s_hit_count += 1u;
-    VerbaLinea line = {s_hits, sizeof(s_hits), CLI_UNITY_LENGTH(s_hits)};
-    if (line.at + 256ULL >= sizeof(s_hits))
+    VerbaLinea line = {s_hits, EMBED_SIZEOF(s_hits), CLI_UNITY_LENGTH(s_hits)};
+    if (line.at + 256ULL >= EMBED_SIZEOF(s_hits))
     {
         return;
     }
@@ -143,8 +143,8 @@ static void prefix_is(const char *prefix)
 static int searched(const char *query, CliSearching how, int each)
 {
     return EMBED_CALL(cli_search_by_git, CliFilesRootCtx, .root = "/tree", .query = query, .how = how,
-                      .specs = &s_specs, .patterns = &s_patterns, .set = &s_set, .out = each ? NULL : &s_out_line,
-                      .err_msg = &s_err_msg, .each = each ? hit_recorded : NULL, .context = NULL);
+                      .specs = &s_specs, .patterns = &s_patterns, .set = &s_set, .out = each ? EMBED_NULL : &s_out_line,
+                      .err_msg = &s_err_msg, .each = each ? hit_recorded : EMBED_NULL, .context = EMBED_NULL);
 }
 
 static const char *written(void)
@@ -172,9 +172,9 @@ void setUp(void)
     s_set = (CliPatterns){0};
     s_specs = (Words){0};
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs, .word_text = ".");
-    s_out_line = (VerbaLinea){s_written, sizeof(s_written), 0ULL};
+    s_out_line = (VerbaLinea){s_written, EMBED_SIZEOF(s_written), 0ULL};
     s_written[0] = '\0';
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_why[0] = '\0';
     s_hits[0] = '\0';
     s_hit_count = 0u;
@@ -248,7 +248,7 @@ void test_a_line_with_no_whole_line_or_column_is_passed_over(void)
 void test_a_path_too_long_to_hold_is_passed_over(void)
 {
     static char s_lines[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {s_lines, sizeof(s_lines), 0ULL};
+    VerbaLinea line = {s_lines, EMBED_SIZEOF(s_lines), 0ULL};
     for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'p');
@@ -272,7 +272,7 @@ void test_a_file_that_the_patterns_or_the_set_hide_is_passed_over(void)
 void test_the_hits_stop_at_their_max(void)
 {
     static char s_many[(CLI_HITS_MAX + 2u) * 16u];
-    VerbaLinea line = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea line = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     for (unsigned int at = 0u; at < CLI_HITS_MAX + 1u; at += 1u)
     {
         mmgr_line_put(&line, "f.c:");

@@ -25,7 +25,7 @@ static char s_said[4096];
 
 static void said(const char *word, const char *text)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     mmgr_line_put(&line, text);
@@ -133,7 +133,7 @@ static int remove_given(const QueryPathSecondsCtx *args)
 static void event_close_given(const EventCtx *args)
 {
     char number[24];
-    VerbaLinea line = {number, sizeof(number), 0ULL};
+    VerbaLinea line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&line, args->event, 1u);
     (void)mmgr_line_finish(&line);
     said("close:", number);
@@ -149,7 +149,7 @@ static int ended_within_given(const PlatformProgram *program, unsigned long long
 {
     (void)program;
     char number[24];
-    VerbaLinea line = {number, sizeof(number), 0ULL};
+    VerbaLinea line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&line, microseconds, 1u);
     (void)mmgr_line_finish(&line);
     said("ended within:", number);
@@ -209,8 +209,8 @@ static int requested(const char *channel, unsigned long long wait)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = s_kernel.waiters, .val = 0, .bytes = sizeof(s_kernel.waiters)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.session, .src = "s1", .cap = sizeof(s_kernel.session)});
+    memor.set(&(MemoriaCfg){.dst = s_kernel.waiters, .val = 0, .bytes = EMBED_SIZEOF(s_kernel.waiters)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.session, .src = "s1", .cap = EMBED_SIZEOF(s_kernel.session)});
     s_kernel.content = s_content;
     s_kernel.ended = 0;
     s_kernel.code = 0LL;
@@ -225,9 +225,9 @@ void setUp(void)
     s_ended_within = 0;
     s_interrupt_mode = "signal";
     s_signal_ok = 1;
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_why[0] = '\0';
-    s_reply = (VerbaLinea){s_reply_text, sizeof(s_reply_text), 0ULL};
+    s_reply = (VerbaLinea){s_reply_text, EMBED_SIZEOF(s_reply_text), 0ULL};
     s_reply_text[0] = '\0';
 }
 
@@ -352,10 +352,10 @@ void test_code_runs_as_an_execute_request(void)
 void test_code_larger_than_the_content_is_refused(void)
 {
     static char s_code[KERNEL_CONTENT];
-    memor.set(&(MemoriaCfg){.dst = s_code, .val = 'x', .bytes = sizeof(s_code)});
+    memor.set(&(MemoriaCfg){.dst = s_code, .val = 'x', .bytes = EMBED_SIZEOF(s_code)});
     char id[KERNEL_ID];
-    TEST_ASSERT_FALSE(EMBED_CALL(jupyter_execute, JupyterErrMsgKernelLengthCfg, .kernel = &s_kernel,
-                                 .code = s_code, .length = sizeof(s_code), .id = id, .err_msg = &s_err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(jupyter_execute, JupyterErrMsgKernelLengthCfg, .kernel = &s_kernel, .code = s_code,
+                                 .length = EMBED_SIZEOF(s_code), .id = id, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_STRING("the code is larger than impero supports", why());
     TEST_ASSERT_EQUAL_STRING("", s_said);
 }

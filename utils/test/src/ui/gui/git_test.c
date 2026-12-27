@@ -41,13 +41,13 @@ static int own_row(unsigned int at, CommandLineItem *item, char *text)
     char *const command = text + LABEL_MAX_LEN;
     char *const args = command + LABEL_MAX_LEN;
     VerbaLinea label_line = {label, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&label_line, (item->label != NULL) ? item->label : "");
+    mmgr_line_put(&label_line, (item->label != EMBED_NULL) ? item->label : "");
     (void)mmgr_line_finish(&label_line);
     VerbaLinea command_line = {command, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&command_line, (item->command != NULL) ? item->command : "");
+    mmgr_line_put(&command_line, (item->command != EMBED_NULL) ? item->command : "");
     (void)mmgr_line_finish(&command_line);
     VerbaLinea args_line = {args, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&args_line, (item->args != NULL) ? item->args : "");
+    mmgr_line_put(&args_line, (item->args != EMBED_NULL) ? item->args : "");
     (void)mmgr_line_finish(&args_line);
     item->label = label;
     item->command = command;
@@ -66,7 +66,7 @@ static void file_written(const char *relative, const char *text)
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
         path[past_slash - 1ULL] = '\0';
@@ -83,8 +83,8 @@ static void committed(const char *message)
 {
     char out_text[4096];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const char *const added[7] = {"-c", "user.name=Check", "-c", "user.email=check@orior.test", "add", "-A", "."};
     cli_check(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root, .out = &out,
                          .count = 7u, .err_msg = &err_msg, .request = added),
@@ -140,7 +140,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -154,7 +154,7 @@ int program_main(int word_count, char **words)
 
     cli_check_folder("git_tree", s_root);
     char out_text[4096];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why),
               "the tree is a repository");
     file_written("a.txt", "one\n");
@@ -167,7 +167,7 @@ int program_main(int word_count, char **words)
 
     const GuiPaneTable *const table = gui_git_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "git") == table, "the Git tool has the table");
-    EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = NULL, .entries = NULL);
+    EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = EMBED_NULL, .entries = EMBED_NULL);
     cli_check(EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 0u, "nothing is listed before the pane shows");
     cli_check(!EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u), "authors are off until turned on");
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = s_root);
@@ -187,7 +187,7 @@ int program_main(int word_count, char **words)
               "the newest commit's one stroke runs down its column from the middle to its parent");
     CliGitLogRef ref;
     cli_check(EMBED_CALL(cli_git_log.ref, CliGitLogCfg, .at = 1u, .which = 0u, .ref = &ref) && ref.head && !ref.tag &&
-                  (ref.length == cellul.len(&(CatenaFinitaCfg){.src = branch, .cap = sizeof(branch)})) &&
+                  (ref.length == cellul.len(&(CatenaFinitaCfg){.src = branch, .cap = EMBED_SIZEOF(branch)})) &&
                   (memor.cmp(&(MemoriaCfg){.src = ref.name, .other = branch, .bytes = ref.length}) == 0),
               "the branch's name is at the newest commit with HEAD");
     cli_check(!EMBED_CALL(cli_git_log.ref, CliGitLogCfg, .at = 1u, .which = row.refs, .ref = &ref),
@@ -271,7 +271,7 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 5002ULL, .on = 1),
               "the graph marked stale is read again once");
     unsigned int repos = 0u;
-    cli_check((EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != NULL) && (repos == 1u),
+    cli_check((EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != EMBED_NULL) && (repos == 1u),
               "the tree has one repository");
 
     const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
@@ -289,9 +289,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_GIT_LOG_FIELD,
                .root = s_root);
     cli_check(pane->keys, "the field pressed takes the keys");
-    cli_check(command_ran(s_root, "repository-picker", NULL, 0u) &&
-                  (EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != NULL) && (repos == 1u) &&
-                  !command_ran(s_root, "save", NULL, 0u),
+    cli_check(command_ran(s_root, "repository-picker", EMBED_NULL, 0u) &&
+                  (EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != EMBED_NULL) && (repos == 1u) &&
+                  !command_ran(s_root, "save", EMBED_NULL, 0u),
               "Repository Picker runs by its ID and keeps the one repository, and no other ID is a command of a pane");
     cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "first", .length = 5ULL,
                          .root = s_root) &&
@@ -308,7 +308,7 @@ int program_main(int word_count, char **words)
     // the menus: a commit's rows open or close its files and copy its id and message, a file's row copies its path
     cli_check(row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row) && !row.open, "the newest commit is closed");
     char id[NAME_MAX_LEN];
-    VerbaLinea id_line = {id, sizeof(id), 0ULL};
+    VerbaLinea id_line = {id, EMBED_SIZEOF(id), 0ULL};
     mmgr_line_put(&id_line, row.id);
     (void)mmgr_line_finish(&id_line);
     CommandLineItem own_first;
@@ -326,8 +326,8 @@ int program_main(int word_count, char **words)
                 .src = own_first.label, .cap = POOL_BYTES, .other = "Show Files", .other_cap = 11u}) &&
             cellul.eq(&(CatenaFinitaCfg){
                 .src = own_first.command, .cap = POOL_BYTES, .other = "commit-files", .other_cap = 13u}) &&
-            cellul.eq(
-                &(CatenaFinitaCfg){.src = own_first.args, .cap = POOL_BYTES, .other = id, .other_cap = sizeof(id)}) &&
+            cellul.eq(&(CatenaFinitaCfg){
+                .src = own_first.args, .cap = POOL_BYTES, .other = id, .other_cap = EMBED_SIZEOF(id)}) &&
             own_second.line && own_row(2u, &own_third, own_third_text) && own_row(3u, &own_fourth, own_fourth_text) &&
             cellul.eq(&(CatenaFinitaCfg){
                 .src = own_third.command, .cap = POOL_BYTES, .other = "commit-copy-id", .other_cap = 15u}) &&
@@ -361,12 +361,13 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 0u, .root = s_root),
               "the branch's row has no menu");
     char message_text[1024];
-    VerbaLinea message = {message_text, sizeof(message_text), 0ULL};
-    cli_check(EMBED_CALL(cli_git_log.message, CliGitLogCfg, .name = id, .out = &message, .root = s_root) &&
-                  mmgr_line_finish(&message) &&
-                  cellul.starts(&(CatenaFinitaCfg){
-                      .src = message_text, .cap = sizeof(message_text), .other = "second commit", .other_cap = 14u}),
-              "the commit's message is read by its id");
+    VerbaLinea message = {message_text, EMBED_SIZEOF(message_text), 0ULL};
+    cli_check(
+        EMBED_CALL(cli_git_log.message, CliGitLogCfg, .name = id, .out = &message, .root = s_root) &&
+            mmgr_line_finish(&message) &&
+            cellul.starts(&(CatenaFinitaCfg){
+                .src = message_text, .cap = EMBED_SIZEOF(message_text), .other = "second commit", .other_cap = 14u}),
+        "the commit's message is read by its id");
     EMBED_CALL(cli_git_log.toggle, CliGitLogCfg, .at = 1u, .root = s_root);
     const Rect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
@@ -384,7 +385,7 @@ int program_main(int word_count, char **words)
     const Color on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
     const Color on_second = raster.pixels[((unsigned int)(second.y + 2) * raster.width) + (unsigned int)second.x + 2u];
     cli_check(on_first != on_second, "the row pointed is drawn on a ground of its own");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 2u, .open_out = &open, .root = s_root) &&
                   (EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 3u),
               "the first commit's row pressed closes its files and opens no file");
@@ -397,10 +398,10 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open, .root = s_root),
               "the branch's row pressed opens nothing");
 
-    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = NULL);
+    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = EMBED_NULL);
     cli_check(EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 0u, "no tree leaves no rows");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

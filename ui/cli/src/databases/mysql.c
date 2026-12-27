@@ -15,8 +15,8 @@ typedef struct
     unsigned long long size;
 } MysqlCtx;
 
-// `size` bytes read whole off the connection, through its capacity, or passed over where `out` is NULL: 1, or 0 where
-// it broke
+// `size` bytes read whole off the connection, through its capacity, or passed over where `out` is EMBED_NULL: 1, or 0
+// where it broke
 EMBED_INLINE int mysql_read(const MysqlCtx *args)
 {
     for (unsigned long long at = 0ULL; at < args->size;)
@@ -24,7 +24,7 @@ EMBED_INLINE int mysql_read(const MysqlCtx *args)
         if (args->mysql->start == args->mysql->end)
         {
             const long long got = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->mysql->socket,
-                                             .bytes_out = args->mysql->in, .capacity = sizeof(args->mysql->in));
+                                             .bytes_out = args->mysql->in, .capacity = EMBED_SIZEOF(args->mysql->in));
             if (got <= 0LL)
             {
                 return 0;
@@ -34,7 +34,7 @@ EMBED_INLINE int mysql_read(const MysqlCtx *args)
         }
         const unsigned long long have = args->mysql->end - args->mysql->start;
         const unsigned long long piece = (have < args->size - at) ? have : args->size - at;
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = args->out + at, .src = args->mysql->in + args->mysql->start, .bytes = (embed_word)piece});
@@ -53,7 +53,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
     for (;;)
     {
         unsigned char head[4];
-        if (!EMBED_CALL(mysql_read, MysqlCtx, .mysql = args->mysql, .out = head, .size = sizeof(head)))
+        if (!EMBED_CALL(mysql_read, MysqlCtx, .mysql = args->mysql, .out = head, .size = EMBED_SIZEOF(head)))
         {
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                        .message = command_line_message("mysql.connection-broke-server-closed"));
@@ -62,9 +62,9 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
         const unsigned long long length =
             (unsigned long long)head[0] | ((unsigned long long)head[1] << 8u) | ((unsigned long long)head[2] << 16u);
         args->mysql->sequence = (unsigned char)(head[3] + 1u);
-        fits = fits && (args->mysql->size + length <= sizeof(args->mysql->packet));
+        fits = fits && (args->mysql->size + length <= EMBED_SIZEOF(args->mysql->packet));
         if (!EMBED_CALL(mysql_read, MysqlCtx, .mysql = args->mysql,
-                        .out = fits ? args->mysql->packet + args->mysql->size : NULL, .size = length))
+                        .out = fits ? args->mysql->packet + args->mysql->size : EMBED_NULL, .size = length))
         {
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                        .message = command_line_message("mysql.connection-broke-server-closed"));
@@ -93,7 +93,7 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
         sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
-                          .size = sizeof(head));
+                          .size = EMBED_SIZEOF(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     for (unsigned long long at = 0ULL; sent && (at < args->size); at += last)
@@ -102,7 +102,7 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
         const unsigned char head[4] = {(unsigned char)(last & 0xffu), (unsigned char)((last >> 8u) & 0xffu),
                                        (unsigned char)((last >> 16u) & 0xffu), args->mysql->sequence};
         sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
-                          .size = sizeof(head)) &&
+                          .size = EMBED_SIZEOF(head)) &&
                EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = args->payload + at, .size = last);
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
@@ -112,7 +112,7 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
         sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
-                          .size = sizeof(head));
+                          .size = EMBED_SIZEOF(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     if (!sent)
@@ -125,16 +125,16 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
 
 void cli_mysql_failure_get(const CliMysqlFailureCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = sizeof(*args->failure)});
+    memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = EMBED_SIZEOF(*args->failure)});
     const unsigned int code =
         ((args->size > 1u) ? args->payload[1] : 0u) | ((args->size > 2u) ? ((unsigned int)args->payload[2] << 8u) : 0u);
     const int has_state = (args->size > 3u) && (args->payload[3] == '#');
-    VerbaLinea message = {args->failure->message, sizeof(args->failure->message), 0ULL};
+    VerbaLinea message = {args->failure->message, EMBED_SIZEOF(args->failure->message), 0ULL};
     const unsigned long long from = has_state ? 9ULL : 3ULL;
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &message, .text_bytes = args->payload + from,
                .length = (args->size > from) ? args->size - from : 0ULL);
     mmgr_line_finish(&message);
-    VerbaLinea code_line = {args->failure->code, sizeof(args->failure->code), 0ULL};
+    VerbaLinea code_line = {args->failure->code, EMBED_SIZEOF(args->failure->code), 0ULL};
     mmgr_line_decimal(&code_line, code, 1u);
     if (has_state)
     {

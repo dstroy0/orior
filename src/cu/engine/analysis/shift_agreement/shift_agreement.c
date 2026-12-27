@@ -4,8 +4,9 @@
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
-_Static_assert(sizeof(unsigned int) == 4u, "shift_agreement: unsigned int must be 32 bits, a residue");
-_Static_assert(sizeof(unsigned long long) == 8u, "shift_agreement: unsigned long long must be 64 bits, a product");
+_Static_assert(EMBED_SIZEOF(unsigned int) == 4u, "shift_agreement: unsigned int must be 32 bits, a residue");
+_Static_assert(EMBED_SIZEOF(unsigned long long) == 8u,
+               "shift_agreement: unsigned long long must be 64 bits, a product");
 
 static unsigned int agreement_power(unsigned int base, unsigned long long exponent)
 {
@@ -103,7 +104,7 @@ static void agreement_transform_axis(unsigned int *values, embed_word total, uns
 
 long shift_agreement_host(ShiftAgreementRequest *args)
 {
-    if ((args == NULL) || (args->before == NULL) || (args->after == NULL) || (args->axes == 0u) ||
+    if ((args == EMBED_NULL) || (args->before == EMBED_NULL) || (args->after == EMBED_NULL) || (args->axes == 0u) ||
         (args->axes > SHIFT_AGREEMENT_AXES))
     {
         return SHIFT_AGREEMENT_ERROR;
@@ -127,13 +128,13 @@ long shift_agreement_host(ShiftAgreementRequest *args)
     }
     const embed_word total = (embed_word)padded_total;
     const embed_word count = (embed_word)voxels;
-    unsigned int *const reflected =
-        (unsigned int *)platform_cell_cleared((unsigned long long)(total), (unsigned long long)(sizeof(unsigned int)),
-                                              (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const moved =
-        (unsigned int *)platform_cell_cleared((unsigned long long)(total), (unsigned long long)(sizeof(unsigned int)),
-                                              (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if ((reflected == NULL) || (moved == NULL))
+    unsigned int *const reflected = (unsigned int *)platform_cell_cleared(
+        (unsigned long long)(total), (unsigned long long)(EMBED_SIZEOF(unsigned int)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const moved = (unsigned int *)platform_cell_cleared(
+        (unsigned long long)(total), (unsigned long long)(EMBED_SIZEOF(unsigned int)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    if ((reflected == EMBED_NULL) || (moved == EMBED_NULL))
     {
         platform_cell_released(reflected, (unsigned int)platform_place_g_engine_owner);
         platform_cell_released(moved, (unsigned int)platform_place_g_engine_owner);
@@ -237,9 +238,10 @@ long shift_agreement_host(ShiftAgreementRequest *args)
         }
     }
     args->agreement = reflected[best];
-    if (args->counts != NULL)
+    if (args->counts != EMBED_NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->counts, .src = reflected, .bytes = total * sizeof(unsigned int));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->counts, .src = reflected,
+                   .bytes = total * EMBED_SIZEOF(unsigned int));
     }
     platform_cell_released(reflected, (unsigned int)platform_place_g_engine_owner);
     platform_cell_released(moved, (unsigned int)platform_place_g_engine_owner);

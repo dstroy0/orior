@@ -201,13 +201,13 @@ const KhwAnswered *khw_ladder_form_at(const KhwAnswered *named, unsigned int nam
             return &named[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const KhwAnswered *khw_classified_form_at(const KhwAnswered *named, unsigned int names, unsigned long long low,
                                           unsigned long long high)
 {
-    const KhwAnswered *found = NULL;
+    const KhwAnswered *found = EMBED_NULL;
     for (unsigned int at = 0u; at < names; at += 1u)
     {
         found = khw_form_classified_at(&named[at], low, high) ? &named[at] : found;

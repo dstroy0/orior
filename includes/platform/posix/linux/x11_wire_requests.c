@@ -8,7 +8,7 @@
 
 void x11_wire_close(X11Wire *wire)
 {
-    if ((wire == NULL) || !wire->taken)
+    if ((wire == EMBED_NULL) || !wire->taken)
     {
         return;
     }
@@ -79,7 +79,7 @@ X11Id x11_intern_atom(X11Wire *wire, const char *name, int only_if_exists)
     x11_put16(wire, length);
     x11_put16(wire, 0u);
     x11_put_bytes(wire, name, length);
-    x11_put_bytes(wire, NULL, x11_pad(length));
+    x11_put_bytes(wire, EMBED_NULL, x11_pad(length));
     return x11_reply(wire, wire->sent, head)
                ? (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8, .width = MMGR_ENDIAN_32)
                : X11_NONE;
@@ -286,7 +286,7 @@ void x11_change_property(X11Wire *wire, X11Id window, X11Id property, X11Id type
             x11_put32(wire, words[at]);
         }
     }
-    x11_put_bytes(wire, NULL, x11_pad(bytes));
+    x11_put_bytes(wire, EMBED_NULL, x11_pad(bytes));
 }
 
 int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X11Property *property_out)
@@ -551,9 +551,9 @@ static void x11_put_image_part(X11Wire *wire, const X11ImageCfg *cfg, unsigned i
                                     : from[pixel]);
             }
         }
-        x11_put_bytes(wire, NULL, row_bytes - (columns * 4u));
+        x11_put_bytes(wire, EMBED_NULL, row_bytes - (columns * 4u));
     }
-    x11_put_bytes(wire, NULL, x11_pad(bytes));
+    x11_put_bytes(wire, EMBED_NULL, x11_pad(bytes));
 }
 
 int x11_put_image(X11Wire *wire, const X11ImageCfg *cfg)
@@ -624,7 +624,7 @@ void x11_put_bitmap_cleared(X11Wire *wire, X11Id pixmap, X11Id gc, unsigned int 
     x11_put8(wire, 0u);
     x11_put8(wire, 1u);
     x11_put16(wire, 0u);
-    x11_put_bytes(wire, NULL, bytes + x11_pad(bytes));
+    x11_put_bytes(wire, EMBED_NULL, bytes + x11_pad(bytes));
 }
 
 void x11_create_colormap(X11Wire *wire, X11Id colormap, X11Id window, X11Id visual)
@@ -677,7 +677,7 @@ int x11_query_extension(X11Wire *wire, const char *name, unsigned int *opcode, u
     x11_put16(wire, length);
     x11_put16(wire, 0u);
     x11_put_bytes(wire, name, length);
-    x11_put_bytes(wire, NULL, x11_pad(length));
+    x11_put_bytes(wire, EMBED_NULL, x11_pad(length));
     if (!x11_reply(wire, wire->sent, head))
     {
         return 0;
@@ -734,12 +734,12 @@ unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, 
     for (unsigned int at = 0u; at < listed; at += 1u)
     {
         unsigned char info[24];
-        if (x11_reply_take(wire, info, sizeof(info)) != sizeof(info))
+        if (x11_reply_take(wire, info, EMBED_SIZEOF(info)) != EMBED_SIZEOF(info))
         {
             break;
         }
         (void)x11_reply_take(
-            wire, NULL,
+            wire, EMBED_NULL,
             4ULL * (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = info + 6, .width = MMGR_ENDIAN_16));
         if (count == max)
         {
@@ -1122,12 +1122,12 @@ static embed_u32 x11_column(const embed_u32 *syms, unsigned int per, int column)
     return syms[(unsigned int)column];
 }
 
-// the keysyms of `keycode`, or NULL where the server has no such keycode
+// the keysyms of `keycode`, or EMBED_NULL where the server has no such keycode
 static const embed_u32 *x11_keycode_syms(const X11Wire *wire, unsigned int keycode)
 {
     if ((keycode < wire->min_keycode) || (keycode > wire->max_keycode))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return wire->keysyms + ((unsigned long long)(keycode - wire->min_keycode) * wire->keysyms_per);
 }
@@ -1182,7 +1182,7 @@ static int x11_keys_loaded(X11Wire *wire)
     for (unsigned int at = per_modifier; at < (2u * per_modifier); at += 1u)
     {
         const embed_u32 *const syms = x11_keycode_syms(wire, map[at]);
-        for (unsigned int column = 0u; (syms != NULL) && (column < wire->keysyms_per); column += 1u)
+        for (unsigned int column = 0u; (syms != EMBED_NULL) && (column < wire->keysyms_per); column += 1u)
         {
             // Explicit cast reads a column below the keysyms of a keycode
             const embed_u32 sym = x11_column(syms, wire->keysyms_per, (int)column);
@@ -1203,7 +1203,7 @@ static int x11_keys_loaded(X11Wire *wire)
     for (unsigned int at = 3u * per_modifier; at < (8u * per_modifier); at += 1u)
     {
         const embed_u32 *const syms = x11_keycode_syms(wire, map[at]);
-        for (unsigned int column = 0u; (syms != NULL) && (column < wire->keysyms_per); column += 1u)
+        for (unsigned int column = 0u; (syms != EMBED_NULL) && (column < wire->keysyms_per); column += 1u)
         {
             // Explicit cast reads a column below the keysyms of a keycode
             const embed_u32 sym = x11_column(syms, wire->keysyms_per, (int)column);
@@ -1225,7 +1225,7 @@ EMBED_INLINE int x11_keypad(embed_u32 sym)
 static embed_u32 x11_key_translated(const X11Wire *wire, unsigned int keycode, unsigned int state)
 {
     const embed_u32 *syms = x11_keycode_syms(wire, keycode);
-    if ((syms == NULL) || (wire->keysyms_per == 0u))
+    if ((syms == EMBED_NULL) || (wire->keysyms_per == 0u))
     {
         return X11_NO_SYMBOL;
     }

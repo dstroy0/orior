@@ -52,11 +52,11 @@ static R2dSkeletonCurveDrag s_drag;
 static void values_checked(void)
 {
     static const char s_text[] = "root.arm.rotate(deg 3)\n";
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_take.text, .src = s_text, .bytes = sizeof(s_text) - 1u);
-    s_take.length = (unsigned int)(sizeof(s_text) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_take.text, .src = s_text, .bytes = EMBED_SIZEOF(s_text) - 1u);
+    s_take.length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     s_take.count = 1u;
     s_take.entries[0] = (Reddo2dDopesheetEntry){.statement = 101u,
-                                                .bytes = (unsigned int)(sizeof(s_text) - 1u),
+                                                .bytes = (unsigned int)(EMBED_SIZEOF(s_text) - 1u),
                                                 .lines = 1u,
                                                 .timeline = REDDO2D_TIMELINE_ROTATE,
                                                 .curves = 1u,

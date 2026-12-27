@@ -236,7 +236,7 @@ typedef struct
 } CliValidateWorkState;
 
 // the work state of one validation taken, a cell of the temporary tier that the caller gives back. The result is the
-// work, or NULL where the cells cannot meet it (validate.c)
+// work, or EMBED_NULL where the cells cannot meet it (validate.c)
 CliValidateWorkState *cli_validate_work_taken(void);
 
 // whether the JSON array `array` contains the string of `length` bytes `text`; and whether `length` bytes of `text`
@@ -300,10 +300,10 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args);
 // the first barrier of the name barrier `at` has, which is for that name's limit (validate.c)
 unsigned int cli_validate_key_get(const CliValidateAtCtx *args);
 
-// a finding put with its message, `lifted` NULL for none (validate_report.c)
+// a finding put with its message, `lifted` EMBED_NULL for none (validate_report.c)
 void cli_validate_finding_append(const CliValidateLengthCtx *args);
 // what the checks run found, from the first check's messages and the last's, the flags and the axioms. The code writes
-// it as the report of the file `path` and its `project`, NULL for none (validate_report.c)
+// it as the report of the file `path` and its `project`, EMBED_NULL for none (validate_report.c)
 void cli_validate_report(const CliValidateProjectCtx *args);
 
 struct CliValidateProgramCtx

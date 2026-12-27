@@ -122,9 +122,10 @@ static R2dViewPanels panels_laid(void)
 // the view drawn, with what the editor shows into `shown`
 static void view_drawn(R2dGameEditorShown *shown)
 {
-    memor.set(&(MemoriaCfg){.dst = s_check.raster.pixels,
-                            .val = 0,
-                            .bytes = (unsigned long long)s_check.raster.width * s_check.raster.height * sizeof(Color)});
+    memor.set(
+        &(MemoriaCfg){.dst = s_check.raster.pixels,
+                      .val = 0,
+                      .bytes = (unsigned long long)s_check.raster.width * s_check.raster.height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
                .raster = &s_check.raster, .palette = s_check.palette);
     const WorkCfg work = work_made();
@@ -275,7 +276,7 @@ static void play_checked(void)
 static unsigned int sound_stated(void)
 {
     (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path);
-    return EMBED_CALL(r2d_game_play.sound, R2dGameEditorCfg, .key = NULL);
+    return EMBED_CALL(r2d_game_play.sound, R2dGameEditorCfg, .key = EMBED_NULL);
 }
 
 // The sounds through a play, a pause, Mute Audio, and a second play
@@ -287,7 +288,7 @@ static void sounds_checked(void)
                   (sound_stated() == AUDIO_SOUNDING),
               "a pause stops the sounds, and they go on after it");
     EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 1);
-    cli_check((sound_stated() == AUDIO_MUTED) && EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL),
+    cli_check((sound_stated() == AUDIO_MUTED) && EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = EMBED_NULL),
               "Mute Audio takes the sounds out");
     cli_check((command_run("r2d-play") == 1) && (sound_stated() == R2D_GAME_EDITOR_SILENT) &&
                   (command_run("r2d-play") == 1) && (sound_stated() == AUDIO_MUTED),
@@ -372,7 +373,7 @@ static void bar_scale_checked(void)
     EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x - 9000, .y = y);
     cli_check((before > 0u) && (dragged != ground), "a drag past the edge of the frame leaves the panel covered");
     cli_check((scale_wheeled(1) == fit + 1u) && (scale_wheeled(1) == fit) &&
-                  (EMBED_CALL(gameview_bar.scale, GameviewBarCfg, .work = NULL) == 0u),
+                  (EMBED_CALL(gameview_bar.scale, GameviewBarCfg, .work = EMBED_NULL) == 0u),
               "the largest scale that fits follows the panel again");
 }
 
@@ -384,7 +385,7 @@ static void bar_play_checked(void)
     const int side = panels_laid().body[R2D_PANEL_HIERARCHY].width;
     const int across = panels_laid().body[R2D_PANEL_SCENE].width;
     (void)bar_pressed(R2D_GAMEVIEW_BAR_PLAY, 0u);
-    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_MAXIMIZED) &&
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL) == R2D_GAMEVIEW_PLAY_MAXIMIZED) &&
                   (side > 0) && (panels_laid().body[R2D_PANEL_HIERARCHY].width == side),
               "a press on the mode of Play takes Play Maximized, and no panel changes before the play");
     (void)command_run("r2d-play");
@@ -402,7 +403,7 @@ static void bar_play_checked(void)
     (void)bar_pressed(R2D_GAMEVIEW_BAR_PLAY, 0u);
     (void)command_run("r2d-scene");
     (void)command_run("r2d-play");
-    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_UNFOCUSED) &&
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL) == R2D_GAMEVIEW_PLAY_UNFOCUSED) &&
                   (panels_laid().middle_on == R2D_MIDDLE_SCENE) && !game_given("Right"),
               "Play Unfocused leaves the Scene on show and the keys with the editor");
     (void)command_run("r2d-play");
@@ -411,8 +412,9 @@ static void bar_play_checked(void)
     (void)command_run("r2d-play");
     const int before = key_sent("Right");
     (void)bar_pressed(R2D_GAMEVIEW_BAR_SHORTCUTS, 0u);
-    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_FOCUSED) && before &&
-                  !key_sent("Right") && EMBED_CALL(gameview_play.listens, GameviewPlayCfg, .name = NULL),
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL) == R2D_GAMEVIEW_PLAY_FOCUSED) &&
+                  before && !key_sent("Right") &&
+                  EMBED_CALL(gameview_play.listens, GameviewPlayCfg, .name = EMBED_NULL),
               "with Unity Shortcuts on, a key goes to the game and to the editor too");
     (void)bar_pressed(R2D_GAMEVIEW_BAR_SHORTCUTS, 0u);
     cli_check(key_sent("Right"), "with Unity Shortcuts off, the key is no key of the editor again");
@@ -424,9 +426,9 @@ static void bar_states_checked(void)
 {
     (void)command_run("r2d-game");
     (void)bar_pressed(R2D_GAMEVIEW_BAR_MUTE, 0u);
-    const int muted = EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL);
+    const int muted = EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = EMBED_NULL);
     (void)bar_pressed(R2D_GAMEVIEW_BAR_MUTE, 0u);
-    cli_check(muted && !EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL),
+    cli_check(muted && !EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = EMBED_NULL),
               "a press on Mute Audio mutes the play, and a second press ends that");
     R2dGameEditorRow row;
     const int none = EMBED_CALL(r2d_game_play.counted, R2dGameEditorCfg, .index = 0u, .row_out = &row);
@@ -436,7 +438,7 @@ static void bar_states_checked(void)
     (void)scale_drawn();
     const unsigned int kept =
         EMBED_CALL(r2d_game_play.counted, R2dGameEditorCfg, .index = 0u, .row_out = &row) ? row.length : 0u;
-    const int profiled = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = NULL);
+    const int profiled = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = EMBED_NULL);
     cli_check(!none && (kept > 0u) && (row.value[0] != '0' || row.value[2] != '0' || row.value[3] != '0') && !profiled,
               "Stats has the times of the frames of the play, and the 2D profiler stays closed");
     (void)command_run("r2d-play");
@@ -463,7 +465,7 @@ static void upscale_checked(void)
     static const char lines[] = "crop_frame none\ngrid_snapping upscale_render_texture\n";
     const R2dTextCfg replaced = {.key = s_check.key,
                                  .text = lines,
-                                 .length = sizeof(lines) - 1u,
+                                 .length = EMBED_SIZEOF(lines) - 1u,
                                  .from = {1ULL, 0ULL},
                                  .to = {1ULL, 0ULL},
                                  .drag = R2D_TEXT_ALONE};
@@ -491,7 +493,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -513,7 +515,7 @@ int program_main(int word_count, char **words)
     file_written("room/dot.skeleton", s_skeleton);
     char wave[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/tick.wav", .joined = wave);
-    (void)platform_file_written(wave, s_wave, sizeof(s_wave));
+    (void)platform_file_written(wave, s_wave, EMBED_SIZEOF(s_wave));
     cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/play.game", .key_out = s_check.key,
                          .err_msg = &why),
               "the view of the game opens");

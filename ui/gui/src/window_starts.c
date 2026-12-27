@@ -19,13 +19,15 @@ void window_wordmark_read(const GuiWindowCtx *args)
 {
     char logon[GUI_WINDOW_LOGON_MAX_LEN];
     EMBED_CALL(capacity_logon_internal.logon_by_name, CapacityLogonCtx, .logon = logon,
-               .capacity_bytes = sizeof(logon));
+               .capacity_bytes = EMBED_SIZEOF(logon));
     const unsigned long long booted = booted_seconds();
     char saved_text[GUI_WINDOW_LOGON_MAX_LEN + 64u];
-    const char *const saved = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = GUI_WINDOW_WORDMARK_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
+    const char *const saved = state_entry_value(&(StateEntryCfg){.entries = args->entries,
+                                                                 .key = GUI_WINDOW_WORDMARK_KEY,
+                                                                 .out = saved_text,
+                                                                 .capacity = EMBED_SIZEOF(saved_text)});
     int same = 0;
-    if (saved != NULL)
+    if (saved != EMBED_NULL)
     {
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = POOL_BYTES});
         unsigned long long end = 0ULL;
@@ -33,7 +35,7 @@ void window_wordmark_read(const GuiWindowCtx *args)
             EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = saved, .at = 0ULL, .size = size, .end = &end);
         const unsigned long long apart = (then > booted) ? (then - booted) : (booted - then);
         same = (end < size) && (saved[end] == ' ') && (apart < GUI_WINDOW_SESSION_SECONDS) &&
-               cellul.eq(&(CatenaFinitaCfg){.src = saved + end + 1ULL, .other = logon, .cap = sizeof(logon)});
+               cellul.eq(&(CatenaFinitaCfg){.src = saved + end + 1ULL, .other = logon, .cap = EMBED_SIZEOF(logon)});
     }
     if (same)
     {
@@ -44,7 +46,7 @@ void window_wordmark_read(const GuiWindowCtx *args)
         EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .now_ms = clock_milliseconds());
     }
     char text[GUI_WINDOW_LOGON_MAX_LEN + 32u];
-    VerbaLinea now = {text, sizeof(text), 0ULL};
+    VerbaLinea now = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_decimal(&now, booted, 1u);
     mmgr_line_ch(&now, ' ');
     mmgr_line_put(&now, logon);
@@ -58,9 +60,11 @@ void window_wordmark_read(const GuiWindowCtx *args)
 void window_group_read(const GuiWindowCtx *args)
 {
     char group_text[64];
-    const char *const group = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = GUI_WINDOW_GROUP_KEY, .out = group_text, .capacity = sizeof(group_text)});
-    for (unsigned int at = 0u; (group != NULL) && (at < cli_view_tools_count); at += 1u)
+    const char *const group = state_entry_value(&(StateEntryCfg){.entries = args->entries,
+                                                                 .key = GUI_WINDOW_GROUP_KEY,
+                                                                 .out = group_text,
+                                                                 .capacity = EMBED_SIZEOF(group_text)});
+    for (unsigned int at = 0u; (group != EMBED_NULL) && (at < cli_view_tools_count); at += 1u)
     {
         if ((EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                         .at = at) == TOOL_DOCK_LEFT) &&

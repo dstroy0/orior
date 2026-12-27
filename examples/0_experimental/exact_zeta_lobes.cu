@@ -111,8 +111,8 @@ typedef struct
     int same;
 } LobesStage;
 
-// a cell of `count` elements of `size` bytes, cleared, on the temporary tier where `ephemeral` is 1. NULL where the
-// pool cannot meet it
+// a cell of `count` elements of `size` bytes, cleared, on the temporary tier where `ephemeral` is 1. EMBED_NULL where
+// the pool cannot meet it
 static void *lobes_cleared(unsigned long long count, unsigned long long size, int ephemeral)
 {
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, ephemeral);
@@ -122,7 +122,7 @@ static void *lobes_cleared(unsigned long long count, unsigned long long size, in
 static void lobes_check(SimResults *job, int passed, const char *front, const char *name, const char *back)
 {
     char text[LOBES_CHECK_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, front);
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, back);
@@ -132,7 +132,7 @@ static void lobes_check(SimResults *job, int passed, const char *front, const ch
 static unsigned int lobes_step(LobesProgram *program, EngineRecordOperation operation, unsigned int left,
                                unsigned int right, unsigned int member)
 {
-    if (program->steps != NULL)
+    if (program->steps != EMBED_NULL)
     {
         if (program->count >= program->room)
         {
@@ -156,7 +156,7 @@ static unsigned int lobes_constant(LobesProgram *program, unsigned long long val
 static unsigned int lobes_field(LobesProgram *program, unsigned int bits)
 {
     const unsigned int field = program->field_count;
-    if (program->field_bits != NULL)
+    if (program->field_bits != EMBED_NULL)
     {
         if (field >= program->field_room)
         {
@@ -179,7 +179,7 @@ static unsigned int lobes_read(LobesProgram *program, unsigned int field)
 // the output `step`, its name `name` and `index`, and its exponent, put at the end of the stage's outputs
 static void lobes_output(LobesStage *stage, const char *name, long long index, unsigned int step, long long exponent)
 {
-    if (stage->outputs != NULL)
+    if (stage->outputs != EMBED_NULL)
     {
         if (stage->output_count >= stage->output_room)
         {
@@ -200,16 +200,17 @@ static int lobes_stage_taken(LobesStage *stage)
     program->room = program->count;
     program->field_room = program->field_count;
     stage->output_room = stage->output_count;
-    program->steps = (EngineRecordStep *)lobes_cleared(program->room, sizeof(EngineRecordStep), 0);
-    program->field_bits = (unsigned int *)lobes_cleared(program->field_room, sizeof(unsigned int), 0);
-    program->field_offset = (unsigned int *)lobes_cleared(program->field_room, sizeof(unsigned int), 0);
-    stage->outputs = (unsigned int *)lobes_cleared(stage->output_room, sizeof(unsigned int), 0);
-    stage->names = (LobesName *)lobes_cleared(stage->output_room, sizeof(LobesName), 0);
+    program->steps = (EngineRecordStep *)lobes_cleared(program->room, EMBED_SIZEOF(EngineRecordStep), 0);
+    program->field_bits = (unsigned int *)lobes_cleared(program->field_room, EMBED_SIZEOF(unsigned int), 0);
+    program->field_offset = (unsigned int *)lobes_cleared(program->field_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->outputs = (unsigned int *)lobes_cleared(stage->output_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->names = (LobesName *)lobes_cleared(stage->output_room, EMBED_SIZEOF(LobesName), 0);
     program->count = 0u;
     program->field_count = 0u;
     stage->output_count = 0u;
-    const int taken = (program->steps != NULL) && (program->field_bits != NULL) && (program->field_offset != NULL) &&
-                      (stage->outputs != NULL) && (stage->names != NULL);
+    const int taken = (program->steps != EMBED_NULL) && (program->field_bits != EMBED_NULL) &&
+                      (program->field_offset != EMBED_NULL) && (stage->outputs != EMBED_NULL) &&
+                      (stage->names != EMBED_NULL);
     program->full = program->full || !taken;
     return taken;
 }
@@ -248,8 +249,8 @@ static void lobes_build(LobesStage *stage, unsigned int b, long long big_e, cons
     const LobesReal z = {zt, -(long long)b};
     const unsigned int top = curves - 1u;
     // the powers of X, a cell of the temporary tier that the call gives back
-    unsigned int *const x_power = (unsigned int *)lobes_cleared(curves, sizeof(unsigned int), 1);
-    if (x_power == NULL)
+    unsigned int *const x_power = (unsigned int *)lobes_cleared(curves, EMBED_SIZEOF(unsigned int), 1);
+    if (x_power == EMBED_NULL)
     {
         program->full = 1;
         return;
@@ -328,7 +329,7 @@ static void lobes_log_build(LobesStage *stage, unsigned int b, unsigned int nu_b
 
 static int lobes_word(PlatformFile *in, long long *value)
 {
-    return platform_file_read_items(value, sizeof(long long), 1u, in) == 1u;
+    return platform_file_read_items(value, EMBED_SIZEOF(long long), 1u, in) == 1u;
 }
 
 // a mantissa of the input: its magnitude's limbs, its sign, and the signed width that represents it
@@ -338,10 +339,10 @@ static int lobes_mantissa(PlatformFile *in, LobesMantissa *mantissa)
     int read = lobes_word(in, &limbs) && (limbs >= 0) && (limbs < (1 << 20));
     // the magnitude, a cell of the persistent tier at the count the input gives: the program reads it once and keeps it
     mantissa->limbs = read ? (unsigned int)limbs : 0u;
-    mantissa->magnitude = (unsigned int *)lobes_cleared(mantissa->limbs, sizeof(unsigned int), 0);
-    read =
-        read && (mantissa->magnitude != NULL) &&
-        (platform_file_read_items(mantissa->magnitude, sizeof(unsigned int), mantissa->limbs, in) == mantissa->limbs);
+    mantissa->magnitude = (unsigned int *)lobes_cleared(mantissa->limbs, EMBED_SIZEOF(unsigned int), 0);
+    read = read && (mantissa->magnitude != EMBED_NULL) &&
+           (platform_file_read_items(mantissa->magnitude, EMBED_SIZEOF(unsigned int), mantissa->limbs, in) ==
+            mantissa->limbs);
     read = read && lobes_word(in, &mantissa->sign);
     unsigned int width = read ? (32u * mantissa->limbs) : 0u;
     while ((width > 0u) && (((mantissa->magnitude[(width - 1u) / 32u] >> ((width - 1u) % 32u)) & 1u) == 0u))
@@ -370,8 +371,8 @@ static void lobes_put(unsigned int *record, unsigned int offset, unsigned int bi
 {
     // the value's words, a cell of the temporary tier at the width the field takes, that the call gives back
     const unsigned int words = (bits + 31u) / 32u + 1u;
-    unsigned int *const word = (unsigned int *)lobes_cleared(words, sizeof(unsigned int), 1);
-    if (word == NULL)
+    unsigned int *const word = (unsigned int *)lobes_cleared(words, EMBED_SIZEOF(unsigned int), 1);
+    if (word == EMBED_NULL)
     {
         return;
     }
@@ -403,8 +404,8 @@ static void lobes_put(unsigned int *record, unsigned int offset, unsigned int bi
 static void lobes_open_shared(LobesStage *stage)
 {
     stage->shared_count = (stage->program.shared_bits + 31u) / 32u + 1u;
-    stage->shared = (unsigned int *)lobes_cleared(stage->shared_count, sizeof(unsigned int), 1);
-    stage->program.full = stage->program.full || (stage->shared == NULL);
+    stage->shared = (unsigned int *)lobes_cleared(stage->shared_count, EMBED_SIZEOF(unsigned int), 1);
+    stage->program.full = stage->program.full || (stage->shared == EMBED_NULL);
 }
 
 // nu 2^b into the stage's field `field`
@@ -417,9 +418,9 @@ static void lobes_put_floor(LobesStage *stage, unsigned int field, unsigned long
 
 static void lobes_open_stage(LobesStage *stage, const char *name)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = EMBED_SIZEOF(*stage), .val = 0);
     stage->name = name;
-    stage->record = NULL;
+    stage->record = EMBED_NULL;
 }
 
 // imprints and arranges a stage's program, and reports where the imprint stops when it does
@@ -427,9 +428,9 @@ static int lobes_position(SimResults *job, LobesStage *stage, EngineError *error
 {
     LobesProgram *const program = &stage->program;
     const unsigned int fields = program->field_count;
-    const KeymathRecordRequest encode = {
-        program->steps, program->count, program->field_bits, fields, 1u, stage->outputs, stage->output_count, NULL, 0u,
-        &stage->key,    error};
+    const KeymathRecordRequest encode = {program->steps, program->count,      program->field_bits, fields, 1u,
+                                         stage->outputs, stage->output_count, EMBED_NULL,          0u,     &stage->key,
+                                         error};
     int ok = !program->full && (keymath_record_encode(&encode) != KEYMATH_ERROR);
     if (!ok && !program->full)
     {
@@ -494,8 +495,9 @@ static int lobes_position(SimResults *job, LobesStage *stage, EngineError *error
 // the bytes a stage occupies on the device over `lanes` lanes
 static unsigned long long lobes_declared(const LobesStage *stage, unsigned long long lanes)
 {
-    return lanes * stage->layout.out_limbs * sizeof(unsigned int) + stage->shared_count * sizeof(unsigned int) +
-           (unsigned long long)stage->layout.steps * sizeof(DeviceRecordStep);
+    return lanes * stage->layout.out_limbs * EMBED_SIZEOF(unsigned int) +
+           stage->shared_count * EMBED_SIZEOF(unsigned int) +
+           (unsigned long long)stage->layout.steps * EMBED_SIZEOF(DeviceRecordStep);
 }
 
 // loads a stage onto the device, runs every lane, and checks the host's first `checked` records against the device's
@@ -506,29 +508,31 @@ static int lobes_sweep(SimResults *job, LobesStage *stage, unsigned long long la
     int ok = cycle_record_load(&stage->layout, &stage->record, error) != CYCLE_ERROR;
     lobes_check(job, ok, "the ", name, " program loads onto the device");
     const unsigned int out_limbs = stage->layout.out_limbs;
-    unsigned int *device_shared = NULL;
-    unsigned int *device_out = NULL;
+    unsigned int *device_shared = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
     ok = ok &&
-         (platform_device_room_taken(stage->shared_count * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&device_shared)) &&
-         (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(stage->shared_count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                     1, (void **)&device_shared)) &&
+         (platform_device_room_taken(lanes * out_limbs * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_out)) &&
-         (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * EMBED_SIZEOF(unsigned int)));
     const CycleRecordRunRequest run = {
-        stage->record, {device_shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, lanes, device_out, error};
+        stage->record, {device_shared, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, lanes, device_out,
+        error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     lobes_check(job, ok, "every lane of the cell runs the ", name, " program on the device");
     // the records and the host's records, cells of the temporary tier, each 0 before it fills
     stage->record_count = ok ? (lanes * out_limbs) : 0ULL;
-    stage->records = (unsigned int *)lobes_cleared(stage->record_count, sizeof(unsigned int), 1);
-    unsigned int *const host_out = (unsigned int *)lobes_cleared(checked * out_limbs, sizeof(unsigned int), 1);
-    ok = ok && (stage->records != NULL) && (host_out != NULL) &&
-         (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
+    stage->records = (unsigned int *)lobes_cleared(stage->record_count, EMBED_SIZEOF(unsigned int), 1);
+    unsigned int *const host_out = (unsigned int *)lobes_cleared(checked * out_limbs, EMBED_SIZEOF(unsigned int), 1);
+    ok = ok && (stage->records != EMBED_NULL) && (host_out != EMBED_NULL) &&
+         (platform_device_crossed_out(stage->records, device_out, stage->record_count * EMBED_SIZEOF(unsigned int)));
     const CycleRecordHostRequest host = {
-        &stage->layout, {stage->shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, checked, host_out, error};
+        &stage->layout, {stage->shared, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, checked, host_out,
+        error};
     stage->same = ok && (cycle_record_run_host(&host) == (long)checked) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = stage->records,
-                              .bytes = checked * out_limbs * sizeof(unsigned int)) == 0);
+                              .bytes = checked * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     lobes_check(job, stage->same, "the host's ", name, " records equal the device's word for word");
     platform_cell_released(host_out, platform_place_g_program_owner);
     platform_device_given(device_shared, platform_place_g_program_owner);
@@ -589,14 +593,14 @@ static void lobes_write(PlatformFile *out, const LobesStage *stage, unsigned lon
         mmgr_line_decimal(platform_file_line(out), stage->layout.steps, 1u);
         mmgr_line_put(platform_file_line(out), " compiled ");
         mmgr_line_decimal_signed(platform_file_line(out),
-                                 (stage->record != NULL) ? cycle_record_compiled(stage->record) : 0);
+                                 (stage->record != EMBED_NULL) ? cycle_record_compiled(stage->record) : 0);
         mmgr_line_put(platform_file_line(out), "\n");
     }
 }
 
 static void lobes_release(LobesStage *stage)
 {
-    if (stage->record != NULL)
+    if (stage->record != EMBED_NULL)
     {
         cycle_record_release(stage->record);
     }
@@ -629,7 +633,7 @@ int program_main(int count, char **arguments)
     }
     PlatformFile *in = platform_file_open(arguments[1], "rb");
     long long header[7] = {0, 0, 0, 0, 0, 0, 0};
-    int read = (in != NULL);
+    int read = (in != EMBED_NULL);
     for (unsigned int at = 0u; read && (at < 7u); at += 1u)
     {
         read = lobes_word(in, &header[at]);
@@ -647,8 +651,8 @@ int program_main(int count, char **arguments)
     // The input, cells of the persistent tier at the counts the input gives: the program reads it once and keeps it to
     // its end. The mantissas of curve n are mantissas[starts[n]] up to mantissas[starts[n + 1]]
     unsigned long long *const starts =
-        (unsigned long long *)lobes_cleared(curves + 1ULL, sizeof(unsigned long long), 0);
-    read = read && (starts != NULL);
+        (unsigned long long *)lobes_cleared(curves + 1ULL, EMBED_SIZEOF(unsigned long long), 0);
+    read = read && (starts != EMBED_NULL);
     for (unsigned int n = 0u; read && (n < curves); n += 1u)
     {
         long long terms = 0;
@@ -656,9 +660,9 @@ int program_main(int count, char **arguments)
         starts[n + 1u] = starts[n] + (read ? (unsigned long long)terms : 0ULL);
     }
     const unsigned long long mantissa_count = read ? starts[curves] : 0ULL;
-    LobesMantissa *const mantissas = (LobesMantissa *)lobes_cleared(mantissa_count, sizeof(LobesMantissa), 0);
-    LobesMantissa *const c_mantissas = (LobesMantissa *)lobes_cleared(log_terms, sizeof(LobesMantissa), 0);
-    read = read && (mantissas != NULL) && (c_mantissas != NULL);
+    LobesMantissa *const mantissas = (LobesMantissa *)lobes_cleared(mantissa_count, EMBED_SIZEOF(LobesMantissa), 0);
+    LobesMantissa *const c_mantissas = (LobesMantissa *)lobes_cleared(log_terms, EMBED_SIZEOF(LobesMantissa), 0);
+    read = read && (mantissas != EMBED_NULL) && (c_mantissas != EMBED_NULL);
     for (unsigned long long at = 0ULL; read && (at < mantissa_count); at += 1ULL)
     {
         read = lobes_mantissa(in, &mantissas[at]);
@@ -667,7 +671,7 @@ int program_main(int count, char **arguments)
     {
         read = lobes_mantissa(in, &c_mantissas[k]);
     }
-    if (in != NULL)
+    if (in != EMBED_NULL)
     {
         platform_file_close(in);
     }
@@ -688,7 +692,7 @@ int program_main(int count, char **arguments)
     // each program has two builds: the first counts its steps, fields and outputs, and the second fills cells at those
     // counts
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     LobesStage curve_stage;
     lobes_open_stage(&curve_stage, "curves");
     lobes_build(&curve_stage, b, big_e, mantissas, starts, curves);
@@ -713,9 +717,10 @@ int program_main(int count, char **arguments)
                 const LobesMantissa *const mantissa = &mantissas[starts[n] + j];
                 const unsigned int shift = b * (magnitude_count - 1u - j);
                 const unsigned int shifted_count = mantissa->limbs + shift / 32u + 1u;
-                unsigned int *const positioned = (unsigned int *)lobes_cleared(shifted_count, sizeof(unsigned int), 1);
-                curve_stage.program.full = curve_stage.program.full || (positioned == NULL);
-                if (positioned != NULL)
+                unsigned int *const positioned =
+                    (unsigned int *)lobes_cleared(shifted_count, EMBED_SIZEOF(unsigned int), 1);
+                curve_stage.program.full = curve_stage.program.full || (positioned == EMBED_NULL);
+                if (positioned != EMBED_NULL)
                 {
                     lobes_shifted(mantissa->magnitude, mantissa->limbs, shift, positioned);
                     lobes_put(curve_stage.shared, curve_stage.program.field_offset[field],
@@ -757,14 +762,14 @@ int program_main(int count, char **arguments)
     ok = ok && lobes_sweep(&job, &curve_stage, lanes, checked, &error);
     ok = ok && lobes_sweep(&job, &log_stage, lanes, checked, &error);
 
-    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
-    if (out != NULL)
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : EMBED_NULL;
+    if (out != EMBED_NULL)
     {
         lobes_write(out, &curve_stage, lanes);
         lobes_write(out, &log_stage, lanes);
         platform_file_close(out);
     }
-    sim_check(&job, out != NULL, "the records are written out");
+    sim_check(&job, out != EMBED_NULL, "the records are written out");
 
     lobes_release(&curve_stage);
     lobes_release(&log_stage);

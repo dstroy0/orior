@@ -50,7 +50,7 @@ static const TowerLiftingStep s_tower_test_four_tap[2] = {
     {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2}, {-1, 9, 9, -1}, 8u, 4u}, {TOWER_BAND_LOW, 1, 2u, {-1, 0}, {1, 1}, 2u, 2u}};
 
 static const TowerTestRuleset s_tower_test_ruleset[TOWER_TEST_RULESETS] = {
-    {"the kernels' 5/3, no ruleset named", NULL, 0u, 1},
+    {"the kernels' 5/3, no ruleset named", EMBED_NULL, 0u, 1},
     {"the 5/3 named as its two steps", s_tower_test_five_three, 2u, 1},
     {"the S transform", s_tower_test_s_transform, 2u, 0},
     {"a four-tap predict and the 5/3's update", s_tower_test_four_tap, 2u, 0}};
@@ -125,7 +125,7 @@ static unsigned int tower_test_checked(TowerTestLoaded *loaded, const TowerTestR
 {
     const unsigned int volumes = TOWER_TEST_VOLUMES;
     unsigned int *const out = tower_test_words((unsigned long long)volumes * loaded->layout.out_limbs);
-    *ran = (out != NULL) && tower_test_run(loaded, run->atoms, volumes, out);
+    *ran = (out != EMBED_NULL) && tower_test_run(loaded, run->atoms, volumes, out);
     const unsigned int matched =
         (*ran != 0) ? tower_test_matches(loaded, out, registers, lanes, expected, volumes) : 0u;
     platform_cell_released(out, platform_place_g_program_owner);
@@ -142,8 +142,8 @@ static void tower_test_ruleset(SimResults *results, const unsigned long long ext
     TowerTestRun *const run = &s_tower_test_run;
     const unsigned int volumes = TOWER_TEST_VOLUMES;
     const unsigned long long values = (unsigned long long)volumes * lanes;
-    const TowerLiftingStep *const rules = (ruleset->rules != NULL) ? ruleset->rules : s_tower_test_five_three;
-    const unsigned int rule_count = (ruleset->rules != NULL) ? ruleset->rule_count : 2u;
+    const TowerLiftingStep *const rules = (ruleset->rules != EMBED_NULL) ? ruleset->rules : s_tower_test_five_three;
+    const unsigned int rule_count = (ruleset->rules != EMBED_NULL) ? ruleset->rule_count : 2u;
     tower_test_run_begun(run, lanes);
     for (unsigned long long at = 0ULL; at < values; at += 1ULL)
     {
@@ -312,8 +312,8 @@ static void tower_test_operation_stack(SimResults *results, const unsigned long 
     }
     // the records are ephemeral: the call takes them on the temporary tier and gives them back before it returns
     unsigned int *const out =
-        (ok != 0) ? tower_test_words((unsigned long long)volumes * operation.layout.out_limbs) : NULL;
-    ok = ok && (out != NULL) && tower_test_run(&operation, run->atoms, volumes, out);
+        (ok != 0) ? tower_test_words((unsigned long long)volumes * operation.layout.out_limbs) : EMBED_NULL;
+    ok = ok && (out != EMBED_NULL) && tower_test_run(&operation, run->atoms, volumes, out);
     sim_check(results, ok,
               "F . T^-1 encodes, arranges and loads as one program, and the device's records equal the host's");
     unsigned int matched = 0u;
@@ -466,11 +466,11 @@ static void tower_test_errors(SimResults *results)
         steps_out[at] = EngineRecordStep{ENGINE_RECORD_CONSTANT, 7u, 0u, 0u};
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned int count = 1u;
     TowerRecordRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = pair, .bytes = sizeof(request.extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = pair, .bytes = EMBED_SIZEOF(request.extent));
     request.in_registers = fields;
     request.out_registers = out;
     request.count = &count;
@@ -479,7 +479,7 @@ static void tower_test_errors(SimResults *results)
     const int later =
         (tower_record_lift(&request) == TOWER_ERROR) && (count == 1u) && (error.type == ENGINE_ERROR_REQUEST);
     sim_check(results, later, "a register that is not an earlier step errors, and the count is left as it was");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     count = 2u;
     request.steps = steps_out;
     request.step_capacity = 3u;
@@ -491,9 +491,9 @@ static void tower_test_errors(SimResults *results)
         unchanged = unchanged && (steps_out[at].operation == ENGINE_RECORD_CONSTANT) && (steps_out[at].left == 7u);
     }
     sim_check(results, small && unchanged, "a capacity too small errors before a step is written");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = empty, .bytes = sizeof(request.extent));
-    request.steps = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = empty, .bytes = EMBED_SIZEOF(request.extent));
+    request.steps = EMBED_NULL;
     const int nothing =
         (tower_record_lift(&request) == TOWER_ERROR) && (count == 2u) && (error.type == ENGINE_ERROR_REQUEST);
     sim_check(results, nothing, "an extent with no samples errors");
@@ -501,11 +501,11 @@ static void tower_test_errors(SimResults *results)
     TowerLiftingStep malformed[3] = {{TOWER_BAND_HIGH, -1, 1u, {0}, {0}, 0u, 0u},
                                      {TOWER_BAND_HIGH, -1, 0u, {0}, {1}, 0u, 0u},
                                      {TOWER_BAND_LOW, 2, 1u, {0}, {1}, 0u, 0u}};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = pair, .bytes = sizeof(request.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = pair, .bytes = EMBED_SIZEOF(request.extent));
     int errored = 1;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         request.rules = &malformed[at];
         request.rule_count = 1u;
         errored = errored && (tower_record_lift(&request) == TOWER_ERROR) && (count == 2u) &&
@@ -531,21 +531,21 @@ int program_main(int count, char **arguments)
     // The count pass runs the blocks on the host first, and the job declares the most that the device holds at once.
     // Its line has no buffer, so it writes nothing, and its checks stay apart from the run's
     SimResults counting = results;
-    counting.line = mmgr_line_over(NULL, 0u);
-    tower_test_counting_set(1, max * sizeof(unsigned short), max);
+    counting.line = mmgr_line_over(EMBED_NULL, 0u);
+    tower_test_counting_set(1, max * EMBED_SIZEOF(unsigned short), max);
     for (unsigned int block = 0u; block < TOWER_TEST_BLOCKS; block += 1u)
     {
-        tower_test_block(&counting, s_tower_test_extent[block], NULL);
+        tower_test_block(&counting, s_tower_test_extent[block], EMBED_NULL);
     }
     tower_test_counting_set(0, 0ULL, 0ULL);
     int ok = sim_job_submit(&results, "record_tower_test", count, arguments, tower_test_counted());
     // the tower's cells, taken once for the largest block before the blocks run
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     ok = ok && tower_reserve(max, 0u, &reserve_error);
-    unsigned short *device_volume = NULL;
+    unsigned short *device_volume = EMBED_NULL;
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken((embed_word)max * sizeof(unsigned short),
+                                !platform_device_room_taken((embed_word)max * EMBED_SIZEOF(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_volume),
                                 "the kernels' volume");
     // a sweep whose frame passes the stack limit grows it, and the local memory that reserves is reserved until the

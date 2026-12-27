@@ -5,7 +5,7 @@
 
 void input_event_handle(const InputEventCfg *args)
 {
-    if ((args->input->type < INPUT_TYPES) && (args->handlers->by_type[args->input->type] != NULL))
+    if ((args->input->type < INPUT_TYPES) && (args->handlers->by_type[args->input->type] != EMBED_NULL))
     {
         EMBED_CALL(args->handlers->by_type[args->input->type], InputHandlerCfg, .window = args->window,
                    .input = args->input);

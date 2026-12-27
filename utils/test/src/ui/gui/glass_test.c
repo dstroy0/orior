@@ -46,8 +46,8 @@ int program_main(int word_count, char **words)
                .color = palette->background_fill);
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = &plain, .rect = (Rect){10, 10, 100, 40},
                .radius = 7u, .color = palette->glass);
-    EMBED_CALL(glass_raster.draw, GlassRasterCfg, .raster = &raster, .rect = (Rect){10, 10, 100, 40},
-               .radius = 7u, .tint = palette->glass, .grain = palette->grain);
+    EMBED_CALL(glass_raster.draw, GlassRasterCfg, .raster = &raster, .rect = (Rect){10, 10, 100, 40}, .radius = 7u,
+               .tint = palette->glass, .grain = palette->grain);
     cli_check(raster.pixels[(30u * 200u) + 60u] != palette->background_fill, "the pane is tinted over the ground");
     unsigned int grained = 0u;
     for (unsigned int x = 20u; x < 100u; x += 1u)
@@ -63,14 +63,14 @@ int program_main(int word_count, char **words)
     // twice the tint thus shows as two panes do
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole,
                .color = palette->background_fill);
-    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = &raster,
-               .rect = (Rect){10, 10, 100, 40}, .radius = 0u, .color = palette->glass);
-    EMBED_CALL(glass_raster.draw, GlassRasterCfg, .raster = &raster, .rect = (Rect){10, 10, 100, 40},
-               .radius = 0u, .tint = palette->glass, .grain = palette->grain);
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = &raster, .rect = (Rect){10, 10, 100, 40},
+               .radius = 0u, .color = palette->glass);
+    EMBED_CALL(glass_raster.draw, GlassRasterCfg, .raster = &raster, .rect = (Rect){10, 10, 100, 40}, .radius = 0u,
+               .tint = palette->glass, .grain = palette->grain);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &plain, .rect = whole,
                .color = palette->background_fill);
-    EMBED_CALL(glass_raster.draw, GlassRasterCfg, .raster = &plain, .rect = (Rect){10, 10, 100, 40},
-               .radius = 0u, .tint = palette->glass, .grain = palette->grain);
+    EMBED_CALL(glass_raster.draw, GlassRasterCfg, .raster = &plain, .rect = (Rect){10, 10, 100, 40}, .radius = 0u,
+               .tint = palette->glass, .grain = palette->grain);
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = &plain, .rect = (Rect){10, 10, 100, 40},
                .radius = 0u, .color = palette->glass);
     unsigned int alike = 0u;
@@ -79,10 +79,10 @@ int program_main(int word_count, char **words)
         alike += (raster.pixels[(30u * 200u) + x] == plain.pixels[(30u * 200u) + x]) ? 1u : 0u;
     }
     cli_check(alike < 80u, "the grain over the tint and the tint over the grain differ, the grain lying where it lies");
-    plain.pixels = NULL;
+    plain.pixels = EMBED_NULL;
     plain.width = 0u;
     plain.height = 0u;
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

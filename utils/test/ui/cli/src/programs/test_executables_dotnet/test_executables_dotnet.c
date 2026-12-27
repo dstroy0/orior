@@ -11,8 +11,8 @@
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// The system's DOTNET_ROOT, NULL for none, and the places where .NET installs for every user, two at max. Also the
-// program that a .NET build made, NULL where the call finds none
+// The system's DOTNET_ROOT, EMBED_NULL for none, and the places where .NET installs for every user, two at max. Also
+// the program that a .NET build made, EMBED_NULL where the call finds none
 static const char *s_dotnet_root;
 static const char *s_installed[2];
 static unsigned int s_installed_count;
@@ -28,7 +28,7 @@ static unsigned int s_grants;
 
 static int environment_given(const QueryNameValueCtx *args)
 {
-    if (s_dotnet_root == NULL)
+    if (s_dotnet_root == EMBED_NULL)
     {
         return 0;
     }
@@ -49,7 +49,7 @@ static unsigned int installed_given(const ExecutablesSystemPositionsCtx *args)
 
 static int artifact_given(const ExecutablesNameOutErrMsgCtx *args)
 {
-    if (s_artifact == NULL)
+    if (s_artifact == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "no program");
         return 0;
@@ -64,7 +64,7 @@ static char *warn_given(const ExecutablesSpecCtx *args)
         &(MemoriaCfg){.dst = args->folder_out, .src = s_spec_folder, .bytes = CLI_UNITY_LENGTH(s_spec_folder) + 1u});
     if (!s_warned)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const warned = g_platform_guard->temporary_buf_alloc(8u, g_executables_owner);
     memor.cpy(&(MemoriaCfg){.dst = warned, .src = "warned", .bytes = 7u});
@@ -102,7 +102,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -145,7 +145,7 @@ static const ExecutablesTextEachNs s_test_missing = {.pyinstaller_missing = miss
 // the folder of a case's tree, and what the call printed, each line after a `|`
 static char s_dir[PATH_MAX_LEN];
 static char s_printed[8192];
-static VerbaLinea s_print = {s_printed, sizeof(s_printed), 0ULL};
+static VerbaLinea s_print = {s_printed, EMBED_SIZEOF(s_printed), 0ULL};
 
 static void line_printed(const EachLineSizeCfg *args)
 {
@@ -175,7 +175,7 @@ static void advised(const char *id)
     s_print.at = 0ULL;
     s_printed[0] = '\0';
     executables_built_advice(&(ExecutablesRootCfg){
-        .root = s_dir, .id = id, .lines = NULL, .sink = {.print = line_printed, .context = &s_print}});
+        .root = s_dir, .id = id, .lines = EMBED_NULL, .sink = {.print = line_printed, .context = &s_print}});
 }
 
 // the runtimeconfig.json of the case's program App.dll written from `text`, and the program named
@@ -198,10 +198,10 @@ void setUp(void)
     s_dotnet_root = s_root;
     s_installed[0] = s_global;
     s_installed_count = 1u;
-    s_artifact = NULL;
+    s_artifact = EMBED_NULL;
     s_spec_folder = s_dir;
     s_warned = 1;
-    s_modules = NULL;
+    s_modules = EMBED_NULL;
     s_module_count = 0u;
     s_grants = ~0u;
     s_guard = *pool_guard();
@@ -273,7 +273,7 @@ void test_a_framework_with_no_name_version_or_numbers_is_passed_over(void)
 {
     config_written("{\"runtimeOptions\": {\"frameworks\": [{\"name\": \"Old.App\"}, {\"version\": \"1\"}, {\"name\": "
                    "\"Old.App\", \"version\": \"x.99999999999\"}], \"framework\": 7}}");
-    s_dotnet_root = NULL;
+    s_dotnet_root = EMBED_NULL;
     s_installed_count = 0u;
     advised("executable/App.csproj:App");
     CLI_TEST_ASSERT_CONTAINS("Old.App", s_printed);
@@ -325,8 +325,8 @@ void test_a_programs_config_is_named_from_its_own_name_wherever_it_lies(void)
                .sink = {.print = line_printed, .context = &s_print});
     EMBED_CALL(cli_dotnet_missing, ExecutablesDotnetCtx, .file = "",
                .sink = {.print = line_printed, .context = &s_print});
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     EMBED_CALL(cli_dotnet_missing, ExecutablesDotnetCtx, .file = s_long,
                .sink = {.print = line_printed, .context = &s_print});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_print.at);
@@ -336,22 +336,22 @@ void test_a_runtime_not_found_names_the_program_by_its_last_part(void)
 {
     static const char s_framework[] = "{\"name\": \"A\", \"version\": \"1\"}";
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     Json json;
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = s_framework, .size = sizeof(s_framework) - 1u, .nodes_more = 0u, .text_more = 0ULL,
+                   .text = s_framework, .size = EMBED_SIZEOF(s_framework) - 1u, .nodes_more = 0u, .text_more = 0ULL,
                    .err_msg = &err_msg, .owner = g_executables_owner);
     s_print.at = 0ULL;
     cli_framework_check_print(&(ExecutablesDotnetCtx){.json = &json,
                                                       .framework = root,
-                                                      .positions = NULL,
+                                                      .positions = EMBED_NULL,
                                                       .position_count = 0u,
                                                       .file = "C:\\out\\App.dll",
                                                       .sink = {.print = line_printed, .context = &s_print}});
     cli_framework_check_print(&(ExecutablesDotnetCtx){.json = &json,
                                                       .framework = root,
-                                                      .positions = NULL,
+                                                      .positions = EMBED_NULL,
                                                       .position_count = 0u,
                                                       .file = "Plain.dll",
                                                       .sink = {.print = line_printed, .context = &s_print}});
@@ -373,11 +373,11 @@ void test_a_module_pyinstaller_missed_that_the_trees_own_code_imports_is_named_w
     cli_unity_file(s_dir, "pkg/__init__.py", "");
     folder_made("plain");
     path_of("run.py", script);
-    VerbaLinea line = {s_script, sizeof(s_script), 0ULL};
+    VerbaLinea line = {s_script, EMBED_SIZEOF(s_script), 0ULL};
     mmgr_line_put(&line, script);
     mmgr_line_put(&line, " (top-level)");
     (void)mmgr_line_finish(&line);
-    line = (VerbaLinea){s_elsewhere, sizeof(s_elsewhere), 0ULL};
+    line = (VerbaLinea){s_elsewhere, EMBED_SIZEOF(s_elsewhere), 0ULL};
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "x/run.py (top-level)");
     (void)mmgr_line_finish(&line);
@@ -390,7 +390,7 @@ void test_a_module_pyinstaller_missed_that_the_trees_own_code_imports_is_named_w
                                   "idna",     "run.py (top-level)",
                                   "certifi",  "sub/run.py (conditional, optional)",
                                   "zope",     ".hidden (top-level)"};
-    memor.cpy(&(MemoriaCfg){.dst = s_list, .src = list, .bytes = sizeof(list)});
+    memor.cpy(&(MemoriaCfg){.dst = s_list, .src = list, .bytes = EMBED_SIZEOF(list)});
     s_modules = s_list;
     s_module_count = 9u;
     advised("executable/app.spec:app");
@@ -414,11 +414,11 @@ void test_a_script_is_the_trees_own_only_under_the_specs_folder(void)
 {
     static char s_back[PATH_MAX_LEN + 16u];
     static char s_other[PATH_MAX_LEN + 16u];
-    VerbaLinea line = {s_back, sizeof(s_back), 0ULL};
+    VerbaLinea line = {s_back, EMBED_SIZEOF(s_back), 0ULL};
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "\\run.py (top-level)");
     (void)mmgr_line_finish(&line);
-    line = (VerbaLinea){s_other, sizeof(s_other), 0ULL};
+    line = (VerbaLinea){s_other, EMBED_SIZEOF(s_other), 0ULL};
     mmgr_line_put(&line, "/");
     for (unsigned long long at = 0ULL; at < (CLI_UNITY_LENGTH(s_dir) + 4ULL); at += 1ULL)
     {
@@ -465,7 +465,7 @@ void test_a_module_whose_place_is_too_long_to_name_is_not_the_trees_own(void)
     advised("executable/app.spec:app");
     TEST_ASSERT_EQUAL_STRING("", s_printed);
     // a real folder whose path leaves no room for its __init__.py
-    VerbaLinea line = {s_deep, sizeof(s_deep), 0ULL};
+    VerbaLinea line = {s_deep, EMBED_SIZEOF(s_deep), 0ULL};
     mmgr_line_put(&line, s_dir);
     while (line.at < 840ULL)
     {
@@ -478,7 +478,7 @@ void test_a_module_whose_place_is_too_long_to_name_is_not_the_trees_own(void)
     char made[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_deep, .relative = s_top, .joined = made);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = made));
-    line = (VerbaLinea){s_importer, sizeof(s_importer), 0ULL};
+    line = (VerbaLinea){s_importer, EMBED_SIZEOF(s_importer), 0ULL};
     mmgr_line_put(&line, s_top);
     mmgr_line_put(&line, ".sub (top-level)");
     (void)mmgr_line_finish(&line);

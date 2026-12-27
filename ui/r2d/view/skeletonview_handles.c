@@ -23,7 +23,7 @@ static void handles_end(const SkeletonviewCtx *args, unsigned int at, float *x, 
 
 unsigned int skeletonview_handle_found(const SkeletonviewCtx *args)
 {
-    if ((args->shown->handles == NULL) ||
+    if ((args->shown->handles == EMBED_NULL) ||
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
     {
         return 0u;
@@ -63,7 +63,7 @@ void skeletonview_handles_draw(const SkeletonviewCtx *args)
 {
     const float *const shown = args->shown->handles;
     const Palette *const palette = args->work->palette;
-    if (shown == NULL)
+    if (shown == EMBED_NULL)
     {
         return;
     }

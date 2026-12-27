@@ -145,7 +145,7 @@ static void run_channel_standbys_filled(const char *list_name);
 // Where the carrier ended or outlasted the limit, the call reads its end into s_follower_answer. The return is the
 // result of that read, else 0. `*carried` is 1 where the carrier passed the record.
 //
-// Where `list_name` is not NULL, the record QRY_CARRIER_OPENED of the carrier starts the carriers on standby that
+// Where `list_name` is not EMBED_NULL, the record QRY_CARRIER_OPENED of the carrier starts the carriers on standby that
 // follow `list_name`
 static long run_channel_follower_waited(unsigned long long *at, unsigned long long limit_microseconds, int *carried,
                                         const char *list_name)
@@ -156,14 +156,14 @@ static long run_channel_follower_waited(unsigned long long *at, unsigned long lo
     while (!*carried && !ended && !out_of_time)
     {
         ended = interface_probe_polled(&s_follower, &s_follower_answer, RUN_FOLLOW_POLL_MICROSECONDS);
-        const QryRecord *record = NULL;
+        const QryRecord *record = EMBED_NULL;
         while (!*carried && qry_member_read(at, &record))
         {
             *carried = run_channel_record_named(record, QRY_ROUND_CARRIED);
             if (!s_follower_opened && run_channel_record_named(record, QRY_CARRIER_OPENED))
             {
                 s_follower_opened = 1;
-                if (list_name != NULL)
+                if (list_name != EMBED_NULL)
                 {
                     run_channel_standbys_filled(list_name);
                 }
@@ -179,15 +179,15 @@ static long run_channel_follower_waited(unsigned long long *at, unsigned long lo
     return interface_probe_ended(&s_follower, &s_follower_answer, out_of_time && !*carried, &error);
 }
 
-// The words of a carrier that follows the list `list_name`, with the words of the channel. Where `serial` is not NULL,
-// the carrier is on standby, and waits in the run from the place `place` on. `command` has room for RUN_CARRIER_WORDS
-// and 6 more words
+// The words of a carrier that follows the list `list_name`, with the words of the channel. Where `serial` is not
+// EMBED_NULL, the carrier is on standby, and waits in the run from the place `place` on. `command` has room for
+// RUN_CARRIER_WORDS and 6 more words
 static void run_channel_follow_command(const char **command, const char *list_name, const char *serial,
                                        const char *place)
 {
     unsigned int words = 1u;
     command[0] = s_channel.word[0];
-    if (serial != NULL)
+    if (serial != EMBED_NULL)
     {
         command[1] = "--standby";
         command[2] = serial;
@@ -201,7 +201,7 @@ static void run_channel_follow_command(const char **command, const char *list_na
     }
     command[words] = "--follow";
     command[words + 1u] = list_name;
-    command[words + 2u] = NULL;
+    command[words + 2u] = EMBED_NULL;
 }
 
 // A carrier on standby started for each RunStandby that does not run. Each waits in the run from the place that the run
@@ -219,18 +219,18 @@ static void run_channel_standbys_filled(const char *list_name)
         }
         if (place[0] == '\0')
         {
-            VerbaLinea place_line = {place, sizeof(place), 0ULL};
+            VerbaLinea place_line = {place, EMBED_SIZEOF(place), 0ULL};
             mmgr_line_decimal(&place_line, qry_member_settled(), 0u);
             (void)mmgr_line_finish(&place_line);
         }
         s_standby_serial += 1ULL;
-        VerbaLinea serial_line = {standby->serial, sizeof(standby->serial), 0ULL};
+        VerbaLinea serial_line = {standby->serial, EMBED_SIZEOF(standby->serial), 0ULL};
         mmgr_line_decimal(&serial_line, s_standby_serial, 0u);
         (void)mmgr_line_finish(&serial_line);
         const char *command[RUN_CARRIER_WORDS + 6u];
         run_channel_follow_command(command, list_name, standby->serial, place);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &standby->answer, .bytes = sizeof(standby->answer), .val = 0);
-        const InterfaceProbe probe = {command, NULL, 0ULL};
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &standby->answer, .bytes = EMBED_SIZEOF(standby->answer), .val = 0);
+        const InterfaceProbe probe = {command, EMBED_NULL, 0ULL};
         EngineError error = {0};
         (void)interface_probe_begun(&probe, &standby->running, &standby->answer, &error);
     }
@@ -250,7 +250,7 @@ static int run_channel_standby_called(void)
             continue;
         }
         standby->answer.output = s_carrier_output;
-        standby->answer.output_capacity = sizeof(s_carrier_output);
+        standby->answer.output_capacity = EMBED_SIZEOF(s_carrier_output);
         s_carrier_output[0] = '\0';
         if (interface_probe_polled(&standby->running, &standby->answer, 0ULL))
         {
@@ -312,11 +312,11 @@ static void run_channel_standbys_ended(void)
 static long run_channel_follower_begun(const char *list_name)
 {
     const char *command[RUN_CARRIER_WORDS + 6u];
-    run_channel_follow_command(command, list_name, NULL, NULL);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_follower_answer, .bytes = sizeof(s_follower_answer), .val = 0);
+    run_channel_follow_command(command, list_name, EMBED_NULL, EMBED_NULL);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_follower_answer, .bytes = EMBED_SIZEOF(s_follower_answer), .val = 0);
     s_follower_answer.output = s_carrier_output;
-    s_follower_answer.output_capacity = sizeof(s_carrier_output);
-    const InterfaceProbe probe = {command, NULL, 0ULL};
+    s_follower_answer.output_capacity = EMBED_SIZEOF(s_carrier_output);
+    const InterfaceProbe probe = {command, EMBED_NULL, 0ULL};
     EngineError error = {0};
     return interface_probe_begun(&probe, &s_follower, &s_follower_answer, &error);
 }
@@ -387,7 +387,7 @@ static void run_channel_follower_ended(void)
     (void)qry_member_append(QRY_ROUND_END, "", 0ULL, QRY_ORDINARY);
     unsigned long long at = qry_member_settled();
     int carried = 0;
-    const long ended = run_channel_follower_waited(&at, s_follower_limit, &carried, NULL);
+    const long ended = run_channel_follower_waited(&at, s_follower_limit, &carried, EMBED_NULL);
     qry_member_rings_settled();
     if (ended == 0L)
     {
@@ -435,11 +435,11 @@ static int run_channel_carried(RunQuestion *question)
     char blocks[16];
     char shared[16];
     char line[RUN_LINE_MAX_LEN];
-    run_channel_counted(place_text, sizeof(place_text), question->place);
-    run_channel_counted(launches, sizeof(launches), question->launches);
-    run_channel_counted(threads, sizeof(threads), question->threads);
-    run_channel_counted(blocks, sizeof(blocks), question->blocks);
-    run_channel_counted(shared, sizeof(shared), question->shared_bytes);
+    run_channel_counted(place_text, EMBED_SIZEOF(place_text), question->place);
+    run_channel_counted(launches, EMBED_SIZEOF(launches), question->launches);
+    run_channel_counted(threads, EMBED_SIZEOF(threads), question->threads);
+    run_channel_counted(blocks, EMBED_SIZEOF(blocks), question->blocks);
+    run_channel_counted(shared, EMBED_SIZEOF(shared), question->shared_bytes);
     if (!run_channel_write(question, code_name, cases_name))
     {
         question->outcome = RUN_NO_CHANNEL;
@@ -451,7 +451,8 @@ static int run_channel_carried(RunQuestion *question)
     RunQuestion *const one[1] = {question};
     const int listed = run_channel_relisted(one, 0u, 1u, 1);
     const unsigned long long airlock_began = run_channel_now();
-    const int checked = listed ? run_channel_checked(one, 0u, 1u, 1, question->refused, sizeof(question->refused)) : 1;
+    const int checked =
+        listed ? run_channel_checked(one, 0u, 1u, 1, question->refused, EMBED_SIZEOF(question->refused)) : 1;
     s_channel.airlock_nanoseconds += run_channel_now() - airlock_began;
     if (!checked)
     {
@@ -460,7 +461,7 @@ static int run_channel_carried(RunQuestion *question)
     }
     // the count of registers that the check left the question, which the call passes to the carrier
     run_channel_list_line(0u, line);
-    run_channel_counted(registers, sizeof(registers), question->registers);
+    run_channel_counted(registers, EMBED_SIZEOF(registers), question->registers);
     const unsigned long long after = listed ? run_channel_round_passed() : 0ULL;
     if (after == 0ULL)
     {
@@ -501,12 +502,12 @@ static int run_channel_carried(RunQuestion *question)
         command[words] = shared;
         words += 1u;
     }
-    command[words] = NULL;
+    command[words] = EMBED_NULL;
     // the output of the carrier comes back through a pipe, and the call makes no file
-    const InterfaceProbe probe = {command, NULL, s_channel.limit_microseconds};
+    const InterfaceProbe probe = {command, EMBED_NULL, s_channel.limit_microseconds};
     InterfaceAnswer answer = {0};
     answer.output = s_carrier_output;
-    answer.output_capacity = sizeof(s_carrier_output);
+    answer.output_capacity = EMBED_SIZEOF(s_carrier_output);
     EngineError error = {0};
     // the lessons the run does not hold and what this process passed, moved into the run before the carrier reads
     // them. What it passed moves in again once it ends
@@ -534,16 +535,16 @@ static int run_channel_carried(RunQuestion *question)
         run_channel_ending_refused(question, &answer);
         if ((answer.ending != INTERFACE_ENDING_EXITED) || (run_channel_on_line() != 0ULL))
         {
-            run_channel_conference_called(question, question->refused, NULL, 0ULL);
+            run_channel_conference_called(question, question->refused, EMBED_NULL, 0ULL);
         }
         return 0;
     }
     s_channel.carrier_clean = 1;
     // the answer that the carrier passed after the round, and none where the latest of the name is older
-    const QryRecord *answered = NULL;
+    const QryRecord *answered = EMBED_NULL;
     unsigned long long answered_place = 0ULL;
     const int found = qry_member_latest(answers_name, &answered, &answered_place) && (answered_place >= after);
-    run_channel_read(question, found ? answered : NULL);
+    run_channel_read(question, found ? answered : EMBED_NULL);
     return question->outcome == RUN_ANSWERED;
 }
 
@@ -554,8 +555,8 @@ static unsigned char s_class_faulted[RUN_CLASS_MASK + 1ULL];
 // before, and each fault of this run that the carrier added to it. Where the carrier gets no table, no class faulted
 static void run_channel_classes_read(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_class_faulted, .bytes = sizeof(s_class_faulted), .val = 0);
-    const unsigned char *table = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_class_faulted, .bytes = EMBED_SIZEOF(s_class_faulted), .val = 0);
+    const unsigned char *table = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!s_channel.faulted_given || !qry_member_file_blob(s_channel.faulted_table, &table, &size))
     {
@@ -568,10 +569,10 @@ static void run_channel_classes_read(void)
         const char *const line = (const char *)(table + at);
         const char *const end =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - at);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line) : (embed_word)(size - at);
         at += (unsigned long long)length + 1ULL;
         char word[40];
-        const embed_word copied = (length < (sizeof(word) - 1u)) ? length : (sizeof(word) - 1u);
+        const embed_word copied = (length < (EMBED_SIZEOF(word) - 1u)) ? length : (EMBED_SIZEOF(word) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = line, .bytes = copied);
         word[copied] = '\0';
         const char *read = word;
@@ -593,7 +594,7 @@ static int run_channel_class_faulted(const RunQuestion *question)
     }
     unsigned long long low = 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((embed_word)question->place * 16u),
-               .bytes = sizeof(low));
+               .bytes = EMBED_SIZEOF(low));
     return s_class_faulted[low & RUN_CLASS_MASK] != 0u;
 }
 
@@ -723,9 +724,9 @@ static unsigned int run_channel_carried_many(RunQuestion *const *questions, unsi
         // passed the check yet. The call does not carry a question that does not pass
         if (written && !airlocked)
         {
-            char refused[sizeof(questions[first]->refused)];
+            char refused[EMBED_SIZEOF(questions[first]->refused)];
             const unsigned long long airlock_began = run_channel_now();
-            const int checked = run_channel_checked(questions, first, count, 0, refused, sizeof(refused));
+            const int checked = run_channel_checked(questions, first, count, 0, refused, EMBED_SIZEOF(refused));
             s_channel.airlock_nanoseconds += run_channel_now() - airlock_began;
             if (!checked)
             {
@@ -811,7 +812,7 @@ static unsigned int run_channel_carried_many(RunQuestion *const *questions, unsi
             {
                 continue;
             }
-            if (s_round_records[at] == NULL)
+            if (s_round_records[at] == EMBED_NULL)
             {
                 break;
             }
@@ -841,7 +842,7 @@ static unsigned int run_channel_carried_many(RunQuestion *const *questions, unsi
             // question: a conference
             if ((answer.ending != INTERFACE_ENDING_EXITED) || (run_channel_on_line() != 0ULL))
             {
-                run_channel_conference_called(questions[at], questions[at]->refused, NULL, 0ULL);
+                run_channel_conference_called(questions[at], questions[at]->refused, EMBED_NULL, 0ULL);
             }
             at += 1u;
         }
@@ -907,7 +908,7 @@ static unsigned int run_channel_carried_many(RunQuestion *const *questions, unsi
 // `the carrier <its first word> was not started`, the word cut at 96 bytes, written as the refusal of `question`
 static void run_channel_started_refused(RunQuestion *question)
 {
-    VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+    VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
     mmgr_line_put(&refused, "the carrier ");
     mmgr_line_put_max(&refused, s_channel.word[0], 96ULL);
     mmgr_line_put(&refused, " was not started");
@@ -948,10 +949,10 @@ void run_channel_line_ruled(const RunQuestion *question)
     KqrIdentity numbered;
     char identity[96];
     run_channel_identity(question, &numbered);
-    kqr_identity_text(&numbered, identity, sizeof(identity));
+    kqr_identity_text(&numbered, identity, EMBED_SIZEOF(identity));
     OverseerRuling ruling;
     char message[OVERSEER_RULING_MAX_LEN + 128u];
-    VerbaLinea message_line = {message, sizeof(message), 0ULL};
+    VerbaLinea message_line = {message, EMBED_SIZEOF(message), 0ULL};
     const int convened = overseer_convened(s_channel.buffer, identity, 0, &ruling);
     const int clean_refusal = convened && ruling.code_own && (s_channel.carrier_clean != 0);
     if (!clean_refusal)
@@ -992,7 +993,7 @@ static void run_channel_halted(RunQuestion *const *questions, unsigned int first
     for (unsigned int at = first; at < count; at += 1u)
     {
         questions[at]->outcome = RUN_NO_CHANNEL;
-        VerbaLinea refused = {questions[at]->refused, sizeof(questions[at]->refused), 0ULL};
+        VerbaLinea refused = {questions[at]->refused, EMBED_SIZEOF(questions[at]->refused), 0ULL};
         if (s_stopped_on != 0ULL)
         {
             mmgr_line_put(&refused, "the run stopped: the panic at sequence ");
@@ -1021,7 +1022,7 @@ static void run_channel_panic_written(unsigned int questions, unsigned long long
     }
     s_panic_answered = panic;
     char message[RUN_CARRIER_ENDING + RUN_LINE_MAX_LEN + 256u];
-    VerbaLinea line = {message, sizeof(message), 0ULL};
+    VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
     mmgr_line_put(&line, "teacher: the round questions.txt of ");
     mmgr_line_decimal(&line, questions, 0u);
     mmgr_line_put(&line, " questions, passed at sequence ");
@@ -1055,12 +1056,12 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
     // a carrier that follows the rounds of the channel before ends with it, and so does each carrier on standby
     run_channel_follower_ended();
     run_channel_standbys_ended();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_channel, .bytes = sizeof(s_channel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_channel, .bytes = EMBED_SIZEOF(s_channel), .val = 0);
     // the carrier's words, then the pop's after `--pop` and the cross's after `--cross`, each from 1 to
     // RUN_CARRIER_WORDS
     char (*part)[RUN_PATH_MAX_LEN] = s_channel.word;
     unsigned int *count = &s_channel.words;
-    for (unsigned int at = 0u; carrier[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; carrier[at] != EMBED_NULL; at += 1u)
     {
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = carrier[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "--pop", .ci = EMBED_FALSE)) ||
@@ -1076,7 +1077,7 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
         if (*count >= RUN_CARRIER_WORDS)
         {
             char message[128];
-            VerbaLinea line = {message, sizeof(message), 0ULL};
+            VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
             mmgr_line_put(&line, "run_channel: a carrier, its pop and its cross are each from 1 to ");
             mmgr_line_decimal(&line, RUN_CARRIER_WORDS, 0u);
             mmgr_line_put(&line, " words\n");
@@ -1093,7 +1094,7 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
     if ((words == 0u) || ((s_channel.pop_words == 0u) != (s_channel.cross_words == 0u)))
     {
         char message[128];
-        VerbaLinea line = {message, sizeof(message), 0ULL};
+        VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&line, "run_channel: a carrier is from 1 to ");
         mmgr_line_decimal(&line, RUN_CARRIER_WORDS, 0u);
         mmgr_line_put(&line, " words, and an airlock both a pop and a cross\n");
@@ -1107,16 +1108,16 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_channel.word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "--gated", .ci = EMBED_FALSE))
         {
-            VerbaLinea gated_line = {s_channel.gated_list, sizeof(s_channel.gated_list), 0ULL};
-            mmgr_line_put_max(&gated_line, s_channel.word[at + 1u], sizeof(s_channel.gated_list) - 1u);
+            VerbaLinea gated_line = {s_channel.gated_list, EMBED_SIZEOF(s_channel.gated_list), 0ULL};
+            mmgr_line_put_max(&gated_line, s_channel.word[at + 1u], EMBED_SIZEOF(s_channel.gated_list) - 1u);
             mmgr_line_finish(&gated_line);
             s_channel.gated_given = 1;
         }
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_channel.word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "--faulted", .ci = EMBED_FALSE))
         {
-            VerbaLinea faulted_line = {s_channel.faulted_table, sizeof(s_channel.faulted_table), 0ULL};
-            mmgr_line_put_max(&faulted_line, s_channel.word[at + 1u], sizeof(s_channel.faulted_table) - 1u);
+            VerbaLinea faulted_line = {s_channel.faulted_table, EMBED_SIZEOF(s_channel.faulted_table), 0ULL};
+            mmgr_line_put_max(&faulted_line, s_channel.word[at + 1u], EMBED_SIZEOF(s_channel.faulted_table) - 1u);
             mmgr_line_finish(&faulted_line);
             s_channel.faulted_given = 1;
         }
@@ -1128,7 +1129,7 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
         return 0;
     }
     s_channel.buffer = qry_member_run();
-    if (s_channel.buffer == NULL)
+    if (s_channel.buffer == EMBED_NULL)
     {
         return 0;
     }
@@ -1151,7 +1152,7 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
 // `length` bytes of a line added to the end of the channel's list: 1, or 0 where the list has no room for them
 static int run_channel_listed(const char *line, embed_word length)
 {
-    if ((s_channel.list_size + length) > sizeof(s_channel_list))
+    if ((s_channel.list_size + length) > EMBED_SIZEOF(s_channel_list))
     {
         return 0;
     }
@@ -1169,7 +1170,7 @@ static int run_channel_write(const RunQuestion *question, const char *code_name,
         return 0;
     }
     // the text has room for every case at its longest
-    VerbaLinea cases = {s_cases_text, sizeof(s_cases_text), 0ULL};
+    VerbaLinea cases = {s_cases_text, EMBED_SIZEOF(s_cases_text), 0ULL};
     for (unsigned int place = 0u; place < question->cases; place += 1u)
     {
         for (unsigned int at = 0u; at < RUN_IN_WORDS; at += 1u)
@@ -1195,7 +1196,7 @@ static void run_channel_round_read(unsigned int first, unsigned int count, int a
     unsigned int named = 0u;
     for (unsigned int at = first; at < count; at += 1u)
     {
-        s_round_records[at] = NULL;
+        s_round_records[at] = EMBED_NULL;
         if (!alone && (s_faulted[at] != 0u))
         {
             continue;
@@ -1204,16 +1205,16 @@ static void run_channel_round_read(unsigned int first, unsigned int count, int a
         char cases_name[RUN_NAME_MAX_LEN];
         char answers_name[RUN_NAME_MAX_LEN];
         run_channel_named(at, alone, code_name, cases_name, answers_name);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_round_named[named], .bytes = sizeof(s_round_named[named]),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_round_named[named], .bytes = EMBED_SIZEOF(s_round_named[named]),
                    .val = 0);
-        VerbaLinea name_line = mmgr_line_over(s_round_named[named].name, sizeof(s_round_named[named].name));
+        VerbaLinea name_line = mmgr_line_over(s_round_named[named].name, EMBED_SIZEOF(s_round_named[named].name));
         mmgr_line_put(&name_line, prefix);
         mmgr_line_put(&name_line, answers_name);
         (void)mmgr_line_finish(&name_line);
         s_round_named[named].at = at;
         named += 1u;
     }
-    (void)qry_member_latest_named(s_round_named, s_round_scratch, named, from, s_round_records, NULL);
+    (void)qry_member_latest_named(s_round_named, s_round_scratch, named, from, s_round_records, EMBED_NULL);
 }
 
 // The blob `answer` that the carrier passed for a question, read into `question`. It is the outcome that its first line
@@ -1230,14 +1231,14 @@ static void run_channel_read(RunQuestion *question, const QryRecord *answer)
     question->max = 0ULL;
     question->clock_address = 0u;
     question->cases_address = 0ULL;
-    const unsigned char *const bytes = (answer != NULL) ? QRY_RECORD_BLOB(answer) : NULL;
-    const unsigned long long size = (answer != NULL) ? answer->blob_length : 0ULL;
+    const unsigned char *const bytes = (answer != EMBED_NULL) ? QRY_RECORD_BLOB(answer) : EMBED_NULL;
+    const unsigned long long size = (answer != EMBED_NULL) ? answer->blob_length : 0ULL;
     if (size == 0ULL)
     {
         // a question that the carrier ended the round before, after a launch that faulted the part or hung. No one
         // carried it, nothing stored it, and the call puts it again after the conference ruled
         question->outcome = RUN_NO_CHANNEL;
-        VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+        VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
         mmgr_line_put(&refused, "the carrier wrote no answer: it ended the round before it");
         mmgr_line_finish(&refused);
         return;
@@ -1246,40 +1247,40 @@ static void run_channel_read(RunQuestion *question, const QryRecord *answer)
     // that it read from the part, and the time that its launches took. The call reads that time wherever it is
     const unsigned char *const first_end =
         (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes, .bytes = (embed_word)size, .val = '\n');
-    const embed_word first_length = (first_end != NULL) ? (embed_word)(first_end - bytes) : (embed_word)size;
+    const embed_word first_length = (first_end != EMBED_NULL) ? (embed_word)(first_end - bytes) : (embed_word)size;
     const embed_word copied =
-        (first_length < (sizeof(s_answer_line) - 1u)) ? first_length : (sizeof(s_answer_line) - 1u);
+        (first_length < (EMBED_SIZEOF(s_answer_line) - 1u)) ? first_length : (EMBED_SIZEOF(s_answer_line) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_answer_line, .src = bytes, .bytes = copied);
     s_answer_line[copied] = '\0';
     char timed_line[128] = "";
-    unsigned long long line_at = (first_end != NULL) ? (unsigned long long)(first_end - bytes) + 1ULL : size;
+    unsigned long long line_at = (first_end != EMBED_NULL) ? (unsigned long long)(first_end - bytes) + 1ULL : size;
     while (line_at < size)
     {
         char line[128];
-        if (!line_read(bytes, size, &line_at, line, sizeof(line)))
+        if (!line_read(bytes, size, &line_at, line, EMBED_SIZEOF(line)))
         {
             break;
         }
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "timed ", .ci = EMBED_FALSE))
         {
-            VerbaLinea timed_text = {timed_line, sizeof(timed_line), 0ULL};
-            mmgr_line_put_max(&timed_text, line, sizeof(timed_line) - 1u);
+            VerbaLinea timed_text = {timed_line, EMBED_SIZEOF(timed_line), 0ULL};
+            mmgr_line_put_max(&timed_text, line, EMBED_SIZEOF(timed_line) - 1u);
             mmgr_line_finish(&timed_text);
         }
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "clock address ", .ci = EMBED_FALSE))
         {
             // the timer register's address, in hex as the carrier writes it
-            question->clock_address =
-                (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 14, .end = NULL, .base = 16);
+            question->clock_address = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 14,
+                                                               .end = EMBED_NULL, .base = 16);
         }
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "cases address ", .ci = EMBED_FALSE))
         {
             // the device address of the cases, in hex as the carrier writes it
             question->cases_address =
-                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 14, .end = NULL, .base = 16);
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 14, .end = EMBED_NULL, .base = 16);
         }
     }
     unsigned int launches = 0u;
@@ -1301,19 +1302,19 @@ static void run_channel_read(RunQuestion *question, const QryRecord *answer)
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "skipped", .ci = EMBED_FALSE))
                                 ? (unsigned int)RUN_GATED
                                 : (unsigned int)RUN_ILLEGAL;
-        VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+        VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
         mmgr_line_put_max(&refused, s_answer_line, 120ULL);
         mmgr_line_finish(&refused);
         // a refusal calls a conference, the carrier's accounts after the refusal's line passed with the teacher's
         if (question->outcome == RUN_ILLEGAL)
         {
             char how[160];
-            VerbaLinea how_line = {how, sizeof(how), 0ULL};
+            VerbaLinea how_line = {how, EMBED_SIZEOF(how), 0ULL};
             mmgr_line_put(&how_line, "the part refused it, ");
             mmgr_line_put_max(&how_line, s_answer_line, 120ULL);
             mmgr_line_finish(&how_line);
             const unsigned long long output_at =
-                (first_end != NULL) ? (unsigned long long)(first_end - bytes) + 1ULL : size;
+                (first_end != EMBED_NULL) ? (unsigned long long)(first_end - bytes) + 1ULL : size;
             run_channel_conference_called(question, how, bytes + output_at, size - output_at);
             run_channel_line_ruled(question);
         }
@@ -1322,12 +1323,12 @@ static void run_channel_read(RunQuestion *question, const QryRecord *answer)
     const char *at = s_answer_line + 8u;
     for (unsigned int place = 0u; place < question->cases; place += 1u)
     {
-        const char *after_word = NULL;
+        const char *after_word = EMBED_NULL;
         question->answered[place] =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &after_word, .base = 16);
         if (after_word == at)
         {
-            VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+            VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
             mmgr_line_put(&refused, "the carrier answered ");
             mmgr_line_decimal(&refused, place, 0u);
             mmgr_line_put(&refused, " of ");
@@ -1340,7 +1341,7 @@ static void run_channel_read(RunQuestion *question, const QryRecord *answer)
     }
     if ((question->launches != 0u) && !timed)
     {
-        VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+        VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
         mmgr_line_put(&refused, "the carrier gave no time for ");
         mmgr_line_decimal(&refused, question->launches, 0u);
         mmgr_line_put(&refused, " launches");
@@ -1361,11 +1362,11 @@ static void run_channel_dry_written(RunQuestion *question)
     s_channel.dry_written += 1u;
     run_channel_named(s_channel.dry_written, 0, code_name, cases_name, answers_name);
     const embed_word line_length =
-        run_channel_list_line_written(line, sizeof(line), code_name, cases_name, answers_name, question);
+        run_channel_list_line_written(line, EMBED_SIZEOF(line), code_name, cases_name, answers_name, question);
     const int written = run_channel_write(question, code_name, cases_name) && (line_length != 0u) &&
                         run_channel_listed(line, line_length);
     question->outcome = written ? (unsigned int)RUN_GATED : (unsigned int)RUN_NO_CHANNEL;
-    VerbaLinea refused = {question->refused, sizeof(question->refused), 0ULL};
+    VerbaLinea refused = {question->refused, EMBED_SIZEOF(question->refused), 0ULL};
     mmgr_line_put(&refused, written ? "dry: written, carried by nothing" : "dry: the question could not be written");
     mmgr_line_finish(&refused);
 }
@@ -1377,7 +1378,7 @@ void run_channel_close(void)
     run_channel_follower_ended();
     run_channel_standbys_ended();
     // the lessons the run does not hold, passed whole, so that the run ends with every lesson that it taught
-    if (s_channel.open && (s_channel.buffer != NULL) && !overseer_lessons_passed(s_channel.buffer))
+    if (s_channel.open && (s_channel.buffer != EMBED_NULL) && !overseer_lessons_passed(s_channel.buffer))
     {
         run_channel_trace_line("run_channel: the lessons could not be passed to the run\n");
     }
@@ -1391,7 +1392,7 @@ void run_channel_close(void)
     if (s_record.changed && (s_record_path[0] != '\0') && !kqr_write(&s_record, s_record_path))
     {
         char message[RUN_PATH_MAX_LEN + 64u];
-        VerbaLinea line = {message, sizeof(message), 0ULL};
+        VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&line, "record: ");
         mmgr_line_put(&line, s_record_path);
         mmgr_line_put(&line, " could not be written\n");
@@ -1400,7 +1401,7 @@ void run_channel_close(void)
     }
     kqr_free(&s_record);
     s_record_path[0] = '\0';
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_channel, .bytes = sizeof(s_channel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_channel, .bytes = EMBED_SIZEOF(s_channel), .val = 0);
 }
 
 const char *run_channel_carrier(void)
@@ -1467,7 +1468,7 @@ static void run_channel_stored(const RunQuestion *question)
     case RUN_NOTHING:
         answer = (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = question->refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = interface_ending_name(INTERFACE_ENDING_OUT_OF_TIME),
-                             .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                             .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
                      ? KQR_TIMED_OUT
                      : KQR_NOTHING;
         break;
@@ -1482,24 +1483,24 @@ static void run_channel_stored(const RunQuestion *question)
     run_channel_identity(question, &identity);
     if (question->launches != 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = EMBED_SIZEOF(s_sample), .val = 0);
         s_sample.identity = identity;
         s_sample.answer = answer;
         s_sample.nanoseconds = question->nanoseconds;
         s_sample.launched = (question->max != 0ULL) ? 1 : 0;
         s_sample.least = question->least;
         s_sample.max = question->max;
-        VerbaLinea refusal = {s_sample.refusal, sizeof(s_sample.refusal), 0ULL};
-        mmgr_line_put_max(&refusal, question->refused, sizeof(s_sample.refusal) - 1u);
+        VerbaLinea refusal = {s_sample.refusal, EMBED_SIZEOF(s_sample.refusal), 0ULL};
+        mmgr_line_put_max(&refusal, question->refused, EMBED_SIZEOF(s_sample.refusal) - 1u);
         mmgr_line_finish(&refusal);
         kqr_sample(&s_record, &s_sample);
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_stored, .bytes = sizeof(s_stored), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_stored, .bytes = EMBED_SIZEOF(s_stored), .val = 0);
     s_stored.identity = identity;
     s_stored.answer = answer;
-    VerbaLinea refusal = {s_stored.refusal, sizeof(s_stored.refusal), 0ULL};
-    mmgr_line_put_max(&refusal, question->refused, sizeof(s_stored.refusal) - 1u);
+    VerbaLinea refusal = {s_stored.refusal, EMBED_SIZEOF(s_stored.refusal), 0ULL};
+    mmgr_line_put_max(&refusal, question->refused, EMBED_SIZEOF(s_stored.refusal) - 1u);
     mmgr_line_finish(&refusal);
     for (unsigned int place = 0u;
          (question->outcome == RUN_ANSWERED) && (place < question->cases) && (place < KQR_WORDS); place += 1u)
@@ -1515,7 +1516,7 @@ int run_channel_registers_past(const char *ksc)
 {
     static KscFile s_file;
     static KscRow s_row;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_registers_reach, .val = 0, .bytes = sizeof(s_registers_reach));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_registers_reach, .val = 0, .bytes = EMBED_SIZEOF(s_registers_reach));
     ksc_read(&s_file, ksc);
     KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
@@ -1539,10 +1540,10 @@ int run_channel_record(const char *path, const char *member, const char *mode)
 {
     char error[1280];
     s_record_path[0] = '\0';
-    if (!kqr_read(&s_record, path, member, error, sizeof(error)))
+    if (!kqr_read(&s_record, path, member, error, EMBED_SIZEOF(error)))
     {
-        char message[sizeof(error) + 16u];
-        VerbaLinea line = {message, sizeof(message), 0ULL};
+        char message[EMBED_SIZEOF(error) + 16u];
+        VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&line, "record: ");
         mmgr_line_put(&line, error);
         mmgr_line_ch(&line, '\n');
@@ -1550,7 +1551,7 @@ int run_channel_record(const char *path, const char *member, const char *mode)
         run_channel_trace_line(message);
         return 0;
     }
-    VerbaLinea record_path = {s_record_path, sizeof(s_record_path), 0ULL};
+    VerbaLinea record_path = {s_record_path, EMBED_SIZEOF(s_record_path), 0ULL};
     mmgr_line_put(&record_path, path);
     mmgr_line_finish(&record_path);
     // R, a view of the table of queries of the run, written as its rows build it. With no run, the call writes it as
@@ -1572,14 +1573,14 @@ static void run_channel_list_line(unsigned int place, char *line)
     {
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_channel_list + at,
                                                          .bytes = s_channel.list_size - at, .val = '\n');
-        at = (end != NULL) ? ((embed_word)(end - s_channel_list) + 1u) : s_channel.list_size;
+        at = (end != EMBED_NULL) ? ((embed_word)(end - s_channel_list) + 1u) : s_channel.list_size;
     }
     const char *const end = (at < s_channel.list_size)
                                 ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_channel_list + at,
                                                            .bytes = s_channel.list_size - at, .val = '\n')
-                                : NULL;
+                                : EMBED_NULL;
     embed_word length = (at >= s_channel.list_size) ? 0u
-                        : (end != NULL)             ? ((embed_word)(end - (s_channel_list + at)) + 1u)
+                        : (end != EMBED_NULL)       ? ((embed_word)(end - (s_channel_list + at)) + 1u)
                                                     : (s_channel.list_size - at);
     length = (length < (RUN_LINE_MAX_LEN - 1u)) ? length : (RUN_LINE_MAX_LEN - 1u);
     if (length != 0u)
@@ -1598,7 +1599,7 @@ static void run_channel_list_line(unsigned int place, char *line)
 // before this thread reads that count, and the count then lies past its answers
 static unsigned long long run_channel_round_passed(void)
 {
-    const QryRecord *list = NULL;
+    const QryRecord *list = EMBED_NULL;
     unsigned long long place = 0ULL;
     return (qry_member_append("questions.txt", s_channel_list, s_channel.list_size, QRY_CRITICAL) &&
             qry_member_latest("questions.txt", &list, &place))
@@ -1609,16 +1610,16 @@ static unsigned long long run_channel_round_passed(void)
 // The airlock. It holds the cross run over the list and passed or gated, and the questions named and
 // relisted. Also the check traced, and a register refusal put again with the count raised.
 
-// The words `command`, ended by NULL, run as a process with `limit_microseconds`. What it printed goes back as the
-// returned blob. The return is the code that it exited with, or -1 where it did not start or did not exit by itself
+// The words `command`, ended by EMBED_NULL, run as a process with `limit_microseconds`. What it printed goes back as
+// the returned blob. The return is the code that it exited with, or -1 where it did not start or did not exit by itself
 static long long run_channel_airlock_ran(const char *const *command, unsigned long long limit_microseconds,
                                          const char *member)
 {
     // the interface's command is a list of words it does not write to; the cast only meets its declared type
-    const InterfaceProbe probe = {command, NULL, limit_microseconds};
+    const InterfaceProbe probe = {command, EMBED_NULL, limit_microseconds};
     InterfaceAnswer answer = {0};
     answer.output = s_airlock_output;
-    answer.output_capacity = sizeof(s_airlock_output);
+    answer.output_capacity = EMBED_SIZEOF(s_airlock_output);
     EngineError error = {0};
     // the lessons the run does not hold and what this process passed, moved into the run before the airlock reads
     // them. What it passed moves in again once it ends
@@ -1627,9 +1628,9 @@ static long long run_channel_airlock_ran(const char *const *command, unsigned lo
     const long ran = interface_probe_run(&probe, &answer, &error);
     qry_member_rings_settled();
     const unsigned long long copied =
-        (answer.output_bytes < sizeof(s_airlock_output)) ? answer.output_bytes : sizeof(s_airlock_output);
+        (answer.output_bytes < EMBED_SIZEOF(s_airlock_output)) ? answer.output_bytes : EMBED_SIZEOF(s_airlock_output);
     // what the pop and the cross printed, the airlock's trace (qry_member.h)
-    if (s_channel.buffer != NULL)
+    if (s_channel.buffer != EMBED_NULL)
     {
         qry_member_append(member, s_airlock_output, copied, QRY_ORDINARY);
     }
@@ -1654,7 +1655,7 @@ static int run_channel_airlock_passed(unsigned int questions)
 {
     // the list renamed, a record at max as long as the list's room
     static char s_renamed[RUN_LIST_ROOM];
-    if ((s_channel.list_size + ((embed_word)questions * sizeof(RUN_AIRLOCK_ANSWERS))) > sizeof(s_renamed))
+    if ((s_channel.list_size + ((embed_word)questions * EMBED_SIZEOF(RUN_AIRLOCK_ANSWERS))) > EMBED_SIZEOF(s_renamed))
     {
         return 0;
     }
@@ -1665,7 +1666,7 @@ static int run_channel_airlock_passed(unsigned int questions)
         const char *const line = s_channel_list + at;
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
                                                          .bytes = s_channel.list_size - at, .val = '\n');
-        const embed_word line_length = (end != NULL) ? (embed_word)(end - line) : (s_channel.list_size - at);
+        const embed_word line_length = (end != EMBED_NULL) ? (embed_word)(end - line) : (s_channel.list_size - at);
         at += line_length + 1u;
         // a line is `<code> <registers> <cases> <answers> <probe> <launches> <case bytes> <record bytes>`: the answers
         // are its fourth word
@@ -1675,13 +1676,13 @@ static int run_channel_airlock_passed(unsigned int questions)
         {
             const char *const space = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line + fourth,
                                                                .bytes = line_length - fourth, .val = ' ');
-            fourth = (space != NULL) ? ((embed_word)(space - line) + 1u) : line_length;
+            fourth = (space != EMBED_NULL) ? ((embed_word)(space - line) + 1u) : line_length;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = renamed + length, .src = line, .bytes = fourth);
         length += fourth;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = renamed + length, .src = RUN_AIRLOCK_ANSWERS,
-                   .bytes = sizeof(RUN_AIRLOCK_ANSWERS) - 1u);
-        length += sizeof(RUN_AIRLOCK_ANSWERS) - 1u;
+                   .bytes = EMBED_SIZEOF(RUN_AIRLOCK_ANSWERS) - 1u);
+        length += EMBED_SIZEOF(RUN_AIRLOCK_ANSWERS) - 1u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = renamed + length, .src = line + fourth, .bytes = line_length - fourth);
         length += line_length - fourth;
         renamed[length] = '\n';
@@ -1707,7 +1708,7 @@ static int run_channel_airlock_passed(unsigned int questions)
     }
     command[words] = list_option;
     command[words + 1u] = list_name;
-    command[words + 2u] = NULL;
+    command[words + 2u] = EMBED_NULL;
     const unsigned long long pop_began = run_channel_now();
     const long long popped = run_channel_airlock_ran(command, limit, "airlock_pop.txt");
     s_channel.pop_nanoseconds += run_channel_now() - pop_began;
@@ -1727,7 +1728,7 @@ static int run_channel_airlock_passed(unsigned int questions)
     }
     command[words + 1u] = gated_name;
     command[words + 2u] = read_name;
-    command[words + 3u] = NULL;
+    command[words + 3u] = EMBED_NULL;
     const unsigned long long cross_began = run_channel_now();
     const long long crossed = run_channel_airlock_ran(command, limit, "airlock_cross.txt");
     s_channel.cross_nanoseconds += run_channel_now() - cross_began;
@@ -1735,7 +1736,7 @@ static int run_channel_airlock_passed(unsigned int questions)
     {
         return 0;
     }
-    const unsigned char *gated = NULL;
+    const unsigned char *gated = EMBED_NULL;
     unsigned long long gated_size = 0ULL;
     unsigned long long gated_sequence = 0ULL;
     return qry_member_blob(s_channel.gated_list, &gated, &gated_size, &gated_sequence) && (gated_sequence >= began);
@@ -1792,7 +1793,7 @@ static int run_channel_relisted(RunQuestion *const *questions, unsigned int firs
         char line[RUN_LINE_MAX_LEN];
         run_channel_named(at, alone, code_name, cases_name, answers_name);
         const embed_word line_length =
-            run_channel_list_line_written(line, sizeof(line), code_name, cases_name, answers_name, questions[at]);
+            run_channel_list_line_written(line, EMBED_SIZEOF(line), code_name, cases_name, answers_name, questions[at]);
         listed = (line_length != 0u) && run_channel_listed(line, line_length);
     }
     return listed;
@@ -1804,7 +1805,7 @@ static int run_channel_relisted(RunQuestion *const *questions, unsigned int firs
 static void run_channel_check_traced(const RunQuestion *question, const char *message)
 {
     const unsigned int priority = (run_channel_on_line() != 0ULL) ? QRY_PANIC : QRY_ORDINARY;
-    if (s_channel.buffer == NULL)
+    if (s_channel.buffer == EMBED_NULL)
     {
         return;
     }
@@ -1812,12 +1813,12 @@ static void run_channel_check_traced(const RunQuestion *question, const char *me
     char identity[96];
     char line[1024];
     run_channel_identity(question, &numbered);
-    kqr_identity_text(&numbered, identity, sizeof(identity));
-    VerbaLinea written = {line, sizeof(line), 0ULL};
+    kqr_identity_text(&numbered, identity, EMBED_SIZEOF(identity));
+    VerbaLinea written = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&written, "teacher: ");
     mmgr_line_put(&written, identity);
     mmgr_line_put(&written, " checked: ");
-    mmgr_line_put_max(&written, message, sizeof(line) - 128u);
+    mmgr_line_put_max(&written, message, EMBED_SIZEOF(line) - 128u);
     mmgr_line_ch(&written, '\n');
     if (mmgr_line_ok(&written))
     {
@@ -1832,9 +1833,9 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
     char code_name[RUN_NAME_MAX_LEN];
     char cases_name[RUN_NAME_MAX_LEN];
     char answers_name[RUN_NAME_MAX_LEN];
-    char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
+    char stem[RUN_NAME_MAX_LEN + EMBED_SIZEOF(RUN_AIRLOCK_ANSWERS)];
     run_channel_named(0u, 1, code_name, cases_name, answers_name);
-    VerbaLinea stem_line = {stem, sizeof(stem), 0ULL};
+    VerbaLinea stem_line = {stem, EMBED_SIZEOF(stem), 0ULL};
     mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
     mmgr_line_put_max(&stem_line, answers_name,
                       EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
@@ -1850,7 +1851,7 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
         const char *const line = (const char *)(list + walk);
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
                                                          .bytes = (embed_word)(size - walk), .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
         const unsigned long long begun = walk;
         walk += (unsigned long long)length + 1ULL;
         if ((length <= stem_length) ||
@@ -1864,13 +1865,14 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
         if (!alone)
         {
             char digits[24];
-            const embed_word digits_length =
-                (length - stem_length < (sizeof(digits) - 1u)) ? (length - stem_length) : (sizeof(digits) - 1u);
+            const embed_word digits_length = (length - stem_length < (EMBED_SIZEOF(digits) - 1u))
+                                                 ? (length - stem_length)
+                                                 : (EMBED_SIZEOF(digits) - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = after, .bytes = digits_length);
             digits[digits_length] = '\0';
-            const char *digits_end = NULL;
+            const char *digits_end = EMBED_NULL;
             place = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = &digits_end, .base = 10);
-            after += (digits_end != NULL) ? (embed_word)(digits_end - digits) : 0u;
+            after += (digits_end != EMBED_NULL) ? (embed_word)(digits_end - digits) : 0u;
             if ((digits_end == digits) || (place < first) || (place >= count))
             {
                 continue;
@@ -1894,7 +1896,7 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
 // count is past its own, and the call traces that. The return is the count of questions that got a count
 static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned int first, unsigned int count, int alone)
 {
-    const unsigned char *gated_list = NULL;
+    const unsigned char *gated_list = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long sequence = 0ULL;
     if (!qry_member_blob(RUN_AIRLOCK_GATED, &gated_list, &size, &sequence) || (sequence < s_channel.airlock_began))
@@ -1909,9 +1911,9 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
         char code_name[RUN_NAME_MAX_LEN];
         char cases_name[RUN_NAME_MAX_LEN];
         char answers_name[RUN_NAME_MAX_LEN];
-        char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
+        char stem[RUN_NAME_MAX_LEN + EMBED_SIZEOF(RUN_AIRLOCK_ANSWERS)];
         run_channel_named(at, alone, code_name, cases_name, answers_name);
-        VerbaLinea stem_line = {stem, sizeof(stem), 0ULL};
+        VerbaLinea stem_line = {stem, EMBED_SIZEOF(stem), 0ULL};
         mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
         mmgr_line_put_max(&stem_line, answers_name,
                           EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
@@ -1925,7 +1927,7 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
             const char *const line = (const char *)(gated_list + walk);
             const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
                                                              .bytes = (embed_word)(size - walk), .val = '\n');
-            const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
+            const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
             walk += (unsigned long long)length + 1ULL;
             if ((length <= stem_length) ||
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0) ||
@@ -1935,16 +1937,16 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
             }
             // a refusal's line: the stem, the count that clears it, and why
             char text[RUN_LINE_MAX_LEN + 512u];
-            VerbaLinea text_line = {text, sizeof(text), 0ULL};
+            VerbaLinea text_line = {text, EMBED_SIZEOF(text), 0ULL};
             mmgr_line_put_max(&text_line, line + stem_length + 1u, length - stem_length - 1u);
             mmgr_line_finish(&text_line);
-            const char *after = NULL;
+            const char *after = EMBED_NULL;
             const unsigned long long count_read =
                 EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = &after, .base = 10);
             const char *const why = after + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = after,
                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             char message[RUN_LINE_MAX_LEN + 640u];
-            VerbaLinea message_line = {message, sizeof(message), 0ULL};
+            VerbaLinea message_line = {message, EMBED_SIZEOF(message), 0ULL};
             mmgr_line_put(&message_line, "gated, ");
             mmgr_line_put(&message_line, why);
             mmgr_line_finish(&message_line);
@@ -1991,7 +1993,7 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
             continue;
         }
         char message[160];
-        VerbaLinea message_line = {message, sizeof(message), 0ULL};
+        VerbaLinea message_line = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&message_line, "put again with ");
         mmgr_line_decimal(&message_line, clearing, 0u);
         mmgr_line_put(&message_line, " registers in place of ");
@@ -2014,7 +2016,7 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
 // where no party calls its conference
 typedef struct
 {
-    char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
+    char stem[RUN_NAME_MAX_LEN + EMBED_SIZEOF(RUN_AIRLOCK_ANSWERS)];
     char verdict[160];
     char identity[96];
     KqrIdentity numbered;
@@ -2028,12 +2030,12 @@ typedef struct
 static void run_channel_admission_read(RunQuestion *const *questions, unsigned int at, int alone,
                                        const unsigned char *read, unsigned long long size, RunAdmission *admission)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = admission, .bytes = sizeof(*admission), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = admission, .bytes = EMBED_SIZEOF(*admission), .val = 0);
     char code_name[RUN_NAME_MAX_LEN];
     char cases_name[RUN_NAME_MAX_LEN];
     char answers_name[RUN_NAME_MAX_LEN];
     run_channel_named(at, alone, code_name, cases_name, answers_name);
-    VerbaLinea stem_line = {admission->stem, sizeof(admission->stem), 0ULL};
+    VerbaLinea stem_line = {admission->stem, EMBED_SIZEOF(admission->stem), 0ULL};
     mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
     mmgr_line_put_max(&stem_line, answers_name,
                       EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
@@ -2041,14 +2043,14 @@ static void run_channel_admission_read(RunQuestion *const *questions, unsigned i
     mmgr_line_finish(&stem_line);
     // the pop's answer, the gate's verdict with the part taken out: its first line
     const QryRecord *const popped = s_round_records[at];
-    if (popped == NULL)
+    if (popped == EMBED_NULL)
     {
         return;
     }
     const unsigned char *const answer = QRY_RECORD_BLOB(popped);
     const unsigned long long answer_size = popped->blob_length;
     char *const verdict = admission->verdict;
-    VerbaLinea verdict_line = {verdict, sizeof(admission->verdict), 0ULL};
+    VerbaLinea verdict_line = {verdict, EMBED_SIZEOF(admission->verdict), 0ULL};
     mmgr_line_put_max(&verdict_line, (const char *)answer, (answer_size < 159ULL) ? answer_size : 159ULL);
     mmgr_line_finish(&verdict_line);
     verdict[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -2070,7 +2072,7 @@ static void run_channel_admission_read(RunQuestion *const *questions, unsigned i
         const char *const line = (const char *)(read + walk);
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
                                                          .bytes = (embed_word)(size - walk), .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
         walk += (unsigned long long)length + 1ULL;
         admission->clear +=
             ((length > stem_length) &&
@@ -2082,7 +2084,7 @@ static void run_channel_admission_read(RunQuestion *const *questions, unsigned i
     if (admission->clear != 0u)
     {
         run_channel_identity(questions[at], &admission->numbered);
-        kqr_identity_text(&admission->numbered, admission->identity, sizeof(admission->identity));
+        kqr_identity_text(&admission->numbered, admission->identity, EMBED_SIZEOF(admission->identity));
     }
 }
 
@@ -2101,7 +2103,7 @@ static unsigned int run_channel_encodings_ruled(const unsigned char *read, unsig
         const char *const line = (const char *)(read + walk);
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
                                                          .bytes = (embed_word)(size - walk), .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
         walk += (unsigned long long)length + 1ULL;
         if ((length <= stem_length) ||
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0) ||
@@ -2113,17 +2115,17 @@ static unsigned int run_channel_encodings_ruled(const unsigned char *read, unsig
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
         char text[400];
-        VerbaLinea text_line = {text, sizeof(text), 0ULL};
+        VerbaLinea text_line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put_max(&text_line, line + stem_length + 1u, length - stem_length - 1u);
         mmgr_line_finish(&text_line);
         const char *cursor = text;
-        if (!line_word(&cursor, operation, sizeof(operation)) || !line_number(&cursor, 1, &low) ||
+        if (!line_word(&cursor, operation, EMBED_SIZEOF(operation)) || !line_number(&cursor, 1, &low) ||
             !line_number(&cursor, 1, &high))
         {
             continue;
         }
         char encoding[48];
-        VerbaLinea encoding_line = {encoding, sizeof(encoding), 0ULL};
+        VerbaLinea encoding_line = {encoding, EMBED_SIZEOF(encoding), 0ULL};
         mmgr_line_hex(&encoding_line, low, 16u);
         mmgr_line_ch(&encoding_line, ' ');
         mmgr_line_hex(&encoding_line, high, 16u);
@@ -2142,7 +2144,7 @@ static unsigned int run_channel_reach_ruled(const RunQuestion *question, const c
                                             unsigned int *taught)
 {
     char account[160];
-    VerbaLinea account_line = {account, sizeof(account), 0ULL};
+    VerbaLinea account_line = {account, EMBED_SIZEOF(account), 0ULL};
     mmgr_line_put(&account_line, "asks how far a container's code reaches: names R");
     mmgr_line_decimal(&account_line, question->reach - 1u, 0u);
     mmgr_line_put(&account_line, ", declaring ");
@@ -2151,7 +2153,7 @@ static unsigned int run_channel_reach_ruled(const RunQuestion *question, const c
     mmgr_line_finish(&account_line);
     overseer_account(s_channel.buffer, identity, "learner", account);
     char reach[48];
-    VerbaLinea reach_line = {reach, sizeof(reach), 0ULL};
+    VerbaLinea reach_line = {reach, EMBED_SIZEOF(reach), 0ULL};
     mmgr_line_hex(&reach_line, question->reach - 1u, 16u);
     mmgr_line_ch(&reach_line, ' ');
     mmgr_line_hex(&reach_line, question->registers, 16u);
@@ -2179,7 +2181,7 @@ static unsigned int run_channel_reach_ruled(const RunQuestion *question, const c
 static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned int first, unsigned int count,
                                          int alone)
 {
-    const unsigned char *read = NULL;
+    const unsigned char *read = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long sequence = 0ULL;
     if ((count <= first) || !qry_member_blob(RUN_AIRLOCK_READ, &read, &size, &sequence) ||
@@ -2194,9 +2196,9 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
     // Each question of the round read once, in one cell at the count of the round. The call gives the cell back before
     // it returns, and it goes on the temporary tier
     RunAdmission *const admissions =
-        (RunAdmission *)platform_cell_taken((unsigned long long)(count - first) * sizeof(RunAdmission),
+        (RunAdmission *)platform_cell_taken((unsigned long long)(count - first) * EMBED_SIZEOF(RunAdmission),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (admissions == NULL)
+    if (admissions == EMBED_NULL)
     {
         return 0u;
     }
@@ -2204,7 +2206,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
     {
         run_channel_admission_read(questions, at, alone, read, size, &admissions[at - first]);
     }
-    (void)overseer_conferences_gathered(admissions[0].identity, sizeof(RunAdmission), count - first);
+    (void)overseer_conferences_gathered(admissions[0].identity, EMBED_SIZEOF(RunAdmission), count - first);
     unsigned int admitted = 0u;
     for (unsigned int at = first; at < count; at += 1u)
     {
@@ -2231,7 +2233,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         // blocks an answer of the part. It admits a censored query, as the part never saw it, and the cross read it
         // clear now (run_channel_recorded)
         char account[512];
-        VerbaLinea account_line = {account, sizeof(account), 0ULL};
+        VerbaLinea account_line = {account, EMBED_SIZEOF(account), 0ULL};
         mmgr_line_put(&account_line, "reads ");
         mmgr_line_decimal(&account_line, clear, 0u);
         mmgr_line_put(&account_line, admission->reached
@@ -2278,14 +2280,14 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         // overseer teaches a lesson for each admission that the run did not block
         unsigned int taught = 0u;
         OverseerRuling ruling;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruling, .bytes = sizeof(ruling), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruling, .bytes = EMBED_SIZEOF(ruling), .val = 0);
         const unsigned int ruled =
             admission->reached
                 ? run_channel_reach_ruled(questions[at], identity, &ruling, &taught)
                 : run_channel_encodings_ruled(read, size, at, admission->stem, identity, &ruling, &taught);
         admitted += taught;
         char message[OVERSEER_RULING_MAX_LEN + 128u];
-        VerbaLinea message_line = {message, sizeof(message), 0ULL};
+        VerbaLinea message_line = {message, EMBED_SIZEOF(message), 0ULL};
         if (ruled != 0u)
         {
             mmgr_line_put(&message_line, "admitted by its conference: ");
@@ -2350,9 +2352,9 @@ static int run_channel_checked(RunQuestion *const *questions, unsigned int first
 static void run_channel_output_passed(const InterfaceAnswer *answer)
 {
     const int clean = (answer->ending == INTERFACE_ENDING_EXITED) && (answer->code == 0ULL);
-    const unsigned long long copied = (answer->output_bytes < (sizeof(s_carrier_output) - 1u))
+    const unsigned long long copied = (answer->output_bytes < (EMBED_SIZEOF(s_carrier_output) - 1u))
                                           ? answer->output_bytes
-                                          : (sizeof(s_carrier_output) - 1u);
+                                          : (EMBED_SIZEOF(s_carrier_output) - 1u);
     VerbaLinea ending_line = {s_carrier_text, RUN_CARRIER_ENDING, 0ULL};
     mmgr_line_put(&ending_line, "the carrier ");
     mmgr_line_put(&ending_line, interface_ending_name(answer->ending));
@@ -2377,15 +2379,15 @@ static void run_channel_traced(RunQuestion *const *questions, unsigned int count
 {
     static const char *const s_outcomes[] = {"answered", "nothing", "illegal", "no channel", "gated"};
     const unsigned int priority = (run_channel_on_line() != 0ULL) ? QRY_PANIC : QRY_ORDINARY;
-    if ((s_channel.buffer == NULL) || (count == 0u))
+    if ((s_channel.buffer == EMBED_NULL) || (count == 0u))
     {
         return;
     }
     // a line is at max its identity, `how`, an outcome and a refusal. The call passes the trace when the room that
     // remains could not take one more
-    const unsigned long long line_max = 96ULL + 64ULL + sizeof(questions[0]->refused) + 256ULL;
+    const unsigned long long line_max = 96ULL + 64ULL + EMBED_SIZEOF(questions[0]->refused) + 256ULL;
     static char s_trace_bytes[RUN_TRACE_ROOM];
-    VerbaLinea text = {s_trace_bytes, sizeof(s_trace_bytes), 0ULL};
+    VerbaLinea text = {s_trace_bytes, EMBED_SIZEOF(s_trace_bytes), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if ((text.capacity - text.at) <= line_max)
@@ -2396,18 +2398,19 @@ static void run_channel_traced(RunQuestion *const *questions, unsigned int count
         KqrIdentity numbered;
         char identity[96];
         run_channel_identity(questions[at], &numbered);
-        kqr_identity_text(&numbered, identity, sizeof(identity));
+        kqr_identity_text(&numbered, identity, EMBED_SIZEOF(identity));
         const unsigned int outcome = questions[at]->outcome;
         mmgr_line_put(&text, "teacher: ");
         mmgr_line_put(&text, identity);
         mmgr_line_ch(&text, ' ');
         mmgr_line_put_max(&text, how, 64ULL);
         mmgr_line_put(&text, ": ");
-        mmgr_line_put(&text, (outcome < (sizeof(s_outcomes) / sizeof(s_outcomes[0]))) ? s_outcomes[outcome] : "?");
+        mmgr_line_put(&text,
+                      (outcome < (EMBED_SIZEOF(s_outcomes) / EMBED_SIZEOF(s_outcomes[0]))) ? s_outcomes[outcome] : "?");
         if (questions[at]->refused[0] != '\0')
         {
             mmgr_line_put(&text, ", ");
-            mmgr_line_put_max(&text, questions[at]->refused, sizeof(questions[at]->refused));
+            mmgr_line_put_max(&text, questions[at]->refused, EMBED_SIZEOF(questions[at]->refused));
         }
         mmgr_line_ch(&text, '\n');
     }

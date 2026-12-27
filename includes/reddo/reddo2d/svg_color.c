@@ -172,7 +172,7 @@ static int svg_color_key(const char *text, Reddo2dXmlPiece piece, char *key)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = REDDO2D_SVG_NAME_BYTES);
     for (unsigned int at = 0u; at < piece.length; at += 1u)
     {
-        key[at] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)text[piece.at + at]);
+        key[at] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)text[piece.at + at]);
     }
     return 1;
 }
@@ -202,13 +202,13 @@ static int svg_color_named(const char *key, embed_u32 *color)
 // The value of the hex digit `digit`, 16 where it is none
 static unsigned int svg_color_digit(char digit)
 {
-    const uint8_t folded = EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)digit);
+    const embed_u8 folded = EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)digit);
     if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = folded))
     {
         return 16u;
     }
-    return (folded <= (uint8_t)'9') ? (unsigned int)(folded - (uint8_t)'0')
-                                    : (unsigned int)(folded - (uint8_t)'a') + 10u;
+    return (folded <= (embed_u8)'9') ? (unsigned int)(folded - (embed_u8)'0')
+                                     : (unsigned int)(folded - (embed_u8)'a') + 10u;
 }
 
 // The hex color of the `length` digits at `digits` into `color`: 3, 4, 6 or 8 digits. 1, or 0 for a count or a digit
@@ -269,7 +269,7 @@ static unsigned int svg_color_function(const char *text, Reddo2dXmlPiece piece, 
         {
             break;
         }
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         const double number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text + at, .end = &after);
         // the number ends inside the text
         const unsigned int stop = (unsigned int)(after - text);
@@ -308,7 +308,7 @@ unsigned int reddo2d_svg_color(const Reddo2dSvgValueCfg *args)
     const char *const open =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + piece.at, .cap = piece.length, .byte = '(');
     char key[REDDO2D_SVG_NAME_BYTES];
-    if (open != NULL)
+    if (open != EMBED_NULL)
     {
         // the open bracket lies inside the piece
         const unsigned int open_at = (unsigned int)(open - text);
@@ -353,7 +353,7 @@ unsigned int reddo2d_svg_paint(const Reddo2dSvgValueCfg *args)
     const char *const text = args->text;
     const Reddo2dXmlPiece piece = svg_trimmed(text, args->piece);
     Reddo2dSvgPaint paint;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &paint, .val = 0, .bytes = sizeof(paint));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &paint, .val = 0, .bytes = EMBED_SIZEOF(paint));
     const int url = (piece.length > 5u) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + piece.at, .other = "url(", .bytes = 4u) == 0);
     unsigned int answer = REDDO2D_READ;
@@ -366,10 +366,10 @@ unsigned int reddo2d_svg_paint(const Reddo2dSvgValueCfg *args)
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + piece.at, .cap = piece.length, .byte = ')');
         // the close bracket lies inside the piece
-        const unsigned int close_at = (close != NULL) ? (unsigned int)(close - text) : 0u;
+        const unsigned int close_at = (close != EMBED_NULL) ? (unsigned int)(close - text) : 0u;
         const Reddo2dXmlPiece inside =
             svg_trimmed(text, (Reddo2dXmlPiece){.at = piece.at + 4u, .length = close_at - (piece.at + 4u)});
-        if ((close == NULL) || (inside.length < 2u) || (text[inside.at] != '#'))
+        if ((close == EMBED_NULL) || (inside.length < 2u) || (text[inside.at] != '#'))
         {
             return REDDO2D_UNKNOWN;
         }
@@ -377,7 +377,7 @@ unsigned int reddo2d_svg_paint(const Reddo2dSvgValueCfg *args)
         const Reddo2dXmlPiece rest = svg_trimmed(
             text, (Reddo2dXmlPiece){.at = close_at + 1u, .length = (piece.at + piece.length) - close_at - 1u});
         Reddo2dSvgPaint fallback;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fallback, .val = 0, .bytes = sizeof(fallback));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fallback, .val = 0, .bytes = EMBED_SIZEOF(fallback));
         answer = (rest.length == 0u) ? REDDO2D_READ : svg_color_plain_paint(text, rest, &fallback);
         paint.kind = REDDO2D_SVG_PAINT_URL;
         paint.fallback = fallback.kind;

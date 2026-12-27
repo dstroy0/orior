@@ -110,12 +110,12 @@ OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, embed_u32 po
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
-    memor.cpy(&(MemoriaCfg){.dst = scaled, .src = value->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = scaled, .src = value->limb, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
     embed_word used = magnitude_used(scaled);
     OriorExactStatus status = ORIOR_EXACT_WILL_NOT_FIT;
     if (magnitude_scale_by_ten(scaled, &used, power) == 0)
     {
-        memor.cpy(&(MemoriaCfg){.dst = value->limb, .src = scaled, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+        memor.cpy(&(MemoriaCfg){.dst = value->limb, .src = scaled, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
         settle_sign(value, value->sign);
         status = ORIOR_EXACT_OK;
     }
@@ -300,7 +300,7 @@ static OriorExactStatus decimal_read(const char *text, embed_word length, embed_
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
-    // places is at max digits, as the check above found. The difference fits the uint32_t that carries it.
+    // places is at max digits, as the check above found. The difference fits the embed_u32 that carries it.
     if (magnitude_scale_by_ten(value->limb, &value_used, digits - (embed_u32)places) != 0)
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
@@ -321,7 +321,7 @@ static OriorExactStatus decimal_read(const char *text, embed_word length, embed_
         {
             return ORIOR_EXACT_WILL_NOT_FIT;
         }
-        // printed is at max digits, checked above. The difference fits the uint32_t.
+        // printed is at max digits, checked above. The difference fits the embed_u32.
         if (magnitude_scale_by_ten(uncertainty->limb, &spread_used, digits - (embed_u32)printed) != 0)
         {
             return ORIOR_EXACT_WILL_NOT_FIT;

@@ -151,7 +151,7 @@ void track_control_bodies(SimBody *body, unsigned long long frames)
 void track_scan(const TrackQuery *query, const unsigned short *floor_values, unsigned int *expected)
 {
     const long long side = (long long)TRACK_FLOOR_SIDE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = (embed_word)TRACK_WORDS * sizeof(unsigned int),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = (embed_word)TRACK_WORDS * EMBED_SIZEOF(unsigned int),
                .val = 0);
     for (long long position = 0LL; position < (long long)TRACK_FLOOR_VALUES; position += 1LL)
     {

@@ -51,7 +51,7 @@ int skeleton_move_weights_clicked_called(const SkeletonMoveCfg *args)
         }
         unsigned long long *const picks =
             skeleton_work_weights_vertices(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = slot});
-        if (picks != NULL)
+        if (picks != EMBED_NULL)
         {
             picks[vertex / 64u] ^= 1ULL << (vertex % 64u);
         }

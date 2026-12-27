@@ -11,8 +11,8 @@
 
 int tessera_ledger_open(TesseraLedger *ledger, TesseraLedgerRoom *room)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ledger, .bytes = sizeof(*ledger), .val = 0);
-    if (room == NULL)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ledger, .bytes = EMBED_SIZEOF(*ledger), .val = 0);
+    if (room == EMBED_NULL)
     {
         return 0;
     }
@@ -28,7 +28,7 @@ int tessera_ledger_open(TesseraLedger *ledger, TesseraLedgerRoom *room)
 
 void tessera_ledger_close(TesseraLedger *ledger)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ledger, .bytes = sizeof(*ledger), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ledger, .bytes = EMBED_SIZEOF(*ledger), .val = 0);
 }
 
 void tessera_ledger_device(TesseraLedger *ledger, unsigned int device, unsigned long long capacity,

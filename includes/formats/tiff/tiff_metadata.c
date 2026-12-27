@@ -30,27 +30,28 @@ static inline int tiff_metadata_text_order(const char *left, const char *right, 
 int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long row_first,
                    unsigned long long row_end, unsigned char *out, const unsigned char *in)
 {
-    if ((file->reason != NULL) || (row_first >= row_end))
+    if ((file->reason != EMBED_NULL) || (row_first >= row_end))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
-    unsigned long long *offsets = NULL;
-    unsigned long long *counts = NULL;
+    unsigned long long *offsets = EMBED_NULL;
+    unsigned long long *counts = EMBED_NULL;
     if (!tiff_page_chunks(file, page, &offsets, &counts))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long element_bytes = page->element_bytes;
     const unsigned long long down_first = row_first / page->chunk_height;
     const unsigned long long down_end = ((row_end - 1ULL) / page->chunk_height) + 1ULL;
-    for (unsigned long long down = down_first; (file->reason == NULL) && (down < down_end); down += 1ULL)
+    for (unsigned long long down = down_first; (file->reason == EMBED_NULL) && (down < down_end); down += 1ULL)
     {
         const unsigned long long top = down * page->chunk_height;
         const unsigned long long rows_left = page->height - top;
         const unsigned long long rows = (rows_left < page->chunk_height) ? rows_left : page->chunk_height;
         const unsigned long long copy_first = (row_first > top) ? row_first : top;
         const unsigned long long copy_end = (row_end < (top + rows)) ? row_end : (top + rows);
-        for (unsigned long long across = 0ULL; (file->reason == NULL) && (across < page->chunks_across); across += 1ULL)
+        for (unsigned long long across = 0ULL; (file->reason == EMBED_NULL) && (across < page->chunks_across);
+             across += 1ULL)
         {
             const unsigned long long chunk = (down * page->chunks_across) + across;
             const unsigned long long left = across * page->chunk_width;
@@ -95,7 +96,7 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
     }
     platform_cell_released(offsets, platform_place_g_program_owner);
     platform_cell_released(counts, platform_place_g_program_owner);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 unsigned long long tiff_chain_at(const TiffChain *chain, unsigned long long at)
@@ -106,9 +107,9 @@ unsigned long long tiff_chain_at(const TiffChain *chain, unsigned long long at)
 
 int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset)
 {
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     for (unsigned long long seen = 0ULL; (offset <= chain->highest) && (seen < chain->count); seen += 1ULL)
     {
@@ -123,7 +124,7 @@ int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset)
     }
     if (chain->offsets.element == 0ULL)
     {
-        platform_array_begun(&chain->offsets, sizeof(unsigned long long), platform_place_g_program_owner,
+        platform_array_begun(&chain->offsets, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
                              PLATFORM_TIER_MOVABLE);
     }
     const int room =
@@ -134,37 +135,37 @@ int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset)
     }
     chain->count += 1ULL;
     chain->highest = (offset > chain->highest) ? offset : chain->highest;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 char *tiff_description(TiffFile *file, const TiffEntry *entry)
 {
-    if ((file->reason != NULL) || !entry->present)
+    if ((file->reason != EMBED_NULL) || !entry->present)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if ((entry->type != 1u) && (entry->type != 2u) && (entry->type != 7u))
     {
         tiff_fail_number(file, "an ImageDescription of type", entry->type, "rather than text");
-        return NULL;
+        return EMBED_NULL;
     }
     if ((entry->count == 0ULL) || (entry->count > file->file_bytes))
     {
         tiff_fail(file, "an ImageDescription longer than the file");
-        return NULL;
+        return EMBED_NULL;
     }
     // the caller gives the text back before its call returns: a cell of the temporary tier
     char *const text = (char *)platform_cell_taken((embed_word)(entry->count + 1ULL), platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         tiff_fail(file, "out of memory");
-        return NULL;
+        return EMBED_NULL;
     }
     if (!tiff_entry_bytes(file, entry, entry->count, (unsigned char *)text))
     {
         platform_cell_released(text, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     text[entry->count] = '\0';
     return text;
@@ -191,7 +192,7 @@ static void tiff_imagej_value(TiffFile *file, const char *text, const char *key,
 {
     const embed_word key_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (const char *line = text; (line != NULL) && !*present;
+    for (const char *line = text; (line != EMBED_NULL) && !*present;
          line = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n'))
     {
         line += (*line == '\n') ? 1u : 0u;
@@ -232,9 +233,9 @@ int tiff_imagej(TiffFile *file, const char *text, unsigned long long pages, unsi
     tiff_imagej_value(file, text, "channels", &channels, &channels_present);
     tiff_imagej_value(file, text, "slices", &slices, &slices_present);
     tiff_imagej_value(file, text, "frames", &frames, &frames_present);
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((images == 0ULL) || (channels == 0ULL) || (slices == 0ULL) || (frames == 0ULL))
     {
@@ -245,11 +246,11 @@ int tiff_imagej(TiffFile *file, const char *text, unsigned long long pages, unsi
     tiff_multiply(file, frames, slices, &frames_by_slices);
     tiff_multiply(file, frames_by_slices, channels, &product);
     images = images_present ? images : product;
-    if ((file->reason == NULL) && (product != images))
+    if ((file->reason == EMBED_NULL) && (product != images))
     {
         return tiff_fail(file, "the ImageJ frames, slices and channels do not multiply to images");
     }
-    if ((file->reason == NULL) && pages_known && (images != pages))
+    if ((file->reason == EMBED_NULL) && pages_known && (images != pages))
     {
         return tiff_fail(file, "the ImageJ images count is not the number of pages");
     }
@@ -269,7 +270,7 @@ int tiff_imagej(TiffFile *file, const char *text, unsigned long long pages, unsi
     {
         tiff_layout_axis(layout, '\0', images, 1ULL);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 static const char *tiff_xml_element(const char *text, const char *name)
@@ -277,7 +278,7 @@ static const char *tiff_xml_element(const char *text, const char *name)
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (const char *at =
              EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '<');
-         at != NULL;
+         at != EMBED_NULL;
          at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1u, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '<'))
     {
         if (tiff_metadata_text_order(at + 1u, name, (embed_word)(length)) == 0)
@@ -290,7 +291,7 @@ static const char *tiff_xml_element(const char *text, const char *name)
             }
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static const char *tiff_xml_attribute(const char *tag, const char *tag_end, const char *name, embed_word *length)
@@ -313,13 +314,13 @@ static const char *tiff_xml_attribute(const char *tag, const char *tag_end, cons
             }
             if (close >= tag_end)
             {
-                return NULL;
+                return EMBED_NULL;
             }
             *length = (embed_word)(close - value);
             return value;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static int tiff_xml_unsigned(TiffFile *file, const char *tag, const char *tag_end, const char *name,
@@ -328,15 +329,15 @@ static int tiff_xml_unsigned(TiffFile *file, const char *tag, const char *tag_en
     embed_word length = 0u;
     const char *const text = tiff_xml_attribute(tag, tag_end, name, &length);
     *value = 0ULL;
-    if ((text == NULL) && !required)
+    if ((text == EMBED_NULL) && !required)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
-    if ((text == NULL) || !tiff_digits(text, length, value))
+    if ((text == EMBED_NULL) || !tiff_digits(text, length, value))
     {
         return tiff_fail_named(file, "an OME-XML attribute missing or not a whole number:", name);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 static void tiff_ome_candidates(const TiffFile *file, const char *text)
@@ -351,12 +352,12 @@ static void tiff_ome_candidates(const TiffFile *file, const char *text)
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    for (const char *pixels = tiff_xml_element(text, "Pixels"); pixels != NULL;
+    for (const char *pixels = tiff_xml_element(text, "Pixels"); pixels != EMBED_NULL;
          pixels = tiff_xml_element(pixels + 1u, "Pixels"))
     {
         const char *const tag_end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = pixels, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>');
-        if (tag_end == NULL)
+        if (tag_end == EMBED_NULL)
         {
             break;
         }
@@ -368,13 +369,13 @@ static void tiff_ome_candidates(const TiffFile *file, const char *text)
         {
             embed_word length = 0u;
             const char *const value = tiff_xml_attribute(pixels, tag_end, names[axis], &length);
-            if ((value == NULL) || !tiff_digits(value, length, &sizes[axis]))
+            if ((value == EMBED_NULL) || !tiff_digits(value, length, &sizes[axis]))
             {
                 sizes[axis] = 0ULL;
             }
         }
-        const char *const displayed = (id != NULL) ? id : "?";
-        const int displayed_length = (int)((id != NULL) ? id_length : 1u);
+        const char *const displayed = (id != EMBED_NULL) ? id : "?";
+        const int displayed_length = (int)((id != EMBED_NULL) ? id_length : 1u);
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -401,18 +402,18 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
              TiffLayout *layout)
 {
     const char *const pixels = tiff_xml_element(text, "Pixels");
-    if (pixels == NULL)
+    if (pixels == EMBED_NULL)
     {
         return tiff_fail(file, "OME-XML with no Pixels element");
     }
-    if (tiff_xml_element(pixels + 1u, "Pixels") != NULL)
+    if (tiff_xml_element(pixels + 1u, "Pixels") != EMBED_NULL)
     {
         tiff_ome_candidates(file, text);
         return tiff_fail(file, "the OME-XML contains more than one image");
     }
     const char *const pixels_end =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = pixels, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>');
-    if (pixels_end == NULL)
+    if (pixels_end == EMBED_NULL)
     {
         return tiff_fail(file, "OME-XML that ends inside the Pixels element");
     }
@@ -428,9 +429,9 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
     tiff_xml_unsigned(file, pixels, pixels_end, "SizeT", 1u, &extent_t);
     embed_word order_length = 0u;
     const char *const order = tiff_xml_attribute(pixels, pixels_end, "DimensionOrder", &order_length);
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (extent_c != 1ULL)
     {
@@ -444,12 +445,12 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
     {
         return tiff_fail(file, "an OME SizeZ or SizeT of 0");
     }
-    if ((order == NULL) || (order_length != 5u) ||
+    if ((order == EMBED_NULL) || (order_length != 5u) ||
         (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = order, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "XY",
                      .ci = EMBED_FALSE)) ||
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'Z') == NULL) ||
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'C') == NULL) ||
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'T') == NULL))
+        (EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'Z') == EMBED_NULL) ||
+        (EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'C') == EMBED_NULL) ||
+        (EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'T') == EMBED_NULL))
     {
         return tiff_fail(file, "an OME DimensionOrder that is not XY followed by Z, C and T");
     }
@@ -461,24 +462,24 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
     const unsigned long long t_stride = (z_place < t_place) ? extent_z : 1ULL;
     unsigned long long planes = 0ULL;
     tiff_multiply(file, extent_z, extent_t, &planes);
-    if ((file->reason == NULL) && pages_known && (planes != pages))
+    if ((file->reason == EMBED_NULL) && pages_known && (planes != pages))
     {
         return tiff_fail(file, "the OME SizeZ and SizeT do not multiply to the number of pages");
     }
     const char *const closing =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pixels_end, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "</Pixels", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const char *const region_end = (closing != NULL)
+    const char *const region_end = (closing != EMBED_NULL)
                                        ? closing
                                        : (pixels_end + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pixels_end,
                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR));
     for (const char *data = tiff_xml_element(pixels_end, "TiffData");
-         (file->reason == NULL) && (data != NULL) && (data < region_end);
+         (file->reason == EMBED_NULL) && (data != EMBED_NULL) && (data < region_end);
          data = tiff_xml_element(data + 1u, "TiffData"))
     {
         const char *const data_end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = data, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>');
-        if (data_end == NULL)
+        if (data_end == EMBED_NULL)
         {
             return tiff_fail(file, "OME-XML that ends inside a TiffData element");
         }
@@ -490,19 +491,19 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
         tiff_xml_unsigned(file, data, data_end, "FirstZ", 0u, &first_z);
         tiff_xml_unsigned(file, data, data_end, "FirstT", 0u, &first_t);
         tiff_xml_unsigned(file, data, data_end, "FirstC", 0u, &first_c);
-        if ((file->reason == NULL) && ((first_z >= extent_z) || (first_t >= extent_t) || (first_c != 0ULL) ||
-                                       (ifd != ((first_z * z_stride) + (first_t * t_stride)))))
+        if ((file->reason == EMBED_NULL) && ((first_z >= extent_z) || (first_t >= extent_t) || (first_c != 0ULL) ||
+                                             (ifd != ((first_z * z_stride) + (first_t * t_stride)))))
         {
             return tiff_fail(file, "an OME TiffData that maps planes out of DimensionOrder");
         }
     }
     tiff_layout_axis(layout, 't', extent_t, t_stride);
     tiff_layout_axis(layout, 'z', extent_z, z_stride);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 const char *tiff_ome_start(const char *text)
 {
     const char *const element = tiff_xml_element(text, "OME");
-    return ((element != NULL) && (element[4u] != '/')) ? element : NULL;
+    return ((element != EMBED_NULL) && (element[4u] != '/')) ? element : EMBED_NULL;
 }

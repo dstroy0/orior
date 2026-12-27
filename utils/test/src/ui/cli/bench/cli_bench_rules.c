@@ -27,7 +27,7 @@ static BenchMeasure rules_tried(const Regexp *regexp, const BenchFile *files, un
         const unsigned long long began = clock_microseconds();
         for (unsigned int file = 0u; file < count; file += 1u)
         {
-            if (files[file].bytes == NULL)
+            if (files[file].bytes == EMBED_NULL)
             {
                 continue;
             }
@@ -84,7 +84,7 @@ static void rules_cut_down(const Json *json, unsigned int grammar, const BenchFi
         const unsigned long long created_capacity = 1ULL << 16u;
         char *const created_cell = g_platform_guard->temporary_buf_alloc(created_capacity, g_checks_owner);
         VerbaLinea made = mmgr_line_over(created_cell, created_capacity);
-        if (made.out == NULL)
+        if (made.out == EMBED_NULL)
         {
             return;
         }
@@ -118,7 +118,7 @@ static void rules_cut_down(const Json *json, unsigned int grammar, const BenchFi
         mmgr_line_put(&made, "}}");
         Json cut;
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const unsigned int top = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                             .json = &cut, .text = made.out, .size = made.at, .nodes_more = 0u,
                                             .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
@@ -137,8 +137,8 @@ static void rules_cut_down(const Json *json, unsigned int grammar, const BenchFi
             platform_line_out_ended();
         }
         g_platform_guard->buf_release(cut.node, mmgr_owner_of_buf(platform_pool_series(), cut.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&cut), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&cut),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(made.out, g_checks_owner);
     }
 }
@@ -152,13 +152,13 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
     unsigned long long size = 0ULL;
     const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                  .size_pointer = &size, .owner = g_checks_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
     Json json;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int top = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                         .json = &json, .text = (const char *)text, .size = size, .nodes_more = 0u,
                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
@@ -175,7 +175,7 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
                                 .type = CFG_JSON_TRUE);
     // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned int *const characters =
-        g_platform_guard->persistent_buf_alloc((largest + 1ULL) * sizeof(unsigned int), g_checks_owner);
+        g_platform_guard->persistent_buf_alloc((largest + 1ULL) * EMBED_SIZEOF(unsigned int), g_checks_owner);
     for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                              .array = rules, .index = index) != JSON_NONE;
          index += 1u)
@@ -188,13 +188,13 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                           .array = rule, .index = 0u),
                        .length_pointer = &length);
-        if (source == NULL)
+        if (source == EMBED_NULL)
         {
             continue;
         }
         // the pattern as a terminated text of its own, the tree's being bounded by its length alone
         char pattern[1024];
-        VerbaLinea pattern_line = {pattern, sizeof(pattern), 0ULL};
+        VerbaLinea pattern_line = {pattern, EMBED_SIZEOF(pattern), 0ULL};
         mmgr_line_put_n(&pattern_line, source, length);
         if (mmgr_line_finish(&pattern_line) == 0ULL)
         {
@@ -211,7 +211,7 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
         unsigned long long matched = 0ULL;
         const BenchMeasure measure = rules_tried(&regexp, files, count, repeat, characters, &matched);
         char name[BENCH_RULE_NAME + 24u];
-        VerbaLinea name_line = {name, sizeof(name), 0ULL};
+        VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&name_line, "rule:");
         mmgr_line_put_max(&name_line, pattern, BENCH_RULE_NAME);
         mmgr_line_put(&name_line, " hits=");
@@ -222,7 +222,7 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
     g_platform_guard->buf_release(characters, g_checks_owner);
     rules_cut_down(&json, grammar, files, count, repeat, largest);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
 }

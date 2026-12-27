@@ -127,13 +127,13 @@ int program_main(int count, char **words)
     for (int at = 3; at < count; at += 1)
     {
         PlatformFile *const file = platform_file_open(words[at], "rb");
-        if (file == NULL)
+        if (file == EMBED_NULL)
         {
             continue;
         }
-        const embed_word size = platform_file_read_items(s_cubin, 1u, sizeof(s_cubin), file);
+        const embed_word size = platform_file_read_items(s_cubin, 1u, EMBED_SIZEOF(s_cubin), file);
         platform_file_close(file);
-        s_cubins += ((size < sizeof(s_cubin)) && scheduler_cubin(size)) ? 1u : 0u;
+        s_cubins += ((size < EMBED_SIZEOF(s_cubin)) && scheduler_cubin(size)) ? 1u : 0u;
     }
     if (!scheduler_record(words[2]))
     {
@@ -209,9 +209,9 @@ static unsigned int scheduler_operation(const char *name)
         return SCHEDULER_OPERATIONS;
     }
     SchedulerOperation *const made = &s_operation[s_operations];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .bytes = sizeof(*made), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .bytes = EMBED_SIZEOF(*made), .val = 0);
     {
-        VerbaLinea buffer_line = mmgr_line_over(made->name, sizeof(made->name));
+        VerbaLinea buffer_line = mmgr_line_over(made->name, EMBED_SIZEOF(made->name));
         mmgr_line_put(&buffer_line, name);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -226,7 +226,7 @@ static unsigned int scheduler_operation(const char *name)
 static int scheduler_predicates_only(const char *operation)
 {
     static const char *const setters[] = {"ISETP", "FSETP", "DSETP", "HSETP2", "PSETP", "PLOP3", "UISETP", "UPLOP3"};
-    for (unsigned int at = 0u; at < (sizeof(setters) / sizeof(setters[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(setters) / EMBED_SIZEOF(setters[0])); at += 1u)
     {
         if (instructions_text_order(operation, setters[at],
                                     (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = setters[at],
@@ -244,7 +244,7 @@ static int scheduler_control(const char *operation)
 {
     static const char *const leaves[] = {"BRA",   "BRX",   "JMP",      "JMX", "CALL", "RET", "EXIT",  "BSSY",
                                          "BSYNC", "BREAK", "WARPSYNC", "BAR", "KILL", "BPT", "YIELD", "NANOSLEEP"};
-    for (unsigned int at = 0u; at < (sizeof(leaves) / sizeof(leaves[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(leaves) / EMBED_SIZEOF(leaves[0])); at += 1u)
     {
         if (instructions_text_order(operation, leaves[at],
                                     (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = leaves[at],
@@ -273,7 +273,7 @@ static void scheduler_reads(const char *text, SchedulerInstruction *instruction)
         {
             continue;
         }
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         const unsigned long number =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk + 1, .end = &after, .base = 10);
         const unsigned int pair = (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = after,
@@ -308,7 +308,7 @@ static void scheduler_instruction(const unsigned char *bytes, unsigned long long
     const unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_64);
     const unsigned long long high =
         EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[8], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = instruction, .bytes = sizeof(*instruction), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = instruction, .bytes = EMBED_SIZEOF(*instruction), .val = 0);
     instruction->stall = scheduler_field(high, SASS_STALL_FIRST, 4u);
     instruction->write_barrier = scheduler_field(high, SASS_WRITE_BARRIER_FIRST, 3u);
     instruction->read_barrier = scheduler_field(high, SASS_READ_BARRIER_FIRST, 3u);
@@ -318,12 +318,12 @@ static void scheduler_instruction(const unsigned char *bytes, unsigned long long
     char text[256];
     char name[SASS_MACHINE_TOKEN];
     SassInstructionParts parts;
-    const int read = sass_encoding_read(&s_machine, low, high, address, text, sizeof(text));
+    const int read = sass_encoding_read(&s_machine, low, high, address, text, EMBED_SIZEOF(text));
     if (read)
     {
         sass_instruction_read(text, &parts);
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, parts.operation);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -331,7 +331,7 @@ static void scheduler_instruction(const unsigned char *bytes, unsigned long long
     else
     {
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "no form, key 0x");
             mmgr_line_hex(&buffer_line, low & 0xfffULL, 3u);
             (void)mmgr_line_finish(&buffer_line);
@@ -356,7 +356,7 @@ static void scheduler_instruction(const unsigned char *bytes, unsigned long long
         return;
     }
     const SassForm *const form = sass_machine_form(&s_machine, &parts);
-    if (form != NULL)
+    if (form != EMBED_NULL)
     {
         operation->machine_formed += 1ULL;
         operation->machine_barriers += sass_barrier_set(form->high, SASS_WRITE_BARRIER_FIRST) ? 1ULL : 0ULL;
@@ -376,8 +376,8 @@ static void scheduler_instruction(const unsigned char *bytes, unsigned long long
     if (writes_register && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.operand[written],
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "RZ", .ci = EMBED_FALSE)))
     {
-        instruction->writes = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                       .src = parts.operand[written] + 1, .end = NULL, .base = 10);
+        instruction->writes = (unsigned int)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg, .src = parts.operand[written] + 1, .end = EMBED_NULL, .base = 10);
     }
     for (unsigned int at = writes_register ? (written + 1u) : 0u; at < parts.operands; at += 1u)
     {
@@ -638,9 +638,9 @@ static int scheduler_record(const char *path)
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)(s_operations) * (unsigned long long)(sizeof(s_operation[0])),
+            platform_cell_taken((unsigned long long)(s_operations) * (unsigned long long)(EMBED_SIZEOF(s_operation[0])),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_operation, .bytes = sizeof(s_operation[0]),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_operation, .bytes = EMBED_SIZEOF(s_operation[0]),
                          .scratch = sort_room, .count = s_operations, .order = scheduler_by_count);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
@@ -689,16 +689,16 @@ static int scheduler_record(const char *path)
         const SchedulerOperation *const operation = &s_operation[at];
         char stalls[64];
         char soonest[64];
-        scheduler_stalls(operation, stalls, sizeof(stalls));
+        scheduler_stalls(operation, stalls, EMBED_SIZEOF(stalls));
         if (operation->timed_reads == 0ULL)
         {
-            VerbaLinea buffer_line = mmgr_line_over(soonest, sizeof(soonest));
+            VerbaLinea buffer_line = mmgr_line_over(soonest, EMBED_SIZEOF(soonest));
             mmgr_line_put(&buffer_line, "-");
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(soonest, sizeof(soonest));
+            VerbaLinea buffer_line = mmgr_line_over(soonest, EMBED_SIZEOF(soonest));
             mmgr_line_decimal(&buffer_line, operation->soonest_read, 1u);
             mmgr_line_put(&buffer_line, " over ");
             mmgr_line_decimal(&buffer_line, operation->timed_reads, 1u);
@@ -707,13 +707,13 @@ static int scheduler_record(const char *path)
         char earlier[64];
         if (operation->readers_behind_earlier == 0ULL)
         {
-            VerbaLinea buffer_line = mmgr_line_over(earlier, sizeof(earlier));
+            VerbaLinea buffer_line = mmgr_line_over(earlier, EMBED_SIZEOF(earlier));
             mmgr_line_put(&buffer_line, "0");
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(earlier, sizeof(earlier));
+            VerbaLinea buffer_line = mmgr_line_over(earlier, EMBED_SIZEOF(earlier));
             mmgr_line_decimal(&buffer_line, operation->readers_behind_earlier, 1u);
             mmgr_line_put(&buffer_line, ", ");
             mmgr_line_decimal(&buffer_line, operation->soonest_after_earlier, 1u);
@@ -755,8 +755,8 @@ static int scheduler_record(const char *path)
         }
     }
     const char *const bytes = platform_text_bytes(&record);
-    const int filed =
-        mmgr_line_ok(out) && (bytes != NULL) && (qry_member_written(path, bytes, platform_text_size(&record)) != 0ULL);
+    const int filed = mmgr_line_ok(out) && (bytes != EMBED_NULL) &&
+                      (qry_member_written(path, bytes, platform_text_size(&record)) != 0ULL);
     platform_text_ended(&record);
     return filed;
 }

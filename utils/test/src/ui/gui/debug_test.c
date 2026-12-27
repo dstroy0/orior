@@ -69,7 +69,7 @@ static int evaluated(const DebugOutErrMsgCfg *args)
 
 static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
 {
-    VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
+    VerbaLinea how = {s_how, EMBED_SIZEOF(s_how), 0ULL};
     mmgr_line_put(&how, args->how);
     (void)mmgr_line_finish(&how);
     return 1;
@@ -157,7 +157,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -215,7 +215,7 @@ int program_main(int word_count, char **words)
 
     event_read("stopped", "{\"reason\":\"breakpoint\",\"threadId\":7}");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "a stop lists the stopped thread's two frames");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(
         EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open) &&
             cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = "src/prog.py", .cap = 64ULL}) && open.placed &&
@@ -271,7 +271,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u,
                .which = GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_CONSOLE, .root = CHECK_ROOT);
     char lines[2048];
-    VerbaLinea body = {lines, sizeof(lines), 0ULL};
+    VerbaLinea body = {lines, EMBED_SIZEOF(lines), 0ULL};
     mmgr_line_put(&body, "{\"category\":\"stderr\",\"output\":\"");
     for (unsigned int at = 0u; at < 40u; at += 1u)
     {
@@ -289,7 +289,7 @@ int program_main(int word_count, char **words)
                   (pane->scroll == 3u),
               "the wheel scrolls the console's lines");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

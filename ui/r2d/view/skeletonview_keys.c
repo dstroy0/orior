@@ -11,10 +11,10 @@
 unsigned int skeletonview_selection_ended(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    EMBED_CALL(r2d_skeleton_tree.deselected, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_tree.deselected, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     // the statement of an animation selects no record
     const int animated =
-        (shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL) && (shown->span->line != 0u);
+        (shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != EMBED_NULL) && (shown->span->line != 0u);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key,
                .line = animated ? (unsigned long long)shown->span->line : 1ULL);
     return WORK_CURSOR;
@@ -43,12 +43,12 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     }
     if (shown.choosing != R2D_SKELETON_CHOOSE_NONE)
     {
-        EMBED_CALL(r2d_skeleton_choose.ended, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_choose.ended, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (shown.parenting != 0u)
     {
-        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (shown.mesh.editing != 0u)
@@ -58,11 +58,11 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     }
     if (shown.path_editing != 0u)
     {
-        EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     // the vertices of a selected mesh go first, and the mesh stays the selection
-    if (EMBED_CALL(r2d_skeleton_weights.emptied, R2dSkeletonEditorCfg, .key = NULL) ||
+    if (EMBED_CALL(r2d_skeleton_weights.emptied, R2dSkeletonEditorCfg, .key = EMBED_NULL) ||
         EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = shown.key))
     {
         return WORK_TAKEN;
@@ -132,7 +132,7 @@ unsigned int skeletonview_key(const WorkCfg *args)
     }
     // F1 shows the image of the row under the pointer, as in Spine
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "F1", .cap = 8ULL) &&
-        EMBED_CALL(r2d_skeleton_picture.asked, R2dSkeletonEditorCfg, .key = NULL))
+        EMBED_CALL(r2d_skeleton_picture.asked, R2dSkeletonEditorCfg, .key = EMBED_NULL))
     {
         return WORK_TAKEN;
     }
@@ -250,21 +250,21 @@ unsigned int skeletonview_key(const WorkCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+H", .cap = 16ULL}))
     {
-        EMBED_CALL(r2d_skeleton_hide.none, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_hide.none, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
 
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+X", .cap = 16ULL}))
     {
-        return EMBED_CALL(r2d_skeleton_clip.cut, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_clip.cut, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+V", .cap = 16ULL}))
     {
-        return EMBED_CALL(r2d_skeleton_clip.pasted, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_clip.pasted, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Shift+L", .cap = 16ULL}))
     {
-        return EMBED_CALL(r2d_skeleton_key.shown, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_key.shown, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+A", .cap = 16ULL}))
     {
@@ -272,11 +272,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
         if (shown.tab == R2D_SKELETON_EDITOR_GRAPH)
         {
-            EMBED_CALL(r2d_skeleton_rows.all, R2dSkeletonEditorCfg, .key = NULL);
+            EMBED_CALL(r2d_skeleton_rows.all, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         }
         else
         {
-            EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = NULL);
+            EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         }
         return WORK_TAKEN;
     }
@@ -304,7 +304,7 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
         return WORK_TAKEN;
     }
     // a digit selects its group
-    if ((args->length == 1ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[0]}))
+    if ((args->length == 1ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[0]}))
     {
         // a digit less the digit 0 is from 0 to 9
         return keys_selected(args, (unsigned int)(args->text[0] - '0'));
@@ -316,9 +316,9 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
     const char *const tool =
         (args->length == 1ULL)
             ? cellul.chr(&(CatenaFinitaCfg){
-                  .src = s_tool_keys, .cap = sizeof(s_tool_keys), .byte = (unsigned char)(args->text[0] | 0x20)})
-            : NULL;
-    if (tool != NULL)
+                  .src = s_tool_keys, .cap = EMBED_SIZEOF(s_tool_keys), .byte = (unsigned char)(args->text[0] | 0x20)})
+            : EMBED_NULL;
+    if (tool != EMBED_NULL)
     {
         R2dSkeletonEditorShown shown;
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
@@ -330,9 +330,10 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
     // P turns Set Parent on or off, and a path as the selection has it too
     if ((args->length == 1ULL) && ((args->text[0] == 'p') || (args->text[0] == 'P')))
     {
-        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     const int keys = (args->length == 1ULL) && ((args->text[0] == 'k') || (args->text[0] == 'K'));
-    return (keys && EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL)) ? WORK_EDITED : WORK_TAKEN;
+    return (keys && EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = EMBED_NULL)) ? WORK_EDITED
+                                                                                                   : WORK_TAKEN;
 }

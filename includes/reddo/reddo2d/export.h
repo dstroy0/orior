@@ -40,11 +40,11 @@ typedef struct
 
 // The skeleton of the `length` bytes at `text` exported into the folder `out`, which is there. The file is
 // `<skeleton>.json` for REDDO2D_EXPORT_JSON, and `<skeleton>.skel` for REDDO2D_EXPORT_BINARY. An `extension` that is
-// not NULL takes the place of that end. The art comes from the folder `folder`. Where `clean` is 1, Clean Up goes over
-// the animations of the export first (dopesheet.h).
+// not EMBED_NULL takes the place of that end. The art comes from the folder `folder`. Where `clean` is 1, Clean Up goes
+// over the animations of the export first (dopesheet.h).
 //
-// Where `skeleton_read` is not NULL, the export takes a copy of that skeleton, and no text. That holds for each export
-// of a skeleton below too.
+// Where `skeleton_read` is not EMBED_NULL, the export takes a copy of that skeleton, and no text. That holds for each
+// export of a skeleton below too.
 //
 // With `pretty` at 1, each member of the JSON has its line. `data_format` is the format of the JSON. `essential` at 1
 // leaves out the values that only the editor of Spine reads (spine_write.h).
@@ -53,16 +53,16 @@ typedef struct
 // binary is one of the newest version. An older version does not hold each thing of the skeleton, and such a thing
 // stays out.
 //
-// Where `notes_out` is not NULL, the export puts its warnings on it, one on each line as `<line>: <text>`. A warning
-// names a thing that the version does not hold, or a mesh with an internal vertex outside of its hull.
+// Where `notes_out` is not EMBED_NULL, the export puts its warnings on it, one on each line as `<line>: <text>`. A
+// warning names a thing that the version does not hold, or a mesh with an internal vertex outside of its hull.
 //
 // A region with no `width` or no `height` takes that of its image, as Spine needs both. A group of the art has the size
 // of its covered pixels. Where `pack` is 1, the images of the attachments go on the pages `<skeleton>.png`,
 // `<skeleton>2.png` and so on, with `<skeleton>.atlas` beside them. `packer_read` has the settings of the texture
-// packer, and NULL is those that Spine starts from (pack_settings.h). An image past the most size of a page is
+// packer, and EMBED_NULL is those that Spine starts from (pack_settings.h). An image past the most size of a page is
 // REDDO2D_TOO_LARGE at the line of its attachment.
 //
-// A `project` that is not NULL is the name of the atlas in place of `<skeleton>`. With `pack_source` at
+// A `project` that is not EMBED_NULL is the name of the atlas in place of `<skeleton>`. With `pack_source` at
 // REDDO2D_PACK_FOLDERS, each PNG file and each JPEG file of the folder of the art goes into the atlas. The `pack.json`
 // files of that folder change the settings (folder_images.h). An SVG file is no folder, and its groups go in as for the
 // attachments.
@@ -96,8 +96,8 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args);
 // All animations and all skins are those with `Export` on. An attachment with `Export` off does not show.
 //
 // The current animation is `animation`, and the current skins are `skin` with the `pins` pinned skins at `pins_read`.
-// The current pose is `pose_read`, a pose of the world, and the setup pose where that is NULL. The cells come from
-// `owner` on the temporary tier and go back before the call returns.
+// The current pose is `pose_read`, a pose of the world, and the setup pose where that is EMBED_NULL. The cells come
+// from `owner` on the temporary tier and go back before the call returns.
 //
 // The answer is REDDO2D_READ, or a refusal of the read, of the art or of the paint, or one of these:
 // - REDDO2D_UNKNOWN for a format that is not of images.

@@ -23,7 +23,7 @@
 // The users of XInput, and the handle of each, down from the top of a word, which no device of raw input has. Then
 // the read of XInput that XInput1_4.dll gives
 #define WINDOWS_XINPUT_USERS 4u
-#define WINDOWS_XINPUT_HANDLE(user_) (UINTPTR_MAX - (uintptr_t)(user_))
+#define WINDOWS_XINPUT_HANDLE(user_) (EMBED_ADDRESS_MAX - (embed_address)(user_))
 typedef DWORD(WINAPI *WindowsXInputRead)(DWORD user, XINPUT_STATE *state);
 
 // A device of the HID in its pad: its controls in their order, and its parsed data
@@ -35,7 +35,7 @@ typedef struct
 } WindowsPadDevice;
 
 // The pads: 1 where the window reads them, the window, the pads of the system, and a device for each pad. Then the
-// read of XInput, NULL where the system has no XInput1_4.dll. Last, 1 for each user of XInput with a pad, and the
+// read of XInput, EMBED_NULL where the system has no XInput1_4.dll. Last, 1 for each user of XInput with a pad, and the
 // number of the last state that XInput gave
 typedef struct
 {
@@ -107,15 +107,17 @@ static void windows_pad_laid(WindowsPadDevice *device)
 static void windows_pad_named(const char *path, char *name)
 {
     name[0] = '\0';
-    const HANDLE file = CreateFileA(path, 0u, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0u, NULL);
+    const HANDLE file =
+        CreateFileA(path, 0u, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL, OPEN_EXISTING, 0u, EMBED_NULL);
     if (file == INVALID_HANDLE_VALUE)
     {
         return;
     }
     wchar_t product[GAMEPAD_NAME_BYTES] = {0};
-    if (HidD_GetProductString(file, product, (ULONG)sizeof(product) - (ULONG)sizeof(wchar_t)))
+    if (HidD_GetProductString(file, product, (ULONG)EMBED_SIZEOF(product) - (ULONG)EMBED_SIZEOF(wchar_t)))
     {
-        const int wrote = WideCharToMultiByte(CP_UTF8, 0u, product, -1, name, (int)GAMEPAD_NAME_BYTES, NULL, NULL);
+        const int wrote =
+            WideCharToMultiByte(CP_UTF8, 0u, product, -1, name, (int)GAMEPAD_NAME_BYTES, EMBED_NULL, EMBED_NULL);
         name[(wrote > 0) ? (wrote - 1) : 0] = '\0';
     }
     CloseHandle(file);
@@ -125,13 +127,13 @@ static void windows_pad_named(const char *path, char *name)
 static void windows_pad_joined(HANDLE device)
 {
     Gamepads *const pads = &s_pads.pads;
-    if (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = pads, .handle = (uintptr_t)device) != GAMEPADS)
+    if (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = pads, .handle = (embed_address)device) != GAMEPADS)
     {
         return;
     }
     RID_DEVICE_INFO info;
-    UINT bytes = sizeof(info);
-    info.cbSize = sizeof(info);
+    UINT bytes = EMBED_SIZEOF(info);
+    info.cbSize = EMBED_SIZEOF(info);
     if ((GetRawInputDeviceInfoA(device, RIDI_DEVICEINFO, &info, &bytes) == (UINT)-1) || (info.dwType != RIM_TYPEHID) ||
         (info.hid.usUsagePage != GAMEPAD_PAGE_DESKTOP) || ((info.hid.usUsage != 4u) && (info.hid.usUsage != 5u)))
     {
@@ -143,8 +145,8 @@ static void windows_pad_joined(HANDLE device)
     if ((GetRawInputDeviceInfoA(device, RIDI_DEVICENAME, path, &path_bytes) == (UINT)-1) ||
         EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = path, .cap = WINDOWS_PAD_NAME_BYTES, .other = "IG_",
                    .other_len = 3u) ||
-        (GetRawInputDeviceInfoA(device, RIDI_PREPARSEDDATA, NULL, &parsed_bytes) == (UINT)-1) || (parsed_bytes == 0u) ||
-        (parsed_bytes > WINDOWS_PAD_PARSED_BYTES))
+        (GetRawInputDeviceInfoA(device, RIDI_PREPARSEDDATA, EMBED_NULL, &parsed_bytes) == (UINT)-1) ||
+        (parsed_bytes == 0u) || (parsed_bytes > WINDOWS_PAD_PARSED_BYTES))
     {
         return;
     }
@@ -157,7 +159,7 @@ static void windows_pad_joined(HANDLE device)
     char name[GAMEPAD_NAME_BYTES];
     windows_pad_named(path, name);
     // the vendor, the product and the version of the HID are 16 bits each
-    const unsigned int pad = EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = pads, .handle = (uintptr_t)device,
+    const unsigned int pad = EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = pads, .handle = (embed_address)device,
                                         .vendor = (unsigned int)info.hid.dwVendorId & 0xffffu,
                                         .product = (unsigned int)info.hid.dwProductId & 0xffffu,
                                         .version = (unsigned int)info.hid.dwVersionNumber & 0xffffu, .name = name);
@@ -208,7 +210,7 @@ static void windows_xinput_scanned(void)
     for (unsigned int user = 0u; user < WINDOWS_XINPUT_USERS; user += 1u)
     {
         XINPUT_STATE state;
-        if ((s_pads.xinput_read == NULL) || (s_pads.connected[user] == 1u) ||
+        if ((s_pads.xinput_read == EMBED_NULL) || (s_pads.connected[user] == 1u) ||
             (s_pads.xinput_read(user, &state) != ERROR_SUCCESS))
         {
             continue;
@@ -231,7 +233,7 @@ void windows_pads_polled(const WindowsPadsCfg *args)
     for (unsigned int user = 0u; (user < WINDOWS_XINPUT_USERS) && (s_pads.on == 1); user += 1u)
     {
         XINPUT_STATE state;
-        const uintptr_t handle = WINDOWS_XINPUT_HANDLE(user);
+        const embed_address handle = WINDOWS_XINPUT_HANDLE(user);
         if (s_pads.connected[user] == 0u)
         {
             continue;
@@ -277,7 +279,7 @@ static void windows_pad_reports(const RAWHID *hid, unsigned int available, unsig
             const GamepadElement *const element =
                 EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = device->elements,
                            .count = device->count, .page = down[at].UsagePage, .usage = down[at].Usage);
-            if (element != NULL)
+            if (element != EMBED_NULL)
             {
                 EMBED_CALL(gamepads.element_put, GamepadsCfg, .element = element, .raw = raw, .value = 1);
             }
@@ -302,8 +304,8 @@ static void windows_pad_reports(const RAWHID *hid, unsigned int available, unsig
 int windows_pads_read(const WindowsPadsCfg *args)
 {
     RAWINPUTHEADER header;
-    UINT bytes = sizeof(header);
-    if ((GetRawInputData(args->raw, RID_HEADER, &header, &bytes, sizeof(RAWINPUTHEADER)) == (UINT)-1) ||
+    UINT bytes = EMBED_SIZEOF(header);
+    if ((GetRawInputData(args->raw, RID_HEADER, &header, &bytes, EMBED_SIZEOF(RAWINPUTHEADER)) == (UINT)-1) ||
         (header.dwType != RIM_TYPEHID))
     {
         return 0;
@@ -313,18 +315,19 @@ int windows_pads_read(const WindowsPadsCfg *args)
         unsigned char bytes[WINDOWS_PAD_INPUT_BYTES];
     } read;
     bytes = 0u;
-    if ((s_pads.on == 0) || (GetRawInputData(args->raw, RID_INPUT, NULL, &bytes, sizeof(RAWINPUTHEADER)) != 0u) ||
+    if ((s_pads.on == 0) ||
+        (GetRawInputData(args->raw, RID_INPUT, EMBED_NULL, &bytes, EMBED_SIZEOF(RAWINPUTHEADER)) != 0u) ||
         (bytes > WINDOWS_PAD_INPUT_BYTES) ||
-        (GetRawInputData(args->raw, RID_INPUT, &read.input, &bytes, sizeof(RAWINPUTHEADER)) == (UINT)-1))
+        (GetRawInputData(args->raw, RID_INPUT, &read.input, &bytes, EMBED_SIZEOF(RAWINPUTHEADER)) == (UINT)-1))
     {
         return 1;
     }
     unsigned int pad =
-        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)header.hDevice);
+        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)header.hDevice);
     if (pad == GAMEPADS)
     {
         windows_pad_joined(header.hDevice);
-        pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)header.hDevice);
+        pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)header.hDevice);
     }
     const unsigned int head = (unsigned int)((const unsigned char *)read.input.data.hid.bRawData - read.bytes);
     if ((pad < GAMEPADS) && (bytes >= head))
@@ -346,7 +349,7 @@ void windows_pads_changed(const WindowsPadsCfg *args)
         windows_xinput_scanned();
         return;
     }
-    EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)args->device);
+    EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)args->device);
 }
 
 // Each device of raw input that is there now, joined where it is a pad. The count comes first, then a cell at that
@@ -354,17 +357,17 @@ void windows_pads_changed(const WindowsPadsCfg *args)
 static void windows_pads_listed(const CellOwner *owner)
 {
     UINT count = 0u;
-    if ((GetRawInputDeviceList(NULL, &count, sizeof(RAWINPUTDEVICELIST)) == (UINT)-1) || (count == 0u))
+    if ((GetRawInputDeviceList(EMBED_NULL, &count, EMBED_SIZEOF(RAWINPUTDEVICELIST)) == (UINT)-1) || (count == 0u))
     {
         return;
     }
     RAWINPUTDEVICELIST *const list = (RAWINPUTDEVICELIST *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)count * sizeof(RAWINPUTDEVICELIST), owner);
-    if (list == NULL)
+        (unsigned long long)count * EMBED_SIZEOF(RAWINPUTDEVICELIST), owner);
+    if (list == EMBED_NULL)
     {
         return;
     }
-    const UINT listed = GetRawInputDeviceList(list, &count, sizeof(RAWINPUTDEVICELIST));
+    const UINT listed = GetRawInputDeviceList(list, &count, EMBED_SIZEOF(RAWINPUTDEVICELIST));
     for (UINT at = 0u; (listed != (UINT)-1) && (at < listed); at += 1u)
     {
         if (list[at].dwType == RIM_TYPEHID)
@@ -390,17 +393,18 @@ int windows_pads_on(const WindowsPadsCfg *args)
     }
     RAWINPUTDEVICE devices[2] = {{GAMEPAD_PAGE_DESKTOP, 4u, RIDEV_DEVNOTIFY, args->window},
                                  {GAMEPAD_PAGE_DESKTOP, 5u, RIDEV_DEVNOTIFY, args->window}};
-    if (!RegisterRawInputDevices(devices, 2u, sizeof(devices[0])))
+    if (!RegisterRawInputDevices(devices, 2u, EMBED_SIZEOF(devices[0])))
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_pads.connected, .val = 0, .bytes = sizeof(s_pads.connected));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_pads.connected, .val = 0, .bytes = EMBED_SIZEOF(s_pads.connected));
     // The library stays loaded for the life of the program, as each window that reads pads reads it again
     const HMODULE xinput = LoadLibraryW(L"XInput1_4.dll");
-    s_pads.xinput_read = (xinput != NULL) ? (WindowsXInputRead)(void *)GetProcAddress(xinput, "XInputGetState") : NULL;
+    s_pads.xinput_read =
+        (xinput != EMBED_NULL) ? (WindowsXInputRead)(void *)GetProcAddress(xinput, "XInputGetState") : EMBED_NULL;
     s_pads.on = 1;
     s_pads.window = args->window;
-    (void)SetTimer(args->window, WINDOWS_PADS_TIMER, WINDOWS_PADS_TIMER_MS, NULL);
+    (void)SetTimer(args->window, WINDOWS_PADS_TIMER, WINDOWS_PADS_TIMER_MS, EMBED_NULL);
     windows_pads_listed(given->owner);
     windows_xinput_scanned();
     return 1;
@@ -412,9 +416,9 @@ void windows_pads_off(const WindowsPadsCfg *args)
     {
         return;
     }
-    RAWINPUTDEVICE devices[2] = {{GAMEPAD_PAGE_DESKTOP, 4u, RIDEV_REMOVE, NULL},
-                                 {GAMEPAD_PAGE_DESKTOP, 5u, RIDEV_REMOVE, NULL}};
-    (void)RegisterRawInputDevices(devices, 2u, sizeof(devices[0]));
+    RAWINPUTDEVICE devices[2] = {{GAMEPAD_PAGE_DESKTOP, 4u, RIDEV_REMOVE, EMBED_NULL},
+                                 {GAMEPAD_PAGE_DESKTOP, 5u, RIDEV_REMOVE, EMBED_NULL}};
+    (void)RegisterRawInputDevices(devices, 2u, EMBED_SIZEOF(devices[0]));
     (void)KillTimer(args->window, WINDOWS_PADS_TIMER);
     for (unsigned int pad = 0u; pad < GAMEPADS; pad += 1u)
     {
@@ -424,6 +428,6 @@ void windows_pads_off(const WindowsPadsCfg *args)
         }
     }
     s_pads.on = 0;
-    s_pads.window = NULL;
+    s_pads.window = EMBED_NULL;
 }
 #endif

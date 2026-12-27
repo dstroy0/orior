@@ -84,7 +84,7 @@ static unsigned int deflate_run_extra_bits(unsigned int symbol)
 static void deflate_counted(const DeflateToken *tokens, unsigned long long count, const unsigned char *in,
                             const DeflateCodes *codes, DeflateCounts *counts)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = sizeof(*counts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = EMBED_SIZEOF(*counts), .val = 0);
     unsigned long long at = 0ULL;
     for (unsigned long long token = 0ULL; token < count; token += 1ULL)
     {
@@ -194,7 +194,8 @@ DeflateTokens deflate_rejoined(const DeflateMatcher *matcher, unsigned long long
 static void deflate_trees(const DeflateCounts *counts, DeflateTrees *trees, DeflateLengthsRoom *room)
 {
     unsigned long long code_length_frequency[DEFLATE_CODE_LENGTH_CODES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = code_length_frequency, .bytes = sizeof(code_length_frequency), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = code_length_frequency, .bytes = EMBED_SIZEOF(code_length_frequency),
+               .val = 0);
     deflate_lengths(counts->literal, DEFLATE_LITERAL_CODES, DEFLATE_CODE_BITS, trees->lengths, room);
     deflate_lengths(counts->distance, DEFLATE_DISTANCE_CODES, DEFLATE_CODE_BITS, trees->lengths + DEFLATE_LITERAL_CODES,
                     room);
@@ -255,7 +256,7 @@ static unsigned long long deflate_dynamic_bits(const DeflateCounts *counts, cons
 
 void deflate_fixed_trees(DeflateTrees *fixed)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed, .bytes = sizeof(*fixed), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed, .bytes = EMBED_SIZEOF(*fixed), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed->lengths, .bytes = 144u, .val = 8);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed->lengths + 144u, .bytes = 112u, .val = 9);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed->lengths + 256u, .bytes = 24u, .val = 7);
@@ -268,7 +269,7 @@ void deflate_fixed_trees(DeflateTrees *fixed)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = literal_lengths + DEFLATE_LITERAL_CODES, .bytes = 2u, .val = 8);
     deflate_codes(literal_lengths, DEFLATE_LITERAL_CODES + 2u, literal_codes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed->codes, .src = literal_codes,
-               .bytes = sizeof(unsigned int) * DEFLATE_LITERAL_CODES);
+               .bytes = EMBED_SIZEOF(unsigned int) * DEFLATE_LITERAL_CODES);
     deflate_codes(fixed->lengths + DEFLATE_LITERAL_CODES, DEFLATE_DISTANCE_CODES, fixed->codes + DEFLATE_LITERAL_CODES);
 }
 

@@ -56,7 +56,7 @@ static const TopMenuTool s_top_menu_tools[] = {
     {"toolchains", "wrench", "tool.toolchains"},
     {"definitions", "m", "tool.definitions"},
 };
-static const unsigned int s_top_menu_tools_count = sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]);
+static const unsigned int s_top_menu_tools_count = EMBED_SIZEOF(s_top_menu_tools) / EMBED_SIZEOF(s_top_menu_tools[0]);
 
 // The view over the editor and the preview in the floated window (window.c). First the host of the views
 // over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
@@ -104,18 +104,18 @@ static embed_atomic_u32 s_window_colored;
 
 static void (*s_window_woken)(void);
 
-_Static_assert(sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]) <= TOP_MENU_TOOLS,
+_Static_assert(EMBED_SIZEOF(s_top_menu_tools) / EMBED_SIZEOF(s_top_menu_tools[0]) <= TOP_MENU_TOOLS,
                "the bar holds the window's tools");
-_Static_assert(TOP_MENU_TOOL_DEFINITIONS < sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]),
+_Static_assert(TOP_MENU_TOOL_DEFINITIONS < EMBED_SIZEOF(s_top_menu_tools) / EMBED_SIZEOF(s_top_menu_tools[0]),
                "each place of a bar tool is among the window's bar tools");
-_Static_assert((sizeof(gui_status_items) / sizeof(gui_status_items[0]) == WINDOW_STATUS_ITEMS) &&
+_Static_assert((EMBED_SIZEOF(gui_status_items) / EMBED_SIZEOF(gui_status_items[0]) == WINDOW_STATUS_ITEMS) &&
                    (CLI_STATUS_ITEMS == WINDOW_STATUS_ITEMS),
                "the window's status items fill the layout as the bar starts");
 
 static int window_begin_called(const GuiWindowWokenCfg *args)
 {
     VerbaLinea *err_msg = args->err_msg;
-    memor.set(&(MemoriaCfg){.dst = args->window, .val = 0, .bytes = sizeof(*args->window)});
+    memor.set(&(MemoriaCfg){.dst = args->window, .val = 0, .bytes = EMBED_SIZEOF(*args->window)});
     gui_chrome_record.clear();
     gui_preferences_record.clear();
     gui_questions.clear();
@@ -228,19 +228,19 @@ void gui_window_end(const GuiWindowCfg *args)
     cli_sessions_close();
     comms_end();
     notices_end();
-    EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = NULL);
+    EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = EMBED_NULL);
     cli_theme_commands_close();
-    EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = NULL, .threaded = 0);
+    EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = EMBED_NULL, .threaded = 0);
     // the window reads nothing of the views from here on: the map goes back, and the frames stay the views'
-    view_map_release(&(ViewMapCfg){.key = NULL});
-    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = NULL);
+    view_map_release(&(ViewMapCfg){.key = EMBED_NULL});
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = EMBED_NULL);
     EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = 0);
-    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 0u, .text_frame = NULL);
-    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 1u, .text_frame = NULL);
+    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 0u, .text_frame = EMBED_NULL);
+    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 1u, .text_frame = EMBED_NULL);
     EMBED_CALL(gui_hover.end, GuiHoverCfg);
     EMBED_CALL(gui_suggest.end, GuiSuggestCfg);
     EMBED_CALL(gui_signature.end, GuiSignatureCfg);
-    s_window = NULL;
+    s_window = EMBED_NULL;
     // no paint draws into a ground as the window lets its rasters go
     EMBED_CALL(gui_chrome.end, WindowChromeCfg, .time_ms = clock_milliseconds());
     EMBED_CALL(wordmark_still_table.end, WordmarkStillCfg);
@@ -265,7 +265,7 @@ static void window_definitions_follow(const GuiWindowCtx *args)
     {
         return;
     }
-    const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
+    const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = EMBED_NULL);
     const int ended = args->window->definitions_job && !runs;
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (runs != args->window->definitions_job));
     args->window->definitions_job = runs;
@@ -277,7 +277,8 @@ static void window_definitions_follow(const GuiWindowCtx *args)
                       editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_key}) &&
                       view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     if (EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = command_line_root(),
-                   .key = named ? displayed_key : NULL, .path = named ? displayed_path : NULL, .again = ended))
+                   .key = named ? displayed_key : EMBED_NULL, .path = named ? displayed_path : EMBED_NULL,
+                   .again = ended))
     {
         EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS, .scroll_rows = 0u);
         EMBED_CALL(gui_pane_record.pointed_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS,
@@ -292,7 +293,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     EMBED_CALL(frame_displayed.column, FrameDisplayedCfg, .frame = &window->frame, .displayed = args->on);
-    if (gui_chrome_record.state()->stage != NULL)
+    if (gui_chrome_record.state()->stage != EMBED_NULL)
     {
         EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
@@ -307,7 +308,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
 // second split
 void window_own_frames_taken(void)
 {
-    if (s_window != NULL)
+    if (s_window != EMBED_NULL)
     {
         EMBED_CALL(gui_frames.taken, GuiFramesCfg, .split = s_window->frame.split.width > 0);
     }
@@ -326,7 +327,7 @@ static void window_split_follow(const GuiWindowCtx *args)
     {
         EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame, .displayed = split.mode,
                    .second = split.second);
-        if (gui_chrome_record.state()->stage != NULL)
+        if (gui_chrome_record.state()->stage != EMBED_NULL)
         {
             EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
             EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
@@ -374,7 +375,7 @@ static void window_terminal(const GuiWindowCtx *args)
 {
     EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = args->window);
     const TerminalPanel *const panel = &gui_terminal.state()->panel;
-    const int foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window) != NULL;
+    const int foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window) != EMBED_NULL;
     // The floated terminal is in its own window, and the main window has no panel for it. A closed panel ends the float
     const int floated = window_floated_terminal();
     if (floated && !panel->open)
@@ -407,7 +408,7 @@ static void window_terminal(const GuiWindowCtx *args)
                    .away = EMBED_CALL(window_docks.away, DocksCfg, .docks_read = &gui_chrome_record.state()->docks,
                                       .time_ms = now_ms));
         // a movement under way, or the arrival begun, runs on with the panel as it now is
-        if ((gui_chrome_record.state()->stage != NULL) ||
+        if ((gui_chrome_record.state()->stage != EMBED_NULL) ||
             (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = &gui_chrome_record.state()->docks,
                         .time_ms = now_ms) != 0ULL))
         {
@@ -429,7 +430,7 @@ static void window_side(const GuiWindowCtx *args)
                                   .time_ms = clock_milliseconds()));
     gui_redraw.owe();
     // a movement under way runs on with the side as it now is
-    if (gui_chrome_record.state()->stage != NULL)
+    if (gui_chrome_record.state()->stage != EMBED_NULL)
     {
         EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
         window_autohide_layout(args);
@@ -481,7 +482,7 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     // then the size taken in one step: the rasters, the base's map and the ground at the size, and the frame positioned
     // for it
     (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .width = width, .height = height);
-    args->window->displayed = NULL;
+    args->window->displayed = EMBED_NULL;
     const int positioned = EMBED_CALL(
         gui_chrome.resized, WindowChromeCfg, .frame = &args->window->frame,
         .ground = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND),
@@ -508,7 +509,7 @@ int gui_window_icon(const GuiWindowIconCfg *args)
     const float stroke = LOGO_STROKE * (float)size / LOGO_SIDE;
     const RasterMask *const logo =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye", .size = size, .stroke = (stroke < 1.0f) ? 1.0f : stroke);
-    if ((logo == NULL) || (logo->cover == NULL) ||
+    if ((logo == EMBED_NULL) || (logo->cover == EMBED_NULL) ||
         !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = args->icon, .width = size, .height = size,
                     .part = BLOCK_ICONS, .segment = args->segment))
     {
@@ -640,7 +641,7 @@ static Rect window_caret_draw_called(const GuiWindowCfg *args)
     gui_redraw.caret_drawn();
     gui_caret.take();
     return EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg,
-                      .raster = (window->displayed != NULL) ? window->displayed : window->raster,
+                      .raster = (window->displayed != EMBED_NULL) ? window->displayed : window->raster,
                       .palette = window->palette);
 }
 
@@ -657,7 +658,7 @@ static Rect window_busy_draw_called(const GuiWindowCfg *args)
     WindowWindow *const window = args->window;
     gui_redraw.busy_drawn();
     return EMBED_CALL(busy_frame.redrawn, BusyFrameCfg, .now_ms = clock_milliseconds(),
-                      .raster = (window->displayed != NULL) ? window->displayed : window->raster);
+                      .raster = (window->displayed != EMBED_NULL) ? window->displayed : window->raster);
 }
 
 Rect gui_window_busy_draw(const GuiWindowCfg *args)
@@ -753,7 +754,7 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
     // the share is between 1 and 999, which an unsigned int holds
     EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)share, .save = 0);
     EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame, .displayed = frame->preview_mode);
-    if (gui_chrome_record.state()->stage != NULL)
+    if (gui_chrome_record.state()->stage != EMBED_NULL)
     {
         EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
@@ -872,17 +873,17 @@ static void window_notebook_follow(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     cli_notebook_commands_width(window->frame.width);
-    if (EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL))
+    if (EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL))
     {
         gui_redraw.owe();
     }
     const char *const key = gui_frames.displayed_key();
     const int modeled =
-        (key != NULL) && EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
+        (key != EMBED_NULL) && EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
     const int shown = gui_work.view()->open == gui_notebook_work_table();
     const int same = shown && modeled &&
                      cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = key, .cap = NAME_MAX_LEN});
-    if (modeled && !same && ((gui_work.view()->open == NULL) || shown))
+    if (modeled && !same && ((gui_work.view()->open == EMBED_NULL) || shown))
     {
         gui_notebook_show(key);
         EMBED_CALL(window_work.open, WorkCfg, .work = gui_work.view(), .table = gui_notebook_work_table(),
@@ -997,7 +998,7 @@ static void window_settings_layout(const GuiWindowCtx *args)
 static void window_colored(void)
 {
     EMBED_ATOMIC_STORE(&s_window_colored, 1u);
-    if (s_window_woken != NULL)
+    if (s_window_woken != EMBED_NULL)
     {
         s_window_woken();
     }
@@ -1021,7 +1022,7 @@ static void window_start_called(const GuiWindowCfg *args)
     window->title = command_line_tree_name();
     EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = window_colored, .threaded = 1);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg);
     menus_answers(
         &(MenusOpenCfg){.disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
@@ -1033,7 +1034,7 @@ static void window_start_called(const GuiWindowCfg *args)
     char folder[PATH_MAX_LEN];
     // The entries of orior's folder, read for this call. The modules restore from them, and each copies what it keeps.
     // The entries go back before the call returns
-    StateEntries entries_read = {NULL, g_view_owner, 0u};
+    StateEntries entries_read = {EMBED_NULL, g_view_owner, 0u};
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         entries_read = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
@@ -1045,7 +1046,7 @@ static void window_start_called(const GuiWindowCfg *args)
     notices_restore(&(NoticesCfg){.entries = entries});
     terminal_tabs_restore(&(TerminalTabsCfg){.entries = entries, .root = root, .woken = s_window_woken});
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = window, .starting = 1);
-    if (root != NULL)
+    if (root != EMBED_NULL)
     {
         EMBED_CALL(window_group_read, GuiWindowCtx, .window_read = window, .entries = entries);
         view_session_restore(root, entries, gui_given.state()->rows, gui_given.state()->columns);
@@ -1112,11 +1113,12 @@ static void window_step_called(const GuiWindowCfg *args)
     if (command_line_remote() && cli_remote_views_changed())
     {
         char opening[PATH_MAX_LEN];
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = opening, .src = window->remote_opening, .cap = sizeof(opening)});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = opening, .src = window->remote_opening, .cap = EMBED_SIZEOF(opening)});
         window->remote_opening[0] = '\0';
         if (opening[0] != '\0')
         {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window, .name = opening, .place = NULL);
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window, .name = opening, .place = EMBED_NULL);
         }
         char refused[ERR_MSG_MAX_LEN];
         if (cli_remote_views_refused(refused))
@@ -1153,7 +1155,7 @@ static void window_step_called(const GuiWindowCfg *args)
         {
             window->frame.preview_share = preview_share;
             EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame, .displayed = preview_mode);
-            if (gui_chrome_record.state()->stage != NULL)
+            if (gui_chrome_record.state()->stage != EMBED_NULL)
             {
                 EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
                 EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
@@ -1194,12 +1196,13 @@ static void window_step_called(const GuiWindowCfg *args)
     // the free pages go back on a tick that runs for another reason
     EMBED_CALL(gui_memory.release, GuiMemoryCfg, .now_ms = now_ms);
     EMBED_CALL(busy_running.work, BusyRunningCfg,
-               .running = servers_problems_checking() || cli_symbol_commands_waits() || cli_debug_commands_waits() ||
-                          cli_print_form_waits() || EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) ||
-                          EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL) ||
-                          EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = NULL) ||
-                          EMBED_CALL(cli_merge.working, CliMergeCfg, .at = 0u) || cli_history_commands_waits() ||
-                          cli_project_commands_waits() || EMBED_CALL(cli_changes.acting, CliGitChangesCfg, .at = 0u),
+               .running =
+                   servers_problems_checking() || cli_symbol_commands_waits() || cli_debug_commands_waits() ||
+                   cli_print_form_waits() || EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) ||
+                   EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = EMBED_NULL) ||
+                   EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = EMBED_NULL) ||
+                   EMBED_CALL(cli_merge.working, CliMergeCfg, .at = 0u) || cli_history_commands_waits() ||
+                   cli_project_commands_waits() || EMBED_CALL(cli_changes.acting, CliGitChangesCfg, .at = 0u),
                .now_ms = clock_milliseconds());
 }
 
@@ -1245,7 +1248,7 @@ static void window_draw_called(const GuiWindowCfg *args)
     const Rect clip = raster->clip;
     const int clipped = (clip.width > 0) && (clip.height > 0);
     EMBED_CALL(gui_redraw.drawn, GuiRedrawCfg, .whole = !clipped);
-    if (raster->pixels == NULL)
+    if (raster->pixels == EMBED_NULL)
     {
         return;
     }
@@ -1278,9 +1281,9 @@ static Rect window_damage_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
     Raster *const back = window->raster;
-    Raster *const displayed = (window->displayed != NULL) ? window->displayed : back;
+    Raster *const displayed = (window->displayed != EMBED_NULL) ? window->displayed : back;
     const Rect damage = gui_redraw.damage_take();
-    if (displayed->pixels == NULL)
+    if (displayed->pixels == EMBED_NULL)
     {
         return (Rect){0, 0, 0, 0};
     }
@@ -1451,7 +1454,7 @@ static void window_reader_menus_read(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int changed = 0;
     if (!EMBED_CALL(reader_menus.read, ReaderMenusCfg, .changed_out = &changed, .err_msg = &err_msg) &&
         (mmgr_line_finish(&err_msg) != 0ULL))
@@ -1591,13 +1594,13 @@ void window_own_reader_bar_point(const GuiWindowCtx *args)
 
 const TopMenuTool *window_own_top_tool(unsigned int at)
 {
-    return (at < s_top_menu_tools_count) ? &s_top_menu_tools[at] : NULL;
+    return (at < s_top_menu_tools_count) ? &s_top_menu_tools[at] : EMBED_NULL;
 }
 
 void window_own_remote_opening(const GuiWindowCtx *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_window->remote_opening, .src = args->name, .cap = sizeof(s_window->remote_opening)});
+        .dst = s_window->remote_opening, .src = args->name, .cap = EMBED_SIZEOF(s_window->remote_opening)});
 }
 
 void window_own_toolbar(const GuiWindowCtx *args)

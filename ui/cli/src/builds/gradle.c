@@ -45,28 +45,29 @@ static const char *const s_top[31] = {"plugins",
                                       "idea",
                                       "eclipse"};
 
-// the words each block takes, by its name, the block's name first and a NULL after the last word
+// the words each block takes, by its name, the block's name first and an EMBED_NULL after the last word
 static const char *const s_block_words[][14] = {
     {"repositories", "mavenCentral()", "google()", "gradlePluginPortal()", "mavenLocal()", "maven", "ivy", "flatDir",
-     "exclusiveContent", NULL},
-    {"plugins", "id", "alias", "kotlin", "java", "application", "version", "apply", NULL},
+     "exclusiveContent", EMBED_NULL},
+    {"plugins", "id", "alias", "kotlin", "java", "application", "version", "apply", EMBED_NULL},
     {"java", "toolchain", "sourceCompatibility", "targetCompatibility", "withSourcesJar()", "withJavadocJar()",
-     "modularity", "registerFeature", "disableAutoTargetJvm()", NULL},
-    {"toolchain", "languageVersion", "vendor", "implementation", NULL},
-    {"application", "mainClass", "applicationName", "applicationDefaultJvmArgs", "mainModule", "executableDir", NULL},
+     "modularity", "registerFeature", "disableAutoTargetJvm()", EMBED_NULL},
+    {"toolchain", "languageVersion", "vendor", "implementation", EMBED_NULL},
+    {"application", "mainClass", "applicationName", "applicationDefaultJvmArgs", "mainModule", "executableDir",
+     EMBED_NULL},
     {"test", "useJUnitPlatform()", "useJUnit()", "useTestNG()", "maxParallelForks", "testLogging", "systemProperty",
      "jvmArgs", "filter", "forkEvery", "maxHeapSize", "include", "exclude", "failFast"},
-    {"tasks", "register", "named", "withType", "getByName", "create", "matching", "configureEach", NULL},
-    {"buildscript", "repositories", "dependencies", "ext", NULL},
-    {"pluginManagement", "repositories", "plugins", "includeBuild", "resolutionStrategy", NULL},
+    {"tasks", "register", "named", "withType", "getByName", "create", "matching", "configureEach", EMBED_NULL},
+    {"buildscript", "repositories", "dependencies", "ext", EMBED_NULL},
+    {"pluginManagement", "repositories", "plugins", "includeBuild", "resolutionStrategy", EMBED_NULL},
     {"dependencyResolutionManagement", "repositories", "versionCatalogs", "repositoriesMode", "rulesMode", "components",
-     NULL},
-    {"versionCatalogs", "create", NULL},
-    {"publishing", "publications", "repositories", NULL},
+     EMBED_NULL},
+    {"versionCatalogs", "create", EMBED_NULL},
+    {"publishing", "publications", "repositories", EMBED_NULL},
     {"jar", "manifest", "archiveBaseName", "archiveVersion", "archiveClassifier", "from", "exclude",
-     "duplicatesStrategy", NULL},
-    {"configurations", "all", "create", "register", "named", "getByName", "configureEach", "matching", NULL},
-    {"sourceSets", "main", "test", "create", "named", "register", NULL}};
+     "duplicatesStrategy", EMBED_NULL},
+    {"configurations", "all", "create", "register", "named", "getByName", "configureEach", "matching", EMBED_NULL},
+    {"sourceSets", "main", "test", "create", "named", "register", EMBED_NULL}};
 
 const char *const *cli_gradle_block_words(const CliGradleSizeCtx *args)
 {
@@ -79,14 +80,14 @@ const char *const *cli_gradle_block_words(const CliGradleSizeCtx *args)
         *count = 31u;
         return s_top;
     }
-    for (unsigned int at = 0u; at < sizeof(s_block_words) / sizeof(s_block_words[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_block_words) / EMBED_SIZEOF(s_block_words[0]); at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = s_block_words[at][0], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = s_block_words[at][0], .other = args->name, .bytes = (embed_word)args->size}) == 0))
         {
             unsigned int words = 0u;
-            while ((words < 13u) && (s_block_words[at][words + 1u] != NULL))
+            while ((words < 13u) && (s_block_words[at][words + 1u] != EMBED_NULL))
             {
                 words += 1u;
             }
@@ -196,10 +197,10 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    CliGradleScript *const script = g_platform_guard->temporary_buf_alloc(sizeof(*script), g_gradle_owner);
-    if (script == NULL)
+    CliGradleScript *const script = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*script), g_gradle_owner);
+    if (script == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     script->text = text;
     script->size = size;
@@ -208,11 +209,11 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
     script->declares = 0u;
     // a byte past the text. Thus a script of no bytes is a cell too
     script->class_of =
-        (size <= CLI_GRADLE_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_gradle_owner) : NULL;
-    if (script->class_of == NULL)
+        (size <= CLI_GRADLE_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_gradle_owner) : EMBED_NULL;
+    if (script->class_of == EMBED_NULL)
     {
         g_platform_guard->buf_release(script, g_gradle_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(cli_gradle_text_size_class_of_internal.classes, CliGradleTextSizeClassOfCtx, .text = text, .size = size,
                .class_of = script->class_of);
@@ -226,15 +227,17 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
     }
     opens = (opens < CLI_GRADLE_BLOCKS) ? opens : CLI_GRADLE_BLOCKS;
     closes = (closes < CLI_GRADLE_BLOCKS) ? closes : CLI_GRADLE_BLOCKS;
-    script->block = g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(CliGradleBlock), g_gradle_owner);
-    script->stray = g_platform_guard->temporary_buf_alloc((closes + 1ULL) * sizeof(unsigned long long), g_gradle_owner);
+    script->block =
+        g_platform_guard->temporary_buf_alloc((opens + 1ULL) * EMBED_SIZEOF(CliGradleBlock), g_gradle_owner);
+    script->stray =
+        g_platform_guard->temporary_buf_alloc((closes + 1ULL) * EMBED_SIZEOF(unsigned long long), g_gradle_owner);
     unsigned int *const opened =
-        g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(unsigned int), g_gradle_owner);
-    if ((script->block == NULL) || (script->stray == NULL) || (opened == NULL))
+        g_platform_guard->temporary_buf_alloc((opens + 1ULL) * EMBED_SIZEOF(unsigned int), g_gradle_owner);
+    if ((script->block == EMBED_NULL) || (script->stray == EMBED_NULL) || (opened == EMBED_NULL))
     {
         g_platform_guard->buf_release(opened, g_gradle_owner);
         cli_gradle_release(script);
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned int open = 0u;
     for (unsigned long long at = 0ULL; at < size; at += 1u)
@@ -271,7 +274,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
 
 void cli_gradle_release(CliGradleScript *script)
 {
-    if (script != NULL)
+    if (script != EMBED_NULL)
     {
         g_platform_guard->buf_release(script->stray, g_gradle_owner);
         g_platform_guard->buf_release(script->block, g_gradle_owner);

@@ -103,8 +103,8 @@ EMBED_INLINE void debug_step_draw(const DebugCtx *args)
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
                                             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = item.glyph, .size = icon,
                                                          .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                            : NULL;
-    if (mask_bits != NULL)
+                                            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = pane->raster, .mask_bits = mask_bits,
@@ -217,10 +217,10 @@ static void debug_action(const GuiPaneCfg *args)
     // a step runs as its command, through the window, which runs every command
     DebugBarItem item;
     if ((args->which >= GUI_DEBUG_STEP_FIRST) && (args->which < GUI_DEBUG_STEP_FIRST + DEBUG_STEPS) &&
-        (args->command_run != NULL) &&
+        (args->command_run != EMBED_NULL) &&
         EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = args->which - GUI_DEBUG_STEP_FIRST, .item = &item))
     {
-        (void)args->command_run(args->context, item.command, NULL, 0u);
+        (void)args->command_run(args->context, item.command, EMBED_NULL, 0u);
     }
 }
 
@@ -376,7 +376,7 @@ static int debug_press(const GuiPaneCfg *args)
     }
     if (view == DEBUG_VIEW_FRAMES)
     {
-        DebugPaneOpen open = {NULL, 0u, 0};
+        DebugPaneOpen open = {EMBED_NULL, 0u, 0};
         if (!EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = view, .at = args->row, .open_out = &open,
                         .root = args->root))
         {
@@ -385,7 +385,7 @@ static int debug_press(const GuiPaneCfg *args)
         *args->open_out = (GuiPaneOpen){open.path, {open.line, 0ULL}, open.placed};
         return 1;
     }
-    if ((view != DEBUG_VIEW_VARIABLES) || (args->frame == NULL))
+    if ((view != DEBUG_VIEW_VARIABLES) || (args->frame == EMBED_NULL))
     {
         return 0;
     }
@@ -421,7 +421,7 @@ static int debug_key(const GuiPaneCfg *args)
     return EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = args->name, .root = args->root);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *debug_row_text(const GuiPaneCfg *args)
 {
     static DebugPaneRow s_named;
@@ -430,7 +430,7 @@ static const char *debug_row_text(const GuiPaneCfg *args)
                     .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;

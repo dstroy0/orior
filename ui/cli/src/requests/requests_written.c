@@ -95,7 +95,7 @@ int cli_requests_on_parse(const CliRequestsTextCfg *args)
 {
     // the file of this call, parsed
     CliRequestsParsed parsed_file;
-    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = sizeof(parsed_file)});
+    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = EMBED_SIZEOF(parsed_file)});
     const CliRequestsParsed *const parsed = &parsed_file;
     const int whole = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
                                  .text = args->text, .size = args->size, .parsed = &parsed_file);
@@ -115,9 +115,9 @@ int cli_requests_on_parse(const CliRequestsTextCfg *args)
     }
     g_platform_guard->buf_release(parsed_file.requests, g_requests_owner);
     g_platform_guard->buf_release(parsed_file.text, g_requests_owner);
-    parsed_file.requests = NULL;
+    parsed_file.requests = EMBED_NULL;
     parsed_file.requests_capacity = 0u;
-    parsed_file.text = NULL;
+    parsed_file.text = EMBED_NULL;
     parsed_file.text_capacity = 0ULL;
     parsed_file.count = 0u;
     parsed_file.variables = 0u;
@@ -146,22 +146,22 @@ int cli_requests_key_at(const CliRequestsTextCfg *args)
 {
     // the file of this call, parsed
     CliRequestsParsed parsed_file;
-    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = sizeof(parsed_file)});
+    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = EMBED_SIZEOF(parsed_file)});
     const int whole = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
                                  .text = args->text, .size = args->size, .parsed = &parsed_file);
     const CliRequest *const request = whole ? EMBED_CALL(cli_requests_internal.at, CliRequestsCtx,
                                                          .parsed_read = &parsed_file, .line_u64 = args->line)
-                                            : NULL;
-    if (request != NULL)
+                                            : EMBED_NULL;
+    if (request != EMBED_NULL)
     {
         EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &parsed_file,
                    .request = request, .out = args->out);
     }
     g_platform_guard->buf_release(parsed_file.requests, g_requests_owner);
     g_platform_guard->buf_release(parsed_file.text, g_requests_owner);
-    parsed_file.requests = NULL;
+    parsed_file.requests = EMBED_NULL;
     parsed_file.requests_capacity = 0u;
-    parsed_file.text = NULL;
+    parsed_file.text = EMBED_NULL;
     parsed_file.text_capacity = 0ULL;
     parsed_file.count = 0u;
     parsed_file.variables = 0u;
@@ -171,9 +171,9 @@ int cli_requests_key_at(const CliRequestsTextCfg *args)
     {
         EMBED_CALL(cli_requests_text_internal.full_err, CliRequestsTextCtx, .err_msg = args->err_msg);
     }
-    else if (request == NULL)
+    else if (request == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("requests-ready.file-contains-no-request"));
     }
-    return request != NULL;
+    return request != EMBED_NULL;
 }

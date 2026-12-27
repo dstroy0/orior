@@ -23,7 +23,7 @@ int skeleton_act_ordered_put(const SkeletonActCfg *args)
     }
     skeleton_work_cursor_placed(
         &(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = (line != 0ULL) ? line : 1ULL});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     return 1;
 }
 
@@ -76,7 +76,7 @@ void skeleton_act_hide_turned_called(const SkeletonActCfg *args)
     EMBED_CALL(r2d_skeleton_tree_fold.dotted, R2dSkeletonTreeFoldCfg, .rows_out = args->owns->tree->tree,
                .count = args->owns->tree->rows, .at = row, .every = args->args->every);
     skeleton_edit_hidden_read(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
 }
 
 void skeleton_act_line_chosen(const SkeletonActCfg *args)

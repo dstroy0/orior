@@ -170,8 +170,8 @@ typedef struct
 
 // A text's leaves that the code saved: the text, its leaves in a cell at their max, how many, the capacity and the
 // lines read. Also whether the cells refused a leaf, and where each declaration that a leaf names goes when the code
-// saves it, NULL for nowhere. Also whether the leaves' first cell is on the lane that the thread is on. That is for a
-// read that the code gives back before it rewinds the lane. Last, the names of its grammar while the read goes on
+// saves it, EMBED_NULL for nowhere. Also whether the leaves' first cell is on the lane that the thread is on. That is
+// for a read that the code gives back before it rewinds the lane. Last, the names of its grammar while the read goes on
 typedef struct
 {
     const char *text;
@@ -200,8 +200,8 @@ int cli_symbols_leaves_declare(const CliSymbolsPathCtx *args);
 // the leaves that cli_symbols_leaves_save reads, in a cell on the lane that the thread is on. That is for a read that
 // the code gives back before it rewinds the lane (symbols_leaves.c)
 int cli_symbols_leaves_temporary(const CliSymbolsPathCtx *args);
-// the type a token's name declares: the rest of the name past its segment `declaration`, or NULL where it has none
-// (symbols_read.c)
+// the type a token's name declares: the rest of the name past its segment `declaration`, or EMBED_NULL where it has
+// none (symbols_read.c)
 const char *cli_symbols_declares(const CliSymbolsNameCtx *args);
 // a saved leaf's text and its length (symbols_leaves.c)
 const char *cli_leaf_text(const CliSymbolsReadLeafCtx *args);
@@ -356,7 +356,7 @@ typedef struct
 // the branch's leaves and the leaf when it passes its line. Also the definition of the name in effect there, as a usage
 // knows it. That is the define in effect, else the first declaration of it that the walk met. The walk gives its
 // branch's path as the tree holds it, and its line, CLI_EFFECT_INPUT for a define that the database gives. The path is
-// NULL for none
+// EMBED_NULL for none
 typedef void (*CliEffectNoted)(const CliEffectNotedCfg *args);
 // the max names that a sifted walk sifts for, and the max lines that a statement the sift found runs across
 #define CLI_EFFECT_SIFT_NAMES 4096u
@@ -375,15 +375,16 @@ typedef struct
 typedef int (*CliEffectReached)(const CliEffectReachedCfg *args);
 
 // A walk from a branch's first line to a line of it: the languages, the tree's top, and the branch that it starts from.
-// Also that branch's text where the editor's text is in for the disk's, NULL where none is, and how many bytes. Also
-// its texts in a line, and the macros that it met with the leaves of their values. Also the branches that it walked,
-// each list in a cell at its max. Also the name sought, and the last declaration of it that the walk reached in an
-// active region. That is its branch and its line's text, places among the texts, its line, and whether it reached one
+// Also that branch's text where the editor's text is in for the disk's, EMBED_NULL where none is, and how many bytes.
+// Also its texts in a line, and the macros that it met with the leaves of their values. Also the branches that it
+// walked, each list in a cell at its max. Also the name sought, and the last declaration of it that the walk reached in
+// an active region. That is its branch and its line's text, places among the texts, its line, and whether it reached
+// one
 //
 // Also the first declaration, its branch and its line, and whether the walk reached one. Whether it is a slice's walk,
 // and if so each branch that it read whole and what it met, each list at its max. Also where each leaf of the name in
-// the start branch goes, NULL for nowhere. Also where each line of that branch goes when the walk reaches it, NULL for
-// nowhere. Also whether the cells refused it
+// the start branch goes, EMBED_NULL for nowhere. Also where each line of that branch goes when the walk reaches it,
+// EMBED_NULL for nowhere. Also whether the cells refused it
 typedef struct
 {
     char root[PATH_MAX_LEN];
@@ -447,7 +448,7 @@ unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args);
 // texts at 8 MiB. Each scale under it halves them, and scale 0 holds a sixty-fourth
 #define CLI_EFFECT_SCALES 7u
 // A walk made for the tree's file at `path` and the name `name`, a slice's walk where `slicing` is 1, its cell at
-// `scale`. Returns the walk, or NULL with why given where the cells cannot meet it (symbols.c)
+// `scale`. Returns the walk, or EMBED_NULL with why given where the cells cannot meet it (symbols.c)
 CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args);
 // the walk taken from the file's first line to before line `line` (symbols.c)
 void cli_effect_alloc(const CliSymbolsPathEffectCtx *args);

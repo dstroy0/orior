@@ -10,7 +10,7 @@ void skeleton_act_favor_shown_selected(const SkeletonActCfg *args)
                    .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
                    .frame = skeleton_read_frames(&(SkeletonReadCfg){.state = args->state}),
                    .lines_out = args->owns->key_picks->selection);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 void skeleton_act_keys_lines_chosen(const SkeletonActCfg *args)
@@ -20,7 +20,7 @@ void skeleton_act_keys_lines_chosen(const SkeletonActCfg *args)
                    .under = args->under, .picked = args->owns->key_picks->selections,
                    .held = skeleton_read_key_selected(&(SkeletonReadCfg){.state = args->state, .line = args->line}),
                    .adds = args->adds != 0, .lines_out = args->owns->key_picks->selection);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 void skeleton_act_keys_under_chosen(const SkeletonActCfg *args)
@@ -69,7 +69,7 @@ void skeleton_act_graph_dotted_called(const SkeletonActCfg *args)
     // while Sync is on, the rows of the Dopesheet follow the curves on show
     if (skeleton_read_synced(&(SkeletonReadCfg){.state = args->state}))
     {
-        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     }
 }
 
@@ -98,7 +98,7 @@ void skeleton_act_sheet_selected_found(const SkeletonActCfg *args)
         .count = args->count, .names_read = args->state->dopesheet->names, .names = args->state->dopesheet->name_count,
         .stays = args->names == args->state->dopesheet->name_count, .lines_out = args->owns->key_picks->selection,
         .room = R2D_SKELETON_EDITOR_SHEET_KEYS);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 void skeleton_act_sheet_expanded_called(const SkeletonActCfg *args)
@@ -132,7 +132,7 @@ void skeleton_act_sheet_expanded_called(const SkeletonActCfg *args)
                    .cap = REDDO2D_CHAIN_BYTES);
         args->owns->dopesheet->expansions += 1u;
     }
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
 }
 
 void skeleton_act_sync_found(const SkeletonActCfg *args)
@@ -152,7 +152,7 @@ void skeleton_act_sync_found(const SkeletonActCfg *args)
     // a table that no sort put in order keeps no curve, and so the Dopesheet shows no key
     (*args->owns->sync_count) = EMBED_CALL(
         r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = args->owns->sync_curves, .count = count,
-        .bytes = sizeof(unsigned long long), .order = r2d_skeleton_sorted.name_order, .owner = g_skeleton_owner);
+        .bytes = EMBED_SIZEOF(unsigned long long), .order = r2d_skeleton_sorted.name_order, .owner = g_skeleton_owner);
 }
 
 int skeleton_act_sync_kept(const SkeletonActCfg *args)
@@ -175,6 +175,6 @@ int skeleton_act_sync_kept(const SkeletonActCfg *args)
                            .attachment = EMBED_CALL(reddo2d_dopesheet_row.attachment, Reddo2dDopesheetRowCfg,
                                                     .skeleton_read = args->skeleton, .key_read = args->key_read)});
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->state->sync_curves,
-                      .count = (*args->state->sync_count), .bytes = sizeof(args->state->sync_curves[0]),
+                      .count = (*args->state->sync_count), .bytes = EMBED_SIZEOF(args->state->sync_curves[0]),
                       .name = SYNC_PAIR(item, args->key_read->timeline), .wide = 1);
 }

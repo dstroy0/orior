@@ -152,7 +152,7 @@ static LiveBody live_body(const SceneView *view, const SceneLive *instance, unsi
 {
     const PhysicsRagdoll *const ragdoll = instance->ragdoll;
     const Reddo2dLiveBody body = instance->live->bodies[slot];
-    if ((ragdoll == NULL) || (body.origin >= ragdoll->count))
+    if ((ragdoll == EMBED_NULL) || (body.origin >= ragdoll->count))
     {
         return (LiveBody){0, 0, 0, 0, 1.0f, 0.0f, 0};
     }
@@ -256,18 +256,19 @@ SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int 
     const int same = (before < scene->sprites_count) && (scene->live[before] == scene->live[sprite]);
     const int blends = (left > 0) && (start < scene->sprites_count) && (scene->live[start] == scene->live[sprite]);
     const unsigned int held = world->ragdoll[row];
-    const PhysicsRagdoll *const ragdoll =
-        ((held != REDDO2D_NONE) && (world->ragdoll_live[held] == scene->live[sprite])) ? &world->ragdolls[held] : NULL;
+    const PhysicsRagdoll *const ragdoll = ((held != REDDO2D_NONE) && (world->ragdoll_live[held] == scene->live[sprite]))
+                                              ? &world->ragdolls[held]
+                                              : EMBED_NULL;
     const ScenePose after = live_pose(scene, sprite, world->image_index[row]);
     const embed_i32 across = (world->image_xscale[row] < 0) ? -1 : 1;
     const embed_i32 down = (world->image_yscale[row] < 0) ? -1 : 1;
     // the scales and the turn of an instance with no ragdoll, and the signs alone of one with a ragdoll
-    const embed_i64 xscale = (ragdoll == NULL) ? world->image_xscale[row] : (across * SCENE_WHOLE);
-    const embed_i64 yscale = (ragdoll == NULL) ? world->image_yscale[row] : (down * SCENE_WHOLE);
-    const embed_i64 cosine = (ragdoll == NULL) ? world->turn_cosine[row] : SCENE_WHOLE;
-    const embed_i64 sine = (ragdoll == NULL) ? world->turn_sine[row] : 0;
-    const embed_i64 rise_cosine = (ragdoll == NULL) ? world->rise_cosine[row] : SCENE_WHOLE;
-    const embed_i64 rise_sine = (ragdoll == NULL) ? world->rise_sine[row] : 0;
+    const embed_i64 xscale = (ragdoll == EMBED_NULL) ? world->image_xscale[row] : (across * SCENE_WHOLE);
+    const embed_i64 yscale = (ragdoll == EMBED_NULL) ? world->image_yscale[row] : (down * SCENE_WHOLE);
+    const embed_i64 cosine = (ragdoll == EMBED_NULL) ? world->turn_cosine[row] : SCENE_WHOLE;
+    const embed_i64 sine = (ragdoll == EMBED_NULL) ? world->turn_sine[row] : 0;
+    const embed_i64 rise_cosine = (ragdoll == EMBED_NULL) ? world->rise_cosine[row] : SCENE_WHOLE;
+    const embed_i64 rise_sine = (ragdoll == EMBED_NULL) ? world->rise_sine[row] : 0;
     const embed_i64 wide = across * xscale;
     const embed_i64 high = down * yscale;
     return (SceneLive){
@@ -305,7 +306,7 @@ void scene_live_walked(const SceneView *view, const SceneLive *instance, SceneCa
 void scene_live_point(const SceneView *view, const SceneLive *instance, unsigned int point, embed_i32 place[2])
 {
     const PhysicsRagdoll *const ragdoll = instance->ragdoll;
-    if ((ragdoll != NULL) && (point < ragdoll->count))
+    if ((ragdoll != EMBED_NULL) && (point < ragdoll->count))
     {
         place[0] = live_ragdoll_point(view, ragdoll, point, 0);
         place[1] = live_ragdoll_point(view, ragdoll, point, 1);

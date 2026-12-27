@@ -135,7 +135,7 @@ unsigned long long standard_output(void);
 int platform_machine_name(VerbaLinea *out);
 // the words that this program got after its name, at max `capacity` of them, into `words`, each UTF-8. On Windows they
 // are as the system stores them, wide. Elsewhere they are the `count` words of `supplied`, or as the system saves them
-// where `supplied` is NULL. The return is their count
+// where `supplied` is EMBED_NULL. The return is their count
 unsigned int command_line_arguments(const CapacityCountCtx *args);
 // the file at `path` made one its owner runs, on POSIX
 int platform_file_runnable(const PathFileCtx *args);
@@ -162,7 +162,7 @@ void command_line_logon_by_name(const CapacityLogonCtx *args);
 // `system_name` is the system's own short name, and `rust_processor` the name Rust gives the processor. `go_system`
 // and `go_processor` are the names Go gives this system and processor, and `dotnet_runtime` the name .NET gives both.
 // `env_bin` is the folder of a Python environment's programs. `opener` opens a file or an address in the reader's own
-// program, with `opener_word` before the address where it is not NULL. `on_linux` is 1 on Linux alone.
+// program, with `opener_word` before the address where it is not EMBED_NULL. `on_linux` is 1 on Linux alone.
 //
 // `font_folders` are the folders the system saves its fonts in, `font_folder_count` of them. `fonts_nested` is 1 where
 // a font can be in a folder of its own under them, to a depth of four. `path_in_profiles` is 1 where the reader's PATH
@@ -176,7 +176,8 @@ void command_line_logon_by_name(const CapacityLogonCtx *args);
 // the watchpoint instead
 typedef struct
 {
-    // the variable that names the folder's base, NULL for a folder that `path` names whole; and the path after the base
+    // the variable that names the folder's base, EMBED_NULL for a folder that `path` names whole; and the path after
+    // the base
     const char *variable;
     const char *path;
 } SystemFolder;
@@ -239,8 +240,8 @@ int files_read_at(const PathFromCtx *args);
 // text, and the terminator
 #define FILE_SLACK 64ULL
 // The bytes of a file in one temporary cell of their size and the slack, counted to `owner` (machine/file_cell.c). This
-// one reads the file at `path` whole, with its size into `*size`. The return is NULL where the call could not read the
-// file, or the cells cannot meet it. A file of no bytes gives bytes of none
+// one reads the file at `path` whole, with its size into `*size`. The return is EMBED_NULL where the call could not
+// read the file, or the cells cannot meet it. A file of no bytes gives bytes of none
 unsigned char *machine_file_alloc(const CommandLinePathCtx *args);
 // the same, where the bytes of the file read as UTF-8 whole
 unsigned char *machine_file_alloc_utf8(const CommandLinePathCtx *args);
@@ -285,8 +286,8 @@ void platform_utf8_append(const LineLetterCtx *args);
 int command_line_raised_platform(const ErrMsgFromCtx *args);
 // the max words of a program that runs raised, the program among them
 #define RAISED_WORDS 16u
-// what runs raised: its words, the program first and NULL after the last. Then where its exit code goes, and the reason
-// where it never ran
+// what runs raised: its words, the program first and EMBED_NULL after the last. Then where its exit code goes, and the
+// reason where it never ran
 typedef struct
 {
     const char *const *words;
@@ -330,8 +331,8 @@ typedef struct
 } SystemCallsBox;
 
 // The box of the process `name`, which runs `program` in the tree at `root`, made into `box_out`. It also holds the
-// folders of `more`, or none where `more` is NULL [BORROWS]. The call makes the cache folder plugin_cache/<name> in
-// orior's own folder. 1, or 0 with why given, as where a list of `more` passes BOX_MORE (programs.c)
+// folders of `more`, or none where `more` is EMBED_NULL [BORROWS]. The call makes the cache folder plugin_cache/<name>
+// in orior's own folder. 1, or 0 with why given, as where a list of `more` passes BOX_MORE (programs.c)
 int box_made(const char *root, const char *program, const char *name, const PlatformBox *more, SystemCallsBox *box_out,
              VerbaLinea *err_msg);
 // `size` bytes written whole to that pipe. The return is 1, or 0 where the process stopped its read
@@ -392,7 +393,7 @@ int runner_run_result_within(const WordsCtx *args);
 // off Windows always (platform/windows_files.c, platform/posix_files.c)
 int platform_resource_add(const PathErrMsgCtx *args);
 
-// A piece of a file written: `size` bytes of `bytes`, or of zeros where `bytes` is NULL
+// A piece of a file written: `size` bytes of `bytes`, or of zeros where `bytes` is EMBED_NULL
 typedef struct
 {
     const void *bytes;
@@ -468,7 +469,8 @@ void clipboard_clear(void);
 // - units_append reads `bytes` of the units of a movable cell at `offset` into that memory, after what it holds.
 // - units_break adds the own line end of the system.
 // - units_put puts what the memory holds on the clipboard.
-// - units_open gives the units that the clipboard holds, and their count into `count_out`, or NULL where it holds none.
+// - units_open gives the units that the clipboard holds, and their count into `count_out`, or EMBED_NULL where it holds
+// none.
 //   They stay readable until units_close.
 //
 // Each of the first four gives 1, or 0 where the system or the cell refuses. Only Windows has these calls. The window
@@ -1183,7 +1185,7 @@ struct WordsIdCtx
 {
     const char *const *words;
     unsigned int *id;
-    // the changes of the environment of the process, `count` of them, after the environment of this process. NULL
+    // the changes of the environment of the process, `count` of them, after the environment of this process. EMBED_NULL
     // for none
     const PlatformSetting *settings;
     unsigned int count;
@@ -1534,8 +1536,8 @@ EMBED_TABLE_STORAGE PathFromNs path_from_internal EMBED_UNUSED = {
 // the max bytes that the words of one command take
 #define WORDS_TEXT (1u << 16u)
 
-// The words of one command that a program runs with, NULL after the last, and the bytes that they take. `full` is 1
-// where a word did not fit
+// The words of one command that a program runs with, EMBED_NULL after the last, and the bytes that they take. `full` is
+// 1 where a word did not fit
 typedef struct
 {
     const char *word_text[WORDS_MAX + 1u];

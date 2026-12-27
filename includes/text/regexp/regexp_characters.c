@@ -77,14 +77,14 @@ EMBED_INLINE int regexp_case_contains(const RegexpLettersCtx *args)
 
 unsigned int regexp_lower(const RegexpLetterCfg *args)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_lowered) / sizeof(s_lowered[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_lowered) / EMBED_SIZEOF(s_lowered[0])); at += 1u)
     {
         if (args->character == s_lowered[at][0])
         {
             return s_lowered[at][1];
         }
     }
-    for (unsigned int at = 0u; at < (sizeof(s_case_blocks) / sizeof(s_case_blocks[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_case_blocks) / EMBED_SIZEOF(s_case_blocks[0])); at += 1u)
     {
         if (EMBED_CALL(regexp_case_contains, RegexpLettersCtx, .block = &s_case_blocks[at], .capital = args->character))
         {
@@ -96,14 +96,14 @@ unsigned int regexp_lower(const RegexpLetterCfg *args)
 
 unsigned int regexp_upper(const RegexpLetterCfg *args)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_raised) / sizeof(s_raised[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_raised) / EMBED_SIZEOF(s_raised[0])); at += 1u)
     {
         if (args->character == s_raised[at][0])
         {
             return s_raised[at][1];
         }
     }
-    for (unsigned int at = 0u; at < (sizeof(s_case_blocks) / sizeof(s_case_blocks[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_case_blocks) / EMBED_SIZEOF(s_case_blocks[0])); at += 1u)
     {
         const unsigned int offset = s_case_blocks[at].offset;
         if ((args->character >= offset) && EMBED_CALL(regexp_case_contains, RegexpLettersCtx,
@@ -135,10 +135,11 @@ int regexp_property(const RegexpLetterCfg *args)
         return ((args->character >= 'a') && (args->character <= 'z')) ||
                ((args->character >= 'A') && (args->character <= 'Z')) ||
                EMBED_CALL(regexp_on_range, RegexpLettersCtx, .ranges = s_characters,
-                          .count = sizeof(s_characters) / sizeof(s_characters[0]), .character = args->character);
+                          .count = EMBED_SIZEOF(s_characters) / EMBED_SIZEOF(s_characters[0]),
+                          .character = args->character);
     case REGEXP_NUMBER:
         return EMBED_CALL(regexp_on_range, RegexpLettersCtx, .ranges = s_numbers,
-                          .count = sizeof(s_numbers) / sizeof(s_numbers[0]), .character = args->character);
+                          .count = EMBED_SIZEOF(s_numbers) / EMBED_SIZEOF(s_numbers[0]), .character = args->character);
     case REGEXP_UPPER:
         return regexp_character.lower(args) != args->character;
     default:

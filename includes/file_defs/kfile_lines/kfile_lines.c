@@ -27,14 +27,14 @@ static int kfile_lines_paged(KfileLines *file, const char *whole)
 {
     char stream[KFILE_STREAM_NAME];
     char shadow[PLATFORM_PATH_BYTES];
-    if (!qry_member_stream_named(stream, sizeof(stream), shadow, sizeof(shadow)))
+    if (!qry_member_stream_named(stream, EMBED_SIZEOF(stream), shadow, EMBED_SIZEOF(shadow)))
     {
         shadow[0] = '\0';
     }
     if (EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &file->paged, .path = whole, .shadow = shadow,
                    .owner = g_program_owner) != FILE_PAGE_DONE)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
         return 0;
     }
     // a newline alone ends each line of a k-file, whatever ends the first line of the file
@@ -56,7 +56,7 @@ static int kfile_lines_paged(KfileLines *file, const char *whole)
     if (!ended)
     {
         EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &file->paged);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
         return 0;
     }
     // the count of the lines is below 2^32, which an unsigned int holds
@@ -76,7 +76,7 @@ static int kfile_lines_ready(KfileLines *file)
     }
     char stream[KFILE_STREAM_NAME];
     char empty[PLATFORM_PATH_BYTES];
-    return qry_member_stream_named(stream, sizeof(stream), empty, sizeof(empty)) &&
+    return qry_member_stream_named(stream, EMBED_SIZEOF(stream), empty, EMBED_SIZEOF(empty)) &&
            platform_file_written(empty, "", 0ULL) && kfile_lines_paged(file, empty);
 }
 
@@ -85,7 +85,7 @@ int kfile_lines_read(KfileLines *file, const char *path)
     kfile_lines_free(file);
     // the file as the run stores it, whole in a file that the pages open (qry_member_file_stream)
     char whole[PLATFORM_PATH_BYTES];
-    if (!qry_member_file_stream(path, whole, sizeof(whole)))
+    if (!qry_member_file_stream(path, whole, EMBED_SIZEOF(whole)))
     {
         return 1;
     }
@@ -100,8 +100,8 @@ int kfile_lines_write_by(KfileLines *file, const char *path, Who who)
     char stream[KFILE_STREAM_NAME];
     char target[PLATFORM_PATH_BYTES];
     const unsigned long long time =
-        (kfile_lines_ready(file) && qry_member_file_name(path, name, sizeof(name)) &&
-         qry_member_stream_named(stream, sizeof(stream), target, sizeof(target)) &&
+        (kfile_lines_ready(file) && qry_member_file_name(path, name, EMBED_SIZEOF(name)) &&
+         qry_member_stream_named(stream, EMBED_SIZEOF(stream), target, EMBED_SIZEOF(target)) &&
          (EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &file->paged, .path = target) == FILE_PAGE_DONE))
             ? qry_member_stream_handed(name, stream)
             : 0ULL;
@@ -112,7 +112,7 @@ int kfile_lines_write_by(KfileLines *file, const char *path, Who who)
             0ULL, 0ULL, time,
             table_text(name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR))};
         who_words(who, row);
-        qry_member_append(TABLE_FILES, row, sizeof(row), QRY_CRITICAL);
+        qry_member_append(TABLE_FILES, row, EMBED_SIZEOF(row), QRY_CRITICAL);
     }
     return time != 0ULL;
 }
@@ -123,7 +123,7 @@ void kfile_lines_free(KfileLines *file)
     {
         EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &file->paged);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
 }
 
 // The window of `walk` filled with the lines of `file` from `from`, as many as one read holds, at max
@@ -148,7 +148,7 @@ const char *kfile_lines_line(KfileLines *file, KfileLinesWalk *walk, unsigned in
 {
     if (!file->opened || (at >= file->lines))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const int held = walk->filled && (walk->edits == file->edits) && (at >= walk->from) && (at < walk->to);
     if (!held)
@@ -165,14 +165,14 @@ const char *kfile_lines_line(KfileLines *file, KfileLinesWalk *walk, unsigned in
         }
         if (!filled)
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
     const unsigned long long place = at - walk->from;
     const unsigned long long length = walk->window.length[place];
     if (length >= KFILE_LINE_BYTES)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // a line shorter than KFILE_LINE_BYTES, which an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->line, .src = walk->window.text + walk->window.start[place],
@@ -204,16 +204,16 @@ int kfile_lines_replaced(KfileLines *file, unsigned int from, unsigned int to, c
     {
         const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lines[line], .cap = KFILE_LINE_BYTES);
         if ((length >= KFILE_LINE_BYTES) ||
-            (EMBED_CALL(memor.chr, MemoriaCfg, .src = lines[line], .bytes = length, .val = '\n') != NULL))
+            (EMBED_CALL(memor.chr, MemoriaCfg, .src = lines[line], .bytes = length, .val = '\n') != EMBED_NULL))
         {
             return 0;
         }
         size += (unsigned long long)length + 1ULL;
     }
     char *const text = (size == 0ULL)
-                           ? NULL
+                           ? EMBED_NULL
                            : (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((size != 0ULL) && (text == NULL))
+    if ((size != 0ULL) && (text == EMBED_NULL))
     {
         return 0;
     }
@@ -226,7 +226,7 @@ int kfile_lines_replaced(KfileLines *file, unsigned int from, unsigned int to, c
         at += (unsigned long long)length + 1ULL;
     }
     const int put = EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &file->paged, .from = from, .to = to,
-                               .text = (text != NULL) ? text : "", .size = size) == FILE_PAGE_DONE;
+                               .text = (text != EMBED_NULL) ? text : "", .size = size) == FILE_PAGE_DONE;
     platform_cell_released(text, platform_place_g_program_owner);
     if (put)
     {
@@ -248,7 +248,7 @@ int kfile_lines_line_replaced(KfileLines *file, unsigned int at, const char *tex
 
 int kfile_lines_line_drop(KfileLines *file, unsigned int at)
 {
-    return (at < file->lines) && kfile_lines_replaced(file, at, at + 1u, NULL, 0u);
+    return (at < file->lines) && kfile_lines_replaced(file, at, at + 1u, EMBED_NULL, 0u);
 }
 
 int kfile_lines_who_line(const char *line, Who *who, int *has_who)
@@ -276,7 +276,7 @@ int kfile_lines_who_at(KfileLines *file, unsigned int at, Who *who)
     for (unsigned int before = (at < file->lines) ? at : file->lines; (before != 0u) && !found; before -= 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, before - 1u);
-        found = (line == NULL) || kfile_lines_who_line(line, who, &has_who);
+        found = (line == EMBED_NULL) || kfile_lines_who_line(line, who, &has_who);
     }
     kfile_lines_walk_end(&walk);
     return found && has_who;
@@ -291,7 +291,7 @@ static void kfile_lines_who_written(const Who *who, int has_who, char *line, emb
     if (has_who)
     {
         char code[WHO_CODE_CHARACTERS + 1u];
-        who_code(*who, code, sizeof(code));
+        who_code(*who, code, EMBED_SIZEOF(code));
         mmgr_line_put(&buffer_line, code);
     }
     else
@@ -311,17 +311,17 @@ unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *c
         there_has_who && (there.source == who.source) && (there.line == who.line) && (there.program == who.program);
     // lines of the file follow where `at` is before a line that is no who line
     KfileLinesWalk walk = {0};
-    const char *const next = (at < file->lines) ? kfile_lines_line(file, &walk, at) : NULL;
+    const char *const next = (at < file->lines) ? kfile_lines_line(file, &walk, at) : EMBED_NULL;
     Who next_who;
     int next_has_who = 0;
-    const int read = (at >= file->lines) || (next != NULL);
-    const int follows = (next != NULL) && !kfile_lines_who_line(next, &next_who, &next_has_who);
+    const int read = (at >= file->lines) || (next != EMBED_NULL);
+    const int follows = (next != EMBED_NULL) && !kfile_lines_who_line(next, &next_who, &next_has_who);
     kfile_lines_walk_end(&walk);
     // the lines put, in one cell of pointers: the who line, the lines, and the who line that was in force
     const unsigned int put = count + (own ? 0u : 1u) + ((!own && follows) ? 1u : 0u);
     const char **const made = (const char **)platform_cell_taken(
-        (unsigned long long)put * sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!read || (made == NULL))
+        (unsigned long long)put * EMBED_SIZEOF(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!read || (made == EMBED_NULL))
     {
         platform_cell_released(made, platform_place_g_program_owner);
         return 0u;
@@ -331,7 +331,7 @@ unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *c
     unsigned int next_made = 0u;
     if (!own)
     {
-        kfile_lines_who_written(&who, 1, whose, sizeof(whose));
+        kfile_lines_who_written(&who, 1, whose, EMBED_SIZEOF(whose));
         made[next_made] = whose;
         next_made += 1u;
     }
@@ -342,7 +342,7 @@ unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *c
     }
     if (!own && follows)
     {
-        kfile_lines_who_written(&there, there_has_who, again, sizeof(again));
+        kfile_lines_who_written(&there, there_has_who, again, EMBED_SIZEOF(again));
         made[next_made] = again;
         next_made += 1u;
     }
@@ -363,7 +363,7 @@ int kfile_lines_who_tidied(KfileLines *file)
         Who who;
         int has_who = 0;
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         if (!ok || !kfile_lines_who_line(line, &who, &has_who))
         {
             at += 1u;
@@ -375,7 +375,7 @@ int kfile_lines_who_tidied(KfileLines *file)
         while (ok && run && (past < file->lines))
         {
             const char *const after = kfile_lines_line(file, &walk, past);
-            ok = after != NULL;
+            ok = after != EMBED_NULL;
             run = ok && kfile_lines_who_line(after, &who, &has_who);
             past += run ? 1u : 0u;
         }
@@ -383,20 +383,21 @@ int kfile_lines_who_tidied(KfileLines *file)
         const unsigned int dropped = (past < file->lines) ? (past - 1u) : past;
         if (ok && (dropped > at))
         {
-            ok = kfile_lines_replaced(file, at, dropped, NULL, 0u);
+            ok = kfile_lines_replaced(file, at, dropped, EMBED_NULL, 0u);
         }
         // the who line that the run keeps. Where it names the who in force, it says nothing, and it goes
-        const char *const kept = (ok && (past < file->lines)) ? kfile_lines_line(file, &walk, at) : NULL;
-        ok = ok && ((past >= file->lines) || (kept != NULL));
-        if ((kept != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kept, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                         .other = in_force, .ci = EMBED_FALSE))
+        const char *const kept = (ok && (past < file->lines)) ? kfile_lines_line(file, &walk, at) : EMBED_NULL;
+        ok = ok && ((past >= file->lines) || (kept != EMBED_NULL));
+        if ((kept != EMBED_NULL) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kept, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = in_force,
+                       .ci = EMBED_FALSE))
         {
-            ok = kfile_lines_replaced(file, at, at + 1u, NULL, 0u);
+            ok = kfile_lines_replaced(file, at, at + 1u, EMBED_NULL, 0u);
             continue;
         }
-        if (kept != NULL)
+        if (kept != EMBED_NULL)
         {
-            VerbaLinea in_force_line = mmgr_line_over(in_force, sizeof(in_force));
+            VerbaLinea in_force_line = mmgr_line_over(in_force, EMBED_SIZEOF(in_force));
             mmgr_line_put(&in_force_line, kept);
             (void)mmgr_line_finish(&in_force_line);
         }
@@ -408,24 +409,24 @@ int kfile_lines_who_tidied(KfileLines *file)
 
 int kfile_lines_cut(char *text, unsigned long long size, const char ***lines, unsigned int *count) // NOSONAR
 {
-    *lines = NULL;
+    *lines = EMBED_NULL;
     *count = 0u;
     unsigned int ends = 0u;
-    for (const char *end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = size, .val = '\n'); end != NULL;
-         end = EMBED_CALL(memor.chr, MemoriaCfg, .src = end + 1, .bytes = size - (unsigned long long)(end + 1 - text),
-                          .val = '\n'))
+    for (const char *end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = size, .val = '\n');
+         end != EMBED_NULL; end = EMBED_CALL(memor.chr, MemoriaCfg, .src = end + 1,
+                                             .bytes = size - (unsigned long long)(end + 1 - text), .val = '\n'))
     {
         ends += 1u;
     }
     const char **const cut = (const char **)platform_cell_cleared(
-        (embed_word)ends + 1u, sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (cut == NULL)
+        (embed_word)ends + 1u, EMBED_SIZEOF(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (cut == EMBED_NULL)
     {
         return 0;
     }
     const char *start = text;
     for (char *end = (char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = size, .val = '\n');
-         (end != NULL) && (*count < ends);
+         (end != EMBED_NULL) && (*count < ends);
          end = (char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = end + 1,
                                   .bytes = size - (unsigned long long)(end + 1 - text), .val = '\n'))
     {
@@ -469,7 +470,7 @@ int kfile_lines_block_lines(KfileLines *file, const char *lang, unsigned int fro
     for (unsigned int at = from; ok && !found && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         if (ok && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = opener, .ci = EMBED_FALSE))
         {
@@ -538,18 +539,20 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
     // records of KFILE_WHO_LINE bytes
     const unsigned int before = file->lines;
     KfileLinesKept *const kept =
-        (before == 0u) ? NULL
-                       : (KfileLinesKept *)platform_cell_taken((unsigned long long)before * sizeof(KfileLinesKept),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (before == 0u)
+            ? EMBED_NULL
+            : (KfileLinesKept *)platform_cell_taken((unsigned long long)before * EMBED_SIZEOF(KfileLinesKept),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const char **const made =
-        (count == 0u) ? NULL
-                      : (const char **)platform_cell_taken(2ULL * count * sizeof(char *),
+        (count == 0u) ? EMBED_NULL
+                      : (const char **)platform_cell_taken(2ULL * count * EMBED_SIZEOF(char *),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char *const whose = (count == 0u)
-                            ? NULL
+                            ? EMBED_NULL
                             : (char *)platform_cell_taken((unsigned long long)count * KFILE_WHO_LINE,
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int written = ((before == 0u) || (kept != NULL)) && ((count == 0u) || ((made != NULL) && (whose != NULL)));
+    int written =
+        ((before == 0u) || (kept != EMBED_NULL)) && ((count == 0u) || ((made != EMBED_NULL) && (whose != EMBED_NULL)));
     KfileLinesWalk walk = {0};
     unsigned int kept_count = 0u;
     Who now = {0u, 0u, 0u, 0ULL};
@@ -557,7 +560,7 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
     for (unsigned int at = 0u; written && (at < before); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        written = line != NULL;
+        written = line != EMBED_NULL;
         Who read;
         int read_has_who = 0;
         if (written && kfile_lines_who_line(line, &read, &read_has_who))
@@ -576,13 +579,13 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
     if (written && (kept_count != 0u))
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
-        void *const sort_room = platform_cell_taken((unsigned long long)kept_count * sizeof(KfileLinesKept),
+        void *const sort_room = platform_cell_taken((unsigned long long)kept_count * EMBED_SIZEOF(KfileLinesKept),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        written = sort_room != NULL;
+        written = sort_room != EMBED_NULL;
         if (written)
         {
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = kept, .bytes = sizeof(KfileLinesKept), .scratch = sort_room,
-                             .count = kept_count, .order = kfile_lines_kept_order);
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = kept, .bytes = EMBED_SIZEOF(KfileLinesKept),
+                             .scratch = sort_room, .count = kept_count, .order = kfile_lines_kept_order);
         }
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
@@ -608,8 +611,8 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
         for (unsigned int each = low;
              written && (match == kept_count) && (each < kept_count) && (kept[each].hash == hash); each += 1u)
         {
-            const char *const there = kept[each].taken ? NULL : kfile_lines_line(file, &walk, kept[each].at);
-            written = kept[each].taken || (there != NULL);
+            const char *const there = kept[each].taken ? EMBED_NULL : kfile_lines_line(file, &walk, kept[each].at);
+            written = kept[each].taken || (there != EMBED_NULL);
             match = (written && !kept[each].taken &&
                      EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = there, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = lines[line], .ci = EMBED_FALSE))
@@ -656,9 +659,9 @@ int kfile_line_table_taken(KfileLineTable *table, unsigned int room, embed_word 
     {
         return 1;
     }
-    char *const cell = (char *)platform_cell_taken((unsigned long long)room * (sizeof(char *) + bytes),
+    char *const cell = (char *)platform_cell_taken((unsigned long long)room * (EMBED_SIZEOF(char *) + bytes),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -685,7 +688,7 @@ int kfile_lines_table(KfileLines *file, KfileLineTable *table)
     for (unsigned int at = 0u; read && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        read = line != NULL;
+        read = line != EMBED_NULL;
         const embed_word length =
             read ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES) : 0u;
         longest = (length > longest) ? length : longest;
@@ -694,7 +697,7 @@ int kfile_lines_table(KfileLines *file, KfileLineTable *table)
     for (unsigned int at = 0u; read && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        read = (line != NULL) && kfile_line_table_add(table, line);
+        read = (line != EMBED_NULL) && kfile_line_table_add(table, line);
     }
     kfile_lines_walk_end(&walk);
     if (!read)
@@ -715,8 +718,8 @@ int kfile_line_table_add(KfileLineTable *table, const char *text)
     {
         return 0;
     }
-    char *const record =
-        (char *)table->cell + ((embed_word)table->room * sizeof(char *)) + ((embed_word)table->lines * table->bytes);
+    char *const record = (char *)table->cell + ((embed_word)table->room * EMBED_SIZEOF(char *)) +
+                         ((embed_word)table->lines * table->bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = text, .bytes = length);
     record[length] = '\0';
     table->line[table->lines] = record;
@@ -727,5 +730,5 @@ int kfile_line_table_add(KfileLineTable *table, const char *text)
 void kfile_line_table_free(KfileLineTable *table)
 {
     platform_cell_released(table->cell, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = table, .bytes = sizeof(*table), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = table, .bytes = EMBED_SIZEOF(*table), .val = 0);
 }

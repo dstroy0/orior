@@ -15,7 +15,7 @@ unsigned int r2d_skeleton_slot_order_keys(const R2dSkeletonSlotOrderCfg *args)
     const Reddo2dAnimation *const held = &skeleton->animations[args->animation];
     unsigned int count = 0u;
     unsigned int folder = 0u;
-    const Reddo2dKey *before = NULL;
+    const Reddo2dKey *before = EMBED_NULL;
     for (unsigned int at = 0u; at < held->keys; at += 1u)
     {
         const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
@@ -27,7 +27,7 @@ unsigned int r2d_skeleton_slot_order_keys(const R2dSkeletonSlotOrderCfg *args)
         const unsigned int frame =
             EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps);
         // the keys of one folder stand together, and an outer folder comes before the folders in it
-        folder += (foldered && ((before == NULL) || (draw_order_folder_order(before, key) != 0))) ? 1u : 0u;
+        folder += (foldered && ((before == EMBED_NULL) || (draw_order_folder_order(before, key) != 0))) ? 1u : 0u;
         before = foldered ? key : before;
         const unsigned int slots = foldered ? (unsigned int)key->value[REDDO2D_FOLDER_COUNT] : 1u;
         // a key goes in whole, or not at all
@@ -108,7 +108,7 @@ static OrderFolder order_folder_next(const R2dSkeletonSlotOrderCfg *args, unsign
 static void order_folder_bits(const R2dSkeletonSlotOrderCfg *args, const OrderFolder *folder, unsigned long long *bits)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bits, .val = 0,
-               .bytes = R2D_SKELETON_SLOT_ORDER_WORDS * sizeof(unsigned long long));
+               .bytes = R2D_SKELETON_SLOT_ORDER_WORDS * EMBED_SIZEOF(unsigned long long));
     for (unsigned int at = 0u; at < folder->slots; at += 1u)
     {
         const unsigned int slot = args->moves_read[folder->from + at].slot;
@@ -217,7 +217,7 @@ int r2d_skeleton_slot_order_needed(const R2dSkeletonSlotOrderCfg *args)
             same = (bits[word] & ~args->bits_read[word]) == 0ULL;
         }
         inside = inside || (same && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bits, .other = args->bits_read,
-                                                .bytes = sizeof(bits)) != 0));
+                                                .bytes = EMBED_SIZEOF(bits)) != 0));
         if (folder.shows && (slots == folder.slots))
         {
             order_put(made, args->slots, bits, wanted);
@@ -230,7 +230,7 @@ int r2d_skeleton_slot_order_needed(const R2dSkeletonSlotOrderCfg *args)
     }
     // where the keys of the folders give the whole order, the draw order needs no key
     const int short_of = EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = args->order_read,
-                                    .bytes = (embed_word)args->slots * sizeof(made[0])) != 0;
+                                    .bytes = (embed_word)args->slots * EMBED_SIZEOF(made[0])) != 0;
     return (args->keying == R2D_SKELETON_SLOT_ORDER_WHOLE) ||
            ((args->keying == R2D_SKELETON_SLOT_ORDER_NEEDED) && (short_of || (*args->folders_count_out == 0u)));
 }
@@ -261,8 +261,8 @@ int r2d_skeleton_slot_order_joined(const R2dSkeletonSlotOrderCfg *args)
     const unsigned int count = order_picked(args->order_out, args->slots, args->bits_read, own);
     const unsigned int found = order_picked(args->order_read, args->slots, args->bits_read, wanted);
     if ((found != count) || (count == 0u) ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = own, .other = wanted, .bytes = (embed_word)count * sizeof(own[0])) ==
-         0))
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = own, .other = wanted,
+                    .bytes = (embed_word)count * EMBED_SIZEOF(own[0])) == 0))
     {
         return 0;
     }
@@ -278,8 +278,8 @@ int r2d_skeleton_slot_order_keyed(const R2dSkeletonSlotOrderCfg *args)
     {
         unsigned long long bits[R2D_SKELETON_SLOT_ORDER_WORDS];
         order_folder_bits(args, &folder, bits);
-        keyed = folder.stands &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bits, .other = args->bits_read, .bytes = sizeof(bits)) == 0);
+        keyed = folder.stands && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bits, .other = args->bits_read,
+                                             .bytes = EMBED_SIZEOF(bits)) == 0);
     }
     return keyed;
 }
@@ -299,20 +299,21 @@ int r2d_skeleton_slot_order_moved(const R2dSkeletonSlotOrderCfg *args)
         return 0;
     }
     unsigned int taken[REDDO2D_SLOTS];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = taken, .src = &order[from], .bytes = (embed_word)run * sizeof(taken[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = taken, .src = &order[from],
+               .bytes = (embed_word)run * EMBED_SIZEOF(taken[0]));
     // the slots between the two places go over to the other side of the run
     if (args->place < from)
     {
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &order[args->place + run], .src = &order[args->place],
-                   .bytes = (embed_word)(from - args->place) * sizeof(taken[0]));
+                   .bytes = (embed_word)(from - args->place) * EMBED_SIZEOF(taken[0]));
     }
     else
     {
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &order[from], .src = &order[from + run],
-                   .bytes = (embed_word)(args->place - from) * sizeof(taken[0]));
+                   .bytes = (embed_word)(args->place - from) * EMBED_SIZEOF(taken[0]));
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &order[args->place], .src = taken,
-               .bytes = (embed_word)run * sizeof(taken[0]));
+               .bytes = (embed_word)run * EMBED_SIZEOF(taken[0]));
     return 1;
 }
 

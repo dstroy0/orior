@@ -85,7 +85,7 @@ static void plain_put(PlainProduct *plain, const ConceptCased *cased, const unsi
         return;
     }
     char key[CONCEPT_ROW_BYTES];
-    VerbaLinea line = mmgr_line_over(key, sizeof(key));
+    VerbaLinea line = mmgr_line_over(key, EMBED_SIZEOF(key));
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         mmgr_line_hex(&line, read[at], 1u);
@@ -95,7 +95,7 @@ static void plain_put(PlainProduct *plain, const ConceptCased *cased, const unsi
     const unsigned int place = plain_place(plain, key);
     if (place == plain->count)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain->row[place].key, .src = key, .bytes = sizeof(key));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain->row[place].key, .src = key, .bytes = EMBED_SIZEOF(key));
         plain->row[place].value = 0u;
         plain->count += 1u;
     }
@@ -160,7 +160,7 @@ static void pair_checked(ConceptProduct *product, const unsigned long long *oper
     reads.count = 4u;
     for (unsigned int at = 0u; at < reads.count; at += 1u)
     {
-        VerbaLinea line = mmgr_line_over(reads.read[at].name.text, sizeof(reads.read[at].name.text));
+        VerbaLinea line = mmgr_line_over(reads.read[at].name.text, EMBED_SIZEOF(reads.read[at].name.text));
         mmgr_line_put(&line, s_names[at]);
         (void)mmgr_line_finish(&line);
         reads.read[at].values = values[at];
@@ -246,8 +246,8 @@ static void products_checked(void)
 // the key of number `number` at `row`, with the number as its word
 static void recorded_made(QueryRecorded *row, unsigned int number)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0u);
-    VerbaLinea line = mmgr_line_over(row->key, sizeof(row->key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = EMBED_SIZEOF(*row), .val = 0u);
+    VerbaLinea line = mmgr_line_over(row->key, EMBED_SIZEOF(row->key));
     mmgr_line_hex(&line, number, 8u);
     mmgr_line_put(&line, " 4 1 1");
     (void)mmgr_line_finish(&line);
@@ -261,9 +261,10 @@ static int recorded_held(const QueryRecords *record, unsigned int number, unsign
     recorded_made(&wanted, number);
     QueryRecorded found;
     unsigned long long found_place = 0ULL;
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted.key, .cap = sizeof(wanted.key));
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted.key, .cap = EMBED_SIZEOF(wanted.key));
     return query_recorded(record, wanted.key, length, &found, &found_place) && (found_place == place) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &found, .other = &wanted, .bytes = sizeof(found)) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &found, .other = &wanted, .bytes = EMBED_SIZEOF(found)) == 0);
 }
 
 static void record_checked(void)
@@ -271,11 +272,12 @@ static void record_checked(void)
     // the rows of the .ksc have the even numbers in their order, and the queries stored after have odd numbers
     QueryRecords record;
     record.sorted = TEST_SORTED;
-    record.records = (QueryRecorded *)platform_cell_cleared(TEST_SORTED, sizeof(QueryRecorded),
+    record.records = (QueryRecorded *)platform_cell_cleared(TEST_SORTED, EMBED_SIZEOF(QueryRecorded),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&record.stored, sizeof(QueryRecorded), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    test_checked(record.records != NULL, "the pool gives the rows of the record");
-    if (record.records == NULL)
+    platform_array_begun(&record.stored, EMBED_SIZEOF(QueryRecorded), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
+    test_checked(record.records != EMBED_NULL, "the pool gives the rows of the record");
+    if (record.records == EMBED_NULL)
     {
         return;
     }

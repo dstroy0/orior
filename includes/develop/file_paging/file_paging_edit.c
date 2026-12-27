@@ -48,7 +48,7 @@ EMBED_INLINE unsigned long long text_lines(const FilePagingEditCtx *args)
 {
     unsigned long long lines = 0ULL;
     const char *end = memor.chr(&(MemoriaCfg){.src = args->text, .val = '\n', .bytes = args->size});
-    while (end != NULL)
+    while (end != EMBED_NULL)
     {
         lines += 1ULL;
         // a line end that chr finds lies inside the text
@@ -70,19 +70,19 @@ EMBED_INLINE int cut_byte(const FilePagingEditCtx *args)
         return 1;
     }
     const unsigned long long whole = piece->to - piece->from;
-    if (cuts->bytes == NULL)
+    if (cuts->bytes == EMBED_NULL)
     {
         cuts->bytes = EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->shadow,
                                  .from = piece->from, .count = whole, .size = &cuts->size, .owner = args->paged->owner);
         cuts->line = 0ULL;
         cuts->at = 0ULL;
     }
-    int found = (cuts->bytes != NULL) && (cuts->size == whole);
+    int found = (cuts->bytes != EMBED_NULL) && (cuts->size == whole);
     while (found && (cuts->line < args->line))
     {
         const unsigned char *const newline =
             memor.chr(&(MemoriaCfg){.src = cuts->bytes + cuts->at, .val = '\n', .bytes = whole - cuts->at});
-        found = newline != NULL;
+        found = newline != EMBED_NULL;
         // a newline found lies in the piece, at or past the last cut
         cuts->at = found ? ((unsigned long long)(newline - cuts->bytes) + 1ULL) : cuts->at;
         cuts->line += 1ULL;
@@ -205,21 +205,24 @@ EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
     // the count of the pieces is an unsigned int
     FilePagePiece *const cell =
         (max <= (unsigned long long)~0u)
-            ? g_platform_guard->temporary_buf_alloc((paged->pieces + max) * sizeof(FilePagePiece), paged->owner)
-            : NULL;
-    if (cell == NULL)
+            ? g_platform_guard->temporary_buf_alloc((paged->pieces + max) * EMBED_SIZEOF(FilePagePiece), paged->owner)
+            : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         return FILE_PAGE_NO_ROOM;
     }
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = paged->piece, .offset = 0u, .dst = cell, .bytes = (embed_word)paged->pieces * sizeof(FilePagePiece)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = paged->piece,
+                            .offset = 0u,
+                            .dst = cell,
+                            .bytes = (embed_word)paged->pieces * EMBED_SIZEOF(FilePagePiece)});
     FilePagePieces pieces = {cell, cell + paged->pieces, 0u};
     FilePageAnswer answer = EMBED_CALL(pieces_built, FilePagingEditCtx, .paged = paged, .pieces = &pieces,
                                        .edit = args->edit, .count = args->count, .shadow_from = args->shadow_from);
-    const embed_word bytes = (embed_word)pieces.count * sizeof(FilePagePiece);
+    const embed_word bytes = (embed_word)pieces.count * EMBED_SIZEOF(FilePagePiece);
     const CarcerMovableEntry *const kept =
-        (answer == FILE_PAGE_DONE) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : NULL;
-    if (kept != NULL)
+        (answer == FILE_PAGE_DONE) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : EMBED_NULL;
+    if (kept != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = kept, .src = pieces.piece, .bytes = bytes});
@@ -227,7 +230,7 @@ EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
         paged->piece = kept;
         paged->pieces = pieces.count;
     }
-    answer = ((answer == FILE_PAGE_DONE) && (kept == NULL)) ? FILE_PAGE_NO_ROOM : answer;
+    answer = ((answer == FILE_PAGE_DONE) && (kept == EMBED_NULL)) ? FILE_PAGE_NO_ROOM : answer;
     g_platform_guard->buf_release(cell, paged->owner);
     return answer;
 }
@@ -254,8 +257,8 @@ EMBED_INLINE FilePageAnswer edits_written(const FilePagingEditCtx *args)
     const int staged = args->count > 1ULL;
     // a line reserves the last byte of its cell for its end
     const unsigned long long room = ((args->size < FILE_PAGE_WRITE_STAGE) ? args->size : FILE_PAGE_WRITE_STAGE) + 1ULL;
-    char *const cell = staged ? g_platform_guard->temporary_buf_alloc(room, paged->owner) : NULL;
-    if (staged && (cell == NULL))
+    char *const cell = staged ? g_platform_guard->temporary_buf_alloc(room, paged->owner) : EMBED_NULL;
+    if (staged && (cell == EMBED_NULL))
     {
         return FILE_PAGE_NO_ROOM;
     }
@@ -348,7 +351,7 @@ FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
     // The lines go to the file through a stage of FILE_PAGE_WRITE_STAGE bytes. The code writes the stage whenever the
     // next line does not fit. It writes a line wider than the stage as it lies in the read
     char *const cell = g_platform_guard->temporary_buf_alloc(FILE_PAGE_WRITE_STAGE, paged->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return FILE_PAGE_NO_ROOM;
     }
@@ -404,15 +407,15 @@ FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
 FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args)
 {
     const FilePaged *const paged = args->paged_read;
-    const embed_word bytes = (embed_word)paged->pieces * sizeof(FilePagePiece);
+    const embed_word bytes = (embed_word)paged->pieces * EMBED_SIZEOF(FilePagePiece);
     if (!EMBED_ATOMIC_LOAD(&paged->index.done))
     {
         return FILE_PAGE_INDEX_OPEN;
     }
     FilePagePiece *const pieces = g_platform_guard->temporary_buf_alloc(bytes, paged->owner);
     const CarcerMovableEntry *const kept =
-        (pieces != NULL) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : NULL;
-    if (kept == NULL)
+        (pieces != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : EMBED_NULL;
+    if (kept == EMBED_NULL)
     {
         g_platform_guard->buf_release(pieces, paged->owner);
         return FILE_PAGE_NO_ROOM;
@@ -421,7 +424,7 @@ FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args)
         &(CarcerMovableCfg){.cell = paged->piece, .offset = 0u, .dst = pieces, .bytes = bytes});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = kept, .src = pieces, .bytes = bytes});
     g_platform_guard->buf_release(pieces, paged->owner);
-    memor.cpy(&(MemoriaCfg){.dst = args->copy, .src = paged, .bytes = sizeof(*paged)});
+    memor.cpy(&(MemoriaCfg){.dst = args->copy, .src = paged, .bytes = EMBED_SIZEOF(*paged)});
     args->copy->piece = kept;
     return FILE_PAGE_DONE;
 }
@@ -429,5 +432,5 @@ FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args)
 void file_paging_copy_free(const FilePagingCopyCfg *args)
 {
     (void)g_platform_guard->movable_buf_release(args->copy->piece, args->copy->owner);
-    memor.set(&(MemoriaCfg){.dst = args->copy, .val = 0, .bytes = sizeof(*args->copy)});
+    memor.set(&(MemoriaCfg){.dst = args->copy, .val = 0, .bytes = EMBED_SIZEOF(*args->copy)});
 }

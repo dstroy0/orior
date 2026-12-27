@@ -20,7 +20,7 @@ static char s_calls[2048];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -45,9 +45,10 @@ static void record_put(unsigned char *bytes, unsigned long long *size, const cha
     unsigned char *const at = bytes + *size;
     const QryRecord head = {0ULL, blob_length, name_length, QRY_ORDINARY};
     memor.set(&(MemoriaCfg){.dst = at, .val = 0, .bytes = (embed_word)total});
-    memor.cpy(&(MemoriaCfg){.dst = at, .src = &head, .bytes = sizeof(head)});
-    memor.cpy(&(MemoriaCfg){.dst = at + sizeof(head), .src = name, .bytes = name_length});
-    memor.cpy(&(MemoriaCfg){.dst = at + sizeof(head) + name_length, .src = blob, .bytes = (embed_word)blob_length});
+    memor.cpy(&(MemoriaCfg){.dst = at, .src = &head, .bytes = EMBED_SIZEOF(head)});
+    memor.cpy(&(MemoriaCfg){.dst = at + EMBED_SIZEOF(head), .src = name, .bytes = name_length});
+    memor.cpy(
+        &(MemoriaCfg){.dst = at + EMBED_SIZEOF(head) + name_length, .src = blob, .bytes = (embed_word)blob_length});
     const unsigned long long crc = qry_record_crc(at, total - 8ULL);
     memor.cpy(&(MemoriaCfg){.dst = at + total - 8ULL, .src = &crc, .bytes = 8u});
     *size += total;
@@ -77,7 +78,7 @@ static int member_blob_given(const char *name, const unsigned char **blob, unsig
 {
     (void)place;
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     int found = 0;
     while (qry_record_read((const unsigned char *)s_ring_words, s_ring_size, &at, &record))
     {
@@ -101,7 +102,7 @@ static unsigned long long member_gathered_given(const char *name, unsigned char 
     }
     unsigned long long at = 0ULL;
     unsigned long long put = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_record_read((const unsigned char *)s_ring_words, s_ring_size, &at, &record))
     {
         if (named_as(record, name))
@@ -137,8 +138,8 @@ static unsigned long long member_append_given(const char *name, const void *blob
     (void)blob;
     (void)priority;
     called(name);
-    const int refused =
-        (s_append_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_append_refused, .cap = 64u});
+    const int refused = (s_append_refused != EMBED_NULL) &&
+                        cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_append_refused, .cap = 64u});
     return refused ? 0ULL : (blob_length + 1ULL);
 }
 
@@ -164,13 +165,13 @@ static unsigned int s_cells;
 static void *persistent_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
-    return (s_cells == s_refused_cell) ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
+    return (s_cells == s_refused_cell) ? EMBED_NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
 static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
-    return (s_cells == s_refused_cell) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return (s_cells == s_refused_cell) ? EMBED_NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const QueryCountNameNs s_test_names = {.writer_is_member = member_given,
@@ -199,7 +200,7 @@ static const QueryCountNameNs s_test_names = {.writer_is_member = member_given,
 static char s_folder[QUERY_PATH_MAX_LEN];
 static QueryWriter s_writer;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -215,15 +216,15 @@ void setUp(void)
     s_member = 0;
     s_gather_moves = 0;
     s_file_blob = 1;
-    s_append_refused = NULL;
+    s_append_refused = EMBED_NULL;
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_counted;
     s_guard.temporary_buf_alloc = temporary_counted;
     s_refused_cell = 0u;
     s_cells = 0u;
     cli_unity_folder("writer_records", s_folder);
-    memor.set(&(MemoriaCfg){.dst = &s_writer, .val = 0, .bytes = sizeof(s_writer)});
-    VerbaLinea line = {s_writer.qry, sizeof(s_writer.qry), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_writer, .val = 0, .bytes = EMBED_SIZEOF(s_writer)});
+    VerbaLinea line = {s_writer.qry, EMBED_SIZEOF(s_writer.qry), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/query1-a.qry");
     (void)mmgr_line_finish(&line);
@@ -235,7 +236,7 @@ void tearDown(void)
 {
     // the record that the latest read keeps until the next
     pool_guard()->buf_release(s_read, g_query_owner);
-    s_read = NULL;
+    s_read = EMBED_NULL;
     cli_unity_pool_emptied();
 }
 
@@ -243,7 +244,7 @@ void tearDown(void)
 static void qry_written(unsigned long long tail)
 {
     static const unsigned char s_tail[16] = {1u, 2u, 3u};
-    static unsigned char s_bytes[sizeof(s_ring_words) + sizeof(s_tail)];
+    static unsigned char s_bytes[EMBED_SIZEOF(s_ring_words) + EMBED_SIZEOF(s_tail)];
     memor.cpy(&(MemoriaCfg){.dst = s_bytes, .src = s_ring_words, .bytes = (embed_word)s_ring_size});
     memor.cpy(&(MemoriaCfg){.dst = s_bytes + s_ring_size, .src = s_tail, .bytes = (embed_word)tail});
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_writer.qry,
@@ -253,7 +254,7 @@ static void qry_written(unsigned long long tail)
 // the latest record of `name` read: whether there is one, its blob into `blob`
 static int latest_of(const char *name, char *blob)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     const int found = query_writer_latest(
         &(QueryCountNameCtx){.writer = &s_writer, .name = name, .bytes_u8s = &bytes, .size_pointer = &size});
@@ -297,7 +298,7 @@ void test_no_finished_qry_gives_no_record(void)
 {
     char blob[64];
     char joined[64];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
     unsigned long long size = 0ULL;
     TEST_ASSERT_FALSE(latest_of("a", blob));
     TEST_ASSERT_FALSE(query_writer_read(&(QueryCountNameCtx){.writer = &s_writer, .name = "a", .joined = &line}));
@@ -321,14 +322,14 @@ void test_every_record_of_a_name_is_joined_in_the_order_written(void)
     ring_put("b", "x");
     ring_put("a", "two");
     qry_written(0ULL);
-    TEST_ASSERT_TRUE(joined_of("a", joined, sizeof(joined)));
+    TEST_ASSERT_TRUE(joined_of("a", joined, EMBED_SIZEOF(joined)));
     TEST_ASSERT_EQUAL_STRING("one,two", joined);
-    TEST_ASSERT_FALSE(joined_of("none", joined, sizeof(joined)));
+    TEST_ASSERT_FALSE(joined_of("none", joined, EMBED_SIZEOF(joined)));
     TEST_ASSERT_FALSE(joined_of("a", joined, 4u));
     s_member = 1;
-    TEST_ASSERT_TRUE(joined_of("a", joined, sizeof(joined)));
+    TEST_ASSERT_TRUE(joined_of("a", joined, EMBED_SIZEOF(joined)));
     TEST_ASSERT_EQUAL_STRING("one,two", joined);
-    TEST_ASSERT_FALSE(joined_of("none", joined, sizeof(joined)));
+    TEST_ASSERT_FALSE(joined_of("none", joined, EMBED_SIZEOF(joined)));
     TEST_ASSERT_FALSE(joined_of("a", joined, 4u));
 }
 
@@ -372,7 +373,7 @@ void test_a_members_records_of_a_name_are_gathered_again_where_more_came(void)
 
 void test_a_file_as_the_run_stores_it_is_the_members_alone(void)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     const QueryCountNameCtx current = {.path = "x", .bytes_u8s = &bytes, .size_pointer = &size};
     TEST_ASSERT_FALSE(query_writer_current(&current));
@@ -395,7 +396,7 @@ static int imported(const char *const *names, unsigned int count)
 static const char *about_qry(const char *text)
 {
     static char s_text[QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, text);
     mmgr_line_put(&line, s_writer.qry);
     (void)mmgr_line_finish(&line);
@@ -406,7 +407,7 @@ static const char *about_qry(const char *text)
 static const char *after_qry(const char *text)
 {
     static char s_text[QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, s_writer.qry);
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
@@ -427,7 +428,7 @@ void test_the_latest_record_of_each_name_is_carried_from_a_finished_qry(void)
     TEST_ASSERT_EQUAL_STRING(" a b settled", s_calls);
     s_calls[0] = '\0';
     s_append_refused = "c";
-    TEST_ASSERT_TRUE(imported(NULL, 0u));
+    TEST_ASSERT_TRUE(imported(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(about_qry("2 records carried from "), why_read());
     TEST_ASSERT_EQUAL_STRING(" a b c settled", s_calls);
 }
@@ -444,10 +445,10 @@ void test_a_qry_with_none_of_the_names_carries_nothing(void)
 
 void test_records_are_carried_only_into_a_run_this_process_is_a_member_of(void)
 {
-    TEST_ASSERT_FALSE(imported(NULL, 0u));
+    TEST_ASSERT_FALSE(imported(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("records import: this process is a member of no run", why_read());
     s_member = 1;
-    TEST_ASSERT_FALSE(imported(NULL, 0u));
+    TEST_ASSERT_FALSE(imported(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(after_qry(" could not be read whole"), why_read());
 }
 
@@ -457,13 +458,13 @@ void test_a_qry_not_read_whole_carries_nothing(void)
     s_member = 1;
     // bytes after the last record that are no record
     qry_written(16ULL);
-    TEST_ASSERT_FALSE(imported(NULL, 0u));
+    TEST_ASSERT_FALSE(imported(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(after_qry(" could not be read whole"), why_read());
     TEST_ASSERT_EQUAL_STRING(" settled", s_calls);
     // the cell of the latest records refused
     qry_written(0ULL);
     s_refused_cell = s_cells + 1u;
-    TEST_ASSERT_FALSE(imported(NULL, 0u));
+    TEST_ASSERT_FALSE(imported(EMBED_NULL, 0u));
 }
 
 // the names of `list` carried from the finished .qry: whether they were
@@ -482,7 +483,7 @@ void test_the_names_of_a_list_are_carried_each_trimmed(void)
     qry_written(0ULL);
     s_member = 1;
     static char s_list[400];
-    VerbaLinea line = {s_list, sizeof(s_list), 0ULL};
+    VerbaLinea line = {s_list, EMBED_SIZEOF(s_list), 0ULL};
     mmgr_line_put(&line, "  a \r\n\n\t b c\t\r\n   \n");
     // a name past a record's room names none
     for (unsigned int at = 0u; at < (QRY_NAME_MAX_LEN + 1u); at += 1u)

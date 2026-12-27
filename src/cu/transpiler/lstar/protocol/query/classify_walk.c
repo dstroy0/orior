@@ -22,11 +22,11 @@ int program_main(int count_of_words, char **words)
         return 2;
     }
     const unsigned long long from =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[1], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[1], .end = EMBED_NULL, .base = 16);
     const unsigned long long count =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[2], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[2], .end = EMBED_NULL, .base = 16);
     const unsigned long long stride =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = EMBED_NULL, .base = 16);
     for (unsigned long long number = 0ULL; number < count; number += 1ULL)
     {
         const unsigned long long at = from + (number * stride);
@@ -34,7 +34,7 @@ int program_main(int count_of_words, char **words)
         const unsigned int type = host_address_probe(at, &read_back);
         // an address and two words in hex, each in the room of a 64-bit word's digits
         char text[64];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_hex(&line, at, 0u);
         mmgr_line_ch(&line, ' ');
         mmgr_line_hex(&line, type, 0u);

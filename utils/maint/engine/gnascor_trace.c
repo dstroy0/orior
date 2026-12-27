@@ -249,7 +249,7 @@ int program_main(int count_of_words, char **words)
     // the reach of the bound: every side that the scenario asks
     PlatformFile *scenario = platform_file_open(words[1], "r");
     PlatformFile *out = platform_file_open(words[2], "w");
-    if ((scenario == NULL) || (out == NULL))
+    if ((scenario == EMBED_NULL) || (out == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -340,7 +340,7 @@ int program_main(int count_of_words, char **words)
         for (;;)
         {
             const unsigned long long bound = record.bound;
-            VerbaLinea cycle_line = mmgr_line_over(cycle_text, sizeof(cycle_text));
+            VerbaLinea cycle_line = mmgr_line_over(cycle_text, EMBED_SIZEOF(cycle_text));
             const unsigned int left_held = trace_side(&cycle_line, left, clock, &record);
             const unsigned int right_held = trace_side(&cycle_line, right, clock, &record);
             mmgr_line_decimal(&cycle_line, bound, 1u);

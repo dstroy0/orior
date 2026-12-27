@@ -32,14 +32,14 @@ static int s_tree_positioned;
 static void lite_saved(const char *name, const char *file)
 {
     CliDbConnection connection;
-    memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
+    memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = EMBED_SIZEOF(connection)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = name, .cap = NAME_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = "sqlite", .cap = 16ULL});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = file, .cap = PATH_MAX_LEN});
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &connection,
-                                .was = NULL, .err_msg = &err_msg));
+                                .was = EMBED_NULL, .err_msg = &err_msg));
 }
 
 // the tree positioned once for the process, the case ignored with no Python
@@ -56,7 +56,7 @@ static void tree_ready(void)
         cli_unity_folder("db_pane_tree", s_root);
         lite_saved("lite", "app.db");
         lite_saved("broken", "no/such/folder/app.db");
-        EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = NULL);
+        EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = EMBED_NULL);
         EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = s_root);
     }
 }
@@ -101,7 +101,7 @@ static unsigned int row_of(const char *text)
     for (unsigned int at = 0u; at < rows; at += 1u)
     {
         const CliDbPaneRow *const row = row_at(at);
-        if ((row->text != NULL) && (row->text_length == CLI_UNITY_LENGTH(text)) &&
+        if ((row->text != EMBED_NULL) && (row->text_length == CLI_UNITY_LENGTH(text)) &&
             (memor.cmp(&(MemoriaCfg){.src = row->text, .other = text, .bytes = row->text_length}) == 0))
         {
             return at;
@@ -300,7 +300,7 @@ void test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands(void)
     TEST_ASSERT_EQUAL_STRING("db-choose", row.command);
     TEST_ASSERT_EQUAL_STRING("lite", row.args);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg);
     CommandLineItem item;
     TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "db-choose", .item = &item}));
@@ -344,7 +344,7 @@ void test_the_form_adds_a_connection_and_removes_it(void)
     CLI_TEST_ASSERT_TEXT("second (sqlite)", title, length);
     CliDbConnection found;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_root_name.by_name, CliDbRootNameCfg, .root = s_root, .name = "second",
                                 .connection_out = &found, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("two.db", found.file);
@@ -386,11 +386,11 @@ void test_a_statement_waits_for_the_connection_that_it_opens(void)
     chosen("lite");
     static const char s_statement[] = "SELECT count(*) FROM t";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
-                                .size = sizeof(s_statement) - 1u, .answered = 0));
+                                .size = EMBED_SIZEOF(s_statement) - 1u, .answered = 0));
     // the statement waits. The pane refuses a second one, and Stop can act
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
-                                 .size = sizeof(s_statement) - 1u, .answered = 0));
+                                 .size = EMBED_SIZEOF(s_statement) - 1u, .answered = 0));
     TEST_ASSERT_TRUE(tool_enabled(CLI_DB_PANE_STOP));
     TEST_ASSERT_TRUE(run_ended());
     CliDbGridCell cell;
@@ -405,7 +405,7 @@ void test_a_statement_let_go_before_its_connection_opens_does_not_run(void)
     EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
     static const char s_statement[] = "DELETE FROM t WHERE n = 1";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
-                                .size = sizeof(s_statement) - 1u, .answered = 1));
+                                .size = EMBED_SIZEOF(s_statement) - 1u, .answered = 1));
     EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_STOP, .root = s_root);
     TEST_ASSERT_FALSE(tool_enabled(CLI_DB_PANE_STOP));
     TEST_ASSERT_TRUE(run_ended());
@@ -468,7 +468,7 @@ void test_a_statement_waits_for_the_page_that_reads_from_its_connection(void)
     page_out();
     static const char s_statement[] = "DELETE FROM t WHERE n = 1";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
-                                .size = sizeof(s_statement) - 1u, .answered = 1));
+                                .size = EMBED_SIZEOF(s_statement) - 1u, .answered = 1));
     EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_STOP, .root = s_root);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u));
     EMBED_CALL(cli_db_grid.waited, CliDbGridCfg, .at = 0ULL);
@@ -506,7 +506,7 @@ static void slow_out(void)
     static const char s_slow[] =
         "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 4000000000) SELECT count(*) FROM k";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_slow,
-                                .size = sizeof(s_slow) - 1u, .answered = 0));
+                                .size = EMBED_SIZEOF(s_slow) - 1u, .answered = 0));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u));
 }
@@ -539,7 +539,7 @@ void test_a_long_level_reads_whole(void)
     for (unsigned int at = 0u; at < PANE_TABLES; at += 1u)
     {
         char statement[128];
-        VerbaLinea line = {statement, sizeof(statement), 0ULL};
+        VerbaLinea line = {statement, EMBED_SIZEOF(statement), 0ULL};
         mmgr_line_put(&line, "CREATE TABLE table_of_the_long_level_");
         mmgr_line_decimal(&line, at, 3u);
         mmgr_line_put(&line, " (n INTEGER)");

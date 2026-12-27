@@ -91,8 +91,8 @@ static long long way_read(void *context, unsigned char *bytes, unsigned long lon
 // a new transport in memory, both ways empty, and the two ends' transports into `near` and `far`
 static void ways_made(CliRemoteTransport *near, CliRemoteTransport *far)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_out, .val = 0, .bytes = sizeof(s_out)});
-    memor.set(&(MemoriaCfg){.dst = &s_back, .val = 0, .bytes = sizeof(s_back)});
+    memor.set(&(MemoriaCfg){.dst = &s_out, .val = 0, .bytes = EMBED_SIZEOF(s_out)});
+    memor.set(&(MemoriaCfg){.dst = &s_back, .val = 0, .bytes = EMBED_SIZEOF(s_back)});
     s_near_end = (TestRemoteEnd){&s_out, &s_back, 0ULL};
     s_far_end = (TestRemoteEnd){&s_back, &s_out, 0ULL};
     *near = (CliRemoteTransport){way_write, way_read, &s_near_end};
@@ -142,9 +142,9 @@ static void taken_recorded(void *context, unsigned int channel, const unsigned c
 static void links_begun(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
-    memor.set(&(MemoriaCfg){.dst = &s_far_taken, .val = 0, .bytes = sizeof(s_far_taken)});
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = EMBED_SIZEOF(s_near_taken)});
+    memor.set(&(MemoriaCfg){.dst = &s_far_taken, .val = 0, .bytes = EMBED_SIZEOF(s_far_taken)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
                                 .recv = taken_recorded, .context = &s_near_taken, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_far, .name = "remote_test_far", .far = 1,
@@ -187,13 +187,13 @@ static void links_ended(void)
 static unsigned int number_sized_sent(unsigned long long value, unsigned int channel, unsigned long long size)
 {
     static unsigned char s_body[4096];
-    memor.set(&(MemoriaCfg){.dst = s_body, .val = 0, .bytes = sizeof(s_body)});
+    memor.set(&(MemoriaCfg){.dst = s_body, .val = 0, .bytes = EMBED_SIZEOF(s_body)});
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFULL);
     }
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = channel, .bytes = s_body, .size = size,
                       .err_msg = &err_msg);
 }
@@ -216,7 +216,7 @@ static void zstd_lines_written(unsigned long long from, unsigned long long size)
     unsigned long long at = from;
     for (unsigned int number = 0u; at < (from + size); number += 1u)
     {
-        VerbaLinea written = {line, sizeof(line), 0ULL};
+        VerbaLinea written = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&written, "    const unsigned int value_");
         mmgr_line_decimal(&written, number % 977u, 1u);
         mmgr_line_put(&written, " = table[at] + offset; // the next value\n");
@@ -320,15 +320,16 @@ static void tree_file_written(const char *root, const char *relative)
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     char folder[PATH_MAX_LEN];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = sizeof(folder)});
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder), .byte = '/'});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = EMBED_SIZEOF(folder)});
+    const char *const slash =
+        cellul.chr_last(&(CatenaFinitaCfg){.src = folder, .cap = EMBED_SIZEOF(folder), .byte = '/'});
     TEST_ASSERT_NOT_NULL(slash);
     // the last '/' lies inside the path
     folder[slash - folder] = '\0';
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     static const char s_text[] = "a line\n";
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                                .bytes = s_text, .size = sizeof(s_text) - 1u));
+                                .bytes = s_text, .size = EMBED_SIZEOF(s_text) - 1u));
 }
 
 void test_a_link_joins_and_its_bodies_come_in_order_on_their_channels(void)
@@ -388,7 +389,7 @@ void test_a_payload_comes_whole_in_pieces_and_a_second_send_goes_as_its_name(voi
     links_attached(1000ULL);
     zstd_lines_written(0ULL, 300000ULL);
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
                            EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
                                       .bytes = s_zstd_input, .size = 300000ULL, .err_msg = &err_msg));
@@ -422,7 +423,7 @@ void test_a_far_end_with_no_session_of_the_token_begins_a_new_one_and_the_near_e
     // the far end begins again with no session, as a far host that restarted
     EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_far);
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_far, .name = "remote_test_far", .far = 1,
                                 .recv = taken_recorded, .context = &s_far_taken, .err_msg = &err_msg));
     EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = 2000ULL);
@@ -454,12 +455,12 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
     char root[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("remote_host", root);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "host.sock", .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
                              why);
-    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
+    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = EMBED_SIZEOF(s_near_taken)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
                                 .recv = taken_recorded, .context = &s_near_taken, .err_msg = &err_msg));
     host_joined(path);
@@ -503,7 +504,7 @@ void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second
     char root[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("remote_host_silent", root);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "host.sock", .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
@@ -516,7 +517,7 @@ void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second
         (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = clock_milliseconds(), .wait_ms = 5ULL);
     }
     // the near end comes second and takes the next free place, far inside the silent one's ten seconds
-    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
+    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = EMBED_SIZEOF(s_near_taken)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
                                 .recv = taken_recorded, .context = &s_near_taken, .err_msg = &err_msg));
     host_joined(path);
@@ -544,7 +545,7 @@ void test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_
     for (unsigned int file = 0u; file < 1400u; file += 1u)
     {
         char relative[96];
-        VerbaLinea named = {relative, sizeof(relative), 0ULL};
+        VerbaLinea named = {relative, EMBED_SIZEOF(relative), 0ULL};
         mmgr_line_put(&named, "many/a_file_with_a_name_long_enough_to_fill_the_body_");
         mmgr_line_decimal(&named, file, 4u);
         mmgr_line_put(&named, ".txt");
@@ -553,11 +554,11 @@ void test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_
     }
     s_far_root = root;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
-                                .recv = tree_near_recv, .context = NULL, .err_msg = &err_msg));
+                                .recv = tree_near_recv, .context = EMBED_NULL, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_far, .name = "remote_test_far", .far = 1,
-                                .recv = tree_far_recv, .context = NULL, .err_msg = &err_msg));
+                                .recv = tree_far_recv, .context = EMBED_NULL, .err_msg = &err_msg));
     links_attached(1000ULL);
     TEST_ASSERT_TRUE(cli_remote_tree_asked(&s_near));
     links_stepped(1000ULL, 200u);

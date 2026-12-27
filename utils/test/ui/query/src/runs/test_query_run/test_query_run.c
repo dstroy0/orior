@@ -13,8 +13,8 @@
 // path, and keeps the file as a leaf. The run refuses a path longer than a record holds. The end of a run gives back
 // the cells of its leaves.
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
 #include "includes/base/system_calls/query_internal.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -66,9 +66,9 @@ static void compiler_required(void)
 {
     char compiler[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
-                    .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
+                    .role = QUERY_ROLE_C, .path = compiler, .capacity = EMBED_SIZEOF(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
@@ -79,7 +79,7 @@ static int run_started(QueryRun *run, const char *under)
 {
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = under, .joined = folder);
     return EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = run, .root = s_root,
                       .folder = folder, .programs = &s_programs, .context = &s_context, .err_msg = &err_msg);
@@ -89,7 +89,7 @@ static int run_started(QueryRun *run, const char *under)
 static void run_ended(QueryRun *run)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(query_context_err_msg_run_internal.run_end, QueryContextErrMsgRunCtx, .run = run,
                      .leave = QUERY_LEAVE_ALL, .prompter = query_terminal(), .context = &s_context,
                      .err_msg = &err_msg);
@@ -98,7 +98,7 @@ static void run_ended(QueryRun *run)
 // whether the latest record `name` of the run is `text`
 static int latest_is(const QueryRun *run, const char *name, const char *text)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     return EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer, .name = name,
                       .bytes_u8s = &bytes, .size_pointer = &size) &&
@@ -110,7 +110,7 @@ static int latest_is(const QueryRun *run, const char *name, const char *text)
 static void run_stopped(QueryRun *run)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(query_context_err_msg_run_internal.run_stop, QueryContextErrMsgRunCtx, .run = run,
                      .err_msg = &err_msg);
 }
@@ -119,7 +119,7 @@ static void run_stopped(QueryRun *run)
 static void step_joined(char *folder)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     folder_emptied("build/query_test/joining", folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/joining/qry"));
     TEST_ASSERT_TRUE(EMBED_CALL(query_err_msg_root_internal.run_joining, QueryErrMsgRootCtx, .run = &s_step,
@@ -144,8 +144,8 @@ void setUp(void)
         at[0] = (at[0] == '\\') ? '/' : at[0];
     }
     s_programs = query_on_path();
-    s_context =
-        (QueryContext){s_root, &s_programs, {print_discarded, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
+    s_context = (QueryContext){
+        s_root, &s_programs, {print_discarded, EMBED_NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
     s_ready = 1;
 }
 
@@ -179,7 +179,7 @@ void test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0(void)
 {
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/dropped", folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/dropped/qry"));
@@ -190,8 +190,10 @@ void test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0(void)
     s_exit_given = 0;
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_FALSE(stopped);
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = why, .cap = sizeof(why), .other = "did not hold", .other_cap = CLI_UNITY_LENGTH("did not hold") + 1u}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = why,
+                                                        .cap = EMBED_SIZEOF(why),
+                                                        .other = "did not hold",
+                                                        .other_cap = CLI_UNITY_LENGTH("did not hold") + 1u}));
 }
 
 void test_a_step_joins_a_run_left_open(void)
@@ -213,14 +215,14 @@ void test_a_steps_end_leaves_the_writer_running_with_its_line(void)
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
     char line[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     step_joined(folder);
     (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_step.writer,
                      .name = "step.console", .bytes = "a step's line\n", .size = 14ULL, .priority = QRY_ORDINARY,
                      .err_msg = &err_msg);
     run_stopped(&s_step);
-    VerbaLinea joined = {line, sizeof(line), 0ULL};
+    VerbaLinea joined = {line, EMBED_SIZEOF(line), 0ULL};
     const int running = EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_run.writer);
     const int read = EMBED_CALL(query_count_name_internal.writer_read, QueryCountNameCtx, .writer = &s_run.writer,
                                 .name = "step.console", .joined = &joined);
@@ -234,7 +236,7 @@ void test_no_step_joins_a_run_whose_writer_has_stopped(void)
 {
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/joining", folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/joining/qry"));
@@ -254,7 +256,7 @@ void test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_fr
     char files[3][QUERY_PATH_MAX_LEN];
     char why[1024];
     const char *paths[3];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/carried", base);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "qry", .joined = folder);
@@ -274,11 +276,12 @@ void test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_fr
         paths[at] = files[at];
     }
     err_msg.at = 0ULL;
-    const int carried = EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = &s_run,
-                                   .folder = folder, .files = paths, .count = 3u, .crystal = NULL, .err_msg = &err_msg);
+    const int carried =
+        EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = &s_run, .folder = folder,
+                   .files = paths, .count = 3u, .crystal = EMBED_NULL, .err_msg = &err_msg);
     const int from_run = latest_is(&s_run, "carried_check_forms.txt", "from the run before\n");
     const int from_disk = latest_is(&s_run, "carried_check_faulted.txt", "from the disk\n");
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     const int from_nowhere =
         EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_run.writer,
@@ -296,7 +299,7 @@ void test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf(void)
     char file[QUERY_PATH_MAX_LEN];
     char absent[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/read", base);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "sm_86.khw", .joined = file);
@@ -309,8 +312,7 @@ void test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf(void)
                                     .paths_characters = read, .count = 2u, .err_msg = &err_msg);
     const int written = latest_is(&s_run, "build/query_test/read/sm_86.khw", "forms\n");
     const unsigned int count = s_run.read.count;
-    const int leaf_named =
-        cellul.eq(&(CatenaFinitaCfg){.src = s_run.read.path[0], .other = file, .cap = POOL_BYTES});
+    const int leaf_named = cellul.eq(&(CatenaFinitaCfg){.src = s_run.read.path[0], .other = file, .cap = POOL_BYTES});
     run_ended(&s_run);
     TEST_ASSERT_TRUE(was_read);
     TEST_ASSERT_TRUE(written);
@@ -322,12 +324,12 @@ void test_a_file_whose_path_passes_the_room_of_a_record_is_refused(void)
 {
     char base[QUERY_PATH_MAX_LEN];
     char why[2u * QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/long", base);
     // five folders of 200 bytes each put the file's path past QUERY_PATH_MAX_LEN, and a name allows no more than 255
     static char s_long[2u * QUERY_PATH_MAX_LEN];
-    VerbaLinea path = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea path = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&path, base);
     for (unsigned int folder = 0u; folder < 5u; folder += 1u)
     {
@@ -360,12 +362,12 @@ void test_a_file_whose_path_passes_the_room_of_a_record_is_refused(void)
     TEST_ASSERT_FALSE(was_read);
     TEST_ASSERT_EQUAL_UINT(0u, count);
     char expected[2u * QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea said = {expected, sizeof(expected), 0ULL};
+    VerbaLinea said = {expected, EMBED_SIZEOF(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "run.path-too-long",
-                                     .out = &said,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){s_long},
-                                     .count = 1u});
+                                           .out = &said,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){s_long},
+                                           .count = 1u});
     (void)mmgr_line_finish(&said);
     TEST_ASSERT_EQUAL_STRING(expected, why);
 }
@@ -384,8 +386,7 @@ void test_a_file_written_is_recorded_as_a_leaf(void)
     EMBED_CALL(query_count_err_msg_internal.run_leave, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = lefts,
                .count = 2u);
     const unsigned int count = s_run.left.count;
-    const int leaf_named =
-        cellul.eq(&(CatenaFinitaCfg){.src = s_run.left.path[1], .other = left, .cap = POOL_BYTES});
+    const int leaf_named = cellul.eq(&(CatenaFinitaCfg){.src = s_run.left.path[1], .other = left, .cap = POOL_BYTES});
     const unsigned int read_capacity = s_run.read.capacity;
     const unsigned int left_capacity = s_run.left.capacity;
     run_ended(&s_run);
@@ -400,7 +401,7 @@ void test_a_later_step_reads_the_runs_own_not_the_disks_older_copy(void)
     char base[QUERY_PATH_MAX_LEN];
     char file[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/read", base);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "sm_86.khw", .joined = file);
@@ -430,7 +431,7 @@ void test_a_runs_end_releases_the_cells_of_its_leaves(void)
     char base[QUERY_PATH_MAX_LEN];
     char file[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     compiler_required();
     const unsigned long long before = mmgr_owner_in_use(g_query_owner);
     folder_emptied("build/query_test/read", base);

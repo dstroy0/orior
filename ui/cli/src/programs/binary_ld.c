@@ -85,7 +85,7 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         char *const next = (end[0] != '\0') ? (end + 1) : end;
         end[0] = '\0';
         char *const hash = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .byte = '#'});
-        if (hash != NULL)
+        if (hash != EMBED_NULL)
         {
             hash[0] = '\0';
         }
@@ -116,8 +116,8 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                            .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}), .set = " \t");
         char folder[PATH_MAX_LEN];
-        const embed_word included_length = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = sizeof(folder)});
-        if (included_length == sizeof(folder))
+        const embed_word included_length = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = EMBED_SIZEOF(folder)});
+        if (included_length == EMBED_SIZEOF(folder))
         {
             continue;
         }
@@ -125,22 +125,22 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         char *const slash =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = folder,
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .byte = '/');
-        if ((slash == NULL) || (slash[1] == '\0'))
+        if ((slash == EMBED_NULL) || (slash[1] == '\0'))
         {
             continue;
         }
         slash[0] = '\0';
         char name[NAME_MAX_LEN];
-        const embed_word name_length = cellul.len(&(CatenaFinitaCfg){.src = slash + 1, .cap = sizeof(name)});
-        if (name_length == sizeof(name))
+        const embed_word name_length = cellul.len(&(CatenaFinitaCfg){.src = slash + 1, .cap = EMBED_SIZEOF(name)});
+        if (name_length == EMBED_SIZEOF(name))
         {
             continue;
         }
         memor.cpy(&(MemoriaCfg){.dst = name, .src = slash + 1, .bytes = name_length + 1u});
         char *const star = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES, .byte = '*'});
         CliIncluded *const included = &cell->included[args->depth];
-        included->tail = (star != NULL) ? (star + 1) : "";
-        if (star != NULL)
+        included->tail = (star != EMBED_NULL) ? (star + 1) : "";
+        if (star != EMBED_NULL)
         {
             star[0] = '\0';
         }
@@ -151,7 +151,7 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         for (unsigned int at = 0u; (args->depth < 4u) && (at < included->count); at += 1u)
         {
             char file[PATH_MAX_LEN];
-            VerbaLinea joined = {file, sizeof(file), 0ULL};
+            VerbaLinea joined = {file, EMBED_SIZEOF(file), 0ULL};
             mmgr_line_put(&joined, folder);
             mmgr_line_ch(&joined, '/');
             mmgr_line_put(&joined, included->names[at]);
@@ -169,13 +169,13 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
 // deep at max. The call puts them into `folders` after `count`, and returns the count after
 static unsigned int cli_ld_conf(const BinaryLdCtx *args)
 {
-    CliLdConfCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_executables_owner);
-    if (cell == NULL)
+    CliLdConfCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_executables_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const unsigned int done = cli_ld_conf_with(args, cell);
     g_platform_guard->buf_release(cell, g_executables_owner);
     return done;

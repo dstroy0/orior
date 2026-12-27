@@ -78,7 +78,8 @@ EMBED_INLINE void records_emit(const WindowsWatchCtx *args)
 {
     unsigned long long at = 0ULL;
     const unsigned char *const bytes = (const unsigned char *)s_watch.buffer;
-    const unsigned long long size = (args->written < sizeof(s_watch.buffer)) ? args->written : sizeof(s_watch.buffer);
+    const unsigned long long size =
+        (args->written < EMBED_SIZEOF(s_watch.buffer)) ? args->written : EMBED_SIZEOF(s_watch.buffer);
     while ((at + WATCH_NAME_AT) <= size)
     {
         DWORD next = 0u;
@@ -93,8 +94,9 @@ EMBED_INLINE void records_emit(const WindowsWatchCtx *args)
         }
         char path[PATH_MAX_LEN * 3u];
         // the name lies within what the system wrote, on a two-byte boundary, half its bytes in units
-        const int made = WideCharToMultiByte(CP_UTF8, 0u, (const wchar_t *)(const void *)(bytes + at + WATCH_NAME_AT),
-                                             (int)(length / 2u), path, (int)sizeof(path) - 1, NULL, NULL);
+        const int made =
+            WideCharToMultiByte(CP_UTF8, 0u, (const wchar_t *)(const void *)(bytes + at + WATCH_NAME_AT),
+                                (int)(length / 2u), path, (int)EMBED_SIZEOF(path) - 1, EMBED_NULL, EMBED_NULL);
         path[(made > 0) ? made : 0] = '\0';
         EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = path,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}), .from = '\\', .to = '/');
@@ -124,11 +126,11 @@ EMBED_INLINE void records_emit(const WindowsWatchCtx *args)
 // system refused the query
 static int watch_query(void)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_watch.overlapped, .val = 0, .bytes = sizeof(s_watch.overlapped)});
+    memor.set(&(MemoriaCfg){.dst = &s_watch.overlapped, .val = 0, .bytes = EMBED_SIZEOF(s_watch.overlapped)});
     s_watch.overlapped.hEvent = s_watch.answered;
     ResetEvent(s_watch.answered);
-    return ReadDirectoryChangesW(s_watch.folder, s_watch.buffer, (DWORD)sizeof(s_watch.buffer), TRUE, WATCH_FILTER,
-                                 NULL, &s_watch.overlapped, NULL) != 0;
+    return ReadDirectoryChangesW(s_watch.folder, s_watch.buffer, (DWORD)EMBED_SIZEOF(s_watch.buffer), TRUE,
+                                 WATCH_FILTER, EMBED_NULL, &s_watch.overlapped, EMBED_NULL) != 0;
 }
 
 // Each answer of the system reported and the system queried again, until the stop goes up. The first query is in
@@ -182,22 +184,22 @@ int command_line_watch_system_start(const RootContextCtx *args)
         return 0;
     }
     const HANDLE folder =
-        CreateFileW(pixel_width, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, NULL);
+        CreateFileW(pixel_width, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    EMBED_NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, EMBED_NULL);
     if (folder == INVALID_HANDLE_VALUE)
     {
         return 0;
     }
-    const HANDLE answered = CreateEventW(NULL, TRUE, FALSE, NULL);
-    const HANDLE stopped = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if ((answered == NULL) || (stopped == NULL))
+    const HANDLE answered = CreateEventW(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    const HANDLE stopped = CreateEventW(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    if ((answered == EMBED_NULL) || (stopped == EMBED_NULL))
     {
         CloseHandle(folder);
-        if (answered != NULL)
+        if (answered != EMBED_NULL)
         {
             CloseHandle(answered);
         }
-        if (stopped != NULL)
+        if (stopped != EMBED_NULL)
         {
             CloseHandle(stopped);
         }
@@ -217,7 +219,7 @@ int command_line_watch_system_start(const RootContextCtx *args)
         CloseHandle(stopped);
         return 0;
     }
-    s_watch.thread = (Thread){watch_read, NULL};
+    s_watch.thread = (Thread){watch_read, EMBED_NULL};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_watch.thread))
     {
         DWORD written = 0u;

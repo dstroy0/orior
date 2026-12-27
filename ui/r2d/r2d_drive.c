@@ -66,7 +66,8 @@ static int drive_pointer(const R2dCfg *args)
     int to_x = 0;
     int to_y = 0;
     if (!pointer_words_read(&(PointerWordsCfg){.drive = &drive, .words = args->words, .count = args->count}) ||
-        (drive.hand != NULL) || ((drive.verb == POINTER_DRIVE_TO) && !drive_control(args->r2d, &drive, &to_x, &to_y)))
+        (drive.hand != EMBED_NULL) ||
+        ((drive.verb == POINTER_DRIVE_TO) && !drive_control(args->r2d, &drive, &to_x, &to_y)))
     {
         return 0;
     }
@@ -79,7 +80,7 @@ static int drive_pointer(const R2dCfg *args)
 // the lines of the words put after those that wait: 1, or 0 where a word is no such line or they do not fit
 static int drive_lines(const R2dCfg *args)
 {
-    VerbaLinea put = mmgr_line_over(s_drive.text, sizeof(s_drive.text));
+    VerbaLinea put = mmgr_line_over(s_drive.text, EMBED_SIZEOF(s_drive.text));
     put.at = s_drive.size;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -89,7 +90,7 @@ static int drive_lines(const R2dCfg *args)
             &(InputLineCfg){.text = word,
                             .size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = R2D_DRIVE_BYTES),
                             .out = s_drive.line,
-                            .capacity = sizeof(s_drive.line),
+                            .capacity = EMBED_SIZEOF(s_drive.line),
                             .line = &read});
         if (read.type == INPUT_LINE_NONE)
         {
@@ -137,7 +138,7 @@ int r2d_drive_next(Input *input)
     s_drive.at += input_line_read(&(InputLineCfg){.text = s_drive.text + s_drive.at,
                                                   .size = s_drive.size - s_drive.at,
                                                   .out = s_drive.line,
-                                                  .capacity = sizeof(s_drive.line),
+                                                  .capacity = EMBED_SIZEOF(s_drive.line),
                                                   .line = &read});
     *input = (read.type == INPUT_LINE_TEXT) ? (Input){.type = INPUT_TEXT, .text = s_drive.line, .size = read.length}
                                             : (Input){.type = INPUT_KEY, .name = s_drive.line};

@@ -53,13 +53,13 @@ int r2d_skeleton_curve_drag_handled(const R2dSkeletonCurveDragCfg *args)
     R2dSkeletonTake *const take = args->take;
     const unsigned int entry = drag->curves[0].entry;
     take->entries[entry] = drag->kept;
-    Reddo2dDopesheetEntry *const partner = (drag->partner != REDDO2D_NONE) ? &take->entries[drag->partner] : NULL;
-    if (partner != NULL)
+    Reddo2dDopesheetEntry *const partner = (drag->partner != REDDO2D_NONE) ? &take->entries[drag->partner] : EMBED_NULL;
+    if (partner != EMBED_NULL)
     {
         *partner = drag->partner_kept;
     }
     Reddo2dDopesheetEntry *const pivot = (drag->handle == 0u) ? &take->entries[entry] : partner;
-    if (pivot != NULL)
+    if (pivot != EMBED_NULL)
     {
         pivot->separate = drag->separated ? 1u : 0u;
     }
@@ -126,7 +126,7 @@ void r2d_skeleton_curve_drag_anchored(const R2dSkeletonCurveDragCfg *args)
             (entry != REDDO2D_NONE) && (curve->entry == entry) && (curve->value == args->rows[row].value);
         drag->anchor = pressed ? at : drag->anchor;
         // the drag moves the twins of the selected keys, and each key stays as it is
-        curve->entry = (args->twins_read != NULL) ? args->twins_read[curve->entry] : curve->entry;
+        curve->entry = (args->twins_read != EMBED_NULL) ? args->twins_read[curve->entry] : curve->entry;
     }
 }
 
@@ -150,8 +150,8 @@ void r2d_skeleton_curve_drag_gripped(const R2dSkeletonCurveDragCfg *args)
     drag->partner_kept = (drag->partner != REDDO2D_NONE) ? take->entries[drag->partner] : drag->kept;
     // Alt at the press separates the two handles of the key of the handle, as in Spine
     const Reddo2dDopesheetEntry *const pivot =
-        (args->side == 0u) ? &drag->kept : ((drag->partner != REDDO2D_NONE) ? &drag->partner_kept : NULL);
-    drag->separated = (args->separates != 0) || ((pivot != NULL) && (pivot->separate != 0u));
+        (args->side == 0u) ? &drag->kept : ((drag->partner != REDDO2D_NONE) ? &drag->partner_kept : EMBED_NULL);
+    drag->separated = (args->separates != 0) || ((pivot != EMBED_NULL) && (pivot->separate != 0u));
     drag->separating = args->separates != 0;
     // the handle out of a key leaves the key, and the handle into the next key leaves that key
     const R2dSkeletonGraphKey *const owner =

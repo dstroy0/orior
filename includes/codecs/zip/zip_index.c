@@ -65,17 +65,17 @@ static int zip_order_entries(const void *left, const void *right)
 
 int zip_archive_index(ZipArchive *archive, EngineError *error)
 {
-    if (!ZIP_CHECK(zip_fits_memory((archive->entries + 1ULL) * sizeof(unsigned long long)), &archive->entries, error,
-                   ENGINE_ERROR_RESOURCE))
+    if (!ZIP_CHECK(zip_fits_memory((archive->entries + 1ULL) * EMBED_SIZEOF(unsigned long long)), &archive->entries,
+                   error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
     // The cache of the archive keeps its index with its directory across calls, and no call holds that life. The
     // index thus goes on the persistent tier
     unsigned long long *const entry_at =
-        platform_cell_taken((embed_word)(archive->entries + 1ULL) * sizeof(unsigned long long),
+        platform_cell_taken((embed_word)(archive->entries + 1ULL) * EMBED_SIZEOF(unsigned long long),
                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!ZIP_CHECK(entry_at != NULL, &archive->entries, error, ENGINE_ERROR_RESOURCE))
+    if (!ZIP_CHECK(entry_at != EMBED_NULL, &archive->entries, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -94,13 +94,13 @@ int zip_archive_index(ZipArchive *archive, EngineError *error)
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room = platform_cell_taken((unsigned long long)((embed_word)archive->entries) *
-                                                        (unsigned long long)(sizeof(unsigned long long)),
+                                                        (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entry_at, .bytes = sizeof(unsigned long long),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entry_at, .bytes = EMBED_SIZEOF(unsigned long long),
                          .scratch = sort_room, .count = (embed_word)archive->entries, .order = zip_order_entries);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
-    s_zip_sorting = NULL;
+    s_zip_sorting = EMBED_NULL;
     platform_cell_released(archive->entry_at, platform_place_g_program_owner);
     archive->entry_at = entry_at;
     return 1;
@@ -121,7 +121,7 @@ int zip_folder_find(const ZipArchive *archive, const char *folder, unsigned long
 {
     *first = 0ULL;
     *count = 0ULL;
-    if ((archive->entry_at == NULL) || (folder == NULL))
+    if ((archive->entry_at == EMBED_NULL) || (folder == EMBED_NULL))
     {
         return 0;
     }
@@ -153,7 +153,8 @@ int zip_folder_find(const ZipArchive *archive, const char *folder, unsigned long
 
 int zip_entry_at(const ZipArchive *archive, unsigned long long index, ZipEntry *entry, EngineError *error)
 {
-    if (!ZIP_CHECK((archive->entry_at != NULL) && (index < archive->entries), &index, error, ENGINE_ERROR_REQUEST))
+    if (!ZIP_CHECK((archive->entry_at != EMBED_NULL) && (index < archive->entries), &index, error,
+                   ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -165,15 +166,15 @@ static ZipResident s_zip_resident;
 
 const ZipArchive *zip_archive_cached(const EngineIngestTools *tools, const char *path, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    if (!ZIP_CHECK((path != NULL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path,
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR) < ZIP_PATH_CAPACITY),
+    if (!ZIP_CHECK((path != EMBED_NULL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path,
+                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR) < ZIP_PATH_CAPACITY),
                    &path, error, ENGINE_ERROR_REQUEST))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     ZipResident *const resident = &s_zip_resident;
     if ((resident->valid != 0) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = resident->path,
@@ -185,7 +186,7 @@ const ZipArchive *zip_archive_cached(const EngineIngestTools *tools, const char 
     if (!zip_archive_open(tools, path, &resident->archive, error) || !zip_archive_index(&resident->archive, error))
     {
         zip_archive_release(&resident->archive);
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->path, .src = path,
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
@@ -200,7 +201,7 @@ void zip_resident_release(void)
     {
         zip_archive_release(&resident->archive);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
 }
 
 int zip_member_data(const EngineIngestTools *tools, const char *path, const ZipArchive *archive, const ZipEntry *entry,
@@ -212,8 +213,9 @@ int zip_member_data(const EngineIngestTools *tools, const char *path, const ZipA
                        ((archive->file_bytes - entry->local_offset) >= 30ULL),
                    entry, error, ENGINE_ERROR_REQUEST) ||
         !ZIP_IO(zip_fetch(tools, path, entry->local_offset, 30ULL, local), local, error) ||
-        !ZIP_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = local, .other = zip_local, .bytes = sizeof zip_local) == 0,
-                   local, error, ENGINE_ERROR_REQUEST))
+        !ZIP_CHECK(
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = local, .other = zip_local, .bytes = EMBED_SIZEOF(zip_local)) == 0,
+            local, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -246,7 +248,7 @@ static int zip_member_unpack(const EngineIngestTools *tools, const unsigned char
     else
     {
         const EngineBytesDecode decode = tools->decode[ENGINE_CODEC_DEFLATE];
-        if (!ZIP_CHECK(decode != NULL, tools, error, ENGINE_ERROR_REQUEST))
+        if (!ZIP_CHECK(decode != EMBED_NULL, tools, error, ENGINE_ERROR_REQUEST))
         {
             return 0;
         }
@@ -265,14 +267,14 @@ static int zip_member_unpack(const EngineIngestTools *tools, const unsigned char
 long long zip_member_read(const EngineIngestTools *tools, const char *path, const ZipArchive *archive,
                           const ZipEntry *entry, unsigned char *out, unsigned long long capacity, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ZIP_ERROR;
     }
     unsigned long long data_start = 0ULL;
-    if (!ZIP_CHECK((tools != NULL) && (path != NULL) && (archive != NULL) && (entry != NULL) && (out != NULL) &&
-                       (entry->uncompressed <= capacity) && zip_fits_memory(entry->uncompressed) &&
-                       zip_fits_memory(entry->compressed + 1ULL),
+    if (!ZIP_CHECK((tools != EMBED_NULL) && (path != EMBED_NULL) && (archive != EMBED_NULL) && (entry != EMBED_NULL) &&
+                       (out != EMBED_NULL) && (entry->uncompressed <= capacity) &&
+                       zip_fits_memory(entry->uncompressed) && zip_fits_memory(entry->compressed + 1ULL),
                    entry, error, ENGINE_ERROR_REQUEST) ||
         !zip_member_data(tools, path, archive, entry, &data_start, error))
     {
@@ -280,7 +282,7 @@ long long zip_member_read(const EngineIngestTools *tools, const char *path, cons
     }
     unsigned char *const packed = platform_cell_taken((embed_word)entry->compressed + 1u,
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int ok = ZIP_CHECK(packed != NULL, entry, error, ENGINE_ERROR_RESOURCE) &&
+    const int ok = ZIP_CHECK(packed != EMBED_NULL, entry, error, ENGINE_ERROR_RESOURCE) &&
                    ZIP_IO(zip_fetch(tools, path, data_start, entry->compressed, packed), packed, error) &&
                    zip_member_unpack(tools, packed, entry, out, error);
     platform_cell_released(packed, platform_place_g_program_owner);
@@ -291,8 +293,9 @@ long long zip_member_read(const EngineIngestTools *tools, const char *path, cons
 int zip_span_read(const EngineIngestTools *tools, const char *path, const ZipArchive *archive, const ZipEntry *entries,
                   unsigned long long count, ZipSpan *span, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = span, .bytes = sizeof(*span), .val = 0);
-    if (!ZIP_CHECK((tools != NULL) && (path != NULL) && (archive != NULL) && (entries != NULL) && (count != 0ULL),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = span, .bytes = EMBED_SIZEOF(*span), .val = 0);
+    if (!ZIP_CHECK((tools != EMBED_NULL) && (path != EMBED_NULL) && (archive != EMBED_NULL) &&
+                       (entries != EMBED_NULL) && (count != 0ULL),
                    entries, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
@@ -323,7 +326,7 @@ int zip_span_read(const EngineIngestTools *tools, const char *path, const ZipArc
     // the caller gives the span back with zip_span_release before its call returns: a cell of the temporary tier
     span->bytes = (unsigned char *)platform_cell_taken((embed_word)(end - begin) + 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
-    if (!ZIP_CHECK(span->bytes != NULL, span, error, ENGINE_ERROR_RESOURCE) ||
+    if (!ZIP_CHECK(span->bytes != EMBED_NULL, span, error, ENGINE_ERROR_RESOURCE) ||
         !ZIP_IO(zip_fetch(tools, path, begin, end - begin, span->bytes), span->bytes, error))
     {
         zip_span_release(span);
@@ -337,22 +340,23 @@ int zip_span_read(const EngineIngestTools *tools, const char *path, const ZipArc
 long long zip_span_member(const EngineIngestTools *tools, const ZipSpan *span, const ZipEntry *entry,
                           unsigned char *out, unsigned long long capacity, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ZIP_ERROR;
     }
-    if (!ZIP_CHECK((tools != NULL) && (span != NULL) && (span->bytes != NULL) && (entry != NULL) && (out != NULL) &&
-                       (entry->uncompressed <= capacity) && ((entry->flags & 0x41ULL) == 0ULL) &&
-                       ((entry->method == 0ULL) || (entry->method == 8ULL)) && (entry->local_offset >= span->first) &&
-                       ((entry->local_offset - span->first) <= span->length) &&
+    if (!ZIP_CHECK((tools != EMBED_NULL) && (span != EMBED_NULL) && (span->bytes != EMBED_NULL) &&
+                       (entry != EMBED_NULL) && (out != EMBED_NULL) && (entry->uncompressed <= capacity) &&
+                       ((entry->flags & 0x41ULL) == 0ULL) && ((entry->method == 0ULL) || (entry->method == 8ULL)) &&
+                       (entry->local_offset >= span->first) && ((entry->local_offset - span->first) <= span->length) &&
                        ((span->length - (entry->local_offset - span->first)) >= 30ULL),
                    entry, error, ENGINE_ERROR_REQUEST))
     {
         return ZIP_ERROR;
     }
     const unsigned char *const local = span->bytes + (entry->local_offset - span->first);
-    if (!ZIP_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = local, .other = zip_local, .bytes = sizeof zip_local) == 0,
-                   local, error, ENGINE_ERROR_REQUEST))
+    if (!ZIP_CHECK(
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = local, .other = zip_local, .bytes = EMBED_SIZEOF(zip_local)) == 0,
+            local, error, ENGINE_ERROR_REQUEST))
     {
         return ZIP_ERROR;
     }
@@ -373,5 +377,5 @@ long long zip_span_member(const EngineIngestTools *tools, const ZipSpan *span, c
 void zip_span_release(ZipSpan *span)
 {
     platform_cell_released(span->bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = span, .bytes = sizeof(*span), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = span, .bytes = EMBED_SIZEOF(*span), .val = 0);
 }

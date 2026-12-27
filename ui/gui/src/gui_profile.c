@@ -87,9 +87,9 @@ static unsigned int profile_head_hit(const GuiPaneCfg *args)
 // an action taken: Stop runs Stop Profiling through the window, which runs every command
 static void profile_action(const GuiPaneCfg *args)
 {
-    if ((args->which == GUI_PROFILE_STOP) && (args->command_run != NULL))
+    if ((args->which == GUI_PROFILE_STOP) && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, "stop-profile", NULL, 0u);
+        (void)args->command_run(args->context, "stop-profile", EMBED_NULL, 0u);
     }
 }
 
@@ -163,14 +163,14 @@ static int profile_menu(const GuiPaneCfg *args)
     return EMBED_CALL(cli_profile_pane.menu, CliProfilePaneCfg, .at = args->row, .root = args->root);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *profile_row_text(const GuiPaneCfg *args)
 {
     static CliProfilePaneRow s_named;
     if (!EMBED_CALL(cli_profile_pane.row, CliProfilePaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;

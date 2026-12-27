@@ -37,11 +37,11 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
     CliFillLine line = {0ULL, 0ULL, 0u};
     (void)EMBED_CALL(cli_fill_text_size_internal.line_at, CliFillTextSizeCtx, .text = text, .size = size, .index = 0u,
                      .line = &line);
-    const char *open = NULL;
+    const char *open = EMBED_NULL;
     unsigned int open_start = 0u;
     for (;;)
     {
-        if ((line.index > at) && (open == NULL))
+        if ((line.index > at) && (open == EMBED_NULL))
         {
             return 0;
         }
@@ -50,10 +50,10 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
         while (going)
         {
             unsigned long long place = 0ULL;
-            const int closed = (open != NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
-                                                            .length_value = line.end - rest, .required = open,
-                                                            .size = 3u, .at_pointer = &place);
-            if ((open != NULL) && !closed)
+            const int closed = (open != EMBED_NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
+                                                                  .length_value = line.end - rest, .required = open,
+                                                                  .size = 3u, .at_pointer = &place);
+            if ((open != EMBED_NULL) && !closed)
             {
                 going = 0;
                 continue;
@@ -69,7 +69,7 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
             }
             if (closed)
             {
-                open = NULL;
+                open = EMBED_NULL;
                 rest += place + 3u;
                 continue;
             }
@@ -157,7 +157,7 @@ EMBED_INLINE void docstring_close(const FillDocstringCtx *args)
 
 int cli_fill_docstring(const CliFillTextCtx *args)
 {
-    CliFillString string = {NULL, 0u, 0u};
+    CliFillString string = {EMBED_NULL, 0u, 0u};
     if (!EMBED_CALL(docstring_around, FillDocstringCtx, .text = args->text, .size = args->size, .at = args->at->index,
                     .found = &string) ||
         EMBED_CALL(docstring_blank, FillDocstringCtx, .text = args->text, .line = args->at, .quote = string.quote))
@@ -206,15 +206,15 @@ int cli_fill_docstring(const CliFillTextCtx *args)
     // the texts that the call fills, one for each line from the first to the last, a cell of this call
     const unsigned int lines = last.index - first.index + 1u;
     char *const slices = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)lines * (sizeof(const char *) + sizeof(unsigned long long)), g_editor_owner);
-    if (slices == NULL)
+        (unsigned long long)lines * (EMBED_SIZEOF(const char *) + EMBED_SIZEOF(unsigned long long)), g_editor_owner);
+    if (slices == EMBED_NULL)
     {
         return 0;
     }
     // the texts' starts first, on a pointer's boundary, then their sizes
     const char **const slice_text = (const char **)(void *)slices;
     unsigned long long *const slice_size =
-        (unsigned long long *)(void *)(slices + ((unsigned long long)lines * sizeof(const char *)));
+        (unsigned long long *)(void *)(slices + ((unsigned long long)lines * EMBED_SIZEOF(const char *)));
     unsigned int count = 0u;
     // the loop leaves by its break at the last line, and so its count never reaches the lines
     for (CliFillLine line = first; count < lines;) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2

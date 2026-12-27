@@ -66,8 +66,8 @@ embed_word bytes_from_hex(const char *hex, embed_u8 *bytes, embed_word capacity)
     {
         const char pair[3] = {hex[at], hex[at + 1u], '\0'};
         // strtoul returns at most 0xFF for two hex digits. The cast narrows that to one byte and loses nothing.
-        bytes[count] = (embed_u8)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair, .end = NULL,
-                                                           .base = 16);
+        bytes[count] = (embed_u8)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair,
+                                                           .end = EMBED_NULL, .base = 16);
         count += 1u;
     }
     return count;
@@ -143,7 +143,7 @@ void counter_added(embed_atomic_u64 *word, embed_u64 value)
 void write_telemetry(const char *path, const Telemetry &telemetry, double seconds)
 {
     char partial[HARNESS_PATH_BYTES + 8u];
-    VerbaLinea line = mmgr_line_over(partial, sizeof(partial));
+    VerbaLinea line = mmgr_line_over(partial, EMBED_SIZEOF(partial));
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, ".part");
     (void)mmgr_line_finish(&line);
@@ -257,19 +257,19 @@ int program_main(int argument_count, char **arguments)
         {
             index += 1;
             threads = (unsigned)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index],
-                                                          .end = NULL, .base = 10);
+                                                          .end = EMBED_NULL, .base = 10);
         }
         else if (text_same(argument, "--span") && has_value)
         {
             index += 1;
             span = (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index],
-                                                        .end = NULL, .base = 0);
+                                                        .end = EMBED_NULL, .base = 0);
         }
         else if (text_same(argument, "--header") && has_value)
         {
             index += 1;
             which = (unsigned)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index],
-                                                        .end = NULL, .base = 10);
+                                                        .end = EMBED_NULL, .base = 10);
         }
         else if (text_same(argument, "--telemetry") && has_value)
         {
@@ -307,7 +307,7 @@ int program_main(int argument_count, char **arguments)
         }
         return 2;
     }
-    if (which >= (sizeof(PUBLISHED_HEADERS) / sizeof(PUBLISHED_HEADERS[0])))
+    if (which >= (EMBED_SIZEOF(PUBLISHED_HEADERS) / EMBED_SIZEOF(PUBLISHED_HEADERS[0])))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -320,10 +320,10 @@ int program_main(int argument_count, char **arguments)
     const PublishedHeader &published = PUBLISHED_HEADERS[which];
 
     embed_u8 header[HARNESS_HEADER_BYTES];
-    (void)bytes_from_hex(published.header_hex, header, sizeof(header));
+    (void)bytes_from_hex(published.header_hex, header, EMBED_SIZEOF(header));
 
     Sha256ScanRequest &request = g_run.request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     sha256_header_midstate(&request.midstate, header);
     request.merkle_root_tail = schedule_word(header + 64u);
     request.ntime = schedule_word(header + 68u);

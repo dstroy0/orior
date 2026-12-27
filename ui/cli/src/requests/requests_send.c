@@ -40,7 +40,7 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
         const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         embed_word stamp = 0u;
         place = ticket_place_taken(&s_work_ring, &s_work_turnstiles, &s_work_ticket, (unsigned char *)s_work_states,
-                                   sizeof(s_work_states[0]), &stamp);
+                                   EMBED_SIZEOF(s_work_states[0]), &stamp);
         if (place < CLI_REQUESTS_WORK_STATES)
         {
             s_work_stamps[place] = stamp;
@@ -54,7 +54,7 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
     // bytes. The request's thread reads and writes them while the request goes
     const unsigned long long body_bytes = (unsigned long long)CLI_REQUESTS_BODY + 1ULL;
     CliRequestsWorkState *const work_state = &s_work_states[place];
-    memor.set(&(MemoriaCfg){.dst = work_state, .val = 0, .bytes = sizeof(*work_state)});
+    memor.set(&(MemoriaCfg){.dst = work_state, .val = 0, .bytes = EMBED_SIZEOF(*work_state)});
     work_state->read_state = s_work_bytes[place];
     char *const body_cell = (char *)(void *)(work_state->read_state + CLI_REQUESTS_READ_STATE);
     work_state->body = mmgr_line_over(body_cell, body_bytes);
@@ -66,7 +66,7 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
 
 void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
 {
-    if (args->work_state == NULL)
+    if (args->work_state == EMBED_NULL)
     {
         return;
     }
@@ -76,7 +76,7 @@ void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
     mmgr_buf_zero(args->work_state->body.out, args->work_state->body.at);
     mmgr_buf_zero(args->work_state->unpacked, args->work_state->answer.size);
     const unsigned int place = (unsigned int)(args->work_state - s_work_states);
-    mmgr_buf_zero(args->work_state, sizeof(*args->work_state));
+    mmgr_buf_zero(args->work_state, EMBED_SIZEOF(*args->work_state));
     ticket_place_given(&s_work_ring, &s_work_turnstiles, s_work_stamps[place]);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
@@ -97,7 +97,7 @@ EMBED_INLINE void send_fail(const RequestsSendCtx *args)
 {
     CliRequestsAnswer *const answer = &args->work_state->answer;
     answer->at = wall_milliseconds();
-    memor.cpy(&(MemoriaCfg){.dst = answer->url, .src = args->work_state->hop.url, .bytes = sizeof(answer->url)});
+    memor.cpy(&(MemoriaCfg){.dst = answer->url, .src = args->work_state->hop.url, .bytes = EMBED_SIZEOF(answer->url)});
     answer->status = 0u;
     answer->reason.size = 0ULL;
     answer->version.size = 0ULL;
@@ -107,9 +107,9 @@ EMBED_INLINE void send_fail(const RequestsSendCtx *args)
     answer->size = 0ULL;
     answer->cut = 0;
     answer->binary = 0;
-    memor.set(&(MemoriaCfg){.dst = &answer->times, .val = 0, .bytes = sizeof(answer->times)});
+    memor.set(&(MemoriaCfg){.dst = &answer->times, .val = 0, .bytes = EMBED_SIZEOF(answer->times)});
     const unsigned long long copy_length =
-        (args->size < sizeof(answer->failed)) ? args->size : (sizeof(answer->failed) - 1u);
+        (args->size < EMBED_SIZEOF(answer->failed)) ? args->size : (EMBED_SIZEOF(answer->failed) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = answer->failed, .src = args->failed, .bytes = (embed_word)copy_length});
     answer->failed[copy_length] = '\0';
     answer->has_failed = 1;
@@ -125,12 +125,12 @@ EMBED_INLINE int send_redirect(const RequestsSendCtx *args)
                                                        CliRequestsNameAnswerCtx, .answer = answer, .name = "Location");
     const int moved = (status == 301u) || (status == 302u) || (status == 303u) || (status == 307u) || (status == 308u);
     if (!args->sent->redirect || answer->has_failed || !moved || (answer->redirects == CLI_REQUESTS_REDIRECTS) ||
-        (location == NULL))
+        (location == EMBED_NULL))
     {
         return 0;
     }
     char next_url[CLI_REQUESTS_ADDRESS];
-    VerbaLinea next = {next_url, sizeof(next_url), 0ULL};
+    VerbaLinea next = {next_url, EMBED_SIZEOF(next_url), 0ULL};
     EMBED_CALL(cli_requests_out_base_internal.join, CliRequestsOutBaseCtx, .base_text = work_state->hop.url,
                .location = answer->head + location->at, .out = &next);
     if (mmgr_line_finish(&next) == 0ULL)
@@ -140,9 +140,9 @@ EMBED_INLINE int send_redirect(const RequestsSendCtx *args)
     answer->redirect_status[answer->redirects] = status;
     memor.cpy(&(MemoriaCfg){.dst = answer->redirect_url[answer->redirects],
                             .src = work_state->hop.url,
-                            .bytes = sizeof(work_state->hop.url)});
+                            .bytes = EMBED_SIZEOF(work_state->hop.url)});
     answer->redirects += 1u;
-    memor.cpy(&(MemoriaCfg){.dst = work_state->hop.url, .src = next_url, .bytes = sizeof(work_state->hop.url)});
+    memor.cpy(&(MemoriaCfg){.dst = work_state->hop.url, .src = next_url, .bytes = EMBED_SIZEOF(work_state->hop.url)});
     const int posted =
         cellul.eq(&(CatenaFinitaCfg){.src = work_state->hop.method, .other = "POST", .cap = CLI_REQUESTS_NAME});
     if ((status != 303u) && !(((status == 301u) || (status == 302u)) && posted))
@@ -166,10 +166,10 @@ EMBED_INLINE int send_redirect(const RequestsSendCtx *args)
         {
             memor.cpy(&(MemoriaCfg){.dst = work_state->hop.header_name[header_count],
                                     .src = work_state->hop.header_name[at],
-                                    .bytes = sizeof(work_state->hop.header_name[at])});
+                                    .bytes = EMBED_SIZEOF(work_state->hop.header_name[at])});
             memor.cpy(&(MemoriaCfg){.dst = work_state->hop.header_value[header_count],
                                     .src = work_state->hop.header_value[at],
-                                    .bytes = sizeof(work_state->hop.header_value[at])});
+                                    .bytes = EMBED_SIZEOF(work_state->hop.header_value[at])});
         }
         header_count += dropped ? 0u : 1u;
     }
@@ -183,13 +183,13 @@ void cli_requests_send(const CliRequestsSentCtx *args)
     CliRequestsWorkState *const work_state = args->work_state;
     if (&work_state->hop != args->sent)
     {
-        memor.cpy(&(MemoriaCfg){.dst = &work_state->hop, .src = args->sent, .bytes = sizeof(work_state->hop)});
+        memor.cpy(&(MemoriaCfg){.dst = &work_state->hop, .src = args->sent, .bytes = EMBED_SIZEOF(work_state->hop)});
     }
     work_state->answer.redirects = 0u;
     do
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         work_state->answer.has_failed = 0;
         if (!EMBED_CALL(cli_requests_err_msg_work_state_internal.once, CliRequestsErrMsgWorkStateCtx,
                         .work_state = work_state, .verify = args->verify, .err_msg = &err_msg))
@@ -204,7 +204,7 @@ int cli_requests_sent_at(const CliRequestsTextCfg *args)
 {
     CliRequestsWorkState *const work_state = cli_requests_work_state_alloc();
     char key[CLI_REQUESTS_ADDRESS + CLI_REQUESTS_NAME];
-    VerbaLinea key_line = {key, sizeof(key), 0ULL};
+    VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
     int sent = EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = args->root, .path = args->path,
                           .text = args->text, .size = args->size, .line_u64 = args->line, .env = args->env,
                           .sent_out = &work_state->sent, .body = &work_state->body, .key = &key_line,
@@ -253,16 +253,16 @@ EMBED_INLINE int send_ready(const RequestsSendCtx *args)
     CliRequestsWorkState *const work_state = args->work_state;
     CliRequestsSent *const sent = &work_state->sent;
     int fits = (asked->headers <= CLI_REQUESTS_HEADERS) && (asked->body_size <= CLI_REQUESTS_BODY) &&
-               EMBED_CALL(send_field_put, RequestsSendCtx, .field = sent->method, .capacity = sizeof(sent->method),
-                          .text = asked->method) &&
-               EMBED_CALL(send_field_put, RequestsSendCtx, .field = sent->url, .capacity = sizeof(sent->url),
+               EMBED_CALL(send_field_put, RequestsSendCtx, .field = sent->method,
+                          .capacity = EMBED_SIZEOF(sent->method), .text = asked->method) &&
+               EMBED_CALL(send_field_put, RequestsSendCtx, .field = sent->url, .capacity = EMBED_SIZEOF(sent->url),
                           .text = asked->url);
     for (unsigned int at = 0u; fits && (at < asked->headers); at += 1u)
     {
         fits = EMBED_CALL(send_field_put, RequestsSendCtx, .field = sent->header_name[at],
-                          .capacity = sizeof(sent->header_name[at]), .text = asked->header_name[at]) &&
+                          .capacity = EMBED_SIZEOF(sent->header_name[at]), .text = asked->header_name[at]) &&
                EMBED_CALL(send_field_put, RequestsSendCtx, .field = sent->header_value[at],
-                          .capacity = sizeof(sent->header_value[at]), .text = asked->header_value[at]);
+                          .capacity = EMBED_SIZEOF(sent->header_value[at]), .text = asked->header_value[at]);
     }
     sent->headers = fits ? asked->headers : 0u;
     work_state->body.at = 0ULL;

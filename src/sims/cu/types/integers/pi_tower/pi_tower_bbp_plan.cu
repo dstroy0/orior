@@ -25,7 +25,7 @@ static int pi_tower_program_build(PiTowerProgram *program, const PiTowerSteps *s
                                   unsigned int members, const unsigned int *in_limbs, const EngineRecordTable *tables,
                                   unsigned int table_count, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int count = steps->count;
     const unsigned int output = count - 1u;
     const unsigned int field_offset[1] = {0u};
@@ -50,7 +50,7 @@ static void pi_tower_program_free(PiTowerProgram *program)
     cycle_record_release(program->record);
     key_schedule_record_release(&program->layout);
     keymath_record_release(&program->key);
-    program->record = NULL;
+    program->record = EMBED_NULL;
 }
 
 void pi_tower_bbp_free(PiTowerBbp *bbp)
@@ -148,9 +148,9 @@ static int pi_tower_bbp_tail_build(PiTowerBbp *bbp, EngineError *error)
     const unsigned int row_limbs = (out_bits + 31u) / 32u;
     // the table's rows in a cell of the temporary tier, every limb 0, as keymath copies the table into the key
     unsigned int *const values =
-        (unsigned int *)platform_cell_cleared((unsigned long long)rows * row_limbs, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((unsigned long long)rows * row_limbs, EMBED_SIZEOF(unsigned int),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (values == NULL)
+    if (values == EMBED_NULL)
     {
         pi_tower_refused("the pool gave no cell");
     }
@@ -176,7 +176,7 @@ static int pi_tower_bbp_pair_build(PiTowerBbp *bbp, EngineError *error)
     pi_tower_step(steps, ENGINE_RECORD_WRAP, sum, bbp->fraction_bits);
     const unsigned int field_bits[1] = {bbp->fraction_bits + 1u};
     const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {bbp->out_limbs, bbp->out_limbs, 0u};
-    return pi_tower_program_build(&bbp->pair, steps, field_bits, 2u, in_limbs, NULL, 0u, error);
+    return pi_tower_program_build(&bbp->pair, steps, field_bits, 2u, in_limbs, EMBED_NULL, 0u, error);
 }
 
 // E = 4 (N + T) + 1. Each of the N + T lanes floors four fractions with the weights 4, 2, 1 and 1. The lane is then
@@ -191,7 +191,7 @@ PiWide pi_tower_bbp_error(const PiTowerBbp *bbp)
 // PI_TOWER_BBP_GUARD to spare. The tail runs until 16^T >= 2^(W + 8)
 int pi_tower_bbp_plan(PiTowerBbp *bbp, const PiWide &position, unsigned long long lanes, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bbp, .bytes = sizeof(*bbp), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bbp, .bytes = EMBED_SIZEOF(*bbp), .val = 0);
     bbp->position = position;
     bbp->terms = pi_tower_sum(position, pi_tower_unsigned(1ULL));
     const unsigned int position_bits = pi_tower_bit_length(position);
@@ -242,10 +242,10 @@ unsigned long long pi_tower_bbp_bytes(const PiTowerBbp *bbp)
         most = (load > most) ? load : most;
         held += cycle_record_bytes(layouts[at]);
     }
-    const unsigned long long sum_bytes = bbp->out_limbs * sizeof(unsigned int);
-    held += platform_cell_bytes(bbp->lanes * bbp->in_limbs * sizeof(unsigned int)) +
+    const unsigned long long sum_bytes = bbp->out_limbs * EMBED_SIZEOF(unsigned int);
+    held += platform_cell_bytes(bbp->lanes * bbp->in_limbs * EMBED_SIZEOF(unsigned int)) +
             (2ULL * platform_cell_bytes((bbp->lanes + 1ULL) * sum_bytes)) +
-            platform_cell_bytes((bbp->lanes + 1ULL) * sizeof(unsigned int)) + platform_cell_bytes(sum_bytes);
+            platform_cell_bytes((bbp->lanes + 1ULL) * EMBED_SIZEOF(unsigned int)) + platform_cell_bytes(sum_bytes);
     const unsigned long long lanes = (bbp->tail_terms > bbp->lanes) ? bbp->tail_terms : bbp->lanes;
     const unsigned long long run = held + cycle_record_run_bytes(bbp->out_limbs, lanes);
     return (run > most) ? run : most;
@@ -283,7 +283,7 @@ int pi_tower_bbp_counted(SimResults *results, unsigned int *out, unsigned long l
 }
 
 // The sums of count lanes in buffers[0], reduced to one by rounds of the pair program, the buffers in turn. The answer
-// is the buffer that the one sum lands in, or NULL
+// is the buffer that the one sum lands in, or EMBED_NULL
 unsigned int *pi_tower_bbp_reduce(SimResults *results, const PiTowerBbp *bbp, unsigned int *const *buffers,
                                   const unsigned int *index, unsigned long long count, EngineError *error)
 {
@@ -294,7 +294,7 @@ unsigned int *pi_tower_bbp_reduce(SimResults *results, const PiTowerBbp *bbp, un
         const unsigned long long pairs = left / 2ULL;
         // lane k reads index 2 k and 2 k + 1, lanes 2 k and 2 k + 1 of the buffer
         const CycleRecordRunRequest run = {bbp->pair.record,
-                                           {buffers[from], buffers[from], NULL},
+                                           {buffers[from], buffers[from], EMBED_NULL},
                                            {left, left, 0ULL},
                                            index,
                                            pairs,
@@ -303,17 +303,17 @@ unsigned int *pi_tower_bbp_reduce(SimResults *results, const PiTowerBbp *bbp, un
         if (cycle_record_run(&run) == CYCLE_ERROR)
         {
             sim_check(results, 0, "engine: the pair program adds a sweep's lanes");
-            return NULL;
+            return EMBED_NULL;
         }
         // the odd lane out rides into the next round unpaired
         if (((left & 1ULL) != 0ULL) &&
             !sim_status_check(results,
                               !platform_device_copied(&buffers[1u - from][pairs * bbp->out_limbs],
                                                       &buffers[from][(left - 1ULL) * bbp->out_limbs],
-                                                      bbp->out_limbs * sizeof(unsigned int)),
+                                                      bbp->out_limbs * EMBED_SIZEOF(unsigned int)),
                               "engine: the odd lane"))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         left = pairs + (left & 1ULL);
         from = 1u - from;
@@ -332,7 +332,7 @@ int pi_tower_bbp_read(SimResults *results, const PiTowerBbp *bbp, const unsigned
     PiWide read;
     orior_exact_zero(&read);
     if (!sim_status_check(results,
-                          !platform_device_crossed_out(read.limb, total, bbp->out_limbs * sizeof(unsigned int)),
+                          !platform_device_crossed_out(read.limb, total, bbp->out_limbs * EMBED_SIZEOF(unsigned int)),
                           "engine: the sum read back"))
     {
         return 0;

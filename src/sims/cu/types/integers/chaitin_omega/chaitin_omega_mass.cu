@@ -79,7 +79,7 @@ static unsigned long long omega_mass_of(unsigned int length, int up)
 void omega_all_mass(OmegaMass *all, int up)
 {
     unsigned long long *const mass = all->value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mass, .bytes = sizeof(all->value), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mass, .bytes = EMBED_SIZEOF(all->value), .val = 0u);
     for (unsigned int length = 2u; length <= OMEGA_COUNTED; length += 1u)
     {
         unsigned long long pairs = 0ULL;
@@ -108,8 +108,9 @@ static embed_word omega_under_at(unsigned int length, unsigned int depth)
 static void omega_under_taken(OmegaUnder *under)
 {
     const embed_word count = omega_under_at(OMEGA_COUNTED + 1u, 0u);
-    under->value = (unsigned long long *)omega_taken(count, sizeof(unsigned long long), 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = under->value, .bytes = count * sizeof(unsigned long long), .val = 0u);
+    under->value = (unsigned long long *)omega_taken(count, EMBED_SIZEOF(unsigned long long), 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = under->value, .bytes = count * EMBED_SIZEOF(unsigned long long),
+               .val = 0u);
 }
 
 // the mass closed under `depth` at `length`; k >= n - 1 reads the mass of every code of the length
@@ -144,7 +145,7 @@ void omega_closed_mass(const OmegaMass *all_up, OmegaMass *closed)
                 ((omega_under_read(&under, all, length - 2u, depth + 1u) + pairs + 3ULL) / 4ULL);
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = closed->value, .bytes = sizeof(closed->value), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = closed->value, .bytes = EMBED_SIZEOF(closed->value), .val = 0u);
     for (unsigned int length = 2u; length <= OMEGA_COUNTED; length += 1u)
     {
         closed->value[length] = omega_under_read(&under, all, length, 0u);
@@ -162,8 +163,8 @@ void omega_normal_mass(OmegaMass *normal_closed)
     static OmegaMass s_neutral_all;
     unsigned long long *const normal_all = s_normal_all.value;
     unsigned long long *const neutral_all = s_neutral_all.value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = normal_all, .bytes = sizeof(s_normal_all.value), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = neutral_all, .bytes = sizeof(s_neutral_all.value), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = normal_all, .bytes = EMBED_SIZEOF(s_normal_all.value), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = neutral_all, .bytes = EMBED_SIZEOF(s_neutral_all.value), .val = 0u);
     for (unsigned int length = 2u; length <= OMEGA_COUNTED; length += 1u)
     {
         unsigned long long pairs = 0ULL;
@@ -194,7 +195,8 @@ void omega_normal_mass(OmegaMass *normal_closed)
                 neutral.value[at] + (omega_under_read(&normal, normal_all, length - 2u, depth + 1u) / 4ULL);
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = normal_closed->value, .bytes = sizeof(normal_closed->value), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = normal_closed->value, .bytes = EMBED_SIZEOF(normal_closed->value),
+               .val = 0u);
     for (unsigned int length = 2u; length <= OMEGA_COUNTED; length += 1u)
     {
         normal_closed->value[length] = omega_under_read(&normal, normal_all, length, 0u);
@@ -320,7 +322,7 @@ static int omega_simply_typed(OmegaTypes *types, const OmegaTokens *term)
 
 void omega_results_open(OmegaResults *results)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = EMBED_SIZEOF(*results), .val = 0);
     for (unsigned int length = 0u; length <= OMEGA_LENGTH_MAX; length += 1u)
     {
         results->steps_champion[length] = ~0ULL;
@@ -446,7 +448,7 @@ void omega_host(const OmegaCounts *counts, unsigned int max, unsigned int worker
         const unsigned long long total = omega_count(counts, length, 0u);
         chunk_count += (total + OMEGA_CHUNK - 1ULL) / OMEGA_CHUNK;
     }
-    OmegaChunk *const chunks = (OmegaChunk *)omega_taken(chunk_count, sizeof(OmegaChunk), 1);
+    OmegaChunk *const chunks = (OmegaChunk *)omega_taken(chunk_count, EMBED_SIZEOF(OmegaChunk), 1);
     unsigned long long filled = 0ULL;
     for (unsigned int length = 2u; length <= max; length += 1u)
     {
@@ -459,7 +461,7 @@ void omega_host(const OmegaCounts *counts, unsigned int max, unsigned int worker
     }
     embed_atomic_u64 next_chunk;
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, .word = &next_chunk, .value = 0ULL);
-    OmegaWorker *const states = (OmegaWorker *)omega_taken(workers, sizeof(OmegaWorker), 1);
+    OmegaWorker *const states = (OmegaWorker *)omega_taken(workers, EMBED_SIZEOF(OmegaWorker), 1);
     static PlatformWorker s_threads[OMEGA_WORKERS_MAX];
     const embed_word room = omega_rewrite_room(counts->tokens);
     for (unsigned int worker = 0u; worker < workers; worker += 1u)

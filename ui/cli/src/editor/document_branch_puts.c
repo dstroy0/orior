@@ -44,7 +44,7 @@ static unsigned int openers_locked(const DocumentKeyLineCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     unsigned int end;
-    if (one != NULL)
+    if (one != EMBED_NULL)
     {
         if (args->line < one->lines.lines)
         {
@@ -66,24 +66,24 @@ static unsigned int openers_locked(const DocumentKeyLineCfg *args)
         unsigned int word_5 = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = (&one->lines)->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * (&one->lines)->lines) + at) * sizeof(word_5),
+            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * (&one->lines)->lines) + at) * EMBED_SIZEOF(word_5),
             .dst = &word_5,
-            .bytes = sizeof(word_5)});
+            .bytes = EMBED_SIZEOF(word_5)});
 
         opening += word_5 & CLI_DOC_REGION_COUNT;
     }
     unsigned int *const opened_on =
-        (opening != 0ULL) ? g_platform_guard->temporary_buf_alloc(opening * sizeof(unsigned int), g_editor_owner)
-                          : NULL;
+        (opening != 0ULL) ? g_platform_guard->temporary_buf_alloc(opening * EMBED_SIZEOF(unsigned int), g_editor_owner)
+                          : EMBED_NULL;
     unsigned int open = 0u;
-    for (unsigned int at = 0u; (opened_on != NULL) && (at < end); at += 1u)
+    for (unsigned int at = 0u; (opened_on != EMBED_NULL) && (at < end); at += 1u)
     {
         unsigned int regions = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = (&one->lines)->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * (&one->lines)->lines) + at) * sizeof(regions),
+            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * (&one->lines)->lines) + at) * EMBED_SIZEOF(regions),
             .dst = &regions,
-            .bytes = sizeof(regions)});
+            .bytes = EMBED_SIZEOF(regions)});
         const unsigned int closes = (regions >> CLI_DOC_REGION_CLOSES_AT) & CLI_DOC_REGION_COUNT;
         open -= (closes < open) ? closes : open;
         for (unsigned int opens = regions & CLI_DOC_REGION_COUNT; opens != 0u; opens -= 1u)
@@ -112,7 +112,7 @@ static void openers_owned(void *context)
 
 unsigned int document_openers(const DocumentKeyLineCfg *args)
 {
-    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    CliDocumentCall call = {args, 0LL, 0ULL, EMBED_NULL};
     cli_document_run(openers_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (unsigned int)call.answer;
@@ -130,7 +130,7 @@ static void colored_by_owned(void *context)
     const unsigned int names = (unsigned int)call->count;
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->grammar, .cap = POOL_BYTES});
-    if ((one != NULL) && (length < NAME_MAX_LEN))
+    if ((one != EMBED_NULL) && (length < NAME_MAX_LEN))
     {
         memor.cpy(&(MemoriaCfg){.dst = one->grammar, .src = args->grammar, .bytes = length + 1ULL});
         EMBED_CALL(cli_document_internal.serial_move, CliDocumentCtx, .one = one);
@@ -143,26 +143,30 @@ static void colored_by_owned(void *context)
         (void)EMBED_CALL(document_branch_state, DocumentBranchCtx, .one = one, .text = "root");
         for (unsigned int line = 0u; line < one->lines.lines; line += 1u)
         {
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = one->lines.words,
-                .offset = (((unsigned long long)(CLI_DOC_WORD_BEGUN)*one->lines.lines) + line) * sizeof(unsigned int),
-                .src = &(unsigned int){DOC_UNCOLORED},
-                .bytes = sizeof(unsigned int)});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = one->lines.words,
-                .offset = (((unsigned long long)(CLI_DOC_WORD_ENDED)*one->lines.lines) + line) * sizeof(unsigned int),
-                .src = &(unsigned int){DOC_UNCOLORED},
-                .bytes = sizeof(unsigned int)});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = one->lines.words,
-                .offset = (((unsigned long long)(CLI_DOC_WORD_REGIONS)*one->lines.lines) + line) * sizeof(unsigned int),
-                .src = &(unsigned int){0u},
-                .bytes = sizeof(unsigned int)});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = one->lines.words,
-                .offset = (((unsigned long long)(CLI_DOC_WORD_RUNS)*one->lines.lines) + line) * sizeof(unsigned int),
-                .src = &(unsigned int){DOC_NO_RUNS},
-                .bytes = sizeof(unsigned int)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = one->lines.words,
+                                    .offset = (((unsigned long long)(CLI_DOC_WORD_BEGUN)*one->lines.lines) + line) *
+                                              EMBED_SIZEOF(unsigned int),
+                                    .src = &(unsigned int){DOC_UNCOLORED},
+                                    .bytes = EMBED_SIZEOF(unsigned int)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = one->lines.words,
+                                    .offset = (((unsigned long long)(CLI_DOC_WORD_ENDED)*one->lines.lines) + line) *
+                                              EMBED_SIZEOF(unsigned int),
+                                    .src = &(unsigned int){DOC_UNCOLORED},
+                                    .bytes = EMBED_SIZEOF(unsigned int)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = one->lines.words,
+                                    .offset = (((unsigned long long)(CLI_DOC_WORD_REGIONS)*one->lines.lines) + line) *
+                                              EMBED_SIZEOF(unsigned int),
+                                    .src = &(unsigned int){0u},
+                                    .bytes = EMBED_SIZEOF(unsigned int)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = one->lines.words,
+                                    .offset = (((unsigned long long)(CLI_DOC_WORD_RUNS)*one->lines.lines) + line) *
+                                              EMBED_SIZEOF(unsigned int),
+                                    .src = &(unsigned int){DOC_NO_RUNS},
+                                    .bytes = EMBED_SIZEOF(unsigned int)});
         }
         one->run_used = 0u;
         // the roles saved were the last grammar's names', read again for this one as its lines are first claimed
@@ -170,7 +174,7 @@ static void colored_by_owned(void *context)
         one->regions_moved = 1;
         EMBED_CALL(cli_document_internal.wake, CliDocumentCtx, .one = one);
     }
-    call->answer = one != NULL;
+    call->answer = one != EMBED_NULL;
 }
 
 int document_colored_by(const DocumentKeyGrammarCfg *args)
@@ -179,9 +183,9 @@ int document_colored_by(const DocumentKeyGrammarCfg *args)
     const unsigned int names =
         (args->grammar[0] != '\0')
             ? EMBED_CALL(cli_highlight_key_context.names_each, CliHighlightKeyContextCfg, .key = args->grammar,
-                         .each_name_each = document_branch_name_pass, .context = NULL)
+                         .each_name_each = document_branch_name_pass, .context = EMBED_NULL)
             : 0u;
-    CliDocumentCall call = {args, 0LL, names, NULL};
+    CliDocumentCall call = {args, 0LL, names, EMBED_NULL};
     cli_document_run(colored_by_owned, &call);
     // Explicit cast narrows the answer, 0 or 1
     return (int)call.answer;
@@ -190,7 +194,7 @@ int document_colored_by(const DocumentKeyGrammarCfg *args)
 static int cache_locked(const DocumentKeyFromCfg *args)
 {
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
-    if (one != NULL)
+    if (one != EMBED_NULL)
     {
         one->refused =
             one->refused || (one->paged && !EMBED_CALL(cli_document_internal.paged_count, CliDocumentCtx, .one = one));
@@ -214,7 +218,7 @@ static int cache_locked(const DocumentKeyFromCfg *args)
             EMBED_CALL(cli_document_internal.wake, CliDocumentCtx, .one = one);
         }
     }
-    return one != NULL;
+    return one != EMBED_NULL;
 }
 
 // cache, as a job of the store
@@ -228,7 +232,7 @@ static void cache_owned(void *context)
 
 int document_cache(const DocumentKeyFromCfg *args)
 {
-    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    CliDocumentCall call = {args, 0LL, 0ULL, EMBED_NULL};
     cli_document_run(cache_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (int)call.answer;
@@ -236,26 +240,26 @@ int document_cache(const DocumentKeyFromCfg *args)
 
 const CarcerMovableEntry *document_map_cell(const DocumentMapCfg *args)
 {
-    if ((args->map != NULL) && (*args->capacity >= args->bytes))
+    if ((args->map != EMBED_NULL) && (*args->capacity >= args->bytes))
     {
         return args->map;
     }
     (void)g_platform_guard->movable_buf_release(args->map, args->owner);
     const unsigned long long room = args->bytes + (args->bytes / 2ULL);
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(room, args->owner);
-    *args->capacity = (cell != NULL) ? room : 0ULL;
+    *args->capacity = (cell != EMBED_NULL) ? room : 0ULL;
     return cell;
 }
 
 static const CarcerMovableEntry *map_alloc_locked(const DocumentMapCfg *args)
 {
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
-    if (one == NULL)
+    if (one == EMBED_NULL)
     {
         // a key with no text gives the view's cell back, as a refused take does
         (void)g_platform_guard->movable_buf_release(args->map, args->owner);
         *args->capacity = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(cli_document_internal.holder_add, CliDocumentCtx, .one = one);
     one->refused =
@@ -272,15 +276,15 @@ static const CarcerMovableEntry *map_alloc_locked(const DocumentMapCfg *args)
         unsigned int place = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = lines->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_RUNS * lines->lines) + line) * sizeof(place),
+            .offset = (((unsigned long long)CLI_DOC_WORD_RUNS * lines->lines) + line) * EMBED_SIZEOF(place),
             .dst = &place,
-            .bytes = sizeof(place)});
+            .bytes = EMBED_SIZEOF(place)});
         unsigned int word_10 = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = one->run,
-                                .offset = (unsigned long long)place * sizeof(word_10),
+                                .offset = (unsigned long long)place * EMBED_SIZEOF(word_10),
                                 .dst = &word_10,
-                                .bytes = sizeof(word_10)});
+                                .bytes = EMBED_SIZEOF(word_10)});
 
         max += (place != DOC_NO_RUNS) ? word_10 : 1ULL;
     }
@@ -288,15 +292,15 @@ static const CarcerMovableEntry *map_alloc_locked(const DocumentMapCfg *args)
     // the map's lines for a view's frames go into the cell the view keeps, where it holds them
     const CarcerMovableEntry *const map = document_map_cell(&(DocumentMapCfg){
         .owner = args->owner, .map = args->map, .capacity = args->capacity, .bytes = DOCUMENT_MAP_BAR_AT(count, max)});
-    if (map != NULL)
+    if (map != EMBED_NULL)
     {
         unsigned int bars = 0u;
         // each line's record read into one work cell of the temporary tier, which goes back as the map ends
-        BranchWork work = {NULL, 0ULL};
+        BranchWork work = {EMBED_NULL, 0ULL};
         for (unsigned int at = 0u; at <= count; at += 1u)
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = map, .offset = DOCUMENT_MAP_LINE_AT(at), .src = &bars, .bytes = sizeof(bars)});
+                .cell = map, .offset = DOCUMENT_MAP_LINE_AT(at), .src = &bars, .bytes = EMBED_SIZEOF(bars)});
             if (at == count)
             {
                 break;
@@ -307,7 +311,7 @@ static const CarcerMovableEntry *map_alloc_locked(const DocumentMapCfg *args)
             const unsigned int *const record =
                 EMBED_CALL(document_branch_line_record, DocumentBranchCtx, .one_read = one, .line_number = line,
                            .place_out = &place, .length_out = &length, .work = &work);
-            if (record != NULL)
+            if (record != EMBED_NULL)
             {
                 EMBED_CALL(document_branch_map_line, DocumentBranchCtx, .map_cell = map, .map_count = count,
                            .bars_pointer = &bars, .tab = args->tab, .record = record);
@@ -317,14 +321,14 @@ static const CarcerMovableEntry *map_alloc_locked(const DocumentMapCfg *args)
                 // the units of a line a map shows are far inside what an unsigned int represents
                 const DocumentMapBar bar = {0u, (unsigned int)length, 0u};
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                    .cell = map, .offset = DOCUMENT_MAP_BAR_AT(count, bars), .src = &bar, .bytes = sizeof(bar)});
+                    .cell = map, .offset = DOCUMENT_MAP_BAR_AT(count, bars), .src = &bar, .bytes = EMBED_SIZEOF(bar)});
                 bars += 1u;
             }
         }
         g_platform_guard->buf_release(work.cell, g_editor_owner);
         const DocumentMapHead head = {from, count, bars};
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = map, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = map, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
     }
     EMBED_CALL(cli_document_internal.holder_end, CliDocumentCtx, .one = one);
     return map;
@@ -341,7 +345,7 @@ static void map_alloc_owned(void *context)
 
 const CarcerMovableEntry *document_map_alloc(const DocumentMapCfg *args)
 {
-    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    CliDocumentCall call = {args, 0LL, 0ULL, EMBED_NULL};
     cli_document_run(map_alloc_owned, &call);
     // Explicit cast reads the address of the answer as the type that the section gave
     return (const CarcerMovableEntry *)call.pointer;
@@ -350,7 +354,7 @@ const CarcerMovableEntry *document_map_alloc(const DocumentMapCfg *args)
 static int file_put_locked(const DocumentOutCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
-    if ((one == NULL) || one->paged)
+    if ((one == EMBED_NULL) || one->paged)
     {
         command_line_message_put(&(MessageCfg){.id = "document-branch-reads.no-text-read-whole",
                                                .out = args->err_msg,
@@ -362,7 +366,7 @@ static int file_put_locked(const DocumentOutCfg *args)
     const CliStoredLines *const lines = &one->lines;
     const char *const ending = lines->crlf ? "\r\n" : "\n";
     // each line's units read into one work cell of the temporary tier, which goes back as the put ends
-    BranchWork work = {NULL, 0ULL};
+    BranchWork work = {EMBED_NULL, 0ULL};
     for (unsigned int line = 0u; line < lines->lines; line += 1u)
     {
         mmgr_line_put(args->out, (line != 0u) ? ending : "");
@@ -384,7 +388,7 @@ static void file_put_owned(void *context)
 
 int document_file_put(const DocumentOutCfg *args)
 {
-    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    CliDocumentCall call = {args, 0LL, 0ULL, EMBED_NULL};
     cli_document_run(file_put_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (int)call.answer;
@@ -401,7 +405,7 @@ int document_branch_lines_put_locked(const DocumentKeyCfg *args, VerbaLinea *tex
     paged[0] = '\0';
     unsigned int from = 0u;
     unsigned int to = 0u;
-    if (one != NULL)
+    if (one != EMBED_NULL)
     {
         EMBED_CALL(document_branch_lines_stored, DocumentBranchCtx, .one_read = one, .first_u64 = args->first,
                    .last_u64 = args->last, .first_pointer = &from, .end_pointer = &to, .entered = &entered,
@@ -415,5 +419,5 @@ int document_branch_lines_put_locked(const DocumentKeyCfg *args, VerbaLinea *tex
     {
         args->state[0] = '\0';
     }
-    return one != NULL;
+    return one != EMBED_NULL;
 }

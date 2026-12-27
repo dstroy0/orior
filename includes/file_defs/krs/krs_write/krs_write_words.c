@@ -15,7 +15,7 @@
 // `parameter`. The count, 0 where it names none of them
 unsigned int krs_parameters_named(const char *path, const char *name, char parameter[][KRS_NAME])
 {
-    const unsigned char *file_bytes = NULL;
+    const unsigned char *file_bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     unsigned long long file_at = 0ULL;
     if (!qry_member_file_blob(path, &file_bytes, &file_size))
@@ -25,17 +25,17 @@ unsigned int krs_parameters_named(const char *path, const char *name, char param
     static const char *const s_naming[] = {"form", "construct", "nop", "err"};
     char line[4096];
     unsigned int count = 0u;
-    while ((count == 0u) && (line_read(file_bytes, file_size, &file_at, line, sizeof(line))))
+    while ((count == 0u) && (line_read(file_bytes, file_size, &file_at, line, EMBED_SIZEOF(line))))
     {
         char type[KRS_NAME];
         char named[KRS_NAME];
         const char *rest = line;
-        if (!line_word(&rest, type, sizeof(type)) || !line_word(&rest, named, sizeof(named)))
+        if (!line_word(&rest, type, EMBED_SIZEOF(type)) || !line_word(&rest, named, EMBED_SIZEOF(named)))
         {
             continue;
         }
         int naming = 0;
-        for (unsigned int each = 0u; each < (sizeof(s_naming) / sizeof(s_naming[0])); each += 1u)
+        for (unsigned int each = 0u; each < (EMBED_SIZEOF(s_naming) / EMBED_SIZEOF(s_naming[0])); each += 1u)
         {
             naming = naming || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                            .other = s_naming[each], .ci = EMBED_FALSE));
@@ -46,7 +46,7 @@ unsigned int krs_parameters_named(const char *path, const char *name, char param
             continue;
         }
         char word[KRS_NAME];
-        while ((count < KRS_PARAMETERS) && line_word(&rest, word, sizeof(word)) &&
+        while ((count < KRS_PARAMETERS) && line_word(&rest, word, EMBED_SIZEOF(word)) &&
                (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "=",
                             .ci = EMBED_FALSE)))
         {
@@ -75,7 +75,7 @@ static int krs_word_answers(const Word *word, unsigned int anchor, int signed_re
         }
         answer = (signed_read != 0) ? ladder_signed_answer(anchor, ladder_case->word) : answer;
         PreceptCase given;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = sizeof(given), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = EMBED_SIZEOF(given), .val = 0);
         given.operands = word->reads;
         for (unsigned int leaf = 0u; leaf < word->reads; leaf += 1u)
         {
@@ -183,7 +183,7 @@ int krs_given_written(const char *given, const KrsForm *form, const unsigned int
 {
     char given_placed[KRS_LINE * 2u];
     {
-        VerbaLinea buffer_line = mmgr_line_over(given_placed, sizeof(given_placed));
+        VerbaLinea buffer_line = mmgr_line_over(given_placed, EMBED_SIZEOF(given_placed));
         mmgr_line_put(&buffer_line, given);
         if (mmgr_line_finish(&buffer_line) == 0u)
         {
@@ -191,22 +191,22 @@ int krs_given_written(const char *given, const KrsForm *form, const unsigned int
         }
     }
     char text[KRS_LINE * 2u];
-    if (!krs_fixed_placed(given_placed, sizeof(given_placed)) ||
-        !krs_text_named(form, order, parameter, parameters, text, sizeof(text)) ||
-        !krs_fixed_placed(text, sizeof(text)))
+    if (!krs_fixed_placed(given_placed, EMBED_SIZEOF(given_placed)) ||
+        !krs_text_named(form, order, parameter, parameters, text, EMBED_SIZEOF(text)) ||
+        !krs_fixed_placed(text, EMBED_SIZEOF(text)))
     {
         return 0;
     }
     const char *const equals =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = given_placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = " = ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (equals == NULL)
+    if (equals == EMBED_NULL)
     {
         return 0;
     }
     char line[(KRS_LINE * 2u) + 4u];
     {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
         mmgr_line_put(&buffer_line, text);
         mmgr_line_put(&buffer_line, "\\n");
         if (mmgr_line_finish(&buffer_line) == 0u)
@@ -227,8 +227,8 @@ void krs_folder_of(const char *path, char *folder, embed_word room)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
-    if (last == NULL)
+    const char *const last = ((slash != EMBED_NULL) && ((back == EMBED_NULL) || (slash > back))) ? slash : back;
+    if (last == EMBED_NULL)
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(folder, room);

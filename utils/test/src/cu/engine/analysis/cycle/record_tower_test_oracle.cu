@@ -212,10 +212,10 @@ void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingSte
 int tower_test_load(const TowerTestSteps *steps, const unsigned int *outputs, unsigned int output_count,
                     const unsigned int *field_bits, unsigned int fields, TowerTestLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     // a program's steps are far below 2^32
     const KeymathRecordRequest encode_request = {steps->step, steps->count, field_bits,    fields,
-                                                 1u,          outputs,      output_count,  NULL,
+                                                 1u,          outputs,      output_count,  EMBED_NULL,
                                                  0u,          &loaded->key, &loaded->error};
     if (keymath_record_encode(&encode_request) == KEYMATH_ERROR)
     {
@@ -239,7 +239,7 @@ int tower_test_load(const TowerTestSteps *steps, const unsigned int *outputs, un
     if (s_tower_test_counting != 0)
     {
         tower_test_count(tower_test_held() + cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
@@ -253,13 +253,13 @@ int tower_test_load(const TowerTestSteps *steps, const unsigned int *outputs, un
 
 void tower_test_free(TowerTestLoaded *loaded)
 {
-    if (loaded->record != NULL)
+    if (loaded->record != EMBED_NULL)
     {
         cycle_record_release(loaded->record);
     }
     key_schedule_record_release(&loaded->layout);
     keymath_record_release(&loaded->key);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
 }
 
 // Run a loaded program over the volumes' records on the host and on the device. 1 where both ran and agree word for
@@ -272,40 +272,47 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
     {
         // the record, the volumes' fields and records, and the cells of the run
         tower_test_count(tower_test_held() + cycle_record_bytes(&loaded->layout) +
-                         platform_cell_bytes((unsigned long long)volumes * in_limbs * sizeof(unsigned int)) +
-                         platform_cell_bytes((unsigned long long)volumes * out_limbs * sizeof(unsigned int)) +
+                         platform_cell_bytes((unsigned long long)volumes * in_limbs * EMBED_SIZEOF(unsigned int)) +
+                         platform_cell_bytes((unsigned long long)volumes * out_limbs * EMBED_SIZEOF(unsigned int)) +
                          cycle_record_run_bytes(out_limbs, volumes));
         return 1;
     }
     // the host's records are ephemeral, on the temporary tier, and go back before the call returns
     unsigned int *const host_out = tower_test_words((unsigned long long)volumes * out_limbs);
-    if (host_out == NULL)
+    if (host_out == EMBED_NULL)
     {
         return 0;
     }
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {volumes, 0ULL, 0ULL}, NULL, volumes,
-                                         host_out,        &loaded->error};
+    const CycleRecordHostRequest host = {
+        &loaded->layout, {atoms, EMBED_NULL, EMBED_NULL}, {volumes, 0ULL, 0ULL}, EMBED_NULL, volumes, host_out,
+        &loaded->error};
     const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((embed_word)volumes * in_limbs * sizeof(unsigned int),
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
+    int ok = (platform_device_room_taken((embed_word)volumes * in_limbs * EMBED_SIZEOF(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((embed_word)volumes * out_limbs * sizeof(unsigned int),
+             (platform_device_room_taken((embed_word)volumes * out_limbs * EMBED_SIZEOF(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (embed_word)volumes * in_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_into(device_atoms, atoms,
+                                           (embed_word)volumes * in_limbs * EMBED_SIZEOF(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {volumes, 0ULL, 0ULL}, NULL, volumes, device_record,
-            &loaded->error};
+        const CycleRecordRunRequest run = {loaded->record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {volumes, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           volumes,
+                                           device_record,
+                                           &loaded->error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             (platform_device_crossed_out(out, device_record, (embed_word)volumes * out_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_out(out, device_record,
+                                          (embed_word)volumes * out_limbs * EMBED_SIZEOF(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
     const int same = (host_ran != 0) && (ok != 0) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = out,
-                                 .bytes = (embed_word)volumes * out_limbs * sizeof(unsigned int)) == 0);
+                                 .bytes = (embed_word)volumes * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     platform_cell_released(host_out, platform_place_g_program_owner);
     return same;
 }
@@ -321,27 +328,27 @@ int tower_test_kernels(const unsigned long long extent[4], const unsigned short 
         return 1;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     unsigned int floors = 0u;
     TowerLiftRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
     lift.device_lanes = device_volume;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = EMBED_SIZEOF(lift.extent));
     lift.coefficients = &coefficients;
     lift.scratch = &scratch;
     lift.floors = &floors;
     lift.error = &error;
-    int ok = (platform_device_crossed_into(device_volume, source, (embed_word)lanes * sizeof(unsigned short))) &&
+    int ok = (platform_device_crossed_into(device_volume, source, (embed_word)lanes * EMBED_SIZEOF(unsigned short))) &&
              (tower_lift(&lift) == 0L) &&
-             (platform_device_crossed_out(crystal, coefficients, (embed_word)lanes * sizeof(int)));
+             (platform_device_crossed_out(crystal, coefficients, (embed_word)lanes * EMBED_SIZEOF(int)));
     unsigned long long mismatches = 1ULL;
-    const unsigned short *device_rebuilt = NULL;
+    const unsigned short *device_rebuilt = EMBED_NULL;
     TowerLowerRequest lower;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
     lower.device_lanes = device_volume;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = sizeof(lower.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = EMBED_SIZEOF(lower.extent));
     lower.mismatches = &mismatches;
     lower.device_rebuilt = &device_rebuilt;
     lower.rebuilt = rebuilt;
@@ -375,12 +382,12 @@ int tower_test_build(const unsigned long long extent[4], const TowerTestRuleset 
                      const unsigned int *in, unsigned int in_count, unsigned int *out, TowerTestSteps *steps)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned int start = steps->count;
     unsigned int count = start;
     TowerRecordRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = extent, .bytes = sizeof(request.extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = extent, .bytes = EMBED_SIZEOF(request.extent));
     request.rules = ruleset->rules;
     request.rule_count = ruleset->rule_count;
     request.in_registers = in;

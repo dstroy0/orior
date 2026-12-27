@@ -60,8 +60,8 @@ void window_scroll_step(const GuiWindowCtx *args)
         EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
     }
     const char *const key = gui_frames.displayed_key();
-    if (!gui_scroll.state()->moving || (key == NULL) ||
-        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || (line <= 0) || (cell <= 0.0f))
+    if (!gui_scroll.state()->moving || (key == EMBED_NULL) ||
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL) || (line <= 0) || (cell <= 0.0f))
     {
         gui_scroll.stop();
         return;
@@ -69,7 +69,7 @@ void window_scroll_step(const GuiWindowCtx *args)
     if (EMBED_CALL(gui_scroll.drag_send, GuiScrollCfg, .key = key))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0, .on = 1);
-        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
+        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL)
         {
             return;
         }
@@ -108,7 +108,7 @@ static void window_editor_bar_send(const GuiWindowCtx *args)
     }
     // an arrow and the track move where the scroll goes down by the lines between the top and their line
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    const double from = (frame != NULL) ? (double)frame->top : 0.0;
+    const double from = (frame != EMBED_NULL) ? (double)frame->top : 0.0;
     EMBED_CALL(window_scroll_to, GuiWindowCtx, .window_read = window, .on = 1,
                .down = gui_scroll.state()->down_to + (((double)args->row - from) * (double)line),
                .across = gui_scroll.state()->across_to);

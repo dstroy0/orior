@@ -39,11 +39,11 @@ unsigned long long game_inspector_units(const char *text, unsigned long long byt
     {
         const unsigned long long firsts =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = bytes - at, .other = s_follows,
-                       .other_cap = sizeof(s_follows) - 1u);
+                       .other_cap = EMBED_SIZEOF(s_follows) - 1u);
         units += firsts;
         at += firsts;
         const unsigned long long follows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = bytes - at,
-                                                      .other = s_follows, .other_cap = sizeof(s_follows) - 1u);
+                                                      .other = s_follows, .other_cap = EMBED_SIZEOF(s_follows) - 1u);
         units += (follows == 3ULL) ? 1ULL : 0ULL;
         at += follows;
     }
@@ -57,13 +57,13 @@ unsigned int game_inspector_head_bytes(const char *text, unsigned long long leng
     const char *const line = text + at;
     const unsigned long long room = length - at;
     unsigned long long bytes = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = room,
-                                          .other = s_inspector_gaps, .other_cap = sizeof(s_inspector_gaps) - 1u);
+                                          .other = s_inspector_gaps, .other_cap = EMBED_SIZEOF(s_inspector_gaps) - 1u);
     if (named)
     {
         bytes += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + bytes, .cap = room - bytes,
                             .other = s_inspector_gaps, .other_cap = 2u);
         bytes += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line + bytes, .cap = room - bytes,
-                            .other = s_inspector_gaps, .other_cap = sizeof(s_inspector_gaps) - 1u);
+                            .other = s_inspector_gaps, .other_cap = EMBED_SIZEOF(s_inspector_gaps) - 1u);
     }
     // a line is inside the text of a game, whose length is an unsigned int
     return (unsigned int)bytes;

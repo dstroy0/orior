@@ -96,7 +96,7 @@ struct Reading
 Reading sweep(const unsigned char *seats, embed_word length)
 {
     embed_u64 marginal[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = EMBED_SIZEOF(marginal), .val = 0);
     for (embed_word at = 0u; at < length; at += 1u)
     {
         marginal[seats[at]] += 1u;
@@ -107,17 +107,18 @@ Reading sweep(const unsigned char *seats, embed_word length)
     unsigned char *device_seats = nullptr;
     unsigned *device_counts = nullptr;
     (void)platform_device_room_taken(length, platform_place_g_program_owner, 1, (void **)&device_seats);
-    (void)platform_device_room_taken((embed_word)LAG_LIMIT * 512u * sizeof(unsigned), platform_place_g_program_owner, 1,
-                                     (void **)&device_counts);
+    (void)platform_device_room_taken((embed_word)LAG_LIMIT * 512u * EMBED_SIZEOF(unsigned),
+                                     platform_place_g_program_owner, 1, (void **)&device_counts);
     (void)platform_device_crossed_into(device_seats, seats, length);
-    (void)platform_device_filled(device_counts, (unsigned char)(0), (embed_word)LAG_LIMIT * 512u * sizeof(unsigned));
+    (void)platform_device_filled(device_counts, (unsigned char)(0),
+                                 (embed_word)LAG_LIMIT * 512u * EMBED_SIZEOF(unsigned));
 
     PLATFORM_DEVICE_LAUNCH(histogram_lags, LAG_LIMIT, 256, 0u, device_seats, length, device_counts);
     (void)platform_device_waited();
 
     // the counts of every lag, static for their size; one sweep reads them at a time
     static unsigned counts[(embed_word)LAG_LIMIT * 512u];
-    (void)platform_device_crossed_out(counts, device_counts, sizeof(counts));
+    (void)platform_device_crossed_out(counts, device_counts, EMBED_SIZEOF(counts));
     platform_device_given(device_seats, platform_place_g_program_owner);
     platform_device_given(device_counts, platform_place_g_program_owner);
 
@@ -239,7 +240,7 @@ int program_main(int argc, char **argv)
         const embed_word made_size = built_control(made, additive, SAMPLE_CAP, designed);
 
         embed_u64 marginal[256];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = EMBED_SIZEOF(marginal), .val = 0);
         for (embed_word at = 0u; at < made_size; at += 1u)
         {
             marginal[made[at]] += 1u;
@@ -247,8 +248,8 @@ int program_main(int argc, char **argv)
 
         embed_u64 by_xor[256];
         embed_u64 by_add[256];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = by_xor, .bytes = sizeof(by_xor), .val = 0);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = by_add, .bytes = sizeof(by_add), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = by_xor, .bytes = EMBED_SIZEOF(by_xor), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = by_add, .bytes = EMBED_SIZEOF(by_add), .val = 0);
         const embed_word pairs = made_size - designed;
         for (embed_word at = 0u; at < pairs; at += 1u)
         {
@@ -311,7 +312,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "  ");
         {
             char piece_1[64];
-            VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+            VerbaLinea piece_1_line = mmgr_line_over(piece_1, EMBED_SIZEOF(piece_1));
             mmgr_line_put_max(&piece_1_line, label, (embed_word)(shown));
             (void)mmgr_line_finish(&piece_1_line);
             mmgr_line_put_columns(platform_line_out(), piece_1, 34u);

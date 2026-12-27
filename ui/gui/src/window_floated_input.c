@@ -121,7 +121,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     const GuiPaneTable *const table = window_floated_table();
     const int terminal = window_floated_terminal();
     if ((args->input->button != BUTTON_LEFT) ||
-        ((table == NULL) && !terminal && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL)))
+        ((table == EMBED_NULL) && !terminal && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL)))
     {
         return;
     }
@@ -157,7 +157,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     {
         return;
     }
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
     if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane_number = pane_number,
                    .x = args->input->x, .y = args->input->y, .root = command_line_root(), .open_out = &open))
     {
@@ -188,7 +188,7 @@ static void window_floated_wheel(const InputHandlerCfg *args)
 // the terminal takes the key while it has the keys, and else the pane's field while it has them
 static void window_floated_key(const InputHandlerCfg *args)
 {
-    const char *terminal_command = NULL;
+    const char *terminal_command = EMBED_NULL;
     const int terminal = window_floated_terminal();
     if (terminal && terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
     {
@@ -196,7 +196,7 @@ static void window_floated_key(const InputHandlerCfg *args)
         return;
     }
     // a key of a command of the panel's menu runs that command as the window runs any command
-    if (terminal_command != NULL)
+    if (terminal_command != EMBED_NULL)
     {
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = terminal_command);
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
@@ -301,7 +301,7 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
     {
         const Position place = {open.line, 0ULL};
         EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
-                   .place = open.placed ? &place : NULL);
+                   .place = open.placed ? &place : EMBED_NULL);
     }
     else if (target == CLI_PREVIEW_OPEN_PLACE)
     {

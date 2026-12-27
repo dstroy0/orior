@@ -94,7 +94,7 @@ static MovCfg mov_call(unsigned int encoding, unsigned long long *size)
                     .sizes = s_sizes,
                     .raster = &s_raster,
                     .out = s_file + s_size,
-                    .room = sizeof(s_file) - s_size,
+                    .room = EMBED_SIZEOF(s_file) - s_size,
                     .size_out = size};
 }
 
@@ -103,7 +103,7 @@ static unsigned int data_put(unsigned int encoding)
 {
     unsigned long long bytes = 0ULL;
     unsigned char *const out = s_file + s_size;
-    const unsigned long long room = sizeof(s_file) - s_size;
+    const unsigned long long room = EMBED_SIZEOF(s_file) - s_size;
     if (encoding == MOV_RAW)
     {
         const MovCfg call = mov_call(encoding, &bytes);
@@ -111,17 +111,15 @@ static unsigned int data_put(unsigned int encoding)
     }
     else if (encoding == MOV_JPEG)
     {
-        TEST_ASSERT_EQUAL_UINT(JPEG_WRITTEN,
-                               EMBED_CALL(formats_jpeg_write.written, JpegWriteCfg, .width = WIDTH, .height = HEIGHT,
-                                          .raster = &s_raster, .quality = 95u, .out = out, .room = room,
-                                          .size_out = &bytes));
+        TEST_ASSERT_EQUAL_UINT(JPEG_WRITTEN, EMBED_CALL(formats_jpeg_write.written, JpegWriteCfg, .width = WIDTH,
+                                                        .height = HEIGHT, .raster = &s_raster, .quality = 95u,
+                                                        .out = out, .room = room, .size_out = &bytes));
     }
     else
     {
-        TEST_ASSERT_EQUAL_UINT(REDDO2D_READ,
-                               EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = WIDTH, .height = HEIGHT,
-                                          .raster = &s_raster, .out = out, .room = room, .size_out = &bytes,
-                                          .owner = g_checks_owner));
+        TEST_ASSERT_EQUAL_UINT(REDDO2D_READ, EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = WIDTH,
+                                                        .height = HEIGHT, .raster = &s_raster, .out = out, .room = room,
+                                                        .size_out = &bytes, .owner = g_checks_owner));
     }
     // a frame of the suite is far below 4 GiB
     return (unsigned int)bytes;
@@ -230,10 +228,10 @@ void test_a_jpeg_file_holds_a_whole_image_in_each_frame(void)
     for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
     {
         Raster raster = {.pixels = s_read};
-        TEST_ASSERT_EQUAL_UINT(JPEG_READ, EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = s_file + at,
-                                                     .size = s_sizes[frame], .raster = &raster,
-                                                     .capacity = WIDTH * HEIGHT, .width_max = WIDTH,
-                                                     .height_max = HEIGHT, .owner = g_checks_owner));
+        TEST_ASSERT_EQUAL_UINT(JPEG_READ,
+                               EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = s_file + at, .size = s_sizes[frame],
+                                          .raster = &raster, .capacity = WIDTH * HEIGHT, .width_max = WIDTH,
+                                          .height_max = HEIGHT, .owner = g_checks_owner));
         TEST_ASSERT_INT_WITHIN(4, (int)(5u * frame), (int)RED_OF(s_read[500]));
         at += s_sizes[frame];
     }

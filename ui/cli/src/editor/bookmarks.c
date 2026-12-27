@@ -43,13 +43,13 @@ EMBED_INLINE unsigned int bookmarks_place(const BookmarksCtx *args)
 EMBED_INLINE void bookmarks_saved(const BookmarksCtx *args)
 {
     char folder[PATH_MAX_LEN];
-    char key[PATH_MAX_LEN + sizeof(BOOKMARKS_KEY)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(BOOKMARKS_KEY)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, BOOKMARKS_KEY);
     mmgr_line_put(&keyed, s_root);
     const unsigned long long bytes = ((unsigned long long)s_count * ((2ULL * PATH_MAX_LEN) + 16ULL)) + 8ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
-    if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == NULL) ||
+    if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == EMBED_NULL) ||
         !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         g_platform_guard->buf_release(text, g_editor_owner);
@@ -61,7 +61,7 @@ EMBED_INLINE void bookmarks_saved(const BookmarksCtx *args)
     {
         // the text is the path, a colon and the line from 1
         char place[PATH_MAX_LEN + 16u];
-        VerbaLinea placed = {place, sizeof(place), 0ULL};
+        VerbaLinea placed = {place, EMBED_SIZEOF(place), 0ULL};
         mmgr_line_put(&placed, s_bookmarks[at].path);
         mmgr_line_ch(&placed, ':');
         mmgr_line_decimal(&placed, (unsigned long long)s_bookmarks[at].line + 1ULL, 1u);
@@ -72,9 +72,9 @@ EMBED_INLINE void bookmarks_saved(const BookmarksCtx *args)
     mmgr_line_ch(&json, ']');
     (void)mmgr_line_finish(&json);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = text, .err_msg = &err_msg}) &&
-        (args->err_msg != NULL) && (mmgr_line_finish(&err_msg) != 0ULL))
+        (args->err_msg != EMBED_NULL) && (mmgr_line_finish(&err_msg) != 0ULL))
     {
         mmgr_line_put(args->err_msg, why);
     }
@@ -86,10 +86,10 @@ EMBED_INLINE void bookmarks_saved(const BookmarksCtx *args)
 EMBED_INLINE void bookmarks_read(const BookmarksCtx *args)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->text, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_editor_owner);
@@ -104,14 +104,15 @@ EMBED_INLINE void bookmarks_read(const BookmarksCtx *args)
                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                           .array = root, .index = at),
                        .length_pointer = &length);
-        const char *const colon =
-            (place != NULL) ? cellul.chr_last(&(CatenaFinitaCfg){.src = place, .cap = length, .byte = ':'}) : NULL;
-        const char *end = NULL;
+        const char *const colon = (place != EMBED_NULL)
+                                      ? cellul.chr_last(&(CatenaFinitaCfg){.src = place, .cap = length, .byte = ':'})
+                                      : EMBED_NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long line =
-            (colon != NULL) ? cellul.to_ulong(&(TransfiguroCfg){.src = colon + 1, .end = &end}) : 0ULL;
+            (colon != EMBED_NULL) ? cellul.to_ulong(&(TransfiguroCfg){.src = colon + 1, .end = &end}) : 0ULL;
         // the path is the text before the colon, and the line is the whole text after it
-        const unsigned long long path_length = (colon != NULL) ? (unsigned long long)(colon - place) : 0ULL;
-        const int whole = (end != NULL) && (end != colon + 1) && (*end == '\0') && (line > 0ULL) &&
+        const unsigned long long path_length = (colon != EMBED_NULL) ? (unsigned long long)(colon - place) : 0ULL;
+        const int whole = (end != EMBED_NULL) && (end != colon + 1) && (*end == '\0') && (line > 0ULL) &&
                           (line <= 0xffffffffULL) && (path_length != 0ULL) && (path_length < PATH_MAX_LEN);
         if (whole)
         {
@@ -128,24 +129,24 @@ EMBED_INLINE void bookmarks_read(const BookmarksCtx *args)
 void cli_bookmarks_begin(const CliBookmarksCfg *args)
 {
     s_count = 0u;
-    VerbaLinea root = {s_root, sizeof(s_root), 0ULL};
-    mmgr_line_put(&root, (args->root != NULL) ? args->root : "");
-    char key[PATH_MAX_LEN + sizeof(BOOKMARKS_KEY)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    VerbaLinea root = {s_root, EMBED_SIZEOF(s_root), 0ULL};
+    mmgr_line_put(&root, (args->root != EMBED_NULL) ? args->root : "");
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(BOOKMARKS_KEY)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, BOOKMARKS_KEY);
     mmgr_line_put(&keyed, s_root);
-    if ((mmgr_line_finish(&root) == 0ULL) || (args->entries == NULL) || (mmgr_line_finish(&keyed) == 0ULL))
+    if ((mmgr_line_finish(&root) == 0ULL) || (args->entries == EMBED_NULL) || (mmgr_line_finish(&keyed) == 0ULL))
     {
         return;
     }
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
     const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = key});
-    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_editor_owner) : NULL;
-    const char *const saved = (text != NULL)
+    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_editor_owner) : EMBED_NULL;
+    const char *const saved = (text != EMBED_NULL)
                                   ? state_entry_value(&(StateEntryCfg){
                                         .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
-                                  : NULL;
-    if (saved != NULL)
+                                  : EMBED_NULL;
+    if (saved != EMBED_NULL)
     {
         EMBED_CALL(bookmarks_read, BookmarksCtx, .text = saved,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}));

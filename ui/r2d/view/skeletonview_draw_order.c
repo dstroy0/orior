@@ -266,7 +266,7 @@ unsigned int skeletonview_drawn_key(const SkeletonviewCtx *args)
                     ? s_keys[at].steps
                     : steps;
     }
-    if ((steps == 0) || !EMBED_CALL(r2d_skeleton_draw_order.offered, R2dSkeletonEditorCfg, .key = NULL))
+    if ((steps == 0) || !EMBED_CALL(r2d_skeleton_draw_order.offered, R2dSkeletonEditorCfg, .key = EMBED_NULL))
     {
         return WORK_PASSED;
     }

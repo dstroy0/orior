@@ -57,7 +57,7 @@ unsigned int khw_probe_place_read(const RunQuestion *pool, unsigned int first, u
                                   const unsigned int *place_of, unsigned int second_word, unsigned int none);
 
 // The plain round: the questions `pool`, `count` of them, each with the encoding that `lows` and `highs` give. Where
-// `frame` is not NULL, it marks each question of a frame candidate
+// `frame` is not EMBED_NULL, it marks each question of a frame candidate
 struct KhwRoundCfg
 {
     const RunQuestion *pool;

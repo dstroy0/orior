@@ -71,7 +71,7 @@ static int skeleton_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -98,7 +98,7 @@ static int row_named(unsigned int at, const char *name, unsigned int part)
 // A property with no curve has a row. The events and the draw order with keys come after the bones
 static void items_checked(void)
 {
-    cli_check(skeleton_read(s_items, (unsigned int)(sizeof(s_items) - 1u)), "the skeleton of the items reads");
+    cli_check(skeleton_read(s_items, (unsigned int)(EMBED_SIZEOF(s_items) - 1u)), "the skeleton of the items reads");
     const R2dSkeletonCurvesCount all = curves_traced((R2dSkeletonFilter){.on = 0});
     unsigned int attached = 0u;
     unsigned int colors = 0u;
@@ -132,7 +132,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(1u << 26u);
-    cli_check(skeleton_read(s_text, (unsigned int)(sizeof(s_text) - 1u)), "the skeleton of the check reads");
+    cli_check(skeleton_read(s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u)), "the skeleton of the check reads");
     const R2dSkeletonCurvesCount all = curves_traced((R2dSkeletonFilter){.on = 0});
     // the overview, two records, the curve of Rotate, and the curves of X and of Y
     cli_check((all.rows == 6u) && (all.records == 2u) && (all.keys == 6u) && (all.points != 0u),

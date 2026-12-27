@@ -239,7 +239,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -305,8 +305,9 @@ int program_main(int word_count, char **words)
               "the spot reaches the tiles about its box, with the reach of a texel of its light");
     cli_check((shown.batch_edges == 4u) && (crate_edges(scale, shown.view.x, shown.view.y) == 4u),
               "the edges of the spot are the four sides of the crate");
-    memor.set(&(MemoriaCfg){
-        .dst = raster.pixels, .val = 0, .bytes = (unsigned long long)raster.width * raster.height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster.pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     // the frame covers the Scene, and each place of the check lies inside the raster
     const int left = panel_body(&frame, R2D_PANEL_SCENE).x;

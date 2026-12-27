@@ -207,7 +207,7 @@ OriorEngine orior_choose(const OriorPlan *plan)
     // returns 0 on a null census. A delegate would work, but this function would then read as if
     // it dereferences an unchecked pointer. The next reader could not tell that it is safe without
     // a look at another file.
-    if ((plan == NULL) || (plan->census == NULL))
+    if ((plan == EMBED_NULL) || (plan->census == EMBED_NULL))
     {
         return &orior_naive;
     }
@@ -236,7 +236,7 @@ embed_word orior_anchors_for(const OriorPlan *plan)
 {
     // No plan is no known period, and an unknown period is the case that the full anchor set is
     // for. A return of the max reads more than a known period would need, and can lose nothing.
-    if (plan == NULL)
+    if (plan == EMBED_NULL)
     {
         return ORIOR_ANCHORS;
     }

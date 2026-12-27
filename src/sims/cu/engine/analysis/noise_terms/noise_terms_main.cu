@@ -60,9 +60,9 @@ int program_main(int argc, char **argv)
     mmgr_line_put(&results.line, "  the noise terms, each planted in the camera law and read back by the noise detector"
                                  "\n");
     const unsigned long long count = TERMS_FRAMES * TERMS_DEPTH * TERMS_HEIGHT * TERMS_WIDTH;
-    const unsigned long long lane_bytes = count * sizeof(unsigned short);
+    const unsigned long long lane_bytes = count * EMBED_SIZEOF(unsigned short);
     SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = EMBED_SIZEOF(scene), .val = 0);
     scene.frames = TERMS_FRAMES;
     scene.extent[0] = TERMS_DEPTH;
     scene.extent[1] = TERMS_HEIGHT;
@@ -75,12 +75,12 @@ int program_main(int argc, char **argv)
         const unsigned long long bytes = noise_read_bytes((NoiseRead)read, TERMS_EXTENT);
         most = (bytes > most) ? bytes : most;
     }
-    int ok = sim_job_submit(&results, "noise_terms", 0, NULL, platform_cell_bytes(lane_bytes) + most);
+    int ok = sim_job_submit(&results, "noise_terms", 0, EMBED_NULL, platform_cell_bytes(lane_bytes) + most);
     unsigned short *const lanes =
         (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lane_bytes),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    ok = ok && (lanes != NULL) &&
+    unsigned short *device_lanes = EMBED_NULL;
+    ok = ok && (lanes != EMBED_NULL) &&
          sim_status_check(&results,
                           !platform_device_room_taken((embed_word)lane_bytes, platform_place_g_program_owner, 1,
                                                       (void **)&device_lanes),
@@ -172,7 +172,7 @@ int program_main(int argc, char **argv)
         scene.background = TERMS_BACKGROUND;
         unsigned long long clipped = 0ULL;
         const unsigned long long began = engine_clock_microseconds();
-        const int rendered = sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
+        const int rendered = sim_render(&results, &scene, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped);
         const unsigned long long spent = engine_clock_microseconds() - began;
         const int copied =
             rendered &&
@@ -213,8 +213,8 @@ int program_main(int argc, char **argv)
         unsigned short *const drawn = (unsigned short *)platform_cell_taken(
             (unsigned long long)((embed_word)lane_bytes), (unsigned int)platform_place_g_program_owner,
             PLATFORM_TIER_TEMPORARY);
-        sim_check(&results, drawn != NULL, "the crosstalk copy");
-        if ((drawn != NULL) && terms_render(&results, &scene, &camera, device_lanes, lanes, count))
+        sim_check(&results, drawn != EMBED_NULL, "the crosstalk copy");
+        if ((drawn != EMBED_NULL) && terms_render(&results, &scene, &camera, device_lanes, lanes, count))
         {
             terms_crosstalk(&results, lanes, 0ULL);
             sim_flush(&results);
@@ -243,8 +243,8 @@ int program_main(int argc, char **argv)
         unsigned short *const bias = (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lane_bytes),
                                                                            (unsigned int)platform_place_g_program_owner,
                                                                            PLATFORM_TIER_TEMPORARY);
-        sim_check(&results, bias != NULL, "the bias series");
-        if ((bias != NULL) && terms_render(&results, &scene, &camera, device_lanes, bias, count))
+        sim_check(&results, bias != EMBED_NULL, "the bias series");
+        if ((bias != EMBED_NULL) && terms_render(&results, &scene, &camera, device_lanes, bias, count))
         {
             for (unsigned long long exposure = 1ULL; exposure <= TERMS_EXPOSURES; exposure += 1ULL)
             {

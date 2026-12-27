@@ -85,7 +85,7 @@ static unsigned int zstd_libzstd_high(unsigned int value)
 static unsigned int zstd_libzstd_histogram(unsigned int *count, unsigned int *max_symbol, const unsigned char *bytes,
                                            unsigned long long length)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = (*max_symbol + 1u) * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = (*max_symbol + 1u) * EMBED_SIZEOF(unsigned int), .val = 0);
     if (length == 0ULL)
     {
         *max_symbol = 0u;
@@ -578,7 +578,7 @@ static void zstd_libzstd_quick_sorted(ZstdLibzstdNode *nodes, int low, int high)
 static void zstd_libzstd_sorted(ZstdLibzstdNode *nodes, const unsigned int *count, unsigned int max_symbol)
 {
     ZstdLibzstdRank ranks[ZSTD_LIBZSTD_RANKS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ranks, .bytes = sizeof(ranks), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ranks, .bytes = EMBED_SIZEOF(ranks), .val = 0);
     for (unsigned int n = 0u; n <= max_symbol; n += 1u)
     {
         ranks[zstd_libzstd_rank(count[n])].base += 1u;
@@ -775,7 +775,7 @@ static unsigned int zstd_libzstd_huffman_built(ZstdLibzstdHuffman *table, const 
                                                unsigned int max_symbol, unsigned int bits_max)
 {
     ZstdLibzstdNode cells[ZSTD_LIBZSTD_NODES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     ZstdLibzstdNode *const nodes = cells + 1;
     zstd_libzstd_sorted(nodes, count, max_symbol);
     const int non_null = zstd_libzstd_tree_built(nodes, max_symbol);
@@ -786,8 +786,8 @@ static unsigned int zstd_libzstd_huffman_built(ZstdLibzstdHuffman *table, const 
     }
     unsigned short per_rank[ZSTD_LIBZSTD_HUFFMAN_LOG_MAX + 1u];
     unsigned short value_of_rank[ZSTD_LIBZSTD_HUFFMAN_LOG_MAX + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = per_rank, .bytes = sizeof(per_rank), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = value_of_rank, .bytes = sizeof(value_of_rank), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = per_rank, .bytes = EMBED_SIZEOF(per_rank), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value_of_rank, .bytes = EMBED_SIZEOF(value_of_rank), .val = 0);
     for (int n = 0; n <= non_null; n += 1)
     {
         per_rank[nodes[n].bits] = (unsigned short)(per_rank[nodes[n].bits] + 1u);
@@ -1073,7 +1073,7 @@ static unsigned long long zstd_libzstd_huffman_coded(ZstdWriter *writer, const u
     const unsigned int log = zstd_libzstd_fse_log(ZSTD_LIBZSTD_HUFFMAN_LOG, length, max_symbol, 1u);
     // the new table's codes past its largest symbol stay 0, which libzstd's leaves as they fell
     ZstdLibzstdHuffman fresh;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fresh, .bytes = sizeof(fresh), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fresh, .bytes = EMBED_SIZEOF(fresh), .val = 0);
     const unsigned int most = zstd_libzstd_huffman_built(&fresh, count, max_symbol, log);
     if (most == 0u)
     {

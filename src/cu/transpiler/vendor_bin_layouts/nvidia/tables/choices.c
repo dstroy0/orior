@@ -18,8 +18,8 @@ static const char *tables_choices_past_spaces(const char *at)
 }
 
 // The number at `text` into `*value`: decimal, hexadecimal after `0x`, or binary after `0b` with a `_` between its
-// bits, `0b00_0`. The return is the place past it. It is NULL where `text` holds no number, or more bits than a value
-// holds
+// bits, `0b00_0`. The return is the place past it. It is EMBED_NULL where `text` holds no number, or more bits than a
+// value holds
 static const char *tables_choices_number(const char *text, unsigned long long *value)
 {
     if ((text[0] == '0') && (text[1] == 'b'))
@@ -40,31 +40,31 @@ static const char *tables_choices_number(const char *text, unsigned long long *v
         }
         if ((bits == 0u) || (bits > TABLES_CHOICE_BITS))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         *value = read;
         return text + 2u + length;
     }
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     *value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = &end, .base = 0);
-    return (end == text) ? NULL : end;
+    return (end == text) ? EMBED_NULL : end;
 }
 
 // The range at `text`, `(<first>..<last>)`, into `*first` and `*last`. The return is the place past its `)`. It is
-// NULL where `text` holds no range, or where `last` lies below `first`
+// EMBED_NULL where `text` holds no range, or where `last` lies below `first`
 static const char *tables_choices_range(const char *text, unsigned long long *first, unsigned long long *last)
 {
     if (text[0] != '(')
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *at = tables_choices_number(text + 1, first);
-    if ((at == NULL) || (at[0] != '.') || (at[1] != '.'))
+    if ((at == EMBED_NULL) || (at[0] != '.') || (at[1] != '.'))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     at = tables_choices_number(at + 2, last);
-    return ((at == NULL) || (*at != ')') || (*last < *first)) ? NULL : (at + 1);
+    return ((at == EMBED_NULL) || (*at != ')') || (*last < *first)) ? EMBED_NULL : (at + 1);
 }
 
 // One choice of the list `open->list` with the value `value`. Its name is the `length` bytes at `name`, and `index` in
@@ -74,9 +74,9 @@ static int tables_choice_put(TablesSet *set, const TablesChoicesOpen *open, cons
                              int indexed, unsigned long long index, unsigned long long value, int fill)
 {
     TablesChoice choice;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &choice, .bytes = sizeof(choice), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = choice.list, .src = open->list, .bytes = sizeof(choice.list));
-    VerbaLinea line = mmgr_line_over(choice.name, sizeof(choice.name));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &choice, .bytes = EMBED_SIZEOF(choice), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = choice.list, .src = open->list, .bytes = EMBED_SIZEOF(choice.list));
+    VerbaLinea line = mmgr_line_over(choice.name, EMBED_SIZEOF(choice.name));
     (void)mmgr_line_put_n(&line, name, length);
     if (indexed)
     {
@@ -112,12 +112,12 @@ int tables_choices_given(TablesSet *set, const char *text, TablesChoicesOpen *op
         }
         const char *name = at;
         embed_word length = 0u;
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         if (*at == '"')
         {
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
-            if (close == NULL)
+            if (close == EMBED_NULL)
             {
                 return 0;
             }
@@ -141,7 +141,7 @@ int tables_choices_given(TablesSet *set, const char *text, TablesChoicesOpen *op
         unsigned long long last = 0ULL;
         const int indexed = (*after == '(');
         after = indexed ? tables_choices_range(after, &first, &last) : after;
-        if (after == NULL)
+        if (after == EMBED_NULL)
         {
             return 0;
         }
@@ -158,7 +158,7 @@ int tables_choices_given(TablesSet *set, const char *text, TablesChoicesOpen *op
             // `=(24..27)` gives a value to each index of the range, and so it needs a range of the same count
             const int ranged = (*given == '(');
             after = ranged ? tables_choices_range(given, &least, &most) : tables_choices_number(given, &least);
-            if ((after == NULL) || (ranged && (!indexed || ((most - least) != (last - first)))))
+            if ((after == EMBED_NULL) || (ranged && (!indexed || ((most - least) != (last - first)))))
             {
                 return 0;
             }

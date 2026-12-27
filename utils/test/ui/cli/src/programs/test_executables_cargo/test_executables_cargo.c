@@ -34,7 +34,7 @@ static void file_written(const char *dir, const char *path, const char *text)
 static void assert_names(int values, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     for (unsigned int at = 0u; at < s_names.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -104,7 +104,7 @@ void test_a_name_past_a_names_room_names_no_binary_and_no_package(void)
     char manifest[PATH_MAX_LEN];
     cargo_tree_written(manifest);
     // a [[bin]] whose name passes its room: the rest of the package lists as before
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&text, "[package]\nname = \"tool\"\n\n[[bin]]\nname = \"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {

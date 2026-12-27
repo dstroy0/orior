@@ -25,7 +25,7 @@ unsigned int r2d_skeleton_timeline_key_sorted(const R2dSkeletonTimelineKeyCfg *a
 // The keys of the timeline `timeline` in the animation `animation` of `skeleton_read` into the `count` keys at `keys`,
 // sorted. The value of a key of `inherit` is its code, and that of another key is 0. The answer is their count
 unsigned int r2d_skeleton_timeline_key_read(const R2dSkeletonTimelineKeyCfg *args);
-// the last one of the `count` sorted keys at `keys_read` of the record `target` up to `frame`, or NULL
+// the last one of the `count` sorted keys at `keys_read` of the record `target` up to `frame`, or EMBED_NULL
 const R2dSkeletonTimelineKey *r2d_skeleton_timeline_key_last(const R2dSkeletonTimelineKeyCfg *args);
 // 1 where the record `target` has a key at `frame`, or in the `parts` parts from it
 int r2d_skeleton_timeline_key_held(const R2dSkeletonTimelineKeyCfg *args);

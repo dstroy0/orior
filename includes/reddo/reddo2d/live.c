@@ -76,13 +76,13 @@ static void live_parts_counted(const Reddo2dLiveCfg *args, unsigned long long *p
 {
     const unsigned long long cells = (unsigned long long)args->frames * args->slots;
     const unsigned long long points = (unsigned long long)args->frames * REDDO2D_LIVE_POINTS;
-    parts[0] = live_part_bytes(args->capsules, sizeof(Reddo2dLiveCapsule));
-    parts[1] = live_part_bytes(cells, sizeof(Reddo2dLiveJoint));
+    parts[0] = live_part_bytes(args->capsules, EMBED_SIZEOF(Reddo2dLiveCapsule));
+    parts[1] = live_part_bytes(cells, EMBED_SIZEOF(Reddo2dLiveJoint));
     parts[2] = live_part_bytes(cells, 1ULL);
-    parts[3] = live_part_bytes(1ULL, sizeof(Reddo2dLiveRig));
-    parts[4] = live_part_bytes(args->slots, sizeof(Reddo2dLiveBody));
-    parts[5] = live_part_bytes(points * 2ULL, sizeof(embed_i32));
-    parts[6] = live_part_bytes(points, sizeof(embed_i32));
+    parts[3] = live_part_bytes(1ULL, EMBED_SIZEOF(Reddo2dLiveRig));
+    parts[4] = live_part_bytes(args->slots, EMBED_SIZEOF(Reddo2dLiveBody));
+    parts[5] = live_part_bytes(points * 2ULL, EMBED_SIZEOF(embed_i32));
+    parts[6] = live_part_bytes(points, EMBED_SIZEOF(embed_i32));
 }
 
 unsigned long long reddo2d_live_bytes(const Reddo2dLiveCfg *args)

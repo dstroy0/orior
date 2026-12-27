@@ -39,10 +39,10 @@ static int s_fields_grow;
 static int ask_given(const CliScriptsCfg *args)
 {
     s_asks += 1u;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asked, .src = args->name, .cap = sizeof(s_asked)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asked_value, .src = args->value, .cap = sizeof(s_asked_value)});
-    VerbaLinea fields = {s_asked_fields, sizeof(s_asked_fields), 0ULL};
-    mmgr_line_put_n(&fields, (args->fields != NULL) ? args->fields : "", args->fields_length);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asked, .src = args->name, .cap = EMBED_SIZEOF(s_asked)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asked_value, .src = args->value, .cap = EMBED_SIZEOF(s_asked_value)});
+    VerbaLinea fields = {s_asked_fields, EMBED_SIZEOF(s_asked_fields), 0ULL};
+    mmgr_line_put_n(&fields, (args->fields != EMBED_NULL) ? args->fields : "", args->fields_length);
     (void)mmgr_line_finish(&fields);
     // an answer past the worker's line, which the worker lets go as it fills
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -51,7 +51,7 @@ static int ask_given(const CliScriptsCfg *args)
     }
     if (s_ask_failed)
     {
-        mmgr_line_put(args->err_msg, (s_ask_why != NULL) ? s_ask_why : "");
+        mmgr_line_put(args->err_msg, (s_ask_why != EMBED_NULL) ? s_ask_why : "");
         return 0;
     }
     return 1;
@@ -115,7 +115,7 @@ static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner 
     if (s_movable_refused)
     {
         s_movable_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return g_platform_guard->movable_buf_alloc(size, owner);
 }
@@ -127,7 +127,7 @@ static void *temporary_given(embed_word size, const CellOwner *owner)
     if (s_temporary_refused)
     {
         s_temporary_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     if (s_fields_grow)
     {
@@ -163,7 +163,7 @@ void setUp(void)
     s_asked_value[0] = '\0';
     s_asked_fields[0] = '\0';
     s_ask_failed = 0;
-    s_ask_why = NULL;
+    s_ask_why = EMBED_NULL;
     s_thread_refused = 0;
     s_starts = 0u;
     s_notices = 0u;
@@ -196,7 +196,7 @@ static char s_why[1024];
 static void row_put(unsigned int at, unsigned int type, const char *name, const char *detail, const char *command,
                     const char *value)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_rows[at], .val = 0, .bytes = sizeof(s_rows[at])});
+    memor.set(&(MemoriaCfg){.dst = &s_rows[at], .val = 0, .bytes = EMBED_SIZEOF(s_rows[at])});
     s_rows[at].type = type;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_rows[at].name, .src = name, .cap = CLI_SCRIPTS_PANEL_NAME});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_rows[at].detail, .src = detail, .cap = CLI_SCRIPTS_PANEL_DETAIL});
@@ -208,7 +208,7 @@ static void row_put(unsigned int at, unsigned int type, const char *name, const 
 static CliScriptsPanelPart part(const char *label, const char *command, const char *value)
 {
     CliScriptsPanelPart made;
-    memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
+    memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = EMBED_SIZEOF(made)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = made.label, .src = label, .cap = CLI_SCRIPTS_PANEL_LABEL});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = made.command, .src = command, .cap = CLI_SCRIPTS_PANEL_COMMAND});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = made.value, .src = value, .cap = CLI_SCRIPTS_PANEL_VALUE});
@@ -218,7 +218,7 @@ static CliScriptsPanelPart part(const char *label, const char *command, const ch
 // the panel `panel` of `id` shown with `rows` of s_rows, two tabs and two actions: whether the show took it
 static int shown(const char *id, const char *panel, unsigned int rows)
 {
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int took = cli_scripts_panels_show(&(CliScriptsPanelsCfg){.id = id,
                                                                     .panel = panel,
                                                                     .title = "Title",
@@ -278,7 +278,7 @@ void test_a_panel_shows_in_the_place_of_its_last_show_and_new_ones_come_after_up
     char name[16];
     for (unsigned int at = cli_scripts_panels_count(); at < CLI_SCRIPTS_PANELS; at += 1u)
     {
-        VerbaLinea named = {name, sizeof(name), 0ULL};
+        VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&named, "n");
         mmgr_line_decimal(&named, at, 1u);
         (void)mmgr_line_finish(&named);
@@ -322,29 +322,29 @@ void test_each_press_waits_for_the_worker_and_a_row_a_tab_or_an_action_sends_its
     TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_TAB, 1u, &keys));
     TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ROW, 9u, &keys));
     TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_TAB, 9u, &keys));
-    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ACTION, 9u, NULL));
+    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ACTION, 9u, EMBED_NULL));
     // with no field that has the keys, a press of the field sends nothing
-    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_FOCUSED, 0u, NULL));
+    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_FOCUSED, 0u, EMBED_NULL));
     // the first press claims the worker's start, which the system refuses, and the next claims it again
     s_thread_refused = 1;
     TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, &keys));
     TEST_ASSERT_FALSE(keys);
     TEST_ASSERT_EQUAL_UINT(1u, s_starts);
     s_thread_refused = 0;
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_TAB, 0u, NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_TAB, 0u, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_starts);
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ACTION, 1u, NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ACTION, 1u, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_starts);
     // presses past the ring's room wait for none
     while (s_press_count < CLI_SCRIPTS_PRESSES)
     {
-        TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ACTION, 0u, NULL));
+        TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ACTION, 0u, EMBED_NULL));
     }
-    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ACTION, 0u, NULL));
+    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ACTION, 0u, EMBED_NULL));
     // the worker asks each press in the order that it came, with the fields of its panel. A command with no value
     // goes with null, and the pass that the pool refuses ends the worker
     s_passes = 4u;
-    panels_work(NULL);
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(4u, s_asks);
     TEST_ASSERT_EQUAL_STRING("act.go", s_asked);
     TEST_ASSERT_EQUAL_STRING("null", s_asked_value);
@@ -357,33 +357,33 @@ void test_an_ask_that_fails_posts_why_and_a_panel_with_no_fields_asks_with_none(
     // an ask that fails with why posts it, and one with no why posts nothing
     s_ask_failed = 1;
     s_ask_why = "it broke";
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
     s_passes = 1u;
-    panels_work(NULL);
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_notices);
-    s_ask_why = NULL;
+    s_ask_why = EMBED_NULL;
     s_passes = 1u;
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    panels_work(NULL);
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_notices);
     // fields with no cell fail the ask before it goes, and say why
     s_ask_failed = 0;
     s_temporary_refused = 1;
     s_passes = 1u;
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    panels_work(NULL);
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(2u, s_notices);
     TEST_ASSERT_EQUAL_UINT(2u, s_asks);
     // a panel with no fields asks with none
     row_put(0u, CLI_SCRIPTS_ROW_ITEM, "Only", "", "only.run", "");
     TEST_ASSERT_TRUE(shown("plug", "p", 1u));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 0u, NULL));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 0u, NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 0u, EMBED_NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 0u, EMBED_NULL));
     s_passes = 1u;
-    panels_work(NULL);
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("only.run", s_asked);
     TEST_ASSERT_EQUAL_STRING("", s_asked_fields);
 }
@@ -395,8 +395,8 @@ static void fields_grown(void)
 {
     static char s_name[CLI_SCRIPTS_PANEL_NAME];
     static char s_detail[CLI_SCRIPTS_PANEL_DETAIL];
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = 1, .bytes = sizeof(s_name) - 1u});
-    memor.set(&(MemoriaCfg){.dst = s_detail, .val = 1, .bytes = sizeof(s_detail) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 1, .bytes = EMBED_SIZEOF(s_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_detail, .val = 1, .bytes = EMBED_SIZEOF(s_detail) - 1u});
     for (unsigned int at = 5u; at < 8u; at += 1u)
     {
         row_put(at, CLI_SCRIPTS_ROW_FIELD, s_name, s_detail, "", "");
@@ -407,13 +407,13 @@ static void fields_grown(void)
 void test_fields_that_grow_between_their_count_and_their_write_are_counted_again(void)
 {
     panel_given();
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
     // the panel gains its three fields as the pool takes the first cell. The write passes that cell, and the call
     // counts the five fields again
     s_fields_grow = 1;
     s_passes = 1u;
-    panels_work(NULL);
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_asks);
     TEST_ASSERT_EQUAL_STRING_LEN("{\"user\":\"ann\",\"pass\":\"x\xc3\xa9\",\"\\u0001", s_asked_fields, 30u);
     TEST_ASSERT_EQUAL_UINT8('}', s_asked_fields[CLI_UNITY_LENGTH(s_asked_fields) - 1u]);
@@ -422,11 +422,11 @@ void test_fields_that_grow_between_their_count_and_their_write_are_counted_again
 void test_a_panel_hidden_before_the_worker_takes_its_press_asks_with_no_fields(void)
 {
     panel_given();
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
-    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
+    TEST_ASSERT_TRUE(pressed(CLI_SCRIPTS_PRESS_ROW, 1u, EMBED_NULL));
     cli_scripts_panels_hide(&(CliScriptsPanelsCfg){.id = "plug", .panel = "p"});
     s_passes = 1u;
-    panels_work(NULL);
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_asks);
     TEST_ASSERT_EQUAL_STRING("", s_asked_fields);
 }
@@ -435,7 +435,7 @@ void test_a_worker_with_no_press_waits_until_one_comes(void)
 {
     panel_given();
     // the worker finds no press and waits. The press of the wait comes, and the pass that the pool refuses ends it
-    panels_work(NULL);
+    panels_work(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_waits);
     TEST_ASSERT_EQUAL_UINT(0u, s_asks);
 }
@@ -443,24 +443,24 @@ void test_a_worker_with_no_press_waits_until_one_comes(void)
 void test_a_press_with_no_panel_on_display_or_on_a_field_s_row_that_changed_sends_nothing(void)
 {
     // with no panel, a press sends nothing, and the keys go nowhere
-    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ROW, 0u, NULL));
+    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ROW, 0u, EMBED_NULL));
     TEST_ASSERT_FALSE(cli_scripts_panels_key(&(CliScriptsPanelsCfg){.name = "Tab"}));
     panel_given();
     // The field of row 2 takes the keys, and a show again puts an item in its row. The keys stay on the row, which is
     // no field, and a press of the field sends nothing
-    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ROW, 2u, NULL));
+    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_ROW, 2u, EMBED_NULL));
     row_put(2u, CLI_SCRIPTS_ROW_ITEM, "Now an item", "", "item.now", "");
     TEST_ASSERT_TRUE(shown("plug", "p", 5u));
-    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_FOCUSED, 0u, NULL));
+    TEST_ASSERT_FALSE(pressed(CLI_SCRIPTS_PRESS_FOCUSED, 0u, EMBED_NULL));
 }
 
 void test_a_panel_named_by_another_plugin_or_with_no_title_is_its_own(void)
 {
     panel_given();
     // the same panel's name from another plugin is another panel, and a show with no title has an empty one
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(cli_scripts_panels_show(&(CliScriptsPanelsCfg){
-        .id = "other", .panel = "p", .title = NULL, .rows = s_rows, .row_count = 1u, .err_msg = &why}));
+        .id = "other", .panel = "p", .title = EMBED_NULL, .rows = s_rows, .row_count = 1u, .err_msg = &why}));
     TEST_ASSERT_EQUAL_UINT(2u, cli_scripts_panels_count());
     char title[CLI_SCRIPTS_PANEL_TITLE];
     TEST_ASSERT_TRUE(cli_scripts_panels_title(&(CliScriptsPanelsCfg){.at = 0u, .title_out = title}));
@@ -507,8 +507,8 @@ void test_a_field_with_the_keys_takes_text_erases_characters_and_passes_the_keys
     cli_scripts_panels_type(&(CliScriptsPanelsCfg){.text = "\t", .size = 1u});
     // a text past the field's room changes nothing
     static char s_long[CLI_SCRIPTS_PANEL_DETAIL];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
-    cli_scripts_panels_type(&(CliScriptsPanelsCfg){.text = s_long, .size = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    cli_scripts_panels_type(&(CliScriptsPanelsCfg){.text = s_long, .size = EMBED_SIZEOF(s_long) - 1u});
     TEST_ASSERT_EQUAL_STRING("annie", detail_of(2u));
     // Backspace erases a character, Enter sends the field's command, and another key is not the field's
     TEST_ASSERT_TRUE(keyed("Backspace"));

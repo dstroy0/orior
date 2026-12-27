@@ -31,7 +31,7 @@ EMBED_INLINE int tip_rect_same(const TipCtx *args)
 void tip_init(const TipCfg *args)
 {
     (void)args;
-    memor.set(&(MemoriaCfg){.dst = &s_tip, .val = 0, .bytes = sizeof(s_tip)});
+    memor.set(&(MemoriaCfg){.dst = &s_tip, .val = 0, .bytes = EMBED_SIZEOF(s_tip)});
 }
 
 const Tip *tip_state(const TipCfg *args)
@@ -43,7 +43,7 @@ const Tip *tip_state(const TipCfg *args)
 int tip_point(const TipPointCfg *args)
 {
     Tip *const tip = &s_tip;
-    const int same_button = (tip->label != NULL) && (args->label != NULL) &&
+    const int same_button = (tip->label != EMBED_NULL) && (args->label != EMBED_NULL) &&
                             EMBED_CALL(tip_rect_same, TipCtx, .one = &tip->anchor, .other = &args->anchor);
     if (same_button)
     {
@@ -56,7 +56,7 @@ int tip_point(const TipPointCfg *args)
     tip->beside = args->beside;
     tip->displayed = 0;
     tip->rect = (Rect){0, 0, 0, 0};
-    tip->due_ms = (args->label != NULL) ? args->time_ms + TIP_REST_MS : 0ULL;
+    tip->due_ms = (args->label != EMBED_NULL) ? args->time_ms + TIP_REST_MS : 0ULL;
     return went;
 }
 
@@ -67,7 +67,7 @@ int tip_tick(const TipCfg *args)
     {
         tip->due_ms = 0ULL;
     }
-    if ((tip->label == NULL) || tip->displayed || (args->time_ms < tip->due_ms))
+    if ((tip->label == EMBED_NULL) || tip->displayed || (args->time_ms < tip->due_ms))
     {
         return 0;
     }
@@ -79,14 +79,14 @@ unsigned long long tip_deadline_ms(const TipCfg *args)
 {
     (void)args;
     const Tip *const tip = &s_tip;
-    return ((tip->label != NULL) && !tip->displayed) ? tip->due_ms : 0ULL;
+    return ((tip->label != EMBED_NULL) && !tip->displayed) ? tip->due_ms : 0ULL;
 }
 
 void tip_draw(const TipRasterCfg *args)
 {
     Tip *const tip = &s_tip;
     tip->rect = (Rect){0, 0, 0, 0};
-    if ((tip->label == NULL) || !tip->displayed)
+    if ((tip->label == EMBED_NULL) || !tip->displayed)
     {
         return;
     }
@@ -99,7 +99,7 @@ void tip_draw(const TipRasterCfg *args)
     const int off = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TIP_OFF, .scale = scale);
     const unsigned long long label_length = cellul.len(&(CatenaFinitaCfg){.src = tip->label, .cap = TIP_LABEL_MAX});
     const unsigned long long keys_length =
-        (tip->keys != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = tip->keys, .cap = TIP_LABEL_MAX}) : 0ULL;
+        (tip->keys != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = tip->keys, .cap = TIP_LABEL_MAX}) : 0ULL;
     const float label_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                                          .size = size, .text = tip->label, .length = label_length);
     const float keys_width = (keys_length != 0ULL)

@@ -54,7 +54,7 @@ static AtlasCounts atlas_lines_counted(const char *text, unsigned int length)
         const StatementLine line = statement_line(text, length, at);
         const int keyed =
             !atlas_quoted(line.text, line.length) &&
-            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':') != NULL);
+            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':') != EMBED_NULL);
         if ((line.length != 0u) && !keyed)
         {
             in = (blank || (in == ATLAS_IN_NONE)) ? ATLAS_IN_PAGE : ATLAS_IN_REGION;
@@ -83,7 +83,7 @@ unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args)
     }
     *args->pages_out = counts.pages;
     *args->regions_out = counts.regions;
-    if (args->pairs_out != NULL)
+    if (args->pairs_out != EMBED_NULL)
     {
         *args->pairs_out = counts.pairs;
     }
@@ -99,12 +99,12 @@ unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args)
         return REDDO2D_READ;
     }
     void *const spare = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)atlas->regions_count * sizeof(Reddo2dAtlasRegion), owner);
-    if (spare == NULL)
+        (unsigned long long)atlas->regions_count * EMBED_SIZEOF(Reddo2dAtlasRegion), owner);
+    if (spare == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = atlas->regions, .bytes = sizeof(Reddo2dAtlasRegion),
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = atlas->regions, .bytes = EMBED_SIZEOF(Reddo2dAtlasRegion),
                      .scratch = spare, .count = atlas->regions_count, .order = atlas_region_order);
     g_platform_guard->buf_release(spare, owner);
     for (unsigned int at = 1u; at < atlas->regions_count; at += 1u)
@@ -113,7 +113,7 @@ unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args)
         const Reddo2dAtlasRegion *const other = &atlas->regions[at];
         if (atlas_region_order(one, other) == 0)
         {
-            if (args->line_out != NULL)
+            if (args->line_out != EMBED_NULL)
             {
                 *args->line_out = (one->line > other->line) ? one->line : other->line;
             }
@@ -163,7 +163,7 @@ unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = args->text + at, .cap = args->length - at, .byte = '\n');
         // the line end lies inside the text
-        const unsigned int stop = (end != NULL) ? (unsigned int)(end - args->text) : args->length;
+        const unsigned int stop = (end != EMBED_NULL) ? (unsigned int)(end - args->text) : args->length;
         const unsigned int front = (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = args->text + at,
                                                             .cap = stop - at, .other = s_blanks);
         const unsigned int back =
@@ -201,7 +201,7 @@ unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
             EMBED_CALL(reddo2d_atlas.sorted, Reddo2dAtlasCfg, .atlas = atlas, .line_out = &line, .owner = args->owner);
         atlas_pairs_placed(atlas);
     }
-    if ((answer != REDDO2D_READ) && (args->line_out != NULL))
+    if ((answer != REDDO2D_READ) && (args->line_out != EMBED_NULL))
     {
         *args->line_out = line;
     }
@@ -231,7 +231,7 @@ static int atlas_key_set(const Reddo2dAtlasCfg *args, embed_i32 index, Reddo2dAt
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = sizeof(*key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = EMBED_SIZEOF(*key));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->name, .src = args->name, .bytes = length);
     key->index = index;
     return 1;
@@ -305,7 +305,7 @@ static void atlas_name_line_put(VerbaLinea *line, const char *name)
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     const StatementLine read = statement_line(name, length, 0u);
     const int quoted = (read.length != length) || (length == 0u) || atlas_quoted(name, length) ||
-                       (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = length, .byte = ':') != NULL);
+                       (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = length, .byte = ':') != EMBED_NULL);
     mmgr_line_put(line, quoted ? "\"" : "");
     mmgr_line_put_n(line, name, length);
     mmgr_line_put(line, quoted ? "\"\n" : "\n");

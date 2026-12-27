@@ -195,7 +195,7 @@ extern "C"
      * @brief Returns the engine to run for this corpus.
      *
      * @param[in] plan Corpus statistics and the needle length [BORROWS].
-     * @return         The engine to call. Never NULL.
+     * @return         The engine to call. Never EMBED_NULL.
      * @note Every engine is sound. The choice costs speed, and never correctness. A wrong dispatch is therefore a
      *       performance defect, and not a wrong answer.
      * @note One term, which orior_steer_prefers_free decides in exact integer arithmetic. A flat corpus, whose

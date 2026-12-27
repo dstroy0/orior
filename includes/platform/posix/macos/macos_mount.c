@@ -8,7 +8,7 @@
 int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *err_msg)
 {
     (void)mount;
-    if (err_msg != NULL)
+    if (err_msg != EMBED_NULL)
     {
         mmgr_line_put(err_msg, "a mount of a folder runs on Linux alone, and macOS refuses it at ");
         mmgr_line_put(err_msg, folder);

@@ -49,7 +49,7 @@ static int spawn_as_given(const WordsErrMsgCtx *args)
     if (s_spawn_count < SPAWN_MAX)
     {
         VerbaLinea line = {s_spawns[s_spawn_count], WORDS_TEXT, 0ULL};
-        for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+        for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
         {
             mmgr_line_put(&line, (at > 0u) ? " " : "");
             mmgr_line_put(&line, args->words[at]);
@@ -97,7 +97,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const ExecutablesToolNs s_test_program = {.program = program_given};
@@ -133,7 +134,7 @@ static void(cli_test_errors_wait)(const CliTestRunsWorkerLineCtx *args);
 static void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
 {
     const char *const text = s_lines[args->worker->index];
-    const embed_word size = (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}) : 0u;
+    const embed_word size = (text != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}) : 0u;
     embed_word start = 0u;
     for (embed_word at = 0u; at < size; at += 1u)
     {
@@ -170,7 +171,7 @@ static unsigned long long s_events_at;
 
 static void event_kept(const EachJsonSizeCfg *args)
 {
-    if (s_events_at + args->size + 1ULL < sizeof(s_events))
+    if (s_events_at + args->size + 1ULL < EMBED_SIZEOF(s_events))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_events + s_events_at, .src = args->json, .bytes = args->size});
         s_events_at += args->size;
@@ -184,7 +185,7 @@ static void event_kept(const EachJsonSizeCfg *args)
 static int holds(const char *text, const char *needle)
 {
     return cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) !=
-           NULL;
+           EMBED_NULL;
 }
 
 // the start whose words hold `needle`, or an empty text where none does
@@ -220,13 +221,13 @@ void setUp(void)
     s_pool_closed = 0;
     for (unsigned int at = 0u; at < SPAWN_MAX; at += 1u)
     {
-        s_lines[at] = NULL;
+        s_lines[at] = EMBED_NULL;
         s_spawns[at][0] = '\0';
     }
     EMBED_ATOMIC_STORE(&s_cli_test_stopped, 0u);
     s_events_at = 0ULL;
     s_events[0] = '\0';
-    s_why = (VerbaLinea){s_message, sizeof(s_message), 0ULL};
+    s_why = (VerbaLinea){s_message, EMBED_SIZEOF(s_message), 0ULL};
     s_message[0] = '\0';
 }
 
@@ -272,10 +273,10 @@ static void package_written(char *dir)
 // the run made fresh at the package in `root`, its scratch folder fresh
 static void run_made(const char *root)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
     s_run.number = 7ULL;
-    s_run.sink = (CliJsonSink){event_kept, NULL};
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_run.root, .src = root, .cap = sizeof(s_run.root)});
+    s_run.sink = (CliJsonSink){event_kept, EMBED_NULL};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_run.root, .src = root, .cap = EMBED_SIZEOF(s_run.root)});
     cli_unity_folder("cargo_scratch", s_run.scratch);
 }
 
@@ -297,7 +298,7 @@ static void target_written(VerbaLinea *out, const CliCargoTarget *target)
 {
     static const char *const s_types[3] = {"lib", "bin", "test"};
     mmgr_line_put(out, s_types[(target->type < 3u) ? target->type : 0u]);
-    if (target->name != NULL)
+    if (target->name != EMBED_NULL)
     {
         mmgr_line_ch(out, ':');
         mmgr_line_put(out, target->name);
@@ -307,7 +308,7 @@ static void target_written(VerbaLinea *out, const CliCargoTarget *target)
 // each test s_found holds written `id target full class` on a line of its own into s_out, the tests then released
 static void found_written(void)
 {
-    VerbaLinea line = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea line = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     for (unsigned int at = 0u; at < s_found.count; at += 1u)
     {
         const CliCargoFound *const one = &s_found.found[at];
@@ -320,14 +321,14 @@ static void found_written(void)
     }
     (void)mmgr_line_finish(&line);
     CliCargoPiece *piece = s_found.pieces;
-    while (piece != NULL)
+    while (piece != EMBED_NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
     g_platform_guard->buf_release(s_found.found, g_cargo_owner);
-    s_found = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    s_found = (CliCargoTests){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
 }
 
 // ---- the targets ----
@@ -346,7 +347,7 @@ void test_the_targets_the_tests_given_reach_are_counted_and_the_runs_take_given_
     TEST_ASSERT_EQUAL_UINT(2u, targets);
     TEST_ASSERT_EQUAL_UINT64(found_in_use, mmgr_owner_in_use(g_cargo_owner));
     // a run's take that the pool refuses reaches no target
-    s_refused_size = 6u * (sizeof(CliCargoGroup) + (2u * sizeof(unsigned int)));
+    s_refused_size = 6u * (EMBED_SIZEOF(CliCargoGroup) + (2u * EMBED_SIZEOF(unsigned int)));
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_cargo_tests_input_table.cargo_targets_free, CliCargoTestsInputCfg,
                                           .root = dir, .supplied = s_supplied, .count = 3u));
 }
@@ -527,13 +528,13 @@ void test_a_run_with_no_cargo_no_room_or_no_start_starts_nothing_more(void)
     // a start's cell that the pool refuses
     setUp();
     run_made(dir);
-    s_refused_size = sizeof(CliRunTargetStartCell);
+    s_refused_size = EMBED_SIZEOF(CliRunTargetStartCell);
     TEST_ASSERT_FALSE(started(s_supplied, 2u));
     TEST_ASSERT_EQUAL_UINT(0u, s_spawn_count);
     // a run's take that the pool refuses starts no target, and that is no failure
     setUp();
     run_made(dir);
-    s_refused_size = 6u * (sizeof(CliCargoGroup) + (2u * sizeof(unsigned int)));
+    s_refused_size = 6u * (EMBED_SIZEOF(CliCargoGroup) + (2u * EMBED_SIZEOF(unsigned int)));
     TEST_ASSERT_TRUE(started(s_supplied, 2u));
     TEST_ASSERT_EQUAL_UINT(0u, s_spawn_count);
     // a target whose tests pass the room of the run's names starts no cargo
@@ -563,11 +564,11 @@ void test_names_past_what_a_run_gives_the_harness_run_their_target_whole(void)
     static char s_lib[200u * 140u];
     static char s_ids[199][160];
     static const char *s_supplied[200];
-    VerbaLinea lib = {s_lib, sizeof(s_lib), 0ULL};
+    VerbaLinea lib = {s_lib, EMBED_SIZEOF(s_lib), 0ULL};
     for (unsigned int at = 0u; at < 200u; at += 1u)
     {
         char name[120];
-        VerbaLinea name_line = {name, sizeof(name), 0ULL};
+        VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&name_line, "a_test_of_a_name_long_enough_that_two_hundred_of_them_pass_the_harness_list_of_"
                                   "names_by_far_");
         mmgr_line_decimal(&name_line, at, 3u);
@@ -577,7 +578,7 @@ void test_names_past_what_a_run_gives_the_harness_run_their_target_whole(void)
         mmgr_line_put(&lib, "() {}\n");
         if (at < 199u)
         {
-            VerbaLinea id = {s_ids[at], sizeof(s_ids[at]), 0ULL};
+            VerbaLinea id = {s_ids[at], EMBED_SIZEOF(s_ids[at]), 0ULL};
             mmgr_line_put(&id, "big/src/lib.rs::");
             mmgr_line_put(&id, name);
             (void)mmgr_line_finish(&id);
@@ -595,12 +596,12 @@ void test_names_past_what_a_run_gives_the_harness_run_their_target_whole(void)
     run_made(dir);
     static char s_failed[256];
     static char s_panic[512];
-    VerbaLinea failed = {s_failed, sizeof(s_failed), 0ULL};
+    VerbaLinea failed = {s_failed, EMBED_SIZEOF(s_failed), 0ULL};
     mmgr_line_put(&failed, "test ");
     mmgr_line_put(&failed, s_ids[1] + 16u);
     mmgr_line_put(&failed, " ... FAILED\n");
     (void)mmgr_line_finish(&failed);
-    VerbaLinea panic = {s_panic, sizeof(s_panic), 0ULL};
+    VerbaLinea panic = {s_panic, EMBED_SIZEOF(s_panic), 0ULL};
     mmgr_line_put(&panic, "---- ");
     mmgr_line_put(&panic, s_ids[1] + 16u);
     mmgr_line_put(&panic, " stdout ----\nthread '");

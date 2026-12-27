@@ -29,9 +29,9 @@ static const char *const s_type_names[] = {"unknown", "register", "predicate", "
 
 static const char *const s_mark_names[] = {"", "-", "~", "!"};
 
-#define SASS_TYPE_COUNT (sizeof(s_type_names) / sizeof(s_type_names[0]))
+#define SASS_TYPE_COUNT (EMBED_SIZEOF(s_type_names) / EMBED_SIZEOF(s_type_names[0]))
 
-#define SASS_MARK_COUNT (sizeof(s_mark_names) / sizeof(s_mark_names[0]))
+#define SASS_MARK_COUNT (EMBED_SIZEOF(s_mark_names) / EMBED_SIZEOF(s_mark_names[0]))
 
 // 1 where `character` is between one token of an instruction and the next. A listing arranges its instructions with
 // spaces, and a ruleset with tabs, and the two say the same thing. sass.krs writes `"\tIADD3 \t{to}, {left}, ..."`, and

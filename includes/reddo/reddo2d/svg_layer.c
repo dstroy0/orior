@@ -25,9 +25,9 @@ static unsigned int layer_mask_applied(SvgPaint *paint, const SvgTarget *target,
 
 embed_u32 *svg_layer_cell(const SvgPaint *paint)
 {
-    const embed_word bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32);
+    const embed_word bytes = (embed_word)paint->width * paint->height * EMBED_SIZEOF(embed_u32);
     embed_u32 *const pixels = g_platform_guard->temporary_buf_alloc(bytes, paint->owner);
-    if (pixels != NULL)
+    if (pixels != EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0, .bytes = bytes);
     }
@@ -41,7 +41,7 @@ unsigned int svg_paint_layer_opened(SvgPaint *paint, unsigned int layer)
         return REDDO2D_RANGE;
     }
     embed_u32 *const pixels = svg_layer_cell(paint);
-    if (pixels == NULL)
+    if (pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -84,11 +84,11 @@ void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, Vecto
         if ((width == 0u) || (y < top) || (y >= bottom))
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = row + left, .val = 0,
-                       .bytes = (embed_word)(right - left) * sizeof(embed_u32));
+                       .bytes = (embed_word)(right - left) * EMBED_SIZEOF(embed_u32));
             continue;
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row + left, .val = 0,
-                   .bytes = (embed_word)(first - left) * sizeof(embed_u32));
+                   .bytes = (embed_word)(first - left) * EMBED_SIZEOF(embed_u32));
         const float *const shares = paint->cover + ((embed_word)(y - top) * width);
         for (unsigned int x = 0u; x < width; x += 1u)
         {
@@ -96,7 +96,7 @@ void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, Vecto
             row[first + x] = svg_pixel_scaled(row[first + x], (embed_u32)((shares[x] * 255.0f) + 0.5f));
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row + first + width, .val = 0,
-                   .bytes = (embed_word)(right - first - width) * sizeof(embed_u32));
+                   .bytes = (embed_word)(right - first - width) * EMBED_SIZEOF(embed_u32));
     }
 }
 
@@ -184,9 +184,9 @@ static VectorTransform layer_box_map(const float *box)
 }
 
 // The run of `resource` painted apart through `content` after the units of the target, with its own clip and mask.
-// Where `region` is not NULL, it clips to that box in the units of the target. Then each pixel of `pixels` takes its
-// share of what the run gives. The answer is REDDO2D_READ, REDDO2D_RANGE past REDDO2D_SVG_USES, REDDO2D_NO_CELL, or the
-// refusal of a paint inside
+// Where `region` is not EMBED_NULL, it clips to that box in the units of the target. Then each pixel of `pixels` takes
+// its share of what the run gives. The answer is REDDO2D_READ, REDDO2D_RANGE past REDDO2D_SVG_USES, REDDO2D_NO_CELL, or
+// the refusal of a paint inside
 static unsigned int layer_resource_applied(const SvgPaint *paint, const SvgTarget *target,
                                            const Reddo2dSvgResource *resource, VectorTransform content,
                                            const float *region, embed_u32 *pixels)
@@ -204,7 +204,7 @@ static unsigned int layer_resource_applied(const SvgPaint *paint, const SvgTarge
     inner.first_layer = resource->first_layer;
     inner.clip = (resource->kind == REDDO2D_SVG_CLIP) ? 1u : 0u;
     inner.stack[0] = svg_layer_cell(&inner);
-    if (inner.stack[0] == NULL)
+    if (inner.stack[0] == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -216,7 +216,7 @@ static unsigned int layer_resource_applied(const SvgPaint *paint, const SvgTarge
     answer = ((answer == REDDO2D_READ) && (resource->kind == REDDO2D_SVG_MASK) && (style->mask.length != 0u))
                  ? layer_mask_applied(&inner, target, style->mask, inner.stack[0])
                  : answer;
-    if ((answer == REDDO2D_READ) && (region != NULL))
+    if ((answer == REDDO2D_READ) && (region != EMBED_NULL))
     {
         svg_box_clipped(&inner, inner.stack[0], region, target->to_pixels);
     }
@@ -253,13 +253,13 @@ static unsigned int layer_clip_applied(SvgPaint *paint, const SvgTarget *target,
     {
         // a clip in the units of an empty box clips all
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
-                   .bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32));
+                   .bytes = (embed_word)paint->width * paint->height * EMBED_SIZEOF(embed_u32));
         return answer;
     }
     // the transform of the clip goes outside the units of its box
     EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = content,
                .then = (in_box == 1u) ? layer_box_map(target->box) : SVG_IDENTITY, .transform_out = &content);
-    return layer_resource_applied(paint, target, resource, content, NULL, pixels);
+    return layer_resource_applied(paint, target, resource, content, EMBED_NULL, pixels);
 }
 
 // The length `name` of the element `node` into `length`, of `reference` for a %, or `first` where the element gives
@@ -309,7 +309,7 @@ static unsigned int layer_mask_applied(SvgPaint *paint, const SvgTarget *target,
     {
         // a mask in the units of an empty box hides all
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
-                   .bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32));
+                   .bytes = (embed_word)paint->width * paint->height * EMBED_SIZEOF(embed_u32));
         return answer;
     }
     const float *const box = target->box;

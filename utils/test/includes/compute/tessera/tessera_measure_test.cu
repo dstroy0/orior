@@ -40,21 +40,21 @@ static int measure_test_child_ends(unsigned long long *failed)
 #if defined(_WIN32)
     STARTUPINFOA startup;
     PROCESS_INFORMATION child;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .bytes = sizeof(startup), .val = 0);
-    startup.cb = sizeof(startup);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = sizeof(child), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .bytes = EMBED_SIZEOF(startup), .val = 0);
+    startup.cb = EMBED_SIZEOF(startup);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = EMBED_SIZEOF(child), .val = 0);
     char command[] = "cmd.exe /c exit 0";
-    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &startup,
-                        &child))
+    if (!CreateProcessA(EMBED_NULL, command, EMBED_NULL, EMBED_NULL, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW,
+                        EMBED_NULL, EMBED_NULL, &startup, &child))
     {
         *failed += 1ULL;
         return 1;
     }
     TesseraProcess *const process = tessera_process_open(child.dwProcessId);
-    const int lived = (process != NULL) && tessera_process_lives(process);
+    const int lived = (process != EMBED_NULL) && tessera_process_lives(process);
     ResumeThread(child.hThread);
     WaitForSingleObject(child.hProcess, INFINITE);
-    const int ended = (process != NULL) && !tessera_process_lives(process);
+    const int ended = (process != EMBED_NULL) && !tessera_process_lives(process);
     tessera_process_release(process);
     CloseHandle(child.hThread);
     CloseHandle(child.hProcess);
@@ -76,11 +76,11 @@ static int measure_test_child_ends(unsigned long long *failed)
     kernel_close(ready[0]);
     // a pid is positive, which fits in an unsigned long long
     TesseraProcess *const process = tessera_process_open((unsigned long long)child);
-    const int lived = (process != NULL) && tessera_process_lives(process);
+    const int lived = (process != EMBED_NULL) && tessera_process_lives(process);
     kernel_close(ready[1]);
     int status = 0;
     kernel_waitpid(child, &status, 0);
-    const int ended = (process != NULL) && !tessera_process_lives(process);
+    const int ended = (process != EMBED_NULL) && !tessera_process_lives(process);
     tessera_process_release(process);
 #endif
     {
@@ -122,14 +122,14 @@ int program_main(int word_count, char **words)
     unsigned long long luid = 0ULL;
 #if defined(_WIN32)
     LUID adapter;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &adapter, .src = properties.luid, .bytes = sizeof(adapter));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &adapter, .src = properties.luid, .bytes = EMBED_SIZEOF(adapter));
     // the high part is a signed long whose bits form the upper word of the luid
     luid = ((unsigned long long)(unsigned long)adapter.HighPart << 32u) | adapter.LowPart;
 #endif
     TesseraMeasure *const measure = tessera_measure_open(device, luid);
-    failed += (measure != NULL) ? 0ULL : 1ULL;
+    failed += (measure != EMBED_NULL) ? 0ULL : 1ULL;
     cases += 1ULL;
-    if (measure == NULL)
+    if (measure == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -153,7 +153,7 @@ int program_main(int word_count, char **words)
     unsigned long long used_before = 0ULL;
     const int read_before = reported ? tessera_self_measure(luid, &used_before)
                                      : tessera_measure_process(measure, measure_test_self(), &used_before);
-    void *block = NULL;
+    void *block = EMBED_NULL;
     const int allocated =
         platform_device_room_taken(MEASURE_TEST_BYTES, platform_place_g_program_owner, 1, (void **)&block);
     const int touched = allocated && (platform_device_filled(block, (unsigned char)(0x5A), MEASURE_TEST_BYTES)) &&
@@ -208,7 +208,7 @@ int program_main(int word_count, char **words)
     }
     platform_device_given(block, platform_place_g_program_owner);
     TesseraProcess *const self = tessera_process_open(measure_test_self());
-    failed += ((self != NULL) && tessera_process_lives(self)) ? 0ULL : 1ULL;
+    failed += ((self != EMBED_NULL) && tessera_process_lives(self)) ? 0ULL : 1ULL;
     cases += 1ULL;
     tessera_process_release(self);
     // the count of cases is two, widened

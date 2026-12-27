@@ -73,7 +73,7 @@ static void check_that(int passed, const char *what)
 static unsigned int check_records_counted(const char *name)
 {
     static unsigned char s_gathered[4096];
-    const unsigned long long size = qry_member_gathered(name, s_gathered, sizeof(s_gathered));
+    const unsigned long long size = qry_member_gathered(name, s_gathered, EMBED_SIZEOF(s_gathered));
     unsigned int counted = 0u;
     for (unsigned long long at = 0ULL; (size != QRY_MEMBER_UNREAD) && (at < size); at += 1ULL)
     {
@@ -87,7 +87,7 @@ static unsigned int check_named_counted(const char *name)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     unsigned int counted = 0u;
     while (qry_member_read(&at, &record))
     {
@@ -105,9 +105,9 @@ static unsigned int check_named_counted(const char *name)
 static unsigned int check_listed(unsigned int *written, unsigned int room)
 {
     unsigned int written_count = 0u;
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long list_size = 0ULL;
-    const int listed = qry_member_blob("questions.txt", &list, &list_size, NULL);
+    const int listed = qry_member_blob("questions.txt", &list, &list_size, EMBED_NULL);
     check_that(listed, "the dry channel passed its list to the run's buffer");
     unsigned long long at_line = 0ULL;
     while (listed && (at_line < list_size) && (written_count < room))
@@ -115,18 +115,18 @@ static unsigned int check_listed(unsigned int *written, unsigned int room)
         const unsigned char *const line_end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = list + at_line, .bytes = (embed_word)(list_size - at_line), .val = '\n');
         const embed_word line_length =
-            (line_end != NULL) ? (embed_word)(line_end - (list + at_line)) : (embed_word)(list_size - at_line);
+            (line_end != EMBED_NULL) ? (embed_word)(line_end - (list + at_line)) : (embed_word)(list_size - at_line);
         char line[256];
-        const embed_word copied = (line_length < (sizeof(line) - 1u)) ? line_length : (sizeof(line) - 1u);
+        const embed_word copied = (line_length < (EMBED_SIZEOF(line) - 1u)) ? line_length : (EMBED_SIZEOF(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = list + at_line, .bytes = copied);
         line[copied] = '\0';
         at_line += (unsigned long long)line_length + 1ULL;
         char code_name[256];
-        const unsigned char *code = NULL;
+        const unsigned char *code = EMBED_NULL;
         unsigned long long code_size = 0ULL;
         PlatformFields scanned;
         if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u))) &&
-            qry_member_blob(code_name, &code, &code_size, NULL) && (code_size >= 2ULL))
+            qry_member_blob(code_name, &code, &code_size, EMBED_NULL) && (code_size >= 2ULL))
         {
             written[written_count] = (unsigned int)code[0] | ((unsigned int)code[1] << 8u);
             written_count += 1u;
@@ -149,14 +149,14 @@ int program_main(int count, char **words)
     }
     // the run the check runs in
     (void)words;
-    check_that(qry_member_run() != NULL, "the check runs in a run");
+    check_that(qry_member_run() != EMBED_NULL, "the check runs in a run");
     // the airlock lets a round through only where the carrier reads a gated list (run_channel_checked). The dry
     // carrier reads none. The check names a list, and thus the round passes the airlock as a live round does
-    const char *const carrier[] = {"dry", "--gated", "gated.txt", NULL};
+    const char *const carrier[] = {"dry", "--gated", "gated.txt", EMBED_NULL};
     check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens");
     RunQuestion *const pool = (RunQuestion *)platform_cell_cleared(
-        CHECK_QUESTIONS, sizeof(RunQuestion), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (pool == NULL)
+        CHECK_QUESTIONS, EMBED_SIZEOF(RunQuestion), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (pool == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -222,15 +222,15 @@ int program_main(int count, char **words)
     // lists
     {
         char table[RUN_PATH_MAX_LEN];
-        VerbaLinea table_line = mmgr_line_over(table, sizeof(table));
+        VerbaLinea table_line = mmgr_line_over(table, EMBED_SIZEOF(table));
         mmgr_line_put(&table_line, words[1]);
         mmgr_line_put(&table_line, ".faulted.txt");
         (void)mmgr_line_finish(&table_line);
         static const char s_faulted_lines[] = "0000000000000005 0000000000000000 instruction\n"
                                               "000000000000000c 0000000000000000 exception\n";
-        check_that(qry_member_filed(table, s_faulted_lines, sizeof(s_faulted_lines) - 1u) != 0ULL,
+        check_that(qry_member_filed(table, s_faulted_lines, EMBED_SIZEOF(s_faulted_lines) - 1u) != 0ULL,
                    "the faulted table of the check goes into the run");
-        const char *const faulting_table[] = {"dry", "--gated", "gated.txt", "--faulted", table, NULL};
+        const char *const faulting_table[] = {"dry", "--gated", "gated.txt", "--faulted", table, EMBED_NULL};
         check_that(run_channel_open(faulting_table, 1000000ULL) == 1, "the channel with a faulted table opens");
         unsigned int settled_once[CHECK_SPLIT];
         for (unsigned int at = 0u; at < CHECK_SPLIT; at += 1u)
@@ -256,7 +256,7 @@ int program_main(int count, char **words)
     // for the stop below
     if (count == 3)
     {
-        const char *const panicking[] = {words[2], "panic", "--gated", "gated.txt", NULL};
+        const char *const panicking[] = {words[2], "panic", "--gated", "gated.txt", EMBED_NULL};
         check_that(run_channel_open(panicking, 1000000ULL) == 1, "the panicking carrier's channel opens");
         const unsigned int starts_before = check_records_counted("carrier_started");
         const unsigned int carried = scheduler_round(question + 2, settles + 2, CHECK_QUESTIONS - 2u);
@@ -270,16 +270,18 @@ int program_main(int count, char **words)
         for (unsigned int at = 2u; at < CHECK_QUESTIONS; at += 1u)
         {
             const int no_channel = pool[at].outcome == RUN_NO_CHANNEL;
-            ended += (no_channel && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool[at].refused,
-                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "the carrier exited",
-                                                .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL))
-                         ? 1u
-                         : 0u;
-            halted += (no_channel && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool[at].refused,
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "a panic is on the line",
-                                                 .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL))
-                          ? 1u
-                          : 0u;
+            ended +=
+                (no_channel && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool[at].refused,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "the carrier exited",
+                                           .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL))
+                    ? 1u
+                    : 0u;
+            halted +=
+                (no_channel && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool[at].refused,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "a panic is on the line",
+                                           .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL))
+                    ? 1u
+                    : 0u;
         }
         check_that(ended == 1u, "the carrier's ending is the answer of the one question it was carrying");
         check_that(halted == CHECK_QUESTIONS - 3u,
@@ -301,9 +303,9 @@ int program_main(int count, char **words)
     char identity[96];
     char conference[160];
     run_channel_identity(question[0], &numbered);
-    kqr_identity_text(&numbered, identity, sizeof(identity));
+    kqr_identity_text(&numbered, identity, EMBED_SIZEOF(identity));
     {
-        VerbaLinea buffer_line = mmgr_line_over(conference, sizeof(conference));
+        VerbaLinea buffer_line = mmgr_line_over(conference, EMBED_SIZEOF(conference));
         mmgr_line_put(&buffer_line, QRY_CONFERENCE_CALL);
         mmgr_line_put(&buffer_line, "_");
         mmgr_line_put(&buffer_line, identity);
@@ -349,7 +351,7 @@ int program_main(int count, char **words)
         // the carrier that follows its list: one process carries two rounds. It answers a round and waits for the
         // next, and the close of the channel ends it
         run_channel_close();
-        const char *const following[] = {words[2], "follow", "--gated", "gated.txt", NULL};
+        const char *const following[] = {words[2], "follow", "--gated", "gated.txt", EMBED_NULL};
         check_that(run_channel_open(following, 1000000ULL) == 1, "the following carrier's channel opens");
         const unsigned int follow_starts = check_records_counted("carrier_started");
         const unsigned int follow_ends = check_records_counted("carrier_ended");
@@ -379,7 +381,7 @@ int program_main(int count, char **words)
         check_that(check_records_counted("carrier_ended") == (follow_ends + 1u),
                    "the close of the channel ends the process that follows");
         run_channel_close();
-        const char *const faulting[] = {words[2], "fault", "--gated", "gated.txt", NULL};
+        const char *const faulting[] = {words[2], "fault", "--gated", "gated.txt", EMBED_NULL};
         check_that(run_channel_open(faulting, 1000000ULL) == 1, "the faulting carrier's channel opens");
         unsigned int even[CHECK_FAULTED];
         for (unsigned int at = 0u; at < CHECK_FAULTED; at += 1u)
@@ -415,7 +417,7 @@ int program_main(int count, char **words)
         // corrupt before its fault shows. Thus the channel lets go of each answer that the process gave before the
         // fault. R stores none of them, and a later run carries them again
         run_channel_close();
-        const char *const stopping[] = {words[2], "fault_address", "--gated", "gated.txt", NULL};
+        const char *const stopping[] = {words[2], "fault_address", "--gated", "gated.txt", EMBED_NULL};
         check_that(run_channel_open(stopping, 1000000ULL) == 1, "the carrier that faults on an address opens");
         RunQuestion *const *const stopped_round = question + 2u + CHECK_FAULTED;
         const unsigned int answered_before_stop = scheduler_round(stopped_round, even, CHECK_FAULTED);
@@ -428,7 +430,7 @@ int program_main(int count, char **words)
             let_go += ((before_fault->outcome == RUN_NO_CHANNEL) &&
                        (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = before_fault->refused,
                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "stopped",
-                                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL))
+                                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL))
                           ? 1u
                           : 0u;
         }
@@ -450,12 +452,12 @@ int program_main(int count, char **words)
     unsigned int stopped = 0u;
     for (unsigned int at = 0u; at < CHECK_QUESTIONS; at += 1u)
     {
-        stopped +=
-            ((pool[at].outcome == RUN_NO_CHANNEL) &&
-             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool[at].refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                         .other = "stopped", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL))
-                ? 1u
-                : 0u;
+        stopped += ((pool[at].outcome == RUN_NO_CHANNEL) &&
+                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pool[at].refused,
+                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "stopped",
+                                .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL))
+                       ? 1u
+                       : 0u;
     }
     check_that((after == 0u) && (stopped == CHECK_QUESTIONS),
                "every question after the stop is refused with the stop's reason");

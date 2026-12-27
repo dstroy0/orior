@@ -86,11 +86,11 @@ static void branch_walk_step_owned(void *context)
     BranchWalkStep *const walk = (BranchWalkStep *)context;
     {
         CliStoredText *one = cli_document_texts();
-        while ((one != NULL) && (one->walked || one->resting))
+        while ((one != EMBED_NULL) && (one->walked || one->resting))
         {
             one = one->next;
         }
-        if (one == NULL)
+        if (one == EMBED_NULL)
         {
             walk->walker->walking = walk->own ? 0 : walk->walker->walking;
             walk->ended = 1;
@@ -132,9 +132,9 @@ static void branch_walk(const DocumentBranchCtx *args)
         {
             return;
         }
-        BranchWalkStep walk = {args->walker, args->own, 0, 0, NULL};
+        BranchWalkStep walk = {args->walker, args->own, 0, 0, EMBED_NULL};
         cli_document_run(branch_walk_step_owned, &walk);
-        if (!walk.ended && walk.transferred && (walk.colored != NULL))
+        if (!walk.ended && walk.transferred && (walk.colored != EMBED_NULL))
         {
             walk.colored();
         }
@@ -169,7 +169,7 @@ void cli_document_wake(const CliDocumentCtx *args)
     }
     unsigned int walked = 0u;
     unsigned int waiting = 0u;
-    for (const CliStoredText *text = cli_document_texts(); text != NULL; text = text->next)
+    for (const CliStoredText *text = cli_document_texts(); text != EMBED_NULL; text = text->next)
     {
         walked += text->walked ? 1u : 0u;
         waiting += (!text->walked && !text->resting) ? 1u : 0u;
@@ -188,7 +188,7 @@ void cli_document_wake(const CliDocumentCtx *args)
 void cli_document_colored_wake(void)
 {
     const DocColored colored = s_document_colored;
-    if (colored != NULL)
+    if (colored != EMBED_NULL)
     {
         colored();
     }
@@ -224,7 +224,7 @@ static void colors_to_owned(void *context)
 
 void document_colors_to(const DocumentColoredCfg *args)
 {
-    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    CliDocumentCall call = {args, 0LL, 0ULL, EMBED_NULL};
     cli_document_run(colors_to_owned, &call);
 }
 
@@ -253,7 +253,7 @@ static void walkers_owned(void *context)
 
 unsigned int document_walkers(void)
 {
-    CliDocumentCall call = {NULL, 0LL, 0ULL, NULL};
+    CliDocumentCall call = {EMBED_NULL, 0LL, 0ULL, EMBED_NULL};
     cli_document_run(walkers_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (unsigned int)call.answer;

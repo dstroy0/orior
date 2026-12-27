@@ -55,7 +55,7 @@ PLATFORM_DEVICE_KERNEL(entropy_history_kernel, const unsigned short *lanes, unsi
 extern "C" unsigned long long entropy_history_project_bytes(const unsigned long long extent[4])
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const long counted = entropy_history_windows(extent, &error);
     if (counted == ENTROPY_HISTORY_ERROR)
     {
@@ -65,10 +65,10 @@ extern "C" unsigned long long entropy_history_project_bytes(const unsigned long 
     const unsigned long long voxels = extent[1] * extent[2] * extent[3];
     // the lanes, the history, the count of the breaks and the cloud, in the order that entropy_history_project takes
     // them
-    return platform_cell_bytes(extent[0] * voxels * sizeof(unsigned short)) +
-           platform_cell_bytes(windows * voxels * sizeof(unsigned long long)) +
-           platform_cell_bytes(sizeof(unsigned long long)) +
-           platform_cell_bytes(windows * windows * sizeof(unsigned long long));
+    return platform_cell_bytes(extent[0] * voxels * EMBED_SIZEOF(unsigned short)) +
+           platform_cell_bytes(windows * voxels * EMBED_SIZEOF(unsigned long long)) +
+           platform_cell_bytes(EMBED_SIZEOF(unsigned long long)) +
+           platform_cell_bytes(windows * windows * EMBED_SIZEOF(unsigned long long));
 }
 
 extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *request, unsigned long long *broken)
@@ -83,15 +83,15 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
     const unsigned long long windows = (unsigned long long)counted;
     const unsigned long long frames = request->extent[0];
     const unsigned long long voxels = request->extent[1] * request->extent[2] * request->extent[3];
-    const unsigned long long history_bytes = windows * voxels * sizeof(unsigned long long);
-    const unsigned long long cloud_bytes = windows * windows * sizeof(unsigned long long);
+    const unsigned long long history_bytes = windows * voxels * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long cloud_bytes = windows * windows * EMBED_SIZEOF(unsigned long long);
     // The lanes cross in. The history, the count of the breaks and the cloud are temporary cells of the pool of the
     // device. Every byte is 0 at the take. The call gives them back last first before it returns, the order that the
     // temporary tier keeps
     const unsigned int place = request->place;
-    void *cell[4] = {NULL, NULL, NULL, NULL};
-    const unsigned long long cell_bytes[4] = {frames * voxels * sizeof(unsigned short), history_bytes,
-                                              sizeof(unsigned long long), cloud_bytes};
+    void *cell[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    const unsigned long long cell_bytes[4] = {frames * voxels * EMBED_SIZEOF(unsigned short), history_bytes,
+                                              EMBED_SIZEOF(unsigned long long), cloud_bytes};
     *broken = 1ULL;
     int taken = 1;
     for (unsigned int one = 0u; taken && (one < 4u); one += 1u)
@@ -113,10 +113,11 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
                                voxels, (unsigned int)windows, device_history, device_broken, device_cloud);
         ok = ENTROPY_HISTORY_STATUS_CHECK(!platform_device_waited(), device_history, error);
     }
-    ok = ok && ENTROPY_HISTORY_CHECK(platform_device_crossed_out(history->history, device_history, history_bytes) &&
-                                         platform_device_crossed_out(history->cloud, device_cloud, cloud_bytes) &&
-                                         platform_device_crossed_out(broken, device_broken, sizeof(unsigned long long)),
-                                     history->history, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         ENTROPY_HISTORY_CHECK(platform_device_crossed_out(history->history, device_history, history_bytes) &&
+                                   platform_device_crossed_out(history->cloud, device_cloud, cloud_bytes) &&
+                                   platform_device_crossed_out(broken, device_broken, EMBED_SIZEOF(unsigned long long)),
+                               history->history, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int one = 4u; one > 0u; one -= 1u)
     {
         platform_device_given(cell[one - 1u], place);

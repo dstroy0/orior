@@ -51,9 +51,9 @@ typedef struct
     unsigned int to;
 } Reference;
 
-// The table: its cell, NULL for none, how many files and references it holds, and where its bytes start in the cell.
-// Also how many rows it lists, the name of the search with its bytes, and the report with its bytes. Last, whether its
-// rows are the callers of a function in place of the references of a name
+// The table: its cell, EMBED_NULL for none, how many files and references it holds, and where its bytes start in the
+// cell. Also how many rows it lists, the name of the search with its bytes, and the report with its bytes. Last,
+// whether its rows are the callers of a function in place of the references of a name
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -140,28 +140,28 @@ typedef struct
 } ReferencesCtx;
 
 // the place in the cell of the file `at_`'s record and of the reference `at_`'s record
-#define REFERENCES_FILE_AT(at_) ((unsigned long long)(at_) * sizeof(ReferencesFile))
+#define REFERENCES_FILE_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(ReferencesFile))
 #define REFERENCES_ONE_AT(at_)                                                                                         \
-    (REFERENCES_FILE_AT(s_references.files) + ((unsigned long long)(at_) * sizeof(Reference)))
+    (REFERENCES_FILE_AT(s_references.files) + ((unsigned long long)(at_) * EMBED_SIZEOF(Reference)))
 
 // The servers write the editor's text of the tree's file at `path` a window at a time into a cell of the code's own.
-// A NUL follows the text, and the tree gives the cell back. Returns the cell, or NULL where the editor holds no text or
-// the pool cannot meet the cell
+// A NUL follows the text, and the tree gives the cell back. Returns the cell, or EMBED_NULL where the editor holds no
+// text or the pool cannot meet the cell
 static char *references_open_text(const OpenTextCfg *args)
 {
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(servers_path_size_type.text_measure, ServersPathSizeTypeCfg, .path = args->path,
                     .size_pointer = &size))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_code_owner);
     VerbaLinea line = {text, size + 1ULL, 0ULL};
-    if ((text == NULL) || !EMBED_CALL(servers_path_out_err_msg_from_to.text_get, ServersPathOutErrMsgFromToCfg,
-                                      .path = args->path, .out = &line))
+    if ((text == EMBED_NULL) || !EMBED_CALL(servers_path_out_err_msg_from_to.text_get, ServersPathOutErrMsgFromToCfg,
+                                            .path = args->path, .out = &line))
     {
         g_platform_guard->buf_release(text, g_code_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     *args->size = mmgr_line_finish(&line);
     return text;
@@ -179,7 +179,7 @@ static void references_each(const UsageCfg *args)
     const int same = (read->count != 0u) &&
                      cellul.eq(&(CatenaFinitaCfg){
                          .src = read->last_path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN});
-    unsigned int files = (unsigned int)(platform_text_size(&read->files) / sizeof(ReferencesFile));
+    unsigned int files = (unsigned int)(platform_text_size(&read->files) / EMBED_SIZEOF(ReferencesFile));
     if (!same)
     {
         const ReferencesFile file = {platform_text_size(&read->bytes),
@@ -191,42 +191,42 @@ static void references_each(const UsageCfg *args)
                                      0};
         (void)mmgr_line_put_n(&read->bytes.line, args->path, path_length);
         mmgr_line_ch(&read->bytes.line, '\0');
-        (void)mmgr_line_put_n(&read->files.line, (const char *)&file, sizeof(file));
+        (void)mmgr_line_put_n(&read->files.line, (const char *)&file, EMBED_SIZEOF(file));
         memor.cpy(&(MemoriaCfg){.dst = read->last_path, .src = args->path, .bytes = (embed_word)(path_length + 1ULL)});
         files += 1u;
     }
     // the last file's count raised by one, the record read and written back
     ReferencesFile last;
-    memor.cpy(
-        &(MemoriaCfg){.dst = &last, .src = read->files.cell + ((files - 1u) * sizeof(last)), .bytes = sizeof(last)});
+    memor.cpy(&(MemoriaCfg){
+        .dst = &last, .src = read->files.cell + ((files - 1u) * EMBED_SIZEOF(last)), .bytes = EMBED_SIZEOF(last)});
     last.count += 1u;
-    memor.cpy(
-        &(MemoriaCfg){.dst = read->files.cell + ((files - 1u) * sizeof(last)), .src = &last, .bytes = sizeof(last)});
+    memor.cpy(&(MemoriaCfg){
+        .dst = read->files.cell + ((files - 1u) * EMBED_SIZEOF(last)), .src = &last, .bytes = EMBED_SIZEOF(last)});
     const Reference one = {
         platform_text_size(&read->bytes), args->length, files - 1u, args->line, args->from, args->to};
     (void)mmgr_line_put_n(&read->bytes.line, args->text, args->length);
     mmgr_line_ch(&read->bytes.line, '\0');
-    (void)mmgr_line_put_n(&read->ones.line, (const char *)&one, sizeof(one));
+    (void)mmgr_line_put_n(&read->ones.line, (const char *)&one, EMBED_SIZEOF(one));
     read->count += 1u;
     read->whole = mmgr_line_ok(&read->bytes.line) && mmgr_line_ok(&read->files.line) && mmgr_line_ok(&read->ones.line);
 }
 
 // The text of the file at `path` of the tree `root`, as the editor holds it, else as the disk keeps it. The cell goes
-// into `held_out` or `disk_out`, and the caller gives it back. Its bytes go into `size_out`. The text, or NULL where
-// neither holds it
+// into `held_out` or `disk_out`, and the caller gives it back. Its bytes go into `size_out`. The text, or EMBED_NULL
+// where neither holds it
 static const char *references_text_take(const char *root, const char *path, unsigned long long *size_out,
                                         char **held_out, unsigned char **disk_out)
 {
     *held_out = references_open_text(&(OpenTextCfg){.path = path, .size = size_out});
-    *disk_out = NULL;
-    if ((*held_out == NULL) && (root != NULL))
+    *disk_out = EMBED_NULL;
+    if ((*held_out == EMBED_NULL) && (root != EMBED_NULL))
     {
         char full[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = path, .joined = full);
         *disk_out = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = size_out,
                                .owner = g_code_owner);
     }
-    return (*held_out != NULL) ? *held_out : (const char *)*disk_out;
+    return (*held_out != EMBED_NULL) ? *held_out : (const char *)*disk_out;
 }
 
 // The place where the line after `line_ends` line ends starts in `size` bytes of `text`, `size` where the text has
@@ -238,7 +238,7 @@ static unsigned long long references_line_start(const char *text, unsigned long 
     {
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
         // a line end that chr finds lies inside the text
-        at = (end != NULL) ? ((unsigned long long)(end - text) + 1ULL) : size;
+        at = (end != EMBED_NULL) ? ((unsigned long long)(end - text) + 1ULL) : size;
     }
     return at;
 }
@@ -250,7 +250,7 @@ static unsigned long long references_line_copy(const char *text, unsigned long l
 {
     const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
     // a line end that chr finds lies inside the text
-    unsigned long long length = (end != NULL) ? ((unsigned long long)(end - text) - at) : (size - at);
+    unsigned long long length = (end != EMBED_NULL) ? ((unsigned long long)(end - text) - at) : (size - at);
     length = (length < (CLI_REFERENCES_ROW_TEXT - 1ULL)) ? length : (CLI_REFERENCES_ROW_TEXT - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = out, .src = text + at, .bytes = (embed_word)length});
     out[length] = '\0';
@@ -262,12 +262,12 @@ static unsigned long long references_line_copy(const char *text, unsigned long l
 static unsigned long long references_line_read(const char *root, const char *path, unsigned int line, char *out)
 {
     unsigned long long size = 0ULL;
-    char *held = NULL;
-    unsigned char *disk = NULL;
+    char *held = EMBED_NULL;
+    unsigned char *disk = EMBED_NULL;
     const char *const text = references_text_take(root, path, &size, &held, &disk);
     unsigned long long length = 0ULL;
     out[0] = '\0';
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         length = references_line_copy(text, size, references_line_start(text, size, line), out);
     }
@@ -300,7 +300,7 @@ EMBED_INLINE void references_layout(const ReferencesCtx *args)
     {
         ReferencesFile file;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = table->cell, .offset = REFERENCES_FILE_AT(at), .dst = &file, .bytes = sizeof(file)});
+            .cell = table->cell, .offset = REFERENCES_FILE_AT(at), .dst = &file, .bytes = EMBED_SIZEOF(file)});
         rows += 1u + (file.closed ? 0u : file.count);
     }
     table->rows = rows;
@@ -310,7 +310,7 @@ EMBED_INLINE void references_layout(const ReferencesCtx *args)
 EMBED_INLINE void references_report(const ReferencesCtx *args)
 {
     References *const table = args->table;
-    VerbaLinea line = {table->report, sizeof(table->report), 0ULL};
+    VerbaLinea line = {table->report, EMBED_SIZEOF(table->report), 0ULL};
     if (table->references == 0u)
     {
         mmgr_line_put(&line, (table->callers) ? command_line_message("references.no-callers")
@@ -323,8 +323,8 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
         const char *const references = one ? "references.reference" : "references.references";
         char found[REFERENCES_COUNT_TEXT];
         char files[REFERENCES_COUNT_TEXT];
-        VerbaLinea found_line = {found, sizeof(found), 0ULL};
-        VerbaLinea files_line = {files, sizeof(files), 0ULL};
+        VerbaLinea found_line = {found, EMBED_SIZEOF(found), 0ULL};
+        VerbaLinea files_line = {files, EMBED_SIZEOF(files), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = table->callers ? (one ? "references.caller" : "references.callers") : references,
                           .out = &found_line,
@@ -361,13 +361,13 @@ EMBED_INLINE void references_name_read(const ReferencesCtx *args)
     }
     const ReferencesRead *const read = args->read;
     Reference one;
-    memor.cpy(&(MemoriaCfg){.dst = &one, .src = read->ones.cell, .bytes = sizeof(one)});
+    memor.cpy(&(MemoriaCfg){.dst = &one, .src = read->ones.cell, .bytes = EMBED_SIZEOF(one)});
     const char *const text = read->bytes.cell + one.text;
     const unsigned long long from =
         EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = one.length, .at = one.from);
     const unsigned long long to =
         EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = one.length, .at = one.to);
-    const unsigned long long length = ((to > from) && (to - from < sizeof(table->name))) ? to - from : 0ULL;
+    const unsigned long long length = ((to > from) && (to - from < EMBED_SIZEOF(table->name))) ? to - from : 0ULL;
     memor.cpy(&(MemoriaCfg){.dst = table->name, .src = text + from, .bytes = (embed_word)length});
     table->name[length] = '\0';
     table->name_length = length;
@@ -378,13 +378,13 @@ EMBED_INLINE void references_name_read(const ReferencesCtx *args)
 EMBED_INLINE int references_collect(const ReferencesCtx *args)
 {
     References *const table = args->table;
-    memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = sizeof(*table)});
+    memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = EMBED_SIZEOF(*table)});
     ReferencesRead read;
-    memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = sizeof(read)});
+    memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = EMBED_SIZEOF(read)});
     platform_text_begun(&read.files, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&read.ones, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&read.bytes, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
-    read.whole = (read.files.cell != NULL) && (read.ones.cell != NULL) && (read.bytes.cell != NULL);
+    read.whole = (read.files.cell != EMBED_NULL) && (read.ones.cell != EMBED_NULL) && (read.bytes.cell != EMBED_NULL);
     read.root = args->root;
     int found = 0;
     if (!read.whole)
@@ -416,14 +416,14 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
         const unsigned long long ones_bytes = platform_text_size(&read.ones);
         const unsigned long long bytes = platform_text_size(&read.bytes);
         table->cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_servers_owner);
-        if (table->cell == NULL)
+        if (table->cell == EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("references.not-enough-memory-references"));
             found = -1;
         }
         else
         {
-            table->files = (unsigned int)(files_bytes / sizeof(ReferencesFile));
+            table->files = (unsigned int)(files_bytes / EMBED_SIZEOF(ReferencesFile));
             table->references = read.count;
             table->bytes_at = files_bytes + ones_bytes;
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -448,7 +448,7 @@ static void references_called_named(const CallReachedCfg *args)
 {
     // Explicit cast reads the context as the table of the search
     References *const table = (References *)args->context;
-    const unsigned long long length = (args->length < sizeof(table->name)) ? args->length : 0ULL;
+    const unsigned long long length = (args->length < EMBED_SIZEOF(table->name)) ? args->length : 0ULL;
     memor.cpy(&(MemoriaCfg){.dst = table->name, .src = args->name, .bytes = (embed_word)length});
     table->name[length] = '\0';
     table->name_length = length;
@@ -457,11 +457,11 @@ static void references_called_named(const CallReachedCfg *args)
 // the cell of `table` given back, and nothing in it
 static void references_released(References *table)
 {
-    if (table->cell != NULL)
+    if (table->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(table->cell, g_servers_owner);
     }
-    memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = sizeof(*table)});
+    memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = EMBED_SIZEOF(*table)});
 }
 
 // The end of a search put where the window's thread takes it, as a job of the references. The job drops the end of a
@@ -475,23 +475,23 @@ static void references_landed_job(void *context)
         return;
     }
     references_released(&s_landed.table);
-    memor.cpy(&(MemoriaCfg){.dst = &s_landed, .src = land, .bytes = sizeof(s_landed)});
+    memor.cpy(&(MemoriaCfg){.dst = &s_landed, .src = land, .bytes = EMBED_SIZEOF(s_landed)});
 }
 
 // A search run to its end on the thread of a worker. It holds the claim of the references only to land the end
 static void references_search(const ServersJobCfg *args)
 {
-    if (args->size < sizeof(ReferencesSearch))
+    if (args->size < EMBED_SIZEOF(ReferencesSearch))
     {
         return;
     }
     // the call reads the search where the jobs ring hands it, for as long as it runs
     const ReferencesSearch *const search = (const ReferencesSearch *)args->job;
     ReferencesLanded land;
-    memor.set(&(MemoriaCfg){.dst = &land, .val = 0, .bytes = sizeof(land)});
+    memor.set(&(MemoriaCfg){.dst = &land, .val = 0, .bytes = EMBED_SIZEOF(land)});
     land.ask = search->ask;
-    memor.cpy(&(MemoriaCfg){.dst = land.root, .src = search->root, .bytes = sizeof(land.root)});
-    VerbaLinea why = {land.why, sizeof(land.why), 0ULL};
+    memor.cpy(&(MemoriaCfg){.dst = land.root, .src = search->root, .bytes = EMBED_SIZEOF(land.root)});
+    VerbaLinea why = {land.why, EMBED_SIZEOF(land.why), 0ULL};
     land.found =
         EMBED_CALL(references_collect, ReferencesCtx, .table = &land.table, .path = search->path, .line = search->line,
                    .col = search->col, .root = search->root, .callers = search->callers, .err_msg = &why);
@@ -519,21 +519,21 @@ static void references_asked_job(void *context)
 void cli_references_begin(const CliReferencesPlaceCfg *args)
 {
     ReferencesSearch search;
-    memor.set(&(MemoriaCfg){.dst = &search, .val = 0, .bytes = sizeof(search)});
+    memor.set(&(MemoriaCfg){.dst = &search, .val = 0, .bytes = EMBED_SIZEOF(search)});
     search.line = args->line;
     search.col = args->col;
     search.callers = args->callers;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = search.path, .src = args->path, .cap = sizeof(search.path)});
-    if (args->root != NULL)
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = search.path, .src = args->path, .cap = EMBED_SIZEOF(search.path)});
+    if (args->root != EMBED_NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = search.root, .src = args->root, .cap = sizeof(search.root)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = search.root, .src = args->root, .cap = EMBED_SIZEOF(search.root)});
     }
     job_ring_run(&s_references_jobs, references_asked_job, &search.ask);
     if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = references_search, .job = &search,
-                    .size = sizeof(search)))
+                    .size = EMBED_SIZEOF(search)))
     {
         // the pool has no cell for the job, and this thread searches
-        EMBED_CALL(references_search, ServersJobCfg, .job = (const char *)&search, .size = sizeof(search));
+        EMBED_CALL(references_search, ServersJobCfg, .job = (const char *)&search, .size = EMBED_SIZEOF(search));
     }
 }
 
@@ -555,15 +555,15 @@ static void cli_references_ended_job(void *context)
     s_landed.ask = 0ULL;
     s_ask = 0ULL;
     if (!cellul.eq(&(CatenaFinitaCfg){
-            .src = s_landed.root, .other = (args->root != NULL) ? args->root : "", .cap = PATH_MAX_LEN}))
+            .src = s_landed.root, .other = (args->root != EMBED_NULL) ? args->root : "", .cap = PATH_MAX_LEN}))
     {
         // the window opened another tree since
         references_released(&s_landed.table);
         return;
     }
     references_released(&s_references);
-    memor.cpy(&(MemoriaCfg){.dst = &s_references, .src = &s_landed.table, .bytes = sizeof(s_references)});
-    memor.set(&(MemoriaCfg){.dst = &s_landed.table, .val = 0, .bytes = sizeof(s_landed.table)});
+    memor.cpy(&(MemoriaCfg){.dst = &s_references, .src = &s_landed.table, .bytes = EMBED_SIZEOF(s_references)});
+    memor.set(&(MemoriaCfg){.dst = &s_landed.table, .val = 0, .bytes = EMBED_SIZEOF(s_landed.table)});
     mmgr_line_put_n(args->err_msg, s_landed.why, s_landed.why_length);
     *args->found_out = s_landed.found;
     job->out = 1;
@@ -595,10 +595,10 @@ static int cli_references_preview_run(const CliReferencesPlaceCfg *args)
     CliReferencesPreview *const preview = args->preview_out;
     preview->count = 0u;
     unsigned long long size = 0ULL;
-    char *held = NULL;
-    unsigned char *disk = NULL;
+    char *held = EMBED_NULL;
+    unsigned char *disk = EMBED_NULL;
     const char *const text = references_text_take(args->root, args->path, &size, &held, &disk);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -680,12 +680,14 @@ EMBED_INLINE unsigned int references_view_of(const ReferencesCtx *args)
 EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
 {
     ReferencesFile file;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(args->file_at), .dst = &file, .bytes = sizeof(file)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_references.cell,
+                                                                 .offset = REFERENCES_FILE_AT(args->file_at),
+                                                                 .dst = &file,
+                                                                 .bytes = EMBED_SIZEOF(file)});
     char path[PATH_MAX_LEN];
     // the bytes at `file.path`, cut to the room, and a zero after them
     const unsigned long long path_copied =
-        (file.path_length < sizeof(path) - 1ULL) ? file.path_length : sizeof(path) - 1ULL;
+        (file.path_length < EMBED_SIZEOF(path) - 1ULL) ? file.path_length : EMBED_SIZEOF(path) - 1ULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_references.cell,
                                                                  .offset = s_references.bytes_at + file.path,
                                                                  .dst = path,
@@ -695,7 +697,7 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
     const int opened_here = at == editor_view_count();
     if (opened_here)
     {
-        const int opened = view_file_open(args->root, path, args->rows, args->columns, NULL, args->err_msg);
+        const int opened = view_file_open(args->root, path, args->rows, args->columns, EMBED_NULL, args->err_msg);
         if (opened < 0)
         {
             return -1;
@@ -720,7 +722,7 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
             &(CarcerMovableCfg){.cell = s_references.cell,
                                 .offset = REFERENCES_ONE_AT((file.first + back - 1u)),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         const ViewInput replace = {.type = VIEW_REPLACE,
                                    .text = args->name,
                                    .length = args->name_length,
@@ -805,7 +807,7 @@ int cli_references_rename(const CliReferencesPlaceCfg *args)
 static void cli_references_rows_job(void *context)
 {
     unsigned int *const rows = context;
-    *rows = (s_references.cell != NULL) ? s_references.rows : 0u;
+    *rows = (s_references.cell != EMBED_NULL) ? s_references.rows : 0u;
 }
 
 unsigned int cli_references_rows(void)
@@ -822,8 +824,10 @@ EMBED_INLINE int references_row_find(const ReferencesCtx *args)
     for (unsigned int file_at = 0u; file_at < s_references.files; file_at += 1u)
     {
         ReferencesFile file;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .dst = &file, .bytes = sizeof(file)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_references.cell,
+                                                                     .offset = REFERENCES_FILE_AT(file_at),
+                                                                     .dst = &file,
+                                                                     .bytes = EMBED_SIZEOF(file)});
         const unsigned int rows = 1u + (file.closed ? 0u : file.count);
         if (args->at < (unsigned long long)row + rows)
         {
@@ -840,19 +844,19 @@ static int cli_references_row_run(const CliReferencesAtRowCfg *args)
 {
     unsigned int file_at = 0u;
     unsigned int inside = 0u;
-    if ((s_references.cell == NULL) ||
+    if ((s_references.cell == EMBED_NULL) ||
         !EMBED_CALL(references_row_find, ReferencesCtx, .at = args->at, .files_out = &file_at, .inside_out = &inside))
     {
         return 0;
     }
     ReferencesFile file;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .dst = &file, .bytes = sizeof(file)});
-    memor.set(&(MemoriaCfg){.dst = args->row, .val = 0, .bytes = sizeof(*args->row)});
+        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .dst = &file, .bytes = EMBED_SIZEOF(file)});
+    memor.set(&(MemoriaCfg){.dst = args->row, .val = 0, .bytes = EMBED_SIZEOF(*args->row)});
     // the bytes args->at `file.path`, cut to the room, and a zero after them
-    const unsigned long long path_copied = (file.path_length < sizeof(args->row->path_copied) - 1ULL)
+    const unsigned long long path_copied = (file.path_length < EMBED_SIZEOF(args->row->path_copied) - 1ULL)
                                                ? file.path_length
-                                               : sizeof(args->row->path_copied) - 1ULL;
+                                               : EMBED_SIZEOF(args->row->path_copied) - 1ULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_references.cell,
                                                                  .offset = s_references.bytes_at + file.path,
                                                                  .dst = args->row->path_copied,
@@ -874,14 +878,15 @@ static int cli_references_row_run(const CliReferencesAtRowCfg *args)
         &(CarcerMovableCfg){.cell = s_references.cell,
                             .offset = REFERENCES_ONE_AT((file.first + inside - 1u)),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     args->row->type = CLI_REFERENCES_ROW_PLACE;
     args->row->line = one.line;
     args->row->col = one.from;
     args->row->to = one.to;
     // the bytes args->at `one.text`, cut to the room, and a zero after them
-    const unsigned long long text_copied =
-        (one.length < sizeof(args->row->text_copied) - 1ULL) ? one.length : sizeof(args->row->text_copied) - 1ULL;
+    const unsigned long long text_copied = (one.length < EMBED_SIZEOF(args->row->text_copied) - 1ULL)
+                                               ? one.length
+                                               : EMBED_SIZEOF(args->row->text_copied) - 1ULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_references.cell,
                                                                  .offset = s_references.bytes_at + one.text,
                                                                  .dst = args->row->text_copied,
@@ -932,10 +937,10 @@ static int cli_references_press_run(const CliReferencesAtRowCfg *args)
     (void)EMBED_CALL(references_row_find, ReferencesCtx, .at = args->at, .files_out = &file_at, .inside_out = &inside);
     ReferencesFile file;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .dst = &file, .bytes = sizeof(file)});
+        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .dst = &file, .bytes = EMBED_SIZEOF(file)});
     file.closed = !file.closed;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .src = &file, .bytes = sizeof(file)});
+        .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .src = &file, .bytes = EMBED_SIZEOF(file)});
     EMBED_CALL(references_layout, ReferencesCtx, .table = &s_references);
     return 0;
 }
@@ -966,7 +971,7 @@ static const char *cli_references_report_run(const CliReferencesLengthCfg *args)
         .dst = args->text_out, .src = s_references.report, .bytes = (embed_word)s_references.report_length});
     args->text_out[s_references.report_length] = '\0';
     *args->length_out = s_references.report_length;
-    if (args->name_out != NULL)
+    if (args->name_out != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){
             .dst = args->name_out, .src = s_references.name, .bytes = (embed_word)s_references.name_length});
@@ -990,7 +995,7 @@ static void cli_references_report_job(void *context)
 
 const char *cli_references_report(const CliReferencesLengthCfg *args)
 {
-    CliReferencesReportJob job = {args, NULL};
+    CliReferencesReportJob job = {args, EMBED_NULL};
     job_ring_run(&s_references_jobs, cli_references_report_job, &job);
     return job.out;
 }
@@ -1007,5 +1012,5 @@ static void cli_references_end_job(void *context)
 
 void cli_references_end(void)
 {
-    job_ring_run(&s_references_jobs, cli_references_end_job, NULL);
+    job_ring_run(&s_references_jobs, cli_references_end_job, EMBED_NULL);
 }

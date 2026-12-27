@@ -241,7 +241,8 @@ void demonstrate_bijection()
         {
             round_backward(&walk, (unsigned)round, schedule[round]);
         }
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = walk.word, .other = start.word, .bytes = sizeof(start.word)) != 0)
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = walk.word, .other = start.word,
+                       .bytes = EMBED_SIZEOF(start.word)) != 0)
         {
             round_trip_holds = false;
         }
@@ -334,7 +335,7 @@ void map_ceiling_construction()
             sha256_state_init(&flipped);
 
             embed_u32 flipped_block[16];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flipped_block, .src = block, .bytes = sizeof(block));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flipped_block, .src = block, .bytes = EMBED_SIZEOF(block));
             flipped_block[3] ^= (1u << (table_draw_next(&generator) % 32u));
 
             sha256_block_compress_partial(&plain, block, rounds);
@@ -518,7 +519,7 @@ void measure_propagation_speed()
                 block[slot] = table_draw_next(&generator);
             }
             embed_u32 flipped_block[16];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flipped_block, .src = block, .bytes = sizeof(block));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flipped_block, .src = block, .bytes = EMBED_SIZEOF(block));
             flipped_block[3] ^= (1u << (table_draw_next(&generator) % 32u));
 
             Sha256State plain;

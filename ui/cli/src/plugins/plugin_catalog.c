@@ -50,19 +50,19 @@ EMBED_INLINE int catalog_absolute(const PluginCatalogCtx *args)
 void cli_plugin_catalog_adjacent(const CliPluginCatalogCfg *args)
 {
     if ((cellul.find(&(CatenaFinitaCfg){
-             .src = args->address, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL) ||
+             .src = args->address, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != EMBED_NULL) ||
         EMBED_CALL(catalog_absolute, PluginCatalogCtx, .path = args->address))
     {
         mmgr_line_put(args->out, args->address);
         return;
     }
-    if (cellul.find(
-            &(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
+    if (cellul.find(&(CatenaFinitaCfg){
+            .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != EMBED_NULL)
     {
         const char *const cut = EMBED_CALL(
             text_byte.last, TextByteCfg, .text = args->base,
             .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
-        if (cut != NULL)
+        if (cut != EMBED_NULL)
         {
             mmgr_line_put_n(args->out, args->base, (unsigned long long)(cut - args->base));
             mmgr_line_ch(args->out, '/');
@@ -121,7 +121,7 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
             return 0;
         }
     }
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_lists) / sizeof(s_lists[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_lists) / EMBED_SIZEOF(s_lists[0])); at += 1u)
     {
         const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                               .object = args->entry_u32, .name = s_lists[at]);
@@ -160,6 +160,6 @@ const char *cli_plugin_catalog_field(const CliPluginCatalogJsonCfg *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->entry_u32, .name = args->name),
-                   .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+                   .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }

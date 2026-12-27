@@ -59,10 +59,10 @@ unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
                                                   : skeleton_text_replaced(&put);
     }
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = args->run);
-    if (args->run->cell != NULL)
+    if (args->run->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(args->run->cell, g_skeleton_owner);
-        args->run->cell = NULL;
+        args->run->cell = EMBED_NULL;
     }
     return taken ? args->run->line : 0u;
 }
@@ -82,9 +82,9 @@ R2dSkeletonFieldCfg skeleton_read_field_read(const SkeletonReadCfg *args)
 const char *skeleton_read_field_export_text(const SkeletonReadCfg *args)
 {
     const char *const text = EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = args->at);
-    const int fits = (text != NULL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_ART_PATH) <
-                                        R2D_SKELETON_FIELD_LONG);
-    return fits ? text : NULL;
+    const int fits = (text != EMBED_NULL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
+                                                         .cap = REDDO2D_ART_PATH) < R2D_SKELETON_FIELD_LONG);
+    return fits ? text : EMBED_NULL;
 }
 
 void skeleton_read_field_export_put(const SkeletonReadCfg *args)

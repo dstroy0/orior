@@ -91,7 +91,7 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
             {
                 // with no names to write, the code counts every function
                 const int retained =
-                    (args->names == NULL) ||
+                    (args->names == EMBED_NULL) ||
                     ((count < capacity) &&
                      EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->names[count], .capacity = NAME_MAX_LEN,
                                 .text = args->ir + name, .length = name_end - name));
@@ -213,7 +213,7 @@ EMBED_INLINE int read_prefix(const DisasmVerifyReadCtx *args)
 {
     static const char *const prefixes[] = {"lock",   "rep", "repe", "repz",    "repne", "repnz",
                                            "data16", "cs",  "ds",   "notrack", "bnd"};
-    for (unsigned int each = 0u; each < (sizeof(prefixes) / sizeof(prefixes[0])); each += 1u)
+    for (unsigned int each = 0u; each < (EMBED_SIZEOF(prefixes) / EMBED_SIZEOF(prefixes[0])); each += 1u)
     {
         const unsigned long long known = cellul.len(&(CatenaFinitaCfg){.src = prefixes[each], .cap = NAME_MAX_LEN});
         if ((known == args->length) &&
@@ -226,7 +226,7 @@ EMBED_INLINE int read_prefix(const DisasmVerifyReadCtx *args)
 }
 
 // a unit put at the reading's end, its bytes zero and its length 0 for the reader to fill. The call gives the unit, or
-// NULL with the reading marked cut where its cell is full
+// EMBED_NULL with the reading marked cut where its cell is full
 EMBED_INLINE CliDisasmInstruction *read_append(const DisasmVerifyReadCtx *args)
 {
     unsigned long long address = args->address;
@@ -234,7 +234,7 @@ EMBED_INLINE CliDisasmInstruction *read_append(const DisasmVerifyReadCtx *args)
     if (args->read_state->count >= CLI_DISASM_INSTRUCTIONS)
     {
         args->read_state->cut = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     CliDisasmInstruction *const one = &args->read_state->instruction[args->read_state->count];
     one->address = address;
@@ -321,7 +321,7 @@ EMBED_INLINE int read_objdump_instruction(const DisasmVerifyReadCtx *args)
     CliDisasmInstruction *const unit =
         EMBED_CALL(read_append, DisasmVerifyReadCtx, .read_state = args->read_state, .address = address,
                    .mnemonic = text + word_text, .length = word_length);
-    if (unit == NULL)
+    if (unit == EMBED_NULL)
     {
         return 0;
     }
@@ -363,7 +363,7 @@ EMBED_INLINE int read_ghidra_instruction(const DisasmVerifyReadCtx *args)
     CliDisasmInstruction *const unit =
         EMBED_CALL(read_append, DisasmVerifyReadCtx, .read_state = args->read_state, .address = address,
                    .mnemonic = text + word_text, .length = raw ? 0ULL : word_length);
-    if (unit == NULL)
+    if (unit == EMBED_NULL)
     {
         return 0;
     }
@@ -473,7 +473,7 @@ EMBED_INLINE void read_one_spelling(const DisasmVerifyReadCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = args->mnemonic, .bytes = (embed_word)length});
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out, .size = length);
     args->out[length] = '\0';
-    for (unsigned int each = 0u; each < (sizeof(s_spellings) / sizeof(s_spellings[0])); each += 1u)
+    for (unsigned int each = 0u; each < (EMBED_SIZEOF(s_spellings) / EMBED_SIZEOF(s_spellings[0])); each += 1u)
     {
         if (cellul.eq(
                 &(CatenaFinitaCfg){.src = args->out, .other = s_spellings[each].llvm, .cap = CLI_DISASM_MNEMONIC}))

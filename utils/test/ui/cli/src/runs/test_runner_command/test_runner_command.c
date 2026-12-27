@@ -69,11 +69,11 @@ static void step_created(void)
 {
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 4u,
                .params = s_params, .params_max = 4u, .steps = s_steps, .steps_max = 4u, .request = s_args,
-               .args_max = 4u, .lists = s_lists, .lists_max = 4u, .text_out = s_text, .text_max = sizeof(s_text));
-    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "run",
-                     .group = "build", .title = "run", .file = "run.sh", .about = "", .opens = "");
-    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog,
-               .program = PROGRAM_BASH, .text = "run.sh", .tool_program = NULL, .system = 0);
+               .args_max = 4u, .lists = s_lists, .lists_max = 4u, .text_out = s_text, .text_max = EMBED_SIZEOF(s_text));
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "run", .group = "build",
+                     .title = "run", .file = "run.sh", .about = "", .opens = "");
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog, .program = PROGRAM_BASH,
+               .text = "run.sh", .tool_program = EMBED_NULL, .system = 0);
     EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
 }
 
@@ -91,11 +91,11 @@ static const char *long_made(unsigned int length)
 // the command of the step with the values: 1, or 0 with why in s_why
 static int command_made(void)
 {
-    VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    const int made = EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = ".",
-                                .catalog = &s_catalog, .step = &s_catalog.step[0], .values = &s_values,
-                                .command = &s_command, .displayed = &line, .err_msg = &err_msg);
+    VerbaLinea line = {s_displayed, EMBED_SIZEOF(s_displayed), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+    const int made = EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = ".", .catalog = &s_catalog,
+                                .step = &s_catalog.step[0], .values = &s_values, .command = &s_command,
+                                .displayed = &line, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return made;
 }
@@ -117,7 +117,7 @@ void tearDown(void)
 void test_a_bash_word_that_fills_its_room_less_the_nul_is_passed_on(void)
 {
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_VALUE,
-               .a = "input", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = "input", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "input",
                .value = long_made(TEST_BASHED - 1u));
     TEST_ASSERT_TRUE(command_made());
@@ -128,7 +128,7 @@ void test_a_bash_word_that_fills_its_room_less_the_nul_is_passed_on(void)
 void test_a_bash_word_past_its_room_refuses_the_step(void)
 {
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_VALUE,
-               .a = "input", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = "input", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "input",
                .value = long_made(TEST_BASHED));
     TEST_ASSERT_FALSE(command_made());
@@ -138,7 +138,7 @@ void test_a_bash_word_past_its_room_refuses_the_step(void)
 void test_a_bash_setting_past_its_room_refuses_the_step(void)
 {
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_ENV, .a = "INPUT",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "INPUT",
                .value = long_made(TEST_BASHED));
     TEST_ASSERT_FALSE(command_made());
@@ -150,7 +150,7 @@ void test_a_bash_setting_past_its_room_refuses_the_step(void)
 void test_a_format_past_the_room_of_its_fill_refuses_the_step(void)
 {
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_FORMAT,
-               .a = long_made(TEST_BASHED), .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = long_made(TEST_BASHED), .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     TEST_ASSERT_FALSE(command_made());
     TEST_ASSERT_EQUAL_STRING(command_line_message("runner-command.step-s-command-longer"), s_why);
 }
@@ -158,7 +158,7 @@ void test_a_format_past_the_room_of_its_fill_refuses_the_step(void)
 void test_a_format_that_fills_its_room_less_the_nul_is_a_word(void)
 {
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_FORMAT,
-               .a = long_made(TEST_BASHED - 1u), .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = long_made(TEST_BASHED - 1u), .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     TEST_ASSERT_TRUE(command_made());
     const char *const last = s_command.words.word_text[s_command.words.count - 1u];
     TEST_ASSERT_EQUAL_UINT64(TEST_BASHED - 1u, cellul.len(&(CatenaFinitaCfg){.src = last, .cap = 2u * TEST_BASHED}));

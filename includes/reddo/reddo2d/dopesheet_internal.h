@@ -23,9 +23,9 @@ void dopesheet_time_curve_put(VerbaLinea *out, const Reddo2dDopesheetEntry *entr
 // key whose step stays and for a key with no next key, whose `step` is 0 (dopesheet_write.c)
 int dopesheet_shape_kept(Reddo2dDopesheetEntry *entry, double step);
 // The lines of the key `entry` onto `out`, from their place in `text`. The key is at the time `time`, and `next` is the
-// next key of its timeline at `next_time`, NULL where none is. A key with no curve of its own and no state, in the text
-// or now, goes as the text had it. Another key puts its statement with its curve and its states again, and the other
-// lines as the text had them (dopesheet_write.c)
+// next key of its timeline at `next_time`, EMBED_NULL where none is. A key with no curve of its own and no state, in
+// the text or now, goes as the text had it. Another key puts its statement with its curve and its states again, and the
+// other lines as the text had them (dopesheet_write.c)
 void dopesheet_key_put(VerbaLinea *out, const char *text, const Reddo2dDopesheetEntry *entry, double time,
                        const Reddo2dDopesheetEntry *next, double next_time);
 // The four numbers of the curve `curve` of the key `entry` in the text into `numbers`: cx1, cy1, cx2 and cy2. The times
@@ -33,7 +33,8 @@ void dopesheet_key_put(VerbaLinea *out, const char *text, const Reddo2dDopesheet
 void dopesheet_curve_numbers(const Reddo2dDopesheetEntry *entry, unsigned int curve, double time,
                              const Reddo2dDopesheetEntry *next, double next_time, double *numbers);
 // The curve of its own of the key `key` of `skeleton` put on `entry`, with the timeline and the values of the key.
-// `next` is the next key of its timeline, NULL where none is. Each handle goes against its key (dopesheet_curve.c)
+// `next` is the next key of its timeline, EMBED_NULL where none is. Each handle goes against its key
+// (dopesheet_curve.c)
 void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, const Reddo2dKey *next,
                            Reddo2dDopesheetEntry *entry);
 // Whether two keys lie on one timeline, as the pose finds one: one timeline of one target. A deform and a sequence
@@ -58,7 +59,7 @@ int dopesheet_color_statement(const Reddo2dDopesheetCfg *args, unsigned int time
 unsigned int dopesheet_color_group(const Reddo2dDopesheetCfg *args, unsigned int timeline);
 // The statement of the key `entry` onto `out`, with its curve of its own after its brackets, and its line end. The
 // statement is the line `statement`. The key is at the time `time` after the write. `next` is the next key of its
-// timeline after the write, at the time `next_time`, and NULL where none is (dopesheet_curve.c)
+// timeline after the write, at the time `next_time`, and EMBED_NULL where none is (dopesheet_curve.c)
 void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2dDopesheetEntry *entry, double time,
                          const Reddo2dDopesheetEntry *next, double next_time);
 // Whether the curve of `entry` to the next key is a bezier, of its own or of its time: 1, or 0 (dopesheet_curve.c)
@@ -74,8 +75,8 @@ void dopesheet_curve_split(Reddo2dDopesheetEntry *before, Reddo2dDopesheetEntry 
 void dopesheet_curve_lined(Reddo2dDopesheetEntry *entry, const Reddo2dDopesheetEntry *next);
 // The handles of the automatic key `entry` at the time `time` placed from the keys before and after it, as the write
 // gives them. `previous` is the key before it in its timeline at `previous_time`, and `next` the key after it at
-// `next_time`. Each is NULL where none is. The handle out goes into the curve of the key where it is a bezier. The
-// handle in goes into the curve of the key before it where that is a bezier (dopesheet_preset.c)
+// `next_time`. Each is EMBED_NULL where none is. The handle out goes into the curve of the key where it is a bezier.
+// The handle in goes into the curve of the key before it where that is a bezier (dopesheet_preset.c)
 void dopesheet_automatic_placed(Reddo2dDopesheetEntry *entry, double time, Reddo2dDopesheetEntry *previous,
                                 double previous_time, const Reddo2dDopesheetEntry *next, double next_time);
 // whether the key `key` of the skeleton lies on the timeline that a new key of a put goes on
@@ -90,7 +91,7 @@ typedef int (*DopesheetStatementPut)(const Reddo2dDopesheetCfg *args, VerbaLinea
 // bytes.
 //
 // The new length goes into `length_out`, and the count of the keys into `entries_count_out`. The answer is the new
-// key, or NULL where the keys or the text have no room (dopesheet_key.c)
+// key, or EMBED_NULL where the keys or the text have no room (dopesheet_key.c)
 Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, DopesheetKeyHit hit,
                                             DopesheetStatementPut put, unsigned int timeline);
 

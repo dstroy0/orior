@@ -22,7 +22,7 @@ static char s_said[1u << 14u];
 
 static void said_n(const char *word, const char *text, unsigned long long size)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     mmgr_line_put_n(&line, text, size);
@@ -58,7 +58,7 @@ static void err_line_given(const CommandLineTextSizeCtx *args)
 // its title in lower case
 static const char *const s_titles[4] = {"", "Build", "Test", "View"};
 static const char *const s_words[4] = {"", "build", "test", "view"};
-static const char *const s_groups[4] = {"", "build", "test", NULL};
+static const char *const s_groups[4] = {"", "build", "test", EMBED_NULL};
 static const char *const s_splits[4] = {"", "", "subject", ""};
 
 static void copied(char *out, const char *text)
@@ -68,7 +68,7 @@ static void copied(char *out, const char *text)
 
 static unsigned int menu_groups_given(const CommandsMenuGroupsCfg *args)
 {
-    if (s_groups[args->menu] == NULL)
+    if (s_groups[args->menu] == EMBED_NULL)
     {
         return 0u;
     }
@@ -129,7 +129,7 @@ static CommandLineItem *items_alloc_given(const MenusCfg *args)
 {
     if ((args->count == 0u) || s_items_refused)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     s_cells_taken += 1u;
     return s_cells[s_cells_taken - 1u];
@@ -137,7 +137,7 @@ static CommandLineItem *items_alloc_given(const MenusCfg *args)
 
 static void items_release_given(const MenusCfg *args)
 {
-    if (args->items != NULL)
+    if (args->items != EMBED_NULL)
     {
         s_cells_taken -= 1u;
     }
@@ -153,7 +153,7 @@ static unsigned int menu_items_given(const CommandsMenuCapacityCfg *args)
 {
     unsigned int count = 0u;
     const CommandLineItem *const rows = rows_of(1u, &count);
-    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * sizeof(CommandLineItem)});
+    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * EMBED_SIZEOF(CommandLineItem)});
     return count;
 }
 
@@ -168,7 +168,7 @@ static unsigned int menu_rows_given(const MenusCfg *args)
 {
     unsigned int count = 0u;
     const CommandLineItem *const rows = rows_of(args->list, &count);
-    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * sizeof(CommandLineItem)});
+    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * EMBED_SIZEOF(CommandLineItem)});
     return count;
 }
 
@@ -240,7 +240,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CommandLineNsTable s_test_line = {.out = out_given, .err = err_given};
@@ -315,7 +315,7 @@ static int job_of(unsigned int menu, const char *const *words, unsigned int coun
 static const char *no_name(const char *name)
 {
     static char s_text[1024];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "command-line-menus.no-imp-names-what",
                                            .out = &line,
                                            .names = (const char *const[]){"title", "name", "word"},
@@ -329,8 +329,8 @@ void setUp(void)
 {
     static const char *const s_groups_of[6] = {"build", "test", "test", "test", "lint", "more"};
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = s_long_args, .val = 'z', .bytes = sizeof(s_long_args) - 1u});
-    s_long_args[sizeof(s_long_args) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long_args, .val = 'z', .bytes = EMBED_SIZEOF(s_long_args) - 1u});
+    s_long_args[EMBED_SIZEOF(s_long_args) - 1u] = '\0';
     s_said[0] = '\0';
     s_cells_taken = 0u;
     s_items_refused = 0;
@@ -340,13 +340,13 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_given;
     s_refused = 0u;
     s_taken = 0u;
-    memor.set(&(MemoriaCfg){.dst = s_jobs, .val = 0, .bytes = sizeof(s_jobs)});
+    memor.set(&(MemoriaCfg){.dst = s_jobs, .val = 0, .bytes = EMBED_SIZEOF(s_jobs)});
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         s_jobs[at].id = at;
         s_jobs[at].group = s_groups_of[at];
     }
-    memor.set(&(MemoriaCfg){.dst = &s_catalog, .val = 0, .bytes = sizeof(s_catalog)});
+    memor.set(&(MemoriaCfg){.dst = &s_catalog, .val = 0, .bytes = EMBED_SIZEOF(s_catalog)});
     s_catalog.job = s_jobs;
     s_catalog.jobs = 6u;
 }
@@ -385,7 +385,7 @@ void test_a_menus_commands_are_written_as_imp_lines_marked_where_they_act_in_the
 {
     TEST_ASSERT_EQUAL_INT(0, lines_of(3u, "/tree"));
     char expected[4096];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "|out:imp view run <file>|out:imp view open  *|out:imp view width <n>"
                          "|out:imp view more deep x");
     // the chain of `loop` stops at its depth, and writes the row there whole
@@ -429,7 +429,7 @@ void test_a_menu_that_splits_its_jobs_names_each_subject_once(void)
 
 void test_a_menu_of_jobs_with_no_tree_says_there_is_no_project(void)
 {
-    TEST_ASSERT_EQUAL_INT(NO_CODE, lines_of(1u, NULL));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, lines_of(1u, EMBED_NULL));
     const char *const why = command_line_message("command-line.no-orior-project-here");
     CLI_TEST_ASSERT_CONTAINS(why, s_said);
     CLI_TEST_ASSERT_NOT_CONTAINS("catalog:", s_said);
@@ -460,9 +460,9 @@ void test_a_job_that_is_not_there_says_why(void)
 
 void test_a_menu_of_jobs_with_no_word_lists_its_lines(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, job_of(1u, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, job_of(1u, EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS("|out:imp build run <file>|", s_said);
-    TEST_ASSERT_EQUAL_INT(0, job_of(2u, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, job_of(2u, EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS("|out:alpha|out:beta", s_said);
 }
 
@@ -486,7 +486,7 @@ void test_a_subject_that_the_menu_does_not_have_says_what_it_names(void)
     const char *const words[1] = {"gamma"};
     TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(2u, words, 1u));
     char expected[1100];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "|catalog:/tree|err:");
     mmgr_line_put(&line, no_name("gamma"));
     (void)mmgr_line_finish(&line);
@@ -500,8 +500,8 @@ void test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_em
     TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(1u, words, 1u));
     TEST_ASSERT_EQUAL_STRING("|err:no tree named", s_said);
     static char s_long[4200];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     s_tree_why = s_long;
     s_said[0] = '\0';
     TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(1u, words, 1u));
@@ -511,8 +511,8 @@ void test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_em
 void test_a_subject_or_job_name_past_the_room_of_its_why_goes_out_empty(void)
 {
     static char s_long[4200];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     const char *const subject[1] = {s_long};
     TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(2u, subject, 1u));
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|err:", s_said);

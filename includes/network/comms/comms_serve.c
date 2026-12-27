@@ -53,7 +53,7 @@ int comms_serve_answer(const InterfaceServeCtx *args)
 int comms_serve_reject(const InterfaceServeCtx *args)
 {
     char answer[ERR_MSG_MAX_LEN + 8u];
-    VerbaLinea out = {answer, sizeof(answer), 0ULL};
+    VerbaLinea out = {answer, EMBED_SIZEOF(answer), 0ULL};
     mmgr_line_ch(&out, IPC_TYPE_REFUSED);
     mmgr_line_put_n(&out, args->why, args->size);
     return EMBED_CALL(comms_serve_answer, InterfaceServeCtx, .joined = args->joined, .bytes = out.out, .size = out.at);
@@ -71,7 +71,7 @@ static int serve_recv(const CommsRecvCfg *args)
         return 0;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     Region region;
     const int has_region = (size > IPC_ENTRY_BODY);
     if (has_region && !EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &region,
@@ -132,9 +132,9 @@ static int serve_recv(const CommsRecvCfg *args)
 int comms_serve_send(const InterfaceServeCtx *args)
 {
     char head[NAME_MAX_LEN * 3u + 512u];
-    VerbaLinea prefix = {head, sizeof(head), 0ULL};
+    VerbaLinea prefix = {head, EMBED_SIZEOF(head), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int inline_body = (args->entry->size <= TRANSFER_SMALL);
     const char *const body = args->entry->has_region ? (const char *)args->entry->region.view : args->entry->body;
     mmgr_line_ch(&prefix, IPC_TYPE_MESSAGE);
@@ -158,11 +158,11 @@ int comms_serve_send(const InterfaceServeCtx *args)
                                      (unsigned char)((size >> 16u) & 0xffu), (unsigned char)((size >> 24u) & 0xffu)};
     const int sent =
         EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end, .bytes_read = length,
-                   .size = sizeof(length), .region = inline_body ? NULL : &args->entry->region) &&
+                   .size = EMBED_SIZEOF(length), .region = inline_body ? EMBED_NULL : &args->entry->region) &&
         EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end, .bytes_read = prefix.out,
-                   .size = prefix.at, .region = NULL) &&
+                   .size = prefix.at, .region = EMBED_NULL) &&
         (!inline_body || EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end,
-                                    .bytes_read = body, .size = args->entry->size, .region = NULL));
+                                    .bytes_read = body, .size = args->entry->size, .region = EMBED_NULL));
     if (sent && !inline_body)
     {
         EMBED_CALL(comms_channel_bytes.transfer, CommsChannelBytesCfg, .channel = args->entry->channel,
@@ -186,7 +186,7 @@ int comms_serve_may_join(const InterfaceServeCtx *args)
 {
     const char *key = args->key;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int supplied = 0u;
     if (EMBED_CALL(comms_process.is_persistent, CommsProcessCfg, .key = key))
     {

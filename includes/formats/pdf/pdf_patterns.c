@@ -34,15 +34,14 @@ static int shading_colored(PdfDocument *document, PdfShading *shading)
     const unsigned int across = placed ? SHADING_NODES : SHADING_COLORS;
     const unsigned int down = placed ? SHADING_NODES : 1u;
     const float *const domain = shading->domain;
-    Color *const table = pdf_taken(document, (unsigned long long)across * down * sizeof(Color));
-    int read = table != NULL;
+    Color *const table = pdf_taken(document, (unsigned long long)across * down * EMBED_SIZEOF(Color));
+    int read = table != EMBED_NULL;
     for (unsigned int row = 0u; read && (row < down); row += 1u)
     {
         for (unsigned int column = 0u; read && (column < across); column += 1u)
         {
-            const float in[2] = {
-                domain[0] + (((domain[1] - domain[0]) * (float)column) / (float)(across - 1u)),
-                domain[2] + (((domain[3] - domain[2]) * (float)row) / (float)SHADING_STEPS)};
+            const float in[2] = {domain[0] + (((domain[1] - domain[0]) * (float)column) / (float)(across - 1u)),
+                                 domain[2] + (((domain[3] - domain[2]) * (float)row) / (float)SHADING_STEPS)};
             read = shading_sampled(document, shading, in, placed ? 2u : 1u, &table[(row * across) + column]);
         }
     }
@@ -53,7 +52,7 @@ static int shading_colored(PdfDocument *document, PdfShading *shading)
 int pdf_shading_read(PdfDocument *document, PdfValue resources, PdfValue dictionary, const float *matrix,
                      const PdfClip *clip, PdfShading *shading)
 {
-    memor.set(&(MemoriaCfg){.dst = shading, .val = 0, .bytes = sizeof(*shading)});
+    memor.set(&(MemoriaCfg){.dst = shading, .val = 0, .bytes = EMBED_SIZEOF(*shading)});
     const long long kind = pdf_whole(pdf_key(document, dictionary, "ShadingType"), 0LL);
     if ((kind < (long long)PDF_SHADING_PLACE) || (kind > SHADING_KINDS))
     {
@@ -89,7 +88,7 @@ int pdf_shading_read(PdfDocument *document, PdfValue resources, PdfValue diction
         const int parts = pdf_numbers(document, pdf_key(document, dictionary, "Decode"), decode, 6u) == 6u;
         shading->domain[0] = decode[4];
         shading->domain[1] = decode[5];
-        return parts && ((shading->function.bytes == NULL) || shading_colored(document, shading)) &&
+        return parts && ((shading->function.bytes == EMBED_NULL) || shading_colored(document, shading)) &&
                pdf_mesh_read(document, dictionary, matrix, shading);
     }
     const unsigned int wanted = (shading->kind == PDF_SHADING_AXIS) ? 4u : 6u;
@@ -214,8 +213,9 @@ Color pdf_shading_color(const void *source, int x, int y)
             return shading->ground;
         }
         // the place is inside the box
-        const Color color = shading->pixels[((unsigned long long)(y - box->top) * (unsigned int)(box->right - box->left)) +
-                                            (unsigned int)(x - box->left)];
+        const Color color =
+            shading->pixels[((unsigned long long)(y - box->top) * (unsigned int)(box->right - box->left)) +
+                            (unsigned int)(x - box->left)];
         return (color != 0u) ? color : shading->ground;
     }
     if (shading->kind == PDF_SHADING_PLACE)
@@ -229,8 +229,7 @@ Color pdf_shading_color(const void *source, int x, int y)
     const float *const place = shading->place;
     const float along[2] = {place[2] - place[0], place[3] - place[1]};
     const float square = (along[0] * along[0]) + (along[1] * along[1]);
-    return (square > 0.0f) ? axis_color(shading, (((point[0] - place[0]) * along[0]) +
-                                                  ((point[1] - place[1]) * along[1])) /
-                                                     square)
-                           : shading->ground;
+    return (square > 0.0f)
+               ? axis_color(shading, (((point[0] - place[0]) * along[0]) + ((point[1] - place[1]) * along[1])) / square)
+               : shading->ground;
 }

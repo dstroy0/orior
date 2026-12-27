@@ -71,7 +71,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args);
 int cli_mysql_send(const CliMysqlFailureCtx *args);
 // what a server reported that went wrong, read from an error packet
 void cli_mysql_failure_get(const CliMysqlFailureCtx *args);
-// a length-encoded number at `at`, with `at` moved past it. 1, or 0 where it is NULL or runs past the end
+// a length-encoded number at `at`, with `at` moved past it. 1, or 0 where it is EMBED_NULL or runs past the end
 int cli_mysql_lenenc(const CliMysqlSizeBytesAtCtx *args);
 // a length-encoded string's start and length
 int cli_mysql_lenenc_bytes(const CliMysqlSizeBytesCtx *args);

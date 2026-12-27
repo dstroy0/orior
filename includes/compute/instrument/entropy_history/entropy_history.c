@@ -10,11 +10,11 @@
 
 long entropy_history_windows(const unsigned long long extent[4], EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENTROPY_HISTORY_ERROR;
     }
-    if (!ENTROPY_HISTORY_CHECK(extent != NULL, &extent, error, ENGINE_ERROR_REQUEST))
+    if (!ENTROPY_HISTORY_CHECK(extent != EMBED_NULL, &extent, error, ENGINE_ERROR_REQUEST))
     {
         return ENTROPY_HISTORY_ERROR;
     }
@@ -33,12 +33,13 @@ long entropy_history_windows(const unsigned long long extent[4], EngineError *er
 
 long entropy_history_begun(const EntropyHistoryProjectRequest *request, unsigned long long *broken)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENTROPY_HISTORY_ERROR;
     }
-    if (!ENTROPY_HISTORY_CHECK((request->history != NULL) && (request->volume != NULL) && (broken != NULL), request,
-                               request->error, ENGINE_ERROR_REQUEST))
+    if (!ENTROPY_HISTORY_CHECK((request->history != EMBED_NULL) && (request->volume != EMBED_NULL) &&
+                                   (broken != EMBED_NULL),
+                               request, request->error, ENGINE_ERROR_REQUEST))
     {
         return ENTROPY_HISTORY_ERROR;
     }
@@ -62,7 +63,8 @@ long entropy_history_ended(const EntropyHistoryProjectRequest *request, unsigned
                 history->cloud[(embed_word)((other * windows) + one)];
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = history->extent, .src = request->extent, .bytes = sizeof(history->extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = history->extent, .src = request->extent,
+               .bytes = EMBED_SIZEOF(history->extent));
     history->windows = windows;
     history->sample = request->sample;
     history->payload_crc = crc_words(CRC_TABLE, history->history, (embed_word)(windows * voxels));

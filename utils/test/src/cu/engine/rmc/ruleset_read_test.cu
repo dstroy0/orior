@@ -117,14 +117,14 @@ static void relation_print(const LanguageSet *set, const RulesetSchema *names, c
     }
 }
 
-// the files at `paths` read into `set` and checked against each other, and against `schema` where it is not NULL,
+// the files at `paths` read into `set` and checked against each other, and against `schema` where it is not EMBED_NULL,
 // `names` its names. Every relation written, and the set failed where it contains a verdict. 1 where it was read
 static int relations_check(const char *label, const char (*paths)[PLATFORM_PATH_BYTES], unsigned int count,
                            const RulesetCoreSchema *schema, const RulesetSchema *names, LanguageSet *set)
 {
     s_checks += 1u;
     char why[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(why, sizeof(why));
+    VerbaLinea error = mmgr_line_over(why, EMBED_SIZEOF(why));
     const int read = ruleset_relations_read(paths, count, schema, &set->memory, &set->relations, &error);
     (void)mmgr_line_finish(&error);
     if (read == 0)
@@ -180,7 +180,7 @@ static int relations_check(const char *label, const char (*paths)[PLATFORM_PATH_
 // schema, into `set`. 1 where the files were read
 static int target_check(Target *target, LanguageSet *set)
 {
-    if (target == NULL)
+    if (target == EMBED_NULL)
     {
         s_checks += 1u;
         s_failed += 1u;
@@ -189,20 +189,20 @@ static int target_check(Target *target, LanguageSet *set)
     const RulesetSchema *const schema = target->schema();
     s_checks += 1u;
     const Ruleset *const rules = target->ruleset(1);
-    s_failed += (rules == NULL) ? 1u : 0u;
+    s_failed += (rules == EMBED_NULL) ? 1u : 0u;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
         mmgr_line_put(output_line, schema->file);
         mmgr_line_put(output_line, ": ");
-        mmgr_line_put(output_line, (rules != NULL) ? "read" : "errored");
+        mmgr_line_put(output_line, (rules != EMBED_NULL) ? "read" : "errored");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
     char folder[PLATFORM_PATH_BYTES];
     char path[PLATFORM_PATH_BYTES];
-    VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
-    if (ruleset_folder(folder, sizeof(folder)) != 0)
+    VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
+    if (ruleset_folder(folder, EMBED_SIZEOF(folder)) != 0)
     {
         mmgr_line_put(&path_line, folder);
         mmgr_line_ch(&path_line, '/');
@@ -234,18 +234,18 @@ static int open_scratch(void *context, const char *bank, VerbaLinea *name)
 static void open_check(Target *target)
 {
     s_checks += 1u;
-    const Ruleset *const rules = (target != NULL) ? target->ruleset(1) : NULL;
-    const RulesetNamedScratch scratch = {open_scratch, NULL};
+    const Ruleset *const rules = (target != EMBED_NULL) ? target->ruleset(1) : EMBED_NULL;
+    const RulesetNamedScratch scratch = {open_scratch, EMBED_NULL};
     PlatformText text;
     platform_text_begun(&text, RULESET_FILE_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const char *const registers[3] = {"R1", "R0", "R7"};
     const char *const note[6] = {"0", "0", "0", "0", "0", "0"};
     const int open_written =
-        (rules != NULL) ? ruleset_form_written(rules, "word_div", registers, 3u, &scratch, &text.line) : 1;
+        (rules != EMBED_NULL) ? ruleset_form_written(rules, "word_div", registers, 3u, &scratch, &text.line) : 1;
     const int given_written =
-        (rules != NULL) ? ruleset_form_written(rules, "word_add", registers, 3u, &scratch, &text.line) : 0;
+        (rules != EMBED_NULL) ? ruleset_form_written(rules, "word_add", registers, 3u, &scratch, &text.line) : 0;
     const int structure_written =
-        (rules != NULL) ? ruleset_form_written(rules, "program_note", note, 6u, &scratch, &text.line) : 0;
+        (rules != EMBED_NULL) ? ruleset_form_written(rules, "program_note", note, 6u, &scratch, &text.line) : 0;
     platform_text_ended(&text);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -267,9 +267,10 @@ static void map_check(const char *label, const LanguageSet *from, const Language
     s_checks += 1u;
     const unsigned int room = (3u * from->relations.entry_count) + 1u;
     RulesetCoreRelation *const maps = (RulesetCoreRelation *)platform_cell_cleared(
-        room, sizeof(RulesetCoreRelation), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const unsigned int count = (maps != NULL) ? ruleset_core_map(&from->relations, &to->relations, maps, room) : 0u;
-    s_failed += (maps == NULL) ? 1u : 0u;
+        room, EMBED_SIZEOF(RulesetCoreRelation), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const unsigned int count =
+        (maps != EMBED_NULL) ? ruleset_core_map(&from->relations, &to->relations, maps, room) : 0u;
+    s_failed += (maps == EMBED_NULL) ? 1u : 0u;
     unsigned int open = 0u;
     for (unsigned int at = 0u; (at < count) && (at < room); at += 1u)
     {
@@ -337,16 +338,16 @@ int program_main(int argc, char **argv)
         const unsigned int given_count = (unsigned int)(argc - 1);
         char (*const paths)[PLATFORM_PATH_BYTES] = (char (*)[PLATFORM_PATH_BYTES])platform_cell_cleared(
             given_count, PLATFORM_PATH_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        for (unsigned int at = 0u; (paths != NULL) && (at < given_count); at += 1u)
+        for (unsigned int at = 0u; (paths != EMBED_NULL) && (at < given_count); at += 1u)
         {
             (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = argv[at + 1], .cap = PLATFORM_PATH_BYTES,
                              .dst = paths[at]);
         }
         LanguageSet given;
-        s_failed += (paths == NULL) ? 1u : 0u;
-        if (paths != NULL)
+        s_failed += (paths == EMBED_NULL) ? 1u : 0u;
+        if (paths != EMBED_NULL)
         {
-            relations_check("the files given", paths, given_count, NULL, NULL, &given);
+            relations_check("the files given", paths, given_count, EMBED_NULL, EMBED_NULL, &given);
         }
         platform_cell_released(paths, platform_place_g_program_owner);
     }

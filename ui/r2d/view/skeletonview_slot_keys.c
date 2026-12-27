@@ -144,7 +144,7 @@ unsigned int skeletonview_slot_keys_press(const SkeletonviewCtx *args)
     switch (at)
     {
     case R2D_SKELETONVIEW_SLOT_SEPARATE:
-        edited = EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = NULL);
+        edited = EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         break;
     case R2D_SKELETONVIEW_SLOT_KEYING:
         // the button beside the color with its alpha keys the alpha while Separate is on
@@ -155,7 +155,7 @@ unsigned int skeletonview_slot_keys_press(const SkeletonviewCtx *args)
         edited = EMBED_CALL(r2d_skeleton_slot.keyed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SLOT_COLOR);
         break;
     case R2D_SKELETONVIEW_SLOT_TINT:
-        edited = EMBED_CALL(r2d_skeleton_slot.tinted, R2dSkeletonEditorCfg, .key = NULL);
+        edited = EMBED_CALL(r2d_skeleton_slot.tinted, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         break;
     case R2D_SKELETONVIEW_SLOT_BLEND:
         EMBED_CALL(r2d_skeleton_bone_color.opened, R2dSkeletonEditorCfg,

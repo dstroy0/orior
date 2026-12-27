@@ -40,21 +40,21 @@ static int platform_file_passed(void *context, const char *bytes, embed_word siz
 // the line of a file written, over its buffer
 static VerbaLinea platform_file_written_line(PlatformFile *file)
 {
-    return (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u};
+    return (VerbaLinea){file->buffer, EMBED_SIZEOF(file->buffer), 0u, platform_file_passed, file, 0u};
 }
 
 // A file on `handle` in a cell of the pool, of `type` as platform_stream_opened takes it, its bytes as they are where
 // `binary` is 1. A file for update opens as a file written, except for an r, which opens as a file read. The answer
-// is NULL where the pool cannot meet the cell, and the handle stays open then
+// is EMBED_NULL where the pool cannot meet the cell, and the handle stays open then
 static PlatformFile *platform_file_over(unsigned long long handle, int type, int binary)
 {
     // A file stays open across its holder's calls until platform_file_close, as a log does for a whole run. The file
     // thus goes on the persistent tier
     PlatformFile *const file = (PlatformFile *)platform_cell_taken(
-        sizeof(PlatformFile), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (file == NULL)
+        EMBED_SIZEOF(PlatformFile), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     file->handle = handle;
     file->update = (type >= PLATFORM_STREAM_UPDATE) ? 1 : 0;
@@ -64,11 +64,11 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
     file->ended = 0;
     file->held = 0u;
     file->taken = 0u;
-    file->through = NULL;
+    file->through = EMBED_NULL;
     // A file read holds a line of one byte, with room for the terminator alone. A write to it fills the line, and
     // platform_file_failed then answers 1, as ferror does after a write to a file that the C library reads
-    file->line =
-        (file->writing != 0) ? platform_file_written_line(file) : mmgr_line_over(file->refused, sizeof(file->refused));
+    file->line = (file->writing != 0) ? platform_file_written_line(file)
+                                      : mmgr_line_over(file->refused, EMBED_SIZEOF(file->refused));
     return file;
 }
 
@@ -107,7 +107,7 @@ static void platform_file_turned_to_read(PlatformFile *file)
     file->writing = 0;
     file->held = 0u;
     file->taken = 0u;
-    file->line = mmgr_line_over(file->refused, sizeof(file->refused));
+    file->line = mmgr_line_over(file->refused, EMBED_SIZEOF(file->refused));
 }
 
 PlatformFile *platform_file_open(const char *path, const char *mode)
@@ -122,7 +122,7 @@ PlatformFile *platform_file_open(const char *path, const char *mode)
         const int plus = mode[at] == '+';
         if ((plus && (update != 0)) || (!plus && (binary != 0)))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         update = plus ? 1 : update;
         binary = plus ? binary : 1;
@@ -130,22 +130,22 @@ PlatformFile *platform_file_open(const char *path, const char *mode)
     }
     if ((type < 0) || (mode[at] != '\0'))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const int opened = (update != 0) ? (type + PLATFORM_STREAM_UPDATE) : type;
     const unsigned long long handle = platform_stream_opened(path, opened);
     if (handle == 0ULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // a file written after its end tells its end before the first write, as the C library places it
     if ((type == 2) && (platform_stream_placed(handle, 0LL, 2) < 0))
     {
         (void)platform_stream_shut(handle);
-        return NULL;
+        return EMBED_NULL;
     }
     PlatformFile *const file = platform_file_over(handle, opened, binary);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         (void)platform_stream_shut(handle);
     }
@@ -155,7 +155,7 @@ PlatformFile *platform_file_open(const char *path, const char *mode)
 PlatformFile *platform_file_input(int binary)
 {
     const unsigned long long handle = platform_stream_input();
-    return (handle == 0ULL) ? NULL : platform_file_over(handle, 0, binary);
+    return (handle == 0ULL) ? EMBED_NULL : platform_file_over(handle, 0, binary);
 }
 
 // the file of the output stream, one for the process, and 1 once it holds its line
@@ -175,7 +175,7 @@ PlatformFile *platform_file_output(void)
 
 int platform_file_flush(PlatformFile *file)
 {
-    if (file->through != NULL)
+    if (file->through != EMBED_NULL)
     {
         platform_line_flushed();
         return 0;
@@ -189,13 +189,13 @@ int platform_file_flush(PlatformFile *file)
 
 int platform_file_close(PlatformFile *file)
 {
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return PLATFORM_FILE_END;
     }
     int answer = (file->writing != 0) ? platform_file_flush(file) : 0;
     // the file of the output stream is the process's, and stays with its stream
-    if (file->through != NULL)
+    if (file->through != EMBED_NULL)
     {
         return answer;
     }
@@ -211,7 +211,7 @@ VerbaLinea *platform_file_line(PlatformFile *file)
 {
     // each write goes through the line, and a file for update turns to a file written here
     platform_file_turned_to_write(file);
-    return (file->through != NULL) ? file->through : &file->line;
+    return (file->through != EMBED_NULL) ? file->through : &file->line;
 }
 
 embed_word platform_file_write_items(const void *bytes, embed_word size, embed_word count, PlatformFile *file)
@@ -257,7 +257,7 @@ static int platform_file_refilled(PlatformFile *file)
         return 0;
     }
     // Explicit cast takes a count of at max the buffer's bytes
-    const embed_word got = (embed_word)platform_stream_got(file->handle, file->buffer, sizeof(file->buffer));
+    const embed_word got = (embed_word)platform_stream_got(file->handle, file->buffer, EMBED_SIZEOF(file->buffer));
     file->held = got;
     file->taken = 0u;
     file->ended = (got == 0u) ? 1 : 0;
@@ -291,7 +291,7 @@ unsigned long long platform_file_mark(PlatformFile *file)
 {
     // Explicit casts widen the two counts of the line to the width of the mark. The mark reads the line and writes
     // nothing. A file for update thus keeps its turn
-    const VerbaLinea *const line = (file->through != NULL) ? file->through : &file->line;
+    const VerbaLinea *const line = (file->through != EMBED_NULL) ? file->through : &file->line;
     return (unsigned long long)line->flushed + (unsigned long long)line->at;
 }
 
@@ -337,7 +337,7 @@ char *platform_file_text_read(char *out, int capacity, PlatformFile *file)
 {
     if (capacity <= 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     int byte = 0;
     int at = 0;
@@ -356,7 +356,7 @@ char *platform_file_text_read(char *out, int capacity, PlatformFile *file)
         }
     }
     out[at] = '\0';
-    return ((at == 0) && (byte == PLATFORM_FILE_END)) ? NULL : out;
+    return ((at == 0) && (byte == PLATFORM_FILE_END)) ? EMBED_NULL : out;
 }
 
 int platform_file_seek(PlatformFile *file, long long offset, int whence)
@@ -402,7 +402,7 @@ long long platform_file_tell(const PlatformFile *file)
 int platform_file_failed(const PlatformFile *file)
 {
     // a write to a file read fills its line of one byte, and the line then holds its one byte
-    const int refused = (file->writing == 0) && (file->through == NULL) && (file->line.at != 0u);
+    const int refused = (file->writing == 0) && (file->through == EMBED_NULL) && (file->line.at != 0u);
     return ((file->failed != 0) || refused) ? 1 : 0;
 }
 
@@ -452,13 +452,13 @@ static int platform_field_run(PlatformFields *fields)
     return length > 0u;
 }
 
-// The text that the next field reads: the place of the text after its whitespace, or the next run of the file. NULL
-// where a file has no next run
+// The text that the next field reads: the place of the text after its whitespace, or the next run of the file.
+// EMBED_NULL where a file has no next run
 static const char *platform_field_next(PlatformFields *fields)
 {
-    if (fields->file != NULL)
+    if (fields->file != EMBED_NULL)
     {
-        return platform_field_run(fields) ? fields->run : NULL;
+        return platform_field_run(fields) ? fields->run : EMBED_NULL;
     }
     fields->at += platform_field_spaces(fields->at);
     return fields->at;
@@ -472,7 +472,7 @@ static int platform_field_taken(PlatformFields *fields, const char *begun, const
     {
         return 0;
     }
-    if (fields->file != NULL)
+    if (fields->file != EMBED_NULL)
     {
         return *end == '\0';
     }
@@ -483,14 +483,14 @@ static int platform_field_taken(PlatformFields *fields, const char *begun, const
 int platform_fields_text(PlatformFields *fields, const char *text)
 {
     fields->at = text;
-    fields->file = NULL;
+    fields->file = EMBED_NULL;
     fields->run[0] = '\0';
     return 1;
 }
 
 int platform_fields_file(PlatformFields *fields, PlatformFile *file)
 {
-    fields->at = NULL;
+    fields->at = EMBED_NULL;
     fields->file = file;
     fields->run[0] = '\0';
     return 1;
@@ -499,17 +499,17 @@ int platform_fields_file(PlatformFields *fields, PlatformFile *file)
 int platform_field_word(PlatformFields *fields, char *word, embed_word room)
 {
     const char *const begun = platform_field_next(fields);
-    if (begun == NULL)
+    if (begun == EMBED_NULL)
     {
         return 0;
     }
     const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = begun,
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
-    if ((length == 0u) || ((word != NULL) && (length >= room)))
+    if ((length == 0u) || ((word != EMBED_NULL) && (length >= room)))
     {
         return 0;
     }
-    if (word != NULL)
+    if (word != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = begun, .bytes = length);
         word[length] = '\0';
@@ -521,7 +521,7 @@ int platform_field_word(PlatformFields *fields, char *word, embed_word room)
 static int platform_field_signed(PlatformFields *fields, long long low, long long high, long long *value)
 {
     const char *const begun = platform_field_next(fields);
-    if (begun == NULL)
+    if (begun == EMBED_NULL)
     {
         return 0;
     }
@@ -542,7 +542,7 @@ static int platform_field_unsigned(PlatformFields *fields, unsigned int base, un
                                    unsigned long long *value)
 {
     const char *const begun = platform_field_next(fields);
-    if ((begun == NULL) || (*begun == '-') || (*begun == '+'))
+    if ((begun == EMBED_NULL) || (*begun == '-') || (*begun == '+'))
     {
         return 0;
     }
@@ -561,7 +561,7 @@ int platform_field_i32(PlatformFields *fields, int *value)
 {
     long long read = 0LL;
     const int got = platform_field_signed(fields, -2147483648LL, 2147483647LL, &read);
-    if (got && (value != NULL))
+    if (got && (value != EMBED_NULL))
     {
         // Explicit cast narrows a number that the read bounds to the range of int
         *value = (int)read;
@@ -573,7 +573,7 @@ int platform_field_u32(PlatformFields *fields, unsigned int *value)
 {
     unsigned long long read = 0ULL;
     const int got = platform_field_unsigned(fields, 10u, 0xFFFFFFFFULL, &read);
-    if (got && (value != NULL))
+    if (got && (value != EMBED_NULL))
     {
         // Explicit cast narrows a number that the read bounds to 32 bits
         *value = (unsigned int)read;
@@ -585,7 +585,7 @@ int platform_field_i64(PlatformFields *fields, long long *value)
 {
     long long read = 0LL;
     const int got = platform_field_signed(fields, -9223372036854775807LL - 1LL, 9223372036854775807LL, &read);
-    if (got && (value != NULL))
+    if (got && (value != EMBED_NULL))
     {
         *value = read;
     }
@@ -596,7 +596,7 @@ int platform_field_u64(PlatformFields *fields, unsigned long long *value)
 {
     unsigned long long read = 0ULL;
     const int got = platform_field_unsigned(fields, 10u, ~0ULL, &read);
-    if (got && (value != NULL))
+    if (got && (value != EMBED_NULL))
     {
         *value = read;
     }
@@ -609,7 +609,7 @@ int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int
     {
         unsigned long long read = 0ULL;
         const int got = platform_field_unsigned(fields, 16u, 0xFFFFFFFFULL, &read);
-        if (got && (value != NULL))
+        if (got && (value != EMBED_NULL))
         {
             // Explicit cast narrows a number that the read bounds to 32 bits
             *value = (unsigned int)read;
@@ -618,7 +618,7 @@ int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int
     }
     // at max eight digits: the digits of the field, cut at the count, go to a text of their own
     const char *const begun = platform_field_next(fields);
-    if ((begun == NULL) || (digits_most > 8u))
+    if ((begun == EMBED_NULL) || (digits_most > 8u))
     {
         return 0;
     }
@@ -630,8 +630,8 @@ int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int
     digits[taken] = '\0';
     // Explicit cast narrows at max eight digits of base 16, which 32 bits hold
     const unsigned int read =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = 16u);
-    if ((taken > 0u) && (value != NULL))
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = EMBED_NULL, .base = 16u);
+    if ((taken > 0u) && (value != EMBED_NULL))
     {
         *value = read;
     }
@@ -641,13 +641,13 @@ int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int
 int platform_field_double(PlatformFields *fields, double *value)
 {
     const char *const begun = platform_field_next(fields);
-    if (begun == NULL)
+    if (begun == EMBED_NULL)
     {
         return 0;
     }
     const char *end = begun;
     const double read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = begun, .end = &end);
-    if ((end != begun) && (value != NULL))
+    if ((end != begun) && (value != EMBED_NULL))
     {
         *value = read;
     }
@@ -657,7 +657,7 @@ int platform_field_double(PlatformFields *fields, double *value)
 int platform_field_text(PlatformFields *fields, const char *text)
 {
     const char *want = text;
-    if (fields->file != NULL)
+    if (fields->file != EMBED_NULL)
     {
         // each word of the text is the next run of the file
         want += platform_field_spaces(want);
@@ -702,5 +702,5 @@ int platform_field_text(PlatformFields *fields, const char *text)
 
 int platform_fields_ended(const PlatformFields *fields)
 {
-    return (fields->file == NULL) && (*fields->at == '\0');
+    return (fields->file == EMBED_NULL) && (*fields->at == '\0');
 }

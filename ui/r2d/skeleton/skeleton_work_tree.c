@@ -20,7 +20,7 @@ void skeleton_work_row_sets_chosen(const SkeletonWorkCfg *args)
 {
     const int drawn = args->state->picked->group_picked == REDDO2D_TREE_DRAW_ORDER;
     // a cursor on a key or inside a block gives no node, and the last selection stays
-    if ((args->nodes_read->nodes == NULL) ||
+    if ((args->nodes_read->nodes == EMBED_NULL) ||
         ((args->nodes_read->count == 0u) && !drawn && !args->state->picked->deselected))
     {
         return;
@@ -114,7 +114,7 @@ void skeleton_work_skins_foreign(const SkeletonWorkCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->skins->foreign, .val = 0,
-               .bytes = sizeof(args->owns->skins->foreign));
+               .bytes = EMBED_SIZEOF(args->owns->skins->foreign));
     for (unsigned int at = 0u; at < args->skeleton->count.attachments; at += 1u)
     {
         const unsigned int skin = args->skeleton->attachments[at].skin;

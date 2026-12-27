@@ -44,7 +44,7 @@ static unsigned int s_saves;
 static void text_kept(char *out, unsigned long long capacity, const char *text, unsigned long long size)
 {
     VerbaLinea line = {out, (embed_word)capacity, 0ULL};
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         (void)mmgr_line_put_n(&line, text, size);
     }
@@ -54,12 +54,12 @@ static void text_kept(char *out, unsigned long long capacity, const char *text, 
 static void name_kept(char *out, unsigned long long capacity, const char *text)
 {
     text_kept(out, capacity, text,
-              (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = capacity}) : 0ULL);
+              (text != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = capacity}) : 0ULL);
 }
 
 static void notice_given(const NoticesCfg *args)
 {
-    name_kept(s_notice, sizeof(s_notice), args->text);
+    name_kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
 }
 
 static const char *root_given(void)
@@ -69,7 +69,7 @@ static const char *root_given(void)
 
 static int ask_given(const CliViewCommandsCfg *args)
 {
-    name_kept(s_asked, sizeof(s_asked), args->name);
+    name_kept(s_asked, EMBED_SIZEOF(s_asked), args->name);
     return 1;
 }
 
@@ -77,10 +77,10 @@ static int compare_given(const CliDiffViewSourceErrMsgCfg *args)
 {
     s_source = args->source;
     s_at = args->at_ms;
-    name_kept(s_path, sizeof(s_path), args->path);
-    name_kept(s_id, sizeof(s_id), args->id);
-    name_kept(s_other, sizeof(s_other), args->other_id);
-    text_kept(s_text, sizeof(s_text), args->text, args->size);
+    name_kept(s_path, EMBED_SIZEOF(s_path), args->path);
+    name_kept(s_id, EMBED_SIZEOF(s_id), args->id);
+    name_kept(s_other, EMBED_SIZEOF(s_other), args->other_id);
+    text_kept(s_text, EMBED_SIZEOF(s_text), args->text, args->size);
     mmgr_line_put(args->err_msg, s_why);
     *args->open_out = s_opens && !s_waits;
     return s_opens;
@@ -88,8 +88,8 @@ static int compare_given(const CliDiffViewSourceErrMsgCfg *args)
 
 static int commit_given(const CliGitRootFileCfg *args)
 {
-    name_kept(s_path, sizeof(s_path), args->file);
-    name_kept(s_id, sizeof(s_id), args->id);
+    name_kept(s_path, EMBED_SIZEOF(s_path), args->file);
+    name_kept(s_id, EMBED_SIZEOF(s_id), args->id);
     mmgr_line_put(args->out, s_given);
     mmgr_line_put(args->err_msg, s_why);
     return s_reads;
@@ -182,7 +182,7 @@ static void views_ended(void)
 void setUp(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     views_ended();
@@ -217,14 +217,14 @@ static int ran(const char *name, const char *const *words, unsigned int count)
 static void displayed(const char *text)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, "a.c", text);
-    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.c", 20u, 80u, NULL, &err_msg) >= 0, why);
+    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.c", 20u, 80u, EMBED_NULL, &err_msg) >= 0, why);
 }
 
 static void line_kept(const EachTextLengthCfg *args)
 {
-    text_kept(s_text, sizeof(s_text), args->text, args->length);
+    text_kept(s_text, EMBED_SIZEOF(s_text), args->text, args->length);
 }
 
 // ---- the cases ----
@@ -232,7 +232,7 @@ static void line_kept(const EachTextLengthCfg *args)
 void test_a_commit_compares_with_the_file_or_a_second_commit(void)
 {
     const char *const words[3] = {"a.c", "1234", "5678"};
-    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(1, ran("commit-compare", words, 1u));
     TEST_ASSERT_EQUAL_STRING("commit-compare", s_asked);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
@@ -290,8 +290,8 @@ void test_a_file_of_a_commit_opens_from_a_file_of_its_own(void)
     TEST_ASSERT_EQUAL_STRING("origin/main", s_id);
     TEST_ASSERT_NOT_NULL(cli_view_opens_taken());
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(view_file_open(s_tree, "commit_origin_main_src_a.c", 20u, 80u, NULL, &err_msg) >= 0);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_TRUE(view_file_open(s_tree, "commit_origin_main_src_a.c", 20u, 80u, EMBED_NULL, &err_msg) >= 0);
     s_reads = 0;
     TEST_ASSERT_EQUAL_INT(1, ran("commit-open", words, 2u));
     TEST_ASSERT_TRUE(file_waited());
@@ -339,23 +339,23 @@ void test_a_save_goes_over_the_view_as_one_step(void)
 
 void test_the_saves_of_the_file_go_in_a_menu(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("undo-history", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, ran("undo-history", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-file"), s_notice);
     displayed("one\n");
     s_saves = 0u;
-    TEST_ASSERT_EQUAL_INT(0, ran("undo-history", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, ran("undo-history", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("history.none"), s_notice);
     s_saves = 1u;
-    TEST_ASSERT_EQUAL_INT(1, ran("undo-history", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, ran("undo-history", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(s_at == 1000ULL);
     TEST_ASSERT_EQUAL_UINT(0u, cli_history_commands_wish_taken());
     // two groups of three rows and the line between them
     s_saves = 3u;
-    TEST_ASSERT_EQUAL_INT(1, ran("undo-history", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, ran("undo-history", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(CLI_HISTORY_WISH_MENU, cli_history_commands_wish_taken());
     TEST_ASSERT_EQUAL_UINT(7u, menus_own_count());
     s_saves = 20u;
-    TEST_ASSERT_EQUAL_INT(1, ran("undo-history", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, ran("undo-history", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(21u, menus_own_count());
     // a word names a save, and a word that is no number gives the newest
     const char *const words[2] = {"2000", "newest"};
@@ -368,11 +368,11 @@ void test_the_saves_of_the_file_go_in_a_menu(void)
 void test_the_clipboard_compares_with_the_file(void)
 {
     s_given = "ab\n";
-    TEST_ASSERT_EQUAL_INT(1, ran("compare-clipboard", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, ran("compare-clipboard", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(CLI_DIFF_VIEW_CLIPBOARD, s_source);
     TEST_ASSERT_EQUAL_STRING("ab\n", s_text);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_CHANGES, cli_view_commands_over_taken());
     s_given = "";
-    TEST_ASSERT_EQUAL_INT(0, ran("compare-clipboard", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, ran("compare-clipboard", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("clipboard.no-text"), s_notice);
 }

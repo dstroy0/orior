@@ -22,7 +22,7 @@ static const char s_reddo_path[] =
 // the icon shows a square round the prism
 static const PathIcon s_reddo_icon EMBED_UNUSED = {
     .path = s_reddo_path,
-    .length = sizeof(s_reddo_path) - 1u,
+    .length = EMBED_SIZEOF(s_reddo_path) - 1u,
     .left = 128.0f,
     .span = 768.0f,
     .ground = REDDO_ICON_GROUND,

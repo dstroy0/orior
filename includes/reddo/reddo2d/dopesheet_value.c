@@ -111,7 +111,7 @@ int reddo2d_dopesheet_valued(const Reddo2dDopesheetCfg *args)
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
     DopesheetBrackets brackets;
-    if ((open == NULL) || (close == NULL) || (close <= open) ||
+    if ((open == EMBED_NULL) || (close == EMBED_NULL) || (close <= open) ||
         !dopesheet_brackets_read(open, close, entry, value, &brackets))
     {
         return 0;

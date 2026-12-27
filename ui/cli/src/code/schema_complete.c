@@ -33,7 +33,7 @@ int cli_schema_table_room(const CliSchemaTableCfg *args)
         }
         const CarcerMovableEntry *const grown =
             g_platform_guard->movable_buf_alloc((unsigned long long)capacity * args->bytes, g_schema_owner);
-        if (grown == NULL)
+        if (grown == EMBED_NULL)
         {
             return 0;
         }
@@ -51,7 +51,7 @@ int cli_schema_table_room(const CliSchemaTableCfg *args)
                                     .src = piece,
                                     .bytes = (embed_word)args->bytes});
         }
-        if (args->table->cell != NULL)
+        if (args->table->cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(args->table->cell, g_schema_owner);
         }
@@ -64,11 +64,11 @@ int cli_schema_table_room(const CliSchemaTableCfg *args)
 
 void cli_schema_table_release(const CliSchemaTableCfg *args)
 {
-    if (args->table->cell != NULL)
+    if (args->table->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->table->cell, g_schema_owner);
     }
-    *args->table = (CliSchemaTable){NULL, 0u, 0u};
+    *args->table = (CliSchemaTable){EMBED_NULL, 0u, 0u};
 }
 
 typedef struct
@@ -94,14 +94,14 @@ typedef struct
 EMBED_INLINE void complete_step(const SchemaCompleteCtx *args)
 {
     const CliSchemaStep step = {args->key, args->from, args->to, args->index};
-    if (cli_schema_table_room(
-            &(CliSchemaTableCfg){.table = &args->work->spot.step, .at = args->work->spot.steps, .bytes = sizeof(step)}))
+    if (cli_schema_table_room(&(CliSchemaTableCfg){
+            .table = &args->work->spot.step, .at = args->work->spot.steps, .bytes = EMBED_SIZEOF(step)}))
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->work->spot.step.cell,
-                                .offset = (embed_word)args->work->spot.steps * sizeof(step),
+                                .offset = (embed_word)args->work->spot.steps * EMBED_SIZEOF(step),
                                 .src = &step,
-                                .bytes = sizeof(step)});
+                                .bytes = EMBED_SIZEOF(step)});
         args->work->spot.steps += 1u;
     }
 }
@@ -126,9 +126,9 @@ EMBED_INLINE int complete_string(const SchemaCompleteCtx *args)
             {
                 (void)g_platform_guard->movable_buf_read(
                     &(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                        .offset = (embed_word)(args->frames - 1u) * sizeof(last),
+                                        .offset = (embed_word)(args->frames - 1u) * EMBED_SIZEOF(last),
                                         .dst = &last,
-                                        .bytes = sizeof(last)});
+                                        .bytes = EMBED_SIZEOF(last)});
             }
             if ((args->frames > 0u) && last.object && !last.colon)
             {
@@ -137,9 +137,9 @@ EMBED_INLINE int complete_string(const SchemaCompleteCtx *args)
                 last.key_to = end;
                 (void)g_platform_guard->movable_buf_write(
                     &(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                        .offset = (embed_word)(args->frames - 1u) * sizeof(last),
+                                        .offset = (embed_word)(args->frames - 1u) * EMBED_SIZEOF(last),
                                         .src = &last,
-                                        .bytes = sizeof(last)});
+                                        .bytes = EMBED_SIZEOF(last)});
             }
             *at = end + 1u;
             return 1;
@@ -181,30 +181,30 @@ EMBED_INLINE void complete_key_closed(const SchemaCompleteCtx *args)
     CliSchemaFrame *const last = args->frame;
     const CliSchemaOpenKey key = {last->key_from, last->key_to};
     if (last->has_key && cli_schema_table_room(&(CliSchemaTableCfg){
-                             .table = &args->work->key, .at = args->work->keys, .bytes = sizeof(key)}))
+                             .table = &args->work->key, .at = args->work->keys, .bytes = EMBED_SIZEOF(key)}))
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->work->key.cell,
-                                .offset = (embed_word)args->work->keys * sizeof(key),
+                                .offset = (embed_word)args->work->keys * EMBED_SIZEOF(key),
                                 .src = &key,
-                                .bytes = sizeof(key)});
+                                .bytes = EMBED_SIZEOF(key)});
         args->work->keys += 1u;
     }
     last->has_key = 0;
     last->colon = 0;
 }
 
-// the step into a frame opened inside the frame `frame`, NULL at the top, put on the spot's steps. That is the key
-// whose value it is, or the index it is at
+// the step into a frame opened inside the frame `frame`, EMBED_NULL at the top, put on the spot's steps. That is the
+// key whose value it is, or the index it is at
 EMBED_INLINE void complete_opened(const SchemaCompleteCtx *args)
 {
     const CliSchemaFrame *const last = args->frame;
-    if ((last != NULL) && last->object && last->has_key && last->colon)
+    if ((last != EMBED_NULL) && last->object && last->has_key && last->colon)
     {
         EMBED_CALL(complete_step, SchemaCompleteCtx, .work = args->work, .key = 1, .from = last->key_from,
                    .to = last->key_to, .index = 0u);
     }
-    else if ((last != NULL) && !last->object)
+    else if ((last != EMBED_NULL) && !last->object)
     {
         EMBED_CALL(complete_step, SchemaCompleteCtx, .work = args->work, .key = 0, .from = 0ULL, .to = 0ULL,
                    .index = last->index);
@@ -222,50 +222,51 @@ EMBED_INLINE void complete_punctuation(const SchemaCompleteCtx *args)
     CliSchemaFrame top = {0};
     if (*frames > 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                                                     .offset = (embed_word)(*frames - 1u) * sizeof(top),
-                                                                     .dst = &top,
-                                                                     .bytes = sizeof(top)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = args->work->frame.cell,
+                                .offset = (embed_word)(*frames - 1u) * EMBED_SIZEOF(top),
+                                .dst = &top,
+                                .bytes = EMBED_SIZEOF(top)});
     }
-    CliSchemaFrame *const last = (*frames > 0u) ? &top : NULL;
-    if ((byte == ':') && (last != NULL) && last->object)
+    CliSchemaFrame *const last = (*frames > 0u) ? &top : EMBED_NULL;
+    if ((byte == ':') && (last != EMBED_NULL) && last->object)
     {
         last->colon = 1;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                .offset = (embed_word)(*frames - 1u) * sizeof(top),
+                                .offset = (embed_word)(*frames - 1u) * EMBED_SIZEOF(top),
                                 .src = &top,
-                                .bytes = sizeof(top)});
+                                .bytes = EMBED_SIZEOF(top)});
     }
-    else if ((byte == ',') && (last != NULL) && last->object)
+    else if ((byte == ',') && (last != EMBED_NULL) && last->object)
     {
         EMBED_CALL(complete_key_closed, SchemaCompleteCtx, .work = args->work, .frame = last);
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                .offset = (embed_word)(*frames - 1u) * sizeof(top),
+                                .offset = (embed_word)(*frames - 1u) * EMBED_SIZEOF(top),
                                 .src = &top,
-                                .bytes = sizeof(top)});
+                                .bytes = EMBED_SIZEOF(top)});
     }
-    else if ((byte == ',') && (last != NULL))
+    else if ((byte == ',') && (last != EMBED_NULL))
     {
         last->index += 1u;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                .offset = (embed_word)(*frames - 1u) * sizeof(top),
+                                .offset = (embed_word)(*frames - 1u) * EMBED_SIZEOF(top),
                                 .src = &top,
-                                .bytes = sizeof(top)});
+                                .bytes = EMBED_SIZEOF(top)});
     }
     else if ((byte == '{') || (byte == '['))
     {
         const CliSchemaFrame opened = {byte == '{', 0, 0ULL, 0ULL, 0, args->work->keys, 0u};
         if (cli_schema_table_room(
-                &(CliSchemaTableCfg){.table = &args->work->frame, .at = *frames, .bytes = sizeof(opened)}))
+                &(CliSchemaTableCfg){.table = &args->work->frame, .at = *frames, .bytes = EMBED_SIZEOF(opened)}))
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                    .offset = (embed_word)(*frames) * sizeof(opened),
+                                    .offset = (embed_word)(*frames) * EMBED_SIZEOF(opened),
                                     .src = &opened,
-                                    .bytes = sizeof(opened)});
+                                    .bytes = EMBED_SIZEOF(opened)});
             EMBED_CALL(complete_opened, SchemaCompleteCtx, .work = args->work, .frame = last);
             *frames += 1u;
         }
@@ -313,10 +314,11 @@ int cli_schema_spot(const CliSchemaReadTextCtx *args)
         return 0;
     }
     CliSchemaFrame top = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->frame.cell,
-                                                                 .offset = (embed_word)(frames - 1u) * sizeof(top),
-                                                                 .dst = &top,
-                                                                 .bytes = sizeof(top)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = args->work->frame.cell,
+                            .offset = (embed_word)(frames - 1u) * EMBED_SIZEOF(top),
+                            .dst = &top,
+                            .bytes = EMBED_SIZEOF(top)});
     const CliSchemaFrame *const last = &top;
     if (last->object)
     {
@@ -360,8 +362,9 @@ EMBED_INLINE void complete_reference_reached(const SchemaCompleteCtx *args)
         EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = &store->json,
                    .map = args->schema, .name = "$ref", .size_pointer = &size);
     // the base that the code reads a reference in, a cell kept while the code reaches the schemas under it
-    char *const doc = (reference != NULL) ? g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, g_schema_owner) : NULL;
-    if (doc != NULL)
+    char *const doc =
+        (reference != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, g_schema_owner) : EMBED_NULL;
+    if (doc != EMBED_NULL)
     {
         const unsigned int target =
             EMBED_CALL(cli_schema_size_internal.resolve, CliSchemaSizeCtx, .work = args->work, .store = store,
@@ -408,14 +411,15 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
 {
     const Json *const json = &args->work->store.json;
     CliSchemaStep stepped = {0, 0ULL, 0ULL, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->spot.step.cell,
-                                                                 .offset = (embed_word)args->at_u32 * sizeof(stepped),
-                                                                 .dst = &stepped,
-                                                                 .bytes = sizeof(stepped)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = args->work->spot.step.cell,
+                            .offset = (embed_word)args->at_u32 * EMBED_SIZEOF(stepped),
+                            .dst = &stepped,
+                            .bytes = EMBED_SIZEOF(stepped)});
     const CliSchemaStep *const step = &stepped;
     char key[1u << 12u];
     const unsigned long long key_size =
-        (step->to - step->from < sizeof(key)) ? step->to - step->from : sizeof(key) - 1u;
+        (step->to - step->from < EMBED_SIZEOF(key)) ? step->to - step->from : EMBED_SIZEOF(key) - 1u;
     memor.cpy(&(MemoriaCfg){.dst = key, .src = args->text + step->from, .bytes = (embed_word)key_size});
     key[key_size] = '\0';
     int any = 0;
@@ -473,10 +477,11 @@ EMBED_INLINE void complete_index_reached(const SchemaCompleteCtx *args)
         tuple = items;
     }
     CliSchemaStep stepped = {0, 0ULL, 0ULL, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->spot.step.cell,
-                                                                 .offset = (embed_word)args->at_u32 * sizeof(stepped),
-                                                                 .dst = &stepped,
-                                                                 .bytes = sizeof(stepped)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = args->work->spot.step.cell,
+                            .offset = (embed_word)args->at_u32 * EMBED_SIZEOF(stepped),
+                            .dst = &stepped,
+                            .bytes = EMBED_SIZEOF(stepped)});
     const unsigned int positioned = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = json, .array = tuple, .index = stepped.index);
     const unsigned int rest = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
@@ -508,9 +513,9 @@ static void complete_schemas_at(const SchemaCompleteCtx *args)
         CliSchemaStep stepped = {0, 0ULL, 0ULL, 0u};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->work->spot.step.cell,
-                                .offset = (embed_word)args->at_u32 * sizeof(stepped),
+                                .offset = (embed_word)args->at_u32 * EMBED_SIZEOF(stepped),
                                 .dst = &stepped,
-                                .bytes = sizeof(stepped)});
+                                .bytes = EMBED_SIZEOF(stepped)});
         if (stepped.key)
         {
             complete_key_reached(args);
@@ -523,13 +528,13 @@ static void complete_schemas_at(const SchemaCompleteCtx *args)
     else
     {
         if (cli_schema_table_room(&(CliSchemaTableCfg){
-                .table = &args->work->reached, .at = args->work->reached.count, .bytes = sizeof(args->schema)}))
+                .table = &args->work->reached, .at = args->work->reached.count, .bytes = EMBED_SIZEOF(args->schema)}))
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = args->work->reached.cell,
-                                    .offset = (embed_word)(args->work->reached.count - 1u) * sizeof(args->schema),
+                                    .offset = (embed_word)(args->work->reached.count - 1u) * EMBED_SIZEOF(args->schema),
                                     .src = &args->schema,
-                                    .bytes = sizeof(args->schema)});
+                                    .bytes = EMBED_SIZEOF(args->schema)});
         }
     }
 }
@@ -540,11 +545,11 @@ void cli_schema_detail(const CliSchemaJsonOutCtx *args)
     const char *description =
         EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = args->json,
                    .map = args->schema, .name = "description", .size_pointer = &size);
-    description = (description != NULL)
+    description = (description != EMBED_NULL)
                       ? description
                       : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
                                    .json = args->json, .map = args->schema, .name = "title", .size_pointer = &size);
-    if (description != NULL)
+    if (description != EMBED_NULL)
     {
         unsigned long long line =
             EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = description, .at = 0ULL, .size = size).stop;
@@ -560,7 +565,7 @@ void cli_schema_detail(const CliSchemaJsonOutCtx *args)
     }
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = type, .length_pointer = &size);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         mmgr_line_put_n(args->out, text, size);
         return;

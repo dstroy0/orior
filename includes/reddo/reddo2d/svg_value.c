@@ -56,7 +56,7 @@ static const SvgFunction s_functions[SVG_FUNCTIONS] = {{"matrix", 6u, 6u}, {"tra
 // starts there or the number runs past `end`
 static unsigned int svg_number_read(const char *text, unsigned int at, unsigned int end, float *number)
 {
-    const char *after = NULL;
+    const char *after = EMBED_NULL;
     const double value = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text + at, .end = &after);
     // the read ends inside the text
     const unsigned int stop = (unsigned int)(after - text);
@@ -193,10 +193,11 @@ unsigned int reddo2d_svg_transform(const Reddo2dSvgValueCfg *args)
         }
         const char *const open =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = end - at, .byte = '(');
-        const char *const close = (open == NULL) ? NULL
-                                                 : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
-                                                              .cap = (embed_word)((text + end) - open), .byte = ')');
-        if (close == NULL)
+        const char *const close = (open == EMBED_NULL)
+                                      ? EMBED_NULL
+                                      : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
+                                                   .cap = (embed_word)((text + end) - open), .byte = ')');
+        if (close == EMBED_NULL)
         {
             return REDDO2D_UNKNOWN;
         }

@@ -160,8 +160,8 @@ EMBED_INLINE void diffview_tool_draw(const DiffviewCtx *args)
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
                                             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->text, .size = icon,
                                                          .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                            : NULL;
-    if (mask_bits != NULL)
+                                            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
@@ -299,13 +299,13 @@ EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
     const int number = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_NUMBER);
     char digits[12];
-    VerbaLinea line = {digits, sizeof(digits), 0ULL};
+    VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0ULL};
     mmgr_line_decimal(&line, (args->right ? row->right_line : row->left_line) + 1ULL, 1u);
     (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_CODE, .size = GUI_DIFFVIEW_NUMBER_SIZE,
                      .x_f32 = (float)(half.x + pad), .text = digits, .length = line.at, .color = palette->text_3,
                      .rect = half, .clip = (Rect){half.x, half.y, number, half.height});
     char text[GUI_DIFFVIEW_LINE_BYTES];
-    VerbaLinea utf8 = {text, sizeof(text), 0ULL};
+    VerbaLinea utf8 = {text, EMBED_SIZEOF(text), 0ULL};
     diffview_line_utf8(row, args->right, GUI_DIFFVIEW_LINE_UNITS, &utf8);
     (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_CODE, .size = GUI_DIFFVIEW_LINE_SIZE,
                      .x_f32 = (float)(half.x + number), .text = text, .length = utf8.at, .color = palette->text,
@@ -339,7 +339,7 @@ static void diffview_right_lines(const char **starts, unsigned long long *length
             continue;
         }
         *count = row.right_line + 1u;
-        if (starts == NULL)
+        if (starts == EMBED_NULL)
         {
             const unsigned long long units =
                 (row.right_count < CLI_DIFF_VIEW_ROW_UNITS) ? row.right_count : CLI_DIFF_VIEW_ROW_UNITS;
@@ -380,12 +380,13 @@ static void diffview_notes_anchored(DiffviewNotes *notes)
     {
         // The lines' starts, their lengths and their texts go in one cell of the temporary tier. Each line takes a
         // pointer and a length, and the texts' bytes follow them all
-        VerbaLinea sizing = {NULL, 0ULL, 0ULL};
+        VerbaLinea sizing = {EMBED_NULL, 0ULL, 0ULL};
         unsigned int count = 0u;
-        diffview_right_lines(NULL, NULL, &sizing, &count);
-        const unsigned long long slots = (unsigned long long)count * (sizeof(char *) + sizeof(unsigned long long));
+        diffview_right_lines(EMBED_NULL, EMBED_NULL, &sizing, &count);
+        const unsigned long long slots =
+            (unsigned long long)count * (EMBED_SIZEOF(char *) + EMBED_SIZEOF(unsigned long long));
         const char **const starts = g_platform_guard->temporary_buf_alloc(slots + sizing.at + 1ULL, g_diff_view_owner);
-        if (starts != NULL)
+        if (starts != EMBED_NULL)
         {
             unsigned long long *const lengths = (unsigned long long *)(void *)(starts + count);
             for (unsigned int line = 0u; line < count; line += 1u)
@@ -485,7 +486,7 @@ static unsigned int diffview_note_rows(const DiffviewNote *note)
     {
         const char *const found =
             (const char *)memor.chr(&(MemoriaCfg){.src = &body[at], .bytes = (embed_word)(length - at), .val = '\n'});
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -840,7 +841,7 @@ EMBED_INLINE void diffview_draft_kept(const DiffviewCtx *args)
 {
     (void)args;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_comments.draft_keep, CliCommentsCfg, .err_msg = &err_msg) &&
         (mmgr_line_finish(&err_msg) != 0ULL))
     {
@@ -876,7 +877,7 @@ EMBED_INLINE void diffview_note_pressed(const DiffviewCtx *args)
         return;
     }
     char text[CLI_COMMENTS_LINE];
-    VerbaLinea utf8 = {text, sizeof(text), 0ULL};
+    VerbaLinea utf8 = {text, EMBED_SIZEOF(text), 0ULL};
     diffview_line_utf8(&row, 1, CLI_DIFF_VIEW_ROW_UNITS, &utf8);
     EMBED_CALL(cli_comments.draft_begin, CliCommentsCfg, .path = path, .line = row.right_line, .text = text,
                .length = utf8.at);
@@ -896,7 +897,7 @@ static unsigned int diffview_press(const WorkCfg *args)
         return WORK_CLOSES;
     case GUI_DIFFVIEW_SPACE:
         cli_compare_commands_row(args->work->scroll);
-        (void)args->command_run(args->context, "diff-space", NULL, 0u);
+        (void)args->command_run(args->context, "diff-space", EMBED_NULL, 0u);
         EMBED_CALL(diffview_laid, DiffviewCtx, .work = args);
         return WORK_TAKEN;
     case GUI_DIFFVIEW_STRUCTURE:
@@ -1000,7 +1001,7 @@ static void diffview_close(const WorkCfg *args)
 {
     (void)args;
     EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
-    EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = NULL);
+    EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = EMBED_NULL);
 }
 
 static const WorkTable s_work_table = {

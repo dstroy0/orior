@@ -71,16 +71,16 @@ static void server_pushed_job(void *context)
     s_started = 1;
 }
 
-// the job of a take: the first message that waits taken out, NULL where none waits
+// the job of a take: the first message that waits taken out, EMBED_NULL where none waits
 static void server_taken_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
     ScriptsServerJob *const call = (ScriptsServerJob *)context;
-    call->message = NULL;
+    call->message = EMBED_NULL;
     if (s_count > 0u)
     {
         call->message = s_waiting[s_first];
-        s_waiting[s_first] = NULL;
+        s_waiting[s_first] = EMBED_NULL;
         s_first = (s_first + 1u) & (CLI_SCRIPTS_SERVER_PLACES - 1u);
         s_count -= 1u;
     }
@@ -122,9 +122,9 @@ EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
     unsigned long long request = 0ULL;
     unsigned long long request_size = 0ULL;
     if (!EMBED_CALL(server_string, ScriptsServerCtx, .body = args->body, .size = args->size, .name = "plugin",
-                    .out = id, .capacity = sizeof(id)) ||
+                    .out = id, .capacity = EMBED_SIZEOF(id)) ||
         !EMBED_CALL(server_string, ScriptsServerCtx, .body = args->body, .size = args->size, .name = "method",
-                    .out = method, .capacity = sizeof(method)) ||
+                    .out = method, .capacity = EMBED_SIZEOF(method)) ||
         !EMBED_CALL(server_member, ScriptsServerCtx, .body = args->body, .size = args->size, .name = "params",
                     .start = &params, .length = &params_size) ||
         !EMBED_CALL(server_member, ScriptsServerCtx, .body = args->body, .size = args->size, .name = "request",
@@ -133,9 +133,9 @@ EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
         return;
     }
     char *const answer_text = g_platform_guard->temporary_buf_alloc(CLI_SCRIPTS_SERVER_ANSWER, g_scripts_owner);
-    VerbaLinea answer = mmgr_line_over(answer_text, (answer_text != NULL) ? CLI_SCRIPTS_SERVER_ANSWER : 0ULL);
+    VerbaLinea answer = mmgr_line_over(answer_text, (answer_text != EMBED_NULL) ? CLI_SCRIPTS_SERVER_ANSWER : 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int answered =
         EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = id, .source = CLI_SCRIPTS_SERVER, .name = method,
                    .value = args->body + params, .length = params_size, .answer = &answer, .err_msg = &err_msg);
@@ -143,7 +143,7 @@ EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
         !((request_size == 4ULL) &&
           cellul.starts(&(CatenaFinitaCfg){.src = args->body + request, .other = "null", .cap = 4u}));
     char request_text[64];
-    if (is_request && (request_size < sizeof(request_text)))
+    if (is_request && (request_size < EMBED_SIZEOF(request_text)))
     {
         memor.cpy(&(MemoriaCfg){.dst = request_text, .src = args->body + request, .bytes = (embed_word)request_size});
         request_text[request_size] = '\0';
@@ -165,9 +165,9 @@ static void server_work(void *context)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_queue_wake);
-        ScriptsServerJob taken = {NULL, 0, 0};
+        ScriptsServerJob taken = {EMBED_NULL, 0, 0};
         job_ring_run(&s_server_jobs, server_taken_job, &taken);
-        if (taken.message == NULL)
+        if (taken.message == EMBED_NULL)
         {
             EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_queue_wake, .seen = seen);
             continue;
@@ -192,15 +192,15 @@ void cli_scripts_server_emit(const EachEventJsonSizeCfg *args)
     }
     // The worker gives the message and its JSON back after it reads them, past this call: the persistent tier
     char *const json = g_platform_guard->persistent_buf_alloc(args->size + 1ULL, g_scripts_owner);
-    if (json == NULL)
+    if (json == EMBED_NULL)
     {
         return;
     }
     memor.cpy(&(MemoriaCfg){.dst = json, .src = args->json, .bytes = (embed_word)args->size});
     json[args->size] = '\0';
-    ScriptsServerMessage *const message =
-        (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(sizeof(ScriptsServerMessage), g_scripts_owner);
-    if (message == NULL)
+    ScriptsServerMessage *const message = (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(
+        EMBED_SIZEOF(ScriptsServerMessage), g_scripts_owner);
+    if (message == EMBED_NULL)
     {
         g_platform_guard->buf_release(json, g_scripts_owner);
         return;
@@ -216,10 +216,10 @@ void cli_scripts_server_emit(const EachEventJsonSizeCfg *args)
     }
     if (pushed.start)
     {
-        s_worker = (Thread){server_work, NULL, 0u};
+        s_worker = (Thread){server_work, EMBED_NULL, 0u};
         if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_worker))
         {
-            job_ring_run(&s_server_jobs, server_unstarted_job, NULL);
+            job_ring_run(&s_server_jobs, server_unstarted_job, EMBED_NULL);
         }
     }
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_queue_wake);

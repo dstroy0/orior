@@ -9,7 +9,8 @@ unsigned int max_tree_probe_partition(const unsigned int *sorted, const unsigned
                                       const unsigned int *joined, unsigned int probe_count, unsigned int level,
                                       unsigned int *part)
 {
-    if ((sorted == NULL) || (own_level == NULL) || (part == NULL) || ((probe_count > 1u) && (joined == NULL)))
+    if ((sorted == EMBED_NULL) || (own_level == EMBED_NULL) || (part == EMBED_NULL) ||
+        ((probe_count > 1u) && (joined == EMBED_NULL)))
     {
         return 0u;
     }
@@ -40,19 +41,19 @@ unsigned int max_tree_probe_partition(const unsigned int *sorted, const unsigned
 
 void max_tree_pairs_release(MaxTreePairs *pairs)
 {
-    if (pairs == NULL)
+    if (pairs == EMBED_NULL)
     {
         return;
     }
     platform_cell_released(pairs->earlier, platform_place_g_program_owner);
     platform_cell_released(pairs->later, platform_place_g_program_owner);
     platform_cell_released(pairs->voxels, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pairs, .bytes = sizeof(*pairs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pairs, .bytes = EMBED_SIZEOF(*pairs), .val = 0);
 }
 
 long max_tree_pairs(const MaxTreePairsRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
@@ -60,8 +61,8 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
     const MaxTreeNodes *const earlier = request->earlier;
     const MaxTreeNodes *const later = request->later;
     MaxTreePairs *const pairs = request->pairs;
-    if (!MAX_TREE_HOST_CHECK((earlier != NULL) && (later != NULL) && (pairs != NULL) && (earlier->own != NULL) &&
-                                 (later->own != NULL),
+    if (!MAX_TREE_HOST_CHECK((earlier != EMBED_NULL) && (later != EMBED_NULL) && (pairs != EMBED_NULL) &&
+                                 (earlier->own != EMBED_NULL) && (later->own != EMBED_NULL),
                              request, error, ENGINE_ERROR_REQUEST) ||
         !MAX_TREE_HOST_CHECK((earlier->depth == later->depth) && (earlier->height == later->height) &&
                                  (earlier->width == later->width) && (earlier->voxels == later->voxels),
@@ -69,13 +70,13 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
     {
         return MAX_TREE_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pairs, .bytes = sizeof(*pairs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pairs, .bytes = EMBED_SIZEOF(*pairs), .val = 0);
     const embed_word voxels = earlier->voxels;
     const embed_word plane = (embed_word)earlier->height * earlier->width;
-    unsigned long long *const keys =
-        (unsigned long long *)platform_cell_taken((unsigned long long)((voxels + 1u) * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (!MAX_TREE_HOST_CHECK(keys != NULL, request, error, ENGINE_ERROR_RESOURCE))
+    unsigned long long *const keys = (unsigned long long *)platform_cell_taken(
+        (unsigned long long)((voxels + 1u) * EMBED_SIZEOF(unsigned long long)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    if (!MAX_TREE_HOST_CHECK(keys != EMBED_NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return MAX_TREE_ERROR;
     }
@@ -110,10 +111,10 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)(found) * (unsigned long long)(sizeof(unsigned long long)),
+            platform_cell_taken((unsigned long long)(found) * (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(unsigned long long), .scratch = sort_room,
-                         .count = found, .order = max_tree_key_compare);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = EMBED_SIZEOF(unsigned long long),
+                         .scratch = sort_room, .count = found, .order = max_tree_key_compare);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     unsigned int distinct = 0u;
@@ -123,14 +124,16 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
     }
     // The pairs last past this call until the caller releases them, and no call below the caller holds that life: the
     // persistent tier
-    pairs->earlier = (unsigned int *)platform_cell_taken(((embed_word)distinct + 1u) * sizeof(unsigned int),
+    pairs->earlier = (unsigned int *)platform_cell_taken(((embed_word)distinct + 1u) * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    pairs->later = (unsigned int *)platform_cell_taken(((embed_word)distinct + 1u) * sizeof(unsigned int),
+    pairs->later = (unsigned int *)platform_cell_taken(((embed_word)distinct + 1u) * EMBED_SIZEOF(unsigned int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    pairs->voxels = (unsigned long long *)platform_cell_taken(((embed_word)distinct + 1u) * sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!MAX_TREE_HOST_CHECK((pairs->earlier != NULL) && (pairs->later != NULL) && (pairs->voxels != NULL), request,
-                             error, ENGINE_ERROR_RESOURCE))
+    pairs->voxels =
+        (unsigned long long *)platform_cell_taken(((embed_word)distinct + 1u) * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (!MAX_TREE_HOST_CHECK((pairs->earlier != EMBED_NULL) && (pairs->later != EMBED_NULL) &&
+                                 (pairs->voxels != EMBED_NULL),
+                             request, error, ENGINE_ERROR_RESOURCE))
     {
         platform_cell_released(keys, (unsigned int)platform_place_g_engine_owner);
         max_tree_pairs_release(pairs);
@@ -176,7 +179,7 @@ static unsigned long long max_tree_fenwick_below(const unsigned long long *fenwi
 
 long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
@@ -185,10 +188,11 @@ long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
     const MaxTreeNodes *const later = request->later;
     const MaxTreePairs *const pairs = request->pairs;
     const unsigned int pair_count = request->pair_count;
-    if (!MAX_TREE_HOST_CHECK((earlier != NULL) && (later != NULL) && (pairs != NULL) && (pair_count <= 0x7FFFFFFFu) &&
-                                 ((pair_count == 0u) || ((request->earlier_nodes != NULL) &&
-                                                         (request->later_nodes != NULL) && (request->sums != NULL))),
-                             request, error, ENGINE_ERROR_REQUEST))
+    if (!MAX_TREE_HOST_CHECK(
+            (earlier != EMBED_NULL) && (later != EMBED_NULL) && (pairs != EMBED_NULL) && (pair_count <= 0x7FFFFFFFu) &&
+                ((pair_count == 0u) || ((request->earlier_nodes != EMBED_NULL) &&
+                                        (request->later_nodes != EMBED_NULL) && (request->sums != EMBED_NULL))),
+            request, error, ENGINE_ERROR_REQUEST))
     {
         return MAX_TREE_ERROR;
     }
@@ -217,15 +221,15 @@ long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
     }
     const embed_word events = 2u * (embed_word)pair_count;
     unsigned long long *const keys =
-        (unsigned long long *)platform_cell_taken((unsigned long long)(events * sizeof(unsigned long long)),
+        (unsigned long long *)platform_cell_taken((unsigned long long)(events * EMBED_SIZEOF(unsigned long long)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const below = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)pair_count * sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)pair_count * EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const fenwick = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((embed_word)later->count + 1u), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)later->count + 1u), (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (!MAX_TREE_HOST_CHECK((keys != NULL) && (below != NULL) && (fenwick != NULL), request, error,
+    if (!MAX_TREE_HOST_CHECK((keys != EMBED_NULL) && (below != EMBED_NULL) && (fenwick != EMBED_NULL), request, error,
                              ENGINE_ERROR_RESOURCE))
     {
         platform_cell_released(keys, (unsigned int)platform_place_g_engine_owner);
@@ -243,10 +247,10 @@ long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)(events) * (unsigned long long)(sizeof(unsigned long long)),
+            platform_cell_taken((unsigned long long)(events) * (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(unsigned long long), .scratch = sort_room,
-                         .count = events, .order = max_tree_key_compare);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = EMBED_SIZEOF(unsigned long long),
+                         .scratch = sort_room, .count = events, .order = max_tree_key_compare);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     unsigned int entry = 0u;

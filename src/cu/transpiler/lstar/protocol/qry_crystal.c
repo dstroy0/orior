@@ -52,7 +52,7 @@ static void qry_crystal_error_printed(const char *what, const EngineError *error
 static int qry_crystal_npy_written(const char *path, const unsigned char *bytes, unsigned long long count)
 {
     char header[160];
-    VerbaLinea formed_line_1 = mmgr_line_over(header, sizeof(header));
+    VerbaLinea formed_line_1 = mmgr_line_over(header, EMBED_SIZEOF(header));
     mmgr_line_put(&formed_line_1, "{'descr': '|u1', 'fortran_order': False, 'shape': (");
     mmgr_line_decimal(&formed_line_1, count, 1u);
     mmgr_line_put(&formed_line_1, ",), }");
@@ -70,13 +70,13 @@ static int qry_crystal_npy_written(const char *path, const unsigned char *bytes,
     const unsigned char lead[10] = {
         0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u, (unsigned char)(length & 0xff), (unsigned char)((length >> 8) & 0xff)};
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
     // the header and the count are each below the room that the call writes them from, and widen to the sizes that
     // fwrite takes
-    int written = (platform_file_write_items(lead, 1u, sizeof(lead), file) == sizeof(lead)) &&
+    int written = (platform_file_write_items(lead, 1u, EMBED_SIZEOF(lead), file) == EMBED_SIZEOF(lead)) &&
                   (platform_file_write_items(header, 1u, (embed_word)length, file) == (embed_word)length) &&
                   (platform_file_write_items(bytes, 1u, (embed_word)count, file) == (embed_word)count);
     written = (platform_file_close(file) == 0) && written;
@@ -91,13 +91,13 @@ static int qry_crystal_written(const char *qry, const char *set)
         (embed_word)QRY_CRYSTAL_PART, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char source[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(source, sizeof(source));
+        VerbaLinea buffer_line = mmgr_line_over(source, EMBED_SIZEOF(source));
         mmgr_line_put(&buffer_line, set);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, QRY_CRYSTAL_SOURCE);
         (void)mmgr_line_finish(&buffer_line);
     }
-    if ((file == NULL) || (bytes == NULL) || !engine_directories_make(source, 1))
+    if ((file == EMBED_NULL) || (bytes == EMBED_NULL) || !engine_directories_make(source, 1))
     {
         {
             EngineNote engine_note;
@@ -111,7 +111,7 @@ static int qry_crystal_written(const char *qry, const char *set)
             engine_note_written(&engine_note);
         }
         platform_cell_released(bytes, platform_place_g_program_owner);
-        if (file != NULL)
+        if (file != EMBED_NULL)
         {
             platform_file_close(file);
         }
@@ -132,7 +132,7 @@ static int qry_crystal_written(const char *qry, const char *set)
             break;
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(s_names[parts], sizeof(s_names[parts]));
+            VerbaLinea buffer_line = mmgr_line_over(s_names[parts], EMBED_SIZEOF(s_names[parts]));
             mmgr_line_put(&buffer_line, "part");
             mmgr_line_decimal(&buffer_line, parts, 4u);
             (void)mmgr_line_finish(&buffer_line);
@@ -141,7 +141,7 @@ static int qry_crystal_written(const char *qry, const char *set)
         s_sizes[parts] = (unsigned long long)read;
         char path[1200];
         {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&buffer_line, source);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_put(&buffer_line, s_names[parts]);
@@ -172,11 +172,11 @@ static int qry_crystal_written(const char *qry, const char *set)
     }
     // the samples lifted, coded and sealed on the device, each read back and checked against its source by the engine
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     static EngineSampleRecord s_records[QRY_CRYSTAL_PARTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_records, .bytes = sizeof(s_records), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_records, .bytes = EMBED_SIZEOF(s_records), .val = 0);
     EngineSetReport report;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = EMBED_SIZEOF(report), .val = 0);
     report.samples = s_records;
     const EngineIngestRequest ingest = {source, set, s_named, parts, "x", 0u, &error, &report};
     whole = (engine_ingest_set(&ingest) != ENGINE_ERROR);
@@ -185,7 +185,7 @@ static int qry_crystal_written(const char *qry, const char *set)
         qry_crystal_error_printed("the engine did not make the set", &error);
     }
     // each sample loaded again and checked against the .qry byte for byte
-    PlatformFile *const again = whole ? platform_file_open(qry, "rb") : NULL;
+    PlatformFile *const again = whole ? platform_file_open(qry, "rb") : EMBED_NULL;
     unsigned long long differ = 0ULL;
     for (unsigned int part = 0u; whole && (part < parts); part += 1u)
     {
@@ -194,11 +194,11 @@ static int qry_crystal_written(const char *qry, const char *set)
                 (record->voxels_differ == 0ULL) && (record->pixels_differ == 0ULL) && (record->roots_differ == 0ULL) &&
                 (record->extent_differ == 0ULL);
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-        unsigned short *lanes = NULL;
+        unsigned short *lanes = EMBED_NULL;
         EngineSignum root;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        whole = whole && (again != NULL) &&
-                (engine_iapx_load(set, s_names[part], extent, &lanes, &root, NULL, &error) != ENGINE_ERROR) &&
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+        whole = whole && (again != EMBED_NULL) &&
+                (engine_iapx_load(set, s_names[part], extent, &lanes, &root, EMBED_NULL, &error) != ENGINE_ERROR) &&
                 ((extent[0] * extent[1] * extent[2] * extent[3]) == s_sizes[part]) &&
                 (platform_file_read_items(bytes, 1u, (embed_word)s_sizes[part], again) == (embed_word)s_sizes[part]);
         for (unsigned long long at = 0ULL; whole && (at < s_sizes[part]); at += 1ULL)
@@ -211,7 +211,7 @@ static int qry_crystal_written(const char *qry, const char *set)
             qry_crystal_error_printed("a sample did not match", &error);
         }
     }
-    if (again != NULL)
+    if (again != EMBED_NULL)
     {
         platform_file_close(again);
     }
@@ -221,7 +221,7 @@ static int qry_crystal_written(const char *qry, const char *set)
     {
         char path[1200];
         {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&buffer_line, source);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_put(&buffer_line, s_names[part]);
@@ -275,21 +275,21 @@ static int qry_crystal_largest(const char *set, unsigned long long *largest)
         char name[16];
         char path[1200];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "part");
             mmgr_line_decimal(&buffer_line, part, 4u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        engine_sample_path(path, sizeof(path), set, name, ".kcr");
+        engine_sample_path(path, EMBED_SIZEOF(path), set, name, ".kcr");
         PlatformFile *const sample_file = platform_file_open(path, "rb");
-        if (sample_file == NULL)
+        if (sample_file == EMBED_NULL)
         {
             return 1;
         }
         platform_file_close(sample_file);
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         if (engine_iapx_head(set, name, extent, &error) == ENGINE_ERROR)
         {
             qry_crystal_error_printed("a sample's head could not be read", &error);
@@ -304,7 +304,7 @@ static int qry_crystal_largest(const char *set, unsigned long long *largest)
 static int qry_crystal_read(const char *set, const char *qry)
 {
     PlatformFile *const file = platform_file_open(qry, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -325,31 +325,31 @@ static int qry_crystal_read(const char *set, const char *qry)
     int whole = qry_crystal_largest(set, &largest);
     unsigned char *const bytes = whole ? (unsigned char *)platform_cell_taken(
                                              largest + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                       : NULL;
-    whole = whole && (bytes != NULL);
+                                       : EMBED_NULL;
+    whole = whole && (bytes != EMBED_NULL);
     for (; whole && (parts < QRY_CRYSTAL_PARTS); parts += 1u)
     {
         char name[16];
         char path[1200];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "part");
             mmgr_line_decimal(&buffer_line, parts, 4u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        engine_sample_path(path, sizeof(path), set, name, ".kcr");
+        engine_sample_path(path, EMBED_SIZEOF(path), set, name, ".kcr");
         PlatformFile *const sample_file = platform_file_open(path, "rb");
-        if (sample_file == NULL)
+        if (sample_file == EMBED_NULL)
         {
             break;
         }
         platform_file_close(sample_file);
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-        unsigned short *lanes = NULL;
+        unsigned short *lanes = EMBED_NULL;
         EngineSignum root;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        whole = (engine_iapx_load(set, name, extent, &lanes, &root, NULL, &error) != ENGINE_ERROR);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+        whole = (engine_iapx_load(set, name, extent, &lanes, &root, EMBED_NULL, &error) != ENGINE_ERROR);
         const unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
         // a part that holds more cells than its head gave is no part that the cell can hold
         whole = whole && (count <= largest);

@@ -19,7 +19,7 @@
 #define ZIP_HALF 0xFFFFULL
 #define ZIP_PATH_CAPACITY ENGINE_PATH_CAPACITY
 
-static const ZipEntry zip_empty_entry = {NULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+static const ZipEntry zip_empty_entry = {EMBED_NULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
 
 int zip_fits_memory(unsigned long long bytes);
 

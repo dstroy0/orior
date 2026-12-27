@@ -6,12 +6,12 @@
 //
 // Each call takes its cells of the pool of the device, as reversi_record.h does. The copy engines carry the bytes in
 // and out, as rank_sift.cu carries them. Each step of the tower is a launch of its own on the stream of the launches,
-// in the order of tower_host_lift and tower_host_lower (tower_host.c). The host waits only for the bytes that it carries
-// out at the end of the call
-#include "../../includes/platform/platform_device.h"
+// in the order of tower_host_lift and tower_host_lower (tower_host.c). The host waits only for the bytes that it
+// carries out at the end of the call
+#include "../../includes/codecs/obsignatio/obsignatio_internal.h"
 #include "../../includes/codecs/tower/tower_lifting.h"
 #include "../../includes/compute/entry/entry_crystal.h"
-#include "../../includes/codecs/obsignatio/obsignatio_internal.h"
+#include "../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The stack of each device thread of arto. The system keeps it for every thread that the part holds at once. The widest
@@ -271,7 +271,7 @@ static int arto_taken(unsigned long long bytes, void **cell)
     return platform_device_room_taken(bytes, platform_place_g_program_owner, 1, cell);
 }
 
-// the cell given back to the pool of the device. A cell that the call did not take is NULL, and goes nowhere
+// the cell given back to the pool of the device. A cell that the call did not take is EMBED_NULL, and goes nowhere
 static void arto_given(void *cell)
 {
     platform_device_given(cell, platform_place_g_program_owner);
@@ -299,35 +299,36 @@ static unsigned long long arto_lanes(const unsigned long long extent[4])
 
 extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
     const unsigned long long count = arto_lanes(request->extent);
     // arto's crystal holds no edge, and the device of arto lifts none
-    if (!ARTO_TOWER_CHECK(((request->lanes != NULL) || (request->values != NULL)) && (request->coefficients != NULL) &&
-                              (request->floors != NULL) && (request->edge_count == 0u) && (count != 0ULL),
+    if (!ARTO_TOWER_CHECK(((request->lanes != EMBED_NULL) || (request->values != EMBED_NULL)) &&
+                              (request->coefficients != EMBED_NULL) && (request->floors != EMBED_NULL) &&
+                              (request->edge_count == 0u) && (count != 0ULL),
                           request, error, ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
     }
     TowerFloors plan;
     tower_floors(request->extent, &plan);
-    const unsigned long long coefficient_bytes = count * sizeof(int);
-    void *lanes = NULL;
-    void *coefficients = NULL;
-    void *scratch = NULL;
-    void *flag = NULL;
+    const unsigned long long coefficient_bytes = count * EMBED_SIZEOF(int);
+    void *lanes = EMBED_NULL;
+    void *coefficients = EMBED_NULL;
+    void *scratch = EMBED_NULL;
+    void *flag = EMBED_NULL;
     int ok = arto_taken(coefficient_bytes, &coefficients) && arto_taken(coefficient_bytes, &scratch) &&
-             arto_taken(sizeof(unsigned int), &flag);
+             arto_taken(EMBED_SIZEOF(unsigned int), &flag);
     // Explicit casts read the cells as the coefficients, their scratch and the flag of a value past the limit
     int *const values = (int *)coefficients;
     int *const room = (int *)scratch;
     unsigned int *const overflow = (unsigned int *)flag;
     // the values cross into the coefficients, which the limit then reads in place. The lanes cross in as 16 bits, and
     // widen on the device
-    if (request->values != NULL)
+    if (request->values != EMBED_NULL)
     {
         ok = ok && arto_carried_in(values, request->values, coefficient_bytes) &&
              PLATFORM_DEVICE_LAUNCH(arto_limit_kernel, arto_blocks(count), ARTO_THREADS, 0u, (const int *)values, count,
@@ -335,8 +336,8 @@ extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
     }
     else
     {
-        ok = ok && arto_taken(count * sizeof(unsigned short), &lanes) &&
-             arto_carried_in(lanes, request->lanes, count * sizeof(unsigned short)) &&
+        ok = ok && arto_taken(count * EMBED_SIZEOF(unsigned short), &lanes) &&
+             arto_carried_in(lanes, request->lanes, count * EMBED_SIZEOF(unsigned short)) &&
              PLATFORM_DEVICE_LAUNCH(arto_widen_kernel, arto_blocks(count), ARTO_THREADS, 0u,
                                     (const unsigned short *)lanes, count, values);
     }
@@ -358,7 +359,7 @@ extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
         }
     }
     unsigned int answer = 1u;
-    ok = ARTO_TOWER_CHECK((ok != 0) && arto_carried_out(&answer, flag, sizeof(answer)), request, error,
+    ok = ARTO_TOWER_CHECK((ok != 0) && arto_carried_out(&answer, flag, EMBED_SIZEOF(answer)), request, error,
                           ENGINE_ERROR_RESOURCE) &&
          ARTO_TOWER_CHECK(answer == 0u, request, error, ENGINE_ERROR_REQUEST) &&
          ARTO_TOWER_CHECK(arto_carried_out(request->coefficients, values, coefficient_bytes), request, error,
@@ -376,13 +377,13 @@ extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
 
 extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
     const unsigned long long count = arto_lanes(request->extent);
-    if (!ARTO_TOWER_CHECK((request->coefficients != NULL) && (request->rebuilt != NULL) &&
+    if (!ARTO_TOWER_CHECK((request->coefficients != EMBED_NULL) && (request->rebuilt != EMBED_NULL) &&
                               (request->edge_count == 0u) && (count != 0ULL),
                           request, error, ENGINE_ERROR_REQUEST))
     {
@@ -390,22 +391,22 @@ extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
     }
     TowerFloors plan;
     tower_floors(request->extent, &plan);
-    const unsigned long long coefficient_bytes = count * sizeof(int);
-    const unsigned long long sample_bytes = count * sizeof(unsigned short);
-    void *coefficients = NULL;
-    void *scratch = NULL;
-    void *lanes = NULL;
-    void *rebuilt = NULL;
-    void *answer_cell = NULL;
+    const unsigned long long coefficient_bytes = count * EMBED_SIZEOF(int);
+    const unsigned long long sample_bytes = count * EMBED_SIZEOF(unsigned short);
+    void *coefficients = EMBED_NULL;
+    void *scratch = EMBED_NULL;
+    void *lanes = EMBED_NULL;
+    void *rebuilt = EMBED_NULL;
+    void *answer_cell = EMBED_NULL;
     int ok = arto_taken(coefficient_bytes, &coefficients) && arto_taken(coefficient_bytes, &scratch) &&
-             ((request->lanes == NULL) || arto_taken(sample_bytes, &lanes)) && arto_taken(sample_bytes, &rebuilt) &&
-             arto_taken(sizeof(ArtoLowerAnswer), &answer_cell);
+             ((request->lanes == EMBED_NULL) || arto_taken(sample_bytes, &lanes)) &&
+             arto_taken(sample_bytes, &rebuilt) && arto_taken(EMBED_SIZEOF(ArtoLowerAnswer), &answer_cell);
     // Explicit casts read the cells as the crystal, its scratch, the lanes, the rebuilt samples and the answer
     int *const values = (int *)coefficients;
     int *const room = (int *)scratch;
     ArtoLowerAnswer *const answer_device = (ArtoLowerAnswer *)answer_cell;
     ok = ok && arto_carried_in(values, request->coefficients, coefficient_bytes) &&
-         ((request->lanes == NULL) || arto_carried_in(lanes, request->lanes, sample_bytes));
+         ((request->lanes == EMBED_NULL) || arto_carried_in(lanes, request->lanes, sample_bytes));
     // each level along each axis in reverse, as tower_host_lower_by lowers them
     for (unsigned int level = plan.count; (ok != 0) && (level > 0u); level -= 1u)
     {
@@ -423,13 +424,13 @@ extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
                                         (const int *)room, values, step);
         }
     }
-    ok = ok && ((request->lanes == NULL) ||
+    ok = ok && ((request->lanes == EMBED_NULL) ||
                 PLATFORM_DEVICE_LAUNCH(arto_differ_kernel, arto_blocks(count), ARTO_THREADS, 0u, (const int *)values,
                                        (const unsigned short *)lanes, count, &answer_device->mismatches));
     ok = ok && PLATFORM_DEVICE_LAUNCH(arto_narrow_kernel, arto_blocks(count), ARTO_THREADS, 0u, (const int *)values,
                                       count, (unsigned short *)rebuilt, &answer_device->outside);
     ArtoLowerAnswer answer = {0ULL, 1u};
-    ok = ARTO_TOWER_CHECK((ok != 0) && arto_carried_out(&answer, answer_device, sizeof(answer)), request, error,
+    ok = ARTO_TOWER_CHECK((ok != 0) && arto_carried_out(&answer, answer_device, EMBED_SIZEOF(answer)), request, error,
                           ENGINE_ERROR_RESOURCE) &&
          ARTO_TOWER_CHECK(answer.outside == 0u, request, error, ENGINE_ERROR_LOGIC) &&
          ARTO_TOWER_CHECK(arto_carried_out(request->rebuilt, rebuilt, sample_bytes), request, error,
@@ -439,7 +440,7 @@ extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
     arto_given(lanes);
     arto_given(scratch);
     arto_given(coefficients);
-    if ((ok != 0) && (request->mismatches != NULL))
+    if ((ok != 0) && (request->mismatches != EMBED_NULL))
     {
         *request->mismatches = answer.mismatches;
     }
@@ -454,8 +455,8 @@ static int arto_seal_level(const unsigned char *bytes, unsigned long long messag
 {
     const unsigned long long chunks =
         (length == 0ULL) ? 1ULL : ((length + OBSIGNATIO_CHUNK_BYTES - 1ULL) >> OBSIGNATIO_CHUNK_SHIFT);
-    unsigned int *from = (chunks > 1ULL) ? wide : NULL;
-    unsigned int *to = (chunks > 1ULL) ? narrow : NULL;
+    unsigned int *from = (chunks > 1ULL) ? wide : EMBED_NULL;
+    unsigned int *to = (chunks > 1ULL) ? narrow : EMBED_NULL;
     int ok = PLATFORM_DEVICE_LAUNCH(arto_seal_chunk_kernel, arto_blocks(messages * chunks), ARTO_THREADS, 0u, bytes,
                                     messages, length, chunks, key, (unsigned int)OBSIGNATIO_MODE_KEYED, from, signa);
     for (unsigned long long width = chunks; (ok != 0) && (width > 1ULL); width = (width + 1ULL) / 2ULL)
@@ -472,13 +473,14 @@ static int arto_seal_level(const unsigned char *bytes, unsigned long long messag
 
 extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
     const unsigned long long nodes = obsignatio_host_lanes_nodes(request->extent);
-    if (OBSIGNATIO_CHECK((request->lanes != NULL) && (request->nodes != NULL) && (nodes != 0ULL), request, error) == 0)
+    if (OBSIGNATIO_CHECK((request->lanes != EMBED_NULL) && (request->nodes != EMBED_NULL) && (nodes != 0ULL), request,
+                         error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -499,8 +501,8 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
     // the messages and the length of each message of each level: the rows, the planes, the volumes and the lanes
     const unsigned long long messages[OBSIGNATIO_EXTENT_AXES] = {rows, planes, volumes, 1ULL};
     const unsigned long long lengths[OBSIGNATIO_EXTENT_AXES] = {
-        extent[3] * sizeof(unsigned short), extent[2] * OBSIGNATIO_SIGNUM_BYTES, extent[1] * OBSIGNATIO_SIGNUM_BYTES,
-        volumes * OBSIGNATIO_SIGNUM_BYTES};
+        extent[3] * EMBED_SIZEOF(unsigned short), extent[2] * OBSIGNATIO_SIGNUM_BYTES,
+        extent[1] * OBSIGNATIO_SIGNUM_BYTES, volumes * OBSIGNATIO_SIGNUM_BYTES};
     // the chaining words of the widest level, the one cell that every level uses in turn
     unsigned long long wide_words = 0ULL;
     unsigned long long narrow_words = 0ULL;
@@ -516,14 +518,14 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
         }
     }
     const unsigned long long lane_bytes = rows * lengths[0];
-    void *lanes = NULL;
-    void *node_cell = NULL;
-    void *wide_cell = NULL;
-    void *narrow_cell = NULL;
+    void *lanes = EMBED_NULL;
+    void *node_cell = EMBED_NULL;
+    void *wide_cell = EMBED_NULL;
+    void *narrow_cell = EMBED_NULL;
     // the device is little-endian. The bytes of the lanes are their little-endian u16 form
     int ok = arto_taken(lane_bytes, &lanes) && arto_taken(nodes * OBSIGNATIO_SIGNUM_BYTES, &node_cell) &&
-             ((wide_words == 0ULL) || arto_taken(wide_words * sizeof(unsigned int), &wide_cell)) &&
-             ((narrow_words == 0ULL) || arto_taken(narrow_words * sizeof(unsigned int), &narrow_cell)) &&
+             ((wide_words == 0ULL) || arto_taken(wide_words * EMBED_SIZEOF(unsigned int), &wide_cell)) &&
+             ((narrow_words == 0ULL) || arto_taken(narrow_words * EMBED_SIZEOF(unsigned int), &narrow_cell)) &&
              arto_carried_in(lanes, request->lanes, lane_bytes);
     // Explicit casts read the cells as the nodes of each level and the chaining words
     unsigned char *const row_nodes = (unsigned char *)node_cell;
@@ -548,15 +550,16 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
 
 extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(((request->messages == 0ULL) || ((request->offsets != NULL) && (request->signa != NULL) &&
-                                                          ((request->limbs != NULL) || (request->bits == 0ULL)))) &&
-                             obsignatio_mode_valid(request->mode, request->key),
-                         request, error) == 0)
+    if (OBSIGNATIO_CHECK(
+            ((request->messages == 0ULL) || ((request->offsets != EMBED_NULL) && (request->signa != EMBED_NULL) &&
+                                             ((request->limbs != EMBED_NULL) || (request->bits == 0ULL)))) &&
+                obsignatio_mode_valid(request->mode, request->key),
+            request, error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -567,30 +570,32 @@ extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
     const ObsignatioKey key = obsignatio_key_load(request->key);
     const unsigned long long limbs = (request->bits + 31ULL) / 32ULL;
     const unsigned long long messages = request->messages;
-    void *stream = NULL;
-    void *offsets = NULL;
-    void *signa = NULL;
-    void *broken_cell = NULL;
+    void *stream = EMBED_NULL;
+    void *offsets = EMBED_NULL;
+    void *signa = EMBED_NULL;
+    void *broken_cell = EMBED_NULL;
     // the stream holds a word past its bits, which a read of the digest at its end reaches. The take leaves it 0
-    int ok = arto_taken((limbs + 1ULL) * sizeof(unsigned int), &stream) &&
-             arto_taken(messages * sizeof(unsigned long long), &offsets) &&
-             arto_taken(messages * OBSIGNATIO_SIGNUM_BYTES, &signa) && arto_taken(sizeof(unsigned int), &broken_cell) &&
-             arto_carried_in(stream, request->limbs, limbs * sizeof(unsigned int)) &&
-             arto_carried_in(offsets, request->offsets, messages * sizeof(unsigned long long));
+    int ok = arto_taken((limbs + 1ULL) * EMBED_SIZEOF(unsigned int), &stream) &&
+             arto_taken(messages * EMBED_SIZEOF(unsigned long long), &offsets) &&
+             arto_taken(messages * OBSIGNATIO_SIGNUM_BYTES, &signa) &&
+             arto_taken(EMBED_SIZEOF(unsigned int), &broken_cell) &&
+             arto_carried_in(stream, request->limbs, limbs * EMBED_SIZEOF(unsigned int)) &&
+             arto_carried_in(offsets, request->offsets, messages * EMBED_SIZEOF(unsigned long long));
     // Explicit casts read the cells as the stream, the offsets, the signa and the flag of a broken offset
     const unsigned long long *const offset_words = (const unsigned long long *)offsets;
     unsigned int *const broken_device = (unsigned int *)broken_cell;
     ok = ok &&
-         PLATFORM_DEVICE_LAUNCH(arto_bits_check_kernel, arto_blocks(messages), ARTO_THREADS, 0u, offset_words,
-                                messages, request->bits, broken_device) &&
-         PLATFORM_DEVICE_LAUNCH(arto_bits_kernel, arto_blocks(messages), ARTO_THREADS, 0u,
-                                (const unsigned int *)stream, offset_words, messages, request->bits, key,
-                                request->mode, (unsigned char *)signa, (const unsigned int *)broken_device);
+         PLATFORM_DEVICE_LAUNCH(arto_bits_check_kernel, arto_blocks(messages), ARTO_THREADS, 0u, offset_words, messages,
+                                request->bits, broken_device) &&
+         PLATFORM_DEVICE_LAUNCH(arto_bits_kernel, arto_blocks(messages), ARTO_THREADS, 0u, (const unsigned int *)stream,
+                                offset_words, messages, request->bits, key, request->mode, (unsigned char *)signa,
+                                (const unsigned int *)broken_device);
     unsigned int broken = 1u;
-    ok = ARTO_SEAL_RESOURCE((ok != 0) && arto_carried_out(&broken, broken_device, sizeof(broken)), request, error) &&
-         OBSIGNATIO_CHECK(broken == 0u, request->offsets, error) &&
-         ARTO_SEAL_RESOURCE(arto_carried_out(request->signa, signa, messages * OBSIGNATIO_SIGNUM_BYTES), request,
-                            error);
+    ok =
+        ARTO_SEAL_RESOURCE((ok != 0) && arto_carried_out(&broken, broken_device, EMBED_SIZEOF(broken)), request,
+                           error) &&
+        OBSIGNATIO_CHECK(broken == 0u, request->offsets, error) &&
+        ARTO_SEAL_RESOURCE(arto_carried_out(request->signa, signa, messages * OBSIGNATIO_SIGNUM_BYTES), request, error);
     arto_given(broken_cell);
     arto_given(signa);
     arto_given(offsets);

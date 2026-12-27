@@ -134,7 +134,7 @@ unsigned int gamepad_mappings_counted(const GamepadCfg *args);
 // GAMEPAD_NO_CELL
 unsigned int gamepad_mappings_read(const GamepadCfg *args);
 // The mapping of the device `vendor`, `product` and `version` among the `count` sorted `mappings_read`. A mapping of
-// version 0 serves each version that no mapping has, as SDL finds one. NULL where none serves
+// version 0 serves each version that no mapping has, as SDL finds one. EMBED_NULL where none serves
 const GamepadMapping *gamepad_mapping_found(const GamepadCfg *args);
 // The button of the standard pad whose name in the mapping of SDL is the `length` bytes at `text`, such as `a` or
 // `dpleft`. The answer is the button, or GAMEPAD_BUTTONS for a name of an axis or of no field
@@ -226,7 +226,7 @@ typedef struct
 typedef struct
 {
     unsigned int joined;
-    uintptr_t handle;
+    embed_address handle;
     unsigned int vendor;
     unsigned int product;
     unsigned int version;
@@ -272,7 +272,8 @@ void gamepads_raw_given(const GamepadsCfg *args);
 // is the buttons, the axes and the hats, each by its page and its usage. A control past the raw controls of its kind,
 // or of no kind, has no kind. The answer is the controls of a kind
 unsigned int gamepad_elements_laid(const GamepadsCfg *args);
-// The control of `page` and `usage` among the `count` laid `elements`, by a binary search, or NULL where none has it
+// The control of `page` and `usage` among the `count` laid `elements`, by a binary search, or EMBED_NULL where none has
+// it
 const GamepadElement *gamepad_element_found(const GamepadsCfg *args);
 // The `value` of the control `element` put in the raw state `raw`. A button is down where the value is not 0. An
 // axis takes the scale of its least and its most, and a hat the bits of its direction. A value of `bits` bits whose
@@ -288,7 +289,7 @@ struct GamepadsCfg
     void (*each)(void *context, const Input *input);
     void *context;
     const CellOwner *owner;
-    uintptr_t handle;
+    embed_address handle;
     unsigned int vendor;
     unsigned int product;
     unsigned int version;
@@ -334,7 +335,7 @@ EMBED_TABLE_STORAGE GamepadsNs gamepads EMBED_UNUSED = {
 #define GAMEPAD_EVDEV_ABSOLUTES 0x40u
 #define GAMEPAD_EVDEV_KEY_BYTES (GAMEPAD_EVDEV_KEYS / 8u)
 #define GAMEPAD_EVDEV_ABSOLUTE_BYTES (GAMEPAD_EVDEV_ABSOLUTES / 8u)
-#define GAMEPAD_EVDEV_EVENT_BYTES ((2u * sizeof(void *)) + 8u)
+#define GAMEPAD_EVDEV_EVENT_BYTES ((2u * EMBED_SIZEOF(void *)) + 8u)
 // what the events of a read come to: nothing whole, a report ended, and the events lost, which the body reads again
 #define GAMEPAD_EVDEV_NOTHING 0u
 #define GAMEPAD_EVDEV_REPORT 1u

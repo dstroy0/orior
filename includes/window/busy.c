@@ -89,14 +89,14 @@ EMBED_INLINE int busy_wave(const BusyCtx *args)
 void busy_init(const BusyStillCfg *args)
 {
     (void)args;
-    memor.set(&(MemoriaCfg){.dst = &s_busy, .val = 0, .bytes = sizeof(s_busy)});
+    memor.set(&(MemoriaCfg){.dst = &s_busy, .val = 0, .bytes = EMBED_SIZEOF(s_busy)});
 }
 
 void busy_end(const BusyStillCfg *args)
 {
     (void)args;
     s_busy.displayed = 0;
-    s_busy.cell = NULL;
+    s_busy.cell = EMBED_NULL;
     s_busy.cell_bytes = 0ULL;
     s_busy.under_saved = 0;
 }
@@ -157,7 +157,7 @@ int busy_tick(const BusyRunningCfg *args)
         return 0;
     }
     s_busy.displayed = 0;
-    s_busy.cell = NULL;
+    s_busy.cell = EMBED_NULL;
     s_busy.cell_bytes = 0ULL;
     s_busy.under_saved = 0;
     return 1;
@@ -207,7 +207,7 @@ void busy_still(const BusyStillCfg *args)
     int still = args->still;
     if (s_busy.still != still)
     {
-        s_busy.cell = NULL;
+        s_busy.cell = EMBED_NULL;
         s_busy.cell_bytes = 0ULL;
         s_busy.under_saved = 0;
     }
@@ -394,20 +394,20 @@ EMBED_INLINE void busy_stage_init(const BusyCtx *args)
 EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
 {
     int scale = args->scale;
-    s_busy.cell = NULL;
+    s_busy.cell = EMBED_NULL;
     s_busy.cell_bytes = 0ULL;
     s_busy.under_saved = 0;
     const unsigned int side = EMBED_CALL(busy_side, BusyCtx, .scale = scale);
     const unsigned int pixels = side * side;
     const unsigned int stages = s_busy.still ? 1u : BUSY_STAGES;
-    const unsigned long long under_bytes = (unsigned long long)pixels * sizeof(Color);
-    const unsigned long long lane_bytes = (unsigned long long)stages * pixels * sizeof(unsigned int);
+    const unsigned long long under_bytes = (unsigned long long)pixels * EMBED_SIZEOF(Color);
+    const unsigned long long lane_bytes = (unsigned long long)stages * pixels * EMBED_SIZEOF(unsigned int);
     const unsigned long long bytes = under_bytes + (3ULL * lane_bytes) + (3ULL * pixels);
     // the cell lies in the busy part of the block, positioned anew at each size, across the part's segments
     unsigned long long at = 0ULL;
     unsigned char *const cell =
         EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_BUSY, .cursor = &at, .bytes = bytes);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -491,7 +491,7 @@ void window_busy_draw(const BusyFrameCfg *args)
     {
         return;
     }
-    if (((s_busy.cell == NULL) || (s_busy.side != EMBED_CALL(busy_side, BusyCtx, .scale = args->frame->scale))) &&
+    if (((s_busy.cell == EMBED_NULL) || (s_busy.side != EMBED_CALL(busy_side, BusyCtx, .scale = args->frame->scale))) &&
         !EMBED_CALL(busy_pictures_init, BusyCtx, .palette = args->palette, .scale = args->frame->scale))
     {
         return;
@@ -510,7 +510,7 @@ void window_busy_draw(const BusyFrameCfg *args)
         memor.cpy(&(MemoriaCfg){
             .dst = &s_busy.under[row * (unsigned int)on.width],
             .src = &args->raster->pixels[(((unsigned int)on.y + row) * args->raster->width) + (unsigned int)on.x],
-            .bytes = (unsigned long long)on.width * sizeof(Color)});
+            .bytes = (unsigned long long)on.width * EMBED_SIZEOF(Color)});
     }
     s_busy.under_rect = on;
     s_busy.under_saved = 1;
@@ -530,7 +530,7 @@ Rect busy_redrawn(const BusyFrameCfg *args)
         memor.cpy(&(MemoriaCfg){
             .dst = &args->raster->pixels[(((unsigned int)on.y + row) * args->raster->width) + (unsigned int)on.x],
             .src = &s_busy.under[row * (unsigned int)on.width],
-            .bytes = (unsigned long long)on.width * sizeof(Color)});
+            .bytes = (unsigned long long)on.width * EMBED_SIZEOF(Color)});
     }
     EMBED_CALL(busy_stage_layout, BusyCtx, .raster = args->raster, .now_ms = args->now_ms);
     return on;

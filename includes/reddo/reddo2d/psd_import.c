@@ -97,7 +97,7 @@ static unsigned int psd_bytes_put(const PsdImport *import, unsigned int at, cons
     const Reddo2dPsdImportCfg *const args = import->args;
     char path[REDDO2D_ART_PATH];
     char put[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, args->images);
     mmgr_line_put(&line, import->set.images[at].path);
     mmgr_line_put(&line, ".png");
@@ -110,7 +110,7 @@ static unsigned int psd_bytes_put(const PsdImport *import, unsigned int at, cons
         .record = args->record, .bytes = bytes, .size = size, .path = path, .owner = args->owner, .path_out = put};
     const int own = (reddo2d_import_record.lined(&file) == 0u) && (reddo2d_import_record.changed(&file) != 0u);
     char whole[REDDO2D_ART_PATH];
-    VerbaLinea there = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea there = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     mmgr_line_put(&there, args->record->folder);
     mmgr_line_ch(&there, '/');
     mmgr_line_put(&there, path);
@@ -142,7 +142,7 @@ static unsigned int psd_file_put(const PsdImport *import, unsigned int at, const
     }
     // the bound of an image of the art fits a size
     unsigned char *const file = g_platform_guard->temporary_buf_alloc((embed_word)bound, owner);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -186,8 +186,8 @@ const PsdFrame *psd_frame(const PsdImport *import, unsigned int bone)
 static unsigned int psd_bone_found(const PsdImport *import, const char *name)
 {
     unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; (import->into != NULL) && (found == REDDO2D_NONE) && (at < import->into->count.bones);
-         at += 1u)
+    for (unsigned int at = 0u;
+         (import->into != EMBED_NULL) && (found == REDDO2D_NONE) && (at < import->into->count.bones); at += 1u)
     {
         found = psd_named_last(import->into->bones[at].name, name) ? at : REDDO2D_NONE;
     }
@@ -197,7 +197,7 @@ static unsigned int psd_bone_found(const PsdImport *import, const char *name)
 void psd_frames_made(PsdImport *import)
 {
     import->frames[import->set.bones_count] =
-        (import->into != NULL) ? psd_frame_of(import, 0u) : (PsdFrame){1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+        (import->into != EMBED_NULL) ? psd_frame_of(import, 0u) : (PsdFrame){1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
     for (unsigned int bone = 0u; bone < import->set.bones_count; bone += 1u)
     {
         // each bone stands after the bone round it
@@ -258,7 +258,8 @@ int psd_chain_put(const PsdImport *import, unsigned int bone, const char *name, 
     }
     // a bone of the skeleton that takes the import has its whole chain
     const unsigned int into = (next != REDDO2D_NONE) ? import->bones_into[next] : 0u;
-    fits = fits && psd_chain_before(chain, &at, (import->into != NULL) ? import->into->bones[into].name : PSD_ROOT);
+    fits =
+        fits && psd_chain_before(chain, &at, (import->into != EMBED_NULL) ? import->into->bones[into].name : PSD_ROOT);
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = chain, .src = chain + at, .bytes = REDDO2D_CHAIN_BYTES - at);
     return fits;
 }
@@ -271,9 +272,10 @@ static int psd_chain_boned(const PsdImport *import, const char *chain)
     for (unsigned int bone = 0u; !found && (bone < import->set.bones_count); bone += 1u)
     {
         found = psd_chain_put(import, bone, "", own) &&
-                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = chain, .cap = sizeof(own));
+                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = chain, .cap = EMBED_SIZEOF(own));
     }
-    for (unsigned int bone = 0u; (import->into != NULL) && !found && (bone < import->into->count.bones); bone += 1u)
+    for (unsigned int bone = 0u; (import->into != EMBED_NULL) && !found && (bone < import->into->count.bones);
+         bone += 1u)
     {
         found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = import->into->bones[bone].name, .other = chain,
                            .cap = REDDO2D_CHAIN_BYTES);
@@ -284,8 +286,9 @@ static int psd_chain_boned(const PsdImport *import, const char *chain)
 unsigned int psd_slot_put(const PsdImport *import, unsigned int at, char *chain)
 {
     const Reddo2dSkeleton *const into = import->into;
-    const Reddo2dPsdImage *const image = &import->set.images[psd_first(import, at, offsetof(Reddo2dPsdImage, slot))];
-    for (unsigned int slot = 0u; (into != NULL) && (slot < into->count.slots); slot += 1u)
+    const Reddo2dPsdImage *const image =
+        &import->set.images[psd_first(import, at, EMBED_OFFSETOF(Reddo2dPsdImage, slot))];
+    for (unsigned int slot = 0u; (into != EMBED_NULL) && (slot < into->count.slots); slot += 1u)
     {
         if (psd_named_last(into->slots[slot].name, image->slot))
         {
@@ -302,7 +305,7 @@ unsigned int psd_slot_put(const PsdImport *import, unsigned int at, char *chain)
         fits = edit_name_numbered(name, image->slot, number) && psd_chain_put(import, image->bone, name, chain);
     }
     chain[0] = fits ? chain[0] : '\0';
-    for (unsigned int slot = 0u; (into != NULL) && (slot < into->count.slots); slot += 1u)
+    for (unsigned int slot = 0u; (into != EMBED_NULL) && (slot < into->count.slots); slot += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = into->slots[slot].name, .other = chain,
                        .cap = REDDO2D_CHAIN_BYTES))
@@ -375,7 +378,7 @@ static unsigned int psd_bones_put(const PsdImport *import, VerbaLinea *out)
     mmgr_line_put(out, "\n" PSD_FPS "images ");
     statement_name_put(out, import->args->images);
     mmgr_line_ch(out, '\n');
-    if (import->args->source != NULL)
+    if (import->args->source != EMBED_NULL)
     {
         psd_source_put(import, out);
     }
@@ -402,7 +405,7 @@ static int psd_visible(const PsdImport *import, unsigned int at)
 unsigned int psd_slot_statement_put(const PsdImport *import, unsigned int at, const char *chain, VerbaLinea *out)
 {
     const Reddo2dPsdImage *const image = &import->set.images[at];
-    const embed_word slot = offsetof(Reddo2dPsdImage, slot);
+    const embed_word slot = EMBED_OFFSETOF(Reddo2dPsdImage, slot);
     // the setup pose has the highest of the images that shows
     unsigned int setup = REDDO2D_NONE;
     for (unsigned int other = at; other < import->set.images_count; other += 1u)
@@ -437,7 +440,7 @@ static unsigned int psd_slots_put(const PsdImport *import, VerbaLinea *out)
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < import->set.images_count); at += 1u)
     {
-        if (!psd_shown(import, at) || (psd_first(import, at, offsetof(Reddo2dPsdImage, slot)) != at))
+        if (!psd_shown(import, at) || (psd_first(import, at, EMBED_OFFSETOF(Reddo2dPsdImage, slot)) != at))
         {
             continue;
         }
@@ -464,7 +467,7 @@ typedef struct
 static PsdOnBone psd_on_bone(const PsdImport *import, unsigned int at, unsigned int slot)
 {
     const Reddo2dPsdImage *const image = &import->set.images[at];
-    const unsigned int first = psd_first(import, at, offsetof(Reddo2dPsdImage, slot));
+    const unsigned int first = psd_first(import, at, EMBED_OFFSETOF(Reddo2dPsdImage, slot));
     PsdOnBone own = {.frame = (slot != REDDO2D_NONE) ? psd_frame_of(import, import->into->slots[slot].bone)
                                                      : *psd_frame(import, import->set.images[first].bone),
                      .x = import->placed[at].x,
@@ -523,7 +526,7 @@ unsigned int psd_attachment_put(const PsdImport *import, unsigned int at, VerbaL
     char chain[REDDO2D_CHAIN_BYTES];
     char slot[REDDO2D_CHAIN_BYTES];
     const PsdOnBone own = psd_on_bone(import, at, psd_slot_put(import, at, slot));
-    VerbaLinea named = mmgr_line_over(chain, sizeof(chain));
+    VerbaLinea named = mmgr_line_over(chain, EMBED_SIZEOF(chain));
     mmgr_line_put(&named, slot);
     mmgr_line_ch(&named, '.');
     mmgr_line_put(&named, image->placeholder);
@@ -603,7 +606,7 @@ unsigned int psd_skin_put(const PsdImport *import, const char *skin, VerbaLinea 
 // the whole text of the skeleton onto `out`. The default skin goes first, and the others go in the order of the images
 static unsigned int psd_text_put(const PsdImport *import, VerbaLinea *out)
 {
-    const embed_word skin = offsetof(Reddo2dPsdImage, skin);
+    const embed_word skin = EMBED_OFFSETOF(Reddo2dPsdImage, skin);
     unsigned int answer = psd_bones_put(import, out);
     answer = (answer == REDDO2D_READ) ? psd_slots_put(import, out) : answer;
     answer = (answer == REDDO2D_READ) ? psd_skin_put(import, "", out) : answer;
@@ -644,7 +647,7 @@ static unsigned int psd_images_put(PsdImport *import)
     {
         Raster raster;
         answer = psd_image_drawn(import, at, &raster);
-        if (raster.pixels != NULL)
+        if (raster.pixels != EMBED_NULL)
         {
             answer = psd_file_put(import, at, &raster);
             g_platform_guard->buf_release(raster.pixels, import->args->owner);
@@ -678,8 +681,8 @@ static unsigned int psd_skeleton_made(PsdImport *import, unsigned int images_mos
     answer = psd_images_put(import);
     psd_frames_made(import);
     const unsigned long long before = platform_text_size(args->text_out);
-    answer = (answer == REDDO2D_READ) ? ((import->into != NULL) ? psd_merge_put(import, &args->text_out->line)
-                                                                : psd_text_put(import, &args->text_out->line))
+    answer = (answer == REDDO2D_READ) ? ((import->into != EMBED_NULL) ? psd_merge_put(import, &args->text_out->line)
+                                                                      : psd_text_put(import, &args->text_out->line))
                                       : answer;
     if ((answer == REDDO2D_READ) && !mmgr_line_ok(&args->text_out->line))
     {
@@ -714,21 +717,21 @@ unsigned int reddo2d_psd_import_made(const Reddo2dPsdImportCfg *args)
     const unsigned int images_most = (layers < REDDO2D_ATTACHMENTS) ? layers : REDDO2D_ATTACHMENTS;
     // the root is a bone of the skeleton too
     const unsigned int bones_most = (layers < REDDO2D_BONES) ? layers : (REDDO2D_BONES - 1u);
-    const embed_word posed = (args->skeleton_read != NULL) ? sizeof(Reddo2dPose) : 0u;
+    const embed_word posed = (args->skeleton_read != EMBED_NULL) ? EMBED_SIZEOF(Reddo2dPose) : 0u;
     // The tables whose records have places of 8 bytes come first, and thus each starts at its alignment. A file has
     // 32768 records at most, and thus the bytes fit a size
-    const embed_word bytes = posed + (layers * sizeof(PsdReadLayer)) + (images_most * sizeof(PsdPlaced)) +
-                             ((bones_most + 1u) * sizeof(PsdFrame)) + (layers * sizeof(Reddo2dPsdRecord)) +
-                             (images_most * sizeof(Reddo2dPsdImage)) + (bones_most * sizeof(Reddo2dPsdBone)) +
-                             (bones_most * sizeof(unsigned int));
+    const embed_word bytes = posed + (layers * EMBED_SIZEOF(PsdReadLayer)) + (images_most * EMBED_SIZEOF(PsdPlaced)) +
+                             ((bones_most + 1u) * EMBED_SIZEOF(PsdFrame)) + (layers * EMBED_SIZEOF(Reddo2dPsdRecord)) +
+                             (images_most * EMBED_SIZEOF(Reddo2dPsdImage)) +
+                             (bones_most * EMBED_SIZEOF(Reddo2dPsdBone)) + (bones_most * EMBED_SIZEOF(unsigned int));
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     // Explicit casts read each part of the cell as its table
     import.into = args->skeleton_read;
-    import.pose = (posed != 0u) ? (Reddo2dPose *)(void *)cell : NULL;
+    import.pose = (posed != 0u) ? (Reddo2dPose *)(void *)cell : EMBED_NULL;
     import.layers = (PsdReadLayer *)(void *)(cell + posed);
     import.placed = (PsdPlaced *)(void *)(import.layers + layers);
     import.frames = (PsdFrame *)(void *)(import.placed + images_most);
@@ -736,7 +739,7 @@ unsigned int reddo2d_psd_import_made(const Reddo2dPsdImportCfg *args)
     import.set.images = (Reddo2dPsdImage *)(void *)(import.records + layers);
     import.set.bones = (Reddo2dPsdBone *)(void *)(import.set.images + images_most);
     import.bones_into = (unsigned int *)(void *)(import.set.bones + bones_most);
-    if (import.pose != NULL)
+    if (import.pose != EMBED_NULL)
     {
         EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = import.into, .pose = import.pose,
                    .skin = REDDO2D_NONE);

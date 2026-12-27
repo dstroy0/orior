@@ -35,7 +35,7 @@ typedef struct
 } CliBinaryCell;
 
 // the queue's first size, in records
-#define CLI_BINARY_QUEUE_FIRST (8ULL * sizeof(CliQueued))
+#define CLI_BINARY_QUEUE_FIRST (8ULL * EMBED_SIZEOF(CliQueued))
 
 unsigned long long cli_binary_number(const CliBinaryBytesSizeCfg *args)
 {
@@ -57,8 +57,8 @@ int cli_binary_text(const CliBinaryBytesCfg *args)
     const unsigned char *const zero =
         (args->at < args->size)
             ? memor.chr(&(MemoriaCfg){.src = bytes + args->at, .val = 0, .bytes = args->size - args->at})
-            : NULL;
-    const unsigned long long end = (zero != NULL) ? (unsigned long long)(zero - bytes) : args->size;
+            : EMBED_NULL;
+    const unsigned long long end = (zero != EMBED_NULL) ? (unsigned long long)(zero - bytes) : args->size;
     if (end >= args->size)
     {
         return 0;
@@ -120,19 +120,19 @@ EMBED_INLINE int toolchains_cell_grown(const BinaryCtx *args)
     const unsigned long long bytes =
         (doubled < args->needed) ? args->needed : doubled; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_programs_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
-    for (unsigned long long at = 0ULL; at < store->bytes; at += sizeof(CliQueued))
+    for (unsigned long long at = 0ULL; at < store->bytes; at += EMBED_SIZEOF(CliQueued))
     {
         CliQueued record;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = store->cell, .offset = (embed_word)at, .dst = &record, .bytes = sizeof(record)});
+            .cell = store->cell, .offset = (embed_word)at, .dst = &record, .bytes = EMBED_SIZEOF(record)});
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = &record, .bytes = sizeof(record)});
+            &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = &record, .bytes = EMBED_SIZEOF(record)});
     }
-    if (store->cell != NULL)
+    if (store->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(store->cell, g_programs_owner);
     }
@@ -146,22 +146,22 @@ EMBED_INLINE int toolchains_cell_grown(const BinaryCtx *args)
 EMBED_INLINE int cli_queued_put(const BinaryCtx *args)
 {
     if (!EMBED_CALL(toolchains_cell_grown, BinaryCtx, .store = args->store,
-                    .needed = ((unsigned long long)args->queued + 1ULL) * sizeof(CliQueued)))
+                    .needed = ((unsigned long long)args->queued + 1ULL) * EMBED_SIZEOF(CliQueued)))
     {
         return 0;
     }
     CliQueued record;
-    VerbaLinea name = {record.name, sizeof(record.name), 0ULL};
+    VerbaLinea name = {record.name, EMBED_SIZEOF(record.name), 0ULL};
     mmgr_line_put(&name, args->name);
     (void)mmgr_line_finish(&name);
-    VerbaLinea by = {record.by, sizeof(record.by), 0ULL};
+    VerbaLinea by = {record.by, EMBED_SIZEOF(record.by), 0ULL};
     mmgr_line_put(&by, args->by);
     (void)mmgr_line_finish(&by);
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->store->cell,
-                            .offset = (embed_word)args->queued * sizeof(CliQueued),
+                            .offset = (embed_word)args->queued * EMBED_SIZEOF(CliQueued),
                             .src = &record,
-                            .bytes = sizeof(record)});
+                            .bytes = EMBED_SIZEOF(record)});
     return 1;
 }
 
@@ -276,7 +276,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
             if (!EMBED_CALL(cli_offset, BinaryCtx, .bytes = bytes, .size = size, .table = table, .sections = sections,
                             .rva = name_rva, .offset = &name_at) ||
                 !EMBED_CALL(cli_binary_bytes.text, CliBinaryBytesCfg, .bytes = bytes, .size = size, .at = name_at,
-                            .out = name, .capacity = sizeof(name)))
+                            .out = name, .capacity = EMBED_SIZEOF(name)))
             {
                 continue;
             }
@@ -309,14 +309,14 @@ EMBED_INLINE unsigned int cli_windows_folders(const BinaryCtx *args)
 {
     char windows[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SystemRoot",
-                    .value_out = windows, .capacity = sizeof(windows)))
+                    .value_out = windows, .capacity = EMBED_SIZEOF(windows)))
     {
         memor.cpy(&(MemoriaCfg){.dst = windows,
                                 .src = "C:\\Windows",
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = "C:\\Windows", .cap = POOL_BYTES}) + 1u});
     }
     char wow[PATH_MAX_LEN];
-    VerbaLinea line = {wow, sizeof(wow), 0ULL};
+    VerbaLinea line = {wow, EMBED_SIZEOF(wow), 0ULL};
     mmgr_line_put(&line, windows);
     mmgr_line_put(&line, "\\SysWOW64");
     mmgr_line_finish(&line);
@@ -389,7 +389,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     // the names one file imports, a cell of the temporary tier for the call, read again for each library found
     char (*const imported)[NAME_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)CLI_BINARY_LIBRARIES * NAME_MAX_LEN, g_programs_owner);
-    if (imported == NULL)
+    if (imported == EMBED_NULL)
     {
         return 0;
     }
@@ -423,7 +423,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     const unsigned int system = EMBED_CALL(cli_windows_folders, BinaryCtx, .machine = machine, .folders = windows);
     // the queue holds the program's imports, then each found library's in turn; a record the cells cannot hold ends
     // the queue there
-    CliBinaryCell queue = {NULL, 0ULL};
+    CliBinaryCell queue = {EMBED_NULL, 0ULL};
     unsigned int queued = 0u;
     int room = 1;
     for (int at = 0; room && (at < imports); at += 1)
@@ -436,8 +436,11 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     while (next < queued)
     {
         CliQueued one;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = queue.cell, .offset = (embed_word)next * sizeof(CliQueued), .dst = &one, .bytes = sizeof(one)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = queue.cell,
+                                .offset = (embed_word)next * EMBED_SIZEOF(CliQueued),
+                                .dst = &one,
+                                .bytes = EMBED_SIZEOF(one)});
         char lower[NAME_MAX_LEN];
         EMBED_CALL(cli_lower, BinaryCtx, .name = one.name, .out = lower);
         int known = (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "api-ms-", .cap = POOL_BYTES})) ||
@@ -510,11 +513,11 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
         const unsigned char *const more =
             looked ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = library->at,
                                 .size_pointer = &more_size, .owner = g_programs_owner)
-                   : NULL;
-        if (more != NULL)
+                   : EMBED_NULL;
+        if (more != EMBED_NULL)
         {
             char err_buf[PATH_MAX_LEN];
-            VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
+            VerbaLinea ignored = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
             unsigned int more_machine = 0u;
             const int found = EMBED_CALL(cli_binary_err_msg.pe_imports, CliBinaryErrMsgCfg, .bytes = more,
                                          .size = more_size, .machine = &more_machine, .names = imported, .count_i32 = 0,
@@ -529,7 +532,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
         }
         next += 1u;
     }
-    if (queue.cell != NULL)
+    if (queue.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(queue.cell, g_programs_owner);
     }
@@ -560,7 +563,7 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_programs_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
                                                .out = err_msg,

@@ -24,22 +24,23 @@ extern "C" int tessera_job_persistent_taken(unsigned long long count, unsigned i
 
 extern "C" int tessera_job_cleared(void *cell, unsigned long long count)
 {
-    return (count == 0ULL) || ((cell != NULL) && platform_device_filled(cell, 0u, count));
+    return (count == 0ULL) || ((cell != EMBED_NULL) && platform_device_filled(cell, 0u, count));
 }
 
 extern "C" int tessera_job_copied(void *into, const void *from, unsigned long long count)
 {
-    return (count == 0ULL) || ((into != NULL) && (from != NULL) && platform_device_copied(into, from, count));
+    return (count == 0ULL) ||
+           ((into != EMBED_NULL) && (from != EMBED_NULL) && platform_device_copied(into, from, count));
 }
 
 extern "C" int tessera_job_crossed_into(void *cell, const void *bytes, unsigned long long count)
 {
-    return (count == 0ULL) || ((cell != NULL) && platform_device_crossed_into(cell, bytes, count));
+    return (count == 0ULL) || ((cell != EMBED_NULL) && platform_device_crossed_into(cell, bytes, count));
 }
 
 extern "C" int tessera_job_crossed_out(void *bytes, const void *cell, unsigned long long count)
 {
-    return (count == 0ULL) || ((cell != NULL) && platform_device_crossed_out(bytes, cell, count));
+    return (count == 0ULL) || ((cell != EMBED_NULL) && platform_device_crossed_out(bytes, cell, count));
 }
 
 extern "C" void tessera_job_given(void *cell, unsigned int place)
@@ -55,9 +56,9 @@ extern "C" int tessera_job_movable_grown(const void **cell, unsigned long long h
     {
         return 1;
     }
-    const void *const grown = platform_device_movable_grown(*cell, (*cell != NULL) ? held : 0ULL, count, place);
-    *cell = (grown != NULL) ? grown : *cell;
-    return (grown != NULL) ? 1 : 0;
+    const void *const grown = platform_device_movable_grown(*cell, (*cell != EMBED_NULL) ? held : 0ULL, count, place);
+    *cell = (grown != EMBED_NULL) ? grown : *cell;
+    return (grown != EMBED_NULL) ? 1 : 0;
 }
 
 extern "C" int tessera_job_movable_copied_out(void *into, const void *cell, unsigned long long count)
@@ -83,7 +84,7 @@ extern "C" void tessera_job_cells_begun(TesseraJobCells *cells, unsigned int pla
 
 extern "C" int tessera_job_cells_listed(TesseraJobCells *cells, void *cell)
 {
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 1;
     }
@@ -98,14 +99,14 @@ extern "C" int tessera_job_cells_listed(TesseraJobCells *cells, void *cell)
 
 extern "C" int tessera_job_cells_in(TesseraJobCells *cells, const void *bytes, unsigned long long count, void **cell)
 {
-    *cell = NULL;
+    *cell = EMBED_NULL;
     return (cells->count < TESSERA_JOB_CELLS_MAX) && tessera_job_crossed_in(bytes, count, cells->place, cell) &&
            tessera_job_cells_listed(cells, *cell);
 }
 
 extern "C" int tessera_job_cells_room(TesseraJobCells *cells, unsigned long long count, void **cell)
 {
-    *cell = NULL;
+    *cell = EMBED_NULL;
     return (cells->count < TESSERA_JOB_CELLS_MAX) && tessera_job_cell_taken(count, cells->place, cell) &&
            tessera_job_cells_listed(cells, *cell);
 }

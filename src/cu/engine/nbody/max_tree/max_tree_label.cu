@@ -157,16 +157,16 @@ static int max_tree_label(const unsigned char *ranges, const unsigned char *boun
 
 extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
     EngineError *const error = request->error;
     const embed_word voxels = (embed_word)request->depth * request->height * request->width;
     const int valid =
-        MAX_TREE_CHECK(request->residual != NULL, &request->residual, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK(request->bound != NULL, &request->bound, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->level_count == 0u) || (request->levels != NULL), &request->levels, error,
+        MAX_TREE_CHECK(request->residual != EMBED_NULL, &request->residual, error, ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK(request->bound != EMBED_NULL, &request->bound, error, ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK((request->level_count == 0u) || (request->levels != EMBED_NULL), &request->levels, error,
                        ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((voxels != 0u) && ((voxels * 3u) < 0xFFFFFFFFULL), &request->depth, error, ENGINE_ERROR_REQUEST);
     if (valid == 0)
@@ -182,22 +182,24 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
     // at the take. The call gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
-    void *cell = NULL;
-    int ok = MAX_TREE_CHECK(
-        tessera_job_cells_in(&cells, request->residual, lanes * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int), &cell),
-        &request->residual, error, ENGINE_ERROR_RESOURCE);
+    void *cell = EMBED_NULL;
+    int ok = MAX_TREE_CHECK(tessera_job_cells_in(&cells, request->residual,
+                                                 lanes * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int), &cell),
+                            &request->residual, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
     const unsigned int *const device_residual = (const unsigned int *)cell;
-    void *room[9] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    void *room[9] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL,
+                     EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const unsigned long long bytes[9] = {lanes,
-                                         lanes * sizeof(unsigned int),
-                                         lanes * MAX_TREE_KEY_WORDS * sizeof(unsigned long long),
-                                         lanes * sizeof(unsigned int),
+                                         lanes * EMBED_SIZEOF(unsigned int),
+                                         lanes * MAX_TREE_KEY_WORDS * EMBED_SIZEOF(unsigned long long),
+                                         lanes * EMBED_SIZEOF(unsigned int),
                                          lanes * 3ULL,
-                                         3ULL * sizeof(unsigned int),
-                                         (unsigned long long)proved_at * sizeof(unsigned int),
+                                         3ULL * EMBED_SIZEOF(unsigned int),
+                                         (unsigned long long)proved_at * EMBED_SIZEOF(unsigned int),
                                          (request->level_count != 0u) ? lanes : 0ULL,
-                                         (request->level_count != 0u) ? (2ULL * lanes * sizeof(unsigned int)) : 0ULL};
+                                         (request->level_count != 0u) ? (2ULL * lanes * EMBED_SIZEOF(unsigned int))
+                                                                      : 0ULL};
     for (unsigned int at = 0u; (ok != 0) && (at < 9u); at += 1u)
     {
         ok =
@@ -213,7 +215,8 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
     unsigned char *const device_ranges = (unsigned char *)room[7];
     // the labels across every face, then the labels across the chosen faces, in one cell
     unsigned int *const device_across_every = (unsigned int *)room[8];
-    unsigned int *const device_across_chosen = (device_across_every != NULL) ? &device_across_every[voxels] : NULL;
+    unsigned int *const device_across_chosen =
+        (device_across_every != EMBED_NULL) ? &device_across_every[voxels] : EMBED_NULL;
     const unsigned long long began = engine_clock_microseconds();
     const unsigned int count = (unsigned int)voxels;
     const unsigned int spread = (count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK;
@@ -242,14 +245,14 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
 
     unsigned int last = 0u;
     unsigned int *const differ =
-        (unsigned int *)platform_cell_taken((unsigned long long)(proved_at * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(proved_at * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && MAX_TREE_CHECK(differ != NULL, &differ, error, ENGINE_ERROR_RESOURCE) &&
-         MAX_TREE_CHECK(
-             tessera_job_crossed_out(request->bound, device_bound, lanes * 3ULL) &&
-                 tessera_job_crossed_out(&last, &device_moved[2], sizeof(unsigned int)) &&
-                 tessera_job_crossed_out(differ, device_differ, (unsigned long long)proved_at * sizeof(unsigned int)),
-             request->bound, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(differ != EMBED_NULL, &differ, error, ENGINE_ERROR_RESOURCE) &&
+         MAX_TREE_CHECK(tessera_job_crossed_out(request->bound, device_bound, lanes * 3ULL) &&
+                            tessera_job_crossed_out(&last, &device_moved[2], EMBED_SIZEOF(unsigned int)) &&
+                            tessera_job_crossed_out(differ, device_differ,
+                                                    (unsigned long long)proved_at * EMBED_SIZEOF(unsigned int)),
+                        request->bound, error, ENGINE_ERROR_RESOURCE);
     long chosen = MAX_TREE_ERROR;
     unsigned int levels_equal = 0u;
     if (ok != 0)
@@ -266,19 +269,19 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
         ok = MAX_TREE_CHECK(levels_equal == request->level_count, differ, error, ENGINE_ERROR_LOGIC);
         chosen = (ok != 0) ? chosen : MAX_TREE_ERROR;
     }
-    if (request->rounds != NULL)
+    if (request->rounds != EMBED_NULL)
     {
         *request->rounds = last;
     }
-    if (request->levels_equal != NULL)
+    if (request->levels_equal != EMBED_NULL)
     {
         *request->levels_equal = levels_equal;
     }
-    if (request->bound_microseconds != NULL)
+    if (request->bound_microseconds != EMBED_NULL)
     {
         *request->bound_microseconds = bound_at - began;
     }
-    if (request->proved_microseconds != NULL)
+    if (request->proved_microseconds != EMBED_NULL)
     {
         *request->proved_microseconds = proved_at_end - bound_at;
     }

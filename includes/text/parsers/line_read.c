@@ -35,7 +35,7 @@ int line_read(const unsigned char *bytes, unsigned long long size, unsigned long
     // the rest of the text, which an embed_word counts as the text is in memory
     const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + *at,
                                                                        .bytes = (embed_word)(size - *at), .val = '\n');
-    const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + *at)) : (embed_word)(size - *at);
+    const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - (bytes + *at)) : (embed_word)(size - *at);
     const embed_word copy_len = (length < room) ? length : (room - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + *at, .bytes = copy_len);
     line[copy_len] = '\0';
@@ -52,7 +52,7 @@ unsigned long long line_longest(const unsigned char *bytes, unsigned long long s
         // the rest of the text, which an embed_word counts as the text is in memory
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = bytes + at, .bytes = (embed_word)(size - at), .val = '\n');
-        const unsigned long long length = (end != NULL) ? (unsigned long long)(end - (bytes + at)) : (size - at);
+        const unsigned long long length = (end != EMBED_NULL) ? (unsigned long long)(end - (bytes + at)) : (size - at);
         longest = (length > longest) ? length : longest;
         at += length + 1ULL;
     }

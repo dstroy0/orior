@@ -24,7 +24,7 @@ static GameviewPlay s_play;
 // 1 where the game plays, with a pause or not
 static int play_runs(void)
 {
-    return EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
+    return EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = EMBED_NULL);
 }
 
 void gameview_play_focused(const GameviewPlayCfg *args)
@@ -114,6 +114,6 @@ int gameview_play_maximized(const GameviewPlayCfg *args)
 {
     (void)args;
     return (s_play.mode == R2D_GAMEVIEW_PLAY_MAXIMIZED) && play_runs() &&
-           !EMBED_CALL(r2d_game_play.pausing, R2dGameEditorCfg, .key = NULL) &&
+           !EMBED_CALL(r2d_game_play.pausing, R2dGameEditorCfg, .key = EMBED_NULL) &&
            (EMBED_CALL(r2d_view_panels.middle, R2dViewPanelsCfg, .at = 0u) == R2D_MIDDLE_GAME);
 }

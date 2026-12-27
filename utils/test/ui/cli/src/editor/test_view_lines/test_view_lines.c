@@ -25,7 +25,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -52,7 +52,7 @@ static void movable_filled(void)
     for (unsigned long long size = 1ULL << 32u; (size >= 16ULL) && (s_movable_count < (1u << 14u));)
     {
         const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(size, g_checks_owner);
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             size /= 2ULL;
             continue;
@@ -86,7 +86,7 @@ static char s_error[256];
 static ViewInput input_of(unsigned int type)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = type;
     return input;
 }
@@ -94,7 +94,7 @@ static ViewInput input_of(unsigned int type)
 // the input sent to the view: 1 where the view took it
 static int sent(const ViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int accepted =
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -162,7 +162,7 @@ static void fresh_named(const char *text, const char *path)
     // the text colored by its language's grammar, which gives its folds
     char id[NAME_MAX_LEN];
     char grammar[NAME_MAX_LEN];
-    VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea why = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     if (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = id))
     {
         TEST_ASSERT_TRUE(
@@ -506,7 +506,7 @@ void test_an_empty_query_or_one_past_its_room_seeks_nothing(void)
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
     // the query does not take a text past its room
     static char s_long[CLI_VIEW_FIND_UNITS + 2u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'o', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'o', .bytes = EMBED_SIZEOF(s_long) - 1u});
     typed(s_long);
     key("Home");
     key("Delete");
@@ -552,7 +552,7 @@ static void paged_opened(const char *key_name)
         cli_unity_folder("view_lines_paged", folder);
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "numbered.txt",
                    .joined = s_paged_path);
-        VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ULL};
+        VerbaLinea numbered = {s_numbered, EMBED_SIZEOF(s_numbered), 0ULL};
         for (unsigned long long line = 0ULL; line < 200ULL; line += 1ULL)
         {
             mmgr_line_put(&numbered, "line ");
@@ -564,8 +564,8 @@ static void paged_opened(const char *key_name)
     }
     char why[256];
     char opened_text[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea opened = {opened_text, sizeof(opened_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea opened = {opened_text, EMBED_SIZEOF(opened_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = key_name, .path = s_paged_path,
                                 .out = &opened, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
@@ -589,13 +589,13 @@ void test_a_paged_text_is_searched_through_its_pages(void)
     ViewInput size = input_of(VIEW_SIZE);
     size.rows = 10u;
     size.columns = 80u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged, .input = &size, .err_msg = &err_msg));
-    static const char *const s_keys[3] = {"find", NULL, "Enter"};
+    static const char *const s_keys[3] = {"find", EMBED_NULL, "Enter"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        ViewInput input = input_of((s_keys[at] != NULL) ? EDITOR_VIEW_KEY : VIEW_TEXT);
+        ViewInput input = input_of((s_keys[at] != EMBED_NULL) ? EDITOR_VIEW_KEY : VIEW_TEXT);
         input.name = s_keys[at];
         input.text = "line 150 ";
         input.length = 9ULL;

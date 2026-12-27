@@ -24,7 +24,7 @@ static SpinePackGroup pack_group_found(const SpinePack *pack, unsigned int recor
 {
     const char *const type = pack->json.rules->records[record].type;
     const SpineRules rules = spine_pack_rules(pack, spine_pack_record(pack, "timelines", type));
-    SpinePackGroup group = {{rules.rows, 0u}, {NULL, 0u}, record, EMBED_FALSE};
+    SpinePackGroup group = {{rules.rows, 0u}, {EMBED_NULL, 0u}, record, EMBED_FALSE};
     while ((group.heads.count < rules.count) && (rules.rows[group.heads.count].statement != REDDO2D_RULE_KEYS))
     {
         group.heads.count += 1u;
@@ -88,7 +88,7 @@ static SpineRules pack_rows_found(const SpinePack *pack, const SpinePackGroup *g
                                   unsigned int *curves)
 {
     const Reddo2dRuleRecord *const record = &pack->json.rules->records[group->rows];
-    SpineRules rows = {NULL, 0u};
+    SpineRules rows = {EMBED_NULL, 0u};
     embed_bool open = EMBED_FALSE;
     *curves = 0u;
     for (unsigned int at = 0u; at < record->rules; at += 1u)
@@ -99,7 +99,7 @@ static SpineRules pack_rows_found(const SpinePack *pack, const SpinePackGroup *g
             rows.count += open ? 1u : 0u;
             continue;
         }
-        open = (rows.rows == NULL) &&
+        open = (rows.rows == EMBED_NULL) &&
                ((name == 0u) || cfg_json_names(pack->json.text, &pack->json.tokens[name], rule->member));
         rows.rows = open ? (rule + 1) : rows.rows;
         *curves = open ? rule->curves : *curves;
@@ -111,14 +111,14 @@ static SpineRules pack_rows_found(const SpinePack *pack, const SpinePackGroup *g
 // A node of 0 takes the first timeline. The answer has no rule where the group has no such timeline
 static SpineRules pack_keys_found(const SpinePack *pack, const SpinePackGroup *group, unsigned int name)
 {
-    SpineRules found = {NULL, 0u};
+    SpineRules found = {EMBED_NULL, 0u};
     embed_bool open = EMBED_FALSE;
     for (unsigned int at = 0u; at < group->keys.count; at += 1u)
     {
         const Reddo2dRule *const rule = &group->keys.rows[at];
         if (rule->statement == REDDO2D_RULE_KEYS)
         {
-            open = (found.rows == NULL) &&
+            open = (found.rows == EMBED_NULL) &&
                    ((name == 0u) || cfg_json_names(pack->json.text, &pack->json.tokens[name], rule->member));
             found.rows = open ? rule : found.rows;
         }
@@ -162,7 +162,7 @@ static void pack_timeline(SpinePack *pack, const SpinePackGroup *group, unsigned
     }
     const SpineRules fields = {rules.rows + 1, rules.count - 1u};
     SpinePackItem item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
     item.rows = rows;
     item.keyed = EMBED_TRUE;
     item.curves = curves;
@@ -183,7 +183,7 @@ static void pack_head(SpinePack *pack, const SpinePackGroup *group, unsigned int
 {
     const SpineRules head = {&group->heads.rows[level], 1u};
     SpinePackItem item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
     item.name = name;
     pack->flags = 0u;
     spine_pack_fields(pack, head, &item);
@@ -271,7 +271,7 @@ static void pack_folder_keys(SpinePack *pack, const SpinePackGroup *group, Spine
 {
     const char *const offsets = pack->json.rules->rules[pack->json.rules->records[group->rows].first_rule].member;
     SpinePackItem item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
     item.rows = rows;
     spine_pack_varint(pack, spine_count(&pack->json, keys));
     unsigned int key = keys + 1u;
@@ -299,7 +299,7 @@ static void pack_folder_keys(SpinePack *pack, const SpinePackGroup *group, Spine
 // group `group`, and then its keys
 static void pack_folders(SpinePack *pack, const SpinePackGroup *group, unsigned int array)
 {
-    const unsigned int record = spine_ruled(&pack->json, "folder", NULL);
+    const unsigned int record = spine_ruled(&pack->json, "folder", EMBED_NULL);
     const SpineRules named = spine_record_rules(&pack->json, record);
     unsigned int curves = 0u;
     const SpineRules rows = pack_rows_found(pack, group, 0u, &curves);
@@ -307,7 +307,7 @@ static void pack_folders(SpinePack *pack, const SpinePackGroup *group, unsigned 
     spine_pack_varint(pack, count);
     spine_pack_refused(pack, (count != 0u) && ((group->keys.count != 4u) || (record == REDDO2D_NONE)), REDDO2D_UNKNOWN);
     SpinePackItem item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
     item.rows = named;
     pack->flags = 0u;
     unsigned int folder = array + 1u;

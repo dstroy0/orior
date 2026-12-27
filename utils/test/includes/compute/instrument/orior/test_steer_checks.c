@@ -307,7 +307,7 @@ int check_dispatch_exact(void)
         platform_line_out_ended();
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = sizeof(census), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = EMBED_SIZEOF(census), .val = 0);
     for (unsigned int symbol = 0u; symbol < 256u; symbol += 1u)
     {
         census.occurrences[symbol] = 256u;
@@ -322,7 +322,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(0);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -331,7 +331,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -344,7 +344,7 @@ int check_dispatch_exact(void)
     }
     failed += (got == 0) ? 0 : 1;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = sizeof(census), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = EMBED_SIZEOF(census), .val = 0);
     census.occurrences[0x41] = 65536u;
     census.total = 65536u;
     census.distinct = 1u;
@@ -356,7 +356,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(0);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -365,7 +365,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -378,7 +378,7 @@ int check_dispatch_exact(void)
     }
     failed += (got == 0) ? 0 : 1;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = sizeof(census), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = EMBED_SIZEOF(census), .val = 0);
     census.occurrences[0x41] = 99u;
     census.occurrences[0x42] = 1u;
     census.total = 100u;
@@ -391,7 +391,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(1);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -400,7 +400,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -415,7 +415,7 @@ int check_dispatch_exact(void)
 
     /* An empty field has no structure and takes the short circuiting arm. Stated and not
      * discovered, because a caller with no corpus passes over a census of nothing. */
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = sizeof(census), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = EMBED_SIZEOF(census), .val = 0);
     got = orior_steer_prefers_free(&census);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -424,7 +424,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(0);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -433,7 +433,7 @@ int check_dispatch_exact(void)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -504,7 +504,7 @@ int check_exact_matches_double(void)
     for (unsigned int skew = 0u; skew <= 10u; skew += 1u)
     {
         OriorFieldCensus census;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = sizeof(census), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &census, .bytes = EMBED_SIZEOF(census), .val = 0);
 
         /* Field shape sweeps from flat, every symbol equal, to concentrated, where one symbol takes
          * almost everything. The threshold is crossed somewhere inside this range. */
@@ -564,7 +564,7 @@ int check_exact_matches_double(void)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)(exact);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -573,7 +573,7 @@ int check_exact_matches_double(void)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)(by_double);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);

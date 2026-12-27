@@ -123,16 +123,16 @@ static unsigned long long s_cycle_host_program_count = 0ULL;
 static int cycle_host_file_read(const char *path, PlatformText *contents)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
     char block[65536];
-    embed_word read = platform_file_read_items(block, 1u, sizeof(block), file);
+    embed_word read = platform_file_read_items(block, 1u, EMBED_SIZEOF(block), file);
     while (read != 0u)
     {
         (void)mmgr_line_put_n(&contents->line, block, read);
-        read = platform_file_read_items(block, 1u, sizeof(block), file);
+        read = platform_file_read_items(block, 1u, EMBED_SIZEOF(block), file);
     }
     platform_file_close(file);
     return mmgr_line_ok(&contents->line) != 0;
@@ -153,7 +153,7 @@ static int cycle_host_file_same(const char *path, const char *text, unsigned lon
 static int cycle_host_file_write(const char *path, const char *contents, unsigned long long length)
 {
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -182,7 +182,7 @@ static int cycle_host_compiler_run(const char *source, const char *library, cons
     unsigned int count = 0u;
 #if defined(_WIN32)
     char bin[PLATFORM_ENVIRONMENT_BYTES];
-    const int named = (platform_environment("CYCLE_HOST_CCBIN", bin, sizeof(bin)) != 0ULL) && (bin[0] != '\0');
+    const int named = (platform_environment("CYCLE_HOST_CCBIN", bin, EMBED_SIZEOF(bin)) != 0ULL) && (bin[0] != '\0');
     arguments[count] = "nvcc";
     count += 1u;
     if (named != 0)
@@ -194,12 +194,12 @@ static int cycle_host_compiler_run(const char *source, const char *library, cons
     const char *const flags[] = {"--shared", "--cudart", "none", "-O1", "-x", "c++"};
 #else
     char compiler[PLATFORM_ENVIRONMENT_BYTES];
-    const int named = (platform_environment("CXX", compiler, sizeof(compiler)) != 0ULL) && (compiler[0] != '\0');
+    const int named = (platform_environment("CXX", compiler, EMBED_SIZEOF(compiler)) != 0ULL) && (compiler[0] != '\0');
     arguments[count] = (named != 0) ? compiler : "c++";
     count += 1u;
     const char *const flags[] = {"-shared", "-fPIC", "-O1", "-x", "c++"};
 #endif
-    for (unsigned int flag = 0u; flag < (sizeof(flags) / sizeof(flags[0])); flag += 1u)
+    for (unsigned int flag = 0u; flag < (EMBED_SIZEOF(flags) / EMBED_SIZEOF(flags[0])); flag += 1u)
     {
         arguments[count] = flags[flag];
         count += 1u;
@@ -208,11 +208,11 @@ static int cycle_host_compiler_run(const char *source, const char *library, cons
     arguments[count + 1u] = "-o";
     arguments[count + 2u] = library;
     count += 3u;
-    arguments[count] = NULL;
+    arguments[count] = EMBED_NULL;
     // The platform starts the compiler as it starts every program: its output and its errors both to the log, and the
     // compiler found along PATH. The call then waits for its end
     char why[PLATFORM_ENVIRONMENT_BYTES];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const PlatformStart start = {.words = arguments,
                                  .output = PLATFORM_OUTPUT_FILE,
                                  .output_path = log,
@@ -252,7 +252,7 @@ static int cycle_host_program_add(const CycleHostProgram *program)
     return 1;
 }
 
-// the host program of this process whose text is the `length` bytes at `text`, else NULL
+// the host program of this process whose text is the `length` bytes at `text`, else EMBED_NULL
 static CycleHostProgram *cycle_host_program_found(const char *text, unsigned long long length)
 {
     for (unsigned long long at = 0ULL; at < s_cycle_host_program_count; at += 1ULL)
@@ -263,7 +263,7 @@ static CycleHostProgram *cycle_host_program_found(const char *text, unsigned lon
             return program;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The host text of a C lane found in this process, else in the cache folder, else compiled there and cached. Then the
@@ -277,7 +277,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     const char *const bytes = platform_text_bytes(text);
     const unsigned long long length = platform_text_size(text);
     CycleHostProgram *const held = cycle_host_program_found(bytes, length);
-    if (held != NULL)
+    if (held != EMBED_NULL)
     {
         held->holders += 1ULL;
         record->host_program = held->entry;
@@ -296,7 +296,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
         return 1;
     }
     char folder[PLATFORM_PATH_BYTES];
-    if (platform_device_cache_folder(folder, sizeof(folder)) == 0)
+    if (platform_device_cache_folder(folder, EMBED_SIZEOF(folder)) == 0)
     {
         return 0;
     }
@@ -306,7 +306,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     const char *const separator = platform_separator();
     char stem[PLATFORM_PATH_BYTES];
     {
-        VerbaLinea buffer_line = mmgr_line_over(stem, sizeof(stem));
+        VerbaLinea buffer_line = mmgr_line_over(stem, EMBED_SIZEOF(stem));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, separator);
         mmgr_line_hex(&buffer_line, cycle_source_hash(bytes, length), 16u);
@@ -317,8 +317,8 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     char named_library[PLATFORM_PATH_BYTES];
     const char *const source_parts[2] = {stem, ".cpp"};
     const char *const library_parts[2] = {stem, CYCLE_HOST_LIBRARY};
-    cycle_host_path(named_source, sizeof(named_source), source_parts, 2u);
-    cycle_host_path(named_library, sizeof(named_library), library_parts, 2u);
+    cycle_host_path(named_source, EMBED_SIZEOF(named_source), source_parts, 2u);
+    cycle_host_path(named_library, EMBED_SIZEOF(named_library), library_parts, 2u);
     const int found = cycle_host_file_same(named_source, bytes, length);
     unsigned long long compile_nanoseconds = 0ULL;
     char log[PLATFORM_PATH_BYTES];
@@ -327,7 +327,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     {
         char partial[PLATFORM_PATH_BYTES];
         {
-            VerbaLinea buffer_line = mmgr_line_over(partial, sizeof(partial));
+            VerbaLinea buffer_line = mmgr_line_over(partial, EMBED_SIZEOF(partial));
             mmgr_line_put(&buffer_line, stem);
             mmgr_line_put(&buffer_line, ".");
             mmgr_line_decimal_signed(&buffer_line, process);
@@ -338,9 +338,9 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
         const char *const log_parts[2] = {partial, ".log"};
         const char *const partial_source_parts[2] = {partial, ".cpp"};
         const char *const partial_library_parts[2] = {partial, CYCLE_HOST_LIBRARY};
-        cycle_host_path(log, sizeof(log), log_parts, 2u);
-        cycle_host_path(partial_source, sizeof(partial_source), partial_source_parts, 2u);
-        cycle_host_path(partial_library, sizeof(partial_library), partial_library_parts, 2u);
+        cycle_host_path(log, EMBED_SIZEOF(log), log_parts, 2u);
+        cycle_host_path(partial_source, EMBED_SIZEOF(partial_source), partial_source_parts, 2u);
+        cycle_host_path(partial_library, EMBED_SIZEOF(partial_library), partial_library_parts, 2u);
         const unsigned long long began = platform_clock_ns();
         const int built = cycle_host_file_write(partial_source, bytes, length) &&
                           cycle_host_compiler_run(partial_source, partial_library, log);
@@ -357,7 +357,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
         {
             char left_path[PLATFORM_PATH_BYTES];
             const char *const left_parts[2] = {partial, left[at]};
-            cycle_host_path(left_path, sizeof(left_path), left_parts, 2u);
+            cycle_host_path(left_path, EMBED_SIZEOF(left_path), left_parts, 2u);
             (void)platform_file_removed(left_path);
         }
         if (built)
@@ -367,10 +367,10 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
         }
     }
     CycleHostProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     program.library = cycle_host_library_open(named_library);
     program.holders = 1ULL;
-    if (program.library != NULL)
+    if (program.library != EMBED_NULL)
     {
         // the addresses of the resident and the grid setter are the functions that the host prelude gives them
         *(void **)&program.entry = platform_library_symbol(program.library, "cycle_program");
@@ -379,12 +379,13 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     // the source the process keeps to find the program by, in a movable cell
     program.source = cycle_source_cell(bytes, length);
     program.length = length;
-    const int loaded = (program.entry != NULL) && (program.grid != NULL) && (program.source != NULL) &&
-                       cycle_host_file_same(named_source, bytes, length) && cycle_host_program_add(&program);
+    const int loaded = (program.entry != EMBED_NULL) && (program.grid != EMBED_NULL) &&
+                       (program.source != EMBED_NULL) && cycle_host_file_same(named_source, bytes, length) &&
+                       cycle_host_program_add(&program);
     if (loaded == 0)
     {
         platform_movable_released(program.source, platform_place_g_program_owner);
-        if (program.library != NULL)
+        if (program.library != EMBED_NULL)
         {
             cycle_host_library_close(program.library);
         }
@@ -458,7 +459,7 @@ int cycle_host_program_load(const EngineRecordLayout *layout, CycleRecord *recor
 // unloads it
 void cycle_host_program_release(CycleHostEntry entry)
 {
-    for (unsigned long long at = 0ULL; (entry != NULL) && (at < s_cycle_host_program_count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (entry != EMBED_NULL) && (at < s_cycle_host_program_count); at += 1ULL)
     {
         CycleHostProgram *const program = &s_cycle_host_programs[at];
         if (program->entry == entry)
@@ -472,9 +473,9 @@ void cycle_host_program_release(CycleHostEntry entry)
                 const unsigned long long after = s_cycle_host_program_count - at - 1ULL;
                 (((const unsigned char *)(program) <= (const unsigned char *)(program + 1))
                      ? EMBED_CALL(memor.move_down, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (embed_word)(after * sizeof(CycleHostProgram)))
+                                  .bytes = (embed_word)(after * EMBED_SIZEOF(CycleHostProgram)))
                      : EMBED_CALL(memor.move_up, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (embed_word)(after * sizeof(CycleHostProgram))));
+                                  .bytes = (embed_word)(after * EMBED_SIZEOF(CycleHostProgram))));
                 s_cycle_host_program_count -= 1ULL;
             }
             break;
@@ -486,11 +487,13 @@ void cycle_host_program_release(CycleHostEntry entry)
 // there was nothing to copy, else 0
 static unsigned int *cycle_host_words_read(const unsigned int *device, embed_word count, EngineError *error, int *taken)
 {
-    unsigned int *const words = (unsigned int *)platform_cell_cleared(
-        (count != 0u) ? count : 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    *taken = (words != NULL) && ((device == NULL) || (count == 0u) ||
-                                 CYCLE_CHECK(tessera_job_crossed_out(words, device, count * sizeof(unsigned int)),
-                                             device, error, ENGINE_ERROR_RESOURCE));
+    unsigned int *const words =
+        (unsigned int *)platform_cell_cleared((count != 0u) ? count : 1u, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    *taken = (words != EMBED_NULL) &&
+             ((device == EMBED_NULL) || (count == 0u) ||
+              CYCLE_CHECK(tessera_job_crossed_out(words, device, count * EMBED_SIZEOF(unsigned int)), device, error,
+                          ENGINE_ERROR_RESOURCE));
     return words;
 }
 
@@ -499,17 +502,19 @@ static unsigned int *cycle_host_words_read(const unsigned int *device, embed_wor
 static unsigned int cycle_host_threads(unsigned long long lanes)
 {
     char named_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const named =
-        (platform_environment("CYCLE_HOST_THREADS", named_text, sizeof(named_text)) != 0ULL) ? named_text : NULL;
-    const char *end = NULL;
+    const char *const named = (platform_environment("CYCLE_HOST_THREADS", named_text, EMBED_SIZEOF(named_text)) != 0ULL)
+                                  ? named_text
+                                  : EMBED_NULL;
+    const char *end = EMBED_NULL;
     // Explicit cast reads the byte as its code point
     const unsigned long long requested =
-        ((named != NULL) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)named[0]))
+        ((named != EMBED_NULL) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)named[0]))
             ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10)
             : 0ULL;
     const unsigned long long hardware = platform_processors();
-    const unsigned long long threads =
-        ((requested != 0ULL) && (end != NULL) && (*end == '\0')) ? requested : ((hardware != 0ULL) ? hardware : 1ULL);
+    const unsigned long long threads = ((requested != 0ULL) && (end != EMBED_NULL) && (*end == '\0'))
+                                           ? requested
+                                           : ((hardware != 0ULL) ? hardware : 1ULL);
     const unsigned long long used = (threads < lanes) ? threads : lanes;
     // at max the lanes and at max what the environment or the hardware names; a run of more than 2^32 - 1 threads
     // stops at that many
@@ -563,7 +568,7 @@ static void cycle_host_run_ended(CycleHostRun *run)
 int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, EngineError *error)
 {
     CycleHostRun run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     unsigned int *const device_out = program.out;
     unsigned int *const device_error = program.error;
     // a lane count and a record's limbs are the ones that the device's buffers hold, which fit in memory
@@ -584,21 +589,21 @@ int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, 
         ok = member_taken;
         program.in[member] = run.in[member];
     }
-    run.out = (unsigned int *)platform_cell_cleared((out_words != 0u) ? out_words : 1u, sizeof(unsigned int),
+    run.out = (unsigned int *)platform_cell_cleared((out_words != 0u) ? out_words : 1u, EMBED_SIZEOF(unsigned int),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int threads = cycle_host_threads(program.count);
-    run.workers = (PlatformWorker *)platform_cell_cleared(threads, sizeof(PlatformWorker),
+    run.workers = (PlatformWorker *)platform_cell_cleared(threads, EMBED_SIZEOF(PlatformWorker),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && CYCLE_CHECK((run.out != NULL) && (run.workers != NULL), &run, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && CYCLE_CHECK((run.out != EMBED_NULL) && (run.workers != EMBED_NULL), &run, error, ENGINE_ERROR_RESOURCE);
     if (ok == 0)
     {
         cycle_host_run_ended(&run);
         return 0;
     }
     CycleHot hot;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &hot, .bytes = sizeof(hot), .val = 0);
-    program.index = (program.index != NULL) ? run.index : NULL;
-    program.tables = (program.tables != NULL) ? run.tables : NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &hot, .bytes = EMBED_SIZEOF(hot), .val = 0);
+    program.index = (program.index != EMBED_NULL) ? run.index : EMBED_NULL;
+    program.tables = (program.tables != EMBED_NULL) ? run.tables : EMBED_NULL;
     program.out = run.out;
     program.error = run.error_count;
     EngineProgramBlock *const block = record->block;
@@ -607,7 +612,7 @@ int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, 
     const unsigned long long wdt = 1000ULL * CYCLE_PROGRAM_WDT_MICROSECONDS;
     const EngineSignum signature = block->signature;
     const unsigned long long generation = block->generation + 1ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = sizeof(EngineProgramBlock), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = EMBED_SIZEOF(EngineProgramBlock), .val = 0);
     block->signature = signature;
     block->generation = generation;
     block->command = ENGINE_PROGRAM_RUN;
@@ -673,8 +678,8 @@ int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, 
         block->checksum = cycle_block_seal(block);
         running = (ok != 0) && (state == ENGINE_PROGRAM_YIELDED);
     }
-    ok = ok && CYCLE_CHECK(tessera_job_crossed_into(device_error, run.error_count, sizeof(unsigned int)) &&
-                               tessera_job_crossed_into(device_out, run.out, out_words * sizeof(unsigned int)),
+    ok = ok && CYCLE_CHECK(tessera_job_crossed_into(device_error, run.error_count, EMBED_SIZEOF(unsigned int)) &&
+                               tessera_job_crossed_into(device_out, run.out, out_words * EMBED_SIZEOF(unsigned int)),
                            device_error, error, ENGINE_ERROR_RESOURCE);
     cycle_host_run_ended(&run);
     return ok;

@@ -58,17 +58,17 @@ static unsigned int lines_displayed(unsigned int job, const char *const *pairs, 
         char key[NAME_MAX_LEN];
         const char *const equals = cellul.chr(&(CatenaFinitaCfg){.src = pairs[at], .cap = POOL_BYTES, .byte = '='});
         // the `=` lies in the pair, past its start
-        const unsigned long long length = (equals != NULL) ? (unsigned long long)(equals - pairs[at]) : 0ULL;
+        const unsigned long long length = (equals != EMBED_NULL) ? (unsigned long long)(equals - pairs[at]) : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = key, .src = pairs[at], .bytes = length});
         key[length] = '\0';
         EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = key,
-                   .value = (equals != NULL) ? equals + 1 : "");
+                   .value = (equals != EMBED_NULL) ? equals + 1 : "");
     }
     s_displayed_count = 0u;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog,
-                     .job = job, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    (void)EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog, .job = job,
+                     .values = &s_values, .each = line_recorded, .context = EMBED_NULL, .err_msg = &err_msg);
     return s_displayed_count;
 }
 
@@ -100,7 +100,8 @@ void setUp(void)
     }
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 64u,
                .params = s_params, .params_max = 512u, .steps = s_steps, .steps_max = 64u, .request = s_args,
-               .args_max = 1024u, .lists = s_lists, .lists_max = 2048u, .text_out = s_text, .text_max = sizeof(s_text));
+               .args_max = 1024u, .lists = s_lists, .lists_max = 2048u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     EMBED_CALL(catalog_root.query_jobs, CatalogRootCfg, .root = s_root, .catalog = &s_catalog);
 }
 
@@ -131,9 +132,10 @@ void test_the_toolchains_find_the_c_compiler_or_report_error(void)
     const QueryPrograms programs = cli_protocol_programs();
     char path[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int found = EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context,
-                                 .role = QUERY_ROLE_C, .path = path, .capacity = sizeof(path), .err_msg = &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int found =
+        EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context,
+                   .role = QUERY_ROLE_C, .path = path, .capacity = EMBED_SIZEOF(path), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     if (found)
     {

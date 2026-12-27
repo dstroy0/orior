@@ -100,7 +100,8 @@ static const char *const cli_gradle_helpers[12] = {
 // each byte of the first `size` bytes of `text`, classed (gradle.c)
 void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args);
 // The script read: its classes, its blocks and its stray braces, each a cell at the size that the script gives. The
-// script, or NULL with no cell taken where it is larger than CLI_GRADLE_TEXT or the cellblock cannot meet its cells
+// script, or EMBED_NULL with no cell taken where it is larger than CLI_GRADLE_TEXT or the cellblock cannot meet its
+// cells
 CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args);
 // the script `script` given back, with its cells
 void cli_gradle_release(CliGradleScript *script);

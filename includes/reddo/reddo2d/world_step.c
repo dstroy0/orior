@@ -15,7 +15,7 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
                            const embed_i32 turn[4])
 {
     const unsigned int mask = world->mask[row];
-    const Reddo2dSprite *const sprite = (mask != REDDO2D_NONE) ? &world->sprites[mask] : NULL;
+    const Reddo2dSprite *const sprite = (mask != REDDO2D_NONE) ? &world->sprites[mask] : EMBED_NULL;
     const embed_i64 xscale = world->image_xscale[row];
     const embed_i64 yscale = world->image_yscale[row];
     // A scale of 0 makes the mask a line, which has no area. The box of a turned line has an area. Thus a line keeps
@@ -26,10 +26,10 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
     const embed_i64 rise_cosine = line ? 65536 : turn[2];
     const embed_i64 rise_sine = line ? 0 : turn[3];
     // two numbers of 32 bits have a product inside 64 bits
-    const embed_i64 across[2] = {(sprite != NULL) ? world_kept((sprite->left * xscale) / 65536) : 0,
-                                 (sprite != NULL) ? world_kept((sprite->right * xscale) / 65536) : 0};
-    const embed_i64 down[2] = {(sprite != NULL) ? world_kept((sprite->top * yscale) / 65536) : 0,
-                               (sprite != NULL) ? world_kept((sprite->bottom * yscale) / 65536) : 0};
+    const embed_i64 across[2] = {(sprite != EMBED_NULL) ? world_kept((sprite->left * xscale) / 65536) : 0,
+                                 (sprite != EMBED_NULL) ? world_kept((sprite->right * xscale) / 65536) : 0};
+    const embed_i64 down[2] = {(sprite != EMBED_NULL) ? world_kept((sprite->top * yscale) / 65536) : 0,
+                               (sprite != EMBED_NULL) ? world_kept((sprite->bottom * yscale) / 65536) : 0};
     embed_i64 least[2] = {0, 0};
     embed_i64 most[2] = {0, 0};
     for (unsigned int corner = 0u; corner < 4u; corner += 1u)
@@ -194,7 +194,7 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
 // A mask with no area stops at no solid tile
 static void step_walls(Reddo2dWorld *world, unsigned int count)
 {
-    for (unsigned int row = 0u; (world->tiles != NULL) && (row < count); row += 1u)
+    for (unsigned int row = 0u; (world->tiles != EMBED_NULL) && (row < count); row += 1u)
     {
         if (!step_active(world, row) || ((world->flags[row] & REDDO2D_SOLID) == 0u))
         {
@@ -250,7 +250,7 @@ static void step_frames(Reddo2dWorld *world, unsigned int count)
         const embed_i32 index = world->image_index[row] + (embed_i32)moved;
         const int past = (frames > 0) && ((index >= frames) || (index < 0));
         const Reddo2dSprite *const shown = &world->sprites[sprite];
-        const int rooted = (frames > 0) && (shown->root != NULL) &&
+        const int rooted = (frames > 0) && (shown->root != EMBED_NULL) &&
                            (world->game->objects[world->object[row]].value[REDDO2D_OBJECT_ROOT_MOTION] != 0);
         if (rooted)
         {
@@ -366,8 +366,8 @@ static embed_u32 step_cells(const Reddo2dMap *map, const Reddo2dGridForm *form, 
 // among them. A row with no mask, a mask of no area, or a room with no map touches no tile
 static void step_tiles(Reddo2dWorld *world, unsigned int count)
 {
-    const Reddo2dMap *const map = (world->room != REDDO2D_NONE) ? world->maps[world->room] : NULL;
-    if (map == NULL)
+    const Reddo2dMap *const map = (world->room != REDDO2D_NONE) ? world->maps[world->room] : EMBED_NULL;
+    if (map == EMBED_NULL)
     {
         return;
     }
@@ -493,15 +493,17 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     world->view_wprevious = world->view_width;
     world->view_hprevious = world->view_height;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_xprevious, .src = world->layer_x,
-               .bytes = sizeof(world->layer_x));
+               .bytes = EMBED_SIZEOF(world->layer_x));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_yprevious, .src = world->layer_y,
-               .bytes = sizeof(world->layer_y));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->xprevious, .src = world->x, .bytes = count * sizeof(embed_i32));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->yprevious, .src = world->y, .bytes = count * sizeof(embed_i32));
+               .bytes = EMBED_SIZEOF(world->layer_y));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->xprevious, .src = world->x,
+               .bytes = count * EMBED_SIZEOF(embed_i32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->yprevious, .src = world->y,
+               .bytes = count * EMBED_SIZEOF(embed_i32));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->sprite_previous, .src = world->sprite,
-               .bytes = count * sizeof(unsigned int));
+               .bytes = count * EMBED_SIZEOF(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->image_index_previous, .src = world->image_index,
-               .bytes = count * sizeof(embed_i32));
+               .bytes = count * EMBED_SIZEOF(embed_i32));
     step_alarms(world, count);
     world_game_run(world, REDDO2D_EVENT_KEY, args->pads);
     world_game_run(world, REDDO2D_EVENT_PAD, args->pads);

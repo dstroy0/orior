@@ -199,8 +199,8 @@ EMBED_INLINE unsigned int png_chunk_read(const PngCtx *args)
     return ((args->key[0] & 0x20) != 0) ? PNG_READ : PNG_UNREAD;
 }
 
-// The chunks walked from the signature to IEND. Each chunk's CRC checks, and the head comes first. Where `out` is NULL
-// the walk reads `image`, else it puts the image's data into `out`. The answer is PNG_READ, or why not
+// The chunks walked from the signature to IEND. Each chunk's CRC checks, and the head comes first. Where `out` is
+// EMBED_NULL the walk reads `image`, else it puts the image's data into `out`. The answer is PNG_READ, or why not
 EMBED_INLINE unsigned int png_chunks_walk(const PngCtx *args)
 {
     const PngCfg *const png = args->png;
@@ -239,7 +239,7 @@ EMBED_INLINE unsigned int png_chunks_walk(const PngCtx *args)
             return PNG_UNREAD;
         }
         unsigned int answer = PNG_READ;
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             if (memor.cmp(&(MemoriaCfg){.src = key, .other = "IDAT", .bytes = 4u}) == 0)
             {
@@ -328,8 +328,8 @@ EMBED_INLINE unsigned int png_paeth(const PngCtx *args)
 }
 
 // The `row` of `stride` bytes with its filter `filter` taken off in place. Each byte adds the byte that the filter
-// predicts from the bytes to its left and the bytes of the row `prior` above it. `prior` is NULL for a pass's first
-// row. Each byte is a step of the filter. 1, or 0 where the filter is none of the five
+// predicts from the bytes to its left and the bytes of the row `prior` above it. `prior` is EMBED_NULL for a pass's
+// first row. Each byte is a step of the filter. 1, or 0 where the filter is none of the five
 EMBED_INLINE int png_row_unfiltered(const PngCtx *args)
 {
     unsigned char *const row = args->row;
@@ -343,8 +343,8 @@ EMBED_INLINE int png_row_unfiltered(const PngCtx *args)
     for (unsigned long long at = 0ULL; (args->filter != PNG_FILTER_NONE) && (at < stride); at += 1ULL)
     {
         const unsigned int left = (at >= step) ? row[at - step] : 0u;
-        const unsigned int above = (prior != NULL) ? prior[at] : 0u;
-        const unsigned int corner = ((prior != NULL) && (at >= step)) ? prior[at - step] : 0u;
+        const unsigned int above = (prior != EMBED_NULL) ? prior[at] : 0u;
+        const unsigned int corner = ((prior != EMBED_NULL) && (at >= step)) ? prior[at - step] : 0u;
         unsigned int predicted = left;
         if (args->filter == PNG_FILTER_UP)
         {
@@ -379,7 +379,7 @@ EMBED_INLINE int png_rows_unfiltered(const PngCtx *args)
         EMBED_CALL(png_pass_size, PngCtx, .image_read = image, .pass = pass, .width_out = &width,
                    .height_out = &height);
         const unsigned long long stride = EMBED_CALL(png_stride, PngCtx, .image_read = image, .width = width);
-        const unsigned char *prior = NULL;
+        const unsigned char *prior = EMBED_NULL;
         for (unsigned int y = 0u; (width != 0u) && (y < height); y += 1u)
         {
             if (!EMBED_CALL(png_row_unfiltered, PngCtx, .row = pass_row + 1u, .prior = prior, .stride = stride,
@@ -479,10 +479,10 @@ EMBED_INLINE void png_boxes_put(const PngCtx *args)
         {
             // each mean is at most 255
             color = RGBA((unsigned int)(box->red / box->alpha), (unsigned int)(box->green / box->alpha),
-                             (unsigned int)(box->blue / box->alpha), (unsigned int)(box->alpha / box->count));
+                         (unsigned int)(box->blue / box->alpha), (unsigned int)(box->alpha / box->count));
         }
         raster->pixels[((unsigned long long)args->y * args->width) + x] = color;
-        memor.set(&(MemoriaCfg){.dst = box, .val = 0, .bytes = sizeof(*box)});
+        memor.set(&(MemoriaCfg){.dst = box, .val = 0, .bytes = EMBED_SIZEOF(*box)});
     }
 }
 
@@ -521,8 +521,8 @@ EMBED_INLINE void png_boxes_read(const PngCtx *args)
 unsigned int png_read(const PngCfg *args)
 {
     PngImage image;
-    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = sizeof(image)});
-    memor.set(&(MemoriaCfg){.dst = image.palette_alpha, .val = 0xff, .bytes = sizeof(image.palette_alpha)});
+    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = EMBED_SIZEOF(image)});
+    memor.set(&(MemoriaCfg){.dst = image.palette_alpha, .val = 0xff, .bytes = EMBED_SIZEOF(image.palette_alpha)});
     const unsigned int walked = EMBED_CALL(png_chunks_walk, PngCtx, .png = args, .image = &image, .image_read = &image);
     if (walked != PNG_READ)
     {
@@ -549,12 +549,12 @@ unsigned int png_read(const PngCfg *args)
     }
     // One cell of this call: the boxes of a row of the raster, then the data, then the bytes it inflates to. Where
     // Adam7 orders the pixels, the rows of the whole image come last
-    const unsigned long long boxes_bytes = (unsigned long long)width * sizeof(PngBox);
+    const unsigned long long boxes_bytes = (unsigned long long)width * EMBED_SIZEOF(PngBox);
     const unsigned long long raw_bytes = EMBED_CALL(png_raw_bytes, PngCtx, .image_read = &image);
     const unsigned long long rows_bytes = image.adam7 ? ((unsigned long long)image.height * image.stride) : 0ULL;
     unsigned char *const cell =
         g_platform_guard->temporary_buf_alloc(boxes_bytes + image.data_bytes + raw_bytes + rows_bytes, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return PNG_NO_CELL;
     }

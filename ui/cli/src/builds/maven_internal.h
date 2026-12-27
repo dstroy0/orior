@@ -109,8 +109,8 @@ typedef struct
 // the first child with that name. Whether an element is inside a `configuration` or `properties`: its plugin or its
 // reader sets what its children mean (maven_xml.c).
 //
-// The children that the schema lets an element of `size` bytes of `name` hold, into `count`: NULL where the schema
-// gives none (maven_schema.c)
+// The children that the schema lets an element of `size` bytes of `name` hold, into `count`: EMBED_NULL where the
+// schema gives none (maven_schema.c)
 void cli_xml_parse(const CliMavenXmlTextCtx *args);
 void cli_xml_error_write(const CliMavenXmlErrorCtx *args);
 unsigned int cli_xml_root(const CliMavenXmlProjectCtx *args);
@@ -193,7 +193,7 @@ void cli_maven_model_alloc(const CliMavenTextSizeModelCtx *args);
 unsigned int cli_maven_model_text_store(const CliMavenSizeModelCtx *args);
 
 // What the POM at `path`, with `size` bytes of text, gives its children, into `model`. The read goes up to eight
-// parents above it. The value of the property `name` of the model, or NULL where the model does not set it.
+// parents above it. The value of the property `name` of the model, or EMBED_NULL where the model does not set it.
 //
 // The resolve writes `value` into `out`, with each property that it names replaced, up to eight, as far as the model
 // gives them. Whether Maven, Java or the system give a property of `size` bytes of `name`.

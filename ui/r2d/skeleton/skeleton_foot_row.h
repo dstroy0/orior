@@ -19,7 +19,7 @@ typedef struct
     unsigned int first;
 } R2dSkeletonFootBones;
 
-// Each call reads the `count` rows at `graph_read`, or those at `sheet_read` where `graph_read` is NULL
+// Each call reads the `count` rows at `graph_read`, or those at `sheet_read` where `graph_read` is EMBED_NULL
 //
 // the bones of the rows, where the row `first` is the first one on show
 R2dSkeletonFootBones r2d_skeleton_foot_row_bones(const R2dSkeletonFootRowCfg *args);

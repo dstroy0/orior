@@ -31,7 +31,7 @@ static char s_info[NAME_MAX_LEN * 3u];
 static int request_given(const CliDebugSessionCommandCtx *args)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     args->answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                     .json = &args->answer->json, .text = s_info, .size = CLI_UNITY_LENGTH(s_info),
                                     .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_debug_owner);
@@ -86,10 +86,11 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = sizeof(s_session)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_session.program, .src = "debugpy", .cap = sizeof(s_session.program)});
-    s_out_line = (VerbaLinea){s_out, sizeof(s_out), 0ULL};
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = EMBED_SIZEOF(s_session)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_session.program, .src = "debugpy", .cap = EMBED_SIZEOF(s_session.program)});
+    s_out_line = (VerbaLinea){s_out, EMBED_SIZEOF(s_out), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_error[0] = '\0';
 }
 
@@ -109,7 +110,7 @@ static int watched(const char *name)
 // the adapter's answer, a dataId of `size` bytes of 'd'
 static void answers_id_of(unsigned int size)
 {
-    VerbaLinea line = {s_info, sizeof(s_info), 0ULL};
+    VerbaLinea line = {s_info, EMBED_SIZEOF(s_info), 0ULL};
     mmgr_line_put(&line, "{\"dataId\":\"");
     for (unsigned int at = 0u; at < size; at += 1u)
     {
@@ -139,7 +140,7 @@ void test_a_data_id_that_fits_goes_on_to_the_breakpoints_set(void)
 void test_an_answer_with_no_data_id_gives_the_adapters_reason(void)
 {
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_info, .src = "{\"description\":\"no watch here\"}", .cap = sizeof(s_info)});
+        &(CatenaFinitaCfg){.dst = s_info, .src = "{\"description\":\"no watch here\"}", .cap = EMBED_SIZEOF(s_info)});
     TEST_ASSERT_FALSE(watched("x"));
     TEST_ASSERT_EQUAL_STRING("no watch here", s_error);
 }

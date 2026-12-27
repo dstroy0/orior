@@ -21,7 +21,7 @@ typedef struct R2dSkeletonTreeFoldCfg R2dSkeletonTreeFoldCfg;
 #define R2D_SKELETON_FOLD_TAKEN 2u
 #define R2D_SKELETON_FOLD_STATES 3u
 
-// for each state, the sorted identities of the rows that have it, in a temporary cell, NULL for none
+// for each state, the sorted identities of the rows that have it, in a temporary cell, EMBED_NULL for none
 typedef struct
 {
     unsigned long long *ids[R2D_SKELETON_FOLD_STATES];

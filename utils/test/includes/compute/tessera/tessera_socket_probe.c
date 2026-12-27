@@ -33,9 +33,9 @@ static int probe_hex(const char *text, unsigned char *bytes, unsigned int count)
 int program_main(int count, char **arguments)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     if ((count < 2) || !probe_hex(arguments[1], submit.device, TESSERA_DEVICE_BYTES))
     {
         {
@@ -61,7 +61,7 @@ int program_main(int count, char **arguments)
     submit.grace_microseconds = 1000000ULL;
     submit.sweep_microseconds = 20000ULL;
     submit.error = &error;
-    TesseraClient *client = NULL;
+    TesseraClient *client = EMBED_NULL;
     TesseraTicket ticket;
     const long answer = tessera_job_submit(&submit, &client, &ticket);
     {

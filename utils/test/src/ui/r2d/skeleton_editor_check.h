@@ -77,11 +77,11 @@ EMBED_UNUSED static void baked(const char *relative, const char *text, unsigned 
 EMBED_UNUSED static const char *view_opened(const char *relative, char *key)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     const int opened =
         EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = key, .err_msg = &why);
     cli_check(opened, relative);
-    return opened ? key : NULL;
+    return opened ? key : EMBED_NULL;
 }
 
 // the view `key` closed, which gives its place back
@@ -94,7 +94,7 @@ EMBED_UNUSED static void view_ended(const char *key)
 EMBED_UNUSED static void text_undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg),
               "the text takes the undo");
 }
@@ -128,11 +128,11 @@ EMBED_UNUSED static void text_copied(const EachTextLengthCfg *args)
 EMBED_UNUSED static int view_holds(const char *key, const char *line)
 {
     char text[CHECK_COPY];
-    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // the editor shown on the view `key` of the file `relative`, and stepped
@@ -146,8 +146,9 @@ EMBED_UNUSED static int editor_stepped(const char *key, const char *relative)
 // the raster cleared and the view drawn over it
 EMBED_UNUSED static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, const Palette *palette)
 {
-    memor.set(&(MemoriaCfg){
-        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster->pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
 }
 
@@ -270,7 +271,7 @@ EMBED_UNUSED static Rect part_room(const WindowFrame *frame, unsigned int index)
          R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_CHOOSE, R2D_SKELETONVIEW_CHOOSE_WORDS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_NOTES, R2D_SKELETON_EDITOR_TREE_ROWS * R2D_SKELETON_NOTES, R2D_PANEL_HIERARCHY}};
-    for (unsigned long long at = 0ULL; at < (sizeof(firsts) / sizeof(firsts[0])); at += 1ULL)
+    for (unsigned long long at = 0ULL; at < (EMBED_SIZEOF(firsts) / EMBED_SIZEOF(firsts[0])); at += 1ULL)
     {
         if ((index >= firsts[at][0]) && (index < (firsts[at][0] + firsts[at][1])))
         {
@@ -422,7 +423,7 @@ EMBED_UNUSED static unsigned int arm_moved(Work *work, const WindowFrame *frame,
 EMBED_UNUSED static unsigned long long arm_picks(void)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    return (shown.bone_picks != NULL) ? shown.bone_picks[0] : 0ULL;
+    return (shown.bone_picks != EMBED_NULL) ? shown.bone_picks[0] : 0ULL;
 }
 
 // one undo in the view `key`, after the release of the press
@@ -467,8 +468,9 @@ EMBED_UNUSED static unsigned int tree_rows_counted(unsigned int kind, const char
 EMBED_UNUSED static int value_is(unsigned int at, const char *text)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    return (shown.values[at] != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.values[at], .other = text,
-                                                     .cap = R2D_SKELETON_FIELD_BYTES) != EMBED_FALSE);
+    return (shown.values[at] != EMBED_NULL) &&
+           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.values[at], .other = text,
+                       .cap = R2D_SKELETON_FIELD_BYTES) != EMBED_FALSE);
 }
 
 // the row `row` pressed with Ctrl
@@ -554,7 +556,7 @@ EMBED_UNUSED static void bar_pressed(Work *work, const WindowFrame *frame, unsig
 EMBED_UNUSED static unsigned long long slot_picks(void)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    return (shown.slot_picks != NULL) ? shown.slot_picks[0] : 0ULL;
+    return (shown.slot_picks != EMBED_NULL) ? shown.slot_picks[0] : 0ULL;
 }
 
 // the pointer moved to the place x, y of the pose with no press
@@ -575,12 +577,12 @@ EMBED_UNUSED static void ground_cleared(void)
 }
 
 // the thing of the row `name` of the kind `kind` alone in the selection, and then the row `other` with it where it is
-// not NULL
+// not EMBED_NULL
 EMBED_UNUSED static void rows_picked(Work *work, const WindowFrame *frame, unsigned int kind, const char *name,
                                      const char *other)
 {
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name));
-    if (other != NULL)
+    if (other != EMBED_NULL)
     {
         row_added(work, frame, tree_row_found(kind, other));
     }
@@ -727,7 +729,7 @@ EMBED_UNUSED static int room_begun(CheckRoom *room, const char *tree)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -754,7 +756,7 @@ EMBED_UNUSED static int room_begun(CheckRoom *room, const char *tree)
 EMBED_UNUSED static int room_ended(CheckRoom *room)
 {
     EMBED_CALL(window_work.close, WorkCfg, .work = &room->work, .frame = &room->frame);
-    room->raster.pixels = NULL;
+    room->raster.pixels = EMBED_NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

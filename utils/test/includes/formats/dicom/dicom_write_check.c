@@ -205,12 +205,12 @@ static unsigned long long check_frame(const CheckSeries *series, unsigned int sl
     {
         table[4u + 1u + 16u + category] = (unsigned char)category;
     }
-    check_bytes(&bits, table, sizeof(table));
+    check_bytes(&bits, table, EMBED_SIZEOF(table));
     const unsigned char frame[4u + 6u + 3u] = {
         0xFFu, 0xC3u, 0u, 11u, (unsigned char)series->precision, 0u, CHECK_ROWS, 0u, CHECK_COLUMNS, 1u, 1u, 0x11u, 0u};
-    check_bytes(&bits, frame, sizeof(frame));
+    check_bytes(&bits, frame, EMBED_SIZEOF(frame));
     static const unsigned char scan[4u + 1u + 2u + 3u] = {0xFFu, 0xDAu, 0u, 8u, 1u, 1u, 0u, 1u, 0u, 0u};
-    check_bytes(&bits, scan, sizeof(scan));
+    check_bytes(&bits, scan, EMBED_SIZEOF(scan));
     long previous = 1L << (series->precision - 1u);
     for (unsigned int index = 0u; index < (CHECK_ROWS * CHECK_COLUMNS); index += 1u)
     {
@@ -296,16 +296,16 @@ static void check_member(const CheckSeries *series, unsigned int slice)
                                                            : "1.2.840.10008.1.2.4.70";
     at += put_text(bytes + at, 0x0002u, 0x0010u, "UI", syntax, 0u);
     char text[64];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "1.2.3.");
     mmgr_line_decimal(&line, slice, 1u);
     (void)mmgr_line_finish(&line);
     at += put_text(bytes + at, 0x0008u, 0x0018u, "UI", text, 0u);
-    line = mmgr_line_over(text, sizeof(text));
+    line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&line, slice + 1u, 1u);
     (void)mmgr_line_finish(&line);
     at += put_text(bytes + at, 0x0020u, 0x0013u, "IS", text, ' ');
-    line = mmgr_line_over(text, sizeof(text));
+    line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "0\\0\\");
     mmgr_line_decimal(&line, 6u * (CHECK_SLICES - slice), 1u);
     (void)mmgr_line_finish(&line);
@@ -325,7 +325,7 @@ static void check_member(const CheckSeries *series, unsigned int slice)
     const unsigned int element_bytes = series->bits_allocated / 8u;
     // an element wider than 8 bytes is one the describe refuses: its pixels stay zero, and no word holds them
     unsigned char pixels[CHECK_ROWS * CHECK_COLUMNS * CHECK_WIDEST_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = sizeof(pixels), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = EMBED_SIZEOF(pixels), .val = 0);
     for (unsigned int index = 0u; (element_bytes <= 8u) && (index < (CHECK_ROWS * CHECK_COLUMNS)); index += 1u)
     {
         put_word(pixels + (index * element_bytes), check_stored(series, slice, index), element_bytes);
@@ -346,7 +346,7 @@ static unsigned long long check_zip(const char *series_name)
     unsigned long long local[CHECK_SLICES];
     for (unsigned int slice = 0u; slice < CHECK_SLICES; slice += 1u)
     {
-        VerbaLinea line = mmgr_line_over(s_names[slice], sizeof(s_names[slice]));
+        VerbaLinea line = mmgr_line_over(s_names[slice], EMBED_SIZEOF(s_names[slice]));
         mmgr_line_put(&line, series_name);
         mmgr_line_put(&line, "/slice");
         mmgr_line_decimal(&line, slice, 1u);
@@ -448,7 +448,7 @@ static void check_series(const CheckSeries *series, const char *folder)
         check_member(series, slice);
     }
     char path[512];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, series->name);
@@ -461,17 +461,17 @@ static void check_series(const CheckSeries *series, const char *folder)
         return;
     }
     EngineIngestTools tools;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = EMBED_SIZEOF(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
     const EngineDescribeRequest describe = {path, series->name, &tools, &extent, &error};
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const EngineArrayRead read = {path, series->name, &tools,           &extent, 0ULL,
-                                  1ULL, s_pixels,     sizeof(s_pixels), &side,   &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
+    const EngineArrayRead read = {path,     series->name,           &tools, &extent, 0ULL, 1ULL,
+                                  s_pixels, EMBED_SIZEOF(s_pixels), &side,  &error};
     const long long pixel_total = (dicom_describe(&describe) == 0L) ? dicom_read(&read) : -1LL;
     check_line(series->name, "the series reads with its side bytes",
                (pixel_total > 0LL) && (side.leaves == CHECK_SLICES));
@@ -488,7 +488,7 @@ static void check_series(const CheckSeries *series, const char *folder)
         const char *const name = side.names + side.name_start[leaf];
         const unsigned int slice = check_named(name, side.name_start[leaf + 1ULL] - side.name_start[leaf]);
         const long long written = dicom_member_write(&side, leaf, s_pixels + (leaf * slice_bytes), slice_bytes,
-                                                     s_rebuilt, sizeof(s_rebuilt), &error);
+                                                     s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
         same += ((slice < CHECK_SLICES) && (written == (long long)s_member_bytes[slice]) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_members[slice],
                              .bytes = (embed_word)written) == 0) &&
@@ -509,7 +509,7 @@ static void check_series(const CheckSeries *series, const char *folder)
     // a pixel one off must not come back as its member, unless the member is kept whole and takes no pixels
     s_pixels[0] ^= 0x01u;
     const long long changed =
-        dicom_member_write(&side, 0ULL, s_pixels, slice_bytes, s_rebuilt, sizeof(s_rebuilt), &error);
+        dicom_member_write(&side, 0ULL, s_pixels, slice_bytes, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     s_pixels[0] ^= 0x01u;
     const int caught = (changed < 0LL) || (zip_crc32(s_rebuilt, (unsigned long long)changed) != side.member_crc[0]);
     check_line(series->name,
@@ -517,11 +517,11 @@ static void check_series(const CheckSeries *series, const char *folder)
                                             : "a changed pixel does not pass as the member",
                (series->foreign_high != 0u) ? !caught : caught);
     // a set that names a member shorter than its bytes before the pixels. The writer of a frame once laid them first
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = EMBED_SIZEOF(s_rebuilt), .val = 0xCC);
     side.member_bytes[0] = 1ULL;
     const long long shorter = dicom_member_write(&side, 0ULL, s_pixels, slice_bytes, s_rebuilt, 1ULL, &error);
     unsigned int kept = 1u;
-    for (unsigned long long at = 1ULL; at < sizeof(s_rebuilt); at += 1ULL)
+    for (unsigned long long at = 1ULL; at < EMBED_SIZEOF(s_rebuilt); at += 1ULL)
     {
         kept &= (s_rebuilt[at] == 0xCCu) ? 1u : 0u;
     }
@@ -538,7 +538,7 @@ static void check_refused(const CheckSeries *series, const char *folder)
         check_member(series, slice);
     }
     char path[512];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, series->name);
@@ -551,11 +551,11 @@ static void check_refused(const CheckSeries *series, const char *folder)
         return;
     }
     EngineIngestTools tools;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = EMBED_SIZEOF(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
     const EngineDescribeRequest describe = {path, series->name, &tools, &extent, &error};
     check_line(series->name, "the describe refuses an element wider than 8 bytes", dicom_describe(&describe) != 0L);
@@ -570,11 +570,11 @@ int program_main(int count, char **words)
         platform_line_out_ended();
         return 2;
     }
-    for (unsigned int at = 0u; at < (sizeof(s_series) / sizeof(s_series[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_series) / EMBED_SIZEOF(s_series[0])); at += 1u)
     {
         check_series(&s_series[at], words[1]);
     }
-    for (unsigned int at = 0u; at < (sizeof(s_refused) / sizeof(s_refused[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_refused) / EMBED_SIZEOF(s_refused[0])); at += 1u)
     {
         check_refused(&s_refused[at], words[1]);
     }

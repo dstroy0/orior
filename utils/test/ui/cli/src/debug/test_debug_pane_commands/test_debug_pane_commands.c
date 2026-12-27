@@ -109,7 +109,7 @@ static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
         mmgr_line_put(args->err_msg, "the adapter refused the step");
         return 0;
     }
-    VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
+    VerbaLinea how = {s_how, EMBED_SIZEOF(s_how), 0ULL};
     mmgr_line_put(&how, args->how);
     (void)mmgr_line_finish(&how);
     return 1;
@@ -118,7 +118,7 @@ static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
 static int stepped_across(const DebugRootOutErrMsgCfg *args)
 {
     (void)args;
-    VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
+    VerbaLinea how = {s_how, EMBED_SIZEOF(s_how), 0ULL};
     mmgr_line_put(&how, "across");
     (void)mmgr_line_finish(&how);
     return 1;
@@ -146,7 +146,7 @@ static unsigned int s_bytecode_line;
 
 static int exceptions_sent(const DebugJsonCfg *args)
 {
-    VerbaLinea sent = {s_sent, sizeof(s_sent), 0ULL};
+    VerbaLinea sent = {s_sent, EMBED_SIZEOF(s_sent), 0ULL};
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json, .node = args->on,
                .out = &sent, .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&sent);
@@ -155,7 +155,7 @@ static int exceptions_sent(const DebugJsonCfg *args)
 
 static int data_watched(const DebugOutCfg *args)
 {
-    VerbaLinea watched = {s_watched, sizeof(s_watched), 0ULL};
+    VerbaLinea watched = {s_watched, EMBED_SIZEOF(s_watched), 0ULL};
     mmgr_line_put(&watched, args->name);
     (void)mmgr_line_finish(&watched);
     s_watched_reference = args->has_reference ? args->reference : -1LL;
@@ -199,7 +199,7 @@ static int history_read(const DebugOutErrMsgIdCfg *args)
 
 static int bytecode_read(const DebugRootOutCfg *args)
 {
-    VerbaLinea path = {s_bytecode_path, sizeof(s_bytecode_path), 0ULL};
+    VerbaLinea path = {s_bytecode_path, EMBED_SIZEOF(s_bytecode_path), 0ULL};
     mmgr_line_put(&path, args->path);
     (void)mmgr_line_finish(&path);
     s_bytecode_line = args->line;
@@ -324,14 +324,14 @@ void test_a_command_with_no_session_says_so_and_refuses(void)
     CLI_TEST_ASSERT_TEXT("> view-binary-data 0x1000", console_back(1u)->text, console_back(1u)->text_length);
     TEST_ASSERT_EQUAL_UINT(DEBUG_LINE_STDERR, console_back(0u)->line_type);
     CLI_TEST_ASSERT_TEXT("Nothing is being debugged.", console_back(0u)->text, console_back(0u)->text_length);
-    TEST_ASSERT_EQUAL_INT(0, command_run("step-back", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, command_run("step-back", EMBED_NULL, 0u));
     CLI_TEST_ASSERT_TEXT("Nothing is being debugged.", console_back(0u)->text, console_back(0u)->text_length);
 }
 
 void test_a_step_back_on_a_stop_of_a_run_that_does_not_step_back_says_why(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_INT(0, command_run("step-back", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, command_run("step-back", EMBED_NULL, 0u));
     CLI_TEST_ASSERT_TEXT("Step Back and Reverse act on a recorded run that waits at a stop.", console_back(0u)->text,
                          console_back(0u)->text_length);
 }
@@ -357,7 +357,7 @@ void test_the_exceptions_go_to_the_session_and_into_the_next_start(void)
     TEST_ASSERT_EQUAL_STRING("[\"raised\"]", s_sent);
     CLI_TEST_ASSERT_TEXT("The session stops on raised.", console_back(0u)->text, console_back(0u)->text_length);
     char text[256];
-    VerbaLinea options = {text, sizeof(text), 0ULL};
+    VerbaLinea options = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(debug_pane_commands.options, DebugPaneCommandCfg, .out = &options);
     (void)mmgr_line_finish(&options);
     TEST_ASSERT_EQUAL_STRING(",\"exceptions\":[\"raised\"],\"stepping\":{\"mine_only\":true,\"skip\":[]}", text);
@@ -373,7 +373,7 @@ void test_stepping_sets_how_a_step_goes_from_the_next_start(void)
     CLI_TEST_ASSERT_TEXT("A step goes into all code, and skips lib/*, vendor/*. This takes effect on the next start.",
                          console_back(0u)->text, console_back(0u)->text_length);
     char text[256];
-    VerbaLinea options = {text, sizeof(text), 0ULL};
+    VerbaLinea options = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(debug_pane_commands.options, DebugPaneCommandCfg, .out = &options);
     (void)mmgr_line_finish(&options);
     TEST_ASSERT_EQUAL_STRING(",\"exceptions\":[],\"stepping\":{\"mine_only\":false,\"skip\":[\"lib/*\",\"vendor/*\"]}",
@@ -414,7 +414,7 @@ void test_a_variable_watched_goes_by_the_scope_that_holds_it(void)
 void test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_INT(1, command_run("open-disassembly-view", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("open-disassembly-view", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("src/prog.py", s_bytecode_path);
     TEST_ASSERT_EQUAL_UINT(10u, s_bytecode_line);
     CLI_TEST_ASSERT_TEXT("0  LOAD_FAST count", console_back(0u)->text, console_back(0u)->text_length);

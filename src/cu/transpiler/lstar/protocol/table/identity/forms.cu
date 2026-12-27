@@ -50,7 +50,7 @@ static void text_lines(CarrierPiece text, PlatformArray *lines)
 static int piece_has(CarrierPiece piece, const char *needle)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = piece.text, .cap = piece.length, .other = needle,
-                      .other_cap = piece.length, .ci = EMBED_FALSE) != NULL;
+                      .other_cap = piece.length, .ci = EMBED_FALSE) != EMBED_NULL;
 }
 
 int carrier_cut_at_read(const CarrierLinks *links, long cases_defined, const char *text, long link_at, long form_lines,
@@ -126,7 +126,7 @@ int carrier_cut_at_read(const CarrierLinks *links, long cases_defined, const cha
     }
     mmgr_line_put(line, ";\n");
     char stored_high[CARRIER_NAME_BYTES + 4u];
-    VerbaLinea high_line = mmgr_line_over(stored_high, sizeof(stored_high));
+    VerbaLinea high_line = mmgr_line_over(stored_high, EMBED_SIZEOF(stored_high));
     mmgr_line_put(&high_line, stored);
     mmgr_line_put(&high_line, ".hi");
     (void)mmgr_line_finish(&high_line);
@@ -198,14 +198,14 @@ void read_shape(const CarrierLinks *links, CarrierPiece chain_text, long cases_d
     {
         const CarrierName read = reads.name[read_at];
         char base[CARRIER_NAME_BYTES];
-        VerbaLinea base_line = mmgr_line_over(base, sizeof(base));
+        VerbaLinea base_line = mmgr_line_over(base, EMBED_SIZEOF(base));
         const char *const dot =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = read.text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
         // the dot lies within the name
         (void)mmgr_line_put_n(&base_line, read.text,
-                              (dot != NULL) ? (embed_word)(dot - read.text)
-                                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = read.text,
-                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR));
+                              (dot != EMBED_NULL) ? (embed_word)(dot - read.text)
+                                                  : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = read.text,
+                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR));
         (void)mmgr_line_finish(&base_line);
         const long defined = (read.text[0] == '[') ? -1 : carrier_definition(links, base, at);
         mmgr_line_ch(&shape.line, '|');
@@ -302,7 +302,7 @@ int form_unified(const Ruleset *sass, const char *to_text, const char *from_text
     form_tokens(carrier_piece_of(to_text), &to_tokens);
     form_tokens(carrier_piece_of(from_text), &from_tokens);
     const char *const zero_name = ruleset_fixed_named(sass, "zero");
-    const CarrierPiece zero = carrier_piece_of((zero_name != NULL) ? zero_name : "");
+    const CarrierPiece zero = carrier_piece_of((zero_name != EMBED_NULL) ? zero_name : "");
     form_binding_cleared(bound);
     form_binding_cleared(fixed);
     int unified = (to_tokens.count != 0ULL) && (to_tokens.count == from_tokens.count);
@@ -429,7 +429,7 @@ static int form_instruction_next(CarrierPiece text, embed_word *cut, FormInstruc
         const char *const line_end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest.text, .cap = rest.length, .byte = '\n');
         // the line's end lies within the rest
-        rest.length = (line_end != NULL) ? (embed_word)(line_end - rest.text) : rest.length;
+        rest.length = (line_end != EMBED_NULL) ? (embed_word)(line_end - rest.text) : rest.length;
         instruction->opcode = opcode;
         instruction->count = 0u;
         embed_word operand_cut = 0u;
@@ -453,7 +453,7 @@ static CarrierPiece opcode_stem(CarrierPiece opcode)
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opcode.text, .cap = opcode.length, .byte = '.');
     // the dot lies within the opcode
-    const CarrierPiece stem = {opcode.text, (dot != NULL) ? (embed_word)(dot - opcode.text) : opcode.length};
+    const CarrierPiece stem = {opcode.text, (dot != EMBED_NULL) ? (embed_word)(dot - opcode.text) : opcode.length};
     return stem;
 }
 
@@ -504,7 +504,7 @@ static int instruction_commutes(const FormInstruction *instruction)
     {
         const char *const dot =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opcode.text, .cap = opcode.length, .byte = '.');
-        if (dot == NULL)
+        if (dot == EMBED_NULL)
         {
             return 0;
         }
@@ -512,7 +512,8 @@ static int instruction_commutes(const FormInstruction *instruction)
         const CarrierPiece after = carrier_after(opcode, (embed_word)(dot - opcode.text) + 1u);
         const char *const next =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = after.text, .cap = after.length, .byte = '.');
-        const CarrierPiece condition = {after.text, (next != NULL) ? (embed_word)(next - after.text) : after.length};
+        const CarrierPiece condition = {after.text,
+                                        (next != EMBED_NULL) ? (embed_word)(next - after.text) : after.length};
         return identity_piece_is(condition, "EQ") || identity_piece_is(condition, "NE");
     }
     if (stem_matched(&s_lop3, "U?LOP3", opcode))
@@ -529,7 +530,7 @@ static int instruction_commutes(const FormInstruction *instruction)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = &table_piece.text[2],
                    .bytes = (table_piece.length - 2u < 31u) ? (table_piece.length - 2u) : 31u);
         const unsigned long long table =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL, .base = 16);
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = EMBED_NULL, .base = 16);
         return (((table >> 4u) & 1u) == ((table >> 2u) & 1u)) && (((table >> 5u) & 1u) == ((table >> 3u) & 1u));
     }
     if (stem_matched(&s_lop, "U?LOP", opcode))
@@ -567,7 +568,7 @@ int form_addresses(const char *text)
             const CarrierPiece operand = instruction.operands[at];
             const char *const bracket =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = operand.text, .cap = operand.length, .byte = '[');
-            if ((bracket != NULL) && ((bracket == operand.text) || (bracket[-1] != 'c')))
+            if ((bracket != EMBED_NULL) && ((bracket == operand.text) || (bracket[-1] != 'c')))
             {
                 return 1;
             }

@@ -36,7 +36,7 @@ typedef unsigned char BlurPixel EMBED_VECTOR(4);
 EMBED_INLINE CompositorWords blur_spread(embed_u32 pixel)
 {
     BlurPixel bytes;
-    __builtin_memcpy(&bytes, &pixel, sizeof(bytes));
+    __builtin_memcpy(&bytes, &pixel, EMBED_SIZEOF(bytes));
     return __builtin_convertvector(bytes, CompositorWords);
 }
 
@@ -52,7 +52,7 @@ EMBED_INLINE CompositorWords blur_box_span(const BoxCtx *args, CompositorWords s
     for (embed_u32 at = first; at < end; at += 1u)
     {
         const BlurPixel made = __builtin_convertvector(((sum * scale) + 32768u) >> 16u, BlurPixel);
-        __builtin_memcpy(to, &made, sizeof(made));
+        __builtin_memcpy(to, &made, EMBED_SIZEOF(made));
         to += 1u;
         sum = enters ? (sum + blur_spread(from[at + reach + 1u])) : sum;
         sum = leaves ? (sum - blur_spread(from[at - reach])) : sum;
@@ -154,7 +154,7 @@ embed_u64 compositor_blur_bytes(const CompositorBlurCfg *args)
 {
     const embed_u64 longest = (args->width > args->height) ? args->width : args->height;
     const embed_u64 columns = (args->width < BLUR_COLUMNS) ? args->width : BLUR_COLUMNS;
-    return ((columns * args->height) + (2ULL * longest)) * sizeof(embed_u32);
+    return ((columns * args->height) + (2ULL * longest)) * EMBED_SIZEOF(embed_u32);
 }
 
 // A line of pixels that the boxes blur in place: its pixels, the two spare lines of `longest` pixels, its count, and 1
@@ -196,7 +196,7 @@ static int blur_run(const CompositorBlurCfg *args, int vector)
 {
     // the boxes across, and the boxes down
     BlurBoxes ways[2];
-    if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == NULL) ||
+    if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == EMBED_NULL) ||
         (args->work_bytes < compositor_blur_bytes(args)) || !blur_boxes(&ways[0], args->sigma) ||
         !blur_boxes(&ways[1], (args->apart == 1u) ? args->sigma_down : args->sigma))
     {
@@ -265,7 +265,7 @@ int compositor_shadow(const CompositorShadowCfg *args)
                                     .work = args->work,
                                     .work_bytes = args->work_bytes,
                                     .sigma = args->sigma};
-    if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == NULL) ||
+    if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == EMBED_NULL) ||
         (args->work_bytes < compositor_blur_bytes(&blur)) || !blur_boxes(&boxes, args->sigma))
     {
         return 0;

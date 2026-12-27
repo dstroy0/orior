@@ -33,10 +33,10 @@ static char s_root[PATH_MAX_LEN];
 // the catalog emptied
 static Catalog *catalog_emptied(void)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = 2048u, .params = s_params, .params_max = 8192u, .steps = s_steps, .steps_max = 4096u,
-               .request = s_args, .args_max = 16384u, .lists = s_lists, .lists_max = 32768u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 2048u,
+               .params = s_params, .params_max = 8192u, .steps = s_steps, .steps_max = 4096u, .request = s_args,
+               .args_max = 16384u, .lists = s_lists, .lists_max = 32768u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_catalog;
 }
 

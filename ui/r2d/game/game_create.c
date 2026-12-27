@@ -54,19 +54,20 @@ unsigned int game_create_command(const char *name)
     return at;
 }
 
-// the object of the selected instance, or NULL where the selection is no instance
+// the object of the selected instance, or EMBED_NULL where the selection is no instance
 const Reddo2dObject *game_create_object(const GameCreateCfg *args)
 {
     const Reddo2dGame *const game = args->game;
-    return (args->selected < game->count.placements) ? &game->objects[game->placements[args->selected].object] : NULL;
+    return (args->selected < game->count.placements) ? &game->objects[game->placements[args->selected].object]
+                                                     : EMBED_NULL;
 }
 
-// the sprite of a new sprite light: that of the selected object, else the first of the objects. NULL for none
+// the sprite of a new sprite light: that of the selected object, else the first of the objects. EMBED_NULL for none
 const char *game_create_sprite(const GameCreateCfg *args)
 {
     const Reddo2dGame *const game = args->game;
     const Reddo2dObject *const object = game_create_object(args);
-    if ((object != NULL) && (object->sprite[0] != '\0'))
+    if ((object != EMBED_NULL) && (object->sprite[0] != '\0'))
     {
         return object->sprite;
     }
@@ -75,7 +76,7 @@ const char *game_create_sprite(const GameCreateCfg *args)
     {
         at += 1u;
     }
-    return (at < game->count.objects) ? game->objects[at].sprite : NULL;
+    return (at < game->count.objects) ? game->objects[at].sprite : EMBED_NULL;
 }
 
 // the first blend style that no global light of `game` has, or REDDO2D_STYLES where each has one
@@ -139,11 +140,11 @@ int game_create_names(const Reddo2dGame *game, const char *base, char *name, cha
     const unsigned int turns = (2u * game->count.names) + 1u;
     for (unsigned int turn = 0u; turn < turns; turn += 1u)
     {
-        if (!create_name(base, turn, "", name) || ((light != NULL) && !create_name(name, 0u, s_light_end, light)))
+        if (!create_name(base, turn, "", name) || ((light != EMBED_NULL) && !create_name(name, 0u, s_light_end, light)))
         {
             return 0;
         }
-        if (create_free(game, name) && ((light == NULL) || create_free(game, light)))
+        if (create_free(game, name) && ((light == EMBED_NULL) || create_free(game, light)))
         {
             return 1;
         }
@@ -157,7 +158,7 @@ Position game_create_line_end(const char *text, unsigned long long length, unsig
     const char *const start = text + at;
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = start, .cap = length - at, .byte = '\n');
     // the end of a line is inside the text, after its start
-    const unsigned long long bytes = (end != NULL) ? (unsigned long long)(end - start) : (length - at);
+    const unsigned long long bytes = (end != EMBED_NULL) ? (unsigned long long)(end - start) : (length - at);
     return (Position){(unsigned long long)line - 1ULL, game_inspector_units(start, bytes)};
 }
 
@@ -217,7 +218,7 @@ void game_create_global(GameCreateEntry *entry, const EachTextLengthCfg *args)
     const int first = game->count.lights == 0u;
     const unsigned int style = game_create_style(game);
     char name[REDDO2D_CHAIN_BYTES];
-    if (!game_create_names(game, s_create_commands[entry->command].name, name, NULL))
+    if (!game_create_names(game, s_create_commands[entry->command].name, name, EMBED_NULL))
     {
         return;
     }
@@ -249,7 +250,7 @@ void game_create_key(GameCreateEntry *entry, const EachTextLengthCfg *args, cons
     // thus the keys of the line read
     (void)EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = args->text, .length = (unsigned int)args->length,
                      .at = object->at, .keys_out = keys, .keys_count_out = &count);
-    const Reddo2dGameKey *given = NULL;
+    const Reddo2dGameKey *given = EMBED_NULL;
     unsigned int end = object->at;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -259,12 +260,12 @@ void game_create_key(GameCreateEntry *entry, const EachTextLengthCfg *args, cons
         given = named ? &keys[at] : given;
         end = (valued && ((keys[at].at + keys[at].length) > end)) ? (keys[at].at + keys[at].length) : end;
     }
-    const unsigned int from = (given != NULL) ? given->at : end;
+    const unsigned int from = (given != EMBED_NULL) ? given->at : end;
     const char *const start = args->text + object->at;
     const Position place = {(unsigned long long)object->line - 1ULL, game_inspector_units(start, from - object->at)};
     GameCreateWrite *const write = &entry->writes[entry->count];
     VerbaLinea line = game_create_begun(write, place);
-    if (given != NULL)
+    if (given != EMBED_NULL)
     {
         write->to.col += game_inspector_units(args->text + given->at, given->length);
     }
@@ -283,7 +284,8 @@ void game_create_light(GameCreateEntry *entry, const EachTextLengthCfg *args, co
 {
     char base[REDDO2D_CHAIN_BYTES];
     char light[REDDO2D_CHAIN_BYTES];
-    if (!create_name(object->name, 0u, s_light_end, base) || !game_create_names(entry->args->game, base, light, NULL))
+    if (!create_name(object->name, 0u, s_light_end, base) ||
+        !game_create_names(entry->args->game, base, light, EMBED_NULL))
     {
         return;
     }
@@ -375,21 +377,21 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
     const GameCreateRow *const row = &s_create_commands[entry->command];
     const Reddo2dHeadPlace *const head = &game->head[REDDO2D_HEAD_GAME];
     const Reddo2dPlacement *const last =
-        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : NULL;
+        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : EMBED_NULL;
     char name[REDDO2D_CHAIN_BYTES];
     char light[REDDO2D_CHAIN_BYTES];
     const int child = entry->near != REDDO2D_NONE;
     char parent[REDDO2D_CHAIN_BYTES];
     unsigned int named = 0u;
-    if (!game_create_names(game, row->name, name, (row->kind != NULL) ? light : NULL) ||
+    if (!game_create_names(game, row->name, name, (row->kind != EMBED_NULL) ? light : EMBED_NULL) ||
         (child && !game_create_parent_name(entry, parent, &named)))
     {
         return;
     }
     VerbaLinea line = game_create_begun(
-        &entry->writes[0], game_create_line_end(args->text, args->length, (last != NULL) ? last->at : head->at,
-                                                (last != NULL) ? last->line : head->line));
-    if (row->kind != NULL)
+        &entry->writes[0], game_create_line_end(args->text, args->length, (last != EMBED_NULL) ? last->at : head->at,
+                                                (last != EMBED_NULL) ? last->line : head->line));
+    if (row->kind != EMBED_NULL)
     {
         mmgr_line_put(&line, "\nlight ");
         mmgr_line_put(&line, light);
@@ -403,7 +405,7 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
     }
     mmgr_line_put(&line, "\nobject ");
     mmgr_line_put(&line, name);
-    if (row->kind != NULL)
+    if (row->kind != EMBED_NULL)
     {
         mmgr_line_put(&line, " light ");
         mmgr_line_put(&line, light);
@@ -459,7 +461,7 @@ void game_create_read(const EachTextLengthCfg *args)
     else
     {
         char group[16];
-        VerbaLinea line = mmgr_line_over(group, sizeof(group));
+        VerbaLinea line = mmgr_line_over(group, EMBED_SIZEOF(group));
         mmgr_line_decimal_signed(&line, (long long)game_create_composite(entry->args->game) + 1LL);
         (void)mmgr_line_finish(&line);
         game_create_key(entry, args, object, "composite", group);

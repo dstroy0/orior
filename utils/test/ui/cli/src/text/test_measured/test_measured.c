@@ -10,8 +10,8 @@
 // from every position and over every length around the width of a lane and of a word. They read nothing past their
 // bounds
 #include "embed_types.h"
-#include "ui/cli/src/text/measured.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/text/measured.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WALK_BYTES 300u
@@ -43,7 +43,7 @@ void test_a_measured_line_counts_what_is_written_and_stores_none_of_it(void)
     char piece[8];
     VerbaLinea line;
     EMBED_CALL(cli_measured_piece.measure_begin, CliMeasuredPieceCfg, .line = &line, .piece = piece,
-               .piece_size = sizeof(piece));
+               .piece_size = EMBED_SIZEOF(piece));
     mmgr_line_put(&line, "twenty characters long!!");
     mmgr_line_put(&line, "x");
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));

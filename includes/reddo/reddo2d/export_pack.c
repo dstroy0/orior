@@ -61,7 +61,7 @@ static void export_chain_put(VerbaLinea *line, const char *chain)
 {
     const char *from = chain;
     const char *dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = from, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    while (dot != NULL)
+    while (dot != EMBED_NULL)
     {
         // the dot is inside the chain, at or past the start of its link
         mmgr_line_put_n(line, from, (unsigned long long)(dot - from));
@@ -140,7 +140,7 @@ const Reddo2dAttachment *export_mesh_of(const Reddo2dSkeleton *skeleton, const R
     const int meshed =
         ((attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH)) &&
         (mesh->uvs >= 2u);
-    return meshed ? mesh : NULL;
+    return meshed ? mesh : EMBED_NULL;
 }
 
 // The box of the UVs of the mesh `attachment` into `image`. A linked mesh has the UVs of its parent. A mesh with no UVs
@@ -148,7 +148,7 @@ const Reddo2dAttachment *export_mesh_of(const Reddo2dSkeleton *skeleton, const R
 static void export_mesh_boxed(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment, ExportImage *image)
 {
     const Reddo2dAttachment *const mesh = export_mesh_of(skeleton, attachment);
-    if (mesh == NULL)
+    if (mesh == EMBED_NULL)
     {
         image->covered = 1u;
         return;
@@ -190,7 +190,7 @@ static unsigned int export_images_read(const Reddo2dExportCfg *args, ExportImage
 {
     const Reddo2dSkeleton *const skeleton = &args->sheet->skeleton;
     const Reddo2dArt *const art = &args->sheet->art;
-    const Reddo2dBakeCfg from = {.art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL,
+    const Reddo2dBakeCfg from = {.art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : EMBED_NULL,
                                  .parts_read = art->parts,
                                  .parts_count = art->parts_count};
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
@@ -241,7 +241,7 @@ static unsigned int export_shapes_boxed(const Reddo2dExportCfg *args, ExportImag
     const BakeRegion *const region = export_region(args, image);
     float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     const unsigned int answer =
-        (region->document != NULL)
+        (region->document != EMBED_NULL)
             ? EMBED_CALL(reddo2d_svg_boxed, Reddo2dSvgPaintCfg, .document_read = region->document,
                          .transform = {.scale_x = 1.0f, .scale_y = 1.0f}, .first_shape = region->first_shape,
                          .shapes = region->shapes, .owner = args->owner, .box_out = box)
@@ -270,8 +270,8 @@ unsigned int export_image_drawn(const Reddo2dExportCfg *args, const ExportImage 
     const int shaped = image->kind == BAKE_SHAPES;
     if (shaped || (image->kind == BAKE_GROUP))
     {
-        const BakeRegion *const region = shaped ? export_region(args, image) : NULL;
-        const Reddo2dSvgGroup *const group = shaped ? NULL : &art->svg.document.groups[image->source];
+        const BakeRegion *const region = shaped ? export_region(args, image) : EMBED_NULL;
+        const Reddo2dSvgGroup *const group = shaped ? EMBED_NULL : &art->svg.document.groups[image->source];
         const Reddo2dSvgDocument *const document = shaped ? region->document : &art->svg.document;
         unsigned int shape = 0u;
         // the art is far inside the pixels that a float counts whole
@@ -279,7 +279,7 @@ unsigned int export_image_drawn(const Reddo2dExportCfg *args, const ExportImage 
                                        .scale_y = scale,
                                        .move_x = -scale * (float)image->left,
                                        .move_y = -scale * (float)image->top};
-        return (document != NULL)
+        return (document != EMBED_NULL)
                    ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = document, .raster = raster,
                                 .transform = place, .first_shape = shaped ? region->first_shape : group->first_shape,
                                 .shapes = shaped ? region->shapes : group->shapes, .owner = args->owner,
@@ -310,9 +310,9 @@ static unsigned int export_images_measured(const Reddo2dExportCfg *args, const E
         // the size of the art is far inside what an unsigned int counts, and a side of 0 takes 1
         canvas.width = (unsigned int)arith_max_f32(arith_ceil_f32(art->svg.document.width), 1.0f);
         canvas.height = (unsigned int)arith_max_f32(arith_ceil_f32(art->svg.document.height), 1.0f);
-        const embed_word bytes = (embed_word)canvas.width * canvas.height * sizeof(Color);
+        const embed_word bytes = (embed_word)canvas.width * canvas.height * EMBED_SIZEOF(Color);
         canvas.pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-        if (canvas.pixels == NULL)
+        if (canvas.pixels == EMBED_NULL)
         {
             return REDDO2D_NO_CELL;
         }
@@ -322,9 +322,9 @@ static unsigned int export_images_measured(const Reddo2dExportCfg *args, const E
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < found->count); at += 1u)
     {
         ExportImage *const image = &found->images[at];
-        const ExportImage *const before = (at != 0u) ? (image - 1) : NULL;
-        if ((before != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = before->name, .other = image->name,
-                                           .cap = REDDO2D_CHAIN_BYTES))
+        const ExportImage *const before = (at != 0u) ? (image - 1) : EMBED_NULL;
+        if ((before != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = before->name, .other = image->name,
+                                                 .cap = REDDO2D_CHAIN_BYTES))
         {
             image->left = before->left;
             image->top = before->top;
@@ -345,7 +345,7 @@ static unsigned int export_images_measured(const Reddo2dExportCfg *args, const E
         {
             unsigned int box[4] = {0u, 0u, 0u, 0u};
             answer = export_image_drawn(args, image, 1.0f, &canvas);
-            const int covered = (answer == REDDO2D_READ) && (bake_covered(&canvas, NULL, box) != 0u);
+            const int covered = (answer == REDDO2D_READ) && (bake_covered(&canvas, EMBED_NULL, box) != 0u);
             bake_cleared(&canvas, (const unsigned int[4]){0u, 0u, canvas.width, canvas.height});
             // a place on the canvas is far inside an int
             image->left = (int)box[0];
@@ -355,7 +355,7 @@ static unsigned int export_images_measured(const Reddo2dExportCfg *args, const E
             image->height = covered ? box[3] : 1u;
         }
     }
-    if (canvas.pixels != NULL)
+    if (canvas.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(canvas.pixels, args->owner);
     }
@@ -427,13 +427,13 @@ unsigned int export_images_found(const Reddo2dExportCfg *args, ExportImages *fou
         images += export_images_of(args, &skeleton->attachments[at]);
         shaped = shaped || ((args->pack != 0u) && export_shaped(&skeleton->attachments[at]));
     }
-    *found = (ExportImages){NULL, 0u};
+    *found = (ExportImages){EMBED_NULL, 0u};
     if (images == 0u)
     {
         return REDDO2D_READ;
     }
-    found->images = g_platform_guard->temporary_buf_alloc((embed_word)images * sizeof(ExportImage), args->owner);
-    if (found->images == NULL)
+    found->images = g_platform_guard->temporary_buf_alloc((embed_word)images * EMBED_SIZEOF(ExportImage), args->owner);
+    if (found->images == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -441,17 +441,17 @@ unsigned int export_images_found(const Reddo2dExportCfg *args, ExportImages *fou
     if ((answer == REDDO2D_READ) && shaped)
     {
         const Reddo2dArt *const art = &args->sheet->art;
-        answer =
-            EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = skeleton,
-                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
-                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-                       .owner = args->owner, .refused_out = args->line_out, .pose_bake = &args->sheet->pose_bake);
+        answer = EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = skeleton,
+                            .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : EMBED_NULL,
+                            .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
+                            .skin = REDDO2D_NONE, .owner = args->owner, .refused_out = args->line_out,
+                            .pose_bake = &args->sheet->pose_bake);
     }
     if (answer == REDDO2D_READ)
     {
         // no two records are one, as each attachment has one record for each image
-        answer = (statement_sorted(found->images, found->count, sizeof(ExportImage), export_image_order, args->owner) !=
-                  REDDO2D_NONE)
+        answer = (statement_sorted(found->images, found->count, EMBED_SIZEOF(ExportImage), export_image_order,
+                                   args->owner) != REDDO2D_NONE)
                      ? export_images_measured(args, found)
                      : REDDO2D_NO_CELL;
     }

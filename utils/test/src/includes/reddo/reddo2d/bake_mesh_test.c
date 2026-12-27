@@ -78,7 +78,7 @@ static unsigned int read_of(const char *text)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -97,12 +97,12 @@ static void page_kept(void *context, unsigned int page, const Raster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-                   .bytes = (embed_word)pixels * sizeof(Color));
+                   .bytes = (embed_word)pixels * EMBED_SIZEOF(Color));
     }
 }
 
-// The bake of the text `text` from the parts of the check, or from the art `art` where it is not NULL. The line of a
-// refusal goes into `refused`. The answer is the answer of the read, or of the bake
+// The bake of the text `text` from the parts of the check, or from the art `art` where it is not EMBED_NULL. The line
+// of a refusal goes into `refused`. The answer is the answer of the read, or of the bake
 static unsigned int baked(const char *text, const Reddo2dSvgDocument *art, unsigned int *refused)
 {
     const unsigned int answer = read_of(text);
@@ -113,9 +113,10 @@ static unsigned int baked(const char *text, const Reddo2dSvgDocument *art, unsig
     s_atlas = (Reddo2dAtlas){
         .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = art,
-                      .parts_read = (art == NULL) ? s_parts : NULL, .parts_count = (art == NULL) ? 2u : 0u,
-                      .rasters = s_rasters, .skin = REDDO2D_NONE, .page_side = 64u, .atlas = &s_atlas,
-                      .page_put = page_kept, .owner = g_view_owner, .refused_out = refused);
+                      .parts_read = (art == EMBED_NULL) ? s_parts : EMBED_NULL,
+                      .parts_count = (art == EMBED_NULL) ? 2u : 0u, .rasters = s_rasters, .skin = REDDO2D_NONE,
+                      .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept, .owner = g_view_owner,
+                      .refused_out = refused);
 }
 
 // whether each pixel of the first region is `color`
@@ -136,18 +137,18 @@ static int region_is(Color color)
 static void parts_checked(void)
 {
     unsigned int refused = 0u;
-    cli_check(baked(s_part, NULL, &refused) == REDDO2D_READ, "a mesh of a PNG part bakes");
+    cli_check(baked(s_part, EMBED_NULL, &refused) == REDDO2D_READ, "a mesh of a PNG part bakes");
     cli_check((s_regions[0].width == 8u) && (s_regions[0].height == 8u) && (s_regions[0].offset_x == 4) &&
                   (s_regions[0].offset_y == 4),
               "the triangles of a mesh cover its square in the frame");
     cli_check(region_is(0xff0000ffu), "the mesh draws the blue of its part on each pixel");
-    cli_check(baked(s_deformed, NULL, &refused) == REDDO2D_READ, "a deformed mesh bakes");
+    cli_check(baked(s_deformed, EMBED_NULL, &refused) == REDDO2D_READ, "a deformed mesh bakes");
     cli_check((s_regions[0].width == 12u) && (s_regions[0].height == 8u),
               "a deform key moves its vertex, and the frame grows with it");
-    cli_check(baked(s_linked, NULL, &refused) == REDDO2D_READ, "a linked mesh bakes");
+    cli_check(baked(s_linked, EMBED_NULL, &refused) == REDDO2D_READ, "a linked mesh bakes");
     cli_check((s_regions[0].width == 8u) && region_is(0xffff0000u),
               "a linked mesh draws its own part on the triangles of its parent");
-    cli_check((baked(s_lost, NULL, &refused) == REDDO2D_NAME_UNKNOWN) && (refused == 9u),
+    cli_check((baked(s_lost, EMBED_NULL, &refused) == REDDO2D_NAME_UNKNOWN) && (refused == 9u),
               "a mesh whose image no art has refuses the bake at its line");
 }
 

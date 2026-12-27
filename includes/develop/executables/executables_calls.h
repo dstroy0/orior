@@ -25,7 +25,7 @@ typedef struct ExecutablesVersionCfg ExecutablesVersionCfg;
 // PATH_MAX_LEN: 1, or 0 with why given
 int executables_program(const ExecutablesToolCfg *args);
 // the version that `program --version` reports, as `v24.17.0` or `24.17.0`, its three numbers into `major`, `minor`
-// and `patch`, where `patch` is not NULL: 1, or 0 with why given
+// and `patch`, where `patch` is not EMBED_NULL: 1, or 0 with why given
 int executables_version_read(const ExecutablesVersionCfg *args);
 // the C compiler and linker for the system and processor that the job's params choose. The call passes each variable
 // and its value to `each`, where they are another machine's, for a build of the type named, "go" or "rust"
@@ -224,7 +224,7 @@ void executables_sign_print(const ExecutablesSignCtx *args);
 // What each system answers of a build (windows_executables.c, posix_executables.c). First whether Meson sets Visual
 // Studio's environment up itself. It does that where cl is on the PATH and nothing set cl's environment. Then the
 // folders that .NET installs into for every user, written into `positions`, with their count. Then why the program a
-// build made did not start, as its exit code says, or NULL where the code says nothing of a start
+// build made did not start, as its exit code says, or EMBED_NULL where the code says nothing of a start
 int executables_vsenv(void);
 unsigned int executables_dotnet_installed(const ExecutablesSystemPositionsCtx *args);
 const char *executables_unstarted(const ExecutablesRootCfg *args);
@@ -284,7 +284,7 @@ const char *executables_first(const ExecutablesKeyCtx *args);
 // the code could not read it (executables_read.c)
 int executables_text_read(const ExecutablesCapacityCtx *args);
 // the text of the file read whole into a cell of its size and a 0 after it, given back to g_executables_owner.
-// Returns the cell, or NULL where the code could not read it or the cells refuse it (executables_read.c)
+// Returns the cell, or EMBED_NULL where the code could not read it or the cells refuse it (executables_read.c)
 char *executables_text_alloc(const ExecutablesWalkCtx *args);
 
 struct ExecutablesOutCtx

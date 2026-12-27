@@ -90,9 +90,9 @@ EMBED_INLINE void *on_find(const TlsLibsslCtx *args)
 {
     void *const found = platform_library_symbol(args->handle, args->name);
     // the names of the calls are literals of this file, each shorter than NAME_MAX_LEN
-    if ((found == NULL) && args->needed && (s_missing[0] == '\0'))
+    if ((found == EMBED_NULL) && args->needed && (s_missing[0] == '\0'))
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_missing, .src = args->name, .cap = sizeof(s_missing)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_missing, .src = args->name, .cap = EMBED_SIZEOF(s_missing)});
     }
     return found;
 }
@@ -108,12 +108,12 @@ static void load_job(void *context)
         return;
     }
     static const char *const s_names[3] = {"libssl.so.3", "libssl.so.1.1", "libssl.so"};
-    void *handle = NULL;
-    for (unsigned int at = 0u; (handle == NULL) && (at < 3u); at += 1u)
+    void *handle = EMBED_NULL;
+    for (unsigned int at = 0u; (handle == EMBED_NULL) && (at < 3u); at += 1u)
     {
         handle = platform_library_opened(s_names[at]);
     }
-    if (handle == NULL)
+    if (handle == EMBED_NULL)
     {
         s_loaded = -1;
         *loaded = 0;
@@ -159,7 +159,7 @@ static void load_job(void *context)
 EMBED_INLINE int platform_address(const TlsLibsslCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->host, .cap = PATH_MAX_LEN});
-    return (cellul.chr(&(CatenaFinitaCfg){.src = args->host, .cap = length, .byte = ':'}) != NULL) ||
+    return (cellul.chr(&(CatenaFinitaCfg){.src = args->host, .cap = length, .byte = ':'}) != EMBED_NULL) ||
            (cellul.span(&(CatenaFinitaCfg){.src = args->host, .cap = length, .other = "0123456789."}) == length);
 }
 
@@ -172,7 +172,7 @@ EMBED_INLINE void handshake_err(const TlsLibsslCtx *args)
         mmgr_line_put(args->err_msg, command_line_message("tls.handshake-failed"));
         return;
     }
-    if (s_ssl.verify_text != NULL)
+    if (s_ssl.verify_text != EMBED_NULL)
     {
         const char *const value = s_ssl.verify_text(code);
         command_line_message_put(&(MessageCfg){.id = "tls.certificate-check",
@@ -183,7 +183,7 @@ EMBED_INLINE void handshake_err(const TlsLibsslCtx *args)
         return;
     }
     char shown[24];
-    VerbaLinea shown_line = {shown, sizeof(shown), 0ULL};
+    VerbaLinea shown_line = {shown, EMBED_SIZEOF(shown), 0ULL};
     mmgr_line_decimal_signed(&shown_line, code);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
     command_line_message_put(&(MessageCfg){.id = "tls.certificate-did-not-check",
@@ -206,27 +206,27 @@ Tls *tls_connect(const TlsCfg *args)
                           .names = (const char *const[]){"name"},
                           .values = &value,
                           .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned int place = EMBED_CALL(tls_place.taken, TlsPlaceCfg, .records = (unsigned char *)s_sessions,
-                                          .record_bytes = sizeof(s_sessions[0]));
+                                          .record_bytes = EMBED_SIZEOF(s_sessions[0]));
     if (place >= TLS_MAX)
     {
         mmgr_line_put(args->err_msg, command_line_message("tls.too-many-sessions"));
-        return NULL;
+        return EMBED_NULL;
     }
     Tls *const tls = &s_sessions[place];
     tls->place = place;
     tls->socket = args->socket;
-    s_ssl.init(0ULL, NULL);
+    s_ssl.init(0ULL, EMBED_NULL);
     tls->context = s_ssl.context_new(s_ssl.client_method());
-    if (tls->context == NULL)
+    if (tls->context == EMBED_NULL)
     {
         EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = place);
         mmgr_line_put(args->err_msg, command_line_message("tls.libssl-no-context"));
-        return NULL;
+        return EMBED_NULL;
     }
-    if (s_ssl.set_options != NULL)
+    if (s_ssl.set_options != EMBED_NULL)
     {
         s_ssl.set_options(tls->context, SSL_IGNORE_UNEXPECTED_EOF);
     }
@@ -234,25 +234,25 @@ Tls *tls_connect(const TlsCfg *args)
     {
         s_ssl.default_paths(tls->context);
     }
-    s_ssl.set_verify(tls->context, args->verify ? 1 : 0, NULL);
+    s_ssl.set_verify(tls->context, args->verify ? 1 : 0, EMBED_NULL);
     tls->ssl = s_ssl.new_session(tls->context);
-    if (tls->ssl == NULL)
+    if (tls->ssl == EMBED_NULL)
     {
         s_ssl.context_free(tls->context);
         EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = place);
         mmgr_line_put(args->err_msg, command_line_message("tls.libssl-no-session"));
-        return NULL;
+        return EMBED_NULL;
     }
     // the socket's descriptor, which an int holds
     s_ssl.set_fd(tls->ssl, (int)(args->socket->handle - 1ULL));
     // SSL_ctrl takes the name in a buffer of its own
     char name[PATH_MAX_LEN];
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->host, .cap = sizeof(name)});
-    if (name_length >= sizeof(name))
+    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->host, .cap = EMBED_SIZEOF(name)});
+    if (name_length >= EMBED_SIZEOF(name))
     {
         mmgr_line_put(args->err_msg, command_line_message("tls.host-name-too-long"));
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(platform_address, TlsLibsslCtx, .host = args->host))
     {
@@ -267,7 +267,7 @@ Tls *tls_connect(const TlsCfg *args)
     {
         EMBED_CALL(handshake_err, TlsLibsslCtx, .tls = tls, .err_msg = args->err_msg);
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
     return tls;
 }
@@ -294,7 +294,7 @@ EMBED_INLINE int retry(const TlsLibsslCtx *args)
         return 0;
     }
     char shown[24];
-    VerbaLinea shown_line = {shown, sizeof(shown), 0ULL};
+    VerbaLinea shown_line = {shown, EMBED_SIZEOF(shown), 0ULL};
     mmgr_line_decimal_signed(&shown_line, code);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
     command_line_message_put(&(MessageCfg){.id = "tls.libssl-code",

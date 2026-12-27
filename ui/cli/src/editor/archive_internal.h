@@ -105,8 +105,8 @@ typedef struct
     CliParts parts;
 } CliLevels;
 
-// the levels of one call taken, each capacity empty: the cell, or NULL with why given where the cells cannot meet it
-// (archive_path.c)
+// the levels of one call taken, each capacity empty: the cell, or EMBED_NULL with why given where the cells cannot meet
+// it (archive_path.c)
 CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg);
 // the levels `levels` given back, each capacity with them
 void cli_archive_release(CliLevels *levels);
@@ -128,7 +128,7 @@ typedef struct
 void cli_archive_parts_get(const CliArchiveErrMsgCtx *args);
 // parts `from` to `to` joined by `/` into `out`, sized for PATH_MAX_LEN
 void cli_archive_join(const CliArchiveOutCtx *args);
-// the file member named `name` of the members, or NULL where none is
+// the file member named `name` of the members, or EMBED_NULL where none is
 const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args);
 // the path's parts followed from the archive at `descent` on, into each archive inside it that they name, in the call's
 // `levels`. The code reads each archive's members into the first level's. 1, or 0 with why given

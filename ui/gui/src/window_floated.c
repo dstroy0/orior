@@ -68,7 +68,7 @@ int window_floated_terminal(void)
 static void window_floated_frame(void)
 {
     WindowFrame *const frame = &s_floated.frame;
-    memor.set(&(MemoriaCfg){.dst = frame, .val = 0, .bytes = sizeof(*frame)});
+    memor.set(&(MemoriaCfg){.dst = frame, .val = 0, .bytes = EMBED_SIZEOF(*frame)});
     frame->width = s_floated.width;
     frame->height = s_floated.height;
     frame->scale = s_floated.scale;
@@ -190,8 +190,8 @@ EMBED_INLINE void window_floated_part_title(const GuiWindowCtx *args)
     char path[PATH_MAX_LEN];
     // the view on display is not negative, as tested
     const char *const name =
-        (displayed >= 0) ? view_name_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) : NULL;
-    if (name == NULL)
+        (displayed >= 0) ? view_name_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) : EMBED_NULL;
+    if (name == EMBED_NULL)
     {
         return;
     }
@@ -234,7 +234,8 @@ void window_floated_draw(const GuiWindowCtx *args)
     const int terminal = window_floated_terminal();
     const int part = cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL;
     // a floated tool is among the tools, and the draw below names it by its place
-    if ((raster->pixels == NULL) || (!part && ((cli_view_panes()->floated < 0) || ((table == NULL) && !terminal))))
+    if ((raster->pixels == EMBED_NULL) ||
+        (!part && ((cli_view_panes()->floated < 0) || ((table == EMBED_NULL) && !terminal))))
     {
         return;
     }
@@ -257,8 +258,8 @@ void window_floated_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = window_floated_pane_number(),
                    .frame = frame, .raster = raster, .palette = palette,
                    .title = command_line_message(cli_view_tools[tool].label),
-                   .tree = (window->title != NULL) ? window->title : "",
-                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                   .tree = (window->title != EMBED_NULL) ? window->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL)
                                       ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
                                       : 0ULL);
     }

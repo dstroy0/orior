@@ -25,12 +25,12 @@ _Alignas(8) static const char s_run_wsl_unmeasured[] =
 // keepalive, one more at each write. A line never shortens, and a write leaves none of the one before
 static void run_record_write(RunChannel *channel)
 {
-    if ((channel == NULL) || !channel->open)
+    if ((channel == EMBED_NULL) || !channel->open)
     {
         return;
     }
     char line[RUN_RECORD_CAPACITY];
-    VerbaLinea record = mmgr_line_over(line, sizeof(line));
+    VerbaLinea record = mmgr_line_over(line, EMBED_SIZEOF(line));
     // a bound channel names its child, and a channel before its bind has no child to name
     mmgr_line_put(&record, channel->bound ? "launched " : "launching ");
     mmgr_line_decimal(&record, channel->launched, 1u);
@@ -44,7 +44,7 @@ static void run_record_write(RunChannel *channel)
     mmgr_line_put(&record, "\n");
     (void)mmgr_line_finish(&record);
     // the record goes out whole or not at all
-    if ((record.at > 0ULL) && (record.at < sizeof(line)))
+    if ((record.at > 0ULL) && (record.at < EMBED_SIZEOF(line)))
     {
         run_record_put(channel, line, (embed_word)record.at);
     }
@@ -53,7 +53,7 @@ static void run_record_write(RunChannel *channel)
 
 void run_record_launched(RunChannel *channel, unsigned long long pid)
 {
-    if ((channel != NULL) && channel->open)
+    if ((channel != EMBED_NULL) && channel->open)
     {
         channel->launched = pid;
         run_record_write(channel);
@@ -66,15 +66,15 @@ void run_record_launched(RunChannel *channel, unsigned long long pid)
 static int run_records_place(RunChannel *channel, const EngineSignum *signum)
 {
     unsigned char host[TESSERA_DEVICE_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = EMBED_SIZEOF(host), .val = 0);
     char *const records = channel->records;
-    const embed_word capacity = sizeof(channel->records);
+    const embed_word capacity = EMBED_SIZEOF(channel->records);
     const int chosen = platform_environment("TESSERA_RUN_RECORDS", records, capacity) != 0ULL;
     // The records are the user's own, under the user's own folder of tessera. The capacity is a buffer size of this
     // file, which an unsigned int counts
     char root[ENGINE_PATH_CAPACITY];
-    if (!chosen &&
-        (!tessera_path_root(root, sizeof(root)) || !tessera_path_state(root, host, records, (unsigned int)capacity)))
+    if (!chosen && (!tessera_path_root(root, EMBED_SIZEOF(root)) ||
+                    !tessera_path_state(root, host, records, (unsigned int)capacity)))
     {
         return 0;
     }
@@ -117,8 +117,8 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
 }
 
 // A child tessera_run goes between this process and the command where --child requests one. It goes there always for
-// a WSL command, whose tree only a child inside the VM can measure. The words to start, NULL-ended, or NULL for the
-// command as it is
+// a WSL command, whose tree only a child inside the VM can measure. The words to start, EMBED_NULL-ended, or EMBED_NULL
+// for the command as it is
 char **run_channel_open(RunChannel *channel, const RunRequest *request, char *const *words, int count,
                         const EngineSignum *signum, int *started_count)
 {
@@ -139,7 +139,7 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
             inside_at += 1;
         }
         inside_at += 1;
-        if ((inside_at >= count) || !run_wsl_program(channel->program, sizeof(channel->program)))
+        if ((inside_at >= count) || !run_wsl_program(channel->program, EMBED_SIZEOF(channel->program)))
         {
             {
                 const char *const error_text = s_run_wsl_unmeasured;
@@ -147,35 +147,36 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
                                         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
                                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR));
             }
-            return NULL;
+            return EMBED_NULL;
         }
     }
 #endif
     if (!channel->across && !request->child)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char path[ENGINE_PATH_CAPACITY];
-    const int placed = (channel->across || (run_own_path(channel->program, sizeof(channel->program)) != 0u)) &&
+    const int placed = (channel->across || (run_own_path(channel->program, EMBED_SIZEOF(channel->program)) != 0u)) &&
                        run_records_place(channel, signum) &&
-                       run_path_joined(channel->records, ".parent", path, sizeof(path)) &&
+                       run_path_joined(channel->records, ".parent", path, EMBED_SIZEOF(path)) &&
                        run_record_make(channel, path);
 #if defined(_WIN32)
     const int named =
-        placed && (channel->across
-                       ? run_mounted_path(channel->records, channel->named_records, sizeof(channel->named_records))
-                       : run_path_joined(channel->records, "", channel->named_records, sizeof(channel->named_records)));
+        placed &&
+        (channel->across
+             ? run_mounted_path(channel->records, channel->named_records, EMBED_SIZEOF(channel->named_records))
+             : run_path_joined(channel->records, "", channel->named_records, EMBED_SIZEOF(channel->named_records)));
 #else
     const int named =
-        placed && run_path_joined(channel->records, "", channel->named_records, sizeof(channel->named_records));
+        placed && run_path_joined(channel->records, "", channel->named_records, EMBED_SIZEOF(channel->named_records));
 #endif
     // A word count is positive. It converts exactly. The words last past this call until the caller gives them back.
     // No call below the caller holds that life: the persistent tier
     char **const watched =
-        named ? (char **)platform_cell_taken(((embed_word)count + RUN_WATCH_WORDS + 1u) * sizeof(char *),
+        named ? (char **)platform_cell_taken(((embed_word)count + RUN_WATCH_WORDS + 1u) * EMBED_SIZEOF(char *),
                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-              : NULL;
-    if (watched == NULL)
+              : EMBED_NULL;
+    if (watched == EMBED_NULL)
     {
         if (placed)
         {
@@ -188,21 +189,22 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
                                     (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
                                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR));
         }
-        return NULL;
+        return EMBED_NULL;
     }
     // the read takes no record that a child of an earlier process of the same pid left as this child's
-    (void)platform_file_removed(run_path_joined(channel->records, ".child", path, sizeof(path)) ? path : "");
-    (void)platform_file_removed(run_path_joined(channel->records, ".log", path, sizeof(path)) ? path : "");
+    (void)platform_file_removed(run_path_joined(channel->records, ".child", path, EMBED_SIZEOF(path)) ? path : "");
+    (void)platform_file_removed(run_path_joined(channel->records, ".log", path, EMBED_SIZEOF(path)) ? path : "");
     // the words before the command's own, a count at least 0. It converts exactly
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = watched, .src = words, .bytes = (embed_word)inside_at * sizeof(char *));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = watched, .src = words,
+               .bytes = (embed_word)inside_at * EMBED_SIZEOF(char *));
     watched[inside_at] = channel->program;
     watched[inside_at + 1] = "--parent";
     watched[inside_at + 2] = channel->named_records;
     watched[inside_at + 3] = "--";
     // the command's own words, a positive count. It converts exactly
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = watched + inside_at + RUN_WATCH_WORDS, .src = words + inside_at,
-               .bytes = (embed_word)(count - inside_at) * sizeof(char *));
-    watched[count + RUN_WATCH_WORDS] = NULL;
+               .bytes = (embed_word)(count - inside_at) * EMBED_SIZEOF(char *));
+    watched[count + RUN_WATCH_WORDS] = EMBED_NULL;
     channel->open = 1;
     *started_count = count + RUN_WATCH_WORDS;
     {
@@ -229,8 +231,9 @@ static void run_channel_refresh(RunChannel *channel)
     char path[ENGINE_PATH_CAPACITY];
     char state[RUN_STATE_CAPACITY];
     unsigned long long numbers[RUN_NUMBERS] = {0ULL, 0ULL, 0ULL, 0ULL};
-    const int fields =
-        run_path_joined(channel->records, ".child", path, sizeof(path)) ? run_record_read(path, state, numbers) : -1;
+    const int fields = run_path_joined(channel->records, ".child", path, EMBED_SIZEOF(path))
+                           ? run_record_read(path, state, numbers)
+                           : -1;
     if (fields >= 2)
     {
         // on one system the child is the process this one launched, its pid the same; across the VM it has its own
@@ -262,7 +265,8 @@ static void run_channel_refresh(RunChannel *channel)
         }
         if (channel->bound && (numbers[0] == channel->child))
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = channel->state, .src = state, .bytes = sizeof(channel->state));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = channel->state, .src = state,
+                       .bytes = EMBED_SIZEOF(channel->state));
         }
     }
     run_record_write(channel);
@@ -280,10 +284,10 @@ void run_channel_close(RunChannel *channel)
     char path[ENGINE_PATH_CAPACITY];
     const int ended = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = channel->state, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                  .other = "ended", .ci = EMBED_FALSE);
-    PlatformFile *const logged = (!ended && run_path_joined(channel->records, ".log", path, sizeof(path)))
+    PlatformFile *const logged = (!ended && run_path_joined(channel->records, ".log", path, EMBED_SIZEOF(path)))
                                      ? platform_file_open(path, "rb")
-                                     : NULL;
-    if (logged != NULL)
+                                     : EMBED_NULL;
+    if (logged != EMBED_NULL)
     {
         platform_file_close(logged);
         {
@@ -296,9 +300,9 @@ void run_channel_close(RunChannel *channel)
         }
         return;
     }
-    (void)platform_file_removed(run_path_joined(channel->records, ".parent", path, sizeof(path)) ? path : "");
-    (void)platform_file_removed(run_path_joined(channel->records, ".child", path, sizeof(path)) ? path : "");
-    (void)platform_file_removed(run_path_joined(channel->records, ".log", path, sizeof(path)) ? path : "");
+    (void)platform_file_removed(run_path_joined(channel->records, ".parent", path, EMBED_SIZEOF(path)) ? path : "");
+    (void)platform_file_removed(run_path_joined(channel->records, ".child", path, EMBED_SIZEOF(path)) ? path : "");
+    (void)platform_file_removed(run_path_joined(channel->records, ".log", path, EMBED_SIZEOF(path)) ? path : "");
 }
 
 // reports the command's processors each sweep until it ends. The last reading counts only when it spans half a sweep,
@@ -346,8 +350,8 @@ static void run_child_write(const char *records, const char *state, unsigned lon
 {
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const file =
-        run_path_joined(records, ".child", path, sizeof(path)) ? platform_file_open(path, "wb") : NULL;
-    if (file == NULL)
+        run_path_joined(records, ".child", path, EMBED_SIZEOF(path)) ? platform_file_open(path, "wb") : EMBED_NULL;
+    if (file == EMBED_NULL)
     {
         return;
     }
@@ -405,11 +409,11 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
     char entry[RUN_ENTRY_CAPACITY];
     char state[RUN_STATE_CAPACITY];
     unsigned long long parent_fields[RUN_NUMBERS] = {0ULL, 0ULL, 0ULL, 0ULL};
-    if (!run_path_joined(records, ".parent", parent, sizeof(parent)) ||
+    if (!run_path_joined(records, ".parent", parent, EMBED_SIZEOF(parent)) ||
         (run_record_read(parent, state, parent_fields) < 2))
     {
         {
-            VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+            VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
             mmgr_line_put(&buffer_line, "child ");
             mmgr_line_decimal(&buffer_line, self, 1u);
             mmgr_line_put(&buffer_line, ": no launch record at ");
@@ -438,7 +442,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
     {
         const int alive = run_parent_alive(parent);
         {
-            VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+            VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
             mmgr_line_put(&buffer_line, "child ");
             mmgr_line_decimal(&buffer_line, self, 1u);
             mmgr_line_put(&buffer_line, ": its parent ");
@@ -456,7 +460,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
     if (parent_fields[1] != self)
     {
         {
-            VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+            VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
             mmgr_line_put(&buffer_line, "child ");
             mmgr_line_decimal(&buffer_line, self, 1u);
             mmgr_line_put(&buffer_line, ": the parent's record names child ");
@@ -472,7 +476,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
         return RUN_FAILED;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+        VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
         mmgr_line_put(&buffer_line, "child ");
         mmgr_line_decimal(&buffer_line, self, 1u);
         mmgr_line_put(&buffer_line, ", launched as ");
@@ -487,11 +491,11 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
     run_log(records, entry);
     run_child_write(records, "confirmed", self, 0ULL, 0ULL, 0, 0);
     PlatformProgram child;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = sizeof(child), .val = 0);
-    if (!run_start(&child, arguments + request->command, count - request->command, affinity, NULL))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = EMBED_SIZEOF(child), .val = 0);
+    if (!run_start(&child, arguments + request->command, count - request->command, affinity, EMBED_NULL))
     {
         {
-            VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+            VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
             mmgr_line_put(&buffer_line, "child ");
             mmgr_line_decimal(&buffer_line, self, 1u);
             mmgr_line_put(&buffer_line, ": ");
@@ -522,7 +526,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
         if (parent_alive && looked)
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+                VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
                 mmgr_line_put(&buffer_line, "child ");
                 mmgr_line_decimal(&buffer_line, self, 1u);
                 mmgr_line_put(&buffer_line, ": the parent's keepalive is received again after ");
@@ -545,7 +549,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
         if (!ended && !orphaned && (silence >= silent) && !looked)
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+                VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
                 mmgr_line_put(&buffer_line, "child ");
                 mmgr_line_decimal(&buffer_line, self, 1u);
                 mmgr_line_put(&buffer_line, ": no keepalive for ");
@@ -569,7 +573,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
         const int code = run_finish(&child);
         run_child_write(records, "orphaned", self, cpu, run_now() - began, 1, code);
         {
-            VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+            VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
             mmgr_line_put(&buffer_line, "child ");
             mmgr_line_decimal(&buffer_line, self, 1u);
             mmgr_line_put(&buffer_line, ": its parent ");
@@ -593,7 +597,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
     const int code = run_finish(&child);
     run_child_write(records, "ended", self, cpu, run_now() - began, 1, code);
     {
-        VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
+        VerbaLinea buffer_line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
         mmgr_line_put(&buffer_line, "child ");
         mmgr_line_decimal(&buffer_line, self, 1u);
         mmgr_line_put(&buffer_line, ": ");
@@ -618,7 +622,7 @@ int run_start(PlatformProgram *child, char *const *words, int count, unsigned lo
 {
     (void)count;
     char why[ENGINE_PATH_CAPACITY];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     // The command's words are a program's, which it runs and writes to none of. The command's whole tree ends with
     // this process, however this process ends, and no process of the job outlives it but the system's daemon
     const PlatformStart start = {.words = (const char *const *)words,

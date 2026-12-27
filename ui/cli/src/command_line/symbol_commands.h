@@ -32,7 +32,8 @@ typedef struct
 int cli_symbol_commands_command(const CliViewCommandsCfg *args);
 // what the commands asked of the window since the last call, CLI_SYMBOL_WISH_* together, 0 for nothing
 unsigned int cli_symbol_commands_wish_taken(void);
-// the peek to open, or NULL where there is none. The next call gives NULL until a command asks for a peek again
+// the peek to open, or EMBED_NULL where there is none. The next call gives EMBED_NULL until a command asks for a peek
+// again
 const CliSymbolPeek *cli_symbol_commands_peek_taken(void);
 // Whether a command waits for its answer: a declaration for the first reading of the tree, or a search or a fix for
 // its worker

@@ -50,7 +50,7 @@ EMBED_INLINE unsigned int breakpoints_at(const BreakpointsCtx *args)
 // `text` copied into `out`, sized for `capacity`, ended. 1, or 0 with why where it passes the bound
 EMBED_INLINE int breakpoints_copied(const BreakpointsCtx *args)
 {
-    const char *const text = (args->text != NULL) ? args->text : "";
+    const char *const text = (args->text != EMBED_NULL) ? args->text : "";
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity});
     if (length >= args->capacity)
     {
@@ -135,13 +135,13 @@ EMBED_INLINE unsigned long long breakpoints_bytes(const BreakpointsCtx *args)
 EMBED_INLINE void breakpoints_saved(const BreakpointsCtx *args)
 {
     char folder[PATH_MAX_LEN];
-    char key[PATH_MAX_LEN + sizeof(BREAKPOINTS_KEY)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(BREAKPOINTS_KEY)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, BREAKPOINTS_KEY);
     mmgr_line_put(&keyed, s_root);
     const unsigned long long bytes = EMBED_CALL(breakpoints_bytes, BreakpointsCtx, .line = 0u);
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_debug_owner);
-    if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == NULL) ||
+    if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == EMBED_NULL) ||
         !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         g_platform_guard->buf_release(text, g_debug_owner);
@@ -151,9 +151,9 @@ EMBED_INLINE void breakpoints_saved(const BreakpointsCtx *args)
     EMBED_CALL(breakpoints_written, BreakpointsCtx, .line_out = &json);
     (void)mmgr_line_finish(&json);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = text, .err_msg = &err_msg}) &&
-        (args->err_msg != NULL) && (mmgr_line_finish(&err_msg) != 0ULL))
+        (args->err_msg != EMBED_NULL) && (mmgr_line_finish(&err_msg) != 0ULL))
     {
         mmgr_line_put(args->err_msg, why);
     }
@@ -224,22 +224,23 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
 int cli_breakpoints_read(const CliBreakpointsCfg *args)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->text, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_debug_owner);
     // the breakpoints staged in a cell of the temporary tier, and the table taken from them where they read whole
     CliBreakpoint *const staged =
         (root != JSON_NONE)
-            ? g_platform_guard->temporary_buf_alloc(sizeof(CliBreakpoint) * CLI_BREAKPOINTS_MAX, g_debug_owner)
-            : NULL;
+            ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliBreakpoint) * CLI_BREAKPOINTS_MAX, g_debug_owner)
+            : EMBED_NULL;
     unsigned int count = 0u;
-    const int read = (staged != NULL) && EMBED_CALL(breakpoints_staged, BreakpointsCtx, .json = &json, .node = root,
-                                                    .staged = staged, .count = &count, .err_msg = args->err_msg);
+    const int read =
+        (staged != EMBED_NULL) && EMBED_CALL(breakpoints_staged, BreakpointsCtx, .json = &json, .node = root,
+                                             .staged = staged, .count = &count, .err_msg = args->err_msg);
     if (read)
     {
-        memor.cpy(&(MemoriaCfg){.dst = s_breakpoints, .src = staged, .bytes = sizeof(CliBreakpoint) * count});
+        memor.cpy(&(MemoriaCfg){.dst = s_breakpoints, .src = staged, .bytes = EMBED_SIZEOF(CliBreakpoint) * count});
         s_count = count;
         EMBED_CALL(breakpoints_saved, BreakpointsCtx, .err_msg = args->err_msg);
     }
@@ -251,32 +252,32 @@ int cli_breakpoints_read(const CliBreakpointsCfg *args)
 void cli_breakpoints_begin(const CliBreakpointsCfg *args)
 {
     s_count = 0u;
-    VerbaLinea root = {s_root, sizeof(s_root), 0ULL};
-    mmgr_line_put(&root, (args->root != NULL) ? args->root : "");
+    VerbaLinea root = {s_root, EMBED_SIZEOF(s_root), 0ULL};
+    mmgr_line_put(&root, (args->root != EMBED_NULL) ? args->root : "");
     if (mmgr_line_finish(&root) == 0ULL)
     {
         s_root[0] = '\0';
         return;
     }
-    char key[PATH_MAX_LEN + sizeof(BREAKPOINTS_KEY)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(BREAKPOINTS_KEY)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, BREAKPOINTS_KEY);
     mmgr_line_put(&keyed, s_root);
-    if ((args->entries == NULL) || (mmgr_line_finish(&keyed) == 0ULL))
+    if ((args->entries == EMBED_NULL) || (mmgr_line_finish(&keyed) == 0ULL))
     {
         return;
     }
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
     const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = key});
-    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_debug_owner) : NULL;
-    const char *const saved = (text != NULL)
+    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_debug_owner) : EMBED_NULL;
+    const char *const saved = (text != EMBED_NULL)
                                   ? state_entry_value(&(StateEntryCfg){
                                         .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
-                                  : NULL;
-    if (saved != NULL)
+                                  : EMBED_NULL;
+    if (saved != EMBED_NULL)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)cli_breakpoints_read(
             &(CliBreakpointsCfg){.text = saved,
                                  .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}),

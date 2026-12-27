@@ -28,7 +28,7 @@ unsigned int cli_maven_compiler_plugin(const CliMavenXmlProjectCtx *args)
         for (unsigned int one = (lists[list] != CLI_XML_NONE) ? args->xml->element[lists[list]].first : CLI_XML_NONE;
              one != CLI_XML_NONE; one = args->xml->element[one].next)
         {
-            VerbaLinea artifact = {artifact_text, sizeof(artifact_text), 0ULL};
+            VerbaLinea artifact = {artifact_text, EMBED_SIZEOF(artifact_text), 0ULL};
             if (EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx, .xml = args->xml,
                            .element = one, .name = "plugin") &&
                 EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = args->xml, .of = one,

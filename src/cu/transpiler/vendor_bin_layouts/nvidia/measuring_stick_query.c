@@ -91,11 +91,11 @@ static embed_word msq_guard_length(const char *text, embed_word length);
 static int msq_tables_read(void);
 static int msq_vendor_reads(const MsqBytes *piece);
 
-static QryShared *s_run = NULL;
+static QryShared *s_run = EMBED_NULL;
 
-static const char *s_nvdisasm = NULL;
+static const char *s_nvdisasm = EMBED_NULL;
 
-static const char *s_architecture = NULL;
+static const char *s_architecture = EMBED_NULL;
 
 // the time that the readings spent to give their runs to the streams of the writer, and the time that the vendor took
 // over them. The cross sums each over every reader, as its account of where its time went
@@ -122,10 +122,10 @@ int program_main(int count, char **words)
     s_architecture = words[3];
     const char *const report_name = words[4];
     const char *const gated_name = words[5];
-    const char *const gated_list_name = (count >= 7) ? words[6] : NULL;
-    const char *const read_name = (count == 8) ? words[7] : NULL;
+    const char *const gated_list_name = (count >= 7) ? words[6] : EMBED_NULL;
+    const char *const read_name = (count == 8) ? words[7] : EMBED_NULL;
     s_run = qry_member_run();
-    if (s_run == NULL)
+    if (s_run == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -144,9 +144,9 @@ int program_main(int count, char **words)
     {
         return 2;
     }
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long list_size = 0ULL;
-    if (!qry_member_blob(list_name, &list, &list_size, NULL))
+    if (!qry_member_blob(list_name, &list, &list_size, EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -162,7 +162,7 @@ int program_main(int count, char **words)
     // one with no probe, the own question of the kernel, whole, once for each code
     embed_word question_count = 0u;
     MsqQuestion *const questions = msq_questions_read(list, list_size, &question_count);
-    if (questions == NULL)
+    if (questions == EMBED_NULL)
     {
         return 2;
     }
@@ -175,10 +175,10 @@ int program_main(int count, char **words)
     MsqDistinct pieces;
     // each table of the query ends with this call: cells of the temporary tier
     embed_word *const piece_of = (embed_word *)platform_cell_cleared(
-        question_count + 1u, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        question_count + 1u, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!msq_distinct_made(&place_words, question_count) || !msq_distinct_made(&whole_codes, question_count) ||
         !msq_distinct_made(&tails, question_count) || !msq_distinct_made(&prefixes, question_count) ||
-        !msq_distinct_made(&pieces, question_count) || (piece_of == NULL))
+        !msq_distinct_made(&pieces, question_count) || (piece_of == EMBED_NULL))
     {
         return 2;
     }
@@ -213,7 +213,7 @@ int program_main(int count, char **words)
         {
             question->piece_key[0] = question->prefix_index;
             question->piece_key[1] = question->tail_index;
-            const MsqBytes key = {(const unsigned char *)question->piece_key, sizeof(question->piece_key)};
+            const MsqBytes key = {(const unsigned char *)question->piece_key, EMBED_SIZEOF(question->piece_key)};
             msq_distinct_put(&pieces, &key, &question->piece_index);
         }
     }
@@ -235,23 +235,24 @@ int program_main(int count, char **words)
     // as one accumulated run at one start of the vendor (msq_accumulated_read). It sets aside a piece that the vendor
     // stops at, and reads it alone
     MsqReading *const readings = (MsqReading *)platform_cell_cleared(
-        place_words.count + 1u, sizeof(MsqReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        place_words.count + 1u, EMBED_SIZEOF(MsqReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqFrame *const whole_frames = (MsqFrame *)platform_cell_cleared(
-        whole_codes.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        whole_codes.count + 1u, EMBED_SIZEOF(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqFrame *const piece_frames = (MsqFrame *)platform_cell_cleared(
-        pieces.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        pieces.count + 1u, EMBED_SIZEOF(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqRegisters *const addressed = (MsqRegisters *)platform_cell_cleared(
-        tails.count + 1u, sizeof(MsqRegisters), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        tails.count + 1u, EMBED_SIZEOF(MsqRegisters), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const embed_word frame_count = whole_codes.count + pieces.count;
-    MsqBytes *const framed = (MsqBytes *)platform_cell_cleared(frame_count + 1u, sizeof(MsqBytes),
+    MsqBytes *const framed = (MsqBytes *)platform_cell_cleared(frame_count + 1u, EMBED_SIZEOF(MsqBytes),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqFrame *const frame_read = (MsqFrame *)platform_cell_cleared(
-        frame_count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        frame_count + 1u, EMBED_SIZEOF(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char **const piece_bytes = (unsigned char **)platform_cell_cleared(
-        pieces.count + 1u, sizeof(unsigned char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        pieces.count + 1u, EMBED_SIZEOF(unsigned char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // every take of the call met: the copies of the frames at the end need it, whatever else stops the run
-    const int met = (readings != NULL) && (whole_frames != NULL) && (piece_frames != NULL) && (addressed != NULL) &&
-                    (framed != NULL) && (frame_read != NULL) && (piece_bytes != NULL);
+    const int met = (readings != EMBED_NULL) && (whole_frames != EMBED_NULL) && (piece_frames != EMBED_NULL) &&
+                    (addressed != EMBED_NULL) && (framed != EMBED_NULL) && (frame_read != EMBED_NULL) &&
+                    (piece_bytes != EMBED_NULL);
     int whole = met;
     for (embed_word code = 0u; whole && (code < whole_codes.count); code += 1u)
     {
@@ -264,17 +265,17 @@ int program_main(int count, char **words)
         const MsqBytes *const tail = &tails.items[first->tail_index];
         // The prefix, the NOP and the tail, their sum counted first and taken once. The piece's bytes go back before
         // this call returns: a cell of the temporary tier. A code is at max a container's, which an embed_word counts
-        const embed_word joined_size = (embed_word)prefix->size + sizeof(s_nop) + (embed_word)tail->size;
+        const embed_word joined_size = (embed_word)prefix->size + EMBED_SIZEOF(s_nop) + (embed_word)tail->size;
         piece_bytes[piece] =
             (unsigned char *)platform_cell_taken(joined_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        whole = piece_bytes[piece] != NULL;
+        whole = piece_bytes[piece] != EMBED_NULL;
         if (whole)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece], .src = prefix->bytes,
                        .bytes = (embed_word)prefix->size);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece] + prefix->size, .src = s_nop,
-                       .bytes = sizeof(s_nop));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece] + prefix->size + sizeof(s_nop),
+                       .bytes = EMBED_SIZEOF(s_nop));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece] + prefix->size + EMBED_SIZEOF(s_nop),
                        .src = tail->bytes, .bytes = (embed_word)tail->size);
         }
         framed[whole_codes.count + piece].bytes = piece_bytes[piece];
@@ -285,10 +286,10 @@ int program_main(int count, char **words)
     // it reads clean
     const embed_word piece_count = place_words.count + frame_count + tails.count;
     MsqPiece *const run_pieces = (MsqPiece *)platform_cell_cleared(
-        piece_count + 1u, sizeof(MsqPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        piece_count + 1u, EMBED_SIZEOF(MsqPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_word *const aside = (embed_word *)platform_cell_cleared(
-        piece_count + 1u, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    whole = whole && (run_pieces != NULL) && (aside != NULL);
+        piece_count + 1u, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    whole = whole && (run_pieces != EMBED_NULL) && (aside != EMBED_NULL);
     embed_word placed = 0u;
     for (embed_word word = 0u; whole && (word < place_words.count); word += 1u)
     {
@@ -318,16 +319,17 @@ int program_main(int count, char **words)
         accumulated_bytes += (run_pieces[piece].state == MSQ_PIECE_READ) ? run_pieces[piece].bytes.size : 0ULL;
     }
     MsqReader reader;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .bytes = sizeof(reader), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .bytes = EMBED_SIZEOF(reader), .val = 0);
     reader.output_room = msq_printed_room(accumulated_bytes);
     // the output goes back before this call returns: a cell of the temporary tier
     reader.output = whole ? (char *)platform_cell_taken((embed_word)reader.output_room, platform_place_g_program_owner,
                                                         PLATFORM_TIER_TEMPORARY)
-                          : NULL;
+                          : EMBED_NULL;
     // the accumulated run's listing, which every reading and frame of it points into until the cross ends
     MsqListing accumulated;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &accumulated, .bytes = sizeof(accumulated), .val = 0);
-    whole = whole && (reader.output != NULL) && msq_accumulated_read(&reader, run_pieces, piece_count, &accumulated);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &accumulated, .bytes = EMBED_SIZEOF(accumulated), .val = 0);
+    whole =
+        whole && (reader.output != EMBED_NULL) && msq_accumulated_read(&reader, run_pieces, piece_count, &accumulated);
     if (whole)
     {
         msq_pieces_cut(&accumulated, run_pieces, piece_count, readings, frame_read, addressed);
@@ -346,7 +348,7 @@ int program_main(int count, char **words)
     }
     // the pieces set aside, each read alone, on a reader thread for each up to the host's processors
     MsqPool pool;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pool, .bytes = sizeof(pool), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pool, .bytes = EMBED_SIZEOF(pool), .val = 0);
     pool.pieces = run_pieces;
     pool.aside = aside;
     pool.aside_count = aside_count;
@@ -365,7 +367,7 @@ int program_main(int count, char **words)
     }
     // the bytes of each piece go back wherever the call took their list, and the call copies their frames where every
     // take met
-    for (embed_word piece = 0u; (piece_bytes != NULL) && (piece < pieces.count); piece += 1u)
+    for (embed_word piece = 0u; (piece_bytes != EMBED_NULL) && (piece < pieces.count); piece += 1u)
     {
         if (met)
         {
@@ -383,7 +385,7 @@ int program_main(int count, char **words)
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "orior_measuring_stick_query: a reading did not finish, or there was no "
                                              "memory: ");
-            mmgr_line_put(&engine_note.line, (pool.why != NULL) ? pool.why : "the work could not be queued");
+            mmgr_line_put(&engine_note.line, (pool.why != EMBED_NULL) ? pool.why : "the work could not be queued");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -407,7 +409,7 @@ int program_main(int count, char **words)
     const unsigned long long readings_count =
         accumulated_calls + EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &pool.calls);
     char head[256];
-    VerbaLinea formed_line_1 = mmgr_line_over(head, sizeof(head));
+    VerbaLinea formed_line_1 = mmgr_line_over(head, EMBED_SIZEOF(head));
     mmgr_line_put(&formed_line_1, "questions read: ");
     mmgr_line_decimal(&formed_line_1, question_count, 1u);
     mmgr_line_put(&formed_line_1, " in ");
@@ -428,10 +430,10 @@ int program_main(int count, char **words)
     const embed_word whole_report_size = (embed_word)head_length + report_size;
     char *const whole_report =
         (char *)platform_cell_taken(whole_report_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int verdicts_whole = (gated_bytes != NULL) && (report_bytes != NULL) && (listed_bytes != NULL) &&
-                               (read_bytes != NULL) && (whole_report != NULL) && mmgr_line_ok(&verdicts.gated.line) &&
-                               mmgr_line_ok(&verdicts.report.line) && mmgr_line_ok(&verdicts.listed.line) &&
-                               mmgr_line_ok(&verdicts.read.line);
+    const int verdicts_whole =
+        (gated_bytes != EMBED_NULL) && (report_bytes != EMBED_NULL) && (listed_bytes != EMBED_NULL) &&
+        (read_bytes != EMBED_NULL) && (whole_report != EMBED_NULL) && mmgr_line_ok(&verdicts.gated.line) &&
+        mmgr_line_ok(&verdicts.report.line) && mmgr_line_ok(&verdicts.listed.line) && mmgr_line_ok(&verdicts.read.line);
     if (verdicts_whole)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole_report, .src = head, .bytes = (embed_word)head_length);
@@ -440,13 +442,13 @@ int program_main(int count, char **words)
         qry_member_append(report_name, whole_report, whole_report_size, QRY_ORDINARY);
         // the refusals that the teacher reads, passed even where there are none. Thus the teacher knows that the
         // program read this round
-        if (gated_list_name != NULL)
+        if (gated_list_name != EMBED_NULL)
         {
             qry_member_append(gated_list_name, listed_bytes, platform_text_size(&verdicts.listed), QRY_ORDINARY);
         }
         // the probes read clear, passed even where there are none. Thus the teacher knows that the program read the
         // round
-        if (read_name != NULL)
+        if (read_name != EMBED_NULL)
         {
             qry_member_append(read_name, read_bytes, platform_text_size(&verdicts.read), QRY_ORDINARY);
         }
@@ -599,7 +601,7 @@ static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, embed_wor
     }
     unsigned char *const raw =
         (unsigned char *)platform_cell_taken(raw_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int joined = (raw != NULL) || (raw_size == 0u);
+    const int joined = (raw != EMBED_NULL) || (raw_size == 0u);
     embed_word raw_at = 0u;
     for (embed_word at = 0u; joined && (at < count); at += 1u)
     {
@@ -613,14 +615,14 @@ static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, embed_wor
     char stream_name[64];
     char stream_path[1400];
     {
-        VerbaLinea buffer_line = mmgr_line_over(stream_name, sizeof(stream_name));
+        VerbaLinea buffer_line = mmgr_line_over(stream_name, EMBED_SIZEOF(stream_name));
         mmgr_line_put(&buffer_line, "msq_stream_");
         mmgr_line_decimal(&buffer_line, reader->stream, 1u);
         (void)mmgr_line_finish(&buffer_line);
     }
     const unsigned long long streamed_began = msq_now();
     const int streamed = joined && (qry_member_streamed(stream_name, raw, (unsigned long long)raw_size, stream_path,
-                                                        sizeof(stream_path)) != 0ULL);
+                                                        EMBED_SIZEOF(stream_path)) != 0ULL);
     platform_cell_released(raw, platform_place_g_program_owner);
     EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_streamed_nanoseconds,
                msq_now() - streamed_began);
@@ -629,18 +631,18 @@ static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, embed_wor
         return -1;
     }
     // the interface's command is a list of words it does not write to; the casts only meet its declared type
-    const char *const command[] = {s_nvdisasm, "--binary", s_architecture, stream_path, NULL};
+    const char *const command[] = {s_nvdisasm, "--binary", s_architecture, stream_path, EMBED_NULL};
     InterfaceAnswer answer;
     const unsigned long long vendor_began = msq_now();
     // the call reads again where the output ran past the room that it got, with the room grown to hold it
     for (unsigned int tried = 0u; tried < 2u; tried += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = EMBED_SIZEOF(answer), .val = 0);
         answer.output = reader->output;
         answer.output_capacity = reader->output_room;
-        const InterfaceProbe probe = {command, NULL, 0ULL};
+        const InterfaceProbe probe = {command, EMBED_NULL, 0ULL};
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         if ((interface_probe_run(&probe, &answer, &error) != 0L) || (answer.ending == INTERFACE_ENDING_NOT_STARTED))
         {
             return -1;
@@ -654,8 +656,8 @@ static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, embed_wor
         const unsigned long long room = answer.output_bytes + 1ULL;
         platform_cell_released(reader->output, platform_place_g_program_owner);
         reader->output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        reader->output_room = (reader->output != NULL) ? room : 0ULL;
-        if (reader->output == NULL)
+        reader->output_room = (reader->output != EMBED_NULL) ? room : 0ULL;
+        if (reader->output == EMBED_NULL)
         {
             return -1;
         }
@@ -681,11 +683,11 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, embed_word count)
     }
     // What the run printed, the cross's trace. A stream of the .qry holds it, and the record `@run_<reader>_<call>`
     // names that stream (qry_member_handed). Thus the records of the run hold no trace bytes
-    if (qry_member_run() != NULL)
+    if (qry_member_run() != EMBED_NULL)
     {
         char name[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&buffer_line, "run_");
             mmgr_line_decimal(&buffer_line, reader->ident, 1u);
             mmgr_line_put(&buffer_line, "_");
@@ -745,7 +747,7 @@ void msq_listing_free(MsqListing *listing)
         platform_cell_released(listing->lines, platform_place_g_program_owner);
     }
     platform_cell_released(listing->text, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = EMBED_SIZEOF(*listing), .val = 0);
 }
 
 // Every instruction of the listing `printed` of `length` bytes, in the order printed. It is a comment of four or more
@@ -754,11 +756,11 @@ void msq_listing_free(MsqListing *listing)
 // instruction ended in it where it ends. The return is 1, or 0 where the system gives no memory
 int msq_listing_read(const char *printed, embed_word length, MsqListing *listing)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = EMBED_SIZEOF(*listing), .val = 0);
     // the caller reads the listing after this call returns, and frees it: cells of the persistent tier
     char *const text =
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -771,7 +773,7 @@ int msq_listing_read(const char *printed, embed_word length, MsqListing *listing
     {
         mark = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = mark,
                                         .bytes = (embed_word)((text + length) - mark), .val = ';');
-        if (mark == NULL)
+        if (mark == EMBED_NULL)
         {
             break;
         }
@@ -779,12 +781,12 @@ int msq_listing_read(const char *printed, embed_word length, MsqListing *listing
     }
     if (ends != 0u)
     {
-        listing->lines = (MsqLine *)platform_cell_taken(ends * sizeof(MsqLine), platform_place_g_program_owner,
+        listing->lines = (MsqLine *)platform_cell_taken(ends * EMBED_SIZEOF(MsqLine), platform_place_g_program_owner,
                                                         PLATFORM_TIER_PERSISTENT);
-        if (listing->lines == NULL)
+        if (listing->lines == EMBED_NULL)
         {
             platform_cell_released(text, platform_place_g_program_owner);
-            listing->text = NULL;
+            listing->text = EMBED_NULL;
             return 0;
         }
         listing->room = ends;
@@ -794,7 +796,7 @@ int msq_listing_read(const char *printed, embed_word length, MsqListing *listing
     {
         const char *const open =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .bytes = length - at, .val = '/');
-        if (open == NULL)
+        if (open == EMBED_NULL)
         {
             break;
         }
@@ -815,7 +817,7 @@ int msq_listing_read(const char *printed, embed_word length, MsqListing *listing
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = &text[walk + (digits - kept)], .bytes = kept);
         piece[kept] = '\0';
         const unsigned long long offset =
-            (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u)
+            (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = EMBED_NULL, .base = 16u)
                          : 0ULL;
         walk += digits;
         if ((digits < 4u) || ((walk + 1u) >= length) || (text[walk] != '*') || (text[walk + 1u] != '/'))
@@ -857,7 +859,7 @@ int msq_listing_read(const char *printed, embed_word length, MsqListing *listing
 MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset)
 {
     MsqReading reading;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reading, .bytes = sizeof(reading), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reading, .bytes = EMBED_SIZEOF(reading), .val = 0);
     for (embed_word at = listing->count; at > 0u; at -= 1u)
     {
         const MsqLine *const line = &listing->lines[at - 1u];
@@ -868,7 +870,7 @@ MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset)
         reading.type = MSQ_READ;
         // the operation up to its space or its point, cut to the room
         const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line->body,
-                                             .cap = sizeof(reading.operation) - 1u, .other = MSQ_SPACES ".");
+                                             .cap = EMBED_SIZEOF(reading.operation) - 1u, .other = MSQ_SPACES ".");
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reading.operation, .src = line->body, .bytes = length);
         reading.operation[length] = '\0';
         reading.body = line->body;
@@ -881,14 +883,14 @@ MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset)
 int msq_stopped_at(const char *text, embed_word length, unsigned long long *address)
 {
     static const char s_address_marker[] = "at address 0x";
-    const embed_word marker_length = sizeof(s_address_marker) - 1u;
+    const embed_word marker_length = EMBED_SIZEOF(s_address_marker) - 1u;
     // each marker in the text, reached from the one before it. Explicit casts read each found byte as an offset into
     // the text
     for (const char *found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = length,
                                         .other = s_address_marker, .other_len = marker_length);
-         found != NULL; found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = found + 1,
-                                           .cap = length - ((embed_word)(found - text) + 1u), .other = s_address_marker,
-                                           .other_len = marker_length))
+         found != EMBED_NULL; found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = found + 1,
+                                                 .cap = length - ((embed_word)(found - text) + 1u),
+                                                 .other = s_address_marker, .other_len = marker_length))
     {
         embed_word walk = (embed_word)(found - text) + marker_length;
         unsigned long long value = 0ULL;
@@ -971,14 +973,14 @@ static void msq_known_noted(const char *why, const MsqEncoding *encoding, const 
     engine_note_begun(&engine_note);
     mmgr_line_put(&engine_note.line, "orior_measuring_stick_query: the tables of the part refuse the cross: ");
     mmgr_line_put(&engine_note.line, why);
-    if (encoding != NULL)
+    if (encoding != EMBED_NULL)
     {
         mmgr_line_put(&engine_note.line, " at ");
         mmgr_line_hex(&engine_note.line, encoding->low, 16u);
         mmgr_line_ch(&engine_note.line, ' ');
         mmgr_line_hex(&engine_note.line, encoding->high, 16u);
     }
-    if (vendor != NULL)
+    if (vendor != EMBED_NULL)
     {
         mmgr_line_put(&engine_note.line, ", the vendor `");
         mmgr_line_put(&engine_note.line, vendor);
@@ -996,7 +998,7 @@ static int msq_tables_path(const char *suffix, char *path, embed_word room)
 {
     char part[32] = "";
     embed_word length = 0u;
-    for (const char *at = s_architecture; (*at != '\0') && (length < (sizeof(part) - 2u)); at += 1)
+    for (const char *at = s_architecture; (*at != '\0') && (length < (EMBED_SIZEOF(part) - 2u)); at += 1)
     {
         // Explicit cast reads the byte as its code point
         const char c = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)*at);
@@ -1013,7 +1015,7 @@ static int msq_tables_path(const char *suffix, char *path, embed_word room)
         part[length] = '\0';
     }
     char named[256];
-    VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+    VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
     mmgr_line_put(&buffer_line, "build/vendor/nvidia/tables/");
     mmgr_line_put(&buffer_line, part);
     mmgr_line_put(&buffer_line, suffix);
@@ -1052,13 +1054,13 @@ static embed_word msq_known_built(MsqEncoding *known)
     {
         return count;
     }
-    void *const spare = platform_cell_taken((unsigned long long)count * sizeof(MsqEncoding),
+    void *const spare = platform_cell_taken((unsigned long long)count * EMBED_SIZEOF(MsqEncoding),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return 0u;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = known, .bytes = sizeof(MsqEncoding), .scratch = spare,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = known, .bytes = EMBED_SIZEOF(MsqEncoding), .scratch = spare,
                      .count = count, .order = msq_encoding_order);
     platform_cell_released(spare, platform_place_g_program_owner);
     embed_word kept = 1u;
@@ -1105,7 +1107,7 @@ static int msq_known_line(const unsigned char *text, embed_word size, embed_word
     const char *const end =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = size - *at, .val = '\n');
     // Explicit cast reads the distance to the end of the line as a count of bytes
-    const embed_word length = (end != NULL) ? (embed_word)(end - line) : (size - *at);
+    const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line) : (size - *at);
     *at += length + 1u;
     const embed_word answer_length = (length > 34u) ? (length - 34u) : 0u;
     if ((answer_length == 0u) || (answer_length >= MSQ_KNOWN_TEXT) || (line[16] != ' ') || (line[33] != ' ') ||
@@ -1121,16 +1123,16 @@ static int msq_known_line(const unsigned char *text, embed_word size, embed_word
 // the facts of the instruction `raw`, its line as printed with its guard and without its end `;`
 static void msq_facts_read(const char *raw, MsqFacts *facts)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = facts, .bytes = sizeof(*facts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = facts, .bytes = EMBED_SIZEOF(*facts), .val = 0);
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = raw, .cap = MSQ_KNOWN_TEXT);
     const embed_word guard = msq_guard_length(raw, length);
-    const embed_word guard_word =
-        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = raw,
-                   .cap = (guard < sizeof(facts->guard)) ? guard : (sizeof(facts->guard) - 1u), .other = MSQ_SPACES);
+    const embed_word guard_word = EMBED_CALL(
+        cellul.span_not, CatenaFinitaCfg, .src = raw,
+        .cap = (guard < EMBED_SIZEOF(facts->guard)) ? guard : (EMBED_SIZEOF(facts->guard) - 1u), .other = MSQ_SPACES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = facts->guard, .src = raw, .bytes = guard_word);
     const char *const body = raw + guard;
     const embed_word operation = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = body,
-                                            .cap = sizeof(facts->operation) - 1u, .other = MSQ_SPACES ".");
+                                            .cap = EMBED_SIZEOF(facts->operation) - 1u, .other = MSQ_SPACES ".");
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = facts->operation, .src = body, .bytes = operation);
     facts->found = msq_register_reached(body, 1u, &facts->reached);
     msq_registers_written(body, &facts->written);
@@ -1146,16 +1148,16 @@ static int msq_facts_same(const char *vendor, const char *tables)
     MsqFacts other;
     msq_facts_read(vendor, &one);
     msq_facts_read(tables, &other);
-    return (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.guard, .other = other.guard, .bytes = sizeof(one.guard)) ==
-            0) &&
+    return (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.guard, .other = other.guard,
+                       .bytes = EMBED_SIZEOF(one.guard)) == 0) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.operation, .other = other.operation,
-                       .bytes = sizeof(one.operation)) == 0) &&
+                       .bytes = EMBED_SIZEOF(one.operation)) == 0) &&
            (one.found == other.found) && (one.reached == other.reached) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one.written, .other = &other.written,
-                       .bytes = sizeof(one.written)) == 0) &&
+                       .bytes = EMBED_SIZEOF(one.written)) == 0) &&
            (one.memory == other.memory) && (one.control == other.control) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one.addressed, .other = &other.addressed,
-                       .bytes = sizeof(one.addressed)) == 0) &&
+                       .bytes = EMBED_SIZEOF(one.addressed)) == 0) &&
            (one.ended == other.ended);
 }
 
@@ -1220,15 +1222,15 @@ static embed_word msq_known_captured(const MsqEncoding *known, embed_word count,
                                      const char *path)
 {
     const embed_word frames = (count + MSQ_KNOWN_FRAME - 1u) / MSQ_KNOWN_FRAME;
-    MsqPiece *const pieces = (MsqPiece *)platform_cell_cleared(frames, sizeof(MsqPiece), platform_place_g_program_owner,
-                                                               PLATFORM_TIER_TEMPORARY);
+    MsqPiece *const pieces = (MsqPiece *)platform_cell_cleared(frames, EMBED_SIZEOF(MsqPiece),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_word *const aside = (embed_word *)platform_cell_cleared(
-        frames, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    MsqFrame *const read = (MsqFrame *)platform_cell_cleared(frames, sizeof(MsqFrame), platform_place_g_program_owner,
-                                                             PLATFORM_TIER_TEMPORARY);
+        frames, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    MsqFrame *const read = (MsqFrame *)platform_cell_cleared(frames, EMBED_SIZEOF(MsqFrame),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqPool pool;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pool, .bytes = sizeof(pool), .val = 0);
-    int whole = (pieces != NULL) && (aside != NULL) && (read != NULL);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pool, .bytes = EMBED_SIZEOF(pool), .val = 0);
+    int whole = (pieces != EMBED_NULL) && (aside != EMBED_NULL) && (read != EMBED_NULL);
     for (embed_word frame = 0u; whole && (frame < frames); frame += 1u)
     {
         const embed_word first = frame * MSQ_KNOWN_FRAME;
@@ -1236,7 +1238,7 @@ static embed_word msq_known_captured(const MsqEncoding *known, embed_word count,
         pieces[frame].type = MSQ_PIECE_FRAME;
         pieces[frame].index = frame;
         // Explicit cast reads the encodings as the raw run that they are, a low word then a high word each
-        pieces[frame].bytes = (MsqBytes){(const unsigned char *)&known[first], encodings * sizeof(MsqEncoding)};
+        pieces[frame].bytes = (MsqBytes){(const unsigned char *)&known[first], encodings * EMBED_SIZEOF(MsqEncoding)};
         pieces[frame].state = MSQ_PIECE_UNREAD;
         aside[frame] = frame;
     }
@@ -1245,15 +1247,15 @@ static embed_word msq_known_captured(const MsqEncoding *known, embed_word count,
         pool.pieces = pieces;
         pool.aside = aside;
         pool.aside_count = frames;
-        pool.output_room = msq_printed_room(MSQ_KNOWN_FRAME * sizeof(MsqEncoding));
+        pool.output_room = msq_printed_room(MSQ_KNOWN_FRAME * EMBED_SIZEOF(MsqEncoding));
         pool.vendor = 1;
         pool.frame_read = read;
         EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &pool.readers, MSQ_KNOWN_READER);
         whole = msq_pool_ran(&pool);
         if (!whole)
         {
-            msq_known_noted((pool.why != NULL) ? pool.why : "the vendor could not read the known answers", NULL, NULL,
-                            NULL);
+            msq_known_noted((pool.why != EMBED_NULL) ? pool.why : "the vendor could not read the known answers",
+                            EMBED_NULL, EMBED_NULL, EMBED_NULL);
         }
     }
     VerbaLinea line = mmgr_line_over(text, room);
@@ -1263,7 +1265,7 @@ static embed_word msq_known_captured(const MsqEncoding *known, embed_word count,
         if (!whole)
         {
             msq_known_noted("the vendor stopped in a frame of the known answers at no instruction that it named",
-                            &known[frame * MSQ_KNOWN_FRAME], NULL, NULL);
+                            &known[frame * MSQ_KNOWN_FRAME], EMBED_NULL, EMBED_NULL);
         }
         embed_word cursor = 0u;
         const embed_word first = frame * MSQ_KNOWN_FRAME;
@@ -1273,16 +1275,17 @@ static embed_word msq_known_captured(const MsqEncoding *known, embed_word count,
             mmgr_line_ch(&line, ' ');
             mmgr_line_hex(&line, known[at].high, 16u);
             mmgr_line_ch(&line, ' ');
-            whole = msq_known_answer_put(&line, &read[frame], (unsigned long long)(at - first) * sizeof(MsqEncoding),
-                                         &cursor);
+            whole = msq_known_answer_put(&line, &read[frame],
+                                         (unsigned long long)(at - first) * EMBED_SIZEOF(MsqEncoding), &cursor);
             mmgr_line_ch(&line, '\n');
             if (!whole)
             {
-                msq_known_noted("a line of the vendor passes the bound of a known answer", &known[at], NULL, NULL);
+                msq_known_noted("a line of the vendor passes the bound of a known answer", &known[at], EMBED_NULL,
+                                EMBED_NULL);
             }
         }
     }
-    for (embed_word frame = 0u; (read != NULL) && (frame < frames); frame += 1u)
+    for (embed_word frame = 0u; (read != EMBED_NULL) && (frame < frames); frame += 1u)
     {
         msq_frame_free(&read[frame]);
     }
@@ -1296,7 +1299,7 @@ static embed_word msq_known_captured(const MsqEncoding *known, embed_word count,
     }
     if (qry_member_written(path, text, size) == 0ULL)
     {
-        msq_known_noted("the run did not file the known answers", NULL, NULL, NULL);
+        msq_known_noted("the run did not file the known answers", EMBED_NULL, EMBED_NULL, EMBED_NULL);
         return 0u;
     }
     return size;
@@ -1315,10 +1318,10 @@ static int msq_known_held(const unsigned char *text, embed_word size)
     while (line > 0)
     {
         const TablesPrinted kind =
-            tables_encoding_printed(&s_tables, encoding.low, encoding.high, printed, sizeof(printed));
-        const int illegal = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answer, .cap = sizeof(answer),
+            tables_encoding_printed(&s_tables, encoding.low, encoding.high, printed, EMBED_SIZEOF(printed));
+        const int illegal = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answer, .cap = EMBED_SIZEOF(answer),
                                        .other = "illegal", .ci = EMBED_FALSE);
-        const int silent = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answer, .cap = sizeof(answer),
+        const int silent = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answer, .cap = EMBED_SIZEOF(answer),
                                       .other = "silent", .ci = EMBED_FALSE);
         const char *const given = (kind == TABLES_PRINTED_ILLEGAL)  ? "illegal"
                                   : (kind == TABLES_PRINTED_SILENT) ? "silent"
@@ -1336,7 +1339,7 @@ static int msq_known_held(const unsigned char *text, embed_word size)
     }
     if (line < 0)
     {
-        msq_known_noted("a line of the known answers does not read", NULL, NULL, NULL);
+        msq_known_noted("a line of the known answers does not read", EMBED_NULL, EMBED_NULL, EMBED_NULL);
         return 0;
     }
     return 1;
@@ -1349,22 +1352,23 @@ static int msq_known_held(const unsigned char *text, embed_word size)
 static int msq_known_checked(void)
 {
     char path[512];
-    if (!msq_tables_path("_known.txt", path, sizeof(path)))
+    if (!msq_tables_path("_known.txt", path, EMBED_SIZEOF(path)))
     {
-        msq_known_noted("the run gives no path for the known answers", NULL, NULL, NULL);
+        msq_known_noted("the run gives no path for the known answers", EMBED_NULL, EMBED_NULL, EMBED_NULL);
         return 0;
     }
     const embed_word bound = (embed_word)s_tables.count * MSQ_KNOWN_VARIANTS;
     MsqEncoding *const known = (MsqEncoding *)platform_cell_taken(
-        (unsigned long long)bound * sizeof(MsqEncoding), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const embed_word count = (known != NULL) ? msq_known_built(known) : 0u;
+        (unsigned long long)bound * EMBED_SIZEOF(MsqEncoding), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const embed_word count = (known != EMBED_NULL) ? msq_known_built(known) : 0u;
     if (count == 0u)
     {
         platform_cell_released(known, platform_place_g_program_owner);
-        msq_known_noted("the tables give no known answer, or the system gave no memory", NULL, NULL, NULL);
+        msq_known_noted("the tables give no known answer, or the system gave no memory", EMBED_NULL, EMBED_NULL,
+                        EMBED_NULL);
         return 0;
     }
-    const unsigned char *filed = NULL;
+    const unsigned char *filed = EMBED_NULL;
     unsigned long long filed_size = 0ULL;
     int held = 0;
     if (qry_member_file_blob(path, &filed, &filed_size) &&
@@ -1376,7 +1380,7 @@ static int msq_known_checked(void)
     {
         const embed_word room = count * MSQ_KNOWN_LINE;
         char *const text = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        const embed_word size = (text != NULL) ? msq_known_captured(known, count, text, room, path) : 0u;
+        const embed_word size = (text != EMBED_NULL) ? msq_known_captured(known, count, text, room, path) : 0u;
         // Explicit cast reads the text as the bytes it is
         held = (size != 0u) && msq_known_held((const unsigned char *)text, size);
         platform_cell_released(text, platform_place_g_program_owner);
@@ -1397,16 +1401,16 @@ static int msq_tables_read(void)
     }
     s_tables_state = -1;
     char path[512];
-    const unsigned char *text = NULL;
+    const unsigned char *text = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!msq_tables_path("_instructions.txt", path, sizeof(path)) || !qry_member_file_blob(path, &text, &size))
+    if (!msq_tables_path("_instructions.txt", path, EMBED_SIZEOF(path)) || !qry_member_file_blob(path, &text, &size))
     {
-        msq_known_noted("the tables pass did not pull them", NULL, NULL, NULL);
+        msq_known_noted("the tables pass did not pull them", EMBED_NULL, EMBED_NULL, EMBED_NULL);
         return 0;
     }
     if (!tables_set_read(&s_tables, text, (embed_word)size) || (s_tables.count == 0u))
     {
-        msq_known_noted("they do not read", NULL, NULL, NULL);
+        msq_known_noted("they do not read", EMBED_NULL, EMBED_NULL, EMBED_NULL);
         return 0;
     }
     s_tables_state = msq_known_checked() ? 1 : -1;
@@ -1429,7 +1433,7 @@ static int msq_vendor_reads(const MsqBytes *piece)
         unsigned long long high = 0ULL;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = piece->bytes + at, .bytes = 8u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = piece->bytes + at + 8u, .bytes = 8u);
-        if (tables_class_of(&s_tables, low, high) == NULL)
+        if (tables_class_of(&s_tables, low, high) == EMBED_NULL)
         {
             return 0;
         }
@@ -1459,7 +1463,7 @@ static int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, embed_wor
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = runs[run].bytes + at, .bytes = 8u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = runs[run].bytes + at + 8u, .bytes = 8u);
             char text[MSQ_KNOWN_TEXT];
-            const TablesPrinted printed = tables_encoding_printed(&s_tables, low, high, text, sizeof(text));
+            const TablesPrinted printed = tables_encoding_printed(&s_tables, low, high, text, EMBED_SIZEOF(text));
             if (printed == TABLES_PRINTED_PAST)
             {
                 status = -1;
@@ -1475,7 +1479,8 @@ static int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, embed_wor
             }
             else if (printed == TABLES_PRINTED_TEXT)
             {
-                const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(text));
+                const embed_word length =
+                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(text));
                 // the vendor puts a guard before the column of the operation, with a space at the least
                 const embed_word guard = msq_guard_length(text, length);
                 mmgr_line_put(&line, "        /*");

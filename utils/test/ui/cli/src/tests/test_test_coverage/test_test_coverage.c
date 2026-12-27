@@ -13,7 +13,8 @@
 
 // ---- the stand-ins ----
 
-// the coverage text of each process, by the digit that its file's name holds, NULL for none. Also the texts let go
+// the coverage text of each process, by the digit that its file's name holds, EMBED_NULL for none. Also the texts let
+// go
 static const char *s_texts[4];
 static unsigned long long s_sizes[4];
 static unsigned int s_let_go;
@@ -27,7 +28,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 // A stand-in of a function of the source has the name of that function. The macro gives the function of the
@@ -48,7 +49,7 @@ static void(cli_test_file_let_go)(const CliTestRunsTextWorkerCtx *args);
 static const char *cli_test_file_read(const CliTestRunsPathCtx *args)
 {
     const unsigned int index = (unsigned int)(args->path[0] - '0');
-    *args->size_pointer = (s_texts[index] == NULL) ? 0ULL : s_sizes[index];
+    *args->size_pointer = (s_texts[index] == EMBED_NULL) ? 0ULL : s_sizes[index];
     return s_texts[index];
 }
 
@@ -67,18 +68,18 @@ static unsigned int s_emits;
 
 static void emit_recorded(const EachJsonSizeCfg *args)
 {
-    TEST_ASSERT_TRUE(args->size < sizeof(s_emitted));
+    TEST_ASSERT_TRUE(args->size < EMBED_SIZEOF(s_emitted));
     memor.cpy(&(MemoriaCfg){.dst = s_emitted, .src = args->json, .bytes = args->size});
     s_emitted[args->size] = '\0';
     s_emits += 1u;
 }
 
-// a process of the run whose coverage file gives `text`, NULL for no file. `cargo` marks it cargo's
+// a process of the run whose coverage file gives `text`, EMBED_NULL for no file. `cargo` marks it cargo's
 static void worker_add(const char *text, int cargo)
 {
     const unsigned int index = s_run.worker_count;
     s_texts[index] = text;
-    s_sizes[index] = (text == NULL) ? 0ULL : CLI_UNITY_LENGTH(text);
+    s_sizes[index] = (text == EMBED_NULL) ? 0ULL : CLI_UNITY_LENGTH(text);
     s_run.workers[index].cargo = cargo;
     s_run.workers[index].covered[0] = (char)('0' + index);
     s_run.workers[index].covered[1] = '\0';
@@ -101,11 +102,11 @@ void setUp(void)
     s_emits = 0u;
     s_emitted[0] = '\0';
     s_run.number = 7ULL;
-    s_run.sink = (CliJsonSink){emit_recorded, NULL};
+    s_run.sink = (CliJsonSink){emit_recorded, EMBED_NULL};
     s_run.worker_count = 0u;
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        s_texts[at] = NULL;
+        s_texts[at] = EMBED_NULL;
         s_sizes[at] = 0ULL;
     }
 }
@@ -215,7 +216,7 @@ void test_spaces_anywhere_between_the_parts_are_passed_over(void)
 void test_a_name_too_long_to_read_is_recorded_as_none(void)
 {
     static char s_long[PATH_MAX_LEN + 128u];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "{\"");
     for (unsigned int at = 0u; at < PATH_MAX_LEN + 8u; at += 1u)
     {
@@ -233,7 +234,7 @@ void test_a_name_too_long_to_read_is_recorded_as_none(void)
 void test_a_cargo_process_or_one_with_no_file_reports_nothing(void)
 {
     worker_add("{\"a.py\": {\"ran\": [1]}}", 1);
-    worker_add(NULL, 0);
+    worker_add(EMBED_NULL, 0);
     emitted();
     TEST_ASSERT_EQUAL_UINT(0u, s_emits);
     TEST_ASSERT_EQUAL_UINT(4u, s_let_go);

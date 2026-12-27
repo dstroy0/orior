@@ -236,8 +236,8 @@ void khw_kernel_printed(const KhwKernelLineCfg *args)
     mmgr_line_put(output_line, " a launch over ");
     mmgr_line_decimal(output_line, KHW_LAUNCHES, 1u);
     mmgr_line_put(output_line, " launches on the ");
-    mmgr_line_put(output_line, args->timer_register ? "timer register, read through the BAR0 driver"
-                                                    : "driver's event timer");
+    mmgr_line_put(output_line,
+                  args->timer_register ? "timer register, read through the BAR0 driver" : "driver's event timer");
     khw_line_ended(output_line);
 }
 
@@ -251,7 +251,7 @@ void khw_form_recorded_printed(const KhwAnswered *form, unsigned long long low, 
     char relation[64];
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "    ");
-    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, sizeof(relation)), 14u);
+    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, EMBED_SIZEOF(relation)), 14u);
     mmgr_line_put(output_line, " ");
     mmgr_line_hex(output_line, low, 16u);
     mmgr_line_put(output_line, " ");
@@ -363,9 +363,8 @@ void khw_composed_printed(const KhwComposedLineCfg *args)
     }
     if (args->branch)
     {
-        mmgr_line_put(output_line, args->branch_put
-                                       ? "the branch form written as frame.branch, "
-                                       : "no branch form written, the answers not those of the stick, ");
+        mmgr_line_put(output_line, args->branch_put ? "the branch form written as frame.branch, "
+                                                    : "no branch form written, the answers not those of the stick, ");
     }
     mmgr_line_decimal(output_line, args->named, 1u);
     mmgr_line_put(output_line, " form(s) of the machine file put in the gate's file, ");

@@ -50,7 +50,8 @@ int program_main(int count, char **words)
         return 2;
     }
     char kernel[256];
-    const unsigned long long size = cubin_pattern_read(words[1], s_pattern, sizeof(s_pattern), kernel, sizeof(kernel));
+    const unsigned long long size =
+        cubin_pattern_read(words[1], s_pattern, EMBED_SIZEOF(s_pattern), kernel, EMBED_SIZEOF(kernel));
     check_that((size != 0ULL) &&
                    EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kernel, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                               .other = "interface_ask", .ci = EMBED_FALSE),

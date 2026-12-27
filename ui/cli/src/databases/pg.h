@@ -38,7 +38,7 @@ typedef struct
 } CliPgCancel;
 
 // a connection to `database` at `host`:`port` as `user`, signed in with `password` as the server requires, within
-// `wait` milliseconds. The connection, or NULL with the failure into `failure`
+// `wait` milliseconds. The connection, or EMBED_NULL with the failure into `failure`
 CliPg *cli_pg_connect(const CliPgHostCfg *args);
 // the connection ended as the protocol requires, and let go
 void cli_pg_close(const CliPgFailureSqlCfg *args);
@@ -60,9 +60,9 @@ int cli_pg_all(const CliPgFailureSqlCfg *args);
 const CliDbHead *cli_pg_head(const CliPgCancelCfg *args);
 // the transaction's state at the last ReadyForQuery: I idle, T open, E failed
 char cli_pg_status(const CliPgCancelCfg *args);
-// what the server reported of itself, `name`'s value, NULL where it reported none
+// what the server reported of itself, `name`'s value, EMBED_NULL where it reported none
 const char *cli_pg_parameter(const CliPgNameCfg *args);
-// what the server noted while the last statement ran, the `at`th, NULL past the last
+// what the server noted while the last statement ran, the `at`th, EMBED_NULL past the last
 const char *cli_pg_notice(const CliPgAtCfg *args);
 // what stops the statement that this connection runs, from another thread. 1, or 0 where the server gave no key
 int cli_pg_canceller(const CliPgCancelCfg *args);

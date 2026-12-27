@@ -61,14 +61,14 @@ int r2d_skeleton_highlight_chosen(const R2dSkeletonHighlightCfg *args)
 {
     unsigned long long any = 0ULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->slots_out, .val = 0,
-               .bytes = R2D_SKELETON_HIGHLIGHT_WORDS * sizeof(unsigned long long));
+               .bytes = R2D_SKELETON_HIGHLIGHT_WORDS * EMBED_SIZEOF(unsigned long long));
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &args->outlines_read[at];
         const unsigned int slot = outline->slot;
         const int own =
             highlight_imaged(outline) && ((slot == args->lead) || (slot == args->hovered) ||
-                                          ((args->picks_read != NULL) && highlight_bit(args->picks_read, slot)));
+                                          ((args->picks_read != EMBED_NULL) && highlight_bit(args->picks_read, slot)));
         // a truth is 0 or 1, and an outline with no `slot` adds no bit to the first word
         const unsigned long long bit = (unsigned long long)own << (slot % 64u);
         args->slots_out[(slot % REDDO2D_SLOTS) / 64u] |= bit;
@@ -135,11 +135,11 @@ int r2d_skeleton_highlight_drawn(const R2dSkeletonHighlightCfg *args)
 {
     Reddo2dPose *const pose = args->pose;
     const unsigned int slots = pose->skeleton->count.slots;
-    const embed_word slot_bytes = (embed_word)slots * sizeof(Reddo2dPoseSlot);
-    const embed_word row_bytes = 2u * (embed_word)args->sheet->pose_bake.frame.width * sizeof(Color);
+    const embed_word slot_bytes = (embed_word)slots * EMBED_SIZEOF(Reddo2dPoseSlot);
+    const embed_word row_bytes = 2u * (embed_word)args->sheet->pose_bake.frame.width * EMBED_SIZEOF(Color);
     // the slots of the pose come first, and then the two rows of an edge
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(slot_bytes + row_bytes, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }

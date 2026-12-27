@@ -84,7 +84,7 @@ static void definitions_head_draw(const GuiPaneCfg *args)
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
     const Rect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
-    const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
+    const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = EMBED_NULL);
     const int pointed =
         !runs && (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
                   GUI_DEFINITIONS_WRITE);
@@ -108,7 +108,7 @@ static void definitions_head_draw(const GuiPaneCfg *args)
 // the action at x, y: the Write button where no command runs, else the field
 static unsigned int definitions_head_hit(const GuiPaneCfg *args)
 {
-    if (!EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL) &&
+    if (!EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = EMBED_NULL) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args), .x = args->x,
                    .y = args->y))
@@ -136,11 +136,11 @@ static void definitions_action(const GuiPaneCfg *args)
         }
         return;
     }
-    if ((args->which != GUI_DEFINITIONS_WRITE) || (args->command_run == NULL))
+    if ((args->which != GUI_DEFINITIONS_WRITE) || (args->command_run == EMBED_NULL))
     {
         return;
     }
-    if (args->save_all != NULL)
+    if (args->save_all != EMBED_NULL)
     {
         args->save_all(args->context);
     }
@@ -280,14 +280,14 @@ static void definitions_read(const GuiPaneCfg *args)
                      .again = args->event != GUI_PANE_VIEW);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *definitions_row_text(const GuiPaneCfg *args)
 {
     static CliDefinitionsRow s_named;
     if (!EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_named.text, .cap = CLI_DEFINITIONS_TEXT});
     return s_named.text;

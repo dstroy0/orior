@@ -282,16 +282,16 @@ typedef struct
 // the bytes that the entries of the two rings take, those of the ring that waits first. They are the part of the check
 // in the rings block
 #define SERVERS_CHECK_RING_BYTES                                                                                       \
-    (((1ULL << SERVERS_CHECK_RING_SHIFT) + (1ULL << SERVERS_CHECK_FIRST_SHIFT)) * sizeof(EmbedTicketRingSlot))
+    (((1ULL << SERVERS_CHECK_RING_SHIFT) + (1ULL << SERVERS_CHECK_FIRST_SHIFT)) * EMBED_SIZEOF(EmbedTicketRingSlot))
 // the hover answers on their way to the thread of the view at once, a power of two. Then the bytes that the entries of
 // their ring take: the part of the hover answers in the rings block
 #define PANELS_HOVER_RING_SHIFT 2u
 #define PANELS_HOVER_RING_SLOTS (1u << PANELS_HOVER_RING_SHIFT)
-#define PANELS_HOVER_RING_BYTES ((unsigned long long)PANELS_HOVER_RING_SLOTS * sizeof(EmbedTicketRingSlot))
+#define PANELS_HOVER_RING_BYTES ((unsigned long long)PANELS_HOVER_RING_SLOTS * EMBED_SIZEOF(EmbedTicketRingSlot))
 // the entries of the jobs ring as a power of two, also the max jobs in flight. Then the bytes that they take: the
 // part of the jobs in the rings block
 #define SERVERS_JOBS_RING_SHIFT 8u
-#define SERVERS_JOBS_RING_BYTES ((1ULL << SERVERS_JOBS_RING_SHIFT) * sizeof(EmbedTicketRingSlot))
+#define SERVERS_JOBS_RING_BYTES ((1ULL << SERVERS_JOBS_RING_SHIFT) * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 // A ring of files that wait for the check: the ticket ring and its turnstiles. Then the next ticket that a thread which
 // queues takes (`ticket`), and the next that a checker takes (`taken`). A checker takes a ticket and waits for its
@@ -341,7 +341,7 @@ typedef struct
 // - SERVERS_FILE_AT: the start of the file `at_`
 // - SERVERS_QUEUED_AT: the byte of the file `at_` that tells whether it waits
 // - SERVERS_FILES_TEXT_AT: the text at `offset_` of the bytes of the paths
-#define SERVERS_FILE_AT(at_) ((unsigned long long)(at_) * sizeof(unsigned long long))
+#define SERVERS_FILE_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(unsigned long long))
 #define SERVERS_QUEUED_AT(queue_, at_) (SERVERS_FILE_AT((queue_)->file_at_max) + (unsigned long long)(at_))
 #define SERVERS_FILES_TEXT_AT(queue_, offset_) (SERVERS_QUEUED_AT((queue_), (queue_)->file_at_max) + (offset_))
 
@@ -375,24 +375,26 @@ typedef void (*ServersJob)(const ServersJobCfg *args);
 // 0 where the call could not take the cell (servers_jobs.c)
 int servers_later(const ServersRunCtx *args);
 // the cell of a job, which the caller positions, pushed under a ticket. The thread that runs it pops it and gives it
-// back. The return is 1, or 0 where `cell` is NULL
+// back. The return is 1, or 0 where `cell` is EMBED_NULL
 int servers_later_dispatch(const ServersRunSizeCtx *args);
 
 // the spec of the server that serves `language`. The return is 1, or 0 where none does (servers_start.c)
 int servers_spec_for(const ServersLanguageCtx *args);
 // the server of `language` for the tree at `root`, started where it does not run, and referenced for the caller. The
-// return is NULL with the reason where none could start, or where none serves it, which the call reports as nothing
+// return is EMBED_NULL with the reason where none could start, or where none serves it, which the call reports as
+// nothing
 Lsp *servers_server(const ServersLanguageCtx *args);
-// the server that has `path` open, referenced for the caller. The return is NULL where none does
+// the server that has `path` open, referenced for the caller. The return is EMBED_NULL where none does
 Lsp *servers_owner_get(const ServersPathLspCtx *args);
 // whether `server` gets the slices of the tree in place of files, as its spec says
 int servers_slicing(const ServersCtx *args);
 // the server that gets a slice of the file at `path`, referenced for the caller (servers_start.c). Where it gets the
 // slices of the tree and the watcher let it go, it starts again. The file opens in it with its stored slice and the
-// text of the editor. The return is NULL where none has the file open and none starts
+// text of the editor. The return is EMBED_NULL where none has the file open and none starts
 Lsp *servers_owner_start(const ServersPathLspCtx *args);
-// the server to ask a request about the file at `path`, referenced for the caller. The return is NULL where none has it
-// open, or where its server gets it as slices. The call asks such a server for no more than the problems it publishes
+// the server to ask a request about the file at `path`, referenced for the caller. The return is EMBED_NULL where none
+// has it open, or where its server gets it as slices. The call asks such a server for no more than the problems it
+// publishes
 Lsp *servers_owner_answering(const ServersPathLspCtx *args);
 // an ask of `server` begun. Between it and its end, a server that gets the slices of the tree waits (servers_start.c).
 //
@@ -413,7 +415,7 @@ void servers_language_forgotten(const ServersPathLspCtx *args);
 void servers_id_get(const ServersPathLanguageCtx *args);
 
 // the server of `spec`, started for the tree at `root` with the options and the environment that it takes, and
-// referenced once for the servers that run. The return is the server, or NULL with the reason (servers_start.c)
+// referenced once for the servers that run. The return is the server, or EMBED_NULL with the reason (servers_start.c)
 Lsp *servers_launch(const ServersRootCtx *args);
 // The methods that servers_recv takes, SERVERS_METHODS of them. They are the five that it acts on and the two
 // of the capability window.workDoneProgress. The last two are the notifications of the window that the protocol grants
@@ -464,9 +466,9 @@ int servers_capable_true(const ServersServerCtx *args);
 // whether the server runs the command `command` itself, as its executeCommandProvider lists it
 int servers_capable_command(const ServersServerCommandCtx *args);
 // the spans of the text of `path` in the editor that hold `from` to `to` and are more than it, the least first. They
-// come from the tree, off the branch under `key` where the store has one and `key` is not NULL. Else they come off the
-// text that the servers got. The call writes them as `[[from, to]]`, or `[]` where neither holds a text of it or its
-// grammar names none. The return is 1, or 0 with the reason
+// come from the tree, off the branch under `key` where the store has one and `key` is not EMBED_NULL. Else they come
+// off the text that the servers got. The call writes them as `[[from, to]]`, or `[]` where neither holds a text of it
+// or its grammar names none. The return is 1, or 0 with the reason
 int servers_selection(const ServersPathErrMsgOutCtx *args);
 
 // the hash of `size` bytes of `text`, FNV-1a over its bytes. It tells whether what the call read of a text is still
@@ -475,8 +477,8 @@ unsigned long long servers_hash_get(const ServersReadStateCtx *args);
 
 // a file that the editor has open, `size` bytes of `text`, given to `server` as the slice of the tree for its view
 // (servers_slice.c). That is the lines 0 to 63 until the page passes one. The file opens as `id` where `id` is not
-// NULL, else as its next version. The call stores the map of the slice by its key. It is in the tree at `root`, or in
-// the tree that it first went in where `root` is NULL. The return is 1, or 0 with the reason
+// EMBED_NULL, else as its next version. The call stores the map of the slice by its key. It is in the tree at `root`,
+// or in the tree that it first went in where `root` is EMBED_NULL. The return is 1, or 0 with the reason
 int servers_slice_send(const ServersPathSizeRootCtx *args);
 // whether the server of the file at `path` gets it as a slice
 int servers_slice(const ServersPathLspCtx *args);
@@ -498,11 +500,11 @@ int servers_slice_ranged_in(const ServersPathJsonCtx *args);
 // the diagnostics `all`, `size` bytes, that the server published with `params`, `params_size` bytes, about the sliced
 // file at `path`. The call moves them to the own lines of the file, and leaves out those on the lines of another file.
 // The return is their JSON in a cell counted to `owner` that the caller gives back, with its size into `mapped_size`.
-// It is NULL where they are of a version before the stored slice, or the cells cannot meet them
+// It is EMBED_NULL where they are of a version before the stored slice, or the cells cannot meet them
 char *servers_slice_diagnostics(const ServersPathSizeCtx *args);
 // the diagnostics that the server of the file at `path` last published. The call copies out the JSON array as the
 // store keeps it, as a job of the stores. The return is a cell counted to `owner` that the caller gives back, with its
-// size into `mapped_size`. It is NULL where the server published none (servers_start.c)
+// size into `mapped_size`. It is EMBED_NULL where the server published none (servers_start.c)
 char *servers_published_alloc(const ServersPathSizeCtx *args);
 // The slice of a window of a file that the check gives its server in slices (servers_slice.c)
 typedef struct ServersCut ServersCut;
@@ -522,18 +524,18 @@ typedef int (*ServersWindow)(const ServersWindowCfg *args);
 // the cells cannot meet them
 int servers_slices_cut(const ServersPathSizeRootErrMsgCtx *args);
 // the slice of a window `cut`, stored by the key of the file with its map, and given to `server`. The file opens as
-// `id` where `id` is not NULL, else as its next version. The return is 1, or 0 with the reason
+// `id` where `id` is not EMBED_NULL, else as its next version. The return is 1, or 0 with the reason
 int servers_cut_send(const ServersErrMsgServerCtx *args);
 
 // The text of a file in the editor goes into a temporary cell of the servers with a 0 after it, and its size into
-// `size`. The return is the cell, or NULL where the editor has no text or the pool cannot meet the cell. The call that
-// asks gives the cell back (servers_start.c)
+// `size`. The return is the cell, or EMBED_NULL where the editor has no text or the pool cannot meet the cell. The call
+// that asks gives the cell back (servers_start.c)
 char *servers_text_alloc(const ServersPathSizeTypeCtx *args);
 // the key of a file, into a line of PATH_MAX_LEN (servers_start.c)
 void servers_key_get(const ServersPathKeyCtx *args);
 // the URI of a file, into a line of PATH_MAX_LEN
 void servers_uri_get(const ServersPathUriCtx *args);
-// a path as it is in `tree`, its slashes forward, or whole where it is outside it or `tree` is NULL
+// a path as it is in `tree`, its slashes forward, or whole where it is outside it or `tree` is EMBED_NULL
 void servers_tree_path(const ServersPathErrMsgCtx *args);
 // the close of the file, sent to each that has it open
 void servers_plugins_close(const ServersPathLspCtx *args);
@@ -570,7 +572,7 @@ void servers_check_open_set(const ServersUriCtx *args);
 // every file that the check took, let go of it (servers_start.c)
 void servers_check_open_clear(void);
 // the files of the tree that the check got, by their paths in the tree, each ended by a 0 (servers_check.c). They go in
-// a cell of their size counted to g_servers_owner, with their size into `size`. The return is the cell, or NULL
+// a cell of their size counted to g_servers_owner, with their size into `size`. The return is the cell, or EMBED_NULL
 // where the check is off or on another tree, or the call cannot take the cell
 char *servers_check_tree_files(const ServersRootSizeCtx *args);
 // the files that a change on the disk named, recorded among the files of the tree, with those no longer there let go.

@@ -152,13 +152,13 @@ void reddo2d_edit_vertices_softened(const Reddo2dEditCfg *args)
         picked[(2u * count) + 1u] = args->places_read[(2u * vertex) + 1u];
         count += own ? 1u : 0u;
     }
-    if ((soft == NULL) || !(soft->size > 0.0f) || (count == 0u))
+    if ((soft == EMBED_NULL) || !(soft->size > 0.0f) || (count == 0u))
     {
         return;
     }
     for (unsigned int vertex = soft->hull; vertex < vertices; vertex += 1u)
     {
-        const int out = (soft->out != NULL) && (((soft->out[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
+        const int out = (soft->out != EMBED_NULL) && (((soft->out[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
         const float far =
             tool_nearest(picked, count, args->places_read[2u * vertex], args->places_read[(2u * vertex) + 1u]);
         const float share = out ? 0.0f : edit_feathered(soft->size, soft->feather, far);
@@ -272,7 +272,7 @@ void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args)
         places[(2u * vertex) + 1u] = held ? to_y : (y + ((to_y - y) * share));
     }
     edit_vertices_placed(args, places);
-    if (args->transform_out != NULL)
+    if (args->transform_out != EMBED_NULL)
     {
         // a bone that mirrors turns the other way in its own axes
         const Reddo2dPose *const pose = args->pose_read;

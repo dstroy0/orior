@@ -114,7 +114,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     cli_check(EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why),
               "the glyphs are read");
     static PaletteOwn own;
@@ -163,20 +163,20 @@ int program_main(int word_count, char **words)
     char output[WINDOW_PREFERENCES_TEXT];
     char value[WINDOW_PREFERENCES_TEXT];
     EMBED_CALL(window_preferences_values.preference_sentence, WindowPreferencesValuesCfg, .values = &values,
-               .row = ROW_ZOOM, .output = output, .value = value, .size = sizeof(output));
+               .row = ROW_ZOOM, .output = output, .value = value, .size = EMBED_SIZEOF(output));
     cli_check(same_text(output, "Zoom is ") && same_text(value, "100%"), "the zoom reads as a sentence");
     EMBED_CALL(window_preferences_values.preference_sentence, WindowPreferencesValuesCfg, .values = &values,
-               .row = ROW_BAR, .output = output, .value = value, .size = sizeof(output));
+               .row = ROW_BAR, .output = output, .value = value, .size = EMBED_SIZEOF(output));
     cli_check(same_text(output, "Bar opacity is ") && same_text(value, "30%"), "the bar's opacity reads as a sentence");
     EMBED_CALL(window_preferences_values.preference_sentence, WindowPreferencesValuesCfg, .values = &values,
-               .row = ROW_EDITOR, .output = output, .value = value, .size = sizeof(output));
+               .row = ROW_EDITOR, .output = output, .value = value, .size = EMBED_SIZEOF(output));
     cli_check(same_text(output, "Editor opacity is ") && same_text(value, "80%"),
               "the editor's opacity reads as a sentence");
     EMBED_CALL(window_preferences_values.preference_sentence, WindowPreferencesValuesCfg, .values = &values,
-               .row = ROW_REDUCE, .output = output, .value = value, .size = sizeof(output));
+               .row = ROW_REDUCE, .output = output, .value = value, .size = EMBED_SIZEOF(output));
     cli_check(same_text(output, "Reduce Motion is ") && same_text(value, "off"), "less motion reads as a sentence");
     EMBED_CALL(window_preferences_values.preference_sentence, WindowPreferencesValuesCfg, .values = &values,
-               .row = ROW_UNSET, .output = output, .value = value, .size = sizeof(output));
+               .row = ROW_UNSET, .output = output, .value = value, .size = EMBED_SIZEOF(output));
     cli_check(same_text(output, "Code font is ") && same_text(value, "not set"),
               "a row with no value says it is not set");
 
@@ -524,7 +524,7 @@ int program_main(int word_count, char **words)
     char low_under[WINDOW_PREFERENCES_TEXT];
     while ((low_at < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette)) &&
            !EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = palette, .at = low_at,
-                       .tenths = &low_tenths, .under = low_under, .size = sizeof(low_under)))
+                       .tenths = &low_tenths, .under = low_under, .size = EMBED_SIZEOF(low_under)))
     {
         low_at += 1u;
     }
@@ -788,7 +788,7 @@ int program_main(int word_count, char **words)
                                       .preferences_read = &preferences, .at = 0u)),
         "the plugins' list shows in Plugins alone");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

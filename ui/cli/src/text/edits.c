@@ -127,8 +127,8 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
     {
         args->order[at] = (EditsOrdered){at, args->position[at].line, 0ULL, 0ULL};
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->order, .count = args->count, .size = sizeof(args->order[0]),
-               .order = edits_by_line);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->order, .count = args->count,
+               .size = EMBED_SIZEOF(args->order[0]), .order = edits_by_line);
     unsigned int line = 0u;
     unsigned long long start = 0ULL;
     int beyond = 0;
@@ -140,8 +140,8 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
             const char *const newline =
                 (start < size) ? memor.chr(&(MemoriaCfg){
                                      .src = args->text + start, .val = '\n', .bytes = (embed_word)(size - start)})
-                               : NULL;
-            beyond = (newline == NULL);
+                               : EMBED_NULL;
+            beyond = (newline == EMBED_NULL);
             start = beyond ? size : (unsigned long long)(newline - args->text) + 1u;
             line += 1u;
         }
@@ -153,8 +153,8 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
         const char *const newline =
             (start < size)
                 ? memor.chr(&(MemoriaCfg){.src = args->text + start, .val = '\n', .bytes = (embed_word)(size - start)})
-                : NULL;
-        unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : size;
+                : EMBED_NULL;
+        unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - args->text) : size;
         if ((end > start) && (args->text[end - 1u] == '\r'))
         {
             end -= 1u;
@@ -174,8 +174,10 @@ int text_text_apply(const EditsOutCfg *args)
     // the bytes first on the cell's boundary, then the order, then the places
     const unsigned long long positions = 2ULL * args->count;
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        (positions + 1ULL) * (sizeof(unsigned long long) + sizeof(EditsOrdered) + sizeof(TextPosition)), g_text_owner);
-    if (cell == NULL)
+        (positions + 1ULL) *
+            (EMBED_SIZEOF(unsigned long long) + EMBED_SIZEOF(EditsOrdered) + EMBED_SIZEOF(TextPosition)),
+        g_text_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -194,7 +196,7 @@ int text_text_apply(const EditsOutCfg *args)
     {
         order[at] = (EditsOrdered){at, 0u, byte[2u * at], byte[(2u * at) + 1u]};
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = order, .count = args->count, .size = sizeof(order[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = order, .count = args->count, .size = EMBED_SIZEOF(order[0]),
                .order = edits_by_span);
     unsigned long long cursor = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)

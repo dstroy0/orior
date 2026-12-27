@@ -93,11 +93,11 @@ unsigned int sass_pair_soonest(const SassMachine *machine, const char *writer, c
 // SASS_SCHEDULE_FIXED. It reads no machine. The run channel reads a probe's schedule by it, as the carrier does
 unsigned int sass_operation_schedule_named(const char *operation);
 
-// the form of `parts`, the last of its shape, or NULL where the machine contains none
+// the form of `parts`, the last of its shape, or EMBED_NULL where the machine contains none
 const SassForm *sass_machine_form(const SassMachine *machine, const SassInstructionParts *parts);
 
-// the last form of the shape of `parts` that stands before the form `before` in `machine`. NULL for `before` reads the
-// whole machine. The return is NULL where no form of the shape stands before it
+// the last form of the shape of `parts` that stands before the form `before` in `machine`. EMBED_NULL for `before`
+// reads the whole machine. The return is EMBED_NULL where no form of the shape stands before it
 const SassForm *sass_machine_form_before(const SassMachine *machine, const SassInstructionParts *parts,
                                          const SassForm *before);
 

@@ -33,7 +33,7 @@ static void end_accepted(void *context)
 {
     IpcListener *const listener = context;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int has_peer = 0;
     unsigned int peer = 0u;
     // the answer, 0 or 1, widened into the atomic word
@@ -48,8 +48,8 @@ static void ends_joined(IpcListener *listener, Thread *thread, IpcEnd *client)
 {
     char address[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = client, .val = 0, .bytes = sizeof(*client)});
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = client, .val = 0, .bytes = EMBED_SIZEOF(*client)});
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_accepted, .value = 0u);
     TEST_ASSERT_TRUE(EMBED_CALL(ipc_listener_address_internal.listening, IpcListenerAddressCtx, .listener = listener,
                                 .address = address, .err_msg = &err_msg));
@@ -67,7 +67,7 @@ static void ends_joined(IpcListener *listener, Thread *thread, IpcEnd *client)
 void setUp(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_begun();
     if (!s_ipc_open)
     {
@@ -88,7 +88,7 @@ void test_a_frame_end_the_max_a_frame_accepts_is_not_read(void)
     char why[256];
     unsigned char head[6];
     IpcEnd client;
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     ends_joined(&s_listener, &s_thread, &client);
     const unsigned long long max = IPC_MAX + 1u;
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -98,11 +98,11 @@ void test_a_frame_end_the_max_a_frame_accepts_is_not_read(void)
     }
     memor.cpy(&(MemoriaCfg){.dst = head + 4, .src = "{}", .bytes = 2u});
     (void)EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &client, .bytes_read = head,
-                     .size = sizeof(head), .region = NULL);
+                     .size = EMBED_SIZEOF(head), .region = EMBED_NULL);
     unsigned long long size = 0ULL;
     const int read =
         EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &s_server, .frame = s_frame,
-                   .capacity = sizeof(s_frame), .size_pointer = &size, .err_msg = &err_msg);
+                   .capacity = EMBED_SIZEOF(s_frame), .size_pointer = &size, .err_msg = &err_msg);
     EMBED_CALL(ipc_internal.close, IpcCtx, .end = &client);
     EMBED_CALL(ipc_internal.close, IpcCtx, .end = &s_server);
     TEST_ASSERT_EQUAL_INT(IPC_FRAME_BROKEN, read);

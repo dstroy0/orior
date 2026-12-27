@@ -42,8 +42,8 @@ static unsigned int xml_bytes_counted(const char *text, unsigned int length, cha
     while (at < length)
     {
         const char *const found =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = (uint8_t)byte);
-        if (found == NULL)
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = (embed_u8)byte);
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -83,7 +83,7 @@ static unsigned int xml_found(const XmlCtx *read, unsigned int at, const char *n
     const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read->text + at, .cap = read->length - at,
                                          .other = needle, .other_len = needle_length);
     // the match lies inside the text
-    return (found != NULL) ? (unsigned int)(found - read->text) : REDDO2D_NONE;
+    return (found != EMBED_NULL) ? (unsigned int)(found - read->text) : REDDO2D_NONE;
 }
 
 // whether the bytes from `at` begin with the terminated `front`
@@ -117,7 +117,7 @@ static unsigned int xml_node_put(XmlCtx *read, unsigned int kind, unsigned int a
         return REDDO2D_NONE;
     }
     Reddo2dXmlNode *const node = &xml->nodes[xml->nodes_count];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = node, .val = 0, .bytes = sizeof(*node));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = node, .val = 0, .bytes = EMBED_SIZEOF(*node));
     node->kind = kind;
     node->parent = read->parent;
     node->depth = read->depth;
@@ -345,7 +345,7 @@ unsigned int reddo2d_xml_read(const Reddo2dXmlCfg *args)
         answer = REDDO2D_MARKUP;
         read.refused_at = xml->nodes[read.parent].at;
     }
-    if ((answer != REDDO2D_READ) && (args->line_out != NULL))
+    if ((answer != REDDO2D_READ) && (args->line_out != EMBED_NULL))
     {
         *args->line_out = xml_line_of(args->text, args->length, read.refused_at);
     }
@@ -401,7 +401,7 @@ static int xml_entity_point(const char *entity, unsigned int length, unsigned in
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = entity + digits_at, .bytes = length - digits_at);
     digits[length - digits_at] = '\0';
     const embed_word point =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = hex ? 16u : 10u);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = EMBED_NULL, .base = hex ? 16u : 10u);
     if ((point == 0u) || (point > 0x10ffffu) || ((point >= 0xd800u) && (point <= 0xdfffu)))
     {
         return 0;
@@ -439,10 +439,10 @@ unsigned int reddo2d_xml_unescaped(const Reddo2dXmlCfg *args)
     while (at < length)
     {
         const char *const amp =
-            args->cdata ? NULL
+            args->cdata ? EMBED_NULL
                         : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '&');
         // the run before the entity, or the rest of the piece
-        const unsigned int run = (amp != NULL) ? (unsigned int)(amp - (text + at)) : (length - at);
+        const unsigned int run = (amp != EMBED_NULL) ? (unsigned int)(amp - (text + at)) : (length - at);
         if ((put + run) >= args->room)
         {
             return REDDO2D_NONE;
@@ -450,7 +450,7 @@ unsigned int reddo2d_xml_unescaped(const Reddo2dXmlCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out + put, .src = text + at, .bytes = run);
         put += run;
         at += run;
-        if (amp == NULL)
+        if (amp == EMBED_NULL)
         {
             break;
         }
@@ -459,7 +459,7 @@ unsigned int reddo2d_xml_unescaped(const Reddo2dXmlCfg *args)
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = reach, .byte = ';');
         unsigned int point = 0u;
         // the `;` lies inside the reach of the `&`
-        if ((semicolon == NULL) ||
+        if ((semicolon == EMBED_NULL) ||
             !xml_entity_point(text + at + 1u, (unsigned int)(semicolon - (text + at)) - 1u, &point))
         {
             return REDDO2D_NONE;

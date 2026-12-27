@@ -361,7 +361,7 @@ EMBED_INLINE unsigned int spans_leaf_at(const SymbolsSpansCtx *args)
 
 int symbols_spans(const SymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *args)
 {
-    CliLeafRead read = {args->text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 0};
+    CliLeafRead read = {args->text, EMBED_NULL, 0u, 0u, 0u, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 0};
     const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = args->path,
                                   .state = "root", .text = args->text, .size = args->size, .read = &read);
     if (leaved && (read.count > 0u))
@@ -414,7 +414,7 @@ int symbols_spans(const SymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *a
     }
     const int refused = read.refused;
     g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-    read.leaf = NULL;
+    read.leaf = EMBED_NULL;
     read.count = 0u;
     read.capacity = 0u;
     if (refused)
@@ -466,7 +466,7 @@ EMBED_INLINE unsigned int spans_bracket_at(const SymbolsSpansCtx *args)
 
 int symbols_pair(const SymbolsPathTextSizeStateCfg *args)
 {
-    CliLeafRead read = {args->text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 1};
+    CliLeafRead read = {args->text, EMBED_NULL, 0u, 0u, 0u, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 1};
     const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_temporary, CliSymbolsPathCtx, .path = args->path,
                                   .state = args->state, .text = args->text, .size = args->size, .read = &read);
     const unsigned int bracket =
@@ -476,7 +476,7 @@ int symbols_pair(const SymbolsPathTextSizeStateCfg *args)
                : read.count;
     const int opens = (bracket < read.count) && EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx,
                                                            .read_read = &read, .leaf = bracket, .roles = CLI_LEAF_OPEN);
-    if (args->bracket_pointer != NULL)
+    if (args->bracket_pointer != EMBED_NULL)
     {
         *args->bracket_pointer = bracket < read.count;
     }
@@ -496,14 +496,14 @@ int symbols_pair(const SymbolsPathTextSizeStateCfg *args)
     const int paired = EMBED_CALL(spans_bracket, SymbolsSpansCtx, .read = &read, .leaf = peer);
     if (paired)
     {
-        const CliSpans spans = {&read, args->size, 0ULL, 0ULL, NULL, NULL};
+        const CliSpans spans = {&read, args->size, 0ULL, 0ULL, EMBED_NULL, EMBED_NULL};
         args->pair[0] = EMBED_CALL(spans_position, SymbolsSpansCtx, .spans_read = &spans, .leaf = bracket,
                                    .byte = read.leaf[bracket].from);
         args->pair[1] = EMBED_CALL(spans_position, SymbolsSpansCtx, .spans_read = &spans, .leaf = peer,
                                    .byte = read.leaf[peer].from);
     }
     g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-    read.leaf = NULL;
+    read.leaf = EMBED_NULL;
     read.count = 0u;
     read.capacity = 0u;
     return paired;

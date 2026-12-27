@@ -35,7 +35,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         mmgr_line_finish(&why);
@@ -60,36 +60,36 @@ int program_main(int word_count, char **words)
               "the box's corner is rounded off to the ground");
 
     // measured
-    const int one =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette, .text = "alpha beta",
-                   .length = 10ULL, .x = 0, .y = 0, .pixel_width = 300, .scale = 100, .clip = all);
+    const int one = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette,
+                               .text = "alpha beta", .length = 10ULL, .x = 0, .y = 0, .pixel_width = 300, .scale = 100,
+                               .clip = all);
     cli_check(one == PANEL_TEXT_LINE, "a paragraph of two words is one line high");
-    const int two =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette, .text = "alpha\n\nbeta",
-                   .length = 11ULL, .x = 0, .y = 0, .pixel_width = 300, .scale = 100, .clip = all);
+    const int two = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette,
+                               .text = "alpha\n\nbeta", .length = 11ULL, .x = 0, .y = 0, .pixel_width = 300,
+                               .scale = 100, .clip = all);
     cli_check(two == (2 * PANEL_TEXT_LINE) + PANEL_PARAGRAPH, "two paragraphs are two lines with the margin between");
-    const int joined =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette, .text = "alpha\nbeta",
-                   .length = 10ULL, .x = 0, .y = 0, .pixel_width = 300, .scale = 100, .clip = all);
+    const int joined = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette,
+                                  .text = "alpha\nbeta", .length = 10ULL, .x = 0, .y = 0, .pixel_width = 300,
+                                  .scale = 100, .clip = all);
     cli_check(joined == PANEL_TEXT_LINE, "two lines with no blank between are one paragraph");
-    const int fenced = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette,
+    const int fenced = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette,
                                   .text = "```\nint a;\nint b;\n```", .length = 21ULL, .x = 0, .y = 0,
                                   .pixel_width = 300, .scale = 100, .clip = all);
     cli_check(fenced == 2 * PANEL_CODE_LINE, "a fenced block is a code line a line");
     const int ruled =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette, .text = "---",
+        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette, .text = "---",
                    .length = 3ULL, .x = 0, .y = 0, .pixel_width = 300, .scale = 100, .clip = all);
     cli_check(ruled == (2 * PANEL_RULE) + 1, "a rule is its margins and its line");
     static const char s_long[] = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen";
     const int wrapped =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette, .text = s_long,
-                   .length = sizeof(s_long) - 1u, .x = 0, .y = 0, .pixel_width = 120, .scale = 100, .clip = all);
+        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette, .text = s_long,
+                   .length = EMBED_SIZEOF(s_long) - 1u, .x = 0, .y = 0, .pixel_width = 120, .scale = 100, .clip = all);
     cli_check(wrapped >= 3 * PANEL_TEXT_LINE, "a long paragraph wraps in a narrow width");
     const int pixel_width =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette, .text = s_long,
-                   .length = sizeof(s_long) - 1u, .x = 0, .y = 0, .pixel_width = 2000, .scale = 100, .clip = all);
+        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette, .text = s_long,
+                   .length = EMBED_SIZEOF(s_long) - 1u, .x = 0, .y = 0, .pixel_width = 2000, .scale = 100, .clip = all);
     cli_check(pixel_width == PANEL_TEXT_LINE, "the same paragraph is one line in a wide width");
-    const int broken = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = palette,
+    const int broken = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL, .palette = palette,
                                   .text = "abcdefghijklmnopqrstuvwxyz", .length = 26ULL, .x = 0, .y = 0,
                                   .pixel_width = 40, .scale = 100, .clip = all);
     cli_check(broken >= 2 * PANEL_TEXT_LINE, "a word wider than the width is broken by characters");
@@ -132,7 +132,7 @@ int program_main(int word_count, char **words)
     const Rect left = EMBED_CALL(panel_width.place, PanelWidthCfg, .anchor = (Rect){10, 50, 8, 20}, .pixel_width = 200,
                                  .pixel_height = 60, .back = 30, .bounds = bounds, .above = 0, .scale = 100);
     cli_check(left.x == 0, "a box is retained inside its bounds at the left");
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

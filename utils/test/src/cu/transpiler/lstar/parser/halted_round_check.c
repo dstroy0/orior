@@ -49,7 +49,7 @@ static void kernel_written(void)
                                                 OVERSEER_CARRIER_EXIT_LOW};
     static const unsigned long long s_high[3] = {OVERSEER_CARRIER_LANE_HIGH, OVERSEER_CARRIER_BLOCK_HIGH,
                                                  OVERSEER_CARRIER_EXIT_HIGH};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kernel_text, .bytes = sizeof(s_kernel_text), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kernel_text, .bytes = EMBED_SIZEOF(s_kernel_text), .val = 0);
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
         (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
@@ -73,12 +73,12 @@ int program_main(int argc, char **argv)
     if ((argc == 3) && platform_fields_text(&scanned, argv[2]) && platform_field_u32(&scanned, &starts) &&
         ((starts == 1u) || (starts == 2u)))
     {
-        const char *const halting[] = {argv[1], "frame_halt", argv[2], "--gated", "gated.txt", "--pop", argv[1],
-                                       "pop",   "--cross",    argv[1], "cross",   "gated.txt", NULL};
+        const char *const halting[] = {argv[1], "frame_halt", argv[2], "--gated", "gated.txt", "--pop",   argv[1],
+                                       "pop",   "--cross",    argv[1], "cross",   "gated.txt", EMBED_NULL};
         check_that(run_channel_open(halting, 10000000ULL) == 1, "halted: the channel opens on the halting carrier");
         kernel_written();
         KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
         form.low = OVERSEER_CARRIER_LANE_LOW;
         form.high = OVERSEER_CARRIER_LANE_HIGH;
         form.anchor = (unsigned int)LADDER_ANCHOR_COUNT;

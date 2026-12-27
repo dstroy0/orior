@@ -50,7 +50,7 @@ EMBED_INLINE void actions_place_put(const ServersActionsCtx *args)
 }
 
 // The server of the file at `path`, referenced for the caller. A server that gets the file as a slice starts where the
-// watcher let it go. NULL where none has the file open and none starts
+// watcher let it go. EMBED_NULL where none has the file open and none starts
 EMBED_INLINE Lsp *actions_server(const ServersActionsCtx *args)
 {
     return EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = args->path)
@@ -76,7 +76,7 @@ EMBED_INLINE int actions_line_in(const ServersActionsCtx *args)
 int servers_actions(const ServersActionsCfg *args)
 {
     Lsp *const server = EMBED_CALL(actions_server, ServersActionsCtx, .path = args->path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-actions.no-language-server-open",
                                                .out = args->err_msg,
@@ -99,7 +99,7 @@ int servers_actions(const ServersActionsCfg *args)
     EMBED_CALL(servers_internal.request_begin, ServersCtx, .server_read = server);
     char uri[PATH_MAX_LEN * 3u];
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
-               .capacity = sizeof(uri));
+               .capacity = EMBED_SIZEOF(uri));
     // the context's diagnostics are those that the server last published for the file, as it wrote them
     unsigned long long published_size = 0ULL;
     char *const published = EMBED_CALL(servers_path_size_internal.published_alloc, ServersPathSizeCtx,
@@ -108,13 +108,13 @@ int servers_actions(const ServersActionsCfg *args)
     platform_text_begun(&params, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&params.line, "{\"textDocument\":{\"uri\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &params.line, .text = uri,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = sizeof(uri)}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = EMBED_SIZEOF(uri)}));
     mmgr_line_put(&params.line, "},\"range\":{\"start\":");
     EMBED_CALL(actions_place_put, ServersActionsCtx, .out = &params.line, .from = from);
     mmgr_line_put(&params.line, ",\"end\":");
     EMBED_CALL(actions_place_put, ServersActionsCtx, .out = &params.line, .from = to);
     mmgr_line_put(&params.line, "},\"context\":{\"diagnostics\":");
-    if (published != NULL)
+    if (published != EMBED_NULL)
     {
         mmgr_line_put_n(&params.line, published, published_size);
         g_platform_guard->buf_release(published, g_servers_owner);
@@ -123,7 +123,7 @@ int servers_actions(const ServersActionsCfg *args)
     {
         mmgr_line_put(&params.line, "[]");
     }
-    if (args->only != NULL)
+    if (args->only != EMBED_NULL)
     {
         mmgr_line_put(&params.line, ",\"only\":[");
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &params.line, .text = args->only,
@@ -145,7 +145,7 @@ int servers_actions(const ServersActionsCfg *args)
     }
     // the answer read into a tree of this call, its titles written, and the tree kept for the act
     ServersReadState read_state;
-    memor.set(&(MemoriaCfg){.dst = &read_state, .val = 0, .bytes = sizeof(read_state)});
+    memor.set(&(MemoriaCfg){.dst = &read_state, .val = 0, .bytes = EMBED_SIZEOF(read_state)});
     EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
                .read_state = &read_state);
     const unsigned int array = EMBED_CALL(servers_read_state_answer_internal.answer_read, ServersReadStateAnswerCtx,
@@ -167,7 +167,7 @@ int servers_actions(const ServersActionsCfg *args)
                        .length_pointer = &length);
         const int disabled = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &read_state.json,
                                         .object = item, .name = "disabled") != JSON_NONE;
-        if ((title != NULL) && !disabled)
+        if ((title != EMBED_NULL) && !disabled)
         {
             mmgr_line_put_n(args->out, title, length);
             mmgr_line_ch(args->out, '\n');
@@ -178,7 +178,7 @@ int servers_actions(const ServersActionsCfg *args)
                          EMBED_CALL(json_tree_stored.json_stored, JsonTreeStoredCfg, .json_read = &read_state.json,
                                     .stored = &s_actions, .owner = g_servers_owner);
     s_actions_array = array;
-    VerbaLinea actions_path_line = {s_actions_path, sizeof(s_actions_path), 0ULL};
+    VerbaLinea actions_path_line = {s_actions_path, EMBED_SIZEOF(s_actions_path), 0ULL};
     mmgr_line_put(&actions_path_line, args->path);
     (void)mmgr_line_finish(&actions_path_line);
     g_platform_guard->buf_release(read_state.json.node,
@@ -191,7 +191,7 @@ int servers_actions(const ServersActionsCfg *args)
 EMBED_INLINE int actions_node_sent(const ServersActionsCtx *args)
 {
     Lsp *const server = EMBED_CALL(actions_server, ServersActionsCtx, .path = s_actions_path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("servers-actions.language-server-file-gone"));
         return 0;
@@ -209,7 +209,7 @@ EMBED_INLINE int actions_node_sent(const ServersActionsCtx *args)
     EMBED_CALL(servers_internal.request_end, ServersCtx, .server_read = server);
     EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
     platform_text_ended(&params);
-    if (requested && (args->read_state != NULL))
+    if (requested && (args->read_state != EMBED_NULL))
     {
         *args->root_out = EMBED_CALL(servers_read_state_answer_internal.answer_read, ServersReadStateAnswerCtx,
                                      .read_state = args->read_state, .answer = &answer);
@@ -220,8 +220,8 @@ EMBED_INLINE int actions_node_sent(const ServersActionsCtx *args)
 int servers_act(const ServersActionsCfg *args)
 {
     Json json;
-    if ((s_actions.cell == NULL) || !EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .json = &json,
-                                                .stored_read = &s_actions, .owner = g_servers_owner))
+    if ((s_actions.cell == EMBED_NULL) || !EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .json = &json,
+                                                      .stored_read = &s_actions, .owner = g_servers_owner))
     {
         mmgr_line_put(args->err_msg, command_line_message("servers-actions.no-quick-fixes-asked"));
         return 0;
@@ -238,11 +238,11 @@ int servers_act(const ServersActionsCfg *args)
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = one, .name = "title"),
                        .length_pointer = &length);
-        item =
-            ((title != NULL) && (length == cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = PATH_MAX_LEN})) &&
-             (memor.cmp(&(MemoriaCfg){.src = title, .other = args->title, .bytes = (embed_word)length}) == 0))
-                ? one
-                : JSON_NONE;
+        item = ((title != EMBED_NULL) &&
+                (length == cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = PATH_MAX_LEN})) &&
+                (memor.cmp(&(MemoriaCfg){.src = title, .other = args->title, .bytes = (embed_word)length}) == 0))
+                   ? one
+                   : JSON_NONE;
     }
     int done = 0;
     if (item == JSON_NONE)
@@ -264,7 +264,7 @@ int servers_act(const ServersActionsCfg *args)
         unsigned int edit = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                        .object = item, .name = "edit");
         ServersReadState resolved;
-        memor.set(&(MemoriaCfg){.dst = &resolved, .val = 0, .bytes = sizeof(resolved)});
+        memor.set(&(MemoriaCfg){.dst = &resolved, .val = 0, .bytes = EMBED_SIZEOF(resolved)});
         EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
                    .read_state = &resolved);
         unsigned int resolved_root = JSON_NONE;
@@ -288,7 +288,8 @@ int servers_act(const ServersActionsCfg *args)
         {
             // a bare command is the action itself, and an action's command is its own object
             done = EMBED_CALL(actions_node_sent, ServersActionsCtx, .key = "workspace/executeCommand", .json = &json,
-                              .one = bare_command ? item : command_node, .read_state = NULL, .err_msg = args->err_msg);
+                              .one = bare_command ? item : command_node, .read_state = EMBED_NULL,
+                              .err_msg = args->err_msg);
         }
         else
         {

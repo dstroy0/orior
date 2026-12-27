@@ -16,7 +16,7 @@ unsigned int cli_archive_type_get(const CliArchiveCfg *args)
     char lower[PATH_MAX_LEN];
     unsigned long long length = 0ULL;
     length = EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = lower,
-                        .capacity = sizeof(lower), .text = args->name);
+                        .capacity = EMBED_SIZEOF(lower), .text = args->name);
     lower[length] = '\0';
     for (unsigned int at = 0u; at < 10u; at += 1u)
     {
@@ -116,7 +116,7 @@ void cli_gz_inner(const CliArchiveNameOutCtx *args)
     const char *const base =
         (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
                     .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}),
-                    .byte = '/') != NULL)
+                    .byte = '/') != EMBED_NULL)
             ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}),
                           .byte = '/') +
@@ -210,13 +210,13 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
 
 int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
 {
-    CliMembersGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_editor_owner);
-    if (cell == NULL)
+    CliMembersGetCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_editor_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_members_get_with(args, cell);
     g_platform_guard->buf_release(cell, g_editor_owner);
     return done;

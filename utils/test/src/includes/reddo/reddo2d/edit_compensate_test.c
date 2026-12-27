@@ -41,7 +41,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     static char s_put[CHECK_TEXT];
     static char s_made[CHECK_TEXT];
-    const unsigned int length = (unsigned int)sizeof(s_rack) - 1u;
+    const unsigned int length = (unsigned int)EMBED_SIZEOF(s_rack) - 1u;
     const int read = pieces_read(s_rack, length, &s_skeleton, s_cell);
     cli_check(read, "the text of the check reads");
     if (!read)
@@ -68,8 +68,8 @@ int program_main(int word_count, char **words)
     unsigned int places[2] = {0u, 0u};
     const PiecesLines lines = {.text = s_rack, .length = length, .given = &given};
     VerbaLinea out;
-    pieces_out_begun(&out, s_put, sizeof(s_put));
-    VerbaLinea all = mmgr_line_over(s_made, sizeof(s_made));
+    pieces_out_begun(&out, s_put, EMBED_SIZEOF(s_put));
+    VerbaLinea all = mmgr_line_over(s_made, EMBED_SIZEOF(s_made));
     PlatformArray *const pieces = pieces_begun();
     Reddo2dEditCfg edit = {.poses = s_poses,
                            .vertex_picks = picks,

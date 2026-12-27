@@ -23,17 +23,16 @@ ExactTransferCtx *exact_transfer_open(void)
 {
     // the command that opens the transfer closes it before it returns: cells of the temporary tier
     ExactTransferCtx *transfer = (ExactTransferCtx *)platform_cell_cleared(
-        1ULL, sizeof(ExactTransferCtx), EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
+        1ULL, EMBED_SIZEOF(ExactTransferCtx), EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
     if (transfer == 0)
     {
         return 0;
     }
-    transfer->time = (ExactTransferSums *)platform_cell_cleared(EXACT_TRANSFER_LEVELS, sizeof(ExactTransferSums),
+    transfer->time = (ExactTransferSums *)platform_cell_cleared(EXACT_TRANSFER_LEVELS, EMBED_SIZEOF(ExactTransferSums),
                                                                 EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
-    transfer->neighbor =
-        (ExactTransferSums *)platform_cell_cleared(EXACT_TRANSFER_NEIGHBOR_LEVELS, sizeof(ExactTransferSums),
-                                                   EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
-    transfer->columns = (long long *)platform_cell_taken(EXACT_TRANSFER_COLUMNS_MAX * sizeof(long long),
+    transfer->neighbor = (ExactTransferSums *)platform_cell_cleared(
+        EXACT_TRANSFER_NEIGHBOR_LEVELS, EMBED_SIZEOF(ExactTransferSums), EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
+    transfer->columns = (long long *)platform_cell_taken(EXACT_TRANSFER_COLUMNS_MAX * EMBED_SIZEOF(long long),
                                                          EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((transfer->time == 0) || (transfer->neighbor == 0) || (transfer->columns == 0))
     {

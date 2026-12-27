@@ -18,10 +18,10 @@
 CliSchemaWork *cli_schema_work_taken(void)
 {
     // the work lives within one call: a cell of the temporary tier. Its head goes to zero, and its texts are scratch
-    CliSchemaWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_code_owner);
-    if (work == NULL)
+    CliSchemaWork *const work = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work), g_code_owner);
+    if (work == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the head runs from the start of the record to its first text
     memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = (embed_word)((char *)&work->texts - (char *)work)});
@@ -30,7 +30,7 @@ CliSchemaWork *cli_schema_work_taken(void)
                     .owner = g_code_owner))
     {
         g_platform_guard->buf_release(work, g_code_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return work;
 }
@@ -55,14 +55,14 @@ int cli_schema_reads(const CliSchemaCfg *args)
     const char *const back =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '\\');
-    if ((dot == NULL) || ((slash != NULL) && (slash > dot)) || ((back != NULL) && (back > dot)) ||
+    if ((dot == EMBED_NULL) || ((slash != EMBED_NULL) && (slash > dot)) || ((back != EMBED_NULL) && (back > dot)) ||
         (dot == args->path) || (dot[-1] == '/') || (dot[-1] == '\\'))
     {
         return 0;
     }
     char lower[8] = {0};
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = dot + 1, .cap = POOL_BYTES});
-    if (length >= sizeof(lower))
+    if (length >= EMBED_SIZEOF(lower))
     {
         return 0;
     }
@@ -119,7 +119,7 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
                                            .values = (const char *const[]){place},
                                            .count = 1u});
     char line[PATH_MAX_LEN * 3u];
-    VerbaLinea command = {line, sizeof(line), 0ULL};
+    VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&command, "curl -fsSL --create-dirs -o '");
     mmgr_line_put(&command, place);
     mmgr_line_put(&command, "' '");
@@ -144,7 +144,7 @@ void cli_schema_check(const CliSchemaCfg *args)
         return;
     }
     CliSchemaWork *const work = cli_schema_work_taken();
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         mmgr_line_put(out, "[]");
         return;

@@ -60,7 +60,7 @@ embed_u32 schedule_word_from_header(const embed_u8 *bytes)
  */
 void request_from_header(Sha256ScanRequest *request, const embed_u8 *header)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     sha256_header_midstate(&request->midstate, header);
     request->merkle_root_tail = schedule_word_from_header(header + 64u);
     request->ntime = schedule_word_from_header(header + 68u);
@@ -118,7 +118,7 @@ void survey_threaded(const Sha256ScanRequest &base, embed_u32 count, Sha256Surve
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "bench_corpus: ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(threads), 1u);
             mmgr_line_put(&error_line, " seats, past the ");
@@ -132,7 +132,7 @@ void survey_threaded(const Sha256ScanRequest &base, embed_u32 count, Sha256Surve
 
     for (unsigned index = 0u; index < threads; index += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &partials[index], .bytes = sizeof(Sha256Survey), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &partials[index], .bytes = EMBED_SIZEOF(Sha256Survey), .val = 0);
     }
     bench_jobs_run(
         [](void *context, unsigned seat) {
@@ -189,7 +189,7 @@ void test_corpus_size(const Sha256ScanRequest &base)
     {
         const embed_u32 count = 1u << magnitude;
         Sha256Survey survey;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = sizeof(survey), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = EMBED_SIZEOF(survey), .val = 0);
         survey_threaded(base, count, survey);
 
         const unsigned listed_width[] = {8u, 12u, 16u, 20u};
@@ -527,7 +527,7 @@ void test_hitting_time(const Sha256ScanRequest &base)
         request.ntime = base.ntime + trial;
         request.nonce_start = 0u;
         request.nonce_count = 1u << 22;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = sizeof(request.share_target),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = EMBED_SIZEOF(request.share_target),
                    .val = 0xFF);
         request.share_target[0] = 0x0000FFFFu;
 
@@ -563,7 +563,8 @@ void test_hitting_time(const Sha256ScanRequest &base)
 
     embed_u32 sorted[512];
     embed_u32 sorted_scratch[512];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = first_success, .bytes = succeeded * sizeof(embed_u32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = first_success,
+               .bytes = succeeded * EMBED_SIZEOF(embed_u32));
     bench_tally_sorted(sorted, sorted_scratch, succeeded);
     const double median = (double)sorted[succeeded / 2u];
 
@@ -616,7 +617,7 @@ int program_main(int argc, char **argv)
 
     mmgr_line_put(platform_line_out(), "\n  Surveying the full digest for the eddy test...\n");
     Sha256Survey survey;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = sizeof(survey), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = EMBED_SIZEOF(survey), .val = 0);
     survey_threaded(base, 1u << 24, survey);
     test_entropy_eddies(survey);
 

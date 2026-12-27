@@ -46,9 +46,9 @@ EMBED_INLINE int send_line_run(const DeploySendCtx *args)
         mmgr_line_put(err_msg, args->longer);
         return 0;
     }
-    VerbaLinea nothing = {NULL, 0ULL, 0ULL};
+    VerbaLinea nothing = {EMBED_NULL, 0ULL, 0ULL};
     return EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work, .run = args->run,
-                      .place = place, .line_text = line->cell, .input = NULL, .size = 0ULL, .out = &nothing,
+                      .place = place, .line_text = line->cell, .input = EMBED_NULL, .size = 0ULL, .out = &nothing,
                       .err_msg = err_msg);
 }
 
@@ -58,7 +58,7 @@ EMBED_INLINE void send_quote(const DeploySendCtx *args)
     VerbaLinea *out = args->out;
     const char *text = args->text;
     char joined[(2u * PATH_MAX_LEN) + 64u];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
     mmgr_line_put(&line, text);
     mmgr_line_put(&line, args->path);
     EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = joined, .size = line.at, .out = out);
@@ -105,8 +105,8 @@ EMBED_INLINE int send_here(const DeploySendCtx *args)
         char to[(2u * PATH_MAX_LEN) + 2u];
         char parent[PATH_MAX_LEN];
         char full[(2u * PATH_MAX_LEN) + 2u];
-        VerbaLinea to_line = {to, sizeof(to), 0ULL};
-        VerbaLinea full_line = {full, sizeof(full), 0ULL};
+        VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
+        VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
         mmgr_line_put(&to_line, folder);
         mmgr_line_ch(&to_line, '/');
         mmgr_line_put(&to_line, run->sent[index].path);
@@ -151,7 +151,7 @@ EMBED_INLINE int send_retained_files(const DeploySendCtx *args)
     platform_text_begun(&line_grown, CLI_DEPLOY_LINE, platform_place_g_deploy_owner, PLATFORM_TIER_TEMPORARY);
     VerbaLinea *const line = &line_grown.line;
     char current[PATH_MAX_LEN + 16u];
-    VerbaLinea current_line = {current, sizeof(current), 0ULL};
+    VerbaLinea current_line = {current, EMBED_SIZEOF(current), 0ULL};
     mmgr_line_put(&current_line, EMBED_CALL(cli_deploy_size_internal.position_folder, CliDeploySizeCtx,
                                             .work = args->work, .run = args->run, .place = place));
     mmgr_line_put(&current_line, "/current/");
@@ -162,7 +162,7 @@ EMBED_INLINE int send_retained_files(const DeploySendCtx *args)
                                      ? args->preserved[at].path
                                      : run->removed_list[args->index][at - args->preserved_count].path;
         char to[(2u * PATH_MAX_LEN) + 2u];
-        VerbaLinea to_line = {to, sizeof(to), 0ULL};
+        VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
         mmgr_line_put(&to_line, args->into);
         mmgr_line_ch(&to_line, '/');
         mmgr_line_put(&to_line, path);
@@ -199,7 +199,7 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
                           .preserved = preserved, .preserved_count = preserved_count, .err_msg = args->err_msg);
     }
     char into[PATH_MAX_LEN + 64u];
-    VerbaLinea into_line = {into, sizeof(into), 0ULL};
+    VerbaLinea into_line = {into, EMBED_SIZEOF(into), 0ULL};
     mmgr_line_put(&into_line, place->address.folder);
     if (args->releases)
     {
@@ -208,9 +208,9 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
     }
     mmgr_line_finish(&into_line);
     char tar[PATH_MAX_LEN];
-    VerbaLinea tar_line = {tar, sizeof(tar), 0ULL};
+    VerbaLinea tar_line = {tar, EMBED_SIZEOF(tar), 0ULL};
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = tar);
-    tar_line.at = cellul.len(&(CatenaFinitaCfg){.src = tar, .cap = sizeof(tar)});
+    tar_line.at = cellul.len(&(CatenaFinitaCfg){.src = tar, .cap = EMBED_SIZEOF(tar)});
     mmgr_line_put(&tar_line, "/orior-deploy-");
     mmgr_line_decimal(&tar_line, process_own(), 1u);
     mmgr_line_ch(&tar_line, '-');
@@ -225,7 +225,7 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
         return 0;
     }
     char line[(4u * PATH_MAX_LEN) + 64u];
-    VerbaLinea command = {line, sizeof(line), 0ULL};
+    VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&command, "mkdir -p ");
     EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = into, .size = into_line.at, .out = &command);
     mmgr_line_put(&command, " && tar -x -f - -C ");
@@ -234,12 +234,12 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = tar,
                                                   .size_pointer = &size, .owner = g_deploy_owner);
-    VerbaLinea none = {NULL, 0ULL, 0ULL};
-    const int sent =
-        (bytes != NULL) && EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work,
-                                      .run = args->run, .place = place, .line_text = line, .input = (const char *)bytes,
-                                      .size = size, .out = &none, .err_msg = args->err_msg);
-    if (bytes == NULL)
+    VerbaLinea none = {EMBED_NULL, 0ULL, 0ULL};
+    const int sent = (bytes != EMBED_NULL) &&
+                     EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work,
+                                .run = args->run, .place = place, .line_text = line, .input = (const char *)bytes,
+                                .size = size, .out = &none, .err_msg = args->err_msg);
+    if (bytes == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-read",
                                                .out = args->err_msg,
@@ -265,20 +265,20 @@ static int send_order(const void *one, const void *other)
                       .right = *(const char *const *)other);
 }
 
-// the releases of the machine at `index`, oldest first, into s_releases, and the one `current` names, NULL for none,
-// those before given back: 1, or 0 with why given
+// the releases of the machine at `index`, oldest first, into s_releases, and the one `current` names, EMBED_NULL for
+// none, those before given back: 1, or 0 with why given
 static int send_releases(const DeploySendCtx *args)
 {
     const char **current = args->current;
     VerbaLinea *err_msg = args->err_msg;
     const CliDeployPosition *const place = &args->run->place[args->index];
     g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-    args->work->releases = NULL;
+    args->work->releases = EMBED_NULL;
     args->work->release_count = 0u;
     platform_text_ended(&args->work->releases_listing);
-    *current = NULL;
+    *current = EMBED_NULL;
     char line[PATH_MAX_LEN + 160u];
-    VerbaLinea command = {line, sizeof(line), 0ULL};
+    VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&command, "cd ");
     EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = place->address.folder,
                .size = cellul.len(&(CatenaFinitaCfg){.src = place->address.folder, .cap = POOL_BYTES}),
@@ -289,13 +289,13 @@ static int send_releases(const DeploySendCtx *args)
     platform_text_begun(&args->work->releases_listing, CLI_DEPLOY_LINE, platform_place_g_deploy_owner,
                         PLATFORM_TIER_TEMPORARY);
     const int run_result = EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work,
-                                      .run = args->run, .place = place, .line_text = line, .input = NULL, .size = 0ULL,
-                                      .out = &args->work->releases_listing.line, .err_msg = err_msg);
+                                      .run = args->run, .place = place, .line_text = line, .input = EMBED_NULL,
+                                      .size = 0ULL, .out = &args->work->releases_listing.line, .err_msg = err_msg);
     const unsigned long long size = platform_text_size(&args->work->releases_listing);
     if (!run_result)
     {
         g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-        args->work->releases = NULL;
+        args->work->releases = EMBED_NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
         return 0;
@@ -303,20 +303,22 @@ static int send_releases(const DeploySendCtx *args)
     if (!mmgr_line_ok(&args->work->releases_listing.line))
     {
         g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-        args->work->releases = NULL;
+        args->work->releases = EMBED_NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
         mmgr_line_put(err_msg, command_line_message("deploy-send.more-files-than-impero"));
         return 0;
     }
     static const char s_mark[] = "<current>";
-    const char *const mark_read = cellul.find(&(CatenaFinitaCfg){
-        .src = args->work->releases_listing.cell, .cap = size + 1u, .other = s_mark, .other_cap = sizeof(s_mark)});
-    char *const mark = (mark_read != NULL)
+    const char *const mark_read = cellul.find(&(CatenaFinitaCfg){.src = args->work->releases_listing.cell,
+                                                                 .cap = size + 1u,
+                                                                 .other = s_mark,
+                                                                 .other_cap = EMBED_SIZEOF(s_mark)});
+    char *const mark = (mark_read != EMBED_NULL)
                            ? (args->work->releases_listing.cell + (mark_read - args->work->releases_listing.cell))
-                           : NULL;
-    char *after = (mark != NULL) ? (mark + 9) : NULL;
-    if (mark != NULL)
+                           : EMBED_NULL;
+    char *after = (mark != EMBED_NULL) ? (mark + 9) : EMBED_NULL;
+    if (mark != EMBED_NULL)
     {
         *mark = '\0';
     }
@@ -326,11 +328,11 @@ static int send_releases(const DeploySendCtx *args)
         .size = cellul.len(&(CatenaFinitaCfg){.src = args->work->releases_listing.cell, .cap = POOL_BYTES}),
         .byte = '\n');
     args->work->releases = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)lines * sizeof(args->work->releases[0]), g_deploy_owner);
-    if (args->work->releases == NULL)
+        (unsigned long long)lines * EMBED_SIZEOF(args->work->releases[0]), g_deploy_owner);
+    if (args->work->releases == EMBED_NULL)
     {
         g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-        args->work->releases = NULL;
+        args->work->releases = EMBED_NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
         mmgr_line_put(err_msg, command_line_message("deploy-send.more-files-than-impero"));
@@ -356,14 +358,14 @@ static int send_releases(const DeploySendCtx *args)
         at = more ? (end + 1) : end;
     }
     EMBED_CALL(sort_records, SortRecordsCfg, .base = (void *)args->work->releases, .count = args->work->release_count,
-               .size = sizeof(args->work->releases[0]), .order = send_order);
-    while ((after != NULL) && cellul.ws(&(CatenaFinitaCfg){.src = after}))
+               .size = EMBED_SIZEOF(args->work->releases[0]), .order = send_order);
+    while ((after != EMBED_NULL) && cellul.ws(&(CatenaFinitaCfg){.src = after}))
     {
         after += 1;
     }
     static const char s_releases_folder[] = "releases/";
-    if ((after != NULL) &&
-        cellul.starts(&(CatenaFinitaCfg){.src = after, .other = s_releases_folder, .cap = sizeof(s_releases_folder)}))
+    if ((after != EMBED_NULL) && cellul.starts(&(CatenaFinitaCfg){
+                                     .src = after, .other = s_releases_folder, .cap = EMBED_SIZEOF(s_releases_folder)}))
     {
         char *name = after + 9;
         char *last = name + cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
@@ -378,9 +380,9 @@ static int send_releases(const DeploySendCtx *args)
 static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
 {
     const CliDeployPosition *const place = &args->run->place[args->index];
-    const char *current = NULL;
+    const char *current = EMBED_NULL;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea none = {why, sizeof(why), 0ULL};
+    VerbaLinea none = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(send_releases, DeploySendCtx, .work = args->work, .run = args->run, .index = args->index,
                     .current = &current, .err_msg = &none))
     {
@@ -399,7 +401,8 @@ static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
     {
         const char *const name = args->work->releases[at - 1u];
         if (((unsigned long long)(args->work->release_count - at) >= newest) &&
-            ((current == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = current, .other = name, .cap = POOL_BYTES})))
+            ((current == EMBED_NULL) ||
+             !cellul.eq(&(CatenaFinitaCfg){.src = current, .other = name, .cap = POOL_BYTES})))
         {
             mmgr_line_ch(line, ' ');
             EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = name,
@@ -408,7 +411,7 @@ static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
         }
     }
     g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-    args->work->releases = NULL;
+    args->work->releases = EMBED_NULL;
     args->work->release_count = 0u;
     platform_text_ended(&args->work->releases_listing);
     const int run_result =
@@ -420,12 +423,12 @@ static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
         return;
     }
     char place_name[PATH_MAX_LEN + 64u];
-    VerbaLinea place_line = {place_name, sizeof(place_name), 0ULL};
+    VerbaLinea place_line = {place_name, EMBED_SIZEOF(place_name), 0ULL};
     EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
                .place = place, .out = &place_line);
     (void)mmgr_line_finish(&place_line);
     char print_buf[(2u * PATH_MAX_LEN) + 64u];
-    VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
+    VerbaLinea print_line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = (old == 1u) ? "deploy-send.removed-old-release" : "deploy-send.removed-old-releases",
                       .out = &print_line,
@@ -442,7 +445,7 @@ void cli_deploy_prune(const CliDeployIndexCtx *args)
 {
     // what the places hold and their releases, a cell of this call
     CliDeployWork *const work = cli_deploy_work_taken();
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return;
     }
@@ -458,8 +461,8 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
     // the release each place turns back to, stored in the run's pool
     const char **const back =
         EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                   .pool = &run->pool, .size = (unsigned long long)run->positions * sizeof(back[0]));
-    if (back == NULL)
+                   .pool = &run->pool, .size = (unsigned long long)run->positions * EMBED_SIZEOF(back[0]));
+    if (back == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("deploy-send.no-place-rolled-back"));
         return 0;
@@ -468,7 +471,7 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
     {
         const CliDeployPosition *const place = &run->place[index];
         char target[PATH_MAX_LEN];
-        VerbaLinea target_line = {target, sizeof(target), 0ULL};
+        VerbaLinea target_line = {target, EMBED_SIZEOF(target), 0ULL};
         EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
                    .place = place, .out = &target_line);
         (void)mmgr_line_finish(&target_line);
@@ -481,9 +484,9 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
                                                    .count = 1u});
             return 0;
         }
-        const char *current = NULL;
+        const char *current = EMBED_NULL;
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea error_line = {why, sizeof(why), 0ULL};
+        VerbaLinea error_line = {why, EMBED_SIZEOF(why), 0ULL};
         if (!EMBED_CALL(send_releases, DeploySendCtx, .work = args->work, .run = args->run, .index = index,
                         .current = &current, .err_msg = &error_line))
         {
@@ -494,15 +497,15 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
             return 0;
         }
         unsigned int at = 0u;
-        while ((current != NULL) && (at < args->work->release_count) &&
+        while ((current != EMBED_NULL) && (at < args->work->release_count) &&
                !cellul.eq(&(CatenaFinitaCfg){.src = args->work->releases[at], .other = current, .cap = POOL_BYTES}))
         {
             at += 1u;
         }
-        if ((current == NULL) || (at == args->work->release_count) || (at == 0u))
+        if ((current == EMBED_NULL) || (at == args->work->release_count) || (at == 0u))
         {
             g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-            args->work->releases = NULL;
+            args->work->releases = EMBED_NULL;
             args->work->release_count = 0u;
             platform_text_ended(&args->work->releases_listing);
             command_line_message_put(&(MessageCfg){.id = "deploy.rollback-no-previous",
@@ -517,7 +520,7 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
                        .pool = &run->pool, .text = args->work->releases[at - 1u],
                        .size = cellul.len(&(CatenaFinitaCfg){.src = args->work->releases[at - 1u], .cap = POOL_BYTES}));
         g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
-        args->work->releases = NULL;
+        args->work->releases = EMBED_NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
     }
@@ -525,15 +528,15 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
     {
         const CliDeployPosition *const place = &run->place[index];
         char line[(2u * PATH_MAX_LEN) + 256u];
-        VerbaLinea command = {line, sizeof(line), 0ULL};
+        VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
         EMBED_CALL(cli_deploy_out_internal.switch_line, CliDeployOutCtx, .work = args->work, .run = args->run,
                    .folder = place->address.folder, .release = back[index], .out = &command);
         mmgr_line_finish(&command);
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea error_line = {why, sizeof(why), 0ULL};
-        VerbaLinea none = {NULL, 0ULL, 0ULL};
+        VerbaLinea error_line = {why, EMBED_SIZEOF(why), 0ULL};
+        VerbaLinea none = {EMBED_NULL, 0ULL, 0ULL};
         if (!EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work, .run = args->run,
-                        .place = place, .line_text = line, .input = NULL, .size = 0ULL, .out = &none,
+                        .place = place, .line_text = line, .input = EMBED_NULL, .size = 0ULL, .out = &none,
                         .err_msg = &error_line))
         {
             EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
@@ -543,12 +546,12 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
             return 0;
         }
         char place_name[PATH_MAX_LEN + 64u];
-        VerbaLinea place_line = {place_name, sizeof(place_name), 0ULL};
+        VerbaLinea place_line = {place_name, EMBED_SIZEOF(place_name), 0ULL};
         EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
                    .place = place, .out = &place_line);
         (void)mmgr_line_finish(&place_line);
         char print_buf[(2u * PATH_MAX_LEN) + 64u];
-        VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea print_line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "deploy-send.rolled-back",
                                                .out = &print_line,
                                                .names = (const char *const[]){"place", "release"},
@@ -563,7 +566,7 @@ int cli_deploy_roll_back(const CliDeployTextCtx *args)
 {
     // what the places hold and their releases, a cell of this call
     CliDeployWork *const work = cli_deploy_work_taken();
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("deploy-send.cells-cannot-meet-what"));
         return 0;
@@ -590,7 +593,7 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             char path[(2u * PATH_MAX_LEN) + 2u];
-            VerbaLinea path_line = {path, sizeof(path), 0ULL};
+            VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
             mmgr_line_put(&path_line, place->path);
             mmgr_line_ch(&path_line, '/');
             mmgr_line_put(&path_line, deleted[at].path);
@@ -634,7 +637,7 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char print_buf[(3u * PATH_MAX_LEN) + 32u];
-        VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea print_line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         mmgr_line_put(&print_line, "deleted ");
         mmgr_line_put(&print_line, deleted[at].path);
         mmgr_line_put(&print_line, " at ");

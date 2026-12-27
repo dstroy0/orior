@@ -98,39 +98,39 @@ static void fsevents_drained(void *context)
 int command_line_watch_system_start(const RootContextCtx *args)
 {
     watch_system_stop();
-    if (kernel_realpath(args->root, s_watch.root, sizeof(s_watch.root)) == NULL)
+    if (kernel_realpath(args->root, s_watch.root, EMBED_SIZEOF(s_watch.root)) == EMBED_NULL)
     {
         return 0;
     }
     s_watch.root_length = cellul.len(&(CatenaFinitaCfg){.src = s_watch.root, .cap = PATH_MAX_LEN});
     const CFStringRef top = CFStringCreateWithCString(kCFAllocatorDefault, s_watch.root, kCFStringEncodingUTF8);
-    if (top == NULL)
+    if (top == EMBED_NULL)
     {
         return 0;
     }
     const void *const tops[1] = {top};
     const CFArrayRef watched = CFArrayCreate(kCFAllocatorDefault, tops, 1, &kCFTypeArrayCallBacks);
     CFRelease(top);
-    if (watched == NULL)
+    if (watched == EMBED_NULL)
     {
         return 0;
     }
     s_watch.emit = args->emit;
     s_watch.context = args->context;
-    FSEventStreamContext context = {0, NULL, NULL, NULL, NULL};
+    FSEventStreamContext context = {0, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     s_watch.stream = FSEventStreamCreate(
         kCFAllocatorDefault, fsevents_answered, &context, watched, kFSEventStreamEventIdSinceNow, FSEVENTS_LATENCY,
         kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
     CFRelease(watched);
-    if (s_watch.stream == NULL)
+    if (s_watch.stream == EMBED_NULL)
     {
         return 0;
     }
     s_watch.queue = dispatch_queue_create("orior.watch", DISPATCH_QUEUE_SERIAL);
-    if (s_watch.queue == NULL)
+    if (s_watch.queue == EMBED_NULL)
     {
         FSEventStreamRelease(s_watch.stream);
-        s_watch.stream = NULL;
+        s_watch.stream = EMBED_NULL;
         return 0;
     }
     FSEventStreamSetDispatchQueue(s_watch.stream, s_watch.queue);
@@ -139,8 +139,8 @@ int command_line_watch_system_start(const RootContextCtx *args)
         FSEventStreamInvalidate(s_watch.stream);
         FSEventStreamRelease(s_watch.stream);
         dispatch_release(s_watch.queue);
-        s_watch.stream = NULL;
-        s_watch.queue = NULL;
+        s_watch.stream = EMBED_NULL;
+        s_watch.queue = EMBED_NULL;
         return 0;
     }
     return 1;
@@ -148,17 +148,17 @@ int command_line_watch_system_start(const RootContextCtx *args)
 
 void watch_system_stop(void)
 {
-    if (s_watch.stream == NULL)
+    if (s_watch.stream == EMBED_NULL)
     {
         return;
     }
     FSEventStreamStop(s_watch.stream);
     FSEventStreamInvalidate(s_watch.stream);
     // no answer comes after the invalidation, and an answer already on the queue ends before this wait does
-    dispatch_sync_f(s_watch.queue, NULL, fsevents_drained);
+    dispatch_sync_f(s_watch.queue, EMBED_NULL, fsevents_drained);
     FSEventStreamRelease(s_watch.stream);
     dispatch_release(s_watch.queue);
-    s_watch.stream = NULL;
-    s_watch.queue = NULL;
+    s_watch.stream = EMBED_NULL;
+    s_watch.queue = EMBED_NULL;
 }
 #endif

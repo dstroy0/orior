@@ -167,7 +167,7 @@ static void ab_fill_uniform(embed_u8 *into, embed_word length)
         {
             counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
-        sha256(counter, sizeof counter, digest);
+        sha256(counter, EMBED_SIZEOF(counter), digest);
 
         for (unsigned index = 0u; (index < SHA256_BYTES) && (written < length); index++)
         {
@@ -399,12 +399,12 @@ static AbResult ab_interrogative(const embed_u8 *corpus, embed_word corpus_len, 
                                  embed_word needle_len, embed_u32 *carried)
 {
     embed_u32 local_count[256];
-    embed_u32 *const seen_count = (carried != NULL) ? carried : local_count;
+    embed_u32 *const seen_count = (carried != EMBED_NULL) ? carried : local_count;
     double estimate[256];
     embed_word advance[256];
     AbResult result = {0u, 0u};
 
-    if (carried == NULL)
+    if (carried == EMBED_NULL)
     {
         for (unsigned byte = 0u; byte < 256u; byte++)
         {
@@ -505,7 +505,7 @@ static AbResult ab_distance_only(const embed_u8 *corpus, embed_word corpus_len, 
                                  double gain_now, double gain_history, double gain_trend)
 {
     double local_value[AB_MAX_NEEDLE];
-    double *const value = (carried != NULL) ? carried : local_value;
+    double *const value = (carried != EMBED_NULL) ? carried : local_value;
     embed_word advance[256];
     AbResult result = {0u, 0u};
 
@@ -524,7 +524,7 @@ static AbResult ab_distance_only(const embed_u8 *corpus, embed_word corpus_len, 
         last_error[offset] = 0.0;
     }
 
-    if (carried == NULL)
+    if (carried == EMBED_NULL)
     {
         for (embed_word offset = 0u; offset < needle_len; offset++)
         {
@@ -740,7 +740,7 @@ static AbResult ab_free_order(const embed_u8 *corpus, embed_word corpus_len, con
         }
     }
 
-    if (mirror != NULL)
+    if (mirror != EMBED_NULL)
     {
         for (embed_word start = 0u; start < alignments; start++)
         {
@@ -901,7 +901,7 @@ static AbResult ab_adaptive(const embed_u8 *corpus, embed_word corpus_len, const
             continue;
         }
 
-        if (mirror != NULL)
+        if (mirror != EMBED_NULL)
         {
             for (embed_word at = 0u; at < corpus_len; at++)
             {
@@ -958,7 +958,7 @@ static void ab_draw_noise(embed_u8 *into, embed_word length, embed_u64 salt)
             seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
             seed[8u + index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
-        sha256(seed, sizeof seed, digest);
+        sha256(seed, EMBED_SIZEOF(seed), digest);
 
         for (unsigned index = 0u; (index < SHA256_BYTES) && (written < length); index++)
         {
@@ -978,7 +978,7 @@ static double ab_shift_survey(const embed_u8 *corpus, embed_word corpus_len, uns
     static embed_u32 agrees[AB_CORPUS_BYTES];
     static embed_u8 noise[AB_DISCOVER_READS * 2u];
 
-    ab_draw_noise(noise, sizeof noise, 0xD15C0FEEuLL);
+    ab_draw_noise(noise, EMBED_SIZEOF(noise), 0xD15C0FEEuLL);
 
     for (unsigned index = 0u; index < AB_DISCOVER_READS; index++)
     {
@@ -1409,14 +1409,14 @@ static void ab_universals(const char *name, const embed_u8 *corpus, embed_word c
 
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof units[0]),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (EMBED_SIZEOF(units[0])),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = units, .bytes = sizeof units[0], .scratch = sort_scratch,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = units, .bytes = EMBED_SIZEOF(units[0]), .scratch = sort_scratch,
                          .count = count, .order = ab_by_stamp);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -1440,14 +1440,14 @@ static void ab_universals(const char *name, const embed_u8 *corpus, embed_word c
 
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(distinct) * (sizeof units[0]),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(distinct) * (EMBED_SIZEOF(units[0])),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = units, .bytes = sizeof units[0], .scratch = sort_scratch,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = units, .bytes = EMBED_SIZEOF(units[0]), .scratch = sort_scratch,
                          .count = distinct, .order = ab_by_frequency);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -1537,14 +1537,14 @@ static void ab_universals(const char *name, const embed_u8 *corpus, embed_word c
 
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (sizeof budgeted[0]),
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (EMBED_SIZEOF(budgeted[0])),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = budgeted, .bytes = sizeof budgeted[0],
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = budgeted, .bytes = EMBED_SIZEOF(budgeted[0]),
                              .scratch = sort_scratch, .count = taken, .order = ab_by_stamp);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
@@ -1660,14 +1660,14 @@ static void ab_variety(const char *name, const embed_u8 *corpus, embed_word corp
 
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (sizeof links[0]),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (EMBED_SIZEOF(links[0])),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = links, .bytes = sizeof links[0], .scratch = sort_scratch,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = links, .bytes = EMBED_SIZEOF(links[0]), .scratch = sort_scratch,
                          .count = taken, .order = ab_by_pair);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -1775,7 +1775,7 @@ static void ab_variety(const char *name, const embed_u8 *corpus, embed_word corp
             mmgr_line_put(output_line, "#   ");
             {
                 char linea_piece[256u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 (void)mmgr_line_put_max(&linea_piece_line, &corpus[best[position].where],
                                         (embed_word)((int)best[position].span));
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -1784,16 +1784,16 @@ static void ab_variety(const char *name, const embed_u8 *corpus, embed_word corp
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned)counted[position]), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned)counted[position]), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 8u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned)varied[position]), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned)varied[position]), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 10u);
             }
@@ -1875,15 +1875,15 @@ static void ab_salience(const char *name, const embed_u8 *corpus, embed_word cor
 
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (sizeof places[0]),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (EMBED_SIZEOF(places[0])),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof places[0], .scratch = sort_scratch,
-                         .count = taken, .order = ab_by_place);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = EMBED_SIZEOF(places[0]),
+                         .scratch = sort_scratch, .count = taken, .order = ab_by_place);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
 
@@ -1987,7 +1987,7 @@ static void ab_salience(const char *name, const embed_u8 *corpus, embed_word cor
             mmgr_line_put(output_line, "#   ");
             {
                 char linea_piece[256u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 (void)mmgr_line_put_max(&linea_piece_line, &corpus[best[position].where],
                                         (embed_word)((int)best[position].span));
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -1996,8 +1996,8 @@ static void ab_salience(const char *name, const embed_u8 *corpus, embed_word cor
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned)counted[position]), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned)counted[position]), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 8u);
             }
@@ -2036,7 +2036,7 @@ static embed_word ab_salted_offset(embed_word length, embed_u64 salt)
     {
         seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
     }
-    sha256(seed, sizeof seed, digest);
+    sha256(seed, EMBED_SIZEOF(seed), digest);
 
     const embed_u32 drawn = ((embed_u32)digest[0] << 24) | ((embed_u32)digest[1] << 16) | ((embed_u32)digest[2] << 8) |
                             (embed_u32)digest[3];
@@ -2142,7 +2142,7 @@ static void ab_report(const char *name, const embed_u8 *corpus, embed_word corpu
             ab_anchored(corpus, corpus_len, needle, needle_len, salted),
             ab_horspool_rare(corpus, corpus_len, needle, needle_len, rare),
             ab_anchored(corpus, corpus_len, needle, needle_len, ideal),
-            ab_interrogative(corpus, corpus_len, needle, needle_len, NULL),
+            ab_interrogative(corpus, corpus_len, needle, needle_len, EMBED_NULL),
             ab_interrogative(corpus, corpus_len, needle, needle_len, carried),
             ab_distance_only(corpus, corpus_len, needle, needle_len, distance_value, 0u, 0u, 0.1, 0.0, 0.0),
             ab_distance_only(corpus, corpus_len, needle, needle_len, steered_value, 0u, 0u, 0.35, 0.05, -1.0),
@@ -2419,7 +2419,7 @@ int program_main(int argc, char **argv)
         {
             PlatformFile *const source = platform_file_open(argv[which], "rb");
 
-            if (source == NULL)
+            if (source == EMBED_NULL)
             {
                 {
                     VerbaLinea *const output_line = platform_line_out();
@@ -2431,7 +2431,7 @@ int program_main(int argc, char **argv)
                 continue;
             }
 
-            const embed_word taken = platform_file_read_items(file_bytes, 1u, sizeof file_bytes, source);
+            const embed_word taken = platform_file_read_items(file_bytes, 1u, EMBED_SIZEOF(file_bytes), source);
 
             (void)platform_file_close(source);
 
@@ -2462,8 +2462,8 @@ int program_main(int argc, char **argv)
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
             const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = argv[which],
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-            const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-            const char *const label = (last != NULL) ? (last + 1) : argv[which];
+            const char *const last = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+            const char *const label = (last != EMBED_NULL) ? (last + 1) : argv[which];
 
             unsigned marker = 0u;
             double gap = 0.0;
@@ -2562,7 +2562,7 @@ int program_main(int argc, char **argv)
 
     static const embed_word marked_lengths[] = {16u, 32u, 64u, 128u, 256u};
 
-    for (embed_word index = 0u; index < (sizeof marked_lengths / sizeof marked_lengths[0]); index++)
+    for (embed_word index = 0u; index < (EMBED_SIZEOF(marked_lengths) / EMBED_SIZEOF(marked_lengths[0])); index++)
     {
         ab_boundary_filter("english", s_ab_english, english_len, marked_lengths[index], 0x20u);
         ab_boundary_filter("structured", s_ab_structured, structured_len, marked_lengths[index], 0x3Bu);
@@ -2578,7 +2578,7 @@ int program_main(int argc, char **argv)
 
     static const embed_word lengths[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
-    for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+    for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
     {
         ab_report("english", s_ab_english, english_len, lengths[index]);
         ab_report("structured", s_ab_structured, structured_len, lengths[index]);

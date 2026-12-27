@@ -21,19 +21,19 @@ static const NrrdFields nrrd_empty_fields = {0u,         0u,
                                              0u,         {0u},
                                              0u,         0u,
                                              0ULL,       0ULL,
-                                             0u,         {NULL, 0ULL},
+                                             0u,         {EMBED_NULL, 0ULL},
                                              0u,         0ULL};
 
 static const NrrdLayout nrrd_empty_layout = {
-    {0u, {0ULL}, {'\0'}, 0u, ENGINE_ELEMENT_UNSIGNED}, 0u, 0u, NULL, 0ULL, 0ULL, 0ULL, 0ULL};
+    {0u, {0ULL}, {'\0'}, 0u, ENGINE_ELEMENT_UNSIGNED}, 0u, 0u, EMBED_NULL, 0ULL, 0ULL, 0ULL, 0ULL};
 
 static unsigned int nrrd_data_file(NrrdSpan value, NrrdFields *fields)
 {
     NrrdSpan rest = value;
-    NrrdSpan token = {NULL, 0ULL};
+    NrrdSpan token = {EMBED_NULL, 0ULL};
     const int listed = nrrd_token(&rest, &token) && nrrd_equals(token, "LIST");
-    const int formatted =
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = value.text, .bytes = (embed_word)value.length, .val = '%') != NULL);
+    const int formatted = (EMBED_CALL(memor.chr, MemoriaCfg, .src = value.text, .bytes = (embed_word)value.length,
+                                      .val = '%') != EMBED_NULL);
     if ((value.length == 0ULL) || listed || formatted)
     {
         {
@@ -53,7 +53,7 @@ static unsigned int nrrd_field(NrrdSpan line, NrrdFields *fields)
 {
     const char *const colon =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = line.text, .bytes = (embed_word)line.length, .val = ':');
-    if (colon == NULL)
+    if (colon == EMBED_NULL)
     {
         return 0u;
     }
@@ -120,7 +120,7 @@ static unsigned int nrrd_field(NrrdSpan line, NrrdFields *fields)
     {
         return nrrd_data_file(value, fields);
     }
-    if (nrrd_listed(key, nrrd_ignored, sizeof nrrd_ignored / sizeof nrrd_ignored[0u]))
+    if (nrrd_listed(key, nrrd_ignored, EMBED_SIZEOF(nrrd_ignored) / EMBED_SIZEOF(nrrd_ignored[0u])))
     {
         return 1u;
     }
@@ -147,7 +147,8 @@ static unsigned int nrrd_fields(const char *header, unsigned long long length, u
         // count in memory, and read the found byte as a byte of the header
         const void *const ended =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = &header[at], .bytes = (embed_word)(length - at), .val = '\n');
-        const unsigned long long stop = (ended != NULL) ? (unsigned long long)((const char *)ended - header) : length;
+        const unsigned long long stop =
+            (ended != EMBED_NULL) ? (unsigned long long)((const char *)ended - header) : length;
         if ((stop == length) && !complete)
         {
             return 0u;
@@ -230,20 +231,20 @@ static char *nrrd_join(const char *header_path, NrrdSpan name)
         (name.text[0u] == '/') || (name.text[0u] == '\\') || ((name.length > 1ULL) && (name.text[1u] == ':'));
     // the folder of the header: its path through the last separator of either kind. Explicit casts read each found
     // byte as an offset into the path
-    const char *const slash = absolute ? NULL
+    const char *const slash = absolute ? EMBED_NULL
                                        : EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = header_path,
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
-    const char *const back = absolute ? NULL
+    const char *const back = absolute ? EMBED_NULL
                                       : EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = header_path,
                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const embed_word directory_length = (last != NULL) ? ((embed_word)(last - header_path) + 1u) : 0u;
+    const char *const last = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+    const embed_word directory_length = (last != EMBED_NULL) ? ((embed_word)(last - header_path) + 1u) : 0u;
     // the describe or the read that asks for the path gives it back before its call returns: the temporary tier
     char *const joined = platform_cell_taken(directory_length + (embed_word)name.length + 1u,
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (joined == NULL)
+    if (joined == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined, .src = header_path, .bytes = directory_length);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + directory_length, .src = name.text,
@@ -308,7 +309,7 @@ static unsigned int nrrd_locate(const EngineIngestTools *tools, const NrrdFields
     unsigned char opening[2u];
     unsigned char trailer[4u];
     const unsigned long long expected = fields->byte_skip + layout->data_bytes;
-    const int framed = (tools->decode[ENGINE_CODEC_GZIP] != NULL) && !fields->skip_to_end &&
+    const int framed = (tools->decode[ENGINE_CODEC_GZIP] != EMBED_NULL) && !fields->skip_to_end &&
                        (fields->byte_skip <= NRRD_BYTES_LIMIT - layout->data_bytes) &&
                        ((file_bytes - base) >= NRRD_GZIP_SMALLEST) &&
                        nrrd_fetch(tools, data_path, base, 2ULL, opening) &&
@@ -330,7 +331,7 @@ static unsigned int nrrd_locate(const EngineIngestTools *tools, const NrrdFields
 static unsigned int nrrd_layout(const char *path, const char *member, const EngineIngestTools *tools,
                                 NrrdLayout *layout)
 {
-    if (member != NULL)
+    if (member != EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -352,7 +353,7 @@ static unsigned int nrrd_layout(const char *path, const char *member, const Engi
     NrrdFields fields = nrrd_empty_fields;
     NrrdLayout built = nrrd_empty_layout;
     int parsed = 0;
-    char *header = NULL;
+    char *header = EMBED_NULL;
     unsigned long long header_bytes = 1ULL;
     for (;;)
     {
@@ -360,7 +361,7 @@ static unsigned int nrrd_layout(const char *path, const char *member, const Engi
         platform_cell_released(header, platform_place_g_program_owner);
         header =
             platform_cell_taken((embed_word)header_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (header == NULL)
+        if (header == EMBED_NULL)
         {
             return 0u;
         }
@@ -384,11 +385,11 @@ static unsigned int nrrd_layout(const char *path, const char *member, const Engi
     if (ok && (fields.data_file.length != 0ULL))
     {
         built.data_path = nrrd_join(path, fields.data_file);
-        ok = (built.data_path != NULL);
+        ok = (built.data_path != EMBED_NULL);
     }
     platform_cell_released(header, platform_place_g_program_owner);
-    const char *const data_path = (built.data_path != NULL) ? built.data_path : path;
-    const unsigned long long start = (built.data_path != NULL) ? 0ULL : fields.header_end;
+    const char *const data_path = (built.data_path != EMBED_NULL) ? built.data_path : path;
+    const unsigned long long start = (built.data_path != EMBED_NULL) ? 0ULL : fields.header_end;
     ok = ok && nrrd_locate(tools, &fields, data_path, start, &built);
     if (!ok)
     {
@@ -417,7 +418,7 @@ static unsigned int nrrd_inflate(const EngineIngestTools *tools, const char *dat
     const EngineBytesDecode decode = tools->decode[ENGINE_CODEC_GZIP];
     const unsigned long long compressed = layout->file_bytes - layout->data_offset;
     const unsigned long long expected = layout->byte_skip + layout->data_bytes;
-    if ((decode == NULL) || !nrrd_fits_memory(compressed) || !nrrd_fits_memory(expected) || (expected == 0ULL))
+    if ((decode == EMBED_NULL) || !nrrd_fits_memory(compressed) || !nrrd_fits_memory(expected) || (expected == 0ULL))
     {
         return 0u;
     }
@@ -426,8 +427,8 @@ static unsigned int nrrd_inflate(const EngineIngestTools *tools, const char *dat
         platform_cell_taken((embed_word)compressed, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const unpacked =
         platform_cell_taken((embed_word)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok =
-        (packed != NULL) && (unpacked != NULL) && nrrd_fetch(tools, data_path, layout->data_offset, compressed, packed);
+    int ok = (packed != EMBED_NULL) && (unpacked != EMBED_NULL) &&
+             nrrd_fetch(tools, data_path, layout->data_offset, compressed, packed);
     if (ok)
     {
         const EngineBytesRequest request = {packed, compressed, unpacked, expected};
@@ -473,7 +474,7 @@ long long nrrd_read(const EngineArrayRead *request)
         platform_cell_released(layout.data_path, platform_place_g_program_owner);
         return -1LL;
     }
-    const char *const data_path = (layout.data_path != NULL) ? layout.data_path : request->path;
+    const char *const data_path = (layout.data_path != EMBED_NULL) ? layout.data_path : request->path;
     const unsigned int copied =
         (wanted == 0ULL) ? 1u
         : (layout.gzip != 0u)

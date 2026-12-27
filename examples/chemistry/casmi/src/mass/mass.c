@@ -177,10 +177,10 @@ static int mass_formula_add(const char *text, unsigned long long start, unsigned
 
 long long casmi_formula_read(const CasmiFormulaRead *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->formula, .bytes = sizeof(*args->formula), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->formula, .bytes = EMBED_SIZEOF(*args->formula), .val = 0);
     if (!mass_formula_add(args->text, 0ULL, args->length, 1LL, args->formula))
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->formula, .bytes = sizeof(*args->formula), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->formula, .bytes = EMBED_SIZEOF(*args->formula), .val = 0);
         return ENGINE_BYTES_ERROR;
     }
     return (long long)args->formula->element_count;
@@ -211,7 +211,7 @@ long long casmi_adduct_read(const CasmiAdductRead *args)
 {
     const char *const text = args->text;
     const unsigned long long length = args->length;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->adduct, .bytes = sizeof(*args->adduct), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->adduct, .bytes = EMBED_SIZEOF(*args->adduct), .val = 0);
     unsigned long long at = 0ULL;
     if ((length < 4ULL) || (text[0] != '['))
     {
@@ -225,7 +225,7 @@ long long casmi_adduct_read(const CasmiAdductRead *args)
     }
     at += 1ULL;
     CasmiFormula added;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &added, .bytes = sizeof(added), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &added, .bytes = EMBED_SIZEOF(added), .val = 0);
     while ((at < length) && (text[at] != ']'))
     {
         long long sign = 0LL;

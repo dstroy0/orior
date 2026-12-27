@@ -26,8 +26,8 @@ typedef struct
     int held;
 } R2dSkeletonSplitPane;
 
-// A bit for the bone `lead` and for each bone with a bit in `picks_read`, into `picks_out`. `picks_read` is NULL for no
-// picks, and `lead` is REDDO2D_NONE for no bone. 1 where one of them has a length that a split can use
+// A bit for the bone `lead` and for each bone with a bit in `picks_read`, into `picks_out`. `picks_read` is EMBED_NULL
+// for no picks, and `lead` is REDDO2D_NONE for no bone. 1 where one of them has a length that a split can use
 int r2d_skeleton_split_picked(const R2dSkeletonSplitCfg *args);
 // the number of bones on show: that of the pane, or the most that fit
 unsigned int r2d_skeleton_split_count(const R2dSkeletonSplitCfg *args);

@@ -37,7 +37,7 @@ void skeleton_edit_deform_moved(const SkeletonEditCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg,
                .dst = args->owns->deform->cell + EMBED_CALL(r2d_skeleton_deform.first, R2dSkeletonDeformCfg,
                                                             .skeleton = args->skeleton, .at = target),
-               .src = args->made_read->number, .bytes = (embed_word)args->made_read->numbers * sizeof(float));
+               .src = args->made_read->number, .bytes = (embed_word)args->made_read->numbers * EMBED_SIZEOF(float));
     args->owns->deform->changed[target / 64u] |= 1ULL << (target % 64u);
     // a change of another frame went with that frame
     args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
@@ -53,7 +53,7 @@ void skeleton_edit_deform_taken(const SkeletonEditCfg *args)
     }
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -103,7 +103,7 @@ void skeleton_edit_event_states(const SkeletonEditCfg *args)
                 ? R2D_SKELETON_EDITOR_KEY_KEYED
                 : R2D_SKELETON_EDITOR_KEY_NONE;
         const unsigned int held = (skeleton_work_event_change_found(&(SkeletonWorkCfg){
-                                       .state = args->state, .owns = args->owns, .event = event}) != NULL)
+                                       .state = args->state, .owns = args->owns, .event = event}) != EMBED_NULL)
                                       ? R2D_SKELETON_EDITOR_KEY_CHANGED
                                       : keyed;
         args->owns->tree->tree[at].key_state = animates ? held : R2D_SKELETON_EDITOR_KEY_OFF;

@@ -35,22 +35,23 @@ EMBED_INLINE int platform_read(const WindowsRegistryCtx *args)
     {
         return 0;
     }
-    HKEY opened = NULL;
+    HKEY opened = EMBED_NULL;
     if (RegOpenKeyExW(args->root, args->key, 0u, KEY_READ, &opened) != ERROR_SUCCESS)
     {
         return 0;
     }
     DWORD type = 0u;
-    DWORD size = sizeof(s_data) - sizeof(wchar_t);
-    const LONG status = RegQueryValueExW(opened, wide_name, NULL, &type, (LPBYTE)s_data, &size);
+    DWORD size = EMBED_SIZEOF(s_data) - EMBED_SIZEOF(wchar_t);
+    const LONG status = RegQueryValueExW(opened, wide_name, EMBED_NULL, &type, (LPBYTE)s_data, &size);
     RegCloseKey(opened);
     if ((status != ERROR_SUCCESS) || ((type != REG_SZ) && (type != REG_EXPAND_SZ)))
     {
         return 0;
     }
-    s_data[size / sizeof(wchar_t)] = L'\0';
+    s_data[size / EMBED_SIZEOF(wchar_t)] = L'\0';
     // the capacity is far below what an int counts
-    const int written = WideCharToMultiByte(CP_UTF8, 0u, s_data, -1, args->out, (int)args->capacity, NULL, NULL);
+    const int written =
+        WideCharToMultiByte(CP_UTF8, 0u, s_data, -1, args->out, (int)args->capacity, EMBED_NULL, EMBED_NULL);
     return written > 0;
 }
 
@@ -81,7 +82,7 @@ int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
                                                .count = 1u});
         return 0;
     }
-    HKEY opened = NULL;
+    HKEY opened = EMBED_NULL;
     LONG result = RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0u, KEY_READ | KEY_WRITE, &opened);
     if (result != ERROR_SUCCESS)
     {
@@ -129,7 +130,7 @@ void command_line_registry_expand(const OutCtx *args)
     // the capacity is far below what an int counts
     const int converted =
         ((written != 0u) && (written <= REGISTRY_UNITS))
-            ? WideCharToMultiByte(CP_UTF8, 0u, s_expanded, -1, args->out, (int)args->capacity, NULL, NULL)
+            ? WideCharToMultiByte(CP_UTF8, 0u, s_expanded, -1, args->out, (int)args->capacity, EMBED_NULL, EMBED_NULL)
             : 0;
     if (converted == 0)
     {

@@ -35,7 +35,7 @@ static const char s_svg[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8
 static void file_put(const char *relative, const char *text, unsigned long long bytes)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, relative);
@@ -47,7 +47,7 @@ static void file_put(const char *relative, const char *text, unsigned long long 
 static void folder_put(const char *relative)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, relative);
@@ -58,11 +58,11 @@ static void folder_put(const char *relative)
 static int skeleton_read(void)
 {
     Reddo2dSkeletonCounts counts;
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -139,7 +139,7 @@ static void audio_checked(Reddo2dMediaFiles *files)
 {
     static const char *const s_names[] = {"gun/reload.mp3", "gun/reload.ogg", "idle.wav", "step.wav"};
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/sounds");
     (void)mmgr_line_finish(&line);
@@ -206,20 +206,21 @@ static void rows_checked(const Reddo2dMediaFiles *images, const Reddo2dMediaFile
 }
 
 // 1 where the name `value` of the statement `word` in `text` gives `want` in the place of the lines from `from` up to
-// `to`, or no change where `want` is NULL
+// `to`, or no change where `want` is EMBED_NULL
 static int head_is(const char *text, const char *word, const char *value, const char *want, unsigned int from,
                    unsigned int to)
 {
     char put[256] = {0};
-    VerbaLinea out = mmgr_line_over(put, sizeof(put) - 1u);
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put) - 1u);
     unsigned int lines[2] = {0u, 0u};
     // each text of the check is under 256 bytes
     const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     const int made = EMBED_CALL(reddo2d_edit_head.put, Reddo2dEditCfg, .text = text, .length = length, .key_word = word,
                                 .value_word = value, .out = &out, .lines_out = lines);
-    return (want == NULL) ? !made
-                          : (made && (lines[0] == from) && (lines[1] == to) &&
-                             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = want, .cap = sizeof(put)));
+    return (want == EMBED_NULL)
+               ? !made
+               : (made && (lines[0] == from) && (lines[1] == to) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = want, .cap = EMBED_SIZEOF(put)));
 }
 
 static void edits_checked(void)
@@ -231,15 +232,16 @@ static void edits_checked(void)
     cli_check(head_is(s_given, "audio", "D:/sounds", "audio D:/sounds\n", 2u, 3u),
               "a path takes the place of the old one");
     cli_check(head_is(s_given, "audio", "", "", 2u, 3u), "an empty path takes the statement out");
-    cli_check(head_is(s_given, "audio", "sounds", NULL, 0u, 0u) && head_is(s_given, "images", "", NULL, 0u, 0u),
+    cli_check(head_is(s_given, "audio", "sounds", EMBED_NULL, 0u, 0u) &&
+                  head_is(s_given, "images", "", EMBED_NULL, 0u, 0u),
               "the same path changes nothing, and so does an empty path with no statement");
     char put[128] = {0};
-    VerbaLinea out = mmgr_line_over(put, sizeof(put) - 1u);
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put) - 1u);
     unsigned int before = 0u;
     cli_check(EMBED_CALL(reddo2d_edit_event.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
                          .value_word = "gun/reload.mp3", .out = &out, .lines_out = &before) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = "event gun/reload audio gun/reload.mp3\n",
-                             .cap = sizeof(put)),
+                             .cap = EMBED_SIZEOF(put)),
               "an event of an audio file has the name of the file and its path");
 }
 
@@ -255,11 +257,11 @@ int program_main(int argc, char **argv)
                                           "sounds/gun/reload.ogg", "sounds/gun/reload.txt"};
     folder_put("art/gun");
     folder_put("sounds/gun");
-    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_files) / EMBED_SIZEOF(s_files[0])); at += 1u)
     {
         file_put(s_files[at], "x", 1ULL);
     }
-    file_put("art.svg", s_svg, sizeof(s_svg) - 1u);
+    file_put("art.svg", s_svg, EMBED_SIZEOF(s_svg) - 1u);
     cli_check(skeleton_read(), "the skeleton of the check reads whole");
     const unsigned long long held = mmgr_owner_in_use(g_view_owner);
     Reddo2dMediaFiles images;

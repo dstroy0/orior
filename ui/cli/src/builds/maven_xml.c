@@ -55,14 +55,15 @@ EMBED_INLINE int xml_reserve(const MavenXmlCtx *args)
     const unsigned int comments = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags, .max = CLI_XML_COMMENTS);
     const unsigned int errors = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags + 1ULL, .max = CLI_XML_ERRORS);
     // the lists positioned one after another, the widest first, so that each starts where its type may be
-    const unsigned long long element_bytes = (unsigned long long)elements * sizeof(CliXmlElement);
-    const unsigned long long comment_bytes = (unsigned long long)comments * sizeof(unsigned long long);
-    const unsigned long long error_bytes = (unsigned long long)errors * sizeof(CliXmlError);
-    const unsigned long long open_bytes = (unsigned long long)elements * sizeof(unsigned int);
+    const unsigned long long element_bytes = (unsigned long long)elements * EMBED_SIZEOF(CliXmlElement);
+    const unsigned long long comment_bytes = (unsigned long long)comments * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long error_bytes = (unsigned long long)errors * EMBED_SIZEOF(CliXmlError);
+    const unsigned long long open_bytes = (unsigned long long)elements * EMBED_SIZEOF(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         element_bytes + (2ULL * comment_bytes) + error_bytes + open_bytes + 1ULL, g_xml_owner);
-    *xml = (CliXml){args->text, args->size, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
-    if (cell == NULL)
+    *xml = (CliXml){args->text, args->size, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL,
+                    0u,         0u,         EMBED_NULL, 0u, 0u, EMBED_NULL, 0u};
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -215,7 +216,7 @@ void cli_xml_parse(const CliMavenXmlTextCtx *args)
     {
         const char *const found =
             memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '<', .bytes = (embed_word)(args->size - at)});
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             return;
         }

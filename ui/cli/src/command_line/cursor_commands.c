@@ -42,7 +42,7 @@ static int cursor_view(char key[NAME_MAX_LEN], unsigned long long *line)
 static int cursor_put(const char *key, const ViewInput *input)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg))
     {
         return 0;
@@ -212,7 +212,7 @@ int cli_cursor_commands_command(const CliViewCommandsCfg *args)
         {"breadcrumbs", cursor_crumbs},      {"change-peek", cursor_change},          {"cursor", cursor_set},
         {"next-change", cursor_change_step}, {"previous-change", cursor_change_step}, {"symbol-go", cursor_symbol},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (cursor_is(args->name, s_commands[at].name))
         {

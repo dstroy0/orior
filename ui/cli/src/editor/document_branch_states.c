@@ -31,17 +31,17 @@ static int branch_index_merged(CliStoredText *one);
 EMBED_INLINE void branch_index_append(const DocumentBranchCtx *args);
 EMBED_INLINE int branch_index_init(const DocumentBranchCtx *args);
 
-// the cell of the state at the place `at` among the text's states, NULL past them
+// the cell of the state at the place `at` among the text's states, EMBED_NULL past them
 const CarcerMovableEntry *document_branch_state_cell(const DocumentBranchCtx *args)
 {
-    const CarcerMovableEntry *cell = NULL;
-    if ((args->one_read->state_cells != NULL) && (args->at < args->one_read->state_count))
+    const CarcerMovableEntry *cell = EMBED_NULL;
+    if ((args->one_read->state_cells != EMBED_NULL) && (args->at < args->one_read->state_count))
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->one_read->state_cells,
-                                .offset = (unsigned long long)args->at * sizeof(const CarcerMovableEntry *),
+                                .offset = (unsigned long long)args->at * EMBED_SIZEOF(const CarcerMovableEntry *),
                                 .dst = &cell,
-                                .bytes = sizeof(const CarcerMovableEntry *)});
+                                .bytes = EMBED_SIZEOF(const CarcerMovableEntry *)});
     }
     return cell;
 }
@@ -53,7 +53,7 @@ unsigned long long document_branch_state_text(const DocumentBranchCtx *args)
     args->text_out[0] = '\0';
     const CarcerMovableEntry *const cell =
         EMBED_CALL(document_branch_state_cell, DocumentBranchCtx, .one_read = args->one_read, .at = args->at);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -81,7 +81,7 @@ EMBED_INLINE int branch_state_is(const DocumentBranchCtx *args)
     const CarcerMovableEntry *const cell =
         EMBED_CALL(document_branch_state_cell, DocumentBranchCtx, .one_read = args->one_read, .at = args->at);
     // the call compares the length of the state first, so that a state that the text only starts differs from it
-    return (cell != NULL) &&
+    return (cell != EMBED_NULL) &&
            (g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = cell}) == args->length) &&
            (g_platform_guard->movable_buf_compare(
                 &(CarcerMovableCfg){.cell = cell, .src = args->text, .bytes = args->length + 1ULL}) == 0);
@@ -101,9 +101,9 @@ static BranchStatePlace branch_index_place(const CliStoredText *one, unsigned in
     BranchStatePlace place = {0u, 0u};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = one->state_index,
-                            .offset = (unsigned long long)at * sizeof(BranchStatePlace),
+                            .offset = (unsigned long long)at * EMBED_SIZEOF(BranchStatePlace),
                             .dst = &place,
-                            .bytes = sizeof(place)});
+                            .bytes = EMBED_SIZEOF(place)});
     return place;
 }
 
@@ -117,9 +117,9 @@ static unsigned int branch_index_found(const DocumentBranchCtx *args, unsigned i
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = one->state_index,
-                                .offset = (unsigned long long)CLI_DOC_STATES_MAX * sizeof(BranchStatePlace),
+                                .offset = (unsigned long long)CLI_DOC_STATES_MAX * EMBED_SIZEOF(BranchStatePlace),
                                 .dst = run,
-                                .bytes = (unsigned long long)one->state_run * sizeof(BranchStatePlace)});
+                                .bytes = (unsigned long long)one->state_run * EMBED_SIZEOF(BranchStatePlace)});
     }
     for (unsigned int each = 0u; each < one->state_run; each += 1u)
     {
@@ -169,25 +169,25 @@ static int branch_index_merged(CliStoredText *one)
         return 1;
     }
     const unsigned int count = one->state_ordered + one->state_run;
-    BranchStatePlace *const order =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(BranchStatePlace), g_editor_owner);
-    if (order == NULL)
+    BranchStatePlace *const order = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)count * EMBED_SIZEOF(BranchStatePlace), g_editor_owner);
+    if (order == EMBED_NULL)
     {
         return 0;
     }
     BranchStatePlace run[CLI_DOC_STATE_RUN];
     BranchStatePlace room[CLI_DOC_STATE_RUN];
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = one->state_index, .dst = order, .bytes = (unsigned long long)count * sizeof(BranchStatePlace)});
+        .cell = one->state_index, .dst = order, .bytes = (unsigned long long)count * EMBED_SIZEOF(BranchStatePlace)});
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = one->state_index,
-                            .offset = (unsigned long long)CLI_DOC_STATES_MAX * sizeof(BranchStatePlace),
+                            .offset = (unsigned long long)CLI_DOC_STATES_MAX * EMBED_SIZEOF(BranchStatePlace),
                             .dst = run,
-                            .bytes = sizeof(run)});
+                            .bytes = EMBED_SIZEOF(run)});
     (void)memor.sort(&(MemoriaCfg){.dst = run,
                                    .scratch = room,
                                    .count = CLI_DOC_STATE_RUN,
-                                   .bytes = sizeof(BranchStatePlace),
+                                   .bytes = EMBED_SIZEOF(BranchStatePlace),
                                    .order = branch_place_order});
     unsigned int from_order = one->state_ordered;
     unsigned int from_run = CLI_DOC_STATE_RUN;
@@ -208,7 +208,7 @@ static int branch_index_merged(CliStoredText *one)
         }
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = one->state_index, .src = order, .bytes = (unsigned long long)count * sizeof(BranchStatePlace)});
+        .cell = one->state_index, .src = order, .bytes = (unsigned long long)count * EMBED_SIZEOF(BranchStatePlace)});
     g_platform_guard->buf_release(order, g_editor_owner);
     one->state_ordered = count;
     one->state_run = 0u;
@@ -221,9 +221,9 @@ EMBED_INLINE void branch_index_append(const DocumentBranchCtx *args)
     const BranchStatePlace place = {args->hash_u32, args->at};
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = args->one->state_index,
-        .offset = ((unsigned long long)CLI_DOC_STATES_MAX + args->one->state_run) * sizeof(BranchStatePlace),
+        .offset = ((unsigned long long)CLI_DOC_STATES_MAX + args->one->state_run) * EMBED_SIZEOF(BranchStatePlace),
         .src = &place,
-        .bytes = sizeof(place)});
+        .bytes = EMBED_SIZEOF(place)});
     args->one->state_run += 1u;
 }
 
@@ -234,14 +234,14 @@ EMBED_INLINE int branch_index_init(const DocumentBranchCtx *args)
     if (args->one->state_indexed == 0u)
     {
         const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(
-            (CLI_DOC_STATES_MAX + CLI_DOC_STATE_RUN) * sizeof(BranchStatePlace), g_editor_owner);
-        if (cell == NULL)
+            (CLI_DOC_STATES_MAX + CLI_DOC_STATE_RUN) * EMBED_SIZEOF(BranchStatePlace), g_editor_owner);
+        if (cell == EMBED_NULL)
         {
             return 0;
         }
         const CarcerMovableEntry *const cells = g_platform_guard->movable_buf_alloc(
-            CLI_DOC_STATES_MAX * sizeof(const CarcerMovableEntry *), g_editor_owner);
-        if (cells == NULL)
+            CLI_DOC_STATES_MAX * EMBED_SIZEOF(const CarcerMovableEntry *), g_editor_owner);
+        if (cells == EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(cell, g_editor_owner);
             return 0;
@@ -287,7 +287,7 @@ unsigned int document_branch_state(const DocumentBranchCtx *args)
     // the state in a cell of its own, with the size of its text. Its identity goes after those of the states before
     // it, and its place is the number of states before it
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(length + 1ULL, g_editor_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         args->one->refused = 1;
         return CLI_DOC_ROOT;
@@ -297,9 +297,9 @@ unsigned int document_branch_state(const DocumentBranchCtx *args)
     const unsigned int at = args->one->state_count;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->one->state_cells,
-                            .offset = (unsigned long long)at * sizeof(const CarcerMovableEntry *),
+                            .offset = (unsigned long long)at * EMBED_SIZEOF(const CarcerMovableEntry *),
                             .src = &cell,
-                            .bytes = sizeof(const CarcerMovableEntry *)});
+                            .bytes = EMBED_SIZEOF(const CarcerMovableEntry *)});
     args->one->state_count += 1u;
     EMBED_CALL(branch_index_append, DocumentBranchCtx, .one = args->one, .at = at, .hash_u32 = hash);
     args->one->state_last = at;
@@ -405,7 +405,7 @@ unsigned int document_branch_state_ended(const DocumentBranchCtx *args)
         *args->read = EMBED_CALL(document_branch_state, DocumentBranchCtx, .one = args->one, .text = scope);
     }
     char state[CLI_DOC_STATE];
-    VerbaLinea out = {state, sizeof(state), 0ULL};
+    VerbaLinea out = {state, EMBED_SIZEOF(state), 0ULL};
     mmgr_line_put_n(&out, ended, record[2]);
     const unsigned long long colorer = out.at;
     if ((scope_size != CLI_DOC_NONE) && (*args->read != CLI_DOC_NONE))
@@ -427,8 +427,9 @@ int document_branch_uncolored(const DocumentBranchCtx *args)
     unsigned int begun = 0u;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = args->one_read->lines.words,
-        .offset = (((unsigned long long)CLI_DOC_WORD_BEGUN * args->one_read->lines.lines) + args->line) * sizeof(begun),
+        .offset =
+            (((unsigned long long)CLI_DOC_WORD_BEGUN * args->one_read->lines.lines) + args->line) * EMBED_SIZEOF(begun),
         .dst = &begun,
-        .bytes = sizeof(begun)});
+        .bytes = EMBED_SIZEOF(begun)});
     return (begun == DOC_UNCOLORED) && !(args->yielding && document_branch_claim(args));
 }

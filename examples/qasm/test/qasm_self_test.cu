@@ -91,62 +91,65 @@ typedef struct
     unsigned int gate_count;
 } QasmTestCircuit;
 
-static const QasmExactGate qasm_test_bell[] = {{QASM_EXACT_GATE_H, 0u, 0u, NULL}, {QASM_EXACT_GATE_CNOT, 0u, 1u, NULL}};
+static const QasmExactGate qasm_test_bell[] = {{QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+                                               {QASM_EXACT_GATE_CNOT, 0u, 1u, EMBED_NULL}};
 
-static const QasmExactGate qasm_test_ghz3[] = {
-    {QASM_EXACT_GATE_H, 0u, 0u, NULL}, {QASM_EXACT_GATE_CNOT, 0u, 1u, NULL}, {QASM_EXACT_GATE_CNOT, 0u, 2u, NULL}};
+static const QasmExactGate qasm_test_ghz3[] = {{QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+                                               {QASM_EXACT_GATE_CNOT, 0u, 1u, EMBED_NULL},
+                                               {QASM_EXACT_GATE_CNOT, 0u, 2u, EMBED_NULL}};
 
-static const QasmExactGate qasm_test_phased[] = {{QASM_EXACT_GATE_H, 0u, 0u, NULL},
-                                                 {QASM_EXACT_GATE_CNOT, 0u, 1u, NULL},
+static const QasmExactGate qasm_test_phased[] = {{QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+                                                 {QASM_EXACT_GATE_CNOT, 0u, 1u, EMBED_NULL},
                                                  {QASM_EXACT_GATE_CONTROLLED_PHASE, 0u, 1u, &qasm_number_eighth_turn}};
 
-static const QasmExactGate qasm_test_five[] = {{QASM_EXACT_GATE_H, 0u, 0u, NULL},
-                                               {QASM_EXACT_GATE_CNOT, 0u, 1u, NULL},
+static const QasmExactGate qasm_test_five[] = {{QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+                                               {QASM_EXACT_GATE_CNOT, 0u, 1u, EMBED_NULL},
                                                {QASM_EXACT_GATE_CONTROLLED_PHASE, 0u, 1u, &qasm_number_eighth_turn},
-                                               {QASM_EXACT_GATE_CNOT, 1u, 2u, NULL},
-                                               {QASM_EXACT_GATE_H, 2u, 0u, NULL}};
+                                               {QASM_EXACT_GATE_CNOT, 1u, 2u, EMBED_NULL},
+                                               {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL}};
 
-static const QasmExactGate qasm_test_paulis[] = {{QASM_EXACT_GATE_H, 0u, 0u, NULL}, {QASM_EXACT_GATE_H, 1u, 0u, NULL},
-                                                 {QASM_EXACT_GATE_Y, 0u, 0u, NULL}, {QASM_EXACT_GATE_Z, 1u, 0u, NULL},
-                                                 {QASM_EXACT_GATE_S, 0u, 0u, NULL}, {QASM_EXACT_GATE_CZ, 0u, 1u, NULL},
-                                                 {QASM_EXACT_GATE_S, 1u, 0u, NULL}, {QASM_EXACT_GATE_X, 0u, 0u, NULL}};
+static const QasmExactGate qasm_test_paulis[] = {
+    {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL}, {QASM_EXACT_GATE_H, 1u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_Y, 0u, 0u, EMBED_NULL}, {QASM_EXACT_GATE_Z, 1u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_S, 0u, 0u, EMBED_NULL}, {QASM_EXACT_GATE_CZ, 0u, 1u, EMBED_NULL},
+    {QASM_EXACT_GATE_S, 1u, 0u, EMBED_NULL}, {QASM_EXACT_GATE_X, 0u, 0u, EMBED_NULL}};
 
 static const QasmExactGate qasm_test_rational[] = {{QASM_EXACT_GATE_ONE_QUBIT, 1u, 0u, qasm_test_rotation},
-                                                   {QASM_EXACT_GATE_H, 0u, 0u, NULL},
+                                                   {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
                                                    {QASM_EXACT_GATE_ONE_QUBIT, 0u, 0u, qasm_test_rotation},
-                                                   {QASM_EXACT_GATE_CNOT, 1u, 0u, NULL}};
+                                                   {QASM_EXACT_GATE_CNOT, 1u, 0u, EMBED_NULL}};
 
 static const QasmExactGate qasm_test_matrices[] = {{QASM_EXACT_GATE_ONE_QUBIT, 0u, 0u, qasm_test_hadamard},
                                                    {QASM_EXACT_GATE_TWO_QUBIT, 0u, 0u, qasm_test_cnot},
                                                    {QASM_EXACT_GATE_TWO_QUBIT, 1u, 0u, qasm_test_controlled_t},
-                                                   {QASM_EXACT_GATE_X, 2u, 0u, NULL}};
+                                                   {QASM_EXACT_GATE_X, 2u, 0u, EMBED_NULL}};
 
 // |+...+>, a brick of controlled-T, H on every wire, the other brick, H on every wire
 static const QasmExactGate qasm_test_scrambler[] = {
-    {QASM_EXACT_GATE_H, 0u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 1u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 2u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 3u, 0u, NULL},
+    {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 1u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 3u, 0u, EMBED_NULL},
     {QASM_EXACT_GATE_CONTROLLED_PHASE, 0u, 1u, &qasm_number_eighth_turn},
     {QASM_EXACT_GATE_CONTROLLED_PHASE, 2u, 3u, &qasm_number_eighth_turn},
-    {QASM_EXACT_GATE_H, 0u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 1u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 2u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 3u, 0u, NULL},
+    {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 1u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 3u, 0u, EMBED_NULL},
     {QASM_EXACT_GATE_CONTROLLED_PHASE, 1u, 2u, &qasm_number_eighth_turn},
-    {QASM_EXACT_GATE_H, 0u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 1u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 2u, 0u, NULL},
-    {QASM_EXACT_GATE_H, 3u, 0u, NULL}};
+    {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 1u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL},
+    {QASM_EXACT_GATE_H, 3u, 0u, EMBED_NULL}};
 
 static const QasmExactGate qasm_test_ghz5[] = {
-    {QASM_EXACT_GATE_H, 0u, 0u, NULL},    {QASM_EXACT_GATE_CNOT, 0u, 1u, NULL},
-    {QASM_EXACT_GATE_CNOT, 1u, 2u, NULL}, {QASM_EXACT_GATE_CNOT, 2u, 3u, NULL},
-    {QASM_EXACT_GATE_CNOT, 3u, 4u, NULL}, {QASM_EXACT_GATE_CONTROLLED_PHASE, 3u, 4u, &qasm_number_eighth_turn},
-    {QASM_EXACT_GATE_H, 4u, 0u, NULL}};
+    {QASM_EXACT_GATE_H, 0u, 0u, EMBED_NULL},    {QASM_EXACT_GATE_CNOT, 0u, 1u, EMBED_NULL},
+    {QASM_EXACT_GATE_CNOT, 1u, 2u, EMBED_NULL}, {QASM_EXACT_GATE_CNOT, 2u, 3u, EMBED_NULL},
+    {QASM_EXACT_GATE_CNOT, 3u, 4u, EMBED_NULL}, {QASM_EXACT_GATE_CONTROLLED_PHASE, 3u, 4u, &qasm_number_eighth_turn},
+    {QASM_EXACT_GATE_H, 4u, 0u, EMBED_NULL}};
 
 // a circuit's gate count is a handful, represented by an unsigned int
-#define QASM_TEST_GATES(gates_) (unsigned int)(sizeof(gates_) / sizeof((gates_)[0]))
+#define QASM_TEST_GATES(gates_) (unsigned int)(EMBED_SIZEOF(gates_) / EMBED_SIZEOF((gates_)[0]))
 
 static const QasmTestCircuit qasm_test_circuits[] = {
     {"Bell", 2u, qasm_test_bell, QASM_TEST_GATES(qasm_test_bell)},
@@ -159,7 +162,7 @@ static const QasmTestCircuit qasm_test_circuits[] = {
     {"scrambler", 4u, qasm_test_scrambler, QASM_TEST_GATES(qasm_test_scrambler)},
     {"GHZ5 + controlled-T", 5u, qasm_test_ghz5, QASM_TEST_GATES(qasm_test_ghz5)}};
 
-#define QASM_TEST_CIRCUITS (sizeof(qasm_test_circuits) / sizeof(qasm_test_circuits[0]))
+#define QASM_TEST_CIRCUITS (EMBED_SIZEOF(qasm_test_circuits) / EMBED_SIZEOF(qasm_test_circuits[0]))
 
 // the general states: lanes of signed rationals in every part over the common denominator 12, none of them a basis
 // state
@@ -191,14 +194,14 @@ static int qasm_test_matches_dense(const QasmTestCircuit *circuit, const QasmNum
                                    const QasmNumber *outputs, EngineError *error)
 {
     const unsigned int amplitudes = 1u << circuit->qubits;
-    QasmDense dense = {0u, NULL};
+    QasmDense dense = {0u, EMBED_NULL};
     int agree = (qasm_dense_alloc(&dense, circuit->qubits, error) == 0L);
     for (unsigned long long lane = 0ULL; agree && (lane < lanes); lane += 1ULL)
     {
         for (unsigned int amplitude = 0u; amplitude < amplitudes; amplitude += 1u)
         {
             const QasmNumber *const basis = (amplitude == lane) ? &qasm_number_one : &qasm_number_zero;
-            dense.amplitudes[amplitude] = (inputs != NULL) ? inputs[(lane * amplitudes) + amplitude] : *basis;
+            dense.amplitudes[amplitude] = (inputs != EMBED_NULL) ? inputs[(lane * amplitudes) + amplitude] : *basis;
         }
         for (unsigned int gate = 0u; agree && (gate < circuit->gate_count); gate += 1u)
         {
@@ -218,7 +221,7 @@ static int qasm_test_run(const QasmTestCircuit *circuit, const QasmNumber *input
                          QasmSelfMeasurement *measurement)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const QasmSelfRequest request = {
         circuit->qubits, circuit->gates, circuit->gate_count, inputs, lanes, on_host, outputs, records,
         capacity,        &error};
@@ -256,21 +259,21 @@ static unsigned long long qasm_test_host(QasmResults *results)
         const QasmTestCircuit *const circuit = &qasm_test_circuits[which];
         const unsigned int amplitudes = 1u << circuit->qubits;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         // widening: at max 2^10 numbers
         QasmNumber *const outputs =
-            (QasmNumber *)platform_cell_cleared((embed_word)amplitudes * amplitudes, sizeof(QasmNumber),
+            (QasmNumber *)platform_cell_cleared((embed_word)amplitudes * amplitudes, EMBED_SIZEOF(QasmNumber),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        QasmNumber *const general =
-            (QasmNumber *)platform_cell_cleared((embed_word)QASM_TEST_GENERAL_LANES * amplitudes, sizeof(QasmNumber),
-                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        QasmNumber *const general = (QasmNumber *)platform_cell_cleared(
+            (embed_word)QASM_TEST_GENERAL_LANES * amplitudes, EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         QasmSelfMeasurement measurement;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
-        const int basis = (outputs != NULL) && (general != NULL) &&
-                          qasm_test_run(circuit, NULL, amplitudes, 1, outputs, NULL, 0ULL, &measurement) &&
-                          qasm_test_matches_dense(circuit, NULL, amplitudes, outputs, &error);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = EMBED_SIZEOF(measurement), .val = 0);
+        const int basis = (outputs != EMBED_NULL) && (general != EMBED_NULL) &&
+                          qasm_test_run(circuit, EMBED_NULL, amplitudes, 1, outputs, EMBED_NULL, 0ULL, &measurement) &&
+                          qasm_test_matches_dense(circuit, EMBED_NULL, amplitudes, outputs, &error);
         {
-            VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
+            VerbaLinea buffer_line = mmgr_line_over(claim, EMBED_SIZEOF(claim));
             mmgr_line_put(&buffer_line, "self: ");
             mmgr_line_put(&buffer_line, circuit->name);
             mmgr_line_put(&buffer_line, ", ");
@@ -306,11 +309,11 @@ static unsigned long long qasm_test_host(QasmResults *results)
             widest = (measurement.device_bytes > widest) ? measurement.device_bytes : widest;
         }
         const int moved =
-            (outputs != NULL) && (general != NULL) && qasm_test_general(circuit->qubits, general, &error) &&
-            qasm_test_run(circuit, general, QASM_TEST_GENERAL_LANES, 1, outputs, NULL, 0ULL, &measurement) &&
+            (outputs != EMBED_NULL) && (general != EMBED_NULL) && qasm_test_general(circuit->qubits, general, &error) &&
+            qasm_test_run(circuit, general, QASM_TEST_GENERAL_LANES, 1, outputs, EMBED_NULL, 0ULL, &measurement) &&
             qasm_test_matches_dense(circuit, general, QASM_TEST_GENERAL_LANES, outputs, &error);
         {
-            VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
+            VerbaLinea buffer_line = mmgr_line_over(claim, EMBED_SIZEOF(claim));
             mmgr_line_put(&buffer_line, "self: ");
             mmgr_line_put(&buffer_line, circuit->name);
             mmgr_line_put(&buffer_line, ": ");
@@ -334,38 +337,38 @@ static void qasm_test_agree(QasmResults *results, const QasmTestCircuit *circuit
     // the lanes are at max 2^5: the numbers are at max 2^10, represented by an embed_word
     const embed_word numbers = (embed_word)(lanes * amplitudes);
     QasmNumber *const host_outputs = (QasmNumber *)platform_cell_cleared(
-        numbers, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        numbers, EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmNumber *const device_outputs = (QasmNumber *)platform_cell_cleared(
-        numbers, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        numbers, EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmSelfMeasurement host;
     QasmSelfMeasurement device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &host, .bytes = sizeof(host), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
-    int agree = (host_outputs != NULL) && (device_outputs != NULL) &&
-                qasm_test_run(circuit, inputs, lanes, 1, host_outputs, NULL, 0ULL, &host);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &host, .bytes = EMBED_SIZEOF(host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
+    int agree = (host_outputs != EMBED_NULL) && (device_outputs != EMBED_NULL) &&
+                qasm_test_run(circuit, inputs, lanes, 1, host_outputs, EMBED_NULL, 0ULL, &host);
     // widening: the out limbs are an unsigned int
     const unsigned long long capacity = lanes * (unsigned long long)host.out_limbs;
     // at max 2^5 records of a layout the host just arranged, represented by an embed_word
     unsigned int *const host_records =
-        agree ? (unsigned int *)platform_cell_cleared((embed_word)capacity, sizeof(unsigned int),
+        agree ? (unsigned int *)platform_cell_cleared((embed_word)capacity, EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-              : NULL;
+              : EMBED_NULL;
     unsigned int *const device_records =
-        agree ? (unsigned int *)platform_cell_cleared((embed_word)capacity, sizeof(unsigned int),
+        agree ? (unsigned int *)platform_cell_cleared((embed_word)capacity, EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-              : NULL;
-    agree = agree && (host_records != NULL) && (device_records != NULL) &&
+              : EMBED_NULL;
+    agree = agree && (host_records != EMBED_NULL) && (device_records != EMBED_NULL) &&
             qasm_test_run(circuit, inputs, lanes, 1, host_outputs, host_records, capacity, &host) &&
             qasm_test_run(circuit, inputs, lanes, 0, device_outputs, device_records, capacity, &device) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_records, .other = device_records,
-                        .bytes = (embed_word)capacity * sizeof(unsigned int)) == 0);
+                        .bytes = (embed_word)capacity * EMBED_SIZEOF(unsigned int)) == 0);
     for (embed_word number = 0u; agree && (number < numbers); number += 1u)
     {
         agree = qasm_number_equal(&host_outputs[number], &device_outputs[number]);
     }
     char claim[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
+        VerbaLinea buffer_line = mmgr_line_over(claim, EMBED_SIZEOF(claim));
         mmgr_line_put(&buffer_line, "self: ");
         mmgr_line_put(&buffer_line, circuit->name);
         mmgr_line_put(&buffer_line, ", ");
@@ -402,13 +405,13 @@ static void qasm_test_device(QasmResults *results)
         const QasmTestCircuit *const circuit = &qasm_test_circuits[which];
         const unsigned int amplitudes = 1u << circuit->qubits;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        qasm_test_agree(results, circuit, NULL, amplitudes, "basis");
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+        qasm_test_agree(results, circuit, EMBED_NULL, amplitudes, "basis");
         // widening: at max 2^5 amplitudes a lane
-        QasmNumber *const general =
-            (QasmNumber *)platform_cell_cleared((embed_word)QASM_TEST_GENERAL_LANES * amplitudes, sizeof(QasmNumber),
-                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((general != NULL) && qasm_test_general(circuit->qubits, general, &error))
+        QasmNumber *const general = (QasmNumber *)platform_cell_cleared(
+            (embed_word)QASM_TEST_GENERAL_LANES * amplitudes, EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
+        if ((general != EMBED_NULL) && qasm_test_general(circuit->qubits, general, &error))
         {
             qasm_test_agree(results, circuit, general, QASM_TEST_GENERAL_LANES, "general");
         }
@@ -425,14 +428,14 @@ static void qasm_test_errors(QasmResults *results)
     QasmNumber outputs[4];
     unsigned int records[1];
     QasmSelfMeasurement measurement;
-    const QasmExactGate over_limit = {QASM_EXACT_GATE_H, 2u, 0u, NULL};
-    const QasmSelfRequest none = {0u, qasm_test_bell, 2u, NULL, 1ULL, 1, outputs, NULL, 0ULL, NULL};
+    const QasmExactGate over_limit = {QASM_EXACT_GATE_H, 2u, 0u, EMBED_NULL};
+    const QasmSelfRequest none = {0u, qasm_test_bell, 2u, EMBED_NULL, 1ULL, 1, outputs, EMBED_NULL, 0ULL, EMBED_NULL};
     const QasmSelfRequest cases[5] = {
-        {0u, qasm_test_bell, 2u, NULL, 1ULL, 1, outputs, NULL, 0ULL, NULL},
-        {QASM_SELF_QUBITS_MAX + 1u, qasm_test_bell, 2u, NULL, 1ULL, 1, outputs, NULL, 0ULL, NULL},
-        {2u, qasm_test_bell, 2u, NULL, 3ULL, 1, outputs, NULL, 0ULL, NULL},
-        {2u, &over_limit, 1u, NULL, 4ULL, 1, outputs, NULL, 0ULL, NULL},
-        {2u, qasm_test_bell, 2u, NULL, 4ULL, 1, outputs, records, 1ULL, NULL}};
+        {0u, qasm_test_bell, 2u, EMBED_NULL, 1ULL, 1, outputs, EMBED_NULL, 0ULL, EMBED_NULL},
+        {QASM_SELF_QUBITS_MAX + 1u, qasm_test_bell, 2u, EMBED_NULL, 1ULL, 1, outputs, EMBED_NULL, 0ULL, EMBED_NULL},
+        {2u, qasm_test_bell, 2u, EMBED_NULL, 3ULL, 1, outputs, EMBED_NULL, 0ULL, EMBED_NULL},
+        {2u, &over_limit, 1u, EMBED_NULL, 4ULL, 1, outputs, EMBED_NULL, 0ULL, EMBED_NULL},
+        {2u, qasm_test_bell, 2u, EMBED_NULL, 4ULL, 1, outputs, records, 1ULL, EMBED_NULL}};
     static const char *const claims[5] = {
         "self: no qubits errors, a request error from qasm",
         "self: qubits past QASM_SELF_QUBITS_MAX error, a request error from qasm",
@@ -442,7 +445,7 @@ static void qasm_test_errors(QasmResults *results)
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         QasmSelfRequest request = cases[at];
         request.error = &error;
         qasm_test_check(results, qasm_test_error_here(qasm_self_run(&request, &measurement), &error), claims[at]);
@@ -452,11 +455,11 @@ static void qasm_test_errors(QasmResults *results)
     // layout errors on the program before any lane runs.
     const unsigned int amplitudes = 1u << QASM_SELF_QUBITS_MAX;
     QasmNumber *const wide = (QasmNumber *)platform_cell_cleared(
-        amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        amplitudes, EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmNumber *const landed = (QasmNumber *)platform_cell_cleared(
-        amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        amplitudes, EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int errored = 0;
-    if ((wide != NULL) && (landed != NULL))
+    if ((wide != EMBED_NULL) && (landed != EMBED_NULL))
     {
         for (unsigned int amplitude = 0u; amplitude < amplitudes; amplitude += 1u)
         {
@@ -466,7 +469,7 @@ static void qasm_test_errors(QasmResults *results)
         wide[0].real.rational.numerator.limb[6] = 1u << 8u;
         wide[0].real.rational.numerator.sign = 1;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         const QasmSelfRequest request = {QASM_SELF_QUBITS_MAX,
                                          qasm_test_ghz5,
                                          QASM_TEST_GATES(qasm_test_ghz5),
@@ -474,7 +477,7 @@ static void qasm_test_errors(QasmResults *results)
                                          1ULL,
                                          1,
                                          landed,
-                                         NULL,
+                                         EMBED_NULL,
                                          0ULL,
                                          &error};
         errored = (qasm_self_run(&request, &measurement) == QASM_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
@@ -493,13 +496,13 @@ int program_main(int argc, char **argv)
     (void)argv;
     QasmResults results = {0u, 0u};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     qasm_test_check(&results, qasm_test_gates(&error), "self: the matrix gates build");
     const unsigned long long widest = qasm_test_host(&results);
     qasm_test_errors(&results);
-    QasmJob *job = NULL;
+    QasmJob *job = EMBED_NULL;
     static const unsigned char named[] = "qasm_self_test";
-    if (qasm_job_submit(named, sizeof(named) - 1u, (widest != 0ULL) ? widest : 1ULL, &job, &error) == QASM_ERROR)
+    if (qasm_job_submit(named, EMBED_SIZEOF(named) - 1u, (widest != 0ULL) ? widest : 1ULL, &job, &error) == QASM_ERROR)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -519,7 +522,7 @@ int program_main(int argc, char **argv)
     {
         qasm_test_device(&results);
         EngineError released;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &released, .bytes = sizeof(released), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &released, .bytes = EMBED_SIZEOF(released), .val = 0);
         qasm_job_release(job, &released);
     }
     {

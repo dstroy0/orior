@@ -67,8 +67,8 @@ typedef unsigned int (*Reddo2dTexturePagePut)(void *context, unsigned int page, 
 // of its box. The table `triangles_read` is in the order of the images, and `triangles_base` is the number of the first
 // image there.
 //
-// `pages_most` is the most pages that the caller takes, 0 for no such limit. With a `page_put` of NULL, the pack finds
-// the places and makes no page.
+// `pages_most` is the most pages that the caller takes, 0 for no such limit. With a `page_put` of EMBED_NULL, the pack
+// finds the places and makes no page.
 //
 // The call takes its cells from `owner` and gives them back before it returns. The answer is REDDO2D_READ, the refusal
 // of a draw or of a page, a refusal of the boxes (pack_rects.h), or one of these:

@@ -145,7 +145,7 @@ static long long check_size(const char *path)
 
 static void check_case(const CheckCase *one, const char *folder)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file, .bytes = sizeof(s_file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file, .bytes = EMBED_SIZEOF(s_file), .val = 0);
     s_file[0] = 'I';
     s_file[1] = 'I';
     put_word(2ULL, 42ULL, 2u);
@@ -159,7 +159,7 @@ static void check_case(const CheckCase *one, const char *folder)
         page += one->image[at].full;
     }
     char path[512];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, one->name);
@@ -171,14 +171,14 @@ static void check_case(const CheckCase *one, const char *folder)
         return;
     }
     EngineIngestTools tools;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = EMBED_SIZEOF(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
-    const EngineDescribeRequest describe = {path, NULL, &tools, &extent, &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
+    const EngineDescribeRequest describe = {path, EMBED_NULL, &tools, &extent, &error};
     const long described = tiff_describe(&describe);
     if (one->pages == 0u)
     {
@@ -194,8 +194,8 @@ static void check_case(const CheckCase *one, const char *folder)
     {
         return;
     }
-    const EngineArrayRead read = {path,  NULL,          &tools, &extent, 0ULL, extent.sizes[0],
-                                  s_out, sizeof(s_out), NULL,   &error};
+    const EngineArrayRead read = {path,  EMBED_NULL,          &tools,     &extent, 0ULL, extent.sizes[0],
+                                  s_out, EMBED_SIZEOF(s_out), EMBED_NULL, &error};
     const long long got = tiff_read(&read);
     const unsigned int per_page = CHECK_WIDTH * CHECK_HEIGHT;
     unsigned int same = (got == (long long)(2u * per_page * one->pages)) ? 1u : 0u;
@@ -216,7 +216,7 @@ int program_main(int count, char **words)
         platform_line_out_ended();
         return 2;
     }
-    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_cases) / EMBED_SIZEOF(s_cases[0])); at += 1u)
     {
         check_case(&s_cases[at], words[1]);
     }

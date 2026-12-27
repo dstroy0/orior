@@ -13,9 +13,9 @@ static embed_word steer_descend(embed_word *offsets, embed_word count, const emb
     // A field of any symbol type supplies its own extents and its own validity, and the byte
     // pointers go unread. The call checks it on its own, and does not cast the field into the byte
     // pointers to satisfy a null test. That cast would pass the guard and mean nothing.
-    if (any != NULL)
+    if (any != EMBED_NULL)
     {
-        if ((offsets == NULL) || (survivors == NULL) || (count == 0u) || (any->same == NULL) ||
+        if ((offsets == EMBED_NULL) || (survivors == EMBED_NULL) || (count == 0u) || (any->same == EMBED_NULL) ||
             (any->alignments == 0u) || (any->needle_len == 0u))
         {
             return 0u;
@@ -23,8 +23,8 @@ static embed_word steer_descend(embed_word *offsets, embed_word count, const emb
         needle_len = any->needle_len;
         corpus_len = (any->alignments + any->needle_len) - 1u;
     }
-    else if ((offsets == NULL) || (corpus == NULL) || (needle == NULL) || (survivors == NULL) || (count == 0u) ||
-             (needle_len == 0u) || (needle_len > corpus_len))
+    else if ((offsets == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) || (survivors == EMBED_NULL) ||
+             (count == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0u;
     }
@@ -153,7 +153,7 @@ static embed_word steer_descend(embed_word *offsets, embed_word count, const emb
 
 embed_word orior_steer_plan_recursive(const OriorSteerDescent *args)
 {
-    if (args == NULL)
+    if (args == EMBED_NULL)
     {
         return 0u;
     }
@@ -169,7 +169,7 @@ embed_word orior_steer_plan_recursive(const OriorSteerDescent *args)
 
 embed_word orior_steer_spawn_coarms(const OriorSteerDescent *args)
 {
-    if (args == NULL)
+    if (args == EMBED_NULL)
     {
         return 0u;
     }
@@ -182,7 +182,7 @@ embed_word orior_steer_spawn_coarms(const OriorSteerDescent *args)
 
 int orior_steer_probe_fits(const OriorProbe *probe, embed_word needle_len)
 {
-    if ((probe == NULL) || (probe->length == 0u) || (needle_len == 0u))
+    if ((probe == EMBED_NULL) || (probe->length == 0u) || (needle_len == 0u))
     {
         return 0;
     }

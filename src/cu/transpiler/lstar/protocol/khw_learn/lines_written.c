@@ -35,7 +35,7 @@ int khw_seed_table_marked(const char *rest)
 {
     const char *cursor = rest;
     char mark[2];
-    return line_word(&cursor, mark, sizeof(mark)) && (mark[0] == 'T');
+    return line_word(&cursor, mark, EMBED_SIZEOF(mark)) && (mark[0] == 'T');
 }
 
 // the line of a round, printed. It has how many questions the round put, and the seconds that its airlock and its
@@ -145,7 +145,7 @@ void khw_branch_written(const char *path, const char *question, const char *row)
     else if (removed.lines != 0u)
     {
         char krf[1200];
-        krf_path_beside(path, krf, sizeof(krf));
+        krf_path_beside(path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -197,14 +197,14 @@ void khw_fields_written(const char *path, const char *fields)
     {
         back -= 1u;
         const char *const line = kfile_lines_line(&s_stored, &walk, back);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         const int field = ok && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "field ", .ci = EMBED_FALSE);
         run_to = (field && !in_run) ? (back + 1u) : run_to;
-        ok = ok && (field || !in_run || kfile_lines_replaced(&s_stored, back + 1u, run_to, NULL, 0u));
+        ok = ok && (field || !in_run || kfile_lines_replaced(&s_stored, back + 1u, run_to, EMBED_NULL, 0u));
         in_run = field;
     }
-    ok = ok && (!in_run || kfile_lines_replaced(&s_stored, 0u, run_to, NULL, 0u));
+    ok = ok && (!in_run || kfile_lines_replaced(&s_stored, 0u, run_to, EMBED_NULL, 0u));
     kfile_lines_walk_end(&walk);
     for (unsigned int at = 0u; ok && (at < s_table.rows); at += 1u)
     {
@@ -214,7 +214,7 @@ void khw_fields_written(const char *path, const char *fields)
         }
         char line[LAYOUT_NAME_MAX_LEN + 48u];
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put(&buffer_line, "field ");
             mmgr_line_put(&buffer_line, s_table.row[at].name);
             mmgr_line_put(&buffer_line, " ");
@@ -240,11 +240,11 @@ void khw_fields_written(const char *path, const char *fields)
 // lies past the two words
 int khw_seed_memory_read(const char **cursor, KhwSeedMemory *memory)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = memory, .bytes = sizeof(*memory), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = memory, .bytes = EMBED_SIZEOF(*memory), .val = 0);
     char access[2];
     KhwSeedMemory read;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
-    if (!line_word(cursor, access, sizeof(access)) || ((access[0] != 'L') && (access[0] != 'S')) ||
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = EMBED_SIZEOF(read), .val = 0);
+    if (!line_word(cursor, access, EMBED_SIZEOF(access)) || ((access[0] != 'L') && (access[0] != 'S')) ||
         !line_unsigned(cursor, &read.address_first) || !line_unsigned(cursor, &read.address_bits) ||
         !line_unsigned(cursor, &read.offset_first) || !line_unsigned(cursor, &read.offset_bits) ||
         !line_number(cursor, 1, &read.named_low) || !line_number(cursor, 1, &read.named_high))
@@ -273,7 +273,7 @@ void khw_seed_entered_printed(const KhwAnswered *form)
     char relation[64];
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "    seed ");
-    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, sizeof(relation)), 14u);
+    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, EMBED_SIZEOF(relation)), 14u);
     mmgr_line_put(output_line, " ");
     mmgr_line_hex(output_line, form->low, 16u);
     mmgr_line_put(output_line, " ");
@@ -333,7 +333,7 @@ int khw_late_answered(const char *path, const char *operation)
     static KscFile s_file;
     static KscRow s_row;
     char question[64];
-    VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
+    VerbaLinea question_line = mmgr_line_over(question, EMBED_SIZEOF(question));
     mmgr_line_put(&question_line, "late ");
     mmgr_line_put(&question_line, operation);
     mmgr_line_ch(&question_line, ' ');
@@ -367,7 +367,7 @@ void khw_late_written(const char *path, const char *operation, const char *row)
 {
     static KscFile s_file;
     char prefix[64];
-    VerbaLinea prefix_line = mmgr_line_over(prefix, sizeof(prefix));
+    VerbaLinea prefix_line = mmgr_line_over(prefix, EMBED_SIZEOF(prefix));
     mmgr_line_put(&prefix_line, "late ");
     mmgr_line_put(&prefix_line, operation);
     (void)mmgr_line_finish(&prefix_line);
@@ -389,7 +389,7 @@ void khw_late_written(const char *path, const char *operation, const char *row)
     else if (removed.lines != 0u)
     {
         char krf[1200];
-        krf_path_beside(path, krf, sizeof(krf));
+        krf_path_beside(path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -430,7 +430,7 @@ void khw_reach_written(const char *path, const char *question, const char *row)
     else if (removed.lines != 0u)
     {
         char krf[1200];
-        krf_path_beside(path, krf, sizeof(krf));
+        krf_path_beside(path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -470,7 +470,7 @@ void khw_stale_written(const char *path, const char *const *rows, unsigned int c
     else if (removed.lines != 0u)
     {
         char krf[1200];
-        krf_path_beside(path, krf, sizeof(krf));
+        krf_path_beside(path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -515,7 +515,7 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
         const unsigned int want_tied = 1u - pass;
         unsigned long long at = 0ULL;
         char line[512];
-        while (line_read(bytes, size, &at, line, sizeof(line)))
+        while (line_read(bytes, size, &at, line, EMBED_SIZEOF(line)))
         {
             char operation[64];
             char types[256];
@@ -525,9 +525,9 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
             const char *opening = line + 5;
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "form ", .ci = EMBED_FALSE) ||
-                !khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
-                                    &listed_high) ||
-                (((listed_low ^ *low) & key) != 0ULL) || !line_word(&opening, runs, sizeof(runs)))
+                !khw_form_line_read(&opening, operation, EMBED_SIZEOF(operation), types, EMBED_SIZEOF(types),
+                                    &listed_low, &listed_high) ||
+                (((listed_low ^ *low) & key) != 0ULL) || !line_word(&opening, runs, EMBED_SIZEOF(runs)))
             {
                 continue;
             }
@@ -603,7 +603,7 @@ static void khw_form_line_begun(VerbaLinea *output_line, const KhwAnswered *form
 {
     char relation[64];
     mmgr_line_put(output_line, "    ");
-    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, sizeof(relation)), 14u);
+    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, EMBED_SIZEOF(relation)), 14u);
     mmgr_line_put(output_line, " ");
     mmgr_line_hex(output_line, form->low, 16u);
     mmgr_line_put(output_line, " ");

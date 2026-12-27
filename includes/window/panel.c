@@ -63,7 +63,7 @@ EMBED_INLINE void layout_run(const PanelCtx *args)
     const char *text = args->text;
     unsigned long long length = args->length;
     Color color = args->color;
-    if (args->layout->raster != NULL)
+    if (args->layout->raster != EMBED_NULL)
     {
         const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = face, .size = size,
                                         .top = args->layout->y, .pixel_height = args->pixel_height);
@@ -265,7 +265,7 @@ int panel_markdown(const PanelRasterCfg *args)
             }
             const int margin =
                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_RULE, .scale = scale);
-            if (args->raster != NULL)
+            if (args->raster != EMBED_NULL)
             {
                 EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                            .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,

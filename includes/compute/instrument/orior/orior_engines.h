@@ -95,7 +95,7 @@ extern "C"
     /**
      * @brief The AVX2 engine, which answers thirty-two alignments for each compare.
      *
-     * @return A pointer to the engine, or NULL where this processor does not carry AVX2.
+     * @return A pointer to the engine, or EMBED_NULL where this processor does not carry AVX2.
      * @note Queries the processor, and does not trust the build.
      */
     const OriorSteerEngine *orior_steer_avx2_engine(void);
@@ -111,7 +111,7 @@ extern "C"
     /**
      * @brief The AVX-512 engine, which answers sixty-four alignments for each compare.
      *
-     * @return A pointer to the engine, or NULL where this processor does not carry AVX-512.
+     * @return A pointer to the engine, or EMBED_NULL where this processor does not carry AVX-512.
      * @note Queries the processor, and does not trust the build. No machine here runs it. The name
      *       that it carries reads avx512-unrun.
      */
@@ -144,7 +144,7 @@ extern "C"
     /**
      * @brief The SVE engine, which answers one vector of alignments for each compare.
      *
-     * @return A pointer to the engine, or NULL where the kernel does not report SVE. No machine here
+     * @return A pointer to the engine, or EMBED_NULL where the kernel does not report SVE. No machine here
      *         runs it. The name that it carries reads sve-unrun.
      * @note The test reads the kernel capability word, because ARM has no cpuid.
      */
@@ -179,7 +179,7 @@ extern "C"
     /**
      * @brief The CUDA engine, one alignment for each thread, over the whole object.
      *
-     * @return A pointer to the engine, or NULL where no device answered.
+     * @return A pointer to the engine, or EMBED_NULL where no device answered.
      * @note Not in orior_steer_best_engine. A descent calls the scan once for each candidate, and the
      *       survivor vector changes at each level. A host to device copy at each call would cost more
      *       than the scan saves on all but the largest objects. The suite grades the arm against

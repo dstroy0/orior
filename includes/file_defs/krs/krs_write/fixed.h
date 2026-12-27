@@ -20,8 +20,8 @@
 // register.
 //
 // A given line a row replaces with another text goes into the part's .krf beside the .ksc (krf.h). `krs_path` may be
-// NULL or name no file, and then the ruleset gives nothing. The four with neither go into `missing`, `room` bytes,
-// apart by ", ", and `missing` is empty if none is. Return the count written.
+// EMBED_NULL or name no file, and then the ruleset gives nothing. The four with neither go into `missing`, `room`
+// bytes, apart by ", ", and `missing` is empty if none is. Return the count written.
 unsigned int krs_fixed_written(char *out, embed_word cap, embed_word *at, const char *ksc_path, const char *krs_path,
                                char *missing, embed_word room);
 

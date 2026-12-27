@@ -136,7 +136,7 @@ static int check_against(unsigned int rule, unsigned long long above_rows, unsig
     check_reference(rule, 2ULL, above_rows, above_columns, rows, columns);
     return check_made(rule, 2ULL, above_rows, above_columns, rows, columns) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_reference,
-                       .bytes = (embed_word)(2ULL * rows * columns * sizeof(unsigned short))) == 0);
+                       .bytes = (embed_word)(2ULL * rows * columns * EMBED_SIZEOF(unsigned short))) == 0);
 }
 
 // the first sample of weight of pixel `at` by the rule's taps: linear's low tap, area's first unit, mean's 2 at
@@ -235,7 +235,7 @@ int program_main(int count, char **words)
     }
     // a 2 x 4 plane, halved: each rule's sums by hand
     static const unsigned short small[8] = {0, 1, 2, 3, 10, 13, 20, 21};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_above, .src = small, .bytes = sizeof(small));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_above, .src = small, .bytes = EMBED_SIZEOF(small));
     // mean: (0 + 1 + 10 + 13 + 2) / 4 = 6 and (2 + 3 + 20 + 21 + 2) / 4 = 12
     check_line("mean", "a 2 x 4 plane halves to 6 and 12",
                check_made(TOWER_LEVEL_MEAN, 1ULL, 2ULL, 4ULL, 1ULL, 2ULL) && (s_out[0] == 6u) && (s_out[1] == 12u));
@@ -247,7 +247,7 @@ int program_main(int count, char **words)
                check_made(TOWER_LEVEL_LINEAR, 1ULL, 2ULL, 4ULL, 1ULL, 2ULL) && (s_out[0] == 6u) && (s_out[1] == 12u));
     // 3 to 2 on x: the centers sit at 0.25 and 1.75 source pixels. Row 0 gives (0 x 3 + 1) / 4 and (1 + 2 x 3) / 4
     static const unsigned short three[3] = {0, 4, 8};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_above, .src = three, .bytes = sizeof(three));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_above, .src = three, .bytes = EMBED_SIZEOF(three));
     check_line("linear", "3 pixels to 2 give 1 and 7",
                check_made(TOWER_LEVEL_LINEAR, 1ULL, 1ULL, 3ULL, 1ULL, 2ULL) && (s_out[0] == 1u) && (s_out[1] == 7u));
     // area 3 to 2: (0 x 2 + 4 x 1) / 3 = 1.33 and (4 x 1 + 8 x 2) / 3 = 6.67
@@ -255,25 +255,25 @@ int program_main(int count, char **words)
                check_made(TOWER_LEVEL_AREA, 1ULL, 1ULL, 3ULL, 1ULL, 2ULL) && (s_out[0] == 1u) && (s_out[1] == 7u));
     // rounding: 1, 2 to 1 pixel is 1.5, and half goes up
     static const unsigned short half[2] = {1, 2};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_above, .src = half, .bytes = sizeof(half));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_above, .src = half, .bytes = EMBED_SIZEOF(half));
     check_line("linear", "a sum at an exact half rounds up",
                check_made(TOWER_LEVEL_LINEAR, 1ULL, 1ULL, 2ULL, 1ULL, 1ULL) && (s_out[0] == 2u));
 
     check_fill(2ULL * 9ULL * 13ULL);
     const int same = check_made(TOWER_LEVEL_LINEAR, 2ULL, 9ULL, 13ULL, 9ULL, 13ULL) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_above,
-                                 .bytes = (embed_word)(2ULL * 9ULL * 13ULL * sizeof(unsigned short))) == 0);
+                                 .bytes = (embed_word)(2ULL * 9ULL * 13ULL * EMBED_SIZEOF(unsigned short))) == 0);
     check_line("linear", "a level of the same size is the level above", same);
     check_line("area", "a level of the same size is the level above",
                check_made(TOWER_LEVEL_AREA, 2ULL, 9ULL, 13ULL, 9ULL, 13ULL) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_above,
-                               .bytes = (embed_word)(2ULL * 9ULL * 13ULL * sizeof(unsigned short))) == 0));
+                               .bytes = (embed_word)(2ULL * 9ULL * 13ULL * EMBED_SIZEOF(unsigned short))) == 0));
 
     // the organoid store's steps, cut to fit, and steps of every remainder
     static const unsigned long long sizes[][4] = {{39, 61, 19, 30}, {19, 30, 9, 15}, {47, 64, 23, 32},
                                                   {64, 64, 32, 32}, {7, 5, 3, 2},    {7, 5, 1, 1},
                                                   {5, 7, 4, 6},     {1, 9, 1, 4},    {33, 2, 16, 1}};
-    const unsigned int cases = (unsigned int)(sizeof(sizes) / sizeof(sizes[0]));
+    const unsigned int cases = (unsigned int)(EMBED_SIZEOF(sizes) / EMBED_SIZEOF(sizes[0]));
     int linear = 1;
     int area = 1;
     int mean = 1;

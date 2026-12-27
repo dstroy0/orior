@@ -18,9 +18,9 @@
 
 // what the command printed on its output and on its errors, each line ended by a newline
 static char s_out_text[1u << 16u];
-static VerbaLinea s_out = {s_out_text, sizeof(s_out_text), 0ULL};
+static VerbaLinea s_out = {s_out_text, EMBED_SIZEOF(s_out_text), 0ULL};
 static char s_err_text[1u << 16u];
-static VerbaLinea s_err = {s_err_text, sizeof(s_err_text), 0ULL};
+static VerbaLinea s_err = {s_err_text, EMBED_SIZEOF(s_err_text), 0ULL};
 
 // What the test's calls give. They give the tree or none, the run's JSON, bash or none, and the spawn's start and
 // exit. They also give a validation's report, a format's JSON or its failure, and a write's failure
@@ -46,10 +46,10 @@ static unsigned int s_grants;
 static void long_put(VerbaLinea *out, unsigned long long bytes)
 {
     static char s_x[1u << 16u];
-    memor.set(&(MemoriaCfg){.dst = s_x, .val = 'x', .bytes = sizeof(s_x)});
-    for (unsigned long long put = 0ULL; put < bytes; put += sizeof(s_x))
+    memor.set(&(MemoriaCfg){.dst = s_x, .val = 'x', .bytes = EMBED_SIZEOF(s_x)});
+    for (unsigned long long put = 0ULL; put < bytes; put += EMBED_SIZEOF(s_x))
     {
-        mmgr_line_put_n(out, s_x, ((bytes - put) < sizeof(s_x)) ? (bytes - put) : sizeof(s_x));
+        mmgr_line_put_n(out, s_x, ((bytes - put) < EMBED_SIZEOF(s_x)) ? (bytes - put) : EMBED_SIZEOF(s_x));
     }
 }
 
@@ -115,17 +115,17 @@ static int language_given(const CliFormatCfg *args)
         : ((length >= 3ULL) &&
            cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 3ULL, .other = ".py", .cap = POOL_BYTES}))
             ? "python"
-            : NULL;
-    if (id != NULL)
+            : EMBED_NULL;
+    if (id != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->id, .src = id, .bytes = CLI_UNITY_LENGTH(id) + 1ULL});
     }
-    return id != NULL;
+    return id != EMBED_NULL;
 }
 
 static int run_line_given(const CliRunFileCfg *args)
 {
-    if (s_run_json == NULL)
+    if (s_run_json == EMBED_NULL)
     {
         why_put(args->err_msg, "no runner line");
         return 0;
@@ -151,8 +151,8 @@ static int bash_given(const RunnerNameCfg *args)
 
 static int spawn_given(const WordsErrMsgSettingsCtx *args)
 {
-    VerbaLinea words = {s_spawn_words, sizeof(s_spawn_words), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea words = {s_spawn_words, EMBED_SIZEOF(s_spawn_words), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_ch(&words, ' ');
         mmgr_line_put(&words, args->words[at]);
@@ -182,7 +182,7 @@ static int tool_for_given(const CliValidateCfg *args)
 static int validate_given(const CliValidatePathCfg *args)
 {
     if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->path, .cap = POOL_BYTES, .other = "broken", .other_cap = POOL_BYTES}) != NULL)
+            .src = args->path, .cap = POOL_BYTES, .other = "broken", .other_cap = POOL_BYTES}) != EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "the checker failed");
         return 0;
@@ -241,7 +241,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -389,7 +389,7 @@ void test_run_file_of_a_language_with_no_runner_names_the_file(void)
 void test_run_file_whose_runner_has_no_line_says_why(void)
 {
     const char *const words[1] = {"a.py"};
-    s_run_json = NULL;
+    s_run_json = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(NO_CODE,
                           command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("no runner line\n", s_err_text);
@@ -433,8 +433,8 @@ void test_run_file_ended_by_a_signal_or_that_cannot_spawn_has_no_code(void)
 void test_a_file_named_past_the_length_of_a_path_is_taken_as_named(void)
 {
     static char s_long[PATH_MAX_LEN + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     const char *const words[1] = {s_long};
     TEST_ASSERT_EQUAL_INT(NO_CODE,
                           command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
@@ -461,7 +461,7 @@ void test_a_reason_past_its_buffer_is_left_out(void)
     s_tree_found = 0;
     (void)command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u});
     s_tree_found = 1;
-    s_run_json = NULL;
+    s_run_json = EMBED_NULL;
     (void)command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u});
     s_run_json = "{\"line\": \"python3 a.py\"}";
     s_bash_found = 0;
@@ -480,8 +480,8 @@ void test_a_reason_past_its_buffer_is_left_out(void)
 void test_a_file_named_past_a_line_is_named_in_no_line(void)
 {
     static char s_word[(1u << 16u) + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'w', .bytes = sizeof(s_word) - 1u});
-    s_word[sizeof(s_word) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'w', .bytes = EMBED_SIZEOF(s_word) - 1u});
+    s_word[EMBED_SIZEOF(s_word) - 1u] = '\0';
     const char *const words[1] = {s_word};
     TEST_ASSERT_EQUAL_INT(NO_CODE,
                           command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
@@ -491,9 +491,9 @@ void test_a_file_named_past_a_line_is_named_in_no_line(void)
 void test_a_file_whose_path_cannot_be_made_full_is_taken_as_named_up_to_a_path(void)
 {
     static char s_word[PATH_MAX_LEN + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'v', .bytes = sizeof(s_word) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'v', .bytes = EMBED_SIZEOF(s_word) - 1u});
     s_word[0] = '!';
-    s_word[sizeof(s_word) - 1u] = '\0';
+    s_word[EMBED_SIZEOF(s_word) - 1u] = '\0';
     const char *const words[2] = {"!short.txt", s_word};
     TEST_ASSERT_EQUAL_INT(NO_CODE,
                           command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
@@ -537,7 +537,7 @@ void test_a_run_whose_cell_of_the_path_the_pool_refuses_runs_nothing(void)
 void test_a_finding_or_verdict_past_a_line_prints_an_empty_line(void)
 {
     static char s_long_report[(1u << 17u) + 256u];
-    VerbaLinea report = {s_long_report, sizeof(s_long_report), 0ULL};
+    VerbaLinea report = {s_long_report, EMBED_SIZEOF(s_long_report), 0ULL};
     mmgr_line_put(&report, "{\"findings\": [{\"message\": \"");
     long_put(&report, (1u << 16u) + 16u);
     mmgr_line_put(&report, "\"}], \"verdict\": \"");
@@ -714,7 +714,7 @@ void test_format_writes_a_file_that_changes_and_names_it(void)
     const char *const words[1] = {file};
     TEST_ASSERT_EQUAL_INT(0, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("a.c", s_out_text);
-    const unsigned long long size = qry_member_file_read(file, (unsigned char *)read, sizeof(read) - 1u);
+    const unsigned long long size = qry_member_file_read(file, (unsigned char *)read, EMBED_SIZEOF(read) - 1u);
     read[size] = '\0';
     TEST_ASSERT_EQUAL_STRING("int x;\n", read);
 }

@@ -10,8 +10,8 @@
 // its printers, accepts a job and cancels one. The server tests run where ORIOR_CUPS names a server as host:port
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/print/ipp.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/print/ipp.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliIppMessage s_message;
@@ -57,7 +57,7 @@ static void message_encoded(void)
     EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_message, .name = "orientation-requested");
     EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &s_message, .type = CLI_IPP_ENUM,
                .value = 4);
-    VerbaLinea bytes = {s_bytes, sizeof(s_bytes), 0ULL};
+    VerbaLinea bytes = {s_bytes, EMBED_SIZEOF(s_bytes), 0ULL};
     EMBED_CALL(cli_ipp_message_out_verba_linea.encode, CliIppMessageOutVerbaLineaCfg, .message_read = &s_message,
                .out_verba_linea_pointer = &bytes);
     mmgr_line_put(&bytes, "%PDF-1.4");
@@ -75,7 +75,7 @@ static void message_decoded(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_message_allocated = 0;
 }
 
@@ -84,9 +84,11 @@ void tearDown(void)
     if (s_message_allocated)
     {
         g_platform_guard->buf_release(s_message.group, g_ipp_owner);
-        *(&s_message) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+        *(&s_message) = (CliIppMessage){0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u,   0u, EMBED_NULL,
+                                        0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
         g_platform_guard->buf_release(s_back.group, g_ipp_owner);
-        *(&s_back) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+        *(&s_back) = (CliIppMessage){0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u,   0u, EMBED_NULL,
+                                     0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     }
 }
 
@@ -161,9 +163,11 @@ void test_a_messages_memory_is_released_once_it_is_done(void)
     message_decoded();
     const unsigned long long in_use = mmgr_owner_in_use(g_ipp_owner);
     g_platform_guard->buf_release(s_message.group, g_ipp_owner);
-    *(&s_message) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+    *(&s_message) = (CliIppMessage){0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u,   0u, EMBED_NULL,
+                                    0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     g_platform_guard->buf_release(s_back.group, g_ipp_owner);
-    *(&s_back) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+    *(&s_back) = (CliIppMessage){0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u,   0u, EMBED_NULL,
+                                 0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     s_message_allocated = 0;
     TEST_ASSERT_NOT_EQUAL(0ULL, in_use);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_ipp_owner));

@@ -37,7 +37,7 @@ AnswerTally answer_tally_read(const AnswerBracket *host, unsigned int cases, uns
     {
         const AnswerRead read =
             answer_read(&host[place], outcome, (outcome == (unsigned int)RUN_ANSWERED) ? answered[place] : 0ULL);
-        if (reads != NULL)
+        if (reads != EMBED_NULL)
         {
             reads[place] = read;
         }

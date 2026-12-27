@@ -229,7 +229,7 @@ int reddo2d_edit_mesh_resized(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditMesh));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     to->width = size[0];
     to->height = size[1];
     const int kept = (args->options & REDDO2D_MESH_CONTENTS) != 0u;
@@ -245,6 +245,7 @@ int reddo2d_edit_mesh_resized(const Reddo2dEditCfg *args)
 
 int reddo2d_edit_mesh_reset(const Reddo2dEditCfg *args)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = args->mesh_read, .bytes = sizeof(Reddo2dEditMesh));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = args->mesh_read,
+               .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     return edit_mesh_renewed(args, args->mesh_out);
 }

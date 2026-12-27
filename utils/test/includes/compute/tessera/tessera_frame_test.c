@@ -23,7 +23,7 @@ static const unsigned int s_frame_types[12] = {1u, 2u, 3u, 4u, 5u, 16u, 17u, 18u
 
 static void frame_test_fill(FrameTestStream *stream, TesseraFrame *frame)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = EMBED_SIZEOF(*frame), .val = 0);
     frame->magic = TESSERA_MAGIC;
     frame->version = TESSERA_VERSION;
     // the remainder takes the draw below twelve before it indexes the table
@@ -88,7 +88,7 @@ static unsigned long long frame_test_round_trip(unsigned long long *failed)
 static unsigned long long frame_test_layout(unsigned long long *failed)
 {
     TesseraFrame frame;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &frame, .bytes = sizeof(frame), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &frame, .bytes = EMBED_SIZEOF(frame), .val = 0);
     frame.magic = TESSERA_MAGIC;
     frame.version = TESSERA_VERSION;
     frame.type = TESSERA_REQUEST_SUBMIT;

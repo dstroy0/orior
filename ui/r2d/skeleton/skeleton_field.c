@@ -39,7 +39,7 @@ R2dSkeletonFieldOwner r2d_skeleton_field_owner(const R2dSkeletonFieldCfg *args)
         {R2D_SKELETON_FIELD_OF_SLIDER, R2D_SKELETON_FIELD_SLIDER},
     };
     R2dSkeletonFieldOwner found = s_firsts[0];
-    for (unsigned int at = 0u; at < (sizeof(s_firsts) / sizeof(s_firsts[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_firsts) / EMBED_SIZEOF(s_firsts[0])); at += 1u)
     {
         found = (args->field >= s_firsts[at].at) ? s_firsts[at] : found;
     }

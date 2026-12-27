@@ -10,7 +10,8 @@ int ipc_frame_read(const IpcErrMsgEndCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     unsigned char head[4];
-    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = head, .size = sizeof(head)))
+    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = head,
+                    .size = EMBED_SIZEOF(head)))
     {
         mmgr_line_put(args->err_msg, command_line_message("interface.interface-s-end-closed"));
         return IPC_FRAME_BROKEN;
@@ -60,9 +61,9 @@ int ipc_frame_write(const IpcEndCtx *args)
                                    (unsigned char)((args->size >> 24u) & 0xffu)};
     // the region goes with the frame's first byte, its length's
     return EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = args->end, .bytes_read = head,
-                      .size = sizeof(head), .region = args->region) &&
+                      .size = EMBED_SIZEOF(head), .region = args->region) &&
            EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = args->end, .bytes_read = args->bytes,
-                      .size = args->size, .region = NULL);
+                      .size = args->size, .region = EMBED_NULL);
 }
 
 unsigned long long ipc_field_end(const IpcFrameCfg *args)
@@ -78,13 +79,13 @@ unsigned long long ipc_field_end(const IpcFrameCfg *args)
 
 int ipc_transfer(const IpcErrMsgSizeCtx *args)
 {
-    if (args->size != sizeof(IpcTransfer))
+    if (args->size != EMBED_SIZEOF(IpcTransfer))
     {
         mmgr_line_put(args->err_msg, command_line_message("interface.transfer-names-length"));
         return 0;
     }
     IpcTransfer transfer;
-    memor.cpy(&(MemoriaCfg){.dst = &transfer, .src = args->transfer, .bytes = sizeof(transfer)});
+    memor.cpy(&(MemoriaCfg){.dst = &transfer, .src = args->transfer, .bytes = EMBED_SIZEOF(transfer)});
     *args->length_pointer = transfer.length;
     *args->handle_pointer = transfer.handle;
     return 1;

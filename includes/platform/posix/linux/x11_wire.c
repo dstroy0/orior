@@ -165,7 +165,7 @@ void x11_put_i32(X11Wire *wire, int value)
     x11_put32(wire, (embed_u32)value);
 }
 
-// `count` bytes of `bytes`, or of 0 where `bytes` is NULL
+// `count` bytes of `bytes`, or of 0 where `bytes` is EMBED_NULL
 void x11_put_bytes(X11Wire *wire, const void *bytes, unsigned long long count)
 {
     const unsigned char *from = bytes;
@@ -178,7 +178,7 @@ void x11_put_bytes(X11Wire *wire, const void *bytes, unsigned long long count)
         const unsigned long long room = X11_OUT_BYTES - wire->out_used;
         // Explicit cast takes a part that the room bounds
         const unsigned int part = (unsigned int)((count < room) ? count : room);
-        if (from != NULL)
+        if (from != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = wire->out + wire->out_used, .src = from, .bytes = part);
             from += part;
@@ -260,7 +260,7 @@ static int x11_fill(X11Wire *wire, int wait)
     }
 }
 
-// `count` bytes of the server into `out`, or passed over where `out` is NULL, with a wait for them: 1, or 0
+// `count` bytes of the server into `out`, or passed over where `out` is EMBED_NULL, with a wait for them: 1, or 0
 static int x11_take(X11Wire *wire, void *out, unsigned long long count)
 {
     unsigned char *to = out;
@@ -273,7 +273,7 @@ static int x11_take(X11Wire *wire, void *out, unsigned long long count)
         const unsigned long long held = wire->in_end - wire->in_at;
         // Explicit cast takes a part that the buffer bounds
         const unsigned int part = (unsigned int)((count < held) ? count : held);
-        if (to != NULL)
+        if (to != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = wire->in + wire->in_at, .bytes = part);
             to += part;
@@ -289,7 +289,7 @@ void x11_reply_done(X11Wire *wire)
 {
     if (wire->reply_left > 0ULL)
     {
-        (void)x11_take(wire, NULL, wire->reply_left);
+        (void)x11_take(wire, EMBED_NULL, wire->reply_left);
         wire->reply_left = 0ULL;
     }
 }
@@ -359,7 +359,7 @@ static int x11_packet(X11Wire *wire, embed_u64 awaited, unsigned char head[32])
             wire->reply_left = tail;
             return X11_PACKET_REPLY;
         }
-        return x11_take(wire, NULL, tail) ? X11_PACKET_OTHER : X11_PACKET_BROKEN;
+        return x11_take(wire, EMBED_NULL, tail) ? X11_PACKET_OTHER : X11_PACKET_BROKEN;
     }
     if (head[0] == 0u)
     {
@@ -385,7 +385,7 @@ static int x11_packet(X11Wire *wire, embed_u64 awaited, unsigned char head[32])
             (unsigned long long)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 4, .width = MMGR_ENDIAN_32) *
             4ULL;
         const unsigned long long retained = (tail < (X11_EVENT_BYTES - 32u)) ? tail : (X11_EVENT_BYTES - 32u);
-        if (!x11_take(wire, record + 32, retained) || !x11_take(wire, NULL, tail - retained))
+        if (!x11_take(wire, record + 32, retained) || !x11_take(wire, EMBED_NULL, tail - retained))
         {
             return X11_PACKET_BROKEN;
         }
@@ -474,7 +474,7 @@ unsigned int x11_wire_pending(X11Wire *wire)
 // the event of the record `record` of `bytes` bytes decoded into `event`
 static void x11_event_decoded(const unsigned char *record, unsigned int bytes, X11Event *event)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = event, .val = 0, .bytes = sizeof(*event));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = event, .val = 0, .bytes = EMBED_SIZEOF(*event));
     event->code = record[0] & 0x7fu;
     event->detail = record[1];
     event->record = record;
@@ -636,9 +636,9 @@ static int x11_display_path(const char *name, X11Display *display)
 // DISPLAY parsed into `display`: 1, or 0 where there is none or it names no display
 static int x11_display_parsed(X11Display *display)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = display, .val = 0, .bytes = sizeof(*display));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = display, .val = 0, .bytes = EMBED_SIZEOF(*display));
     const char *name = kernel_getenv("DISPLAY");
-    if ((name == NULL) || (name[0] == '\0'))
+    if ((name == EMBED_NULL) || (name[0] == '\0'))
     {
         return 0;
     }
@@ -659,7 +659,7 @@ static int x11_display_parsed(X11Display *display)
     unsigned int from = 0u;
     if (slash < length)
     {
-        if (slash >= sizeof(display->protocol))
+        if (slash >= EMBED_SIZEOF(display->protocol))
         {
             return 0;
         }
@@ -828,8 +828,8 @@ static int x11_stream_connected(int family, const void *address, kernel_socklen 
         return -1;
     }
     const int on = 1;
-    (void)kernel_setsockopt(descriptor, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &on, sizeof(on));
-    (void)kernel_setsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_KEEPALIVE, &on, sizeof(on));
+    (void)kernel_setsockopt(descriptor, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &on, EMBED_SIZEOF(on));
+    (void)kernel_setsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_KEEPALIVE, &on, EMBED_SIZEOF(on));
     int answer = kernel_connect(descriptor, address, length);
     while ((answer != 0) && (kernel_error_last() == KERNEL_EINTR))
     {
@@ -870,11 +870,11 @@ static int x11_open_tcp(const X11Display *display, unsigned int port, X11Peer *p
         length -= 2u;
     }
     KernelAddressIp6 six;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &six, .val = 0, .bytes = sizeof(six));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &six, .val = 0, .bytes = EMBED_SIZEOF(six));
     if (x11_ip6_parsed(host, length, six.sin6_addr))
     {
 #if defined(__APPLE__)
-        six.sin6_len = sizeof(six);
+        six.sin6_len = EMBED_SIZEOF(six);
 #endif
         six.sin6_family = KERNEL_AF_INET6;
         // Explicit cast narrows the port, which a port of TCP holds in 16 bits
@@ -882,7 +882,7 @@ static int x11_open_tcp(const X11Display *display, unsigned int port, X11Peer *p
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = peer->address, .src = six.sin6_addr, .bytes = 16u);
         peer->address_length = 16u;
         peer->family = X11_FAMILY_INTERNET6;
-        return x11_stream_connected(KERNEL_AF_INET6, &six, sizeof(six));
+        return x11_stream_connected(KERNEL_AF_INET6, &six, EMBED_SIZEOF(six));
     }
     char name[X11_HOST_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = host, .bytes = length);
@@ -895,7 +895,7 @@ static int x11_open_tcp(const X11Display *display, unsigned int port, X11Peer *p
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = peer->address, .src = &four.sin_addr.s_addr, .bytes = 4u);
     peer->address_length = 4u;
     peer->family = X11_FAMILY_INTERNET;
-    return x11_stream_connected(KERNEL_AF_INET, &four, sizeof(four));
+    return x11_stream_connected(KERNEL_AF_INET, &four, EMBED_SIZEOF(four));
 }
 
 // A connection of the local socket at `path`, with its send buffer raised to 64 KiB as _xcb_open_unix raises it: the
@@ -903,9 +903,9 @@ static int x11_open_tcp(const X11Display *display, unsigned int port, X11Peer *p
 static int x11_open_unix(const char *path, X11Peer *peer)
 {
     KernelAddressLocal local;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &local, .val = 0, .bytes = sizeof(local));
-    const unsigned int length = x11_length(path, sizeof(local.sun_path));
-    if (length >= sizeof(local.sun_path))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &local, .val = 0, .bytes = EMBED_SIZEOF(local));
+    const unsigned int length = x11_length(path, EMBED_SIZEOF(local.sun_path));
+    if (length >= EMBED_SIZEOF(local.sun_path))
     {
         return -1;
     }
@@ -917,14 +917,14 @@ static int x11_open_unix(const char *path, X11Peer *peer)
         return -1;
     }
     int buffer = 0;
-    kernel_socklen size = sizeof(buffer);
+    kernel_socklen size = EMBED_SIZEOF(buffer);
     if ((kernel_getsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_SNDBUF, &buffer, &size) == 0) &&
         (buffer < (64 * 1024)))
     {
         buffer = 64 * 1024;
-        (void)kernel_setsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_SNDBUF, &buffer, sizeof(buffer));
+        (void)kernel_setsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_SNDBUF, &buffer, EMBED_SIZEOF(buffer));
     }
-    if (kernel_connect(descriptor, &local, sizeof(local)) != 0)
+    if (kernel_connect(descriptor, &local, EMBED_SIZEOF(local)) != 0)
     {
         (void)kernel_close(descriptor);
         return -1;
@@ -954,7 +954,7 @@ static int x11_open(const X11Display *display, X11Peer *peer)
         return -1;
     }
     char path[X11_PATH_BYTES];
-    const unsigned int base = sizeof(X11_UNIX_BASE) - 1u;
+    const unsigned int base = EMBED_SIZEOF(X11_UNIX_BASE) - 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = X11_UNIX_BASE, .bytes = base);
     (void)x11_decimal_text(display->display, path + base);
     int descriptor = x11_open_unix(path, peer);
@@ -976,14 +976,14 @@ typedef struct
     unsigned int end;
 } X11AuthFile;
 
-// `count` bytes of the file into `out`, or passed over where `out` is NULL: 1, or 0 at its end
+// `count` bytes of the file into `out`, or passed over where `out` is EMBED_NULL: 1, or 0 at its end
 static int x11_auth_take(X11AuthFile *file, unsigned char *out, unsigned int count)
 {
     while (count > 0u)
     {
         if (file->at == file->end)
         {
-            const kernel_ssize got = kernel_read(file->descriptor, file->bytes, sizeof(file->bytes));
+            const kernel_ssize got = kernel_read(file->descriptor, file->bytes, EMBED_SIZEOF(file->bytes));
             if (got <= 0)
             {
                 return 0;
@@ -993,7 +993,7 @@ static int x11_auth_take(X11AuthFile *file, unsigned char *out, unsigned int cou
             file->end = (unsigned int)got;
         }
         const unsigned int part = ((file->end - file->at) < count) ? (file->end - file->at) : count;
-        if (out != NULL)
+        if (out != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file->bytes + file->at, .bytes = part);
             out += part;
@@ -1015,7 +1015,7 @@ static int x11_auth_field(X11AuthFile *file, unsigned char *out, unsigned int *l
         return 0;
     }
     *length = ((unsigned int)counted[0] << 8u) | counted[1];
-    return x11_auth_take(file, (*length <= X11_AUTH_FIELD_BYTES) ? out : NULL, *length);
+    return x11_auth_take(file, (*length <= X11_AUTH_FIELD_BYTES) ? out : EMBED_NULL, *length);
 }
 
 // whether a field read of `length` holds the `expected` bytes
@@ -1036,10 +1036,10 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
 {
     char path[1024];
     const char *const named = kernel_getenv("XAUTHORITY");
-    if ((named != NULL) && (named[0] != '\0'))
+    if ((named != EMBED_NULL) && (named[0] != '\0'))
     {
-        const unsigned int length = x11_length(named, sizeof(path));
-        if (length >= sizeof(path))
+        const unsigned int length = x11_length(named, EMBED_SIZEOF(path));
+        if (length >= EMBED_SIZEOF(path))
         {
             return 0u;
         }
@@ -1048,18 +1048,19 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
     else
     {
         const char *const home = kernel_getenv("HOME");
-        if (home == NULL)
+        if (home == EMBED_NULL)
         {
             return 0u;
         }
         // AuFileName.c writes no second slash after a home of "/"
-        const unsigned int length = ((home[0] == '/') && (home[1] == '\0')) ? 0u : x11_length(home, sizeof(path));
-        if ((length + sizeof("/.Xauthority")) > sizeof(path))
+        const unsigned int length = ((home[0] == '/') && (home[1] == '\0')) ? 0u : x11_length(home, EMBED_SIZEOF(path));
+        if ((length + EMBED_SIZEOF("/.Xauthority")) > EMBED_SIZEOF(path))
         {
             return 0u;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = home, .bytes = length);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length, .src = "/.Xauthority", .bytes = sizeof("/.Xauthority"));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length, .src = "/.Xauthority",
+                   .bytes = EMBED_SIZEOF("/.Xauthority"));
     }
     // the family and the address of the peer: a local socket and the loopback go as the host's own name
     unsigned int family = peer->family;
@@ -1084,11 +1085,11 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
     if (family == X11_FAMILY_LOCAL)
     {
         char host[X11_HOST_BYTES];
-        if (kernel_gethostname(host, sizeof(host)) != 0)
+        if (kernel_gethostname(host, EMBED_SIZEOF(host)) != 0)
         {
             return 0u;
         }
-        address_length = x11_length(host, sizeof(host));
+        address_length = x11_length(host, EMBED_SIZEOF(host));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address, .src = host, .bytes = address_length);
     }
     char number_text[12];
@@ -1154,9 +1155,9 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
     x11_put16(wire, cookie_length);
     x11_put16(wire, 0u);
     x11_put_bytes(wire, X11_COOKIE_NAME, name_length);
-    x11_put_bytes(wire, NULL, x11_pad(name_length));
+    x11_put_bytes(wire, EMBED_NULL, x11_pad(name_length));
     x11_put_bytes(wire, cookie, cookie_length);
-    x11_put_bytes(wire, NULL, x11_pad(cookie_length));
+    x11_put_bytes(wire, EMBED_NULL, x11_pad(cookie_length));
     unsigned char head[40];
     if (!x11_wire_flush(wire) || !x11_take(wire, head, 8ULL))
     {
@@ -1166,7 +1167,7 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
         (unsigned long long)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 6, .width = MMGR_ENDIAN_16) * 4ULL;
     if (head[0] != 1u)
     {
-        (void)x11_take(wire, NULL, rest);
+        (void)x11_take(wire, EMBED_NULL, rest);
         return 0;
     }
     if ((rest < 32ULL) || !x11_take(wire, head + 8, 32ULL))
@@ -1192,7 +1193,7 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
     wire->min_keycode = head[34];
     wire->max_keycode = head[35];
     const unsigned long long skipped = (unsigned long long)vendor + x11_pad(vendor);
-    if ((skipped > left) || !x11_take(wire, NULL, skipped))
+    if ((skipped > left) || !x11_take(wire, EMBED_NULL, skipped))
     {
         return 0;
     }
@@ -1271,7 +1272,7 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
             }
         }
     }
-    return retained && x11_take(wire, NULL, left);
+    return retained && x11_take(wire, EMBED_NULL, left);
 }
 
 X11Wire *x11_wire_open(void)
@@ -1279,25 +1280,25 @@ X11Wire *x11_wire_open(void)
     X11Display display;
     if (!x11_display_parsed(&display))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    X11Wire *wire = NULL;
-    for (unsigned int at = 0u; (wire == NULL) && (at < X11_WIRES); at += 1u)
+    X11Wire *wire = EMBED_NULL;
+    for (unsigned int at = 0u; (wire == EMBED_NULL) && (at < X11_WIRES); at += 1u)
     {
-        wire = s_wires[at].taken ? NULL : &s_wires[at];
+        wire = s_wires[at].taken ? EMBED_NULL : &s_wires[at];
     }
-    if (wire == NULL)
+    if (wire == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     X11Peer peer;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &peer, .val = 0, .bytes = sizeof(peer));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &peer, .val = 0, .bytes = EMBED_SIZEOF(peer));
     const int descriptor = x11_open(&display, &peer);
     if (descriptor < 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = wire, .val = 0, .bytes = sizeof(*wire));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = wire, .val = 0, .bytes = EMBED_SIZEOF(*wire));
     wire->taken = 1;
     wire->descriptor = descriptor;
     unsigned char cookie[X11_AUTH_FIELD_BYTES];
@@ -1305,7 +1306,7 @@ X11Wire *x11_wire_open(void)
     if (!x11_setup(wire, cookie, cookie_length, display.screen))
     {
         x11_wire_close(wire);
-        return NULL;
+        return EMBED_NULL;
     }
     return wire;
 }

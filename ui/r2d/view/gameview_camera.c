@@ -57,11 +57,11 @@ typedef struct
 
 static const CameraArrow s_arrows[] = {
     {"Left", CAMERA_KEY, 0}, {"Right", -CAMERA_KEY, 0}, {"Up", 0, CAMERA_KEY}, {"Down", 0, -CAMERA_KEY}};
-#define CAMERA_ARROWS ((unsigned int)(sizeof(s_arrows) / sizeof(s_arrows[0])))
+#define CAMERA_ARROWS ((unsigned int)(EMBED_SIZEOF(s_arrows) / EMBED_SIZEOF(s_arrows[0])))
 
 // the bytes of the word of Shift before the name of a key
 #define CAMERA_SHIFT "Shift+"
-#define CAMERA_SHIFT_BYTES (sizeof(CAMERA_SHIFT) - 1u)
+#define CAMERA_SHIFT_BYTES (EMBED_SIZEOF(CAMERA_SHIFT) - 1u)
 
 int gameview_camera_pressed(const GameviewCameraCfg *args)
 {

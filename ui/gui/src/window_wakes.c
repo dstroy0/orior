@@ -69,11 +69,11 @@ unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args)
         // a save that goes on, or the end of the rest of auto save
         cli_save_commands_due_ms(now_ms),
     };
-    _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
+    _Static_assert((EMBED_SIZEOF(deadlines) / EMBED_SIZEOF(deadlines[0])) == GUI_WINDOW_WAKES,
                    "each deadline of the window needs its name in gui_window_wake_names");
     unsigned long long earliest = 0ULL;
     s_wake_source = GUI_WINDOW_WAKES;
-    for (unsigned int index = 0u; index < (sizeof(deadlines) / sizeof(deadlines[0])); index += 1u)
+    for (unsigned int index = 0u; index < (EMBED_SIZEOF(deadlines) / EMBED_SIZEOF(deadlines[0])); index += 1u)
     {
         if ((deadlines[index] != 0ULL) && ((earliest == 0ULL) || (deadlines[index] < earliest)))
         {

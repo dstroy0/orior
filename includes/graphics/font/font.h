@@ -136,8 +136,8 @@ void font_outline(const FontGlyphMatrixCfg *args);
 // in `scratch` of `scratch_bytes`, as `font_rasterize_bytes` counts them. A mask too large for the capacity draws as
 // none.
 //
-// With `cover` NULL, the call only measures the mask. It sets its size and place, and draws nothing. The caller can
-// then take a cover of `width` by `height` and four more for it
+// With `cover` EMBED_NULL, the call only measures the mask. It sets its size and place, and draws nothing. The caller
+// can then take a cover of `width` by `height` and four more for it
 void font_rasterize(const FontContoursCfg *args);
 unsigned long long font_rasterize_bytes(const FontContoursCfg *args);
 

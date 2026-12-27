@@ -10,7 +10,7 @@
 #include "../engine/rmc/code_generator.h"
 
 // the C source's code generator a process retains, the one code_generator() keeps for c.krs, its ruleset read at its
-// first call to ruleset(). NULL where the pool holds no cell
+// first call to ruleset(). EMBED_NULL where the pool holds no cell
 CodeGenerator *c_target(void);
 
 #endif

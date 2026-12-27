@@ -26,10 +26,10 @@
 int program_main(int count, char **words)
 {
     const unsigned int offset = (count >= 2) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                        .src = words[1], .end = NULL, .base = 16)
+                                                                        .src = words[1], .end = EMBED_NULL, .base = 16)
                                              : MMIO_CHECK_BOOT_0;
     const unsigned int wanted = (count >= 3) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                        .src = words[2], .end = NULL, .base = 10)
+                                                                        .src = words[2], .end = EMBED_NULL, .base = 10)
                                              : 1u;
     const unsigned long long device = mmio_open();
     if (device == MMIO_DEVICE_NONE)
@@ -107,7 +107,7 @@ int program_main(int count, char **words)
             mmgr_line_put(output_line, ", revision ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(major), 1u);
                 const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
                 for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
@@ -121,7 +121,7 @@ int program_main(int count, char **words)
             }
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(minor), 1u);
                 const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
                 for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)

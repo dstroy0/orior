@@ -43,7 +43,7 @@ static inline embed_u8 bench_hex_digit(const char *hex, char digit)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "bench_hex: '");
             mmgr_line_ch(&error_line, (char)(digit));
             mmgr_line_put(&error_line, "' in \"");
@@ -72,7 +72,7 @@ static inline BenchHexBytes bench_hex_bytes(const char *hex)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "bench_hex: a text of ");
             mmgr_line_decimal(&error_line, (embed_u64)(length), 1u);
             mmgr_line_put(&error_line, " digits, past the ");

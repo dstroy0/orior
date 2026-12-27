@@ -14,10 +14,10 @@
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/compute/learn/tables_internal.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -52,8 +52,8 @@ static int read_state_of(const char *text, const char **mode)
             at += 1;
         }
     }
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    *mode = NULL;
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    *mode = EMBED_NULL;
     return EMBED_CALL(query_loops_err_msg_words_count_mode.read_state, QueryLoopsErrMsgWordsCountModeCfg,
                       .words = s_words, .count = count, .mode = mode, .err_msg = &err_msg);
 }
@@ -86,14 +86,14 @@ void tearDown(void)
 
 void test_architectures_alone_or_nothing_request_a_pull(void)
 {
-    const char *mode = NULL;
+    const char *mode = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(0, read_state_of("sm_86 sm_90", &mode));
     TEST_ASSERT_EQUAL_INT(0, read_state_of("", &mode));
 }
 
 void test_the_fields_of_a_table_are_a_read_state_of_one_architecture(void)
 {
-    const char *mode = NULL;
+    const char *mode = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(1, read_state_of("fields sm_86", &mode));
     TEST_ASSERT_EQUAL_STRING("spans", mode);
     TEST_ASSERT_EQUAL_INT(-1, read_state_of("fields sm_86 extra", &mode));
@@ -102,7 +102,7 @@ void test_the_fields_of_a_table_are_a_read_state_of_one_architecture(void)
 
 void test_a_read_state_of_encodings_is_of_two_words_and_a_banks_size(void)
 {
-    const char *mode = NULL;
+    const char *mode = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(1, read_state_of("read sm_86 --bank 0x174 0000460000047ab9 000fc80000000a00", &mode));
     TEST_ASSERT_EQUAL_STRING("class", mode);
     TEST_ASSERT_EQUAL_INT(-1, read_state_of("read sm_86 0000460000047ab9", &mode));
@@ -124,7 +124,7 @@ static char s_calls[8192];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -133,13 +133,14 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the architectures that the words want and their count. Then the exit code
-// of the capture and of the reader, and the architecture whose capture the funnel finds no tables in
+// The step that fails, EMBED_NULL for none. Then the architectures that the words want and their count. Then the exit
+// code of the capture and of the reader, and the architecture whose capture the funnel finds no tables in
 static const char *s_refused;
 static const char *const *s_arches;
 // the architecture that a case wants where it names none
@@ -156,8 +157,9 @@ static unsigned int s_capture_count;
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -211,7 +213,7 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->binary, .src = args->name, .cap = QUERY_PATH_MAX_LEN});
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "tool:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -237,7 +239,7 @@ static void print_given(const QueryTextCtx *args)
 static int names(const char *text, const char *word)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != NULL;
+               .src = text, .cap = POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
@@ -246,8 +248,8 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "tables_capture", .cap = 64u}) &&
         (s_capture_count < 2u))
     {
-        VerbaLinea line = {s_captures[s_capture_count], sizeof(s_captures[0]), 0ULL};
-        for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+        VerbaLinea line = {s_captures[s_capture_count], EMBED_SIZEOF(s_captures[0]), 0ULL};
+        for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
         {
             mmgr_line_put(&line, (at == 0u) ? "" : " ");
             mmgr_line_put(&line, args->words[at]);
@@ -257,12 +259,12 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     }
     const int funnel = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "orior_tables_funnel", .cap = 64u});
     const int reader = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "orior_tables_read", .cap = 64u});
-    const int empty = funnel && (s_empty != NULL) && names(args->words[1], s_empty);
+    const int empty = funnel && (s_empty != EMBED_NULL) && names(args->words[1], s_empty);
     *args->code = funnel ? (empty ? 3LL : 0LL) : (reader ? s_read_code : s_capture_code);
     if (reader)
     {
         // the reader's words after its program and the table: its mode, then the words that follow the architecture
-        for (unsigned int at = 2u; args->words[at] != NULL; at += 1u)
+        for (unsigned int at = 2u; args->words[at] != EMBED_NULL; at += 1u)
         {
             called(args->words[at]);
         }
@@ -302,7 +304,7 @@ static const QueryLoopsContextErrMsgNameRunNs s_test_runs = {.context_teed = ran
 static char s_case_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -313,17 +315,17 @@ static const char *why_read(void)
 static void tables_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_arches = s_one_arch;
     s_arch_count = 1u;
     s_capture_code = 0LL;
     s_read_code = 0LL;
-    s_empty = NULL;
+    s_empty = EMBED_NULL;
     s_captures[0][0] = '\0';
     s_captures[1][0] = '\0';
     s_capture_count = 0u;
     cli_unity_folder("tables_pull", s_case_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_case_root;
     s_err.at = 0ULL;
     s_why[0] = '\0';
@@ -334,12 +336,12 @@ static void table_written(const char *name)
 {
     char folder[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&line, s_case_root);
     mmgr_line_put(&line, "/" QUERY_TABLES_OUT "/tables");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
-    line = (VerbaLinea){path, sizeof(path), 0ULL};
+    line = (VerbaLinea){path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -353,7 +355,7 @@ static int tables(const char *text)
 {
     static char s_text[256];
     static const char *s_words[16];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = sizeof(s_text)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = EMBED_SIZEOF(s_text)});
     unsigned int count = 0u;
     for (char *at = s_text; (at[0] != '\0') && (count < 16u);)
     {
@@ -448,7 +450,7 @@ void test_a_pull_of_more_cubins_than_one_run_holds_runs_the_container_again(void
     static const char *s_list[40];
     for (unsigned int at = 0u; at < 40u; at += 1u)
     {
-        VerbaLinea line = {s_names[at], sizeof(s_names[0]), 0ULL};
+        VerbaLinea line = {s_names[at], EMBED_SIZEOF(s_names[0]), 0ULL};
         mmgr_line_put(&line, "sm_");
         mmgr_line_decimal(&line, 10ULL + at, 0u);
         (void)mmgr_line_finish(&line);
@@ -492,7 +494,7 @@ void test_a_pull_whose_tables_folder_is_not_made_funnels_nothing(void)
 {
     // a file where the tables' folder goes
     char out[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&line, s_case_root);
     mmgr_line_put(&line, "/" QUERY_TABLES_OUT);
     (void)mmgr_line_finish(&line);

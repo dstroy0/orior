@@ -18,19 +18,20 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
 {
     const unsigned int count = frame->leaf_count;
     unsigned int *const parent = (unsigned int *)platform_cell_taken(
-        ((embed_word)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     platform_cell_released(frame->object_of, platform_place_g_program_owner);
     platform_cell_released(frame->member_start, platform_place_g_program_owner);
     platform_cell_released(frame->members, platform_place_g_program_owner);
     // The objects last past this call with the frame, until the frame goes back. No call below the caller holds
     // that life: the persistent tier
-    frame->object_of = (unsigned int *)platform_cell_taken(((embed_word)count + 1u) * sizeof(unsigned int),
+    frame->object_of = (unsigned int *)platform_cell_taken(((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     frame->member_start = (unsigned int *)platform_cell_cleared(
-        (embed_word)count + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->members = (unsigned int *)platform_cell_taken(((embed_word)count + 1u) * sizeof(unsigned int),
+        (embed_word)count + 2u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    frame->members = (unsigned int *)platform_cell_taken(((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((parent == NULL) || (frame->object_of == NULL) || (frame->member_start == NULL) || (frame->members == NULL))
+    if ((parent == EMBED_NULL) || (frame->object_of == EMBED_NULL) || (frame->member_start == EMBED_NULL) ||
+        (frame->members == EMBED_NULL))
     {
         platform_cell_released(parent, platform_place_g_program_owner);
         return 0;
@@ -44,13 +45,13 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         const unsigned int left = frame->joined[2u * pair];
         const unsigned int right = frame->joined[2u * pair + 1u];
         int same_origin = 0;
-        if (frame->backward != NULL)
+        if (frame->backward != EMBED_NULL)
         {
             const int left_from = frame->backward[left];
             const int right_from = frame->backward[right];
             if ((left_from >= 0) && (right_from >= 0))
             {
-                if ((rules->merge_split != 0) && (previous != NULL))
+                if ((rules->merge_split != 0) && (previous != EMBED_NULL))
                 {
                     same_origin =
                         (previous->object_of[(unsigned int)left_from] == previous->object_of[(unsigned int)right_from]);
@@ -63,12 +64,12 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         }
         int same_destination = 0;
         int destinations_differ = 0;
-        if (frame->forward != NULL)
+        if (frame->forward != EMBED_NULL)
         {
             same_destination = (frame->forward[left] >= 0) && (frame->forward[left] == frame->forward[right]);
             const int left_to = frame->forward[left];
             const int right_to = frame->forward[right];
-            const int apart = ((next != NULL) && (next->object_of != NULL))
+            const int apart = ((next != EMBED_NULL) && (next->object_of != EMBED_NULL))
                                   ? (next->object_of[(unsigned int)((left_to >= 0) ? left_to : 0)] !=
                                      next->object_of[(unsigned int)((right_to >= 0) ? right_to : 0)])
                                   : (left_to != right_to);
@@ -87,8 +88,9 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
     }
     if (rules->dish != 0)
     {
-        const unsigned int measured = (unsigned int)((frame->null_final_score != NULL) && (frame->null_count != 0u) &&
-                                                     (frame->forward_final_score != NULL));
+        const unsigned int measured =
+            (unsigned int)((frame->null_final_score != EMBED_NULL) && (frame->null_count != 0u) &&
+                           (frame->forward_final_score != EMBED_NULL));
         unsigned int center = 0u;
         unsigned long long substance = 0ULL;
         for (unsigned int leaf = 0u; leaf < count; leaf += 1u)
@@ -96,7 +98,7 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
             substance += (unsigned long long)frame->sizes[leaf];
         }
         unsigned long long per_band[DAMP_BANDS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = per_band, .bytes = sizeof(per_band), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = per_band, .bytes = EMBED_SIZEOF(per_band), .val = 0);
         for (unsigned int leaf = 0u; leaf < count; leaf += 1u)
         {
             per_band[band_of(frame->sizes[leaf])] += (unsigned long long)frame->sizes[leaf];
@@ -113,9 +115,10 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         }
         unsigned char *const is = (unsigned char *)platform_cell_taken(
             (embed_word)count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const leans_on = (unsigned int *)platform_cell_taken(
-            ((embed_word)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((is == NULL) || (leans_on == NULL))
+        unsigned int *const leans_on =
+            (unsigned int *)platform_cell_taken(((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if ((is == EMBED_NULL) || (leans_on == EMBED_NULL))
         {
             platform_cell_released(is, platform_place_g_program_owner);
             platform_cell_released(leans_on, platform_place_g_program_owner);
@@ -166,13 +169,14 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         platform_cell_released(is, platform_place_g_program_owner);
         platform_cell_released(leans_on, platform_place_g_program_owner);
     }
-    if (((rules->cohere != 0) || (rules->accrue != 0)) && (frame->forward_lag != NULL) && (frame->joined_count != 0u))
+    if (((rules->cohere != 0) || (rules->accrue != 0)) && (frame->forward_lag != EMBED_NULL) &&
+        (frame->joined_count != 0u))
     {
-        const unsigned int gathered = (unsigned int)((rules->accrue != 0) && (frame->backward_lag != NULL));
+        const unsigned int gathered = (unsigned int)((rules->accrue != 0) && (frame->backward_lag != EMBED_NULL));
         unsigned long long *const apart = (unsigned long long *)platform_cell_taken(
-            ((embed_word)frame->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+            ((embed_word)frame->joined_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
             PLATFORM_TIER_TEMPORARY);
-        if (apart == NULL)
+        if (apart == EMBED_NULL)
         {
             platform_cell_released(parent, platform_place_g_program_owner);
             return 0;
@@ -182,9 +186,9 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         {
             const unsigned int left = frame->joined[2u * pair];
             const unsigned int right = frame->joined[2u * pair + 1u];
-            const int went_left = (frame->forward != NULL) ? frame->forward[left] : -1;
-            const int went_right = (frame->forward != NULL) ? frame->forward[right] : -1;
-            if ((went_left < 0) || (went_right < 0) || (next == NULL) || (next->peaks == NULL))
+            const int went_left = (frame->forward != EMBED_NULL) ? frame->forward[left] : -1;
+            const int went_right = (frame->forward != EMBED_NULL) ? frame->forward[right] : -1;
+            if ((went_left < 0) || (went_right < 0) || (next == EMBED_NULL) || (next->peaks == EMBED_NULL))
             {
                 apart[pair] = 0xFFFFFFFFULL;
                 continue;
@@ -215,12 +219,12 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
             apart[pair] = between;
         }
         unsigned long long *const order = (unsigned long long *)platform_cell_taken(
-            ((embed_word)frame->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+            ((embed_word)frame->joined_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
             PLATFORM_TIER_TEMPORARY);
         unsigned long long *const absorbed =
-            (unsigned long long *)platform_cell_cleared((embed_word)count + 1u, sizeof(unsigned long long),
+            (unsigned long long *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(unsigned long long),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((order == NULL) || (absorbed == NULL))
+        if ((order == EMBED_NULL) || (absorbed == EMBED_NULL))
         {
             platform_cell_released(apart, platform_place_g_program_owner);
             platform_cell_released(order, platform_place_g_program_owner);
@@ -234,12 +238,13 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
             order[pair] = (distance << 32u) | (unsigned long long)pair;
         }
         radix_sort_keys(order, frame->joined_count);
-        long long *const motion = (long long *)platform_cell_cleared(
-            ((embed_word)count + 1u) * 3u, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        long long *const motion =
+            (long long *)platform_cell_cleared(((embed_word)count + 1u) * 3u, EMBED_SIZEOF(long long),
+                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned long long *const mass =
-            (unsigned long long *)platform_cell_cleared((embed_word)count + 1u, sizeof(unsigned long long),
+            (unsigned long long *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(unsigned long long),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((motion == NULL) || (mass == NULL))
+        if ((motion == EMBED_NULL) || (mass == EMBED_NULL))
         {
             platform_cell_released(apart, platform_place_g_program_owner);
             platform_cell_released(order, platform_place_g_program_owner);
@@ -298,8 +303,8 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         platform_cell_released(absorbed, platform_place_g_program_owner);
     }
     unsigned int *const number_of_root = (unsigned int *)platform_cell_taken(
-        ((embed_word)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (number_of_root == NULL)
+        ((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (number_of_root == EMBED_NULL)
     {
         platform_cell_released(parent, platform_place_g_program_owner);
         return 0;
@@ -322,16 +327,17 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
     {
         frame->member_start[object + 1u] += frame->member_start[object];
     }
-    unsigned int *const fill = (unsigned int *)platform_cell_taken(
-        ((embed_word)objects + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (fill == NULL)
+    unsigned int *const fill =
+        (unsigned int *)platform_cell_taken(((embed_word)objects + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (fill == EMBED_NULL)
     {
         platform_cell_released(parent, platform_place_g_program_owner);
         platform_cell_released(number_of_root, platform_place_g_program_owner);
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fill, .src = frame->member_start,
-               .bytes = (embed_word)objects * sizeof(unsigned int));
+               .bytes = (embed_word)objects * EMBED_SIZEOF(unsigned int));
     for (unsigned int leaf = 0u; leaf < count; leaf += 1u)
     {
         frame->members[fill[frame->object_of[leaf]]] = leaf;

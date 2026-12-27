@@ -81,7 +81,7 @@ static int history_refused_why(VerbaLinea *err_msg, const char *why, const char 
 static int history_compared(const CliDiffViewSourceErrMsgCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     CliDiffViewSourceErrMsgCfg source = *args;
     source.root = command_line_root();
     source.err_msg = &err_msg;
@@ -117,7 +117,7 @@ static int history_commit(const CliViewCommandsCfg *args)
         &(CliDiffViewSourceErrMsgCfg){.source = second ? CLI_DIFF_VIEW_COMMITS : CLI_DIFF_VIEW_COMMIT,
                                       .path = args->words[0],
                                       .id = args->words[1],
-                                      .other_id = second ? args->words[2] : NULL});
+                                      .other_id = second ? args->words[2] : EMBED_NULL});
 }
 
 // the changes that the commit of the first word made to the file of the second
@@ -136,9 +136,9 @@ static void history_name_put(VerbaLinea *line, const char *text)
     {
         const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '/'});
         // the slash is inside the text, at or after `at`
-        const unsigned long long end = (slash != NULL) ? (unsigned long long)(slash - text) : length;
+        const unsigned long long end = (slash != EMBED_NULL) ? (unsigned long long)(slash - text) : length;
         (void)mmgr_line_put_n(line, text + at, end - at);
-        if (slash != NULL)
+        if (slash != EMBED_NULL)
         {
             mmgr_line_ch(line, '_');
         }
@@ -151,10 +151,10 @@ static void history_file_read(void *context)
 {
     // Explicit cast reads the context as the file that the work names
     HistoryFile *const file = (HistoryFile *)context;
-    VerbaLinea err_msg = {file->why, sizeof(file->why), 0ULL};
+    VerbaLinea err_msg = {file->why, EMBED_SIZEOF(file->why), 0ULL};
     PlatformText text;
     platform_text_begun(&text, HISTORY_TEXT_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    const int read = (text.cell != NULL) &&
+    const int read = (text.cell != EMBED_NULL) &&
                      EMBED_CALL(cli_git_root_file.text_at, CliGitRootFileCfg, .root = file->ask.root,
                                 .file = file->ask.file, .id = file->ask.id, .out = &text.line, .err_msg = &err_msg) &&
                      mmgr_line_ok(&text.line);
@@ -220,15 +220,15 @@ static int history_commit_file(const CliViewCommandsCfg *args)
     {
         return history_refused("history.no-home-folder");
     }
-    VerbaLinea line = {next->path, sizeof(next->path), 0ULL};
+    VerbaLinea line = {next->path, EMBED_SIZEOF(next->path), 0ULL};
     mmgr_line_put(&line, home);
     mmgr_line_put(&line, "/commit_");
     history_name_put(&line, args->words[1]);
     mmgr_line_ch(&line, '_');
     history_name_put(&line, args->words[0]);
-    VerbaLinea root = {next->root, sizeof(next->root), 0ULL};
-    VerbaLinea file = {next->file, sizeof(next->file), 0ULL};
-    VerbaLinea id = {next->id, sizeof(next->id), 0ULL};
+    VerbaLinea root = {next->root, EMBED_SIZEOF(next->root), 0ULL};
+    VerbaLinea file = {next->file, EMBED_SIZEOF(next->file), 0ULL};
+    VerbaLinea id = {next->id, EMBED_SIZEOF(next->id), 0ULL};
     mmgr_line_put(&root, command_line_root());
     mmgr_line_put(&file, args->words[0]);
     mmgr_line_put(&id, args->words[1]);
@@ -269,10 +269,10 @@ static int history_revert(const CliViewCommandsCfg *args)
         return history_refused("history.words-needed");
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     PlatformText text;
     platform_text_begun(&text, HISTORY_TEXT_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    const int read = (text.cell != NULL) &&
+    const int read = (text.cell != EMBED_NULL) &&
                      EMBED_CALL(cli_history.read, CliHistoryCfg, .root = command_line_root(), .path = args->words[0],
                                 .at = stamp, .out = &text.line, .err_msg = &err_msg) &&
                      mmgr_line_ok(&text.line);
@@ -284,7 +284,7 @@ static int history_revert(const CliViewCommandsCfg *args)
     }
     cli_place_commands_left();
     const int opened = view_file_open(command_line_root(), args->words[0], CLI_VIEW_OPENS_ROWS, CLI_VIEW_OPENS_COLUMNS,
-                                      NULL, &err_msg);
+                                      EMBED_NULL, &err_msg);
     char key[NAME_MAX_LEN];
     DocumentMarks marks;
     int written = 0;
@@ -297,7 +297,7 @@ static int history_revert(const CliViewCommandsCfg *args)
         const unsigned long long last = (marks.lines > 0ULL) ? marks.lines - 1ULL : 0ULL;
         unsigned long long units = 0ULL;
         (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = last, .count = &units,
-                         .dst = NULL, .capacity = 0ULL, .from = 0ULL);
+                         .dst = EMBED_NULL, .capacity = 0ULL, .from = 0ULL);
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                          .input = &(ViewInput){.type = VIEW_REPLACE,
                                                .text = (length != 0ULL) ? platform_text_bytes(&text) : "",
@@ -331,7 +331,7 @@ static void history_row(const char *name, const char *command_label, const char 
     Civil civil = {1970u, 1u, 1u, 0u, 0u};
     EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = stamp / 1000ULL, .civil_out = &civil);
     char label[LABEL_MAX_LEN];
-    VerbaLinea line = {label, sizeof(label), 0ULL};
+    VerbaLinea line = {label, EMBED_SIZEOF(label), 0ULL};
     mmgr_line_put(&line, command_label);
     mmgr_line_put(&line, "  ");
     history_digits_put(&line, (const unsigned long long[]){civil.year, civil.month, civil.day}, 3u, '-');
@@ -340,7 +340,7 @@ static void history_row(const char *name, const char *command_label, const char 
                        ':');
     // the words of the row: the path of the file, a tab, then the stamp of the save
     char words[PATH_MAX_LEN];
-    VerbaLinea words_line = {words, sizeof(words), 0ULL};
+    VerbaLinea words_line = {words, EMBED_SIZEOF(words), 0ULL};
     mmgr_line_put(&words_line, path);
     mmgr_line_ch(&words_line, '\t');
     mmgr_line_decimal(&words_line, stamp, 1u);
@@ -412,11 +412,11 @@ static int history_clipboard(const CliViewCommandsCfg *args)
     (void)args;
     PlatformText text;
     platform_text_begun(&text, HISTORY_TEXT_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    if (text.cell != NULL)
+    if (text.cell != EMBED_NULL)
     {
         (void)command_line_clipboard_text_read(&(Ctx){.text_verba_linea_pointer = &text.line});
     }
-    const int whole = (text.cell != NULL) && mmgr_line_ok(&text.line);
+    const int whole = (text.cell != EMBED_NULL) && mmgr_line_ok(&text.line);
     const unsigned long long length = whole ? mmgr_line_finish(&text.line) : 0ULL;
     int compared = 0;
     if (length != 0ULL)
@@ -458,7 +458,7 @@ int cli_history_commands_command(const CliViewCommandsCfg *args)
         {"history-revert", 0u, history_revert},
         {"undo-history", 0u, history_undo},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (history_is(args->name, s_commands[at].name))
         {

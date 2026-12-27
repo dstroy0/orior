@@ -37,10 +37,11 @@ static unsigned int answers_read(unsigned long long line)
     static const char s_calls[] = "### make\nGET http://h/a\n\n### other\nGET http://h/b\n\n### none\nGET "
                                   "http://h/c\n\n### big\nGET http://h/d\n";
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     (void)EMBED_CALL(cli_requests_text_table.answers, CliRequestsTextCfg, .root = s_root, .path = "calls.http",
-                     .text = s_calls, .size = sizeof(s_calls) - 1u, .line = line, .out = &out, .err_msg = &err_msg);
+                     .text = s_calls, .size = EMBED_SIZEOF(s_calls) - 1u, .line = line, .out = &out,
+                     .err_msg = &err_msg);
     unsigned int read = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &read);
     return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json, .object = read,
@@ -51,7 +52,7 @@ static unsigned int answers_read(unsigned long long line)
 static int answer_stored(const char *key, unsigned long long at, const char *body, unsigned long long size)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_answer.at = at;
     s_answer.status = 200u;
     s_answer.body = (const unsigned char *)body;
@@ -65,7 +66,7 @@ static int answer_stored(const char *key, unsigned long long at, const char *bod
 static void history_begun(void)
 {
     cli_unity_folder("requests_stored", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_sent, .val = 0, .bytes = sizeof(s_sent)});
+    memor.set(&(MemoriaCfg){.dst = &s_sent, .val = 0, .bytes = EMBED_SIZEOF(s_sent)});
     memor.cpy(&(MemoriaCfg){.dst = s_sent.method, .src = "GET", .bytes = 4ULL});
     s_sent.body = "";
 }
@@ -81,10 +82,10 @@ static void answers_stored(void)
     }
     s_stored = 1;
     history_begun();
-    memor.set(&(MemoriaCfg){.dst = s_big, .val = 'x', .bytes = sizeof(s_big)});
+    memor.set(&(MemoriaCfg){.dst = s_big, .val = 'x', .bytes = EMBED_SIZEOF(s_big)});
     for (unsigned int at = 0u; at < (CLI_REQUESTS_HISTORY_MAX + 2u); at += 1u)
     {
-        TEST_ASSERT_TRUE(answer_stored("make", at, s_big, (at == 0u) ? sizeof(s_big) : 0ULL));
+        TEST_ASSERT_TRUE(answer_stored("make", at, s_big, (at == 0u) ? EMBED_SIZEOF(s_big) : 0ULL));
     }
     TEST_ASSERT_TRUE(answer_stored("other", 99ULL, "", 0ULL));
 }
@@ -108,9 +109,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;
@@ -123,17 +124,17 @@ void test_a_request_stores_its_last_answers_the_last_first(void)
 {
     answers_stored();
     const unsigned int make = answers_read(1ULL);
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = make, .type = CFG_JSON_ARRAY));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = make,
+                                .type = CFG_JSON_ARRAY));
     TEST_ASSERT_EQUAL_UINT(CLI_REQUESTS_HISTORY_MAX, s_json->node[make].count);
     for (unsigned int at = 0u; at < CLI_REQUESTS_HISTORY_MAX; at += 1u)
     {
         char required[16];
-        VerbaLinea line = {required, sizeof(required), 0ULL};
+        VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
         const unsigned int when =
             EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                       .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = s_json, .array = make, .index = at),
+                       .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                            .array = make, .index = at),
                        .name = "at");
         mmgr_line_decimal(&line, CLI_REQUESTS_HISTORY_MAX + 1u - at, 1u);
         TEST_ASSERT_NOT_EQUAL(JSON_NONE, when);
@@ -158,16 +159,16 @@ void test_a_request_with_no_answers_stored_lists_none(void)
 void test_a_large_answers_body_is_stored_cut(void)
 {
     history_begun();
-    memor.set(&(MemoriaCfg){.dst = s_big, .val = 'y', .bytes = sizeof(s_big)});
-    TEST_ASSERT_TRUE(answer_stored("big", 0ULL, s_big, sizeof(s_big)));
+    memor.set(&(MemoriaCfg){.dst = s_big, .val = 'y', .bytes = EMBED_SIZEOF(s_big)});
+    TEST_ASSERT_TRUE(answer_stored("big", 0ULL, s_big, EMBED_SIZEOF(s_big)));
     const unsigned int answers = answers_read(10ULL);
-    const unsigned int big = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                        .json_read = s_json, .array = answers, .index = 0u);
-    const unsigned int body = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                                         .object = big, .name = "body");
+    const unsigned int big = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                        .array = answers, .index = 0u);
+    const unsigned int body =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json, .object = big, .name = "body");
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = s_json, .object = big, .name = "cut"),
+                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                   .object = big, .name = "cut"),
                                 .type = CFG_JSON_TRUE));
     TEST_ASSERT_EQUAL_UINT64(CLI_REQUESTS_HISTORY_BODY_MAX, s_json->node[body].length);
 }

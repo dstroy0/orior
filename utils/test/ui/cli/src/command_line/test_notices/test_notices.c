@@ -42,7 +42,7 @@ static void notices_rested(void)
 {
     notices_focus(&(NoticesCfg){.on = 0});
     (void)notices_step();
-    if (notice_displayed(&(NoticesCfg){.text_out = NULL}))
+    if (notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}))
     {
         notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE});
     }
@@ -70,7 +70,8 @@ void test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds(void)
                                  (deadline <= now + NOTICES_DISPLAYED_MS),
                              "the word is five seconds");
     notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}), "a press on the word takes it away");
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
+                              "a press on the word takes it away");
 }
 
 void test_a_failure_is_fifteen_seconds_and_shows_its_first_line(void)
@@ -124,7 +125,7 @@ void test_a_notice_answering_nothing_waits_for_the_keys_to_rest(void)
     clock_passes(NOTICES_ANSWERS_MS + 100ULL);
     notices_input();
     notice_post(&(NoticesCfg){.text = "The run ended.", .failed = 0});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
                               "typing goes on, and the notice waits");
     clock_passes(NOTICES_REST_MS + 100ULL);
     (void)notices_step();
@@ -139,7 +140,7 @@ void test_a_break_shows_the_last_notice_waiting(void)
     notices_input();
     notice_post(&(NoticesCfg){.text = "First.", .failed = 0});
     notice_post(&(NoticesCfg){.text = "Second.", .failed = 0});
-    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = NULL}));
+    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
     command_line_notices_break();
     TEST_ASSERT_TRUE(showing("Second."));
     notices_rested();
@@ -151,12 +152,13 @@ void test_focus_stops_every_notice_until_it_ends(void)
     notices_focus(&(NoticesCfg){.on = 1});
     key_pressed("Ctrl+S");
     notice_post(&(NoticesCfg){.text = "Stopped by Do Not Disturb.", .failed = 0});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
                               "Do Not Disturb stops a notice that answers a command");
     TEST_ASSERT_TRUE(notices_focused());
     TEST_ASSERT_EQUAL_UINT(1u, notices_waiting());
     command_line_notices_break();
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}), "a break does not end Do Not Disturb");
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
+                              "a break does not end Do Not Disturb");
     notices_press(&(NoticesCfg){.part = NOTICES_PRESS_FOCUS});
     TEST_ASSERT_FALSE_MESSAGE(notices_focused(), "a press on Do Not Disturb ends it");
     TEST_ASSERT_TRUE(showing("Stopped by Do Not Disturb."));
@@ -172,10 +174,10 @@ void test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back(void)
     key_pressed("Ctrl+S");
     notice_post(&(NoticesCfg){.text = "Formatted 3 places.", .failed = 0});
     notices_press(&(NoticesCfg){.part = NOTICES_PRESS_SILENCE});
-    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = NULL}));
+    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
     key_pressed("Ctrl+S");
     notice_post(&(NoticesCfg){.text = "Formatted 12 places.", .failed = 0});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
                               "the type, its counts any, is put away");
     notice_post(&(NoticesCfg){.text = "Already formatted.", .failed = 0});
     TEST_ASSERT_TRUE_MESSAGE(showing("Already formatted."), "another type still shows");
@@ -194,7 +196,7 @@ void test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is(void)
     notices_show_again(&(NoticesCfg){.type = "Formatted # places."});
     notices_show_again(&(NoticesCfg){.type = "Saved # files."});
     char *away = notices_away_alloc();
-    if (away != NULL)
+    if (away != EMBED_NULL)
     {
         notices_away_end(&(NoticesCfg){.away = away});
     }
@@ -214,13 +216,13 @@ void test_the_types_put_away_are_restored_from_the_folders_entries(void)
     static const char s_changes[] = "{\"notices-away\":\"Restored # times.\\n\"}";
     char folder[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME",
                                 .value = "build/harness/notices_home"));
     notices_rested();
     cli_unity_folder("notices_state", folder);
     TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = folder, .changes = s_changes,
-                                .length = sizeof(s_changes) - 1u, .err_msg = &err_msg));
+                                .length = EMBED_SIZEOF(s_changes) - 1u, .err_msg = &err_msg));
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_text_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     notices_restore(&(NoticesCfg){.entries = &entries});
@@ -231,7 +233,7 @@ void test_the_types_put_away_are_restored_from_the_folders_entries(void)
     notices_away_end(&(NoticesCfg){.away = away});
     key_pressed("Ctrl+S");
     notice_post(&(NoticesCfg){.text = "Restored 3 times.", .failed = 0});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
                               "a type restored as put away stays away");
     notices_show_again(&(NoticesCfg){.type = "Restored # times."});
     notices_rested();
@@ -247,9 +249,9 @@ void test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_no
     clock_passes(NOTICES_ANSWERS_MS + 100ULL);
     notices_input();
     notice_post(&(NoticesCfg){.text = "Nothing answered.", .failed = 0});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}),
                               "a notice answering no command waits after input");
     notices_end();
-    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = NULL}));
+    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
     TEST_ASSERT_EQUAL_UINT(0u, notices_waiting());
 }

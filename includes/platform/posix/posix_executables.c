@@ -20,7 +20,7 @@ unsigned int executables_dotnet_installed(const ExecutablesSystemPositionsCtx *a
     unsigned int count = 0u;
     char text[PATH_MAX_LEN];
     if (EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx,
-                   .path = "/etc/dotnet/install_location", .bytes = text, .capacity = sizeof(text)))
+                   .path = "/etc/dotnet/install_location", .bytes = text, .capacity = EMBED_SIZEOF(text)))
     {
         const char *from = text;
         unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
@@ -44,6 +44,6 @@ unsigned int executables_dotnet_installed(const ExecutablesSystemPositionsCtx *a
 const char *executables_unstarted(const ExecutablesRootCfg *args)
 {
     (void)args;
-    return NULL;
+    return EMBED_NULL;
 }
 #endif

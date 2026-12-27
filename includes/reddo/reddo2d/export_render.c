@@ -87,8 +87,8 @@ typedef struct
 // The files follow with their count, and the file
 // and the frame of the walk. Then come the outlines of a pose with their places, and the images of the attachments.
 // Next are the open file, the raster of a frame, and the room of the encoder. Then come the bytes of the frames of a
-// video and of their sound, and the sound itself, NULL for none. Next are the frames that wait for the pack. Last are
-// the frames that the pass of a preview went by
+// video and of their sound, and the sound itself, EMBED_NULL for none. Next are the frames that wait for the pack. Last
+// are the frames that the pass of a preview went by
 typedef struct
 {
     const Reddo2dExportCfg *args;
@@ -212,8 +212,9 @@ static unsigned int render_found(ExportRender *render)
 {
     const Reddo2dExportSettings *const settings = render->settings;
     const Reddo2dSkeleton *const skeleton = render->skeleton;
-    _Static_assert(offsetof(Reddo2dSkin, name) == 0u, "export_render.c: the name of a skin must come first");
-    _Static_assert(offsetof(Reddo2dAnimation, name) == 0u, "export_render.c: the name of an animation must come first");
+    _Static_assert(EMBED_OFFSETOF(Reddo2dSkin, name) == 0u, "export_render.c: the name of a skin must come first");
+    _Static_assert(EMBED_OFFSETOF(Reddo2dAnimation, name) == 0u,
+                   "export_render.c: the name of an animation must come first");
     unsigned int answer = REDDO2D_READ;
     if (settings->skin_type == REDDO2D_EXPORT_CURRENT)
     {
@@ -222,7 +223,8 @@ static unsigned int render_found(ExportRender *render)
     }
     else if (settings->skin_type == REDDO2D_EXPORT_SINGLE)
     {
-        render->skins[0] = render_named(skeleton->skins, sizeof(Reddo2dSkin), skeleton->count.skins, settings->skin);
+        render->skins[0] =
+            render_named(skeleton->skins, EMBED_SIZEOF(Reddo2dSkin), skeleton->count.skins, settings->skin);
         render->skins_count = 1u;
         answer = (render->skins[0] == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : answer;
     }
@@ -249,7 +251,7 @@ static unsigned int render_found(ExportRender *render)
     if (!render_alone(settings) && (settings->animation_type >= REDDO2D_EXPORT_SINGLE))
     {
         const int single = settings->animation_type == REDDO2D_EXPORT_SINGLE;
-        const unsigned int named = single ? render_named(skeleton->animations, sizeof(Reddo2dAnimation),
+        const unsigned int named = single ? render_named(skeleton->animations, EMBED_SIZEOF(Reddo2dAnimation),
                                                          skeleton->count.animations, settings->animation)
                                           : render->args->animation;
         answer = (named >= skeleton->count.animations) ? REDDO2D_NAME_UNKNOWN : answer;
@@ -433,7 +435,7 @@ static unsigned int render_sized(ExportRender *render, Reddo2dBakeView *most)
         }
         else if (settings->max_bounds != 0u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = file->box, .src = every.box, .bytes = sizeof(file->box));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = file->box, .src = every.box, .bytes = EMBED_SIZEOF(file->box));
         }
         // each side of a float widens whole
         const double box[4] = {(double)file->box[0], (double)file->box[1], (double)file->box[2], (double)file->box[3]};
@@ -506,8 +508,8 @@ static unsigned int render_opened(ExportRender *render, unsigned int at, unsigne
                  ? EMBED_CALL(reddo2d_export_sink.opened, Reddo2dExportSinkCfg, .sink = &render->sink,
                               .settings_read = render->settings, .path = path, .width = file->width,
                               .height = file->height, .frames = frames, .sizes = render->sizes, .names = names,
-                              .sounds = render->sounds, .track = (sound != NULL) ? &sound->track : NULL,
-                              .sound_room = (sound != NULL) ? sound->room : NULL)
+                              .sounds = render->sounds, .track = (sound != EMBED_NULL) ? &sound->track : EMBED_NULL,
+                              .sound_room = (sound != EMBED_NULL) ? sound->room : EMBED_NULL)
                  : answer;
     render->open = (answer == REDDO2D_READ) ? at : render->open;
     return answer;
@@ -580,7 +582,7 @@ static unsigned int render_names_most(const ExportRender *render)
         for (unsigned int at = 0u; at < render->animations; at += 1u)
         {
             char name[REDDO2D_ART_PATH];
-            VerbaLinea line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
             const RenderFile file = {.skin = render->skins[skin], .animation = render->walked[at]};
             render_frame_put(render, &file, 1, &line);
             const embed_word length = mmgr_line_finish(&line);
@@ -598,7 +600,7 @@ static unsigned int render_frame_drawn(ExportRender *render, const RenderFile *n
 {
     const int psd = render->settings->format == REDDO2D_FORMAT_PSD;
     char name[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     render_frame_put(render, named, 1, &line);
     (void)mmgr_line_finish(&line);
     Raster raster;
@@ -718,7 +720,7 @@ static unsigned int render_picture_put(const ExportRender *render, const Raster 
     Raster picture = {.width = (across != 0u) ? across : 1u, .height = (down != 0u) ? down : 1u};
     sides[0] = picture.width;
     sides[1] = picture.height;
-    const embed_word bytes = (embed_word)picture.width * picture.height * sizeof(Color);
+    const embed_word bytes = (embed_word)picture.width * picture.height * EMBED_SIZEOF(Color);
     unsigned int answer = REDDO2D_READ;
     if (most == longest)
     {
@@ -727,7 +729,7 @@ static unsigned int render_picture_put(const ExportRender *render, const Raster 
     else
     {
         picture.pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-        if (picture.pixels == NULL)
+        if (picture.pixels == EMBED_NULL)
         {
             return REDDO2D_NO_CELL;
         }
@@ -817,7 +819,7 @@ static unsigned int render_visited(ExportRender *render, const RenderFile *named
 static void render_sound_animated(ExportRender *render, unsigned int animation, unsigned int first)
 {
     RenderSound *const sound = render->sound;
-    if ((sound == NULL) || (render->pass != RENDER_DRAW))
+    if ((sound == EMBED_NULL) || (render->pass != RENDER_DRAW))
     {
         return;
     }
@@ -898,12 +900,13 @@ static unsigned int render_walked(ExportRender *render, unsigned int pass)
         const int pinned = render->settings->skin_type == REDDO2D_EXPORT_CURRENT;
         RenderFile named = {.skin = render->skins[skin]};
         EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = render->skeleton, .pose = &render->setup,
-                   .skin = named.skin, .pins_read = pinned ? args->pins_read : NULL, .pins = pinned ? args->pins : 0u);
+                   .skin = named.skin, .pins_read = pinned ? args->pins_read : EMBED_NULL,
+                   .pins = pinned ? args->pins : 0u);
         if (render_alone(render->settings))
         {
-            const int given = (args->pose_read != NULL) && pinned;
+            const int given = (args->pose_read != EMBED_NULL) && pinned;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &render->pose, .src = given ? args->pose_read : &render->setup,
-                       .bytes = sizeof(Reddo2dPose));
+                       .bytes = EMBED_SIZEOF(Reddo2dPose));
             if (!given)
             {
                 EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &render->pose);
@@ -945,30 +948,30 @@ static unsigned int render_bake_begun(const ExportRender *render, const Reddo2dB
     const double given = render->settings->smoothing;
     const unsigned int step = (unsigned int)((given > 0.0) ? ((given < most) ? given : most) : 0.0);
     return EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = render->skeleton,
-                      .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
-                      .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-                      .owner = args->owner, .refused_out = args->line_out, .pose_bake = &args->sheet->pose_bake,
-                      .view_read = view, .images_out = render->images, .smoothing = RASTER_SMOOTHED(step),
-                      .samples = render_samples(render->settings));
+                      .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : EMBED_NULL,
+                      .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
+                      .skin = REDDO2D_NONE, .owner = args->owner, .refused_out = args->line_out,
+                      .pose_bake = &args->sheet->pose_bake, .view_read = view, .images_out = render->images,
+                      .smoothing = RASTER_SMOOTHED(step), .samples = render_samples(render->settings));
 }
 
 // The tables of the first pass in one cell. They are the files, the bytes of the frames and of their sound, the
-// outlines, their places and the images. NULL where the pool has no cell
+// outlines, their places and the images. EMBED_NULL where the pool has no cell
 static void *render_tables_laid(ExportRender *render)
 {
     const unsigned int vertices = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg,
                                              .skeleton_read = render->skeleton, .count_out = &render->outlines_count);
     // each count is inside its bound, and the bytes of each table fit a size
-    const embed_word images = (embed_word)render->skeleton->count.attachments * sizeof(Reddo2dBakeImage);
-    const embed_word files = (embed_word)render->files_count * sizeof(RenderFile);
-    const embed_word outlines = (embed_word)render->outlines_count * sizeof(Reddo2dBakeOutline);
-    const embed_word sizes = (embed_word)render->times * sizeof(unsigned int);
-    const embed_word places = (embed_word)vertices * 2u * sizeof(float);
+    const embed_word images = (embed_word)render->skeleton->count.attachments * EMBED_SIZEOF(Reddo2dBakeImage);
+    const embed_word files = (embed_word)render->files_count * EMBED_SIZEOF(RenderFile);
+    const embed_word outlines = (embed_word)render->outlines_count * EMBED_SIZEOF(Reddo2dBakeOutline);
+    const embed_word sizes = (embed_word)render->times * EMBED_SIZEOF(unsigned int);
+    const embed_word places = (embed_word)vertices * 2u * EMBED_SIZEOF(float);
     const embed_word whole = images + files + outlines + (2u * sizes) + places + 8u;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(whole, render->args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // each record of the tables is of 4 byte numbers and of bytes, and thus lies at a multiple of 4
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = whole);
@@ -990,18 +993,18 @@ static unsigned int render_packed(ExportRender *render)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const embed_word ends[2] = {(slash != NULL) ? (embed_word)(slash + 1 - out) : 0u,
-                                (back != NULL) ? (embed_word)(back + 1 - out) : 0u};
+    const embed_word ends[2] = {(slash != EMBED_NULL) ? (embed_word)(slash + 1 - out) : 0u,
+                                (back != EMBED_NULL) ? (embed_word)(back + 1 - out) : 0u};
     const embed_word begun = (ends[0] > ends[1]) ? ends[0] : ends[1];
-    const embed_word png = sizeof(".png") - 1u;
+    const embed_word png = EMBED_SIZEOF(".png") - 1u;
     const int ended = (length > (begun + png)) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = out + length - png,
                                                               .other = ".png", .bytes = png) == 0);
     char folder[REDDO2D_ART_PATH];
     char name[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+    VerbaLinea line = mmgr_line_over(folder, EMBED_SIZEOF(folder));
     (void)mmgr_line_put_n(&line, (begun != 0u) ? out : ".", (begun != 0u) ? begun : 1u);
     int whole = mmgr_line_finish(&line) != 0u;
-    line = mmgr_line_over(name, sizeof(name));
+    line = mmgr_line_over(name, EMBED_SIZEOF(name));
     (void)mmgr_line_put_n(&line, out + begun, length - begun - (ended ? png : 0u));
     mmgr_line_put(&line, (begun == length) ? render->skeleton->name : "");
     whole = (mmgr_line_finish(&line) != 0u) && whole;
@@ -1013,14 +1016,14 @@ static unsigned int render_packed(ExportRender *render)
 // the sounds of the render given back, where it has some
 static void render_sound_ended(ExportRender *render)
 {
-    if (render->sound == NULL)
+    if (render->sound == EMBED_NULL)
     {
         return;
     }
     EMBED_CALL(reddo2d_sound_bank.ended, Reddo2dSoundBankCfg, .bank = &render->sound->bank,
                .owner = render->args->owner);
     g_platform_guard->buf_release(render->sound, render->args->owner);
-    render->sound = NULL;
+    render->sound = EMBED_NULL;
 }
 
 // The two passes of the render, with the cells of the second one, which is `pass`
@@ -1038,12 +1041,12 @@ static unsigned int render_ran(ExportRender *render, unsigned int pass)
     render->room_bytes = EMBED_CALL(reddo2d_export_sink.room, Reddo2dExportSinkCfg, .settings_read = render->settings,
                                     .width = render->raster.width, .height = render->raster.height);
     // both sides widen before the product, and the bytes of the raster of the largest file fit a size
-    const embed_word raster = (embed_word)render->raster.width * render->raster.height * sizeof(Color);
+    const embed_word raster = (embed_word)render->raster.width * render->raster.height * EMBED_SIZEOF(Color);
     unsigned char *const cell =
         (render->room_bytes != 0ULL)
             ? g_platform_guard->temporary_buf_alloc(raster + (embed_word)render->room_bytes, args->owner)
-            : NULL;
-    if (cell == NULL)
+            : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         return (render->room_bytes != 0ULL) ? REDDO2D_NO_CELL : REDDO2D_RANGE;
     }
@@ -1076,8 +1079,8 @@ static unsigned int render_sound_begun(ExportRender *render, unsigned int pass)
     {
         return REDDO2D_READ;
     }
-    RenderSound *const sound = g_platform_guard->temporary_buf_alloc(sizeof(RenderSound), args->owner);
-    if (sound == NULL)
+    RenderSound *const sound = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(RenderSound), args->owner);
+    if (sound == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -1122,11 +1125,12 @@ static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pas
     const int data = settings->format < REDDO2D_FORMAT_GIF;
     answer = ((answer == REDDO2D_READ) && data) ? REDDO2D_UNKNOWN : answer;
     answer = ((answer == REDDO2D_READ) && !(settings->fps > 0.0)) ? REDDO2D_RANGE : answer;
-    ExportRender *const render =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc(sizeof(ExportRender), args->owner) : NULL;
-    if (render != NULL)
+    ExportRender *const render = (answer == REDDO2D_READ)
+                                     ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(ExportRender), args->owner)
+                                     : EMBED_NULL;
+    if (render != EMBED_NULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = render, .val = 0u, .bytes = sizeof(ExportRender));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = render, .val = 0u, .bytes = EMBED_SIZEOF(ExportRender));
         render->args = args;
         render->settings = settings;
         render->skeleton = &sheet->skeleton;
@@ -1134,8 +1138,8 @@ static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pas
         answer = render_found(render);
         answer = (answer == REDDO2D_READ) ? render_counted(render) : answer;
         answer = (answer == REDDO2D_READ) ? render_sound_begun(render, pass) : answer;
-        void *const tables = (answer == REDDO2D_READ) ? render_tables_laid(render) : NULL;
-        if (tables != NULL)
+        void *const tables = (answer == REDDO2D_READ) ? render_tables_laid(render) : EMBED_NULL;
+        if (tables != EMBED_NULL)
         {
             answer = render_ran(render, pass);
             EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = &sheet->pose_bake, .owner = args->owner);

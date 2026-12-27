@@ -26,13 +26,13 @@ static int own_row(unsigned int at, CommandLineItem *item, char *text)
     char *const command = text + LABEL_MAX_LEN;
     char *const args = command + LABEL_MAX_LEN;
     VerbaLinea label_line = {label, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&label_line, (item->label != NULL) ? item->label : "");
+    mmgr_line_put(&label_line, (item->label != EMBED_NULL) ? item->label : "");
     (void)mmgr_line_finish(&label_line);
     VerbaLinea command_line = {command, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&command_line, (item->command != NULL) ? item->command : "");
+    mmgr_line_put(&command_line, (item->command != EMBED_NULL) ? item->command : "");
     (void)mmgr_line_finish(&command_line);
     VerbaLinea args_line = {args, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&args_line, (item->args != NULL) ? item->args : "");
+    mmgr_line_put(&args_line, (item->args != EMBED_NULL) ? item->args : "");
     (void)mmgr_line_finish(&args_line);
     item->label = label;
     item->command = command;
@@ -45,9 +45,10 @@ static int own_row(unsigned int at, CommandLineItem *item, char *text)
 // every pixel of `raster` cleared to 0
 static void raster_cleared(Raster *raster)
 {
-    memor.set(&(MemoriaCfg){.dst = raster->pixels,
-                            .val = 0,
-                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(*raster->pixels)});
+    memor.set(
+        &(MemoriaCfg){.dst = raster->pixels,
+                      .val = 0,
+                      .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(*raster->pixels)});
 }
 
 // how many pixels of `rect` in `raster` are not 0
@@ -72,7 +73,7 @@ static void file_written(const char *root, const char *relative, const char *tex
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
         path[past_slash - 1ULL] = '\0';
@@ -93,7 +94,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -109,10 +110,11 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
 
-    cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "more") == NULL, "a tool without a pane has no table");
+    cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "more") == EMBED_NULL,
+              "a tool without a pane has no table");
     const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = NULL, .pane_number = 1u, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = EMBED_NULL, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
     cli_check(1, "the side draws its title alone for a tool without a pane");
 
@@ -131,7 +133,7 @@ int program_main(int word_count, char **words)
               "the explorer's pane is headed by the tree's name");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = explorer, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Explorer", .tree = "pane_tree");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = explorer, .row = 0u, .open_out = &open) &&
                   (EMBED_CALL(explorer->rows, GuiPaneCfg, .table = explorer) == 3u),
               "the folder's row pressed opens it, its file a row under it");
@@ -152,7 +154,7 @@ int program_main(int word_count, char **words)
               "the pointer leaving the side marks no row");
     // the rows' menus are the catalog's Files and Explorer popups, each row run with the row's own path
     char read_text[ERR_MSG_MAX_LEN];
-    VerbaLinea read_err_msg = {read_text, sizeof(read_text), 0ULL};
+    VerbaLinea read_err_msg = {read_text, EMBED_SIZEOF(read_text), 0ULL};
     cli_check(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &read_err_msg), "the catalog is read");
     CommandLineItem own_first;
     CommandLineItem own_second;
@@ -215,7 +217,7 @@ int program_main(int word_count, char **words)
               "a press closes the folder and the rows close over it, and a press opens it again");
 
     const GuiPaneTable *const problems = EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "problems");
-    cli_check((problems == gui_problems_pane_table()) && (problems->title == NULL),
+    cli_check((problems == gui_problems_pane_table()) && (problems->title == EMBED_NULL),
               "the problems' table draws its own head");
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 2u);
     cli_check(EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = problems, .frame = &frame) ==
@@ -288,7 +290,7 @@ int program_main(int word_count, char **words)
     // an arrow drawn whole inside its clip, and none where the clip cuts it
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = &raster, .x = 100, .y = 100, .side = 10, .open = 1,
                .color = palette->text, .clip = (Rect){0, 0, 1440, 920});
     int lit = 0;
@@ -302,7 +304,7 @@ int program_main(int word_count, char **words)
     cli_check(lit, "an arrow inside its clip is drawn");
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = &raster, .x = 100, .y = 100, .side = 10, .open = 0,
                .color = palette->text, .clip = (Rect){0, 0, 105, 920});
     lit = 0;
@@ -315,7 +317,7 @@ int program_main(int word_count, char **words)
     }
     cli_check(!lit, "an arrow its clip cuts is not drawn at all");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_icons.end, IconsCfg);

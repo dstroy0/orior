@@ -29,7 +29,7 @@ int CodeGenerator::program_unit_written(void) const
 int CodeGenerator::program_schedule_costs(ScheduleCosts *costs) const
 {
     const ScheduleModel *const model = program_schedule_model();
-    if (model == NULL)
+    if (model == EMBED_NULL)
     {
         return 0;
     }

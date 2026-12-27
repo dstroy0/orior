@@ -333,13 +333,13 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
                                unsigned int games, unsigned char *finals)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     GameProgram count;
     GameProgram choose;
     GameProgram flip;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &count, .bytes = sizeof(count), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &choose, .bytes = sizeof(choose), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flip, .bytes = sizeof(flip), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &count, .bytes = EMBED_SIZEOF(count), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &choose, .bytes = EMBED_SIZEOF(choose), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flip, .bytes = EMBED_SIZEOF(flip), .val = 0);
     unsigned int count_steps[3];
     unsigned int choose_step = 0u;
     int ok = reversi_make_count(&count, count_steps, &error) && reversi_make_choose(&choose, &choose_step, &error) &&
@@ -354,14 +354,14 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
         mmgr_line_ch(&results->line, '\n');
     }
     TwisterSet twister;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &twister, .bytes = sizeof(twister), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &twister, .bytes = EMBED_SIZEOF(twister), .val = 0);
     ok = ok && twister_open(results, &twister, seeds, games);
-    unsigned int *boards[2] = {NULL, NULL};
-    unsigned int *choices = NULL;
-    unsigned int *chosen = NULL;
-    unsigned int *index = NULL;
-    unsigned int *index_one = NULL;
-    unsigned int *counted = NULL;
+    unsigned int *boards[2] = {EMBED_NULL, EMBED_NULL};
+    unsigned int *choices = EMBED_NULL;
+    unsigned int *chosen = EMBED_NULL;
+    unsigned int *index = EMBED_NULL;
+    unsigned int *index_one = EMBED_NULL;
+    unsigned int *counted = EMBED_NULL;
     const unsigned long long record_bytes = REVERSI_LIMBS * 4ULL;
     ok = ok &&
          sim_status_check(
@@ -391,24 +391,25 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
                                                       platform_place_g_program_owner, 1, (void **)&counted),
                           "counts");
     unsigned int *const host =
-        (unsigned int *)platform_cell_cleared((embed_word)games * REVERSI_LIMBS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)games * REVERSI_LIMBS, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_index = (unsigned int *)platform_cell_taken(
-        (embed_word)games * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)games * 2u * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_counted = (unsigned int *)platform_cell_taken(
         (embed_word)games * count.layout.out_limbs * 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_choices = (unsigned int *)platform_cell_cleared(
-        games, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        games, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const passes = (unsigned int *)platform_cell_cleared(
-        games, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        games, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const which = (unsigned int *)platform_cell_taken(
-        (embed_word)games * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)games * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const bounds = (unsigned int *)platform_cell_taken(
-        (embed_word)games * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)games * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const draws = (unsigned int *)platform_cell_taken(
-        (embed_word)games * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (host != NULL) && (host_index != NULL) && (host_counted != NULL) && (host_choices != NULL) &&
-         (passes != NULL) && (which != NULL) && (bounds != NULL) && (draws != NULL);
+        (embed_word)games * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (host != EMBED_NULL) && (host_index != EMBED_NULL) && (host_counted != EMBED_NULL) &&
+         (host_choices != EMBED_NULL) && (passes != EMBED_NULL) && (which != EMBED_NULL) && (bounds != EMBED_NULL) &&
+         (draws != EMBED_NULL);
     // the opening: white on d4 and e5, black on e4 and d5, and black to move
     const unsigned int opening[4][2] = {{27u, 2u}, {28u, 1u}, {35u, 1u}, {36u, 2u}};
     for (unsigned int game = 0u; ok && (game < games); game += 1u)
@@ -448,7 +449,8 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
     for (unsigned int turn = 0u; ok && (finished < games); turn += 1u)
     {
         const CycleRecordRunRequest run_count = {
-            count.record, {boards[current], NULL, NULL}, {games, 0ULL, 0ULL}, index_one, games, counted, &error};
+            count.record, {boards[current], EMBED_NULL, EMBED_NULL}, {games, 0ULL, 0ULL}, index_one, games, counted,
+            &error};
         ok = (cycle_record_run(&run_count) == (long)games) &&
              sim_status_check(results, !platform_device_crossed_out(host_counted, counted, games * count_limbs * 4ULL),
                               "counts read");
@@ -492,9 +494,9 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
             host_choices[which[at]] = (players[which[at]] << 8u) | draws[at];
         }
         const CycleRecordRunRequest run_choose = {
-            choose.record, {boards[current], choices, NULL}, {games, games, 0ULL}, index, games, chosen, &error};
+            choose.record, {boards[current], choices, EMBED_NULL}, {games, games, 0ULL}, index, games, chosen, &error};
         const CycleRecordRunRequest run_flip = {
-            flip.record, {boards[current], chosen, NULL}, {games, games, 0ULL}, index, games, boards[1 - current],
+            flip.record, {boards[current], chosen, EMBED_NULL}, {games, games, 0ULL}, index, games, boards[1 - current],
             &error};
         ok = ok &&
              sim_status_check(results, !platform_device_crossed_into(choices, host_choices, games * 4ULL),

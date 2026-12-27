@@ -19,7 +19,7 @@ static char s_sent[1u << 14u];
 
 static int message_send_given(const DapMessageCfg *args)
 {
-    VerbaLinea line = {s_sent, sizeof(s_sent), CLI_UNITY_LENGTH(s_sent)};
+    VerbaLinea line = {s_sent, EMBED_SIZEOF(s_sent), CLI_UNITY_LENGTH(s_sent)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, args->message, args->size);
     (void)mmgr_line_finish(&line);
@@ -51,7 +51,7 @@ void tearDown(void)
 static int served(const char *text)
 {
     return cli_recording_serve(
-        &(DapServeCfg){.context = NULL, .dap = NULL, .request = text, .size = CLI_UNITY_LENGTH(text)});
+        &(DapServeCfg){.context = EMBED_NULL, .dap = EMBED_NULL, .request = text, .size = CLI_UNITY_LENGTH(text)});
 }
 
 // a request `{"seq":1,"type":"request","command":<command>,"arguments":<arguments>}` into `out`
@@ -82,14 +82,14 @@ void test_a_command_past_its_room_gets_an_answer_that_fails_and_says_why(void)
     static char s_command[CLI_RECORDING_COMMAND + 1u];
     static char s_request[CLI_RECORDING_COMMAND * 2u];
     TEST_ASSERT_TRUE(
-        served(request_of(s_request, sizeof(s_request), long_of(s_command, CLI_RECORDING_COMMAND, 'c'), "{}")));
+        served(request_of(s_request, EMBED_SIZEOF(s_request), long_of(s_command, CLI_RECORDING_COMMAND, 'c'), "{}")));
     CLI_TEST_ASSERT_CONTAINS("\"success\":false,\"message\":\"the request names a command longer than any the replay "
                              "answers\"",
                              s_sent);
     // a command one byte shorter fits, and the replay answers it as one that it does not know
     s_sent[0] = '\0';
-    TEST_ASSERT_TRUE(
-        served(request_of(s_request, sizeof(s_request), long_of(s_command, CLI_RECORDING_COMMAND - 1u, 'c'), "{}")));
+    TEST_ASSERT_TRUE(served(
+        request_of(s_request, EMBED_SIZEOF(s_request), long_of(s_command, CLI_RECORDING_COMMAND - 1u, 'c'), "{}")));
     TEST_ASSERT_FALSE(CLI_UNITY_LENGTH(s_sent) == 0u);
     CLI_TEST_ASSERT_NOT_CONTAINS("longer than any", s_sent);
 }
@@ -118,14 +118,14 @@ void test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_n
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         s_sent[0] = '\0';
-        VerbaLinea arguments = {s_arguments, sizeof(s_arguments), 0ULL};
+        VerbaLinea arguments = {s_arguments, EMBED_SIZEOF(s_arguments), 0ULL};
         mmgr_line_put(&arguments, "{\"program\":\"");
         mmgr_line_put(&arguments, (at == 0u) ? s_path : "main.py");
         mmgr_line_put(&arguments, "\",\"python\":\"");
         mmgr_line_put(&arguments, (at == 1u) ? s_path : "py");
         mmgr_line_put(&arguments, "\"}");
         (void)mmgr_line_finish(&arguments);
-        TEST_ASSERT_TRUE(served(request_of(s_request, sizeof(s_request), "launch", s_arguments)));
+        TEST_ASSERT_TRUE(served(request_of(s_request, EMBED_SIZEOF(s_request), "launch", s_arguments)));
         CLI_TEST_ASSERT_CONTAINS("\"command\":\"launch\",\"success\":false", s_sent);
         CLI_TEST_ASSERT_CONTAINS(command_line_message("recording.launch-path-too-long"), s_sent);
         CLI_TEST_ASSERT_NOT_CONTAINS("initialized", s_sent);

@@ -23,10 +23,10 @@
 
 EMBED_BEGIN_DECLS
 
-// a cell of `bytes` for the time of one read or one match, or NULL where the program's pool cannot meet it
+// a cell of `bytes` for the time of one read or one match, or EMBED_NULL where the program's pool cannot meet it
 void *regexp_cell_taken(unsigned long long bytes);
 
-// a cell that regexp_cell_taken gave, given back; NULL gives nothing back
+// a cell that regexp_cell_taken gave, given back; EMBED_NULL gives nothing back
 void regexp_cell_released(void *cell);
 
 EMBED_END_DECLS

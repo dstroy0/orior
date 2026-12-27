@@ -60,7 +60,7 @@ static const ElementRow s_elements[ELEMENT_ROWS] = {
 #define ELEMENT_ALIGN_BYTES 8u
 #define ELEMENT_ALIGN_Y 4u
 
-// the row of the element whose name is the piece, by a binary search, NULL where none has it
+// the row of the element whose name is the piece, by a binary search, EMBED_NULL where none has it
 static const ElementRow *element_row_found(const char *text, Reddo2dXmlPiece name)
 {
     unsigned int low = 0u;
@@ -76,7 +76,7 @@ static const ElementRow *element_row_found(const char *text, Reddo2dXmlPiece nam
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 unsigned int svg_step_length(const SvgStep *step, const char *name, float reference, float *length, unsigned int *found)
@@ -85,7 +85,7 @@ unsigned int svg_step_length(const SvgStep *step, const char *name, float refere
     const SvgAttribute attribute = svg_attribute(walk->xml, walk->node, name);
     const Reddo2dXmlPiece value = svg_trimmed(walk->xml->text, attribute.value);
     const unsigned int given = ((attribute.found == 1u) && !svg_is(walk->xml->text, value, "auto")) ? 1u : 0u;
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
         *found = given;
     }
@@ -263,10 +263,10 @@ static unsigned int element_viewport(const SvgStep *step, unsigned int *drawn)
     float y = 0.0f;
     float width = reference_x;
     float height = reference_y;
-    answer = ((answer == REDDO2D_READ) && !root) ? svg_step_length(step, "x", reference_x, &x, NULL) : answer;
-    answer = ((answer == REDDO2D_READ) && !root) ? svg_step_length(step, "y", reference_y, &y, NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", reference_x, &width, NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", reference_y, &height, NULL) : answer;
+    answer = ((answer == REDDO2D_READ) && !root) ? svg_step_length(step, "x", reference_x, &x, EMBED_NULL) : answer;
+    answer = ((answer == REDDO2D_READ) && !root) ? svg_step_length(step, "y", reference_y, &y, EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", reference_x, &width, EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", reference_y, &height, EMBED_NULL) : answer;
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -336,10 +336,10 @@ static unsigned int element_use_opened(const SvgStep *step, unsigned int *drawn)
     float height = -1.0f;
     const float across = step->top->viewport_width;
     const float down = step->top->viewport_height;
-    unsigned int answer = svg_step_length(step, "x", across, &x, NULL);
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &y, NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &width, NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &height, NULL) : answer;
+    unsigned int answer = svg_step_length(step, "x", across, &x, EMBED_NULL);
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &y, EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &width, EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &height, EMBED_NULL) : answer;
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -365,7 +365,7 @@ static unsigned int element_use_opened(const SvgStep *step, unsigned int *drawn)
 // and a clip draws no container. A `text` draws outside a `text` alone, and a `tspan` inside one alone
 static unsigned int element_drawn(const SvgWalk *walk, const ElementRow *row, const SvgOpen *top, unsigned int instance)
 {
-    const unsigned int kind = (row == NULL) ? ELEMENT_NONE : row->kind;
+    const unsigned int kind = (row == EMBED_NULL) ? ELEMENT_NONE : row->kind;
     const unsigned int extension = svg_attribute(walk->xml, walk->node, "requiredExtensions").found;
     const unsigned int container =
         (kind == ELEMENT_GROUP) || (kind == ELEMENT_SWITCH) || (kind == ELEMENT_SVG) || (kind == ELEMENT_SYMBOL);
@@ -432,7 +432,7 @@ unsigned int svg_walk_step(SvgWalk *walk)
     open->text_inside = ((row->kind == ELEMENT_TEXT) || (row->kind == ELEMENT_TSPAN)) ? 1u : top->text_inside;
     open->text_given[0] = 0u;
     open->text_given[1] = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = open->text_place, .val = 0, .bytes = sizeof(open->text_place));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = open->text_place, .val = 0, .bytes = EMBED_SIZEOF(open->text_place));
     answer = element_transform(&step);
     answer = (answer == REDDO2D_READ) ? element_group_opened(&step) : answer;
     open->layer = top->layer;

@@ -79,12 +79,12 @@ PLATFORM_DEVICE_KERNEL(noise_crosstalk_kernel, const unsigned short *lanes, unsi
 extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsigned long long extent[4],
                                        NoiseCrosstalkMeasurement *measurement, unsigned int place, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    if (!NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (measurement != NULL), volume, error,
-                              ENGINE_ERROR_REQUEST))
+    if (!NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (measurement != EMBED_NULL), volume,
+                              error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -97,13 +97,13 @@ extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsig
     {
         return NOISE_DETECTOR_ERROR;
     }
-    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
-    const unsigned long long sum_bytes = (unsigned long long)NOISE_CROSSTALK_CELLS * sizeof(unsigned long long);
+    const unsigned long long lane_bytes = frames * voxels * EMBED_SIZEOF(unsigned short);
+    const unsigned long long sum_bytes = (unsigned long long)NOISE_CROSSTALK_CELLS * EMBED_SIZEOF(unsigned long long);
     unsigned long long sums[NOISE_CROSSTALK_CELLS];
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
-    unsigned short *device_lanes = NULL;
-    unsigned long long *device_sums = NULL;
+    unsigned short *device_lanes = EMBED_NULL;
+    unsigned long long *device_sums = EMBED_NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
     if (ok != 0)
     {
@@ -197,12 +197,12 @@ PLATFORM_DEVICE_KERNEL(noise_charge_kernel, const unsigned short *lanes, unsigne
 static long noise_charge_sample(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
                                 unsigned long long sums[NOISE_CHARGE_SUMS], unsigned int place, EngineError *error)
 {
-    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
-    const unsigned long long sum_bytes = (unsigned long long)NOISE_CHARGE_SUMS * sizeof(unsigned long long);
+    const unsigned long long lane_bytes = frames * voxels * EMBED_SIZEOF(unsigned short);
+    const unsigned long long sum_bytes = (unsigned long long)NOISE_CHARGE_SUMS * EMBED_SIZEOF(unsigned long long);
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
-    unsigned short *device_lanes = NULL;
-    unsigned long long *device_sums = NULL;
+    unsigned short *device_lanes = EMBED_NULL;
+    unsigned long long *device_sums = EMBED_NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
     if (ok != 0)
     {
@@ -222,12 +222,13 @@ extern "C" long noise_charge_series(const unsigned short *bias, const unsigned s
                                     const unsigned long long extent[4], NoiseChargeMeasurement *measurement,
                                     unsigned int place, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    if (!NOISE_DETECTOR_CHECK((bias != NULL) && (dark != NULL) && (extent != NULL) && (measurement != NULL), bias,
-                              error, ENGINE_ERROR_REQUEST))
+    if (!NOISE_DETECTOR_CHECK((bias != EMBED_NULL) && (dark != EMBED_NULL) && (extent != EMBED_NULL) &&
+                                  (measurement != EMBED_NULL),
+                              bias, error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -249,7 +250,7 @@ extern "C" long noise_charge_series(const unsigned short *bias, const unsigned s
         return NOISE_DETECTOR_ERROR;
     }
     NoiseChargeMeasurement read;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = EMBED_SIZEOF(read), .val = 0);
     OriorExactInteger dark_total;
     OriorExactInteger dark_squares;
     noise_exact_word(&read.offset, bias_sums[0]);

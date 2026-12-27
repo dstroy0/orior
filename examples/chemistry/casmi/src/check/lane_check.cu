@@ -125,7 +125,7 @@ static void lane_error_line(SimResults *results, const char *what, const EngineE
 // every value of one double column over every row group, as the stored bytes, eight to a value
 static int lane_column_read(const char *path, const char *leaf_path, LaneColumn *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
     const CasmiParquetLeafFind find = {&s_footer, leaf_path};
     const long long leaf = casmi_parquet_leaf_find(&find);
     if ((leaf < 0LL) || (s_footer.leaf[leaf].physical != CASMI_PARQUET_DOUBLE))
@@ -143,36 +143,37 @@ static int lane_column_read(const char *path, const char *leaf_path, LaneColumn 
                                                       PLATFORM_TIER_PERSISTENT);
     out->row_start = (unsigned long long *)platform_cell_taken(
         (embed_word)(room * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    int ok = (out->bytes != NULL) && (out->row_start != NULL);
+    int ok = (out->bytes != EMBED_NULL) && (out->row_start != EMBED_NULL);
     for (unsigned int group = 0u; ok && (group < s_footer.row_group_count); group += 1u)
     {
         CasmiParquetColumn column;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = sizeof(column), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = EMBED_SIZEOF(column), .val = 0);
         // the leaf is below CASMI_PARQUET_LEAVES_MAX
         const CasmiParquetColumnRead read = {path, &s_footer, group, (unsigned int)leaf, &column};
         ok = casmi_parquet_column_bound(&read) >= 0LL;
         column.row_start =
             ok ? (unsigned long long *)platform_cell_taken((embed_word)(column.row_start_room * 8ULL) + 8u,
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
+               : EMBED_NULL;
         column.value_bytes =
             ok ? (unsigned char *)platform_cell_taken((embed_word)column.value_bytes_room + 8u,
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
+               : EMBED_NULL;
         column.value_offset =
             ok ? (unsigned long long *)platform_cell_taken((embed_word)(column.value_offset_room * 8ULL) + 8u,
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
+               : EMBED_NULL;
         column.value_length =
             ok ? (unsigned long long *)platform_cell_taken((embed_word)(column.value_offset_room * 8ULL) + 8u,
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
+               : EMBED_NULL;
         column.scratch =
             ok ? (unsigned char *)platform_cell_taken((embed_word)column.scratch_room + 8u,
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
-        ok = ok && (column.row_start != NULL) && (column.value_bytes != NULL) && (column.value_offset != NULL) &&
-             (column.value_length != NULL) && (column.scratch != NULL) && (casmi_parquet_column_read(&read) >= 0LL) &&
+               : EMBED_NULL;
+        ok = ok && (column.row_start != EMBED_NULL) && (column.value_bytes != EMBED_NULL) &&
+             (column.value_offset != EMBED_NULL) && (column.value_length != EMBED_NULL) &&
+             (column.scratch != EMBED_NULL) && (casmi_parquet_column_read(&read) >= 0LL) &&
              ((out->values + column.values) <= room) && ((out->rows + column.rows) <= room);
         if (ok)
         {
@@ -206,15 +207,15 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
                            int quiet)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long lanes = extent[0] * extent[1] * extent[2] * extent[3];
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     unsigned int floors = 0u;
     TowerLiftRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
     lift.device_lanes = device_lanes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = EMBED_SIZEOF(lift.extent));
     lift.coefficients = &coefficients;
     lift.scratch = &scratch;
     lift.floors = &floors;
@@ -222,15 +223,15 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     lift.edge_count = edge_count;
     lift.error = &error;
     EngineStream stream;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream.extent, .src = extent, .bytes = sizeof(stream.extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = EMBED_SIZEOF(stream), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream.extent, .src = extent, .bytes = EMBED_SIZEOF(stream.extent));
     // the crystal's code runs on the host: the coefficients cross out, and the decoded ones cross back in
-    int *const host_coefficients = (int *)platform_cell_taken((embed_word)lanes * sizeof(int),
+    int *const host_coefficients = (int *)platform_cell_taken((embed_word)lanes * EMBED_SIZEOF(int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CompressionContextEncodeRequest code;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
     code.coefficients = host_coefficients;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = EMBED_SIZEOF(code.extent));
     code.chunks = &stream.chunks;
     code.bits = &stream.bits;
     code.offsets = &stream.offsets;
@@ -239,12 +240,13 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     code.planes = 1u;
     // the stream lies in these cells until the decode reads it back
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     code.cells = &cells;
     const unsigned long long lift_start = engine_clock_microseconds();
-    int ok = (host_coefficients != NULL) && (tower_lift(&lift) == 0L) &&
-             (platform_device_crossed_out(host_coefficients, coefficients, (embed_word)lanes * sizeof(int)) != 0) &&
-             (compression_context_encode(&code) == 0L);
+    int ok =
+        (host_coefficients != EMBED_NULL) && (tower_lift(&lift) == 0L) &&
+        (platform_device_crossed_out(host_coefficients, coefficients, (embed_word)lanes * EMBED_SIZEOF(int)) != 0) &&
+        (compression_context_encode(&code) == 0L);
     const unsigned long long coded = engine_clock_microseconds();
     if (!ok)
     {
@@ -253,34 +255,34 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
         platform_cell_released(host_coefficients, platform_place_g_program_owner);
         return 0;
     }
-    int *decoded = NULL;
+    int *decoded = EMBED_NULL;
     ok = tower_capacity(extent, &decoded, &error) == 0L;
     CompressionContextDecodeRequest decode;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &decode, .bytes = sizeof(decode), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &decode, .bytes = EMBED_SIZEOF(decode), .val = 0);
     decode.stream = stream.stream;
     decode.bits = stream.bits;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = extent, .bytes = sizeof(decode.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = extent, .bytes = EMBED_SIZEOF(decode.extent));
     decode.coefficients = host_coefficients;
     decode.error = &error;
     decode.planes = 1u;
     ok = ok && (compression_context_decode(&decode) == 0L) &&
-         (platform_device_crossed_into(decoded, host_coefficients, (embed_word)lanes * sizeof(int)) != 0);
+         (platform_device_crossed_into(decoded, host_coefficients, (embed_word)lanes * EMBED_SIZEOF(int)) != 0);
     compression_cells_release(&cells);
     platform_cell_released(host_coefficients, platform_place_g_program_owner);
     unsigned short *const rebuilt = (unsigned short *)platform_cell_taken(
         (embed_word)(lanes * 2ULL) + 2u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long mismatches = ~0ULL;
     TowerLowerRequest lower;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
     lower.device_lanes = device_lanes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = sizeof(lower.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = EMBED_SIZEOF(lower.extent));
     lower.mismatches = &mismatches;
     lower.device_rebuilt = device_rebuilt;
     lower.rebuilt = rebuilt;
     lower.edges = edges;
     lower.edge_count = edge_count;
     lower.error = &error;
-    ok = ok && (rebuilt != NULL) && (tower_lower(&lower) == 0L);
+    ok = ok && (rebuilt != EMBED_NULL) && (tower_lower(&lower) == 0L);
     const unsigned long long lowered = engine_clock_microseconds();
     if (!ok)
     {
@@ -314,8 +316,8 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
 static int lane_load(ExactRecordProgram *program, const unsigned int *outputs, unsigned int output_count,
                      unsigned int in_limbs, unsigned int members, LaneLoaded *loaded, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = sizeof(*error), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = EMBED_SIZEOF(*error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     const KeymathRecordRequest encode = {
         program->steps, program->count,  program->field_bits,  program->fields, members, outputs,
         output_count,   program->tables, program->table_count, &loaded->key,    error};
@@ -389,8 +391,8 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
     unsigned long long *const words = (unsigned long long *)platform_cell_taken(
         (embed_word)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const tally = (unsigned long long *)platform_cell_cleared(
-        65536u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((words == NULL) || (tally == NULL) || (values == 0ULL))
+        65536u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((words == EMBED_NULL) || (tally == EMBED_NULL) || (values == 0ULL))
     {
         platform_cell_released(words, platform_place_g_program_owner);
         platform_cell_released(tally, platform_place_g_program_owner);
@@ -415,7 +417,7 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
     const unsigned short *const lanes = (const unsigned short *)column->bytes;
     for (unsigned long long plane = 0ULL; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = 65536u * sizeof(unsigned long long), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = 65536u * EMBED_SIZEOF(unsigned long long), .val = 0);
         for (unsigned long long value = 0ULL; value < values; value += 1ULL)
         {
             tally[lanes[(value * LANE_CHECK_LANES_PER_VALUE) + plane]] += 1ULL;
@@ -442,9 +444,10 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
 // rank, a permutation of the 2^16 lanes, every lane the plane never contains ranked after every one it does
 static int lane_rank_edge(const unsigned short *plane, unsigned long long values, unsigned int *forward)
 {
-    unsigned long long *const keys = (unsigned long long *)platform_cell_cleared(
-        LANE_CHECK_EDGE_ENTRIES, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (keys == NULL)
+    unsigned long long *const keys =
+        (unsigned long long *)platform_cell_cleared(LANE_CHECK_EDGE_ENTRIES, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (keys == EMBED_NULL)
     {
         return 0;
     }
@@ -780,36 +783,36 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     const unsigned long long values = column->values;
     const unsigned long long checked = ((s_host_lanes != 0ULL) && (s_host_lanes < values)) ? s_host_lanes : values;
     const embed_word words = (embed_word)(values * out_limbs);
-    unsigned int *device_out = NULL;
+    unsigned int *device_out = EMBED_NULL;
     unsigned int *const device = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words * EMBED_SIZEOF(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host =
-        (unsigned int *)platform_cell_taken((embed_word)(checked * out_limbs) * sizeof(unsigned int) + 4u,
+        (unsigned int *)platform_cell_taken((embed_word)(checked * out_limbs) * EMBED_SIZEOF(unsigned int) + 4u,
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (device != NULL) && (host != NULL) &&
-             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+    int ok = (device != EMBED_NULL) && (host != EMBED_NULL) &&
+             (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&device_out));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long run_start = engine_clock_microseconds();
     if (ok)
     {
         const CycleRecordRunRequest run = {loaded.record,
-                                           {(const unsigned int *)device_rebuilt, NULL, NULL},
+                                           {(const unsigned int *)device_rebuilt, EMBED_NULL, EMBED_NULL},
                                            {values, 0ULL, 0ULL},
-                                           NULL,
+                                           EMBED_NULL,
                                            values,
                                            device_out,
                                            &error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
     }
     const unsigned long long run_end = engine_clock_microseconds();
-    ok = ok && (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
+    ok = ok && (platform_device_crossed_out(device, device_out, words * EMBED_SIZEOF(unsigned int)));
     if (ok)
     {
         const CycleRecordHostRequest run = {&loaded.layout,
-                                            {(const unsigned int *)column->bytes, NULL, NULL},
+                                            {(const unsigned int *)column->bytes, EMBED_NULL, EMBED_NULL},
                                             {values, 0ULL, 0ULL},
-                                            NULL,
+                                            EMBED_NULL,
                                             checked,
                                             host,
                                             &error,
@@ -821,7 +824,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
         lane_error_line(results, "the places program's run errored", &error);
     }
     const int same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
-                                       .bytes = (embed_word)(checked * out_limbs) * sizeof(unsigned int)) == 0);
+                                       .bytes = (embed_word)(checked * out_limbs) * EMBED_SIZEOF(unsigned int)) == 0);
     // the readings: the least places the column needs over every value, the values no p below LANE_CHECK_PLACES
     // represents, the bits of k summed, and the bits of k at the column's max places, the place every value can be
     // read at
@@ -830,7 +833,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     unsigned long long k_bits = 0ULL;
     unsigned long long apart = 0ULL;
     unsigned long long at_places[LANE_CHECK_PLACES + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = at_places, .bytes = sizeof(at_places), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = at_places, .bytes = EMBED_SIZEOF(at_places), .val = 0);
     unsigned long long wide = 0ULL;
     for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
@@ -852,13 +855,13 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
             k_bits += exact_record_bits_of(k);
             char text[64];
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_decimal(&buffer_line, k, 1u);
                 mmgr_line_put(&buffer_line, "e-");
                 mmgr_line_decimal(&buffer_line, places, 1u);
                 (void)mmgr_line_finish(&buffer_line);
             }
-            double read_back = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text, .end = NULL);
+            double read_back = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text, .end = EMBED_NULL);
             read_back = (base == 0ULL) ? read_back : (read_back / (double)base);
             apart += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_back, .other = column->bytes + (value * 8ULL),
                                  .bytes = 8u) == 0)
@@ -993,23 +996,23 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     const unsigned int out_bits = loaded.layout.step_table[output].out_bits;
     const unsigned long long values = column->values;
     const embed_word words = (embed_word)(values * out_limbs);
-    unsigned int *device_out = NULL;
+    unsigned int *device_out = EMBED_NULL;
     unsigned int *const device = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words * EMBED_SIZEOF(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (device != NULL) && (host != NULL) &&
-             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+        words * EMBED_SIZEOF(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (device != EMBED_NULL) && (host != EMBED_NULL) &&
+             (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&device_out));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // the lowered lanes are the program's records where they lie: four lanes, two limbs, one double
     const unsigned long long run_start = engine_clock_microseconds();
     if (ok)
     {
         const CycleRecordRunRequest run = {loaded.record,
-                                           {(const unsigned int *)device_rebuilt, NULL, NULL},
+                                           {(const unsigned int *)device_rebuilt, EMBED_NULL, EMBED_NULL},
                                            {values, 0ULL, 0ULL},
-                                           NULL,
+                                           EMBED_NULL,
                                            values,
                                            device_out,
                                            &error};
@@ -1032,14 +1035,14 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
         ok = (sum_limbs <= LANE_CHECK_SUM_LIMBS) && (cycle_record_sum(&every) != CYCLE_ERROR) &&
              (cycle_record_sum(&leading) != CYCLE_ERROR);
     }
-    ok = ok && (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
+    ok = ok && (platform_device_crossed_out(device, device_out, words * EMBED_SIZEOF(unsigned int)));
     const unsigned long long host_start = engine_clock_microseconds();
     if (ok)
     {
         const CycleRecordHostRequest run = {&loaded.layout,
-                                            {(const unsigned int *)column->bytes, NULL, NULL},
+                                            {(const unsigned int *)column->bytes, EMBED_NULL, EMBED_NULL},
                                             {values, 0ULL, 0ULL},
-                                            NULL,
+                                            EMBED_NULL,
                                             checked,
                                             host,
                                             &error,
@@ -1058,9 +1061,9 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
         lane_error_line(results, "the program's run or sum errored", &error);
     }
     const int same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
-                                       .bytes = (embed_word)(checked * out_limbs) * sizeof(unsigned int)) == 0);
+                                       .bytes = (embed_word)(checked * out_limbs) * EMBED_SIZEOF(unsigned int)) == 0);
     const int sums_same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = checked_sum, .other = host_sum,
-                                            .bytes = sum_limbs * sizeof(unsigned int)) == 0);
+                                            .bytes = sum_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     unsigned long long apart = 0ULL;
     for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
@@ -1134,9 +1137,9 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
         (embed_word)(values * 2ULL) + 2u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const codes = (unsigned short *)platform_cell_taken(
         (embed_word)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device = NULL;
+    unsigned short *device = EMBED_NULL;
     int ok =
-        (plane != NULL) && (codes != NULL) &&
+        (plane != EMBED_NULL) && (codes != EMBED_NULL) &&
         (platform_device_room_taken((embed_word)(values * 8ULL), platform_place_g_program_owner, 1, (void **)&device));
     unsigned long long coded_values = 0ULL;
     unsigned long long widest = 0ULL;
@@ -1162,9 +1165,9 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
         {
             plane[value] = (unsigned short)(unit[value] >> (16u * each));
         }
-        const unsigned short *rebuilt = NULL;
+        const unsigned short *rebuilt = EMBED_NULL;
         ok = (platform_device_crossed_into(device, plane, (embed_word)(values * 2ULL))) &&
-             lane_round_trip(results, device, plane, line, &plane_bits[each], &rebuilt, NULL, 0u, 1);
+             lane_round_trip(results, device, plane, line, &plane_bits[each], &rebuilt, EMBED_NULL, 0u, 1);
         *coded += plane_bits[each];
     }
     unsigned long long flag_bits = 0ULL;
@@ -1175,17 +1178,17 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
         {
             plane[value] = forms[value];
         }
-        const unsigned short *rebuilt = NULL;
+        const unsigned short *rebuilt = EMBED_NULL;
         ok = (platform_device_crossed_into(device, plane, (embed_word)(values * 2ULL))) &&
-             lane_round_trip(results, device, plane, line, &flag_bits, &rebuilt, NULL, 0u, 1);
+             lane_round_trip(results, device, plane, line, &flag_bits, &rebuilt, EMBED_NULL, 0u, 1);
         *coded += flag_bits;
     }
     if (ok && (coded_values != 0ULL))
     {
-        const unsigned short *rebuilt = NULL;
+        const unsigned short *rebuilt = EMBED_NULL;
         const unsigned long long rows[4] = {1ULL, 1ULL, coded_values, LANE_CHECK_LANES_PER_VALUE};
         ok = (platform_device_crossed_into(device, codes, (embed_word)(coded_values * 8ULL))) &&
-             lane_round_trip(results, device, codes, rows, &coded_bits, &rebuilt, NULL, 0u, 1);
+             lane_round_trip(results, device, codes, rows, &coded_bits, &rebuilt, EMBED_NULL, 0u, 1);
         *coded += coded_bits;
     }
     if (ok)
@@ -1227,7 +1230,7 @@ static int lane_decimal_trips(SimResults *results, const LaneColumn *column, con
         (embed_word)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const forms = (unsigned char *)platform_cell_taken(
         (embed_word)values + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (unit != NULL) && (forms != NULL);
+    int ok = (unit != EMBED_NULL) && (forms != EMBED_NULL);
     unsigned int max = 0u;
     for (unsigned long long value = 0ULL; value < values; value += 1ULL)
     {
@@ -1385,18 +1388,18 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     unsigned char *const base_bytes = (unsigned char *)platform_cell_cleared(
         (embed_word)(base_records * 8ULL), 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const index =
-        (unsigned int *)platform_cell_taken((embed_word)(values * 2ULL) * sizeof(unsigned int) + 8u,
+        (unsigned int *)platform_cell_taken((embed_word)(values * 2ULL) * EMBED_SIZEOF(unsigned int) + 8u,
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const embed_word words = (embed_word)(values * out_limbs);
     unsigned int *const device = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words * EMBED_SIZEOF(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host =
-        (unsigned int *)platform_cell_taken((embed_word)(checked * out_limbs) * sizeof(unsigned int) + 4u,
+        (unsigned int *)platform_cell_taken((embed_word)(checked * out_limbs) * EMBED_SIZEOF(unsigned int) + 4u,
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *device_out = NULL;
-    unsigned int *device_bases = NULL;
-    unsigned int *device_index = NULL;
-    int ok = (base_bytes != NULL) && (index != NULL) && (device != NULL) && (host != NULL);
+    unsigned int *device_out = EMBED_NULL;
+    unsigned int *device_bases = EMBED_NULL;
+    unsigned int *device_index = EMBED_NULL;
+    int ok = (base_bytes != EMBED_NULL) && (index != EMBED_NULL) && (device != EMBED_NULL) && (host != EMBED_NULL);
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = base_bytes, .src = bases->bytes,
@@ -1414,20 +1417,20 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         }
     }
     ok = ok &&
-         (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_out)) &&
          (platform_device_room_taken((embed_word)(base_records * 8ULL), platform_place_g_program_owner, 1,
                                      (void **)&device_bases)) &&
-         (platform_device_room_taken((embed_word)(values * 2ULL) * sizeof(unsigned int), platform_place_g_program_owner,
-                                     1, (void **)&device_index)) &&
+         (platform_device_room_taken((embed_word)(values * 2ULL) * EMBED_SIZEOF(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_index)) &&
          (platform_device_crossed_into(device_bases, base_bytes, (embed_word)(base_records * 8ULL))) &&
-         (platform_device_crossed_into(device_index, index, (embed_word)(values * 2ULL) * sizeof(unsigned int)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+         (platform_device_crossed_into(device_index, index, (embed_word)(values * 2ULL) * EMBED_SIZEOF(unsigned int)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long run_start = engine_clock_microseconds();
     if (ok)
     {
         const CycleRecordRunRequest run = {loaded.record,
-                                           {(const unsigned int *)device_rebuilt, device_bases, NULL},
+                                           {(const unsigned int *)device_rebuilt, device_bases, EMBED_NULL},
                                            {values, base_records, 0ULL},
                                            device_index,
                                            values,
@@ -1436,12 +1439,12 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         ok = cycle_record_run(&run) != CYCLE_ERROR;
     }
     const unsigned long long run_end = engine_clock_microseconds();
-    ok = ok && (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
+    ok = ok && (platform_device_crossed_out(device, device_out, words * EMBED_SIZEOF(unsigned int)));
     if (ok)
     {
         const CycleRecordHostRequest run = {
             &loaded.layout,
-            {(const unsigned int *)column->bytes, (const unsigned int *)base_bytes, NULL},
+            {(const unsigned int *)column->bytes, (const unsigned int *)base_bytes, EMBED_NULL},
             {values, base_records, 0ULL},
             index,
             checked,
@@ -1455,12 +1458,12 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         lane_error_line(results, "the counts program's run errored", &error);
     }
     const int same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
-                                       .bytes = (embed_word)(checked * out_limbs) * sizeof(unsigned int)) == 0);
+                                       .bytes = (embed_word)(checked * out_limbs) * EMBED_SIZEOF(unsigned int)) == 0);
     unsigned long long *const unit = (unsigned long long *)platform_cell_taken(
         (embed_word)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const forms = (unsigned char *)platform_cell_taken(
         (embed_word)values + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (unit != NULL) && (forms != NULL);
+    ok = ok && (unit != EMBED_NULL) && (forms != EMBED_NULL);
     unsigned long long count = 0ULL;
     unsigned long long apart = 0ULL;
     unsigned long long count_bits = 0ULL;
@@ -1534,14 +1537,14 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         (embed_word)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const form = (unsigned char *)platform_cell_taken(
         (embed_word)values + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (second != NULL) && (form != NULL);
+    ok = ok && (second != EMBED_NULL) && (form != EMBED_NULL);
     unsigned long long fewest = ~0ULL;
     unsigned int fewest_unit = 0u;
     for (unsigned int unit_places = 0u; ok && (unit_places < LANE_CHECK_TENS); unit_places += 1u)
     {
         // the value itself as a decimal first, then the decimal it is over each divisor in turn
         unsigned long long taken[1u + LANE_CHECK_DIVISORS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof(taken), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = EMBED_SIZEOF(taken), .val = 0);
         for (unsigned long long value = 0ULL; value < values; value += 1ULL)
         {
             second[value] = unit[value];
@@ -1646,10 +1649,10 @@ int program_main(int count, char **arguments)
         return 2;
     }
     s_host_lanes = (count > 2) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2],
-                                                                .end = NULL, .base = 10)
+                                                                .end = EMBED_NULL, .base = 10)
                                : 0ULL;
     s_column = (count > 3) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                     .src = arguments[3], .end = NULL, .base = 10)
+                                                                     .src = arguments[3], .end = EMBED_NULL, .base = 10)
                            : LANE_CHECK_COLUMNS;
     const CasmiParquetFooterRead footer = {arguments[1], &s_footer};
     if (casmi_parquet_footer_read(&footer) < 0LL)
@@ -1679,15 +1682,16 @@ int program_main(int count, char **arguments)
         return 1;
     }
     const unsigned long long widest_lanes = widest * LANE_CHECK_LANES_PER_VALUE;
-    const unsigned long long declared = (2ULL * widest_lanes * sizeof(unsigned short)) +
-                                        tower_reserve_bytes(widest_lanes) + (widest * 4ULL * sizeof(unsigned int));
+    const unsigned long long declared = (2ULL * widest_lanes * EMBED_SIZEOF(unsigned short)) +
+                                        tower_reserve_bytes(widest_lanes) +
+                                        (widest * 4ULL * EMBED_SIZEOF(unsigned int));
     if (sim_job_submit(&results, "lane_check", count, arguments, declared) == 0)
     {
         return sim_close(&results, "lane check");
     }
     // the tower's pool, taken once for the widest column before the columns run
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     sim_check(&results, tower_reserve(widest_lanes, 0u, &reserve_error),
               "the tower reserves its pool once, for the widest column");
     for (unsigned int each = 0u; each < LANE_CHECK_COLUMNS; each += 1u)
@@ -1707,7 +1711,7 @@ int program_main(int count, char **arguments)
         mmgr_line_put(&results.line, " lanes");
         lane_line_end(&results);
         sim_check(&results, lane_reading(&results, column), "the column's values sort");
-        unsigned short *device_lanes = NULL;
+        unsigned short *device_lanes = EMBED_NULL;
         const int placed = (platform_device_room_taken((embed_word)(lanes * 2ULL), platform_place_g_program_owner, 1,
                                                        (void **)&device_lanes)) &&
                            (platform_device_crossed_into(device_lanes, column->bytes, (embed_word)(lanes * 2ULL)));
@@ -1722,7 +1726,7 @@ int program_main(int count, char **arguments)
                 (embed_word)column->values + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             k_of[form] = (unsigned long long *)platform_cell_taken(
                 (embed_word)(column->values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            allocated = allocated && (places_of[form] != NULL) && (k_of[form] != NULL);
+            allocated = allocated && (places_of[form] != EMBED_NULL) && (k_of[form] != EMBED_NULL);
         }
         int places_read = 0;
         for (unsigned int layout = 0u; placed && (layout < LANE_CHECK_LAYOUTS); layout += 1u)
@@ -1734,9 +1738,9 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&results.line, LANE_CHECK_LAYOUT_NAME[layout]);
             lane_line_end(&results);
             unsigned long long bits = 0ULL;
-            const unsigned short *device_rebuilt = NULL;
+            const unsigned short *device_rebuilt = EMBED_NULL;
             const int tripped = lane_round_trip(&results, device_lanes, (const unsigned short *)column->bytes, extent,
-                                                &bits, &device_rebuilt, NULL, 0u, 0);
+                                                &bits, &device_rebuilt, EMBED_NULL, 0u, 0);
             sim_check(&results, tripped, "the lattice lifts, codes, decodes and lowers");
             if (tripped && (layout == (LANE_CHECK_LAYOUTS - 1u)))
             {
@@ -1770,8 +1774,8 @@ int program_main(int count, char **arguments)
         // beside its own type; positioned once as four rows and once as four lattices of their own
         unsigned short *const planes = (unsigned short *)platform_cell_taken(
             (embed_word)(lanes * 2ULL) + 2u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned short *device_planes = NULL;
-        int planar = placed && (planes != NULL) &&
+        unsigned short *device_planes = EMBED_NULL;
+        int planar = placed && (planes != EMBED_NULL) &&
                      (platform_device_room_taken((embed_word)(lanes * 2ULL), platform_place_g_program_owner, 1,
                                                  (void **)&device_planes));
         const unsigned short *const stored = (const unsigned short *)column->bytes;
@@ -1789,14 +1793,15 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&results.line, "   planes as four rows");
             lane_line_end(&results);
             unsigned long long bits = 0ULL;
-            const unsigned short *device_rebuilt = NULL;
-            sim_check(&results,
-                      lane_round_trip(&results, device_planes, planes, four_rows, &bits, &device_rebuilt, NULL, 0u, 0),
-                      "the planes lift, code, decode and lower");
+            const unsigned short *device_rebuilt = EMBED_NULL;
+            sim_check(
+                &results,
+                lane_round_trip(&results, device_planes, planes, four_rows, &bits, &device_rebuilt, EMBED_NULL, 0u, 0),
+                "the planes lift, code, decode and lower");
             unsigned long long plane_bits = 0ULL;
             unsigned long long better_bits = 0ULL;
             unsigned int *const forward =
-                (unsigned int *)platform_cell_taken(LANE_CHECK_EDGE_ENTRIES * sizeof(unsigned int),
+                (unsigned int *)platform_cell_taken(LANE_CHECK_EDGE_ENTRIES * EMBED_SIZEOF(unsigned int),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             for (unsigned long long plane = 0ULL; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ULL)
             {
@@ -1807,12 +1812,13 @@ int program_main(int count, char **arguments)
                 bits = 0ULL;
                 sim_check(&results,
                           lane_round_trip(&results, device_planes + (plane * column->values),
-                                          planes + (plane * column->values), alone, &bits, &device_rebuilt, NULL, 0u,
-                                          0),
+                                          planes + (plane * column->values), alone, &bits, &device_rebuilt, EMBED_NULL,
+                                          0u, 0),
                           "a plane alone lifts, codes, decodes and lowers");
                 plane_bits += bits;
                 unsigned long long ranked_bits = ~0ULL;
-                if ((forward != NULL) && lane_rank_edge(planes + (plane * column->values), column->values, forward))
+                if ((forward != EMBED_NULL) &&
+                    lane_rank_edge(planes + (plane * column->values), column->values, forward))
                 {
                     const TowerEdge edge = {0u, LANE_CHECK_EDGE_BITS, forward};
                     lane_line_decimal(&results, "   plane ", plane);

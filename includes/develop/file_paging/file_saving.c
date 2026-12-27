@@ -88,7 +88,7 @@ static int saving_beside(const FileSaving *one, const char *ending, char *adjace
 // `path` put as the file that `paged` reads
 static void saving_read_from(FilePaged *paged, const char *path)
 {
-    VerbaLinea line = mmgr_line_over(paged->path, sizeof(paged->path));
+    VerbaLinea line = mmgr_line_over(paged->path, EMBED_SIZEOF(paged->path));
     mmgr_line_put(&line, path);
     (void)mmgr_line_finish(&line);
 }
@@ -97,13 +97,13 @@ int file_saving_opened(const FileSavingOpenCfg *args)
 {
     FileSaving *const one = args->saving;
     char beside[PLATFORM_PATH_BYTES];
-    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
+    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = EMBED_SIZEOF(*one)});
     one->paged = args->paged;
     one->ending_before = args->ending_before;
     one->ending_next = args->ending_next;
     one->shared = args->shared;
     (void)file_saving_mark(args->path, &one->mark);
-    VerbaLinea file = mmgr_line_over(one->file, sizeof(one->file));
+    VerbaLinea file = mmgr_line_over(one->file, EMBED_SIZEOF(one->file));
     mmgr_line_put(&file, args->path);
     return (mmgr_line_finish(&file) != 0ULL) && saving_beside(one, one->ending_before, beside) &&
            saving_beside(one, one->ending_next, beside);
@@ -126,13 +126,13 @@ static int keep_ran(void *job)
 static EmbedTicketRingSlot s_keep_jobs[SAVING_GOING];
 static JobWorkers s_keep_worker = JOB_WORKERS_INIT(keep_ran, s_keep_jobs, SAVING_GOING_SHIFT);
 
-// the copy of the text `one`, or a free place for NULL. NULL where none is there
+// the copy of the text `one`, or a free place for EMBED_NULL. EMBED_NULL where none is there
 static SavingKeep *keep_of(const FileSaving *one)
 {
-    SavingKeep *found = NULL;
-    for (unsigned int at = 0u; (found == NULL) && (at < SAVING_GOING); at += 1u)
+    SavingKeep *found = EMBED_NULL;
+    for (unsigned int at = 0u; (found == EMBED_NULL) && (at < SAVING_GOING); at += 1u)
     {
-        found = (s_keeps[at].one == one) ? &s_keeps[at] : NULL;
+        found = (s_keeps[at].one == one) ? &s_keeps[at] : EMBED_NULL;
     }
     return found;
 }
@@ -141,13 +141,13 @@ static SavingKeep *keep_of(const FileSaving *one)
 static void keep_ended(const FileSaving *text)
 {
     SavingKeep *const keep = keep_of(text);
-    if (keep == NULL)
+    if (keep == EMBED_NULL)
     {
         return;
     }
     FileSaving *const one = keep->one;
     job_workers_waited(&s_keep_worker, keep->ticket);
-    keep->one = NULL;
+    keep->one = EMBED_NULL;
     if (!keep->kept || one->before)
     {
         (void)platform_file_removed(keep->to);
@@ -157,13 +157,13 @@ static void keep_ended(const FileSaving *text)
     one->before = 1;
 }
 
-// the save of the text `one`, or a free place for NULL. NULL where none is there
+// the save of the text `one`, or a free place for EMBED_NULL. EMBED_NULL where none is there
 static SavingWork *work_of(const FileSaving *one)
 {
-    SavingWork *found = NULL;
-    for (unsigned int at = 0u; (found == NULL) && (at < SAVING_GOING); at += 1u)
+    SavingWork *found = EMBED_NULL;
+    for (unsigned int at = 0u; (found == EMBED_NULL) && (at < SAVING_GOING); at += 1u)
     {
-        found = (s_works[at].one == one) ? &s_works[at] : NULL;
+        found = (s_works[at].one == one) ? &s_works[at] : EMBED_NULL;
     }
     return found;
 }
@@ -172,12 +172,12 @@ FilePageAnswer file_saving_edit(const FileSavingCfg *args)
 {
     FileSaving *const one = args->saving;
     SavingKeep *keep = keep_of(one);
-    if ((keep != NULL) && (EMBED_ATOMIC_LOAD(&keep->ran) != 0u))
+    if ((keep != EMBED_NULL) && (EMBED_ATOMIC_LOAD(&keep->ran) != 0u))
     {
         keep_ended(one);
     }
     // a save that goes on keeps the file itself
-    if (!one->shared || one->before || one->kept || (work_of(one) != NULL))
+    if (!one->shared || one->before || one->kept || (work_of(one) != EMBED_NULL))
     {
         return FILE_PAGE_DONE;
     }
@@ -192,12 +192,12 @@ FilePageAnswer file_saving_edit(const FileSavingCfg *args)
     {
         return FILE_PAGE_DONE;
     }
-    if (keep_of(NULL) == NULL)
+    if (keep_of(EMBED_NULL) == EMBED_NULL)
     {
         keep_ended(s_keeps[0].one);
     }
-    keep = keep_of(NULL);
-    memor.cpy(&(MemoriaCfg){.dst = keep->from, .src = one->file, .bytes = sizeof(keep->from)});
+    keep = keep_of(EMBED_NULL);
+    memor.cpy(&(MemoriaCfg){.dst = keep->from, .src = one->file, .bytes = EMBED_SIZEOF(keep->from)});
     // the open of the record made sure that the path fits
     (void)saving_beside(one, one->ending_before, keep->to);
     keep->mark = one->mark;
@@ -223,7 +223,7 @@ static int work_ran(void *job)
         return 0;
     }
     work->written = EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &work->copy, .path = work->adjacent);
-    if ((work->written == FILE_PAGE_DONE) && (work->told != NULL))
+    if ((work->written == FILE_PAGE_DONE) && (work->told != EMBED_NULL))
     {
         work->told(&(FileSavingWrittenCfg){.file = work->file, .adjacent = work->adjacent, .context = work->context});
     }
@@ -290,9 +290,9 @@ static FilePageAnswer work_placed(SavingWork *work)
         (void)platform_file_removed(before);
         one->before = 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = one->paged, .src = &work->next, .bytes = sizeof(*one->paged)});
+    memor.cpy(&(MemoriaCfg){.dst = one->paged, .src = &work->next, .bytes = EMBED_SIZEOF(*one->paged)});
     saving_read_from(one->paged, one->file);
-    memor.set(&(MemoriaCfg){.dst = &work->next, .val = 0, .bytes = sizeof(work->next)});
+    memor.set(&(MemoriaCfg){.dst = &work->next, .val = 0, .bytes = EMBED_SIZEOF(work->next)});
     return FILE_PAGE_DONE;
 }
 
@@ -300,7 +300,7 @@ static FilePageAnswer work_placed(SavingWork *work)
 static void work_ended(const FileSaving *text)
 {
     SavingWork *const work = work_of(text);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return;
     }
@@ -321,13 +321,13 @@ static void work_ended(const FileSaving *text)
     {
         (void)platform_file_removed(work->adjacent);
     }
-    if (work->next.piece != NULL)
+    if (work->next.piece != EMBED_NULL)
     {
         EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &work->next);
     }
     EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &work->copy);
     one->state = (one->answer == FILE_PAGE_DONE) ? FILE_SAVING_DONE : FILE_SAVING_REFUSED;
-    work->one = NULL;
+    work->one = EMBED_NULL;
 }
 
 void file_saving_ended(const FileSavingCfg *args)
@@ -340,11 +340,11 @@ FilePageAnswer file_saving_begin(const FileSavingCfg *args)
 {
     FileSaving *const one = args->saving;
     EMBED_CALL(file_saving_ended, FileSavingCfg, .saving = one);
-    if (work_of(NULL) == NULL)
+    if (work_of(EMBED_NULL) == EMBED_NULL)
     {
         work_ended(s_works[0].one);
     }
-    SavingWork *const work = work_of(NULL);
+    SavingWork *const work = work_of(EMBED_NULL);
     const FilePageAnswer copied =
         EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = one->paged, .copy = &work->copy);
     if (copied != FILE_PAGE_DONE)
@@ -356,10 +356,10 @@ FilePageAnswer file_saving_begin(const FileSavingCfg *args)
         EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &work->copy);
         return FILE_PAGE_NO_ROOM;
     }
-    memor.set(&(MemoriaCfg){.dst = &work->next, .val = 0, .bytes = sizeof(work->next)});
+    memor.set(&(MemoriaCfg){.dst = &work->next, .val = 0, .bytes = EMBED_SIZEOF(work->next)});
     // the open of the record made sure that the path fits
     (void)saving_beside(one, one->ending_next, work->adjacent);
-    memor.cpy(&(MemoriaCfg){.dst = work->file, .src = one->file, .bytes = sizeof(work->file)});
+    memor.cpy(&(MemoriaCfg){.dst = work->file, .src = one->file, .bytes = EMBED_SIZEOF(work->file)});
     work->opened = FILE_PAGE_DONE;
     EMBED_ATOMIC_STORE(&work->ran, 0u);
     work->edits = one->paged->edits;
@@ -375,7 +375,7 @@ FileSavingState file_saving_state(const FileSavingCfg *args)
 {
     FileSaving *const one = args->saving;
     const SavingWork *const work = work_of(one);
-    if ((work != NULL) && (EMBED_ATOMIC_LOAD(&work->ran) != 0u))
+    if ((work != EMBED_NULL) && (EMBED_ATOMIC_LOAD(&work->ran) != 0u))
     {
         work_ended(one);
     }

@@ -35,7 +35,7 @@ EMBED_INLINE const char *rows_type_name(const MysqlRowsCtx *args)
         [252] = "blob",  [254] = "char",    [255] = "geometry"};
     *numeric =
         (args->code <= 5u) || (args->code == 8u) || (args->code == 9u) || (args->code == 13u) || (args->code == 246u);
-    return ((args->code < 256u) && (s_names[args->code] != NULL)) ? s_names[args->code] : "";
+    return ((args->code < 256u) && (s_names[args->code] != EMBED_NULL)) ? s_names[args->code] : "";
 }
 
 // whether a binary column's type is one of the strings and blobs, 249 to 254 or 15
@@ -76,13 +76,13 @@ EMBED_INLINE void rows_ok(const MysqlRowsCtx *args)
                                            .number_count = 2u});
     unsigned long long start = at + 4u;
     unsigned long long end = size;
-    while ((start < end) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[start]}) != NULL))
+    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[start]}) != EMBED_NULL))
     {
         start += 1u;
     }
-    while ((end > start) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[end - 1u]}) != NULL))
+    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[end - 1u]}) != EMBED_NULL))
     {
         end -= 1u;
     }
@@ -141,7 +141,7 @@ EMBED_INLINE int rows_columns(const MysqlRowsCtx *args)
             EMBED_CALL(cli_mysql_size_bytes_internal.lenenc_bytes, CliMysqlSizeBytesCtx, .bytes = definition,
                        .size = size, .at = &at, .start = &start, .length_pointer = &length);
         CliDbColumn *const column = &mysql->head.columns[mysql->head.column_count];
-        VerbaLinea name = {column->name, sizeof(column->name), 0ULL};
+        VerbaLinea name = {column->name, EMBED_SIZEOF(column->name), 0ULL};
         EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = definition + start,
                    .length = named ? length : 0ULL);
         mmgr_line_finish(&name);
@@ -158,7 +158,7 @@ EMBED_INLINE int rows_columns(const MysqlRowsCtx *args)
         {
             type = ((code >= 249u) && (code <= 252u)) ? "blob" : "binary";
         }
-        VerbaLinea type_line = {column->type, sizeof(column->type), 0ULL};
+        VerbaLinea type_line = {column->type, EMBED_SIZEOF(column->type), 0ULL};
         if (type[0] == '\0')
         {
             mmgr_line_put(&type_line, "type ");
@@ -230,7 +230,7 @@ static int rows_head(const MysqlRowsCtx *args)
     }
     if (first == 0xfbu)
     {
-        (void)EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = mysql, .payload = NULL,
+        (void)EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = mysql, .payload = EMBED_NULL,
                          .size = 0ULL, .failure = failure);
         (void)EMBED_CALL(cli_mysql_failure_internal.packet, CliMysqlFailureCtx, .mysql = mysql, .failure = failure);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
@@ -277,7 +277,7 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
         sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
-                          .size = sizeof(head));
+                          .size = EMBED_SIZEOF(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     if (!sent)
@@ -301,13 +301,13 @@ int cli_mysql_start(const CliMysqlFailureSqlCfg *args)
 }
 
 // a value of a binary column written as MySQL writes a binary literal: the first 256 bytes of a long one, and its
-// length. It goes into the connection's capacity for hex. Where it starts, NULL where the capacity is full
+// length. It goes into the connection's capacity for hex. Where it starts, EMBED_NULL where the capacity is full
 EMBED_INLINE const char *rows_hex(const MysqlRowsCtx *args)
 {
     unsigned long long *used = args->used;
     unsigned long long *length = args->length;
     static const char s_digits[] = "0123456789ABCDEF";
-    VerbaLinea out = {args->mysql->hex + *used, sizeof(args->mysql->hex) - *used, 0ULL};
+    VerbaLinea out = {args->mysql->hex + *used, EMBED_SIZEOF(args->mysql->hex) - *used, 0ULL};
     const unsigned long long displayed = (args->size > 256u) ? 256ULL : args->size;
     mmgr_line_put(&out, "0x");
     for (unsigned long long at = 0ULL; at < displayed; at += 1ULL)
@@ -323,7 +323,7 @@ EMBED_INLINE const char *rows_hex(const MysqlRowsCtx *args)
     }
     if (!mmgr_line_ok(&out))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *length = out.at;
     *used += out.at;
@@ -344,7 +344,7 @@ EMBED_INLINE unsigned int rows_row(const MysqlRowsCtx *args)
         if ((at < size) && (packet[at] == 0xfbu))
         {
             at += 1u;
-            *value = (CliDbValue){NULL, 0ULL, 1};
+            *value = (CliDbValue){EMBED_NULL, 0ULL, 1};
             continue;
         }
         unsigned long long start = 0ULL;
@@ -364,9 +364,9 @@ EMBED_INLINE unsigned int rows_row(const MysqlRowsCtx *args)
         unsigned long long hex_length = 0ULL;
         const char *const hex = as_hex ? EMBED_CALL(rows_hex, MysqlRowsCtx, .mysql = args->mysql, .used = &used,
                                                     .bytes = packet + start, .size = length, .length = &hex_length)
-                                       : NULL;
-        *value =
-            (hex != NULL) ? (CliDbValue){hex, hex_length, 0} : (CliDbValue){(const char *)packet + start, length, 0};
+                                       : EMBED_NULL;
+        *value = (hex != EMBED_NULL) ? (CliDbValue){hex, hex_length, 0}
+                                     : (CliDbValue){(const char *)packet + start, length, 0};
     }
     return args->mysql->head.column_count;
 }
@@ -435,7 +435,8 @@ int cli_mysql_finish(const CliMysqlFailureSqlCfg *args)
     {
         int done = 0;
         if (!EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = args->mysql_out, .count = 4096ULL,
-                        .each_row = rows_pass, .context = NULL, .done = &done, .tag = tag, .failure = args->failure))
+                        .each_row = rows_pass, .context = EMBED_NULL, .done = &done, .tag = tag,
+                        .failure = args->failure))
         {
             return 0;
         }
@@ -500,18 +501,18 @@ int cli_mysql_cancel_send(const CliMysqlCfg *args)
         EMBED_CALL(cli_mysql_host.connect, CliMysqlHostCfg, .host = args->cancel_read->host,
                    .port = args->cancel_read->port, .user = args->cancel_read->user,
                    .password = args->cancel_read->password, .database = "", .wait = 5000ULL, .failure = &failure);
-    if (other == NULL)
+    if (other == EMBED_NULL)
     {
         EMBED_CALL(cli_db_wire_out.db_failure_write, CliDbWireOutCfg, .failure_read = &failure, .out = args->err_msg);
         return 0;
     }
     char kill[64];
-    VerbaLinea statement = {kill, sizeof(kill), 0ULL};
+    VerbaLinea statement = {kill, EMBED_SIZEOF(kill), 0ULL};
     mmgr_line_put(&statement, "KILL QUERY ");
     mmgr_line_decimal(&statement, args->cancel_read->id, 1u);
     const int killed =
         EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = other, .sql = statement.out,
-                   .size = statement.at, .each_row = rows_pass, .context = NULL, .failure = &failure);
+                   .size = statement.at, .each_row = rows_pass, .context = EMBED_NULL, .failure = &failure);
     if (!killed)
     {
         EMBED_CALL(cli_db_wire_out.db_failure_write, CliDbWireOutCfg, .failure_read = &failure, .out = args->err_msg);

@@ -93,7 +93,7 @@ static int structure_current(const GuiPaneCfg *args)
 // the mark of `type`
 EMBED_INLINE const StructureMark *structure_mark(const StructureCtx *args)
 {
-    const unsigned int count = sizeof(s_structure_marks) / sizeof(s_structure_marks[0]);
+    const unsigned int count = EMBED_SIZEOF(s_structure_marks) / EMBED_SIZEOF(s_structure_marks[0]);
     for (unsigned int at = 0u; at + 1u < count; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = s_structure_marks[at].type, .other = args->type, .cap = 32ULL}))
@@ -187,14 +187,14 @@ static void structure_read(const GuiPaneCfg *args)
     EMBED_CALL(code_outline.read, OutlineCfg, .key = args->key, .path = args->path);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *structure_row_text(const GuiPaneCfg *args)
 {
     static CodeOutlineRow s_named;
     if (!EMBED_CALL(code_outline.row, OutlineCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.length;
     return s_named.name;

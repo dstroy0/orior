@@ -32,12 +32,12 @@ static const MinimalCase s_cases[] = {
     {"{a:{b:[]},c:{}}", "{\"a\":{\"b\":[]},\"c\":{}}", "a bracket in a bracket has its own members", 0u, 0u},
     {"{a:say \"hi\"}", "{\"a\":\"say \\\"hi\\\"\"}", "a quote inside a word takes its back slash", 0u, 0u},
     {"{\"a\\\"b\": \"c, d\"}", "{\"a\\\"b\":\"c, d\"}", "a string keeps its quotes and its commas", 0u, 0u},
-    {"{a:1}\n]", NULL, "a bracket that closes nothing refuses", REDDO2D_MARKUP, 2u},
-    {"{a:[1}", NULL, "a bracket that closes another one refuses", REDDO2D_MARKUP, 1u},
-    {"{a:1\nb:\"c\n}", NULL, "a string with no end refuses", REDDO2D_MARKUP, 2u},
-    {"{a:1 /* b", NULL, "a comment with no end refuses", REDDO2D_MARKUP, 1u},
-    {"{a:1", NULL, "an object with no end refuses", REDDO2D_MARKUP, 1u},
-    {"{{}}", NULL, "a value where a name goes refuses", REDDO2D_MARKUP, 1u},
+    {"{a:1}\n]", EMBED_NULL, "a bracket that closes nothing refuses", REDDO2D_MARKUP, 2u},
+    {"{a:[1}", EMBED_NULL, "a bracket that closes another one refuses", REDDO2D_MARKUP, 1u},
+    {"{a:1\nb:\"c\n}", EMBED_NULL, "a string with no end refuses", REDDO2D_MARKUP, 2u},
+    {"{a:1 /* b", EMBED_NULL, "a comment with no end refuses", REDDO2D_MARKUP, 1u},
+    {"{a:1", EMBED_NULL, "an object with no end refuses", REDDO2D_MARKUP, 1u},
+    {"{{}}", EMBED_NULL, "a value where a name goes refuses", REDDO2D_MARKUP, 1u},
 };
 
 // the `length` bytes at `text` put on `out`, begun here. The answer is that of the call, with its line into `line`
@@ -50,14 +50,14 @@ static unsigned int minimal_put(const char *text, embed_word length, PlatformTex
 
 static void cases_checked(void)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_cases) / EMBED_SIZEOF(s_cases[0])); at += 1u)
     {
         const MinimalCase *const one = &s_cases[at];
         PlatformText out;
         unsigned int line = 99u;
         const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->text, .cap = 256u);
         const unsigned int answer = minimal_put(one->text, length, &out, &line);
-        if (one->json != NULL)
+        if (one->json != EMBED_NULL)
         {
             const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->json, .cap = 256u);
             cli_check((answer == REDDO2D_READ) && (line == 0u) && (platform_text_size(&out) == size) &&
@@ -78,8 +78,8 @@ static void bounds_checked(void)
     PlatformText out;
     unsigned int line = 0u;
     char deep[65];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = deep, .val = '[', .bytes = sizeof(deep));
-    cli_check(minimal_put(deep, sizeof(deep), &out, &line) == REDDO2D_RANGE, "a text of 65 levels refuses");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = deep, .val = '[', .bytes = EMBED_SIZEOF(deep));
+    cli_check(minimal_put(deep, EMBED_SIZEOF(deep), &out, &line) == REDDO2D_RANGE, "a text of 65 levels refuses");
     platform_text_ended(&out);
     cli_check((minimal_put("{a:b\0c}", 7u, &out, &line) == REDDO2D_MARKUP) && (line == 1u), "a 0 byte refuses");
     platform_text_ended(&out);

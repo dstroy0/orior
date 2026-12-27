@@ -90,7 +90,7 @@ static unsigned int requests_head_hit(const GuiPaneCfg *args)
 // that environment by its number, 0 for none
 static void requests_action(const GuiPaneCfg *args)
 {
-    if ((args->which == 0u) || (args->command_run == NULL))
+    if ((args->which == 0u) || (args->command_run == EMBED_NULL))
     {
         return;
     }
@@ -98,11 +98,11 @@ static void requests_action(const GuiPaneCfg *args)
     if ((choice == CLI_REQUESTS_CHOICE_SEND) || (choice == CLI_REQUESTS_CHOICE_CURL))
     {
         (void)args->command_run(args->context, (choice == CLI_REQUESTS_CHOICE_SEND) ? "send-request" : "copy-as-curl",
-                                NULL, 0u);
+                                EMBED_NULL, 0u);
         return;
     }
     char number_text[16];
-    VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
+    VerbaLinea number = {number_text, EMBED_SIZEOF(number_text), 0ULL};
     mmgr_line_decimal(&number, (unsigned long long)(choice - CLI_REQUESTS_CHOICE_ENV), 1u);
     if (mmgr_line_finish(&number) == 0ULL)
     {
@@ -225,12 +225,12 @@ static int requests_press(const GuiPaneCfg *args)
         EMBED_CALL(cli_requests_pane.toggle, CliRequestsPaneCfg, .at = args->row);
         return 0;
     case CLI_REQUESTS_ROW_ANSWER: {
-        const Rect rect = (args->frame != NULL)
+        const Rect rect = (args->frame != EMBED_NULL)
                               ? EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
                                            .pane_number = args->pane_number, .row = args->row)
                               : (Rect){0, 0, 0, 0};
-        const int on_box =
-            (args->frame != NULL) && (args->x < rect.x + EMBED_CALL(requests_box_end, RequestsPartCtx, .pane = args));
+        const int on_box = (args->frame != EMBED_NULL) &&
+                           (args->x < rect.x + EMBED_CALL(requests_box_end, RequestsPartCtx, .pane = args));
         if (on_box)
         {
             EMBED_CALL(cli_requests_pane.check, CliRequestsPaneCfg, .at = args->row);

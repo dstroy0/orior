@@ -116,7 +116,7 @@ static void plugin_panels_head_draw(const GuiPaneCfg *args)
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                    .rect = EMBED_CALL(plugin_panels_cell_rect, PluginPanelsPartCtx, .pane = args,
                                       .line = PLUGIN_PANELS_LINE_CHOICES, .place = at, .count = count),
-                   .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = sizeof(title)}),
+                   .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = EMBED_SIZEOF(title)}),
                    .pointed =
                        (displayed == at) ||
                        (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
@@ -180,7 +180,7 @@ static const PluginPanelsCommand s_plugin_panels_commands[] = {
     {GUI_PLUGIN_PANELS_TAB, CLI_PANE_PANELS_TAB},
     {GUI_PLUGIN_PANELS_CHOOSE, CLI_PANE_PANELS_VIEW},
 };
-#define PLUGIN_PANELS_COMMANDS (sizeof(s_plugin_panels_commands) / sizeof(s_plugin_panels_commands[0]))
+#define PLUGIN_PANELS_COMMANDS (EMBED_SIZEOF(s_plugin_panels_commands) / EMBED_SIZEOF(s_plugin_panels_commands[0]))
 
 // An action taken: a panel's choice, a tab or an action runs its command through the window with its number. The
 // window runs every command
@@ -191,9 +191,9 @@ static void plugin_panels_action(const GuiPaneCfg *args)
         if (args->which >= s_plugin_panels_commands[at].first)
         {
             char number_text[16];
-            VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
+            VerbaLinea number = {number_text, EMBED_SIZEOF(number_text), 0ULL};
             mmgr_line_decimal(&number, (unsigned long long)(args->which - s_plugin_panels_commands[at].first), 1u);
-            if ((mmgr_line_finish(&number) != 0ULL) && (args->command_run != NULL))
+            if ((mmgr_line_finish(&number) != 0ULL) && (args->command_run != EMBED_NULL))
             {
                 const char *const words[1] = {number_text};
                 (void)args->command_run(args->context,
@@ -216,14 +216,15 @@ static void plugin_panels_field_draw(const GuiPaneCfg *args, const CliScriptsPan
     const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_LABEL);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = TREE_ROW_TEXT, .x_f32 = (float)left, .text = row->status,
-                     .length = cellul.len(&(CatenaFinitaCfg){.src = row->status, .cap = sizeof(row->status)}),
+                     .length = cellul.len(&(CatenaFinitaCfg){.src = row->status, .cap = EMBED_SIZEOF(row->status)}),
                      .color = args->palette->text_2, .clip = (Rect){left, rect.y, column, rect.height});
     const int value = left + column;
     const Rect box = {value, rect.y + 1, rect.x + rect.width - pad - value, rect.height - 2};
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = row->detail, .cap = sizeof(row->detail)});
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = row->detail, .cap = EMBED_SIZEOF(row->detail)});
     // a secret field shows a star a character
     char stars[CLI_SCRIPTS_PANEL_DETAIL];
-    VerbaLinea hidden = {stars, sizeof(stars), 0ULL};
+    VerbaLinea hidden = {stars, EMBED_SIZEOF(stars), 0ULL};
     const unsigned long long characters =
         row->secret ? EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = row->detail, .size = length)
                     : 0ULL;
@@ -274,12 +275,14 @@ static void plugin_panels_row_draw(const GuiPaneCfg *args)
     const float after_name = EMBED_CALL(
         gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
         .x_f32 = (float)x, .text = row.name,
-        .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = sizeof(row.name)}), .color = name_color);
-    const float after_status = EMBED_CALL(
-        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
-        .x_f32 = after_name + (float)gap, .text = row.status,
-        .length = cellul.len(&(CatenaFinitaCfg){.src = row.status, .cap = sizeof(row.status)}), .color = status_color);
-    const unsigned long long detail = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)});
+        .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = EMBED_SIZEOF(row.name)}), .color = name_color);
+    const float after_status =
+        EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
+                   .x_f32 = after_name + (float)gap, .text = row.status,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = row.status, .cap = EMBED_SIZEOF(row.status)}),
+                   .color = status_color);
+    const unsigned long long detail =
+        cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = EMBED_SIZEOF(row.detail)});
     if (detail != 0ULL)
     {
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
@@ -328,16 +331,16 @@ static int plugin_panels_key(const GuiPaneCfg *args)
     return taken;
 }
 
-// Return the name of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the name of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *plugin_panels_row_text(const GuiPaneCfg *args)
 {
     static CliScriptsPanelRow s_named;
     if (!EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = args->row, .row_out = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
-    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_named.name, .cap = sizeof(s_named.name)});
+    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_named.name, .cap = EMBED_SIZEOF(s_named.name)});
     return s_named.name;
 }
 
@@ -349,7 +352,7 @@ static unsigned int plugin_panels_action_named(const GuiPaneCfg *args)
     {
         char title[CLI_SCRIPTS_PANEL_TITLE];
         if (EMBED_CALL(cli_scripts_panels.title, CliScriptsPanelsCfg, .at = at, .title_out = title) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = title, .cap = sizeof(title)}))
+            cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = title, .cap = EMBED_SIZEOF(title)}))
         {
             return GUI_PLUGIN_PANELS_CHOOSE + at;
         }

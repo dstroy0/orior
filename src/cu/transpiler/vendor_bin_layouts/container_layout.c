@@ -25,7 +25,7 @@ static unsigned int layout_word(const char *line, unsigned int at, char *word, u
 int container_layout_read(ContainerLayout *layout, const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -37,22 +37,22 @@ int container_layout_read(ContainerLayout *layout, const char *path)
         }
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
     {
-        VerbaLinea buffer_line = mmgr_line_over(layout->from, sizeof(layout->from));
+        VerbaLinea buffer_line = mmgr_line_over(layout->from, EMBED_SIZEOF(layout->from));
         mmgr_line_put(&buffer_line, path);
         (void)mmgr_line_finish(&buffer_line);
     }
     char line[512];
     unsigned int refused = 0u;
-    while (platform_file_text_read(line, sizeof(line), file) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL)
     {
         if ((line[0] == '#') || (line[0] == '\n') || (line[0] == '\r'))
         {
             continue;
         }
         char type[LAYOUT_NAME_MAX_LEN];
-        unsigned int at = layout_word(line, 0u, type, sizeof(type));
+        unsigned int at = layout_word(line, 0u, type, EMBED_SIZEOF(type));
         if (at == 0u)
         {
             continue;
@@ -63,22 +63,22 @@ int container_layout_read(ContainerLayout *layout, const char *path)
             continue;
         }
         LayoutRow *const row = &layout->row[layout->rows];
-        at = layout_word(line, at, row->name, sizeof(row->name));
+        at = layout_word(line, at, row->name, EMBED_SIZEOF(row->name));
         if (at == 0u)
         {
             continue;
         }
         char value[LAYOUT_TEXT_MAX_LEN];
-        at = layout_word(line, at, value, sizeof(value));
+        at = layout_word(line, at, value, EMBED_SIZEOF(value));
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "field",
                        .ci = EMBED_FALSE))
         {
             char width[LAYOUT_TEXT_MAX_LEN];
             row->type = LAYOUT_FIELD;
-            row->offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = NULL, .base = 10);
-            layout_word(line, at, width, sizeof(width));
-            row->width =
-                (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = width, .end = NULL, .base = 10);
+            row->offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = EMBED_NULL, .base = 10);
+            layout_word(line, at, width, EMBED_SIZEOF(width));
+            row->width = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = width, .end = EMBED_NULL,
+                                                  .base = 10);
         }
         else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "size", .ci = EMBED_FALSE)) ||
@@ -89,14 +89,14 @@ int container_layout_read(ContainerLayout *layout, const char *path)
                                     .other = "size", .ci = EMBED_FALSE))
                             ? (unsigned int)LAYOUT_SIZE
                             : (unsigned int)LAYOUT_TAG;
-            row->offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = NULL, .base = 10);
+            row->offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = EMBED_NULL, .base = 10);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "name", .ci = EMBED_FALSE))
         {
             row->type = LAYOUT_NAME;
             {
-                VerbaLinea buffer_line = mmgr_line_over(row->text, sizeof(row->text));
+                VerbaLinea buffer_line = mmgr_line_over(row->text, EMBED_SIZEOF(row->text));
                 mmgr_line_put(&buffer_line, value);
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -140,13 +140,13 @@ static const LayoutRow *layout_row(const ContainerLayout *layout, const char *na
             return &layout->row[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int layout_field(const ContainerLayout *layout, const char *name, unsigned long long *offset, unsigned int *width)
 {
     const LayoutRow *const row = layout_row(layout, name, LAYOUT_FIELD);
-    if (row == NULL)
+    if (row == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -167,14 +167,14 @@ int layout_field(const ContainerLayout *layout, const char *name, unsigned long 
 unsigned long long layout_number(const ContainerLayout *layout, const char *name, unsigned long long otherwise)
 {
     const LayoutRow *row = layout_row(layout, name, LAYOUT_SIZE);
-    row = (row != NULL) ? row : layout_row(layout, name, LAYOUT_TAG);
-    return (row != NULL) ? row->offset : otherwise;
+    row = (row != EMBED_NULL) ? row : layout_row(layout, name, LAYOUT_TAG);
+    return (row != EMBED_NULL) ? row->offset : otherwise;
 }
 
 int layout_text(const ContainerLayout *layout, const char *name, const char *part, char *written, unsigned int room)
 {
     const LayoutRow *const row = layout_row(layout, name, LAYOUT_NAME);
-    if (row == NULL)
+    if (row == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -192,7 +192,7 @@ int layout_text(const ContainerLayout *layout, const char *name, const char *par
     const char *const is =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = row->text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "{part}", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (is == NULL)
+    if (is == EMBED_NULL)
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(written, room);
@@ -204,7 +204,7 @@ int layout_text(const ContainerLayout *layout, const char *name, const char *par
     {
         VerbaLinea buffer_line = mmgr_line_over(written, room);
         mmgr_line_put_max(&buffer_line, row->text, (embed_word)((int)(is - row->text)));
-        mmgr_line_put(&buffer_line, (part != NULL) ? part : "");
+        mmgr_line_put(&buffer_line, (part != EMBED_NULL) ? part : "");
         mmgr_line_put(&buffer_line, is + 6);
         (void)mmgr_line_finish(&buffer_line);
     }

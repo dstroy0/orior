@@ -669,7 +669,7 @@ int program_main(int count, char **arguments)
                          "every exact value stored");
     PlatformFile *const record = record_open(arguments[1], &cfg, "report.record");
     int recorded = 0;
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         static const char *const s_written_names[12] = {"X R_theta",
                                                         "the torque's bracket G",

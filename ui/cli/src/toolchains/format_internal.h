@@ -31,7 +31,7 @@ typedef struct
 } CliFormatWorkState;
 
 // the work state of one call taken, a cell of the temporary tier with its tree empty. The result is the work state,
-// or NULL where the cells cannot meet it. Then its manifest, its settings and its cell given back (format.c)
+// or EMBED_NULL where the cells cannot meet it. Then its manifest, its settings and its cell given back (format.c)
 CliFormatWorkState *cli_format_work_taken(void);
 void cli_format_work_given(CliFormatWorkState *work);
 

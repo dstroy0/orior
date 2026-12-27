@@ -170,11 +170,11 @@ typedef struct
     int hints_changed;
 } Panels;
 
-// A hover ask: the ask it answers, the word and the tree, and the word's place. The asker's line for the Markdown, NULL
-// where the asker wants none, and the bytes the call writes. Whether the tree's walk still ran as the ask found no
-// declaration. The view's key and its file's tree path, whose language the answer keeps to. The first declaration the
-// ask finds, where Go to Definition goes: its file, its line and the word's column on that line. Whether the ask found
-// one
+// A hover ask: the ask it answers, the word and the tree, and the word's place. The asker's line for the Markdown,
+// EMBED_NULL where the asker wants none, and the bytes the call writes. Whether the tree's walk still ran as the ask
+// found no declaration. The view's key and its file's tree path, whose language the answer keeps to. The first
+// declaration the ask finds, where Go to Definition goes: its file, its line and the word's column on that line.
+// Whether the ask found one
 typedef struct
 {
     unsigned long long ask;
@@ -302,7 +302,7 @@ static void panels_hover_ring_positioned(void)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = &s_hover_turnstiles, .val = 0, .bytes = sizeof(s_hover_turnstiles)});
+    memor.set(&(MemoriaCfg){.dst = &s_hover_turnstiles, .val = 0, .bytes = EMBED_SIZEOF(s_hover_turnstiles)});
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_HOVER_ANSWERS);
     memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = PANELS_HOVER_RING_BYTES});
@@ -342,7 +342,7 @@ EMBED_INLINE void panels_defined(const PanelsCtx *args)
     {
         return;
     }
-    VerbaLinea defined = {args->hover_ask->defined, sizeof(args->hover_ask->defined), 0ULL};
+    VerbaLinea defined = {args->hover_ask->defined, EMBED_SIZEOF(args->hover_ask->defined), 0ULL};
     mmgr_line_put(&defined, args->path);
     args->hover_ask->defined_found = mmgr_line_finish(&defined) != 0ULL;
     args->hover_ask->defined_line = args->line;
@@ -350,7 +350,7 @@ EMBED_INLINE void panels_defined(const PanelsCtx *args)
                                               .word = args->hover_ask->word_text);
 }
 
-// the key of the view displayed, else NULL
+// the key of the view displayed, else EMBED_NULL
 static const char *panels_viewed_key(const PanelsCtx *args)
 {
     (void)args;
@@ -359,7 +359,7 @@ static const char *panels_viewed_key(const PanelsCtx *args)
     static char s_viewed_key[NAME_MAX_LEN];
     return ((displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = s_viewed_key}))
                ? s_viewed_key
-               : NULL;
+               : EMBED_NULL;
 }
 
 // a byte a word holds
@@ -418,7 +418,7 @@ EMBED_INLINE int panels_pointer_on_word(const PanelsCtx *args)
     // The pointer is in the text only where a view was shown as it moved, and the view thread alone changes the view.
     // Thus a pointer in the text finds a key
     return s_cli_servers_panels.pointer_in_text && s_cli_servers_panels.hover_displayed &&
-           (key != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+           (key != EMBED_NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
            EMBED_CALL(view_row.position_at, ViewRowCfg, .key = key, .row = s_cli_servers_panels.pointer_row,
                       .column = s_cli_servers_panels.pointer_column, .line = &line, .col = &col) &&
            (line == s_cli_servers_panels.hover_line) && ((col + 1ULL) >= s_cli_servers_panels.hover_from) &&
@@ -428,7 +428,7 @@ EMBED_INLINE int panels_pointer_on_word(const PanelsCtx *args)
 void servers_panels_pointer(const ServersPanelsPointerCfg *args)
 {
     const unsigned long long now_ms = clock_milliseconds();
-    const int in_text = args->in_text && (EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u) != NULL);
+    const int in_text = args->in_text && (EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u) != EMBED_NULL);
     const int moved = !s_cli_servers_panels.pointer_in_text || (args->row != s_cli_servers_panels.pointer_row) ||
                       (args->column != s_cli_servers_panels.pointer_column);
     if (in_text)
@@ -504,7 +504,7 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
     const unsigned long long low = (ask->line > CLI_PANELS_LOCAL_LINES) ? (ask->line - CLI_PANELS_LOCAL_LINES) : 0ULL;
     unsigned long long end = ask->line + 1ULL;
     unsigned long long found_line = 0ULL;
-    const char *type = NULL;
+    const char *type = EMBED_NULL;
     int ended = 0;
     while (!ended && (end > low))
     {
@@ -558,11 +558,11 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
                 (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = ask->key, .line = line,
                                  .count = &whole, .dst = units, .capacity = to - from, .from = from);
                 char text[CLI_PANELS_WORD];
-                VerbaLinea out = {text, sizeof(text), 0ULL};
+                VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
                 EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &out, .units = units,
                            .count = to - from);
                 if ((mmgr_line_finish(&out) != 0ULL) &&
-                    cellul.eq(&(CatenaFinitaCfg){.src = text, .other = ask->word_text, .cap = sizeof(text)}))
+                    cellul.eq(&(CatenaFinitaCfg){.src = text, .other = ask->word_text, .cap = EMBED_SIZEOF(text)}))
                 {
                     type = is_parameter ? "parameter" : "local";
                     found_line = line;
@@ -571,14 +571,14 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
         }
         end = first;
     }
-    if (type == NULL)
+    if (type == EMBED_NULL)
     {
         return 0;
     }
     char line_text[CLI_PANELS_LINE_MAX];
-    VerbaLinea read = {line_text, sizeof(line_text), 0ULL};
+    VerbaLinea read = {line_text, EMBED_SIZEOF(line_text), 0ULL};
     if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = ask->key, .first = found_line, .last = found_line,
-                    .state = NULL, .capacity = 0ULL, .out = &read))
+                    .state = EMBED_NULL, .capacity = 0ULL, .out = &read))
     {
         return 0;
     }
@@ -589,8 +589,8 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
                .size = size);
     // the Markdown written into the asker's line, where it gives one; a line it does not hold goes back to as it was
     VerbaLinea *const out = ask->out;
-    const embed_word begun = (out != NULL) ? out->at : 0u;
-    if (out != NULL)
+    const embed_word begun = (out != EMBED_NULL) ? out->at : 0u;
+    if (out != EMBED_NULL)
     {
         mmgr_line_put(out, "```\n");
         mmgr_line_put_n(out, line_text + start, size - start);
@@ -600,12 +600,12 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
     }
     // A hover's line holds CLI_PANELS_HOVER_MAX bytes, and a declaration's line and place fit in far fewer. Thus the
     // Markdown always fits
-    if ((out != NULL) && !mmgr_line_ok(out)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-    {                                        // GCOVR_EXCL_START
+    if ((out != EMBED_NULL) && !mmgr_line_ok(out)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    {                                              // GCOVR_EXCL_START
         out->at = begun;
         return 0;
     } // GCOVR_EXCL_STOP
-    ask->length = (out != NULL) ? (out->at - begun) : 0ULL;
+    ask->length = (out != EMBED_NULL) ? (out->at - begun) : 0ULL;
     return 1;
 }
 
@@ -634,7 +634,7 @@ static void panels_hover_found(const EachFoundCfg *args)
     const int same =
         !found->known ||
         (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->path, .id_out = id) &&
-         cellul.eq(&(CatenaFinitaCfg){.src = id, .other = found->wanted, .cap = sizeof(id)}));
+         cellul.eq(&(CatenaFinitaCfg){.src = id, .other = found->wanted, .cap = EMBED_SIZEOF(id)}));
     if (!same || (args->name_length >= CLI_PANELS_WORD) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = ask->word_text, .cap = CLI_PANELS_WORD}))
     {
@@ -643,12 +643,12 @@ static void panels_hover_found(const EachFoundCfg *args)
     // the declaration's own line cut to the hover's max
     char text[CLI_PANELS_LINE_MAX];
     const unsigned long long text_length =
-        (args->text_length < (sizeof(text) - 1ULL)) ? args->text_length : (sizeof(text) - 1ULL);
+        (args->text_length < (EMBED_SIZEOF(text) - 1ULL)) ? args->text_length : (EMBED_SIZEOF(text) - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = text, .src = args->text, .bytes = text_length});
     text[text_length] = '\0';
     EMBED_CALL(panels_defined, PanelsCtx, .hover_ask = ask, .path = args->path, .line = args->line, .text = text,
                .size = text_length);
-    if (found->out != NULL)
+    if (found->out != EMBED_NULL)
     {
         mmgr_line_put(found->out, (found->parts > 0u) ? CLI_PANELS_HOVER_BETWEEN : "");
         EMBED_CALL(panels_declaration_write, PanelsCtx, .text = text, .type = args->type, .path = args->path,
@@ -677,7 +677,7 @@ static void panels_hover_tree_run(void *context)
                              .id_out = found.wanted);
     // the Markdown written into the asker's line, where it gives one
     VerbaLinea *const out = ask->out;
-    const embed_word begun = (out != NULL) ? out->at : 0u;
+    const embed_word begun = (out != EMBED_NULL) ? out->at : 0u;
     const SymbolsQueryMaxCfg query = {
         .query = ask->word_text, .max = CLI_PANELS_DECLARATIONS, .each = panels_hover_found, .context = &found};
     ask->reading = remote
@@ -685,7 +685,7 @@ static void panels_hover_tree_run(void *context)
                        : EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = query.query,
                                     .max = query.max, .each = query.each, .context = query.context);
     const unsigned int parts = found.parts;
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return;
     }
@@ -703,7 +703,7 @@ static void panels_hover_tree_run(void *context)
 // one. The view thread takes it as it next steps.
 static void panels_hover_job(const ServersJobCfg *args)
 {
-    if (args->size < sizeof(PanelsHoverJob))
+    if (args->size < EMBED_SIZEOF(PanelsHoverJob))
     {
         return;
     }
@@ -711,27 +711,27 @@ static void panels_hover_job(const ServersJobCfg *args)
     const PanelsHoverJob *const job = (const PanelsHoverJob *)args->job;
     // the Markdown goes into this call's own array, no larger than the hover the view thread shows
     char text[CLI_PANELS_HOVER_MAX];
-    VerbaLinea written = mmgr_line_over(text, sizeof(text));
+    VerbaLinea written = mmgr_line_over(text, EMBED_SIZEOF(text));
     PanelsHoverAsk asked = {
         job->ask, job->word, s_cli_servers_panels.root, job->line, job->from, job->to, &written, 0ULL, 0, job->key, ""};
-    VerbaLinea path = {asked.path, sizeof(asked.path), 0ULL};
+    VerbaLinea path = {asked.path, EMBED_SIZEOF(asked.path), 0ULL};
     mmgr_line_put(&path, job->path);
     (void)mmgr_line_finish(&path);
     panels_hover_tree_run(&asked);
     const PanelsHoverLanded head = {job->ask, job->line, job->from, job->to, asked.length, asked.reading};
     const CarcerMovableEntry *const landed =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + asked.length, g_servers_owner);
-    if (landed != NULL)
+        g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(head) + asked.length, g_servers_owner);
+    if (landed != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = landed, .src = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = landed, .src = &head, .bytes = EMBED_SIZEOF(head)});
         if (asked.length != 0ULL)
         {
             (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = landed, .offset = sizeof(head), .src = text, .bytes = asked.length});
+                &(CarcerMovableCfg){.cell = landed, .offset = EMBED_SIZEOF(head), .src = text, .bytes = asked.length});
         }
     }
-    if (landed == NULL)
+    if (landed == EMBED_NULL)
     {
         return;
     }
@@ -772,7 +772,7 @@ static void panels_hover_answers_taken(const PanelsCtx *args)
     embed_word stamp = 0u;
     while (ticket_order_pushed(&s_hover_ring, s_hover_taken, &stamp))
     {
-        void *job = NULL;
+        void *job = EMBED_NULL;
         embed_u64 seen = 0u;
         // the entry carries its push, and the view thread alone pops. Thus the pop of a pushed entry takes it
         if (/* GCOVR_EXCL_BR_WITHOUT_HIT: 1/2 */ !EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg,
@@ -784,7 +784,7 @@ static void panels_hover_answers_taken(const PanelsCtx *args)
         const CarcerMovableEntry *const landed = job;
         PanelsHoverLanded head;
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = landed, .dst = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = landed, .dst = &head, .bytes = EMBED_SIZEOF(head)});
         if (head.ask == s_cli_servers_panels.hover_ask)
         {
             // the hide also stops the takes: the answer asked for is here
@@ -795,8 +795,10 @@ static void panels_hover_answers_taken(const PanelsCtx *args)
                                                                                           : CLI_PANELS_HOVER_MAX - 1ULL;
             if (retained != 0ULL)
             {
-                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                    .cell = landed, .offset = sizeof(head), .dst = s_cli_servers_panels.hover_text, .bytes = retained});
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = landed,
+                                                                             .offset = EMBED_SIZEOF(head),
+                                                                             .dst = s_cli_servers_panels.hover_text,
+                                                                             .bytes = retained});
                 s_cli_servers_panels.hover_text[retained] = '\0';
                 s_cli_servers_panels.hover_length = retained;
                 s_cli_servers_panels.hover_displayed = 1;
@@ -819,12 +821,12 @@ static void panels_hover_answers_taken(const PanelsCtx *args)
 
 int cli_references_definition(const CliReferencesPlaceCfg *args)
 {
-    if ((args->root == NULL) || (args->name == NULL) || (args->name[0] == '\0'))
+    if ((args->root == EMBED_NULL) || (args->name == EMBED_NULL) || (args->name[0] == '\0'))
     {
         return 0;
     }
-    PanelsHoverAsk asked = {0ULL, args->name, args->root, args->line, 0ULL, 0ULL, NULL, 0ULL, 0, args->key, ""};
-    VerbaLinea path = {asked.path, sizeof(asked.path), 0ULL};
+    PanelsHoverAsk asked = {0ULL, args->name, args->root, args->line, 0ULL, 0ULL, EMBED_NULL, 0ULL, 0, args->key, ""};
+    VerbaLinea path = {asked.path, EMBED_SIZEOF(asked.path), 0ULL};
     mmgr_line_put(&path, args->path);
     (void)mmgr_line_finish(&path);
     panels_hover_tree_run(&asked);
@@ -860,18 +862,18 @@ EMBED_INLINE void panels_hover_ask_at(const PanelsCtx *args)
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     char word_text[CLI_PANELS_WORD];
-    if ((s_cli_servers_panels.root == NULL) ||
+    if ((s_cli_servers_panels.root == EMBED_NULL) ||
         !EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = key, .line_value = line, .col_value = args->from,
-                    .from = &from, .to = &to, .word_text = word_text, .capacity = sizeof(word_text)))
+                    .from = &from, .to = &to, .word_text = word_text, .capacity = EMBED_SIZEOF(word_text)))
     {
         EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
         return;
     }
     PanelsHoverJob job = {s_cli_servers_panels.hover_ask, "", "", "", line, from, to};
-    VerbaLinea word = {job.word, sizeof(job.word), 0ULL};
+    VerbaLinea word = {job.word, EMBED_SIZEOF(job.word), 0ULL};
     mmgr_line_put(&word, word_text);
     (void)mmgr_line_finish(&word);
-    VerbaLinea viewed = {job.key, sizeof(job.key), 0ULL};
+    VerbaLinea viewed = {job.key, EMBED_SIZEOF(job.key), 0ULL};
     mmgr_line_put(&viewed, key);
     (void)mmgr_line_finish(&viewed);
     if (!EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = job.path))
@@ -882,7 +884,7 @@ EMBED_INLINE void panels_hover_ask_at(const PanelsCtx *args)
     // nothing
     const unsigned long long now_ms = clock_milliseconds();
     if (EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = panels_hover_job, .job = &job,
-                   .size = sizeof(job)))
+                   .size = EMBED_SIZEOF(job)))
     {
         s_cli_servers_panels.hover_asked_ms = now_ms;
         s_cli_servers_panels.hover_take_ms = now_ms + CLI_PANELS_HOVER_TAKE_MS;
@@ -895,7 +897,8 @@ static void panels_hover_ask(const PanelsCtx *args)
 {
     (void)args;
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    if ((key == NULL) || (s_cli_servers_panels.root == NULL) || EMBED_CALL(panels_pointer_on_word, PanelsCtx, .at = 0u))
+    if ((key == EMBED_NULL) || (s_cli_servers_panels.root == EMBED_NULL) ||
+        EMBED_CALL(panels_pointer_on_word, PanelsCtx, .at = 0u))
     {
         return;
     }
@@ -914,7 +917,7 @@ void servers_panels_caret_hover(void)
 {
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
     Position cursor;
-    if ((key != NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
+    if ((key != EMBED_NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
     {
         EMBED_CALL(panels_hover_ask_at, PanelsCtx, .key = key, .line = cursor.line, .from = cursor.col);
     }
@@ -981,17 +984,18 @@ static int panels_item_order(const void *one, const void *other)
 {
     PanelsItem first;
     PanelsItem second;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_ranking,
-        .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)*(const unsigned int *)one * sizeof(first)),
-        .dst = &first,
-        .bytes = sizeof(first)});
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_ranking,
-                            .offset = offsetof(PanelsCompletion, item) +
-                                      ((unsigned long long)*(const unsigned int *)other * sizeof(second)),
+                            .offset = EMBED_OFFSETOF(PanelsCompletion, item) +
+                                      ((unsigned long long)*(const unsigned int *)one * EMBED_SIZEOF(first)),
+                            .dst = &first,
+                            .bytes = EMBED_SIZEOF(first)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_ranking,
+                            .offset = EMBED_OFFSETOF(PanelsCompletion, item) +
+                                      ((unsigned long long)*(const unsigned int *)other * EMBED_SIZEOF(second)),
                             .dst = &second,
-                            .bytes = sizeof(second)});
+                            .bytes = EMBED_SIZEOF(second)});
     if (first.score != second.score)
     {
         return (first.score > second.score) ? -1 : 1;
@@ -1003,8 +1007,8 @@ static int panels_item_order(const void *one, const void *other)
     const embed_iword order = g_platform_guard->movable_buf_compare(
         &(CarcerMovableCfg){.cell = s_ranking,
                             .other_cell = s_ranking,
-                            .offset = offsetof(PanelsCompletion, text) + first.label,
-                            .other_offset = offsetof(PanelsCompletion, text) + second.label,
+                            .offset = EMBED_OFFSETOF(PanelsCompletion, text) + first.label,
+                            .other_offset = EMBED_OFFSETOF(PanelsCompletion, text) + second.label,
                             .bytes = first.label_length});
     if (order == 0)
     {
@@ -1020,43 +1024,46 @@ static void panels_completion_rank(const PanelsCtx *args)
 {
     const CarcerMovableEntry *const list = args->list;
     PanelsListHead head;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = list, .dst = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = list, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     unsigned int ranked[CLI_PANELS_ITEMS_MAX];
     unsigned int saved = head.items;
     if (head.count > 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = list,
-            .offset = offsetof(PanelsCompletion, ranked) + ((unsigned long long)head.chosen * sizeof(saved)),
-            .dst = &saved,
-            .bytes = sizeof(saved)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = list,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, ranked) +
+                                          ((unsigned long long)head.chosen * EMBED_SIZEOF(saved)),
+                                .dst = &saved,
+                                .bytes = EMBED_SIZEOF(saved)});
     }
     head.count = 0u;
     for (unsigned int at = 0u; at < head.items; at += 1u)
     {
         const unsigned long long item_at =
-            offsetof(PanelsCompletion, item) + ((unsigned long long)at * sizeof(PanelsItem));
+            EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)at * EMBED_SIZEOF(PanelsItem));
         PanelsItem item;
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = list, .offset = item_at, .dst = &item, .bytes = sizeof(item)});
+            &(CarcerMovableCfg){.cell = list, .offset = item_at, .dst = &item, .bytes = EMBED_SIZEOF(item)});
         char label[CLI_PANELS_LABEL_MAX];
         char lowered[CLI_PANELS_LABEL_MAX];
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = list,
-                                .offset = offsetof(PanelsCompletion, text) + item.label,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.label,
                                 .dst = label,
                                 .bytes = item.label_length});
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = list,
-                                .offset = offsetof(PanelsCompletion, text) + item.lowered,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.lowered,
                                 .dst = lowered,
                                 .bytes = item.label_length});
         item.score = EMBED_CALL(panels_item_score, PanelsCtx, .item = &item, .text = label, .lowered = lowered,
                                 .length = head.prefix_length, .prefix = head.prefix, .prefix_lowered = head.lowered);
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
-                                                                      .offset = item_at + offsetof(PanelsItem, score),
-                                                                      .src = &item.score,
-                                                                      .bytes = sizeof(item.score)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = list,
+                                .offset = item_at + EMBED_OFFSETOF(PanelsItem, score),
+                                .src = &item.score,
+                                .bytes = EMBED_SIZEOF(item.score)});
         if (item.score > 0u)
         {
             ranked[head.count] = at;
@@ -1064,9 +1071,9 @@ static void panels_completion_rank(const PanelsCtx *args)
         }
     }
     s_ranking = list;
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = ranked, .count = head.count, .size = sizeof(ranked[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = ranked, .count = head.count, .size = EMBED_SIZEOF(ranked[0]),
                .order = panels_item_order);
-    s_ranking = NULL;
+    s_ranking = EMBED_NULL;
     head.chosen = 0u;
     for (unsigned int at = 0u; at < head.count; at += 1u)
     {
@@ -1077,12 +1084,14 @@ static void panels_completion_rank(const PanelsCtx *args)
     }
     if (head.count != 0u)
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
-                                                                      .offset = offsetof(PanelsCompletion, ranked),
-                                                                      .src = ranked,
-                                                                      .bytes = head.count * sizeof(ranked[0])});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = list,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, ranked),
+                                .src = ranked,
+                                .bytes = head.count * EMBED_SIZEOF(ranked[0])});
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list, .src = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = list, .src = &head, .bytes = EMBED_SIZEOF(head)});
 }
 
 // the first row displayed moved as far as it must to show the row chosen
@@ -1226,11 +1235,17 @@ static unsigned int panels_text_put(const PanelsCtx *args)
     const char end = '\0';
     if (retained != 0ULL)
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = args->list, .offset = offsetof(PanelsCompletion, text) + at, .src = args->text, .bytes = retained});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = args->list,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + at,
+                                .src = args->text,
+                                .bytes = retained});
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = args->list, .offset = offsetof(PanelsCompletion, text) + at + retained, .src = &end, .bytes = 1u});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = args->list,
+                            .offset = EMBED_OFFSETOF(PanelsCompletion, text) + at + retained,
+                            .src = &end,
+                            .bytes = 1u});
     head->text_used += retained + 1ULL;
     *args->length_out = (unsigned int)retained;
     return at;
@@ -1281,9 +1296,9 @@ static int panels_item_put(const PanelsCtx *args)
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = list,
-        .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)head->items * sizeof(item)),
+        .offset = EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)head->items * EMBED_SIZEOF(item)),
         .src = &item,
-        .bytes = sizeof(item)});
+        .bytes = EMBED_SIZEOF(item)});
     head->items += 1u;
     return 1;
 }
@@ -1400,8 +1415,9 @@ static void panels_hints_land_job(void *context)
     s_hints_landed.count = land->count;
     if (land->count != 0u)
     {
-        memor.cpy(&(MemoriaCfg){
-            .dst = s_hints_landed.hint, .src = land->hint, .bytes = (unsigned long long)land->count * sizeof(Hint)});
+        memor.cpy(&(MemoriaCfg){.dst = s_hints_landed.hint,
+                                .src = land->hint,
+                                .bytes = (unsigned long long)land->count * EMBED_SIZEOF(Hint)});
     }
 }
 
@@ -1419,7 +1435,7 @@ static void panels_hints_take_job(void *context)
     {
         memor.cpy(&(MemoriaCfg){.dst = take->shown->hint,
                                 .src = s_hints_landed.hint,
-                                .bytes = (unsigned long long)s_hints_landed.count * sizeof(Hint)});
+                                .bytes = (unsigned long long)s_hints_landed.count * EMBED_SIZEOF(Hint)});
     }
     s_hints_landed.ask = 0ULL;
 }
@@ -1438,8 +1454,8 @@ static void panels_hint_put(const HintedCfg *args)
         return;
     }
     Hint *const hint = &found->hint[found->count];
-    memor.set(&(MemoriaCfg){.dst = hint, .val = 0, .bytes = sizeof(*hint)});
-    VerbaLinea text = {hint->text, sizeof(hint->text), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = hint, .val = 0, .bytes = EMBED_SIZEOF(*hint)});
+    VerbaLinea text = {hint->text, EMBED_SIZEOF(hint->text), 0ULL};
     mmgr_line_put_n(&text, args->name, args->length);
     if (found->tree)
     {
@@ -1467,7 +1483,7 @@ static void panels_hints_tree_text(const EachTextLengthCfg *args)
 {
     PanelsHintsFound *const found = (PanelsHintsFound *)args->context;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     found->tree = 1;
     (void)EMBED_CALL(symbols_path_text_size_context.hints, SymbolsPathTextSizeContextCfg, .path = found->job->path,
                      .text = args->text, .size = args->length, .context = found, .err_msg = &ignored,
@@ -1497,7 +1513,7 @@ EMBED_INLINE unsigned int panels_hints_ordered(const PanelsHintsCtx *args)
     PanelsHintsFound *const found = args->found;
     if ((found->count < 2u) || !memor.sort(&(MemoriaCfg){.dst = found->hint,
                                                          .scratch = found->hint + HINTS_MAX,
-                                                         .bytes = sizeof(Hint),
+                                                         .bytes = EMBED_SIZEOF(Hint),
                                                          .count = found->count,
                                                          .order = panels_hint_order}))
     {
@@ -1525,15 +1541,15 @@ EMBED_INLINE unsigned int panels_hints_ordered(const PanelsHintsCtx *args)
 // the answer in the landed hints. Then the worker wakes the view thread, which takes the answer as it next steps
 static void panels_hints_job(const ServersJobCfg *args)
 {
-    if (args->size < sizeof(PanelsHintsJob))
+    if (args->size < EMBED_SIZEOF(PanelsHintsJob))
     {
         return;
     }
     // the call reads the job's bytes where the jobs ring hands them, for as long as it runs
     const PanelsHintsJob *const job = (const PanelsHintsJob *)args->job;
     // the hints found, and the scratch of their sort after them, in a cell of this call
-    Hint *const hint = g_platform_guard->temporary_buf_alloc(2ULL * HINTS_MAX * sizeof(Hint), g_servers_owner);
-    if (hint == NULL)
+    Hint *const hint = g_platform_guard->temporary_buf_alloc(2ULL * HINTS_MAX * EMBED_SIZEOF(Hint), g_servers_owner);
+    if (hint == EMBED_NULL)
     {
         return;
     }
@@ -1544,7 +1560,7 @@ static void panels_hints_job(const ServersJobCfg *args)
             .path = job->full, .from = job->first, .to = job->last, .each_hinted = panels_hint_put, .context = &found});
     }
     if (((job->wanted & HINTS_PARAMETERS) != 0u) && (job->path[0] != '\0') && !command_line_remote() &&
-        (s_cli_servers_panels.root != NULL))
+        (s_cli_servers_panels.root != EMBED_NULL))
     {
         // The walk reads the tree's declarations before the hints search them, as for the hover. The worker waits on
         // the tree's first reading, no longer than CLI_PANELS_HINTS_WAIT_MS
@@ -1554,7 +1570,7 @@ static void panels_hints_job(const ServersJobCfg *args)
                          .context = &found);
     }
     found.count = EMBED_CALL(panels_hints_ordered, PanelsHintsCtx, .found = &found);
-    PanelsHintsHandoff land = {job->ask, found.count, hint, NULL, 0};
+    PanelsHintsHandoff land = {job->ask, found.count, hint, EMBED_NULL, 0};
     job_ring_run(&s_hints_jobs, panels_hints_land_job, &land);
     g_platform_guard->buf_release(hint, g_servers_owner);
     // the view thread wakes and takes the answer at its next step
@@ -1566,13 +1582,13 @@ static void panels_hints_answers_taken(const PanelsCtx *args)
 {
     (void)args;
     const unsigned int shown_before = s_hints_shown.count;
-    PanelsHintsHandoff take = {s_cli_servers_panels.hints_ask, 0u, NULL, &s_hints_shown, 0};
+    PanelsHintsHandoff take = {s_cli_servers_panels.hints_ask, 0u, EMBED_NULL, &s_hints_shown, 0};
     job_ring_run(&s_hints_jobs, panels_hints_take_job, &take);
     if (take.taken)
     {
         s_cli_servers_panels.hints_changed = (shown_before != 0u) || (s_hints_shown.count != 0u);
         memor.cpy(&(MemoriaCfg){
-            .dst = s_hints_shown.key, .src = s_cli_servers_panels.hints_key, .bytes = sizeof(s_hints_shown.key)});
+            .dst = s_hints_shown.key, .src = s_cli_servers_panels.hints_key, .bytes = EMBED_SIZEOF(s_hints_shown.key)});
     }
 }
 
@@ -1603,11 +1619,11 @@ static void panels_hints_follow(const PanelsCtx *args)
     const unsigned long long top = s_cli_servers_panels.view_top;
     const unsigned long long lines = s_cli_servers_panels.view_lines;
     const unsigned long long bottom = ((lines != 0ULL) && (top + rows > lines)) ? (lines - 1ULL) : (top + rows - 1ULL);
-    const int covered =
-        (marks.serial == s_cli_servers_panels.hints_serial) && (top >= s_cli_servers_panels.hints_first) &&
-        (bottom <= s_cli_servers_panels.hints_last) &&
-        cellul.eq(&(CatenaFinitaCfg){
-            .src = args->key, .other = s_cli_servers_panels.hints_key, .cap = sizeof(s_cli_servers_panels.hints_key)});
+    const int covered = (marks.serial == s_cli_servers_panels.hints_serial) &&
+                        (top >= s_cli_servers_panels.hints_first) && (bottom <= s_cli_servers_panels.hints_last) &&
+                        cellul.eq(&(CatenaFinitaCfg){.src = args->key,
+                                                     .other = s_cli_servers_panels.hints_key,
+                                                     .cap = EMBED_SIZEOF(s_cli_servers_panels.hints_key)});
     if (!covered)
     {
         s_cli_servers_panels.hints_due_ms = clock_milliseconds() + CLI_PANELS_VIEW_REST_MS;
@@ -1621,14 +1637,14 @@ static void panels_hints_ask(const PanelsCtx *args)
     (void)args;
     s_cli_servers_panels.hints_due_ms = 0ULL;
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    if ((key == NULL) || (s_cli_servers_panels.hints_wanted == 0u))
+    if ((key == EMBED_NULL) || (s_cli_servers_panels.hints_wanted == 0u))
     {
         return;
     }
     PanelsHintsJob job;
-    memor.set(&(MemoriaCfg){.dst = &job, .val = 0, .bytes = sizeof(job)});
+    memor.set(&(MemoriaCfg){.dst = &job, .val = 0, .bytes = EMBED_SIZEOF(job)});
     job.wanted = s_cli_servers_panels.hints_wanted;
-    VerbaLinea keyed = {job.key, sizeof(job.key), 0ULL};
+    VerbaLinea keyed = {job.key, EMBED_SIZEOF(job.key), 0ULL};
     mmgr_line_put(&keyed, key);
     if (mmgr_line_finish(&keyed) == 0ULL)
     {
@@ -1654,9 +1670,9 @@ static void panels_hints_ask(const PanelsCtx *args)
     s_cli_servers_panels.hints_serial = marks.serial;
     s_cli_servers_panels.hints_first = range[0];
     s_cli_servers_panels.hints_last = range[1];
-    memor.cpy(&(MemoriaCfg){.dst = s_cli_servers_panels.hints_key, .src = job.key, .bytes = sizeof(job.key)});
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_servers_panels.hints_key, .src = job.key, .bytes = EMBED_SIZEOF(job.key)});
     if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = panels_hints_job, .job = &job,
-                    .size = sizeof(job)))
+                    .size = EMBED_SIZEOF(job)))
     {
         // the jobs ring is full, and the next frame asks again
         s_cli_servers_panels.hints_key[0] = '\0';
@@ -1761,14 +1777,14 @@ static int panels_label_order(const void *left, const void *right)
 static int panels_label_is(const PanelsWordsPut *put, unsigned int item, const char *label, unsigned long long length)
 {
     PanelsItem given;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = put->list,
-                            .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)item * sizeof(given)),
-                            .dst = &given,
-                            .bytes = sizeof(given)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = put->list,
+        .offset = EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)item * EMBED_SIZEOF(given)),
+        .dst = &given,
+        .bytes = EMBED_SIZEOF(given)});
     return (given.label_length == length) && (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
                                                   .cell = put->list,
-                                                  .offset = offsetof(PanelsCompletion, text) + given.label,
+                                                  .offset = EMBED_OFFSETOF(PanelsCompletion, text) + given.label,
                                                   .src = label,
                                                   .bytes = length}) == 0);
 }
@@ -1818,7 +1834,7 @@ static void panels_seen_noted(PanelsWordsPut *put, const char *label, unsigned l
         (void)memor.sort(&(MemoriaCfg){.dst = put->run,
                                        .scratch = put->sort_room,
                                        .count = put->run_count,
-                                       .bytes = sizeof(PanelsLabel),
+                                       .bytes = EMBED_SIZEOF(PanelsLabel),
                                        .order = panels_label_order});
         unsigned int from_order = put->ordered;
         unsigned int from_run = put->run_count;
@@ -1883,16 +1899,16 @@ static void panels_seen_fill(PanelsWordsPut *put)
     {
         PanelsItem given;
         char label[CLI_PANELS_LABEL_MAX];
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = put->list,
-                                .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)at * sizeof(given)),
-                                .dst = &given,
-                                .bytes = sizeof(given)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = put->list,
+            .offset = EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)at * EMBED_SIZEOF(given)),
+            .dst = &given,
+            .bytes = EMBED_SIZEOF(given)});
         const unsigned long long length =
             (given.label_length < CLI_PANELS_LABEL_MAX) ? given.label_length : (CLI_PANELS_LABEL_MAX - 1ULL);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = put->list,
-                                .offset = offsetof(PanelsCompletion, text) + given.label,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + given.label,
                                 .dst = label,
                                 .bytes = length});
         put->order[put->ordered] = (PanelsLabel){panels_label_hash(label, length), at};
@@ -1901,7 +1917,7 @@ static void panels_seen_fill(PanelsWordsPut *put)
     (void)memor.sort(&(MemoriaCfg){.dst = put->order,
                                    .scratch = put->sort_room,
                                    .count = put->ordered,
-                                   .bytes = sizeof(PanelsLabel),
+                                   .bytes = EMBED_SIZEOF(PanelsLabel),
                                    .order = panels_label_order});
 }
 
@@ -1914,8 +1930,8 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     const CarcerMovableEntry *const list = args->list;
     PanelsListHead head_record;
     PanelsListHead *const head = &head_record;
-    const unsigned int from_server = (args->server != NULL) ? args->server->count : 0u;
-    memor.set(&(MemoriaCfg){.dst = head, .val = 0, .bytes = sizeof(*head)});
+    const unsigned int from_server = (args->server != EMBED_NULL) ? args->server->count : 0u;
+    memor.set(&(MemoriaCfg){.dst = head, .val = 0, .bytes = EMBED_SIZEOF(*head)});
     head->line = args->line;
     head->from = args->from;
     head->prefix_length = (args->length < (CLI_PANELS_WORD - 1ULL)) ? args->length : (CLI_PANELS_WORD - 1ULL);
@@ -1941,7 +1957,7 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
         const unsigned long long inserted = (insert_length != 0ULL) ? insert_length : label_length;
         // a snippet flattened to what it inserts, in a buffer of the insert's max; one past it inserts its label
         char flat_text[CLI_PANELS_INSERT_MAX];
-        VerbaLinea flat = {flat_text, sizeof(flat_text), 0ULL};
+        VerbaLinea flat = {flat_text, EMBED_SIZEOF(flat_text), 0ULL};
         if (one->snippet)
         {
             EMBED_CALL(panels_snippet_write, PanelsCtx, .text = insert, .length = inserted, .out = &flat);
@@ -1962,8 +1978,8 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     put.run_count = 0u;
     panels_seen_fill(&put);
     char path[PATH_MAX_LEN];
-    if ((args->key != NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) &&
-        (path[0] != '\0'))
+    if ((args->key != EMBED_NULL) &&
+        EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) && (path[0] != '\0'))
     {
         // in the remote mode the names come from the far imp's tree
         const SymbolsPathEachCfg names = {.path = path, .each = panels_word_put, .context = &put};
@@ -1971,11 +1987,12 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
                                      : EMBED_CALL(symbols_path_each.names_each, SymbolsPathEachCfg, .path = names.path,
                                                   .each = names.each, .context = names.context));
     }
-    if (args->key != NULL)
+    if (args->key != EMBED_NULL)
     {
         view_words_each(&(ViewWordsCfg){.key = args->key, .each = panels_word_put, .context = &put});
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list, .src = head, .bytes = sizeof(*head)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = list, .src = head, .bytes = EMBED_SIZEOF(*head)});
 }
 
 // The built list's cell made the cell displayed, in place of the last, the row chosen saved on its item. The list
@@ -1988,11 +2005,13 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
     const CarcerMovableEntry *const built = s_cli_servers_panels.completion_built;
     // the list that was: its first row and its row chosen's label, read out of its cell
     PanelsListHead previous = {0};
-    const int was = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int was = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (was)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &previous, .bytes = sizeof(previous)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
+                                                                     .offset = 0ULL,
+                                                                     .dst = &previous,
+                                                                     .bytes = EMBED_SIZEOF(previous)});
     }
     char was_label[CLI_PANELS_LABEL_MAX] = "";
     unsigned int was_label_length = 0u;
@@ -2003,22 +2022,23 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
             unsigned int ranked_at = 0u;
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                    .offset = offsetof(PanelsCompletion, ranked) +
-                                              ((unsigned long long)previous.chosen * sizeof(ranked_at)),
+                                    .offset = EMBED_OFFSETOF(PanelsCompletion, ranked) +
+                                              ((unsigned long long)previous.chosen * EMBED_SIZEOF(ranked_at)),
                                     .dst = &ranked_at,
-                                    .bytes = sizeof(ranked_at)});
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_cli_servers_panels.completion,
-                .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)ranked_at * sizeof(PanelsItem)),
-                .dst = &chosen,
-                .bytes = sizeof(PanelsItem)});
+                                    .bytes = EMBED_SIZEOF(ranked_at)});
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
+                                    .offset = EMBED_OFFSETOF(PanelsCompletion, item) +
+                                              ((unsigned long long)ranked_at * EMBED_SIZEOF(PanelsItem)),
+                                    .dst = &chosen,
+                                    .bytes = EMBED_SIZEOF(PanelsItem)});
         }
         was_label_length = chosen.label_length;
         if (chosen.label_length != 0u)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                    .offset = offsetof(PanelsCompletion, text) + chosen.label,
+                                    .offset = EMBED_OFFSETOF(PanelsCompletion, text) + chosen.label,
                                     .dst = was_label,
                                     .bytes = chosen.label_length});
         }
@@ -2026,7 +2046,8 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
     }
     EMBED_CALL(panels_completion_rank, PanelsCtx, .list = built);
     PanelsListHead head;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = built, .dst = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = built, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     if (was && (previous.count > 0u))
     {
         for (unsigned int at = 0u; at < head.count; at += 1u)
@@ -2034,20 +2055,21 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
             unsigned int ranked_at = 0u;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = built,
-                .offset = offsetof(PanelsCompletion, ranked) + ((unsigned long long)at * sizeof(ranked_at)),
+                .offset = EMBED_OFFSETOF(PanelsCompletion, ranked) + ((unsigned long long)at * EMBED_SIZEOF(ranked_at)),
                 .dst = &ranked_at,
-                .bytes = sizeof(ranked_at)});
+                .bytes = EMBED_SIZEOF(ranked_at)});
             PanelsItem item;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = built,
-                .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)ranked_at * sizeof(item)),
+                .offset = EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)ranked_at * EMBED_SIZEOF(item)),
                 .dst = &item,
-                .bytes = sizeof(item)});
-            if ((item.label_length == was_label_length) && (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
-                                                                .cell = built,
-                                                                .offset = offsetof(PanelsCompletion, text) + item.label,
-                                                                .src = was_label,
-                                                                .bytes = item.label_length}) == 0))
+                .bytes = EMBED_SIZEOF(item)});
+            if ((item.label_length == was_label_length) &&
+                (g_platform_guard->movable_buf_compare(
+                     &(CarcerMovableCfg){.cell = built,
+                                         .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.label,
+                                         .src = was_label,
+                                         .bytes = item.label_length}) == 0))
             {
                 head.chosen = at;
                 break;
@@ -2060,19 +2082,19 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
     {
         unsigned int ranked_at = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = built,
-                                                                     .offset = offsetof(PanelsCompletion, ranked),
+                                                                     .offset = EMBED_OFFSETOF(PanelsCompletion, ranked),
                                                                      .dst = &ranked_at,
-                                                                     .bytes = sizeof(ranked_at)});
+                                                                     .bytes = EMBED_SIZEOF(ranked_at)});
         PanelsItem only;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = built,
-            .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)ranked_at * sizeof(only)),
+            .offset = EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)ranked_at * EMBED_SIZEOF(only)),
             .dst = &only,
-            .bytes = sizeof(only)});
+            .bytes = EMBED_SIZEOF(only)});
         alone = (only.label_length == head.prefix_length) &&
                 (g_platform_guard->movable_buf_compare(
                      &(CarcerMovableCfg){.cell = built,
-                                         .offset = offsetof(PanelsCompletion, text) + only.label,
+                                         .offset = EMBED_OFFSETOF(PanelsCompletion, text) + only.label,
                                          .src = head.prefix,
                                          .bytes = head.prefix_length}) == 0);
     }
@@ -2083,7 +2105,8 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
         return;
     }
     EMBED_CALL(panels_completion_scrolled, PanelsCtx, .head = &head);
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = built, .src = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = built, .src = &head, .bytes = EMBED_SIZEOF(head)});
     s_cli_servers_panels.completion_built = s_cli_servers_panels.completion;
     s_cli_servers_panels.completion = built;
     s_cli_servers_panels.completion_open = 1;
@@ -2098,21 +2121,21 @@ EMBED_INLINE void panels_completion_ask(const PanelsCtx *args)
     unsigned long long from = 0ULL;
     char prefix[CLI_PANELS_WORD];
     Position cursor;
-    if ((key == NULL) ||
+    if ((key == EMBED_NULL) ||
         !EMBED_CALL(editor_view_from.prefix, ViewFromCfg, .key = key, .from = &from, .prefix = prefix,
-                    .capacity = sizeof(prefix)) ||
+                    .capacity = EMBED_SIZEOF(prefix)) ||
         !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
     {
         return;
     }
     s_cli_servers_panels.cursor = cursor;
-    if ((s_cli_servers_panels.completion == NULL) || (s_cli_servers_panels.completion_built == NULL))
+    if ((s_cli_servers_panels.completion == EMBED_NULL) || (s_cli_servers_panels.completion_built == EMBED_NULL))
     {
         return;
     }
-    EMBED_CALL(panels_completion_positioned, PanelsCtx, .list = s_cli_servers_panels.completion_built, .server = NULL,
-               .key = key, .line = cursor.line, .from = from, .prefix = prefix,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = sizeof(prefix)}));
+    EMBED_CALL(panels_completion_positioned, PanelsCtx, .list = s_cli_servers_panels.completion_built,
+               .server = EMBED_NULL, .key = key, .line = cursor.line, .from = from, .prefix = prefix,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = EMBED_SIZEOF(prefix)}));
     EMBED_CALL(panels_completion_are, PanelsCtx, .at = 0u);
 }
 
@@ -2122,24 +2145,24 @@ EMBED_INLINE void panels_completion_ask(const PanelsCtx *args)
 EMBED_INLINE void panels_completion_follow(const PanelsCtx *args)
 {
     PanelsListHead head = {0};
-    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (!opened)
     {
         return;
     }
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     unsigned long long from = 0ULL;
     char prefix[CLI_PANELS_WORD];
     if ((s_cli_servers_panels.cursor.line != head.line) ||
         !EMBED_CALL(editor_view_from.prefix, ViewFromCfg, .key = args->key, .from = &from, .prefix = prefix,
-                    .capacity = sizeof(prefix)) ||
+                    .capacity = EMBED_SIZEOF(prefix)) ||
         (from != head.from))
     {
         EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = sizeof(prefix)});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = EMBED_SIZEOF(prefix)});
     if ((length == 0ULL) && !s_cli_servers_panels.completion_forced)
     {
         EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
@@ -2155,10 +2178,10 @@ EMBED_INLINE void panels_completion_follow(const PanelsCtx *args)
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = length, .text_out = head.lowered);
     head.prefix_length = length;
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion, .src = &head, .bytes = EMBED_SIZEOF(head)});
     EMBED_CALL(panels_completion_rank, PanelsCtx, .list = s_cli_servers_panels.completion);
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion, .dst = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     if (head.count == 0u)
     {
         EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
@@ -2166,7 +2189,7 @@ EMBED_INLINE void panels_completion_follow(const PanelsCtx *args)
     }
     EMBED_CALL(panels_completion_scrolled, PanelsCtx, .head = &head);
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion, .src = &head, .bytes = EMBED_SIZEOF(head)});
     s_cli_servers_panels.completion_open = 1;
 }
 
@@ -2176,13 +2199,13 @@ EMBED_INLINE void panels_completion_accept(const PanelsCtx *args)
 {
     PanelsListHead head = {0};
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (opened)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     }
-    if (!opened || (key == NULL) || (args->at >= head.count))
+    if (!opened || (key == EMBED_NULL) || (args->at >= head.count))
     {
         EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
         return;
@@ -2190,23 +2213,25 @@ EMBED_INLINE void panels_completion_accept(const PanelsCtx *args)
     PanelsItem item;
     {
         unsigned int ranked_at = 0u;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion,
-            .offset = offsetof(PanelsCompletion, ranked) + ((unsigned long long)args->at * sizeof(ranked_at)),
-            .dst = &ranked_at,
-            .bytes = sizeof(ranked_at)});
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion,
-            .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)ranked_at * sizeof(PanelsItem)),
-            .dst = &item,
-            .bytes = sizeof(PanelsItem)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, ranked) +
+                                          ((unsigned long long)args->at * EMBED_SIZEOF(ranked_at)),
+                                .dst = &ranked_at,
+                                .bytes = EMBED_SIZEOF(ranked_at)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, item) +
+                                          ((unsigned long long)ranked_at * EMBED_SIZEOF(PanelsItem)),
+                                .dst = &item,
+                                .bytes = EMBED_SIZEOF(PanelsItem)});
     }
     char insert[CLI_PANELS_INSERT_MAX];
     if (item.insert_length != 0u)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                .offset = offsetof(PanelsCompletion, text) + item.insert,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.insert,
                                 .dst = insert,
                                 .bytes = item.insert_length});
     }
@@ -2217,7 +2242,7 @@ EMBED_INLINE void panels_completion_accept(const PanelsCtx *args)
             : head.prefix_length;
     const ViewInput accepted = {.type = VIEW_COMPLETE, .text = insert, .length = item.insert_length, .column = back};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &accepted, .err_msg = &err_msg);
     s_cli_servers_panels.changed = 1;
     EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
@@ -2231,11 +2256,11 @@ void servers_panels_accept(const ServersPanelsCfg *args)
 void servers_panels_wheel(const ServersPanelsCfg *args)
 {
     PanelsListHead head = {0};
-    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (opened)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     }
     if (!opened || (head.count <= COMPLETION_ROWS))
     {
@@ -2255,18 +2280,18 @@ void servers_panels_wheel(const ServersPanelsCfg *args)
         head.first = (head.first > max) ? max : head.first;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_cli_servers_panels.completion, .offset = 0ULL, .src = &head, .bytes = sizeof(PanelsListHead)});
+        .cell = s_cli_servers_panels.completion, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(PanelsListHead)});
 }
 
 // a key's effect on the open list, 1 where the key was the list's
 EMBED_INLINE int panels_completion_key(const PanelsCtx *args)
 {
     PanelsListHead head = {0};
-    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (opened)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     }
     if (!opened || (head.count == 0u))
     {
@@ -2307,7 +2332,7 @@ EMBED_INLINE int panels_completion_key(const PanelsCtx *args)
     }
     EMBED_CALL(panels_completion_scrolled, PanelsCtx, .head = &head);
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_cli_servers_panels.completion, .offset = 0ULL, .src = &head, .bytes = sizeof(PanelsListHead)});
+        .cell = s_cli_servers_panels.completion, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(PanelsListHead)});
     return 1;
 }
 
@@ -2376,7 +2401,7 @@ static void panels_signature_lines_read(const EachTextLengthCfg *args)
     PanelsSignatureLines *const lines = (PanelsSignatureLines *)args->context;
     PanelsSignatureAsk *const ask = lines->ask;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     // in the remote mode the far imp reads the signature off the same lines, from its own tree
     const SymbolsPathTextSizeOutCfg read = {.path = ask->path,
                                             .text = args->text,
@@ -2401,7 +2426,7 @@ EMBED_INLINE void panels_signature_ask(const PanelsCtx *args)
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
     char path[PATH_MAX_LEN];
     Position cursor;
-    if ((key == NULL) || s_cli_servers_panels.signature_asking ||
+    if ((key == EMBED_NULL) || s_cli_servers_panels.signature_asking ||
         !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path) ||
         !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
     {
@@ -2440,7 +2465,7 @@ static void panels_signature_tree_run(void *context)
     const unsigned long long top = (start < line) ? start : line;
     PanelsSignatureLines lines = {ask, {0}, line - top};
     (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = ask->key, .first = top, .last = line,
-                     .state = lines.state, .capacity = sizeof(lines.state), .each = panels_signature_lines_read,
+                     .state = lines.state, .capacity = EMBED_SIZEOF(lines.state), .each = panels_signature_lines_read,
                      .context = &lines);
 }
 
@@ -2480,7 +2505,7 @@ static void panels_serve_text(const EachTextLengthCfg *args)
 {
     const PanelsServeJob *const job = (const PanelsServeJob *)args->context;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     if (job->does == PANELS_SERVE_OPEN)
     {
         int served = 0;
@@ -2500,11 +2525,11 @@ static void panels_serve_job(const ServersJobCfg *args)
 {
     const PanelsServeJob *const job = (const PanelsServeJob *)args->job;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     if (job->does == PANELS_SERVE_VIEW)
     {
         char output_text[16];
-        VerbaLinea output = {output_text, sizeof(output_text), 0ULL};
+        VerbaLinea output = {output_text, EMBED_SIZEOF(output_text), 0ULL};
         (void)EMBED_CALL(servers_path_out_err_msg.view, ServersPathOutErrMsgCfg, .path = job->full, .first = job->first,
                          .last = job->last, .opener = job->opener, .openers = job->openers, .out = &output,
                          .err_msg = &ignored);
@@ -2518,7 +2543,7 @@ static void panels_serve_job(const ServersJobCfg *args)
 static int panels_serve_later(const PanelsCtx *args)
 {
     return EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = panels_serve_job, .job = args->job,
-                      .size = sizeof(*args->job));
+                      .size = EMBED_SIZEOF(*args->job));
 }
 
 // the view under `key` opened in its language's server. The open goes in line for a thread of the servers with the
@@ -2527,7 +2552,7 @@ static int panels_serve_later(const PanelsCtx *args)
 static void panels_open_send(const PanelsCtx *args)
 {
     char path[PATH_MAX_LEN];
-    if ((s_cli_servers_panels.root == NULL) ||
+    if ((s_cli_servers_panels.root == EMBED_NULL) ||
         !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) || (path[0] == '\0'))
     {
         return;
@@ -2539,7 +2564,7 @@ static void panels_open_send(const PanelsCtx *args)
     {
         return;
     }
-    VerbaLinea keyed = {job.key, sizeof(job.key), 0ULL};
+    VerbaLinea keyed = {job.key, EMBED_SIZEOF(job.key), 0ULL};
     mmgr_line_put(&keyed, args->key);
     if (mmgr_line_finish(&keyed) == 0ULL)
     {
@@ -2566,7 +2591,7 @@ static void panels_closing(const char *key)
     }
     // the view sent is this one no more. The panels send a view opened again under its key anew
     if (cellul.eq(&(CatenaFinitaCfg){
-            .src = key, .other = s_cli_servers_panels.sent_key, .cap = sizeof(s_cli_servers_panels.sent_key)}))
+            .src = key, .other = s_cli_servers_panels.sent_key, .cap = EMBED_SIZEOF(s_cli_servers_panels.sent_key)}))
     {
         s_cli_servers_panels.sent_key[0] = '\0';
         s_cli_servers_panels.view_sent = 0;
@@ -2580,7 +2605,7 @@ static void panels_closing(const char *key)
     // server's copy
     (void)EMBED_CALL(view_full.served_set, ViewFullCfg, .key = key, .full = "");
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(view_full.serving, ViewFullCfg, .full = full))
     {
         (void)EMBED_CALL(servers_path_out_err_msg_from_to.close, ServersPathOutErrMsgFromToCfg, .path = full,
@@ -2595,7 +2620,7 @@ static void panels_sync_post(const PanelsCtx *args)
     (void)args;
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
     PanelsServeJob job = {.does = PANELS_SERVE_CHANGE};
-    if ((key == NULL) || !EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = key, .full_out = job.full))
+    if ((key == EMBED_NULL) || !EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = key, .full_out = job.full))
     {
         return;
     }
@@ -2604,7 +2629,7 @@ static void panels_sync_post(const PanelsCtx *args)
         return;
     }
     s_cli_servers_panels.changed = 0;
-    VerbaLinea keyed = {job.key, sizeof(job.key), 0ULL};
+    VerbaLinea keyed = {job.key, EMBED_SIZEOF(job.key), 0ULL};
     mmgr_line_put(&keyed, key);
     if (mmgr_line_finish(&keyed) != 0ULL)
     {
@@ -2619,7 +2644,7 @@ EMBED_INLINE void panels_view_send(const PanelsCtx *args)
     (void)args;
     s_cli_servers_panels.view_due_ms = 0ULL;
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return;
     }
@@ -2652,7 +2677,7 @@ EMBED_INLINE void panels_view_send(const PanelsCtx *args)
     {
         s_cli_servers_panels.view_sent = 1;
         s_cli_servers_panels.view_rows = rows;
-        VerbaLinea sent = {s_cli_servers_panels.sent_key, sizeof(s_cli_servers_panels.sent_key), 0ULL};
+        VerbaLinea sent = {s_cli_servers_panels.sent_key, EMBED_SIZEOF(s_cli_servers_panels.sent_key), 0ULL};
         mmgr_line_put(&sent, key);
         (void)mmgr_line_finish(&sent);
     }
@@ -2663,7 +2688,7 @@ EMBED_INLINE void panels_view_send(const PanelsCtx *args)
 static void panels_drawn(const ViewDrawn *args)
 {
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    if ((key == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = args->key, .cap = NAME_MAX_LEN}))
+    if ((key == EMBED_NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = args->key, .cap = NAME_MAX_LEN}))
     {
         return;
     }
@@ -2674,7 +2699,7 @@ static void panels_drawn(const ViewDrawn *args)
         s_cli_servers_panels.view_sent && (s_cli_servers_panels.view_top == args->top) &&
         (s_cli_servers_panels.view_rows == args->rows) &&
         cellul.eq(&(CatenaFinitaCfg){
-            .src = s_cli_servers_panels.sent_key, .other = key, .cap = sizeof(s_cli_servers_panels.sent_key)});
+            .src = s_cli_servers_panels.sent_key, .other = key, .cap = EMBED_SIZEOF(s_cli_servers_panels.sent_key)});
     s_cli_servers_panels.view_top = args->top;
     s_cli_servers_panels.view_lines = args->lines;
     if (!rested)
@@ -2703,7 +2728,7 @@ unsigned long long servers_panels_due_ms(void)
                                        s_cli_servers_panels.hover_hide_ms, s_cli_servers_panels.signature_due_ms,
                                        s_cli_servers_panels.view_due_ms,   s_cli_servers_panels.hints_due_ms};
     unsigned long long earliest = 0ULL;
-    for (unsigned int at = 0u; at < (sizeof(dues) / sizeof(dues[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(dues) / EMBED_SIZEOF(dues[0])); at += 1u)
     {
         earliest = ((dues[at] != 0ULL) && ((earliest == 0ULL) || (dues[at] < earliest))) ? dues[at] : earliest;
     }
@@ -2782,38 +2807,38 @@ int servers_panels_step(void)
 
 // the views' moments the panels take: each frame put in place, and each view about to close. A view opens in its
 // server as it first rests, not as it opens
-static const ViewWatcher s_panels_watcher = {panels_drawn, NULL, panels_closing};
+static const ViewWatcher s_panels_watcher = {panels_drawn, EMBED_NULL, panels_closing};
 
 void servers_panels_begin(const ServersPanelsCfg *args)
 {
     s_cli_servers_panels.root = args->root;
     panels_hover_ring_positioned();
     // the two list cells, the one displayed and the one built, each taken once at its max
-    if (s_cli_servers_panels.completion == NULL)
+    if (s_cli_servers_panels.completion == EMBED_NULL)
     {
         s_cli_servers_panels.completion =
-            g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_servers_owner);
+            g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(PanelsCompletion), g_servers_owner);
     }
-    if (s_cli_servers_panels.completion_built == NULL)
+    if (s_cli_servers_panels.completion_built == EMBED_NULL)
     {
         s_cli_servers_panels.completion_built =
-            g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_servers_owner);
+            g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(PanelsCompletion), g_servers_owner);
     }
     view_watch(&(ViewAtCfg){.watcher = &s_panels_watcher});
 }
 
 void servers_panels_end(void)
 {
-    view_watch(&(ViewAtCfg){.watcher = NULL});
+    view_watch(&(ViewAtCfg){.watcher = EMBED_NULL});
     servers_panels_hide();
     // every answer pushed and not taken goes back with the panels
     EMBED_CALL(panels_hover_answers_taken, PanelsCtx, .at = 0u);
     panels_hints_ended();
     (void)g_platform_guard->movable_buf_release(s_cli_servers_panels.completion, g_servers_owner);
-    s_cli_servers_panels.completion = NULL;
+    s_cli_servers_panels.completion = EMBED_NULL;
     (void)g_platform_guard->movable_buf_release(s_cli_servers_panels.completion_built, g_servers_owner);
-    s_cli_servers_panels.completion_built = NULL;
-    s_cli_servers_panels.root = NULL;
+    s_cli_servers_panels.completion_built = EMBED_NULL;
+    s_cli_servers_panels.root = EMBED_NULL;
 }
 
 int servers_panels_hover(const ServersPanelsCfg *args)
@@ -2833,11 +2858,11 @@ int servers_panels_completion(const ServersPanelsCfg *args)
     // the prefix copied into the panels' own bytes, which the caller reads before the next read
     static char s_prefix[CLI_PANELS_WORD];
     PanelsListHead head = {0};
-    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (opened)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     }
     if (!opened || (head.count == 0u))
     {
@@ -2858,11 +2883,11 @@ int servers_panels_completion_row(const ServersPanelsCfg *args)
     static char s_type[COMPLETION_ROWS][CLI_PANELS_TYPE_MAX];
     static char s_detail[COMPLETION_ROWS][CLI_PANELS_DETAIL_MAX];
     PanelsListHead head = {0};
-    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != NULL);
+    const int opened = s_cli_servers_panels.completion_open && (s_cli_servers_panels.completion != EMBED_NULL);
     if (opened)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            .cell = s_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     }
     if ((args->row >= COMPLETION_ROWS) || !opened || ((head.first + args->row) >= head.count))
     {
@@ -2873,21 +2898,22 @@ int servers_panels_completion_row(const ServersPanelsCfg *args)
         unsigned int ranked_at = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                .offset = offsetof(PanelsCompletion, ranked) +
-                                          ((unsigned long long)(head.first + args->row) * sizeof(ranked_at)),
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, ranked) +
+                                          ((unsigned long long)(head.first + args->row) * EMBED_SIZEOF(ranked_at)),
                                 .dst = &ranked_at,
-                                .bytes = sizeof(ranked_at)});
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_cli_servers_panels.completion,
-            .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)ranked_at * sizeof(PanelsItem)),
-            .dst = &item,
-            .bytes = sizeof(PanelsItem)});
+                                .bytes = EMBED_SIZEOF(ranked_at)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, item) +
+                                          ((unsigned long long)ranked_at * EMBED_SIZEOF(PanelsItem)),
+                                .dst = &item,
+                                .bytes = EMBED_SIZEOF(PanelsItem)});
     }
     if (item.label_length != 0u)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                .offset = offsetof(PanelsCompletion, text) + item.label,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.label,
                                 .dst = s_label[args->row],
                                 .bytes = item.label_length});
     }
@@ -2896,7 +2922,7 @@ int servers_panels_completion_row(const ServersPanelsCfg *args)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                .offset = offsetof(PanelsCompletion, text) + item.type,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.type,
                                 .dst = s_type[args->row],
                                 .bytes = item.type_length});
     }
@@ -2905,7 +2931,7 @@ int servers_panels_completion_row(const ServersPanelsCfg *args)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_cli_servers_panels.completion,
-                                .offset = offsetof(PanelsCompletion, text) + item.detail,
+                                .offset = EMBED_OFFSETOF(PanelsCompletion, text) + item.detail,
                                 .dst = s_detail[args->row],
                                 .bytes = item.detail_length});
     }
@@ -2923,5 +2949,5 @@ int servers_panels_completion_row(const ServersPanelsCfg *args)
 
 const SignaturePanel *servers_panels_signature(void)
 {
-    return s_cli_servers_panels.signature_displayed ? &s_cli_servers_panels.signature.panel : NULL;
+    return s_cli_servers_panels.signature_displayed ? &s_cli_servers_panels.signature.panel : EMBED_NULL;
 }

@@ -26,8 +26,8 @@ static unsigned int s_paths_fit;
 static unsigned int s_paths;
 // whether the names are beside the compiler
 static int s_beside;
-// The files the test reads, by path, NULL where it reads none: the script's source, the lifter's IR and the output.
-// Also whether a write succeeds, and the path that the call wrote last and its bytes
+// The files the test reads, by path, EMBED_NULL where it reads none: the script's source, the lifter's IR and the
+// output. Also whether a write succeeds, and the path that the call wrote last and its bytes
 static const char *s_source;
 static const char *s_ir;
 static const char *s_into;
@@ -64,17 +64,17 @@ static int run_given(const WordsCtx *args)
 {
     s_runs += 1u;
     s_ran[0] = '\0';
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
-        appended(s_ran, sizeof(s_ran), " ");
-        appended(s_ran, sizeof(s_ran), args->words[at]);
+        appended(s_ran, EMBED_SIZEOF(s_ran), " ");
+        appended(s_ran, EMBED_SIZEOF(s_ran), args->words[at]);
     }
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        appended(s_ran, sizeof(s_ran), " ");
-        appended(s_ran, sizeof(s_ran), args->settings[at].name);
-        appended(s_ran, sizeof(s_ran), "=");
-        appended(s_ran, sizeof(s_ran), args->settings[at].value);
+        appended(s_ran, EMBED_SIZEOF(s_ran), " ");
+        appended(s_ran, EMBED_SIZEOF(s_ran), args->settings[at].name);
+        appended(s_ran, EMBED_SIZEOF(s_ran), "=");
+        appended(s_ran, EMBED_SIZEOF(s_ran), args->settings[at].value);
     }
     if (!s_run_starts)
     {
@@ -126,7 +126,7 @@ static int disasm_path_given(const CliDisasmVerifyCfg *args)
         return 0;
     }
     VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
-    for (unsigned int at = 0u; args->parts[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->parts[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, args->parts[at]);
     }
@@ -135,8 +135,9 @@ static int disasm_path_given(const CliDisasmVerifyCfg *args)
 
 static int file_write_given(const PathBytesCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_written_path, .src = args->path, .cap = sizeof(s_written_path)});
-    VerbaLinea line = {s_written, sizeof(s_written), 0ULL};
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_written_path, .src = args->path, .cap = EMBED_SIZEOF(s_written_path)});
+    VerbaLinea line = {s_written, EMBED_SIZEOF(s_written), 0ULL};
     mmgr_line_put_n(&line, args->bytes, args->size);
     (void)mmgr_line_finish(&line);
     return s_writes;
@@ -160,9 +161,9 @@ static const char *read_of(const char *path)
 static unsigned char *file_alloc_given(const CommandLinePathCtx *args)
 {
     const char *const text = read_of(args->path);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long size = 0ULL;
     char *const cell = g_platform_guard->persistent_buf_alloc(CLI_UNITY_LENGTH(text) + 1ULL, args->owner);
@@ -187,13 +188,13 @@ static unsigned int defined_given(const CliDisasmVerifyIrSizeCfg *args)
 static int symbol_given(const CliDisasmVerifySizeTextCfg *args)
 {
     char between[64];
-    VerbaLinea line = {between, sizeof(between), 0ULL};
+    VerbaLinea line = {between, EMBED_SIZEOF(between), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, args->name);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
-    if (cellul.find(&(CatenaFinitaCfg){.src = s_known, .cap = POOL_BYTES, .other = between,
-                                       .other_cap = POOL_BYTES}) == NULL)
+    if (cellul.find(&(CatenaFinitaCfg){.src = s_known, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) ==
+        EMBED_NULL)
     {
         return 0;
     }
@@ -251,7 +252,7 @@ static const WordsErrMsgNs s_test_folder = {.private_folder_init = folder_given}
 
 // what a step says of why it failed
 static char s_why[2048];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // the text of why the step failed, ended
 static const char *why_read(void)
@@ -275,8 +276,8 @@ void setUp(void)
     s_paths = 0u;
     s_beside = 1;
     s_source = "class F {}";
-    s_ir = NULL;
-    s_into = NULL;
+    s_ir = EMBED_NULL;
+    s_into = EMBED_NULL;
     s_writes = 1;
     s_written_path[0] = '\0';
     s_written[0] = '\0';
@@ -302,9 +303,9 @@ void test_the_steps_run_with_the_toolchains_path(void)
 void test_a_tool_beside_the_compiler_is_found_in_its_folder(void)
 {
     char path[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_adjacent, CliDisasmVerifyPathCfg, .path = path,
-                                .compiler = "/usr/bin/clang",
-                                .names_characters = (const char *const[]){"llvm-nm", "nm", NULL}, .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_adjacent, CliDisasmVerifyPathCfg, .path = path, .compiler = "/usr/bin/clang",
+                                .names_characters = (const char *const[]){"llvm-nm", "nm", EMBED_NULL},
+                                .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("/usr/bin/nm", path);
 }
 
@@ -313,8 +314,8 @@ void test_a_tool_not_beside_the_compiler_says_so(void)
     s_beside = 0;
     char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_adjacent, CliDisasmVerifyPathCfg, .path = path,
-                                 .compiler = "/usr/bin/clang", .names_characters = (const char *const[]){"llvm-nm", NULL},
-                                 .err_msg = &s_err));
+                                 .compiler = "/usr/bin/clang",
+                                 .names_characters = (const char *const[]){"llvm-nm", EMBED_NULL}, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("llvm-nm is not beside /usr/bin/clang", why_read());
 }
 
@@ -361,13 +362,15 @@ void test_a_step_that_times_out_or_a_signal_ends_says_so_with_its_errors_first_b
     memor.set(&(MemoriaCfg){.dst = long_errors, .val = 'e', .bytes = 999u});
     long_errors[999] = '\0';
     s_run_err = long_errors;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
     const char *const why = why_read();
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = why, .cap = POOL_BYTES, .other = "/p timed out: eee"}));
     TEST_ASSERT_EQUAL_UINT64(14ULL + 600ULL, s_err.at);
     s_err.at = 0ULL;
     s_run_stopped = 0;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
     TEST_ASSERT_TRUE(
         cellul.starts(&(CatenaFinitaCfg){.src = why_read(), .cap = POOL_BYTES, .other = "/p exited with code 0: "}));
 }
@@ -404,7 +407,7 @@ void test_an_llvm_lifter_writes_the_ir_itself(void)
 void test_the_functions_of_a_gnu_list_are_its_t_symbols_up_to_the_room(void)
 {
     static char list[512];
-    VerbaLinea line = {list, sizeof(list), 0ULL};
+    VerbaLinea line = {list, EMBED_SIZEOF(list), 0ULL};
     mmgr_line_put(&line, "T main\nt local\nT \nT ");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
@@ -419,8 +422,8 @@ void test_the_functions_of_a_gnu_list_are_its_t_symbols_up_to_the_room(void)
     TEST_ASSERT_EQUAL_STRING("main", names[0]);
     TEST_ASSERT_EQUAL_STRING("helper", names[1]);
     // counted alone, every one counts
-    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cli_disasm_functions, CliDisasmVerifyIrCfg, .ir = "/w/m.ll", .names = NULL,
-                                          .capacity = 0u, .err_msg = &s_err, .gnu = 1));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cli_disasm_functions, CliDisasmVerifyIrCfg, .ir = "/w/m.ll",
+                                          .names = EMBED_NULL, .capacity = 0u, .err_msg = &s_err, .gnu = 1));
 }
 
 void test_the_functions_of_llvm_ir_are_those_it_defines(void)
@@ -434,13 +437,13 @@ void test_the_functions_of_llvm_ir_are_those_it_defines(void)
 
 void test_ir_that_is_not_there_or_defines_no_function_says_so(void)
 {
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_disasm_functions, CliDisasmVerifyIrCfg, .ir = "/w/m.ll", .err_msg = &s_err,
-                                          .gnu = 0));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, EMBED_CALL(cli_disasm_functions, CliDisasmVerifyIrCfg, .ir = "/w/m.ll", .err_msg = &s_err, .gnu = 0));
     TEST_ASSERT_EQUAL_STRING("/w/m.ll was not written by the lifter", why_read());
     s_err.at = 0ULL;
     s_ir = "";
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_disasm_functions, CliDisasmVerifyIrCfg, .ir = "/w/m.ll", .err_msg = &s_err,
-                                          .gnu = 0));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, EMBED_CALL(cli_disasm_functions, CliDisasmVerifyIrCfg, .ir = "/w/m.ll", .err_msg = &s_err, .gnu = 0));
     TEST_ASSERT_EQUAL_STRING(command_line_message("disasm-verify-steps.module-defines-no-function"), why_read());
 }
 
@@ -494,7 +497,7 @@ static const unsigned char *ghidra(const char (*symbols)[NAME_MAX_LEN], unsigned
     s_folders = s_folders_allowed;
     return EMBED_CALL(cli_disasm_ghidra, CliDisasmVerifyCountCfg, .count = count, .err_msg = &s_err, .top = "/top",
                       .program = "/p", .symbols = symbols, .into = "/w/g.txt", .analyzer = "analyzeHeadless",
-                      .loader = (const char *const[]){"-loader", "ElfLoader", NULL}, .folder = "/w",
+                      .loader = (const char *const[]){"-loader", "ElfLoader", EMBED_NULL}, .folder = "/w",
                       .size_pointer = size);
 }
 
@@ -532,7 +535,7 @@ void test_ghidras_paths_that_do_not_fit_say_so(void)
 
 void test_ghidra_with_no_plugin_script_says_so(void)
 {
-    s_source = NULL;
+    s_source = EMBED_NULL;
     const char symbols[1][NAME_MAX_LEN] = {"_main"};
     unsigned long long size = 0ULL;
     TEST_ASSERT_NULL(ghidra(symbols, 1u, &size));
@@ -591,13 +594,14 @@ void test_the_program_executes_with_help(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING(" /p help PATH=/tools", s_ran);
     s_run_starts = 0;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_disasm_execute, CliDisasmVerifyCountErrMsgCfg, .program = "/p", .err_msg = &s_err));
 }
 
 void test_a_compiler_named_with_no_folder_has_no_tool_beside_it(void)
 {
     char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_adjacent, CliDisasmVerifyPathCfg, .path = path, .compiler = "clang",
-                                 .names_characters = (const char *const[]){"nm", NULL}, .err_msg = &s_err));
+                                 .names_characters = (const char *const[]){"nm", EMBED_NULL}, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("nm is not beside clang", why_read());
 }

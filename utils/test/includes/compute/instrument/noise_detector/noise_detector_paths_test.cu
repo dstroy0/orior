@@ -114,14 +114,14 @@ static void noise_test_put(NoiseTestAnswer *answer, long returned, const void *b
     {
         answer->marked |= (answer_bytes[at] != 0u);
     }
-    answer->fits = answer->fits && ((answer->count + sizeof(returned) + count) <= NOISE_TEST_ANSWER_BYTES);
+    answer->fits = answer->fits && ((answer->count + EMBED_SIZEOF(returned) + count) <= NOISE_TEST_ANSWER_BYTES);
     if (answer->fits != 0)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count], .src = &returned,
-                   .bytes = sizeof(returned));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count + sizeof(returned)], .src = bytes,
+                   .bytes = EMBED_SIZEOF(returned));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count + EMBED_SIZEOF(returned)], .src = bytes,
                    .bytes = (embed_word)count);
-        answer->count += sizeof(returned) + count;
+        answer->count += EMBED_SIZEOF(returned) + count;
     }
 }
 
@@ -130,8 +130,8 @@ static unsigned long long noise_test_signum(const NoiseTestAnswer *answer)
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioSignumRequest request = {answer->bytes, answer->count,           NULL,  OBSIGNATIO_MODE_HASH,
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSignumRequest request = {answer->bytes, answer->count,           EMBED_NULL, OBSIGNATIO_MODE_HASH,
                                              signum,        OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((answer->fits == 0) || (answer->count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
@@ -168,27 +168,28 @@ static void noise_test_paths(const unsigned short *volume, const unsigned short 
     static const unsigned long long EXTENT[4] = {NOISE_TEST_FRAMES, NOISE_TEST_DEPTH, NOISE_TEST_HEIGHT,
                                                  NOISE_TEST_WIDTH};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = readings, .bytes = sizeof(*readings), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = readings, .bytes = EMBED_SIZEOF(*readings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long returned = noise_flicker_volume(volume, EXTENT, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS],
                                          platform_place_g_program_owner, &error);
-    noise_test_put(&answers[0], returned, readings->flicker, sizeof(readings->flicker));
+    noise_test_put(&answers[0], returned, readings->flicker, EMBED_SIZEOF(readings->flicker));
     returned = noise_lines_volume(volume, EXTENT, readings->lines, platform_place_g_program_owner, &error);
-    noise_test_put(&answers[1], returned, readings->lines, sizeof(readings->lines));
+    noise_test_put(&answers[1], returned, readings->lines, EMBED_SIZEOF(readings->lines));
     returned = noise_neighbors_volume(volume, EXTENT, readings->neighbors, platform_place_g_program_owner, &error);
-    noise_test_put(&answers[2], returned, readings->neighbors, sizeof(readings->neighbors));
+    noise_test_put(&answers[2], returned, readings->neighbors, EMBED_SIZEOF(readings->neighbors));
     returned = noise_clips_volume(volume, EXTENT, readings->clips_counts, readings->clips_box, readings->clips_spikes,
                                   platform_place_g_program_owner, &error);
     noise_test_put(&answers[3], returned, readings->clips_counts,
-                   sizeof(readings->clips_counts) + sizeof(readings->clips_box) + sizeof(readings->clips_spikes));
+                   EMBED_SIZEOF(readings->clips_counts) + EMBED_SIZEOF(readings->clips_box) +
+                       EMBED_SIZEOF(readings->clips_spikes));
     returned = noise_crosstalk_volume(volume, EXTENT, &readings->crosstalk, platform_place_g_program_owner, &error);
-    noise_test_put(&answers[4], returned, &readings->crosstalk, sizeof(readings->crosstalk));
+    noise_test_put(&answers[4], returned, &readings->crosstalk, EMBED_SIZEOF(readings->crosstalk));
     returned = noise_charge_series(volume, other, EXTENT, &readings->charge, platform_place_g_program_owner, &error);
-    noise_test_put(&answers[5], returned, &readings->charge, sizeof(readings->charge));
+    noise_test_put(&answers[5], returned, &readings->charge, EMBED_SIZEOF(readings->charge));
     returned = noise_structure_volume(volume, EXTENT, &readings->structure, platform_place_g_program_owner, &error);
-    noise_test_put(&answers[6], returned, &readings->structure, sizeof(readings->structure));
+    noise_test_put(&answers[6], returned, &readings->structure, EMBED_SIZEOF(readings->structure));
     returned = noise_halves_volume(volume, EXTENT, &readings->halves, platform_place_g_program_owner, &error);
-    noise_test_put(&answers[7], returned, &readings->halves, sizeof(readings->halves));
+    noise_test_put(&answers[7], returned, &readings->halves, EMBED_SIZEOF(readings->halves));
 }
 
 int program_main(int argc, char **argv)
@@ -203,12 +204,12 @@ int program_main(int argc, char **argv)
                                                         "the crosstalk", "the charge", "the structure", "the halves"};
     const unsigned int place = platform_place_g_program_owner;
     unsigned short *const volumes = (unsigned short *)platform_cell_taken(
-        NOISE_TEST_VOLUMES * NOISE_TEST_VALUES * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
-    NoiseTestAnswer *const answers = (NoiseTestAnswer *)platform_cell_taken(NOISE_TEST_PATHS * sizeof(NoiseTestAnswer),
-                                                                            place, PLATFORM_TIER_TEMPORARY);
+        NOISE_TEST_VOLUMES * NOISE_TEST_VALUES * EMBED_SIZEOF(unsigned short), place, PLATFORM_TIER_TEMPORARY);
+    NoiseTestAnswer *const answers = (NoiseTestAnswer *)platform_cell_taken(
+        NOISE_TEST_PATHS * EMBED_SIZEOF(NoiseTestAnswer), place, PLATFORM_TIER_TEMPORARY);
     NoiseTestReadings *const readings =
-        (NoiseTestReadings *)platform_cell_taken(sizeof(NoiseTestReadings), place, PLATFORM_TIER_TEMPORARY);
-    if ((volumes == NULL) || (answers == NULL) || (readings == NULL))
+        (NoiseTestReadings *)platform_cell_taken(EMBED_SIZEOF(NoiseTestReadings), place, PLATFORM_TIER_TEMPORARY);
+    if ((volumes == EMBED_NULL) || (answers == EMBED_NULL) || (readings == EMBED_NULL))
     {
         return 1;
     }

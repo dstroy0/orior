@@ -33,7 +33,7 @@ extern "C"
     //
     // The return is 1. It is 0 where the set has no such class or the class has no size of 8 bytes. It is also 0
     // where tables_class_encoded refuses the encoding. Then `low` and `high` stay as they were. Where `failed` is not
-    // NULL, it then points at the name of the class, or at the field or the condition that refused the encoding
+    // EMBED_NULL, it then points at the name of the class, or at the field or the condition that refused the encoding
     int tables_wide_parameter_seeded(const TablesSet *set, unsigned long long *low, unsigned long long *high,
                                      const char **failed);
 

@@ -70,7 +70,7 @@ static int tables_spec_read(const char *at, TablesSpec *spec)
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = after, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')');
         // the parenthesis that closes lies past the one that opens
-        const embed_word inside = (close != NULL) ? (embed_word)(close - (after + 1)) : TABLES_NAME;
+        const embed_word inside = (close != EMBED_NULL) ? (embed_word)(close - (after + 1)) : TABLES_NAME;
         if (inside >= TABLES_NAME)
         {
             return 0;
@@ -106,7 +106,7 @@ static int tables_spec_default(const TablesPrinting *printing, const TablesSpec 
     const char *const slash =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     // Explicit cast reads the byte as its code point
-    if (slash != NULL)
+    if (slash != EMBED_NULL)
     {
         text = slash + 1;
     }
@@ -117,7 +117,7 @@ static int tables_spec_default(const TablesPrinting *printing, const TablesSpec 
     // Explicit cast reads the byte as its code point
     if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[0]))
     {
-        *value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = NULL, .base = 0);
+        *value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = EMBED_NULL, .base = 0);
         return 1;
     }
     const char *const name = text + ((text[0] == '"') ? 1 : 0);
@@ -135,7 +135,8 @@ static unsigned int tables_spec_width(const TablesSpec *spec)
         return 0u;
     }
     // a width is a small number, which an unsigned int holds
-    return (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = spec->inside, .end = NULL, .base = 10);
+    return (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = spec->inside, .end = EMBED_NULL,
+                                    .base = 10);
 }
 
 // `value` of the operand `spec` put on `line`. A list with choices puts the name of the value, or `???` and the value
@@ -144,11 +145,11 @@ static unsigned int tables_spec_width(const TablesSpec *spec)
 static void tables_value_put(VerbaLinea *line, const TablesPrinting *printing, const TablesSpec *spec,
                              unsigned long long value)
 {
-    const TablesChoice *first = NULL;
+    const TablesChoice *first = EMBED_NULL;
     if (tables_choices_of(printing->set, spec->list, &first) != 0u)
     {
         const char *const name = tables_choice_name(printing->set, spec->list, value);
-        if (name != NULL)
+        if (name != EMBED_NULL)
         {
             mmgr_line_put(line, name);
         }
@@ -180,7 +181,7 @@ static unsigned long long tables_modifier_read(const TablesPrinting *printing, c
                                                const char *modifier)
 {
     char name[TABLES_NAME + 16u];
-    VerbaLinea named = mmgr_line_over(name, sizeof(name));
+    VerbaLinea named = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&named, operand);
     mmgr_line_put(&named, modifier);
     (void)mmgr_line_finish(&named);
@@ -238,20 +239,20 @@ static int tables_operand_put(VerbaLinea *line, const TablesPrinting *printing, 
     return 1;
 }
 
-// The name of the slash operand `spec` in the encoding, as tables_class_qualified names it, or NULL
+// The name of the slash operand `spec` in the encoding, as tables_class_qualified names it, or EMBED_NULL
 static const char *tables_slash_named(const TablesPrinting *printing, const TablesSpec *spec)
 {
     TablesQualifier qualifier;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &qualifier, .bytes = sizeof(qualifier), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qualifier.list, .src = spec->list, .bytes = sizeof(qualifier.list));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &qualifier, .bytes = EMBED_SIZEOF(qualifier), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qualifier.list, .src = spec->list, .bytes = EMBED_SIZEOF(qualifier.list));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qualifier.operand, .src = spec->operand,
-               .bytes = sizeof(qualifier.operand));
+               .bytes = EMBED_SIZEOF(qualifier.operand));
     // the default of a slash operand is the quoted name in its parentheses, without its quotes
     const char *const name = spec->inside + ((spec->inside[0] == '"') ? 1 : 0);
     const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\"");
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qualifier.standing, .src = name,
-               .bytes = (length < sizeof(qualifier.standing)) ? length : 0u);
+               .bytes = (length < EMBED_SIZEOF(qualifier.standing)) ? length : 0u);
     return tables_qualifier_named(printing->set, printing->class_, &qualifier, printing->low, printing->high);
 }
 
@@ -263,15 +264,16 @@ static unsigned int tables_marks_of(const char *text, embed_word length)
     {
         return 0u;
     }
-    return ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '-') != NULL)
+    return ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '-') != EMBED_NULL)
                 ? TABLES_MARK_NEGATE
                 : 0u) |
-           ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '|') != NULL)
+           ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '|') != EMBED_NULL)
                 ? TABLES_MARK_ABSOLUTE
                 : 0u) |
-           ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '!') != NULL) ? TABLES_MARK_NOT
-                                                                                                       : 0u) |
-           ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '~') != NULL)
+           ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '!') != EMBED_NULL)
+                ? TABLES_MARK_NOT
+                : 0u) |
+           ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '~') != EMBED_NULL)
                 ? TABLES_MARK_INVERT
                 : 0u);
 }
@@ -283,8 +285,8 @@ static void tables_bracket_put(VerbaLinea *line, const TablesPrinting *printing,
 {
     char joined[TABLES_PRINT_PART];
     char first[TABLES_PRINT_PART];
-    VerbaLinea joined_line = mmgr_line_over(joined, sizeof(joined));
-    VerbaLinea first_line = mmgr_line_over(first, sizeof(first));
+    VerbaLinea joined_line = mmgr_line_over(joined, EMBED_SIZEOF(joined));
+    VerbaLinea first_line = mmgr_line_over(first, EMBED_SIZEOF(first));
     int any = 0;
     int items = 0;
     int last_put = 0;
@@ -302,8 +304,8 @@ static void tables_bracket_put(VerbaLinea *line, const TablesPrinting *printing,
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
             // the bracket that closes lies past the one that opens
-            marks |= (close != NULL) ? tables_marks_of(at + 1, (embed_word)(close - (at + 1))) : 0u;
-            at = (close != NULL) ? (close + 1) : end;
+            marks |= (close != EMBED_NULL) ? tables_marks_of(at + 1, (embed_word)(close - (at + 1))) : 0u;
+            at = (close != EMBED_NULL) ? (close + 1) : end;
             continue;
         }
         TablesSpec spec;
@@ -318,12 +320,12 @@ static void tables_bracket_put(VerbaLinea *line, const TablesPrinting *printing,
         if (slash)
         {
             const char *const name = tables_slash_named(printing, &spec);
-            if ((name != NULL) && last_put)
+            if ((name != EMBED_NULL) && last_put)
             {
                 mmgr_line_ch(&joined_line, '.');
                 mmgr_line_put(&joined_line, name);
             }
-            if ((name != NULL) && (items == 1))
+            if ((name != EMBED_NULL) && (items == 1))
             {
                 mmgr_line_ch(&first_line, '.');
                 mmgr_line_put(&first_line, name);
@@ -331,7 +333,7 @@ static void tables_bracket_put(VerbaLinea *line, const TablesPrinting *printing,
             continue;
         }
         char item[TABLES_PRINT_PART];
-        VerbaLinea item_line = mmgr_line_over(item, sizeof(item));
+        VerbaLinea item_line = mmgr_line_over(item, EMBED_SIZEOF(item));
         const int put = tables_operand_put(&item_line, printing, &spec, marks);
         marks = 0u;
         (void)mmgr_line_finish(&item_line);
@@ -398,8 +400,8 @@ static const char *tables_bracketed_put(VerbaLinea *line, const TablesPrinting *
         past = tables_print_spaces(past);
         const char *const close = (*past == '[') ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = past,
                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']')
-                                                 : NULL;
-        if (close == NULL)
+                                                 : EMBED_NULL;
+        if (close == EMBED_NULL)
         {
             break;
         }
@@ -420,7 +422,7 @@ static const char *tables_bracketed_put(VerbaLinea *line, const TablesPrinting *
         }
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
-        if (close == NULL)
+        if (close == EMBED_NULL)
         {
             return at + 1;
         }
@@ -461,7 +463,8 @@ static void tables_operation_put(VerbaLinea *line, const TablesPrinting *printin
         mmgr_line_put(line, class_->mnemonic);
     }
     char qualified[TABLES_PRINT_PART];
-    (void)tables_class_qualified(printing->set, class_, printing->low, printing->high, qualified, sizeof(qualified));
+    (void)tables_class_qualified(printing->set, class_, printing->low, printing->high, qualified,
+                                 EMBED_SIZEOF(qualified));
     mmgr_line_put(line, qualified);
 }
 
@@ -480,7 +483,7 @@ static const char *tables_guard_put(VerbaLinea *line, const TablesPrinting *prin
     {
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
-        if (close == NULL)
+        if (close == EMBED_NULL)
         {
             return at;
         }
@@ -494,7 +497,7 @@ static const char *tables_guard_put(VerbaLinea *line, const TablesPrinting *prin
         return at;
     }
     char guard[TABLES_PRINT_PART];
-    VerbaLinea guard_line = mmgr_line_over(guard, sizeof(guard));
+    VerbaLinea guard_line = mmgr_line_over(guard, EMBED_SIZEOF(guard));
     if (tables_operand_put(&guard_line, printing, &spec, marks))
     {
         (void)mmgr_line_finish(&guard_line);
@@ -516,7 +519,7 @@ typedef struct
 
 static void tables_part_begun(TablesPart *part)
 {
-    part->line = mmgr_line_over(part->text, sizeof(part->text));
+    part->line = mmgr_line_over(part->text, EMBED_SIZEOF(part->text));
     part->shown = 0;
 }
 
@@ -570,13 +573,13 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
         {
             const char *const close = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\'');
-            if ((close != NULL) && (close == (at + 2)) && (at[1] == ','))
+            if ((close != EMBED_NULL) && (close == (at + 2)) && (at[1] == ','))
             {
                 tables_part_put(line, &part, &printed);
                 last_shown = 0;
             }
             // A quote that does not close moves `at` to the end of the text. Thus the next step ends the walk
-            at = (close != NULL)
+            at = (close != EMBED_NULL)
                      ? (close + 1)
                      : (at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR));
             continue;
@@ -585,7 +588,7 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
         {
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
-            if (close == NULL)
+            if (close == EMBED_NULL)
             {
                 // a bracket that does not close moves `at` to the end of the text, and the next step ends the walk
                 at += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -626,11 +629,11 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
             if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = spec.list, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "EXP_DESC", .ci = EMBED_FALSE))
             {
-                described = (tables_slash_named(printing, &spec) != NULL);
+                described = (tables_slash_named(printing, &spec) != EMBED_NULL);
                 continue;
             }
-            const char *const name = (operands != 0u) ? tables_slash_named(printing, &spec) : NULL;
-            if ((name != NULL) && last_shown)
+            const char *const name = (operands != 0u) ? tables_slash_named(printing, &spec) : EMBED_NULL;
+            if ((name != EMBED_NULL) && last_shown)
             {
                 mmgr_line_ch(&part.line, '.');
                 mmgr_line_put(&part.line, name);
@@ -647,7 +650,7 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
             continue;
         }
         char item[TABLES_PRINT_PART];
-        VerbaLinea item_line = mmgr_line_over(item, sizeof(item));
+        VerbaLinea item_line = mmgr_line_over(item, EMBED_SIZEOF(item));
         last_shown = tables_operand_put(&item_line, printing, &spec, marks);
         marks = 0u;
         (void)mmgr_line_finish(&item_line);
@@ -667,7 +670,7 @@ TablesPrinted tables_encoding_printed(const TablesSet *set, unsigned long long l
     text[0] = '\0';
     TablesJudgment judgment;
     tables_encoding_judged(set, low, high, TABLES_PRINT_RULES, &judgment);
-    if ((judgment.class_ == NULL) || ((judgment.broken & TABLES_PRINT_RULES) != 0u))
+    if ((judgment.class_ == EMBED_NULL) || ((judgment.broken & TABLES_PRINT_RULES) != 0u))
     {
         return TABLES_PRINTED_ILLEGAL;
     }
@@ -705,7 +708,7 @@ static unsigned long long tables_mixed(unsigned long long *state)
     return mixed ^ (mixed >> 31u);
 }
 
-// the list that the FORMAT of `class_` names for the operand `operand`, or NULL
+// the list that the FORMAT of `class_` names for the operand `operand`, or EMBED_NULL
 static const char *tables_known_list(const TablesClass *class_, const char *operand)
 {
     for (unsigned int each = 0u; each < class_->format_operands; each += 1u)
@@ -724,7 +727,7 @@ static const char *tables_known_list(const TablesClass *class_, const char *oper
             return class_->qualifier[each].list;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The value of a field of an operand for the known-answer check, `width` bits, from the walk `state`. A quarter of
@@ -744,8 +747,8 @@ static unsigned long long tables_known_value(const TablesSet *set, const TablesC
         return width_mask;
     }
     const char *const list = tables_known_list(class_, operand);
-    const TablesChoice *first = NULL;
-    const unsigned int choices = (list != NULL) ? tables_choices_of(set, list, &first) : 0u;
+    const TablesChoice *first = EMBED_NULL;
+    const unsigned int choices = (list != EMBED_NULL) ? tables_choices_of(set, list, &first) : 0u;
     if ((choices != 0u) && (((draw >> 2u) & 1ULL) != 0ULL))
     {
         // a count of choices is small, which the remainder keeps
@@ -757,7 +760,7 @@ static unsigned long long tables_known_value(const TablesSet *set, const TablesC
 int tables_known_answer_encoded(const TablesSet *set, unsigned int place, unsigned int variant, unsigned long long *low,
                                 unsigned long long *high)
 {
-    if ((place >= set->count) || (tables_field_named(&set->class_[place], "opcode") == NULL))
+    if ((place >= set->count) || (tables_field_named(&set->class_[place], "opcode") == EMBED_NULL))
     {
         return 0;
     }
@@ -773,7 +776,7 @@ int tables_known_answer_encoded(const TablesSet *set, unsigned int place, unsign
         // Explicit cast reads the byte as its code point
         if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)operand[0]))
         {
-            value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = operand, .end = NULL, .base = 0);
+            value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = operand, .end = EMBED_NULL, .base = 0);
         }
         else if (field->fixed)
         {
@@ -788,7 +791,7 @@ int tables_known_answer_encoded(const TablesSet *set, unsigned int place, unsign
         else if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "TABLES_", .ci = EMBED_FALSE))
         {
-            const TablesRow *row = NULL;
+            const TablesRow *row = EMBED_NULL;
             const unsigned int rows = tables_rows_of(set, operand,
                                                      EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operand,
                                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "("),
@@ -824,5 +827,5 @@ int tables_known_answer_encoded(const TablesSet *set, unsigned int place, unsign
     tables_encoding_judged(set, built_low, built_high, TABLES_PRINT_RULES, &judgment);
     *low = built_low;
     *high = built_high;
-    return ((judgment.class_ == NULL) || ((judgment.broken & TABLES_PRINT_RULES) != 0u)) ? 2 : 1;
+    return ((judgment.class_ == EMBED_NULL) || ((judgment.broken & TABLES_PRINT_RULES) != 0u)) ? 2 : 1;
 }

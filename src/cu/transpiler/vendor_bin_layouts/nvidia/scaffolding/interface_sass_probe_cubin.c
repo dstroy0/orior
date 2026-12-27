@@ -29,8 +29,8 @@ static unsigned long long sass_file_read(const char *path, unsigned char *bytes,
 {
     char resolved[1024];
     PlatformFile *const file =
-        qry_member_tool_path(path, resolved, sizeof(resolved)) ? platform_file_open(resolved, "rb") : NULL;
-    if (file == NULL)
+        qry_member_tool_path(path, resolved, EMBED_SIZEOF(resolved)) ? platform_file_open(resolved, "rb") : EMBED_NULL;
+    if (file == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -52,7 +52,7 @@ static unsigned long long sass_file_read(const char *path, unsigned char *bytes,
 static int sass_file_write(const char *path, const unsigned char *bytes, unsigned long long size)
 {
     char read[1024];
-    const int written = (qry_member_tool_written(path, bytes, size, read, sizeof(read)) != 0ULL);
+    const int written = (qry_member_tool_written(path, bytes, size, read, EMBED_SIZEOF(read)) != 0ULL);
     if (!written)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -69,7 +69,7 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
@@ -77,7 +77,7 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
         (void)mmgr_line_finish(&buffer_line);
     }
     static unsigned char s_listing[SASS_TEXT_BYTES];
-    const unsigned long long listing_size = sass_file_read(path, s_listing, sizeof(s_listing) - 1u);
+    const unsigned long long listing_size = sass_file_read(path, s_listing, EMBED_SIZEOF(s_listing) - 1u);
     if (listing_size == 0ULL)
     {
         return 0u;
@@ -87,7 +87,7 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
     // The text that the listing turned back into goes beside the listing for a reader. A later program reads it on the
     // disk (interface_sass_unprinted.sh). Thus it goes through the run as a file and not as a stream
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
@@ -103,20 +103,20 @@ int sass_cubin_code(const SassMachine *machine, const char *folder, const char *
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, pattern);
         mmgr_line_put(&buffer_line, ".cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const unsigned long long pattern_size = sass_file_read(path, s_pattern, sizeof(s_pattern));
+    const unsigned long long pattern_size = sass_file_read(path, s_pattern, EMBED_SIZEOF(s_pattern));
     if (pattern_size == 0ULL)
     {
         return 0;
     }
     CubinWrite written;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = EMBED_SIZEOF(written), .val = 0);
     written.pattern = s_pattern;
     written.pattern_size = pattern_size;
     written.kernel = kernel;
@@ -126,12 +126,12 @@ int sass_cubin_code(const SassMachine *machine, const char *folder, const char *
     written.exit_count = cubin_exits_find(code, code_size, sass_exit_encoding(machine), s_exits, SASS_EXITS);
     written.exits = s_exits;
     unsigned long long size = 0ULL;
-    if (!cubin_write(&written, s_cubin, sizeof(s_cubin), &size))
+    if (!cubin_write(&written, s_cubin, EMBED_SIZEOF(s_cubin), &size))
     {
         return 0;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, into);
@@ -144,7 +144,8 @@ int sass_cubin_code(const SassMachine *machine, const char *folder, const char *
 int sass_cubin_kernel(const SassMachine *machine, const char *folder, const char *pattern, const char *text,
                       const char *into, const char *kernel)
 {
-    const unsigned int instructions = sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, sizeof(s_code));
+    const unsigned int instructions =
+        sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, EMBED_SIZEOF(s_code));
     if (instructions == 0u)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -168,12 +169,12 @@ int sass_cubin_round(const SassMachine *machine, const char *folder, const char 
 {
     char into[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(into, sizeof(into));
+        VerbaLinea buffer_line = mmgr_line_over(into, EMBED_SIZEOF(into));
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, "_written");
         (void)mmgr_line_finish(&buffer_line);
     }
-    return (sass_cubin_text(folder, name, s_text, sizeof(s_text)) != 0u) &&
+    return (sass_cubin_text(folder, name, s_text, EMBED_SIZEOF(s_text)) != 0u) &&
            sass_cubin_from_text(machine, folder, name, s_text, into);
 }
 

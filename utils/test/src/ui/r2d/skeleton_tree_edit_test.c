@@ -34,7 +34,7 @@ static R2dSkeletonTreeEditRead read_of(unsigned int action, unsigned int bone)
 {
     s_nodes[0] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, bone);
     return (R2dSkeletonTreeEditRead){.run = {.text = s_text,
-                                             .length = sizeof(s_text) - 1u,
+                                             .length = EMBED_SIZEOF(s_text) - 1u,
                                              .owner = g_view_owner,
                                              .key = s_text,
                                              .lines = text_lines},
@@ -57,10 +57,10 @@ static void used(void (*use)(const Reddo2dSkeleton *skeleton, void *context), R2
 // 1 where the run of `read` has `said` in it
 static int writes(const R2dSkeletonTreeEditRead *read, const char *said)
 {
-    return (read->run.cell != NULL) && (read->run.line != 0u) &&
+    return (read->run.cell != EMBED_NULL) && (read->run.line != 0u) &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read->run.cell, .cap = read->run.bytes, .other = said,
                        .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = REDDO2D_CHAIN_BYTES)) !=
-            NULL);
+            EMBED_NULL);
 }
 
 static int equals(const char *one, const char *other)
@@ -72,35 +72,36 @@ static int equals(const char *one, const char *other)
 // the cell of the run of `read` given back
 static void run_ended(R2dSkeletonTreeEditRead *read)
 {
-    if (read->run.cell != NULL)
+    if (read->run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(read->run.cell, g_view_owner);
-        read->run.cell = NULL;
+        read->run.cell = EMBED_NULL;
     }
 }
 
 static void panes_checked(void)
 {
     R2dSkeletonTreeEditRead read = read_of(R2D_SKELETON_TREE_DELETE, 2u);
-    used(r2d_skeleton_tree_edit_opened, &read, s_text, sizeof(s_text) - 1u);
-    cli_check(read.ready && equals(read.title, "hand") && equals(read.note, "Constraints 1") && (read.run.cell == NULL),
+    used(r2d_skeleton_tree_edit_opened, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
+    cli_check(read.ready && equals(read.title, "hand") && equals(read.note, "Constraints 1") &&
+                  (read.run.cell == EMBED_NULL),
               "the pane of Delete has the name of the bone and what else goes");
     read = read_of(R2D_SKELETON_TREE_DELETE, 0u);
-    used(r2d_skeleton_tree_edit_opened, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_opened, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(!read.ready, "the first root bone takes no Delete");
     read = read_of(R2D_SKELETON_TREE_DUPLICATE, 0u);
-    used(r2d_skeleton_tree_edit_opened, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_opened, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(!read.ready, "a root bone takes no Duplicate");
     read = read_of(R2D_SKELETON_TREE_DELETE, 1u);
     s_nodes[1] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u);
     read.count = 2u;
-    used(r2d_skeleton_tree_edit_opened, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_opened, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(read.ready && equals(read.title, "2"), "the pane of two nodes has their count");
     read = read_of(R2D_SKELETON_TREE_RENAME, 1u);
     s_nodes[1] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u);
     read.count = 2u;
     read.at = 1u;
-    used(r2d_skeleton_tree_edit_opened, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_opened, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(read.ready && (read.count == 1u) && equals(read.title, "hand"), "Rename asks for one node at a time");
     cli_check((r2d_skeleton_tree_edit_option(0u) == REDDO2D_DELETE_PLACEHOLDERS) &&
                   (r2d_skeleton_tree_edit_option(R2D_SKELETON_TREE_OPTIONS) == 0u),
@@ -114,22 +115,22 @@ static void edits_checked(void)
     R2dSkeletonTreeEditRead read = read_of(R2D_SKELETON_TREE_RENAME, 1u);
     read.name = "arm";
     read.typed = "leg";
-    used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_put, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(writes(&read, "bone root.leg.hand"), "a rename takes each chain under the bone");
     run_ended(&read);
     read = read_of(R2D_SKELETON_TREE_RENAME, 1u);
     read.name = "arm";
     read.typed = "a..b";
-    used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_put, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(read.run.line == 0u, "a name with an empty link changes nothing");
     run_ended(&read);
     read = read_of(R2D_SKELETON_TREE_DELETE, 2u);
-    used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_put, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check((read.run.line != 0u) && !writes(&read, "hand"), "a delete takes the bone and its constraint");
     run_ended(&read);
     read = read_of(R2D_SKELETON_TREE_DELETE, 0u);
-    used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);
-    cli_check((read.run.cell == NULL) && (read.run.line == 0u), "an edit with no node writes nothing");
+    used(r2d_skeleton_tree_edit_put, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
+    cli_check((read.run.cell == EMBED_NULL) && (read.run.line == 0u), "an edit with no node writes nothing");
 }
 
 static void copies_checked(void)
@@ -137,11 +138,11 @@ static void copies_checked(void)
     static const char s_copied[] = "skeleton o\nfps 10\nbone root\nbone root.arm\nbone root.arm.hand\n"
                                    "bone root.arm.hand2\n";
     R2dSkeletonTreeEditRead read = read_of(R2D_SKELETON_TREE_DUPLICATE, 2u);
-    used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);
+    used(r2d_skeleton_tree_edit_put, &read, s_text, EMBED_SIZEOF(s_text) - 1u);
     cli_check(writes(&read, "bone root.arm.hand2") && equals(s_names[0], "root.arm.hand2"),
               "a copy takes the first free number");
     run_ended(&read);
-    used(r2d_skeleton_tree_edit_copied, &read, s_copied, sizeof(s_copied) - 1u);
+    used(r2d_skeleton_tree_edit_copied, &read, s_copied, EMBED_SIZEOF(s_copied) - 1u);
     cli_check((read.copies == 1u) && (read.kind == REDDO2D_SKELETON_BONE) && (read.place == 3u) &&
                   (s_nodes[0] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 3u)),
               "the copy is the selection after Duplicate");

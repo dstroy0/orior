@@ -70,7 +70,7 @@ static const TexturePane s_psd_pane = {
 static int texture_foot(const TexturePane *own)
 {
     unsigned int options = 0u;
-    while ((options < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[options] != NULL))
+    while ((options < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[options] != EMBED_NULL))
     {
         options += 1u;
     }
@@ -116,7 +116,7 @@ static void texture_laid(const SkeletonviewCtx *args, unsigned int pane)
     const int foot = content.y + ((int)own->count * step);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TEXTURE_OPTIONS; at += 1u)
     {
-        const int has = own->options[at] != NULL;
+        const int has = own->options[at] != EMBED_NULL;
         parts[R2D_SKELETONVIEW_TEXTURE_OPTION + at] =
             (Rect){content.x + ((int)(at % 2u) * option), foot + ((int)(at / 2u) * step), has ? (option - gap) : 0,
                    has ? high : 0};
@@ -188,7 +188,7 @@ static void texture_draw(const SkeletonviewCtx *args, unsigned int pane)
     const int on[R2D_SKELETONVIEW_TEXTURE_OPTIONS] = {psd ? (exporter->psd.trim != 0u) : first,
                                                       exporter->psd.hidden != 0u, exporter->psd.into == 0u,
                                                       exporter->psd.replace != 0u, exporter->psd.clears != 0u};
-    for (unsigned int at = 0u; (at < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (at < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[at] != EMBED_NULL); at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
                    .rect = parts[R2D_SKELETONVIEW_TEXTURE_OPTION + at], .text = own->options[at],

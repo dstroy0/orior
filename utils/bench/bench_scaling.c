@@ -69,10 +69,10 @@ int program_main(int argc, char **argv)
     };
     static const CorpusType TYPES[] = {CORPUS_UNIFORM, CORPUS_SKEWED, CORPUS_PERIODIC};
 
-    const embed_word arm_count = sizeof ARMS / sizeof ARMS[0];
-    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
-    const embed_word length_count = sizeof CORPUS_LENGTHS / sizeof CORPUS_LENGTHS[0];
-    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word arm_count = EMBED_SIZEOF(ARMS) / EMBED_SIZEOF(ARMS[0]);
+    const embed_word type_count = EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]);
+    const embed_word length_count = EMBED_SIZEOF(CORPUS_LENGTHS) / EMBED_SIZEOF(CORPUS_LENGTHS[0]);
+    const embed_word needle_count = EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0]);
     const embed_word longest = CORPUS_LENGTHS[length_count - 1u];
 
     embed_u8 *const corpus =
@@ -81,7 +81,7 @@ int program_main(int argc, char **argv)
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int disagreed = 0;
 
-    if ((corpus == NULL) || (absent == NULL))
+    if ((corpus == EMBED_NULL) || (absent == EMBED_NULL))
     {
         {
             EngineNote engine_note;

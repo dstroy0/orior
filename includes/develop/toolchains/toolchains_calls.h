@@ -66,15 +66,15 @@ unsigned int toolchains_tool(const ToolchainsJsonManifestCfg *args);
 // the member of a map this system's key names, else its "any", JSON_NONE where it has neither
 unsigned int toolchains_for_system(const ToolchainsJsonMapCfg *args);
 // the first of the programs `names`, `count` of them, that is a file in the folder `dir`, into `path`, sized for
-// PATH_MAX_LEN. `found` is the program of the tool found in `dir`, or NULL. Where `dir` contains none of the names and
-// `found` is a link, the folder of the file that it leads to comes next. A Linux system links /usr/bin/clang into the
-// folder of its version, and the other programs of LLVM are only there. Returns 1, or 0 where no folder contains one
-// (toolchains.c)
+// PATH_MAX_LEN. `found` is the program of the tool found in `dir`, or EMBED_NULL. Where `dir` contains none of the
+// names and `found` is a link, the folder of the file that it leads to comes next. A Linux system links /usr/bin/clang
+// into the folder of its version, and the other programs of LLVM are only there. Returns 1, or 0 where no folder
+// contains one (toolchains.c)
 int toolchains_program_in(const ToolchainsDirCfg *args);
 // the same for a tool's `programs` (toolchains.c)
 int toolchains_tool_program_in(const ToolchainsJsonDirCfg *args);
 // A list of paths in a movable cell, each PATH_MAX_LEN bytes, which grows as the code adds paths. That is the cell,
-// how many paths there are and the capacity. The value `{NULL, 0u, 0u}` is the empty list
+// how many paths there are and the capacity. The value `{EMBED_NULL, 0u, 0u}` is the empty list
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -106,7 +106,7 @@ void toolchains_set_tree(const ToolchainsRootCfg *args);
 // the tree's own tools' folders that exist, node_modules/.bin for npm's and vendor/bin for Composer's, into `folders`,
 // sized for `capacity`. Returns their count (toolchains_path.c)
 unsigned int toolchains_tree_tools(const ToolchainsCountCfg *args);
-// the tree's environment set, or none where `environment` is NULL (toolchains_path.c)
+// the tree's environment set, or none where `environment` is EMBED_NULL (toolchains_path.c)
 void toolchains_set_environment(const ToolchainsEnvironmentCfg *args);
 // the tree's environment into `environment`: 1, or 0 where the code set none (toolchains_path.c)
 int toolchains_environment(const ToolchainsCfg *args);
@@ -117,7 +117,7 @@ int toolchains_environment(const ToolchainsCfg *args);
 unsigned int toolchains_path_folders(const ToolchainsCountCfg *args);
 // the PATH's folders as toolchains_path_folders reads them, in a cell counted to `owner` and sized to the max that
 // their texts name. The call buf_release gives the cell back. Returns the folders, with their count into
-// `count`, or NULL with 0 where the code cannot get the cell (toolchains_path.c)
+// `count`, or EMBED_NULL with 0 where the code cannot get the cell (toolchains_path.c)
 char (*toolchains_path_allocated(unsigned int *count, const CellOwner *owner))[PATH_MAX_LEN];
 // the first of `count` program `names` found in the PATH's folders, in their order, into `program`, sized for
 // PATH_MAX_LEN: 1, or 0 where none contains one
@@ -132,7 +132,7 @@ void toolchains_run_path(const ToolchainsCountPathCfg *args);
 // the same PATH with `ahead`, `count` folders, in front of it (toolchains_path.c)
 void toolchains_run_path_with(const ToolchainsCountPathCfg *args);
 // Folders in a movable cell that the process holds: the cell, with each folder PATH_MAX_LEN bytes from its place
-// and terminated, and how many. The cell is NULL with a count of 0 where the cells cannot meet them
+// and terminated, and how many. The cell is EMBED_NULL with a count of 0 where the cells cannot meet them
 typedef struct
 {
     const CarcerMovableEntry *cell;

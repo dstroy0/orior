@@ -99,7 +99,8 @@ void scrollbar_layout(const ScrollbarCfg *args)
     Scrollbar *const bar = args->bar;
     const int thickness = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = SCROLLBAR_WIDTH, .scale = args->scale);
     const int arrow = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = SCROLLBAR_ARROW, .scale = args->scale);
-    const int made = (bar->arrow_before.cover != NULL) && (bar->across == args->across) && (bar->scale == args->scale);
+    const int made =
+        (bar->arrow_before.cover != EMBED_NULL) && (bar->across == args->across) && (bar->scale == args->scale);
     bar->across = args->across;
     bar->scale = args->scale;
     bar->rect = args->rect;
@@ -170,11 +171,10 @@ void scrollbar_draw(const ScrollbarCfg *args)
     const Color color = args->pointed ? args->palette->text_2 : quiet;
     const int end = bar->thickness / 2;
     const Rect middle = bar->across ? (Rect){thumb.x + end, thumb.y, thumb.width - (2 * end), thumb.height}
-                                       : (Rect){thumb.x, thumb.y + end, thumb.width, thumb.height - (2 * end)};
+                                    : (Rect){thumb.x, thumb.y + end, thumb.width, thumb.height - (2 * end)};
     EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .x = thumb.x, .y = thumb.y,
                .mask_bits = &bar->end_before, .color = color, .clip = rect);
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = middle,
-               .color = color);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = middle, .color = color);
     EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster,
                .x = bar->across ? (thumb.x + thumb.width - end) : thumb.x,
                .y = bar->across ? thumb.y : (thumb.y + thumb.height - end), .mask_bits = &bar->end_after,

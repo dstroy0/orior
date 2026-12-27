@@ -46,7 +46,7 @@ void test_report(const TestResults *results)
 EngineSignum test_signum(unsigned long long seed)
 {
     EngineSignum signum;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signum, .bytes = sizeof(signum), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signum, .bytes = EMBED_SIZEOF(signum), .val = 0);
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         // each byte is one eighth of the seed, which fits in an unsigned char
@@ -58,7 +58,7 @@ EngineSignum test_signum(unsigned long long seed)
 TesseraJobRequest test_request(unsigned long long seed, unsigned long long declared)
 {
     TesseraJobRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.signum = test_signum(seed);
     request.declared = declared;
     request.grace_microseconds = 1000ULL;
@@ -181,7 +181,7 @@ void test_budget(TestResults *results)
                             (tessera_ledger_job(&ledger, first)->reservation == 450ULL));
     test_check(results, tessera_ledger_release(&ledger, first, 90ULL, 1));
     const TesseraHistory *const previous = tessera_ledger_history(&ledger, &request.owner, &request.signum);
-    test_check(results, (previous != NULL) && (previous->peak == 450ULL) && (previous->duration == 90ULL));
+    test_check(results, (previous != EMBED_NULL) && (previous->peak == 450ULL) && (previous->duration == 90ULL));
 
     unsigned long long second = 0ULL;
     const TesseraJobRequest greedy = test_request(7ULL, 600ULL);
@@ -191,7 +191,7 @@ void test_budget(TestResults *results)
     test_check(results, tessera_ledger_admit(&ledger, 100ULL, events, TEST_EVENTS) == 0ULL);
     test_check(results, !tessera_ledger_fire(&ledger, 100ULL + 999ULL, &event));
     test_check(results, tessera_ledger_fire(&ledger, 100ULL + 1000ULL, &event) && (event.type == TESSERA_EVENT_LOST) &&
-                            (event.identity == second) && (tessera_ledger_job(&ledger, second) == NULL));
+                            (event.identity == second) && (tessera_ledger_job(&ledger, second) == EMBED_NULL));
 
     unsigned long long third = 0ULL;
     test_check(results, tessera_ledger_submit(&ledger, &greedy, 2000ULL, &third, &event) &&

@@ -46,7 +46,7 @@ typedef struct
     unsigned int one;
 } DebugRequestsCtx;
 
-// a string member of a node written as JSON, `fallback` where it is none, or null where `fallback` is NULL
+// a string member of a node written as JSON, `fallback` where it is none, or null where `fallback` is EMBED_NULL
 void debug_session_requests_text(const DebugRequestsCtx *args);
 
 // a signed member of a node written, 0 where it is none

@@ -54,7 +54,7 @@
 
 /* Rotations in whole ring steps. Each is an exact new label of the placement. */
 static const int ROTATION_STEPS[] = {0, 1, 5, 13, 31};
-#define ROTATION_COUNT ((int)(sizeof(ROTATION_STEPS) / sizeof(ROTATION_STEPS[0])))
+#define ROTATION_COUNT ((int)(EMBED_SIZEOF(ROTATION_STEPS) / EMBED_SIZEOF(ROTATION_STEPS[0])))
 
 /**
  * @brief Pi at the working width, written out past double so the float case rounds and does not truncate.
@@ -83,7 +83,7 @@ template <typename T> EMBED_HOST_DEVICE static inline T bench_root(T value)
     return sqrt(value);
 #else
     // Explicit casts take the value to the width of the call of arith and back, which holds it whole
-    return (sizeof(T) == sizeof(float)) ? (T)arith_root_f32((float)value) : (T)arith_root((double)value);
+    return (EMBED_SIZEOF(T) == EMBED_SIZEOF(float)) ? (T)arith_root_f32((float)value) : (T)arith_root((double)value);
 #endif
 }
 template <typename T> EMBED_HOST_DEVICE static inline T bench_sine(T angle)
@@ -92,7 +92,7 @@ template <typename T> EMBED_HOST_DEVICE static inline T bench_sine(T angle)
     return sin(angle);
 #else
     // Explicit casts take the angle to the width of the call of arith and back, which holds it whole
-    return (sizeof(T) == sizeof(float)) ? (T)arith_sin_f32((float)angle) : (T)arith_sin((double)angle);
+    return (EMBED_SIZEOF(T) == EMBED_SIZEOF(float)) ? (T)arith_sin_f32((float)angle) : (T)arith_sin((double)angle);
 #endif
 }
 template <typename T> EMBED_HOST_DEVICE static inline T bench_cosine(T angle)
@@ -101,7 +101,7 @@ template <typename T> EMBED_HOST_DEVICE static inline T bench_cosine(T angle)
     return cos(angle);
 #else
     // Explicit casts take the angle to the width of the call of arith and back, which holds it whole
-    return (sizeof(T) == sizeof(float)) ? (T)arith_cos_f32((float)angle) : (T)arith_cos((double)angle);
+    return (EMBED_SIZEOF(T) == EMBED_SIZEOF(float)) ? (T)arith_cos_f32((float)angle) : (T)arith_cos((double)angle);
 #endif
 }
 
@@ -394,15 +394,15 @@ template <typename T>
 static int run_width(const char *name, double digits, const int *live, int live_count, const int *on_device,
                      const int *rotations)
 {
-    const embed_word bytes = (embed_word)ROTATION_COUNT * COEFFICIENT_COUNT * sizeof(T);
+    const embed_word bytes = (embed_word)ROTATION_COUNT * COEFFICIENT_COUNT * EMBED_SIZEOF(T);
     T *host = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     T *back = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    T *device = NULL;
+    T *device = EMBED_NULL;
     if (!host || !back)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "out of host memory\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -412,7 +412,7 @@ static int run_width(const char *name, double digits, const int *live, int live_
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "the pool of the device refused the cell\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -421,7 +421,7 @@ static int run_width(const char *name, double digits, const int *live, int live_
 
     read_boundary_host<T>(host, live, live_count, ROTATION_STEPS);
 
-    if constexpr (sizeof(T) == sizeof(float))
+    if constexpr (EMBED_SIZEOF(T) == EMBED_SIZEOF(float))
     {
         PLATFORM_DEVICE_LAUNCH(read_boundary_float_kernel, ROTATION_COUNT, COEFFICIENT_COUNT, 0u, device, on_device,
                                live_count, rotations);
@@ -435,7 +435,7 @@ static int run_width(const char *name, double digits, const int *live, int live_
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "kernel failed\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -445,7 +445,7 @@ static int run_width(const char *name, double digits, const int *live, int live_
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "copy back failed\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -512,21 +512,22 @@ int program_main(int argc, char **argv)
         }
     }
 
-    int *on_device = NULL;
-    int *rotations = NULL;
-    if (!platform_device_room_taken(sizeof(live), platform_place_g_program_owner, 1, (void **)&on_device) ||
-        !platform_device_room_taken(sizeof(ROTATION_STEPS), platform_place_g_program_owner, 1, (void **)&rotations))
+    int *on_device = EMBED_NULL;
+    int *rotations = EMBED_NULL;
+    if (!platform_device_room_taken(EMBED_SIZEOF(live), platform_place_g_program_owner, 1, (void **)&on_device) ||
+        !platform_device_room_taken(EMBED_SIZEOF(ROTATION_STEPS), platform_place_g_program_owner, 1,
+                                    (void **)&rotations))
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "the pool of the device refused the cell\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
         return 1;
     }
-    (void)platform_device_crossed_into(on_device, live, sizeof(live));
-    (void)platform_device_crossed_into(rotations, ROTATION_STEPS, sizeof(ROTATION_STEPS));
+    (void)platform_device_crossed_into(on_device, live, EMBED_SIZEOF(live));
+    (void)platform_device_crossed_into(rotations, ROTATION_STEPS, EMBED_SIZEOF(ROTATION_STEPS));
 
     mmgr_line_put(platform_line_out(), "# placement\t");
     mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(PLACEMENT_RINGS));

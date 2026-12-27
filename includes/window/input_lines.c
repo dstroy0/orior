@@ -60,7 +60,7 @@ unsigned long long input_line_read(const InputLineCfg *args)
                                                  .at = 0ULL, .size = args->size, .set = "\n");
     const int typed = cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = "text ", .cap = length});
     const int keyed = cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = "key ", .cap = length});
-    const unsigned long long before = typed ? (sizeof("text ") - 1u) : (sizeof("key ") - 1u);
+    const unsigned long long before = typed ? (EMBED_SIZEOF("text ") - 1u) : (EMBED_SIZEOF("key ") - 1u);
     *args->line = (InputLine){INPUT_LINE_NONE, 0ULL};
     if ((typed || keyed) && ((length - before) < args->capacity))
     {

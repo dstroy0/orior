@@ -138,12 +138,12 @@ void skeleton_make_sheet_used(const void *call, const Reddo2dSkeleton *skeleton,
     skeleton_edit_sheet_target_found(
         &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});
     Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
-        (embed_word)R2D_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
+        (embed_word)R2D_SKELETON_EDITOR_SHEET_ROWS * EMBED_SIZEOF(Reddo2dDopesheetRow), g_skeleton_owner);
     Reddo2dDopesheetKey *const keys = g_platform_guard->temporary_buf_alloc(
-        (embed_word)R2D_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_skeleton_owner);
+        (embed_word)R2D_SKELETON_EDITOR_SHEET_KEYS * EMBED_SIZEOF(Reddo2dDopesheetKey), g_skeleton_owner);
     unsigned int rows_count = 0u;
     unsigned int keys_count = 0u;
-    if ((rows != NULL) && (keys != NULL))
+    if ((rows != EMBED_NULL) && (keys != EMBED_NULL))
     {
         (void)EMBED_CALL(
             reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .animation = animation,
@@ -172,11 +172,11 @@ void skeleton_make_sheet_used(const void *call, const Reddo2dSkeleton *skeleton,
         skeleton_work_separate_read(
             &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton, .animation = animation});
     }
-    if (keys != NULL)
+    if (keys != EMBED_NULL)
     {
         g_platform_guard->buf_release(keys, g_skeleton_owner);
     }
-    if (rows != NULL)
+    if (rows != EMBED_NULL)
     {
         g_platform_guard->buf_release(rows, g_skeleton_owner);
     }
@@ -307,28 +307,29 @@ int skeleton_make_graph_swapped(const SkeletonMakeCfg *args)
     // The curves and the lines of the body in the text go into temporary cells before the write. The store takes them
     // only where the view takes the write
     R2dSkeletonGraphCurves *const curves =
-        g_platform_guard->temporary_buf_alloc(sizeof(R2dSkeletonGraphCurves), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(R2dSkeletonGraphCurves), g_skeleton_owner);
     PlatformText kept;
     platform_text_begun(&kept, REDDO2D_FILE_BYTES, platform_owner_place(g_skeleton_owner), PLATFORM_TIER_TEMPORARY);
     StoreBody body;
-    int taken = (curves != NULL) && (kept.cell != NULL) && store_body_taken(args, &body, &kept);
+    int taken = (curves != EMBED_NULL) && (kept.cell != EMBED_NULL) && store_body_taken(args, &body, &kept);
     if (taken)
     {
         skeleton_make_store_curves(args, curves);
         const char *const put = platform_text_bytes(&store->text);
-        taken = (put != NULL) && EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->state->editor->key, .text = put,
-                                            .length = platform_text_size(&store->text),
-                                            .from = {(unsigned long long)body.first - 1ULL, 0ULL},
-                                            .to = {(unsigned long long)body.end - 1ULL, 0ULL}, .drag = R2D_TEXT_ALONE);
+        taken = (put != EMBED_NULL) &&
+                EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->state->editor->key, .text = put,
+                           .length = platform_text_size(&store->text),
+                           .from = {(unsigned long long)body.first - 1ULL, 0ULL},
+                           .to = {(unsigned long long)body.end - 1ULL, 0ULL}, .drag = R2D_TEXT_ALONE);
         if (taken)
         {
             store->held = store_text_put(&store->text, &kept);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &store->curves, .src = curves,
-                       .bytes = sizeof(R2dSkeletonGraphCurves));
+                       .bytes = EMBED_SIZEOF(R2dSkeletonGraphCurves));
         }
     }
     platform_text_ended(&kept);
-    if (curves != NULL)
+    if (curves != EMBED_NULL)
     {
         g_platform_guard->buf_release(curves, g_skeleton_owner);
     }
@@ -337,7 +338,7 @@ int skeleton_make_graph_swapped(const SkeletonMakeCfg *args)
         return 0;
     }
     args->owns->key_picks->selections = 0u;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     return 1;
 }
 
@@ -372,7 +373,7 @@ int skeleton_make_rows_dragged(const SkeletonMakeCfg *own, const R2dSkeletonEdit
         // with no lock, the rows follow the selection, and thus the selection takes the order too
         own->owns->row_sets->chosen = own->state->graph->locked[foot] ? own->owns->row_sets->chosen : *shown;
         own->owns->row_sets->held_moved = 1;
-        job_ring_run(own->state->jobs->ring, own->state->jobs->foot_read, NULL);
+        job_ring_run(own->state->jobs->ring, own->state->jobs->foot_read, EMBED_NULL);
     }
     return 1;
 }

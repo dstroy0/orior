@@ -23,7 +23,7 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         "learn takes discover|turns|registers|costs|stale|late|branch|reach [--base <cu>], seed "
         "<listing.sass>, rounds [<n>], dry [<n>], enumerate <place> or clock [<from> "
         "[<words>]]";
-    memor.set(&(MemoriaCfg){.dst = args->step, .val = 0, .bytes = sizeof(*args->step)});
+    memor.set(&(MemoriaCfg){.dst = args->step, .val = 0, .bytes = EMBED_SIZEOF(*args->step)});
     if (args->count == 0u)
     {
         mmgr_line_put(args->err_msg, s_usage);
@@ -67,7 +67,7 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         args->step->rounds = 1u;
         if (args->count >= 2u)
         {
-            char *end = NULL;
+            char *end = EMBED_NULL;
             // the count read whole: an unsigned long is 32 bits on Windows, and it would cut a count past them
             const unsigned long long rounds = (unsigned long long)EMBED_CALL(
                 cellul.to_ulong_in, TransfiguroCfg, .src = args->words[1], .end = (const char **)(&end), .base = 10);
@@ -101,7 +101,7 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
 unsigned int query_learn_lines(const QueryLearnCtx *args)
 {
     const char *name = args->name;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                     .name = name, .bytes_u8s = &bytes, .size_pointer = &size))
@@ -114,7 +114,7 @@ unsigned int query_learn_lines(const QueryLearnCtx *args)
     {
         const unsigned char *const newline = (const unsigned char *)memor.chr(
             &(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = (embed_word)(size - at)});
-        const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - bytes) : size;
+        const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - bytes) : size;
         int blank = 1;
         for (unsigned long long character = at; character < end; character += 1ULL)
         {
@@ -139,20 +139,20 @@ int query_learn_files_add(const QueryLearnErrMsgCtx *args)
                .under = QUERY_LEARN_WORK, .path_out = work);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                .under = QUERY_LEARN_FOLDER, .path_out = folder);
-    VerbaLinea forms_work_line = {forms_work, sizeof(forms_work), 0ULL};
+    VerbaLinea forms_work_line = {forms_work, EMBED_SIZEOF(forms_work), 0ULL};
     mmgr_line_put(&forms_work_line, work);
     mmgr_line_put(&forms_work_line, "/forms_work.txt");
     mmgr_line_finish(&forms_work_line);
-    VerbaLinea forms_line = {forms, sizeof(forms), 0ULL};
+    VerbaLinea forms_line = {forms, EMBED_SIZEOF(forms), 0ULL};
     mmgr_line_put(&forms_line, work);
     mmgr_line_put(&forms_line, "/forms.txt");
     mmgr_line_finish(&forms_line);
     const char *const files[3] = {forms_work, forms, "overseer.txt"};
     char crystal[QUERY_PATH_MAX_LEN];
     const int has_crystal = EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx,
-                                       .root = context->root, .program = crystal, .capacity = sizeof(crystal));
+                                       .root = context->root, .program = crystal, .capacity = EMBED_SIZEOF(crystal));
     return EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = run, .folder = folder,
-                      .files = files, .count = args->lessons ? 3u : 2u, .crystal = has_crystal ? crystal : NULL,
+                      .files = files, .count = args->lessons ? 3u : 2u, .crystal = has_crystal ? crystal : EMBED_NULL,
                       .err_msg = err_msg);
 }
 
@@ -179,7 +179,7 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
     unsigned long long dry_size = 0ULL;
     char *const dry = EMBED_CALL(query_count_name_internal.writer_read_alloc, QueryCountNameCtx,
                                  .writer = &args->run->writer, .name = "dry.txt", .size_pointer = &dry_size);
-    if (dry == NULL)
+    if (dry == EMBED_NULL)
     {
         return;
     }
@@ -193,18 +193,18 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         const char *const line = dry + at;
         const char *const end =
             (const char *)memor.chr(&(MemoriaCfg){.src = line, .val = '\n', .bytes = (embed_word)(dry_size - at)});
-        const unsigned long long length = (end != NULL) ? (unsigned long long)(end - line) : (dry_size - at);
+        const unsigned long long length = (end != EMBED_NULL) ? (unsigned long long)(end - line) : (dry_size - at);
         at += length + 1ULL;
-        const char *found = NULL;
+        const char *found = EMBED_NULL;
         unsigned long long character = 0ULL;
-        while ((found == NULL) && ((character + 10ULL) <= length))
+        while ((found == EMBED_NULL) && ((character + 10ULL) <= length))
         {
             found = (memor.cmp(&(MemoriaCfg){.src = line + character, .other = "the gate: ", .bytes = 10u}) == 0)
                         ? (line + character)
-                        : NULL;
+                        : EMBED_NULL;
             character += 1ULL;
         }
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             continue;
         }
@@ -236,11 +236,11 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         }
         memor.move_up(&(MemoriaCfg){.dst = s_verdicts[place + 1u],
                                     .src = s_verdicts[place],
-                                    .bytes = (embed_word)(verdicts - place) * sizeof(s_verdicts[0])});
+                                    .bytes = (embed_word)(verdicts - place) * EMBED_SIZEOF(s_verdicts[0])});
         memor.move_up(&(MemoriaCfg){.dst = &s_counts[place + 1u],
                                     .src = &s_counts[place],
-                                    .bytes = (embed_word)(verdicts - place) * sizeof(s_counts[0])});
-        memor.cpy(&(MemoriaCfg){.dst = s_verdicts[place], .src = verdict, .bytes = sizeof(verdict)});
+                                    .bytes = (embed_word)(verdicts - place) * EMBED_SIZEOF(s_counts[0])});
+        memor.cpy(&(MemoriaCfg){.dst = s_verdicts[place], .src = verdict, .bytes = EMBED_SIZEOF(verdict)});
         s_counts[place] = 1ULL;
         verdicts += 1u;
     }
@@ -248,7 +248,7 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
     for (unsigned int place = 0u; place < verdicts; place += 1u)
     {
         char text[160];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_decimal_columns(&line, s_counts[place], 7u);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, s_verdicts[place]);
@@ -262,10 +262,10 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
 
 int query_bar0_driver_runs(void)
 {
-    const char *const words[4] = {"sc.exe", "query", QUERY_LISTENER, NULL};
+    const char *const words[4] = {"sc.exe", "query", QUERY_LISTENER, EMBED_NULL};
     PlatformProgram child;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED))
     {
         return 0;
     }
@@ -275,7 +275,7 @@ int query_bar0_driver_runs(void)
     {
         const unsigned long long got =
             EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &child,
-                       .piece = s_output + length, .capacity_u64 = sizeof(s_output) - 1u - length);
+                       .piece = s_output + length, .capacity_u64 = EMBED_SIZEOF(s_output) - 1u - length);
         if (got == 0ULL)
         {
             break;
@@ -285,5 +285,5 @@ int query_bar0_driver_runs(void)
     EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
     s_output[length] = '\0';
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_output, .cap = POOL_BYTES, .other = "RUNNING", .other_cap = POOL_BYTES}) != NULL;
+               .src = s_output, .cap = POOL_BYTES, .other = "RUNNING", .other_cap = POOL_BYTES}) != EMBED_NULL;
 }

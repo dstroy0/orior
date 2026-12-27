@@ -104,7 +104,7 @@ static const char *file_read(const char *name)
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     path_whole(name, path);
-    const int filled = platform_file_read(path, s_file, sizeof(s_file) - 1u, &size);
+    const int filled = platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size);
     s_file[filled ? size : 0ULL] = '\0';
     return s_file;
 }
@@ -116,7 +116,7 @@ static void page_made(const char *name, Color color)
     const Raster page = {.width = 4u, .height = 1u, .pixels = pixels};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 4u, .height = 1u, .raster = &page, .out = s_png,
-                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     bytes_made(name, s_png, size);
 }
 
@@ -125,16 +125,16 @@ static Color image_color(const char *name)
 {
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
-    Raster raster = {.pixels = NULL};
+    Raster raster = {.pixels = EMBED_NULL};
     path_whole(name, path);
     Color color = 0u;
-    if (platform_file_read(path, s_png, sizeof(s_png), &size) &&
+    if (platform_file_read(path, s_png, EMBED_SIZEOF(s_png), &size) &&
         (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_png, .size = size, .raster_out = &raster,
                     .owner = g_view_owner) == REDDO2D_READ))
     {
         color = raster.pixels[0];
     }
-    if (raster.pixels != NULL)
+    if (raster.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(raster.pixels, g_view_owner);
     }
@@ -144,7 +144,7 @@ static Color image_color(const char *name)
 // The `count` files at `words` imported by one command, with its texts into s_shown. The answer of the command
 static int files_imported(const char *const *words, unsigned int count)
 {
-    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
+    s_shown_line = mmgr_line_over(s_shown, EMBED_SIZEOF(s_shown));
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const int answer =
         EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &s_r2d, .text = "import-spine", .words = words, .count = count);
@@ -163,7 +163,7 @@ static int file_imported(const char *name)
 static int skeleton_opened(const char *name)
 {
     char opened[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(opened, sizeof(opened));
+    VerbaLinea line = mmgr_line_over(opened, EMBED_SIZEOF(opened));
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, CHECK_OPENED);
     (void)mmgr_line_finish(&line);
@@ -233,13 +233,13 @@ static void damaged_checked(void)
                   text_has(s_file, "\nfile images/leg.png ") && !text_has(s_file, "hero.skeleton"),
               "the record holds the images of that cut alone");
     folder_made("bare");
-    bytes_made("bare/hero.skel", s_head, sizeof(s_head));
+    bytes_made("bare/hero.skel", s_head, EMBED_SIZEOF(s_head));
     cli_check((file_imported("bare/hero.skel") == 0) && text_has(s_shown, "refused bare/hero.skel: byte 15: ") &&
                   !file_there("bare/hero.import"),
               "a binary that does not read names its byte, and an import that writes nothing leaves no record");
     // a JSON at the bound of a file, which the system makes from its last byte alone
     folder_made("large");
-    bytes_made("large/hero.skel", s_head, sizeof(s_head));
+    bytes_made("large/hero.skel", s_head, EMBED_SIZEOF(s_head));
     file_made("large/hero.json", "{");
     char large[PATH_MAX_LEN];
     path_whole("large/hero.json", large);
@@ -286,7 +286,7 @@ static void again_checked(void)
                   (image_color("again/images/arm.new.png") == 0xffffff00u) &&
                   (image_color("again/images/leg.png") == 0xffffff00u),
               "an image that a person changed stays, and the new one goes beside it");
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 2u) &&
                   EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 1u, .row_out = &row) &&
                   (row->type == R2D_CONSOLE_LOG) && text_has(row->text, "You changed again/hero.skeleton"),
@@ -322,7 +322,7 @@ static void refusals_checked(void)
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[at], .cap = CHECK_SHOWN_BYTES);
         const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_shown, .cap = CHECK_SHOWN_BYTES,
                                              .other = s_refused[at], .other_len = length);
-        cli_check((first != NULL) && !text_has(first + length, s_refused[at]), s_refused[at]);
+        cli_check((first != EMBED_NULL) && !text_has(first + length, s_refused[at]), s_refused[at]);
     }
     cli_check(skeleton_opened("pages/hero.skeleton"), "a skeleton opens where its atlas does not cut whole");
 }
@@ -331,10 +331,10 @@ static void refusals_checked(void)
 static void opened_put(const char *name)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     char root[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = R2D_SETTING_ROOT,
-                   .value_out = root, .capacity = sizeof(root)))
+                   .value_out = root, .capacity = EMBED_SIZEOF(root)))
     {
         mmgr_line_put(&line, root);
         mmgr_line_ch(&line, '/');

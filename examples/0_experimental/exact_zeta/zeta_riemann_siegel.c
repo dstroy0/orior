@@ -30,7 +30,7 @@ static const int SIN_SIGN[4] = {0, 1, 0, -1};
  */
 static void *rs_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -40,7 +40,7 @@ static void *rs_memory(void *block)
 void row_taken(ZetaRow *row, embed_word count, int tier)
 {
     row->values = (OriorExactInteger *)rs_memory(
-        platform_cell_taken((count + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, tier));
+        platform_cell_taken((count + 1u) * EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, tier));
     row->count = 0u;
     row->capacity = count;
 }
@@ -58,7 +58,7 @@ void row_push(ZetaRow *row, const OriorExactInteger *value)
 void row_free(ZetaRow *row)
 {
     platform_cell_released(row->values, platform_place_g_program_owner);
-    row->values = NULL;
+    row->values = EMBED_NULL;
     row->count = 0u;
     row->capacity = 0u;
 }
@@ -336,7 +336,7 @@ static void psi_carried(const DecimalPair *p, embed_i32 digits, OriorExactIntege
     for (int m = 1; m < LENGTH; m += 1)
     {
         series_times(power, delta, LENGTH, &scale, next);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = power, .src = next, .bytes = sizeof(power));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = power, .src = next, .bytes = EMBED_SIZEOF(power));
         z_mul_small(&factorial, m, &factorial);
         for (int at = 0; at < LENGTH; at += 1)
         {
@@ -488,7 +488,7 @@ embed_i64 rs_parts(embed_i64 nu, const DecimalPair *p, const OriorExactInteger *
 static embed_i64 text_length(const OriorExactInteger *value)
 {
     static char text[16384];
-    z_text(value, text, sizeof(text));
+    z_text(value, text, EMBED_SIZEOF(text));
     return (embed_i64)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
 
@@ -685,7 +685,7 @@ const ZetaRow *rs_d_row(ZetaCurve *curve, embed_i64 n)
 
 void rs_curve_begin(ZetaCurve *curve, embed_i32 digits, embed_i64 top, embed_i64 count, int tier)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .bytes = sizeof(*curve), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .bytes = EMBED_SIZEOF(*curve), .val = 0);
     curve->digits = digits;
     curve->top = (top > 0) ? top : 0;
     curve->count = (count > 1) ? count : 1;
@@ -701,8 +701,8 @@ void rs_curve_begin(ZetaCurve *curve, embed_i32 digits, embed_i64 top, embed_i64
     row_taken(&curve->phi, (embed_word)phi_top + 1u, tier);
     row_taken(&curve->up, (embed_word)power_top + 1u, tier);
     row_taken(&curve->down, (embed_word)power_top + 1u, tier);
-    curve->d_rows = (ZetaRow *)rs_memory(
-        platform_cell_cleared((embed_word)curve->top + 1u, sizeof(ZetaRow), platform_place_g_program_owner, tier));
+    curve->d_rows = (ZetaRow *)rs_memory(platform_cell_cleared((embed_word)curve->top + 1u, EMBED_SIZEOF(ZetaRow),
+                                                               platform_place_g_program_owner, tier));
     for (embed_i64 row = 0; row <= curve->top; row += 1)
     {
         row_taken(&curve->d_rows[row], (embed_word)((3 * row) / 4) + 1u, tier);
@@ -738,12 +738,12 @@ void rs_curve_free(ZetaCurve *curve)
     row_free(&curve->phi);
     row_free(&curve->euler);
     row_free(&curve->lambda);
-    for (embed_i64 row = 0; (curve->d_rows != NULL) && (row <= curve->top); row += 1)
+    for (embed_i64 row = 0; (curve->d_rows != EMBED_NULL) && (row <= curve->top); row += 1)
     {
         row_free(&curve->d_rows[row]);
     }
     platform_cell_released(curve->d_rows, platform_place_g_program_owner);
-    curve->d_rows = NULL;
+    curve->d_rows = EMBED_NULL;
     curve->d_count = 0u;
 }
 

@@ -74,12 +74,13 @@ static unsigned int document_ids_put(const Reddo2dXml *xml, Reddo2dSvgId *ids, c
     {
         return REDDO2D_READ;
     }
-    void *const spare = g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(Reddo2dSvgId), owner);
-    if (spare == NULL)
+    void *const spare =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(Reddo2dSvgId), owner);
+    if (spare == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ids, .bytes = sizeof(Reddo2dSvgId), .scratch = spare,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ids, .bytes = EMBED_SIZEOF(Reddo2dSvgId), .scratch = spare,
                      .count = count, .order = document_id_order);
     g_platform_guard->buf_release(spare, owner);
     for (unsigned int at = 1u; at < count; at += 1u)
@@ -102,8 +103,8 @@ static unsigned int document_closed(SvgWalk *walk, unsigned int node)
     unsigned int at = node;
     for (;;)
     {
-        const SvgFrame *const frame = (walk->frames_count != 0u) ? &walk->frames[walk->frames_count - 1u] : NULL;
-        if ((frame != NULL) && (at == walk->xml->nodes[frame->target].end))
+        const SvgFrame *const frame = (walk->frames_count != 0u) ? &walk->frames[walk->frames_count - 1u] : EMBED_NULL;
+        if ((frame != EMBED_NULL) && (at == walk->xml->nodes[frame->target].end))
         {
             while (walk->open_count > frame->base)
             {
@@ -114,7 +115,7 @@ static unsigned int document_closed(SvgWalk *walk, unsigned int node)
             walk->frames_count -= 1u;
             continue;
         }
-        const unsigned int lowest = (frame != NULL) ? (frame->base + 1u) : 1u;
+        const unsigned int lowest = (frame != EMBED_NULL) ? (frame->base + 1u) : 1u;
         const SvgOpen *const top = &walk->open[walk->open_count - 1u];
         if ((walk->open_count > lowest) && (top->end <= at))
         {
@@ -130,7 +131,7 @@ static unsigned int document_closed(SvgWalk *walk, unsigned int node)
 static void document_base_put(SvgWalk *walk, const Reddo2dSvgStyle *style)
 {
     SvgOpen *const base = &walk->open[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = base, .val = 0, .bytes = sizeof(SvgOpen));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = base, .val = 0, .bytes = EMBED_SIZEOF(SvgOpen));
     base->node = REDDO2D_NONE;
     base->end = REDDO2D_NONE;
     base->transform = SVG_IDENTITY;
@@ -342,12 +343,12 @@ unsigned int svg_resource_of(const Reddo2dSvgDocument *document, unsigned int no
 static unsigned int document_walk_run(const Reddo2dSvgDocumentCfg *args, Reddo2dSvgDocument *document,
                                       unsigned int store, unsigned int *refused_at)
 {
-    SvgWalk *const walk = g_platform_guard->temporary_buf_alloc(sizeof(SvgWalk), args->owner);
-    if (walk == NULL)
+    SvgWalk *const walk = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(SvgWalk), args->owner);
+    if (walk == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = walk, .val = 0, .bytes = sizeof(SvgWalk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = walk, .val = 0, .bytes = EMBED_SIZEOF(SvgWalk));
     walk->xml = args->xml_read;
     walk->rules = args->rules_read;
     walk->rules_count = args->rules_count;
@@ -368,7 +369,7 @@ static unsigned int document_walk_run(const Reddo2dSvgDocumentCfg *args, Reddo2d
 // the line of the byte `at` into `line_out` where the call gives one, and the answer
 static unsigned int document_answer(const Reddo2dSvgDocumentCfg *args, unsigned int answer, unsigned int at)
 {
-    if ((answer != REDDO2D_READ) && (answer != REDDO2D_NO_CELL) && (args->line_out != NULL))
+    if ((answer != REDDO2D_READ) && (answer != REDDO2D_NO_CELL) && (args->line_out != EMBED_NULL))
     {
         *args->line_out = EMBED_CALL(reddo2d_xml_line, Reddo2dXmlCfg, .xml_read = args->xml_read, .at = at);
     }
@@ -378,7 +379,7 @@ static unsigned int document_answer(const Reddo2dSvgDocumentCfg *args, unsigned 
 unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
 {
     Reddo2dSvgDocument counting;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counting, .val = 0, .bytes = sizeof(counting));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counting, .val = 0, .bytes = EMBED_SIZEOF(counting));
     counting.xml = args->xml_read;
     counting.ids_count = document_ids_counted(args->xml_read);
     *args->ids_out = counting.ids_count;
@@ -390,16 +391,16 @@ unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
     if (counting.ids_count != 0u)
     {
         counting.ids = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)counting.ids_count * sizeof(Reddo2dSvgId), args->owner);
-        if (counting.ids == NULL)
+            (unsigned long long)counting.ids_count * EMBED_SIZEOF(Reddo2dSvgId), args->owner);
+        if (counting.ids == EMBED_NULL)
         {
             return REDDO2D_NO_CELL;
         }
     }
     unsigned int answer =
-        (counting.ids != NULL) ? document_ids_put(args->xml_read, counting.ids, args->owner, &at) : REDDO2D_READ;
+        (counting.ids != EMBED_NULL) ? document_ids_put(args->xml_read, counting.ids, args->owner, &at) : REDDO2D_READ;
     answer = (answer == REDDO2D_READ) ? document_walk_run(args, &counting, 0u, &at) : answer;
-    if (counting.ids != NULL)
+    if (counting.ids != EMBED_NULL)
     {
         g_platform_guard->buf_release(counting.ids, args->owner);
     }
@@ -468,8 +469,8 @@ unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
         document->names[group].scope = 0u;
     }
     void *const spare = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)document->groups_count * sizeof(Reddo2dNameKey), args->owner);
-    if (spare == NULL)
+        (unsigned long long)document->groups_count * EMBED_SIZEOF(Reddo2dNameKey), args->owner);
+    if (spare == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

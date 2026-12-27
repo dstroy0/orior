@@ -171,7 +171,7 @@ int r2d_skeleton_row_set_shows(const R2dSkeletonRowSetCfg *args)
     const unsigned int owner = EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg,
                                           .skeleton_read = args->skeleton_read, .target = key->target);
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = places->places, .count = places->count,
-                      .bytes = sizeof(unsigned int), .name = owner);
+                      .bytes = EMBED_SIZEOF(unsigned int), .name = owner);
 }
 
 unsigned int r2d_skeleton_row_set_landed(const R2dSkeletonRowSetCfg *args)
@@ -230,5 +230,5 @@ int r2d_skeleton_row_set_same(const R2dSkeletonRowSetCfg *args)
     return (one->count == other->count) && (one->drawn == other->drawn) && (one->sprung == other->sprung) &&
            (one->ordered == other->ordered) &&
            ((one->count == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->ids, .other = other->ids,
-                                              .bytes = (embed_word)one->count * sizeof(one->ids[0])) == 0));
+                                              .bytes = (embed_word)one->count * EMBED_SIZEOF(one->ids[0])) == 0));
 }

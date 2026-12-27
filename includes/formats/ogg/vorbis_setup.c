@@ -164,8 +164,8 @@ static unsigned int vorbis_book_read(VorbisBits *bits, VorbisBook *book, unsigne
         vectors = (unsigned long long)book->used * book->dimensions;
     }
     // each table takes a multiple of 8 bytes
-    *tables += ((unsigned long long)book->used * sizeof(VorbisCode)) + (VORBIS_FAST * sizeof(unsigned int)) +
-               ((vectors + (vectors & 1ULL)) * sizeof(float));
+    *tables += ((unsigned long long)book->used * EMBED_SIZEOF(VorbisCode)) +
+               (VORBIS_FAST * EMBED_SIZEOF(unsigned int)) + ((vectors + (vectors & 1ULL)) * EMBED_SIZEOF(float));
     return (bits->at <= bits->end) ? OGG_READ : OGG_NOT;
 }
 
@@ -192,7 +192,7 @@ static int vorbis_places_ordered(VorbisFloor *floor)
     {
         places[at] = (VorbisPlace){.place = floor->place[at], .own = at};
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof(VorbisPlace), .scratch = scratch,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = EMBED_SIZEOF(VorbisPlace), .scratch = scratch,
                      .count = floor->count, .order = vorbis_place_order);
     int apart = 1;
     for (unsigned int at = 0u; at < floor->count; at += 1u)
@@ -349,7 +349,7 @@ unsigned int vorbis_setup_read(const unsigned char *packet, unsigned int bytes, 
         most = (setup->book[own].used > most) ? setup->book[own].used : most;
     }
     // the sort of the codes of a book has room after its tables
-    setup->tables += (unsigned long long)most * sizeof(VorbisCode);
+    setup->tables += (unsigned long long)most * EMBED_SIZEOF(VorbisCode);
     // the parts of the time domain are all 0
     const unsigned int times = vorbis_taken(&bits, 6u) + 1u;
     for (unsigned int own = 0u; own < times; own += 1u)
@@ -435,7 +435,8 @@ static int vorbis_codes_made(const VorbisBits *bits, VorbisBook *book)
 // the look of the first bits: for each value of VORBIS_FAST_BITS bits, the code that starts it, or VORBIS_NONE
 static void vorbis_fast_made(VorbisBook *book)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = book->fast, .val = 0xff, .bytes = VORBIS_FAST * sizeof(unsigned int));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = book->fast, .val = 0xff,
+               .bytes = VORBIS_FAST * EMBED_SIZEOF(unsigned int));
     for (unsigned int own = 0u; own < book->used; own += 1u)
     {
         const unsigned int length = book->codes[own].entry & 255u;
@@ -480,9 +481,9 @@ unsigned int vorbis_tables_made(const unsigned char *packet, unsigned int bytes,
     {
         VorbisBook *const book = &setup->book[own];
         book->codes = (VorbisCode *)at;
-        at += book->used * sizeof(VorbisCode);
+        at += book->used * EMBED_SIZEOF(VorbisCode);
         book->fast = (unsigned int *)at;
-        at += VORBIS_FAST * sizeof(unsigned int);
+        at += VORBIS_FAST * EMBED_SIZEOF(unsigned int);
         book->vectors = (float *)at;
         const embed_word vectors = (book->lookup != 0u) ? ((embed_word)book->used * book->dimensions) : 0u;
         // the sort works in the room after the codes, which has no table yet
@@ -490,14 +491,14 @@ unsigned int vorbis_tables_made(const unsigned char *packet, unsigned int bytes,
         {
             return OGG_NOT;
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = book->codes, .bytes = sizeof(VorbisCode),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = book->codes, .bytes = EMBED_SIZEOF(VorbisCode),
                          .scratch = book->vectors, .count = book->used, .order = vorbis_code_order);
         vorbis_fast_made(book);
         if (book->lookup != 0u)
         {
             vorbis_vectors_made(&bits, book);
         }
-        at += (vectors + (vectors & 1u)) * sizeof(float);
+        at += (vectors + (vectors & 1u)) * EMBED_SIZEOF(float);
     }
     return OGG_READ;
 }

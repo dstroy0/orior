@@ -22,7 +22,7 @@
 typedef struct CliRecordingCfg CliRecordingCfg;
 
 // the adapter begun that records a Python program's run in the tree at `root` and steps through it. Its context, for
-// dap_within to hand `cli_recording_serve`, or NULL where no capacity for the replay remains (recording_replay.c)
+// dap_within to hand `cli_recording_serve`, or EMBED_NULL where no capacity for the replay remains (recording_replay.c)
 void *cli_recording_begin(const CliRecordingCfg *args);
 // a request served
 int cli_recording_serve(const DapServeCfg *args);

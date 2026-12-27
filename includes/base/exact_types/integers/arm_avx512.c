@@ -223,14 +223,14 @@ static const OriorExactArm AVX512_ARM = {
 
 const OriorExactArm *orior_exact_avx512_arm(void)
 {
-    return avx512_present() ? &AVX512_ARM : NULL;
+    return avx512_present() ? &AVX512_ARM : EMBED_NULL;
 }
 
 #else
 
 const OriorExactArm *orior_exact_avx512_arm(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 #endif /* ORIOR_EXACT_HAVE_AVX512 */

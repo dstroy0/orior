@@ -29,7 +29,7 @@ void cli_catalog_stem(const CliCatalogPathOutCtx *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
-    const unsigned long long length = ((dot != NULL) && (dot != name))
+    const unsigned long long length = ((dot != EMBED_NULL) && (dot != name))
                                           ? (unsigned long long)(dot - name)
                                           : cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     VerbaLinea line = mmgr_line_over(args->out, NAME_MAX_LEN);
@@ -191,7 +191,7 @@ static void cli_about_write(const CatalogScanCtx *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
-    const char *const extension = (dot != NULL) ? (dot + 1) : "";
+    const char *const extension = (dot != EMBED_NULL) ? (dot + 1) : "";
     CatalogTextLine line;
     const char *at = text;
     if (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "py", .cap = POOL_BYTES}))
@@ -271,7 +271,7 @@ void catalog_about(const CatalogCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_catalog_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -289,16 +289,16 @@ char *cli_catalog_about_alloc(const CliCatalogPathCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_catalog_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the file's bytes read as its text
     const char *const text = (const char *)bytes;
     const char *const end = EMBED_CALL(cli_about_end, CatalogScanCtx, .text = text, .size = size);
     const unsigned long long capacity = (unsigned long long)(end - text) + 1ULL;
     char *const about = g_platform_guard->temporary_buf_alloc(capacity, g_catalog_owner);
-    if (about != NULL)
+    if (about != EMBED_NULL)
     {
         VerbaLinea line = mmgr_line_over(about, capacity);
         EMBED_CALL(cli_about_write, CatalogScanCtx, .path = args->path, .text = text, .end = end, .out = &line);
@@ -312,14 +312,14 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args)
 {
     const char *text = args->text_read;
     char opener[NAME_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(opener, sizeof(opener));
+    VerbaLinea line = mmgr_line_over(opener, EMBED_SIZEOF(opener));
     mmgr_line_put(&line, "case \"$");
     mmgr_line_put(&line, args->variable);
     mmgr_line_put(&line, "\" in");
     mmgr_line_finish(&line);
     const char *const found =
         cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = opener, .other_cap = POOL_BYTES});
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         return 0u;
     }
@@ -352,7 +352,7 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args)
             CatalogTextLine name = {first.at + from, cut - from};
             name = EMBED_CALL(cli_trim, CatalogScanCtx, .line = name);
             const int named = (name.length != 0ULL) && !((name.length == 1u) && (name.at[0] == '*'));
-            if (named && (args->names_callback == NULL))
+            if (named && (args->names_callback == EMBED_NULL))
             {
                 count += 1u;
             }
@@ -369,7 +369,7 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args)
 }
 
 // the text of the literals from `from` up to the first `\n` written in them, joined into `joined` where it is not
-// NULL: its length
+// EMBED_NULL: its length
 EMBED_INLINE unsigned long long cli_driver_join(const CatalogScanCtx *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = POOL_BYTES});
@@ -381,7 +381,7 @@ EMBED_INLINE unsigned long long cli_driver_join(const CatalogScanCtx *args)
                                                     .text = args->from, .at = at, .size = size, .set = "\"");
         const unsigned long long stop = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->from,
                                                    .at = at, .size = close, .first = '\\', .second = 'n');
-        if (args->joined != NULL)
+        if (args->joined != EMBED_NULL)
         {
             memor.cpy(
                 &(MemoriaCfg){.dst = args->joined + length, .src = args->from + at, .bytes = (embed_word)(stop - at)});
@@ -405,14 +405,15 @@ unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args)
     static const char s_marker[] = "in the order given:";
     const char *const found = cellul.find(
         &(CatenaFinitaCfg){.src = args->source, .cap = POOL_BYTES, .other = s_marker, .other_cap = POOL_BYTES});
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         return 0u;
     }
     const char *const literals = found + cellul.len(&(CatenaFinitaCfg){.src = s_marker, .cap = POOL_BYTES});
-    const unsigned long long length = EMBED_CALL(cli_driver_join, CatalogScanCtx, .from = literals, .joined = NULL);
+    const unsigned long long length =
+        EMBED_CALL(cli_driver_join, CatalogScanCtx, .from = literals, .joined = EMBED_NULL);
     char *const joined = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_catalog_owner);
-    if (joined == NULL)
+    if (joined == EMBED_NULL)
     {
         return 0u;
     }
@@ -425,7 +426,7 @@ unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args)
         {
             CatalogTextLine part = {joined + from, cut - from};
             part = EMBED_CALL(cli_trim, CatalogScanCtx, .line = part);
-            if ((part.length != 0ULL) && (args->parts == NULL))
+            if ((part.length != 0ULL) && (args->parts == EMBED_NULL))
             {
                 count += 1u;
             }
@@ -449,15 +450,15 @@ char *cli_catalog_markdown_alloc(const CliCatalogPathOutCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_catalog_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const opening = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_catalog_owner);
-    if (opening == NULL)
+    if (opening == EMBED_NULL)
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_catalog_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     VerbaLinea opened = mmgr_line_over(opening, size + 1ULL);
     // the file's bytes read as its text

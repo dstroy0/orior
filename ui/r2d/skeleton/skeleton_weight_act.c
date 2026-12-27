@@ -73,7 +73,8 @@ static int act_bones_pasted(const R2dSkeletonWeightActCfg *args, const Reddo2dWe
 static int act_pasted(const R2dSkeletonWeightActCfg *args, const Reddo2dWeightsCfg *weigh)
 {
     Reddo2dEditWeights *const copied = args->room_out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copied, .src = args->other_read, .bytes = sizeof(Reddo2dEditWeights));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copied, .src = args->other_read,
+               .bytes = EMBED_SIZEOF(Reddo2dEditWeights));
     for (unsigned int bone = 0u; bone < copied->bones; bone += 1u)
     {
         const unsigned int found = copied_bone(args, bone);
@@ -115,7 +116,7 @@ static int act_done(const R2dSkeletonWeightActCfg *args, const Reddo2dWeightsCfg
         return weigh->weights->bones != 0u;
     case R2D_SKELETON_WEIGHTS_STROKE:
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weigh->weights->weight, .src = args->other_read->weight,
-                   .bytes = sizeof(args->other_read->weight));
+                   .bytes = EMBED_SIZEOF(args->other_read->weight));
         return 1;
     case R2D_SKELETON_WEIGHTS_PASTE:
         return act_pasted(args, weigh);
@@ -166,7 +167,7 @@ int r2d_skeleton_weight_act_kept(const R2dSkeletonWeightActCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones, .src = args->room_out->bone, .bytes = sizeof(bones));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones, .src = args->room_out->bone, .bytes = EMBED_SIZEOF(bones));
     weigh.vertices_read = &args->mesh_out->set;
     weigh.mesh_read = args->mesh_out;
     weigh.mesh_out = args->mesh_room;
@@ -178,6 +179,7 @@ int r2d_skeleton_weight_act_kept(const R2dSkeletonWeightActCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = args->mesh_room, .bytes = sizeof(Reddo2dEditMesh));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = args->mesh_room,
+               .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     return 1;
 }

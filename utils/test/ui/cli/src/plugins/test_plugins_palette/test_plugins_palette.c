@@ -47,12 +47,12 @@ static void palette_id_listed(const PluginIdCfg *args)
 
 void test_every_plugin_with_a_palette_is_listed_and_the_c_palette_names_its_keyword_color(void)
 {
-    VerbaLinea ids = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea ids = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(plugins_each_id.palettes_each, PluginsEachIdCfg, .each = palette_id_listed, .context = &ids);
     (void)mmgr_line_finish(&ids);
     CLI_TEST_ASSERT_CONTAINS("c\n", s_out);
     CLI_TEST_ASSERT_CONTAINS("python\n", s_out);
-    VerbaLinea colors = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea colors = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = "c", .each = color_listed,
                                 .context = &colors));
     (void)mmgr_line_finish(&colors);
@@ -66,13 +66,13 @@ void test_a_palette_color_set_is_written_into_the_readers_copy_of_the_plugin(voi
     char home[PATH_MAX_LEN];
     cli_unity_folder("plugins_palette_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
-    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg, .id = "c",
-                                .name = "keyword", .value = "#11223344"));
-    VerbaLinea colors = {s_out, sizeof(s_out), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg, .id = "c", .name = "keyword",
+                                .value = "#11223344"));
+    VerbaLinea colors = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = "c", .each = color_listed,
                                 .context = &colors));
     (void)mmgr_line_finish(&colors);
     CLI_TEST_ASSERT_CONTAINS("keyword=#11223344\n", s_out);
-    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg,
-                                 .id = "no-such-plugin", .name = "keyword", .value = "#11223344"));
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg, .id = "no-such-plugin",
+                                 .name = "keyword", .value = "#11223344"));
 }

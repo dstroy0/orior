@@ -52,7 +52,7 @@ static void rights_list_read(const EachPluginCfg *args)
     while (more && (list->items < CLI_SCRIPTS_RIGHTS_ITEMS))
     {
         char key[32];
-        VerbaLinea keyed = {key, sizeof(key), 0ULL};
+        VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put(&keyed, s_rights[list->right]);
         mmgr_line_put(&keyed, ".");
         mmgr_line_decimal(&keyed, list->items, 1u);
@@ -62,7 +62,7 @@ static void rights_list_read(const EachPluginCfg *args)
         unsigned long long length = 0ULL;
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = node, .length_pointer = &length);
-        more = (text != NULL) && (length < CLI_SCRIPTS_RIGHTS_ITEM);
+        more = (text != EMBED_NULL) && (length < CLI_SCRIPTS_RIGHTS_ITEM);
         if (more)
         {
             (void)memor.cpy(&(MemoriaCfg){.dst = list->item[list->items], .src = text, .bytes = (embed_word)length});
@@ -115,13 +115,13 @@ EMBED_INLINE int rights_inside(const ScriptsRightsCtx *args)
 
 int cli_scripts_rights_named(const CliScriptsRightsCfg *args)
 {
-    if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->name == NULL) || (args->id == NULL))
+    if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->name == EMBED_NULL) || (args->id == EMBED_NULL))
     {
         return 0;
     }
     ScriptsRightsList *const list =
-        (ScriptsRightsList *)g_platform_guard->temporary_buf_alloc(sizeof(ScriptsRightsList), g_scripts_owner);
-    if (list == NULL)
+        (ScriptsRightsList *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(ScriptsRightsList), g_scripts_owner);
+    if (list == EMBED_NULL)
     {
         return 0;
     }
@@ -163,8 +163,8 @@ int cli_scripts_rights_named(const CliScriptsRightsCfg *args)
     else if ((list->items > 0u) && EMBED_CALL(rights_inside, ScriptsRightsCtx, .name = args->name))
     {
         CliPatterns *const patterns =
-            (CliPatterns *)g_platform_guard->temporary_buf_alloc(sizeof(CliPatterns), g_scripts_owner);
-        if (patterns != NULL)
+            (CliPatterns *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliPatterns), g_scripts_owner);
+        if (patterns != EMBED_NULL)
         {
             EMBED_CALL(cli_patterns_lines.read_set, CliPatternsLinesCfg, .lines = list->line, .count = list->items,
                        .patterns_out = patterns);
@@ -183,7 +183,7 @@ int cli_scripts_rights_named(const CliScriptsRightsCfg *args)
 EMBED_INLINE int rights_store(const ScriptsRightsCtx *args)
 {
     char name[NAME_MAX_LEN + 16u];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, args->id);
     mmgr_line_put(&named, ".rights.json");
     return (mmgr_line_finish(&named) != 0ULL) &&
@@ -194,9 +194,9 @@ EMBED_INLINE int rights_store(const ScriptsRightsCtx *args)
 unsigned int cli_scripts_rights_answer(const CliScriptsRightsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char path[PATH_MAX_LEN];
-    if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->id == NULL) ||
+    if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->id == EMBED_NULL) ||
         !EMBED_CALL(rights_store, ScriptsRightsCtx, .id = args->id, .path_out = path, .err_msg = &err_msg))
     {
         return CLI_SCRIPTS_UNASKED;
@@ -208,10 +208,10 @@ unsigned int cli_scripts_rights_answer(const CliScriptsRightsCfg *args)
     const unsigned int node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = root, .name = s_rights[args->right]);
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                                        .node = node, .length_pointer = NULL);
+                                        .node = node, .length_pointer = EMBED_NULL);
     unsigned int answer = CLI_SCRIPTS_UNASKED;
     unsigned int at = CLI_SCRIPTS_REFUSED;
-    while ((text != NULL) && (answer == CLI_SCRIPTS_UNASKED) && (at <= CLI_SCRIPTS_ALLOWED))
+    while ((text != EMBED_NULL) && (answer == CLI_SCRIPTS_UNASKED) && (at <= CLI_SCRIPTS_ALLOWED))
     {
         answer = cellul.eq(&(CatenaFinitaCfg){.src = text, .other = s_answers[at], .cap = 16u}) ? at : answer;
         at += 1u;
@@ -225,7 +225,7 @@ unsigned int cli_scripts_rights_answer(const CliScriptsRightsCfg *args)
 
 int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
 {
-    if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->answer > CLI_SCRIPTS_ALLOWED) || (args->id == NULL))
+    if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->answer > CLI_SCRIPTS_ALLOWED) || (args->id == EMBED_NULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("scripts-rights.no-such-right-answer"));
         return 0;
@@ -240,7 +240,7 @@ int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
         right += 1u;
     }
     char text[128];
-    VerbaLinea store = {text, sizeof(text), 0ULL};
+    VerbaLinea store = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&store, "{");
     right = 0u;
     while (right < CLI_SCRIPTS_RIGHTS)
@@ -270,13 +270,13 @@ int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
 
 unsigned int cli_scripts_rights_declared(const CliScriptsRightsCfg *args)
 {
-    if (args->id == NULL)
+    if (args->id == EMBED_NULL)
     {
         return 0u;
     }
     ScriptsRightsList *const list =
-        (ScriptsRightsList *)g_platform_guard->temporary_buf_alloc(sizeof(ScriptsRightsList), g_scripts_owner);
-    if (list == NULL)
+        (ScriptsRightsList *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(ScriptsRightsList), g_scripts_owner);
+    if (list == EMBED_NULL)
     {
         return 0u;
     }
@@ -305,17 +305,17 @@ static void rights_plugin_each(const EachPluginCfg *args)
     const PluginsEachIdCfg *const asked = (const PluginsEachIdCfg *)args->context;
     int declares = 0;
     unsigned int right = 0u;
-    while (!declares && (args->plugin->json != NULL) && (right < CLI_SCRIPTS_RIGHTS))
+    while (!declares && (args->plugin->json != EMBED_NULL) && (right < CLI_SCRIPTS_RIGHTS))
     {
         char key[32];
-        VerbaLinea keyed = {key, sizeof(key), 0ULL};
+        VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put(&keyed, s_rights[right]);
         mmgr_line_put(&keyed, ".0");
         (void)mmgr_line_finish(&keyed);
         const unsigned int node = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg,
                                              .json = args->plugin->json, .node = args->plugin->root, .key = key);
         declares = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->plugin->json,
-                              .node = node, .length_pointer = NULL) != NULL;
+                              .node = node, .length_pointer = EMBED_NULL) != EMBED_NULL;
         right += 1u;
     }
     if (declares)

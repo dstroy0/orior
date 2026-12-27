@@ -56,14 +56,14 @@ int program_main(int word_count, char **words)
     // given back: a segment's pages go back, and the next span commits them again with each byte 0
     unsigned char *const span =
         EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u, .bytes = 4096u);
-    cli_check(span != NULL, "a segment of the preferences part commits");
-    if (span != NULL)
+    cli_check(span != EMBED_NULL, "a segment of the preferences part commits");
+    if (span != EMBED_NULL)
     {
         span[0] = 0x5au;
         span[4095] = 0xa5u;
         EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u);
-        unsigned char *const again = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_PREFERENCES,
-                                                .segment = 0u, .bytes = 4096u);
+        unsigned char *const again =
+            EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u, .bytes = 4096u);
         cli_check((again == span) && (again[0] == 0u) && (again[4095] == 0u),
                   "a segment given back commits again at the same place, each byte 0");
     }
@@ -171,10 +171,9 @@ int program_main(int word_count, char **words)
     cli_check(background_fill.raster.pixels[(99u * 200u) + 0u] == palette->deep,
               "the corner clear of every dot is the deep color");
     test_clock_set(1000ULL);
-    const unsigned long long wait_ms =
-        EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &background_fill,
-                   .now_ms = clock_milliseconds()) -
-        1000ULL;
+    const unsigned long long wait_ms = EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
+                                                  .background_fill = &background_fill, .now_ms = clock_milliseconds()) -
+                                       1000ULL;
     cli_check(((double)wait_ms >= 16000.0 * LATTICE_SLOWING) && ((double)wait_ms <= 20000.0 * LATTICE_SLOWING),
               "the next draw's deadline falls as the first change shows");
     test_clock_set(6000ULL);
@@ -194,8 +193,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &background_fill, .paused = 1,
                .now_ms = clock_milliseconds());
     test_clock_set(40000ULL + shift);
-    cli_check(EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                         .background_fill = &background_fill, .now_ms = clock_milliseconds()) == 0ULL,
+    cli_check(EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &background_fill,
+                         .now_ms = clock_milliseconds()) == 0ULL,
               "the ground off screen has no deadline");
     test_clock_set(40000ULL + shift);
     cli_check(EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = &background_fill,
@@ -214,16 +213,16 @@ int program_main(int word_count, char **words)
               "the clock takes up where it was");
     Background other;
     test_clock_set(0ULL);
-    cli_check(EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &other,
-                         .now_ms = clock_milliseconds()) &&
-                  (other.lattice_index != background_fill.lattice_index),
-              "another ground takes another lattice instance");
+    cli_check(
+        EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &other, .now_ms = clock_milliseconds()) &&
+            (other.lattice_index != background_fill.lattice_index),
+        "another ground takes another lattice instance");
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &other, .now_ms = clock_milliseconds());
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &background_fill,
                .now_ms = clock_milliseconds());
-    cli_check((background_fill.raster.pixels == NULL) && !background_fill.positioned,
+    cli_check((background_fill.raster.pixels == EMBED_NULL) && !background_fill.positioned,
               "the ground given holds no raster");
-    background_raster.pixels = NULL;
+    background_raster.pixels = EMBED_NULL;
     background_raster.width = 0u;
     background_raster.height = 0u;
     lattice_given(CHECK_ENTRY);

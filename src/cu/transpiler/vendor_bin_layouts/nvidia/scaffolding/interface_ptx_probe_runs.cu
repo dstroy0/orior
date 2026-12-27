@@ -14,15 +14,16 @@ embed_word probe_header(int major, int minor, char *header, embed_word room)
     const char question[] = "extern \"C\" __global__ void interface_header(void)\n{\n}\n";
     VerbaLinea lines = mmgr_line_over(header, room);
     const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
-    void *program = NULL;
-    if ((compiler == NULL) || (compiler->ptx_size == NULL) || (compiler->ptx == NULL) ||
-        compiler->create(&program, question, "interface_header.cu", 0, NULL, NULL) != PLATFORM_DEVICE_COMPILER_DONE)
+    void *program = EMBED_NULL;
+    if ((compiler == EMBED_NULL) || (compiler->ptx_size == EMBED_NULL) || (compiler->ptx == EMBED_NULL) ||
+        compiler->create(&program, question, "interface_header.cu", 0, EMBED_NULL, EMBED_NULL) !=
+            PLATFORM_DEVICE_COMPILER_DONE)
     {
         return mmgr_line_finish(&lines);
     }
     char architecture[48];
     {
-        VerbaLinea buffer_line = mmgr_line_over(architecture, sizeof(architecture));
+        VerbaLinea buffer_line = mmgr_line_over(architecture, EMBED_SIZEOF(architecture));
         mmgr_line_put(&buffer_line, "--gpu-architecture=compute_");
         mmgr_line_decimal_signed(&buffer_line, major);
         mmgr_line_decimal_signed(&buffer_line, minor);
@@ -35,7 +36,7 @@ embed_word probe_header(int major, int minor, char *header, embed_word room)
     {
         // the PTX is ephemeral work, given back before the call returns
         char *const ptx = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((ptx != NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
+        if ((ptx != EMBED_NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
         {
             ptx[size - 1u] = '\0';
             const char *const wanted[] = {".version ", ".target ", ".address_size "};
@@ -44,10 +45,11 @@ embed_word probe_header(int major, int minor, char *header, embed_word room)
                 const char *const found =
                     EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ptx, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = wanted[at], .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-                const char *const end = (found != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = found,
-                                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n')
-                                                        : NULL;
-                if (end != NULL)
+                const char *const end = (found != EMBED_NULL)
+                                            ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = found,
+                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n')
+                                            : EMBED_NULL;
+                if (end != EMBED_NULL)
                 {
                     // a line ends past its start
                     (void)mmgr_line_put_n(&lines, found, (embed_word)(end - found));
@@ -88,15 +90,15 @@ static void probe_kernel(ProbeWriter *writer, const char *header, const char *bo
     char declared[24];
     (void)probe_decimal(PROBE_DECLARED, declared);
     PROBE_FORM(writer, line, "declare_predicates", declared);
-    probe_form(writer, line, "declare_fixed_predicates", NULL, 0u);
+    probe_form(writer, line, "declare_fixed_predicates", EMBED_NULL, 0u);
     PROBE_FORM(writer, line, "declare_temporaries", declared);
     PROBE_FORM(writer, line, "declare_wides", declared);
-    probe_form(writer, line, "declare_fixed_words", NULL, 0u);
-    probe_form(writer, line, "declare_fixed_wides", NULL, 0u);
+    probe_form(writer, line, "declare_fixed_words", EMBED_NULL, 0u);
+    probe_form(writer, line, "declare_fixed_wides", EMBED_NULL, 0u);
     const char *const zero = ruleset_fixed_named(writer->rules, "zero");
     const char *const record = ruleset_fixed_named(writer->rules, "record");
-    writer->broken = writer->broken || (zero == NULL) || (record == NULL);
-    PROBE_FORM(writer, line, "word_set", (zero != NULL) ? zero : "", "0");
+    writer->broken = writer->broken || (zero == EMBED_NULL) || (record == EMBED_NULL);
+    PROBE_FORM(writer, line, "word_set", (zero != EMBED_NULL) ? zero : "", "0");
     mmgr_line_put(line, "\tld.param.u64 \t%interface_wide0, [interface_probe_in];\n\tld.param.u64 \t%interface_wide1, "
                         "[interface_probe_out];\n");
     mmgr_line_put(
@@ -125,7 +127,7 @@ static void probe_kernel(ProbeWriter *writer, const char *header, const char *bo
     }
     mmgr_line_put(line, body);
     mmgr_line_put(line, "\tmov.b64 \t");
-    mmgr_line_put(line, (record != NULL) ? record : "");
+    mmgr_line_put(line, (record != EMBED_NULL) ? record : "");
     mmgr_line_put(line, ", %interface_wide3;\n");
     for (unsigned int word = 0u; word < PROBE_OUT_WORDS; word += 1u)
     {
@@ -134,7 +136,7 @@ static void probe_kernel(ProbeWriter *writer, const char *header, const char *bo
         PROBE_FORM(writer, line, "record_store_word", probe_decimal(word * 4u, offset), out.text);
     }
     mmgr_line_put(line, "$Linterface_done:\n");
-    probe_form(writer, line, "return", NULL, 0u);
+    probe_form(writer, line, "return", EMBED_NULL, 0u);
     mmgr_line_put(line, "}\n");
 }
 
@@ -144,8 +146,8 @@ static void probe_text_begun(PlatformText *text)
     platform_text_begun(text, PROBE_KERNEL_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
 
-// A text's bytes and their count into `size`, NULL where the pool cannot meet the copy that a movable text reads into
-// [BORROWS]
+// A text's bytes and their count into `size`, EMBED_NULL where the pool cannot meet the copy that a movable text reads
+// into [BORROWS]
 static const char *probe_text(PlatformText *text, unsigned long long *size)
 {
     *size = platform_text_size(text);
@@ -156,11 +158,11 @@ static const char *probe_text(PlatformText *text, unsigned long long *size)
 // in a cell of the temporary tier that the caller gives back before its work ends. It is 0 with the log printed
 static int probe_assemble(PlatformText *text, int major, int minor, char **cubin, embed_word *size)
 {
-    *cubin = NULL;
+    *cubin = EMBED_NULL;
     *size = 0u;
     char architecture[32];
     {
-        VerbaLinea buffer_line = mmgr_line_over(architecture, sizeof(architecture));
+        VerbaLinea buffer_line = mmgr_line_over(architecture, EMBED_SIZEOF(architecture));
         mmgr_line_put(&buffer_line, "-arch=sm_");
         mmgr_line_decimal_signed(&buffer_line, major);
         mmgr_line_decimal_signed(&buffer_line, minor);
@@ -168,8 +170,8 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
     }
     const char *options[] = {architecture};
     const PlatformDeviceLinker *const linker = platform_device_linker_opened();
-    void *handle = NULL;
-    if ((linker == NULL) || (linker->create(&handle, 1u, options) != PLATFORM_DEVICE_LINKER_DONE))
+    void *handle = EMBED_NULL;
+    if ((linker == EMBED_NULL) || (linker->create(&handle, 1u, options) != PLATFORM_DEVICE_LINKER_DONE))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -182,25 +184,25 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
     unsigned long long length = 0ULL;
     const char *const bytes = probe_text(text, &length);
     embed_word linked_size = 0u;
-    const int linked = (bytes != NULL) &&
+    const int linked = (bytes != EMBED_NULL) &&
                        (linker->add(handle, PLATFORM_DEVICE_LINKER_PTX, bytes, (embed_word)length + 1u,
                                     "interface_probe") == PLATFORM_DEVICE_LINKER_DONE) &&
                        (linker->complete(handle) == PLATFORM_DEVICE_LINKER_DONE) &&
                        (linker->cubin_size(handle, &linked_size) == PLATFORM_DEVICE_LINKER_DONE) && (linked_size != 0u);
     char *const taken_cell =
         linked ? (char *)platform_cell_taken(linked_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
-    const int taken = (taken_cell != NULL) && (linker->cubin(handle, taken_cell) == PLATFORM_DEVICE_LINKER_DONE);
+               : EMBED_NULL;
+    const int taken = (taken_cell != EMBED_NULL) && (linker->cubin(handle, taken_cell) == PLATFORM_DEVICE_LINKER_DONE);
     if (!taken)
     {
         platform_cell_released(taken_cell, platform_place_g_program_owner);
         embed_word log_size = 0u;
-        char *log = NULL;
+        char *log = EMBED_NULL;
         if ((linker->log_size(handle, &log_size) == PLATFORM_DEVICE_LINKER_DONE) && (log_size > 1u))
         {
             log = (char *)platform_cell_taken(log_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         }
-        if (log != NULL)
+        if (log != EMBED_NULL)
         {
             linker->log(handle, log);
             log[log_size - 1u] = '\0';
@@ -208,7 +210,7 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "errored: nvJitLink did not assemble the kernel\n");
-            mmgr_line_put(output_line, (log != NULL) ? log : "");
+            mmgr_line_put(output_line, (log != EMBED_NULL) ? log : "");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -226,7 +228,7 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
 // the kernel's text assembled and loaded: 1 and the kernel, or 0 with the log printed
 static int probe_build(PlatformText *text, int major, int minor, void **library, void **kernel)
 {
-    char *cubin = NULL;
+    char *cubin = EMBED_NULL;
     embed_word size = 0u;
     const int built = probe_assemble(text, major, minor, &cubin, &size) &&
                       platform_device_library_loaded(cubin, library) &&
@@ -238,7 +240,7 @@ static int probe_build(PlatformText *text, int major, int minor, void **library,
 // the kernel's text assembled and written to `path`: 1, or 0 with the reason printed
 static int probe_write(PlatformText *text, int major, int minor, const char *path)
 {
-    char *cubin = NULL;
+    char *cubin = EMBED_NULL;
     embed_word size = 0u;
     if (!probe_assemble(text, major, minor, &cubin, &size))
     {
@@ -247,7 +249,7 @@ static int probe_write(PlatformText *text, int major, int minor, const char *pat
     // the cubin goes where the tools read it: a stream in a run, the disk's file with no run, as
     // interface_sass_probe_cubin.c writes one
     char read[1024];
-    const int written = (qry_member_tool_written(path, cubin, size, read, sizeof(read)) != 0ULL);
+    const int written = (qry_member_tool_written(path, cubin, size, read, EMBED_SIZEOF(read)) != 0ULL);
     platform_cell_released(cubin, platform_place_g_program_owner);
     if (!written)
     {
@@ -274,9 +276,9 @@ static void probe_resident(ProbeWriter *writer, const char *header, PlatformText
 {
     VerbaLinea *const line = &text->line;
     mmgr_line_put(line, header);
-    probe_form(writer, line, "lane_open", NULL, 0u);
-    probe_form(writer, line, "return", NULL, 0u);
-    probe_form(writer, line, "lane_close", NULL, 0u);
+    probe_form(writer, line, "lane_open", EMBED_NULL, 0u);
+    probe_form(writer, line, "return", EMBED_NULL, 0u);
+    probe_form(writer, line, "lane_close", EMBED_NULL, 0u);
     char values[PROGRAM_UNIT_PARAMETERS][24];
     const char *arguments[PROGRAM_UNIT_PARAMETERS];
     for (unsigned int at = 0u; at < PROGRAM_UNIT_PARAMETERS; at += 1u)
@@ -375,10 +377,10 @@ int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, 
 // launch with no wait until the part ends it or gives an error. 0, or the status of the driver where it refused
 static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, unsigned int count)
 {
-    unsigned int *device_in = NULL;
-    unsigned int *device_out = NULL;
-    const embed_word in_bytes = (embed_word)count * PROBE_IN_WORDS * sizeof(unsigned int);
-    const embed_word out_bytes = (embed_word)count * PROBE_OUT_WORDS * sizeof(unsigned int);
+    unsigned int *device_in = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
+    const embed_word in_bytes = (embed_word)count * PROBE_IN_WORDS * EMBED_SIZEOF(unsigned int);
+    const embed_word out_bytes = (embed_word)count * PROBE_OUT_WORDS * EMBED_SIZEOF(unsigned int);
     int status = (platform_device_room_taken(in_bytes, platform_place_g_program_owner, 1, (void **)&device_in) ? 0 : 1);
     status =
         (status == 0)
@@ -418,20 +420,20 @@ static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, un
 // gives, which shows whether the context lived past the error
 static int probe_error(int status)
 {
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     (void)platform_device_status_named(status, &name);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "error ");
         mmgr_line_decimal_signed(output_line, (embed_i64)status);
         mmgr_line_put(output_line, " ");
-        mmgr_line_put(output_line, (name != NULL) ? name : "unnamed");
+        mmgr_line_put(output_line, (name != EMBED_NULL) ? name : "unnamed");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    void *after = NULL;
+    void *after = EMBED_NULL;
     int next = 0;
-    const char *next_name = NULL;
+    const char *next_name = EMBED_NULL;
     if (!platform_device_room_taken(4u, platform_place_g_program_owner, 1, &after))
     {
         (void)platform_device_failure_read(&next, &next_name);
@@ -442,7 +444,7 @@ static int probe_error(int status)
         mmgr_line_put(output_line, "after ");
         mmgr_line_decimal_signed(output_line, (embed_i64)next);
         mmgr_line_put(output_line, " ");
-        mmgr_line_put(output_line, (next_name != NULL) ? next_name : "none");
+        mmgr_line_put(output_line, (next_name != EMBED_NULL) ? next_name : "none");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -474,8 +476,8 @@ static int probe_question_checked(ProbeWriter *writer, const char *header, const
     PlatformText text;
     probe_text_begun(&text);
     probe_kernel(writer, header, question->body, &text);
-    void *library = NULL;
-    void *kernel = NULL;
+    void *library = EMBED_NULL;
+    void *kernel = EMBED_NULL;
     const int built = !writer->broken && probe_build(&text, major, minor, &library, &kernel);
     platform_text_ended(&text);
     if (!built)
@@ -631,8 +633,8 @@ int probe_single(ProbeWriter *writer, const char *header, const char *body, int 
     PlatformText text;
     probe_text_begun(&text);
     probe_kernel(writer, header, body, &text);
-    void *library = NULL;
-    void *kernel = NULL;
+    void *library = EMBED_NULL;
+    void *kernel = EMBED_NULL;
     if (writer->broken)
     {
         platform_text_ended(&text);
@@ -680,7 +682,7 @@ int probe_clocks(void)
         {12u, "a block's registers", ""},
         {38u, "the second level cache", "bytes"},
     };
-    for (unsigned int at = 0u; at < (sizeof(clocks_queried) / sizeof(clocks_queried[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(clocks_queried) / EMBED_SIZEOF(clocks_queried[0])); at += 1u)
     {
         int value = 0;
         // the attribute numbers of the driver are below 2^31, and each converts to int exactly

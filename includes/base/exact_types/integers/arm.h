@@ -59,7 +59,7 @@ extern "C"
     /**
      * @brief The AVX2 arm, which compares eight limbs per instruction.
      *
-     * @return A pointer to the arm, or NULL where this processor does not carry AVX2.
+     * @return A pointer to the arm, or EMBED_NULL where this processor does not carry AVX2.
      * @note Asks the processor, and does not trust the build. A program compiled where AVX2 is present
      *       runs on machines without it. A call into the arm there raises an illegal instruction.
      */
@@ -72,7 +72,7 @@ extern "C"
     /**
      * @brief The AVX-512 arm, which compares sixteen limbs per instruction.
      *
-     * @return A pointer to the arm, or NULL where this processor lacks AVX-512F and AVX-512BW.
+     * @return A pointer to the arm, or EMBED_NULL where this processor lacks AVX-512F and AVX-512BW.
      * @note No test runs it on hardware, because no machine in this project has AVX-512. The grade of
      *       this arm reads the instructions that it emits, and not an answer of it.
      * @note Its name is avx512-unrun. A row of results then cannot show it beside an arm that runs and
@@ -87,7 +87,7 @@ extern "C"
     /**
      * @brief The NEON arm, which compares four limbs per instruction.
      *
-     * @return A pointer to the arm, or NULL where this processor does not carry NEON.
+     * @return A pointer to the arm, or EMBED_NULL where this processor does not carry NEON.
      */
     const OriorExactArm *orior_exact_neon_arm(void);
 
@@ -98,7 +98,7 @@ extern "C"
     /**
      * @brief The SVE arm, which compares at the vector length of the part, whatever that is.
      *
-     * @return A pointer to the arm, or NULL where the kernel does not report SVE.
+     * @return A pointer to the arm, or EMBED_NULL where the kernel does not report SVE.
      * @note No test runs it on hardware. The Raspberry Pi 5 is a Cortex-A76, and is NEON only.
      * @note The grade of this arm reads the instructions that it emits. Its name is sve-unrun, for the
      *       same reason as the AVX-512 arm.
@@ -112,7 +112,7 @@ extern "C"
     /**
      * @brief The CUDA arm, which takes one position per thread and not one limb per lane.
      *
-     * @return A pointer to the arm, or NULL where no usable device is present.
+     * @return A pointer to the arm, or EMBED_NULL where no usable device is present.
      * @note Its `equal` and `compare` run on the host, and are the portable functions. A single comparison
      *       is far too small for a bus crossing, and the arm passes only `agreement` to the device.
      */

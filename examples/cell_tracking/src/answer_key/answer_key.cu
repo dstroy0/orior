@@ -41,14 +41,14 @@ static int answer_key_order(const void *left, const void *right)
 
 int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = sizeof(*key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = EMBED_SIZEOF(*key), .val = 0);
     const unsigned long long identity_limit = 0x7FFFFFFFFFFFFFFFULL;
     int ok = (truth->nodes < 0xFFFFFFFFULL) && (truth->edges < 0xFFFFFFFFULL);
     AnswerKeyNode *const nodes =
-        ok ? (AnswerKeyNode *)platform_cell_taken(((embed_word)truth->nodes + 1u) * sizeof(AnswerKeyNode),
+        ok ? (AnswerKeyNode *)platform_cell_taken(((embed_word)truth->nodes + 1u) * EMBED_SIZEOF(AnswerKeyNode),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
-    ok = ok && (nodes != NULL);
+           : EMBED_NULL;
+    ok = ok && (nodes != EMBED_NULL);
     for (unsigned long long node = 0ULL; ok && (node < truth->nodes); node += 1ULL)
     {
         ok = (truth->node_identity[node] <= identity_limit);
@@ -65,14 +65,14 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
         {
             // the sort of MMgr, a merge through a temporary cell of every element
             void *const sort_scratch =
-                platform_cell_taken((unsigned long long)((embed_word)truth->nodes) * (sizeof(AnswerKeyNode)),
+                platform_cell_taken((unsigned long long)((embed_word)truth->nodes) * (EMBED_SIZEOF(AnswerKeyNode)),
                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = nodes, .bytes = sizeof(AnswerKeyNode),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = nodes, .bytes = EMBED_SIZEOF(AnswerKeyNode),
                              .scratch = sort_scratch, .count = (embed_word)truth->nodes, .order = answer_key_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
@@ -85,21 +85,24 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
     key->edge_count = ok ? (unsigned int)truth->edges : 0u;
     // The key lasts past this call until release_answer_key. No call below the caller holds that life: the persistent
     // tier
-    key->node_identity = ok ? (long long *)platform_cell_taken(((embed_word)key->node_count + 1u) * sizeof(long long),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                            : NULL;
-    key->node_coordinates = ok ? (int *)platform_cell_taken(((embed_word)key->node_count + 1u) * 4u * sizeof(int),
+    key->node_identity =
+        ok ? (long long *)platform_cell_taken(((embed_word)key->node_count + 1u) * EMBED_SIZEOF(long long),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : EMBED_NULL;
+    key->node_coordinates = ok ? (int *)platform_cell_taken(((embed_word)key->node_count + 1u) * 4u * EMBED_SIZEOF(int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                               : NULL;
-    key->edge_ends = ok ? (long long *)platform_cell_taken(((embed_word)key->edge_count + 1u) * 2u * sizeof(long long),
-                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                        : NULL;
-    ok = ok && (key->node_identity != NULL) && (key->node_coordinates != NULL) && (key->edge_ends != NULL);
+                               : EMBED_NULL;
+    key->edge_ends =
+        ok ? (long long *)platform_cell_taken(((embed_word)key->edge_count + 1u) * 2u * EMBED_SIZEOF(long long),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : EMBED_NULL;
+    ok = ok && (key->node_identity != EMBED_NULL) && (key->node_coordinates != EMBED_NULL) &&
+         (key->edge_ends != EMBED_NULL);
     for (unsigned int node = 0u; ok && (node < key->node_count); node += 1u)
     {
         key->node_identity[node] = nodes[node].identity;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &key->node_coordinates[(embed_word)node * 4u],
-                   .src = nodes[node].place, .bytes = sizeof(nodes[node].place));
+                   .src = nodes[node].place, .bytes = EMBED_SIZEOF(nodes[node].place));
     }
     for (embed_word end = 0u; ok && (end < (embed_word)key->edge_count * 2u); end += 1u)
     {
@@ -119,5 +122,5 @@ void release_answer_key(AnswerKey *key)
     platform_cell_released(key->node_identity, platform_place_g_program_owner);
     platform_cell_released(key->node_coordinates, platform_place_g_program_owner);
     platform_cell_released(key->edge_ends, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = sizeof(*key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = EMBED_SIZEOF(*key), .val = 0);
 }

@@ -108,7 +108,7 @@ EMBED_INLINE void sea_append(const RasterWriteCtx *args)
 void cli_print_pwg_page(const CliPrintLayoutCfg *args)
 {
     unsigned char head[CLI_PWG_HEAD];
-    memor.set(&(MemoriaCfg){.dst = head, .val = 0, .bytes = sizeof(head)});
+    memor.set(&(MemoriaCfg){.dst = head, .val = 0, .bytes = EMBED_SIZEOF(head)});
     CliPrintLayout upright = *args->layout;
     upright.landscape = 0;
     float width_points = 0.0f;
@@ -140,7 +140,7 @@ void cli_print_pwg_page(const CliPrintLayoutCfg *args)
     const char *const media = cli_print_layout.media(args);
     memor.cpy(&(MemoriaCfg){
         .dst = head + 1732u, .src = media, .bytes = cellul.len(&(CatenaFinitaCfg){.src = media, .cap = POOL_BYTES})});
-    mmgr_line_put_n(args->out, (const char *)head, sizeof(head));
+    mmgr_line_put_n(args->out, (const char *)head, EMBED_SIZEOF(head));
     cli_print_layout.compress(args);
 }
 
@@ -155,7 +155,7 @@ void cli_print_urf_begin(const CliPrintLayoutCfg *args)
 void cli_print_urf_page(const CliPrintLayoutCfg *args)
 {
     unsigned char head[32];
-    memor.set(&(MemoriaCfg){.dst = head, .val = 0, .bytes = sizeof(head)});
+    memor.set(&(MemoriaCfg){.dst = head, .val = 0, .bytes = EMBED_SIZEOF(head)});
     // the bits a pixel takes, its color space and its quality are each a byte
     head[0] = (unsigned char)(8u * args->page->channels);
     head[1] = (args->page->channels == 1u) ? 0u : 1u;
@@ -164,6 +164,6 @@ void cli_print_urf_page(const CliPrintLayoutCfg *args)
     EMBED_CALL(sea_append, RasterWriteCtx, .head = head, .at = 12u, .value = args->page->width);
     EMBED_CALL(sea_append, RasterWriteCtx, .head = head, .at = 16u, .value = args->page->height);
     EMBED_CALL(sea_append, RasterWriteCtx, .head = head, .at = 20u, .value = args->dpi);
-    mmgr_line_put_n(args->out, (const char *)head, sizeof(head));
+    mmgr_line_put_n(args->out, (const char *)head, EMBED_SIZEOF(head));
     cli_print_layout.compress(args);
 }

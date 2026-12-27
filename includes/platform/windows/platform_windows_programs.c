@@ -42,7 +42,7 @@ typedef struct
     wchar_t search[PLATFORM_LINE_BYTES];
     wchar_t found[PLATFORM_WIDE_PATH];
     char program[PLATFORM_PATH_BYTES];
-    unsigned long long attributes[PLATFORM_ATTRIBUTES / sizeof(unsigned long long)];
+    unsigned long long attributes[PLATFORM_ATTRIBUTES / EMBED_SIZEOF(unsigned long long)];
     HANDLE inherited[4];
 } PlatformStartCell;
 
@@ -127,7 +127,7 @@ static int platform_environment_block(PlatformStartCell *cell, const PlatformSta
         }
     }
     wchar_t *const own = GetEnvironmentStringsW();
-    if (own == NULL)
+    if (own == EMBED_NULL)
     {
         return 0;
     }
@@ -145,19 +145,19 @@ static int platform_environment_block(PlatformStartCell *cell, const PlatformSta
         if (!named && fits)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cell->block + used, .src = entry,
-                       .bytes = (embed_word)(length * sizeof(wchar_t)));
+                       .bytes = (embed_word)(length * EMBED_SIZEOF(wchar_t)));
             used += length;
         }
     }
     FreeEnvironmentStringsW(own);
     for (unsigned int at = 0u; fits && (at < start->setting_count); at += 1u)
     {
-        if (start->settings[at].value == NULL)
+        if (start->settings[at].value == EMBED_NULL)
         {
             continue;
         }
         char entry[PLATFORM_ENTRY_BYTES];
-        VerbaLinea line = mmgr_line_over(entry, sizeof(entry));
+        VerbaLinea line = mmgr_line_over(entry, EMBED_SIZEOF(entry));
         mmgr_line_put(&line, start->settings[at].name);
         mmgr_line_ch(&line, '=');
         mmgr_line_put(&line, start->settings[at].value);
@@ -186,38 +186,38 @@ static const char *platform_program_found(PlatformStartCell *cell, const char *p
     const DWORD path_units = GetEnvironmentVariableW(L"PATH", cell->search, PLATFORM_LINE_BYTES);
     const DWORD found_units =
         ((path_units != 0u) && (path_units < PLATFORM_LINE_BYTES))
-            ? SearchPathW(cell->search, cell->wide, L".exe", PLATFORM_WIDE_PATH, cell->found, NULL)
+            ? SearchPathW(cell->search, cell->wide, L".exe", PLATFORM_WIDE_PATH, cell->found, EMBED_NULL)
             : 0u;
     const int found = (found_units != 0u) && (found_units < PLATFORM_WIDE_PATH) &&
-                      platform_narrow(cell->found, cell->program, sizeof(cell->program));
+                      platform_narrow(cell->found, cell->program, EMBED_SIZEOF(cell->program));
     return found ? cell->program : program;
 }
 
-// A start's cell taken, its command line, folder and environment block made: the cell, or NULL with why given and no
-// cell kept
+// A start's cell taken, its command line, folder and environment block made: the cell, or EMBED_NULL with why given and
+// no cell kept
 static PlatformStartCell *platform_start_prepared(const PlatformStart *start)
 {
     PlatformStartCell *const cell = (PlatformStartCell *)platform_cell_taken(
-        sizeof(PlatformStartCell), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (cell == NULL)
+        EMBED_SIZEOF(PlatformStartCell), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(start->err_msg, "no memory is left to start the command");
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const program = start->found_on_path ? platform_program_found(cell, start->words[0]) : start->words[0];
-    VerbaLinea line = mmgr_line_over(cell->line, sizeof(cell->line));
-    for (unsigned int at = 0u; start->words[at] != NULL; at += 1u)
+    VerbaLinea line = mmgr_line_over(cell->line, EMBED_SIZEOF(cell->line));
+    for (unsigned int at = 0u; start->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at != 0u) ? " " : "");
         platform_word_quoted(&line, (at != 0u) ? start->words[at] : program);
     }
     if ((mmgr_line_finish(&line) == 0u) || !platform_text_wide(cell->line, cell->wide, PLATFORM_LINE_BYTES) ||
-        ((start->folder != NULL) && !platform_wide(start->folder, cell->folder, PLATFORM_WIDE_PATH)) ||
+        ((start->folder != EMBED_NULL) && !platform_wide(start->folder, cell->folder, PLATFORM_WIDE_PATH)) ||
         !platform_environment_block(cell, start))
     {
         mmgr_line_put(start->err_msg, "the command is longer than Windows starts");
         platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return cell;
 }
@@ -227,20 +227,21 @@ static PlatformStartCell *platform_start_prepared(const PlatformStart *start)
 // then gives this child none of its pipe ends
 static int platform_start_attributes(PlatformStartCell *cell, unsigned int inherited, HANDLE *job)
 {
-    const DWORD entries = (job != NULL) ? 2u : 1u;
+    const DWORD entries = (job != EMBED_NULL) ? 2u : 1u;
     SIZE_T attributes_size = 0u;
-    (void)InitializeProcThreadAttributeList(NULL, entries, 0u, &attributes_size);
+    (void)InitializeProcThreadAttributeList(EMBED_NULL, entries, 0u, &attributes_size);
     // Explicit cast takes the cell's words as the attribute list that they hold
     const LPPROC_THREAD_ATTRIBUTE_LIST attributes = (LPPROC_THREAD_ATTRIBUTE_LIST)(void *)cell->attributes;
-    if ((attributes_size > sizeof(cell->attributes)) ||
+    if ((attributes_size > EMBED_SIZEOF(cell->attributes)) ||
         !InitializeProcThreadAttributeList(attributes, entries, 0u, &attributes_size))
     {
         return 0;
     }
-    const int listed = UpdateProcThreadAttribute(attributes, 0u, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, cell->inherited,
-                                                 inherited * sizeof(HANDLE), NULL, NULL) &&
-                       ((job == NULL) || UpdateProcThreadAttribute(attributes, 0u, PROC_THREAD_ATTRIBUTE_JOB_LIST, job,
-                                                                   sizeof(*job), NULL, NULL));
+    const int listed =
+        UpdateProcThreadAttribute(attributes, 0u, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, cell->inherited,
+                                  inherited * EMBED_SIZEOF(HANDLE), EMBED_NULL, EMBED_NULL) &&
+        ((job == EMBED_NULL) || UpdateProcThreadAttribute(attributes, 0u, PROC_THREAD_ATTRIBUTE_JOB_LIST, job,
+                                                          EMBED_SIZEOF(*job), EMBED_NULL, EMBED_NULL));
     if (!listed)
     {
         DeleteProcThreadAttributeList(attributes);
@@ -263,7 +264,7 @@ int platform_program_shared(const PlatformStart *start, long long *code)
         return 0;
     }
     PlatformStartCell *const cell = platform_start_prepared(start);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -274,7 +275,7 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     unsigned int inherited = 0u;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        int known = (standard[at] == NULL) || (standard[at] == INVALID_HANDLE_VALUE);
+        int known = (standard[at] == EMBED_NULL) || (standard[at] == INVALID_HANDLE_VALUE);
         for (unsigned int seen = 0u; !known && (seen < inherited); seen += 1u)
         {
             known = cell->inherited[seen] == standard[at];
@@ -285,22 +286,22 @@ int platform_program_shared(const PlatformStart *start, long long *code)
             inherited += 1u;
         }
     }
-    const int listed = (inherited != 0u) && platform_start_attributes(cell, inherited, NULL);
+    const int listed = (inherited != 0u) && platform_start_attributes(cell, inherited, EMBED_NULL);
     // Explicit cast takes the cell's words as the attribute list that they hold
     const LPPROC_THREAD_ATTRIBUTE_LIST attributes = (LPPROC_THREAD_ATTRIBUTE_LIST)(void *)cell->attributes;
     STARTUPINFOEXW startup;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .val = 0, .bytes = sizeof(startup));
-    startup.StartupInfo.cb = listed ? sizeof(startup) : sizeof(startup.StartupInfo);
-    startup.lpAttributeList = listed ? attributes : NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .val = 0, .bytes = EMBED_SIZEOF(startup));
+    startup.StartupInfo.cb = listed ? EMBED_SIZEOF(startup) : EMBED_SIZEOF(startup.StartupInfo);
+    startup.lpAttributeList = listed ? attributes : EMBED_NULL;
     startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
     startup.StartupInfo.hStdInput = standard[0];
     startup.StartupInfo.hStdOutput = standard[1];
     startup.StartupInfo.hStdError = standard[2];
     PROCESS_INFORMATION process;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = sizeof(process));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = EMBED_SIZEOF(process));
     const DWORD flags = CREATE_UNICODE_ENVIRONMENT | (listed ? EXTENDED_STARTUPINFO_PRESENT : 0u);
-    const wchar_t *const folder = (start->folder != NULL) ? cell->folder : NULL;
-    const BOOL made = CreateProcessW(NULL, cell->wide, NULL, NULL, listed, flags, cell->block, folder,
+    const wchar_t *const folder = (start->folder != EMBED_NULL) ? cell->folder : EMBED_NULL;
+    const BOOL made = CreateProcessW(EMBED_NULL, cell->wide, EMBED_NULL, EMBED_NULL, listed, flags, cell->block, folder,
                                      &startup.StartupInfo, &process);
     const DWORD error = GetLastError();
     if (listed)
@@ -342,13 +343,13 @@ void platform_process_priority(unsigned int level)
 static unsigned long long platform_handle_word(HANDLE handle)
 {
     // Explicit cast carries the handle as the integer that the record holds
-    return (unsigned long long)(uintptr_t)handle;
+    return (unsigned long long)(embed_address)handle;
 }
 
 static HANDLE platform_handle_of(unsigned long long retained)
 {
     // Explicit cast reads the integer of the record back as the handle
-    return (HANDLE)(uintptr_t)retained;
+    return (HANDLE)(embed_address)retained;
 }
 
 // every handle of `handles` that is a handle closed
@@ -356,7 +357,7 @@ static void platform_handles_closed(const HANDLE *handles, unsigned int count)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if ((handles[at] != NULL) && (handles[at] != INVALID_HANDLE_VALUE))
+        if ((handles[at] != EMBED_NULL) && (handles[at] != INVALID_HANDLE_VALUE))
         {
             CloseHandle(handles[at]);
         }
@@ -364,23 +365,23 @@ static void platform_handles_closed(const HANDLE *handles, unsigned int count)
 }
 
 // the null device opened for a child to inherit, to read where `written` is 0 and to write where it is 1. The
-// handle, or NULL where the system refuses it
+// handle, or EMBED_NULL where the system refuses it
 static HANDLE platform_nothing_opened(int written)
 {
-    SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
+    SECURITY_ATTRIBUTES inherited = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, TRUE};
     const HANDLE nothing =
         CreateFileW(L"NUL", written ? GENERIC_WRITE : GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherited,
-                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    return (nothing != INVALID_HANDLE_VALUE) ? nothing : NULL;
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
+    return (nothing != INVALID_HANDLE_VALUE) ? nothing : EMBED_NULL;
 }
 
 // A pipe made with its end `retained` for this process and its end `given` for a child to inherit: 1, or 0 with neither
 // end made. Where `own_end_reads`, this process reads the pipe
 static int platform_pipe_made(HANDLE *retained, HANDLE *given, int own_end_reads)
 {
-    SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
-    HANDLE read_end = NULL;
-    HANDLE write_end = NULL;
+    SECURITY_ATTRIBUTES inherited = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, TRUE};
+    HANDLE read_end = EMBED_NULL;
+    HANDLE write_end = EMBED_NULL;
     if (!CreatePipe(&read_end, &write_end, &inherited, 0u))
     {
         return 0;
@@ -393,17 +394,17 @@ static int platform_pipe_made(HANDLE *retained, HANDLE *given, int own_end_reads
 }
 
 // a standard handle of this process made inheritable, for a child that writes where this process writes. The
-// handle, or NULL where this process has none
+// handle, or EMBED_NULL where this process has none
 static HANDLE platform_own_given(DWORD which)
 {
     const HANDLE own = GetStdHandle(which);
-    const int usable = (own != NULL) && (own != INVALID_HANDLE_VALUE) &&
+    const int usable = (own != EMBED_NULL) && (own != INVALID_HANDLE_VALUE) &&
                        SetHandleInformation(own, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
-    return usable ? own : NULL;
+    return usable ? own : EMBED_NULL;
 }
 
 // The ends that a start makes. `given` holds the input, the output and the errors of the child. `retained` holds the
-// input, the output and the errors that this process keeps, each NULL for none. `made` is 1 where a given end is
+// input, the output and the errors that this process keeps, each EMBED_NULL for none. `made` is 1 where a given end is
 // this process's to close after the start
 typedef struct
 {
@@ -412,25 +413,25 @@ typedef struct
     int made[3];
 } PlatformEnds;
 
-// the file at `path` made or replaced for a child to inherit and write: the handle, or NULL where the system refuses
-// it
+// the file at `path` made or replaced for a child to inherit and write: the handle, or EMBED_NULL where the system
+// refuses it
 static HANDLE platform_output_file_made(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if ((path == NULL) || !platform_wide(path, wide, PLATFORM_WIDE_PATH))
+    if ((path == EMBED_NULL) || !platform_wide(path, wide, PLATFORM_WIDE_PATH))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
+    SECURITY_ATTRIBUTES inherited = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, TRUE};
     const HANDLE file = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherited, CREATE_ALWAYS,
-                                    FILE_ATTRIBUTE_NORMAL, NULL);
-    return (file != INVALID_HANDLE_VALUE) ? file : NULL;
+                                    FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
+    return (file != INVALID_HANDLE_VALUE) ? file : EMBED_NULL;
 }
 
 // the ends of `start` made as its output mode asks: 1, or 0 where the system refuses one
 static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ends, .val = 0, .bytes = sizeof(*ends));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ends, .val = 0, .bytes = EMBED_SIZEOF(*ends));
     int whole = 1;
     if (start->input_piped)
     {
@@ -443,14 +444,14 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
     }
     else
     {
-        whole = (ends->given[0] = platform_nothing_opened(0)) != NULL;
+        whole = (ends->given[0] = platform_nothing_opened(0)) != EMBED_NULL;
         ends->made[0] = whole;
     }
     const unsigned int output = start->output;
     if (output == PLATFORM_OUTPUT_FILE)
     {
         // the errors go to the one handle of the file, which the output's end closes
-        whole = whole && ((ends->given[1] = platform_output_file_made(start->output_path)) != NULL);
+        whole = whole && ((ends->given[1] = platform_output_file_made(start->output_path)) != EMBED_NULL);
         ends->made[1] = whole;
         ends->given[2] = ends->given[1];
         return whole;
@@ -463,9 +464,9 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
     }
     if (output == PLATFORM_OUTPUT_NONE)
     {
-        whole = whole && ((ends->given[1] = platform_nothing_opened(1)) != NULL);
+        whole = whole && ((ends->given[1] = platform_nothing_opened(1)) != EMBED_NULL);
         ends->made[1] = whole;
-        whole = whole && ((ends->given[2] = platform_nothing_opened(1)) != NULL);
+        whole = whole && ((ends->given[2] = platform_nothing_opened(1)) != EMBED_NULL);
         ends->made[2] = whole;
         return whole;
     }
@@ -477,7 +478,7 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
         ends->given[2] = ends->given[1];
         return whole;
     }
-    whole = whole && ((output == PLATFORM_OUTPUT_ALONE) ? ((ends->given[2] = platform_nothing_opened(1)) != NULL)
+    whole = whole && ((output == PLATFORM_OUTPUT_ALONE) ? ((ends->given[2] = platform_nothing_opened(1)) != EMBED_NULL)
                                                         : platform_pipe_made(&ends->retained[2], &ends->given[2], 1));
     ends->made[2] = whole;
     return whole;
@@ -489,11 +490,11 @@ static unsigned int platform_inherited_listed(PlatformStartCell *cell, const Pla
                                               const PlatformStart *start)
 {
     const HANDLE named[4] = {ends->given[0], ends->given[1], ends->given[2],
-                             (HANDLE)(uintptr_t)start->inherited_handle};
+                             (HANDLE)(embed_address)start->inherited_handle};
     unsigned int listed = 0u;
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        int known = (named[at] == NULL) || (named[at] == INVALID_HANDLE_VALUE);
+        int known = (named[at] == EMBED_NULL) || (named[at] == INVALID_HANDLE_VALUE);
         for (unsigned int seen = 0u; !known && (seen < listed); seen += 1u)
         {
             known = cell->inherited[seen] == named[at];
@@ -513,11 +514,11 @@ static void platform_ends_closed(const PlatformEnds *ends, int failed)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         const int joined = (at == 2u) && (ends->given[2] == ends->given[1]);
-        if (ends->made[at] && !joined && (ends->given[at] != NULL))
+        if (ends->made[at] && !joined && (ends->given[at] != EMBED_NULL))
         {
             CloseHandle(ends->given[at]);
         }
-        if (failed && (ends->retained[at] != NULL))
+        if (failed && (ends->retained[at] != EMBED_NULL))
         {
             CloseHandle(ends->retained[at]);
         }
@@ -527,7 +528,7 @@ static void platform_ends_closed(const PlatformEnds *ends, int failed)
 // the stage and the code of a failed start put in the refusal of `start`, where it gives one
 static void platform_refusal_given(const PlatformStart *start, unsigned int stage, unsigned long long code)
 {
-    if (start->refusal != NULL)
+    if (start->refusal != EMBED_NULL)
     {
         start->refusal->stage = stage;
         start->refusal->code = code;
@@ -537,26 +538,26 @@ static void platform_refusal_given(const PlatformStart *start, unsigned int stag
 // The job of a start. A detached program heads a job that lets nothing break away. A program that ends with its
 // starter heads a job that lets a program that outlives break away, as the system's tessera daemon does. Either job
 // ends every process in it as its last handle closes, which the end of this process closes. A processor mask is a
-// limit of the job, which counts the processor time of every process in it. The job, or NULL where the start asks for
-// none or the system refuses one
+// limit of the job, which counts the processor time of every process in it. The job, or EMBED_NULL where the start asks
+// for none or the system refuses one
 static HANDLE platform_job_made(const PlatformStart *start)
 {
     const int killed = (start->detached || start->ends_with_starter || start->confined) && !start->outlives;
     if (start->outlives || (!killed && (start->processor_mask == 0ULL)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    const HANDLE job = CreateJobObjectW(NULL, NULL);
-    if (job == NULL)
+    const HANDLE job = CreateJobObjectW(EMBED_NULL, EMBED_NULL);
+    if (job == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &limits, .val = 0, .bytes = sizeof(limits));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &limits, .val = 0, .bytes = EMBED_SIZEOF(limits));
     // Nothing breaks away from a confined job. With no box it holds its one program and no other. With a box it holds
     // the program and each child of it in one pool
     const int breaks_away = start->ends_with_starter && !start->confined;
-    const int alone = start->confined && (start->box == NULL);
+    const int alone = start->confined && (start->box == EMBED_NULL);
     limits.BasicLimitInformation.LimitFlags = (killed ? (DWORD)JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0u) |
                                               (breaks_away ? (DWORD)JOB_OBJECT_LIMIT_BREAKAWAY_OK : 0u) |
                                               (alone ? (DWORD)JOB_OBJECT_LIMIT_ACTIVE_PROCESS : 0u) |
@@ -564,10 +565,10 @@ static HANDLE platform_job_made(const PlatformStart *start)
     limits.BasicLimitInformation.ActiveProcessLimit = alone ? 1u : 0u;
     // the mask covers the first 64 processors, which the machine word holds whole
     limits.BasicLimitInformation.Affinity = (ULONG_PTR)start->processor_mask;
-    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
+    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, EMBED_SIZEOF(limits)))
     {
         CloseHandle(job);
-        return NULL;
+        return EMBED_NULL;
     }
     return job;
 }
@@ -587,16 +588,16 @@ static int platform_process_created(PlatformStartCell *cell, const PlatformStart
     // Explicit cast takes the cell's words as the attribute list that they hold
     const LPPROC_THREAD_ATTRIBUTE_LIST attributes = (LPPROC_THREAD_ATTRIBUTE_LIST)(void *)cell->attributes;
     STARTUPINFOEXW startup;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .val = 0, .bytes = sizeof(startup));
-    startup.StartupInfo.cb = sizeof(startup);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .val = 0, .bytes = EMBED_SIZEOF(startup));
+    startup.StartupInfo.cb = EMBED_SIZEOF(startup);
     startup.lpAttributeList = attributes;
     startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
     startup.StartupInfo.hStdInput = ends->given[0];
     startup.StartupInfo.hStdOutput = ends->given[1];
     startup.StartupInfo.hStdError = ends->given[2];
-    const wchar_t *const folder = (start->folder != NULL) ? cell->folder : NULL;
-    const BOOL made =
-        CreateProcessW(NULL, cell->wide, NULL, NULL, TRUE, flags, cell->block, folder, &startup.StartupInfo, process);
+    const wchar_t *const folder = (start->folder != EMBED_NULL) ? cell->folder : EMBED_NULL;
+    const BOOL made = CreateProcessW(EMBED_NULL, cell->wide, EMBED_NULL, EMBED_NULL, TRUE, flags, cell->block, folder,
+                                     &startup.StartupInfo, process);
     const DWORD error = GetLastError();
     DeleteProcThreadAttributeList(attributes);
     SetLastError(error);
@@ -605,7 +606,7 @@ static int platform_process_created(PlatformStartCell *cell, const PlatformStart
 
 int platform_program_started(const PlatformStart *start, PlatformProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
     if (!platform_programs_open() && !start->link)
     {
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
@@ -619,7 +620,7 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         return 0;
     }
     PlatformStartCell *const cell = platform_start_prepared(start);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         platform_refusal_given(start, PLATFORM_REFUSED_START, ERROR_NOT_ENOUGH_MEMORY);
         return 0;
@@ -635,7 +636,7 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         return 0;
     }
     HANDLE job = platform_job_made(start);
-    if (start->confined && (job == NULL))
+    if (start->confined && (job == EMBED_NULL))
     {
         const DWORD error = GetLastError();
         platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
@@ -652,9 +653,9 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     // device or a file. A console window of that program shows none of its output. The program then gets a console
     // with no window
     const int ends_away = (start->output != PLATFORM_OUTPUT_OWN) && !start->input_own;
-    const int windowless = start->detached || start->windowless || (ends_away && (GetConsoleWindow() == NULL));
+    const int windowless = start->detached || start->windowless || (ends_away && (GetConsoleWindow() == EMBED_NULL));
     const DWORD console =
-        (start->confined && (start->box == NULL)) ? DETACHED_PROCESS : (windowless ? CREATE_NO_WINDOW : 0u);
+        (start->confined && (start->box == EMBED_NULL)) ? DETACHED_PROCESS : (windowless ? CREATE_NO_WINDOW : 0u);
     const DWORD flags = CREATE_UNICODE_ENVIRONMENT | platform_start_class(start->priority) | console |
                         (start->suspended ? CREATE_SUSPENDED : 0u) | EXTENDED_STARTUPINFO_PRESENT;
     // a fault in the program ends it with no dialog to wait on. The program inherits the error mode, which the call
@@ -663,18 +664,19 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
                           ? SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX)
                           : 0u;
     PROCESS_INFORMATION process;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = sizeof(process));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = EMBED_SIZEOF(process));
     // A program that outlives this process breaks away from its job. A job that lets nothing break away refuses that,
     // and then the program starts inside the job
     int made = start->outlives &&
-               platform_process_created(cell, start, &ends, NULL, flags | CREATE_BREAKAWAY_FROM_JOB, &process);
-    made = made || platform_process_created(cell, start, &ends, (job != NULL) ? &job : NULL, flags, &process);
-    if (!made && (job != NULL) && !start->detached && !start->confined)
+               platform_process_created(cell, start, &ends, EMBED_NULL, flags | CREATE_BREAKAWAY_FROM_JOB, &process);
+    made =
+        made || platform_process_created(cell, start, &ends, (job != EMBED_NULL) ? &job : EMBED_NULL, flags, &process);
+    if (!made && (job != EMBED_NULL) && !start->detached && !start->confined)
     {
         // a job that the system starts no program in leaves the program in none, on its processors all the same
         CloseHandle(job);
-        job = NULL;
-        made = platform_process_created(cell, start, &ends, NULL, flags, &process);
+        job = EMBED_NULL;
+        made = platform_process_created(cell, start, &ends, EMBED_NULL, flags, &process);
     }
     const DWORD error = GetLastError();
     if (start->fault_silent)
@@ -682,11 +684,11 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         SetErrorMode(mode);
     }
     platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
-    if ((job != NULL) && !made)
+    if ((job != EMBED_NULL) && !made)
     {
         // a child that did not start leaves the job empty, and the call closes the job
         CloseHandle(job);
-        job = NULL;
+        job = EMBED_NULL;
     }
     platform_ends_closed(&ends, !made);
     if (!made)
@@ -695,7 +697,7 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         platform_start_refused(start->err_msg, error);
         return 0;
     }
-    if ((job == NULL) && (start->processor_mask != 0ULL))
+    if ((job == EMBED_NULL) && (start->processor_mask != 0ULL))
     {
         // the mask covers the first 64 processors, which the machine word holds whole
         SetProcessAffinityMask(process.hProcess, (DWORD_PTR)start->processor_mask);
@@ -777,10 +779,10 @@ unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsig
 int platform_program_processor_time(const PlatformProgram *program, unsigned long long *microseconds)
 {
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &accounting, .val = 0, .bytes = sizeof(accounting));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &accounting, .val = 0, .bytes = EMBED_SIZEOF(accounting));
     if ((program->group == 0ULL) ||
         !QueryInformationJobObject(platform_handle_of(program->group), JobObjectBasicAccountingInformation, &accounting,
-                                   sizeof(accounting), NULL))
+                                   EMBED_SIZEOF(accounting), EMBED_NULL))
     {
         return 0;
     }
@@ -796,7 +798,8 @@ unsigned long long platform_program_read_ready(unsigned long long handle, void *
 {
     DWORD waiting = 0u;
     *ended = 0;
-    if ((handle == 0ULL) || !PeekNamedPipe(platform_handle_of(handle), NULL, 0u, NULL, &waiting, NULL))
+    if ((handle == 0ULL) ||
+        !PeekNamedPipe(platform_handle_of(handle), EMBED_NULL, 0u, EMBED_NULL, &waiting, EMBED_NULL))
     {
         // a pipe whose every writer closed answers the peek with an error, as its end
         *ended = 1;
@@ -809,7 +812,7 @@ unsigned long long platform_program_read_ready(unsigned long long handle, void *
     // a piece is at max what waits, which a DWORD counts
     const DWORD chunk = (DWORD)((capacity < (unsigned long long)waiting) ? capacity : (unsigned long long)waiting);
     DWORD read = 0u;
-    if (!ReadFile(platform_handle_of(handle), piece, chunk, &read, NULL))
+    if (!ReadFile(platform_handle_of(handle), piece, chunk, &read, EMBED_NULL))
     {
         *ended = 1;
         return 0ULL;
@@ -828,36 +831,36 @@ static SHORT platform_terminal_extent(unsigned int count)
 int platform_program_terminal(const PlatformStart *start, unsigned int cols, unsigned int rows,
                               PlatformProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
     if (!platform_programs_open())
     {
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
         return 0;
     }
     PlatformStartCell *const cell = platform_start_prepared(start);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
-    HANDLE in_read = NULL;
-    HANDLE in_write = NULL;
-    HANDLE out_read = NULL;
-    HANDLE out_write = NULL;
-    HPCON console = NULL;
+    HANDLE in_read = EMBED_NULL;
+    HANDLE in_write = EMBED_NULL;
+    HANDLE out_read = EMBED_NULL;
+    HANDLE out_write = EMBED_NULL;
+    HPCON console = EMBED_NULL;
     const COORD size = {platform_terminal_extent(cols), platform_terminal_extent(rows)};
-    int made = CreatePipe(&in_read, &in_write, NULL, 0u) && CreatePipe(&out_read, &out_write, NULL, 0u) &&
+    int made = CreatePipe(&in_read, &in_write, EMBED_NULL, 0u) && CreatePipe(&out_read, &out_write, EMBED_NULL, 0u) &&
                SUCCEEDED(CreatePseudoConsole(size, in_read, out_write, 0u, &console));
     SIZE_T attributes_size = 0u;
-    (void)InitializeProcThreadAttributeList(NULL, 1u, 0u, &attributes_size);
+    (void)InitializeProcThreadAttributeList(EMBED_NULL, 1u, 0u, &attributes_size);
     // Explicit cast takes the cell's words as the attribute list that they hold
     const LPPROC_THREAD_ATTRIBUTE_LIST attributes = (LPPROC_THREAD_ATTRIBUTE_LIST)(void *)cell->attributes;
-    const int list_entries = made && (attributes_size <= sizeof(cell->attributes)) &&
+    const int list_entries = made && (attributes_size <= EMBED_SIZEOF(cell->attributes)) &&
                              InitializeProcThreadAttributeList(attributes, 1u, 0u, &attributes_size);
     made = list_entries && UpdateProcThreadAttribute(attributes, 0u, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, console,
-                                                     sizeof(console), NULL, NULL);
+                                                     EMBED_SIZEOF(console), EMBED_NULL, EMBED_NULL);
     STARTUPINFOEXW startup;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .val = 0, .bytes = sizeof(startup));
-    startup.StartupInfo.cb = sizeof(startup);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .val = 0, .bytes = EMBED_SIZEOF(startup));
+    startup.StartupInfo.cb = EMBED_SIZEOF(startup);
     startup.lpAttributeList = attributes;
     // The startup names none of the shell's standard handles, and the shell then takes the pseudo-console's. A child
     // that names none of its own takes its parent's where its parent redirects those, and writes past the terminal
@@ -866,10 +869,11 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
     startup.StartupInfo.hStdOutput = INVALID_HANDLE_VALUE;
     startup.StartupInfo.hStdError = INVALID_HANDLE_VALUE;
     PROCESS_INFORMATION process;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = sizeof(process));
-    made = made && CreateProcessW(NULL, cell->wide, NULL, NULL, FALSE,
-                                  EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, cell->block,
-                                  (start->folder != NULL) ? cell->folder : NULL, &startup.StartupInfo, &process);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = EMBED_SIZEOF(process));
+    made = made &&
+           CreateProcessW(EMBED_NULL, cell->wide, EMBED_NULL, EMBED_NULL, FALSE,
+                          EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, cell->block,
+                          (start->folder != EMBED_NULL) ? cell->folder : EMBED_NULL, &startup.StartupInfo, &process);
     const DWORD error = GetLastError();
     if (list_entries)
     {
@@ -883,7 +887,7 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
     {
         const HANDLE own_ends[2] = {in_write, out_read};
         platform_handles_closed(own_ends, 2u);
-        if (console != NULL)
+        if (console != EMBED_NULL)
         {
             ClosePseudoConsole(console);
         }
@@ -896,7 +900,7 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
     program->out = platform_handle_word(out_read);
     program->in = platform_handle_word(in_write);
     // Explicit cast carries the pseudo-console's handle as the integer of the record
-    program->group = (unsigned long long)(uintptr_t)console;
+    program->group = (unsigned long long)(embed_address)console;
     return 1;
 }
 
@@ -904,7 +908,7 @@ int platform_program_terminal_sized(const PlatformProgram *program, unsigned int
 {
     const COORD size = {platform_terminal_extent(cols), platform_terminal_extent(rows)};
     // Explicit cast reads the integer of the record back as the pseudo-console
-    return (program->group != 0ULL) && SUCCEEDED(ResizePseudoConsole((HPCON)(uintptr_t)program->group, size));
+    return (program->group != 0ULL) && SUCCEEDED(ResizePseudoConsole((HPCON)(embed_address)program->group, size));
 }
 
 void platform_program_terminal_hung_up(const PlatformProgram *program)
@@ -917,7 +921,7 @@ void platform_program_terminal_closed(PlatformProgram *program)
     if (program->group != 0ULL)
     {
         // Explicit cast reads the integer of the record back as the pseudo-console
-        ClosePseudoConsole((HPCON)(uintptr_t)program->group);
+        ClosePseudoConsole((HPCON)(embed_address)program->group);
     }
     program->group = 0ULL;
 }
@@ -931,7 +935,7 @@ int platform_program_written(unsigned long long handle, const void *bytes, unsig
         DWORD written = 0u;
         // a piece is at max a gibibyte, which a DWORD counts
         const DWORD chunk = (DWORD)((size < (1ULL << 30u)) ? size : (1ULL << 30u));
-        if (!WriteFile(platform_handle_of(handle), at, chunk, &written, NULL) || (written == 0u))
+        if (!WriteFile(platform_handle_of(handle), at, chunk, &written, EMBED_NULL) || (written == 0u))
         {
             return 0;
         }
@@ -955,7 +959,7 @@ unsigned long long platform_program_read(unsigned long long handle, void *piece,
     DWORD read = 0u;
     // a piece is at max a gibibyte, which a DWORD counts
     const DWORD chunk = (DWORD)((capacity < (1ULL << 30u)) ? capacity : (1ULL << 30u));
-    if ((handle == 0ULL) || !ReadFile(platform_handle_of(handle), piece, chunk, &read, NULL))
+    if ((handle == 0ULL) || !ReadFile(platform_handle_of(handle), piece, chunk, &read, EMBED_NULL))
     {
         return 0ULL;
     }
@@ -965,7 +969,8 @@ unsigned long long platform_program_read(unsigned long long handle, void *piece,
 unsigned long long platform_program_waiting(unsigned long long handle)
 {
     DWORD waiting = 0u;
-    if ((handle == 0ULL) || !PeekNamedPipe(platform_handle_of(handle), NULL, 0u, NULL, &waiting, NULL))
+    if ((handle == 0ULL) ||
+        !PeekNamedPipe(platform_handle_of(handle), EMBED_NULL, 0u, EMBED_NULL, &waiting, EMBED_NULL))
     {
         return 0ULL;
     }
@@ -1012,7 +1017,7 @@ void platform_program_closed(PlatformProgram *program)
                                platform_handle_of(program->err),     platform_handle_of(program->group),
                                platform_handle_of(program->in),      platform_handle_of(program->held)};
     platform_handles_closed(handles, 6u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
 }
 
 void platform_program_killed(const PlatformProgram *program)
@@ -1029,12 +1034,12 @@ int platform_program_interrupted(const PlatformProgram *program)
 void platform_program_tree_ended(unsigned long long id)
 {
     char number[24];
-    VerbaLinea line = mmgr_line_over(number, sizeof(number));
+    VerbaLinea line = mmgr_line_over(number, EMBED_SIZEOF(number));
     mmgr_line_decimal(&line, id, 1u);
     (void)mmgr_line_finish(&line);
-    const char *const words[6] = {"taskkill", "/T", "/F", "/PID", number, NULL};
+    const char *const words[6] = {"taskkill", "/T", "/F", "/PID", number, EMBED_NULL};
     char why[PLATFORM_PATH_BYTES];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const PlatformStart start = {.words = words, .detached = 1, .err_msg = &err_msg};
     PlatformProgram killer;
     if (platform_program_started(&start, &killer))

@@ -30,7 +30,7 @@ int program_main(int argc, char **argv)
     VerbaLinea *const line = &results.line;
 
     SimCamera camera;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = sizeof(camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = EMBED_SIZEOF(camera), .val = 0);
     camera.offset = 100ULL;
     camera.gain = 1ULL;
     camera.read_square = 3ULL;
@@ -39,27 +39,28 @@ int program_main(int argc, char **argv)
 
     const unsigned long long extent[ROOT_EXTENTS][4] = {{4ULL, 12ULL, 48ULL, 48ULL}, {3ULL, 13ULL, 37ULL, 41ULL}};
     RootVolume volume[ROOT_EXTENTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = volume, .bytes = sizeof(volume), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = volume, .bytes = EMBED_SIZEOF(volume), .val = 0);
     // The device lanes of both volumes, the tower's pool for the larger, and the tower's table of the widest edge. The
     // first program of each volume takes an edge of the widest. Beside them goes a render. The crystal's code runs on
     // the host and takes no room of the device
-    unsigned long long declared = platform_cell_bytes((unsigned long long)ROOT_TABLE_CAPACITY * sizeof(unsigned int));
+    unsigned long long declared =
+        platform_cell_bytes((unsigned long long)ROOT_TABLE_CAPACITY * EMBED_SIZEOF(unsigned int));
     unsigned long long lanes_max = 0ULL;
     unsigned long long render = 0ULL;
     for (unsigned int shaped = 0u; shaped < ROOT_EXTENTS; shaped += 1u)
     {
         root_volume_shaped(&volume[shaped], extent[shaped]);
-        declared += platform_cell_bytes(volume[shaped].lanes * sizeof(unsigned short));
+        declared += platform_cell_bytes(volume[shaped].lanes * EMBED_SIZEOF(unsigned short));
         lanes_max = (volume[shaped].lanes > lanes_max) ? volume[shaped].lanes : lanes_max;
         const unsigned long long bytes = sim_render_bytes(&volume[shaped].scene, 0);
         render = (bytes > render) ? bytes : render;
     }
     declared += tower_reserve_bytes(lanes_max) + render;
-    int ok = sim_job_submit(&results, "root_universal", 0, NULL, declared);
+    int ok = sim_job_submit(&results, "root_universal", 0, EMBED_NULL, declared);
     if (ok != 0)
     {
         EngineError reserve_error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
         ok = tower_reserve(lanes_max, ROOT_TABLE_CAPACITY, &reserve_error);
         sim_check(&results, ok, "the tower's pool and edge table are reserved once, for the larger volume");
     }
@@ -68,20 +69,20 @@ int program_main(int argc, char **argv)
         ok = ok && root_volume_open(&results, &volume[shaped]);
     }
     RootProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     for (unsigned int at = 0u; at < ROOT_EDGES_MAX; at += 1u)
     {
         program.table[at] =
-            (unsigned int *)platform_cell_taken((embed_word)ROOT_TABLE_CAPACITY * sizeof(unsigned int),
+            (unsigned int *)platform_cell_taken((embed_word)ROOT_TABLE_CAPACITY * EMBED_SIZEOF(unsigned int),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        ok = ok && (program.table[at] != NULL);
+        ok = ok && (program.table[at] != EMBED_NULL);
     }
     int *crystal[4];
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        crystal[at] = (int *)platform_cell_taken((embed_word)lanes_max * sizeof(int), platform_place_g_program_owner,
-                                                 PLATFORM_TIER_TEMPORARY);
-        ok = ok && (crystal[at] != NULL);
+        crystal[at] = (int *)platform_cell_taken((embed_word)lanes_max * EMBED_SIZEOF(int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ok = ok && (crystal[at] != EMBED_NULL);
     }
     sim_check(&results, ok, "the sim's tables and crystals were allocated");
 
@@ -111,13 +112,13 @@ int program_main(int argc, char **argv)
             ok = root_volume_render(&results, here, &camera);
             unsigned long long bits = 0ULL;
             int exact = 0;
-            ok = ok && root_crystal_trip(&results, here, NULL, 0u, crystal[0], &bits, &exact);
+            ok = ok && root_crystal_trip(&results, here, EMBED_NULL, 0u, crystal[0], &bits, &exact);
             plain_exact += (exact != 0) ? 1ULL : 0ULL;
             root_program_draw(&program, here->floors, sim_draw(camera.key, ROOT_PROGRAM_PURPOSE), drawn == 0u);
             ok = ok && root_crystal_trip(&results, here, program.edge, program.count, crystal[1], &bits, &exact);
             edged_exact += (exact != 0) ? 1ULL : 0ULL;
             changed += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = crystal[0], .other = crystal[1],
-                                   .bytes = (embed_word)here->lanes * sizeof(int)) != 0)
+                                   .bytes = (embed_word)here->lanes * EMBED_SIZEOF(int)) != 0)
                            ? 1ULL
                            : 0ULL;
             edge_count += program.count;
@@ -180,7 +181,7 @@ int program_main(int argc, char **argv)
         ok = ok && root_lift_crystal(&results, folded, &single, 1u, crystal[1]);
         ok = ok && root_lift_crystal(&results, folded, swapped, 2u, crystal[2]);
         ok = ok && root_lift_crystal(&results, folded, split, 2u, crystal[3]);
-        const embed_word bytes = (embed_word)folded->lanes * sizeof(int);
+        const embed_word bytes = (embed_word)folded->lanes * EMBED_SIZEOF(int);
         folds += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = crystal[0], .other = crystal[1], .bytes = bytes) == 0)
                      ? 1ULL
                      : 0ULL;
@@ -212,7 +213,7 @@ int program_main(int argc, char **argv)
     const unsigned int place_last[ROOT_PLACES] = {0u, floors / 2u, floors, floors};
     unsigned long long plain_bits = 0ULL;
     unsigned long long cost[ROOT_COST_WIDTHS][ROOT_PLACES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cost, .bytes = sizeof(cost), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cost, .bytes = EMBED_SIZEOF(cost), .val = 0);
     unsigned long long trips = 0ULL;
     unsigned long long exact_trips = 0ULL;
     for (unsigned int drawn = 0u; ok && (drawn < ROOT_COST_VOLUMES); drawn += 1u)
@@ -221,7 +222,7 @@ int program_main(int argc, char **argv)
         ok = root_volume_render(&results, folded, &camera);
         unsigned long long bits = 0ULL;
         int exact = 0;
-        ok = ok && root_crystal_trip(&results, folded, NULL, 0u, NULL, &bits, &exact);
+        ok = ok && root_crystal_trip(&results, folded, EMBED_NULL, 0u, EMBED_NULL, &bits, &exact);
         plain_bits += bits;
         trips += 1ULL;
         exact_trips += (exact != 0) ? 1ULL : 0ULL;
@@ -231,7 +232,7 @@ int program_main(int argc, char **argv)
             {
                 root_program_place(&program, width[wide], place_first[placed], place_last[placed],
                                    sim_draw(camera.key, (wide * ROOT_PLACES) + placed));
-                ok = root_crystal_trip(&results, folded, program.edge, program.count, NULL, &bits, &exact);
+                ok = root_crystal_trip(&results, folded, program.edge, program.count, EMBED_NULL, &bits, &exact);
                 cost[wide][placed] += bits;
                 trips += 1ULL;
                 exact_trips += (exact != 0) ? 1ULL : 0ULL;

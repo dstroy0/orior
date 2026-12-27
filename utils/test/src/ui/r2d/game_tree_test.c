@@ -138,7 +138,7 @@ static int row_is(unsigned int at, const char *name, unsigned int kind, unsigned
 {
     R2dGameTreeRow row;
     return EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = row.name, .other = name, .cap = sizeof(row.name)}) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = row.name, .other = name, .cap = EMBED_SIZEOF(row.name)}) &&
            (row.kind == kind) && (row.depth == depth);
 }
 
@@ -281,7 +281,7 @@ static void lines_replaced(unsigned long long from, unsigned long long to, const
 static void undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg) &&
                   editor_stepped(),
               "the view takes the undo, and the step reads it");
@@ -491,11 +491,11 @@ static void eyes_checked(void)
     cli_check(eye_is(8u, 1u, 0u) && eye_is(6u, 0u, 0u) && !red_at(26, 12), "an edit of the game keeps the eyes");
     lines_replaced(9ULL, 10ULL, "");
     cli_check(eye_is(6u, 1u, 0u) && !red_at(26, 12), "and the eye stays off after the next one");
-    EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = EMBED_NULL);
     (void)editor_stepped();
     cli_check(eye_is(6u, 1u, 0u) && red_at(26, 12) && (eyes_read().opened == 1u) && (eyes_read().hidden == 1u),
               "the switch of the eyes shows each row, and the eyes keep their states");
-    EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = EMBED_NULL);
     (void)editor_stepped();
     cli_check(!red_at(26, 12), "the switch hides it again");
     eye_pressed(4u, MOD_ALT);
@@ -575,7 +575,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);

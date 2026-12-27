@@ -43,9 +43,9 @@ void test_a_call_parses_with_its_three_arguments(void)
 {
     static const char s_call[] = "os.path.join(ROOT, 'a', \"b\")";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .py = &s_py,
-                                .size = sizeof(s_call)));
+                                .size = EMBED_SIZEOF(s_call)));
     const unsigned int expr = EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .py = &s_py,
-                                         .text = s_call, .length = sizeof(s_call) - 1u);
+                                         .text = s_call, .length = EMBED_SIZEOF(s_call) - 1u);
     TEST_ASSERT_NOT_EQUAL(CLI_PY_NONE, expr);
     TEST_ASSERT_EQUAL_INT(CLI_EXPR_CALL, s_py.expr[expr].type);
     TEST_ASSERT_EQUAL_UINT(3u, s_py.expr[expr].count);
@@ -56,9 +56,9 @@ void test_an_f_string_does_not_parse(void)
 {
     static const char s_text[] = "f\"{ROOT}/x\"";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .py = &s_py,
-                                .size = sizeof(s_text)));
+                                .size = EMBED_SIZEOF(s_text)));
     TEST_ASSERT_EQUAL_UINT(CLI_PY_NONE, EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx,
-                                                   .py = &s_py, .text = s_text, .length = sizeof(s_text) - 1u));
+                                                   .py = &s_py, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u));
     cli_py_read_state_free(&s_py);
 }
 
@@ -66,9 +66,9 @@ void test_a_tuple_parses_with_its_two_items(void)
 {
     static const char s_text[] = "(HERE, PROOFING)";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .py = &s_py,
-                                .size = sizeof(s_text)));
+                                .size = EMBED_SIZEOF(s_text)));
     const unsigned int expr = EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .py = &s_py,
-                                         .text = s_text, .length = sizeof(s_text) - 1u);
+                                         .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u);
     TEST_ASSERT_NOT_EQUAL(CLI_PY_NONE, expr);
     TEST_ASSERT_EQUAL_INT(CLI_EXPR_MANY, s_py.expr[expr].type);
     TEST_ASSERT_EQUAL_UINT(2u, s_py.expr[expr].count);

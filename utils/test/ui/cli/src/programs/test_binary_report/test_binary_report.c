@@ -32,7 +32,7 @@ static void number_append(unsigned int at, unsigned long long value, unsigned in
 // a Windows program of one section that imports the `count` names, the last of them delay-loaded, into s_bytes
 static void windows_program_written(const char *const *names, unsigned int count)
 {
-    memor.set(&(MemoriaCfg){.dst = s_bytes, .val = 0, .bytes = sizeof(s_bytes)});
+    memor.set(&(MemoriaCfg){.dst = s_bytes, .val = 0, .bytes = EMBED_SIZEOF(s_bytes)});
     memor.cpy(&(MemoriaCfg){.dst = s_bytes, .src = "MZ", .bytes = 2u});
     number_append(0x3Cu, 0x80u, 4u);
     memor.cpy(&(MemoriaCfg){.dst = s_bytes + 0x80u, .src = "PE\0\0", .bytes = 4u});
@@ -66,7 +66,7 @@ static void windows_program_written(const char *const *names, unsigned int count
 }
 
 static char s_lines[1u << 14u];
-static VerbaLinea s_report_lines = {s_lines, sizeof(s_lines), 0ULL};
+static VerbaLinea s_report_lines = {s_lines, EMBED_SIZEOF(s_lines), 0ULL};
 static char s_copied[256];
 static char s_program[PATH_MAX_LEN];
 static char s_app[PATH_MAX_LEN];
@@ -86,19 +86,19 @@ static void name_copied(const EachNameCfg *args)
     mmgr_line_ch(copied, '\n');
 }
 
-// the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not NULL
+// the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not EMBED_NULL
 static void assert_found(const char *name, unsigned int found, const char *by)
 {
-    const CliLibrary *library = NULL;
-    for (unsigned int at = 0u; (library == NULL) && (at < s_report.libraries); at += 1u)
+    const CliLibrary *library = EMBED_NULL;
+    for (unsigned int at = 0u; (library == EMBED_NULL) && (at < s_report.libraries); at += 1u)
     {
         library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = POOL_BYTES})
                       ? &s_report.library[at]
-                      : NULL;
+                      : EMBED_NULL;
     }
     TEST_ASSERT_NOT_NULL_MESSAGE(library, name);
     TEST_ASSERT_EQUAL_UINT(found, library->found);
-    if (by != NULL)
+    if (by != EMBED_NULL)
     {
         TEST_ASSERT_EQUAL_STRING(by, library->by);
     }
@@ -122,11 +122,11 @@ static void program_read(void)
     windows_program_written(s_helper, 2u);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                                .bytes = s_bytes, .size = sizeof(s_bytes)));
+                                .bytes = s_bytes, .size = EMBED_SIZEOF(s_bytes)));
     windows_program_written(s_main, 3u);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_app, .relative = "main.exe", .joined = s_program);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_program,
-                                .bytes = s_bytes, .size = sizeof(s_bytes)));
+                                .bytes = s_bytes, .size = EMBED_SIZEOF(s_bytes)));
     // the tools folder handed as orior's PATH in a movable cell, as the process hands its folders
     const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(PATH_MAX_LEN, g_text_owner);
     TEST_ASSERT_NOT_NULL(folders);
@@ -143,8 +143,8 @@ void setUp(void)
 {
     cli_unity_begun();
 #if defined(_WIN32)
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = sizeof(s_report)});
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = EMBED_SIZEOF(s_report)});
 #endif
 }
 
@@ -156,7 +156,7 @@ void test_windows_the_library_only_impero_finds_is_reported(void)
 {
 #if defined(_WIN32)
     program_read();
-    const QuerySink sink = {report_line_recorded, NULL};
+    const QuerySink sink = {report_line_recorded, EMBED_NULL};
     s_report_lines.at = 0ULL;
     EMBED_CALL(cli_binary_report.report_print, CliBinaryReportCfg, .report_read = &s_report, .sink = sink);
     (void)mmgr_line_finish(&s_report_lines);
@@ -183,10 +183,11 @@ void test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing(void)
     }
     s_long[PATH_MAX_LEN] = '\0';
     char why[2u * PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int copied = 0u;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_long, .report_read = &s_none,
-                                 .copied = copied_counted, .context = &copied, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_long,
+                                 .report_read = &s_none, .copied = copied_counted, .context = &copied,
+                                 .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_UINT(0u, copied);
     CLI_TEST_ASSERT_CONTAINS(": its path is longer than impero reads a program at", why);
@@ -197,7 +198,7 @@ void test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program(v
 #if defined(_WIN32)
     char path[PATH_MAX_LEN];
     program_read();
-    VerbaLinea copied = {s_copied, sizeof(s_copied), 0ULL};
+    VerbaLinea copied = {s_copied, EMBED_SIZEOF(s_copied), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_program,
                                 .report_read = &s_report, .copied = name_copied, .context = &copied,
                                 .err_msg = &s_err_msg));

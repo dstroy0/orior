@@ -39,7 +39,7 @@ EMBED_INLINE int pg_read(const PgCtx *args)
         if (args->pg->start == args->pg->end)
         {
             const long long got = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->pg->socket,
-                                             .bytes_out = args->pg->in, .capacity = sizeof(args->pg->in));
+                                             .bytes_out = args->pg->in, .capacity = EMBED_SIZEOF(args->pg->in));
             if (got <= 0LL)
             {
                 return 0;
@@ -49,7 +49,7 @@ EMBED_INLINE int pg_read(const PgCtx *args)
         }
         const unsigned long long have = args->pg->end - args->pg->start;
         const unsigned long long piece = (have < args->size - at) ? have : args->size - at;
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = args->out + at, .src = args->pg->in + args->pg->start, .bytes = (embed_word)piece});
@@ -65,7 +65,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     unsigned char *type = args->type;
     CliDbFailure *failure = args->failure;
     unsigned char head[5];
-    if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = head, .size = sizeof(head)))
+    if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = head, .size = EMBED_SIZEOF(head)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = command_line_message("mysql.connection-broke-server-closed"));
@@ -74,12 +74,12 @@ int cli_pg_message(const CliPgTypeCtx *args)
     const unsigned long long length = ((unsigned long long)head[1] << 24u) | ((unsigned long long)head[2] << 16u) |
                                       ((unsigned long long)head[3] << 8u) | (unsigned long long)head[4];
     const unsigned long long size = (length > 4ULL) ? length - 4ULL : 0ULL;
-    if (size > sizeof(args->pg->message))
+    if (size > EMBED_SIZEOF(args->pg->message))
     {
         // the call reads past a message larger than the capacity. Thus the connection reads on from the next
-        (void)EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = NULL, .size = size);
+        (void)EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = EMBED_NULL, .size = size);
         char msg_buf[160];
-        VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
+        VerbaLinea line = {msg_buf, EMBED_SIZEOF(msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "pg.message-bytes-past-capacity",
                                                .out = &line,
                                                .number_names = (const char *const[]){"size"},
@@ -112,7 +112,7 @@ int cli_pg_send(const CliPgFailureTypeCtx *args)
                                    (unsigned char)((length >> 16u) & 0xffu), (unsigned char)((length >> 8u) & 0xffu),
                                    (unsigned char)(length & 0xffu)};
     int sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket, .bytes = head,
-                          .size = sizeof(head));
+                          .size = EMBED_SIZEOF(head));
     for (unsigned int at = 0u; sent && (at < args->count); at += 1u)
     {
         sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket,
@@ -128,16 +128,16 @@ int cli_pg_send(const CliPgFailureTypeCtx *args)
 
 void cli_pg_failure_get(const CliPgCtx *args)
 {
-    if (args->failure == NULL)
+    if (args->failure == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = sizeof(*args->failure)});
+    memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = EMBED_SIZEOF(*args->failure)});
     for (unsigned long long at = 0ULL; at < args->size;)
     {
         const unsigned char *const nul =
             memor.chr(&(MemoriaCfg){.src = args->body + at, .val = 0, .bytes = (embed_word)(args->size - at)});
-        const unsigned long long end = (nul != NULL) ? (unsigned long long)(nul - args->body) : args->size;
+        const unsigned long long end = (nul != EMBED_NULL) ? (unsigned long long)(nul - args->body) : args->size;
         const unsigned long long type = at;
         at = end + 1ULL;
         if (end <= type)
@@ -164,13 +164,13 @@ void cli_pg_failure_get(const CliPgCtx *args)
             break;
         }
         default: {
-            field = NULL;
+            field = EMBED_NULL;
             break;
         }
         }
         const unsigned long long capacity =
-            (args->body[type] == 'C') ? sizeof(args->failure->code) : sizeof(args->failure->message);
-        if (field != NULL)
+            (args->body[type] == 'C') ? EMBED_SIZEOF(args->failure->code) : EMBED_SIZEOF(args->failure->message);
+        if (field != EMBED_NULL)
         {
             VerbaLinea line = {field, capacity, 0ULL};
             EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
@@ -199,7 +199,7 @@ void cli_pg_parameter_store(const CliPgBodyCtx *args)
 {
     const unsigned char *const nul =
         memor.chr(&(MemoriaCfg){.src = args->body, .val = 0, .bytes = (embed_word)args->size});
-    if ((nul == NULL) || (args->pg->parameters == CLI_PG_PARAMETERS))
+    if ((nul == EMBED_NULL) || (args->pg->parameters == CLI_PG_PARAMETERS))
     {
         return;
     }
@@ -208,7 +208,7 @@ void cli_pg_parameter_store(const CliPgBodyCtx *args)
     const unsigned char *const value_end =
         memor.chr(&(MemoriaCfg){.src = value, .val = 0, .bytes = (embed_word)(args->size - key - 1u)});
     const unsigned long long value_size =
-        (value_end != NULL) ? (unsigned long long)(value_end - value) : args->size - key - 1u;
+        (value_end != EMBED_NULL) ? (unsigned long long)(value_end - value) : args->size - key - 1u;
     unsigned int place = args->pg->parameters;
     for (unsigned int at = 0u; at < args->pg->parameters; at += 1u)
     {
@@ -247,8 +247,8 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     CliDbFailure *failure = args->failure;
     char address[NAME_MAX_LEN + 16u];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea named = {address, sizeof(address), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea named = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&named, args->host);
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, args->port, 1u);
@@ -258,24 +258,24 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     {
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
-        return NULL;
+        return EMBED_NULL;
     }
-    CliPg *pg = NULL;
+    CliPg *pg = EMBED_NULL;
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                  (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
-    pg = (place < CLI_PG_LINKS) ? &s_places[place] : NULL;
-    if (pg != NULL)
+                                                  (unsigned char *)s_places, EMBED_SIZEOF(s_places[0]), &stamp);
+    pg = (place < CLI_PG_LINKS) ? &s_places[place] : EMBED_NULL;
+    if (pg != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = pg, .val = 0, .bytes = sizeof(*pg)});
+        memor.set(&(MemoriaCfg){.dst = pg, .val = 0, .bytes = EMBED_SIZEOF(*pg)});
         pg->place = place;
         s_stamps[place] = stamp;
     }
-    if (pg == NULL)
+    if (pg == EMBED_NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("pg.impero-many-postgresql-connections"));
-        return NULL;
+        return EMBED_NULL;
     }
     pg->start = 0ULL;
     pg->end = 0ULL;
@@ -293,9 +293,9 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
-        mmgr_buf_zero(pg, sizeof(*pg));
+        mmgr_buf_zero(pg, EMBED_SIZEOF(*pg));
         ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &pg->socket, .milliseconds = within);
     if (!EMBED_CALL(cli_pg_failure_password_internal.signed_in, CliPgFailurePasswordCtx, .pg = pg, .host = args->host,
@@ -304,9 +304,9 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     {
         EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &pg->socket);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
-        mmgr_buf_zero(pg, sizeof(*pg));
+        mmgr_buf_zero(pg, EMBED_SIZEOF(*pg));
         ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &pg->socket, .milliseconds = 0u);
     return pg;
@@ -316,10 +316,10 @@ void cli_pg_close(const CliPgFailureSqlCfg *args)
 {
     CliDbFailure failure;
     (void)EMBED_CALL(cli_pg_failure_type_internal.send, CliPgFailureTypeCtx, .pg = args->pg, .type_value = 'X',
-                     .parts = NULL, .sizes = NULL, .count = 0u, .failure = &failure);
+                     .parts = EMBED_NULL, .sizes = EMBED_NULL, .count = 0u, .failure = &failure);
     EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &args->pg->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
     const unsigned int place = args->pg->place;
-    mmgr_buf_zero(args->pg, sizeof(*args->pg));
+    mmgr_buf_zero(args->pg, EMBED_SIZEOF(*args->pg));
     ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

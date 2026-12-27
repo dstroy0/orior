@@ -29,7 +29,7 @@ static R2dConsoleRow *console_at(unsigned int at)
 // The `length` bytes at `text` as the text of `row`. A text with no room for all of its bytes ends with s_cut
 static void console_written(R2dConsoleRow *row, const char *text, embed_word length)
 {
-    const embed_word end = sizeof(s_cut) - 1u;
+    const embed_word end = EMBED_SIZEOF(s_cut) - 1u;
     const int cut = length >= R2D_CONSOLE_BYTES;
     const embed_word bytes = cut ? (R2D_CONSOLE_BYTES - 1u - end) : length;
     VerbaLinea line = mmgr_line_over(row->text, R2D_CONSOLE_BYTES);

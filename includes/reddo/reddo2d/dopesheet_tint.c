@@ -86,11 +86,12 @@ static int tint_key_put(const Reddo2dKey *key, StatementLine line, int tint, Ver
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = verb, .cap = REDDO2D_CHAIN_BYTES);
     const char *const open = skeleton_key_bracket(line);
     // the brackets of a color hold no name
-    const char *const close = (open != NULL)
+    const char *const close = (open != EMBED_NULL)
                                   ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
                                                .cap = (embed_word)((line.text + line.length) - open), .byte = ')')
-                                  : NULL;
-    if ((open == NULL) || (close == NULL) || (close < open) || ((unsigned long long)(open - line.text) <= verb_length))
+                                  : EMBED_NULL;
+    if ((open == EMBED_NULL) || (close == EMBED_NULL) || (close < open) ||
+        ((unsigned long long)(open - line.text) <= verb_length))
     {
         return 0;
     }
@@ -146,7 +147,7 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
         // each line has one statement, and thus one key at most
-        const Reddo2dKey *key = NULL;
+        const Reddo2dKey *key = EMBED_NULL;
         for (unsigned int each = 0u; each < 2u; each += 1u)
         {
             if ((keys[each] < skeleton->count.keys) && (skeleton->keys[keys[each]].line == number))
@@ -155,7 +156,7 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args)
                 keys[each] = tint_key_next(args, timelines[each], keys[each] + 1u);
             }
         }
-        const int keyed = key != NULL;
+        const int keyed = key != EMBED_NULL;
         if ((number == slot_line) || keyed)
         {
             // the blanks before a statement stay
@@ -163,9 +164,9 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args)
         }
         if (number == slot_line)
         {
-            put =
-                EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = line.text, .length = line.length,
-                           .key_word = "dark", .value_word = (args->tint != 0u) ? TINT_BLACK : NULL, .out = args->out);
+            put = EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = line.text, .length = line.length,
+                             .key_word = "dark", .value_word = (args->tint != 0u) ? TINT_BLACK : EMBED_NULL,
+                             .out = args->out);
             mmgr_line_ch(args->out, '\n');
         }
         else if (keyed)

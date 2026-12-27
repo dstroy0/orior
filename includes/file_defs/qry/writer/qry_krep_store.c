@@ -15,21 +15,21 @@ int krep_store_written(const char *path, const void *bytes, unsigned long long s
 
 int krep_store_taken(const char *path, const unsigned char **bytes, unsigned long long *size, int *mapped)
 {
-    *mapped = (qry_member_run() == NULL);
+    *mapped = (qry_member_run() == EMBED_NULL);
     if (*mapped)
     {
         *bytes = platform_file_mapped(path, size);
-        return *bytes != NULL;
+        return *bytes != EMBED_NULL;
     }
     return qry_member_file_blob(path, bytes, size);
 }
 
 int krep_store_whole(void)
 {
-    return qry_member_run() != NULL;
+    return qry_member_run() != EMBED_NULL;
 }
 
 int krep_store_sealed(const char *path)
 {
-    return (qry_member_run() == NULL) && ksg_type_sealed(path);
+    return (qry_member_run() == EMBED_NULL) && ksg_type_sealed(path);
 }

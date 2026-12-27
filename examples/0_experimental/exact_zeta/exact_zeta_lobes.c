@@ -84,7 +84,7 @@ static const char *truth(int value)
  */
 static void *lobes_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -131,8 +131,8 @@ static void curve_coefficients(ZetaRow gammas[CURVES + 1])
         ZetaRow raw;
         rs_curve_gamma(&curve, n, TERMS_MAX, &raw, PLATFORM_TIER_TEMPORARY);
         embed_word last = 0u;
-        OriorExactInteger *const binary = (OriorExactInteger *)lobes_memory(
-            platform_cell_taken(raw.count * sizeof(*binary), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        OriorExactInteger *const binary = (OriorExactInteger *)lobes_memory(platform_cell_taken(
+            raw.count * EMBED_SIZEOF(*binary), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word j = 0u; j < raw.count; j += 1u)
         {
             OriorExactInteger shifted;
@@ -190,14 +190,14 @@ static void log_constants(OriorExactInteger *lambda, OriorExactInteger cs[LOG_TE
 static void put_mantissa(PlatformFile *handle, const OriorExactInteger *value)
 {
     const embed_i64 count = (z_bit_length(value) + 31) / 32;
-    platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
+    platform_file_write_items(&count, EMBED_SIZEOF(embed_i64), 1u, handle);
     if (count > 0)
     {
         // The limb count is within the width.
-        platform_file_write_items(value->limb, sizeof(embed_u32), (embed_word)count, handle);
+        platform_file_write_items(value->limb, EMBED_SIZEOF(embed_u32), (embed_word)count, handle);
     }
     const embed_i64 sign = value->sign;
-    platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
+    platform_file_write_items(&sign, EMBED_SIZEOF(embed_i64), 1u, handle);
 }
 
 // the newest device program in the folders of the build, of the names that a search seeks
@@ -226,7 +226,7 @@ static void binary_heard(void *context, const char *name, int folder)
     for (unsigned int which = 0u; which < 2u; which += 1u)
     {
         char path[512];
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, "build/");
         mmgr_line_put_max(&path_line, name, 200u);
         mmgr_line_put(&path_line, "/");
@@ -271,16 +271,16 @@ static void lobes_build(char binary[512])
     }
     binary[0] = '\0';
     // the build writes its output to a log, and the last line of it names the program
-    const char *const build[3] = {"bash", LOBES_BUILD, NULL};
-    const long built = platform_program_run_in(build, NULL, "build/exact_zeta_lobes_build.txt",
+    const char *const build[3] = {"bash", LOBES_BUILD, EMBED_NULL};
+    const long built = platform_program_run_in(build, EMBED_NULL, "build/exact_zeta_lobes_build.txt",
                                                "build/exact_zeta_lobes_build_errors.txt", 0);
     PlatformFile *const made = platform_file_open("build/exact_zeta_lobes_build.txt", "r");
-    if (made == NULL)
+    if (made == EMBED_NULL)
     {
         zeta_stop("cannot run the build of the device program");
     }
     char line[512];
-    while (platform_file_text_read(line, sizeof(line), made) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), made) != EMBED_NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -330,20 +330,20 @@ typedef struct
 static void parse(const char *path, Stage *curves, Stage *logs)
 {
     PlatformFile *const handle = platform_file_open(path, "r");
-    if (handle == NULL)
+    if (handle == EMBED_NULL)
     {
         zeta_stop("the device wrote no output");
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = curves, .bytes = sizeof(*curves), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = logs, .bytes = sizeof(*logs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = curves, .bytes = EMBED_SIZEOF(*curves), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = logs, .bytes = EMBED_SIZEOF(*logs), .val = 0);
     static char line[1 << 20];
-    while (platform_file_text_read(line, sizeof(line), handle) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), handle) != EMBED_NULL)
     {
         char name[64] = {0};
         long long out_limbs = 0;
         PlatformFields scanned;
         if (!(platform_fields_text(&scanned, line) && platform_field_text(&scanned, "stage ") &&
-              platform_field_word(&scanned, name, 64u) && platform_field_word(&scanned, NULL, 0u) &&
+              platform_field_word(&scanned, name, 64u) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
               platform_field_i64(&scanned, &out_limbs)))
         {
             continue;
@@ -355,8 +355,8 @@ static void parse(const char *path, Stage *curves, Stage *logs)
         // The rows last past this call until program_main gives them back. No call below the caller holds that life:
         // the persistent tier
         stage->rows = (OriorExactInteger *)lobes_memory(platform_cell_cleared(
-            LANES, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-        while (platform_file_text_read(line, sizeof(line), handle) != NULL)
+            LANES, EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        while (platform_file_text_read(line, EMBED_SIZEOF(line), handle) != EMBED_NULL)
         {
             char field[32] = {0};
             long long offset = 0;
@@ -371,7 +371,7 @@ static void parse(const char *path, Stage *curves, Stage *logs)
             {
                 StageOutput *const output = &stage->outputs[stage->output_count];
                 {
-                    VerbaLinea buffer_line = mmgr_line_over(output->name, sizeof(output->name));
+                    VerbaLinea buffer_line = mmgr_line_over(output->name, EMBED_SIZEOF(output->name));
                     mmgr_line_put(&buffer_line, field);
                     (void)mmgr_line_finish(&buffer_line);
                 }
@@ -382,7 +382,7 @@ static void parse(const char *path, Stage *curves, Stage *logs)
         }
         for (int lane_index = 0; lane_index < LANES; lane_index += 1)
         {
-            if ((lane_index > 0) && (platform_file_text_read(line, sizeof(line), handle) == NULL))
+            if ((lane_index > 0) && (platform_file_text_read(line, EMBED_SIZEOF(line), handle) == EMBED_NULL))
             {
                 zeta_stop("the device output is short");
             }
@@ -399,7 +399,7 @@ static void parse(const char *path, Stage *curves, Stage *logs)
                 }
             }
         }
-        if (platform_file_text_read(line, sizeof(line), handle) != NULL)
+        if (platform_file_text_read(line, EMBED_SIZEOF(line), handle) != EMBED_NULL)
         {
             int host = 0;
             if (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "host ") &&
@@ -488,7 +488,7 @@ static ZetaRational check_curves(const Stage *stage, const ZetaRow gammas[CURVES
         {
             char name[16];
             {
-                VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+                VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
                 mmgr_line_put(&buffer_line, "curve");
                 mmgr_line_decimal_signed(&buffer_line, (long long)n);
                 (void)mmgr_line_finish(&buffer_line);
@@ -599,7 +599,7 @@ int program_main(int argument_count, char **arguments)
     char binary[512];
     if (argument_count > 1)
     {
-        VerbaLinea buffer_line = mmgr_line_over(binary, sizeof(binary));
+        VerbaLinea buffer_line = mmgr_line_over(binary, EMBED_SIZEOF(binary));
         mmgr_line_put(&buffer_line, arguments[1]);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -615,17 +615,17 @@ int program_main(int argument_count, char **arguments)
     const char *const given = "build/lobes_in.bin";
     const char *const taken = "build/lobes_out.txt";
     PlatformFile *const handle = platform_file_open(given, "wb");
-    if (handle == NULL)
+    if (handle == EMBED_NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
     const embed_i64 words[7] = {LANES, CHECKED, NU, B, CURVES, SCALE_BITS, LOG_TERMS};
-    platform_file_write_items(words, sizeof(embed_i64), 7u, handle);
+    platform_file_write_items(words, EMBED_SIZEOF(embed_i64), 7u, handle);
     for (int n = 0; n <= CURVES; n += 1)
     {
         // The coefficient count of a curve is at most 160.
         const embed_i64 count = (embed_i64)gammas[n].count;
-        platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
+        platform_file_write_items(&count, EMBED_SIZEOF(embed_i64), 1u, handle);
     }
     for (int n = 0; n <= CURVES; n += 1)
     {
@@ -641,14 +641,14 @@ int program_main(int argument_count, char **arguments)
     platform_file_close(handle);
     // the device program keeps the PTX of each record that it compiles
     (void)platform_environment_set("CYCLE_RECORD_RETAIN_PTX", "1");
-    const char *const run[4] = {binary, given, taken, NULL};
+    const char *const run[4] = {binary, given, taken, EMBED_NULL};
     if ((int)platform_program_run(run, "build/lobes_device.txt") != 0)
     {
         PlatformFile *const log = platform_file_open("build/lobes_device.txt", "r");
-        if (log != NULL)
+        if (log != EMBED_NULL)
         {
             static char text[4096];
-            const embed_word length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
+            const embed_word length = platform_file_read_items(text, 1u, EMBED_SIZEOF(text) - 1u, log);
             platform_file_close(log);
             text[length] = '\0';
             {

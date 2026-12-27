@@ -43,13 +43,13 @@ static void stored_against(const char *now)
                                 .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/shown.txt"));
     TEST_ASSERT_TRUE(EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key,
-                                .head_given = 1, .head = s_head, .head_size = sizeof(s_head) - 1u,
-                                .each = head_stored_each, .context = NULL));
+                                .head_given = 1, .head = s_head, .head_size = EMBED_SIZEOF(s_head) - 1u,
+                                .each = head_stored_each, .context = EMBED_NULL));
 }
 
 static void text_taken(const EachTextLengthCfg *args)
 {
-    VerbaLinea line = {s_read, sizeof(s_read), 0ULL};
+    VerbaLinea line = {s_read, EMBED_SIZEOF(s_read), 0ULL};
     (void)mmgr_line_put_n(&line, args->text, args->length);
     (void)mmgr_line_finish(&line);
 }
@@ -60,7 +60,7 @@ void test_the_change_of_a_line_comes_on_display_and_closes(void)
     unsigned int count = 0u;
     stored_against("ONE\ntwo\nthree\nfour\nFIVE\n");
     TEST_ASSERT_FALSE(cli_change_shown_read(&change, &count));
-    TEST_ASSERT_FALSE(cli_change_shown_at(NULL, 0ULL));
+    TEST_ASSERT_FALSE(cli_change_shown_at(EMBED_NULL, 0ULL));
     TEST_ASSERT_FALSE(cli_change_shown_at(s_key, 2ULL));
     TEST_ASSERT_EQUAL_UINT(CLI_CHANGE_NONE, cli_change_shown()->at);
     TEST_ASSERT_TRUE(cli_change_shown_at(s_key, 4ULL));
@@ -76,7 +76,7 @@ void test_the_steps_go_from_the_line_and_then_from_the_change(void)
 {
     unsigned long long line = 99ULL;
     stored_against("ONE\ntwo\nthree\nfour\nFIVE\n");
-    TEST_ASSERT_FALSE(cli_change_shown_step(NULL, 0ULL, 1, &line));
+    TEST_ASSERT_FALSE(cli_change_shown_step(EMBED_NULL, 0ULL, 1, &line));
     TEST_ASSERT_TRUE(cli_change_shown_step(s_key, 2ULL, 1, &line));
     TEST_ASSERT_TRUE(line == 4ULL);
     // the change on display gives the place, and the ends wrap
@@ -97,7 +97,7 @@ void test_a_text_with_no_change_has_no_step(void)
 void test_the_revert_puts_the_older_lines_back_and_closes(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     stored_against("one\nTWO\nthree\nfour\nfive\n");
     TEST_ASSERT_FALSE(cli_change_shown_revert(s_key, &err_msg));
     (void)mmgr_line_finish(&err_msg);

@@ -12,7 +12,7 @@
 
 EMBED_BEGIN_DECLS
 
-// `bytes` of pages from the system, readable and writable, or NULL where the system gives none
+// `bytes` of pages from the system, readable and writable, or EMBED_NULL where the system gives none
 void *platform_pages_mapped(unsigned long long bytes);
 
 // the pages at `at` given back to the system, all `bytes` of them
@@ -27,8 +27,8 @@ unsigned long long platform_page_bytes(void);
 #define PLATFORM_UNCACHED_BLOCK (64ULL << 20u)
 #define PLATFORM_UNCACHED_ALIGN 4096ULL
 
-// `bytes` of addresses reserved, with no page of them readable or writable until a commit, or NULL where the system
-// gives none
+// `bytes` of addresses reserved, with no page of them readable or writable until a commit, or EMBED_NULL where the
+// system gives none
 void *platform_pages_reserved(unsigned long long bytes);
 
 // the `bytes` of reserved pages at `at` made readable and writable, each byte 0: 1, or 0 where the system refuses
@@ -126,7 +126,7 @@ int platform_folder_made_as(const char *path, unsigned int mode);
 PLATFORM_NORETURN void platform_process_exited(int code);
 
 // The words of the command line of the process outside the pool, each terminated, and their count in `*count`.
-// The array ends with NULL. A system whose entry gives the words answers NULL
+// The array ends with EMBED_NULL. A system whose entry gives the words answers EMBED_NULL
 char **platform_arguments_read(int *count);
 
 EMBED_END_DECLS

@@ -30,8 +30,8 @@ static void folder_cut(char *path)
 {
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '/'});
     const char *const backslash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '\\'});
-    const embed_word after_slash = (slash != NULL) ? (embed_word)(slash - path) : 0u;
-    const embed_word after_backslash = (backslash != NULL) ? (embed_word)(backslash - path) : 0u;
+    const embed_word after_slash = (slash != EMBED_NULL) ? (embed_word)(slash - path) : 0u;
+    const embed_word after_backslash = (backslash != EMBED_NULL) ? (embed_word)(backslash - path) : 0u;
     path[(after_slash > after_backslash) ? after_slash : after_backslash] = '\0';
 }
 
@@ -39,7 +39,7 @@ int box_made(const char *root, const char *program, const char *name, const Plat
              VerbaLinea *err_msg)
 {
     const PlatformBox none = {0};
-    const PlatformBox *const added = (more != NULL) ? more : &none;
+    const PlatformBox *const added = (more != EMBED_NULL) ? more : &none;
     if ((added->read_count > BOX_MORE) || (added->write_count > BOX_MORE) || (added->run_count > BOX_MORE))
     {
         mmgr_line_put(err_msg, command_line_message("programs.plugin-process-sandbox-more"));
@@ -61,10 +61,10 @@ int box_made(const char *root, const char *program, const char *name, const Plat
                                                     .path = program, .full = box_out->real, .capacity = PATH_MAX_LEN);
     box_out->real[0] = linked ? box_out->real[0] : '\0';
     folder_cut(box_out->real);
-    VerbaLinea built = {box_out->built, sizeof(box_out->built), 0ULL};
+    VerbaLinea built = {box_out->built, EMBED_SIZEOF(box_out->built), 0ULL};
     mmgr_line_put(&built, root);
     mmgr_line_put(&built, "/build");
-    VerbaLinea cache = {box_out->cache, sizeof(box_out->cache), 0ULL};
+    VerbaLinea cache = {box_out->cache, EMBED_SIZEOF(box_out->cache), 0ULL};
     mmgr_line_put(&cache, home);
     mmgr_line_put(&cache, "/plugin_cache");
     const int cached = mmgr_line_finish(&cache) != 0ULL;
@@ -93,17 +93,18 @@ int box_made(const char *root, const char *program, const char *name, const Plat
         programs += (folders[at][0] != '\0') ? 1u : 0u;
     }
     box_out->reads[0] = box_out->tree;
-    memor.cpy(
-        &(MemoriaCfg){.dst = &box_out->reads[1], .src = box_out->runs, .bytes = programs * sizeof(box_out->runs[0])});
+    memor.cpy(&(MemoriaCfg){
+        .dst = &box_out->reads[1], .src = box_out->runs, .bytes = programs * EMBED_SIZEOF(box_out->runs[0])});
     box_out->writes[0] = box_out->built;
     box_out->writes[1] = box_out->cache;
     memor.cpy(&(MemoriaCfg){.dst = &box_out->reads[1u + programs],
                             .src = added->reads,
-                            .bytes = added->read_count * sizeof(added->reads[0])});
+                            .bytes = added->read_count * EMBED_SIZEOF(added->reads[0])});
+    memor.cpy(&(MemoriaCfg){.dst = &box_out->writes[2],
+                            .src = added->writes,
+                            .bytes = added->write_count * EMBED_SIZEOF(added->writes[0])});
     memor.cpy(&(MemoriaCfg){
-        .dst = &box_out->writes[2], .src = added->writes, .bytes = added->write_count * sizeof(added->writes[0])});
-    memor.cpy(&(MemoriaCfg){
-        .dst = &box_out->runs[programs], .src = added->runs, .bytes = added->run_count * sizeof(added->runs[0])});
+        .dst = &box_out->runs[programs], .src = added->runs, .bytes = added->run_count * EMBED_SIZEOF(added->runs[0])});
     box_out->box = (PlatformBox){.reads = box_out->reads,
                                  .read_count = 1u + programs + added->read_count,
                                  .writes = box_out->writes,
@@ -254,7 +255,7 @@ int system_calls_started_outside(const WordsIdCtx *args)
     // None of the starter's standard handles goes to the process, and so no reader of the starter's output waits on a
     // process that outlives it
     char why[PATH_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const PlatformStart start = {.words = args->words,
                                  .settings = args->settings,
                                  .setting_count = args->count,
@@ -309,7 +310,7 @@ unsigned int command_line_path_folders(const CapacityFoldersCtx *args)
 {
     // the PATH read into a cell of this call's own, and so two threads that read it share nothing
     char *const path = g_platform_guard->temporary_buf_alloc(QUERY_ENVIRONMENT_MAX_LEN, g_platform_owner);
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         return 0u;
     }

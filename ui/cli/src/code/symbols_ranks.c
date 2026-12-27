@@ -55,15 +55,15 @@ EMBED_INLINE int cli_ranks_before(const SymbolsFindCtx *args)
     CliDeclaration left = {0u, 0u, 0u, 0u};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = one_file->cell,
-                            .offset = (embed_word)args->one_scored_pointer->symbol * sizeof(CliDeclaration),
+                            .offset = (embed_word)args->one_scored_pointer->symbol * EMBED_SIZEOF(CliDeclaration),
                             .dst = &left,
-                            .bytes = sizeof(left)});
+                            .bytes = EMBED_SIZEOF(left)});
     CliDeclaration right = {0u, 0u, 0u, 0u};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = other_file->cell,
-                            .offset = (embed_word)args->other_scored_pointer->symbol * sizeof(CliDeclaration),
+                            .offset = (embed_word)args->other_scored_pointer->symbol * EMBED_SIZEOF(CliDeclaration),
                             .dst = &right,
-                            .bytes = sizeof(right)});
+                            .bytes = EMBED_SIZEOF(right)});
     const unsigned int shorter = (left.length < right.length) ? left.length : right.length;
     int order = EMBED_CALL(symbols_find_bytes_order, SymbolsFindCtx, .one = one_file, .one_at = left.name,
                            .other = other_file, .other_at = right.name, .bytes = shorter);
@@ -99,8 +99,10 @@ unsigned int cli_rank_in(const SymbolsFindCtx *args)
     while (place > 0u)
     {
         CliScored before;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->found, .offset = (place - 1u) * sizeof(CliScored), .dst = &before, .bytes = sizeof(before)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->found,
+                                                                     .offset = (place - 1u) * EMBED_SIZEOF(CliScored),
+                                                                     .dst = &before,
+                                                                     .bytes = EMBED_SIZEOF(before)});
         if (!EMBED_CALL(cli_ranks_before, SymbolsFindCtx, .one_scored_pointer = args->one_scored_pointer,
                         .other_scored_pointer = &before))
         {
@@ -108,8 +110,10 @@ unsigned int cli_rank_in(const SymbolsFindCtx *args)
         }
         if (place < args->capacity)
         {
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = args->found, .offset = place * sizeof(CliScored), .src = &before, .bytes = sizeof(before)});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->found,
+                                                                          .offset = place * EMBED_SIZEOF(CliScored),
+                                                                          .src = &before,
+                                                                          .bytes = EMBED_SIZEOF(before)});
         }
         place -= 1u;
     }
@@ -118,8 +122,8 @@ unsigned int cli_rank_in(const SymbolsFindCtx *args)
         return args->count;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->found,
-                                                                  .offset = place * sizeof(CliScored),
+                                                                  .offset = place * EMBED_SIZEOF(CliScored),
                                                                   .src = args->one_scored_pointer,
-                                                                  .bytes = sizeof(CliScored)});
+                                                                  .bytes = EMBED_SIZEOF(CliScored)});
     return args->count + ((args->count < args->capacity) ? 1u : 0u);
 }

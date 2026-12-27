@@ -25,7 +25,7 @@ int skeleton_act_files_path_put(const SkeletonActCfg *args)
         skeleton_work_cursor_placed(
             &(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = (unsigned long long)moved + 1ULL});
     }
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     return 1;
 }
 
@@ -111,9 +111,9 @@ unsigned int skeleton_act_attachment_parent_put(const SkeletonActCfg *args)
     args->read_out->run = (R2dSkeletonRun){.drag = args->joins ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN};
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->key,
-        .use = (args->used != NULL) ? skeleton_text_use : args->use,
-        .context = (args->used != NULL) ? (void *)&(SkeletonTextUse){args->used, args->call, args->read_out}
-                                        : (void *)args->read_out,
+        .use = (args->used != EMBED_NULL) ? skeleton_text_use : args->use,
+        .context = (args->used != EMBED_NULL) ? (void *)&(SkeletonTextUse){args->used, args->call, args->read_out}
+                                              : (void *)args->read_out,
         .run = &args->read_out->run,
         .setup = 1});
     return skeleton_read_run_put(
@@ -124,9 +124,9 @@ void skeleton_act_picks_emptied(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->picks->bone_picks, .val = 0u,
-               .bytes = sizeof(args->owns->picks->bone_picks));
+               .bytes = EMBED_SIZEOF(args->owns->picks->bone_picks));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->picks->slot_picks, .val = 0u,
-               .bytes = sizeof(args->owns->picks->slot_picks));
+               .bytes = EMBED_SIZEOF(args->owns->picks->slot_picks));
     args->owns->picks->pick_bones = editor->head.bones;
     args->owns->picks->pick_next = 0u;
 }
@@ -135,7 +135,7 @@ void skeleton_act_picks_put(const SkeletonActCfg *args)
 {
     skeleton_act_picks_emptied(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->picks->bone_picks, .src = args->picks,
-               .bytes = sizeof(args->owns->picks->bone_picks));
+               .bytes = EMBED_SIZEOF(args->owns->picks->bone_picks));
     // the lines of a skeleton count from 1, and the line of the cursor from 0
     args->owns->picks->pick_cursor = args->line_u64 - 1ULL;
     args->owns->picks->pick_next = skeleton_read_bone_count(&(SkeletonReadCfg){.state = args->state});
@@ -143,7 +143,7 @@ void skeleton_act_picks_put(const SkeletonActCfg *args)
 
 unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
 {
-    if (skeleton_read_resize_shown(&(SkeletonReadCfg){.state = args->state}) == NULL)
+    if (skeleton_read_resize_shown(&(SkeletonReadCfg){.state = args->state}) == EMBED_NULL)
     {
         return 0u;
     }
@@ -161,7 +161,7 @@ unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
     if (line != 0u)
     {
         // the rows take their new lines, and the next mesh with a larger image has its question
-        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     }
     return line;
 }

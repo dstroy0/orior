@@ -36,7 +36,7 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("pool", s_folder);
-    for (unsigned long long at = 0ULL; at < sizeof(s_bytes); at += 1ULL)
+    for (unsigned long long at = 0ULL; at < EMBED_SIZEOF(s_bytes); at += 1ULL)
     {
         // a character of the alphabet
         s_bytes[at] = (char)('a' + (at % 26ULL));
@@ -105,7 +105,7 @@ void test_the_owner_table_holds_every_owner_declared_at_its_place(void)
     TEST_ASSERT_TRUE(mmgr_owner_listed(g_checks_owner));
     TEST_ASSERT_EQUAL_PTR(&mmgr_owner_table[g_checks_owner->place - 1u], g_checks_owner);
     TEST_ASSERT_EQUAL_STRING("checks", g_checks_owner->name);
-    TEST_ASSERT_FALSE(mmgr_owner_listed(NULL));
+    TEST_ASSERT_FALSE(mmgr_owner_listed(EMBED_NULL));
 }
 
 void test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts(void)
@@ -113,7 +113,7 @@ void test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts(v
     static const unsigned long long s_payloads[] = {0ULL, 1ULL, 7ULL, 8ULL, 9ULL, 1000ULL};
     // Explicit cast takes the pool's record to read its free bytes, which the read does not change
     SeriesCellularum *const series = (SeriesCellularum *)platform_pool_series();
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_payloads) / sizeof(s_payloads[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_payloads) / EMBED_SIZEOF(s_payloads[0])); at += 1u)
     {
         const unsigned long long before = (unsigned long long)mmgr_buf_available(series);
         void *const cell = g_platform_guard->persistent_buf_alloc((embed_word)s_payloads[at], g_checks_owner);
@@ -142,7 +142,7 @@ void test_a_text_is_counted_to_the_owner_at_its_place(void)
     platform_text_begun(&text, 1ULL << 20u, platform_owner_place(g_checks_owner), PLATFORM_TIER_MOVABLE);
     for (unsigned int page = 0u; page < 16u; page += 1u)
     {
-        (void)mmgr_line_put_n(&text.line, s_page, sizeof(s_page));
+        (void)mmgr_line_put_n(&text.line, s_page, EMBED_SIZEOF(s_page));
     }
     const unsigned long long in_use = mmgr_owner_in_use(g_checks_owner);
     const int whole = mmgr_line_ok(&text.line);
@@ -163,7 +163,7 @@ void test_the_last_owner_of_the_table_takes_a_movable_cell(void)
 void test_the_audit_lists_the_owner_with_its_bytes(void)
 {
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
-    VerbaLinea listing = {s_list_result, sizeof(s_list_result), 0ULL};
+    VerbaLinea listing = {s_list_result, EMBED_SIZEOF(s_list_result), 0ULL};
     pool_owners_write(&listing);
     TEST_ASSERT_TRUE(mmgr_line_ok(&listing));
     (void)mmgr_line_finish(&listing);
@@ -237,7 +237,7 @@ void test_a_grown_line_fills_at_the_max_it_is_given(void)
     platform_text_begun(&grown, 3ULL * PIECE, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int piece = 0u; piece < 4u; piece += 1u)
     {
-        mmgr_line_put_n(&grown.line, s_piece, sizeof(s_piece));
+        mmgr_line_put_n(&grown.line, s_piece, EMBED_SIZEOF(s_piece));
     }
     TEST_ASSERT_FALSE(mmgr_line_ok(&grown.line));
     TEST_ASSERT_EQUAL_UINT64((3ULL * PIECE) - 1ULL, platform_text_size(&grown));
@@ -266,8 +266,8 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
 {
     char text[96];
     char pool[32];
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
-    VerbaLinea pool_line = mmgr_line_over(pool, sizeof(pool));
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
+    VerbaLinea pool_line = mmgr_line_over(pool, EMBED_SIZEOF(pool));
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     g_platform_guard->buf_release(counted, g_checks_owner);
     pool_owner_usage_write(g_checks_owner, &out);
@@ -275,7 +275,8 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
     mmgr_line_decimal(&pool_line, POOL_BYTES, 1u);
     mmgr_line_ch(&pool_line, ' ');
     (void)mmgr_line_finish(&pool_line);
-    TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = text, .other = pool, .cap = sizeof(text)}), text);
+    TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = text, .other = pool, .cap = EMBED_SIZEOF(text)}),
+                             text);
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = text, .size = out.at, .suffix = " 0"), text);
     TEST_ASSERT_EQUAL_UINT64(
@@ -346,7 +347,7 @@ void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_eleme
     for (unsigned int tier = 0u; tier < 3u; tier += 1u)
     {
         PlatformArray array;
-        platform_array_begun(&array, sizeof(unsigned long long), platform_place_g_checks_owner, tiers[tier]);
+        platform_array_begun(&array, EMBED_SIZEOF(unsigned long long), platform_place_g_checks_owner, tiers[tier]);
         // the elements pass many pages of a movable copy, so that each growth moves the elements before it
         for (unsigned long long at = 0ULL; at < ELEMENTS; at += 1ULL)
         {
@@ -373,7 +374,7 @@ void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_eleme
         unsigned long long read = 0ULL;
         TEST_ASSERT_TRUE(platform_array_read(&array, 5ULL, &read));
         TEST_ASSERT_EQUAL_UINT64(over, read);
-        TEST_ASSERT_EQUAL_INT(tiers[tier] == PLATFORM_TIER_MOVABLE, platform_array_at(&array, 5ULL) == NULL);
+        TEST_ASSERT_EQUAL_INT(tiers[tier] == PLATFORM_TIER_MOVABLE, platform_array_at(&array, 5ULL) == EMBED_NULL);
         platform_array_ended(&array);
     }
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
@@ -407,7 +408,7 @@ void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void
         if ((at % 4u) != 3u)
         {
             TEST_ASSERT_TRUE(g_platform_guard->movable_buf_release(s_compact[at], g_code_owner));
-            s_compact[at] = NULL;
+            s_compact[at] = EMBED_NULL;
         }
         else
         {
@@ -490,7 +491,7 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 50ULL);
     }
     char state[160];
-    mover_state(state, sizeof(state), sorts_before);
+    mover_state(state, EMBED_SIZEOF(state), sorts_before);
     TEST_ASSERT_GREATER_THAN_UINT64_MESSAGE(gap, g_platform_guard->buf_available(), state);
     TEST_ASSERT_TRUE(
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = s_read, .bytes = CELL_BYTES}));

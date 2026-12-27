@@ -8,7 +8,7 @@
 // the coefficient the field's zero and one point at; nothing writes it, and nothing releases it
 static QasmNumber qasm_symbolic_unit = QASM_NUMBER_ONE_INITIALIZER;
 
-static const QasmRationalFunction qasm_symbolic_zero = {{0, 0u, NULL}, {0, 1u, &qasm_symbolic_unit}};
+static const QasmRationalFunction qasm_symbolic_zero = {{0, 0u, EMBED_NULL}, {0, 1u, &qasm_symbolic_unit}};
 
 static const QasmRationalFunction qasm_symbolic_one = {{0, 1u, &qasm_symbolic_unit}, {0, 1u, &qasm_symbolic_unit}};
 
@@ -282,7 +282,7 @@ static long qasm_polynomial_text(const QasmPolynomial *polynomial, QasmText *bui
         {
             // index is below the count, and low + index is within the exponent bound the allocation checked
             const int exponent = polynomial->low + (int)index;
-            ok = (qasm_number_short_text(&polynomial->coefficients[index], piece, sizeof(piece), error) == 0L) &&
+            ok = (qasm_number_short_text(&polynomial->coefficients[index], piece, EMBED_SIZEOF(piece), error) == 0L) &&
                  ((first != 0) || qasm_symbolic_text_put(builder, " + "));
             first = 0;
             const int unit = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -306,7 +306,8 @@ static long qasm_polynomial_text(const QasmPolynomial *polynomial, QasmText *bui
 
 long qasm_rational_function_text(const QasmRationalFunction *value, char *text, embed_word capacity, EngineError *error)
 {
-    if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((value != EMBED_NULL) && (text != EMBED_NULL) && (capacity > 0u), value, error,
+                   ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
@@ -373,10 +374,10 @@ static int qasm_function_field_is_zero(const void *value)
 }
 
 static const QasmField s_function_field = {
-    sizeof(QasmRationalFunction),  &qasm_symbolic_zero,          &qasm_symbolic_one,
-    qasm_function_field_copy,      qasm_function_field_release,  qasm_function_field_add,
-    qasm_function_field_subtract,  qasm_function_field_multiply, qasm_function_field_invert,
-    qasm_function_field_conjugate, qasm_function_field_is_zero};
+    EMBED_SIZEOF(QasmRationalFunction), &qasm_symbolic_zero,          &qasm_symbolic_one,
+    qasm_function_field_copy,           qasm_function_field_release,  qasm_function_field_add,
+    qasm_function_field_subtract,       qasm_function_field_multiply, qasm_function_field_invert,
+    qasm_function_field_conjugate,      qasm_function_field_is_zero};
 
 const QasmField *qasm_field_of_functions(void)
 {

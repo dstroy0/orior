@@ -36,23 +36,21 @@ static const char *findings_written(const char *reads, const char *out, const ch
     EMBED_CALL(cli_checkers_name_internal.read, CliCheckersNameCtx, .name = reads, .reads = reads, .out = out,
                .out_size = CLI_UNITY_LENGTH(out), .err = "", .err_size = 0ULL, .root = root, .path = path,
                .findings = &s_findings);
-    VerbaLinea line = {s_findings_text, sizeof(s_findings_text), 0ULL};
+    VerbaLinea line = {s_findings_text, EMBED_SIZEOF(s_findings_text), 0ULL};
     for (unsigned int at = 0u; at < s_findings.findings; at += 1u)
     {
         const char *const file = s_findings.path[s_findings.file_of[at]];
-        const char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
-                                             .length_value = CLI_UNITY_LENGTH(file), .byte = '/');
-        const char *const backslash = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
-                                                 .length_value = CLI_UNITY_LENGTH(file), .byte = '\\');
-        const char *const name = (backslash > slash) ? backslash + 1 : ((slash != NULL) ? slash + 1 : file);
+        const char *const slash =
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = file, .length_value = CLI_UNITY_LENGTH(file), .byte = '/');
+        const char *const backslash =
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = file, .length_value = CLI_UNITY_LENGTH(file), .byte = '\\');
+        const char *const name = (backslash > slash) ? backslash + 1 : ((slash != EMBED_NULL) ? slash + 1 : file);
         unsigned int item = JSON_NONE;
-        const Json *const json =
-            cli_unity_parsed(s_findings.text + s_findings.start[at], s_findings.length[at], &item);
-        const unsigned int start =
-            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                            .object = item, .name = "range"),
-                       .name = "start");
+        const Json *const json = cli_unity_parsed(s_findings.text + s_findings.start[at], s_findings.length[at], &item);
+        const unsigned int start = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                              .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                                   .json_read = json, .object = item, .name = "range"),
+                                              .name = "start");
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
         mmgr_line_put(&line, name);
         mmgr_line_ch(&line, ' ');
@@ -97,7 +95,7 @@ void test_findings_written_a_line_each_are_read(void)
     TEST_ASSERT_EQUAL_STRING(
         "a.py 2:4 s2 E501 line too long (90 > 79 characters)|b.py 6:0 s1 return-value Incompatible return "
         "value type|b.py 7:1 s3  See the docs|c.py 0:0 s2 C0114 Missing module docstring",
-        findings_written("lines", s_out, CHECKERS_ROOT, NULL));
+        findings_written("lines", s_out, CHECKERS_ROOT, EMBED_NULL));
 }
 
 void test_ruffs_findings_are_read(void)
@@ -134,7 +132,7 @@ void test_ruffs_fix_edits_are_read(void)
                                        .name = "orior"),
                    .index = 0u);
     char edit[256];
-    VerbaLinea line = {edit, sizeof(edit), 0ULL};
+    VerbaLinea line = {edit, EMBED_SIZEOF(edit), 0ULL};
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json,
                .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -152,7 +150,7 @@ void test_eslints_findings_are_read(void)
         "/a.js\",\"messages\":[{\"ruleId\":\"no-unused-vars\",\"severity\":2,\"message\":\"'x' "
         "is assigned a value but never used.\",\"line\":2,\"column\":7,\"endLine\":2,\"endColumn\":8}]}]";
     TEST_ASSERT_EQUAL_STRING("a.js 1:6 s1 no-unused-vars 'x' is assigned a value but never used.",
-                             findings_written("eslint", s_eslint, CHECKERS_ROOT, NULL));
+                             findings_written("eslint", s_eslint, CHECKERS_ROOT, EMBED_NULL));
 }
 
 void test_shellchecks_findings_are_read(void)

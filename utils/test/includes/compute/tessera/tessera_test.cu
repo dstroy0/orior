@@ -8,9 +8,9 @@
 // Each ledger must be the host's job for job, recorded peak for recorded peak and deadline for deadline.
 //
 // The test is one job on the device's tessera daemon, submitted before its first device work.
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera_device.h"
 #include "../../../../../includes/compute/tessera/tessera_ledger.h"
+#include "../../../../../includes/platform/platform.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -67,7 +67,7 @@ static void device_test_check(DeviceTestResults *results, int passed, const char
 static EngineSignum device_test_signum(unsigned long long seed)
 {
     EngineSignum signum;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signum, .bytes = sizeof(signum), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signum, .bytes = EMBED_SIZEOF(signum), .val = 0);
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         // each byte is one eighth of the seed, which fits in an unsigned char
@@ -81,7 +81,7 @@ static EngineSignum device_test_signum(unsigned long long seed)
 static TesseraCall device_test_call(unsigned long long now, unsigned long long submitted)
 {
     TesseraCall call;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = sizeof(call), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = EMBED_SIZEOF(call), .val = 0);
     // the types are ten, and the draw is below ten
     call.type = (TesseraCallType)device_test_below(10ULL);
     call.now = now;
@@ -132,8 +132,8 @@ static int device_test_answer_same(const TesseraAnswer *left, const TesseraAnswe
 
 static int device_test_signum_same(const EngineSignum *left, const EngineSignum *right)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bytes, .other = right->bytes, .bytes = sizeof(left->bytes)) ==
-           0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bytes, .other = right->bytes,
+                      .bytes = EMBED_SIZEOF(left->bytes)) == 0;
 }
 
 static int device_test_job_same(const TesseraJob *left, const TesseraJob *right)
@@ -156,9 +156,9 @@ static int device_test_job_same(const TesseraJob *left, const TesseraJob *right)
 static int device_test_ledger_same(const TesseraLedger *left, const TesseraLedger *right)
 {
     int same = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->capacity, .other = right->capacity,
-                           .bytes = sizeof(left->capacity)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left->capacity)) == 0) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->in_use, .other = right->in_use,
-                           .bytes = sizeof(left->in_use)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left->in_use)) == 0) &&
                (left->job_count == right->job_count) && (left->history_count == right->history_count) &&
                (left->heap_count == right->heap_count) && (left->next_identity == right->next_identity) &&
                (left->idle_since == right->idle_since) && (left->idle_microseconds == right->idle_microseconds);

@@ -34,7 +34,7 @@ embed_word orior_steer_truthy_after_portable(const embed_u8 *corpus, embed_word 
     (void)place;
     orior_steer_scan_counted(0);
 
-    if ((corpus == NULL) || (alive == NULL) || (alignments == 0u))
+    if ((corpus == EMBED_NULL) || (alive == EMBED_NULL) || (alignments == 0u))
     {
         return 0u;
     }

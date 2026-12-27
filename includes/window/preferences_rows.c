@@ -12,7 +12,7 @@ _Static_assert(WINDOW_PREFERENCES_PLUGINS + 1u == WINDOW_PREFERENCES_SECTIONS,
 // a percent written into the text `value_out`, a row's value, as a row of Settings says it
 void window_preferences_view_percent_text(const WindowPreferencesViewCfg *args)
 {
-    VerbaLinea line = {args->value_out, sizeof(((WindowPreferenceRow *)0)->value), 0ULL};
+    VerbaLinea line = {args->value_out, EMBED_SIZEOF(((WindowPreferenceRow *)0)->value), 0ULL};
     mmgr_line_decimal(&line, args->percent, 1u);
     mmgr_line_ch(&line, '%');
     (void)mmgr_line_finish(&line);
@@ -64,20 +64,20 @@ EMBED_INLINE int preferences_line_add(const WindowPreferencesViewCfg *args)
         return 0;
     }
     WindowPreferenceRow *const row = &values->row[values->rows];
-    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
+    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = EMBED_SIZEOF(*row)});
     row->section = args->section;
     row->type = args->at;
-    VerbaLinea label = {row->label, sizeof(row->label), 0ULL};
+    VerbaLinea label = {row->label, EMBED_SIZEOF(row->label), 0ULL};
     mmgr_line_put(&label, args->name);
     (void)mmgr_line_finish(&label);
-    VerbaLinea key = {row->key, sizeof(row->key), 0ULL};
+    VerbaLinea key = {row->key, EMBED_SIZEOF(row->key), 0ULL};
     mmgr_line_put(&key, args->key);
     (void)mmgr_line_finish(&key);
-    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
-    mmgr_line_put(&value, (args->value != NULL) ? args->value : "");
+    VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
+    mmgr_line_put(&value, (args->value != EMBED_NULL) ? args->value : "");
     (void)mmgr_line_finish(&value);
-    VerbaLinea note = {row->note, sizeof(row->note), 0ULL};
-    mmgr_line_put(&note, (args->value_out != NULL) ? args->value_out : "");
+    VerbaLinea note = {row->note, EMBED_SIZEOF(row->note), 0ULL};
+    mmgr_line_put(&note, (args->value_out != EMBED_NULL) ? args->value_out : "");
     (void)mmgr_line_finish(&note);
     values->rows += 1u;
     return 1;
@@ -93,7 +93,7 @@ EMBED_INLINE void preferences_keys_under(const WindowPreferencesViewCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const CommandLineItem *const item = &items[at];
-        if ((item->command == NULL) || item->hidden || item->line || item->setting)
+        if ((item->command == EMBED_NULL) || item->hidden || item->line || item->setting)
         {
             continue;
         }
@@ -101,28 +101,28 @@ EMBED_INLINE void preferences_keys_under(const WindowPreferencesViewCfg *args)
         {
             // a node's commands take their names through the node, as File: New File…
             EMBED_CALL(preferences_keys_under, WindowPreferencesViewCfg, .view = args->view, .at = item->list,
-                       .name = args->name, .key = (item->label != NULL) ? item->label : item->command);
+                       .name = args->name, .key = (item->label != EMBED_NULL) ? item->label : item->command);
             continue;
         }
         char label[WINDOW_PREFERENCES_TEXT];
-        VerbaLinea label_line = {label, sizeof(label), 0ULL};
+        VerbaLinea label_line = {label, EMBED_SIZEOF(label), 0ULL};
         mmgr_line_put(&label_line, args->name);
         mmgr_line_put(&label_line, ": ");
-        if (args->key != NULL)
+        if (args->key != EMBED_NULL)
         {
             mmgr_line_put(&label_line, args->key);
             mmgr_line_put(&label_line, " ");
         }
-        mmgr_line_put(&label_line, (item->label != NULL) ? item->label : item->command);
+        mmgr_line_put(&label_line, (item->label != EMBED_NULL) ? item->label : item->command);
         (void)mmgr_line_finish(&label_line);
         char key[WINDOW_PREFERENCES_TEXT];
-        VerbaLinea key_line = {key, sizeof(key), 0ULL};
+        VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put(&key_line, WINDOW_PREFERENCES_KEYS_KEY);
         mmgr_line_put(&key_line, item->command);
         (void)mmgr_line_finish(&key_line);
         (void)EMBED_CALL(preferences_line_add, WindowPreferencesViewCfg, .view = args->view,
                          .section = WINDOW_PREFERENCES_SHORTCUTS, .at = WINDOW_PREFERENCE_TYPE_KEY, .name = label,
-                         .key = key, .value = (item->keys != NULL) ? item->keys : "");
+                         .key = key, .value = (item->keys != EMBED_NULL) ? item->keys : "");
     }
 }
 
@@ -143,7 +143,7 @@ EMBED_INLINE void preferences_notices_add(const WindowPreferencesViewCfg *args)
 {
     char *const away = notices_away_alloc();
     const unsigned long long size =
-        (away != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES}) : 0ULL;
+        (away != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES}) : 0ULL;
     int added = 0;
     unsigned long long at = 0ULL;
     while (at < size)
@@ -153,7 +153,7 @@ EMBED_INLINE void preferences_notices_add(const WindowPreferencesViewCfg *args)
         if (end > at)
         {
             char type[WINDOW_PREFERENCES_TEXT];
-            VerbaLinea type_line = {type, sizeof(type), 0ULL};
+            VerbaLinea type_line = {type, EMBED_SIZEOF(type), 0ULL};
             mmgr_line_put_n(&type_line, away + at, end - at);
             (void)mmgr_line_finish(&type_line);
             added = EMBED_CALL(preferences_line_add, WindowPreferencesViewCfg, .view = args->view,
@@ -198,7 +198,7 @@ EMBED_INLINE void preferences_rights_add(const WindowPreferencesViewCfg *args)
     WindowPreferences *const preferences = &view->preferences;
     const WindowPreferenceValues *const values = &view->values;
     char choices[WINDOW_PREFERENCES_TEXT * 2u];
-    VerbaLinea chosen = {choices, sizeof(choices), 0ULL};
+    VerbaLinea chosen = {choices, EMBED_SIZEOF(choices), 0ULL};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         mmgr_line_put(&chosen, command_line_message(s_preferences_said[at]));
@@ -208,7 +208,7 @@ EMBED_INLINE void preferences_rights_add(const WindowPreferencesViewCfg *args)
     EMBED_CALL(window_preferences_size.plugins_clear, WindowPreferencesSizeCfg, .preferences = preferences);
     // a program with no plugins gives no rights, and the section has no row
     const PreferenceRightsNs *const rights = view->program->rights;
-    if (rights == NULL)
+    if (rights == EMBED_NULL)
     {
         return;
     }
@@ -223,7 +223,7 @@ EMBED_INLINE void preferences_rights_add(const WindowPreferencesViewCfg *args)
         {
             const char *const name = EMBED_CALL(rights->right_name, PreferenceRightsCfg, .id = id, .right = right);
             char key[WINDOW_PREFERENCES_TEXT];
-            VerbaLinea keyed = {key, sizeof(key), 0ULL};
+            VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
             mmgr_line_put(&keyed, WINDOW_PREFERENCES_RIGHTS_KEY);
             mmgr_line_put(&keyed, id);
             mmgr_line_ch(&keyed, '.');
@@ -277,21 +277,21 @@ EMBED_INLINE void preferences_force_add(const WindowPreferencesViewCfg *args)
         MachineChain tree;
         Layers layers;
     } PreferencesForceRead;
-    PreferencesForceRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_settings_owner);
-    if (read == NULL)
+    PreferencesForceRead *const read = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*read), g_settings_owner);
+    if (read == EMBED_NULL)
     {
         return;
     }
     const WindowPreferencesProgram *const program = args->view->program;
-    const char *const open = (program->root != NULL) ? program->root() : NULL;
-    const char *const root = (open != NULL) ? open : "";
+    const char *const open = (program->root != EMBED_NULL) ? program->root() : EMBED_NULL;
+    const char *const root = (open != EMBED_NULL) ? open : "";
     EMBED_CALL(settings_path_table.reader, SettingsPathCfg, .chain = &read->reader);
     EMBED_CALL(settings_path_table.tree, SettingsPathCfg, .root = root, .chain = &read->tree);
     EMBED_CALL(settings_root.layers, SettingsRootCfg, .reader = &read->reader, .tree = &read->tree, .root = root,
                .layers = &read->layers);
     const Layers *const layers = &read->layers;
     int added = 0;
-    for (unsigned int at = 0u; (layers->text != NULL) && (at < layers->froms); at += 1u)
+    for (unsigned int at = 0u; (layers->text != EMBED_NULL) && (at < layers->froms); at += 1u)
     {
         const LayerSource *const source = &layers->from[at];
         // the first part of a key's parts is the part in force; the parts under it repeat its key
@@ -302,7 +302,7 @@ EMBED_INLINE void preferences_force_add(const WindowPreferencesViewCfg *args)
             continue;
         }
         char from[WINDOW_PREFERENCES_TEXT * 2u];
-        VerbaLinea from_line = {from, sizeof(from), 0ULL};
+        VerbaLinea from_line = {from, EMBED_SIZEOF(from), 0ULL};
         mmgr_line_put(&from_line, layers->text + source->file);
         if (source->has_part)
         {
@@ -323,14 +323,14 @@ EMBED_INLINE void preferences_force_add(const WindowPreferencesViewCfg *args)
                          .name = command_line_message("window-preferences.no-settings-file-sets"), .key = "",
                          .value = "");
     }
-    if (read->layers.text != NULL)
+    if (read->layers.text != EMBED_NULL)
     {
         platform_text_ended(&read->layers.grown);
     }
     const MachineChain *const chains[2] = {&read->reader, &read->tree};
     for (unsigned int chain = 0u; chain < 2u; chain += 1u)
     {
-        if (chains[chain]->json.node != NULL)
+        if (chains[chain]->json.node != EMBED_NULL)
         {
             g_platform_guard->buf_release(chains[chain]->json.node,
                                           mmgr_owner_of_buf(platform_pool_series(), chains[chain]->json.node));
@@ -355,26 +355,26 @@ EMBED_INLINE void preferences_row_add(const WindowPreferencesViewCfg *args)
         return;
     }
     WindowPreferenceRow *const row = &values->row[values->rows];
-    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
+    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = EMBED_SIZEOF(*row)});
     row->section = args->section;
-    VerbaLinea key = {row->key, sizeof(row->key), 0ULL};
+    VerbaLinea key = {row->key, EMBED_SIZEOF(row->key), 0ULL};
     if (args->name[0] != '\0')
     {
         mmgr_line_put(&key, args->name);
         mmgr_line_ch(&key, '.');
     }
     mmgr_line_put(&key, args->item->command);
-    VerbaLinea label = {row->label, sizeof(row->label), 0ULL};
-    mmgr_line_put(&label, (args->item->label != NULL) ? args->item->label : args->item->command);
+    VerbaLinea label = {row->label, EMBED_SIZEOF(row->label), 0ULL};
+    mmgr_line_put(&label, (args->item->label != EMBED_NULL) ? args->item->label : args->item->command);
     if ((mmgr_line_finish(&key) == 0ULL) || (mmgr_line_finish(&label) == 0ULL))
     {
         return;
     }
-    const char *const takes = (args->item->args != NULL) ? args->item->args : "";
+    const char *const takes = (args->item->args != EMBED_NULL) ? args->item->args : "";
     const unsigned long long taken = cellul.len(&(CatenaFinitaCfg){.src = takes, .cap = WINDOW_PREFERENCES_TEXT * 2u});
     char saved_text[WINDOW_PREFERENCES_TEXT];
-    const char *const saved = state_entry_value(
-        &(StateEntryCfg){.entries = args->entries, .key = row->key, .out = saved_text, .capacity = sizeof(saved_text)});
+    const char *const saved = state_entry_value(&(StateEntryCfg){
+        .entries = args->entries, .key = row->key, .out = saved_text, .capacity = EMBED_SIZEOF(saved_text)});
     if (EMBED_CALL(preferences_is, WindowPreferencesViewCfg, .name = row->key, .key = WINDOW_PREFERENCES_ZOOM_KEY))
     {
         row->type = WINDOW_PREFERENCE_TYPE_ZOOM;
@@ -404,41 +404,43 @@ EMBED_INLINE void preferences_row_add(const WindowPreferencesViewCfg *args)
     {
         // a switch the CLI saves as true or false; one that nothing sets is as the program starts it, off for most
         row->type = WINDOW_PREFERENCE_TYPE_SWITCH;
-        const int first = (view->program->switched != NULL) &&
+        const int first = (view->program->switched != EMBED_NULL) &&
                           EMBED_CALL(view->program->switched, WindowPreferencesViewCfg, .view = view, .key = row->key);
-        const int on = (saved != NULL)
+        const int on = (saved != EMBED_NULL)
                            ? EMBED_CALL(preferences_is, WindowPreferencesViewCfg, .name = saved, .key = "true")
                            : first;
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
         mmgr_line_put(&value, on ? "on" : "off");
         (void)mmgr_line_finish(&value);
     }
-    else if ((takes[0] == '[') && (cellul.chr(&(CatenaFinitaCfg){.src = takes, .cap = taken, .byte = '|'}) != NULL))
+    else if ((takes[0] == '[') &&
+             (cellul.chr(&(CatenaFinitaCfg){.src = takes, .cap = taken, .byte = '|'}) != EMBED_NULL))
     {
         // the words between the brackets are the choices, and the first one stands where nothing sets the row
         row->type = WINDOW_PREFERENCE_TYPE_CHOICE;
         const unsigned long long inside =
             cellul.span_not(&(CatenaFinitaCfg){.src = takes + 1, .cap = taken - 1ULL, .other = "]"});
-        VerbaLinea choices = {row->note, sizeof(row->note), 0ULL};
+        VerbaLinea choices = {row->note, EMBED_SIZEOF(row->note), 0ULL};
         mmgr_line_put_n(&choices, takes + 1, inside);
         (void)mmgr_line_finish(&choices);
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
-        mmgr_line_put_n(&value, (saved != NULL) ? saved : row->note,
-                        (saved != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = WINDOW_PREFERENCES_TEXT})
-                                        : cellul.span_not(&(CatenaFinitaCfg){
-                                              .src = row->note, .cap = WINDOW_PREFERENCES_TEXT, .other = "|"}));
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
+        mmgr_line_put_n(
+            &value, (saved != EMBED_NULL) ? saved : row->note,
+            (saved != EMBED_NULL)
+                ? cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = WINDOW_PREFERENCES_TEXT})
+                : cellul.span_not(&(CatenaFinitaCfg){.src = row->note, .cap = WINDOW_PREFERENCES_TEXT, .other = "|"}));
         (void)mmgr_line_finish(&value);
     }
     else
     {
         const int counts = EMBED_CALL(preferences_is, WindowPreferencesViewCfg, .name = takes, .key = "<count>");
         unsigned int number = 0u;
-        const int ranges = counts && (view->program->ranged != NULL) &&
+        const int ranges = counts && (view->program->ranged != EMBED_NULL) &&
                            EMBED_CALL(view->program->ranged, WindowPreferencesViewCfg, .view = view, .key = row->key,
                                       .row_out = row, .percent_out = &number);
         row->type = ranges ? WINDOW_PREFERENCE_TYPE_RANGE
                            : (counts ? WINDOW_PREFERENCE_TYPE_COUNT : WINDOW_PREFERENCE_TYPE_TEXT);
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
         if (ranges)
         {
             EMBED_CALL(window_preferences_view_percent_read, WindowPreferencesViewCfg, .value = saved,
@@ -448,7 +450,7 @@ EMBED_INLINE void preferences_row_add(const WindowPreferencesViewCfg *args)
         }
         else
         {
-            mmgr_line_put(&value, (saved != NULL) ? saved : "");
+            mmgr_line_put(&value, (saved != EMBED_NULL) ? saved : "");
         }
         (void)mmgr_line_finish(&value);
     }
@@ -467,7 +469,7 @@ EMBED_INLINE void preferences_rows_under(const WindowPreferencesViewCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const CommandLineItem *const item = &items[at];
-        if ((item->command == NULL) || item->hidden || item->each)
+        if ((item->command == EMBED_NULL) || item->hidden || item->each)
         {
             continue;
         }
@@ -475,7 +477,7 @@ EMBED_INLINE void preferences_rows_under(const WindowPreferencesViewCfg *args)
             (args->name[0] == '\0')
                 ? EMBED_CALL(preferences_button_section, WindowPreferencesViewCfg, .name = item->command)
                 : EMBED_CALL(preferences_section, WindowPreferencesViewCfg, .name = args->name);
-        const char *const label = (item->label != NULL) ? item->label : item->command;
+        const char *const label = (item->label != EMBED_NULL) ? item->label : item->command;
         if (item->setting)
         {
             EMBED_CALL(preferences_row_add, WindowPreferencesViewCfg, .view = args->view, .item = item,
@@ -504,15 +506,15 @@ EMBED_INLINE void preferences_reduce_add(const WindowPreferencesViewCfg *args)
     if (values->rows < WINDOW_PREFERENCE_ROWS_MAX)
     {
         WindowPreferenceRow *const row = &values->row[values->rows];
-        memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
-        VerbaLinea label = {row->label, sizeof(row->label), 0ULL};
+        memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = EMBED_SIZEOF(*row)});
+        VerbaLinea label = {row->label, EMBED_SIZEOF(row->label), 0ULL};
         mmgr_line_put(&label, command_line_message("window-preferences.reduce-motion"));
         (void)mmgr_line_finish(&label);
-        VerbaLinea key = {row->key, sizeof(row->key), 0ULL};
+        VerbaLinea key = {row->key, EMBED_SIZEOF(row->key), 0ULL};
         mmgr_line_put(&key, WINDOW_PREFERENCES_REDUCE_KEY);
         (void)mmgr_line_finish(&key);
         row->type = WINDOW_PREFERENCE_TYPE_SWITCH;
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
         mmgr_line_put(&value, view->chrome->motion_saved ? "on" : "off");
         (void)mmgr_line_finish(&value);
         values->rows += 1u;

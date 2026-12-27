@@ -31,7 +31,7 @@ static char s_many[(CHECK_MANY * CHECK_LINE) + 1u];
 
 static embed_word length_of(const char *text)
 {
-    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(s_many));
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(s_many));
 }
 
 static void now_taken(const EachTextLengthCfg *args)
@@ -57,7 +57,7 @@ static void file_opened(const char *name, const char *text, char *key)
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     cli_check(
         platform_file_written(path, text, length_of(text)) &&
             EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = name, .key_out = key, .err_msg = &err_msg),
@@ -67,7 +67,7 @@ static void file_opened(const char *name, const char *text, char *key)
 static int stepped(const char *key, const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     return EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = name, .err_msg = &err_msg);
 }
 
@@ -129,7 +129,7 @@ static void writes_checked(void)
          {3ULL, 5ULL},
          "a place past the text"},
         {{0ULL, 0ULL}, {3ULL, 4ULL}, "", "", {0ULL, 0ULL}, "the whole text"}};
-    for (unsigned int at = 0u; at < (sizeof(s_writes) / sizeof(s_writes[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_writes) / EMBED_SIZEOF(s_writes[0])); at += 1u)
     {
         const CheckWrite *const write = &s_writes[at];
         char key[NAME_MAX_LEN];
@@ -188,12 +188,12 @@ static void steps_checked(void)
               "one undo takes back a whole drag");
     cli_check(stepped(key, "undo") && text_is(key, s_start), "an undo with no step before it changes nothing");
     char line[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(line, sizeof(line));
+    VerbaLinea out = mmgr_line_over(line, EMBED_SIZEOF(line));
     cli_check(EMBED_CALL(r2d_text.read, R2dTextCfg, .key = key, .first = 1ULL, .last = 2ULL, .out = &out) &&
                   (mmgr_line_finish(&out) == 3ULL) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .other = "b\nc", .cap = sizeof(line)),
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .other = "b\nc", .cap = EMBED_SIZEOF(line)),
               "a read gives its lines, with no line end after the last one");
-    out = mmgr_line_over(line, sizeof(line));
+    out = mmgr_line_over(line, EMBED_SIZEOF(line));
     cli_check(!EMBED_CALL(r2d_text.read, R2dTextCfg, .key = key, .first = 5ULL, .last = 6ULL, .out = &out),
               "a read past the text says it");
     EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = key);
@@ -247,8 +247,8 @@ static int file_is(const char *name, const char *text)
     char got[CHECK_TEXT] = {0};
     unsigned long long bytes = 0ULL;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    return platform_file_read(path, got, sizeof(got) - 1u, &bytes) && (bytes == length_of(text)) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = got, .other = text, .cap = sizeof(got));
+    return platform_file_read(path, got, EMBED_SIZEOF(got) - 1u, &bytes) && (bytes == length_of(text)) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = got, .other = text, .cap = EMBED_SIZEOF(got));
 }
 
 // the file `name` written with `text`, as another program writes it
@@ -262,7 +262,7 @@ static void file_put(const char *name, const char *text)
 static int saved(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     return EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = key, .err_msg = &err_msg);
 }
 
@@ -278,7 +278,7 @@ static void beside_counted(void *context, const char *name, int folder)
     unsigned int *const count = (unsigned int *)context;
     (void)folder;
     *count += EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = name, .cap = NAME_MAX_LEN, .other = R2D_TEXT_BESIDE,
-                         .other_cap = sizeof(R2D_TEXT_BESIDE), .other_len = sizeof(R2D_TEXT_BESIDE) - 1u)
+                         .other_cap = EMBED_SIZEOF(R2D_TEXT_BESIDE), .other_len = EMBED_SIZEOF(R2D_TEXT_BESIDE) - 1u)
                   ? 1u
                   : 0u;
 }

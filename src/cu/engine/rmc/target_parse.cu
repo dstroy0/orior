@@ -25,9 +25,9 @@
 int ruleset_folder(char *folder, embed_word bytes)
 {
     char named[PLATFORM_ENVIRONMENT_BYTES];
-    if ((platform_environment("CYCLE_RULESETS", named, sizeof(named)) != 0ULL) && (named[0] != '\0'))
+    if ((platform_environment("CYCLE_RULESETS", named, EMBED_SIZEOF(named)) != 0ULL) && (named[0] != '\0'))
     {
-        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(named));
         return (length < bytes) &&
                (EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = named, .cap = bytes, .dst = folder) == length);
     }

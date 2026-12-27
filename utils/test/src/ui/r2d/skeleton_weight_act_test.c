@@ -45,8 +45,8 @@ static int acted(unsigned int action, const Reddo2dEditVertices *from, unsigned 
     return EMBED_CALL(r2d_skeleton_weight_act.changed, R2dSkeletonWeightActCfg, .work_read = &work,
                       .pose_read = &s_pose, .vertices_read = from, .vertices_out = into, .bone_picks = picks,
                       .most = 1u, .bound_read = s_bits, .other_read = &s_copied, .names = s_names,
-                      .copied_picks_read = s_vertices, .vertex_picks = NULL, .made_out = &s_table, .room_out = &s_room,
-                      .owner = g_view_owner);
+                      .copied_picks_read = s_vertices, .vertex_picks = EMBED_NULL, .made_out = &s_table,
+                      .room_out = &s_room, .owner = g_view_owner);
 }
 
 static void weights_used(const Reddo2dSkeleton *skeleton, void *context)
@@ -153,7 +153,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(1u << 26u);
     int used = 0;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = weights_used, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text reads");
     list_checked();

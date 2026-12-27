@@ -40,7 +40,7 @@ typedef struct
     unsigned long long total;
 } CliQueued;
 
-_Static_assert(sizeof(CliQueued) == CLI_QUEUE_HEAD, "CliQueued must be the bytes an item's head takes");
+_Static_assert(EMBED_SIZEOF(CliQueued) == CLI_QUEUE_HEAD, "CliQueued must be the bytes an item's head takes");
 
 static CliChannel s_channels[CLI_CHANNELS];
 static Wake s_wake = WAKE_INIT;
@@ -88,7 +88,7 @@ static void cli_channel_run(void *context)
         if (platform_pool_pass_entered(&pass))
         {
             char why[ERR_MSG_MAX_LEN];
-            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
             (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = path, .name = name, .bytes = bytes,
                              .size = item->size, .priority = item->priority, .err_msg = &err_msg);
             platform_pool_pass_left(&pass);
@@ -121,7 +121,7 @@ static void queue_put_job(void *context)
     CliChannel *const channel = put->channel;
     const unsigned long long need = put->need;
     // each channel's ring stays fixed, outside the pool, where it punches no hole in the persistent tier
-    static unsigned long long s_rings[CLI_CHANNELS][CLI_QUEUE_BYTES / sizeof(unsigned long long)];
+    static unsigned long long s_rings[CLI_CHANNELS][CLI_QUEUE_BYTES / EMBED_SIZEOF(unsigned long long)];
     channel->ring = s_rings[channel - s_channels];
     if (!channel->started)
     {
@@ -155,7 +155,7 @@ static void queue_put_job(void *context)
                             0u,
                             put->record->size,
                             need};
-    memor.cpy(&(MemoriaCfg){.dst = at, .src = &item, .bytes = sizeof(item)});
+    memor.cpy(&(MemoriaCfg){.dst = at, .src = &item, .bytes = EMBED_SIZEOF(item)});
     memor.cpy(&(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD, .src = put->record->path, .bytes = put->path_length + 1ULL});
     memor.cpy(&(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD + put->path_length + 1ULL,
                             .src = put->record->name,
@@ -184,7 +184,7 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
     {
         // the call appends a record too large for the ring, a whole file as a rule, as it enters the queue
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = args->path, .name = args->name, .bytes = bytes,
                          .size = args->size, .priority = priority, .err_msg = &err_msg);
         return;

@@ -34,7 +34,7 @@ void command_line_tree_begin(void (*woken)(void));
 void command_line_catalog_alloc(void);
 // every server, session and process of the window's ended as the window ends
 void command_line_tree_end(void);
-// the open tree, NULL for none
+// the open tree, EMBED_NULL for none
 const char *command_line_root(void);
 // 1 where the window's tree is a far host's, in the remote mode that ORIOR_REMOTE begins, else 0
 int command_line_remote(void);
@@ -62,7 +62,7 @@ const Outcome *command_line_launched(void);
 // the notices' arguments: `text` posted, with `failed` where it tells of a failure. Also the key `name` pressed, with
 // `editing` where the editor has the keys. Also the part `part` pressed, the focus `on`, and the notices of `type`
 // shown again. Also the notices restored from `entries`, and the away notices ended with `away`. Last, the text of the
-// notice on show goes into `text_out`, sized for PATH_MAX_LEN, where it is not NULL
+// notice on show goes into `text_out`, sized for PATH_MAX_LEN, where it is not EMBED_NULL
 typedef struct
 {
     const char *text;
@@ -114,7 +114,8 @@ int command_line_notice_failed(void);
 int notices_focused(void);
 // how many notices wait on Do Not Disturb
 unsigned int notices_waiting(void);
-// the types of notice put away, one a line, copied into a temporary cell, NULL where none is; and the copy given back
+// the types of notice put away, one a line, copied into a temporary cell, EMBED_NULL where none is; and the copy given
+// back
 char *notices_away_alloc(void);
 void notices_away_end(const NoticesCfg *args);
 

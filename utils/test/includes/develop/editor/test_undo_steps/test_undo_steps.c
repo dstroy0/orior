@@ -41,8 +41,8 @@ void setUp(void)
     cli_unity_begun();
     s_released = 0ULL;
     s_refuses = 0;
-    EMBED_CALL(undo_steps.begin, UndoStepsCfg, .steps = &s_steps, .size = sizeof(CheckRecord), .owner = g_checks_owner,
-               .released = record_released);
+    EMBED_CALL(undo_steps.begin, UndoStepsCfg, .steps = &s_steps, .size = EMBED_SIZEOF(CheckRecord),
+               .owner = g_checks_owner, .released = record_released);
 }
 
 void tearDown(void)
@@ -79,7 +79,7 @@ static int edited(unsigned long long line, const char *taken, const char *put, u
 // the last step undone, or the next one redone, gives the answer `wanted` and the writes `writes`
 static void assert_stepped(int redo, unsigned int wanted, const char *writes)
 {
-    s_line = (VerbaLinea){s_written, sizeof(s_written), 0ULL};
+    s_line = (VerbaLinea){s_written, EMBED_SIZEOF(s_written), 0ULL};
     s_written[0] = '\0';
     const UndoStepsCfg args = {.steps = &s_steps, .record = &s_record, .write = write_taken, .context = &s_line};
     TEST_ASSERT_EQUAL_UINT(wanted, redo ? undo_step_redone(&args) : undo_step_undone(&args));

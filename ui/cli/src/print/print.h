@@ -178,7 +178,7 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args);
 // `size` bytes of `text` printed as a listing titled `title`, a tab `tab` spaces wide. The paper is `paper`, a4 or
 // letter, on its side where `landscape`, in gray where `gray`, its `pages` as 1-3,5 and `copies` of it. The PDF goes
 // to the printer at the ipp:// address `uri` where that is not empty, else to the file at the whole path `path`. Its
-// pages go into `pages_out` where it is not NULL. 1, or 0 with why given (print_text.c)
+// pages go into `pages_out` where it is not EMBED_NULL. 1, or 0 with why given (print_text.c)
 typedef struct
 {
     const char *title;

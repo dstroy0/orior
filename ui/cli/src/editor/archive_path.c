@@ -47,15 +47,16 @@ EMBED_INLINE CliByteBuffer *cli_archive_buffers(const ArchivePathCtx *args)
 CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg)
 {
     // the levels live within one call: a cell of the temporary tier
-    CliLevels *const levels = g_platform_guard->temporary_buf_alloc(sizeof(*levels), g_editor_owner);
-    if (levels == NULL)
+    CliLevels *const levels = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*levels), g_editor_owner);
+    if (levels == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("archive-path.not-enough-memory-archives"));
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
     {
-        *EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels) = (CliByteBuffer){NULL, 0ULL};
+        *EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels) =
+            (CliByteBuffer){EMBED_NULL, 0ULL};
     }
     levels->parts.count = 0u;
     return levels;
@@ -88,7 +89,7 @@ int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
         return 0;
     }
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(args->need, g_editor_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                                .out = args->err_msg,
@@ -150,14 +151,14 @@ const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args)
             return &args->members_read->item[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int cli_archive_split(const CliArchiveRootCfg *args)
 {
     char full[PATH_MAX_LEN];
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = full,
                     .err_msg = &err_msg))
     {
@@ -181,7 +182,7 @@ int cli_archive_split(const CliArchiveRootCfg *args)
     const char *base;
     if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                   .byte = '/') != NULL)
+                   .byte = '/') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -190,7 +191,7 @@ int cli_archive_split(const CliArchiveRootCfg *args)
     }
     else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                        .byte = '\\') != NULL)
+                        .byte = '\\') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -240,7 +241,7 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
             const CliMember *const member = EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
                                                        .members_read = &args->levels->members[0], .name = path);
             const unsigned int nested = EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = path);
-            if ((member == NULL) || (nested == CLI_ARCHIVE_NONE))
+            if ((member == EMBED_NULL) || (nested == CLI_ARCHIVE_NONE))
             {
                 continue;
             }
@@ -361,7 +362,7 @@ EMBED_INLINE void cli_children(const ArchivePathCtx *args)
         args->found->count += 1u;
         one->name = EMBED_CALL(json_tree_text_store, ArchivePathCtx, .found = args->found, .text = child);
         char path[PATH_MAX_LEN];
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&line, args->prefix);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, child);
@@ -429,7 +430,8 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     }
     const char *base;
     if (EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}), .byte = '/') != NULL)
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}),
+                   .byte = '/') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}), .byte = '/') +
@@ -437,7 +439,7 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     }
     else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}),
-                        .byte = '\\') != NULL)
+                        .byte = '\\') != EMBED_NULL)
     {
         base =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
@@ -451,7 +453,7 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     args->descent->type = EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = base);
     args->descent->bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = file,
                                       .size_pointer = &args->descent->size, .owner = g_editor_owner);
-    if (args->descent->bytes == NULL)
+    if (args->descent->bytes == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                                .out = args->err_msg,
@@ -475,7 +477,7 @@ int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
     CliDescent descent;
     char file[PATH_MAX_LEN];
     CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
-    if (levels == NULL)
+    if (levels == EMBED_NULL)
     {
         return 0;
     }
@@ -513,7 +515,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     CliDescent descent;
     char file[PATH_MAX_LEN];
     CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
-    if (levels == NULL)
+    if (levels == EMBED_NULL)
     {
         return 0;
     }
@@ -541,8 +543,8 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
                               .unpacked_size = &unpacked, .page = descent.page, .err_msg = args->err_msg);
     const CliMember *const member = done ? EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
                                                       .members_read = &levels->members[0], .name = required)
-                                         : NULL;
-    if (done && (member == NULL))
+                                         : EMBED_NULL;
+    if (done && (member == EMBED_NULL))
     {
         command_line_message_put(&(MessageCfg){.id = "archive-path.contains-no",
                                                .out = args->err_msg,
@@ -560,14 +562,14 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     // The member's bytes and a 0 go into a movable cell of this module. The copy lets the call give its levels back
     // before the cell goes to `each`
     const CarcerMovableEntry *const cell =
-        done ? g_platform_guard->movable_buf_alloc(data_size + 1ULL, g_editor_owner) : NULL;
+        done ? g_platform_guard->movable_buf_alloc(data_size + 1ULL, g_editor_owner) : EMBED_NULL;
     static const char s_end = '\0';
     const int written =
-        (cell != NULL) &&
+        (cell != EMBED_NULL) &&
         g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = levels->written[0].bytes, .bytes = data_size}) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = data_size, .src = &s_end, .bytes = sizeof(s_end)});
+            &(CarcerMovableCfg){.cell = cell, .offset = data_size, .src = &s_end, .bytes = EMBED_SIZEOF(s_end)});
     if (done && !written)
     {
         mmgr_line_put(args->err_msg, command_line_message("archive-path.cannot-store-file-archive"));

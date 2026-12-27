@@ -132,7 +132,7 @@ typedef struct
 } Reddo2dAtlasPair;
 
 // An atlas as the read gives it. Its pages lie in the table of the caller, with their count and the room of the table.
-// Its regions and its pairs do too. The pairs go in the order of the text, and a NULL table takes none
+// Its regions and its pairs do too. The pairs go in the order of the text, and an EMBED_NULL table takes none
 typedef struct
 {
     Reddo2dAtlasPage *pages;
@@ -147,8 +147,8 @@ typedef struct
 } Reddo2dAtlas;
 
 // The counts of the records of the `length` bytes at `text`. The count of its pages goes into `pages_out`, and that of
-// its regions into `regions_out`. The count of its pairs goes into `pairs_out`, NULL where the caller takes none. The
-// answer is REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE for regions past
+// its regions into `regions_out`. The count of its pairs goes into `pairs_out`, EMBED_NULL where the caller takes none.
+// The answer is REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE for regions past
 // REDDO2D_REGIONS
 unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args);
 // The `length` bytes at `text` read into `atlas`, whose tables the caller takes at the counts of the first pass. The
@@ -173,7 +173,7 @@ unsigned int reddo2d_atlas_frames(const Reddo2dAtlasCfg *args);
 void reddo2d_atlas_written(const Reddo2dAtlasCfg *args);
 // The regions of `atlas` sorted by name and index once, through a cell from `owner`. The answer is REDDO2D_READ,
 // REDDO2D_NO_CELL, or REDDO2D_TWICE for a name and index that come twice. The later line of the two goes into
-// `line_out`, NULL where the caller takes none
+// `line_out`, EMBED_NULL where the caller takes none
 unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args);
 
 struct Reddo2dAtlasCfg

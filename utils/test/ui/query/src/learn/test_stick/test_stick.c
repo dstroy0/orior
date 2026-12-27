@@ -7,8 +7,8 @@
 // Stand-ins take the programs of the stick: the generator, nvcc, cuobjdump, the engine, the readers and the run's
 // writer. A stand-in of a run writes the files that its program would. The tree of the case, its folders and its files
 // stay the tree's own
-#include "includes/text/messages/messages.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space
@@ -16,7 +16,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -25,9 +25,10 @@ static void called(const char *word)
 // whether `word` is among the calls
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
 // the role whose program the system lacks, QUERY_ROLE_COUNT for none
@@ -41,7 +42,7 @@ static int program_given(const QueryEachRolePathCapacityErrMsgCfg *args)
         return 0;
     }
     char name[16];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&line, "role");
     mmgr_line_decimal(&line, (unsigned long long)args->role, 1u);
     (void)mmgr_line_finish(&line);
@@ -52,7 +53,7 @@ static int program_given(const QueryEachRolePathCapacityErrMsgCfg *args)
 static const QueryPrograms s_programs = {.program = program_given};
 
 // The run of a program by its name. The program that fails to start, and the program that ends with a code and that
-// code, NULL for none. Then the text that the generator writes, NULL for none
+// code, EMBED_NULL for none. Then the text that the generator writes, EMBED_NULL for none
 static const char *s_fails;
 static const char *s_coded;
 static long long s_code;
@@ -69,7 +70,7 @@ static void written(const char *path, const char *text)
 static const char *path_in(const char *folder, const char *name)
 {
     static char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -80,32 +81,32 @@ static const char *path_in(const char *folder, const char *name)
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
     called(args->name);
-    if ((s_fails != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_fails, .cap = 64u}))
+    if ((s_fails != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_fails, .cap = 64u}))
     {
         mmgr_line_put(args->err_msg, "it did not start");
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "measuring_stick", .cap = 64u}) &&
-        (s_generated != NULL))
+        (s_generated != EMBED_NULL))
     {
         written(args->words[2], s_generated);
     }
     const int coded =
-        (s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u});
+        (s_coded != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u});
     *args->code = coded ? s_code : 0LL;
     return 1;
 }
 
 static const QueryLoopsContextErrMsgNameRunNs s_test_runs = {.context_teed = ran, .context_dispatch = ran};
 
-// the tool that the system lacks, NULL for none, and whether a run starts and ends
+// the tool that the system lacks, EMBED_NULL for none, and whether a run starts and ends
 static const char *s_tool_missing;
 static int s_starts;
 static int s_ends;
 
 static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
-    if ((s_tool_missing != NULL) &&
+    if ((s_tool_missing != EMBED_NULL) &&
         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_tool_missing, .cap = 64u}))
     {
         mmgr_line_put(args->err_msg, "no such tool");
@@ -143,7 +144,7 @@ static int latest_given(const QueryCountNameCtx *args)
 {
     static const unsigned char blob[4] = {'s', 'a', 's', 's'};
     *args->bytes_u8s = blob;
-    *args->size_pointer = sizeof(blob);
+    *args->size_pointer = EMBED_SIZEOF(blob);
     return s_blob_held;
 }
 
@@ -178,7 +179,7 @@ static char s_listed_words[4 * QUERY_PATH_MAX_LEN];
 static int listings_given(const QueryLoopsContextFolderCfg *args)
 {
     called("listings");
-    VerbaLinea line = {s_listed_words, sizeof(s_listed_words), 0ULL};
+    VerbaLinea line = {s_listed_words, EMBED_SIZEOF(s_listed_words), 0ULL};
     const char *const words[4] = {args->folder, args->pattern, args->prefix, args->architecture};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
@@ -225,7 +226,7 @@ static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryStickPaths s_paths;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -252,11 +253,11 @@ static void stick_set_up(void)
     cli_unity_begun();
     s_calls[0] = '\0';
     s_missing = QUERY_ROLE_COUNT;
-    s_fails = NULL;
-    s_coded = NULL;
+    s_fails = EMBED_NULL;
+    s_coded = EMBED_NULL;
     s_code = 0LL;
     s_generated = "kernel\n";
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_starts = 1;
     s_ends = 1;
     s_blob_held = 1;
@@ -265,7 +266,7 @@ static void stick_set_up(void)
     s_listed = 1;
     s_listed_words[0] = '\0';
     cli_unity_folder("stick", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_root;
     s_context.programs = &s_programs;
     query_stick_paths(&(QueryLoopsContextCfg){.context_read = &s_context, .paths = &s_paths});
@@ -283,7 +284,7 @@ static void stick_tear_down(void)
 void test_the_words_name_the_vendor_the_engine_or_a_read(void)
 {
     TEST_ASSERT_EQUAL_INT(QUERY_STICK_VENDOR, query_stick_words(&(QueryLoopsErrMsgWordsCfg){
-                                                  .words = NULL, .count = 0u, .err_msg = &s_err}));
+                                                  .words = EMBED_NULL, .count = 0u, .err_msg = &s_err}));
     TEST_ASSERT_EQUAL_INT(QUERY_STICK_VENDOR,
                           query_stick_words(&(QueryLoopsErrMsgWordsCfg){
                               .words = (const char *const[]){"vendor"}, .count = 1u, .err_msg = &s_err}));
@@ -332,7 +333,7 @@ void test_the_vendor_s_stick_compiles_lists_and_reads_its_record(void)
 {
     s_coded = "orior_measuring_stick_read";
     s_code = 3LL;
-    TEST_ASSERT_EQUAL_INT(3, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(3, stick(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(
         " start measuring_stick nvcc measuring_stick_nvcc.sass file leave orior_measuring_stick_read end", s_calls);
     TEST_ASSERT_TRUE(is_file(s_paths.cu));
@@ -364,16 +365,16 @@ void test_an_unchanged_stick_lists_nvcc_s_container_again(void)
 void test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once(void)
 {
     s_tool_missing = "orior_measuring_stick_read";
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_starts = 0;
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" start", s_calls);
     s_starts = 1;
     s_ends = 0;
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(called_any("end"));
 }
 
@@ -381,7 +382,7 @@ void test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so(void)
 {
     // a tree whose build folder is a file
     written(path_in(s_root, "build"), "x");
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" start end", s_calls);
 }
 
@@ -392,7 +393,7 @@ void test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read(void)
     {
         s_missing = roles[at];
         s_calls[0] = '\0';
-        TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+        TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
         TEST_ASSERT_EQUAL_STRING("no such program", why_read());
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cu));
     }
@@ -406,30 +407,31 @@ void test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_rea
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         s_fails = names[at];
-        TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+        TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
         TEST_ASSERT_EQUAL_STRING("it did not start", why_read());
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cu));
-        s_fails = NULL;
+        s_fails = EMBED_NULL;
         s_coded = names[at];
         s_code = 1LL;
-        TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+        TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
         TEST_ASSERT_EQUAL_STRING(command_line_message(whys[at]), why_read());
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cu));
-        s_coded = NULL;
+        s_coded = EMBED_NULL;
     }
 }
 
 void test_a_listing_that_the_run_does_not_hold_or_file_ends_the_read(void)
 {
     s_blob_held = 0;
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = why_read(), .cap = sizeof(s_why), .other = "measuring_stick_nvcc.sass", .other_cap = 26u}) != NULL);
+            .src = why_read(), .cap = EMBED_SIZEOF(s_why), .other = "measuring_stick_nvcc.sass", .other_cap = 26u}) !=
+        EMBED_NULL);
     s_blob_held = 1;
     s_file_taken = 0;
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cu));
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
 }
 
 void test_a_new_text_that_cannot_take_the_old_one_s_place_says_so(void)
@@ -438,10 +440,11 @@ void test_a_new_text_that_cannot_take_the_old_one_s_place_says_so(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_paths.cu));
     written(path_in(s_paths.cu, "inside"), "x");
-    TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = why_read(), .cap = sizeof(s_why), .other = "measuring_stick.cu", .other_cap = 19u}) !=
-                     NULL);
+    TEST_ASSERT_EQUAL_INT(-1, stick(EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = why_read(), .cap = EMBED_SIZEOF(s_why), .other = "measuring_stick.cu", .other_cap = 19u}) !=
+        EMBED_NULL);
 }
 
 // ---- the engine ----
@@ -450,7 +453,7 @@ void test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them(v
 {
     const char *const out = path_in(s_paths.out, "engine");
     static char engine[QUERY_PATH_MAX_LEN];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = engine, .src = out, .cap = sizeof(engine)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = engine, .src = out, .cap = EMBED_SIZEOF(engine)});
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = engine));
     static const char *const old[6] = {"k.sass", "k.bin", "k.dis", "k.registers", "keep.txt", "plain"};
     for (unsigned int at = 0u; at < 6u; at += 1u)
@@ -468,7 +471,7 @@ void test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them(v
     TEST_ASSERT_TRUE(is_file(path_in(engine, "plain")));
     // the listing reads the engine's folder against nvcc's container for SM86
     static char expected[4 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, engine);
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, s_paths.cubin);
@@ -484,7 +487,7 @@ void test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once(void)
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
     s_tool_missing = "orior_measuring_stick_read";
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     // a tree whose build folder is a file, and then a run that does not start
     written(path_in(s_root, "build"), "x");
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
@@ -514,7 +517,7 @@ void test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run(void)
     s_reads = 1;
     s_fails = "assembler.log";
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    s_fails = NULL;
+    s_fails = EMBED_NULL;
     s_ends = 0;
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
 }
@@ -540,13 +543,13 @@ void test_a_read_with_no_reader_or_run_or_end_answers_minus_one(void)
 {
     s_tool_missing = "orior_measuring_stick_read";
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"read"}, 1u));
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_starts = 0;
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"read"}, 1u));
     s_starts = 1;
     s_fails = "orior_measuring_stick_read";
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"read"}, 1u));
-    s_fails = NULL;
+    s_fails = EMBED_NULL;
     s_ends = 0;
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"read"}, 1u));
 }
@@ -589,7 +592,7 @@ static void stick_paths_read(void)
 {
     tree_required();
     QueryContext context;
-    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = sizeof(context)});
+    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = EMBED_SIZEOF(context)});
     context.root = query_learn_s_root;
     EMBED_CALL(query_loops_context.stick_paths, QueryLoopsContextCfg, .context_read = &context,
                .paths = &query_learn_s_paths);
@@ -620,7 +623,7 @@ static void stick_files_written(void)
 // the stick words' answer for `count` words
 static int stick_words(const char *const *words, unsigned int count)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(query_loops_err_msg_words.stick_words, QueryLoopsErrMsgWordsCfg, .words = words, .count = count,
                       .err_msg = &err_msg);
 }
@@ -629,7 +632,7 @@ static void query_learn_set_up(void)
 {
     s_tree_own = 1;
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
 }
 
 static void query_learn_tear_down(void)
@@ -650,8 +653,7 @@ void test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes(void)
     CLI_TEST_ASSERT_NOT_CONTAINS("\\\\?\\", query_learn_s_paths.cu);
     TEST_ASSERT_FALSE(
         cellul.starts(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .other = "/c/", .cap = POOL_BYTES}));
-    TEST_ASSERT_NULL(
-        cellul.chr(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .cap = POOL_BYTES, .byte = '\\'}));
+    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .cap = POOL_BYTES, .byte = '\\'}));
 }
 
 void test_windows_the_sticks_path_has_its_drive(void)
@@ -700,7 +702,7 @@ void test_a_missing_container_is_compiled(void)
 
 void test_the_stick_with_no_words_reads_the_vendors_read_state(void)
 {
-    TEST_ASSERT_EQUAL_INT(QUERY_STICK_VENDOR, stick_words(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(QUERY_STICK_VENDOR, stick_words(EMBED_NULL, 0u));
 }
 
 void test_the_stick_reads_vendor(void)
@@ -755,7 +757,7 @@ static const char *const s_fixture_stick[] = {
     "test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so",
     "test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once",
     "test_the_words_name_the_vendor_the_engine_or_a_read",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_query_learn[] = {
     "test_the_sticks_text_is_found_by_its_name",
     "test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes",
@@ -770,12 +772,12 @@ static const char *const s_fixture_query_learn[] = {
     "test_the_stick_reads_read_with_its_words",
     "test_the_stick_refuses_engine_with_more_words",
     "test_the_stick_refuses_an_unknown_word",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

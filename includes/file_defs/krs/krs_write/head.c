@@ -20,7 +20,7 @@ unsigned int krs_head_written(char *out, embed_word cap, embed_word *at, const c
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
         const char *const text = kfile_lines_line(&s_file, &walk, line);
-        if ((text == NULL) || !ksc_row_read(text, "run", &s_row) ||
+        if ((text == EMBED_NULL) || !ksc_row_read(text, "run", &s_row) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "answers", .ci = EMBED_FALSE)))
         {

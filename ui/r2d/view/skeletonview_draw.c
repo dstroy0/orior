@@ -277,29 +277,29 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     const int hidden = ((shown->options >> option) & 1u) == 0u;
     for (unsigned int at = 0u; at < head->bones; at += 1u)
     {
-        if ((shown->bones_shown != NULL) && (((shown->bones_shown[at >> 6u] >> (at & 63u)) & 1ULL) == 0ULL))
+        if ((shown->bones_shown != EMBED_NULL) && (((shown->bones_shown[at >> 6u] >> (at & 63u)) & 1ULL) == 0ULL))
         {
             continue;
         }
         // the line of the cursor is the line of a statement, from 1, and 0 for none
         const int picked =
-            (shown->bone_picks != NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
+            (shown->bone_picks != EMBED_NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
         const int lit = ((unsigned long long)head->bone_lines[at] == args->lit) || picked;
         // a hidden bone shows as the selection, and while the pointer is on it
         if (hidden && !lit && ((unsigned long long)head->bone_lines[at] != shown->bone_hovered))
         {
             continue;
         }
-        const R2dSkeletonBoneLook *const look = (at < shown->bone_look_count) ? &shown->bone_looks[at] : NULL;
-        const Color own = (look != NULL) ? (0xff000000u | (look->color >> 8u)) : palette->link;
+        const R2dSkeletonBoneLook *const look = (at < shown->bone_look_count) ? &shown->bone_looks[at] : EMBED_NULL;
+        const Color own = (look != EMBED_NULL) ? (0xff000000u | (look->color >> 8u)) : palette->link;
         // while the Weights tool is on, a bone of the list has its color there
-        const unsigned int listed = (shown->weights.bone_at != NULL) ? shown->weights.bone_at[at] : 0u;
+        const unsigned int listed = (shown->weights.bone_at != EMBED_NULL) ? shown->weights.bone_at[at] : 0u;
         const Color color = (listed != 0u) ? skeletonview_weights_color(listed - 1u) : (lit ? palette->signal : own);
         EMBED_CALL(skeletonview_bone_mark_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
-                   .text = (look != NULL) ? look->icon : "", .color = color);
+                   .text = (look != EMBED_NULL) ? look->icon : "", .color = color);
         // a bone that a constraint moves is hollow
         EMBED_CALL(skeletonview_bone_shape_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
-                   .color = color, .lit = (look != NULL) ? look->constrained : 0ULL);
+                   .color = color, .lit = (look != EMBED_NULL) ? look->constrained : 0ULL);
     }
     // the handles of a path take a press before the bones, and thus stand over them
     EMBED_CALL(skeletonview_position_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
@@ -353,7 +353,7 @@ EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
     const unsigned int number =
         (args->at == R2D_SKELETON_FIELD_FRAME) ? shown->at : shown->loop_ends[args->at - R2D_SKELETON_FIELD_START];
     char digits[24];
-    VerbaLinea line = {digits, sizeof(digits), 0u, NULL, NULL, 0u};
+    VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0u, EMBED_NULL, EMBED_NULL, 0u};
     if (!open && (number != REDDO2D_NONE))
     {
         r2d_skeleton_frames_put(&line, number, (args->at == R2D_SKELETON_FIELD_FRAME) ? shown->part : 0u);

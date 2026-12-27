@@ -75,7 +75,8 @@ extern "C"
         unsigned int channel;
         EngineSideBytes *side;
         unsigned long long *lane_offset;
-        // where it is not NULL, the read names the file that it read in the crystal's words, for a bridge to write
+        // where it is not EMBED_NULL, the read names the file that it read in the crystal's words, for a bridge to
+        // write
         EngineParent *parent;
         EngineError *error;
     } EngineSourceRequest;

@@ -86,12 +86,12 @@ static void symbols_ask_set_job(void *context)
     job->ask->state = job->to;
 }
 
-// the first free ask moved to `SYMBOLS_ASK_TAKEN` and put in the job, NULL where none is free
+// the first free ask moved to `SYMBOLS_ASK_TAKEN` and put in the job, EMBED_NULL where none is free
 static void symbols_ask_taken_job(void *context)
 {
     SymbolsAskJob *const job = context;
-    job->ask = NULL;
-    for (unsigned int at = 0u; (at < SYMBOLS_ASKS_MAX) && (job->ask == NULL); at += 1u)
+    job->ask = EMBED_NULL;
+    for (unsigned int at = 0u; (at < SYMBOLS_ASKS_MAX) && (job->ask == EMBED_NULL); at += 1u)
     {
         if (s_symbols.asks[at].state == SYMBOLS_ASK_FREE)
         {
@@ -139,34 +139,35 @@ static void symbols_ask_set(SymbolsAsk *ask, embed_u32 number, embed_u32 to)
 static void symbols_ask_freed(SymbolsAsk *ask)
 {
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_symbols.turnstiles);
-    if (ask->cell != NULL)
+    if (ask->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(ask->cell, g_remote_owner);
     }
-    ask->cell = NULL;
+    ask->cell = EMBED_NULL;
     ask->size = 0ULL;
     symbols_ask_set(ask, 0u, SYMBOLS_ASK_FREE);
 }
 
 // An ask of `kind` with `field_size` bytes of `field` sent to the far imp, and its answer waited for. The answer is in
-// a temporary cell of the caller's with its bytes in `answer_size`. It is NULL where none came in the wait, or where
-// the link is not up. The ask waits before its message goes on the outbound ring, so that the mode's thread finds it
-// as the answer comes
+// a temporary cell of the caller's with its bytes in `answer_size`. It is EMBED_NULL where none came in the wait, or
+// where the link is not up. The ask waits before its message goes on the outbound ring, so that the mode's thread finds
+// it as the answer comes
 static unsigned char *symbols_asked(unsigned int kind, const unsigned char *field, unsigned long long field_size,
                                     unsigned long long *answer_size)
 {
-    SymbolsAskJob taken = {NULL, 0u, 0u, 0u, 0};
+    SymbolsAskJob taken = {EMBED_NULL, 0u, 0u, 0u, 0};
     job_ring_run(&s_ask_jobs, symbols_ask_taken_job, &taken);
     SymbolsAsk *const ask = taken.ask;
     unsigned char *const message =
-        (ask != NULL) ? g_platform_guard->temporary_buf_alloc(SYMBOLS_HEAD + field_size, g_remote_owner) : NULL;
-    if (message == NULL)
+        (ask != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(SYMBOLS_HEAD + field_size, g_remote_owner)
+                            : EMBED_NULL;
+    if (message == EMBED_NULL)
     {
-        if (ask != NULL)
+        if (ask != EMBED_NULL)
         {
             symbols_ask_freed(ask);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     // a number of 0 marks no ask, and so the numbers skip it
     embed_u32 number = 0u;
@@ -182,7 +183,7 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
     memor.cpy(&(MemoriaCfg){.dst = message + SYMBOLS_HEAD, .src = field, .bytes = field_size});
     symbols_ask_set(ask, number, SYMBOLS_ASK_WAITING);
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int sent =
         cli_remote_mode_sent(CLI_REMOTE_SYMBOLS, message, SYMBOLS_HEAD + field_size, &err_msg) == CLI_REMOTE_QUEUED;
     g_platform_guard->buf_release(message, g_remote_owner);
@@ -190,7 +191,7 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
     // asks takes an ask whose wait ends out of `SYMBOLS_ASK_WAITING`. Where the mode's thread fills it first, the wait
     // goes on to its answer
     const unsigned long long until = clock_milliseconds() + CLI_REMOTE_SYMBOLS_WAIT_MS;
-    unsigned char *answer = NULL;
+    unsigned char *answer = EMBED_NULL;
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_symbols.wake);
@@ -198,7 +199,7 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
         {
             *answer_size = ask->size;
             answer = g_platform_guard->temporary_buf_alloc(ask->size + 1ULL, g_remote_owner);
-            if (answer != NULL)
+            if (answer != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_read(
                     &(CarcerMovableCfg){.cell = ask->cell, .offset = 0ULL, .dst = answer, .bytes = ask->size});
@@ -213,7 +214,7 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
         if (!waiting && symbols_ask_moved(ask, number, SYMBOLS_ASK_WAITING, SYMBOLS_ASK_FREEING))
         {
             symbols_ask_freed(ask);
-            return NULL;
+            return EMBED_NULL;
         }
         // An ask that waits sleeps until a wake or the end of its time. An ask that the mode's thread fills sleeps
         // until the move to SYMBOLS_ASK_CAME, which wakes it
@@ -235,19 +236,19 @@ void cli_remote_symbols_woken(void)
 }
 
 // the text that ends at the first 0 from `*at` inside `size` bytes of `bytes`, `*at` moved past its 0: the text, or
-// NULL where no 0 ends it
+// EMBED_NULL where no 0 ends it
 static const char *symbols_text_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at,
                                      unsigned long long *length)
 {
     if (*at >= size)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const text = (const char *)&bytes[*at];
     const unsigned long long measured = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = size - *at});
     if ((*at + measured) >= size)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *length = measured;
     *at += measured + 1ULL;
@@ -263,7 +264,7 @@ int cli_remote_symbols_declarations(const SymbolsQueryMaxCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = field + 4, .src = args->query, .bytes = query_bytes});
     unsigned long long size = 0ULL;
     unsigned char *const answer = symbols_asked(SYMBOLS_DECLARATIONS, field, 4ULL + query_bytes, &size);
-    if (answer == NULL)
+    if (answer == EMBED_NULL)
     {
         return 0;
     }
@@ -284,7 +285,7 @@ int cli_remote_symbols_declarations(const SymbolsQueryMaxCfg *args)
         const char *const type = symbols_text_read(answer, size, &at, &type_length);
         const char *const path = symbols_text_read(answer, size, &at, &path_length);
         const char *const text = symbols_text_read(answer, size, &at, &text_length);
-        whole = (name != NULL) && (type != NULL) && (path != NULL) && (text != NULL);
+        whole = (name != EMBED_NULL) && (type != EMBED_NULL) && (path != EMBED_NULL) && (text != EMBED_NULL);
         if (whole)
         {
             args->each(&(EachFoundCfg){.context = args->context,
@@ -306,14 +307,14 @@ int cli_remote_symbols_names(const SymbolsPathEachCfg *args)
     const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     unsigned long long size = 0ULL;
     unsigned char *const answer = symbols_asked(SYMBOLS_NAMES, (const unsigned char *)args->path, path_bytes, &size);
-    if (answer == NULL)
+    if (answer == EMBED_NULL)
     {
         return 0;
     }
     unsigned long long at = 0ULL;
     unsigned long long length = 0ULL;
     const char *name = symbols_text_read(answer, size, &at, &length);
-    while (name != NULL)
+    while (name != EMBED_NULL)
     {
         args->each(&(EachTextLengthCfg){.context = args->context, .text = name, .length = length});
         name = symbols_text_read(answer, size, &at, &length);
@@ -324,12 +325,12 @@ int cli_remote_symbols_names(const SymbolsPathEachCfg *args)
 
 int cli_remote_symbols_signature(const SymbolsPathTextSizeOutCfg *args)
 {
-    const char *const state = (args->state != NULL) ? args->state : "";
+    const char *const state = (args->state != EMBED_NULL) ? args->state : "";
     const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     const unsigned long long state_bytes = cellul.len(&(CatenaFinitaCfg){.src = state, .cap = NAME_MAX_LEN}) + 1ULL;
     const unsigned long long field_size = 8ULL + path_bytes + state_bytes + args->size;
     unsigned char *const field = g_platform_guard->temporary_buf_alloc(field_size, g_remote_owner);
-    if (field == NULL)
+    if (field == EMBED_NULL)
     {
         return 0;
     }
@@ -341,16 +342,17 @@ int cli_remote_symbols_signature(const SymbolsPathTextSizeOutCfg *args)
     unsigned long long size = 0ULL;
     unsigned char *const answer = symbols_asked(SYMBOLS_SIGNATURE, field, field_size, &size);
     g_platform_guard->buf_release(field, g_remote_owner);
-    if (answer == NULL)
+    if (answer == EMBED_NULL)
     {
         return 0;
     }
-    const int found = (size == (1ULL + sizeof(SignatureStore))) && (answer[0] != 0u) && (args->store != NULL);
+    const int found =
+        (size == (1ULL + EMBED_SIZEOF(SignatureStore))) && (answer[0] != 0u) && (args->store != EMBED_NULL);
     if (found)
     {
         // The store's panel points into its own arrays, and so each pointer goes to the arrays of this store
         SignatureStore *const store = args->store;
-        memor.cpy(&(MemoriaCfg){.dst = store, .src = answer + 1, .bytes = sizeof(*store)});
+        memor.cpy(&(MemoriaCfg){.dst = store, .src = answer + 1, .bytes = EMBED_SIZEOF(*store)});
         store->panel.label = store->label;
         store->panel.parameter = store->parameter;
         store->panel.differs = store->differs;
@@ -379,12 +381,12 @@ void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long siz
         }
         const unsigned long long answer_size = size - SYMBOLS_HEAD;
         ask->cell = g_platform_guard->movable_buf_alloc(answer_size + 1ULL, g_remote_owner);
-        if (ask->cell != NULL)
+        if (ask->cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = ask->cell, .offset = 0ULL, .src = bytes + SYMBOLS_HEAD, .bytes = answer_size});
         }
-        ask->size = (ask->cell != NULL) ? answer_size : 0ULL;
+        ask->size = (ask->cell != EMBED_NULL) ? answer_size : 0ULL;
         symbols_ask_set(ask, number, SYMBOLS_ASK_CAME);
         cli_remote_symbols_woken();
     }
@@ -428,9 +430,9 @@ static void symbols_far_found(const EachFoundCfg *args)
     }
     mmgr_line_put_n(out, args->name, args->name_length);
     mmgr_line_ch(out, '\0');
-    mmgr_line_put(out, (args->type != NULL) ? args->type : "");
+    mmgr_line_put(out, (args->type != EMBED_NULL) ? args->type : "");
     mmgr_line_ch(out, '\0');
-    mmgr_line_put(out, (args->path != NULL) ? args->path : "");
+    mmgr_line_put(out, (args->path != EMBED_NULL) ? args->path : "");
     mmgr_line_ch(out, '\0');
     mmgr_line_put_n(out, args->text, args->text_length);
     mmgr_line_ch(out, '\0');
@@ -448,7 +450,7 @@ static void symbols_far_named(const EachTextLengthCfg *args)
 // SYMBOLS_ANSWER_MAX goes as far as it fits
 static void symbols_far_job(const ServersJobCfg *args)
 {
-    if (args->size < sizeof(SymbolsFarJob))
+    if (args->size < EMBED_SIZEOF(SymbolsFarJob))
     {
         return;
     }
@@ -456,9 +458,9 @@ static void symbols_far_job(const ServersJobCfg *args)
     const SymbolsFarJob *const job = (const SymbolsFarJob *)args->job;
     const unsigned char *const field = (const unsigned char *)(job + 1);
     const unsigned long long room =
-        SYMBOLS_HEAD + ((job->kind == SYMBOLS_SIGNATURE) ? (1ULL + sizeof(SignatureStore)) : SYMBOLS_ANSWER_MAX);
+        SYMBOLS_HEAD + ((job->kind == SYMBOLS_SIGNATURE) ? (1ULL + EMBED_SIZEOF(SignatureStore)) : SYMBOLS_ANSWER_MAX);
     unsigned char *const message = g_platform_guard->temporary_buf_alloc(room, g_remote_owner);
-    if (message == NULL)
+    if (message == EMBED_NULL)
     {
         return;
     }
@@ -496,11 +498,12 @@ static void symbols_far_job(const ServersJobCfg *args)
                 : 1ULL;
         const unsigned long long text_at = 8ULL + path_bytes + state_bytes;
         // the store holds pointers, and so it lies in a cell of its own, aligned there, and goes into the message after
-        SignatureStore *const store = g_platform_guard->temporary_buf_alloc(sizeof(SignatureStore), g_remote_owner);
+        SignatureStore *const store =
+            g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(SignatureStore), g_remote_owner);
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea ignored = {why, sizeof(why), 0ULL};
+        VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
         const int found =
-            (store != NULL) && (text_at <= job->size) &&
+            (store != EMBED_NULL) && (text_at <= job->size) &&
             EMBED_CALL(symbols_path_text_size_out.signature_read, SymbolsPathTextSizeOutCfg, .path = path,
                        .text = (const char *)field + text_at, .size = job->size - text_at,
                        .state = (state[0] != '\0') ? state : "root",
@@ -510,10 +513,10 @@ static void symbols_far_job(const ServersJobCfg *args)
         message[SYMBOLS_HEAD] = found ? 1u : 0u;
         if (found)
         {
-            memor.cpy(&(MemoriaCfg){.dst = message + SYMBOLS_HEAD + 1, .src = store, .bytes = sizeof(*store)});
+            memor.cpy(&(MemoriaCfg){.dst = message + SYMBOLS_HEAD + 1, .src = store, .bytes = EMBED_SIZEOF(*store)});
         }
         g_platform_guard->buf_release(store, g_remote_owner);
-        out.at = found ? (1ULL + sizeof(SignatureStore)) : 1ULL;
+        out.at = found ? (1ULL + EMBED_SIZEOF(SignatureStore)) : 1ULL;
     }
     cli_remote_far_queued(job->link, CLI_REMOTE_SYMBOLS, message, SYMBOLS_HEAD + out.at);
     g_platform_guard->buf_release(message, g_remote_owner);
@@ -527,8 +530,8 @@ void cli_remote_symbols_far_taken(CliRemoteLink *link, const unsigned char *byte
     }
     const unsigned long long field_size = size - SYMBOLS_HEAD;
     unsigned char *const job_bytes =
-        g_platform_guard->temporary_buf_alloc(sizeof(SymbolsFarJob) + field_size + 1ULL, g_remote_owner);
-    if (job_bytes == NULL)
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(SymbolsFarJob) + field_size + 1ULL, g_remote_owner);
+    if (job_bytes == EMBED_NULL)
     {
         return;
     }
@@ -537,8 +540,8 @@ void cli_remote_symbols_far_taken(CliRemoteLink *link, const unsigned char *byte
     // a number is four bytes, which an unsigned int holds
     *job = (SymbolsFarJob){link, bytes[0], (unsigned int)remote_number_read(&bytes[1], 4u), field_size};
     memor.cpy(&(MemoriaCfg){.dst = job + 1, .src = bytes + SYMBOLS_HEAD, .bytes = field_size});
-    job_bytes[sizeof(SymbolsFarJob) + field_size] = 0u;
+    job_bytes[EMBED_SIZEOF(SymbolsFarJob) + field_size] = 0u;
     (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = symbols_far_job, .job = job_bytes,
-                     .size = sizeof(SymbolsFarJob) + field_size + 1ULL);
+                     .size = EMBED_SIZEOF(SymbolsFarJob) + field_size + 1ULL);
     g_platform_guard->buf_release(job_bytes, g_remote_owner);
 }

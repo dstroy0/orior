@@ -17,8 +17,8 @@ static Reddo2dGame s_game;
 static Reddo2dWorld s_world;
 
 // a square of 8 pixels round its origin
-static const Reddo2dSprite s_sprites[1] = {
-    {"a.box", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), NULL, NULL, NULL}};
+static const Reddo2dSprite s_sprites[1] = {{"a.box", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4),
+                                            REDDO2D_FIXED(4), EMBED_NULL, EMBED_NULL, EMBED_NULL}};
 
 // A body two times as wide with an arm in it, and a row with no parent. A press of A copies local values of the arm. B
 // moves the body and gives the arm a local place in one step. C turns the arm, and D writes to the row with no parent.
@@ -95,7 +95,7 @@ static int begun(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -152,11 +152,11 @@ static int local_at(const char *object, double x, double y)
            (s_world.local[1][row] == REDDO2D_FIXED(y));
 }
 
-// whether the parent of the first row of `child` is the first row of `up`, or no row for a `up` that is NULL
+// whether the parent of the first row of `child` is the first row of `up`, or no row for a `up` that is EMBED_NULL
 static int child_of(const char *child, const char *up)
 {
     const unsigned int row = row_of(child);
-    return (row != REDDO2D_NONE) && (s_world.parent[row] == ((up != NULL) ? row_of(up) : REDDO2D_NONE));
+    return (row != REDDO2D_NONE) && (s_world.parent[row] == ((up != EMBED_NULL) ? row_of(up) : REDDO2D_NONE));
 }
 
 // whether a value is `number` in 16.16, or 2 parts of 65536 from it at most
@@ -277,13 +277,13 @@ static void outs_checked(void)
     cli_check(begun(s_parents), "the world of the free arm begins");
     pressed("E");
     pressed("B");
-    cli_check(stands_at("arm", 120, 105) && child_of("arm", NULL) && (s_world.children[row_of("body")] == 0u),
+    cli_check(stands_at("arm", 120, 105) && child_of("arm", EMBED_NULL) && (s_world.children[row_of("body")] == 0u),
               "a row that loses its parent stays, and no longer goes with it");
     pressed("J");
     cli_check(s_world.count == 3u, "the row stays as the parent that it had ends");
     cli_check(begun(s_parents), "the world of the local arm begins");
     pressed("F");
-    cli_check(stands_at("arm", 10, 5) && stood_at("arm", 10, 5) && child_of("arm", NULL) &&
+    cli_check(stands_at("arm", 10, 5) && stood_at("arm", 10, 5) && child_of("arm", EMBED_NULL) &&
                   (s_world.image_xscale[row_of("arm")] == REDDO2D_FIXED(1)),
               "with local, a row that loses its parent takes its local values as those of the room");
 }
@@ -292,9 +292,11 @@ static void rings_checked(void)
 {
     cli_check(begun(s_parents), "the world of the rings begins");
     pressed("G");
-    cli_check(child_of("body", NULL) && child_of("arm", "body"), "a row is no child of itself or of a row below it");
+    cli_check(child_of("body", EMBED_NULL) && child_of("arm", "body"),
+              "a row is no child of itself or of a row below it");
     pressed("H");
-    cli_check(child_of("free", "top") && child_of("body", "free") && child_of("arm", "body") && child_of("top", NULL),
+    cli_check(child_of("free", "top") && child_of("body", "free") && child_of("arm", "body") &&
+                  child_of("top", EMBED_NULL),
               "a line of four rows does not close to a ring");
     pressed("I");
     cli_check(stands_at("top", 5, 0) && stands_at("free", 55, 60) && stands_at("body", 105, 100) &&
@@ -303,7 +305,7 @@ static void rings_checked(void)
     cli_check(begun(s_ends), "the world of the end begins");
     pressed("A");
     pressed("A");
-    cli_check((s_world.count == 1u) && child_of("free", NULL) && stands_at("free", 102, 100),
+    cli_check((s_world.count == 1u) && child_of("free", EMBED_NULL) && stands_at("free", 102, 100),
               "a row that is not in the world is no parent");
     cli_check(begun(s_parents), "the world of the object with no instance begins");
     pressed("N");

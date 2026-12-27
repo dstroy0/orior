@@ -32,11 +32,11 @@ static void lines_checked(void)
     cli_check((count == 4u) && (lines[0] == 1u) && (lines[1] == 4u) && (lines[2] == 7u) && (lines[3] == 9u),
               "the lines are in their order, each one once");
     cli_check(EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = lines, .count = count,
-                         .bytes = sizeof(lines[0]), .name = 7ULL) &&
+                         .bytes = EMBED_SIZEOF(lines[0]), .name = 7ULL) &&
                   !EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = lines, .count = count,
-                              .bytes = sizeof(lines[0]), .name = 8ULL) &&
+                              .bytes = EMBED_SIZEOF(lines[0]), .name = 8ULL) &&
                   !EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = lines, .count = count,
-                              .bytes = sizeof(lines[0]), .name = 99ULL),
+                              .bytes = EMBED_SIZEOF(lines[0]), .name = 99ULL),
               "a table has its own lines alone");
     cli_check((EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = lines, .count = 1u,
                           .owner = g_view_owner) == 1u) &&
@@ -50,15 +50,15 @@ static void records_checked(void)
     NamedRecord records[4] = {{7ULL << 40u, 0u}, {3ULL << 40u, 1u}, {7ULL << 40u, 2u}, {5u, 3u}};
     const unsigned int count =
         EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = records, .count = 4u,
-                   .bytes = sizeof(NamedRecord), .order = r2d_skeleton_sorted.name_order, .owner = g_view_owner);
+                   .bytes = EMBED_SIZEOF(NamedRecord), .order = r2d_skeleton_sorted.name_order, .owner = g_view_owner);
     cli_check((count == 4u) && (records[0].place == 3u) && (records[1].place == 1u) && (records[2].place == 0u) &&
                   (records[3].place == 2u),
               "two records of one name keep their order");
     cli_check(EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = records, .count = count,
-                         .bytes = sizeof(NamedRecord), .name = 7ULL << 40u, .wide = 1) == 2u,
+                         .bytes = EMBED_SIZEOF(NamedRecord), .name = 7ULL << 40u, .wide = 1) == 2u,
               "the place is the first record of the name");
     cli_check(EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = records, .count = count,
-                         .bytes = sizeof(NamedRecord), .name = 8ULL << 40u, .wide = 1) == count,
+                         .bytes = EMBED_SIZEOF(NamedRecord), .name = 8ULL << 40u, .wide = 1) == count,
               "a name past the table has the count as its place");
 }
 

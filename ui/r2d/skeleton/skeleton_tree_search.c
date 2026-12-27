@@ -73,14 +73,14 @@ static int tree_name_matched(const Regexp *regexp, const char *name)
 int r2d_skeleton_tree_search_matched(const R2dSkeletonTreeSearchCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->matched_out, .val = 0,
-               .bytes = (embed_word)args->rows * sizeof(*args->matched_out));
+               .bytes = (embed_word)args->rows * EMBED_SIZEOF(*args->matched_out));
     const unsigned long long length = args->length;
     if ((length == 0ULL) || (args->rows == 0u) || (length >= R2D_SKELETON_SEARCH_BYTES))
     {
         return length < R2D_SKELETON_SEARCH_BYTES;
     }
-    RegexpWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(RegexpWorkState), args->owner);
-    if (work == NULL)
+    RegexpWorkState *const work = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(RegexpWorkState), args->owner);
+    if (work == EMBED_NULL)
     {
         return 1;
     }
@@ -88,7 +88,7 @@ int r2d_skeleton_tree_search_matched(const R2dSkeletonTreeSearchCfg *args)
     const int slashed =
         (length > 2ULL) && (text[0] == '/') && (text[length - 1ULL] == '/') && (text[length - 2ULL] != '\\');
     char source[2u * R2D_SKELETON_SEARCH_BYTES];
-    VerbaLinea pattern = mmgr_line_over(source, sizeof(source));
+    VerbaLinea pattern = mmgr_line_over(source, EMBED_SIZEOF(source));
     if (slashed)
     {
         mmgr_line_put_n(&pattern, text + 1, length - 2ULL);
@@ -105,7 +105,7 @@ int r2d_skeleton_tree_search_matched(const R2dSkeletonTreeSearchCfg *args)
     for (unsigned int at = 0u; !reads && (at < 2u); at += 1u)
     {
         char reason[R2D_SKELETON_SEARCH_BYTES];
-        VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
+        VerbaLinea refusal = mmgr_line_over(reason, EMBED_SIZEOF(reason));
         EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &regexp, .work_state = work);
         reads = EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &regexp, .source = source,
                            .flags = s_flags[at], .err_msg = &refusal);

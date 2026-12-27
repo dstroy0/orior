@@ -83,8 +83,8 @@ unsigned int reddo2d_weights_pruned(const Reddo2dWeightsCfg *args);
 // Swap of Spine: the two bones of the bits `bone_picks` change their weights. 1, or 0 where the bits are not two
 int reddo2d_weights_swapped(const Reddo2dWeightsCfg *args);
 // Weld of Spine: the weights take those of `weights_read` for the bones that both have, by the choice `options`.
-// `mesh_read` holds the triangles of that attachment, NULL where it is no mesh. The answer is the count of the vertices
-// that change, 0 where the two have fewer than two bones in common
+// `mesh_read` holds the triangles of that attachment, EMBED_NULL where it is no mesh. The answer is the count of the
+// vertices that change, 0 where the two have fewer than two bones in common
 unsigned int reddo2d_weights_welded(const Reddo2dWeightsCfg *args);
 // A paste of copied weights. The vertices of the bits `vertex_picks` take the weights that those of the bits
 // `picks_read` have in `weights_read`, in the order of the vertices. The two attachments can be the same. A copied bone
@@ -113,7 +113,7 @@ struct Reddo2dWeightsCfg
     const Reddo2dPose *pose_read;
     const Reddo2dEditVertices *vertices_read;
     Reddo2dEditVertices *vertices_out;
-    // the triangles, the hull and the manual edges of a mesh, NULL for another attachment
+    // the triangles, the hull and the manual edges of a mesh, EMBED_NULL for another attachment
     const Reddo2dEditMesh *mesh_read;
     Reddo2dEditMesh *mesh_out;
     Reddo2dEditWeights *weights;
@@ -121,9 +121,9 @@ struct Reddo2dWeightsCfg
     const unsigned int *bones;
     unsigned int count;
     unsigned long long bone_picks;
-    // REDDO2D_EDIT_VERTEX_WORDS words, NULL for each vertex
+    // REDDO2D_EDIT_VERTEX_WORDS words, EMBED_NULL for each vertex
     const unsigned long long *vertex_picks;
-    // the share of each vertex in the soft selection as vertices_softened gives it (edit.h), NULL for none
+    // the share of each vertex in the soft selection as vertices_softened gives it (edit.h), EMBED_NULL for none
     const float *shares_read;
     // the vertices that a paste takes from, REDDO2D_EDIT_VERTEX_WORDS words
     const unsigned long long *picks_read;

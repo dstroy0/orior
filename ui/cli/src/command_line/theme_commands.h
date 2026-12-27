@@ -66,7 +66,7 @@ int cli_theme_commands_system(int light);
 void cli_theme_commands_palette(const Palette *palette);
 // the place of the color `name` in that palette, or the count of its colors where it has no such color
 unsigned int cli_theme_commands_place(const char *name);
-// the state, the theme that shows or NULL for the colors of the scheme alone, and the scheme that shows
+// the state, the theme that shows or EMBED_NULL for the colors of the scheme alone, and the scheme that shows
 const CliThemeState *cli_theme_commands_state(void);
 const CliTheme *cli_theme_commands_displayed(void);
 unsigned int cli_theme_commands_scheme(void);

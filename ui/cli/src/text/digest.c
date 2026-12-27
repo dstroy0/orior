@@ -101,7 +101,7 @@ EMBED_INLINE void cli_sha256_block(const DigestCtx *args)
 
 void cli_sha256_begin(const CliDigestCfg *args)
 {
-    memor.cpy(&(MemoriaCfg){.dst = args->sha->state, .src = s_start, .bytes = sizeof(s_start)});
+    memor.cpy(&(MemoriaCfg){.dst = args->sha->state, .src = s_start, .bytes = EMBED_SIZEOF(s_start)});
     args->sha->buffered = 0u;
     args->sha->total = 0ULL;
 }
@@ -182,7 +182,7 @@ void cli_sha256_text(const CliDigestBytesCfg *args)
 void cli_hmac_sha256_bytes(const CliDigestKeyCfg *args)
 {
     unsigned char block[64];
-    memor.set(&(MemoriaCfg){.dst = block, .val = 0, .bytes = sizeof(block)});
+    memor.set(&(MemoriaCfg){.dst = block, .val = 0, .bytes = EMBED_SIZEOF(block)});
     if (args->key_size > 64ULL)
     {
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = args->key,

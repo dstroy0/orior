@@ -23,7 +23,7 @@ void skeleton_work_bone_begun(const SkeletonWorkCfg *args)
     args->owns->bone->written = 0;
     args->owns->bone->kept = 0;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->bone->touched, .val = 0,
-               .bytes = sizeof(args->owns->bone->touched));
+               .bytes = EMBED_SIZEOF(args->owns->bone->touched));
 }
 
 const float *skeleton_work_bone_tip(const SkeletonWorkCfg *args)
@@ -35,7 +35,7 @@ const float *skeleton_work_bone_tip(const SkeletonWorkCfg *args)
               : REDDO2D_NONE;
     if (bone == REDDO2D_NONE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     args->owns->bone->tip[0] = args->state->viewport->bones[bone].x1;
     args->owns->bone->tip[1] = args->state->viewport->bones[bone].y1;
@@ -64,7 +64,7 @@ const char *skeleton_work_bone_length_text(const SkeletonWorkCfg *args)
     const unsigned int lead = skeleton_read_bone_lead(&(SkeletonReadCfg){.state = args->state});
     if ((lead == REDDO2D_NONE) || (args->state->editor->mode != R2D_SKELETON_EDITOR_SETUP))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = args->state->bone_keys[lead].length,
                .places = BONE_KEYS_PLACES, .text_out = args->owns->bone_length);
@@ -74,7 +74,7 @@ const char *skeleton_work_bone_length_text(const SkeletonWorkCfg *args)
 void skeleton_work_bone_keys_shown(const SkeletonWorkCfg *args)
 {
     const unsigned int lead = skeleton_read_bone_lead(&(SkeletonReadCfg){.state = args->state});
-    *args->shown_out = (R2dSkeletonBoneShown){.length = NULL};
+    *args->shown_out = (R2dSkeletonBoneShown){.length = EMBED_NULL};
     // a picked `slot` shows its own properties
     if ((lead == REDDO2D_NONE) || (args->state->picked->slot_picked != REDDO2D_NONE))
     {
@@ -112,8 +112,8 @@ int skeleton_work_split_kept(const SkeletonWorkCfg *args)
     unsigned long long picks[REDDO2D_POSE_BONE_WORDS] = {0ULL};
     if (args->owns->split->open &&
         (!skeleton_read_split_offered(&(SkeletonReadCfg){.state = args->state, .picks_out = picks}) ||
-         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = picks, .other = args->owns->split->picks, .bytes = sizeof(picks)) !=
-          0)))
+         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = picks, .other = args->owns->split->picks,
+                     .bytes = EMBED_SIZEOF(picks)) != 0)))
     {
         args->owns->split->open = 0;
         args->owns->split->held = 0;
@@ -167,8 +167,8 @@ void skeleton_work_bones_begun(const SkeletonWorkCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     const int held = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state});
     EMBED_CALL(r2d_skeleton_picked_drag.begun, R2dSkeletonPickedDragCfg, .kept = args->owns->bones,
-               .press = args->press, .bone_picks = held ? args->state->picks->bone_picks : NULL,
-               .slot_picks = held ? args->state->picks->slot_picks : NULL,
+               .press = args->press, .bone_picks = held ? args->state->picks->bone_picks : EMBED_NULL,
+               .slot_picks = held ? args->state->picks->slot_picks : EMBED_NULL,
                .options = skeleton_read_compensating(&(SkeletonReadCfg){.state = args->state}),
                .setup = editor->mode != R2D_SKELETON_EDITOR_ANIMATE, .vertices_out = args->owns->bones_vertices);
 }
@@ -176,13 +176,13 @@ void skeleton_work_bones_begun(const SkeletonWorkCfg *args)
 Reddo2dEditDrag *skeleton_work_bones_kept(const SkeletonWorkCfg *args)
 {
     *args->bone_out = (args->at < args->owns->bones->count) ? args->owns->bones->bones[args->at] : REDDO2D_NONE;
-    return (args->at < args->owns->bones->count) ? &args->owns->bones->drags[args->at] : NULL;
+    return (args->at < args->owns->bones->count) ? &args->owns->bones->drags[args->at] : EMBED_NULL;
 }
 
 Reddo2dEditDrag *skeleton_work_items_kept(const SkeletonWorkCfg *args)
 {
     *args->attachment_out = (args->at < args->owns->bones->items) ? args->owns->bones->item[args->at] : REDDO2D_NONE;
-    return (args->at < args->owns->bones->items) ? &args->owns->bones->item_drags[args->at] : NULL;
+    return (args->at < args->owns->bones->items) ? &args->owns->bones->item_drags[args->at] : EMBED_NULL;
 }
 
 void skeleton_work_bones_put(const SkeletonWorkCfg *args)
@@ -209,8 +209,9 @@ void skeleton_work_chain_begun(const SkeletonWorkCfg *args)
     unsigned int bones[REDDO2D_BONES];
     const unsigned int count = EMBED_CALL(
         r2d_skeleton_picked_drag.chain, R2dSkeletonPickedDragCfg, .skeleton_read = args->skeleton, .at = args->bone,
-        .bone_picks =
-            skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}) ? args->state->picks->bone_picks : NULL,
+        .bone_picks = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state})
+                          ? args->state->picks->bone_picks
+                          : EMBED_NULL,
         .bones_out = bones);
     EMBED_CALL(reddo2d_edit.chain_begun, Reddo2dEditCfg, .pose_read = args->pose, .bones = bones, .count = count,
                .chain = args->owns->chain);
@@ -238,7 +239,7 @@ void skeleton_work_compensate_released(const SkeletonWorkCfg *args)
 int skeleton_work_compensate_run_put(const SkeletonWorkCfg *args)
 {
     R2dSkeletonRun *const run = &args->read_out_out->run;
-    const int turned = (run->cell != NULL) && (run->line != 0u) && skeleton_press_turned(run);
+    const int turned = (run->cell != EMBED_NULL) && (run->line != 0u) && skeleton_press_turned(run);
     const int put = skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = run}) != 0u;
     if (turned && put)
     {
@@ -260,11 +261,11 @@ const float *skeleton_work_handles(const SkeletonWorkCfg *args)
         (args->state->tools->tool > REDDO2D_TOOL_ROTATE) && (args->state->tools->tool <= REDDO2D_TOOL_SHEAR);
     const Reddo2dEditDrag *const kept =
         (tooled && !edits) ? skeleton_read_values_drag(&(SkeletonReadCfg){.state = args->state, .attached = &attached})
-                           : NULL;
+                           : EMBED_NULL;
     // an attachment takes no shear
-    if ((kept == NULL) || ((attached != 0u) && (args->state->tools->tool == REDDO2D_TOOL_SHEAR)))
+    if ((kept == EMBED_NULL) || ((attached != 0u) && (args->state->tools->tool == REDDO2D_TOOL_SHEAR)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     Reddo2dEditDrag drag = *kept;
     drag.tool = args->state->tools->tool;
@@ -280,12 +281,12 @@ const float *skeleton_work_handles(const SkeletonWorkCfg *args)
     if (!EMBED_CALL(reddo2d_edit_bone.axed, Reddo2dEditCfg, .drag_read = &drag,
                     .transform_out = &args->owns->handles->shown[2]))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // a moved origin of Scale takes its handles with it
     const float *const origin = skeleton_work_origin(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    args->owns->handles->shown[0] = (origin != NULL) ? origin[0] : drag.world.x;
-    args->owns->handles->shown[1] = (origin != NULL) ? origin[1] : drag.world.y;
+    args->owns->handles->shown[0] = (origin != EMBED_NULL) ? origin[0] : drag.world.x;
+    args->owns->handles->shown[1] = (origin != EMBED_NULL) ? origin[1] : drag.world.y;
     return args->owns->handles->shown;
 }
 
@@ -387,7 +388,7 @@ void skeleton_work_transforms_bones_pasted(const SkeletonWorkCfg *args)
     int named = 1;
     Reddo2dEditDrag *kept = skeleton_work_bones_kept(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .at = 0u, .bone_out = &own});
-    for (unsigned int at = 1u; named && (kept != NULL); at += 1u)
+    for (unsigned int at = 1u; named && (kept != EMBED_NULL); at += 1u)
     {
         named = EMBED_CALL(r2d_skeleton_transform_copy.named, R2dSkeletonTransformCopyCfg, .copied = copied,
                            .name = skeleton->bones[own].name);
@@ -397,12 +398,12 @@ void skeleton_work_transforms_bones_pasted(const SkeletonWorkCfg *args)
     kept = skeleton_work_bones_kept(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .at = 0u, .bone_out = &own});
     // the kept bones have the order of the table, and there a parent stands before its children
-    for (unsigned int at = 1u; kept != NULL; at += 1u)
+    for (unsigned int at = 1u; kept != EMBED_NULL; at += 1u)
     {
         const Reddo2dEditTransform *const copy =
             EMBED_CALL(r2d_skeleton_transform_copy.given, R2dSkeletonTransformCopyCfg, .copied = copied, .at = at - 1u,
                        .name = skeleton->bones[own].name, .by_name = named);
-        if (copy != NULL)
+        if (copy != EMBED_NULL)
         {
             Reddo2dPoseValues values;
             EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = args->pose_out, .bone = own,

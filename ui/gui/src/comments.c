@@ -45,7 +45,7 @@ static unsigned int comments_rows_built(CommentsRow *rows)
     const unsigned int count = cli_comments.count(&(CliCommentsCfg){.at = 0u});
     int placed[CLI_COMMENTS_MAX] = {0};
     unsigned int made = 0u;
-    const char *last_path = NULL;
+    const char *last_path = EMBED_NULL;
     for (unsigned int round = 0u; round < count; round += 1u)
     {
         unsigned int first = CLI_COMMENTS_NONE;
@@ -65,7 +65,7 @@ static unsigned int comments_rows_built(CommentsRow *rows)
             break;
         }
         placed[first] = 1;
-        if ((last_path == NULL) ||
+        if ((last_path == EMBED_NULL) ||
             !cellul.eq(&(CatenaFinitaCfg){.src = last_path, .other = best.path, .cap = PATH_MAX_LEN}))
         {
             rows[made] = (CommentsRow){1, first};
@@ -213,7 +213,7 @@ EMBED_INLINE void comments_comment_draw(const CommentsDrawCtx *args)
 EMBED_INLINE void comments_forge_draw(const GuiPaneCfg *args, const CliForgeComment *comment)
 {
     char place_text[PATH_MAX_LEN + 24u];
-    VerbaLinea place = {place_text, sizeof(place_text), 0ULL};
+    VerbaLinea place = {place_text, EMBED_SIZEOF(place_text), 0ULL};
     mmgr_line_put_n(&place, comment->path, comment->path_length);
     if (comment->line != 0ULL)
     {
@@ -272,7 +272,7 @@ static void comments_row_draw(const GuiPaneCfg *args)
         return;
     }
     char place_text[16];
-    VerbaLinea place = {place_text, sizeof(place_text), 0ULL};
+    VerbaLinea place = {place_text, EMBED_SIZEOF(place_text), 0ULL};
     mmgr_line_decimal(&place, comment.line + 1ULL, 1u);
     const unsigned long long length = mmgr_line_finish(&place);
     EMBED_CALL(comments_comment_draw, CommentsDrawCtx, .pane = args, .body = comment.body, .place = place_text,
@@ -298,7 +298,7 @@ static int comments_press(const GuiPaneCfg *args)
         return 0;
     }
     unsigned int line = comment.line;
-    if (!row.file && (args->root != NULL))
+    if (!row.file && (args->root != EMBED_NULL))
     {
         (void)cli_comments.anchored(&(CliCommentsCfg){.root = args->root, .at = row.comment, .line_out = &line});
     }
@@ -318,7 +318,7 @@ static int comments_menu(const GuiPaneCfg *args)
     CliComment comment;
     if (comments_forge_at(args->row, &s_forge))
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = s_forge.id, .cap = sizeof(s_menu_id)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = s_forge.id, .cap = EMBED_SIZEOF(s_menu_id)});
     }
     else if (!comments_row_at(args->row, &row) || row.file ||
              !cli_comments.at(&(CliCommentsCfg){.at = row.comment, .comment_out = &comment}))
@@ -327,14 +327,14 @@ static int comments_menu(const GuiPaneCfg *args)
     }
     else
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = comment.id, .cap = sizeof(s_menu_id)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = comment.id, .cap = EMBED_SIZEOF(s_menu_id)});
     }
     menus_own_begin();
     return menus_popup(&(MenusCfg){.word = "review", .item_args = s_menu_id});
 }
 
 // Return the text of the row `row` and put its byte count into `length_out`: a comment's body, or a file's path.
-// Return NULL if there is no such row
+// Return EMBED_NULL if there is no such row
 static const char *comments_row_text(const GuiPaneCfg *args)
 {
     static CliForgeComment s_forge;
@@ -349,7 +349,7 @@ static const char *comments_row_text(const GuiPaneCfg *args)
         !cli_comments.at(&(CliCommentsCfg){.at = row.comment, .comment_out = &s_named}))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const text = row.file ? s_named.path : s_named.body;
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_COMMENTS_DRAFT});

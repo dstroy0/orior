@@ -287,14 +287,14 @@ EMBED_INLINE void preview_picture_draw(const PreviewCtx *args)
         return;
     }
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     (void)mmgr_line_put_n(&line, args->text, args->item->length);
     // a place with a part on the raster has a width and a height
     const Raster *const picture =
         (mmgr_line_finish(&line) != 0ULL)
             ? latex_picture_shown(path, args->item->page, (unsigned int)place.width, (unsigned int)place.height)
-            : NULL;
-    if (picture == NULL)
+            : EMBED_NULL;
+    if (picture == EMBED_NULL)
     {
         EMBED_CALL(preview_border, PreviewCtx, .preview = preview, .place = place, .clip = args->clip,
                    .color = args->color);
@@ -445,7 +445,7 @@ void gui_preview_draw(const GuiPreviewCfg *args)
     const unsigned int end = EMBED_CALL(cli_preview_item.end, CliPreviewItemCfg, .top_px = last);
     for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = top); at < end; at += 1u)
     {
-        const char *text = NULL;
+        const char *text = EMBED_NULL;
         const CliPreviewItem *const item =
             EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = at, .text_out = &text);
         const int x = EMBED_CALL(preview_across, PreviewCtx, .preview = args, .pages = &pages, .pixels = item->x);

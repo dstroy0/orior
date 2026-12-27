@@ -38,14 +38,15 @@ typedef struct
     const char *purpose;
 } NetCtx;
 // the tokens that `size` bytes of JSON make, in a temporary cell of their count. The caller gives it back as its call
-// ends. NULL where the pool refuses it. Their count into `count`
+// ends. EMBED_NULL where the pool refuses it. Their count into `count`
 EMBED_INLINE CfgJsonToken *net_tokens(const NetCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
     unsigned int *count = args->count;
     *count = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = text, .size = size) + 1u;
-    return g_platform_guard->temporary_buf_alloc((unsigned long long)*count * sizeof(CfgJsonToken), g_machine_owner);
+    return g_platform_guard->temporary_buf_alloc((unsigned long long)*count * EMBED_SIZEOF(CfgJsonToken),
+                                                 g_machine_owner);
 }
 
 void net_disable(const NetCfg *args)
@@ -62,15 +63,15 @@ static int settings_off(void)
     {
         return 0;
     }
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, "/settings.json");
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL)
                                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                         .size_pointer = &size, .owner = g_machine_owner)
-                                           : NULL;
-    if (bytes == NULL)
+                                           : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }
@@ -81,16 +82,16 @@ static int settings_off(void)
                .plain = &plain);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
     unsigned int count = 0u;
-    CfgJsonToken *const tokens =
-        (plain_text != NULL) ? EMBED_CALL(net_tokens, NetCtx, .text = plain_text, .size = plain.at, .count = &count)
-                             : NULL;
-    CfgJsonParse parse = {0u, 0u, 0u, NULL};
+    CfgJsonToken *const tokens = (plain_text != EMBED_NULL) ? EMBED_CALL(net_tokens, NetCtx, .text = plain_text,
+                                                                         .size = plain.at, .count = &count)
+                                                            : EMBED_NULL;
+    CfgJsonParse parse = {0u, 0u, 0u, EMBED_NULL};
     char value[8];
-    const unsigned int network = ((tokens != NULL) && mmgr_line_ok(&plain) &&
+    const unsigned int network = ((tokens != EMBED_NULL) && mmgr_line_ok(&plain) &&
                                   cfg_json_parse_metadata(plain_text, plain.at, tokens, count, &parse))
                                      ? cfg_json_member(plain_text, tokens, 0u, "network")
                                      : 0u;
-    const int off = (network != 0u) && cfg_json_string(plain_text, &tokens[network], value, sizeof(value)) &&
+    const int off = (network != 0u) && cfg_json_string(plain_text, &tokens[network], value, EMBED_SIZEOF(value)) &&
                     (cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "off", .cap = POOL_BYTES}));
     g_platform_guard->buf_release(tokens, g_machine_owner);
     g_platform_guard->buf_release(plain_text, g_machine_owner);
@@ -120,7 +121,7 @@ void net_host_get(const NetAddressHostCfg *args)
 {
     const char *rest = cellul.find(
         &(CatenaFinitaCfg){.src = args->address, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
-    rest = (rest != NULL) ? (rest + 3) : args->address;
+    rest = (rest != EMBED_NULL) ? (rest + 3) : args->address;
     const char *end = rest;
     end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
                       .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = "/?#");
@@ -170,7 +171,7 @@ int net_local(const NetHostCfg *args)
     unsigned long long length = 0ULL;
     {
         const char *at = from;
-        while ((at < to) && (length + 1ULL < sizeof(lower)))
+        while ((at < to) && (length + 1ULL < EMBED_SIZEOF(lower)))
         {
             // Explicit cast reads the byte as its code point
             lower[length] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)at[0]});
@@ -205,7 +206,7 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
     {
         return;
     }
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&named, folder);
     mmgr_line_put(&named, "/network.jsonl");
     if (mmgr_line_finish(&named) == 0ULL)
@@ -218,7 +219,7 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
     const unsigned long long line_capacity = log_size + NET_LINE_MORE;
     char *const line_cell = g_platform_guard->temporary_buf_alloc(line_capacity, g_machine_owner);
     VerbaLinea line = mmgr_line_over(line_cell, line_capacity);
-    if (line.out == NULL)
+    if (line.out == EMBED_NULL)
     {
         return;
     }

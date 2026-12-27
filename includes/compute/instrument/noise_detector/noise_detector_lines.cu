@@ -209,15 +209,15 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     {
         return NOISE_DETECTOR_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = (embed_word)NOISE_LINE_CELLS * sizeof(NoiseLineCell),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = (embed_word)NOISE_LINE_CELLS * EMBED_SIZEOF(NoiseLineCell),
                .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = still, .bytes = sizeof(*still), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = still, .bytes = EMBED_SIZEOF(*still), .val = 0);
     const unsigned long long frame_pairs = frames - 1ULL;
     const unsigned long long row_lines = frame_pairs * depth * height;
     const unsigned long long column_lines = frame_pairs * depth * width;
     const unsigned long long max_lines = (row_lines > column_lines) ? row_lines : column_lines;
-    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
-    const embed_word line_bytes = (embed_word)max_lines * sizeof(unsigned long long);
+    const unsigned long long lane_bytes = frames * voxels * EMBED_SIZEOF(unsigned short);
+    const embed_word line_bytes = (embed_word)max_lines * EMBED_SIZEOF(unsigned long long);
     long long *const sums = (long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares =
         (unsigned long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
@@ -233,11 +233,12 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     unsigned char *const mask =
         (unsigned char *)platform_cell_taken((embed_word)voxels, place, PLATFORM_TIER_TEMPORARY);
     const unsigned long long plane_count = frame_pairs * depth;
-    NoisePlane *const planes =
-        (NoisePlane *)platform_cell_taken((embed_word)plane_count * sizeof(NoisePlane), place, PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK((sums != NULL) && (squares != NULL) && (levels != NULL) && (static_sums != NULL) &&
-                                      (static_squares != NULL) && (static_members != NULL) && (static_levels != NULL) &&
-                                      (mask != NULL) && (planes != NULL),
+    NoisePlane *const planes = (NoisePlane *)platform_cell_taken((embed_word)plane_count * EMBED_SIZEOF(NoisePlane),
+                                                                 place, PLATFORM_TIER_TEMPORARY);
+    int ok = NOISE_DETECTOR_CHECK((sums != EMBED_NULL) && (squares != EMBED_NULL) && (levels != EMBED_NULL) &&
+                                      (static_sums != EMBED_NULL) && (static_squares != EMBED_NULL) &&
+                                      (static_members != EMBED_NULL) && (static_levels != EMBED_NULL) &&
+                                      (mask != EMBED_NULL) && (planes != EMBED_NULL),
                                   &sums, error, ENGINE_ERROR_RESOURCE) &&
              NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &still->ceiling, place) != 0,
                                   mask, error, ENGINE_ERROR_RESOURCE);
@@ -245,7 +246,8 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     // kernel writes each sum of each line. The call gives the cells back last first before it returns
     TesseraJobCells job_cells;
     tessera_job_cells_begun(&job_cells, place);
-    void *cell[9] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    void *cell[9] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL,
+                     EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     ok = ok && NOISE_DETECTOR_CHECK(tessera_job_cells_in(&job_cells, volume, lane_bytes, &cell[0]) &&
                                         tessera_job_cells_in(&job_cells, mask, voxels, &cell[1]),
                                     volume, error, ENGINE_ERROR_RESOURCE);
@@ -274,7 +276,7 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
         PLATFORM_DEVICE_LAUNCH(noise_lines_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, device_mask,
                                frame_pairs, depth, height, width, along_x, device_sums, device_squares, device_levels,
                                device_static_sums, device_static_squares, device_static_members, device_static_levels);
-        const unsigned long long taken = lines * sizeof(unsigned long long);
+        const unsigned long long taken = lines * EMBED_SIZEOF(unsigned long long);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, taken) &&
                                       tessera_job_crossed_out(squares, device_squares, taken) &&
@@ -346,7 +348,7 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     ok = ok &&
          NOISE_DETECTOR_CHECK(noise_planes_pool(planes, plane_count, height, width, pool) != 0, pool, error,
                               ENGINE_ERROR_RESOURCE) &&
-         ((plane_table == NULL) ||
+         ((plane_table == EMBED_NULL) ||
           NOISE_DETECTOR_IO(noise_planes_rows(plane_table, name, planes, plane_count, depth, plane_voxels) != 0,
                             plane_table, error));
     tessera_job_cells_given(&job_cells);

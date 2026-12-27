@@ -90,12 +90,14 @@ unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *cons
 static void room_layers_begun(Reddo2dWorld *world, const Reddo2dMap *map)
 {
     const Reddo2dGame *const game = world->game;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_x, .val = 0, .bytes = sizeof(world->layer_x));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_y, .val = 0, .bytes = sizeof(world->layer_y));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_xprevious, .val = 0, .bytes = sizeof(world->layer_xprevious));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_yprevious, .val = 0, .bytes = sizeof(world->layer_yprevious));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_hspeed, .val = 0, .bytes = sizeof(world->layer_hspeed));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_vspeed, .val = 0, .bytes = sizeof(world->layer_vspeed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_x, .val = 0, .bytes = EMBED_SIZEOF(world->layer_x));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_y, .val = 0, .bytes = EMBED_SIZEOF(world->layer_y));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_xprevious, .val = 0,
+               .bytes = EMBED_SIZEOF(world->layer_xprevious));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_yprevious, .val = 0,
+               .bytes = EMBED_SIZEOF(world->layer_yprevious));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_hspeed, .val = 0, .bytes = EMBED_SIZEOF(world->layer_hspeed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_vspeed, .val = 0, .bytes = EMBED_SIZEOF(world->layer_vspeed));
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         const Reddo2dAction *const action = &game->rules[rule].action;
@@ -152,6 +154,6 @@ void world_room_left(Reddo2dWorld *world)
     {
         world->flags[row] &= ~REDDO2D_ALIVE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->number, .val = 0, .bytes = sizeof(world->number));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->number, .val = 0, .bytes = EMBED_SIZEOF(world->number));
     world_compacted(world);
 }

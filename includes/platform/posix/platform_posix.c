@@ -19,9 +19,9 @@
 
 void *platform_pages_mapped(unsigned long long bytes)
 {
-    void *const at = kernel_mmap(NULL, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+    void *const at = kernel_mmap(EMBED_NULL, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                                  KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
-    return (at == KERNEL_MAP_FAILED) ? NULL : at;
+    return (at == KERNEL_MAP_FAILED) ? EMBED_NULL : at;
 }
 
 void platform_pages_released(void *at, unsigned long long bytes)
@@ -42,8 +42,8 @@ void *platform_pages_reserved(unsigned long long bytes)
 {
     // the reserve maps the addresses with no access, and a commit of a span inside it opens that span
     void *const at =
-        kernel_mmap(NULL, (embed_word)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
-    return (at == KERNEL_MAP_FAILED) ? NULL : at;
+        kernel_mmap(EMBED_NULL, (embed_word)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    return (at == KERNEL_MAP_FAILED) ? EMBED_NULL : at;
 }
 
 int platform_pages_committed(void *at, unsigned long long bytes)
@@ -66,7 +66,7 @@ static embed_atomic_u32 s_threads_given = EMBED_ATOMIC_INIT(0u);
 
 int platform_thread_let_go(PlatformThread *thread)
 {
-    KernelThread *started = NULL;
+    KernelThread *started = EMBED_NULL;
     return kernel_thread_started(&started, thread->run, thread->context, PLATFORM_THREAD_STACK_BYTES, 1) == 0;
 }
 
@@ -87,14 +87,14 @@ int platform_worker_started(PlatformWorker *worker, void (*run)(void *context), 
     worker->run = run;
     worker->context = context;
     worker->running = 0;
-    KernelThread *started = NULL;
+    KernelThread *started = EMBED_NULL;
     if (kernel_thread_started(&started, run, context, PLATFORM_THREAD_STACK_BYTES, 0) != 0)
     {
         return 0;
     }
-    EMBED_STATIC_ASSERT(sizeof(started) <= PLATFORM_WORKER_HANDLE_BYTES,
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(started) <= PLATFORM_WORKER_HANDLE_BYTES,
                         "a thread of the kernel layer fits the handle of a worker");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = worker->handle, .src = &started, .bytes = sizeof(started));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = worker->handle, .src = &started, .bytes = EMBED_SIZEOF(started));
     worker->running = 1;
     return 1;
 }
@@ -105,8 +105,8 @@ void platform_worker_joined(PlatformWorker *worker)
     {
         return;
     }
-    KernelThread *started = NULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &started, .src = worker->handle, .bytes = sizeof(started));
+    KernelThread *started = EMBED_NULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &started, .src = worker->handle, .bytes = EMBED_SIZEOF(started));
     kernel_thread_joined(started);
     worker->running = 0;
 }
@@ -140,10 +140,11 @@ void platform_stack_put(VerbaLinea *line)
     {
         embed_u64 start = 0ULL;
         // Explicit casts read each frame and the start of its image as the addresses that they are
-        const uintptr_t address = (uintptr_t)frames[at];
-        const uintptr_t base = (kernel_module_path(frames[at], NULL, 0u, &start) != 0u) ? (uintptr_t)start : 0u;
+        const embed_address address = (embed_address)frames[at];
+        const embed_address base =
+            (kernel_module_path(frames[at], EMBED_NULL, 0u, &start) != 0u) ? (embed_address)start : 0u;
         mmgr_line_put(line, " +0x");
-        mmgr_line_hex(line, (uint64_t)(address - base), 1u);
+        mmgr_line_hex(line, (embed_u64)(address - base), 1u);
     }
 }
 
@@ -167,19 +168,19 @@ unsigned int platform_processor_cores(unsigned long long *cores, unsigned int ca
     {
         char path[128];
         {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&buffer_line, "/sys/devices/system/cpu/cpu");
             mmgr_line_decimal(&buffer_line, processor, 1u);
             mmgr_line_put(&buffer_line, "/topology/thread_siblings");
             (void)mmgr_line_finish(&buffer_line);
         }
         PlatformFile *const siblings = platform_file_open(path, "r");
-        if (siblings == NULL)
+        if (siblings == EMBED_NULL)
         {
             continue;
         }
         char line[256];
-        const int read = platform_file_text_read(line, sizeof(line), siblings) != NULL;
+        const int read = platform_file_text_read(line, EMBED_SIZEOF(line), siblings) != EMBED_NULL;
         platform_file_close(siblings);
         // the mask is hex words split by commas, the highest processors first. A shift drops those past sixty-four
         unsigned long long affinity = 0ULL;
@@ -198,9 +199,9 @@ unsigned int platform_processor_cores(unsigned long long *cores, unsigned int ca
             char piece[PLATFORM_CORE_WORD_DIGITS + 1u];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = walk + (digits - kept), .bytes = kept);
             piece[kept] = '\0';
-            const unsigned long long word =
-                (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u)
-                             : 0ULL;
+            const unsigned long long word = (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece,
+                                                                      .end = EMBED_NULL, .base = 16u)
+                                                         : 0ULL;
             affinity = ((4u * digits) >= 64u) ? word : ((affinity << (4u * digits)) | word);
             walk += digits;
         }
@@ -295,7 +296,7 @@ unsigned long long platform_locale(char *out, unsigned long long capacity)
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out, .other = ".@", .cap = (embed_word)length);
     out[kept] = '\0';
     const char *const underscore = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = out, .cap = kept, .byte = '_');
-    if (underscore != NULL)
+    if (underscore != EMBED_NULL)
     {
         out[underscore - out] = '-';
     }
@@ -305,7 +306,7 @@ unsigned long long platform_locale(char *out, unsigned long long capacity)
 unsigned long long platform_environment(const char *name, char *out, unsigned long long capacity)
 {
     const char *const value = kernel_getenv(name);
-    if ((value == NULL) || (capacity == 0ULL))
+    if ((value == EMBED_NULL) || (capacity == 0ULL))
     {
         if (capacity != 0ULL)
         {
@@ -430,7 +431,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     // Explicit cast reads the pages and the destination as their bytes
     unsigned char *const pages = (unsigned char *)platform_pages_mapped(block);
     unsigned char *const into = (unsigned char *)out;
-    int read_state = (pages != NULL);
+    int read_state = (pages != EMBED_NULL);
     int ended = 0;
     for (unsigned long long at = start; read_state && (ended == 0) && (at < last); at += block)
     {
@@ -450,7 +451,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
             *got += end - first;
         }
     }
-    if (pages != NULL)
+    if (pages != EMBED_NULL)
     {
         platform_pages_released(pages, block);
     }
@@ -506,7 +507,7 @@ static void platform_folder_synced(const char *path)
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const cut =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
-    if ((cut == NULL) || (length >= sizeof(folder)))
+    if ((cut == EMBED_NULL) || (length >= EMBED_SIZEOF(folder)))
     {
         return;
     }
@@ -567,7 +568,7 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
         {
             kernel_close(file);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     // a file's size is not negative
     *size = (unsigned long long)st.st_size;
@@ -577,18 +578,18 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
         return s_none;
     }
     // a file mapped whole is in memory, whose bytes an embed_word counts
-    const void *const view = kernel_mmap(NULL, (embed_word)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
+    const void *const view = kernel_mmap(EMBED_NULL, (embed_word)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
     kernel_close(file);
-    return (view == KERNEL_MAP_FAILED) ? NULL : (const unsigned char *)view;
+    return (view == KERNEL_MAP_FAILED) ? EMBED_NULL : (const unsigned char *)view;
 }
 
 void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)
 {
-    if ((bytes != NULL) && (size != 0ULL))
+    if ((bytes != EMBED_NULL) && (size != 0ULL))
     {
         // the map took the bytes whole, and an embed_word counts their size. The call munmap writes nothing through the
         // address that it takes, which passes through an integer to reach its parameter
-        kernel_munmap((void *)(uintptr_t)bytes, (embed_word)size);
+        kernel_munmap((void *)(embed_address)bytes, (embed_word)size);
     }
 }
 
@@ -753,7 +754,7 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
     {
         return 0;
     }
-    for (const KernelEntry *entry = kernel_folder_next(folder); entry != NULL; entry = kernel_folder_next(folder))
+    for (const KernelEntry *entry = kernel_folder_next(folder); entry != EMBED_NULL; entry = kernel_folder_next(folder))
     {
         const int dot = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->d_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = ".", .ci = EMBED_FALSE) ||
@@ -769,7 +770,7 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
         if ((entry->d_type == KERNEL_DT_UNKNOWN) || (entry->d_type == KERNEL_DT_LNK))
         {
             char full[PLATFORM_PATH_BYTES];
-            VerbaLinea line = mmgr_line_over(full, sizeof(full));
+            VerbaLinea line = mmgr_line_over(full, EMBED_SIZEOF(full));
             mmgr_line_put(&line, path);
             mmgr_line_ch(&line, '/');
             mmgr_line_put(&line, entry->d_name);
@@ -807,7 +808,7 @@ char **platform_arguments_read(int *count)
 {
     // the entry of the program gives the words on this system
     *count = 0;
-    return NULL;
+    return EMBED_NULL;
 }
 
 void platform_process_exited(int code)
@@ -824,14 +825,14 @@ void platform_process_exited(int code)
 void *platform_library_opened(const char *name)
 {
     (void)name;
-    return NULL;
+    return EMBED_NULL;
 }
 
 void *platform_library_symbol(void *library, const char *name)
 {
     (void)library;
     (void)name;
-    return NULL;
+    return EMBED_NULL;
 }
 
 void platform_library_closed(void *library)
@@ -865,7 +866,9 @@ int platform_calendar_read(PlatformCalendar *calendar)
 embed_word platform_module_path(char *path, embed_word room)
 {
     // the address of this function names the image that holds it. Explicit cast reads the function as its address
-    return (room == 0u) ? 0u : kernel_module_path((const void *)(uintptr_t)&platform_module_path, path, room, NULL);
+    return (room == 0u)
+               ? 0u
+               : kernel_module_path((const void *)(embed_address)&platform_module_path, path, room, EMBED_NULL);
 }
 
 embed_word platform_program_path(char *path, embed_word room)
@@ -875,7 +878,7 @@ embed_word platform_program_path(char *path, embed_word room)
 
 long platform_program_run(const char *const *arguments, const char *log)
 {
-    return platform_program_run_in(arguments, NULL, log, NULL, 0);
+    return platform_program_run_in(arguments, EMBED_NULL, log, EMBED_NULL, 0);
 }
 
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
@@ -891,7 +894,7 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     // pipe that closes as the program starts tells the parent of an exec that failed, through the error that the child
     // writes to it
     const int output_file = kernel_open(output, flags, 0644u);
-    const int errors_file = (errors != NULL) ? kernel_open(errors, flags, 0644u) : output_file;
+    const int errors_file = (errors != EMBED_NULL) ? kernel_open(errors, flags, 0644u) : output_file;
     int exec_failure_pipe[2] = {-1, -1};
     if ((output_file < 0) || (errors_file < 0) || (kernel_pipe2(exec_failure_pipe, KERNEL_O_CLOEXEC) != 0))
     {
@@ -910,16 +913,16 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     {
         // the child: its output and its errors to the files, its folder, then the program in its place
         int failed = ((kernel_dup2(output_file, KERNEL_STDOUT) < 0) || (kernel_dup2(errors_file, KERNEL_STDERR) < 0) ||
-                      ((folder != NULL) && (kernel_chdir(folder) != 0)))
+                      ((folder != EMBED_NULL) && (kernel_chdir(folder) != 0)))
                          ? kernel_error_last()
                          : 0;
         if (failed == 0)
         {
             // the exec takes the arguments as plain pointers, and it reads them alone
-            (void)kernel_execvp(arguments[0], (char *const *)(uintptr_t)arguments);
+            (void)kernel_execvp(arguments[0], (char *const *)(embed_address)arguments);
             failed = kernel_error_last();
         }
-        (void)kernel_write(exec_failure_pipe[1], &failed, sizeof(failed));
+        (void)kernel_write(exec_failure_pipe[1], &failed, EMBED_SIZEOF(failed));
         kernel_exit(127);
     }
     (void)kernel_close(exec_failure_pipe[1]);
@@ -930,7 +933,7 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     }
     // the pipe ends empty where the exec took the child, and holds the error where it failed
     int failed = 0;
-    const kernel_ssize heard = (child > 0) ? kernel_read(exec_failure_pipe[0], &failed, sizeof(failed)) : 0;
+    const kernel_ssize heard = (child > 0) ? kernel_read(exec_failure_pipe[0], &failed, EMBED_SIZEOF(failed)) : 0;
     (void)kernel_close(exec_failure_pipe[0]);
     if (child < 0)
     {

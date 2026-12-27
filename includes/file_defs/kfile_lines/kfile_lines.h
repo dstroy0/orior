@@ -6,7 +6,7 @@
 //
 // A read copies one line into the room of a walk that the caller holds (krep_records.h, krep_record_read). The walk
 // holds a window of the file's lines on the temporary tier, and the caller ends the walk before its function returns.
-// The read refuses a line longer than the room, and gives NULL.
+// The read refuses a line longer than the room, and gives EMBED_NULL.
 //
 // An edit is one put of the lines that it writes (file_paging_put). Its lines go into the shadow, a stream of the .qry
 // of the run. With no run the file opens from the disk for reads alone, and each edit gives 0.
@@ -92,8 +92,8 @@ extern "C"
 
     // The line at `at` of `file`, copied into the room of `walk`. The walk fills its window again where `at` is outside
     // it, or where the file took an edit after the fill. The result is the room, which holds the line until the next
-    // read of the walk. It is NULL past the last line, where the line is longer than the room, or where the pages do
-    // not read
+    // read of the walk. It is EMBED_NULL past the last line, where the line is longer than the room, or where the pages
+    // do not read
     const char *kfile_lines_line(KfileLines *file, KfileLinesWalk *walk, unsigned int at);
 
     // the window of `walk` given back, and the walk empty again

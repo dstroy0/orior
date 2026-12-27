@@ -8,7 +8,7 @@
 
 // The bytes of the machine file as the pass found it. They stay where the run holds them, or in a cell that lives as
 // long as the process (qry_member_file_blob). Thus the pass takes no cell for them
-static const unsigned char *s_machine_kept = NULL;
+static const unsigned char *s_machine_kept = EMBED_NULL;
 static unsigned long long s_machine_kept_size = 0ULL;
 
 // 1 where the last clean run of the writer of the vendor arranged the forms at the machine file. 0 where it put the
@@ -17,18 +17,18 @@ static int s_machine_arranged = 0;
 
 int khw_machine_kept(const char *path)
 {
-    s_machine_kept = NULL;
+    s_machine_kept = EMBED_NULL;
     s_machine_kept_size = 0ULL;
     s_machine_arranged = 0;
-    if ((path == NULL) || !qry_member_file_blob(path, &s_machine_kept, &s_machine_kept_size))
+    if ((path == EMBED_NULL) || !qry_member_file_blob(path, &s_machine_kept, &s_machine_kept_size))
     {
-        s_machine_kept = NULL;
+        s_machine_kept = EMBED_NULL;
         s_machine_kept_size = 0ULL;
         return 0;
     }
     // In a run, the found file goes to the run as KHW_FOUND_NAME, where the final mode of the writer of the vendor
     // reads it
-    if ((qry_member_run() != NULL) &&
+    if ((qry_member_run() != EMBED_NULL) &&
         (qry_member_append(KHW_FOUND_NAME, s_machine_kept, s_machine_kept_size, QRY_ORDINARY) == 0ULL))
     {
         {
@@ -48,29 +48,30 @@ int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned
                         unsigned int *not_place)
 {
     *not_place = KHW_NOT_NONE;
-    return (s_machine_kept != NULL) &&
+    return (s_machine_kept != EMBED_NULL) &&
            khw_predicates_listed(s_machine_kept, s_machine_kept_size, key_bits, low, high, not_place);
 }
 
 int khw_frame_run_kept(const char *relation, unsigned int place, unsigned long long *low, unsigned long long *high,
                        unsigned int *first, unsigned int *last)
 {
-    return (s_machine_kept != NULL) &&
+    return (s_machine_kept != EMBED_NULL) &&
            khw_frame_run_listed(s_machine_kept, s_machine_kept_size, relation, place, low, high, first, last);
 }
 
 unsigned int khw_frame_runs_kept(const char *relation, unsigned long long *low, unsigned long long *high,
                                  unsigned int *first, unsigned int *last, unsigned int *place, unsigned int *type)
 {
-    return (s_machine_kept != NULL) ? khw_frame_runs_listed(s_machine_kept, s_machine_kept_size, relation, low, high,
-                                                            first, last, place, type)
-                                    : 0u;
+    return (s_machine_kept != EMBED_NULL) ? khw_frame_runs_listed(s_machine_kept, s_machine_kept_size, relation, low,
+                                                                  high, first, last, place, type)
+                                          : 0u;
 }
 
 int khw_form_kept_next(unsigned long long *at, KhwAnswered *answered)
 {
     char line[512];
-    while ((s_machine_kept != NULL) && line_read(s_machine_kept, s_machine_kept_size, at, line, sizeof(line)))
+    while ((s_machine_kept != EMBED_NULL) &&
+           line_read(s_machine_kept, s_machine_kept_size, at, line, EMBED_SIZEOF(line)))
     {
         if (khw_machine_form_answered(line, answered))
         {
@@ -99,7 +100,7 @@ void khw_machine_arranged(const char *mode)
 
 int khw_machine_settled(const char *path)
 {
-    if ((s_machine_kept == NULL) || (path == NULL) || (s_machine_arranged != 0))
+    if ((s_machine_kept == EMBED_NULL) || (path == EMBED_NULL) || (s_machine_arranged != 0))
     {
         return 1;
     }

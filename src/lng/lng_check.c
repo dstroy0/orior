@@ -78,8 +78,8 @@ static void lng_check_file_words(const LngTable *table, const char *path, LngUse
     lng_uses_ended(file_used);
 }
 
-// The anchors of the ladder in s_file, the text of each `anchor_(NAME, "text"`, into `anchors` where it is not NULL.
-// The answer is their count
+// The anchors of the ladder in s_file, the text of each `anchor_(NAME, "text"`, into `anchors` where it is not
+// EMBED_NULL. The answer is their count
 static unsigned long long lng_ladder_anchors(LngWord *anchors)
 {
     unsigned long long count = 0ULL;
@@ -88,19 +88,19 @@ static unsigned long long lng_ladder_anchors(LngWord *anchors)
     {
         const char *const text_line = kfile_lines_line(&s_file, &walk, line);
         const char *const opened =
-            (text_line == NULL)
-                ? NULL
+            (text_line == EMBED_NULL)
+                ? EMBED_NULL
                 : EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "anchor_(", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        const char *const quote = (opened != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opened,
-                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"')
-                                                   : NULL;
-        const char *const closed = (quote != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = quote + 1,
-                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"')
-                                                   : NULL;
-        if (closed != NULL)
+        const char *const quote = (opened != EMBED_NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opened,
+                                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"')
+                                                         : EMBED_NULL;
+        const char *const closed = (quote != EMBED_NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = quote + 1,
+                                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"')
+                                                         : EMBED_NULL;
+        if (closed != EMBED_NULL)
         {
-            if (anchors != NULL)
+            if (anchors != EMBED_NULL)
             {
                 // the close lies after the open quote of the same line
                 lng_word_set(&anchors[count], quote + 1, (embed_word)(closed - quote - 1));
@@ -112,7 +112,7 @@ static unsigned long long lng_ladder_anchors(LngWord *anchors)
     return count;
 }
 
-// The form names the schema in s_file lists, into `names` where it is not NULL, in the order of the schema. The
+// The form names the schema in s_file lists, into `names` where it is not EMBED_NULL, in the order of the schema. The
 // answer is their count
 static unsigned long long lng_schema_names(LngWord *names)
 {
@@ -121,7 +121,8 @@ static unsigned long long lng_schema_names(LngWord *names)
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
         const char *const text_line = kfile_lines_line(&s_file, &walk, line);
-        count += lng_schema_forms((text_line != NULL) ? text_line : "", (names != NULL) ? &names[count] : NULL);
+        count += lng_schema_forms((text_line != EMBED_NULL) ? text_line : "",
+                                  (names != EMBED_NULL) ? &names[count] : EMBED_NULL);
     }
     kfile_lines_walk_end(&walk);
     return count;
@@ -136,31 +137,32 @@ static void lng_schema_uses(const LngWord *names, unsigned long long count, LngU
         words.count = 0u;
         lng_words_of(names[name].text, &words);
         char where[LNG_WHERE_BYTES];
-        VerbaLinea where_line = mmgr_line_over(where, sizeof(where));
+        VerbaLinea where_line = mmgr_line_over(where, EMBED_SIZEOF(where));
         mmgr_line_put(&where_line, LNG_SCHEMA);
         mmgr_line_put(&where_line, " ");
         mmgr_line_put(&where_line, names[name].text);
         lng_word_kept(&where_line);
         for (unsigned int word = 0u; word < words.count; word += 1u)
         {
-            lng_uses_put(used, words.word[word].text,
-                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = words.word[word].text, .cap = sizeof(LngWord)),
-                         where);
+            lng_uses_put(
+                used, words.word[word].text,
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = words.word[word].text, .cap = EMBED_SIZEOF(LngWord)),
+                where);
         }
     }
 }
 
-// The name of a form of cu.krs, the line `text`, into `name` where it is not NULL. A form's line starts with `form `
-// and holds an `=`. The answer is the text past that `=`, or NULL where the line is no form
+// The name of a form of cu.krs, the line `text`, into `name` where it is not EMBED_NULL. A form's line starts with
+// `form ` and holds an `=`. The answer is the text past that `=`, or EMBED_NULL where the line is no form
 static const char *lng_form_line(const char *text, LngWord *name)
 {
     const char *const equals =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '=');
     if ((!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "form ",
                      .ci = EMBED_FALSE)) ||
-        (equals == NULL))
+        (equals == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const named = text + 5; // NOSONAR
     const embed_word space = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -169,9 +171,9 @@ static const char *lng_form_line(const char *text, LngWord *name)
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\v\f\r\x1c\x1d\x1e\x1f=");
     if ((&named[space] >= equals) || (length == 0u))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         lng_word_set(name, &named[space], length);
     }
@@ -190,7 +192,7 @@ static void lng_notes_said(LngNotes *notes, const char *mark)
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at],
                                                          .bytes = (embed_word)size - at, .val = '\n');
         // each note ends at a line feed inside the text, at or above `at`
-        const embed_word length = (end != NULL) ? (embed_word)(end - &bytes[at]) : ((embed_word)size - at);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - &bytes[at]) : ((embed_word)size - at);
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, mark);
         mmgr_line_put_n(output_line, &bytes[at], length);
@@ -205,7 +207,7 @@ static void lng_notes_said(LngNotes *notes, const char *mark)
 static void lng_tree_settled(PlatformText *tree, LngWords *words)
 {
     const char *const bytes = platform_text_bytes(tree);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         lng_refused("the pool gave no cell for the words of the tree");
     }
@@ -217,7 +219,7 @@ static void lng_tree_settled(PlatformText *tree, LngWords *words)
         const char *const end =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at], .bytes = size - at, .val = '\n');
         // each word ends at a line feed inside the text, at or above `at`
-        at = (end != NULL) ? ((embed_word)(end - bytes) + 1u) : size;
+        at = (end != EMBED_NULL) ? ((embed_word)(end - bytes) + 1u) : size;
         count += 1ULL;
     }
     words->word = lng_words_taken(count);
@@ -226,7 +228,7 @@ static void lng_tree_settled(PlatformText *tree, LngWords *words)
     {
         const char *const end =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at], .bytes = size - at, .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - &bytes[at]) : (size - at);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - &bytes[at]) : (size - at);
         lng_word_set(&words->word[filled], &bytes[at], length);
         filled += 1ULL;
         at += length + 1u;
@@ -248,13 +250,13 @@ int program_main(int argc, char **argv)
     // each anchor a row names is an anchor of the ladder, the text of an `anchor_(NAME, "text"` of
     // transpiler_ladder_calls.h
     lng_check_read(LNG_LADDER);
-    LngWords ladder_anchors = {NULL, 0ULL};
-    ladder_anchors.word = lng_words_taken(lng_ladder_anchors(NULL));
+    LngWords ladder_anchors = {EMBED_NULL, 0ULL};
+    ladder_anchors.word = lng_words_taken(lng_ladder_anchors(EMBED_NULL));
     ladder_anchors.count = lng_words_settled(ladder_anchors.word, lng_ladder_anchors(ladder_anchors.word));
     for (unsigned int row = 0u; row < table.rows; row += 1u)
     {
         const char *const anchor = lng_cell(&table, row, "anchor");
-        if ((anchor != NULL) && (anchor[0] != '\0') &&
+        if ((anchor != EMBED_NULL) && (anchor[0] != '\0') &&
             !lng_words_has(ladder_anchors.word, ladder_anchors.count, anchor))
         {
             VerbaLinea *const note = lng_note_line(&defects);
@@ -278,10 +280,10 @@ int program_main(int argc, char **argv)
     PlatformText tree;
     platform_text_begun(&tree, LNG_NOTES_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     lng_check_read(LNG_SCHEMA);
-    const unsigned long long name_count = lng_schema_names(NULL);
+    const unsigned long long name_count = lng_schema_names(EMBED_NULL);
     LngWord *const used_names = lng_words_taken(name_count);
     (void)lng_schema_names(used_names);
-    LngUses file_used = {NULL, 0ULL, 0ULL};
+    LngUses file_used = {EMBED_NULL, 0ULL, 0ULL};
     lng_schema_uses(used_names, name_count, &file_used);
     lng_uses_taken(&file_used);
     lng_schema_uses(used_names, name_count, &file_used);
@@ -313,7 +315,7 @@ int program_main(int argc, char **argv)
     for (unsigned long long at = 0ULL; at < (kscs.count + kdms.count); at += 1ULL)
     {
         const char *const path = (at < kscs.count) ? kscs.path[at].text : kdms.path[at - kscs.count].text;
-        LngLines lines = {NULL, NULL, 0u};
+        LngLines lines = {EMBED_NULL, EMBED_NULL, 0u};
         kfile_lines_read(&s_file, path);
         lng_ruleset_lines(&s_file, &lines);
         lng_ruleset_words(path, lines.line, lines.count, &file_used);
@@ -330,18 +332,18 @@ int program_main(int argc, char **argv)
     {
         const char *const text_line = kfile_lines_line(&s_file, &walk, line);
         joined = verba_textus.put(&(VerbaTextusCfg){.out = s_text_bytes,
-                                                    .cap = sizeof(s_text_bytes),
+                                                    .cap = EMBED_SIZEOF(s_text_bytes),
                                                     .at = joined,
-                                                    .text = (text_line != NULL) ? text_line : ""});
+                                                    .text = (text_line != EMBED_NULL) ? text_line : ""});
         joined = verba_littera.ch(
-            &(VerbaLitteraCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = joined, .ch = '\n'});
+            &(VerbaLitteraCfg){.out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = joined, .ch = '\n'});
     }
     kfile_lines_walk_end(&walk);
-    (void)verba_finis.finish(&(VerbaFinisCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = joined});
-    LngWords listed[3] = {{NULL, 0ULL}, {NULL, 0ULL}, {NULL, 0ULL}};
+    (void)verba_finis.finish(&(VerbaFinisCfg){.out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = joined});
+    LngWords listed[3] = {{EMBED_NULL, 0ULL}, {EMBED_NULL, 0ULL}, {EMBED_NULL, 0ULL}};
     static const char *const s_listed_type[3] = {"doing", "gluing", "thing"};
     lng_gnascor_lists(s_text_bytes, &listed[2], &listed[0], &listed[1]);
-    LngWords listed_words = {NULL, 0ULL};
+    LngWords listed_words = {EMBED_NULL, 0ULL};
     listed_words.word = lng_words_taken(listed[0].count + listed[1].count + listed[2].count);
     for (unsigned int type = 0u; type < 3u; type += 1u)
     {
@@ -388,13 +390,16 @@ int program_main(int argc, char **argv)
     // Each target table: a file of the walk that ends in _lng.tsv and has a witness column. The process reads each
     // once and keeps it to the end of the run, past every call but this one: the persistent tier
     const LngPaths tables = found[3];
-    LngTable *const targets = (LngTable *)lng_taken(platform_cell_cleared(
-        (embed_word)tables.count + 1u, sizeof(LngTable), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    const LngTable **const checked = (const LngTable **)lng_taken(platform_cell_cleared(
-        (embed_word)tables.count + 1u, sizeof(LngTable *), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    LngTable *const targets =
+        (LngTable *)lng_taken(platform_cell_cleared((embed_word)tables.count + 1u, EMBED_SIZEOF(LngTable),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    const LngTable **const checked =
+        (const LngTable **)lng_taken(platform_cell_cleared((embed_word)tables.count + 1u, EMBED_SIZEOF(LngTable *),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     LngWord *const target_names = lng_words_taken(tables.count);
-    const char **const target_texts = (const char **)lng_taken(platform_cell_cleared(
-        (embed_word)tables.count + 1u, sizeof(const char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    const char **const target_texts =
+        (const char **)lng_taken(platform_cell_cleared((embed_word)tables.count + 1u, EMBED_SIZEOF(const char *),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned int target_count = 0u;
     for (unsigned long long at = 0ULL; at < tables.count; at += 1ULL)
     {
@@ -414,7 +419,7 @@ int program_main(int argc, char **argv)
             continue;
         }
         char name[256];
-        lng_target_of(path, name, sizeof(name));
+        lng_target_of(path, name, EMBED_SIZEOF(name));
         const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         name[(length > 4u) ? (length - 4u) : length] = '\0';
@@ -424,12 +429,12 @@ int program_main(int argc, char **argv)
         lng_target_check(&table, read, name, &defects, &findings);
         // each witnessed relation of the table has a theorem of its bridge word in its Lean file
         LngPath proof_path;
-        VerbaLinea proof_line = mmgr_line_over(proof_path.text, sizeof(proof_path.text));
+        VerbaLinea proof_line = mmgr_line_over(proof_path.text, EMBED_SIZEOF(proof_path.text));
         mmgr_line_put(&proof_line, "theory/lng/Lng/");
         mmgr_line_put(&proof_line, name);
         mmgr_line_put(&proof_line, "_lng.lean");
         lng_word_kept(&proof_line);
-        LngWords theorems = {NULL, 0ULL};
+        LngWords theorems = {EMBED_NULL, 0ULL};
         static KfileLines s_proof;
         const int proven = kfile_lines_read(&s_proof, proof_path.text);
         if (proven)
@@ -439,14 +444,14 @@ int program_main(int argc, char **argv)
             lng_theorem_names(lines.line, lines.lines, &theorems);
             kfile_line_table_free(&lines);
         }
-        lng_target_proofs(read, name, proof_path.text, proven ? &theorems : NULL, &findings);
+        lng_target_proofs(read, name, proof_path.text, proven ? &theorems : EMBED_NULL, &findings);
         lng_words_ended(&theorems);
         kfile_lines_free(&s_proof);
         // each bridge word a row gives is a use of that transpiler word
         for (unsigned int row = 0u; row < read->rows; row += 1u)
         {
             const char *const bridge = lng_cell(read, row, "transpiler");
-            if ((bridge != NULL) && (bridge[0] != '\0'))
+            if ((bridge != EMBED_NULL) && (bridge[0] != '\0'))
             {
                 mmgr_line_put(&tree.line, bridge);
                 mmgr_line_ch(&tree.line, '\n');
@@ -461,14 +466,14 @@ int program_main(int argc, char **argv)
     LngWord *const names = lng_words_taken(name_count);
     for (unsigned long long at = 0ULL; at < name_count; at += 1ULL)
     {
-        VerbaLinea marked_line = mmgr_line_over(names[at].text, sizeof(names[at].text));
+        VerbaLinea marked_line = mmgr_line_over(names[at].text, EMBED_SIZEOF(names[at].text));
         mmgr_line_put(&marked_line, "_");
         mmgr_line_put(&marked_line, used_names[at].text);
         mmgr_line_put(&marked_line, "_");
         lng_word_kept(&marked_line);
     }
     const unsigned long long names_count = lng_words_settled(names, name_count);
-    LngWords used = {NULL, 0ULL};
+    LngWords used = {EMBED_NULL, 0ULL};
     lng_tree_settled(&tree, &used);
     for (unsigned int row = 0u; row < table.rows; row += 1u)
     {
@@ -486,16 +491,16 @@ int program_main(int argc, char **argv)
             continue;
         }
         LngWord marked;
-        VerbaLinea marked_line = mmgr_line_over(marked.text, sizeof(marked.text));
+        VerbaLinea marked_line = mmgr_line_over(marked.text, EMBED_SIZEOF(marked.text));
         mmgr_line_put(&marked_line, "_");
         mmgr_line_put(&marked_line, word);
         mmgr_line_put(&marked_line, "_");
         lng_word_kept(&marked_line);
         for (unsigned long long at = 0ULL; (at < names_count) && !named; at += 1ULL)
         {
-            named =
-                (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = names[at].text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = marked.text, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL);
+            named = (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = names[at].text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                .other = marked.text, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                .ci = EMBED_FALSE) != EMBED_NULL);
         }
         if (!named)
         {
@@ -515,16 +520,16 @@ int program_main(int argc, char **argv)
     unsigned long long form_count = 0ULL;
     for (unsigned int line = 0u; line < form_lines.lines; line += 1u)
     {
-        form_count += (lng_form_line(form_lines.line[line], NULL) != NULL) ? 1ULL : 0ULL;
+        form_count += (lng_form_line(form_lines.line[line], EMBED_NULL) != EMBED_NULL) ? 1ULL : 0ULL;
     }
     LngWord *const form_names = lng_words_taken(form_count);
     const char **const form_texts = (const char **)lng_taken(platform_cell_taken(
-        (form_count + 1ULL) * sizeof(const char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (form_count + 1ULL) * EMBED_SIZEOF(const char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned long long forms = 0ULL;
     for (unsigned int line = 0u; line < form_lines.lines; line += 1u)
     {
         const char *const text = lng_form_line(form_lines.line[line], &form_names[forms]);
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             form_texts[forms] = text;
             forms += 1ULL;

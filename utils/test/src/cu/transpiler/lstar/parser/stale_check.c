@@ -76,9 +76,9 @@ static const char s_short[] = "krs 1\n"
 static int filled_as(const char *name, const char *const *arguments, unsigned int count, const char *wanted)
 {
     char room[256];
-    VerbaLinea line = mmgr_line_over(room, sizeof(room));
-    const int added = khw_krs_form_added(s_ruleset, sizeof(s_ruleset) - 1u, s_fixed, sizeof(s_fixed) - 1u, name,
-                                         arguments, count, &line);
+    VerbaLinea line = mmgr_line_over(room, EMBED_SIZEOF(room));
+    const int added = khw_krs_form_added(s_ruleset, EMBED_SIZEOF(s_ruleset) - 1u, s_fixed, EMBED_SIZEOF(s_fixed) - 1u,
+                                         name, arguments, count, &line);
     (void)mmgr_line_finish(&line);
     return added && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = room, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = wanted, .ci = EMBED_FALSE);
@@ -88,9 +88,9 @@ static int filled_as(const char *name, const char *const *arguments, unsigned in
 static int refused(const char *name, const char *const *arguments, unsigned int count)
 {
     char room[256];
-    VerbaLinea line = mmgr_line_over(room, sizeof(room));
-    const int added = khw_krs_form_added(s_ruleset, sizeof(s_ruleset) - 1u, s_fixed, sizeof(s_fixed) - 1u, name,
-                                         arguments, count, &line);
+    VerbaLinea line = mmgr_line_over(room, EMBED_SIZEOF(room));
+    const int added = khw_krs_form_added(s_ruleset, EMBED_SIZEOF(s_ruleset) - 1u, s_fixed, EMBED_SIZEOF(s_fixed) - 1u,
+                                         name, arguments, count, &line);
     (void)mmgr_line_finish(&line);
     return !added;
 }
@@ -134,7 +134,8 @@ int program_main(int argc, char **argv)
     }
     {
         static char s_texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES];
-        const int composed = khw_stale_texts(s_ruleset, sizeof(s_ruleset) - 1u, s_fixed, sizeof(s_fixed) - 1u, s_texts);
+        const int composed =
+            khw_stale_texts(s_ruleset, EMBED_SIZEOF(s_ruleset) - 1u, s_fixed, EMBED_SIZEOF(s_fixed) - 1u, s_texts);
         check_that(composed, "composed: the ruleset gives every form of a stale question");
         check_that(composed && text_is(s_texts[KHW_STALE_HEAD], "S2R R8, R37\n"
                                                                 "MOV R9, 0x8\n"
@@ -158,7 +159,7 @@ int program_main(int argc, char **argv)
         check_that(composed && text_is(s_texts[KHW_STALE_START], "MOV R21, 0x0\n"), "composed: the start of the delay");
         check_that(composed && text_is(s_texts[KHW_STALE_LINK], "IADD R21, R21, R12\n"),
                    "composed: one link of the delay");
-        check_that(!khw_stale_texts(s_short, sizeof(s_short) - 1u, s_fixed, sizeof(s_fixed) - 1u, s_texts),
+        check_that(!khw_stale_texts(s_short, EMBED_SIZEOF(s_short) - 1u, s_fixed, EMBED_SIZEOF(s_fixed) - 1u, s_texts),
                    "composed: a ruleset short of a form composes nothing");
     }
     {

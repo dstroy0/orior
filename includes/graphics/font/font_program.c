@@ -147,7 +147,7 @@ EMBED_INLINE unsigned int font_word_number(const FontReadCtx *args)
     {
         return FONT_NUMBER;
     }
-    const embed_iword value = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = args->word->text, .end = NULL);
+    const embed_iword value = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = args->word->text, .end = EMBED_NULL);
     if ((value < args->low) || (value > args->high))
     {
         return FONT_RANGE;
@@ -168,7 +168,7 @@ EMBED_INLINE unsigned int font_word_code(const FontReadCtx *args)
         return FONT_NUMBER;
     }
     const embed_word value =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word->text + 2u, .end = NULL, .base = 16u);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word->text + 2u, .end = EMBED_NULL, .base = 16u);
     if ((value == 0u) || (value > 0x10ffffu))
     {
         return FONT_RANGE;
@@ -187,7 +187,7 @@ EMBED_INLINE unsigned int font_word_codes(const FontReadCtx *args)
                                         .other = "..", .other_len = 2u);
     // the dots, where found, lie inside the word
     const unsigned int split =
-        ((dots != NULL) && (dots < word->text + word->length)) ? (unsigned int)(dots - word->text) : word->length;
+        ((dots != EMBED_NULL) && (dots < word->text + word->length)) ? (unsigned int)(dots - word->text) : word->length;
     const FontWord first = {word->text, split};
     unsigned int answer = EMBED_CALL(font_word_code, FontReadCtx, .word = &first, .code_out = args->code_out);
     *args->last_out = *args->code_out;
@@ -286,7 +286,7 @@ EMBED_INLINE unsigned int font_glyph_named(const FontReadCtx *args)
 {
     const FontProgram *const program = args->reader->program;
     FontNameKey sought;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sought, .val = 0, .bytes = sizeof(sought));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sought, .val = 0, .bytes = EMBED_SIZEOF(sought));
     if (EMBED_CALL(font_word_copy, FontReadCtx, .word = args->word, .dst = sought.name,
                    .capacity = FONT_PROGRAM_NAME) != FONT_READ)
     {
@@ -375,7 +375,7 @@ EMBED_INLINE unsigned int font_stroke_read(const FontReadCtx *args)
         return FONT_WORDS;
     }
     FontStroke stroke;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stroke, .val = 0, .bytes = sizeof(stroke));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stroke, .val = 0, .bytes = EMBED_SIZEOF(stroke));
     stroke.kind = args->fact;
     stroke.width_from = reader->program->pen;
     stroke.width_to = reader->program->pen;
@@ -438,7 +438,7 @@ EMBED_INLINE unsigned int font_edge_read(const FontReadCtx *args)
         return FONT_WORDS;
     }
     FontEdge edge;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &edge, .val = 0, .bytes = sizeof(edge));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &edge, .val = 0, .bytes = EMBED_SIZEOF(edge));
     edge.kind = kind;
     for (unsigned int point = 0u; point < points; point += 1u)
     {
@@ -551,7 +551,7 @@ EMBED_INLINE unsigned int font_pieces_read(const FontReadCtx *args)
             const char *const plus = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word->text + begun,
                                                 .cap = word->length - begun, .byte = '+');
             // the join mark, where found, lies inside the word
-            const unsigned int end = ((plus != NULL) && (plus < word->text + word->length))
+            const unsigned int end = ((plus != EMBED_NULL) && (plus < word->text + word->length))
                                          ? (unsigned int)(plus - word->text)
                                          : word->length;
             const FontWord piece = {word->text + begun, end - begun};
@@ -587,7 +587,7 @@ EMBED_INLINE unsigned int font_order_read(const FontReadCtx *args)
         return FONT_WORDS;
     }
     static FontOrder s_order;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_order, .val = 0, .bytes = sizeof(s_order));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_order, .val = 0, .bytes = EMBED_SIZEOF(s_order));
     s_order.glyph = reader->glyph;
     s_order.layer = (reader->block == FONT_IN_GLYPH) ? FONT_BASE : reader->layer;
     const unsigned int answer = EMBED_CALL(font_pieces_read, FontReadCtx, .words = args->words, .count = args->count,
@@ -638,7 +638,7 @@ EMBED_INLINE unsigned int font_glyph_begun(const FontReadCtx *args)
         FontGlyph *const glyph = &program->glyph[reader->glyphs];
         if (reader->pass == FONT_PASS_NAMES)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = glyph, .val = 0, .bytes = sizeof(*glyph));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = glyph, .val = 0, .bytes = EMBED_SIZEOF(*glyph));
             answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1], .dst = glyph->name,
                                 .capacity = FONT_PROGRAM_NAME);
             glyph->code = code;
@@ -646,7 +646,7 @@ EMBED_INLINE unsigned int font_glyph_begun(const FontReadCtx *args)
             glyph->base = FONT_BASE;
             glyph->line = reader->line;
             FontNameKey *const key = &program->by_name[reader->named];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = sizeof(*key));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = EMBED_SIZEOF(*key));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->name, .src = glyph->name, .bytes = FONT_PROGRAM_NAME);
             key->glyph = reader->glyphs;
             if (code != 0u)
@@ -683,7 +683,7 @@ EMBED_INLINE unsigned int font_form_begun(const FontReadCtx *args)
         FontGlyph *const glyph = &program->glyph[reader->glyphs];
         if (reader->pass == FONT_PASS_NAMES)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = glyph, .val = 0, .bytes = sizeof(*glyph));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = glyph, .val = 0, .bytes = EMBED_SIZEOF(*glyph));
             glyph->line = reader->line;
         }
         else
@@ -735,7 +735,7 @@ EMBED_INLINE unsigned int font_layer_begun(const FontReadCtx *args)
     {
         FontProgram *const program = reader->program;
         FontLayer *const layer = &program->layer[reader->layers];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = layer, .val = 0, .bytes = sizeof(*layer));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = layer, .val = 0, .bytes = EMBED_SIZEOF(*layer));
         answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = tag, .dst = layer->tag, .capacity = FONT_PROGRAM_TAG);
         layer->step = FONT_DIRECTION_NONE;
         layer->line = FONT_DIRECTION_NONE;
@@ -822,7 +822,7 @@ EMBED_INLINE unsigned int font_category_begun(const FontReadCtx *args)
     {
         FontProgram *const program = reader->program;
         FontCategory *const category = &program->category[reader->categories];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = category, .val = 0, .bytes = sizeof(*category));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = category, .val = 0, .bytes = EMBED_SIZEOF(*category));
         (void)EMBED_CALL(font_word_copy, FontReadCtx, .word = chain, .dst = category->name,
                          .capacity = FONT_PROGRAM_NAME);
         category->width = FONT_UNSET;
@@ -1027,7 +1027,7 @@ EMBED_INLINE unsigned int font_input_begun(const FontReadCtx *args)
     {
         FontProgram *const program = reader->program;
         FontInput *const input = &program->input[reader->inputs];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .val = 0, .bytes = sizeof(*input));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .val = 0, .bytes = EMBED_SIZEOF(*input));
         answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1], .dst = input->name,
                             .capacity = FONT_PROGRAM_NAME);
         answer = ((answer == FONT_READ) && (tagged == 1u))
@@ -1063,7 +1063,7 @@ EMBED_INLINE unsigned int font_key_read(const FontReadCtx *args)
         return FONT_UNKNOWN;
     }
     FontKey key;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = EMBED_SIZEOF(key));
     key.input = reader->input;
     key.codes = args->count - 2u;
     unsigned int answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1], .dst = key.keys,
@@ -1276,7 +1276,7 @@ EMBED_INLINE unsigned int font_words_split(const FontReadCtx *args)
         {
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at + 1u, .cap = size - at - 1u, .byte = '"');
-            if ((close == NULL) || (close >= text + size))
+            if ((close == EMBED_NULL) || (close >= text + size))
             {
                 return FONT_WORDS;
             }
@@ -1313,7 +1313,7 @@ EMBED_INLINE unsigned int font_pass(const FontReadCtx *args)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = (embed_word)(size - at), .byte = '\n');
         // the newline, where found, lies inside the text
-        const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - text) : size;
+        const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - text) : size;
         reader->line += 1u;
         if (end - at >= FONT_PROGRAM_STATEMENT)
         {
@@ -1347,23 +1347,23 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
     const FontReader *const reader = args->reader;
     FontProgram *const program = reader->program;
     unsigned char *const base = (unsigned char *)program->cell;
-    const unsigned long long sizes[17] = {(unsigned long long)reader->glyphs * sizeof(FontGlyph),
-                                          (unsigned long long)reader->strokes * sizeof(FontStroke),
-                                          (unsigned long long)reader->uses * sizeof(FontUse),
-                                          (unsigned long long)reader->orders * sizeof(FontOrder),
-                                          (unsigned long long)reader->ranges * sizeof(FontRange),
-                                          (unsigned long long)reader->kerns * sizeof(FontKern),
-                                          (unsigned long long)reader->forms * sizeof(FontForms),
-                                          (unsigned long long)reader->layers * sizeof(FontLayer),
-                                          (unsigned long long)reader->rules * sizeof(FontRule),
-                                          (unsigned long long)reader->named * sizeof(FontNameKey),
-                                          (unsigned long long)reader->coded * sizeof(FontCodeKey),
-                                          (unsigned long long)reader->categories * sizeof(FontCategory),
-                                          (unsigned long long)reader->categories * sizeof(FontNameKey),
-                                          (unsigned long long)reader->edges * sizeof(FontEdge),
-                                          (unsigned long long)reader->inputs * sizeof(FontInput),
-                                          (unsigned long long)reader->keys * sizeof(FontKey),
-                                          (unsigned long long)reader->pairs * sizeof(FontPair)};
+    const unsigned long long sizes[17] = {(unsigned long long)reader->glyphs * EMBED_SIZEOF(FontGlyph),
+                                          (unsigned long long)reader->strokes * EMBED_SIZEOF(FontStroke),
+                                          (unsigned long long)reader->uses * EMBED_SIZEOF(FontUse),
+                                          (unsigned long long)reader->orders * EMBED_SIZEOF(FontOrder),
+                                          (unsigned long long)reader->ranges * EMBED_SIZEOF(FontRange),
+                                          (unsigned long long)reader->kerns * EMBED_SIZEOF(FontKern),
+                                          (unsigned long long)reader->forms * EMBED_SIZEOF(FontForms),
+                                          (unsigned long long)reader->layers * EMBED_SIZEOF(FontLayer),
+                                          (unsigned long long)reader->rules * EMBED_SIZEOF(FontRule),
+                                          (unsigned long long)reader->named * EMBED_SIZEOF(FontNameKey),
+                                          (unsigned long long)reader->coded * EMBED_SIZEOF(FontCodeKey),
+                                          (unsigned long long)reader->categories * EMBED_SIZEOF(FontCategory),
+                                          (unsigned long long)reader->categories * EMBED_SIZEOF(FontNameKey),
+                                          (unsigned long long)reader->edges * EMBED_SIZEOF(FontEdge),
+                                          (unsigned long long)reader->inputs * EMBED_SIZEOF(FontInput),
+                                          (unsigned long long)reader->keys * EMBED_SIZEOF(FontKey),
+                                          (unsigned long long)reader->pairs * EMBED_SIZEOF(FontPair)};
     unsigned long long place[17];
     unsigned long long at = 0ULL;
     for (unsigned int table = 0u; table < 17u; table += 1u)
@@ -1379,7 +1379,7 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
     room = (sizes[4] > room) ? sizes[4] : room;
     room = (sizes[15] > room) ? sizes[15] : room;
     room = (sizes[16] > room) ? sizes[16] : room;
-    if (base != NULL)
+    if (base != EMBED_NULL)
     {
         program->glyph = (FontGlyph *)(void *)(base + place[0]);
         program->stroke = (FontStroke *)(void *)(base + place[1]);
@@ -1457,7 +1457,7 @@ EMBED_INLINE void font_categories_resolved(const FontReadCtx *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parent.name, .src = category->name, .bytes = FONT_PROGRAM_NAME);
         const char *dot =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = parent.name, .cap = FONT_PROGRAM_NAME, .byte = '.');
-        while (dot != NULL)
+        while (dot != EMBED_NULL)
         {
             // the dot lies inside the name, and the bytes from it to the end become 0
             const embed_word cut = (embed_word)(dot - parent.name);
@@ -1545,8 +1545,8 @@ const FontCategory *font_program_category(const FontProgram *program, unsigned i
         low = before ? (middle + 1u) : low;
         high = before ? high : middle;
     }
-    const FontRange *const range = (low > 0u) ? &program->range[low - 1u] : NULL;
-    return ((range != NULL) && (range->last >= code)) ? &program->category[range->category] : NULL;
+    const FontRange *const range = (low > 0u) ? &program->range[low - 1u] : EMBED_NULL;
+    return ((range != EMBED_NULL) && (range->last >= code)) ? &program->category[range->category] : EMBED_NULL;
 }
 
 // the check that each letter that joins, and each of its forms, is a glyph of the base
@@ -1583,21 +1583,23 @@ EMBED_INLINE unsigned int font_filled(const FontReadCtx *args)
     {
         return answer;
     }
-    unsigned int twice = EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->by_name, .scratch = scratch,
-                                    .count = program->named, .size = sizeof(FontNameKey), .order = font_name_order);
-    twice = (twice != 0u)
-                ? program->by_name[twice].glyph
-                : ((EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->by_code, .scratch = scratch,
-                               .count = program->coded, .size = sizeof(FontCodeKey), .order = font_code_order) != 0u)
-                       ? FONT_BASE - 1u
-                       : 0u);
+    unsigned int twice =
+        EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->by_name, .scratch = scratch, .count = program->named,
+                   .size = EMBED_SIZEOF(FontNameKey), .order = font_name_order);
+    twice =
+        (twice != 0u)
+            ? program->by_name[twice].glyph
+            : ((EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->by_code, .scratch = scratch,
+                           .count = program->coded, .size = EMBED_SIZEOF(FontCodeKey), .order = font_code_order) != 0u)
+                   ? FONT_BASE - 1u
+                   : 0u);
     if (twice != 0u)
     {
         reader->line = (twice < program->glyphs) ? program->glyph[twice].line : 0u;
         return FONT_TWICE;
     }
     twice = EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->by_category, .scratch = scratch,
-                       .count = program->categories, .size = sizeof(FontNameKey), .order = font_name_order);
+                       .count = program->categories, .size = EMBED_SIZEOF(FontNameKey), .order = font_name_order);
     if (twice != 0u)
     {
         reader->line = program->category[program->by_category[twice].glyph].line;
@@ -1611,12 +1613,12 @@ EMBED_INLINE unsigned int font_filled(const FontReadCtx *args)
     }
     reader->line = 0u;
     if (EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->kern, .scratch = scratch, .count = program->kerns,
-                   .size = sizeof(FontKern), .order = font_kern_order) != 0u)
+                   .size = EMBED_SIZEOF(FontKern), .order = font_kern_order) != 0u)
     {
         return FONT_TWICE;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = program->range, .scratch = scratch, .bytes = sizeof(FontRange),
-                     .count = program->ranges, .order = font_range_order);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = program->range, .scratch = scratch,
+                     .bytes = EMBED_SIZEOF(FontRange), .count = program->ranges, .order = font_range_order);
     if (EMBED_CALL(font_ranges_overlap, FontReadCtx, .reader = reader))
     {
         return FONT_TWICE;
@@ -1627,9 +1629,9 @@ EMBED_INLINE unsigned int font_filled(const FontReadCtx *args)
     {
         const FontInput *const input = &program->input[at];
         if ((EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = &program->key[input->key_first], .scratch = scratch,
-                        .count = input->keys, .size = sizeof(FontKey), .order = font_key_order) != 0u) ||
+                        .count = input->keys, .size = EMBED_SIZEOF(FontKey), .order = font_key_order) != 0u) ||
             (EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = &program->pair[input->pair_first], .scratch = scratch,
-                        .count = input->pairs, .size = sizeof(FontPair), .order = font_pair_order) != 0u))
+                        .count = input->pairs, .size = EMBED_SIZEOF(FontPair), .order = font_pair_order) != 0u))
         {
             return FONT_TWICE;
         }
@@ -1643,7 +1645,7 @@ unsigned int font_program_read(const FontProgramCfg *args)
 {
     *args->line_out = 0u;
     FontProgram *const program = args->program_out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
     if (args->size > FONT_PROGRAM_BYTES)
     {
         return FONT_TOO_LARGE;
@@ -1662,7 +1664,7 @@ unsigned int font_program_read(const FontProgramCfg *args)
     // the size is below FONT_PROGRAM_BYTES, inside an unsigned int
     const unsigned int size = (unsigned int)args->size;
     FontReader reader;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .val = 0, .bytes = sizeof(reader));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .val = 0, .bytes = EMBED_SIZEOF(reader));
     reader.program = program;
     unsigned int answer = EMBED_CALL(font_pass, FontReadCtx, .reader = &reader, .text = args->text, .capacity = size);
     answer = ((answer == FONT_READ) && (program->baseline > program->em)) ? FONT_RANGE : answer;
@@ -1678,7 +1680,7 @@ unsigned int font_program_read(const FontProgramCfg *args)
     // at each draw. Thus the cell must not move, and it outlives every call that reads it
     program->cell = args->kept ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
                                : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-    if (program->cell == NULL)
+    if (program->cell == EMBED_NULL)
     {
         return FONT_NO_CELL;
     }
@@ -1706,16 +1708,16 @@ unsigned int font_program_read(const FontProgramCfg *args)
     {
         *args->line_out = reader.line;
         g_platform_guard->buf_release(program->cell, args->owner);
-        program->cell = NULL;
+        program->cell = EMBED_NULL;
     }
     return answer;
 }
 
 void font_program_release(const FontProgramCfg *args)
 {
-    if (args->program->cell != NULL)
+    if (args->program->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(args->program->cell, args->program->owner);
-        args->program->cell = NULL;
+        args->program->cell = EMBED_NULL;
     }
 }

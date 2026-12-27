@@ -61,8 +61,8 @@ void cli_tree_run(void (*run)(void *context), void *context);
 void cli_branch_read(const CliSymbolsTreeAtCfg *args);
 // `branch` written at the place `file`
 void cli_branch_write(const CliSymbolsTreeAtCfg *args);
-// a cell for a reader to scan a file's cell in, sized for the largest stored, NULL where the cells cannot meet it. A
-// reader scans its copy: a stored cell moves, and the guard is the only way to it
+// a cell for a reader to scan a file's cell in, sized for the largest stored, EMBED_NULL where the cells cannot meet
+// it. A reader scans its copy: a stored cell moves, and the guard is the only way to it
 char *cli_branch_copy_alloc(void);
 // a copy's path
 const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args);

@@ -22,7 +22,7 @@ static void text_file_opened(const char *root, const char *name, const char *tex
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     cli_check(
         platform_file_written(path, text, text_file_length(text)) &&
             EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = root, .path = name, .key_out = key, .err_msg = &err_msg),

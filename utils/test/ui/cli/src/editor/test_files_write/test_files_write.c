@@ -35,7 +35,7 @@ void test_a_file_written_where_a_folder_exists_is_refused_with_the_systems_reaso
 {
     char folder[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("files_refused", s_root);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "taken", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);

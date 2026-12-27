@@ -14,23 +14,23 @@
 #include "memoria_anularis/memoria_anularis.h"
 
 // a movable cell of `size` bytes, taken with the first `length` bytes of `text`'s cell copied in through a cell of this
-// call. The code releases the old cell. The new cell, or NULL where the cells cannot meet it, with the old left as it
-// is
+// call. The code releases the old cell. The new cell, or EMBED_NULL where the cells cannot meet it, with the old left
+// as it is
 const CarcerMovableEntry *debug_pane_cell_grown(const DebugPaneCtx *args)
 {
     const CarcerMovableEntry *const old = (const CarcerMovableEntry *)args->body;
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->size, g_debug_pane_owner);
-    if (grown == NULL)
+    if (grown == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (args->session != 0ULL)
     {
         unsigned char *const copied = g_platform_guard->temporary_buf_alloc(args->session, g_debug_pane_owner);
-        if (copied == NULL)
+        if (copied == EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(grown, g_debug_pane_owner);
-            return NULL;
+            return EMBED_NULL;
         }
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = old, .offset = 0ULL, .dst = copied, .bytes = args->session});
@@ -38,14 +38,14 @@ const CarcerMovableEntry *debug_pane_cell_grown(const DebugPaneCtx *args)
             &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = args->session});
         g_platform_guard->buf_release(copied, g_debug_pane_owner);
     }
-    if (old != NULL)
+    if (old != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(old, g_debug_pane_owner);
     }
     return grown;
 }
 
-// the string member `name` of `node`, its bytes into `length_out`: NULL where it has none
+// the string member `name` of `node`, its bytes into `length_out`: EMBED_NULL where it has none
 const char *debug_pane_member(const DebugPaneCtx *args)
 {
     *args->length_out = 0ULL;
@@ -94,7 +94,7 @@ int debug_pane_rows_absolute(const DebugPaneRowsCtx *args)
     return (top != 0ULL) && (top != 2ULL);
 }
 
-// the string member `name` of `node`, its bytes into `length_out`: NULL where it has none
+// the string member `name` of `node`, its bytes into `length_out`: EMBED_NULL where it has none
 const char *debug_pane_rows_member(const DebugPaneRowsCtx *args)
 {
     *args->length_out = 0ULL;
@@ -118,7 +118,7 @@ int debug_pane_rows_number(const DebugPaneRowsCtx *args)
 unsigned int debug_pane_rows_answer_read(const DebugPaneRowsCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->tree,
                       .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_debug_pane_owner);
 }
@@ -138,7 +138,7 @@ int debug_pane_commands_number(const CommandsCtx *args)
 unsigned int debug_pane_commands_answer_read(const CommandsCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = (Json *)args->json,
                       .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_debug_pane_owner);
 }
@@ -152,7 +152,7 @@ int debug_pane_commands_member(const CommandsCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
-    if ((text == NULL) || (length >= args->capacity))
+    if ((text == EMBED_NULL) || (length >= args->capacity))
     {
         return 0;
     }
@@ -165,7 +165,7 @@ int debug_pane_commands_member(const CommandsCtx *args)
 unsigned int debug_pane_commands_named_at(const CommandsCtx *args)
 {
     unsigned int at = 0u;
-    while ((at < (sizeof(s_named) / sizeof(s_named[0]))) &&
+    while ((at < (EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]))) &&
            !cellul.eq(&(CatenaFinitaCfg){.src = s_named[at].name, .other = args->name, .cap = 32ULL}))
     {
         at += 1u;

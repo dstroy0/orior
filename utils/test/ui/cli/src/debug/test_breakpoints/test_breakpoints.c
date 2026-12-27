@@ -21,9 +21,9 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     // a table with no tree saves nothing
-    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = NULL);
+    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = EMBED_NULL);
 }
 
 void tearDown(void)
@@ -33,7 +33,7 @@ void tearDown(void)
 // the table's JSON
 static const char *json_written(unsigned long long *length)
 {
-    VerbaLinea out = {s_json, sizeof(s_json), 0ULL};
+    VerbaLinea out = {s_json, EMBED_SIZEOF(s_json), 0ULL};
     EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &out);
     *length = mmgr_line_finish(&out);
     return s_json;
@@ -66,7 +66,7 @@ void test_the_json_puts_a_files_breakpoints_together_and_reads_back(void)
     // the JSON read back gives the same table
     char copy[1u << 14u];
     memor.cpy(&(MemoriaCfg){.dst = copy, .src = json, .bytes = length + 1ULL});
-    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = NULL);
+    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = EMBED_NULL);
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(cli_breakpoints.read, CliBreakpointsCfg, .text = copy, .size = length, .err_msg = &s_err_msg),
         s_why);
@@ -78,8 +78,8 @@ void test_the_json_puts_a_files_breakpoints_together_and_reads_back(void)
 void test_a_text_past_its_bound_is_refused_and_the_table_stays(void)
 {
     char long_text[CLI_BREAKPOINT_CONDITION + 8u];
-    memor.set(&(MemoriaCfg){.dst = long_text, .val = 'x', .bytes = sizeof(long_text) - 1u});
-    long_text[sizeof(long_text) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = long_text, .val = 'x', .bytes = EMBED_SIZEOF(long_text) - 1u});
+    long_text[EMBED_SIZEOF(long_text) - 1u] = '\0';
     TEST_ASSERT_FALSE(EMBED_CALL(cli_breakpoints.set, CliBreakpointsCfg, .path = "a.py", .line = 3u,
                                  .condition = long_text, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_UINT(0u, cli_breakpoints_count());

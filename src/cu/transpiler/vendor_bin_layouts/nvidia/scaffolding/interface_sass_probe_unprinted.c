@@ -243,7 +243,7 @@ static PlatformText s_record;
 static int unprinted_record_filed(const char *path)
 {
     const char *const bytes = platform_text_bytes(&s_record);
-    const int filed = mmgr_line_ok(&s_record.line) && (bytes != NULL) &&
+    const int filed = mmgr_line_ok(&s_record.line) && (bytes != EMBED_NULL) &&
                       (qry_member_written(path, bytes, platform_text_size(&s_record)) != 0ULL);
     platform_text_ended(&s_record);
     if (!filed)
@@ -278,12 +278,12 @@ int program_main(int count, char **words)
     }
     s_runner = words[1];
     s_folder = words[5];
-    s_pattern_size = unprinted_file_read(words[2], s_pattern, sizeof(s_pattern));
+    s_pattern_size = unprinted_file_read(words[2], s_pattern, EMBED_SIZEOF(s_pattern));
     const unsigned long long kernel_text_size =
-        unprinted_file_read(words[3], (unsigned char *)s_kernel_text, sizeof(s_kernel_text) - 1u);
+        unprinted_file_read(words[3], (unsigned char *)s_kernel_text, EMBED_SIZEOF(s_kernel_text) - 1u);
     s_kernel_text[kernel_text_size] = '\0';
     if ((s_pattern_size == 0ULL) || (kernel_text_size == 0ULL) ||
-        !unprinted_kernel(s_kernel_text, s_kernel, sizeof(s_kernel)))
+        !unprinted_kernel(s_kernel_text, s_kernel, EMBED_SIZEOF(s_kernel)))
     {
         {
             EngineNote engine_note;
@@ -319,7 +319,7 @@ int program_main(int count, char **words)
         unprinted_forms(record);
         return unprinted_record_filed(words[6]) ? 0 : 2;
     }
-    const unsigned int questions = (unsigned int)(sizeof(s_questions) / sizeof(s_questions[0]));
+    const unsigned int questions = (unsigned int)(EMBED_SIZEOF(s_questions) / EMBED_SIZEOF(s_questions[0]));
     {
         mmgr_line_put(record,
                       "# Bits the disassembler does not print, probed on the part\n\nWritten by "
@@ -392,7 +392,7 @@ static unsigned int s_exits[UNPRINTED_EXITS];
 static unsigned long long unprinted_file_read(const char *path, unsigned char *bytes, unsigned long long room)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -454,7 +454,7 @@ static int unprinted_text(const char *kernel_text, const char *lines, char *text
     const char *const line =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = kernel_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "\nIADD3 ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (line == NULL)
+    if (line == EMBED_NULL)
     {
         return 0;
     }
@@ -464,7 +464,7 @@ static int unprinted_text(const char *kernel_text, const char *lines, char *text
     VerbaLinea formed_line_1 = mmgr_line_over(text, room);
     mmgr_line_put_max(&formed_line_1, kernel_text, (embed_word)((int)before));
     mmgr_line_put(&formed_line_1, lines);
-    mmgr_line_put(&formed_line_1, (after != NULL) ? after : "");
+    mmgr_line_put(&formed_line_1, (after != EMBED_NULL) ? after : "");
     (void)mmgr_line_finish(&formed_line_1);
     return (int)formed_line_1.at < (int)room;
 }
@@ -539,7 +539,7 @@ static int unprinted_run(const unsigned char *code, unsigned long long code_size
                          embed_word room)
 {
     CubinWrite written;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = EMBED_SIZEOF(written), .val = 0);
     written.pattern = s_pattern;
     written.pattern_size = s_pattern_size;
     written.kernel = s_kernel;
@@ -551,14 +551,14 @@ static int unprinted_run(const unsigned char *code, unsigned long long code_size
     unsigned long long size = 0ULL;
     char cubin[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(cubin, sizeof(cubin));
+        VerbaLinea buffer_line = mmgr_line_over(cubin, EMBED_SIZEOF(cubin));
         mmgr_line_put(&buffer_line, s_folder);
         mmgr_line_put(&buffer_line, "/unprinted.cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
     char read[1024];
-    if (!cubin_write(&written, s_cubin, sizeof(s_cubin), &size) ||
-        !unprinted_file_write(cubin, s_cubin, size, read, sizeof(read)))
+    if (!cubin_write(&written, s_cubin, EMBED_SIZEOF(s_cubin), &size) ||
+        !unprinted_file_write(cubin, s_cubin, size, read, EMBED_SIZEOF(read)))
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(ended, room);
@@ -584,22 +584,22 @@ static int unprinted_run(const unsigned char *code, unsigned long long code_size
     }
     char output[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        VerbaLinea buffer_line = mmgr_line_over(output, EMBED_SIZEOF(output));
         mmgr_line_put(&buffer_line, s_folder);
         mmgr_line_put(&buffer_line, "/unprinted.out");
         (void)mmgr_line_finish(&buffer_line);
     }
     // one case of eight words, none of the other seven zero, the case that every question of the probe tests over
     const char *const command[] = {s_runner,   "run",      read,       "0000000b", "00000007", "00000003",
-                                   "00000005", "00000002", "00000009", "00000001", "00000004", NULL};
+                                   "00000005", "00000002", "00000009", "00000001", "00000004", EMBED_NULL};
     // the output joins in s_output, and goes to `output` as a file through the run once the runner ends
-    const InterfaceProbe probe = {command, NULL, UNPRINTED_LIMIT};
+    const InterfaceProbe probe = {command, EMBED_NULL, UNPRINTED_LIMIT};
     InterfaceAnswer answer;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = EMBED_SIZEOF(answer), .val = 0);
     answer.output = s_output;
-    answer.output_capacity = sizeof(s_output);
+    answer.output_capacity = EMBED_SIZEOF(s_output);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     if (interface_probe_run(&probe, &answer, &error) != 0L)
     {
         {
@@ -610,27 +610,27 @@ static int unprinted_run(const unsigned char *code, unsigned long long code_size
         return 0;
     }
     char output_read[1024];
-    (void)qry_member_tool_written(output, s_output, answer.output_bytes, output_read, sizeof(output_read));
+    (void)qry_member_tool_written(output, s_output, answer.output_bytes, output_read, EMBED_SIZEOF(output_read));
     const char *const line =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "answered ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if ((answer.ending != INTERFACE_ENDING_EXITED) || (answer.code != 0ULL) || (line == NULL))
+    if ((answer.ending != INTERFACE_ENDING_EXITED) || (answer.code != 0ULL) || (line == EMBED_NULL))
     {
         // the runner names the error the part raised on a line of its own, "error <number> <name>"
         const char *const raised =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "error ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        const char *const name = (raised != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = raised + 6,
-                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ')
-                                                  : NULL;
+        const char *const name = (raised != EMBED_NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = raised + 6,
+                                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ')
+                                                        : EMBED_NULL;
         {
             VerbaLinea buffer_line = mmgr_line_over(ended, room);
             mmgr_line_put(&buffer_line, interface_ending_name(answer.ending));
             mmgr_line_put(&buffer_line, ", code ");
             mmgr_line_decimal(&buffer_line, answer.code, 1u);
-            mmgr_line_put(&buffer_line, (name != NULL) ? ", " : "");
-            mmgr_line_put_max(&buffer_line, (name != NULL) ? name + 1 : "",
-                              (embed_word)((name != NULL)
+            mmgr_line_put(&buffer_line, (name != EMBED_NULL) ? ", " : "");
+            mmgr_line_put_max(&buffer_line, (name != EMBED_NULL) ? name + 1 : "",
+                              (embed_word)((name != EMBED_NULL)
                                                ? (int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name + 1,
                                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n")
                                                : 0));
@@ -642,7 +642,7 @@ static int unprinted_run(const unsigned char *code, unsigned long long code_size
     const char *walk = line + 9;
     for (unsigned int word = 0u; word < UNPRINTED_COPIES; word += 1u)
     {
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         answered[word] =
             (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk, .end = &after, .base = 16);
         walk = after;
@@ -670,13 +670,13 @@ static int unprinted_query(const UnprintedQuestion *question, unsigned int numbe
     char span[32];
     if (question->bits == 0u)
     {
-        VerbaLinea buffer_line = mmgr_line_over(span, sizeof(span));
+        VerbaLinea buffer_line = mmgr_line_over(span, EMBED_SIZEOF(span));
         mmgr_line_put(&buffer_line, "none");
         (void)mmgr_line_finish(&buffer_line);
     }
     else
     {
-        VerbaLinea buffer_line = mmgr_line_over(span, sizeof(span));
+        VerbaLinea buffer_line = mmgr_line_over(span, EMBED_SIZEOF(span));
         mmgr_line_decimal(&buffer_line, question->first, 1u);
         mmgr_line_put(&buffer_line, "-");
         mmgr_line_decimal(&buffer_line, (question->first + question->bits) - 1u, 1u);
@@ -685,8 +685,8 @@ static int unprinted_query(const UnprintedQuestion *question, unsigned int numbe
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
     const unsigned int count =
-        unprinted_text(s_kernel_text, question->lines, s_query_text, sizeof(s_query_text))
-            ? sass_assemble_lines(&s_machine, s_query_text, SASS_CONTROL_SAFE, s_code, sizeof(s_code))
+        unprinted_text(s_kernel_text, question->lines, s_query_text, EMBED_SIZEOF(s_query_text))
+            ? sass_assemble_lines(&s_machine, s_query_text, SASS_CONTROL_SAFE, s_code, EMBED_SIZEOF(s_code))
             : 0u;
     const int alone =
         (count != 0u) && sass_assemble(&s_machine, question->turned, 0ULL, 0ULL, SASS_CONTROL_SAFE, &low, &high);
@@ -715,7 +715,7 @@ static int unprinted_query(const UnprintedQuestion *question, unsigned int numbe
     }
     // the instruction read back through the machine file, which gives its text where the reader defines its field
     char read[SASS_MACHINE_TEXT];
-    if (!sass_encoding_read(&s_machine, low, high, 0ULL, read, sizeof(read)) ||
+    if (!sass_encoding_read(&s_machine, low, high, 0ULL, read, EMBED_SIZEOF(read)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = question->turned, .ci = EMBED_FALSE)))
     {
@@ -739,7 +739,7 @@ static int unprinted_query(const UnprintedQuestion *question, unsigned int numbe
             const embed_word written =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fixed, .cap = PLATFORM_TEXT_TO_TERMINATOR);
             {
-                VerbaLinea buffer_line = mmgr_line_over(&fixed[written], sizeof(fixed) - written);
+                VerbaLinea buffer_line = mmgr_line_over(&fixed[written], EMBED_SIZEOF(fixed) - written);
                 mmgr_line_put(&buffer_line, ", bit ");
                 mmgr_line_decimal(&buffer_line, one->first, 1u);
                 mmgr_line_put(&buffer_line, " fixed at ");
@@ -771,7 +771,7 @@ static int unprinted_query(const UnprintedQuestion *question, unsigned int numbe
                               value);
         unsigned int answered[UNPRINTED_COPIES] = {0u, 0u, 0u, 0u};
         char ended[96] = "";
-        const int ran = unprinted_run(s_turned, code_size, answered, ended, sizeof(ended));
+        const int ran = unprinted_run(s_turned, code_size, answered, ended, EMBED_SIZEOF(ended));
         char digits[64];
         unprinted_binary(value, question->bits, digits);
         const int same = ran && (answered[0] == question->answer);
@@ -779,14 +779,14 @@ static int unprinted_query(const UnprintedQuestion *question, unsigned int numbe
         char reading[128];
         if (ran)
         {
-            VerbaLinea buffer_line = mmgr_line_over(reading, sizeof(reading));
+            VerbaLinea buffer_line = mmgr_line_over(reading, EMBED_SIZEOF(reading));
             mmgr_line_hex(&buffer_line, answered[0], 8u);
             mmgr_line_put(&buffer_line, same ? ", as printed" : "");
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(reading, sizeof(reading));
+            VerbaLinea buffer_line = mmgr_line_over(reading, EMBED_SIZEOF(reading));
             mmgr_line_put(&buffer_line, "did not run: ");
             mmgr_line_put(&buffer_line, ended);
             (void)mmgr_line_finish(&buffer_line);
@@ -841,10 +841,10 @@ static int unprinted_operand(const char *base, unsigned int type, unsigned int m
                              unsigned int *reads, char *operand, embed_word room)
 {
     static const char *const s_marks[] = {"", "-", "~", "!"};
-    const char *const displayed = (mark < (sizeof(s_marks) / sizeof(s_marks[0]))) ? s_marks[mark] : "";
+    const char *const displayed = (mark < (EMBED_SIZEOF(s_marks) / EMBED_SIZEOF(s_marks[0]))) ? s_marks[mark] : "";
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const char *const after = (dot != NULL) ? dot : "";
+    const char *const after = (dot != EMBED_NULL) ? dot : "";
     switch (type)
     {
     case SASS_OPERAND_REGISTER:
@@ -945,7 +945,7 @@ static int unprinted_form_text(const SassForm *form, char *text, embed_word room
     {
         char operand[SASS_MACHINE_TOKEN + 8u];
         if (!unprinted_operand(base.operand[place], form->type[place], form->mark[place], place, &reads, operand,
-                               sizeof(operand)))
+                               EMBED_SIZEOF(operand)))
         {
             *why = "an operand is an address, a label or a type the question does not fill";
             return 0;
@@ -977,13 +977,13 @@ static int unprinted_form_lines(const char *instruction, unsigned int result, ch
         char field_text[64];
         if (copy == 0u)
         {
-            VerbaLinea buffer_line = mmgr_line_over(field_text, sizeof(field_text));
+            VerbaLinea buffer_line = mmgr_line_over(field_text, EMBED_SIZEOF(field_text));
             mmgr_line_put(&buffer_line, "IMAD.MOV.U32 R7, RZ, RZ, R8");
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(field_text, sizeof(field_text));
+            VerbaLinea buffer_line = mmgr_line_over(field_text, EMBED_SIZEOF(field_text));
             mmgr_line_put(&buffer_line, "STG.E term[UR4][R4.64+0x");
             mmgr_line_hex(&buffer_line, 4u * copy, 1u);
             mmgr_line_put(&buffer_line, "], R8");
@@ -1037,7 +1037,7 @@ static int unprinted_memory_text(const SassForm *form, char *text, embed_word ro
         switch (form->type[place])
         {
         case SASS_OPERAND_PREDICATE: {
-            VerbaLinea formed_line_45 = mmgr_line_over(operand, sizeof(operand));
+            VerbaLinea formed_line_45 = mmgr_line_over(operand, EMBED_SIZEOF(operand));
             mmgr_line_put(&formed_line_45,
                           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = base.operand[place],
                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "PT", .ci = EMBED_FALSE))
@@ -1048,12 +1048,12 @@ static int unprinted_memory_text(const SassForm *form, char *text, embed_word ro
         }
         break;
         case SASS_OPERAND_ADDRESS: {
-            VerbaLinea formed_line_46 = mmgr_line_over(operand, sizeof(operand));
+            VerbaLinea formed_line_46 = mmgr_line_over(operand, EMBED_SIZEOF(operand));
             mmgr_line_put(&formed_line_46, "[R4");
             mmgr_line_put(&formed_line_46,
                           (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = base.operand[place],
                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".64",
-                                      .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                                      .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
                               ? ".64"
                               : "");
             mmgr_line_put(&formed_line_46, "+0x8]");
@@ -1065,7 +1065,7 @@ static int unprinted_memory_text(const SassForm *form, char *text, embed_word ro
         case SASS_OPERAND_REGISTER:
             reads += after ? 1u : 0u;
             {
-                VerbaLinea buffer_line = mmgr_line_over(operand, sizeof(operand));
+                VerbaLinea buffer_line = mmgr_line_over(operand, EMBED_SIZEOF(operand));
                 mmgr_line_put(&buffer_line, !after ? "R10" : (((reads % 2u) == 1u) ? "R0" : "R6"));
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -1106,7 +1106,7 @@ static void unprinted_tally_otherwise(UnprintedTally *tally, unsigned long long 
     const embed_word at =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tally->otherwise, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     {
-        VerbaLinea buffer_line = mmgr_line_over(&tally->otherwise[at], sizeof(tally->otherwise) - at);
+        VerbaLinea buffer_line = mmgr_line_over(&tally->otherwise[at], EMBED_SIZEOF(tally->otherwise) - at);
         mmgr_line_put(&buffer_line, (at == 0u) ? "" : "; ");
         mmgr_line_put(&buffer_line, digits);
         mmgr_line_put(&buffer_line, " ");
@@ -1141,12 +1141,12 @@ static void unprinted_form_run(const unsigned int *places, unsigned int copies, 
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_turned, .src = s_code, .bytes = (embed_word)code_size);
         for (unsigned int copy = 0u; (copy < copies) && ((start + copy) < count); copy += 1u)
         {
-            unprinted_place_write(s_turned, places[copy], NULL, 0u, run->first, bits,
+            unprinted_place_write(s_turned, places[copy], EMBED_NULL, 0u, run->first, bits,
                                   unprinted_value(bits, field_value, start + copy, &count));
         }
         unsigned int answered[UNPRINTED_COPIES] = {0u, 0u, 0u, 0u};
         char ended[96] = "";
-        const int ran = unprinted_run(s_turned, code_size, answered, ended, sizeof(ended));
+        const int ran = unprinted_run(s_turned, code_size, answered, ended, EMBED_SIZEOF(ended));
         for (unsigned int copy = 0u; (copy < copies) && ((start + copy) < count); copy += 1u)
         {
             const unsigned long long value = unprinted_value(bits, field_value, start + copy, &count);
@@ -1155,28 +1155,28 @@ static void unprinted_form_run(const unsigned int *places, unsigned int copies, 
             if (!ran && (copies > 1u))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_turned, .src = s_code, .bytes = (embed_word)code_size);
-                unprinted_place_write(s_turned, places[0], NULL, 0u, run->first, bits, value);
-                alone = unprinted_run(s_turned, code_size, answered, ended, sizeof(ended));
+                unprinted_place_write(s_turned, places[0], EMBED_NULL, 0u, run->first, bits, value);
+                alone = unprinted_run(s_turned, code_size, answered, ended, EMBED_SIZEOF(ended));
                 word = answered[0];
             }
             tally->queried += 1u;
             char reading[128];
             if (!alone)
             {
-                VerbaLinea buffer_line = mmgr_line_over(reading, sizeof(reading));
+                VerbaLinea buffer_line = mmgr_line_over(reading, EMBED_SIZEOF(reading));
                 mmgr_line_put(&buffer_line, "did not run: ");
                 mmgr_line_put(&buffer_line, ended);
                 (void)mmgr_line_finish(&buffer_line);
             }
             else if (copies > 1u)
             {
-                VerbaLinea buffer_line = mmgr_line_over(reading, sizeof(reading));
+                VerbaLinea buffer_line = mmgr_line_over(reading, EMBED_SIZEOF(reading));
                 mmgr_line_hex(&buffer_line, word, 8u);
                 (void)mmgr_line_finish(&buffer_line);
             }
             else
             {
-                VerbaLinea buffer_line = mmgr_line_over(reading, sizeof(reading));
+                VerbaLinea buffer_line = mmgr_line_over(reading, EMBED_SIZEOF(reading));
                 mmgr_line_hex(&buffer_line, answered[0], 8u);
                 mmgr_line_put(&buffer_line, " ");
                 mmgr_line_hex(&buffer_line, answered[1], 8u);
@@ -1251,14 +1251,14 @@ static void unprinted_forms(VerbaLinea *record)
         // every other form through the copies of its result
         const int memory = unprinted_form_addresses(form);
         const unsigned int copies = memory ? 1u : UNPRINTED_COPIES;
-        const int written = memory ? unprinted_memory_text(form, instruction, sizeof(instruction), &why)
-                                   : unprinted_form_text(form, instruction, sizeof(instruction), &why);
+        const int written = memory ? unprinted_memory_text(form, instruction, EMBED_SIZEOF(instruction), &why)
+                                   : unprinted_form_text(form, instruction, EMBED_SIZEOF(instruction), &why);
         const int lined =
-            written && (memory ? unprinted_memory_lines(instruction, s_lines, sizeof(s_lines))
-                               : unprinted_form_lines(instruction, form->type[0], s_lines, sizeof(s_lines)));
+            written && (memory ? unprinted_memory_lines(instruction, s_lines, EMBED_SIZEOF(s_lines))
+                               : unprinted_form_lines(instruction, form->type[0], s_lines, EMBED_SIZEOF(s_lines)));
         const unsigned int count =
-            (lined && unprinted_text(s_kernel_text, s_lines, s_query_text, sizeof(s_query_text)))
-                ? sass_assemble_lines(&s_machine, s_query_text, SASS_CONTROL_SAFE, s_code, sizeof(s_code))
+            (lined && unprinted_text(s_kernel_text, s_lines, s_query_text, EMBED_SIZEOF(s_query_text)))
+                ? sass_assemble_lines(&s_machine, s_query_text, SASS_CONTROL_SAFE, s_code, EMBED_SIZEOF(s_code))
                 : 0u;
         const int alone =
             (count != 0u) && sass_assemble(&s_machine, instruction, 0ULL, 0ULL, SASS_CONTROL_SAFE, &low, &high);
@@ -1266,7 +1266,7 @@ static void unprinted_forms(VerbaLinea *record)
         why = (!written) ? why : (!found ? "the question did not assemble, or its copies were not found" : why);
         unsigned int own[UNPRINTED_COPIES] = {0u, 0u, 0u, 0u};
         char ended[96] = "";
-        const int ran = found && unprinted_run(s_code, 16ULL * count, own, ended, sizeof(ended));
+        const int ran = found && unprinted_run(s_code, 16ULL * count, own, ended, EMBED_SIZEOF(ended));
         const int steady = ran && (memory || ((own[1] == own[0]) && (own[2] == own[0]) && (own[3] == own[0])));
         if (found && !ran)
         {
@@ -1311,7 +1311,7 @@ static void unprinted_forms(VerbaLinea *record)
             const unsigned int bits = (run->last - run->first) + 1u;
             const unsigned long long field_value = unprinted_bits_read(low, high, run->first, bits);
             UnprintedTally tally;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = sizeof(tally), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = EMBED_SIZEOF(tally), .val = 0);
             unprinted_form_run(places, copies, 16ULL * count, run, field_value, own, &tally);
             unread += (tally.alike == tally.queried) ? 1u : 0u;
             char digits[64];

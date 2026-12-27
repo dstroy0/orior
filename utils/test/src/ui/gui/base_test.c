@@ -20,8 +20,8 @@ static Color over(Color under, Color color)
     const unsigned int share = ALPHA_OF(color);
     const unsigned int rest = 255u - share;
     return FORMATS_RGB(((RED_OF(color) * share) + (RED_OF(under) * rest) + 127u) / 255u,
-                   ((GREEN_OF(color) * share) + (GREEN_OF(under) * rest) + 127u) / 255u,
-                   ((BLUE_OF(color) * share) + (BLUE_OF(under) * rest) + 127u) / 255u);
+                       ((GREEN_OF(color) * share) + (GREEN_OF(under) * rest) + 127u) / 255u,
+                       ((BLUE_OF(color) * share) + (BLUE_OF(under) * rest) + 127u) / 255u);
 }
 
 // whether two colors are within a level of each other on every channel
@@ -83,7 +83,7 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 800u, .height = 600u),
               "a raster for the frame is made");
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     const int editor_x = frame.editor.x + (frame.editor.width / 2);
     const int editor_y = frame.editor.y + (frame.editor.height / 2);
@@ -94,7 +94,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 800, 600},
                .color = 0u);
     EMBED_CALL(base_raster.map_draw, BaseRasterCfg, .base_read = &base, .raster = &raster,
-               .background_fill = NULL, .color = palette->background_fill, .map = &own_map);
+               .background_fill = EMBED_NULL, .color = palette->background_fill, .map = &own_map);
     cli_check((pixel(&raster, editor_x, editor_y) == own_editor) &&
                   (pixel(&raster, frame.tabs.x + 10, frame.tabs.y + 10) == own_tabs),
               "a map of the base's own bands and runs draws the pixels the base draws");
@@ -126,11 +126,11 @@ int program_main(int word_count, char **words)
 
     // the check reads the lattice pixel for pixel, as a raster of the window's size
     Raster background_fill;
-    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &background_fill, .width = 800u,
-                         .height = 600u, .part = BLOCK_FRAMES, .segment = 1u),
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &background_fill, .width = 800u, .height = 600u,
+                         .part = BLOCK_FRAMES, .segment = 1u),
               "a lattice raster is made");
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &background_fill,
-               .rect = (Rect){0, 0, 800, 600}, .color = FORMATS_RGB(0x20u, 0x40u, 0x60u));
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &background_fill, .rect = (Rect){0, 0, 800, 600},
+               .color = FORMATS_RGB(0x20u, 0x40u, 0x60u));
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster,
                .background_fill = &background_fill, .color = palette->background_fill);
     cli_check(pixel(&raster, editor_x, editor_y) == EMBED_CALL(raster_color.over, RasterCfg,
@@ -143,10 +143,10 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &small, .width = 8u, .height = 4u,
                          .part = BLOCK_BACKGROUND),
               "a raster of another size is made");
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &small, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &small, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     cli_check(small.pixels[0] == 0u, "a raster not the base's size is left alone");
-    small.pixels = NULL;
+    small.pixels = EMBED_NULL;
     small.width = 0u;
     small.height = 0u;
 
@@ -163,7 +163,7 @@ int program_main(int word_count, char **words)
                          .controls_steady = 0) &&
                   (base.positioned_count == 2u),
               "the map is positioned again for the claim's frame");
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     const int hole_x = holes[0].x + (holes[0].width / 2);
     const int below_band = frame.top_menu_band.y + frame.top_menu_band.height + 4;
@@ -171,8 +171,8 @@ int program_main(int word_count, char **words)
         adjacent(pixel(&raster, hole_x, below_band), sheet_at(palette, palette->background_fill, hole_x, below_band)),
         "a pixel of the hole under the slat is the sheet");
     const int band_y = frame.top_menu_band.y + (frame.top_menu_band.height / 2);
-    cli_check(adjacent(pixel(&raster, hole_x, band_y), over(over(palette->background_fill, pane),
-                                                            RGBA(0xffu, 0xffu, 0xffu, grain_at(hole_x, band_y)))),
+    cli_check(adjacent(pixel(&raster, hole_x, band_y),
+                       over(over(palette->background_fill, pane), RGBA(0xffu, 0xffu, 0xffu, grain_at(hole_x, band_y)))),
               "a pixel of the slat in the hole is the pane");
     cli_check(!EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                           .controls_steady = 0),
@@ -187,18 +187,16 @@ int program_main(int word_count, char **words)
               "the bar's foot falls in the middle of a row");
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
-    const Color between =
-        (pane & 0x00ffffffu) | (((ALPHA_OF(palette->glass) + ALPHA_OF(pane) + 1u) / 2u) << 24u);
+    const Color between = (pane & 0x00ffffffu) | (((ALPHA_OF(palette->glass) + ALPHA_OF(pane) + 1u) / 2u) << 24u);
+    cli_check(adjacent(pixel(&raster, hole_x, foot_row), over(over(palette->background_fill, between),
+                                                              RGBA(0xffu, 0xffu, 0xffu, grain_at(hole_x, foot_row)))),
+              "the row the foot falls in is the ink at the alpha between");
     cli_check(
-        adjacent(pixel(&raster, hole_x, foot_row), over(over(palette->background_fill, between),
-                                                        RGBA(0xffu, 0xffu, 0xffu, grain_at(hole_x, foot_row)))),
-        "the row the foot falls in is the ink at the alpha between");
-    cli_check(adjacent(pixel(&raster, hole_x, foot_row - 1),
-                       over(over(palette->background_fill, pane),
-                            RGBA(0xffu, 0xffu, 0xffu, grain_at(hole_x, foot_row - 1)))),
-              "the row above it is the pane whole");
+        adjacent(pixel(&raster, hole_x, foot_row - 1),
+                 over(over(palette->background_fill, pane), RGBA(0xffu, 0xffu, 0xffu, grain_at(hole_x, foot_row - 1)))),
+        "the row above it is the pane whole");
     cli_check(adjacent(pixel(&raster, hole_x, foot_row + 1),
                        sheet_at(palette, palette->background_fill, hole_x, foot_row + 1)),
               "and the row below it the sheet");
@@ -232,7 +230,7 @@ int program_main(int word_count, char **words)
     claimed(&frame, &numbers);
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     const Color half_surface =
         (palette->surface & 0x00ffffffu) | ((((ALPHA_OF(palette->surface) * 8u) + 8u) / 16u) << 24u);
@@ -243,48 +241,44 @@ int program_main(int word_count, char **words)
     // the side pane halfway gone: its ground where it is at the part halfway, and the side it left the lattice
     numbers.claim = 0;
     claimed(&frame, &numbers);
-    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1,
-               .away = FIXED_ONE / 2);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1, .away = FIXED_ONE / 2);
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
     cli_check(
-        (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base, .x = frame.side.x + 2,
-                    .y = frame.side.y + 2) == BASE_SIDE_PART + ((BASE_PARTS / 2u) - 1u)) &&
-            (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base,
-                        .x = frame.side.x + frame.side.width - 2,
+        (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base, .x = frame.side.x + 2, .y = frame.side.y + 2) ==
+         BASE_SIDE_PART + ((BASE_PARTS / 2u) - 1u)) &&
+            (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base, .x = frame.side.x + frame.side.width - 2,
                         .y = frame.side.y + frame.side.height - 2) == BASE_CLEAR),
         "the side pane halfway gone lies at its halfway part where it is, and the side it has left is the lattice");
     // The terminal's panel is halfway through its arrival. Its ground and the ground of its views are where they are,
     // each at the part halfway. The band above it, which it has yet to come up to, is the lattice
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 0);
-    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 240,
-               .away = FIXED_ONE / 2);
+    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 240, .away = FIXED_ONE / 2);
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
     cli_check((frame.terminal_drawn.y > frame.terminal.y) &&
                   (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base, .x = frame.terminal_drawn.x + 2,
                               .y = frame.terminal_drawn.y + 2) == BASE_SIDE_PART + ((BASE_PARTS / 2u) - 1u)) &&
-                  (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base,
-                              .x = frame.terminal_views_drawn.x + 2, .y = frame.terminal_views_drawn.y + 2) ==
-                   BASE_EDITOR_PART + ((BASE_PARTS / 2u) - 1u)) &&
+                  (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base, .x = frame.terminal_views_drawn.x + 2,
+                              .y = frame.terminal_views_drawn.y + 2) == BASE_EDITOR_PART + ((BASE_PARTS / 2u) - 1u)) &&
                   (EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = &base, .x = frame.terminal.x + 2,
                               .y = frame.terminal.y + 2) == BASE_CLEAR),
               "the panel halfway through its arrival lies at its halfway part where it is, its views at the editor's, "
               "and the band above it is the lattice");
 
-    background_fill.pixels = NULL;
+    background_fill.pixels = EMBED_NULL;
     background_fill.width = 0u;
     background_fill.height = 0u;
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
-    base.tile_red_blue = NULL;
-    base.tile_green = NULL;
-    base.tile_remainder = NULL;
+    base.tile_red_blue = EMBED_NULL;
+    base.tile_green = EMBED_NULL;
+    base.tile_remainder = EMBED_NULL;
     base.width = 0u;
     base.height = 0u;
     base.positioned = 0;
-    cli_check((base.tile_red_blue == NULL) && !base.positioned, "a base given back holds no tables");
+    cli_check((base.tile_red_blue == EMBED_NULL) && !base.positioned, "a base given back holds no tables");
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

@@ -50,8 +50,8 @@ embed_u64 compositor_kept_digest(const CompositorDigestCfg *args);
 // the first place of the lamps of the tile `rect` of `surface`, on the layer `layer`
 embed_u32 compositor_kept_place(const Compositor *compositor, const CompositorSurface *surface,
                                 const CompositorRect *rect, embed_u32 layer);
-// The light tile that keeps the light of the digest, or NULL where the lamp lights the tile straight. A digest new to
-// the place gives NULL, and a pool with no light tile left does too
+// The light tile that keeps the light of the digest, or EMBED_NULL where the lamp lights the tile straight. A digest
+// new to the place gives EMBED_NULL, and a pool with no light tile left does too
 float *compositor_kept_light(const CompositorKeptCfg *args);
 
 // The texels of the light along a side of `side` pixels at the light render scale `scale`. Unity sizes a light texture
@@ -185,8 +185,8 @@ int compositor_record(Compositor *compositor, embed_u32 surface_index, embed_u32
 // `part_out` takes the pixels that it covers, both ends in. The result is 1, or 0 where it misses the tile and draws
 // nothing (compositor.c)
 int compositor_part_draw(const CompositorPartCfg *args);
-// The COMPOSITOR_STYLES blend styles of `styles` put in `style`. Where `styles` is NULL, the styles are those of a new
-// 2D renderer of Unity. They are multiply, additive, and each of the two with the red mask (compositor_lamp.c)
+// The COMPOSITOR_STYLES blend styles of `styles` put in `style`. Where `styles` is EMBED_NULL, the styles are those of
+// a new 2D renderer of Unity. They are multiply, additive, and each of the two with the red mask (compositor_lamp.c)
 void compositor_lamp_styles(CompositorStyle *style, const CompositorStyle *styles);
 // The layer `layer` of `surface_read` drawn over the tile `rect` of the target in the light of the lamps of the
 // surface. Then each lamp whose top layer it is adds its light in empty space. The call works in the lane `lane`

@@ -24,7 +24,7 @@ void tearDown(void)
 
 static void css_written(const char *name)
 {
-    VerbaLinea out = {s_css, sizeof(s_css), 0ULL};
+    VerbaLinea out = {s_css, EMBED_SIZEOF(s_css), 0ULL};
     cli_theme_css_write(&(CliThemeCssWriteCfg){.palette = &s_own.colors, .name = name, .out = &out});
     s_size = mmgr_line_finish(&out);
     TEST_ASSERT_NOT_EQUAL(0ULL, s_size);
@@ -32,7 +32,7 @@ static void css_written(const char *name)
 
 static int css_read(const char *text, unsigned long long size)
 {
-    VerbaLinea unread = {s_unread, sizeof(s_unread), 0ULL};
+    VerbaLinea unread = {s_unread, EMBED_SIZEOF(s_unread), 0ULL};
     const int read = cli_theme_css_read(&(CliThemeCssReadCfg){
         .palette = &s_own.colors, .text = text, .size = size, .theme_out = &s_theme, .unread_out = &unread});
     s_unread[(mmgr_line_finish(&unread) != 0ULL) ? unread.at : 0ULL] = '\0';
@@ -64,7 +64,7 @@ void test_each_color_of_the_window_reads_back_as_written(void)
     {
         char name[CLI_THEME_NAME];
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &s_own.colors, .at = at, .name = name,
-                   .size = sizeof(name));
+                   .size = EMBED_SIZEOF(name));
         TEST_ASSERT_EQUAL_STRING(name, s_theme.color[at].name);
         TEST_ASSERT_EQUAL_HEX32_MESSAGE(
             EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = &s_own.colors, .at = at),
@@ -84,7 +84,7 @@ void test_the_colors_of_a_language_do_not_go_into_the_text(void)
     CLI_TEST_ASSERT_NOT_CONTAINS("keyword", s_css);
     // and one in the text does not go into the theme
     static const char s_token[] = ":root { --token-keyword: #010203; --accent: #112233; }";
-    TEST_ASSERT_TRUE(css_read(s_token, sizeof(s_token) - 1u));
+    TEST_ASSERT_TRUE(css_read(s_token, EMBED_SIZEOF(s_token) - 1u));
     TEST_ASSERT_EQUAL_UINT(1u, s_theme.colors);
     TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(0x11u, 0x22u, 0x33u), color_of("accent"));
 }
@@ -106,7 +106,7 @@ void test_the_text_reads_as_css_does(void)
                                  "  color: var(--accent);\n"
                                  "  --accent: #445566\n"
                                  "}\n";
-    TEST_ASSERT_TRUE(css_read(s_text, sizeof(s_text) - 1u));
+    TEST_ASSERT_TRUE(css_read(s_text, EMBED_SIZEOF(s_text) - 1u));
     // no name is in the text
     TEST_ASSERT_EQUAL_STRING("", s_theme.name);
     TEST_ASSERT_EQUAL_UINT(2u, s_theme.colors);
@@ -118,7 +118,7 @@ void test_the_text_reads_as_css_does(void)
 void test_a_value_that_does_not_read_is_a_refusal_with_the_value(void)
 {
     static const char s_text[] = ":root { --accent: papaya; }";
-    TEST_ASSERT_FALSE(css_read(s_text, sizeof(s_text) - 1u));
+    TEST_ASSERT_FALSE(css_read(s_text, EMBED_SIZEOF(s_text) - 1u));
     TEST_ASSERT_EQUAL_STRING("papaya", s_unread);
 }
 
@@ -134,7 +134,7 @@ void test_a_text_with_no_color_of_the_window_is_a_refusal(void)
                                           "--other: #112233;",
                                           "\"--accent: #112233;",
                                           "--theme: \""};
-    for (unsigned int at = 0u; at < (sizeof(s_texts) / sizeof(s_texts[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_texts) / EMBED_SIZEOF(s_texts[0])); at += 1u)
     {
         TEST_ASSERT_FALSE_MESSAGE(css_read(s_texts[at], CLI_UNITY_LENGTH(s_texts[at])), s_texts[at]);
         TEST_ASSERT_EQUAL_STRING("", s_unread);

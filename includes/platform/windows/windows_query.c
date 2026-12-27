@@ -70,7 +70,7 @@ static void query_entry_remove(const EachNameIsFolderCfg *args)
         return;
     }
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, removal->folder);
     mmgr_line_ch(&line, '\\');
     mmgr_line_put(&line, args->name);
@@ -118,8 +118,8 @@ int query_remove(const QueryPathSecondsCtx *args)
     }
     char at[QUERY_PATH_MAX_LEN];
     char child[QUERY_PATH_MAX_LEN];
-    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = sizeof(at)});
-    if (top == sizeof(at))
+    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = EMBED_SIZEOF(at)});
+    if (top == EMBED_SIZEOF(at))
     {
         return 0;
     }
@@ -136,7 +136,7 @@ int query_remove(const QueryPathSecondsCtx *args)
         }
         if (removal.has_folder)
         {
-            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = sizeof(child)});
+            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = EMBED_SIZEOF(child)});
             memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
             continue;
         }
@@ -177,9 +177,10 @@ int query_file_rename(const QueryFromCtx *args)
 int query_file_write(const QueryPathBytesSizeCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, GENERIC_WRITE, 0u, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
-                            : INVALID_HANDLE_VALUE;
+    const HANDLE file =
+        platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, GENERIC_WRITE, 0u, EMBED_NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -191,7 +192,8 @@ int query_file_write(const QueryPathBytesSizeCtx *args)
         // a piece is at max a gibibyte, which a DWORD counts
         const DWORD piece = (DWORD)(((args->size - put) < (1ULL << 30u)) ? (args->size - put) : (1ULL << 30u));
         DWORD wrote = 0u;
-        whole = WriteFile(file, (const unsigned char *)args->bytes + put, piece, &wrote, NULL) && (wrote == piece);
+        whole =
+            WriteFile(file, (const unsigned char *)args->bytes + put, piece, &wrote, EMBED_NULL) && (wrote == piece);
         put += wrote;
     }
     return CloseHandle(file) && whole;
@@ -233,8 +235,8 @@ int query_modified_set(const QueryPathSecondsTypeCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file = platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                            ? CreateFileW(wide, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
+                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
@@ -245,7 +247,7 @@ int query_modified_set(const QueryPathSecondsTypeCtx *args)
     // a FILETIME is the ticks' two halves
     time.dwLowDateTime = (DWORD)(ticks & 0xffffffffULL);
     time.dwHighDateTime = (DWORD)(ticks >> 32u);
-    const int set = SetFileTime(file, NULL, NULL, &time) != 0;
+    const int set = SetFileTime(file, EMBED_NULL, EMBED_NULL, &time) != 0;
     CloseHandle(file);
     return set;
 }
@@ -260,7 +262,7 @@ int query_path_full(const QueryCapacityPathCtx *args)
     {
         return 0;
     }
-    const DWORD length = GetFullPathNameW(wide, PLATFORM_WIDE_PATH, full, NULL);
+    const DWORD length = GetFullPathNameW(wide, PLATFORM_WIDE_PATH, full, EMBED_NULL);
     if ((length == 0u) || (length >= PLATFORM_WIDE_PATH))
     {
         return 0;
@@ -293,7 +295,7 @@ unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
     {
         char character = '\0';
         DWORD got = 0u;
-        if (!ReadFile(input, &character, 1u, &got, NULL) || (got == 0u))
+        if (!ReadFile(input, &character, 1u, &got, EMBED_NULL) || (got == 0u))
         {
             if (!read_any)
             {
@@ -333,7 +335,7 @@ void query_terminal_write(const QueryErrorsCtx *args)
         // a piece is at max a gibibyte, which a DWORD counts
         const DWORD piece = (DWORD)(((args->length - put) < (1ULL << 30u)) ? (args->length - put) : (1ULL << 30u));
         DWORD wrote = 0u;
-        if (!WriteFile(output, args->text + put, piece, &wrote, NULL) || (wrote == 0u))
+        if (!WriteFile(output, args->text + put, piece, &wrote, EMBED_NULL) || (wrote == 0u))
         {
             return;
         }
@@ -345,9 +347,9 @@ void query_nvcc_host(const QueryNvccCtx *args)
 {
     char cl[QUERY_PATH_MAX_LEN];
     char ignored_text[QUERY_LINE_MAX_LEN];
-    VerbaLinea ignored = {ignored_text, sizeof(ignored_text), 0ULL};
+    VerbaLinea ignored = {ignored_text, EMBED_SIZEOF(ignored_text), 0ULL};
     if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                    .role = QUERY_ROLE_CL, .path = cl, .capacity = sizeof(cl), .err_msg = &ignored))
+                    .role = QUERY_ROLE_CL, .path = cl, .capacity = EMBED_SIZEOF(cl), .err_msg = &ignored))
     {
         return;
     }
@@ -355,7 +357,7 @@ void query_nvcc_host(const QueryNvccCtx *args)
     char *const slash =
         (char *)EMBED_CALL(text_byte.last, TextByteCfg, .text = cl,
                            .length_value = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = POOL_BYTES}), .byte = '\\');
-    if (slash == NULL)
+    if (slash == EMBED_NULL)
     {
         return;
     }
@@ -378,7 +380,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
 {
     unsigned int objects = 0u;
     char list_entries[QUERY_PATH_MAX_LEN];
-    VerbaLinea listing_line = {list_entries, sizeof(list_entries), 0ULL};
+    VerbaLinea listing_line = {list_entries, EMBED_SIZEOF(list_entries), 0ULL};
     mmgr_line_put(&listing_line, args->engine);
     mmgr_line_put(&listing_line, "/cell_tracking_engine.objects");
     mmgr_line_finish(&listing_line);
@@ -386,9 +388,9 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
     const unsigned char *const list = platform_file_mapped(list_entries, &listed_size);
     // The words of the caller name the lines of the text until its next build: the persistent tier
     char *const text =
-        (list != NULL) ? g_platform_guard->persistent_buf_alloc(listed_size + 1ULL, g_query_owner) : NULL;
+        (list != EMBED_NULL) ? g_platform_guard->persistent_buf_alloc(listed_size + 1ULL, g_query_owner) : EMBED_NULL;
     *args->text = text;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         // an embed_word counts a file that the system maps whole
         memor.cpy(&(MemoriaCfg){.dst = text, .src = list, .bytes = (embed_word)listed_size});
@@ -408,7 +410,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
             line += EMBED_CALL(text_set_table.over, TextSetCfg, .text = line, .set = "\r\n");
         }
     }
-    if (list != NULL)
+    if (list != EMBED_NULL)
     {
         platform_file_unmapped(list, listed_size);
     }

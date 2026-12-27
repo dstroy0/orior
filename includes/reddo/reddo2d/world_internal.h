@@ -34,7 +34,7 @@ EMBED_INLINE embed_i32 world_kept(embed_i64 value)
 // Whether the solid tiles of the room stop the row, whose mask has the box `box`. A mask with no area stops at none
 EMBED_INLINE int world_stopped(const Reddo2dWorld *world, unsigned int row, const PhysicsBox *box)
 {
-    return (world->tiles != NULL) && ((world->flags[row] & REDDO2D_SOLID) != 0u) && (box->right > box->left) &&
+    return (world->tiles != EMBED_NULL) && ((world->flags[row] & REDDO2D_SOLID) != 0u) && (box->right > box->left) &&
            (box->bottom > box->top);
 }
 

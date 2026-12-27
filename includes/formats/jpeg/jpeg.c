@@ -167,7 +167,7 @@ static int jpeg_codes_read(JpegImage *image, const unsigned char *data, unsigned
             return 0;
         }
         JpegCodes *const codes = &image->codes[type][table];
-        memor.set(&(MemoriaCfg){.dst = codes, .val = 0, .bytes = sizeof(*codes)});
+        memor.set(&(MemoriaCfg){.dst = codes, .val = 0, .bytes = EMBED_SIZEOF(*codes)});
         unsigned int total = 0u;
         unsigned int code = 0u;
         for (unsigned int bits = 1u; bits <= JPEG_CODE_BITS; bits += 1u)
@@ -197,8 +197,7 @@ static int jpeg_codes_read(JpegImage *image, const unsigned char *data, unsigned
             {
                 const unsigned int start = (codes->first[bits] + one) * spread;
                 // a length is at most 8 and a symbol is a byte
-                const unsigned short entry =
-                    (unsigned short)((bits << 8u) | codes->symbol[codes->place[bits] + one]);
+                const unsigned short entry = (unsigned short)((bits << 8u) | codes->symbol[codes->place[bits] + one]);
                 for (unsigned int look = 0u; look < spread; look += 1u)
                 {
                     codes->look[start + look] = entry;
@@ -267,7 +266,8 @@ static int jpeg_frame_read(JpegImage *image, const unsigned char *data, unsigned
     return 1;
 }
 
-// the head of a scan in `length` bytes of `data` read. 1, or 0 where it does not read or names a table that is not there
+// the head of a scan in `length` bytes of `data` read. 1, or 0 where it does not read or names a table that is not
+// there
 static int jpeg_scan_head_read(JpegImage *image, const unsigned char *data, unsigned long long length)
 {
     const unsigned int count = (length != 0ULL) ? data[0] : 0u;
@@ -311,7 +311,8 @@ static int jpeg_scan_head_read(JpegImage *image, const unsigned char *data, unsi
         }
         if (!part->stepped)
         {
-            memor.cpy(&(MemoriaCfg){.dst = part->step, .src = image->step[part->table], .bytes = sizeof(part->step)});
+            memor.cpy(
+                &(MemoriaCfg){.dst = part->step, .src = image->step[part->table], .bytes = EMBED_SIZEOF(part->step)});
             part->stepped = 1;
         }
         image->scanned[one] = part;
@@ -534,8 +535,7 @@ static int jpeg_ac_refined(JpegImage *image, const JpegPart *part, short *block)
 // the block of `part` at `across` and `down` of its blocks read in the scan now. 1, or 0 where it does not read
 static int jpeg_block_read(JpegImage *image, JpegPart *part, unsigned int across, unsigned int down)
 {
-    short *const block =
-        part->coefficient + ((((unsigned long long)down * part->blocks_across) + across) * JPEG_BLOCK);
+    short *const block = part->coefficient + ((((unsigned long long)down * part->blocks_across) + across) * JPEG_BLOCK);
     if (!image->progressive)
     {
         return jpeg_dc_read(image, part, block) && jpeg_ac_read(image, part, block, 1u);
@@ -568,7 +568,7 @@ static unsigned long long jpeg_marker_next(const JpegImage *image, unsigned long
     {
         const unsigned char *const mark =
             memor.chr(&(MemoriaCfg){.src = image->bytes + at, .val = 0xff, .bytes = image->size - at - 1ULL});
-        if (mark == NULL)
+        if (mark == EMBED_NULL)
         {
             return image->size;
         }
@@ -877,7 +877,7 @@ static void jpeg_boxes_read(const JpegCfg *args, const JpegImage *image, JpegBox
     unsigned int y = 0u;
     for (unsigned int row = 0u; row < height; row += 1u)
     {
-        memor.set(&(MemoriaCfg){.dst = boxes, .val = 0, .bytes = (unsigned long long)width * sizeof(JpegBox)});
+        memor.set(&(MemoriaCfg){.dst = boxes, .val = 0, .bytes = (unsigned long long)width * EMBED_SIZEOF(JpegBox)});
         // the rows of the image whose place in the raster is this row
         for (; (y < image->head.height) && ((((unsigned long long)y * height) / image->head.height) == row); y += 1u)
         {
@@ -896,9 +896,9 @@ static void jpeg_boxes_read(const JpegCfg *args, const JpegImage *image, JpegBox
             const JpegBox *const box = &boxes[x];
             const unsigned long long half = box->count / 2ULL;
             // each mean is at most 255, and each box holds a pixel, as the raster is no larger than the image
-            args->raster->pixels[((unsigned long long)row * width) + x] =
-                FORMATS_RGB((unsigned int)((box->red + half) / box->count), (unsigned int)((box->green + half) / box->count),
-                            (unsigned int)((box->blue + half) / box->count));
+            args->raster->pixels[((unsigned long long)row * width) + x] = FORMATS_RGB(
+                (unsigned int)((box->red + half) / box->count), (unsigned int)((box->green + half) / box->count),
+                (unsigned int)((box->blue + half) / box->count));
         }
     }
 }
@@ -906,7 +906,7 @@ static void jpeg_boxes_read(const JpegCfg *args, const JpegImage *image, JpegBox
 unsigned int jpeg_head(const JpegCfg *args)
 {
     JpegImage image;
-    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = sizeof(image)});
+    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = EMBED_SIZEOF(image)});
     image.bytes = args->bytes;
     image.size = args->size;
     const unsigned int walked = jpeg_walked(&image, 0);
@@ -920,7 +920,7 @@ unsigned int jpeg_head(const JpegCfg *args)
 unsigned int jpeg_read(const JpegCfg *args)
 {
     JpegImage image;
-    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = sizeof(image)});
+    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = EMBED_SIZEOF(image)});
     image.bytes = args->bytes;
     image.size = args->size;
     if (jpeg_walked(&image, 0) != JPEG_READ)
@@ -946,26 +946,26 @@ unsigned int jpeg_read(const JpegCfg *args)
     {
         return JPEG_LARGE;
     }
-    // One cell of this call: the boxes of a row of the raster, then the coefficients of each component, then the samples
-    // of each
-    const unsigned long long boxes_bytes = (unsigned long long)width * sizeof(JpegBox);
+    // One cell of this call: the boxes of a row of the raster, then the coefficients of each component, then the
+    // samples of each
+    const unsigned long long boxes_bytes = (unsigned long long)width * EMBED_SIZEOF(JpegBox);
     unsigned long long samples = 0ULL;
     for (unsigned int part = 0u; part < image.parts; part += 1u)
     {
         samples += (unsigned long long)image.part[part].blocks_across * image.part[part].blocks_down * JPEG_BLOCK;
     }
     unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc(boxes_bytes + (samples * (sizeof(short) + 1ULL)), args->owner);
-    if (cell == NULL)
+        g_platform_guard->temporary_buf_alloc(boxes_bytes + (samples * (EMBED_SIZEOF(short) + 1ULL)), args->owner);
+    if (cell == EMBED_NULL)
     {
         return JPEG_NO_CELL;
     }
     short *coefficient = (short *)(void *)(cell + boxes_bytes);
-    unsigned char *sample = cell + boxes_bytes + (samples * sizeof(short));
-    memor.set(&(MemoriaCfg){.dst = coefficient, .val = 0, .bytes = samples * sizeof(short)});
+    unsigned char *sample = cell + boxes_bytes + (samples * EMBED_SIZEOF(short));
+    memor.set(&(MemoriaCfg){.dst = coefficient, .val = 0, .bytes = samples * EMBED_SIZEOF(short)});
     // the second walk reads the markers from the start, and each component then takes its place in the cell
     const JpegImage framed = image;
-    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = sizeof(image)});
+    memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = EMBED_SIZEOF(image)});
     image.bytes = args->bytes;
     image.size = args->size;
     for (unsigned int part = 0u; part < framed.parts; part += 1u)

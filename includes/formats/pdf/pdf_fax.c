@@ -14,16 +14,52 @@
 #define FAX_LONGEST 13u
 #define FAX_MARK 12u
 
-// What a code of two rows says. A run goes on under the next one of the row before, or two lengths come. Else the change is
-// beside one of the row before
+// What a code of two rows says. A run goes on under the next one of the row before, or two lengths come. Else the
+// change is beside one of the row before
 #define FAX_PASS 0u
 #define FAX_LENGTHS 1u
 #define FAX_BESIDE 2u
 
 // The codes of the runs in the order of their numbers for a search by halves. The number of a code is its bits after a
 // first 1, thus codes of two lengths never share one. The second number is the length of the run
-static const unsigned short s_white[FAX_CODES][2] = {{0x17u, 2u}, {0x18u, 3u}, {0x1bu, 4u}, {0x1cu, 5u}, {0x1eu, 6u}, {0x1fu, 7u}, {0x27u, 10u}, {0x28u, 11u}, {0x32u, 128u}, {0x33u, 8u}, {0x34u, 9u}, {0x3bu, 64u}, {0x43u, 13u}, {0x47u, 1u}, {0x48u, 12u}, {0x57u, 192u}, {0x58u, 1664u}, {0x6au, 16u}, {0x6bu, 17u}, {0x74u, 14u}, {0x75u, 15u}, {0x83u, 22u}, {0x84u, 23u}, {0x88u, 20u}, {0x8cu, 19u}, {0x93u, 26u}, {0x97u, 21u}, {0x98u, 28u}, {0xa4u, 27u}, {0xa7u, 18u}, {0xa8u, 24u}, {0xabu, 25u}, {0xb7u, 256u}, {0x102u, 29u}, {0x103u, 30u}, {0x104u, 45u}, {0x105u, 46u}, {0x10au, 47u}, {0x10bu, 48u}, {0x112u, 33u}, {0x113u, 34u}, {0x114u, 35u}, {0x115u, 36u}, {0x116u, 37u}, {0x117u, 38u}, {0x11au, 31u}, {0x11bu, 32u}, {0x124u, 53u}, {0x125u, 54u}, {0x128u, 39u}, {0x129u, 40u}, {0x12au, 41u}, {0x12bu, 42u}, {0x12cu, 43u}, {0x12du, 44u}, {0x132u, 61u}, {0x133u, 62u}, {0x134u, 63u}, {0x135u, 0u}, {0x136u, 320u}, {0x137u, 384u}, {0x14au, 59u}, {0x14bu, 60u}, {0x152u, 49u}, {0x153u, 50u}, {0x154u, 51u}, {0x155u, 52u}, {0x158u, 55u}, {0x159u, 56u}, {0x15au, 57u}, {0x15bu, 58u}, {0x164u, 448u}, {0x165u, 512u}, {0x167u, 640u}, {0x168u, 576u}, {0x298u, 1472u}, {0x299u, 1536u}, {0x29au, 1600u}, {0x29bu, 1728u}, {0x2ccu, 704u}, {0x2cdu, 768u}, {0x2d2u, 832u}, {0x2d3u, 896u}, {0x2d4u, 960u}, {0x2d5u, 1024u}, {0x2d6u, 1088u}, {0x2d7u, 1152u}, {0x2d8u, 1216u}, {0x2d9u, 1280u}, {0x2dau, 1344u}, {0x2dbu, 1408u}, {0x808u, 1792u}, {0x80cu, 1856u}, {0x80du, 1920u}, {0x1012u, 1984u}, {0x1013u, 2048u}, {0x1014u, 2112u}, {0x1015u, 2176u}, {0x1016u, 2240u}, {0x1017u, 2304u}, {0x101cu, 2368u}, {0x101du, 2432u}, {0x101eu, 2496u}, {0x101fu, 2560u}};
-static const unsigned short s_black[FAX_CODES][2] = {{0x6u, 3u}, {0x7u, 2u}, {0xau, 1u}, {0xbu, 4u}, {0x12u, 6u}, {0x13u, 5u}, {0x23u, 7u}, {0x44u, 9u}, {0x45u, 8u}, {0x84u, 10u}, {0x85u, 11u}, {0x87u, 12u}, {0x104u, 13u}, {0x107u, 14u}, {0x218u, 15u}, {0x408u, 18u}, {0x40fu, 64u}, {0x417u, 16u}, {0x418u, 17u}, {0x437u, 0u}, {0x808u, 1792u}, {0x80cu, 1856u}, {0x80du, 1920u}, {0x817u, 24u}, {0x818u, 25u}, {0x828u, 23u}, {0x837u, 22u}, {0x867u, 19u}, {0x868u, 20u}, {0x86cu, 21u}, {0x1012u, 1984u}, {0x1013u, 2048u}, {0x1014u, 2112u}, {0x1015u, 2176u}, {0x1016u, 2240u}, {0x1017u, 2304u}, {0x101cu, 2368u}, {0x101du, 2432u}, {0x101eu, 2496u}, {0x101fu, 2560u}, {0x1024u, 52u}, {0x1027u, 55u}, {0x1028u, 56u}, {0x102bu, 59u}, {0x102cu, 60u}, {0x1033u, 320u}, {0x1034u, 384u}, {0x1035u, 448u}, {0x1037u, 53u}, {0x1038u, 54u}, {0x1052u, 50u}, {0x1053u, 51u}, {0x1054u, 44u}, {0x1055u, 45u}, {0x1056u, 46u}, {0x1057u, 47u}, {0x1058u, 57u}, {0x1059u, 58u}, {0x105au, 61u}, {0x105bu, 256u}, {0x1064u, 48u}, {0x1065u, 49u}, {0x1066u, 62u}, {0x1067u, 63u}, {0x1068u, 30u}, {0x1069u, 31u}, {0x106au, 32u}, {0x106bu, 33u}, {0x106cu, 40u}, {0x106du, 41u}, {0x10c8u, 128u}, {0x10c9u, 192u}, {0x10cau, 26u}, {0x10cbu, 27u}, {0x10ccu, 28u}, {0x10cdu, 29u}, {0x10d2u, 34u}, {0x10d3u, 35u}, {0x10d4u, 36u}, {0x10d5u, 37u}, {0x10d6u, 38u}, {0x10d7u, 39u}, {0x10dau, 42u}, {0x10dbu, 43u}, {0x204au, 640u}, {0x204bu, 704u}, {0x204cu, 768u}, {0x204du, 832u}, {0x2052u, 1280u}, {0x2053u, 1344u}, {0x2054u, 1408u}, {0x2055u, 1472u}, {0x205au, 1536u}, {0x205bu, 1600u}, {0x2064u, 1664u}, {0x2065u, 1728u}, {0x206cu, 512u}, {0x206du, 576u}, {0x2072u, 896u}, {0x2073u, 960u}, {0x2074u, 1024u}, {0x2075u, 1088u}, {0x2076u, 1152u}, {0x2077u, 1216u}};
+static const unsigned short s_white[FAX_CODES][2] = {
+    {0x17u, 2u},      {0x18u, 3u},      {0x1bu, 4u},      {0x1cu, 5u},      {0x1eu, 6u},      {0x1fu, 7u},
+    {0x27u, 10u},     {0x28u, 11u},     {0x32u, 128u},    {0x33u, 8u},      {0x34u, 9u},      {0x3bu, 64u},
+    {0x43u, 13u},     {0x47u, 1u},      {0x48u, 12u},     {0x57u, 192u},    {0x58u, 1664u},   {0x6au, 16u},
+    {0x6bu, 17u},     {0x74u, 14u},     {0x75u, 15u},     {0x83u, 22u},     {0x84u, 23u},     {0x88u, 20u},
+    {0x8cu, 19u},     {0x93u, 26u},     {0x97u, 21u},     {0x98u, 28u},     {0xa4u, 27u},     {0xa7u, 18u},
+    {0xa8u, 24u},     {0xabu, 25u},     {0xb7u, 256u},    {0x102u, 29u},    {0x103u, 30u},    {0x104u, 45u},
+    {0x105u, 46u},    {0x10au, 47u},    {0x10bu, 48u},    {0x112u, 33u},    {0x113u, 34u},    {0x114u, 35u},
+    {0x115u, 36u},    {0x116u, 37u},    {0x117u, 38u},    {0x11au, 31u},    {0x11bu, 32u},    {0x124u, 53u},
+    {0x125u, 54u},    {0x128u, 39u},    {0x129u, 40u},    {0x12au, 41u},    {0x12bu, 42u},    {0x12cu, 43u},
+    {0x12du, 44u},    {0x132u, 61u},    {0x133u, 62u},    {0x134u, 63u},    {0x135u, 0u},     {0x136u, 320u},
+    {0x137u, 384u},   {0x14au, 59u},    {0x14bu, 60u},    {0x152u, 49u},    {0x153u, 50u},    {0x154u, 51u},
+    {0x155u, 52u},    {0x158u, 55u},    {0x159u, 56u},    {0x15au, 57u},    {0x15bu, 58u},    {0x164u, 448u},
+    {0x165u, 512u},   {0x167u, 640u},   {0x168u, 576u},   {0x298u, 1472u},  {0x299u, 1536u},  {0x29au, 1600u},
+    {0x29bu, 1728u},  {0x2ccu, 704u},   {0x2cdu, 768u},   {0x2d2u, 832u},   {0x2d3u, 896u},   {0x2d4u, 960u},
+    {0x2d5u, 1024u},  {0x2d6u, 1088u},  {0x2d7u, 1152u},  {0x2d8u, 1216u},  {0x2d9u, 1280u},  {0x2dau, 1344u},
+    {0x2dbu, 1408u},  {0x808u, 1792u},  {0x80cu, 1856u},  {0x80du, 1920u},  {0x1012u, 1984u}, {0x1013u, 2048u},
+    {0x1014u, 2112u}, {0x1015u, 2176u}, {0x1016u, 2240u}, {0x1017u, 2304u}, {0x101cu, 2368u}, {0x101du, 2432u},
+    {0x101eu, 2496u}, {0x101fu, 2560u}};
+static const unsigned short s_black[FAX_CODES][2] = {
+    {0x6u, 3u},       {0x7u, 2u},       {0xau, 1u},       {0xbu, 4u},       {0x12u, 6u},      {0x13u, 5u},
+    {0x23u, 7u},      {0x44u, 9u},      {0x45u, 8u},      {0x84u, 10u},     {0x85u, 11u},     {0x87u, 12u},
+    {0x104u, 13u},    {0x107u, 14u},    {0x218u, 15u},    {0x408u, 18u},    {0x40fu, 64u},    {0x417u, 16u},
+    {0x418u, 17u},    {0x437u, 0u},     {0x808u, 1792u},  {0x80cu, 1856u},  {0x80du, 1920u},  {0x817u, 24u},
+    {0x818u, 25u},    {0x828u, 23u},    {0x837u, 22u},    {0x867u, 19u},    {0x868u, 20u},    {0x86cu, 21u},
+    {0x1012u, 1984u}, {0x1013u, 2048u}, {0x1014u, 2112u}, {0x1015u, 2176u}, {0x1016u, 2240u}, {0x1017u, 2304u},
+    {0x101cu, 2368u}, {0x101du, 2432u}, {0x101eu, 2496u}, {0x101fu, 2560u}, {0x1024u, 52u},   {0x1027u, 55u},
+    {0x1028u, 56u},   {0x102bu, 59u},   {0x102cu, 60u},   {0x1033u, 320u},  {0x1034u, 384u},  {0x1035u, 448u},
+    {0x1037u, 53u},   {0x1038u, 54u},   {0x1052u, 50u},   {0x1053u, 51u},   {0x1054u, 44u},   {0x1055u, 45u},
+    {0x1056u, 46u},   {0x1057u, 47u},   {0x1058u, 57u},   {0x1059u, 58u},   {0x105au, 61u},   {0x105bu, 256u},
+    {0x1064u, 48u},   {0x1065u, 49u},   {0x1066u, 62u},   {0x1067u, 63u},   {0x1068u, 30u},   {0x1069u, 31u},
+    {0x106au, 32u},   {0x106bu, 33u},   {0x106cu, 40u},   {0x106du, 41u},   {0x10c8u, 128u},  {0x10c9u, 192u},
+    {0x10cau, 26u},   {0x10cbu, 27u},   {0x10ccu, 28u},   {0x10cdu, 29u},   {0x10d2u, 34u},   {0x10d3u, 35u},
+    {0x10d4u, 36u},   {0x10d5u, 37u},   {0x10d6u, 38u},   {0x10d7u, 39u},   {0x10dau, 42u},   {0x10dbu, 43u},
+    {0x204au, 640u},  {0x204bu, 704u},  {0x204cu, 768u},  {0x204du, 832u},  {0x2052u, 1280u}, {0x2053u, 1344u},
+    {0x2054u, 1408u}, {0x2055u, 1472u}, {0x205au, 1536u}, {0x205bu, 1600u}, {0x2064u, 1664u}, {0x2065u, 1728u},
+    {0x206cu, 512u},  {0x206du, 576u},  {0x2072u, 896u},  {0x2073u, 960u},  {0x2074u, 1024u}, {0x2075u, 1088u},
+    {0x2076u, 1152u}, {0x2077u, 1216u}};
 
 // The read of the data: its bits and the place now. Then the count of columns, and the changes of the row before and of
 // this row. `count` counts those of this row, and after the last one of a row each place is the count of columns
@@ -46,7 +82,8 @@ static unsigned int fax_ahead(const FaxRead *read, unsigned int count)
     {
         const unsigned long long at = read->at + bit;
         // the mask keeps one bit
-        const unsigned int one = (at < read->bits) ? (read->bytes[at >> 3u] >> (7u - (unsigned int)(at & 7ULL))) & 1u : 0u;
+        const unsigned int one =
+            (at < read->bits) ? (read->bytes[at >> 3u] >> (7u - (unsigned int)(at & 7ULL))) & 1u : 0u;
         value = (value << 1u) | one;
     }
     return value;
@@ -56,7 +93,7 @@ static unsigned int fax_ahead(const FaxRead *read, unsigned int count)
 // sixty-fours first. 1, or 0 where the bits are no code
 static int run_read(FaxRead *read, int dark, unsigned int *length)
 {
-    const unsigned short(*const codes)[2] = dark ? s_black : s_white;
+    const unsigned short (*const codes)[2] = dark ? s_black : s_white;
     unsigned int whole = 0u;
     for (;;)
     {
@@ -139,9 +176,9 @@ static unsigned int mode_read(FaxRead *read, int *apart)
         unsigned int bits;
         unsigned int mode;
         int apart;
-    } s_modes[9] = {{0x3u, 1u, FAX_BESIDE, 0},   {0xbu, 3u, FAX_BESIDE, 1},   {0xau, 3u, FAX_BESIDE, -1},
-                    {0x9u, 3u, FAX_LENGTHS, 0},  {0x11u, 4u, FAX_PASS, 0},    {0x43u, 6u, FAX_BESIDE, 2},
-                    {0x42u, 6u, FAX_BESIDE, -2}, {0x83u, 7u, FAX_BESIDE, 3},  {0x82u, 7u, FAX_BESIDE, -3}};
+    } s_modes[9] = {{0x3u, 1u, FAX_BESIDE, 0},   {0xbu, 3u, FAX_BESIDE, 1},  {0xau, 3u, FAX_BESIDE, -1},
+                    {0x9u, 3u, FAX_LENGTHS, 0},  {0x11u, 4u, FAX_PASS, 0},   {0x43u, 6u, FAX_BESIDE, 2},
+                    {0x42u, 6u, FAX_BESIDE, -2}, {0x83u, 7u, FAX_BESIDE, 3}, {0x82u, 7u, FAX_BESIDE, -3}};
     for (unsigned int one = 0u; one < 9u; one += 1u)
     {
         if (((1u << s_modes[one].bits) | fax_ahead(read, s_modes[one].bits)) == s_modes[one].number)
@@ -163,8 +200,8 @@ static int row_of_changes(FaxRead *read)
     int dark = 0;
     while (place < read->columns)
     {
-        // The next change of the row before past the place, to the color that this row does not have now. The changes to
-        // black have the even places of their list. A change at the first column counts for the start of a row
+        // The next change of the row before past the place, to the color that this row does not have now. The changes
+        // to black have the even places of their list. A change at the first column counts for the start of a row
         near = (near > 2u) ? near - 2u : 0u;
         near += ((near & 1u) != (unsigned int)dark) ? 1u : 0u;
         while ((read->before[near] < read->columns) &&
@@ -182,8 +219,8 @@ static int row_of_changes(FaxRead *read)
         {
             unsigned int first = 0u;
             unsigned int second = 0u;
-            if (!run_read(read, dark, &first) || !run_read(read, !dark, &second) ||
-                !change_put(read, place + first) || !change_put(read, place + first + second))
+            if (!run_read(read, dark, &first) || !run_read(read, !dark, &second) || !change_put(read, place + first) ||
+                !change_put(read, place + first + second))
             {
                 return 0;
             }
@@ -254,25 +291,25 @@ const unsigned char *pdf_fax(PdfDocument *document, PdfValue options, const unsi
     const int turned = pdf_worded(pdf_key(document, options, "BlackIs1"), "true");
     if ((columns < 1LL) || (columns > FAX_SIDE) || (rows < 0LL) || (rows > FAX_SIDE))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the bounds keep the count inside an unsigned int
     FaxRead read = {.bytes = bytes, .bits = size * 8ULL, .columns = (unsigned int)columns};
     const unsigned long long room = (unsigned long long)columns + 4ULL;
     const unsigned long long stride = ((unsigned long long)columns + 7ULL) / 8ULL;
     const unsigned long long most = (rows != 0LL) ? (unsigned long long)rows : (unsigned long long)FAX_SIDE;
-    unsigned int *const changes = pdf_taken(document, 2ULL * room * sizeof(unsigned int));
-    unsigned char *out = NULL;
+    unsigned int *const changes = pdf_taken(document, 2ULL * room * EMBED_SIZEOF(unsigned int));
+    unsigned char *out = EMBED_NULL;
     unsigned long long made = 0ULL;
     // the first pass counts the rows, and the second one puts them into a cell of that count
-    for (unsigned int pass = 0u; (changes != NULL) && (pass < 2u); pass += 1u)
+    for (unsigned int pass = 0u; (changes != EMBED_NULL) && (pass < 2u); pass += 1u)
     {
         if (pass == 1u)
         {
             out = pdf_taken(document, made * stride);
-            if (out == NULL)
+            if (out == EMBED_NULL)
             {
-                return NULL;
+                return EMBED_NULL;
             }
             memor.set(&(MemoriaCfg){.dst = out, .val = turned ? 0 : 0xff, .bytes = made * stride});
         }
@@ -302,7 +339,7 @@ const unsigned char *pdf_fax(PdfDocument *document, PdfValue options, const unsi
             {
                 read.now[one] = read.columns;
             }
-            for (unsigned int one = 0u; (out != NULL) && (one < read.count); one += 2u)
+            for (unsigned int one = 0u; (out != EMBED_NULL) && (one < read.count); one += 2u)
             {
                 bits_turned(out + (row * stride), read.now[one], read.now[one + 1u]);
             }
@@ -313,6 +350,6 @@ const unsigned char *pdf_fax(PdfDocument *document, PdfValue options, const unsi
         }
         made = row;
     }
-    *out_size = (out != NULL) ? made * stride : 0ULL;
+    *out_size = (out != EMBED_NULL) ? made * stride : 0ULL;
     return out;
 }

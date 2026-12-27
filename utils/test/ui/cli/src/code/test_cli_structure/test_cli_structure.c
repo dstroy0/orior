@@ -35,7 +35,7 @@ void test_tokens_are_names_numbers_strings_and_signs(void)
     static const char s_text[] = "let x_1 = 3.5 + \"a \\\" b\";\n  \xC3\xA9(y)";
     static const char *const s_requested[9] = {"let", "x_1", "=", "3.5", "+", "\"a \\\" b\"", ";", "\xC3\xA9", "("};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_text,
-                                .size = sizeof(s_text) - 1u, .side = &s_side));
+                                .size = EMBED_SIZEOF(s_text) - 1u, .side = &s_side));
     TEST_ASSERT_EQUAL_UINT(11u, s_side.tokens);
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
@@ -57,7 +57,7 @@ void test_the_names_of_many_tokens_and_lines_hold_through_the_merges(void)
     static CliSide s_old;
     static CliSide s_now;
     static unsigned char s_seen[(CLI_STRUCTURE_NAMES / 2u) + 1u];
-    VerbaLinea line = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea line = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     for (unsigned int at = 0u; at < MANY; at += 1u)
     {
         mmgr_line_put(&line, "n");
@@ -93,7 +93,7 @@ void test_each_token_is_positioned_in_utf16_on_its_line(void)
 {
     static const char s_text[] = "let x_1 = 3.5 + \"a \\\" b\";\n  \xC3\xA9(y)";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_text,
-                                .size = sizeof(s_text) - 1u, .side = &s_side));
+                                .size = EMBED_SIZEOF(s_text) - 1u, .side = &s_side));
     const CliToken *const last = &s_side.token[s_side.tokens - 1u];
     TEST_ASSERT_EQUAL_UINT(1u, last->line);
     TEST_ASSERT_EQUAL_UINT(5u, last->from);
@@ -113,14 +113,14 @@ void test_characters_of_three_and_four_bytes_count_their_units_and_bad_bytes_are
 {
     // a name of a character of three bytes, a sign of four bytes that takes two units, and a name after it
     static const char s_wide[] = "\xE4\xB8\x80 \xF0\x9F\x98\x80x";
-    TEST_ASSERT_TRUE(lexed(s_wide, sizeof(s_wide) - 1u));
+    TEST_ASSERT_TRUE(lexed(s_wide, EMBED_SIZEOF(s_wide) - 1u));
     TEST_ASSERT_EQUAL_UINT(3u, s_side.tokens);
     TEST_ASSERT_EQUAL_UINT(2u, s_side.token[1].from);
     TEST_ASSERT_EQUAL_UINT(4u, s_side.token[1].to);
     // Each of these is a sign of one byte: a lead byte of no character, and a character cut at the end. Also a
     // character with a bad byte after its lead
     static const char s_bad[] = "\xFF\xE4\x41\xE4\xB8";
-    TEST_ASSERT_TRUE(lexed(s_bad, sizeof(s_bad) - 1u));
+    TEST_ASSERT_TRUE(lexed(s_bad, EMBED_SIZEOF(s_bad) - 1u));
     TEST_ASSERT_EQUAL_UINT(5u, s_side.tokens);
     TEST_ASSERT_EQUAL_UINT(1u, s_side.token[0].end - s_side.token[0].start);
     TEST_ASSERT_EQUAL_UINT(1u, s_side.token[1].end - s_side.token[1].start);
@@ -132,11 +132,11 @@ void test_every_white_space_of_unicode_parts_tokens_and_the_bytes_next_to_it_do_
     // U+200A, U+2028, U+2029, U+202F, U+205F and U+3000
     static const char s_white[] = "!\t!\f! !\xC2\x85!\xC2\xA0!\xE1\x9A\x80!\xE2\x80\x80!\xE2\x80\x8A!\xE2\x80\xA8!"
                                   "\xE2\x80\xA9!\xE2\x80\xAF!\xE2\x81\x9F!\xE3\x80\x80!";
-    TEST_ASSERT_TRUE(lexed(s_white, sizeof(s_white) - 1u));
+    TEST_ASSERT_TRUE(lexed(s_white, EMBED_SIZEOF(s_white) - 1u));
     TEST_ASSERT_EQUAL_UINT(14u, s_side.tokens);
     // the bytes next to them are signs: U+0001, U+000E, U+0021, U+1FFF, U+200B and U+2030
     static const char s_near[] = "\x01\x0E!\xE1\xBF\xBF\xE2\x80\x8B\xE2\x80\xB0";
-    TEST_ASSERT_TRUE(lexed(s_near, sizeof(s_near) - 1u));
+    TEST_ASSERT_TRUE(lexed(s_near, EMBED_SIZEOF(s_near) - 1u));
     TEST_ASSERT_EQUAL_UINT(6u, s_side.tokens);
 }
 
@@ -145,7 +145,7 @@ void test_names_numbers_and_strings_take_what_follows_them_to_their_end(void)
     // A name of dollars and underscores, and a number with its underscores and points. Then a string of a backtick,
     // one of a quote with an escape, and one cut at its line's end
     static const char s_text[] = "$a_$b 1_000.5x `t` 'q\\'s' \"open\n";
-    TEST_ASSERT_TRUE(lexed(s_text, sizeof(s_text) - 1u));
+    TEST_ASSERT_TRUE(lexed(s_text, EMBED_SIZEOF(s_text) - 1u));
     TEST_ASSERT_EQUAL_UINT(5u, s_side.tokens);
     CLI_TEST_ASSERT_TEXT("$a_$b", s_text + s_side.token[0].start, s_side.token[0].end - s_side.token[0].start);
     CLI_TEST_ASSERT_TEXT("1_000.5x", s_text + s_side.token[1].start, s_side.token[1].end - s_side.token[1].start);
@@ -161,10 +161,10 @@ static char s_many[CLI_STRUCTURE_TOKENS + 8u];
 
 void test_a_text_past_a_sides_lines_or_tokens_is_refused(void)
 {
-    memor.set(&(MemoriaCfg){.dst = s_many, .val = '\n', .bytes = sizeof(s_many)});
-    TEST_ASSERT_FALSE(lexed(s_many, sizeof(s_many)));
-    memor.set(&(MemoriaCfg){.dst = s_many, .val = '!', .bytes = sizeof(s_many)});
-    TEST_ASSERT_FALSE(lexed(s_many, sizeof(s_many)));
+    memor.set(&(MemoriaCfg){.dst = s_many, .val = '\n', .bytes = EMBED_SIZEOF(s_many)});
+    TEST_ASSERT_FALSE(lexed(s_many, EMBED_SIZEOF(s_many)));
+    memor.set(&(MemoriaCfg){.dst = s_many, .val = '!', .bytes = EMBED_SIZEOF(s_many)});
+    TEST_ASSERT_FALSE(lexed(s_many, EMBED_SIZEOF(s_many)));
 }
 
 static CatalogStep s_steps[4096];
@@ -220,9 +220,9 @@ void test_names_of_one_hash_whose_texts_or_lines_differ_are_not_the_same(void)
     static const char s_one[] = "ab cd\nab";
     static const char s_other[] = "cd ab\nab";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_one,
-                                .size = sizeof(s_one) - 1u, .side = &s_one_side));
+                                .size = EMBED_SIZEOF(s_one) - 1u, .side = &s_one_side));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state,
-                                .text = s_other, .size = sizeof(s_other) - 1u, .side = &s_other_side));
+                                .text = s_other, .size = EMBED_SIZEOF(s_other) - 1u, .side = &s_other_side));
     TEST_ASSERT_TRUE(
         cli_structure_by_name(&(CliStructureOldCtx){.state = &s_state, .old = &s_one_side, .now = &s_other_side}));
     TEST_ASSERT_FALSE(
@@ -245,7 +245,7 @@ void test_past_half_the_names_a_side_has_no_more(void)
 {
     // a side of more different tokens than half the names, and of more different lines
     static char s_text[CLI_STRUCTURE_TOKENS * 8u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int at = 0u; at < (CLI_STRUCTURE_TOKENS - 2u); at += 1u)
     {
         mmgr_line_put(&line, "n");
@@ -301,15 +301,15 @@ void test_tokens_of_other_lengths_are_not_the_same_and_a_name_may_start_with_an_
     static const char s_one[] = "ab cd";
     static const char s_other[] = "cde ab";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_one,
-                                .size = sizeof(s_one) - 1u, .side = &s_one_side));
+                                .size = EMBED_SIZEOF(s_one) - 1u, .side = &s_one_side));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state,
-                                .text = s_other, .size = sizeof(s_other) - 1u, .side = &s_other_side));
+                                .text = s_other, .size = EMBED_SIZEOF(s_other) - 1u, .side = &s_other_side));
     TEST_ASSERT_FALSE(
         cli_token_same(&(StructureCtx){.one = &s_one_side, .at_u32 = 0u, .other = &s_other_side, .other_at = 0u}));
     TEST_ASSERT_TRUE(
         cli_token_same(&(StructureCtx){.one = &s_one_side, .at_u32 = 0u, .other = &s_other_side, .other_at = 1u}));
     static const char s_under[] = "_x";
-    TEST_ASSERT_TRUE(lexed(s_under, sizeof(s_under) - 1u));
+    TEST_ASSERT_TRUE(lexed(s_under, EMBED_SIZEOF(s_under) - 1u));
     TEST_ASSERT_EQUAL_UINT(1u, s_side.tokens);
     TEST_ASSERT_TRUE(cli_structure_starts_name(&(CliStructureSideCtx){.side_read = &s_side, .token = 0u}));
 }

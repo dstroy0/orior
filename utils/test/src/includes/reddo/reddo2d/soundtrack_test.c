@@ -82,7 +82,7 @@ static void wave_written(const char *relative, unsigned int value)
     }
     char path[PATH_MAX_LEN];
     path_of(relative, path);
-    cli_check(platform_file_written(path, s_wave, sizeof(s_wave)), relative);
+    cli_check(platform_file_written(path, s_wave, EMBED_SIZEOF(s_wave)), relative);
 }
 
 // 1 where the samples of the track from `from` up to `to` are `left` and `right`
@@ -114,11 +114,13 @@ static void bank_checked(void)
     int whole = reddo2d_sound_bank.digest(&digest) == REDDO2D_READ;
     digest.digest_out = second;
     whole = whole && (reddo2d_sound_bank.digest(&digest) == REDDO2D_READ);
-    cli_check(whole && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = sizeof(first)) == 0),
+    cli_check(whole &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = EMBED_SIZEOF(first)) == 0),
               "the same files have the same digest");
     digest.folder = "nowhere";
     whole = whole && (reddo2d_sound_bank.digest(&digest) == REDDO2D_READ);
-    cli_check(whole && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = sizeof(first)) != 0),
+    cli_check(whole &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = EMBED_SIZEOF(first)) != 0),
               "other files have another digest");
     char path[REDDO2D_ART_PATH];
     cli_check((EMBED_CALL(reddo2d_sound_bank.found, Reddo2dSoundBankCfg, .folder = "nowhere", .audio = s_root,
@@ -164,7 +166,7 @@ static unsigned long long file_read(const char *relative)
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     s_size = 0ULL;
-    return platform_file_read(path, s_file, sizeof(s_file), &s_size) ? s_size : 0ULL;
+    return platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &s_size) ? s_size : 0ULL;
 }
 
 // The place of the count `count` of the four letters `name` in the last file, or 0 where it has fewer
@@ -179,7 +181,7 @@ static unsigned long long name_found(const char *name, unsigned int count)
         const unsigned char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = s_file + from, .val = (unsigned char)name[0],
                        .bytes = (embed_word)(s_size - from));
-        if ((next == NULL) || ((unsigned long long)(next - s_file) + 4ULL > s_size))
+        if ((next == EMBED_NULL) || ((unsigned long long)(next - s_file) + 4ULL > s_size))
         {
             break;
         }
@@ -205,7 +207,7 @@ static unsigned int video_made(unsigned int format, const char *animation, const
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.animation, .src = animation,
                      .cap = REDDO2D_CHAIN_BYTES);
     s_line = 0u;
-    return EMBED_CALL(reddo2d_export.rendered, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    return EMBED_CALL(reddo2d_export.rendered, Reddo2dExportCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                       .folder = s_root, .out = path, .settings_read = &s_settings, .skin = REDDO2D_NONE,
                       .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
 }
@@ -246,7 +248,7 @@ int program_main(int word_count, char **words)
     wave_written("sounds/far/hit.wav", 600u);
     const embed_word before = mmgr_owner_in_use(g_view_owner);
     const unsigned int read =
-        EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+        EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                    .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
     cli_check(read == REDDO2D_READ, "the skeleton of the check reads");
     if (read == REDDO2D_READ)

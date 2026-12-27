@@ -15,7 +15,7 @@
 #define TEST_SIDE 16u
 
 static embed_u32 s_pixels[TEST_SIDE * TEST_SIDE];
-static Raster s_target = {TEST_SIDE, TEST_SIDE, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+static Raster s_target = {TEST_SIDE, TEST_SIDE, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
 static const embed_u32 s_quad[6] = {0u, 1u, 2u, 0u, 2u, 3u};
 static const float s_whole[8] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f};
 
@@ -40,7 +40,7 @@ static int quad_drawn(const float *corners, const Raster *image, int linear, int
 static void seams_checked(void)
 {
     static embed_u32 s_half[1] = {0x80000080u};
-    const Raster half = {1u, 1u, s_half, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster half = {1u, 1u, s_half, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {1.3f, 0.7f, 13.6f, 2.1f, 12.2f, 14.4f, 0.4f, 12.9f};
     cleared();
     cli_check(quad_drawn(corners, &half, 1, 1), "a quad of two triangles draws");
@@ -62,7 +62,7 @@ static void texels_checked(int linear)
     {
         s_image[at] = 0xff000000u | (at * 0x00101010u);
     }
-    const Raster image = {4u, 4u, s_image, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster image = {4u, 4u, s_image, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     cleared();
     (void)quad_drawn(corners, &image, linear, 1);
@@ -82,7 +82,7 @@ static void texels_checked(int linear)
 static void mix_checked(void)
 {
     static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
-    const Raster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster pair = {2u, 1u, s_pair, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 1.0f, 0.0f, 1.0f};
     cleared();
     (void)quad_drawn(corners, &pair, 1, 1);
@@ -96,7 +96,7 @@ static void mix_checked(void)
 static void smoothing_checked(void)
 {
     static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
-    const Raster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster pair = {2u, 1u, s_pair, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 8.0f, 0.0f, 8.0f, 1.0f, 0.0f, 1.0f};
     static const embed_u32 s_steps[4] = {0u, 5u, 10u, 11u};
     embed_u32 made[4][2] = {{0u}};
@@ -118,7 +118,7 @@ static void smoothing_checked(void)
 static void samples_checked(void)
 {
     static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
-    const Raster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster pair = {2u, 1u, s_pair, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 3.6f, 0.0f, 3.6f, 1.0f, 0.0f, 1.0f};
     embed_u32 made[2][2] = {{0u}};
     for (embed_u32 at = 0u; at < 2u; at += 1u)
@@ -138,7 +138,7 @@ static void samples_checked(void)
 static void straight_checked(void)
 {
     static embed_u32 s_red[1] = {0x80ff0000u};
-    const Raster red = {1u, 1u, s_red, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster red = {1u, 1u, s_red, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 0.0f, 2.0f};
     cleared();
     (void)quad_drawn(corners, &red, 0, 0);
@@ -164,7 +164,7 @@ static embed_u32 texel_read(const Raster *image, embed_u32 texels)
 static void values_checked(void)
 {
     static embed_u32 s_value[1] = {0x40c0e020u};
-    const Raster value = {1u, 1u, s_value, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster value = {1u, 1u, s_value, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     cli_check(texel_read(&value, COMPOSITOR_TEXELS_WHOLE) == 0xffc0e020u, "a whole texel has an alpha of 255");
     cli_check(texel_read(&value, COMPOSITOR_TEXELS_KEPT) == 0x40c0e020u, "a kept texel has its four channels");
     s_value[0] = 0x00c0e020u;
@@ -178,8 +178,8 @@ static embed_u32 weighed_read(embed_u32 value, embed_u32 weight, const float *tu
 {
     embed_u32 value_pixel[1] = {value};
     embed_u32 weight_pixel[1] = {weight};
-    const Raster values = {1u, 1u, value_pixel, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    const Raster weights = {1u, 1u, weight_pixel, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster values = {1u, 1u, value_pixel, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster weights = {1u, 1u, weight_pixel, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 0.0f, 2.0f};
     cleared();
     s_pixels[0] = 0xffffffffu;
@@ -195,10 +195,11 @@ static void weighed_checked(void)
 {
     // the turn of 90 degrees: a step to the right goes down, and a step down goes to the left
     static const float s_turn[4] = {0.0f, 1.0f, -1.0f, 0.0f};
-    cli_check(weighed_read(0x40c0e020u, 0xff102030u, NULL) == 0x40c0e020u,
+    cli_check(weighed_read(0x40c0e020u, 0xff102030u, EMBED_NULL) == 0x40c0e020u,
               "a weighed texel under a whole weight takes the place of the pixel with its four channels");
-    cli_check(weighed_read(0x40c0e020u, 0x00ffffffu, NULL) == 0xffffffffu, "a texel with no weight changes nothing");
-    cli_check(weighed_read(0x40c0e020u, 0x80000000u, NULL) == 0x9fdfef8fu,
+    cli_check(weighed_read(0x40c0e020u, 0x00ffffffu, EMBED_NULL) == 0xffffffffu,
+              "a texel with no weight changes nothing");
+    cli_check(weighed_read(0x40c0e020u, 0x80000000u, EMBED_NULL) == 0x9fdfef8fu,
               "a half weight takes half of the texel and half of the pixel");
     cli_check(weighed_read(0xffff8080u, 0xff000000u, s_turn) == 0xff800180u,
               "a turn of 90 points a normal to the right down");
@@ -209,7 +210,7 @@ static void culled_checked(void)
 {
     static embed_u32 s_white[1] = {0xffffffffu};
     static const embed_u32 s_turned[6] = {0u, 2u, 1u, 0u, 3u, 2u};
-    const Raster white = {1u, 1u, s_white, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster white = {1u, 1u, s_white, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float front[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     const float back[8] = {4.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 4.0f, 4.0f};
     for (unsigned int way = 0u; way < 4u; way += 1u)
@@ -231,7 +232,7 @@ static void culled_checked(void)
 static void refusals_checked(void)
 {
     static embed_u32 s_white[1] = {0xffffffffu};
-    const Raster white = {1u, 1u, s_white, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster white = {1u, 1u, s_white, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     const float far[8] = {0.0f, 0.0f, 70000.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     static const embed_u32 s_past[6] = {0u, 1u, 2u, 0u, 2u, 4u};

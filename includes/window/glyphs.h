@@ -62,7 +62,8 @@ typedef struct GlyphsPenCfg GlyphsPenCfg;
 #define TEXT_GAMMA 1.4f
 
 // A cache entry. It holds whether it is in use, and its key: the face, the glyph and the pixel size. It holds the
-// advance of the glyph in pixels. It holds the coverage mask in a cell of its own, NULL where the glyph has no pixels
+// advance of the glyph in pixels. It holds the coverage mask in a cell of its own, EMBED_NULL where the glyph has no
+// pixels
 typedef struct
 {
     int used;
@@ -83,7 +84,7 @@ typedef struct
 //
 // It holds its lanes. Each pixel of the box has the red, blue and green lanes of the ink. Each lane is by the share of
 // the color of the pixel, with half of 255 in. The rest of 255 is the part of the ground that
-// stays. Each is a word, row after row. The three are in one cell of the cellblock, NULL where the glyph has no
+// stays. Each is a word, row after row. The three are in one cell of the cellblock, EMBED_NULL where the glyph has no
 // pixels
 typedef struct
 {
@@ -109,8 +110,8 @@ typedef struct
 #define ASCII_TABLES 32u
 
 // An ASCII table. It holds whether it is in use and its key. For each printable character it holds the glyph cell and
-// the advance. The cell is NULL until a caller first asks for the character in the key. A character of the table is
-// one index, and the code positions its cell straight from there
+// the advance. The cell is EMBED_NULL until a caller first asks for the character in the key. A character of the table
+// is one index, and the code positions its cell straight from there
 typedef struct
 {
     int used;
@@ -236,13 +237,13 @@ int glyphs_pen_kern(const GlyphsPenCfg *args);
 // the glyph of `character` in `face` at `size` pixels an em, drawn and kept. Where `face` does not hold the character
 // and the symbol face does, the glyph comes from the symbol face. The code reads that face from the fonts of the system
 // the first time a character needs it.
-// The result is its mask, with no pixels where the character draws none, or NULL where the code cannot draw it. Its
-// advance in pixels goes into `advance`
+// The result is its mask, with no pixels where the character draws none, or EMBED_NULL where the code cannot draw it.
+// Its advance in pixels goes into `advance`
 const RasterMask *window_glyph(const GlyphsFaceLetterCfg *args);
 // the cell of `character` in `face` at `size` pixels an em in `color`, made from the mask of the glyph and kept. The
 // result holds its lanes, positioned for the blend over any ground. It has no pixels where the character draws none.
-// It is NULL where the code cannot draw the glyph or cannot take the lanes of the cell. Its advance in pixels goes into
-// `advance`.
+// It is EMBED_NULL where the code cannot draw the glyph or cannot take the lanes of the cell. Its advance in pixels
+// goes into `advance`.
 //
 // The second call positions a cell on `raster`, with the pen at x on the baseline y, no further than `clip`. Each pixel
 // of its box takes one blend, straight along

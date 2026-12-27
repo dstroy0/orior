@@ -169,7 +169,7 @@ void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args)
         const float *const side = &mesh->border[4u * at];
         skeletonview_frame_line(args, side[0], side[1], side[2], side[3], MESH_TRIANGLE_COLOR);
     }
-    if (mesh->line != NULL)
+    if (mesh->line != EMBED_NULL)
     {
         skeletonview_frame_line(args, mesh->line[0], mesh->line[1], mesh->line[2], mesh->line[3], MESH_EDGE_COLOR);
     }
@@ -199,8 +199,8 @@ void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at)
                                                .edges = own->edges,
                                                .triangle = own->triangle,
                                                .triangles = own->triangles,
-                                               .picks = selected ? shown->vertex_picks : NULL,
-                                               .deforms = selected ? shown->vertex_deforms : NULL,
+                                               .picks = selected ? shown->vertex_picks : EMBED_NULL,
+                                               .deforms = selected ? shown->vertex_deforms : EMBED_NULL,
                                                .shared = own->shared};
             mesh_lines_draw(args, &mesh);
         }

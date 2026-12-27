@@ -30,14 +30,14 @@ static SpineWriteText spine_placed(const SpineWrite *write, const char *key, con
 static void spine_changed(char *text, char from, char to)
 {
     char *found = text;
-    while (found != NULL)
+    while (found != EMBED_NULL)
     {
         // the text has REDDO2D_CHAIN_BYTES bytes, and each byte found lies inside it
         const embed_word left = REDDO2D_CHAIN_BYTES - (embed_word)(found - text);
         const char *const next =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = found, .cap = left, .byte = (uint8_t)from);
-        found = (next != NULL) ? (text + (next - text)) : NULL;
-        if (found != NULL)
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = found, .cap = left, .byte = (embed_u8)from);
+        found = (next != EMBED_NULL) ? (text + (next - text)) : EMBED_NULL;
+        if (found != EMBED_NULL)
         {
             *found = to;
         }
@@ -56,7 +56,7 @@ static int spine_name_cut(const char *chain, unsigned int links, char *name)
     for (unsigned int link = 0u; more && (link < links); link += 1u)
     {
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = chain, .cap = from, .byte = '.');
-        more = dot != NULL;
+        more = dot != EMBED_NULL;
         // the dot lies inside the chain, and the next find ends before it
         from = more ? (unsigned int)(dot - chain) : 0u;
     }
@@ -101,8 +101,9 @@ static unsigned int spine_names_found(SpineWrite *write, int bone, SpineName *na
         {
             (void)spine_name_cut(spine_chain(write->skeleton, bone, at), names[at].links, names[at].name);
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = names, .bytes = (embed_word)count * sizeof(SpineName));
-        if (statement_sorted(sorted, count, sizeof(SpineName), spine_name_order, owner) == REDDO2D_NONE)
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = names,
+                   .bytes = (embed_word)count * EMBED_SIZEOF(SpineName));
+        if (statement_sorted(sorted, count, EMBED_SIZEOF(SpineName), spine_name_order, owner) == REDDO2D_NONE)
         {
             return REDDO2D_NO_CELL;
         }
@@ -139,7 +140,7 @@ static unsigned int spine_names_found(SpineWrite *write, int bone, SpineName *na
 static void spine_head_put(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
-    const unsigned int record = spine_write_record(write, "head", NULL, NULL);
+    const unsigned int record = spine_write_record(write, "head", EMBED_NULL, EMBED_NULL);
     if (record == REDDO2D_NONE)
     {
         return;
@@ -163,7 +164,7 @@ static void spine_head_put(SpineWrite *write)
 static void spine_bones_put(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
-    const unsigned int record = spine_write_record(write, "bone", NULL, NULL);
+    const unsigned int record = spine_write_record(write, "bone", EMBED_NULL, EMBED_NULL);
     if (record == REDDO2D_NONE)
     {
         return;
@@ -181,7 +182,7 @@ static void spine_bones_put(SpineWrite *write)
         source.texts[0] = spine_write_named("chain", write->bones[at].name);
         source.texts[1] = spine_write_named("parent", rooted ? "" : write->bones[bone->parent].name);
         source.texts[2] = spine_write_named("icon", bone->icon);
-        spine_write_opened(write, NULL, '{');
+        spine_write_opened(write, EMBED_NULL, '{');
         spine_write_record_put(write, record, &source);
         spine_write_closed(write, '}');
     }
@@ -192,7 +193,7 @@ static void spine_bones_put(SpineWrite *write)
 static void spine_slots_put(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
-    const unsigned int record = spine_write_record(write, "slot", NULL, NULL);
+    const unsigned int record = spine_write_record(write, "slot", EMBED_NULL, EMBED_NULL);
     if ((record == REDDO2D_NONE) || (skeleton->count.slots == 0u))
     {
         return;
@@ -209,7 +210,7 @@ static void spine_slots_put(SpineWrite *write)
         source.texts[0] = spine_write_named("chain", write->slots[at].name);
         source.texts[1] = spine_write_named("bone", write->bones[slot->bone].name);
         source.texts[2] = spine_write_named("attachment", slot->attachment);
-        spine_write_opened(write, NULL, '{');
+        spine_write_opened(write, EMBED_NULL, '{');
         spine_write_record_put(write, record, &source);
         spine_write_closed(write, '}');
     }
@@ -227,11 +228,11 @@ static SpineWriteList spine_listed(const SpineWrite *write, const char *key, uns
 static void spine_path_measured(SpineWrite *write, const Reddo2dAttachment *path, float *lengths)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
-    if (write->pose == NULL)
+    if (write->pose == EMBED_NULL)
     {
-        write->pose = (Reddo2dPose *)g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), write->owner);
-        spine_write_refused(write, write->pose == NULL, REDDO2D_NO_CELL);
-        if (write->pose == NULL)
+        write->pose = (Reddo2dPose *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), write->owner);
+        spine_write_refused(write, write->pose == EMBED_NULL, REDDO2D_NO_CELL);
+        if (write->pose == EMBED_NULL)
         {
             return;
         }
@@ -255,7 +256,7 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
     const unsigned int type = attachment->type;
     const char *const word = skeleton_words()[SKELETON_WORDS_TYPE].words[type];
     write->line = attachment->line;
-    const unsigned int record = spine_write_record(write, "attachment", NULL, word);
+    const unsigned int record = spine_write_record(write, "attachment", EMBED_NULL, word);
     if (record == REDDO2D_NONE)
     {
         return;
@@ -296,14 +297,14 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
                                     spine_placed(write, "parent", &attachment->text[2u * REDDO2D_LINKED_PARENT]),
                                     spine_placed(write, "skin", &attachment->text[2u * REDDO2D_LINKED_SKIN]),
                                     spine_write_named("slot", across)},
-                          .weighted = (attachment->weighted != 0u) ? attachment : NULL,
-                          .held = (attachment->shapes != 0u) ? "shape" : (sequence ? "sequence" : NULL)};
+                          .weighted = (attachment->weighted != 0u) ? attachment : EMBED_NULL,
+                          .held = (attachment->shapes != 0u) ? "shape" : (sequence ? "sequence" : EMBED_NULL)};
     source.keys = skeleton_attachment_keys(type, &source.keys_count);
     if (listed)
     {
         source.lists[0] = spine_listed(write, "vertices", attachment->first_number, attachment->numbers);
         // the numbers of a vertex with weights go out with the places of its bones
-        source.lists[0].numbers = (attachment->weighted != 0u) ? NULL : source.lists[0].numbers;
+        source.lists[0].numbers = (attachment->weighted != 0u) ? EMBED_NULL : source.lists[0].numbers;
     }
     if (mesh)
     {
@@ -311,7 +312,7 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
         source.lists[2] = spine_listed(write, "triangles", attachment->first_triangle, attachment->triangles);
         source.lists[3] = (attachment->edges != 0u)
                               ? spine_listed(write, "edges", attachment->first_edge, attachment->edges)
-                              : (SpineWriteList){.key = NULL};
+                              : (SpineWriteList){.key = EMBED_NULL};
     }
     float lengths[REDDO2D_PATH_VERTICES / 3u] = {0.0f};
     if (path)
@@ -326,11 +327,11 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
     }
     spine_write_opened(write, attachment->name, '{');
     spine_write_record_put(write, record, &source);
-    const unsigned int images = sequence ? spine_write_record(write, "sequence", NULL, NULL) : REDDO2D_NONE;
+    const unsigned int images = sequence ? spine_write_record(write, "sequence", EMBED_NULL, EMBED_NULL) : REDDO2D_NONE;
     if (images != REDDO2D_NONE)
     {
         // the keys of the attachment that are no part of the sequence have no row in its record
-        source.extra_key = NULL;
+        source.extra_key = EMBED_NULL;
         const Reddo2dRuleRecord *const rows = &write->rules->records[images];
         spine_write_opened(write, rows->at, '{');
         spine_write_rows(write, rows->first_rule, rows->rules, &source);
@@ -345,8 +346,8 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
 static void spine_skins_put(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
-    const unsigned int record = spine_write_record(write, "skin", NULL, NULL);
-    const unsigned int held = spine_write_record(write, "attachment", NULL, NULL);
+    const unsigned int record = spine_write_record(write, "skin", EMBED_NULL, EMBED_NULL);
+    const unsigned int held = spine_write_record(write, "attachment", EMBED_NULL, EMBED_NULL);
     if ((record == REDDO2D_NONE) || (held == REDDO2D_NONE) || (skeleton->count.skins == 0u))
     {
         return;
@@ -367,7 +368,7 @@ static void spine_skins_put(SpineWrite *write)
                                               {"path", links, count},
                                               {"physics", links, count},
                                               {"slider", links, count}}};
-        spine_write_opened(write, listed ? NULL : skeleton->skins[skin].name, '{');
+        spine_write_opened(write, listed ? EMBED_NULL : skeleton->skins[skin].name, '{');
         if (listed)
         {
             spine_write_record_put(write, record, &source);
@@ -415,7 +416,7 @@ static void spine_skins_put(SpineWrite *write)
 static void spine_events_put(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
-    const unsigned int record = spine_write_record(write, "event", NULL, NULL);
+    const unsigned int record = spine_write_record(write, "event", EMBED_NULL, EMBED_NULL);
     if ((record == REDDO2D_NONE) || (skeleton->count.events == 0u))
     {
         return;
@@ -448,14 +449,14 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
     // The names of the bones, the names of the `slot` records, and the room of their sort. The read holds the counts to
     // their bounds, and thus the bytes fit a size
     SpineName *const names = (SpineName *)g_platform_guard->temporary_buf_alloc(
-        (((embed_word)bones + slots + most) * sizeof(SpineName)) + 8u, args->owner);
-    if (names == NULL)
+        (((embed_word)bones + slots + most) * EMBED_SIZEOF(SpineName)) + 8u, args->owner);
+    if (names == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     SpineWrite write = {.skeleton = skeleton,
                         .newest = args->newest_read,
-                        .notes = (args->notes_out != NULL) ? &args->notes_out->line : NULL,
+                        .notes = (args->notes_out != EMBED_NULL) ? &args->notes_out->line : EMBED_NULL,
                         .data_format = args->data_format,
                         .essential = args->essential,
                         .pretty = args->pretty,
@@ -474,7 +475,7 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
     if (write.answer == REDDO2D_READ)
     {
         write.line = 0u;
-        spine_write_opened(&write, NULL, '{');
+        spine_write_opened(&write, EMBED_NULL, '{');
         spine_head_put(&write);
         spine_bones_put(&write);
         spine_slots_put(&write);
@@ -485,7 +486,7 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
         spine_write_closed(&write, '}');
         mmgr_line_ch(write.out, '\n');
     }
-    if (write.pose != NULL)
+    if (write.pose != EMBED_NULL)
     {
         g_platform_guard->buf_release(write.pose, args->owner);
     }

@@ -7,8 +7,8 @@
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/frame.h"
 
-// The completion of the program. It keeps the rows that the panels gave last, and the panel shown (NULL for none).
-// It also keeps the rectangles of the list, its rows and the detail pane that the call drew last
+// The completion of the program. It keeps the rows that the panels gave last, and the panel shown (EMBED_NULL for
+// none). It also keeps the rectangles of the list, its rows and the detail pane that the call drew last
 typedef struct
 {
     CompletionPanel held;
@@ -23,20 +23,21 @@ static GuiSuggest s_suggest;
 void gui_suggest_init(const GuiSuggestCfg *args)
 {
     (void)args;
-    memor.set(&(MemoriaCfg){.dst = &s_suggest, .val = 0, .bytes = sizeof(s_suggest)});
+    memor.set(&(MemoriaCfg){.dst = &s_suggest, .val = 0, .bytes = EMBED_SIZEOF(s_suggest)});
 }
 
 int gui_suggest_take(const GuiSuggestCfg *args)
 {
     (void)args;
-    s_suggest.panel = servers_panels_completion(&(ServersPanelsCfg){.panel = &s_suggest.held}) ? &s_suggest.held : NULL;
-    return s_suggest.panel != NULL;
+    s_suggest.panel =
+        servers_panels_completion(&(ServersPanelsCfg){.panel = &s_suggest.held}) ? &s_suggest.held : EMBED_NULL;
+    return s_suggest.panel != EMBED_NULL;
 }
 
 void gui_suggest_end(const GuiSuggestCfg *args)
 {
     (void)args;
-    s_suggest.panel = NULL;
+    s_suggest.panel = EMBED_NULL;
 }
 
 const CompletionPanel *gui_suggest_shown(const GuiSuggestCfg *args)
@@ -54,9 +55,10 @@ void gui_suggest_box_clear(const GuiSuggestCfg *args)
 
 int gui_suggest_meets(const GuiSuggestCfg *args)
 {
-    return (s_suggest.panel != NULL) && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                                                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                                                       .one = s_suggest.rect, .other = args->rect));
+    return (s_suggest.panel != EMBED_NULL) &&
+           !EMBED_CALL(
+               glass_raster_rect.rect_empty, RasterRectCfg,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = s_suggest.rect, .other = args->rect));
 }
 
 typedef struct
@@ -68,7 +70,7 @@ typedef struct
 
 int gui_suggest_holds(const GuiSuggestCfg *args)
 {
-    return (s_suggest.panel != NULL) &&
+    return (s_suggest.panel != EMBED_NULL) &&
            EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_suggest.rect, .x = args->x, .y = args->y);
 }
 
@@ -76,7 +78,7 @@ int gui_suggest_row_at(const GuiSuggestCfg *args)
 {
     const CompletionPanel *const panel = s_suggest.panel;
     const Rect list = s_suggest.list;
-    if ((panel == NULL) || (panel->rows == 0u) || (list.height <= 0) ||
+    if ((panel == EMBED_NULL) || (panel->rows == 0u) || (list.height <= 0) ||
         !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = list, .x = args->x, .y = args->y))
     {
         return 0;
@@ -107,7 +109,7 @@ EMBED_INLINE Color suggest_type_color(const SuggestCtx *args)
                    {"field", "attribute"},     {"property", "attribute"}, {"variable", "variable"},
                    {"parameter", "variable"},  {"local", "variable"},     {"constant", "number"},
                    {"snippet", "string"},      {"module", "tag"}};
-    for (unsigned int at = 0u; at < sizeof(s_marks) / sizeof(s_marks[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_marks) / EMBED_SIZEOF(s_marks[0]); at += 1u)
     {
         const unsigned long long known = cellul.len(&(CatenaFinitaCfg){.src = s_marks[at].type, .cap = 32ULL});
         if ((known == length) &&
@@ -130,7 +132,7 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
     Rect bounds = args->bounds;
     int scale = args->scale;
     const CompletionPanel *const panel = s_suggest.panel;
-    if ((panel == NULL) || (panel->rows == 0u))
+    if ((panel == EMBED_NULL) || (panel->rows == 0u))
     {
         return;
     }
@@ -265,7 +267,7 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_SUGGEST_DETAIL_PAD_Y, .scale = scale);
         // the detail goes in as code, the panel's inline code, inside one pair of backticks
         char fenced[PANEL_RUN + 2u];
-        VerbaLinea text = {fenced, sizeof(fenced), 0ULL};
+        VerbaLinea text = {fenced, EMBED_SIZEOF(fenced), 0ULL};
         mmgr_line_ch(&text, '`');
         mmgr_line_put_n(&text, chosen->detail, (chosen->detail_length < PANEL_RUN) ? chosen->detail_length : PANEL_RUN);
         mmgr_line_ch(&text, '`');

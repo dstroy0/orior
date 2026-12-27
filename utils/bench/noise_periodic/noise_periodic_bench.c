@@ -48,13 +48,13 @@ static int noise_periodic_bench_priced(const unsigned short *lanes, const unsign
                                        unsigned long long *bytes, EngineError *error)
 {
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     EngineStream stream;
     unsigned int floors = 0u;
     const int ok = entry_iapx_encode(lanes, extent, 1u, &cells, &stream, &floors, error);
     if (ok != 0)
     {
-        *bytes = krep_crystal_bytes(&stream, NULL);
+        *bytes = krep_crystal_bytes(&stream, EMBED_NULL);
     }
     compression_cells_release(&cells);
     return ok;
@@ -69,16 +69,17 @@ static int noise_periodic_bench_offer(NoiseField *field, const unsigned short *s
     const unsigned long long length = (axis == NOISE_AXIS_ROW) ? field->rows : field->columns;
     const unsigned long long depth = length * field->frames;
     unsigned short *const profile = (unsigned short *)platform_cell_taken(
-        period * sizeof(unsigned short), NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY);
+        period * EMBED_SIZEOF(unsigned short), NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned short *const values =
-        (profile != NULL) ? (unsigned short *)platform_cell_taken(depth * sizeof(unsigned short),
-                                                                  NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY)
-                          : NULL;
+        (profile != EMBED_NULL)
+            ? (unsigned short *)platform_cell_taken(depth * EMBED_SIZEOF(unsigned short), NOISE_PERIODIC_BENCH_PLACE,
+                                                    PLATFORM_TIER_TEMPORARY)
+            : EMBED_NULL;
     const NoiseTerm term = {.shape = NOISE_SHAPE_DEPTH, .axis = axis, .values = values};
     long long lowest = 0LL;
     unsigned long long term_bytes = 0ULL;
     unsigned long long rest_bytes = 0ULL;
-    int ok = (values != NULL) && noise_profile_read(field, axis, period, profile, NOISE_PERIODIC_BENCH_PLACE);
+    int ok = (values != EMBED_NULL) && noise_profile_read(field, axis, period, profile, NOISE_PERIODIC_BENCH_PLACE);
     const unsigned long long profile_extent[4] = {1ULL, 1ULL, 1ULL, period};
     ok = ok && noise_periodic_bench_priced(profile, profile_extent, &term_bytes, error);
     if (ok != 0)
@@ -107,7 +108,7 @@ static int noise_periodic_bench_offer(NoiseField *field, const unsigned short *s
     const unsigned long long offer =
         term_bytes + NOISE_PERIODIC_BENCH_WORD_BYTES + NOISE_PERIODIC_BENCH_WORD_BYTES + rest_bytes;
     char text[NOISE_PERIODIC_BENCH_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, (axis == NOISE_AXIS_ROW) ? "  rows: p " : "  columns: p ");
     mmgr_line_decimal(&line, period, 1u);
     mmgr_line_put(&line, ", the term ");
@@ -131,16 +132,16 @@ static int noise_periodic_bench_offer(NoiseField *field, const unsigned short *s
 static int noise_periodic_bench_source(const char *path)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     EngineParent parent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = sizeof(parent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = EMBED_SIZEOF(parent), .val = 0);
     unsigned long long lane_offset = 0ULL;
     const EngineSourceRequest request = {
         .path = path, .side = &side, .lane_offset = &lane_offset, .parent = &parent, .error = &error};
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    unsigned short *lanes = NULL;
+    unsigned short *lanes = EMBED_NULL;
     if (engine_source_read(&request, extent, &lanes) != 0L)
     {
         krep_side_release(&side);
@@ -153,21 +154,21 @@ static int noise_periodic_bench_source(const char *path)
                         .columns = (unsigned int)extent[3]};
     const unsigned long long field_extent[4] = {field.frames, 1ULL, field.rows, field.columns};
     unsigned short *const source = (unsigned short *)platform_cell_taken(
-        count * sizeof(unsigned short), NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY);
+        count * EMBED_SIZEOF(unsigned short), NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long start = 0ULL;
     unsigned long long periods[2] = {0ULL, 0ULL};
-    int ok = (entry_parent_planes(parent.element) == 1u) && (source != NULL) &&
+    int ok = (entry_parent_planes(parent.element) == 1u) && (source != EMBED_NULL) &&
              noise_periodic_bench_priced(lanes, field_extent, &start, &error);
     if (ok != 0)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = source, .src = lanes,
-                   .bytes = (embed_word)count * sizeof(unsigned short));
+                   .bytes = (embed_word)count * EMBED_SIZEOF(unsigned short));
     }
     const unsigned long long begun = platform_epoch_microseconds();
     ok = ok && noise_periods_read(&field, periods, &error);
     const unsigned long long read_microseconds = platform_epoch_microseconds() - begun;
     char text[NOISE_PERIODIC_BENCH_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, ": ");
     mmgr_line_decimal(&line, field.frames, 1u);
@@ -196,7 +197,7 @@ static int noise_periodic_bench_source(const char *path)
     }
     if (ok != 0)
     {
-        line = mmgr_line_over(text, sizeof(text));
+        line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, "  the restore gives ");
         mmgr_line_decimal(&line, (differ == 0ULL) ? count : (count - differ), 1u);
         mmgr_line_put(&line, " of ");
@@ -217,11 +218,11 @@ int program_main(int argc, char **argv)
     const int named =
         (argc >= 3) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "-M", .ci = EMBED_FALSE) != 0);
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const unsigned long long memory =
         (named != 0) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = &end, .base = 10) : 0ULL;
     // a budget under one lane's working bytes holds no crystal at all
-    if ((named != 0) && ((end == NULL) || (*end != '\0') || (end == argv[2]) || (memory < ENTRY_TILE_LANE_BYTES)))
+    if ((named != 0) && ((end == EMBED_NULL) || (*end != '\0') || (end == argv[2]) || (memory < ENTRY_TILE_LANE_BYTES)))
     {
         platform_terminal_write(0, "noise periodic bench: -M takes a count of bytes\n", 48u);
         return 1;
@@ -233,7 +234,7 @@ int program_main(int argc, char **argv)
         failed += (noise_periodic_bench_source(argv[at]) != 0) ? 0 : 1;
     }
     char text[NOISE_PERIODIC_BENCH_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "noise periodic bench: ");
     mmgr_line_decimal(&line, (unsigned long long)(argc - 1), 1u);
     mmgr_line_put(&line, " sources, ");

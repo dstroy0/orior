@@ -14,8 +14,8 @@ typedef struct
     unsigned int comb[ENGINE_AXES];
 } FlattenOrders;
 
-// `orders` gives each of the `count` samples its own orders. Where it is NULL, every sample takes `smooth_orders` and
-// `background_orders`.
+// `orders` gives each of the `count` samples its own orders. Where it is EMBED_NULL, every sample takes `smooth_orders`
+// and `background_orders`.
 typedef struct
 {
     const char *set;

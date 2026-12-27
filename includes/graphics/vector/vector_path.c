@@ -294,8 +294,9 @@ EMBED_INLINE int path_numbers(const PathCtx *args)
     {
         const char first = EMBED_CALL(path_next, PathCtx, .read = read);
         // Explicit cast reads the byte as its code point
-        if ((first == '\0') || (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_number_first,
-                                           .cap = sizeof(s_number_first) - 1u, .byte = (embed_u8)first) == NULL))
+        if ((first == '\0') ||
+            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_number_first, .cap = EMBED_SIZEOF(s_number_first) - 1u,
+                        .byte = (embed_u8)first) == EMBED_NULL))
         {
             return 0;
         }
@@ -309,7 +310,7 @@ EMBED_INLINE int path_numbers(const PathCtx *args)
             read->at += 1;
             continue;
         }
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         // a number of a path is far inside what a float holds
         args->values[each] = (float)EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = read->at, .end = &after);
         if ((after == read->at) || (after > read->end))
@@ -335,9 +336,9 @@ EMBED_INLINE int path_command(const PathCtx *args)
     static const char s_commands[] = "ACHLMQSTV";
     static const unsigned int s_counts[9] = {7u, 6u, 1u, 2u, 2u, 4u, 4u, 2u, 1u};
     // Explicit cast reads the command as its code point
-    const char *const named = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_commands, .cap = sizeof(s_commands) - 1u,
-                                         .byte = (embed_u8)upper);
-    if (named == NULL)
+    const char *const named = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_commands,
+                                         .cap = EMBED_SIZEOF(s_commands) - 1u, .byte = (embed_u8)upper);
+    if (named == EMBED_NULL)
     {
         return 0;
     }
@@ -410,7 +411,7 @@ EMBED_INLINE int path_command(const PathCtx *args)
 static void path_vertex(PathRead *read, unsigned int moved, unsigned int before)
 {
     const unsigned int count = read->outline->points_count;
-    if ((read->vertices == NULL) || (count == 0u) || (read->answer != VECTOR_READ))
+    if ((read->vertices == EMBED_NULL) || (count == 0u) || (read->answer != VECTOR_READ))
     {
         return;
     }
@@ -430,7 +431,7 @@ static void path_vertex(PathRead *read, unsigned int moved, unsigned int before)
 unsigned int vector_path_read(const VectorCfg *args)
 {
     PathRead read;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .val = 0, .bytes = sizeof(read));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .val = 0, .bytes = EMBED_SIZEOF(read));
     read.outline = args->outline;
     read.vertices = args->vertices;
     read.vertices_room = args->vertices_room;
@@ -477,7 +478,7 @@ unsigned int vector_path_read(const VectorCfg *args)
         // the pairs after a move are lines, relative where the move was
         command = (command == 'M') ? 'L' : ((command == 'm') ? 'l' : command);
     }
-    if (args->vertices_out != NULL)
+    if (args->vertices_out != EMBED_NULL)
     {
         *args->vertices_out = read.vertices_count;
     }

@@ -67,8 +67,8 @@ typedef struct
 } Json;
 
 // A tree stored past the call that made it, in one movable cell that its holder reaches by the cell's token. Its nodes
-// are at the cell's start and its texts after them, `nodes` of them and `used` bytes. `cell` is NULL where the store
-// holds none
+// are at the cell's start and its texts after them, `nodes` of them and `used` bytes. `cell` is EMBED_NULL where the
+// store holds none
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -103,8 +103,8 @@ unsigned int json_tree_json_number_init(const JsonTreeTextLengthTypeCfg *args);
 // or the node is not of that type
 unsigned int json_tree_json_member(const JsonTreeObjectCfg *args);
 unsigned int json_tree_json_item(const JsonTreeArrayIndexCfg *args);
-// the characters of a string node, NULL where the node is none or no string. Its length goes into `length` where the
-// caller gives it
+// the characters of a string node, EMBED_NULL where the node is none or no string. Its length goes into `length` where
+// the caller gives it
 const char *json_tree_json_string(const JsonTreeNodeLengthCfg *args);
 // whether a node is of `type`, none never is
 int json_tree_json_is(const JsonTreeNodeTypeCfg *args);

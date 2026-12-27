@@ -14,10 +14,10 @@
 static void assert_round_trip(const char *text)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_text_owner);
@@ -34,7 +34,7 @@ static void assert_round_trip(const char *text)
     g_platform_guard->buf_release(written, g_text_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 static void json_tree_set_up(void)
@@ -53,11 +53,11 @@ static char s_why[256];
 // a tree read from `text` with room for `nodes_more` nodes and `text_more` bytes to build on: its root
 static unsigned int tree_read(Json *json, const char *text, unsigned int nodes_more, unsigned long long text_more)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                      .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = nodes_more, .text_more = text_more,
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
+                      .size = CLI_UNITY_LENGTH(text), .nodes_more = nodes_more, .text_more = text_more,
                       .err_msg = &err_msg, .owner = g_text_owner);
 }
 
@@ -65,14 +65,14 @@ static unsigned int tree_read(Json *json, const char *text, unsigned int nodes_m
 static void tree_released(Json *json)
 {
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // the node `node` written on one line, NUL-terminated in s_written
 static const char *written_of(const Json *json, unsigned int node)
 {
-    VerbaLinea line = mmgr_line_over(s_written, sizeof(s_written));
+    VerbaLinea line = mmgr_line_over(s_written, EMBED_SIZEOF(s_written));
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &line,
                .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&line);
@@ -113,7 +113,7 @@ void test_a_string_is_quoted_with_its_escapes_past_a_words_width(void)
 {
     // ten plain bytes, then a quote, a backslash and a control byte, each escaped, and a byte past ASCII as it is
     char written[64];
-    VerbaLinea line = mmgr_line_over(written, sizeof(written));
+    VerbaLinea line = mmgr_line_over(written, EMBED_SIZEOF(written));
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .text = "abcdefghij\"k\\l\x01m\xc3\xa9",
                .length = 18ULL, .out = &line);
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
@@ -123,46 +123,46 @@ void test_a_string_is_quoted_with_its_escapes_past_a_words_width(void)
 void test_json_is_written_compact_a_double_as_serde_writes_it_and_a_values_end_found(void)
 {
     char buffer[64];
-    VerbaLinea out = mmgr_line_over(buffer, sizeof(buffer));
+    VerbaLinea out = mmgr_line_over(buffer, EMBED_SIZEOF(buffer));
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = " { \"a\" : [ 1 , 2 ] } ",
                                 .size = 21ULL, .out = &out));
     CLI_TEST_ASSERT_TEXT("{\"a\":[1,2]}", buffer, out.at);
-    out = mmgr_line_over(buffer, sizeof(buffer));
+    out = mmgr_line_over(buffer, EMBED_SIZEOF(buffer));
     TEST_ASSERT_FALSE(
         EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = "{\"a\":", .size = 5ULL, .out = &out));
-    out = mmgr_line_over(buffer, sizeof(buffer));
+    out = mmgr_line_over(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &out, .value_f64 = 0.5);
     CLI_TEST_ASSERT_TEXT("0.5", buffer, out.at);
-    out = mmgr_line_over(buffer, sizeof(buffer));
+    out = mmgr_line_over(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &out, .value_f64 = 100000.0);
     CLI_TEST_ASSERT_TEXT("100000.0", buffer, out.at);
-    out = mmgr_line_over(buffer, sizeof(buffer));
+    out = mmgr_line_over(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &out, .value_f64 = 1.5e300);
     CLI_TEST_ASSERT_TEXT("1.5e300", buffer, out.at);
-    out = mmgr_line_over(buffer, sizeof(buffer));
+    out = mmgr_line_over(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg,
                .text_bytes = (const unsigned char *)"a\"b\n", .length = 4ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("a\\\"b\\n", buffer, out.at);
-    TEST_ASSERT_EQUAL_UINT64(4ULL, EMBED_CALL(json_tree_text_size.json_value_end, JsonTreeTextSizeCfg,
-                                              .text = "  12 ,", .size = 6ULL, .at = 0ULL));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(json_tree_text_size.json_value_end, JsonTreeTextSizeCfg,
-                                              .text = "[1,", .size = 3ULL, .at = 0ULL));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, EMBED_CALL(json_tree_text_size.json_value_end, JsonTreeTextSizeCfg, .text = "  12 ,",
+                                              .size = 6ULL, .at = 0ULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(json_tree_text_size.json_value_end, JsonTreeTextSizeCfg, .text = "[1,",
+                                              .size = 3ULL, .at = 0ULL));
 }
 
 void test_a_file_is_read_into_a_tree_and_a_missing_file_is_refused_with_why(void)
 {
     char root[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea joined = {path, sizeof(path), 0ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea joined = {path, EMBED_SIZEOF(path), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     cli_unity_folder("json_file", root);
     cli_unity_file(root, "a.json", "{\"k\":[1]}");
     mmgr_line_put(&joined, root);
     mmgr_line_put(&joined, "/a.json");
     (void)mmgr_line_finish(&joined);
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int read = EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json,
                                          .path = path, .err_msg = &err_msg, .owner = g_text_owner);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, read);
@@ -173,9 +173,8 @@ void test_a_file_is_read_into_a_tree_and_a_missing_file_is_refused_with_why(void
     mmgr_line_put(&joined, "/none.json");
     (void)mmgr_line_finish(&joined);
     err_msg.at = 0ULL;
-    TEST_ASSERT_EQUAL_UINT(JSON_NONE,
-                           EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json,
-                                      .path = path, .err_msg = &err_msg, .owner = g_text_owner));
+    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json,
+                                                 .path = path, .err_msg = &err_msg, .owner = g_text_owner));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }
 
@@ -183,11 +182,11 @@ void test_a_tree_is_stored_in_one_cell_and_pinned_back_as_it_was(void)
 {
     Json json;
     Json pinned;
-    JsonStored stored = {NULL, NULL, 0u, 0ULL};
+    JsonStored stored = {EMBED_NULL, EMBED_NULL, 0u, 0ULL};
     const unsigned int root = tree_read(&json, "{\"a\":[1,2],\"b\":\"text\"}", 0u, 0ULL);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, root);
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_stored.json_stored, JsonTreeStoredCfg, .json_read = &json,
-                                .stored = &stored, .owner = g_text_owner));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_stored.json_stored, JsonTreeStoredCfg, .json_read = &json, .stored = &stored,
+                                .owner = g_text_owner));
     TEST_ASSERT_NOT_NULL(stored.cell);
     TEST_ASSERT_EQUAL_UINT(json.nodes, stored.nodes);
     tree_released(&json);
@@ -203,11 +202,11 @@ void test_a_string_is_quoted_piece_by_piece_with_its_escapes_and_a_character_spl
 {
     char buffer[128];
     char piece[5];
-    VerbaLinea out = {buffer, sizeof(buffer), 0ULL};
+    VerbaLinea out = {buffer, EMBED_SIZEOF(buffer), 0ULL};
     VerbaLinea line;
     JsonQuoting quoting;
     EMBED_CALL(json_tree_out.json_quoting_begin, JsonTreeOutCfg, .out = &out, .quoting = &quoting, .line = &line,
-               .piece = piece, .piece_size = sizeof(piece));
+               .piece = piece, .piece_size = EMBED_SIZEOF(piece));
     mmgr_line_put(&line, "ab\"c\\d\n");
     mmgr_line_put(&line, "\xe2\x82\xac!");
     EMBED_CALL(json_tree_out.json_quoting_end, JsonTreeOutCfg, .out = &out, .quoting = &quoting, .line = &line);
@@ -241,7 +240,7 @@ static void lossy_tear_down(void)
 void test_ascii_passes_through(void)
 {
     const char ascii[] = "plain text, every byte a character";
-    TEST_ASSERT_TRUE(decoded(ascii, sizeof(ascii) - 1u, sizeof(s_out)));
+    TEST_ASSERT_TRUE(decoded(ascii, EMBED_SIZEOF(ascii) - 1u, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_STRING(ascii, s_out);
 }
 
@@ -250,7 +249,7 @@ void test_a_bad_byte_past_a_run_of_whole_words_of_ascii_is_found(void)
     // 21 ASCII bytes, past two 8-byte words, then a byte that starts no character, then more ASCII
     const char broken[] = "abcdefghijklmnopqrstu\xff"
                           "vwxyz";
-    TEST_ASSERT_TRUE(decoded(broken, sizeof(broken) - 1u, sizeof(s_out)));
+    TEST_ASSERT_TRUE(decoded(broken, EMBED_SIZEOF(broken) - 1u, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_STRING("abcdefghijklmnopqrstu\xef\xbf\xbd"
                              "vwxyz",
                              s_out);
@@ -259,7 +258,7 @@ void test_a_bad_byte_past_a_run_of_whole_words_of_ascii_is_found(void)
 void test_two_three_and_four_byte_sequences_pass_through(void)
 {
     const char characters[] = "a\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80 z";
-    TEST_ASSERT_TRUE(decoded(characters, sizeof(characters) - 1u, sizeof(s_out)));
+    TEST_ASSERT_TRUE(decoded(characters, EMBED_SIZEOF(characters) - 1u, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_STRING(characters, s_out);
 }
 
@@ -267,7 +266,7 @@ void test_an_invalid_prefix_byte_and_a_truncated_sequence_become_replacement_cha
 {
     const char broken[] = "a\xff"
                           "b\xc3";
-    (void)decoded(broken, sizeof(broken) - 1u, sizeof(s_out));
+    (void)decoded(broken, EMBED_SIZEOF(broken) - 1u, EMBED_SIZEOF(s_out));
     TEST_ASSERT_EQUAL_STRING("a\xef\xbf\xbd"
                              "b\xef\xbf\xbd",
                              s_out);
@@ -277,7 +276,7 @@ void test_each_byte_of_a_surrogate_becomes_a_replacement_character(void)
 {
     const char surrogate[] = "\xed\xa0\x80"
                              "c";
-    (void)decoded(surrogate, sizeof(surrogate) - 1u, sizeof(s_out));
+    (void)decoded(surrogate, EMBED_SIZEOF(surrogate) - 1u, EMBED_SIZEOF(s_out));
     TEST_ASSERT_EQUAL_STRING("\xef\xbf\xbd\xef\xbf\xbd\xef\xbf\xbd"
                              "c",
                              s_out);
@@ -288,7 +287,7 @@ void test_a_full_line_stops_before_a_character_that_does_not_fit(void)
     // "ab", the euro sign's three bytes, "cd": five bytes of capacity hold four and the euro sign does not fit
     const char text[] = "ab\xe2\x82\xac"
                         "cd";
-    TEST_ASSERT_FALSE(decoded(text, sizeof(text) - 1u, 5ULL));
+    TEST_ASSERT_FALSE(decoded(text, EMBED_SIZEOF(text) - 1u, 5ULL));
     TEST_ASSERT_EQUAL_STRING("ab", s_out);
 }
 
@@ -298,7 +297,7 @@ void test_a_full_line_stops_before_a_replacement_that_does_not_fit(void)
     // after "ab"
     const char text[] = "ab\xff"
                         "c";
-    TEST_ASSERT_FALSE(decoded(text, sizeof(text) - 1u, 4ULL));
+    TEST_ASSERT_FALSE(decoded(text, EMBED_SIZEOF(text) - 1u, 4ULL));
     TEST_ASSERT_EQUAL_STRING("ab", s_out);
 }
 
@@ -306,7 +305,7 @@ void test_a_full_line_saves_a_character_that_fits_complete(void)
 {
     const char text[] = "ab\xe2\x82\xac"
                         "cd";
-    TEST_ASSERT_FALSE(decoded(text, sizeof(text) - 1u, 6ULL));
+    TEST_ASSERT_FALSE(decoded(text, EMBED_SIZEOF(text) - 1u, 6ULL));
     TEST_ASSERT_EQUAL_STRING("ab\xe2\x82\xac", s_out);
 }
 
@@ -314,26 +313,23 @@ void test_one_character_is_read_at_a_place_with_the_bytes_it_takes(void)
 {
     const unsigned char text[] = "a\xc3\xa9\xff";
     unsigned int character = 0u;
-    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                              .text_bytes = text, .length = 4ULL, .at = 0ULL, .character = &character));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text,
+                                              .length = 4ULL, .at = 0ULL, .character = &character));
     TEST_ASSERT_EQUAL_UINT('a', character);
-    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                              .text_bytes = text, .length = 4ULL, .at = 1ULL, .character = &character));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text,
+                                              .length = 4ULL, .at = 1ULL, .character = &character));
     TEST_ASSERT_EQUAL_UINT(0xE9u, character);
-    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                              .text_bytes = text, .length = 4ULL, .at = 3ULL, .character = &character));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text,
+                                              .length = 4ULL, .at = 3ULL, .character = &character));
     TEST_ASSERT_EQUAL_UINT(0xFFFDu, character);
 }
 
 void test_bytes_are_whole_utf8_or_not(void)
 {
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "a\xe2\x82\xac", .size = 4ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "a\xe2\x82\xac", .size = 4ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "", .size = 0ULL));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "a\xe2\x82", .size = 3ULL));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "\xed\xa0\x80", .size = 3ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "a\xe2\x82", .size = 3ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = "\xed\xa0\x80", .size = 3ULL));
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----
@@ -350,7 +346,7 @@ static const char *const s_fixture_json_tree[] = {
     "test_literals_which_have_no_text",
     "test_nested_arrays_whose_nodes_have_no_text",
     "test_number_escapes_and_empty_key",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_lossy[] = {
     "test_ascii_passes_through",
     "test_a_bad_byte_past_a_run_of_whole_words_of_ascii_is_found",
@@ -362,12 +358,12 @@ static const char *const s_fixture_lossy[] = {
     "test_a_full_line_saves_a_character_that_fits_complete",
     "test_one_character_is_read_at_a_place_with_the_bytes_it_takes",
     "test_bytes_are_whole_utf8_or_not",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

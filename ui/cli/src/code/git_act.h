@@ -13,7 +13,7 @@
 // - `message`: the message of a commit
 // - `paths`: `whole` files that a commit takes whole, or that a roll back rolls
 // - `parts`: `part_count` files that a commit takes in part
-// - `woken`: what the worker calls at the end, NULL for nothing
+// - `woken`: what the worker calls at the end, EMBED_NULL for nothing
 typedef struct
 {
     const char *root;

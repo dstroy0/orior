@@ -27,7 +27,7 @@ void setUp(void)
     cli_unity_begun();
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
-                                .size = sizeof(s_text) - 1u, .shape = &shape));
+                                .size = EMBED_SIZEOF(s_text) - 1u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/edits.txt"));
 }
 

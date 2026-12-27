@@ -20,7 +20,7 @@ void executables_toml_value(const ExecutablesLengthValueCtx *args)
         // the quote that closes the value, else its end
         const char *const closed =
             (const char *)memor.chr(&(MemoriaCfg){.src = value + 1, .bytes = length - 1ULL, .val = (embed_u8)value[0]});
-        const unsigned long long end = (closed != NULL) ? (unsigned long long)(closed - value) : length;
+        const unsigned long long end = (closed != EMBED_NULL) ? (unsigned long long)(closed - value) : length;
         EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = value + 1,
                    .length = end - 1ULL, .out = args->out, .capacity = args->capacity);
         return;
@@ -55,7 +55,7 @@ static void bin_each(const EachNameIsFolderCfg *args)
     const char *name = args->name;
     Bins *const bins = (Bins *)args->context;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, bins->folder);
     mmgr_line_put(&line, "/src/bin/");
     mmgr_line_put(&line, name);
@@ -67,7 +67,7 @@ static void bin_each(const EachNameIsFolderCfg *args)
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     char relative[PATH_MAX_LEN];
-    VerbaLinea relative_line = {relative, sizeof(relative), 0ULL};
+    VerbaLinea relative_line = {relative, EMBED_SIZEOF(relative), 0ULL};
     mmgr_line_put(&relative_line, "src/bin/");
     mmgr_line_put(&relative_line, name);
     mmgr_line_put(&relative_line, args->is_folder ? "/main.rs" : "");
@@ -152,7 +152,8 @@ EMBED_INLINE void cargo_key_read(const ExecutablesCargoCtx *args)
                .length_pointer = &key_length);
     char value[PATH_MAX_LEN];
     EMBED_CALL(executables_length_value_internal.toml_value, ExecutablesLengthValueCtx, .value = equals + 1,
-               .length = (unsigned long long)((from + length) - (equals + 1)), .out = value, .capacity = sizeof(value));
+               .length = (unsigned long long)((from + length) - (equals + 1)), .out = value,
+               .capacity = EMBED_SIZEOF(value));
     const int is_name =
         (key_length == 4ULL) && (memor.cmp(&(MemoriaCfg){.src = key, .other = "name", .bytes = 4u}) == 0);
     const int is_path =
@@ -197,7 +198,7 @@ EMBED_INLINE void cargo_bins_listed(const ExecutablesCargoCtx *args)
             continue;
         }
         char path[PATH_MAX_LEN];
-        VerbaLinea line_created = {path, sizeof(path), 0ULL};
+        VerbaLinea line_created = {path, EMBED_SIZEOF(path), 0ULL};
         if (bins->has_path[at])
         {
             mmgr_line_put(&line_created, bins->path[at]);
@@ -271,7 +272,7 @@ EMBED_INLINE void cargo_bins_found(const ExecutablesCargoCtx *args)
 {
     Bins *const bins = args->bins;
     char main[PATH_MAX_LEN];
-    VerbaLinea main_line = {main, sizeof(main), 0ULL};
+    VerbaLinea main_line = {main, EMBED_SIZEOF(main), 0ULL};
     mmgr_line_put(&main_line, args->folder);
     mmgr_line_put(&main_line, "/src/main.rs");
     Names found;
@@ -285,7 +286,7 @@ EMBED_INLINE void cargo_bins_found(const ExecutablesCargoCtx *args)
                    .value = "src/main.rs");
     }
     char bin_folder[PATH_MAX_LEN];
-    VerbaLinea bin_line = {bin_folder, sizeof(bin_folder), 0ULL};
+    VerbaLinea bin_line = {bin_folder, EMBED_SIZEOF(bin_folder), 0ULL};
     mmgr_line_put(&bin_line, args->folder);
     mmgr_line_put(&bin_line, "/src/bin");
     bins->folder = args->folder;
@@ -295,7 +296,7 @@ EMBED_INLINE void cargo_bins_found(const ExecutablesCargoCtx *args)
                    .context_bytess = bins);
     }
     // the folder is the walk's alone: no address of the caller's frame stays in the bins, which outlive it
-    bins->folder = NULL;
+    bins->folder = EMBED_NULL;
     for (unsigned int at = 1u; at < bins->more.count; at += 1u)
     {
         unsigned int place = at;
@@ -318,7 +319,7 @@ EMBED_INLINE void cargo_bins_found(const ExecutablesCargoCtx *args)
         {
             EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = args->names,
                        .name = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
-                       .value = NULL);
+                       .value = EMBED_NULL);
         }
     }
 }
@@ -378,13 +379,13 @@ static void cargo_bins_with(const ExecutablesNamesCtx *args, CargoBinsCell *cell
 
 void executables_cargo_bins(const ExecutablesNamesCtx *args)
 {
-    CargoBinsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_executables_owner);
-    if (cell == NULL)
+    CargoBinsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_executables_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cargo_bins_with(args, cell);
     g_platform_guard->buf_release(cell, g_executables_owner);
 }

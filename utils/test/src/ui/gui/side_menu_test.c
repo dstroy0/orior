@@ -39,7 +39,7 @@ int program_main(int word_count, char **words)
     SidePanes panes;
     EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu, .panes = &panes);
     cli_check(
-        (side_menu.tools == NULL) && (side_menu.tools_count == 0u) &&
+        (side_menu.tools == EMBED_NULL) && (side_menu.tools_count == 0u) &&
             (EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &side_menu, .frame = &frame, .at = 0u)
                  .width == 0),
         "a side_menu starts with no tools, and its first button is empty");

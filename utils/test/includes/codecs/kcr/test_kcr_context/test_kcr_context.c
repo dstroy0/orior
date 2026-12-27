@@ -72,7 +72,7 @@ static unsigned long long context_round_trip(const unsigned long long extent[4],
         s_decoded[at] = 0;
     }
     unsigned int floors = 0u;
-    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_scratch) / sizeof(s_scratch[0])));
+    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (EMBED_SIZEOF(s_scratch) / EMBED_SIZEOF(s_scratch[0])));
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, s_rules, 2u, s_floors, s_lifted, s_scratch, &floors));
     const KcrContextSource source = {previous};
     KcrRange range;

@@ -71,7 +71,7 @@ static int run_work(const CliEachLinkFailureCfg *args)
         }
     }
     running->has_tag = done;
-    running->notices_line = (VerbaLinea){running->notices, sizeof(running->notices), 0ULL};
+    running->notices_line = (VerbaLinea){running->notices, EMBED_SIZEOF(running->notices), 0ULL};
     mmgr_line_ch(&running->notices_line, '[');
     EMBED_CALL(cli_db_link_context_internal.link_notices, CliDbLinkContextCtx, .link = link, .each = run_notice,
                .context = running);
@@ -99,7 +99,7 @@ static int run_on_count(const CliDbRowCfg *args)
     CliDbCounting *const counting = (CliDbCounting *)args->context;
     if (!counting->has_count && (args->count > 0u) && !args->values[0].null)
     {
-        VerbaLinea line = {counting->count, sizeof(counting->count), 0ULL};
+        VerbaLinea line = {counting->count, EMBED_SIZEOF(counting->count), 0ULL};
         EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
                    .text_bytes = (const unsigned char *)args->values[0].text, .length = args->values[0].size);
         mmgr_line_finish(&line);
@@ -135,7 +135,7 @@ EMBED_INLINE int run_queries(const DbRunCtx *args)
     VerbaLinea *out = args->out;
     const unsigned int dialect = EMBED_CALL(cli_sql.dialect, CliSqlCfg, .name = args->open->config.type);
     char query[CLI_DB_FIELD];
-    VerbaLinea counting_line = {query, sizeof(query), 0ULL};
+    VerbaLinea counting_line = {query, EMBED_SIZEOF(query), 0ULL};
     if (EMBED_CALL(cli_sql_length_dialect.unbounded, CliSqlLengthDialectCfg, .statement = statement,
                    .length = args->size, .dialect = dialect, .out = &counting_line))
     {
@@ -176,20 +176,23 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     // the statement trimmed of its spaces, then of the semicolons at its end, then of the spaces before them
     unsigned long long start = 0ULL;
     unsigned long long end = args->size;
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[start]}) !=
+            EMBED_NULL))
     {
         start += 1ULL;
     }
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
     end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->statement + start,
                               .at = end - start, .set = ";"));
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -209,7 +212,8 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     CliDbRunning running_capacity;
     CliDbRunning *const running = &running_capacity;
     const unsigned long long from = args->out->at;
-    *running = (CliDbRunning){args->open, text, length, args->page, args->out, "", 0, 0, "", {NULL, 0ULL, 0ULL}, ""};
+    *running =
+        (CliDbRunning){args->open, text, length, args->page, args->out, "", 0, 0, "", {EMBED_NULL, 0ULL, 0ULL}, ""};
     const unsigned long long started = clock_milliseconds();
     mmgr_line_ch(args->out, '{');
     // the call takes the buffered rows before the query link, as every reader of them takes the two, and keeps them
@@ -219,7 +223,7 @@ int cli_db_run(const CliDbOutFailureCfg *args)
                    .work = run_work, .context = running, .failure = args->failure);
     const unsigned long long consumed = clock_milliseconds() - started;
     char tag_buf[CLI_DB_TAG];
-    VerbaLinea tag_line = {tag_buf, sizeof(tag_buf), 0ULL};
+    VerbaLinea tag_line = {tag_buf, EMBED_SIZEOF(tag_buf), 0ULL};
     if (run_result && running->has_tag)
     {
         mmgr_line_put(&tag_line, running->tag);
@@ -293,7 +297,7 @@ int cli_db_run(const CliDbOutFailureCfg *args)
                .length = cellul.len(&(CatenaFinitaCfg){.src = running->transaction, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"zone\":");
     char zone[NAME_MAX_LEN];
-    VerbaLinea zone_line = {zone, sizeof(zone), 0ULL};
+    VerbaLinea zone_line = {zone, EMBED_SIZEOF(zone), 0ULL};
     EMBED_CALL(cli_db_out_count.zone, CliDbOutCountCfg, .open = args->open, .out = &zone_line);
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)zone_line.out, .length = zone_line.at);

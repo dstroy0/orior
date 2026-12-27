@@ -52,7 +52,7 @@ struct DeviceWhat
 // a check's words begun with `head`
 static void device_what_begun(DeviceWhat *what, const char *head)
 {
-    what->line = mmgr_line_over(what->text, sizeof(what->text));
+    what->line = mmgr_line_over(what->text, EMBED_SIZEOF(what->text));
     mmgr_line_put(&what->line, head);
 }
 
@@ -93,12 +93,12 @@ static int device_claim_read(const char *line, embed_word length, embed_word fro
         return 0;
     }
     const char *const digits = &line[from + label_length];
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     *number =
         (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = &end, .base = 10u);
     // the number ends inside the line, past its start
-    const embed_word after = (end != NULL) ? (embed_word)(end - line) : length;
-    return (end != NULL) && (end != digits) && ((after + 1u) < length) && (line[after] == ' ') &&
+    const embed_word after = (end != EMBED_NULL) ? (embed_word)(end - line) : length;
+    return (end != EMBED_NULL) && (end != digits) && ((after + 1u) < length) && (line[after] == ' ') &&
            (line[after + 1u] != ' ');
 }
 
@@ -128,7 +128,7 @@ static int device_claims_well_formed(const char *claims)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &claims[at], .cap = size - at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word end = (newline != NULL) ? (embed_word)(newline - claims) : size;
+        const embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - claims) : size;
         const char *const line = &claims[at];
         const embed_word length = end - at;
         at = end + 1u;
@@ -149,8 +149,9 @@ static int device_claims_well_formed(const char *claims)
 static int device_items_same(const PlatformArray *left, const PlatformArray *right)
 {
     return (left->count == right->count) &&
-           ((left->count == 0ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->cell, .other = right->cell,
-                                                 .bytes = (embed_word)(left->count * sizeof(MachineInstr))) == 0));
+           ((left->count == 0ULL) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->cell, .other = right->cell,
+                        .bytes = (embed_word)(left->count * EMBED_SIZEOF(MachineInstr))) == 0));
 }
 
 // what the device gave, or why it did not, onto `what`
@@ -170,7 +171,7 @@ static void device_text_differ(DeviceWhat *what, PlatformText *host, PlatformTex
 {
     const char *const host_text = platform_text_bytes(host);
     const char *const device_text = platform_text_bytes(device);
-    if ((host_text == NULL) || (device_text == NULL))
+    if ((host_text == EMBED_NULL) || (device_text == EMBED_NULL))
     {
         return;
     }
@@ -184,10 +185,10 @@ static void device_text_differ(DeviceWhat *what, PlatformText *host, PlatformTex
         return;
     }
     // the line that holds the byte begins after the last newline before it
-    const char *const newline = (at == 0ULL) ? NULL
+    const char *const newline = (at == 0ULL) ? EMBED_NULL
                                              : EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = host_text,
                                                           .cap = (embed_word)at, .byte = '\n');
-    const unsigned long long from = (newline == NULL) ? 0ULL : ((unsigned long long)(newline - host_text) + 1ULL);
+    const unsigned long long from = (newline == EMBED_NULL) ? 0ULL : ((unsigned long long)(newline - host_text) + 1ULL);
     VerbaLinea *const line = &what->line;
     mmgr_line_put(line, " (");
     mmgr_line_decimal(line, host_length, 1u);
@@ -214,7 +215,7 @@ struct DeviceWhy
 
 static void device_why_begun(DeviceWhy *why)
 {
-    why->line = mmgr_line_over(why->text, sizeof(why->text));
+    why->line = mmgr_line_over(why->text, EMBED_SIZEOF(why->text));
 }
 
 static const char *device_why_text(DeviceWhy *why)
@@ -239,7 +240,7 @@ static int device_texts_same(PlatformText *left, PlatformText *right)
     }
     const char *const left_text = platform_text_bytes(left);
     const char *const right_text = platform_text_bytes(right);
-    return (left_text != NULL) && (right_text != NULL) &&
+    return (left_text != EMBED_NULL) && (right_text != EMBED_NULL) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left_text, .other = right_text, .bytes = (embed_word)length) == 0);
 }
 
@@ -258,10 +259,10 @@ struct DeviceLane
 // tier
 static void device_lane_begun(DeviceLane *lane)
 {
-    lane->scratch = NULL;
-    platform_array_begun(&lane->host_items, sizeof(MachineInstr), platform_place_g_program_owner,
+    lane->scratch = EMBED_NULL;
+    platform_array_begun(&lane->host_items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner,
                          PLATFORM_TIER_PERSISTENT);
-    platform_array_begun(&lane->device_items, sizeof(MachineInstr), platform_place_g_program_owner,
+    platform_array_begun(&lane->device_items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner,
                          PLATFORM_TIER_PERSISTENT);
     device_text_begun(&lane->text);
     device_text_begun(&lane->written);
@@ -303,7 +304,7 @@ static int device_forms(DeviceResults *results, const char *lane_name, CodeGener
     // the lane as program() writes it: whole, or split where the language always splits it
     ScheduleCosts program_costs;
     const ScheduleCosts *const written_costs =
-        generator->program_schedule_costs(&program_costs) ? &program_costs : NULL;
+        generator->program_schedule_costs(&program_costs) ? &program_costs : EMBED_NULL;
     ScheduleReport written_report = {0u, 0u, 0u};
     DeviceWhy why;
     device_why_begun(&why);
@@ -317,7 +318,7 @@ static int device_forms(DeviceResults *results, const char *lane_name, CodeGener
     device_why(&what, decided, device_why_text(&why));
     device_check(results, decided && device_items_same(&lane->host_items, &lane->device_items), &what);
     // the lane split into states
-    const ScheduleModel model = {NULL, 0u, 1u, DEVICE_TEST_BUDGET, 1u};
+    const ScheduleModel model = {EMBED_NULL, 0u, 1u, DEVICE_TEST_BUDGET, 1u};
     ScheduleReport host_report = {0u, 0u, 0u};
     ScheduleReport device_report = {0u, 0u, 0u};
     unsigned int scheduled_places = 0u;
@@ -358,7 +359,7 @@ static void device_rules(DeviceResults *results, const char *lane_name, const Ru
 {
     Ruleset device_read{};
     device_read.schema = rules->schema;
-    platform_array_begun(&device_read.folds, sizeof(RulesetFold), platform_place_g_program_owner,
+    platform_array_begun(&device_read.folds, EMBED_SIZEOF(RulesetFold), platform_place_g_program_owner,
                          PLATFORM_TIER_TEMPORARY);
     ruleset_released(&device_read);
     DeviceWhy why;
@@ -371,7 +372,7 @@ static void device_rules(DeviceResults *results, const char *lane_name, const Ru
     device_check(results, read_ran && ruleset_same(&device_read, rules), &what);
     ruleset_released(&device_read);
     AsmPrinterRuleset device_built;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device_built, .bytes = sizeof(device_built), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device_built, .bytes = EMBED_SIZEOF(device_built), .val = 0);
     device_why_begun(&why);
     const int rules_built = asm_printer_ruleset_device(rules, target, s_device_header, &device_built, &why.line);
     device_what_begun(&what, lane_name);
@@ -390,18 +391,18 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
                             const EngineRecordLayout *layout, const LayoutRequest *request)
 {
     char lane_name[DEVICE_TEST_WHAT_BYTES];
-    VerbaLinea lane_line = mmgr_line_over(lane_name, sizeof(lane_name));
+    VerbaLinea lane_line = mmgr_line_over(lane_name, EMBED_SIZEOF(lane_name));
     mmgr_line_put(&lane_line, name);
     mmgr_line_put(&lane_line, " in ");
     mmgr_line_put(&lane_line, language);
     (void)mmgr_line_finish(&lane_line);
-    if (generator == NULL)
+    if (generator == EMBED_NULL)
     {
         device_named_check(results, 0, lane_name, ": the pool held a code generator");
         return;
     }
     const Ruleset *const rules = generator->ruleset(1);
-    if (rules == NULL)
+    if (rules == EMBED_NULL)
     {
         device_named_check(results, 0, lane_name, ": the ruleset is read");
         return;
@@ -411,7 +412,7 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     device_lane_begun(&lane);
     lane.scratch = ruleset_scratch(rules, scratch_banks);
     unsigned int places = 0u;
-    if ((lane.scratch == NULL) ||
+    if ((lane.scratch == EMBED_NULL) ||
         (device_forms(results, lane_name, generator, ruleset_scalars(rules), layout, &lane, &places) == 0))
     {
         device_lane_ended(&lane);
@@ -422,7 +423,7 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     unsigned int live = 0u;
     (void)generator->program(layout, &target, s_device_header, &lane.text, &places, &live);
     AsmPrinterRuleset text_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = EMBED_SIZEOF(text_rules), .val = 0);
     DeviceWhy why;
     device_why_begun(&why);
     if (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why.line) == 0)
@@ -443,7 +444,7 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     device_rules(results, lane_name, rules, &target, &text_rules);
     ScheduleCosts program_costs;
     const ScheduleCosts *const written_costs =
-        generator->program_schedule_costs(&program_costs) ? &program_costs : NULL;
+        generator->program_schedule_costs(&program_costs) ? &program_costs : EMBED_NULL;
     const unsigned long long text_length = platform_text_size(&lane.text);
     device_why_begun(&why);
     const int wrote = codegen_device(layout, &text_rules, places, written_costs, &lane.written, &why.line);
@@ -484,7 +485,7 @@ static void device_run(void *context, const HostProgram *program, int reuse, uns
     (void)errors;
     DeviceResults *const results = (DeviceResults *)context;
     char name[DEVICE_TEST_WHAT_BYTES];
-    VerbaLinea name_line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea name_line = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&name_line, program->name);
     mmgr_line_put(&name_line, reuse ? " (registers reused)" : "");
     (void)mmgr_line_finish(&name_line);
@@ -504,7 +505,7 @@ static void device_run(void *context, const HostProgram *program, int reuse, uns
     request.in_limbs = program->in_limbs;
     request.outputs = program->outputs;
     request.output_count = program->output_count;
-    request.tables = (program->table_count != 0u) ? program->tables : NULL;
+    request.tables = (program->table_count != 0u) ? program->tables : EMBED_NULL;
     request.table_count = program->table_count;
     request.reuse = reuse;
     EngineRecordLayout device_layout{};
@@ -540,11 +541,11 @@ static void device_run(void *context, const HostProgram *program, int reuse, uns
 static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, const char *language)
 {
     char lane_name[DEVICE_TEST_WHAT_BYTES];
-    VerbaLinea lane_line = mmgr_line_over(lane_name, sizeof(lane_name));
+    VerbaLinea lane_line = mmgr_line_over(lane_name, EMBED_SIZEOF(lane_name));
     mmgr_line_put(&lane_line, "the assembly printer's own lane in ");
     mmgr_line_put(&lane_line, language);
     (void)mmgr_line_finish(&lane_line);
-    if (generator == NULL)
+    if (generator == EMBED_NULL)
     {
         device_named_check(results, 0, lane_name, ": the pool held a code generator");
         return;
@@ -552,17 +553,18 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
     const Ruleset *const rules = generator->ruleset(1);
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     AsmPrinterRuleset text_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = EMBED_SIZEOF(text_rules), .val = 0);
     DeviceWhy why;
     device_why_begun(&why);
-    if ((rules == NULL) || (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why.line) == 0))
+    if ((rules == EMBED_NULL) ||
+        (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why.line) == 0))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  ");
             mmgr_line_put(output_line, lane_name);
             mmgr_line_put(output_line, ": the assembly printer does not take the ruleset (");
-            mmgr_line_put(output_line, (rules == NULL) ? "it is not read" : device_why_text(&why));
+            mmgr_line_put(output_line, (rules == EMBED_NULL) ? "it is not read" : device_why_text(&why));
             mmgr_line_put(output_line, ")");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -597,7 +599,7 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
                        lane_name, ": every register the lane uses is claimed and released by its items");
     ScheduleCosts program_costs;
     const ScheduleCosts *const written_costs =
-        generator->program_schedule_costs(&program_costs) ? &program_costs : NULL;
+        generator->program_schedule_costs(&program_costs) ? &program_costs : EMBED_NULL;
     device_why_begun(&why);
     const int wrote = codegen_device_steps(&request, &text_rules, places, written_costs, &written, &why.line);
     DeviceWhat what;
@@ -632,11 +634,11 @@ static unsigned long long device_written_bytes(CodeGenerator *generator, const E
     const ScheduleModel *const model = generator->program_schedule_model();
     ScheduleReport report = {0u, 0u, 0u};
     unsigned int places = 0u;
-    const int decided = (model != NULL) ? generator->decided(layout, *model, &report, &places, items)
-                                        : generator->decided(layout, &places, items);
+    const int decided = (model != EMBED_NULL) ? generator->decided(layout, *model, &report, &places, items)
+                                              : generator->decided(layout, &places, items);
     const CodegenCounts counts = generator->lane_counts();
     char why_text[DEVICE_TEST_WHY_BYTES];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     unsigned long long records = 0ULL;
     unsigned long long lanes = 0ULL;
     if ((decided == 0) ||
@@ -646,7 +648,7 @@ static unsigned long long device_written_bytes(CodeGenerator *generator, const E
     }
     const EngineRecordLayout *const printer = &text_rules->program.layout;
     const unsigned long long lane =
-        codegen_device_lane_bytes(layout, text_rules, &counts, (model != NULL) ? 1 : 0, records, lanes,
+        codegen_device_lane_bytes(layout, text_rules, &counts, (model != EMBED_NULL) ? 1 : 0, records, lanes,
                                   cycle_record_load_bytes(printer), cycle_record_run_bytes(printer->out_limbs, lanes));
     const unsigned long long steps = codegen_device_steps_bytes(request, arena_capacity, lane);
     return (steps > lane) ? steps : lane;
@@ -656,15 +658,15 @@ static unsigned long long device_written_bytes(CodeGenerator *generator, const E
 static unsigned long long device_language_bytes(CodeGenerator *generator, const EngineRecordLayout *layout,
                                                 const LayoutRequest *request, unsigned long long arena_capacity)
 {
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
-    if (rules == NULL)
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(1) : EMBED_NULL;
+    if (rules == EMBED_NULL)
     {
         return 0ULL;
     }
     const unsigned long long scratch_count = 4u * generator->schema()->form_count;
     unsigned long long most = 0ULL;
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int places = 0u;
     if (generator->decided(layout, &places, &items) == 0)
     {
@@ -676,14 +678,14 @@ static unsigned long long device_language_bytes(CodeGenerator *generator, const 
     ScheduleReport report = {0u, 0u, 0u};
     unsigned int written_places = 0u;
     const int written =
-        (written_model == NULL) || generator->decided(layout, *written_model, &report, &written_places, &items);
+        (written_model == EMBED_NULL) || generator->decided(layout, *written_model, &report, &written_places, &items);
     CodegenCounts counts = generator->lane_counts();
     if (written != 0)
     {
-        const int scheduled = (written_model != NULL) ? 1 : 0;
+        const int scheduled = (written_model != EMBED_NULL) ? 1 : 0;
         device_most(&most, codegen_device_instrs_bytes(layout, scratch_count, &counts, scheduled));
     }
-    const ScheduleModel model = {NULL, 0u, 1u, DEVICE_TEST_BUDGET, 1u};
+    const ScheduleModel model = {EMBED_NULL, 0u, 1u, DEVICE_TEST_BUDGET, 1u};
     unsigned int scheduled_places = 0u;
     if (generator->decided(layout, model, &report, &scheduled_places, &items) != 0)
     {
@@ -693,9 +695,9 @@ static unsigned long long device_language_bytes(CodeGenerator *generator, const 
     // the read of the ruleset, the build of the assembly printer, and the lane on both routes
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     AsmPrinterRuleset text_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = EMBED_SIZEOF(text_rules), .val = 0);
     char why_text[DEVICE_TEST_WHY_BYTES];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     if (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why) != 0)
     {
         device_most(&most, ruleset_read_device_bytes(rules, rules->path));
@@ -731,7 +733,7 @@ static void device_count_run(void *context, const HostProgram *program, int reus
     request.in_limbs = program->in_limbs;
     request.outputs = program->outputs;
     request.output_count = program->output_count;
-    request.tables = (program->table_count != 0u) ? program->tables : NULL;
+    request.tables = (program->table_count != 0u) ? program->tables : EMBED_NULL;
     request.table_count = program->table_count;
     request.reuse = reuse;
     const unsigned long long arena_capacity = loaded.key.arena_capacity;
@@ -748,13 +750,13 @@ static void device_count_run(void *context, const HostProgram *program, int reus
 // device_bootstrap's count: the assembly printer's own lane in a language, written from the steps
 static unsigned long long device_bootstrap_bytes(CodeGenerator *generator)
 {
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(1) : EMBED_NULL;
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     AsmPrinterRuleset text_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = EMBED_SIZEOF(text_rules), .val = 0);
     char why_text[DEVICE_TEST_WHY_BYTES];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
-    if ((rules == NULL) || (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why) == 0))
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
+    if ((rules == EMBED_NULL) || (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why) == 0))
     {
         return 0ULL;
     }
@@ -774,7 +776,7 @@ static unsigned long long device_bootstrap_bytes(CodeGenerator *generator)
     request.table_count = ASM_PRINTER_PROGRAM_TABLES;
     request.reuse = 1;
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned long long bytes =
         device_written_bytes(generator, &program.layout, &request, program.key.arena_capacity, &text_rules, &items);
     platform_array_ended(&items);

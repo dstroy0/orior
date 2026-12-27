@@ -34,8 +34,8 @@ static int s_cursor_found;
 // the worker: how many jobs it took, and whether it takes the next
 static unsigned int s_jobs;
 static int s_job_refused;
-// the files' language, NULL where the case knows none, and the language of a declaration's file, NULL where its file
-// opens in none
+// the files' language, EMBED_NULL where the case knows none, and the language of a declaration's file, EMBED_NULL where
+// its file opens in none
 static const char *s_language;
 static const char *s_found_language;
 // the declarations that the tree finds, each its name, type, path, line and text, and whether the tree still walks
@@ -80,7 +80,7 @@ static int word_given(const ViewLineCfg *args)
     {
         return view_word_at(args);
     }
-    if (s_word == NULL)
+    if (s_word == EMBED_NULL)
     {
         return 0;
     }
@@ -184,7 +184,7 @@ static int line_run_given(const DocumentLineRunCfg *args)
     }
     const StandLine *const line = &s_lines[args->line];
     *args->column = line->column[args->run];
-    if (args->name != NULL)
+    if (args->name != EMBED_NULL)
     {
         *args->name = line->name[args->run];
     }
@@ -200,10 +200,10 @@ static unsigned long long line_units_given(const DocumentLineUnitsCfg *args)
         return document_line_units(args);
     }
     const char *const text =
-        ((args->line < STAND_LINES) && (s_lines[args->line].text != NULL)) ? s_lines[args->line].text : "";
+        ((args->line < STAND_LINES) && (s_lines[args->line].text != EMBED_NULL)) ? s_lines[args->line].text : "";
     const unsigned long long length = CLI_UNITY_LENGTH(text);
     *args->count = length;
-    for (unsigned long long at = 0ULL; (args->dst != NULL) && (at < args->capacity); at += 1ULL)
+    for (unsigned long long at = 0ULL; (args->dst != EMBED_NULL) && (at < args->capacity); at += 1ULL)
     {
         args->dst[at] =
             s_lines[args->line].wide ? (unsigned short)0x4E00u : (unsigned short)(unsigned char)text[args->from + at];
@@ -258,7 +258,7 @@ static int language_given(const PluginsLanguagesPathCfg *args)
     const char *const language =
         cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = "src/use.c", .cap = POOL_BYTES}) ? s_language
                                                                                                   : s_found_language;
-    if (language == NULL)
+    if (language == EMBED_NULL)
     {
         return 0;
     }
@@ -329,7 +329,7 @@ static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner 
     if (s_movable_refused)
     {
         s_movable_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return g_platform_guard->movable_buf_alloc(size, owner);
 }
@@ -439,24 +439,24 @@ void setUp(void)
     s_place_found = 0;
     s_place_line = 0ULL;
     s_place_col = 0ULL;
-    s_word = NULL;
+    s_word = EMBED_NULL;
     s_path_found = 0;
     s_cursor_found = 0;
     s_jobs = 0u;
     s_job_refused = 0;
-    s_language = NULL;
-    s_found_language = NULL;
+    s_language = EMBED_NULL;
+    s_found_language = EMBED_NULL;
     s_founds = 0u;
     s_walking = 0;
     s_unwalked = 0;
     s_movable_refused = 0;
     s_remote = 0;
     s_remote_asks = 0u;
-    memor.set(&(MemoriaCfg){.dst = s_lines, .val = 0, .bytes = sizeof(s_lines)});
+    memor.set(&(MemoriaCfg){.dst = s_lines, .val = 0, .bytes = EMBED_SIZEOF(s_lines)});
     s_names = 0u;
     s_walked = 1;
     s_line_read = 1;
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     tree_begun();
     cli_references_end();
 }
@@ -496,7 +496,7 @@ void test_the_definition_is_the_declaration_the_hover_shows_first(void)
 static const char *snippet_text(const char *snippet)
 {
     static char s_inserted[256];
-    VerbaLinea out = {s_inserted, sizeof(s_inserted), 0ULL};
+    VerbaLinea out = {s_inserted, EMBED_SIZEOF(s_inserted), 0ULL};
     panels_snippet_write(&(PanelsCtx){.text = snippet, .length = CLI_UNITY_LENGTH(snippet), .out = &out});
     (void)mmgr_line_finish(&out);
     return s_inserted;
@@ -555,12 +555,12 @@ static PanelsListHead s_head;
 
 static void list_begun(void)
 {
-    if (s_list == NULL)
+    if (s_list == EMBED_NULL)
     {
-        s_list = g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_servers_owner);
+        s_list = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(PanelsCompletion), g_servers_owner);
         TEST_ASSERT_NOT_NULL(s_list);
     }
-    memor.set(&(MemoriaCfg){.dst = &s_head, .val = 0, .bytes = sizeof(s_head)});
+    memor.set(&(MemoriaCfg){.dst = &s_head, .val = 0, .bytes = EMBED_SIZEOF(s_head)});
 }
 
 // an item of `label` put on the list, its type, detail and insert short
@@ -580,11 +580,11 @@ static int item_put(const char *label)
 static PanelsItem item_at(unsigned int at)
 {
     PanelsItem item;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_list,
-                            .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)at * sizeof(item)),
-                            .dst = &item,
-                            .bytes = sizeof(item)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_list,
+        .offset = EMBED_OFFSETOF(PanelsCompletion, item) + ((unsigned long long)at * EMBED_SIZEOF(item)),
+        .dst = &item,
+        .bytes = EMBED_SIZEOF(item)});
     return item;
 }
 
@@ -597,11 +597,11 @@ void test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text
     TEST_ASSERT_EQUAL_UINT(7u, item_at(0u).insert_length);
     // the put cuts a label past its max to it, and an insert of no bytes puts its end only
     static char s_long[CLI_PANELS_LABEL_MAX + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'L', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'L', .bytes = EMBED_SIZEOF(s_long) - 1u});
     TEST_ASSERT_TRUE(panels_item_put(&(PanelsCtx){.list = s_list,
                                                   .head = &s_head,
                                                   .text = s_long,
-                                                  .length = sizeof(s_long) - 1u,
+                                                  .length = EMBED_SIZEOF(s_long) - 1u,
                                                   .type = "",
                                                   .detail = "",
                                                   .insert = "",
@@ -632,29 +632,29 @@ void test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text
 // the list's items ranked for `prefix`, the head written back into the cell first and read back after
 static void ranked_for(const char *prefix)
 {
-    VerbaLinea typed = {s_head.prefix, sizeof(s_head.prefix), 0ULL};
+    VerbaLinea typed = {s_head.prefix, EMBED_SIZEOF(s_head.prefix), 0ULL};
     mmgr_line_put(&typed, prefix);
     s_head.prefix_length = mmgr_line_finish(&typed);
-    VerbaLinea lowered = {s_head.lowered, sizeof(s_head.lowered), 0ULL};
+    VerbaLinea lowered = {s_head.lowered, EMBED_SIZEOF(s_head.lowered), 0ULL};
     mmgr_line_put(&lowered, prefix);
     (void)mmgr_line_finish(&lowered);
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = s_head.prefix_length, .text_out = s_head.lowered);
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_list, .src = &s_head, .bytes = sizeof(s_head)});
+        &(CarcerMovableCfg){.cell = s_list, .src = &s_head, .bytes = EMBED_SIZEOF(s_head)});
     panels_completion_rank(&(PanelsCtx){.list = s_list});
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_list, .dst = &s_head, .bytes = sizeof(s_head)});
+        &(CarcerMovableCfg){.cell = s_list, .dst = &s_head, .bytes = EMBED_SIZEOF(s_head)});
 }
 
 // the item ranked `at`
 static unsigned int ranked_at(unsigned int at)
 {
     unsigned int item = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_list,
-                            .offset = offsetof(PanelsCompletion, ranked) + ((unsigned long long)at * sizeof(item)),
-                            .dst = &item,
-                            .bytes = sizeof(item)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_list,
+        .offset = EMBED_OFFSETOF(PanelsCompletion, ranked) + ((unsigned long long)at * EMBED_SIZEOF(item)),
+        .dst = &item,
+        .bytes = EMBED_SIZEOF(item)});
     return item;
 }
 
@@ -820,7 +820,7 @@ void test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answe
     // no view, no tree, and the pointer on the hover's word ask nothing
     panels_hover_ask(&(PanelsCtx){.at = 0u});
     s_displayed = 0;
-    s_cli_servers_panels.root = NULL;
+    s_cli_servers_panels.root = EMBED_NULL;
     panels_hover_ask(&(PanelsCtx){.at = 0u});
     s_cli_servers_panels.root = s_tree;
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
@@ -828,7 +828,7 @@ void test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answe
     s_cli_servers_panels.hover_displayed = 1;
     panels_hover_ask(&(PanelsCtx){.at = 0u});
     TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
-    hover_asked(NULL);
+    hover_asked(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
     // a word whose declarations the tree finds shows them, one apart from the next
     s_language = "c";
@@ -839,11 +839,11 @@ void test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answe
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
     TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_cli_servers_panels.hover_text,
-                                                        .cap = sizeof(s_cli_servers_panels.hover_text),
+                                                        .cap = EMBED_SIZEOF(s_cli_servers_panels.hover_text),
                                                         .other = "int area(int n)",
                                                         .other_cap = POOL_BYTES}));
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_cli_servers_panels.hover_text,
-                                                        .cap = sizeof(s_cli_servers_panels.hover_text),
+                                                        .cap = EMBED_SIZEOF(s_cli_servers_panels.hover_text),
                                                         .other = CLI_PANELS_HOVER_BETWEEN,
                                                         .other_cap = POOL_BYTES}));
     // the pointer at rest on the word asks no more
@@ -869,20 +869,20 @@ void test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarat
     s_found_language = "python";
     // a file in another language, a file in none, another name and a name past a word's room give nothing
     found_put("area", "src/other.py", 1u, "def area(n):");
-    s_found_language = NULL;
+    s_found_language = EMBED_NULL;
     found_put("area", "src/none.txt", 1u, "area");
     found_put("areas", "src/area.c", 1u, "int areas(int n)");
     static char s_long_name[CLI_PANELS_WORD + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long_name, .val = 'a', .bytes = sizeof(s_long_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_name, .val = 'a', .bytes = EMBED_SIZEOF(s_long_name) - 1u});
     found_put(s_long_name, "src/area.c", 1u, "int area(int n)");
     hover_asked("area");
     TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
     // where the case knows no language of the hovered file, any file's declaration counts, cut to a line's max. The
     // hover shows CLI_PANELS_HOVER_DECLARATIONS of them at most
-    s_language = NULL;
+    s_language = EMBED_NULL;
     s_founds = 0u;
     static char s_long_text[CLI_PANELS_LINE_MAX + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long_text, .val = 't', .bytes = sizeof(s_long_text) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_text, .val = 't', .bytes = EMBED_SIZEOF(s_long_text) - 1u});
     for (unsigned int at = 0u; at < CLI_PANELS_HOVER_DECLARATIONS + 1u; at += 1u)
     {
         found_put("area", "src/area.c", at, (at == 0u) ? s_long_text : "int area(int n)");
@@ -893,7 +893,7 @@ void test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarat
     for (const char *at = s_cli_servers_panels.hover_text;
          (at = cellul.find(&(CatenaFinitaCfg){
               .src = at, .cap = CLI_PANELS_HOVER_MAX, .other = CLI_PANELS_HOVER_BETWEEN, .other_cap = POOL_BYTES})) !=
-         NULL;
+         EMBED_NULL;
          at += 1)
     {
         parts += 1u;
@@ -923,7 +923,7 @@ void test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_w
     hover_asked("area");
     s_job_refused = 0;
     PanelsHoverJob job = {s_cli_servers_panels.hover_ask + 7ULL, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
-    panels_hover_job(&(ServersJobCfg){.job = &job, .size = sizeof(job)});
+    panels_hover_job(&(ServersJobCfg){.job = &job, .size = EMBED_SIZEOF(job)});
     panels_hover_answers_taken(&(PanelsCtx){.at = 0u});
     TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
 }
@@ -935,7 +935,7 @@ static void fifth_answered(void *context)
 {
     (void)context;
     PanelsHoverJob job = {s_cli_servers_panels.hover_ask, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
-    panels_hover_job(&(ServersJobCfg){.job = &job, .size = sizeof(job)});
+    panels_hover_job(&(ServersJobCfg){.job = &job, .size = EMBED_SIZEOF(job)});
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_fifth_landed, 1u);
 }
 
@@ -947,10 +947,10 @@ void test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_threa
     PanelsHoverJob job = {s_cli_servers_panels.hover_ask, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
     for (unsigned int at = 0u; at < (1u << PANELS_HOVER_RING_SHIFT); at += 1u)
     {
-        panels_hover_job(&(ServersJobCfg){.job = &job, .size = sizeof(job)});
+        panels_hover_job(&(ServersJobCfg){.job = &job, .size = EMBED_SIZEOF(job)});
     }
     static Thread s_fifth;
-    s_fifth = (Thread){fifth_answered, NULL, PLATFORM_PRIORITY_WORK};
+    s_fifth = (Thread){fifth_answered, EMBED_NULL, PLATFORM_PRIORITY_WORK};
     TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_fifth));
     for (unsigned long long tries = 0ULL; (EMBED_ATOMIC_ADD_32(&s_waiting, 0u) == 0u) && (tries < 50000000ULL);
          tries += 1ULL)
@@ -980,7 +980,7 @@ void test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_an
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
     // with no tree, the caret's ask hides the hover
     s_cursor_found = 1;
-    s_cli_servers_panels.root = NULL;
+    s_cli_servers_panels.root = EMBED_NULL;
     s_cli_servers_panels.hover_displayed = 1;
     servers_panels_caret_hover();
     TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
@@ -992,10 +992,18 @@ void test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_an
     char path[PATH_MAX_LEN];
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
-    TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){
-        .root = NULL, .path = "src/use.c", .name = "area", .path_out = path, .line_out = &line, .col_out = &col}));
-    TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){
-        .root = s_tree, .path = "src/use.c", .name = NULL, .path_out = path, .line_out = &line, .col_out = &col}));
+    TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){.root = EMBED_NULL,
+                                                                         .path = "src/use.c",
+                                                                         .name = "area",
+                                                                         .path_out = path,
+                                                                         .line_out = &line,
+                                                                         .col_out = &col}));
+    TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){.root = s_tree,
+                                                                         .path = "src/use.c",
+                                                                         .name = EMBED_NULL,
+                                                                         .path_out = path,
+                                                                         .line_out = &line,
+                                                                         .col_out = &col}));
     TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){
         .root = s_tree, .path = "src/use.c", .name = "", .path_out = path, .line_out = &line, .col_out = &col}));
     // In the course of the tree's first reading the call comes back at once, and its caller asks again later
@@ -1070,13 +1078,13 @@ void test_a_parameter_or_a_local_is_its_own_declaration_up_to_its_functions_head
     // the walk stops at the head: c is the other function's, and the tree has none
     TEST_ASSERT_FALSE(defined_at("c", 2u, &line));
     // the hover shows the declaration's line as code, with its type and place
-    hover_asked(NULL);
+    hover_asked(EMBED_NULL);
     s_place_line = 2ULL;
     s_place_col = 4ULL;
     hover_asked("a");
     TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_cli_servers_panels.hover_text,
-                                                        .cap = sizeof(s_cli_servers_panels.hover_text),
+                                                        .cap = EMBED_SIZEOF(s_cli_servers_panels.hover_text),
                                                         .other = "parameter `src/use.c:2`",
                                                         .other_cap = POOL_BYTES}));
     // a line the document cannot read, and runs the document cannot walk, give no declaration of their own
@@ -1098,7 +1106,7 @@ void test_the_walk_reads_its_lines_a_chunk_at_a_time_and_no_further_than_its_max
     static const unsigned int s_names_of[3] = {3u, 1u, 0u};
     line_put(0u, "f(a)", 3u, s_columns, s_names_of);
     // a run longer than a word's room is no word
-    memor.set(&(MemoriaCfg){.dst = s_long_run, .val = 'r', .bytes = sizeof(s_long_run) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_run, .val = 'r', .bytes = EMBED_SIZEOF(s_long_run) - 1u});
     static const unsigned int s_long_columns[1] = {0u};
     static const unsigned int s_long_names[1] = {2u};
     line_put(1u, s_long_run, 1u, s_long_columns, s_long_names);
@@ -1135,7 +1143,7 @@ void test_a_declaration_with_a_name_past_a_words_room_shows_nothing_in_the_files
     s_language = "c";
     s_found_language = "c";
     static char s_long_name[CLI_PANELS_WORD + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long_name, .val = 'a', .bytes = sizeof(s_long_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_name, .val = 'a', .bytes = EMBED_SIZEOF(s_long_name) - 1u});
     found_put(s_long_name, "src/area.c", 1u, "int area(int n)");
     // another name in the same language shows nothing either
     found_put("areas", "src/area.c", 1u, "int areas(int n)");

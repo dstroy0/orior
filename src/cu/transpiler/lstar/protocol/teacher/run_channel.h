@@ -157,7 +157,7 @@ extern "C"
         unsigned long long answered[RUN_CASES_MAX];
     } RunRows;
 
-    // The channel opened on the carrier `carrier`, with the words that start it ended by NULL. Each question gets
+    // The channel opened on the carrier `carrier`, with the words that start it ended by EMBED_NULL. Each question gets
     // `limit_microseconds` before the channel ends its process. 1, or 0 with the reason printed where no writer runs
     // for the run.
     //

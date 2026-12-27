@@ -28,7 +28,7 @@ static void hyphenates(const char *word, const char *hyphenated)
     const unsigned int length = (unsigned int)CLI_UNITY_LENGTH(word);
     const unsigned long long hyphens = latex_hyphens_of(word, length);
     char shown[128];
-    VerbaLinea line = {shown, sizeof(shown), 0ULL};
+    VerbaLinea line = {shown, EMBED_SIZEOF(shown), 0ULL};
     for (unsigned int at = 0u; at < length; at += 1u)
     {
         if (((hyphens >> at) & 1ULL) != 0ULL)
@@ -63,7 +63,7 @@ void test_a_word_of_the_exceptions_takes_its_own_hyphens(void)
 void test_the_exceptions_of_a_text_hold_until_the_next_pass_begins(void)
 {
     static const char s_words[] = "hyphenat-ion Man-u-script";
-    latex_hyphens_put(s_words, sizeof(s_words) - 1u);
+    latex_hyphens_put(s_words, EMBED_SIZEOF(s_words) - 1u);
     hyphenates("hyphenation", "hyphenat-ion");
     hyphenates("manuscript", "man-u-script");
     hyphenates("associate", "as-so-ciate");

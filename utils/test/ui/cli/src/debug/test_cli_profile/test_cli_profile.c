@@ -54,14 +54,14 @@ static Wake s_profile_room_wake = WAKE_INIT;
 static void profile_reported(const EachJsonSizeCfg *args)
 {
     const unsigned long long size = args->size;
-    const unsigned long long bytes = sizeof(size) + size;
+    const unsigned long long bytes = EMBED_SIZEOF(size) + size;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_checks_owner);
     const int written =
-        (cell != NULL) &&
+        (cell != EMBED_NULL) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &size, .bytes = sizeof(size)}) &&
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &size, .bytes = EMBED_SIZEOF(size)}) &&
         ((size == 0ULL) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                               .cell = cell, .offset = sizeof(size), .src = args->json, .bytes = size}));
+                               .cell = cell, .offset = EMBED_SIZEOF(size), .src = args->json, .bytes = size}));
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_checks_owner);
@@ -97,7 +97,7 @@ static void profile_reports_read(void)
     {
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-        void *popped = NULL;
+        void *popped = EMBED_NULL;
         embed_u64 found = 0u;
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_profile_report_turnstiles, address,
                          &s_profile_report_ring, stamp, &popped, &found);
@@ -109,14 +109,14 @@ static void profile_reports_read(void)
         // Explicit cast reads the job of the place as the token of the cell that the reader pushed
         const CarcerMovableEntry *const cell = (const CarcerMovableEntry *)popped;
         unsigned long long size = 0ULL;
-        const unsigned long long room = sizeof(s_profile_reports) - 1ULL - s_profile_reports_at;
-        if ((cell != NULL) &&
+        const unsigned long long room = EMBED_SIZEOF(s_profile_reports) - 1ULL - s_profile_reports_at;
+        if ((cell != EMBED_NULL) &&
             g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)}) &&
+                &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &size, .bytes = EMBED_SIZEOF(size)}) &&
             (size < room) &&
             ((size == 0ULL) ||
              g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell,
-                                                                    .offset = sizeof(size),
+                                                                    .offset = EMBED_SIZEOF(size),
                                                                     .dst = s_profile_reports + s_profile_reports_at,
                                                                     .bytes = size})))
         {
@@ -144,9 +144,9 @@ void test_a_profile_reports_what_the_program_wrote_and_then_its_end(void)
                                 .bytes = s_program, .size = CLI_UNITY_LENGTH(s_program)));
     s_profile_reports_at = 0ULL;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_profile.start, CliProfileCfg, .root = dir, .file = path, .remote = NULL,
-                                .sink = (CliJsonSink){profile_reported, NULL}, .err_msg = &err_msg));
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_profile.start, CliProfileCfg, .root = dir, .file = path, .remote = EMBED_NULL,
+                                .sink = (CliJsonSink){profile_reported, EMBED_NULL}, .err_msg = &err_msg));
     // the end comes after both readers of the program ended, the reader of its errors waited on its ticket
     const unsigned long long until = clock_milliseconds() + 60000ULL;
     for (;;)
@@ -156,9 +156,9 @@ void test_a_profile_reports_what_the_program_wrote_and_then_its_end(void)
         s_profile_reports[s_profile_reports_at] = '\0';
         const unsigned long long now = clock_milliseconds();
         if ((cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
-                                            .cap = sizeof(s_profile_reports),
+                                            .cap = EMBED_SIZEOF(s_profile_reports),
                                             .other = "\"type\":\"done\"",
-                                            .other_cap = POOL_BYTES}) != NULL) ||
+                                            .other_cap = POOL_BYTES}) != EMBED_NULL) ||
             (now >= until))
         {
             break;
@@ -166,12 +166,16 @@ void test_a_profile_reports_what_the_program_wrote_and_then_its_end(void)
         (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_profile_wake, .seen = seen,
                          .milliseconds_u64 = until - now);
     }
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "out here", .other_cap = POOL_BYTES}));
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "err here", .other_cap = POOL_BYTES}));
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
-                                                        .cap = sizeof(s_profile_reports),
+                                                        .cap = EMBED_SIZEOF(s_profile_reports),
+                                                        .other = "out here",
+                                                        .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
+                                                        .cap = EMBED_SIZEOF(s_profile_reports),
+                                                        .other = "err here",
+                                                        .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
+                                                        .cap = EMBED_SIZEOF(s_profile_reports),
                                                         .other = "The run ended.",
                                                         .other_cap = POOL_BYTES}));
 }

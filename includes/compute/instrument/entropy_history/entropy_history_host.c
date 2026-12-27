@@ -19,7 +19,7 @@ long entropy_history_project(const EntropyHistoryProjectRequest *request, unsign
     const unsigned long long voxels = request->extent[1] * request->extent[2] * request->extent[3];
     // the cloud sums from 0, as the cell of the device starts at 0; each voxel writes all of its windows of the history
     EMBED_CALL(memor.set, MemoriaCfg, .dst = history->cloud,
-               .bytes = (embed_word)(windows * windows * sizeof(unsigned long long)), .val = 0u);
+               .bytes = (embed_word)(windows * windows * EMBED_SIZEOF(unsigned long long)), .val = 0u);
     unsigned long long breaks = 0ULL;
     for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
     {

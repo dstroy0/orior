@@ -40,14 +40,14 @@ void command_line_help_wrap(const CommandLineTextEachCtx *args)
 {
     const char *text = args->text;
     char line_text[CLI_HELP_ROW * 2u];
-    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+    VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
     unsigned long long characters = 0ULL;
     int any = 0;
     const char *word_text = text;
     for (;;)
     {
         const char *const space = cellul.chr(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES, .byte = ' '});
-        const unsigned long long size = (space != NULL)
+        const unsigned long long size = (space != EMBED_NULL)
                                             ? (unsigned long long)(space - word_text)
                                             : cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES});
         const unsigned long long length =
@@ -56,7 +56,7 @@ void command_line_help_wrap(const CommandLineTextEachCtx *args)
         if ((line.at > 0ULL) && (lead + characters + 1ULL + length > args->width))
         {
             char out[CLI_HELP_ROW * 2u + 128u];
-            VerbaLinea led = {out, sizeof(out), 0ULL};
+            VerbaLinea led = {out, EMBED_SIZEOF(out), 0ULL};
             for (unsigned long long at = 0ULL; at < lead; at += 1ULL)
             {
                 mmgr_line_ch(&led, ' ');
@@ -75,14 +75,14 @@ void command_line_help_wrap(const CommandLineTextEachCtx *args)
         }
         mmgr_line_put_n(&line, word_text, size);
         characters += length;
-        if (space == NULL)
+        if (space == EMBED_NULL)
         {
             break;
         }
         word_text = space + 1;
     }
     char out[CLI_HELP_ROW * 2u + 128u];
-    VerbaLinea led = {out, sizeof(out), 0ULL};
+    VerbaLinea led = {out, EMBED_SIZEOF(out), 0ULL};
     for (unsigned long long at = 0ULL, lead = any ? args->indent : 0ULL; at < lead; at += 1ULL)
     {
         mmgr_line_ch(&led, ' ');
@@ -106,7 +106,7 @@ static void help_adjacent(const EachLineSizeCfg *args)
 {
     unsigned long long size = args->size;
     CliHelpLines *const lines = args->context;
-    const char *const left = ((lines->count == 0u) && (lines->left != NULL)) ? lines->left : "";
+    const char *const left = ((lines->count == 0u) && (lines->left != EMBED_NULL)) ? lines->left : "";
     mmgr_line_put(lines->out, "  ");
     mmgr_line_put(lines->out, left);
     for (unsigned long long at = EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = left,
@@ -129,13 +129,13 @@ typedef struct
     VerbaLinea *out;
     int quoted;
 } CommandLineHelpCtx;
-// a row of the help: where `made->out` is NULL its usage counted toward the left column's width, else written
+// a row of the help: where `made->out` is EMBED_NULL its usage counted toward the left column's width, else written
 EMBED_INLINE void help_row(const CommandLineHelpCtx *args)
 {
     const unsigned long long characters =
         EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = args->usage,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->usage, .cap = POOL_BYTES}));
-    if (args->made->out == NULL)
+    if (args->made->out == EMBED_NULL)
     {
         if ((characters <= CLI_HELP_COLUMN) && (characters > args->made->pad))
         {
@@ -149,7 +149,7 @@ EMBED_INLINE void help_row(const CommandLineHelpCtx *args)
         EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = args->usage,
                    .width = HELP_WIDTH - 2ULL, .indent = 2ULL, .each = help_alone, .context = args->made->out);
     }
-    CliHelpLines lines = {alone ? NULL : args->usage, args->made->pad, args->made->out, 0u};
+    CliHelpLines lines = {alone ? EMBED_NULL : args->usage, args->made->pad, args->made->out, 0u};
     EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = args->desc,
                .width = HELP_WIDTH - args->made->pad - 4ULL, .indent = 0ULL, .each = help_adjacent, .context = &lines);
 }
@@ -173,13 +173,13 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
         EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = word_text);
         const unsigned int count = menu_items_count(&(MenusCfg){.menu = menu});
         CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = count});
-        const unsigned int items = (rows != NULL)
+        const unsigned int items = (rows != EMBED_NULL)
                                        ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
                                                     .menu = menu, .items = rows, .capacity = count)
                                        : 0u;
         for (unsigned int at = 0u; at < items; at += 1u)
         {
-            VerbaLinea usage = {usage_text, sizeof(usage_text), 0ULL};
+            VerbaLinea usage = {usage_text, EMBED_SIZEOF(usage_text), 0ULL};
             mmgr_line_put(&usage, "imp ");
             mmgr_line_put(&usage, word_text);
             mmgr_line_ch(&usage, ' ');
@@ -189,7 +189,7 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
             usage.at = EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = usage_text,
                                   .size = mmgr_line_ok(&usage) ? usage.at : 0ULL);
             (void)mmgr_line_finish(&usage);
-            VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
+            VerbaLinea desc = {desc_buf, EMBED_SIZEOF(desc_buf), 0ULL};
             mmgr_line_put(&desc, rows[at].console ? "" : "* ");
             mmgr_line_put(&desc, rows[at].label);
             (void)mmgr_line_finish(&desc);
@@ -202,7 +202,7 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
         {
             char split[LABEL_MAX_LEN];
             EMBED_CALL(commands_menu_split.menu_split, CommandsMenuSplitCfg, .menu = menu, .split = split);
-            VerbaLinea usage = {usage_text, sizeof(usage_text), 0ULL};
+            VerbaLinea usage = {usage_text, EMBED_SIZEOF(usage_text), 0ULL};
             mmgr_line_put(&usage, "imp ");
             mmgr_line_put(&usage, word_text);
             if (split[0] != '\0')
@@ -214,14 +214,14 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
             mmgr_line_put(&usage, " [job]");
             (void)mmgr_line_finish(&usage);
             char named[ERR_MSG_MAX_LEN];
-            VerbaLinea named_line = {named, sizeof(named), 0ULL};
+            VerbaLinea named_line = {named, EMBED_SIZEOF(named), 0ULL};
             for (unsigned int group = 0u; group < groups; group += 1u)
             {
                 mmgr_line_put(&named_line, (group > 0u) ? command_line_message("list.and") : "");
                 mmgr_line_put(&named_line, cell->groups[group]);
             }
             (void)mmgr_line_finish(&named_line);
-            VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
+            VerbaLinea desc = {desc_buf, EMBED_SIZEOF(desc_buf), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "command-line-help.group-jobs",
                                                    .out = &desc,
                                                    .names = (const char *const[]){"groups"},
@@ -246,13 +246,13 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
 // every row of the help, each passed to help_row
 static void help_rows(const CommandLineHelpCtx *args)
 {
-    CliHelpRowsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliHelpRowsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     help_rows_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
 }
@@ -260,7 +260,7 @@ static void help_rows(const CommandLineHelpCtx *args)
 void command_line_help(const CommandLineOutErrMsgShellCtx *args)
 {
     VerbaLinea *out = args->out;
-    CliHelpCreated made = {0ULL, NULL};
+    CliHelpCreated made = {0ULL, EMBED_NULL};
     EMBED_CALL(help_rows, CommandLineHelpCtx, .made = &made);
     made.pad = (made.pad > 0ULL) ? made.pad : CLI_HELP_COLUMN;
     made.out = out;
@@ -275,7 +275,7 @@ void command_line_keys(void)
     {
         const unsigned int total = menu_items_count(&(MenusCfg){.menu = menu});
         CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = total});
-        const unsigned int items = (rows != NULL)
+        const unsigned int items = (rows != EMBED_NULL)
                                        ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
                                                     .menu = menu, .items = rows, .capacity = total)
                                        : 0u;
@@ -307,7 +307,7 @@ void command_line_keys(void)
                 continue;
             }
             char line[LABEL_MAX_LEN * 3u];
-            VerbaLinea row = {line, sizeof(line), 0ULL};
+            VerbaLinea row = {line, EMBED_SIZEOF(line), 0ULL};
             mmgr_line_put(&row, "  ");
             mmgr_line_put(&row, rows[at].label);
             for (unsigned long long characters =
@@ -343,9 +343,10 @@ static void cli_next_words_with(const CommandLineNamedCtx *args, CliNextWordsCel
     }
     const unsigned int total = menu_items_count(&(MenusCfg){.menu = menu});
     CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = total});
-    const unsigned int items = (rows != NULL) ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                                           .menu = menu, .items = rows, .capacity = total)
-                                              : 0u;
+    const unsigned int items = (rows != EMBED_NULL)
+                                   ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
+                                                .menu = menu, .items = rows, .capacity = total)
+                                   : 0u;
     for (unsigned int at = 0u; at < items; at += 1u)
     {
         EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = rows[at].command);
@@ -354,7 +355,7 @@ static void cli_next_words_with(const CommandLineNamedCtx *args, CliNextWordsCel
     char group[1][LABEL_MAX_LEN];
     char root_text[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if ((EMBED_CALL(commands_menu_groups.menu_groups, CommandsMenuGroupsCfg, .menu = menu, .groups = group,
                     .capacity = 1u) == 0u) ||
         !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
@@ -385,19 +386,19 @@ static void cli_next_words_with(const CommandLineNamedCtx *args, CliNextWordsCel
         {
             EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = subject);
         }
-        memor.cpy(&(MemoriaCfg){.dst = last, .src = subject, .bytes = sizeof(last)});
+        memor.cpy(&(MemoriaCfg){.dst = last, .src = subject, .bytes = EMBED_SIZEOF(last)});
     }
 }
 
 void command_line_next_words(const CommandLineNamedCtx *args)
 {
-    CliNextWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliNextWordsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_next_words_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
 }
@@ -409,7 +410,7 @@ EMBED_INLINE void help_first(const CommandLineHelpCtx *args)
     const unsigned int count = command_line_rows_count(&(MenusCfg){.list = line_list()});
     CommandLineItem *const own_rows = command_line_items_alloc(&(MenusCfg){.count = count});
     const unsigned int own =
-        (own_rows != NULL)
+        (own_rows != EMBED_NULL)
             ? command_line_menu_rows(&(MenusCfg){.list = line_list(), .items = own_rows, .capacity = count})
             : 0u;
     const char *const between = args->quoted ? ", " : " ";

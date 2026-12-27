@@ -8,10 +8,10 @@ void executables_order(const ExecutablesFoundCtx *args)
 {
     g_platform_guard->buf_release(args->found->order, g_executables_owner);
     args->found->order = (args->found->count != 0u)
-                             ? g_platform_guard->temporary_buf_alloc(args->found->count * sizeof(*args->found->order),
-                                                                     g_executables_owner)
-                             : NULL;
-    if (args->found->order == NULL)
+                             ? g_platform_guard->temporary_buf_alloc(
+                                   args->found->count * EMBED_SIZEOF(*args->found->order), g_executables_owner)
+                             : EMBED_NULL;
+    if (args->found->order == EMBED_NULL)
     {
         args->found->count = 0u;
         return;

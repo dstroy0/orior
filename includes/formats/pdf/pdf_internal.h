@@ -21,7 +21,7 @@
 
 // ---- the values ----
 
-// A value of the file: the text that holds it, and its range there. `bytes` is NULL for no value
+// A value of the file: the text that holds it, and its range there. `bytes` is EMBED_NULL for no value
 typedef struct
 {
     const unsigned char *bytes;
@@ -104,7 +104,7 @@ typedef struct
     const unsigned char *(*face)(unsigned int style, unsigned long long *size);
 } PdfDocument;
 
-// A cell of `bytes` bytes that the document gives back. NULL where the pool cannot meet it
+// A cell of `bytes` bytes that the document gives back. EMBED_NULL where the pool cannot meet it
 void *pdf_taken(PdfDocument *document, unsigned long long bytes);
 // The cells taken since the document had `cells` of them given back, but those that stay
 void pdf_let(PdfDocument *document, unsigned int cells);
@@ -155,15 +155,14 @@ unsigned int pdf_stream(PdfDocument *document, PdfValue value, const unsigned ch
 // The bytes of that stream as they stand in the file. 1, or 0 where `value` has no stream
 int pdf_stream_found(PdfDocument *document, PdfValue value, const unsigned char **out, unsigned long long *size);
 // The content of the page decoded, with a blank between two streams. 1, or 0 where it does not read
-int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned char **bytes,
-                     unsigned long long *size);
+int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned char **bytes, unsigned long long *size);
 // The `size` bytes of `bytes` through the filters of `dictionary`, as pdf_stream gives them. An image inside a content
 // names its keys short
 unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsigned char *bytes,
                          unsigned long long size, const unsigned char **out, unsigned long long *out_size);
 
-// The data of the filter CCITTFaxDecode with the options `options` decoded into rows of one bit a pixel, in a cell of the
-// document. NULL where the options or the pool do not give it (pdf_fax.c)
+// The data of the filter CCITTFaxDecode with the options `options` decoded into rows of one bit a pixel, in a cell of
+// the document. EMBED_NULL where the options or the pool do not give it (pdf_fax.c)
 const unsigned char *pdf_fax(PdfDocument *document, PdfValue options, const unsigned char *bytes,
                              unsigned long long size, unsigned long long *out_size);
 
@@ -201,7 +200,8 @@ PdfSpace pdf_space(PdfDocument *document, PdfValue resources, PdfValue value);
 void pdf_space_begun(const PdfSpace *space, float *value);
 // the opaque color that the components `value` have in `space`
 Color pdf_color(PdfDocument *document, const PdfSpace *space, const float *value);
-// The function `function` of the `inputs` numbers of `in`, into `out`, at most `capacity` of them. Each function of an array gives one number. The result is their count
+// The function `function` of the `inputs` numbers of `in`, into `out`, at most `capacity` of them. Each function of an
+// array gives one number. The result is their count
 unsigned int pdf_function(PdfDocument *document, PdfValue function, const float *in, unsigned int inputs, float *out,
                           unsigned int capacity);
 
@@ -227,7 +227,8 @@ typedef struct
 int pdf_path_taken(PdfDocument *document, PdfPath *path, unsigned long long steps, unsigned long long points);
 void pdf_path_step(PdfPath *path, unsigned int step, const float *points);
 
-// The part of the raster that a draw can write. It is a box in pixels, and the mask of the clips by its place counted from 1, 0 for none
+// The part of the raster that a draw can write. It is a box in pixels, and the mask of the clips by its place counted
+// from 1, 0 for none
 typedef struct
 {
     int left;
@@ -240,8 +241,8 @@ typedef struct
 // The most masks at once. Each has a byte for each pixel of the raster
 #define PDF_MASKS 32u
 
-// What a path fills with. It is `color` where `at` is NULL. Else `at` gives the color of the pixel at `x` and `y`, with
-// its alpha, from `source`. `alpha` goes over either
+// What a path fills with. It is `color` where `at` is EMBED_NULL. Else `at` gives the color of the pixel at `x` and
+// `y`, with its alpha, from `source`. `alpha` goes over either
 typedef struct PdfPaint PdfPaint;
 struct PdfPaint
 {
@@ -366,8 +367,8 @@ unsigned int pdf_cff_named(const PdfCff *cff, const char *name, unsigned int len
 // the glyph that the font's own encoding gives the code `code`
 unsigned int pdf_cff_code(const PdfCff *cff, unsigned int code);
 
-// A program of a font of Type 1: its place in the plain part of the font, and its count of bytes. The program of a glyph
-// has the place of its name too
+// A program of a font of Type 1: its place in the plain part of the font, and its count of bytes. The program of a
+// glyph has the place of its name too
 typedef struct
 {
     unsigned long long at;
@@ -398,15 +399,16 @@ unsigned int pdf_type1_named(const PdfType1 *font, const char *name, unsigned in
 // the outline of that glyph put into `path` through `matrix`, from the units of the glyph to pixels
 void pdf_type1_outline(const PdfType1 *font, unsigned int glyph, const float *matrix, PdfPath *path);
 
-// The names of the glyphs (pdf_names.c). The name of the code `code` in the encoding `encoding`, NULL where it has none
+// The names of the glyphs (pdf_names.c). The name of the code `code` in the encoding `encoding`, EMBED_NULL where it
+// has none
 #define PDF_ENCODING_STANDARD 0u
 #define PDF_ENCODING_WIN 1u
 #define PDF_ENCODING_MAC 2u
 const char *pdf_code_name(unsigned int encoding, unsigned int code);
-// the name of the standard string `string` of CFF, NULL past the names of the Latin glyphs
+// the name of the standard string `string` of CFF, EMBED_NULL past the names of the Latin glyphs
 const char *pdf_standard_string(unsigned int string);
-// The character of the code `code` in the font Symbol or in ZapfDingbats, which have encodings of their own. The result is
-// 0 where the font has none
+// The character of the code `code` in the font Symbol or in ZapfDingbats, which have encodings of their own. The result
+// is 0 where the font has none
 #define PDF_SYMBOLS_GREEK 1u
 #define PDF_SYMBOLS_DINGBATS 2u
 unsigned int pdf_symbol_character(unsigned int symbols, unsigned int code);
@@ -424,12 +426,12 @@ unsigned int pdf_name_character(const char *name, unsigned int length);
 // One font of the page. It holds its dictionary, which names it, and its kind. `wide` is 1 where a code has two bytes.
 // `advance` holds the width of each code or CID in thousandths, `advances` of them, and `otherwise` that of any other.
 //
-// `glyph` gives the glyph of each code of a font of one byte. `code_cid` gives the CID of a code of two bytes, NULL
-// where the code is the CID. `cid_glyph` gives the glyph of a CID, two bytes each.
+// `glyph` gives the glyph of each code of a font of one byte. `code_cid` gives the CID of a code of two bytes,
+// EMBED_NULL where the code is the CID. `cid_glyph` gives the glyph of a CID, two bytes each.
 //
 // `faced` is 1 for a font that the file does not hold, whose glyphs are those of a face of the caller. `narrowed`
-// then gives the part of its width that the glyph of each code keeps, thus no glyph is wider than its place. `disc` is 1
-// where the face stands for ZapfDingbats, whose disc keeps its own size
+// then gives the part of its width that the glyph of each code keeps, thus no glyph is wider than its place. `disc` is
+// 1 where the face stands for ZapfDingbats, whose disc keeps its own size
 typedef struct
 {
     PdfValue dictionary;
@@ -453,7 +455,7 @@ typedef struct
     float matrix[6];
 } PdfFont;
 
-// The font of the dictionary `dictionary`, read once for the document. NULL where the pool cannot meet its cell
+// The font of the dictionary `dictionary`, read once for the document. EMBED_NULL where the pool cannot meet its cell
 #define PDF_FONTS 512u
 typedef struct
 {
@@ -465,10 +467,10 @@ typedef struct
 PdfFont *pdf_font(PdfDocument *document, PdfFonts *fonts, PdfValue dictionary);
 // the glyph of the code `code`, and its CID, which names its width, into `cid`
 unsigned int pdf_font_glyph(const PdfFont *font, unsigned int code, unsigned int *cid);
-// the outline of `glyph` of `font`, which `code` gave, put into `path` through `matrix`, from the font's own units over its
-// em to pixels
-void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, unsigned int code,
-                      const float *matrix, PdfPath *path);
+// the outline of `glyph` of `font`, which `code` gave, put into `path` through `matrix`, from the font's own units over
+// its em to pixels
+void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, unsigned int code, const float *matrix,
+                      PdfPath *path);
 
 // ---- the images ----
 

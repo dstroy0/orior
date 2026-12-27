@@ -31,7 +31,7 @@ EMBED_INLINE void executables_lit(const ExecutablesStepsCtx *args)
 {
     Catalog *catalog = args->catalog;
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = args->text,
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 // an argument of the words listed, `count` of them, where the param `key`'s value is `value`
@@ -39,7 +39,7 @@ EMBED_INLINE void executables_when(const ExecutablesStepsCtx *args)
 {
     Catalog *catalog = args->catalog;
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WHEN, .a = args->key,
-               .b = args->value, .c = NULL, .d = NULL, .separated = 0);
+               .b = args->value, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         EMBED_CALL(catalog_word_table.word_text, CatalogWordCfg, .catalog = catalog, .word_text = args->words[at]);
@@ -92,7 +92,7 @@ int executables_job_begin(const ExecutablesRootCtx *args)
     EMBED_CALL(script_get, ExecutablesStepsCtx, .root = args->root, .exe = args->exe, .out = script);
     EMBED_CALL(executables_out_internal.folder_get, ExecutablesOutCtx, .root = args->root, .script = args->exe->script,
                .out = folder);
-    VerbaLinea about = {about_text, sizeof(about_text), 0ULL};
+    VerbaLinea about = {about_text, EMBED_SIZEOF(about_text), 0ULL};
     if (args->exe->type == TYPE_CARGO)
     {
         command_line_message_put(&(MessageCfg){.id = "executables-steps.cargo-builds",
@@ -158,7 +158,7 @@ int executables_job_begin(const ExecutablesRootCtx *args)
     }
     mmgr_line_finish(&about);
     char id[PATH_MAX_LEN + NAME_MAX_LEN];
-    VerbaLinea named = {id, sizeof(id), 0ULL};
+    VerbaLinea named = {id, EMBED_SIZEOF(id), 0ULL};
     mmgr_line_put(&named, "executable/");
     mmgr_line_put(&named, script);
     mmgr_line_ch(&named, ':');
@@ -176,7 +176,7 @@ EMBED_INLINE void cargo_steps(const ExecutablesStepsCtx *args)
     Catalog *catalog = args->catalog;
     static const char *const s_vv[1] = {"-vv"};
     char remap[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {remap, sizeof(remap), 0ULL};
+    VerbaLinea line = {remap, EMBED_SIZEOF(remap), 0ULL};
     mmgr_line_put(&line, "build.rustflags=['--remap-path-prefix=");
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "=.']");
@@ -184,21 +184,21 @@ EMBED_INLINE void cargo_steps(const ExecutablesStepsCtx *args)
     const char *const release[2] = {"--config", remap};
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "rust", .program = "cargo");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FOLDER,
-               .a = args->folder, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = args->folder, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "build");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--bin");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->exe->name);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG,
-               .a = "--profile", .b = "profile", .c = NULL, .d = NULL, .separated = 0);
+               .a = "--profile", .b = "profile", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG_BUT,
-               .a = "--target", .b = "target", .c = "this machine", .d = NULL, .separated = 0);
+               .a = "--target", .b = "target", .c = "this machine", .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_when, ExecutablesStepsCtx, .catalog = catalog, .key = "profile", .value = "release",
                .words = release, .count = 2u);
     EMBED_CALL(executables_verbose, ExecutablesStepsCtx, .catalog = catalog, .words = s_vv, .count = 1u);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_CROSS, .a = "rust",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 // the steps of a CMake build. First the call requests the file API's query for its code model and toolchains, which the
@@ -221,33 +221,33 @@ EMBED_INLINE void cmake_steps(const ExecutablesStepsCtx *args)
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-E");
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = s_queries[at][0]);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND,
-                   .a = build, .b = "config", .c = s_queries[at][1], .d = NULL, .separated = 0);
+                   .a = build, .b = "config", .c = s_queries[at][1], .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-                   .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     }
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "cmake", .program = "cmake");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-S");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->folder);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-B");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND, .a = build,
-               .b = "config", .c = "", .d = NULL, .separated = 0);
+               .b = "config", .c = "", .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND,
-               .a = "-DCMAKE_BUILD_TYPE=", .b = "config", .c = "", .d = NULL, .separated = 0);
+               .a = "-DCMAKE_BUILD_TYPE=", .b = "config", .c = "", .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_verbose, ExecutablesStepsCtx, .catalog = catalog, .words = s_log, .count = 1u);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "cmake", .program = "cmake");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--build");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND, .a = build,
-               .b = "config", .c = "", .d = NULL, .separated = 0);
+               .b = "config", .c = "", .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--target");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->exe->name);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--config");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE, .a = "config",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_verbose, ExecutablesStepsCtx, .catalog = catalog, .words = s_verbose, .count = 1u);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 // the steps of a Meson build: its setup, and its compile, each without cl's folders where Meson sets up Visual
@@ -264,32 +264,32 @@ EMBED_INLINE void meson_steps(const ExecutablesStepsCtx *args)
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "setup");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--reconfigure");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND, .a = build,
-               .b = "buildtype", .c = "", .d = NULL, .separated = 0);
+               .b = "buildtype", .c = "", .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->folder);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND,
-               .a = "--buildtype=", .b = "buildtype", .c = "", .d = NULL, .separated = 0);
+               .a = "--buildtype=", .b = "buildtype", .c = "", .d = EMBED_NULL, .separated = 0);
     if (args->vsenv)
     {
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--vsenv");
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_UNPATH, .a = "cl",
-                   .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     }
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "meson", .program = "meson");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "compile");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-C");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_AROUND, .a = build,
-               .b = "buildtype", .c = "", .d = NULL, .separated = 0);
+               .b = "buildtype", .c = "", .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->exe->name);
     EMBED_CALL(executables_verbose, ExecutablesStepsCtx, .catalog = catalog, .words = s_verbose, .count = 1u);
     if (args->vsenv)
     {
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_UNPATH, .a = "cl",
-                   .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     }
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 // the step of a Go build, into build/exe/<GOOS>-<GOARCH>/ under the tree's top folder
@@ -300,16 +300,16 @@ EMBED_INLINE void go_steps(const ExecutablesStepsCtx *args)
     static const char s_out[] = "build/exe/{GOOS}-{GOARCH}/";
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "go", .program = "go");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_ENV, .a = "GOOS",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_ENV, .a = "GOARCH",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_ENV_BUT,
-               .a = "CGO_ENABLED", .b = "as Go chooses", .c = NULL, .d = NULL, .separated = 0);
+               .a = "CGO_ENABLED", .b = "as Go chooses", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_CROSS, .a = "go",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "build");
     char out[PATH_MAX_LEN];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->folder, .other = ".", .cap = POOL_BYTES}))
     {
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-C");
@@ -324,11 +324,11 @@ EMBED_INLINE void go_steps(const ExecutablesStepsCtx *args)
     EMBED_CALL(executables_verbose, ExecutablesStepsCtx, .catalog = catalog, .words = s_verbose, .count = 2u);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-o");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FORMAT, .a = out,
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog,
                .text = (args->exe->detail[0] != '\0') ? args->exe->detail : ".");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 // the step of a .NET build, a build of its files or a publish of one file with its native libraries inside it
@@ -347,9 +347,9 @@ EMBED_INLINE void dotnet_steps(const ExecutablesStepsCtx *args)
                                      "-p:IncludeNativeLibrariesForSelfExtract=true"};
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "dotnet", .program = "dotnet");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SET,
-               .a = "DOTNET_CLI_TELEMETRY_OPTOUT", .b = "1", .c = NULL, .d = NULL, .separated = 0);
+               .a = "DOTNET_CLI_TELEMETRY_OPTOUT", .b = "1", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SET,
-               .a = "DOTNET_NOLOGO", .b = "1", .c = NULL, .d = NULL, .separated = 0);
+               .a = "DOTNET_NOLOGO", .b = "1", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_when, ExecutablesStepsCtx, .catalog = catalog, .key = "output", .value = "files",
                .words = s_build, .count = 1u);
     EMBED_CALL(executables_when, ExecutablesStepsCtx, .catalog = catalog, .key = "output", .value = "one file",
@@ -357,14 +357,14 @@ EMBED_INLINE void dotnet_steps(const ExecutablesStepsCtx *args)
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->script);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-c");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE,
-               .a = "configuration", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = "configuration", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_when, ExecutablesStepsCtx, .catalog = catalog, .key = "output", .value = "one file",
                .words = one_file, .count = 6u);
     EMBED_CALL(executables_when, ExecutablesStepsCtx, .catalog = catalog, .key = "configuration", .value = "Release",
                .words = s_ci, .count = 1u);
     EMBED_CALL(executables_verbose, ExecutablesStepsCtx, .catalog = catalog, .words = s_detailed, .count = 2u);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 // the steps of a Node bin's build, by the one that the job's `with` names. That is Node's own single executable, run as
@@ -374,14 +374,14 @@ EMBED_INLINE void npm_steps(const ExecutablesStepsCtx *args)
     Catalog *catalog = args->catalog;
     static const char *const s_debug[1] = {"--log-level=debug"};
     char out[PATH_MAX_LEN];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&line, "build/exe/");
     mmgr_line_put(&line, args->exe->name);
     mmgr_line_finish(&line);
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_ORIOR,
-               .text = NULL, .tool_program = NULL, .system = 0);
+               .text = EMBED_NULL, .tool_program = EMBED_NULL, .system = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_ONLY, .a = "with",
-               .b = "node", .c = NULL, .d = NULL, .separated = 0);
+               .b = "node", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "sea");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->exe->detail);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = out);
@@ -390,20 +390,20 @@ EMBED_INLINE void npm_steps(const ExecutablesStepsCtx *args)
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "module");
     }
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "bun", .program = "bun");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_ONLY, .a = "with",
-               .b = "bun", .c = NULL, .d = NULL, .separated = 0);
+               .b = "bun", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "build");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--compile");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->exe->detail);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "--outfile");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = out);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(steps_tool, ExecutablesStepsCtx, .catalog = catalog, .tool = "deno", .program = "deno");
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_ONLY, .a = "with",
-               .b = "deno", .c = NULL, .d = NULL, .separated = 0);
+               .b = "deno", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "compile");
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = "-A");
     if (args->exe->commonjs)
@@ -415,7 +415,7 @@ EMBED_INLINE void npm_steps(const ExecutablesStepsCtx *args)
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = out);
     EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = catalog, .text = args->exe->detail);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SOURCE_DATE,
-               .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }
 
 void executables_steps(const ExecutablesRootCtx *args)
@@ -464,10 +464,10 @@ void executables_steps(const ExecutablesRootCtx *args)
         if (args->exe->optimize)
         {
             EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_AROUND,
-                       .a = "-Doptimize=", .b = "optimize", .c = "", .d = NULL, .separated = 0);
+                       .a = "-Doptimize=", .b = "optimize", .c = "", .d = EMBED_NULL, .separated = 0);
         }
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_SOURCE_DATE,
-                   .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     }
     case TYPE_PYINSTALLER: {
@@ -487,7 +487,7 @@ void executables_steps(const ExecutablesRootCtx *args)
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = args->catalog, .text = work);
         EMBED_CALL(executables_lit, ExecutablesStepsCtx, .catalog = args->catalog, .text = script);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_SOURCE_DATE,
-                   .a = NULL, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = EMBED_NULL, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     }
     case TYPE_NPM: {
@@ -499,11 +499,11 @@ void executables_steps(const ExecutablesRootCtx *args)
     }
     }
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog, .program = PROGRAM_CREATED,
-               .text = NULL, .tool_program = NULL, .system = 0);
+               .text = EMBED_NULL, .tool_program = EMBED_NULL, .system = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_ONLY,
-               .a = "then", .b = "run", .c = NULL, .d = NULL, .separated = 0);
+               .a = "then", .b = "run", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog, .program = PROGRAM_CREATED,
-               .text = NULL, .tool_program = NULL, .system = 1);
+               .text = EMBED_NULL, .tool_program = EMBED_NULL, .system = 1);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_ONLY,
-               .a = "then", .b = "run as the system runs it", .c = NULL, .d = NULL, .separated = 0);
+               .a = "then", .b = "run as the system runs it", .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
 }

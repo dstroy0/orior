@@ -103,7 +103,7 @@ typedef struct
 // R2D_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
 //
 // Then come the rows of the inspector and the row of the edit, R2D_GAME_EDITOR_NONE for none. Then the text of the
-// field of the edit and its bytes, and the reason that the field refused its last text, NULL for none.
+// field of the edit and its bytes, and the reason that the field refused its last text, EMBED_NULL for none.
 //
 // Then come the points of the shapes of the selection and the selected point, R2D_GAME_EDITOR_NONE for none. Then
 // comes the count of the bodies of the physics of the room.

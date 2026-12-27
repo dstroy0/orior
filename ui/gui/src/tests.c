@@ -92,7 +92,7 @@ EMBED_INLINE Rect tests_action_rect(const TestsCtx *args)
         return (Rect){bar.x + bar.width - pad - width, y, width, height};
     }
     int x = bar.x + pad;
-    for (unsigned int at = 0u; at < sizeof(s_actions) / sizeof(s_actions[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_actions) / EMBED_SIZEOF(s_actions[0]); at += 1u)
     {
         const int width =
             (int)(EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size,
@@ -135,7 +135,7 @@ static void tests_head_draw(const GuiPaneCfg *args)
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
     const unsigned int radius = (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 6);
     const Color ground = FRAME_FADED(args->palette->editor_background, frame->side_share);
-    for (unsigned int at = 0u; at < sizeof(s_actions) / sizeof(s_actions[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_actions) / EMBED_SIZEOF(s_actions[0]); at += 1u)
     {
         const unsigned int which = s_actions[at].which;
         const Rect button = EMBED_CALL(tests_action_rect, TestsCtx, .pane = args, .which = which);
@@ -223,9 +223,9 @@ static unsigned int tests_head_hit(const GuiPaneCfg *args)
 static void tests_action(const GuiPaneCfg *args)
 {
     const char *const command = EMBED_CALL(cli_pane_commands.tests, CliPaneCommandsCfg, .which = args->which);
-    if ((command[0] != '\0') && (args->command_run != NULL))
+    if ((command[0] != '\0') && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, command, NULL, 0u);
+        (void)args->command_run(args->context, command, EMBED_NULL, 0u);
     }
 }
 
@@ -360,7 +360,7 @@ static void tests_row_draw(const GuiPaneCfg *args)
                 continue;
             }
             char digits[16];
-            VerbaLinea count = {digits, sizeof(digits), 0ULL};
+            VerbaLinea count = {digits, EMBED_SIZEOF(digits), 0ULL};
             mmgr_line_decimal(&count, counts[at], 1u);
             const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
                                            .size = count_size, .text = digits, .length = count.at);
@@ -394,7 +394,7 @@ static void tests_row_draw(const GuiPaneCfg *args)
         if (row.milliseconds != 0u)
         {
             char digits[24];
-            VerbaLinea time = {digits, sizeof(digits), 0ULL};
+            VerbaLinea time = {digits, EMBED_SIZEOF(digits), 0ULL};
             EMBED_CALL(tests_time_write, TestsCtx, .which = row.milliseconds, .line = &time);
             const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                                            .size = where_size, .text = digits, .length = time.at);
@@ -427,7 +427,7 @@ static void tests_row_draw(const GuiPaneCfg *args)
     }
     case CLI_TESTS_ROW_COVER_HEAD: {
         char text[96];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         const unsigned int could = row.passed + row.failed;
         mmgr_line_put(&line, "Coverage: ");
         mmgr_line_decimal(&line, (could != 0u) ? ((100u * row.passed) + (could / 2u)) / could : 0u, 1u);
@@ -443,7 +443,7 @@ static void tests_row_draw(const GuiPaneCfg *args)
         const unsigned int total = row.passed + row.failed;
         const unsigned int share = (total != 0u) ? ((100u * row.passed) + (total / 2u)) / total : 0u;
         char digits[8];
-        VerbaLinea percent = {digits, sizeof(digits), 0ULL};
+        VerbaLinea percent = {digits, EMBED_SIZEOF(digits), 0ULL};
         mmgr_line_decimal(&percent, share, 1u);
         mmgr_line_ch(&percent, '%');
         const int percent_width = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 36);
@@ -502,7 +502,7 @@ static int tests_press(const GuiPaneCfg *args)
     }
     // the path outlives the row, which is this call's
     static char s_pressed_path[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = s_pressed_path, .src = row.path_copied, .bytes = sizeof(s_pressed_path)});
+    memor.cpy(&(MemoriaCfg){.dst = s_pressed_path, .src = row.path_copied, .bytes = EMBED_SIZEOF(s_pressed_path)});
     *args->open_out = (GuiPaneOpen){s_pressed_path, {row.line, 0ULL}, 1};
     return 1;
 }
@@ -516,14 +516,14 @@ static void tests_read(const GuiPaneCfg *args)
     }
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *tests_row_text(const GuiPaneCfg *args)
 {
     static CliTestsRow s_named;
     if (!EMBED_CALL(cli_tests_pane.row, CliTestsPaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.name_length;
     return s_named.name;

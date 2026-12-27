@@ -56,7 +56,7 @@ void bar_mark_draw(const BarMarkCfg *args)
     const unsigned int side = (unsigned int)square.width;
     const RasterMask *const mark =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = args->name, .size = side, .stroke = args->line * (float)side);
-    if ((mark != NULL) && (mark->cover != NULL))
+    if ((mark != EMBED_NULL) && (mark->cover != EMBED_NULL))
     {
         // the raster's sides are far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .mask_bits = mark,

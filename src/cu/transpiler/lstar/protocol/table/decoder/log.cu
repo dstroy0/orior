@@ -19,7 +19,7 @@ static int log_record_joined(const QryRecord *record, unsigned long long *size)
     {
         return 1;
     }
-    if (record->blob_length > (sizeof(s_log) - *size))
+    if (record->blob_length > (EMBED_SIZEOF(s_log) - *size))
     {
         return 0;
     }
@@ -36,9 +36,9 @@ static unsigned long long log_joined(const char *qry)
 {
     unsigned long long size = 0ULL;
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     int whole = 1;
-    if (qry_member_run() != NULL)
+    if (qry_member_run() != EMBED_NULL)
     {
         while (whole && qry_member_read(&at, &record))
         {
@@ -48,11 +48,11 @@ static unsigned long long log_joined(const char *qry)
     }
     unsigned long long mapped = 0ULL;
     const unsigned char *const bytes = platform_file_mapped(qry, &mapped);
-    while (whole && (bytes != NULL) && qry_record_read(bytes, mapped, &at, &record))
+    while (whole && (bytes != EMBED_NULL) && qry_record_read(bytes, mapped, &at, &record))
     {
         whole = log_record_joined(record, &size);
     }
-    whole = whole && (bytes != NULL) && (at == mapped);
+    whole = whole && (bytes != EMBED_NULL) && (at == mapped);
     platform_file_unmapped(bytes, mapped);
     return whole ? size : QRY_MEMBER_UNREAD;
 }
@@ -144,8 +144,8 @@ static int key_order(const void *left, const void *right)
 // order of its key. 1, or 0 where the pool cannot meet a cell
 static int pairs_gathered(Decoding *decoding, CarrierPiece log, unsigned long long count)
 {
-    DecoderKey *const keys = (DecoderKey *)decoder_cell(count, sizeof(DecoderKey));
-    if (keys == NULL)
+    DecoderKey *const keys = (DecoderKey *)decoder_cell(count, EMBED_SIZEOF(DecoderKey));
+    if (keys == EMBED_NULL)
     {
         return 0;
     }
@@ -181,7 +181,7 @@ static int pairs_gathered(Decoding *decoding, CarrierPiece log, unsigned long lo
             filled += 1ULL;
         }
     }
-    if (!decoder_sorted(keys, filled, sizeof(DecoderKey), key_order))
+    if (!decoder_sorted(keys, filled, EMBED_SIZEOF(DecoderKey), key_order))
     {
         platform_cell_released(keys, platform_place_g_program_owner);
         return 0;
@@ -191,8 +191,8 @@ static int pairs_gathered(Decoding *decoding, CarrierPiece log, unsigned long lo
     {
         unique += ((each == 0ULL) || (key_order(&keys[each - 1ULL], &keys[each]) != 0)) ? 1ULL : 0ULL;
     }
-    decoding->pairs = (DecoderPair *)decoder_cell(unique, sizeof(DecoderPair));
-    if (decoding->pairs == NULL)
+    decoding->pairs = (DecoderPair *)decoder_cell(unique, EMBED_SIZEOF(DecoderPair));
+    if (decoding->pairs == EMBED_NULL)
     {
         platform_cell_released(keys, platform_place_g_program_owner);
         return 0;
@@ -225,7 +225,7 @@ DecoderPair *Decoding::pair_of(const DecoderKey &key) const
             high = middle;
         }
     }
-    return ((low < pair_count) && (key_order(&pairs[low].key, &key) == 0)) ? &pairs[low] : NULL;
+    return ((low < pair_count) && (key_order(&pairs[low].key, &key) == 0)) ? &pairs[low] : EMBED_NULL;
 }
 
 // What the main read of the log carries from line to line. What the last query came back as, and 1 where the part
@@ -246,7 +246,8 @@ struct LogState
 static void choice_read(Decoding *decoding, CarrierPiece line, LogState *state)
 {
     const unsigned long long word = decoder_hex(carrier_after(line, 7u));
-    if (((word & state->lower_flag) != 0ULL) && ((word & state->answer_flags) != 0ULL) && (state->choosing != NULL))
+    if (((word & state->lower_flag) != 0ULL) && ((word & state->answer_flags) != 0ULL) &&
+        (state->choosing != EMBED_NULL))
     {
         state->choosing->witnessed = 1;
     }
@@ -256,7 +257,7 @@ static void choice_read(Decoding *decoding, CarrierPiece line, LogState *state)
         {
             continue;
         }
-        if (state->choosing != NULL)
+        if (state->choosing != EMBED_NULL)
         {
             state->choosing->choice[flag_at] += 1u;
             state->choosing->choice_held |= 1ULL << flag_at;
@@ -271,7 +272,7 @@ static void facts_read(Decoding *decoding, CarrierPiece line, LogState *state)
 {
     DecoderPair *const pair = decoding->pair_of(facts_key(line));
     state->choosing = pair;
-    if (pair == NULL)
+    if (pair == EMBED_NULL)
     {
         return;
     }
@@ -281,7 +282,7 @@ static void facts_read(Decoding *decoding, CarrierPiece line, LogState *state)
     for (unsigned int at = 2u; at < words.count; at += 1u)
     {
         char set[256];
-        VerbaLinea set_line = mmgr_line_over(set, sizeof(set));
+        VerbaLinea set_line = mmgr_line_over(set, EMBED_SIZEOF(set));
         (void)mmgr_line_put_n(&set_line, words.word[at].text, words.word[at].length);
         mmgr_line_put(&set_line, "_coherence");
         const embed_word length = mmgr_line_finish(&set_line);
@@ -301,7 +302,7 @@ static void facts_read(Decoding *decoding, CarrierPiece line, LogState *state)
 // reads
 static void log_line_read(Decoding *decoding, CarrierPiece line, LogState *state)
 {
-    LoggedPut *const last = (decoding->put_count != 0ULL) ? &decoding->puts[decoding->put_count - 1ULL] : NULL;
+    LoggedPut *const last = (decoding->put_count != 0ULL) ? &decoding->puts[decoding->put_count - 1ULL] : EMBED_NULL;
     CarrierPiece to;
     CarrierPiece from;
     CarrierPiece address;
@@ -313,7 +314,7 @@ static void log_line_read(Decoding *decoding, CarrierPiece line, LogState *state
     {
         facts_read(decoding, line, state);
     }
-    else if ((last != NULL) && decoder_begins(line, "binds"))
+    else if ((last != EMBED_NULL) && decoder_begins(line, "binds"))
     {
         decoding->pairs[last->pair].metas |= decoder_name_bit(carrier_piece_of("structural_coherence"));
     }
@@ -336,12 +337,12 @@ static void log_line_read(Decoding *decoding, CarrierPiece line, LogState *state
     else if (log_put_line(line, &to, &from, &address))
     {
         DecoderPair *const pair = decoding->pair_of(decoder_key(from, to));
-        if (last != NULL)
+        if (last != EMBED_NULL)
         {
             // the lines beneath the put above end where this line begins
             last->block.length = (embed_word)(line.text - last->block.text);
         }
-        if (pair != NULL)
+        if (pair != EMBED_NULL)
         {
             LoggedPut *const put = &decoding->puts[decoding->put_count];
             decoding->put_count += 1ULL;
@@ -394,7 +395,7 @@ static void log_counted(CarrierPiece log, unsigned long long *puts, unsigned lon
 // does not read
 static int bridge_lines_read(Decoding *decoding, const char *klq)
 {
-    const unsigned char *bridge_bytes = NULL;
+    const unsigned char *bridge_bytes = EMBED_NULL;
     unsigned long long bridge_size = 0ULL;
     if (!qry_member_file_blob(klq, &bridge_bytes, &bridge_size))
     {
@@ -410,8 +411,8 @@ static int bridge_lines_read(Decoding *decoding, const char *klq)
     {
         lines += 1ULL;
     }
-    decoding->bridge = (CarrierPiece *)decoder_cell(lines, sizeof(CarrierPiece));
-    if (decoding->bridge == NULL)
+    decoding->bridge = (CarrierPiece *)decoder_cell(lines, EMBED_SIZEOF(CarrierPiece));
+    if (decoding->bridge == EMBED_NULL)
     {
         decoder_said(klq, ": the pool cannot meet the bridge's lines");
         return 0;
@@ -435,9 +436,9 @@ int Decoding::log_read(const char *qry, const char *klq)
     }
     char trace_path[PLATFORM_PATH_BYTES];
     char trace_why[QUERY_TRACE_GLOSS_BYTES];
-    VerbaLinea trace_error = mmgr_line_over(trace_why, sizeof(trace_why));
+    VerbaLinea trace_error = mmgr_line_over(trace_why, EMBED_SIZEOF(trace_why));
     const int trace_read =
-        query_trace_path(trace_path, sizeof(trace_path)) && query_trace_read(trace_path, &trace, &trace_error);
+        query_trace_path(trace_path, EMBED_SIZEOF(trace_path)) && query_trace_read(trace_path, &trace, &trace_error);
     (void)mmgr_line_finish(&trace_error);
     if (!trace_read)
     {
@@ -458,14 +459,14 @@ int Decoding::log_read(const char *qry, const char *klq)
     {
         key_room += decoder_begins(bridge[line_at], "pair ") ? 1ULL : 0ULL;
     }
-    puts = (LoggedPut *)decoder_cell(put_room, sizeof(LoggedPut));
-    case_sets = (CarrierPiece *)decoder_cell(case_room, sizeof(CarrierPiece));
-    if ((puts == NULL) || (case_sets == NULL) || !pairs_gathered(this, log, key_room))
+    puts = (LoggedPut *)decoder_cell(put_room, EMBED_SIZEOF(LoggedPut));
+    case_sets = (CarrierPiece *)decoder_cell(case_room, EMBED_SIZEOF(CarrierPiece));
+    if ((puts == EMBED_NULL) || (case_sets == EMBED_NULL) || !pairs_gathered(this, log, key_room))
     {
         decoder_said("the pool cannot meet the log's cells", "");
         return 1;
     }
-    LogState state = {{"", 0u}, 0, NULL, 0ULL, 0ULL, decoder_category_bits()};
+    LogState state = {{"", 0u}, 0, EMBED_NULL, 0ULL, 0ULL, decoder_category_bits()};
     // the pairs the lower witness answered: a choice of a link of a third form the part answered alike or apart
     state.lower_flag = query_trace_flag(&trace, "lower");
     state.answer_flags = query_trace_flag(&trace, "alike") | query_trace_flag(&trace, "apart");
@@ -505,8 +506,8 @@ static int cases_valued(const Decoding *decoding, ConceptCased *cased)
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
     {
         unsigned long long *const operands =
-            (pass == 1u) ? (unsigned long long *)decoder_cell(count, sizeof(unsigned long long)) : NULL;
-        if ((pass == 1u) && (operands == NULL))
+            (pass == 1u) ? (unsigned long long *)decoder_cell(count, EMBED_SIZEOF(unsigned long long)) : EMBED_NULL;
+        if ((pass == 1u) && (operands == EMBED_NULL))
         {
             return 0;
         }
@@ -521,7 +522,7 @@ static int cases_valued(const Decoding *decoding, ConceptCased *cased)
                 CarrierPiece operand;
                 while (carrier_piece_next(written, ',', &cut, &operand))
                 {
-                    if (operands != NULL)
+                    if (operands != EMBED_NULL)
                     {
                         operands[filled] = decoder_hex(operand);
                     }
@@ -530,7 +531,7 @@ static int cases_valued(const Decoding *decoding, ConceptCased *cased)
             }
         }
         count = filled;
-        if (operands != NULL)
+        if (operands != EMBED_NULL)
         {
             concept_values(operands, count, cased);
             platform_cell_released(operands, platform_place_g_program_owner);
@@ -568,7 +569,7 @@ static void put_answered(const Decoding *decoding, const LoggedPut *put, const C
     const CarrierPiece from_stem = operation_stem(s_view.from_text);
     const CarrierPiece to_stem = operation_stem(s_view.to_text);
     const int one_text = decoder_order(to_stem, from_stem) == 0;
-    if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = came.text, .cap = came.length, .byte = 'x') == NULL)
+    if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = came.text, .cap = came.length, .byte = 'x') == EMBED_NULL)
     {
         answers->alike |= one_text ? 1 : 2;
         put_view_ended(&s_view);
@@ -635,8 +636,8 @@ void Decoding::products_decoded(const char *engine)
 {
     static ConceptCased s_cased;
     concept_cased_ended(&s_cased);
-    PutOrder *const order = (PutOrder *)decoder_cell(put_count, sizeof(PutOrder));
-    if (!cases_valued(this, &s_cased) || (order == NULL))
+    PutOrder *const order = (PutOrder *)decoder_cell(put_count, EMBED_SIZEOF(PutOrder));
+    if (!cases_valued(this, &s_cased) || (order == EMBED_NULL))
     {
         decoder_said("the pool cannot meet the products' cells", "");
         platform_cell_released(order, platform_place_g_program_owner);
@@ -658,7 +659,7 @@ void Decoding::products_decoded(const char *engine)
         put_view_ended(&s_view);
     }
     // the puts by pair, each pair's in the order of the log, so that each pair decodes whole in its turn
-    (void)decoder_sorted(order, put_count, sizeof(PutOrder), put_order);
+    (void)decoder_sorted(order, put_count, EMBED_SIZEOF(PutOrder), put_order);
     static ConceptCased s_qualified;
     // one product for every pair in its turn, with the room of its rows kept from pair to pair
     ConceptProduct product;

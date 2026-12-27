@@ -91,24 +91,24 @@ EMBED_INLINE int settings_path(const ReportCtx *args)
 EMBED_INLINE unsigned int machine_settings(const ReportCtx *args)
 {
     Json *json = args->json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(settings_path, ReportCtx, .path = path)
                                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                         .size_pointer = &size, .owner = g_machine_owner)
-                                           : NULL;
+                                           : EMBED_NULL;
     // the code reads the file's bytes as its text
     const char *const text = (const char *)bytes;
     const unsigned int tokens =
-        (args->copied && (bytes != NULL))
+        (args->copied && (bytes != EMBED_NULL))
             ? EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = text, .size = size)
             : 0u;
     char why[NAME_MAX_LEN];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int read;
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         read = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
                           .size = size, .nodes_more = args->copied ? (tokens + REPORT_ANSWER_NODES) : 0u,
@@ -127,8 +127,8 @@ EMBED_INLINE unsigned int machine_settings(const ReportCtx *args)
     if (args->copied && (root == JSON_NONE))
     {
         g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json,
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         (void)EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = json,
                          .nodes_max = REPORT_ANSWER_NODES, .text_max = REPORT_ANSWER_TEXT, .owner = g_machine_owner);
     }
@@ -150,8 +150,8 @@ EMBED_INLINE int machine_answer(const ReportCtx *args)
     *on = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = answer,
                      .type = CFG_JSON_TRUE);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return answered;
 }
 
@@ -160,7 +160,7 @@ static int report_auto_run(void)
     char none[NAME_MAX_LEN];
     int on = 0;
     return !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_NO_REPORTS",
-                       .value_out = none, .capacity = sizeof(none)) &&
+                       .value_out = none, .capacity = EMBED_SIZEOF(none)) &&
            EMBED_CALL(machine_answer, ReportCtx, .on = &on) && on;
 }
 
@@ -217,7 +217,7 @@ void report_prompt_once(void)
     char none[NAME_MAX_LEN];
     if (report_prompt() ||
         EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_NO_REPORTS",
-                   .value_out = none, .capacity = sizeof(none)) ||
+                   .value_out = none, .capacity = EMBED_SIZEOF(none)) ||
         !query_terminal_is() || !errors_terminal())
     {
         return;
@@ -228,7 +228,7 @@ void report_prompt_once(void)
                .length = cellul.len(&(CatenaFinitaCfg){.src = prompt, .cap = ERR_MSG_MAX_LEN}));
     char answer[NAME_MAX_LEN];
     const unsigned long long length = EMBED_CALL(query_capacity_line_internal.terminal_line_read, QueryCapacityLineCtx,
-                                                 .line = answer, .capacity = sizeof(answer));
+                                                 .line = answer, .capacity = EMBED_SIZEOF(answer));
     if (length == QRY_MEMBER_UNREAD)
     {
         return;
@@ -238,7 +238,7 @@ void report_prompt_once(void)
                        .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}), .set = TEXT_WHITE);
     const int on = !((from[0] == 'n') || (from[0] == 'N'));
     char why[PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(report_on.set_auto, ReportOnCfg, .on = on, .err_msg = &err_msg))
     {
         mmgr_line_ch(&err_msg, '\n');
@@ -290,7 +290,7 @@ static int report_set_auto_run(const ReportOnCfg *args)
         EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg, .json_read = &json, .indent = 2u);
     char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_machine_owner);
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
-    const int begun = out.out != NULL;
+    const int begun = out.out != EMBED_NULL;
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &json, .node = made, .out = &out,
                .indent = 2u, .sorted = 0);
     const int written = begun && !json.full && mmgr_line_ok(&out) &&
@@ -298,8 +298,8 @@ static int report_set_auto_run(const ReportOnCfg *args)
                                    .bytes = out.out, .size = out.at);
     g_platform_guard->buf_release(out.out, g_machine_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     if (!written)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
@@ -346,10 +346,10 @@ EMBED_INLINE void on_replace(const ReportCtx *args)
                                                                                   .other = args->found,
                                                                                   .other_cap = (embed_word)length + 1u,
                                                                                   .ci = 1})
-                                                 : NULL;
-        const char *const stop = (hit != NULL) ? hit : end;
+                                                 : EMBED_NULL;
+        const char *const stop = (hit != EMBED_NULL) ? hit : end;
         mmgr_line_put_n(args->out, at, (embed_word)(stop - at));
-        if (hit == NULL)
+        if (hit == EMBED_NULL)
         {
             break;
         }
@@ -382,7 +382,7 @@ EMBED_INLINE void strike(const ReportCtx *args)
                        .size = cellul.len(&(CatenaFinitaCfg){.src = forms[form], .cap = POOL_BYTES}),
                        .from = (form == 1u) ? '\\' : '/', .to = (form == 1u) ? '/' : '\\');
         }
-        const char *const text = (*struck != NULL) ? *struck : "";
+        const char *const text = (*struck != EMBED_NULL) ? *struck : "";
         // every place the form is puts `put` in its stead, a form of at least 3 bytes located at max once in
         // each 3 of the text
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
@@ -393,8 +393,8 @@ EMBED_INLINE void strike(const ReportCtx *args)
         VerbaLinea out = mmgr_line_over(out_cell, capacity);
         EMBED_CALL(on_replace, ReportCtx, .text = text, .found = forms[form], .put = args->put, .out = &out);
         g_platform_guard->buf_release(*struck, g_machine_owner);
-        *struck = mmgr_line_ok(&out) ? out_cell : NULL;
-        if (*struck == NULL)
+        *struck = mmgr_line_ok(&out) ? out_cell : EMBED_NULL;
+        if (*struck == EMBED_NULL)
         {
             g_platform_guard->buf_release(out_cell, g_machine_owner);
         }
@@ -405,11 +405,11 @@ void report_scrub(const ReportTextCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     char *struck = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_machine_owner);
-    if (struck != NULL)
+    if (struck != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = struck, .src = args->text, .bytes = length + 1u});
     }
-    if (args->root != NULL)
+    if (args->root != EMBED_NULL)
     {
         EMBED_CALL(strike, ReportCtx, .struck = &struck, .found = args->root, .put = "<project>");
     }
@@ -418,7 +418,7 @@ void report_scrub(const ReportTextCfg *args)
     {
         char home[PATH_MAX_LEN];
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = s_homes[at],
-                       .value_out = home, .capacity = sizeof(home)))
+                       .value_out = home, .capacity = EMBED_SIZEOF(home)))
         {
             EMBED_CALL(strike, ReportCtx, .struck = &struck, .found = home, .put = "~");
         }
@@ -428,7 +428,7 @@ void report_scrub(const ReportTextCfg *args)
     {
         char name[NAME_MAX_LEN];
         if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = s_users[at],
-                        .value_out = name, .capacity = sizeof(name)))
+                        .value_out = name, .capacity = EMBED_SIZEOF(name)))
         {
             continue;
         }
@@ -437,12 +437,12 @@ void report_scrub(const ReportTextCfg *args)
         {
             char found[NAME_MAX_LEN + 4u];
             char put[16];
-            VerbaLinea line = {found, sizeof(found), 0ULL};
+            VerbaLinea line = {found, EMBED_SIZEOF(found), 0ULL};
             mmgr_line_put(&line, s_slashes[slash]);
             mmgr_line_put(&line, name);
             mmgr_line_put(&line, s_slashes[slash]);
             mmgr_line_finish(&line);
-            VerbaLinea user = {put, sizeof(put), 0ULL};
+            VerbaLinea user = {put, EMBED_SIZEOF(put), 0ULL};
             mmgr_line_put(&user, s_slashes[slash]);
             mmgr_line_put(&user, "<user>");
             mmgr_line_put(&user, s_slashes[slash]);
@@ -450,7 +450,7 @@ void report_scrub(const ReportTextCfg *args)
             EMBED_CALL(strike, ReportCtx, .struck = &struck, .found = found, .put = put);
         }
     }
-    mmgr_line_put(args->out, (struck != NULL) ? struck : "");
+    mmgr_line_put(args->out, (struck != EMBED_NULL) ? struck : "");
     g_platform_guard->buf_release(struck, g_machine_owner);
 }
 
@@ -477,7 +477,7 @@ void report_fingerprint(const ReportCategoryTextCfg *args)
 static void report_save_run(const ReportTextCfg *args)
 {
     char *const line_cell = g_platform_guard->temporary_buf_alloc(REPORT_ERROR, g_machine_owner);
-    if (line_cell == NULL)
+    if (line_cell == EMBED_NULL)
     {
         return;
     }
@@ -487,13 +487,13 @@ static void report_save_run(const ReportTextCfg *args)
     line.at = (line.at < REPORT_ERROR) ? line.at : (REPORT_ERROR - 1u);
     line.out[(line.at < line.capacity) ? line.at : (line.capacity - 1u)] = '\0';
     const CarcerMovableEntry *const stored = g_platform_guard->movable_buf_alloc(line.at + 1ULL, g_machine_owner);
-    if (stored != NULL)
+    if (stored != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = stored, .offset = 0ULL, .src = line.out, .bytes = line.at + 1ULL});
     }
     g_platform_guard->buf_release(line_cell, g_machine_owner);
-    if (stored == NULL)
+    if (stored == EMBED_NULL)
     {
         return;
     }
@@ -505,7 +505,7 @@ static void report_save_run(const ReportTextCfg *args)
                                                            .buf = (embed_u8 *)(void *)s_errors,
                                                            .capacity = REPORT_ERRORS_RING_BYTES,
                                                            .segment_count = REPORT_RETAIN_RING,
-                                                           .segment_bytes = sizeof(s_errors[0])});
+                                                           .segment_bytes = EMBED_SIZEOF(s_errors[0])});
     }
     // the max retained located, the oldest's cell let go and its segment released
     if (anularis.seg_inflight(&(AnularisCfg){.ring = &s_errors_ring}) == REPORT_RETAIN_MAX)
@@ -551,7 +551,7 @@ static void report_recent_run(const ReportRootOutCfg *args)
     (void)anularis.seg_front(&(AnularisCfg){.ring = &s_errors_ring, .out_index = &front});
     const embed_word count = anularis.seg_inflight(&(AnularisCfg){.ring = &s_errors_ring});
     char *const copied = g_platform_guard->temporary_buf_alloc(REPORT_ERROR, g_machine_owner);
-    for (embed_word at = 0u; (copied != NULL) && (at < count); at += 1u)
+    for (embed_word at = 0u; (copied != EMBED_NULL) && (at < count); at += 1u)
     {
         const CarcerMovableEntry *const stored = s_errors[MMGR_RING_WRAP(front + at, REPORT_RETAIN_RING)];
         const unsigned long long length =

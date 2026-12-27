@@ -72,7 +72,7 @@ static unsigned int put_line_at(const SkeletonPutTable *table, unsigned int at)
 {
     unsigned int line = 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line, .src = table->table + (at * table->bytes) + table->line,
-               .bytes = sizeof(line));
+               .bytes = EMBED_SIZEOF(line));
     return line;
 }
 
@@ -135,7 +135,7 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
         const Reddo2dNameKey *const old = &skeleton->names[at];
         const unsigned int kind = REDDO2D_SKELETON_KIND(old->place);
         const unsigned int index = REDDO2D_SKELETON_INDEX(old->place);
-        const SkeletonPutTable *const table = (kind <= SKELETON_PUT_NAMED) ? &put->tables[kind - 1u] : NULL;
+        const SkeletonPutTable *const table = (kind <= SKELETON_PUT_NAMED) ? &put->tables[kind - 1u] : EMBED_NULL;
         while ((next < come_count) && (skeleton_name_order(&come[next], old) < 0))
         {
             names[count] = come[next];
@@ -143,7 +143,7 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
             next += 1u;
         }
         const int same = (next < come_count) && (skeleton_name_order(&come[next], old) == 0);
-        if ((table != NULL) && (index >= table->first) && (index < (table->first + table->gone)))
+        if ((table != EMBED_NULL) && (index >= table->first) && (index < (table->first + table->gone)))
         {
             // a name that comes in again under another kind is not the same record
             const int again = put->renames || (same && (REDDO2D_SKELETON_KIND(come[next].place) == kind));
@@ -164,7 +164,7 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
         count += 1u;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &names[count], .src = &come[next],
-               .bytes = (come_count - next) * sizeof(Reddo2dNameKey));
+               .bytes = (come_count - next) * EMBED_SIZEOF(Reddo2dNameKey));
     *count_out = count + (come_count - next);
     return 1;
 }
@@ -332,7 +332,7 @@ static int put_name_apart(const Reddo2dSkeleton *skeleton, const char *name)
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
     int apart = 1;
-    for (unsigned int at = 0u; (dot != NULL) && (at < REDDO2D_TIMELINE_EVENT); at += 1u)
+    for (unsigned int at = 0u; (dot != EMBED_NULL) && (at < REDDO2D_TIMELINE_EVENT); at += 1u)
     {
         const char *const word = EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = at);
         // the dot lies inside the name
@@ -464,9 +464,9 @@ void skeleton_links_replaced(Reddo2dSkeleton *skeleton, Reddo2dSkeleton *made, c
     const unsigned int end = links[1];
     // the sum wraps below 0 as unsigned, and a count plus the sum wraps back
     const unsigned int added = made->count.links - (end - links[0]);
-    put_tail_moved(skeleton->links, sizeof(unsigned int), skeleton->count.links, end, added);
+    put_tail_moved(skeleton->links, EMBED_SIZEOF(unsigned int), skeleton->count.links, end, added);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &skeleton->links[links[0]], .src = made->links,
-               .bytes = made->count.links * sizeof(unsigned int));
+               .bytes = made->count.links * EMBED_SIZEOF(unsigned int));
     skeleton->count.links += added;
     for (unsigned int at = 0u; at < made->count.constraints; at += 1u)
     {
@@ -634,9 +634,10 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
     const SkeletonPutTable *const constraints = &put->tables[SKELETON_PUT_CONSTRAINTS];
     const SkeletonPutTable *const events = &put->tables[SKELETON_PUT_EVENTS];
     // the keys take the values that they leave out from their event or their constraint
-    const int mixes =
-        put_values_differ(constraints, offsetof(Reddo2dConstraint, value), sizeof(made->constraints->value));
-    const int amounts = put_values_differ(events, offsetof(Reddo2dEvent, value), sizeof(made->events->value));
+    const int mixes = put_values_differ(constraints, EMBED_OFFSETOF(Reddo2dConstraint, value),
+                                        EMBED_SIZEOF(made->constraints->value));
+    const int amounts =
+        put_values_differ(events, EMBED_OFFSETOF(Reddo2dEvent, value), EMBED_SIZEOF(made->events->value));
     if (put->moves)
     {
         (void)put_places_turned(put, links, 1);
@@ -663,7 +664,7 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
     if (put->moves || put->renames)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = skeleton->names, .src = made->names,
-                   .bytes = made->count.names * sizeof(Reddo2dNameKey));
+                   .bytes = made->count.names * EMBED_SIZEOF(Reddo2dNameKey));
         skeleton->count.names = made->count.names;
         (void)put_changed_names(put, lost, lost_count, 1);
     }
@@ -681,52 +682,52 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
 static void put_tables_begun(SkeletonPutTable *tables, Reddo2dSkeleton *skeleton, Reddo2dSkeleton *made)
 {
     tables[SKELETON_PUT_BONES] = (SkeletonPutTable){.kind = REDDO2D_SKELETON_BONE,
-                                                    .bytes = sizeof(Reddo2dBone),
-                                                    .name = offsetof(Reddo2dBone, name),
-                                                    .line = offsetof(Reddo2dBone, line),
+                                                    .bytes = EMBED_SIZEOF(Reddo2dBone),
+                                                    .name = EMBED_OFFSETOF(Reddo2dBone, name),
+                                                    .line = EMBED_OFFSETOF(Reddo2dBone, line),
                                                     .table = (unsigned char *)skeleton->bones,
                                                     .count = &skeleton->count.bones,
                                                     .room = skeleton->room.bones,
                                                     .made = (unsigned char *)made->bones,
                                                     .come = made->count.bones};
     tables[1] = (SkeletonPutTable){.kind = REDDO2D_SKELETON_SLOT,
-                                   .bytes = sizeof(Reddo2dSlot),
-                                   .name = offsetof(Reddo2dSlot, name),
-                                   .line = offsetof(Reddo2dSlot, line),
+                                   .bytes = EMBED_SIZEOF(Reddo2dSlot),
+                                   .name = EMBED_OFFSETOF(Reddo2dSlot, name),
+                                   .line = EMBED_OFFSETOF(Reddo2dSlot, line),
                                    .table = (unsigned char *)skeleton->slots,
                                    .count = &skeleton->count.slots,
                                    .room = skeleton->room.slots,
                                    .made = (unsigned char *)made->slots,
                                    .come = made->count.slots};
     tables[SKELETON_PUT_CONSTRAINTS] = (SkeletonPutTable){.kind = REDDO2D_SKELETON_CONSTRAINT,
-                                                          .bytes = sizeof(Reddo2dConstraint),
-                                                          .name = offsetof(Reddo2dConstraint, name),
-                                                          .line = offsetof(Reddo2dConstraint, line),
+                                                          .bytes = EMBED_SIZEOF(Reddo2dConstraint),
+                                                          .name = EMBED_OFFSETOF(Reddo2dConstraint, name),
+                                                          .line = EMBED_OFFSETOF(Reddo2dConstraint, line),
                                                           .table = (unsigned char *)skeleton->constraints,
                                                           .count = &skeleton->count.constraints,
                                                           .room = skeleton->room.constraints,
                                                           .made = (unsigned char *)made->constraints,
                                                           .come = made->count.constraints};
     tables[SKELETON_PUT_EVENTS] = (SkeletonPutTable){.kind = REDDO2D_SKELETON_EVENT,
-                                                     .bytes = sizeof(Reddo2dEvent),
-                                                     .name = offsetof(Reddo2dEvent, name),
-                                                     .line = offsetof(Reddo2dEvent, line),
+                                                     .bytes = EMBED_SIZEOF(Reddo2dEvent),
+                                                     .name = EMBED_OFFSETOF(Reddo2dEvent, name),
+                                                     .line = EMBED_OFFSETOF(Reddo2dEvent, line),
                                                      .table = (unsigned char *)skeleton->events,
                                                      .count = &skeleton->count.events,
                                                      .room = skeleton->room.events,
                                                      .made = (unsigned char *)made->events,
                                                      .come = made->count.events};
-    tables[SKELETON_PUT_NAMED] = (SkeletonPutTable){.bytes = sizeof(Reddo2dTag),
-                                                    .name = offsetof(Reddo2dTag, name),
-                                                    .line = offsetof(Reddo2dTag, line),
+    tables[SKELETON_PUT_NAMED] = (SkeletonPutTable){.bytes = EMBED_SIZEOF(Reddo2dTag),
+                                                    .name = EMBED_OFFSETOF(Reddo2dTag, name),
+                                                    .line = EMBED_OFFSETOF(Reddo2dTag, line),
                                                     .table = (unsigned char *)skeleton->tags,
                                                     .count = &skeleton->count.tags,
                                                     .room = skeleton->room.tags,
                                                     .made = (unsigned char *)made->tags,
                                                     .come = made->count.tags};
-    tables[SKELETON_PUT_NAMED + 1u] = (SkeletonPutTable){.bytes = sizeof(Reddo2dPsd),
-                                                         .name = offsetof(Reddo2dPsd, path),
-                                                         .line = offsetof(Reddo2dPsd, line),
+    tables[SKELETON_PUT_NAMED + 1u] = (SkeletonPutTable){.bytes = EMBED_SIZEOF(Reddo2dPsd),
+                                                         .name = EMBED_OFFSETOF(Reddo2dPsd, path),
+                                                         .line = EMBED_OFFSETOF(Reddo2dPsd, line),
                                                          .table = (unsigned char *)skeleton->psds,
                                                          .count = &skeleton->count.psds,
                                                          .room = skeleton->room.psds,
@@ -748,10 +749,11 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
     // line that goes out, and a byte for each line that comes in. The lines of a text under REDDO2D_FILE_BYTES are far
     // inside an embed_word
     const embed_word names_room = (embed_word)skeleton->count.names + lines_come + 1u;
-    const embed_word names_bytes = (names_room + args->lines_count) * sizeof(Reddo2dNameKey);
+    const embed_word names_bytes = (names_room + args->lines_count) * EMBED_SIZEOF(Reddo2dNameKey);
     Reddo2dNameKey *const names = g_platform_guard->temporary_buf_alloc(
-        names_bytes + (((embed_word)args->lines_count + 1u) * sizeof(unsigned int)) + lines_come + 1u, args->owner);
-    if (names == NULL)
+        names_bytes + (((embed_word)args->lines_count + 1u) * EMBED_SIZEOF(unsigned int)) + lines_come + 1u,
+        args->owner);
+    if (names == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -836,7 +838,7 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
     // the room that a count of these tables gives is at the most the lines of the run, far inside an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
         (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -852,9 +854,9 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
     }
     const unsigned int skin = skeleton_put_skin_found(args->skeleton, args->line, args->lines_count);
     static const char s_placeholder[] = "placeholder ";
-    const int placed = ((args->length >= sizeof(s_placeholder)) &&
+    const int placed = ((args->length >= EMBED_SIZEOF(s_placeholder)) &&
                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->text, .other = s_placeholder,
-                                    .bytes = sizeof(s_placeholder) - 1u) == 0)) ||
+                                    .bytes = EMBED_SIZEOF(s_placeholder) - 1u) == 0)) ||
                        skeleton_placeholder_at(args->skeleton, args->line, args->lines_count);
     if ((skin != REDDO2D_NONE) || placed)
     {

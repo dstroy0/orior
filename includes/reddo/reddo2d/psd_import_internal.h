@@ -31,7 +31,7 @@ typedef struct
 // An import: its call, its file with the records, and what their names ask for. Then come the image of each entry of
 // the set, and the origin in the pixels of the file.
 //
-// `into` is the skeleton that takes the import, with its setup pose, and both are NULL for a new skeleton. Then
+// `into` is the skeleton that takes the import, with its setup pose, and both are EMBED_NULL for a new skeleton. Then
 // comes the frame of each bone of the set, with that of the root after them. Last is the bone of `into` for each bone
 // of the set, REDDO2D_NONE for a new one
 typedef struct
@@ -50,8 +50,8 @@ typedef struct
 } PsdImport;
 
 // The image `at` of the set drawn, with its trim, its scale, its turn and its padding, into `raster_out`. Its pixels
-// are a cell of the owner of the import, which the caller gives back. They are NULL for an image with no pixel. Their
-// colors do not carry their alpha. The size and the middle go into the import. The answer is REDDO2D_READ, or
+// are a cell of the owner of the import, which the caller gives back. They are EMBED_NULL for an image with no pixel.
+// Their colors do not carry their alpha. The size and the middle go into the import. The answer is REDDO2D_READ, or
 // REDDO2D_MARKUP, REDDO2D_RANGE or REDDO2D_NO_CELL (psd_import_image.c)
 unsigned int psd_image_drawn(PsdImport *import, unsigned int at, Raster *raster_out);
 

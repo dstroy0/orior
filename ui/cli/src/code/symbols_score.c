@@ -60,7 +60,8 @@ int symbols_score(const SymbolsQueryCfg *args)
     // a name's length is below what a long long stores
     const long long shortness = -(long long)args->name_length;
     if ((count == query_count) &&
-        (memor.cmp(&(MemoriaCfg){.src = lower, .other = query_characters, .bytes = count * sizeof(lower[0])}) == 0))
+        (memor.cmp(&(MemoriaCfg){.src = lower, .other = query_characters, .bytes = count * EMBED_SIZEOF(lower[0])}) ==
+         0))
     {
         const int exact =
             (args->name_length == query_length) &&
@@ -69,8 +70,8 @@ int symbols_score(const SymbolsQueryCfg *args)
         return 1;
     }
     if ((count >= query_count) &&
-        (memor.cmp(&(MemoriaCfg){.src = lower, .other = query_characters, .bytes = query_count * sizeof(lower[0])}) ==
-         0))
+        (memor.cmp(&(MemoriaCfg){
+             .src = lower, .other = query_characters, .bytes = query_count * EMBED_SIZEOF(lower[0])}) == 0))
     {
         *points = 8000LL + shortness;
         return 1;
@@ -79,7 +80,7 @@ int symbols_score(const SymbolsQueryCfg *args)
     for (unsigned long long at = 0ULL; (at + query_count) <= count; at += 1ULL)
     {
         if (memor.cmp(&(MemoriaCfg){
-                .src = lower + at, .other = query_characters, .bytes = query_count * sizeof(lower[0])}) == 0)
+                .src = lower + at, .other = query_characters, .bytes = query_count * EMBED_SIZEOF(lower[0])}) == 0)
         {
             // the place in the lower name's bytes, below what a long long stores
             *points = 6000LL - ((long long)byte * 10LL) + shortness;
@@ -111,8 +112,9 @@ int symbols_score(const SymbolsQueryCfg *args)
         }
     }
     if ((initial_count >= query_count) &&
-        (memor.cmp(&(MemoriaCfg){
-             .src = initials, .other = query_characters, .bytes = query_count * sizeof(query_characters[0])}) == 0))
+        (memor.cmp(&(MemoriaCfg){.src = initials,
+                                 .other = query_characters,
+                                 .bytes = query_count * EMBED_SIZEOF(query_characters[0])}) == 0))
     {
         *points = 4000LL + shortness;
         return 1;

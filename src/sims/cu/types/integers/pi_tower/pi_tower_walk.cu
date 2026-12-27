@@ -21,8 +21,8 @@ unsigned long long pi_tower_walk(const PiWide &alpha, unsigned int bits, unsigne
     const unsigned long long cells = 1ULL << bits;
     // the etches of each cell, up to 2, in a cell of the temporary tier with every byte 0
     unsigned char *const seen = (unsigned char *)platform_cell_cleared(
-        cells, sizeof(unsigned char), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (seen == NULL)
+        cells, EMBED_SIZEOF(unsigned char), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (seen == EMBED_NULL)
     {
         pi_tower_refused("the pool gave no cell");
     }
@@ -108,8 +108,8 @@ static PiTowerPolynomial pi_tower_polynomial_taken(unsigned int count)
     return polynomial;
 }
 
-// The polynomials that `retained` names, moved down to `mark` in the order that they lie on the stack, and the stack cut
-// above them. A polynomial below the mark stays where it is. Two that name the same coefficients move once
+// The polynomials that `retained` names, moved down to `mark` in the order that they lie on the stack, and the stack
+// cut above them. A polynomial below the mark stays where it is. Two that name the same coefficients move once
 static void pi_tower_compacted(unsigned int mark, PiTowerPolynomial *const *retained, unsigned int count)
 {
     unsigned int to = mark;
@@ -118,7 +118,7 @@ static void pi_tower_compacted(unsigned int mark, PiTowerPolynomial *const *reta
     PiTowerPolynomial *done[6];
     for (unsigned int pass = 0u; pass < count; pass += 1u)
     {
-        PiTowerPolynomial *lowest = NULL;
+        PiTowerPolynomial *lowest = EMBED_NULL;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             PiTowerPolynomial *const polynomial = retained[at];
@@ -127,12 +127,12 @@ static void pi_tower_compacted(unsigned int mark, PiTowerPolynomial *const *reta
             {
                 waiting = done[prior] != polynomial;
             }
-            if ((waiting != 0) && ((lowest == NULL) || (polynomial->first < lowest->first)))
+            if ((waiting != 0) && ((lowest == EMBED_NULL) || (polynomial->first < lowest->first)))
             {
                 lowest = polynomial;
             }
         }
-        if (lowest == NULL)
+        if (lowest == EMBED_NULL)
         {
             break;
         }
@@ -171,8 +171,8 @@ static void pi_tower_fraction_compacted(unsigned int mark, PiTowerFraction *frac
 static void pi_tower_vector_compacted(unsigned int mark, PiTowerVector *vector)
 {
     PiTowerPolynomial *const retained[6] = {&vector->axis[0].numerator, &vector->axis[0].denominator,
-                                        &vector->axis[1].numerator, &vector->axis[1].denominator,
-                                        &vector->axis[2].numerator, &vector->axis[2].denominator};
+                                            &vector->axis[1].numerator, &vector->axis[1].denominator,
+                                            &vector->axis[2].numerator, &vector->axis[2].denominator};
     pi_tower_compacted(mark, retained, 6u);
 }
 

@@ -52,23 +52,25 @@ typedef struct
     int first;
     const char *path;
 } QryCtx;
-// The run at `path`, viewed while its writer writes. Its shared memory, or NULL where it writes no more or never made
-// the run. A view stays pinned only while its run's writer writes. Each call lets go of every view whose writer
+// The run at `path`, viewed while its writer writes. Its shared memory, or EMBED_NULL where it writes no more or never
+// made the run. A view stays pinned only while its run's writer writes. Each call lets go of every view whose writer
 // stopped, whichever run it is of. The call runs in a job of the query ring
 static QryShared *cli_view(const QryCtx *args)
 {
     for (unsigned int at = 0u; at < s_views_capacity; at += 1u)
     {
         CliView view;
-        memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = sizeof(view)});
+        memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = EMBED_SIZEOF(view)});
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_views, .offset = (embed_word)at * sizeof(view), .dst = &view, .bytes = sizeof(view)});
-        if ((view.run != NULL) && !qry_member_viewed_writing(view.run))
+            .cell = s_views, .offset = (embed_word)at * EMBED_SIZEOF(view), .dst = &view, .bytes = EMBED_SIZEOF(view)});
+        if ((view.run != EMBED_NULL) && !qry_member_viewed_writing(view.run))
         {
             qry_member_unshared(view.run);
-            view.run = NULL;
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = s_views, .offset = (embed_word)at * sizeof(view), .src = &view, .bytes = sizeof(view)});
+            view.run = EMBED_NULL;
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_views,
+                                                                          .offset = (embed_word)at * EMBED_SIZEOF(view),
+                                                                          .src = &view,
+                                                                          .bytes = EMBED_SIZEOF(view)});
         }
     }
     unsigned int found = s_views_capacity;
@@ -76,37 +78,43 @@ static QryShared *cli_view(const QryCtx *args)
     for (unsigned int at = 0u; at < s_views_capacity; at += 1u)
     {
         CliView view;
-        memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = sizeof(view)});
+        memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = EMBED_SIZEOF(view)});
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_views, .offset = (embed_word)at * sizeof(view), .dst = &view, .bytes = sizeof(view)});
-        found = ((view.run != NULL) &&
+            .cell = s_views, .offset = (embed_word)at * EMBED_SIZEOF(view), .dst = &view, .bytes = EMBED_SIZEOF(view)});
+        found = ((view.run != EMBED_NULL) &&
                  (cellul.eq(&(CatenaFinitaCfg){.src = view.path, .other = args->path, .cap = POOL_BYTES})))
                     ? at
                     : found;
-        free_view = ((view.run == NULL) && (free_view == s_views_capacity)) ? at : free_view;
+        free_view = ((view.run == EMBED_NULL) && (free_view == s_views_capacity)) ? at : free_view;
     }
     // every view in use: the views' cell grown to twice its capacity, the first new view free
     if ((found == s_views_capacity) && (free_view == s_views_capacity))
     {
         const unsigned int capacity = (s_views_capacity != 0u) ? s_views_capacity * 2u : 4u;
         const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(CliView), g_runs_owner);
-        if (grown != NULL)
+            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * EMBED_SIZEOF(CliView), g_runs_owner);
+        if (grown != EMBED_NULL)
         {
             for (unsigned int at = 0u; at < capacity; at += 1u)
             {
                 // a view of the cell as it is, and a view with no run past them
                 CliView view;
-                memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = sizeof(view)});
+                memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = EMBED_SIZEOF(view)});
                 if (at < s_views_capacity)
                 {
-                    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                        .cell = s_views, .offset = (embed_word)at * sizeof(view), .dst = &view, .bytes = sizeof(view)});
+                    (void)g_platform_guard->movable_buf_read(
+                        &(CarcerMovableCfg){.cell = s_views,
+                                            .offset = (embed_word)at * EMBED_SIZEOF(view),
+                                            .dst = &view,
+                                            .bytes = EMBED_SIZEOF(view)});
                 }
-                (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                    .cell = grown, .offset = (embed_word)at * sizeof(view), .src = &view, .bytes = sizeof(view)});
+                (void)g_platform_guard->movable_buf_write(
+                    &(CarcerMovableCfg){.cell = grown,
+                                        .offset = (embed_word)at * EMBED_SIZEOF(view),
+                                        .src = &view,
+                                        .bytes = EMBED_SIZEOF(view)});
             }
-            if (s_views != NULL)
+            if (s_views != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_release(s_views, g_runs_owner);
             }
@@ -119,38 +127,45 @@ static QryShared *cli_view(const QryCtx *args)
     if (found == s_views_capacity)
     {
         QryShared *const run = qry_member_shared(args->path);
-        if ((run == NULL) || (free_view == s_views_capacity) ||
+        if ((run == EMBED_NULL) || (free_view == s_views_capacity) ||
             (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) >= PATH_MAX_LEN))
         {
-            if (run != NULL)
+            if (run != EMBED_NULL)
             {
                 qry_member_unshared(run);
             }
-            return NULL;
+            return EMBED_NULL;
         }
         CliView view;
-        memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = sizeof(view)});
+        memor.set(&(MemoriaCfg){.dst = &view, .val = 0, .bytes = EMBED_SIZEOF(view)});
         memor.cpy(&(MemoriaCfg){.dst = view.path,
                                 .src = args->path,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         view.run = run;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_views, .offset = (embed_word)free_view * sizeof(view), .src = &view, .bytes = sizeof(view)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = s_views,
+                                .offset = (embed_word)free_view * EMBED_SIZEOF(view),
+                                .src = &view,
+                                .bytes = EMBED_SIZEOF(view)});
         found = free_view;
     }
     CliView viewed;
-    memor.set(&(MemoriaCfg){.dst = &viewed, .val = 0, .bytes = sizeof(viewed)});
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_views, .offset = (embed_word)found * sizeof(viewed), .dst = &viewed, .bytes = sizeof(viewed)});
+    memor.set(&(MemoriaCfg){.dst = &viewed, .val = 0, .bytes = EMBED_SIZEOF(viewed)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_views,
+                                                                 .offset = (embed_word)found * EMBED_SIZEOF(viewed),
+                                                                 .dst = &viewed,
+                                                                 .bytes = EMBED_SIZEOF(viewed)});
     if (qry_member_viewed_writing(viewed.run))
     {
         return viewed.run;
     }
     qry_member_unshared(viewed.run);
-    viewed.run = NULL;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_views, .offset = (embed_word)found * sizeof(viewed), .src = &viewed, .bytes = sizeof(viewed)});
-    return NULL;
+    viewed.run = EMBED_NULL;
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_views,
+                                                                  .offset = (embed_word)found * EMBED_SIZEOF(viewed),
+                                                                  .src = &viewed,
+                                                                  .bytes = EMBED_SIZEOF(viewed)});
+    return EMBED_NULL;
 }
 
 // whether a record's name is `name`
@@ -164,8 +179,8 @@ EMBED_INLINE int cli_by_name(const QryCtx *args)
 static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
 {
     QryShared *const run = EMBED_CALL(cli_view, QryCtx, .path = args->path);
-    const QryRecord *record = NULL;
-    if (run != NULL)
+    const QryRecord *record = EMBED_NULL;
+    if (run != EMBED_NULL)
     {
         unsigned long long at = 0ULL;
         while (qry_member_viewed_read(run, &at, &record))
@@ -180,14 +195,14 @@ static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_runs_owner);
     unsigned long long at = 0ULL;
-    while ((bytes != NULL) && qry_record_read(bytes, size, &at, &record))
+    while ((bytes != EMBED_NULL) && qry_record_read(bytes, size, &at, &record))
     {
         mmgr_line_put_n(args->out, (const char *)QRY_RECORD_BLOB(record),
                         EMBED_CALL(cli_by_name, QryCtx, .record = record, .name = args->name) ? record->blob_length
                                                                                               : 0ULL);
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_runs_owner);
-    if ((bytes == NULL) || (at != size))
+    if ((bytes == EMBED_NULL) || (at != size))
     {
         command_line_message_put(&(MessageCfg){.id = "qry.cannot-read-all-run",
                                                .out = args->err_msg,
@@ -225,11 +240,11 @@ unsigned int cli_qry_member_names(const CliQryDataCfg *args)
 {
     unsigned int count = 0u;
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_record_read(args->data, args->size, &at, &record))
     {
         char name[NAME_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put_n(&line, QRY_RECORD_NAME(record), record->name_length);
         mmgr_line_finish(&line);
         int seen = 0;
@@ -254,7 +269,7 @@ unsigned long long cli_qry_member_size(const CliQryOutCfg *args)
 {
     unsigned long long at = 0ULL;
     unsigned long long joined = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_record_read(args->data, args->size, &at, &record))
     {
         joined += EMBED_CALL(cli_by_name, QryCtx, .record = record, .name = args->name) ? record->blob_length : 0ULL;
@@ -265,7 +280,7 @@ unsigned long long cli_qry_member_size(const CliQryOutCfg *args)
 void cli_qry_member_join(const CliQryOutCfg *args)
 {
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_record_read(args->data, args->size, &at, &record))
     {
         mmgr_line_put_n(args->out, (const char *)QRY_RECORD_BLOB(record),
@@ -295,7 +310,7 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
             s_membered = 0;
         }
         if ((cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) >= PATH_MAX_LEN) ||
-            (qry_member_joined(args->path) == NULL))
+            (qry_member_joined(args->path) == EMBED_NULL))
         {
             command_line_message_put(&(MessageCfg){.id = "qry.no-writer-runs-run",
                                                    .out = args->err_msg,
@@ -365,7 +380,7 @@ static int cli_qry_stop_run(const CliQryPathOutCfg *args)
         qry_member_parted();
         s_membered = 0;
     }
-    if (qry_member_joined(args->path) == NULL)
+    if (qry_member_joined(args->path) == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "qry.no-writer-runs-run",
                                                .out = args->err_msg,
@@ -405,8 +420,8 @@ static int cli_qry_existing_run(const CliQryPathPanickedCfg *args)
 {
     unsigned long long *panicked = args->panicked;
     const QryShared *const run = EMBED_CALL(cli_view, QryCtx, .path = args->path);
-    *panicked = (run != NULL) ? qry_member_viewed_panicked(run) : 0ULL;
-    return run != NULL;
+    *panicked = (run != EMBED_NULL) ? qry_member_viewed_panicked(run) : 0ULL;
+    return run != EMBED_NULL;
 }
 
 // One call of cli_qry_existing as a job of the qry: its arguments, and its result as the job ends
@@ -434,11 +449,11 @@ int cli_qry_existing(const CliQryPathPanickedCfg *args)
 static int cli_qry_records_run(const CliQryPathFromEachCfg *args)
 {
     QryShared *const run = EMBED_CALL(cli_view, QryCtx, .path = args->path);
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     unsigned long long at = args->from;
     unsigned long long sequence = args->sequence;
     *args->rest = 0ULL;
-    if (run != NULL)
+    if (run != EMBED_NULL)
     {
         while (qry_member_viewed_read(run, &at, &record))
         {
@@ -451,12 +466,12 @@ static int cli_qry_records_run(const CliQryPathFromEachCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_runs_owner);
-    while ((bytes != NULL) && qry_record_read(bytes, size, &at, &record))
+    while ((bytes != EMBED_NULL) && qry_record_read(bytes, size, &at, &record))
     {
         EMBED_CALL(args->each, CliEachRecordCfg, .context = args->context, .record = record, .sequence = sequence);
         sequence += 1ULL;
     }
-    *args->rest = ((bytes != NULL) && (size > at)) ? size - at : 0ULL;
+    *args->rest = ((bytes != EMBED_NULL) && (size > at)) ? size - at : 0ULL;
     *args->next = at;
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_runs_owner);
     return 0;

@@ -13,7 +13,7 @@ unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
 {
     char home[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "APPDATA", .value_out = home,
-                    .capacity = sizeof(home)))
+                    .capacity = EMBED_SIZEOF(home)))
     {
         return args->count;
     }
@@ -25,7 +25,7 @@ unsigned int jupyter_shared_folders(const JupyterSystemCtx *args)
 {
     char shared[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PROGRAMDATA",
-                    .value_out = shared, .capacity = sizeof(shared)))
+                    .value_out = shared, .capacity = EMBED_SIZEOF(shared)))
     {
         return args->count;
     }
@@ -36,7 +36,7 @@ unsigned int jupyter_shared_folders(const JupyterSystemCtx *args)
 void jupyter_status(const JupyterSystemCtx *args)
 {
     char code[24];
-    VerbaLinea code_line = {code, sizeof(code), 0ULL};
+    VerbaLinea code_line = {code, EMBED_SIZEOF(code), 0ULL};
     mmgr_line_decimal_signed(&code_line, args->code);
     const char *const shown = (mmgr_line_finish(&code_line) != 0ULL) ? code : "";
     command_line_message_put(&(MessageCfg){.id = "jupyter.exit-code",
@@ -56,7 +56,7 @@ unsigned int jupyter_interrupt_setting(const JupyterSystemCtx *args)
 {
     JupyterKernel *const kernel = args->kernel;
     kernel->interrupt_event = event_inheritable();
-    VerbaLinea number = {kernel->event_number, sizeof(kernel->event_number), 0ULL};
+    VerbaLinea number = {kernel->event_number, EMBED_SIZEOF(kernel->event_number), 0ULL};
     mmgr_line_decimal(&number, kernel->interrupt_event, 1u);
     mmgr_line_finish(&number);
     kernel->settings[args->count] = (PlatformSetting){"JPY_INTERRUPT_EVENT", kernel->event_number};

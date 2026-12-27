@@ -422,7 +422,7 @@ static unsigned int pack_checked(Pack *pack)
         }
         rect->page = REDDO2D_NONE;
         pack->pixels += (unsigned long long)(rect->width + pack->padding[0]) * (rect->height + pack->padding[1]);
-        pack->masks += (rect->mask != NULL) ? 1u : 0u;
+        pack->masks += (rect->mask != EMBED_NULL) ? 1u : 0u;
         pack->taken += pack_taken(pack, rect);
     }
     *args->refused_out = REDDO2D_NONE;
@@ -460,7 +460,7 @@ static void pack_ordered(Pack *pack, PackOrder *scratch)
     }
     for (unsigned int order = 0u; order < PACK_ORDERS; order += 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pack->orders[order], .bytes = sizeof(PackOrder),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pack->orders[order], .bytes = EMBED_SIZEOF(PackOrder),
                          .scratch = scratch, .count = args->count, .order = pack_order);
     }
 }
@@ -483,7 +483,7 @@ static void pack_page_put(Pack *pack, unsigned int page, const PackTrial *trial)
         rect->turned = place->turned;
         pack->pixels -= (unsigned long long)(rect->width + pack->padding[0]) * (rect->height + pack->padding[1]);
         pack->taken -= pack_taken(pack, rect);
-        pack->masks -= (rect->mask != NULL) ? 1u : 0u;
+        pack->masks -= (rect->mask != EMBED_NULL) ? 1u : 0u;
     }
     args->pages[page] = trial->page;
     pack->left -= trial->placed;
@@ -501,17 +501,18 @@ unsigned int reddo2d_pack_rects_put(const Reddo2dPackRectsCfg *args)
         return answer;
     }
     // The count widens before the products. The boxes of a pack are far below 2^28, and the slots of a page fit a size
-    const embed_word orders = (embed_word)args->count * sizeof(PackOrder);
-    const embed_word places = (embed_word)args->count * sizeof(PackPlace);
-    const embed_word slots = (embed_word)SKYLINE_SLOTS(pack.most[0] + pack.padding[0]) * sizeof(embed_u16);
+    const embed_word orders = (embed_word)args->count * EMBED_SIZEOF(PackOrder);
+    const embed_word places = (embed_word)args->count * EMBED_SIZEOF(PackPlace);
+    const embed_word slots = (embed_word)SKYLINE_SLOTS(pack.most[0] + pack.padding[0]) * EMBED_SIZEOF(embed_u16);
     pack.ground =
         (PackGround){.height = pack.most[1] - (2u * pack.edge[1]), .padding = {pack.padding[0], pack.padding[1]}};
     const embed_word bits =
-        (pack.masks != 0u) ? ((embed_word)pack.ground.height * PACK_GROUND_STRIDE(pack.most[0]) * sizeof(embed_u64))
-                           : 0u;
+        (pack.masks != 0u)
+            ? ((embed_word)pack.ground.height * PACK_GROUND_STRIDE(pack.most[0]) * EMBED_SIZEOF(embed_u64))
+            : 0u;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         bits + ((PACK_ORDERS + 1u) * orders) + (2u * places) + (3u * slots), args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

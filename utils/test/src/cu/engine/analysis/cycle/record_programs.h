@@ -101,12 +101,12 @@ static void host_field(HostProgram *program, unsigned int bits, unsigned int off
 
 static int host_load(const HostProgram *program, int reuse, HostLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     const KeymathRecordRequest encode_request = {
         program->steps,        program->count,
         program->field_bits,   program->fields,
         program->members,      program->outputs,
-        program->output_count, (program->table_count != 0u) ? program->tables : NULL,
+        program->output_count, (program->table_count != 0u) ? program->tables : EMBED_NULL,
         program->table_count,  &loaded->key,
         &loaded->error};
     if (keymath_record_encode(&encode_request) == KEYMATH_ERROR)
@@ -134,9 +134,10 @@ static void host_free(HostLoaded *loaded)
 // persistent tier
 static unsigned int *host_atoms(unsigned int limbs, unsigned int bodies)
 {
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (embed_word)limbs * bodies * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    for (unsigned long long at = 0ULL; (atoms != NULL) && (at < ((unsigned long long)limbs * bodies)); at += 1ULL)
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_taken((embed_word)limbs * bodies * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    for (unsigned long long at = 0ULL; (atoms != EMBED_NULL) && (at < ((unsigned long long)limbs * bodies)); at += 1ULL)
     {
         atoms[at] = host_random();
     }
@@ -147,7 +148,7 @@ static unsigned int *host_atoms(unsigned int limbs, unsigned int bodies)
 // constant: a signed 160-bit field, a 64-bit and a 32-bit one
 static void host_arithmetic(HostProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "arithmetic";
     program->members = 1u;
     program->in_limbs[0] = 8u;
@@ -167,15 +168,15 @@ static void host_arithmetic(HostProgram *program)
     host_step(program, ENGINE_RECORD_CONSTANT, 3u, 0u, 0u);
     host_step(program, ENGINE_RECORD_LADDER, 2u, 10u, 0u);
     const unsigned int outputs[] = {3u, 4u, 5u, 6u, 7u, 9u, 11u};
-    program->output_count = (unsigned int)(sizeof(outputs) / sizeof(outputs[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = sizeof(outputs));
+    program->output_count = (unsigned int)(EMBED_SIZEOF(outputs) / EMBED_SIZEOF(outputs[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = EMBED_SIZEOF(outputs));
 }
 
 // the division over a divisor of at least 1 (a 64-bit field plus one): the quotient, remainder and gcd of a signed
 // 192-bit numerator, and the exact quotient of the numerator times the divisor, less the numerator, which is zero
 static void host_division(HostProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "division";
     program->members = 1u;
     program->in_limbs[0] = 8u;
@@ -192,14 +193,14 @@ static void host_division(HostProgram *program)
     host_step(program, ENGINE_RECORD_EXACT_QUOTIENT, 7u, 3u, 0u);
     host_step(program, ENGINE_RECORD_DIFFERENCE, 8u, 0u, 0u);
     const unsigned int outputs[] = {4u, 5u, 6u, 8u, 9u};
-    program->output_count = (unsigned int)(sizeof(outputs) / sizeof(outputs[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = sizeof(outputs));
+    program->output_count = (unsigned int)(EMBED_SIZEOF(outputs) / EMBED_SIZEOF(outputs[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = EMBED_SIZEOF(outputs));
 }
 
 // the xor and the and of two signed fields, 96 and 70 bits, and the wrap to 13, 64 and 4 bits
 static void host_bitwise(HostProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "bitwise";
     program->members = 1u;
     program->in_limbs[0] = 6u;
@@ -213,15 +214,15 @@ static void host_bitwise(HostProgram *program)
     host_step(program, ENGINE_RECORD_WRAP, 3u, 64u, 0u);
     host_step(program, ENGINE_RECORD_WRAP, 0u, 4u, 0u);
     const unsigned int outputs[] = {2u, 3u, 4u, 5u, 6u};
-    program->output_count = (unsigned int)(sizeof(outputs) / sizeof(outputs[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = sizeof(outputs));
+    program->output_count = (unsigned int)(EMBED_SIZEOF(outputs) / EMBED_SIZEOF(outputs[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = EMBED_SIZEOF(outputs));
 }
 
 // the lane's number, a table read through its low 8 bits (40-bit entries), one through a 16-bit field's low 12 bits
 // (20-bit entries), their sum, and the first table read again through the sum
 static void host_tables(HostProgram *program, unsigned int *wide, unsigned int *narrow)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "tables";
     program->members = 1u;
     program->in_limbs[0] = 1u;
@@ -249,15 +250,15 @@ static void host_tables(HostProgram *program, unsigned int *wide, unsigned int *
     host_step(program, ENGINE_RECORD_SUM, 1u, 3u, 0u);
     host_step(program, ENGINE_RECORD_TABLE, 4u, 0u, 0u);
     const unsigned int outputs[] = {0u, 1u, 3u, 4u, 5u};
-    program->output_count = (unsigned int)(sizeof(outputs) / sizeof(outputs[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = sizeof(outputs));
+    program->output_count = (unsigned int)(EMBED_SIZEOF(outputs) / EMBED_SIZEOF(outputs[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = EMBED_SIZEOF(outputs));
 }
 
 // two members read through an index: a 64-bit field of the first, a signed 90-bit field of the second, their product
 // and the product less the second
 static void host_members(HostProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "members";
     program->members = 2u;
     program->in_limbs[0] = 2u;
@@ -269,8 +270,8 @@ static void host_members(HostProgram *program)
     host_step(program, ENGINE_RECORD_PRODUCT, 0u, 1u, 0u);
     host_step(program, ENGINE_RECORD_DIFFERENCE, 2u, 1u, 0u);
     const unsigned int outputs[] = {2u, 3u};
-    program->output_count = (unsigned int)(sizeof(outputs) / sizeof(outputs[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = sizeof(outputs));
+    program->output_count = (unsigned int)(EMBED_SIZEOF(outputs) / EMBED_SIZEOF(outputs[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = EMBED_SIZEOF(outputs));
 }
 
 // the linear forms' limit (keymath, KEYMATH_COEFFICIENT_MAX, 2^62): 2^62 added to itself, the sum added to itself,
@@ -278,7 +279,7 @@ static void host_members(HostProgram *program)
 // product 66; a sum formed past a signed word would give 2^64 a width of 1 bit
 static void host_affine_limit(HostProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "form limit";
     program->members = 1u;
     program->in_limbs[0] = 1u;
@@ -288,14 +289,14 @@ static void host_affine_limit(HostProgram *program)
     host_step(program, ENGINE_RECORD_CONSTANT, 3u, 0u, 0u);
     host_step(program, ENGINE_RECORD_PRODUCT, 1u, 3u, 0u);
     const unsigned int outputs[] = {2u, 4u};
-    program->output_count = (unsigned int)(sizeof(outputs) / sizeof(outputs[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = sizeof(outputs));
+    program->output_count = (unsigned int)(EMBED_SIZEOF(outputs) / EMBED_SIZEOF(outputs[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->outputs, .src = outputs, .bytes = EMBED_SIZEOF(outputs));
 }
 
 // the divisor taken bare, which errors once a lane's is zero: the division program's fields, the quotient alone
 static void host_bare_divisor(HostProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->name = "bare divisor";
     program->members = 1u;
     program->in_limbs[0] = 8u;

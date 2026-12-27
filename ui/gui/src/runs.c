@@ -104,7 +104,7 @@ static void runs_row_draw(const GuiPaneCfg *args)
     const int pointed =
         EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
     char digits[64];
-    VerbaLinea line = {digits, sizeof(digits), 0ULL};
+    VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0ULL};
     switch (row.type)
     {
     case CLI_RUNS_ROW_EMPTY:
@@ -275,14 +275,14 @@ static void runs_read(const GuiPaneCfg *args)
     }
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *runs_row_text(const GuiPaneCfg *args)
 {
     static CliRunsRow s_named;
     if (!EMBED_CALL(cli_runs_pane.row, CliRunsPaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;

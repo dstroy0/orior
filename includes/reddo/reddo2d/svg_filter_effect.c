@@ -103,7 +103,7 @@ static unsigned int effect_blurred(SvgFilter *filter, embed_u32 *pixels, const f
         return REDDO2D_READ;
     }
     embed_u32 *const work = svg_filter_work(filter);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -161,7 +161,7 @@ unsigned int svg_filter_blurred(const SvgPrimitive *primitive)
     if (primitive->out != primitive->in)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = primitive->out, .src = primitive->in,
-                   .bytes = svg_filter_pixels(filter) * sizeof(embed_u32));
+                   .bytes = svg_filter_pixels(filter) * EMBED_SIZEOF(embed_u32));
     }
     float sigmas[2] = {0.0f, 0.0f};
     const unsigned int answer = effect_sigmas(primitive, sigmas);
@@ -217,7 +217,7 @@ static unsigned int effect_matrix_read(const SvgPrimitive *primitive, float *mat
     {
         static const float s_luminance[20] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,    0.0f,    0.0f,    0.0f, 0.0f,
                                               0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.2125f, 0.7154f, 0.0721f, 0.0f, 0.0f};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = matrix, .src = s_luminance, .bytes = sizeof(s_luminance));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = matrix, .src = s_luminance, .bytes = EMBED_SIZEOF(s_luminance));
         return (count == 0u) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
     }
     const int saturate = svg_is(xml->text, type, "saturate");
@@ -296,8 +296,8 @@ unsigned int svg_filter_shadowed(const SvgPrimitive *primitive)
     float move[2];
     unsigned int answer = effect_sigmas(primitive, sigmas);
     answer = (answer == REDDO2D_READ) ? effect_move_read(primitive, 2.0f, move) : answer;
-    embed_u32 *const shade = (answer == REDDO2D_READ) ? svg_filter_plane(filter) : NULL;
-    if (shade == NULL)
+    embed_u32 *const shade = (answer == REDDO2D_READ) ? svg_filter_plane(filter) : EMBED_NULL;
+    if (shade == EMBED_NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }

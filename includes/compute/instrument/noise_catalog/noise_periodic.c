@@ -53,7 +53,7 @@ int noise_periods_read(const NoiseField *field, unsigned long long periods[2], E
     {
         PeriodMeasurement measurement;
         PeriodRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0u);
         request.lanes = lanes;
         request.rank = NOISE_PERIODIC_RANK;
         for (unsigned int axis = 0u; axis < NOISE_PERIODIC_RANK; axis += 1u)
@@ -82,8 +82,8 @@ int noise_profile_read(const NoiseField *field, unsigned int axis, unsigned long
     {
         return 0;
     }
-    unsigned long long *const sums =
-        (unsigned long long *)platform_cell_cleared(period, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const sums = (unsigned long long *)platform_cell_cleared(
+        period, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     if (sums == (unsigned long long *)0)
     {
         return 0;

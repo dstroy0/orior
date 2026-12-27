@@ -46,11 +46,11 @@ int omega_program_load(OmegaProgram *program, EngineError *error)
     const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {
         (program->token_bits + 31u) / 32u, (program->depth_bits + program->bound_bits + 2u + 31u) / 32u, 0u};
     const unsigned int outputs[1] = {OMEGA_PROGRAM_OUT};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program->key, .bytes = sizeof(program->key), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program->layout, .bytes = sizeof(program->layout), .val = 0);
-    program->record = NULL;
-    const KeymathRecordRequest encode_request = {steps, count, field_bits,    5u,   2u, outputs, 1u,
-                                                 NULL,  0u,    &program->key, error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program->key, .bytes = EMBED_SIZEOF(program->key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program->layout, .bytes = EMBED_SIZEOF(program->layout), .val = 0);
+    program->record = EMBED_NULL;
+    const KeymathRecordRequest encode_request = {steps,      count, field_bits,    5u,   2u, outputs, 1u,
+                                                 EMBED_NULL, 0u,    &program->key, error};
     if (keymath_record_encode(&encode_request) == KEYMATH_ERROR)
     {
         return 0;

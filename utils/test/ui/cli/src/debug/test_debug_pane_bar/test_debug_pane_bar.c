@@ -125,7 +125,7 @@ static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
         mmgr_line_put(args->err_msg, "the adapter refused the step");
         return 0;
     }
-    VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
+    VerbaLinea how = {s_how, EMBED_SIZEOF(s_how), 0ULL};
     mmgr_line_put(&how, args->how);
     (void)mmgr_line_finish(&how);
     return 1;
@@ -134,7 +134,7 @@ static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
 static int stepped_across(const DebugRootOutErrMsgCfg *args)
 {
     (void)args;
-    VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
+    VerbaLinea how = {s_how, EMBED_SIZEOF(s_how), 0ULL};
     mmgr_line_put(&how, "across");
     (void)mmgr_line_finish(&how);
     return 1;
@@ -162,7 +162,7 @@ static unsigned int s_bytecode_line;
 
 static int exceptions_sent(const DebugJsonCfg *args)
 {
-    VerbaLinea sent = {s_sent, sizeof(s_sent), 0ULL};
+    VerbaLinea sent = {s_sent, EMBED_SIZEOF(s_sent), 0ULL};
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json, .node = args->on,
                .out = &sent, .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&sent);
@@ -171,7 +171,7 @@ static int exceptions_sent(const DebugJsonCfg *args)
 
 static int data_watched(const DebugOutCfg *args)
 {
-    VerbaLinea watched = {s_watched, sizeof(s_watched), 0ULL};
+    VerbaLinea watched = {s_watched, EMBED_SIZEOF(s_watched), 0ULL};
     mmgr_line_put(&watched, args->name);
     (void)mmgr_line_finish(&watched);
     s_watched_reference = args->has_reference ? args->reference : -1LL;
@@ -215,7 +215,7 @@ static int history_read(const DebugOutErrMsgIdCfg *args)
 
 static int bytecode_read(const DebugRootOutCfg *args)
 {
-    VerbaLinea path = {s_bytecode_path, sizeof(s_bytecode_path), 0ULL};
+    VerbaLinea path = {s_bytecode_path, EMBED_SIZEOF(s_bytecode_path), 0ULL};
     mmgr_line_put(&path, args->path);
     (void)mmgr_line_finish(&path);
     s_bytecode_line = args->line;
@@ -260,7 +260,7 @@ void setUp(void)
     if (!s_catalog_read)
     {
         char why[512];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         s_catalog_read = EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg);
         TEST_ASSERT_TRUE(s_catalog_read);
     }

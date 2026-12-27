@@ -23,18 +23,19 @@ int cli_raised_is_reject(const CliRaisedCfg *args)
     char lower[ERR_MSG_MAX_LEN];
     embed_word length = 0u;
     length = (embed_word)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = lower,
-                                    .capacity = sizeof(lower), .text = args->err_text);
+                                    .capacity = EMBED_SIZEOF(lower), .text = args->err_text);
     lower[length] = '\0';
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (cellul.find(&(CatenaFinitaCfg){
-                .src = lower, .cap = POOL_BYTES, .other = s_parts[at], .other_cap = POOL_BYTES}) != NULL)
+                .src = lower, .cap = POOL_BYTES, .other = s_parts[at], .other_cap = POOL_BYTES}) != EMBED_NULL)
         {
             return 1;
         }
     }
     return cellul.find(&(CatenaFinitaCfg){
-               .src = lower, .cap = POOL_BYTES, .other = "read-only file system", .other_cap = POOL_BYTES}) != NULL;
+               .src = lower, .cap = POOL_BYTES, .other = "read-only file system", .other_cap = POOL_BYTES}) !=
+           EMBED_NULL;
 }
 
 int cli_raised_copy_over(const CliRaisedFromCfg *args)
@@ -57,12 +58,12 @@ int cli_raised_write(const CliRaisedErrMsgCfg *args)
     char staged[PATH_MAX_LEN];
     char base[PATH_MAX_LEN];
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = base);
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&folder_line, base);
     mmgr_line_put(&folder_line, "/orior-raised");
     // the folder ends before the call writes the path of the staged file from it
     const unsigned long long ended = mmgr_line_finish(&folder_line);
-    VerbaLinea staged_line = {staged, sizeof(staged), 0ULL};
+    VerbaLinea staged_line = {staged, EMBED_SIZEOF(staged), 0ULL};
     mmgr_line_put(&staged_line, (ended != 0ULL) ? folder : "");
     mmgr_line_ch(&staged_line, '/');
     mmgr_line_decimal(&staged_line, process_own(), 0u);

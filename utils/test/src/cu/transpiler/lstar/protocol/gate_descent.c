@@ -100,7 +100,7 @@ static unsigned int gate_located(const embed_u8 *survivors, unsigned int length)
 // the ladder's cases for `anchor` into the field, then the words chain_build's sweep puts, from its own seed
 static void gate_cases(unsigned int anchor)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_gate, .bytes = sizeof(s_gate), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_gate, .bytes = EMBED_SIZEOF(s_gate), .val = 0);
     s_gate.arrangements = &s_fitted;
     for (unsigned int at = 0u; at < LADDER_CASE_COUNT; at += 1u)
     {
@@ -109,7 +109,7 @@ static void gate_cases(unsigned int anchor)
             PreceptCase *const given = &s_gate.given[s_gate.ladder_cases];
             given->operands = s_ladder_cases[at].words;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = given->operand, .src = s_ladder_cases[at].word,
-                       .bytes = sizeof(unsigned int) * s_ladder_cases[at].words);
+                       .bytes = EMBED_SIZEOF(unsigned int) * s_ladder_cases[at].words);
             s_gate.expected[s_gate.ladder_cases] = s_ladder_cases[at].expected;
             s_gate.ladder_cases += 1u;
         }

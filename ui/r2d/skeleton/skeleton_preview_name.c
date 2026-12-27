@@ -13,7 +13,7 @@ void r2d_skeleton_preview_name_kept(const R2dSkeletonPreviewNameCfg *args)
         for (unsigned int entry = 0u; entry < held->count; entry += 1u)
         {
             const unsigned int animation = held->entries[entry].play.animation;
-            const char *const name = ((args->skeleton_read != NULL) && (animation != REDDO2D_NONE))
+            const char *const name = ((args->skeleton_read != EMBED_NULL) && (animation != REDDO2D_NONE))
                                          ? args->skeleton_read->animations[animation].name
                                          : "";
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = args->names[track][entry], .src = name,

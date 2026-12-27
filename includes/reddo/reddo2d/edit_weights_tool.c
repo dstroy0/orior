@@ -55,7 +55,7 @@ float reddo2d_weights_tool_weighed(const Reddo2dWeightsToolCfg *args)
     const unsigned long long *const picks = args->vertex_picks;
     float weight = 0.0f;
     int found = 0;
-    for (unsigned int vertex = 0u; (picks != NULL) && (vertex < weights->vertices); vertex += 1u)
+    for (unsigned int vertex = 0u; (picks != EMBED_NULL) && (vertex < weights->vertices); vertex += 1u)
     {
         for (unsigned int bone = 0u; bone < weights->bones; bone += 1u)
         {
@@ -76,7 +76,7 @@ Reddo2dWeightsRow reddo2d_weights_tool_row(const Reddo2dWeightsToolCfg *args)
     Reddo2dWeightsRow row = {0.0f, 0u, 0u, 0u};
     for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
     {
-        if ((picks != NULL) && !vertex_picked(picks, vertex))
+        if ((picks != EMBED_NULL) && !vertex_picked(picks, vertex))
         {
             continue;
         }
@@ -87,7 +87,7 @@ Reddo2dWeightsRow reddo2d_weights_tool_row(const Reddo2dWeightsToolCfg *args)
         row.weighs = 1u;
     }
     // with no selection, a row says whether its bone has weights, and gives no weight
-    row.weighs = (picks != NULL) ? row.weighs : 0u;
+    row.weighs = (picks != EMBED_NULL) ? row.weighs : 0u;
     return row;
 }
 

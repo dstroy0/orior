@@ -51,7 +51,7 @@ static void linux_program_written(void)
         number_append(s_heads[head][0] + 16u, s_heads[head][2], 8u);
         number_append(s_heads[head][0] + 32u, s_heads[head][3], 8u);
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_bytes + 0x300u, .src = s_strings, .bytes = sizeof(s_strings) - 1u});
+    memor.cpy(&(MemoriaCfg){.dst = s_bytes + 0x300u, .src = s_strings, .bytes = EMBED_SIZEOF(s_strings) - 1u});
     for (unsigned int index = 0u; index < 6u; index += 1u)
     {
         number_append(0x200u + index * 16u, s_entries[index][0], 8u);
@@ -69,8 +69,8 @@ static void linux_program_written(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = sizeof(s_report)});
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = EMBED_SIZEOF(s_report)});
 }
 
 void tearDown(void)

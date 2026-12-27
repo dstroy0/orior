@@ -12,9 +12,9 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The lines that the test's machines ran, each ended. Then the run that fails, counted from 1, 0 for none, and the runs
-// counted. Also what each run that lists writes, in turn, NULL past the last
+// counted. Also what each run that lists writes, in turn, EMBED_NULL past the last
 static char s_lines_text[1u << 16u];
-static VerbaLinea s_lines = {s_lines_text, sizeof(s_lines_text), 0ULL};
+static VerbaLinea s_lines = {s_lines_text, EMBED_SIZEOF(s_lines_text), 0ULL};
 static unsigned int s_fails_at;
 static unsigned int s_runs;
 static const char *s_listings[4];
@@ -23,7 +23,7 @@ static unsigned int s_listed;
 static int s_listing_fills;
 // what the run printed, each line ended, and the folder that each sent file comes from
 static char s_printed_text[8192];
-static VerbaLinea s_printed = {s_printed_text, sizeof(s_printed_text), 0ULL};
+static VerbaLinea s_printed = {s_printed_text, EMBED_SIZEOF(s_printed_text), 0ULL};
 static char s_source[(2u * PATH_MAX_LEN) + 16u];
 // whether the test makes its tar, and whether it writes the tar where it makes it
 static int s_tar_made;
@@ -42,7 +42,7 @@ static int remote_run_given(const CliDeploySizeCtx *args)
         mmgr_line_put(args->err_msg, "refused");
         return 0;
     }
-    if ((args->out->capacity != 0ULL) && (s_listed < 4u) && (s_listings[s_listed] != NULL))
+    if ((args->out->capacity != 0ULL) && (s_listed < 4u) && (s_listings[s_listed] != EMBED_NULL))
     {
         mmgr_line_put(args->out, s_listings[s_listed]);
         s_listed += 1u;
@@ -90,7 +90,7 @@ static int tar_given(const CliDeployErrMsgPathCtx *args)
     {
         static const unsigned char s_tar[4] = {'T', 'A', 'R', '!'};
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
-                                    .path = args->path, .bytes = s_tar, .size = sizeof(s_tar)));
+                                    .path = args->path, .bytes = s_tar, .size = EMBED_SIZEOF(s_tar)));
     }
     return 1;
 }
@@ -111,7 +111,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -185,7 +185,7 @@ static unsigned int s_removed_count[2] = {2u, 2u};
 // the folder of a case's tree, and why a call failed
 static char s_dir[PATH_MAX_LEN];
 static char s_why_text[4096];
-static VerbaLinea s_why = {s_why_text, sizeof(s_why_text), 0ULL};
+static VerbaLinea s_why = {s_why_text, EMBED_SIZEOF(s_why_text), 0ULL};
 
 // the full path of `name` in the case's tree into `path`
 static void path_of(const char *name, char *path)
@@ -205,7 +205,7 @@ static int sent_to(unsigned int index, int releases, int replace, int remove)
                                                               .releases = releases,
                                                               .release = "r2",
                                                               .run = &s_run,
-                                                              .work = NULL});
+                                                              .work = EMBED_NULL});
     (void)mmgr_line_finish(&s_why);
     return sent;
 }
@@ -214,8 +214,8 @@ static int sent_to(unsigned int index, int releases, int replace, int remove)
 static int removed_at(unsigned int index)
 {
     s_why.at = 0ULL;
-    const int removed =
-        cli_deploy_remove(&(CliDeployErrMsgIndexCtx){.err_msg = &s_why, .index = index, .run = &s_run, .work = NULL});
+    const int removed = cli_deploy_remove(
+        &(CliDeployErrMsgIndexCtx){.err_msg = &s_why, .index = index, .run = &s_run, .work = EMBED_NULL});
     (void)mmgr_line_finish(&s_why);
     return removed;
 }
@@ -224,7 +224,7 @@ static int removed_at(unsigned int index)
 static int rolled_back(void)
 {
     s_why.at = 0ULL;
-    const int rolled = cli_deploy_roll_back(&(CliDeployTextCtx){.err_msg = &s_why, .run = &s_run, .work = NULL});
+    const int rolled = cli_deploy_roll_back(&(CliDeployTextCtx){.err_msg = &s_why, .run = &s_run, .work = EMBED_NULL});
     (void)mmgr_line_finish(&s_why);
     return rolled;
 }
@@ -232,7 +232,7 @@ static int rolled_back(void)
 // the old releases of the place at `index` let go of, the newest `retain` kept
 static void pruned(unsigned long long retain)
 {
-    cli_deploy_prune(&(CliDeployIndexCtx){.index = 0u, .retain = retain, .run = &s_run, .work = NULL});
+    cli_deploy_prune(&(CliDeployIndexCtx){.index = 0u, .retain = retain, .run = &s_run, .work = EMBED_NULL});
 }
 
 void setUp(void)
@@ -242,7 +242,7 @@ void setUp(void)
     s_lines_text[0] = '\0';
     s_fails_at = 0u;
     s_runs = 0u;
-    s_listings[0] = NULL;
+    s_listings[0] = EMBED_NULL;
     s_listed = 0u;
     s_listing_fills = 0;
     s_printed.at = 0ULL;
@@ -277,10 +277,10 @@ void setUp(void)
     path_of("src", s_source);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_source));
     cli_unity_file(s_dir, "src/a.txt", "a");
-    memor.set(&(MemoriaCfg){.dst = &s_run.deployment, .val = 0, .bytes = sizeof(s_run.deployment)});
+    memor.set(&(MemoriaCfg){.dst = &s_run.deployment, .val = 0, .bytes = EMBED_SIZEOF(s_run.deployment)});
     s_run.pool.used = 0ULL;
     s_run.pool.refused = 0;
-    memor.set(&(MemoriaCfg){.dst = s_place, .val = 0, .bytes = sizeof(s_place)});
+    memor.set(&(MemoriaCfg){.dst = s_place, .val = 0, .bytes = EMBED_SIZEOF(s_place)});
     memor.cpy(&(MemoriaCfg){.dst = s_place[0].address.folder, .src = "/srv/app", .bytes = 9u});
     memor.cpy(&(MemoriaCfg){.dst = s_place[1].address.folder, .src = "/srv/two", .bytes = 9u});
     s_run.place = s_place;
@@ -304,7 +304,7 @@ void tearDown(void)
 void test_a_switch_line_turns_current_to_the_release(void)
 {
     char line[512];
-    VerbaLinea out = {line, sizeof(line), 0ULL};
+    VerbaLinea out = {line, EMBED_SIZEOF(line), 0ULL};
     cli_deploy_switch_line(&(CliDeployOutCtx){.out = &out, .folder = "/srv/app", .release = "r2", .run = &s_run});
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_CONTAINS("cd ", line);
@@ -360,13 +360,13 @@ void test_a_file_sent_here_that_cannot_be_read_or_whose_folder_cannot_be_made_sa
     TEST_ASSERT_EQUAL_INT(0, sent_to(0u, 0, 0, 0));
     CLI_TEST_ASSERT_CONTAINS("sub/b.txt", s_why_text);
     static char s_long[(2u * PATH_MAX_LEN) + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     s_sent[1].path = s_long;
     TEST_ASSERT_EQUAL_INT(0, sent_to(0u, 0, 1, 0));
     TEST_ASSERT_NOT_EQUAL(0ULL, s_why.at);
     s_sent[1].path = "sub/b.txt";
-    memor.cpy(&(MemoriaCfg){.dst = s_source, .src = s_long, .bytes = sizeof(s_long)});
+    memor.cpy(&(MemoriaCfg){.dst = s_source, .src = s_long, .bytes = EMBED_SIZEOF(s_long)});
     s_source[0] = '/';
     TEST_ASSERT_EQUAL_INT(0, sent_to(0u, 0, 1, 0));
     path_of("src", s_source);
@@ -419,8 +419,8 @@ static void many_kept(unsigned int count)
 {
     static char s_long[PATH_MAX_LEN - 64u];
     static CliDeployPair s_many[1200];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         s_many[at] = (CliDeployPair){s_long, ""};
@@ -564,8 +564,8 @@ void test_gone_files_are_taken_out_here_or_on_a_machine_and_each_printed(void)
     TEST_ASSERT_EQUAL_INT(1, removed_at(0u));
     TEST_ASSERT_FALSE(file_there("out/gone.txt"));
     static char s_long[(2u * PATH_MAX_LEN) + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     CliDeployPair far[1] = {{s_long, ""}};
     s_removed_list[0] = far;
     s_removed_count[0] = 1u;

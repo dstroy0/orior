@@ -23,7 +23,7 @@ extern "C"
 
     void tables_set_freed(TablesSet *set);
 
-    // The class of `set` named `name`, or NULL
+    // The class of `set` named `name`, or EMBED_NULL
     const TablesClass *tables_class_named(const TablesSet *set, const char *name);
 
     // The encoding of `class_` of `set`, with the operands `given`, `givens` of them, into `low` and `high`.
@@ -37,16 +37,16 @@ extern "C"
     // names. The offset of a constant operand drops the low bits that its field does not store.
     //
     // The return is 1 where every field takes a value inside its bits and the encoding is legal by
-    // tables_class_legal. It is 0 otherwise, with `low` and `high` as they were. Where `failed` is not NULL, it then
-    // points at the name of the field that took no value or the text of the condition that failed
+    // tables_class_legal. It is 0 otherwise, with `low` and `high` as they were. Where `failed` is not EMBED_NULL, it
+    // then points at the name of the field that took no value or the text of the condition that failed
     int tables_class_encoded(const TablesSet *set, const TablesClass *class_, const TablesGiven *given,
                              unsigned int givens, unsigned long long *low, unsigned long long *high,
                              const char **failed);
 
-    // The field of `class_` named `name`, or NULL
+    // The field of `class_` named `name`, or EMBED_NULL
     const TablesField *tables_field_named(const TablesClass *class_, const char *name);
 
-    // The field of `class_` written from the FORMAT's operand `operand`, the first where several are, or NULL
+    // The field of `class_` written from the FORMAT's operand `operand`, the first where several are, or EMBED_NULL
     const TablesField *tables_field_by_operand(const TablesClass *class_, const char *operand);
 
     // The value of `field` read off the encoding `low` and `high`, its runs taken high to low
@@ -68,7 +68,7 @@ extern "C"
 
     // Whether the encoding `low` and `high` meets every register condition of `class_` in `set`. The return is 1 where
     // each is true, or is one that this reader cannot judge. It is 0 where one fails, with the text of that one through
-    // `failed` where `failed` is not NULL.
+    // `failed` where `failed` is not EMBED_NULL.
     //
     // The reader judges a condition over the fields of the class by operand. It also uses the own constants of the
     // registers: RZ, R<n>, URZ, UR<n>, PT and UPT. It also uses the register counts %MAX_REG_COUNT and
@@ -97,11 +97,11 @@ extern "C"
 // every rule above
 #define TABLES_RULES_EVERY 0x1ffu
 
-    // The judgment of an encoding by the tables. `class_` is the class that tables_encoding_judged keeps, and NULL
-    // where no class reads it. `broken` holds the TABLES_RULE_ bits that the encoding breaks under that
+    // The judgment of an encoding by the tables. `class_` is the class that tables_encoding_judged keeps, and
+    // EMBED_NULL where no class reads it. `broken` holds the TABLES_RULE_ bits that the encoding breaks under that
     // class, and is 0 where it breaks none. REGISTER and ENCODING are in it only where the caller judges by one of
     // them. `unjudged` counts the conditions of the class that the reader cannot judge. `failed` is the name of the
-    // first field or the text of the first condition that broke a rule, or NULL
+    // first field or the text of the first condition that broke a rule, or EMBED_NULL
     typedef struct
     {
         const TablesClass *class_;
@@ -137,7 +137,8 @@ extern "C"
                                embed_word room);
 
     // The name of the value of the slash operand `qualifier` of `class_` in the encoding `low` and `high`, as
-    // tables_class_qualified gives it. NULL where the value has no name, is its default, or where nothing gives it
+    // tables_class_qualified gives it. EMBED_NULL where the value has no name, is its default, or where nothing gives
+    // it
     const char *tables_qualifier_named(const TablesSet *set, const TablesClass *class_,
                                        const TablesQualifier *qualifier, unsigned long long low,
                                        unsigned long long high);
@@ -170,8 +171,8 @@ extern "C"
     // their count, 0 where the set holds no choice of the list
     unsigned int tables_choices_of(const TablesSet *set, const char *list, const TablesChoice **first);
 
-    // The name of the value `value` in the list `list`, the last of its names in the order of the text. NULL where the
-    // list names no choice of the value
+    // The name of the value `value` in the list `list`, the last of its names in the order of the text. EMBED_NULL
+    // where the list names no choice of the value
     const char *tables_choice_name(const TablesSet *set, const char *list, unsigned long long value);
 
     // The value of the choice of the list `list` named by the `length` bytes at `name`, through `value`. 1, or 0 where

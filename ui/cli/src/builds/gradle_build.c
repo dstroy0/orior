@@ -208,7 +208,7 @@ static void cli_gradle_catalogs_with(const CliGradleFolderCtx *args, CliGradleCa
         s_pairs[at][1] = args->catalogs->path[at];
     }
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_pairs, .count = args->catalogs->count,
-               .size = sizeof(s_pairs[0]), .order = gradle_catalog_order);
+               .size = EMBED_SIZEOF(s_pairs[0]), .order = gradle_catalog_order);
     for (unsigned int at = 0u; at < args->catalogs->count; at += 1u)
     {
         EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_pairs[at][0], .out = cell->sorted.name[at]);
@@ -223,13 +223,13 @@ static void cli_gradle_catalogs_with(const CliGradleFolderCtx *args, CliGradleCa
 
 void cli_gradle_catalogs(const CliGradleFolderCtx *args)
 {
-    CliGradleCatalogsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_gradle_owner);
-    if (cell == NULL)
+    CliGradleCatalogsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_gradle_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_gradle_catalogs_with(args, cell);
     g_platform_guard->buf_release(cell, g_gradle_owner);
 }

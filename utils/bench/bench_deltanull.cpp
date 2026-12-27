@@ -461,7 +461,7 @@ int program_main(int argc, char **argv)
             g_masses[mass_count] = bench_tally_run(g_deltas, pairs, &at).count;
             mass_count += 1u;
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_masses, .bytes = sizeof(embed_u32),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_masses, .bytes = EMBED_SIZEOF(embed_u32),
                          .scratch = g_masses_scratch, .count = mass_count, .order = mass_order);
         const embed_u32 *const masses = g_masses;
 

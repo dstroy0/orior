@@ -34,12 +34,12 @@ static int first_value_recorded(const CliDbRowCfg *args)
 void setUp(void)
 {
     cli_unity_begun();
-    s_open = NULL;
+    s_open = EMBED_NULL;
 }
 
 void tearDown(void)
 {
-    if (s_open != NULL)
+    if (s_open != EMBED_NULL)
     {
         EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = s_open);
     }
@@ -52,13 +52,13 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
     char through[NAME_MAX_LEN];
     char to[NAME_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_PG_PASSWORD",
-                    .value_out = s_password, .capacity = sizeof(s_password)) ||
+                    .value_out = s_password, .capacity = EMBED_SIZEOF(s_password)) ||
         !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_SSH",
-                    .value_out = ssh, .capacity = sizeof(ssh)) ||
+                    .value_out = ssh, .capacity = EMBED_SIZEOF(ssh)) ||
         !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_SSH_HOST",
-                    .value_out = through, .capacity = sizeof(through)) ||
+                    .value_out = through, .capacity = EMBED_SIZEOF(through)) ||
         !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_SSH_TO",
-                    .value_out = to, .capacity = sizeof(to)))
+                    .value_out = to, .capacity = EMBED_SIZEOF(to)))
     {
         TEST_IGNORE_MESSAGE("no ssh or password is named for the tests");
     }
@@ -73,11 +73,11 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
                    .password = s_password, .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
     TEST_ASSERT_NOT_NULL(pg);
     char value[64];
-    VerbaLinea line = {value, sizeof(value), 0ULL};
+    VerbaLinea line = {value, EMBED_SIZEOF(value), 0ULL};
     static const char s_through[] = "select 'through ssh'";
     const int answered = EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = pg, .sql = s_through,
-                                    .size = sizeof(s_through) - 1u, .each_row = first_value_recorded, .context = &line,
-                                    .failure = &s_failure);
+                                    .size = EMBED_SIZEOF(s_through) - 1u, .each_row = first_value_recorded,
+                                    .context = &line, .failure = &s_failure);
     EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = pg);
     TEST_ASSERT_TRUE_MESSAGE(answered, s_failure.message);
     CLI_TEST_ASSERT_TEXT("through ssh", value, line.at);
@@ -87,7 +87,7 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_host_internal.tunnel_alive, CliDbHostCtx, .tunnel = &s_tunnel));
     EMBED_CALL(cli_db_host_internal.tunnel_close, CliDbHostCtx, .tunnel = &s_tunnel);
     char nobody[NAME_MAX_LEN + 8u];
-    VerbaLinea named = {nobody, sizeof(nobody), 0ULL};
+    VerbaLinea named = {nobody, EMBED_SIZEOF(nobody), 0ULL};
     mmgr_line_put(&named, "nobody@");
     mmgr_line_put(&named, through);
     (void)mmgr_line_finish(&named);

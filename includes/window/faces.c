@@ -21,7 +21,7 @@ static const char *const s_serif[6][4] = {
 static char s_path[WINDOW_FACES][PATH_MAX_LEN];
 static int s_looked[WINDOW_FACES];
 
-// the call that gives the path of a face of the pages, NULL for none (faces.h)
+// the call that gives the path of a face of the pages, EMBED_NULL for none (faces.h)
 static const char *(*s_page_path)(unsigned int face);
 
 typedef struct
@@ -40,7 +40,7 @@ static const char *faces_path(const FacesCtx *args)
     }
     if ((args->face >= FACE_SERIF) || (args->face == FACE_MATH))
     {
-        return (s_page_path != NULL) ? s_page_path(args->face) : "";
+        return (s_page_path != EMBED_NULL) ? s_page_path(args->face) : "";
     }
     if (!s_looked[args->face])
     {
@@ -50,7 +50,7 @@ static const char *faces_path(const FacesCtx *args)
             EMBED_CALL(font_families.monospace, FontFamiliesCfg, .paths = paths);
             for (unsigned int code = FACE_CODE; code <= FACE_CODE_BOLD_ITALIC; code += 1u)
             {
-                memor.cpy(&(MemoriaCfg){.dst = s_path[code], .src = paths[code], .bytes = sizeof(paths[code])});
+                memor.cpy(&(MemoriaCfg){.dst = s_path[code], .src = paths[code], .bytes = EMBED_SIZEOF(paths[code])});
                 s_looked[code] = 1;
             }
         }
@@ -63,22 +63,22 @@ static const char *faces_path(const FacesCtx *args)
             EMBED_CALL(font_families.sans, FontFamiliesCfg, .paths = paths);
             for (unsigned int style = 0u; style < 4u; style += 1u)
             {
-                memor.cpy(
-                    &(MemoriaCfg){.dst = s_path[s_styled[style]], .src = paths[style], .bytes = sizeof(paths[0])});
+                memor.cpy(&(MemoriaCfg){
+                    .dst = s_path[s_styled[style]], .src = paths[style], .bytes = EMBED_SIZEOF(paths[0])});
                 s_looked[s_styled[style]] = 1;
             }
         }
         else if (args->face == FACE_TEXT)
         {
             EMBED_CALL(font_families.find, FontFamiliesCfg, .families = s_serif,
-                       .count = sizeof(s_serif) / sizeof(s_serif[0]), .paths = paths);
-            memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_TEXT], .src = paths[0], .bytes = sizeof(paths[0])});
+                       .count = EMBED_SIZEOF(s_serif) / EMBED_SIZEOF(s_serif[0]), .paths = paths);
+            memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_TEXT], .src = paths[0], .bytes = EMBED_SIZEOF(paths[0])});
             s_looked[FACE_TEXT] = 1;
         }
         else
         {
             EMBED_CALL(font_families.symbol, FontFamiliesCfg, .paths = paths);
-            memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_SYMBOL], .src = paths[0], .bytes = sizeof(paths[0])});
+            memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_SYMBOL], .src = paths[0], .bytes = EMBED_SIZEOF(paths[0])});
             s_looked[FACE_SYMBOL] = 1;
         }
     }

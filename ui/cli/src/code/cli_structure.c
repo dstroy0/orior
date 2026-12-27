@@ -233,7 +233,7 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
     const int middle = max + 1;
     memor.set(&(MemoriaCfg){.dst = args->state->frontier,
                             .val = 0,
-                            .bytes = sizeof(args->state->frontier[0]) * (embed_word)((2 * max) + 3)});
+                            .bytes = EMBED_SIZEOF(args->state->frontier[0]) * (embed_word)((2 * max) + 3)});
     int found = -1;
     {
         int d = 0;
@@ -242,7 +242,7 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
             // the frontier before this edit stored, d squared on, the band from middle - d to middle + d
             memor.cpy(&(MemoriaCfg){.dst = args->state->trace + (d * d),
                                     .src = args->state->frontier + (middle - d),
-                                    .bytes = sizeof(int) * (embed_word)((2 * d) + 1)});
+                                    .bytes = EMBED_SIZEOF(int) * (embed_word)((2 * d) + 1)});
             int k = -d;
             while ((found < 0) && (k <= d))
             {
@@ -469,7 +469,7 @@ static void cli_name_made(CliNameOrder *names, CliNameRecord record)
         (void)memor.sort(&(MemoriaCfg){.dst = names->run,
                                        .scratch = names->room,
                                        .count = names->run_count,
-                                       .bytes = sizeof(CliNameRecord),
+                                       .bytes = EMBED_SIZEOF(CliNameRecord),
                                        .order = cli_name_order});
         unsigned int from_order = names->ordered;
         unsigned int from_run = names->run_count;

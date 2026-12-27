@@ -33,10 +33,10 @@ embed_u64 compositor_kept_digest(const CompositorDigestCfg *args)
     const unsigned char *const bytes = (const unsigned char *)args->bytes;
     embed_u64 lane[4] = {args->seed, args->seed ^ KEPT_PRIME_ONE, args->seed ^ KEPT_PRIME_TWO, ~args->seed};
     embed_u64 at = 0ULL;
-    for (; (at + sizeof(lane)) <= args->count; at += sizeof(lane))
+    for (; (at + EMBED_SIZEOF(lane)) <= args->count; at += EMBED_SIZEOF(lane))
     {
         embed_u64 word[4];
-        __builtin_memcpy(word, bytes + at, sizeof(word));
+        __builtin_memcpy(word, bytes + at, EMBED_SIZEOF(word));
         for (embed_u32 one = 0u; one < 4u; one += 1u)
         {
             lane[one] = kept_round(lane[one], word[one]);
@@ -89,7 +89,7 @@ float *compositor_kept_light(const CompositorKeptCfg *args)
     if (!same)
     {
         place->digest = args->digest;
-        return NULL;
+        return EMBED_NULL;
     }
     if (place->tile == 0u)
     {
@@ -110,14 +110,14 @@ float *compositor_kept_light(const CompositorKeptCfg *args)
         }
         if (place->tile == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
     const embed_u32 kept = place->tile - 1u;
     float *const light = compositor->light_pool + ((embed_u64)kept * COMPOSITOR_KEPT_FLOATS);
     if (*args->empty_out)
     {
-        __builtin_memset(light, 0, COMPOSITOR_KEPT_FLOATS * sizeof(float));
+        __builtin_memset(light, 0, COMPOSITOR_KEPT_FLOATS * EMBED_SIZEOF(float));
     }
     return light;
 }

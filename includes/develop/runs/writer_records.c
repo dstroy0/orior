@@ -32,17 +32,17 @@ int query_writer_latest(const QueryCountNameCtx *args)
     unsigned long long *size = args->size_pointer;
     if (query_count_name_internal.writer_is_member(args))
     {
-        return qry_member_blob(args->name, bytes, size, NULL);
+        return qry_member_blob(args->name, bytes, size, EMBED_NULL);
     }
     unsigned long long mapped_size = 0ULL;
     const unsigned char *const mapped = platform_file_mapped(args->writer->qry, &mapped_size);
-    if (mapped == NULL)
+    if (mapped == EMBED_NULL)
     {
         return 0;
     }
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
-    const QryRecord *latest = NULL;
+    const QryRecord *record = EMBED_NULL;
+    const QryRecord *latest = EMBED_NULL;
     while (qry_record_read(mapped, mapped_size, &at, &record))
     {
         latest = EMBED_CALL(query_name_is, WriterRecordsCtx, .name = QRY_RECORD_NAME(record),
@@ -53,9 +53,9 @@ int query_writer_latest(const QueryCountNameCtx *args)
     g_platform_guard->buf_release(s_read, g_query_owner);
     // one byte past the blob. Thus an empty blob is a cell too
     // The caller reads the blob until the next call for a record: the persistent tier
-    s_read =
-        (latest != NULL) ? g_platform_guard->persistent_buf_alloc(latest->blob_length + 1ULL, g_query_owner) : NULL;
-    if (s_read != NULL)
+    s_read = (latest != EMBED_NULL) ? g_platform_guard->persistent_buf_alloc(latest->blob_length + 1ULL, g_query_owner)
+                                    : EMBED_NULL;
+    if (s_read != EMBED_NULL)
     {
         // a record fits half a ring, whose bytes an embed_word counts
         memor.cpy(
@@ -64,7 +64,7 @@ int query_writer_latest(const QueryCountNameCtx *args)
         *size = latest->blob_length;
     }
     platform_file_unmapped(mapped, mapped_size);
-    return s_read != NULL;
+    return s_read != EMBED_NULL;
 }
 
 // Every record of `name` joined into `joined`, in the order the writer wrote them: in the run while this process is a
@@ -85,12 +85,12 @@ int query_writer_read(const QueryCountNameCtx *args)
     }
     unsigned long long mapped_size = 0ULL;
     const unsigned char *const mapped = platform_file_mapped(args->writer->qry, &mapped_size);
-    if (mapped == NULL)
+    if (mapped == EMBED_NULL)
     {
         return 0;
     }
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     int found = 0;
     while (qry_record_read(mapped, mapped_size, &at, &record))
     {
@@ -110,7 +110,7 @@ EMBED_INLINE unsigned long long query_member_name_size(const WriterRecordsCtx *a
 {
     unsigned long long at = 0ULL;
     unsigned long long size = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_member_read(&at, &record))
     {
         size += EMBED_CALL(query_name_is, WriterRecordsCtx, .name = QRY_RECORD_NAME(record),
@@ -131,10 +131,10 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
         {
             const unsigned long long named = EMBED_CALL(query_member_name_size, WriterRecordsCtx, .name = args->name);
             char *const joined =
-                (named > 0ULL) ? g_platform_guard->temporary_buf_alloc(named + 1ULL, g_query_owner) : NULL;
-            if (joined == NULL)
+                (named > 0ULL) ? g_platform_guard->temporary_buf_alloc(named + 1ULL, g_query_owner) : EMBED_NULL;
+            if (joined == EMBED_NULL)
             {
-                return NULL;
+                return EMBED_NULL;
             }
             const unsigned long long gathered = qry_member_gathered(args->name, (unsigned char *)joined, named);
             if (gathered != QRY_MEMBER_UNREAD)
@@ -149,13 +149,13 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
     }
     unsigned long long mapped_size = 0ULL;
     const unsigned char *const mapped = platform_file_mapped(args->writer->qry, &mapped_size);
-    if (mapped == NULL)
+    if (mapped == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long at = 0ULL;
     unsigned long long named = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_record_read(mapped, mapped_size, &at, &record))
     {
         named += EMBED_CALL(query_name_is, WriterRecordsCtx, .name = QRY_RECORD_NAME(record),
@@ -163,10 +163,11 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
                      ? record->blob_length
                      : 0ULL;
     }
-    char *const joined = (named > 0ULL) ? g_platform_guard->temporary_buf_alloc(named + 1ULL, g_query_owner) : NULL;
+    char *const joined =
+        (named > 0ULL) ? g_platform_guard->temporary_buf_alloc(named + 1ULL, g_query_owner) : EMBED_NULL;
     unsigned long long put = 0ULL;
     at = 0ULL;
-    while ((joined != NULL) && qry_record_read(mapped, mapped_size, &at, &record))
+    while ((joined != EMBED_NULL) && qry_record_read(mapped, mapped_size, &at, &record))
     {
         if (EMBED_CALL(query_name_is, WriterRecordsCtx, .name = QRY_RECORD_NAME(record), .length = record->name_length,
                        .text = args->name))
@@ -178,7 +179,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
         }
     }
     platform_file_unmapped(mapped, mapped_size);
-    if (joined != NULL)
+    if (joined != EMBED_NULL)
     {
         joined[put] = '\0';
         *size = put;
@@ -214,7 +215,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     }
     unsigned long long mapped_size = 0ULL;
     const unsigned char *const mapped = platform_file_mapped(args->from, &mapped_size);
-    if (mapped == NULL)
+    if (mapped == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "writer-records.could-not-read-whole",
                                                .out = args->err_msg,
@@ -226,7 +227,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     // the carried records counted, then the latest record of each carried name, where it is in the mapped .qry. They go
     // in a cell of one place for each
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     unsigned int records = 0u;
     while (qry_record_read(mapped, mapped_size, &at, &record))
     {
@@ -236,12 +237,12 @@ int query_writer_records_import(const QueryCountNameCtx *args)
                        : 0u;
     }
     const QryRecord **const latest =
-        (records > 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)records * sizeof(QryRecord *), g_query_owner)
-            : NULL;
+        (records > 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)records * EMBED_SIZEOF(QryRecord *),
+                                                               g_query_owner)
+                       : EMBED_NULL;
     unsigned int latests = 0u;
     at = 0ULL;
-    while ((latest != NULL) && qry_record_read(mapped, mapped_size, &at, &record))
+    while ((latest != EMBED_NULL) && qry_record_read(mapped, mapped_size, &at, &record))
     {
         if (!EMBED_CALL(query_record_wanted, WriterRecordsCtx, .record = record, .names = args->names,
                         .count = args->count))
@@ -260,7 +261,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
         latests += (found_at == latests) ? 1u : 0u;
         latest[found_at] = record;
     }
-    const int whole = (records == 0u) || ((latest != NULL) && (at == mapped_size));
+    const int whole = (records == 0u) || ((latest != EMBED_NULL) && (at == mapped_size));
     unsigned int carried = 0u;
     for (unsigned int each = 0u; whole && (each < latests); each += 1u)
     {
@@ -309,10 +310,10 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
         lines += (args->list_entries[at] == '\n') ? 1u : 0u;
     }
     const char **const named =
-        (names != NULL)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)lines * sizeof(char *), g_query_owner)
-            : NULL;
-    if (named == NULL)
+        (names != EMBED_NULL)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)lines * EMBED_SIZEOF(char *), g_query_owner)
+            : EMBED_NULL;
+    if (named == EMBED_NULL)
     {
         g_platform_guard->buf_release(names, g_query_owner);
         mmgr_line_put(args->err_msg, command_line_message("writer-records.names-carried-could-not"));

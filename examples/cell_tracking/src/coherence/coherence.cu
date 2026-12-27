@@ -16,9 +16,9 @@ void links_of_node(const NodeIndex *index, unsigned int node, const unsigned int
 {
     const unsigned int frame = index->node_frame[node];
     const TreeFrame *const tree = &index->frames[frame];
-    if (tree->link_start == NULL)
+    if (tree->link_start == EMBED_NULL)
     {
-        *first = NULL;
+        *first = EMBED_NULL;
         *count = 0u;
         return;
     }
@@ -49,7 +49,7 @@ static unsigned int frame_of_unified(const CoherenceInputs *inputs, unsigned int
 int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs, const char *directory)
 {
     char path[ENGINE_PATH_CAPACITY];
-    VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+    VerbaLinea formed_line_1 = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&formed_line_1, directory);
     mmgr_line_put(&formed_line_1, "/");
     mmgr_line_put(&formed_line_1, inputs->sample);
@@ -58,13 +58,14 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
     const int written = (int)formed_line_1.at;
     const embed_word unified = inputs->unified_first[inputs->frame_count];
     const unsigned int link_total = inputs->unified_start[unified];
-    unsigned long long *const cells = (unsigned long long *)platform_cell_cleared(
-        (unified + 1u) * 12u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const cells =
+        (unsigned long long *)platform_cell_cleared((unified + 1u) * 12u, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const frame_table =
-        (unsigned int *)platform_cell_cleared(((embed_word)inputs->frame_count + 1u) * 12u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared(((embed_word)inputs->frame_count + 1u) * 12u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const links =
-        (unsigned int *)platform_cell_taken(((embed_word)link_total + 1u) * 3u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)link_total + 1u) * 3u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // The count pass: each joined pair of a frame gives at most one contact
     embed_word contact_capacity = 0u;
@@ -73,10 +74,11 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
         contact_capacity += inputs->frames[frame].joined_count;
     }
     embed_word contact_total = 0u;
-    unsigned int *const contacts = (unsigned int *)platform_cell_taken(
-        (contact_capacity + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (written > 0) && ((embed_word)written < sizeof(path)) && (cells != NULL) && (frame_table != NULL) &&
-             (links != NULL) && (contacts != NULL);
+    unsigned int *const contacts =
+        (unsigned int *)platform_cell_taken((contact_capacity + 1u) * 3u * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (written > 0) && ((embed_word)written < EMBED_SIZEOF(path)) && (cells != EMBED_NULL) &&
+             (frame_table != EMBED_NULL) && (links != EMBED_NULL) && (contacts != EMBED_NULL);
 
     for (unsigned int frame = 0u; (ok != 0) && (frame < inputs->frame_count); frame += 1u)
     {
@@ -89,19 +91,19 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
             cell[1] += tree->sums[(embed_word)leaf * 3u];
             cell[2] += tree->sums[(embed_word)leaf * 3u + 1u];
             cell[3] += tree->sums[(embed_word)leaf * 3u + 2u];
-            for (unsigned int moment = 0u; (tree->moments != NULL) && (moment < 6u); moment += 1u)
+            for (unsigned int moment = 0u; (tree->moments != EMBED_NULL) && (moment < 6u); moment += 1u)
             {
                 cell[4u + moment] += tree->moments[(embed_word)leaf * 6u + moment];
             }
             cell[10] += 1u;
-            cell[11] += (tree->exposed != NULL) ? tree->exposed[leaf] : 0u;
+            cell[11] += (tree->exposed != EMBED_NULL) ? tree->exposed[leaf] : 0u;
         }
         unsigned long long *const keys = (unsigned long long *)platform_cell_taken(
-            ((embed_word)tree->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+            ((embed_word)tree->joined_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
             PLATFORM_TIER_TEMPORARY);
-        ok = (keys != NULL);
+        ok = (keys != EMBED_NULL);
         unsigned int key_count = 0u;
-        for (unsigned int pair = 0u; (ok != 0) && (tree->contact_faces != NULL) && (pair < tree->joined_count);
+        for (unsigned int pair = 0u; (ok != 0) && (tree->contact_faces != EMBED_NULL) && (pair < tree->joined_count);
              pair += 1u)
         {
             const unsigned int first =
@@ -122,7 +124,7 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
         }
         ok = (ok != 0) && radix_sort_keys(keys, key_count);
         frame_table[(embed_word)frame * 12u] = tree->time;
-        frame_table[(embed_word)frame * 12u + 1u] = (tree->forward != NULL) ? 1u : 0u;
+        frame_table[(embed_word)frame * 12u + 1u] = (tree->forward != EMBED_NULL) ? 1u : 0u;
         for (unsigned int axis = 0u; axis < 3u; axis += 1u)
         {
             frame_table[(embed_word)frame * 12u + 2u + axis] = (unsigned int)tree->lag_to_next[axis];
@@ -173,8 +175,8 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
     {
         edge_total += (inputs->edge_status[edge] >= 0) ? 1u : 0u;
     }
-    PlatformFile *const out = (ok != 0) ? platform_file_open(path, "wb") : NULL;
-    ok = (out != NULL);
+    PlatformFile *const out = (ok != 0) ? platform_file_open(path, "wb") : EMBED_NULL;
+    ok = (out != EMBED_NULL);
     if (ok != 0)
     {
         const unsigned int header[12] = {0x31525443u,
@@ -189,11 +191,11 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
                                          inputs->key->node_count,
                                          edge_total,
                                          0u};
-        platform_file_write_items(header, sizeof(unsigned int), 12u, out);
-        platform_file_write_items(frame_table, sizeof(unsigned int), (embed_word)inputs->frame_count * 12u, out);
-        platform_file_write_items(cells, sizeof(unsigned long long), unified * 12u, out);
-        platform_file_write_items(links, sizeof(unsigned int), (embed_word)link_total * 3u, out);
-        platform_file_write_items(contacts, sizeof(unsigned int), contact_total * 3u, out);
+        platform_file_write_items(header, EMBED_SIZEOF(unsigned int), 12u, out);
+        platform_file_write_items(frame_table, EMBED_SIZEOF(unsigned int), (embed_word)inputs->frame_count * 12u, out);
+        platform_file_write_items(cells, EMBED_SIZEOF(unsigned long long), unified * 12u, out);
+        platform_file_write_items(links, EMBED_SIZEOF(unsigned int), (embed_word)link_total * 3u, out);
+        platform_file_write_items(contacts, EMBED_SIZEOF(unsigned int), contact_total * 3u, out);
         for (unsigned int node = 0u; node < inputs->key->node_count; node += 1u)
         {
             const int *const place = &inputs->key->node_coordinates[(embed_word)node * 4u];
@@ -215,7 +217,7 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
                     record[6] = (int)(id - inputs->unified_first[frame]);
                 }
             }
-            platform_file_write_items(record, sizeof(int), 7u, out);
+            platform_file_write_items(record, EMBED_SIZEOF(int), 7u, out);
         }
         for (unsigned int edge = 0u; edge < inputs->key->edge_count; edge += 1u)
         {
@@ -240,7 +242,7 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
                 const TreeFrame *const tree = &inputs->frames[frame];
                 const unsigned int leaf = (unsigned int)inputs->node_leaf[record[0]];
                 const int *const carried =
-                    (tree->forward_lag != NULL) ? &tree->forward_lag[3u * leaf] : tree->lag_to_next;
+                    (tree->forward_lag != EMBED_NULL) ? &tree->forward_lag[3u * leaf] : tree->lag_to_next;
                 const unsigned int plane = buffers->height * buffers->width;
                 record[3] = carried[0];
                 record[4] = carried[1];
@@ -249,7 +251,7 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
                 record[7] = (int)((tree->peaks[leaf] % plane) / buffers->width);
                 record[8] = (int)((tree->peaks[leaf] % plane) % buffers->width);
             }
-            platform_file_write_items(record, sizeof(int), 9u, out);
+            platform_file_write_items(record, EMBED_SIZEOF(int), 9u, out);
         }
         ok = (platform_file_failed(out) == 0);
         platform_file_close(out);
@@ -276,7 +278,7 @@ int export_object(const EngineBuffers *buffers, const CoherenceInputs *inputs, c
                   const unsigned int *first_run, const unsigned int *leaf_runs, const TreeRules *rules)
 {
     char path[ENGINE_PATH_CAPACITY];
-    VerbaLinea formed_line_2 = mmgr_line_over(path, sizeof(path));
+    VerbaLinea formed_line_2 = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&formed_line_2, rules->object_directory);
     mmgr_line_put(&formed_line_2, "/");
     mmgr_line_put(&formed_line_2, inputs->sample);
@@ -298,25 +300,25 @@ int export_object(const EngineBuffers *buffers, const CoherenceInputs *inputs, c
         edge_count += (unsigned int)(inputs->edge_status[edge] >= 0);
     }
     unsigned int *const frame_table =
-        (unsigned int *)platform_cell_cleared(((embed_word)frame_count + 1u) * 10u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared(((embed_word)frame_count + 1u) * 10u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const leaves =
-        (unsigned int *)platform_cell_taken(((embed_word)leaf_count + 1u) * 4u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)leaf_count + 1u) * 4u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const sums =
-        (unsigned long long *)platform_cell_cleared(((embed_word)cell_count + 1u) * 4u, sizeof(unsigned long long),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const sums = (unsigned long long *)platform_cell_cleared(
+        ((embed_word)cell_count + 1u) * 4u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const cells =
-        (unsigned int *)platform_cell_taken(((embed_word)cell_count + 1u) * 4u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)cell_count + 1u) * 4u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const links =
-        (unsigned int *)platform_cell_taken(((embed_word)link_count + 1u) * 2u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)link_count + 1u) * 2u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const edges =
-        (unsigned int *)platform_cell_taken(((embed_word)edge_count + 1u) * 3u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)edge_count + 1u) * 3u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (written > 0) && ((embed_word)written < sizeof(path)) && frame_table && leaves && sums && cells && links &&
-             edges;
+    int ok = (written > 0) && ((embed_word)written < EMBED_SIZEOF(path)) && frame_table && leaves && sums && cells &&
+             links && edges;
 
     unsigned int leaf_base = 0u;
     unsigned int aberrant_leaves = 0u;
@@ -399,7 +401,7 @@ int export_object(const EngineBuffers *buffers, const CoherenceInputs *inputs, c
     // .cfg padded to a word, and the .ibo contains its own four-word header, the links and the edges. A run is two
     // words, its first voxel in the frame and its length. The view positions the .ibo straight after the .vbo in one
     // buffer; every offset it reads into the .ibo starts at the .vbo's word count.
-    PlatformFile *const out = ok ? platform_file_open(path, "wb") : NULL;
+    PlatformFile *const out = ok ? platform_file_open(path, "wb") : EMBED_NULL;
     ok = ok && out;
     if (ok)
     {
@@ -409,37 +411,37 @@ int export_object(const EngineBuffers *buffers, const CoherenceInputs *inputs, c
             0x314F4256u, 2u,         frame_count, buffers->depth, buffers->height, buffers->width,  leaf_count,
             run_count,   cell_count, link_count,  edge_count,     aberrant_leaves, aberrant_voxels, wide_sums,
             cfg_bytes,   0u};
-        ok = (platform_file_write_items(header, sizeof(unsigned int), 16u, out) == 16u) &&
-             (platform_file_write_items(frame_table, sizeof(unsigned int), (embed_word)frame_count * 10u, out) ==
+        ok = (platform_file_write_items(header, EMBED_SIZEOF(unsigned int), 16u, out) == 16u) &&
+             (platform_file_write_items(frame_table, EMBED_SIZEOF(unsigned int), (embed_word)frame_count * 10u, out) ==
               (embed_word)frame_count * 10u) &&
-             (platform_file_write_items(leaves, sizeof(unsigned int), (embed_word)leaf_count * 4u, out) ==
+             (platform_file_write_items(leaves, EMBED_SIZEOF(unsigned int), (embed_word)leaf_count * 4u, out) ==
               (embed_word)leaf_count * 4u) &&
-             (platform_file_write_items(cells, sizeof(unsigned int), (embed_word)cell_count * 4u, out) ==
+             (platform_file_write_items(cells, EMBED_SIZEOF(unsigned int), (embed_word)cell_count * 4u, out) ==
               (embed_word)cell_count * 4u) &&
-             (platform_file_write_items(runs, sizeof(unsigned int), (embed_word)run_count * 2u, out) ==
+             (platform_file_write_items(runs, EMBED_SIZEOF(unsigned int), (embed_word)run_count * 2u, out) ==
               (embed_word)run_count * 2u) &&
              (platform_file_write_items(rules->cfg_text, 1u, cfg_bytes, out) == cfg_bytes) &&
              (platform_file_write_items(padding, 1u, (4u - (cfg_bytes & 3u)) & 3u, out) ==
               ((4u - (cfg_bytes & 3u)) & 3u));
         ok = (platform_file_close(out) == 0) && ok;
     }
-    VerbaLinea formed_line_3 = mmgr_line_over(path, sizeof(path));
+    VerbaLinea formed_line_3 = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&formed_line_3, rules->object_directory);
     mmgr_line_put(&formed_line_3, "/");
     mmgr_line_put(&formed_line_3, inputs->sample);
     mmgr_line_put(&formed_line_3, ".ibo");
     (void)mmgr_line_finish(&formed_line_3);
     const int index_written = (int)formed_line_3.at;
-    ok = ok && (index_written > 0) && ((embed_word)index_written < sizeof(path));
-    PlatformFile *const index = ok ? platform_file_open(path, "wb") : NULL;
+    ok = ok && (index_written > 0) && ((embed_word)index_written < EMBED_SIZEOF(path));
+    PlatformFile *const index = ok ? platform_file_open(path, "wb") : EMBED_NULL;
     ok = ok && index;
     if (ok)
     {
         const unsigned int index_header[4] = {0x314F4249u, 1u, link_count, edge_count};
-        ok = (platform_file_write_items(index_header, sizeof(unsigned int), 4u, index) == 4u) &&
-             (platform_file_write_items(links, sizeof(unsigned int), (embed_word)link_count * 2u, index) ==
+        ok = (platform_file_write_items(index_header, EMBED_SIZEOF(unsigned int), 4u, index) == 4u) &&
+             (platform_file_write_items(links, EMBED_SIZEOF(unsigned int), (embed_word)link_count * 2u, index) ==
               (embed_word)link_count * 2u) &&
-             (platform_file_write_items(edges, sizeof(unsigned int), (embed_word)edge_count * 3u, index) ==
+             (platform_file_write_items(edges, EMBED_SIZEOF(unsigned int), (embed_word)edge_count * 3u, index) ==
               (embed_word)edge_count * 3u);
         ok = (platform_file_close(index) == 0) && ok;
     }
@@ -461,28 +463,30 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
     unsigned char *const failing_time = (unsigned char *)platform_cell_cleared(
         (embed_word)inputs->volume_frames + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int *const leaf_at_peak[2] = {
-        (int *)platform_cell_taken(voxels * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
-        (int *)platform_cell_taken(voxels * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
+        (int *)platform_cell_taken(voxels * EMBED_SIZEOF(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        (int *)platform_cell_taken(voxels * EMBED_SIZEOF(int), platform_place_g_program_owner,
+                                   PLATFORM_TIER_TEMPORARY)};
     unsigned long long *const mask = (unsigned long long *)platform_cell_taken(
-        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const leaf_in_cell =
         (unsigned char *)platform_cell_taken(voxels / 8u + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const unified_size =
-        (unsigned int *)platform_cell_cleared((embed_word)inputs->unified_count + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)inputs->unified_count + 1u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const landing =
-        (unsigned int *)platform_cell_cleared((embed_word)inputs->unified_count + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)inputs->unified_count + 1u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const touched =
-        (unsigned int *)platform_cell_taken(((embed_word)inputs->unified_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)inputs->unified_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the voxels of one cell, which the volume bounds
     const embed_word cell_capacity = voxels + 1u;
     unsigned int *const cell_voxels = (unsigned int *)platform_cell_taken(
-        cell_capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (failing_time != NULL) && (leaf_at_peak[0] != NULL) && (leaf_at_peak[1] != NULL) && (mask != NULL) &&
-             (leaf_in_cell != NULL) && (unified_size != NULL) && (landing != NULL) && (touched != NULL) &&
-             (cell_voxels != NULL) && (inputs->volume != NULL);
+        cell_capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (failing_time != EMBED_NULL) && (leaf_at_peak[0] != EMBED_NULL) && (leaf_at_peak[1] != EMBED_NULL) &&
+             (mask != EMBED_NULL) && (leaf_in_cell != EMBED_NULL) && (unified_size != EMBED_NULL) &&
+             (landing != EMBED_NULL) && (touched != EMBED_NULL) && (cell_voxels != EMBED_NULL) &&
+             (inputs->volume != EMBED_NULL);
     for (embed_word voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
     {
         leaf_at_peak[0][voxel] = -1;
@@ -500,12 +504,12 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
     for (unsigned int frame = 0u; (ok != 0) && (frame + 1u < inputs->frame_count); frame += 1u)
     {
         const TreeFrame *const earlier = &inputs->frames[frame];
-        if ((failing_time[earlier->time] == 0u) || (earlier->forward == NULL))
+        if ((failing_time[earlier->time] == 0u) || (earlier->forward == EMBED_NULL))
         {
             continue;
         }
         TreeFrame tree_frames[2];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = tree_frames, .bytes = sizeof(tree_frames), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tree_frames, .bytes = EMBED_SIZEOF(tree_frames), .val = 0);
         for (unsigned int at = 0u; (ok != 0) && (at < 2u); at += 1u)
         {
             ok = ((earlier->time + at) < inputs->volume_frames);
@@ -513,7 +517,7 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buffers->volume,
                            .src = &inputs->volume[(embed_word)(earlier->time + at) * voxels],
-                           .bytes = voxels * sizeof(unsigned short));
+                           .bytes = voxels * EMBED_SIZEOF(unsigned short));
             }
             ok = (ok != 0) && (track_frame_bodies(buffers, at, &tree_frames[at]) != 0);
             for (unsigned int leaf = 0u; (ok != 0) && (leaf < tree_frames[at].leaf_count); leaf += 1u)
@@ -572,7 +576,7 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
                     leaves += 1u;
                 }
             }
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = mask, .bytes = words * sizeof(unsigned long long), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = mask, .bytes = words * EMBED_SIZEOF(unsigned long long), .val = 0);
             embed_word cell_size = 0u;
             for (embed_word voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
             {
@@ -591,7 +595,7 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
             }
 
             ShiftAgreementRequest motion;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &motion, .bytes = sizeof(motion), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &motion, .bytes = EMBED_SIZEOF(motion), .val = 0);
             motion.axes = 3u;
             motion.extents[0] = buffers->depth;
             motion.extents[1] = buffers->height;
@@ -602,7 +606,7 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
             }
             motion.before = mask;
             motion.after = positive_after;
-            motion.counts = NULL;
+            motion.counts = EMBED_NULL;
             ok = (ok != 0) && (cell_size > 0u) && (shift_agreement_run(&motion) == 0L);
             if (ok == 0)
             {
@@ -664,7 +668,7 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
             {
                 landing[touched[at]] = 0u;
             }
-            if (out != NULL)
+            if (out != EMBED_NULL)
             {
                 mmgr_line_put(platform_file_line(out), inputs->sample);
                 mmgr_line_put(platform_file_line(out), "\t");
@@ -711,10 +715,10 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
                 mmgr_line_decimal(platform_file_line(out), touched_count, 1u);
                 mmgr_line_put(platform_file_line(out), "\n");
             }
-            if ((inputs->vis_index != NULL) && (status >= 1) && (status <= 3))
+            if ((inputs->vis_index != EMBED_NULL) && (status >= 1) && (status <= 3))
             {
                 VisCase view;
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = &view, .bytes = sizeof(view), .val = 0);
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &view, .bytes = EMBED_SIZEOF(view), .val = 0);
                 view.edge = edge;
                 view.status = status;
                 view.earlier = earlier;

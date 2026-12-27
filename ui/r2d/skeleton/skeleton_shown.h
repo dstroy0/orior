@@ -302,8 +302,8 @@ typedef struct
 
 // Mesh Tools as the view shows it. First come a bit for each check, and the values of the sliders from 0 to 1. Then
 // come the size in the world, and the slider of the drag plus 1, 0 for none. The share of each vertex of the selection
-// follows, NULL while the soft selection changes nothing. Last come whether a ring has a middle, and that middle in the
-// frame
+// follows, EMBED_NULL while the soft selection changes nothing. Last come whether a ring has a middle, and that middle
+// in the frame
 typedef struct
 {
     unsigned int checks;
@@ -575,8 +575,8 @@ typedef struct
 #define R2D_SKELETON_WEIGHTS_BOXES 2u
 
 // An attachment of the selection that the Weights tool works on. It has its weights, its `slot`, and its selected
-// vertices, NULL for none. Last is the place of each of its bones in the bones list from 1. The place is 0 for a bone
-// that an attachment of the selection does not have
+// vertices, EMBED_NULL for none. Last is the place of each of its bones in the bones list from 1. The place is 0 for a
+// bone that an attachment of the selection does not have
 typedef struct
 {
     const Reddo2dEditWeights *table;
@@ -599,8 +599,8 @@ typedef struct
 // stroke holds the pointer, and its press with the grip.
 //
 // `table` has the weights while the tool works on them,
-// or is NULL. `mesh` then has each attachment of the selection with weights, the first of them that of `table`, and
-// `meshes` is their count. `bone_at` gives the place in the list of each bone of the skeleton, from 1. Then come
+// or is EMBED_NULL. `mesh` then has each attachment of the selection with weights, the first of them that of `table`,
+// and `meshes` is their count. `bone_at` gives the place in the list of each bone of the skeleton, from 1. Then come
 // whether the pointer is on the viewport, and its place
 typedef struct
 {
@@ -673,9 +673,9 @@ typedef struct
 // The places of the vertices in the frame follow, x and y of each. Their count and the count of the vertices of the
 // hull come with them. Then come the manual edges and the triangles, as
 // the places of their vertices, each with its count. The bits of the selected vertices follow, and those of the
-// deformed ones, NULL for none. Then come the two ends
-// of the edge that a drag makes, NULL for none. The sides of the image near a vertex of a drag follow, as the two ends
-// of each, and their count.
+// deformed ones, EMBED_NULL for none. Then come the two ends
+// of the edge that a drag makes, EMBED_NULL for none. The sides of the image near a vertex of a drag follow, as the two
+// ends of each, and their count.
 //
 // Then comes 1 for a mesh with a linked mesh, or for a linked mesh. A change of its vertices changes each of them.
 //
@@ -831,7 +831,7 @@ typedef struct
 //
 // The world places of the selection that the editor keeps end the record, x and y of each vertex. Their count and
 // whether the path closes come with them. They are the path that New makes, or a deform that the bake does not show
-// yet. They are NULL and 0 else
+// yet. They are EMBED_NULL and 0 else
 typedef struct
 {
     const char *key;
@@ -901,7 +901,8 @@ typedef struct
     const char *field_text;
     unsigned int field_length;
     int field_selected;
-    // the text of each number field of the transform tools in the picked axes, each NULL where no bone is the selection
+    // the text of each number field of the transform tools in the picked axes, each EMBED_NULL where no bone is the
+    // selection
     const char *values[R2D_SKELETON_VALUES];
     unsigned int loop_ends[2];
     const float *sheet_boxes;
@@ -926,7 +927,7 @@ typedef struct
     unsigned int part;
     R2dSkeletonTintShown tint;
     R2dSkeletonPreviewShown preview;
-    // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
+    // a bit for each selected bone, and one for each `slot` with a selected attachment, each EMBED_NULL for none
     const unsigned long long *bone_picks;
     const unsigned long long *slot_picks;
     int bone_boxing;
@@ -941,13 +942,13 @@ typedef struct
     unsigned int shape_inverse;
     unsigned int shape_convex;
     const unsigned long long *vertex_picks;
-    // the origin of Rotate and Scale on the vertices, NULL for none, and whether a circle shows round it
+    // the origin of Rotate and Scale on the vertices, EMBED_NULL for none, and whether a circle shows round it
     const float *origin;
     int origin_circled;
-    // the numbers of the handles of the tool, NULL for none, and the handle that is lit, from 1
+    // the numbers of the handles of the tool, EMBED_NULL for none, and the handle that is lit, from 1
     const float *handles;
     unsigned int handle_lit;
-    // the tip of a selected bone under the pointer, which a press takes for its length, and NULL for none
+    // the tip of a selected bone under the pointer, which a press takes for its length, and EMBED_NULL for none
     const float *bone_tip;
     // the position handles of the selected path, and their count
     const R2dSkeletonPosition *positions;
@@ -956,7 +957,7 @@ typedef struct
     unsigned int tool_last;
     unsigned int path_editing;
     unsigned int path_tool;
-    // a bit for each vertex of the selection off its setup pose in animate mode, NULL for none
+    // a bit for each vertex of the selection off its setup pose in animate mode, EMBED_NULL for none
     const unsigned long long *vertex_deforms;
     const float *shape_places;
     unsigned int shape_count;
@@ -999,7 +1000,7 @@ typedef struct
     // the skin that takes the drop of the pane, empty for a duplicate
     const char *duplicate_skin;
     const char *duplicate_into;
-    // the name of the mesh that the pane of the image resize asks for, NULL while the pane does not show
+    // the name of the mesh that the pane of the image resize asks for, EMBED_NULL while the pane does not show
     const char *resize_name;
     // whether a frame is on show, also one with no image
     int framed;

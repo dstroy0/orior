@@ -26,13 +26,12 @@
 // the string `text_` contains the string `part_`. A failure names `text_`
 #define CLI_TEST_ASSERT_CONTAINS(part_, text_)                                                                         \
     TEST_ASSERT_NOT_NULL_MESSAGE(                                                                                      \
-        cellul.find(                                                                                                   \
-            &(CatenaFinitaCfg){.src = (text_), .cap = POOL_BYTES, .other = (part_), .other_cap = POOL_BYTES}), \
+        cellul.find(&(CatenaFinitaCfg){.src = (text_), .cap = POOL_BYTES, .other = (part_), .other_cap = POOL_BYTES}), \
         (text_))
 // the string `text_` does not contain the string `part_`
 #define CLI_TEST_ASSERT_NOT_CONTAINS(part_, text_)                                                                     \
-    TEST_ASSERT_NULL(cellul.find(                                                                                      \
-        &(CatenaFinitaCfg){.src = (text_), .cap = POOL_BYTES, .other = (part_), .other_cap = POOL_BYTES}))
+    TEST_ASSERT_NULL(                                                                                                  \
+        cellul.find(&(CatenaFinitaCfg){.src = (text_), .cap = POOL_BYTES, .other = (part_), .other_cap = POOL_BYTES}))
 
 // the memory pool started, once for the process: every suite's setUp calls it
 void cli_unity_begun(void);
@@ -59,13 +58,13 @@ void cli_unity_parsed_released(void);
 void cli_unity_pool_filled(const CellOwner *owner);
 // each cell that cli_unity_pool_filled took given back
 void cli_unity_pool_emptied(void);
-// The frame of the view under `key`, built and read into the suite's own buffer, NULL for none. The next read
+// The frame of the view under `key`, built and read into the suite's own buffer, EMBED_NULL for none. The next read
 // replaces it
 const ViewFrame *cli_unity_frame(const char *key);
 // a string member of a node of that tree, the empty string where it has none
 const char *cli_unity_member_text(unsigned int node, const char *name);
 // The first item of the findings array `found` of that tree with the code `code` and a message that contains `part`,
-// either NULL for any. Returns its node, JSON_NONE where none has them
+// either EMBED_NULL for any. Returns its node, JSON_NONE where none has them
 unsigned int cli_unity_finding(unsigned int found, const char *code, const char *part);
 // whether the completions contain the label `label`
 int cli_unity_completes(const Completions *items, const char *label);

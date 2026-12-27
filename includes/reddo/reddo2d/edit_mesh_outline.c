@@ -238,7 +238,7 @@ unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places
                                 unsigned int *side_out)
 {
     const Raster *const image = args->image_read;
-    if ((image->pixels == NULL) || (image->width == 0u) || (image->height == 0u))
+    if ((image->pixels == EMBED_NULL) || (image->width == 0u) || (image->height == 0u))
     {
         return 0u;
     }
@@ -253,13 +253,13 @@ unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places
     // the list comes first, as its numbers take the alignment of the cell
     const embed_word cells = (embed_word)outline.width * outline.height;
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)cells * (sizeof(unsigned int) + 2u), args->owner);
-    if (cell == NULL)
+        (unsigned long long)cells * (EMBED_SIZEOF(unsigned int) + 2u), args->owner);
+    if (cell == EMBED_NULL)
     {
         return 0u;
     }
     outline.list = (unsigned int *)(void *)cell;
-    outline.full = cell + (cells * sizeof(unsigned int));
+    outline.full = cell + (cells * EMBED_SIZEOF(unsigned int));
     outline.back = outline.full + cells;
     unsigned int count = 0u;
     int held = 1;
@@ -270,7 +270,7 @@ unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places
         outline_grown(&outline, args->trace_read->padding);
         const unsigned char *const first = EMBED_CALL(memor.chr, MemoriaCfg, .src = outline.full, .val = OUTLINE_FULL,
                                                       .bytes = (embed_word)outline.width * outline.height);
-        held = first != NULL;
+        held = first != EMBED_NULL;
         if (held)
         {
             // the place of a cell is below OUTLINE_CELLS

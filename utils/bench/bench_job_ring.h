@@ -97,7 +97,7 @@ static inline void bench_jobs_worked(void)
         {
             return;
         }
-        void *job = NULL;
+        void *job = EMBED_NULL;
 
         if (EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &run->turnstiles, worker, &run->ring,
                        bench_job_stamp(run->first_ticket + taken), &job, &found))
@@ -122,7 +122,7 @@ static inline void bench_jobs_refused(const char *reason)
 {
     {
         char error_text[512];
-        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+        VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
         mmgr_line_put(&error_line, "bench_jobs_run: ");
         mmgr_line_put(&error_line, reason);
         mmgr_line_put(&error_line, "\n");

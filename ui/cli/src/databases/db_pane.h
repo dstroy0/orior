@@ -61,7 +61,7 @@ typedef struct CliDbPaneInputCfg CliDbPaneInputCfg;
 #define CLI_DB_PANE_ROW_TEXT 2048u
 
 // A row of the pane: its type and its depth in the schema. Also its text and its bytes: a node's label, a sentence, or
-// a form row's label. Also its detail and its bytes: a node's type or column type, a field's text, NULL for a
+// a form row's label. Also its detail and its bytes: a node's type or column type, a field's text, EMBED_NULL for a
 // password's, or a choice's word. Also whether a node opens and is open, whether a sentence or a level is a failure,
 // and whether a field has the keys. Also whether a box is on, how many characters a password's field carries, and an
 // ask's row or the form's buttons. Also the row's own bytes, into which the code copies a node's text and detail

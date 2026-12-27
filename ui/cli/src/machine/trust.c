@@ -102,7 +102,7 @@ EMBED_INLINE void machine_state_read(const TrustCtx *args)
     unsigned int *trusted = args->trusted;
     unsigned int *refused = args->refused;
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = json, .path = path, .nodes_more = 0u,
                    .text_more = 0ULL, .err_msg = &err_msg, .owner = g_machine_owner);
@@ -133,8 +133,8 @@ EMBED_INLINE unsigned long long cli_nearest(const TrustCtx *args)
          item = json->node[item].next)
     {
         const char *const folder = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                              .json_read = json, .node = item, .length_pointer = NULL);
-        if ((folder != NULL) &&
+                                              .json_read = json, .node = item, .length_pointer = EMBED_NULL);
+        if ((folder != EMBED_NULL) &&
             EMBED_CALL(cli_trust_folder_inner.under, CliTrustFolderInnerCfg, .inner = args->tree, .folder = folder) &&
             ((cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}) + 1ULL) > nearest))
         {
@@ -158,8 +158,8 @@ static int cli_trust_answer_in_run(const CliTrustTreeCfg *args)
     const unsigned long long by_refused =
         EMBED_CALL(cli_nearest, TrustCtx, .json_read = &json, .list = no, .tree = key);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     *trusted = by_trusted > by_refused;
     return (by_trusted != 0ULL) || (by_refused != 0ULL);
 }
@@ -229,7 +229,8 @@ EMBED_INLINE void cli_list_write(const TrustCtx *args)
         unsigned long long length = 0ULL;
         const char *const folder = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                               .json_read = json, .node = item, .length_pointer = &length);
-        if ((folder == NULL) || cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = args->tree, .cap = PATH_MAX_LEN}))
+        if ((folder == EMBED_NULL) ||
+            cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = args->tree, .cap = PATH_MAX_LEN}))
         {
             continue;
         }
@@ -249,9 +250,9 @@ EMBED_INLINE void cli_list_write(const TrustCtx *args)
 static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
 {
     char path[PATH_MAX_LEN];
-    if (args->path != NULL)
+    if (args->path != EMBED_NULL)
     {
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&line, args->path);
         (void)mmgr_line_finish(&line);
     }
@@ -270,7 +271,7 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
     // answer names. Each folder's bytes escape to six at max
     const unsigned long long capacity = (json.used * 6ULL) + (PATH_MAX_LEN * 6ULL) + 64ULL;
     char *const cell = g_platform_guard->temporary_buf_alloc(capacity, g_machine_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         mmgr_line_put(args->err_msg, command_line_message("trust.not-enough-memory-answers"));

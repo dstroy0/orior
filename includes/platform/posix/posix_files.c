@@ -86,7 +86,7 @@ static const PosixErrorName s_error_names[] = {
 void command_line_system_reason(const ErrorCtx *args)
 {
     mmgr_line_put(args->err_msg, ": ");
-    for (unsigned int at = 0u; at < (sizeof(s_error_names) / sizeof(s_error_names[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_error_names) / EMBED_SIZEOF(s_error_names[0])); at += 1u)
     {
         // an error number from the number of the error is a small int
         if (s_error_names[at].number == (int)args->error)
@@ -144,11 +144,11 @@ int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
     char path[PATH_MAX_LEN];
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = path);
     unsigned char random[TEMPORARY_NAME_BYTES];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = EMBED_SIZEOF(random)))
     {
         return 0;
     }
-    VerbaLinea named = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
     mmgr_line_put(&named, "/orior-");
     mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');

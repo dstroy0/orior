@@ -402,7 +402,7 @@ int complain(const char *what)
 {
     {
         char error_text[512];
-        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+        VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
         mmgr_line_put(&error_line, "  [!] ");
         mmgr_line_put(&error_line, what);
         mmgr_line_put(&error_line, "\n");
@@ -431,9 +431,9 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
                                 embed_u64 *byte_window, embed_u64 *word_window, embed_u64 *leading_zero,
                                 unsigned char *wide_window)
 {
-    const embed_word byte_bytes = (embed_word)BYTE_WINDOWS * BYTE_BINS * sizeof(unsigned long long);
-    const embed_word word_bytes = (embed_word)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long);
-    const embed_word zero_bytes = 257u * sizeof(unsigned long long);
+    const embed_word byte_bytes = (embed_word)BYTE_WINDOWS * BYTE_BINS * EMBED_SIZEOF(unsigned long long);
+    const embed_word word_bytes = (embed_word)WORD_WINDOWS * WORD_BINS * EMBED_SIZEOF(unsigned long long);
+    const embed_word zero_bytes = 257u * EMBED_SIZEOF(unsigned long long);
     const embed_word wide_bytes = (embed_word)1u << 32;
 
     unsigned long long *device_byte = nullptr;
@@ -485,9 +485,9 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
 
     // Read back into scratch and add, because the contract says these counters accumulate. The scratch is a cell of
     // the temporary tier of the host pool, which the call gives back before it returns
-    unsigned long long *const scratch =
-        (unsigned long long *)platform_cell_taken((embed_word)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const scratch = (unsigned long long *)platform_cell_taken(
+        (embed_word)WORD_WINDOWS * WORD_BINS * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     if (scratch == nullptr)
     {
         platform_device_given(device_wide, platform_place_g_program_owner);

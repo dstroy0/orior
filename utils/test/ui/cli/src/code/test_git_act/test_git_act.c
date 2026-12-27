@@ -40,8 +40,8 @@ void test_the_words_of_an_act_read_back_past_a_long_message(void)
 {
     // a message longer than a path
     static char s_message[3u * PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_message, .val = 'm', .bytes = sizeof(s_message) - 1u});
-    s_message[sizeof(s_message) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_message, .val = 'm', .bytes = EMBED_SIZEOF(s_message) - 1u});
+    s_message[EMBED_SIZEOF(s_message) - 1u] = '\0';
     const char *const paths[3] = {"one.txt", "sub/two.txt", "three.txt"};
     TEST_ASSERT_TRUE(cli_git_act_begin(&(CliGitActCfg){
         .root = s_repo, .which = CLI_CHANGES_ROLLBACK, .message = s_message, .paths = paths, .whole = 3u}));
@@ -97,8 +97,8 @@ void test_a_commit_takes_a_part_with_its_own_text(void)
     TEST_ASSERT_TRUE_MESSAGE(cli_git_act_done(), cli_git_act_why(&length));
     static char s_text[256];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const char *const show[2] = {"show", "HEAD:a.txt"};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_repo,
                                 .request = show, .count = 2u, .out = &out, .err_msg = &err_msg));

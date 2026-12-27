@@ -21,11 +21,13 @@ static void fermat_fourier(embed_u32 *elements, embed_word count, unsigned int d
         }
         if (reversed > at)
         {
-            memor.cpy(&(MemoriaCfg){.dst = turned, .src = &elements[at * width], .bytes = width * sizeof(embed_u32)});
-            memor.cpy(&(MemoriaCfg){
-                .dst = &elements[at * width], .src = &elements[reversed * width], .bytes = width * sizeof(embed_u32)});
             memor.cpy(
-                &(MemoriaCfg){.dst = &elements[reversed * width], .src = turned, .bytes = width * sizeof(embed_u32)});
+                &(MemoriaCfg){.dst = turned, .src = &elements[at * width], .bytes = width * EMBED_SIZEOF(embed_u32)});
+            memor.cpy(&(MemoriaCfg){.dst = &elements[at * width],
+                                    .src = &elements[reversed * width],
+                                    .bytes = width * EMBED_SIZEOF(embed_u32)});
+            memor.cpy(&(MemoriaCfg){
+                .dst = &elements[reversed * width], .src = turned, .bytes = width * EMBED_SIZEOF(embed_u32)});
         }
     }
     for (embed_word span = 2u; span <= count; span <<= 1u)
@@ -144,7 +146,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
     const embed_word cycle = 2u * inner_bits;
     const embed_word total = limbs + width + 1u;
     embed_u32 *const workspace = exact_work_taken((2u * count * width) + (4u * width) + (2u * total) + 2u, 1);
-    if (workspace == NULL)
+    if (workspace == EMBED_NULL)
     {
         return 0;
     }
@@ -157,10 +159,10 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
     embed_u32 *const negative = &positive[total];
     for (embed_word at = 0u; at < count; at++)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = &first[at * width], .src = &left[at * piece], .bytes = piece * sizeof(embed_u32)});
-        memor.cpy(
-            &(MemoriaCfg){.dst = &second[at * width], .src = &right[at * piece], .bytes = piece * sizeof(embed_u32)});
+        memor.cpy(&(MemoriaCfg){
+            .dst = &first[at * width], .src = &left[at * piece], .bytes = piece * EMBED_SIZEOF(embed_u32)});
+        memor.cpy(&(MemoriaCfg){
+            .dst = &second[at * width], .src = &right[at * piece], .bytes = piece * EMBED_SIZEOF(embed_u32)});
         fermat_shift(&first[at * width], &first[at * width], at * (inner_bits / count), inner, scratch);
         fermat_shift(&second[at * width], &second[at * width], at * (inner_bits / count), inner, scratch);
     }
@@ -173,7 +175,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
             exact_work_released(workspace);
             return 0;
         }
-        memor.cpy(&(MemoriaCfg){.dst = &first[at * width], .src = product, .bytes = width * sizeof(embed_u32)});
+        memor.cpy(&(MemoriaCfg){.dst = &first[at * width], .src = product, .bytes = width * EMBED_SIZEOF(embed_u32)});
     }
     fermat_fourier(first, count, depth, inner, cycle - ((2u * inner_bits) / count), scratch, turned);
     for (embed_word at = 0u; at < count; at++)
@@ -192,9 +194,9 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
                                width);
     }
     // each sum folds into the ring, n bits at a time with signs in turn, because 2^n is -1
-    memor.set(&(MemoriaCfg){.dst = result, .bytes = (limbs + 1u) * sizeof(embed_u32), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = result, .bytes = (limbs + 1u) * EMBED_SIZEOF(embed_u32), .val = 0u});
     embed_u32 *const chunk = exact_work_taken(limbs + 1u, 1);
-    if (chunk == NULL)
+    if (chunk == EMBED_NULL)
     {
         exact_work_released(workspace);
         return 0;
@@ -203,7 +205,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
     {
         const embed_u32 *const sum = (sign == 0u) ? positive : negative;
         embed_u32 *const into = exact_work_taken(limbs + 1u, 1);
-        if (into == NULL)
+        if (into == EMBED_NULL)
         {
             exact_work_released(chunk);
             exact_work_released(workspace);
@@ -212,8 +214,8 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
         for (embed_word start = 0u, index = 0u; start < total; start += limbs, index++)
         {
             const embed_word taken = ((total - start) < limbs) ? (total - start) : limbs;
-            memor.set(&(MemoriaCfg){.dst = chunk, .bytes = (limbs + 1u) * sizeof(embed_u32), .val = 0u});
-            memor.cpy(&(MemoriaCfg){.dst = chunk, .src = &sum[start], .bytes = taken * sizeof(embed_u32)});
+            memor.set(&(MemoriaCfg){.dst = chunk, .bytes = (limbs + 1u) * EMBED_SIZEOF(embed_u32), .val = 0u});
+            memor.cpy(&(MemoriaCfg){.dst = chunk, .src = &sum[start], .bytes = taken * EMBED_SIZEOF(embed_u32)});
             if ((index & 1u) == 0u)
             {
                 fermat_add(into, into, chunk, limbs);
@@ -225,7 +227,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
         }
         if (sign == 0u)
         {
-            memor.cpy(&(MemoriaCfg){.dst = result, .src = into, .bytes = (limbs + 1u) * sizeof(embed_u32)});
+            memor.cpy(&(MemoriaCfg){.dst = result, .src = into, .bytes = (limbs + 1u) * EMBED_SIZEOF(embed_u32)});
         }
         else
         {
@@ -245,10 +247,10 @@ static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed
     {
         // 2^n is -1
         memor.cpy(&(MemoriaCfg){
-            .dst = result, .src = (left[limbs] != 0u) ? right : left, .bytes = (limbs + 1u) * sizeof(embed_u32)});
+            .dst = result, .src = (left[limbs] != 0u) ? right : left, .bytes = (limbs + 1u) * EMBED_SIZEOF(embed_u32)});
         if ((left[limbs] != 0u) && (right[limbs] != 0u))
         {
-            memor.set(&(MemoriaCfg){.dst = result, .bytes = (limbs + 1u) * sizeof(embed_u32), .val = 0u});
+            memor.set(&(MemoriaCfg){.dst = result, .bytes = (limbs + 1u) * EMBED_SIZEOF(embed_u32), .val = 0u});
             result[0] = 1u;
             return 1;
         }
@@ -259,12 +261,12 @@ static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed
     if (depth < 2u)
     {
         embed_u32 *const product = exact_work_taken((2u * limbs) + 1u, 1);
-        if ((product == NULL) || (limbs_product(product, left, limbs, right, limbs) == 0))
+        if ((product == EMBED_NULL) || (limbs_product(product, left, limbs, right, limbs) == 0))
         {
             exact_work_released(product);
             return 0;
         }
-        memor.cpy(&(MemoriaCfg){.dst = result, .src = product, .bytes = limbs * sizeof(embed_u32)});
+        memor.cpy(&(MemoriaCfg){.dst = result, .src = product, .bytes = limbs * EMBED_SIZEOF(embed_u32)});
         result[limbs] = 0u;
         fermat_subtract(result, result, &product[limbs], limbs);
         exact_work_released(product);
@@ -282,20 +284,21 @@ int transform_product(embed_u32 *wide, const embed_u32 *left, embed_word left_us
     const embed_word step = (embed_word)LIMB_BITS << ((bits_ceiling_log(bits) + 1u) / 2u);
     const embed_word limbs = (((bits + step - 1u) / step) * step) / LIMB_BITS;
     embed_u32 *const workspace = exact_work_taken(3u * (limbs + 1u), 1);
-    if (workspace == NULL)
+    if (workspace == EMBED_NULL)
     {
         return 0;
     }
     embed_u32 *const first = workspace;
     embed_u32 *const second = &workspace[limbs + 1u];
     embed_u32 *const product = &workspace[2u * (limbs + 1u)];
-    memor.cpy(&(MemoriaCfg){.dst = first, .src = left, .bytes = left_used * sizeof(embed_u32)});
-    memor.cpy(&(MemoriaCfg){.dst = second, .src = right, .bytes = right_used * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = first, .src = left, .bytes = left_used * EMBED_SIZEOF(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = second, .src = right, .bytes = right_used * EMBED_SIZEOF(embed_u32)});
     // the product is below 2^bits <= 2^n. The ring leaves it whole
     const int product_ok = fermat_multiply(product, first, second, limbs);
     if (product_ok != 0)
     {
-        memor.cpy(&(MemoriaCfg){.dst = wide, .src = product, .bytes = (left_used + right_used) * sizeof(embed_u32)});
+        memor.cpy(
+            &(MemoriaCfg){.dst = wide, .src = product, .bytes = (left_used + right_used) * EMBED_SIZEOF(embed_u32)});
     }
     exact_work_released(workspace);
     return product_ok;
@@ -355,9 +358,10 @@ static OriorExactStatus exact_multiply_by(const OriorExactInteger *left, const O
         // Written only now, and the sign taken first, since `result` may be either factor.
         const embed_i32 sign = (left->sign == right->sign) ? 1 : -1;
         const embed_word range_used = (range < EXACT_LIMBS) ? range : EXACT_LIMBS;
-        memor.cpy(&(MemoriaCfg){.dst = result->limb, .src = wide, .bytes = range_used * sizeof(embed_u32)});
-        memor.set(&(MemoriaCfg){
-            .dst = &result->limb[range_used], .bytes = (EXACT_LIMBS - range_used) * sizeof(embed_u32), .val = 0u});
+        memor.cpy(&(MemoriaCfg){.dst = result->limb, .src = wide, .bytes = range_used * EMBED_SIZEOF(embed_u32)});
+        memor.set(&(MemoriaCfg){.dst = &result->limb[range_used],
+                                .bytes = (EXACT_LIMBS - range_used) * EMBED_SIZEOF(embed_u32),
+                                .val = 0u});
         settle_sign(result, sign);
     }
     EXACT_SCRATCH_RELEASE(wide);

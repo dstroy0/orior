@@ -23,7 +23,7 @@ int skeleton_move_clip_cut_called(const SkeletonMoveCfg *args)
 {
     (void)args->args;
     return skeleton_call_clip_copied_called(&(SkeletonCallCfg){
-               .state = args->state, .owns = args->owns, .args_read = &(R2dSkeletonEditorCfg){.key = NULL}}) &&
+               .state = args->state, .owns = args->owns, .args_read = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}}) &&
            skeleton_step_sheet_deleted_called(
                &(SkeletonStepCfg){.state = args->state,
                                   .owns = args->owns,

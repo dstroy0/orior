@@ -49,9 +49,9 @@ typedef struct
 typedef void (*CliShapeEach)(const CliShapeEachCfg *args);
 
 // Every match of `pattern` in `size` bytes of `src`, a file of `language`, both read by `languages`. The call passes
-// each to `each`, with what `template_text` writes in its place where it is not NULL. The call passes on without it a
-// match whose written text does not fit 1 MiB. A language that none of `languages` reads has no match. Each call holds
-// its own work state, and calls on more than one thread at a time share none of it
+// each to `each`, with what `template_text` writes in its place where it is not EMBED_NULL. The call passes on without
+// it a match whose written text does not fit 1 MiB. A language that none of `languages` reads has no match. Each call
+// holds its own work state, and calls on more than one thread at a time share none of it
 void cli_shape_search(const CliShapeLanguagesCfg *args);
 
 struct CliShapeLanguagesCfg

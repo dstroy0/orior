@@ -88,7 +88,7 @@ static unsigned int game_of(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length, .counts_out = &counts) !=
          REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return REDDO2D_NO_CELL;
     }
@@ -128,7 +128,7 @@ static void digest_checked(void)
         }
     }
     char text[64];
-    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    VerbaLinea said = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&said, "  the hash of the still view is ");
     mmgr_line_decimal(&said, hash, 1u);
     mmgr_line_ch(&said, '\n');
@@ -170,7 +170,7 @@ static void sizes_checked(void)
     EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &s_world, .digest_out = one);
     s_world.view_width += 1;
     EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &s_world, .digest_out = other);
-    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = sizeof(one)) != 0,
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = EMBED_SIZEOF(one)) != 0,
               "the size is in the digest of a game that changes it");
 }
 
@@ -241,7 +241,7 @@ static void room_checked(void)
 static unsigned int answer_of(const char *action)
 {
     char text[256];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "game sizes\nobject eye\ncreate ");
     mmgr_line_put(&line, action);
     mmgr_line_ch(&line, '\n');

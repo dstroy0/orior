@@ -70,19 +70,19 @@ int cli_versions_alloc(const CliVersionCatalogTextCtx *args)
                                  .max = CLI_VERSIONS_POOL);
     // a part of none is a cell of one. Thus every part is a cell
     parsed->section = g_platform_guard->temporary_buf_alloc(
-        (parsed->sections_capacity + 1ULL) * sizeof(CliVersionsSection), g_versions_owner);
-    parsed->field = g_platform_guard->temporary_buf_alloc((parsed->fields_capacity + 1ULL) * sizeof(CliVersionsField),
-                                                          g_versions_owner);
-    parsed->item = g_platform_guard->temporary_buf_alloc((parsed->items_capacity + 1ULL) * sizeof(CliVersionsItem),
-                                                         g_versions_owner);
-    parsed->error = g_platform_guard->temporary_buf_alloc((parsed->errors_capacity + 1ULL) * sizeof(CliVersionsError),
-                                                          g_versions_owner);
+        (parsed->sections_capacity + 1ULL) * EMBED_SIZEOF(CliVersionsSection), g_versions_owner);
+    parsed->field = g_platform_guard->temporary_buf_alloc(
+        (parsed->fields_capacity + 1ULL) * EMBED_SIZEOF(CliVersionsField), g_versions_owner);
+    parsed->item = g_platform_guard->temporary_buf_alloc(
+        (parsed->items_capacity + 1ULL) * EMBED_SIZEOF(CliVersionsItem), g_versions_owner);
+    parsed->error = g_platform_guard->temporary_buf_alloc(
+        (parsed->errors_capacity + 1ULL) * EMBED_SIZEOF(CliVersionsError), g_versions_owner);
     parsed->pool = g_platform_guard->temporary_buf_alloc(parsed->pool_capacity + 1ULL, g_versions_owner);
     // a key or a string the line contains, and after it a message naming a key
     parsed->line = g_platform_guard->temporary_buf_alloc((2ULL * (parsed->longest + 1ULL)) + CLI_VERSIONS_MSG_MAX_LEN,
                                                          g_versions_owner);
-    if ((parsed->section == NULL) || (parsed->field == NULL) || (parsed->item == NULL) || (parsed->error == NULL) ||
-        (parsed->pool == NULL) || (parsed->line == NULL))
+    if ((parsed->section == EMBED_NULL) || (parsed->field == EMBED_NULL) || (parsed->item == EMBED_NULL) ||
+        (parsed->error == EMBED_NULL) || (parsed->pool == EMBED_NULL) || (parsed->line == EMBED_NULL))
     {
         cli_versions_free(args->versions);
         return 0;

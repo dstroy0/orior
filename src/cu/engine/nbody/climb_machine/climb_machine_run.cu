@@ -7,7 +7,7 @@
 
 extern "C" void climb_machine_land_by_mass(ClimbMachine *machine, unsigned int by_mass)
 {
-    if (machine != NULL)
+    if (machine != EMBED_NULL)
     {
         machine->land_by_mass = (by_mass != 0u) ? 1u : 0u;
     }
@@ -15,18 +15,18 @@ extern "C" void climb_machine_land_by_mass(ClimbMachine *machine, unsigned int b
 
 extern "C" int climb_machine_spiral(ClimbMachine *machine, unsigned int tries)
 {
-    if (machine == NULL)
+    if (machine == EMBED_NULL)
     {
         return 0;
     }
     const unsigned int capped_tries = (tries > SPIRAL_STEPS) ? SPIRAL_STEPS : tries;
     machine->spiral_tries = capped_tries + 1u;
-    if ((machine->device_spiral != NULL) || (capped_tries == 0u))
+    if ((machine->device_spiral != EMBED_NULL) || (capped_tries == 0u))
     {
         return 1;
     }
     // the offsets of the spiral, a persistent cell of the pool of the device that the machine holds until it closes
-    const unsigned long long bytes = (unsigned long long)SPIRAL_STEPS * 3ULL * sizeof(int);
+    const unsigned long long bytes = (unsigned long long)SPIRAL_STEPS * 3ULL * EMBED_SIZEOF(int);
     const int ok = machine_cell_taken((void **)&machine->device_spiral, bytes) &&
                    tessera_job_crossed_into(machine->device_spiral, SPIRAL_OFFSETS, bytes);
     return ok ? 1 : 0;
@@ -34,27 +34,29 @@ extern "C" int climb_machine_spiral(ClimbMachine *machine, unsigned int tries)
 
 extern "C" const unsigned int *climb_machine_labels(const ClimbMachine *machine, unsigned int frame)
 {
-    if (machine == NULL)
+    if (machine == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned int resident = (unsigned int)(machine->scratch_frame[1] == frame);
     const unsigned int has = (unsigned int)((frame != CLIMB_MACHINE_EMPTY) && ((machine->scratch_frame[0] == frame) ||
                                                                                (machine->scratch_frame[1] == frame)));
-    return (has != 0u) ? &machine->scratch_labels[(embed_word)resident * (embed_word)machine->geometry.voxels] : NULL;
+    return (has != 0u) ? &machine->scratch_labels[(embed_word)resident * (embed_word)machine->geometry.voxels]
+                       : EMBED_NULL;
 }
 
 extern "C" const unsigned long long *climb_machine_positive(const ClimbMachine *machine, unsigned int frame)
 {
-    const unsigned int resident = (machine != NULL) ? machine_resident_of(machine, frame) : CLIMB_MACHINE_EMPTY;
+    const unsigned int resident = (machine != EMBED_NULL) ? machine_resident_of(machine, frame) : CLIMB_MACHINE_EMPTY;
     return (resident == CLIMB_MACHINE_EMPTY)
-               ? NULL
+               ? EMBED_NULL
                : &machine->positive[(embed_word)resident * (embed_word)machine->geometry.words];
 }
 
 extern "C" int climb_machine_pend(ClimbMachine *machine, const ClimbMachinePair *pair)
 {
-    if ((machine == NULL) || (pair == NULL) || (machine_resident_of(machine, pair->earlier) == CLIMB_MACHINE_EMPTY) ||
+    if ((machine == EMBED_NULL) || (pair == EMBED_NULL) ||
+        (machine_resident_of(machine, pair->earlier) == CLIMB_MACHINE_EMPTY) ||
         (machine_resident_of(machine, pair->later) == CLIMB_MACHINE_EMPTY))
     {
         return 0;
@@ -72,7 +74,7 @@ extern "C" int climb_machine_pend(ClimbMachine *machine, const ClimbMachinePair 
 
 extern "C" int climb_machine_run(ClimbMachine *machine)
 {
-    if (machine == NULL)
+    if (machine == EMBED_NULL)
     {
         return 0;
     }
@@ -100,13 +102,13 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
             const unsigned int resident = residents[side];
             const unsigned int *const leaf_bundles = machine->resident_leaf_bundles[resident];
             const unsigned int *const contact_start = machine->resident_contact_start[resident];
-            if (leaf_bundles == NULL)
+            if (leaf_bundles == EMBED_NULL)
             {
                 return 0;
             }
             climbers += (embed_word)machine->resident_leaves[resident];
             entries += (embed_word)leaf_bundles[machine->resident_leaves[resident]];
-            for (unsigned int leaf = 0u; (contact_start != NULL) && (leaf < machine->resident_leaves[resident]);
+            for (unsigned int leaf = 0u; (contact_start != EMBED_NULL) && (leaf < machine->resident_leaves[resident]);
                  leaf += 1u)
             {
                 for (unsigned int contact = contact_start[leaf]; contact < contact_start[leaf + 1u]; contact += 1u)
@@ -121,40 +123,41 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     if (sides > machine->side_capacity)
     {
         ok = ok && machine_grow((void **)&machine->side_residents, (void **)&machine->device_side_residents,
-                                sides * 2u * sizeof(unsigned int));
+                                sides * 2u * EMBED_SIZEOF(unsigned int));
         machine->side_capacity = (ok != 0) ? sides : 0u;
     }
     if ((ok != 0) && (climbers + 1u > machine->climber_capacity))
     {
         const embed_word capacity = climbers + (climbers / 2u) + 1u;
         ok = ok && machine_grow((void **)&machine->climber_side, (void **)&machine->device_climber_side,
-                                capacity * sizeof(unsigned int));
+                                capacity * EMBED_SIZEOF(unsigned int));
         ok = ok && machine_grow((void **)&machine->climber_peak, (void **)&machine->device_climber_peak,
-                                capacity * sizeof(unsigned int));
+                                capacity * EMBED_SIZEOF(unsigned int));
         ok = ok && machine_grow((void **)&machine->climber_entry_start, (void **)&machine->device_climber_entry_start,
-                                (capacity + 1u) * sizeof(unsigned int));
-        ok = ok &&
-             machine_grow((void **)&machine->centers, (void **)&machine->device_centers, capacity * 3u * sizeof(int));
-        ok = ok &&
-             machine_grow((void **)&machine->active, (void **)&machine->device_active, capacity * sizeof(unsigned int));
-        ok = ok &&
-             machine_grow((void **)&machine->landed, (void **)&machine->device_landed, capacity * sizeof(unsigned int));
+                                (capacity + 1u) * EMBED_SIZEOF(unsigned int));
+        ok = ok && machine_grow((void **)&machine->centers, (void **)&machine->device_centers,
+                                capacity * 3u * EMBED_SIZEOF(int));
+        ok = ok && machine_grow((void **)&machine->active, (void **)&machine->device_active,
+                                capacity * EMBED_SIZEOF(unsigned int));
+        ok = ok && machine_grow((void **)&machine->landed, (void **)&machine->device_landed,
+                                capacity * EMBED_SIZEOF(unsigned int));
         ok = ok && machine_grow((void **)&machine->final_score, (void **)&machine->device_final_score,
-                                capacity * sizeof(unsigned int));
+                                capacity * EMBED_SIZEOF(unsigned int));
         machine->climber_capacity = (ok != 0) ? capacity : 0u;
     }
     if ((ok != 0) && (entries + 1u > machine->entry_capacity))
     {
         const embed_word capacity = entries + (entries / 2u) + 1u;
         ok = ok && machine_grow((void **)&machine->entry_first, (void **)&machine->device_entry_first,
-                                capacity * sizeof(unsigned int));
+                                capacity * EMBED_SIZEOF(unsigned int));
         ok = ok && machine_grow((void **)&machine->entry_end, (void **)&machine->device_entry_end,
-                                capacity * sizeof(unsigned int));
+                                capacity * EMBED_SIZEOF(unsigned int));
         ok = ok && machine_grow((void **)&machine->entry_climber, (void **)&machine->device_entry_climber,
-                                capacity * sizeof(unsigned int));
+                                capacity * EMBED_SIZEOF(unsigned int));
         machine_cell_given((void **)&machine->device_scores);
-        ok = ok && machine_cell_taken((void **)&machine->device_scores,
-                                      (unsigned long long)capacity * CLIMB_MACHINE_CANDIDATES * sizeof(unsigned int));
+        ok = ok &&
+             machine_cell_taken((void **)&machine->device_scores,
+                                (unsigned long long)capacity * CLIMB_MACHINE_CANDIDATES * EMBED_SIZEOF(unsigned int));
         machine->entry_capacity = (ok != 0) ? capacity : 0u;
     }
     if (ok == 0)
@@ -195,8 +198,8 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
                 machine->centers[(3u * climber) + 2u] = sign * pending->lag[2];
                 machine->active[climber] = 1u;
                 unsigned int part = leaf;
-                unsigned int next_contact = (contact_start != NULL) ? contact_start[leaf] : 0u;
-                const unsigned int last_contact = (contact_start != NULL) ? contact_start[leaf + 1u] : 0u;
+                unsigned int next_contact = (contact_start != EMBED_NULL) ? contact_start[leaf] : 0u;
+                const unsigned int last_contact = (contact_start != EMBED_NULL) ? contact_start[leaf + 1u] : 0u;
                 for (;;)
                 {
                     for (unsigned int bundle = leaf_bundles[part]; bundle < leaf_bundles[part + 1u]; bundle += 1u)
@@ -218,17 +221,17 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
         }
     }
     machine->climber_entry_start[climber] = entry;
-    const unsigned long long climber_words = (unsigned long long)climbers * sizeof(unsigned int);
-    const unsigned long long entry_words = (unsigned long long)entries * sizeof(unsigned int);
+    const unsigned long long climber_words = (unsigned long long)climbers * EMBED_SIZEOF(unsigned int);
+    const unsigned long long entry_words = (unsigned long long)entries * EMBED_SIZEOF(unsigned int);
     ok = ok &&
          tessera_job_crossed_into(machine->device_side_residents, machine->side_residents,
-                                  (unsigned long long)sides * 2ULL * sizeof(unsigned int)) &&
+                                  (unsigned long long)sides * 2ULL * EMBED_SIZEOF(unsigned int)) &&
          tessera_job_crossed_into(machine->device_climber_side, machine->climber_side, climber_words) &&
          tessera_job_crossed_into(machine->device_climber_peak, machine->climber_peak, climber_words) &&
          tessera_job_crossed_into(machine->device_climber_entry_start, machine->climber_entry_start,
-                                  climber_words + sizeof(unsigned int)) &&
+                                  climber_words + EMBED_SIZEOF(unsigned int)) &&
          tessera_job_crossed_into(machine->device_centers, machine->centers,
-                                  (unsigned long long)climbers * 3ULL * sizeof(int)) &&
+                                  (unsigned long long)climbers * 3ULL * EMBED_SIZEOF(int)) &&
          tessera_job_crossed_into(machine->device_active, machine->active, climber_words) &&
          tessera_job_crossed_into(machine->device_entry_first, machine->entry_first, entry_words) &&
          tessera_job_crossed_into(machine->device_entry_end, machine->entry_end, entry_words) &&
@@ -281,7 +284,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     }
     ok = ok &&
          tessera_job_crossed_out(machine->centers, machine->device_centers,
-                                 (unsigned long long)climbers * 3ULL * sizeof(int)) &&
+                                 (unsigned long long)climbers * 3ULL * EMBED_SIZEOF(int)) &&
          tessera_job_crossed_out(machine->landed, machine->device_landed, climber_words) &&
          tessera_job_crossed_out(machine->final_score, machine->device_final_score, climber_words);
 
@@ -304,7 +307,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
                 (side == 0u) ? pending->forward_final_score : pending->backward_final_score;
             for (unsigned int leaf = 0u; leaf < leaves; leaf += 1u)
             {
-                if (final_score_out != NULL)
+                if (final_score_out != EMBED_NULL)
                 {
                     final_score_out[leaf] = machine->final_score[climber];
                 }

@@ -52,13 +52,13 @@ void executables_cargo_bins(const ExecutablesNamesCtx *args);
 // a script's text with its comments taken out, into `out`, sized for `capacity` (executables_scan.c)
 void executables_uncommented(const ExecutablesTextCtx *args);
 // the text inside each call of `command` in `code`, into `calls`, sized for `capacity`. Returns their count, or, where
-// `calls` is NULL, the count of them all (executables_scan.c)
+// `calls` is EMBED_NULL, the count of them all (executables_scan.c)
 unsigned int executables_calls(const ExecutablesCodeCtx *args);
-// a script's text with its comments taken out, in a cell no longer than the text, NULL where the cells refuse it. The
-// code gives the cell back to g_executables_owner (executables_scan.c)
+// a script's text with its comments taken out, in a cell no longer than the text, EMBED_NULL where the cells refuse it.
+// The code gives the cell back to g_executables_owner (executables_scan.c)
 char *executables_uncommented_alloc(const ExecutablesTextCtx *args);
-// the calls of `command` in `code`, in a cell of their count into `*calls`. Returns their count, or 0 and NULL where
-// `code` is NULL, holds none or the cells refuse it. The code gives the cell back to g_executables_owner
+// the calls of `command` in `code`, in a cell of their count into `*calls`. Returns their count, or 0 and EMBED_NULL
+// where `code` is EMBED_NULL, holds none or the cells refuse it. The code gives the cell back to g_executables_owner
 // (executables_scan.c)
 unsigned int executables_calls_alloc(const ExecutablesCodeCommandCtx *args);
 // the names that CMake's add_executable calls give (executables_scan.c)
@@ -118,7 +118,7 @@ int executables_cmake_artifact(const ExecutablesNameOutCtx *args);
 int executables_meson_artifact(const ExecutablesNameOutCtx *args);
 
 // the warnings file that a PyInstaller build of the spec at `spec` wrote, read into a cell of its size given back to
-// g_executables_owner. Returns NULL where there is none or the cells refuse it. The spec's folder goes into
+// g_executables_owner. Returns EMBED_NULL where there is none or the cells refuse it. The spec's folder goes into
 // `folder`, sized for PATH_MAX_LEN (executables_advice.c)
 char *executables_pyinstaller_warn(const ExecutablesSpecCtx *args);
 // each module that the warnings file says PyInstaller did not find, passed to `each` with the text of the modules that

@@ -93,7 +93,7 @@ unsigned int game_caster_point_read(GameRead *read, const StatementWord *words, 
 // The answer is REDDO2D_READ, or a refusal at the line in `line_out` (game_caster.c)
 unsigned int game_caster_points_resolved(Reddo2dGame *game, const char *text, unsigned int length,
                                          const CellOwner *owner, unsigned int *line_out);
-// The caster layers and the points that `object` takes from its parent `parent`, NULL for none. An object with no
+// The caster layers and the points that `object` takes from its parent `parent`, EMBED_NULL for none. An object with no
 // caster layers then shadows each layer (game_caster.c)
 void game_caster_parented(Reddo2dObject *object, const Reddo2dObject *parent);
 // The casters of the objects checked after they take from their parents. A point of an object that is not a shape

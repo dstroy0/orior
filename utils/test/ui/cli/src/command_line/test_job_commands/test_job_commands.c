@@ -21,7 +21,7 @@ static char s_calls[256];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -31,7 +31,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -39,7 +39,7 @@ static void notice_given(const NoticesCfg *args)
 static int ask_given(const CliViewCommandsCfg *args)
 {
     char word[64];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
+    VerbaLinea line = {word, EMBED_SIZEOF(word), 0ULL};
     mmgr_line_put(&line, "ask-");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -125,15 +125,14 @@ static const char *job_chosen_given(const JobRunsRunCfg *args)
 
 static int clipboard_write_given(const SizeTextCtx *args)
 {
-    VerbaLinea line = {s_clipboard, sizeof(s_clipboard), 0ULL};
+    VerbaLinea line = {s_clipboard, EMBED_SIZEOF(s_clipboard), 0ULL};
     mmgr_line_put_n(&line, args->text, args->size);
     (void)mmgr_line_finish(&line);
     return 1;
 }
 
 static const JobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
-static const JobRunsRunNs s_test_runs = {
-    .start = job_start_given, .stop = job_stop_given, .chosen = job_chosen_given};
+static const JobRunsRunNs s_test_runs = {.start = job_start_given, .stop = job_stop_given, .chosen = job_chosen_given};
 static const struct
 {
     int (*ask)(const CliViewCommandsCfg *args);
@@ -193,24 +192,24 @@ static int jobs_ran(const char *name, const char *const *words, unsigned int cou
 
 void test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, jobs_ran("debug", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, jobs_ran("debug", EMBED_NULL, 0u));
     s_select_finds = 0;
-    TEST_ASSERT_EQUAL_INT(0, jobs_ran("output-select-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, jobs_ran("output-select-all", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("runs.none-shown"), s_notice);
     s_select_finds = 1;
-    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-select-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-select-all", EMBED_NULL, 0u));
     s_rows = 2u;
-    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-copy", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("out\nout\n", s_clipboard);
     // a row that gives no line stays out of the copy
     s_rows = 3u;
     s_row_lineless = 1u;
-    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-copy-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-copy-all", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("out\nout\n", s_clipboard);
     s_row_lineless = ~0u;
     // with no lines there is nothing to copy
     s_rows = 0u;
-    TEST_ASSERT_EQUAL_INT(0, jobs_ran("output-copy-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, jobs_ran("output-copy-all", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("runs.nothing-to-copy"), s_notice);
 }
 
@@ -218,7 +217,7 @@ void test_copy_all_with_no_cell_copies_nothing(void)
 {
     s_rows = 2u;
     cli_unity_pool_filled(g_view_owner);
-    const int copied = jobs_ran("output-copy-all", NULL, 0u);
+    const int copied = jobs_ran("output-copy-all", EMBED_NULL, 0u);
     cli_unity_pool_emptied();
     TEST_ASSERT_FALSE(copied);
     TEST_ASSERT_EQUAL_STRING("", s_clipboard);
@@ -239,13 +238,13 @@ void test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so(void)
     }
     // with no words the command asks for them
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-copy", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, jobs_ran("output-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" ask-output-copy", s_calls);
 }
 
 void test_stop_of_the_run_menu_stops_the_run_on_display(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, jobs_ran("stop", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, jobs_ran("stop", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" job-stop", s_calls);
 }
 
@@ -271,6 +270,6 @@ void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
     TEST_ASSERT_EQUAL_INT(0, jobs_ran("job-start", id, 1u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("jobs.unknown-id"), s_notice);
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, jobs_ran("job-start", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, jobs_ran("job-start", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" ask-job-start", s_calls);
 }

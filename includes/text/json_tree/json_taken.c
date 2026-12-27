@@ -35,10 +35,10 @@ EMBED_INLINE int json_reserved_in(const JsonTakenCtx *args)
     Json *json = args->json;
     unsigned int nodes_max = args->nodes_max;
     unsigned long long text_max = args->text_max;
-    const unsigned long long nodes_bytes = (unsigned long long)nodes_max * sizeof(JsonTreeJsonNode);
+    const unsigned long long nodes_bytes = (unsigned long long)nodes_max * EMBED_SIZEOF(JsonTreeJsonNode);
     const unsigned long long bytes = nodes_bytes + text_max + 1ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json,
                    .node_json_node_pointer = (JsonTreeJsonNode *)cell, .nodes_max = nodes_max,
@@ -46,10 +46,10 @@ EMBED_INLINE int json_reserved_in(const JsonTakenCtx *args)
     }
     else
     {
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json,
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
-    return cell != NULL;
+    return cell != EMBED_NULL;
 }
 
 int json_tree_json_reserve(const JsonTreeNodesMaxCfg *args)
@@ -61,10 +61,10 @@ int json_tree_json_reserve(const JsonTreeNodesMaxCfg *args)
 int json_tree_json_stored(const JsonTreeStoredCfg *args)
 {
     const Json *const json = args->json_read;
-    const unsigned long long nodes_bytes = (unsigned long long)json->nodes * sizeof(JsonTreeJsonNode);
+    const unsigned long long nodes_bytes = (unsigned long long)json->nodes * EMBED_SIZEOF(JsonTreeJsonNode);
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc(nodes_bytes + json->used + 1ULL, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -89,15 +89,15 @@ int json_tree_json_stored(const JsonTreeStoredCfg *args)
 int json_tree_json_pinned(const JsonTreeStoredCfg *args)
 {
     const JsonStored *const stored = args->stored_read;
-    if ((stored->cell == NULL) ||
+    if ((stored->cell == EMBED_NULL) ||
         !EMBED_CALL(json_reserved_in, JsonTakenCtx, .json = args->json, .nodes_max = stored->nodes,
                     .text_max = stored->used, .owner = stored->owner))
     {
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         return 0;
     }
-    const unsigned long long nodes_bytes = (unsigned long long)stored->nodes * sizeof(JsonTreeJsonNode);
+    const unsigned long long nodes_bytes = (unsigned long long)stored->nodes * EMBED_SIZEOF(JsonTreeJsonNode);
     if (stored->nodes > 0u)
     {
         (void)g_platform_guard->movable_buf_read(
@@ -112,11 +112,11 @@ int json_tree_json_pinned(const JsonTreeStoredCfg *args)
 
 void json_stored_release(const JsonStoredCfg *args)
 {
-    if (args->stored->cell != NULL)
+    if (args->stored->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->stored->cell, args->stored->owner);
     }
-    args->stored->cell = NULL;
+    args->stored->cell = EMBED_NULL;
     args->stored->nodes = 0u;
     args->stored->used = 0ULL;
 }
@@ -144,13 +144,13 @@ EMBED_INLINE unsigned int json_alloc_in(const JsonTakenCtx *args)
     unsigned long long size = args->size;
     VerbaLinea *err_msg = args->err_msg;
     // the tree begun empty before any take: a take refused leaves a tree with no cell for its holder to give back
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = text, .size = size) + 1u;
     CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)tokens_max * sizeof(CfgJsonToken), args->owner);
-    if ((tokens == NULL) ||
+        g_platform_guard->temporary_buf_alloc((unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), args->owner);
+    if ((tokens == EMBED_NULL) ||
         !EMBED_CALL(json_reserved_in, JsonTakenCtx, .json = json, .nodes_max = tokens_max + args->nodes_more,
                     .text_max = size + args->text_more, .owner = args->owner))
     {
@@ -202,10 +202,10 @@ unsigned int json_tree_json_file_alloc(const JsonTreeErrMsgCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_text_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
                                                .out = args->err_msg,
                                                .names = (const char *const[]){"path"},

@@ -14,7 +14,7 @@ EMBED_BEGIN_DECLS
 
 // the guard of the cellblock of the pool. A module takes a cell with persistent_buf_alloc(bytes, owner), and gives it
 // back with buf_release(cell, owner). The owner is the line of the module in owners.h. A take that the
-// cellblock cannot meet answers NULL, and every take before platform_open answers NULL
+// cellblock cannot meet answers EMBED_NULL, and every take before platform_open answers EMBED_NULL
 extern const MinimumSecurityGuard *const g_platform_guard;
 
 // The pool emptied for a request of `bytes`, which the pool has to cover. The mover ends first, and it starts again on

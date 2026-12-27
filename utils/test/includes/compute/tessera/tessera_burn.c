@@ -42,18 +42,18 @@ int program_main(int count, char **arguments)
     if (count != 4)
     {
         platform_terminal_write(1, "  tessera_burn: <threads> <milliseconds> <exit code>\n",
-                                sizeof("  tessera_burn: <threads> <milliseconds> <exit code>\n") - 1ULL);
+                                EMBED_SIZEOF("  tessera_burn: <threads> <milliseconds> <exit code>\n") - 1ULL);
         return 2;
     }
-    const unsigned long long threads = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                      .src = arguments[1], .end = NULL, .base = 10);
+    const unsigned long long threads = (unsigned long long)EMBED_CALL(
+        cellul.to_ulong_in, TransfiguroCfg, .src = arguments[1], .end = EMBED_NULL, .base = 10);
     const unsigned long long milliseconds = (unsigned long long)EMBED_CALL(
-        cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
-    const int code = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL);
+        cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL, .base = 10);
+    const int code = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = EMBED_NULL);
     if ((threads == 0ULL) || (threads > BURN_THREADS_MAX))
     {
         platform_terminal_write(1, "  tessera_burn: 1 to 64 threads\n",
-                                sizeof("  tessera_burn: 1 to 64 threads\n") - 1ULL);
+                                EMBED_SIZEOF("  tessera_burn: 1 to 64 threads\n") - 1ULL);
         return 2;
     }
     unsigned long long mask = 0ULL;
@@ -86,7 +86,7 @@ int program_main(int count, char **arguments)
     int made[BURN_THREADS_MAX];
     for (unsigned long long at = 0ULL; at < threads; at += 1ULL)
     {
-        made[at] = platform_worker_started(&spinning[at], burn_spin, NULL);
+        made[at] = platform_worker_started(&spinning[at], burn_spin, EMBED_NULL);
     }
     for (unsigned long long at = 0ULL; at < threads; at += 1ULL)
     {

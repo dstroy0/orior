@@ -8,11 +8,11 @@
 // the bridge's files, the carrier's words, the identity and the host's answers. Each stand-in is a step by a name, and
 // the step named in s_refused fails. The tree of the case, its folders, its paths and its words stay the tree's own
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/compute/learn/pairs_internal.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/pairs_internal.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space
@@ -20,7 +20,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -29,12 +29,13 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the step that ends with a code and that code
+// The step that fails, EMBED_NULL for none. Then the step that ends with a code and that code
 static const char *s_refused;
 static const char *s_coded;
 static long long s_code;
@@ -46,8 +47,9 @@ static char s_identity_words[4096];
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -58,15 +60,16 @@ static int refused(const char *step, VerbaLinea *err_msg)
 // the code that the step `step` ends with
 static long long code_of(const char *step)
 {
-    return ((s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_coded, .cap = 64u})) ? s_code
-                                                                                                           : 0LL;
+    return ((s_coded != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_coded, .cap = 64u}))
+               ? s_code
+               : 0LL;
 }
 
-// `count` words into `out` with a space between each. Where `count` is 0, the words up to a NULL
+// `count` words into `out` with a space between each. Where `count` is 0, the words up to an EMBED_NULL
 static void joined(const char *const *words, unsigned int count, char *out, unsigned long long capacity)
 {
     VerbaLinea line = {out, capacity, 0ULL};
-    for (unsigned int at = 0u; (count != 0u) ? (at < count) : (words[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (count != 0u) ? (at < count) : (words[at] != EMBED_NULL); at += 1u)
     {
         mmgr_line_put(&line, (at == 0u) ? "" : " ");
         mmgr_line_put(&line, words[at]);
@@ -89,7 +92,7 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->binary, .src = args->name, .cap = QUERY_PATH_MAX_LEN});
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "tool:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -102,15 +105,15 @@ static int program_given(const QueryEachRolePathCapacityErrMsgCfg *args)
     const char *const name = (args->role == QUERY_ROLE_PYTHON)      ? "python"
                              : (args->role == QUERY_ROLE_NVCC)      ? "nvcc"
                              : (args->role == QUERY_ROLE_CUOBJDUMP) ? "cuobjdump"
-                                                                    : NULL;
+                                                                    : EMBED_NULL;
     // no other program is there, and a call for one is no step: nvcc's host compiler on Windows calls for cl
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         return 0;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = name, .cap = args->capacity});
     char step[32];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "role:");
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
@@ -122,7 +125,7 @@ static const QueryPrograms s_programs = {.program = program_given};
 // a run of a program by its name, which is its step
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
-    joined(args->words, 0u, s_ran, sizeof(s_ran));
+    joined(args->words, 0u, s_ran, EMBED_SIZEOF(s_ran));
     *args->code = code_of(args->name);
     return !refused(args->name, args->err_msg);
 }
@@ -137,8 +140,8 @@ static int latest_given(const QueryCountNameCtx *args)
 {
     static const char s_listing[] = "listing\n";
     *args->bytes_u8s = (const unsigned char *)s_listing;
-    *args->size_pointer = sizeof(s_listing) - 1u;
-    return !refused("kept", NULL);
+    *args->size_pointer = EMBED_SIZEOF(s_listing) - 1u;
+    return !refused("kept", EMBED_NULL);
 }
 
 static int listings_given(const QueryLoopsContextFolderCfg *args)
@@ -157,7 +160,7 @@ static int tools_given(const QueryPairsPartContextDryCtx *args)
 // a run of the identity: its step is its first word
 static int identity_given(const QueryPairsContextErrMsgRunCtx *args)
 {
-    joined(args->words_characters, args->count, s_identity_words, sizeof(s_identity_words));
+    joined(args->words_characters, args->count, s_identity_words, EMBED_SIZEOF(s_identity_words));
     *args->code = code_of(args->words_characters[0]);
     return !refused(args->words_characters[0], args->err_msg);
 }
@@ -204,7 +207,7 @@ static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryPairsMode s_mode;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -215,16 +218,16 @@ static const char *why_read(void)
 static void modes_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
-    s_coded = NULL;
+    s_refused = EMBED_NULL;
+    s_coded = EMBED_NULL;
     s_code = 0LL;
     s_ran[0] = '\0';
     s_identity_words[0] = '\0';
     cli_unity_folder("pairs_modes", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_root;
     s_context.programs = &s_programs;
-    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = sizeof(s_mode)});
+    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = EMBED_SIZEOF(s_mode)});
     s_mode.mode = "text_identity";
     s_mode.part = "sm_86";
     s_mode.to = "sass";
@@ -259,8 +262,7 @@ static void tree_file(const char *relative)
     char path[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));
@@ -323,8 +325,8 @@ void test_the_identity_takes_its_room_of_words_and_drops_the_rest(void)
     }
     long long code = -1LL;
     TEST_ASSERT_TRUE(identity_ran(s_many, QUERY_WORDS_MAX + 2u, &code));
-    TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_ran, .cap = sizeof(s_ran), .other = "past", .other_cap = sizeof("past")}));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = s_ran, .cap = EMBED_SIZEOF(s_ran), .other = "past", .other_cap = EMBED_SIZEOF("past")}));
 }
 
 void test_the_text_identity_writes_compiles_lists_and_slices_its_sides_then_runs_the_identity(void)
@@ -347,7 +349,7 @@ void test_the_text_identity_writes_compiles_lists_and_slices_its_sides_then_runs
     char ksc[QUERY_PATH_MAX_LEN];
     char klq[QUERY_PATH_MAX_LEN];
     char expected[5 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "text_identity ");
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_WORK "/text_identity", sides));
     mmgr_line_put(&line, "/engine host_answers.txt ");

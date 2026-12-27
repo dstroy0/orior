@@ -252,8 +252,9 @@ static void live_rig_made(const Bake *bake)
     Reddo2dLive *const live = bake->args->live;
     LiveRig made = {.rig = live->rig};
     *live->rig = (Reddo2dLiveRig){0};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = made.origin, .val = REDDO2D_LIVE_NO_POINT, .bytes = sizeof(made.origin));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = made.tip, .val = REDDO2D_LIVE_NO_POINT, .bytes = sizeof(made.tip));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made.origin, .val = REDDO2D_LIVE_NO_POINT,
+               .bytes = EMBED_SIZEOF(made.origin));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made.tip, .val = REDDO2D_LIVE_NO_POINT, .bytes = EMBED_SIZEOF(made.tip));
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         live_far_kept(&made, bake, at);
@@ -357,12 +358,12 @@ void bake_live_posed(Bake *bake, unsigned int frame)
         const unsigned int slot = bake->pose.order[place];
         const unsigned int at = bake->pose.slots[slot].attachment;
         const Reddo2dPoseBone *const bone = &bake->pose.bones[skeleton->slots[slot].bone];
-        const BakeRegion *const region = (at == REDDO2D_NONE) ? NULL : &bake->regions[at];
+        const BakeRegion *const region = (at == REDDO2D_NONE) ? EMBED_NULL : &bake->regions[at];
         Reddo2dLiveJoint *const joint = &joints[slot];
         // the place of a `slot` is below REDDO2D_SLOTS, which a byte holds
         order[place] = (unsigned char)slot;
-        joint->first = (region == NULL) ? 0u : region->first_capsule;
-        joint->count = (region == NULL) ? 0u : region->capsules;
+        joint->first = (region == EMBED_NULL) ? 0u : region->first_capsule;
+        joint->count = (region == EMBED_NULL) ? 0u : region->capsules;
         joint->matrix[0] = live_fixed(bone->a);
         joint->matrix[1] = live_fixed(bone->b);
         joint->matrix[2] = live_fixed(bone->c);
@@ -370,7 +371,7 @@ void bake_live_posed(Bake *bake, unsigned int frame)
         joint->matrix[4] = live_fixed(bone->world_x - bake->pose.x);
         joint->matrix[5] = live_fixed(bone->world_y - bake->pose.y);
         joint->pen = live_fixed(arith_root_f32(arith_abs_f32((bone->a * bone->d) - (bone->b * bone->c))));
-        joint->light = (region == NULL) ? 0u : bake_light(&bake->pose.slots[slot], &skeleton->attachments[at]);
+        joint->light = (region == EMBED_NULL) ? 0u : bake_light(&bake->pose.slots[slot], &skeleton->attachments[at]);
     }
     live_points_posed(bake, frame);
 }

@@ -36,8 +36,8 @@ static int help_reported(const R2dCfg *args)
     // an address is larger than a frame of the stack takes, and thus it is a cell that this call gives back
     char *const page = (char *)g_platform_guard->temporary_buf_alloc(REPORT_URL, g_view_owner);
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    if (page == NULL)
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
+    if (page == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                                .out = &why,
@@ -63,7 +63,7 @@ static int help_noted(const R2dCfg *args)
 {
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         mmgr_line_put(&line, folder);
@@ -100,7 +100,7 @@ int r2d_help_run(const R2dCfg *args)
     {
         return REACH_NONE;
     }
-    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_about, .length = sizeof(s_about) - 1u,
+    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_about, .length = EMBED_SIZEOF(s_about) - 1u,
                .type = R2D_CONSOLE_LOG);
     EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_CONSOLE);
     return 1;
@@ -125,12 +125,12 @@ typedef struct
 
 static const R2dImports s_imports[] = {{"import-spine", "r2d.import-spine-usage", r2d_import_files},
                                        {"import-psd", "r2d.import-psd-usage", r2d_import_psds}};
-#define R2D_IMPORTS (sizeof(s_imports) / sizeof(s_imports[0]))
+#define R2D_IMPORTS (EMBED_SIZEOF(s_imports) / EMBED_SIZEOF(s_imports[0]))
 
-// the import with the command `command`, NULL for another command
+// the import with the command `command`, EMBED_NULL for another command
 static const R2dImports *r2d_import_named(const char *command)
 {
-    const R2dImports *found = NULL;
+    const R2dImports *found = EMBED_NULL;
     for (unsigned int at = 0u; at < R2D_IMPORTS; at += 1u)
     {
         found =
@@ -162,7 +162,7 @@ static R2dPick s_pick;
 static int r2d_tab_asked(R2d *r2d, const char *command, const char *path)
 {
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     ReachAnswer answer = {0, {'\0'}, 0};
     const char *const words[1u] = {path};
     const int asked = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = r2d->root, .err_msg = &why, .menu = "file",
@@ -203,7 +203,7 @@ static void r2d_import_picked(void *context)
     // Explicit cast reads the context as the picker that the job gave
     R2dPick *const pick = (R2dPick *)context;
     pick->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = pick->path,
-                              .capacity_bytes = sizeof(pick->path), .type = pick->type);
+                              .capacity_bytes = EMBED_SIZEOF(pick->path), .type = pick->type);
 }
 
 // the wake of the window after the picker. No wake comes where r2d ends first
@@ -216,7 +216,7 @@ static void r2d_import_woken(void *context)
 static EmbedTicketRingSlot s_pick_jobs[1u << R2D_JOBS_SHIFT];
 static JobWorkers s_pick_workers = JOB_WORKERS_INIT(r2d_job_ran, s_pick_jobs, R2D_JOBS_SHIFT);
 static RingJob s_pick_work = {r2d_import_picked, &s_pick};
-static RingJob s_pick_wakes = {r2d_import_woken, NULL};
+static RingJob s_pick_wakes = {r2d_import_woken, EMBED_NULL};
 
 int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type)
 {
@@ -247,12 +247,12 @@ static int r2d_import_whole(R2d *r2d, const char *command, const char *const *wo
     char whole[PATH_MAX_LEN];
     char top[PATH_MAX_LEN];
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     // the picker writes the separators of the system, and the compare of the two paths takes each byte as it is
     const int full = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = words[0],
-                                .full = whole, .capacity = sizeof(whole));
+                                .full = whole, .capacity = EMBED_SIZEOF(whole));
     const int topped = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = r2d->root,
-                                  .full = top, .capacity = sizeof(top));
+                                  .full = top, .capacity = EMBED_SIZEOF(top));
     EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = topped ? top : r2d->root,
                .path = full ? whole : words[0], .relative_out = relative);
     // a path that does not fit leaves the text empty
@@ -304,7 +304,7 @@ void r2d_import_ticked(const R2dCfg *args)
     {
         return;
     }
-    if (r2d_import_named(s_pick.command) == NULL)
+    if (r2d_import_named(s_pick.command) == EMBED_NULL)
     {
         // a command of the files takes the whole path as it is (r2d_files.c)
         const char *const paths[1u] = {s_pick.path};
@@ -328,7 +328,7 @@ int r2d_import_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     const R2dImports *const import = r2d_import_named(args->text);
-    if (import == NULL)
+    if (import == EMBED_NULL)
     {
         return REACH_NONE;
     }

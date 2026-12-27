@@ -20,7 +20,7 @@ static int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned
 // gives it back with max_tree_cell_given. 1, or 0 with the error set where the pool cannot meet the bytes
 static int max_tree_cell_taken(void **cell, unsigned long long bytes, EngineError *error);
 
-// a cell given back to the pool of the device. Nothing goes back where the cell is NULL
+// a cell given back to the pool of the device. Nothing goes back where the cell is EMBED_NULL
 static void max_tree_cell_given(void *cell);
 
 static void max_tree_release_resident(MaxTreeResident *resident);
@@ -57,7 +57,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
         const unsigned int top = resident->frame_top[place];
         thresholds[frame] = top + 1u;
         ok = MAX_TREE_CHECK(
-            tessera_job_crossed_into(&overlap->thresholds[frame], &thresholds[frame], sizeof(unsigned int)),
+            tessera_job_crossed_into(&overlap->thresholds[frame], &thresholds[frame], EMBED_SIZEOF(unsigned int)),
             &overlap->thresholds[frame], error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
@@ -67,22 +67,23 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
             ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &overlap->thresholds[frame], error);
         }
     }
-    ok =
-        ok && MAX_TREE_CHECK(tessera_job_crossed_out(thresholds, overlap->thresholds, 2ULL * sizeof(unsigned int)) &&
-                                 tessera_job_cleared(overlap->tallies, MAX_TREE_OVERLAP_TALLIES * sizeof(unsigned int)),
-                             overlap->tallies, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(
+                   tessera_job_crossed_out(thresholds, overlap->thresholds, 2ULL * EMBED_SIZEOF(unsigned int)) &&
+                       tessera_job_cleared(overlap->tallies, MAX_TREE_OVERLAP_TALLIES * EMBED_SIZEOF(unsigned int)),
+                   overlap->tallies, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int frame = 0u; (ok != 0) && (frame < 2u); frame += 1u)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_cc_start_kernel, spread, MAX_TREE_BLOCK, 0u,
                                resident->frame_code[overlap->frame_place[frame]], count, thresholds[frame],
                                overlap->ranges[frame], overlap->label[frame]);
-        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->label[frame], error) &&
-             max_tree_cc(overlap->ranges[frame], overlap->depth, overlap->height, overlap->width, overlap->label[frame],
-                         overlap->moved, error) &&
-             MAX_TREE_CHECK(
-                 tessera_job_cleared(overlap->partners[frame], (unsigned long long)count * sizeof(unsigned int)) &&
-                     tessera_job_cleared(overlap->backs[frame], (unsigned long long)count * sizeof(unsigned int)),
-                 overlap->partners[frame], error, ENGINE_ERROR_RESOURCE);
+        ok =
+            MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->label[frame], error) &&
+            max_tree_cc(overlap->ranges[frame], overlap->depth, overlap->height, overlap->width, overlap->label[frame],
+                        overlap->moved, error) &&
+            MAX_TREE_CHECK(
+                tessera_job_cleared(overlap->partners[frame], (unsigned long long)count * EMBED_SIZEOF(unsigned int)) &&
+                    tessera_job_cleared(overlap->backs[frame], (unsigned long long)count * EMBED_SIZEOF(unsigned int)),
+                overlap->partners[frame], error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
             PLATFORM_DEVICE_LAUNCH(max_tree_roots_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->ranges[frame],
@@ -140,15 +141,16 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->tallies, error);
     }
     unsigned int tallies[MAX_TREE_OVERLAP_TALLIES] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    ok = ok &&
-         MAX_TREE_CHECK(
-             tessera_job_crossed_out(probes, overlap->probes[0],
-                                     (unsigned long long)overlap->probe_counts[0] * sizeof(MaxTreeOverlapProbe)) &&
-                 tessera_job_crossed_out(&probes[overlap->probe_counts[0]], overlap->probes[1],
-                                         (unsigned long long)overlap->probe_counts[1] * sizeof(MaxTreeOverlapProbe)) &&
-                 tessera_job_crossed_out(links_present, overlap->links_present, overlap->link_count) &&
-                 tessera_job_crossed_out(tallies, overlap->tallies, MAX_TREE_OVERLAP_TALLIES * sizeof(unsigned int)),
-             overlap->tallies, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(probes, overlap->probes[0],
+                                                      (unsigned long long)overlap->probe_counts[0] *
+                                                          EMBED_SIZEOF(MaxTreeOverlapProbe)) &&
+                                  tessera_job_crossed_out(&probes[overlap->probe_counts[0]], overlap->probes[1],
+                                                          (unsigned long long)overlap->probe_counts[1] *
+                                                              EMBED_SIZEOF(MaxTreeOverlapProbe)) &&
+                                  tessera_job_crossed_out(links_present, overlap->links_present, overlap->link_count) &&
+                                  tessera_job_crossed_out(tallies, overlap->tallies,
+                                                          MAX_TREE_OVERLAP_TALLIES * EMBED_SIZEOF(unsigned int)),
+                              overlap->tallies, error, ENGINE_ERROR_RESOURCE);
     step->origin = origin;
     step->level = level;
     step->earlier_code = thresholds[0];
@@ -168,30 +170,30 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
 
 extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
     EngineError *const error = request->error;
     const MaxTreeResident *const resident = &s_max_tree_resident;
     int valid =
-        MAX_TREE_CHECK((request->step_count != NULL) && (request->steps != NULL), request, error,
+        MAX_TREE_CHECK((request->step_count != EMBED_NULL) && (request->steps != EMBED_NULL), request, error,
                        ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((resident->retaining_frames != 0) && (resident->frame_ready[0] != 0u) &&
                            (resident->frame_ready[1] != 0u) && (resident->last_depth != 0u),
                        resident, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->earlier_level_count == 0u) || (request->earlier_levels != NULL),
+        MAX_TREE_CHECK((request->earlier_level_count == 0u) || (request->earlier_levels != EMBED_NULL),
                        &request->earlier_levels, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->later_level_count == 0u) || (request->later_levels != NULL), &request->later_levels,
-                       error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->probe_counts[0] == 0u) || (request->probe_voxels[0] != NULL),
+        MAX_TREE_CHECK((request->later_level_count == 0u) || (request->later_levels != EMBED_NULL),
+                       &request->later_levels, error, ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK((request->probe_counts[0] == 0u) || (request->probe_voxels[0] != EMBED_NULL),
                        &request->probe_voxels[0], error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->probe_counts[1] == 0u) || (request->probe_voxels[1] != NULL),
+        MAX_TREE_CHECK((request->probe_counts[1] == 0u) || (request->probe_voxels[1] != EMBED_NULL),
                        &request->probe_voxels[1], error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK(((request->probe_counts[0] + request->probe_counts[1]) == 0u) || (request->probes != NULL),
+        MAX_TREE_CHECK(((request->probe_counts[0] + request->probe_counts[1]) == 0u) || (request->probes != EMBED_NULL),
                        &request->probes, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((request->link_count == 0u) ||
-                           ((request->probe_links != NULL) && (request->links_present != NULL)),
+                           ((request->probe_links != EMBED_NULL) && (request->links_present != EMBED_NULL)),
                        &request->probe_links, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((request->earlier_level_count + request->later_level_count) <= request->step_capacity,
                        &request->step_capacity, error, ENGINE_ERROR_REQUEST);
@@ -215,7 +217,7 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
         return MAX_TREE_ERROR;
     }
     MaxTreeOverlap overlap;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap, .bytes = sizeof(overlap), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap, .bytes = EMBED_SIZEOF(overlap), .val = 0);
     overlap.depth = resident->last_depth;
     overlap.height = resident->last_height;
     overlap.width = resident->last_width;
@@ -231,36 +233,37 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
     // gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     int ok = 1;
     for (unsigned int frame = 0u; frame < 2u; frame += 1u)
     {
         const unsigned long long probes = request->probe_counts[frame];
         overlap.probe_counts[frame] = request->probe_counts[frame];
-        ok = ok && MAX_TREE_CHECK(
-                       tessera_job_cells_in(&cells, request->probe_voxels[frame], probes * sizeof(unsigned int), &cell),
-                       &request->probe_voxels[frame], error, ENGINE_ERROR_RESOURCE);
+        ok = ok && MAX_TREE_CHECK(tessera_job_cells_in(&cells, request->probe_voxels[frame],
+                                                       probes * EMBED_SIZEOF(unsigned int), &cell),
+                                  &request->probe_voxels[frame], error, ENGINE_ERROR_RESOURCE);
         // Explicit casts read each cell as the words that it holds
         overlap.probe_voxels[frame] = (const unsigned int *)cell;
-        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, probes * sizeof(MaxTreeOverlapProbe), &cell),
+        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, probes * EMBED_SIZEOF(MaxTreeOverlapProbe), &cell),
                                   &request->probes, error, ENGINE_ERROR_RESOURCE);
         overlap.probes[frame] = (MaxTreeOverlapProbe *)cell;
     }
     const unsigned long long link_words = (unsigned long long)request->link_count * 2ULL;
-    ok = ok &&
-         MAX_TREE_CHECK(tessera_job_cells_in(&cells, request->probe_links, link_words * sizeof(unsigned int), &cell),
-                        &request->probe_links, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(
+                   tessera_job_cells_in(&cells, request->probe_links, link_words * EMBED_SIZEOF(unsigned int), &cell),
+                   &request->probe_links, error, ENGINE_ERROR_RESOURCE);
     overlap.probe_links = (const unsigned int *)cell;
     ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, request->link_count, &cell), &request->links_present,
                               error, ENGINE_ERROR_RESOURCE);
     overlap.links_present = (unsigned char *)cell;
-    ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, 2ULL * sizeof(unsigned int), &cell), request, error,
+    ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, 2ULL * EMBED_SIZEOF(unsigned int), &cell), request, error,
                               ENGINE_ERROR_RESOURCE);
     overlap.thresholds = (unsigned int *)cell;
-    ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, MAX_TREE_OVERLAP_TALLIES * sizeof(unsigned int), &cell),
-                              request, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         MAX_TREE_CHECK(tessera_job_cells_room(&cells, MAX_TREE_OVERLAP_TALLIES * EMBED_SIZEOF(unsigned int), &cell),
+                        request, error, ENGINE_ERROR_RESOURCE);
     overlap.tallies = (unsigned int *)cell;
-    ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, 3ULL * sizeof(unsigned int), &cell), request, error,
+    ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, 3ULL * EMBED_SIZEOF(unsigned int), &cell), request, error,
                               ENGINE_ERROR_RESOURCE);
     overlap.moved = (unsigned int *)cell;
     const unsigned long long lanes = (unsigned long long)voxels;
@@ -268,17 +271,17 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
     {
         ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes, &cell), request, error, ENGINE_ERROR_RESOURCE);
         overlap.ranges[frame] = (unsigned char *)cell;
-        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * sizeof(unsigned int), &cell), request, error,
-                                  ENGINE_ERROR_RESOURCE);
-        overlap.label[frame] = (unsigned int *)cell;
-        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * sizeof(unsigned int), &cell), request, error,
-                                  ENGINE_ERROR_RESOURCE);
-        overlap.partners[frame] = (unsigned int *)cell;
-        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * sizeof(unsigned int), &cell), request, error,
-                                  ENGINE_ERROR_RESOURCE);
-        overlap.backs[frame] = (unsigned int *)cell;
-        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * sizeof(unsigned long long), &cell), request,
+        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * EMBED_SIZEOF(unsigned int), &cell), request,
                                   error, ENGINE_ERROR_RESOURCE);
+        overlap.label[frame] = (unsigned int *)cell;
+        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * EMBED_SIZEOF(unsigned int), &cell), request,
+                                  error, ENGINE_ERROR_RESOURCE);
+        overlap.partners[frame] = (unsigned int *)cell;
+        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * EMBED_SIZEOF(unsigned int), &cell), request,
+                                  error, ENGINE_ERROR_RESOURCE);
+        overlap.backs[frame] = (unsigned int *)cell;
+        ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, lanes * EMBED_SIZEOF(unsigned long long), &cell),
+                                  request, error, ENGINE_ERROR_RESOURCE);
         overlap.pairs[frame] = (unsigned long long *)cell;
     }
     const embed_word probes_a_step = (embed_word)request->probe_counts[0] + request->probe_counts[1];
@@ -317,14 +320,14 @@ static int max_tree_grade_codes(const unsigned int *residual, unsigned int depth
     // them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
-    void *room[7] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    void *room[7] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const unsigned long long bytes[7] = {voxels,
-                                         voxels * sizeof(unsigned int),
-                                         voxels * MAX_TREE_KEY_WORDS * sizeof(unsigned long long),
-                                         voxels * sizeof(unsigned int),
+                                         voxels * EMBED_SIZEOF(unsigned int),
+                                         voxels * MAX_TREE_KEY_WORDS * EMBED_SIZEOF(unsigned long long),
+                                         voxels * EMBED_SIZEOF(unsigned int),
                                          voxels * 3ULL,
-                                         3ULL * sizeof(unsigned int),
-                                         sizeof(unsigned int)};
+                                         3ULL * EMBED_SIZEOF(unsigned int),
+                                         EMBED_SIZEOF(unsigned int)};
     int ok = 1;
     for (unsigned int at = 0u; (ok != 0) && (at < 7u); at += 1u)
     {
@@ -347,7 +350,7 @@ static int max_tree_grade_codes(const unsigned int *residual, unsigned int depth
                                MAX_TREE_BLOCK, 0u, bound, coded, face_count, device_differ);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_differ, error);
     }
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(differ, device_differ, sizeof(unsigned int)), differ, error,
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(differ, device_differ, EMBED_SIZEOF(unsigned int)), differ, error,
                               ENGINE_ERROR_RESOURCE);
     ok = ok && MAX_TREE_CHECK(*differ == 0u, coded, error, ENGINE_ERROR_LOGIC);
     tessera_job_cells_given(&cells);
@@ -360,10 +363,10 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         char profile_text[PLATFORM_ENVIRONMENT_BYTES];
         s_max_tree_profile =
-            (platform_environment("MAX_TREE_PROFILE", profile_text, sizeof(profile_text)) != 0ULL) ? 1 : 0;
+            (platform_environment("MAX_TREE_PROFILE", profile_text, EMBED_SIZEOF(profile_text)) != 0ULL) ? 1 : 0;
     }
     unsigned long long stage_mark = engine_clock_microseconds();
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
@@ -375,11 +378,12 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     const unsigned int limb_count = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
     const int whole = (limb_count == ENGINE_RESIDUAL_LIMBS) ? 1 : 0;
     const int valid =
-        MAX_TREE_CHECK(request->device_residual != NULL, &request->device_residual, error, ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK(request->device_residual != EMBED_NULL, &request->device_residual, error,
+                       ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((limb_count <= ENGINE_RESIDUAL_LIMBS) &&
                            ((whole != 0) || ((request->grade == 0u) && (s_max_tree_resident.retaining_frames == 0))),
                        &request->limbs, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->capacity == 0u) || (request->bodies != NULL), &request->bodies, error,
+        MAX_TREE_CHECK((request->capacity == 0u) || (request->bodies != EMBED_NULL), &request->bodies, error,
                        ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((voxels != 0u) && ((voxels * 3u) < 0xFFFFFFFFULL), &request->depth, error, ENGINE_ERROR_REQUEST);
     if (valid == 0)
@@ -427,13 +431,13 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->code, error);
     }
     unsigned int top = 0u;
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&top, &ranks[count - 1u], sizeof(unsigned int)),
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&top, &ranks[count - 1u], EMBED_SIZEOF(unsigned int)),
                               &ranks[count - 1u], error, ENGINE_ERROR_RESOURCE);
     top += 1u;
     max_tree_stage(0u, &stage_mark);
 
-    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->moved, 3ULL * sizeof(unsigned int)), resident->moved, error,
-                              ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->moved, 3ULL * EMBED_SIZEOF(unsigned int)), resident->moved,
+                              error, ENGINE_ERROR_RESOURCE);
     ok = ok && max_tree_code_contract(resident->code, depth, height, width, resident->faces, resident->belongs,
                                       resident->best, resident->partner, resident->bound, resident->moved, error);
     max_tree_stage(1u, &stage_mark);
@@ -442,8 +446,9 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                 max_tree_grade_codes(residual, depth, height, width, resident->bound, &faces_differ, error));
     max_tree_stage(8u, &stage_mark);
 
-    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->change, ((unsigned long long)top + 1ULL) * sizeof(int)),
-                              resident->change, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         MAX_TREE_CHECK(tessera_job_cleared(resident->change, ((unsigned long long)top + 1ULL) * EMBED_SIZEOF(int)),
+                        resident->change, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_code_levels_kernel, spread, MAX_TREE_BLOCK, 0u, resident->code, resident->bound,
@@ -463,8 +468,8 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     }
     // the level starts at all ones, the mark of no level that the pick finds
     const unsigned int no_level = 0xFFFFFFFFu;
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(resident->level, &no_level, sizeof(no_level)), resident->level,
-                              error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(resident->level, &no_level, EMBED_SIZEOF(no_level)),
+                              resident->level, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_level_pick_kernel, (top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK,
@@ -473,8 +478,8 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     }
     int expected = 0;
     unsigned int level_code = 0u;
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&expected, resident->max, sizeof(int)) &&
-                                  tessera_job_crossed_out(&level_code, resident->level, sizeof(unsigned int)),
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&expected, resident->max, EMBED_SIZEOF(int)) &&
+                                  tessera_job_crossed_out(&level_code, resident->level, EMBED_SIZEOF(unsigned int)),
                               resident->level, error, ENGINE_ERROR_RESOURCE);
     level_code = ((top > 1u) && (level_code != 0xFFFFFFFFu)) ? level_code : 1u;
     max_tree_stage(2u, &stage_mark);
@@ -487,7 +492,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     }
     ok = ok && max_tree_cc(resident->ranges, depth, height, width, resident->label, resident->moved, error);
     unsigned int found = 0u;
-    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->roots, sizeof(unsigned int)), resident->roots, error,
+    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->roots, EMBED_SIZEOF(unsigned int)), resident->roots, error,
                               ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -495,12 +500,12 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                                count, resident->roots);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->roots, error);
     }
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&found, resident->roots, sizeof(unsigned int)), resident->roots,
-                              error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&found, resident->roots, EMBED_SIZEOF(unsigned int)),
+                              resident->roots, error, ENGINE_ERROR_RESOURCE);
     max_tree_stage(3u, &stage_mark);
 
-    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->best, voxels * sizeof(unsigned long long)), resident->best,
-                              error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_cleared(resident->best, voxels * EMBED_SIZEOF(unsigned long long)),
+                              resident->best, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_peak_kernel, spread, MAX_TREE_BLOCK, 0u, resident->code, resident->ranges,
@@ -513,11 +518,11 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_mark_kernel, chunk_spread, MAX_TREE_BLOCK, 0u, residual, limb_count,
                                resident->code, resident->ranges, resident->label, resident->best, count, 0u,
-                               resident->at_chunk, NULL, NULL);
+                               resident->at_chunk, EMBED_NULL, EMBED_NULL);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->at_chunk, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(resident->host_chunks, resident->at_chunk,
-                                                      (unsigned long long)chunks * sizeof(unsigned int)),
+                                                      (unsigned long long)chunks * EMBED_SIZEOF(unsigned int)),
                               resident->host_chunks, error, ENGINE_ERROR_RESOURCE);
     unsigned long long bodies = 0ULL;
     for (unsigned int chunk = 0u; (ok != 0) && (chunk < chunks); chunk += 1u)
@@ -529,14 +534,14 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     ok = ok && max_tree_bodies_reserve((embed_word)bodies, error);
     // The kernels write the bodies into a temporary cell of the call, every byte 0 at the take. The call copies them
     // into the movable cell of the resident, and gives the cell back before it returns
-    const unsigned long long body_bytes = (bodies + 1ULL) * sizeof(EngineBody);
-    void *body_cell = NULL;
+    const unsigned long long body_bytes = (bodies + 1ULL) * EMBED_SIZEOF(EngineBody);
+    void *body_cell = EMBED_NULL;
     ok = ok && MAX_TREE_CHECK(tessera_job_cell_taken(body_bytes, MAX_TREE_PLACE, &body_cell), &resident->bodies, error,
                               ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the bodies that it holds
     EngineBody *const working = (EngineBody *)body_cell;
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(resident->at_chunk, resident->host_chunks,
-                                                       (unsigned long long)chunks * sizeof(unsigned int)),
+                                                       (unsigned long long)chunks * EMBED_SIZEOF(unsigned int)),
                               resident->at_chunk, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -551,7 +556,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         PLATFORM_DEVICE_LAUNCH(max_tree_object_census_kernel, spread, MAX_TREE_BLOCK, 0u, resident->ranges,
                                resident->label, resident->best, resident->partner, depth, height, width, working,
                                resident->belongs);
-        if (request->positive_words != NULL)
+        if (request->positive_words != EMBED_NULL)
         {
             PLATFORM_DEVICE_LAUNCH(max_tree_pack_kernel, (words + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK,
                                    0u, residual, limb_count, count, words, resident->packed);
@@ -563,19 +568,20 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     max_tree_stage(6u, &stage_mark);
     ok = ok && MAX_TREE_CHECK(((long long)found == (long long)expected) && ((unsigned long long)found == bodies),
                               resident->roots, error, ENGINE_ERROR_LOGIC);
-    ok = ok && MAX_TREE_CHECK((request->bodies == NULL) || (bodies <= (unsigned long long)request->capacity),
+    ok = ok && MAX_TREE_CHECK((request->bodies == EMBED_NULL) || (bodies <= (unsigned long long)request->capacity),
                               &request->capacity, error, ENGINE_ERROR_REQUEST);
-    ok = ok && ((request->labels == NULL) || MAX_TREE_CHECK(tessera_job_crossed_out(request->labels, resident->belongs,
-                                                                                    voxels * sizeof(unsigned int)),
-                                                            request->labels, error, ENGINE_ERROR_RESOURCE));
-    ok = ok && ((request->positive_words == NULL) ||
+    ok = ok && ((request->labels == EMBED_NULL) ||
+                MAX_TREE_CHECK(
+                    tessera_job_crossed_out(request->labels, resident->belongs, voxels * EMBED_SIZEOF(unsigned int)),
+                    request->labels, error, ENGINE_ERROR_RESOURCE));
+    ok = ok && ((request->positive_words == EMBED_NULL) ||
                 MAX_TREE_CHECK(tessera_job_crossed_out(request->positive_words, resident->packed,
-                                                       (unsigned long long)words * sizeof(unsigned long long)),
+                                                       (unsigned long long)words * EMBED_SIZEOF(unsigned long long)),
                                request->positive_words, error, ENGINE_ERROR_RESOURCE));
-    ok = ok && ((request->bodies == NULL) || (bodies == 0ULL) ||
-                MAX_TREE_CHECK(tessera_job_crossed_out(request->bodies, working, bodies * sizeof(EngineBody)),
+    ok = ok && ((request->bodies == EMBED_NULL) || (bodies == 0ULL) ||
+                MAX_TREE_CHECK(tessera_job_crossed_out(request->bodies, working, bodies * EMBED_SIZEOF(EngineBody)),
                                request->bodies, error, ENGINE_ERROR_RESOURCE));
-    if (body_cell != NULL)
+    if (body_cell != EMBED_NULL)
     {
         tessera_job_given(body_cell, MAX_TREE_PLACE);
     }
@@ -584,11 +590,12 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     if ((ok != 0) && (resident->retaining_frames != 0))
     {
         resident->frame_ready[frame_place] = 0u;
-        ok = MAX_TREE_CHECK(
-            tessera_job_copied(resident->frame_code[frame_place], resident->code, voxels * sizeof(unsigned int)) &&
-                tessera_job_cleared(resident->frame_values[frame_place],
-                                    ((unsigned long long)top + 1ULL) * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)),
-            resident->frame_code[frame_place], error, ENGINE_ERROR_RESOURCE);
+        ok = MAX_TREE_CHECK(tessera_job_copied(resident->frame_code[frame_place], resident->code,
+                                               voxels * EMBED_SIZEOF(unsigned int)) &&
+                                tessera_job_cleared(resident->frame_values[frame_place],
+                                                    ((unsigned long long)top + 1ULL) * ENGINE_RESIDUAL_LIMBS *
+                                                        EMBED_SIZEOF(unsigned int)),
+                            resident->frame_code[frame_place], error, ENGINE_ERROR_RESOURCE);
     }
     if ((ok != 0) && (resident->retaining_frames != 0))
     {
@@ -599,15 +606,15 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         resident->frame_ready[frame_place] = (unsigned int)ok;
         resident->frame_current = frame_place;
     }
-    if (request->level_code != NULL)
+    if (request->level_code != EMBED_NULL)
     {
         *request->level_code = level_code;
     }
-    if (request->faces_differ != NULL)
+    if (request->faces_differ != EMBED_NULL)
     {
         *request->faces_differ = faces_differ;
     }
-    if (request->proof_count != NULL)
+    if (request->proof_count != EMBED_NULL)
     {
         *request->proof_count = (unsigned int)(ok != 0);
     }
@@ -807,7 +814,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_values_kernel, const unsigned int *residual
 
 static int max_tree_cell_taken(void **cell, unsigned long long bytes, EngineError *error)
 {
-    *cell = NULL;
+    *cell = EMBED_NULL;
     return MAX_TREE_CHECK(tessera_job_persistent_taken(bytes, MAX_TREE_PLACE, cell), cell, error,
                           ENGINE_ERROR_RESOURCE);
 }
@@ -819,7 +826,7 @@ static void max_tree_cell_given(void *cell)
 
 static void max_tree_release_resident(MaxTreeResident *resident)
 {
-    // the cells go back newest first, and max_tree_cell_given passes over a NULL cell
+    // the cells go back newest first, and max_tree_cell_given passes over an EMBED_NULL cell
     for (unsigned int body_at = 2u; body_at > 0u; body_at -= 1u)
     {
         max_tree_cell_given(resident->frame_values[body_at - 1u]);
@@ -848,7 +855,7 @@ static void max_tree_release_resident(MaxTreeResident *resident)
     max_tree_cell_given(resident->order[0]);
     max_tree_cell_given(resident->code);
     const int retaining = resident->retaining_frames;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
     resident->retaining_frames = retaining;
 }
 
@@ -871,36 +878,40 @@ static int max_tree_reserve(embed_word voxels, EngineError *error)
     // Each buffer is a persistent cell of the pool of the device that the call takes once. The max tree holds it across
     // calls of the same voxels or fewer. Explicit casts give the address of each pointer as the place of its cell
     const unsigned long long lanes = (unsigned long long)voxels;
-    ok = ok && max_tree_cell_taken((void **)&resident->code, lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->order[0], lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->order[1], lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->keys[0], lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->keys[1], lanes * sizeof(unsigned int), error) &&
+    ok = ok && max_tree_cell_taken((void **)&resident->code, lanes * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->order[0], lanes * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->order[1], lanes * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->keys[0], lanes * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->keys[1], lanes * EMBED_SIZEOF(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->faces, lanes, error) &&
-         max_tree_cell_taken((void **)&resident->belongs, lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->best, lanes * sizeof(unsigned long long), error) &&
-         max_tree_cell_taken((void **)&resident->partner, lanes * sizeof(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->belongs, lanes * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->best, lanes * EMBED_SIZEOF(unsigned long long), error) &&
+         max_tree_cell_taken((void **)&resident->partner, lanes * EMBED_SIZEOF(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->bound, lanes * 3ULL, error) &&
          max_tree_cell_taken((void **)&resident->ranges, lanes, error) &&
-         max_tree_cell_taken((void **)&resident->label, lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->change, (lanes + 2ULL) * sizeof(int), error) &&
-         max_tree_cell_taken((void **)&resident->counts, (lanes + 2ULL) * sizeof(int), error) &&
-         max_tree_cell_taken((void **)&resident->max, sizeof(int), error) &&
-         max_tree_cell_taken((void **)&resident->level, sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->moved, 3ULL * sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->roots, sizeof(unsigned int), error) &&
-         max_tree_cell_taken((void **)&resident->at_chunk, (unsigned long long)chunks * sizeof(unsigned int), error);
+         max_tree_cell_taken((void **)&resident->label, lanes * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->change, (lanes + 2ULL) * EMBED_SIZEOF(int), error) &&
+         max_tree_cell_taken((void **)&resident->counts, (lanes + 2ULL) * EMBED_SIZEOF(int), error) &&
+         max_tree_cell_taken((void **)&resident->max, EMBED_SIZEOF(int), error) &&
+         max_tree_cell_taken((void **)&resident->level, EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->moved, 3ULL * EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->roots, EMBED_SIZEOF(unsigned int), error) &&
+         max_tree_cell_taken((void **)&resident->at_chunk, (unsigned long long)chunks * EMBED_SIZEOF(unsigned int),
+                             error);
     // The host chunks last as long as the resident, past every call until its release. No call below the caller holds
     // that life: the persistent tier
     resident->host_chunks = (unsigned int *)platform_cell_taken(
-        chunks * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    ok = ok && MAX_TREE_CHECK(resident->host_chunks != NULL, &resident->host_chunks, error, ENGINE_ERROR_RESOURCE) &&
-         max_tree_cell_taken((void **)&resident->packed, (unsigned long long)words * sizeof(unsigned long long), error);
+        chunks * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    ok = ok &&
+         MAX_TREE_CHECK(resident->host_chunks != EMBED_NULL, &resident->host_chunks, error, ENGINE_ERROR_RESOURCE) &&
+         max_tree_cell_taken((void **)&resident->packed, (unsigned long long)words * EMBED_SIZEOF(unsigned long long),
+                             error);
     for (unsigned int body_at = 0u; (resident->retaining_frames != 0) && (body_at < 2u); body_at += 1u)
     {
-        ok = ok && max_tree_cell_taken((void **)&resident->frame_code[body_at], lanes * sizeof(unsigned int), error) &&
+        ok = ok &&
+             max_tree_cell_taken((void **)&resident->frame_code[body_at], lanes * EMBED_SIZEOF(unsigned int), error) &&
              max_tree_cell_taken((void **)&resident->frame_values[body_at],
-                                 (lanes + 2ULL) * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int), error);
+                                 (lanes + 2ULL) * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int), error);
     }
     if (ok == 0)
     {
@@ -937,19 +948,19 @@ extern "C" unsigned long long max_tree_objects_bytes(embed_word voxels, embed_wo
     const unsigned long long most = platform_device_most_bytes((unsigned long long)voxels);
     const unsigned long long scratch = (sorted > most) ? sorted : most;
     const unsigned long long lanes = (unsigned long long)voxels;
-    const unsigned long long words4 = lanes * sizeof(unsigned int);
+    const unsigned long long words4 = lanes * EMBED_SIZEOF(unsigned int);
     // max_tree_reserve's buffers in its order, then the bodies max_tree_bodies_reserve takes for `bodies`
     unsigned long long bytes =
         max_tree_cell_bytes(words4) + (4ULL * max_tree_cell_bytes(words4)) + scratch + max_tree_cell_bytes(lanes) +
-        max_tree_cell_bytes(words4) + max_tree_cell_bytes(lanes * sizeof(unsigned long long)) +
+        max_tree_cell_bytes(words4) + max_tree_cell_bytes(lanes * EMBED_SIZEOF(unsigned long long)) +
         max_tree_cell_bytes(words4) + max_tree_cell_bytes(lanes * 3ULL) + max_tree_cell_bytes(lanes) +
-        max_tree_cell_bytes(words4) + (2ULL * max_tree_cell_bytes((lanes + 2ULL) * sizeof(int))) +
-        max_tree_cell_bytes(sizeof(int)) + max_tree_cell_bytes(sizeof(unsigned int)) +
-        max_tree_cell_bytes(3ULL * sizeof(unsigned int)) + max_tree_cell_bytes(sizeof(unsigned int)) +
-        max_tree_cell_bytes((unsigned long long)chunks * sizeof(unsigned int)) +
-        max_tree_cell_bytes((unsigned long long)words * sizeof(unsigned long long));
+        max_tree_cell_bytes(words4) + (2ULL * max_tree_cell_bytes((lanes + 2ULL) * EMBED_SIZEOF(int))) +
+        max_tree_cell_bytes(EMBED_SIZEOF(int)) + max_tree_cell_bytes(EMBED_SIZEOF(unsigned int)) +
+        max_tree_cell_bytes(3ULL * EMBED_SIZEOF(unsigned int)) + max_tree_cell_bytes(EMBED_SIZEOF(unsigned int)) +
+        max_tree_cell_bytes((unsigned long long)chunks * EMBED_SIZEOF(unsigned int)) +
+        max_tree_cell_bytes((unsigned long long)words * EMBED_SIZEOF(unsigned long long));
     // the movable cell of the bodies, and the cell of a call that holds a copy of them
-    bytes += 2ULL * max_tree_cell_bytes(((unsigned long long)bodies + 1ULL) * sizeof(EngineBody));
+    bytes += 2ULL * max_tree_cell_bytes(((unsigned long long)bodies + 1ULL) * EMBED_SIZEOF(EngineBody));
     return bytes;
 }
 
@@ -968,10 +979,10 @@ static int max_tree_bodies_reserve(embed_word bodies, EngineError *error)
     // The movable cell grows to `bodies` and one more. A grade writes every body again, and so the growth keeps no
     // byte of the cell
     const embed_word capacity = bodies + 1u;
-    const int ok =
-        MAX_TREE_CHECK(tessera_job_movable_grown(&resident->bodies, 0ULL,
-                                                 (unsigned long long)capacity * sizeof(EngineBody), MAX_TREE_PLACE),
-                       &resident->body_capacity, error, ENGINE_ERROR_RESOURCE);
+    const int ok = MAX_TREE_CHECK(tessera_job_movable_grown(&resident->bodies, 0ULL,
+                                                            (unsigned long long)capacity * EMBED_SIZEOF(EngineBody),
+                                                            MAX_TREE_PLACE),
+                                  &resident->body_capacity, error, ENGINE_ERROR_RESOURCE);
     resident->body_capacity = (ok != 0) ? capacity : resident->body_capacity;
     return ok;
 }
@@ -1026,7 +1037,7 @@ extern "C" void max_tree_layout(unsigned int depth, unsigned int height, unsigne
     const unsigned long long voxels = (unsigned long long)depth * height * width;
     const unsigned long long range[3] = {(depth > 0u) ? (depth - 1u) : 0u, (height > 0u) ? (height - 1u) : 0u,
                                          (width > 0u) ? (width - 1u) : 0u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
     layout->bits[MAX_TREE_FIELD_MOMENT_ZZ] = max_tree_bits_for(voxels * range[0] * range[0]);
     layout->bits[MAX_TREE_FIELD_MOMENT_YY] = max_tree_bits_for(voxels * range[1] * range[1]);
     layout->bits[MAX_TREE_FIELD_MOMENT_XX] = max_tree_bits_for(voxels * range[2] * range[2]);
@@ -1129,15 +1140,16 @@ PLATFORM_DEVICE_KERNEL(max_tree_pack_bodies_kernel, const EngineBody *bodies, un
 extern "C" long max_tree_pack(const MaxTreePackRequest *request)
 {
     MaxTreeResident *const resident = &s_max_tree_resident;
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
     EngineError *const error = request->error;
     const int valid =
-        MAX_TREE_CHECK(request->layout != NULL, &request->layout, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK(request->device_magnitudes != NULL, &request->device_magnitudes, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK(request->mismatches != NULL, &request->mismatches, error, ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK(request->layout != EMBED_NULL, &request->layout, error, ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK(request->device_magnitudes != EMBED_NULL, &request->device_magnitudes, error,
+                       ENGINE_ERROR_REQUEST) &&
+        MAX_TREE_CHECK(request->mismatches != EMBED_NULL, &request->mismatches, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK(resident->voxels != 0u, &resident->voxels, error, ENGINE_ERROR_REQUEST);
     if (valid == 0)
     {
@@ -1148,11 +1160,11 @@ extern "C" long max_tree_pack(const MaxTreePackRequest *request)
     // They are the count of the fields that the pack loses, and a copy of the bodies of the last grade
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
-    void *lost_cell = NULL;
-    void *body_cell = NULL;
-    const unsigned long long body_bytes = (unsigned long long)bodies * sizeof(EngineBody);
-    int ok = MAX_TREE_CHECK(tessera_job_cells_room(&cells, sizeof(unsigned long long), &lost_cell), request, error,
-                            ENGINE_ERROR_RESOURCE);
+    void *lost_cell = EMBED_NULL;
+    void *body_cell = EMBED_NULL;
+    const unsigned long long body_bytes = (unsigned long long)bodies * EMBED_SIZEOF(EngineBody);
+    int ok = MAX_TREE_CHECK(tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned long long), &lost_cell), request,
+                            error, ENGINE_ERROR_RESOURCE);
     ok = ok &&
          ((bodies == 0u) || MAX_TREE_CHECK(tessera_job_cells_room(&cells, body_bytes, &body_cell) &&
                                                tessera_job_movable_copied_out(body_cell, resident->bodies, body_bytes),
@@ -1168,8 +1180,8 @@ extern "C" long max_tree_pack(const MaxTreePackRequest *request)
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), request->device_magnitudes, error);
     }
     unsigned long long lost = 0ULL;
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&lost, device_lost, sizeof(unsigned long long)), device_lost,
-                              error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&lost, device_lost, EMBED_SIZEOF(unsigned long long)),
+                              device_lost, error, ENGINE_ERROR_RESOURCE);
     tessera_job_cells_given(&cells);
     *request->mismatches = lost;
     ok = ok && MAX_TREE_CHECK(lost == 0ULL, request->device_magnitudes, error, ENGINE_ERROR_LOGIC);
@@ -1215,7 +1227,7 @@ static int max_tree_slide_partition(MaxTreeSlide *slide, unsigned int level, uns
                                slide->ranges, slide->label);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), slide->label, error) &&
              max_tree_cc(slide->ranges, slide->depth, slide->height, slide->width, slide->label, slide->moved, error) &&
-             MAX_TREE_CHECK(tessera_job_cleared(slide->roots, sizeof(unsigned int)), slide->roots, error,
+             MAX_TREE_CHECK(tessera_job_cleared(slide->roots, EMBED_SIZEOF(unsigned int)), slide->roots, error,
                             ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
@@ -1232,12 +1244,13 @@ static int max_tree_slide_partition(MaxTreeSlide *slide, unsigned int level, uns
         }
         unsigned int roots = 0u;
         int components = 0;
-        ok = ok && MAX_TREE_CHECK(
-                       tessera_job_crossed_out(&roots, slide->roots, sizeof(unsigned int)) &&
-                           tessera_job_crossed_out(&components, &resident->counts[slide->top - level], sizeof(int)) &&
-                           tessera_job_crossed_out(slide->raw, slide->probe_labels,
-                                                   (unsigned long long)slide->probes * sizeof(unsigned int)),
-                       slide->roots, error, ENGINE_ERROR_RESOURCE);
+        ok = ok &&
+             MAX_TREE_CHECK(
+                 tessera_job_crossed_out(&roots, slide->roots, EMBED_SIZEOF(unsigned int)) &&
+                     tessera_job_crossed_out(&components, &resident->counts[slide->top - level], EMBED_SIZEOF(int)) &&
+                     tessera_job_crossed_out(slide->raw, slide->probe_labels,
+                                             (unsigned long long)slide->probes * EMBED_SIZEOF(unsigned int)),
+                 slide->roots, error, ENGINE_ERROR_RESOURCE);
         // components counts the superlevel set's pieces, never negative. It re-signs to unsigned int exactly
         step->components = (unsigned int)components;
         ok = ok && MAX_TREE_CHECK(roots == step->components, slide->roots, error, ENGINE_ERROR_LOGIC);
@@ -1261,7 +1274,7 @@ static int max_tree_slide_search(MaxTreeSlide *slide, unsigned int low, unsigned
 {
     EngineError *const error = slide->error;
     if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = low_partition, .other = high_partition,
-                   .bytes = (embed_word)slide->probes * sizeof(unsigned int)) == 0)
+                   .bytes = (embed_word)slide->probes * EMBED_SIZEOF(unsigned int)) == 0)
     {
         return 1;
     }
@@ -1273,20 +1286,20 @@ static int max_tree_slide_search(MaxTreeSlide *slide, unsigned int low, unsigned
             return 0;
         }
         slide->steps[slide->step_count] = *low_step;
-        if (slide->partitions != NULL)
+        if (slide->partitions != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &slide->partitions[(embed_word)slide->step_count * slide->probes],
-                       .src = low_partition, .bytes = (embed_word)slide->probes * sizeof(unsigned int));
+                       .src = low_partition, .bytes = (embed_word)slide->probes * EMBED_SIZEOF(unsigned int));
         }
         slide->step_count += 1u;
         return 1;
     }
     const unsigned int middle = low + ((high - low) / 2u);
     unsigned int *const middle_partition = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(((embed_word)slide->probes + 1u) * sizeof(unsigned int)),
+        (unsigned long long)(((embed_word)slide->probes + 1u) * EMBED_SIZEOF(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     MaxTreeSlideStep middle_step;
-    const int ok = MAX_TREE_CHECK(middle_partition != NULL, &middle_partition, error, ENGINE_ERROR_RESOURCE) &&
+    const int ok = MAX_TREE_CHECK(middle_partition != EMBED_NULL, &middle_partition, error, ENGINE_ERROR_RESOURCE) &&
                    max_tree_slide_partition(slide, middle, middle_partition, &middle_step) &&
                    max_tree_slide_search(slide, middle, high, middle_partition, &middle_step, high_partition) &&
                    max_tree_slide_search(slide, low, middle, low_partition, low_step, middle_partition);
@@ -1296,17 +1309,17 @@ static int max_tree_slide_search(MaxTreeSlide *slide, unsigned int low, unsigned
 
 extern "C" long max_tree_slide(const MaxTreeSlideRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return MAX_TREE_ERROR;
     }
     EngineError *const error = request->error;
     const MaxTreeResident *const resident = &s_max_tree_resident;
-    int valid = MAX_TREE_CHECK((request->step_count != NULL) && (request->steps != NULL), request, error,
+    int valid = MAX_TREE_CHECK((request->step_count != EMBED_NULL) && (request->steps != EMBED_NULL), request, error,
                                ENGINE_ERROR_REQUEST) &&
-                MAX_TREE_CHECK((request->probe_count == 0u) || (request->probe_voxels != NULL), &request->probe_voxels,
-                               error, ENGINE_ERROR_REQUEST) &&
-                MAX_TREE_CHECK((resident->code != NULL) && (resident->top != 0u) && (resident->last_depth != 0u),
+                MAX_TREE_CHECK((request->probe_count == 0u) || (request->probe_voxels != EMBED_NULL),
+                               &request->probe_voxels, error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((resident->code != EMBED_NULL) && (resident->top != 0u) && (resident->last_depth != 0u),
                                resident, error, ENGINE_ERROR_REQUEST);
     for (unsigned int probe = 0u; (valid != 0) && (probe < request->probe_count); probe += 1u)
     {
@@ -1318,7 +1331,7 @@ extern "C" long max_tree_slide(const MaxTreeSlideRequest *request)
         return MAX_TREE_ERROR;
     }
     MaxTreeSlide slide;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &slide, .bytes = sizeof(slide), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &slide, .bytes = EMBED_SIZEOF(slide), .val = 0);
     slide.depth = resident->last_depth;
     slide.height = resident->last_height;
     slide.width = resident->last_width;
@@ -1330,28 +1343,28 @@ extern "C" long max_tree_slide(const MaxTreeSlideRequest *request)
     slide.error = error;
     const unsigned long long voxels = (unsigned long long)resident->voxels;
     const embed_word probe_capacity = (embed_word)request->probe_count + 1u;
-    slide.raw = (unsigned int *)platform_cell_taken(probe_capacity * sizeof(unsigned int),
+    slide.raw = (unsigned int *)platform_cell_taken(probe_capacity * EMBED_SIZEOF(unsigned int),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const low_partition =
-        (unsigned int *)platform_cell_taken((unsigned long long)(probe_capacity * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(probe_capacity * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const high_partition =
-        (unsigned int *)platform_cell_taken((unsigned long long)(probe_capacity * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(probe_capacity * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     // The probes, their labels, the range, the labels, the count of the roots and the mark of the components are cells.
     // Each is a temporary cell of the pool of the device. The call gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
-    void *cell[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
-    const unsigned long long bytes[6] = {probe_capacity * sizeof(unsigned int),
-                                         probe_capacity * sizeof(unsigned int),
+    void *cell[6] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    const unsigned long long bytes[6] = {probe_capacity * EMBED_SIZEOF(unsigned int),
+                                         probe_capacity * EMBED_SIZEOF(unsigned int),
                                          voxels,
-                                         voxels * sizeof(unsigned int),
-                                         sizeof(unsigned int),
-                                         3ULL * sizeof(unsigned int)};
-    int ok = MAX_TREE_CHECK(slide.raw != NULL, &slide.raw, error, ENGINE_ERROR_RESOURCE) &&
-             MAX_TREE_CHECK(low_partition != NULL, &low_partition, error, ENGINE_ERROR_RESOURCE) &&
-             MAX_TREE_CHECK(high_partition != NULL, &high_partition, error, ENGINE_ERROR_RESOURCE);
+                                         voxels * EMBED_SIZEOF(unsigned int),
+                                         EMBED_SIZEOF(unsigned int),
+                                         3ULL * EMBED_SIZEOF(unsigned int)};
+    int ok = MAX_TREE_CHECK(slide.raw != EMBED_NULL, &slide.raw, error, ENGINE_ERROR_RESOURCE) &&
+             MAX_TREE_CHECK(low_partition != EMBED_NULL, &low_partition, error, ENGINE_ERROR_RESOURCE) &&
+             MAX_TREE_CHECK(high_partition != EMBED_NULL, &high_partition, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int at = 0u; (ok != 0) && (at < 6u); at += 1u)
     {
         ok =
@@ -1364,9 +1377,10 @@ extern "C" long max_tree_slide(const MaxTreeSlideRequest *request)
     slide.label = (unsigned int *)cell[3];
     slide.roots = (unsigned int *)cell[4];
     slide.moved = (unsigned int *)cell[5];
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(device_probes, request->probe_voxels,
-                                                       (unsigned long long)request->probe_count * sizeof(unsigned int)),
-                              device_probes, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         MAX_TREE_CHECK(tessera_job_crossed_into(device_probes, request->probe_voxels,
+                                                 (unsigned long long)request->probe_count * EMBED_SIZEOF(unsigned int)),
+                        device_probes, error, ENGINE_ERROR_RESOURCE);
     slide.device_probes = device_probes;
     MaxTreeSlideStep low_step;
     MaxTreeSlideStep high_step;
@@ -1382,15 +1396,15 @@ extern "C" long max_tree_slide(const MaxTreeSlideRequest *request)
         return MAX_TREE_ERROR;
     }
     *request->step_count = slide.step_count;
-    if (request->top_level != NULL)
+    if (request->top_level != EMBED_NULL)
     {
         *request->top_level = resident->top;
     }
-    if (request->threshold != NULL)
+    if (request->threshold != EMBED_NULL)
     {
         *request->threshold = resident->threshold;
     }
-    if (request->labelings != NULL)
+    if (request->labelings != EMBED_NULL)
     {
         *request->labelings = slide.labelings;
     }

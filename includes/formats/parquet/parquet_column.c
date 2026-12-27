@@ -19,7 +19,7 @@
 // the widest level or dictionary index the hybrid decoder carries, in bits
 #define PARQUET_HYBRID_BITS_MAX 32u
 
-_Static_assert(PARQUET_HYBRID_BITS_MAX <= (sizeof(unsigned int) * 8),
+_Static_assert(PARQUET_HYBRID_BITS_MAX <= (EMBED_SIZEOF(unsigned int) * 8),
                "PARQUET_HYBRID_BITS_MAX: a decoded level or index must fit the unsigned int it is stored in");
 _Static_assert((PARQUET_HYBRID_BITS_MAX + 7u) <= 64u,
                "PARQUET_HYBRID_BITS_MAX: a bit-packed value and its 7-bit offset must fit one 64-bit window");
@@ -182,7 +182,7 @@ static int parquet_hybrid_decode(const ParquetHybridRead *read)
 static int parquet_page_header_read(ParquetCursor *cursor, ParquetPageHeader *header)
 {
     long long field_id = 0LL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = sizeof(*header), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = EMBED_SIZEOF(*header), .val = 0);
     header->values_compressed = 1u;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != PARQUET_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
@@ -278,8 +278,8 @@ static int parquet_body_inflate(const EngineIngestTools *tools, const EngineByte
     const EngineCodec engine_codec = (codec == PARQUET_SNAPPY)
                                          ? ENGINE_CODEC_SNAPPY
                                          : ((codec == PARQUET_ZSTD) ? ENGINE_CODEC_ZSTD : ENGINE_CODEC_RAW);
-    const EngineBytesDecode decode = carried ? tools->decode[engine_codec] : NULL;
-    const long long written = (decode != NULL) ? decode(request) : ENGINE_BYTES_ERROR;
+    const EngineBytesDecode decode = carried ? tools->decode[engine_codec] : EMBED_NULL;
+    const long long written = (decode != EMBED_NULL) ? decode(request) : ENGINE_BYTES_ERROR;
     // a refusal is negative, and only a count of zero or more reaches the comparison as unsigned
     return (written >= 0LL) && ((unsigned long long)written == request->out_capacity);
 }
@@ -296,13 +296,13 @@ static int parquet_dictionary_page_decode(ParquetColumnWalk *walk, const Parquet
     platform_cell_released(walk->dictionary_bytes, platform_place_g_program_owner);
     platform_cell_released(walk->dictionary_offset, platform_place_g_program_owner);
     platform_cell_released(walk->dictionary_length, platform_place_g_program_owner);
-    walk->dictionary_offset = NULL;
-    walk->dictionary_length = NULL;
+    walk->dictionary_offset = EMBED_NULL;
+    walk->dictionary_length = EMBED_NULL;
     walk->dictionary_count = 0ULL;
     // the dictionary goes back before parquet_column_read returns: the temporary tier
     walk->dictionary_bytes = (unsigned char *)platform_cell_taken(
         (embed_word)header->uncompressed_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (walk->dictionary_bytes == NULL)
+    if (walk->dictionary_bytes == EMBED_NULL)
     {
         return 0;
     }
@@ -326,12 +326,12 @@ static int parquet_dictionary_page_decode(ParquetColumnWalk *walk, const Parquet
         return 0;
     }
     walk->dictionary_offset =
-        (unsigned long long *)platform_cell_taken(((embed_word)entries + 1u) * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken(((embed_word)entries + 1u) * EMBED_SIZEOF(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     walk->dictionary_length =
-        (unsigned long long *)platform_cell_taken(((embed_word)entries + 1u) * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken(((embed_word)entries + 1u) * EMBED_SIZEOF(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((walk->dictionary_offset == NULL) || (walk->dictionary_length == NULL))
+    if ((walk->dictionary_offset == EMBED_NULL) || (walk->dictionary_length == EMBED_NULL))
     {
         return 0;
     }
@@ -629,13 +629,13 @@ void parquet_column_release(ParquetColumn *column)
     platform_cell_released(column->lengths.bytes, platform_place_g_program_owner);
     platform_cell_released(column->definition, platform_place_g_program_owner);
     platform_cell_released(column->repetition, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = sizeof(*column), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = EMBED_SIZEOF(*column), .val = 0);
 }
 
 int parquet_column_read(const EngineIngestTools *tools, const char *path, const ParquetFooter *footer,
                         unsigned int row_group, unsigned int leaf, ParquetColumn *column, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = sizeof(*column), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = EMBED_SIZEOF(*column), .val = 0);
     if (!PARQUET_CHECK((row_group < footer->row_group_count) && (leaf < footer->leaf_count), footer, error,
                        ENGINE_ERROR_REQUEST))
     {
@@ -644,7 +644,7 @@ int parquet_column_read(const EngineIngestTools *tools, const char *path, const 
     const ParquetLeaf *const schema_leaf = &footer->leaf[leaf];
     const ParquetChunk *const chunk = &footer->row_group[row_group].chunk[leaf];
     ParquetColumnWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = EMBED_SIZEOF(walk), .val = 0);
     walk.tools = tools;
     walk.leaf = schema_leaf;
     walk.chunk = chunk;
@@ -663,17 +663,18 @@ int parquet_column_read(const EngineIngestTools *tools, const char *path, const 
         (embed_word)chunk->compressed_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     walk.page_bytes = (unsigned char *)platform_cell_taken((embed_word)chunk->uncompressed_bytes + 1u,
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    walk.scratch = (unsigned int *)platform_cell_taken(levels * sizeof(unsigned int), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY);
+    walk.scratch = (unsigned int *)platform_cell_taken(levels * EMBED_SIZEOF(unsigned int),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the column goes back to the caller, which gives it back through parquet_column_release. No call holds that
     // life: the persistent tier
     column->definition =
         (unsigned char *)platform_cell_taken(levels, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     column->repetition =
         (unsigned char *)platform_cell_taken(levels, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    int ok = PARQUET_CHECK((chunk_bytes != NULL) && (walk.page_bytes != NULL) && (walk.scratch != NULL) &&
-                               (column->definition != NULL) && (column->repetition != NULL),
-                           column, error, ENGINE_ERROR_RESOURCE);
+    int ok =
+        PARQUET_CHECK((chunk_bytes != EMBED_NULL) && (walk.page_bytes != EMBED_NULL) && (walk.scratch != EMBED_NULL) &&
+                          (column->definition != EMBED_NULL) && (column->repetition != EMBED_NULL),
+                      column, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
         EngineFileRange range;
@@ -699,9 +700,9 @@ int parquet_column_read(const EngineIngestTools *tools, const char *path, const 
             (walk.value_width == 0u)
                 ? (unsigned char *)platform_cell_taken((embed_word)column->lengths.room + 1u,
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                : NULL;
-        ok = PARQUET_CHECK((column->values.bytes != NULL) &&
-                               ((walk.value_width != 0u) || (column->lengths.bytes != NULL)),
+                : EMBED_NULL;
+        ok = PARQUET_CHECK((column->values.bytes != EMBED_NULL) &&
+                               ((walk.value_width != 0u) || (column->lengths.bytes != EMBED_NULL)),
                            column, error, ENGINE_ERROR_RESOURCE);
     }
     if (ok)

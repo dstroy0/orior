@@ -218,12 +218,12 @@ static int psi_grid(const PsiCase *psi_case, const PsiScale *scale, unsigned int
     const unsigned long long base = psi_case->base;
     const unsigned long long points = psi_integer_power(base, level);
     OriorExactInteger *below = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)((embed_word)(points + 1ULL) * sizeof(OriorExactInteger)),
+        (unsigned long long)((embed_word)(points + 1ULL) * EMBED_SIZEOF(OriorExactInteger)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *table = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)((embed_word)(points + 1ULL) * sizeof(OriorExactInteger)),
+        (unsigned long long)((embed_word)(points + 1ULL) * EMBED_SIZEOF(OriorExactInteger)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (below != NULL) && (table != NULL);
+    int ok = (below != EMBED_NULL) && (table != EMBED_NULL);
     if (ok)
     {
         for (unsigned long long index = 0ULL; index <= base; index += 1ULL)
@@ -303,12 +303,12 @@ void psi_separate(SimResults *results, const PsiCase *psi_case, const PsiScale *
         beyond[coordinate] = coordinate * psi_case->weight[term];
     }
     unsigned long long *grid = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)(side + 1ULL) * sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)(side + 1ULL) * EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PsiImage *images =
-        (PsiImage *)platform_cell_taken((unsigned long long)((embed_word)count * sizeof(PsiImage)),
+        (PsiImage *)platform_cell_taken((unsigned long long)((embed_word)count * EMBED_SIZEOF(PsiImage)),
                                         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((grid == NULL) || (images == NULL) || (psi_grid(psi_case, scale, level, grid) == 0))
+    if ((grid == EMBED_NULL) || (images == EMBED_NULL) || (psi_grid(psi_case, scale, level, grid) == 0))
     {
         sim_check(results, 0, "the grid and its images were allocated");
         platform_cell_released(grid, (unsigned int)platform_place_g_program_owner);
@@ -331,9 +331,9 @@ void psi_separate(SimResults *results, const PsiCase *psi_case, const PsiScale *
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)((embed_word)count) * (unsigned long long)(sizeof(PsiImage)),
+            platform_cell_taken((unsigned long long)((embed_word)count) * (unsigned long long)(EMBED_SIZEOF(PsiImage)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = images, .bytes = sizeof(PsiImage), .scratch = sort_room,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = images, .bytes = EMBED_SIZEOF(PsiImage), .scratch = sort_room,
                          .count = (embed_word)count, .order = psi_image_order);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
@@ -469,9 +469,9 @@ void psi_separate(SimResults *results, const PsiCase *psi_case, const PsiScale *
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)((embed_word)count) * (unsigned long long)(sizeof(PsiImage)),
+            platform_cell_taken((unsigned long long)((embed_word)count) * (unsigned long long)(EMBED_SIZEOF(PsiImage)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = images, .bytes = sizeof(PsiImage), .scratch = sort_room,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = images, .bytes = EMBED_SIZEOF(PsiImage), .scratch = sort_room,
                          .count = (embed_word)count, .order = psi_image_order);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }

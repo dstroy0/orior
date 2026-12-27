@@ -16,7 +16,7 @@ static unsigned int resampled(unsigned int from_side, unsigned int side, unsigne
 {
     const Raster source = {.width = from_side, .height = from_side, .pixels = s_from};
     Raster target = {.width = side, .height = side, .pixels = s_onto};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_onto, .val = 0u, .bytes = sizeof(s_onto));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_onto, .val = 0u, .bytes = EMBED_SIZEOF(s_onto));
     return EMBED_CALL(raster_resample.put, RasterResampledCfg, .target = &target, .source = &source, .way = way);
 }
 

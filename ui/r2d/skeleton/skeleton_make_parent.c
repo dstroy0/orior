@@ -105,7 +105,7 @@ unsigned int skeleton_make_parent_attachment_put(const SkeletonMakeCfg *own, con
     own->owns->picked->parenting = 0;
     own->owns->picked->attachment_row = REDDO2D_NONE;
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = own->state, .key = args->key, .line_u64 = read.line});
-    job_ring_run(own->state->jobs->ring, own->state->jobs->tree_read, NULL);
+    job_ring_run(own->state->jobs->ring, own->state->jobs->tree_read, EMBED_NULL);
     return read.line;
 }
 

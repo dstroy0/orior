@@ -149,8 +149,8 @@ EMBED_INLINE void changes_tool_draw(const ChangesCtx *args)
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
                                             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->text, .size = icon,
                                                          .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                            : NULL;
-    if (mask_bits != NULL)
+                                            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = pane->raster, .mask_bits = mask_bits,
@@ -171,7 +171,7 @@ EMBED_INLINE void changes_count_draw(const ChangesCtx *args)
     const Rect tool = EMBED_CALL(changes_tool_rect, ChangesCtx, .pane = pane, .which = args->which);
     const int count = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_COUNT);
     char digits[12];
-    VerbaLinea line = {digits, sizeof(digits), 0ULL};
+    VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0ULL};
     // the count is not negative, as checked above
     mmgr_line_decimal(&line, (unsigned long long)pane->rows, 1u);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_HEAD,
@@ -215,7 +215,7 @@ static void changes_head_draw(const GuiPaneCfg *args)
                .radius = GUI_CHANGES_BOX_RADIUS, .color = all ? palette->signal : palette->line,
                .inside = all ? palette->signal : ((taken != 0u) ? palette->line : palette->editor_background));
     char words[64];
-    VerbaLinea line = {words, sizeof(words), 0ULL};
+    VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
     if (count == 0u)
     {
         mmgr_line_put(&line,
@@ -320,9 +320,9 @@ static void changes_action(const GuiPaneCfg *args)
         return;
     }
     const char *const command = EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = args->which);
-    if ((command[0] != '\0') && (args->command_run != NULL))
+    if ((command[0] != '\0') && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, command, NULL, 0u);
+        (void)args->command_run(args->context, command, EMBED_NULL, 0u);
     }
 }
 
@@ -452,7 +452,7 @@ EMBED_INLINE void changes_hunk_row_draw(const ChangesCtx *args)
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX_GAP);
     const int side = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX);
     char words[48];
-    VerbaLinea line = {words, sizeof(words), 0ULL};
+    VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
     mmgr_line_put(&line, (read->to > read->from + 1u) ? "Lines " : "Line ");
     mmgr_line_decimal(&line, read->from + 1u, 1u);
     if (read->to > read->from + 1u)
@@ -483,7 +483,7 @@ EMBED_INLINE void changes_line_row_draw(const ChangesCtx *args)
                    .length = 1ULL, .color = read->gone ? palette->mark[0] : palette->mark[1], .clip = pane->clip);
     // the line's units as UTF-8, as many as the row can show
     char text[GUI_CHANGES_LINE_BYTES];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = read->units,
                .count = (read->count < GUI_CHANGES_LINE_UNITS) ? read->count : GUI_CHANGES_LINE_UNITS, .out = &line);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_CODE,
@@ -536,7 +536,7 @@ static int changes_press(const GuiPaneCfg *args)
     {
         return 0;
     }
-    if (args->frame != NULL)
+    if (args->frame != EMBED_NULL)
     {
         const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
                                      .pane_number = args->pane_number, .row = args->row);
@@ -556,7 +556,7 @@ static int changes_press(const GuiPaneCfg *args)
     const int placed = changed.type != CLI_CHANGES_ROW_FILE;
     // the path the press opens, retained past the row for the window to open
     static char s_pressed_path[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = s_pressed_path, .src = changed.path, .bytes = sizeof(s_pressed_path)});
+    memor.cpy(&(MemoriaCfg){.dst = s_pressed_path, .src = changed.path, .bytes = EMBED_SIZEOF(s_pressed_path)});
     // a file that git holds in conflict, its state C, opens in the merge's view
     *args->open_out = (GuiPaneOpen){s_pressed_path,
                                     {placed ? changed.from : 0ULL, 0ULL},
@@ -580,14 +580,14 @@ static int changes_menu(const GuiPaneCfg *args)
     return EMBED_CALL(cli_changes.menu, CliGitChangesCfg, .at = args->row);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *changes_row_text(const GuiPaneCfg *args)
 {
     static CliChangedRow s_named;
     if (!EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_named.name, .cap = PATH_MAX_LEN});
     return s_named.name;

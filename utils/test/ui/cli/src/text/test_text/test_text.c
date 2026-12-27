@@ -10,8 +10,8 @@
 // from every position and over every length around the width of a lane and of a word. They read nothing past their
 // bounds
 #include "embed_types.h"
-#include "ui/cli/src/text/measured.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/text/measured.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WALK_BYTES 300u
@@ -22,7 +22,7 @@ static int byte_in_set(char byte, const char *set)
 {
     // Explicit cast reads the byte as its code point. A byte of 0 is the set's terminator, which no set holds
     return (byte != '\0') &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = set, .cap = POOL_BYTES, .byte = (embed_u8)byte}) != NULL);
+           (cellul.chr(&(CatenaFinitaCfg){.src = set, .cap = POOL_BYTES, .byte = (embed_u8)byte}) != EMBED_NULL);
 }
 
 // the text filled with a newline every `every` bytes, 0 for none. The scans of a word and of a lane turn on them
@@ -63,10 +63,10 @@ static void assert_scans_agree(const char *set, unsigned int every)
             {
                 back_end -= 1u;
             }
-            TEST_ASSERT_EQUAL_UINT64(to, EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                    .text = s_text, .at = at, .size = size, .set = set));
-            TEST_ASSERT_EQUAL_UINT64(end, EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                     .text = s_text, .at = at, .size = size, .set = set));
+            TEST_ASSERT_EQUAL_UINT64(to, EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = s_text,
+                                                    .at = at, .size = size, .set = set));
+            TEST_ASSERT_EQUAL_UINT64(end, EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = s_text,
+                                                     .at = at, .size = size, .set = set));
             TEST_ASSERT_EQUAL_UINT64(back, EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                       .text = s_text, .at = at, .set = set));
             TEST_ASSERT_EQUAL_UINT64(back_end, EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
@@ -169,11 +169,9 @@ void test_utf16_units_are_counted_across_words(void)
     // ten ASCII bytes past a word's width, then a two, a three and a four byte character: 10, 1, 1 and 2 units
     const char text[] = "abcdefghij\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80";
     TEST_ASSERT_EQUAL_UINT64(
-        14ULL, EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text, .size = sizeof(text) - 1u));
-    TEST_ASSERT_EQUAL_UINT64(10ULL,
-                             EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text, .size = 10ULL));
-    TEST_ASSERT_EQUAL_UINT64(0ULL,
-                             EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text, .size = 0ULL));
+        14ULL, EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text, .size = EMBED_SIZEOF(text) - 1u));
+    TEST_ASSERT_EQUAL_UINT64(10ULL, EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text, .size = 10ULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text, .size = 0ULL));
 }
 
 void test_characters_are_counted_across_words(void)
@@ -181,9 +179,9 @@ void test_characters_are_counted_across_words(void)
     // ten ASCII characters past a word's width, then a two, a three and a four byte character
     const char text[] = "abcdefghij\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80";
     TEST_ASSERT_EQUAL_UINT64(
-        13ULL, EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = text, .size = sizeof(text) - 1u));
-    TEST_ASSERT_EQUAL_UINT64(
-        11ULL, EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = text, .size = 12ULL));
+        13ULL, EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = text, .size = EMBED_SIZEOF(text) - 1u));
+    TEST_ASSERT_EQUAL_UINT64(11ULL,
+                             EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = text, .size = 12ULL));
 }
 
 void test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them(void)
@@ -199,37 +197,36 @@ void test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them(void)
 void test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped(void)
 {
     char buffer[64];
-    VerbaLinea out = begun(buffer, sizeof(buffer));
+    VerbaLinea out = begun(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .text = "a'b", .set = "'", .mark = '\\', .out = &out);
     CLI_TEST_ASSERT_TEXT("a\\'b", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
-    EMBED_CALL(text_size_set.append_marked_n, TextSizeSetCfg, .text = "a'b'c", .size = 3ULL, .set = "'",
-               .mark = '\\', .out = &out);
+    out = begun(buffer, EMBED_SIZEOF(buffer));
+    EMBED_CALL(text_size_set.append_marked_n, TextSizeSetCfg, .text = "a'b'c", .size = 3ULL, .set = "'", .mark = '\\',
+               .out = &out);
     CLI_TEST_ASSERT_TEXT("a\\'b", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
+    out = begun(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(text_set_table.append_double, TextSetCfg, .text = "it's", .set = "'", .out = &out);
     CLI_TEST_ASSERT_TEXT("it''s", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
-    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .text = "a-b_c", .set = "-_", .with = ".",
-               .out = &out);
+    out = begun(buffer, EMBED_SIZEOF(buffer));
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .text = "a-b_c", .set = "-_", .with = ".", .out = &out);
     CLI_TEST_ASSERT_TEXT("a.b.c", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
+    out = begun(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .text = "x=<n>,<n>", .name = "<n>", .value = "7",
                .out = &out);
     CLI_TEST_ASSERT_TEXT("x=7,7", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
+    out = begun(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .text = "AbC", .out = &out);
     CLI_TEST_ASSERT_TEXT("abc", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
+    out = begun(buffer, EMBED_SIZEOF(buffer));
     TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .text = "a.b.c",
                                               .from = '.', .to = '/', .out = &out));
     CLI_TEST_ASSERT_TEXT("a/b/c", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
+    out = begun(buffer, EMBED_SIZEOF(buffer));
     EMBED_CALL(text_size_set.append_unescaped, TextSizeSetCfg, .text = "a%20b%2Fc", .size = 9ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("a b/c", buffer, out.at);
-    out = begun(buffer, sizeof(buffer));
-    EMBED_CALL(text_classes.append_save, TextClassesCfg, .text = "a b_c",
-               .classes = TEXT_CHARACTERS | TEXT_DIGITS, .set = "_", .other = '-', .out = &out);
+    out = begun(buffer, EMBED_SIZEOF(buffer));
+    EMBED_CALL(text_classes.append_save, TextClassesCfg, .text = "a b_c", .classes = TEXT_CHARACTERS | TEXT_DIGITS,
+               .set = "_", .other = '-', .out = &out);
     CLI_TEST_ASSERT_TEXT("a-b_c", buffer, out.at);
 }
 
@@ -250,11 +247,11 @@ void test_a_text_is_sorted_searched_trimmed_lowered_and_measured(void)
                                  .required = "zz", .size = 2ULL, .at_pointer = &at));
     TEST_ASSERT_EQUAL_UINT(15u, EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = 'f'));
     TEST_ASSERT_EQUAL_UINT(16u, EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = 'G'));
-    TEST_ASSERT_EQUAL_UINT64(
-        2ULL, EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = "ab  \n", .size = 5ULL));
+    TEST_ASSERT_EQUAL_UINT64(2ULL,
+                             EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = "ab  \n", .size = 5ULL));
     TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(text_set_table.upto, TextSetCfg, .text = "abc=def", .set = "=:"));
     TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .text = "AbC",
-                                              .out_capacity = lowered, .capacity = sizeof(lowered)));
+                                              .out_capacity = lowered, .capacity = EMBED_SIZEOF(lowered)));
     TEST_ASSERT_EQUAL_STRING("abc", lowered);
     TEST_ASSERT_EQUAL_UINT(0xE9u, EMBED_CALL(text_text_length.character_before, TextLengthCfg, .text = "a\xc3\xa9",
                                              .end_value = 3ULL, .length = &length));
@@ -267,8 +264,8 @@ void test_a_text_is_sorted_searched_trimmed_lowered_and_measured(void)
     TEST_ASSERT_TRUE(EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = "x 'a\\'b' y", .at = 2ULL,
                                 .size = 10ULL, .end = &end));
     TEST_ASSERT_EQUAL_UINT64(8ULL, end);
-    TEST_ASSERT_FALSE(EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = "x 'a' y", .at = 0ULL,
-                                 .size = 7ULL, .end = &end));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = "x 'a' y", .at = 0ULL, .size = 7ULL, .end = &end));
 }
 
 void test_the_byte_of_a_utf16_unit_is_found_across_words(void)
@@ -276,11 +273,11 @@ void test_the_byte_of_a_utf16_unit_is_found_across_words(void)
     // ten ASCII bytes, then a two, a three and a four byte character. The units start at bytes 0 to 9, 10, 12 and 15.
     // The second unit of the four byte character is inside it. The byte of the next character is 19, the end
     const char text[] = "abcdefghij\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80";
-    const unsigned long long size = sizeof(text) - 1u;
-    TEST_ASSERT_EQUAL_UINT64(
-        0ULL, EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = size, .at = 0ULL));
-    TEST_ASSERT_EQUAL_UINT64(
-        9ULL, EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = size, .at = 9ULL));
+    const unsigned long long size = EMBED_SIZEOF(text) - 1u;
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
+                             EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = size, .at = 0ULL));
+    TEST_ASSERT_EQUAL_UINT64(9ULL,
+                             EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = size, .at = 9ULL));
     TEST_ASSERT_EQUAL_UINT64(
         10ULL, EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = size, .at = 10ULL));
     TEST_ASSERT_EQUAL_UINT64(
@@ -303,8 +300,8 @@ void test_characters_are_raised_to_upper_case(void)
 void test_a_number_reads_its_digits_and_reports_where_they_stop(void)
 {
     unsigned long long end = 0ULL;
-    TEST_ASSERT_EQUAL_UINT64(42ULL, EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = "  42x", .at = 2ULL,
-                                               .size = 5ULL, .end = &end));
+    TEST_ASSERT_EQUAL_UINT64(
+        42ULL, EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = "  42x", .at = 2ULL, .size = 5ULL, .end = &end));
     TEST_ASSERT_EQUAL_UINT64(4ULL, end);
 }
 
@@ -322,23 +319,22 @@ void test_a_pair_that_is_absent_reports_the_end(void)
 
 void test_a_scan_end_classes_stops_at_the_first_byte_of_neither(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg,
-                                              .text = "ab1 ", .at = 0ULL, .size = 4ULL,
-                                              .classes = TEXT_CHARACTERS | TEXT_DIGITS, .set = ""));
+    TEST_ASSERT_EQUAL_UINT64(3ULL,
+                             EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = "ab1 ",
+                                        .at = 0ULL, .size = 4ULL, .classes = TEXT_CHARACTERS | TEXT_DIGITS, .set = ""));
 }
 
 void test_a_control_byte_is_found_by_its_class(void)
 {
     // ten ASCII characters past a word's width, then a control byte; a tab first; a byte past ASCII is no control
-    TEST_ASSERT_EQUAL_UINT64(10ULL, EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg,
-                                               .text = "abcdefghij\x01k", .at = 0ULL, .size = 12ULL,
-                                               .classes = TEXT_CONTROLS, .set = ""));
-    TEST_ASSERT_EQUAL_UINT64(0ULL,
-                             EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = "\tab",
-                                        .at = 0ULL, .size = 3ULL, .classes = TEXT_CONTROLS, .set = ""));
-    TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg,
-                                              .text = "abc\xc3\xa9", .at = 0ULL, .size = 5ULL,
-                                              .classes = TEXT_CONTROLS, .set = ""));
+    TEST_ASSERT_EQUAL_UINT64(10ULL,
+                             EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = "abcdefghij\x01k",
+                                        .at = 0ULL, .size = 12ULL, .classes = TEXT_CONTROLS, .set = ""));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = "\tab",
+                                              .at = 0ULL, .size = 3ULL, .classes = TEXT_CONTROLS, .set = ""));
+    TEST_ASSERT_EQUAL_UINT64(5ULL,
+                             EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = "abc\xc3\xa9",
+                                        .at = 0ULL, .size = 5ULL, .classes = TEXT_CONTROLS, .set = ""));
 }
 
 void test_the_folded_compare_agrees_across_words(void)
@@ -349,27 +345,27 @@ void test_the_folded_compare_agrees_across_words(void)
                                         .size = 13ULL, .other_pointer = "helloworldabc"));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "HelloWorldABD",
                                         .size = 13ULL, .other_pointer = "helloworldabc"));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "HelloWorld",
-                                        .size = 10ULL, .other_pointer = "helloworldabc"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "HelloWorld", .size = 10ULL,
+                                        .other_pointer = "helloworldabc"));
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "abcdefghij\xc3\xa9",
                                         .size = 12ULL, .other_pointer = "ABCDEFGHIJ\xc3\xa9"));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "abcdefghij\xc3",
                                         .size = 11ULL, .other_pointer = "abcdefghij\xe3"));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "abcdefghij[",
-                                        .size = 11ULL, .other_pointer = "abcdefghij{"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = "abcdefghij[", .size = 11ULL,
+                                        .other_pointer = "abcdefghij{"));
 }
 
 void test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is(void)
 {
     const char text[] = "ab  cd e";
-    TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg,
-                                              .text = text, .at = 5ULL, .size = 8ULL, .classes = 0u, .set = " "));
-    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg,
-                                              .text = text, .at = 4ULL, .size = 8ULL, .classes = 0u, .set = " "));
-    TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg,
-                                              .text = text, .at = 7ULL, .size = 8ULL, .classes = 0u, .set = " "));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg,
-                                              .text = "  x", .at = 2ULL, .size = 3ULL, .classes = 0u, .set = " "));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg, .text = text,
+                                              .at = 5ULL, .size = 8ULL, .classes = 0u, .set = " "));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg, .text = text,
+                                              .at = 4ULL, .size = 8ULL, .classes = 0u, .set = " "));
+    TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg, .text = text,
+                                              .at = 7ULL, .size = 8ULL, .classes = 0u, .set = " "));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(text_at_size_classes.back_end_class, TextAtSizeClassesCfg, .text = "  x",
+                                              .at = 2ULL, .size = 3ULL, .classes = 0u, .set = " "));
 }
 
 void test_paths_sort_in_byte_order_and_keep_each_path(void)

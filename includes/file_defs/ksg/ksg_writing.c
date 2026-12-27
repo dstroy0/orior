@@ -54,7 +54,7 @@ int ksg_writing_begun(KsgWriting *writing, const char *path, const char *beside)
     unsigned char head[KREP_HEAD_BYTES];
     ksg_head(head);
     writing->seal = platform_file_made(writing->seal_part);
-    writing->whole = (writing->seal >= 0) && platform_file_put(writing->seal, head, sizeof(head)) &&
+    writing->whole = (writing->seal >= 0) && platform_file_put(writing->seal, head, EMBED_SIZEOF(head)) &&
                      ksg_seal_begun(&writing->sealing, ksg_writing_leaf, writing);
     return writing->whole;
 }
@@ -74,7 +74,7 @@ int ksg_writing_ended(KsgWriting *writing, int whole)
     if (writing->seal >= 0)
     {
         ok = ok && ksg_seal_ended(&writing->sealing, writing->root, trailer) &&
-             platform_file_put(writing->seal, trailer, sizeof(trailer));
+             platform_file_put(writing->seal, trailer, EMBED_SIZEOF(trailer));
         ok = platform_file_closed(writing->seal) && ok;
     }
     if (writing->file >= 0)
@@ -106,17 +106,17 @@ int ksg_writing_ended(KsgWriting *writing, int whole)
 KsgWriting *ksg_writing_opened(const char *path)
 {
     char beside[KSG_WRITING_BESIDE_MAX_LEN];
-    VerbaLinea named = {beside, sizeof(beside), 0u, NULL, NULL, 0u};
+    VerbaLinea named = {beside, EMBED_SIZEOF(beside), 0u, EMBED_NULL, EMBED_NULL, 0u};
     mmgr_line_ch(&named, '.');
     mmgr_line_decimal(&named, platform_process_id(), 1u);
     mmgr_line_put(&named, ".writing");
     // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell. A make
     // that failed then leaves no handle to close, because the cell starts at zeros
     KsgWriting *const writing = (KsgWriting *)platform_cell_cleared(
-        1u, sizeof(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (writing == NULL)
+        1u, EMBED_SIZEOF(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (writing == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     writing->file = -1;
     writing->seal = -1;
@@ -130,12 +130,12 @@ KsgWriting *ksg_writing_opened(const char *path)
         (void)ksg_writing_ended(writing, 0);
     }
     platform_cell_released(writing, platform_place_g_program_owner);
-    return NULL;
+    return EMBED_NULL;
 }
 
 int ksg_writing_closed(KsgWriting *writing, int whole)
 {
-    if (writing == NULL)
+    if (writing == EMBED_NULL)
     {
         return 0;
     }
@@ -147,6 +147,6 @@ int ksg_writing_closed(KsgWriting *writing, int whole)
 int ksg_writing_whole(const char *path, const void *bytes, unsigned long long size)
 {
     KsgWriting *const writing = ksg_writing_opened(path);
-    const int put = (writing != NULL) && ksg_writing_put(writing, (const char *)bytes, size);
+    const int put = (writing != EMBED_NULL) && ksg_writing_put(writing, (const char *)bytes, size);
     return ksg_writing_closed(writing, put) && put;
 }

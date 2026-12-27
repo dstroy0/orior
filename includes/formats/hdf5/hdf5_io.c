@@ -11,7 +11,7 @@ int hdf5_error(Hdf5File *file, const char *reason)
 {
     if (file->reason[0u] == '\0')
     {
-        VerbaLinea formed_line_1 = mmgr_line_over(file->reason, sizeof(file->reason));
+        VerbaLinea formed_line_1 = mmgr_line_over(file->reason, EMBED_SIZEOF(file->reason));
         mmgr_line_put(&formed_line_1, reason);
         (void)mmgr_line_finish(&formed_line_1);
         (void)(int)formed_line_1.at;
@@ -23,7 +23,7 @@ int hdf5_error_number(Hdf5File *file, const char *reason, unsigned long long num
 {
     if (file->reason[0u] == '\0')
     {
-        VerbaLinea formed_line_2 = mmgr_line_over(file->reason, sizeof(file->reason));
+        VerbaLinea formed_line_2 = mmgr_line_over(file->reason, EMBED_SIZEOF(file->reason));
         mmgr_line_put(&formed_line_2, reason);
         mmgr_line_put(&formed_line_2, " ");
         mmgr_line_decimal(&formed_line_2, number, 1u);
@@ -44,7 +44,7 @@ void hdf5_report(const Hdf5File *file)
     EngineNote engine_note;
     engine_note_begun(&engine_note);
     mmgr_line_put(&engine_note.line, "hdf5: ");
-    mmgr_line_put(&engine_note.line, (file->path != NULL) ? file->path : "(no path)");
+    mmgr_line_put(&engine_note.line, (file->path != EMBED_NULL) ? file->path : "(no path)");
     mmgr_line_put(&engine_note.line, ": ");
     mmgr_line_put(&engine_note.line, (file->reason[0u] != '\0') ? file->reason : "a malformed file");
     mmgr_line_ch(&engine_note.line, '\n');
@@ -67,7 +67,7 @@ const unsigned char *hdf5_span(Hdf5Cursor *cursor, unsigned long long width)
 {
     const int fits = !cursor->broken && ((unsigned long long)(cursor->length - cursor->at) >= width);
     cursor->broken = !fits;
-    const unsigned char *const span = fits ? &cursor->bytes[cursor->at] : NULL;
+    const unsigned char *const span = fits ? &cursor->bytes[cursor->at] : EMBED_NULL;
     cursor->at += fits ? (embed_word)width : 0u;
     return span;
 }
@@ -155,7 +155,7 @@ embed_u32 hdf5_lookup3(const unsigned char *bytes, embed_word length)
         return third;
     }
     unsigned char tail[12u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = EMBED_SIZEOF(tail), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = &bytes[at], .bytes = length - at);
     first += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &tail[0u], .width = MMGR_ENDIAN_32);
     second += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &tail[4u], .width = MMGR_ENDIAN_32);
@@ -241,26 +241,26 @@ unsigned char *hdf5_load(Hdf5File *file, unsigned long long address, unsigned lo
     if (file->budget == 0ULL)
     {
         (void)hdf5_error(file, "more reads than any sane file needs");
-        return NULL;
+        return EMBED_NULL;
     }
     file->budget -= 1ULL;
     if (((unsigned long long)length != bytes) || (bytes == 0ULL) || (bytes > hdf5_bytes_remaining(file, address)))
     {
         (void)hdf5_error(file, "a structure that lies past the end of the file");
-        return NULL;
+        return EMBED_NULL;
     }
     // the caller gives the structure back before its call returns: a cell of the temporary tier
     unsigned char *const buffer =
         (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (buffer == NULL)
+    if (buffer == EMBED_NULL)
     {
         (void)hdf5_error(file, "no memory for a structure");
-        return NULL;
+        return EMBED_NULL;
     }
     if (!hdf5_fetch(file, address, bytes, buffer))
     {
         platform_cell_released(buffer, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return buffer;
 }

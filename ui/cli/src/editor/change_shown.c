@@ -21,7 +21,7 @@ typedef struct
 
 static void shown_set(const char *key, unsigned int at)
 {
-    VerbaLinea line = {s_shown.key, sizeof(s_shown.key), 0ULL};
+    VerbaLinea line = {s_shown.key, EMBED_SIZEOF(s_shown.key), 0ULL};
     mmgr_line_put(&line, key);
     s_shown.at = (mmgr_line_finish(&line) != 0ULL) ? at : CLI_CHANGE_NONE;
     s_shown.shown_ms = clock_milliseconds();
@@ -55,8 +55,8 @@ int cli_change_shown_read(CliChange *change, unsigned int *count)
 int cli_change_shown_at(const char *key, unsigned long long line)
 {
     unsigned int at = CLI_CHANGE_NONE;
-    if ((key == NULL) || !EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = key, .at = CLI_CHANGE_NONE,
-                                     .line = line, .at_out = &at))
+    if ((key == EMBED_NULL) || !EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = key, .at = CLI_CHANGE_NONE,
+                                           .line = line, .at_out = &at))
     {
         return 0;
     }
@@ -66,7 +66,7 @@ int cli_change_shown_at(const char *key, unsigned long long line)
 
 int cli_change_shown_step(const char *key, unsigned long long line, int by, unsigned long long *line_out)
 {
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return 0;
     }
@@ -90,7 +90,7 @@ static void shown_reverted(const CliChangeRevertCfg *each)
 {
     ShownRevert *const revert = each->context;
     char *const text = g_platform_guard->temporary_buf_alloc(each->length + 1ULL, g_view_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         mmgr_line_put(revert->err_msg, command_line_message("change-peek.revert-s-text-could"));
         return;

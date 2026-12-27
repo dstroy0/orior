@@ -32,7 +32,7 @@
 // the cell of `cell` given back, with no raster left
 void game_frame_released(GameFrameCell *cell)
 {
-    if (cell->raster.pixels != NULL)
+    if (cell->raster.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell->raster.pixels, g_game_editor_owner);
     }
@@ -48,8 +48,8 @@ int game_frame_sized(GameFrameCell *cell, unsigned int width, unsigned int heigh
         game_frame_released(cell);
         // The raster lasts from frame to frame, past this call: the persistent tier
         cell->raster.pixels =
-            (Color *)g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_game_editor_owner);
-        if (cell->raster.pixels == NULL)
+            (Color *)g_platform_guard->persistent_buf_alloc(room * EMBED_SIZEOF(Color), g_game_editor_owner);
+        if (cell->raster.pixels == EMBED_NULL)
         {
             return 0;
         }

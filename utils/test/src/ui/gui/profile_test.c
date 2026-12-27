@@ -50,7 +50,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -65,7 +65,7 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = NULL);
+    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = EMBED_NULL);
 
     const GuiPaneTable *const table = gui_profile_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "profile") == table, "the Profile tool has the table");
@@ -88,7 +88,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + frame.terminal.width - TREE_ROW_PAD - 20, .y = head_y) == 0u,
               "with no profile that runs the head has no Stop");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open),
               "the notice row opens nothing");
 
@@ -100,7 +100,7 @@ int program_main(int word_count, char **words)
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 3u, "the counts list main, work and helper");
     unsigned long long length = 0ULL;
     const char *const first = table->row_text(&(GuiPaneCfg){.table = table, .row = 0u, .length_out = &length});
-    cli_check((first != NULL) && (length == 4ULL) &&
+    cli_check((first != EMBED_NULL) && (length == 4ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = first, .other = "main", .bytes = 4u}) == 0),
               "the function with the most time comes first");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
@@ -117,7 +117,7 @@ int program_main(int word_count, char **words)
     cli_check(table->menu(&(GuiPaneCfg){.table = table, .row = 1u, .root = CHECK_ROOT}),
               "a function's row has its menu");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

@@ -75,7 +75,7 @@ void r2d_skeleton_physics_followed(const R2dSkeletonPhysicsCfg *args);
 // How the viewport takes the physics, one of R2D_SKELETON_PHYSICS_*. `animates` is 1 in animate mode
 unsigned int r2d_skeleton_physics_mode(const R2dSkeletonPhysicsCfg *args);
 // The constraint `constraint` of `physics` at rest at its next step, or each constraint with REDDO2D_NONE. Where
-// `state` is not NULL, its clock goes on until the physics is still again
+// `state` is not EMBED_NULL, its clock goes on until the physics is still again
 void r2d_skeleton_physics_rested(const R2dSkeletonPhysicsCfg *args);
 // a play begun at the second `moment` of the animation. The physics goes on from the pose on show
 void r2d_skeleton_physics_begun(const R2dSkeletonPhysicsCfg *args);

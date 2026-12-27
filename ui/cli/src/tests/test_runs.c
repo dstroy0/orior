@@ -145,13 +145,13 @@ static void cli_test_message_set(const CliTestRunsRunTextCtx *args);
 // a result that a process received, by its name: 1 where it is new, 0 where the process received it before. The code
 // records its first outcome (test_runs.c)
 static int cli_test_visit(const CliTestRunsRunLengthCtx *args);
-// the outcome that a process received of a name, NULL for none (test_runs.c)
+// the outcome that a process received of a name, EMBED_NULL for none (test_runs.c)
 static const char *cli_test_seen_outcome(const CliTestRunsRunLengthCtx *args);
 // whether a process received any result (test_runs.c)
 static int cli_test_seen_any(const CliTestRunsRunLengthCtx *args);
 
-// a result reported, `{"type": "result", "run", "outcome": {...}}`, with its file NULL and its line -1 where it has
-// none (test_runs.c)
+// a result reported, `{"type": "result", "run", "outcome": {...}}`, with its file EMBED_NULL and its line -1 where it
+// has none (test_runs.c)
 static void cli_test_result_emit(const CliTestRunsOutcomeCtx *args);
 typedef struct
 {
@@ -167,7 +167,7 @@ static void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args);
 static void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args);
 // that thread waited for (test_runs.c)
 static void cli_test_errors_wait(const CliTestRunsWorkerLineCtx *args);
-// a file of the run's folder read whole, NULL where it is not there (test_runs.c)
+// a file of the run's folder read whole, EMBED_NULL where it is not there (test_runs.c)
 static const char *cli_test_file_read(const CliTestRunsPathCtx *args);
 // the text that cli_test_file_read gave, let go (test_runs.c)
 static void cli_test_file_let_go(const CliTestRunsTextWorkerCtx *args);
@@ -726,7 +726,7 @@ static void cli_test_message_set_run(const CliTestRunsRunTextCtx *args)
 {
     if (args->run->message[0] == '\0')
     {
-        VerbaLinea line = {args->run->message, sizeof(args->run->message), 0ULL};
+        VerbaLinea line = {args->run->message, EMBED_SIZEOF(args->run->message), 0ULL};
         mmgr_line_put_n(&line, args->text, args->length);
         mmgr_line_finish(&line);
     }
@@ -838,8 +838,9 @@ static const char *cli_test_seen_outcome_run(const CliTestRunsRunLengthCtx *args
 {
     const unsigned int place = EMBED_CALL(test_seen_position, TestRunsCtx, .run = args->run, .worker = args->worker_u32,
                                           .name = args->name, .length = args->length);
-    const char *const outcome =
-        ((place < CLI_TEST_SEEN_MAX) && (args->run->seen_name[place] != 0ULL)) ? args->run->seen_outcome[place] : NULL;
+    const char *const outcome = ((place < CLI_TEST_SEEN_MAX) && (args->run->seen_name[place] != 0ULL))
+                                    ? args->run->seen_outcome[place]
+                                    : EMBED_NULL;
     return outcome;
 }
 
@@ -860,7 +861,7 @@ static void cli_test_seen_outcome_job(void *context)
 
 static const char *cli_test_seen_outcome(const CliTestRunsRunLengthCtx *args)
 {
-    CliTestsJobTestSeenOutcome call = {args, NULL};
+    CliTestsJobTestSeenOutcome call = {args, EMBED_NULL};
     tests_run(cli_test_seen_outcome_job, &call);
     return call.result;
 }
@@ -873,7 +874,7 @@ static int cli_test_seen_any(const CliTestRunsRunLengthCtx *args)
 
 static void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
 {
-    VerbaLinea out = {args->worker->event, sizeof(args->worker->event), 0ULL};
+    VerbaLinea out = {args->worker->event, EMBED_SIZEOF(args->worker->event), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"result\",\"run\":");
     mmgr_line_decimal(&out, args->worker->run->number, 1u);
     mmgr_line_put(&out, ",\"outcome\":{\"id\":");
@@ -887,7 +888,7 @@ static void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)args->message, .length = args->message_size);
     mmgr_line_put(&out, ",\"file\":");
-    if (args->file == NULL)
+    if (args->file == EMBED_NULL)
     {
         mmgr_line_put(&out, "null");
     }
@@ -921,7 +922,7 @@ static void test_unwent_job(void *context)
 {
     // Explicit cast reads the context as the run
     const CliTestRun *const run = (const CliTestRun *)context;
-    s_going = (s_going == run) ? NULL : s_going;
+    s_going = (s_going == run) ? EMBED_NULL : s_going;
 }
 
 // the run's place given back, as a job of the tests ring
@@ -929,7 +930,7 @@ static void test_placed_free_job(void *context)
 {
     // Explicit cast reads the context as the run
     const CliTestRun *const run = (const CliTestRun *)context;
-    s_runs[run->place] = NULL;
+    s_runs[run->place] = EMBED_NULL;
 }
 
 // a run ended once each of its threads did. That is its coverage reported, its processes waited for, and its counts and
@@ -964,7 +965,7 @@ static void test_end(void *context)
     const int stopped = (EMBED_ATOMIC_LOAD(&s_cli_test_stopped) != 0u);
     tests_run(test_unwent_job, run);
     char done[CLI_TEST_MESSAGE_MAX_LEN + 512u];
-    VerbaLinea out = {done, sizeof(done), 0ULL};
+    VerbaLinea out = {done, EMBED_SIZEOF(done), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"done\",\"run\":");
     mmgr_line_decimal(&out, run->number, 1u);
     mmgr_line_put(&out, ",\"passed\":");
@@ -998,16 +999,16 @@ static void test_stopped_job(void *context)
     // Explicit cast reads the context as where the run goes
     const CliTestRun **const run = (const CliTestRun **)context;
     *run = s_going;
-    s_going = NULL;
+    s_going = EMBED_NULL;
 }
 
 void cli_test_runs_stop(void)
 {
     EMBED_ATOMIC_STORE(&s_cli_test_stopped, 1u);
     // the run that goes taken in a job, and its processes ended after it
-    const CliTestRun *run = NULL;
+    const CliTestRun *run = EMBED_NULL;
     tests_run(test_stopped_job, &run);
-    for (unsigned int at = 0u; (run != NULL) && (at < run->worker_count); at += 1u)
+    for (unsigned int at = 0u; (run != EMBED_NULL) && (at < run->worker_count); at += 1u)
     {
         if (run->workers[at].spawned.process != 0ULL)
         {
@@ -1027,7 +1028,7 @@ static void test_placed_job(void *context)
     // Explicit cast reads the context as where the place goes
     unsigned int *const at = (unsigned int *)context;
     *at = 0u;
-    while ((*at < CLI_TEST_RUNS) && (s_runs[*at] != NULL))
+    while ((*at < CLI_TEST_RUNS) && (s_runs[*at] != EMBED_NULL))
     {
         *at += 1u;
     }
@@ -1048,10 +1049,10 @@ static void test_going_job(void *context)
 }
 
 // a place for a run taken once one is free, the run a cell given back as it ends, made empty, its number the next. The
-// run, or NULL where no capacity for it remains
+// run, or EMBED_NULL where no capacity for it remains
 static CliTestRun *test_run_alloc(void)
 {
-    CliTestRun *run = NULL;
+    CliTestRun *run = EMBED_NULL;
     unsigned int at = CLI_TEST_RUNS;
     while (at == CLI_TEST_RUNS)
     {
@@ -1076,7 +1077,7 @@ static CliTestRun *test_run_alloc(void)
     run->used = 0ULL;
     run->seen_used = 0ULL;
     run->scratch[0] = '\0';
-    memor.set(&(MemoriaCfg){.dst = run->seen_name, .val = 0, .bytes = sizeof(run->seen_name)});
+    memor.set(&(MemoriaCfg){.dst = run->seen_name, .val = 0, .bytes = EMBED_SIZEOF(run->seen_name)});
     return run;
 }
 
@@ -1125,7 +1126,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     static const char *s_rust[CLI_TEST_NAMED];
     static const char *s_python[CLI_TEST_NAMED];
     // the run records each path relative to the tree, and a window with no tree passes none
-    if (root == NULL)
+    if (root == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("root.no-folder-open"));
         return 0;
@@ -1161,7 +1162,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
         return 0;
     }
     CliTestRun *const run = test_run_alloc();
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("test-runs.not-enough-memory-run"));
         return 0;
@@ -1186,7 +1187,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
                           : 0u;
     const char *const python_runner = pytest ? "pytest" : "unittest";
     char started[512];
-    VerbaLinea out = {started, sizeof(started), 0ULL};
+    VerbaLinea out = {started, EMBED_SIZEOF(started), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"started\",\"run\":");
     mmgr_line_decimal(&out, run->number, 1u);
     mmgr_line_put(&out, ",\"given\":");
@@ -1195,7 +1196,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     mmgr_line_decimal(&out, run->shares + cargo_runs, 1u);
     // the runners: the Python one, cargo test, or the two joined by the catalog
     char runner[ERR_MSG_MAX_LEN];
-    VerbaLinea runner_line = {runner, sizeof(runner), 0ULL};
+    VerbaLinea runner_line = {runner, EMBED_SIZEOF(runner), 0ULL};
     if ((run->shares > 0u) && (cargo_runs > 0u))
     {
         command_line_message_put(&(MessageCfg){.id = "test-runs.two-runners",
@@ -1216,7 +1217,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     EMBED_CALL(sink.emit, EachJsonSizeCfg, .context = sink.context, .json = out.out, .size = out.at);
     char temporary[PATH_MAX_LEN];
     char name[96];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, "orior-tests-");
     mmgr_line_decimal(&name_line, process_own(), 1u);
     mmgr_line_ch(&name_line, '-');
@@ -1287,8 +1288,9 @@ static int cli_test_pytest_line(const CliTestRunsSizeCtx *args)
     const char **outcome = args->outcome_pointer;
     static const char *const s_words[6] = {" PASSED", " FAILED", " ERROR", " SKIPPED", " XFAIL", " XPASS"};
     static const char *const s_outcomes[6] = {"passed", "failed", "failed", "skipped", "skipped", "passed"};
-    while ((size > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
+    while ((size > 0ULL) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) !=
+            EMBED_NULL))
     {
         size -= 1ULL;
     }
@@ -1307,13 +1309,13 @@ static int cli_test_pytest_line(const CliTestRunsSizeCtx *args)
         }
         unsigned long long start = 0ULL;
         unsigned long long end = at;
-        while ((start < end) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
+        while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
+                                     .src = " \t", .cap = POOL_BYTES, .byte = args->line[start]}) != EMBED_NULL))
         {
             start += 1ULL;
         }
         while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t", .cap = POOL_BYTES, .byte = args->line[end - 1ULL]}) != NULL))
+                                     .src = " \t", .cap = POOL_BYTES, .byte = args->line[end - 1ULL]}) != EMBED_NULL))
         {
             end -= 1ULL;
         }
@@ -1359,15 +1361,15 @@ static int cli_test_unittest_line(const CliTestRunsSizeLineCtx *args)
                    .at = split - open - 2ULL, .set = ")");
     unsigned long long tail = split + 5ULL;
     unsigned long long tail_size = args->size - tail;
-    while ((tail_size > 0ULL) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->line[tail]}) != NULL))
+    while ((tail_size > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
+                                      .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->line[tail]}) != EMBED_NULL))
     {
         tail += 1ULL;
         tail_size -= 1ULL;
     }
     while ((tail_size > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->line[tail + tail_size - 1ULL]}) != NULL))
+                .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->line[tail + tail_size - 1ULL]}) != EMBED_NULL))
     {
         tail_size -= 1ULL;
     }
@@ -1406,11 +1408,12 @@ static int cli_test_unittest_line(const CliTestRunsSizeLineCtx *args)
 static void cli_test_dot(const CliTestRunsCtx *args)
 {
     char dotted[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
+    VerbaLinea line = {dotted, EMBED_SIZEOF(dotted), 0ULL};
     const char *const path =
         cellul.find(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
-    unsigned long long module = (path != NULL) ? (unsigned long long)(path - args->id)
-                                               : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
+    unsigned long long module = (path != EMBED_NULL)
+                                    ? (unsigned long long)(path - args->id)
+                                    : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
     while ((module >= 3ULL) &&
            (memor.cmp(&(MemoriaCfg){.src = args->id + module - 3ULL, .other = ".py", .bytes = 3u}) == 0))
     {
@@ -1420,15 +1423,15 @@ static void cli_test_dot(const CliTestRunsCtx *args)
     {
         mmgr_line_ch(&line, ((args->id[at] == '/') || (args->id[at] == '\\')) ? '.' : args->id[at]);
     }
-    for (const char *rest = path; rest != NULL;)
+    for (const char *rest = path; rest != EMBED_NULL;)
     {
         rest += 2;
         const char *const next =
             cellul.find(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
         mmgr_line_ch(&line, '.');
         mmgr_line_put_n(&line, rest,
-                        (next != NULL) ? (unsigned long long)(next - rest)
-                                       : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}));
+                        (next != EMBED_NULL) ? (unsigned long long)(next - rest)
+                                             : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}));
         rest = next;
     }
     mmgr_line_finish(&line);
@@ -1449,7 +1452,7 @@ static int cli_test_unittest_id(const CliTestRunsLengthCtx *args)
     {
         const char *const dot =
             memor.chr(&(MemoriaCfg){.src = args->dotted + part, .val = '.', .bytes = args->length - part});
-        const unsigned long long end = (dot != NULL) ? (unsigned long long)(dot - args->dotted) : args->length;
+        const unsigned long long end = (dot != EMBED_NULL) ? (unsigned long long)(dot - args->dotted) : args->length;
         // Explicit cast reads the byte as its code point
         if ((end > part) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->dotted[part]}))
         {
@@ -1504,12 +1507,12 @@ EMBED_INLINE void read_line_on_end(const TestReadCtx *args)
     unsigned long long size = args->worker->line_size;
     size -= ((size > 0ULL) && (args->worker->line[size - 1ULL] == '\r')) ? 1ULL : 0ULL;
     EMBED_CALL(args->line, CliWorkerTextSizeCfg, .worker = args->worker, .text = args->worker->line, .size = size);
-    if (args->worker->batch_size + size + 1ULL > sizeof(args->worker->batch))
+    if (args->worker->batch_size + size + 1ULL > EMBED_SIZEOF(args->worker->batch))
     {
         EMBED_CALL(read_batch_write, TestReadCtx, .worker = args->worker, .fresh = *fresh);
         *fresh = 0;
     }
-    if (size + 1ULL <= sizeof(args->worker->batch))
+    if (size + 1ULL <= EMBED_SIZEOF(args->worker->batch))
     {
         memor.cpy(&(MemoriaCfg){
             .dst = args->worker->batch + args->worker->batch_size, .src = args->worker->line, .bytes = size});
@@ -1535,7 +1538,7 @@ static void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
     {
         const unsigned long long count =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = worker->spawned.out, .piece = piece, .capacity = sizeof(piece));
+                       .pipe_handle = worker->spawned.out, .piece = piece, .capacity = EMBED_SIZEOF(piece));
         if (count == 0ULL)
         {
             break;
@@ -1548,7 +1551,7 @@ static void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
         while ((at < count) && !stopped)
         {
             // the call passes on a line longer than the capacity in pieces of the capacity's length
-            const int ends = (piece[at] == '\n') || (worker->line_size == sizeof(worker->line));
+            const int ends = (piece[at] == '\n') || (worker->line_size == EMBED_SIZEOF(worker->line));
             stopped = ends ? cli_test_stop() : stopped;
             if (ends && !stopped)
             {
@@ -1588,7 +1591,7 @@ static void read_errors(void *context)
     {
         const unsigned long long count =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = worker->spawned.err, .piece = piece, .capacity = sizeof(piece));
+                       .pipe_handle = worker->spawned.err, .piece = piece, .capacity = EMBED_SIZEOF(piece));
         if (count == 0ULL)
         {
             break;
@@ -1635,12 +1638,12 @@ static const char *cli_test_file_read(const CliTestRunsPathCtx *args)
     *size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = size, .owner = g_tests_owner);
-    if ((bytes != NULL) &&
+    if ((bytes != EMBED_NULL) &&
         !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = *size))
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_tests_owner);
         *size = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     return (const char *)bytes;
 }
@@ -1760,9 +1763,9 @@ static void report_attributes(const TestReportsCtx *args)
     {
         g_platform_guard->buf_release(args->tag->values, g_test_report_owner);
         args->tag->values = g_platform_guard->temporary_buf_alloc(capacity, g_test_report_owner);
-        args->tag->capacity = (args->tag->values != NULL) ? capacity : 0ULL;
+        args->tag->capacity = (args->tag->values != EMBED_NULL) ? capacity : 0ULL;
     }
-    if (args->tag->values == NULL)
+    if (args->tag->values == EMBED_NULL)
     {
         return;
     }
@@ -1785,8 +1788,8 @@ static void report_attributes(const TestReportsCtx *args)
             return;
         }
         unsigned long long name = equal;
-        while ((name > at) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = text[name - 1ULL]}) == NULL))
+        while ((name > at) && (cellul.chr(&(CatenaFinitaCfg){
+                                   .src = " \t\r\n", .cap = POOL_BYTES, .byte = text[name - 1ULL]}) == EMBED_NULL))
         {
             name -= 1ULL;
         }
@@ -1813,7 +1816,7 @@ static void report_attributes(const TestReportsCtx *args)
     }
 }
 
-// the value of the attribute `name` of a tag, NULL where it has none
+// the value of the attribute `name` of a tag, EMBED_NULL where it has none
 EMBED_INLINE const char *report_attribute(const TestReportsCtx *args)
 {
     for (unsigned int at = 0u; at < args->tag_read->count; at += 1u)
@@ -1825,7 +1828,7 @@ EMBED_INLINE const char *report_attribute(const TestReportsCtx *args)
             return args->tag_read->values + args->tag_read->value[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static int cli_report_count(const CliTestRunsTextLengthCtx *args)
@@ -1833,13 +1836,14 @@ static int cli_report_count(const CliTestRunsTextLengthCtx *args)
     unsigned long long length = args->length;
     long long *value = args->value;
     unsigned long long start = 0ULL;
-    while ((start < length) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[start]}) != NULL))
+    while ((start < length) && (cellul.chr(&(CatenaFinitaCfg){
+                                    .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
-    while ((length > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                    .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[length - 1ULL]}) != NULL))
+    while ((length > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[length - 1ULL]}) !=
+            EMBED_NULL))
     {
         length -= 1ULL;
     }
@@ -1946,13 +1950,15 @@ static int cli_report_last_line(const CliTestRunsTextCtx *args)
     {
         const int rule = args->skip_rules && (end - start >= 3ULL) &&
                          (memor.cmp(&(MemoriaCfg){.src = args->text + start, .other = "---", .bytes = 3u}) == 0);
-        while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->text[start]}) != NULL))
+        while ((start < end) &&
+               (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->text[start]}) !=
+                EMBED_NULL))
         {
             start += 1ULL;
         }
-        while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->text[end - 1ULL]}) != NULL))
+        while ((end > start) &&
+               (cellul.chr(&(CatenaFinitaCfg){
+                    .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->text[end - 1ULL]}) != EMBED_NULL))
         {
             end -= 1ULL;
         }
@@ -1977,7 +1983,7 @@ EMBED_INLINE void report_case_named(const TestReportsCtx *args)
     char *const required = args->required_out;
     char module[PATH_MAX_LEN];
     VerbaLinea requested_line = {required, PATH_MAX_LEN, 0ULL};
-    VerbaLinea module_line = {module, sizeof(module), 0ULL};
+    VerbaLinea module_line = {module, EMBED_SIZEOF(module), 0ULL};
     embed_word file_size = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES});
     for (embed_word at = 0u; at < file_size; at += 1u)
     {
@@ -1994,12 +2000,12 @@ EMBED_INLINE void report_case_named(const TestReportsCtx *args)
         mmgr_line_ch(&module_line, ((file[at] == '/') || (file[at] == '\\')) ? '.' : file[at]);
     }
     mmgr_line_finish(&module_line);
-    const char *class_name = ((classname != NULL) &&
+    const char *class_name = ((classname != EMBED_NULL) &&
                               EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = classname, .other_pointer = module,
                                          .size = cellul.len(&(CatenaFinitaCfg){.src = module, .cap = POOL_BYTES})))
                                  ? classname + cellul.len(&(CatenaFinitaCfg){.src = module, .cap = POOL_BYTES})
-                                 : NULL;
-    if (class_name != NULL)
+                                 : EMBED_NULL;
+    if (class_name != EMBED_NULL)
     {
         class_name +=
             EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = class_name, .at = 0ULL,
@@ -2008,11 +2014,11 @@ EMBED_INLINE void report_case_named(const TestReportsCtx *args)
     VerbaLinea id_line = {args->id_out, PATH_MAX_LEN * 2u, 0ULL};
     mmgr_line_put(&id_line, required);
     mmgr_line_put(&id_line, "::");
-    const char *const class_part = (class_name != NULL) ? class_name : "";
+    const char *const class_part = (class_name != EMBED_NULL) ? class_name : "";
     EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = &id_line, .text = class_part, .set = ".",
                .with = "::");
     mmgr_line_put(&id_line, (class_part[0] != '\0') ? "::" : "");
-    mmgr_line_put(&id_line, (name != NULL) ? name : "");
+    mmgr_line_put(&id_line, (name != EMBED_NULL) ? name : "");
     mmgr_line_finish(&id_line);
 }
 
@@ -2037,8 +2043,8 @@ EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
         ((text_end - text_start) < CLI_REPORT_TEXT) ? ((text_end - text_start) + 1ULL) : CLI_REPORT_TEXT;
     char *const text_cell = g_platform_guard->temporary_buf_alloc(text_capacity, g_test_report_owner);
     char refused[1] = {'\0'};
-    VerbaLinea text = (text_cell != NULL) ? (VerbaLinea){text_cell, text_capacity, 0ULL}
-                                          : (VerbaLinea){refused, sizeof(refused), 0ULL};
+    VerbaLinea text = (text_cell != EMBED_NULL) ? (VerbaLinea){text_cell, text_capacity, 0ULL}
+                                                : (VerbaLinea){refused, EMBED_SIZEOF(refused), 0ULL};
     EMBED_CALL(report_unescaped, TestReportsCtx, .text = args->body + text_start, .length = text_end - text_start,
                .out = &text);
     long long line = args->own_line;
@@ -2050,7 +2056,7 @@ EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
     const char *const message = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_tag, .name = "message");
     unsigned long long last = 0ULL;
     unsigned long long last_size = 0ULL;
-    const int supplied = (message != NULL) && (message[0] != '\0');
+    const int supplied = (message != EMBED_NULL) && (message[0] != '\0');
     const int found =
         !supplied && EMBED_CALL(cli_test_runs_text_internal.report_last_line, CliTestRunsTextCtx, .text = text.out,
                                 .size = text.at, .skip_rules = 0, .last = &last, .last_size = &last_size);
@@ -2071,7 +2077,7 @@ EMBED_INLINE void report_case_emit(const TestReportsCtx *args)
     CliTestWorker *worker = args->worker;
     EMBED_CALL(report_attributes, TestReportsCtx, .text = args->open, .length = args->open_size, .tag = &s_case);
     const char *const file = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "file");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return;
     }
@@ -2082,17 +2088,17 @@ EMBED_INLINE void report_case_emit(const TestReportsCtx *args)
                .classname = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "classname"),
                .required_out = required, .id_out = id);
     const char *const time = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "time");
-    const char *ended = NULL;
-    const double seconds = (time != NULL) ? cellul.to_double(&(TransfiguroCfg){.src = time, .end = &ended}) : 0.0;
+    const char *ended = EMBED_NULL;
+    const double seconds = (time != EMBED_NULL) ? cellul.to_double(&(TransfiguroCfg){.src = time, .end = &ended}) : 0.0;
     long long own_line = -1LL;
     const char *const line_text = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "line");
-    if ((line_text == NULL) ||
+    if ((line_text == EMBED_NULL) ||
         !EMBED_CALL(cli_test_runs_text_length_internal.report_count, CliTestRunsTextLengthCtx, .text = line_text,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = line_text, .cap = POOL_BYTES}), .value = &own_line))
     {
         own_line = -1LL;
     }
-    const double reserved = ((ended != NULL) && (*ended == '\0') && (ended != time)) ? seconds : 0.0;
+    const double reserved = ((ended != EMBED_NULL) && (*ended == '\0') && (ended != time)) ? seconds : 0.0;
     for (unsigned int tag = 0u; tag < 3u; tag += 1u)
     {
         const unsigned long long at =
@@ -2197,7 +2203,7 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
     char id[PATH_MAX_LEN * 2u];
     if (!EMBED_CALL(cli_test_runs_length_internal.test_unittest_id, CliTestRunsLengthCtx,
                     .dotted = args->block + open + 2ULL, .length = dotted_end - open - 2ULL, .id_out = id,
-                    .capacity = sizeof(id)))
+                    .capacity = EMBED_SIZEOF(id)))
     {
         return;
     }
@@ -2206,9 +2212,9 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
         cellul.find(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     // The id's file is its part before "::", and the id holds twice the room of a path. A file past that room names
     // none of the tree, and the failure goes out with no place
-    const embed_word part =
-        (path != NULL) ? (embed_word)(path - id) : cellul.len(&(CatenaFinitaCfg){.src = id, .cap = sizeof(id)});
-    const int placed = part < sizeof(required);
+    const embed_word part = (path != EMBED_NULL) ? (embed_word)(path - id)
+                                                 : cellul.len(&(CatenaFinitaCfg){.src = id, .cap = EMBED_SIZEOF(id)});
+    const int placed = part < EMBED_SIZEOF(required);
     memor.cpy(&(MemoriaCfg){.dst = required, .src = id, .bytes = placed ? part : 0u});
     required[placed ? part : 0u] = '\0';
     unsigned long long body = size;
@@ -2240,8 +2246,8 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
     while (EMBED_CALL(cli_test_runs_text_size_internal.report_line, CliTestRunsTextSizeCtx, .text = args->block,
                       .size = body_end, .at = &at, .start = &start, .end = &end))
     {
-        while ((start < end) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = args->block[start]}) != NULL))
+        while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
+                                     .src = " \t", .cap = POOL_BYTES, .byte = args->block[start]}) != EMBED_NULL))
         {
             start += 1ULL;
         }
@@ -2284,14 +2290,14 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
                    .size = body_end - body, .skip_rules = 1, .last = &last, .last_size = &last_size);
     EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = worker, .id = id,
                .outcome = "failed", .message = found ? args->block + body + last : "",
-               .message_size = found ? last_size : 0ULL, .file = placed ? required : NULL, .line_i64 = line,
+               .message_size = found ? last_size : 0ULL, .file = placed ? required : EMBED_NULL, .line_i64 = line,
                .seconds = 0.0);
 }
 
 static void cli_test_unittest_failures_emit(const CliTestRunsTextWorkerCtx *args)
 {
     static const char s_rule[] = "\n======================================================================\n";
-    const unsigned long long rule = sizeof(s_rule) - 1ULL;
+    const unsigned long long rule = EMBED_SIZEOF(s_rule) - 1ULL;
     unsigned long long at =
         EMBED_CALL(cli_test_runs_text_length_needle_internal.report_find, CliTestRunsTextLengthNeedleCtx,
                    .text = args->text, .length = args->size, .needle = s_rule);
@@ -2405,20 +2411,22 @@ EMBED_INLINE int cover_work_state_alloc(const TestCoverageCtx *args)
 {
     const unsigned long long files = (args->counts_read->quotes / 2ULL) + 1ULL;
     const unsigned long long lines = args->counts_read->numbers + 1ULL;
-    const unsigned long long bytes = (files * (sizeof(unsigned long long) + sizeof(unsigned int))) +
-                                     (lines * sizeof(CliCoverLine)) + args->counts_read->bytes + 1ULL + (4ULL * 8ULL);
+    const unsigned long long bytes = (files * (EMBED_SIZEOF(unsigned long long) + EMBED_SIZEOF(unsigned int))) +
+                                     (lines * EMBED_SIZEOF(CliCoverLine)) + args->counts_read->bytes + 1ULL +
+                                     (4ULL * 8ULL);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_tests_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     unsigned char *at = cell;
     s_cover->capacity = cell;
-    s_cover->names = EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = files * sizeof(unsigned long long));
-    s_cover->order = EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = files * sizeof(unsigned int));
+    s_cover->names =
+        EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = files * EMBED_SIZEOF(unsigned long long));
+    s_cover->order = EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = files * EMBED_SIZEOF(unsigned int));
     // the counts are of files read whole into memory, which an unsigned int's worth of files and lines represents
     s_cover->files_max = (unsigned int)files;
-    s_cover->lines = EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = lines * sizeof(CliCoverLine));
+    s_cover->lines = EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = lines * EMBED_SIZEOF(CliCoverLine));
     s_cover->lines_max = (unsigned int)lines;
     s_cover->text = EMBED_CALL(cover_part, TestCoverageCtx, .at = &at, .bytes = args->counts_read->bytes + 1ULL);
     s_cover->text_max = args->counts_read->bytes + 1ULL;
@@ -2429,7 +2437,7 @@ EMBED_INLINE void cover_white(const TestCoverageCtx *args)
 {
     while ((args->read->at < args->read->size) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->read->text[args->read->at]}) != NULL))
+                .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->read->text[args->read->at]}) != EMBED_NULL))
     {
         args->read->at += 1ULL;
     }
@@ -2463,7 +2471,7 @@ static int cover_string(const TestCoverageCtx *args)
     // the string read back from its JSON, through the tree's own reading of one string
     const unsigned long long length = args->read->at - start;
     // the string closed before the text's end
-    if ((args->read->at > args->read->size) || (length > sizeof(quoted))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((args->read->at > args->read->size) || (length > EMBED_SIZEOF(quoted))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         return 0;
     }
@@ -2473,9 +2481,9 @@ static int cover_string(const TestCoverageCtx *args)
     char characters[PATH_MAX_LEN + 2u];
     Json json;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = node,
-               .nodes_max = 1u, .text_out = characters, .text_max = sizeof(characters));
+               .nodes_max = 1u, .text_out = characters, .text_max = EMBED_SIZEOF(characters));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json, .text = quoted,
                    .size = length, .tokens = token, .tokens_max = 1u, .err_msg = &unread);
@@ -2483,7 +2491,7 @@ static int cover_string(const TestCoverageCtx *args)
     const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                          .node = root, .length_pointer = &size);
     // The string is whole JSON. Its characters fit the copy, which holds the string with its quotes and escapes
-    if (value == NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    if (value == EMBED_NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         // GCOVR_EXCL_START
         return 0;
@@ -2547,7 +2555,7 @@ static void cover_skip(const TestCoverageCtx *args)
             if (first == '{')
             {
                 char key[PATH_MAX_LEN];
-                VerbaLinea line = {key, sizeof(key), 0ULL};
+                VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
                 (void)EMBED_CALL(cover_string, TestCoverageCtx, .read = args->read, .out = &line);
                 cover_white(args);
                 args->read->at += 1ULL;
@@ -2567,14 +2575,14 @@ static void cover_skip(const TestCoverageCtx *args)
     if (first == '"')
     {
         char ignored[PATH_MAX_LEN];
-        VerbaLinea line = {ignored, sizeof(ignored), 0ULL};
+        VerbaLinea line = {ignored, EMBED_SIZEOF(ignored), 0ULL};
         (void)EMBED_CALL(cover_string, TestCoverageCtx, .read = args->read, .out = &line);
         return;
     }
     // a number or a word of whole JSON ends at a comma, a close or a space before the text ends
     while ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = ",]} \t\r\n", .cap = POOL_BYTES, .byte = args->read->text[args->read->at]}) == NULL))
+                .src = ",]} \t\r\n", .cap = POOL_BYTES, .byte = args->read->text[args->read->at]}) == EMBED_NULL))
     {
         args->read->at += 1ULL;
     }
@@ -2609,7 +2617,7 @@ EMBED_INLINE void cover_lines(const TestCoverageCtx *args)
                           (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->read->text,
                                       .at = start, .size = end, .classes = TEXT_DIGITS, .set = "") == end);
         value = whole ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->read->text, .at = start,
-                                   .size = end, .end = NULL)
+                                   .size = end, .end = EMBED_NULL)
                       : 0ULL;
         // The count gives a line to each run of digits, and cover_file always finds room. Thus both bounds hold
         if (whole && (args->file < s_cover->files_max) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/6
@@ -2641,7 +2649,7 @@ EMBED_INLINE void cover_file_object(const TestCoverageCtx *args)
     while ((read->at < read->size) && (read->text[read->at] != '}')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         char key[16];
-        VerbaLinea key_line = {key, sizeof(key), 0ULL};
+        VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
         (void)EMBED_CALL(cover_string, TestCoverageCtx, .read = read, .out = &key_line);
         mmgr_line_finish(&key_line);
         EMBED_CALL(cover_white, TestCoverageCtx, .read = read);
@@ -2673,7 +2681,7 @@ EMBED_INLINE void cover_read(const TestCoverageCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     char tiny[1];
-    VerbaLinea checked = {tiny, sizeof(tiny), 0ULL};
+    VerbaLinea checked = {tiny, EMBED_SIZEOF(tiny), 0ULL};
     CliCoverRead read = {text, size, 0ULL};
     EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
     // Whole JSON holds a value past its spaces. The text's first byte decides whether it is an object
@@ -2688,7 +2696,7 @@ EMBED_INLINE void cover_read(const TestCoverageCtx *args)
     while ((read.at < size) && (text[read.at] != '}')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         char name[PATH_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         (void)EMBED_CALL(cover_string, TestCoverageCtx, .read = &read, .out = &line);
         for (unsigned long long at = 0ULL; at < line.at; at += 1ULL)
         {
@@ -2813,10 +2821,10 @@ static void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
         const CliTestWorker *const worker = &args->run->workers[at];
         unsigned long long size = 0ULL;
         const char *const text = worker->cargo
-                                     ? NULL
+                                     ? EMBED_NULL
                                      : EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
                                                   .path = worker->covered, .size_pointer = &size);
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             EMBED_CALL(cover_count, TestCoverageCtx, .text = text, .size = size, .counts = &counts);
         }
@@ -2825,7 +2833,7 @@ static void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
     }
     if (!EMBED_CALL(cover_work_state_alloc, TestCoverageCtx, .counts_read = &counts))
     {
-        s_cover = NULL;
+        s_cover = EMBED_NULL;
         return;
     }
     s_cover->files = 0u;
@@ -2836,10 +2844,10 @@ static void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
         const CliTestWorker *const worker = &args->run->workers[at];
         unsigned long long size = 0ULL;
         const char *const text = worker->cargo
-                                     ? NULL
+                                     ? EMBED_NULL
                                      : EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
                                                   .path = worker->covered, .size_pointer = &size);
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             EMBED_CALL(cover_read, TestCoverageCtx, .text = text, .size = size);
         }
@@ -2850,18 +2858,18 @@ static void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
     const unsigned long long out_capacity = (s_cover->used * 6ULL) + ((unsigned long long)s_cover->files * 64ULL) +
                                             ((unsigned long long)s_cover->line_count * 12ULL) + 64ULL;
     char *const out_cell =
-        (s_cover->files > 0u) ? g_platform_guard->temporary_buf_alloc(out_capacity, g_tests_owner) : NULL;
+        (s_cover->files > 0u) ? g_platform_guard->temporary_buf_alloc(out_capacity, g_tests_owner) : EMBED_NULL;
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
-    if (out_cell != NULL)
+    if (out_cell != EMBED_NULL)
     {
         EMBED_CALL(sort_records, SortRecordsCfg, .base = s_cover->lines, .count = s_cover->line_count,
-                   .size = sizeof(s_cover->lines[0]), .order = cover_line_order);
+                   .size = EMBED_SIZEOF(s_cover->lines[0]), .order = cover_line_order);
         for (unsigned int file = 0u; file < s_cover->files; file += 1u)
         {
             s_cover->order[file] = file;
         }
         EMBED_CALL(sort_records, SortRecordsCfg, .base = s_cover->order, .count = s_cover->files,
-                   .size = sizeof(s_cover->order[0]), .order = cover_file_order);
+                   .size = EMBED_SIZEOF(s_cover->order[0]), .order = cover_file_order);
         mmgr_line_put(&out, "{\"type\":\"coverage\",\"run\":");
         mmgr_line_decimal(&out, args->run->number, 1u);
         mmgr_line_put(&out, ",\"files\":[");
@@ -2895,8 +2903,8 @@ static void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
     }
     g_platform_guard->buf_release(out.out, g_tests_owner);
     g_platform_guard->buf_release(s_cover->capacity, g_tests_owner);
-    s_cover->capacity = NULL;
-    s_cover = NULL;
+    s_cover->capacity = EMBED_NULL;
+    s_cover = EMBED_NULL;
 }
 
 // A run's Python tests. That is the Python that they run with and whether it has pytest, and the shares
@@ -2919,8 +2927,8 @@ static int cli_test_python_with(const CliTestRunsCfg *args, CliTestPythonCell *c
         memor.cpy(&(MemoriaCfg){.dst = args->python, .src = cell->environment.python, .bytes = PATH_MAX_LEN});
     }
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int manifest = found ? JSON_NONE
                                         : EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                                      .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
@@ -2934,8 +2942,8 @@ static int cli_test_python_with(const CliTestRunsCfg *args, CliTestPythonCell *c
         const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = &json, .object = tool, .name = "id"),
-                                          .length_pointer = NULL);
-        if ((id == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = id, .other = "python", .cap = POOL_BYTES})))
+                                          .length_pointer = EMBED_NULL);
+        if ((id == EMBED_NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = id, .other = "python", .cap = POOL_BYTES})))
         {
             continue;
         }
@@ -2952,20 +2960,20 @@ static int cli_test_python_with(const CliTestRunsCfg *args, CliTestPythonCell *c
         break;
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return found;
 }
 
 int cli_test_python(const CliTestRunsCfg *args)
 {
-    CliTestPythonCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
-    if (cell == NULL)
+    CliTestPythonCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_tests_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_test_python_with(args, cell);
     g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
@@ -2980,12 +2988,13 @@ typedef struct
 // cli_test_has_pytest, working in `cell`
 static int cli_test_has_pytest_with(const CliTestRunsPythonCtx *args, CliTestHasPytestCell *cell)
 {
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
+               .size = EMBED_SIZEOF(cell->path));
     const PlatformSetting settings[1] = {{"PATH", cell->path}};
-    const char *const words[4] = {args->python, "-c", "import pytest", NULL};
+    const char *const words[4] = {args->python, "-c", "import pytest", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int has = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->root, .settings = settings,
                                .count = 1u, .run_result = run_result, .err_msg = &err_msg) &&
                     (run_result->code == 0LL);
@@ -2995,13 +3004,13 @@ static int cli_test_has_pytest_with(const CliTestRunsPythonCtx *args, CliTestHas
 
 static int cli_test_has_pytest(const CliTestRunsPythonCtx *args)
 {
-    CliTestHasPytestCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
-    if (cell == NULL)
+    CliTestHasPytestCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_tests_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_test_has_pytest_with(args, cell);
     g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
@@ -3053,8 +3062,8 @@ EMBED_INLINE unsigned long long test_file_length(const TestPythonCtx *args)
 {
     const char *const path =
         cellul.find(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
-    return (path != NULL) ? (unsigned long long)(path - args->id)
-                          : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
+    return (path != EMBED_NULL) ? (unsigned long long)(path - args->id)
+                                : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
 }
 
 // the `count` supplied tests of `run`, grouped by the file that their names begin with, into the tables' file of each.
@@ -3171,8 +3180,8 @@ static void cli_test_shares(const CliTestRunsRunCountCtx *args)
     // the tables in one cell of the call, each sized to the tests, given back once the code lays out the shares
     const unsigned long long counted = (args->count != 0u) ? args->count : 1u;
     unsigned int *const cells =
-        g_platform_guard->temporary_buf_alloc(CLI_TEST_TABLES * counted * sizeof(unsigned int), g_tests_owner);
-    if (cells == NULL)
+        g_platform_guard->temporary_buf_alloc(CLI_TEST_TABLES * counted * EMBED_SIZEOF(unsigned int), g_tests_owner);
+    if (cells == EMBED_NULL)
     {
         return;
     }
@@ -3186,7 +3195,7 @@ static void cli_test_shares(const CliTestRunsRunCountCtx *args)
     shares = (shares > max_shares) ? max_shares : shares;
     shares = (shares > CLI_TEST_WORKERS) ? CLI_TEST_WORKERS : shares;
     unsigned int sizes[CLI_TEST_WORKERS];
-    memor.set(&(MemoriaCfg){.dst = sizes, .val = 0, .bytes = sizeof(sizes)});
+    memor.set(&(MemoriaCfg){.dst = sizes, .val = 0, .bytes = EMBED_SIZEOF(sizes)});
     for (unsigned int at = 0u; at < files; at += 1u)
     {
         const unsigned int file = tables.by_size[at];
@@ -3210,7 +3219,7 @@ EMBED_INLINE void python_result_visit(const TestPythonCtx *args)
     const char *id = args->id;
     const char *outcome = args->outcome;
     char named[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put_n(&line, id, args->size);
     mmgr_line_finish(&line);
     if (EMBED_CALL(cli_test_runs_run_length_internal.test_visit, CliTestRunsRunLengthCtx, .run = worker->run,
@@ -3220,7 +3229,8 @@ EMBED_INLINE void python_result_visit(const TestPythonCtx *args)
                    .outcome = outcome);
     }
     EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = worker, .id = named,
-               .outcome = outcome, .message = "", .message_size = 0ULL, .file = NULL, .line_i64 = -1LL, .seconds = 0.0);
+               .outcome = outcome, .message = "", .message_size = 0ULL, .file = EMBED_NULL, .line_i64 = -1LL,
+               .seconds = 0.0);
 }
 
 // a line of pytest's verbose report received
@@ -3230,7 +3240,7 @@ static void python_line(const CliWorkerTextSizeCfg *args)
     unsigned long long size = args->size;
     unsigned long long id = 0ULL;
     unsigned long long id_size = 0ULL;
-    const char *outcome = NULL;
+    const char *outcome = EMBED_NULL;
     if (worker->pytest &&
         EMBED_CALL(cli_test_runs_size_internal.test_pytest_line, CliTestRunsSizeCtx, .line = args->text, .size = size,
                    .id_u64s = &id, .id_size = &id_size, .outcome_pointer = &outcome))
@@ -3263,7 +3273,7 @@ EMBED_INLINE void python_tail_message(const TestPythonCtx *args)
             unsigned long long character = start;
             while ((character < end) &&
                    (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = text[character]}) !=
-                    NULL))
+                    EMBED_NULL))
             {
                 character += 1ULL;
             }
@@ -3276,14 +3286,14 @@ EMBED_INLINE void python_tail_message(const TestPythonCtx *args)
         }
     }
     char message_buf[CLI_TEST_MESSAGE_MAX_LEN];
-    VerbaLinea line = {message_buf, sizeof(message_buf), 0ULL};
+    VerbaLinea line = {message_buf, EMBED_SIZEOF(message_buf), 0ULL};
     for (unsigned int one = (line_count > 3u) ? line_count - 3u : 0u; one < line_count; one += 1u)
     {
         mmgr_line_put(&line, (line.at > 0ULL) ? "\n" : "");
         mmgr_line_put_n(&line, starts[one % 3u], sizes[one % 3u]);
     }
     EMBED_CALL(cli_test_runs_run_text_internal.test_message_set, CliTestRunsRunTextCtx, .run = args->worker->run,
-               .text = message_buf, .length = mmgr_line_ok(&line) ? line.at : sizeof(message_buf));
+               .text = message_buf, .length = mmgr_line_ok(&line) ? line.at : EMBED_SIZEOF(message_buf));
 }
 
 // a Python process read until it ends. The code reports each result as the process prints it, then unittest's report of
@@ -3304,7 +3314,7 @@ static void python_worker(void *context)
     unsigned long long errors_size = 0ULL;
     const char *const errors = EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
                                           .path = worker->errors, .size_pointer = &errors_size);
-    if (!worker->pytest && (errors != NULL))
+    if (!worker->pytest && (errors != EMBED_NULL))
     {
         unsigned long long at = 0ULL;
         while (at < errors_size)
@@ -3316,9 +3326,9 @@ static void python_worker(void *context)
             at = bounds.next;
             end -= bounds.stop - bounds.cut;
             char id[PATH_MAX_LEN * 2u];
-            const char *outcome = NULL;
+            const char *outcome = EMBED_NULL;
             if (EMBED_CALL(cli_test_runs_size_line_internal.test_unittest_line, CliTestRunsSizeLineCtx,
-                           .line = errors + start, .size = end - start, .id_out = id, .capacity = sizeof(id),
+                           .line = errors + start, .size = end - start, .id_out = id, .capacity = EMBED_SIZEOF(id),
                            .outcome_pointer = &outcome))
             {
                 EMBED_CALL(python_result_visit, TestPythonCtx, .worker = worker, .id = id,
@@ -3333,7 +3343,7 @@ static void python_worker(void *context)
         unsigned long long report_size = 0ULL;
         const char *const report = EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
                                               .path = worker->report, .size_pointer = &report_size);
-        if (report != NULL)
+        if (report != EMBED_NULL)
         {
             EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = worker,
                        .xml = report, .size = report_size);
@@ -3348,9 +3358,9 @@ static void python_worker(void *context)
         unsigned long long seen_size = 0ULL;
         const char *const seen = EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
                                             .path = worker->seen, .size_pointer = &seen_size);
-        EMBED_CALL(python_tail_message, TestPythonCtx, .worker = worker, .seen = (seen != NULL) ? seen : "",
-                   .seen_size = (seen != NULL) ? seen_size : 0ULL, .errors = (errors != NULL) ? errors : "",
-                   .errors_size = (errors != NULL) ? errors_size : 0ULL);
+        EMBED_CALL(python_tail_message, TestPythonCtx, .worker = worker, .seen = (seen != EMBED_NULL) ? seen : "",
+                   .seen_size = (seen != EMBED_NULL) ? seen_size : 0ULL, .errors = (errors != EMBED_NULL) ? errors : "",
+                   .errors_size = (errors != EMBED_NULL) ? errors_size : 0ULL);
         EMBED_CALL(cli_test_runs_text_worker_internal.test_file_let_go, CliTestRunsTextWorkerCtx, .text = seen,
                    .size = seen_size);
     }
@@ -3363,7 +3373,7 @@ static void python_worker(void *context)
 EMBED_INLINE void python_file(const TestPythonCtx *args)
 {
     char name[64];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&line, args->stem);
     mmgr_line_decimal(&line, args->share, 1u);
     mmgr_line_put(&line, args->extension);
@@ -3383,7 +3393,8 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
 {
     CliTestRun *run = args->run;
     int pytest = args->pytest;
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
+               .size = EMBED_SIZEOF(cell->path));
     const PlatformSetting settings[2] = {{"PATH", cell->path}, {"PYTHONIOENCODING", "utf-8"}};
     for (unsigned int share = 0u; share < run->shares; share += 1u)
     {
@@ -3485,13 +3496,13 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
 
 static int cli_python_workers_start(const CliTestRunsRunCtx *args)
 {
-    CliPythonWorkersStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
-    if (cell == NULL)
+    CliPythonWorkersStartCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_tests_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_python_workers_start_with(args, cell);
     g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
@@ -3526,19 +3537,19 @@ static unsigned int *s_order;
 EMBED_INLINE void run_cell_take(void)
 {
     const unsigned long long found = s_tests.count;
-    s_run_cell = g_platform_guard->temporary_buf_alloc(found * (sizeof(CliCargoGroup) + (2ULL * sizeof(unsigned int))),
-                                                       g_cargo_owner);
+    s_run_cell = g_platform_guard->temporary_buf_alloc(
+        found * (EMBED_SIZEOF(CliCargoGroup) + (2ULL * EMBED_SIZEOF(unsigned int))), g_cargo_owner);
     s_groups = (CliCargoGroup *)s_run_cell;
-    s_order = (unsigned int *)(s_run_cell + (found * sizeof(CliCargoGroup)));
+    s_order = (unsigned int *)(s_run_cell + (found * EMBED_SIZEOF(CliCargoGroup)));
 }
 
 // the run's take given back
 EMBED_INLINE void run_cell_release(void)
 {
     g_platform_guard->buf_release(s_run_cell, g_cargo_owner);
-    s_run_cell = NULL;
-    s_groups = NULL;
-    s_order = NULL;
+    s_run_cell = EMBED_NULL;
+    s_groups = EMBED_NULL;
+    s_order = EMBED_NULL;
 }
 
 typedef struct
@@ -3568,7 +3579,7 @@ EMBED_INLINE int run_same_target(const CargoRunCtx *args)
     const CliCargoFound *other = args->other;
     return (cellul.eq(&(CatenaFinitaCfg){.src = args->one->manifest, .other = other->manifest, .cap = POOL_BYTES})) &&
            (args->one->target.type == other->target.type) &&
-           ((args->one->target.name == NULL) ||
+           ((args->one->target.name == EMBED_NULL) ||
             (cellul.eq(
                 &(CatenaFinitaCfg){.src = args->one->target.name, .other = other->target.name, .cap = POOL_BYTES})));
 }
@@ -3594,7 +3605,7 @@ static unsigned int run_group(const CargoRunCtx *args)
     unsigned int count = args->count;
     EMBED_CALL(cli_cargo_tests_table.cargo_find, CliCargoTestsCfg, .root = root, .tests = &s_tests);
     run_cell_take();
-    if (s_run_cell == NULL)
+    if (s_run_cell == EMBED_NULL)
     {
         return 0u;
     }
@@ -3686,7 +3697,7 @@ static void run_line(const CliWorkerTextSizeCfg *args)
     unsigned long long size = args->size;
     unsigned long long name = 0ULL;
     unsigned long long name_size = 0ULL;
-    const char *outcome = NULL;
+    const char *outcome = EMBED_NULL;
     if (!EMBED_CALL(cli_cargo_report_line.cargo_result_line, CliCargoReportLineCfg, .line_text = args->text,
                     .size = size, .name = &name, .name_size = &name_size, .outcome = &outcome))
     {
@@ -3708,7 +3719,7 @@ static void run_line(const CliWorkerTextSizeCfg *args)
                        .outcome = outcome);
         }
         EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = worker,
-                   .id = test->id, .outcome = outcome, .message = "", .message_size = 0ULL, .file = NULL,
+                   .id = test->id, .outcome = outcome, .message = "", .message_size = 0ULL, .file = EMBED_NULL,
                    .line_i64 = -1LL, .seconds = 0.0);
         return;
     }
@@ -3729,7 +3740,7 @@ static void run_failure_emit(const EachNameMessagePathLineCfg *args)
         EMBED_CALL(cli_test_runs_run_length_internal.test_seen_outcome, CliTestRunsRunLengthCtx, .run = run,
                    .worker_u32 = worker->index, .name = name, .length = args->name_size);
     for (unsigned int at = worker->named;
-         (seen_outcome != NULL) &&
+         (seen_outcome != EMBED_NULL) &&
          (cellul.eq(&(CatenaFinitaCfg){.src = seen_outcome, .other = "failed", .cap = POOL_BYTES})) &&
          (at < worker->named + worker->named_count);
          at += 1u)
@@ -3743,7 +3754,7 @@ static void run_failure_emit(const EachNameMessagePathLineCfg *args)
         char file[PATH_MAX_LEN];
         const char *reported = test->file;
         long long reported_line = (long long)test->line;
-        if (path != NULL)
+        if (path != EMBED_NULL)
         {
             EMBED_CALL(run_tree_path, CargoRunCtx, .worker = worker, .path = path, .out = file);
             reported = file;
@@ -3767,14 +3778,14 @@ EMBED_INLINE void run_build_fail(const CargoRunCtx *args)
     long long line = -1LL;
     unsigned long long length = 0ULL;
     if (!EMBED_CALL(cli_cargo_report_size.cargo_build_error, CliCargoReportSizeCfg, .output = args->errors,
-                    .size = size, .error = message, .capacity = sizeof(message), .length = &length, .path = path,
+                    .size = size, .error = message, .capacity = EMBED_SIZEOF(message), .length = &length, .path = path,
                     .line = &line))
     {
         path[0] = '\0';
         line = -1LL;
         EMBED_CALL(cli_cargo_report_size_text.cargo_last_line, CliCargoReportSizeTextCfg, .text = args->errors,
                    .size = size, .none = command_line_message("cargo-run.no-tests"), .out_out = message,
-                   .capacity = sizeof(message), .length = &length);
+                   .capacity = EMBED_SIZEOF(message), .length = &length);
     }
     char file[PATH_MAX_LEN];
     if (path[0] != '\0')
@@ -3789,7 +3800,7 @@ EMBED_INLINE void run_build_fail(const CargoRunCtx *args)
         const long long line_from_zero = (line > 0LL) ? line - 1LL : 0LL;
         EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = worker,
                    .id = run->named[at].id, .outcome = "failed", .message = message, .message_size = length,
-                   .file = (path[0] != '\0') ? file : NULL, .line_i64 = (path[0] != '\0') ? line_from_zero : -1LL,
+                   .file = (path[0] != '\0') ? file : EMBED_NULL, .line_i64 = (path[0] != '\0') ? line_from_zero : -1LL,
                    .seconds = 0.0);
     }
     EMBED_CALL(cli_test_runs_run_text_internal.test_message_set, CliTestRunsRunTextCtx, .run = run, .text = message,
@@ -3818,12 +3829,12 @@ static void run_worker(void *context)
     const char *const seen = EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
                                         .path = worker->seen, .size_pointer = &seen_size);
     EMBED_CALL(cli_cargo_report_size_out.cargo_failures_each, CliCargoReportSizeOutCfg,
-               .out = (seen != NULL) ? seen : "", .size = seen_size, .each = run_failure_emit, .context = worker);
+               .out = (seen != EMBED_NULL) ? seen : "", .size = seen_size, .each = run_failure_emit, .context = worker);
     if (!EMBED_CALL(cli_test_runs_run_length_internal.test_seen_any, CliTestRunsRunLengthCtx, .run = worker->run,
                     .worker_u32 = worker->index) &&
         !cli_test_stop())
     {
-        EMBED_CALL(run_build_fail, CargoRunCtx, .worker_out = worker, .errors = (errors != NULL) ? errors : "",
+        EMBED_CALL(run_build_fail, CargoRunCtx, .worker_out = worker, .errors = (errors != EMBED_NULL) ? errors : "",
                    .size = errors_size);
     }
     EMBED_CALL(cli_test_runs_text_worker_internal.test_file_let_go, CliTestRunsTextWorkerCtx, .text = errors,
@@ -3878,7 +3889,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     char folder[PATH_MAX_LEN];
     char manifest[PATH_MAX_LEN];
     const embed_word folder_size = cellul.len(&(CatenaFinitaCfg){.src = first->manifest, .cap = POOL_BYTES}) - 10u;
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put_n(&folder_line, first->manifest, folder_size);
     mmgr_line_finish(&folder_line);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->root, .relative = folder, .joined = package);
@@ -3946,7 +3957,8 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "--include-ignored");
     }
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
+               .size = EMBED_SIZEOF(cell->path));
     const PlatformSetting settings[2] = {{"PATH", cell->path}, {"CARGO_TERM_COLOR", "never"}};
     worker->run = run;
     worker->index = run->worker_count;
@@ -3954,7 +3966,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     worker->pytest = 0;
     worker->seen_count = 0u;
     char name[64];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, "cargo-");
     mmgr_line_decimal(&name_line, worker->index, 1u);
     const unsigned long long stem = name_line.at;
@@ -3986,13 +3998,13 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
 // of its own reads it: 1, or 0 with why given
 EMBED_INLINE int run_target_start(const CargoRunCtx *args)
 {
-    CliRunTargetStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cargo_owner);
-    if (cell == NULL)
+    CliRunTargetStartCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_cargo_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = run_target_start_with(args, cell);
     g_platform_guard->buf_release(cell, g_cargo_owner);
     return done;
@@ -4020,13 +4032,13 @@ static int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args)
     // starts
     run_cell_release();
     CliCargoPiece *piece = s_tests.pieces;
-    while (piece != NULL)
+    while (piece != EMBED_NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
     g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
-    s_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    s_tests = (CliCargoTests){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     return started;
 }

@@ -39,7 +39,7 @@ static char s_calls[1024];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -81,10 +81,11 @@ static int shell_start_given(const TerminalShellCfg *args)
     {
         return terminal_shell.start(args);
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_started, .src = (args->folder != NULL) ? args->folder : "(none)", .cap = sizeof(s_started)});
-    VerbaLinea words = {s_started_words, sizeof(s_started_words), 0ULL};
-    for (unsigned int at = 0u; (args->words != NULL) && (args->words[at] != NULL); at += 1u)
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_started,
+                                         .src = (args->folder != EMBED_NULL) ? args->folder : "(none)",
+                                         .cap = EMBED_SIZEOF(s_started)});
+    VerbaLinea words = {s_started_words, EMBED_SIZEOF(s_started_words), 0ULL};
+    for (unsigned int at = 0u; (args->words != EMBED_NULL) && (args->words[at] != EMBED_NULL); at += 1u)
     {
         mmgr_line_ch(&words, '|');
         mmgr_line_put(&words, args->words[at]);
@@ -108,7 +109,7 @@ static void shell_write_given(const TerminalShellCfg *args)
         terminal_shell.write(args);
         return;
     }
-    const unsigned long long room = sizeof(s_sent) - 1u - s_sent_size;
+    const unsigned long long room = EMBED_SIZEOF(s_sent) - 1u - s_sent_size;
     const unsigned long long size = (args->size < room) ? args->size : room;
     memor.cpy(&(MemoriaCfg){.dst = s_sent + s_sent_size, .src = args->bytes, .bytes = size});
     s_sent_size += size;
@@ -144,11 +145,11 @@ static int shell_drain_given(const TerminalShellCfg *args)
     }
     int wrote = 0;
     args->shell->ended = s_marks_ended;
-    if ((s_output != NULL) && (args->xterm != NULL))
+    if ((s_output != EMBED_NULL) && (args->xterm != EMBED_NULL))
     {
         EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = args->xterm,
                    .bytes = (const unsigned char *)s_output, .size = CLI_UNITY_LENGTH(s_output));
-        s_output = NULL;
+        s_output = EMBED_NULL;
         wrote = 1;
     }
     if ((args->shell->state == TERMINAL_SHELL_RUNNING) && (s_drains_left == 0u))
@@ -221,7 +222,7 @@ static int units_take_given(const ClipboardUnitsCtx *args)
 
 static int units_append_given(const SizeTextCtx *args)
 {
-    VerbaLinea line = {s_copied, sizeof(s_copied), CLI_UNITY_LENGTH(s_copied)};
+    VerbaLinea line = {s_copied, EMBED_SIZEOF(s_copied), CLI_UNITY_LENGTH(s_copied)};
     mmgr_line_put_n(&line, args->text, args->size);
     (void)mmgr_line_finish(&line);
     return 1;
@@ -321,7 +322,7 @@ static const char *s_folder_given;
 
 static int is_folder_given(const QueryPathSecondsCtx *args)
 {
-    return ((s_folder_given != NULL) && same(args->path, s_folder_given)) ||
+    return ((s_folder_given != EMBED_NULL) && same(args->path, s_folder_given)) ||
            query_path_seconds_internal.is_folder(args);
 }
 
@@ -346,12 +347,13 @@ static int s_movable_refused;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
-    return s_movable_refused ? NULL : pool_guard()->movable_buf_alloc(size, owner);
+    return s_movable_refused ? EMBED_NULL : pool_guard()->movable_buf_alloc(size, owner);
 }
 
 static const TerminalShellNs s_test_shell = {.start = shell_start_given,
@@ -462,12 +464,12 @@ void setUp(void)
     s_started_words[0] = '\0';
     s_sent[0] = '\0';
     s_sent_size = 0ULL;
-    s_output = NULL;
+    s_output = EMBED_NULL;
     s_end_runs = 0;
     s_drains_left = ~0u;
     s_next = 0ULL;
     s_process = 0;
-    s_room_made = NULL;
+    s_room_made = EMBED_NULL;
     s_take_refused = 0;
     s_copied[0] = '\0';
     s_clipboard = "";
@@ -480,9 +482,9 @@ void setUp(void)
     s_tail_refused = 0;
     s_lines_refused = 0;
     s_cursor_mode = CURSOR_TREE;
-    s_folder_given = NULL;
+    s_folder_given = EMBED_NULL;
     // a tab place that a case left to a shell that never ended goes free for the next case
-    memor.set(&(MemoriaCfg){.dst = s_tab_taken, .val = 0, .bytes = sizeof(s_tab_taken)});
+    memor.set(&(MemoriaCfg){.dst = s_tab_taken, .val = 0, .bytes = EMBED_SIZEOF(s_tab_taken)});
     cli_unity_folder("terminal_home", s_home);
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
@@ -504,7 +506,7 @@ void tearDown(void)
 // the terminal read back with no place stored, its prints' ring ready
 static void restored(void)
 {
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = s_root, .woken = woken_given});
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = s_root, .woken = woken_given});
 }
 
 // the command `name` run with `count` words at `words`: what the call returns
@@ -518,7 +520,7 @@ static int command(const char *name, const char *const *words, unsigned int coun
 static void opened(unsigned int columns, unsigned int rows)
 {
     restored();
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     terminal_tabs_size(&(TerminalTabsCfg){.view = 0u, .columns = columns, .rows = rows});
     (void)terminal_tabs_step();
 }
@@ -546,13 +548,13 @@ static int key(const char *name)
     if (!s_catalog_read)
     {
         char why[512];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         s_catalog_read = EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg);
         TEST_ASSERT_TRUE(s_catalog_read);
     }
-    const char *ran = NULL;
+    const char *ran = EMBED_NULL;
     const int taken = terminal_tabs_key(&(TerminalTabsCfg){.name = name, .command_out = &ran});
-    return taken || ((ran != NULL) && command(ran, NULL, 0u));
+    return taken || ((ran != EMBED_NULL) && command(ran, EMBED_NULL, 0u));
 }
 
 // `text`, a C string, typed where the panel takes the keys: 1 where it does
@@ -564,7 +566,7 @@ static int typed(const char *text)
 // the label of the tab `at` into s_text: 1 where its shell or command ended
 static int tab_label(unsigned int at)
 {
-    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea out = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     const int exited = terminal_tabs_label(&(TerminalTabsCfg){.at = at, .label_out = &out});
     (void)mmgr_line_finish(&out);
     return exited;
@@ -580,13 +582,14 @@ static int pane_of(unsigned int view, TerminalView *pane)
 // their count
 static unsigned long long line_raw(const char *key_text, unsigned long long line)
 {
-    const char *start = NULL;
+    const char *start = EMBED_NULL;
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key_text, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size =
-        ((cell != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
-    const unsigned long long fits = (size < (sizeof(s_text) - 1u)) ? size : (sizeof(s_text) - 1u);
+    const unsigned long long size = ((cell != EMBED_NULL) && (count != 0ULL))
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
+                                        : 0ULL;
+    const unsigned long long fits = (size < (EMBED_SIZEOF(s_text) - 1u)) ? size : (EMBED_SIZEOF(s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = s_text, .src = start, .bytes = fits});
     s_text[fits] = '\0';
     g_platform_guard->buf_release(cell, g_checks_owner);
@@ -625,7 +628,7 @@ static const char *line_characters(const char *key_text, unsigned long long line
 static int pane_holds(unsigned int view, const char *text)
 {
     TerminalView displayed;
-    if (!pane_of(view, &displayed) || (displayed.key == NULL))
+    if (!pane_of(view, &displayed) || (displayed.key == EMBED_NULL))
     {
         return 0;
     }
@@ -652,7 +655,7 @@ static void home_path(const char *name, char *path)
 static void setting_saved(const char *key_text, const char *value)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         state_value_save(&(StateValueCfg){.folder = s_home, .key = key_text, .value = value, .err_msg = &err_msg}));
 }
@@ -715,7 +718,7 @@ void test_a_tab_starts_its_shell_in_its_folder_in_the_form_of_gits_bash_and_else
     }
     // a word past a folder's room leaves the tab with no folder
     static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = EMBED_SIZEOF(s_long) - 1u});
     const char *const long_word[1] = {s_long};
     TEST_ASSERT_TRUE(command("new", long_word, 1u));
     TEST_ASSERT_EQUAL_STRING("/tree/top", s_started);
@@ -731,7 +734,7 @@ void test_a_shell_that_does_not_start_says_why_on_its_tab(void)
 void test_a_reason_past_its_room_writes_nothing_on_the_tab(void)
 {
     static char s_why[ERR_MSG_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_why, .val = 'w', .bytes = sizeof(s_why) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_why, .val = 'w', .bytes = EMBED_SIZEOF(s_why) - 1u});
     s_start_fails = 1;
     s_start_why = s_why;
     opened(80u, 24u);
@@ -765,7 +768,7 @@ void test_a_tab_with_no_orior_folder_stores_no_text(void)
     // a press in its pane, a wheel on it and a copy find no text
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u, .clicks = 1u});
     terminal_tabs_wheel(&(TerminalTabsCfg){.view = 0u, .notches = -3});
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-chosen"}));
     // a key goes to the shell with no view to take to the rows
     TEST_ASSERT_TRUE(typed("x"));
@@ -790,7 +793,7 @@ void test_the_settings_name_the_tabs_folder_and_lines_and_the_defaults_fill_an_e
 void test_a_folder_setting_past_a_paths_room_stores_no_text(void)
 {
     static char s_folder[PATH_MAX_LEN - 2u];
-    memor.set(&(MemoriaCfg){.dst = s_folder, .val = 'f', .bytes = sizeof(s_folder) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_folder, .val = 'f', .bytes = EMBED_SIZEOF(s_folder) - 1u});
     s_folder[0] = '/';
     setting_saved("terminal.folder", s_folder);
     opened(80u, 24u);
@@ -802,12 +805,12 @@ void test_a_folder_setting_past_a_paths_room_stores_no_text(void)
 void test_a_history_with_no_line_end_gets_one_and_a_long_one_is_read_by_its_tail(void)
 {
     static char s_history[5000];
-    memor.set(&(MemoriaCfg){.dst = s_history, .val = 'h', .bytes = sizeof(s_history)});
+    memor.set(&(MemoriaCfg){.dst = s_history, .val = 'h', .bytes = EMBED_SIZEOF(s_history)});
     s_history[99] = '\n';
-    history_written(s_history, sizeof(s_history));
+    history_written(s_history, EMBED_SIZEOF(s_history));
     opened(80u, 24u);
     // the line end that the file lacked, and the 23 more rows of the 24
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_history) + 24ULL, history_size());
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_history) + 24ULL, history_size());
     TerminalView pane;
     TEST_ASSERT_TRUE(pane_of(0u, &pane));
     TEST_ASSERT_EQUAL_UINT64(2ULL, pane.xterm_line);
@@ -825,11 +828,11 @@ void test_a_tail_that_cannot_be_read_counts_as_no_empty_line(void)
 void test_a_history_whose_empty_lines_fill_the_rows_gets_no_more_and_tall_rows_take_two_runs(void)
 {
     static char s_ends[40];
-    memor.set(&(MemoriaCfg){.dst = s_ends, .val = '\n', .bytes = sizeof(s_ends)});
+    memor.set(&(MemoriaCfg){.dst = s_ends, .val = '\n', .bytes = EMBED_SIZEOF(s_ends)});
     s_ends[0] = 'x';
-    history_written(s_ends, sizeof(s_ends));
+    history_written(s_ends, EMBED_SIZEOF(s_ends));
     opened(80u, 24u);
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_ends), history_size());
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_ends), history_size());
     terminal_tabs_end();
     // a tab of 100 rows, more than one run of line ends
     history_written("", 0ULL);
@@ -909,7 +912,7 @@ void test_output_past_the_edits_of_a_rest_goes_through_to_the_file_at_once(void)
 void test_a_tab_killed_removes_its_file_and_one_closed_as_the_window_ends_keeps_it(void)
 {
     opened(80u, 24u);
-    TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+    TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(
         cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " remove", .other_cap = POOL_BYTES}));
     // the last tab gone, the panel closes on a fresh one
@@ -934,7 +937,7 @@ void test_a_copy_writes_the_chosen_text_of_the_view_to_the_clipboard_whichever_w
     s_anchor = (Position){0ULL, 1ULL};
     s_cursor = (Position){1ULL, 1ULL};
     TEST_ASSERT_TRUE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-chosen"}));
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("b\xf0\x9f\x98\x80"
                              "cd\nx",
                              s_copied);
@@ -960,11 +963,11 @@ void test_a_copy_from_past_a_lines_end_copies_nothing_and_one_chosen_back_over_l
     s_cursor_mode = CURSOR_GIVEN;
     s_anchor = (Position){0ULL, 50ULL};
     s_cursor = (Position){1ULL, 1ULL};
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_copied);
     s_anchor = (Position){1ULL, 1ULL};
     s_cursor = (Position){0ULL, 1ULL};
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("b\xf0\x9f\x98\x80"
                              "cd\nx",
                              s_copied);
@@ -977,12 +980,12 @@ void test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing(
 {
     // no tab, before the panel ever opens
     restored();
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-chosen"}));
     copy_ready();
     // a cursor that the view does not give, and one on its anchor
     s_cursor_mode = CURSOR_FAILS;
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     s_cursor_mode = CURSOR_GIVEN;
     s_anchor = (Position){0ULL, 1ULL};
     s_cursor = (Position){0ULL, 1ULL};
@@ -993,10 +996,10 @@ void test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing(
     // lines that the document does not give, and a clipboard that refuses the take
     s_cursor = (Position){1ULL, 1ULL};
     s_lines_refused = 1;
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     s_lines_refused = 0;
     s_take_refused = 1;
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_copied);
     TEST_ASSERT_FALSE(
         cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " put", .other_cap = POOL_BYTES}));
@@ -1046,18 +1049,18 @@ void test_a_pane_scrolled_back_stays_there_as_it_resizes_and_a_key_takes_it_to_t
 void test_a_tab_takes_the_least_number_free_and_none_comes_past_the_places(void)
 {
     opened(80u, 24u);
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_TAB_CLOSE, .index = 1u});
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     (void)tab_label(2u);
     TEST_ASSERT_EQUAL_STRING("3 shell", s_text);
     TEST_ASSERT_EQUAL_UINT(2u, s_terminal.tab[2]->number);
     while (terminal_tabs_panel().tabs < TERMINAL_TABS_MAX)
     {
-        TEST_ASSERT_TRUE(command("new", NULL, 0u));
+        TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     }
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(TERMINAL_TABS_MAX, terminal_tabs_panel().tabs);
     const char *const words[1] = {"x"};
     TEST_ASSERT_FALSE(terminal_tabs_run(&(TerminalTabsCfg){.name = "top", .words = words, .count = 1u}));
@@ -1072,17 +1075,17 @@ void test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end(vo
     // the closed tabs wait for their shells, TERMINAL_CLOSING at most
     for (unsigned int at = 0u; at < TERMINAL_CLOSING; at += 1u)
     {
-        TEST_ASSERT_TRUE(command("new", NULL, 0u));
-        TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+        TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+        TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     }
     TEST_ASSERT_EQUAL_UINT(TERMINAL_CLOSING, s_terminal.closings);
     // the tabs and the closed tabs fill the places together, and a new tab finds none
     while (terminal_tabs_panel().tabs < (TERMINAL_TABS_MAX - TERMINAL_CLOSING))
     {
-        TEST_ASSERT_TRUE(command("new", NULL, 0u));
+        TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     }
     const unsigned int tabs = terminal_tabs_panel().tabs;
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(tabs, terminal_tabs_panel().tabs);
     // the next wakes come from the shells' own and from the place's rest, the earliest first
     s_next = s_now + 5ULL;
@@ -1091,29 +1094,29 @@ void test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end(vo
     TEST_ASSERT_EQUAL_UINT64(s_terminal.place_ms, terminal_tabs_next_ms());
     // a close past the closed tabs' room waits for the shell, which ends at the second drain
     s_drains_left = 1u;
-    TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+    TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(
         cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " pause", .other_cap = POOL_BYTES}));
     // a shell with a process that never ends: the wait is the system's, until the window's end waits no longer
     s_drains_left = ~0u;
     s_process = 1;
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+    TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(cellul.has(
         &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " ended-within", .other_cap = POOL_BYTES}));
     // a shell whose process ended while its pipe still reads: the wait is a pause
     s_marks_ended = 1;
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+    TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(
         cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " pause", .other_cap = POOL_BYTES}));
     TEST_ASSERT_FALSE(cellul.has(
         &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " ended-within", .other_cap = POOL_BYTES}));
     // the shells end at their next drain, and their places go free
     s_drains_left = 0u;
-    (void)drained(NULL);
+    (void)drained(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, s_terminal.closings);
 }
 
@@ -1124,21 +1127,21 @@ void test_with_every_place_taken_a_split_adds_no_tab_and_keys_find_no_tab(void)
     s_end_runs = 1;
     while (s_terminal.closings < TERMINAL_CLOSING)
     {
-        TEST_ASSERT_TRUE(command("new", NULL, 0u));
-        TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+        TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+        TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     }
-    while (memor.chr(&(MemoriaCfg){.src = s_tab_taken, .bytes = TERMINAL_TABS_MAX, .val = 0u}) != NULL)
+    while (memor.chr(&(MemoriaCfg){.src = s_tab_taken, .bytes = TERMINAL_TABS_MAX, .val = 0u}) != EMBED_NULL)
     {
-        TEST_ASSERT_TRUE(command("new", NULL, 0u));
-        TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+        TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+        TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     }
     TEST_ASSERT_EQUAL_UINT(1u, terminal_tabs_panel().tabs);
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(-1, terminal_tabs_panel().beside);
     // the last tab closed, and the fresh one finds no place
-    TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+    TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, terminal_tabs_panel().tabs);
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}));
     s_sent_size = 0ULL;
     s_sent[0] = '\0';
@@ -1150,8 +1153,8 @@ void test_with_every_place_taken_a_split_adds_no_tab_and_keys_find_no_tab(void)
 void test_a_tab_shown_takes_the_place_of_the_one_beside_where_that_one_takes_the_keys(void)
 {
     opened(80u, 24u);
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     TerminalPanel panel = terminal_tabs_panel();
     TEST_ASSERT_EQUAL_INT(0, panel.displayed);
     TEST_ASSERT_EQUAL_INT(2, panel.beside);
@@ -1175,9 +1178,9 @@ void test_a_tab_shown_takes_the_place_of_the_one_beside_where_that_one_takes_the
 void test_a_close_moves_the_tabs_after_it_and_the_one_beside_takes_the_place_of_one_closed(void)
 {
     opened(80u, 24u);
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     TerminalPanel panel = terminal_tabs_panel();
     TEST_ASSERT_EQUAL_INT(2, panel.displayed);
     TEST_ASSERT_EQUAL_INT(0, panel.beside);
@@ -1188,7 +1191,7 @@ void test_a_close_moves_the_tabs_after_it_and_the_one_beside_takes_the_place_of_
     TEST_ASSERT_EQUAL_INT(1, panel.displayed);
     TEST_ASSERT_EQUAL_INT(-1, panel.beside);
     // split again, and the one displayed closed: the one beside takes its place
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     panel = terminal_tabs_panel();
     TEST_ASSERT_EQUAL_INT(0, panel.beside);
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_TAB_CLOSE, .index = 1u});
@@ -1224,7 +1227,7 @@ void test_a_shell_that_ended_starts_again_at_the_next_key_and_an_empty_text_send
 {
     opened(80u, 24u);
     s_drains_left = 0u;
-    (void)drained(NULL);
+    (void)drained(EMBED_NULL);
     TEST_ASSERT_TRUE(tab_label(0u));
     s_drains_left = ~0u;
     s_calls[0] = '\0';
@@ -1234,18 +1237,18 @@ void test_a_shell_that_ended_starts_again_at_the_next_key_and_an_empty_text_send
     TEST_ASSERT_EQUAL_STRING(" start", s_calls);
     TEST_ASSERT_EQUAL_STRING("ls", s_sent);
     // Clear sends Ctrl+L to a running shell, and nothing to one that ended
-    TEST_ASSERT_TRUE(command("clear", NULL, 0u));
+    TEST_ASSERT_TRUE(command("clear", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("ls\x0c", s_sent);
     s_drains_left = 0u;
-    (void)drained(NULL);
-    TEST_ASSERT_TRUE(command("clear", NULL, 0u));
+    (void)drained(EMBED_NULL);
+    TEST_ASSERT_TRUE(command("clear", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("ls\x0c", s_sent);
 }
 
 void test_a_key_into_a_tab_with_no_size_starts_no_shell_and_goes_to_it_as_it_is(void)
 {
     restored();
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(typed("a"));
     TEST_ASSERT_TRUE(key("Up"));
     TEST_ASSERT_EQUAL_STRING("", s_started);
@@ -1266,14 +1269,14 @@ void test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_progra
     TEST_ASSERT_TRUE(command("terminal-paste", ended, 1u));
     TEST_ASSERT_EQUAL_STRING("end\r", s_sent);
     static char s_word[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'w', .bytes = sizeof(s_word) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'w', .bytes = EMBED_SIZEOF(s_word) - 1u});
     const char *const long_words[1] = {s_word};
     s_sent_size = 0ULL;
     s_sent[0] = '\0';
     TEST_ASSERT_TRUE(command("terminal-paste", long_words, 1u));
     TEST_ASSERT_EQUAL_STRING("", s_sent);
     static char s_huge[TERMINAL_PASTE_MAX + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_huge, .val = 'p', .bytes = sizeof(s_huge) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_huge, .val = 'p', .bytes = EMBED_SIZEOF(s_huge) - 1u});
     s_clipboard = s_huge;
     TEST_ASSERT_TRUE(key("Ctrl+Shift+V"));
     TEST_ASSERT_EQUAL_STRING("", s_sent);
@@ -1287,7 +1290,7 @@ void test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_progra
     s_sent_size = 0ULL;
     s_sent[0] = '\0';
     s_clipboard = "";
-    TEST_ASSERT_TRUE(command("terminal-paste", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-paste", EMBED_NULL, 0u));
     s_refused_size = TERMINAL_PASTE_MAX;
     TEST_ASSERT_TRUE(command("terminal-paste", words, 1u));
     TEST_ASSERT_EQUAL_STRING("", s_sent);
@@ -1296,10 +1299,10 @@ void test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_progra
 void test_a_paste_with_no_tab_sends_nothing(void)
 {
     restored();
-    TEST_ASSERT_TRUE(command("clear", NULL, 0u));
+    TEST_ASSERT_TRUE(command("clear", EMBED_NULL, 0u));
     const char *const words[1] = {"one"};
     TEST_ASSERT_TRUE(command("terminal-paste", words, 1u));
-    TEST_ASSERT_TRUE(command("kill", NULL, 0u));
+    TEST_ASSERT_TRUE(command("kill", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, terminal_tabs_panel().tabs);
     TEST_ASSERT_EQUAL_STRING("", s_sent);
 }
@@ -1375,7 +1378,7 @@ void test_a_run_starts_its_program_with_its_words_on_a_tab_of_its_own(void)
     TEST_ASSERT_FALSE(
         terminal_tabs_run(&(TerminalTabsCfg){.name = "top", .words = s_many, .count = TERMINAL_RUN_WORDS}));
     static char s_long[TERMINAL_RUN_BYTES];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = EMBED_SIZEOF(s_long) - 1u});
     const char *const long_words[1] = {s_long};
     TEST_ASSERT_FALSE(terminal_tabs_run(&(TerminalTabsCfg){.name = "top", .words = long_words, .count = 1u}));
     TEST_ASSERT_EQUAL_UINT(1u, terminal_tabs_panel().tabs);
@@ -1481,7 +1484,7 @@ void test_a_print_to_a_full_ring_waits_for_room(void)
 
 void test_a_print_with_no_wake_of_the_window_still_waits_for_the_step(void)
 {
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = s_root, .woken = NULL});
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = s_root, .woken = EMBED_NULL});
     unsigned int number = 0u;
     TEST_ASSERT_TRUE(terminal_tabs_printed(&(TerminalTabsCfg){.name = "make", .number_out = &number}));
     terminal_tabs_size(&(TerminalTabsCfg){.view = 0u, .columns = 80u, .rows = 24u});
@@ -1494,7 +1497,7 @@ void test_a_print_with_no_wake_of_the_window_still_waits_for_the_step(void)
 void test_a_print_before_the_terminal_restores_goes_nowhere(void)
 {
     EmbedTicketRingSlot *const slots = s_prints.slots;
-    s_prints.slots = NULL;
+    s_prints.slots = EMBED_NULL;
     printed_text(1u, "early");
     s_prints.slots = slots;
     TEST_ASSERT_EQUAL_STRING("", s_calls);
@@ -1504,7 +1507,7 @@ void test_a_printed_tab_with_a_name_past_its_room_does_not_open(void)
 {
     restored();
     static char s_name[TERMINAL_RUN_BYTES + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = EMBED_SIZEOF(s_name) - 1u});
     unsigned int number = 0u;
     TEST_ASSERT_FALSE(terminal_tabs_printed(&(TerminalTabsCfg){.name = s_name, .number_out = &number}));
     TEST_ASSERT_EQUAL_UINT(0u, terminal_tabs_panel().tabs);
@@ -1515,12 +1518,12 @@ void test_a_printed_tab_with_a_name_past_its_room_does_not_open(void)
 void test_the_commands_open_and_close_the_panel_and_an_unknown_one_is_no_command(void)
 {
     restored();
-    TEST_ASSERT_TRUE(command("terminal-view", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-view", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(terminal_tabs_panel().open);
-    TEST_ASSERT_TRUE(command("terminal-close", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-close", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(terminal_tabs_panel().open);
     TEST_ASSERT_FALSE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}));
-    TEST_ASSERT_FALSE(command("terminal-nowhere", NULL, 0u));
+    TEST_ASSERT_FALSE(command("terminal-nowhere", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-nowhere"}));
     // the menu's rows, a line among them
     const CommandLineItem *const rows = terminal_tabs_menu();
@@ -1531,7 +1534,7 @@ void test_the_commands_open_and_close_the_panel_and_an_unknown_one_is_no_command
 void test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them(void)
 {
     opened(80u, 24u);
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     // the pane that has the keys keeps them
     TEST_ASSERT_FALSE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u}));
     // the other pane takes them
@@ -1543,7 +1546,7 @@ void test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them(v
     TEST_ASSERT_TRUE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANEL}));
     TEST_ASSERT_FALSE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANEL}));
     // the second pane with nothing beside the one displayed
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u}));
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u});
     // the new tab's press adds a tab
@@ -1558,7 +1561,7 @@ void test_a_press_on_a_pane_takes_the_keys_back_where_the_panel_is_closed_or_los
     terminal_tabs_size(&(TerminalTabsCfg){.view = 0u, .columns = 80u, .rows = 24u});
     TEST_ASSERT_EQUAL_STRING("", s_started);
     TEST_ASSERT_TRUE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANEL});
     TEST_ASSERT_TRUE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
     TEST_ASSERT_TRUE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}));
@@ -1576,7 +1579,7 @@ void test_a_drag_in_a_pane_moves_the_choice_until_the_pointer_goes_up(void)
     TEST_ASSERT_TRUE(terminal_tabs_pointer(&(TerminalTabsPressCfg){.row = 1u, .column = 1u, .up = 1}));
     TEST_ASSERT_FALSE(terminal_tabs_pointer(&(TerminalTabsPressCfg){.row = 1u, .column = 1u}));
     TEST_ASSERT_TRUE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-chosen"}));
-    TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
+    TEST_ASSERT_TRUE(command("terminal-copy", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("b\xf0\x9f\x98\x80"
                              "cd\nx",
                              s_copied);
@@ -1597,8 +1600,9 @@ void test_the_place_goes_into_the_store_once_it_rests_and_not_before_the_termina
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
     char place[256];
     TEST_ASSERT_EQUAL_STRING(
-        "1 1 0 300\n1 \n", state_entry_value(&(StateEntryCfg){
-                               .entries = &entries, .key = "terminal.place", .out = place, .capacity = sizeof(place)}));
+        "1 1 0 300\n1 \n",
+        state_entry_value(&(StateEntryCfg){
+            .entries = &entries, .key = "terminal.place", .out = place, .capacity = EMBED_SIZEOF(place)}));
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     // the place with no cell, or no orior's folder, stays out of the store until the end stores it
     terminal_tabs_height(&(TerminalTabsCfg){.height = 310u});
@@ -1618,15 +1622,16 @@ void test_the_place_goes_into_the_store_once_it_rests_and_not_before_the_termina
     (void)terminal_tabs_step();
     entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
     TEST_ASSERT_EQUAL_STRING(
-        "1 1 0 320\n1 \n", state_entry_value(&(StateEntryCfg){
-                               .entries = &entries, .key = "terminal.place", .out = place, .capacity = sizeof(place)}));
+        "1 1 0 320\n1 \n",
+        state_entry_value(&(StateEntryCfg){
+            .entries = &entries, .key = "terminal.place", .out = place, .capacity = EMBED_SIZEOF(place)}));
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
 void test_a_place_read_back_skips_tabs_of_no_number_a_number_past_its_room_and_a_number_twice(void)
 {
     static char s_place[PATH_MAX_LEN + 256u];
-    VerbaLinea line = {s_place, sizeof(s_place), 0ULL};
+    VerbaLinea line = {s_place, EMBED_SIZEOF(s_place), 0ULL};
     mmgr_line_put(&line, "0 9 9 99999\n0 a\n70000 b\n5 c\n5 d\n99999999999 e\n7 ");
     for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
@@ -1667,7 +1672,7 @@ void test_a_place_read_back_with_one_tab_beside_itself_shows_it_alone(void)
 void test_a_place_read_back_with_more_tabs_than_places_keeps_those_that_fit(void)
 {
     static char s_place[64u + (TERMINAL_TABS_MAX + 2u) * 8u];
-    VerbaLinea line = {s_place, sizeof(s_place), 0ULL};
+    VerbaLinea line = {s_place, EMBED_SIZEOF(s_place), 0ULL};
     mmgr_line_put(&line, "0 0 0 200\n");
     for (unsigned int at = 1u; at <= (TERMINAL_TABS_MAX + 1u); at += 1u)
     {
@@ -1684,7 +1689,7 @@ void test_a_place_with_no_cell_to_read_into_reads_back_nothing(void)
 {
     setting_saved("terminal.place", "1 1 0 200\n1 a\n");
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
-    s_refused_size = sizeof("1 1 0 200\n1 a\n");
+    s_refused_size = EMBED_SIZEOF("1 1 0 200\n1 a\n");
     terminal_tabs_restore(&(TerminalTabsCfg){.entries = &entries, .root = s_root, .woken = woken_given});
     s_refused_size = 0u;
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
@@ -1712,7 +1717,7 @@ void test_the_next_wake_is_the_earliest_of_the_places_rest_the_shells_look_and_t
 void test_the_end_closes_the_tabs_with_shells_that_run_and_leaves_none(void)
 {
     opened(80u, 24u);
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
     s_end_runs = 1;
     s_drains_left = 0u;
     terminal_tabs_end();
@@ -1745,12 +1750,12 @@ static void terminal_ended(void)
     terminal_tabs_end();
 }
 
-// the values stored in orior's folder, read as the window reads them as it starts: their cell NULL where the read
+// the values stored in orior's folder, read as the window reads them as it starts: their cell EMBED_NULL where the read
 // finds none
 static StateEntries entries_read(void)
 {
     char folder[PATH_MAX_LEN];
-    const StateEntries none = {NULL, NULL, 0u};
+    const StateEntries none = {EMBED_NULL, EMBED_NULL, 0u};
     return EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder)
                ? state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_checks_owner})
                : none;
@@ -1761,7 +1766,7 @@ static void place_restored(void)
 {
     StateEntries entries = entries_read();
     TEST_ASSERT_NOT_NULL(entries.cell);
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = &entries, .root = NULL});
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = &entries, .root = EMBED_NULL});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
@@ -1781,7 +1786,7 @@ static int menu_item_checked(const CommandLineItem *item)
 static void menus_answered(void)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     menus_answers(&(MenusOpenCfg){.disabled = menu_item_disabled, .checked = menu_item_checked});
 }
@@ -1828,15 +1833,15 @@ static void menus_key(const char *name)
     (void)command_line_menus_key(&(MenusCfg){.name = name, .chosen = &chosen, .chose = &chose});
     if (chose)
     {
-        TEST_ASSERT_TRUE(command(chosen.command, NULL, 0u));
+        TEST_ASSERT_TRUE(command(chosen.command, EMBED_NULL, 0u));
     }
 }
 
 void test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes(void)
 {
     s_real = 1;
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = NULL});
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = EMBED_NULL});
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     terminal_tabs_size(&(TerminalTabsCfg){.view = 0u, .columns = 80u, .rows = 24u});
     const TerminalPanel opened_panel = terminal_tabs_panel();
     TEST_ASSERT_TRUE(opened_panel.open);
@@ -1881,10 +1886,10 @@ void test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_
 void test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts(void)
 {
     s_real = 1;
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = NULL});
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
-    TEST_ASSERT_TRUE(command("new", NULL, 0u));
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = EMBED_NULL});
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(command("new", EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     terminal_tabs_height(&(TerminalTabsCfg){.height = 300u});
     const TerminalPanel before = terminal_tabs_panel();
     const int displayed = before.displayed;
@@ -1916,7 +1921,7 @@ void test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     // the place as the window stores it: open, the first tab displayed and none beside, the height, then a tab a line
     char place[PATH_MAX_LEN + 64u];
-    VerbaLinea place_line = {place, sizeof(place), 0ULL};
+    VerbaLinea place_line = {place, EMBED_SIZEOF(place), 0ULL};
     mmgr_line_put(&place_line, "1 1 0 256\n1 ");
     mmgr_line_put(&place_line, folder);
     mmgr_line_ch(&place_line, '\n');
@@ -1939,11 +1944,13 @@ void test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_
     char terminals[PATH_MAX_LEN];
     home_path("terminals", terminals);
     TEST_ASSERT_EQUAL_STRING(
-        terminals, state_entry_value(&(StateEntryCfg){
-                       .entries = &settings, .key = "terminal.folder", .out = setting, .capacity = sizeof(setting)}));
+        terminals,
+        state_entry_value(&(StateEntryCfg){
+            .entries = &settings, .key = "terminal.folder", .out = setting, .capacity = EMBED_SIZEOF(setting)}));
     TEST_ASSERT_EQUAL_STRING(
-        "10000", state_entry_value(&(StateEntryCfg){
-                     .entries = &settings, .key = "terminal.lines", .out = setting, .capacity = sizeof(setting)}));
+        "10000",
+        state_entry_value(&(StateEntryCfg){
+            .entries = &settings, .key = "terminal.lines", .out = setting, .capacity = EMBED_SIZEOF(setting)}));
     state_entries_release(&(StateEntriesCfg){.entries = &settings});
     // the panel opens as it was, without the keys, which a press in its pane gives it
     TEST_ASSERT_FALSE(terminal_tabs_panel().keys);
@@ -1971,8 +1978,8 @@ void test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_
 {
     s_real = 1;
     menus_answered();
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = NULL});
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = EMBED_NULL});
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     terminal_menu_opened();
     CommandLineItem split;
     CommandLineItem toggle;
@@ -1982,7 +1989,7 @@ void test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_
                               "Split Terminal is off with one shell displayed");
     TEST_ASSERT_EQUAL_STRING_MESSAGE("", toggle.checks, "Toggle Terminal is neither on nor off");
     menus_close(&(MenusCfg){.level = 0u});
-    TEST_ASSERT_TRUE(command("split", NULL, 0u));
+    TEST_ASSERT_TRUE(command("split", EMBED_NULL, 0u));
     terminal_menu_opened();
     menu_row("Split Terminal", &split);
     TEST_ASSERT_TRUE_MESSAGE(menus_checked(&(MenusCfg){.rows = &split}),
@@ -1995,8 +2002,8 @@ void test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_th
 {
     s_real = 1;
     menus_answered();
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = NULL});
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = EMBED_NULL});
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     terminal_menu_asked(300, 400);
     TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, menus_open_title(), "a menu asked for is under no title of the bar");
@@ -2046,10 +2053,10 @@ void test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_th
 void test_the_panel_takes_the_keys_as_it_opens_and_a_press_elsewhere_takes_them_away(void)
 {
     s_real = 1;
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = NULL});
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = EMBED_NULL});
     TEST_ASSERT_FALSE_MESSAGE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}),
                               "a panel closed takes no keys");
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE_MESSAGE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}),
                              "the panel opened takes the keys");
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = 0u});
@@ -2063,8 +2070,8 @@ void test_the_panels_next_timer_is_its_running_shells_look_and_the_wheel_stays_o
 {
     static TerminalShell s_idle;
     s_real = 1;
-    terminal_tabs_restore(&(TerminalTabsCfg){.entries = NULL, .root = NULL});
-    TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
+    terminal_tabs_restore(&(TerminalTabsCfg){.entries = EMBED_NULL, .root = EMBED_NULL});
+    TEST_ASSERT_TRUE(command("toggle", EMBED_NULL, 0u));
     terminal_tabs_size(&(TerminalTabsCfg){.view = 0u, .columns = 80u, .rows = 24u});
     const unsigned long long now_ms = clock_milliseconds();
     const unsigned long long next_ms = terminal_tabs_next_ms();

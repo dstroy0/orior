@@ -89,7 +89,7 @@ EMBED_INLINE int cli_alloc(const ArchiveDeflateCtx *args)
 
 EMBED_INLINE void cli_huffman_get(const ArchiveDeflateCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->huffman->counts, .val = 0, .bytes = sizeof(args->huffman->counts)});
+    memor.set(&(MemoriaCfg){.dst = args->huffman->counts, .val = 0, .bytes = EMBED_SIZEOF(args->huffman->counts)});
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         args->huffman->counts[args->lengths[at] & 15u] += 1u;
@@ -282,7 +282,7 @@ static int cli_block_fixed(const ArchiveDeflateCtx *args)
     memor.set(&(MemoriaCfg){.dst = lengths + 256, .val = 7, .bytes = 24u});
     memor.set(&(MemoriaCfg){.dst = lengths + 280, .val = 8, .bytes = 8u});
     unsigned char fives[30];
-    memor.set(&(MemoriaCfg){.dst = fives, .val = 5, .bytes = sizeof(fives)});
+    memor.set(&(MemoriaCfg){.dst = fives, .val = 5, .bytes = EMBED_SIZEOF(fives)});
     EMBED_CALL(cli_huffman_get, ArchiveDeflateCtx, .lengths = lengths, .count = 288u, .huffman = &s_literals);
     EMBED_CALL(cli_huffman_get, ArchiveDeflateCtx, .lengths = fives, .count = 30u, .huffman = &s_distances);
     return EMBED_CALL(cli_codes, ArchiveDeflateCtx, .bits = args->bits, .out = args->out, .capacity = args->capacity,
@@ -372,7 +372,7 @@ static int cli_block_dynamic(const ArchiveDeflateCtx *args)
     distances += 1u;
     code_lengths += 4u;
     unsigned char lengths[19];
-    memor.set(&(MemoriaCfg){.dst = lengths, .val = 0, .bytes = sizeof(lengths)});
+    memor.set(&(MemoriaCfg){.dst = lengths, .val = 0, .bytes = EMBED_SIZEOF(lengths)});
     unsigned int at = 0u;
     while (done && (at < code_lengths) && (at < 19u))
     {

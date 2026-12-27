@@ -66,7 +66,7 @@ int order_load(const OrderStack *stack, const unsigned int *field_bits, const un
                unsigned int fields, unsigned int in_limbs, const unsigned int *outputs, unsigned int output_count,
                const EngineRecordTable *tables, unsigned int table_count, OrderLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     unsigned int member_limbs[ENGINE_RECORD_MEMBERS_MAX] = {in_limbs, 0u, 0u};
     const KeymathRecordRequest encode_request = {stack->steps, stack->count, field_bits,    fields,
                                                  1u,           outputs,      output_count,  tables,
@@ -85,7 +85,7 @@ int order_load(const OrderStack *stack, const unsigned int *field_bits, const un
     if (s_order_counting != 0)
     {
         order_count(cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
@@ -111,39 +111,45 @@ void order_run(OrderLoaded *loaded, const unsigned int *atoms, unsigned int coun
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
-                                         host_out,        &loaded->error};
+    const CycleRecordHostRequest host = {
+        &loaded->layout, {atoms, EMBED_NULL, EMBED_NULL}, {count, 0ULL, 0ULL}, EMBED_NULL, count, host_out,
+        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     if (s_order_counting != 0)
     {
         // the record, the atoms and the records of the run, and the cells of the run
         order_count(cycle_record_bytes(&loaded->layout) +
-                    platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
-                    platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                    platform_cell_bytes((unsigned long long)count * in_limbs * EMBED_SIZEOF(unsigned int)) +
+                    platform_cell_bytes((unsigned long long)count * out_limbs * EMBED_SIZEOF(unsigned int)) +
                     cycle_record_run_bytes(out_limbs, count));
         if (*host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int));
         }
         *device_ran = *host_ran;
         return;
     }
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
+    int ok =
+        (platform_device_room_taken((embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+        (platform_device_room_taken((embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_record)) &&
+        (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
-            &loaded->error};
+        const CycleRecordRunRequest run = {loaded->record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {count, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           count,
+                                           device_record,
+                                           &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok && (platform_device_crossed_out(device_out, device_record,
-                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
+                                                (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
@@ -250,16 +256,17 @@ void order_both_ways(OrderResults *results)
     const unsigned int count = ORDER_TEST_WORDS + 1u + (ORDER_TEST_FLOORS * ORDER_TEST_FLOOR_STEPS);
     const unsigned int output_count = ORDER_TEST_WORDS * ORDER_TEST_FLOORS;
     const unsigned int span = (2u * ORDER_TEST_DEPTH) + 1u;
-    OrderStack stack = {(EngineRecordStep *)platform_cell_cleared(
-                            count, sizeof(EngineRecordStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+    OrderStack stack = {(EngineRecordStep *)platform_cell_cleared(count, EMBED_SIZEOF(EngineRecordStep),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY),
                         0u};
     unsigned int *const outputs = (unsigned int *)platform_cell_taken(
-        (embed_word)output_count * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int *const floor_order = (int *)platform_cell_taken((embed_word)ORDER_TEST_FLOORS * sizeof(int),
+        (embed_word)output_count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const floor_order = (int *)platform_cell_taken((embed_word)ORDER_TEST_FLOORS * EMBED_SIZEOF(int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OrderState *const states = (OrderState *)platform_cell_taken(
-        (embed_word)span * sizeof(OrderState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((stack.steps == NULL) || (outputs == NULL) || (floor_order == NULL) || (states == NULL))
+        (embed_word)span * EMBED_SIZEOF(OrderState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((stack.steps == EMBED_NULL) || (outputs == EMBED_NULL) || (floor_order == EMBED_NULL) || (states == EMBED_NULL))
     {
         order_check(results, 0, "the orders' program is allocated");
         platform_cell_released(stack.steps, platform_place_g_program_owner);
@@ -303,7 +310,7 @@ void order_both_ways(OrderResults *results)
     }
     OrderLoaded loaded;
     const int loads = order_load(&stack, field_bits, field_offset, ORDER_TEST_WORDS, ORDER_TEST_WORDS, outputs,
-                                 output_count, NULL, 0u, &loaded);
+                                 output_count, EMBED_NULL, 0u, &loaded);
     order_check(results, loads, "the orders' stack encodes, arranges with reuse and loads");
     if (loads == 0)
     {
@@ -316,13 +323,15 @@ void order_both_ways(OrderResults *results)
     const unsigned int lanes = ORDER_TEST_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((embed_word)lanes * ORDER_TEST_WORDS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * ORDER_TEST_WORDS, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int buffers = (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
         // a, b and d in edge cases; the counter starts at order 0
@@ -363,7 +372,7 @@ void order_both_ways(OrderResults *results)
             OrderState next = states[at];
             order_forward_cpu(&next);
             step = step && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &next, .other = &states[at + 1u],
-                                       .bytes = sizeof(OrderState)) == 0);
+                                       .bytes = EMBED_SIZEOF(OrderState)) == 0);
         }
         steps_ok += (step != 0) ? 1u : 0u;
         const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
@@ -418,7 +427,7 @@ void order_both_ways(OrderResults *results)
     order_check(results,
                 (host_ran != 0) && (device_ran != 0) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0),
+                                .bytes = (embed_word)lanes * out_limbs * EMBED_SIZEOF(unsigned int)) == 0),
                 "the orders' device records equal the host's word for word");
     order_check(results, steps_ok == lanes, "G carries every order to the next from -K to K, so G^-1 inverts it");
     order_check(results, visits_ok == lanes, "every visit to order k contains the CPU's G^k(x), whichever way it came");

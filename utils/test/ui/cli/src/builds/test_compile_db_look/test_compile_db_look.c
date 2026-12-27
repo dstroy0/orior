@@ -91,7 +91,7 @@ static void entry_written(VerbaLinea *line, const char *built, const char *sourc
                           const char *const *flags, unsigned int count)
 {
     char file[PATH_MAX_LEN];
-    VerbaLinea named = {file, sizeof(file), 0ULL};
+    VerbaLinea named = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put(&named, source);
     mmgr_line_put(&named, "/src/");
     mmgr_line_put(&named, name);
@@ -143,7 +143,7 @@ static void cmake_refreshed(void)
     forward_slashed(s_cmake_dir, s_source);
     forward_slashed(build, s_built);
     cli_unity_file(reply, "index-2026-01-01T00-00-00-0000.json", s_index);
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "{\"paths\": {\"source\": ");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = s_source,
                .length = CLI_UNITY_LENGTH(s_source));
@@ -214,7 +214,7 @@ void test_a_cmake_reply_releases_each_source_the_debug_configurations_command(vo
                                        "-isystem/x/sys", "-DNEEDED=1", "-c"};
     static const char *const s_cxx[5] = {"C:/VS/bin/cl.exe", "/W3", "/IC:/x/include", "/DWIN", "/c"};
     cmake_refreshed();
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_ch(&line, '[');
     entry_written(&line, s_built, s_source, "main.c", s_c, 7u);
     mmgr_line_ch(&line, ',');
@@ -222,17 +222,18 @@ void test_a_cmake_reply_releases_each_source_the_debug_configurations_command(vo
     mmgr_line_ch(&line, ']');
     Json required;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &required, .node_json_node_pointer = s_node,
-               .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_tree_text,
-               .text_max = sizeof(s_tree_text));
+               .nodes_max = EMBED_SIZEOF(s_node) / EMBED_SIZEOF(s_node[0]), .text_out = s_tree_text,
+               .text_max = EMBED_SIZEOF(s_tree_text));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int requested_root = EMBED_CALL(
-        json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &required, .text = s_text,
-        .size = line.at, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .err_msg = &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const unsigned int requested_root =
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &required, .text = s_text,
+                   .size = line.at, .tokens = s_token, .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]),
+                   .err_msg = &err_msg);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_cmake_dir, .relative = CLI_COMPILE_WRITTEN,
                .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_written, sizeof(s_written));
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_written, EMBED_SIZEOF(s_written));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     unsigned int written = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_written, size, &written);

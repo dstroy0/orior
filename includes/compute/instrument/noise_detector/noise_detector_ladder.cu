@@ -23,12 +23,12 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
     {
         return NOISE_DETECTOR_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = sizeof(*sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = EMBED_SIZEOF(*sums), .val = 0);
     *left_out = 0ULL;
     unsigned long long ceiling = 0ULL;
     unsigned char *const mask =
         (unsigned char *)platform_cell_taken((unsigned long long)((embed_word)voxels), place, PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK(mask != NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = NOISE_DETECTOR_CHECK(mask != EMBED_NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
              NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &ceiling, place) != 0, mask,
                                   error, ENGINE_ERROR_RESOURCE);
     unsigned long long members = 0ULL;
@@ -38,12 +38,13 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
     }
     // one more than the members. A sample with none still allocates
     unsigned long long *const places = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)(members + 1ULL) * sizeof(unsigned long long)), place,
+        (unsigned long long)((embed_word)(members + 1ULL) * EMBED_SIZEOF(unsigned long long)), place,
         PLATFORM_TIER_TEMPORARY);
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((embed_word)(members + 1ULL)), (unsigned long long)(sizeof(unsigned long long)), place,
-        PLATFORM_TIER_TEMPORARY);
-    ok = ok && NOISE_DETECTOR_CHECK((places != NULL) && (totals != NULL), &places, error, ENGINE_ERROR_RESOURCE);
+        (unsigned long long)((embed_word)(members + 1ULL)), (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
+        place, PLATFORM_TIER_TEMPORARY);
+    ok = ok &&
+         NOISE_DETECTOR_CHECK((places != EMBED_NULL) && (totals != EMBED_NULL), &places, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         unsigned long long member = 0ULL;
@@ -131,24 +132,24 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
 extern "C" long noise_ladder_volume(const unsigned short *volume, const unsigned long long extent[4],
                                     NoiseLadderMeasurement *measurement, unsigned int place, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    if (!NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (measurement != NULL), volume, error,
-                              ENGINE_ERROR_REQUEST))
+    if (!NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (measurement != EMBED_NULL), volume,
+                              error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;
     }
-    NoiseLadderSums *const sums = (NoiseLadderSums *)platform_cell_taken((unsigned long long)(sizeof(NoiseLadderSums)),
-                                                                         place, PLATFORM_TIER_TEMPORARY);
+    NoiseLadderSums *const sums = (NoiseLadderSums *)platform_cell_taken(
+        (unsigned long long)(EMBED_SIZEOF(NoiseLadderSums)), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long left_out = 0ULL;
-    int ok = NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = NOISE_DETECTOR_CHECK(sums != EMBED_NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
              (noise_ladder_sample(volume, extent, sums, &left_out, place, error) == 0L);
     // a block's level is its voxel's frames over the other blocks. The level scale is those frames' count
     const unsigned long long other_frames = ((extent[0] / NOISE_MOMENT_BLOCK) - 1ULL) * NOISE_MOMENT_BLOCK;
     NoiseLadderMeasurement read;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = EMBED_SIZEOF(read), .val = 0);
     unsigned long long falling = NOISE_MOMENT_BLOCK;
     for (unsigned int order = 0u; ok && (order < NOISE_LADDER_ORDERS); order += 1u)
     {
@@ -168,7 +169,7 @@ extern "C" long noise_ladder_volume(const unsigned short *volume, const unsigned
         ok = ok && NOISE_DETECTOR_CHECK(fitted != ORIOR_EXACT_BY_ZERO, &line, error, ENGINE_ERROR_REQUEST) &&
              NOISE_DETECTOR_CHECK(fitted == ORIOR_EXACT_OK, &line, error, ENGINE_ERROR_RESOURCE);
     }
-    read.blocks = (sums != NULL) ? sums->blocks : 0ULL;
+    read.blocks = (sums != EMBED_NULL) ? sums->blocks : 0ULL;
     read.left_out = left_out;
     platform_cell_released(sums, place);
     const OriorExactLine *const second = &read.cumulant[0];

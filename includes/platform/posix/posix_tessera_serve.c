@@ -37,7 +37,7 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
 {
     serve->endpoint = endpoint;
     // the lock lasts as long as the process, and a second daemon finds it taken
-    const int lock = (lock_path != NULL) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600) : -1;
+    const int lock = (lock_path != EMBED_NULL) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600) : -1;
     if ((lock < 0) || (kernel_flock(lock, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0))
     {
         return TESSERA_SERVE_LOCKED;
@@ -47,18 +47,18 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
         return TESSERA_SERVE_OPENED;
     }
     KernelAddressLocal address;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = EMBED_SIZEOF(address), .val = 0);
     address.sun_family = KERNEL_AF_UNIX;
     const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if (length >= sizeof(address.sun_path))
+    if (length >= EMBED_SIZEOF(address.sun_path))
     {
         return TESSERA_SERVE_LONG;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address.sun_path, .src = endpoint, .bytes = length + 1u);
     // a daemon that answers at the system's socket, or systemd's socket, may occupy the path
     const int probe = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
-    const int answered = (probe >= 0) && (kernel_connect(probe, (const void *)&address, sizeof(address)) == 0);
+    const int answered = (probe >= 0) && (kernel_connect(probe, (const void *)&address, EMBED_SIZEOF(address)) == 0);
     if (probe >= 0)
     {
         kernel_close(probe);
@@ -70,7 +70,7 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
     kernel_unlink(endpoint);
     const int listening = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
     KernelFacts facts;
-    if ((listening < 0) || (kernel_bind(listening, (const void *)&address, sizeof(address)) != 0) ||
+    if ((listening < 0) || (kernel_bind(listening, (const void *)&address, EMBED_SIZEOF(address)) != 0) ||
         (kernel_listen(listening, KERNEL_SOMAXCONN) != 0) || (kernel_stat(endpoint, &facts) != 0))
     {
         return TESSERA_SERVE_UNBOUND;
@@ -83,9 +83,9 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
 
 TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link, unsigned long long *pid)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = sizeof(*link), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = EMBED_SIZEOF(*link), .val = 0);
     *pid = 0ULL;
-    const int accepted = kernel_accept(tessera_serve_descriptor(serve->listening), NULL, NULL);
+    const int accepted = kernel_accept(tessera_serve_descriptor(serve->listening), EMBED_NULL, EMBED_NULL);
     if (accepted < 0)
     {
         return TESSERA_ACCEPT_DROPPED;
@@ -116,8 +116,8 @@ void tessera_serve_refused(TesseraServe *serve)
     const int listening = tessera_serve_descriptor(serve->listening);
     const int flags = kernel_fcntl(listening, KERNEL_F_GETFL, 0L);
     kernel_fcntl(listening, KERNEL_F_SETFL, flags | KERNEL_O_NONBLOCK);
-    for (int waiting = kernel_accept(listening, NULL, NULL); waiting >= 0;
-         waiting = kernel_accept(listening, NULL, NULL))
+    for (int waiting = kernel_accept(listening, EMBED_NULL, EMBED_NULL); waiting >= 0;
+         waiting = kernel_accept(listening, EMBED_NULL, EMBED_NULL))
     {
         kernel_close(waiting);
     }
@@ -126,7 +126,7 @@ void tessera_serve_refused(TesseraServe *serve)
 void tessera_serve_closed(const TesseraServe *serve)
 {
     KernelFacts facts;
-    const int ours = !serve->handed && (serve->endpoint != NULL) && (kernel_stat(serve->endpoint, &facts) == 0) &&
+    const int ours = !serve->handed && (serve->endpoint != EMBED_NULL) && (kernel_stat(serve->endpoint, &facts) == 0) &&
                      ((unsigned long long)facts.st_dev == serve->endpoint_device) &&
                      ((unsigned long long)facts.st_ino == serve->endpoint_inode);
     if (ours)
@@ -181,7 +181,7 @@ TesseraPeerWait tessera_peer_waited(TesseraPeerLink *link, unsigned char *bytes,
         if (watch[1].revents != 0)
         {
             char drained[64];
-            while (kernel_read(watch[1].fd, drained, sizeof(drained)) > 0)
+            while (kernel_read(watch[1].fd, drained, EMBED_SIZEOF(drained)) > 0)
             {
                 // each read drops the wakes that wait, and the loop ends at the first read that finds none
             }

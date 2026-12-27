@@ -75,7 +75,7 @@ static void consoleview_row_draw(const WorkCfg *args, Rect line, const R2dConsol
         return;
     }
     char count[16];
-    VerbaLinea times = mmgr_line_over(count, sizeof(count));
+    VerbaLinea times = mmgr_line_over(count, EMBED_SIZEOF(count));
     mmgr_line_decimal(&times, row->times, 1u);
     const embed_word length = mmgr_line_finish(&times);
     gameview_text_draw(args, (Rect){text.x + text.width + pad, line.y, wide, line.height}, count, length,
@@ -95,11 +95,11 @@ void r2d_consoleview_draw(const WorkCfg *args, const R2dViewPanels *laid)
     {
         return;
     }
-    gameview_text_draw(args, consoleview_clear(args, laid), s_clear, sizeof(s_clear) - 1u, args->palette->text_2,
+    gameview_text_draw(args, consoleview_clear(args, laid), s_clear, EMBED_SIZEOF(s_clear) - 1u, args->palette->text_2,
                        laid->head[R2D_PANEL_FOOT]);
     const int height = gameview_row_height(args);
     Rect line = {inside.rect.x, inside.rect.y, inside.rect.width, height};
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     for (unsigned int at = consoleview_first(args, laid);
          (line.y < inside.rect.y + inside.rect.height) &&
          EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = at, .row_out = &row);

@@ -32,8 +32,8 @@ static int command_ran(void *context, const char *name, const char *const *words
     (void)context;
     char clipboard_text[256];
     char open_text[PATH_MAX_LEN];
-    VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
-    VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
+    VerbaLinea clipboard = {clipboard_text, EMBED_SIZEOF(clipboard_text), 0ULL};
+    VerbaLinea open_out = {open_text, EMBED_SIZEOF(open_text), 0ULL};
     int displayed = 0;
     return EMBED_CALL(comms_command.run, CommsCommandCfg, .name = name, .words = words, .count = count,
                       .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed);
@@ -44,7 +44,7 @@ static void part_registered(const char *name, const char *grant, char *key)
 {
     const char *const grants[1] = {grant};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_check(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .listen = grants, .listens = 1u,
                          .send_grant = grants, .send_grants = 1u, .key_out = key, .err_msg = &err_msg),
               name);
@@ -54,7 +54,7 @@ static void part_registered(const char *name, const char *grant, char *key)
 static int sent(const char *key, const char *channel, const char *body)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long delivered = 0ULL;
     return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel, .body = body,
                       .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 256ULL}), .delivered = &delivered,
@@ -86,7 +86,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -105,7 +105,7 @@ int program_main(int word_count, char **words)
     const GuiPaneTable *const table = gui_comms_pane_table();
     cli_check((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "comms") == table) && table->foot,
               "the Comms tool has the table, a foot table");
-    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = NULL);
+    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = EMBED_NULL);
     cli_check((table->rows(&(GuiPaneCfg){.table = table}) == 2u) && (row_at(0u).type == COMMS_ROW_GROUP) &&
                   same(row_at(0u).name, row_at(0u).name_length, "Parts") &&
                   same(row_at(0u).status, row_at(0u).status_length, "0") &&
@@ -160,7 +160,7 @@ int program_main(int word_count, char **words)
                   (((error_red - signal_red) * (zeta_red - alpha_red)) > 0),
               "the part refused draws its dot in the error's color and the other in signal");
 
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 4u, .open_out = &open) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 7u) && (row_at(5u).type == COMMS_ROW_MESSAGE) &&
                   same(row_at(5u).name, row_at(5u).name_length, "alpha") &&
@@ -219,18 +219,18 @@ int program_main(int word_count, char **words)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "calls.http", .joined = calls);
     static const char s_calls[] = "### make\nGET http://h/a\n";
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = calls,
-                         .bytes = s_calls, .size = sizeof(s_calls) - 1ULL),
+                         .bytes = s_calls, .size = EMBED_SIZEOF(s_calls) - 1ULL),
               "the file of requests is written");
     // the commands read the tree that the window has open, and the check's folder is that tree
     cli_check(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_ROOT", .value = s_root),
               "the check's folder is named the tree");
     command_line_tree_begin(tree_woken);
-    cli_check((command_line_root() != NULL) &&
+    cli_check((command_line_root() != EMBED_NULL) &&
                   same(command_line_root(),
                        cellul.len(&(CatenaFinitaCfg){.src = command_line_root(), .cap = PATH_MAX_LEN}), s_root),
               "the check's folder is the tree open");
     why.at = 0ULL;
-    cli_check(view_file_open(s_root, "calls.http", 40u, 120u, NULL, &why) >= 0, "a view opens on the file");
+    cli_check(view_file_open(s_root, "calls.http", 40u, 120u, EMBED_NULL, &why) >= 0, "a view opens on the file");
     static const char *const s_names[12] = {"send-request",   "copy-as-curl",        "private-environment",
                                             "network",        "network-off",         "report-issue",
                                             "remote-rejoin",  "remote-copy-address", "comms-channels",
@@ -240,26 +240,26 @@ int program_main(int word_count, char **words)
     char open_text[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < 12u; at += 1u)
     {
-        VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
-        VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
+        VerbaLinea clipboard = {clipboard_text, EMBED_SIZEOF(clipboard_text), 0ULL};
+        VerbaLinea open_out = {open_text, EMBED_SIZEOF(open_text), 0ULL};
         int displayed = 0;
         every = every && EMBED_CALL(comms_command.run, CommsCommandCfg, .name = s_names[at], .clipboard = &clipboard,
                                     .open_out = &open_out, .displayed_out = &displayed);
     }
-    VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
-    VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
+    VerbaLinea clipboard = {clipboard_text, EMBED_SIZEOF(clipboard_text), 0ULL};
+    VerbaLinea open_out = {open_text, EMBED_SIZEOF(open_text), 0ULL};
     int displayed = 0;
     cli_check(every && !EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "save", .clipboard = &clipboard,
                                    .open_out = &open_out, .displayed_out = &displayed),
               "the twelve Comms commands run by name and no other");
-    cli_check(
-        EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "copy-as-curl", .clipboard = &clipboard,
-                   .open_out = &open_out, .displayed_out = &displayed) &&
-            (mmgr_line_finish(&clipboard) != 0ULL) &&
-            (cellul.find(&(CatenaFinitaCfg){
-                 .src = clipboard_text, .cap = sizeof(clipboard_text), .other = "'http://h/a'", .other_cap = 16ULL}) !=
-             NULL),
-        "Copy as curl fills the clipboard's text with the request's curl line");
+    cli_check(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "copy-as-curl", .clipboard = &clipboard,
+                         .open_out = &open_out, .displayed_out = &displayed) &&
+                  (mmgr_line_finish(&clipboard) != 0ULL) &&
+                  (cellul.find(&(CatenaFinitaCfg){.src = clipboard_text,
+                                                  .cap = EMBED_SIZEOF(clipboard_text),
+                                                  .other = "'http://h/a'",
+                                                  .other_cap = 16ULL}) != EMBED_NULL),
+              "Copy as curl fills the clipboard's text with the request's curl line");
     cli_check(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "send-request", .clipboard = &clipboard,
                          .open_out = &open_out, .displayed_out = &displayed) &&
                   displayed && (EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u) == COMMS_VIEW_REQUESTS),
@@ -273,7 +273,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = COMMS_VIEW_CHANNELS);
     command_line_tree_end();
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

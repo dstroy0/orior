@@ -147,10 +147,11 @@ typedef struct
     unsigned int before;
 } LatexSpan;
 
-// The run of one layout. It holds the expanded text and its bytes, and the folder of the text's file, NULL where it
-// has none. Then the id of the language plugin that gives the rules of LaTeX, NULL for none. Then the text size whose
-// script sizes the math face gives, as unicode-math declares them, 0 where none. Then the spans of the files that the
-// source reads, in the order of their lines. Then the lines that the plugin's kernel adds before the source's first
+// The run of one layout. It holds the expanded text and its bytes, and the folder of the text's file, EMBED_NULL where
+// it has none. Then the id of the language plugin that gives the rules of LaTeX, EMBED_NULL for none. Then the text
+// size whose script sizes the math face gives, as unicode-math declares them, 0 where none. Then the spans of the files
+// that the source reads, in the order of their lines. Then the lines that the plugin's kernel adds before the source's
+// first
 typedef struct
 {
     const char *text;
@@ -193,9 +194,9 @@ typedef struct
     void *context;
 } LatexRowsCfg;
 
-// The text of the member named by `name_length` bytes of `name` in the object `table` of the section. A NULL name reads
-// the table itself. The lines of the text go into `out`, each with a newline after it, and the bytes they take into
-// `bytes_out`. A NULL `out` counts them alone, and a text past `capacity` writes nothing
+// The text of the member named by `name_length` bytes of `name` in the object `table` of the section. An EMBED_NULL
+// name reads the table itself. The lines of the text go into `out`, each with a newline after it, and the bytes they
+// take into `bytes_out`. An EMBED_NULL `out` counts them alone, and a text past `capacity` writes nothing
 typedef struct
 {
     const char *table;
@@ -244,7 +245,7 @@ static unsigned int latex_command_reads(const char *name, unsigned int length);
 static int latex_command_kept(const char *name, unsigned int length);
 
 // The reads of the expanded text and the calls the files share (preview_latex.c):
-//   - the measures of the character `code`, NULL where the face has none. A search by halves finds it.
+//   - the measures of the character `code`, EMBED_NULL where the face has none. A search by halves finds it.
 //   - the advance of `code` at an em of `size` pixels, in thousandths of a pixel. A character the face lacks takes
 //     half an em.
 //   - the character of the ASCII letter or digit, or the Greek letter, `code` in the alphabet `alphabet`.
@@ -256,7 +257,7 @@ static int latex_command_kept(const char *name, unsigned int length);
 //   - the place past the spaces, tabs, joins and one newline from `at`.
 //   - the glyph or rule `placed` put after the placed ones: 1, or 0 where the table is full.
 //   - the label `key` of `length` bytes read with the number now, in the first pass alone.
-//   - the number of the label `key`, NULL where the first pass read none.
+//   - the number of the label `key`, EMBED_NULL where the first pass read none.
 //   - the character and the class of the symbol named `name` of `length` bytes, 0 where none is.
 //   - the length that the range from `from` to before `to` reads, in the layout's unit. 0 where none reads.
 static const CliLatexMetric *latex_metric(unsigned int code);
@@ -273,10 +274,10 @@ static unsigned int latex_symbol(const char *name, unsigned int length, unsigned
 static int latex_length_read(unsigned int from, unsigned int to);
 
 // The text of `length` bytes with each text that its commands read, as latex_command_reads names them. A file comes
-// from `folder` in the place of its command, and a NULL folder reads no file. The plugin's text of a package or a
-// class comes after its command, and the plugin's kernel before the text. Each read leaves the span of its lines. The
-// return is a temporary cell that the caller releases, with its bytes in `length_out`. It is NULL where nothing reads
-// or no cell fits, and then `length_out` is `length` (preview_latex.c)
+// from `folder` in the place of its command, and an EMBED_NULL folder reads no file. The plugin's text of a package or
+// a class comes after its command, and the plugin's kernel before the text. Each read leaves the span of its lines. The
+// return is a temporary cell that the caller releases, with its bytes in `length_out`. It is EMBED_NULL where nothing
+// reads or no cell fits, and then `length_out` is `length` (preview_latex.c)
 static char *latex_joined(const char *text, unsigned int length, const char *folder, unsigned int *length_out);
 // the source's line of the line `line` of the joined text (preview_latex.c)
 static unsigned int latex_line_source(unsigned int line);
@@ -284,14 +285,14 @@ static unsigned int latex_line_source(unsigned int line);
 // The macros of `length` bytes of `text`, each \newcommand, \renewcommand, \providecommand, \def, \let,
 // \DeclareMathOperator and \newenvironment read once and sorted by name. Each \DeclareOption keeps the code of an
 // option of the marked file, and that code runs, with its definitions, at \ExecuteOptions and \ProcessOptions. Then
-// the text with each of those macros expanded into `out`, NULL to count alone, and its definitions taken out. A use
-// of a command that latex_command_kept names stays. \ifcase takes the branch of its number. Each newline of the text
-// stays where it was, and a comment ends in LATEX_JOIN and its newline. Returns the bytes of the expanded text
+// the text with each of those macros expanded into `out`, EMBED_NULL to count alone, and its definitions taken out. A
+// use of a command that latex_command_kept names stays. \ifcase takes the branch of its number. Each newline of the
+// text stays where it was, and a comment ends in LATEX_JOIN and its newline. Returns the bytes of the expanded text
 // (preview_latex.c)
 static void latex_definitions_read(const char *text, unsigned int length);
 static unsigned long long latex_expanded(const char *text, unsigned int length, char *out);
 // The body of the macro named by `length` bytes of `name`, as the source text writes it, with its bytes into
-// `length_out`. NULL where the text defines no such macro (preview_latex.c)
+// `length_out`. EMBED_NULL where the text defines no such macro (preview_latex.c)
 static const char *latex_macro_body(const char *name, unsigned int length, unsigned int *length_out);
 
 // how a display reads its formula: one formula, or rows split at \\ each centered. Or rows split at \\ with their
@@ -893,8 +894,9 @@ typedef struct
     LayMark first_after;
 } LayBreak;
 
-// A heading's title, from `from` to before `to`, or the ASCII title `literal` where that is not NULL. The contents and
-// the running heads take the short title from `short_from` to before `short_to` where the heading gives one
+// A heading's title, from `from` to before `to`, or the ASCII title `literal` where that is not EMBED_NULL. The
+// contents and the running heads take the short title from `short_from` to before `short_to` where the heading gives
+// one
 typedef struct
 {
     unsigned int from;
@@ -1044,7 +1046,7 @@ typedef struct
 } LayParaFloat;
 
 // The items and the blocks of the floats that wait, in temporary cells that the write pass alone takes. Their sizes are
-// the most that the count pass had at once. They are NULL in the other passes
+// the most that the count pass had at once. They are EMBED_NULL in the other passes
 static CliPreviewItem *s_float_item;
 static CliPreviewBlock *s_float_block;
 
@@ -1345,20 +1347,20 @@ static const CliLatexMetric *latex_metric(unsigned int code)
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static int latex_advance(unsigned int code, unsigned int size)
 {
     const CliLatexMetric *const metric = latex_metric(code);
     int held = 0;
-    if ((metric == NULL) && (code >= 0x80u) &&
+    if ((metric == EMBED_NULL) && (code >= 0x80u) &&
         latex_file_advance(latex_file_of(CLI_PREVIEW_FACE_SYMBOL, 0u), code, size, &held))
     {
         return held;
     }
     // an advance in thousandths of an em times a size in pixels is thousandths of a pixel, a few dozen thousand
-    return ((metric != NULL) ? metric->advance : 500) * (int)size;
+    return ((metric != EMBED_NULL) ? metric->advance : 500) * (int)size;
 }
 
 static unsigned int latex_letter_code(unsigned int code, unsigned int alphabet)
@@ -1568,7 +1570,7 @@ static const char *latex_label_value(const char *key, unsigned int length)
 {
     if (s_cli_latex.recording || (length + 1u >= LATEX_NAME))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char wanted[LATEX_NAME] = {0};
     memor.cpy(&(MemoriaCfg){.dst = wanted, .src = key, .bytes = length});
@@ -1592,7 +1594,7 @@ static const char *latex_label_value(const char *key, unsigned int length)
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *kind)
@@ -1761,7 +1763,7 @@ static unsigned int preview_face(unsigned int face)
 static unsigned int placed_face(const LatexPlaced *placed)
 {
     int held = 0;
-    const int math = latex_metric(placed->code) != NULL;
+    const int math = latex_metric(placed->code) != EMBED_NULL;
     if ((placed->code < 0x80u) ||
         ((placed->face == LATEX_FACE_MATH)
              ? math
@@ -2239,7 +2241,7 @@ static void notes_waiting_weighed(void)
     {
         return;
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_waiting, .src = &s_lay.part[first], .bytes = count * sizeof(LayNotePart)});
+    memor.cpy(&(MemoriaCfg){.dst = s_waiting, .src = &s_lay.part[first], .bytes = count * EMBED_SIZEOF(LayNotePart)});
     s_lay.parts = first;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -2515,7 +2517,7 @@ static LayWord *word_open(unsigned int at)
     {
         if (s_lay.words >= LAY_WORDS)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_words[s_lay.words] = (LayWord){.first = s_cli_latex.placed_count};
         s_lay.words += 1u;
@@ -2604,7 +2606,7 @@ static void glyph_face_put(unsigned int code, unsigned int size, int raise, unsi
         return;
     }
     LayWord *const word = word_open(at);
-    if (word == NULL)
+    if (word == EMBED_NULL)
     {
         return;
     }
@@ -2616,7 +2618,7 @@ static void glyph_face_put(unsigned int code, unsigned int size, int raise, unsi
     {
         const int symbol = latex_file_advance(latex_file_of(CLI_PREVIEW_FACE_SYMBOL, 0u), code, size, &held);
         const unsigned int other = symbol ? LATEX_FACE_SYMBOL : face;
-        const unsigned int chosen = (latex_metric(code) != NULL) ? LATEX_FACE_MATH : other;
+        const unsigned int chosen = (latex_metric(code) != EMBED_NULL) ? LATEX_FACE_MATH : other;
         flags = (chosen != face) ? 0u : flags;
         face = chosen;
     }
@@ -2668,9 +2670,9 @@ static int glyph_placed(LayWord *word, unsigned int code, unsigned int size, int
     word->width += advance;
     // a text face's ink comes from its own font, and the math face's from its metrics
     const CliLatexMetric *const metric = latex_metric(code);
-    int ink_top = ((metric != NULL) ? metric->top : 700) * (int)size;
-    int ink_foot = ((metric != NULL) ? metric->foot : 0) * (int)size;
-    if ((face != LATEX_FACE_MATH) && (latex_file_font(file) != NULL))
+    int ink_top = ((metric != EMBED_NULL) ? metric->top : 700) * (int)size;
+    int ink_foot = ((metric != EMBED_NULL) ? metric->foot : 0) * (int)size;
+    if ((face != LATEX_FACE_MATH) && (latex_file_font(file) != EMBED_NULL))
     {
         latex_file_ink(file, code, size, &ink_top, &ink_foot);
     }
@@ -2697,13 +2699,13 @@ static void tail_put(int joins, unsigned int code, int kern)
         while ((s_lay.tails > 0u) && (s_lay.tail_glyph[0] == gone))
         {
             memor.move_down(&(MemoriaCfg){
-                .dst = s_lay.tail, .src = s_lay.tail + 1u, .bytes = (s_lay.tails - 1u) * sizeof(s_lay.tail[0])});
+                .dst = s_lay.tail, .src = s_lay.tail + 1u, .bytes = (s_lay.tails - 1u) * EMBED_SIZEOF(s_lay.tail[0])});
             memor.move_down(&(MemoriaCfg){.dst = s_lay.tail_glyph,
                                           .src = s_lay.tail_glyph + 1u,
-                                          .bytes = (s_lay.tails - 1u) * sizeof(s_lay.tail_glyph[0])});
+                                          .bytes = (s_lay.tails - 1u) * EMBED_SIZEOF(s_lay.tail_glyph[0])});
             memor.move_down(&(MemoriaCfg){.dst = s_lay.tail_kern,
                                           .src = s_lay.tail_kern + 1u,
-                                          .bytes = (s_lay.tails - 1u) * sizeof(s_lay.tail_kern[0])});
+                                          .bytes = (s_lay.tails - 1u) * EMBED_SIZEOF(s_lay.tail_kern[0])});
             s_lay.tails -= 1u;
         }
     }
@@ -2730,7 +2732,7 @@ static int ligature_put(LayWord *word, unsigned int code, unsigned int size, int
         return 0;
     }
     unsigned int codes[LATEX_LIGATURE_LONGEST];
-    memor.cpy(&(MemoriaCfg){.dst = codes, .src = s_lay.tail, .bytes = tails * sizeof(codes[0])});
+    memor.cpy(&(MemoriaCfg){.dst = codes, .src = s_lay.tail, .bytes = tails * EMBED_SIZEOF(codes[0])});
     codes[tails] = code;
     const unsigned int file = latex_file_of(preview_face(face), flags);
     for (unsigned int start = 0u; start < tails; start += 1u)
@@ -2876,7 +2878,7 @@ static void glue_put(int glue, int stretch, int shrink, int fill, int keep, unsi
     {
         return;
     }
-    if ((s_lay.words == 0u) && (word_open(at) == NULL))
+    if ((s_lay.words == 0u) && (word_open(at) == EMBED_NULL))
     {
         return;
     }
@@ -3148,8 +3150,8 @@ static void piece_put(LayWord *made, const LayWord *whole, const LayPiece *piece
             if (!copied)
             {
                 const LatexPlaced *const before =
-                    (at > piece->from.glyph) ? &s_cli_latex.placed[whole->first + at - 1u] : NULL;
-                shift = made->width - ((before != NULL) ? before->x + before->width : one.x);
+                    (at > piece->from.glyph) ? &s_cli_latex.placed[whole->first + at - 1u] : EMBED_NULL;
+                shift = made->width - ((before != EMBED_NULL) ? before->x + before->width : one.x);
             }
             copied = 1;
             LatexPlaced moved = one;
@@ -3444,7 +3446,7 @@ static int units_set(unsigned int first, unsigned int units)
     }
     if (broken != 0u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = &s_words[first], .src = s_set, .bytes = out * sizeof(s_set[0])});
+        memor.cpy(&(MemoriaCfg){.dst = &s_words[first], .src = s_set, .bytes = out * EMBED_SIZEOF(s_set[0])});
         s_lay.words = first + out;
     }
     for (unsigned int line = 0u; line < lines; line += 1u)
@@ -3823,7 +3825,7 @@ static void para_end(void)
     // the floats that the paragraph holds set in their order, now that it ends
     const unsigned int floats = s_lay.para_floats;
     LayParaFloat held[LAY_PARA_FLOATS];
-    memor.cpy(&(MemoriaCfg){.dst = held, .src = s_lay.para_float, .bytes = floats * sizeof(held[0])});
+    memor.cpy(&(MemoriaCfg){.dst = held, .src = s_lay.para_float, .bytes = floats * EMBED_SIZEOF(held[0])});
     s_lay.para_floats = 0u;
     for (unsigned int place = 0u; place < floats; place += 1u)
     {
@@ -4116,7 +4118,7 @@ static unsigned int named_found(const void *rows, unsigned int count, unsigned i
 // the command named from `from` to before `to` of the text: its place, or s_command_count where the plugin gives none
 static unsigned int command_found(unsigned int from, unsigned int to)
 {
-    return named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, s_cli_latex.text + from, to - from);
+    return named_in(s_commands, s_command_count, EMBED_SIZEOF(s_commands[0]), 1, s_cli_latex.text + from, to - from);
 }
 
 // The place of the `ending` that pairs with an `opening` before `from`, from `from` on. Each needle is a string of its
@@ -4136,7 +4138,7 @@ static unsigned int pair_end(const char *opening, unsigned int opening_length, c
                                                                  .other = ending,
                                                                  .other_cap = ending_length + 1u,
                                                                  .other_len = ending_length});
-        if (ended == NULL)
+        if (ended == EMBED_NULL)
         {
             return to;
         }
@@ -4147,7 +4149,7 @@ static unsigned int pair_end(const char *opening, unsigned int opening_length, c
                                                                  .other = opening,
                                                                  .other_cap = opening_length + 1u,
                                                                  .other_len = opening_length});
-        if (begun != NULL)
+        if (begun != EMBED_NULL)
         {
             open += 1;
             search = (unsigned int)(begun - text) + opening_length;
@@ -4192,7 +4194,7 @@ static unsigned int env_end(unsigned int name, unsigned int name_end, unsigned i
 // the number of the length named from `from` to before `to`, LAY_LENGTHS where no length has the name
 static unsigned int length_named(unsigned int from, unsigned int to)
 {
-    return named_found(s_length_names, LAY_LENGTHS, sizeof(s_length_names[0]), from, to);
+    return named_found(s_length_names, LAY_LENGTHS, EMBED_SIZEOF(s_length_names[0]), from, to);
 }
 
 // The length that the name from `from` to before `to` holds, in the layout's unit. That is one of the lengths, or the
@@ -4385,8 +4387,8 @@ static unsigned int color_read(unsigned int from, unsigned int to)
                                                       .at = to, .size = to, .set = " \t\r\n");
     const char *const mark = memor.chr(&(MemoriaCfg){.src = text + start, .val = '!', .bytes = end - start});
     // a place inside the text is far inside what a word holds
-    const unsigned int name_end = (mark != NULL) ? (unsigned int)(mark - text) : end;
-    const unsigned int found = named_found(s_colors, 24u, sizeof(s_colors[0]), start, name_end);
+    const unsigned int name_end = (mark != EMBED_NULL) ? (unsigned int)(mark - text) : end;
+    const unsigned int found = named_found(s_colors, 24u, EMBED_SIZEOF(s_colors[0]), start, name_end);
     if (found == 24u)
     {
         return CLI_PREVIEW_ROLE_TEXT;
@@ -4396,10 +4398,11 @@ static unsigned int color_read(unsigned int from, unsigned int to)
     {
         const char *const second =
             memor.chr(&(MemoriaCfg){.src = text + name_end + 1u, .val = '!', .bytes = end - name_end - 1u});
-        const unsigned int share_end = (second != NULL) ? (unsigned int)(second - text) : end;
+        const unsigned int share_end = (second != EMBED_NULL) ? (unsigned int)(second - text) : end;
         const int share = thousandths_read(name_end + 1u, share_end) / 1000;
-        const unsigned int other_role = (second != NULL) ? color_read(share_end + 1u, end) : CLI_PREVIEW_ROLE_TEXT;
-        const unsigned int other = (second != NULL) ? (other_role & 0xffffffu) : 0xffffffu;
+        const unsigned int other_role =
+            (second != EMBED_NULL) ? color_read(share_end + 1u, end) : CLI_PREVIEW_ROLE_TEXT;
+        const unsigned int other = (second != EMBED_NULL) ? (other_role & 0xffffffu) : 0xffffffu;
         ink = ink_mixed(ink, other, (share > 100) ? 100u : (unsigned int)share);
     }
     return CLI_PREVIEW_ROLE_INK | ink;
@@ -4721,7 +4724,7 @@ static unsigned int class_size(void)
 {
     unsigned int length = 0u;
     const char *const body = latex_macro_body("@ptsize", 7u, &length);
-    const int size = (body != NULL) ? thousandths_of(body, 0u, length) / 1000 : 0;
+    const int size = (body != EMBED_NULL) ? thousandths_of(body, 0u, length) / 1000 : 0;
     // a size option is 0, 1 or 2
     return ((size > 0) && (size < 3)) ? (unsigned int)size : 0u;
 }
@@ -4816,7 +4819,7 @@ static int glue_part_read(unsigned int from, unsigned int to)
 {
     const char *const found = cellul.find(
         &(CatenaFinitaCfg){.src = s_cli_latex.text + from, .cap = to - from, .other = "fil", .other_cap = 4u});
-    return (found != NULL) ? LAY_FILL : latex_length_read(from, to);
+    return (found != EMBED_NULL) ? LAY_FILL : latex_length_read(from, to);
 }
 
 // The glue that the text writes from `from` to before `to` read into `glue_out`. The glue is its natural length, its
@@ -5118,7 +5121,7 @@ static void page_begin(void)
     }
     unsigned int stretch_length = 0u;
     const char *const stretch = latex_macro_body("baselinestretch", 15u, &stretch_length);
-    if ((stretch != NULL) && (stretch_length != 0u))
+    if ((stretch != EMBED_NULL) && (stretch_length != 0u))
     {
         stretch_set(thousandths_of(stretch, 0u, stretch_length));
     }
@@ -5307,7 +5310,7 @@ static void counters_reset(unsigned int level)
 // the title `title` set in the type now: its short title where `shorter` and it has one
 static void title_walked(const LayTitle *title, int shorter, unsigned int at)
 {
-    if (title->literal != NULL)
+    if (title->literal != EMBED_NULL)
     {
         text_string(title->literal,
                     (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = title->literal, .cap = LATEX_NAME}), at);
@@ -5364,7 +5367,7 @@ static void row_captured(LayMark *row, const LayFont *font, const LayCased *case
         text_string(number, length, at);
         glue_put(gap * (int)font->size, 0, 0, 0, 1, at);
     }
-    if (cased != NULL)
+    if (cased != EMBED_NULL)
     {
         cased_set(cased);
     }
@@ -5372,7 +5375,7 @@ static void row_captured(LayMark *row, const LayFont *font, const LayCased *case
     s_lay.capturing = 0;
     // no letter-spacing stands after the last letter
     row->width = words_kept(words, row->glyph, LAY_MARK, &row->count) -
-                 ((cased != NULL) ? cased->tracking * (int)font->size : 0);
+                 ((cased != EMBED_NULL) ? cased->tracking * (int)font->size : 0);
     row->height = 0;
     row->depth = 0;
     for (unsigned int word = words; word < s_lay.words; word += 1u)
@@ -5636,13 +5639,14 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
         const char *const text = s_cli_latex.text;
         const int unnumbered =
             (cellul.find(&(CatenaFinitaCfg){
-                 .src = text + row_from, .cap = row_to - row_from, .other = "\\nonumber", .other_cap = 9u}) != NULL) ||
+                 .src = text + row_from, .cap = row_to - row_from, .other = "\\nonumber", .other_cap = 9u}) !=
+             EMBED_NULL) ||
             (cellul.find(&(CatenaFinitaCfg){
-                 .src = text + row_from, .cap = row_to - row_from, .other = "\\notag", .other_cap = 6u}) != NULL);
+                 .src = text + row_from, .cap = row_to - row_from, .other = "\\notag", .other_cap = 6u}) != EMBED_NULL);
         const char *const tagged = cellul.find(
             &(CatenaFinitaCfg){.src = text + row_from, .cap = row_to - row_from, .other = "\\tag{", .other_cap = 5u});
         char number[LATEX_NUMBER] = {0};
-        if (tagged != NULL)
+        if (tagged != EMBED_NULL)
         {
             // a place inside the text is far inside what a word holds
             const unsigned int open = (unsigned int)(tagged - text) + 4u;
@@ -5666,7 +5670,7 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
         number_set(number);
         const char *const labeled = cellul.find(
             &(CatenaFinitaCfg){.src = text + row_from, .cap = row_to - row_from, .other = "\\label{", .other_cap = 7u});
-        if (labeled != NULL)
+        if (labeled != EMBED_NULL)
         {
             const unsigned int open = (unsigned int)(labeled - text) + 6u;
             const unsigned int close = latex_group_end(open, row_to);
@@ -5720,7 +5724,7 @@ static void inline_math(unsigned int from, unsigned int to, unsigned int at)
         return;
     }
     LayWord *const word = word_open(at);
-    if (word == NULL)
+    if (word == EMBED_NULL)
     {
         return;
     }
@@ -5958,8 +5962,8 @@ static int list_margin_now(void)
 
 // The spaces of a list or a quote as it begins, in the scope that it keeps. Its depth sets its lengths. Above it go
 // the topsep and the \parskip of the text around it, and also the partopsep where it is `vertical`. Its own \parskip is
-// `parsep`, or the parsep where that is NULL. A list right under a heading takes no topsep. A list that starts an item
-// takes no space at all
+// `parsep`, or the parsep where that is EMBED_NULL. A list right under a heading takes no topsep. A list that starts an
+// item takes no space at all
 static void list_opened(int vertical, const int *parsep)
 {
     const int outer[3] = {lay_len(LEN_PARSKIP), length_stretch(LEN_PARSKIP), length_shrink(LEN_PARSKIP)};
@@ -5971,7 +5975,7 @@ static void list_opened(int vertical, const int *parsep)
         glue_set(s_list_lengths[at], s_lay.list_glue[depth][at]);
     }
     const int own[3] = {lay_len(LEN_PARSEP), length_stretch(LEN_PARSEP), length_shrink(LEN_PARSEP)};
-    glue_set(LEN_PARSKIP, (parsep != NULL) ? parsep : own);
+    glue_set(LEN_PARSKIP, (parsep != EMBED_NULL) ? parsep : own);
     length_set(LEN_PARINDENT, 0);
     if (s_lay.label_pending)
     {
@@ -6022,7 +6026,7 @@ static void list_set(unsigned int kind, unsigned int from, unsigned int to, int 
     const LayScope saved = scope_saved();
     const unsigned int level = s_lay.lists;
     const int left = (margin > 0) ? margin : list_margin_now();
-    list_opened(vertical, NULL);
+    list_opened(vertical, EMBED_NULL);
     s_lay.list_kind[level] = kind;
     s_lay.list_count[level] = 0u;
     s_lay.list_margin[level] = left;
@@ -6404,8 +6408,8 @@ static unsigned int table_rules(const LayTable *table, unsigned int from, unsign
         unsigned int option[2] = {name_end, name_end};
         unsigned int past = name_end;
         const unsigned int found = command_found(name, name_end);
-        const LayCommand *const command = (found < s_command_count) ? &s_commands[found] : NULL;
-        const unsigned int handler = (command != NULL) ? command->handler : 0u;
+        const LayCommand *const command = (found < s_command_count) ? &s_commands[found] : EMBED_NULL;
+        const unsigned int handler = (command != EMBED_NULL) ? command->handler : 0u;
         if (handler == T_HLINE)
         {
             // two \hline in a row stand \doublerulesep apart
@@ -6893,7 +6897,7 @@ static void table_parts_found(LayTable *table, unsigned int from, unsigned int t
                                                                  .other_cap = s_part_lengths[part] + 1u,
                                                                  .other_len = s_part_lengths[part]});
         // a place inside the text is far inside what a word holds
-        ends[part] = (found != NULL) ? (unsigned int)(found - text) : LATEX_NONE;
+        ends[part] = (found != EMBED_NULL) ? (unsigned int)(found - text) : LATEX_NONE;
     }
     table->body = from;
     for (unsigned int part = 0u; part < LAY_PARTS; part += 1u)
@@ -7048,7 +7052,7 @@ static int graphic_file_size(const char *path, unsigned int page, int *width_out
 {
     unsigned char head[LAY_GRAPHIC_HEAD];
     unsigned long long got = 0ULL;
-    if (!platform_file_read_at(path, 0ULL, head, sizeof(head), &got) || (got < 24u))
+    if (!platform_file_read_at(path, 0ULL, head, EMBED_SIZEOF(head), &got) || (got < 24u))
     {
         return 0;
     }
@@ -7125,14 +7129,14 @@ static int graphic_natural(unsigned int from, unsigned int to, unsigned int page
     static const char *const s_endings[4] = {".pdf", ".png", ".jpg", ".jpeg"};
     const char *const text = s_cli_latex.text;
     const unsigned int length = to - from;
-    if ((s_cli_latex.folder == NULL) || (length == 0u))
+    if ((s_cli_latex.folder == EMBED_NULL) || (length == 0u))
     {
         return 0;
     }
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = text + from, .cap = length, .byte = '/'});
-    const char *const base = (slash != NULL) ? slash + 1 : text + from;
+    const char *const base = (slash != EMBED_NULL) ? slash + 1 : text + from;
     const int ended =
-        cellul.chr(&(CatenaFinitaCfg){.src = base, .cap = (embed_word)((text + to) - base), .byte = '.'}) != NULL;
+        cellul.chr(&(CatenaFinitaCfg){.src = base, .cap = (embed_word)((text + to) - base), .byte = '.'}) != EMBED_NULL;
     const unsigned int folders = s_lay.graphic_paths + 1u;
     for (unsigned int folder = 0u; folder < folders; folder += 1u)
     {
@@ -7176,7 +7180,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
         .src = text + option_from, .cap = option_to - option_from, .other = "width=", .other_cap = 6u});
     const char *const heighted = cellul.find(&(CatenaFinitaCfg){
         .src = text + option_from, .cap = option_to - option_from, .other = "height=", .other_cap = 7u});
-    if (widthed != NULL)
+    if (widthed != EMBED_NULL)
     {
         // a place inside the text is far inside what a word holds
         const unsigned int value = (unsigned int)(widthed - text) + 6u;
@@ -7184,7 +7188,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
                                                           .text = text, .at = value, .size = option_to, .set = ",");
         width = latex_length_read(value, end);
     }
-    if (heighted != NULL)
+    if (heighted != EMBED_NULL)
     {
         const unsigned int value = (unsigned int)(heighted - text) + 7u;
         const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
@@ -7199,22 +7203,22 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     unsigned int page = 0u;
     const char *const paged = cellul.find(&(CatenaFinitaCfg){
         .src = text + option_from, .cap = option_to - option_from, .other = "page=", .other_cap = 5u});
-    if (paged != NULL)
+    if (paged != EMBED_NULL)
     {
         const unsigned long long number =
             EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
-                       .at = (unsigned long long)(paged - text) + 5ULL, .size = option_to, .end = NULL);
+                       .at = (unsigned long long)(paged - text) + 5ULL, .size = option_to, .end = EMBED_NULL);
         // the option counts from 1, and a page past the last has no size
         page = ((number > 0ULL) && (number < 0x7fffffffULL)) ? (unsigned int)(number - 1ULL) : 0u;
     }
     const int kind = graphic_natural(name_from, name_to, page, path, &natural_width, &natural_height);
     if (kind != 0)
     {
-        const int wide = (width > 0) && (widthed != NULL);
-        const int tall = (height > 0) && (heighted != NULL);
+        const int wide = (width > 0) && (widthed != EMBED_NULL);
+        const int tall = (height > 0) && (heighted != EMBED_NULL);
         const char *const scaled = cellul.find(&(CatenaFinitaCfg){
             .src = text + option_from, .cap = option_to - option_from, .other = "scale=", .other_cap = 6u});
-        if (!wide && !tall && (scaled != NULL))
+        if (!wide && !tall && (scaled != EMBED_NULL))
         {
             const unsigned int value = (unsigned int)(scaled - text) + 6u;
             const int scale = thousandths_read(value, option_to);
@@ -7229,7 +7233,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     width = ((width <= 0) || past) ? s_lay.scope.width / 2 : width;
     height = (height <= 0) ? (width * 3) / 5 : height;
     LayWord *const word = word_open(at);
-    if (word == NULL)
+    if (word == EMBED_NULL)
     {
         return;
     }
@@ -7557,8 +7561,9 @@ static void note_part_cut(const LayNotePart *part, unsigned int items)
     }
     if (s_lay.writing && (head > items) && (tail > head))
     {
-        memor.move_down(&(MemoriaCfg){
-            .dst = &laid->item[items], .src = &laid->item[head], .bytes = (tail - head) * sizeof(CliPreviewItem)});
+        memor.move_down(&(MemoriaCfg){.dst = &laid->item[items],
+                                      .src = &laid->item[head],
+                                      .bytes = (tail - head) * EMBED_SIZEOF(CliPreviewItem)});
     }
     s_lay.items_most = (laid->items > s_lay.items_most) ? laid->items : s_lay.items_most;
     laid->items = items + (tail - head);
@@ -7934,7 +7939,7 @@ static int float_fraction(const char *name, unsigned int length, int otherwise)
 {
     unsigned int body_length = 0u;
     const char *const body = latex_macro_body(name, length, &body_length);
-    return ((body != NULL) && (body_length != 0u)) ? thousandths_of(body, 0u, body_length) : otherwise;
+    return ((body != EMBED_NULL) && (body_length != 0u)) ? thousandths_of(body, 0u, body_length) : otherwise;
 }
 
 // `thousandths` of the text block's height
@@ -8014,13 +8019,13 @@ static void float_kept(LayFloat *held, unsigned int item, unsigned int block, lo
     const int up = px(top);
     held->item_from = s_lay.float_items;
     held->block_from = s_lay.float_blocks;
-    for (unsigned int at = 0u; s_lay.writing && (s_float_item != NULL) && (at < held->items); at += 1u)
+    for (unsigned int at = 0u; s_lay.writing && (s_float_item != EMBED_NULL) && (at < held->items); at += 1u)
     {
         CliPreviewItem *const kept = &s_float_item[held->item_from + at];
         *kept = laid->item[item + at];
         kept->y -= up;
     }
-    for (unsigned int at = 0u; s_lay.writing && (s_float_block != NULL) && (at < held->blocks); at += 1u)
+    for (unsigned int at = 0u; s_lay.writing && (s_float_block != EMBED_NULL) && (at < held->blocks); at += 1u)
     {
         CliPreviewBlock *const kept = &s_float_block[held->block_from + at];
         *kept = laid->block[block + at];
@@ -8055,8 +8060,8 @@ static void float_put(const LayFloat *held, long long top)
     const unsigned int base = laid->items;
     const int down = px(top);
     // a float can hold items and no block. Thus each cell stands alone
-    const int items_kept = s_lay.writing && (s_float_item != NULL);
-    const int blocks_kept = s_lay.writing && (s_float_block != NULL);
+    const int items_kept = s_lay.writing && (s_float_item != EMBED_NULL);
+    const int blocks_kept = s_lay.writing && (s_float_block != EMBED_NULL);
     for (unsigned int at = 0u; at < held->blocks; at += 1u)
     {
         if (blocks_kept)
@@ -8491,8 +8496,9 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
     unsigned int fps_length = 0u;
     const char *const fps =
         latex_macro_body((kind == 1u) ? "fps@figure" : "fps@table", (kind == 1u) ? 10u : 9u, &fps_length);
-    placement = ((option[1] <= option[0]) && (fps != NULL) && (fps_length != 0u)) ? float_placement(fps, 0u, fps_length)
-                                                                                  : placement;
+    placement = ((option[1] <= option[0]) && (fps != EMBED_NULL) && (fps_length != 0u))
+                    ? float_placement(fps, 0u, fps_length)
+                    : placement;
     const unsigned int kind_before = s_lay.float_kind;
     const int no_indent = s_lay.no_indent;
     const int indent_after = s_lay.indent_after;
@@ -8683,8 +8689,9 @@ static unsigned int foot_slot(unsigned int from, unsigned int to, unsigned int s
     const char *const text = s_cli_latex.text + from;
     const int shows =
         (cellul.find(&(CatenaFinitaCfg){.src = text, .cap = to - from, .other = "\\pagemark", .other_cap = 9u}) !=
-         NULL) ||
-        (cellul.find(&(CatenaFinitaCfg){.src = text, .cap = to - from, .other = "\\thepage", .other_cap = 8u}) != NULL);
+         EMBED_NULL) ||
+        (cellul.find(&(CatenaFinitaCfg){.src = text, .cap = to - from, .other = "\\thepage", .other_cap = 8u}) !=
+         EMBED_NULL);
     if (shows)
     {
         return slot;
@@ -9070,7 +9077,7 @@ static void tikz_place_read(const LayTikz *tikz, unsigned int place, unsigned in
     const char *const text = s_cli_latex.text;
     const char *const of =
         cellul.find(&(CatenaFinitaCfg){.src = text + from, .cap = to - from, .other = "of ", .other_cap = 3u});
-    if (of == NULL)
+    if (of == EMBED_NULL)
     {
         return;
     }
@@ -9085,9 +9092,9 @@ static void tikz_place_read(const LayTikz *tikz, unsigned int place, unsigned in
     }
     const char *const and_at =
         cellul.find(&(CatenaFinitaCfg){.src = text + from, .cap = of_at - from, .other = " and ", .other_cap = 5u});
-    const unsigned int split = (and_at != NULL) ? (unsigned int)(and_at - text) : of_at;
+    const unsigned int split = (and_at != EMBED_NULL) ? (unsigned int)(and_at - text) : of_at;
     look->down = latex_length_read(from, split);
-    look->across = (and_at != NULL) ? latex_length_read(split + 5u, of_at) : look->down;
+    look->across = (and_at != EMBED_NULL) ? latex_length_read(split + 5u, of_at) : look->down;
 }
 
 // The options from `from` to before `to` read into `look`. A style's name reads its options in its place, no deeper
@@ -9139,7 +9146,7 @@ static void tikz_look_read(const LayTikz *tikz, unsigned int from, unsigned int 
             look->arrow ||
             ((text[key[0]] == '-') &&
              ((cellul.find(&(CatenaFinitaCfg){
-                   .src = text + key[0], .cap = key[1] - key[0], .other = "atex", .other_cap = 4u}) != NULL) ||
+                   .src = text + key[0], .cap = key[1] - key[0], .other = "atex", .other_cap = 4u}) != EMBED_NULL) ||
               (text[key[1] - 1u] == '>')));
         // "<-" and "<->" start in a tip, and the second ends in one too
         const int tailed = (key[1] >= key[0] + 2u) && (text[key[0]] == '<') && (text[key[0] + 1u] == '-');
@@ -9168,7 +9175,7 @@ static void tikz_row_captured(const LayTikzLook *look, unsigned int from, unsign
 {
     const LayFont font = {.family = LAY_ROMAN, .size = look->size, .role = look->role};
     const LayTitle title = {.from = from, .to = to};
-    row_captured(&s_tikz_row, &font, NULL, "", 0, &title, at);
+    row_captured(&s_tikz_row, &font, EMBED_NULL, "", 0, &title, at);
 }
 
 // The text of a node from `from` to before `to` split into its lines at each \\. The room in brackets after
@@ -9185,12 +9192,12 @@ static void tikz_node_measured(LayTikzNode *node, unsigned int from, unsigned in
         const char *const broken =
             cellul.find(&(CatenaFinitaCfg){.src = text + start, .cap = to - start, .other = "\\\\", .other_cap = 2u});
         // a place inside the text is far inside what a word holds
-        const unsigned int end = (broken != NULL) ? (unsigned int)(broken - text) : to;
+        const unsigned int end = (broken != EMBED_NULL) ? (unsigned int)(broken - text) : to;
         node->line[node->lines][0] = start;
         node->line[node->lines][1] = end;
         node->lift[node->lines] = lift;
         node->lines += 1u;
-        if (broken == NULL)
+        if (broken == EMBED_NULL)
         {
             break;
         }
@@ -9340,9 +9347,9 @@ static LayTikzLook tikz_look_begun(const LayTikz *tikz)
     for (unsigned int at = 0u; at < tikz->styles; at += 1u)
     {
         const unsigned int *const name = tikz->style[at].name;
-        if ((name[1] - name[0] == sizeof(s_every) - 1u) &&
+        if ((name[1] - name[0] == EMBED_SIZEOF(s_every) - 1u) &&
             (memor.cmp(&(MemoriaCfg){
-                 .src = s_cli_latex.text + name[0], .other = s_every, .bytes = sizeof(s_every) - 1u}) == 0))
+                 .src = s_cli_latex.text + name[0], .other = s_every, .bytes = EMBED_SIZEOF(s_every) - 1u}) == 0))
         {
             tikz_look_read(tikz, tikz->style[at].options[0], tikz->style[at].options[1], &look, 0u);
         }
@@ -9379,7 +9386,7 @@ static void tikz_options_read(LayTikz *tikz, unsigned int from, unsigned int to)
         at = option_next(at, to, key, value);
         const char *const styled = cellul.find(
             &(CatenaFinitaCfg){.src = text + key[0], .cap = key[1] - key[0], .other = "/.style", .other_cap = 7u});
-        if ((styled != NULL) && (tikz->styles < LAY_TIKZ_STYLES))
+        if ((styled != EMBED_NULL) && (tikz->styles < LAY_TIKZ_STYLES))
         {
             LayTikzStyle *const style = &tikz->style[tikz->styles];
             style->name[0] = key[0];
@@ -9398,9 +9405,9 @@ static void tikz_options_read(LayTikz *tikz, unsigned int from, unsigned int to)
         {
             const char *const and_at = cellul.find(&(CatenaFinitaCfg){
                 .src = text + value[0], .cap = value[1] - value[0], .other = " and ", .other_cap = 5u});
-            const unsigned int split = (and_at != NULL) ? (unsigned int)(and_at - text) : value[1];
+            const unsigned int split = (and_at != EMBED_NULL) ? (unsigned int)(and_at - text) : value[1];
             tikz->down = latex_length_read(value[0], split);
-            tikz->across = (and_at != NULL) ? latex_length_read(split + 5u, value[1]) : tikz->down;
+            tikz->across = (and_at != EMBED_NULL) ? latex_length_read(split + 5u, value[1]) : tikz->down;
         }
     }
 }
@@ -9448,7 +9455,7 @@ static unsigned int tikz_point_read(const LayTikz *tikz, unsigned int at, unsign
     }
     const unsigned int bytes = name[1] - name[0];
     const char *const comma = memor.chr(&(MemoriaCfg){.src = text + name[0], .val = ',', .bytes = bytes});
-    if (comma != NULL)
+    if (comma != EMBED_NULL)
     {
         // a place inside the text is far inside what a word holds
         const unsigned int split = (unsigned int)(comma - text);
@@ -9460,7 +9467,7 @@ static unsigned int tikz_point_read(const LayTikz *tikz, unsigned int at, unsign
         return past;
     }
     const char *const dot = memor.chr(&(MemoriaCfg){.src = text + name[0], .val = '.', .bytes = bytes});
-    const unsigned int name_end = (dot != NULL) ? (unsigned int)(dot - text) : name[1];
+    const unsigned int name_end = (dot != EMBED_NULL) ? (unsigned int)(dot - text) : name[1];
     const unsigned int node = tikz_node_found(tikz, name[0], name_end);
     if (node == LAY_TIKZ_NODES)
     {
@@ -9468,7 +9475,7 @@ static unsigned int tikz_point_read(const LayTikz *tikz, unsigned int at, unsign
     }
     const LayTikzNode *const found = &tikz->node[node];
     point->found = 1;
-    point->node = (dot == NULL) ? node : LAY_TIKZ_NODES;
+    point->node = (dot == EMBED_NULL) ? node : LAY_TIKZ_NODES;
     point->at[0] = found->x;
     point->at[1] = found->y;
     // the sides that an anchor names, each with its way across and down
@@ -9478,10 +9485,10 @@ static unsigned int tikz_point_read(const LayTikz *tikz, unsigned int at, unsign
         int across;
         int down;
     } s_sides[4] = {{"north", 0, -1}, {"south", 0, 1}, {"east", 1, 0}, {"west", -1, 0}};
-    for (unsigned int side = 0u; (dot != NULL) && (side < 4u); side += 1u)
+    for (unsigned int side = 0u; (dot != EMBED_NULL) && (side < 4u); side += 1u)
     {
         if (cellul.find(&(CatenaFinitaCfg){
-                .src = dot, .cap = name[1] - name_end, .other = s_sides[side].name, .other_cap = 6u}) != NULL)
+                .src = dot, .cap = name[1] - name_end, .other = s_sides[side].name, .other_cap = 6u}) != EMBED_NULL)
         {
             point->at[0] += s_sides[side].across * found->half_width;
             point->at[1] += s_sides[side].down * found->half_height;
@@ -9817,7 +9824,7 @@ static unsigned int accent_set(unsigned int accent, unsigned int at, unsigned in
     unsigned int range[2];
     const unsigned int past = arg_read(at, to, range);
     const LayWord *const word = word_open(at);
-    if ((word == NULL) || s_lay.quiet)
+    if ((word == EMBED_NULL) || s_lay.quiet)
     {
         return past;
     }
@@ -9839,7 +9846,7 @@ static unsigned int accent_set(unsigned int accent, unsigned int at, unsigned in
                                         .role = s_lay.scope.font.role}))
     {
         after->count = s_cli_latex.placed_count - after->first;
-        const int top = ((metric != NULL) ? metric->top : 700) * (int)size + lift;
+        const int top = ((metric != EMBED_NULL) ? metric->top : 700) * (int)size + lift;
         after->height = (top > after->height) ? top : after->height;
     }
     return past;
@@ -9872,7 +9879,7 @@ static void cite_set(unsigned int from, unsigned int to, unsigned int note_from,
             keyed[0] = '\x01';
             memor.cpy(&(MemoriaCfg){.dst = keyed + 1, .src = text + start, .bytes = length});
             const char *const value = latex_label_value(keyed, length + 1u);
-            const char *const shown = (value != NULL) ? value : "?";
+            const char *const shown = (value != EMBED_NULL) ? value : "?";
             // each key links to its entry, and the brackets and commas stand outside the links
             const unsigned int role = s_lay.scope.font.role;
             s_lay.scope.font.role = link_role_of(s_lay.cite_role);
@@ -9899,7 +9906,7 @@ static void kept_set(unsigned int from, unsigned int to, int underlined, unsigne
     const LayScope saved = scope_saved();
     s_lay.scope.keep = 1;
     const LayWord *const word = word_open(at);
-    const int left = (word != NULL) ? word->width : 0;
+    const int left = (word != EMBED_NULL) ? word->width : 0;
     walk(from, to, 1u);
     scope_restored(&saved);
     if (!underlined || (s_lay.words == 0u) || s_lay.quiet)
@@ -9950,8 +9957,8 @@ static void framed_set(unsigned int from, unsigned int to, unsigned int frame, u
 {
     const char *const block = cellul.find(
         &(CatenaFinitaCfg){.src = s_cli_latex.text + from, .cap = to - from, .other = "\\begin", .other_cap = 6u});
-    LayWord *const word = (s_lay.quiet || (block != NULL)) ? NULL : word_open(at);
-    if (word == NULL)
+    LayWord *const word = (s_lay.quiet || (block != EMBED_NULL)) ? EMBED_NULL : word_open(at);
+    if (word == EMBED_NULL)
     {
         kept_set(from, to, 0, at);
         return;
@@ -10010,7 +10017,7 @@ static void rule_put(int raise, int width, int height, unsigned int at)
         return;
     }
     LayWord *const word = word_open(at);
-    if ((word == NULL) ||
+    if ((word == EMBED_NULL) ||
         !latex_placed_put(&(LatexPlaced){
             .code = 0u, .x = word->width, .y = raise, .width = width, .height = height, .role = s_lay.scope.font.role}))
     {
@@ -10025,7 +10032,7 @@ static void rule_put(int raise, int width, int height, unsigned int at)
 // the logo `which` of TeX, LaTeX or LaTeX2e, its letters lowered and raised as the logos set them
 static void logo_set(int which, unsigned int at)
 {
-    if (s_lay.quiet || (word_open(at) == NULL))
+    if (s_lay.quiet || (word_open(at) == EMBED_NULL))
     {
         return;
     }
@@ -10102,14 +10109,14 @@ static unsigned int symbol_read(char byte, unsigned int at, unsigned int to)
         const char *const closed =
             cellul.find(&(CatenaFinitaCfg){.src = text + past, .cap = to - past, .other = "\\)", .other_cap = 2u});
         // a place inside the text is far inside what a word holds
-        const unsigned int end = (closed != NULL) ? (unsigned int)(closed - text) : to;
+        const unsigned int end = (closed != EMBED_NULL) ? (unsigned int)(closed - text) : to;
         inline_math(past, end, at);
         return (end < to) ? end + 2u : to;
     }
     case '[': {
         const char *const closed =
             cellul.find(&(CatenaFinitaCfg){.src = text + past, .cap = to - past, .other = "\\]", .other_cap = 2u});
-        const unsigned int end = (closed != NULL) ? (unsigned int)(closed - text) : to;
+        const unsigned int end = (closed != EMBED_NULL) ? (unsigned int)(closed - text) : to;
         display_set(past, end, LATEX_ROWS_NONE, 0, at);
         return (end < to) ? end + 2u : to;
     }
@@ -10163,8 +10170,8 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
     const unsigned int after_name = arg_read(latex_name_end(at + 1u, to), to, name);
     unsigned int end = to;
     const unsigned int past = env_end(name[0], name[1], after_name, to, &end);
-    const unsigned int found =
-        named_in(s_environments, s_environment_count, sizeof(s_environments[0]), 1, text + name[0], name[1] - name[0]);
+    const unsigned int found = named_in(s_environments, s_environment_count, EMBED_SIZEOF(s_environments[0]), 1,
+                                        text + name[0], name[1] - name[0]);
     if (found == s_environment_count)
     {
         const unsigned int theorem = theorem_found(name[0], name[1]);
@@ -10227,7 +10234,7 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         const int indent = lay_len(LEN_PARINDENT);
         const int margin = list_margin_now();
         para_end();
-        list_opened(vertical, indents ? s_parsep : NULL);
+        list_opened(vertical, indents ? s_parsep : EMBED_NULL);
         s_lay.scope.left += margin;
         s_lay.scope.width -= 2 * margin;
         length_set(LEN_PARINDENT, indents ? indent : 0);
@@ -10458,7 +10465,7 @@ static const LayNamedFont s_caption_fonts[] = {
     {"tt", {LAY_KEEP, LAY_MONO, LAY_KEEP, LAY_KEEP}},
     {"up", {LAY_KEEP, LAY_KEEP, LAY_KEEP, LAY_UPRIGHT}},
 };
-#define LAY_CAPTION_FONTS (sizeof(s_caption_fonts) / sizeof(s_caption_fonts[0]))
+#define LAY_CAPTION_FONTS (EMBED_SIZEOF(s_caption_fonts) / EMBED_SIZEOF(s_caption_fonts[0]))
 
 // the forms of the caption package's format key. The default form is the class's
 static const LayNamedValue s_caption_formats[] = {{"default", LAY_KEEP}, {"hang", 1u}, {"plain", 0u}};
@@ -10488,7 +10495,7 @@ static const LayNamedValue s_caption_positions[] = {{"above", LAY_CAPTION_TOP},
 static unsigned int named_value(const LayNamedValue *rows, unsigned int count, unsigned int from, unsigned int to,
                                 unsigned int kept)
 {
-    const unsigned int found = named_found(rows, count, sizeof(rows[0]), from, to);
+    const unsigned int found = named_found(rows, count, EMBED_SIZEOF(rows[0]), from, to);
     return (found == count) ? kept : rows[found].value;
 }
 
@@ -10580,7 +10587,7 @@ static void caption_font_read(unsigned int from, unsigned int to, LayFontChange 
         unsigned int value[2];
         walk_at = option_next(walk_at, to, key, value);
         const unsigned int found =
-            named_found(s_caption_fonts, LAY_CAPTION_FONTS, sizeof(s_caption_fonts[0]), key[0], key[1]);
+            named_found(s_caption_fonts, LAY_CAPTION_FONTS, EMBED_SIZEOF(s_caption_fonts[0]), key[0], key[1]);
         if (found == LAY_CAPTION_FONTS)
         {
             continue;
@@ -10613,8 +10620,8 @@ static void caption_read(unsigned int from, unsigned int to, unsigned int first,
                     ? &style->font
                     : (range_named(key[0], key_end, "labelfont")
                            ? &style->label_font
-                           : (range_named(key[0], key_end, "textfont") ? &style->text_font : NULL));
-            if (font != NULL)
+                           : (range_named(key[0], key_end, "textfont") ? &style->text_font : EMBED_NULL));
+            if (font != EMBED_NULL)
             {
                 *font = added ? *font : s_font_kept;
                 caption_font_read(value[0], value[1], font);
@@ -10679,8 +10686,8 @@ static void caption_name_put(unsigned int kind, unsigned int at)
     const int table = kind == 2u;
     unsigned int length = 0u;
     const char *const body = latex_macro_body(table ? "tablename" : "figurename", table ? 9u : 10u, &length);
-    const int plain = (body != NULL) && (length != 0u) &&
-                      (cellul.chr(&(CatenaFinitaCfg){.src = body, .cap = length, .byte = '\\'}) == NULL);
+    const int plain = (body != EMBED_NULL) && (length != 0u) &&
+                      (cellul.chr(&(CatenaFinitaCfg){.src = body, .cap = length, .byte = '\\'}) == EMBED_NULL);
     if (plain)
     {
         text_string(body, length, at);
@@ -10926,7 +10933,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_SECTION: {
         unsigned int short_title[2];
         const unsigned int past = arg_read(option_read(args_at, to, short_title), to, range);
-        const LayTitle title = {range[0], range[1], NULL, short_title[0], short_title[1]};
+        const LayTitle title = {range[0], range[1], EMBED_NULL, short_title[0], short_title[1]};
         heading_set((unsigned int)command->value, !starred, &title, at);
         return past;
     }
@@ -11057,7 +11064,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_REF: {
         const unsigned int past = arg_read(args_at, to, range);
         const char *const value = (command->value == 2) ? "1" : latex_label_value(text + range[0], range[1] - range[0]);
-        const char *const shown = (value != NULL) ? value : "??";
+        const char *const shown = (value != EMBED_NULL) ? value : "??";
         if (command->value == 1)
         {
             text_char('(', at);
@@ -11202,7 +11209,8 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         const char *const last =
             cellul.chr_last(&(CatenaFinitaCfg){.src = text + range[0], .cap = range[1] - range[0], .byte = '\\'});
         // the backslash is inside the argument, whose places are words
-        unsigned int name_at = (last != NULL) ? (unsigned int)(last - text) + 1u : latex_blank_end(range[0], range[1]);
+        unsigned int name_at =
+            (last != EMBED_NULL) ? (unsigned int)(last - text) + 1u : latex_blank_end(range[0], range[1]);
         const unsigned int named = length_named(name_at, latex_name_end(name_at, range[1]));
         if (named < LAY_LENGTHS)
         {
@@ -11816,7 +11824,7 @@ static void size_defined(const char *body, unsigned int length, unsigned int *si
         const unsigned long long named = cellul.len(&(CatenaFinitaCfg){.src = s_setters[setter], .cap = LATEX_NAME});
         const char *const found = cellul.find(&(CatenaFinitaCfg){
             .src = body, .cap = length, .other = s_setters[setter], .other_cap = LATEX_NAME, .other_len = named});
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             continue;
         }
@@ -11827,11 +11835,11 @@ static void size_defined(const char *body, unsigned int length, unsigned int *si
         for (; (got < 2u) && (at < length); got += 1u)
         {
             const char *const open = cellul.chr(&(CatenaFinitaCfg){.src = body + at, .cap = length - at, .byte = '{'});
-            const char *const close = (open != NULL)
+            const char *const close = (open != EMBED_NULL)
                                           ? cellul.chr(&(CatenaFinitaCfg){
                                                 .src = open, .cap = length - (unsigned int)(open - body), .byte = '}'})
-                                          : NULL;
-            if (close == NULL)
+                                          : EMBED_NULL;
+            if (close == EMBED_NULL)
             {
                 break;
             }
@@ -11864,7 +11872,7 @@ static void sizes_read(void)
         const char *const body = latex_macro_body(
             command->name, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = command->name, .cap = LATEX_NAME}),
             &length);
-        if (body != NULL)
+        if (body != EMBED_NULL)
         {
             size_defined(body, length, &s_sizes[command->value], &s_skips[command->value]);
         }
@@ -11930,10 +11938,10 @@ static void pass_run(void)
         const char *const newline = cellul.chr(
             &(CatenaFinitaCfg){.src = s_cli_latex.text + kernel_end, .cap = length - kernel_end, .byte = '\n'});
         // a place inside the text is far inside what a word holds
-        kernel_end = (newline != NULL) ? (unsigned int)(newline - s_cli_latex.text) + 1u : length;
+        kernel_end = (newline != EMBED_NULL) ? (unsigned int)(newline - s_cli_latex.text) + 1u : length;
     }
     // a place inside the text is far inside what a word holds
-    const unsigned int start = (begun != NULL) ? (unsigned int)(begun - s_cli_latex.text) : kernel_end;
+    const unsigned int start = (begun != EMBED_NULL) ? (unsigned int)(begun - s_cli_latex.text) : kernel_end;
     s_lay.quiet = 1;
     s_lay.no_pages = 1;
     walk(0u, start, 0u);
@@ -12060,12 +12068,12 @@ static int items_ordered(LayLaid *laid, const CliPreviewItems *pages)
         return 1;
     }
     // the items as they were, then the new row of each, then the row that each page's next item takes
-    const unsigned long long item_bytes = (unsigned long long)laid->items * sizeof(CliPreviewItem);
-    const unsigned long long row_bytes = (unsigned long long)laid->items * sizeof(unsigned int);
-    const unsigned long long page_bytes = ((unsigned long long)pages->pages + 1ULL) * sizeof(unsigned int);
+    const unsigned long long item_bytes = (unsigned long long)laid->items * EMBED_SIZEOF(CliPreviewItem);
+    const unsigned long long row_bytes = (unsigned long long)laid->items * EMBED_SIZEOF(unsigned int);
+    const unsigned long long page_bytes = ((unsigned long long)pages->pages + 1ULL) * EMBED_SIZEOF(unsigned int);
     unsigned char *const room =
         g_platform_guard->temporary_buf_alloc(item_bytes + row_bytes + page_bytes, g_preview_owner);
-    if (room == NULL)
+    if (room == EMBED_NULL)
     {
         return 0;
     }
@@ -12117,10 +12125,10 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
     }
     if (!ordered)
     {
-        const unsigned long long block_bytes = (unsigned long long)count * sizeof(CliPreviewBlock);
+        const unsigned long long block_bytes = (unsigned long long)count * EMBED_SIZEOF(CliPreviewBlock);
         unsigned char *const room = g_platform_guard->temporary_buf_alloc(
-            block_bytes + ((unsigned long long)count * sizeof(LayTopOrder)), g_preview_owner);
-        if (room == NULL)
+            block_bytes + ((unsigned long long)count * EMBED_SIZEOF(LayTopOrder)), g_preview_owner);
+        if (room == EMBED_NULL)
         {
             return 0;
         }
@@ -12130,7 +12138,7 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
         {
             tops[block] = (LayTopOrder){laid->block[block].top, laid->block[block].item, block};
         }
-        EMBED_CALL(sort_records, SortRecordsCfg, .base = tops, .count = count, .size = sizeof(LayTopOrder),
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = tops, .count = count, .size = EMBED_SIZEOF(LayTopOrder),
                    .order = top_order);
         memor.cpy(&(MemoriaCfg){.dst = blocks, .src = laid->block, .bytes = block_bytes});
         for (unsigned int rank = 0u; rank < count; rank += 1u)
@@ -12144,8 +12152,8 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
         return 1;
     }
     LayLineOrder *const lines =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(LayLineOrder), g_preview_owner);
-    if (lines == NULL)
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(LayLineOrder), g_preview_owner);
+    if (lines == EMBED_NULL)
     {
         return 0;
     }
@@ -12153,7 +12161,7 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
     {
         lines[block] = (LayLineOrder){laid->block[block].line, laid->block[block].top, block};
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = lines, .count = count, .size = sizeof(LayLineOrder),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = lines, .count = count, .size = EMBED_SIZEOF(LayLineOrder),
                .order = line_order);
     for (unsigned int rank = 0u; rank < count; rank += 1u)
     {
@@ -12306,7 +12314,7 @@ static const LayAction s_command_actions[] = {
     {"vskip", T_VSKIP, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"vspace", T_VSPACE, {V_NUMBER, V_NUMBER, V_NUMBER}},
 };
-#define LAY_COMMAND_ACTIONS (sizeof(s_command_actions) / sizeof(s_command_actions[0]))
+#define LAY_COMMAND_ACTIONS (EMBED_SIZEOF(s_command_actions) / EMBED_SIZEOF(s_command_actions[0]))
 
 // the actions of an environment, in the order of their names for a search by halves
 static const LayAction s_environment_actions[] = {
@@ -12327,7 +12335,7 @@ static const LayAction s_environment_actions[] = {
     {"titlepage", E_TITLEPAGE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"verbatim", E_VERBATIM, {V_NUMBER, V_NUMBER, V_NUMBER}},
 };
-#define LAY_ENVIRONMENT_ACTIONS (sizeof(s_environment_actions) / sizeof(s_environment_actions[0]))
+#define LAY_ENVIRONMENT_ACTIONS (EMBED_SIZEOF(s_environment_actions) / EMBED_SIZEOF(s_environment_actions[0]))
 
 // The value of the kind `kind` that `length` bytes of `text` write. A number reads with its sign, and an empty text is
 // 0. A name reads from the table of its kind, and a name that the table lacks is 0. A length that the row lacks or that
@@ -12336,7 +12344,7 @@ static int row_value(unsigned int kind, const char *text, unsigned int length)
 {
     if (kind == V_LENGTH)
     {
-        return (int)named_in(s_length_names, LAY_LENGTHS, sizeof(s_length_names[0]), 0, text, length);
+        return (int)named_in(s_length_names, LAY_LENGTHS, EMBED_SIZEOF(s_length_names[0]), 0, text, length);
     }
     if (kind == V_NUMBER)
     {
@@ -12348,28 +12356,28 @@ static int row_value(unsigned int kind, const char *text, unsigned int length)
         // a value of a row is a count or a character, far inside an int
         return negative ? -(int)number : (int)number;
     }
-    static const LayNamedValue *const s_tables[] = {
-        NULL,         s_way_names, s_family_names, s_shape_names, s_penalty_names,
-        s_slot_names, NULL,        s_rows_names,   s_list_names,  s_switch_names};
+    static const LayNamedValue *const s_tables[] = {EMBED_NULL,      s_way_names,   s_family_names, s_shape_names,
+                                                    s_penalty_names, s_slot_names,  EMBED_NULL,     s_rows_names,
+                                                    s_list_names,    s_switch_names};
     static const unsigned int s_counts[] = {0u,
-                                            sizeof(s_way_names) / sizeof(s_way_names[0]),
-                                            sizeof(s_family_names) / sizeof(s_family_names[0]),
-                                            sizeof(s_shape_names) / sizeof(s_shape_names[0]),
-                                            sizeof(s_penalty_names) / sizeof(s_penalty_names[0]),
-                                            sizeof(s_slot_names) / sizeof(s_slot_names[0]),
+                                            EMBED_SIZEOF(s_way_names) / EMBED_SIZEOF(s_way_names[0]),
+                                            EMBED_SIZEOF(s_family_names) / EMBED_SIZEOF(s_family_names[0]),
+                                            EMBED_SIZEOF(s_shape_names) / EMBED_SIZEOF(s_shape_names[0]),
+                                            EMBED_SIZEOF(s_penalty_names) / EMBED_SIZEOF(s_penalty_names[0]),
+                                            EMBED_SIZEOF(s_slot_names) / EMBED_SIZEOF(s_slot_names[0]),
                                             0u,
-                                            sizeof(s_rows_names) / sizeof(s_rows_names[0]),
-                                            sizeof(s_list_names) / sizeof(s_list_names[0]),
-                                            sizeof(s_switch_names) / sizeof(s_switch_names[0])};
-    const unsigned int found = named_in(s_tables[kind], s_counts[kind], sizeof(LayNamedValue), 0, text, length);
+                                            EMBED_SIZEOF(s_rows_names) / EMBED_SIZEOF(s_rows_names[0]),
+                                            EMBED_SIZEOF(s_list_names) / EMBED_SIZEOF(s_list_names[0]),
+                                            EMBED_SIZEOF(s_switch_names) / EMBED_SIZEOF(s_switch_names[0])};
+    const unsigned int found = named_in(s_tables[kind], s_counts[kind], EMBED_SIZEOF(LayNamedValue), 0, text, length);
     return (found < s_counts[kind]) ? (int)s_tables[kind][found].value : 0;
 }
 
-// the action of a row's second text in `actions`, `count` of them, NULL where none has that name
+// the action of a row's second text in `actions`, `count` of them, EMBED_NULL where none has that name
 static const LayAction *row_action(const LatexRow *row, const LayAction *actions, unsigned int count)
 {
-    const unsigned int found = named_in(actions, count, sizeof(actions[0]), 0, row->text[1], row->length[1]);
-    return (found < count) ? &actions[found] : NULL;
+    const unsigned int found = named_in(actions, count, EMBED_SIZEOF(actions[0]), 0, row->text[1], row->length[1]);
+    return (found < count) ? &actions[found] : EMBED_NULL;
 }
 
 // a row of the plugin's commands put after the commands, where its action is one of the engine's and its name fits
@@ -12377,13 +12385,13 @@ static void command_row_put(const LatexRow *row, void *context)
 {
     (void)context;
     const LayAction *const action = row_action(row, s_command_actions, LAY_COMMAND_ACTIONS);
-    if ((action == NULL) || (row->length[0] == 0u) || (row->length[0] >= LATEX_NAME) ||
+    if ((action == EMBED_NULL) || (row->length[0] == 0u) || (row->length[0] >= LATEX_NAME) ||
         (s_command_count >= LAY_COMMANDS))
     {
         return;
     }
     LayCommand *const made = &s_commands[s_command_count];
-    memor.set(&(MemoriaCfg){.dst = made, .val = 0, .bytes = sizeof(*made)});
+    memor.set(&(MemoriaCfg){.dst = made, .val = 0, .bytes = EMBED_SIZEOF(*made)});
     memor.cpy(&(MemoriaCfg){.dst = made->name, .src = row->text[0], .bytes = row->length[0]});
     made->handler = action->handler;
     made->value = row_value(action->kind[0], row->text[2], row->length[2]);
@@ -12397,13 +12405,13 @@ static void environment_row_put(const LatexRow *row, void *context)
 {
     (void)context;
     const LayAction *const action = row_action(row, s_environment_actions, LAY_ENVIRONMENT_ACTIONS);
-    if ((action == NULL) || (row->length[0] == 0u) || (row->length[0] >= LATEX_NAME) ||
+    if ((action == EMBED_NULL) || (row->length[0] == 0u) || (row->length[0] >= LATEX_NAME) ||
         (s_environment_count >= LAY_ENVIRONMENTS))
     {
         return;
     }
     LayEnvironment *const made = &s_environments[s_environment_count];
-    memor.set(&(MemoriaCfg){.dst = made, .val = 0, .bytes = sizeof(*made)});
+    memor.set(&(MemoriaCfg){.dst = made, .val = 0, .bytes = EMBED_SIZEOF(*made)});
     memor.cpy(&(MemoriaCfg){.dst = made->name, .src = row->text[0], .bytes = row->length[0]});
     made->handler = action->handler;
     made->value = (unsigned int)row_value(action->kind[0], row->text[2], row->length[2]);
@@ -12423,17 +12431,17 @@ static void rules_loaded(void)
 {
     s_command_count = 0u;
     s_environment_count = 0u;
-    (void)latex_rows_read(&(LatexRowsCfg){.table = "commands", .each = command_row_put, .context = NULL});
-    (void)latex_rows_read(&(LatexRowsCfg){.table = "environments", .each = environment_row_put, .context = NULL});
+    (void)latex_rows_read(&(LatexRowsCfg){.table = "commands", .each = command_row_put, .context = EMBED_NULL});
+    (void)latex_rows_read(&(LatexRowsCfg){.table = "environments", .each = environment_row_put, .context = EMBED_NULL});
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_commands, .count = s_command_count,
-               .size = sizeof(s_commands[0]), .order = row_name_order);
+               .size = EMBED_SIZEOF(s_commands[0]), .order = row_name_order);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_environments, .count = s_environment_count,
-               .size = sizeof(s_environments[0]), .order = row_name_order);
+               .size = EMBED_SIZEOF(s_environments[0]), .order = row_name_order);
 }
 
 static unsigned int latex_command_reads(const char *name, unsigned int length)
 {
-    const unsigned int found = named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, name, length);
+    const unsigned int found = named_in(s_commands, s_command_count, EMBED_SIZEOF(s_commands[0]), 1, name, length);
     if (found >= s_command_count)
     {
         return LATEX_READS_NONE;
@@ -12452,7 +12460,7 @@ static unsigned int latex_command_reads(const char *name, unsigned int length)
 
 static int latex_command_kept(const char *name, unsigned int length)
 {
-    const unsigned int found = named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, name, length);
+    const unsigned int found = named_in(s_commands, s_command_count, EMBED_SIZEOF(s_commands[0]), 1, name, length);
     return (found < s_command_count) && (s_commands[found].handler == T_SIZE);
 }
 
@@ -12547,7 +12555,7 @@ static void face_names_read(LatexFaceNames *named)
         {
             const char *const found = cellul.find(&(CatenaFinitaCfg){
                 .src = text + at, .cap = length - at, .other = row->name, .other_cap = LATEX_NAME, .other_len = bytes});
-            if (found == NULL)
+            if (found == EMBED_NULL)
             {
                 break;
             }
@@ -12562,10 +12570,10 @@ static void face_names_read(LatexFaceNames *named)
     }
 }
 
-// the movable cell `cell` released, none where it is NULL
+// the movable cell `cell` released, none where it is EMBED_NULL
 static void cell_released(const CarcerMovableEntry *cell)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_preview_owner);
     }
@@ -12584,12 +12592,12 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     // the files that the text reads go in the places of their commands, before the definitions read it
     unsigned int source_length = whole_length;
     char *const joined = latex_joined(args->text, whole_length, args->folder, &source_length);
-    const char *const source = (joined != NULL) ? joined : args->text;
+    const char *const source = (joined != EMBED_NULL) ? joined : args->text;
     latex_definitions_read(source, source_length);
     // the expansion counted, then written into a temporary cell of its size with an end after it
-    const unsigned long long expanded_length = latex_expanded(source, source_length, NULL);
+    const unsigned long long expanded_length = latex_expanded(source, source_length, EMBED_NULL);
     char *const expanded = g_platform_guard->temporary_buf_alloc(expanded_length + 1ULL, g_preview_owner);
-    if (expanded == NULL)
+    if (expanded == EMBED_NULL)
     {
         g_platform_guard->buf_release(joined, g_preview_owner);
         return 0;
@@ -12613,12 +12621,13 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     {
         s_note_lines[note] = 0u;
     }
-    LayLaid recorded = {NULL, items->items, NULL, items->blocks, NULL, items->text_bytes, items->height};
+    LayLaid recorded = {EMBED_NULL, items->items,      EMBED_NULL,   items->blocks,
+                        EMBED_NULL, items->text_bytes, items->height};
     pass_begun(&recorded, 0, args->first_line);
     pass_run();
     s_cli_latex.recording = 0;
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_cli_latex.label, .count = s_cli_latex.labels,
-               .size = sizeof(s_cli_latex.label[0]), .order = label_order);
+               .size = EMBED_SIZEOF(s_cli_latex.label[0]), .order = label_order);
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < s_cli_latex.labels; at += 1u)
     {
@@ -12630,7 +12639,8 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     }
     s_cli_latex.labels = kept;
     // the count pass over the counts the items have, writing nothing
-    LayLaid counted = {NULL, items->items, NULL, items->blocks, NULL, items->text_bytes, items->height};
+    LayLaid counted = {EMBED_NULL, items->items,      EMBED_NULL,   items->blocks,
+                       EMBED_NULL, items->text_bytes, items->height};
     pass_begun(&counted, 0, args->first_line);
     pass_run();
     // The write pass positions into this call's cells, the items carried before copied out of their cells first. The
@@ -12638,35 +12648,42 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     // their lines. The floats that wait go in temporary cells as large as the most that the count pass had at once
     const unsigned int item_room = (s_lay.items_most > counted.items) ? s_lay.items_most : counted.items;
     const unsigned long long item_bytes = CLI_PREVIEW_ITEM_AT(item_room);
-    const unsigned long long order_at = item_bytes + ((unsigned long long)counted.blocks * sizeof(CliPreviewBlock));
-    const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * sizeof(unsigned int));
-    const unsigned long long float_item_bytes = (unsigned long long)s_lay.float_items_most * sizeof(CliPreviewItem);
-    const unsigned long long float_block_bytes = (unsigned long long)s_lay.float_blocks_most * sizeof(CliPreviewBlock);
+    const unsigned long long order_at =
+        item_bytes + ((unsigned long long)counted.blocks * EMBED_SIZEOF(CliPreviewBlock));
+    const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * EMBED_SIZEOF(unsigned int));
+    const unsigned long long float_item_bytes =
+        (unsigned long long)s_lay.float_items_most * EMBED_SIZEOF(CliPreviewItem);
+    const unsigned long long float_block_bytes =
+        (unsigned long long)s_lay.float_blocks_most * EMBED_SIZEOF(CliPreviewBlock);
     unsigned char *const positioning =
-        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : NULL;
-    char *const positioning_text =
-        (counted.text_bytes != 0u) ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner) : NULL;
-    s_float_item =
-        (float_item_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(float_item_bytes, g_preview_owner) : NULL;
-    s_float_block =
-        (float_block_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(float_block_bytes, g_preview_owner) : NULL;
-    if (((cell_bytes != 0ULL) && (positioning == NULL)) || ((counted.text_bytes != 0u) && (positioning_text == NULL)) ||
-        ((float_item_bytes != 0ULL) && (s_float_item == NULL)) ||
-        ((float_block_bytes != 0ULL) && (s_float_block == NULL)))
+        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : EMBED_NULL;
+    char *const positioning_text = (counted.text_bytes != 0u)
+                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner)
+                                       : EMBED_NULL;
+    s_float_item = (float_item_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(float_item_bytes, g_preview_owner)
+                                              : EMBED_NULL;
+    s_float_block = (float_block_bytes != 0ULL)
+                        ? g_platform_guard->temporary_buf_alloc(float_block_bytes, g_preview_owner)
+                        : EMBED_NULL;
+    if (((cell_bytes != 0ULL) && (positioning == EMBED_NULL)) ||
+        ((counted.text_bytes != 0u) && (positioning_text == EMBED_NULL)) ||
+        ((float_item_bytes != 0ULL) && (s_float_item == EMBED_NULL)) ||
+        ((float_block_bytes != 0ULL) && (s_float_block == EMBED_NULL)))
     {
         g_platform_guard->buf_release(positioning, g_preview_owner);
         g_platform_guard->buf_release(positioning_text, g_preview_owner);
         g_platform_guard->buf_release(s_float_item, g_preview_owner);
         g_platform_guard->buf_release(s_float_block, g_preview_owner);
-        s_float_item = NULL;
-        s_float_block = NULL;
+        s_float_item = EMBED_NULL;
+        s_float_block = EMBED_NULL;
         g_platform_guard->buf_release(expanded, g_preview_owner);
         g_platform_guard->buf_release(joined, g_preview_owner);
         return 0;
     }
     LayLaid positioned = {(CliPreviewItem *)(void *)positioning,
                           items->items,
-                          (positioning != NULL) ? (CliPreviewBlock *)(void *)(positioning + item_bytes) : NULL,
+                          (positioning != EMBED_NULL) ? (CliPreviewBlock *)(void *)(positioning + item_bytes)
+                                                      : EMBED_NULL,
                           items->blocks,
                           positioning_text,
                           items->text_bytes,
@@ -12678,10 +12695,11 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     }
     if (items->blocks != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = items->cell,
-                                                                     .offset = items->block_at,
-                                                                     .dst = positioned.block,
-                                                                     .bytes = items->blocks * sizeof(CliPreviewBlock)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = items->cell,
+                                .offset = items->block_at,
+                                .dst = positioned.block,
+                                .bytes = items->blocks * EMBED_SIZEOF(CliPreviewBlock)});
     }
     if (items->text_bytes != 0u)
     {
@@ -12692,32 +12710,34 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     pass_run();
     g_platform_guard->buf_release(s_float_item, g_preview_owner);
     g_platform_guard->buf_release(s_float_block, g_preview_owner);
-    s_float_item = NULL;
-    s_float_block = NULL;
+    s_float_item = EMBED_NULL;
+    s_float_block = EMBED_NULL;
     // the items in the order of their pages, and the blocks' numbers in the order of their lines
     const unsigned int pages = s_lay.page + 1u;
     const CliPreviewItems sheets = {
         .page_height = px(s_lay.paper_height), .page_gap = px(LAY_PAGE_GAP), .pages = pages};
-    const int ordered = layout_ordered(&positioned, &sheets,
-                                       (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL);
+    const int ordered =
+        layout_ordered(&positioned, &sheets,
+                       (positioning != EMBED_NULL) ? (unsigned int *)(void *)(positioning + order_at) : EMBED_NULL);
     // the column of pages ends a gap under the last page
     const int foot = px(page_top_of(pages));
     positioned.height = (foot > positioned.height) ? foot : positioned.height;
     // the cells the items are in, written once, the cells they were in before released
     const CarcerMovableEntry *const cell =
-        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : EMBED_NULL;
     const CarcerMovableEntry *const text_cell =
-        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner) : NULL;
-    const int stored =
-        ordered && ((cell_bytes == 0ULL) || (cell != NULL)) && ((counted.text_bytes == 0u) || (text_cell != NULL));
+        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner)
+                                   : EMBED_NULL;
+    const int stored = ordered && ((cell_bytes == 0ULL) || (cell != EMBED_NULL)) &&
+                       ((counted.text_bytes == 0u) || (text_cell != EMBED_NULL));
     if (stored)
     {
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = positioning, .bytes = cell_bytes});
         }
-        if (text_cell != NULL)
+        if (text_cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = text_cell, .offset = 0u, .src = positioning_text, .bytes = counted.text_bytes});
@@ -12757,9 +12777,9 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
 //
 // The plugins module keeps the plugin's tree. Each read here walks that tree, and keeps none of it
 
-// The read that one walk of a plugin makes. It names the table, and the member of it that the walk reads, NULL for the
-// table itself. Then the call for each row and its context, and the count of rows passed. Last, the text of the lines
-// read, its capacity, and the bytes that the lines take
+// The read that one walk of a plugin makes. It names the table, and the member of it that the walk reads, EMBED_NULL
+// for the table itself. Then the call for each row and its context, and the count of rows passed. Last, the text of the
+// lines read, its capacity, and the bytes that the lines take
 typedef struct
 {
     const char *table;
@@ -12777,7 +12797,7 @@ typedef struct
 static unsigned int rules_table(const Json *json, unsigned int root, const char *table)
 {
     char key[LATEX_NAME];
-    VerbaLinea line = {key, sizeof(key), 0ULL};
+    VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&line, "typeset.");
     mmgr_line_put(&line, table);
     if (mmgr_line_finish(&line) == 0ULL)
@@ -12826,7 +12846,7 @@ static void rules_rows_each(const EachPluginCfg *args)
 {
     RulesRead *const read = (RulesRead *)args->context;
     const Json *const json = args->plugin->json;
-    if (json == NULL)
+    if (json == EMBED_NULL)
     {
         return;
     }
@@ -12858,12 +12878,12 @@ static void rules_lines_each(const EachPluginCfg *args)
 {
     RulesRead *const read = (RulesRead *)args->context;
     const Json *const json = args->plugin->json;
-    if (json == NULL)
+    if (json == EMBED_NULL)
     {
         return;
     }
     const unsigned int table = rules_table(json, args->plugin->root, read->table);
-    const unsigned int lines = (read->name == NULL) ? table : rules_member(json, table, read);
+    const unsigned int lines = (read->name == EMBED_NULL) ? table : rules_member(json, table, read);
     if ((lines == JSON_NONE) || (json->node[lines].type != CFG_JSON_ARRAY))
     {
         return;
@@ -12873,10 +12893,10 @@ static void rules_lines_each(const EachPluginCfg *args)
     read->bytes = 0ULL;
     for (unsigned int line = json->node[lines].first; line != JSON_NONE; line = json->node[line].next)
     {
-        const char *text = NULL;
+        const char *text = EMBED_NULL;
         unsigned int length = 0u;
         rules_text(json, line, &text, &length);
-        if ((read->out != NULL) && (read->bytes + length + 1ULL <= read->capacity))
+        if ((read->out != EMBED_NULL) && (read->bytes + length + 1ULL <= read->capacity))
         {
             memor.cpy(&(MemoriaCfg){.dst = read->out + read->bytes, .src = text, .bytes = length});
             read->out[read->bytes + length] = '\n';
@@ -12888,7 +12908,7 @@ static void rules_lines_each(const EachPluginCfg *args)
 
 static unsigned int latex_rows_read(const LatexRowsCfg *args)
 {
-    if (s_cli_latex.plugin == NULL)
+    if (s_cli_latex.plugin == EMBED_NULL)
     {
         return 0u;
     }
@@ -12901,7 +12921,7 @@ static unsigned int latex_rows_read(const LatexRowsCfg *args)
 static int latex_lines_read(const LatexLinesCfg *args)
 {
     *args->bytes_out = 0ULL;
-    if (s_cli_latex.plugin == NULL)
+    if (s_cli_latex.plugin == EMBED_NULL)
     {
         return 0;
     }
@@ -12921,7 +12941,7 @@ static void rules_folder_each(const EachPluginCfg *args)
 {
     char *const folder = (char *)args->context;
     folder[0] = '\0';
-    if (args->plugin->folder == NULL)
+    if (args->plugin->folder == EMBED_NULL)
     {
         return;
     }
@@ -12936,7 +12956,7 @@ static void rules_folder_each(const EachPluginCfg *args)
 static int latex_plugin_folder(char *folder_out)
 {
     folder_out[0] = '\0';
-    if (s_cli_latex.plugin != NULL)
+    if (s_cli_latex.plugin != EMBED_NULL)
     {
         (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = s_cli_latex.plugin,
                          .each = rules_folder_each, .context = folder_out);
@@ -13024,7 +13044,7 @@ static int faces_file_is(const char *path)
 static int faces_under(const char *folder, const char *name, char *path_out)
 {
     path_out[0] = '\0';
-    if ((folder == NULL) || (folder[0] == '\0'))
+    if ((folder == EMBED_NULL) || (folder[0] == '\0'))
     {
         return 0;
     }
@@ -13048,7 +13068,7 @@ static int faces_named(const char *folder, const char *text, unsigned int length
 {
     path_out[0] = '\0';
     char name[PATH_MAX_LEN];
-    if ((length == 0u) || (length >= sizeof(name)))
+    if ((length == 0u) || (length >= EMBED_SIZEOF(name)))
     {
         return 0;
     }
@@ -13077,7 +13097,7 @@ static int faces_named(const char *folder, const char *text, unsigned int length
     {
         char tree[PATH_MAX_LEN];
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = tree))
         {
             EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .err_msg = &err_msg, .relative = name,
@@ -13116,8 +13136,8 @@ static void faces_paths_found(const char *folder, const LatexFaceNames *named)
 {
     char symbol[4][PATH_MAX_LEN];
     EMBED_CALL(font_families.symbol, FontFamiliesCfg, .paths = symbol);
-    memor.cpy(
-        &(MemoriaCfg){.dst = s_faces_files[LATEX_FILE_SYMBOL].path, .src = symbol[0], .bytes = sizeof(symbol[0])});
+    memor.cpy(&(MemoriaCfg){
+        .dst = s_faces_files[LATEX_FILE_SYMBOL].path, .src = symbol[0], .bytes = EMBED_SIZEOF(symbol[0])});
     s_faces_files[LATEX_FILE_SYMBOL].looked = 1;
     for (unsigned int kind = 0u; kind < 4u; kind += 1u)
     {
@@ -13127,7 +13147,7 @@ static void faces_paths_found(const char *folder, const LatexFaceNames *named)
             s_faces_files[walk.first + style].path[0] = '\0';
             s_faces_files[walk.first + style].looked = 1;
         }
-        for (unsigned int style = 0u; (named != NULL) && (kind < LATEX_FACE_KINDS) && (style < 4u); style += 1u)
+        for (unsigned int style = 0u; (named != EMBED_NULL) && (kind < LATEX_FACE_KINDS) && (style < 4u); style += 1u)
         {
             const char *const name = named->name[kind][style];
             const unsigned int length =
@@ -13144,7 +13164,7 @@ static void faces_paths_found(const char *folder, const LatexFaceNames *named)
         char paths[4][PATH_MAX_LEN];
         if (kind == 3u)
         {
-            (void)faces_named(NULL, LATEX_MATH_FACE_PATH, sizeof(LATEX_MATH_FACE_PATH) - 1u, paths[0]);
+            (void)faces_named(EMBED_NULL, LATEX_MATH_FACE_PATH, EMBED_SIZEOF(LATEX_MATH_FACE_PATH) - 1u, paths[0]);
         }
         else if (kind == 0u)
         {
@@ -13157,7 +13177,7 @@ static void faces_paths_found(const char *folder, const LatexFaceNames *named)
         for (unsigned int style = 0u; style < walk.styles; style += 1u)
         {
             memor.cpy(&(MemoriaCfg){
-                .dst = s_faces_files[walk.first + style].path, .src = paths[style], .bytes = sizeof(paths[0])});
+                .dst = s_faces_files[walk.first + style].path, .src = paths[style], .bytes = EMBED_SIZEOF(paths[0])});
         }
     }
 }
@@ -13167,7 +13187,7 @@ static void faces_paths(unsigned int file)
 {
     if (!s_faces_files[file].looked)
     {
-        faces_paths_found(NULL, NULL);
+        faces_paths_found(EMBED_NULL, EMBED_NULL);
     }
 }
 
@@ -13190,7 +13210,7 @@ void latex_faces_chosen(const LatexFaceNames *named)
     (void)latex_plugin_folder(folder);
     FacesWalk walk = {folder, 0u, 0u, 0, 0xcbf29ce484222325ULL};
     walk.stamp =
-        faces_stamped(walk.stamp, folder, cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder)}));
+        faces_stamped(walk.stamp, folder, cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = EMBED_SIZEOF(folder)}));
     for (unsigned int kind = 0u; kind < 4u; kind += 1u)
     {
         walk.stamp = faces_stamped(walk.stamp, s_kinds[kind],
@@ -13253,12 +13273,12 @@ static void faces_characters(LatexFile *one)
         return;
     }
     unsigned int *const characters =
-        g_platform_guard->persistent_buf_alloc(font->glyphs * sizeof(unsigned int), g_preview_owner);
-    if (characters == NULL)
+        g_platform_guard->persistent_buf_alloc(font->glyphs * EMBED_SIZEOF(unsigned int), g_preview_owner);
+    if (characters == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = characters, .val = 0, .bytes = font->glyphs * sizeof(unsigned int)});
+    memor.set(&(MemoriaCfg){.dst = characters, .val = 0, .bytes = font->glyphs * EMBED_SIZEOF(unsigned int)});
     for (unsigned int range = 0u; range < font->ranges; range += 1u)
     {
         const unsigned int first = font->range[range][0];
@@ -13292,17 +13312,17 @@ static void faces_read(unsigned int file)
          EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = one->path, .size_pointer = &size) &&
          (size <= FONT_BYTES))
             ? g_platform_guard->persistent_buf_alloc(size + FILE_SLACK, g_preview_owner)
-            : NULL;
-    if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = one->path, .from = 0ULL,
-                                      .bytes_bytes = data, .count_u64 = size, .got = &size))
+            : EMBED_NULL;
+    if ((data == EMBED_NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = one->path,
+                                            .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
     {
         g_platform_guard->buf_release(data, g_preview_owner);
         return;
     }
     memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = FILE_SLACK});
     unsigned int (*const ranges)[3] =
-        g_platform_guard->persistent_buf_alloc(FONT_RANGES * sizeof(unsigned int[3]), g_preview_owner);
-    if (ranges == NULL)
+        g_platform_guard->persistent_buf_alloc(FONT_RANGES * EMBED_SIZEOF(unsigned int[3]), g_preview_owner);
+    if (ranges == EMBED_NULL)
     {
         g_platform_guard->buf_release(data, g_preview_owner);
         return;
@@ -13360,19 +13380,19 @@ unsigned int latex_file_of(unsigned int face, unsigned int flags)
 
 const Font *latex_file_font(unsigned int file)
 {
-    return faces_has(file) ? &s_faces_files[file].font : NULL;
+    return faces_has(file) ? &s_faces_files[file].font : EMBED_NULL;
 }
 
 const unsigned char *latex_file_bytes(unsigned int file, unsigned long long *size_out)
 {
     *size_out = faces_has(file) ? s_faces_files[file].size : 0ULL;
-    return faces_has(file) ? s_faces_files[file].data : NULL;
+    return faces_has(file) ? s_faces_files[file].data : EMBED_NULL;
 }
 
 int latex_file_advance(unsigned int file, unsigned int code, unsigned int size, int *advance_out)
 {
     const Font *const font = latex_file_font(file);
-    if (font == NULL)
+    if (font == EMBED_NULL)
     {
         return 0;
     }
@@ -13393,7 +13413,7 @@ int latex_file_advance(unsigned int file, unsigned int code, unsigned int size, 
 int latex_file_kern(unsigned int file, unsigned int left, unsigned int right, unsigned int size)
 {
     const Font *const font = latex_file_font(file);
-    if ((font == NULL) || (font->kern.count == 0u))
+    if ((font == EMBED_NULL) || (font->kern.count == 0u))
     {
         return 0;
     }
@@ -13415,7 +13435,7 @@ int latex_file_kern(unsigned int file, unsigned int left, unsigned int right, un
 unsigned int latex_file_ligature(unsigned int file, const unsigned int *codes, unsigned int count)
 {
     const Font *const font = latex_file_font(file);
-    if ((font == NULL) || (font->ligature.count == 0u) || (s_faces_files[file].characters == NULL) ||
+    if ((font == EMBED_NULL) || (font->ligature.count == 0u) || (s_faces_files[file].characters == EMBED_NULL) ||
         (count > LATEX_LIGATURE_LONGEST))
     {
         return 0u;
@@ -13437,7 +13457,7 @@ unsigned int latex_file_ligature(unsigned int file, const unsigned int *codes, u
 unsigned int latex_file_ligature_parts(unsigned int file, unsigned int code, unsigned int *codes_out)
 {
     const Font *const font = latex_file_font(file);
-    if ((font == NULL) || (font->ligature.count == 0u) || (s_faces_files[file].characters == NULL))
+    if ((font == EMBED_NULL) || (font->ligature.count == 0u) || (s_faces_files[file].characters == EMBED_NULL))
     {
         return 0u;
     }
@@ -13468,7 +13488,7 @@ static unsigned int file_changed(unsigned int file, unsigned int code, unsigned 
 unsigned int latex_file_oldstyle(unsigned int file, unsigned int code)
 {
     const Font *const font = latex_file_font(file);
-    if ((font == NULL) || (font->oldstyle.count == 0u) || (s_faces_files[file].characters == NULL))
+    if ((font == EMBED_NULL) || (font->oldstyle.count == 0u) || (s_faces_files[file].characters == EMBED_NULL))
     {
         return code;
     }
@@ -13480,7 +13500,7 @@ unsigned int latex_file_oldstyle(unsigned int file, unsigned int code)
 unsigned int latex_file_smallcap(unsigned int file, unsigned int code)
 {
     const Font *const font = latex_file_font(file);
-    if ((font == NULL) || (font->smallcaps.count == 0u) || (s_faces_files[file].characters == NULL))
+    if ((font == EMBED_NULL) || (font->smallcaps.count == 0u) || (s_faces_files[file].characters == EMBED_NULL))
     {
         return code;
     }
@@ -13511,7 +13531,7 @@ void latex_file_ink(unsigned int file, unsigned int code, unsigned int size, int
     *top_out = 0;
     *foot_out = 0;
     const Font *const font = latex_file_font(file);
-    if (font == NULL)
+    if (font == EMBED_NULL)
     {
         return;
     }
@@ -13671,13 +13691,13 @@ static void member_loaded(const char *name, unsigned int name_length,
 {
     unsigned long long bytes = 0ULL;
     LatexLinesCfg read = {
-        .table = "hyphenation", .name = name, .name_length = name_length, .out = NULL, .bytes_out = &bytes};
+        .table = "hyphenation", .name = name, .name_length = name_length, .out = EMBED_NULL, .bytes_out = &bytes};
     if (!latex_lines_read(&read) || (bytes == 0ULL))
     {
         return;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_preview_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
@@ -13706,7 +13726,7 @@ static void latex_hyphens_loaded(void)
     if (!sorted)
     {
         EMBED_CALL(sort_records, SortRecordsCfg, .base = s_patterns, .count = s_pattern_count,
-                   .size = sizeof(s_patterns[0]), .order = pattern_order);
+                   .size = EMBED_SIZEOF(s_patterns[0]), .order = pattern_order);
     }
 }
 
@@ -13747,13 +13767,13 @@ static unsigned int pattern_from(unsigned int low, unsigned int high, unsigned i
     return low;
 }
 
-// the exception of the `length` letters `word`, or NULL
+// the exception of the `length` letters `word`, or EMBED_NULL
 static const HyphenException *exception_of(const char *word, unsigned int length)
 {
     if (!s_exceptions_sorted)
     {
         EMBED_CALL(sort_records, SortRecordsCfg, .base = s_exceptions, .count = s_exception_count,
-                   .size = sizeof(s_exceptions[0]), .order = exception_order);
+                   .size = EMBED_SIZEOF(s_exceptions[0]), .order = exception_order);
         s_exceptions_sorted = 1;
     }
     HyphenException asked = {{0}, 0ULL};
@@ -13771,7 +13791,7 @@ static const HyphenException *exception_of(const char *word, unsigned int length
         low = (order < 0) ? middle + 1u : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned long long latex_hyphens_of(const char *word, unsigned int length)
@@ -13783,7 +13803,7 @@ static unsigned long long latex_hyphens_of(const char *word, unsigned int length
     // the places with HYPHEN_LEFT letters before them and HYPHEN_RIGHT after them
     const unsigned long long inside = ((1ULL << (length - HYPHEN_RIGHT + 1u)) - 1ULL) & ~((1ULL << HYPHEN_LEFT) - 1ULL);
     const HyphenException *const exception = exception_of(word, length);
-    if (exception != NULL)
+    if (exception != EMBED_NULL)
     {
         return exception->hyphens & inside;
     }
@@ -13940,10 +13960,10 @@ typedef struct
     unsigned int *named_out;
 } ExpandCtx;
 
-// `length` bytes of `bytes` put after the expanded text, counted alone where `out` is NULL
+// `length` bytes of `bytes` put after the expanded text, counted alone where `out` is EMBED_NULL
 EMBED_INLINE void expand_put(const ExpandCtx *args)
 {
-    if ((args->out != NULL) && (args->length != 0ULL))
+    if ((args->out != EMBED_NULL) && (args->length != 0ULL))
     {
         memor.cpy(&(MemoriaCfg){.dst = args->out + *args->at, .src = args->bytes, .bytes = (embed_word)args->length});
     }
@@ -13993,7 +14013,7 @@ static int expand_macro_order(const void *one, const void *other)
     return (left->place < right->place) ? -1 : ((left->place > right->place) ? 1 : 0);
 }
 
-// the macro named by `bytes` of `length` bytes, NULL where the text defines none. A search by halves finds it
+// the macro named by `bytes` of `length` bytes, EMBED_NULL where the text defines none. A search by halves finds it
 EMBED_INLINE const ExpandMacro *expand_macro_found(const ExpandCtx *args)
 {
     unsigned int low = 0u;
@@ -14018,7 +14038,7 @@ EMBED_INLINE const ExpandMacro *expand_macro_found(const ExpandCtx *args)
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the macro `macro` kept where the walk records and the table has room. Its name is `length` bytes of `bytes`, behind
@@ -14072,8 +14092,8 @@ static unsigned int expand_token(unsigned int from, unsigned int to, unsigned in
     return range_out[1];
 }
 
-// the macro named by `length` bytes of `bytes`, NULL where none is. Before the sort, the search finds the later of
-// two definitions of the name
+// the macro named by `length` bytes of `bytes`, EMBED_NULL where none is. Before the sort, the search finds the later
+// of two definitions of the name
 static const ExpandMacro *expand_macro_any(const char *bytes, unsigned int length)
 {
     if (s_sorted)
@@ -14089,7 +14109,7 @@ static const ExpandMacro *expand_macro_any(const char *bytes, unsigned int lengt
             return macro;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The next name of the list from `at` to before `to` of the text, split at its commas. Its range without the blanks
@@ -14128,14 +14148,14 @@ static int expand_listed(const unsigned int list[2], const char *bytes, unsigned
 // LATEX_NAME. The result is its length, 0 where it passes the bound of a name
 static unsigned int expand_option_key(const char *bytes, unsigned int length, char *key_out)
 {
-    const ExpandFile *const file = (s_file_depth != 0u) ? &s_expand_files[s_file_depth - 1u] : NULL;
-    const unsigned int file_length = (file != NULL) ? file->name[1] - file->name[0] : 0u;
+    const ExpandFile *const file = (s_file_depth != 0u) ? &s_expand_files[s_file_depth - 1u] : EMBED_NULL;
+    const unsigned int file_length = (file != EMBED_NULL) ? file->name[1] - file->name[0] : 0u;
     if (2u + file_length + length >= LATEX_NAME)
     {
         return 0u;
     }
     key_out[0] = '[';
-    if (file != NULL)
+    if (file != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = key_out + 1, .src = s_cli_latex.text + file->name[0], .bytes = file_length});
     }
@@ -14238,10 +14258,10 @@ static int expand_ranges_same(const unsigned int one[2], const unsigned int othe
 // the options passed to it and the options of the class
 static int expand_option_taken(const char *bytes, unsigned int length)
 {
-    const ExpandFile *const file = (s_file_depth != 0u) ? &s_expand_files[s_file_depth - 1u] : NULL;
+    const ExpandFile *const file = (s_file_depth != 0u) ? &s_expand_files[s_file_depth - 1u] : EMBED_NULL;
     int taken = expand_listed(s_class_options, bytes, length) ||
-                ((file != NULL) && expand_listed(file->options, bytes, length));
-    for (unsigned int at = 0u; !taken && (file != NULL) && (at < s_passed_count); at += 1u)
+                ((file != EMBED_NULL) && expand_listed(file->options, bytes, length));
+    for (unsigned int at = 0u; !taken && (file != EMBED_NULL) && (at < s_passed_count); at += 1u)
     {
         taken = expand_ranges_same(s_passed[at].name, file->name) && expand_listed(s_passed[at].options, bytes, length);
     }
@@ -14257,7 +14277,7 @@ static int expand_option_order(const void *one, const void *other)
 }
 
 // is the place past it, LATEX_NONE where the command defines nothing. The name that it defines goes into `named_out`
-// where that is not NULL
+// where that is not EMBED_NULL
 static unsigned int expand_definition(const ExpandCtx *args)
 {
     const char *const text = s_cli_latex.text;
@@ -14422,7 +14442,7 @@ static unsigned int expand_definition(const ExpandCtx *args)
             EMBED_CALL(expand_recorded, ExpandCtx, .record = args->record, .macro = &macro, .bytes = key,
                        .length = key_length);
         }
-        if (args->named_out != NULL)
+        if (args->named_out != EMBED_NULL)
         {
             args->named_out[0] = option[0];
             args->named_out[1] = option[0];
@@ -14435,7 +14455,7 @@ static unsigned int expand_definition(const ExpandCtx *args)
     }
     EMBED_CALL(expand_recorded, ExpandCtx, .record = args->record, .macro = &macro, .bytes = text + named[0],
                .length = named[1] - named[0]);
-    if (args->named_out != NULL)
+    if (args->named_out != EMBED_NULL)
     {
         args->named_out[0] = named[0];
         args->named_out[1] = named[1];
@@ -14455,7 +14475,7 @@ static unsigned int expand_verbatim(const ExpandCtx *args)
     }
     const unsigned int close = latex_group_end(at, args->to);
     const unsigned int env = at + 1u;
-    for (unsigned int kind = 0u; kind < sizeof(s_verbatims) / sizeof(s_verbatims[0]); kind += 1u)
+    for (unsigned int kind = 0u; kind < EMBED_SIZEOF(s_verbatims) / EMBED_SIZEOF(s_verbatims[0]); kind += 1u)
     {
         if (!EMBED_CALL(expand_named, ExpandCtx, .name = env, .name_end = close, .bytes = s_verbatims[kind]))
         {
@@ -14473,7 +14493,7 @@ static unsigned int expand_verbatim(const ExpandCtx *args)
                                                                  .other_cap = LATEX_NEEDLE - 8u,
                                                                  .other_len = 6u + length});
         // a place inside the text is far inside what a word holds
-        const unsigned int end = (found != NULL) ? (unsigned int)(found - text) + length + 6u : args->to;
+        const unsigned int end = (found != EMBED_NULL) ? (unsigned int)(found - text) + length + 6u : args->to;
         if (kind == 5u)
         {
             EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = end,
@@ -14540,7 +14560,7 @@ static void expand_code_run(const ExpandCtx *args, unsigned int from, unsigned i
     if (args->depth < LATEX_DEPTH)
     {
         expand_range(&(ExpandCtx){
-            .out = args->out, .at = args->at, .from = from, .to = to, .outer = NULL, .depth = args->depth + 1u});
+            .out = args->out, .at = args->at, .from = from, .to = to, .outer = EMBED_NULL, .depth = args->depth + 1u});
     }
 }
 
@@ -14605,8 +14625,8 @@ static void expand_list_run(const ExpandCtx *args, const unsigned int list[2], i
         if (text[item[0]] == '\\')
         {
             const ExpandMacro *const macro =
-                macros ? expand_macro_any(text + item[0] + 1u, item[1] - item[0] - 1u) : NULL;
-            if ((macro != NULL) && (macro->kind == EXPAND_BODY))
+                macros ? expand_macro_any(text + item[0] + 1u, item[1] - item[0] - 1u) : EMBED_NULL;
+            if ((macro != EMBED_NULL) && (macro->kind == EXPAND_BODY))
             {
                 const unsigned int body[2] = {macro->body_from, macro->body_to};
                 expand_list_run(args, body, 0);
@@ -14615,8 +14635,8 @@ static void expand_list_run(const ExpandCtx *args, const unsigned int list[2], i
         }
         char key[LATEX_NAME];
         const unsigned int key_length = expand_option_key(text + item[0], item[1] - item[0], key);
-        const ExpandMacro *const option = (key_length != 0u) ? expand_macro_any(key, key_length) : NULL;
-        if ((option != NULL) && (option->kind == EXPAND_OPTION))
+        const ExpandMacro *const option = (key_length != 0u) ? expand_macro_any(key, key_length) : EMBED_NULL;
+        if ((option != EMBED_NULL) && (option->kind == EXPAND_OPTION))
         {
             expand_option_run(args, option);
         }
@@ -14687,7 +14707,7 @@ static unsigned int expand_process(const ExpandCtx *args, unsigned int name_end)
             count += 1u;
         }
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = found, .count = count, .size = sizeof(found[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = found, .count = count, .size = EMBED_SIZEOF(found[0]),
                .order = expand_option_order);
     for (unsigned int option = 0u; option < count; option += 1u)
     {
@@ -14715,7 +14735,7 @@ static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
     {
         const unsigned int macro_end = latex_name_end(at + 1u, to);
         const ExpandMacro *const macro = expand_macro_any(text + at + 1u, macro_end - at - 1u);
-        number_at = (macro != NULL) ? latex_blank_end(macro->body_from, macro->body_to) : at;
+        number_at = (macro != EMBED_NULL) ? latex_blank_end(macro->body_from, macro->body_to) : at;
         at = macro_end;
     }
     else
@@ -14932,7 +14952,7 @@ static unsigned int expand_command(const ExpandCtx *args)
             const unsigned int key_length = (env[1] - env[0]) + 1u;
             const ExpandMacro *const macro =
                 EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = key, .length = key_length);
-            if (macro != NULL)
+            if (macro != EMBED_NULL)
             {
                 ExpandArgs margs = {.count = 0u};
                 const unsigned int after =
@@ -14955,8 +14975,8 @@ static unsigned int expand_command(const ExpandCtx *args)
     const ExpandMacro *const macro =
         (args->depth < LATEX_DEPTH)
             ? EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = text + name, .length = name_end - name)
-            : NULL;
-    if ((macro == NULL) || (macro->kind == EXPAND_ENVIRONMENT) || (macro->kind == EXPAND_OPTION) ||
+            : EMBED_NULL;
+    if ((macro == EMBED_NULL) || (macro->kind == EXPAND_ENVIRONMENT) || (macro->kind == EXPAND_OPTION) ||
         latex_command_kept(text + name, name_end - name))
     {
         EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
@@ -15041,7 +15061,8 @@ static void expand_range(const ExpandCtx *args)
         {
             const char digit = (next + 1u < args->to) ? text[next + 1u] : '\0';
             const ExpandArgs *const outer = args->outer;
-            if ((outer != NULL) && (digit >= '1') && (digit <= '9') && ((unsigned int)(digit - '1') < outer->count))
+            if ((outer != EMBED_NULL) && (digit >= '1') && (digit <= '9') &&
+                ((unsigned int)(digit - '1') < outer->count))
             {
                 // a digit's value is below nine
                 const unsigned int index = (unsigned int)(digit - '1');
@@ -15141,8 +15162,8 @@ static void latex_definitions_read(const char *text, unsigned int length)
     s_sorted = 0;
     expand_options_cleared();
     definitions_walked(0u, length);
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_macros, .count = s_macro_count, .size = sizeof(s_macros[0]),
-               .order = expand_macro_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_macros, .count = s_macro_count,
+               .size = EMBED_SIZEOF(s_macros[0]), .order = expand_macro_order);
     s_sorted = 1;
     // of two definitions of a name, the later stays
     unsigned int kept = 0u;
@@ -15165,10 +15186,10 @@ static void latex_definitions_read(const char *text, unsigned int length)
 static const char *latex_macro_body(const char *name, unsigned int length, unsigned int *length_out)
 {
     const ExpandMacro *const macro = EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = name, .length = length);
-    if ((macro == NULL) || (s_source == NULL) || (macro->body_to < macro->body_from))
+    if ((macro == EMBED_NULL) || (s_source == EMBED_NULL) || (macro->body_to < macro->body_from))
     {
         *length_out = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     *length_out = macro->body_to - macro->body_from;
     return s_source + macro->body_from;
@@ -15180,7 +15201,7 @@ static unsigned long long latex_expanded(const char *text, unsigned int length, 
     s_cli_latex.length = length;
     expand_options_cleared();
     unsigned long long at = 0ULL;
-    expand_range(&(ExpandCtx){.out = out, .at = &at, .from = 0u, .to = length, .outer = NULL, .depth = 0u});
+    expand_range(&(ExpandCtx){.out = out, .at = &at, .from = 0u, .to = length, .outer = EMBED_NULL, .depth = 0u});
     return at;
 }
 
@@ -15206,7 +15227,7 @@ static unsigned long long latex_expanded(const char *text, unsigned int length, 
 // that the text adds, and how many it adds. Then the source's line of the command. The layout reads a line of the
 // joined text back to the source's line through the spans
 
-// One text that a command reads: its bytes in a temporary cell and their count. NULL bytes where no text is there
+// One text that a command reads: its bytes in a temporary cell and their count. EMBED_NULL bytes where no text is there
 typedef struct
 {
     char *bytes;
@@ -15215,7 +15236,7 @@ typedef struct
 
 static IncludeFile s_include_files[LATEX_INCLUDES];
 static unsigned int s_file_count;
-// the plugin's kernel, NULL bytes where the plugin has none
+// the plugin's kernel, EMBED_NULL bytes where the plugin has none
 static IncludeFile s_kernel;
 // the names of the packages and the classes that the first walk loaded, and how many
 static char s_loaded[LATEX_INCLUDES][LATEX_NAME];
@@ -15250,14 +15271,15 @@ typedef struct
     const IncludeCommand *command;
 } IncludeCtx;
 
-// `count` bytes of `bytes` put after the joined text, counted alone where `out` is NULL. Their newlines go into `lines`
+// `count` bytes of `bytes` put after the joined text, counted alone where `out` is EMBED_NULL. Their newlines go into
+// `lines`
 EMBED_INLINE void include_put(const IncludeCtx *args)
 {
     if (args->count == 0ULL)
     {
         return;
     }
-    if (args->out != NULL)
+    if (args->out != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->out + *args->at, .src = args->bytes, .bytes = (embed_word)args->count});
     }
@@ -15351,18 +15373,18 @@ static unsigned int include_list_next(unsigned int at, unsigned int to, unsigned
 }
 
 // The text of `length` bytes that the plugin holds under `name` of `table` read into a temporary cell at its size. A
-// name of NULL reads the table itself. NULL bytes where the plugin has no such text
+// name of EMBED_NULL reads the table itself. EMBED_NULL bytes where the plugin has no such text
 static IncludeFile include_lines_read(const char *table, const char *name, unsigned int length)
 {
     unsigned long long size = 0ULL;
     if (!latex_lines_read(&(LatexLinesCfg){.table = table, .name = name, .name_length = length, .bytes_out = &size}) ||
         (size == 0ULL) || (size >= 0x10000000ULL))
     {
-        return (IncludeFile){NULL, 0u};
+        return (IncludeFile){EMBED_NULL, 0u};
     }
     char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
     unsigned long long got = 0ULL;
-    if ((bytes == NULL) ||
+    if ((bytes == EMBED_NULL) ||
         !latex_lines_read(&(LatexLinesCfg){.table = table,
                                            .name = name,
                                            .name_length = length,
@@ -15372,7 +15394,7 @@ static IncludeFile include_lines_read(const char *table, const char *name, unsig
         (got != size))
     {
         g_platform_guard->buf_release(bytes, g_preview_owner);
-        return (IncludeFile){NULL, 0u};
+        return (IncludeFile){EMBED_NULL, 0u};
     }
     // the size is under the bound above, inside a word
     return (IncludeFile){bytes, (unsigned int)size};
@@ -15382,15 +15404,15 @@ static void include_folder_read(const IncludeCtx *args, IncludeFile *file);
 
 // The file that the name of `command` names, read from the folder into a temporary cell at its size and kept after the
 // files read. It takes the ending .tex first, then the name as it stands. The plugin's file of the name comes where
-// the folder holds none, as TeX finds the files of its distribution. A file that neither holds keeps NULL bytes
+// the folder holds none, as TeX finds the files of its distribution. A file that neither holds keeps EMBED_NULL bytes
 static void include_file_read(const IncludeCtx *args)
 {
     IncludeFile *const file = &s_include_files[s_file_count];
     s_file_count += 1u;
-    *file = (IncludeFile){NULL, 0u};
+    *file = (IncludeFile){EMBED_NULL, 0u};
     const unsigned int name_length = args->command->name[1] - args->command->name[0];
     include_folder_read(args, file);
-    if (file->bytes == NULL)
+    if (file->bytes == EMBED_NULL)
     {
         *file = include_lines_read("files", s_cli_latex.text + args->command->name[0], name_length);
     }
@@ -15400,14 +15422,14 @@ static void include_file_read(const IncludeCtx *args)
 static void include_folder_read(const IncludeCtx *args, IncludeFile *file)
 {
     const unsigned int name_length = args->command->name[1] - args->command->name[0];
-    if ((args->folder == NULL) || (name_length + 6u >= PATH_MAX_LEN))
+    if ((args->folder == EMBED_NULL) || (name_length + 6u >= PATH_MAX_LEN))
     {
         return;
     }
     char path[PATH_MAX_LEN];
-    for (unsigned int ending = 0u; (ending < 2u) && (file->bytes == NULL); ending += 1u)
+    for (unsigned int ending = 0u; (ending < 2u) && (file->bytes == EMBED_NULL); ending += 1u)
     {
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&line, args->folder);
         mmgr_line_ch(&line, '/');
         (void)mmgr_line_put_n(&line, s_cli_latex.text + args->command->name[0], name_length);
@@ -15419,7 +15441,7 @@ static void include_folder_read(const IncludeCtx *args, IncludeFile *file)
         }
         char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
         unsigned long long got = 0ULL;
-        if ((bytes != NULL) && platform_file_read(path, bytes, size + 1ULL, &got))
+        if ((bytes != EMBED_NULL) && platform_file_read(path, bytes, size + 1ULL, &got))
         {
             // the size is under the bound above, inside a word
             *file = (IncludeFile){bytes, (unsigned int)got};
@@ -15460,7 +15482,7 @@ static void include_read(const IncludeCtx *args);
 // is `args`'s own again after it
 static void include_slot_walked(const IncludeCtx *args, unsigned int read)
 {
-    if ((s_include_files[read].bytes != NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH))
+    if ((s_include_files[read].bytes != EMBED_NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH))
     {
         include_read(&(IncludeCtx){.text = s_include_files[read].bytes,
                                    .length = s_include_files[read].length,
@@ -15484,7 +15506,7 @@ static void include_packages_read(const IncludeCtx *args, const IncludeCommand *
         }
         const unsigned int read = s_file_count;
         s_include_files[read] = include_loaded(name[0], name[1])
-                                    ? (IncludeFile){NULL, 0u}
+                                    ? (IncludeFile){EMBED_NULL, 0u}
                                     : include_lines_read(table, args->text + name[0], name[1] - name[0]);
         s_file_count += 1u;
         include_slot_walked(args, read);
@@ -15542,7 +15564,7 @@ static void include_slot_joined(const IncludeCtx *args);
 static void include_marked_joined(const IncludeCtx *args, const unsigned int name[2])
 {
     const IncludeFile *const file = &s_include_files[*args->next];
-    const int marked = (file->bytes != NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH);
+    const int marked = (file->bytes != EMBED_NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH);
     const char *const text = args->text;
     const unsigned int *const options = args->command->options;
     if (marked)
@@ -15572,7 +15594,7 @@ static void include_slot_joined(const IncludeCtx *args)
 {
     const IncludeFile *const file = &s_include_files[*args->next];
     *args->next += 1u;
-    if ((file->bytes != NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH))
+    if ((file->bytes != EMBED_NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH))
     {
         include_join(&(IncludeCtx){.text = file->bytes,
                                    .length = file->length,
@@ -15650,7 +15672,7 @@ static void include_join(const IncludeCtx *args)
             const IncludeFile *const file = &s_include_files[*args->next];
             if (command.kind == LATEX_READS_IF_EXISTS)
             {
-                const unsigned int *const kept = (file->bytes != NULL) ? command.then : command.other;
+                const unsigned int *const kept = (file->bytes != EMBED_NULL) ? command.then : command.other;
                 EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
                            .bytes = text + kept[0], .count = kept[1] - kept[0]);
             }
@@ -15663,7 +15685,7 @@ static void include_join(const IncludeCtx *args)
             EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines, .bytes = clear,
                        .count = clear_bytes);
         }
-        if ((args->depth == 0u) && (args->out != NULL) && (*args->lines != line) &&
+        if ((args->depth == 0u) && (args->out != EMBED_NULL) && (*args->lines != line) &&
             (s_cli_latex.spans < LATEX_INCLUDES))
         {
             s_cli_latex.span[s_cli_latex.spans] = (LatexSpan){.first = line + 1u,
@@ -15684,20 +15706,20 @@ static void include_files_released(void)
     {
         s_file_count -= 1u;
         g_platform_guard->buf_release(s_include_files[s_file_count].bytes, g_preview_owner);
-        s_include_files[s_file_count] = (IncludeFile){NULL, 0u};
+        s_include_files[s_file_count] = (IncludeFile){EMBED_NULL, 0u};
     }
     g_platform_guard->buf_release(s_kernel.bytes, g_preview_owner);
-    s_kernel = (IncludeFile){NULL, 0u};
+    s_kernel = (IncludeFile){EMBED_NULL, 0u};
 }
 
-// The kernel and the text joined into `out`, NULL to count alone, at `at_out` bytes and `lines_out` lines. The kernel
-// walks one deep, so that its commands leave no span of their own, and leaves one span of its lines
+// The kernel and the text joined into `out`, EMBED_NULL to count alone, at `at_out` bytes and `lines_out` lines. The
+// kernel walks one deep, so that its commands leave no span of their own, and leaves one span of its lines
 static void include_whole_joined(const char *text, unsigned int length, char *out, unsigned long long *at_out)
 {
     unsigned int lines = 0u;
     unsigned int next = 0u;
     unsigned int added = 0u;
-    if (s_kernel.bytes != NULL)
+    if (s_kernel.bytes != EMBED_NULL)
     {
         include_join(&(IncludeCtx){.text = s_kernel.bytes,
                                    .length = s_kernel.length,
@@ -15707,7 +15729,7 @@ static void include_whole_joined(const char *text, unsigned int length, char *ou
                                    .lines = &lines,
                                    .next = &next,
                                    .added = &added});
-        if ((out != NULL) && (lines != 0u))
+        if ((out != EMBED_NULL) && (lines != 0u))
         {
             s_cli_latex.span[0] = (LatexSpan){.first = 1u, .count = lines, .source = 0u, .before = 0u};
             s_cli_latex.spans = 1u;
@@ -15726,24 +15748,24 @@ static char *latex_joined(const char *text, unsigned int length, const char *fol
     s_cli_latex.kernel_lines = 0u;
     s_file_count = 0u;
     s_loaded_count = 0u;
-    s_kernel = include_lines_read("kernel", NULL, 0u);
-    if (s_kernel.bytes != NULL)
+    s_kernel = include_lines_read("kernel", EMBED_NULL, 0u);
+    if (s_kernel.bytes != EMBED_NULL)
     {
         include_read(&(IncludeCtx){.text = s_kernel.bytes, .length = s_kernel.length, .depth = 1u, .folder = folder});
     }
     include_read(&(IncludeCtx){.text = text, .length = length, .depth = 0u, .folder = folder});
-    if ((s_file_count == 0u) && (s_kernel.bytes == NULL))
+    if ((s_file_count == 0u) && (s_kernel.bytes == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long counted = 0ULL;
-    include_whole_joined(text, length, NULL, &counted);
+    include_whole_joined(text, length, EMBED_NULL, &counted);
     char *const joined =
-        (counted < 0xfffffff0ULL) ? g_platform_guard->temporary_buf_alloc(counted + 1ULL, g_preview_owner) : NULL;
-    if (joined == NULL)
+        (counted < 0xfffffff0ULL) ? g_platform_guard->temporary_buf_alloc(counted + 1ULL, g_preview_owner) : EMBED_NULL;
+    if (joined == EMBED_NULL)
     {
         include_files_released();
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long written = 0ULL;
     s_cli_latex.spans = 0u;
@@ -16137,7 +16159,7 @@ static const MathCommand s_math_commands[] = {
     {"xleftrightarrow", MATH_DO_XARROW, 0x2194, CLI_LATEX_REL},
     {"xrightarrow", MATH_DO_XARROW, 0x2192, CLI_LATEX_REL},
 };
-#define MATH_COMMANDS (sizeof(s_math_commands) / sizeof(s_math_commands[0]))
+#define MATH_COMMANDS (EMBED_SIZEOF(s_math_commands) / EMBED_SIZEOF(s_math_commands[0]))
 
 // The arguments of the calls of this file. Where a call reads `cramped`, 1 sets its node in the cramped form of its
 // style. TeX sets a denominator, a subscript, a radicand and the base of an accent in that form
@@ -16277,7 +16299,7 @@ EMBED_INLINE unsigned int math_character(const MathCtx *args)
     return EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = kind_class);
 }
 
-// the command of math named by `name` of `length` bytes, NULL where none is. A search by halves finds it
+// the command of math named by `name` of `length` bytes, EMBED_NULL where none is. A search by halves finds it
 EMBED_INLINE const MathCommand *math_command(const MathCtx *args)
 {
     unsigned int low = 0u;
@@ -16303,7 +16325,7 @@ EMBED_INLINE const MathCommand *math_command(const MathCtx *args)
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned int latex_rows(unsigned int from, unsigned int to, unsigned int (*ranges_out)[2], unsigned int capacity,
@@ -16461,7 +16483,7 @@ static unsigned int math_delimiter(const MathCtx *args, unsigned int *code_out)
         return name_end;
     }
     const MathCommand *const command = EMBED_CALL(math_command, MathCtx, .name = text + name, .length = length);
-    if ((command != NULL) && (command->handler == MATH_DO_GLYPH))
+    if ((command != EMBED_NULL) && (command->handler == MATH_DO_GLYPH))
     {
         *code_out = (unsigned int)command->value;
         return name_end;
@@ -16580,7 +16602,7 @@ static unsigned int math_environment(const MathCtx *args)
                                                                  .other = ending,
                                                                  .other_cap = LATEX_NEEDLE - 8u,
                                                                  .other_len = 6u + length});
-        if (ended == NULL)
+        if (ended == EMBED_NULL)
         {
             end = args->to;
             break;
@@ -16590,7 +16612,7 @@ static unsigned int math_environment(const MathCtx *args)
                                                                  .other = opening,
                                                                  .other_cap = LATEX_NEEDLE - 8u,
                                                                  .other_len = 8u + length});
-        if (begun != NULL)
+        if (begun != EMBED_NULL)
         {
             open += 1;
             // a place inside the text is far inside what a word holds
@@ -16809,7 +16831,7 @@ static unsigned int math_command_read(const MathCtx *args)
     const int starred = (name_end < args->to) && (text[name_end] == '*');
     unsigned int at = starred ? name_end + 1u : name_end;
     const MathCtx reading = {.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth};
-    if (command == NULL)
+    if (command == EMBED_NULL)
     {
         unsigned int kind = CLI_LATEX_ORD;
         unsigned int code = latex_symbol(text + name, length, &kind);
@@ -17273,7 +17295,7 @@ static unsigned int math_command_read(const MathCtx *args)
             at = (range[1] < args->to) ? range[1] + 1u : args->to;
         }
         const char *const value = latex_label_value(text + range[0], range[1] - range[0]);
-        const char *const shown = (value != NULL) ? value : "??";
+        const char *const shown = (value != EMBED_NULL) ? value : "??";
         const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
         if (command->value != 0)
         {
@@ -17481,7 +17503,7 @@ EMBED_INLINE unsigned int math_fraction_style(const MathCtx *args)
 
 static void math_measure(const MathCtx *args);
 
-// The kerns of the character `code`, NULL where it has none. A search by halves finds them
+// The kerns of the character `code`, EMBED_NULL where it has none. A search by halves finds them
 static const CliLatexKern *math_kern_row(unsigned int code)
 {
     unsigned int low = 0u;
@@ -17503,11 +17525,11 @@ static const CliLatexKern *math_kern_row(unsigned int code)
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// The construction of the character `code` that grows up where `vertical` is 1, and across where it is 0. NULL where
-// it has none. A search by halves finds it
+// The construction of the character `code` that grows up where `vertical` is 1, and across where it is 0. EMBED_NULL
+// where it has none. A search by halves finds it
 static const CliLatexConstruction *math_construction(unsigned int code, unsigned int vertical)
 {
     unsigned int low = 0u;
@@ -17519,7 +17541,7 @@ static const CliLatexConstruction *math_construction(unsigned int code, unsigned
         if (found == code)
         {
             const CliLatexConstruction *const row = &cli_latex_constructions[middle];
-            return (row->vertical == vertical) ? row : NULL;
+            return (row->vertical == vertical) ? row : EMBED_NULL;
         }
         if (found < code)
         {
@@ -17530,7 +17552,7 @@ static const CliLatexConstruction *math_construction(unsigned int code, unsigned
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The kern of the character `code` at its corner `corner`, at an em of `size` pixels. A script's edge `height`
@@ -17538,7 +17560,7 @@ static const CliLatexConstruction *math_construction(unsigned int code, unsigned
 static int math_kern(unsigned int code, unsigned int corner, int height, unsigned int size)
 {
     const CliLatexKern *const row = math_kern_row(code);
-    if (row == NULL)
+    if (row == EMBED_NULL)
     {
         return 0;
     }
@@ -17561,7 +17583,7 @@ static unsigned int math_drawn(const MathNode *node)
 static int math_italic(const MathNode *node)
 {
     const CliLatexMetric *const metric = latex_metric(math_drawn(node));
-    return (metric != NULL) ? metric->italic * (int)node->size : 0;
+    return (metric != EMBED_NULL) ? metric->italic * (int)node->size : 0;
 }
 
 // The glyph of the script `node` where the script is only one glyph, at its em in `size_out`. 0 where it is
@@ -17655,8 +17677,8 @@ static void math_assembled(unsigned int node_at, const CliLatexConstruction *row
     {
         const unsigned int times = (parts[at].extender != 0u) ? repeats : 1u;
         const CliLatexMetric *const metric = latex_metric(parts[at].code);
-        const int piece_top = (metric != NULL) ? metric->top : 0;
-        const int piece_foot = (metric != NULL) ? metric->foot : 0;
+        const int piece_top = (metric != EMBED_NULL) ? metric->top : 0;
+        const int piece_foot = (metric != EMBED_NULL) ? metric->foot : 0;
         for (unsigned int time = 0u; time < times; time += 1u)
         {
             const unsigned int piece =
@@ -17703,7 +17725,7 @@ static void math_grow(unsigned int node_at, unsigned int size, int need, unsigne
     node->oy = 0;
     const CliLatexConstruction *const row = math_construction(node->code, vertical);
     unsigned int chosen = node->code;
-    if (row != NULL)
+    if (row != EMBED_NULL)
     {
         const CliLatexVariant *const sizes = &cli_latex_variants[row->variant];
         unsigned int at = 0u;
@@ -17732,8 +17754,8 @@ static void math_grow(unsigned int node_at, unsigned int size, int need, unsigne
     const CliLatexMetric *const metric = latex_metric(chosen);
     node->drawn = chosen;
     node->width = latex_advance(chosen, size);
-    node->height = ((metric != NULL) ? metric->top : 700) * (int)size;
-    node->depth = -((metric != NULL) ? metric->foot : 0) * (int)size;
+    node->height = ((metric != EMBED_NULL) ? metric->top : 700) * (int)size;
+    node->depth = -((metric != EMBED_NULL) ? metric->foot : 0) * (int)size;
 }
 
 // The glyph node `node` moved up or down so that its box centers on the axis, at an em of `size` pixels
@@ -17789,13 +17811,13 @@ static void math_scripts(const MathCtx *args)
     const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
     const unsigned int script_style = EMBED_CALL(math_script_style, MathCtx, .style = style);
     const unsigned int script_size = EMBED_CALL(math_size, MathCtx, .style = script_style, .size = args->size);
-    MathNode *const sub = (node->sub != LATEX_NONE) ? &s_nodes[node->sub] : NULL;
-    MathNode *const sup = (node->sup != LATEX_NONE) ? &s_nodes[node->sup] : NULL;
-    if (sub != NULL)
+    MathNode *const sub = (node->sub != LATEX_NONE) ? &s_nodes[node->sub] : EMBED_NULL;
+    MathNode *const sup = (node->sup != LATEX_NONE) ? &s_nodes[node->sup] : EMBED_NULL;
+    if (sub != EMBED_NULL)
     {
         math_measure(&(MathCtx){.node = node->sub, .style = script_style, .cramped = 1u, .size = args->size});
     }
-    if (sup != NULL)
+    if (sup != EMBED_NULL)
     {
         math_measure(
             &(MathCtx){.node = node->sup, .style = script_style, .cramped = args->cramped, .size = args->size});
@@ -17814,13 +17836,13 @@ static void math_scripts(const MathCtx *args)
         const int padding = arrow ? 3 * mu : 0;
         if (arrow)
         {
-            int widest = (sup != NULL) ? sup->width : 0;
-            widest = ((sub != NULL) && (sub->width > widest)) ? sub->width : widest;
+            int widest = (sup != EMBED_NULL) ? sup->width : 0;
+            widest = ((sub != EMBED_NULL) && (sub->width > widest)) ? sub->width : widest;
             math_grow(args->node, size, widest + (14 * mu), 0u, MATH_GROW_COVER);
         }
         int width = node->width;
-        width = ((sup != NULL) && (sup->width + padding > width)) ? sup->width + padding : width;
-        width = ((sub != NULL) && (sub->width + padding > width)) ? sub->width + padding : width;
+        width = ((sup != EMBED_NULL) && (sup->width + padding > width)) ? sup->width + padding : width;
+        width = ((sub != EMBED_NULL) && (sub->width + padding > width)) ? sub->width + padding : width;
         const int shift = (width - node->width) / 2;
         node->ox += shift;
         // A large operator sets its limits by the face's limit gaps from its ink. Half its italic correction moves
@@ -17830,7 +17852,7 @@ static void math_scripts(const MathCtx *args)
         const int stack = arrow || (node->kind == MATH_OVERLINE) || (node->kind == MATH_UNDERLINE);
         int height = node->height;
         int depth = node->depth;
-        if (sup != NULL)
+        if (sup != EMBED_NULL)
         {
             const int gap =
                 EMBED_CALL(math_em, MathCtx,
@@ -17845,7 +17867,7 @@ static void math_scripts(const MathCtx *args)
             sup->dy = (node->height + gap > rise) ? node->height + gap : rise;
             height = sup->dy + sup->height;
         }
-        if (sub != NULL)
+        if (sub != EMBED_NULL)
         {
             const int gap =
                 EMBED_CALL(math_em, MathCtx,
@@ -17874,7 +17896,7 @@ static void math_scripts(const MathCtx *args)
               : node->depth + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_BASELINE_DROP_MIN, .size = size);
     int up = 0;
     int down = 0;
-    if (sup != NULL)
+    if (sup != EMBED_NULL)
     {
         const int least = EMBED_CALL(math_em, MathCtx,
                                      .x = (args->cramped != 0u) ? CLI_LATEX_SUPERSCRIPT_SHIFT_UP_CRAMPED
@@ -17885,17 +17907,17 @@ static void math_scripts(const MathCtx *args)
         up = (sup_drop > least) ? sup_drop : least;
         up = (bottom > up) ? bottom : up;
     }
-    if (sub != NULL)
+    if (sub != EMBED_NULL)
     {
         const int least = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_SHIFT_DOWN, .size = size);
         down = (sub_drop > least) ? sub_drop : least;
     }
-    if ((sub != NULL) && (sup == NULL))
+    if ((sub != EMBED_NULL) && (sup == EMBED_NULL))
     {
         const int top = sub->height - EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_TOP_MAX, .size = size);
         down = (top > down) ? top : down;
     }
-    if ((sub != NULL) && (sup != NULL))
+    if ((sub != EMBED_NULL) && (sup != EMBED_NULL))
     {
         // the two scripts part by the face's least gap, and the superscript's foot rises to its height
         const int least = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUB_SUPERSCRIPT_GAP_MIN, .size = size);
@@ -17918,7 +17940,7 @@ static void math_scripts(const MathCtx *args)
     const unsigned int base = glyph ? math_drawn(node) : 0u;
     int width = node->width;
     const int space = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SPACE_AFTER_SCRIPT, .size = args->size);
-    if (sup != NULL)
+    if (sup != EMBED_NULL)
     {
         unsigned int script_em = 0u;
         const unsigned int script = math_script_glyph(sup, &script_em);
@@ -17932,7 +17954,7 @@ static void math_scripts(const MathCtx *args)
         width = (sup->dx + sup->width + space > width) ? sup->dx + sup->width + space : width;
         node->height = (up + sup->height > node->height) ? up + sup->height : node->height;
     }
-    if (sub != NULL)
+    if (sub != EMBED_NULL)
     {
         unsigned int script_em = 0u;
         const unsigned int script = math_script_glyph(sub, &script_em);
@@ -18400,10 +18422,11 @@ static void math_measure(const MathCtx *args)
         math_grow(glyph, size, ((node->flags & (MATH_WIDE | MATH_STRETCH)) != 0u) ? base->width : 0, 0u, grow);
         unsigned int base_em = 0u;
         const unsigned int base_code = math_script_glyph(base, &base_em);
-        const CliLatexMetric *const base_metric = (base_code != 0u) ? latex_metric(base_code) : NULL;
-        const int base_attach = (base_metric != NULL) ? base_metric->accent * (int)base_em : base->width / 2;
+        const CliLatexMetric *const base_metric = (base_code != 0u) ? latex_metric(base_code) : EMBED_NULL;
+        const int base_attach = (base_metric != EMBED_NULL) ? base_metric->accent * (int)base_em : base->width / 2;
         const CliLatexMetric *const mark_metric = latex_metric(math_drawn(mark));
-        const int mark_attach = ((mark_metric != NULL) && !stretch) ? mark_metric->accent * (int)size : mark->width / 2;
+        const int mark_attach =
+            ((mark_metric != EMBED_NULL) && !stretch) ? mark_metric->accent * (int)size : mark->width / 2;
         mark->dx = base_attach - mark_attach;
         if (stretch && ((node->flags & MATH_UNDER) != 0u))
         {
@@ -18683,7 +18706,8 @@ static int latex_math_set(const LatexMathCfg *args)
     // A line may break after a relation or a binary atom at the formula's top level. TeX puts no break before a
     // second relation, nor at the formula's end. A break takes the penalty TeX gives it: 500 after a relation, 700
     // after a binary atom
-    if ((args->rows_kind == LATEX_ROWS_NONE) && (args->breaks_out != NULL) && (args->breaks_count_out != NULL))
+    if ((args->rows_kind == LATEX_ROWS_NONE) && (args->breaks_out != EMBED_NULL) &&
+        (args->breaks_count_out != EMBED_NULL))
     {
         unsigned int count = 0u;
         for (unsigned int child = node->first; (child != LATEX_NONE) && (count < args->breaks_capacity);
@@ -18713,7 +18737,7 @@ static int latex_math_set(const LatexMathCfg *args)
         *args->breaks_count_out = count;
     }
     // the baselines of the rows of a display environment, from the first's
-    if ((args->rows_kind != LATEX_ROWS_NONE) && (args->baselines_out != NULL) && (node->kind == MATH_ARRAY))
+    if ((args->rows_kind != LATEX_ROWS_NONE) && (args->baselines_out != EMBED_NULL) && (node->kind == MATH_ARRAY))
     {
         // an array's place is below MATH_ARRAYS
         const MathArray *const array = &s_arrays[(unsigned int)node->value];

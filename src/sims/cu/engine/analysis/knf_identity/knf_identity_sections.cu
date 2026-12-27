@@ -13,7 +13,7 @@ static const unsigned int s_knf_axis_order[6][SIM_AXES] = {{0u, 1u, 2u}, {0u, 2u
 void knf_entangle(const KnfRecord *record, const unsigned int *map, unsigned long long tile,
                   const unsigned short *boxes, KnfEntangled *result)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = result, .bytes = sizeof(*result), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = result, .bytes = EMBED_SIZEOF(*result), .val = 0);
     const unsigned long long side = record->side;
     for (unsigned long long depth = 0ULL; depth < side; depth += 1ULL)
     {
@@ -23,18 +23,18 @@ void knf_entangle(const KnfRecord *record, const unsigned int *map, unsigned lon
             {
                 const unsigned long long place[SIM_AXES] = {depth, row, column};
                 const unsigned long long voxel = (((depth * side) + row) * side) + column;
-                const unsigned long long section = (map != NULL) ? map[voxel] : voxel;
+                const unsigned long long section = (map != EMBED_NULL) ? map[voxel] : voxel;
                 const long long *const here = &record->centerd[section * KNF_WINDOWS];
                 for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
                 {
                     unsigned long long next[SIM_AXES] = {depth, row, column};
                     next[axis] = (place[axis] + 1ULL) % side;
                     const unsigned long long across = (((next[0] * side) + next[1]) * side) + next[2];
-                    const unsigned long long other = (map != NULL) ? map[across] : across;
+                    const unsigned long long other = (map != EMBED_NULL) ? map[across] : across;
                     const long long term = knf_pair(here, &record->centerd[other * KNF_WINDOWS]);
                     const int within = (place[axis] / tile) == (next[axis] / tile);
                     knf_wide_add(within ? &result->inside : &result->seam, term);
-                    if (boxes == NULL)
+                    if (boxes == EMBED_NULL)
                     {
                         continue;
                     }
@@ -139,7 +139,7 @@ void knf_between_draw(unsigned int *map, unsigned int *cells, unsigned long long
 int knf_identified(const KnfRecord *record, unsigned int *map, unsigned int *cells, unsigned long long key_base)
 {
     KnfEntangled whole;
-    knf_entangle(record, NULL, record->side, NULL, &whole);
+    knf_entangle(record, EMBED_NULL, record->side, EMBED_NULL, &whole);
     OriorExactInteger truth;
     knf_exact_total(&whole, &truth);
     int wins = 1;
@@ -147,7 +147,7 @@ int knf_identified(const KnfRecord *record, unsigned int *map, unsigned int *cel
     {
         knf_inside_draw(map, cells, record->side, record->side, sim_draw(key_base, draw));
         KnfEntangled drawn;
-        knf_entangle(record, map, record->side, NULL, &drawn);
+        knf_entangle(record, map, record->side, EMBED_NULL, &drawn);
         OriorExactInteger total;
         knf_exact_total(&drawn, &total);
         wins = wins && (orior_exact_compare(&total, &truth) < 0);
@@ -267,7 +267,7 @@ void knf_motions(SimResults *results, const unsigned short *lanes, unsigned shor
     const unsigned long long side = record->side;
     const unsigned long long voxels = record->voxels;
     KnfEntangled whole;
-    knf_entangle(record, NULL, side, NULL, &whole);
+    knf_entangle(record, EMBED_NULL, side, EMBED_NULL, &whole);
     unsigned long long projected = 0ULL;
     unsigned long long carried = 0ULL;
     unsigned long long retained = 0ULL;
@@ -312,12 +312,13 @@ void knf_motions(SimResults *results, const unsigned short *lanes, unsigned shor
         }
         carried += (differ == 0ULL) ? 1ULL : 0ULL;
         KnfEntangled turned;
-        knf_entangle(moved_record, NULL, side, NULL, &turned);
+        knf_entangle(moved_record, EMBED_NULL, side, EMBED_NULL, &turned);
         retained += knf_wide_equal(&turned.inside, &whole.inside) ? 1ULL : 0ULL;
-        cloud_count += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = moved_record->cloud, .other = record->cloud,
-                                   .bytes = (embed_word)(KNF_WINDOWS * KNF_WINDOWS) * sizeof(unsigned long long)) == 0)
-                           ? 1ULL
-                           : 0ULL;
+        cloud_count +=
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = moved_record->cloud, .other = record->cloud,
+                        .bytes = (embed_word)(KNF_WINDOWS * KNF_WINDOWS) * EMBED_SIZEOF(unsigned long long)) == 0)
+                ? 1ULL
+                : 0ULL;
     }
     VerbaLinea *const line = &results->line;
     mmgr_line_put(

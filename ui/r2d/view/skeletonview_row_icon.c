@@ -19,7 +19,7 @@ _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM ==
                    (REDDO2D_CONSTRAINT_SLIDER == 4u),
                "skeletonview_row_icon.c: the icons stand in the order of the kinds");
 
-// the icon of each type of key, NULL for keys of several types
+// the icon of each type of key, EMBED_NULL for keys of several types
 static const char *const s_key_icons[R2D_SKELETON_KEY_TYPES] = {
     [R2D_SKELETON_KEY_ROTATE] = "rotate",   [R2D_SKELETON_KEY_TRANSLATE] = "move",
     [R2D_SKELETON_KEY_SCALE] = "scale",     [R2D_SKELETON_KEY_SHEAR] = "shear",
@@ -30,7 +30,7 @@ static const char *const s_key_icons[R2D_SKELETON_KEY_TYPES] = {
     [R2D_SKELETON_KEY_DRAWORDER] = "stage", [R2D_SKELETON_KEY_IK] = "bone_ik",
     [R2D_SKELETON_KEY_TRANSFORM] = "move",  [R2D_SKELETON_KEY_PATH] = "path",
     [R2D_SKELETON_KEY_PHYSICS] = "spring",  [R2D_SKELETON_KEY_SLIDER] = "slider",
-    [R2D_SKELETON_KEY_MIXED] = NULL};
+    [R2D_SKELETON_KEY_MIXED] = EMBED_NULL};
 
 // The icon `name` in the color `color` at `x` of the row. The answer is the place after it
 static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Color color)
@@ -43,8 +43,8 @@ static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Co
             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = name,
                          // the side of an icon is far inside an int and stays positive at any scale
                          .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-            : NULL;
-    if (icon != NULL)
+            : EMBED_NULL;
+    if (icon != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon, .x = x,
                    .y = args->rect.y + ((args->rect.height - side) / 2), .color = color,
@@ -62,7 +62,7 @@ int skeletonview_record_icon_draw(const SkeletonviewCtx *args)
 
 int skeletonview_item_icon_draw(const SkeletonviewCtx *args, unsigned int target, unsigned int type)
 {
-    const char *const name = (type < R2D_SKELETON_KEY_TYPES) ? s_key_icons[type] : NULL;
+    const char *const name = (type < R2D_SKELETON_KEY_TYPES) ? s_key_icons[type] : EMBED_NULL;
     SkeletonviewCtx clipped = *args;
     clipped.rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->work->rect);
     // the icon stands in the middle of its row, and the foot of the names clips it
@@ -73,15 +73,15 @@ int skeletonview_item_icon_draw(const SkeletonviewCtx *args, unsigned int target
     const int after =
         args->x + side +
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_GAP);
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         const RasterMask *const icon =
             (EMBED_CALL(window_icons.ready, IconsCfg))
                 ? EMBED_CALL(window_icons.icon, IconsCfg, .name = name,
                              // the side of an icon is far inside an int and stays positive at any scale
                              .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-                : NULL;
-        if (icon != NULL)
+                : EMBED_NULL;
+        if (icon != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->work->raster, .mask_bits = icon,
                        .x = args->x, .y = args->rect.y + ((args->rect.height - side) / 2),

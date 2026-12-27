@@ -50,7 +50,7 @@ typedef struct
 } CliSearch;
 
 // the place of the located line `at_`'s record in the located cell
-#define SEARCH_STANDING_LINE_AT(at_) ((unsigned long long)(at_) * sizeof(CliStandingLine))
+#define SEARCH_STANDING_LINE_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliStandingLine))
 
 static CliSearch s_search;
 
@@ -113,7 +113,7 @@ EMBED_INLINE void cli_search(const FilesSearchCtx *args)
     const unsigned char *bytes = args->bytes;
     unsigned long long size = args->size;
     const unsigned long long look = (size < CLI_BINARY_LOOK) ? size : CLI_BINARY_LOOK;
-    if ((look != 0ULL) && (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) != NULL))
+    if ((look != 0ULL) && (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) != EMBED_NULL))
     {
         return;
     }
@@ -148,7 +148,7 @@ static void cli_worker(void *context)
         }
         char full[PATH_MAX_LEN];
         char picked[PATH_MAX_LEN];
-        VerbaLinea line = {full, sizeof(full), 0ULL};
+        VerbaLinea line = {full, EMBED_SIZEOF(full), 0ULL};
         mmgr_line_put(&line, s_search.root);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, EMBED_CALL(cli_files_picked_index_internal.picked_at, CliFilesPickedIndexCtx,
@@ -162,7 +162,7 @@ static void cli_worker(void *context)
             const unsigned char *const bytes =
                 EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = full, .from = 0ULL,
                            .count_u64 = size, .size_pointer = &got, .owner = g_editor_owner);
-            if (bytes != NULL)
+            if (bytes != EMBED_NULL)
             {
                 EMBED_CALL(cli_search, FilesSearchCtx, .bytes = bytes, .size = got, .index = index, .hits = hits,
                            .path = picked);
@@ -236,13 +236,13 @@ EMBED_INLINE void cli_stores_released(const FilesSearchCtx *args)
     for (unsigned int store = 0u; store < s_search.stores; store += 1u)
     {
         CliHitCell *cell = s_search.hits[store].cell_first;
-        while (cell != NULL)
+        while (cell != EMBED_NULL)
         {
             CliHitCell *const next = cell->next;
             g_platform_guard->buf_release(cell, g_search_owner);
             cell = next;
         }
-        s_search.hits[store] = (CliSearchHits){NULL, NULL, 0u, NULL, NULL};
+        s_search.hits[store] = (CliSearchHits){EMBED_NULL, EMBED_NULL, 0u, EMBED_NULL, EMBED_NULL};
     }
 }
 
@@ -254,7 +254,7 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
     VerbaLinea *out = args->out;
     s_search.found = 0u;
     s_search.files = 0u;
-    unsigned char *positioned = NULL;
+    unsigned char *positioned = EMBED_NULL;
     unsigned long long bytes = 0ULL;
     if (s_search.located)
     {
@@ -264,25 +264,25 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
         for (unsigned int store = 0u; store < s_search.stores; store += 1u)
         {
             count += s_search.hits[store].lives;
-            for (const CliSearchHit *hit = s_search.hits[store].first; hit != NULL; hit = hit->next)
+            for (const CliSearchHit *hit = s_search.hits[store].first; hit != EMBED_NULL; hit = hit->next)
             {
                 text_bytes += (unsigned long long)hit->size + 1ULL;
             }
         }
         count = (count < CLI_HITS_MAX) ? count : CLI_HITS_MAX;
         s_search.first_at = SEARCH_STANDING_LINE_AT(count);
-        s_search.text_at = s_search.first_at + ((unsigned long long)count * sizeof(unsigned int));
+        s_search.text_at = s_search.first_at + ((unsigned long long)count * EMBED_SIZEOF(unsigned int));
         bytes = s_search.text_at + text_bytes + 1ULL;
         positioned = g_platform_guard->temporary_buf_alloc(bytes, g_search_owner);
         s_search.located_cell =
-            (positioned != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_search_owner) : NULL;
-        if (s_search.located_cell == NULL)
+            (positioned != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_search_owner) : EMBED_NULL;
+        if (s_search.located_cell == EMBED_NULL)
         {
             g_platform_guard->buf_release(positioned, g_search_owner);
-            positioned = NULL;
+            positioned = EMBED_NULL;
         }
     }
-    if ((out != NULL) && !s_search.located)
+    if ((out != EMBED_NULL) && !s_search.located)
     {
         mmgr_line_ch(out, '[');
     }
@@ -292,27 +292,27 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
     {
         const CliSearchHit *const hit = EMBED_CALL(cli_files_search_hits.hits_next, CliFilesSearchHitsCfg,
                                                    .hits = s_search.hits, .stores = s_search.stores);
-        if (hit == NULL)
+        if (hit == EMBED_NULL)
         {
             break;
         }
         if (s_search.located)
         {
-            if (positioned != NULL)
+            if (positioned != EMBED_NULL)
             {
                 if ((at == 0u) || (hit->file != file))
                 {
                     const unsigned int first = at;
                     memor.cpy(&(MemoriaCfg){.dst = positioned + s_search.first_at +
-                                                   ((unsigned long long)s_search.files * sizeof(first)),
+                                                   ((unsigned long long)s_search.files * EMBED_SIZEOF(first)),
                                             .src = &first,
-                                            .bytes = sizeof(first)});
+                                            .bytes = EMBED_SIZEOF(first)});
                     s_search.files += 1u;
                     file = hit->file;
                 }
                 const CliStandingLine line = {hit->line, hit->col, hit->file, hit->size, text_used};
                 memor.cpy(&(MemoriaCfg){
-                    .dst = positioned + SEARCH_STANDING_LINE_AT(at), .src = &line, .bytes = sizeof(line)});
+                    .dst = positioned + SEARCH_STANDING_LINE_AT(at), .src = &line, .bytes = EMBED_SIZEOF(line)});
                 memor.cpy(&(MemoriaCfg){
                     .dst = positioned + s_search.text_at + text_used, .src = hit->text, .bytes = hit->size});
                 positioned[s_search.text_at + text_used + hit->size] = '\0';
@@ -330,7 +330,7 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
                        .context = s_search.context);
         }
     }
-    if (positioned != NULL)
+    if (positioned != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_search.located_cell, .offset = 0ULL, .src = positioned, .bytes = bytes});
@@ -338,9 +338,9 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
     }
     if (s_search.located)
     {
-        EMBED_CALL(cli_stores_released, FilesSearchCtx, .out = NULL);
+        EMBED_CALL(cli_stores_released, FilesSearchCtx, .out = EMBED_NULL);
     }
-    if ((out != NULL) && !s_search.located)
+    if ((out != EMBED_NULL) && !s_search.located)
     {
         mmgr_line_ch(out, ']');
     }
@@ -360,14 +360,14 @@ int cli_search_located_line(const CliSearchLocatedCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_search.located_cell,
                                                                  .offset = SEARCH_STANDING_LINE_AT(args->at),
                                                                  .dst = args->line_out,
-                                                                 .bytes = sizeof(*args->line_out)});
+                                                                 .bytes = EMBED_SIZEOF(*args->line_out)});
     return 1;
 }
 
 unsigned long long cli_search_located_text(const CliSearchLocatedCfg *args)
 {
     const unsigned long long copied = (args->line->size < args->capacity) ? args->line->size : (args->capacity - 1ULL);
-    if ((copied != 0ULL) && (s_search.located_cell != NULL))
+    if ((copied != 0ULL) && (s_search.located_cell != EMBED_NULL))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_search.located_cell,
                                                                      .offset = s_search.text_at + args->line->text_at,
@@ -392,9 +392,9 @@ unsigned int cli_search_located_file_first(const CliSearchLocatedCfg *args)
     unsigned int first = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_search.located_cell,
-                            .offset = s_search.first_at + ((unsigned long long)args->file * sizeof(first)),
+                            .offset = s_search.first_at + ((unsigned long long)args->file * EMBED_SIZEOF(first)),
                             .dst = &first,
-                            .bytes = sizeof(first)});
+                            .bytes = EMBED_SIZEOF(first)});
     return first;
 }
 
@@ -413,13 +413,13 @@ const char *cli_search_located_path(const CliSearchLocatedCfg *args)
 
 void cli_search_located_free(void)
 {
-    EMBED_CALL(cli_stores_released, FilesSearchCtx, .out = NULL);
+    EMBED_CALL(cli_stores_released, FilesSearchCtx, .out = EMBED_NULL);
     EMBED_CALL(cli_files_picked_internal.picked_let, CliFilesPickedCtx, .picked = &s_search.paths);
-    if (s_search.located_cell != NULL)
+    if (s_search.located_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_search.located_cell, g_search_owner);
     }
-    s_search.located_cell = NULL;
+    s_search.located_cell = EMBED_NULL;
     s_search.found = 0u;
     s_search.files = 0u;
     s_search.located = 0;
@@ -443,7 +443,7 @@ static int cli_files_search_with(const FilesRootOutErrMsgCfg *args, CliFilesSear
     s_search.located = args->located;
     if (args->query[0] == '\0')
     {
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             mmgr_line_put(args->out, "[]");
         }
@@ -480,13 +480,13 @@ static int cli_files_search_with(const FilesRootOutErrMsgCfg *args, CliFilesSear
         const int received =
             EMBED_CALL(cli_files_root_internal.search_by_git, CliFilesRootCtx, .root = root, .query = args->query,
                        .how = args->how, .specs = &cell->specs, .patterns = &cell->patterns, .set = args->set,
-                       .out = s_search.located ? NULL : args->out, .err_msg = args->err_msg,
+                       .out = s_search.located ? EMBED_NULL : args->out, .err_msg = args->err_msg,
                        .each = s_search.located ? cli_git_hit_store : args->each, .context = args->context);
         if (received != CLI_GIT_SEARCH_NONE)
         {
             if (s_search.located)
             {
-                EMBED_CALL(cli_search_ordered, FilesSearchCtx, .out = NULL);
+                EMBED_CALL(cli_search_ordered, FilesSearchCtx, .out = EMBED_NULL);
             }
             return received == CLI_GIT_SEARCH_FOUND;
         }
@@ -517,7 +517,7 @@ static int cli_files_search_with(const FilesRootOutErrMsgCfg *args, CliFilesSear
     EMBED_CALL(cli_search_run, FilesSearchCtx, .out = args->out);
     if (!s_search.located)
     {
-        EMBED_CALL(cli_stores_released, FilesSearchCtx, .out = NULL);
+        EMBED_CALL(cli_stores_released, FilesSearchCtx, .out = EMBED_NULL);
         EMBED_CALL(cli_files_picked_internal.picked_let, CliFilesPickedCtx, .picked = &s_search.paths);
     }
     return 1;
@@ -525,13 +525,13 @@ static int cli_files_search_with(const FilesRootOutErrMsgCfg *args, CliFilesSear
 
 int cli_files_search(const FilesRootOutErrMsgCfg *args)
 {
-    CliFilesSearchCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_search_owner);
-    if (cell == NULL)
+    CliFilesSearchCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_search_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_files_search_with(args, cell);
     g_platform_guard->buf_release(cell, g_search_owner);
     return done;

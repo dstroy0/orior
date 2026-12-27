@@ -18,14 +18,14 @@
 int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsigned long long key, KrepFile *view,
                      KrepBaseFound found, const void *context)
 {
-    const unsigned long long words = size / sizeof(unsigned long long);
+    const unsigned long long words = size / EMBED_SIZEOF(unsigned long long);
     unsigned long long at = 0ULL;
-    int ok = ((size % sizeof(unsigned long long)) == 0ULL);
+    int ok = ((size % EMBED_SIZEOF(unsigned long long)) == 0ULL);
     while (ok && ((at + KREP_ROW_OPENING) <= words))
     {
         unsigned long long opening[KREP_ROW_OPENING];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes + (at * sizeof(unsigned long long)),
-                   .bytes = sizeof(opening));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes + (at * EMBED_SIZEOF(unsigned long long)),
+                   .bytes = EMBED_SIZEOF(opening));
         at += KREP_ROW_OPENING;
         const unsigned long long change = opening[3];
         const unsigned int given = ((change == KREP_ROW_HEAD) || (change == KREP_ROW_PUT))    ? 3u
@@ -38,8 +38,8 @@ int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsign
             continue;
         }
         unsigned long long number[3] = {0ULL, 0ULL, 0ULL};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = bytes + (at * sizeof(unsigned long long)),
-                   .bytes = given * sizeof(unsigned long long));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = bytes + (at * EMBED_SIZEOF(unsigned long long)),
+                   .bytes = given * EMBED_SIZEOF(unsigned long long));
         at += given;
         // a head's and a text's bytes, filled out to whole words, and a put's and a set's words
         const unsigned long long following = ((change == KREP_ROW_HEAD) || (change == KREP_ROW_TEXT))
@@ -52,7 +52,7 @@ int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsign
             ok = 0;
             continue;
         }
-        const unsigned char *const after = bytes + (at * sizeof(unsigned long long));
+        const unsigned char *const after = bytes + (at * EMBED_SIZEOF(unsigned long long));
         at += following;
         // the key of a head is 0 and belongs to no file. The call skips a row with the key of another file
         if (opening[0] != key)
@@ -65,11 +65,11 @@ int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsign
         switch (change)
         {
         case KREP_ROW_BASE: {
-            const QryRecord *const base = ((view->texts == 0u) && (view->records == 0u) && (view->base == NULL))
+            const QryRecord *const base = ((view->texts == 0u) && (view->records == 0u) && (view->base == EMBED_NULL))
                                               ? found(context, number[0])
-                                              : NULL;
-            const char *stopped = NULL;
-            ok = (base != NULL) &&
+                                              : EMBED_NULL;
+            const char *stopped = EMBED_NULL;
+            ok = (base != EMBED_NULL) &&
                  (krep_based(view, QRY_RECORD_BLOB(base), base->blob_length, number[0], &stopped) == 1);
             break;
         }
@@ -102,12 +102,12 @@ int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsign
 }
 
 // the record of the run that this process is a member of, of the sequence `time`: the schedule read from its start.
-// NULL where the run holds none
+// EMBED_NULL where the run holds none
 static const QryRecord *krep_run_found(const void *context, unsigned long long time)
 {
     (void)context;
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_member_read(&at, &record))
     {
         if (record->time == time)
@@ -115,7 +115,7 @@ static const QryRecord *krep_run_found(const void *context, unsigned long long t
             return record;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int krep_viewed(const KrepFile *file, KrepFile *view)
@@ -124,14 +124,15 @@ int krep_viewed(const KrepFile *file, KrepFile *view)
     const embed_word named =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file->table, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     int ok = (file->key != 0ULL);
     while (ok && qry_member_read(&at, &record))
     {
         if ((record->name_length == named) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record),
                                                           .other = file->table, .bytes = named) == 0))
         {
-            ok = krep_rows_viewed(QRY_RECORD_BLOB(record), record->blob_length, file->key, view, krep_run_found, NULL);
+            ok = krep_rows_viewed(QRY_RECORD_BLOB(record), record->blob_length, file->key, view, krep_run_found,
+                                  EMBED_NULL);
         }
     }
     if (!ok)
@@ -148,12 +149,12 @@ typedef struct
     unsigned long long size;
 } KrepMappedRun;
 
-// the record of the finished .qry that `context` maps, of the sequence `time`. NULL where it holds none
+// the record of the finished .qry that `context` maps, of the sequence `time`. EMBED_NULL where it holds none
 static const QryRecord *krep_mapped_found(const void *context, unsigned long long time)
 {
     const KrepMappedRun *const run = (const KrepMappedRun *)context;
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_record_read(run->bytes, run->size, &at, &record))
     {
         if (record->time == time)
@@ -161,7 +162,7 @@ static const QryRecord *krep_mapped_found(const void *context, unsigned long lon
             return record;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // 1 where `record` is a row of `table`
@@ -172,23 +173,23 @@ static int krep_row_of(const QryRecord *record, const char *table)
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = table, .bytes = named) == 0);
 }
 
-// The head row `record` of `table` read: 1 where it heads the file `name`, or any file where `name` is NULL, its
+// The head row `record` of `table` read: 1 where it heads the file `name`, or any file where `name` is EMBED_NULL, its
 // type into `type`, which has room for five
 static int krep_head_of(const QryRecord *record, const char *table, const char *name, char *type)
 {
     const unsigned char *const bytes = QRY_RECORD_BLOB(record);
     const unsigned long long size = record->blob_length;
     unsigned long long opening[KREP_HEAD_WORDS];
-    if (!krep_row_of(record, table) || ((size / sizeof(unsigned long long)) < KREP_HEAD_WORDS))
+    if (!krep_row_of(record, table) || ((size / EMBED_SIZEOF(unsigned long long)) < KREP_HEAD_WORDS))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes, .bytes = sizeof(opening));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes, .bytes = EMBED_SIZEOF(opening));
     const unsigned long long length = opening[KREP_HEAD_WORDS - 1u];
-    const unsigned long long named_at = KREP_HEAD_WORDS * sizeof(unsigned long long);
+    const unsigned long long named_at = KREP_HEAD_WORDS * EMBED_SIZEOF(unsigned long long);
     const int sought =
         (opening[3] == KREP_ROW_HEAD) &&
-        ((name == NULL) ||
+        ((name == EMBED_NULL) ||
          ((length == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
           (length <= (size - named_at)) &&
           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + named_at, .other = name, .bytes = (embed_word)length) ==
@@ -196,7 +197,7 @@ static int krep_head_of(const QryRecord *record, const char *table, const char *
     if (sought)
     {
         // the type's four bytes are the low first in its word
-        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = (uint8_t *)type, .val = opening[KREP_ROW_OPENING],
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = (embed_u8 *)type, .val = opening[KREP_ROW_OPENING],
                          .width = MMGR_ENDIAN_32);
     }
     type[4] = '\0';
@@ -219,15 +220,15 @@ int krep_viewed_at(const char *path, const char *table, const char *name, KrepFi
     char type[5] = "";
     unsigned long long key = 0ULL;
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
-    while ((bytes != NULL) && (key == 0ULL) && qry_record_read(bytes, size, &at, &record))
+    const QryRecord *record = EMBED_NULL;
+    while ((bytes != EMBED_NULL) && (key == 0ULL) && qry_record_read(bytes, size, &at, &record))
     {
         key = krep_head_of(record, table, name, type) ? record->time : 0ULL;
     }
     if (key == 0ULL)
     {
-        krep_viewed_error(error, room, path, (bytes == NULL) ? "" : ": the table ",
-                          (bytes == NULL) ? ": the run could not be read" : table);
+        krep_viewed_error(error, room, path, (bytes == EMBED_NULL) ? "" : ": the table ",
+                          (bytes == EMBED_NULL) ? ": the run could not be read" : table);
         krep_open(view, "\0\0\0\0");
         platform_file_unmapped(bytes, size);
         return 0;

@@ -70,21 +70,21 @@ static void check_block(unsigned long long index, unsigned int acceleration, con
 {
     const unsigned char *const data = s_check.inputs[index];
     const unsigned long long data_bytes = s_check.input_bytes[index];
-    const Lz4FastRequest fast = {data, data_bytes, acceleration, s_check.out, sizeof(s_check.out)};
+    const Lz4FastRequest fast = {data, data_bytes, acceleration, s_check.out, EMBED_SIZEOF(s_check.out)};
     const long long written = lz4_block_fast(&fast);
     check_line("lz4_block_fast writes liblz4's block", index, acceleration,
                (written == (long long)block_bytes) && check_same(s_check.out, block, block_bytes));
-    const EngineBytesRequest decode = {block, block_bytes, s_check.plain, sizeof(s_check.plain)};
+    const EngineBytesRequest decode = {block, block_bytes, s_check.plain, EMBED_SIZEOF(s_check.plain)};
     check_line("the block decodes to its input", index, acceleration,
                (lz4_block_decode(&decode) == (long long)data_bytes) && check_same(s_check.plain, data, data_bytes));
-    const Lz4ParseRequest parse = {block, block_bytes, data_bytes, s_check.record, sizeof(s_check.record)};
+    const Lz4ParseRequest parse = {block, block_bytes, data_bytes, s_check.record, EMBED_SIZEOF(s_check.record)};
     const long long recorded = lz4_block_parse(&parse);
-    const Lz4ParseRequest sized = {block, block_bytes, data_bytes, NULL, 0ULL};
+    const Lz4ParseRequest sized = {block, block_bytes, data_bytes, EMBED_NULL, 0ULL};
     check_line("the parse sizes its record", index, acceleration,
                (recorded > 0LL) && (lz4_block_parse(&sized) == recorded));
     unsigned long long used = 0ULL;
-    const Lz4ReplayRequest replay = {data,  data_bytes,  s_check.record,     (unsigned long long)recorded,
-                                     &used, s_check.out, sizeof(s_check.out)};
+    const Lz4ReplayRequest replay = {data,  data_bytes,  s_check.record,           (unsigned long long)recorded,
+                                     &used, s_check.out, EMBED_SIZEOF(s_check.out)};
     const long long replayed = (recorded > 0LL) ? lz4_block_replay(&replay) : -1LL;
     check_line("the replay writes the block again", index, acceleration,
                (replayed == (long long)block_bytes) && check_same(s_check.out, block, block_bytes) &&
@@ -98,10 +98,10 @@ static void check_block(unsigned long long index, unsigned int acceleration, con
                    (shifted < 0LL) || !check_same(s_check.out, block, block_bytes));
         s_check.record[1] = (unsigned char)(s_check.record[1] - 1u);
     }
-    const Lz4ParseRequest short_block = {block, block_bytes - 1ULL, data_bytes, NULL, 0ULL};
+    const Lz4ParseRequest short_block = {block, block_bytes - 1ULL, data_bytes, EMBED_NULL, 0ULL};
     check_line("a block cut short has no parse", index, acceleration,
                (block_bytes < 2ULL) || (lz4_block_parse(&short_block) < 0LL));
-    const Lz4ParseRequest wrong_size = {block, block_bytes, data_bytes + 1ULL, NULL, 0ULL};
+    const Lz4ParseRequest wrong_size = {block, block_bytes, data_bytes + 1ULL, EMBED_NULL, 0ULL};
     check_line("a block of other decoded bytes has no parse", index, acceleration, lz4_block_parse(&wrong_size) < 0LL);
 }
 
@@ -138,7 +138,7 @@ int program_main(int count, char **words)
     }
     check_path(path, words[1], "blocks.bin", 0ULL, 0);
     unsigned long long total = 0ULL;
-    const int read = platform_file_read(path, s_check.blocks, sizeof(s_check.blocks), &total);
+    const int read = platform_file_read(path, s_check.blocks, EMBED_SIZEOF(s_check.blocks), &total);
     check_line("the vectors read", 0ULL, 0ULL, read && (inputs != 0u) && (total != 0ULL));
     unsigned long long at = 0ULL;
     unsigned long long blocks = 0ULL;
@@ -162,7 +162,7 @@ int program_main(int count, char **words)
     }
     // a block whose first match has an offset of 0 is corrupt (lz4_Block_format.md)
     const unsigned char zero_offset[] = {0x14u, 'a', 0x00u, 0x00u, 0x50u, 'a', 'a', 'a', 'a', 'a'};
-    const Lz4ParseRequest corrupt = {zero_offset, sizeof(zero_offset), 10ULL, NULL, 0ULL};
+    const Lz4ParseRequest corrupt = {zero_offset, EMBED_SIZEOF(zero_offset), 10ULL, EMBED_NULL, 0ULL};
     check_line("an offset of 0 has no parse", 0ULL, 0ULL, lz4_block_parse(&corrupt) < 0LL);
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  lz4_fast_check: ");

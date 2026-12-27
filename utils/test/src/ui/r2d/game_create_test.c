@@ -123,25 +123,25 @@ static void text_copied(const EachTextLengthCfg *args)
 static int view_holds(const char *key, const char *lines)
 {
     char text[4096];
-    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = lines, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = lines, .other_cap = length + 1u, .other_len = length});
 }
 
 // one undo in the view of the game, then the step that reads it. 1 where the text is the text of the check again
 static int undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     char text[4096];
-    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(text)});
     const int taken =
         EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg) &&
         editor_stepped();
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    return taken && cellul.eq(&(CatenaFinitaCfg){.src = text, .other = s_game, .cap = sizeof(text)});
+    return taken && cellul.eq(&(CatenaFinitaCfg){.src = text, .other = s_game, .cap = EMBED_SIZEOF(text)});
 }
 
 // whether the command `name` has a use now
@@ -245,7 +245,7 @@ static void components_checked(void)
 static void sized_checked(void)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     file_written("room/sized.game", s_sized);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/sized.game", .joined = path);
@@ -269,7 +269,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

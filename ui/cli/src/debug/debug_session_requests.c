@@ -27,7 +27,7 @@
 // the longest pattern that a breakpoint's path matches
 #define CLI_DEBUG_FILLED (1u << 16u)
 
-// a string member of a node written as JSON, `fallback` where it is none, or null where `fallback` is NULL
+// a string member of a node written as JSON, `fallback` where it is none, or null where `fallback` is EMBED_NULL
 void debug_session_requests_text(const DebugRequestsCtx *args)
 {
     const Json *json = args->json;
@@ -39,15 +39,16 @@ void debug_session_requests_text(const DebugRequestsCtx *args)
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = node, .name = name),
                                         .length_pointer = &length);
-    if ((text == NULL) && (args->fallback == NULL))
+    if ((text == EMBED_NULL) && (args->fallback == EMBED_NULL))
     {
         mmgr_line_put(out, "null");
         return;
     }
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
-               .text_bytes = (const unsigned char *)((text != NULL) ? text : args->fallback),
-               .length =
-                   (text != NULL) ? length : cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = POOL_BYTES}));
+               .text_bytes = (const unsigned char *)((text != EMBED_NULL) ? text : args->fallback),
+               .length = (text != EMBED_NULL)
+                             ? length
+                             : cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = POOL_BYTES}));
 }
 
 // a signed member of a node written, 0 where it is none
@@ -83,7 +84,7 @@ void debug_session_requests_line(const DebugRequestsCtx *args)
 void debug_session_requests_path(const DebugRequestsCtx *args)
 {
     VerbaLinea *out = args->out;
-    if (args->named != NULL)
+    if (args->named != EMBED_NULL)
     {
         EMBED_CALL(args->named, DebugPathWrittenCfg, .context = args->context, .path = args->path, .out = out);
         return;
@@ -100,7 +101,7 @@ void debug_session_requests_variable(const DebugRequestsCtx *args)
     const char *name = args->name;
     VerbaLinea *out = args->out;
     mmgr_line_put(out, "{\"name\":");
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)name,
@@ -115,7 +116,7 @@ void debug_session_requests_variable(const DebugRequestsCtx *args)
     const int has_value = (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                          .json_read = json, .object = args->one, .name = "value"),
-                                      .length_pointer = NULL) != NULL);
+                                      .length_pointer = EMBED_NULL) != EMBED_NULL);
     EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = json, .node = args->one,
                .name = has_value ? "value" : "result", .fallback = "", .out = out);
     mmgr_line_put(out, ",\"type\":");
@@ -126,7 +127,7 @@ void debug_session_requests_variable(const DebugRequestsCtx *args)
                .name = "variablesReference", .out = out);
     mmgr_line_put(out, ",\"memory\":");
     EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = json, .node = args->one,
-               .name = "memoryReference", .fallback = NULL, .out = out);
+               .name = "memoryReference", .fallback = EMBED_NULL, .out = out);
     mmgr_line_ch(out, '}');
 }
 
@@ -138,7 +139,7 @@ void cli_debug_frame_write(const CliDebugOutCtx *args)
                            .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = args->json, .object = args->frame, .name = "source"),
                            .name = "path"),
-        .length_pointer = NULL);
+        .length_pointer = EMBED_NULL);
     mmgr_line_put(args->out, "{\"id\":");
     EMBED_CALL(debug_session_requests_sign, DebugRequestsCtx, .json = args->json, .node = args->frame, .name = "id",
                .out = args->out);
@@ -146,7 +147,7 @@ void cli_debug_frame_write(const CliDebugOutCtx *args)
     EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = args->json, .node = args->frame, .name = "name",
                .fallback = "", .out = args->out);
     mmgr_line_put(args->out, ",\"path\":");
-    if (path != NULL)
+    if (path != EMBED_NULL)
     {
         EMBED_CALL(debug_session_requests_path, DebugRequestsCtx, .named = args->named, .context = args->context,
                    .path = path, .out = args->out);
@@ -163,7 +164,7 @@ void cli_debug_frame_write(const CliDebugOutCtx *args)
                .fallback_u64 = 1ULL, .out = args->out);
     mmgr_line_put(args->out, ",\"ip\":");
     EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = args->json, .node = args->frame,
-               .name = "instructionPointerReference", .fallback = NULL, .out = args->out);
+               .name = "instructionPointerReference", .fallback = EMBED_NULL, .out = args->out);
     mmgr_line_ch(args->out, '}');
 }
 
@@ -173,8 +174,8 @@ int cli_debug_sign(const CliDebugJsonNodeCtx *args)
     const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                         .node = args->node, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->node].text
-                                 : NULL;
-    const unsigned long long length = (text != NULL) ? args->json->node[args->node].length : 0ULL;
+                                 : EMBED_NULL;
+    const unsigned long long length = (text != EMBED_NULL) ? args->json->node[args->node].length : 0ULL;
     const int negative = (length > 0ULL) && (text[0] == '-');
     const unsigned long long first = negative ? 1ULL : 0ULL;
     unsigned long long whole = 0ULL;
@@ -213,8 +214,8 @@ int cli_debug_unsigned(const CliDebugJsonNodeValueU64sCtx *args)
     const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                         .node = args->node, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->node].text
-                                 : NULL;
-    const unsigned long long length = (text != NULL) ? args->json->node[args->node].length : 0ULL;
+                                 : EMBED_NULL;
+    const unsigned long long length = (text != EMBED_NULL) ? args->json->node[args->node].length : 0ULL;
     unsigned long long whole = 0ULL;
     int read = (length > 0ULL) && (length <= 20ULL);
     unsigned long long at = 0ULL;
@@ -240,8 +241,8 @@ int cli_debug_true(const CliDebugJsonNodeCtx *args)
 const char *cli_debug_text(const CliDebugJsonNodeFallbackCtx *args)
 {
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = args->json, .node = args->node, .length_pointer = NULL);
-    return (text != NULL) ? text : args->fallback;
+                                        .json_read = args->json, .node = args->node, .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : args->fallback;
 }
 
 unsigned long long cli_debug_base64(const CliDebugTextCtx *args)
@@ -361,7 +362,7 @@ void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args)
         return;
     }
     char patterns[CLI_DEBUG_FILLED];
-    VerbaLinea joined = {patterns, sizeof(patterns), 0ULL};
+    VerbaLinea joined = {patterns, EMBED_SIZEOF(patterns), 0ULL};
     mmgr_line_put(&joined, "settings set target.process.thread.step-avoid-regexp ");
     unsigned int count = 0u;
     for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,

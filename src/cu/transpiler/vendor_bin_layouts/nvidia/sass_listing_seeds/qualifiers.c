@@ -40,13 +40,13 @@ int seed_qualifiers_learned(Seed *seed, unsigned int count)
     {
         return 1;
     }
-    Seed *const spare =
-        (Seed *)platform_cell_cleared(count, sizeof(Seed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+    Seed *const spare = (Seed *)platform_cell_cleared(count, EMBED_SIZEOF(Seed), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY);
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = seed, .bytes = sizeof(Seed), .scratch = spare, .count = count,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = seed, .bytes = EMBED_SIZEOF(Seed), .scratch = spare, .count = count,
                      .order = seed_operation_order);
     const unsigned long long width = SEED_MODIFIER_LAST - SEED_MODIFIER_FIRST + 1u;
     const unsigned long long window = ((1ULL << width) - 1ULL) << SEED_MODIFIER_FIRST;
@@ -83,7 +83,7 @@ int seed_qualifiers_learned(Seed *seed, unsigned int count)
         seed[at].fields.qualifier_low = 0ULL;
         seed[at].fields.qualifier_high = qualifier;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = seed, .bytes = sizeof(Seed), .scratch = spare, .count = count,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = seed, .bytes = EMBED_SIZEOF(Seed), .scratch = spare, .count = count,
                      .order = seed_modifier_order);
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;

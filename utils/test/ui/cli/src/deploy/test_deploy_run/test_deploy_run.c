@@ -67,7 +67,7 @@ static int place_given(const CliDeployTextCtx *args)
         return 0;
     }
     CliDeployPosition *const place = args->position_out;
-    memor.set(&(MemoriaCfg){.dst = place, .val = 0, .bytes = sizeof(*place)});
+    memor.set(&(MemoriaCfg){.dst = place, .val = 0, .bytes = EMBED_SIZEOF(*place)});
     place->here = cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = "here", .cap = POOL_BYTES});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = place->address.name, .src = args->text, .cap = PATH_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = place->address.folder, .src = "/srv/app", .cap = PATH_MAX_LEN});
@@ -109,8 +109,8 @@ static const char *folder_given(const CliDeploySizeCtx *args)
 
 static int remote_given(const CliDeploySizeCtx *args)
 {
-    appended(s_remote, sizeof(s_remote), "\n");
-    appended(s_remote, sizeof(s_remote), args->line_text);
+    appended(s_remote, EMBED_SIZEOF(s_remote), "\n");
+    appended(s_remote, EMBED_SIZEOF(s_remote), args->line_text);
     if (!s_remote_ok)
     {
         mmgr_line_put(args->err_msg, "ssh failed");
@@ -202,7 +202,7 @@ static _Alignas(16) unsigned char s_work[64];
 static CliDeployWork *work_given(void)
 {
     // Explicit cast gives the test's bytes as the work that the stand-in send takes and never reads
-    return s_work_ok ? (CliDeployWork *)(void *)s_work : NULL;
+    return s_work_ok ? (CliDeployWork *)(void *)s_work : EMBED_NULL;
 }
 
 static void work_released_given(CliDeployWork *work)
@@ -237,7 +237,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's deploy.json, places, files, remote runs, sends, release, head, work and
@@ -272,12 +273,12 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
 
 // what a run says of why it failed
 static char s_why[4096];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static void printed_given(const EachLineSizeCfg *args)
 {
-    appended(s_printed, sizeof(s_printed), "\n");
-    VerbaLinea line = {s_printed, sizeof(s_printed), CLI_UNITY_LENGTH(s_printed)};
+    appended(s_printed, EMBED_SIZEOF(s_printed), "\n");
+    VerbaLinea line = {s_printed, EMBED_SIZEOF(s_printed), CLI_UNITY_LENGTH(s_printed)};
     mmgr_line_put_n(&line, args->line, args->size);
     (void)mmgr_line_finish(&line);
 }
@@ -286,7 +287,7 @@ static void printed_given(const EachLineSizeCfg *args)
 static int ran(const char *name, int act, int remove)
 {
     return EMBED_CALL(cli_deploy_run, CliDeployRootCfg, .root = "/r", .name = name, .act = act, .replace = 0,
-                      .remove = remove, .print = printed_given, .context = NULL, .err_msg = &s_err);
+                      .remove = remove, .print = printed_given, .context = EMBED_NULL, .err_msg = &s_err);
 }
 
 // the text of why the run failed, ended
@@ -300,7 +301,7 @@ static const char *why_read(void)
 static int printed_holds(const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_printed, .cap = sizeof(s_printed), .other = part, .other_cap = POOL_BYTES}) != NULL;
+               .src = s_printed, .cap = EMBED_SIZEOF(s_printed), .other = part, .other_cap = POOL_BYTES}) != EMBED_NULL;
 }
 
 void setUp(void)
@@ -312,7 +313,7 @@ void setUp(void)
     s_to[0] = "web1";
     s_to[1] = "here";
     s_exclude[0] = "*.log";
-    memor.set(&(MemoriaCfg){.dst = s_deployments, .val = 0, .bytes = sizeof(s_deployments)});
+    memor.set(&(MemoriaCfg){.dst = s_deployments, .val = 0, .bytes = EMBED_SIZEOF(s_deployments)});
     s_deployments[0].name = "staging";
     s_deployments[1].name = "prod";
     s_deployments[1].from = "dist";

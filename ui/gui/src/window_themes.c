@@ -28,7 +28,7 @@ static void window_theme_row(const GuiWindowCtx *args)
 {
     const CliTheme *const theme = cli_theme_commands_displayed();
     EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window_read = window_own_read(),
-               .key = cli_theme_commands_key(), .value = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
+               .key = cli_theme_commands_key(), .value = (theme != EMBED_NULL) ? theme->name : CLI_THEME_BASE_NAME);
 }
 
 void window_theme_wish_done(const GuiWindowCtx *args)
@@ -62,7 +62,7 @@ void window_themes_read(const GuiWindowCtx *args)
     (void)cli_theme_commands_wish_taken();
     window_theme_row(args);
     // the window made the palette of the dark scheme with no theme as it began
-    if ((cli_theme_commands_displayed() != NULL) || (cli_theme_commands_scheme() != SCHEME_DARK))
+    if ((cli_theme_commands_displayed() != EMBED_NULL) || (cli_theme_commands_scheme() != SCHEME_DARK))
     {
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window_read = args->window_read);
     }
@@ -74,7 +74,7 @@ void window_theme_colored(const GuiWindowCtx *args)
     const WindowWindow *const window = args->window_read;
     char name[WINDOW_PREFERENCES_TEXT];
     EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = window->palette, .at = args->change->at,
-               .name = name, .size = sizeof(name));
+               .name = name, .size = EMBED_SIZEOF(name));
     (void)cli_theme_commands_colored(name, args->change->color);
     // the one color goes into the palette here, and the palette needs no other change
     (void)cli_theme_commands_wish_taken();

@@ -13,13 +13,13 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-// The type of each new attachment. It is also the stem of the names of the attachment and of its new `slot`, NULL for a
-// type that New does not make
+// The type of each new attachment. It is also the stem of the names of the attachment and of its new `slot`, EMBED_NULL
+// for a type that New does not make
 static const char *new_stem(unsigned int type)
 {
-    static const char *const s_stems[REDDO2D_ATTACHMENT_PLACEHOLDER] = {NULL, "boundingbox", "point", "clipping",
-                                                                        NULL, NULL,          "path"};
-    return (type < REDDO2D_ATTACHMENT_PLACEHOLDER) ? s_stems[type] : NULL;
+    static const char *const s_stems[REDDO2D_ATTACHMENT_PLACEHOLDER] = {EMBED_NULL, "boundingbox", "point", "clipping",
+                                                                        EMBED_NULL, EMBED_NULL,    "path"};
+    return (type < REDDO2D_ATTACHMENT_PLACEHOLDER) ? s_stems[type] : EMBED_NULL;
 }
 
 void edit_part_found(const Reddo2dEditCfg *args, EditPart *part, int takes)
@@ -100,7 +100,7 @@ int edit_slot_shown_put(const Reddo2dEditCfg *args, const EditPart *part, const 
     (void)mmgr_line_put_n(out, front, (embed_word)(line.text - front));
     // a name with a blank stands in quotes
     char quoted[REDDO2D_CHAIN_BYTES + 3u];
-    VerbaLinea value = mmgr_line_over(quoted, sizeof(quoted));
+    VerbaLinea value = mmgr_line_over(quoted, EMBED_SIZEOF(quoted));
     statement_name_put(&value, name);
     (void)mmgr_line_finish(&value);
     const int put = EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = line.text, .length = line.length,
@@ -125,14 +125,14 @@ static int box_slot_put(const Reddo2dEditCfg *args, const EditPart *part, const 
     return 1;
 }
 
-// The mesh that a new linked mesh of `args` takes its vertices from, NULL for another type of attachment. The linked
-// mesh of a linked mesh takes the parent of that one
+// The mesh that a new linked mesh of `args` takes its vertices from, EMBED_NULL for another type of attachment. The
+// linked mesh of a linked mesh takes the parent of that one
 static const Reddo2dAttachment *new_source(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     if ((args->options != REDDO2D_ATTACHMENT_LINKEDMESH) || (args->attachment >= skeleton->count.attachments))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const Reddo2dAttachment *const own = &skeleton->attachments[args->attachment];
     const Reddo2dAttachment *const source =
@@ -140,7 +140,7 @@ static const Reddo2dAttachment *new_source(const Reddo2dEditCfg *args)
     return ((source->type == REDDO2D_ATTACHMENT_MESH) && (source->skin < skeleton->count.skins) &&
             (source->slot == args->slot))
                ? source
-               : NULL;
+               : EMBED_NULL;
 }
 
 // The keys of a new linked mesh of `source` onto `out`. Those are its parent and the skin of the parent, then the image
@@ -191,7 +191,7 @@ static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, in
     statement_name_put(out, chain);
     mmgr_line_ch(out, ' ');
     const Reddo2dAttachment *const source = new_source(args);
-    if (source != NULL)
+    if (source != EMBED_NULL)
     {
         new_link_put(args, source);
     }
@@ -209,9 +209,9 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const source = new_source(args);
-    const char *const own = (source != NULL) ? source->name : new_stem(args->options);
+    const char *const own = (source != EMBED_NULL) ? source->name : new_stem(args->options);
     const int renewed = args->slot == REDDO2D_NONE;
-    if (own == NULL)
+    if (own == EMBED_NULL)
     {
         return 0;
     }
@@ -220,7 +220,7 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
         return 0;
     }
     char stem[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(stem, sizeof(stem));
+    VerbaLinea line = mmgr_line_over(stem, EMBED_SIZEOF(stem));
     mmgr_line_put(&line, renewed ? skeleton->bones[args->bone].name : skeleton->slots[args->slot].name);
     mmgr_line_put(&line, renewed ? "." : "");
     mmgr_line_put(&line, renewed ? own : "");
@@ -253,7 +253,7 @@ int reddo2d_edit_bone_slot_made(const Reddo2dEditCfg *args)
     }
     char stem[REDDO2D_CHAIN_BYTES];
     char chain[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(stem, sizeof(stem));
+    VerbaLinea line = mmgr_line_over(stem, EMBED_SIZEOF(stem));
     mmgr_line_put(&line, skeleton->bones[args->bone].name);
     mmgr_line_put(&line, ".");
     mmgr_line_put(&line, args->value_word);
@@ -288,7 +288,7 @@ int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args)
     EditPart slot = {.line = renewed ? edit_slot_line(skeleton) : skeleton->slots[args->slot].line};
     const Reddo2dAttachment *const source = new_source(args);
     EditPart skin = {.line = edit_default_line(skeleton, &held)};
-    if (source != NULL)
+    if (source != EMBED_NULL)
     {
         held = 1;
         skin.line = new_link_line(args, source);

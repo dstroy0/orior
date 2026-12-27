@@ -12,10 +12,10 @@
 int vendor_writer_run(const char *const *command, const char *machine_name, const char *program, const char *mode)
 {
     static char s_output[65536];
-    const InterfaceProbe probe = {command, NULL, 0ULL};
+    const InterfaceProbe probe = {command, EMBED_NULL, 0ULL};
     InterfaceAnswer answer = {0};
     answer.output = s_output;
-    answer.output_capacity = sizeof(s_output);
+    answer.output_capacity = EMBED_SIZEOF(s_output);
     EngineError error = {0};
     // what this process passed moved into the run before the writer reads it, and what the writer passed once it ends
     qry_member_settled();
@@ -29,7 +29,7 @@ int vendor_writer_run(const char *const *command, const char *machine_name, cons
             platform_line_out_ended();
         }
         const unsigned long long output_len =
-            (answer.output_bytes < (sizeof(s_output) - 1u)) ? answer.output_bytes : (sizeof(s_output) - 1u);
+            (answer.output_bytes < (EMBED_SIZEOF(s_output) - 1u)) ? answer.output_bytes : (EMBED_SIZEOF(s_output) - 1u);
         qry_member_append(machine_name, s_output, output_len, QRY_ORDINARY);
     }
     if ((ran != 0L) || (answer.ending != INTERFACE_ENDING_EXITED) || (answer.code != 0ULL))
@@ -39,8 +39,8 @@ int vendor_writer_run(const char *const *command, const char *machine_name, cons
             mmgr_line_put(output_line, "  ");
             mmgr_line_put(output_line, program);
             mmgr_line_put(output_line, ": the vendor's writer");
-            mmgr_line_put(output_line, (mode != NULL) ? " " : "");
-            mmgr_line_put(output_line, (mode != NULL) ? mode : "");
+            mmgr_line_put(output_line, (mode != EMBED_NULL) ? " " : "");
+            mmgr_line_put(output_line, (mode != EMBED_NULL) ? mode : "");
             mmgr_line_put(output_line, " did not end clean (");
             mmgr_line_put(output_line, interface_ending_name(answer.ending));
             mmgr_line_put(output_line, ", code ");

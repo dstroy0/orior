@@ -36,7 +36,7 @@ static void settled(const char *find, const char *with, unsigned int options)
     s_settings = (R2dSkeletonReplaceSettings){.options = options, .types = 1u << REDDO2D_FIND_BONES};
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.find, .src = find, .cap = R2D_SKELETON_FIELD_LONG);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.with, .src = with, .cap = R2D_SKELETON_FIELD_LONG);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_off, .val = 0, .bytes = sizeof(s_off));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_off, .val = 0, .bytes = EMBED_SIZEOF(s_off));
 }
 
 // The matches of the settings found, with the nodes `nodes` as the selection. With `puts` at 1, the answer has the run
@@ -52,7 +52,7 @@ static R2dSkeletonReplaceRead found(const unsigned int *nodes, unsigned int coun
                                    .count = count,
                                    .skin = REDDO2D_NONE,
                                    .matches = &s_matches};
-    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                          .use = r2d_skeleton_replace_read, .context = &read, .owner = g_view_owner),
               "the sample reads");
     return read;
@@ -71,18 +71,18 @@ static int shows(unsigned int at, const char *name, const char *made)
 static void finds_checked(void)
 {
     settled("arm", "leg", 0u);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 2u) && (s_matches.checked == 2u) && shows(0u, "arm", "leg") &&
                   shows(1u, "Army", "legy"),
               "a find with no Match case takes both cases");
     settled("arm", "leg", 1u << R2D_SKELETON_REPLACE_CASE);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 1u) && shows(0u, "arm", "leg"), "Match case takes the case of the text alone");
     settled("a", "o", 0u);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 3u) && shows(1u, "hand", "hond"), "a find takes a part of a name");
     settled("", "o", 0u);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(s_matches.count == 0u, "an empty find has no match");
     settled("arm", "leg", 0u);
     s_settings.scope = R2D_SKELETON_REPLACE_SELECTION;
@@ -90,7 +90,7 @@ static void finds_checked(void)
     (void)found(&picked, 1u, 0);
     cli_check((s_matches.count == 1u) && (s_matches.node[0] == picked), "the scope Tree selection takes its nodes");
     s_settings.scope = R2D_SKELETON_REPLACE_SKIN;
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(s_matches.count == 0u, "a skeleton with no active skin has no match in the scope Current skin");
 }
 
@@ -98,69 +98,69 @@ static void folders_checked(void)
 {
     settled("hit", "kick", 0u);
     s_settings.types = 1u << REDDO2D_FIND_EVENTS;
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 1u) && shows(0u, "hits/hit", "hits/kick"), "a find leaves the folders of a name");
     settled("hit", "kick", 1u << R2D_SKELETON_REPLACE_FOLDERS);
     s_settings.types = 1u << REDDO2D_FIND_EVENTS;
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 1u) && shows(0u, "hits/hit", "kicks/kick"), "Show folders takes them too");
     settled("^", "low/", 1u << R2D_SKELETON_REPLACE_REGEX);
     s_settings.types = 1u << REDDO2D_FIND_EVENTS;
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(shows(0u, "hits/hit", "hits/low/hit"), "the start of a name is after its folders");
     settled("hit", "", 0u);
     s_settings.types = 1u << REDDO2D_FIND_EVENTS;
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.rows == 1u) && !s_matches.row[0].fits, "folders with no name after them do not fit");
 }
 
 static void patterns_checked(void)
 {
     settled("(a)(r)", "$2$1", 1u << R2D_SKELETON_REPLACE_REGEX);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(shows(0u, "arm", "ram"), "a regular expression puts its groups");
     settled("(a)", "\\$1", 1u << R2D_SKELETON_REPLACE_REGEX);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(shows(0u, "arm", "$1rm"), "a backslash takes the character after it as it is");
     settled("(", "o", 1u << R2D_SKELETON_REPLACE_REGEX);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(s_matches.wrong && (s_matches.count == 0u) && (s_matches.rows == 0u),
               "an expression that does not read has no match");
     settled("(", "o", 0u);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(!s_matches.wrong && (s_matches.count == 0u), "with no Regular expression, a bracket is a character");
     settled("o", "u", 1u << R2D_SKELETON_REPLACE_FIRST);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check(shows(0u, "root", "ruot"), "First occurence replaces one match of each name");
 }
 
 static void replaces_checked(void)
 {
     settled("arm", "leg", 1u << R2D_SKELETON_REPLACE_CASE);
-    R2dSkeletonReplaceRead read = found(NULL, 0u, 1);
-    const int made = (read.run.cell != NULL) && (read.run.line != 0u);
+    R2dSkeletonReplaceRead read = found(EMBED_NULL, 0u, 1);
+    const int made = (read.run.cell != EMBED_NULL) && (read.run.line != 0u);
     cli_check(made && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read.run.cell, .cap = read.run.bytes,
-                                  .other = "root.leg.hand", .other_len = 13u) != NULL),
+                                  .other = "root.leg.hand", .other_len = 13u) != EMBED_NULL),
               "a replace writes the new name in the chains under it");
-    if (read.run.cell != NULL)
+    if (read.run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(read.run.cell, g_view_owner);
     }
     settled("arm", "leg", 0u);
     s_off[0] = 1ULL;
     unsigned int nodes[3] = {0u, 0u, 0u};
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 2u) && (s_matches.checked == 1u) && !s_matches.row[0].on && !s_matches.row[0].changes,
               "a match with its check off keeps its name");
     cli_check((r2d_skeleton_replace_nodes(&s_matches, s_off, nodes) == 1u) &&
                   (nodes[0] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 3u)),
               "the nodes of the matches are those with a check");
     settled("Army", "arm", 0u);
-    (void)found(NULL, 0u, 0);
+    (void)found(EMBED_NULL, 0u, 0);
     cli_check((s_matches.count == 1u) && s_matches.row[0].changes && !s_matches.row[0].fits,
               "a name that another bone has cannot go");
-    read = found(NULL, 0u, 1);
-    cli_check(read.run.cell == NULL, "a replace with no name that can go writes nothing");
+    read = found(EMBED_NULL, 0u, 1);
+    cli_check(read.run.cell == EMBED_NULL, "a replace with no name that can go writes nothing");
 }
 
 int program_main(int word_count, char **words)

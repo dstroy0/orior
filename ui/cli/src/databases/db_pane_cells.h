@@ -48,7 +48,7 @@ typedef struct
 unsigned long long db_pane_member_length(const DbPaneTreeCtx *args);
 
 // a movable cell of `bytes` bytes, taken with the first `at` bytes of `cell` copied in through a cell of this call. The
-// new cell, or NULL where the cells cannot meet it, with the old left as it is
+// new cell, or EMBED_NULL where the cells cannot meet it, with the old left as it is
 const CarcerMovableEntry *db_pane_cell_grown(const DbPaneTreeCtx *args);
 
 void cli_db_pane_head_rows_job(void *context);

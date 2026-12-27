@@ -21,7 +21,7 @@ static int source_row(const WindowImageRowCfg *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->out,
                             .src = &s_source[(args->y * SOURCE_WIDTH) + args->x],
-                            .bytes = (embed_word)args->width * sizeof(Color)});
+                            .bytes = (embed_word)args->width * EMBED_SIZEOF(Color)});
     return args->y < SOURCE_HEIGHT;
 }
 
@@ -43,7 +43,7 @@ static void source_filled(void)
 // the source drawn over a clear target by the settings of `asked`, in its place
 static void source_drawn(Rect place, WindowImageCfg asked)
 {
-    memor.set(&(MemoriaCfg){.dst = s_target, .val = 0, .bytes = sizeof(s_target)});
+    memor.set(&(MemoriaCfg){.dst = s_target, .val = 0, .bytes = EMBED_SIZEOF(s_target)});
     Raster target = {.pixels = s_target, .width = TARGET_WIDTH, .height = TARGET_HEIGHT};
     asked.raster = &target;
     asked.place = place;

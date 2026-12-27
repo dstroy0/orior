@@ -339,7 +339,7 @@ static void preview_size_draw(const SkeletonviewCtx *args, Rect area)
         unit += 1u;
     }
     char text[PREVIEW_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&line, frame->width, 1u);
     mmgr_line_ch(&line, 'x');
     mmgr_line_decimal(&line, frame->height, 1u);
@@ -405,7 +405,7 @@ void skeletonview_export_preview_draw(const SkeletonviewCtx *args)
     const R2dSkeletonExportPreviewShown *const preview = &args->shown->exporter.preview;
     preview_frame_draw(args);
     char text[PREVIEW_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "Frame ");
     const embed_word word = line.at;
     mmgr_line_decimal(&line, preview->at, 1u);
@@ -424,7 +424,7 @@ void skeletonview_export_preview_draw(const SkeletonviewCtx *args)
     preview_port(args, &port);
     const int framed = !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = port.box);
     char zoomed[PREVIEW_BYTES];
-    line = mmgr_line_over(zoomed, sizeof(zoomed));
+    line = mmgr_line_over(zoomed, EMBED_SIZEOF(zoomed));
     mmgr_line_put(&line, "Zoom ");
     // a zoom is 64 at most, and its percentage is far inside an unsigned int
     mmgr_line_decimal(&line, framed ? (unsigned int)arith_round_f32(port.units * 100.0f) : 100u, 1u);

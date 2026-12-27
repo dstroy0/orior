@@ -16,10 +16,12 @@ void pose_slid_undone(Reddo2dPose *pose)
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->slots, .src = pose->unslid.slots, .bytes = sizeof(pose->slots));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->order, .src = pose->unslid.order, .bytes = sizeof(pose->order));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->slots, .src = pose->unslid.slots,
+               .bytes = EMBED_SIZEOF(pose->slots));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->order, .src = pose->unslid.order,
+               .bytes = EMBED_SIZEOF(pose->order));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->constraint, .src = pose->unslid.constraint,
-               .bytes = sizeof(pose->constraint));
+               .bytes = EMBED_SIZEOF(pose->constraint));
     pose->slid = 0u;
 }
 
@@ -30,10 +32,12 @@ static void slider_kept(Reddo2dPose *pose)
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->unslid.slots, .src = pose->slots, .bytes = sizeof(pose->slots));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->unslid.order, .src = pose->order, .bytes = sizeof(pose->order));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->unslid.slots, .src = pose->slots,
+               .bytes = EMBED_SIZEOF(pose->slots));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->unslid.order, .src = pose->order,
+               .bytes = EMBED_SIZEOF(pose->order));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose->unslid.constraint, .src = pose->constraint,
-               .bytes = sizeof(pose->constraint));
+               .bytes = EMBED_SIZEOF(pose->constraint));
     pose->slid = 1u;
 }
 
@@ -59,7 +63,7 @@ void pose_slider_applied(Reddo2dPose *pose, unsigned int constraint_at, unsigned
         // the read gives a code of the words of `property`
         const unsigned int property = (unsigned int)slider->value[REDDO2D_SLIDER_PROPERTY];
         const float value =
-            pose_property(&pose->bones[bone], property, slider->value[REDDO2D_SLIDER_LOCAL] != 0.0, NULL);
+            pose_property(&pose->bones[bone], property, slider->value[REDDO2D_SLIDER_LOCAL] != 0.0, EMBED_NULL);
         time = slider->value[REDDO2D_SLIDER_TO] +
                (((double)value - slider->value[REDDO2D_SLIDER_FROM]) * slider->value[REDDO2D_SLIDER_SCALE]);
         time = arith_max(time, (slider->value[REDDO2D_SLIDER_LOOP] != 0.0) ? time : 0.0);

@@ -119,7 +119,7 @@ static void remote_hello_put(CliRemoteLink *link, unsigned long long now_ms)
     remote_number_put(&fields[CLI_REMOTE_TOKEN], link->expected, 8u);
     // a hello waits for nothing: an acknowledgment that waits gives way, as the hello carries the same number
     link->control_size = 0ULL;
-    (void)remote_control_put(link, REMOTE_HELLO, fields, sizeof(fields), now_ms);
+    (void)remote_control_put(link, REMOTE_HELLO, fields, EMBED_SIZEOF(fields), now_ms);
     link->acknowledged = link->expected;
 }
 
@@ -128,7 +128,7 @@ static void remote_acknowledgment_put(CliRemoteLink *link, unsigned long long no
 {
     unsigned char fields[8];
     remote_number_put(fields, link->expected, 8u);
-    if (remote_control_put(link, REMOTE_ACKNOWLEDGED, fields, sizeof(fields), now_ms))
+    if (remote_control_put(link, REMOTE_ACKNOWLEDGED, fields, EMBED_SIZEOF(fields), now_ms))
     {
         link->acknowledged = link->expected;
     }
@@ -168,7 +168,7 @@ static void remote_fresh(CliRemoteLink *link)
     link->expected = 1ULL;
     link->acknowledged = 1ULL;
     remote_payloads_fresh(link);
-    link->recv(link->context, CLI_REMOTE_FRESH, NULL, 0ULL);
+    link->recv(link->context, CLI_REMOTE_FRESH, EMBED_NULL, 0ULL);
 }
 
 // The hello that came, its token and the number of the next frame that the other end expects. The far end takes a
@@ -270,13 +270,13 @@ static int remote_frame_taken(CliRemoteLink *link, unsigned int kind, unsigned l
 int cli_remote_begun(const CliRemoteCfg *args)
 {
     CliRemoteLink *const link = args->link;
-    memor.set(&(MemoriaCfg){.dst = link, .val = 0, .bytes = sizeof(*link)});
+    memor.set(&(MemoriaCfg){.dst = link, .val = 0, .bytes = EMBED_SIZEOF(*link)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = link->name, .src = args->name, .cap = NAME_MAX_LEN});
     link->far = args->far;
     link->recv = args->recv;
     link->context = args->context;
     link->ring = g_platform_guard->movable_buf_alloc(CLI_REMOTE_RING, g_remote_owner);
-    if (link->ring == NULL)
+    if (link->ring == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("remote-link.not-enough-memory-ring"));
         return 0;
@@ -331,7 +331,7 @@ unsigned int cli_remote_sent(const CliRemoteCfg *args)
         return CLI_REMOTE_REFUSED;
     }
     // a body waits behind a payload in flight, and so the bodies of a channel come in the order that they went
-    if (link->outgoing.cell != NULL)
+    if (link->outgoing.cell != EMBED_NULL)
     {
         return CLI_REMOTE_BUSY;
     }
@@ -341,8 +341,9 @@ unsigned int cli_remote_sent(const CliRemoteCfg *args)
     }
     unsigned char channel[4];
     remote_number_put(channel, args->channel, 4u);
-    return remote_frame_put(link, REMOTE_BODY, channel, sizeof(channel), args->bytes, args->size) ? CLI_REMOTE_QUEUED
-                                                                                                  : CLI_REMOTE_BUSY;
+    return remote_frame_put(link, REMOTE_BODY, channel, EMBED_SIZEOF(channel), args->bytes, args->size)
+               ? CLI_REMOTE_QUEUED
+               : CLI_REMOTE_BUSY;
 }
 
 // What waits written to the transport, CLI_REMOTE_STEP_BYTES at most. The frame of no number goes only between two
@@ -354,7 +355,7 @@ static long long remote_written(CliRemoteLink *link)
     int moved = 1;
     while (moved && (written < CLI_REMOTE_STEP_BYTES))
     {
-        const unsigned char *bytes = NULL;
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         unsigned char chunk[REMOTE_CHUNK];
         const int between = (link->sent == link->boundary);
@@ -496,7 +497,7 @@ unsigned long long cli_remote_room(const CliRemoteCfg *args)
     const unsigned long long room = remote_ring_room(link);
     const unsigned long long head = REMOTE_HEAD + 4ULL;
     // a body waits behind a payload in flight, and a body takes the room of a frame past its head at most
-    if ((link->outgoing.cell != NULL) || (link->state == CLI_REMOTE_LOST) || (room <= head))
+    if ((link->outgoing.cell != EMBED_NULL) || (link->state == CLI_REMOTE_LOST) || (room <= head))
     {
         return 0ULL;
     }
@@ -508,7 +509,7 @@ void cli_remote_ended(const CliRemoteCfg *args)
     CliRemoteLink *const link = args->link;
     remote_payloads_ended(link);
     (void)g_platform_guard->movable_buf_release(link->ring, g_remote_owner);
-    link->ring = NULL;
+    link->ring = EMBED_NULL;
     link->attached = 0;
     link->state = CLI_REMOTE_NONE;
     remote_reported(link, CLI_OVERSEER_STOPPED);

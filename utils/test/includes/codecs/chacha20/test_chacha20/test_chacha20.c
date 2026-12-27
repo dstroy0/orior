@@ -79,16 +79,16 @@ void test_chacha20_gives_the_block_and_the_text_of_rfc_8439(void)
                 block, CHACHA20_BLOCK_BYTES);
     static const char s_text[] = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the "
                                  "future, sunscreen would be it.";
-    unsigned char out[sizeof(s_text)];
+    unsigned char out[EMBED_SIZEOF(s_text)];
     (void)hex_read("000000000000004a00000000", nonce);
-    chacha20_xored(key, 1u, nonce, (const unsigned char *)s_text, out, sizeof(s_text) - 1u);
+    chacha20_xored(key, 1u, nonce, (const unsigned char *)s_text, out, EMBED_SIZEOF(s_text) - 1u);
     hex_matched("6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0bf91b65c5524733ab8f593dabcd62b3571639d6"
                 "24e65152ab8f530c359f0861d807ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab77937365af90bbf74a3"
                 "5be6b40b8eedf2785e42874d",
-                out, sizeof(s_text) - 1u);
+                out, EMBED_SIZEOF(s_text) - 1u);
     // the same key stream XORed again gives the text back
-    chacha20_xored(key, 1u, nonce, out, out, sizeof(s_text) - 1u);
-    TEST_ASSERT_EQUAL_MEMORY(s_text, out, sizeof(s_text) - 1u);
+    chacha20_xored(key, 1u, nonce, out, out, EMBED_SIZEOF(s_text) - 1u);
+    TEST_ASSERT_EQUAL_MEMORY(s_text, out, EMBED_SIZEOF(s_text) - 1u);
 }
 
 void test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message(void)
@@ -97,14 +97,14 @@ void test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message(void)
     (void)hex_read("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b", key);
     unsigned char tag[POLY1305_TAG_BYTES];
     static const char s_message[] = "Cryptographic Forum Research Group";
-    poly1305(key, (const unsigned char *)s_message, sizeof(s_message) - 1u, tag);
+    poly1305(key, (const unsigned char *)s_message, EMBED_SIZEOF(s_message) - 1u, tag);
     hex_matched("a8061dc1305136c6c22b8baf0c0127a9", tag, POLY1305_TAG_BYTES);
     // 1000 bytes, the bytes 0 to 250 repeated, which cross many blocks and end on a part of one
     static unsigned char s_long[1000];
-    for (unsigned int at = 0u; at < sizeof(s_long); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_long); at += 1u)
     {
         s_long[at] = (unsigned char)(at % 251u);
     }
-    poly1305(key, s_long, sizeof(s_long), tag);
+    poly1305(key, s_long, EMBED_SIZEOF(s_long), tag);
     hex_matched("9a13d5a6fb403f8a900089e8362f6172", tag, POLY1305_TAG_BYTES);
 }

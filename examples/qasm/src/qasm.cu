@@ -55,7 +55,7 @@ void qasm_gate_records(const QasmGate *gate, unsigned int *records)
     }
     // i^q as (c, s) in two bits of two's complement: 1 = 01, -1 = 11
     const unsigned int phases[QASM_PHASES][QASM_PHASE_LIMBS] = {{1u, 0u}, {0u, 1u}, {3u, 0u}, {0u, 3u}};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = records, .src = phases, .bytes = sizeof(phases));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = records, .src = phases, .bytes = EMBED_SIZEOF(phases));
 }
 
 unsigned long long qasm_gate_bodies(const QasmGate *gate)
@@ -78,7 +78,7 @@ static int qasm_wide_greater(const QasmWide *left, const QasmWide *right)
 
 static void qasm_wide_units(const QasmWide *value, unsigned int units[QASM_WIDE_LIMBS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = units, .bytes = QASM_WIDE_LIMBS * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = units, .bytes = QASM_WIDE_LIMBS * EMBED_SIZEOF(unsigned int), .val = 0);
     units[0] = (unsigned int)(value->low & 0xFFFFFFFFULL);
     units[1] = (unsigned int)(value->low >> 32u);
     units[2] = (unsigned int)(value->high & 0xFFFFFFFFULL);
@@ -225,13 +225,13 @@ void qasm_outcome_close(const QasmResults *results, QasmOutcome *outcome)
 // the widest program's outputs, the widest index, the three gate records and the overflow word
 static unsigned long long qasm_space_bytes(unsigned long long lanes)
 {
-    return platform_cell_bytes(lanes * QASM_STATE_LIMBS * sizeof(unsigned int)) +
-           platform_cell_bytes(lanes * QASM_WIDE_LIMBS * sizeof(unsigned int)) +
-           platform_cell_bytes(lanes * ENGINE_RECORD_MEMBERS_MAX * sizeof(unsigned int)) +
-           platform_cell_bytes(QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int)) +
-           platform_cell_bytes(QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int)) +
-           platform_cell_bytes(QASM_PHASES * QASM_PHASE_LIMBS * sizeof(unsigned int)) +
-           platform_cell_bytes(sizeof(unsigned int));
+    return platform_cell_bytes(lanes * QASM_STATE_LIMBS * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(lanes * QASM_WIDE_LIMBS * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(lanes * ENGINE_RECORD_MEMBERS_MAX * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(QASM_PHASES * QASM_PHASE_LIMBS * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(EMBED_SIZEOF(unsigned int));
 }
 
 static void qasm_most(unsigned long long *most, unsigned long long bytes)
@@ -241,16 +241,16 @@ static void qasm_most(unsigned long long *most, unsigned long long bytes)
 
 unsigned long long qasm_device_bytes(const QasmCircuit *circuit)
 {
-    if ((circuit == NULL) || (circuit->qubits == 0u) || (circuit->qubits > QASM_QUBITS_MAX))
+    if ((circuit == EMBED_NULL) || (circuit->qubits == 0u) || (circuit->qubits > QASM_QUBITS_MAX))
     {
         return 0ULL;
     }
     const unsigned long long lanes = 1ULL << circuit->qubits;
     // The programs as qasm_run makes them, built on the host. The host build gives the layouts and loads no record
     QasmProgram programs[QASM_PROGRAMS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = programs, .bytes = sizeof(programs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = programs, .bytes = EMBED_SIZEOF(programs), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     int ok = 1;
     for (unsigned int which = 0u; ok && (which < QASM_PROGRAMS); which += 1u)
     {
@@ -304,21 +304,21 @@ void qasm_space_release(QasmSpace *space)
         platform_device_given(space->phases, platform_place_g_program_owner);
         platform_device_given(space->overflow, platform_place_g_program_owner);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = sizeof(*space), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = EMBED_SIZEOF(*space), .val = 0);
 }
 
 int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = sizeof(*space), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = EMBED_SIZEOF(*space), .val = 0);
     space->on_host = on_host;
     space->lanes = 1ULL << circuit->qubits;
-    const embed_word sizes[7] = {(embed_word)(space->lanes * QASM_STATE_LIMBS * sizeof(unsigned int)),
-                                 (embed_word)(space->lanes * QASM_WIDE_LIMBS * sizeof(unsigned int)),
-                                 (embed_word)(space->lanes * ENGINE_RECORD_MEMBERS_MAX * sizeof(unsigned int)),
-                                 QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int),
-                                 QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int),
-                                 QASM_PHASES * QASM_PHASE_LIMBS * sizeof(unsigned int),
-                                 sizeof(unsigned int)};
+    const embed_word sizes[7] = {(embed_word)(space->lanes * QASM_STATE_LIMBS * EMBED_SIZEOF(unsigned int)),
+                                 (embed_word)(space->lanes * QASM_WIDE_LIMBS * EMBED_SIZEOF(unsigned int)),
+                                 (embed_word)(space->lanes * ENGINE_RECORD_MEMBERS_MAX * EMBED_SIZEOF(unsigned int)),
+                                 QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * EMBED_SIZEOF(unsigned int),
+                                 QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * EMBED_SIZEOF(unsigned int),
+                                 QASM_PHASES * QASM_PHASE_LIMBS * EMBED_SIZEOF(unsigned int),
+                                 EMBED_SIZEOF(unsigned int)};
     unsigned int **const buffers[7] = {
         &space->state,  &space->out,     &space->index, &space->pair_rows, &space->diagonal_entries,
         &space->phases, &space->overflow};
@@ -339,7 +339,7 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
             // persistent tier
             *buffers[at] = (unsigned int *)platform_cell_cleared(1u, sizes[at], platform_place_g_program_owner,
                                                                  PLATFORM_TIER_PERSISTENT);
-            if (!QASM_CHECK(*buffers[at] != NULL, buffers[at], error, ENGINE_ERROR_RESOURCE))
+            if (!QASM_CHECK(*buffers[at] != EMBED_NULL, buffers[at], error, ENGINE_ERROR_RESOURCE))
             {
                 qasm_space_release(space);
                 return 0;
@@ -359,17 +359,18 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
     const long long one[2] = {1LL << QASM_FRACTION_BITS, 0};
     unsigned int phases[QASM_PHASES * QASM_PHASE_LIMBS];
     QasmGate permute;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &permute, .bytes = sizeof(permute), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &permute, .bytes = EMBED_SIZEOF(permute), .val = 0);
     permute.type = QASM_GATE_PERMUTE;
     qasm_gate_records(&permute, phases);
     if (on_host != 0)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = space->state, .src = one, .bytes = sizeof(one));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = space->phases, .src = phases, .bytes = sizeof(phases));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = space->state, .src = one, .bytes = EMBED_SIZEOF(one));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = space->phases, .src = phases, .bytes = EMBED_SIZEOF(phases));
         return 1;
     }
-    if (!QASM_STATUS_CHECK(!platform_device_crossed_into(space->state, one, sizeof(one)), space->state, error) ||
-        !QASM_STATUS_CHECK(!platform_device_crossed_into(space->phases, phases, sizeof(phases)), space->phases, error))
+    if (!QASM_STATUS_CHECK(!platform_device_crossed_into(space->state, one, EMBED_SIZEOF(one)), space->state, error) ||
+        !QASM_STATUS_CHECK(!platform_device_crossed_into(space->phases, phases, EMBED_SIZEOF(phases)), space->phases,
+                           error))
     {
         qasm_space_release(space);
         return 0;

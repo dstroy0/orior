@@ -322,9 +322,9 @@ static int check_test_file(const char *path, const void *bytes, embed_word lengt
 {
     PlatformFile *const file = platform_file_open(path, "wb");
     const embed_word remaining = (short_by < length) ? (length - short_by) : 0u;
-    const int written =
-        (file != NULL) && ((remaining == 0u) || (platform_file_write_items(bytes, 1u, remaining, file) == remaining));
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
+    const int written = (file != EMBED_NULL) &&
+                        ((remaining == 0u) || (platform_file_write_items(bytes, 1u, remaining, file) == remaining));
+    const int closed = (file != EMBED_NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -332,9 +332,9 @@ static int check_test_directory(const char *set, const char *sample)
 {
     char path[CHECK_TEST_PATH];
     (void)platform_folder_made(set);
-    if ((sample == NULL) || (check_test_join(path, sizeof(path), set, sample) == 0))
+    if ((sample == EMBED_NULL) || (check_test_join(path, EMBED_SIZEOF(path), set, sample) == 0))
     {
-        return sample == NULL;
+        return sample == EMBED_NULL;
     }
     (void)platform_folder_made(path);
     return 1;
@@ -362,9 +362,10 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
 {
     char path[CHECK_TEST_PATH];
     int ok = check_test_directory(set, sample);
-    unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
-        CHECK_TEST_READINGS + 5u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (words != NULL);
+    unsigned long long *const words =
+        (unsigned long long *)platform_cell_cleared(CHECK_TEST_READINGS + 5u, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (words != EMBED_NULL);
     if (ok && (points->no_readings == 0))
     {
         words[10] = points->counts[0];
@@ -376,8 +377,8 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
         words[CHECK_TEST_READINGS + 2u] = 12ULL;
         words[CHECK_TEST_READINGS + 3u] = 1ULL;
         words[CHECK_TEST_READINGS + 4u] = 1ULL;
-        ok = check_test_sample_path(path, sizeof(path), set, sample, ".readings") &&
-             check_test_file(path, words, (CHECK_TEST_READINGS + 5u) * sizeof(unsigned long long),
+        ok = check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".readings") &&
+             check_test_file(path, words, (CHECK_TEST_READINGS + 5u) * EMBED_SIZEOF(unsigned long long),
                              points->readings_short_by);
     }
     platform_cell_released(words, platform_place_g_program_owner);
@@ -389,46 +390,46 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
     const embed_word capacity = (6u * 4u) + 8u + (CHECK_TEST_READINGS * 8u) + (4u * (2u + 4u + 12u + 1u));
     unsigned char *const bytes =
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }
     embed_word used = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = points->head, .bytes = sizeof(points->head));
-    used += sizeof(points->head);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &readings, .bytes = sizeof(readings));
-    used += sizeof(readings);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = points->head, .bytes = EMBED_SIZEOF(points->head));
+    used += EMBED_SIZEOF(points->head);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &readings, .bytes = EMBED_SIZEOF(readings));
+    used += EMBED_SIZEOF(readings);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = contrast,
-               .bytes = CHECK_TEST_READINGS * sizeof(unsigned long long));
-    used += CHECK_TEST_READINGS * sizeof(unsigned long long);
+               .bytes = CHECK_TEST_READINGS * EMBED_SIZEOF(unsigned long long));
+    used += CHECK_TEST_READINGS * EMBED_SIZEOF(unsigned long long);
     unsigned int taken = 0u;
     for (unsigned int frame = 0u; frame < points->head[0]; frame += 1u)
     {
         const unsigned int count = points->frame_counts[frame];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &count, .bytes = sizeof(count));
-        used += sizeof(count);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &count, .bytes = EMBED_SIZEOF(count));
+        used += EMBED_SIZEOF(count);
         // a count past the voxels and levels the sample contains (count_past_view's 25) is written alone, and the file
         // ends at it: points_check stops at the count
-        if (((taken + count) > (sizeof(points->voxels) / sizeof(points->voxels[0]))) ||
-            (((taken + count) * points->head[4]) > (sizeof(points->levels) / sizeof(points->levels[0]))))
+        if (((taken + count) > (EMBED_SIZEOF(points->voxels) / EMBED_SIZEOF(points->voxels[0]))) ||
+            (((taken + count) * points->head[4]) > (EMBED_SIZEOF(points->levels) / EMBED_SIZEOF(points->levels[0]))))
         {
             break;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &points->voxels[taken],
-                   .bytes = count * sizeof(unsigned int));
-        used += count * sizeof(unsigned int);
+                   .bytes = count * EMBED_SIZEOF(unsigned int));
+        used += count * EMBED_SIZEOF(unsigned int);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &points->levels[taken * points->head[4]],
-                   .bytes = count * points->head[4] * sizeof(unsigned int));
-        used += count * points->head[4] * sizeof(unsigned int);
+                   .bytes = count * points->head[4] * EMBED_SIZEOF(unsigned int));
+        used += count * points->head[4] * EMBED_SIZEOF(unsigned int);
         taken += count;
     }
     if (points->trailing != 0)
     {
         const unsigned int word = 0u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &word, .bytes = sizeof(word));
-        used += sizeof(word);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &word, .bytes = EMBED_SIZEOF(word));
+        used += EMBED_SIZEOF(word);
     }
-    ok = check_test_sample_path(path, sizeof(path), set, sample, ".points") &&
+    ok = check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".points") &&
          check_test_file(path, bytes, used, points->short_by);
     platform_cell_released(bytes, platform_place_g_program_owner);
     return ok;
@@ -437,11 +438,11 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
 // the good samples a and b
 static void check_test_points_ok(CheckTestPoints *a, CheckTestPoints *b)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = a, .bytes = sizeof(*a), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .bytes = sizeof(*b), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = a, .bytes = EMBED_SIZEOF(*a), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .bytes = EMBED_SIZEOF(*b), .val = 0);
     const unsigned int head[6] = {2u, 2u, 3u, 4u, 2u, 7u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->head, .src = head, .bytes = sizeof(head));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->head, .src = head, .bytes = sizeof(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->head, .src = head, .bytes = EMBED_SIZEOF(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->head, .src = head, .bytes = EMBED_SIZEOF(head));
     a->counts[0] = 20ULL;
     a->counts[1] = 28ULL;
     b->counts[0] = 8ULL;
@@ -450,14 +451,14 @@ static void check_test_points_ok(CheckTestPoints *a, CheckTestPoints *b)
     a->frame_counts[1] = 1u;
     const unsigned int a_voxels[3] = {3u, 17u, 23u};
     const unsigned int a_levels[6] = {5u, 0u, 0u, 1u, 1u, 0x7FFFFFFFu};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->voxels, .src = a_voxels, .bytes = sizeof(a_voxels));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->levels, .src = a_levels, .bytes = sizeof(a_levels));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->voxels, .src = a_voxels, .bytes = EMBED_SIZEOF(a_voxels));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->levels, .src = a_levels, .bytes = EMBED_SIZEOF(a_levels));
     b->frame_counts[0] = 0u;
     b->frame_counts[1] = 3u;
     const unsigned int b_voxels[3] = {0u, 1u, 2u};
     const unsigned int b_levels[6] = {1u, 0u, 2u, 0u, 0u, 3u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->voxels, .src = b_voxels, .bytes = sizeof(b_voxels));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->levels, .src = b_levels, .bytes = sizeof(b_levels));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->voxels, .src = b_voxels, .bytes = EMBED_SIZEOF(b_voxels));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->levels, .src = b_levels, .bytes = EMBED_SIZEOF(b_levels));
 }
 
 static int check_test_points_case(const char *root, PointsCase which)
@@ -465,12 +466,12 @@ static int check_test_points_case(const char *root, PointsCase which)
     char set[CHECK_TEST_PATH];
     char name[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&buffer_line, "points_");
         mmgr_line_put(&buffer_line, POINTS_CASE_NAMES[which]);
         (void)mmgr_line_finish(&buffer_line);
     }
-    if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
+    if ((check_test_join(set, EMBED_SIZEOF(set), root, name) == 0) || (check_test_directory(set, EMBED_NULL) == 0))
     {
         return 0;
     }
@@ -493,7 +494,7 @@ static int check_test_points_case(const char *root, PointsCase which)
         // b's levels at three limbs, each still positive
         const unsigned int levels[9] = {1u, 0u, 0u, 2u, 0u, 0u, 0u, 3u, 0u};
         b.head[4] = 3u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b.levels, .src = levels, .bytes = sizeof(levels));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b.levels, .src = levels, .bytes = EMBED_SIZEOF(levels));
     }
     break;
     case POINTS_CASE_EMPTY_VIEW:
@@ -532,8 +533,8 @@ static int check_test_points_case(const char *root, PointsCase which)
     // the set's C and readings from the counts the samples contain (at values 10, 11 and 12), as the scan sums them; in
     // sum_past_64 the sum wraps.
     unsigned long long *const contrast = (unsigned long long *)platform_cell_cleared(
-        CHECK_TEST_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (contrast == NULL)
+        CHECK_TEST_READINGS, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (contrast == EMBED_NULL)
     {
         return 0;
     }
@@ -568,15 +569,15 @@ static int check_test_points_case(const char *root, PointsCase which)
     VerbaLinea formed_line_4;
     const int length =
         (which == POINTS_CASE_SET_UNREAD)
-            ? (formed_line_3 = mmgr_line_over(text, sizeof(text)), mmgr_line_put(&formed_line_3, "readings "),
+            ? (formed_line_3 = mmgr_line_over(text, EMBED_SIZEOF(text)), mmgr_line_put(&formed_line_3, "readings "),
                mmgr_line_decimal(&formed_line_3, named, 1u), mmgr_line_put(&formed_line_3, "\nbits "),
                mmgr_line_decimal(&formed_line_3, bits, 1u), mmgr_line_put(&formed_line_3, "\nsamples 2\na\n"),
                (void)mmgr_line_finish(&formed_line_3), (int)formed_line_3.at)
-            : (formed_line_4 = mmgr_line_over(text, sizeof(text)), mmgr_line_put(&formed_line_4, "readings "),
+            : (formed_line_4 = mmgr_line_over(text, EMBED_SIZEOF(text)), mmgr_line_put(&formed_line_4, "readings "),
                mmgr_line_decimal(&formed_line_4, named, 1u), mmgr_line_put(&formed_line_4, "\nbits "),
                mmgr_line_decimal(&formed_line_4, bits, 1u), mmgr_line_put(&formed_line_4, "\nsamples 2\na\nb\n"),
                (void)mmgr_line_finish(&formed_line_4), (int)formed_line_4.at);
-    return ok && (length > 0) && check_test_join(path, sizeof(path), set, "scan.set") &&
+    return ok && (length > 0) && check_test_join(path, EMBED_SIZEOF(path), set, "scan.set") &&
            check_test_file(path, text, (embed_word)length, 0u);
 }
 
@@ -633,7 +634,7 @@ static int check_test_graph_points(const char *set, const char *sample, const un
                                    const unsigned int *counts, const unsigned int *voxels, int trailing, int short_by)
 {
     CheckTestWords frames;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &frames, .bytes = sizeof(frames), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &frames, .bytes = EMBED_SIZEOF(frames), .val = 0);
     unsigned int taken = 0u;
     for (unsigned int frame = 0u; frame < head[0]; frame += 1u)
     {
@@ -655,7 +656,7 @@ static int check_test_graph_points(const char *set, const char *sample, const un
     const embed_word length = 24u + 8u + (CHECK_TEST_READINGS * 8u) + ((embed_word)frames.count * 4u);
     unsigned char *const bytes =
         (unsigned char *)platform_cell_cleared(length, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((bytes == NULL) || (frames.count > CHECK_TEST_WORDS))
+    if ((bytes == EMBED_NULL) || (frames.count > CHECK_TEST_WORDS))
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
         return 0;
@@ -665,7 +666,7 @@ static int check_test_graph_points(const char *set, const char *sample, const un
                .bytes = (embed_word)frames.count * 4u);
     char path[CHECK_TEST_PATH];
     const int ok = check_test_directory(set, sample) &&
-                   check_test_sample_path(path, sizeof(path), set, sample, ".points") &&
+                   check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".points") &&
                    check_test_file(path, bytes, length, (embed_word)short_by);
     platform_cell_released(bytes, platform_place_g_program_owner);
     return ok;
@@ -674,7 +675,8 @@ static int check_test_graph_points(const char *set, const char *sample, const un
 static int check_test_graph_links(const char *set, const char *sample, const CheckTestWords *words)
 {
     char path[CHECK_TEST_PATH];
-    return (words->count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, ".links") &&
+    return (words->count <= CHECK_TEST_WORDS) &&
+           check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".links") &&
            check_test_file(path, words->words, (embed_word)words->count * 4u, 0u);
 }
 
@@ -685,7 +687,7 @@ static int check_test_text(const char *path, const char *text, OutputCase which,
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const copy =
         (char *)platform_cell_taken((2u * length) + 64u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (copy == NULL)
+    if (copy == EMBED_NULL)
     {
         return 0;
     }
@@ -730,7 +732,7 @@ static int check_test_graph(const char *set, OutputCase which, int astray)
     const unsigned int counts[4] = {3u, 2u, 0u, 2u};
     const unsigned int voxels[7] = {7u, 50u, 100u, 8u, 119u, 0u, (which == OUTPUT_CASE_POINTS_OUTSIDE) ? 120u : 31u};
     CheckTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     check_test_links_head(&words, (which == OUTPUT_CASE_LINKS_FRAMES) ? 3u : 4u, 4u, 5u,
                           (which == OUTPUT_CASE_LINKS_VIEW) ? 7u : 6u);
     const unsigned int doubled = ((which == OUTPUT_CASE_TWO_OUT) || (which == OUTPUT_CASE_TWO_IN)) ? 1u : 0u;
@@ -768,7 +770,7 @@ static int check_test_graph(const char *set, OutputCase which, int astray)
     const unsigned int second_counts[2] = {2u, 2u};
     const unsigned int second_voxels[4] = {0u, 5u, 5u, 0u};
     CheckTestWords second;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &second, .bytes = sizeof(second), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &second, .bytes = EMBED_SIZEOF(second), .val = 0);
     check_test_links_head(&second, 2u, 1u, 2u, 3u);
     check_test_pair(&second, 2u, 2u, 3u, 2u);
     check_test_source(&second, 0u, 0u, 0u, 0u);
@@ -785,12 +787,12 @@ static int check_test_output_case(const char *root, OutputCase which)
     char set[CHECK_TEST_PATH];
     char name[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&buffer_line, "output_");
         mmgr_line_put(&buffer_line, OUTPUT_CASE_NAMES[which]);
         (void)mmgr_line_finish(&buffer_line);
     }
-    if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
+    if ((check_test_join(set, EMBED_SIZEOF(set), root, name) == 0) || (check_test_directory(set, EMBED_NULL) == 0))
     {
         return 0;
     }
@@ -808,7 +810,7 @@ static int check_test_output_case(const char *root, OutputCase which)
     const char *const ninth =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = CHECK_TEST_SUBMISSION, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "9,second,node,2,0,0,1,", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const embed_word submission_at = (ninth != NULL)
+    const embed_word submission_at = (ninth != EMBED_NULL)
                                          ? (embed_word)(ninth - CHECK_TEST_SUBMISSION) +
                                                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "9,second,node,2,0,0,1,",
                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)
@@ -819,10 +821,10 @@ static int check_test_output_case(const char *root, OutputCase which)
                                         : OUTPUT_CASE_OK;
     const OutputCase submission_change =
         ((which == OUTPUT_CASE_SUBMISSION_DIFFERS) || (which == OUTPUT_CASE_SUBMISSION_PAST)) ? which : OUTPUT_CASE_OK;
-    ok = ok && check_test_join(path, sizeof(path), set, "nodes.tsv") &&
+    ok = ok && check_test_join(path, EMBED_SIZEOF(path), set, "nodes.tsv") &&
          check_test_text(path, CHECK_TEST_NODES, which, (nodes_change == OUTPUT_CASE_OK) ? OUTPUT_CASES : nodes_change,
                          nodes_at, nodes_becomes) &&
-         check_test_join(path, sizeof(path), set, "submission.csv") &&
+         check_test_join(path, EMBED_SIZEOF(path), set, "submission.csv") &&
          check_test_text(path, CHECK_TEST_SUBMISSION, which,
                          (submission_change == OUTPUT_CASE_OK) ? OUTPUT_CASES : submission_change, submission_at, '7');
     return ok;
@@ -834,7 +836,7 @@ static int check_test_crc(const char *path, unsigned long long *crc)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned long long running = ~0ULL;
-    int byte = (file != NULL) ? platform_file_char_get(file) : PLATFORM_FILE_END;
+    int byte = (file != EMBED_NULL) ? platform_file_char_get(file) : PLATFORM_FILE_END;
     while (byte != PLATFORM_FILE_END)
     {
         running ^= (unsigned long long)byte;
@@ -844,8 +846,8 @@ static int check_test_crc(const char *path, unsigned long long *crc)
         }
         byte = platform_file_char_get(file);
     }
-    const int complete = (file != NULL) && (platform_file_failed(file) == 0);
-    if (file != NULL)
+    const int complete = (file != EMBED_NULL) && (platform_file_failed(file) == 0);
+    if (file != EMBED_NULL)
     {
         platform_file_close(file);
     }
@@ -864,13 +866,14 @@ static int check_test_beside(const char *set, const char *sample, const char *su
 {
     char path[CHECK_TEST_PATH];
     unsigned long long crc = 0ULL;
-    if ((check_test_sample_path(path, sizeof(path), set, sample, ".links") == 0) || (check_test_crc(path, &crc) == 0))
+    if ((check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".links") == 0) ||
+        (check_test_crc(path, &crc) == 0))
     {
         return 0;
     }
     crc += skew;
     CheckTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     const unsigned int head[6] = {
         view[0], view[1], view[2], view[3], (unsigned int)(crc & 0xFFFFFFFFULL), (unsigned int)(crc >> 32u)};
     for (unsigned int at = 0u; at < head_words; at += 1u)
@@ -891,7 +894,7 @@ static int check_test_beside(const char *set, const char *sample, const char *su
     {
         check_test_put(&words, 0u);
     }
-    return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, suffix) &&
+    return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, suffix) &&
            check_test_file(path, words.words, (embed_word)words.count * 4u, (embed_word)short_by * 4u);
 }
 
@@ -911,7 +914,7 @@ static int check_test_drift(const char *set, const char *sample, const unsigned 
                             const unsigned int *lags, unsigned int extra)
 {
     CheckTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     const unsigned int head[7] = {view[0], view[1], view[2], view[3], 16u, 1u, 1u};
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
@@ -934,7 +937,8 @@ static int check_test_drift(const char *set, const char *sample, const unsigned 
         check_test_put(&words, 0u);
     }
     char path[CHECK_TEST_PATH];
-    return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, ".drift") &&
+    return (words.count <= CHECK_TEST_WORDS) &&
+           check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".drift") &&
            check_test_file(path, words.words, (embed_word)words.count * 4u, 0u);
 }
 
@@ -946,7 +950,7 @@ static int check_test_hessian(const char *set, const char *sample, const unsigne
                               unsigned int short_by)
 {
     CheckTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     const unsigned int head[6] = {view[0], view[1], view[2], view[3], limbs, hessian_limbs};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
@@ -967,7 +971,8 @@ static int check_test_hessian(const char *set, const char *sample, const unsigne
         taken += counts[frame];
     }
     char path[CHECK_TEST_PATH];
-    return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, ".shape") &&
+    return (words.count <= CHECK_TEST_WORDS) &&
+           check_test_sample_path(path, EMBED_SIZEOF(path), set, sample, ".shape") &&
            check_test_file(path, words.words, (embed_word)words.count * 4u, (embed_word)short_by * 4u);
 }
 
@@ -1027,12 +1032,12 @@ static int check_test_faces_case(const char *root, FacesCase which)
     char set[CHECK_TEST_PATH];
     char name[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&buffer_line, "faces_");
         mmgr_line_put(&buffer_line, FACES_CASE_NAMES[which]);
         (void)mmgr_line_finish(&buffer_line);
     }
-    if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
+    if ((check_test_join(set, EMBED_SIZEOF(set), root, name) == 0) || (check_test_directory(set, EMBED_NULL) == 0))
     {
         return 0;
     }
@@ -1055,11 +1060,11 @@ static int check_test_faces_case(const char *root, FacesCase which)
     const char *const submission =
         (which == FACES_CASE_DIVIDED) ? CHECK_TEST_DIVIDED_SUBMISSION : CHECK_TEST_SUBMISSION;
     char path[CHECK_TEST_PATH];
-    return ok && check_test_join(path, sizeof(path), set, "nodes.tsv") &&
+    return ok && check_test_join(path, EMBED_SIZEOF(path), set, "nodes.tsv") &&
            check_test_file(path, nodes,
                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nodes, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                            0u) &&
-           check_test_join(path, sizeof(path), set, "submission.csv") &&
+           check_test_join(path, EMBED_SIZEOF(path), set, "submission.csv") &&
            check_test_file(
                path, submission,
                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = submission, .cap = PLATFORM_TEXT_TO_TERMINATOR), 0u);
@@ -1073,7 +1078,7 @@ static int check_test_fork(const char *set)
     const unsigned int counts[2] = {2u, 3u};
     const unsigned int voxels[5] = {0u, 5u, 5u, 0u, 3u};
     CheckTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     check_test_links_head(&words, 2u, 1u, 2u, 3u);
     check_test_pair(&words, 2u, 3u, 3u, 2u);
     check_test_source(&words, 0u, 0u, 0u, 0u);
@@ -1090,12 +1095,12 @@ static int check_test_divide_case(const char *root, DivideCase which)
     char set[CHECK_TEST_PATH];
     char name[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&buffer_line, "divide_");
         mmgr_line_put(&buffer_line, DIVIDE_CASE_NAMES[which]);
         (void)mmgr_line_finish(&buffer_line);
     }
-    if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
+    if ((check_test_join(set, EMBED_SIZEOF(set), root, name) == 0) || (check_test_directory(set, EMBED_NULL) == 0))
     {
         return 0;
     }
@@ -1138,7 +1143,7 @@ static int check_test_divide_case(const char *root, DivideCase which)
     case DIVIDE_CASE_ORDER: {
         // Q divides first, taking S from P; then P, which comes before Q
         const unsigned int two[8] = {1u, 0u, 1u, 0u, 0u, 1u, 0u, 1u};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = divisions, .src = two, .bytes = sizeof(two));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = divisions, .src = two, .bytes = EMBED_SIZEOF(two));
         counts[0] = 2u;
     }
     break;
@@ -1163,12 +1168,12 @@ static int check_test_divide_case(const char *root, DivideCase which)
     const unsigned int first = divided ? 15u : 14u;
     char nodes[4096];
     char submission[4096];
-    VerbaLinea formed_line_5 = mmgr_line_over(nodes, sizeof(nodes));
+    VerbaLinea formed_line_5 = mmgr_line_over(nodes, EMBED_SIZEOF(nodes));
     mmgr_line_put(&formed_line_5, divided ? CHECK_TEST_DIVIDED_NODES : CHECK_TEST_NODES);
     mmgr_line_put(&formed_line_5, CHECK_TEST_FORK_NODES);
     (void)mmgr_line_finish(&formed_line_5);
     const int nodes_length = (int)formed_line_5.at;
-    VerbaLinea formed_line_6 = mmgr_line_over(submission, sizeof(submission));
+    VerbaLinea formed_line_6 = mmgr_line_over(submission, EMBED_SIZEOF(submission));
     mmgr_line_put(&formed_line_6, divided ? CHECK_TEST_DIVIDED_SUBMISSION : CHECK_TEST_SUBMISSION);
     mmgr_line_decimal(&formed_line_6, first, 1u);
     mmgr_line_put(&formed_line_6, ",fork,node,1,0,0,0,0,-1,-1\n");
@@ -1188,11 +1193,11 @@ static int check_test_divide_case(const char *root, DivideCase which)
     const int submission_length = (int)formed_line_6.at;
     char path[CHECK_TEST_PATH];
     // a non-negative length is compared whole against the capacity
-    return ok && (nodes_length > 0) && ((embed_word)nodes_length < sizeof(nodes)) && (submission_length > 0) &&
-           ((embed_word)submission_length < sizeof(submission)) &&
-           check_test_join(path, sizeof(path), set, "nodes.tsv") &&
+    return ok && (nodes_length > 0) && ((embed_word)nodes_length < EMBED_SIZEOF(nodes)) && (submission_length > 0) &&
+           ((embed_word)submission_length < EMBED_SIZEOF(submission)) &&
+           check_test_join(path, EMBED_SIZEOF(path), set, "nodes.tsv") &&
            check_test_file(path, nodes, (embed_word)nodes_length, 0u) &&
-           check_test_join(path, sizeof(path), set, "submission.csv") &&
+           check_test_join(path, EMBED_SIZEOF(path), set, "submission.csv") &&
            check_test_file(path, submission, (embed_word)submission_length, 0u);
 }
 

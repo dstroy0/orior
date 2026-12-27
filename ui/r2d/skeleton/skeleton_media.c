@@ -46,13 +46,13 @@ static SkeletonMedia s_media;
 // the files of the node `node` given back
 static void media_node_ended(SkeletonMediaNode *node)
 {
-    if (node->files.names != NULL)
+    if (node->files.names != EMBED_NULL)
     {
         EMBED_CALL(reddo2d_media_files.ended, Reddo2dMediaFilesCfg, .files = &node->files, .owner = s_media.owner);
     }
     node->files = (Reddo2dMediaFiles){0};
     node->read = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = sizeof(node->lit));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = EMBED_SIZEOF(node->lit));
 }
 
 // The PSD files of `skeleton` taken. A file at the path that its place had before keeps its bit, and with `again` each
@@ -111,7 +111,8 @@ void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
     SkeletonMediaNode *const images = &s_media.nodes[REDDO2D_MEDIA_IMAGES];
     SkeletonMediaNode *const sounds = &s_media.nodes[REDDO2D_MEDIA_AUDIO];
     // with no cell, the bits are all 0
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_media.images_missing, .val = 0, .bytes = sizeof(s_media.images_missing));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_media.images_missing, .val = 0,
+               .bytes = EMBED_SIZEOF(s_media.images_missing));
     (void)EMBED_CALL(reddo2d_art.used, Reddo2dArtCfg, .skeleton_read = args->skeleton_read,
                      .names_read = (const char (*)[REDDO2D_CHAIN_BYTES])images->files.names,
                      .count = images->files.count, .used_out = images->used, .missing_out = s_media.images_missing,
@@ -134,8 +135,8 @@ void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
     // a file past the end of a list can be the one that a record names
     const int images_whole = s_media.nodes[REDDO2D_MEDIA_IMAGES].files.more == 0u;
     const int sounds_whole = s_media.nodes[REDDO2D_MEDIA_AUDIO].files.more == 0u;
-    args->shown_out->images_missing = images_whole ? s_media.images_missing : NULL;
-    args->shown_out->sounds_missing = sounds_whole ? s_media.sounds_missing : NULL;
+    args->shown_out->images_missing = images_whole ? s_media.images_missing : EMBED_NULL;
+    args->shown_out->sounds_missing = sounds_whole ? s_media.sounds_missing : EMBED_NULL;
     args->shown_out->psds = s_media.psds;
     args->shown_out->psds_count = s_media.psds_count;
     args->shown_out->psds_missing = s_media.psds_missing;
@@ -166,7 +167,7 @@ void r2d_skeleton_media_unlit(const R2dSkeletonMediaCfg *args)
     for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
     {
         SkeletonMediaNode *const node = &s_media.nodes[kind];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = sizeof(node->lit));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = EMBED_SIZEOF(node->lit));
     }
 }
 

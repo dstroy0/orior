@@ -10,14 +10,14 @@
 
 int khw_kernel_head_read(const unsigned char *kernel, unsigned long long size, KernelBlobHead *head)
 {
-    if (size < sizeof(*head))
+    if (size < EMBED_SIZEOF(*head))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = kernel, .bytes = sizeof(*head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = kernel, .bytes = EMBED_SIZEOF(*head));
     return (head->places != 0u) && (head->places <= KHW_PLACES) && (head->registers != 0u) &&
            (head->from < head->places) &&
-           ((size - sizeof(*head)) >= ((unsigned long long)head->places * KHW_INSTRUCTION));
+           ((size - EMBED_SIZEOF(*head)) >= ((unsigned long long)head->places * KHW_INSTRUCTION));
 }
 
 unsigned int khw_kernel_head_probe(const KernelBlobHead *head)

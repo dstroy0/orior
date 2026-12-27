@@ -42,12 +42,12 @@ static const char s_whole[] = "skeleton t\n"
 // the skeleton of the check read: 1 where it reads
 static int taken(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_whole) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_whole) - 1u);
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_whole, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -65,12 +65,12 @@ static int lists(Reddo2dEditTreeCfg call, const char *wanted)
     call.room = CHECK_NODES;
     const unsigned int count = reddo2d_edit_tree_listed(&call);
     char text[CHECK_TEXT];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     for (unsigned int at = 0u; (at < count) && (at < CHECK_NODES); at += 1u)
     {
         const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
                                             .nodes_read = &nodes[at], .nodes = 1u);
-        mmgr_line_put(&line, (name != NULL) ? name : "?");
+        mmgr_line_put(&line, (name != EMBED_NULL) ? name : "?");
         mmgr_line_ch(&line, ' ');
     }
     (void)mmgr_line_finish(&line);

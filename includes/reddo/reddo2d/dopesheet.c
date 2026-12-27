@@ -101,14 +101,14 @@ static void dopesheet_shared_marked(DopesheetOrder *orders, unsigned int count)
     }
 }
 
-// a row put where the room holds it. The answer is the row, NULL where the table is full
+// a row put where the room holds it. The answer is the row, EMBED_NULL where the table is full
 static Reddo2dDopesheetRow *dopesheet_row_put(DopesheetWalk *walk, unsigned int kind, unsigned int target,
                                               unsigned int timeline, unsigned int line)
 {
     if (walk->rows_count >= walk->rows_room)
     {
         walk->full = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     Reddo2dDopesheetRow *const row = &walk->rows[walk->rows_count];
     *row = (Reddo2dDopesheetRow){kind, target, timeline, walk->keys_count, 0u, line, 0u, REDDO2D_NONE};
@@ -147,7 +147,7 @@ static void dopesheet_keys_put(DopesheetWalk *walk, Reddo2dDopesheetRow *row, un
 static int dopesheet_expanded(const Reddo2dDopesheetCfg *args, unsigned int target)
 {
     unsigned int low = 0u;
-    unsigned int high = (args->expanded != NULL) ? args->expansions : 0u;
+    unsigned int high = (args->expanded != EMBED_NULL) ? args->expansions : 0u;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
@@ -155,7 +155,7 @@ static int dopesheet_expanded(const Reddo2dDopesheetCfg *args, unsigned int targ
         low = before ? (middle + 1u) : low;
         high = before ? high : middle;
     }
-    return (args->expanded != NULL) && (low < args->expansions) && (args->expanded[low] == target);
+    return (args->expanded != EMBED_NULL) && (low < args->expansions) && (args->expanded[low] == target);
 }
 
 // The row of each record of the `count` sorted keys. A collapsed record has each of its keys. An expanded one has the
@@ -176,7 +176,7 @@ static void dopesheet_records_put(DopesheetWalk *walk, const Reddo2dDopesheetCfg
             (REDDO2D_SKELETON_KIND(owner) < REDDO2D_SKELETON_EVENT) || (owner == REDDO2D_DOPESHEET_EVERY);
         Reddo2dDopesheetRow *const record = dopesheet_row_put(walk, REDDO2D_DOPESHEET_RECORD, owner, REDDO2D_NONE,
                                                               walk->skeleton->keys[walk->orders[from].key].line);
-        if (record == NULL)
+        if (record == EMBED_NULL)
         {
             return;
         }
@@ -197,7 +197,7 @@ static void dopesheet_records_put(DopesheetWalk *walk, const Reddo2dDopesheetCfg
             }
             Reddo2dDopesheetRow *const row = dopesheet_row_put(walk, REDDO2D_DOPESHEET_TIMELINE, first->target,
                                                                first->timeline, walk->skeleton->keys[first->key].line);
-            if (row != NULL)
+            if (row != EMBED_NULL)
             {
                 row->attachment = (first->attachment != 0u) ? (first->attachment - 1u) : REDDO2D_NONE;
                 dopesheet_keys_put(walk, row, part, end, 0);
@@ -218,9 +218,9 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
     // the cell holds the sorted keys and the room of the sort
     DopesheetOrder *const orders = (all != 0u)
                                        ? (DopesheetOrder *)g_platform_guard->temporary_buf_alloc(
-                                             2ULL * (unsigned long long)all * sizeof(DopesheetOrder), args->owner)
-                                       : NULL;
-    if ((all != 0u) && (orders == NULL))
+                                             2ULL * (unsigned long long)all * EMBED_SIZEOF(DopesheetOrder), args->owner)
+                                       : EMBED_NULL;
+    if ((all != 0u) && (orders == EMBED_NULL))
     {
         return REDDO2D_NO_CELL;
     }
@@ -238,8 +238,8 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
         const unsigned int owner = EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg,
                                               .skeleton_read = skeleton, .target = target);
         const unsigned int bone = REDDO2D_SKELETON_INDEX(owner);
-        const int ranked = (args->ranks_read != NULL) && (REDDO2D_SKELETON_KIND(owner) == REDDO2D_SKELETON_BONE) &&
-                           (bone < REDDO2D_BONES);
+        const int ranked = (args->ranks_read != EMBED_NULL) &&
+                           (REDDO2D_SKELETON_KIND(owner) == REDDO2D_SKELETON_BONE) && (bone < REDDO2D_BONES);
         orders[count] = (DopesheetOrder){
             owner,
             ranked ? args->ranks_read[bone] : owner,
@@ -249,28 +249,28 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
             EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps),
             place,
             0u};
-        const int kept = (args->key_kept == NULL) || args->key_kept(args->kept_context, skeleton, key);
+        const int kept = (args->key_kept == EMBED_NULL) || args->key_kept(args->kept_context, skeleton, key);
         // a key that shows adds 1, and another adds 0
         count += (unsigned int)(kept != 0);
     }
     if (count > 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = sizeof(DopesheetOrder),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = EMBED_SIZEOF(DopesheetOrder),
                          .scratch = orders + all, .count = count, .order = dopesheet_place_order);
         dopesheet_shared_marked(orders, count);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = sizeof(DopesheetOrder),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = EMBED_SIZEOF(DopesheetOrder),
                          .scratch = orders + all, .count = count, .order = dopesheet_order);
     }
     DopesheetWalk walk = {skeleton, orders, args->rows_out, args->rows_room, 0u, args->keys_out, args->keys_room,
                           0u,       0};
     Reddo2dDopesheetRow *const overview =
         dopesheet_row_put(&walk, REDDO2D_DOPESHEET_OVERVIEW, REDDO2D_NONE, REDDO2D_NONE, animation->line);
-    if (overview != NULL)
+    if (overview != EMBED_NULL)
     {
         dopesheet_keys_put(&walk, overview, 0u, count, 0);
         dopesheet_records_put(&walk, args, count);
     }
-    if (orders != NULL)
+    if (orders != EMBED_NULL)
     {
         g_platform_guard->buf_release(orders, args->owner);
     }

@@ -114,8 +114,8 @@ void setUp(void)
     s_sends_refused = 0;
     s_writes_refused = 0;
     s_random_refused = 0;
-    memor.set(&(MemoriaCfg){.dst = &s_failure, .val = 0, .bytes = sizeof(s_failure)});
-    memor.set(&(MemoriaCfg){.dst = &s_pg, .val = 0, .bytes = sizeof(s_pg)});
+    memor.set(&(MemoriaCfg){.dst = &s_failure, .val = 0, .bytes = EMBED_SIZEOF(s_failure)});
+    memor.set(&(MemoriaCfg){.dst = &s_pg, .val = 0, .bytes = EMBED_SIZEOF(s_pg)});
 }
 
 void tearDown(void)
@@ -152,7 +152,7 @@ static void sends(unsigned char type, unsigned int code, const void *bytes, unsi
 }
 
 // a message of a C string's bytes
-#define SENDS(type_, code_, text_) sends((type_), (code_), (text_), sizeof(text_) - 1u)
+#define SENDS(type_, code_, text_) sends((type_), (code_), (text_), EMBED_SIZEOF(text_) - 1u)
 
 // the server ready for queries, idle
 static void sends_ready(void)
@@ -176,9 +176,9 @@ static int signed_in(const char *user, const char *password)
 static void nonce_of(char *nonce)
 {
     unsigned char random[18];
-    memor.set(&(MemoriaCfg){.dst = random, .val = 0x5a, .bytes = sizeof(random)});
+    memor.set(&(MemoriaCfg){.dst = random, .val = 0x5a, .bytes = EMBED_SIZEOF(random)});
     VerbaLinea line = {nonce, CLI_PG_SIGN_TEXT, 0ULL};
-    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &line, .bytes = random, .size = sizeof(random));
+    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &line, .bytes = random, .size = EMBED_SIZEOF(random));
     (void)mmgr_line_finish(&line);
 }
 
@@ -263,7 +263,7 @@ void test_a_scram_sign_in_proves_the_server_and_reads_its_key_parameters_notices
     char nonce[CLI_PG_SIGN_TEXT];
     char bare[CLI_PG_SIGN_TEXT];
     nonce_of(nonce);
-    VerbaLinea bare_line = {bare, sizeof(bare), 0ULL};
+    VerbaLinea bare_line = {bare, EMBED_SIZEOF(bare), 0ULL};
     mmgr_line_put(&bare_line, "n=,r=");
     mmgr_line_put(&bare_line, nonce);
     (void)mmgr_line_finish(&bare_line);
@@ -275,7 +275,7 @@ void test_a_scram_sign_in_proves_the_server_and_reads_its_key_parameters_notices
                                                            .signature = s_signature,
                                                            .failure = &s_failure}));
     char proof[CLI_PG_SIGN_TEXT];
-    VerbaLinea proof_line = {proof, sizeof(proof), 0ULL};
+    VerbaLinea proof_line = {proof, EMBED_SIZEOF(proof), 0ULL};
     mmgr_line_put(&proof_line, " v=");
     mmgr_line_put(&proof_line, s_signature);
     mmgr_line_put(&proof_line, "\n");
@@ -368,7 +368,7 @@ void test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_n
 void test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes_silent_sign_nothing_in(void)
 {
     static char s_user[CLI_PG_SIGN_TEXT * 2u];
-    memor.set(&(MemoriaCfg){.dst = s_user, .val = 'u', .bytes = sizeof(s_user) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_user, .val = 'u', .bytes = EMBED_SIZEOF(s_user) - 1u});
     TEST_ASSERT_FALSE(signed_in(s_user, "pw"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.user-s-database-s"), s_failure.message);
     s_writes_refused = 1;
@@ -417,8 +417,8 @@ void test_a_key_too_short_or_with_a_secret_past_its_room_keeps_what_fits(void)
     TEST_ASSERT_EQUAL_UINT(0u, s_pg.cancel.pid);
     setUp();
     static unsigned char s_key[4u + 300u];
-    memor.set(&(MemoriaCfg){.dst = s_key, .val = 1, .bytes = sizeof(s_key)});
-    sends('K', ~0u, s_key, sizeof(s_key));
+    memor.set(&(MemoriaCfg){.dst = s_key, .val = 1, .bytes = EMBED_SIZEOF(s_key)});
+    sends('K', ~0u, s_key, EMBED_SIZEOF(s_key));
     sends_ready();
     TEST_ASSERT_TRUE(signed_in("me", "pw"));
     TEST_ASSERT_EQUAL_UINT(0u, s_pg.cancel.secret_size);

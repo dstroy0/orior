@@ -19,7 +19,7 @@ static void scale_released(Reddo2dPlay *play, const CellOwner *owner)
 {
     for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
     {
-        g_platform_guard->buf_release((play->drawn_taken[image] != 0u) ? play->drawn[image].pixels : NULL, owner);
+        g_platform_guard->buf_release((play->drawn_taken[image] != 0u) ? play->drawn[image].pixels : EMBED_NULL, owner);
         play->drawn_taken[image] = 0u;
         play->drawn[image] = (Raster){0};
         const int past = image >= play->scene.images_count;
@@ -66,10 +66,10 @@ static unsigned int scale_handle_taken(Reddo2dPlay *play, unsigned int *handle_o
 // atlases name has one handle for each page. Thus the cell of the first bake goes back to `owner`
 static void scale_drawn_put(Reddo2dPlay *play, unsigned int handle, Raster *baked, const CellOwner *owner)
 {
-    g_platform_guard->buf_release((play->drawn_taken[handle] != 0u) ? play->drawn[handle].pixels : NULL, owner);
+    g_platform_guard->buf_release((play->drawn_taken[handle] != 0u) ? play->drawn[handle].pixels : EMBED_NULL, owner);
     play->drawn[handle] = *baked;
     play->drawn_taken[handle] = 1u;
-    baked->pixels = NULL;
+    baked->pixels = EMBED_NULL;
 }
 
 // The handle into `handle_out` of the page `page` of the bake of the atlas `file` at a larger scale. The answer is
@@ -104,7 +104,7 @@ static unsigned int scale_companions_drawn(Reddo2dPlay *play, unsigned int image
     {
         Raster *const baked = &companions[(kind * REDDO2D_SCENE_IMAGES) + page];
         unsigned int *const named = &play->scene.companion[kind][image];
-        if (baked->pixels == NULL)
+        if (baked->pixels == EMBED_NULL)
         {
             continue;
         }
@@ -189,7 +189,7 @@ unsigned int reddo2d_play_scaled(const Reddo2dPlayCfg *args)
     scale_released(play, args->owner);
     Reddo2dScene *const scene = &play->scene;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scene->drawn_frames, .src = scene->frames,
-               .bytes = (embed_word)scene->frames_count * sizeof(Reddo2dSceneFrame));
+               .bytes = (embed_word)scene->frames_count * EMBED_SIZEOF(Reddo2dSceneFrame));
     scene->drawn_scale = 1u;
     unsigned int answer = play_images_drawn(play, scale, args->owner);
     unsigned int first = 0u;

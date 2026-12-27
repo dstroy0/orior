@@ -84,12 +84,12 @@ typedef struct
 //
 // The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
 // then the line after the last, 0 for the end of the text. `pose_read` is the setup pose in the world, and `gone_out`
-// can be NULL. The pieces of the run go into `pieces_out`, NULL for none, in the order
+// can be EMBED_NULL. The pieces of the run go into `pieces_out`, EMBED_NULL for none, in the order
 // of the text. With them a caller writes the lines that change alone. 1, or 0 where the nodes give no change, where
 // they name the skin `default`, where `out` is full or where the pool of `owner` has no cell
 //
-// Where `lines` is not NULL, it gives the lines that the records name, with `context`, and no text comes. The run then
-// has the pieces alone, with no line between them, and `places_out` has no use
+// Where `lines` is not EMBED_NULL, it gives the lines that the records name, with `context`, and no text comes. The run
+// then has the pieces alone, with no line between them, and `places_out` has no use
 int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
 // Rename of Spine for the `nodes` nodes at `nodes_read`, each with its new name at `names_read`. The name of a bone, a
 // `slot` or a constraint is the part of its chain after the bone that it is under. Each statement and each key that
@@ -105,7 +105,7 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
 // a bracket, a comma or a quote, or is the name of another thing. 0 too where a thing gets another parent by its name,
 // and where a node is the skin `default`. The last two are no change, and no room in `out` or in the pool of `owner`
 //
-// Where `lines` is not NULL, it gives the lines that can have an old name, as for Delete
+// Where `lines` is not EMBED_NULL, it gives the lines that can have an old name, as for Delete
 int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args);
 // Clean Up of Spine: each key that changes no pose deleted from the animations of `skeleton_read` with a bit in
 // `animations_read` (dopesheet_clean.c). The change goes onto `out` and into `places_out` as that of Delete does, and
@@ -137,8 +137,8 @@ unsigned int reddo2d_edit_tree_listed(const Reddo2dEditTreeCfg *args);
 //
 // The change goes onto `out` and into `places_out` as that of Delete does. 1, or 0 where a node
 // is a skin or a bone with no parent, or where a name is too long. 0 too where the new text does not read, and
-// where `out` or the pool of `owner` is full. Where `lines` is not NULL, it gives the lines that take copies, as for
-// Delete
+// where `out` or the pool of `owner` is full. Where `lines` is not EMBED_NULL, it gives the lines that take copies, as
+// for Delete
 int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args);
 // Set Parent of Spine for the bones and the slots of the `nodes` nodes at `nodes_read`, which go under the bone
 // `parent`. A bone keeps its place in the world, as the pose `poses` gives it with no constraint. What stands under the
@@ -162,7 +162,7 @@ int reddo2d_edit_tree_parented(const Reddo2dEditTreeCfg *args);
 // The change goes onto `out` and into `places_out` as that of Delete does, and `lines` gives the lines. 1, or 0 where
 // the bones are at their bound, a chain is too long, or `lead` is not among the nodes (edit_slots.c)
 int reddo2d_edit_tree_boned(const Reddo2dEditTreeCfg *args);
-// The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or NULL for no such node
+// The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or EMBED_NULL for no such node
 const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args);
 // The options of Delete, Rename and Duplicate that the `nodes` nodes at `nodes_read` have a use for. An option that
 // needs another one is an offer only while `options` has the other one. Delete of a placeholder offers to keep the

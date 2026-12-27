@@ -102,10 +102,10 @@ EMBED_INLINE void entry_append(const FilesListCtx *args)
                    args->dir,
                    args->ignored,
                    args->archive,
-                   (args->raw != NULL)
+                   (args->raw != EMBED_NULL)
                        ? EMBED_CALL(cli_entry_text_store, FilesListCtx, .listing = args->listing, .text = args->raw)
                        : 0u,
-                   args->raw != NULL};
+                   args->raw != EMBED_NULL};
     args->listing->count += 1u;
 }
 
@@ -136,7 +136,7 @@ EMBED_INLINE void cli_entries_sort(const FilesListCtx *args)
     }
 }
 
-// the entries read into one cell of `owner`, sized to them: the cell, or NULL where the cells cannot meet it
+// the entries read into one cell of `owner`, sized to them: the cell, or EMBED_NULL where the cells cannot meet it
 EMBED_INLINE CliFileEntries *cli_entries_alloc(const FilesListCtx *args)
 {
     unsigned long long bytes = 0ULL;
@@ -148,10 +148,10 @@ EMBED_INLINE CliFileEntries *cli_entries_alloc(const FilesListCtx *args)
     }
     // the caller gives the entries back within its call: a cell of the temporary tier
     CliFileEntries *const entries = g_platform_guard->temporary_buf_alloc(
-        sizeof(*entries) + (args->listing->count * sizeof(CliFileEntry)) + bytes, args->owner);
-    if (entries == NULL)
+        EMBED_SIZEOF(*entries) + (args->listing->count * EMBED_SIZEOF(CliFileEntry)) + bytes, args->owner);
+    if (entries == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     entries->count = args->listing->count;
     entries->entry = (CliFileEntry *)(void *)(entries + 1);
@@ -200,7 +200,7 @@ EMBED_INLINE void cli_folders_collect(const FilesListCtx *args)
     const Files *const files = EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = root);
     unsigned long long count = 0ULL;
     unsigned long long bytes = 0ULL;
-    for (unsigned int pass = 0u; (files != NULL) && (pass < 2u); pass += 1u)
+    for (unsigned int pass = 0u; (files != EMBED_NULL) && (pass < 2u); pass += 1u)
     {
         if ((pass == 1u) && !EMBED_CALL(cli_files_bytes_internal.work_init, CliFilesBytesCtx,
                                         .files = &args->listing->folders, .count = count, .bytes = bytes))
@@ -241,7 +241,7 @@ static void cli_listing_each(const EachNameIsFolderCfg *args)
     const CliListResult *const list_entries = (const CliListResult *)args->context;
     char full[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {full, sizeof(full), 0ULL};
+    VerbaLinea line = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&line, list_entries->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -279,7 +279,7 @@ static void cli_listing_each(const EachNameIsFolderCfg *args)
     const int archive =
         !args->is_folder && (EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = name) != CLI_ARCHIVE_NONE);
     EMBED_CALL(entry_append, FilesListCtx, .listing = list_entries->listing, .name = name, .path = path,
-               .dir = args->is_folder || archive, .ignored = ignored, .archive = archive, .raw = NULL);
+               .dir = args->is_folder || archive, .ignored = ignored, .archive = archive, .raw = EMBED_NULL);
 }
 
 // One child of a folder of the far tree added to the listing. Each file of the far tree is one that git tracks or would
@@ -289,7 +289,7 @@ static void files_remote_child(void *context, const char *name, const char *path
     // Explicit cast reads the context as the listing of the call
     CliListing *const listing = (CliListing *)context;
     EMBED_CALL(entry_append, FilesListCtx, .listing = listing, .name = name, .path = path, .dir = folder, .ignored = 0,
-               .archive = 0, .raw = NULL);
+               .archive = 0, .raw = EMBED_NULL);
 }
 
 // the listing `listing` given back, and the folders that hold its files with it
@@ -305,35 +305,35 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     const char *root = args->root;
     VerbaLinea *err_msg = args->err_msg;
     // the listing lives for the one call that reads a folder: a cell of the temporary tier
-    CliListing *const listing = g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_editor_owner);
-    if (listing == NULL)
+    CliListing *const listing = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*listing), g_editor_owner);
+    if (listing == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("files-list.not-enough-memory-folder"));
-        return NULL;
+        return EMBED_NULL;
     }
-    const unsigned long long item_bytes = (unsigned long long)CLI_LIST_MAX * sizeof(*listing->item);
+    const unsigned long long item_bytes = (unsigned long long)CLI_LIST_MAX * EMBED_SIZEOF(*listing->item);
     char *const lists = g_platform_guard->temporary_buf_alloc(item_bytes + CLI_FILES_TEXT, g_editor_owner);
-    listing->item = NULL;
+    listing->item = EMBED_NULL;
     listing->count = 0u;
     listing->item_capacity = 0u;
-    listing->text = NULL;
+    listing->text = EMBED_NULL;
     listing->used = 0ULL;
     listing->text_capacity = 0ULL;
-    if (lists != NULL)
+    if (lists != EMBED_NULL)
     {
         listing->item = (CliEntry *)(void *)lists;
         listing->item_capacity = CLI_LIST_MAX;
         listing->text = lists + item_bytes;
         listing->text_capacity = CLI_FILES_TEXT;
     }
-    listing->folders = (Files){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
-    CliFileEntries *entries = NULL;
+    listing->folders = (Files){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0ULL};
+    CliFileEntries *entries = EMBED_NULL;
     // In the remote mode the far host's tree gives the folder's children, as its imp listed them
     if (command_line_remote())
     {
         if (cli_remote_tree_children(args->dir, files_remote_child, listing))
         {
-            EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = NULL);
+            EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = EMBED_NULL);
             entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
         }
         else
@@ -358,7 +358,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
                 const char *const text = listing->children.text;
                 EMBED_CALL(entry_append, FilesListCtx, .listing = listing, .name = text + child->name,
                            .path = text + child->path, .dir = child->dir, .ignored = 0, .archive = child->archive,
-                           .raw = child->has_raw ? (text + child->raw) : NULL);
+                           .raw = child->has_raw ? (text + child->raw) : EMBED_NULL);
             }
             entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
         }
@@ -370,7 +370,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
                     .err_msg = err_msg))
     {
         list_release(listing);
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(cli_patterns_part.get, CliPatternsPartCfg, .part = CLI_PART_EXPLORER,
                .patterns_out = &listing->patterns);
@@ -392,18 +392,20 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
                                                .values = (const char *const[]){args->dir},
                                                .count = 1u});
         list_release(listing);
-        return NULL;
+        return EMBED_NULL;
     }
-    EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = NULL);
+    EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = EMBED_NULL);
     // the tree's top lists each mount after its own entries, as `@` and its name, in the order of the mounts
     const Mounts mounts = capacity_names_internal.mounts();
     for (unsigned int at = 0u; (args->dir[0] == '\0') && (at < mounts.count); at += 1u)
     {
         Mount mount;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(Mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(Mount)});
         char mounted[NAME_MAX_LEN + 1u];
-        VerbaLinea line = {mounted, sizeof(mounted), 0ULL};
+        VerbaLinea line = {mounted, EMBED_SIZEOF(mounted), 0ULL};
         mmgr_line_ch(&line, '@');
         mmgr_line_put(&line, mount.name);
         if (mmgr_line_finish(&line) != 0ULL)
@@ -411,7 +413,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
             EMBED_CALL(entry_append, FilesListCtx, .listing = listing, .name = mount.name, .path = mounted,
                        .dir =
                            EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = mount.path),
-                       .ignored = 0, .archive = 0, .raw = NULL);
+                       .ignored = 0, .archive = 0, .raw = EMBED_NULL);
         }
     }
     entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
@@ -423,12 +425,12 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
 {
     CliFileEntries *const entries = cli_files_entries_alloc(
         &(CliFilesEntriesCfg){.root = args->root, .dir = args->dir, .owner = g_editor_owner, .err_msg = args->err_msg});
-    if (entries == NULL)
+    if (entries == EMBED_NULL)
     {
         return 0;
     }
     // the entries lie first in the cell, and each name and path after them with its 0
-    const unsigned long long rows_bytes = (unsigned long long)entries->count * sizeof(CliFileListed);
+    const unsigned long long rows_bytes = (unsigned long long)entries->count * EMBED_SIZEOF(CliFileListed);
     unsigned long long text_bytes = 0ULL;
     for (unsigned int at = 0u; at < entries->count; at += 1u)
     {
@@ -436,8 +438,9 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
                       cellul.len(&(CatenaFinitaCfg){.src = entries->entry[at].path, .cap = PATH_MAX_LEN}) + 2ULL;
     }
     const CarcerMovableEntry *const cell =
-        (entries->count != 0u) ? g_platform_guard->movable_buf_alloc(rows_bytes + text_bytes, g_editor_owner) : NULL;
-    if ((entries->count != 0u) && (cell == NULL))
+        (entries->count != 0u) ? g_platform_guard->movable_buf_alloc(rows_bytes + text_bytes, g_editor_owner)
+                               : EMBED_NULL;
+    if ((entries->count != 0u) && (cell == EMBED_NULL))
     {
         g_platform_guard->buf_release(entries, g_editor_owner);
         mmgr_line_put(args->err_msg, command_line_message("files-list.not-enough-memory-folder-2"));
@@ -450,8 +453,11 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
         const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = entry->name, .cap = PATH_MAX_LEN}) + 1ULL;
         const unsigned long long path = cellul.len(&(CatenaFinitaCfg){.src = entry->path, .cap = PATH_MAX_LEN}) + 1ULL;
         const CliFileListed listed = {used, used + name, entry->dir, entry->ignored};
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = (unsigned long long)at * sizeof(listed), .src = &listed, .bytes = sizeof(listed)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(listed),
+                                .src = &listed,
+                                .bytes = EMBED_SIZEOF(listed)});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = rows_bytes + used, .src = entry->name, .bytes = name});
         (void)g_platform_guard->movable_buf_write(
@@ -462,7 +468,7 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
     // the module lets its work go before the entries go to the caller
     g_platform_guard->buf_release(entries, g_editor_owner);
     args->each(&(CliFilesListedEachCfg){.context = args->context, .listed = &listed});
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_editor_owner);
     }
@@ -485,16 +491,16 @@ int cli_files_listed_at(const CliFilesListedAtCfg *args)
     const CliFilesListed *const listed = args->listed;
     args->name_out[0] = '\0';
     args->path_out[0] = '\0';
-    if ((listed->cell == NULL) || (args->index >= listed->count))
+    if ((listed->cell == EMBED_NULL) || (args->index >= listed->count))
     {
         return 0;
     }
     CliFileListed one = {0ULL, 0ULL, 0, 0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = listed->cell,
-                            .offset = (unsigned long long)args->index * sizeof(one),
+                            .offset = (unsigned long long)args->index * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     listed_text_read(listed, one.name_at, args->name_out);
     listed_text_read(listed, one.path_at, args->path_out);
     *args->entry_out = (CliFileEntry){args->name_out, args->path_out, one.dir, one.ignored};
@@ -540,9 +546,11 @@ static unsigned int explorer_folder(const FilesListCtx *args)
 {
     for (unsigned int at = 0u; at < s_explorer_folders; at += 1u)
     {
-        FilesExplorerFolder folder = {NULL, NULL, 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_explorer, .offset = (embed_word)at * sizeof(folder), .dst = &folder, .bytes = sizeof(folder)});
+        FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                                                     .dst = &folder,
+                                                                     .bytes = EMBED_SIZEOF(folder)});
         if (cellul.eq(&(CatenaFinitaCfg){.src = folder.dir, .other = args->path, .cap = PATH_MAX_LEN}))
         {
             return at;
@@ -556,7 +564,7 @@ static unsigned int explorer_folder(const FilesListCtx *args)
 // the cells refuse the growth
 static unsigned int explorer_list(const FilesListCtx *args)
 {
-    if (s_explorer_root == NULL)
+    if (s_explorer_root == EMBED_NULL)
     {
         return FILES_EXPLORER_NONE;
     }
@@ -564,22 +572,26 @@ static unsigned int explorer_list(const FilesListCtx *args)
     {
         const unsigned int capacity = (s_explorer_capacity != 0u) ? s_explorer_capacity * 2u : 16u;
         const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)capacity * sizeof(FilesExplorerFolder), g_editor_owner);
-        if (grown == NULL)
+            (unsigned long long)capacity * EMBED_SIZEOF(FilesExplorerFolder), g_editor_owner);
+        if (grown == EMBED_NULL)
         {
             return FILES_EXPLORER_NONE;
         }
         for (unsigned int at = 0u; at < s_explorer_folders; at += 1u)
         {
-            FilesExplorerFolder folder = {NULL, NULL, 0};
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                         .offset = (embed_word)at * sizeof(folder),
-                                                                         .dst = &folder,
-                                                                         .bytes = sizeof(folder)});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = grown, .offset = (embed_word)at * sizeof(folder), .src = &folder, .bytes = sizeof(folder)});
+            FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = s_explorer,
+                                    .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                    .dst = &folder,
+                                    .bytes = EMBED_SIZEOF(folder)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = grown,
+                                    .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                    .src = &folder,
+                                    .bytes = EMBED_SIZEOF(folder)});
         }
-        if (s_explorer != NULL)
+        if (s_explorer != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(s_explorer, g_editor_owner);
         }
@@ -587,20 +599,20 @@ static unsigned int explorer_list(const FilesListCtx *args)
         s_explorer_capacity = capacity;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     CliFileEntries *const entries =
         EMBED_CALL(cli_files_listing.entries_alloc, CliFilesEntriesCfg, .root = s_explorer_root, .dir = args->path,
                    .owner = g_editor_owner, .err_msg = &err_msg);
-    if (entries == NULL)
+    if (entries == EMBED_NULL)
     {
         return FILES_EXPLORER_NONE;
     }
     const FilesExplorerFolder folder = {args->path, entries, 0};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_explorer,
-                            .offset = (embed_word)s_explorer_folders * sizeof(folder),
+                            .offset = (embed_word)s_explorer_folders * EMBED_SIZEOF(folder),
                             .src = &folder,
-                            .bytes = sizeof(folder)});
+                            .bytes = EMBED_SIZEOF(folder)});
     s_explorer_folders += 1u;
     s_explorer_rows_stale = 1;
     return s_explorer_folders - 1u;
@@ -608,22 +620,24 @@ static unsigned int explorer_list(const FilesListCtx *args)
 
 void cli_files_explorer_show(const CliFilesExplorerCfg *args)
 {
-    if ((s_explorer_root == NULL) && (args->root != NULL))
+    if ((s_explorer_root == EMBED_NULL) && (args->root != EMBED_NULL))
     {
         s_explorer_root = args->root;
         const unsigned int top = EMBED_CALL(explorer_list, FilesListCtx, .path = "");
         if (top != FILES_EXPLORER_NONE)
         {
-            FilesExplorerFolder folder = {NULL, NULL, 0};
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                         .offset = (embed_word)top * sizeof(folder),
-                                                                         .dst = &folder,
-                                                                         .bytes = sizeof(folder)});
+            FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = s_explorer,
+                                    .offset = (embed_word)top * EMBED_SIZEOF(folder),
+                                    .dst = &folder,
+                                    .bytes = EMBED_SIZEOF(folder)});
             folder.open = 1;
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                          .offset = (embed_word)top * sizeof(folder),
-                                                                          .src = &folder,
-                                                                          .bytes = sizeof(folder)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = s_explorer,
+                                    .offset = (embed_word)top * EMBED_SIZEOF(folder),
+                                    .src = &folder,
+                                    .bytes = EMBED_SIZEOF(folder)});
         }
     }
 }
@@ -632,30 +646,32 @@ void cli_files_explorer_end(void)
 {
     for (unsigned int at = 0u; at < s_explorer_folders; at += 1u)
     {
-        FilesExplorerFolder folder = {NULL, NULL, 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_explorer, .offset = (embed_word)at * sizeof(folder), .dst = &folder, .bytes = sizeof(folder)});
+        FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                                                     .dst = &folder,
+                                                                     .bytes = EMBED_SIZEOF(folder)});
         g_platform_guard->buf_release(folder.entries, g_editor_owner);
     }
-    if (s_explorer != NULL)
+    if (s_explorer != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_explorer, g_editor_owner);
     }
-    if (s_explorer_rows != NULL)
+    if (s_explorer_rows != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_explorer_rows, g_editor_owner);
     }
-    s_explorer = NULL;
+    s_explorer = EMBED_NULL;
     s_explorer_folders = 0u;
     s_explorer_capacity = 0u;
-    s_explorer_root = NULL;
-    s_explorer_rows = NULL;
+    s_explorer_root = EMBED_NULL;
+    s_explorer_rows = EMBED_NULL;
     s_explorer_row_count = 0u;
     s_explorer_rows_stale = 0;
 }
 
 // counts the rows of the folder `folder`, at `folder_at`, and of the open folders under it into `*left`, `depth`
-// deep. Where `rows` is not NULL, it writes each row at its count into `rows`
+// deep. Where `rows` is not EMBED_NULL, it writes each row at its count into `rows`
 static void explorer_walk(const FilesListCtx *args)
 {
     for (unsigned int at = 0u; at < args->folder->entries->count; at += 1u)
@@ -663,23 +679,24 @@ static void explorer_walk(const FilesListCtx *args)
         const CliFileEntry *const entry = &args->folder->entries->entry[at];
         const unsigned int under_at =
             entry->dir ? EMBED_CALL(explorer_folder, FilesListCtx, .path = entry->path) : FILES_EXPLORER_NONE;
-        FilesExplorerFolder under = {NULL, NULL, 0};
+        FilesExplorerFolder under = {EMBED_NULL, EMBED_NULL, 0};
         if (under_at != FILES_EXPLORER_NONE)
         {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                         .offset = (embed_word)under_at * sizeof(under),
-                                                                         .dst = &under,
-                                                                         .bytes = sizeof(under)});
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = s_explorer,
+                                    .offset = (embed_word)under_at * EMBED_SIZEOF(under),
+                                    .dst = &under,
+                                    .bytes = EMBED_SIZEOF(under)});
         }
         const int open = (under_at != FILES_EXPLORER_NONE) && under.open;
-        if (args->rows != NULL)
+        if (args->rows != EMBED_NULL)
         {
             const FilesExplorerRow laid = {args->folder_at, at, args->depth, open};
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = args->rows,
-                                    .offset = (embed_word)*args->left * sizeof(laid),
+                                    .offset = (embed_word)*args->left * EMBED_SIZEOF(laid),
                                     .src = &laid,
-                                    .bytes = sizeof(laid)});
+                                    .bytes = EMBED_SIZEOF(laid)});
         }
         *args->left += 1u;
         if (open)
@@ -699,19 +716,19 @@ static void explorer_rows_lay(void)
         return;
     }
     s_explorer_rows_stale = 0;
-    if (s_explorer_rows != NULL)
+    if (s_explorer_rows != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_explorer_rows, g_editor_owner);
-        s_explorer_rows = NULL;
+        s_explorer_rows = EMBED_NULL;
     }
     s_explorer_row_count = 0u;
     if (s_explorer_folders == 0u)
     {
         return;
     }
-    FilesExplorerFolder top = {NULL, NULL, 0};
+    FilesExplorerFolder top = {EMBED_NULL, EMBED_NULL, 0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_explorer, .offset = (embed_word)0u * sizeof(top), .dst = &top, .bytes = sizeof(top)});
+        .cell = s_explorer, .offset = (embed_word)0u * EMBED_SIZEOF(top), .dst = &top, .bytes = EMBED_SIZEOF(top)});
     unsigned int count = 0u;
     EMBED_CALL(explorer_walk, FilesListCtx, .folder = &top, .folder_at = 0u, .depth = 0u, .left = &count);
     if (count == 0u)
@@ -719,8 +736,8 @@ static void explorer_rows_lay(void)
         return;
     }
     const CarcerMovableEntry *const rows =
-        g_platform_guard->movable_buf_alloc((unsigned long long)count * sizeof(FilesExplorerRow), g_editor_owner);
-    if (rows == NULL)
+        g_platform_guard->movable_buf_alloc((unsigned long long)count * EMBED_SIZEOF(FilesExplorerRow), g_editor_owner);
+    if (rows == EMBED_NULL)
     {
         s_explorer_rows_stale = 1;
         return;
@@ -739,18 +756,21 @@ int cli_files_explorer_row(const CliFilesExplorerCfg *args)
     {
         return 0;
     }
-    if (args->row == NULL)
+    if (args->row == EMBED_NULL)
     {
         return 1;
     }
     FilesExplorerRow laid = {0u, 0u, 0u, 0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_explorer_rows, .offset = (embed_word)args->at * sizeof(laid), .dst = &laid, .bytes = sizeof(laid)});
-    FilesExplorerFolder folder = {NULL, NULL, 0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                 .offset = (embed_word)laid.folder * sizeof(folder),
-                                                                 .dst = &folder,
-                                                                 .bytes = sizeof(folder)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer_rows,
+                                                                 .offset = (embed_word)args->at * EMBED_SIZEOF(laid),
+                                                                 .dst = &laid,
+                                                                 .bytes = EMBED_SIZEOF(laid)});
+    FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_explorer,
+                            .offset = (embed_word)laid.folder * EMBED_SIZEOF(folder),
+                            .dst = &folder,
+                            .bytes = EMBED_SIZEOF(folder)});
     const CliFileEntry *const entry = &folder.entries->entry[laid.entry];
     *args->row = (CliExplorerRow){entry->path, entry->name, laid.depth, entry->dir, entry->ignored, laid.open};
     return 1;
@@ -781,7 +801,7 @@ int cli_files_explorer_open(const CliFilesExplorerCfg *args)
 void cli_files_explorer_refresh(void)
 {
     const char *const root = s_explorer_root;
-    if (root == NULL)
+    if (root == EMBED_NULL)
     {
         return;
     }
@@ -789,11 +809,13 @@ void cli_files_explorer_refresh(void)
     char *const open = g_platform_guard->temporary_buf_alloc(FILES_EXPLORER_OPEN_TEXT, g_editor_owner);
     unsigned int used = 0u;
     unsigned int count = 0u;
-    for (unsigned int at = 1u; (open != NULL) && (at < s_explorer_folders); at += 1u)
+    for (unsigned int at = 1u; (open != EMBED_NULL) && (at < s_explorer_folders); at += 1u)
     {
-        FilesExplorerFolder folder = {NULL, NULL, 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_explorer, .offset = (embed_word)at * sizeof(folder), .dst = &folder, .bytes = sizeof(folder)});
+        FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                                                     .dst = &folder,
+                                                                     .bytes = EMBED_SIZEOF(folder)});
         const char *const dir = folder.dir;
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = dir, .cap = PATH_MAX_LEN});
         if (folder.open && (length + 1ULL <= (unsigned long long)(FILES_EXPLORER_OPEN_TEXT - used)))
@@ -808,12 +830,12 @@ void cli_files_explorer_refresh(void)
     cli_files_explorer_show(&(CliFilesExplorerCfg){.root = root});
     // the folders opened again in their order, a parent before the folders under it
     const char *path = open;
-    for (unsigned int at = 0u; (open != NULL) && (at < count); at += 1u)
+    for (unsigned int at = 0u; (open != EMBED_NULL) && (at < count); at += 1u)
     {
         (void)cli_files_explorer_open(&(CliFilesExplorerCfg){.path = path});
         path += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     }
-    if (open != NULL)
+    if (open != EMBED_NULL)
     {
         g_platform_guard->buf_release(open, g_editor_owner);
     }
@@ -841,12 +863,16 @@ void cli_files_explorer_collapse(void)
 {
     for (unsigned int at = 1u; at < s_explorer_folders; at += 1u)
     {
-        FilesExplorerFolder folder = {NULL, NULL, 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_explorer, .offset = (embed_word)at * sizeof(folder), .dst = &folder, .bytes = sizeof(folder)});
+        FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                                                     .dst = &folder,
+                                                                     .bytes = EMBED_SIZEOF(folder)});
         folder.open = 0;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_explorer, .offset = (embed_word)at * sizeof(folder), .src = &folder, .bytes = sizeof(folder)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_explorer,
+                                                                      .offset = (embed_word)at * EMBED_SIZEOF(folder),
+                                                                      .src = &folder,
+                                                                      .bytes = EMBED_SIZEOF(folder)});
     }
     s_explorer_rows_stale = 1;
 }
@@ -887,32 +913,36 @@ int cli_files_explorer_press(const CliFilesExplorerCfg *args)
     const unsigned int listed = EMBED_CALL(explorer_folder, FilesListCtx, .path = row.path);
     if (listed != FILES_EXPLORER_NONE)
     {
-        FilesExplorerFolder folder = {NULL, NULL, 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                     .offset = (embed_word)listed * sizeof(folder),
-                                                                     .dst = &folder,
-                                                                     .bytes = sizeof(folder)});
+        FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_explorer,
+                                .offset = (embed_word)listed * EMBED_SIZEOF(folder),
+                                .dst = &folder,
+                                .bytes = EMBED_SIZEOF(folder)});
         folder.open = !folder.open;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                      .offset = (embed_word)listed * sizeof(folder),
-                                                                      .src = &folder,
-                                                                      .bytes = sizeof(folder)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = s_explorer,
+                                .offset = (embed_word)listed * EMBED_SIZEOF(folder),
+                                .src = &folder,
+                                .bytes = EMBED_SIZEOF(folder)});
         s_explorer_rows_stale = 1;
         return 1;
     }
     const unsigned int opened = EMBED_CALL(explorer_list, FilesListCtx, .path = row.path);
     if (opened != FILES_EXPLORER_NONE)
     {
-        FilesExplorerFolder folder = {NULL, NULL, 0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                     .offset = (embed_word)opened * sizeof(folder),
-                                                                     .dst = &folder,
-                                                                     .bytes = sizeof(folder)});
+        FilesExplorerFolder folder = {EMBED_NULL, EMBED_NULL, 0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_explorer,
+                                .offset = (embed_word)opened * EMBED_SIZEOF(folder),
+                                .dst = &folder,
+                                .bytes = EMBED_SIZEOF(folder)});
         folder.open = 1;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_explorer,
-                                                                      .offset = (embed_word)opened * sizeof(folder),
-                                                                      .src = &folder,
-                                                                      .bytes = sizeof(folder)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = s_explorer,
+                                .offset = (embed_word)opened * EMBED_SIZEOF(folder),
+                                .src = &folder,
+                                .bytes = EMBED_SIZEOF(folder)});
         s_explorer_rows_stale = 1;
     }
     return 1;

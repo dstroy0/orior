@@ -13,12 +13,12 @@
 void window_view_input(const GuiWindowCtx *args)
 {
     const char *const key = gui_frames.displayed_key();
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!cli_column_input(key, args->view_input))
     {
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = args->view_input,
@@ -52,9 +52,9 @@ void window_tab_show(const GuiWindowCtx *args)
 // went owes a frame. A caller that changed a panel displayed owes the frame itself.
 void window_panels_take(const GuiWindowCtx *args)
 {
-    const int hovered = EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL;
-    const int suggested = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) != NULL;
-    const int signature_displayed = EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL;
+    const int hovered = EMBED_CALL(gui_hover.shown, GuiHoverCfg) != EMBED_NULL;
+    const int suggested = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) != EMBED_NULL;
+    const int signature_displayed = EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != EMBED_NULL;
     const int hover_displayed = EMBED_CALL(gui_hover.take, GuiHoverCfg);
     const int suggest_displayed = EMBED_CALL(gui_suggest.take, GuiSuggestCfg);
     const int signature_shown = EMBED_CALL(gui_signature.take, GuiSignatureCfg);
@@ -66,8 +66,9 @@ void window_panels_take(const GuiWindowCtx *args)
 // Every panel over the editor hidden. Where no panel shows, nothing changes and the window owes no frame
 void window_panels_hide(const GuiWindowCtx *args)
 {
-    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) == NULL) &&
-        (EMBED_CALL(gui_signature.shown, GuiSignatureCfg) == NULL))
+    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == EMBED_NULL) &&
+        (EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) == EMBED_NULL) &&
+        (EMBED_CALL(gui_signature.shown, GuiSignatureCfg) == EMBED_NULL))
     {
         servers_panels_hide();
         return;
@@ -80,5 +81,5 @@ void window_panels_hide(const GuiWindowCtx *args)
 void window_tip_cleared(const GuiWindowCtx *args)
 {
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = NULL, .time_ms = clock_milliseconds()));
+               .on = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = EMBED_NULL, .time_ms = clock_milliseconds()));
 }

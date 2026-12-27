@@ -85,7 +85,7 @@ static void record_check(RecordResults *results, int passed, const char *what)
 
 static void record_small(RecordValue *value, long long small)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = sizeof(*value), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = EMBED_SIZEOF(*value), .val = 0);
     const unsigned long long magnitude = (small < 0) ? (0ULL - (unsigned long long)small) : (unsigned long long)small;
     value->limb[0] = (unsigned int)magnitude;
     value->limb[1] = (unsigned int)(magnitude >> 32u);
@@ -108,7 +108,7 @@ static void record_times(RecordValue *value, unsigned int factor)
 static int record_same(const RecordValue *left, const RecordValue *right)
 {
     return (left->sign == right->sign) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->limb, .other = right->limb,
-                                                      .bytes = sizeof(left->limb)) == 0);
+                                                      .bytes = EMBED_SIZEOF(left->limb)) == 0);
 }
 
 // `bits` of two's complement at bit `offset` of `words`, as a magnitude and a sign. An output wider than the value
@@ -117,12 +117,12 @@ static void record_at(const unsigned int *words, unsigned int offset, unsigned i
 {
     if (bits > 32u * RECORD_TEST_VALUE_LIMBS)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = sizeof(*value), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = EMBED_SIZEOF(*value), .val = 0);
         value->sign = 2;
         return;
     }
     unsigned int raw[RECORD_TEST_VALUE_LIMBS + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .bytes = sizeof(raw), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .bytes = EMBED_SIZEOF(raw), .val = 0);
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int from = offset + bit;
@@ -147,7 +147,7 @@ static void record_at(const unsigned int *words, unsigned int offset, unsigned i
             carry >>= 32u;
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value->limb, .src = raw, .bytes = sizeof(value->limb));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value->limb, .src = raw, .bytes = EMBED_SIZEOF(value->limb));
     int any = 0;
     for (unsigned int at = 0u; at < RECORD_TEST_VALUE_LIMBS; at += 1u)
     {
@@ -167,8 +167,8 @@ typedef struct
 static int record_load(ExactRecordProgram *program, const unsigned int *outputs, unsigned int output_count,
                        RecordLoaded *loaded, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = sizeof(*error), .val = 0);
-    loaded->record = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = EMBED_SIZEOF(*error), .val = 0);
+    loaded->record = EMBED_NULL;
     const KeymathRecordRequest encode = {
         program->steps, program->count,  program->field_bits,  program->fields, 1u,   outputs,
         output_count,   program->tables, program->table_count, &loaded->key,    error};
@@ -225,43 +225,52 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
     const unsigned int out_limbs = loaded.layout.out_limbs;
     const embed_word words = (embed_word)RECORD_TEST_LANES * out_limbs;
     unsigned int *const host = (unsigned int *)platform_cell_cleared(
-        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device = (unsigned int *)platform_cell_cleared(
-        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_out = NULL;
-    int ok = (host != NULL) && (device != NULL);
+        words, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
+    int ok = (host != EMBED_NULL) && (device != EMBED_NULL);
     if (ok != 0)
     {
-        const CycleRecordHostRequest request = {&loaded.layout, {atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ULL, 0ULL},
-                                                NULL,           RECORD_TEST_LANES,   host,
+        const CycleRecordHostRequest request = {&loaded.layout,
+                                                {atoms, EMBED_NULL, EMBED_NULL},
+                                                {RECORD_TEST_LANES, 0ULL, 0ULL},
+                                                EMBED_NULL,
+                                                RECORD_TEST_LANES,
+                                                host,
                                                 &error};
         ok = cycle_record_run_host(&request) != CYCLE_ERROR;
     }
     if ((ok != 0) && (s_record_counting != 0))
     {
         // the record, the atoms, the records and the cells of the run. The host's records stand in for the device's
-        record_count(
-            cycle_record_bytes(&loaded.layout) + platform_cell_bytes(RECORD_TEST_LANES * sizeof(unsigned int)) +
-            platform_cell_bytes(words * sizeof(unsigned int)) + cycle_record_run_bytes(out_limbs, RECORD_TEST_LANES));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = host, .bytes = words * sizeof(unsigned int));
+        record_count(cycle_record_bytes(&loaded.layout) +
+                     platform_cell_bytes(RECORD_TEST_LANES * EMBED_SIZEOF(unsigned int)) +
+                     platform_cell_bytes(words * EMBED_SIZEOF(unsigned int)) +
+                     cycle_record_run_bytes(out_limbs, RECORD_TEST_LANES));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = host, .bytes = words * EMBED_SIZEOF(unsigned int));
     }
     ok = ok && ((s_record_counting != 0) ||
-                ((platform_device_room_taken(RECORD_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner,
-                                             1, (void **)&device_atoms)) &&
-                 (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                ((platform_device_room_taken(RECORD_TEST_LANES * EMBED_SIZEOF(unsigned int),
+                                             platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+                 (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                              (void **)&device_out)) &&
-                 (platform_device_crossed_into(device_atoms, atoms, RECORD_TEST_LANES * sizeof(unsigned int)))));
+                 (platform_device_crossed_into(device_atoms, atoms, RECORD_TEST_LANES * EMBED_SIZEOF(unsigned int)))));
     if ((ok != 0) && (s_record_counting == 0))
     {
-        const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ULL, 0ULL},
-                                           NULL,          RECORD_TEST_LANES,          device_out,
+        const CycleRecordRunRequest run = {loaded.record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {RECORD_TEST_LANES, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           RECORD_TEST_LANES,
+                                           device_out,
                                            &error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
+             (platform_device_crossed_out(device, device_out, words * EMBED_SIZEOF(unsigned int)));
     }
     const int same = (ok != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host, .other = device,
-                                              .bytes = words * sizeof(unsigned int)) == 0);
+                                              .bytes = words * EMBED_SIZEOF(unsigned int)) == 0);
     if (same == 0)
     {
         embed_word first = words;
@@ -460,8 +469,8 @@ static void record_compare_case(RecordResults *results)
 // not zero, and 1 where the record value holds all of it
 static int record_from_exact(const OriorExactInteger *exact, RecordValue *value)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = sizeof(*value), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value->limb, .src = exact->limb, .bytes = sizeof(value->limb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = EMBED_SIZEOF(*value), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value->limb, .src = exact->limb, .bytes = EMBED_SIZEOF(value->limb));
     value->sign = (int)exact->sign;
     int held = 1;
     for (unsigned int at = RECORD_TEST_VALUE_LIMBS; at < ORIOR_EXACT_LIMBS; at += 1u)
@@ -597,7 +606,7 @@ int program_main(int count, char **arguments)
     results.line.out = (char *)platform_cell_taken((embed_word)RECORD_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }

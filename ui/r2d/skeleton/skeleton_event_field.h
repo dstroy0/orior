@@ -45,8 +45,8 @@ int r2d_skeleton_event_field_typed(const R2dSkeletonEventFieldCfg *args);
 // the number `number` of the field `field` after `steps` of its steps. A step of an integer is a whole one
 double r2d_skeleton_event_field_stepped(const R2dSkeletonEventFieldCfg *args);
 // The value of the field `field` for the statement of the event into the R2D_SKELETON_EVENT_WORD bytes at `word_out`.
-// It is the number `number`, or the `length` bytes at `text`. The answer is NULL for a value that has no key there: a
-// number at its default, and an empty text
+// It is the number `number`, or the `length` bytes at `text`. The answer is EMBED_NULL for a value that has no key
+// there: a number at its default, and an empty text
 const char *r2d_skeleton_event_field_word(const R2dSkeletonEventFieldCfg *args);
 // the key of the field `field` in the statement of an event
 const char *r2d_skeleton_event_field_key(const R2dSkeletonEventFieldCfg *args);

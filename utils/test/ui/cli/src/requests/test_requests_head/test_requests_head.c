@@ -12,13 +12,12 @@
 
 // ---- the fixture ----
 
-static const unsigned char s_gzip[39] = {0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff,
-                                         0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51, 0x28, 0x48, 0x4c,
-                                         0xce, 0x4e, 0x4d, 0x51, 0x28, 0xcf, 0x2f, 0xca, 0x49, 0x01,
-                                         0x00, 0x48, 0xef, 0x2e, 0xcc, 0x13, 0x00, 0x00, 0x00};
-static const unsigned char s_zlib[27] = {0x78, 0x9c, 0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51, 0x28,
-                                         0x48, 0x4c, 0xce, 0x4e, 0x4d, 0x51, 0x28, 0xcf, 0x2f, 0xca,
-                                         0x49, 0x01, 0x00, 0x45, 0xab, 0x07, 0x11};
+static const unsigned char s_gzip[39] = {0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xcb, 0x48, 0xcd,
+                                         0xc9, 0xc9, 0xd7, 0x51, 0x28, 0x48, 0x4c, 0xce, 0x4e, 0x4d, 0x51, 0x28, 0xcf,
+                                         0x2f, 0xca, 0x49, 0x01, 0x00, 0x48, 0xef, 0x2e, 0xcc, 0x13, 0x00, 0x00, 0x00};
+static const unsigned char s_zlib[27] = {0x78, 0x9c, 0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51,
+                                         0x28, 0x48, 0x4c, 0xce, 0x4e, 0x4d, 0x51, 0x28, 0xcf,
+                                         0x2f, 0xca, 0x49, 0x01, 0x00, 0x45, 0xab, 0x07, 0x11};
 static const unsigned char s_deflate[21] = {0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51, 0x28, 0x48, 0x4c, 0xce,
                                             0x4e, 0x4d, 0x51, 0x28, 0xcf, 0x2f, 0xca, 0x49, 0x01, 0x00};
 static const char s_unpacked[] = "hello, packed world";
@@ -43,7 +42,8 @@ static int header_line(const char *line)
 // a header of the request
 static void header_put(const char *name, const char *value)
 {
-    memor.cpy(&(MemoriaCfg){.dst = s_hop.header_name[s_hop.headers], .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1u});
+    memor.cpy(
+        &(MemoriaCfg){.dst = s_hop.header_name[s_hop.headers], .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1u});
     memor.cpy(
         &(MemoriaCfg){.dst = s_hop.header_value[s_hop.headers], .src = value, .bytes = CLI_UNITY_LENGTH(value) + 1u});
     s_hop.headers += 1u;
@@ -52,7 +52,7 @@ static void header_put(const char *name, const char *value)
 // the request's head written, a text with a 0 after it
 static const char *head_written(void)
 {
-    s_out = (VerbaLinea){s_out_buf, sizeof(s_out_buf), 0ULL};
+    s_out = (VerbaLinea){s_out_buf, EMBED_SIZEOF(s_out_buf), 0ULL};
     cli_requests_head_write(&(CliRequestsOutHopCtx){.out = &s_out, .hop = &s_hop, .address_read = &s_address});
     (void)mmgr_line_finish(&s_out);
     return s_out_buf;
@@ -62,21 +62,21 @@ static const char *head_written(void)
 static int decoded(const void *raw, unsigned long long size)
 {
     memor.cpy(&(MemoriaCfg){.dst = s_raw, .src = raw, .bytes = size});
-    s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
+    s_why = (VerbaLinea){s_why_buf, EMBED_SIZEOF(s_why_buf), 0ULL};
     const int done =
         cli_requests_decode(&(CliRequestsSizeErrMsgCtx){.size = size, .err_msg = &s_why, .work_state = &s_work});
     (void)mmgr_line_finish(&s_why);
     return done;
 }
 
-// whether a body of `size` bytes, with the Content-Type `type` or none where it is NULL, is text
+// whether a body of `size` bytes, with the Content-Type `type` or none where it is EMBED_NULL, is text
 static int texted(const char *type, const char *body, unsigned long long size)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_work.answer, .val = 0, .bytes = sizeof(s_work.answer)});
-    if (type != NULL)
+    memor.set(&(MemoriaCfg){.dst = &s_work.answer, .val = 0, .bytes = EMBED_SIZEOF(s_work.answer)});
+    if (type != EMBED_NULL)
     {
         char line[256];
-        VerbaLinea typed = {line, sizeof(line), 0ULL};
+        VerbaLinea typed = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&typed, "Content-Type: ");
         mmgr_line_put(&typed, type);
         (void)mmgr_line_finish(&typed);
@@ -90,13 +90,13 @@ static int texted(const char *type, const char *body, unsigned long long size)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
-    s_work.raw = (VerbaLinea){s_raw, sizeof(s_raw), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = EMBED_SIZEOF(s_work)});
+    s_work.raw = (VerbaLinea){s_raw, EMBED_SIZEOF(s_raw), 0ULL};
     s_work.unpacked = s_unpacked_buf;
-    s_work.unpacked_capacity = sizeof(s_unpacked_buf);
-    memor.set(&(MemoriaCfg){.dst = &s_hop, .val = 0, .bytes = sizeof(s_hop)});
+    s_work.unpacked_capacity = EMBED_SIZEOF(s_unpacked_buf);
+    memor.set(&(MemoriaCfg){.dst = &s_hop, .val = 0, .bytes = EMBED_SIZEOF(s_hop)});
     memor.cpy(&(MemoriaCfg){.dst = s_hop.method, .src = "GET", .bytes = 4u});
-    memor.set(&(MemoriaCfg){.dst = &s_address, .val = 0, .bytes = sizeof(s_address)});
+    memor.set(&(MemoriaCfg){.dst = &s_address, .val = 0, .bytes = EMBED_SIZEOF(s_address)});
     memor.cpy(&(MemoriaCfg){.dst = s_address.host, .src = "example.org", .bytes = 12u});
     memor.cpy(&(MemoriaCfg){.dst = s_address.target, .src = "/a?b=1", .bytes = 7u});
     s_address.port = 80u;
@@ -216,21 +216,21 @@ void test_a_body_with_no_encoding_or_one_orior_does_not_undo_stays_as_it_came(vo
 void test_a_gzip_body_is_undone_with_either_name(void)
 {
     TEST_ASSERT_TRUE(header_line("Content-Encoding: GZIP"));
-    TEST_ASSERT_TRUE(decoded(s_gzip, sizeof(s_gzip)));
+    TEST_ASSERT_TRUE(decoded(s_gzip, EMBED_SIZEOF(s_gzip)));
     TEST_ASSERT_EQUAL_PTR(s_unpacked_buf, s_work.answer.body);
     CLI_TEST_ASSERT_TEXT(s_unpacked, (const char *)s_work.answer.body, s_work.answer.size);
-    memor.set(&(MemoriaCfg){.dst = &s_work.answer, .val = 0, .bytes = sizeof(s_work.answer)});
+    memor.set(&(MemoriaCfg){.dst = &s_work.answer, .val = 0, .bytes = EMBED_SIZEOF(s_work.answer)});
     TEST_ASSERT_TRUE(header_line("Content-Encoding: x-gzip"));
-    TEST_ASSERT_TRUE(decoded(s_gzip, sizeof(s_gzip)));
+    TEST_ASSERT_TRUE(decoded(s_gzip, EMBED_SIZEOF(s_gzip)));
     CLI_TEST_ASSERT_TEXT(s_unpacked, (const char *)s_work.answer.body, s_work.answer.size);
 }
 
 void test_a_deflate_body_is_undone_with_or_without_zlibs_wrapping(void)
 {
     TEST_ASSERT_TRUE(header_line("Content-Encoding: deflate"));
-    TEST_ASSERT_TRUE(decoded(s_zlib, sizeof(s_zlib)));
+    TEST_ASSERT_TRUE(decoded(s_zlib, EMBED_SIZEOF(s_zlib)));
     CLI_TEST_ASSERT_TEXT(s_unpacked, (const char *)s_work.answer.body, s_work.answer.size);
-    TEST_ASSERT_TRUE(decoded(s_deflate, sizeof(s_deflate)));
+    TEST_ASSERT_TRUE(decoded(s_deflate, EMBED_SIZEOF(s_deflate)));
     CLI_TEST_ASSERT_TEXT(s_unpacked, (const char *)s_work.answer.body, s_work.answer.size);
 }
 
@@ -239,14 +239,14 @@ void test_a_packed_body_that_does_not_undo_fails_with_why(void)
     TEST_ASSERT_TRUE(header_line("Content-Encoding: gzip"));
     TEST_ASSERT_FALSE(decoded("not gzip", 8ULL));
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, CLI_UNITY_LENGTH(s_why_buf));
-    memor.set(&(MemoriaCfg){.dst = &s_work.answer, .val = 0, .bytes = sizeof(s_work.answer)});
+    memor.set(&(MemoriaCfg){.dst = &s_work.answer, .val = 0, .bytes = EMBED_SIZEOF(s_work.answer)});
     TEST_ASSERT_TRUE(header_line("Content-Encoding: deflate"));
     // bytes that zlib's wrapping does not start, a short body, and a first byte of zlib's method whose check fails
     static const unsigned char s_bad[4] = {0xff, 0xff, 0xff, 0xff};
-    TEST_ASSERT_FALSE(decoded(s_bad, sizeof(s_bad)));
+    TEST_ASSERT_FALSE(decoded(s_bad, EMBED_SIZEOF(s_bad)));
     TEST_ASSERT_FALSE(decoded(s_bad, 2ULL));
     static const unsigned char s_unchecked[4] = {0x78, 0x00, 0xff, 0xff};
-    TEST_ASSERT_FALSE(decoded(s_unchecked, sizeof(s_unchecked)));
+    TEST_ASSERT_FALSE(decoded(s_unchecked, EMBED_SIZEOF(s_unchecked)));
 }
 
 // ---- cli_requests_is_text ----
@@ -260,7 +260,7 @@ void test_a_text_or_a_text_like_type_is_text(void)
 
 void test_media_and_packed_types_are_not_text(void)
 {
-    static const char *const s_types[6] = {"image/png", "audio/ogg", "video/mp4", "application/octet-stream",
+    static const char *const s_types[6] = {"image/png",       "audio/ogg",      "video/mp4", "application/octet-stream",
                                            "application/pdf", "application/zip"};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
@@ -270,9 +270,9 @@ void test_media_and_packed_types_are_not_text(void)
 
 void test_a_body_of_no_type_or_another_is_text_where_it_is_utf8_with_no_zero_byte(void)
 {
-    TEST_ASSERT_TRUE(texted(NULL, "plain", 5ULL));
+    TEST_ASSERT_TRUE(texted(EMBED_NULL, "plain", 5ULL));
     TEST_ASSERT_TRUE(texted("x", "plain", 5ULL));
     TEST_ASSERT_TRUE(texted("font/ttf", "plain", 5ULL));
-    TEST_ASSERT_FALSE(texted(NULL, "pl\0in", 5ULL));
-    TEST_ASSERT_FALSE(texted(NULL, "\xff\xfe", 2ULL));
+    TEST_ASSERT_FALSE(texted(EMBED_NULL, "pl\0in", 5ULL));
+    TEST_ASSERT_FALSE(texted(EMBED_NULL, "\xff\xfe", 2ULL));
 }

@@ -19,7 +19,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -75,7 +75,8 @@ int program_main(int word_count, char **words)
                          .stages_read = &stages) == last,
               "a moment past the slides' end is the last stage");
     const WindowStages none = {0};
-    cli_check(EMBED_CALL(window_stages_read.at, WindowStagesReadCfg, .time_ms = 1000ULL, .stages_read = &none) == NULL,
+    cli_check(EMBED_CALL(window_stages_read.at, WindowStagesReadCfg, .time_ms = 1000ULL, .stages_read = &none) ==
+                  EMBED_NULL,
               "stages not made have no stage at any moment");
     cli_check((last->map.bands == base.bands) && (last->map.band_from[0] == base.band_from[0]) &&
                   (last->map.run_first[last->map.bands] == base.run_first[base.bands]),

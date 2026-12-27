@@ -16,13 +16,14 @@ static char s_calls[8192];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
 }
 
-// The step that fails, NULL for none. Then the decoder's exit code and the text that it passed the run, NULL for none
+// The step that fails, EMBED_NULL for none. Then the decoder's exit code and the text that it passed the run,
+// EMBED_NULL for none
 static const char *s_refused;
 static long long s_code;
 static const char *s_displayed;
@@ -34,8 +35,9 @@ static unsigned int s_word_count;
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -62,9 +64,9 @@ static int end_given(const QueryLoopsContextRunCfg *args)
 
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
-    VerbaLinea line = {s_words_ran, sizeof(s_words_ran), 0ULL};
+    VerbaLinea line = {s_words_ran, EMBED_SIZEOF(s_words_ran), 0ULL};
     s_word_count = 0u;
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at == 0u) ? "" : " ");
         mmgr_line_put(&line, args->words[at]);
@@ -79,9 +81,9 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 static char *read_alloc_given(const QueryCountNameCtx *args)
 {
     called(args->name);
-    if (s_displayed == NULL)
+    if (s_displayed == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_displayed);
     char *const cell = g_platform_guard->persistent_buf_alloc(size + 1u, g_query_owner);
@@ -118,7 +120,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 // the case's context, and why a call failed
 static QueryContext s_context;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -130,12 +132,12 @@ void setUp(void)
 {
     cli_unity_begun();
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_code = 0LL;
-    s_displayed = NULL;
+    s_displayed = EMBED_NULL;
     s_words_ran[0] = '\0';
     s_word_count = 0u;
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_err.at = 0ULL;
     s_why[0] = '\0';
 }
@@ -174,8 +176,8 @@ void test_a_decoder_that_passed_nothing_prints_nothing(void)
 void test_a_line_past_its_room_is_not_printed(void)
 {
     static char s_long[QUERY_LINE_MAX_LEN + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     static const char *const s_words[1] = {"--blob"};
     s_displayed = s_long;
     TEST_ASSERT_EQUAL_INT(0, decoded(s_words, 1u));
@@ -195,7 +197,7 @@ void test_the_decoder_takes_its_room_of_words_and_drops_the_rest(void)
 
 void test_the_decode_takes_words_and_stops_where_a_step_fails(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, decoded(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, decoded(EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS("decode takes the decoder's words", why_read());
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     static const char *const s_words[1] = {"--blob"};

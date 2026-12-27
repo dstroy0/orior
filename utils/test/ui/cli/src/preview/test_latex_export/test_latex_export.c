@@ -37,15 +37,15 @@ void tearDown(void)
 {
 }
 
-// the command run at the terminal with the file `file`, or with no word where it is NULL
+// the command run at the terminal with the file `file`, or with no word where it is EMBED_NULL
 static int exported(const char *file)
 {
     const char *const words[1] = {file};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    const int ran = EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .command = "export-as-pdf",
-                               .root = s_root, .request = words, .count = (file != NULL) ? 1u : 0u, .out = &out,
-                               .err_msg = &err_msg);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+    const int ran =
+        EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .command = "export-as-pdf", .root = s_root,
+                   .request = words, .count = (file != EMBED_NULL) ? 1u : 0u, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     (void)mmgr_line_finish(&err_msg);
     return ran;
@@ -59,7 +59,7 @@ static unsigned int pages_written(void)
     static unsigned char s_bytes[1u << 21u];
     unsigned long long size = 0ULL;
     PdfHead head = {0};
-    if (!platform_file_read(path, s_bytes, sizeof(s_bytes), &size) ||
+    if (!platform_file_read(path, s_bytes, EMBED_SIZEOF(s_bytes), &size) ||
         (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = s_bytes, .size = size, .page = 0u, .head = &head,
                     .owner = g_preview_owner) != PDF_READ))
     {
@@ -73,7 +73,7 @@ void test_the_command_runs_at_the_terminal_and_writes_the_pdf_beside_its_file(vo
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "export-as-pdf"));
     TEST_ASSERT_TRUE_MESSAGE(exported("paper/main.tex"), s_why);
     TEST_ASSERT_NOT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_out, .cap = sizeof(s_out), .other = "/paper/main.pdf", .other_cap = 32ULL}));
+        &(CatenaFinitaCfg){.src = s_out, .cap = EMBED_SIZEOF(s_out), .other = "/paper/main.pdf", .other_cap = 32ULL}));
     TEST_ASSERT_EQUAL_UINT(2u, pages_written());
 }
 
@@ -88,8 +88,8 @@ void test_a_whole_path_goes_out_as_it_is(void)
 void test_an_open_file_goes_out_with_the_text_of_its_view(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int place = view_file_open(s_root, "paper/main.tex", 20u, 80u, NULL, &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int place = view_file_open(s_root, "paper/main.tex", 20u, 80u, EMBED_NULL, &err_msg);
     TEST_ASSERT_TRUE(place >= 0);
     char key[NAME_MAX_LEN];
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}));
@@ -106,15 +106,15 @@ void test_an_open_file_goes_out_with_the_text_of_its_view(void)
 
 void test_the_command_with_no_file_takes_the_view_on_display(void)
 {
-    TEST_ASSERT_FALSE(exported(NULL));
+    TEST_ASSERT_FALSE(exported(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-file"), s_why);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int place = view_file_open(s_root, "paper/main.tex", 20u, 80u, NULL, &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int place = view_file_open(s_root, "paper/main.tex", 20u, 80u, EMBED_NULL, &err_msg);
     TEST_ASSERT_TRUE(place >= 0);
     char key[NAME_MAX_LEN];
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}));
-    TEST_ASSERT_TRUE_MESSAGE(exported(NULL), s_why);
+    TEST_ASSERT_TRUE_MESSAGE(exported(EMBED_NULL), s_why);
     TEST_ASSERT_EQUAL_UINT(2u, pages_written());
     view_close(&(ViewCfg){.key = key});
 }
@@ -140,5 +140,5 @@ void test_the_command_of_the_window_tells_whether_it_ran(void)
                                 .words = s_absent, .count = 1u, .ran_out = &ran));
     TEST_ASSERT_FALSE(ran);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_latex_export.command, CliLatexExportCfg, .name = "print", .root = s_root,
-                                 .words = NULL, .count = 0u, .ran_out = &ran));
+                                 .words = EMBED_NULL, .count = 0u, .ran_out = &ran));
 }

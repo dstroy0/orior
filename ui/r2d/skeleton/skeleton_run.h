@@ -41,8 +41,8 @@ typedef struct
     unsigned int past;
 } R2dSkeletonRun;
 
-// A use of the skeleton of a text, with its context. The run `run` takes the text and the owner first, NULL for a use
-// with no run. The cell of the skeleton comes from `owner`. `read` then is 1 where the text reads as a skeleton
+// A use of the skeleton of a text, with its context. The run `run` takes the text and the owner first, EMBED_NULL for a
+// use with no run. The cell of the skeleton comes from `owner`. `read` then is 1 where the text reads as a skeleton
 typedef struct
 {
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
@@ -70,7 +70,7 @@ int r2d_skeleton_run_renamed(const R2dSkeletonRunCfg *args);
 // and `way` is what its pieces do. The cursor takes the line that the edit gives. 1, or 0 for no change
 int r2d_skeleton_run_edited(const R2dSkeletonRunCfg *args);
 // The lines from `line` to `last` of the run `run` in a temporary cell of its owner, which the caller gives back. A 0
-// ends the text, and its bytes go into `length_out`. NULL where a line does not read or the pool has no room
+// ends the text, and its bytes go into `length_out`. EMBED_NULL where a line does not read or the pool has no room
 char *r2d_skeleton_run_taken(const R2dSkeletonRunCfg *args);
 // The pieces of the run `run` begun with none, for the edit that makes the run. `way` is what they do, one of
 // REDDO2D_PIECES_*. Then the pieces given back
@@ -79,7 +79,7 @@ void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args);
 // The end of the `length` bytes at `text`: the answer is its line from 0, and its column goes into `units_out`
 unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args);
 // The text of the run `run` with the run in the place of its lines, in a temporary cell of `owner`. The length goes
-// into `length_out`. NULL where the pool has no room
+// into `length_out`. EMBED_NULL where the pool has no room
 char *r2d_skeleton_run_spliced(const R2dSkeletonRunCfg *args);
 
 struct R2dSkeletonRunCfg

@@ -4,7 +4,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "zstd_internal.h"
 
-static const ZstdTableType zstd_weight_type = {NULL, 0u, 0u, ZSTD_WEIGHT_SYMBOLS, ZSTD_WEIGHT_ACCURACY_MAXIMUM};
+static const ZstdTableType zstd_weight_type = {EMBED_NULL, 0u, 0u, ZSTD_WEIGHT_SYMBOLS, ZSTD_WEIGHT_ACCURACY_MAXIMUM};
 
 static int zstd_huffman_describe(ZstdDecoder *decoder, ZstdSpan *input)
 {

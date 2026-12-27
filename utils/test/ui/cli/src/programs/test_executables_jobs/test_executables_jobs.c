@@ -41,10 +41,10 @@ static void file_written(const char *dir, const char *path, const char *text)
 // the catalog made empty and the tree's programs' jobs added to it
 static void jobs_listing(const char *dir)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = 256u, .params = s_params, .params_max = 1024u, .steps = s_steps, .steps_max = 256u,
-               .request = s_args, .args_max = 2048u, .lists = s_lists, .lists_max = 4096u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 256u,
+               .params = s_params, .params_max = 1024u, .steps = s_steps, .steps_max = 256u, .request = s_args,
+               .args_max = 2048u, .lists = s_lists, .lists_max = 4096u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     EMBED_CALL(catalog_root.executables_jobs, CatalogRootCfg, .root = dir, .catalog = &s_catalog);
 }
 
@@ -63,12 +63,12 @@ static void line_recorded(const EachDisplayedCfg *args)
 static int job_displayed(const char *dir, const char *id)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_count = 0u;
     const unsigned int job = EMBED_CALL(catalog_id.find, CatalogIdCfg, .catalog_read = &s_catalog, .id = id);
     return (job != CATALOG_NONE) &&
-           EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = dir, .catalog = &s_catalog,
-                      .job = job, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg);
+           EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = dir, .catalog = &s_catalog, .job = job,
+                      .values = &s_values, .each = line_recorded, .context = EMBED_NULL, .err_msg = &err_msg);
 }
 
 // the lines of `id` displayed, the case ignored where its tool is not on this machine
@@ -101,7 +101,7 @@ static void trace_values(const char *trace, const char *key, const char *value)
     EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
     EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = TRACE,
                .value = trace);
-    if (key != NULL)
+    if (key != EMBED_NULL)
     {
         EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = key,
                    .value = value);
@@ -135,7 +135,7 @@ void tearDown(void)
 void test_a_tree_has_a_job_for_each_program_its_shared_names_titled_by_folder(void)
 {
     char ids[1024];
-    VerbaLinea line = {ids, sizeof(ids), 0ULL};
+    VerbaLinea line = {ids, EMBED_SIZEOF(ids), 0ULL};
     projects_written();
     for (unsigned int at = 0u; at < s_catalog.jobs; at += 1u)
     {
@@ -173,16 +173,16 @@ void test_each_builds_trace_is_verbose_by_default(void)
         int traced = 0;
         for (unsigned int param = job->param_first; param < (job->param_first + job->params); param += 1u)
         {
-            const int names_trace = cellul.eq(&(CatenaFinitaCfg){
-                .src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
-                                  .text_u32 = s_catalog.param[param].key),
-                .other = TRACE,
-                .cap = POOL_BYTES});
-            const int verbose = cellul.eq(&(CatenaFinitaCfg){
-                .src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
-                                  .text_u32 = s_catalog.param[param].fallback),
-                .other = TRACE_VERBOSE,
-                .cap = POOL_BYTES});
+            const int names_trace = cellul.eq(
+                &(CatenaFinitaCfg){.src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
+                                                     .text_u32 = s_catalog.param[param].key),
+                                   .other = TRACE,
+                                   .cap = POOL_BYTES});
+            const int verbose = cellul.eq(
+                &(CatenaFinitaCfg){.src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
+                                                     .text_u32 = s_catalog.param[param].fallback),
+                                   .other = TRACE_VERBOSE,
+                                   .cap = POOL_BYTES});
             traced = traced || (names_trace && verbose);
         }
         TEST_ASSERT_TRUE(traced);
@@ -224,7 +224,7 @@ void test_cmake_builds_quiet_where_requested(void)
 void test_go_is_v_x_where_verbose(void)
 {
     traced_tree_written();
-    trace_values(TRACE_VERBOSE, NULL, NULL);
+    trace_values(TRACE_VERBOSE, EMBED_NULL, EMBED_NULL);
     displayed_or_ignored("executable/g/go.mod:g", 1u);
     CLI_TEST_ASSERT_CONTAINS(" -trimpath -v -x -o ", s_displayed[0]);
 }
@@ -242,10 +242,10 @@ static void cross_recorded(const EachNameValueCfg *args)
 
 void test_a_build_for_this_machine_crosses_to_no_other_compiler(void)
 {
-    s_crossed_line = (VerbaLinea){s_crossed, sizeof(s_crossed), 0ULL};
+    s_crossed_line = (VerbaLinea){s_crossed, EMBED_SIZEOF(s_crossed), 0ULL};
     (void)executables_signs();
     EMBED_CALL(executables_type.cross_env, ExecutablesTypeCfg, .type = "go", .values = &s_values,
-               .each = cross_recorded, .context = NULL);
+               .each = cross_recorded, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_crossed_line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_crossed_line.at);
 }
@@ -263,15 +263,15 @@ static void crossed(const EachNameValueCfg *args)
 static unsigned int cross_set(const char *target)
 {
     static Values s_values;
-    memor.set(&(MemoriaCfg){.dst = &s_values, .val = 0, .bytes = sizeof(s_values)});
+    memor.set(&(MemoriaCfg){.dst = &s_values, .val = 0, .bytes = EMBED_SIZEOF(s_values)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.key[0], .src = "target", .cap = NAME_MAX_LEN});
     s_values.keys = 1u;
     s_values.count[0] = 1u;
     s_values.items = 1u;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.text, .src = target, .cap = VALUES_TEXT});
     s_cross_count = 0u;
-    EMBED_CALL(executables_type.cross_env, ExecutablesTypeCfg, .type = "rust", .values = &s_values,
-               .each = crossed, .context = NULL);
+    EMBED_CALL(executables_type.cross_env, ExecutablesTypeCfg, .type = "rust", .values = &s_values, .each = crossed,
+               .context = EMBED_NULL);
     return s_cross_count;
 }
 
@@ -282,17 +282,17 @@ void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_doe
     // of the PATH, on a machine with zig or none
     static char s_kept[QUERY_ENVIRONMENT_MAX_LEN];
     const int had_path = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
-                                    .value_out = s_kept, .capacity = sizeof(s_kept));
+                                    .value_out = s_kept, .capacity = EMBED_SIZEOF(s_kept));
     char folder[PATH_MAX_LEN];
     cli_unity_folder("executables_jobs_zig", folder);
     char program[NAME_MAX_LEN];
-    VerbaLinea named = {program, sizeof(program), 0ULL};
+    VerbaLinea named = {program, EMBED_SIZEOF(program), 0ULL};
     mmgr_line_put(&named, "zig");
     mmgr_line_put(&named, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
     cli_unity_file(folder, program, "");
     static char s_path[QUERY_ENVIRONMENT_MAX_LEN + PATH_MAX_LEN];
-    VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
+    VerbaLinea path = {s_path, EMBED_SIZEOF(s_path), 0ULL};
     mmgr_line_put(&path, folder);
     mmgr_line_ch(&path, platform_list_separator());
     mmgr_line_put(&path, had_path ? s_kept : "");

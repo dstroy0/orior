@@ -74,7 +74,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                    .out_capacity = path);
         const CliMember *const member = EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
                                                    .members_read = &levels->members[args->depth], .name = path);
-        if (member == NULL)
+        if (member == EMBED_NULL)
         {
             continue;
         }
@@ -187,7 +187,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     CliDescent descent;
     char file[PATH_MAX_LEN];
     CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
-    if (levels == NULL)
+    if (levels == EMBED_NULL)
     {
         return 0;
     }
@@ -208,7 +208,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     // the archive written beside the old one as `.<name>.saving`, then put in its place
     char adjacent[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
-    VerbaLinea line = {adjacent, sizeof(adjacent), 0ULL};
+    VerbaLinea line = {adjacent, EMBED_SIZEOF(adjacent), 0ULL};
     if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = file, .out = folder))
     {
         mmgr_line_put(&line, folder);

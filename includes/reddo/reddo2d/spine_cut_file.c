@@ -79,8 +79,8 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
     }
     const char *const mark = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = length, .byte = '_');
     // the mark lies inside the name
-    const embed_word mark_at = (mark != NULL) ? (embed_word)(mark - file) : length;
-    const embed_word digits = (mark != NULL) ? (length - mark_at - 1u) : 0u;
+    const embed_word mark_at = (mark != EMBED_NULL) ? (embed_word)(mark - file) : length;
+    const embed_word digits = (mark != EMBED_NULL) ? (length - mark_at - 1u) : 0u;
     if ((digits != 0u) && (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = file + mark_at + 1u, .cap = digits,
                                       .other = s_decimal) == digits))
     {
@@ -92,8 +92,8 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
 unsigned int spine_file_part(const char *file, Reddo2dPngPart *part_out)
 {
     // the name of the file is below REDDO2D_CHAIN_BYTES bytes, and the room after it holds the end of a PNG
-    char path[REDDO2D_CHAIN_BYTES + sizeof(s_png_end)];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    char path[REDDO2D_CHAIN_BYTES + EMBED_SIZEOF(s_png_end)];
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, file);
     mmgr_line_put(&line, s_png_end);
     // the length of the path is far inside an unsigned int
@@ -117,14 +117,14 @@ embed_word spine_cut_slash(const char *path, embed_word length)
 {
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
-    const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
+    const char *const last = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
     // the slash lies inside the path
-    return (last != NULL) ? (embed_word)(last - path) : length;
+    return (last != EMBED_NULL) ? (embed_word)(last - path) : length;
 }
 
 void spine_cut_refused(SpineCut *cut, unsigned int answer, const char *path, unsigned int line)
 {
-    if (cut->args->errors_out != NULL)
+    if (cut->args->errors_out != EMBED_NULL)
     {
         VerbaLinea *const out = &cut->args->errors_out->line;
         mmgr_line_put(out, path);
@@ -161,7 +161,7 @@ static int spine_part_order(const void *left, const void *right)
 unsigned int spine_cut_parts_laid(SpineCut *cut, Reddo2dNameKey *keys, unsigned char *done, unsigned int count)
 {
     // two images can have one name. A find of that name takes the same one of the two each time
-    if (statement_sorted(keys, count, sizeof(Reddo2dNameKey), spine_part_order, cut->args->owner) == REDDO2D_NONE)
+    if (statement_sorted(keys, count, EMBED_SIZEOF(Reddo2dNameKey), spine_part_order, cut->args->owner) == REDDO2D_NONE)
     {
         return REDDO2D_NO_CELL;
     }
@@ -187,8 +187,8 @@ static int spine_cut_staged(const SpineCut *cut, unsigned int at)
     {
         return plain == (cut->stage == SPINE_CUT_PLAIN);
     }
-    const Reddo2dAtlasRegion *const before = (at != 0u) ? &cut->atlas.regions[at - 1u] : NULL;
-    const embed_bool later = (before != NULL) && (before->index != REDDO2D_ATLAS_NO_INDEX) &&
+    const Reddo2dAtlasRegion *const before = (at != 0u) ? &cut->atlas.regions[at - 1u] : EMBED_NULL;
+    const embed_bool later = (before != EMBED_NULL) && (before->index != REDDO2D_ATLAS_NO_INDEX) &&
                              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = before->name, .other = region->name,
                                          .bytes = REDDO2D_CHAIN_BYTES) == 0);
     return !plain && !later;
@@ -209,7 +209,7 @@ static unsigned int spine_cut_file_named(const SpineCut *cut, unsigned int at, c
         return EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg, .name = region->name, .file_out = file);
     }
     char frame[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(frame, sizeof(frame));
+    VerbaLinea line = mmgr_line_over(frame, EMBED_SIZEOF(frame));
     mmgr_line_put(&line, region->name);
     mmgr_line_ch(&line, '_');
     mmgr_line_decimal_signed(&line, region->index);
@@ -230,11 +230,11 @@ unsigned int spine_cut_files_walked(SpineCut *cut, Reddo2dNameKey *keys)
             {
                 continue;
             }
-            if (keys != NULL)
+            if (keys != EMBED_NULL)
             {
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = &keys[count], .val = 0, .bytes = sizeof(keys[count]));
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &keys[count], .val = 0, .bytes = EMBED_SIZEOF(keys[count]));
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys[count].name, .src = file,
-                           .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = sizeof(file)));
+                           .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = EMBED_SIZEOF(file)));
             }
             count += 1u;
         }
@@ -277,7 +277,7 @@ unsigned int spine_cut_file_found(SpineCut *cut, unsigned int at)
         return REDDO2D_TEXT_LONG;
     }
     unsigned long long size = 0ULL;
-    if ((cut->record != NULL) || !platform_file_size(cut->target, &size))
+    if ((cut->record != EMBED_NULL) || !platform_file_size(cut->target, &size))
     {
         return REDDO2D_READ;
     }
@@ -290,7 +290,7 @@ unsigned int spine_cut_file_found(SpineCut *cut, unsigned int at)
 static unsigned int spine_cut_bytes_put(SpineCut *cut, const unsigned char *bytes, unsigned long long size)
 {
     char path[REDDO2D_ART_PATH];
-    if (cut->record != NULL)
+    if (cut->record != EMBED_NULL)
     {
         // An image that no import wrote is the art of a person. It stays as it is with nothing beside it, and the
         // record gets no line of it
@@ -333,8 +333,8 @@ unsigned int spine_cut_file_put(SpineCut *cut, const Raster *frame)
         EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = frame->width, .height = frame->height);
     // the bound of a frame of REDDO2D_PNG_PIXELS at most fits a size
     unsigned char *const file =
-        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((embed_word)bound, owner) : NULL;
-    if (file == NULL)
+        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((embed_word)bound, owner) : EMBED_NULL;
+    if (file == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

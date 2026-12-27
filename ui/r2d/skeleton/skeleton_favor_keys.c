@@ -129,8 +129,8 @@ static int favor_order(const void *left, const void *right)
 static int favor_averaged(const R2dSkeletonFavorKeysCfg *args, unsigned int count, float whole)
 {
     FavorPlace *const places =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(FavorPlace), args->owner);
-    if (places == NULL)
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * EMBED_SIZEOF(FavorPlace), args->owner);
+    if (places == EMBED_NULL)
     {
         return 0;
     }
@@ -140,7 +140,7 @@ static int favor_averaged(const R2dSkeletonFavorKeysCfg *args, unsigned int coun
     }
     const unsigned int sorted =
         EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = places, .count = count,
-                   .bytes = sizeof(FavorPlace), .order = favor_order, .owner = args->owner);
+                   .bytes = EMBED_SIZEOF(FavorPlace), .order = favor_order, .owner = args->owner);
     // each run of keys of one frame takes the average of its values
     unsigned int start = 0u;
     while (start < sorted)

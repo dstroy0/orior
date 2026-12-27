@@ -67,7 +67,7 @@ static const CheckRow s_rows[] = {
 
 static void rows_checked(void)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_rows) / sizeof(s_rows[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_rows) / EMBED_SIZEOF(s_rows[0])); at += 1u)
     {
         const CheckRow *const row = &s_rows[at];
         const double *const of_parent = row->parent;

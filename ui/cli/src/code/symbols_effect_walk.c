@@ -58,12 +58,12 @@ void cli_leaf_declare(const DeclaredCfg *args)
     if (read_state->symbol_capacity == 0u)
     {
         read_state->read_symbols = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)(CLI_SYMBOLS_LARGEST / 4u) * sizeof(CliDeclaration), g_code_owner);
+            (unsigned long long)(CLI_SYMBOLS_LARGEST / 4u) * EMBED_SIZEOF(CliDeclaration), g_code_owner);
         read_state->read_text = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST, g_code_owner);
         read_state->symbol_capacity = CLI_SYMBOLS_LARGEST / 4u;
         read_state->text_capacity = CLI_SYMBOLS_LARGEST;
     }
-    if ((read_state->read_symbols == NULL) || (read_state->read_text == NULL))
+    if ((read_state->read_symbols == EMBED_NULL) || (read_state->read_text == EMBED_NULL))
     {
         return;
     }
@@ -263,7 +263,7 @@ EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
 EMBED_INLINE int cli_effect_tree_file_run(const SymbolsEffectCtx *args)
 {
     char joined[PATH_MAX_LEN];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL, NULL, NULL, 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL, EMBED_NULL, EMBED_NULL, 0ULL};
     mmgr_line_put_n(&line, args->folder, args->folder_length);
     mmgr_line_put(&line, ((args->folder_length != 0ULL) && (args->folder[args->folder_length - 1u] != '/')) ? "/" : "");
     mmgr_line_put_n(&line, args->named, args->length);
@@ -390,8 +390,8 @@ EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
     CliEffect *effect = args->effect;
     const CliLeafRead *read = args->read;
     CliEffectToken *const token = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)((args->to - args->from) + 1u) * sizeof(CliEffectToken), g_code_owner);
-    if (token == NULL)
+        (unsigned long long)((args->to - args->from) + 1u) * EMBED_SIZEOF(CliEffectToken), g_code_owner);
+    if (token == EMBED_NULL)
     {
         effect->refused = 1;
         return 0LL;
@@ -514,8 +514,8 @@ int cli_effect_condition_turn(const SymbolsEffectCtx *args)
 {
     CliEffectBranch *const branch = args->branch;
     const unsigned long long is = branch->read.leaf[args->role].is;
-    CliEffectCondition *const open = (branch->open > 0u) ? &branch->condition[branch->open - 1u] : NULL;
-    if (((is & CLI_LEAF_ELIF) != 0u) && (open != NULL))
+    CliEffectCondition *const open = (branch->open > 0u) ? &branch->condition[branch->open - 1u] : EMBED_NULL;
+    if (((is & CLI_LEAF_ELIF) != 0u) && (open != EMBED_NULL))
     {
         const int holds =
             !open->reserved && (EMBED_CALL(cli_effect_judged, SymbolsEffectCtx, .effect = args->effect,
@@ -524,7 +524,7 @@ int cli_effect_condition_turn(const SymbolsEffectCtx *args)
         open->reserved |= holds;
         return 1;
     }
-    if (((is & CLI_LEAF_ELSE) != 0u) && (open != NULL))
+    if (((is & CLI_LEAF_ELSE) != 0u) && (open != EMBED_NULL))
     {
         open->active = open->outer && !open->reserved;
         open->reserved = 1;
@@ -560,8 +560,8 @@ void cli_effect_noted_line(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
     const CliLeafRead *read = args->read;
-    for (unsigned int leaf = args->first; (effect->noted != NULL) && (effect->length != 0ULL) && (leaf < args->end);
-         leaf += 1u)
+    for (unsigned int leaf = args->first;
+         (effect->noted != EMBED_NULL) && (effect->length != 0ULL) && (leaf < args->end); leaf += 1u)
     {
         unsigned long long length = 0ULL;
         const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
@@ -587,7 +587,7 @@ void cli_effect_noted_line(const SymbolsEffectCtx *args)
         }
         else
         {
-            defined = NULL;
+            defined = EMBED_NULL;
         }
         const unsigned int line = (macro != JSON_NONE) ? effect->macro[macro].line : effect->first_line;
         EMBED_CALL(effect->noted, CliEffectNotedCfg, .context = effect->noted_context, .read = read, .leaf = leaf,
@@ -658,7 +658,7 @@ void cli_effect_input_back(const CliSymbolsTextLengthCtx *args)
     for (unsigned int at = 0u; at < args->effect->branches_read; at += 1u)
     {
         g_platform_guard->buf_release((&args->effect->branch_read[at].read)->leaf, g_leaves_owner);
-        (&args->effect->branch_read[at].read)->leaf = NULL;
+        (&args->effect->branch_read[at].read)->leaf = EMBED_NULL;
         (&args->effect->branch_read[at].read)->count = 0u;
         (&args->effect->branch_read[at].read)->capacity = 0u;
         if (args->effect->branch_read[at].from_disk)

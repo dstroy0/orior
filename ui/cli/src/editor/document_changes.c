@@ -80,7 +80,7 @@ static void changes_passed(const EachHunkCfg *args)
         pass->change = change;
         pass->found_at = pass->count;
     }
-    if (pass->marks != NULL)
+    if (pass->marks != EMBED_NULL)
     {
         const unsigned long long from = EMBED_CALL(changes_marked_from, ChangesCtx, .change = &change);
         const unsigned long long to = EMBED_CALL(changes_marked_to, ChangesCtx, .change = &change);
@@ -106,11 +106,20 @@ static int changes_pass(const ChangesCtx *args)
 
 int cli_document_change_find(const CliChangeCfg *args)
 {
-    ChangesPass pass = {
-        args->line, args->at == CLI_CHANGE_NONE, args->at, 0, {0u, 0u, 0u, 0u}, 0u, 0u, 0, {0u, 0u, 0u, 0u}, NULL, 0ULL,
-        0u};
+    ChangesPass pass = {args->line,
+                        args->at == CLI_CHANGE_NONE,
+                        args->at,
+                        0,
+                        {0u, 0u, 0u, 0u},
+                        0u,
+                        0u,
+                        0,
+                        {0u, 0u, 0u, 0u},
+                        EMBED_NULL,
+                        0ULL,
+                        0u};
     const int has = EMBED_CALL(changes_pass, ChangesCtx, .key = args->key, .pass = &pass);
-    if (args->count_out != NULL)
+    if (args->count_out != EMBED_NULL)
     {
         *args->count_out = has ? pass.count : 0u;
     }
@@ -118,11 +127,11 @@ int cli_document_change_find(const CliChangeCfg *args)
     {
         return 0;
     }
-    if (args->change_out != NULL)
+    if (args->change_out != EMBED_NULL)
     {
         *args->change_out = pass.change;
     }
-    if (args->at_out != NULL)
+    if (args->at_out != EMBED_NULL)
     {
         *args->at_out = pass.found_at;
     }
@@ -239,7 +248,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
         bytes += (3ULL * count) + 1ULL;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("document-changes.not-enough-memory-revert"));
         return 0;
@@ -261,8 +270,9 @@ int cli_document_change_revert(const CliChangeCfg *args)
                          .count = &count);
         // the older line's units copied out into a cell of the temporary tier
         unsigned short *const units =
-            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_editor_owner) : NULL;
-        if (units != NULL)
+            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(*units), g_editor_owner)
+                            : EMBED_NULL;
+        if (units != EMBED_NULL)
         {
             (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = args->key, .line = line,
                              .count = &count, .dst = units, .capacity = count);
@@ -272,7 +282,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
             mmgr_line_put(&out, "\n");
         }
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &out, .units = units,
-                   .count = (units != NULL) ? count : 0ULL);
+                   .count = (units != EMBED_NULL) ? count : 0ULL);
         g_platform_guard->buf_release(units, g_editor_owner);
         if (!at_end)
         {
@@ -298,7 +308,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
     }
     // The text goes into a movable cell of this module with its 0, and the work cell goes back before the callback
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(length + 1ULL, g_editor_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         g_platform_guard->buf_release(text, g_editor_owner);
         mmgr_line_put(args->err_msg, command_line_message("document-changes.not-enough-memory-revert"));

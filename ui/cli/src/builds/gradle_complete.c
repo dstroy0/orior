@@ -57,8 +57,8 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
     char folder[PATH_MAX_LEN];
     EMBED_CALL(cli_gradle_root_internal.build_root, CliGradleRootCtx, .root = root, .path = path, .out = folder);
     // the catalogs of the build, a cell of this call, given back once the call has the path of the chosen one
-    CliGradleCatalogs *const catalogs = g_platform_guard->temporary_buf_alloc(sizeof(*catalogs), g_gradle_owner);
-    if (catalogs == NULL)
+    CliGradleCatalogs *const catalogs = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*catalogs), g_gradle_owner);
+    if (catalogs == EMBED_NULL)
     {
         return;
     }
@@ -90,7 +90,7 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
                                                     .size_pointer = &read, .owner = g_gradle_owner);
     CliVersionsAliases aliases;
     const int whole =
-        (catalog != NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
+        (catalog != EMBED_NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
         EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)catalog, .size = read) &&
         EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases, CliVersionCatalogTextSizeAliasesCtx,
                    .text = (const char *)catalog, .size = read, .aliases = &aliases);
@@ -112,7 +112,7 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
             {
                 continue;
             }
-            VerbaLinea value = {value_text, sizeof(value_text), 0ULL};
+            VerbaLinea value = {value_text, EMBED_SIZEOF(value_text), 0ULL};
             mmgr_line_put(&value, s_leads[one]);
             EMBED_CALL(cli_version_catalog_size_out_alias_internal.versions_accessor, CliVersionCatalogSizeOutAliasCtx,
                        .alias = aliases.text + alias->alias_at, .size = alias->alias_size, .out = &value);
@@ -127,8 +127,8 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
     }
     g_platform_guard->buf_release(aliases.text, g_versions_owner);
     g_platform_guard->buf_release(aliases.alias, g_versions_owner);
-    aliases.alias = NULL;
-    aliases.text = NULL;
+    aliases.alias = EMBED_NULL;
+    aliases.text = EMBED_NULL;
     aliases.count = 0u;
     aliases.used = 0u;
     aliases.capacity = 0u;
@@ -143,7 +143,7 @@ EMBED_INLINE int complete_settings(const GradleCompleteCtx *args)
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
     static const char s_settings[] = "settings.gradle";
-    for (unsigned int at = 0u; at < sizeof(s_settings) - 1u; at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_settings) - 1u; at += 1u)
     {
         // Explicit cast reads the byte as its code point
         const char one = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)name[at]});
@@ -180,7 +180,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     }
     // the bytes before the cursor, classed in a cell of their own, given back once the call reads the last of them
     unsigned char *const before = g_platform_guard->temporary_buf_alloc(args->at + 1ULL, g_gradle_owner);
-    if (before == NULL)
+    if (before == EMBED_NULL)
     {
         return;
     }
@@ -196,7 +196,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     {
         return;
     }
-    if (dot != NULL)
+    if (dot != EMBED_NULL)
     {
         const unsigned long long first = (unsigned long long)(dot - text);
         EMBED_CALL(complete_catalog, GradleCompleteCtx, .root = args->root, .path = args->path, .first = text + token,
@@ -218,7 +218,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     }
     CliGradleScript *const script =
         EMBED_CALL(cli_gradle_text_size_internal.read, CliGradleTextSizeCtx, .text = text, .size = size);
-    if (script == NULL)
+    if (script == EMBED_NULL)
     {
         return;
     }
@@ -253,8 +253,8 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
             1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text, .size = size, .byte = '\n');
         count = (count < CLI_GRADLE_LINES) ? count : CLI_GRADLE_LINES;
         unsigned int *const starts =
-            g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_gradle_owner);
-        if (starts != NULL)
+            g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(unsigned int), g_gradle_owner);
+        if (starts != EMBED_NULL)
         {
             CliBuildLines lines;
             // a count no more than CLI_GRADLE_LINES, which an unsigned int stores
@@ -269,7 +269,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     {
         const CliGradleBlock *const block = &script->block[inner];
         char block_name[1u << 12u];
-        const unsigned long long name_size = (block->name_size < sizeof(block_name)) ? block->name_size : 0ULL;
+        const unsigned long long name_size = (block->name_size < EMBED_SIZEOF(block_name)) ? block->name_size : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = block_name, .src = text + block->name, .bytes = (embed_word)name_size});
         block_name[name_size] = '\0';
         unsigned int count = 0u;

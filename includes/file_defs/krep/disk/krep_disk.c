@@ -35,7 +35,7 @@ int krep_store_taken(const char *path, const unsigned char **bytes, unsigned lon
 {
     *mapped = 1;
     *bytes = platform_file_mapped(path, size);
-    return *bytes != NULL;
+    return *bytes != EMBED_NULL;
 }
 
 int krep_store_whole(void)

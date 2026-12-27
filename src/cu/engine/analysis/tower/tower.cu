@@ -186,10 +186,10 @@ extern "C" void tower_resident_release(void)
     for (unsigned int at = TOWER_SLICES; at > 0u; at -= 1u)
     {
         tessera_job_given(*cells[at - 1u], TOWER_PLACE);
-        *cells[at - 1u] = NULL;
+        *cells[at - 1u] = EMBED_NULL;
     }
     resident->lanes = 0u;
-    resident->edge_table = NULL;
+    resident->edge_table = EMBED_NULL;
     resident->edge_entries = 0u;
 }
 
@@ -204,10 +204,10 @@ static int tower_edge_reserve(unsigned int entries, EngineError *error)
         {
             return 0;
         }
-        void *cell = NULL;
-        if (TOWER_CHECK(
-                tessera_job_persistent_taken((unsigned long long)entries * sizeof(unsigned int), TOWER_PLACE, &cell),
-                &resident->edge_table, error, ENGINE_ERROR_RESOURCE) == 0)
+        void *cell = EMBED_NULL;
+        if (TOWER_CHECK(tessera_job_persistent_taken((unsigned long long)entries * EMBED_SIZEOF(unsigned int),
+                                                     TOWER_PLACE, &cell),
+                        &resident->edge_table, error, ENGINE_ERROR_RESOURCE) == 0)
         {
             return 0;
         }
@@ -220,10 +220,10 @@ static int tower_edge_reserve(unsigned int entries, EngineError *error)
 
 static void tower_slices(embed_word lanes, unsigned long long bytes[TOWER_SLICES])
 {
-    bytes[0] = (unsigned long long)lanes * sizeof(int);
-    bytes[1] = (unsigned long long)lanes * sizeof(int);
-    bytes[2] = sizeof(unsigned int);
-    bytes[3] = sizeof(unsigned long long);
+    bytes[0] = (unsigned long long)lanes * EMBED_SIZEOF(int);
+    bytes[1] = (unsigned long long)lanes * EMBED_SIZEOF(int);
+    bytes[2] = EMBED_SIZEOF(unsigned int);
+    bytes[3] = EMBED_SIZEOF(unsigned long long);
 }
 
 EMBED_HOST_DEVICE void tower_edge_region(const TowerFloors *floors, const unsigned long long *extent,
@@ -257,7 +257,7 @@ EMBED_HOST_DEVICE void tower_edge_region(const TowerFloors *floors, const unsign
 
 // Allocation, edges, lifting and lowering
 
-static_assert(sizeof(embed_word) == sizeof(unsigned long long),
+static_assert(EMBED_SIZEOF(embed_word) == EMBED_SIZEOF(unsigned long long),
               "tower_reserve_bytes gives a count of lanes to an embed_word");
 
 // The cells taken once to contain `lanes`. Cells that already contain them stay as they are. Cells that contain less
@@ -332,7 +332,7 @@ int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned i
     for (unsigned int at = 0u; at < edge_count; at += 1u)
     {
         const TowerEdge *const edge = &edges[at];
-        if (!TOWER_CHECK((edge->forward != NULL) && (edge->index_bits >= 1u) &&
+        if (!TOWER_CHECK((edge->forward != EMBED_NULL) && (edge->index_bits >= 1u) &&
                              (edge->index_bits <= TOWER_EDGE_INDEX_BITS_MAX) && (edge->floor <= levels),
                          edge, error, ENGINE_ERROR_REQUEST))
         {
@@ -340,9 +340,9 @@ int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned i
         }
         const unsigned long long entries = 1ULL << edge->index_bits;
         unsigned char *const seen = (unsigned char *)platform_cell_cleared(
-            (unsigned long long)((embed_word)entries), (unsigned long long)(sizeof(unsigned char)),
+            (unsigned long long)((embed_word)entries), (unsigned long long)(EMBED_SIZEOF(unsigned char)),
             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-        if (!TOWER_CHECK(seen != NULL, edge, error, ENGINE_ERROR_RESOURCE))
+        if (!TOWER_CHECK(seen != EMBED_NULL, edge, error, ENGINE_ERROR_RESOURCE))
         {
             return 0;
         }
@@ -390,13 +390,13 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
             return 0;
         }
         const unsigned int *upload = edge->forward;
-        unsigned int *inverted = NULL;
+        unsigned int *inverted = EMBED_NULL;
         if (inverse != 0)
         {
             inverted = (unsigned int *)platform_cell_taken(
-                (unsigned long long)((embed_word)entries * sizeof(unsigned int)),
+                (unsigned long long)((embed_word)entries * EMBED_SIZEOF(unsigned int)),
                 (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-            if (!TOWER_CHECK(inverted != NULL, edge, error, ENGINE_ERROR_RESOURCE))
+            if (!TOWER_CHECK(inverted != EMBED_NULL, edge, error, ENGINE_ERROR_RESOURCE))
             {
                 return 0;
             }
@@ -406,9 +406,9 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
             }
             upload = inverted;
         }
-        ok = TOWER_CHECK(
-            tessera_job_crossed_into(resident->edge_table, upload, (unsigned long long)entries * sizeof(unsigned int)),
-            resident->edge_table, error, ENGINE_ERROR_RESOURCE);
+        ok = TOWER_CHECK(tessera_job_crossed_into(resident->edge_table, upload,
+                                                  (unsigned long long)entries * EMBED_SIZEOF(unsigned int)),
+                         resident->edge_table, error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
             PLATFORM_DEVICE_LAUNCH(tower_edge_kernel, tower_blocks(region.count), TOWER_THREADS, 0u,
@@ -422,13 +422,14 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
 
 extern "C" long tower_lift(const TowerLiftRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
-    if (!TOWER_CHECK(((request->device_lanes != NULL) || (request->device_values != NULL)) &&
-                         (request->coefficients != NULL) && (request->scratch != NULL) && (request->floors != NULL),
+    if (!TOWER_CHECK(((request->device_lanes != EMBED_NULL) || (request->device_values != EMBED_NULL)) &&
+                         (request->coefficients != EMBED_NULL) && (request->scratch != EMBED_NULL) &&
+                         (request->floors != EMBED_NULL),
                      request, error, ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
@@ -446,9 +447,9 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
     {
         return TOWER_ERROR;
     }
-    int ok = TOWER_CHECK(tessera_job_cleared(resident->flag, sizeof(unsigned int)), resident->flag, error,
+    int ok = TOWER_CHECK(tessera_job_cleared(resident->flag, EMBED_SIZEOF(unsigned int)), resident->flag, error,
                          ENGINE_ERROR_RESOURCE);
-    if ((ok != 0) && (request->device_values != NULL))
+    if ((ok != 0) && (request->device_values != EMBED_NULL))
     {
         PLATFORM_DEVICE_LAUNCH(tower_take_kernel, tower_blocks(lanes), TOWER_THREADS, 0u, request->device_values, lanes,
                                resident->coefficients, resident->flag);
@@ -484,7 +485,7 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
     }
     unsigned int overflow = 1u;
     ok = ok &&
-         TOWER_CHECK(tessera_job_crossed_out(&overflow, resident->flag, sizeof(unsigned int)), &overflow, error,
+         TOWER_CHECK(tessera_job_crossed_out(&overflow, resident->flag, EMBED_SIZEOF(unsigned int)), &overflow, error,
                      ENGINE_ERROR_RESOURCE) &&
          TOWER_CHECK(overflow == 0u, &overflow, error, ENGINE_ERROR_REQUEST);
     if (ok == 0)
@@ -499,11 +500,12 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
 
 extern "C" long tower_capacity(const unsigned long long extent[4], int **coefficients, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return TOWER_ERROR;
     }
-    if (!TOWER_CHECK((extent != NULL) && (coefficients != NULL), &coefficients, error, ENGINE_ERROR_REQUEST))
+    if (!TOWER_CHECK((extent != EMBED_NULL) && (coefficients != EMBED_NULL), &coefficients, error,
+                     ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
     }
@@ -519,12 +521,12 @@ extern "C" long tower_capacity(const unsigned long long extent[4], int **coeffic
 
 extern "C" long tower_lower(const TowerLowerRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
-    if (!TOWER_CHECK((request->mismatches != NULL) && (request->device_rebuilt != NULL), request, error,
+    if (!TOWER_CHECK((request->mismatches != EMBED_NULL) && (request->device_rebuilt != EMBED_NULL), request, error,
                      ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
@@ -564,21 +566,21 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
         ok = ok && tower_edge_run(request->edges, request->edge_count, floors, request->extent,
                                   (unsigned int)(level - 1u), 1, error);
     }
-    ok = ok && TOWER_CHECK(tessera_job_cleared(resident->mismatches, sizeof(unsigned long long)), resident->mismatches,
-                           error, ENGINE_ERROR_RESOURCE);
-    if ((ok != 0) && (request->device_lanes != NULL))
+    ok = ok && TOWER_CHECK(tessera_job_cleared(resident->mismatches, EMBED_SIZEOF(unsigned long long)),
+                           resident->mismatches, error, ENGINE_ERROR_RESOURCE);
+    if ((ok != 0) && (request->device_lanes != EMBED_NULL))
     {
         PLATFORM_DEVICE_LAUNCH(tower_differ_kernel, tower_blocks(lanes), TOWER_THREADS, 0u, resident->coefficients,
                                request->device_lanes, lanes, resident->mismatches);
         ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->mismatches, error);
     }
-    ok = ok &&
-         TOWER_CHECK(tessera_job_crossed_out(request->mismatches, resident->mismatches, sizeof(unsigned long long)),
-                     request->mismatches, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && TOWER_CHECK(
+                   tessera_job_crossed_out(request->mismatches, resident->mismatches, EMBED_SIZEOF(unsigned long long)),
+                   request->mismatches, error, ENGINE_ERROR_RESOURCE);
     // the scratch contains lanes ints. Its first half contains the lanes' 16-bit narrowing with room to spare
     unsigned short *const narrowed = (unsigned short *)resident->scratch;
     unsigned int outside = 1u;
-    ok = ok && TOWER_CHECK(tessera_job_cleared(resident->flag, sizeof(unsigned int)), resident->flag, error,
+    ok = ok && TOWER_CHECK(tessera_job_cleared(resident->flag, EMBED_SIZEOF(unsigned int)), resident->flag, error,
                            ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -587,14 +589,14 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
         ok = TOWER_STATUS_CHECK(!platform_device_waited(), narrowed, error);
     }
     ok = ok &&
-         TOWER_CHECK(tessera_job_crossed_out(&outside, resident->flag, sizeof(unsigned int)), &outside, error,
+         TOWER_CHECK(tessera_job_crossed_out(&outside, resident->flag, EMBED_SIZEOF(unsigned int)), &outside, error,
                      ENGINE_ERROR_RESOURCE) &&
          TOWER_CHECK(outside == 0u, &outside, error, ENGINE_ERROR_LOGIC);
-    if ((ok != 0) && (request->rebuilt != NULL))
+    if ((ok != 0) && (request->rebuilt != EMBED_NULL))
     {
-        ok = TOWER_CHECK(
-            tessera_job_crossed_out(request->rebuilt, narrowed, (unsigned long long)lanes * sizeof(unsigned short)),
-            request->rebuilt, error, ENGINE_ERROR_RESOURCE);
+        ok = TOWER_CHECK(tessera_job_crossed_out(request->rebuilt, narrowed,
+                                                 (unsigned long long)lanes * EMBED_SIZEOF(unsigned short)),
+                         request->rebuilt, error, ENGINE_ERROR_RESOURCE);
     }
     if (ok == 0)
     {

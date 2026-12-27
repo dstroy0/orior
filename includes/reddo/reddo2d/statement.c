@@ -21,7 +21,7 @@ StatementLine statement_line(const char *text, unsigned int length, unsigned int
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '\n');
     // the line end lies inside the text
-    const unsigned int stop = (end != NULL) ? (unsigned int)(end - text) : length;
+    const unsigned int stop = (end != EMBED_NULL) ? (unsigned int)(end - text) : length;
     const unsigned int front =
         (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = stop - at, .other = s_blanks);
     const unsigned int back =
@@ -39,7 +39,7 @@ unsigned int statement_sorted(void *records, unsigned int count, unsigned long l
         return 0u;
     }
     void *const spare = g_platform_guard->temporary_buf_alloc((unsigned long long)count * size, owner);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return REDDO2D_NONE;
     }
@@ -85,7 +85,7 @@ unsigned int statement_words_split(const char *text, unsigned int length, Statem
         {
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at + 1u, .cap = length - at - 1u, .byte = '"');
-            if (close == NULL)
+            if (close == EMBED_NULL)
             {
                 return REDDO2D_UNKNOWN;
             }
@@ -156,7 +156,7 @@ unsigned int statement_number(StatementWord word, double *value)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = word.text, .bytes = word.length);
     digits[word.length] = '\0';
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const double read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
     if (end != (digits + word.length))
     {
@@ -216,7 +216,7 @@ unsigned int statement_name_set(char *name, StatementWord word)
     return REDDO2D_READ;
 }
 
-// the row of the key of the word among the keys of the record, NULL where none has it
+// the row of the key of the word among the keys of the record, EMBED_NULL where none has it
 static const StatementKey *statement_key_found(const StatementRecord *record, StatementWord word)
 {
     for (unsigned int at = 0u; at < record->keys_count; at += 1u)
@@ -226,7 +226,7 @@ static const StatementKey *statement_key_found(const StatementRecord *record, St
             return &record->keys[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The words from `at` up to the next key put in the table of links, each as the place of the word in the text `text`.
@@ -236,7 +236,7 @@ static unsigned int statement_list_read(const char *text, const StatementWord *w
                                         unsigned int *at, const StatementRecord *record, unsigned int row)
 {
     const unsigned int first = *at;
-    while ((*at < count) && (statement_key_found(record, words[*at]) == NULL))
+    while ((*at < count) && (statement_key_found(record, words[*at]) == EMBED_NULL))
     {
         if (*record->links_count == record->links_room)
         {
@@ -309,7 +309,7 @@ unsigned int statement_keys_read(const char *text, const StatementWords *tables,
     while (at < count)
     {
         const StatementKey *const key = statement_key_found(record, words[at]);
-        if (key == NULL)
+        if (key == EMBED_NULL)
         {
             return REDDO2D_UNKNOWN;
         }
@@ -371,11 +371,11 @@ void statement_float_put(VerbaLinea *out, double value)
     double read = 0.0;
     for (unsigned int count = STATEMENT_FLOAT_LEAST; !whole && (count <= STATEMENT_FLOAT_MOST); count += 1u)
     {
-        VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
+        VerbaLinea line = mmgr_line_over(digits, EMBED_SIZEOF(digits));
         // a sum with 0 gives a zero with no sign
         mmgr_line_general(&line, value + 0.0, count, 0u, EMBED_FALSE);
         (void)mmgr_line_finish(&line);
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         // Spine holds each number as a float, and so the narrow of the read is the test of the digits
         read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
         whole = (float)read == (float)value;

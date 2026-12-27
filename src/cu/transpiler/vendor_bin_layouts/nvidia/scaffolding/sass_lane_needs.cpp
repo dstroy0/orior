@@ -78,10 +78,10 @@ static unsigned int lane_assembles(const char *lane_text, unsigned long long len
         const void *const ended =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = &lane_text[at], .bytes = (embed_word)(length - at), .val = '\n');
         const unsigned long long stop =
-            (ended != NULL) ? (unsigned long long)((const char *)ended - lane_text) : length;
+            (ended != EMBED_NULL) ? (unsigned long long)((const char *)ended - lane_text) : length;
         // the line and its newline, cut where it passes the room of a line
         char line[LANE_LINE_BYTES];
-        VerbaLinea line_text = mmgr_line_over(line, sizeof(line));
+        VerbaLinea line_text = mmgr_line_over(line, EMBED_SIZEOF(line));
         (void)mmgr_line_put_n(&line_text, &lane_text[at], (embed_word)(stop - at));
         mmgr_line_ch(&line_text, '\n');
         const embed_word size = mmgr_line_finish(&line_text);
@@ -89,12 +89,12 @@ static unsigned int lane_assembles(const char *lane_text, unsigned long long len
         // a label, a note, a directive and a blank line are not instructions and assemble to nothing
         const int instruction =
             (character < (size - 1u)) && (line[character] != '.') && (line[character] != '/') &&
-            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = size, .byte = ':') == NULL) &&
-            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = size, .byte = '`') == NULL);
+            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = size, .byte = ':') == EMBED_NULL) &&
+            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = size, .byte = '`') == EMBED_NULL);
         if (instruction != 0)
         {
             lines += 1u;
-            if (sass_assemble_lines(&s_machine, line, SASS_CONTROL_SAFE, code, sizeof(code)) == 0u)
+            if (sass_assemble_lines(&s_machine, line, SASS_CONTROL_SAFE, code, EMBED_SIZEOF(code)) == 0u)
             {
                 if (first[0] == '\0')
                 {
@@ -128,10 +128,10 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     }
     *positioned += 1u;
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int places = 0u;
     SassTarget *const generator = sass_target();
-    if ((generator == NULL) || (generator->decided(&loaded.layout, &places, &items) == 0))
+    if ((generator == EMBED_NULL) || (generator->decided(&loaded.layout, &places, &items) == 0))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -167,21 +167,21 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     platform_text_begun(&text, LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     const int wrote = generator->program(&loaded.layout, &target, "", &text, &lane_places, &live);
     const unsigned long long length = (wrote != 0) ? platform_text_size(&text) : 0ULL;
-    const char *const lane_text = (length != 0ULL) ? platform_text_bytes(&text) : NULL;
+    const char *const lane_text = (length != 0ULL) ? platform_text_bytes(&text) : EMBED_NULL;
     unsigned int lines = 0u;
     // each line's end found by a jump to the next newline, and the count is the jumps that find one
     const char *line_at = lane_text;
-    while (line_at != NULL)
+    while (line_at != EMBED_NULL)
     {
         const char *const line_end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line_at,
                                                 .cap = (embed_word)((lane_text + length) - line_at), .byte = '\n');
-        lines += (line_end != NULL) ? 1u : 0u;
-        line_at = (line_end != NULL) ? (line_end + 1) : NULL;
+        lines += (line_end != EMBED_NULL) ? 1u : 0u;
+        line_at = (line_end != EMBED_NULL) ? (line_end + 1) : EMBED_NULL;
     }
     unsigned int refused = 0u;
     char first[LANE_FIRST_BYTES] = {0};
     const unsigned int instructions =
-        ((s_machine_read != 0) && (lane_text != NULL)) ? lane_assembles(lane_text, length, &refused, first) : 0u;
+        ((s_machine_read != 0) && (lane_text != EMBED_NULL)) ? lane_assembles(lane_text, length, &refused, first) : 0u;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -191,7 +191,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
         mmgr_line_put(output_line, " steps, ");
         mmgr_line_decimal_columns(output_line, item_count, 5u);
         mmgr_line_put(output_line, " items, lane_text ");
-        mmgr_line_put(output_line, (lane_text == NULL) ? "REFUSED" : "written");
+        mmgr_line_put(output_line, (lane_text == EMBED_NULL) ? "REFUSED" : "written");
         mmgr_line_put(output_line, ", ");
         mmgr_line_decimal(output_line, lines, 1u);
         mmgr_line_put(output_line, " lines, ");
@@ -206,7 +206,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     }
     // the first lane, written out whole, so that a reader can see what a form that writes nothing leaves behind
     static int dumped;
-    if ((dumped == 0) && (lane_text != NULL))
+    if ((dumped == 0) && (lane_text != EMBED_NULL))
     {
         dumped = (qry_member_written("build/sass_lane_needs/lane_text.sass", lane_text, length) != 0ULL);
     }
@@ -219,8 +219,8 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     SassTarget *const generator = sass_target();
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
-    if (rules == NULL)
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(1) : EMBED_NULL;
+    if (rules == EMBED_NULL)
     {
         return 1;
     }
@@ -259,10 +259,10 @@ int program_main(int argc, char **argv)
         // the two tables the program reads through, sized as the host oracle sizes them
         // both tables end with this pass: cells of the temporary tier
         unsigned int *const wide =
-            (unsigned int *)platform_cell_taken((unsigned long long)(512u * sizeof(unsigned int)),
+            (unsigned int *)platform_cell_taken((unsigned long long)(512u * EMBED_SIZEOF(unsigned int)),
                                                 (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const narrow =
-            (unsigned int *)platform_cell_taken((unsigned long long)(4096u * sizeof(unsigned int)),
+            (unsigned int *)platform_cell_taken((unsigned long long)(4096u * EMBED_SIZEOF(unsigned int)),
                                                 (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         host_tables(&program, wide, narrow);
         lane_decide(&program, reuse, queried, &positioned);
@@ -282,7 +282,7 @@ int program_main(int argc, char **argv)
     // SASS answers 0 to program_unit_written. Its resident reaches it already built, in the cubin of the own compiler
     // of the part, and the program writes the lane into that. A count of such a form as a blocker reads the item list
     // of the lane. The question is what program() puts to the ruleset
-    const int writes_unit = (generator != NULL) && generator->program_unit_written();
+    const int writes_unit = (generator != EMBED_NULL) && generator->program_unit_written();
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,

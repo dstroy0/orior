@@ -46,9 +46,9 @@ struct TesseraServiceCfg
     VerbaLinea *err_msg;
 };
 
-// A program that a job runs, and waits for: its words, the program first and NULL after the last. Where `out` is NULL,
-// the job's account hears each line that it prints. Else its output goes into `out`, sized for `capacity`, with a 0
-// after it
+// A program that a job runs, and waits for: its words, the program first and EMBED_NULL after the last. Where `out` is
+// EMBED_NULL, the job's account hears each line that it prints. Else its output goes into `out`, sized for `capacity`,
+// with a 0 after it
 struct TesseraServiceRunCfg
 {
     const TesseraServiceCfg *job;

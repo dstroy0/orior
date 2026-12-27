@@ -105,7 +105,7 @@ EMBED_INLINE int tar_append(const DeployTarCtx *args)
 EMBED_INLINE int tar_pax(const DeployTarCtx *args)
 {
     char record[PATH_MAX_LEN + 16u];
-    VerbaLinea record_line = {record, sizeof(record), 0ULL};
+    VerbaLinea record_line = {record, EMBED_SIZEOF(record), 0ULL};
     mmgr_line_put(&record_line, " path=");
     mmgr_line_put(&record_line, args->name);
     mmgr_line_ch(&record_line, '\n');
@@ -114,7 +114,7 @@ EMBED_INLINE int tar_pax(const DeployTarCtx *args)
     for (;;)
     {
         char digits[24];
-        VerbaLinea digits_line = {digits, sizeof(digits), 0ULL};
+        VerbaLinea digits_line = {digits, EMBED_SIZEOF(digits), 0ULL};
         mmgr_line_decimal(&digits_line, length, 1u);
         if (digits_line.at + record_line.at == length)
         {
@@ -123,7 +123,7 @@ EMBED_INLINE int tar_pax(const DeployTarCtx *args)
         length = digits_line.at + record_line.at;
     }
     char pax[PATH_MAX_LEN + 48u];
-    VerbaLinea pax_line = {pax, sizeof(pax), 0ULL};
+    VerbaLinea pax_line = {pax, EMBED_SIZEOF(pax), 0ULL};
     mmgr_line_decimal(&pax_line, length, 1u);
     mmgr_line_put_n(&pax_line, record, record_line.at);
     unsigned char header[CLI_DEPLOY_BLOCK];
@@ -131,7 +131,7 @@ EMBED_INLINE int tar_pax(const DeployTarCtx *args)
                .size = pax_line.at, .mode = 0644u, .time = args->time, .type = 'x');
     return mmgr_line_ok(&pax_line) &&
            EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run, .path = args->path,
-                      .bytes = header, .size = sizeof(header)) &&
+                      .bytes = header, .size = EMBED_SIZEOF(header)) &&
            EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run, .path = args->path, .bytes = pax,
                       .size = pax_line.at);
 }
@@ -178,14 +178,14 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
             continue;
         }
         char full[(2u * PATH_MAX_LEN) + 2u];
-        VerbaLinea full_line = {full, sizeof(full), 0ULL};
+        VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
         EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .work = args->work, .run = args->run,
                    .index = index, .out = &full_line);
         mmgr_line_finish(&full_line);
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                       .size_pointer = &size, .owner = g_deploy_owner);
-        if (bytes == NULL)
+        if (bytes == EMBED_NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-read",
                                                    .out = args->err_msg,
@@ -201,7 +201,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                              EMBED_CALL(tar_pax, DeployTarCtx, .work = args->work, .run = args->run, .path = args->path,
                                         .name = file->path, .time = args->time)) &&
                             EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run,
-                                       .path = args->path, .bytes = header, .size = sizeof(header)) &&
+                                       .path = args->path, .bytes = header, .size = EMBED_SIZEOF(header)) &&
                             EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run,
                                        .path = args->path, .bytes = bytes, .size = size);
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);
@@ -216,7 +216,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
         }
     }
     if (!EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->path, .bytes = s_zeros,
-                    .size = sizeof(s_zeros), .fresh = 0))
+                    .size = EMBED_SIZEOF(s_zeros), .fresh = 0))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
                                                .out = args->err_msg,

@@ -10,19 +10,19 @@
 
 int frame_kernel_read(const unsigned char **code, unsigned int *places, unsigned int *registers)
 {
-    const unsigned char *kernel = NULL;
+    const unsigned char *kernel = EMBED_NULL;
     unsigned long long kernel_size = 0ULL;
     KernelBlobHead head;
-    if (!qry_member_blob(KERNEL_BLOB_NAME, &kernel, &kernel_size, NULL) || (kernel_size < sizeof(head)))
+    if (!qry_member_blob(KERNEL_BLOB_NAME, &kernel, &kernel_size, EMBED_NULL) || (kernel_size < EMBED_SIZEOF(head)))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = kernel, .bytes = sizeof(head));
-    if ((head.places == 0u) || ((kernel_size - sizeof(head)) < (16ULL * head.places)))
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = kernel, .bytes = EMBED_SIZEOF(head));
+    if ((head.places == 0u) || ((kernel_size - EMBED_SIZEOF(head)) < (16ULL * head.places)))
     {
         return 0;
     }
-    *code = kernel + sizeof(head);
+    *code = kernel + EMBED_SIZEOF(head);
     *places = head.places;
     *registers = head.registers;
     return 1;
@@ -97,7 +97,7 @@ int identity_frame(const char *engine, const char *answers, const char *ksc, con
 {
     (void)engine;
     (void)answers;
-    const unsigned char *code = NULL;
+    const unsigned char *code = EMBED_NULL;
     unsigned int places = 0u;
     unsigned int registers = 0u;
     if (!frame_kernel_read(&code, &places, &registers))
@@ -170,7 +170,7 @@ int identity_frame(const char *engine, const char *answers, const char *ksc, con
     for (unsigned int place = 0u; place < s_question.cases; place += 1u)
     {
         const unsigned int at = s_frame_places[place];
-        VerbaLinea buffer_line = mmgr_line_over(s_frame_answers[at], sizeof(s_frame_answers[at]));
+        VerbaLinea buffer_line = mmgr_line_over(s_frame_answers[at], EMBED_SIZEOF(s_frame_answers[at]));
         mmgr_line_hex(&buffer_line, s_question.answered[place], 1u);
         (void)mmgr_line_finish(&buffer_line);
         s_reference.answer[at] = s_frame_answers[at];
@@ -188,7 +188,7 @@ int identity_frame(const char *engine, const char *answers, const char *ksc, con
     }
     run_channel_close();
     char row[64];
-    VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
+    VerbaLinea row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
     mmgr_line_put(&row_line, "run answers ");
     mmgr_line_hex(&row_line, from, 8u);
     mmgr_line_put(&row_line, " opening least");

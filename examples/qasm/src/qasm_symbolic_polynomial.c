@@ -47,7 +47,7 @@ int qasm_text_exponent(QasmText *builder, int exponent)
 void qasm_polynomial_release(QasmPolynomial *polynomial)
 {
     platform_cell_released(polynomial->coefficients, platform_place_g_program_owner);
-    polynomial->coefficients = NULL;
+    polynomial->coefficients = EMBED_NULL;
     polynomial->count = 0u;
     polynomial->low = 0;
 }
@@ -57,7 +57,7 @@ long qasm_polynomial_alloc(long long low, unsigned long long count, QasmPolynomi
 {
     polynomial->low = 0;
     polynomial->count = 0u;
-    polynomial->coefficients = NULL;
+    polynomial->coefficients = EMBED_NULL;
     // the bound is a positive int. It widens to long long exactly and re-signs to unsigned long long exactly
     const long long max = (long long)QASM_EXPONENT_MAX;
     const int count_ok = (count <= (unsigned long long)max);
@@ -76,8 +76,8 @@ long qasm_polynomial_alloc(long long low, unsigned long long count, QasmPolynomi
     // call with the polynomial, until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
     QasmNumber *const coefficients = (QasmNumber *)platform_cell_taken(
-        (embed_word)count * sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (QASM_CHECK(coefficients != NULL, polynomial, error, ENGINE_ERROR_RESOURCE) == 0)
+        (embed_word)count * EMBED_SIZEOF(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (QASM_CHECK(coefficients != EMBED_NULL, polynomial, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
@@ -115,7 +115,7 @@ void qasm_polynomial_trim(QasmPolynomial *polynomial)
     {
         // an unsigned int count widens to embed_word exactly
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &polynomial->coefficients[0],
-                   .src = &polynomial->coefficients[first], .bytes = (embed_word)length * sizeof(QasmNumber));
+                   .src = &polynomial->coefficients[first], .bytes = (embed_word)length * EMBED_SIZEOF(QasmNumber));
     }
     // first is below the count, and low + first stays within the exponent bound the allocation checked
     polynomial->low += (int)first;

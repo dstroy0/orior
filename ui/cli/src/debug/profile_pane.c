@@ -105,7 +105,7 @@ typedef struct
 EMBED_INLINE void profile_status_set(const ProfilePaneCtx *args)
 {
     const unsigned long long length =
-        (args->length < sizeof(s_pane.status)) ? args->length : (sizeof(s_pane.status) - 1ULL);
+        (args->length < EMBED_SIZEOF(s_pane.status)) ? args->length : (EMBED_SIZEOF(s_pane.status) - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = s_pane.status, .src = args->text, .bytes = length});
     s_pane.status[length] = '\0';
     s_pane.status_length = length;
@@ -123,20 +123,20 @@ EMBED_INLINE void profile_status_line(const ProfilePaneCtx *args)
 EMBED_INLINE const char *profile_file_name(void)
 {
     const char *const slash =
-        cellul.chr_last(&(CatenaFinitaCfg){.src = s_pane.file, .cap = sizeof(s_pane.file), .byte = '/'});
-    return (slash != NULL) ? slash + 1 : s_pane.file;
+        cellul.chr_last(&(CatenaFinitaCfg){.src = s_pane.file, .cap = EMBED_SIZEOF(s_pane.file), .byte = '/'});
+    return (slash != EMBED_NULL) ? slash + 1 : s_pane.file;
 }
 
 // the status line of a run that goes on or that ended: the file, its looks and its seconds
 EMBED_INLINE void profile_status_counted(const ProfilePaneCtx *args)
 {
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     // the count of samples and the count of stacks dropped, each with its own singular and plural
     char samples[PROFILE_PANE_COUNT_TEXT];
     char dropped[PROFILE_PANE_COUNT_TEXT];
-    VerbaLinea samples_line = {samples, sizeof(samples), 0ULL};
-    VerbaLinea dropped_line = {dropped, sizeof(dropped), 0ULL};
+    VerbaLinea samples_line = {samples, EMBED_SIZEOF(samples), 0ULL};
+    VerbaLinea dropped_line = {dropped, EMBED_SIZEOF(dropped), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = (s_pane.samples == 1ULL) ? "profile-pane.sample" : "profile-pane.samples",
                       .out = &samples_line,
@@ -193,10 +193,11 @@ EMBED_INLINE void profile_seconds_read(const ProfilePaneCtx *args)
     const char *const point = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = length, .byte = '.'});
     // the number's whole part with one digit after its point, where it has one
     const unsigned long long kept =
-        (point != NULL)
+        (point != EMBED_NULL)
             ? (unsigned long long)(point - text) + ((length > (unsigned long long)(point - text) + 1ULL) ? 2ULL : 0ULL)
             : length;
-    const unsigned long long bytes = (kept < sizeof(s_pane.seconds)) ? kept : (sizeof(s_pane.seconds) - 1ULL);
+    const unsigned long long bytes =
+        (kept < EMBED_SIZEOF(s_pane.seconds)) ? kept : (EMBED_SIZEOF(s_pane.seconds) - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = s_pane.seconds, .src = text, .bytes = bytes});
     s_pane.seconds[bytes] = '\0';
 }
@@ -232,7 +233,7 @@ EMBED_INLINE void profile_stack_walk(const ProfilePaneCtx *args)
     {
         const char *const newline =
             cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = (unsigned long long)(end - at), .byte = '\n'});
-        const char *const line_end = (newline != NULL) ? newline : end;
+        const char *const line_end = (newline != EMBED_NULL) ? newline : end;
         // the line lies inside the stack's bytes
         const unsigned long long bytes = (unsigned long long)(line_end - at);
         if (bytes >= CLI_PROFILE_LABEL)
@@ -260,7 +261,7 @@ EMBED_INLINE void profile_stack_walk(const ProfilePaneCtx *args)
         }
         else
         {
-            const int last = (newline == NULL) || (newline + 1 >= end);
+            const int last = (newline == EMBED_NULL) || (newline + 1 >= end);
             unsigned int place = 0u;
             // a function that the stack holds above this frame counts once for the stack, and its own time here
             const int held =
@@ -281,7 +282,7 @@ EMBED_INLINE void profile_stack_walk(const ProfilePaneCtx *args)
             }
             args->functions[place].self += (last && !args->memory) ? args->value : 0ULL;
         }
-        at = line_end + ((newline != NULL) ? 1 : 0);
+        at = line_end + ((newline != EMBED_NULL) ? 1 : 0);
     }
     if (!args->on && (matched == s_pane.zooms))
     {
@@ -343,11 +344,11 @@ static int profile_by_time(const void *one, const void *other)
 // the table's cell given back, with the table empty
 EMBED_INLINE void profile_table_empty(void)
 {
-    if (s_pane.functions != NULL)
+    if (s_pane.functions != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pane.functions, g_profile_pane_owner);
     }
-    s_pane.functions = NULL;
+    s_pane.functions = EMBED_NULL;
     s_pane.function_count = 0u;
 }
 
@@ -363,13 +364,13 @@ static void profile_table_build(void)
         s_pane.zoom_time[at] = 0ULL;
         s_pane.zoom_memory[at] = 0ULL;
     }
-    if (s_pane.counts == NULL)
+    if (s_pane.counts == EMBED_NULL)
     {
         return;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(s_pane.counts_size + 1ULL, g_profile_pane_owner);
-    if ((text == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                              .cell = s_pane.counts, .offset = 0ULL, .dst = text, .bytes = s_pane.counts_size}))
+    if ((text == EMBED_NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                                    .cell = s_pane.counts, .offset = 0ULL, .dst = text, .bytes = s_pane.counts_size}))
     {
         g_platform_guard->buf_release(text, g_profile_pane_owner);
         return;
@@ -377,7 +378,7 @@ static void profile_table_build(void)
     text[s_pane.counts_size] = '\0';
     Json json = {0};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = text,
                    .size = s_pane.counts_size, .err_msg = &err_msg, .owner = g_profile_pane_owner);
@@ -394,20 +395,20 @@ static void profile_table_build(void)
         EMBED_CALL(profile_stacks_walk, ProfilePaneCtx, .json = &json, .node = counts, .name = "memory", .memory = 1,
                    .count_out = &frames);
         ProfileFunction *const functions =
-            (frames != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)frames * sizeof(ProfileFunction),
-                                                                   g_profile_pane_owner)
-                           : NULL;
+            (frames != 0u) ? g_platform_guard->temporary_buf_alloc(
+                                 (unsigned long long)frames * EMBED_SIZEOF(ProfileFunction), g_profile_pane_owner)
+                           : EMBED_NULL;
         // the chain's totals count where no frame is below it, with no room for a function
         unsigned int filled = 0u;
-        const unsigned int capacity = (functions != NULL) ? frames : 0u;
+        const unsigned int capacity = (functions != EMBED_NULL) ? frames : 0u;
         EMBED_CALL(profile_stacks_walk, ProfilePaneCtx, .json = &json, .node = counts, .name = "time", .on = 1,
                    .functions = functions, .capacity = capacity, .count_out = &filled);
         EMBED_CALL(profile_stacks_walk, ProfilePaneCtx, .json = &json, .node = counts, .name = "memory", .memory = 1,
                    .on = 1, .functions = functions, .capacity = capacity, .count_out = &filled);
-        if (functions != NULL)
+        if (functions != EMBED_NULL)
         {
             sort_records(&(SortRecordsCfg){
-                .base = functions, .count = filled, .size = sizeof(ProfileFunction), .order = profile_by_label});
+                .base = functions, .count = filled, .size = EMBED_SIZEOF(ProfileFunction), .order = profile_by_label});
             unsigned int joined = 0u;
             for (unsigned int at = 0u; at < filled; at += 1u)
             {
@@ -425,17 +426,17 @@ static void profile_table_build(void)
                 joined += 1u;
             }
             sort_records(&(SortRecordsCfg){
-                .base = functions, .count = joined, .size = sizeof(ProfileFunction), .order = profile_by_time});
-            const unsigned long long bytes = (unsigned long long)joined * sizeof(ProfileFunction);
+                .base = functions, .count = joined, .size = EMBED_SIZEOF(ProfileFunction), .order = profile_by_time});
+            const unsigned long long bytes = (unsigned long long)joined * EMBED_SIZEOF(ProfileFunction);
             const CarcerMovableEntry *const cell =
-                (joined != 0u) ? g_platform_guard->movable_buf_alloc(bytes, g_profile_pane_owner) : NULL;
-            if ((cell != NULL) && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                                      .cell = cell, .offset = 0ULL, .src = functions, .bytes = bytes}))
+                (joined != 0u) ? g_platform_guard->movable_buf_alloc(bytes, g_profile_pane_owner) : EMBED_NULL;
+            if ((cell != EMBED_NULL) && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                                            .cell = cell, .offset = 0ULL, .src = functions, .bytes = bytes}))
             {
                 s_pane.functions = cell;
                 s_pane.function_count = joined;
             }
-            else if (cell != NULL)
+            else if (cell != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_release(cell, g_profile_pane_owner);
             }
@@ -451,9 +452,9 @@ EMBED_INLINE int profile_function_at(const ProfilePaneCtx *args)
 {
     return (args->count < s_pane.function_count) &&
            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_pane.functions,
-                                                                  .offset = args->count * sizeof(ProfileFunction),
+                                                                  .offset = args->count * EMBED_SIZEOF(ProfileFunction),
                                                                   .dst = args->functions,
-                                                                  .bytes = sizeof(ProfileFunction)});
+                                                                  .bytes = EMBED_SIZEOF(ProfileFunction)});
 }
 
 // the share `value` of the run's looks written as a percent with a tenth
@@ -494,16 +495,16 @@ EMBED_INLINE void profile_row_made(const ProfilePaneCtx *args)
     row->depth = args->depth;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->label, .cap = CLI_PROFILE_LABEL});
     const char *const tab = cellul.chr(&(CatenaFinitaCfg){.src = args->label, .cap = length, .byte = '\t'});
-    const char *const file = (tab != NULL) ? tab + 1 : args->label + length;
+    const char *const file = (tab != EMBED_NULL) ? tab + 1 : args->label + length;
     const char *const tab_line = cellul.chr(
         &(CatenaFinitaCfg){.src = file, .cap = (unsigned long long)(args->label + length - file), .byte = '\t'});
-    const char *const line = (tab_line != NULL) ? tab_line + 1 : args->label + length;
+    const char *const line = (tab_line != EMBED_NULL) ? tab_line + 1 : args->label + length;
     // the parts lie inside the label, and each is shorter than the row's texts
-    row->text_length = (unsigned long long)(((tab != NULL) ? tab : args->label + length) - args->label);
+    row->text_length = (unsigned long long)(((tab != EMBED_NULL) ? tab : args->label + length) - args->label);
     memor.cpy(&(MemoriaCfg){.dst = row->text, .src = args->label, .bytes = row->text_length});
     row->text[row->text_length] = '\0';
     const unsigned long long file_length =
-        (unsigned long long)(((tab_line != NULL) ? tab_line : args->label + length) - file);
+        (unsigned long long)(((tab_line != EMBED_NULL) ? tab_line : args->label + length) - file);
     memor.cpy(&(MemoriaCfg){.dst = row->path, .src = file, .bytes = file_length});
     row->path[file_length] = '\0';
     // The profiler writes a file of the tree from the tree's top, and any other as it came. A name in angle brackets is
@@ -513,12 +514,12 @@ EMBED_INLINE void profile_row_made(const ProfilePaneCtx *args)
     const unsigned long long number = cellul.to_ulong(&(TransfiguroCfg){.src = line});
     // Explicit cast narrows a line of a source file, far inside an unsigned int
     row->line = (number != 0ULL) ? (unsigned int)(number - 1ULL) : 0u;
-    VerbaLinea second = {row->second, sizeof(row->second), 0ULL};
+    VerbaLinea second = {row->second, EMBED_SIZEOF(row->second), 0ULL};
     mmgr_line_put_n(&second, file, file_length);
     mmgr_line_ch(&second, ':');
     mmgr_line_put(&second, line);
     row->second_length = mmgr_line_finish(&second);
-    VerbaLinea third = {row->third, sizeof(row->third), 0ULL};
+    VerbaLinea third = {row->third, EMBED_SIZEOF(row->third), 0ULL};
     EMBED_CALL(profile_percent_put, ProfilePaneCtx, .line = &third, .value = args->time);
     if (args->type == CLI_PROFILE_ROW_FUNCTION)
     {
@@ -557,7 +558,7 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
 {
     Json json = {0};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
                    .size = args->length, .err_msg = &err_msg, .owner = g_profile_pane_owner);
@@ -567,7 +568,7 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
                                                            .json_read = &json, .object = root, .name = "type"),
                                         .length_pointer = &type_length);
     int changed = 0;
-    if ((type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "output", .cap = 8ULL}))
+    if ((type != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "output", .cap = 8ULL}))
     {
         const unsigned int error = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                               .object = root, .name = "error");
@@ -579,21 +580,21 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
                        .length_pointer = &length);
         if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = error,
                        .type = CFG_JSON_TRUE) &&
-            (line != NULL) && (length != 0ULL))
+            (line != EMBED_NULL) && (length != 0ULL))
         {
             const unsigned long long kept =
-                (length < sizeof(s_pane.error_line)) ? length : (sizeof(s_pane.error_line) - 1ULL);
+                (length < EMBED_SIZEOF(s_pane.error_line)) ? length : (EMBED_SIZEOF(s_pane.error_line) - 1ULL);
             memor.cpy(&(MemoriaCfg){.dst = s_pane.error_line, .src = line, .bytes = kept});
             s_pane.error_line[kept] = '\0';
         }
     }
-    else if ((type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "counts", .cap = 8ULL}))
+    else if ((type != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "counts", .cap = 8ULL}))
     {
         const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(args->length, g_profile_pane_owner);
-        if ((cell != NULL) && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                                  .cell = cell, .offset = 0ULL, .src = args->text, .bytes = args->length}))
+        if ((cell != EMBED_NULL) && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                                        .cell = cell, .offset = 0ULL, .src = args->text, .bytes = args->length}))
         {
-            if (s_pane.counts != NULL)
+            if (s_pane.counts != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_release(s_pane.counts, g_profile_pane_owner);
             }
@@ -603,12 +604,12 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
             EMBED_CALL(profile_status_counted, ProfilePaneCtx, .count = 0ULL);
             changed = 1;
         }
-        else if (cell != NULL)
+        else if (cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(cell, g_profile_pane_owner);
         }
     }
-    else if ((type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "done", .cap = 8ULL}))
+    else if ((type != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "done", .cap = 8ULL}))
     {
         s_pane.running = 0;
         const unsigned long long code =
@@ -620,7 +621,7 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
         else
         {
             char text[ERR_MSG_MAX_LEN];
-            VerbaLinea line = {text, sizeof(text), 0ULL};
+            VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "profile-pane.ended-error",
                                                    .out = &line,
                                                    .names = (const char *const[]){"profile_file_name"},
@@ -646,17 +647,18 @@ static void profile_emitted(const EachJsonSizeCfg *args)
 {
     // Explicit cast reads the context as the number of the run that the sink reports for
     const ProfileEventHead head = {(unsigned long long)(embed_word)args->context, args->size};
-    const unsigned long long bytes = sizeof(head) + head.size + 1ULL;
+    const unsigned long long bytes = EMBED_SIZEOF(head) + head.size + 1ULL;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_profile_pane_owner);
     static const char s_end = '\0';
     const int written =
-        (cell != NULL) &&
+        (cell != EMBED_NULL) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) &&
-        ((head.size == 0ULL) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                                    .cell = cell, .offset = sizeof(head), .src = args->json, .bytes = head.size})) &&
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)}) &&
+        ((head.size == 0ULL) ||
+         g_platform_guard->movable_buf_write(
+             &(CarcerMovableCfg){.cell = cell, .offset = EMBED_SIZEOF(head), .src = args->json, .bytes = head.size})) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
+            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = EMBED_SIZEOF(s_end)});
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_profile_pane_owner);
@@ -680,24 +682,24 @@ static void profile_emitted(const EachJsonSizeCfg *args)
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_event_turnstiles, address, &s_events,
                      stamp, (void *)(embed_word)cell, &found);
-    if (s_pane.woken != NULL)
+    if (s_pane.woken != EMBED_NULL)
     {
         s_pane.woken();
     }
 }
 
-// The cell of the next report on the ring, which the step pops, and its place released. The cell, or NULL where no
-// report waits. The caller gives the cell back
+// The cell of the next report on the ring, which the step pops, and its place released. The cell, or EMBED_NULL where
+// no report waits. The caller gives the cell back
 static const CarcerMovableEntry *profile_event_taken(void)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&s_events, s_event_taken, &stamp))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_event_turnstiles, address, &s_events,
                      stamp, &popped, &found);
@@ -712,15 +714,15 @@ static const CarcerMovableEntry *profile_event_taken(void)
 
 void cli_profile_pane_begin(const CliProfilePaneCfg *args)
 {
-    for (const CarcerMovableEntry *cell = profile_event_taken(); cell != NULL; cell = profile_event_taken())
+    for (const CarcerMovableEntry *cell = profile_event_taken(); cell != EMBED_NULL; cell = profile_event_taken())
     {
         (void)g_platform_guard->movable_buf_release(cell, g_profile_pane_owner);
     }
-    if (s_pane.counts != NULL)
+    if (s_pane.counts != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pane.counts, g_profile_pane_owner);
     }
-    s_pane.counts = NULL;
+    s_pane.counts = EMBED_NULL;
     s_pane.counts_size = 0ULL;
     profile_table_empty();
     s_pane.zooms = 0u;
@@ -748,21 +750,21 @@ int cli_profile_pane_step(const CliProfilePaneCfg *args)
 {
     (void)args;
     int changed = 0;
-    for (const CarcerMovableEntry *cell = profile_event_taken(); cell != NULL; cell = profile_event_taken())
+    for (const CarcerMovableEntry *cell = profile_event_taken(); cell != EMBED_NULL; cell = profile_event_taken())
     {
         ProfileEventHead head = {0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
-        const unsigned long long bytes = sizeof(head) + head.size + 1ULL;
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
+        const unsigned long long bytes = EMBED_SIZEOF(head) + head.size + 1ULL;
         char *const read = (head.run == EMBED_ATOMIC_LOAD(&s_pane.run))
                                ? g_platform_guard->temporary_buf_alloc(bytes, g_profile_pane_owner)
-                               : NULL;
-        if ((read != NULL) && g_platform_guard->movable_buf_read(
-                                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
+                               : EMBED_NULL;
+        if ((read != EMBED_NULL) && g_platform_guard->movable_buf_read(
+                                        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
         {
-            changed =
-                EMBED_CALL(profile_event_read, ProfilePaneCtx, .text = read + sizeof(head), .length = head.size) ||
-                changed;
+            changed = EMBED_CALL(profile_event_read, ProfilePaneCtx, .text = read + EMBED_SIZEOF(head),
+                                 .length = head.size) ||
+                      changed;
         }
         g_platform_guard->buf_release(read, g_profile_pane_owner);
         (void)g_platform_guard->movable_buf_release(cell, g_profile_pane_owner);
@@ -780,7 +782,7 @@ unsigned long long cli_profile_pane_deadline_ms(const CliProfilePaneCfg *args)
 unsigned int cli_profile_pane_rows(const CliProfilePaneCfg *args)
 {
     (void)args;
-    if (s_pane.counts == NULL)
+    if (s_pane.counts == EMBED_NULL)
     {
         return 1u;
     }
@@ -789,7 +791,7 @@ unsigned int cli_profile_pane_rows(const CliProfilePaneCfg *args)
 
 int cli_profile_pane_row(const CliProfilePaneCfg *args)
 {
-    if (s_pane.counts == NULL)
+    if (s_pane.counts == EMBED_NULL)
     {
         if (args->at != 0u)
         {
@@ -836,7 +838,7 @@ void cli_profile_pane_status(const CliProfilePaneCfg *args)
 
 int cli_profile_pane_start(const CliProfilePaneCfg *args)
 {
-    VerbaLinea file = {s_pane.file, sizeof(s_pane.file), 0ULL};
+    VerbaLinea file = {s_pane.file, EMBED_SIZEOF(s_pane.file), 0ULL};
     mmgr_line_put(&file, args->path);
     if (mmgr_line_finish(&file) == 0ULL)
     {
@@ -845,11 +847,11 @@ int cli_profile_pane_start(const CliProfilePaneCfg *args)
     }
     // the reports of a run before this one go back unread
     (void)EMBED_ATOMIC_ADD_32(&s_pane.run, 1u);
-    if (s_pane.counts != NULL)
+    if (s_pane.counts != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pane.counts, g_profile_pane_owner);
     }
-    s_pane.counts = NULL;
+    s_pane.counts = EMBED_NULL;
     s_pane.counts_size = 0ULL;
     profile_table_empty();
     s_pane.zooms = 0u;
@@ -857,7 +859,7 @@ int cli_profile_pane_start(const CliProfilePaneCfg *args)
     s_pane.seconds[0] = '\0';
     s_pane.error_line[0] = '\0';
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int started = cli_profile_start(&(CliProfileCfg){.root = args->root,
                                                            .file = args->path,
                                                            .remote = args->remote,
@@ -871,10 +873,10 @@ int cli_profile_pane_start(const CliProfilePaneCfg *args)
         return 0;
     }
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "Profiling ");
     mmgr_line_put(&line, profile_file_name());
-    if ((args->remote != NULL) && (args->remote[0] != '\0'))
+    if ((args->remote != EMBED_NULL) && (args->remote[0] != '\0'))
     {
         mmgr_line_put(&line, " on ");
         mmgr_line_put(&line, args->remote);
@@ -891,7 +893,7 @@ void cli_profile_pane_stop(const CliProfilePaneCfg *args)
     cli_profile_stop();
     const int was = s_pane.running;
     s_pane.running = 0;
-    if (was && (s_pane.counts != NULL))
+    if (was && (s_pane.counts != EMBED_NULL))
     {
         EMBED_CALL(profile_status_counted, ProfilePaneCtx, .count = 0ULL);
         return;
@@ -913,7 +915,7 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
         return 0;
     }
     const char *const name = args->words[0];
-    const char *const place = (args->count > 1u) ? args->words[1] : NULL;
+    const char *const place = (args->count > 1u) ? args->words[1] : EMBED_NULL;
     CliProfilePaneRow row;
     unsigned int found = 0u;
     const unsigned int rows = cli_profile_pane_rows(args);
@@ -921,13 +923,13 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
     {
         if (!EMBED_CALL(cli_profile_pane.row, CliProfilePaneCfg, .at = at, .row = &row) ||
             (row.type == CLI_PROFILE_ROW_NOTICE) ||
-            !cellul.eq(&(CatenaFinitaCfg){.src = row.text, .other = name, .cap = sizeof(row.text)}) ||
-            ((place != NULL) &&
-             !cellul.eq(&(CatenaFinitaCfg){.src = row.second, .other = place, .cap = sizeof(row.second)})))
+            !cellul.eq(&(CatenaFinitaCfg){.src = row.text, .other = name, .cap = EMBED_SIZEOF(row.text)}) ||
+            ((place != EMBED_NULL) &&
+             !cellul.eq(&(CatenaFinitaCfg){.src = row.second, .other = place, .cap = EMBED_SIZEOF(row.second)})))
         {
             continue;
         }
-        if ((found != 0u) && (place == NULL))
+        if ((found != 0u) && (place == EMBED_NULL))
         {
             command_line_message_put(&(MessageCfg){.id = "profile-pane.two-functions-named-give",
                                                    .out = args->err_msg,
@@ -937,7 +939,7 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
             return 0;
         }
         found += 1u;
-        if (args->row != NULL)
+        if (args->row != EMBED_NULL)
         {
             *args->row = row;
         }
@@ -983,7 +985,7 @@ int cli_profile_pane_zoom(const CliProfilePaneCfg *args)
     mmgr_line_ch(&label, '\t');
     mmgr_line_put(&label, row.path);
     mmgr_line_ch(&label, '\t');
-    mmgr_line_put(&label, (colon != NULL) ? colon + 1 : "");
+    mmgr_line_put(&label, (colon != EMBED_NULL) ? colon + 1 : "");
     if (mmgr_line_finish(&label) == 0ULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("profile-pane.function-s-label-past"));
@@ -1027,7 +1029,7 @@ int cli_profile_pane_menu(const CliProfilePaneCfg *args)
     {
         // a tab parts the function's name from its file and line, two words of the command
         char words[(2u * CLI_PROFILE_LABEL) + 2u];
-        VerbaLinea line = {words, sizeof(words), 0ULL};
+        VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
         mmgr_line_put(&line, row.text);
         mmgr_line_ch(&line, '\t');
         mmgr_line_put(&line, row.second);

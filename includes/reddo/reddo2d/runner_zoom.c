@@ -118,25 +118,26 @@ static int run_view_grown(Reddo2dRunner *runner, unsigned int width, unsigned in
     const unsigned long long pictured = run_picture_pixels(runner);
     CompositorLimitsCfg limits = held;
     embed_u64 bytes = 0u;
-    Color *cell = NULL;
-    void *block = NULL;
+    Color *cell = EMBED_NULL;
+    void *block = EMBED_NULL;
     // where the pool has no cells of the grown sides, those of the needed sides can still fit
-    for (unsigned int times = RUN_GROWTH; (block == NULL) && (times > 0u); times -= 1u)
+    for (unsigned int times = RUN_GROWTH; (block == EMBED_NULL) && (times > 0u); times -= 1u)
     {
         limits = runner_limits(runner, run_side_grown(width, held.width_max, times),
                                run_side_grown(height, held.height_max, times));
         bytes = compositor_compositor.bytes(&limits);
         const unsigned long long pixels = ((unsigned long long)limits.width_max * limits.height_max) + pictured;
         // The cells last as long as those that they replace, through each step: the persistent tier
-        cell = (bytes != 0u) ? (Color *)g_platform_guard->persistent_buf_alloc(pixels * sizeof(Color), runner->owner)
-                             : NULL;
-        block = (cell != NULL) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
-        if ((block == NULL) && (cell != NULL))
+        cell = (bytes != 0u)
+                   ? (Color *)g_platform_guard->persistent_buf_alloc(pixels * EMBED_SIZEOF(Color), runner->owner)
+                   : EMBED_NULL;
+        block = (cell != EMBED_NULL) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : EMBED_NULL;
+        if ((block == EMBED_NULL) && (cell != EMBED_NULL))
         {
             g_platform_guard->buf_release(cell, runner->owner);
         }
     }
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         return 0;
     }

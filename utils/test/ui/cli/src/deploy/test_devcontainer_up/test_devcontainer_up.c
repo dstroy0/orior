@@ -40,8 +40,8 @@ static int process_start_given(const QueryStartedCtx *args)
     {
         return 0;
     }
-    VerbaLinea ran = {s_ran[at], sizeof(s_ran[at]), 0ULL};
-    for (unsigned int word = 0u; args->words[word] != NULL; word += 1u)
+    VerbaLinea ran = {s_ran[at], EMBED_SIZEOF(s_ran[at]), 0ULL};
+    for (unsigned int word = 0u; args->words[word] != EMBED_NULL; word += 1u)
     {
         mmgr_line_put(&ran, (word != 0u) ? " " : "");
         mmgr_line_put(&ran, args->words[word]);
@@ -56,7 +56,7 @@ static const QueryStartedNs s_test_start = {.process_start = process_start_given
 
 static unsigned long long process_read_given(const QueryProcessPieceCtx *args)
 {
-    const unsigned long long size = (s_running.out != NULL) ? CLI_UNITY_LENGTH(s_running.out) : 0ULL;
+    const unsigned long long size = (s_running.out != EMBED_NULL) ? CLI_UNITY_LENGTH(s_running.out) : 0ULL;
     const unsigned long long left = size - s_read_at;
     const unsigned long long piece = (left < args->capacity_u64) ? left : args->capacity_u64;
     memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_running.out + s_read_at, .bytes = piece});
@@ -91,10 +91,10 @@ static char s_error[512];
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_plan, .val = 0, .bytes = sizeof(s_plan)});
+    memor.set(&(MemoriaCfg){.dst = &s_plan, .val = 0, .bytes = EMBED_SIZEOF(s_plan)});
     s_starts = 0u;
     s_script_count = 0u;
-    memor.set(&(MemoriaCfg){.dst = s_ran, .val = 0, .bytes = sizeof(s_ran)});
+    memor.set(&(MemoriaCfg){.dst = s_ran, .val = 0, .bytes = EMBED_SIZEOF(s_ran)});
     s_error[0] = '\0';
 }
 
@@ -125,9 +125,9 @@ static void printed(const EachLineSizeCfg *args)
 static int up(void)
 {
     char address[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    const int done = devcontainer_up(
-        &(DevcontainerErrMsgCfg){.err_msg = &err_msg, .plan = &s_plan, .address = address, .sink = {printed, NULL}});
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    const int done = devcontainer_up(&(DevcontainerErrMsgCfg){
+        .err_msg = &err_msg, .plan = &s_plan, .address = address, .sink = {printed, EMBED_NULL}});
     (void)mmgr_line_finish(&err_msg);
     return done;
 }
@@ -179,10 +179,10 @@ static void scripted(const DockerRun *runs, unsigned int count)
 // the plan's container brought up, its address into s_address: what the call returns, why into s_error
 static int upped(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_address[0] = '\0';
     const int done = devcontainer_up(&(DevcontainerErrMsgCfg){
-        .err_msg = &err_msg, .plan = &s_plan, .address = s_address, .sink = {printed, NULL}});
+        .err_msg = &err_msg, .plan = &s_plan, .address = s_address, .sink = {printed, EMBED_NULL}});
     (void)mmgr_line_finish(&err_msg);
     return done;
 }
@@ -309,7 +309,7 @@ void test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs(void
     TEST_ASSERT_EQUAL_STRING(command_line_message("devcontainer-up.description-no-image"), s_error);
     // the words of a compose project come from a compose plan alone
     Words words;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     TEST_ASSERT_FALSE(deploy_plan_compose_words(&(DevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words}));
 }
 
@@ -323,7 +323,7 @@ static void compose_plan(const char *service_also)
     s_plan.files.at[0] = plan_text("c.yml");
     s_plan.files.count = 1u;
     s_plan.service = plan_text("web");
-    if (service_also != NULL)
+    if (service_also != EMBED_NULL)
     {
         s_plan.services.at[0] = plan_text(service_also);
         s_plan.services.count = 1u;
@@ -373,10 +373,10 @@ void test_a_compose_service_comes_up_with_its_others_and_runs_its_creations_or_i
 
 void test_a_compose_service_with_no_others_and_a_container_name_past_a_paths_room(void)
 {
-    compose_plan(NULL);
+    compose_plan(EMBED_NULL);
     // the call cuts a container's id past a path's room to it, and the read cuts its output to docker's output room
     static char s_long[(1u << 16u) + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'c', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'c', .bytes = EMBED_SIZEOF(s_long) - 1u});
     static const DockerRun s_long_id[4] = {{1, "", 0LL}, {1, "", 0LL}, {1, s_long, 0LL}, {1, "", 0LL}};
     scripted(s_long_id, 4u);
     TEST_ASSERT_TRUE(upped());
@@ -391,7 +391,7 @@ void test_docker_takes_no_command_whose_words_pass_their_room(void)
     image_plan();
     // an env pair past the room of a joined word fills the words
     static char s_value[CLI_STRING_JOINED + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_value, .val = 'v', .bytes = sizeof(s_value) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_value, .val = 'v', .bytes = EMBED_SIZEOF(s_value) - 1u});
     s_plan.env.at[1] = plan_text(s_value);
     static const DockerRun s_made[1] = {{1, "", 1LL}};
     scripted(s_made, 1u);
@@ -399,7 +399,7 @@ void test_docker_takes_no_command_whose_words_pass_their_room(void)
     TEST_ASSERT_EQUAL_STRING(command_line_message("devcontainer-up.docker-command-contains-more"), s_error);
     // a tree past the joined word's room, and a build arg past it, fill them too
     Words words;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     cli_words_join(&(DevcontainerUpCtx){.words_out = &words, .first = s_value, .second = "x"});
     TEST_ASSERT_TRUE(words.full);
     setUp();
@@ -408,7 +408,7 @@ void test_docker_takes_no_command_whose_words_pass_their_room(void)
     s_plan.args.at[0] = plan_text("V");
     s_plan.args.at[1] = plan_text(s_value);
     s_plan.args.count = 2u;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     char image[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
         deploy_plan_build_words(&(DevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words, .image = image}));
@@ -425,7 +425,7 @@ void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(vo
 {
     // a join into words full already keeps them full
     Words words;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     words.full = 1;
     cli_words_join(&(DevcontainerUpCtx){.words_out = &words, .first = "a", .second = "b"});
     TEST_ASSERT_TRUE(words.full);
@@ -433,9 +433,9 @@ void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(vo
     // them full
     image_plan();
     static char s_root[CLI_STRING_JOINED + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_root, .val = 'r', .bytes = sizeof(s_root) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_root, .val = 'r', .bytes = EMBED_SIZEOF(s_root) - 1u});
     s_plan.root = plan_text(s_root);
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     deploy_plan_run_words(&(DevcontainerPlanWordsImageCfg){.plan = &s_plan, .image_read = "img", .words = &words});
     TEST_ASSERT_TRUE(words.full);
     // a build arg past the room, and one after it, find the words full
@@ -445,7 +445,7 @@ void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(vo
     s_plan.args.at[2] = plan_text("W");
     s_plan.args.at[3] = plan_text("3");
     s_plan.args.count = 4u;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     char image[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
         deploy_plan_build_words(&(DevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words, .image = image}));
@@ -456,10 +456,10 @@ void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(vo
     // docker run with no words that fails names no command
     static const DockerRun s_failed[1] = {{1, "", 3LL}};
     scripted(s_failed, 1u);
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_FALSE(
-        cli_docker(&(DevcontainerUpCtx){.words = &words, .sink = {unprinted, NULL}, .err_msg = &err_msg}));
+        cli_docker(&(DevcontainerUpCtx){.words = &words, .sink = {unprinted, EMBED_NULL}, .err_msg = &err_msg}));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', s_error[0]);
 }
@@ -468,7 +468,7 @@ void test_a_compose_service_whose_reads_fail_or_whose_id_comes_after_an_end(void
 {
     // the first read fails: the service counts as new. The services name it first, and another after it. The read
     // trims the end before the id, and so the container is abc
-    compose_plan(NULL);
+    compose_plan(EMBED_NULL);
     s_plan.services.at[0] = plan_text("web");
     s_plan.services.at[1] = plan_text("db");
     s_plan.services.count = 2u;

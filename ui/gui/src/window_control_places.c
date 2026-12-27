@@ -16,7 +16,7 @@ static int window_pane_row_named(const GuiWindowCtx *args)
     const unsigned int pane_number = args->at + 1u;
     const GuiPaneCfg shape = {
         .table = table, .pane_number = pane_number, .frame = &window->frame, .root = command_line_root()};
-    const unsigned int count = (table->rows != NULL) ? table->rows(&shape) : 0u;
+    const unsigned int count = (table->rows != EMBED_NULL) ? table->rows(&shape) : 0u;
     const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
     for (unsigned int row = 0u; row < count; row += 1u)
     {
@@ -25,7 +25,7 @@ static int window_pane_row_named(const GuiWindowCtx *args)
         each.row = row;
         each.length_out = &length;
         const char *const text = gui_pane.row_text(&each);
-        if ((text == NULL) || (length != wanted) ||
+        if ((text == EMBED_NULL) || (length != wanted) ||
             (memor.cmp(&(MemoriaCfg){.src = text, .other = args->name, .bytes = length}) != 0))
         {
             continue;
@@ -73,7 +73,7 @@ int window_control_rect(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "bar"))
     {
-        for (unsigned int which = 0u; window_own_top_tool(which) != NULL; which += 1u)
+        for (unsigned int which = 0u; window_own_top_tool(which) != EMBED_NULL; which += 1u)
         {
             if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = window_own_top_tool(which)->name))
             {
@@ -94,7 +94,7 @@ int window_control_rect(const GuiWindowCtx *args)
         {
             const char *const title = menu_title_text(
                 &(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = gui_chrome_menubar.state()->title[at].menu})});
-            if ((title != NULL) && EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = title))
+            if ((title != EMBED_NULL) && EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = title))
             {
                 *args->rect_out = gui_chrome_menubar.state()->title[at].rect;
                 return 1;
@@ -155,7 +155,7 @@ int window_control_rect(const GuiWindowCtx *args)
     {
         const GuiPaneTable *const table = tables[part];
         const int index = indexes[part];
-        if ((table == NULL) || (index < 0))
+        if ((table == EMBED_NULL) || (index < 0))
         {
             continue;
         }

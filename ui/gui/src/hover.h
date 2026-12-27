@@ -26,7 +26,7 @@ void gui_hover_init(const GuiHoverCfg *args);
 int gui_hover_take(const GuiHoverCfg *args);
 // the panel shown goes, and the panel that the panels gave last stays
 void gui_hover_end(const GuiHoverCfg *args);
-// the panel shown, NULL for none
+// the panel shown, EMBED_NULL for none
 const HoverPanel *gui_hover_shown(const GuiHoverCfg *args);
 // the panel that the panels gave last, shown or not
 const HoverPanel *gui_hover_held(const GuiHoverCfg *args);

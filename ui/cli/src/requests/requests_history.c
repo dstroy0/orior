@@ -62,7 +62,7 @@ EMBED_INLINE void history_by_name(const RequestsHistoryCtx *args)
     const char *bytes = args->bytes;
     unsigned long long size = args->size;
     char digest[65];
-    VerbaLinea digest_line = {digest, sizeof(digest), 0ULL};
+    VerbaLinea digest_line = {digest, EMBED_SIZEOF(digest), 0ULL};
     EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
     mmgr_line_put_n(args->out, digest, 16u);
 }
@@ -78,7 +78,7 @@ EMBED_INLINE int history_folder(const RequestsHistoryCtx *args)
     char file[PATH_MAX_LEN];
     char home[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea none = {why, sizeof(why), 0ULL};
+    VerbaLinea none = {why, EMBED_SIZEOF(why), 0ULL};
     VerbaLinea line = {folder, PATH_MAX_LEN, 0ULL};
     const int known = EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = args->path,
                                  .joined = file, .err_msg = &none) &&
@@ -130,21 +130,21 @@ EMBED_INLINE int history_read(const RequestsHistoryCtx *args)
     unsigned long long *first = args->first;
     *bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->file_read, .size_pointer = size,
                         .owner = g_requests_owner);
-    VerbaLinea none = {NULL, 0ULL, 0ULL};
+    VerbaLinea none = {EMBED_NULL, 0ULL, 0ULL};
     // Explicit cast reads the file's bytes as its text
     const unsigned long long at =
-        (*bytes != NULL)
+        (*bytes != EMBED_NULL)
             ? cellul.span(&(CatenaFinitaCfg){.src = (const char *)*bytes, .cap = *size, .other = HISTORY_WHITE})
             : 0ULL;
-    if ((*bytes != NULL) && ((at == *size) || ((*bytes)[at] != '[') ||
-                             !EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = (const char *)*bytes,
-                                         .size = *size, .out = &none)))
+    if ((*bytes != EMBED_NULL) && ((at == *size) || ((*bytes)[at] != '[') ||
+                                   !EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
+                                               .text = (const char *)*bytes, .size = *size, .out = &none)))
     {
         g_platform_guard->buf_release((void *)(embed_word)(*bytes), g_requests_owner);
-        *bytes = NULL;
+        *bytes = EMBED_NULL;
     }
     *first = at + 1u;
-    return *bytes != NULL;
+    return *bytes != EMBED_NULL;
 }
 
 // the answers stored before, from `at` of `size` bytes, the first CLI_REQUESTS_HISTORY_MAX - 1 of them written into
@@ -199,7 +199,7 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
         return 0;
     }
     const int made = EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long first = 0ULL;
     const int before = made && EMBED_CALL(history_read, RequestsHistoryCtx, .file_read = file, .bytes_u8s = &bytes,
@@ -207,7 +207,7 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
     // the answers written into a capacity of their own, each piece added to the file as the capacity fills
     char capacity[CLI_REQUESTS_CAPACITY];
     CliStateWriting target = {writing, 1};
-    VerbaLinea piece = {capacity, sizeof(capacity), 0ULL, history_append, &target, 0ULL};
+    VerbaLinea piece = {capacity, EMBED_SIZEOF(capacity), 0ULL, history_append, &target, 0ULL};
     int done = made;
     if (done)
     {
@@ -239,7 +239,7 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
 int cli_requests_answers(const CliRequestsTextCfg *args)
 {
     char key[CLI_REQUESTS_ADDRESS + CLI_REQUESTS_NAME];
-    VerbaLinea key_line = {key, sizeof(key), 0ULL};
+    VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
     char folder[PATH_MAX_LEN];
     char file[PATH_MAX_LEN];
     char writing[PATH_MAX_LEN];
@@ -260,7 +260,7 @@ int cli_requests_answers(const CliRequestsTextCfg *args)
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = key,
                .length = key_line.at);
     mmgr_line_put(args->out, ",\"answers\":");
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long byte_count = 0ULL;
     unsigned long long first = 0ULL;
     if (EMBED_CALL(history_read, RequestsHistoryCtx, .file_read = file, .bytes_u8s = &bytes,

@@ -53,9 +53,9 @@ extern "C"
 
     // a probe:
     //
-    // - its command, ended by NULL, with the program first, found along PATH where it names no folder
+    // - its command, ended by EMBED_NULL, with the program first, found along PATH where it names no folder
     // - the file that its output and its errors go to, together, as the probe writes them. The interface makes it new.
-    //   Where it is NULL, they come back through a pipe straight into the answer. The interface reads them as the
+    //   Where it is EMBED_NULL, they come back through a pipe straight into the answer. The interface reads them as the
     //   probe writes them, so that the probe never waits on them, and makes no file.
     // - the max time that it gets, 0 for no limit
     //
@@ -69,7 +69,7 @@ extern "C"
 
     // what the interface saw: how the probe ended and its code, the rule that this names, and the bytes of output that
     // it wrote. The interface reads as many of them as `output_capacity` allows into `output`, ended by a zero byte
-    // (the capacity counts that byte). Then its wall time. `output` can be NULL with a capacity of 0
+    // (the capacity counts that byte). Then its wall time. `output` can be EMBED_NULL with a capacity of 0
     typedef struct
     {
         InterfaceEnding ending;

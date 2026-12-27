@@ -50,7 +50,7 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("pool", s_folder);
-    for (unsigned long long at = 0ULL; at < sizeof(s_bytes); at += 1ULL)
+    for (unsigned long long at = 0ULL; at < EMBED_SIZEOF(s_bytes); at += 1ULL)
     {
         // a character of the alphabet
         s_bytes[at] = (char)('a' + (at % 26ULL));

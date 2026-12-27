@@ -59,14 +59,14 @@ Rect gui_tab_group_rect(const GuiTabsGlyphsCfg *args);
 int gui_tabs_whole(const GuiTabsGlyphsCfg *args);
 
 // The tab at x, y: 1 with its place into `at` and whether the pixel is on its close mark into `closing`, else 0. On a
-// group's label it is 1, the group's first tab into `at` and 1 into `grouped` where `grouped` is not NULL
+// group's label it is 1, the group's first tab into `at` and 1 into `grouped` where `grouped` is not EMBED_NULL
 int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args);
 
 // the row drawn in the frame's tabs rectangle: its ground, the line along its foot, and each tab. The shown tab goes on
 // its own ground with its lines. Also the beads over the first GUI_TABS_BEADS tabs as their presses are at `time_ms`,
-// none where `buttons` is NULL. The beads' atlas holds the widest tab at the tabs' places in the row's whole strip.
-// Thus the row's scroll moves the beads, and the call does not bake them again. One tab's frames bake a draw, and the
-// draw says how many tabs still wait to bake, 0 when it baked every bead
+// none where `buttons` is EMBED_NULL. The beads' atlas holds the widest tab at the tabs' places in the row's whole
+// strip. Thus the row's scroll moves the beads, and the call does not bake them again. One tab's frames bake a draw,
+// and the draw says how many tabs still wait to bake, 0 when it baked every bead
 unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args);
 struct GuiTabsGlyphsFrameCountCfg
 {

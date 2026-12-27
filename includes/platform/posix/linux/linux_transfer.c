@@ -42,13 +42,13 @@ void *transfer_region_sealed(int fd, void *view, unsigned long long capacity, Ve
     if (kernel_fcntl(fd, KERNEL_F_ADD_SEALS, SEALED) != 0)
     {
         transfer_failed(err_msg, command_line_message("transfer.not-sealed"));
-        return NULL;
+        return EMBED_NULL;
     }
-    void *const sealed = kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ, KERNEL_MAP_SHARED, fd, 0);
+    void *const sealed = kernel_mmap(EMBED_NULL, (embed_word)capacity, KERNEL_PROT_READ, KERNEL_MAP_SHARED, fd, 0);
     if (sealed == KERNEL_MAP_FAILED)
     {
         transfer_failed(err_msg, command_line_message("transfer.not-mapped"));
-        return NULL;
+        return EMBED_NULL;
     }
     return sealed;
 }
@@ -60,14 +60,14 @@ const void *transfer_region_taken(int fd, unsigned long long length, unsigned lo
     if ((kernel_fcntl(fd, KERNEL_F_GET_SEALS, 0L) & SEALED) != SEALED)
     {
         mmgr_line_put(err_msg, command_line_message("transfer.not-sealed-against-change"));
-        return NULL;
+        return EMBED_NULL;
     }
     // the view is no longer than the region, which no one can shrink
-    const void *const view = kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ, KERNEL_MAP_SHARED, fd, 0);
+    const void *const view = kernel_mmap(EMBED_NULL, (embed_word)capacity, KERNEL_PROT_READ, KERNEL_MAP_SHARED, fd, 0);
     if (view == KERNEL_MAP_FAILED)
     {
         transfer_failed(err_msg, command_line_message("transfer.not-mapped"));
-        return NULL;
+        return EMBED_NULL;
     }
     *section = fd;
     return view;

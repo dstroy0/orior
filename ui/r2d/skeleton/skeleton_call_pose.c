@@ -72,7 +72,7 @@ void skeleton_call_highlight_pose_read(const SkeletonCallCfg *args)
     args->out_out_out->changes = args->state->changes->change_serial;
     args->out_out_out->skins = args->state->skins->serial;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->out_out_out->hidden, .src = args->state->hidden,
-               .bytes = sizeof((*args->state->hidden)));
+               .bytes = EMBED_SIZEOF((*args->state->hidden)));
     args->out_out_out->mode = editor->mode;
     args->out_out_out->at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
     args->out_out_out->first = args->state->play->span.first;
@@ -104,7 +104,7 @@ void skeleton_call_metrics_counted(const SkeletonCallCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -145,25 +145,26 @@ void skeleton_call_metrics_followed(const SkeletonCallCfg *args)
         key.slots[word] = args->state->picks->slot_picks[word];
         any |= key.slots[word];
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->metrics->key, .bytes = sizeof(key)) == 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->metrics->key,
+                   .bytes = EMBED_SIZEOF(key)) == 0)
     {
         return;
     }
     args->owns->metrics->key = key;
     args->owns->metrics->shown = (R2dSkeletonMetricsShown){.picks = any != 0ULL};
-    if (args->state->viewport->pose_sheet.pose_bake.cell != NULL)
+    if (args->state->viewport->pose_sheet.pose_bake.cell != EMBED_NULL)
     {
         skeleton_call_metrics_counted(&(SkeletonCallCfg){.state = args->state,
                                                          .owns = args->owns,
                                                          .skeleton = &args->state->viewport->pose_sheet.skeleton,
-                                                         .context = NULL});
+                                                         .context = EMBED_NULL});
         return;
     }
     skeleton_text_used(&(SkeletonTextCfg){
         .key = editor->key,
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_metrics_counted_used,
-                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
 }
 
 void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
@@ -171,7 +172,7 @@ void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
     SkeletonExports *const exports = (SkeletonExports *)args->context;
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    for (unsigned int bone = 0u; (pose != NULL) && (bone < args->skeleton->count.bones); bone += 1u)
+    for (unsigned int bone = 0u; (pose != EMBED_NULL) && (bone < args->skeleton->count.bones); bone += 1u)
     {
         // the place of the box of a skeleton is far inside the range of a float
         pose->bones[bone].world_x += (float)args->skeleton->x;
@@ -186,7 +187,7 @@ void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
         .preview = exports->preview, .animation = (active != REDDO2D_NONE) ? active : first,
         .skin = skeleton_read_skin_of(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
         .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count, .pose_read = pose);
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
     }
@@ -230,16 +231,16 @@ int skeleton_call_pose_kept(const void *context, const Reddo2dSkeleton *skeleton
 }
 
 // The skeleton `skeleton` with the keys of its animation `animation` at the place of `put` alone, into `made`. The keys
-// go into a temporary cell, which the caller gives back, and the animation into `alone`. NULL where the pool has no
-// room
+// go into a temporary cell, which the caller gives back, and the animation into `alone`. EMBED_NULL where the pool has
+// no room
 static Reddo2dKey *pose_frame_made(const Reddo2dSkeleton *skeleton, unsigned int animation, const SkeletonKeysPut *put,
                                    unsigned int count, Reddo2dSkeleton *made, Reddo2dAnimation *alone)
 {
     Reddo2dKey *const keys =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(Reddo2dKey), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * EMBED_SIZEOF(Reddo2dKey), g_skeleton_owner);
     const Reddo2dAnimation *const held = &skeleton->animations[animation];
     unsigned int taken = 0u;
-    for (unsigned int at = 0u; (keys != NULL) && (at < held->keys) && (taken < count); at += 1u)
+    for (unsigned int at = 0u; (keys != EMBED_NULL) && (at < held->keys) && (taken < count); at += 1u)
     {
         const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
         if (skeleton_call_pose_kept(put, skeleton, key))
@@ -286,9 +287,9 @@ void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
     Reddo2dAnimation alone;
     Reddo2dKey *const keyed = (animation != REDDO2D_NONE)
                                   ? pose_frame_made(args->skeleton, animation, put, take->count, &frame, &alone)
-                                  : NULL;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
-    if ((pose != NULL) && (keyed != NULL))
+                                  : EMBED_NULL;
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner);
+    if ((pose != EMBED_NULL) && (keyed != EMBED_NULL))
     {
         skeleton_work_posed(
             &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton, .pose_out = pose});
@@ -305,7 +306,7 @@ void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
                                            .timelines = put->timelines,
                                            .places_read = put->lines,
                                            .count = put->lines_count};
-        if (put->lines != NULL)
+        if (put->lines != EMBED_NULL)
         {
             R2dSkeletonKeyPutCfg shown = keys;
             shown.skeleton = args->skeleton;
@@ -324,11 +325,11 @@ void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
         put->put = kept && (any != 0u);
         pose_keys_curved(args, take);
     }
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
     }
-    if (keyed != NULL)
+    if (keyed != EMBED_NULL)
     {
         g_platform_guard->buf_release(keyed, g_skeleton_owner);
     }
@@ -413,7 +414,7 @@ void skeleton_call_preview_read(const SkeletonCallCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     const int same =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = preview->key, .other = editor->key, .cap = NAME_MAX_LEN);
-    if ((preview->sheet.pose_bake.cell != NULL) && same && (preview->puts == editor->head.puts))
+    if ((preview->sheet.pose_bake.cell != EMBED_NULL) && same && (preview->puts == editor->head.puts))
     {
         if (preview->ready && (args->owns->skins->previewed != args->owns->skins->serial))
         {
@@ -423,7 +424,7 @@ void skeleton_call_preview_read(const SkeletonCallCfg *args)
     }
     // the names stay for the new skeleton, as the end of the pose bake ends the old one
     EMBED_CALL(r2d_skeleton_preview_name.kept, R2dSkeletonPreviewNameCfg, .state_read = &preview->state,
-               .skeleton_read = preview->ready ? &preview->sheet.skeleton : NULL, .names = preview->names);
+               .skeleton_read = preview->ready ? &preview->sheet.skeleton : EMBED_NULL, .names = preview->names);
     skeleton_work_preview_sheet_ended(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     preview->puts = editor->head.puts;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->key, .src = editor->key, .cap = NAME_MAX_LEN);
@@ -431,7 +432,7 @@ void skeleton_call_preview_read(const SkeletonCallCfg *args)
         .key = editor->key,
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_preview_sheet_begun_used,
-                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
     if (!preview->ready)
     {
         return;
@@ -460,8 +461,8 @@ int skeleton_call_previewed(const SkeletonCallCfg *args)
     const double delta = (preview->last_ms != 0ULL) ? ((double)(args->now_ms - preview->last_ms) / 1000.0) : 0.0;
     preview->last_ms = args->now_ms;
     preview->due_ms = args->now_ms + PREVIEW_STEP_MS;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
-    if (pose == NULL)
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner);
+    if (pose == EMBED_NULL)
     {
         return 0;
     }

@@ -125,10 +125,10 @@ int unity_texture_secondary(const UnityYaml *meta, const char *name, unsigned ch
         char text[REDDO2D_CHAIN_BYTES];
         const unsigned int answer =
             EMBED_CALL(unity_yaml_text, UnityYamlCfg, .yaml_read = meta, .node = texture_member(meta, child, "name"),
-                       .out = text, .room = sizeof(text));
+                       .out = text, .room = EMBED_SIZEOF(text));
         const unsigned int reference = texture_member(meta, texture_member(meta, child, "texture"), "guid");
         if ((answer == REDDO2D_READ) && (reference != REDDO2D_NONE) &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = name, .cap = sizeof(text)))
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = name, .cap = EMBED_SIZEOF(text)))
         {
             const UnityYamlNode *const node = &meta->nodes[reference];
             return EMBED_CALL(unity_project_guid_read, UnityProjectCfg, .text = meta->text + node->at,
@@ -145,8 +145,8 @@ int unity_texture_secondary(const UnityYaml *meta, const char *name, unsigned ch
 static unsigned int texture_region_named(char *name, const UnityYaml *meta, const char *path, unsigned int cut, int one)
 {
     char whole[TEXTURE_NAME_BYTES];
-    VerbaLinea line = mmgr_line_over(whole, sizeof(whole));
-    const unsigned int front = (unsigned int)sizeof(s_assets) - 1u;
+    VerbaLinea line = mmgr_line_over(whole, EMBED_SIZEOF(whole));
+    const unsigned int front = (unsigned int)EMBED_SIZEOF(s_assets) - 1u;
     // a path is below REDDO2D_ART_PATH bytes
     const unsigned int path_length =
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
@@ -158,7 +158,7 @@ static unsigned int texture_region_named(char *name, const UnityYaml *meta, cons
     const char *const file = from + length - last;
     const char *const point = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = last, .byte = '.');
     // a name with its one point at its start has no ending
-    const int ending = (point != NULL) && (point != file);
+    const int ending = (point != EMBED_NULL) && (point != file);
     (void)mmgr_line_put_n(&line, from, ending ? (embed_word)(point - from) : length);
     mmgr_line_put(&line, one ? "" : "/");
     const unsigned int answer =
@@ -201,7 +201,7 @@ static embed_i64 texture_name_found(TextureNames *names, unsigned int name)
     const unsigned int count = (names->table != REDDO2D_NONE) ? meta->nodes[names->table].count : 0u;
     embed_i64 file_id = 0;
     if (EMBED_CALL(unity_yaml_text, UnityYamlCfg, .yaml_read = meta, .node = name, .out = wanted,
-                   .room = sizeof(wanted)) != REDDO2D_READ)
+                   .room = EMBED_SIZEOF(wanted)) != REDDO2D_READ)
     {
         return 0;
     }
@@ -214,9 +214,9 @@ static embed_i64 texture_name_found(TextureNames *names, unsigned int name)
         names->child = node->next;
         const unsigned int answer = EMBED_CALL(unity_yaml_text, UnityYamlCfg, .yaml_read = meta,
                                                .node = names->recycled ? child : texture_member(meta, child, "second"),
-                                               .out = text, .room = sizeof(text));
+                                               .out = text, .room = EMBED_SIZEOF(text));
         if ((answer != REDDO2D_READ) ||
-            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = wanted, .cap = sizeof(text)))
+            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = wanted, .cap = EMBED_SIZEOF(text)))
         {
             continue;
         }
@@ -378,8 +378,8 @@ static unsigned int texture_page_put(const UnityTextureCfg *args, unsigned int i
     const int across = wrap_across <= TEXTURE_REPEAT;
     const int down = wrap_down <= TEXTURE_REPEAT;
     Reddo2dAtlasPage *const page = &atlas->pages[atlas->pages_count];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = page, .val = 0, .bytes = sizeof(*page));
-    VerbaLinea name = mmgr_line_over(page->name, sizeof(page->name));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = page, .val = 0, .bytes = EMBED_SIZEOF(*page));
+    VerbaLinea name = mmgr_line_over(page->name, EMBED_SIZEOF(page->name));
     mmgr_line_put(&name, args->page);
     (void)mmgr_line_finish(&name);
     page->width = args->width;
@@ -394,9 +394,9 @@ static unsigned int texture_page_put(const UnityTextureCfg *args, unsigned int i
         return REDDO2D_TEXT_LONG;
     }
     atlas->pages_count += 1u;
-    if (((wrap_across > TEXTURE_CLAMP) || (wrap_down > TEXTURE_CLAMP)) && (args->noted != NULL))
+    if (((wrap_across > TEXTURE_CLAMP) || (wrap_down > TEXTURE_CLAMP)) && (args->noted != EMBED_NULL))
     {
-        args->noted(args->context, REDDO2D_UNKNOWN, args->path, NULL);
+        args->noted(args->context, REDDO2D_UNKNOWN, args->path, EMBED_NULL);
     }
     return REDDO2D_READ;
 }
@@ -410,7 +410,7 @@ static unsigned int texture_sprite_put(const UnityTextureCfg *args, unsigned int
     Reddo2dAtlas *const atlas = args->atlas;
     const unsigned int name = whole ? REDDO2D_NONE : texture_member(meta, node, "name");
     Reddo2dAtlasRegion region;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &region, .val = 0, .bytes = sizeof(region));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &region, .val = 0, .bytes = EMBED_SIZEOF(region));
     region.page = atlas->pages_count - 1u;
     region.index = REDDO2D_ATLAS_NO_INDEX;
     TextureRect rect = {0};
@@ -425,7 +425,7 @@ static unsigned int texture_sprite_put(const UnityTextureCfg *args, unsigned int
                  : answer;
     if (answer != REDDO2D_READ)
     {
-        if (args->noted != NULL)
+        if (args->noted != EMBED_NULL)
         {
             args->noted(args->context, answer, args->path, region.name);
         }
@@ -464,8 +464,8 @@ unsigned int unity_texture_read(const UnityTextureCfg *args)
     // a number past the greatest float has no place in the record of a sprite
     sprite.pixels = (pixels <= (double)ARITH_F32_MAX) ? (float)pixels : 0.0f;
     // the sides of a page are numbers of 32 bits with a sign
-    if ((args->width == 0u) || (args->height == 0u) || (args->width > (unsigned int)INT32_MAX) ||
-        (args->height > (unsigned int)INT32_MAX) || !(sprite.pixels > 0.0f))
+    if ((args->width == 0u) || (args->height == 0u) || (args->width > (unsigned int)0x7fffffff) ||
+        (args->height > (unsigned int)0x7fffffff) || !(sprite.pixels > 0.0f))
     {
         return REDDO2D_RANGE;
     }
@@ -477,7 +477,7 @@ unsigned int unity_texture_read(const UnityTextureCfg *args)
     }
     if (texture_whole(meta, importer, "spriteMode", TEXTURE_MODE_NONE) != TEXTURE_MODE_MULTIPLE)
     {
-        return texture_sprite_put(args, importer, 1, NULL, sprite);
+        return texture_sprite_put(args, importer, 1, EMBED_NULL, sprite);
     }
     const unsigned int newer = texture_member(meta, importer, "internalIDToNameTable");
     TextureNames names = {.meta = meta, .table = newer, .recycled = (newer == REDDO2D_NONE)};
@@ -502,11 +502,11 @@ unsigned int unity_image_measured(const char *path, unsigned int *width, unsigne
 {
     unsigned char head[TEXTURE_PNG_HEAD];
     unsigned long long got = 0ULL;
-    if (!platform_file_read_at(path, 0ULL, head, sizeof(head), &got))
+    if (!platform_file_read_at(path, 0ULL, head, EMBED_SIZEOF(head), &got))
     {
         return REDDO2D_UNREAD;
     }
-    if ((got != sizeof(head)) ||
+    if ((got != EMBED_SIZEOF(head)) ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = s_png_front, .bytes = TEXTURE_PNG_FRONT) != 0))
     {
         return REDDO2D_MARKUP;

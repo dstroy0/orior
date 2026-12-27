@@ -98,7 +98,7 @@ typedef struct
 } SeriesRule;
 
 // an empty polynomial and an empty expression, with no cell
-#define SERIES_RULE_NONE {NULL, 0u, 0u}
+#define SERIES_RULE_NONE {EMBED_NULL, 0u, 0u}
 
 // the cells of a polynomial or an expression given back, and it empty
 void series_rule_polynomial_released(SeriesRulePolynomial *polynomial);

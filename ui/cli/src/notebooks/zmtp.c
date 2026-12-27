@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// zmtp.c: ZeroMQ's wire protocol, ZMTP 3.0 with its NULL mechanism, as a Jupyter kernel uses it on the machine's own
-// loopback. That is the opening handshake, the READY command that names a socket's type, and messages of one or more
-// frames. The CLI, impero, is the side that connects to each of a kernel's sockets. It is a DEALER to its ROUTERs, a
-// SUB to its PUB, and a REQ to its REP. A SUB subscribes as ZMTP 3.0 has it, by a message whose first byte is 1. A peer
-// that uses 3.1 takes that from a 3.0 peer as well
+// zmtp.c: ZeroMQ's wire protocol, ZMTP 3.0 with its EMBED_NULL mechanism, as a Jupyter kernel uses it on the machine's
+// own loopback. That is the opening handshake, the READY command that names a socket's type, and messages of one or
+// more frames. The CLI, impero, is the side that connects to each of a kernel's sockets. It is a DEALER to its ROUTERs,
+// a SUB to its PUB, and a REQ to its REP. A SUB subscribes as ZMTP 3.0 has it, by a message whose first byte is 1. A
+// peer that uses 3.1 takes that from a 3.0 peer as well
 #include "../../../../includes/develop/jupyter/zmtp.h"
 #include "../../../../includes/text/messages/messages.h"
 
@@ -111,7 +111,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     unsigned char piece[4096];
     for (unsigned long long left = *size; left > 0ULL;)
     {
-        const unsigned long long reserved = (left < sizeof(piece)) ? left : sizeof(piece);
+        const unsigned long long reserved = (left < EMBED_SIZEOF(piece)) ? left : EMBED_SIZEOF(piece);
         if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = piece,
                         .size = reserved))
         {
@@ -122,11 +122,11 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     return CLI_ZMTP_FRAME_PASSED;
 }
 
-// the opening handshake: ZMTP 3, the NULL mechanism, and the READY command that names the socket's type
+// the opening handshake: ZMTP 3, the EMBED_NULL mechanism, and the READY command that names the socket's type
 EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
 {
     unsigned char greeting[64];
-    memor.set(&(MemoriaCfg){.dst = greeting, .val = 0, .bytes = sizeof(greeting)});
+    memor.set(&(MemoriaCfg){.dst = greeting, .val = 0, .bytes = EMBED_SIZEOF(greeting)});
     greeting[0] = 0xffu;
     greeting[9] = 0x7fu;
     greeting[10] = 3u;
@@ -134,9 +134,9 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = &greeting[12], .src = "NULL", .bytes = 4u});
     unsigned char theirs[64];
     if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket, .bytes = greeting,
-                    .size = sizeof(greeting)) ||
+                    .size = EMBED_SIZEOF(greeting)) ||
         !EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = theirs,
-                    .size = sizeof(theirs)))
+                    .size = EMBED_SIZEOF(theirs)))
     {
         mmgr_line_put(args->err_msg, command_line_message("zmtp.kernel-s-greeting-not"));
         return 0;
@@ -151,9 +151,9 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         unsigned int length = 0u;
         const unsigned char *const ended = memor.chr(&(MemoriaCfg){.src = &theirs[12], .val = 0, .bytes = 20u});
         // a 0 found lies in the 20 bytes, which an unsigned int stores
-        length = (ended != NULL) ? (unsigned int)(ended - &theirs[12]) : 20u;
+        length = (ended != EMBED_NULL) ? (unsigned int)(ended - &theirs[12]) : 20u;
         char mechanism[21];
-        VerbaLinea mechanism_line = {mechanism, sizeof(mechanism), 0ULL};
+        VerbaLinea mechanism_line = {mechanism, EMBED_SIZEOF(mechanism), 0ULL};
         (void)mmgr_line_put_n(&mechanism_line, (const char *)&theirs[12], length);
         (void)mmgr_line_finish(&mechanism_line);
         command_line_message_put(&(MessageCfg){.id = "zmtp.mechanism-unsupported",
@@ -185,7 +185,7 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
     if (!EMBED_CALL(cli_zmtp_frame_write, ZmtpCtx, .socket = args->socket, .body = ready, .size = at,
                     .flags = CLI_ZMTP_COMMAND) ||
         (EMBED_CALL(cli_zmtp_frame_read, ZmtpCtx, .socket = args->socket, .flags_pointer = &flags, .body_bytes = answer,
-                    .capacity = sizeof(answer), .size_pointer = &size) != CLI_ZMTP_FRAME_READ) ||
+                    .capacity = EMBED_SIZEOF(answer), .size_pointer = &size) != CLI_ZMTP_FRAME_READ) ||
         ((flags & CLI_ZMTP_COMMAND) == 0u) || (size < 6ULL) ||
         (memor.cmp(&(MemoriaCfg){.src = answer, .other = "\x05READY", .bytes = 6u}) != 0))
     {
@@ -226,9 +226,9 @@ unsigned char *zmtp_message_init(const ZmtpCfg *args)
         total += ((args->frames[at].size > 255ULL) ? 9ULL : 2ULL) + args->frames[at].size;
     }
     unsigned char *const message = g_platform_guard->temporary_buf_alloc(total, g_notebook_owner);
-    if (message == NULL)
+    if (message == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long used = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -249,8 +249,8 @@ int zmtp_send(const ZmtpFramesCountCfg *args)
     unsigned long long size = 0ULL;
     unsigned char *const message =
         EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = args->frames, .count = args->count, .size = &size);
-    const int sent = (message != NULL) && EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx,
-                                                     .sock = args->socket, .bytes = message, .size = size);
+    const int sent = (message != EMBED_NULL) && EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx,
+                                                           .sock = args->socket, .bytes = message, .size = size);
     g_platform_guard->buf_release(message, g_notebook_owner);
     return sent;
 }

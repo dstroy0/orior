@@ -60,10 +60,11 @@ typedef struct
     int fill;
     unsigned int list;
     // The label of the words that the command asks for, and an example of them. Each is empty where it asks for none,
-    // and NULL in a row that a part builds. Then the kind of code action that the command asks the language server
-    // for, as the protocol names it, empty where it asks for none. Then the second keys that run it in the window. They
-    // are empty where it has none or the reader sets keys of their own, and NULL in a row that a part builds. Last,
-    // what the second keys need on top of `needs`, as `needs` names it, empty where they need no more
+    // and EMBED_NULL in a row that a part builds. Then the kind of code action that the command asks the language
+    // server for, as the protocol names it, empty where it asks for none. Then the second keys that run it in the
+    // window. They are empty where it has none or the reader sets keys of their own, and EMBED_NULL in a row that a
+    // part builds. Last, what the second keys need on top of `needs`, as `needs` names it, empty where they need no
+    // more
     const char *input;
     const char *hint;
     const char *action;
@@ -82,10 +83,10 @@ typedef struct
 #define MENU_OWN_ROWS 24u
 
 // One menu open: the list that its rows come from, 0 where they are the titles folded from the bar or a part's own
-// rows. Also those own rows where a part hands them in, NULL for none. Also whether its rows are the part's own rows
-// built in their cell. Also how many rows it has, and the row marked and the row whose items are open under it, each -1
-// for none. Also the number that it took when it opened, a new one each time. Last, how many of its rows the window
-// filled in after its list's rows, as the part's own rows built in their cell
+// rows. Also those own rows where a part hands them in, EMBED_NULL for none. Also whether its rows are the part's own
+// rows built in their cell. Also how many rows it has, and the row marked and the row whose items are open under it,
+// each -1 for none. Also the number that it took when it opened, a new one each time. Last, how many of its rows the
+// window filled in after its list's rows, as the part's own rows built in their cell
 typedef struct
 {
     unsigned int list;
@@ -105,9 +106,9 @@ typedef struct
 // ends, 0 for none, the level of the row that it rests on, and the row whose items open when it ends
 //
 // That row is -1 where the rest closes the items open beside a sibling. Also the window's answer to whether the reader
-// cannot choose an item, NULL where the reader can choose every item with a command. Also its answer to the state that
-// an item shows by the name in its `checks`, 1 on and 0 off, NULL where every state is off. Last, the window builds the
-// rows of a list's `fill` row by its name, as the part's own rows. NULL fills no list
+// cannot choose an item, EMBED_NULL where the reader can choose every item with a command. Also its answer to the state
+// that an item shows by the name in its `checks`, 1 on and 0 off, EMBED_NULL where every state is off. Last, the window
+// builds the rows of a list's `fill` row by its name, as the part's own rows. EMBED_NULL fills no list
 typedef struct
 {
     int open;
@@ -217,8 +218,8 @@ void menus_title_open(const MenusCfg *args);
 // the items of the row `at` of the menu at `level`, opened beside it the same way (commands.c)
 void menus_row_open(const MenusCfg *args);
 // the `count` rows of a part's own, which stay while they are open, opened as its menu at the place that `place` names.
-// Where `rows` is NULL, those are the part's own rows built in their cell. It opens at x, y where that is its point
-// (commands.c)
+// Where `rows` is EMBED_NULL, those are the part's own rows built in their cell. It opens at x, y where that is its
+// point (commands.c)
 void menus_own_open(const MenusCfg *args);
 // a part's own rows, built when the reader asks for its menu, which stay while it is open (commands.c)
 //
@@ -240,7 +241,7 @@ unsigned int menus_own_count(void);
 // the row `at` read into `item`, with its label and args in the texts of the one row last read. Those stand until the
 // next read of a row. Returns 1, or 0 past the rows
 int menus_own_read(const MenusCfg *args);
-// the word that a chosen row's `args` runs with, NULL where the args are a catalog item's pattern or empty
+// the word that a chosen row's `args` runs with, EMBED_NULL where the args are a catalog item's pattern or empty
 const char *menus_own_word(const MenusCfg *args);
 // the presses of the menus (commands.c). A press on neither a title nor a row closes every menu
 //
@@ -302,8 +303,8 @@ unsigned int command_line_menu_rows(const MenusCfg *args);
 // the count of those rows alone, for the cell that a caller sizes for them (commands.c)
 unsigned int command_line_rows_count(const MenusCfg *args);
 // a cell of `count` items for one read of a menu's items or a list's rows, taken from the temporary tier. The code
-// copies the reader's own keys' text after the items, and the items' keys point into it. Returns NULL where the count
-// is 0 or the tier refuses it. Only command_line_menu_items and command_line_menu_rows read into such a cell
+// copies the reader's own keys' text after the items, and the items' keys point into it. Returns EMBED_NULL where the
+// count is 0 or the tier refuses it. Only command_line_menu_items and command_line_menu_rows read into such a cell
 // (commands.c)
 CommandLineItem *command_line_items_alloc(const MenusCfg *args);
 // that cell, given back after the read (commands.c)

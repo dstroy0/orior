@@ -70,7 +70,7 @@ static unsigned int body_read(const char *head, const char *body, char *whole)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = whole, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0u;
     }
@@ -115,7 +115,7 @@ static int orders_kept(void)
             draw_order_made(places, CHECK_ROUND, made);
             wholes += 1u;
             kept = kept && (moves < CHECK_ROUND) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = order, .bytes = sizeof(order)) == 0);
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = order, .bytes = EMBED_SIZEOF(order)) == 0);
         }
     }
     // the orders of 5 slots are 120
@@ -152,11 +152,11 @@ static int key_matches(const char *head, const char *body_text, const unsigned i
                                        .entries_count_out = &count,
                                        .text_out = s_text,
                                        .length = bytes,
-                                       .text_room = sizeof(s_text),
+                                       .text_room = EMBED_SIZEOF(s_text),
                                        .length_out = &bytes};
     const int ordered = (slots != 0u) ? reddo2d_dopesheet.foldered(&keyed) : reddo2d_dopesheet.ordered(&keyed);
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int lines = 0u;
     return ordered &&
            EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_text, .entries = entries,
@@ -212,8 +212,8 @@ static void setup_checked(void)
     unsigned int given = 0u;
     const PiecesLines asked = {.text = whole, .length = length, .given = &given};
     VerbaLinea out;
-    pieces_out_begun(&out, change, sizeof(change));
-    VerbaLinea all = mmgr_line_over(text, sizeof(text));
+    pieces_out_begun(&out, change, EMBED_SIZEOF(change));
+    VerbaLinea all = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int line = 0u;
     unsigned int places[2] = {0u, 0u};
     PlatformArray *const pieces = pieces_begun();
@@ -231,7 +231,7 @@ static void setup_checked(void)
     const char *names[CHECK_SLOTS];
     for (unsigned int turn = 0u; turn < 2u; turn += 1u)
     {
-        VerbaLinea named = mmgr_line_over(first[turn], sizeof(first[turn]));
+        VerbaLinea named = mmgr_line_over(first[turn], EMBED_SIZEOF(first[turn]));
         const int read =
             body_read((turn == 0u) ? s_head : s_turned_head, (turn == 0u) ? s_body : s_wanted, wanted) != 0u;
         for (unsigned int key = 0u; read && (key < 2u); key += 1u)
@@ -247,12 +247,13 @@ static void setup_checked(void)
     }
     cli_check(made && (line == 4u) && text_same(text, all.at, wanted),
               "a new order of the setup pose puts the slot statements in it, and gives each key new moves");
-    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0],
-                         .other = "root.d root.a root.b root.arm.c root.a root.b root.arm.c root.d ",
-                         .cap = sizeof(first[0])) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0], .other = first[1], .cap = sizeof(first[0])),
-              "each key keeps its order across a new order of the setup pose");
-    VerbaLinea none = mmgr_line_over(change, sizeof(change));
+    cli_check(
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0],
+                   .other = "root.d root.a root.b root.arm.c root.a root.b root.arm.c root.d ",
+                   .cap = EMBED_SIZEOF(first[0])) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0], .other = first[1], .cap = EMBED_SIZEOF(first[0])),
+        "each key keeps its order across a new order of the setup pose");
+    VerbaLinea none = mmgr_line_over(change, EMBED_SIZEOF(change));
     cli_check((body_read(s_head, s_body, whole) != 0u) &&
                   !EMBED_CALL(reddo2d_edit_slots.ordered, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
                               .order_read = s_same, .lines = pieces_line_read, .context = &asked, .out = &none,
@@ -326,7 +327,7 @@ static void folder_rows_checked(void)
                                  .keys_room = CHECK_KEYS, .rows_count_out = &rows_count, .keys_count_out = &keys_count,
                                  .owner = g_view_owner) == REDDO2D_READ);
     char names[CHECK_TEXT];
-    VerbaLinea line = mmgr_line_over(names, sizeof(names));
+    VerbaLinea line = mmgr_line_over(names, EMBED_SIZEOF(names));
     for (unsigned int row = 1u; made && (row < rows_count); row += 1u)
     {
         EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .row = &rows[row],
@@ -356,7 +357,7 @@ static void row_checked(void)
                     .keys_room = CHECK_KEYS, .rows_count_out = &rows_count, .keys_count_out = &keys_count,
                     .owner = g_view_owner) == REDDO2D_READ);
     char name[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .row = &rows[1],
                .out = &line);
     (void)mmgr_line_finish(&line);

@@ -183,7 +183,7 @@ int game_camera_commanded(const GamePart *part, const GameCameraCfg *args)
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = GAME_CAMERA_LOCK, .cap = LABEL_MAX_LEN);
     const int unlocks = locks && (part->owns->camera->locked != 0u);
     part->owns->camera->locked = 0u;
-    if (unlocks || (args->runner == NULL) || (part->owns->camera->zoom == 0))
+    if (unlocks || (args->runner == EMBED_NULL) || (part->owns->camera->zoom == 0))
     {
         return 1;
     }
@@ -220,7 +220,7 @@ int game_frame_drawn(const GamePart *part, const GameFrameCfg *args)
     const unsigned long long cells = (unsigned long long)limits->width_max * limits->height_max;
     const unsigned long long pixels = (unsigned long long)view->width * view->height;
     const unsigned long long room = (cells > pixels) ? cells : pixels;
-    const int resized = (part->owns->frame->raster.pixels == NULL) ||
+    const int resized = (part->owns->frame->raster.pixels == EMBED_NULL) ||
                         (part->owns->frame->raster.width != view->width) ||
                         (part->owns->frame->raster.height != view->height) ||
                         ((shrink > 1u) && (part->owns->mean->raster.width != view->width / shrink));
@@ -252,7 +252,7 @@ int game_frame_drawn(const GamePart *part, const GameFrameCfg *args)
     {
         const unsigned long long at = ((unsigned long long)(top + row) * view->width) + left;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->frame->raster.pixels + at, .src = view->pixels + at,
-                   .bytes = (unsigned long long)(unsigned int)made.width * sizeof(Color));
+                   .bytes = (unsigned long long)(unsigned int)made.width * EMBED_SIZEOF(Color));
     }
     (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &runner->play.scene,
                      .compositor = &runner->compositor, .raster = &part->owns->frame->raster, .clip = made);

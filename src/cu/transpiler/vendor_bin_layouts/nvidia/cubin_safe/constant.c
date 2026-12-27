@@ -21,7 +21,7 @@ int cubin_safe_tables_read(const char *part)
 {
     char named[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
         mmgr_line_put(&buffer_line, "build/vendor/nvidia/tables/");
         mmgr_line_put(&buffer_line, part);
         mmgr_line_put(&buffer_line, "_instructions.txt");
@@ -30,9 +30,9 @@ int cubin_safe_tables_read(const char *part)
     // The instruction set read once, through the run where the run holds it, as measuring_stick_query.c reads
     // it. The name is a path from the top of the tree, and the run reads a file at the path under its top
     char path[512];
-    const unsigned char *text = NULL;
+    const unsigned char *text = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_top_path(named, path, sizeof(path)) || !qry_member_file_blob(path, &text, &size))
+    if (!qry_member_top_path(named, path, EMBED_SIZEOF(path)) || !qry_member_file_blob(path, &text, &size))
     {
         return 0;
     }
@@ -57,13 +57,13 @@ int cubin_constant_unsafe(const struct TablesSetTag *tables, unsigned long long 
                           unsigned long long bank_size)
 {
     const TablesClass *const class_ = tables_class_of(tables, low, high);
-    if ((class_ == NULL) || (class_->bank[0] == '\0'))
+    if ((class_ == EMBED_NULL) || (class_->bank[0] == '\0'))
     {
         return 0;
     }
     const TablesField *const bank = tables_field_by_operand(class_, class_->bank);
     const TablesField *const offset = tables_field_by_operand(class_, class_->offset);
-    if ((bank == NULL) || (offset == NULL))
+    if ((bank == EMBED_NULL) || (offset == EMBED_NULL))
     {
         return 0;
     }
@@ -88,7 +88,8 @@ unsigned int cubin_stall_longest(const struct TablesSetTag *tables, unsigned lon
 {
     // the stalls that the vendor's disassembler reads legal, then the longest of them
     const unsigned long long legal =
-        (tables != NULL) ? tables_values_legal(tables, low, high, SASS_STALL_FIRST, 4u, TABLES_PRINT_RULES) : 0ULL;
+        (tables != EMBED_NULL) ? tables_values_legal(tables, low, high, SASS_STALL_FIRST, 4u, TABLES_PRINT_RULES)
+                               : 0ULL;
     for (unsigned int count = SASS_STALL_MAX_LEN + 1u; count > 0u; count -= 1u)
     {
         if ((legal & (1ULL << (count - 1u))) != 0ULL)
@@ -101,16 +102,16 @@ unsigned int cubin_stall_longest(const struct TablesSetTag *tables, unsigned lon
 
 unsigned int cubin_safe_stall_longest(unsigned long long low, unsigned long long high)
 {
-    return cubin_stall_longest(s_tables_ready ? &s_tables : NULL, low, high);
+    return cubin_stall_longest(s_tables_ready ? &s_tables : EMBED_NULL, low, high);
 }
 
 const char *cubin_class_mnemonic(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high)
 {
-    const TablesClass *const class_ = (tables != NULL) ? tables_class_of(tables, low, high) : NULL;
-    return (class_ != NULL) ? class_->mnemonic : NULL;
+    const TablesClass *const class_ = (tables != EMBED_NULL) ? tables_class_of(tables, low, high) : EMBED_NULL;
+    return (class_ != EMBED_NULL) ? class_->mnemonic : EMBED_NULL;
 }
 
 const char *cubin_safe_mnemonic(unsigned long long low, unsigned long long high)
 {
-    return cubin_class_mnemonic(s_tables_ready ? &s_tables : NULL, low, high);
+    return cubin_class_mnemonic(s_tables_ready ? &s_tables : EMBED_NULL, low, high);
 }

@@ -21,7 +21,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -38,13 +38,13 @@ static unsigned int line_byte(const char *text, unsigned int length, unsigned in
     {
         const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
         // the line end lies inside the text of the check
-        at = (next != NULL) ? (unsigned int)(next - text) + 1u : length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - text) + 1u : length;
     }
     return (line != 0u) ? at : length;
 }
 
 // 1 where the attachment `name` of the first `slot` in the skin `default` of `text` becomes the type `type` and gives
-// the text `expected`. An `expected` of NULL asks for a refusal
+// the text `expected`. An `expected` of EMBED_NULL asks for a refusal
 static int turned(const char *text, const char *name, unsigned int type, const char *expected)
 {
     // a text of the check is under CHECK_TEXT
@@ -53,7 +53,7 @@ static int turned(const char *text, const char *name, unsigned int type, const c
     char whole[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea out = mmgr_line_over(change, EMBED_SIZEOF(change));
     if (!text_read(text, length))
     {
         return 0;
@@ -67,13 +67,13 @@ static int turned(const char *text, const char *name, unsigned int type, const c
     const int made = EMBED_CALL(turn, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .text = text,
                                 .length = length, .attachment = attachment, .image_width = 8.0f, .image_height = 4.0f,
                                 .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner);
-    if (!made || (expected == NULL))
+    if (!made || (expected == EMBED_NULL))
     {
-        return !made && (expected == NULL);
+        return !made && (expected == EMBED_NULL);
     }
     const unsigned int from = line_byte(text, length, places[0]);
     const unsigned int to = line_byte(text, length, places[1]);
-    VerbaLinea all = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea all = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&all, text, from);
     (void)mmgr_line_put_n(&all, change, out.at);
     (void)mmgr_line_put_n(&all, text + to, (embed_word)length - to);
@@ -132,7 +132,7 @@ int program_main(int word_count, char **words)
                   turned(s_moved_mesh, "m", REDDO2D_ATTACHMENT_REGION, s_moved),
               "a turned, scaled and mirrored region goes to a mesh and back, with its other keys");
     static const char s_open[] = CHECK_HEAD "end\nskin default2\nattachment root.arm.a.m region\nend\n";
-    cli_check(turned(s_open, "m", REDDO2D_ATTACHMENT_MESH, NULL), "an attachment past the table is a refusal");
+    cli_check(turned(s_open, "m", REDDO2D_ATTACHMENT_MESH, EMBED_NULL), "an attachment past the table is a refusal");
     // the weights hold the corners of the plain region on two bones
     cli_check(turned(CHECK_HEAD "attachment root.arm.a.m mesh path face hull 4\n" CHECK_QUAD
                                 "vertices 1 root.arm -4 -2 1 1 root.arm 4 -2 1\n"
@@ -144,8 +144,8 @@ int program_main(int word_count, char **words)
     static const char s_keyless[] = "animation w\ntime 0\nroot.rotate(deg 5)\ntime 1\nend\n";
     char keyed[CHECK_TEXT];
     char keyless[CHECK_TEXT];
-    VerbaLinea before = mmgr_line_over(keyed, sizeof(keyed));
-    VerbaLinea after = mmgr_line_over(keyless, sizeof(keyless));
+    VerbaLinea before = mmgr_line_over(keyed, EMBED_SIZEOF(keyed));
+    VerbaLinea after = mmgr_line_over(keyless, EMBED_SIZEOF(keyless));
     mmgr_line_put(&before, s_quad);
     mmgr_line_put(&before, s_keys);
     mmgr_line_put(&after, s_plain);
@@ -154,16 +154,16 @@ int program_main(int word_count, char **words)
     (void)mmgr_line_finish(&after);
     cli_check(turned(keyed, "m", REDDO2D_ATTACHMENT_REGION, keyless), "the deform keys of the mesh go with it");
     cli_check(turned(CHECK_HEAD "attachment root.arm.a.m region\ncircle 0 0 5\nend\nend\n", "m",
-                     REDDO2D_ATTACHMENT_MESH, NULL) &&
-                  turned(s_quad, "m", REDDO2D_ATTACHMENT_MESH, NULL) &&
-                  turned(s_plain, "m", REDDO2D_ATTACHMENT_REGION, NULL),
+                     REDDO2D_ATTACHMENT_MESH, EMBED_NULL) &&
+                  turned(s_quad, "m", REDDO2D_ATTACHMENT_MESH, EMBED_NULL) &&
+                  turned(s_plain, "m", REDDO2D_ATTACHMENT_REGION, EMBED_NULL),
               "a region of shapes, a mesh to a mesh and a region to a region are refusals");
     cli_check(turned(CHECK_HEAD "attachment root.arm.a.m mesh hull 4\n" CHECK_QUAD "vertices -4 -2 4 -2 4 2 -4 2\nend\n"
                                 "attachment root.arm.a.l linkedmesh parent m\nend\n",
-                     "m", REDDO2D_ATTACHMENT_REGION, NULL) &&
+                     "m", REDDO2D_ATTACHMENT_REGION, EMBED_NULL) &&
                   turned(CHECK_HEAD "attachment root.arm.a.m mesh\nuvs 0 0 1 0 0.5 0\ntriangles 0 1 2\n"
                                     "vertices 0 0 4 0 4 4\nend\nend\n",
-                         "m", REDDO2D_ATTACHMENT_REGION, NULL),
+                         "m", REDDO2D_ATTACHMENT_REGION, EMBED_NULL),
               "the parent of a linked mesh and a mesh with its UVs on one line are refusals");
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no change needs a read of the whole text");
     return cli_on_check();

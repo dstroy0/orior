@@ -25,7 +25,6 @@
 
 #include "block.h"
 
-
 // the tile tables' words: the sheet's tile and the pane's, each a word a pixel of the grain's tile, in each of the
 // three lanes
 #define BASE_TILE_WORDS (2u * GRAIN_TILE * GRAIN_TILE)
@@ -34,14 +33,14 @@ int base_init(const BaseWidthCfg *args)
 {
     unsigned int width = args->width;
     unsigned int height = args->height;
-    memor.set(&(MemoriaCfg){.dst = args->base, .val = 0, .bytes = sizeof(*args->base)});
+    memor.set(&(MemoriaCfg){.dst = args->base, .val = 0, .bytes = EMBED_SIZEOF(*args->base)});
     args->base->width = width;
     args->base->height = height;
     // the tiles lie in the base tiles part of the block
-    args->base->tile_red_blue = (unsigned int *)(void *)EMBED_CALL(block_part.span, BlockPartCfg,
-                                                                  .part = BLOCK_BASE_TILES,
-                                                                  .bytes = 3ULL * BASE_TILE_WORDS * sizeof(unsigned int));
-    if (args->base->tile_red_blue == NULL)
+    args->base->tile_red_blue =
+        (unsigned int *)(void *)EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BASE_TILES,
+                                           .bytes = 3ULL * BASE_TILE_WORDS * EMBED_SIZEOF(unsigned int));
+    if (args->base->tile_red_blue == EMBED_NULL)
     {
         return 0;
     }
@@ -110,8 +109,8 @@ EMBED_INLINE void base_parts_set(const BaseCtx *args)
     for (unsigned int part = 1u; part < BASE_PARTS; part += 1u)
     {
         // an alpha by a share of sixteenths, rounded, is a byte
-        const Color faded = (args->color & 0x00ffffffu) |
-                               ((((ALPHA_OF(args->color) * part) + (BASE_PARTS / 2u)) / BASE_PARTS) << 24u);
+        const Color faded =
+            (args->color & 0x00ffffffu) | ((((ALPHA_OF(args->color) * part) + (BASE_PARTS / 2u)) / BASE_PARTS) << 24u);
         EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->entry[part - 1u], .color = faded, .grain = 0u);
     }
 }
@@ -120,8 +119,7 @@ EMBED_INLINE void base_parts_set(const BaseCtx *args)
 // more than FIXED_ONE and not negative
 EMBED_INLINE unsigned int base_part_of(const BaseCtx *args)
 {
-    return (args->share >= FIXED_ONE) ? BASE_PARTS
-                                          : (((unsigned int)args->share * BASE_PARTS) / FIXED_ONE);
+    return (args->share >= FIXED_ONE) ? BASE_PARTS : (((unsigned int)args->share * BASE_PARTS) / FIXED_ONE);
 }
 
 // `rect` of `layer`, positioned on the map over all that came before, no further than the map. The call does not
@@ -131,7 +129,7 @@ EMBED_INLINE void base_layout(const BaseCtx *args)
     Rect rect = args->rect;
     // the map's sides are far inside what an int represents
     const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect,
-                                  .other = (Rect){0, 0, (int)args->base->width, (int)args->base->height});
+                               .other = (Rect){0, 0, (int)args->base->width, (int)args->base->height});
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on) || (args->base->layers >= BASE_LAYERS))
     {
         return;
@@ -188,8 +186,7 @@ static void base_pane_layout(const BaseCtx *args)
     const int across = right_pixel + ((right_layer == BASE_CLEAR) ? 0 : 1) - left_pixel;
     const int down = bottom_pixel + ((bottom_layer == BASE_CLEAR) ? 0 : 1) - top_pixel;
     EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-               .rect = (Rect){full_left, full_top, full_right - full_left, full_bottom - full_top},
-               .layer = BASE_PANE);
+               .rect = (Rect){full_left, full_top, full_right - full_left, full_bottom - full_top}, .layer = BASE_PANE);
     if ((top_layer != BASE_PANE) && (top_layer != BASE_CLEAR))
     {
         EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (Rect){left_pixel, top_pixel, across, 1},
@@ -311,7 +308,7 @@ EMBED_INLINE void base_bands_read(const BaseCtx *args)
 
 void base_paint(const BaseFrameCfg *args)
 {
-    if ((args->base->tile_red_blue == NULL) ||
+    if ((args->base->tile_red_blue == EMBED_NULL) ||
         (args->base->painted && (args->base->editor_background == args->palette->editor_background) &&
          (args->base->side_background == args->palette->side_background) &&
          (args->base->surface == args->palette->surface) && (args->base->glass == args->palette->glass)))
@@ -328,14 +325,14 @@ void base_paint(const BaseFrameCfg *args)
     EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_CLEAR], .color = 0u, .grain = 0u);
     EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_EDITOR],
                .color = args->palette->editor_background, .grain = 0u);
-    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_SIDE],
-               .color = args->palette->side_background, .grain = 0u);
+    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_SIDE], .color = args->palette->side_background,
+               .grain = 0u);
     EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_TABS], .color = args->palette->surface,
                .grain = 0u);
-    // the surface of the tabs row, and the grounds of the side and of the editor, at each sixteenth of their alpha. They
-    // are for the time when the claim fades the row, the pane of the side slides, and the panel of the terminal arrives
-    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_TABS_PART],
-               .color = args->palette->surface);
+    // the surface of the tabs row, and the grounds of the side and of the editor, at each sixteenth of their alpha.
+    // They are for the time when the claim fades the row, the pane of the side slides, and the panel of the terminal
+    // arrives
+    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_TABS_PART], .color = args->palette->surface);
     EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_SIDE_PART],
                .color = args->palette->side_background);
     EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_EDITOR_PART],
@@ -353,9 +350,8 @@ void base_paint(const BaseFrameCfg *args)
         // an alpha between two bytes by a share of sixteenths, rounded, is a byte
         const int sheet_alpha = (int)ALPHA_OF(args->palette->glass);
         const int pane_alpha = (int)ALPHA_OF(pane);
-        const Color alpha =
-            (Color)(sheet_alpha +
-                       ((((pane_alpha - sheet_alpha) * (int)part) + ((int)BASE_PARTS / 2)) / (int)BASE_PARTS));
+        const Color alpha = (Color)(sheet_alpha + ((((pane_alpha - sheet_alpha) * (int)part) + ((int)BASE_PARTS / 2)) /
+                                                   (int)BASE_PARTS));
         const Color edge = (pane & 0x00ffffffu) | (alpha << 24u);
         for (unsigned int level = 0u; level < BASE_GRAIN_LEVELS; level += 1u)
         {
@@ -386,16 +382,16 @@ int window_base_layout(const BaseFrameCfg *args)
     base_frame.paint(args);
     const int same =
         args->base->positioned &&
-        (memor.cmp(&(MemoriaCfg){.src = &args->base->frame, .other = frame, .bytes = sizeof(*frame)}) == 0) &&
+        (memor.cmp(&(MemoriaCfg){.src = &args->base->frame, .other = frame, .bytes = EMBED_SIZEOF(*frame)}) == 0) &&
         (args->base->controls_steady == controls_steady);
-    if (same || (args->base->tile_red_blue == NULL))
+    if (same || (args->base->tile_red_blue == EMBED_NULL))
     {
         return 0;
     }
     args->base->frame = *frame;
     args->base->controls_steady = controls_steady;
-    // the sheet everywhere. The lattice in the work, inside the grounds of its parts, the column of the map and the ring
-    // of the lines. The sides of the map are far inside what an int holds
+    // the sheet everywhere. The lattice in the work, inside the grounds of its parts, the column of the map and the
+    // ring of the lines. The sides of the map are far inside what an int holds
     args->base->layers = 0u;
     EMBED_CALL(base_layout, BaseCtx, .base = args->base,
                .rect = (Rect){0, 0, (int)args->base->width, (int)args->base->height}, .layer = BASE_GLASS);
@@ -420,7 +416,7 @@ int window_base_layout(const BaseFrameCfg *args)
     // the editor's ground under its text and under its two scrollbars and the corner where they meet
     EMBED_CALL(base_layout, BaseCtx, .base = args->base,
                .rect = (Rect){frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
-                                 frame->editor.height + frame->editor_bar_across.height},
+                              frame->editor.height + frame->editor_bar_across.height},
                .layer = BASE_EDITOR);
     // the ground of the editor's second split, the editor's own ground. The split has no rectangle while it is off
     if ((frame->split.width > 0) && (frame->split.height > 0))
@@ -435,13 +431,11 @@ int window_base_layout(const BaseFrameCfg *args)
         EMBED_CALL(base_layout, BaseCtx, .base = args->base,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = frame->terminal_drawn,
                                       .other = frame->inside),
-                   .layer =
-                       (terminal_part >= BASE_PARTS) ? BASE_SIDE : (BASE_SIDE_PART + terminal_part - 1u));
+                   .layer = (terminal_part >= BASE_PARTS) ? BASE_SIDE : (BASE_SIDE_PART + terminal_part - 1u));
         EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                      .one = frame->terminal_views_drawn, .other = frame->inside),
-                   .layer = (terminal_part >= BASE_PARTS) ? BASE_EDITOR
-                                                              : (BASE_EDITOR_PART + terminal_part - 1u));
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = frame->terminal_views_drawn,
+                                      .other = frame->inside),
+                   .layer = (terminal_part >= BASE_PARTS) ? BASE_EDITOR : (BASE_EDITOR_PART + terminal_part - 1u));
     }
     // each hole the sheet, its fillets' squares saved what position there
     Rect holes[4];
@@ -450,13 +444,12 @@ int window_base_layout(const BaseFrameCfg *args)
     {
         Rect saved[4];
         unsigned int under[4];
-        const unsigned int fillets =
-            EMBED_CALL(raster_radius.notch_fillets, RasterRadiusCfg, .work = frame->work, .notch = holes[at],
-                       .radius = frame->radius, .squares = saved);
+        const unsigned int fillets = EMBED_CALL(raster_radius.notch_fillets, RasterRadiusCfg, .work = frame->work,
+                                                .notch = holes[at], .radius = frame->radius, .squares = saved);
         for (unsigned int fillet = 0u; fillet < fillets; fillet += 1u)
         {
-            under[fillet] = EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = args->base,
-                                       .x = saved[fillet].x, .y = saved[fillet].y);
+            under[fillet] = EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = args->base, .x = saved[fillet].x,
+                                       .y = saved[fillet].y);
         }
         EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = holes[at], .layer = BASE_GLASS);
         for (unsigned int fillet = 0u; fillet < fillets; fillet += 1u)
@@ -496,9 +489,9 @@ EMBED_INLINE Color base_blend(const BaseCtx *args)
 }
 
 // `count` pixels of the sheet or a pane, drawn into `out` from the `under` pixels of the lattice, or from `color` where
-// under is NULL. The code reads the tile tables straight along from `row`, the row of the tile, and from `column`. It
-// wraps at the side of the tile. The lanes of each pixel are the channels of the lattice by the rest from the table,
-// plus the lanes from the table
+// under is EMBED_NULL. The code reads the tile tables straight along from `row`, the row of the tile, and from
+// `column`. It wraps at the side of the tile. The lanes of each pixel are the channels of the lattice by the rest from
+// the table, plus the lanes from the table
 EMBED_INLINE void base_tiled_draw(const BaseCtx *args)
 {
     unsigned int column = args->column;
@@ -512,7 +505,7 @@ EMBED_INLINE void base_tiled_draw(const BaseCtx *args)
         const unsigned int *const green = args->base_read->tile_green + from;
         const unsigned int *const rest = args->base_read->tile_remainder + from;
         Color *const run = args->out + at;
-        if (args->under != NULL)
+        if (args->under != EMBED_NULL)
         {
             const Color *const lattice = args->under + at;
             for (unsigned int px = 0u; px < chunk; px += 1u)
@@ -539,17 +532,18 @@ EMBED_INLINE void base_tiled_draw(const BaseCtx *args)
 }
 
 // a run of `count` pixels of one layer, drawn into `out` from the `under` pixels of the lattice, or from `color` where
-// under is NULL. Where nothing is over the lattice, the code copies it whole. The ground of a part blends with its one
-// entry across the run. The sheet or a pane goes through the tile tables from the `row` and `column` of the tile
+// under is EMBED_NULL. Where nothing is over the lattice, the code copies it whole. The ground of a part blends with
+// its one entry across the run. The sheet or a pane goes through the tile tables from the `row` and `column` of the
+// tile
 EMBED_INLINE void base_run_draw(const BaseCtx *args)
 {
     unsigned int column = args->column;
     if (args->layer == BASE_CLEAR)
     {
-        if (args->under != NULL)
+        if (args->under != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){
-                .dst = args->out, .src = args->under, .bytes = (unsigned long long)args->count * sizeof(Color)});
+                .dst = args->out, .src = args->under, .bytes = (unsigned long long)args->count * EMBED_SIZEOF(Color)});
             return;
         }
         for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -561,7 +555,7 @@ EMBED_INLINE void base_run_draw(const BaseCtx *args)
     if (args->layer < BASE_GLASS)
     {
         const BaseEntry *const entry = &args->base_read->entry[args->layer];
-        if (args->under != NULL)
+        if (args->under != EMBED_NULL)
         {
             for (unsigned int at = 0u; at < args->count; at += 1u)
             {
@@ -584,7 +578,7 @@ EMBED_INLINE void base_run_draw(const BaseCtx *args)
         for (unsigned int at = 0u; at < args->count; at += 1u)
         {
             args->out[at] =
-                EMBED_CALL(base_blend, BaseCtx, .lattice = (args->under != NULL) ? args->under[at] : args->color,
+                EMBED_CALL(base_blend, BaseCtx, .lattice = (args->under != EMBED_NULL) ? args->under[at] : args->color,
                            .entry_read = &args->base_read->entry[args->layer + tile_row[column]]);
             column = (column + 1u == GRAIN_TILE) ? 0u : column + 1u;
         }
@@ -592,8 +586,7 @@ EMBED_INLINE void base_run_draw(const BaseCtx *args)
     }
     EMBED_CALL(base_tiled_draw, BaseCtx, .base_read = args->base_read, .out = args->out, .under = args->under,
                .color = args->color, .count = args->count,
-               .tile = (args->layer == BASE_GLASS) ? 0u : GRAIN_TILE * GRAIN_TILE, .row = args->row,
-               .column = column);
+               .tile = (args->layer == BASE_GLASS) ? 0u : GRAIN_TILE * GRAIN_TILE, .row = args->row, .column = column);
 }
 
 void base_draw(const BaseRasterCfg *args)
@@ -601,7 +594,7 @@ void base_draw(const BaseRasterCfg *args)
     if (args->base_read->positioned)
     {
         const BaseMap own = {args->base_read->bands, args->base_read->band_from, args->base_read->run_first,
-                                args->base_read->run};
+                             args->base_read->run};
         EMBED_CALL(base_raster.map_draw, BaseRasterCfg, .base_read = args->base_read, .map = &own,
                    .raster = args->raster, .background_fill = args->background_fill, .color = args->color);
     }
@@ -609,12 +602,13 @@ void base_draw(const BaseRasterCfg *args)
 
 void base_map_draw(const BaseRasterCfg *args)
 {
-    if ((args->raster->pixels == NULL) || (args->raster->width != args->base_read->width) ||
+    if ((args->raster->pixels == EMBED_NULL) || (args->raster->width != args->base_read->width) ||
         (args->raster->height != args->base_read->height))
     {
         return;
     }
-    const int from_background = (args->background_fill != NULL) && (args->background_fill->pixels != NULL) &&
+    const int from_background = (args->background_fill != EMBED_NULL) &&
+                                (args->background_fill->pixels != EMBED_NULL) &&
                                 (args->background_fill->width == args->base_read->width) &&
                                 (args->background_fill->height == args->base_read->height);
     // The rows and the columns that the clip of the raster lets the frame write, the whole raster where the clip is
@@ -630,12 +624,13 @@ void base_map_draw(const BaseRasterCfg *args)
         const BaseRun *const runs = &args->map->run[args->map->run_first[band]];
         const unsigned int count = args->map->run_first[band + 1u] - args->map->run_first[band];
         const unsigned int band_top = (args->map->band_from[band] > top) ? args->map->band_from[band] : top;
-        const unsigned int band_foot = (args->map->band_from[band + 1u] < foot) ? args->map->band_from[band + 1u] : foot;
+        const unsigned int band_foot =
+            (args->map->band_from[band + 1u] < foot) ? args->map->band_from[band + 1u] : foot;
         for (unsigned int y = band_top; y < band_foot; y += 1u)
         {
             Color *const out = args->raster->pixels + (y * args->base_read->width);
             const Color *const under =
-                from_background ? args->background_fill->pixels + (y * args->base_read->width) : NULL;
+                from_background ? args->background_fill->pixels + (y * args->base_read->width) : EMBED_NULL;
             for (unsigned int at = 0u; at < count; at += 1u)
             {
                 // each run cut to the clip's columns
@@ -647,8 +642,9 @@ void base_map_draw(const BaseRasterCfg *args)
                     continue;
                 }
                 EMBED_CALL(base_run_draw, BaseCtx, .base_read = args->base_read, .out = out + from,
-                           .under = (under != NULL) ? under + from : NULL, .color = args->color, .count = end - from,
-                           .layer = one->layer, .row = y % GRAIN_TILE, .column = from % GRAIN_TILE);
+                           .under = (under != EMBED_NULL) ? under + from : EMBED_NULL, .color = args->color,
+                           .count = end - from, .layer = one->layer, .row = y % GRAIN_TILE,
+                           .column = from % GRAIN_TILE);
             }
         }
     }

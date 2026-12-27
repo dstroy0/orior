@@ -18,7 +18,7 @@
 
 // ---- the stand-ins ----
 
-// The command that the remote place ran, and the listing it answers, NULL where it does not run. Also whether the
+// The command that the remote place ran, and the listing it answers, EMBED_NULL where it does not run. Also whether the
 // listing passes the room of a listing
 static char s_command[4096];
 static const char *s_listing;
@@ -31,10 +31,10 @@ static void position_name_given(const CliDeploySizeCtx *args)
 
 static int remote_run_given(const CliDeploySizeCtx *args)
 {
-    VerbaLinea command = {s_command, sizeof(s_command), 0ULL};
+    VerbaLinea command = {s_command, EMBED_SIZEOF(s_command), 0ULL};
     mmgr_line_put(&command, args->line_text);
     (void)mmgr_line_finish(&command);
-    if (s_listing == NULL)
+    if (s_listing == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "no connection");
         return 0;
@@ -42,8 +42,8 @@ static int remote_run_given(const CliDeploySizeCtx *args)
     if (s_listing_past)
     {
         static char s_piece[1u << 20u];
-        memor.set(&(MemoriaCfg){.dst = s_piece, .val = 'p', .bytes = sizeof(s_piece) - 1u});
-        s_piece[sizeof(s_piece) - 1u] = '\0';
+        memor.set(&(MemoriaCfg){.dst = s_piece, .val = 'p', .bytes = EMBED_SIZEOF(s_piece) - 1u});
+        s_piece[EMBED_SIZEOF(s_piece) - 1u] = '\0';
         for (unsigned int at = 0u; (at < 40u) && mmgr_line_ok(args->out); at += 1u)
         {
             mmgr_line_put(args->out, s_piece);
@@ -78,7 +78,7 @@ static const char s_two[] = "27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c0
 // the hashes of the place at `index`, its folder `folder`: what the call answers
 static int hashed(unsigned int index, const char *folder)
 {
-    s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
+    s_why = (VerbaLinea){s_why_buf, EMBED_SIZEOF(s_why_buf), 0ULL};
     const int done = cli_deploy_hashes(
         &(CliDeployErrMsgIndexCtx){.err_msg = &s_why, .index = index, .folder = folder, .run = &s_run, .work = s_work});
     (void)mmgr_line_finish(&s_why);
@@ -98,7 +98,7 @@ static void record_written(unsigned int index, const char *text)
 // the record of the place at `index` read into the work
 static void record_read(unsigned int index)
 {
-    s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
+    s_why = (VerbaLinea){s_why_buf, EMBED_SIZEOF(s_why_buf), 0ULL};
     cli_deploy_last_read(&(CliDeployErrMsgIndexCtx){.err_msg = &s_why, .index = index, .run = &s_run, .work = s_work});
 }
 
@@ -120,14 +120,14 @@ void setUp(void)
     cli_unity_file(s_place_folder, "a.txt", "one\n");
     cli_unity_file(deployed, "b.txt", "two\n");
     home_set(s_home);
-    memor.set(&(MemoriaCfg){.dst = &s_run.deployment, .val = 0, .bytes = sizeof(s_run.deployment)});
+    memor.set(&(MemoriaCfg){.dst = &s_run.deployment, .val = 0, .bytes = EMBED_SIZEOF(s_run.deployment)});
     s_run.deployment.name = "site";
     s_run.root = s_root;
-    memor.set(&(MemoriaCfg){.dst = s_places, .val = 0, .bytes = sizeof(s_places)});
+    memor.set(&(MemoriaCfg){.dst = s_places, .val = 0, .bytes = EMBED_SIZEOF(s_places)});
     s_places[0].here = 1;
     s_run.place = s_places;
     s_run.positions = 2u;
-    s_run.sent = NULL;
+    s_run.sent = EMBED_NULL;
     s_run.sents = 0u;
     s_command[0] = '\0';
     s_listing = "";
@@ -149,7 +149,7 @@ void test_a_send_s_work_starts_empty_and_goes_back_whole(void)
     TEST_ASSERT_EQUAL_UINT(0u, s_work->there_count);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_work->pool.used);
     // no work goes back as none
-    cli_deploy_work_released(NULL);
+    cli_deploy_work_released(EMBED_NULL);
 }
 
 void test_a_work_whose_cell_the_pool_refuses_is_none(void)
@@ -166,12 +166,12 @@ void test_a_path_is_found_among_sorted_pairs_or_not(void)
 {
     static const CliDeployPair s_pairs[3] = {{"a.txt", "1"}, {"m/b.txt", "2"}, {"z", "3"}};
     static const char *const s_paths[5] = {"a.txt", "m/b.txt", "z", "0", "zz"};
-    static const char *const s_texts[5] = {"1", "2", "3", NULL, NULL};
+    static const char *const s_texts[5] = {"1", "2", "3", EMBED_NULL, EMBED_NULL};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         const char *const text = cli_deploy_find(
             &(CliDeployCountCtx){.count = 3u, .path = s_paths[at], .pairs = s_pairs, .run = &s_run, .work = s_work});
-        if (s_texts[at] == NULL)
+        if (s_texts[at] == EMBED_NULL)
         {
             TEST_ASSERT_NULL(text);
         }
@@ -213,13 +213,13 @@ void test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none(void)
 {
     char path[PATH_MAX_LEN];
     static char s_long[PATH_MAX_LEN * 4u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     // a home whose record path passes the room of a path
     char home[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = home, .val = 'h', .bytes = sizeof(home) - 20u});
+    memor.set(&(MemoriaCfg){.dst = home, .val = 'h', .bytes = EMBED_SIZEOF(home) - 20u});
     home[0] = '/';
-    home[sizeof(home) - 20u] = '\0';
+    home[EMBED_SIZEOF(home) - 20u] = '\0';
     home_set(home);
     TEST_ASSERT_FALSE(cli_deploy_record_path(&(CliDeployIndexPathCtx){.index = 0u, .path_out = path, .run = &s_run}));
     // a tree whose key passes the room of a key
@@ -244,8 +244,7 @@ void test_a_record_path_with_no_folder_of_orior_known_is_none(void)
     }
     home_set("");
     char path[PATH_MAX_LEN];
-    const int known =
-        cli_deploy_record_path(&(CliDeployIndexPathCtx){.index = 0u, .path_out = path, .run = &s_run});
+    const int known = cli_deploy_record_path(&(CliDeployIndexPathCtx){.index = 0u, .path_out = path, .run = &s_run});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx,
@@ -290,8 +289,8 @@ void test_a_record_whose_pool_is_full_or_whose_path_is_not_known_reads_as_none(v
     TEST_ASSERT_NULL(s_work->last);
     s_work->pool.used = 0ULL;
     static char s_long[PATH_MAX_LEN * 4u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     s_run.root = s_long;
     record_read(0u);
     TEST_ASSERT_NULL(s_work->last);
@@ -320,7 +319,7 @@ void test_an_empty_place_or_a_file_that_cannot_be_read_has_no_hash(void)
     TEST_ASSERT_NULL(s_work->there);
     TEST_ASSERT_EQUAL_UINT(0u, s_work->there_count);
     char path[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_place_folder);
     mmgr_line_put(&line, "/a.txt");
     (void)mmgr_line_finish(&line);
@@ -345,7 +344,7 @@ void test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_tha
     memor.set(&(MemoriaCfg){.dst = name, .val = 'n', .bytes = 250u});
     name[250] = '\0';
     char made[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {made, sizeof(made), 0ULL};
+    VerbaLinea line = {made, EMBED_SIZEOF(made), 0ULL};
     mmgr_line_put(&line, "deploy_there_place");
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
@@ -376,7 +375,7 @@ void test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so(voi
     memor.set(&(MemoriaCfg){.dst = name, .val = 'f', .bytes = 199u});
     name[199] = '\0';
     char made[PATH_MAX_LEN * 4u];
-    VerbaLinea line = {made, sizeof(made), 0ULL};
+    VerbaLinea line = {made, EMBED_SIZEOF(made), 0ULL};
     mmgr_line_put(&line, s_place_folder);
     while (line.at < 1100u)
     {
@@ -400,8 +399,7 @@ void test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so(voi
     }
     const int done = hashed(0u, folder);
     // the folders made are past what the case's folder removes, and so the case removes them from the deepest
-    for (unsigned long long length = CLI_UNITY_LENGTH(made); length > CLI_UNITY_LENGTH(s_place_folder);
-         length -= 200u)
+    for (unsigned long long length = CLI_UNITY_LENGTH(made); length > CLI_UNITY_LENGTH(s_place_folder); length -= 200u)
     {
         made[length] = '\0';
         (void)platform_folder_removed(made);
@@ -414,7 +412,7 @@ void test_a_remote_place_of_more_files_than_the_pool_holds_says_so(void)
 {
     // 400000 files, past the pairs that the pool of 8 MiB holds
     static char s_many[400000u * 12u];
-    VerbaLinea line = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea line = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     for (unsigned int at = 0u; at < 400000u; at += 1u)
     {
         mmgr_line_put(&line, "h  f");
@@ -445,7 +443,7 @@ void test_a_remote_place_with_no_files_or_no_connection_or_too_long_a_listing(vo
 {
     TEST_ASSERT_TRUE(hashed(1u, "/srv/site"));
     TEST_ASSERT_EQUAL_UINT(0u, s_work->there_count);
-    s_listing = NULL;
+    s_listing = EMBED_NULL;
     TEST_ASSERT_FALSE(hashed(1u, "/srv/site"));
     TEST_ASSERT_EQUAL_STRING("no connection", s_why_buf);
     s_listing = "";

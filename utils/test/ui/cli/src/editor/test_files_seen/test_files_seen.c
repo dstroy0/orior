@@ -42,7 +42,7 @@ static void pool_set_up(void)
 {
     cli_unity_begun();
     cli_unity_folder("pool", s_folder);
-    for (unsigned long long at = 0ULL; at < sizeof(s_bytes); at += 1ULL)
+    for (unsigned long long at = 0ULL; at < EMBED_SIZEOF(s_bytes); at += 1ULL)
     {
         // a character of the alphabet
         s_bytes[at] = (char)('a' + (at % 26ULL));
@@ -111,8 +111,8 @@ static void ignored_tree_written(char *tree)
 {
     char repo[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_listing", repo);
     folder_created(repo, "runs/tree/src", path);
     bytes_written(repo, ".gitignore", "runs/\n", 6ULL);
@@ -150,13 +150,12 @@ static void files_seen(const FilesEachCfg *args)
     seen->calls += 1u;
     seen->count = args->files->count;
     seen->in_use = mmgr_owner_in_use(g_files_views_owner);
-    (void)EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = args->files, .index = 0u,
-                     .path_out = seen->first);
+    (void)EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = args->files, .index = 0u, .path_out = seen->first);
 }
 
 static char s_listed[1024];
 
-static VerbaLinea s_listed_line = {s_listed, sizeof(s_listed), 0ULL};
+static VerbaLinea s_listed_line = {s_listed, EMBED_SIZEOF(s_listed), 0ULL};
 
 // a listed path written after the others, `|` between them
 static void path_recorded(const EachPathLengthCfg *args)
@@ -169,8 +168,8 @@ void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
 {
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_paste", s_root);
     folder_created(s_root, "into", folder);
     folder_created(s_root, "tree/inner", folder);
@@ -179,8 +178,8 @@ void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
     bytes_written(s_root, "tree/inner/c.txt", "c", 1ULL);
     // a copy of notes.txt into a folder that holds the name takes a number
     const char *const copied[1] = {"notes.txt"};
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(files_paste, FilesPasteCfg, .root = s_root, .into = "into",
-                                        .from = copied, .count = 1u, .out = &out, .err_msg = &err_msg),
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(files_paste, FilesPasteCfg, .root = s_root, .into = "into", .from = copied,
+                                        .count = 1u, .out = &out, .err_msg = &err_msg),
                              s_error);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_TEXT("[{\"from\":\"notes.txt\",\"to\":\"into/notes (2).txt\"}]", s_out, out.at);
@@ -189,8 +188,8 @@ void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
     // a folder moves whole, what it contains with it
     out.at = 0ULL;
     const char *const moved[1] = {"tree"};
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(files_paste, FilesPasteCfg, .root = s_root, .into = "into",
-                                        .from = moved, .count = 1u, .moving = 1, .out = &out, .err_msg = &err_msg),
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(files_paste, FilesPasteCfg, .root = s_root, .into = "into", .from = moved,
+                                        .count = 1u, .moving = 1, .out = &out, .err_msg = &err_msg),
                              s_error);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "into/tree/inner/c.txt", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
@@ -199,8 +198,8 @@ void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
     // a folder goes into no folder inside itself
     out.at = 0ULL;
     const char *const into_itself[1] = {"into"};
-    TEST_ASSERT_FALSE(EMBED_CALL(files_paste, FilesPasteCfg, .root = s_root, .into = "into/tree",
-                                 .from = into_itself, .count = 1u, .out = &out, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(files_paste, FilesPasteCfg, .root = s_root, .into = "into/tree", .from = into_itself,
+                                 .count = 1u, .out = &out, .err_msg = &err_msg));
 }
 
 void test_a_tree_its_repository_ignores_lists_its_files_from_the_disk(void)
@@ -221,8 +220,8 @@ void test_the_files_go_to_the_callback_once_and_their_cell_goes_back_before_the_
     ignored_tree_written(tree);
     const unsigned long long before = mmgr_owner_in_use(g_files_views_owner);
     FilesSeen seen = {0u, 0u, {0}, 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = tree, .each = files_seen,
-                                .context = &seen));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = tree, .each = files_seen, .context = &seen));
     TEST_ASSERT_EQUAL_UINT(1u, seen.calls);
     TEST_ASSERT_EQUAL_UINT(2u, seen.count);
     TEST_ASSERT_EQUAL_STRING("a.js", seen.first);
@@ -248,7 +247,7 @@ void test_the_files_report_what_the_views_and_their_lists_use_of_the_series_cell
 {
     char tree[PATH_MAX_LEN];
     char report[256];
-    VerbaLinea report_line = {report, sizeof(report), 0ULL};
+    VerbaLinea report_line = {report, EMBED_SIZEOF(report), 0ULL};
     ignored_tree_written(tree);
     EMBED_CALL(cli_files_let_internal.let, FilesCfg,
                .files = EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = tree));
@@ -261,7 +260,7 @@ void test_the_files_report_what_the_views_and_their_lists_use_of_the_series_cell
 
 void test_a_folder_and_a_file_are_created_with_the_folders_above_them(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_folder("files_created", s_root);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_out_dir.create_folder, FilesRootOutDirCfg, .root = s_root,
                                 .dir = "made/deep/er", .err_msg = &err_msg));
@@ -294,8 +293,8 @@ void test_a_folder_and_a_file_are_created_with_the_folders_above_them(void)
 void test_the_repository_names_the_paths_it_ignores(void)
 {
     static const char *const s_paths[2] = {"a.log", "a.c"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_ignored_read", s_root);
     bytes_written(s_root, ".gitignore", "*.log\n", 6ULL);
     bytes_written(s_root, "a.log", "one", 3ULL);
@@ -322,7 +321,7 @@ void test_a_path_through_the_repositorys_folder_or_a_target_folder_is_skipped(vo
 void test_a_folders_entries_are_listed_in_a_cell_and_a_folder_listed_by_the_same_means(void)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_folder("files_entries", s_root);
     folder_created(s_root, "sub", path);
     bytes_written(s_root, "a.txt", "x", 1ULL);
@@ -335,7 +334,7 @@ void test_a_folders_entries_are_listed_in_a_cell_and_a_folder_listed_by_the_same
     g_platform_guard->buf_release(top, g_text_owner);
     s_listed_line.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_each.folder_list, FilesRootEachCfg, .root = s_root, .folder = "sub",
-                                .git = 0, .each = path_recorded, .context = NULL));
+                                .git = 0, .each = path_recorded, .context = EMBED_NULL));
     (void)mmgr_line_finish(&s_listed_line);
     TEST_ASSERT_EQUAL_STRING("sub/b.txt", s_listed);
 }
@@ -343,7 +342,7 @@ void test_a_folders_entries_are_listed_in_a_cell_and_a_folder_listed_by_the_same
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_pool[] = {"test_a_walk_finds_the_folders_files",
-                                             "test_the_walks_and_the_lists_cells_are_released", NULL};
+                                             "test_the_walks_and_the_lists_cells_are_released", EMBED_NULL};
 static const char *const s_fixture_files[] = {
     "test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds",
     "test_a_tree_its_repository_ignores_lists_its_files_from_the_disk",
@@ -354,12 +353,12 @@ static const char *const s_fixture_files[] = {
     "test_the_repository_names_the_paths_it_ignores",
     "test_a_path_through_the_repositorys_folder_or_a_target_folder_is_skipped",
     "test_a_folders_entries_are_listed_in_a_cell_and_a_folder_listed_by_the_same_means",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

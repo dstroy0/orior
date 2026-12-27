@@ -38,7 +38,7 @@ unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, u
     unsigned int length =
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
     const char *dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = front, .cap = length, .byte = '.');
-    while (dot != NULL)
+    while (dot != EMBED_NULL)
     {
         // the dot lies inside the name, and the bytes from it to the end become 0
         length = (unsigned int)(dot - front);

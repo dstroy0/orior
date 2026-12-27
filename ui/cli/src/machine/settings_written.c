@@ -31,5 +31,5 @@ const char *settings_layer(const SettingsKeyCfg *args)
             return args->layers_read->text + texts[at].text;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }

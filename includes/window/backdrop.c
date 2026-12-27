@@ -75,14 +75,14 @@ EMBED_INLINE void backdrop_put(const BackdropCtx *args)
             const unsigned long long beside = (column + 1ULL < image_width) ? (column + 1ULL) : column;
             const unsigned int across_part = (unsigned int)((at_x >> 8) & 0xff);
             const Color color = EMBED_CALL(backdrop_mix, BackdropCtx,
-                                              .from = EMBED_CALL(backdrop_mix, BackdropCtx, .from = upper[column],
-                                                                 .to = upper[beside], .share = across_part),
-                                              .to = EMBED_CALL(backdrop_mix, BackdropCtx, .from = lower[column],
-                                                               .to = lower[beside], .share = across_part),
-                                              .share = down_part);
+                                           .from = EMBED_CALL(backdrop_mix, BackdropCtx, .from = upper[column],
+                                                              .to = upper[beside], .share = across_part),
+                                           .to = EMBED_CALL(backdrop_mix, BackdropCtx, .from = lower[column],
+                                                            .to = lower[beside], .share = across_part),
+                                           .share = down_part);
             const Color ground = out[x];
             const Color mixed = EMBED_CALL(backdrop_mix, BackdropCtx, .from = ground, .to = color,
-                                              .share = (share * ALPHA_OF(color)) / 255u);
+                                           .share = (share * ALPHA_OF(color)) / 255u);
             out[x] = (mixed & 0x00ffffffu) | (ground & 0xff000000u);
         }
     }
@@ -92,7 +92,7 @@ void backdrop_draw(const BackdropCfg *args)
 {
     const Raster *const raster = args->raster;
     const Raster *const image = args->image;
-    if ((args->percent == 0u) || (image->pixels == NULL) || (image->width == 0u) || (image->height == 0u) ||
+    if ((args->percent == 0u) || (image->pixels == EMBED_NULL) || (image->width == 0u) || (image->height == 0u) ||
         (args->place.width <= 0) || (args->place.height <= 0))
     {
         return;

@@ -78,7 +78,7 @@ static int inflate_dynamic(InflateStream *stream)
         return 0;
     }
     unsigned char code_lengths[INFLATE_CODE_LENGTH_CODES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = code_lengths, .bytes = sizeof(code_lengths), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = code_lengths, .bytes = EMBED_SIZEOF(code_lengths), .val = 0u);
     for (unsigned int at = 0u; at < code_length_count; at += 1u)
     {
         unsigned int value = 0u;
@@ -94,7 +94,7 @@ static int inflate_dynamic(InflateStream *stream)
         return 0;
     }
     unsigned char lengths[INFLATE_LITERAL_CODES + INFLATE_DISTANCE_CODES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = lengths, .bytes = sizeof(lengths), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = lengths, .bytes = EMBED_SIZEOF(lengths), .val = 0u);
     const unsigned int total = literal_count + distance_count;
     unsigned int filled = 0u;
     while (filled < total)
@@ -173,7 +173,7 @@ static unsigned long long inflate_skip_string(const unsigned char *bytes, unsign
     const unsigned char *const ended =
         (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + cursor,
                                           .bytes = (cursor < available) ? (available - cursor) : 0ULL, .val = 0u);
-    return (ended != NULL) ? ((unsigned long long)(ended - bytes) + 1ULL) : 0ULL;
+    return (ended != EMBED_NULL) ? ((unsigned long long)(ended - bytes) + 1ULL) : 0ULL;
 }
 
 static long long inflate_error(const EngineBytesRequest *request, unsigned long long touched)

@@ -66,8 +66,9 @@ EMBED_INLINE unsigned int object_missing(const SchemaObjectCtx *args)
         unsigned long long size = 0ULL;
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = one, .length_pointer = &size);
-        if ((name == NULL) || EMBED_CALL(object_has, SchemaObjectCtx, .work = args->work,
-                                         .read = args->check_read->read, .node = node, .name = name, .size = size))
+        if ((name == EMBED_NULL) ||
+            EMBED_CALL(object_has, SchemaObjectCtx, .work = args->work, .read = args->check_read->read, .node = node,
+                       .name = name, .size = size))
         {
             continue;
         }
@@ -147,7 +148,7 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
                 continue;
             }
             char missing_text[CLI_SCHEMA_NAME_TEXT];
-            VerbaLinea missing = {missing_text, sizeof(missing_text), 0ULL};
+            VerbaLinea missing = {missing_text, EMBED_SIZEOF(missing_text), 0ULL};
             if (EMBED_CALL(object_missing, SchemaObjectCtx, .work = args->work, .check_read = check, .node = node,
                            .names = needs, .out = &missing) > 0u)
             {
@@ -229,7 +230,7 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
                                                .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
                                                .count = 1u});
         VerbaLinea quoted = {args->work->texts.object_additional_quoted,
-                             sizeof(args->work->texts.object_additional_quoted), 0ULL};
+                             EMBED_SIZEOF(args->work->texts.object_additional_quoted), 0ULL};
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &quoted,
                    .text = adjacent.adjacent[at], .length = adjacent.adjacent_size[at]);
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = check->found, .finding = finding,
@@ -294,7 +295,7 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
                                               .node = required, .type = CFG_JSON_ARRAY))
     {
         char missing_text[CLI_SCHEMA_NAME_TEXT];
-        VerbaLinea missing = {missing_text, sizeof(missing_text), 0ULL};
+        VerbaLinea missing = {missing_text, EMBED_SIZEOF(missing_text), 0ULL};
         if (EMBED_CALL(object_missing, SchemaObjectCtx, .work = args->work, .check_read = args->check,
                        .node = args->node, .names = required, .out = &missing) > 0u)
         {

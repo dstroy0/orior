@@ -22,10 +22,10 @@ static char s_error[256];
 static void view_key(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg);
 }
 
@@ -33,11 +33,11 @@ static void view_key(const char *name)
 static void typed(const char *text)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_TEXT;
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg);
     servers_panels_text(&(ServersPanelsCfg){.text = text, .length = CLI_UNITY_LENGTH(text)});
 }
@@ -63,7 +63,7 @@ static const char *many_text(void)
     static char s_many[1024];
     if (s_many[0] == '\0')
     {
-        VerbaLinea line = {s_many, sizeof(s_many), 0ULL};
+        VerbaLinea line = {s_many, EMBED_SIZEOF(s_many), 0ULL};
         for (unsigned int at = 0u; at < COMPLETION_ROWS + 5u; at += 1u)
         {
             mmgr_line_put(&line, "int wa");
@@ -120,7 +120,7 @@ static void viewed(const char *text, const char *name)
     // the text colored by C's grammar and walked, which joins the names of its branch
     char id[NAME_MAX_LEN];
     char grammar[NAME_MAX_LEN];
-    VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea why = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = name, .id_out = id));
     TEST_ASSERT_TRUE(
@@ -129,11 +129,11 @@ static void viewed(const char *text, const char *name)
         EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key, .grammar = grammar));
     document_walk();
     ViewInput size;
-    memor.set(&(MemoriaCfg){.dst = &size, .val = 0, .bytes = sizeof(size)});
+    memor.set(&(MemoriaCfg){.dst = &size, .val = 0, .bytes = EMBED_SIZEOF(size)});
     size.type = VIEW_SIZE;
     size.rows = 20u;
     size.columns = 80u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &size, .err_msg = &err_msg));
     view_key("Mod+End");
@@ -151,11 +151,11 @@ static void viewed(const char *text, const char *name)
     servers_panels_begin(&(ServersPanelsCfg){.root = s_tree});
 }
 
-// the completion panel shown, NULL where none is, in a static panel
+// the completion panel shown, EMBED_NULL where none is, in a static panel
 static const CompletionPanel *completion(void)
 {
     static CompletionPanel s_panel;
-    return servers_panels_completion(&(ServersPanelsCfg){.panel = &s_panel}) ? &s_panel : NULL;
+    return servers_panels_completion(&(ServersPanelsCfg){.panel = &s_panel}) ? &s_panel : EMBED_NULL;
 }
 
 // the completion panel, asserted shown
@@ -238,7 +238,7 @@ void test_enter_writes_the_choice_in_place_of_the_word(void)
     servers_panels_completion_show();
     (void)row_label(1u);
     char chosen[256];
-    memor.cpy(&(MemoriaCfg){.dst = chosen, .src = s_label, .bytes = sizeof(chosen)});
+    memor.cpy(&(MemoriaCfg){.dst = chosen, .src = s_label, .bytes = EMBED_SIZEOF(chosen)});
     (void)panels_key("Down");
     TEST_ASSERT_TRUE(panels_key("Enter"));
     TEST_ASSERT_NULL(completion());

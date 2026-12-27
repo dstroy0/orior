@@ -45,18 +45,18 @@ static int form_links(const char *text, IdentityForm *form)
     const unsigned long long written_size = platform_text_size(&written);
     const CarrierPiece lines = {platform_text_bytes(&written), (embed_word)written_size};
     unsigned long long line_count = 1ULL;
-    for (embed_word at = 0u; (lines.text != NULL) && (at < lines.length); at += 1u)
+    for (embed_word at = 0u; (lines.text != EMBED_NULL) && (at < lines.length); at += 1u)
     {
         line_count += (lines.text[at] == '\n') ? 1ULL : 0ULL;
     }
     // The links last as long as their form, past this call: the persistent tier
-    form->links = (TablePattern *)platform_cell_cleared(line_count, sizeof(TablePattern),
+    form->links = (TablePattern *)platform_cell_cleared(line_count, EMBED_SIZEOF(TablePattern),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     form->link_count = 0u;
-    if ((form->links == NULL) || (lines.text == NULL))
+    if ((form->links == EMBED_NULL) || (lines.text == EMBED_NULL))
     {
         platform_text_ended(&written);
-        return form->links != NULL;
+        return form->links != EMBED_NULL;
     }
     static TablePatternOnce s_offset;
     static TablePatternOnce s_parameter;
@@ -118,11 +118,11 @@ static int pipe_forms_read(CarrierPiece file, PlatformArray *gathered)
             continue;
         }
         IdentityForm form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
         // The link lasts as long as its form, past this call: the persistent tier
-        form.links = (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern), platform_place_g_program_owner,
-                                                           PLATFORM_TIER_PERSISTENT);
-        if (form.links == NULL)
+        form.links = (TablePattern *)platform_cell_cleared(1ULL, EMBED_SIZEOF(TablePattern),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        if (form.links == EMBED_NULL)
         {
             return 0;
         }
@@ -133,7 +133,7 @@ static int pipe_forms_read(CarrierPiece file, PlatformArray *gathered)
         mmgr_line_ch(&source.line, '|');
         literal_escaped(writing, &source);
         mmgr_line_put(&source.line, ")( .*)?$");
-        VerbaLinea name_line = mmgr_line_over(form.name.text, sizeof(form.name.text));
+        VerbaLinea name_line = mmgr_line_over(form.name.text, EMBED_SIZEOF(form.name.text));
         mmgr_line_put(&name_line, "pipe:");
         (void)mmgr_line_put_n(&name_line, operation.text, operation.length);
         mmgr_line_ch(&name_line, ':');
@@ -158,20 +158,20 @@ static int forms_gathered(int count, char **files, PlatformArray *gathered)
     for (int given = 0; given < count; given += 1)
     {
         LanguageSet set;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = sizeof(set), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = EMBED_SIZEOF(set), .val = 0);
         CodeGenerator *const generator = code_generator(files[given]);
-        if (generator == NULL)
+        if (generator == EMBED_NULL)
         {
             return 0;
         }
         const RulesetSchema *const schema = generator->schema();
         char folder[PLATFORM_PATH_BYTES];
-        if (ruleset_folder(folder, sizeof(folder)) == 0)
+        if (ruleset_folder(folder, EMBED_SIZEOF(folder)) == 0)
         {
             folder[0] = '\0';
         }
         char path[PLATFORM_PATH_BYTES];
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, folder);
         mmgr_line_ch(&path_line, '/');
         mmgr_line_put(&path_line, schema->file);
@@ -180,7 +180,7 @@ static int forms_gathered(int count, char **files, PlatformArray *gathered)
         RulesetFlat flat;
         ruleset_flat_schema(schema, &flat);
         char why[RULESET_ERROR_BYTES];
-        VerbaLinea error = mmgr_line_over(why, sizeof(why));
+        VerbaLinea error = mmgr_line_over(why, EMBED_SIZEOF(why));
         // the read of the relations reads the flat schema, and nothing reads it after
         const int read =
             ruleset_relations_read(s_paths, paths_count, &flat.schema, &set.memory, &set.relations, &error);
@@ -205,7 +205,7 @@ static int forms_gathered(int count, char **files, PlatformArray *gathered)
                 continue;
             }
             IdentityForm form;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
             // Explicit casts read the relations' bytes as the text that they are
             (void)IDENTITY_SET(form.name, (const char *)&set.relations.text[entry->name.first], entry->name.length);
             PlatformText text;
@@ -226,7 +226,7 @@ static int forms_gathered(int count, char **files, PlatformArray *gathered)
             (void)ruleset_bytes_read(s_paths[at], &file_text);
             const unsigned long long file_size = platform_text_size(&file_text);
             const char *const file_bytes = platform_text_bytes(&file_text);
-            const CarrierPiece file = {(file_bytes != NULL) ? file_bytes : "", (embed_word)file_size};
+            const CarrierPiece file = {(file_bytes != EMBED_NULL) ? file_bytes : "", (embed_word)file_size};
             whole = pipe_forms_read(file, gathered);
             platform_text_ended(&file_text);
         }
@@ -243,14 +243,14 @@ int forms_read(int count, char **files, IdentityForms *forms)
 {
     // the forms grow from file to file, and the last file gives their count: the movable tier
     PlatformArray gathered;
-    platform_array_begun(&gathered, sizeof(IdentityForm), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&gathered, EMBED_SIZEOF(IdentityForm), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     int whole = forms_gathered(count, files, &gathered);
     // the run reads the forms by their addresses to its end, past this call: the persistent tier
     forms->count = 0ULL;
-    forms->form =
-        (IdentityForm *)platform_cell_cleared((gathered.count != 0ULL) ? gathered.count : 1ULL, sizeof(IdentityForm),
-                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    whole = whole && (forms->form != NULL);
+    forms->form = (IdentityForm *)platform_cell_cleared((gathered.count != 0ULL) ? gathered.count : 1ULL,
+                                                        EMBED_SIZEOF(IdentityForm), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
+    whole = whole && (forms->form != EMBED_NULL);
     for (unsigned long long at = 0ULL; at < gathered.count; at += 1ULL)
     {
         IdentityForm form;
@@ -259,7 +259,7 @@ int forms_read(int count, char **files, IdentityForms *forms)
             whole = 0;
             break;
         }
-        if (forms->form == NULL)
+        if (forms->form == EMBED_NULL)
         {
             identity_form_ended(&form);
             continue;
@@ -369,7 +369,7 @@ static int carriers_verdict(RunWritten *file, const Carrier *const *carriers, un
             host_cases_of_bytes(answers, slice->first.question.text, slice->first.question.length);
         const HostCases *const rite =
             host_cases_of_bytes(answers, slice->second.question.text, slice->second.question.length);
-        if ((lead == NULL) || (rite == NULL))
+        if ((lead == EMBED_NULL) || (rite == EMBED_NULL))
         {
             continue;
         }
@@ -409,7 +409,7 @@ static Member member_read(CarrierPiece text)
 {
     const char *const colon =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text.text, .cap = text.length, .byte = ':');
-    if (colon == NULL)
+    if (colon == EMBED_NULL)
     {
         const Member whole = {text, text};
         return whole;
@@ -427,7 +427,7 @@ static unsigned long long piece_number(CarrierPiece piece, unsigned int base)
     char number[32] = {0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = piece.text,
                .bytes = (piece.length < 31u) ? piece.length : 31u);
-    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL, .base = base);
+    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = EMBED_NULL, .base = base);
 }
 
 // 1 where `one` sits before `other` in the chain: by question, then by position in it
@@ -483,7 +483,7 @@ static void file_carrier_said(RunWritten *file, const char *head, const Carrier 
 // The rows of slices.txt, each a slice, into one cell of the temporary tier taken once at their count. They go in the
 // order of their sides as a std::map orders its keys, and in the order written within one. The rows' pieces lie in
 // `text`.
-// NULL where the pool cannot meet the cell
+// EMBED_NULL where the pool cannot meet the cell
 static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
 {
     *count = 0ULL;
@@ -492,11 +492,11 @@ static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
     {
         lines += (text.text[at] == '\n') ? 1ULL : 0ULL;
     }
-    SliceRow *const rows = (SliceRow *)platform_cell_cleared(lines, sizeof(SliceRow), platform_place_g_program_owner,
-                                                             PLATFORM_TIER_TEMPORARY);
-    if (rows == NULL)
+    SliceRow *const rows = (SliceRow *)platform_cell_cleared(lines, EMBED_SIZEOF(SliceRow),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (rows == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     embed_word cut = 0u;
     CarrierPiece line;
@@ -515,7 +515,7 @@ static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
             cells[at] = cell;
         }
         SliceRow *const row = &rows[*count];
-        VerbaLinea key_line = mmgr_line_over(row->sides, sizeof(row->sides));
+        VerbaLinea key_line = mmgr_line_over(row->sides, EMBED_SIZEOF(row->sides));
         (void)mmgr_line_put_n(&key_line, cells[2].text, cells[2].length);
         mmgr_line_ch(&key_line, '\t');
         (void)mmgr_line_put_n(&key_line, cells[3].text, cells[3].length);
@@ -530,21 +530,22 @@ static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
     {
         platform_cell_released(rows, platform_place_g_program_owner);
         *count = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     return rows;
 }
 
 // The identities of the rows, each its carriers sorted with the max basal member first. They go into one cell of the
-// temporary tier in the order of their max basal carriers. NULL where the pool cannot meet the cell
+// temporary tier in the order of their max basal carriers. EMBED_NULL where the pool cannot meet the cell
 static Addressed *identities_addressed(SliceRow *rows, unsigned long long count, unsigned long long *identities)
 {
     *identities = 0ULL;
-    Addressed *const addressed = (Addressed *)platform_cell_cleared(
-        (count != 0ULL) ? count : 1ULL, sizeof(Addressed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (addressed == NULL)
+    Addressed *const addressed =
+        (Addressed *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, EMBED_SIZEOF(Addressed),
+                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (addressed == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned long long at = 0ULL; at < count;)
     {
@@ -557,7 +558,7 @@ static Addressed *identities_addressed(SliceRow *rows, unsigned long long count,
         identity->first = at;
         identity->count = end - at;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = identity->sides, .src = rows[at].sides,
-                   .bytes = sizeof(identity->sides));
+                   .bytes = EMBED_SIZEOF(identity->sides));
         (void)identity_sorted(&rows[at], end - at, [](const SliceRow &one, const SliceRow &other) {
             return carrier_before(one.carrier, other.carrier);
         });
@@ -579,11 +580,11 @@ static Addressed *identities_addressed(SliceRow *rows, unsigned long long count,
             const char *const tab =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
             // the tab lies within the key, which holds one
-            const embed_word tab_at =
-                (tab != NULL) ? (embed_word)(tab - key)
-                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-            VerbaLinea sides_line = mmgr_line_over(identity->sides, sizeof(identity->sides));
-            mmgr_line_put(&sides_line, (tab != NULL) ? (tab + 1) : "");
+            const embed_word tab_at = (tab != EMBED_NULL) ? (embed_word)(tab - key)
+                                                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
+                                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR);
+            VerbaLinea sides_line = mmgr_line_over(identity->sides, EMBED_SIZEOF(identity->sides));
+            mmgr_line_put(&sides_line, (tab != EMBED_NULL) ? (tab + 1) : "");
             mmgr_line_ch(&sides_line, '\t');
             (void)mmgr_line_put_n(&sides_line, key, tab_at);
             (void)mmgr_line_finish(&sides_line);
@@ -654,12 +655,12 @@ static int identity_contexts(RunWritten *file, const SliceRow *rows, const Addre
         file_carrier_said(file, "context ", basal);
         // the read writes an entry both members contain once, and one a member alone contains under its side
         CarrierPiece *const first_entries =
-            (CarrierPiece *)platform_cell_taken((basal->first_context.length + 1u) * sizeof(CarrierPiece),
+            (CarrierPiece *)platform_cell_taken((basal->first_context.length + 1u) * EMBED_SIZEOF(CarrierPiece),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         CarrierPiece *const second_entries =
-            (CarrierPiece *)platform_cell_taken((basal->second_context.length + 1u) * sizeof(CarrierPiece),
+            (CarrierPiece *)platform_cell_taken((basal->second_context.length + 1u) * EMBED_SIZEOF(CarrierPiece),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((first_entries == NULL) || (second_entries == NULL))
+        if ((first_entries == EMBED_NULL) || (second_entries == EMBED_NULL))
         {
             platform_cell_released(second_entries, platform_place_g_program_owner);
             platform_cell_released(first_entries, platform_place_g_program_owner);
@@ -710,11 +711,11 @@ static void identity_sides(RunWritten *file, const SliceRow *rows, const Address
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
     // the tab lies within the key, which holds one
     const embed_word tab_at =
-        (tab != NULL) ? (embed_word)(tab - key)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        (tab != EMBED_NULL) ? (embed_word)(tab - key)
+                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     IdentityLine sides[2];
     (void)IDENTITY_SET(sides[0], key, tab_at);
-    (void)IDENTITY_SET_TEXT(sides[1], (tab != NULL) ? (key + tab_at + 1u) : "");
+    (void)IDENTITY_SET_TEXT(sides[1], (tab != EMBED_NULL) ? (key + tab_at + 1u) : "");
     // an identity's address is its max basal carrier's
     mmgr_line_put(line, "slice_identity ");
     carrier_text(&rows[identity->first].carrier, line);
@@ -783,7 +784,7 @@ static void read_held_ended(ReadHeld *held)
 static int read_held_read(const char *folder, int count, char **files, ReadHeld *held,
                           unsigned long long *identity_count)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = held, .bytes = sizeof(*held), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = held, .bytes = EMBED_SIZEOF(*held), .val = 0);
     *identity_count = 0ULL;
     if (!host_answers_read(IDENTITY_HOST_ANSWERS, 0, &held->answers))
     {
@@ -794,11 +795,12 @@ static int read_held_read(const char *folder, int count, char **files, ReadHeld 
     // the chain, the max basal member first
     embed_word slices_size = 0u;
     held->slices = run_blob_read("slices.txt", &slices_size);
-    const CarrierPiece slices_text = {(held->slices != NULL) ? held->slices : "", slices_size};
+    const CarrierPiece slices_text = {(held->slices != EMBED_NULL) ? held->slices : "", slices_size};
     unsigned long long row_count = 0ULL;
     held->rows = slice_rows_read(slices_text, &row_count);
-    held->addressed = (held->rows != NULL) ? identities_addressed(held->rows, row_count, identity_count) : NULL;
-    if (held->addressed == NULL)
+    held->addressed =
+        (held->rows != EMBED_NULL) ? identities_addressed(held->rows, row_count, identity_count) : EMBED_NULL;
+    if (held->addressed == EMBED_NULL)
     {
         identity_path_said(folder, "/slices.txt: the pool cannot meet its slices");
         return 0;
@@ -813,11 +815,11 @@ static int read_held_read(const char *folder, int count, char **files, ReadHeld 
         return 0;
     }
     // the groups and the carriers of one identity, at max every row's
-    held->group = (unsigned int *)platform_cell_taken(row_count * sizeof(unsigned int), platform_place_g_program_owner,
-                                                      PLATFORM_TIER_TEMPORARY);
-    held->carriers = (const Carrier **)platform_cell_taken(row_count * sizeof(const Carrier *),
+    held->group = (unsigned int *)platform_cell_taken(row_count * EMBED_SIZEOF(unsigned int),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    held->carriers = (const Carrier **)platform_cell_taken(row_count * EMBED_SIZEOF(const Carrier *),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((held->group == NULL) || (held->carriers == NULL))
+    if ((held->group == EMBED_NULL) || (held->carriers == EMBED_NULL))
     {
         identity_path_said(folder, "/slices.txt: the pool cannot meet the carriers of an identity");
         return 0;
@@ -839,7 +841,7 @@ int identity_read(const char *folder, const char *klq, int count, char **files)
     {
         embed_word size = 0u;
         char *const klq_text = run_file_read(klq, &size);
-        const CarrierPiece text = {(klq_text != NULL) ? klq_text : "", size};
+        const CarrierPiece text = {(klq_text != EMBED_NULL) ? klq_text : "", size};
         embed_word cut = 0u;
         CarrierPiece line;
         while (carrier_piece_next(text, '\n', &cut, &line) &&
@@ -852,7 +854,7 @@ int identity_read(const char *folder, const char *klq, int count, char **files)
         platform_cell_released(klq_text, platform_place_g_program_owner);
     }
     ReadCounts counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = EMBED_SIZEOF(counts), .val = 0);
     int whole = 1;
     for (unsigned long long identity_at = 0ULL; whole && (identity_at < identity_count); identity_at += 1ULL)
     {
@@ -866,7 +868,7 @@ int identity_read(const char *folder, const char *klq, int count, char **files)
     {
         embed_word size = 0u;
         char *const blob = run_blob_read("chains.txt", &size);
-        const CarrierPiece text = {(blob != NULL) ? blob : "", size};
+        const CarrierPiece text = {(blob != EMBED_NULL) ? blob : "", size};
         embed_word cut = 0u;
         CarrierPiece chain_line;
         while (carrier_piece_next(text, '\n', &cut, &chain_line))
@@ -931,14 +933,14 @@ static void candidate_entry(void *context, const char *name, int folder)
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
     // a name that begins at its one dot has no extension, as a path's extension reads it
-    if ((dot == NULL) || (dot == name) ||
+    if ((dot == EMBED_NULL) || (dot == name) ||
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".dis",
                     .ci = EMBED_FALSE))
     {
         return;
     }
     IdentityPath path;
-    VerbaLinea path_line = mmgr_line_over(path.text, sizeof(path.text));
+    VerbaLinea path_line = mmgr_line_over(path.text, EMBED_SIZEOF(path.text));
     mmgr_line_put(&path_line, walk->folder);
     const embed_word folder_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->folder, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -966,7 +968,8 @@ void candidate_paths(const IdentityPath *given, unsigned long long count, Platfo
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         PlatformArray found;
-        platform_array_begun(&found, sizeof(IdentityPath), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_array_begun(&found, EMBED_SIZEOF(IdentityPath), platform_place_g_program_owner,
+                             PLATFORM_TIER_TEMPORARY);
         CandidateFolder walk = {given[at].text, &found};
         if (!platform_folder_listed(given[at].text, candidate_entry, &walk))
         {
@@ -988,7 +991,7 @@ void candidate_paths(const IdentityPath *given, unsigned long long count, Platfo
 
 int candidates_read(const char *path, Questions *candidates)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = candidates, .bytes = sizeof(*candidates), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = candidates, .bytes = EMBED_SIZEOF(*candidates), .val = 0);
     embed_word size = 0u;
     char *const file = run_file_read(path, &size);
     static TablePatternOnce s_function;
@@ -997,15 +1000,15 @@ int candidates_read(const char *path, Questions *candidates)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const char *const stem = (last != NULL) ? (last + 1) : path;
+    const char *const last = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+    const char *const stem = (last != EMBED_NULL) ? (last + 1) : path;
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
     // the dot lies within the stem
     const embed_word stem_length =
-        (dot != NULL) ? (embed_word)(dot - stem)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const CarrierPiece text = {(file != NULL) ? file : "", size};
+        (dot != EMBED_NULL) ? (embed_word)(dot - stem)
+                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const CarrierPiece text = {(file != EMBED_NULL) ? file : "", size};
     // Two walks of the file. The first counts its candidates and its links. The second fills the three cells of the
     // candidates, each taken once at its count. A link before any function begins a candidate named for the stem
     unsigned long long counts[2] = {0ULL, 0ULL};
@@ -1020,13 +1023,15 @@ int candidates_read(const char *path, Questions *candidates)
             }
             // The candidates last past this call, until their caller ends them: the persistent tier
             candidates->question = (Question *)platform_cell_cleared(
-                counts[0], sizeof(Question), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-            candidates->links = (Link *)platform_cell_cleared((counts[1] != 0ULL) ? counts[1] : 1ULL, sizeof(Link),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                counts[0], EMBED_SIZEOF(Question), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            candidates->links =
+                (Link *)platform_cell_cleared((counts[1] != 0ULL) ? counts[1] : 1ULL, EMBED_SIZEOF(Link),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             candidates->places = (unsigned long long *)platform_cell_cleared(
-                (counts[1] != 0ULL) ? counts[1] : 1ULL, sizeof(unsigned long long), platform_place_g_program_owner,
-                PLATFORM_TIER_PERSISTENT);
-            whole = (candidates->question != NULL) && (candidates->links != NULL) && (candidates->places != NULL);
+                (counts[1] != 0ULL) ? counts[1] : 1ULL, EMBED_SIZEOF(unsigned long long),
+                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            whole = (candidates->question != EMBED_NULL) && (candidates->links != EMBED_NULL) &&
+                    (candidates->places != EMBED_NULL);
             if (!whole)
             {
                 break;
@@ -1037,7 +1042,7 @@ int candidates_read(const char *path, Questions *candidates)
         int ended = 0;
         unsigned long long question_at = 0ULL;
         unsigned long long link_at = 0ULL;
-        Question *candidate = NULL;
+        Question *candidate = EMBED_NULL;
         while (identity_line_next(text, &cut, &line))
         {
             TableMatch function;
@@ -1085,7 +1090,7 @@ int candidates_read(const char *path, Questions *candidates)
         counts[1] = link_at;
     }
     platform_cell_released(file, platform_place_g_program_owner);
-    candidates->count = (whole && (candidates->question != NULL)) ? counts[0] : 0ULL;
+    candidates->count = (whole && (candidates->question != EMBED_NULL)) ? counts[0] : 0ULL;
     for (unsigned long long at = 0ULL; whole && (at < candidates->count); at += 1ULL)
     {
         whole = question_ordered(&candidates->question[at]);

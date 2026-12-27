@@ -87,7 +87,7 @@ static void round_checked(void)
     (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
     pool_answered(0u, (unsigned int)LADDER_ADD);
     pool_answered(1u, (unsigned int)LADDER_ANCHOR_COUNT);
-    const KhwRoundCfg plain = {.pool = s_pool, .lows = s_lows, .highs = s_highs, .frame = NULL, .count = 2u};
+    const KhwRoundCfg plain = {.pool = s_pool, .lows = s_lows, .highs = s_highs, .frame = EMBED_NULL, .count = 2u};
     unsigned int found = khw_round_plain_read(&plain, s_related, &s_again);
     check_that((found == 2u) && (s_related[0].anchor == (unsigned int)LADDER_ADD) && (s_related[0].low == s_lows[0]) &&
                    (s_related[1].anchor == (unsigned int)LADDER_COPY),
@@ -148,23 +148,24 @@ static void probe_checked(void)
 
 static void head_checked(void)
 {
-    static unsigned char s_blob[sizeof(KernelBlobHead) + (3u * KHW_INSTRUCTION)];
+    static unsigned char s_blob[EMBED_SIZEOF(KernelBlobHead) + (3u * KHW_INSTRUCTION)];
     KernelBlobHead head = {.places = 3u, .registers = 8u, .from = 1u, .place = 2u};
     KernelBlobHead read;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_blob, .src = &head, .bytes = sizeof(head));
-    check_that(khw_kernel_head_read(s_blob, sizeof(s_blob), &read) && (read.places == 3u) && (read.from == 1u) &&
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_blob, .src = &head, .bytes = EMBED_SIZEOF(head));
+    check_that(khw_kernel_head_read(s_blob, EMBED_SIZEOF(s_blob), &read) && (read.places == 3u) && (read.from == 1u) &&
                    (khw_kernel_head_probe(&read) == 1u),
                "head: a blob that holds its places reads, with the probe place counted from the opening on");
-    check_that(!khw_kernel_head_read(s_blob, sizeof(s_blob) - 1u, &read) &&
-                   !khw_kernel_head_read(s_blob, sizeof(head) - 1u, &read),
+    check_that(!khw_kernel_head_read(s_blob, EMBED_SIZEOF(s_blob) - 1u, &read) &&
+                   !khw_kernel_head_read(s_blob, EMBED_SIZEOF(head) - 1u, &read),
                "head: a blob short of its places or of its head does not read");
     head.place = 0u;
     check_that(khw_kernel_head_probe(&head) == 2u, "head: a probe place before the opening names none");
     head.place = KERNEL_BLOB_PLACE_NONE;
     check_that(khw_kernel_head_probe(&head) == 2u, "head: a head with no probe place names none");
     head.from = 3u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_blob, .src = &head, .bytes = sizeof(head));
-    check_that(!khw_kernel_head_read(s_blob, sizeof(s_blob), &read), "head: an opening past the places does not read");
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_blob, .src = &head, .bytes = EMBED_SIZEOF(head));
+    check_that(!khw_kernel_head_read(s_blob, EMBED_SIZEOF(s_blob), &read),
+               "head: an opening past the places does not read");
 
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
@@ -179,7 +180,7 @@ static void listed_checked(void)
 {
     static KhwSettingTable s_listed;
     KhwAnswered form;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
     form.low = 0x1200000000ff0034ULL;
     form.high = 0x56000000000000ffULL;
     form.runs = 2u;
@@ -213,7 +214,7 @@ static unsigned int ladder_place(const KhwAnswered *form, unsigned long long fir
     static const unsigned int s_case[1][2] = {{3u, 5u}};
     KhwAnswered read = *form;
     KhwStaged stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     stage.word[0][0] = 3u;
     stage.word[0][1] = 5u;
     khw_round_emptied();
@@ -232,7 +233,7 @@ static unsigned int ladder_place(const KhwAnswered *form, unsigned long long fir
 static void ladder_places_checked(void)
 {
     KhwAnswered form;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
     form.low = 0x0000000700077210ULL;
     form.high = 0x004fca0007ffe1ffULL;
     form.anchor = (unsigned int)LADDER_TAKE;
@@ -253,7 +254,7 @@ static void ladder_places_checked(void)
 static void special_register_checked(void)
 {
     KhwAnswered form;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
     form.low = 0x0000000000077919ULL;
     form.high = 0x000e280000002500ULL;
     form.frame = (unsigned int)FRAME_BLOCK;
@@ -279,12 +280,12 @@ static void special_register_checked(void)
 // return is the place of its form
 static unsigned int lane_taken(SassMachine *machine, const char *text, unsigned long long low, unsigned long long high)
 {
-    SassForm *taken = NULL;
-    if (!sass_machine_take_related(machine, text, low, high, "frame.lane", &taken) || (taken == NULL))
+    SassForm *taken = EMBED_NULL;
+    if (!sass_machine_take_related(machine, text, low, high, "frame.lane", &taken) || (taken == EMBED_NULL))
     {
         return SASS_MACHINE_FORMS;
     }
-    VerbaLinea relation = mmgr_line_over(taken->relation, sizeof(taken->relation));
+    VerbaLinea relation = mmgr_line_over(taken->relation, EMBED_SIZEOF(taken->relation));
     mmgr_line_put(&relation, "frame.lane");
     (void)mmgr_line_finish(&relation);
     return (unsigned int)(taken - machine->form);
@@ -296,7 +297,7 @@ static void merged_checked(void)
     const unsigned long long low = 0x0000000000077919ULL;
     const unsigned long long asked = 0x000e240000002100ULL;
     const unsigned long long other = 0x000e280000002100ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_merged, .bytes = sizeof(s_merged), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_merged, .bytes = EMBED_SIZEOF(s_merged), .val = 0);
     check_that((lane_taken(&s_merged, "S2R R7", low, asked) == 0u) &&
                    (lane_taken(&s_merged, "S2R R7, R0", low, other) == 1u) && (s_merged.forms == 2u),
                "merged: two shapes of one relation are two forms");
@@ -312,7 +313,7 @@ static void merged_checked(void)
 static int path_is(const char *machine_path, const char *beside)
 {
     char path[64];
-    khw_path_beside(machine_path, ".ksc", path, sizeof(path));
+    khw_path_beside(machine_path, ".ksc", path, EMBED_SIZEOF(path));
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = beside,
                       .ci = EMBED_FALSE) != 0;
 }
@@ -320,7 +321,7 @@ static int path_is(const char *machine_path, const char *beside)
 int program_main(int argc, char **argv)
 {
     check_that(argc >= 2, "places: the .khw of the part is on the command line");
-    khw_path_beside((argc >= 2) ? argv[1] : "", ".ksc", s_ksc_path, sizeof(s_ksc_path));
+    khw_path_beside((argc >= 2) ? argv[1] : "", ".ksc", s_ksc_path, EMBED_SIZEOF(s_ksc_path));
     round_checked();
     probe_checked();
     head_checked();

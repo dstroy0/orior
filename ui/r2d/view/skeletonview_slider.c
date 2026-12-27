@@ -52,8 +52,8 @@ void skeletonview_slider_draw(const WorkCfg *work, const SkeletonviewSlider *sli
         return;
     }
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x, .text = slider->text,
-               .length = (slider->shown != NULL) ? slider->word : slider->length, .color = palette->text);
-    if (slider->shown != NULL)
+               .length = (slider->shown != EMBED_NULL) ? slider->word : slider->length, .color = palette->text);
+    if (slider->shown != EMBED_NULL)
     {
         slider_box_draw(work, slider);
     }

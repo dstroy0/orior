@@ -41,8 +41,8 @@ typedef struct
 //
 // A family that the text names in `named` comes before the plugin's families, where its regular file is there
 void latex_faces_chosen(const LatexFaceNames *named);
-// The faces of the language plugin of the id `plugin`, chosen for pages with no LaTeX text, as a PDF file has. NULL
-// takes the system's own
+// The faces of the language plugin of the id `plugin`, chosen for pages with no LaTeX text, as a PDF file has.
+// EMBED_NULL takes the system's own
 void latex_faces_of(const char *plugin);
 // how many times the choice changed, for a caller that keeps what it read of the files
 unsigned int latex_faces_changes(void);
@@ -54,9 +54,9 @@ const char *latex_file_path(unsigned int file);
 // style to the family's regular. A serif that the system lacks falls back to the sans. LATEX_FILES where the system
 // has none of them
 unsigned int latex_file_of(unsigned int face, unsigned int flags);
-// the font of the file `file` read, NULL where the system has none
+// the font of the file `file` read, EMBED_NULL where the system has none
 const Font *latex_file_font(unsigned int file);
-// the bytes of the file `file` and their count, NULL where the system has none
+// the bytes of the file `file` and their count, EMBED_NULL where the system has none
 const unsigned char *latex_file_bytes(unsigned int file, unsigned long long *size_out);
 // The advance of the character `code` in the file `file` at an em of `size`, in thousandths of the em's unit. The
 // result is 1 where the file holds the character. Else it is 0, and the call writes nothing

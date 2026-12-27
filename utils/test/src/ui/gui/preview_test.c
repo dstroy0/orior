@@ -70,8 +70,9 @@ static unsigned int colored_in(const Raster *raster, Rect rect, Color color)
 // the raster cleared and the preview drawn on it in `frame`
 static void drawn(Raster *raster, const Palette *palette, const WindowFrame *frame)
 {
-    memor.set(&(MemoriaCfg){
-        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster->pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color)});
     EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .palette = palette, .frame = frame);
 }
 
@@ -103,7 +104,7 @@ static unsigned int run_reading(const char *text)
     const unsigned int count = EMBED_CALL(cli_preview_item.count, CliPreviewItemCfg, .at = 0u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *read = NULL;
+        const char *read = EMBED_NULL;
         const CliPreviewItem *const item =
             EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = at, .text_out = &read);
         if ((item->type == CLI_PREVIEW_ITEM_TEXT) && (item->length == length) &&
@@ -119,7 +120,7 @@ static unsigned int run_reading(const char *text)
 static void view_input(const char *key, const ViewInput *input)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
               "the view takes the input");
 }
@@ -133,7 +134,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     window_glyph_faces_pages(gui_page_face_path);
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
@@ -158,7 +159,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes", .joined = notes);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = notes);
     char text[8192];
-    VerbaLinea written = {text, sizeof(text), 0ULL};
+    VerbaLinea written = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&written, "# Notes\n\nSee [next](other.md) for more.\n\n");
     for (unsigned int at = 0u; at < 80u; at += 1u)
     {
@@ -169,13 +170,13 @@ int program_main(int word_count, char **words)
     (void)mmgr_line_finish(&written);
     file_written("notes/readme.md", text);
     why.at = 0ULL;
-    const int place = view_file_open(s_root, "notes/readme.md", 40u, 120u, NULL, &why);
+    const int place = view_file_open(s_root, "notes/readme.md", 40u, 120u, EMBED_NULL, &why);
     cli_check(place >= 0, "the notes open as a view");
     // the view's place is not negative, as checked
     char key_text[NAME_MAX_LEN];
     const char *const key =
         ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key_text})) ? key_text
-                                                                                                        : NULL;
+                                                                                                        : EMBED_NULL;
     unsigned long long now_ms = 1000ULL;
 
     // off: no rectangle, nothing drawn
@@ -248,9 +249,9 @@ int program_main(int word_count, char **words)
     // the next read of a row replaces the row before it, thus the check copies each row before the next read
     const CliPreviewItem *const link_row =
         EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = run_reading("next"));
-    const CliPreviewItem link = (link_row != NULL) ? *link_row : (CliPreviewItem){0};
+    const CliPreviewItem link = (link_row != EMBED_NULL) ? *link_row : (CliPreviewItem){0};
     CliPreviewOpen open;
-    cli_check((link_row != NULL) &&
+    cli_check((link_row != EMBED_NULL) &&
                   (EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = &frame, .x = frame.preview.x + link.x + 1,
                               .y = frame.preview.y + link.y + 1, .open_out = &open) == CLI_PREVIEW_OPEN_FILE) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = "notes/other.md", .cap = PATH_MAX_LEN}),
@@ -274,8 +275,8 @@ int program_main(int word_count, char **words)
         marked = ((item->flags & CLI_PREVIEW_HERE) != 0u) ? at : marked;
     }
     const CliPreviewItem *const mark_row = EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = marked);
-    const CliPreviewItem mark = (mark_row != NULL) ? *mark_row : (CliPreviewItem){0};
-    cli_check((mark_row != NULL) && (mark.type == CLI_PREVIEW_ITEM_BLOCK) && (mark.line == 2u),
+    const CliPreviewItem mark = (mark_row != EMBED_NULL) ? *mark_row : (CliPreviewItem){0};
+    cli_check((mark_row != EMBED_NULL) && (mark.type == CLI_PREVIEW_ITEM_BLOCK) && (mark.line == 2u),
               "the block of the cursor's line is marked");
     drawn(&raster, palette, &frame);
     const int top_now = EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0);
@@ -302,13 +303,13 @@ int program_main(int word_count, char **words)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes/halves.png",
                .joined = picture_path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = picture_path,
-                         .bytes = (const char *)(const void *)s_picture, .size = sizeof(s_picture)),
+                         .bytes = (const char *)(const void *)s_picture, .size = EMBED_SIZEOF(s_picture)),
               "the picture is written");
     file_written("notes/picture.tex",
                  "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
                  "\\includegraphics[width=200pt]{halves}\n\\newpage\nSecond\n\\newpage\nThird\n\\end{document}\n");
     why.at = 0ULL;
-    const int tex_place = view_file_open(s_root, "notes/picture.tex", 40u, 120u, NULL, &why);
+    const int tex_place = view_file_open(s_root, "notes/picture.tex", 40u, 120u, EMBED_NULL, &why);
     char tex_key[NAME_MAX_LEN];
     cli_check((tex_place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)tex_place, .key_out = tex_key}),
               "the LaTeX text opens as a view");
@@ -340,7 +341,7 @@ int program_main(int word_count, char **words)
     file_written("notes/sheet.pdf", s_red_sheet);
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "off");
     why.at = 0ULL;
-    const int pdf_place = view_file_open(s_root, "notes/sheet.pdf", 40u, 120u, NULL, &why);
+    const int pdf_place = view_file_open(s_root, "notes/sheet.pdf", 40u, 120u, EMBED_NULL, &why);
     char pdf_key[NAME_MAX_LEN];
     cli_check((pdf_place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)pdf_place, .key_out = pdf_key}),
               "a PDF file opens as a view");
@@ -358,7 +359,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes/sheet.pdf", .joined = sheet_path);
     unsigned long long sheet_size = 0ULL;
     cli_check(EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = pdf_key, .full = sheet_path, .err_msg = &why) &&
-                  platform_file_size(sheet_path, &sheet_size) && (sheet_size == sizeof(s_red_sheet) - 1u) &&
+                  platform_file_size(sheet_path, &sheet_size) && (sheet_size == EMBED_SIZEOF(s_red_sheet) - 1u) &&
                   !view_modified(&(ViewCfg){.key = pdf_key}),
               "text typed on its view goes nowhere, and a save leaves the file as it is");
     // a write that stops half way keeps the pages that show, and the whole file then takes their place
@@ -381,7 +382,7 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(cli_preview_scroll.key, CliPreviewScrollCfg, .name = "Tab"),
               "the keys move its pages");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

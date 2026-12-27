@@ -4,8 +4,8 @@
 // obsignatio_bits_job). The host crosses the bytes in, and each job runs in one cooperative launch. The lanes job takes
 // the chaining words of each level on the device, and the grid reduces them between syncs. The host crosses the flag
 // and the signa out. A part with CUDA alone compiles this file.
-#include "../../platform/platform_device.h"
 #include "../../compute/tessera/tessera_job.h"
+#include "../../platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_internal.h"
 
@@ -49,8 +49,8 @@ static __device__ void obsignatio_job_chaining_given(void)
 {
     platform_device_cell_released(s_obsignatio_narrow, platform_place_g_engine_owner);
     platform_device_cell_released(s_obsignatio_wide, platform_place_g_engine_owner);
-    s_obsignatio_narrow = NULL;
-    s_obsignatio_wide = NULL;
+    s_obsignatio_narrow = EMBED_NULL;
+    s_obsignatio_wide = EMBED_NULL;
 }
 #endif
 
@@ -70,12 +70,12 @@ static __device__ int obsignatio_job_many(const ObsignatioManyStage *stage, unsi
     {
         // Explicit casts take the addresses of the cells as their words
         s_obsignatio_wide = (unsigned int *)platform_device_cell_taken(
-            stage->messages * chunks * OBSIGNATIO_CHAINING_WORDS * sizeof(unsigned int), platform_place_g_engine_owner,
-            1);
+            stage->messages * chunks * OBSIGNATIO_CHAINING_WORDS * EMBED_SIZEOF(unsigned int),
+            platform_place_g_engine_owner, 1);
         s_obsignatio_narrow = (unsigned int *)platform_device_cell_taken(
-            stage->messages * halves * OBSIGNATIO_CHAINING_WORDS * sizeof(unsigned int), platform_place_g_engine_owner,
-            1);
-        *refused = ((s_obsignatio_wide == NULL) || (s_obsignatio_narrow == NULL)) ? 1u : 0u;
+            stage->messages * halves * OBSIGNATIO_CHAINING_WORDS * EMBED_SIZEOF(unsigned int),
+            platform_place_g_engine_owner, 1);
+        *refused = ((s_obsignatio_wide == EMBED_NULL) || (s_obsignatio_narrow == EMBED_NULL)) ? 1u : 0u;
     }
     grid.sync();
     if (*refused != 0u)
@@ -125,13 +125,14 @@ PLATFORM_DEVICE_JOB_KERNEL(OBSIGNATIO_JOB_THREADS, obsignatio_lanes_job_kernel, 
 
 extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
     const unsigned long long nodes = obsignatio_lanes_nodes(request->extent);
-    if (OBSIGNATIO_CHECK((request->lanes != NULL) && (request->nodes != NULL) && (nodes != 0ULL), request, error) == 0)
+    if (OBSIGNATIO_CHECK((request->lanes != EMBED_NULL) && (request->nodes != EMBED_NULL) && (nodes != 0ULL), request,
+                         error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -149,10 +150,10 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
     const unsigned long long volumes = extent[0];
     const unsigned long long planes = volumes * extent[1];
     const unsigned long long rows = planes * extent[2];
-    const unsigned long long row_bytes = extent[3] * sizeof(unsigned short);
+    const unsigned long long row_bytes = extent[3] * EMBED_SIZEOF(unsigned short);
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     // the device is little-endian. The bytes of the lanes are their little-endian u16 form
     int ok = tessera_job_cells_in(&cells, request->lanes, rows * row_bytes, &cell);
     // Explicit cast reads the cell as the bytes of the lanes that crossed into it
@@ -164,7 +165,7 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
     unsigned char *const volume_nodes = &plane_nodes[planes * OBSIGNATIO_SIGNUM_BYTES];
     unsigned char *const lanes_node = &volume_nodes[volumes * OBSIGNATIO_SIGNUM_BYTES];
     ObsignatioLanesJob job;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
     const ObsignatioManyStage stages[OBSIGNATIO_EXTENT_AXES] = {
         {lane_bytes, rows, row_bytes, row_bytes, obsignatio_key_load(keys[0]), row_nodes},
         {row_nodes, planes, extent[2] * OBSIGNATIO_SIGNUM_BYTES, extent[2] * OBSIGNATIO_SIGNUM_BYTES,
@@ -173,12 +174,12 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
          obsignatio_key_load(keys[2]), volume_nodes},
         {volume_nodes, 1ULL, volumes * OBSIGNATIO_SIGNUM_BYTES, volumes * OBSIGNATIO_SIGNUM_BYTES,
          obsignatio_key_load(keys[3]), lanes_node}};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = job.level, .src = stages, .bytes = sizeof(stages));
-    ok = ok && tessera_job_cells_room(&cells, sizeof(unsigned int), &cell);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = job.level, .src = stages, .bytes = EMBED_SIZEOF(stages));
+    ok = ok && tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned int), &cell);
     // Explicit cast reads the cell as the flag of the job
     job.refused = (unsigned int *)cell;
-    void *job_cell = NULL;
-    ok = ok && tessera_job_cells_in(&cells, &job, sizeof(job), &job_cell);
+    void *job_cell = EMBED_NULL;
+    ok = ok && tessera_job_cells_in(&cells, &job, EMBED_SIZEOF(job), &job_cell);
     unsigned int refused = 1u;
     ok = OBSIGNATIO_JOB_CHECK((ok != 0) && platform_device_job_ran(OBSIGNATIO_JOB_THREADS,
                                                                    [&](unsigned int blocks) {
@@ -188,7 +189,7 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
                                                                            (const ObsignatioLanesJob *)job_cell);
                                                                    }),
                               request, error) &&
-         OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(&refused, job.refused, sizeof(refused)) && (refused == 0u),
+         OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(&refused, job.refused, EMBED_SIZEOF(refused)) && (refused == 0u),
                               request, error) &&
          OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(request->nodes, row_nodes, nodes * OBSIGNATIO_SIGNUM_BYTES),
                               request, error);
@@ -230,15 +231,16 @@ PLATFORM_DEVICE_JOB_KERNEL(OBSIGNATIO_JOB_THREADS, obsignatio_bits_job_kernel, c
 
 extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(((request->messages == 0ULL) || ((request->offsets != NULL) && (request->signa != NULL) &&
-                                                          ((request->limbs != NULL) || (request->bits == 0ULL)))) &&
-                             obsignatio_mode_valid(request->mode, request->key),
-                         request, error) == 0)
+    if (OBSIGNATIO_CHECK(
+            ((request->messages == 0ULL) || ((request->offsets != EMBED_NULL) && (request->signa != EMBED_NULL) &&
+                                             ((request->limbs != EMBED_NULL) || (request->bits == 0ULL)))) &&
+                obsignatio_mode_valid(request->mode, request->key),
+            request, error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -247,7 +249,7 @@ extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
         return 0L;
     }
     ObsignatioBitsJob job;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
     job.messages = request->messages;
     job.bits = request->bits;
     job.key = obsignatio_key_load(request->key);
@@ -255,23 +257,23 @@ extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
     const unsigned long long limbs = (request->bits + 31ULL) / 32ULL;
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     // the stream holds a word past its bits, which a read of the digest at its end reaches
-    int ok = tessera_job_cells_room(&cells, (limbs + 1ULL) * sizeof(unsigned int), &cell) &&
-             tessera_job_crossed_into(cell, request->limbs, limbs * sizeof(unsigned int));
+    int ok = tessera_job_cells_room(&cells, (limbs + 1ULL) * EMBED_SIZEOF(unsigned int), &cell) &&
+             tessera_job_crossed_into(cell, request->limbs, limbs * EMBED_SIZEOF(unsigned int));
     // Explicit cast reads the cell as the stream that crossed into it
     job.limbs = (const unsigned int *)cell;
-    ok = ok && tessera_job_cells_in(&cells, request->offsets, job.messages * sizeof(unsigned long long), &cell);
+    ok = ok && tessera_job_cells_in(&cells, request->offsets, job.messages * EMBED_SIZEOF(unsigned long long), &cell);
     // Explicit cast reads the cell as the offsets that crossed into it
     job.offsets = (const unsigned long long *)cell;
     ok = ok && tessera_job_cells_room(&cells, job.messages * OBSIGNATIO_SIGNUM_BYTES, &cell);
     // Explicit cast reads the cell as the room of the signa
     job.signa = (unsigned char *)cell;
-    ok = ok && tessera_job_cells_room(&cells, sizeof(unsigned int), &cell);
+    ok = ok && tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned int), &cell);
     // Explicit cast reads the cell as the flag of a broken offset
     job.broken = (unsigned int *)cell;
-    void *job_cell = NULL;
-    ok = ok && tessera_job_cells_in(&cells, &job, sizeof(job), &job_cell);
+    void *job_cell = EMBED_NULL;
+    ok = ok && tessera_job_cells_in(&cells, &job, EMBED_SIZEOF(job), &job_cell);
     unsigned int broken = 1u;
     ok =
         OBSIGNATIO_JOB_CHECK((ok != 0) &&
@@ -282,7 +284,7 @@ extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
                                                                  OBSIGNATIO_JOB_THREADS, 0u,
                                                                  (const ObsignatioBitsJob *)job_cell);
                                                          }) &&
-                                 tessera_job_crossed_out(&broken, job.broken, sizeof(broken)),
+                                 tessera_job_crossed_out(&broken, job.broken, EMBED_SIZEOF(broken)),
                              request, error) &&
         OBSIGNATIO_CHECK(broken == 0u, request->offsets, error) &&
         OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(request->signa, job.signa, job.messages * OBSIGNATIO_SIGNUM_BYTES),

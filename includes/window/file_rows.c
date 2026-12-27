@@ -167,7 +167,7 @@ static const FileMark s_named[] = {
     {"procfile", "\xe2\x89\xa1", 7u},
 };
 
-// the call that gives a mark before the marks of the types, NULL for none (file_rows.h)
+// the call that gives a mark before the marks of the types, EMBED_NULL for none (file_rows.h)
 static unsigned int (*s_marks_from)(const FileMarkCfg *args);
 
 void window_file_rows_marks_from(unsigned int (*marks)(const FileMarkCfg *args))
@@ -185,7 +185,7 @@ EMBED_INLINE void file_mark_text_put(const FileMarkCfg *args)
 
 unsigned int window_file_rows_mark(const FileMarkCfg *args)
 {
-    const unsigned int given = (s_marks_from != NULL) ? s_marks_from(args) : FILE_MARK_NONE;
+    const unsigned int given = (s_marks_from != EMBED_NULL) ? s_marks_from(args) : FILE_MARK_NONE;
     if (given != FILE_MARK_NONE)
     {
         return given;
@@ -195,7 +195,7 @@ unsigned int window_file_rows_mark(const FileMarkCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = lower, .src = args->name, .bytes = saved});
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = saved, .text_out = lower);
     lower[saved] = '\0';
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = s_named[at].type, .cap = FILE_MARK_MAX}))
         {
@@ -209,7 +209,7 @@ unsigned int window_file_rows_mark(const FileMarkCfg *args)
                                                                     .text = lower + 1, .at = saved - 1ULL, .set = ".")
                                                        : 0ULL;
     const char *const type = (past_dot != 0ULL) ? (lower + 1ULL + past_dot) : "";
-    for (unsigned int at = 0u; (type[0] != '\0') && (at < sizeof(s_marks) / sizeof(s_marks[0])); at += 1u)
+    for (unsigned int at = 0u; (type[0] != '\0') && (at < EMBED_SIZEOF(s_marks) / EMBED_SIZEOF(s_marks[0])); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = s_marks[at].type, .cap = FILE_MARK_MAX}))
         {
@@ -298,7 +298,7 @@ EMBED_INLINE void file_row_folder_draw(const FileRowsCfg *args)
     const RasterMask *const mask_bits =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = "folder", .size = (unsigned int)side,
                    .stroke = ICON_STROKE * (float)side / ICON_UNITS);
-    if (mask_bits != NULL)
+    if (mask_bits != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .mask_bits = mask_bits,
                    .x = args->x + ((icon - side) / 2), .y = args->rect.y + ((args->rect.height - side) / 2),

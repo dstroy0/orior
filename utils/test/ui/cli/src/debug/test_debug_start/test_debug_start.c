@@ -14,7 +14,7 @@
 // whether a test's id is a Rust test, and whether its program builds
 static int s_rust;
 static int s_cargo_builds;
-// the program that the compile database gives a C file, NULL for none, and the compiler that builds it
+// the program that the compile database gives a C file, EMBED_NULL for none, and the compiler that builds it
 static const char *s_db_program;
 static const char *s_db_compiler;
 // What the call asked the adapter search, and whether it finds one. The spec that it gives, read from s_spec_text
@@ -26,7 +26,7 @@ static unsigned int s_spec_root;
 // whether each build succeeds, and whether the language's build builds a program or runs the file
 static int s_build_ok;
 static int s_builds_program;
-// the Python that the tests run, NULL for none
+// the Python that the tests run, EMBED_NULL for none
 static const char *s_python;
 // whether the pool is full as the plan begins
 static int s_pool_full;
@@ -58,7 +58,7 @@ static int binary_given(const CliCargoTestsIdCfg *args)
 
 static int program_get_given(const CliCompileDbRootFileCfg *args)
 {
-    if (s_db_program == NULL)
+    if (s_db_program == EMBED_NULL)
     {
         return 0;
     }
@@ -69,7 +69,7 @@ static int program_get_given(const CliCompileDbRootFileCfg *args)
 
 static int adapter_given(const CliDebugErrMsgCtx *args)
 {
-    VerbaLinea asked = {s_asked, sizeof(s_asked), 0ULL};
+    VerbaLinea asked = {s_asked, EMBED_SIZEOF(s_asked), 0ULL};
     mmgr_line_put(&asked, args->language);
     mmgr_line_ch(&asked, '/');
     mmgr_line_put(&asked, args->ahead);
@@ -112,7 +112,7 @@ static int build_given(const CliDebugErrMsgLanguageCtx *args)
 
 static int python_given(const CliTestRunsCfg *args)
 {
-    if (s_python == NULL)
+    if (s_python == EMBED_NULL)
     {
         return 0;
     }
@@ -180,7 +180,7 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
 static CliDebugSession *s_place;
 static CliDebugPlan s_plan;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 static char s_arguments[2048];
 
 static const char s_spec_full[] = "{\"program\":\"lldb-dap\",\"launch\":{\"program\":\"{program}\",\"cwd\":\"{root}\","
@@ -192,14 +192,14 @@ static int planned(const char *start, const char *options)
 {
     // the spec of the adapter that the search gives, read anew for the case
     g_platform_guard->buf_release(s_spec.node, mmgr_owner_of_buf(platform_pool_series(), s_spec.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_spec, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_spec,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     s_spec_root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_spec,
                              .text = s_spec_text, .size = CLI_UNITY_LENGTH(s_spec_text), .nodes_more = 0u,
                              .text_more = 0ULL, .err_msg = &s_err, .owner = g_checks_owner);
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, s_spec_root);
     static char text[1u << 17u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "{\"start\":");
     mmgr_line_put(&line, start);
     mmgr_line_put(&line, ",\"options\":");
@@ -224,7 +224,7 @@ static int planned(const char *start, const char *options)
     if (made &&
         EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &s_place->start, .json = &stored))
     {
-        VerbaLinea written = {s_arguments, sizeof(s_arguments), 0ULL};
+        VerbaLinea written = {s_arguments, EMBED_SIZEOF(s_arguments), 0ULL};
         EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &stored, .node = s_plan.arguments,
                    .out = &written, .indent = 0u, .sorted = 1);
         (void)mmgr_line_finish(&written);
@@ -244,24 +244,25 @@ static const char *why_read(void)
 static int arguments_hold(const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_arguments, .cap = sizeof(s_arguments), .other = part, .other_cap = POOL_BYTES}) != NULL;
+               .src = s_arguments, .cap = EMBED_SIZEOF(s_arguments), .other = part, .other_cap = POOL_BYTES}) !=
+           EMBED_NULL;
 }
 
 void setUp(void)
 {
     cli_unity_begun();
     s_place = &s_cli_debug.sessions[0];
-    memor.set(&(MemoriaCfg){.dst = s_cli_debug.sessions, .val = 0, .bytes = sizeof(s_cli_debug.sessions)});
+    memor.set(&(MemoriaCfg){.dst = s_cli_debug.sessions, .val = 0, .bytes = EMBED_SIZEOF(s_cli_debug.sessions)});
     s_rust = 0;
     s_cargo_builds = 1;
-    s_db_program = NULL;
+    s_db_program = EMBED_NULL;
     s_db_compiler = "GNU";
     s_asked[0] = '\0';
     s_adapter_found = 1;
     s_spec_text = s_spec_full;
     s_build_ok = 1;
     s_builds_program = 0;
-    s_python = NULL;
+    s_python = EMBED_NULL;
     s_pool_full = 0;
     s_err.at = 0ULL;
     s_why[0] = '\0';
@@ -271,7 +272,7 @@ void tearDown(void)
 {
     json_stored_release(&(JsonStoredCfg){.stored = &s_cli_debug.sessions[0].start});
     g_platform_guard->buf_release(s_spec.node, mmgr_owner_of_buf(platform_pool_series(), s_spec.node));
-    s_spec.node = NULL;
+    s_spec.node = EMBED_NULL;
     cli_unity_parsed_released();
     cli_unity_pool_emptied();
 }
@@ -557,7 +558,7 @@ void test_a_child_named_in_its_config_attaches_in_its_parents_language(void)
 static char s_long[PATH_MAX_LEN * 4u];
 static const char *long_start(const char *head, unsigned int size, const char *tail)
 {
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, head);
     for (unsigned int at = 0u; at < size; at += 1u)
     {
@@ -640,7 +641,7 @@ void test_a_start_past_its_tree_says_it_does_not_fit(void)
     parent_listed("python");
     // a config of more nodes than the start's tree holds
     static char start[1u << 16u];
-    VerbaLinea line = {start, sizeof(start), 0ULL};
+    VerbaLinea line = {start, EMBED_SIZEOF(start), 0ULL};
     mmgr_line_put(&line, "{\"type\":\"child\",\"parent\":5,\"config\":{\"many\":[");
     for (unsigned int at = 0u; at < CLI_DEBUG_START_NODES + 8u; at += 1u)
     {

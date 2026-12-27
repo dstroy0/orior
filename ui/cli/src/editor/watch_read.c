@@ -37,7 +37,7 @@ EMBED_INLINE void cli_git_stamp(const WatchReadCtx *args)
                                                     .size_pointer = &size, .changed = &written)
                                              ? written
                                              : 0ULL;
-        if ((stamp != s_git_stamps[at]) && (args->emit != NULL))
+        if ((stamp != s_git_stamps[at]) && (args->emit != EMBED_NULL))
         {
             EMBED_CALL(args->emit, EachPathTypeCfg, .context = args->context, .path = s_git_paths[at],
                        .type = CHANGE_MODIFIED);
@@ -50,8 +50,8 @@ int cli_watch_first_read_state(const CliWatchCtx *args)
 {
     const char *root = args->root;
     EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = root);
-    EMBED_CALL(symbols_context.tree_stamp, SymbolsContextCfg, .root = root, .emit = NULL, .context = NULL);
-    EMBED_CALL(cli_git_stamp, WatchReadCtx, .root = root, .emit = NULL, .context = NULL);
+    EMBED_CALL(symbols_context.tree_stamp, SymbolsContextCfg, .root = root, .emit = EMBED_NULL, .context = EMBED_NULL);
+    EMBED_CALL(cli_git_stamp, WatchReadCtx, .root = root, .emit = EMBED_NULL, .context = EMBED_NULL);
     return 1;
 }
 
@@ -79,7 +79,7 @@ void cli_watch_poll(void *context)
         if (passed)
         {
             EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = root, .emit = cli_watch_change,
-                       .context = NULL);
+                       .context = EMBED_NULL);
             platform_pool_pass_left(&pass);
         }
     }

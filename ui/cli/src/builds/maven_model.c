@@ -18,8 +18,8 @@ static const char *const s_input_heads[16] = {"project", "pom",     "env",      
                                               "user",    "maven",   "file",     "line",      "path", "sun",
                                               "session", "basedir", "revision", "changelist"};
 
-// A POM read as a parent or as the user's settings: its bytes, mapped, and their size. The bytes are NULL where it is
-// not there or is larger than CLI_MAVEN_POM_TEXT
+// A POM read as a parent or as the user's settings: its bytes, mapped, and their size. The bytes are EMBED_NULL where
+// it is not there or is larger than CLI_MAVEN_POM_TEXT
 typedef struct
 {
     const unsigned char *bytes;
@@ -56,13 +56,13 @@ typedef struct
 EMBED_INLINE CliMavenMapped model_map(const MavenModelCtx *args)
 {
     const char *path = args->path;
-    CliMavenMapped mapped = {NULL, 0ULL};
+    CliMavenMapped mapped = {EMBED_NULL, 0ULL};
     mapped.bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path, .size_pointer = &mapped.size,
                               .owner = g_maven_model_owner);
-    if ((mapped.bytes != NULL) && (mapped.size > CLI_MAVEN_POM_TEXT))
+    if ((mapped.bytes != EMBED_NULL) && (mapped.size > CLI_MAVEN_POM_TEXT))
     {
         g_platform_guard->buf_release((void *)(embed_word)mapped.bytes, g_maven_model_owner);
-        mapped.bytes = NULL;
+        mapped.bytes = EMBED_NULL;
     }
     return mapped;
 }
@@ -87,7 +87,7 @@ const char *cli_maven_property(const CliMavenSizeCtx *args)
         }
     }
     *value_size = 0ULL;
-    return NULL;
+    return EMBED_NULL;
 }
 
 // a property set, in place of what it contained where `replace`, or only where it contains none
@@ -135,13 +135,14 @@ EMBED_INLINE void model_set(const MavenModelCtx *args)
 void cli_maven_resolve(const CliMavenSizeOutCtx *args)
 {
     // the two turns of the value, a cell of this call. Where the cells cannot meet it, the value goes out as it is
-    char (*const turn)[1u << 16u] = g_platform_guard->temporary_buf_alloc(2u * sizeof(*turn), g_maven_model_owner);
-    if (turn == NULL)
+    char (*const turn)[1u << 16u] =
+        g_platform_guard->temporary_buf_alloc(2u * EMBED_SIZEOF(*turn), g_maven_model_owner);
+    if (turn == EMBED_NULL)
     {
         mmgr_line_put_n(args->out, args->value, args->size);
         return;
     }
-    VerbaLinea line = {turn[0], sizeof(turn[0]), 0ULL};
+    VerbaLinea line = {turn[0], EMBED_SIZEOF(turn[0]), 0ULL};
     mmgr_line_put_n(&line, args->value, args->size);
     unsigned int turn_at = 0u;
     unsigned int round = 0u;
@@ -162,13 +163,13 @@ void cli_maven_resolve(const CliMavenSizeOutCtx *args)
         const char *const supplied =
             EMBED_CALL(cli_maven_size_internal.property, CliMavenSizeCtx, .model_read = args->model_read,
                        .name = turn[turn_at] + start + 2u, .size = length - 2u, .value_size = &input_size);
-        if (supplied == NULL)
+        if (supplied == EMBED_NULL)
         {
             going = 0;
             continue;
         }
         const unsigned int next = 1u - turn_at;
-        VerbaLinea turned = {turn[next], sizeof(turn[next]), 0ULL};
+        VerbaLinea turned = {turn[next], EMBED_SIZEOF(turn[next]), 0ULL};
         mmgr_line_put_n(&turned, turn[turn_at], start);
         mmgr_line_put_n(&turned, supplied, input_size);
         mmgr_line_put_n(&turned, turn[turn_at] + start + length + 1u, line.at - start - length - 1u);
@@ -183,7 +184,7 @@ void cli_maven_resolve(const CliMavenSizeOutCtx *args)
 int cli_maven_free(const CliMavenSizeNameCtx *args)
 {
     const char *const dot = memor.chr(&(MemoriaCfg){.src = args->name, .val = '.', .bytes = (embed_word)args->size});
-    const unsigned long long first = (dot != NULL) ? (unsigned long long)(dot - args->name) : args->size;
+    const unsigned long long first = (dot != EMBED_NULL) ? (unsigned long long)(dot - args->name) : args->size;
     for (unsigned int at = 0u; at < 16u; at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = s_input_heads[at], .cap = POOL_BYTES}) == first) &&
@@ -227,7 +228,7 @@ int cli_maven_local_repository(const CliMavenOutCtx *args)
     {
         const CliMavenMapped mapped = EMBED_CALL(model_map, MavenModelCtx, .path = path);
         int named_one = 0;
-        if (mapped.bytes != NULL)
+        if (mapped.bytes != EMBED_NULL)
         {
             CliXml settings;
             // the code reads the file's bytes as its text
@@ -241,7 +242,8 @@ int cli_maven_local_repository(const CliMavenOutCtx *args)
                                    .of = root, .name = "localRepository", .out = &named) &&
                         (named.at > 0u) && (mmgr_line_finish(&named) > 0u);
             g_platform_guard->buf_release(settings.element, g_xml_owner);
-            settings = (CliXml){settings.text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+            settings = (CliXml){settings.text, 0ULL, EMBED_NULL, 0u,         0u, EMBED_NULL, EMBED_NULL, 0u, 0u,
+                                EMBED_NULL,    0u,   0u,         EMBED_NULL, 0u};
         }
         EMBED_CALL(model_unmapped, MavenModelCtx, .mapped = mapped);
         if (named_one)
@@ -296,7 +298,7 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = relative, .src = "../pom.xml", .bytes = 11u});
     }
     else if (!EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = args->parent, .name = "relativePath",
-                         .capacity = relative, .size = sizeof(relative) - 1u, .length = &relative_size))
+                         .capacity = relative, .size = EMBED_SIZEOF(relative) - 1u, .length = &relative_size))
     {
         relative_size = 0u;
     }
@@ -312,7 +314,7 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
                        .joined = args->place);
         }
         *mapped = EMBED_CALL(model_map, MavenModelCtx, .path = args->place);
-        if (mapped->bytes != NULL)
+        if (mapped->bytes != EMBED_NULL)
         {
             return 1;
         }
@@ -325,11 +327,11 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
     unsigned long long version_size = 0ULL;
     char repository[PATH_MAX_LEN];
     if (!EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = args->parent, .name = "groupId", .capacity = group,
-                    .size = sizeof(group), .length = &group_size) ||
+                    .size = EMBED_SIZEOF(group), .length = &group_size) ||
         !EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = args->parent, .name = "artifactId",
-                    .capacity = artifact, .size = sizeof(artifact), .length = &artifact_size) ||
+                    .capacity = artifact, .size = EMBED_SIZEOF(artifact), .length = &artifact_size) ||
         !EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = args->parent, .name = "version",
-                    .capacity = version, .size = sizeof(version), .length = &version_size) ||
+                    .capacity = version, .size = EMBED_SIZEOF(version), .length = &version_size) ||
         !EMBED_CALL(cli_maven_out_internal.local_repository, CliMavenOutCtx, .out_capacity = repository))
     {
         return 0;
@@ -355,7 +357,7 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
         return 0;
     }
     *mapped = EMBED_CALL(model_map, MavenModelCtx, .path = args->place);
-    return mapped->bytes != NULL;
+    return mapped->bytes != EMBED_NULL;
 }
 
 // The texts that a read of one holder works in, a cell of that call: a value, a group and an artifact
@@ -372,8 +374,8 @@ static void model_holder(const MavenModelCtx *args)
 {
     const CliXml *xml = args->xml;
     CliMavenModel *model = args->model;
-    MavenHolderTexts *const texts = g_platform_guard->temporary_buf_alloc(sizeof(*texts), g_maven_model_owner);
-    if (texts == NULL)
+    MavenHolderTexts *const texts = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*texts), g_maven_model_owner);
+    if (texts == EMBED_NULL)
     {
         model->whole = 0;
         return;
@@ -383,7 +385,7 @@ static void model_holder(const MavenModelCtx *args)
     for (unsigned int one = (properties != CLI_XML_NONE) ? xml->element[properties].first : CLI_XML_NONE;
          one != CLI_XML_NONE; one = xml->element[one].next)
     {
-        VerbaLinea value = {texts->value, sizeof(texts->value), 0ULL};
+        VerbaLinea value = {texts->value, EMBED_SIZEOF(texts->value), 0ULL};
         if (!EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = one, .out = &value) ||
             !mmgr_line_ok(&value))
         {
@@ -408,12 +410,12 @@ static void model_holder(const MavenModelCtx *args)
         unsigned long long group_size = 0ULL;
         unsigned long long artifact_size = 0ULL;
         if (EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = one, .name = "groupId",
-                       .capacity = texts->group, .size = sizeof(texts->group), .length = &group_size) &&
+                       .capacity = texts->group, .size = EMBED_SIZEOF(texts->group), .length = &group_size) &&
             EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = one, .name = "artifactId",
-                       .capacity = texts->artifact, .size = sizeof(texts->artifact), .length = &artifact_size) &&
+                       .capacity = texts->artifact, .size = EMBED_SIZEOF(texts->artifact), .length = &artifact_size) &&
             (model->managed < model->managed_capacity))
         {
-            VerbaLinea key = {texts->value, sizeof(texts->value), 0ULL};
+            VerbaLinea key = {texts->value, EMBED_SIZEOF(texts->value), 0ULL};
             EMBED_CALL(cli_maven_size_out_internal.resolve, CliMavenSizeOutCtx, .value = texts->group,
                        .size = group_size, .model_read = model, .out = &key);
             mmgr_line_ch(&key, ':');
@@ -430,7 +432,7 @@ static void model_holder(const MavenModelCtx *args)
                 model->managed += 1u;
             }
         }
-        VerbaLinea scope = {texts->group, sizeof(texts->group), 0ULL};
+        VerbaLinea scope = {texts->group, EMBED_SIZEOF(texts->group), 0ULL};
         model->imports |= EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = xml, .of = one,
                                      .name = "scope", .out = &scope) &&
                           (scope.at == 6u) &&
@@ -448,29 +450,31 @@ static void model_read(const MavenModelCtx *args)
     CliXml *const xml = &read;
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = size, .xml_out = xml);
     // a POM with no capacity left to read it in leaves the model not whole
-    args->model->whole = args->model->whole && ((xml->element != NULL) || (size == 0ULL));
+    args->model->whole = args->model->whole && ((xml->element != EMBED_NULL) || (size == 0ULL));
     const unsigned int root = EMBED_CALL(cli_maven_xml_project_internal.xml_root, CliMavenXmlProjectCtx, .xml = xml);
     if (root == CLI_XML_NONE)
     {
         g_platform_guard->buf_release(xml->element, g_xml_owner);
-        *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+        *xml = (CliXml){xml->text, 0ULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL,
+                        0u,        0u,   EMBED_NULL, 0u, 0u, EMBED_NULL, 0u};
         return;
     }
     const unsigned int parent =
         EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml, .of = root, .name = "parent");
     // the value of the parent's version and of the coordinates, a cell of this call
     char *const value = g_platform_guard->temporary_buf_alloc(1u << 16u, g_maven_model_owner);
-    if (value == NULL)
+    if (value == EMBED_NULL)
     {
         args->model->whole = 0;
         g_platform_guard->buf_release(xml->element, g_xml_owner);
-        *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+        *xml = (CliXml){xml->text, 0ULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL,
+                        0u,        0u,   EMBED_NULL, 0u, 0u, EMBED_NULL, 0u};
         return;
     }
     if (parent != CLI_XML_NONE)
     {
         char place[PATH_MAX_LEN];
-        CliMavenMapped mapped = {NULL, 0ULL};
+        CliMavenMapped mapped = {EMBED_NULL, 0ULL};
         if ((args->depth < CLI_MAVEN_DEPTH) &&
             EMBED_CALL(model_parent_pom, MavenModelCtx, .path = args->path, .xml = xml, .parent = parent,
                        .place = place, .mapped_pointer = &mapped))
@@ -522,15 +526,17 @@ static void model_read(const MavenModelCtx *args)
     }
     g_platform_guard->buf_release(value, g_maven_model_owner);
     g_platform_guard->buf_release(xml->element, g_xml_owner);
-    *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+    *xml = (CliXml){xml->text, 0ULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL,
+                    0u,        0u,   EMBED_NULL, 0u, 0u, EMBED_NULL, 0u};
 }
 
 void cli_maven_model_get(const CliMavenTextSizeModelCtx *args)
 {
     g_platform_guard->buf_release(args->model->name_at, g_maven_model_owner);
-    *args->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
+    *args->model = (CliMavenModel){EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL, 0u,
+                                   0u,         0,          0,          EMBED_NULL, 0u, 0u};
     cli_maven_text_size_model_internal.model_alloc(args);
-    args->model->whole = args->model->text != NULL;
+    args->model->whole = args->model->text != EMBED_NULL;
     EMBED_CALL(model_read, MavenModelCtx, .path = args->path, .text = args->text, .size = args->size, .depth = 0u,
                .model = args->model);
 }
@@ -545,7 +551,7 @@ void cli_maven_program(const CliMavenOutCtx *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}) + 1u});
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     char up[PATH_MAX_LEN];
-    VerbaLinea ups = {up, sizeof(up), 0ULL};
+    VerbaLinea ups = {up, EMBED_SIZEOF(up), 0ULL};
     for (;;)
     {
         char wrapper[PATH_MAX_LEN];

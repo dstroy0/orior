@@ -94,7 +94,7 @@ int cli_references_row(const CliReferencesAtRowCfg *args);
 // reference's, with its file to open at its place
 int cli_references_press(const CliReferencesAtRowCfg *args);
 // the report: the counted references and files with the name, or that the call found none. The call copies it with
-// its zero into `text_out`, ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Where `name_out` is not NULL,
+// its zero into `text_out`, ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Where `name_out` is not EMBED_NULL,
 // the searched name goes into it with its zero, NAME_MAX_LEN bytes. For the callers, that is the function that
 // they call. Returns `text_out`
 const char *cli_references_report(const CliReferencesLengthCfg *args);

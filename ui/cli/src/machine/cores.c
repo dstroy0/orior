@@ -67,14 +67,14 @@ unsigned int cli_cores_on_reserve(void)
     {
         return given;
     }
-    CliCoresRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_settings_owner);
-    if (read == NULL)
+    CliCoresRead *const read = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*read), g_settings_owner);
+    if (read == EMBED_NULL)
     {
         return CLI_CORES_RESERVED_MIN;
     }
     EMBED_CALL(settings_path_table.reader, SettingsPathCfg, .chain = &read->reader);
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &read->none.json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     read->none.files = 0u;
     read->none.problems = 0u;
     EMBED_CALL(settings_root.layers, SettingsRootCfg, .reader = &read->reader, .tree = &read->none, .root = "",
@@ -83,7 +83,7 @@ unsigned int cli_cores_on_reserve(void)
     char own[PATH_MAX_LEN];
     const char *set =
         EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers, .key = CLI_CORES_KEY, .over = 1);
-    if ((set == NULL) && (read->reader.files != 0u))
+    if ((set == EMBED_NULL) && (read->reader.files != 0u))
     {
         const Json *const json = &read->reader.json;
         const unsigned int value =
@@ -91,28 +91,28 @@ unsigned int cli_cores_on_reserve(void)
                        .object = read->reader.values[read->reader.files - 1u], .name = CLI_CORES_KEY);
         if (value != JSON_NONE)
         {
-            VerbaLinea line = {own, sizeof(own), 0ULL};
+            VerbaLinea line = {own, EMBED_SIZEOF(own), 0ULL};
             EMBED_CALL(state_json.read_back, StateJsonCfg, .json = json, .value = value, .out = &line);
             mmgr_line_finish(&line);
             set = own;
         }
     }
-    set = (set != NULL) ? set
-                        : EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers,
-                                     .key = CLI_CORES_KEY, .over = 0);
+    set = (set != EMBED_NULL) ? set
+                              : EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers,
+                                           .key = CLI_CORES_KEY, .over = 0);
     unsigned int reserved = CLI_CORES_RESERVED_MIN;
-    if ((set == NULL) || !EMBED_CALL(cli_count, CoresCtx, .text = set, .value = &reserved))
+    if ((set == EMBED_NULL) || !EMBED_CALL(cli_count, CoresCtx, .text = set, .value = &reserved))
     {
         reserved = CLI_CORES_RESERVED_MIN;
     }
     platform_text_ended(&read->layers.grown);
-    read->layers.text = NULL;
+    read->layers.text = EMBED_NULL;
     read->layers.used = 0ULL;
     read->layers.capacity = 0ULL;
     g_platform_guard->buf_release(read->reader.json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&read->reader.json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     read->reader.files = 0u;
     read->reader.problems = 0u;
     g_platform_guard->buf_release(read, g_settings_owner);

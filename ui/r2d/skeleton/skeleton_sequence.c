@@ -41,7 +41,7 @@ static void sequence_amounts_read(const R2dSkeletonSequenceCfg *args)
     const unsigned int first = (animation != REDDO2D_NONE) ? skeleton->animations[animation].first_key : 0u;
     const unsigned int keys = (animation != REDDO2D_NONE) ? skeleton->animations[animation].keys : 0u;
     const Reddo2dAttachment *const attachment = &skeleton->attachments[read->keyer];
-    const Reddo2dKey *last = NULL;
+    const Reddo2dKey *last = EMBED_NULL;
     for (unsigned int at = first; at < (first + keys); at += 1u)
     {
         const Reddo2dKey *const key = &skeleton->keys[at];
@@ -59,10 +59,11 @@ static void sequence_amounts_read(const R2dSkeletonSequenceCfg *args)
     read->amounts[REDDO2D_SEQUENCE_MODE] = (double)REDDO2D_SEQUENCE_HOLD;
     read->amounts[REDDO2D_SEQUENCE_INDEX] = (double)read->sequence.setup;
     read->amounts[REDDO2D_SEQUENCE_DELAY] = 0.0;
-    if (last != NULL)
+    if (last != EMBED_NULL)
     {
         const double passed = ((double)args->frames / skeleton->fps) - last->time;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->amounts, .src = last->value, .bytes = sizeof(read->amounts));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->amounts, .src = last->value,
+                   .bytes = EMBED_SIZEOF(read->amounts));
         read->amounts[REDDO2D_SEQUENCE_INDEX] =
             (double)EMBED_CALL(reddo2d_sequence.index, Reddo2dSequenceCfg, .amounts_read = last->value,
                                .passed = (passed > 0.0) ? passed : 0.0, .images = read->sequence.count);
@@ -71,7 +72,7 @@ static void sequence_amounts_read(const R2dSkeletonSequenceCfg *args)
                    .words = R2D_SKELETON_DEFORM_WORDS, .at = read->keyer))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->amounts, .src = args->changes_read[read->keyer],
-                   .bytes = sizeof(read->amounts));
+                   .bytes = EMBED_SIZEOF(read->amounts));
     }
 }
 
@@ -133,7 +134,7 @@ unsigned int r2d_skeleton_sequence_rows(const R2dSkeletonSequenceCfg *args)
 // the number of the image `image` of `sequence` onto `line`, with its least digits
 static void sequence_number_put(const Reddo2dSequence *sequence, unsigned int image, VerbaLinea *line)
 {
-    mmgr_line_decimal(line, (uint64_t)sequence->start + image, (sequence->digits == 0u) ? 1u : sequence->digits);
+    mmgr_line_decimal(line, (embed_u64)sequence->start + image, (sequence->digits == 0u) ? 1u : sequence->digits);
 }
 
 double r2d_skeleton_sequence_fps(const R2dSkeletonSequenceCfg *args)
@@ -227,7 +228,8 @@ int r2d_skeleton_sequence_path(const R2dSkeletonSequenceCfg *args)
 void r2d_skeleton_sequence_amounts(const R2dSkeletonSequenceCfg *args)
 {
     double *const amounts = args->amounts_out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = amounts, .src = args->read->amounts, .bytes = sizeof(args->read->amounts));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = amounts, .src = args->read->amounts,
+               .bytes = EMBED_SIZEOF(args->read->amounts));
     amounts[args->row] = args->number;
     const int plays = amounts[REDDO2D_SEQUENCE_MODE] != (double)REDDO2D_SEQUENCE_HOLD;
     amounts[REDDO2D_SEQUENCE_DELAY] =
@@ -283,8 +285,8 @@ static int sequence_found(const Reddo2dSkeleton *skeleton, const Reddo2dAttachme
         return 0;
     }
     // the digits are nine at most, and they fit an unsigned int
-    const unsigned int number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                         .src = attachment->path + stem, .end = NULL, .base = 10u);
+    const unsigned int number = (unsigned int)EMBED_CALL(
+        cellul.to_ulong_in, TransfiguroCfg, .src = attachment->path + stem, .end = EMBED_NULL, .base = 10u);
     const unsigned int place = number - write->sequence.start;
     write->sequence.setup = ((number >= write->sequence.start) && (place < write->sequence.count)) ? place : 0u;
     return 1;
@@ -333,7 +335,7 @@ _Static_assert(R2D_SKELETON_SEQUENCE_ROWS <= R2D_SKELETON_CONSTRAINT_ROWS,
 
 // the modes of each of the two rows, as Spine names them
 static const char *const s_sequence_modes[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {
-    {"Hold", "Once", "Loop", "Pingpong"}, {"Once reverse", "Loop reverse", "Pingpong reverse", NULL}};
+    {"Hold", "Once", "Loop", "Pingpong"}, {"Once reverse", "Loop reverse", "Pingpong reverse", EMBED_NULL}};
 _Static_assert((REDDO2D_SEQUENCE_HOLD == 0u) && (REDDO2D_SEQUENCE_PINGPONG == 3u) &&
                    (REDDO2D_SEQUENCE_ONCE_REVERSE == R2D_SKELETON_CONSTRAINT_CHOICES) &&
                    (REDDO2D_SEQUENCE_PINGPONG_REVERSE == 6u),
@@ -349,7 +351,7 @@ unsigned int r2d_skeleton_sequence_moded(const R2dSkeletonSequenceCfg *args)
     const int reverses = args->row == R2D_SKELETON_SEQUENCE_REVERSES;
     const int modes = reverses || (args->row == R2D_SKELETON_SEQUENCE_MODES);
     const int worded = modes && (args->word < R2D_SKELETON_CONSTRAINT_CHOICES) &&
-                       (s_sequence_modes[reverses ? 1u : 0u][args->word] != NULL);
+                       (s_sequence_modes[reverses ? 1u : 0u][args->word] != EMBED_NULL);
     return worded ? (args->word + (reverses ? R2D_SKELETON_CONSTRAINT_CHOICES : 0u)) : REDDO2D_NONE;
 }
 
@@ -388,6 +390,6 @@ void r2d_skeleton_sequence_shown(const R2dSkeletonSequenceCfg *args)
                                  .keys = args->keys),
             .beside = (row == R2D_SKELETON_SEQUENCE_RANGE) || ((row == R2D_SKELETON_SEQUENCE_FRAME) && (at != 0u) &&
                                                                (args->rows_read[at - 1u] == R2D_SKELETON_SEQUENCE_FPS)),
-            .words = worded ? s_sequence_modes[reverses ? 1u : 0u] : NULL};
+            .words = worded ? s_sequence_modes[reverses ? 1u : 0u] : EMBED_NULL};
     }
 }

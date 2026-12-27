@@ -10,7 +10,8 @@
 
 typedef struct WindowGroundCfg WindowGroundCfg;
 
-// The call that wakes the window's thread, set as the window starts. The end of a paint calls it. NULL wakes nothing
+// The call that wakes the window's thread, set as the window starts. The end of a paint calls it. EMBED_NULL wakes
+// nothing
 void window_ground_waking(void (*woken)(void));
 
 // The ground `ground` ticked on the window's thread with the colors of `palette`. A ground whose clock reached its next

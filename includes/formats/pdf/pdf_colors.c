@@ -31,8 +31,9 @@ static float table_sample(const unsigned char *bytes, unsigned long long size, u
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned long long place = first + bit;
-        const unsigned int one =
-            ((place >> 3u) < size) ? (((unsigned int)bytes[place >> 3u] >> (7u - (unsigned int)(place & 7ULL))) & 1u) : 0u;
+        const unsigned int one = ((place >> 3u) < size)
+                                     ? (((unsigned int)bytes[place >> 3u] >> (7u - (unsigned int)(place & 7ULL))) & 1u)
+                                     : 0u;
         value = (value << 1u) | one;
     }
     // a sample is at most 32 bits
@@ -44,7 +45,7 @@ static unsigned int function_table(PdfDocument *document, PdfValue function, con
                                    unsigned int inputs, const float *range, unsigned int outputs, float *out)
 {
     const unsigned int cells = document->cells;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     const long long depth = pdf_whole(pdf_key(document, function, "BitsPerSample"), 8LL);
     float counts[COLOR_INPUTS] = {0.0f};
@@ -65,8 +66,8 @@ static unsigned int function_table(PdfDocument *document, PdfValue function, con
         const float last = arith_max_f32(counts[input] - 1.0f, 0.0f);
         const float least = (encoded == (2u * inputs)) ? encode[2u * input] : 0.0f;
         const float most = (encoded == (2u * inputs)) ? encode[(2u * input) + 1u] : last;
-        const float place = arith_clamp_f32(
-            mapped(in[input], domain[2u * input], domain[(2u * input) + 1u], least, most), 0.0f, last);
+        const float place =
+            arith_clamp_f32(mapped(in[input], domain[2u * input], domain[(2u * input) + 1u], least, most), 0.0f, last);
         // the clamp keeps the place among the samples
         low[input] = (unsigned long long)place;
         share[input] = place - (float)low[input];
@@ -87,9 +88,8 @@ static unsigned int function_table(PdfDocument *document, PdfValue function, con
                 // a count of samples is a small whole number
                 stride *= (unsigned long long)arith_max_f32(counts[input], 1.0f);
             }
-            sum += (weight > 0.0f)
-                       ? weight * table_sample(bytes, size, (at * outputs) + output, (unsigned int)depth)
-                       : 0.0f;
+            sum += (weight > 0.0f) ? weight * table_sample(bytes, size, (at * outputs) + output, (unsigned int)depth)
+                                   : 0.0f;
         }
         const float least = (decoded == (2u * outputs)) ? decode[2u * output] : range[2u * output];
         const float most = (decoded == (2u * outputs)) ? decode[(2u * output) + 1u] : range[(2u * output) + 1u];
@@ -125,11 +125,11 @@ static unsigned int function_joined(PdfDocument *document, PdfValue function, fl
 }
 
 // The words of a function's program, in the order of their bytes for a search by halves
-static const char *const s_words[] = {"abs",   "add",  "and",   "atan", "bitshift", "ceiling", "copy", "cos",
-                                      "cvi",   "cvr",  "div",   "dup",  "eq",       "exch",    "exp",  "false",
-                                      "floor", "ge",   "gt",    "idiv", "index",    "le",      "ln",   "log",
-                                      "lt",    "mod",  "mul",   "ne",   "neg",      "not",     "or",   "pop",
-                                      "roll",  "round", "sin",  "sqrt", "sub",      "true",    "truncate", "xor"};
+static const char *const s_words[] = {"abs",   "add",   "and", "atan", "bitshift", "ceiling", "copy",     "cos",
+                                      "cvi",   "cvr",   "div", "dup",  "eq",       "exch",    "exp",      "false",
+                                      "floor", "ge",    "gt",  "idiv", "index",    "le",      "ln",       "log",
+                                      "lt",    "mod",   "mul", "ne",   "neg",      "not",     "or",       "pop",
+                                      "roll",  "round", "sin", "sqrt", "sub",      "true",    "truncate", "xor"};
 enum
 {
     WORD_ABS,
@@ -242,7 +242,7 @@ static void stack_rolled(ColorStack *stack, long long count, long long by)
     {
         moved[(((at + by) % count) + count) % count] = from[at];
     }
-    memor.cpy(&(MemoriaCfg){.dst = from, .src = moved, .bytes = (unsigned long long)count * sizeof(float)});
+    memor.cpy(&(MemoriaCfg){.dst = from, .src = moved, .bytes = (unsigned long long)count * EMBED_SIZEOF(float)});
 }
 
 // the word `word` run on the stack
@@ -435,7 +435,7 @@ static void block_run(ColorStack *stack, PdfValue block, unsigned int depth)
             const int both = pdf_worded(token, "ifelse");
             const int holds = stack_taken(stack) != 0.0f;
             const PdfValue chosen = holds ? held[both ? 0 : 1] : (both ? held[1] : (PdfValue){0});
-            if ((chosen.bytes != NULL) && (depth < COLOR_BLOCKS))
+            if ((chosen.bytes != EMBED_NULL) && (depth < COLOR_BLOCKS))
             {
                 block_run(stack, chosen, depth + 1u);
             }
@@ -456,7 +456,7 @@ static unsigned int function_program(PdfDocument *document, PdfValue function, c
                                      unsigned int outputs, float *out)
 {
     const unsigned int cells = document->cells;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (pdf_stream(document, function, &bytes, &size) != PDF_STREAM_BYTES)
     {
@@ -556,8 +556,7 @@ unsigned int pdf_function(PdfDocument *document, PdfValue function, const float 
 // the device space of `count` components
 static PdfSpace space_device(unsigned int count)
 {
-    const unsigned int kind =
-        (count == 4u) ? PDF_SPACE_CMYK : ((count == 3u) ? PDF_SPACE_RGB : PDF_SPACE_GRAY);
+    const unsigned int kind = (count == 4u) ? PDF_SPACE_CMYK : ((count == 3u) ? PDF_SPACE_RGB : PDF_SPACE_GRAY);
     return (PdfSpace){.kind = kind, .components = (count == 4u) ? 4u : ((count == 3u) ? 3u : 1u)};
 }
 
@@ -581,7 +580,7 @@ static PdfSpace space_indexed(PdfDocument *document, PdfValue array, const PdfSp
     {
         const unsigned long long room = 256ULL * PDF_COMPONENTS;
         unsigned char *const bytes = pdf_taken(document, room);
-        space.table_size = (bytes != NULL) ? pdf_string(table, bytes, room) : 0ULL;
+        space.table_size = (bytes != EMBED_NULL) ? pdf_string(table, bytes, room) : 0ULL;
         space.table = bytes;
     }
     return space;
@@ -613,12 +612,12 @@ PdfSpace pdf_space(PdfDocument *document, PdfValue resources, PdfValue value)
         PdfValue key;
         PdfValue found;
         array = (PdfValue){0};
-        while ((array.bytes == NULL) && pdf_pair_next(&cursor, &key, &found))
+        while ((array.bytes == EMBED_NULL) && pdf_pair_next(&cursor, &key, &found))
         {
             const unsigned long long length = value.end - value.at;
             if (((key.end - key.at) == length) &&
-                (memor.cmp(&(MemoriaCfg){
-                     .src = key.bytes + key.at, .other = value.bytes + value.at, .bytes = length}) == 0))
+                (memor.cmp(
+                     &(MemoriaCfg){.src = key.bytes + key.at, .other = value.bytes + value.at, .bytes = length}) == 0))
             {
                 array = pdf_resolved(document, found);
             }
@@ -657,8 +656,7 @@ PdfSpace pdf_space(PdfDocument *document, PdfValue resources, PdfValue value)
     if (pdf_named(name, "Separation") || pdf_named(name, "DeviceN"))
     {
         const PdfSpace base = pdf_space(document, resources, pdf_item(document, array, 2u));
-        const unsigned int inks =
-            pdf_named(name, "DeviceN") ? pdf_count(pdf_item(document, array, 1u)) : 1u;
+        const unsigned int inks = pdf_named(name, "DeviceN") ? pdf_count(pdf_item(document, array, 1u)) : 1u;
         return (PdfSpace){.kind = PDF_SPACE_TINT,
                           .components = (inks > PDF_COMPONENTS) ? PDF_COMPONENTS : inks,
                           .base = base.kind,
@@ -675,7 +673,7 @@ PdfSpace pdf_space(PdfDocument *document, PdfValue resources, PdfValue value)
 
 void pdf_space_begun(const PdfSpace *space, float *value)
 {
-    memor.set(&(MemoriaCfg){.dst = value, .val = 0, .bytes = PDF_COMPONENTS * sizeof(float)});
+    memor.set(&(MemoriaCfg){.dst = value, .val = 0, .bytes = PDF_COMPONENTS * EMBED_SIZEOF(float)});
     // the first color of CMYK is black, and that of a tint is its full inks
     value[3] = (space->kind == PDF_SPACE_CMYK) ? 1.0f : 0.0f;
     for (unsigned int ink = 0u; (space->kind == PDF_SPACE_TINT) && (ink < space->components); ink += 1u)
@@ -724,10 +722,9 @@ static Color color_plain(unsigned int kind, const float *value, const PdfSpace *
         unsigned int byte[3];
         for (unsigned int row = 0u; row < 3u; row += 1u)
         {
-            const float line =
-                (s_red[row][0] * light[0]) + (s_red[row][1] * light[1]) + (s_red[row][2] * light[2]);
-            byte[row] = color_byte((line <= 0.0031308f) ? 12.92f * line
-                                                        : (1.055f * arith_pow_f32(line, 1.0f / 2.4f)) - 0.055f);
+            const float line = (s_red[row][0] * light[0]) + (s_red[row][1] * light[1]) + (s_red[row][2] * light[2]);
+            byte[row] =
+                color_byte((line <= 0.0031308f) ? 12.92f * line : (1.055f * arith_pow_f32(line, 1.0f / 2.4f)) - 0.055f);
         }
         return FORMATS_RGB(byte[0], byte[1], byte[2]);
     }

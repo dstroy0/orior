@@ -72,7 +72,7 @@ int cli_schema_number(const CliSchemaJsonNodeCtx *args)
     }
     char raw[512];
     const JsonTreeJsonNode *const one = &args->json->node[args->node];
-    const unsigned long long size = (one->length < sizeof(raw)) ? one->length : sizeof(raw) - 1u;
+    const unsigned long long size = (one->length < EMBED_SIZEOF(raw)) ? one->length : EMBED_SIZEOF(raw) - 1u;
     memor.cpy(&(MemoriaCfg){.dst = raw, .src = args->json->text + one->text, .bytes = (embed_word)size});
     raw[size] = '\0';
     *value = cellul.to_double(&(TransfiguroCfg){.src = raw});
@@ -178,7 +178,7 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
         unsigned long long size = 0ULL;
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                             .json_read = args->json, .node = args->value, .length_pointer = &size);
-        return (text != NULL) && (size == one->text_size) &&
+        return (text != EMBED_NULL) && (size == one->text_size) &&
                (memor.cmp(&(MemoriaCfg){.src = text,
                                         .other = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
                                                             .work = args->work, .read = args->read, .at = one->text_at),
@@ -346,7 +346,7 @@ void cli_schema_show(const CliSchemaJsonValueCtx *args)
 }
 
 // the member of the object `node_u32`, `node` in `read`, whose key comes first after the key `text`. Where `text` is
-// NULL, the first of all. The last of a key counts. CLI_SCHEMA_NONE past the last
+// EMBED_NULL, the first of all. The last of a key counts. CLI_SCHEMA_NONE past the last
 EMBED_INLINE unsigned int values_key_next(const SchemaValuesCtx *args)
 {
     const CliSchemaRead *const read = args->read;
@@ -362,8 +362,8 @@ EMBED_INLINE unsigned int values_key_next(const SchemaValuesCtx *args)
         {
             continue;
         }
-        const int after = (args->text == NULL) || (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = key,
-                                                              .other_pointer = args->text) > 0);
+        const int after = (args->text == EMBED_NULL) || (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = key,
+                                                                    .other_pointer = args->text) > 0);
         const int before = (next == CLI_SCHEMA_NONE) ||
                            (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = key,
                                        .other_pointer = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
@@ -414,7 +414,7 @@ static void values_write(const SchemaValuesCtx *args)
     }
     default: {
         mmgr_line_ch(out, '{');
-        const char *previous = NULL;
+        const char *previous = EMBED_NULL;
         unsigned int previous_size = 0u;
         for (int first = 1;; first = 0)
         {
@@ -456,7 +456,7 @@ void cli_schema_displayed_value(const CliSchemaReadNodeCtx *args)
 void cli_schema_number_show(const CliSchemaOutCtx *args)
 {
     char raw[64];
-    VerbaLinea line = {raw, sizeof(raw), 0ULL};
+    VerbaLinea line = {raw, EMBED_SIZEOF(raw), 0ULL};
     EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &line, .value_f64 = args->value_f64);
     unsigned long long size = line.at;
     while ((size >= 2u) && (memor.cmp(&(MemoriaCfg){.src = raw + size - 2u, .other = ".0", .bytes = 2u}) == 0))
@@ -490,10 +490,10 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
     // the string's characters, each at least one of its bytes, and the pattern with a terminator after it
     const unsigned long long capacity = (args->size < CLI_SCHEMA_MATCHED) ? args->size : CLI_SCHEMA_MATCHED;
     unsigned int *const characters =
-        g_platform_guard->temporary_buf_alloc((capacity + 1ULL) * sizeof(*characters), g_schema_owner);
+        g_platform_guard->temporary_buf_alloc((capacity + 1ULL) * EMBED_SIZEOF(*characters), g_schema_owner);
     char *const source = g_platform_guard->temporary_buf_alloc(args->pattern_size + 1ULL, g_schema_owner);
     int found = -1;
-    if ((characters != NULL) && (source != NULL))
+    if ((characters != EMBED_NULL) && (source != EMBED_NULL))
     {
         memor.cpy(&(MemoriaCfg){.dst = source, .src = args->pattern, .bytes = (embed_word)args->pattern_size});
         source[args->pattern_size] = '\0';
@@ -501,7 +501,7 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
                    .regexp_out = &args->work->texts.cli_schema_matches_regexp,
                    .work_state = &args->work->texts.cli_schema_matches_work_state);
         VerbaLinea err_msg = {args->work->texts.cli_schema_matches_err_buf,
-                              sizeof(args->work->texts.cli_schema_matches_err_buf), 0ULL};
+                              EMBED_SIZEOF(args->work->texts.cli_schema_matches_err_buf), 0ULL};
         if (EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &args->work->texts.cli_schema_matches_regexp,
                        .source = source, .flags = "u", .err_msg = &err_msg))
         {

@@ -48,9 +48,9 @@ static int ruleset_read(Ruleset *rules, const char *path)
     read.text_length = (unsigned int)platform_text_size(&ruleset_text);
     ruleset_capacities(read.text_length, &read);
     RulesetMemory memory;
-    if ((flat.cell == NULL) || (ruleset_memory_size(&memory, &read) == 0))
+    if ((flat.cell == EMBED_NULL) || (ruleset_memory_size(&memory, &read) == 0))
     {
-        VerbaLinea error = mmgr_line_over(rules->error, sizeof(rules->error));
+        VerbaLinea error = mmgr_line_over(rules->error, EMBED_SIZEOF(rules->error));
         mmgr_line_put(&error, "the pool cannot meet the read");
         (void)mmgr_line_finish(&error);
         ruleset_flat_ended(&flat);
@@ -131,7 +131,7 @@ unsigned int ruleset_parameter_place(const Ruleset *rules, const char *form, con
     PlatformText text;
     ruleset_text_begun(&text);
     char why[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(why, sizeof(why));
+    VerbaLinea error = mmgr_line_over(why, EMBED_SIZEOF(why));
     (void)ruleset_text(rules->schema, rules->path, &text, &error);
     const char *const bytes = platform_text_bytes(&text);
     const embed_word size = (embed_word)platform_text_size(&text);
@@ -142,7 +142,7 @@ unsigned int ruleset_parameter_place(const Ruleset *rules, const char *form, con
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
+        const embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - bytes) : size;
         const char *const line = &bytes[at];
         RulesetCoreSpan words[RULESET_LINE_WORDS];
         const unsigned int counted = ruleset_words(line, end - at, words, RULESET_LINE_WORDS);
@@ -180,11 +180,11 @@ void ruleset_folds_read(Ruleset *rules)
     // the .ksc beside the ruleset as the run stores it (ruleset_bytes_read)
     char ksc_path[PLATFORM_PATH_BYTES];
     const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = rules->path, .cap = sizeof(rules->path), .byte = '.');
-    const embed_word stem =
-        (dot != NULL) ? (embed_word)(dot - rules->path)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rules->path, .cap = sizeof(rules->path));
-    VerbaLinea path_line = mmgr_line_over(ksc_path, sizeof(ksc_path));
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = rules->path, .cap = EMBED_SIZEOF(rules->path), .byte = '.');
+    const embed_word stem = (dot != EMBED_NULL) ? (embed_word)(dot - rules->path)
+                                                : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rules->path,
+                                                             .cap = EMBED_SIZEOF(rules->path));
+    VerbaLinea path_line = mmgr_line_over(ksc_path, EMBED_SIZEOF(ksc_path));
     (void)mmgr_line_put_n(&path_line, rules->path, stem);
     mmgr_line_put(&path_line, ".ksc");
     (void)mmgr_line_finish(&path_line);
@@ -214,7 +214,7 @@ void ruleset_folds_read(Ruleset *rules)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[count_at], .cap = size - count_at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word count_end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
+        const embed_word count_end = (newline != EMBED_NULL) ? (embed_word)(newline - bytes) : size;
         fold_lines +=
             (((count_end - count_at) >= folds_length) &&
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &bytes[count_at], .other = folds, .bytes = folds_length) == 0))
@@ -230,7 +230,7 @@ void ruleset_folds_read(Ruleset *rules)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[line_at], .cap = size - line_at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word line_end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
+        const embed_word line_end = (newline != EMBED_NULL) ? (embed_word)(newline - bytes) : size;
         const char *const line = &bytes[line_at];
         const embed_word length = line_end - line_at;
         line_at = line_end + 1u;
@@ -253,13 +253,13 @@ void ruleset_folds_read(Ruleset *rules)
                                                                          &line[head[3].first], head[3].length)
                                                      : schema->form_count;
         RulesetFold fold;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fold, .bytes = sizeof(fold), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fold, .bytes = EMBED_SIZEOF(fold), .val = 0);
         char role_name[RULESET_SCRATCH_NAME_BYTES];
         const int named = (form != schema->form_count) && (role_count == 1u) &&
                           ruleset_span_copied(&line[type_end + put_length + role[0].first], role[0].length, role_name,
-                                              sizeof(role_name)) &&
+                                              EMBED_SIZEOF(role_name)) &&
                           ruleset_span_copied(&line[colon + system_length], type_end - colon - system_length, fold.type,
-                                              sizeof(fold.type));
+                                              EMBED_SIZEOF(fold.type));
         const unsigned int place =
             (named != 0) ? ruleset_parameter_place(rules, schema->forms[form].text, role_name) : RULESET_NO_PARAMETER;
         if (place != RULESET_NO_PARAMETER)
@@ -272,20 +272,20 @@ void ruleset_folds_read(Ruleset *rules)
     platform_text_ended(&ksc);
 }
 
-// a ruleset read once a process into `rules` from its schema's file; NULL where it errors. Where the schema names a
-// toolchain and header, a ruleset naming others errors with the rest
+// a ruleset read once a process into `rules` from its schema's file; EMBED_NULL where it errors. Where the schema names
+// a toolchain and header, a ruleset naming others errors with the rest
 static const Ruleset *ruleset_load(Ruleset *rules, const RulesetSchema *schema, int report)
 {
     if (rules->tried != 0)
     {
-        return (rules->ready != 0) ? rules : NULL;
+        return (rules->ready != 0) ? rules : EMBED_NULL;
     }
     rules->tried = 1;
     rules->schema = schema;
     char folder[PLATFORM_PATH_BYTES];
     char path[PLATFORM_PATH_BYTES];
-    VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
-    if (ruleset_folder(folder, sizeof(folder)) != 0)
+    VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
+    if (ruleset_folder(folder, EMBED_SIZEOF(folder)) != 0)
     {
         mmgr_line_put(&path_line, folder);
         mmgr_line_ch(&path_line, '/');
@@ -293,12 +293,12 @@ static const Ruleset *ruleset_load(Ruleset *rules, const RulesetSchema *schema, 
     }
     (void)mmgr_line_finish(&path_line);
     rules->ready = ruleset_read(rules, path);
-    if ((rules->ready != 0) && (schema->toolchain != NULL) &&
+    if ((rules->ready != 0) && (schema->toolchain != EMBED_NULL) &&
         ((target_rulesets_text_order(rules->toolchain, schema->toolchain, PLATFORM_TEXT_TO_TERMINATOR) != 0) ||
          (target_rulesets_text_order(rules->header, schema->header, PLATFORM_TEXT_TO_TERMINATOR) != 0)))
     {
         rules->ready = 0;
-        VerbaLinea error = mmgr_line_over(rules->error, sizeof(rules->error));
+        VerbaLinea error = mmgr_line_over(rules->error, EMBED_SIZEOF(rules->error));
         mmgr_line_put(&error, "its path builds with ");
         mmgr_line_put(&error, schema->toolchain);
         mmgr_line_put(&error, " and takes its header from ");
@@ -332,21 +332,21 @@ static const Ruleset *ruleset_load(Ruleset *rules, const RulesetSchema *schema, 
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    return (rules->ready != 0) ? rules : NULL;
+    return (rules->ready != 0) ? rules : EMBED_NULL;
 }
 
 // The base retains its language's ruleset from construction, unread, in a cell of the pool, and reads it at the first
 // call to ruleset(). A base whose cell the pool refused reads no ruleset
 Target::Target(const RulesetSchema *schema)
     // the ruleset lasts as long as its base, past every call until its destructor: the persistent tier
-    : rules((Ruleset *)platform_cell_cleared(1ULL, sizeof(Ruleset), platform_place_g_program_owner,
+    : rules((Ruleset *)platform_cell_cleared(1ULL, EMBED_SIZEOF(Ruleset), platform_place_g_program_owner,
                                              PLATFORM_TIER_PERSISTENT))
 {
-    if (rules != NULL)
+    if (rules != EMBED_NULL)
     {
         rules->schema = schema;
         // the folds live with the rules, until ruleset_released ends them: the persistent tier
-        platform_array_begun(&rules->folds, sizeof(RulesetFold), platform_place_g_program_owner,
+        platform_array_begun(&rules->folds, EMBED_SIZEOF(RulesetFold), platform_place_g_program_owner,
                              PLATFORM_TIER_PERSISTENT);
         ruleset_released(rules);
     }
@@ -376,35 +376,35 @@ void *target_language_once(embed_atomic_word *word, unsigned long long bytes, vo
 {
     // Explicit cast reads the word as the address of the language that it holds
     void *const retained =
-        (void *)(uintptr_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = word);
-    if (retained != NULL)
+        (void *)(embed_address)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = word);
+    if (retained != EMBED_NULL)
     {
         return retained;
     }
     // The process makes the language once and keeps it in the word to the end of the run. No call holds that life:
     // the persistent tier
     void *const cell = platform_cell_cleared(1ULL, bytes, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    void *const made = (cell != NULL) ? made_in(cell) : NULL;
-    if (made == NULL)
+    void *const made = (cell != EMBED_NULL) ? made_in(cell) : EMBED_NULL;
+    if (made == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     embed_atomic_word_value found = 0u;
     // Explicit cast carries the address of the language as the word
     if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = word, .expected = &found,
-                   .value = (embed_atomic_word_value)(uintptr_t)made))
+                   .value = (embed_atomic_word_value)(embed_address)made))
     {
         return made;
     }
     // another caller published its language first: that one serves, and this one goes back to the pool
     given(made);
     // Explicit cast reads the word that the swap found as the address of that language
-    return (void *)(uintptr_t)found;
+    return (void *)(embed_address)found;
 }
 
 Target::~Target()
 {
-    if ((rules != NULL) && platform_pool_placed())
+    if ((rules != EMBED_NULL) && platform_pool_placed())
     {
         ruleset_released(rules);
         platform_cell_released(rules, platform_place_g_program_owner);
@@ -413,29 +413,30 @@ Target::~Target()
 
 const Ruleset *Target::ruleset(int report)
 {
-    return ((rules != NULL) && (rules->schema != NULL)) ? ruleset_load(rules, rules->schema, report) : NULL;
+    return ((rules != EMBED_NULL) && (rules->schema != EMBED_NULL)) ? ruleset_load(rules, rules->schema, report)
+                                                                    : EMBED_NULL;
 }
 
 const RulesetSchema *Target::schema(void) const
 {
-    return (rules != NULL) ? rules->schema : NULL;
+    return (rules != EMBED_NULL) ? rules->schema : EMBED_NULL;
 }
 
 const Ruleset *Target::ready(void) const
 {
-    return ((rules != NULL) && (rules->ready != 0)) ? rules : NULL;
+    return ((rules != EMBED_NULL) && (rules->ready != 0)) ? rules : EMBED_NULL;
 }
 
 void Target::folds_read(void)
 {
-    if ((rules != NULL) && (rules->ready != 0))
+    if ((rules != EMBED_NULL) && (rules->ready != 0))
     {
         ruleset_folds_read(rules);
     }
 }
 
-// The scratch register that `taken` holds under `key` and `number`, or one taken of `scratch` and appended. NULL where
-// `scratch` gives none or the pool cannot meet it
+// The scratch register that `taken` holds under `key` and `number`, or one taken of `scratch` and appended. EMBED_NULL
+// where `scratch` gives none or the pool cannot meet it
 static const char *ruleset_scratch_taken(PlatformArray *taken, unsigned int key, unsigned int number,
                                          const ScratchRegisters *scratch, unsigned int bank)
 {
@@ -448,15 +449,15 @@ static const char *ruleset_scratch_taken(PlatformArray *taken, unsigned int key,
         }
     }
     RulesetScratchTaken made;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &made, .bytes = sizeof(made), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &made, .bytes = EMBED_SIZEOF(made), .val = 0);
     made.key = key;
     made.number = number;
-    VerbaLinea name = mmgr_line_over(made.name, sizeof(made.name));
-    const int given = (scratch != NULL) && (scratch->taken(scratch->context, bank, &name) != 0);
+    VerbaLinea name = mmgr_line_over(made.name, EMBED_SIZEOF(made.name));
+    const int given = (scratch != EMBED_NULL) && (scratch->taken(scratch->context, bank, &name) != 0);
     const embed_word length = mmgr_line_finish(&name);
     if ((given == 0) || (length == 0u) || (mmgr_line_ok(&name) == 0) || (platform_array_appended(taken, &made) == 0))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return ((const RulesetScratchTaken *)platform_array_at(taken, taken->count - 1ULL))->name;
 }
@@ -470,7 +471,8 @@ static void ruleset_opcode_text(const Ruleset *rules, VerbaLinea *text, unsigned
 {
     const Pseudo *const construct = &rules->constructs[name];
     PlatformArray taken;
-    platform_array_begun(&taken, sizeof(RulesetScratchTaken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&taken, EMBED_SIZEOF(RulesetScratchTaken), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     if (construct->line_count == 0u)
     {
         const InstrTemplate *const form = &rules->forms[name];
@@ -493,8 +495,8 @@ static void ruleset_opcode_text(const Ruleset *rules, VerbaLinea *text, unsigned
             {
                 const char *const register_name =
                     ruleset_scratch_taken(&taken, placeholder, 0u, scratch, RULESET_CORE_SCRATCH_BANK(placeholder));
-                *broken = *broken || (register_name == NULL);
-                mmgr_line_put(text, (register_name != NULL) ? register_name : "");
+                *broken = *broken || (register_name == EMBED_NULL);
+                mmgr_line_put(text, (register_name != EMBED_NULL) ? register_name : "");
             }
             else
             {
@@ -517,13 +519,13 @@ static void ruleset_opcode_text(const Ruleset *rules, VerbaLinea *text, unsigned
             if (given->type == PSEUDO_SCRATCH)
             {
                 *broken = *broken || (ruleset_scratch_taken(&taken, given->placeholder, given->number, scratch,
-                                                            given->placeholder) == NULL);
+                                                            given->placeholder) == EMBED_NULL);
             }
         }
-        const char **const arguments =
-            (const char **)platform_cell_taken(((unsigned long long)line->argument_count + 1ULL) * sizeof(const char *),
-                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (arguments == NULL)
+        const char **const arguments = (const char **)platform_cell_taken(
+            ((unsigned long long)line->argument_count + 1ULL) * EMBED_SIZEOF(const char *),
+            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (arguments == EMBED_NULL)
         {
             *broken = 1;
             break;
@@ -533,11 +535,11 @@ static void ruleset_opcode_text(const Ruleset *rules, VerbaLinea *text, unsigned
             const PseudoOperand *const given = &line->arguments[given_at];
             const char *const scratch_name =
                 (given->type == PSEUDO_SCRATCH)
-                    ? ruleset_scratch_taken(&taken, given->placeholder, given->number, NULL, given->placeholder)
-                    : NULL;
+                    ? ruleset_scratch_taken(&taken, given->placeholder, given->number, EMBED_NULL, given->placeholder)
+                    : EMBED_NULL;
             arguments[given_at] = (given->type == PSEUDO_TEXT)        ? given->text
                                   : (given->type == PSEUDO_PARAMETER) ? argument[given->placeholder]
-                                  : (scratch_name != NULL)            ? scratch_name
+                                  : (scratch_name != EMBED_NULL)      ? scratch_name
                                                                       : "";
         }
         ruleset_opcode_text(rules, text, line->form, arguments, scratch, broken);
@@ -564,22 +566,22 @@ unsigned int *ruleset_scratch(const Ruleset *rules, const unsigned int *banks)
     RulesetFlatConstructs flat;
     if (ruleset_flat_constructs(rules, &flat) == 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long arguments = (unsigned long long)flat.argument_count + 1ULL;
     unsigned int *const scratch = (unsigned int *)platform_cell_cleared(
-        (4ULL * forms) + 1ULL, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (4ULL * forms) + 1ULL, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const counted = (unsigned char *)platform_cell_cleared(
         (unsigned long long)forms + 1ULL, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     RulesetCoreFrame *const frames =
-        (RulesetCoreFrame *)platform_cell_cleared((unsigned long long)forms + 1ULL, sizeof(RulesetCoreFrame),
+        (RulesetCoreFrame *)platform_cell_cleared((unsigned long long)forms + 1ULL, EMBED_SIZEOF(RulesetCoreFrame),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const taken_bank = (unsigned int *)platform_cell_cleared(
-        arguments, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        arguments, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const taken_number = (unsigned int *)platform_cell_cleared(
-        arguments, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int ready =
-        (scratch != NULL) && (counted != NULL) && (frames != NULL) && (taken_bank != NULL) && (taken_number != NULL);
+        arguments, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ready = (scratch != EMBED_NULL) && (counted != EMBED_NULL) && (frames != EMBED_NULL) &&
+                      (taken_bank != EMBED_NULL) && (taken_number != EMBED_NULL);
     if (ready != 0)
     {
         RulesetCoreScratch arranged{};
@@ -603,7 +605,7 @@ unsigned int *ruleset_scratch(const Ruleset *rules, const unsigned int *banks)
     if (ready == 0)
     {
         platform_cell_released(scratch, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return scratch;
 }
@@ -619,7 +621,7 @@ struct RulesetNamedContext
 static int ruleset_scratch_by_name(void *context, unsigned int bank, VerbaLinea *name)
 {
     const RulesetNamedContext *const by_name = (const RulesetNamedContext *)context;
-    return (by_name->named != NULL) &&
+    return (by_name->named != EMBED_NULL) &&
            (by_name->named->taken(by_name->named->context, by_name->schema->banks[bank].text, name) != 0);
 }
 
@@ -664,5 +666,5 @@ const char *ruleset_fixed_named(const Ruleset *rules, const char *name)
 {
     const RulesetSchema *const schema = rules->schema;
     const unsigned int named = ruleset_find(schema->fixed, schema->fixed_count, name);
-    return (named == schema->fixed_count) ? NULL : rules->fixed[named];
+    return (named == schema->fixed_count) ? EMBED_NULL : rules->fixed[named];
 }

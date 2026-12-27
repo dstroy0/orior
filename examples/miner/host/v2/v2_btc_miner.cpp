@@ -217,7 +217,7 @@ void block_hash_from_digest(const embed_u8 *digest, char *rendered)
     {
         reversed[at] = digest[31u - at];
     }
-    hex_from_bytes(reversed, sizeof(reversed), rendered);
+    hex_from_bytes(reversed, EMBED_SIZEOF(reversed), rendered);
 }
 
 /**
@@ -236,7 +236,7 @@ void hex_from_word(embed_u32 value, char *rendered)
 /** @brief A hex field read as a word, as strtoul reads it. */
 embed_u32 word_from_hex(const char *hex)
 {
-    return (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex, .end = NULL,
+    return (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex, .end = EMBED_NULL,
                                                 .base = 16);
 }
 
@@ -470,7 +470,7 @@ bool share_taken(embed_u64 taken, FoundShare *share)
         return false;
     }
     const embed_word stamp = EMBED_CALL(embed_ticket_fields_of_stamp, EmbedTicketFieldsOfStampCfg, .stamp = word);
-    void *job = NULL;
+    void *job = EMBED_NULL;
     embed_word found = 0u;
     // Explicit cast carries the share's own slot as the pass's entry
     if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, .set = &g_share_turnstiles,
@@ -509,13 +509,13 @@ void merkle_root_from_coinbase(const embed_u8 *coinbase, embed_word coinbase_siz
         embed_u8 entry[32];
         embed_u8 joined[64];
 
-        if (bytes_from_hex(job.merkle_branch_hex[at], entry, sizeof(entry)) != 32u)
+        if (bytes_from_hex(job.merkle_branch_hex[at], entry, EMBED_SIZEOF(entry)) != 32u)
         {
             continue;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined, .src = merkle_root, .bytes = 32u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + 32u, .src = entry, .bytes = 32u);
-        sha256_double_hash(joined, sizeof(joined), merkle_root);
+        sha256_double_hash(joined, EMBED_SIZEOF(joined), merkle_root);
     }
 }
 
@@ -772,16 +772,17 @@ bool build_header(const MiningJob &job, const char *extranonce1_hex, const char 
     embed_u8 prevhash[32];
     embed_u8 coinbase[MINER_COINBASE_BYTES];
 
-    if (bytes_from_hex(job.prevhash_hex, prevhash, sizeof(prevhash)) != 32u)
+    if (bytes_from_hex(job.prevhash_hex, prevhash, EMBED_SIZEOF(prevhash)) != 32u)
     {
         return false;
     }
     // the coinbase: its head, both extranonces and its tail, each put after the one before
-    const embed_word head = bytes_from_hex(job.coinbase_head_hex, coinbase, sizeof(coinbase));
-    const embed_word first = bytes_from_hex(extranonce1_hex, coinbase + head, sizeof(coinbase) - head);
-    const embed_word second = bytes_from_hex(extranonce2_hex, coinbase + head + first, sizeof(coinbase) - head - first);
+    const embed_word head = bytes_from_hex(job.coinbase_head_hex, coinbase, EMBED_SIZEOF(coinbase));
+    const embed_word first = bytes_from_hex(extranonce1_hex, coinbase + head, EMBED_SIZEOF(coinbase) - head);
+    const embed_word second =
+        bytes_from_hex(extranonce2_hex, coinbase + head + first, EMBED_SIZEOF(coinbase) - head - first);
     const embed_word tail = bytes_from_hex(job.coinbase_tail_hex, coinbase + head + first + second,
-                                           sizeof(coinbase) - head - first - second);
+                                           EMBED_SIZEOF(coinbase) - head - first - second);
     if ((head == 0u) || (tail == 0u))
     {
         return false;
@@ -1011,14 +1012,14 @@ void mining_worker(void *context)
                 continue;
             }
 
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
             sha256_header_midstate(&request.midstate, header);
             request.merkle_root_tail = schedule_word_from_header(header + 64u);
             request.ntime = schedule_word_from_header(header + 68u);
             request.nbits = schedule_word_from_header(header + 72u);
             request.abandon = &g_state.abandon;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.share_target, .src = share_target,
-                       .bytes = sizeof(share_target));
+                       .bytes = EMBED_SIZEOF(share_target));
             sha256_target_from_nbits(block_target, word_from_hex(work->job.nbits_hex));
             header_ready = true;
         }
@@ -1073,14 +1074,14 @@ void mining_worker(void *context)
         if (device != nullptr)
         {
             CudaScanParameters parameters;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &parameters, .bytes = sizeof(parameters), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &parameters, .bytes = EMBED_SIZEOF(parameters), .val = 0);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parameters.midstate, .src = request.midstate.word,
-                       .bytes = sizeof(parameters.midstate));
+                       .bytes = EMBED_SIZEOF(parameters.midstate));
             parameters.merkle_root_tail = request.merkle_root_tail;
             parameters.ntime = request.ntime;
             parameters.nbits = request.nbits;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parameters.share_target, .src = request.share_target,
-                       .bytes = sizeof(parameters.share_target));
+                       .bytes = EMBED_SIZEOF(parameters.share_target));
             parameters.anchor_is_sound = (request.share_target[0] == 0u) ? 1u : 0u;
 
             // The anchored arm where the anchor is sound, the raw arm otherwise. Both find the same
@@ -1146,9 +1147,9 @@ void mining_worker(void *context)
         }
 
         FoundShare share;
-        (void)text_set(share.job_id, sizeof(share.job_id), work->job.job_id);
-        (void)text_set(share.extranonce2_hex, sizeof(share.extranonce2_hex), extranonce2_hex);
-        (void)text_set(share.ntime_hex, sizeof(share.ntime_hex), work->job.ntime_hex);
+        (void)text_set(share.job_id, EMBED_SIZEOF(share.job_id), work->job.job_id);
+        (void)text_set(share.extranonce2_hex, EMBED_SIZEOF(share.extranonce2_hex), extranonce2_hex);
+        (void)text_set(share.ntime_hex, EMBED_SIZEOF(share.ntime_hex), work->job.ntime_hex);
         share.nonce = result.winning_nonce;
         share.version = rolled_version;
         block_hash_from_digest(digest, share.block_hash);
@@ -1228,10 +1229,10 @@ bool job_from_notify(const JsonDocument *document, unsigned int params, MiningJo
         return false;
     }
 
-    bool fits = text_set(job.job_id, sizeof(job.job_id), json_text(document, field[0])) &&
-                text_set(job.prevhash_hex, sizeof(job.prevhash_hex), json_text(document, field[1])) &&
-                text_set(job.coinbase_head_hex, sizeof(job.coinbase_head_hex), json_text(document, field[2])) &&
-                text_set(job.coinbase_tail_hex, sizeof(job.coinbase_tail_hex), json_text(document, field[3]));
+    bool fits = text_set(job.job_id, EMBED_SIZEOF(job.job_id), json_text(document, field[0])) &&
+                text_set(job.prevhash_hex, EMBED_SIZEOF(job.prevhash_hex), json_text(document, field[1])) &&
+                text_set(job.coinbase_head_hex, EMBED_SIZEOF(job.coinbase_head_hex), json_text(document, field[2])) &&
+                text_set(job.coinbase_tail_hex, EMBED_SIZEOF(job.coinbase_tail_hex), json_text(document, field[3]));
     job.merkle_branch_count = 0u;
 
     const unsigned int branch = field[4];
@@ -1247,9 +1248,9 @@ bool job_from_notify(const JsonDocument *document, unsigned int params, MiningJo
         }
     }
 
-    fits = fits && text_set(job.version_hex, sizeof(job.version_hex), json_text(document, field[5])) &&
-           text_set(job.nbits_hex, sizeof(job.nbits_hex), json_text(document, field[6])) &&
-           text_set(job.ntime_hex, sizeof(job.ntime_hex), json_text(document, field[7]));
+    fits = fits && text_set(job.version_hex, EMBED_SIZEOF(job.version_hex), json_text(document, field[5])) &&
+           text_set(job.nbits_hex, EMBED_SIZEOF(job.nbits_hex), json_text(document, field[6])) &&
+           text_set(job.ntime_hex, EMBED_SIZEOF(job.ntime_hex), json_text(document, field[7]));
     if (!fits)
     {
         report_refused("a field of mining.notify passes the bound of its text");
@@ -1270,7 +1271,7 @@ void report_job(const MiningJob &job)
     embed_u8 prevhash[32];
     char previous_block[MINER_HASH_HEX_BYTES] = "";
 
-    if (bytes_from_hex(job.prevhash_hex, prevhash, sizeof(prevhash)) == 32u)
+    if (bytes_from_hex(job.prevhash_hex, prevhash, EMBED_SIZEOF(prevhash)) == 32u)
     {
         embed_u8 header_order[32];
         for (embed_word word = 0u; word < 8u; word += 1u)
@@ -1336,7 +1337,7 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, embed_
     char extranonce2_hex[MINER_EXTRANONCE_HEX_BYTES] = "";
     bool all_held = true;
 
-    if ((2u * extranonce2_size) < sizeof(extranonce2_hex))
+    if ((2u * extranonce2_size) < EMBED_SIZEOF(extranonce2_hex))
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = extranonce2_hex, .bytes = 2u * extranonce2_size, .val = '0');
         extranonce2_hex[2u * extranonce2_size] = '\0';
@@ -1443,7 +1444,7 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, embed_
     }
 
     Sha256ScanRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     sha256_header_midstate(&request.midstate, header);
     request.merkle_root_tail = schedule_word_from_header(header + 64u);
     request.ntime = schedule_word_from_header(header + 68u);
@@ -1452,7 +1453,8 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, embed_
     request.nonce_count = 1u;
     // A threshold of all ones accepts anything. Thus the scan must run its compare path, and report
     // the nonce, and not reject it. That makes the two paths comparable on one input.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = sizeof(request.share_target), .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = EMBED_SIZEOF(request.share_target),
+               .val = 0xFF);
 
     Sha256ScanResult result;
     sha256_scan_scalar(&request, &result);
@@ -1518,7 +1520,7 @@ int program_main(int argument_count, char **arguments)
 
         if (text_same(argument, "--address") && has_value)
         {
-            if (!text_set(g_payout_address, sizeof(g_payout_address), arguments[index + 1]))
+            if (!text_set(g_payout_address, EMBED_SIZEOF(g_payout_address), arguments[index + 1]))
             {
                 report_refused("--address passes the bound of its text");
                 return 1;
@@ -1538,13 +1540,13 @@ int program_main(int argument_count, char **arguments)
         else if (text_same(argument, "--difficulty") && has_value)
         {
             suggested_difficulty =
-                EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = arguments[index + 1], .end = NULL);
+                EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = arguments[index + 1], .end = EMBED_NULL);
             index += 1;
         }
         else if (text_same(argument, "--threads") && has_value)
         {
             requested_threads = (unsigned)(unsigned long)EMBED_CALL(
-                cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index + 1], .end = NULL, .base = 10);
+                cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index + 1], .end = EMBED_NULL, .base = 10);
             index += 1;
         }
         else if (text_same(argument, "--normal-priority"))
@@ -1553,7 +1555,7 @@ int program_main(int argument_count, char **arguments)
         }
         else if (text_same(argument, "--user") && has_value)
         {
-            if (!text_set(g_stratum_user, sizeof(g_stratum_user), arguments[index + 1]))
+            if (!text_set(g_stratum_user, EMBED_SIZEOF(g_stratum_user), arguments[index + 1]))
             {
                 report_refused("--user passes the bound of its text");
                 return 1;
@@ -1725,7 +1727,7 @@ int program_main(int argument_count, char **arguments)
 
     addrinfo hints;
     addrinfo *resolved = nullptr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &hints, .bytes = sizeof(hints), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &hints, .bytes = EMBED_SIZEOF(hints), .val = 0);
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_protocol = IPPROTO_TCP;
@@ -1752,9 +1754,9 @@ int program_main(int argument_count, char **arguments)
     }
 
     BOOL nodelay = TRUE;
-    setsockopt(connection, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, sizeof(nodelay));
+    setsockopt(connection, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, EMBED_SIZEOF(nodelay));
     DWORD receive_timeout = 200;
-    setsockopt(connection, SOL_SOCKET, SO_RCVTIMEO, (const char *)&receive_timeout, sizeof(receive_timeout));
+    setsockopt(connection, SOL_SOCKET, SO_RCVTIMEO, (const char *)&receive_timeout, EMBED_SIZEOF(receive_timeout));
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1791,7 +1793,7 @@ int program_main(int argument_count, char **arguments)
     if (!g_dry_run)
     {
         {
-            VerbaLinea line = mmgr_line_over(payload, sizeof(payload));
+            VerbaLinea line = mmgr_line_over(payload, EMBED_SIZEOF(payload));
             mmgr_line_put(&line, R"({"id":2,"method":"mining.authorize","params":[")");
             mmgr_line_put(&line, stratum_identity());
             mmgr_line_put(&line, "\",\"x\"]}\r\n");
@@ -1806,7 +1808,7 @@ int program_main(int argument_count, char **arguments)
         {
             char request[192];
             {
-                VerbaLinea buffer_line = mmgr_line_over(request, sizeof(request));
+                VerbaLinea buffer_line = mmgr_line_over(request, EMBED_SIZEOF(request));
                 mmgr_line_put(&buffer_line, R"({"id":3,"method":"mining.suggest_difficulty","params":[)");
                 mmgr_line_fixed(&buffer_line, (double)(suggested_difficulty), 4u, 0u, EMBED_FALSE);
                 mmgr_line_put(&buffer_line, "]}\r\n");
@@ -1897,16 +1899,16 @@ int program_main(int argument_count, char **arguments)
     bool connected = true;
     while (connected)
     {
-        const int received = recv(connection, buffer, (int)sizeof(buffer) - 1, 0);
+        const int received = recv(connection, buffer, (int)EMBED_SIZEOF(buffer) - 1, 0);
         if (received > 0)
         {
-            if ((inbound_used + (embed_word)received) > sizeof(s_inbound))
+            if ((inbound_used + (embed_word)received) > EMBED_SIZEOF(s_inbound))
             {
                 // a line longer than the text the client holds is refused whole, and the text starts over
                 report_refused("a line from the pool passes the bytes the client holds; dropped");
                 inbound_used = 0u;
             }
-            if ((inbound_used + (embed_word)received) <= sizeof(s_inbound))
+            if ((inbound_used + (embed_word)received) <= EMBED_SIZEOF(s_inbound))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_inbound + inbound_used, .src = buffer,
                            .bytes = (embed_word)received);
@@ -1915,7 +1917,7 @@ int program_main(int argument_count, char **arguments)
 
             const char *line_end =
                 (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_inbound, .bytes = inbound_used, .val = '\n');
-            while (line_end != NULL)
+            while (line_end != EMBED_NULL)
             {
                 // the line, its line break made a terminator and its trailing returns and spaces cut, then the
                 // bytes after it moved to the front once the message is read
@@ -2050,7 +2052,7 @@ int program_main(int argument_count, char **arguments)
                     if (json_is_string(document, extranonce1))
                     {
                         MinerWork *const next = work_next();
-                        if (!text_set(next->extranonce1_hex, sizeof(next->extranonce1_hex),
+                        if (!text_set(next->extranonce1_hex, EMBED_SIZEOF(next->extranonce1_hex),
                                       json_text(document, extranonce1)))
                         {
                             report_refused("the extranonce1 of the subscribe reply passes the bound of its text");
@@ -2157,7 +2159,7 @@ int program_main(int argument_count, char **arguments)
             char nonce_hex[9];
             hex_from_word(share.nonce, nonce_hex);
             {
-                VerbaLinea line = mmgr_line_over(payload, sizeof(payload));
+                VerbaLinea line = mmgr_line_over(payload, EMBED_SIZEOF(payload));
                 mmgr_line_put(&line, "{\"id\":");
                 mmgr_line_decimal(&line, next_submit_id, 1u);
                 mmgr_line_put(&line, R"(,"method":"mining.submit","params":[")");

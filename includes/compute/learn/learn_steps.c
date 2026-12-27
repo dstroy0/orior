@@ -74,7 +74,8 @@ EMBED_INLINE int query_learn_clock(const LearnStepsCtx *args)
         return -1;
     }
     const char *const read[1] = {args->files->costs};
-    const char *const words[6] = {s_clock, args->files->costs, args->step->word_text, args->step->base, "10", NULL};
+    const char *const words[6] = {s_clock, args->files->costs, args->step->word_text, args->step->base,
+                                  "10",    EMBED_NULL};
     long long code = -1LL;
     const int run_result = EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
                                       .paths_characters = read, .count = 1u, .err_msg = err_msg) &&
@@ -112,11 +113,11 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
         return -1;
     }
     static QueryWords s_words;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_learn_words_words_internal.teacher_words, QueryLearnWordsWordsCtx, .words_words_pointer = &s_words,
                .machine = files->machine, .files = files, .writer = writer);
     char step_word[64];
-    VerbaLinea step_line = {step_word, sizeof(step_word), 0ULL};
+    VerbaLinea step_line = {step_word, EMBED_SIZEOF(step_word), 0ULL};
     mmgr_line_put(&step_line, "--");
     mmgr_line_put(&step_line, (args->step->type == QUERY_LEARN_PASS) ? args->step->word_text : "discover");
     mmgr_line_finish(&step_line);
@@ -138,7 +139,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
     }
     const char *const read[8] = {files->machine, files->costs,     files->record, files->faulted,
                                  files->layout,  files->mnemonics, files->fields, args->step->base};
-    const unsigned int reads = ((args->step->type == QUERY_LEARN_PASS) && (args->step->base != NULL)) ? 8u : 7u;
+    const unsigned int reads = ((args->step->type == QUERY_LEARN_PASS) && (args->step->base != EMBED_NULL)) ? 8u : 7u;
     int whole = EMBED_CALL(query_learn_err_msg_internal.files_add, QueryLearnErrMsgCtx, .context = context,
                            .run_out = &s_run, .lessons = 1, .err_msg = err_msg) &&
                 EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
@@ -158,9 +159,10 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
         // The words name the listing from the folder this process runs in. The run reads a file at a path under its
         // top, and so the seeds get the full path
         char listing[QUERY_PATH_MAX_LEN];
-        const int listed = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                      .path = args->step->word_text, .full = listing, .capacity = sizeof(listing));
-        const char *const seeds[6] = {s_seeds, listing, "--modifiers", "--table", s_instructions, NULL};
+        const int listed =
+            EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->step->word_text,
+                       .full = listing, .capacity = EMBED_SIZEOF(listing));
+        const char *const seeds[6] = {s_seeds, listing, "--modifiers", "--table", s_instructions, EMBED_NULL};
         long long seeded = -1LL;
         whole =
             listed &&
@@ -179,7 +181,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                    .word_text = "seeds.txt");
     }
-    if (whole && (args->step->type == QUERY_LEARN_PASS) && (args->step->base != NULL))
+    if (whole && (args->step->type == QUERY_LEARN_PASS) && (args->step->base != EMBED_NULL))
     {
         whole = EMBED_CALL(query_loops_context_err_msg.base_compile, QueryLoopsContextErrMsgCfg, .context = context,
                            .run = &s_run, .base = args->step->base, .err_msg = err_msg);
@@ -196,7 +198,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
         s_teacher[0] = args->teacher;
         memor.cpy(&(MemoriaCfg){.dst = &s_teacher[1],
                                 .src = s_words.word_text,
-                                .bytes = (embed_word)(s_words.count + 1u) * sizeof(s_words.word_text[0])});
+                                .bytes = (embed_word)(s_words.count + 1u) * EMBED_SIZEOF(s_words.word_text[0])});
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "orior_khw_learn", .words = s_teacher,
                            .code = &code, .err_msg = err_msg);
@@ -278,7 +280,7 @@ EMBED_INLINE void query_enumerate_words(const LearnStepsCtx *args)
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                    .word_text = forms);
         char line[128];
-        VerbaLinea print_line = {line, sizeof(line), 0ULL};
+        VerbaLinea print_line = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&print_line, "  seeding from the ");
         mmgr_line_decimal(&print_line, seeded, 0u);
         mmgr_line_put(&print_line, " forms in ");
@@ -302,7 +304,7 @@ EMBED_INLINE void query_rounds_words(const LearnStepsCtx *args)
 {
     QueryWords *const words = args->words;
     char rounds[32];
-    VerbaLinea rounds_line = {rounds, sizeof(rounds), 0ULL};
+    VerbaLinea rounds_line = {rounds, EMBED_SIZEOF(rounds), 0ULL};
     mmgr_line_decimal(&rounds_line, args->step->rounds, 0u);
     mmgr_line_finish(&rounds_line);
     // the list keeps each word's address, and this text ends with the call. A copy that outlives it goes in its place
@@ -332,7 +334,7 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
     EMBED_CALL(query_work_by_name, LearnStepsCtx, .context_read = args->context, .name = "sm_86_gate.khw",
                .path = gate);
     const char *const placed[8] = {args->writer,     "sm_86",     gate,   files->layout,
-                                   files->mnemonics, "forms.txt", "gate", NULL};
+                                   files->mnemonics, "forms.txt", "gate", EMBED_NULL};
     long long written_code = -1LL;
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                     .context = args->context, .run = args->run, .name = "orior_khw_machine_write", .words = placed,
@@ -346,7 +348,7 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
         return 0;
     }
     char line[QUERY_PATH_MAX_LEN + 128u];
-    VerbaLinea print_line = {line, sizeof(line), 0ULL};
+    VerbaLinea print_line = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&print_line, "  the protocol put ");
     mmgr_line_decimal(&print_line, args->questions, 0u);
     mmgr_line_put(&print_line, " questions; each checked by cubin_safe with the part taken out:");
@@ -356,7 +358,8 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = line);
     }
-    const char *const carried[7] = {args->transport, "--dry", gate, files->layout, "--list", "questions.txt", NULL};
+    const char *const carried[7] = {args->transport, "--dry",         gate,      files->layout,
+                                    "--list",        "questions.txt", EMBED_NULL};
     long long transferred_code = -1LL;
     int whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = args->context, .run = args->run, .name = "orior_cubin_run", .words = carried,
@@ -400,7 +403,7 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
                           .questions = questions, .err_msg = args->err_msg);
     }
     char line[QUERY_PATH_MAX_LEN + 128u];
-    VerbaLinea print_line = {line, sizeof(line), 0ULL};
+    VerbaLinea print_line = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&print_line, "  the place");
     mmgr_line_put(&print_line, args->step->word_text);
     mmgr_line_put(&print_line, "'s questions: questions.txt of ");
@@ -454,7 +457,7 @@ EMBED_INLINE int query_learn_offline(const LearnStepsCtx *args)
                 EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
                            .paths_characters = read, .count = 7u, .err_msg = err_msg);
     static QueryWords s_words;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_learn_words_words_internal.teacher_words, QueryLearnWordsWordsCtx, .words_words_pointer = &s_words,
                .machine = machine, .files = files, .writer = writer);
     if (args->step->type == QUERY_LEARN_ENUMERATE)
@@ -471,7 +474,7 @@ EMBED_INLINE int query_learn_offline(const LearnStepsCtx *args)
     s_teacher[0] = args->teacher;
     memor.cpy(&(MemoriaCfg){.dst = &s_teacher[1],
                             .src = s_words.word_text,
-                            .bytes = (embed_word)(s_words.count + 1u) * sizeof(s_words.word_text[0])});
+                            .bytes = (embed_word)(s_words.count + 1u) * EMBED_SIZEOF(s_words.word_text[0])});
     long long code = -1LL;
     whole = whole && EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                                 .context = context, .run = &s_run, .name = "orior_khw_learn", .words = s_teacher,

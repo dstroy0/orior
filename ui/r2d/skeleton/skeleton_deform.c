@@ -62,7 +62,7 @@ void r2d_skeleton_deform_given(const R2dSkeletonDeformCfg *args)
                                         ? EMBED_CALL(r2d_skeleton_deform_keyer, R2dSkeletonDeformCfg,
                                                      .skeleton = skeleton, .at = own->attachment)
                                         : REDDO2D_NONE;
-        own->numbers = args->alone ? NULL : own->numbers;
+        own->numbers = args->alone ? EMBED_NULL : own->numbers;
         if (!EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->bits_read,
                         .words = R2D_SKELETON_DEFORM_WORDS, .at = target))
         {

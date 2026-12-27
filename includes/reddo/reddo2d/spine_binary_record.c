@@ -38,7 +38,7 @@ static void binary_bones_put(SpineBinary *binary)
     spine_binary_opened(binary, "bones", '[');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         const unsigned int name = spine_binary_text(binary);
         spine_binary_listed(binary, SPINE_LIST_BONES, at, name);
         spine_binary_text_put(binary, "name", name);
@@ -104,7 +104,7 @@ static void binary_slots_put(SpineBinary *binary)
     spine_binary_opened(binary, "slots", '[');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         const unsigned int name = spine_binary_text(binary);
         spine_binary_listed(binary, SPINE_LIST_SLOTS, at, name);
         spine_binary_text_put(binary, "name", name);
@@ -152,7 +152,7 @@ static void binary_bound_put(SpineBinary *binary, const char *target, unsigned i
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         const unsigned int bone = spine_binary_count(binary);
-        spine_binary_text_put(binary, NULL, spine_binary_found(binary, SPINE_LIST_BONES, bone));
+        spine_binary_text_put(binary, EMBED_NULL, spine_binary_found(binary, SPINE_LIST_BONES, bone));
     }
     spine_binary_closed(binary, ']');
     const unsigned int place = spine_binary_count(binary);
@@ -470,7 +470,7 @@ static void binary_constraints_put(SpineBinary *binary, const SpineBinaryKind *k
     spine_binary_opened(binary, kind->word, '[');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         const unsigned int name = spine_binary_text(binary);
         spine_binary_listed(binary, kind->list, at, name);
         spine_binary_text_put(binary, "name", name);
@@ -497,7 +497,7 @@ static void binary_constraints_late_put(SpineBinary *binary)
         spine_binary_listed(binary, SPINE_LIST_CONSTRAINTS, at, name);
         // the list of a kind stands for the kind
         spine_binary_listed(binary, SPINE_LIST_KINDS, at, row->list);
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_word_put(binary, "type", row->word);
         spine_binary_text_put(binary, "name", name);
         row->put(binary);

@@ -39,7 +39,7 @@ static JobRing s_ground_jobs = JOB_RING_INIT(s_ground_jobs);
 static Wake s_ground_asked = WAKE_INIT;
 static Wake s_ground_painted = WAKE_INIT;
 static Thread s_ground_worker;
-// the call that wakes the window's thread, or NULL
+// the call that wakes the window's thread, or EMBED_NULL
 static void (*s_ground_woken)(void);
 
 // One call of the paints as a job: the paint that goes in or comes out, the result, and 1 where the call starts the
@@ -51,7 +51,7 @@ typedef struct
     int start;
 } WindowGroundJob;
 
-// the record of the ground `ground`, or NULL where the table has none
+// the record of the ground `ground`, or EMBED_NULL where the table has none
 static WindowGroundPaint *window_ground_record(const Background *ground)
 {
     for (unsigned int at = 0u; at < WINDOW_GROUNDS; at += 1u)
@@ -61,7 +61,7 @@ static WindowGroundPaint *window_ground_record(const Background *ground)
             return &s_ground_paints[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The job of an ask: the paint put in the record of its ground, or in a free record. The result is 1, or 0 where the
@@ -70,8 +70,8 @@ static void window_ground_asked_job(void *context)
 {
     WindowGroundJob *const job = context;
     WindowGroundPaint *record = window_ground_record(job->paint.ground);
-    record = (record != NULL) ? record : window_ground_record(NULL);
-    job->result = (record != NULL) && (record->stage == WINDOW_GROUND_NONE);
+    record = (record != EMBED_NULL) ? record : window_ground_record(EMBED_NULL);
+    job->result = (record != EMBED_NULL) && (record->stage == WINDOW_GROUND_NONE);
     if (job->result != 0u)
     {
         *record = job->paint;
@@ -104,7 +104,7 @@ static void window_ground_ended_job(void *context)
 {
     const WindowGroundJob *const job = context;
     WindowGroundPaint *const record = window_ground_record(job->paint.ground);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         record->next_draw_ms = job->paint.next_draw_ms;
         record->stage = WINDOW_GROUND_PAINTED;
@@ -117,11 +117,11 @@ static void window_ground_shown_job(void *context)
 {
     WindowGroundJob *const job = context;
     WindowGroundPaint *const record = window_ground_record(job->paint.ground);
-    job->result = (record != NULL) && (record->stage == WINDOW_GROUND_PAINTED);
+    job->result = (record != EMBED_NULL) && (record->stage == WINDOW_GROUND_PAINTED);
     if (job->result != 0u)
     {
         job->paint = *record;
-        *record = (WindowGroundPaint){NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE};
+        *record = (WindowGroundPaint){EMBED_NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE};
     }
 }
 
@@ -131,10 +131,10 @@ static void window_ground_settled_job(void *context)
 {
     WindowGroundJob *const job = context;
     WindowGroundPaint *const record = window_ground_record(job->paint.ground);
-    job->result = (record == NULL) || (record->stage != WINDOW_GROUND_PAINTING);
-    if ((record != NULL) && (job->result != 0u))
+    job->result = (record == EMBED_NULL) || (record->stage != WINDOW_GROUND_PAINTING);
+    if ((record != EMBED_NULL) && (job->result != 0u))
     {
-        *record = (WindowGroundPaint){NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE};
+        *record = (WindowGroundPaint){EMBED_NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE};
     }
 }
 
@@ -153,7 +153,7 @@ static void window_ground_work(void *context)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_ground_asked);
-        WindowGroundJob job = {{NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
+        WindowGroundJob job = {{EMBED_NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
         job_ring_run(&s_ground_jobs, window_ground_taken_job, &job);
         if (job.result == 0u)
         {
@@ -165,7 +165,7 @@ static void window_ground_work(void *context)
                        .elapsed_ms = job.paint.elapsed_ms, .deep = job.paint.deep);
         job_ring_run(&s_ground_jobs, window_ground_ended_job, &job);
         EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_ground_painted);
-        if (s_ground_woken != NULL)
+        if (s_ground_woken != EMBED_NULL)
         {
             s_ground_woken();
         }
@@ -181,7 +181,7 @@ int window_ground_tick(const WindowGroundCfg *args)
 {
     Background *const ground = args->ground;
     const unsigned long long now_ms = clock_milliseconds();
-    if (ground->next.pixels == NULL)
+    if (ground->next.pixels == EMBED_NULL)
     {
         return EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = now_ms,
                           .background_fill = ground, .palette = args->palette);
@@ -202,11 +202,11 @@ int window_ground_tick(const WindowGroundCfg *args)
     ground->painting = 1;
     if (job.start)
     {
-        s_ground_worker = (Thread){window_ground_work, NULL, 0u};
+        s_ground_worker = (Thread){window_ground_work, EMBED_NULL, 0u};
         if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_ground_worker))
         {
             // with no worker the paint runs here, on the window's thread, as the ground drew before
-            job_ring_run(&s_ground_jobs, window_ground_unstarted_job, NULL);
+            job_ring_run(&s_ground_jobs, window_ground_unstarted_job, EMBED_NULL);
             job_ring_run(&s_ground_jobs, window_ground_settled_job, &job);
             EMBED_CALL(background_paint_table.shown, BackgroundPaintCfg, .background_fill = ground,
                        .next_draw_ms =

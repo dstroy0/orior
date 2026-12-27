@@ -49,7 +49,7 @@ extern "C"
 
     // Every byte count here is an unsigned long long and passes to memcpy, fread and malloc as an embed_word
     // with no cast. The two must be one width.
-    EMBED_STATIC_ASSERT(sizeof(embed_word) == sizeof(unsigned long long),
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(embed_word) == EMBED_SIZEOF(unsigned long long),
                         "embed_word: expected 64 bits, the width of every CASMI byte count");
 
 // __has_attribute is itself a compiler feature; it is tested once here and nowhere else.

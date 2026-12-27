@@ -199,19 +199,19 @@ typedef struct
     embed_u32 *data;
     const Raster *raster;
 } SystemX11Ctx;
-// the first record no window is on, cleared and taken: NULL where every one is
+// the first record no window is on, cleared and taken: EMBED_NULL where every one is
 static System *system_record_take(void)
 {
     for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
     {
         if (!s_systems[at].taken)
         {
-            memor.set(&(MemoriaCfg){.dst = &s_systems[at], .val = 0, .bytes = sizeof(s_systems[at])});
+            memor.set(&(MemoriaCfg){.dst = &s_systems[at], .val = 0, .bytes = EMBED_SIZEOF(s_systems[at])});
             s_systems[at].taken = 1;
             return &s_systems[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the scale of the screen: its pixels an inch over 96
@@ -233,7 +233,7 @@ EMBED_INLINE int system_maximized_read(const SystemX11Ctx *args)
 {
     // the states of the window, at max 32 of them
     embed_u32 states[32];
-    X11Property property = {.out = states, .capacity = sizeof(states)};
+    X11Property property = {.out = states, .capacity = EMBED_SIZEOF(states)};
     int maximized = 0;
     if (x11_get_property(args->system_read->display, args->system_read->window, args->system_read->state, X11_ATOM_ATOM,
                          &property) &&
@@ -491,7 +491,7 @@ EMBED_INLINE void system_append(const SystemX11Ctx *args)
 {
     System *const system = args->system;
     const Raster *const raster = args->raster;
-    if ((raster->pixels == NULL) || (raster->width == 0u) || (raster->height == 0u))
+    if ((raster->pixels == EMBED_NULL) || (raster->width == 0u) || (raster->height == 0u))
     {
         return;
     }
@@ -640,7 +640,7 @@ EMBED_INLINE int system_key_named(const SystemX11Ctx *args)
                    {SYSTEM_XK_SPACE, "Space"},    {SYSTEM_XK_INSERT, "Insert"},      {SYSTEM_XK_MENU, "ContextMenu"},
                    {SYSTEM_XK_KP_ADD, "+"},       {SYSTEM_XK_KP_SUBTRACT, "-"}};
     const embed_u32 key = args->key;
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]); at += 1u)
     {
         if (s_named[at].key == key)
         {
@@ -682,9 +682,9 @@ EMBED_INLINE void system_key_moved(const SystemX11Ctx *args)
 {
     char text[32];
     embed_u32 key = X11_NO_SYMBOL;
-    (void)x11_key_lookup(args->system->display, args->event->detail, 0u, &key, text, sizeof(text) - 1u);
+    (void)x11_key_lookup(args->system->display, args->event->detail, 0u, &key, text, EMBED_SIZEOF(text) - 1u);
     char own[32];
-    VerbaLinea named = {own, sizeof(own), 0ULL};
+    VerbaLinea named = {own, EMBED_SIZEOF(own), 0ULL};
     int has_name = 1;
     if ((key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R))
     {
@@ -723,8 +723,8 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     EMBED_CALL(system_key_moved, SystemX11Ctx, .system = args->system, .event = args->event, .repeat = args->repeat);
     char text[32];
     embed_u32 key = X11_NO_SYMBOL;
-    const unsigned int wrote =
-        x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
+    const unsigned int wrote = x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key,
+                                              text, EMBED_SIZEOF(text) - 1u);
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
     // the key that is down still, or that came up at the time that it comes down again, comes again as the reader holds
     // it
@@ -736,12 +736,12 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     const int shift = (key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R);
     args->system->shift_alone = shift && (repeated ? args->system->shift_alone : (mods == 0u));
     char own[32];
-    VerbaLinea named = {own, sizeof(own), 0ULL};
+    VerbaLinea named = {own, EMBED_SIZEOF(own), 0ULL};
     const int has_name = EMBED_CALL(system_key_named, SystemX11Ctx, .key = key, .line = &named);
     if (has_name && (mmgr_line_finish(&named) != 0ULL))
     {
         char whole[48];
-        VerbaLinea line = {whole, sizeof(whole), 0ULL};
+        VerbaLinea line = {whole, EMBED_SIZEOF(whole), 0ULL};
         mmgr_line_put(&line, (mods & MOD_CONTROL) ? "Mod+" : "");
         mmgr_line_put(&line, (mods & MOD_ALT) ? "Alt+" : "");
         mmgr_line_put(&line, (mods & MOD_SHIFT) ? "Shift+" : "");
@@ -755,7 +755,7 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     {
         // the text as Latin-1, each byte a character, written as UTF-8
         char utf8[128];
-        VerbaLinea line = {utf8, sizeof(utf8), 0ULL};
+        VerbaLinea line = {utf8, EMBED_SIZEOF(utf8), 0ULL};
         for (unsigned int at = 0u; at < wrote; at += 1u)
         {
             EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
@@ -773,7 +773,8 @@ EMBED_INLINE void system_key_release(const SystemX11Ctx *args)
 {
     char text[8];
     embed_u32 key = X11_NO_SYMBOL;
-    (void)x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
+    (void)x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text,
+                         EMBED_SIZEOF(text) - 1u);
     const int tapped = args->system->shift_alone && ((key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R));
     args->system->shift_alone = 0;
     args->system->key_held = 0u;
@@ -800,7 +801,7 @@ int system_motion_reduce(const SystemPositionCfg *args)
         return 0;
     }
     // the read fails alone where the window of the settings went, and the connection goes on
-    X11Property property = {.out = s_settings, .capacity = sizeof(s_settings)};
+    X11Property property = {.out = s_settings, .capacity = EMBED_SIZEOF(s_settings)};
     const int requested = x11_get_property(args->system_read->display, args->system_read->settings_owner,
                                            args->system_read->settings, X11_NONE, &property);
     int enabled = 1;
@@ -818,7 +819,7 @@ int system_scheme_light(const SystemPositionCfg *args)
     }
     // A desktop that names its theme gives a light scheme where the name does not hold "dark". A desktop that names
     // none gives no light scheme
-    X11Property property = {.out = s_settings, .capacity = sizeof(s_settings)};
+    X11Property property = {.out = s_settings, .capacity = EMBED_SIZEOF(s_settings)};
     const int requested = x11_get_property(args->system_read->display, args->system_read->settings_owner,
                                            args->system_read->settings, X11_NONE, &property);
     int dark = 1;
@@ -832,7 +833,7 @@ int system_scheme_light(const SystemPositionCfg *args)
 EMBED_INLINE void system_settings_watch(const SystemX11Ctx *args)
 {
     char name[32];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, "_XSETTINGS_S");
     mmgr_line_decimal(&named, x11_wire_screen(args->system->display)->number, 1u);
     (void)mmgr_line_finish(&named);
@@ -970,7 +971,7 @@ static void system_event(const SystemX11Ctx *args)
         return;
     }
     // a window owned shares this one's connection and its events come through its loop
-    if ((args->system->owned != NULL) && (event->window == args->system->owned->window))
+    if ((args->system->owned != EMBED_NULL) && (event->window == args->system->owned->window))
     {
         EMBED_CALL(system_event, SystemX11Ctx, .system = args->system->owned, .event = event, .repeat = args->repeat);
         return;
@@ -1098,7 +1099,7 @@ void system_display_max(const SystemWidthCfg *args)
     *args->width = 0u;
     *args->height = 0u;
     X11Wire *const display = x11_wire_open();
-    if (display == NULL)
+    if (display == EMBED_NULL)
     {
         return;
     }
@@ -1133,7 +1134,7 @@ unsigned int platform_system_areas(const SystemAreasCfg *args)
         return 0u;
     }
     X11Wire *const display = x11_wire_open();
-    if (display == NULL)
+    if (display == EMBED_NULL)
     {
         return 0u;
     }
@@ -1215,7 +1216,7 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     // A compositing manager owns the selection _NET_WM_CM_S of the screen's number (EWMH 8.1, "_NET_WM_CM_Sn Manager
     // Selection"). Without one, the server shows no alpha, and SHAPE's outline rounds the corners
     char name[32];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, "_NET_WM_CM_S");
     mmgr_line_decimal(&named, screen->number, 1u);
     (void)mmgr_line_finish(&named);
@@ -1294,7 +1295,7 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     // the least size that the window manager drags the window to, as XSetWMNormalHints writes PMinSize. That is the
     // flags, four words of the old place and size, then the least width and height
     embed_u32 size_hints[SYSTEM_SIZE_HINTS_WORDS];
-    memor.set(&(MemoriaCfg){.dst = size_hints, .val = 0, .bytes = sizeof(size_hints)});
+    memor.set(&(MemoriaCfg){.dst = size_hints, .val = 0, .bytes = EMBED_SIZEOF(size_hints)});
     size_hints[0] = SYSTEM_HINT_MIN_SIZE;
     size_hints[5] = POSITION_MIN_WIDTH;
     size_hints[6] = POSITION_MIN_HEIGHT;
@@ -1320,26 +1321,26 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
 System *system_open(const SystemPositionTitleCfg *args)
 {
     System *const system = system_record_take();
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
-        return NULL;
+        return EMBED_NULL;
     }
     system->events = args->events;
     system->context = args->context;
     system->display = x11_wire_open();
-    if (system->display == NULL)
+    if (system->display == EMBED_NULL)
     {
         system->taken = 0;
         mmgr_line_put(args->err_msg, command_line_message("window.no-display"));
-        return NULL;
+        return EMBED_NULL;
     }
     if (kernel_pipe2(system->wake_pipe, KERNEL_O_CLOEXEC) != 0)
     {
         x11_wire_close(system->display);
         system->taken = 0;
         mmgr_line_put(args->err_msg, command_line_message("window.wake-pipe-failed"));
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(system_window_init, SystemX11Ctx, .system = system, .place = args->place, .title = args->title);
     EMBED_CALL(system_settings_watch, SystemX11Ctx, .system = system);
@@ -1356,10 +1357,10 @@ System *system_owner_open(const SystemPositionTitleCfg *args)
 {
     System *const owner = args->owner;
     System *const system = system_record_take();
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
-        return NULL;
+        return EMBED_NULL;
     }
     system->events = args->events;
     system->context = args->context;
@@ -1437,7 +1438,8 @@ void system_run(const SystemCfg *args)
         if (waited[1].revents & KERNEL_POLLIN)
         {
             char drained[64];
-            while (kernel_read(args->system->wake_pipe[0], drained, sizeof(drained)) == (kernel_ssize)sizeof(drained))
+            while (kernel_read(args->system->wake_pipe[0], drained, EMBED_SIZEOF(drained)) ==
+                   (kernel_ssize)EMBED_SIZEOF(drained))
             {
                 // each pass empties the pipe of as much as it reads
             }
@@ -1477,7 +1479,7 @@ void system_close(const SystemCfg *args)
 {
     args->system->closed = 1;
     EMBED_CALL(linux_pads_off, LinuxPadsCfg, .context = args->system);
-    if (args->system->display == NULL)
+    if (args->system->display == EMBED_NULL)
     {
         return;
     }
@@ -1494,21 +1496,21 @@ void system_close(const SystemCfg *args)
         x11_free_colormap(args->system->display, args->system->colormap);
     }
     (void)x11_wire_flush(args->system->display);
-    if (args->system->owner != NULL)
+    if (args->system->owner != EMBED_NULL)
     {
         // the connection is the owner's and stays open
-        args->system->owner->owned = NULL;
+        args->system->owner->owned = EMBED_NULL;
     }
     else
     {
         x11_wire_close(args->system->display);
     }
-    args->system->display = NULL;
+    args->system->display = EMBED_NULL;
 }
 
 void system_free(const SystemCfg *args)
 {
-    if (args->system->owner == NULL)
+    if (args->system->owner == EMBED_NULL)
     {
         (void)kernel_close(args->system->wake_pipe[0]);
         (void)kernel_close(args->system->wake_pipe[1]);
@@ -1574,7 +1576,7 @@ void system_icon(const SystemTitleIconCfg *args)
 {
     const unsigned long words = 4UL + ((unsigned long)args->title_icon->width * args->title_icon->height) +
                                 ((unsigned long)args->taskbar_icon->width * args->taskbar_icon->height);
-    if (words > (sizeof(s_icon_words) / sizeof(s_icon_words[0])))
+    if (words > (EMBED_SIZEOF(s_icon_words) / EMBED_SIZEOF(s_icon_words[0])))
     {
         return;
     }
@@ -1659,7 +1661,7 @@ void system_act(const SystemCfg *args)
     {
         args->system->events->closing(args->system->context);
     }
-    if (args->system->display != NULL)
+    if (args->system->display != EMBED_NULL)
     {
         (void)x11_wire_flush(args->system->display);
     }
@@ -1712,7 +1714,7 @@ static int s_pointer_refused;
 // Every part of the surface `pointer` let go, and the record left empty with its refusal kept
 static void system_pointer_release(SystemPointer *pointer)
 {
-    if (s_pointer_display != NULL)
+    if (s_pointer_display != EMBED_NULL)
     {
         if (pointer->context != X11_NONE)
         {
@@ -1732,7 +1734,7 @@ static void system_pointer_release(SystemPointer *pointer)
         }
     }
     const int refused = pointer->refused;
-    memor.set(&(MemoriaCfg){.dst = pointer, .val = 0, .bytes = sizeof(*pointer)});
+    memor.set(&(MemoriaCfg){.dst = pointer, .val = 0, .bytes = EMBED_SIZEOF(*pointer)});
     pointer->refused = refused;
 }
 
@@ -1741,13 +1743,13 @@ static void system_pointer_release(SystemPointer *pointer)
 // connection cannot make lets every part go, and the call does not open the surface again
 static void system_pointer_open(SystemPointer *pointer)
 {
-    if ((s_pointer_display == NULL) && !s_pointer_refused)
+    if ((s_pointer_display == EMBED_NULL) && !s_pointer_refused)
     {
         s_pointer_display = x11_wire_open();
         unsigned int event_base = 0u;
         unsigned int error_base = 0u;
         s_pointer_refused =
-            (s_pointer_display == NULL) ||
+            (s_pointer_display == EMBED_NULL) ||
             !x11_query_extension(s_pointer_display, "SHAPE", &s_pointer_shape, &event_base, &error_base) ||
             (x11_wire_screen(s_pointer_display)->visual_32 == X11_NONE);
     }
@@ -1818,11 +1820,11 @@ void system_pointer_put(const SystemPointerCfg *args)
         }
         return;
     }
-    const int pictured = (args->picture != NULL) && (args->width > 0u) && (args->height > 0u) &&
+    const int pictured = (args->picture != EMBED_NULL) && (args->width > 0u) && (args->height > 0u) &&
                          (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
     // the client's top left on the root is the window's own record, kept with no request to the server
-    const int x = args->x + ((args->system_read != NULL) ? args->system_read->root_x : 0);
-    const int y = args->y + ((args->system_read != NULL) ? args->system_read->root_y : 0);
+    const int x = args->x + ((args->system_read != EMBED_NULL) ? args->system_read->root_x : 0);
+    const int y = args->y + ((args->system_read != EMBED_NULL) ? args->system_read->root_y : 0);
     if (pictured)
     {
         // the picture's pixels go to the pixmap as the visual's own words of color and alpha
@@ -1869,10 +1871,10 @@ void system_pointer_close(const SystemPointerCfg *args)
     {
         system_pointer_release(&s_pointers[at]);
     }
-    if (s_pointer_display != NULL)
+    if (s_pointer_display != EMBED_NULL)
     {
         x11_wire_close(s_pointer_display);
-        s_pointer_display = NULL;
+        s_pointer_display = EMBED_NULL;
     }
 }
 

@@ -27,7 +27,7 @@ static const char *s_patterns[2] = {"*.log", "cache/"};
 static void folder_made(const char *relative, char *full)
 {
     char name[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&line, "deploy_walk/");
     mmgr_line_put(&line, relative);
     (void)mmgr_line_finish(&line);
@@ -48,7 +48,7 @@ static int gathered(const char *from)
 {
     s_run.deployment.name = "site";
     s_run.deployment.from = from;
-    s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
+    s_why = (VerbaLinea){s_why_buf, EMBED_SIZEOF(s_why_buf), 0ULL};
     const int done = cli_deploy_gather(&(CliDeployTextCtx){.err_msg = &s_why, .run = &s_run});
     (void)mmgr_line_finish(&s_why);
     return done;
@@ -58,12 +58,12 @@ static int gathered(const char *from)
 static const char *message_of(const char *id, const char *from)
 {
     static char s_text[1024];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
-                                     .out = &line,
-                                     .names = (const char *const[]){"name", "from"},
-                                     .values = (const char *const[]){"site", from},
-                                     .count = (from != NULL) ? 2u : 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"name", "from"},
+                                           .values = (const char *const[]){"site", from},
+                                           .count = (from != EMBED_NULL) ? 2u : 1u});
     (void)mmgr_line_finish(&line);
     return s_text;
 }
@@ -79,7 +79,7 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("deploy_walk", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_run.deployment, .val = 0, .bytes = sizeof(s_run.deployment)});
+    memor.set(&(MemoriaCfg){.dst = &s_run.deployment, .val = 0, .bytes = EMBED_SIZEOF(s_run.deployment)});
     s_run.root = s_root;
     s_run.pattern = s_patterns;
     s_run.patterns = 2u;
@@ -136,11 +136,11 @@ void test_a_file_s_full_path_is_the_folder_sent_and_its_path(void)
 {
     TEST_ASSERT_TRUE(gathered("site"));
     char full[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {full, sizeof(full), 0ULL};
+    VerbaLinea line = {full, EMBED_SIZEOF(full), 0ULL};
     cli_deploy_full(&(CliDeployOutIndexCtx){.out = &line, .index = 1u, .run = &s_run});
     (void)mmgr_line_finish(&line);
     char expected[PATH_MAX_LEN * 2u];
-    VerbaLinea want = {expected, sizeof(expected), 0ULL};
+    VerbaLinea want = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&want, s_root);
     mmgr_line_put(&want, "/site/sub/deep/a.txt");
     (void)mmgr_line_finish(&want);
@@ -166,7 +166,7 @@ void test_a_walk_whose_path_passes_its_room_sends_nothing(void)
 {
     // a path under the folder sent past the room of a path
     char deep[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {deep, sizeof(deep), 0ULL};
+    VerbaLinea line = {deep, EMBED_SIZEOF(deep), 0ULL};
     mmgr_line_put(&line, "site");
     while (line.at < (PATH_MAX_LEN + 64u))
     {
@@ -179,7 +179,7 @@ void test_a_walk_whose_path_passes_its_room_sends_nothing(void)
     (void)mmgr_line_finish(&line);
     deep_folder_made(deep);
     TEST_ASSERT_FALSE(gathered("site"));
-    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", NULL), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", EMBED_NULL), s_why_buf);
     TEST_ASSERT_EQUAL_UINT(0u, s_run.sents);
     TEST_ASSERT_EQUAL_UINT(0u, s_run.outs);
 }
@@ -188,7 +188,7 @@ void test_a_walk_whose_pool_is_full_sends_nothing(void)
 {
     s_run.pool.used = CLI_DEPLOY_POOL_BYTES;
     TEST_ASSERT_FALSE(gathered("site"));
-    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", NULL), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", EMBED_NULL), s_why_buf);
 }
 
 void test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent(void)
@@ -206,7 +206,7 @@ void test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent(vo
 void test_a_file_that_cannot_be_read_is_sent_with_no_hash(void)
 {
     char path[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/site/index.html");
     (void)mmgr_line_finish(&line);
@@ -225,7 +225,7 @@ void test_a_file_that_cannot_be_read_is_sent_with_no_hash(void)
 }
 
 // The patterns that fill the walk's own pool: `count` of them that leave nothing out, the first `first` where it is not
-// NULL. The pool holds a pointer for each, and then the walk's folders, files and texts
+// EMBED_NULL. The pool holds a pointer for each, and then the walk's folders, files and texts
 static const char *s_many[(CLI_DEPLOY_POOL_BYTES / 8u) + 2u];
 
 static void many_patterns(unsigned long long count, const char *first)
@@ -234,7 +234,7 @@ static void many_patterns(unsigned long long count, const char *first)
     {
         s_many[at] = "zz";
     }
-    s_many[0] = (first != NULL) ? first : "zz";
+    s_many[0] = (first != EMBED_NULL) ? first : "zz";
     s_run.pattern = s_many;
     s_run.patterns = (unsigned int)count;
 }
@@ -242,29 +242,29 @@ static void many_patterns(unsigned long long count, const char *first)
 void test_a_walk_whose_own_pool_holds_the_first_folder_alone_sends_nothing(void)
 {
     // the patterns and the first folder fill the pool, and so no folder, file or text of the walk fits
-    many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) - 2u, NULL);
+    many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) - 2u, EMBED_NULL);
     TEST_ASSERT_FALSE(gathered("site"));
-    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", NULL), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", EMBED_NULL), s_why_buf);
     // a pattern that leaves out every file finds no room to say so either
     many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) - 2u, "*");
     TEST_ASSERT_FALSE(gathered("site"));
-    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", NULL), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", EMBED_NULL), s_why_buf);
 }
 
 void test_a_walk_whose_own_pool_cannot_hold_its_patterns_or_first_folder_sends_nothing(void)
 {
-    many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) + 1u, NULL);
+    many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) + 1u, EMBED_NULL);
     TEST_ASSERT_FALSE(gathered("site"));
-    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", NULL), s_why_buf);
-    many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) - 1u, NULL);
+    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", EMBED_NULL), s_why_buf);
+    many_patterns((CLI_DEPLOY_POOL_BYTES / 8u) - 1u, EMBED_NULL);
     TEST_ASSERT_FALSE(gathered("site"));
-    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", NULL), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(message_of("deploy-walk.sends-more-files-than", EMBED_NULL), s_why_buf);
 }
 
 // the folder `relative` under the case's folder made, a path of any length
 static void deep_folder_made(const char *relative)
 {
-    VerbaLinea line = {s_deep_made, sizeof(s_deep_made), 0ULL};
+    VerbaLinea line = {s_deep_made, EMBED_SIZEOF(s_deep_made), 0ULL};
     mmgr_line_put(&line, "deploy_walk/");
     mmgr_line_put(&line, relative);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));

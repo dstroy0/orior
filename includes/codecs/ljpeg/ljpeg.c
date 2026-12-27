@@ -101,7 +101,7 @@ typedef struct
 
 static int ljpeg_fail(LjpegWalk *walk, const char *reason)
 {
-    if (walk->reason == NULL)
+    if (walk->reason == EMBED_NULL)
     {
         walk->reason = reason;
     }
@@ -607,7 +607,7 @@ static int ljpeg_scan(LjpegWalk *walk, const LjpegScan *scan)
     const unsigned int predictor = scan->predictor;
     const unsigned int count = scan->count;
     unsigned int place[LJPEG_SCAN_COMPONENTS] = {0u};
-    const LjpegTable *table[LJPEG_SCAN_COMPONENTS] = {NULL};
+    const LjpegTable *table[LJPEG_SCAN_COMPONENTS] = {EMBED_NULL};
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         place[index] = scan->index[index];
@@ -1069,7 +1069,7 @@ static int ljpeg_walk(LjpegWalk *walk)
             done = ljpeg_scan_header(walk, length, &scan);
             walk->at += length;
             length = 0ULL;
-            done = done && ((walk->recipe != NULL) ? ljpeg_scan_record(walk, &scan) : ljpeg_scan(walk, &scan));
+            done = done && ((walk->recipe != EMBED_NULL) ? ljpeg_scan_record(walk, &scan) : ljpeg_scan(walk, &scan));
         }
         else if (((marker & 0xF0u) == 0xC0u) && (marker != LJPEG_DAC))
         {
@@ -1096,7 +1096,7 @@ static int ljpeg_walk(LjpegWalk *walk)
 long long ljpeg_decode_rules(const EngineBytesRequest *request, const LjpegRules *rules, const char **reason)
 {
     LjpegWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = EMBED_SIZEOF(walk), .val = 0);
     if ((rules->category_16_bits != 0u) && (rules->category_16_bits != LJPEG_CATEGORY_LAST))
     {
         *reason = "a rule of extra bits after category 16 other than 0 or 16";
@@ -1108,7 +1108,7 @@ long long ljpeg_decode_rules(const EngineBytesRequest *request, const LjpegRules
     walk.out = request->out;
     walk.out_capacity = request->out_capacity;
     const int done = ljpeg_walk(&walk);
-    *reason = done ? NULL : walk.reason;
+    *reason = done ? EMBED_NULL : walk.reason;
     if (!done)
     {
         return ENGINE_BYTES_ERROR;
@@ -1120,7 +1120,7 @@ long long ljpeg_decode_rules(const EngineBytesRequest *request, const LjpegRules
 long long ljpeg_decode(const EngineBytesRequest *request)
 {
     const LjpegRules rules = {0u};
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     return ljpeg_decode_rules(request, &rules, &reason);
 }
 
@@ -1128,7 +1128,7 @@ long long ljpeg_record(const EngineBytesRequest *request, const unsigned char *s
                        unsigned long long samples_bytes, const LjpegRules *rules, const char **reason)
 {
     LjpegWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = EMBED_SIZEOF(walk), .val = 0);
     if ((rules->category_16_bits != 0u) && (rules->category_16_bits != LJPEG_CATEGORY_LAST))
     {
         *reason = "a rule of extra bits after category 16 other than 0 or 16";
@@ -1146,7 +1146,7 @@ long long ljpeg_record(const EngineBytesRequest *request, const unsigned char *s
                      (((walk.width * walk.height * walk.components * walk.sample_bytes) == samples_bytes) ||
                       ljpeg_fail(&walk, "samples of another size than the frame's")) &&
                      ljpeg_recipe_verbatim(&walk, walk.in_bytes);
-    *reason = done ? NULL : walk.reason;
+    *reason = done ? EMBED_NULL : walk.reason;
     return done ? (long long)walk.recipe_at : ENGINE_BYTES_ERROR;
 }
 
@@ -1395,7 +1395,7 @@ static int ljpeg_replay_walk(LjpegWalk *walk, LjpegRecipe *recipe, LjpegPut *put
     walk->category_16_bits = recipe->in[0u];
     recipe->at = 1ULL;
     LjpegScan scan;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scan, .bytes = sizeof(scan), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scan, .bytes = EMBED_SIZEOF(scan), .val = 0);
     unsigned long long line = 0ULL;
     int scanning = 0;
     int ended = 0;
@@ -1455,13 +1455,13 @@ long long ljpeg_replay(const EngineBytesRequest *request, const unsigned char *s
                        unsigned long long samples_bytes, const char **reason)
 {
     LjpegWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = EMBED_SIZEOF(walk), .val = 0);
     LjpegRecipe recipe = {request->in, request->in_bytes, 0ULL};
     LjpegPut put = {request->out, request->out_capacity, 0ULL, 0ULL, 0u, 0u};
     walk.in = request->out;
     walk.samples = samples;
     walk.out_capacity = samples_bytes;
     const int done = ljpeg_replay_walk(&walk, &recipe, &put);
-    *reason = done ? NULL : walk.reason;
+    *reason = done ? EMBED_NULL : walk.reason;
     return done ? (long long)put.at : ENGINE_BYTES_ERROR;
 }

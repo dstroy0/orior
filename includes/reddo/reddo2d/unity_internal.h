@@ -29,7 +29,7 @@ typedef struct
 // - The page and the regions go last in `atlas`. The sprites go last in `sprites`, which holds `sprites_room` of them,
 //   and `sprites_count` is their count.
 // - Each sprite that stays out goes to `noted` with `context`, its reason, `path`, and the name of its region. `noted`
-//   can be NULL.
+//   can be EMBED_NULL.
 // - A side that repeats as a mirror has no repeat on the page. It goes to `noted` as REDDO2D_UNKNOWN with `path` alone.
 typedef struct
 {

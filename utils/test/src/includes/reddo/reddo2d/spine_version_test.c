@@ -123,7 +123,7 @@ static void quote_checked(const char *blanks)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 'a', .bytes = CHECK_QUOTE_PAD);
     pad[CHECK_QUOTE_PAD] = '\0';
     char json[256];
-    VerbaLinea line = {json, sizeof(json), 0ULL};
+    VerbaLinea line = {json, EMBED_SIZEOF(json), 0ULL};
     mmgr_line_put(&line, blanks);
     mmgr_line_put(&line, "{\"pad\":\"");
     mmgr_line_put(&line, pad);
@@ -137,7 +137,7 @@ static void quote_checked(const char *blanks)
 // whether the notes of the last import are the terminated `notes`
 static int notes_are(const char *notes)
 {
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = notes, .cap = sizeof(s_notes));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = notes, .cap = EMBED_SIZEOF(s_notes));
 }
 
 // a JSON of version 3.8 with members that the import knows
@@ -189,7 +189,7 @@ static void notes_checked(void)
               "a file of a known version with known members gives no note");
     cli_check((fixture_imported(s_strange, "strange", &line) == REDDO2D_READ) && notes_are(s_strange_notes),
               "each unknown name of a table gives one note, at the first record that has it, in the order of the file");
-    cli_check((bytes_imported(s_binary53, sizeof(s_binary53), "late", &line) == REDDO2D_READ) && (s_late == 1u) &&
+    cli_check((bytes_imported(s_binary53, EMBED_SIZEOF(s_binary53), "late", &line) == REDDO2D_READ) && (s_late == 1u) &&
                   imported_has("skeleton late\nx 0\ny 0\n") &&
                   notes_are("0: the version is not one that the import knows, and it reads as 4.3: 5.3.01\n"),
               "a binary of a version after 4.3 reads as 4.3, with a note that names no line");
@@ -260,7 +260,7 @@ static void versions_checked(void)
                   imported_has("transform one order 0 bones root.arm target root\n"),
               "a transform takes the one bone of its member bone");
     // the table is a few rows, and so its count fits an unsigned int
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_quoted) / sizeof(s_quoted[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_quoted) / EMBED_SIZEOF(s_quoted[0])); at += 1u)
     {
         cli_check((fixture_imported(s_quoted[at].json, "quoted", &line) == s_quoted[at].answer) &&
                       imported_has(s_quoted[at].part),
@@ -269,11 +269,11 @@ static void versions_checked(void)
     quote_checked("");
     quote_checked("\n \t");
     static const unsigned char s_head[] = {0, 0, 0, 0, 0, 0, 0, 0, 7, '5', '.', '1', '2', '.', '3'};
-    cli_check(spine_binary_version(s_head, sizeof(s_head)) == 512u,
+    cli_check(spine_binary_version(s_head, EMBED_SIZEOF(s_head)) == 512u,
               "a binary with a minor version of two digits has a version");
     static const unsigned char s_short[] = {0, 0, 0, 0, 0, 0, 0, 0, 4, '5', '.', '1'};
-    cli_check((spine_binary_version(s_short, sizeof(s_short)) == 501u) &&
-                  (spine_binary_version(s_short, sizeof(s_short) - 1u) == 0u),
+    cli_check((spine_binary_version(s_short, EMBED_SIZEOF(s_short)) == 501u) &&
+                  (spine_binary_version(s_short, EMBED_SIZEOF(s_short) - 1u) == 0u),
               "a version of three bytes reads, and a version past the end of the file does not");
 }
 
@@ -374,7 +374,7 @@ static void head_checked(void)
     mmgr_line_put(&text.line, "skeleton broken\nbones\n");
     cli_check((EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = &text, .owner = g_view_owner,
                           .line_out = &line) != REDDO2D_READ) &&
-                  (line == 2u) && (platform_text_size(&text) == sizeof("skeleton broken\nbones\n") - 1u),
+                  (line == 2u) && (platform_text_size(&text) == EMBED_SIZEOF("skeleton broken\nbones\n") - 1u),
               "a text that does not read as a skeleton refuses at its line and stays as it is");
     platform_text_ended(&text);
 }
@@ -385,8 +385,8 @@ static void refusal_checked(void)
     static const char s_damaged[] = "{\"skeleton\":{\"spine\":\"4.2.11\",\"images\":\"./art/\"},"
                                     "\"bones\":[{\"name\":\"root\",\"x\":\"wide\"}]}";
     char images[REDDO2D_CHAIN_BYTES];
-    cli_check((byte_refused(s_damaged, sizeof(s_damaged) - 1u, images) == 0u) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = images, .other = "./art/", .cap = sizeof(images)),
+    cli_check((byte_refused(s_damaged, EMBED_SIZEOF(s_damaged) - 1u, images) == 0u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = images, .other = "./art/", .cap = EMBED_SIZEOF(images)),
               "a JSON that does not read keeps the folder of its images, and it names no byte");
     cli_check((byte_refused("{\"skeleton\":", 12u, images) == 0u) && (images[0] == '\0'),
               "a JSON with no head names no folder of images");
@@ -396,8 +396,8 @@ static void refusal_checked(void)
     static const unsigned char s_binary[] = {0, 0, 0,   0,   0,   0,   0,   0,   4, '4', '.', '1', 0,   0,    0,    0,
                                              0, 0, 0,   0,   0,   0,   0,   0,   0, 0,   0,   0,   1,   0x41, 0xf0, 0,
                                              0, 7, '.', '/', 'a', 'r', 't', '/', 0, 0,   1,   9,   'r', 'o'};
-    cli_check((byte_refused(s_binary, sizeof(s_binary), images) == 44u) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = images, .other = "./art/", .cap = sizeof(images)),
+    cli_check((byte_refused(s_binary, EMBED_SIZEOF(s_binary), images) == 44u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = images, .other = "./art/", .cap = EMBED_SIZEOF(images)),
               "a binary that does not read names its byte, and keeps the folder of its images");
     cli_check((byte_refused(s_binary, 20u, images) == 20u) && (images[0] == '\0'),
               "a binary that ends in its head names its end");

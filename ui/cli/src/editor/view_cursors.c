@@ -105,23 +105,26 @@ Position view_cursor_end(const CliViewCursor *one)
 }
 
 // The cursors of the view `view` copied into a temporary cell with room for `count` records at the least. Its own
-// cursor comes first, then those beside it in the order they came. Returns the cell, or NULL where no cell is there.
-// The caller gives it back
+// cursor comes first, then those beside it in the order they came. Returns the cell, or EMBED_NULL where no cell is
+// there. The caller gives it back
 CliViewCursor *view_cursors_list(const ViewCtx *args)
 {
     const CliView *const view = args->view;
     const unsigned long long held = (unsigned long long)view->others_count + 1ULL;
     const unsigned long long room = (args->count > held) ? args->count : held;
-    CliViewCursor *const list = g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_views_owner);
-    if (list == NULL)
+    CliViewCursor *const list =
+        g_platform_guard->temporary_buf_alloc(room * EMBED_SIZEOF(CliViewCursor), g_views_owner);
+    if (list == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     list[0] = (CliViewCursor){view->cursor, view->anchor, view->goal, view->goal_saved};
     if (view->others_count != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = view->others, .dst = list + 1, .bytes = (unsigned long long)view->others_count * sizeof(*list)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = view->others,
+                                .dst = list + 1,
+                                .bytes = (unsigned long long)view->others_count * EMBED_SIZEOF(*list)});
     }
     return list;
 }
@@ -174,8 +177,9 @@ void view_cursors_sorted(const ViewCtx *args)
     }
     if (from != args->order)
     {
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->order, .src = from, .bytes = (unsigned long long)args->count_u32 * sizeof(*args->order)});
+        memor.cpy(&(MemoriaCfg){.dst = args->order,
+                                .src = from,
+                                .bytes = (unsigned long long)args->count_u32 * EMBED_SIZEOF(*args->order)});
     }
 }
 
@@ -184,12 +188,13 @@ CliViewCursor *view_cursors_ordered(const ViewCtx *args)
     const unsigned int count = args->view->others_count + 1u;
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = args->view, .count = 2ULL * count);
     unsigned int *const order =
-        (cursors != NULL) ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
-                          : NULL;
-    if (order == NULL)
+        (cursors != EMBED_NULL)
+            ? g_platform_guard->temporary_buf_alloc(2ULL * count * EMBED_SIZEOF(unsigned int), g_views_owner)
+            : EMBED_NULL;
+    if (order == EMBED_NULL)
     {
         g_platform_guard->buf_release(cursors, g_views_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(view_cursors_sorted, ViewCtx, .cursors = cursors, .order = order, .work = order + count,
                .count_u32 = count);
@@ -197,8 +202,8 @@ CliViewCursor *view_cursors_ordered(const ViewCtx *args)
     {
         cursors[count + at] = cursors[order[at]];
     }
-    memor.cpy(
-        &(MemoriaCfg){.dst = cursors, .src = cursors + count, .bytes = (unsigned long long)count * sizeof(*cursors)});
+    memor.cpy(&(MemoriaCfg){
+        .dst = cursors, .src = cursors + count, .bytes = (unsigned long long)count * EMBED_SIZEOF(*cursors)});
     g_platform_guard->buf_release(order, g_views_owner);
     return cursors;
 }
@@ -247,9 +252,9 @@ unsigned int view_cursors_frame(const ViewCtx *args)
 {
     const CliView *const view = args->view_read;
     CliViewCursor *const others = EMBED_CALL(view_cell_copy, ViewCtx, .entry = view->others,
-                                             .count = view->others_count, .size = sizeof(CliViewCursor));
+                                             .count = view->others_count, .size = EMBED_SIZEOF(CliViewCursor));
     unsigned int count = 0u;
-    for (unsigned int at = 0u; (others != NULL) && (at < view->others_count); at += 1u)
+    for (unsigned int at = 0u; (others != EMBED_NULL) && (at < view->others_count); at += 1u)
     {
         const Position start = view_cursor_start(&others[at]);
         const Position end = view_cursor_end(&others[at]);
@@ -257,7 +262,7 @@ unsigned int view_cursors_frame(const ViewCtx *args)
         {
             continue;
         }
-        if (args->frame != NULL)
+        if (args->frame != EMBED_NULL)
         {
             args->frame->other[count] = (ViewFrameCursor){others[at].cursor, others[at].anchor};
         }

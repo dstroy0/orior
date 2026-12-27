@@ -27,7 +27,7 @@
  */
 static void *tension_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -69,7 +69,7 @@ embed_word tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
     // The powers last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     *powers = (embed_i64(*)[2])tension_memory(platform_cell_taken(
-        (total + 1u) * sizeof(embed_i64[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (total + 1u) * EMBED_SIZEOF(embed_i64[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     embed_word count = 0u;
     for (embed_i64 p = 2; p <= limit; p += 1)
     {
@@ -156,7 +156,7 @@ static embed_word listed_points(const char *binary, const TuringConstants *const
 {
     // The points grow across the cells, and their count comes only after the last cell: the movable tier
     PlatformArray gathered;
-    platform_array_begun(&gathered, sizeof(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&gathered, EMBED_SIZEOF(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     OriorExactInteger unit;
     z_two_to(TURING_SCALE_BITS, &unit);
     for (embed_i64 nu = first; nu <= last; nu += 1)
@@ -169,7 +169,7 @@ static embed_word listed_points(const char *binary, const TuringConstants *const
         char *const text = turing_listing_read(cells[nu].path, &size, &listed);
         embed_i64 lane_index = 0;
         embed_word at = 0u;
-        for (char *line = turing_listing_line(text, size, &at); line != NULL;
+        for (char *line = turing_listing_line(text, size, &at); line != EMBED_NULL;
              line = turing_listing_line(text, size, &at))
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -229,7 +229,7 @@ static embed_word listed_points(const char *binary, const TuringConstants *const
     // below the caller holds that life: the persistent tier
     const embed_word count = (embed_word)gathered.count;
     *points = (ListedPoint *)tension_memory(platform_cell_taken(
-        (count + 1u) * sizeof(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (count + 1u) * EMBED_SIZEOF(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         if (platform_array_read(&gathered, at, &(*points)[at]) == 0)
@@ -266,7 +266,7 @@ static embed_word place_zeros(const char *binary, const TuringConstants *constan
     // The zeros last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     *zeros = (double *)tension_memory(
-        platform_cell_taken(capacity * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        platform_cell_taken(capacity * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     embed_word count = 0u;
     for (embed_word i = start; i < end; i += 1u)
     {
@@ -282,7 +282,7 @@ static embed_word place_zeros(const char *binary, const TuringConstants *constan
     }
     const embed_word crossings = count;
     Dip *const dips = (Dip *)tension_memory(platform_cell_taken(
-        ((end - start) + 1u) * sizeof(Dip), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((end - start) + 1u) * EMBED_SIZEOF(Dip), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word dip_count = 0u;
     for (embed_word i = start + 1u; i < end; i += 1u)
     {
@@ -300,14 +300,14 @@ static embed_word place_zeros(const char *binary, const TuringConstants *constan
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(dip_count) * (sizeof(Dip)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(dip_count) * (EMBED_SIZEOF(Dip)),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = dips, .bytes = sizeof(Dip), .scratch = sort_scratch,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = dips, .bytes = EMBED_SIZEOF(Dip), .scratch = sort_scratch,
                          .count = dip_count, .order = dip_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -327,15 +327,15 @@ static embed_word place_zeros(const char *binary, const TuringConstants *constan
             continue;
         }
         const embed_word total = (embed_word)2 << FINER;
-        embed_i64 *const js = (embed_i64 *)tension_memory(
-            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        embed_i64 *const js = (embed_i64 *)tension_memory(platform_cell_taken(
+            total * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word k = 0u; k < total; k += 1u)
         {
             // k is below 128.
             js[k] = ((point->lane_index - 1) << FINER) + (embed_i64)k;
         }
-        TuringPoint *const rows = (TuringPoint *)tension_memory(
-            platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        TuringPoint *const rows = (TuringPoint *)tension_memory(platform_cell_cleared(
+            total, EMBED_SIZEOF(TuringPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         const embed_i64 failed = turing_run_points(binary, constants, point->nu, p + FINER, js, total, 0, rows);
         if (failed != 0)
         {
@@ -391,14 +391,14 @@ static embed_word place_zeros(const char *binary, const TuringConstants *constan
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof(double)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (EMBED_SIZEOF(double)),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = *zeros, .bytes = sizeof(double), .scratch = sort_scratch,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = *zeros, .bytes = EMBED_SIZEOF(double), .scratch = sort_scratch,
                          .count = count, .order = double_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -411,14 +411,14 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
     TuringConstants constants;
     turing_constants(&constants);
     TuringCell *const cells = (TuringCell *)tension_memory(platform_cell_cleared(
-        (embed_word)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    ListedPoint *points = NULL;
+        (embed_word)last + 2u, EMBED_SIZEOF(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    ListedPoint *points = EMBED_NULL;
     const embed_word count = listed_points(binary, &constants, first, last, extra, cells, &points);
     embed_i64 start_nu = first;
     embed_i64 end_nu = last;
     embed_i64 n_start = 0;
     embed_i64 n_end = 0;
-    if (given != NULL)
+    if (given != EMBED_NULL)
     {
         n_start = given[0];
         n_end = given[1];

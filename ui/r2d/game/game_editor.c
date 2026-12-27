@@ -217,11 +217,11 @@ static void editor_refused(const char *path, unsigned int line, unsigned int ans
 static void editor_stopped(void)
 {
     s_editor.running = 0u;
-    game_live_begun(&s_part, &(GameLiveCfg){.runner = NULL});
-    game_nested_read(&s_part, &(GameNestedCfg){.game = NULL});
-    game_frame_cleared(&s_part, &(GameFrameCfg){.runner = NULL});
-    game_batch_cleared(&s_part, &(GameBatchCfg){.runner = NULL});
-    game_body_cleared(&s_part, &(GameBodyCfg){.world = NULL});
+    game_live_begun(&s_part, &(GameLiveCfg){.runner = EMBED_NULL});
+    game_nested_read(&s_part, &(GameNestedCfg){.game = EMBED_NULL});
+    game_frame_cleared(&s_part, &(GameFrameCfg){.runner = EMBED_NULL});
+    game_batch_cleared(&s_part, &(GameBatchCfg){.runner = EMBED_NULL});
+    game_body_cleared(&s_part, &(GameBodyCfg){.world = EMBED_NULL});
 }
 
 // the game ended and its cells given back, with no refusal left
@@ -271,8 +271,8 @@ static void editor_made(void)
 }
 
 // The game of the text `args` begun into the runner with the view `seen` of the Scene, or with the view of the game
-// where `seen` is NULL. The answer is that of the runner, with the file and the line of a refusal in `refused` and
-// `line`
+// where `seen` is EMBED_NULL. The answer is that of the runner, with the file and the line of a refusal in `refused`
+// and `line`
 static unsigned int editor_begun(const EachTextLengthCfg *args, const Reddo2dRunnerSeen *seen, const char **refused,
                                  unsigned int *line)
 {
@@ -302,21 +302,21 @@ static void editor_text_read(const EachTextLengthCfg *args)
     const char *refused = s_editor.path;
     unsigned int line = 0u;
     const int scene = s_editor.seen.width != 0u;
-    unsigned int answer = editor_begun(args, scene ? &s_editor.seen : NULL, &refused, &line);
+    unsigned int answer = editor_begun(args, scene ? &s_editor.seen : EMBED_NULL, &refused, &line);
     if (scene && (answer != REDDO2D_READ))
     {
         const unsigned int first = answer;
-        answer = editor_begun(args, NULL, &refused, &line);
+        answer = editor_begun(args, EMBED_NULL, &refused, &line);
         s_editor.seen = (Reddo2dRunnerSeen){0};
         // the game takes its own view, and thus the zoom of the Scene is the reason of the refusal
-        if ((answer == REDDO2D_READ) && !game_camera_refused(&s_part, &(GameCameraCfg){.runner = NULL}))
+        if ((answer == REDDO2D_READ) && !game_camera_refused(&s_part, &(GameCameraCfg){.runner = EMBED_NULL}))
         {
             EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_editor.runner);
             answer = first;
         }
     }
     game_texts_kept(&s_part, &(GameTextsCfg){.play_read = &s_editor.runner.play,
-                                             .path = (answer == REDDO2D_READ) ? NULL : refused});
+                                             .path = (answer == REDDO2D_READ) ? EMBED_NULL : refused});
     if (answer == REDDO2D_READ)
     {
         s_editor.running = 1u;
@@ -325,10 +325,10 @@ static void editor_text_read(const EachTextLengthCfg *args)
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
         // the hold sets the clock that the share of the table reads, and thus the table follows it
         game_live_begun(&s_part, &(GameLiveCfg){.runner = &s_editor.runner});
-        if (game_part_editor_playing(&s_part, &(R2dGameEditorCfg){.key = NULL}))
+        if (game_part_editor_playing(&s_part, &(R2dGameEditorCfg){.key = EMBED_NULL}))
         {
             EMBED_CALL(reddo2d_runner.sounded, Reddo2dRunnerCfg, .runner = &s_editor.runner,
-                       .sound = game_play_sound(&s_part, &(GamePlayCfg){.runner = NULL}));
+                       .sound = game_play_sound(&s_part, &(GamePlayCfg){.runner = EMBED_NULL}));
         }
         game_body_read(&s_part, &(GameBodyCfg){.world = &s_editor.runner.world});
         editor_tree_read();
@@ -339,8 +339,8 @@ static void editor_text_read(const EachTextLengthCfg *args)
     }
     else
     {
-        game_shape_cleared(&s_part, &(GameShapeCfg){.game = NULL});
-        game_inspector_cleared(&s_part, &(GameInspectorCfg){.game = NULL});
+        game_shape_cleared(&s_part, &(GameShapeCfg){.game = EMBED_NULL});
+        game_inspector_cleared(&s_part, &(GameInspectorCfg){.game = EMBED_NULL});
         editor_refused(refused, line, answer);
         s_editor.made_kind = R2D_GAME_EDITOR_NONE;
     }
@@ -350,7 +350,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
 // the camera of the Scene with no place, and no view of the Scene
 static void editor_camera_cleared(void)
 {
-    game_camera_cleared(&s_part, &(GameCameraCfg){.runner = NULL});
+    game_camera_cleared(&s_part, &(GameCameraCfg){.runner = EMBED_NULL});
     s_editor.seen = (Reddo2dRunnerSeen){0};
 }
 
@@ -362,8 +362,8 @@ int r2d_game_editor_opened(const R2dGameEditorCfg *args)
     }
     editor_ended();
     editor_camera_cleared();
-    game_snap_cleared(&s_part, &(GameSnapCfg){.runner = NULL});
-    game_profile_cleared(&s_part, &(GameProfileCfg){.runner = NULL});
+    game_snap_cleared(&s_part, &(GameSnapCfg){.runner = EMBED_NULL});
+    game_profile_cleared(&s_part, &(GameProfileCfg){.runner = EMBED_NULL});
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.key, .src = args->key, .cap = NAME_MAX_LEN);
     s_editor.read = 0u;
     game_editor_unselected(&s_part);
@@ -403,7 +403,7 @@ static int editor_moved(void)
     }
     editor_owed();
     s_editor.read = (ended != 0u) ? 0u : s_editor.read;
-    game_live_owed(&s_part, &(GameLiveCfg){.runner = NULL});
+    game_live_owed(&s_part, &(GameLiveCfg){.runner = EMBED_NULL});
     game_editor_room_followed(&s_part);
     return 1;
 }
@@ -417,7 +417,7 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     {
         return 0;
     }
-    const int again = game_play_again(&s_part, &(GamePlayCfg){.runner = NULL});
+    const int again = game_play_again(&s_part, &(GamePlayCfg){.runner = EMBED_NULL});
     const int same = marks.serial == s_editor.serial;
     // a game that the pool had no cell for reads again at each step, until the pool has the cells
     s_editor.retried = (same && (s_editor.cell_refused != 0u)) ? 1u : 0u;
@@ -425,13 +425,13 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
         !game_texts_changed(&s_part, &(GameTextsCfg){.play_read = &s_editor.runner.play}))
     {
         EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_editor.runner.mixer,
-                   .state = game_play_sound(&s_part, &(GamePlayCfg){.runner = NULL}));
+                   .state = game_play_sound(&s_part, &(GamePlayCfg){.runner = EMBED_NULL}));
         return editor_moved();
     }
     s_editor.serial = marks.serial;
     s_editor.read = 1u;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.path, .src = args->path, .cap = PATH_MAX_LEN);
-    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_editor.key, .each = editor_text_read, .context = NULL);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_editor.key, .each = editor_text_read, .context = EMBED_NULL);
     return (s_editor.retried == 0u) || (s_editor.cell_refused == 0u);
 }
 
@@ -485,7 +485,7 @@ static void editor_rescaled(const R2dGameEditorCfg *args)
     }
     editor_owed();
     const Reddo2dRunnerCfg view = {.runner = &s_editor.runner,
-                                   .seen = scene ? &s_editor.seen : NULL,
+                                   .seen = scene ? &s_editor.seen : EMBED_NULL,
                                    .scale = whole,
                                    .width_max = ~0u,
                                    .height_max = ~0u};
@@ -493,7 +493,7 @@ static void editor_rescaled(const R2dGameEditorCfg *args)
     {
         return;
     }
-    game_frame_cleared(&s_part, &(GameFrameCfg){.runner = NULL});
+    game_frame_cleared(&s_part, &(GameFrameCfg){.runner = EMBED_NULL});
     game_part_tree_lifted(&s_part, &(R2dGameTreeCfg){.at = 0u});
     const unsigned int answer = reddo2d_runner.rescaled(&view);
     game_part_tree_placed(&s_part, &(R2dGameTreeCfg){.at = 0u});
@@ -501,8 +501,8 @@ static void editor_rescaled(const R2dGameEditorCfg *args)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
         editor_stopped();
-        game_shape_cleared(&s_part, &(GameShapeCfg){.game = NULL});
-        game_inspector_cleared(&s_part, &(GameInspectorCfg){.game = NULL});
+        game_shape_cleared(&s_part, &(GameShapeCfg){.game = EMBED_NULL});
+        game_inspector_cleared(&s_part, &(GameInspectorCfg){.game = EMBED_NULL});
         game_texts_kept(&s_part,
                         &(GameTextsCfg){.play_read = &s_editor.runner.play, .path = s_editor.runner.play.game_path});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
@@ -517,8 +517,8 @@ static void editor_drawn(void)
 {
     s_editor.owed = 0u;
     // the handles and the bodies of a play lie where this frame shows their instances
-    game_live_owed(&s_part, &(GameLiveCfg){.runner = NULL});
-    if (game_live_plays(&s_part, &(GameLiveCfg){.runner = NULL}))
+    game_live_owed(&s_part, &(GameLiveCfg){.runner = EMBED_NULL});
+    if (game_live_plays(&s_part, &(GameLiveCfg){.runner = EMBED_NULL}))
     {
         game_body_read(&s_part, &(GameBodyCfg){.world = &s_editor.runner.world,
                                                .live = 1,
@@ -530,7 +530,7 @@ static void editor_drawn(void)
     const int hides = game_part_tree_hides(&s_part, &(R2dGameTreeCfg){.hidden_out = &hidden}) || !lit;
     if (!game_frame_drawn(&s_part, &(GameFrameCfg){.runner = &s_editor.runner,
                                                    .shrink = game_editor_lens(&s_part).shrink,
-                                                   .hidden = hides ? &hidden : NULL}))
+                                                   .hidden = hides ? &hidden : EMBED_NULL}))
     {
         editor_ended();
         editor_refused(s_editor.path, 0u, REDDO2D_NO_CELL);
@@ -592,17 +592,17 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     game_body_shown(&s_part, &(GameBodyCfg){.shown_out = shown});
     game_batch_shown(&s_part, &(GameBatchCfg){.shown_out = shown, .lens = &lens});
     game_profile_shown(&s_part, &(GameProfileCfg){.shown_out = shown});
-    shown->playing = (unsigned int)game_part_editor_playing(&s_part, &(R2dGameEditorCfg){.key = NULL});
+    shown->playing = (unsigned int)game_part_editor_playing(&s_part, &(R2dGameEditorCfg){.key = EMBED_NULL});
 }
 
 void r2d_game_editor_batched(const R2dGameEditorCfg *args)
 {
     game_editor_let_go(&s_part);
-    if (game_profile_open(&s_part, &(GameProfileCfg){.runner = NULL}))
+    if (game_profile_open(&s_part, &(GameProfileCfg){.runner = EMBED_NULL}))
     {
         game_part_editor_profiled(&s_part, args);
     }
-    game_batch_turned(&s_part, &(GameBatchCfg){.runner = NULL});
+    game_batch_turned(&s_part, &(GameBatchCfg){.runner = EMBED_NULL});
     // the next view draws the frame again, and the batches read that draw
     editor_owed();
 }
@@ -620,7 +620,7 @@ int r2d_game_editor_profiling(const R2dGameEditorCfg *args)
 int r2d_game_editor_moving(const R2dGameEditorCfg *args)
 {
     (void)args;
-    return (s_editor.running != 0u) && game_play_moving(&s_part, &(GamePlayCfg){.runner = NULL});
+    return (s_editor.running != 0u) && game_play_moving(&s_part, &(GamePlayCfg){.runner = EMBED_NULL});
 }
 
 unsigned int r2d_game_editor_sound(const R2dGameEditorCfg *args)
@@ -697,13 +697,13 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
 
 int r2d_game_nest_takes(const R2dGameNestCfg *args)
 {
-    GameNestCfg nest = game_editor_nest(&s_part, NULL);
+    GameNestCfg nest = game_editor_nest(&s_part, EMBED_NULL);
     return game_nest_rowed(&s_part, &nest, args) && game_nest_placeable(&s_part, &nest);
 }
 
 int r2d_game_nest_dropped(const R2dGameNestCfg *args)
 {
-    GameNestCfg nest = game_editor_nest(&s_part, NULL);
+    GameNestCfg nest = game_editor_nest(&s_part, EMBED_NULL);
     const int written = game_nest_rowed(&s_part, &nest, args) && game_nest_written(&s_part, &nest);
     s_editor.made_kind = written ? R2D_GAME_TREE_INSTANCE : s_editor.made_kind;
     return written;

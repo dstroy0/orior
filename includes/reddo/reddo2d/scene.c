@@ -53,8 +53,8 @@ static void scene_folder_put(VerbaLinea *line, const char *path)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
-    const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
-    if (last != NULL)
+    const char *const last = ((slash != EMBED_NULL) && ((back == EMBED_NULL) || (slash > back))) ? slash : back;
+    if (last != EMBED_NULL)
     {
         // the separator lies inside the path, after its start
         (void)mmgr_line_put_n(line, path, (embed_word)(last - path) + 1u);
@@ -62,12 +62,12 @@ static void scene_folder_put(VerbaLinea *line, const char *path)
 }
 
 // The path into `path` of `name` from the folder of the file `file`, then from the folder of the file `inner`, which is
-// NULL or empty for none. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
+// EMBED_NULL or empty for none. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
 static unsigned int scene_path_made(char *path, const char *file, const char *inner, const char *name)
 {
     VerbaLinea line = mmgr_line_over(path, REDDO2D_MAP_PATH_BYTES);
     scene_folder_put(&line, file);
-    if ((inner != NULL) && (inner[0] != '\0'))
+    if ((inner != EMBED_NULL) && (inner[0] != '\0'))
     {
         scene_folder_put(&line, inner);
     }
@@ -165,7 +165,7 @@ static unsigned int scene_atlas_put(Reddo2dScene *scene, const Reddo2dGame *game
         {
             SceneSprite *const made = &sprites[*count];
             *count += 1u;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = sizeof(SceneSprite));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = EMBED_SIZEOF(SceneSprite));
             made->file = file;
             VerbaLinea line = mmgr_line_over(made->sprite.name, REDDO2D_CHAIN_BYTES);
             mmgr_line_put(&line, game->atlases[file].name);
@@ -197,8 +197,8 @@ static unsigned int scene_sprites_made(Reddo2dScene *scene, const Reddo2dSceneCf
         return REDDO2D_TABLE_FULL;
     }
     SceneSprite *const sprites = (SceneSprite *)g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)count + 1ULL) * sizeof(SceneSprite), args->owner);
-    if (sprites == NULL)
+        ((unsigned long long)count + 1ULL) * EMBED_SIZEOF(SceneSprite), args->owner);
+    if (sprites == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -209,19 +209,19 @@ static unsigned int scene_sprites_made(Reddo2dScene *scene, const Reddo2dSceneCf
         answer = scene_atlas_put(scene, game, args->atlases[file], file, sprites, &put);
         *args->line_out = (answer == REDDO2D_READ) ? 0u : game->atlases[file].line;
     }
-    const unsigned int twice =
-        (answer == REDDO2D_READ) ? statement_sorted(sprites, put, sizeof(SceneSprite), scene_sprite_order, args->owner)
-                                 : 0u;
+    const unsigned int twice = (answer == REDDO2D_READ) ? statement_sorted(sprites, put, EMBED_SIZEOF(SceneSprite),
+                                                                           scene_sprite_order, args->owner)
+                                                        : 0u;
     answer = (twice == REDDO2D_NONE) ? REDDO2D_NO_CELL : ((twice != 0u) ? REDDO2D_TWICE : answer);
     *args->line_out =
         ((twice != 0u) && (twice != REDDO2D_NONE)) ? game->atlases[sprites[twice].file].line : *args->line_out;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < put); at += 1u)
     {
         scene->sprites[at] = sprites[at].sprite;
-        scene->sprites[at].root = (sprites[at].rooted != 0u) ? &scene->roots[sprites[at].first] : NULL;
+        scene->sprites[at].root = (sprites[at].rooted != 0u) ? &scene->roots[sprites[at].first] : EMBED_NULL;
         scene->first[at] = sprites[at].first;
-        const Reddo2dLive *const live = (args->lives != NULL) ? &args->lives[sprites[at].file] : NULL;
-        scene->live[at] = ((live != NULL) && (live->frames != 0u)) ? live : NULL;
+        const Reddo2dLive *const live = (args->lives != EMBED_NULL) ? &args->lives[sprites[at].file] : EMBED_NULL;
+        scene->live[at] = ((live != EMBED_NULL) && (live->frames != 0u)) ? live : EMBED_NULL;
         scene->sprites[at].live = scene->live[at];
         scene->sprites[at].live_frame = &scene->live_frame[sprites[at].first];
     }
@@ -257,7 +257,7 @@ static unsigned int scene_use_put(Reddo2dSceneImage *uses, unsigned int *count, 
 {
     Reddo2dSceneImage *const use = &uses[*count];
     *count += 1u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = use, .val = 0, .bytes = sizeof(Reddo2dSceneImage));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = use, .val = 0, .bytes = EMBED_SIZEOF(Reddo2dSceneImage));
     use->kind = place[0];
     use->file = place[1];
     use->part = place[2];
@@ -288,7 +288,7 @@ static unsigned int scene_map_uses_put(const Reddo2dSceneCfg *args, Reddo2dScene
         {
             const unsigned int place[3] = {REDDO2D_SCENE_LAYER, file, at};
             answer = (map->layers[at].kind == REDDO2D_MAP_IMAGE_LAYER)
-                         ? scene_use_put(uses, count, place, game->maps[file].path, NULL, map->layers[at].image)
+                         ? scene_use_put(uses, count, place, game->maps[file].path, EMBED_NULL, map->layers[at].image)
                          : REDDO2D_READ;
         }
         if (answer != REDDO2D_READ)
@@ -331,7 +331,8 @@ static unsigned int scene_companion_path(char *path, const char *base, const cha
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
-    const int named = (dot != NULL) && ((slash == NULL) || (dot > slash)) && ((back == NULL) || (dot > back));
+    const int named =
+        (dot != EMBED_NULL) && ((slash == EMBED_NULL) || (dot > slash)) && ((back == EMBED_NULL) || (dot > back));
     // a dot lies inside the path, after its start
     const embed_word stem = named ? (embed_word)(dot - base)
                                   : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES);
@@ -383,8 +384,8 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
     const Reddo2dGame *const game = args->game_read;
     const unsigned int count = scene_uses_counted(game, args);
     Reddo2dSceneImage *const uses = (Reddo2dSceneImage *)g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)count + 1ULL) * sizeof(Reddo2dSceneImage), args->owner);
-    if (uses == NULL)
+        ((unsigned long long)count + 1ULL) * EMBED_SIZEOF(Reddo2dSceneImage), args->owner);
+    if (uses == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -398,12 +399,12 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
         for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < atlas->pages_count); page += 1u)
         {
             const unsigned int place[3] = {REDDO2D_SCENE_PAGE, file, page};
-            answer = scene_use_put(uses, &put, place, game->atlases[file].path, NULL, atlas->pages[page].name);
+            answer = scene_use_put(uses, &put, place, game->atlases[file].path, EMBED_NULL, atlas->pages[page].name);
         }
         *args->line_out = (answer == REDDO2D_READ) ? 0u : game->atlases[file].line;
     }
     answer = (answer == REDDO2D_READ) ? scene_map_uses_put(args, uses, &put) : answer;
-    const unsigned int sorted = (answer == REDDO2D_READ) ? statement_sorted(uses, put, sizeof(Reddo2dSceneImage),
+    const unsigned int sorted = (answer == REDDO2D_READ) ? statement_sorted(uses, put, EMBED_SIZEOF(Reddo2dSceneImage),
                                                                             scene_image_order, args->owner)
                                                          : 0u;
     answer = (sorted == REDDO2D_NONE) ? REDDO2D_NO_CELL : answer;
@@ -532,8 +533,8 @@ static unsigned int scene_casters_found(Reddo2dScene *scene, const Reddo2dSceneC
 {
     const Reddo2dGame *const game = args->game_read;
     scene->cutoffs_count = 0u;
-    scene->outlines = NULL;
-    scene->outline_points = NULL;
+    scene->outlines = EMBED_NULL;
+    scene->outline_points = EMBED_NULL;
     scene->outline_points_count = 0u;
     for (unsigned int object = 0u; object < game->count.objects; object += 1u)
     {
@@ -587,7 +588,8 @@ static unsigned int scene_tilemaps_found(Reddo2dScene *scene, const Reddo2dScene
 {
     const Reddo2dGame *const game = args->game_read;
     // each byte of REDDO2D_NONE is 0xff
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene->layer_tilemap, .val = 0xff, .bytes = sizeof(scene->layer_tilemap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene->layer_tilemap, .val = 0xff,
+               .bytes = EMBED_SIZEOF(scene->layer_tilemap));
     for (unsigned int at = 0u; at < game->count.tilemaps; at += 1u)
     {
         const Reddo2dTilemap *const tilemap = &game->tilemaps[at];
@@ -632,7 +634,7 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
     }
     scene_layers_placed(scene, args->game_read, args->maps);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scene->drawn_frames, .src = scene->frames,
-               .bytes = (embed_word)scene->frames_count * sizeof(Reddo2dSceneFrame));
+               .bytes = (embed_word)scene->frames_count * EMBED_SIZEOF(Reddo2dSceneFrame));
     scene->drawn_scale = 1u;
     for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
     {

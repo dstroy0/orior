@@ -111,15 +111,15 @@ static void file_written(const char *relative, const char *text)
               relative);
 }
 
-// the view of the file `relative` opened, its key into `key`. NULL where the view does not open
+// the view of the file `relative` opened, its key into `key`. EMBED_NULL where the view does not open
 static const char *view_opened(const char *relative, char *key)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     const int opened =
         EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = key, .err_msg = &why);
     cli_check(opened, relative);
-    return opened ? key : NULL;
+    return opened ? key : EMBED_NULL;
 }
 
 // the editor of the view `key` of the file `relative` stepped. 1 where the frame or the refusal changed
@@ -135,8 +135,9 @@ static int editor_stepped(const char *key, const char *relative)
 // the raster cleared and the view drawn over it
 static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, const Palette *palette)
 {
-    memor.set(&(MemoriaCfg){
-        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster->pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
 }
 
@@ -273,18 +274,18 @@ static void text_copied(const EachTextLengthCfg *args)
 static int view_holds(const char *key, const char *line)
 {
     char text[1024];
-    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // One undo of the view `key`. 1 where the view took it
 static int undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     return EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg);
 }
 
@@ -435,7 +436,7 @@ static void fields_checked(Work *work, const WindowFrame *frame, const char *key
     row_pressed(work, frame, 1u);
     (void)text_sent(work, frame, "1 2");
     shown_read(frame, &shown);
-    cli_check((shown.field_refusal != NULL) && (shown.field_length == 2u), "a typed gap is a refusal");
+    cli_check((shown.field_refusal != EMBED_NULL) && (shown.field_length == 2u), "a typed gap is a refusal");
     (void)key_sent(work, frame, "Escape");
     shown_read(frame, &shown);
     cli_check((shown.editing == R2D_GAME_EDITOR_NONE) && (shown.key[0] != '\0') &&
@@ -460,7 +461,7 @@ static void fields_checked(Work *work, const WindowFrame *frame, const char *key
     (void)key_sent(work, frame, "Backspace");
     cli_check(key_sent(work, frame, "Enter") == (int)WORK_TAKEN, "an empty word of the instance writes nothing");
     shown_read(frame, &shown);
-    cli_check((shown.field_refusal != NULL) && view_holds(key, "instance hero 16 12\n"),
+    cli_check((shown.field_refusal != EMBED_NULL) && view_holds(key, "instance hero 16 12\n"),
               "an empty word of the instance is a refusal");
     (void)key_sent(work, frame, "Escape");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
@@ -645,7 +646,7 @@ static void project_checked(Raster *raster, Work *work, const WindowFrame *frame
     char folder[16];
     for (unsigned int at = 0u; at < R2D_PROJECT_OPEN; at += 1u)
     {
-        VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+        VerbaLinea line = mmgr_line_over(folder, EMBED_SIZEOF(folder));
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);
         opened += EMBED_CALL(r2d_project.opened, R2dProjectCfg, .path = folder, .open = 1) ? 1u : 0u;
@@ -674,7 +675,7 @@ static unsigned int console_pixels(const Raster *raster, const WindowFrame *fram
 // takes the row out
 static void console_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
 {
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     cli_check(
         (EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 1u) &&
             EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
@@ -728,7 +729,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);

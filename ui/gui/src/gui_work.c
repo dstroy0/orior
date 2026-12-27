@@ -4,8 +4,8 @@
 #include "gui_work.h"
 #include "../../cli/src/command_line/view_panes.h"
 
-// The host of the view, which holds none while its table is NULL. Then the host of the main window's editor while the
-// view floats, which holds no view
+// The host of the view, which holds none while its table is EMBED_NULL. Then the host of the main window's editor while
+// the view floats, which holds no view
 static Work s_view;
 static Work s_away;
 

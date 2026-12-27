@@ -63,7 +63,7 @@ static int check_number(const unsigned char *bytes, unsigned long long size, uns
 static int check_put(const unsigned long long *head, const unsigned long long *base, const unsigned char *bytes,
                      unsigned long long size)
 {
-    VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+    VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
     int same = krep_head_put(&line, head, base) && (krep_head_bytes(head, base) == size);
     for (unsigned long long at = 0ULL; same && (at < size); at += 1ULL)
     {
@@ -93,7 +93,7 @@ static int check_numbers(void)
     for (unsigned int round = 0u; holds && (round < CHECK_ROUNDS); round += 1u)
     {
         const unsigned long long value = (round == 0u) ? ~0ULL : check_word();
-        VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+        VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
         const unsigned long long size = krep_length_bytes(value);
         holds = krep_length_put(&line, value) && (size <= KREP_LENGTH_BYTES) && check_number(s_bytes, size, value);
     }
@@ -114,7 +114,7 @@ static int check_heads(void)
             head[word] = check_word();
             base[word] = ((shared >> word) & 1ULL) ? head[word] : check_word();
         }
-        VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+        VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
         const unsigned long long size = krep_head_bytes(head, base);
         holds = (size <= KREP_CRYSTAL_HEAD_BYTES_MAX) && krep_head_put(&line, head, base) &&
                 check_parsed(s_bytes, size, base, head);
@@ -135,7 +135,7 @@ static int check_own_base(void)
             head[word] = (check_next() & 1ULL) ? check_word() : 0ULL;
         }
         head[KREP_HEAD_EXTENT] |= 1ULL;
-        VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+        VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
         holds = krep_head_put(&line, head, krep_no_base) &&
                 check_parsed(s_bytes, krep_head_bytes(head, krep_no_base), krep_no_base, head) &&
                 !check_parsed(s_bytes, krep_head_bytes(head, krep_no_base), head, head);
@@ -158,7 +158,7 @@ static int check_one_form(unsigned int *taken)
             head[word] = check_word();
             base[word] = (check_next() & 1ULL) ? head[word] : check_word();
         }
-        VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+        VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
         const unsigned long long size = krep_head_bytes(head, base);
         holds = krep_head_put(&line, head, base);
         unsigned char changed[KREP_CRYSTAL_HEAD_BYTES_MAX];
@@ -176,7 +176,7 @@ static int check_one_form(unsigned int *taken)
             *taken += 1u;
             KrepFileRead again = check_read(changed, size);
             unsigned long long mask = 0ULL;
-            VerbaLinea formed = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+            VerbaLinea formed = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
             holds = krep_number_read(&again, &mask) && (mask == krep_head_mask(got, base)) &&
                     krep_length_put(&formed, mask);
             for (unsigned int word = 0u; holds && (word < KREP_CRYSTAL_HEAD_WORDS); word += 1u)
@@ -201,11 +201,11 @@ static int check_taken(unsigned long long bits, unsigned long long ranks, unsign
     const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS] = {
         2ULL,      1ULL, 32ULL, 16ULL, bits,  0ULL,     0ULL, KREP_PARENT_TIFF, KREP_PARENT_ELEMENT(4u, 2u),
         0x7879ULL, 1ULL, 0ULL,  basis, ranks, rank_bits};
-    VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+    VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineStream stream;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = EMBED_SIZEOF(stream), .val = 0);
     unsigned long long got[KREP_CRYSTAL_HEAD_WORDS];
     if (krep_head_put(&line, head, krep_no_base) == 0)
     {

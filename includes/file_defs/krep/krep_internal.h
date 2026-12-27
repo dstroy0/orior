@@ -24,7 +24,7 @@ _Static_assert(KREP_HEAD_RANK_BITS + 1 == KREP_CRYSTAL_HEAD_WORDS, "the crystal'
 // the mask of a head holds a bit for each word in one length of at most 3 bytes
 _Static_assert(KREP_CRYSTAL_HEAD_WORDS <= 21u, "a head's mask fits 21 bits");
 
-_Static_assert(sizeof(EngineSignum) == ENGINE_SIGNUM_BYTES, "a signum is its 32 bytes and nothing more");
+_Static_assert(EMBED_SIZEOF(EngineSignum) == ENGINE_SIGNUM_BYTES, "a signum is its 32 bytes and nothing more");
 
 unsigned long long krep_lanes(const unsigned long long extent[4]);
 
@@ -33,14 +33,13 @@ unsigned long long krep_lanes(const unsigned long long extent[4]);
 unsigned long long krep_remaining(const KrepFileRead *crystal);
 
 int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], unsigned int roots,
-                   EngineSeal *seal,
-                   EngineError *error);
+                   EngineSeal *seal, EngineError *error);
 
-// the roots that a crystal holds: all four in a crystal file, where `base` is NULL, else KREP_CRYSTAL_SHARD_ROOTS
+// the roots that a crystal holds: all four in a crystal file, where `base` is EMBED_NULL, else KREP_CRYSTAL_SHARD_ROOTS
 unsigned int krep_crystal_roots(const unsigned long long *base);
 
-// The crystal's head from the read's place into `stream` and `head`. `base` is NULL for a crystal file, which opens
-// with the k-file's head, and the shard's base for a crystal of a shard (kcr.h)
+// The crystal's head from the read's place into `stream` and `head`. `base` is EMBED_NULL for a crystal file, which
+// opens with the k-file's head, and the shard's base for a crystal of a shard (kcr.h)
 int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, const unsigned long long *base,
                            EngineStream *stream, unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineError *error);
 

@@ -63,8 +63,8 @@ int program_main(int count, char **arguments)
         return 2;
     }
     SassTarget *const generator = sass_target();
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
-    if (rules == NULL)
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(1) : EMBED_NULL;
+    if (rules == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -78,7 +78,7 @@ int program_main(int count, char **arguments)
     const char *const *const given = (const char *const *)&arguments[2];
     // the arguments are far fewer than 2^32
     const unsigned int given_count = (unsigned int)(count - 2);
-    const RulesetNamedScratch scratch = {read_one_scratch, NULL};
+    const RulesetNamedScratch scratch = {read_one_scratch, EMBED_NULL};
     PlatformText text;
     platform_text_begun(&text, READ_ONE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (ruleset_form_written(rules, arguments[1], given, given_count, &scratch, &text.line) == 0)

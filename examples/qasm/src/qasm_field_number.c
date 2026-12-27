@@ -182,7 +182,7 @@ static embed_word qasm_integer_bytes(const OriorExactInteger *value, unsigned ch
     {
         used -= 1u;
     }
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         // the sign is -1, 0 or 1; its two's complement bits are what the seal takes
         qasm_word_bytes((embed_u32)value->sign, &bytes[0]);
@@ -200,7 +200,7 @@ static embed_word qasm_integer_bytes(const OriorExactInteger *value, unsigned ch
 static embed_word qasm_rational_bytes(const QasmRational *value, unsigned char *bytes)
 {
     const embed_word numerator = qasm_integer_bytes(&value->numerator, bytes);
-    return numerator + qasm_integer_bytes(&value->denominator, (bytes != NULL) ? &bytes[numerator] : NULL);
+    return numerator + qasm_integer_bytes(&value->denominator, (bytes != EMBED_NULL) ? &bytes[numerator] : EMBED_NULL);
 }
 
 embed_word qasm_number_bytes(const QasmNumber *value, unsigned char *bytes)
@@ -210,7 +210,7 @@ embed_word qasm_number_bytes(const QasmNumber *value, unsigned char *bytes)
     embed_word count = 0u;
     for (unsigned int part = 0u; part < 4u; part += 1u)
     {
-        count += qasm_rational_bytes(parts[part], (bytes != NULL) ? &bytes[count] : NULL);
+        count += qasm_rational_bytes(parts[part], (bytes != EMBED_NULL) ? &bytes[count] : EMBED_NULL);
     }
     return count;
 }
@@ -258,7 +258,8 @@ static long qasm_real_short_text(const QasmRealNumber *value, QasmText *builder,
 
 long qasm_number_text(const QasmNumber *value, char *text, embed_word capacity, EngineError *error)
 {
-    if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((value != EMBED_NULL) && (text != EMBED_NULL) && (capacity > 0u), value, error,
+                   ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
@@ -271,7 +272,8 @@ long qasm_number_text(const QasmNumber *value, char *text, embed_word capacity, 
 
 long qasm_number_short_text(const QasmNumber *value, char *text, embed_word capacity, EngineError *error)
 {
-    if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((value != EMBED_NULL) && (text != EMBED_NULL) && (capacity > 0u), value, error,
+                   ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
@@ -307,7 +309,7 @@ static long qasm_number_field_copy(const void *from, void *to, EngineError *erro
 
 static void qasm_number_field_release(void *element)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = element, .bytes = sizeof(QasmNumber), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = element, .bytes = EMBED_SIZEOF(QasmNumber), .val = 0);
 }
 
 static long qasm_number_field_add(const void *left, const void *right, void *sum, EngineError *error)
@@ -344,7 +346,7 @@ static int qasm_number_field_is_zero(const void *value)
 }
 
 static const QasmField s_number_field = {
-    sizeof(QasmNumber),        &qasm_number_zero,           &qasm_number_one,           qasm_number_field_copy,
+    EMBED_SIZEOF(QasmNumber),  &qasm_number_zero,           &qasm_number_one,           qasm_number_field_copy,
     qasm_number_field_release, qasm_number_field_add,       qasm_number_field_subtract, qasm_number_field_multiply,
     qasm_number_field_invert,  qasm_number_field_conjugate, qasm_number_field_is_zero};
 

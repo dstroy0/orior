@@ -50,7 +50,7 @@ static int linux_tessera_stopped(const TesseraServiceCfg *args)
         return 1;
     }
     tessera_service_said(args, command_line_message("tessera-service.stopping"));
-    const char *const words[5] = {"systemctl", "stop", "tessera.socket", "tessera.service", NULL};
+    const char *const words[5] = {"systemctl", "stop", "tessera.socket", "tessera.service", EMBED_NULL};
     return linux_tessera_ran(args, words);
 }
 
@@ -80,11 +80,11 @@ static int linux_tessera_placed(const TesseraServiceCfg *args)
         return 0;
     }
     const char *const program[10] = {"install", "-m", "0755", "-o", "root", "-g", "root", daemon, LINUX_TESSERA_DAEMON,
-                                     NULL};
-    const char *const units[12] = {"install",           "-m",   "0644",  "-o", "root", "-g", "root", "-t",
-                                   LINUX_TESSERA_UNITS, socket, service, NULL};
-    const char *const reloaded[3] = {"systemctl", "daemon-reload", NULL};
-    const char *const enabled[5] = {"systemctl", "enable", "--now", "tessera.socket", NULL};
+                                     EMBED_NULL};
+    const char *const units[12] = {"install",           "-m",   "0644",  "-o",      "root", "-g", "root", "-t",
+                                   LINUX_TESSERA_UNITS, socket, service, EMBED_NULL};
+    const char *const reloaded[3] = {"systemctl", "daemon-reload", EMBED_NULL};
+    const char *const enabled[5] = {"systemctl", "enable", "--now", "tessera.socket", EMBED_NULL};
     return linux_tessera_ran(args, program) && linux_tessera_ran(args, units) && linux_tessera_ran(args, reloaded) &&
            linux_tessera_ran(args, enabled);
 }
@@ -99,8 +99,8 @@ static int linux_tessera_cleaned(const TesseraServiceCfg *args)
     }
     if (linux_tessera_installed())
     {
-        const char *const disabled[4] = {"systemctl", "disable", "tessera.socket", NULL};
-        const char *const cleaned[5] = {"systemctl", "clean", "--what=state", "tessera.service", NULL};
+        const char *const disabled[4] = {"systemctl", "disable", "tessera.socket", EMBED_NULL};
+        const char *const cleaned[5] = {"systemctl", "clean", "--what=state", "tessera.service", EMBED_NULL};
         if (!linux_tessera_ran(args, disabled) || !linux_tessera_ran(args, cleaned))
         {
             return 0;
@@ -113,7 +113,7 @@ static int linux_tessera_cleaned(const TesseraServiceCfg *args)
         {
             EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = removed[at]);
             char said[PATH_MAX_LEN];
-            VerbaLinea line = {said, sizeof(said), 0ULL};
+            VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
             mmgr_line_put(&line, "  removed ");
             mmgr_line_put(&line, removed[at]);
             if (mmgr_line_finish(&line) != 0ULL)
@@ -122,7 +122,7 @@ static int linux_tessera_cleaned(const TesseraServiceCfg *args)
             }
         }
     }
-    const char *const reloaded[3] = {"systemctl", "daemon-reload", NULL};
+    const char *const reloaded[3] = {"systemctl", "daemon-reload", EMBED_NULL};
     return linux_tessera_ran(args, reloaded);
 }
 
@@ -153,7 +153,7 @@ int tessera_service_raised(const TesseraServiceCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = POOL_BYTES}))
     {
-        const char *const started[4] = {"systemctl", "start", "tessera.socket", NULL};
+        const char *const started[4] = {"systemctl", "start", "tessera.socket", EMBED_NULL};
         return linux_tessera_ran(args, started);
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = POOL_BYTES}))

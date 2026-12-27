@@ -46,7 +46,7 @@ static const struct
     {"type-hints", "type-hints", 0},
     {"word-wrap", "word-wrap", 0},
 };
-#define ROWS (sizeof(s_rows) / sizeof(s_rows[0]))
+#define ROWS (EMBED_SIZEOF(s_rows) / EMBED_SIZEOF(s_rows[0]))
 
 void setUp(void)
 {
@@ -61,13 +61,14 @@ void tearDown(void)
 {
 }
 
-// the command `name` run with the word `word`, or with none where it is NULL. 1 where a command took the name and ran
+// the command `name` run with the word `word`, or with none where it is EMBED_NULL. 1 where a command took the name and
+// ran
 static int commanded(const char *name, const char *word)
 {
     const char *const words[1] = {word};
     int ran = 0;
     return EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words,
-                      .count = (word != NULL) ? 1u : 0u, .root = s_home, .now_ms = 1000ULL, .ran_out = &ran) &&
+                      .count = (word != EMBED_NULL) ? 1u : 0u, .root = s_home, .now_ms = 1000ULL, .ran_out = &ran) &&
            ran;
 }
 
@@ -89,9 +90,9 @@ void test_each_switch_takes_its_word_and_turns_with_none(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(1, is_on(name), name);
         TEST_ASSERT_TRUE_MESSAGE(commanded(name, "off"), name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, is_on(name), name);
-        TEST_ASSERT_TRUE_MESSAGE(commanded(name, NULL), name);
+        TEST_ASSERT_TRUE_MESSAGE(commanded(name, EMBED_NULL), name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(1, is_on(name), name);
-        TEST_ASSERT_TRUE_MESSAGE(commanded(name, NULL), name);
+        TEST_ASSERT_TRUE_MESSAGE(commanded(name, EMBED_NULL), name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, is_on(name), name);
     }
 }
@@ -124,7 +125,7 @@ void test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, is_on(s_rows[at].name), key);
         TEST_ASSERT_TRUE(EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = key, .value = "on"));
         TEST_ASSERT_EQUAL_INT_MESSAGE(1, is_on(s_rows[at].name), key);
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = key, .value = NULL));
+        TEST_ASSERT_TRUE(EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = key, .value = EMBED_NULL));
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, is_on(s_rows[at].name), key);
     }
     cli_view_switches_begin();
@@ -134,7 +135,7 @@ void test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first(void)
     }
 }
 
-// the words of `name`, `count` of them, as the command saves them, or NULL where it saves nothing
+// the words of `name`, `count` of them, as the command saves them, or EMBED_NULL where it saves nothing
 static const char *worded(const char *name, const char *const *words, unsigned int count)
 {
     static char s_value[PATH_MAX_LEN];
@@ -144,7 +145,8 @@ static const char *worded(const char *name, const char *const *words, unsigned i
                                  .count = count, .root = s_home, .now_ms = 1000ULL, .ran_out = &ran);
     const int saved =
         known && ran && EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = s_value);
-    return (saved && cellul.eq(&(CatenaFinitaCfg){.src = key, .other = name, .cap = NAME_MAX_LEN})) ? s_value : NULL;
+    return (saved && cellul.eq(&(CatenaFinitaCfg){.src = key, .other = name, .cap = NAME_MAX_LEN})) ? s_value
+                                                                                                    : EMBED_NULL;
 }
 
 void test_a_setting_with_words_saves_them_in_their_order(void)
@@ -153,8 +155,8 @@ void test_a_setting_with_words_saves_them_in_their_order(void)
     TEST_ASSERT_EQUAL_STRING("4 8 2", worded("continuation", indents, 3u));
     TEST_ASSERT_EQUAL_STRING("4 8 2", worded("continuation", indents, 4u));
     TEST_ASSERT_EQUAL_STRING("8", worded("doc-margin", indents + 1, 2u));
-    TEST_ASSERT_NULL(worded("continuation", NULL, 0u));
-    TEST_ASSERT_NULL(worded("doc-margin", NULL, 0u));
+    TEST_ASSERT_NULL(worded("continuation", EMBED_NULL, 0u));
+    TEST_ASSERT_NULL(worded("doc-margin", EMBED_NULL, 0u));
 }
 
 void test_a_name_or_a_setting_of_no_switch_is_left_alone(void)

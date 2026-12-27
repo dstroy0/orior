@@ -135,10 +135,10 @@ static void png_written(const char *relative, unsigned int width, unsigned int h
     {
         s_pixels[at] = color;
     }
-    const Raster raster = {width, height, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster raster = {width, height, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = width, .height = height, .raster = &raster,
-                     .out = s_png, .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .out = s_png, .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     (void)platform_file_written(path, s_png, size);
@@ -236,7 +236,7 @@ static void made_checked(void)
               "the page of the bake is an image of the scene, with no file");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
     (void)EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                     .block = s_block, .bytes = sizeof(s_block));
+                     .block = s_block, .bytes = EMBED_SIZEOF(s_block));
     const unsigned int shown = EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &s_play,
                                           .compositor = &s_compositor, .owner = g_view_owner);
     cli_check((shown == REDDO2D_READ) && (s_compositor.image[tiles].width == 8u) &&
@@ -273,12 +273,12 @@ static Color frame_texel(const Raster *raster, const Reddo2dSceneFrame *frame)
     return raster->pixels[((embed_word)row * raster->width) + column];
 }
 
-// the drawn companion `kind` of the page of the drawn frame `frame`, NULL where it has none
+// the drawn companion `kind` of the page of the drawn frame `frame`, EMBED_NULL where it has none
 static const Raster *drawn_companion(unsigned int kind, const Reddo2dSceneFrame *frame)
 {
     const unsigned int companion = s_play.scene.companion[kind][frame->image];
-    const Raster *const raster = (companion != REDDO2D_NONE) ? &s_play.drawn[companion] : NULL;
-    return ((raster != NULL) && (raster->pixels != NULL)) ? raster : NULL;
+    const Raster *const raster = (companion != REDDO2D_NONE) ? &s_play.drawn[companion] : EMBED_NULL;
+    return ((raster != EMBED_NULL) && (raster->pixels != EMBED_NULL)) ? raster : EMBED_NULL;
 }
 
 // the drawn set of the play made again at the scale `scale`: the answer
@@ -296,14 +296,14 @@ static void companions_scaled_checked(unsigned int page, unsigned int normals)
     const Raster *const drawn = &s_play.drawn[normals];
     for (unsigned int scale = 2u; scale < 4u; scale += 1u)
     {
-        cli_check((scaled_to(scale) == REDDO2D_READ) && (frame->image == page) && (drawn->pixels != NULL) &&
+        cli_check((scaled_to(scale) == REDDO2D_READ) && (frame->image == page) && (drawn->pixels != EMBED_NULL) &&
                       (drawn->width == s_play.drawn[page].width) && (drawn->height == s_play.drawn[page].height) &&
                       (s_play.scene.companion[REDDO2D_COMPANION_NORMALS][page] == normals) &&
                       (frame_texel(drawn, frame) == CHECK_RIGHT),
                   "a skeleton with a normal map bakes it again at the scale of the window");
-        cli_check(drawn_companion(REDDO2D_COMPANION_MASK, frame) == NULL, "its page has no mask at that scale");
+        cli_check(drawn_companion(REDDO2D_COMPANION_MASK, frame) == EMBED_NULL, "its page has no mask at that scale");
     }
-    cli_check((scaled_to(1u) == REDDO2D_READ) && (drawn->pixels != NULL) &&
+    cli_check((scaled_to(1u) == REDDO2D_READ) && (drawn->pixels != EMBED_NULL) &&
                   (drawn->pixels == s_play.images[normals].pixels),
               "at the scale 1 again the drawn normal map is the one that the play read");
 }
@@ -329,19 +329,19 @@ static void companions_checked(void)
     const unsigned int normals = page + bases;
     const unsigned int mask = page + (2u * bases);
     const Raster *const read = &s_play.images[normals];
-    cli_check((read->pixels != NULL) && (read->width == s_play.images[page].width) &&
+    cli_check((read->pixels != EMBED_NULL) && (read->width == s_play.images[page].width) &&
                   (read->height == s_play.images[page].height) &&
                   (frame_texel(read, &s_play.scene.frames[s_play.scene.first[1]]) == CHECK_RIGHT),
               "the normal map of a baked page is an image of the size of the page, with the normals of the art");
-    cli_check((s_play.images[mask].pixels == NULL) &&
-                  (s_play.images[s_play.scene.page_image[0][0] + bases].pixels == NULL),
+    cli_check((s_play.images[mask].pixels == EMBED_NULL) &&
+                  (s_play.images[s_play.scene.page_image[0][0] + bases].pixels == EMBED_NULL),
               "a page whose art has no mask has none, and a skeleton with no companion has no normals");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
     (void)EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                     .block = s_block, .bytes = sizeof(s_block));
+                     .block = s_block, .bytes = EMBED_SIZEOF(s_block));
     (void)EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &s_play, .compositor = &s_compositor,
                      .owner = g_view_owner);
-    cli_check((read->pixels != NULL) && (s_compositor.image[normals].pixels == read->pixels),
+    cli_check((read->pixels != EMBED_NULL) && (s_compositor.image[normals].pixels == read->pixels),
               "the compositor takes the baked normal map at its handle");
     companions_scaled_checked(page, normals);
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
@@ -350,8 +350,8 @@ static void companions_checked(void)
     png_written("faces/face_n.png", 4u, 4u, CHECK_FLAT);
     png_written("faces/face_m.png", 4u, 4u, CHECK_MASK);
     const unsigned int masked = play_of();
-    cli_check((masked == REDDO2D_READ) && (s_play.companions_count == 1u) && (s_play.images[normals].pixels == NULL) &&
-                  (s_play.images[mask].pixels != NULL) &&
+    cli_check((masked == REDDO2D_READ) && (s_play.companions_count == 1u) &&
+                  (s_play.images[normals].pixels == EMBED_NULL) && (s_play.images[mask].pixels != EMBED_NULL) &&
                   (frame_texel(&s_play.images[mask], &s_play.scene.frames[s_play.scene.first[1]]) == CHECK_MASK),
               "a baked mask keeps its four channels, and a page of flat normals takes no cell");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
@@ -359,7 +359,8 @@ static void companions_checked(void)
     (void)platform_file_removed(path);
     path_of("faces/face_m.png", path);
     (void)platform_file_removed(path);
-    cli_check((play_of() == REDDO2D_READ) && (s_play.companions_count == 0u) && (s_play.images[mask].pixels == NULL),
+    cli_check((play_of() == REDDO2D_READ) && (s_play.companions_count == 0u) &&
+                  (s_play.images[mask].pixels == EMBED_NULL),
               "an art with no companion gives none");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of these plays goes back");
@@ -388,10 +389,10 @@ static void companion_pages_checked(void)
     {
         const Reddo2dSceneFrame *const frame = &scene->drawn_frames[at];
         const Raster *const normals = drawn_companion(REDDO2D_COMPANION_NORMALS, frame);
-        cli_check((normals != NULL) && (normals->width == s_play.drawn[frame->image].width) &&
+        cli_check((normals != EMBED_NULL) && (normals->width == s_play.drawn[frame->image].width) &&
                       (normals->height == s_play.drawn[frame->image].height) &&
                       (frame_texel(normals, frame) == normal[at]) &&
-                      (drawn_companion(REDDO2D_COMPANION_MASK, frame) == NULL),
+                      (drawn_companion(REDDO2D_COMPANION_MASK, frame) == EMBED_NULL),
                   "each page names the normal map of its own frames");
     }
     const unsigned int past = scene->images_count;
@@ -403,14 +404,14 @@ static void companion_pages_checked(void)
     path_of("faces/twin_n.png", path);
     (void)platform_file_removed(path);
     cli_check((play_of() == REDDO2D_READ) && (scaled_to(2u) == REDDO2D_READ) &&
-                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[0]) != NULL) &&
-                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[1]) == NULL),
+                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[0]) != EMBED_NULL) &&
+                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[1]) == EMBED_NULL),
               "a page whose art has no normal map names none");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     text_written("game.game", "game play\nview 32 24\natlas one face.skeleton\natlas two face.skeleton\n"
                               "object hero sprite_index one.face.still\n");
     cli_check((play_of() == REDDO2D_READ) && (scaled_to(2u) == REDDO2D_READ) &&
-                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[0]) != NULL),
+                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[0]) != EMBED_NULL),
               "a skeleton that two atlases name bakes at the scale 2");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of the drawn companions goes back");
@@ -426,7 +427,7 @@ static void companion_pages_checked(void)
 static void companions_shared_checked(void)
 {
     char game[2048];
-    VerbaLinea line = mmgr_line_over(game, sizeof(game));
+    VerbaLinea line = mmgr_line_over(game, EMBED_SIZEOF(game));
     mmgr_line_put(&line, "game play\nview 32 24\n");
     for (unsigned int at = 0u; at < CHECK_SHARED; at += 1u)
     {
@@ -449,7 +450,7 @@ static void companions_shared_checked(void)
         const Reddo2dSceneFrame *const frame = &s_play.scene.drawn_frames[0];
         const Raster *const normals = drawn_companion(REDDO2D_COMPANION_NORMALS, frame);
         const Raster *const mask = drawn_companion(REDDO2D_COMPANION_MASK, frame);
-        cli_check((answer == REDDO2D_READ) && (normals != NULL) && (mask != NULL) &&
+        cli_check((answer == REDDO2D_READ) && (normals != EMBED_NULL) && (mask != EMBED_NULL) &&
                       (frame_texel(normals, frame) == CHECK_RIGHT) && (frame_texel(mask, frame) == CHECK_MASK),
                   "the page of these atlases draws with its normal map and its mask at each scale");
     }
@@ -496,10 +497,10 @@ static int square_outlined(unsigned int object)
 {
     const Reddo2dScene *const scene = &s_play.scene;
     const Reddo2dSceneOutline *const outline =
-        (scene->outlines != NULL)
+        (scene->outlines != EMBED_NULL)
             ? &scene->outlines[(scene->caster_cutoff[object] * scene->frames_count) + scene->first[0]]
-            : NULL;
-    int square = (outline != NULL) && (outline->count == 4u);
+            : EMBED_NULL;
+    int square = (outline != EMBED_NULL) && (outline->count == 4u);
     for (unsigned int point = 0u; square && (point < 4u); point += 1u)
     {
         const embed_i32 *const corner = scene->outline_points[outline->first + point];
@@ -589,9 +590,9 @@ static void spine_beside_checked(void)
                               "object runner sprite_index hero.hero.move\n");
     const unsigned int answer = play_of();
     cli_check(answer == REDDO2D_READ, "a skeleton of Spine with no box and with two atlases beside it plays");
-    const Reddo2dSceneFrame *const frame = (answer == REDDO2D_READ) ? &s_play.scene.frames[0] : NULL;
-    const Raster *const page = (frame != NULL) ? &s_play.images[frame->image] : NULL;
-    cli_check((frame != NULL) && (frame->width >= 8u) && (frame->height >= 8u) && (frame->left <= -4) &&
+    const Reddo2dSceneFrame *const frame = (answer == REDDO2D_READ) ? &s_play.scene.frames[0] : EMBED_NULL;
+    const Raster *const page = (frame != EMBED_NULL) ? &s_play.images[frame->image] : EMBED_NULL;
+    cli_check((frame != EMBED_NULL) && (frame->width >= 8u) && (frame->height >= 8u) && (frame->left <= -4) &&
                   (frame->top <= -4) &&
                   (page->pixels[((frame->source_y + (frame->height / 2u)) * page->width) + frame->source_x + 4u] ==
                    CHECK_GRAY),
@@ -611,7 +612,7 @@ static void spine_binary_checked(void)
                               "object runner sprite_index hero.hero.move\n");
     char binary[PATH_MAX_LEN];
     path_of("hero.skel", binary);
-    (void)platform_file_written(binary, s_spine_binary, sizeof(s_spine_binary));
+    (void)platform_file_written(binary, s_spine_binary, EMBED_SIZEOF(s_spine_binary));
     const unsigned int answer = play_of();
     unsigned long long size = 0ULL;
     cli_check((answer == REDDO2D_READ) && (s_play.baked[0u] == 1u) && platform_file_size(path, &size) &&
@@ -619,7 +620,7 @@ static void spine_binary_checked(void)
                               .bytes = 15u) == 0),
               "the binary of a skeleton of Spine imports and bakes as its JSON does");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
-    (void)platform_file_written(binary, s_spine_binary, sizeof(s_spine_binary) / 2u);
+    (void)platform_file_written(binary, s_spine_binary, EMBED_SIZEOF(s_spine_binary) / 2u);
     cli_check((play_of() == REDDO2D_UNREAD) && refused_at("hero.skel") && (s_play.line == 0u),
               "a binary of Spine that ends too early stops the play at its path");
 }
@@ -657,7 +658,7 @@ static void sounds_checked(void)
 {
     char path[PATH_MAX_LEN];
     path_of("hit.wav", path);
-    (void)platform_file_written(path, s_wave, sizeof(s_wave));
+    (void)platform_file_written(path, s_wave, EMBED_SIZEOF(s_wave));
     text_written("game.game", "game play\nview 32 24\nsound hit hit.wav\n");
     const unsigned int answer = play_of();
     const embed_i16 *const frames = s_play.sounds[0].frames;
@@ -665,7 +666,7 @@ static void sounds_checked(void)
                   (frames[0] == 100) && (frames[1] == 100) && (frames[2] == -100) && (frames[5] == 7),
               "a sound reads into frames of two channels, its one channel in both");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
-    cli_check((s_play.sounds_read == 0u) && (s_play.sound_cells[0] == NULL),
+    cli_check((s_play.sounds_read == 0u) && (s_play.sound_cells[0] == EMBED_NULL),
               "the end of the play gives back each sound");
     text_written("hit.wav", "not a sound\n");
     cli_check((play_of() == REDDO2D_SOUND_FORMAT) && refused_at("hit.wav"),

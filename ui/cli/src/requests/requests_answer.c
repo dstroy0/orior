@@ -50,7 +50,7 @@ EMBED_INLINE int answer_body(const RequestsAnswerCtx *args)
         if (rest > 0u)
         {
             char last[8];
-            VerbaLinea last_line = {last, sizeof(last), 0ULL};
+            VerbaLinea last_line = {last, EMBED_SIZEOF(last), 0ULL};
             const unsigned long long left = args->answer->size - (groups * 3u);
             EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &last_line,
                        .bytes = args->answer->body + (groups * 3u), .size = (left < 3u) ? left : 3u);

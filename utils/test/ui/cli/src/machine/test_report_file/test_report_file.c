@@ -21,7 +21,7 @@ static int s_plain_made;
 static const char *s_created;
 // the requests of the GitHub CLI, each a line of its words, and the input of the last
 static char s_requests_text[4096];
-static VerbaLinea s_requests = {s_requests_text, sizeof(s_requests_text), 0ULL};
+static VerbaLinea s_requests = {s_requests_text, EMBED_SIZEOF(s_requests_text), 0ULL};
 static char s_input[256];
 // whether the reporter reaches GitHub, files errors on its own, and has the network off
 static int s_reaches;
@@ -45,7 +45,7 @@ static RunResult *run_result_given(void)
 static int feed_given(const WordsCtx *args)
 {
     unsigned int count = 0u;
-    while (args->words[count] != NULL)
+    while (args->words[count] != EMBED_NULL)
     {
         mmgr_line_put(&s_requests, (count != 0u) ? " " : "");
         mmgr_line_put(&s_requests, args->words[count]);
@@ -53,8 +53,8 @@ static int feed_given(const WordsCtx *args)
     }
     mmgr_line_put(&s_requests, "\n");
     (void)mmgr_line_finish(&s_requests);
-    VerbaLinea input = {s_input, sizeof(s_input), 0ULL};
-    mmgr_line_put_n(&input, (args->input != NULL) ? args->input : "", args->length);
+    VerbaLinea input = {s_input, EMBED_SIZEOF(s_input), 0ULL};
+    mmgr_line_put_n(&input, (args->input != EMBED_NULL) ? args->input : "", args->length);
     (void)mmgr_line_finish(&input);
     const char *out = "";
     int well = 1;
@@ -87,8 +87,8 @@ static void free_given(const WordsCtx *args)
 
 static int started_given(const WordsIdCtx *args)
 {
-    VerbaLinea opened = {s_opened, sizeof(s_opened), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea opened = {s_opened, EMBED_SIZEOF(s_opened), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&opened, (at != 0u) ? " " : "");
         mmgr_line_put(&opened, args->words[at]);
@@ -136,7 +136,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -203,7 +203,7 @@ static NetAddressNs s_test_net;
 static char s_dir[PATH_MAX_LEN];
 static Filed s_filed_out;
 static char s_why_text[1024];
-static VerbaLinea s_why = {s_why_text, sizeof(s_why_text), 0ULL};
+static VerbaLinea s_why = {s_why_text, EMBED_SIZEOF(s_why_text), 0ULL};
 
 #define TEST_HOME "https://github.com/" REPORT_REPOSITORY
 
@@ -257,7 +257,7 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_counted;
     s_test_facts = *facts_given();
     s_test_facts.opener = "xdg-open";
-    s_test_facts.opener_word = NULL;
+    s_test_facts.opener_word = EMBED_NULL;
     s_test_words = words_internal;
     s_test_words.run_result_feed = feed_given;
     s_test_words.run_result_free = free_given;
@@ -269,7 +269,7 @@ void setUp(void)
     s_test_net = net_address;
     s_test_net.reach = reach_given;
     s_filed_count = 0u;
-    memor.set(&(MemoriaCfg){.dst = &s_filed_out, .val = 0, .bytes = sizeof(s_filed_out)});
+    memor.set(&(MemoriaCfg){.dst = &s_filed_out, .val = 0, .bytes = EMBED_SIZEOF(s_filed_out)});
     s_why_text[0] = '\0';
     cli_unity_folder("report_file", s_dir);
 }
@@ -358,8 +358,8 @@ void test_the_github_cli_takes_eighteen_words_of_a_request_at_most(void)
                                               "k", "l", "m", "n", "o", "p", "q", "r", "s", "t"};
     char out[64];
     s_signed_in = 1;
-    (void)EMBED_CALL(machine_gh, ReportFileCtx, .request = s_request, .count = 20u, .input = NULL, .out = out,
-                     .capacity = sizeof(out));
+    (void)EMBED_CALL(machine_gh, ReportFileCtx, .request = s_request, .count = 20u, .input = EMBED_NULL, .out = out,
+                     .capacity = EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_STRING("gh a b c d e f g h i j k l m n o p q r\n", s_requests_text);
 }
 
@@ -429,7 +429,7 @@ void test_an_error_with_no_message_is_titled_error_and_one_past_a_hundred_charac
     TEST_ASSERT_EQUAL_INT(1, error_filed(s_long));
     // "build: " is seven of the hundred characters, and so the title keeps 93 of the message's
     static char s_title[256];
-    VerbaLinea title = {s_title, sizeof(s_title), 0ULL};
+    VerbaLinea title = {s_title, EMBED_SIZEOF(s_title), 0ULL};
     mmgr_line_put(&title, "--title [bug] build: ");
     mmgr_line_put_n(&title, s_long, 186ULL);
     mmgr_line_put(&title, " --body-file");
@@ -461,8 +461,8 @@ void test_an_error_files_nothing_where_reports_are_not_filed_on_their_own_or_the
 void test_an_error_whose_message_runs_past_its_line_files_with_none(void)
 {
     static char s_huge[5u << 20u];
-    memor.set(&(MemoriaCfg){.dst = s_huge, .val = 'a', .bytes = sizeof(s_huge) - 1u});
-    s_huge[sizeof(s_huge) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_huge, .val = 'a', .bytes = EMBED_SIZEOF(s_huge) - 1u});
+    s_huge[EMBED_SIZEOF(s_huge) - 1u] = '\0';
     TEST_ASSERT_EQUAL_INT(1, error_filed(s_huge));
 }
 

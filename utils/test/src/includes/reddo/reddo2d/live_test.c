@@ -90,7 +90,7 @@ static unsigned int read_of(const char *text)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -132,7 +132,7 @@ static void baked_checked(void)
     const unsigned int frames = EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = &s_skeleton);
     const unsigned long long bytes = EMBED_CALL(reddo2d_live.bytes, Reddo2dLiveCfg, .capsules = 2u + REDDO2D_LIVE_STEPS,
                                                 .frames = frames, .slots = s_skeleton.count.slots);
-    cli_check(bytes <= sizeof(s_live_cell), "the tables of the live limbs fit the cell of the check");
+    cli_check(bytes <= EMBED_SIZEOF(s_live_cell), "the tables of the live limbs fit the cell of the check");
     EMBED_CALL(reddo2d_live.laid, Reddo2dLiveCfg, .capsules = 2u + REDDO2D_LIVE_STEPS, .frames = frames,
                .slots = s_skeleton.count.slots, .live = &s_live, .cell = s_live_cell);
     s_atlas = (Reddo2dAtlas){

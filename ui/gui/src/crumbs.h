@@ -21,9 +21,9 @@ typedef struct GuiCrumbsCfg GuiCrumbsCfg;
 #define GUI_CRUMBS_GAP 5
 
 // the crumbs laid out from `x_f32` on `baseline` in the head face at `size`, cut to `clip`. The call draws them on
-// `raster` where it is not NULL, else only lays them out. The x after the last crumb, `x_f32` where none is. Also how
-// many it laid out, and the rectangle of the crumb `index` as laid out, empty past the last. Then the crumb at x, y: 1
-// with its place into `index_out`, else 0
+// `raster` where it is not EMBED_NULL, else only lays them out. The x after the last crumb, `x_f32` where none is. Also
+// how many it laid out, and the rectangle of the crumb `index` as laid out, empty past the last. Then the crumb at x,
+// y: 1 with its place into `index_out`, else 0
 float gui_crumbs_draw(const GuiCrumbsCfg *args);
 unsigned int gui_crumbs_count(const GuiCrumbsCfg *args);
 Rect gui_crumbs_place(const GuiCrumbsCfg *args);

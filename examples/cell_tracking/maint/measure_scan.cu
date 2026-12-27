@@ -94,11 +94,11 @@ static void lift_axis(Integer *data, const unsigned long long *stride, const uns
                       unsigned int axis)
 {
     // a line of the axis and the lift's room, cells of the temporary tier that the call gives back
-    Integer *const line = (Integer *)platform_cell_taken(extent[axis] * sizeof(Integer), platform_place_g_program_owner,
-                                                         PLATFORM_TIER_TEMPORARY);
-    Integer *const scratch = (Integer *)platform_cell_taken((extent[axis] * 2ULL + 2ULL) * sizeof(Integer),
+    Integer *const line = (Integer *)platform_cell_taken(extent[axis] * EMBED_SIZEOF(Integer),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    Integer *const scratch = (Integer *)platform_cell_taken((extent[axis] * 2ULL + 2ULL) * EMBED_SIZEOF(Integer),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((line == NULL) || (scratch == NULL))
+    if ((line == EMBED_NULL) || (scratch == EMBED_NULL))
     {
         platform_cell_released(line, platform_place_g_program_owner);
         platform_cell_released(scratch, platform_place_g_program_owner);
@@ -199,7 +199,7 @@ static int scan_golden_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-// a cell of the temporary tier of `count` elements of `size` bytes, NULL where the pool cannot meet it
+// a cell of the temporary tier of `count` elements of `size` bytes, EMBED_NULL where the pool cannot meet it
 static void *scan_cell(unsigned long long count, unsigned long long size)
 {
     return platform_cell_taken((count != 0ULL) ? (count * size) : size, platform_place_g_program_owner,
@@ -221,7 +221,7 @@ int program_main(int argc, char **argv)
     }
     PlatformFile *const stack = platform_file_open(argv[1], "rb");
     unsigned int header[5];
-    if ((stack == NULL) || (platform_file_read_items(header, 4, 5, stack) != 5))
+    if ((stack == EMBED_NULL) || (platform_file_read_items(header, 4, 5, stack) != 5))
     {
         {
             EngineNote engine_note;
@@ -238,12 +238,12 @@ int program_main(int argc, char **argv)
     // the stack's lanes, its integers and their naturals, each a cell of the persistent tier: the program reads the
     // stack once and keeps it to its end
     unsigned short *const raw = (unsigned short *)platform_cell_taken(
-        lanes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    Integer *const data = (Integer *)platform_cell_taken(lanes * sizeof(Integer), platform_place_g_program_owner,
+        lanes * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    Integer *const data = (Integer *)platform_cell_taken(lanes * EMBED_SIZEOF(Integer), platform_place_g_program_owner,
                                                          PLATFORM_TIER_PERSISTENT);
     unsigned int *const naturals = (unsigned int *)platform_cell_taken(
-        lanes * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((raw == NULL) || (data == NULL) || (naturals == NULL))
+        lanes * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if ((raw == EMBED_NULL) || (data == EMBED_NULL) || (naturals == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -353,16 +353,18 @@ int program_main(int argc, char **argv)
     }
     // the scan's offsets, a rectangle's places, the room their sorts write and their golden order, the stream and its
     // decode, cells of the temporary tier at the counts the rectangles fix, given back as the program ends
-    unsigned long long *const offsets = (unsigned long long *)scan_cell(area_all, sizeof(unsigned long long));
-    Place *const places = (Place *)scan_cell(area_most, sizeof(Place));
-    Place *const places_room = (Place *)scan_cell(area_most, sizeof(Place));
-    Place *const golden = (Place *)scan_cell(area_most, sizeof(Place));
-    unsigned long long *const ranked = (unsigned long long *)scan_cell(area_most, sizeof(unsigned long long));
-    unsigned long long *const ranked_room = (unsigned long long *)scan_cell(area_most, sizeof(unsigned long long));
-    unsigned int *const stream = (unsigned int *)scan_cell(extent[0] * extent[1] * area_all, sizeof(unsigned int));
-    Integer *const undone = (Integer *)scan_cell(lanes, sizeof(Integer));
-    if ((offsets == NULL) || (places == NULL) || (places_room == NULL) || (golden == NULL) || (ranked == NULL) ||
-        (ranked_room == NULL) || (stream == NULL) || (undone == NULL))
+    unsigned long long *const offsets = (unsigned long long *)scan_cell(area_all, EMBED_SIZEOF(unsigned long long));
+    Place *const places = (Place *)scan_cell(area_most, EMBED_SIZEOF(Place));
+    Place *const places_room = (Place *)scan_cell(area_most, EMBED_SIZEOF(Place));
+    Place *const golden = (Place *)scan_cell(area_most, EMBED_SIZEOF(Place));
+    unsigned long long *const ranked = (unsigned long long *)scan_cell(area_most, EMBED_SIZEOF(unsigned long long));
+    unsigned long long *const ranked_room =
+        (unsigned long long *)scan_cell(area_most, EMBED_SIZEOF(unsigned long long));
+    unsigned int *const stream =
+        (unsigned int *)scan_cell(extent[0] * extent[1] * area_all, EMBED_SIZEOF(unsigned int));
+    Integer *const undone = (Integer *)scan_cell(lanes, EMBED_SIZEOF(Integer));
+    if ((offsets == EMBED_NULL) || (places == EMBED_NULL) || (places_room == EMBED_NULL) || (golden == EMBED_NULL) ||
+        (ranked == EMBED_NULL) || (ranked_room == EMBED_NULL) || (stream == EMBED_NULL) || (undone == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -395,13 +397,13 @@ int program_main(int argc, char **argv)
             }
             if (order == 1)
             {
-                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof(Place), .scratch = places_room,
-                                 .count = count, .order = scan_angle_order);
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = EMBED_SIZEOF(Place),
+                                 .scratch = places_room, .count = count, .order = scan_angle_order);
             }
             else if (order == 2)
             {
-                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof(Place), .scratch = places_room,
-                                 .count = count, .order = scan_shell_order);
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = EMBED_SIZEOF(Place),
+                                 .scratch = places_room, .count = count, .order = scan_shell_order);
                 unsigned long long golden_count = 0ULL;
                 for (unsigned long long start = 0ULL; start < count;)
                 {
@@ -414,7 +416,7 @@ int program_main(int argc, char **argv)
                     {
                         ranked[at] = at;
                     }
-                    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = sizeof(unsigned long long),
+                    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = EMBED_SIZEOF(unsigned long long),
                                      .scratch = ranked_room, .count = end - start, .order = scan_golden_order);
                     for (unsigned long long at = 0ULL; at < (end - start); at += 1ULL)
                     {
@@ -424,7 +426,7 @@ int program_main(int argc, char **argv)
                     start = end;
                 }
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = golden,
-                           .bytes = (embed_word)(count * sizeof(Place)));
+                           .bytes = (embed_word)(count * EMBED_SIZEOF(Place)));
             }
             for (unsigned long long at = 0ULL; at < count; at += 1ULL)
             {
@@ -442,7 +444,8 @@ int program_main(int argc, char **argv)
             }
         }
         const unsigned long long bytes = (rice_bits(stream, streamed) + 7ULL) / 8ULL;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = undone, .bytes = (embed_word)(lanes * sizeof(Integer)), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = undone, .bytes = (embed_word)(lanes * EMBED_SIZEOF(Integer)),
+                   .val = 0);
         unsigned long long cursor = 0ULL;
         for (unsigned long long plane = 0ULL; plane < extent[0] * extent[1]; plane += 1ULL)
         {
@@ -471,7 +474,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " of raw, ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)bytes - (long long)base_bytes);
                 if (linea_value >= 0)
                 {

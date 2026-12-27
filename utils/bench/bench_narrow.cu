@@ -503,14 +503,14 @@ int program_main(int argc, char **argv)
         words[at] = (state >> 16);
     }
     embed_u32 *device_words = nullptr;
-    (void)platform_device_room_taken(sizeof(words), platform_place_g_program_owner, 1, (void **)&device_words);
-    (void)platform_device_crossed_into(device_words, words, sizeof(words));
+    (void)platform_device_room_taken(EMBED_SIZEOF(words), platform_place_g_program_owner, 1, (void **)&device_words);
+    (void)platform_device_crossed_into(device_words, words, EMBED_SIZEOF(words));
 
     unsigned long long *device_spread = nullptr;
     unsigned long long *device_counted = nullptr;
-    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_spread);
-    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_counted);
 
     mmgr_line_put(platform_line_out(),
@@ -557,7 +557,7 @@ int program_main(int argc, char **argv)
         const int sets_differ = ((la != ha) || (lb != hb) || (lc != hc)) ? 1 : 0;
         char summary[24];
         {
-            VerbaLinea text_line = mmgr_line_over(summary, sizeof(summary));
+            VerbaLinea text_line = mmgr_line_over(summary, EMBED_SIZEOF(summary));
             mmgr_line_put(&text_line, ((low_distinct != 0) && (high_distinct != 0)) ? "yes" : "no");
             mmgr_line_put(&text_line, (sets_differ != 0) ? ", differ" : ", same");
             (void)mmgr_line_finish(&text_line);
@@ -636,8 +636,8 @@ int program_main(int argc, char **argv)
                 double reading[2];
                 for (int backward = 0; backward < 2; backward += 1)
                 {
-                    (void)platform_device_filled(device_spread, (unsigned char)(0), sizeof(unsigned long long));
-                    (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
+                    (void)platform_device_filled(device_spread, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+                    (void)platform_device_filled(device_counted, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
                     // A single-bit difference on the word that a round reads first: the scarcest
                     // stratum, and the deepest survivor.
                     PLATFORM_DEVICE_LAUNCH(spread_of, 2048, 256, 0u, span, width, rounds, backward,
@@ -646,8 +646,8 @@ int program_main(int argc, char **argv)
 
                     unsigned long long total = 0u;
                     unsigned long long seen = 0u;
-                    (void)platform_device_crossed_out(&total, device_spread, sizeof(total));
-                    (void)platform_device_crossed_out(&seen, device_counted, sizeof(seen));
+                    (void)platform_device_crossed_out(&total, device_spread, EMBED_SIZEOF(total));
+                    (void)platform_device_crossed_out(&seen, device_counted, EMBED_SIZEOF(seen));
                     reading[backward] = (seen > 0u) ? ((double)total / (double)seen) : 0.0;
                 }
 
@@ -714,9 +714,9 @@ int program_main(int argc, char **argv)
     {
         unsigned *device_positions = nullptr;
         unsigned long long *device_total = nullptr;
-        (void)platform_device_room_taken(32u * sizeof(unsigned), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(32u * EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
                                          (void **)&device_positions);
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_total);
 
         for (unsigned width = 4u; width <= 8u; width += 4u)
@@ -752,7 +752,7 @@ int program_main(int argc, char **argv)
                 {
                     positions[bit] = ((7u * width) + bit) % (width * WORDS);
                 }
-                (void)platform_device_crossed_into(device_positions, positions, dimension * sizeof(unsigned));
+                (void)platform_device_crossed_into(device_positions, positions, dimension * EMBED_SIZEOF(unsigned));
 
                 unsigned reach[2] = {0u, 0u};
                 for (int backward = 0; backward < 2; backward += 1)
@@ -769,13 +769,14 @@ int program_main(int argc, char **argv)
                             embed_u64 base = 0x0123456789abcdefULL;
                             base ^= (embed_u64)trial * 0x9e3779b97f4a7c15ULL;
 
-                            (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
+                            (void)platform_device_filled(device_total, (unsigned char)(0),
+                                                         EMBED_SIZEOF(unsigned long long));
                             PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, dimension, device_positions, base, width,
                                                    rounds, backward, device_words, device_total);
                             (void)platform_device_waited();
 
                             unsigned long long sum = 0u;
-                            (void)platform_device_crossed_out(&sum, device_total, sizeof(sum));
+                            (void)platform_device_crossed_out(&sum, device_total, EMBED_SIZEOF(sum));
                             all_zero = (sum == 0u) ? 1 : 0;
                         }
                         if (all_zero == 0)
@@ -846,9 +847,9 @@ int program_main(int argc, char **argv)
         const unsigned width = 4u;
         unsigned *device_positions = nullptr;
         unsigned long long *device_total = nullptr;
-        (void)platform_device_room_taken(32u * sizeof(unsigned), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(32u * EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
                                          (void **)&device_positions);
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_total);
 
         for (unsigned rounds = 1u; rounds <= 6u; rounds += 1u)
@@ -858,13 +859,13 @@ int program_main(int argc, char **argv)
             {
                 ten[bit] = ((7u * width) + bit) % (width * WORDS);
             }
-            (void)platform_device_crossed_into(device_positions, ten, 10u * sizeof(unsigned));
-            (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
+            (void)platform_device_crossed_into(device_positions, ten, 10u * EMBED_SIZEOF(unsigned));
+            (void)platform_device_filled(device_total, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, 10u, device_positions, 0x0123456789abcdefULL, width,
                                    rounds, 1, device_words, device_total);
             (void)platform_device_waited();
             unsigned long long whole = 0u;
-            (void)platform_device_crossed_out(&whole, device_total, sizeof(whole));
+            (void)platform_device_crossed_out(&whole, device_total, EMBED_SIZEOF(whole));
 
             // The same span, taken as four cosets of the dimension-eight subspace. The two extra
             // coordinates of the ten-dimensional space are what selects the coset.
@@ -873,7 +874,7 @@ int program_main(int argc, char **argv)
             {
                 eight[bit] = ten[bit];
             }
-            (void)platform_device_crossed_into(device_positions, eight, 8u * sizeof(unsigned));
+            (void)platform_device_crossed_into(device_positions, eight, 8u * EMBED_SIZEOF(unsigned));
 
             unsigned long long assembled = 0u;
             for (unsigned coset = 0u; coset < 4u; coset += 1u)
@@ -887,12 +888,12 @@ int program_main(int argc, char **argv)
                 {
                     shifted ^= (embed_u64)1u << ten[9];
                 }
-                (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
+                (void)platform_device_filled(device_total, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, 8u, device_positions, shifted, width, rounds, 1,
                                        device_words, device_total);
                 (void)platform_device_waited();
                 unsigned long long part = 0u;
-                (void)platform_device_crossed_out(&part, device_total, sizeof(part));
+                (void)platform_device_crossed_out(&part, device_total, EMBED_SIZEOF(part));
                 assembled ^= part;
             }
 
@@ -901,7 +902,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), " ");
             {
                 char piece_1[64];
-                VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                VerbaLinea piece_1_line = mmgr_line_over(piece_1, EMBED_SIZEOF(piece_1));
                 mmgr_line_hex(&piece_1_line, (embed_u64)(whole), 1u);
                 (void)mmgr_line_finish(&piece_1_line);
                 mmgr_line_put_right(platform_line_out(), piece_1, 20u);
@@ -909,7 +910,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), " ");
             {
                 char piece_2[64];
-                VerbaLinea piece_2_line = mmgr_line_over(piece_2, sizeof(piece_2));
+                VerbaLinea piece_2_line = mmgr_line_over(piece_2, EMBED_SIZEOF(piece_2));
                 mmgr_line_hex(&piece_2_line, (embed_u64)(assembled), 1u);
                 (void)mmgr_line_finish(&piece_2_line);
                 mmgr_line_put_right(platform_line_out(), piece_2, 20u);
@@ -977,9 +978,9 @@ int program_main(int argc, char **argv)
 
         unsigned long long *device_sums = nullptr;
         unsigned long long *device_seen = nullptr;
-        (void)platform_device_room_taken(8u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(8u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_sums);
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_seen);
 
         // The amounts come from the amounts of the standard, scaled and rounded. Thus they change
@@ -1035,16 +1036,16 @@ int program_main(int argc, char **argv)
 
             for (unsigned rounds = 1u; rounds <= 20u; rounds += 1u)
             {
-                (void)platform_device_filled(device_sums, (unsigned char)(0), 8u * sizeof(unsigned long long));
-                (void)platform_device_filled(device_seen, (unsigned char)(0), sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), 8u * EMBED_SIZEOF(unsigned long long));
+                (void)platform_device_filled(device_seen, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(narrow_walk, 2048, 128, 0u, many, 20260909ULL + (rounds * 7919ULL) + width,
                                        width, rounds, 0, device_sums, device_seen);
                 (void)platform_device_waited();
 
                 unsigned long long sums[8];
                 unsigned long long counted = 0u;
-                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
-                (void)platform_device_crossed_out(&counted, device_seen, sizeof(counted));
+                (void)platform_device_crossed_out(sums, device_sums, EMBED_SIZEOF(sums));
+                (void)platform_device_crossed_out(&counted, device_seen, EMBED_SIZEOF(counted));
 
                 double strongest = 0.0;
                 for (unsigned slot = 0u; slot < 8u; slot += 1u)
@@ -1097,7 +1098,7 @@ int program_main(int argc, char **argv)
             char low_text[16];
             char high_text[16];
             {
-                VerbaLinea text_line = mmgr_line_over(low_text, sizeof(low_text));
+                VerbaLinea text_line = mmgr_line_over(low_text, EMBED_SIZEOF(low_text));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(low_a), 1u);
                 mmgr_line_put(&text_line, ",");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(low_b), 1u);
@@ -1106,7 +1107,7 @@ int program_main(int argc, char **argv)
                 (void)mmgr_line_finish(&text_line);
             }
             {
-                VerbaLinea text_line = mmgr_line_over(high_text, sizeof(high_text));
+                VerbaLinea text_line = mmgr_line_over(high_text, EMBED_SIZEOF(high_text));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(high_a), 1u);
                 mmgr_line_put(&text_line, ",");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(high_b), 1u);

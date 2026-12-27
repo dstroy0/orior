@@ -12,7 +12,7 @@
 
 // the ends of the name of a sound file, in the order of Spine, and last the path as it is
 static const char *const s_ends[] = {".wav", ".mp3", ".ogg", ""};
-#define BANK_ENDS ((unsigned int)(sizeof(s_ends) / sizeof(s_ends[0])))
+#define BANK_ENDS ((unsigned int)(EMBED_SIZEOF(s_ends) / EMBED_SIZEOF(s_ends[0])))
 
 // the audio path of the event `event` in the strings of `skeleton`, with its bytes in `length_out`
 static const char *bank_path(const Reddo2dSkeleton *skeleton, unsigned int event, unsigned int *length_out)
@@ -90,7 +90,7 @@ unsigned int reddo2d_sound_bank_read(const Reddo2dSoundBankCfg *args)
                        .name = name, .name_length = length, .path_out = path);
         const unsigned int at = bank->count;
         bank->sounds[at] = (AudioSound){0};
-        bank->cells[at] = NULL;
+        bank->cells[at] = EMBED_NULL;
         bank->from[at] = event;
         bank->answer[at] =
             (found == REDDO2D_READ)
@@ -109,7 +109,8 @@ unsigned int reddo2d_sound_bank_digest(const Reddo2dSoundBankCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     PlatformText text;
     // each event puts a path and a time, and the text grows with the events
-    platform_text_begun(&text, (unsigned long long)REDDO2D_EVENTS * (REDDO2D_ART_PATH + sizeof(unsigned long long)),
+    platform_text_begun(&text,
+                        (unsigned long long)REDDO2D_EVENTS * (REDDO2D_ART_PATH + EMBED_SIZEOF(unsigned long long)),
                         platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     for (unsigned int event = 0u; event < skeleton->count.events; event += 1u)
     {
@@ -127,7 +128,7 @@ unsigned int reddo2d_sound_bank_digest(const Reddo2dSoundBankCfg *args)
             (void)platform_file_modified(path, &changed);
         }
         mmgr_line_put(&text.line, path);
-        (void)mmgr_line_put_n(&text.line, (const char *)&changed, sizeof(changed));
+        (void)mmgr_line_put_n(&text.line, (const char *)&changed, EMBED_SIZEOF(changed));
     }
     const int whole = mmgr_line_ok(&text.line) != 0u;
     if (whole)
@@ -143,11 +144,11 @@ void reddo2d_sound_bank_ended(const Reddo2dSoundBankCfg *args)
     Reddo2dSoundBank *const bank = args->bank;
     for (unsigned int at = 0u; at < bank->count; at += 1u)
     {
-        if (bank->cells[at] != NULL)
+        if (bank->cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(bank->cells[at], args->owner);
         }
-        bank->cells[at] = NULL;
+        bank->cells[at] = EMBED_NULL;
         bank->sounds[at] = (AudioSound){0};
     }
     bank->count = 0u;

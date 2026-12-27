@@ -174,7 +174,7 @@ EMBED_INLINE void cli_mark(const HighlightLineCtx *args)
 EMBED_INLINE void cli_step(const HighlightLineCtx *args)
 {
     const CliGrammar *grammar = args->grammar;
-    if ((args->next == NULL) || (args->next[0] == '\0'))
+    if ((args->next == EMBED_NULL) || (args->next[0] == '\0'))
     {
         return;
     }
@@ -191,10 +191,10 @@ EMBED_INLINE void cli_step(const HighlightLineCtx *args)
     // `@pop@<state>` leaves the state entered last and enters `<state>` in its place
     static const char s_switch[] = "@pop@";
     const int switching =
-        (cellul.len(&(CatenaFinitaCfg){.src = args->next, .cap = POOL_BYTES}) >= (sizeof(s_switch) - 1u)) &&
-        (memor.cmp(&(MemoriaCfg){.src = args->next, .other = s_switch, .bytes = sizeof(s_switch) - 1u}) == 0);
+        (cellul.len(&(CatenaFinitaCfg){.src = args->next, .cap = POOL_BYTES}) >= (EMBED_SIZEOF(s_switch) - 1u)) &&
+        (memor.cmp(&(MemoriaCfg){.src = args->next, .other = s_switch, .bytes = EMBED_SIZEOF(s_switch) - 1u}) == 0);
     args->coloring->depth -= (switching && (args->coloring->depth > 1u)) ? 1u : 0u;
-    const char *name = switching ? (args->next + sizeof(s_switch) - 1u) : args->next;
+    const char *name = switching ? (args->next + EMBED_SIZEOF(s_switch) - 1u) : args->next;
     name += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = name, .at = 0ULL,
                        .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .set = "@");
     // a reader's plugin gives its grammar, and a state past a name's room goes on no row, as a full stack takes none
@@ -243,7 +243,7 @@ EMBED_INLINE const CliHighlightList *cli_rules(const HighlightLineCtx *args)
                              ? args->coloring_read->state_at[args->coloring_read->depth - 1u]
                              : args->coloring_read->root;
     state = ((state == CLI_HIGHLIGHT_NONE) && args->or_root) ? args->coloring_read->root : state;
-    return (state != CLI_HIGHLIGHT_NONE) ? &args->grammar->state[state] : NULL;
+    return (state != CLI_HIGHLIGHT_NONE) ? &args->grammar->state[state] : EMBED_NULL;
 }
 
 // a rule's pattern tried at `at`: 1 with the spans of the match in `found`, or 0
@@ -269,8 +269,8 @@ EMBED_INLINE unsigned long long cli_on_alloc(const HighlightLineCtx *args)
     const unsigned long long size = end - start;
     const CliHighlightToken *const token = (args->rule_highlight_rule_pointer->token != CLI_HIGHLIGHT_NONE)
                                                ? &args->grammar->token[args->rule_highlight_rule_pointer->token]
-                                               : NULL;
-    if ((token != NULL) && (token->type == CLI_TOKEN_GROUPS))
+                                               : EMBED_NULL;
+    if ((token != EMBED_NULL) && (token->type == CLI_TOKEN_GROUPS))
     {
         unsigned long long place = args->at;
         for (unsigned int index = 0u; index < token->count; index += 1u)
@@ -293,7 +293,7 @@ EMBED_INLINE unsigned long long cli_on_alloc(const HighlightLineCtx *args)
             place += part;
         }
     }
-    else if ((token != NULL) && (size > 0ULL))
+    else if ((token != EMBED_NULL) && (size > 0ULL))
     {
         EMBED_CALL(
             cli_push, HighlightLineCtx, .work_state = args->work_state, .coloring = args->coloring, .at = args->at,
@@ -351,7 +351,7 @@ EMBED_INLINE void cli_line_indent(const HighlightLineCtx *args)
 EMBED_INLINE unsigned long long cli_plain_stride(const HighlightLineCtx *args)
 {
     const CliHighlightList *const rules = args->rules;
-    if ((rules == NULL) || rules->starts.empty || rules->starts.other)
+    if ((rules == EMBED_NULL) || rules->starts.empty || rules->starts.other)
     {
         return args->at;
     }
@@ -375,7 +375,7 @@ EMBED_INLINE int cli_rule_taken(const HighlightLineCtx *args)
     const unsigned int *const characters = args->work_state->characters;
     const unsigned long long at = *args->at_pointer;
     RegexpSpan *const found = args->found;
-    for (unsigned int each = 0u; (rules != NULL) && (each < rules->count); each += 1u)
+    for (unsigned int each = 0u; (rules != EMBED_NULL) && (each < rules->count); each += 1u)
     {
         const unsigned int index = args->grammar->list_entries[rules->first + each];
         const CliHighlightRule *const rule = &args->grammar->rule[index];
@@ -417,7 +417,7 @@ EMBED_INLINE void cli_line_ending(const HighlightLineCtx *args)
     const CliHighlightList *const ending =
         EMBED_CALL(cli_rules, HighlightLineCtx, .work_state = args->work_state, .grammar = args->grammar,
                    .coloring_read = args->coloring, .or_root = 0);
-    for (unsigned int each = 0u; (ending != NULL) && (each < ending->count); each += 1u)
+    for (unsigned int each = 0u; (ending != EMBED_NULL) && (each < ending->count); each += 1u)
     {
         const unsigned int index = args->grammar->list_entries[ending->first + each];
         const CliHighlightRule *const rule = &args->grammar->rule[index];
@@ -559,7 +559,7 @@ static void cli_stack(const HighlightLineCtx *args)
                                       .name = "root", .length = 4u);
     const char *from = args->state;
     const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES, .byte = '|'});
-    if (bar != NULL)
+    if (bar != EMBED_NULL)
     {
         args->coloring->statement =
             EMBED_CALL(cli_digits_read, HighlightLineCtx, .work_state = args->work_state, .from_characters = &from);
@@ -568,7 +568,7 @@ static void cli_stack(const HighlightLineCtx *args)
     for (;;)
     {
         const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES, .byte = '/'});
-        const unsigned long long whole = (slash != NULL)
+        const unsigned long long whole = (slash != EMBED_NULL)
                                              ? (unsigned long long)(slash - from)
                                              : cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES});
         // the name to its `:`, where one is within it
@@ -590,7 +590,7 @@ static void cli_stack(const HighlightLineCtx *args)
                                  : 0ULL;
             args->coloring->depth += 1u;
         }
-        if (slash == NULL)
+        if (slash == EMBED_NULL)
         {
             break;
         }
@@ -631,7 +631,7 @@ void cli_highlight_leaves_get(const CliHighlightWorkStateStateCtx *args)
                        .coloring = &coloring, .col = args->work_state->cols[coloring.characters]);
         }
         char inner_state[CLI_HIGHLIGHT_STACK * 4u];
-        VerbaLinea state_line = {inner_state, sizeof(inner_state), 0ULL};
+        VerbaLinea state_line = {inner_state, EMBED_SIZEOF(inner_state), 0ULL};
         EMBED_CALL(cli_state_write, HighlightLineCtx, .work_state = args->work_state, .grammar = args->grammar,
                    .coloring_read = &coloring, .line_verba_linea_pointer = &state_line);
         // the code reads a state longer than its work state as root, as it reads a request's last line's
@@ -687,7 +687,7 @@ void cli_highlight_lines(const CliHighlightWorkStateCtx *args)
         mmgr_line_ch(args->out, ']');
         // each state put as JSON among the endings, a comma before each but the first
         char ended[CLI_HIGHLIGHT_STACK * 4u];
-        VerbaLinea state_line = {ended, sizeof(ended), 0ULL};
+        VerbaLinea state_line = {ended, EMBED_SIZEOF(ended), 0ULL};
         EMBED_CALL(cli_state_write, HighlightLineCtx, .work_state = args->work_state, .grammar = args->grammar,
                    .coloring_read = &coloring, .line_verba_linea_pointer = &state_line);
         const unsigned long long length = mmgr_line_ok(&state_line) ? state_line.at : 0ULL;

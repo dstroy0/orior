@@ -43,7 +43,7 @@ EMBED_INLINE int cli_reply_file_read(const CompileDbCmakeCtx *args)
     if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = reply,
                     .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = reply, .object = args->node,
                                      .key = "jsonFile"),
-                    .out = name, .capacity = sizeof(name)))
+                    .out = name, .capacity = EMBED_SIZEOF(name)))
     {
         return 0;
     }
@@ -83,7 +83,7 @@ static void cli_fragment_word(const EachWordSizeCfg *args)
 EMBED_INLINE void cli_flag_init(const CompileDbCmakeCtx *args)
 {
     char flag[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {flag, sizeof(flag), 0ULL};
+    VerbaLinea line = {flag, EMBED_SIZEOF(flag), 0ULL};
     mmgr_line_put(&line, args->lead);
     mmgr_line_put(&line, args->text);
     mmgr_line_finish(&line);
@@ -112,8 +112,8 @@ EMBED_INLINE void cli_fragment_flags(const CompileDbCmakeCtx *args)
     unsigned long long at = args->at;
     const unsigned long long span = EMBED_CALL(reply_at.string_span, ReplyAtCfg, .reply = args->target, .at = at);
     char *const text = g_platform_guard->temporary_buf_alloc(span + 1ULL, g_build_owner);
-    if ((text == NULL) || !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target, .at = at, .out = text,
-                                      .capacity = span + 1ULL))
+    if ((text == EMBED_NULL) || !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target, .at = at,
+                                            .out = text, .capacity = span + 1ULL))
     {
         g_platform_guard->buf_release(text, g_build_owner);
         return;
@@ -151,7 +151,7 @@ EMBED_INLINE void cli_group_flags(const CompileDbCmakeCtx *args)
         if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = at,
                                         .key = "path"),
-                       .out = path, .capacity = sizeof(path)))
+                       .out = path, .capacity = EMBED_SIZEOF(path)))
         {
             const char *const include_lead = system ? "-isystem" : "-I";
             EMBED_CALL(cli_flag_init, CompileDbCmakeCtx, .gather = args->gather,
@@ -167,7 +167,7 @@ EMBED_INLINE void cli_group_flags(const CompileDbCmakeCtx *args)
         if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = at,
                                         .key = "define"),
-                       .out = define, .capacity = sizeof(define)))
+                       .out = define, .capacity = EMBED_SIZEOF(define)))
         {
             EMBED_CALL(cli_flag_init, CompileDbCmakeCtx, .gather = args->gather, .lead = args->msvc ? "/D" : "-D",
                        .text = define);
@@ -179,7 +179,7 @@ EMBED_INLINE void cli_group_flags(const CompileDbCmakeCtx *args)
                                     .object = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
                                                          .object = args->group, .key = "sysroot"),
                                     .key = "path"),
-                   .out = sysroot, .capacity = sizeof(sysroot)))
+                   .out = sysroot, .capacity = EMBED_SIZEOF(sysroot)))
     {
         EMBED_CALL(cli_flag_init, CompileDbCmakeCtx, .gather = args->gather, .lead = "--sysroot=", .text = sysroot);
     }
@@ -202,7 +202,7 @@ EMBED_INLINE unsigned int cli_compiler_get(const CompileDbCmakeCtx *args)
 EMBED_INLINE void cli_toolchains_read(const CompileDbCmakeCtx *args)
 {
     const Reply *reply = args->reply;
-    Reply chains_file = {NULL, 0ULL};
+    Reply chains_file = {EMBED_NULL, 0ULL};
     args->gather->compilers = 0u;
     if (!EMBED_CALL(cli_reply_file_read, CompileDbCmakeCtx, .gather = args->gather, .reply = reply, .node = args->node,
                     .folder = args->folder, .file = &chains_file))
@@ -222,18 +222,18 @@ EMBED_INLINE void cli_toolchains_read(const CompileDbCmakeCtx *args)
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &chains_file,
                         .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = at,
                                          .key = "language"),
-                        .out = one.language, .capacity = sizeof(one.language)) ||
+                        .out = one.language, .capacity = EMBED_SIZEOF(one.language)) ||
             !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &chains_file,
                         .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = compiler,
                                          .key = "path"),
-                        .out = one.path, .capacity = sizeof(one.path)))
+                        .out = one.path, .capacity = EMBED_SIZEOF(one.path)))
         {
             continue;
         }
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &chains_file,
                         .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = compiler,
                                          .key = "id"),
-                        .out = one.id, .capacity = sizeof(one.id)))
+                        .out = one.id, .capacity = EMBED_SIZEOF(one.id)))
         {
             one.id[0] = '\0';
         }
@@ -310,7 +310,7 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                         .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = group,
                                          .key = "language"),
-                        .out = language, .capacity = sizeof(language)) ||
+                        .out = language, .capacity = EMBED_SIZEOF(language)) ||
             ((!cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "C", .cap = POOL_BYTES})) &&
              (!cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "CXX", .cap = POOL_BYTES}))))
         {
@@ -353,7 +353,7 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
             if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                            .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = item,
                                             .key = "path"),
-                           .out = path, .capacity = sizeof(path)))
+                           .out = path, .capacity = EMBED_SIZEOF(path)))
             {
                 EMBED_CALL(cli_entry_init, CompileDbCmakeCtx, .gather = args->gather, .source = args->source,
                            .build = args->build, .path = path, .compiler = one, .msvc = msvc, .entries = args->entries);
@@ -380,7 +380,7 @@ EMBED_INLINE unsigned long long cli_configuration_get(const CompileDbCmakeCtx *a
         int same = EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->model,
                               .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->model, .object = at,
                                                .key = "name"),
-                              .out = name, .capacity = sizeof(name)) &&
+                              .out = name, .capacity = EMBED_SIZEOF(name)) &&
                    (cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) ==
                     cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}));
         same = same && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = named, .cap = POOL_BYTES, .ci = 1});
@@ -395,7 +395,7 @@ EMBED_INLINE unsigned long long cli_configuration_get(const CompileDbCmakeCtx *a
 unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
 {
     char folder[PATH_MAX_LEN];
-    Reply reply = {NULL, 0ULL};
+    Reply reply = {EMBED_NULL, 0ULL};
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->index_read, .out = folder) ||
         !EMBED_CALL(reply_path.read, ReplyPathCfg, .path = args->index_read, .reply_out = &reply))
     {
@@ -404,7 +404,7 @@ unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
     const unsigned long long answers =
         EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply,
                    .object = EMBED_CALL(executables_reply.root, ReplyCfg, .reply = &reply), .key = "reply");
-    Reply model = {NULL, 0ULL};
+    Reply model = {EMBED_NULL, 0ULL};
     const int modelled = EMBED_CALL(cli_reply_file_read, CompileDbCmakeCtx, .gather = args->gather, .reply = &reply,
                                     .node = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &reply,
                                                        .object = answers, .key = "codemodel-v2"),
@@ -432,7 +432,7 @@ unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
         !EMBED_CALL(
             reply_at_out.string, ReplyAtOutCfg, .reply = &model,
             .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths, .key = "build"),
-            .out = build, .capacity = sizeof(build)) ||
+            .out = build, .capacity = EMBED_SIZEOF(build)) ||
         (EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &model, .array = configurations) == REPLY_NONE))
     {
         EMBED_CALL(reply_path.let_go, ReplyPathCfg, .reply_out = &model);
@@ -448,7 +448,7 @@ unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
     for (unsigned long long at = EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &model, .array = targets);
          at != REPLY_NONE; at = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = &model, .item = at))
     {
-        Reply target = {NULL, 0ULL};
+        Reply target = {EMBED_NULL, 0ULL};
         if (EMBED_CALL(cli_reply_file_read, CompileDbCmakeCtx, .gather = args->gather, .reply = &model, .node = at,
                        .folder = folder, .file = &target))
         {

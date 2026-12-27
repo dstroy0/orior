@@ -11,9 +11,9 @@ void track_error_report(const char *what, const EngineError *error)
     static const char *const TYPES[4] = {"none", "request", "resource", "logic"};
     // the type is one of the four enumerated values. It re-signs to unsigned int and indexes TYPES exactly
     const unsigned int type = ((unsigned int)error->type < 4u) ? (unsigned int)error->type : 0u;
-    // an address converts to uintptr_t exactly, and the image base is at or below every address inside the image
+    // an address converts to embed_address exactly, and the image base is at or below every address inside the image
     const embed_word base = (embed_word)error->imagebase;
-    // an address converts to uintptr_t exactly
+    // an address converts to embed_address exactly
     const embed_word execaddr = (embed_word)error->execaddr;
     // the module is one of the enumerated values. It re-signs to unsigned int exactly
     {
@@ -32,14 +32,14 @@ void track_error_report(const char *what, const EngineError *error)
         mmgr_line_put(&engine_note.line, ", execaddr +0x");
         mmgr_line_hex(&engine_note.line, (unsigned long long)(execaddr - base), 1u);
         mmgr_line_put(&engine_note.line, ", evacaddr 0x");
-        // an address converts to uintptr_t exactly
+        // an address converts to embed_address exactly
         mmgr_line_hex(&engine_note.line, (unsigned long long)(embed_word)error->evacaddr, 1u);
         mmgr_line_put(&engine_note.line, ", frames");
         engine_note_written(&engine_note);
     }
     for (unsigned int frame = 0u; frame < error->frame_count; frame += 1u)
     {
-        // an address converts to uintptr_t exactly
+        // an address converts to embed_address exactly
         const embed_word at = (embed_word)error->frames[frame];
         {
             EngineNote engine_note;
@@ -60,22 +60,22 @@ void track_error_report(const char *what, const EngineError *error)
 int track_frame_bodies(EngineBuffers *buffers, unsigned int buffer_at, TreeFrame *frame)
 {
     EngineBodiesRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.residual.volume = buffers->volume;
     request.residual.depth = buffers->depth;
     request.residual.height = buffers->height;
     request.residual.width = buffers->width;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.residual.smooth_orders, .src = SMOOTH_ORDERS,
-               .bytes = sizeof(request.residual.smooth_orders));
+               .bytes = EMBED_SIZEOF(request.residual.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.residual.background_orders, .src = BACKGROUND_ORDERS,
-               .bytes = sizeof(request.residual.background_orders));
+               .bytes = EMBED_SIZEOF(request.residual.background_orders));
     request.residual.unit_sweep = buffers->unit_sweep;
     request.capacity = buffers->peak_capacity;
     request.bodies = buffers->bodies;
     request.labels = buffers->labels[buffer_at];
     request.positive_words = buffers->positive[buffer_at];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     request.error = &error;
     EngineLeaves leaves;
     if (engine_frame_bodies(&request, &leaves) == ENGINE_ERROR)
@@ -98,7 +98,7 @@ void track_group_voxels(EngineBuffers *buffers, unsigned int buffer_at, const un
                         const TreeFrame *frame)
 {
     EngineGroupRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.voxels = buffers->depth * buffers->height * buffers->width;
     request.labels = labels;
     request.peaks = frame->peaks;

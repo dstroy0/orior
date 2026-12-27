@@ -82,7 +82,7 @@ static int compare_resolved(const CliViewCommandsCfg *args)
 {
     (void)args;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_merge.resolve, CliMergeCfg, .err_msg = &err_msg))
     {
         compare_refused(&err_msg, why, "merge-view.cannot-resolve");
@@ -94,10 +94,10 @@ static int compare_resolved(const CliViewCommandsCfg *args)
 // the file `path` staged as resolved, for the window to read again, and the notice of it
 static void compare_staged(const char *path)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_resolved, .src = path, .cap = sizeof(s_resolved)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_resolved, .src = path, .cap = EMBED_SIZEOF(s_resolved)});
     s_written = 1;
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "merge-view.resolved",
                                            .out = &line,
                                            .names = (const char *const[]){"path"},
@@ -109,7 +109,7 @@ static void compare_staged(const char *path)
 int cli_compare_commands_step(const char *root)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char path[PATH_MAX_LEN] = "";
     unsigned int which = 0u;
     int done = 0;
@@ -143,19 +143,19 @@ int cli_compare_commands_command(const CliViewCommandsCfg *args)
         unsigned int choice;
         int (*run)(const CliViewCommandsCfg *args);
     } s_commands[] = {
-        {"conflict-both", CLI_MERGE_BOTH, NULL},       {"conflict-done", CLI_MERGE_OPEN, compare_done},
-        {"conflict-edit", CLI_MERGE_WRITTEN, NULL},    {"conflict-resolve", CLI_MERGE_OPEN, compare_resolved},
-        {"conflict-theirs", CLI_MERGE_THEIRS, NULL},   {"conflict-yours", CLI_MERGE_YOURS, NULL},
+        {"conflict-both", CLI_MERGE_BOTH, EMBED_NULL},     {"conflict-done", CLI_MERGE_OPEN, compare_done},
+        {"conflict-edit", CLI_MERGE_WRITTEN, EMBED_NULL},  {"conflict-resolve", CLI_MERGE_OPEN, compare_resolved},
+        {"conflict-theirs", CLI_MERGE_THEIRS, EMBED_NULL}, {"conflict-yours", CLI_MERGE_YOURS, EMBED_NULL},
         {"diff-space", CLI_MERGE_OPEN, compare_space},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (!compare_is(args->name, s_commands[at].name))
         {
             continue;
         }
         unsigned int conflict = 0u;
-        if (s_commands[at].run != NULL)
+        if (s_commands[at].run != EMBED_NULL)
         {
             *args->ran_out = s_commands[at].run(args);
         }

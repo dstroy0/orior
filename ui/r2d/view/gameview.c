@@ -41,7 +41,7 @@ static void gameview_refusal_draw(const WorkCfg *args, const char *text, unsigne
 
 R2dViewPanels gameview_panels(const WorkCfg *args)
 {
-    const int whole = EMBED_CALL(gameview_play.maximized, GameviewPlayCfg, .name = NULL);
+    const int whole = EMBED_CALL(gameview_play.maximized, GameviewPlayCfg, .name = EMBED_NULL);
     R2dViewPanels panels;
     EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = args, .laid_out = &panels,
                .shows = whole ? R2D_MIDDLE_BIT(R2D_MIDDLE_GAME) : R2D_GAMEVIEW_PANELS);
@@ -358,7 +358,7 @@ static int gameview_hit(const WorkCfg *args)
         return 1;
     }
     *args->index_out = R2D_GAMEVIEW_GROUND;
-    return EMBED_CALL(gameview_play.listens, GameviewPlayCfg, .name = NULL);
+    return EMBED_CALL(gameview_play.listens, GameviewPlayCfg, .name = EMBED_NULL);
 }
 
 // A press on the frame selects the nearest handle and holds it, and the row of the selection comes into the Hierarchy.
@@ -516,7 +516,7 @@ static void gameview_released(const WorkCfg *args)
     {
         return;
     }
-    EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = EMBED_NULL);
 }
 
 // The wheel over the Hierarchy or the Console moves its rows. Over the Game it changes the scale of the frame, and over

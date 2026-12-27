@@ -98,12 +98,12 @@ int query_course_run(const QueryLoopCfg *args)
         return -1;
     }
     char saved_open[QUERY_PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = saved_open, .src = context->open, .bytes = sizeof(saved_open)});
+    memor.cpy(&(MemoriaCfg){.dst = saved_open, .src = context->open, .bytes = EMBED_SIZEOF(saved_open)});
     memor.cpy(&(MemoriaCfg){.dst = context->open,
                             .src = s_run.writer.qry,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_run.writer.qry, .cap = POOL_BYTES}) + 1u});
     char line[QUERY_LINE_MAX_LEN];
-    VerbaLinea print_line = {line, sizeof(line), 0ULL};
+    VerbaLinea print_line = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&print_line, "course: ");
     mmgr_line_decimal(&print_line, QUERY_COURSE_STEPS, 0u);
     mmgr_line_put(&print_line, " steps: ");
@@ -124,7 +124,7 @@ int query_course_run(const QueryLoopCfg *args)
         mmgr_line_finish(&print_line);
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line);
         char step_err_buf[QUERY_LINE_MAX_LEN];
-        VerbaLinea step_err_msg = {step_err_buf, sizeof(step_err_buf), 0ULL};
+        VerbaLinea step_err_msg = {step_err_buf, EMBED_SIZEOF(step_err_buf), 0ULL};
         const char *const supplied[1] = {s_steps[index].word_text};
         const int code = EMBED_CALL(s_steps[index].loop, QueryLoopCfg, .context = context, .words = supplied,
                                     .count = 1u, .err_msg = &step_err_msg);
@@ -169,7 +169,7 @@ int query_course_run(const QueryLoopCfg *args)
         mmgr_line_finish(&print_line);
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line);
     }
-    memor.cpy(&(MemoriaCfg){.dst = context->open, .src = saved_open, .bytes = sizeof(saved_open)});
+    memor.cpy(&(MemoriaCfg){.dst = context->open, .src = saved_open, .bytes = EMBED_SIZEOF(saved_open)});
     if (!EMBED_CALL(query_loops_context_run.context_end, QueryLoopsContextRunCfg, .context = context, .run_out = &s_run,
                     .err_msg = err_msg))
     {

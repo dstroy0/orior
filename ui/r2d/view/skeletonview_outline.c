@@ -69,7 +69,7 @@ unsigned int skeletonview_outline_press(const SkeletonviewCtx *args)
     const unsigned int part = args->at;
     if (part == R2D_SKELETONVIEW_OUTLINE_GHOSTING)
     {
-        EMBED_CALL(r2d_skeleton_outline.ghosted, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_outline.ghosted, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     SkeletonviewLaid port = {0};
@@ -168,7 +168,7 @@ void skeletonview_outline_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_OUTLINE_GHOSTING],
                .text = s_outline_ghosting, .lit = (unsigned long long)outline->ghosts);
     char text[OUTLINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "Zoom ");
     // a zoom is 64 at most, and its percentage is far inside an unsigned int
     mmgr_line_decimal(&line, framed ? (unsigned int)arith_round_f32(port.units * 100.0f) : 100u, 1u);

@@ -45,7 +45,7 @@ void tearDown(void)
 void test_a_chosen_folder_past_the_room_of_a_path_names_none(void)
 {
     static char s_json[3u * PATH_MAX_LEN];
-    VerbaLinea line = {s_json, sizeof(s_json), 0ULL};
+    VerbaLinea line = {s_json, EMBED_SIZEOF(s_json), 0ULL};
     mmgr_line_put(&line, "{\"fits\":\"/");
     for (unsigned int at = 1u; (at + 1u) < PATH_MAX_LEN; at += 1u)
     {
@@ -94,7 +94,7 @@ void test_a_read_the_cells_refuse_reports_no_chosen_folder(void)
     for (unsigned int size = 0u; size < 3u; size += 1u)
     {
         void *cell = g_platform_guard->persistent_buf_alloc((embed_word)s_fill_sizes[size], g_checks_owner);
-        while ((cell != NULL) && (fills < FILLS_MAX))
+        while ((cell != EMBED_NULL) && (fills < FILLS_MAX))
         {
             s_fills[fills] = cell;
             fills += 1u;

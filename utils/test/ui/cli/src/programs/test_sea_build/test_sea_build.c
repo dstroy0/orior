@@ -30,7 +30,7 @@ static char s_said[8192];
 
 static void said(const char *word, const char *text)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     mmgr_line_put(&line, text);
@@ -57,8 +57,8 @@ static long long s_node_code;
 static int run_given(const WordsCtx *args)
 {
     char words[2048];
-    VerbaLinea line = {words, sizeof(words), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
         mmgr_line_put(&line, args->words[at]);
@@ -96,7 +96,7 @@ static int version_given(const ExecutablesVersionCfg *args)
     return 1;
 }
 
-// the extension of a program's file, NULL for none, and whether an older node's steps and the copy go
+// the extension of a program's file, EMBED_NULL for none, and whether an older node's steps and the copy go
 static const char *s_extension;
 static int s_older_goes;
 static int s_copy_goes;
@@ -140,10 +140,10 @@ static unsigned char *file_alloc_given(const CommandLinePathCtx *args)
     s_reads += 1u;
     if (s_reads == s_read_refused)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
-    const char *text = NULL;
+    const char *text = EMBED_NULL;
     if ((length > 5u) &&
         cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 5u, .other = ".blob", .cap = POOL_BYTES}))
     {
@@ -153,12 +153,12 @@ static unsigned char *file_alloc_given(const CommandLinePathCtx *args)
     {
         text = "NODE";
     }
-    else if ((s_fake_main != NULL) &&
+    else if ((s_fake_main != EMBED_NULL) &&
              cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = s_fake_main, .cap = POOL_BYTES}))
     {
         text = s_fake_text;
     }
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return path_internal.file_alloc(args);
     }
@@ -183,7 +183,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const WordsNs s_test_words = {.run_result_free = runner_run_result_free, .run = run_given};
@@ -220,7 +220,7 @@ static char s_printed[8192];
 
 static void printed(const EachLineSizeCfg *args)
 {
-    VerbaLinea line = {s_printed, sizeof(s_printed), CLI_UNITY_LENGTH(s_printed)};
+    VerbaLinea line = {s_printed, EMBED_SIZEOF(s_printed), CLI_UNITY_LENGTH(s_printed)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, args->line, args->size);
     (void)mmgr_line_finish(&line);
@@ -228,7 +228,7 @@ static void printed(const EachLineSizeCfg *args)
 
 static int built(const char *main, const char *output, int module)
 {
-    const QuerySink sink = {printed, NULL};
+    const QuerySink sink = {printed, EMBED_NULL};
     return EMBED_CALL(sea_build, SeaNodeCfg, .node = "/opt/node/bin/node", .main = main, .output = output,
                       .module = module, .sink = sink, .made = s_made, .err_msg = &s_err_msg);
 }
@@ -244,7 +244,7 @@ static const char *config_read(void)
 {
     static char s_config[PATH_MAX_LEN * 4u];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_made);
     mmgr_line_put(&line, ".sea.json");
     (void)mmgr_line_finish(&line);
@@ -252,7 +252,7 @@ static const char *config_read(void)
     unsigned char *const bytes =
         path_internal.file_alloc(&(CommandLinePathCtx){.path = path, .size_pointer = &size, .owner = g_sea_owner});
     TEST_ASSERT_NOT_NULL(bytes);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_config, .src = (const char *)bytes, .cap = sizeof(s_config)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_config, .src = (const char *)bytes, .cap = EMBED_SIZEOF(s_config)});
     g_platform_guard->buf_release(bytes, g_sea_owner);
     return s_config;
 }
@@ -265,7 +265,7 @@ static void joined(const char *relative, char *out)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_error[0] = '\0';
     s_said[0] = '\0';
     s_printed[0] = '\0';
@@ -277,13 +277,13 @@ void setUp(void)
     s_version_reads = 1;
     s_major = 25ULL;
     s_minor = 5ULL;
-    s_extension = NULL;
+    s_extension = EMBED_NULL;
     s_older_goes = 1;
     s_copy_goes = 1;
     s_read_refused = 0u;
     s_reads = 0u;
-    s_fake_main = NULL;
-    s_fake_text = NULL;
+    s_fake_main = EMBED_NULL;
+    s_fake_text = EMBED_NULL;
     s_write_goes = 1;
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
@@ -415,12 +415,12 @@ void test_a_node_that_does_not_start_or_fails_says_why(void)
     s_node_starts = 0;
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
     TEST_ASSERT_EQUAL_STRING("node: no such file", said_err());
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_node_starts = 1;
     s_node_code = 3LL;
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
     TEST_ASSERT_EQUAL_STRING("node --build-sea ended with exit code: 3", said_err());
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_node_code = -9LL;
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
     TEST_ASSERT_EQUAL_STRING("node --build-sea ended with exit code: -9", said_err());
@@ -434,7 +434,7 @@ void test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none(voi
     s_read_refused = 2u;
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
     CLI_TEST_ASSERT_CONTAINS("app.blob", said_err());
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_reads = 0u;
     s_read_refused = 3u;
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
@@ -465,7 +465,7 @@ void test_an_output_with_no_extension_takes_the_systems(void)
     (void)platform_file_removed("plain.sea.json");
     TEST_ASSERT_EQUAL_STRING("plain.exe", s_made);
     // an output that ends with its folder's slash names no file to take the extension
-    VerbaLinea folder = {named, sizeof(named), 0ULL};
+    VerbaLinea folder = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&folder, s_dir);
     mmgr_line_put(&folder, "/out/");
     (void)mmgr_line_finish(&folder);

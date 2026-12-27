@@ -150,20 +150,20 @@ void servers_changed_removed_emit(const ServersChangedCtx *args)
     char path[PATH_MAX_LEN];
     // changed_removed_find puts a URI among the gone only once the same read of its path took it. Thus the read here
     // never refuses
-    if ((args->sink->diagnostics == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((args->sink->diagnostics == EMBED_NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         !EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .path_out = path))
     {
         return;
     }
     char displayed[PATH_MAX_LEN];
-    VerbaLinea where = {displayed, sizeof(displayed), 0ULL};
+    VerbaLinea where = {displayed, EMBED_SIZEOF(displayed), 0ULL};
     EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->sink->tree, .path = path,
                .out = &where);
     if (mmgr_line_finish(&where) != 0ULL)
     {
         EMBED_CALL(args->sink->diagnostics, ServerDiagnosticsCfg, .context = args->sink->context, .path = displayed,
-                   .item = NULL, .count = 0u);
+                   .item = EMBED_NULL, .count = 0u);
     }
 }
 
@@ -176,7 +176,7 @@ void servers_changed_released(CliServersChanged *batch)
     g_platform_guard->buf_release(batch->file_tool, g_servers_owner);
     g_platform_guard->buf_release(batch->tool, g_servers_owner);
     g_platform_guard->buf_release(batch->tool_language, g_servers_owner);
-    memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = sizeof(*batch)});
+    memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = EMBED_SIZEOF(*batch)});
 }
 
 // the tree's files under `root` listed and the round's parts taken for `count` files changed: 1, or 0 where the cells
@@ -187,23 +187,24 @@ int servers_changed_alloc(const ServersChangedCtx *args)
     unsigned long long size = 0ULL;
     args->batch->tree_paths = EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = root,
                                          .size_pointer = &size);
-    for (unsigned long long at = 0ULL; (args->batch->tree_paths != NULL) && (at < size); at += 1ULL)
+    for (unsigned long long at = 0ULL; (args->batch->tree_paths != EMBED_NULL) && (at < size); at += 1ULL)
     {
         args->batch->trees += (args->batch->tree_paths[at] == '\0') ? 1u : 0u;
     }
     const unsigned long long positions = (unsigned long long)args->batch->trees + 1ULL;
-    args->batch->tree = (args->batch->tree_paths != NULL)
-                            ? g_platform_guard->temporary_buf_alloc(positions * sizeof(char *), g_servers_owner)
-                            : NULL;
+    args->batch->tree = (args->batch->tree_paths != EMBED_NULL)
+                            ? g_platform_guard->temporary_buf_alloc(positions * EMBED_SIZEOF(char *), g_servers_owner)
+                            : EMBED_NULL;
     args->batch->again =
-        (args->batch->tree != NULL)
-            ? g_platform_guard->temporary_buf_alloc((positions + args->count) * sizeof(char *), g_servers_owner)
-            : NULL;
-    args->batch->file_tool = (args->batch->again != NULL)
-                                 ? g_platform_guard->temporary_buf_alloc(
-                                       ((unsigned long long)args->count + 1ULL) * sizeof(unsigned int), g_servers_owner)
-                                 : NULL;
-    if (args->batch->file_tool == NULL)
+        (args->batch->tree != EMBED_NULL)
+            ? g_platform_guard->temporary_buf_alloc((positions + args->count) * EMBED_SIZEOF(char *), g_servers_owner)
+            : EMBED_NULL;
+    args->batch->file_tool =
+        (args->batch->again != EMBED_NULL)
+            ? g_platform_guard->temporary_buf_alloc(
+                  ((unsigned long long)args->count + 1ULL) * EMBED_SIZEOF(unsigned int), g_servers_owner)
+            : EMBED_NULL;
+    if (args->batch->file_tool == EMBED_NULL)
     {
         return 0;
     }
@@ -212,12 +213,12 @@ int servers_changed_alloc(const ServersChangedCtx *args)
     const unsigned long long names = ((unsigned long long)args->batch->tools_max + 1ULL) * NAME_MAX_LEN;
     args->batch->tool = g_platform_guard->temporary_buf_alloc(names, g_servers_owner);
     args->batch->tool_language =
-        (args->batch->tool != NULL) ? g_platform_guard->temporary_buf_alloc(names, g_servers_owner) : NULL;
+        (args->batch->tool != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(names, g_servers_owner) : EMBED_NULL;
     unsigned long long at = 0ULL;
     for (unsigned int file = 0u; file < args->batch->trees; file += 1u)
     {
         args->batch->tree[file] = args->batch->tree_paths + at;
         at += cellul.len(&(CatenaFinitaCfg){.src = args->batch->tree_paths + at, .cap = POOL_BYTES}) + 1ULL;
     }
-    return args->batch->tool_language != NULL;
+    return args->batch->tool_language != EMBED_NULL;
 }

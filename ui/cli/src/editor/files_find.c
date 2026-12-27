@@ -18,7 +18,7 @@
 
 void cli_hit_write(const CliFilesPathCtx *args)
 {
-    if (args->each != NULL)
+    if (args->each != EMBED_NULL)
     {
         EMBED_CALL(args->each, CliEachHitCfg, .context = args->context, .path = args->path, .line = args->line,
                    .col = args->col, .text = args->text, .size = cli_files_path_internal.hit_cut(args));
@@ -83,13 +83,13 @@ EMBED_INLINE int span_is_whole_word(const FilesFindCtx *args)
 // gives none
 EMBED_INLINE void cli_prefix(const FilesFindCtx *args)
 {
-    static const char *const s_words[4] = {"git", "rev-parse", "--show-prefix", NULL};
+    static const char *const s_words[4] = {"git", "rev-parse", "--show-prefix", EMBED_NULL};
     args->prefix[0] = '\0';
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL, .count = 0u,
-                   .run_result = run_result, .err_msg = &unstarted))
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = EMBED_NULL,
+                   .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         const char *from = run_result->out;
         const char *to = run_result->out + run_result->out_size;
@@ -116,7 +116,7 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
     const char *at = args->run_result->out;
     const char *const end = args->run_result->out + args->run_result->out_size;
     unsigned int found = 0u;
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         mmgr_line_ch(out, '[');
     }
@@ -140,7 +140,7 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
         unsigned long long column = 0ULL;
         // The path is the line's first field, which starts at or before the line's end. Thus git's field reader always
         // gives it
-        if ((path == NULL) || (number == NULL) || (col == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/8
+        if ((path == EMBED_NULL) || (number == EMBED_NULL) || (col == EMBED_NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/8
             !EMBED_CALL(span_is_whole_word, FilesFindCtx, .text = number, .length = number_length, .value = &line) ||
             !EMBED_CALL(span_is_whole_word, FilesFindCtx, .text = col, .length = col_length, .value = &column))
         {
@@ -169,7 +169,7 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
                    .size = (unsigned long long)(stop - text), .each = args->each, .context = args->context);
         found += 1u;
     }
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         mmgr_line_ch(out, ']');
     }
@@ -211,14 +211,14 @@ int cli_search_by_git(const CliFilesRootCtx *args)
         s_words[count] = args->specs->word_text[at];
         count += 1u;
     }
-    s_words[count] = NULL;
+    s_words[count] = EMBED_NULL;
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     int received = CLI_GIT_SEARCH_NONE;
     // git returns 1 where nothing matched, and more where it could not search
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL, .count = 0u,
-                    .run_result = run_result, .err_msg = &unstarted))
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = EMBED_NULL,
+                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         received = CLI_GIT_SEARCH_NONE;
     }
@@ -231,7 +231,7 @@ int cli_search_by_git(const CliFilesRootCtx *args)
     }
     else if (run_result->code == 1LL)
     {
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             mmgr_line_put(args->out, "[]");
         }
@@ -239,7 +239,8 @@ int cli_search_by_git(const CliFilesRootCtx *args)
     }
     // git names the expression that it refuses as this option. The words after it are those of the system
     else if (cellul.find(&(CatenaFinitaCfg){
-                 .src = run_result->err, .cap = POOL_BYTES, .other = "-e option, '", .other_cap = POOL_BYTES}) != NULL)
+                 .src = run_result->err, .cap = POOL_BYTES, .other = "-e option, '", .other_cap = POOL_BYTES}) !=
+             EMBED_NULL)
     {
         const char *from = run_result->err;
         const char *to = run_result->err + run_result->err_size;

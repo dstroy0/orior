@@ -18,7 +18,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -40,12 +40,12 @@ static int program_given(const QueryEachRolePathCapacityErrMsgCfg *args)
 
 static const QueryPrograms s_programs = {.program = program_given};
 
-// the tool that the system lacks, NULL for none
+// the tool that the system lacks, EMBED_NULL for none
 static const char *s_tool_missing;
 
 static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
-    if ((s_tool_missing != NULL) &&
+    if ((s_tool_missing != EMBED_NULL) &&
         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_tool_missing, .cap = 64u}))
     {
         mmgr_line_put(args->err_msg, "no such tool");
@@ -71,8 +71,8 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     return 1;
 }
 
-// The run's table of the engine, NULL where the run holds none. Then whether the run holds each listing, takes each
-// listing as a file, and takes the list of codes. Then the list that it took
+// The run's table of the engine, EMBED_NULL where the run holds none. Then whether the run holds each listing, takes
+// each listing as a file, and takes the list of codes. Then the list that it took
 static const char *s_table;
 static int s_blob_held;
 static int s_file_taken;
@@ -81,7 +81,7 @@ static char s_list[4096];
 
 static int current_given(const QueryCountNameCtx *args)
 {
-    if ((s_table == NULL) ||
+    if ((s_table == EMBED_NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = LISTINGS_FOLDER "/engine.tsv", .cap = 64u}))
     {
         return 0;
@@ -96,7 +96,7 @@ static int latest_given(const QueryCountNameCtx *args)
     static const unsigned char blob[3] = {'d', 'i', 's'};
     called(args->name);
     *args->bytes_u8s = blob;
-    *args->size_pointer = sizeof(blob);
+    *args->size_pointer = EMBED_SIZEOF(blob);
     return s_blob_held;
 }
 
@@ -134,7 +134,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's writer, tools, runs and guard
@@ -156,7 +157,7 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
 static QueryContext s_context;
 static QueryRun s_run;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -187,7 +188,7 @@ void setUp(void)
     s_refused_size = 0u;
     s_calls[0] = '\0';
     s_missing = QUERY_ROLE_COUNT;
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_starts = 1;
     s_code = 0LL;
     s_table = "0002\tanswered\t3\t20\n0001\tstopped\tfloat\n0003\tanswered\t1\t5\nnote\n\n0004\tanswered\t9";
@@ -195,9 +196,9 @@ void setUp(void)
     s_file_taken = 1;
     s_list_taken = 1;
     s_list[0] = '\0';
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.programs = &s_programs;
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
 }
 
 void tearDown(void)
@@ -217,7 +218,7 @@ void test_the_answered_rows_give_their_codes_in_the_order_of_the_rows(void)
 
 void test_a_run_with_no_table_or_no_answered_row_lists_nothing(void)
 {
-    s_table = NULL;
+    s_table = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(1, listed());
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     s_table = "0001\tstopped\tfloat\n0002\tanswers\t1\n0003answered\t1\n";
@@ -231,7 +232,7 @@ void test_each_tool_or_step_of_the_listing_that_fails_ends_it(void)
     s_tool_missing = "orior_cubin_listing";
     TEST_ASSERT_EQUAL_INT(0, listed());
     TEST_ASSERT_EQUAL_STRING("no such tool", why_read());
-    s_tool_missing = NULL;
+    s_tool_missing = EMBED_NULL;
     s_missing = QUERY_ROLE_NVDISASM;
     TEST_ASSERT_EQUAL_INT(0, listed());
     TEST_ASSERT_EQUAL_STRING("no such program", why_read());
@@ -252,7 +253,8 @@ void test_each_tool_or_step_of_the_listing_that_fails_ends_it(void)
     TEST_ASSERT_EQUAL_INT(0, listed());
     TEST_ASSERT_EQUAL_STRING(" orior_cubin_listing 0002.dis", s_calls);
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = why_read(), .cap = sizeof(s_why), .other = "0002.dis", .other_cap = 9u}) != NULL);
+                         .src = why_read(), .cap = EMBED_SIZEOF(s_why), .other = "0002.dis", .other_cap = 9u}) !=
+                     EMBED_NULL);
     s_blob_held = 1;
     s_file_taken = 0;
     TEST_ASSERT_EQUAL_INT(0, listed());
@@ -278,7 +280,7 @@ void test_a_code_whose_path_passes_its_bound_ends_the_listing(void)
     static char table[QUERY_PATH_MAX_LEN + 32u];
     memor.set(&(MemoriaCfg){.dst = table, .val = '9', .bytes = QUERY_PATH_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = &table[QUERY_PATH_MAX_LEN], .src = "\tanswered\t1\n", .cap = sizeof(table) - QUERY_PATH_MAX_LEN});
+        .dst = &table[QUERY_PATH_MAX_LEN], .src = "\tanswered\t1\n", .cap = EMBED_SIZEOF(table) - QUERY_PATH_MAX_LEN});
     s_table = table;
     TEST_ASSERT_EQUAL_INT(0, listed());
     TEST_ASSERT_EQUAL_STRING(command_line_message("stick.codes-vendor-reads-could"), why_read());

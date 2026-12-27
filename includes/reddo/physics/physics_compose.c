@@ -43,8 +43,8 @@ typedef struct
     embed_i32 y;
 } ComposePoint;
 
-_Static_assert(sizeof(ComposePiece) <= sizeof(ComposeCut), "the pieces must fit the room of the cuts");
-_Static_assert(sizeof(ComposePoint) <= sizeof(ComposeCut), "the points must fit the room of the cuts");
+_Static_assert(EMBED_SIZEOF(ComposePiece) <= EMBED_SIZEOF(ComposeCut), "the pieces must fit the room of the cuts");
+_Static_assert(EMBED_SIZEOF(ComposePoint) <= EMBED_SIZEOF(ComposeCut), "the points must fit the room of the cuts");
 
 // the two halves of the cell, each with room for each cut
 typedef struct
@@ -65,7 +65,7 @@ static unsigned long long compose_most(unsigned int edges_count)
 
 unsigned long long physics_compose_bytes(const PhysicsComposeCfg *args)
 {
-    return 2ULL * compose_most(args->edges_count) * (unsigned long long)sizeof(ComposeCut);
+    return 2ULL * compose_most(args->edges_count) * (unsigned long long)EMBED_SIZEOF(ComposeCut);
 }
 
 // the order of the product of `one` and `one_by` and the product of `other` and `other_by`, each in 128 bits
@@ -286,7 +286,7 @@ static void compose_cuts(ComposeWork *work, unsigned int edges_count, ComposeCut
         }
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = work->cuts, .scratch = scratch, .count = work->cuts_count,
-                     .bytes = sizeof(ComposeCut), .order = compose_cut_order);
+                     .bytes = EMBED_SIZEOF(ComposeCut), .order = compose_cut_order);
 }
 
 static unsigned int compose_applied(unsigned int operation, unsigned int result, unsigned int inside)
@@ -389,7 +389,7 @@ static void compose_pieces(ComposeWork *work, const PhysicsComposeCfg *args, Com
         work->pieces_count += (unsigned int)((sides == 1u) || (sides == 2u));
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = work->pieces, .scratch = scratch, .count = work->pieces_count,
-                     .bytes = sizeof(ComposePiece), .order = compose_piece_order);
+                     .bytes = EMBED_SIZEOF(ComposePiece), .order = compose_piece_order);
 }
 
 // The piece that goes on from the end of the piece `at`, or the count of the pieces for none. Of several, the

@@ -389,10 +389,10 @@ extern "C"
     } NoiseRootMeasurement;
 
     // The box runs from `low` to below `high` on every axis (frames, z, y and x) inside the extent of the volume, with
-    // at max 2^31 voxels. Where `residual` is not NULL, the call leaves the residual of the root in it, the voxels of
-    // the box as ints. Where there is no root, it leaves the box itself. Where `pattern` is not NULL, the call leaves
-    // the pattern of the root in it, and nothing where there is no root. Its size comes from noise_root_extent, never
-    // more than the voxels of the box. A price from the cost past 2^61 bits is an error.
+    // at max 2^31 voxels. Where `residual` is not EMBED_NULL, the call leaves the residual of the root in it, the
+    // voxels of the box as ints. Where there is no root, it leaves the box itself. Where `pattern` is not EMBED_NULL,
+    // the call leaves the pattern of the root in it, and nothing where there is no root. Its size comes from
+    // noise_root_extent, never more than the voxels of the box. A price from the cost past 2^61 bits is an error.
     typedef struct
     {
         const unsigned short *volume;

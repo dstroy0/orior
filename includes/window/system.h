@@ -60,7 +60,7 @@ unsigned int platform_system_areas(const SystemAreasCfg *args);
 // window that fills it is. It is 0 by 0 where there is no display
 void system_display_max(const SystemWidthCfg *args);
 // a window opened undecorated at `place`, titled `title`, its events passed as `events` says with `context`: the
-// window, or NULL with why given
+// window, or EMBED_NULL with why given
 System *system_open(const SystemPositionTitleCfg *args);
 // the loop run until the window closes
 void system_run(const SystemCfg *args);
@@ -70,9 +70,9 @@ void system_close(const SystemCfg *args);
 // the record given back once the loop returned
 void system_free(const SystemCfg *args);
 // a second window opened undecorated at `place`, which goes anywhere on any monitor and is in front of `owner`: the
-// window, or NULL with why given. It passes its events as `events` says with `context`, on the owner's loop and the
-// owner's thread. It writes its pixels through the system's drawing calls. The code closes it and gives it back as any
-// other, before its owner. Its close leaves the owner and its loop running
+// window, or EMBED_NULL with why given. It passes its events as `events` says with `context`, on the owner's loop and
+// the owner's thread. It writes its pixels through the system's drawing calls. The code closes it and gives it back as
+// any other, before its owner. Its close leaves the owner and its loop running
 System *system_owner_open(const SystemPositionTitleCfg *args);
 // every event that waits, taken and passed on, with the loop not run, for a check that posts events to the window
 void system_pumped(const SystemCfg *args);
@@ -112,9 +112,9 @@ int system_scheme_light(const SystemPositionCfg *args);
 // pointer's picture with its own alpha.
 //
 // A put moves the surface `at`: the picture's top left goes to x, y of the client of `system_read`. Where `picture` is
-// not NULL, the code copies it first: `width` by `height` pixels, each its color multiplied by its alpha. A `shown` of
-// 0 takes the surface off the screen. The first put of a surface opens it, and a surface that the system refuses shows
-// nothing. The close lets every part of every surface go
+// not EMBED_NULL, the code copies it first: `width` by `height` pixels, each its color multiplied by its alpha. A
+// `shown` of 0 takes the surface off the screen. The first put of a surface opens it, and a surface that the system
+// refuses shows nothing. The close lets every part of every surface go
 #define SYSTEM_POINTERS 16u
 void system_pointer_put(const SystemPointerCfg *args);
 void system_pointer_close(const SystemPointerCfg *args);

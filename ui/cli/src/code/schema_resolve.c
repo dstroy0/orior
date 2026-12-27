@@ -78,7 +78,7 @@ EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
         end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->pointer, .at = end,
                          .size = size, .set = "/");
         char token[1u << 12u];
-        VerbaLinea line = {token, sizeof(token), 0ULL};
+        VerbaLinea line = {token, EMBED_SIZEOF(token), 0ULL};
         unsigned long long one = start;
         while (one < end)
         {
@@ -106,7 +106,7 @@ EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
         else if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = at,
                             .type = CFG_JSON_ARRAY))
         {
-            const char *stop = NULL;
+            const char *stop = EMBED_NULL;
             const unsigned long long index = cellul.to_ulong(&(TransfiguroCfg){.src = token, .end = &stop});
             // Explicit cast reads the byte as its code point
             const int digits = (line.at > 0u) &&
@@ -138,17 +138,17 @@ static unsigned int resolve_anchor(const SchemaResolveCtx *args)
         unsigned long long length = 0ULL;
         const char *const anchor = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
                                               .json = json, .map = node, .name = "$anchor", .size_pointer = &length);
-        if ((anchor != NULL) && (length == size) &&
+        if ((anchor != EMBED_NULL) && (length == size) &&
             (memor.cmp(&(MemoriaCfg){.src = anchor, .other = name, .bytes = (embed_word)size}) == 0))
         {
             return node;
         }
         const char *id = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = json,
                                     .map = node, .name = "$id", .size_pointer = &length);
-        id = (id != NULL) ? id
-                          : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
-                                       .json = json, .map = node, .name = "id", .size_pointer = &length);
-        if ((id != NULL) && (length == size + 1u) && (id[0] == '#') &&
+        id = (id != EMBED_NULL) ? id
+                                : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = node, .name = "id", .size_pointer = &length);
+        if ((id != EMBED_NULL) && (length == size + 1u) && (id[0] == '#') &&
             (memor.cmp(&(MemoriaCfg){.src = id + 1, .other = name, .bytes = (embed_word)size}) == 0))
         {
             return node;
@@ -188,16 +188,16 @@ static void resolve_join(const SchemaResolveCtx *args)
         return;
     }
     const int url = (cellul.find(&(CatenaFinitaCfg){
-                         .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL);
+                         .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != EMBED_NULL);
     const char *const slash =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->base,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
     const char *const back =
-        url ? NULL
+        url ? EMBED_NULL
             : EMBED_CALL(text_byte.last, TextByteCfg, .text = args->base,
                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}),
                          .byte = '\\');
-    const char *const cut = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
+    const char *const cut = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
     const char *rest = args->target;
     unsigned long long remainder_size = size;
     if (!url &&
@@ -218,7 +218,7 @@ static void resolve_join(const SchemaResolveCtx *args)
     }
     const unsigned long long whole_base =
         url ? cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}) : 0u;
-    mmgr_line_put_n(&line, args->base, (cut != NULL) ? (unsigned long long)(cut - args->base) : whole_base);
+    mmgr_line_put_n(&line, args->base, (cut != EMBED_NULL) ? (unsigned long long)(cut - args->base) : whole_base);
     unsigned int parts = 0u;
     for (unsigned long long at = 0ULL; at < line.at; at += 1u)
     {
@@ -281,7 +281,7 @@ unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args)
     if (fragment[0] == '/')
     {
         VerbaLinea decoded = {args->work->texts.cli_schema_resolve_decoded,
-                              sizeof(args->work->texts.cli_schema_resolve_decoded), 0ULL};
+                              EMBED_SIZEOF(args->work->texts.cli_schema_resolve_decoded), 0ULL};
         EMBED_CALL(resolve_percent_decode, SchemaResolveCtx, .work = args->work, .text = fragment,
                    .size = fragment_size, .out = &decoded);
         const unsigned int found =
@@ -302,8 +302,8 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
     unsigned long long *to = args->to;
     *named = 0;
     const CliSchemaNode *const root =
-        (args->read->root != CLI_SCHEMA_NONE) ? &args->read->node[args->read->root] : NULL;
-    for (unsigned int at = ((root != NULL) && (root->type == CLI_SCHEMA_OBJECT)) ? root->first : CLI_SCHEMA_NONE;
+        (args->read->root != CLI_SCHEMA_NONE) ? &args->read->node[args->read->root] : EMBED_NULL;
+    for (unsigned int at = ((root != EMBED_NULL) && (root->type == CLI_SCHEMA_OBJECT)) ? root->first : CLI_SCHEMA_NONE;
          at != CLI_SCHEMA_NONE; at = args->read->member[at].next)
     {
         const CliSchemaMember *const member = &args->read->member[at];
@@ -315,8 +315,9 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
         {
             continue;
         }
-        const CliSchemaNode *const value = (member->value != CLI_SCHEMA_NONE) ? &args->read->node[member->value] : NULL;
-        if ((value == NULL) || (value->type != CLI_SCHEMA_TEXT))
+        const CliSchemaNode *const value =
+            (member->value != CLI_SCHEMA_NONE) ? &args->read->node[member->value] : EMBED_NULL;
+        if ((value == EMBED_NULL) || (value->type != CLI_SCHEMA_TEXT))
         {
             break;
         }

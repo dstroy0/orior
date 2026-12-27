@@ -44,7 +44,8 @@ extern "C" long division_program(const DivisionRequest *request, EngineRecordSte
     }
     const unsigned long long unit =
         engine_common_unit(engine_common_unit(request->voxel_pm[0], request->voxel_pm[1]), request->voxel_pm[2]);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = DIVISION_STEPS * sizeof(EngineRecordStep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = DIVISION_STEPS * EMBED_SIZEOF(EngineRecordStep),
+               .val = 0);
     DivisionWriter writer = {program, 0u};
     const unsigned int parent_mass =
         division_put(&writer, ENGINE_RECORD_FIELD, request->mass_field, 0u, DIVISION_PARENT);

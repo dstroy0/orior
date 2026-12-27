@@ -109,11 +109,11 @@ static void page_counted(void *context, unsigned int page, const Raster *raster)
     s_pages += 1u;
 }
 
-// The sheet of `text` made, or written into `out` where it is not NULL. The answer is the answer of the call
+// The sheet of `text` made, or written into `out` where it is not EMBED_NULL. The answer is the answer of the call
 static unsigned int sheet_of(const char *text, const char *out, unsigned int *line, unsigned int *step)
 {
     s_pages = 0u;
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length_of(text),
                           .folder = s_root, .page_side = 64u, .page_put = page_counted, .sheet = &s_sheet,
@@ -143,15 +143,15 @@ static void bones_checked(void)
                    .page_side = 64u, .bones = 1u, .page_put = page_counted, .sheet = &s_sheet, .owner = g_view_owner,
                    .line_out = &line, .step_out = &step);
     const Reddo2dAtlasRegion *const regions = s_sheet.atlas.regions;
-    const int made = (answer == REDDO2D_READ) && (s_sheet.bones != NULL) && (s_sheet.atlas.regions_count == 2u);
-    const Reddo2dBakeBone *const first = made ? &s_sheet.bones[regions[0].frame] : NULL;
-    const Reddo2dBakeBone *const second = made ? &s_sheet.bones[regions[1].frame] : NULL;
+    const int made = (answer == REDDO2D_READ) && (s_sheet.bones != EMBED_NULL) && (s_sheet.atlas.regions_count == 2u);
+    const Reddo2dBakeBone *const first = made ? &s_sheet.bones[regions[0].frame] : EMBED_NULL;
+    const Reddo2dBakeBone *const second = made ? &s_sheet.bones[regions[1].frame] : EMBED_NULL;
     cli_check(made && (regions[0].index == 0) && (regions[1].index == 1) && bone_at(first, 8.0f, 8.0f, 12.0f, 8.0f) &&
                   bone_at(second, 10.0f, 8.0f, 14.0f, 8.0f),
               "a sheet with bones holds the origin and the tip of each bone of each frame");
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
-    cli_check(s_sheet.bones == NULL, "the end of a sheet gives back the cell of its bones");
-    cli_check((sheet_of(s_long, NULL, &line, &step) == REDDO2D_READ) && (s_sheet.bones == NULL),
+    cli_check(s_sheet.bones == EMBED_NULL, "the end of a sheet gives back the cell of its bones");
+    cli_check((sheet_of(s_long, EMBED_NULL, &line, &step) == REDDO2D_READ) && (s_sheet.bones == EMBED_NULL),
               "a sheet that asks for no bones takes no cell for them");
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
 }
@@ -200,7 +200,7 @@ static void pose_bake_checked(void)
                .x = (float)-skeleton->x, .y = (float)-skeleton->y);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
     const unsigned int *const box = s_sheet.pose_bake.box;
-    cli_check((begun == REDDO2D_READ) && (s_sheet.pose_bake.cell != NULL) &&
+    cli_check((begun == REDDO2D_READ) && (s_sheet.pose_bake.cell != EMBED_NULL) &&
                   (EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
                               .line_out = &line) == REDDO2D_READ) &&
                   (box[0] == 4u) && (box[1] == 4u) && (box[2] == 8u) && (box[3] == 8u) &&
@@ -235,12 +235,12 @@ static void pose_bake_checked(void)
                   (posed_pixel(13u, 8u) == 0xffff0000u),
               "a new pose moves the square, and the old place goes clear");
     EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
-    cli_check((s_sheet.pose_bake.cell == NULL) && (s_sheet.skeleton_cell == NULL),
+    cli_check((s_sheet.pose_bake.cell == EMBED_NULL) && (s_sheet.skeleton_cell == EMBED_NULL),
               "the end of a pose_bake gives back each cell");
     cli_check((EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_lost, .length = length_of(s_lost),
                           .folder = s_root, .sheet = &s_sheet, .owner = g_view_owner, .line_out = &line,
                           .step_out = &step) == REDDO2D_NAME_UNKNOWN) &&
-                  (step == REDDO2D_SHEET_ART) && (s_sheet.pose_bake.cell == NULL),
+                  (step == REDDO2D_SHEET_ART) && (s_sheet.pose_bake.cell == EMBED_NULL),
               "a refusal of the art names its step, and the pose_bake stays closed");
 }
 
@@ -249,7 +249,7 @@ static int file_read(const char *relative, unsigned long long *size)
 {
     char path[PATH_MAX_LEN];
     path_of(relative, path);
-    return platform_file_read(path, s_file, sizeof(s_file) - 1u, size);
+    return platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, size);
 }
 
 // the count of the pixels `color` of the pose bake
@@ -278,7 +278,7 @@ static void missing_checked(void)
     static const Color s_colors[2] = {0xffb01c2cu, 0xff000000u};
     unsigned int line = 0u;
     unsigned int step = 0u;
-    cli_check(sheet_of(s_gone, NULL, &line, &step) == REDDO2D_NAME_UNKNOWN, "missing art refuses a build");
+    cli_check(sheet_of(s_gone, EMBED_NULL, &line, &step) == REDDO2D_NAME_UNKNOWN, "missing art refuses a build");
     for (unsigned int way = 0u; way < 2u; way += 1u)
     {
         const unsigned int begun = EMBED_CALL(
@@ -342,14 +342,14 @@ static void made_checked(void)
 {
     unsigned int line = 0u;
     unsigned int step = 0u;
-    cli_check((sheet_of(s_square, NULL, &line, &step) == REDDO2D_READ) && (s_sheet.atlas.regions_count == 2u) &&
+    cli_check((sheet_of(s_square, EMBED_NULL, &line, &step) == REDDO2D_READ) && (s_sheet.atlas.regions_count == 2u) &&
                   (s_pages == 1u),
               "a sheet makes with a region for each frame, and its page goes to the caller");
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
-    cli_check((sheet_of(s_bad, NULL, &line, &step) == REDDO2D_UNKNOWN) && (line == 2u) &&
+    cli_check((sheet_of(s_bad, EMBED_NULL, &line, &step) == REDDO2D_UNKNOWN) && (line == 2u) &&
                   (step == REDDO2D_SHEET_SKELETON),
               "a refusal of the read gives its line and its step");
-    cli_check((sheet_of(s_lost, NULL, &line, &step) == REDDO2D_NAME_UNKNOWN) && (step == REDDO2D_SHEET_ART) &&
+    cli_check((sheet_of(s_lost, EMBED_NULL, &line, &step) == REDDO2D_NAME_UNKNOWN) && (step == REDDO2D_SHEET_ART) &&
                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_sheet.skeleton.images, .other = "gone.svg",
                               .cap = REDDO2D_CHAIN_BYTES) != 0),
               "a refusal of the art names its step, and the skeleton still names its art");
@@ -382,7 +382,7 @@ static void written_checked(void)
                               .raster_out = &page, .owner = g_view_owner) == REDDO2D_READ) &&
                   (page.pixels[0] == 0xffff0000u),
               "the page reads back to the red of the square");
-    if (page.pixels != NULL)
+    if (page.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(page.pixels, g_view_owner);
     }
@@ -402,7 +402,7 @@ static void image_written(const char *relative, Color color)
     const Raster raster = {.width = 4u, .height = 4u, .pixels = s_pixels};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 4u, .height = 4u, .raster = &raster, .out = s_file,
-                     .room = sizeof(s_file), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_file), .size_out = &size, .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     (void)platform_file_written(path, s_file, size);
@@ -418,7 +418,7 @@ static int image_is(const char *relative, Color color)
         file_read(relative, &size) && (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_file, .size = size,
                                                   .raster_out = &image, .owner = g_view_owner) == REDDO2D_READ);
     const int same = read && (image.width == 4u) && (image.height == 4u) && (image.pixels[5] == color);
-    if (image.pixels != NULL)
+    if (image.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(image.pixels, g_view_owner);
     }

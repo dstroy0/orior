@@ -13,13 +13,13 @@ int text_reply_read(const ReplyPathCfg *args)
                                                   .size_pointer = &size, .owner = g_text_owner);
     args->reply_out->text = (const char *)bytes;
     args->reply_out->size = size;
-    return bytes != NULL;
+    return bytes != EMBED_NULL;
 }
 
 void reply_let_go(const ReplyPathCfg *args)
 {
     g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->reply_out->text), g_text_owner);
-    args->reply_out->text = NULL;
+    args->reply_out->text = EMBED_NULL;
     args->reply_out->size = 0ULL;
 }
 
@@ -47,7 +47,7 @@ EMBED_INLINE unsigned long long reply_string_end(const ReplyCtx *args)
     {
         const char *const quote = memor.chr(&(MemoriaCfg){
             .src = args->reply->text + from, .val = '"', .bytes = (embed_word)(args->reply->size - from)});
-        if (quote == NULL)
+        if (quote == EMBED_NULL)
         {
             return args->reply->size;
         }
@@ -82,8 +82,8 @@ unsigned long long reply_value_end(const ReplyAtCfg *args)
     {
         // the brackets and quotes found a word at a time, the bytes between them no part of the depth
         unsigned long long depth = 1ULL;
-        at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->reply->text,
-                        .at = at + 1ULL, .size = args->reply->size, .set = "{}[]\"");
+        at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->reply->text, .at = at + 1ULL,
+                        .size = args->reply->size, .set = "{}[]\"");
         while (at < args->reply->size)
         {
             const char character = args->reply->text[at];
@@ -116,8 +116,7 @@ unsigned long long reply_root(const ReplyCfg *args)
 
 unsigned long long reply_member(const ReplyObjectCfg *args)
 {
-    if ((args->object == REPLY_NONE) || (args->object >= args->reply->size) ||
-        (args->reply->text[args->object] != '{'))
+    if ((args->object == REPLY_NONE) || (args->object >= args->reply->size) || (args->reply->text[args->object] != '{'))
     {
         return REPLY_NONE;
     }
@@ -156,8 +155,7 @@ unsigned long long reply_member(const ReplyObjectCfg *args)
 
 unsigned long long reply_first(const ReplyArrayCfg *args)
 {
-    if ((args->array == REPLY_NONE) || (args->array >= args->reply->size) ||
-        (args->reply->text[args->array] != '['))
+    if ((args->array == REPLY_NONE) || (args->array >= args->reply->size) || (args->reply->text[args->array] != '['))
     {
         return REPLY_NONE;
     }
@@ -228,7 +226,7 @@ unsigned long long reply_integer(const ReplyAtCfg *args)
     }
     // the call reads a number whose digits but the last fit 32 bits, and no longer one
     const unsigned long long value = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->reply->text,
-                                                .at = args->at, .size = args->reply->size, .end = NULL);
+                                                .at = args->at, .size = args->reply->size, .end = EMBED_NULL);
     return (value > ((0xffffffffULL * 10ULL) + 9ULL)) ? ~0ULL : value;
 }
 
@@ -242,6 +240,6 @@ int reply_string_is(const ReplyAtCfg *args)
 {
     char text[NAME_MAX_LEN];
     return EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->reply, .at = args->at, .out = text,
-                      .capacity = sizeof(text)) &&
+                      .capacity = EMBED_SIZEOF(text)) &&
            (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->word_text, .cap = POOL_BYTES}));
 }

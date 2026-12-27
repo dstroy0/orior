@@ -67,8 +67,8 @@ typedef struct
     char text_copied[CLI_DB_GRID_ROW_TEXT];
 } CliDbGridRow;
 
-// A cell: its text with its bytes in the cell's own bytes, cut to CLI_DB_GRID_CELL_TEXT, and the word NULL for a null
-// cell. Also whether it is null, and whether the values of its column are numbers
+// A cell: its text with its bytes in the cell's own bytes, cut to CLI_DB_GRID_CELL_TEXT, and the word EMBED_NULL for a
+// null cell. Also whether it is null, and whether the values of its column are numbers
 typedef struct
 {
     const char *text;
@@ -79,17 +79,17 @@ typedef struct
 } CliDbGridCell;
 
 // the answer of a run: `size` bytes of `answer`, the JSON of cli_db_run, its rows read on from `open`. The connection
-// `title`, or its `failure` where `answer` is NULL: 1, or 0 where the cells have no room.
+// `title`, or its `failure` where `answer` is EMBED_NULL: 1, or 0 where the cells have no room.
 //
-// The grid emptied, its cells released, and set as a run on `title` with no answer yet where `title` is not NULL. That
-// happens only where `open` is NULL or the run is `open`'s. The title of the grid with its bytes in `length_out`, and
-// the sentence of the result the same. The count of columns, and the column `column_at` in `column`: 1, or 0 past the
-// last.
+// The grid emptied, its cells released, and set as a run on `title` with no answer yet where `title` is not EMBED_NULL.
+// That happens only where `open` is EMBED_NULL or the run is `open`'s. The title of the grid with its bytes in
+// `length_out`, and the sentence of the result the same. The count of columns, and the column `column_at` in `column`:
+// 1, or 0 past the last.
 //
 // The count of rows: the read rows and one more while the server has more, or the message lines. The row `at` in `row`.
 // The cell of the row `at` at the column `column_at` in `cell`: 1, or 0 where the grid lacks the row or past the last.
 // The first and last row on show, `first` and `last`, with no read and no take. The count of stored rows, and the first
-// of them in `first_out`. The open connection of the rows, NULL for none
+// of them in `first_out`. The open connection of the rows, EMBED_NULL for none
 int cli_db_grid_adopt(const CliDbGridCfg *args);
 void cli_db_grid_clear(const CliDbGridCfg *args);
 const char *cli_db_grid_title(const CliDbGridCfg *args);

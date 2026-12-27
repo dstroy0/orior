@@ -29,7 +29,7 @@ int machine_home_folder(const FolderCtx *args)
     {
         const SystemFolder *const folder = &system_facts()->config_folders[at];
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = folder->variable,
-                       .value_out = base, .capacity = sizeof(base)))
+                       .value_out = base, .capacity = EMBED_SIZEOF(base)))
         {
             VerbaLinea line = {args->folder_out, PATH_MAX_LEN, 0ULL};
             mmgr_line_put(&line, base);
@@ -92,7 +92,7 @@ int command_line_home_file_ensure(const PathTextErrMsgCtx *args)
     const char *const slash =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = folder,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .byte = '/');
-    if (slash != NULL)
+    if (slash != EMBED_NULL)
     {
         folder[slash - folder] = '\0';
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
@@ -137,7 +137,7 @@ int command_line_settings_ensure(const PathErrMsgTypeCtx *args)
 
 int command_line_home_reveal(const PathErrMsgNameCtx *args)
 {
-    const char *const words[3] = {system_facts()->file_opener, args->path, NULL};
+    const char *const words[3] = {system_facts()->file_opener, args->path, EMBED_NULL};
     // the file manager or the program it opens in is the reader's, and stays as the program ends
     unsigned int id = 0u;
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))

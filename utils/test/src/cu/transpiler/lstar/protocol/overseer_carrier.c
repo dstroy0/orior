@@ -143,9 +143,9 @@ static const char s_refused[] =
 static int overseer_carrier_gated(const char *mode, const char *list_name, const char *gated_name,
                                   const char *gated_list_name)
 {
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(list_name, &list, &size, NULL) ||
+    if (!qry_member_blob(list_name, &list, &size, EMBED_NULL) ||
         (qry_member_append(gated_name, "", 0ULL, QRY_ORDINARY) == 0ULL))
     {
         return 2;
@@ -159,10 +159,10 @@ static int overseer_carrier_gated(const char *mode, const char *list_name, const
         // Explicit cast reads the found place as the bytes of the list
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = list + at, .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word line_length = (end != NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
+        const embed_word line_length = (end != EMBED_NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
         char line[512];
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put_max(&buffer_line, (const char *)(list + at), (embed_word)((int)line_length));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -183,19 +183,21 @@ static int overseer_carrier_gated(const char *mode, const char *list_name, const
                            .other = ".")] = '\0';
         VerbaLinea formed_line_1;
         VerbaLinea formed_line_2;
-        const int written = illegal ? (formed_line_1 = mmgr_line_over(gated_text + length, sizeof(gated_text) - length),
-                                       mmgr_line_put(&formed_line_1, answers),
-                                       mmgr_line_put(&formed_line_1, " 0 the stand-in reads an illegal instruction\n"),
-                                       (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
-                                    : (formed_line_2 = mmgr_line_over(gated_text + length, sizeof(gated_text) - length),
-                                       mmgr_line_put(&formed_line_2, answers), mmgr_line_put(&formed_line_2, " "),
-                                       mmgr_line_decimal(&formed_line_2, OVERSEER_CARRIER_CLEARING, 1u),
-                                       mmgr_line_put(&formed_line_2, " the stand-in reads R40, past the "),
-                                       mmgr_line_decimal(&formed_line_2, registers, 1u),
-                                       mmgr_line_put(&formed_line_2, " registers its kernel allots\n"),
-                                       (void)mmgr_line_finish(&formed_line_2), (int)formed_line_2.at);
+        const int written =
+            illegal ? (formed_line_1 = mmgr_line_over(gated_text + length, EMBED_SIZEOF(gated_text) - length),
+                       mmgr_line_put(&formed_line_1, answers),
+                       mmgr_line_put(&formed_line_1, " 0 the stand-in reads an illegal instruction\n"),
+                       (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
+                    : (formed_line_2 = mmgr_line_over(gated_text + length, EMBED_SIZEOF(gated_text) - length),
+                       mmgr_line_put(&formed_line_2, answers), mmgr_line_put(&formed_line_2, " "),
+                       mmgr_line_decimal(&formed_line_2, OVERSEER_CARRIER_CLEARING, 1u),
+                       mmgr_line_put(&formed_line_2, " the stand-in reads R40, past the "),
+                       mmgr_line_decimal(&formed_line_2, registers, 1u),
+                       mmgr_line_put(&formed_line_2, " registers its kernel allots\n"),
+                       (void)mmgr_line_finish(&formed_line_2), (int)formed_line_2.at);
         // the line of a refusal fits the room of the refusals, and its length is not negative
-        length += ((written > 0) && ((embed_word)written < (sizeof(gated_text) - length))) ? (embed_word)written : 0u;
+        length +=
+            ((written > 0) && ((embed_word)written < (EMBED_SIZEOF(gated_text) - length))) ? (embed_word)written : 0u;
     }
     if (qry_member_append(gated_list_name, gated_text, (unsigned long long)length, QRY_ORDINARY) == 0ULL)
     {
@@ -205,31 +207,31 @@ static int overseer_carrier_gated(const char *mode, const char *list_name, const
 }
 
 // The questions of the list `list_name` of the run, read by the `keyed` or `reached` pop or the `clear` cross. Where
-// `read_name` is NULL, the call is the pop. It gives the answers of each question the block `blocked` of `blocked_size`
-// bytes. Else the call is the cross. It gives one line for each question in the read list `read_name`: the stem of its
-// answers, an operation and the encoding that it reads clear.
+// `read_name` is EMBED_NULL, the call is the pop. It gives the answers of each question the block `blocked` of
+// `blocked_size` bytes. Else the call is the cross. It gives one line for each question in the read list `read_name`:
+// the stem of its answers, an operation and the encoding that it reads clear.
 //
 // The return is 0 where the call gave each, and 1 where it did not have the list or could not give one
 static int overseer_carrier_keyed(const char *list_name, const char *read_name, const char *blocked,
                                   embed_word blocked_size)
 {
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(list_name, &list, &size, NULL))
+    if (!qry_member_blob(list_name, &list, &size, EMBED_NULL))
     {
         return 1;
     }
     char read_text[4096];
-    VerbaLinea read_line = mmgr_line_over(read_text, sizeof(read_text));
+    VerbaLinea read_line = mmgr_line_over(read_text, EMBED_SIZEOF(read_text));
     for (unsigned long long at = 0ULL; at < size;)
     {
         // Explicit cast reads the found place as the bytes of the list
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = list + at, .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word line_length = (end != NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
+        const embed_word line_length = (end != EMBED_NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
         char line[512];
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put_max(&buffer_line, (const char *)(list + at), (embed_word)((int)line_length));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -245,7 +247,7 @@ static int overseer_carrier_keyed(const char *list_name, const char *read_name, 
         {
             continue;
         }
-        if (read_name == NULL)
+        if (read_name == EMBED_NULL)
         {
             if (qry_member_append(answers, blocked, blocked_size, QRY_ORDINARY) == 0ULL)
             {
@@ -262,7 +264,7 @@ static int overseer_carrier_keyed(const char *list_name, const char *read_name, 
         mmgr_line_hex(&read_line, OVERSEER_CARRIER_CLEAR_HIGH, 16u);
         mmgr_line_ch(&read_line, '\n');
     }
-    return ((read_name == NULL) ||
+    return ((read_name == EMBED_NULL) ||
             (mmgr_line_ok(&read_line) && (qry_member_append(read_name, read_text, read_line.at, QRY_ORDINARY) != 0ULL)))
                ? 0
                : 1;
@@ -279,9 +281,9 @@ static int overseer_carrier_framed(const char *list_name)
 {
     static const unsigned int s_no_word[2] = {0u, 0u};
     static char s_answered_text[16u + (RUN_CASES_MAX * 17u)];
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(list_name, &list, &size, NULL))
+    if (!qry_member_blob(list_name, &list, &size, EMBED_NULL))
     {
         return 1;
     }
@@ -290,10 +292,10 @@ static int overseer_carrier_framed(const char *list_name)
         // Explicit cast reads the found place as the bytes of the list
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = list + at, .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word line_length = (end != NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
+        const embed_word line_length = (end != EMBED_NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
         char line[512];
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put_max(&buffer_line, (const char *)(list + at), (embed_word)((int)line_length));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -310,12 +312,12 @@ static int overseer_carrier_framed(const char *list_name)
         {
             continue;
         }
-        const unsigned char *code = NULL;
+        const unsigned char *code = EMBED_NULL;
         unsigned long long code_size = 0ULL;
-        const unsigned char *cases = NULL;
+        const unsigned char *cases = EMBED_NULL;
         unsigned long long cases_size = 0ULL;
-        if (!qry_member_blob(code_name, &code, &code_size, NULL) ||
-            !qry_member_blob(cases_name, &cases, &cases_size, NULL) ||
+        if (!qry_member_blob(code_name, &code, &code_size, EMBED_NULL) ||
+            !qry_member_blob(cases_name, &cases, &cases_size, EMBED_NULL) ||
             ((((unsigned long long)place + 1ULL) * 16ULL) > code_size))
         {
             return 1;
@@ -337,10 +339,10 @@ static int overseer_carrier_framed(const char *list_name)
             const unsigned char *const case_end =
                 (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = cases + case_at,
                                                   .bytes = (embed_word)(cases_size - case_at), .val = '\n');
-            case_at = (case_end != NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
+            case_at = (case_end != EMBED_NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
             case_count += 1u;
         }
-        VerbaLinea answered_line = mmgr_line_over(s_answered_text, sizeof(s_answered_text));
+        VerbaLinea answered_line = mmgr_line_over(s_answered_text, EMBED_SIZEOF(s_answered_text));
         mmgr_line_put(&answered_line, "answered");
         for (unsigned int thread = 0u; (thread < case_count) && (thread < RUN_CASES_MAX); thread += 1u)
         {
@@ -374,7 +376,7 @@ static int overseer_carrier_frame_halted(const char *starts_text, const char *li
     {
         return 2;
     }
-    const unsigned long long size = qry_member_gathered(OVERSEER_CARRIER_FRAMED, s_framed, sizeof(s_framed));
+    const unsigned long long size = qry_member_gathered(OVERSEER_CARRIER_FRAMED, s_framed, EMBED_SIZEOF(s_framed));
     if (size == QRY_MEMBER_UNREAD)
     {
         return 1;
@@ -386,7 +388,7 @@ static int overseer_carrier_frame_halted(const char *starts_text, const char *li
         // Explicit cast reads the found place as the bytes of the records
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = s_framed + at, .bytes = (embed_word)(size - at), .val = '\n');
-        at = (end != NULL) ? ((unsigned long long)(end - s_framed) + 1ULL) : size;
+        at = (end != EMBED_NULL) ? ((unsigned long long)(end - s_framed) + 1ULL) : size;
     }
     if (framed < starts)
     {
@@ -395,8 +397,8 @@ static int overseer_carrier_frame_halted(const char *starts_text, const char *li
                    ? 1
                    : 0;
     }
-    return (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, sizeof(OVERSEER_CARRIER_PANIC) - 1u, QRY_PANIC) ==
-            0ULL)
+    return (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, EMBED_SIZEOF(OVERSEER_CARRIER_PANIC) - 1u,
+                              QRY_PANIC) == 0ULL)
                ? 1
                : 3;
 }
@@ -407,9 +409,9 @@ static int overseer_carrier_frame_halted(const char *starts_text, const char *li
 static int overseer_carrier_answered(const char *cases_name, const char *answers_name, unsigned long long mark)
 {
     static char s_answered_text[16u + (RUN_CASES_MAX * 17u)];
-    const unsigned char *cases = NULL;
+    const unsigned char *cases = EMBED_NULL;
     unsigned long long cases_size = 0ULL;
-    if (!qry_member_blob(cases_name, &cases, &cases_size, NULL))
+    if (!qry_member_blob(cases_name, &cases, &cases_size, EMBED_NULL))
     {
         return 1;
     }
@@ -420,10 +422,10 @@ static int overseer_carrier_answered(const char *cases_name, const char *answers
         // Explicit cast reads the found place as the bytes of the cases
         const unsigned char *const case_end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = cases + case_at, .bytes = (embed_word)(cases_size - case_at), .val = '\n');
-        case_at = (case_end != NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
+        case_at = (case_end != EMBED_NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
         case_count += 1u;
     }
-    VerbaLinea answered_line = mmgr_line_over(s_answered_text, sizeof(s_answered_text));
+    VerbaLinea answered_line = mmgr_line_over(s_answered_text, EMBED_SIZEOF(s_answered_text));
     mmgr_line_put(&answered_line, "answered");
     for (unsigned int thread = 0u; (thread < case_count) && (thread < RUN_CASES_MAX); thread += 1u)
     {
@@ -447,16 +449,16 @@ static int overseer_carrier_answered(const char *cases_name, const char *answers
 static int overseer_carrier_faulting(const char *list_name, const char *refusal, unsigned long long refusal_size,
                                      const char *faulted_name)
 {
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long size = 0ULL;
-    const unsigned char *faulted = NULL;
+    const unsigned char *faulted = EMBED_NULL;
     unsigned long long faulted_size = 0ULL;
-    if (!qry_member_blob(list_name, &list, &size, NULL) ||
+    if (!qry_member_blob(list_name, &list, &size, EMBED_NULL) ||
         (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL))
     {
         return 1;
     }
-    const int after_fault = qry_member_blob(faulted_name, &faulted, &faulted_size, NULL);
+    const int after_fault = qry_member_blob(faulted_name, &faulted, &faulted_size, EMBED_NULL);
     const unsigned long long mark = after_fault ? OVERSEER_CARRIER_MARK_AFTER : OVERSEER_CARRIER_MARK_BEFORE;
     unsigned int question = 0u;
     for (unsigned long long at = 0ULL; at < size; question += 1u)
@@ -464,10 +466,10 @@ static int overseer_carrier_faulting(const char *list_name, const char *refusal,
         // Explicit cast reads the found place as the bytes of the list
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = list + at, .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word line_length = (end != NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
+        const embed_word line_length = (end != EMBED_NULL) ? (embed_word)(end - (list + at)) : (embed_word)(size - at);
         char line[512];
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put_max(&buffer_line, (const char *)(list + at), (embed_word)((int)line_length));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -516,15 +518,15 @@ static int overseer_carrier_named(const QryRecord *record, const char *name)
 static int overseer_carrier_following(const char *list_name)
 {
     QryShared *const run = qry_member_run();
-    const QryRecord *list = NULL;
+    const QryRecord *list = EMBED_NULL;
     unsigned long long place = 0ULL;
-    if ((run == NULL) || !qry_member_latest(list_name, &list, &place) ||
+    if ((run == EMBED_NULL) || !qry_member_latest(list_name, &list, &place) ||
         (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL))
     {
         return 1;
     }
     unsigned long long at = place + 1ULL;
-    while (list != NULL)
+    while (list != EMBED_NULL)
     {
         const unsigned char *const bytes = QRY_RECORD_BLOB(list);
         const unsigned long long size = list->blob_length;
@@ -534,10 +536,10 @@ static int overseer_carrier_following(const char *list_name)
             const unsigned char *const end = (const unsigned char *)EMBED_CALL(
                 memor.chr, MemoriaCfg, .src = bytes + line_at, .bytes = (embed_word)(size - line_at), .val = '\n');
             const embed_word line_length =
-                (end != NULL) ? (embed_word)(end - (bytes + line_at)) : (embed_word)(size - line_at);
+                (end != EMBED_NULL) ? (embed_word)(end - (bytes + line_at)) : (embed_word)(size - line_at);
             char line[512];
             {
-                VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+                VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
                 mmgr_line_put_max(&buffer_line, (const char *)(bytes + line_at), (embed_word)((int)line_length));
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -560,17 +562,17 @@ static int overseer_carrier_following(const char *list_name)
             return 1;
         }
         // the wait for the next round or the end, a read of the run each millisecond
-        list = NULL;
+        list = EMBED_NULL;
         int ended = 0;
-        while ((list == NULL) && !ended && qry_member_viewed_writing(run))
+        while ((list == EMBED_NULL) && !ended && qry_member_viewed_writing(run))
         {
-            const QryRecord *record = NULL;
+            const QryRecord *record = EMBED_NULL;
             if (!qry_member_read(&at, &record))
             {
                 platform_paused(1ULL);
                 continue;
             }
-            list = overseer_carrier_named(record, list_name) ? record : NULL;
+            list = overseer_carrier_named(record, list_name) ? record : EMBED_NULL;
             ended = overseer_carrier_named(record, QRY_ROUND_END);
         }
         if (ended)
@@ -601,10 +603,11 @@ static int overseer_carrier_standby_called(const char *serial, const char *place
     QryShared *const run = qry_member_run();
     const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = serial, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    unsigned long long at = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place_text, .end = NULL, .base = 10);
-    while ((run != NULL) && qry_member_viewed_writing(run))
+    unsigned long long at =
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place_text, .end = EMBED_NULL, .base = 10);
+    while ((run != EMBED_NULL) && qry_member_viewed_writing(run))
     {
-        const QryRecord *record = NULL;
+        const QryRecord *record = EMBED_NULL;
         if (!qry_member_read(&at, &record))
         {
             platform_paused(1ULL);
@@ -637,7 +640,7 @@ int program_main(int count, char **words)
         words += 3;
         count -= 3;
     }
-    else if (qry_member_run() != NULL)
+    else if (qry_member_run() != EMBED_NULL)
     {
         // a carrier that is not on standby holds what it needs from its start, and passes QRY_CARRIER_OPENED as
         // orior_cubin_run does
@@ -651,12 +654,13 @@ int program_main(int count, char **words)
     if (overseer_carrier_listed(count, words, "fault"))
     {
         // the fault carrier gates nothing, and it does not read the gated list before the round's list
-        return overseer_carrier_faulting(words[count - 1], s_faulted, sizeof(s_faulted) - 1u, OVERSEER_CARRIER_FAULTED);
+        return overseer_carrier_faulting(words[count - 1], s_faulted, EMBED_SIZEOF(s_faulted) - 1u,
+                                         OVERSEER_CARRIER_FAULTED);
     }
     if (overseer_carrier_listed(count, words, "fault_address"))
     {
         // the carrier gates nothing, and it does not read the gated list before the round's list
-        return overseer_carrier_faulting(words[count - 1], s_faulted_address, sizeof(s_faulted_address) - 1u,
+        return overseer_carrier_faulting(words[count - 1], s_faulted_address, EMBED_SIZEOF(s_faulted_address) - 1u,
                                          OVERSEER_CARRIER_FAULTED_ADDRESS);
     }
     if (overseer_carrier_listed(count, words, "frame"))
@@ -671,13 +675,13 @@ int program_main(int count, char **words)
     }
     if (overseer_carrier_listed(count, words, "keyed"))
     {
-        return overseer_carrier_keyed(words[count - 1], NULL, OVERSEER_CARRIER_KEYED,
-                                      sizeof(OVERSEER_CARRIER_KEYED) - 1u);
+        return overseer_carrier_keyed(words[count - 1], EMBED_NULL, OVERSEER_CARRIER_KEYED,
+                                      EMBED_SIZEOF(OVERSEER_CARRIER_KEYED) - 1u);
     }
     if (overseer_carrier_listed(count, words, "reached"))
     {
-        return overseer_carrier_keyed(words[count - 1], NULL, OVERSEER_CARRIER_REACHED,
-                                      sizeof(OVERSEER_CARRIER_REACHED) - 1u);
+        return overseer_carrier_keyed(words[count - 1], EMBED_NULL, OVERSEER_CARRIER_REACHED,
+                                      EMBED_SIZEOF(OVERSEER_CARRIER_REACHED) - 1u);
     }
     if ((count >= 2) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "pop", .ci = EMBED_FALSE)))
@@ -690,8 +694,9 @@ int program_main(int count, char **words)
         // the carrier does not read the gated list or the round's list. The panic answers the first question, what
         // it is
         QryShared *const run = qry_member_run();
-        if ((run == NULL) || (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL) ||
-            (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, sizeof(OVERSEER_CARRIER_PANIC) - 1u,
+        if ((run == EMBED_NULL) ||
+            (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL) ||
+            (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, EMBED_SIZEOF(OVERSEER_CARRIER_PANIC) - 1u,
                                QRY_PANIC) == 0ULL))
         {
             {
@@ -731,9 +736,10 @@ int program_main(int count, char **words)
                        .other = "clear", .ci = EMBED_FALSE))
         {
             // the empty gated list and no refusals before the read list
-            return ((run == NULL) || (count < 6) || (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
+            return ((run == EMBED_NULL) || (count < 6) ||
+                    (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
                     (qry_member_append(words[4], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
-                    (overseer_carrier_keyed(words[1], words[5], NULL, 0u) != 0))
+                    (overseer_carrier_keyed(words[1], words[5], EMBED_NULL, 0u) != 0))
                        ? 2
                        : 0;
         }
@@ -742,11 +748,13 @@ int program_main(int count, char **words)
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "illegal", .ci = EMBED_FALSE)))
         {
-            return ((run == NULL) || (count < 5)) ? 2 : overseer_carrier_gated(words[2], words[1], words[3], words[4]);
+            return ((run == EMBED_NULL) || (count < 5))
+                       ? 2
+                       : overseer_carrier_gated(words[2], words[1], words[3], words[4]);
         }
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "cross", .ci = EMBED_FALSE)) &&
-            ((run == NULL) || (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL)))
+            ((run == EMBED_NULL) || (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL)))
         {
             return 2;
         }
@@ -779,7 +787,8 @@ int program_main(int count, char **words)
         return 0;
     }
     QryShared *const run = qry_member_run();
-    if ((run == NULL) || (qry_member_append(words[first + 3], s_refused, sizeof(s_refused) - 1u, QRY_ORDINARY) == 0ULL))
+    if ((run == EMBED_NULL) ||
+        (qry_member_append(words[first + 3], s_refused, EMBED_SIZEOF(s_refused) - 1u, QRY_ORDINARY) == 0ULL))
     {
         {
             EngineNote engine_note;

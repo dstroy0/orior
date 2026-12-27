@@ -46,7 +46,7 @@ typedef struct
     char tag[CLI_DB_TAG];
 } CliDbHead;
 
-// A value of a row, `size` bytes of its text as the server wrote it, or NULL
+// A value of a row, `size` bytes of its text as the server wrote it, or EMBED_NULL
 typedef struct
 {
     const char *text;

@@ -113,7 +113,7 @@ static void many_checked(void)
         // a word of 16 bits fits a float whole
         s_places[at] = 1.0f + ((float)(state >> 16u) * (998.0f / 65536.0f));
     }
-    cli_check(filled(s_places, REDDO2D_MESH_VERTICES, 4u, NULL, 0u) &&
+    cli_check(filled(s_places, REDDO2D_MESH_VERTICES, 4u, EMBED_NULL, 0u) &&
                   (s_count == (2u + (2u * (REDDO2D_MESH_VERTICES - 4u)))) && delaunay(s_places, REDDO2D_MESH_VERTICES),
               "the most vertices of a mesh fill the square, and no vertex lies in a circle");
     const unsigned int pairs[4] = {0u, 2u, 1u, 3u};
@@ -140,28 +140,29 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     const float square[10] = {0.0f, 0.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f, 10.0f, 5.0f, 5.0f};
-    cli_check(filled(square, 4u, 4u, NULL, 0u) && (s_count == 2u), "a square gives two triangles");
-    cli_check(filled(square, 5u, 4u, NULL, 0u) && (s_count == 4u), "a vertex in its middle gives four");
+    cli_check(filled(square, 4u, 4u, EMBED_NULL, 0u) && (s_count == 2u), "a square gives two triangles");
+    cli_check(filled(square, 5u, 4u, EMBED_NULL, 0u) && (s_count == 4u), "a vertex in its middle gives four");
     const float back[8] = {0.0f, 10.0f, 10.0f, 10.0f, 10.0f, 0.0f, 0.0f, 0.0f};
-    cli_check(filled(back, 4u, 4u, NULL, 0u), "a hull of the other turn is good too");
+    cli_check(filled(back, 4u, 4u, EMBED_NULL, 0u), "a hull of the other turn is good too");
     // a kite whose long way is the edge that Delaunay does not take
     const float kite[8] = {0.0f, 0.0f, 10.0f, -2.0f, 20.0f, 0.0f, 10.0f, 2.0f};
     const unsigned int longways[2] = {2u, 0u};
-    cli_check(filled(kite, 4u, 4u, NULL, 0u) && edged(1u, 3u) && filled(kite, 4u, 4u, longways, 1u) && edged(0u, 2u),
+    cli_check(filled(kite, 4u, 4u, EMBED_NULL, 0u) && edged(1u, 3u) && filled(kite, 4u, 4u, longways, 1u) &&
+                  edged(0u, 2u),
               "a manual edge stays where Delaunay asks for the other");
     const float notch[12] = {0.0f, 0.0f, 20.0f, 0.0f, 20.0f, 20.0f, 10.0f, 5.0f, 0.0f, 20.0f, 2.0f, 10.0f};
     const unsigned int outside[2] = {2u, 4u};
-    cli_check(filled(notch, 6u, 5u, NULL, 0u) && filled(notch, 6u, 5u, outside, 1u) && !edged(2u, 4u),
+    cli_check(filled(notch, 6u, 5u, EMBED_NULL, 0u) && filled(notch, 6u, 5u, outside, 1u) && !edged(2u, 4u),
               "a concave hull keeps its notch, and a manual edge outside it does not go");
     const float flat[10] = {0.0f, 0.0f, 5.0f, 0.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f, 10.0f};
-    cli_check(filled(flat, 5u, 5u, NULL, 0u) && (s_count == 3u), "a hull takes a vertex in the middle of a side");
+    cli_check(filled(flat, 5u, 5u, EMBED_NULL, 0u) && (s_count == 3u), "a hull takes a vertex in the middle of a side");
     many_checked();
     const float out[10] = {0.0f, 0.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f, 10.0f, 15.0f, 5.0f};
     const float twice[10] = {0.0f, 0.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f, 10.0f, 10.0f, 10.0f};
     const float crossed[8] = {0.0f, 0.0f, 10.0f, 10.0f, 10.0f, 0.0f, 0.0f, 10.0f};
-    cli_check(!filled(out, 5u, 4u, NULL, 0u) && !filled(twice, 5u, 4u, NULL, 0u) &&
-                  !filled(crossed, 4u, 4u, NULL, 0u) && !filled(square, 2u, 2u, NULL, 0u) &&
-                  !filled(square, REDDO2D_MESH_VERTICES + 1u, 4u, NULL, 0u),
+    cli_check(!filled(out, 5u, 4u, EMBED_NULL, 0u) && !filled(twice, 5u, 4u, EMBED_NULL, 0u) &&
+                  !filled(crossed, 4u, 4u, EMBED_NULL, 0u) && !filled(square, 2u, 2u, EMBED_NULL, 0u) &&
+                  !filled(square, REDDO2D_MESH_VERTICES + 1u, 4u, EMBED_NULL, 0u),
               "a vertex outside, two at one place, a hull that crosses itself and a bad count are refusals");
     return cli_on_check();
 }

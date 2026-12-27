@@ -27,12 +27,12 @@ unsigned int platform_processes_list(const CapacityProcessesCtx *args)
 {
     unsigned int count = 0u;
     static int s_ids[8192];
-    const int list_entries = proc_listpids(PROC_ALL_PIDS, 0u, s_ids, (int)sizeof(s_ids));
-    for (int at = 0; (list_entries > 0) && (at < (list_entries / (int)sizeof(int))) && (count < args->capacity_u32);
-         at += 1)
+    const int list_entries = proc_listpids(PROC_ALL_PIDS, 0u, s_ids, (int)EMBED_SIZEOF(s_ids));
+    for (int at = 0;
+         (list_entries > 0) && (at < (list_entries / (int)EMBED_SIZEOF(int))) && (count < args->capacity_u32); at += 1)
     {
         struct proc_bsdinfo info;
-        if (proc_pidinfo(s_ids[at], PROC_PIDTBSDINFO, 0u, &info, (int)sizeof(info)) == (int)sizeof(info))
+        if (proc_pidinfo(s_ids[at], PROC_PIDTBSDINFO, 0u, &info, (int)EMBED_SIZEOF(info)) == (int)EMBED_SIZEOF(info))
         {
             // an id the system lists is positive
             args->processes[count].id = (unsigned int)s_ids[at];
@@ -45,7 +45,7 @@ unsigned int platform_processes_list(const CapacityProcessesCtx *args)
 
 int platform_program_own(const PathCapacityCtx *args)
 {
-    // a capacity is far below what a embed_u32 counts
+    // a capacity is far below what an embed_u32 counts
     embed_u32 size = (embed_u32)args->capacity_bytes;
     return _NSGetExecutablePath(args->path_out, &size) == 0;
 }
@@ -88,10 +88,10 @@ int raised_run(const RaisedRunCtx *args)
     // exit code of the words, which osascript prints. A script that the reader declines ends osascript with an error,
     // and prints no line
     static char s_script[(RAISED_WORDS * 2u * PATH_MAX_LEN) + 128u];
-    VerbaLinea script = {s_script, sizeof(s_script), 0ULL};
+    VerbaLinea script = {s_script, EMBED_SIZEOF(s_script), 0ULL};
     mmgr_line_put(&script, "do shell script \"");
     unsigned int count = 0u;
-    while ((count < RAISED_WORDS) && (args->words[count] != NULL))
+    while ((count < RAISED_WORDS) && (args->words[count] != EMBED_NULL))
     {
         if (count != 0u)
         {
@@ -101,15 +101,15 @@ int raised_run(const RaisedRunCtx *args)
         count += 1u;
     }
     mmgr_line_put(&script, "; echo $?\" with administrator privileges");
-    if ((args->words[count] != NULL) || (mmgr_line_finish(&script) == 0ULL))
+    if ((args->words[count] != EMBED_NULL) || (mmgr_line_finish(&script) == 0ULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("elevate.command-too-long"));
         return 0;
     }
-    const char *const words[4] = {"/usr/bin/osascript", "-e", s_script, NULL};
+    const char *const words[4] = {"/usr/bin/osascript", "-e", s_script, EMBED_NULL};
     PlatformProgram child;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
     {
         mmgr_line_put(args->err_msg, command_line_message("elevate.osascript-not-started"));
         return 0;
@@ -121,13 +121,13 @@ int raised_run(const RaisedRunCtx *args)
     {
         const unsigned long long got =
             EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &child,
-                       .piece = s_printed + used, .capacity_u64 = (sizeof(s_printed) - 1u) - used);
+                       .piece = s_printed + used, .capacity_u64 = (EMBED_SIZEOF(s_printed) - 1u) - used);
         if (got == 0ULL)
         {
             break;
         }
         // a print past the buffer keeps its end, where the code is
-        used = ((used + got) >= (sizeof(s_printed) - 1u)) ? 0ULL : (used + got);
+        used = ((used + got) >= (EMBED_SIZEOF(s_printed) - 1u)) ? 0ULL : (used + got);
     }
     s_printed[used] = '\0';
     const long long ended = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
@@ -161,7 +161,7 @@ int raised_held(void)
 
 int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
-    const char *const words[4] = {"/bin/cp", args->from_text, args->to, NULL};
+    const char *const words[4] = {"/bin/cp", args->from_text, args->to, EMBED_NULL};
     long long code = 1LL;
     if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
     {

@@ -35,7 +35,7 @@ static CliPreviewItem item_of(const CliPreviewItems *items, unsigned int at)
 {
     CliPreviewItem item = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+        .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = EMBED_SIZEOF(item)});
     return item;
 }
 
@@ -44,7 +44,7 @@ static CliPreviewBlock block_of(const CliPreviewItems *items, unsigned int at)
 {
     CliPreviewBlock block = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = items->cell, .offset = CLI_PREVIEW_BLOCK_AT(items, at), .dst = &block, .bytes = sizeof(block)});
+        .cell = items->cell, .offset = CLI_PREVIEW_BLOCK_AT(items, at), .dst = &block, .bytes = EMBED_SIZEOF(block)});
     return block;
 }
 
@@ -56,7 +56,7 @@ static int text_reads(const CliPreviewItems *items, unsigned int at, unsigned in
 }
 
 // the item of `items` that is a run of text reading `text` whole: a copy of its row, located until the next is read,
-// or NULL where none is
+// or EMBED_NULL where none is
 static const CliPreviewItem *run_reading(const CliPreviewItems *items, const char *text)
 {
     static CliPreviewItem s_run;
@@ -70,7 +70,7 @@ static const CliPreviewItem *run_reading(const CliPreviewItems *items, const cha
             return &s_run;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // how many items of `items` are of the type `type` with the role `role` and the stroke `stroke`
@@ -96,11 +96,11 @@ static void positioned(const char *text, CliPreviewItems *items)
 // the cells of `items` released
 static void released(CliPreviewItems *items)
 {
-    if (items->cell != NULL)
+    if (items->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(items->cell, g_preview_owner);
     }
-    if (items->text_cell != NULL)
+    if (items->text_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(items->text_cell, g_preview_owner);
     }
@@ -301,7 +301,7 @@ void test_an_image_an_autolink_and_a_bracket_that_is_neither(void)
 void test_a_word_wider_than_its_line_a_control_character_and_a_tab_in_code_fit(void)
 {
     static char s_text[1024];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int at = 0u; at < 300u; at += 1u)
     {
         mmgr_line_ch(&line, (char)('a' + (at % 26u)));
@@ -321,7 +321,7 @@ void test_a_layout_with_no_cell_for_its_items_positions_nothing(void)
     for (unsigned long long size = 1ULL << 32u; (size >= 16ULL) && (held < (1u << 14u));)
     {
         const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(size, g_checks_owner);
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             size /= 2ULL;
             continue;

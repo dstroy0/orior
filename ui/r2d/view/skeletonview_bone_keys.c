@@ -142,7 +142,8 @@ unsigned int skeletonview_bone_keys_press(const SkeletonviewCtx *args)
     }
     if (at == R2D_SKELETONVIEW_BONE_KEYING)
     {
-        return EMBED_CALL(r2d_skeleton_bone_keys.keyed, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_bone_keys.keyed, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED
+                                                                                                 : WORK_TAKEN;
     }
     if ((at == R2D_SKELETONVIEW_BONE_ICON) || (at == R2D_SKELETONVIEW_BONE_COLOR))
     {

@@ -36,8 +36,8 @@ static void png_art_dotted(char *text, unsigned int length, char from)
     while (at < length)
     {
         const char *const found =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = (uint8_t)from);
-        if (found == NULL)
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = (embed_u8)from);
+        if (found == EMBED_NULL)
         {
             return;
         }
@@ -66,8 +66,8 @@ unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args)
     // the digits after the last `_` of the path, where nothing but digits follows it, give the index
     const char *const mark = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = body, .byte = '_');
     // the mark lies inside the path
-    const unsigned int mark_at = (mark != NULL) ? (unsigned int)(mark - path) : body;
-    const unsigned int digits = (mark != NULL) ? (body - mark_at - 1u) : 0u;
+    const unsigned int mark_at = (mark != EMBED_NULL) ? (unsigned int)(mark - path) : body;
+    const unsigned int digits = (mark != EMBED_NULL) ? (body - mark_at - 1u) : 0u;
     const unsigned int framed = (digits != 0u) && (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = path + mark_at + 1u,
                                                               .cap = digits, .other = s_decimal) == (embed_word)digits);
     if ((framed == 1u) && (digits > REDDO2D_PNG_INDEX_DIGITS))
@@ -80,7 +80,7 @@ unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args)
         return REDDO2D_TEXT_LONG;
     }
     Reddo2dPngPart *const part = args->part_out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = 0, .bytes = sizeof(*part));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = 0, .bytes = EMBED_SIZEOF(*part));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->name, .src = path, .bytes = name_length);
     png_art_dotted(part->name, name_length, '/');
     png_art_dotted(part->name, name_length, '\\');
@@ -89,14 +89,14 @@ unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args)
         EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = part->name, .cap = name_length, .other = "..", .other_len = 2u);
     if (empty_link == 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = 0, .bytes = sizeof(*part));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = 0, .bytes = EMBED_SIZEOF(*part));
         return REDDO2D_UNKNOWN;
     }
     char number[REDDO2D_PNG_INDEX_DIGITS + 1u] = {0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = path + mark_at + 1u, .bytes = (framed == 1u) ? digits : 0u);
     // an index of REDDO2D_PNG_INDEX_DIGITS digits lies far inside an embed_i32
-    part->index = (framed == 1u) ? (embed_i32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL,
-                                                         .base = 10u)
+    part->index = (framed == 1u) ? (embed_i32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number,
+                                                         .end = EMBED_NULL, .base = 10u)
                                  : -1;
     part->file = args->file;
     return REDDO2D_READ;
@@ -108,13 +108,13 @@ unsigned int reddo2d_png_parts_sorted(const Reddo2dPngArtCfg *args)
     const unsigned int count = args->count;
     if (count >= 2u)
     {
-        void *const spare =
-            g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(Reddo2dPngPart), args->owner);
-        if (spare == NULL)
+        void *const spare = g_platform_guard->temporary_buf_alloc(
+            (unsigned long long)count * EMBED_SIZEOF(Reddo2dPngPart), args->owner);
+        if (spare == EMBED_NULL)
         {
             return REDDO2D_NO_CELL;
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = parts, .bytes = sizeof(Reddo2dPngPart), .scratch = spare,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = parts, .bytes = EMBED_SIZEOF(Reddo2dPngPart), .scratch = spare,
                          .count = count, .order = png_part_order);
         g_platform_guard->buf_release(spare, args->owner);
     }
@@ -141,7 +141,7 @@ unsigned int reddo2d_png_part_found(const Reddo2dPngArtCfg *args)
         return REDDO2D_NONE;
     }
     Reddo2dPngPart key;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = EMBED_SIZEOF(key));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.name, .src = args->name, .bytes = length);
     key.index = args->index;
     unsigned int low = 0u;
@@ -201,11 +201,11 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
     }
     Raster *const raster = args->raster_out;
     // the pixels of a PNG of art are far inside the range of a size
-    const embed_word bytes_of = (embed_word)pixels * sizeof(Color);
+    const embed_word bytes_of = (embed_word)pixels * EMBED_SIZEOF(Color);
     *raster =
         (Raster){.pixels = (args->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes_of, args->owner)
                                                     : g_platform_guard->temporary_buf_alloc(bytes_of, args->owner)};
-    if (raster->pixels == NULL)
+    if (raster->pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -215,7 +215,7 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
     if (answer != PNG_READ)
     {
         g_platform_guard->buf_release(raster->pixels, args->owner);
-        raster->pixels = NULL;
+        raster->pixels = EMBED_NULL;
     }
     return (answer == PNG_READ) ? REDDO2D_READ : ((answer == PNG_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_NUMBER);
 }

@@ -23,9 +23,9 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
 {
     const unsigned long long frames = scene->frames;
     unsigned long long clipped = 0ULL;
-    int ok = sim_render(results, scene, camera, device->lanes, NULL, NULL, &clipped);
+    int ok = sim_render(results, scene, camera, device->lanes, EMBED_NULL, EMBED_NULL, &clipped);
     sim_check(results, ok && (clipped == 0ULL), "the scene's frames render with nothing clipped");
-    const embed_word frame_bytes = (embed_word)(frames * TRACK_SAMPLES) * sizeof(unsigned short);
+    const embed_word frame_bytes = (embed_word)(frames * TRACK_SAMPLES) * EMBED_SIZEOF(unsigned short);
     ok =
         ok && (clipped == 0ULL) &&
         sim_status_check(results, !platform_device_crossed_out(host->lanes, device->lanes, frame_bytes), "frames read");
@@ -48,11 +48,11 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
               "every frame's floor 2 equals the host's two-level lifting at every coefficient");
 
     // the planes of every frame, arranged once
-    ok = ok && sim_status_check(
-                   results,
-                   !platform_device_crossed_into(device->floors, host->floors,
-                                                 (embed_word)(frames * TRACK_FLOOR_VALUES) * sizeof(unsigned short)),
-                   "floors write");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_into(device->floors, host->floors,
+                                                              (embed_word)(frames * TRACK_FLOOR_VALUES) *
+                                                                  EMBED_SIZEOF(unsigned short)),
+                                "floors write");
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
     {
         // floor 2's values fill whole blocks, far fewer than 2^31
@@ -65,7 +65,7 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
          sim_status_check(
              results,
              !platform_device_crossed_out(host->planes, device->planes,
-                                          (embed_word)(frames * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int)),
+                                          (embed_word)(frames * TRACK_BITS * TRACK_WORDS) * EMBED_SIZEOF(unsigned int)),
              "planes read");
     unsigned long long bits_matched = 0ULL;
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
@@ -103,7 +103,7 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
                 for (unsigned int delta = 0u; delta < deltas; delta += 1u)
                 {
                     TrackQuery *const query = &host->queries[count];
-                    EMBED_CALL(memor.set, MemoriaCfg, .dst = query, .bytes = sizeof(*query), .val = 0);
+                    EMBED_CALL(memor.set, MemoriaCfg, .dst = query, .bytes = EMBED_SIZEOF(*query), .val = 0);
                     // frame t + stride is below the scene's frame count, far under 2^32
                     query->frame = (unsigned int)(frame + stride);
                     for (unsigned int cell = 0u; cell < TRACK_PATCH_MAX; cell += 1u)
@@ -127,7 +127,7 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
                         const unsigned int value = host->floors[(frame * TRACK_FLOOR_VALUES) + place];
                         const unsigned int range = s_track_deltas[delta];
                         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = query->step[query->count], .src = step,
-                                   .bytes = sizeof(step));
+                                   .bytes = EMBED_SIZEOF(step));
                         query->low[query->count] = (value > range) ? (value - range) : 0u;
                         query->high[query->count] =
                             ((TRACK_VALUE_MAX - value) > range) ? (value + range) : TRACK_VALUE_MAX;
@@ -145,22 +145,23 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
     }
     ok = ok && sim_status_check(results,
                                 !platform_device_crossed_into(device->queries, host->queries,
-                                                              (embed_word)count * sizeof(TrackQuery)),
+                                                              (embed_word)count * EMBED_SIZEOF(TrackQuery)),
                                 "queries write");
     if (ok && (count != 0u))
     {
         PLATFORM_DEVICE_LAUNCH(track_query_kernel, count, (unsigned int)TRACK_WORDS, 0u, device->planes,
                                device->queries, device->candidates, device->reads);
-        ok = sim_status_check(results, !platform_device_waited(), "query launch") &&
-             sim_status_check(results, !platform_device_waited(), "query run") &&
-             sim_status_check(results,
-                              !platform_device_crossed_out(host->candidates, device->candidates,
-                                                           (embed_word)count * TRACK_WORDS * sizeof(unsigned int)),
-                              "candidates read") &&
-             sim_status_check(results,
-                              !platform_device_crossed_out(host->reads, device->reads,
-                                                           (embed_word)count * TRACK_WORDS * sizeof(unsigned int)),
-                              "reads read");
+        ok =
+            sim_status_check(results, !platform_device_waited(), "query launch") &&
+            sim_status_check(results, !platform_device_waited(), "query run") &&
+            sim_status_check(results,
+                             !platform_device_crossed_out(host->candidates, device->candidates,
+                                                          (embed_word)count * TRACK_WORDS * EMBED_SIZEOF(unsigned int)),
+                             "candidates read") &&
+            sim_status_check(results,
+                             !platform_device_crossed_out(host->reads, device->reads,
+                                                          (embed_word)count * TRACK_WORDS * EMBED_SIZEOF(unsigned int)),
+                             "reads read");
     }
 
     // every candidate set against the host's scan, then graded by the body's path
@@ -266,14 +267,14 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
 static unsigned long long track_declared(void)
 {
     SimScene widest;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = EMBED_SIZEOF(widest), .val = 0);
     widest.frames = TRACK_FRAMES_MAX;
     widest.bodies = TRACK_BODIES_MAX;
-    return platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_SAMPLES * sizeof(unsigned short)) +
-           platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES * sizeof(unsigned short)) +
-           platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS * sizeof(unsigned int)) +
-           platform_cell_bytes(TRACK_QUERIES_MAX * sizeof(TrackQuery)) +
-           (2ULL * platform_cell_bytes(TRACK_QUERIES_MAX * TRACK_WORDS * sizeof(unsigned int))) +
+    return platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_SAMPLES * EMBED_SIZEOF(unsigned short)) +
+           platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES * EMBED_SIZEOF(unsigned short)) +
+           platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(TRACK_QUERIES_MAX * EMBED_SIZEOF(TrackQuery)) +
+           (2ULL * platform_cell_bytes(TRACK_QUERIES_MAX * TRACK_WORDS * EMBED_SIZEOF(unsigned int))) +
            tower_reserve_bytes(TRACK_SAMPLES) + sim_render_bytes(&widest, 0);
 }
 
@@ -288,80 +289,81 @@ int program_main(int count, char **arguments)
     SimResults results;
     sim_open(&results, line_buffer);
     TrackHost host;
-    host.lanes =
-        (unsigned short *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short),
+    host.lanes = (unsigned short *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_SAMPLES) *
+                                                           EMBED_SIZEOF(unsigned short),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.crystal = (int *)platform_cell_taken((embed_word)TRACK_SAMPLES * EMBED_SIZEOF(int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.crystal = (int *)platform_cell_taken((embed_word)TRACK_SAMPLES * sizeof(int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    host.corner = (int *)platform_cell_taken((embed_word)TRACK_FLOOR_VALUES * sizeof(int),
+    host.corner = (int *)platform_cell_taken((embed_word)TRACK_FLOOR_VALUES * EMBED_SIZEOF(int),
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.floors = (unsigned short *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) *
-                                                            sizeof(unsigned short),
+                                                            EMBED_SIZEOF(unsigned short),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.work = (long long *)platform_cell_taken((embed_word)TRACK_SAMPLES * sizeof(long long),
+    host.work = (long long *)platform_cell_taken((embed_word)TRACK_SAMPLES * EMBED_SIZEOF(long long),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.before = (long long *)platform_cell_taken((embed_word)TRACK_SAMPLES * sizeof(long long),
+    host.before = (long long *)platform_cell_taken((embed_word)TRACK_SAMPLES * EMBED_SIZEOF(long long),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.floor_host = (long long *)platform_cell_taken((embed_word)TRACK_FLOOR_VALUES * sizeof(long long),
+    host.floor_host = (long long *)platform_cell_taken((embed_word)TRACK_FLOOR_VALUES * EMBED_SIZEOF(long long),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.planes = (unsigned int *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) *
-                                                          sizeof(unsigned int),
+                                                          EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.queries = (TrackQuery *)platform_cell_taken((embed_word)TRACK_QUERIES_MAX * sizeof(TrackQuery),
+    host.queries = (TrackQuery *)platform_cell_taken((embed_word)TRACK_QUERIES_MAX * EMBED_SIZEOF(TrackQuery),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.truths = (TrackTruth *)platform_cell_taken((embed_word)TRACK_QUERIES_MAX * sizeof(TrackTruth),
+    host.truths = (TrackTruth *)platform_cell_taken((embed_word)TRACK_QUERIES_MAX * EMBED_SIZEOF(TrackTruth),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.candidates =
-        (unsigned int *)platform_cell_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.reads =
-        (unsigned int *)platform_cell_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.expected = (unsigned int *)platform_cell_taken((embed_word)TRACK_WORDS * sizeof(unsigned int),
+    host.expected = (unsigned int *)platform_cell_taken((embed_word)TRACK_WORDS * EMBED_SIZEOF(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (host.lanes != NULL) && (host.crystal != NULL) && (host.corner != NULL) && (host.floors != NULL) &&
-             (host.work != NULL) && (host.before != NULL) && (host.floor_host != NULL) && (host.planes != NULL) &&
-             (host.queries != NULL) && (host.truths != NULL) && (host.candidates != NULL) && (host.reads != NULL) &&
-             (host.expected != NULL);
+    int ok = (host.lanes != EMBED_NULL) && (host.crystal != EMBED_NULL) && (host.corner != EMBED_NULL) &&
+             (host.floors != EMBED_NULL) && (host.work != EMBED_NULL) && (host.before != EMBED_NULL) &&
+             (host.floor_host != EMBED_NULL) && (host.planes != EMBED_NULL) && (host.queries != EMBED_NULL) &&
+             (host.truths != EMBED_NULL) && (host.candidates != EMBED_NULL) && (host.reads != EMBED_NULL) &&
+             (host.expected != EMBED_NULL);
     sim_check(&results, ok, "the host buffers are allocated");
     ok = ok && sim_job_submit(&results, "floor_track", count, arguments, track_declared());
     TrackDevice device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
     ok = ok &&
          sim_status_check(
              &results,
-             !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short),
+             !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * EMBED_SIZEOF(unsigned short),
                                          platform_place_g_program_owner, 1, (void **)&device.lanes),
              "device frames") &&
-         sim_status_check(
-             &results,
-             !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short),
-                                         platform_place_g_program_owner, 1, (void **)&device.floors),
-             "device floors") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) *
+                                                          EMBED_SIZEOF(unsigned short),
+                                                      platform_place_g_program_owner, 1, (void **)&device.floors),
+                          "device floors") &&
          sim_status_check(&results,
                           !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) *
-                                                          sizeof(unsigned int),
+                                                          EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&device.planes),
                           "device planes") &&
          sim_status_check(&results,
-                          !platform_device_room_taken((embed_word)TRACK_QUERIES_MAX * sizeof(TrackQuery),
+                          !platform_device_room_taken((embed_word)TRACK_QUERIES_MAX * EMBED_SIZEOF(TrackQuery),
                                                       platform_place_g_program_owner, 1, (void **)&device.queries),
                           "device queries") &&
          sim_status_check(
              &results,
-             !platform_device_room_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+             !platform_device_room_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * EMBED_SIZEOF(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device.candidates),
              "device candidates") &&
          sim_status_check(
              &results,
-             !platform_device_room_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+             !platform_device_room_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * EMBED_SIZEOF(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device.reads),
              "device reads");
 
     // the control: every body a floor-2 cell a frame, no noise, no ramp, no pattern. Floor 2 translates exactly
     SimBody control_body[TRACK_CONTROL_BODIES];
     SimScene control;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &control, .bytes = sizeof(control), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &control, .bytes = EMBED_SIZEOF(control), .val = 0);
     control.frames = TRACK_CONTROL_FRAMES;
     control.extent[0] = TRACK_SIDE;
     control.extent[1] = TRACK_SIDE;
@@ -371,12 +373,12 @@ int program_main(int count, char **arguments)
     track_control_bodies(control_body, TRACK_CONTROL_FRAMES);
     control.body = control_body;
     SimCamera still;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &still, .bytes = sizeof(still), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &still, .bytes = EMBED_SIZEOF(still), .val = 0);
     still.key = TRACK_KEY;
     still.offset = 100ULL;
     still.gain = 1ULL;
     TrackSetting control_settings[TRACK_PATCHES][TRACK_DELTAS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = control_settings, .bytes = sizeof(control_settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = control_settings, .bytes = EMBED_SIZEOF(control_settings), .val = 0);
     ok = ok && track_scene(&results, "control, a cell a frame, no noise", &control, &still, 1ULL, &host, &device,
                            control_settings, 1u);
     sim_check(&results,
@@ -387,7 +389,7 @@ int program_main(int count, char **arguments)
     // the camera law: bodies a voxel a frame, shot and read noise, the ramp and the fixed pattern
     SimBody camera_body[TRACK_CAMERA_BODIES];
     SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = EMBED_SIZEOF(scene), .val = 0);
     scene.frames = TRACK_CAMERA_FRAMES;
     scene.extent[0] = TRACK_SIDE;
     scene.extent[1] = TRACK_SIDE;
@@ -401,7 +403,7 @@ int program_main(int count, char **arguments)
     sim_founders_draw(&draws, &scene, camera_body, TRACK_CAMERA_BODIES);
     scene.body = camera_body;
     SimCamera camera;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = sizeof(camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = EMBED_SIZEOF(camera), .val = 0);
     camera.key = TRACK_KEY;
     camera.offset = 100ULL;
     camera.gain = 1ULL;
@@ -409,26 +411,26 @@ int program_main(int count, char **arguments)
     camera.pattern_range = 8ULL;
     camera.shot = 1ULL;
     TrackSetting camera_settings[TRACK_PATCHES][TRACK_DELTAS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera_settings, .bytes = sizeof(camera_settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera_settings, .bytes = EMBED_SIZEOF(camera_settings), .val = 0);
     ok = ok && track_scene(&results, "camera law, a voxel a frame", &scene, &camera, 1ULL, &host, &device,
                            camera_settings, TRACK_DELTAS);
     // the floor's own time step: over 2^2 frames a body moving a whole voxel a frame moves whole floor-2 cells
     TrackSetting floor_step_settings[TRACK_PATCHES][TRACK_DELTAS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = floor_step_settings, .bytes = sizeof(floor_step_settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = floor_step_settings, .bytes = EMBED_SIZEOF(floor_step_settings), .val = 0);
     ok = ok && track_scene(&results, "camera law, a voxel a frame", &scene, &camera, (unsigned long long)TRACK_CELL,
                            &host, &device, floor_step_settings, TRACK_DELTAS);
     // the same bodies with no noise, ramp or pattern: what the time step of the floor leaves with no noise
     SimScene quiet = scene;
     quiet.ramp = 0ULL;
     TrackSetting quiet_settings[TRACK_PATCHES][TRACK_DELTAS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = quiet_settings, .bytes = sizeof(quiet_settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = quiet_settings, .bytes = EMBED_SIZEOF(quiet_settings), .val = 0);
     ok = ok && track_scene(&results, "the camera law's bodies, no noise", &quiet, &still,
                            (unsigned long long)TRACK_CELL, &host, &device, quiet_settings, TRACK_DELTAS);
 
     // the first three of those bodies spread along z. No body reaches another's footprint, with the camera's noise
     // and without it
     SimBody sparse_body[TRACK_SPARSE_BODIES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sparse_body, .src = camera_body, .bytes = sizeof(sparse_body));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sparse_body, .src = camera_body, .bytes = EMBED_SIZEOF(sparse_body));
     for (unsigned int index = 0u; index < TRACK_SPARSE_BODIES; index += 1u)
     {
         sparse_body[index].center[0] = TRACK_SPARSE_FIRST_Z + ((long long)index * TRACK_SPARSE_Z_STEP);
@@ -437,13 +439,14 @@ int program_main(int count, char **arguments)
     sparse.bodies = TRACK_SPARSE_BODIES;
     sparse.body = sparse_body;
     TrackSetting sparse_settings[TRACK_PATCHES][TRACK_DELTAS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sparse_settings, .bytes = sizeof(sparse_settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sparse_settings, .bytes = EMBED_SIZEOF(sparse_settings), .val = 0);
     ok = ok && track_scene(&results, "three bodies apart, camera law", &sparse, &camera, (unsigned long long)TRACK_CELL,
                            &host, &device, sparse_settings, TRACK_DELTAS);
     SimScene sparse_quiet = sparse;
     sparse_quiet.ramp = 0ULL;
     TrackSetting sparse_quiet_settings[TRACK_PATCHES][TRACK_DELTAS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sparse_quiet_settings, .bytes = sizeof(sparse_quiet_settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sparse_quiet_settings, .bytes = EMBED_SIZEOF(sparse_quiet_settings),
+               .val = 0);
     ok = ok && track_scene(&results, "three bodies apart, no noise", &sparse_quiet, &still,
                            (unsigned long long)TRACK_CELL, &host, &device, sparse_quiet_settings, TRACK_DELTAS);
     mmgr_line_put(&results.line, "  clear steps among the three, no noise: ");

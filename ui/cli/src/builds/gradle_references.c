@@ -144,7 +144,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     const unsigned long long *to = args->to_read;
     const char *const text = args->script->text;
     unsigned int section = 0u;
-    const char *type = NULL;
+    const char *type = EMBED_NULL;
     unsigned int path_from = 0u;
     EMBED_CALL(references_section_get, GradleReferencesCtx, .word_text = text + from[0], .size = to[0] - from[0],
                .section = &section, .type = &type, .path_from = &path_from);
@@ -165,7 +165,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
         {
             continue;
         }
-        VerbaLinea known = {known_text, sizeof(known_text), 0ULL};
+        VerbaLinea known = {known_text, EMBED_SIZEOF(known_text), 0ULL};
         EMBED_CALL(cli_version_catalog_size_out_alias_internal.versions_accessor, CliVersionCatalogSizeOutAliasCtx,
                    .alias = args->aliases->text + alias->alias_at, .size = alias->alias_size, .out = &known);
         if ((known.at == path_size) &&
@@ -191,7 +191,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     const unsigned long long capacity = args->aliases->used + 1ULL;
     char *const accessors = g_platform_guard->temporary_buf_alloc(capacity, g_gradle_owner);
     unsigned long long used = 0ULL;
-    for (unsigned int at = 0u; (accessors != NULL) && (at < args->aliases->count); at += 1u)
+    for (unsigned int at = 0u; (accessors != EMBED_NULL) && (at < args->aliases->count); at += 1u)
     {
         const CliVersionsAlias *const alias = &args->aliases->alias[at];
         VerbaLinea known = {accessors + used, capacity - used, 0ULL};

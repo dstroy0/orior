@@ -21,7 +21,7 @@
 #define CASMI_PARQUET_MAGIC "PAR1"
 #define CASMI_PARQUET_MAGIC_BYTES 4u
 
-_Static_assert(CASMI_PARQUET_MAGIC_BYTES == (sizeof(CASMI_PARQUET_MAGIC) - 1u),
+_Static_assert(CASMI_PARQUET_MAGIC_BYTES == (EMBED_SIZEOF(CASMI_PARQUET_MAGIC) - 1u),
                "CASMI_PARQUET_MAGIC_BYTES: must count the bytes of CASMI_PARQUET_MAGIC without its terminator");
 
 /** The trailer: a little-endian footer length and the closing magic. */
@@ -78,7 +78,7 @@ _Static_assert((7u * (CASMI_THRIFT_VARINT_BYTES_MAX - 1u)) < 64u,
 /** The widest level or dictionary index the hybrid decoder carries, in bits. */
 #define CASMI_PARQUET_HYBRID_BITS_MAX 32u
 
-_Static_assert(CASMI_PARQUET_HYBRID_BITS_MAX <= (sizeof(unsigned int) * 8),
+_Static_assert(CASMI_PARQUET_HYBRID_BITS_MAX <= (EMBED_SIZEOF(unsigned int) * 8),
                "CASMI_PARQUET_HYBRID_BITS_MAX: a decoded level or index must fit the unsigned int it is stored in");
 _Static_assert((CASMI_PARQUET_HYBRID_BITS_MAX + 7u) <= 64u,
                "CASMI_PARQUET_HYBRID_BITS_MAX: a bit-packed value plus its 7-bit offset must fit one 64-bit window");
@@ -404,7 +404,7 @@ CASMI_ALWAYS_INLINE void parquet_value_skip(ParquetCursor *cursor, unsigned int 
 CASMI_ALWAYS_INLINE int parquet_range_read(const ParquetFileRange *range)
 {
     PlatformFile *const file = platform_file_open(range->path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -420,7 +420,7 @@ CASMI_ALWAYS_INLINE int parquet_range_read(const ParquetFileRange *range)
 CASMI_ALWAYS_INLINE long long parquet_file_size_read(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -478,7 +478,7 @@ CASMI_ALWAYS_INLINE int parquet_schema_element_read(ParquetCursor *cursor, Casmi
     unsigned long long fixed_bytes = 0ULL;
     unsigned long long repetition_type = CASMI_PARQUET_REQUIRED;
     unsigned long long children = 0ULL;
-    const unsigned char *name = NULL;
+    const unsigned char *name = EMBED_NULL;
     unsigned long long name_bytes = 0ULL;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
@@ -532,7 +532,7 @@ CASMI_ALWAYS_INLINE int parquet_schema_element_read(ParquetCursor *cursor, Casmi
     const unsigned int repetition = parent->repetition_max + ((repetition_type == CASMI_PARQUET_REPEATED) ? 1u : 0u);
     const unsigned long long separator = (parent->path_bytes == 0ULL) ? 0ULL : 1ULL;
     const unsigned long long path_bytes = parent->path_bytes + separator + name_bytes;
-    if ((name == NULL) || (path_bytes >= CASMI_PARQUET_PATH_BYTES))
+    if ((name == EMBED_NULL) || (path_bytes >= CASMI_PARQUET_PATH_BYTES))
     {
         return 0;
     }
@@ -836,25 +836,25 @@ CASMI_ALWAYS_INLINE long long parquet_footer_decode(const CasmiParquetFooterRead
     }
     unsigned char *const footer_text =
         platform_cell_taken(footer_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (footer_text == NULL)
+    if (footer_text == EMBED_NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
     // The footer is decoded into a local copy first; a refusal leaves the caller's footer untouched.
     CasmiParquetFooter *const decoded =
-        platform_cell_taken(sizeof(*decoded), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken(EMBED_SIZEOF(*decoded), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const ParquetFileRange footer_range = {args->path, file_size - CASMI_PARQUET_TRAILER_BYTES - footer_bytes,
                                            footer_bytes, footer_text};
     ParquetCursor cursor = {footer_text, footer_bytes, 0ULL, 0u};
-    int good = (decoded != NULL) && parquet_range_read(&footer_range);
+    int good = (decoded != EMBED_NULL) && parquet_range_read(&footer_range);
     if (good)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = decoded, .bytes = sizeof(*decoded), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = decoded, .bytes = EMBED_SIZEOF(*decoded), .val = 0);
         good = parquet_file_metadata_read(&cursor, decoded) && !cursor.broken;
     }
     if (good)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->footer, .src = decoded, .bytes = sizeof(*decoded));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->footer, .src = decoded, .bytes = EMBED_SIZEOF(*decoded));
     }
     platform_cell_released(decoded, platform_place_g_program_owner);
     platform_cell_released(footer_text, platform_place_g_program_owner);
@@ -1007,7 +1007,7 @@ CASMI_ALWAYS_INLINE unsigned int parquet_level_width_measure(unsigned int max)
 CASMI_ALWAYS_INLINE int parquet_page_header_read(ParquetCursor *cursor, ParquetPageHeader *header)
 {
     long long field_id = 0LL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = sizeof(*header), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = EMBED_SIZEOF(*header), .val = 0);
     header->values_compressed = 1u;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
@@ -1172,7 +1172,7 @@ CASMI_ALWAYS_INLINE int parquet_levels_v1_decode(ParquetCursor *page, unsigned i
 {
     if (level_max == 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = level_count * sizeof(*out), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = level_count * EMBED_SIZEOF(*out), .val = 0);
         return 1;
     }
     if ((page->byte_count - page->position) < 4ULL)
@@ -1366,7 +1366,7 @@ CASMI_ALWAYS_INLINE int parquet_data_page_decode(ParquetColumnWalk *walk, const 
         if (walk->leaf->repetition_max == 0u)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = walk->repetition_level,
-                       .bytes = header->level_count * sizeof(*walk->repetition_level), .val = 0);
+                       .bytes = header->level_count * EMBED_SIZEOF(*walk->repetition_level), .val = 0);
         }
         else if (!parquet_hybrid_decode(&repetition))
         {
@@ -1375,7 +1375,7 @@ CASMI_ALWAYS_INLINE int parquet_data_page_decode(ParquetColumnWalk *walk, const 
         if (walk->leaf->definition_max == 0u)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = walk->definition_level,
-                       .bytes = header->level_count * sizeof(*walk->definition_level), .val = 0);
+                       .bytes = header->level_count * EMBED_SIZEOF(*walk->definition_level), .val = 0);
         }
         else if (!parquet_hybrid_decode(&definition))
         {

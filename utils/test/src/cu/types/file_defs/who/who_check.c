@@ -57,7 +57,7 @@ int program_main(int count, char **words)
     check_that(here.time != 0ULL, "and gives the time");
 
     char code[WHO_CODE_CHARACTERS + 1u];
-    who_code(here, code, sizeof(code));
+    who_code(here, code, EMBED_SIZEOF(code));
     Who again;
     check_that(who_read(code, &again) && (again.source == here.source) && (again.line == here.line) &&
                    (again.program == here.program) && (again.time == here.time),
@@ -67,25 +67,25 @@ int program_main(int count, char **words)
     char named[2400];
     char expected[128];
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, "utils/test/src/cu/types/file_defs/who/who_check.c:");
         mmgr_line_decimal(&buffer_line, line, 1u);
         mmgr_line_put(&buffer_line, " ");
         (void)mmgr_line_finish(&buffer_line);
     }
-    check_that(who_named(here, named, sizeof(named)) &&
+    check_that(who_named(here, named, EMBED_SIZEOF(named)) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = expected, .ci = EMBED_FALSE)),
                "a who named gives this file's path and line");
     char program[160];
     {
-        VerbaLinea buffer_line = mmgr_line_over(program, sizeof(program));
+        VerbaLinea buffer_line = mmgr_line_over(program, EMBED_SIZEOF(program));
         mmgr_line_put(&buffer_line, " utils/test/src/cu/types/file_defs/who/who_check.c ");
         mmgr_line_decimal(&buffer_line, here.time, 1u);
         (void)mmgr_line_finish(&buffer_line);
     }
     check_that(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                          .other = program, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL,
+                          .other = program, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL,
                "and the program's source, and the time");
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -99,14 +99,14 @@ int program_main(int count, char **words)
 
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/who_check.txt");
         (void)mmgr_line_finish(&buffer_line);
     }
     check_that(qry_member_filed(path, "who\n", 4u) != 0ULL, "a file is written through the run's writer");
     qry_member_settled();
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     check_that(qry_member_file_blob(path, &bytes, &size) && (size == 4u) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = "who\n", .bytes = 4u) == 0),

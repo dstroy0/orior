@@ -75,7 +75,7 @@ const BenchArm BENCH_ARMS[] = {
 };
 
 /** @brief How many arms BENCH_ARMS holds. */
-const embed_word BENCH_ARM_COUNT = sizeof(BENCH_ARMS) / sizeof(BENCH_ARMS[0]);
+const embed_word BENCH_ARM_COUNT = EMBED_SIZEOF(BENCH_ARMS) / EMBED_SIZEOF(BENCH_ARMS[0]);
 
 /**
  * @brief Timed rounds per arm, interleaved across arms.
@@ -154,10 +154,10 @@ void parameters_from_header(CudaScanParameters *parameters, const embed_u8 *head
 {
     Sha256State midstate;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = parameters, .bytes = sizeof(*parameters), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = parameters, .bytes = EMBED_SIZEOF(*parameters), .val = 0);
     sha256_header_midstate(&midstate, header);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parameters->midstate, .src = midstate.word,
-               .bytes = sizeof(parameters->midstate));
+               .bytes = EMBED_SIZEOF(parameters->midstate));
 
     parameters->merkle_root_tail = schedule_word_from_header(header + 64u);
     parameters->ntime = schedule_word_from_header(header + 68u);
@@ -196,7 +196,7 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
     {
         char name[REPORT_NAME_BYTES];
         {
-            VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea text_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&text_line, arm.name);
             mmgr_line_put(&text_line, ": device scan of ");
             mmgr_line_put(&text_line, description);
@@ -217,7 +217,7 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
     char name[REPORT_NAME_BYTES];
     char detail[REPORT_NAME_BYTES];
     {
-        VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea text_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&text_line, arm.name);
         mmgr_line_put(&text_line, ": finds nonce of ");
         mmgr_line_put(&text_line, description);
@@ -226,7 +226,7 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
     if (found_count != 0u)
     {
         {
-            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
             mmgr_line_put(&text_line, "found ");
             mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((unsigned)found_count), 1u);
             mmgr_line_put(&text_line, " winner(s), none matching");
@@ -236,7 +236,7 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
     else
     {
         {
-            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
             mmgr_line_put(&text_line, "FALSE NEGATIVE: no nonce found in a window containing one");
             (void)mmgr_line_finish(&text_line);
         }
@@ -259,7 +259,7 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     // A target loose enough that both arms find many winners, agreement is a real claim. Sixteen
     // leading zero bits puts the top word above zero, which also exercises the unsound-anchor path
     // on both sides.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = parameters.share_target, .bytes = sizeof(parameters.share_target),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = parameters.share_target, .bytes = EMBED_SIZEOF(parameters.share_target),
                .val = 0xFF);
     parameters.share_target[0] = 0x0000FFFFu;
     parameters.anchor_is_sound = 0u;
@@ -272,7 +272,7 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     {
         char name[REPORT_NAME_BYTES];
         {
-            VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea text_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&text_line, arm.name);
             mmgr_line_put(&text_line, ": device and CPU agree at an easy target");
             (void)mmgr_line_finish(&text_line);
@@ -282,7 +282,7 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     }
 
     Sha256ScanRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     Sha256State midstate;
     sha256_header_midstate(&midstate, header.at);
     request.midstate = midstate;
@@ -290,7 +290,7 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     request.ntime = parameters.ntime;
     request.nbits = parameters.nbits;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.share_target, .src = parameters.share_target,
-               .bytes = sizeof(request.share_target));
+               .bytes = EMBED_SIZEOF(request.share_target));
 
     // Walk the CPU arm across the same window. Collect every winner, and not only the first.
     // the winners of the CPU arm, as many at max as the device arm reports
@@ -316,23 +316,23 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     embed_u32 device_winners[4096];
     embed_u32 sort_room[4096];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_winners, .src = found_nonces,
-               .bytes = found_count * sizeof(embed_u32));
+               .bytes = found_count * EMBED_SIZEOF(embed_u32));
     bench_tally_sorted(device_winners, sort_room, found_count);
     bench_tally_sorted(cpu_winners, sort_room, cpu_count);
     const bool same_winners =
         (found_count == cpu_count) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_winners, .other = cpu_winners,
-                                                  .bytes = cpu_count * sizeof(embed_u32)) == 0);
+                                                  .bytes = cpu_count * EMBED_SIZEOF(embed_u32)) == 0);
     char name[REPORT_NAME_BYTES];
     char detail[REPORT_NAME_BYTES];
 
     {
-        VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea text_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&text_line, arm.name);
         mmgr_line_put(&text_line, ": device and CPU find the same winner count");
         (void)mmgr_line_finish(&text_line);
     }
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_put(&text_line, "device ");
         mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((unsigned)found_count), 1u);
         mmgr_line_put(&text_line, ", cpu ");
@@ -341,7 +341,7 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     }
     report(name, found_count == cpu_count, detail);
     {
-        VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea text_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&text_line, arm.name);
         mmgr_line_put(&text_line, ": device and CPU find the same winners");
         (void)mmgr_line_finish(&text_line);
@@ -458,8 +458,8 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
     {
         double sorted[BENCH_ROUNDS];
         double sorted_room[BENCH_ROUNDS];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = rates[which], .bytes = sizeof(sorted));
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = sizeof(double), .scratch = sorted_room,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = rates[which], .bytes = EMBED_SIZEOF(sorted));
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = EMBED_SIZEOF(double), .scratch = sorted_room,
                          .count = BENCH_ROUNDS, .order = rate_order);
         medians[which] = sorted[BENCH_ROUNDS / 2];
     }
@@ -473,7 +473,7 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     char device_text[256];
-    const int multiprocessors = cuda_miner_device_report(device_text, sizeof(device_text));
+    const int multiprocessors = cuda_miner_device_report(device_text, EMBED_SIZEOF(device_text));
 
     mmgr_line_put(platform_line_out(), "================================================================\n");
     mmgr_line_put(platform_line_out(), "  CUDA v2 arm validation and benchmark\n");

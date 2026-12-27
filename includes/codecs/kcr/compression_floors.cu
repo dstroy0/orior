@@ -19,7 +19,7 @@ static int floors_taken(unsigned long long bytes, int ephemeral, void **cell)
     return platform_device_room_taken(bytes, platform_place_g_program_owner, ephemeral, cell);
 }
 
-// the cell given back to the pool of the device. A cell that the call did not take is NULL, and goes nowhere
+// the cell given back to the pool of the device. A cell that the call did not take is EMBED_NULL, and goes nowhere
 static void floors_given(void *cell)
 {
     platform_device_given(cell, platform_place_g_program_owner);
@@ -359,7 +359,7 @@ static void floors_cells_given(FloorsCells *cells)
     void *const order[] = {cells->counts, cells->segments, cells->bytes, cells->at,     cells->contexts,
                            cells->ranges, cells->own,      cells->head,  cells->shared, cells->previous,
                            cells->values, cells->strips,   cells->bands};
-    for (unsigned int at = 0u; at < (sizeof(order) / sizeof(order[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(order) / EMBED_SIZEOF(order[0])); at += 1u)
     {
         floors_given(order[at]);
     }
@@ -385,26 +385,28 @@ static int floors_slot_filled(const KcrFloorsJobRequest *request, FloorsSlot *sl
     const unsigned long long lanes = (request->plane[0] * request->plane[1] * request->plane[2] * request->plane[3]);
     const unsigned long long most = request->strips_most;
     const unsigned long long strips = request->strip_count;
-    const unsigned long long segment_bytes = (3ULL * strips * sizeof(unsigned long long)) + (strips * sizeof(int));
+    const unsigned long long segment_bytes =
+        (3ULL * strips * EMBED_SIZEOF(unsigned long long)) + (strips * EMBED_SIZEOF(int));
     const unsigned long long cell_words = 2ULL * KCR_CELLS;
     FloorsCells *const cells = &slot->cells;
     *cells = {};
     slot->job = {};
     slot->strips_most = request->strips_most;
     const int tier = slot->ephemeral;
-    const int taken = floors_taken(request->band_count * sizeof(KcrBand), tier, &cells->bands) &&
-                      floors_taken(strips * sizeof(KcrStrip), tier, &cells->strips) &&
-                      floors_taken(lanes * sizeof(int), tier, &cells->values) &&
-                      ((request->previous == NULL) || floors_taken(lanes * sizeof(int), tier, &cells->previous)) &&
-                      floors_taken(sizeof(KcrModel), tier, &cells->shared) &&
-                      floors_taken(sizeof(KcrApm), tier, &cells->head) &&
-                      floors_taken(most * sizeof(KcrStripModel), tier, &cells->own) &&
-                      floors_taken(most * sizeof(KcrRange), tier, &cells->ranges) &&
-                      floors_taken(most * KCR_STRIP_COLUMNS * sizeof(KcrContexts), tier, &cells->contexts) &&
-                      floors_taken(most * KCR_STRIP_COLUMNS * sizeof(unsigned long long), tier, &cells->at) &&
-                      floors_taken(request->bytes_count + 1ULL, tier, &cells->bytes) &&
-                      floors_taken(segment_bytes, tier, &cells->segments) &&
-                      floors_taken(cell_words * sizeof(unsigned int), tier, &cells->counts);
+    const int taken =
+        floors_taken(request->band_count * EMBED_SIZEOF(KcrBand), tier, &cells->bands) &&
+        floors_taken(strips * EMBED_SIZEOF(KcrStrip), tier, &cells->strips) &&
+        floors_taken(lanes * EMBED_SIZEOF(int), tier, &cells->values) &&
+        ((request->previous == EMBED_NULL) || floors_taken(lanes * EMBED_SIZEOF(int), tier, &cells->previous)) &&
+        floors_taken(EMBED_SIZEOF(KcrModel), tier, &cells->shared) &&
+        floors_taken(EMBED_SIZEOF(KcrApm), tier, &cells->head) &&
+        floors_taken(most * EMBED_SIZEOF(KcrStripModel), tier, &cells->own) &&
+        floors_taken(most * EMBED_SIZEOF(KcrRange), tier, &cells->ranges) &&
+        floors_taken(most * KCR_STRIP_COLUMNS * EMBED_SIZEOF(KcrContexts), tier, &cells->contexts) &&
+        floors_taken(most * KCR_STRIP_COLUMNS * EMBED_SIZEOF(unsigned long long), tier, &cells->at) &&
+        floors_taken(request->bytes_count + 1ULL, tier, &cells->bytes) &&
+        floors_taken(segment_bytes, tier, &cells->segments) &&
+        floors_taken(cell_words * EMBED_SIZEOF(unsigned int), tier, &cells->counts);
     if (taken == 0)
     {
         floors_cells_given(cells);
@@ -415,15 +417,15 @@ static int floors_slot_filled(const KcrFloorsJobRequest *request, FloorsSlot *sl
     unsigned long long *const segment_at = (unsigned long long *)cells->segments;
     unsigned long long *const segment_room = segment_at + strips;
     unsigned int *const counts = (unsigned int *)cells->counts;
-    int ok =
-        floors_carried_in(cells->bands, request->bands, request->band_count * sizeof(KcrBand)) &&
-        floors_carried_in(cells->strips, request->strips, strips * sizeof(KcrStrip)) &&
-        floors_carried_in(cells->values, request->values, lanes * sizeof(int)) &&
-        ((request->previous == NULL) || floors_carried_in(cells->previous, request->previous, lanes * sizeof(int))) &&
-        floors_carried_in(cells->shared, request->shared, sizeof(KcrModel)) &&
-        floors_carried_in(cells->head, request->head, sizeof(KcrApm)) &&
-        floors_carried_in(segment_at, request->segment_at, strips * sizeof(unsigned long long)) &&
-        floors_carried_in(segment_room, request->segment_room, strips * sizeof(unsigned long long));
+    int ok = floors_carried_in(cells->bands, request->bands, request->band_count * EMBED_SIZEOF(KcrBand)) &&
+             floors_carried_in(cells->strips, request->strips, strips * EMBED_SIZEOF(KcrStrip)) &&
+             floors_carried_in(cells->values, request->values, lanes * EMBED_SIZEOF(int)) &&
+             ((request->previous == EMBED_NULL) ||
+              floors_carried_in(cells->previous, request->previous, lanes * EMBED_SIZEOF(int))) &&
+             floors_carried_in(cells->shared, request->shared, EMBED_SIZEOF(KcrModel)) &&
+             floors_carried_in(cells->head, request->head, EMBED_SIZEOF(KcrApm)) &&
+             floors_carried_in(segment_at, request->segment_at, strips * EMBED_SIZEOF(unsigned long long)) &&
+             floors_carried_in(segment_room, request->segment_room, strips * EMBED_SIZEOF(unsigned long long));
     // A decode crosses each floor's bytes in, from its first strip's segment to the end of its last. The plane's
     // strips of a floor lie in order in the plan, each segment after the one before it
     for (unsigned int level = 1u; ok && (request->role == KCR_ROLE_DECODE) && (level <= request->cut); level += 1u)
@@ -500,15 +502,15 @@ static int floors_slots_ran(const FloorsSlot *const *slots, unsigned int count)
         }
     }
     // The jobs go to the device as one list, from a temporary cell of the host that goes back before the call returns
-    FloorsJob *const jobs = (FloorsJob *)platform_cell_taken((embed_word)count * sizeof(FloorsJob),
+    FloorsJob *const jobs = (FloorsJob *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(FloorsJob),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    void *cell = NULL;
-    int ok = (jobs != NULL) && floors_taken((unsigned long long)count * sizeof(FloorsJob), 1, &cell);
+    void *cell = EMBED_NULL;
+    int ok = (jobs != EMBED_NULL) && floors_taken((unsigned long long)count * EMBED_SIZEOF(FloorsJob), 1, &cell);
     for (unsigned int at = 0u; ok && (at < count); at += 1u)
     {
         jobs[at] = slots[at]->job;
     }
-    ok = ok && floors_carried_in(cell, jobs, (unsigned long long)count * sizeof(FloorsJob));
+    ok = ok && floors_carried_in(cell, jobs, (unsigned long long)count * EMBED_SIZEOF(FloorsJob));
     launch.jobs = (const FloorsJob *)cell;
     // Explicit cast narrows the blocks that the jobs want, which the grid caps at the blocks that the device holds
     const unsigned long long wanted = (unsigned long long)count * most;
@@ -534,8 +536,9 @@ static int floors_slot_emptied(const KcrFloorsJobRequest *request, FloorsSlot *s
     int ok = 1;
     if (request->role == KCR_ROLE_ENCODE)
     {
-        ok = floors_carried_out(request->segment_length, floors->segment_length, strips * sizeof(unsigned long long)) &&
-             floors_carried_out(request->segment_overflow, floors->segment_overflow, strips * sizeof(int));
+        ok = floors_carried_out(request->segment_length, floors->segment_length,
+                                strips * EMBED_SIZEOF(unsigned long long)) &&
+             floors_carried_out(request->segment_overflow, floors->segment_overflow, strips * EMBED_SIZEOF(int));
         // Each floor's bytes in one copy, from its first strip's segment to the end of its last. A floor's strips lie
         // in order in the plan, each segment after the one before it. The length of a strip that overflows counts
         // past its room, and the copy then stops at the end of the room. The host codes that floor again
@@ -567,7 +570,7 @@ static int floors_slot_emptied(const KcrFloorsJobRequest *request, FloorsSlot *s
     }
     else
     {
-        ok = floors_carried_out(request->values, floors->values, lanes * sizeof(int));
+        ok = floors_carried_out(request->values, floors->values, lanes * EMBED_SIZEOF(int));
     }
     return ok;
 }
@@ -585,7 +588,7 @@ static void floors_slot_given(FloorsSlot *slot)
 // The answer is 1 where the pool of the device refuses a cell. The job then changes nothing on the host
 extern "C" long compression_floors_job(const KcrFloorsJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return COMPRESSION_ERROR;
     }
@@ -641,7 +644,7 @@ static int floors_table_values_read(void *slot, int *values, unsigned long long 
 {
     // Explicit cast reads the caller's record of slot_bytes as the slot
     const FloorsSlot *const own = (const FloorsSlot *)slot;
-    return floors_carried_out(values, own->job.values, count * sizeof(int));
+    return floors_carried_out(values, own->job.values, count * EMBED_SIZEOF(int));
 }
 
 static void floors_table_given(void *slot)
@@ -652,7 +655,7 @@ static void floors_table_given(void *slot)
 
 static const CompressionFloorsSlots s_floors_slots = {floors_table_filled,  floors_table_ran,
                                                       floors_table_emptied, floors_table_values_read,
-                                                      floors_table_given,   sizeof(FloorsSlot)};
+                                                      floors_table_given,   EMBED_SIZEOF(FloorsSlot)};
 
 extern "C" const CompressionFloorsSlots *compression_floors_slots(void)
 {

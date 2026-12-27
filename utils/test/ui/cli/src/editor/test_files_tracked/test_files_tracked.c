@@ -57,8 +57,8 @@ static void folder_created(const char *root, const char *name, char *path)
 static void tracked_tree_written(void)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_tracked", s_root);
     folder_created(s_root, "made", path);
     bytes_written(s_root, ".gitignore", "out/\n", 5ULL);
@@ -93,8 +93,7 @@ void test_a_file_git_would_track_is_tracked(void)
 void test_a_file_in_a_folder_created_since_is_tracked(void)
 {
     tracked_tree_written();
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "made/new.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "made/new.txt"));
 }
 
 void test_a_file_a_folder_further_down_is_tracked(void)
@@ -107,6 +106,5 @@ void test_a_file_a_folder_further_down_is_tracked(void)
 void test_a_file_under_a_folder_git_ignores_is_not_tracked(void)
 {
     tracked_tree_written();
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "out/deep/x.o"));
+    TEST_ASSERT_FALSE(EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "out/deep/x.o"));
 }

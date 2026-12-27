@@ -51,7 +51,7 @@ void match_floor_host(const unsigned short *lanes, long long *work, long long *b
         for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = work,
-                       .bytes = (embed_word)MATCH_SAMPLES * sizeof(long long));
+                       .bytes = (embed_word)MATCH_SAMPLES * EMBED_SIZEOF(long long));
             for (unsigned long long z = 0ULL; z < active; z += 1ULL)
             {
                 for (unsigned long long y = 0ULL; y < active; y += 1ULL)
@@ -86,12 +86,12 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
                        unsigned short *floor_values)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     unsigned int floors = 0u;
     TowerLiftRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
     lift.device_lanes = device_lanes;
     lift.extent[0] = 1ULL;
     lift.extent[1] = MATCH_SIDE;
@@ -103,10 +103,10 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE);
     sim_check(results, ok, "the engine's tower lifts the frame");
-    ok = ok &&
-         sim_status_check(results,
-                          !platform_device_crossed_out(crystal, coefficients, (embed_word)MATCH_SAMPLES * sizeof(int)),
-                          "crystal read");
+    ok = ok && sim_status_check(
+                   results,
+                   !platform_device_crossed_out(crystal, coefficients, (embed_word)MATCH_SAMPLES * EMBED_SIZEOF(int)),
+                   "crystal read");
     for (unsigned long long z = 0ULL; ok && (z < MATCH_FLOOR_SIDE); z += 1ULL)
     {
         for (unsigned long long y = 0ULL; y < MATCH_FLOOR_SIDE; y += 1ULL)
@@ -119,17 +119,17 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
         }
     }
     const unsigned long long floor_extent[4] = {1ULL, MATCH_FLOOR_SIDE, MATCH_FLOOR_SIDE, MATCH_FLOOR_SIDE};
-    int *device_buffer = NULL;
-    ok =
-        ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
-        sim_status_check(
-            results, !platform_device_crossed_into(device_buffer, corner, (embed_word)MATCH_FLOOR_VALUES * sizeof(int)),
-            "corner write");
+    int *device_buffer = EMBED_NULL;
+    ok = ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
+         sim_status_check(
+             results,
+             !platform_device_crossed_into(device_buffer, corner, (embed_word)MATCH_FLOOR_VALUES * EMBED_SIZEOF(int)),
+             "corner write");
     unsigned long long mismatches = 0ULL;
-    const unsigned short *device_rebuilt = NULL;
+    const unsigned short *device_rebuilt = EMBED_NULL;
     TowerLowerRequest lower;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = floor_extent, .bytes = sizeof(lower.extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = floor_extent, .bytes = EMBED_SIZEOF(lower.extent));
     lower.mismatches = &mismatches;
     lower.device_rebuilt = &device_rebuilt;
     lower.rebuilt = floor_values;

@@ -132,7 +132,7 @@ static inline embed_u32 reverse_word_bytes(embed_u32 value)
 void sha256_state_init(Sha256State *state)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state->word, .src = s_sha256_initial_state,
-               .bytes = sizeof(s_sha256_initial_state));
+               .bytes = EMBED_SIZEOF(s_sha256_initial_state));
 }
 
 void sha256_block_compress(Sha256State *state, const embed_u32 *message_block)
@@ -272,7 +272,7 @@ void sha256_hash(const embed_u8 *message, embed_word message_len, embed_u8 *dige
 
     embed_u8 tail[SHA256_BLOCK_BYTES * 2u];
     const embed_word remaining = message_len - consumed;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = EMBED_SIZEOF(tail), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = message + consumed, .bytes = remaining);
     tail[remaining] = 0x80u;
 
@@ -304,7 +304,7 @@ void sha256_double_hash(const embed_u8 *message, embed_word message_len, embed_u
     embed_u8 first_pass[32];
 
     sha256_hash(message, message_len, first_pass);
-    sha256_hash(first_pass, sizeof(first_pass), digest);
+    sha256_hash(first_pass, EMBED_SIZEOF(first_pass), digest);
 }
 
 void sha256_header_midstate(Sha256State *midstate, const embed_u8 *header)
@@ -649,7 +649,7 @@ void sha256_scan_scalar_early(const Sha256ScanRequest *request, Sha256ScanResult
 
     for (embed_u32 step = 0u; step < request->nonce_count; step += 1u)
     {
-        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) && (*request->abandon != 0))
+        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != EMBED_NULL) && (*request->abandon != 0))
         {
             return;
         }
@@ -698,7 +698,7 @@ void sha256_scan_scalar(const Sha256ScanRequest *request, Sha256ScanResult *resu
 
     for (embed_u32 step = 0u; step < request->nonce_count; step += 1u)
     {
-        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) && (*request->abandon != 0))
+        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != EMBED_NULL) && (*request->abandon != 0))
         {
             return;
         }
@@ -867,7 +867,7 @@ void sha256_scan_avx2(const Sha256ScanRequest *request, Sha256ScanResult *result
 
     for (embed_u32 group = 0u; group < whole_groups; group += 1u)
     {
-        if (((group % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) && (*request->abandon != 0))
+        if (((group % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != EMBED_NULL) && (*request->abandon != 0))
         {
             return;
         }
@@ -1069,7 +1069,7 @@ int sha256_has_avx2(void)
     unsigned int leaf_seven_ecx = 0u;
     unsigned int leaf_seven_edx = 0u;
 
-    if (__get_cpuid_max(0, NULL) < 7u)
+    if (__get_cpuid_max(0, EMBED_NULL) < 7u)
     {
         return 0;
     }

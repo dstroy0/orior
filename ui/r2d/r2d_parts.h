@@ -115,7 +115,7 @@ int r2d_menus_keyed(const R2dCfg *args);
 void r2d_menus_ticked(const R2dCfg *args);
 // the press `input` on a button of the toolbar, which runs its command. 1 where a button took it
 int r2d_toolbar_pressed(const R2dCfg *args);
-// the button under the move `input` marked, and none for a NULL input
+// the button under the move `input` marked, and none for an EMBED_NULL input
 void r2d_toolbar_moved(const R2dCfg *args);
 // the command `text` run where it is one of the toolbar: 1, and else 0
 int r2d_toolbar_run(const R2dCfg *args);
@@ -198,7 +198,7 @@ int r2d_unsaved_asked(const R2dCfg *args);
 int r2d_unsaved_displayed(void);
 // the key `text` given to the question
 void r2d_unsaved_keyed(const R2dCfg *args);
-// the pointer over the window of the question with that window, or NULL where the pointer is not there
+// the pointer over the window of the question with that window, or EMBED_NULL where the pointer is not there
 Pointer *r2d_unsaved_pointed(System **system_out);
 // The window of the question opened, drawn or closed, as the last event left it. The frame of the main window calls it.
 // 1 where the answer closes the main window

@@ -44,7 +44,7 @@ static void event_recorded_job(void *context)
 {
     // Explicit cast reads the context as the line that the job records
     const EachJsonSizeCfg *const args = (const EachJsonSizeCfg *)context;
-    if (s_events_at + args->size + 1ULL < sizeof(s_events))
+    if (s_events_at + args->size + 1ULL < EMBED_SIZEOF(s_events))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_events + s_events_at, .src = args->json, .bytes = args->size});
         s_events[s_events_at + args->size] = '\n';
@@ -76,8 +76,8 @@ static void events_seen_job(void *context)
     memor.cpy(&(MemoriaCfg){.dst = s_seen, .src = s_events, .bytes = s_events_at});
 }
 
-// the first line reported of `type` after the `from`th line, and of the result `id` where it is not NULL. The result is
-// its node in the shared tree, JSON_NONE where none is. The count of lines goes into `lines`
+// the first line reported of `type` after the `from`th line, and of the result `id` where it is not EMBED_NULL. The
+// result is its node in the shared tree, JSON_NONE where none is. The count of lines goes into `lines`
 static unsigned int line_found(const char *type, const char *id, unsigned int from, unsigned int *lines)
 {
     unsigned long long size = 0ULL;
@@ -93,13 +93,13 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
         {
             unsigned int one = JSON_NONE;
             const Json *const read = cli_unity_parsed(s_seen + at, length, &one);
-            const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = read, .object = one, .name = "outcome");
+            const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = read,
+                                                    .object = one, .name = "outcome");
             const int type_matches = cellul.eq(
                 &(CatenaFinitaCfg){.src = cli_unity_member_text(one, "type"), .other = type, .cap = POOL_BYTES});
             const int id_matches =
-                (id == NULL) || cellul.eq(&(CatenaFinitaCfg){
-                                    .src = cli_unity_member_text(outcome, "id"), .other = id, .cap = POOL_BYTES});
+                (id == EMBED_NULL) || cellul.eq(&(CatenaFinitaCfg){
+                                          .src = cli_unity_member_text(outcome, "id"), .other = id, .cap = POOL_BYTES});
             if (type_matches && id_matches)
             {
                 s_json = read;
@@ -115,8 +115,8 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
 // a whole number member of a node of the shared tree, -1 where it is none
 static long long integer_member(unsigned int node, const char *name)
 {
-    const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                                           .object = node, .name = name);
+    const unsigned int number =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json, .object = node, .name = name);
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = number,
                     .type = CFG_JSON_NUMBER))
     {
@@ -168,15 +168,15 @@ static void python_run_result(void)
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                          .bytes = s_files[at][1], .size = CLI_UNITY_LENGTH(s_files[at][1]));
     }
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long run = 0ULL;
-    job_ring_run(&s_events_jobs, events_cleared_job, NULL);
-    s_python_started = EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = dir, .supplied = s_paths,
-                                  .count = 2u, .parallel = 1, .cover = 1, .sink = (CliJsonSink){event_recorded, NULL},
-                                  .number = &run, .err_msg = &err_msg);
+    job_ring_run(&s_events_jobs, events_cleared_job, EMBED_NULL);
+    s_python_started = EMBED_CALL(
+        cli_test_runs_root.start, CliTestRunsRootCfg, .root = dir, .supplied = s_paths, .count = 2u, .parallel = 1,
+        .cover = 1, .sink = (CliJsonSink){event_recorded, EMBED_NULL}, .number = &run, .err_msg = &err_msg);
     unsigned int lines = 0u;
     const unsigned long long until = clock_milliseconds() + 120000ULL;
-    while (s_python_started && (line_found("done", NULL, 0u, &lines) == JSON_NONE) &&
+    while (s_python_started && (line_found("done", EMBED_NULL, 0u, &lines) == JSON_NONE) &&
            (clock_milliseconds() < until))
     {
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 100ULL);
@@ -198,8 +198,8 @@ static void python_required(void)
 static int numbers_contain(unsigned int array, char digit)
 {
     int seen = 0;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = s_json, .array = array, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                          .array = array, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int number = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -272,14 +272,14 @@ void test_two_files_use_two_processes(void)
     // as harness.py run makes, gives one
     const unsigned int cores = cli_cores_for_work();
     TEST_ASSERT_EQUAL_INT64((cores < 2u) ? (long long)cores : 2LL,
-                            integer_member(line_found("started", NULL, 0u, &lines), "workers"));
+                            integer_member(line_found("started", EMBED_NULL, 0u, &lines), "workers"));
 }
 
 void test_a_runs_end_has_its_counts(void)
 {
     unsigned int lines = 0u;
     python_required();
-    const unsigned int found = line_found("done", NULL, 0u, &lines);
+    const unsigned int found = line_found("done", EMBED_NULL, 0u, &lines);
     TEST_ASSERT_EQUAL_INT64(1LL, integer_member(found, "passed"));
     TEST_ASSERT_EQUAL_INT64(1LL, integer_member(found, "failed"));
     TEST_ASSERT_EQUAL_INT64(1LL, integer_member(found, "skipped"));
@@ -290,12 +290,12 @@ void test_a_real_failure_has_its_message_and_line(void)
     unsigned int lines = 0u;
     unsigned int wrong = JSON_NONE;
     python_required();
-    (void)line_found("done", NULL, 0u, &lines);
+    (void)line_found("done", EMBED_NULL, 0u, &lines);
     for (unsigned int from = 0u; from < lines; from += 1u)
     {
         const unsigned int found = line_found("result", "tests/test_a.py::test_wrong", from, &lines);
-        const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = s_json, .object = found, .name = "outcome");
+        const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                .object = found, .name = "outcome");
         if ((found != JSON_NONE) && (cli_unity_member_text(outcome, "message")[0] != '\0'))
         {
             wrong = outcome;
@@ -324,11 +324,11 @@ void test_coverage_reports_a_files_lines_run_result_and_missed(void)
     unsigned int lines = 0u;
     unsigned int shapes = JSON_NONE;
     python_required();
-    const unsigned int found = line_found("coverage", NULL, 0u, &lines);
+    const unsigned int found = line_found("coverage", EMBED_NULL, 0u, &lines);
     const unsigned int files = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                           .object = found, .name = "files");
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = s_json, .array = files, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                          .array = files, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int file = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -339,11 +339,11 @@ void test_coverage_reports_a_files_lines_run_result_and_missed(void)
                      : shapes;
     }
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, shapes);
-    TEST_ASSERT_TRUE(numbers_contain(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = s_json, .object = shapes, .name = "ran"),
+    TEST_ASSERT_TRUE(numbers_contain(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                .object = shapes, .name = "ran"),
                                      '1'));
-    TEST_ASSERT_TRUE(numbers_contain(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = s_json, .object = shapes, .name = "missed"),
+    TEST_ASSERT_TRUE(numbers_contain(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                .object = shapes, .name = "missed"),
                                      '5'));
 }
 
@@ -351,11 +351,12 @@ void test_a_run_with_no_tree_open_is_refused(void)
 {
     static const char *const s_paths[1] = {"a.py"};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long run = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = NULL, .supplied = s_paths,
-                                 .count = 1u, .parallel = 1, .cover = 0, .sink = (CliJsonSink){event_recorded, NULL},
-                                 .number = &run, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = EMBED_NULL, .supplied = s_paths,
+                                 .count = 1u, .parallel = 1, .cover = 0,
+                                 .sink = (CliJsonSink){event_recorded, EMBED_NULL}, .number = &run,
+                                 .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), why);
 }

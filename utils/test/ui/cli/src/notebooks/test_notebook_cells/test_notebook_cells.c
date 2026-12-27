@@ -60,7 +60,7 @@ void tearDown(void)
 static CliNotebookModel *opened(const char *key, const char *path, const char *text)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = key, .path = path,
                                         .text = text, .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg));
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = key);
@@ -82,7 +82,7 @@ static CliNotebookRow row_of(const char *key, unsigned int at)
 static void received(CliNotebookModel *model, const char *msg_type, const char *parent, const char *content)
 {
     char message[1u << 15u];
-    VerbaLinea line = {message, sizeof(message), 0ULL};
+    VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
     mmgr_line_put(&line, "{\"channel\":\"iopub\",\"msg_type\":\"");
     mmgr_line_put(&line, msg_type);
     mmgr_line_put(&line, "\",\"msg_id\":\"m\",\"parent\":\"");
@@ -152,11 +152,11 @@ void test_the_step_applies_each_message_to_the_cell_its_run_answers(void)
              "{\"data\":{\"text/plain\":\"<displayed>\"},\"metadata\":{},\"transient\":{}}");
     received(model, "error", "r1", "{\"ename\":\"E\",\"evalue\":\"v\",\"traceback\":[\"first\",\"second\"]}");
     received(model, "execute_reply", "r1", "{\"status\":\"error\",\"execution_count\":5}");
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     // the reply alone ends no run: the kernel's idle for the request does, once each output came before it
     TEST_ASSERT_EQUAL_INT(1, notebook_cell_at(model, 0u).running);
     received(model, "status", "r1", "{\"execution_state\":\"idle\"}");
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     const CliNotebookCell cell = notebook_cell_at(model, 0u);
     TEST_ASSERT_EQUAL_UINT(5u, cell.count);
     TEST_ASSERT_EQUAL_INT(0, cell.running);
@@ -186,7 +186,7 @@ void test_an_output_that_comes_after_the_reply_still_reaches_its_cell(void)
     received(model, "execute_reply", "r2", "{\"status\":\"ok\",\"execution_count\":7}");
     received(model, "execute_result", "r2", "{\"data\":{\"text/plain\":\"2\"},\"execution_count\":7,\"metadata\":{}}");
     received(model, "status", "r2", "{\"execution_state\":\"idle\"}");
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     const CliNotebookCell cell = notebook_cell_at(model, 0u);
     TEST_ASSERT_EQUAL_UINT(7u, cell.count);
     TEST_ASSERT_EQUAL_INT(0, cell.running);
@@ -194,7 +194,7 @@ void test_an_output_that_comes_after_the_reply_still_reaches_its_cell(void)
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_RESULT, notebook_output_at(model, cell.output_first).type);
     // a status that names no run sets the kernel's state alone
     received(model, "status", "", "{\"execution_state\":\"busy\"}");
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_KERNEL_BUSY, model->state);
 }
 
@@ -202,11 +202,11 @@ void test_a_message_whose_run_is_not_yet_bound_is_until_it_is(void)
 {
     CliNotebookModel *const model = opened("nb:a", "one.ipynb", s_notebook);
     received(model, "stream", "r9", "{\"name\":\"stderr\",\"text\":\"late\"}");
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, notebook_cell_at(model, 2u).outputs);
     TEST_ASSERT_TRUE(model->ring_used != 0ULL);
     EMBED_CALL(cli_notebook_model_internal.bound, CliNotebookModelCtx, .model = model, .cell = 2u, .id = "r9");
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(model, 2u).outputs);
     TEST_ASSERT_EQUAL_INT(1, notebook_output_at(model, notebook_cell_at(model, 2u).output_first).stderr_stream);
     TEST_ASSERT_EQUAL_UINT64(0ULL, model->ring_used);
@@ -221,7 +221,7 @@ void test_each_message_reaches_the_model_its_context_is(void)
     received(first, "stream", "same", "{\"name\":\"stdout\",\"text\":\"one\"}");
     received(first, "stream", "same", "{\"name\":\"stdout\",\"text\":\" line\"}");
     received(second, "stream", "same", "{\"name\":\"stdout\",\"text\":\"two\\nlines\"}");
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(first, 2u).outputs);
     TEST_ASSERT_EQUAL_UINT(1u, notebook_output_at(first, notebook_cell_at(first, 2u).output_first).lines);
     TEST_ASSERT_EQUAL_INT(0, notebook_output_at(first, notebook_cell_at(first, 2u).output_first).line_ended);
@@ -234,7 +234,7 @@ void test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared(void)
     TEST_ASSERT_NULL(model->ring_cell);
     // a text past the least capacity of the ring: the second message makes the ring larger
     static char s_long[CLI_NOTEBOOK_RING_LEAST + 4096u];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "{\"name\":\"stdout\",\"text\":\"");
     for (unsigned int at = 0u; at < (CLI_NOTEBOOK_RING_LEAST / 10u) + 1u; at += 1u)
     {
@@ -246,7 +246,7 @@ void test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared(void)
     received(model, "stream", "nobody", s_long);
     // the two messages wait on the ring of the kernel's messages, and the retained cell stays untaken until the step
     TEST_ASSERT_NULL(model->ring_cell);
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_KERNEL_BUSY, model->state);
     // the status message applied; the stream message, bound to no run, grows the retained cell to its bytes
     TEST_ASSERT_NOT_NULL(model->ring_cell);
@@ -274,7 +274,7 @@ void test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes
     TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, 2u).stale);
     sentence_is("nb:a", CLI_NOTEBOOK_TEXT_STALE, 2u, CLI_NOTEBOOK_NONE, "");
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_edit_focus.focus, CliNotebookEditFocusCfg, .key = "nb:a",
                                         .cell = 0u, .line = 0ULL, .column = 0ULL, .err_msg = &err_msg));
     const ViewInput typed = {.type = VIEW_TEXT, .text = "z", .length = 1ULL};
@@ -296,7 +296,7 @@ void test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes
     const unsigned long long until = clock_milliseconds() + 60000ULL;
     while (model->job && (clock_milliseconds() < until))
     {
-        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 10u);
     }
     TEST_ASSERT_FALSE(model->job);
@@ -319,7 +319,7 @@ void test_the_sentences_the_rows_show(void)
     // an output of a hundred lines cut to its first and last forty
     EMBED_CALL(cli_notebook_model_internal.bound, CliNotebookModelCtx, .model = model, .cell = 2u, .id = "long");
     static char s_lines[2048];
-    VerbaLinea line = {s_lines, sizeof(s_lines), 0ULL};
+    VerbaLinea line = {s_lines, EMBED_SIZEOF(s_lines), 0ULL};
     mmgr_line_put(&line, "{\"name\":\"stdout\",\"text\":\"");
     for (unsigned int at = 0u; at < 100u; at += 1u)
     {
@@ -329,7 +329,7 @@ void test_the_sentences_the_rows_show(void)
     mmgr_line_put(&line, "\"}");
     (void)mmgr_line_finish(&line);
     received(model, "stream", "long", s_lines);
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     const unsigned int output = notebook_cell_at(model, 2u).output_first;
     TEST_ASSERT_EQUAL_UINT(100u, notebook_output_at(model, output).lines);
     TEST_ASSERT_EQUAL_UINT((2u * CLI_NOTEBOOK_CUT_LINES) + 1u, notebook_output_at(model, output).rows);
@@ -348,16 +348,16 @@ void test_the_sentences_the_rows_show(void)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         char content[64];
-        VerbaLinea status = {content, sizeof(content), 0ULL};
+        VerbaLinea status = {content, EMBED_SIZEOF(content), 0ULL};
         mmgr_line_put(&status, "{\"execution_state\":\"");
         mmgr_line_put(&status, states[at][0]);
         mmgr_line_put(&status, "\"}");
         (void)mmgr_line_finish(&status);
         received(model, "status", "", content);
-        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
         sentence_is("nb:a", CLI_NOTEBOOK_TEXT_STATE, CLI_NOTEBOOK_NONE, CLI_NOTEBOOK_NONE, states[at][1]);
     }
-    model->kernel = NULL;
+    model->kernel = EMBED_NULL;
 }
 
 void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void)
@@ -365,7 +365,7 @@ void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void)
     char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_save", folder);
     char full[PATH_MAX_LEN];
-    VerbaLinea full_line = {full, sizeof(full), 0ULL};
+    VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/saved.ipynb");
     (void)mmgr_line_finish(&full_line);
@@ -375,7 +375,7 @@ void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void)
                                         .type = CLI_NOTEBOOK_MARKDOWN));
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = "nb:a"));
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = "nb:a",
                                         .full = full, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = "nb:a"));
@@ -399,7 +399,7 @@ static unsigned int s_given_times;
 
 static void text_given(const EachTextLengthCfg *args)
 {
-    TEST_ASSERT_TRUE(args->length < sizeof(s_given));
+    TEST_ASSERT_TRUE(args->length < EMBED_SIZEOF(s_given));
     memor.cpy(&(MemoriaCfg){.dst = s_given, .src = args->text, .bytes = args->length});
     s_given[args->length] = '\0';
     s_given_length = args->length;
@@ -411,7 +411,7 @@ void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_a
     char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_each", folder);
     char full[PATH_MAX_LEN];
-    VerbaLinea full_line = {full, sizeof(full), 0ULL};
+    VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/given.ipynb");
     (void)mmgr_line_finish(&full_line);
@@ -420,9 +420,9 @@ void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_a
                                         .type = CLI_NOTEBOOK_CODE));
     s_given_times = 0u;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = "nb:a",
-                                        .full = full, .err_msg = &err_msg, .each = text_given, .context = NULL));
+                                        .full = full, .err_msg = &err_msg, .each = text_given, .context = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(1u, s_given_times);
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = "nb:a"));
     // no file came of the save
@@ -436,18 +436,18 @@ void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_a
     TEST_ASSERT_EQUAL_UINT(4u, given->cells);
     static const char s_id_head[] = "\"id\": \"";
     unsigned int ids = 0u;
-    const char *found = cellul.find(
-        &(CatenaFinitaCfg){.src = s_given, .cap = s_given_length, .other = s_id_head, .other_cap = sizeof(s_id_head)});
-    while (found != NULL)
+    const char *found = cellul.find(&(CatenaFinitaCfg){
+        .src = s_given, .cap = s_given_length, .other = s_id_head, .other_cap = EMBED_SIZEOF(s_id_head)});
+    while (found != EMBED_NULL)
     {
-        const char *const id = found + (sizeof(s_id_head) - 1u);
+        const char *const id = found + (EMBED_SIZEOF(s_id_head) - 1u);
         // the id is inside the text the save gave, which ends in a terminator
         const unsigned long long rest = s_given_length - (unsigned long long)(id - s_given);
         const unsigned long long digits =
             cellul.span(&(CatenaFinitaCfg){.src = id, .other = "0123456789abcdef", .cap = (rest < 9ULL) ? rest : 9ULL});
         ids += ((digits == 8ULL) && (id[8] == '"')) ? 1u : 0u;
-        found =
-            cellul.find(&(CatenaFinitaCfg){.src = id, .cap = rest, .other = s_id_head, .other_cap = sizeof(s_id_head)});
+        found = cellul.find(
+            &(CatenaFinitaCfg){.src = id, .cap = rest, .other = s_id_head, .other_cap = EMBED_SIZEOF(s_id_head)});
     }
     TEST_ASSERT_EQUAL_UINT(1u, ids);
 }
@@ -482,7 +482,7 @@ void test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells(v
 {
     (void)opened("nb:a", "one.ipynb", s_notebook);
     const unsigned long long before = mmgr_owner_in_use(g_notebook_open_owner);
-    CliNotebookFrame *frame = NULL;
+    CliNotebookFrame *frame = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_frame.alloc, CliNotebookCellsFrameCfg, .key = "nb:a",
                                         .count = 5u, .frame_out = &frame));
     TEST_ASSERT_NOT_NULL(frame);

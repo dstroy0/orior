@@ -76,7 +76,7 @@ void test_a_path_is_written_as_a_file_uri_its_characters_escaped(void)
 #endif
     char uri[PATH_MAX_LEN * 3u];
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = s_path, .uri_out = uri,
-               .capacity = sizeof(uri));
+               .capacity = EMBED_SIZEOF(uri));
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = uri, .other = "file:///", .cap = POOL_BYTES}));
     CLI_TEST_ASSERT_CONTAINS("a%20b/c%23.cu", uri);
 }
@@ -93,9 +93,9 @@ void test_a_uri_names_the_path_it_was_written_from(void)
     char uri[PATH_MAX_LEN * 3u];
     char back[PATH_MAX_LEN];
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = s_path, .uri_out = uri,
-               .capacity = sizeof(uri));
-    TEST_ASSERT_TRUE(EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri,
-                                .length = CLI_UNITY_LENGTH(uri), .path_out = back));
+               .capacity = EMBED_SIZEOF(uri));
+    TEST_ASSERT_TRUE(EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri),
+                                .path_out = back));
     for (char *at = back; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -107,56 +107,56 @@ void test_a_message_is_read_by_its_length_and_the_next_after_it(void)
 {
     static const char s_framed[] = "Content-Length: 41\r\nContent-Type: application/vscode-jsonrpc\r\n\r\n"
                                    "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"x\":1}}Content-Length: 2\r\n\r\n{}";
-    static LspSource s_source = {s_framed, sizeof(s_framed) - 1u, 0ULL};
+    static LspSource s_source = {s_framed, EMBED_SIZEOF(s_framed) - 1u, 0ULL};
     static LspReader s_reader;
     char body[256];
     unsigned long long size = 0ULL;
     char why[256];
-    VerbaLinea refusal = {why, sizeof(why), 0ULL};
+    VerbaLinea refusal = {why, EMBED_SIZEOF(why), 0ULL};
     s_reader.read = source_read;
     s_reader.source = &s_source;
     TEST_ASSERT_TRUE(EMBED_CALL(lsp_reader.read_message, LspReaderCfg, .reader = &s_reader, .body_out = body,
-                                .capacity = sizeof(body), .size = &size, .err_msg = &refusal));
+                                .capacity = EMBED_SIZEOF(body), .size = &size, .err_msg = &refusal));
     unsigned int root = JSON_NONE;
     const Json *const json = cli_unity_parsed(body, size, &root);
     const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                 .json_read = json, .object = root, .name = "result"),
                                            .name = "x");
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                .node = number, .type = CFG_JSON_NUMBER));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = number,
+                                .type = CFG_JSON_NUMBER));
     TEST_ASSERT_EQUAL_CHAR('1', json->text[json->node[number].text]);
     TEST_ASSERT_TRUE(EMBED_CALL(lsp_reader.read_message, LspReaderCfg, .reader = &s_reader, .body_out = body,
-                                .capacity = sizeof(body), .size = &size, .err_msg = &refusal));
+                                .capacity = EMBED_SIZEOF(body), .size = &size, .err_msg = &refusal));
     CLI_TEST_ASSERT_TEXT("{}", body, size);
     // the source's end is no refusal, and gives no reason
     TEST_ASSERT_FALSE(EMBED_CALL(lsp_reader.read_message, LspReaderCfg, .reader = &s_reader, .body_out = body,
-                                 .capacity = sizeof(body), .size = &size, .err_msg = &refusal));
+                                 .capacity = EMBED_SIZEOF(body), .size = &size, .err_msg = &refusal));
     TEST_ASSERT_EQUAL_UINT64(0ULL, refusal.at);
 }
 
 void test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read(void)
 {
     char why[256];
-    TEST_ASSERT_TRUE(message_refused("Content-Length: 300\r\n\r\n{}", 256ULL, why, sizeof(why)));
+    TEST_ASSERT_TRUE(message_refused("Content-Length: 300\r\n\r\n{}", 256ULL, why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("300 bytes", why);
-    TEST_ASSERT_TRUE(message_refused("Content-Length: 99999999999\r\n\r\n{}", 256ULL, why, sizeof(why)));
+    TEST_ASSERT_TRUE(message_refused("Content-Length: 99999999999\r\n\r\n{}", 256ULL, why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("99999999999 bytes", why);
 }
 
 void test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused(void)
 {
     char why[256];
-    TEST_ASSERT_TRUE(message_refused("Content-Type: application/json\r\n\r\n{}", 256ULL, why, sizeof(why)));
+    TEST_ASSERT_TRUE(message_refused("Content-Type: application/json\r\n\r\n{}", 256ULL, why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("no Content-Length", why);
-    TEST_ASSERT_TRUE(message_refused("Content-Length: 3\r\n\r\n{x}", 256ULL, why, sizeof(why)));
+    TEST_ASSERT_TRUE(message_refused("Content-Length: 3\r\n\r\n{x}", 256ULL, why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("not JSON whole", why);
 }
 
 void test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other(void)
 {
     static const char s_framed[] = "Content-Length: 2\r\n\r\n{}";
-    static LspSource s_source = {s_framed, sizeof(s_framed) - 1u, 0ULL};
+    static LspSource s_source = {s_framed, EMBED_SIZEOF(s_framed) - 1u, 0ULL};
     static LspReader s_reader;
     s_reader.read = source_read;
     s_reader.source = &s_source;
@@ -164,7 +164,7 @@ void test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other(void
     const unsigned long long servers_before = mmgr_owner_in_use(g_servers_owner);
     unsigned long long size = 0ULL;
     char why[256];
-    VerbaLinea refusal = {why, sizeof(why), 0ULL};
+    VerbaLinea refusal = {why, EMBED_SIZEOF(why), 0ULL};
     char *const message = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &s_reader,
                                      .size = &size, .owner = g_debug_owner, .err_msg = &refusal);
     TEST_ASSERT_NOT_NULL(message);

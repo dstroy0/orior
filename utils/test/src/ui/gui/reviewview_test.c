@@ -27,7 +27,7 @@ static char s_root[PATH_MAX_LEN];
 static int git_written(const char *const *request, unsigned int count, VerbaLinea *out, const char *why_not)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int ran = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                .out = out, .count = count, .err_msg = &err_msg, .request = request);
     cli_check(ran, why_not);
@@ -38,7 +38,7 @@ static int git_written(const char *const *request, unsigned int count, VerbaLine
 static int git_ran(const char *const *request, unsigned int count, const char *why_not)
 {
     char out_text[4096];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     return git_written(request, count, &out, why_not);
 }
 
@@ -71,7 +71,7 @@ static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, co
 static int types_are(const char *required)
 {
     char out[64];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     const unsigned int rows = EMBED_CALL(cli_review_row_table.rows, CliReviewRowCfg, .at = 0u);
     for (unsigned int at = 0u; at < rows; at += 1u)
     {
@@ -82,10 +82,10 @@ static int types_are(const char *required)
         }
     }
     (void)mmgr_line_finish(&line);
-    return cellul.eq(&(CatenaFinitaCfg){.src = out, .other = required, .cap = sizeof(out)});
+    return cellul.eq(&(CatenaFinitaCfg){.src = out, .other = required, .cap = EMBED_SIZEOF(out)});
 }
 
-// the review of `commit`, NULL for the tree, asked for and read to its end. 1 where it is open, or 0 with why
+// the review of `commit`, EMBED_NULL for the tree, asked for and read to its end. 1 where it is open, or 0 with why
 static int review_read_whole(const char *commit, VerbaLinea *err_msg)
 {
     int open = 0;
@@ -101,11 +101,11 @@ static int review_read_whole(const char *commit, VerbaLinea *err_msg)
     return open;
 }
 
-// the review opened over the editor for `commit`, NULL for the tree: 1 where the CLI opened it
+// the review opened over the editor for `commit`, EMBED_NULL for the tree: 1 where the CLI opened it
 static int review_opened(Work *work, const WindowFrame *frame, const char *commit)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int opened = review_read_whole(commit, &err_msg);
     if (opened)
     {
@@ -123,7 +123,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -142,7 +142,7 @@ int program_main(int word_count, char **words)
     // the repository: two functions and a note committed, then a line of the first function and the note changed
     cli_check_folder("reviewview_tree", s_root);
     char out_text[1024];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why),
               "a repository is in the check's folder");
     const char *const name_set[3] = {"config", "user.name", "Check"};
@@ -161,11 +161,11 @@ int program_main(int word_count, char **words)
 
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    cli_check(review_opened(&work, &frame, NULL), "the tree's change opens against the last commit");
+    cli_check(review_opened(&work, &frame, EMBED_NULL), "the tree's change opens against the last commit");
     cli_check(types_are("PSRAGO") && (work.scroll == 0u),
               "the view opens on the CLI's rows: the changed function's head and lines, a gap, the file named apart");
     char sides[256];
-    VerbaLinea sides_line = {sides, sizeof(sides), 0ULL};
+    VerbaLinea sides_line = {sides, EMBED_SIZEOF(sides), 0ULL};
     EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_SIDES, .out = &sides_line);
     (void)mmgr_line_finish(&sides_line);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = sides, .other = "last commit, then working copy", .cap = 256ULL}),
@@ -226,10 +226,10 @@ int program_main(int word_count, char **words)
     cli_check(!gui_reviewview_went(went, &line), "and gets them once");
 
     // Escape closes the view through the host
-    cli_check(review_opened(&work, &frame, NULL), "the review opens again");
+    cli_check(review_opened(&work, &frame, EMBED_NULL), "the review opens again");
     cli_check(EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .name = "Escape") &&
                   !EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work) &&
-                  !EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL),
+                  !EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = EMBED_NULL),
               "Escape closes the view and the CLI's review");
 
     // the last commit: the same rows. A commit that no repository holds refuses with a reason
@@ -237,7 +237,7 @@ int program_main(int word_count, char **words)
     (void)git_ran(second, 6u, "and committed");
     const char *const head[2] = {"rev-parse", "HEAD"};
     char id[64];
-    VerbaLinea id_line = {id, sizeof(id), 0ULL};
+    VerbaLinea id_line = {id, EMBED_SIZEOF(id), 0ULL};
     (void)git_written(head, 2u, &id_line, "the last commit's id is read");
     (void)mmgr_line_finish(&id_line);
     id[cellul.span_not(&(CatenaFinitaCfg){.src = id, .cap = id_line.at, .other = "\r\n"})] = '\0';
@@ -245,12 +245,12 @@ int program_main(int word_count, char **words)
     cli_check(types_are("PSRAGO"), "and shows the same rows");
     EMBED_CALL(window_work.close, WorkCfg, .work = &work);
     char refused[ERR_MSG_MAX_LEN];
-    VerbaLinea refused_line = {refused, sizeof(refused), 0ULL};
+    VerbaLinea refused_line = {refused, EMBED_SIZEOF(refused), 0ULL};
     cli_check(!review_read_whole("0123456789abcdef", &refused_line) && (refused_line.at != 0ULL),
               "a commit that no repository holds refuses with a reason");
 
     // a tree with no change: the CLI's sentence and no row
-    cli_check(review_opened(&work, &frame, NULL) &&
+    cli_check(review_opened(&work, &frame, EMBED_NULL) &&
                   (EMBED_CALL(cli_review_row_table.rows, CliReviewRowCfg, .at = 0u) == 0u),
               "a tree with no change opens with no row");
     drawn(&raster, &work, &frame, palette, ground);
@@ -266,7 +266,7 @@ int program_main(int word_count, char **words)
               "the CLI's sentence is drawn in place of rows");
     EMBED_CALL(window_work.close, WorkCfg, .work = &work);
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

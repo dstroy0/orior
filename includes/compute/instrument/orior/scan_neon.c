@@ -49,7 +49,7 @@ embed_word orior_steer_truthy_after_neon(const embed_u8 *corpus, embed_word alig
      * returned. */
     orior_steer_scan_counted(1);
 
-    if ((corpus == NULL) || (alive == NULL) || (alignments == 0u))
+    if ((corpus == EMBED_NULL) || (alive == EMBED_NULL) || (alignments == 0u))
     {
         return 0u;
     }

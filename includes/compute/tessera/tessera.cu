@@ -69,18 +69,18 @@ TesseraCapacity tessera_device_capacity(const TesseraCall *calls, unsigned long 
 
 int tessera_device_open(TesseraDevice *device, const TesseraCapacity *capacity)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = EMBED_SIZEOF(*device), .val = 0);
     TesseraLedger *const host_ledger = &device->host_ledger;
     host_ledger->next_identity = 1ULL;
     const int ok =
         tessera_device_array_taken((void **)&host_ledger->jobs, &host_ledger->job_capacity, capacity->jobs,
-                                   sizeof(TesseraJob)) &&
+                                   EMBED_SIZEOF(TesseraJob)) &&
         tessera_device_array_taken((void **)&host_ledger->history, &host_ledger->history_capacity, capacity->history,
-                                   sizeof(TesseraHistory)) &&
+                                   EMBED_SIZEOF(TesseraHistory)) &&
         tessera_device_array_taken((void **)&host_ledger->heap, &host_ledger->heap_capacity, capacity->heap,
-                                   sizeof(TesseraDeadline)) &&
-        tessera_job_persistent_taken(sizeof(TesseraLedger), TESSERA_DEVICE_PLACE, (void **)&device->ledger) &&
-        tessera_job_crossed_into(device->ledger, host_ledger, sizeof(TesseraLedger));
+                                   EMBED_SIZEOF(TesseraDeadline)) &&
+        tessera_job_persistent_taken(EMBED_SIZEOF(TesseraLedger), TESSERA_DEVICE_PLACE, (void **)&device->ledger) &&
+        tessera_job_crossed_into(device->ledger, host_ledger, EMBED_SIZEOF(TesseraLedger));
     if (!ok)
     {
         tessera_device_close(device);
@@ -94,7 +94,7 @@ void tessera_device_close(TesseraDevice *device)
     tessera_job_given(device->host_ledger.heap, TESSERA_DEVICE_PLACE);
     tessera_job_given(device->host_ledger.history, TESSERA_DEVICE_PLACE);
     tessera_job_given(device->host_ledger.jobs, TESSERA_DEVICE_PLACE);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = EMBED_SIZEOF(*device), .val = 0);
 }
 
 int tessera_device_calls(TesseraDevice *device, const TesseraCall *calls, unsigned long long count,
@@ -108,10 +108,10 @@ int tessera_device_calls(TesseraDevice *device, const TesseraCall *calls, unsign
     // gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, TESSERA_DEVICE_PLACE);
-    void *cell[3] = {NULL, NULL, NULL};
-    int ok = tessera_job_cells_in(&cells, calls, count * sizeof(TesseraCall), &cell[0]) &&
-             tessera_job_cells_room(&cells, count * sizeof(TesseraAnswer), &cell[1]) &&
-             tessera_job_cells_room(&cells, sizeof(unsigned long long), &cell[2]);
+    void *cell[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    int ok = tessera_job_cells_in(&cells, calls, count * EMBED_SIZEOF(TesseraCall), &cell[0]) &&
+             tessera_job_cells_room(&cells, count * EMBED_SIZEOF(TesseraAnswer), &cell[1]) &&
+             tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned long long), &cell[2]);
     // Explicit casts read each cell as the records that it holds
     const TesseraCall *const device_calls = (const TesseraCall *)cell[0];
     TesseraAnswer *const device_answers = (TesseraAnswer *)cell[1];
@@ -121,25 +121,27 @@ int tessera_device_calls(TesseraDevice *device, const TesseraCall *calls, unsign
     {
         PLATFORM_DEVICE_LAUNCH(tessera_device_run, 1, 1, 0u, device->ledger, device_calls, 0ULL, count, device_answers,
                                stopped);
-        ok = (platform_device_waited()) && tessera_job_crossed_out(&reached, stopped, sizeof(reached)) &&
-             tessera_job_crossed_out(&device->host_ledger, device->ledger, sizeof(TesseraLedger));
+        ok = (platform_device_waited()) && tessera_job_crossed_out(&reached, stopped, EMBED_SIZEOF(reached)) &&
+             tessera_job_crossed_out(&device->host_ledger, device->ledger, EMBED_SIZEOF(TesseraLedger));
     }
     // a call that passes the arrays, which tessera_device_open took at their count, is a refusal
-    ok = ok && (reached == count) && tessera_job_crossed_out(answers, device_answers, count * sizeof(TesseraAnswer));
+    ok = ok && (reached == count) &&
+         tessera_job_crossed_out(answers, device_answers, count * EMBED_SIZEOF(TesseraAnswer));
     tessera_job_cells_given(&cells);
     return ok;
 }
 
 unsigned long long tessera_device_bytes(const TesseraCapacity *capacity, unsigned long long count)
 {
-    unsigned long long bytes = platform_cell_bytes(capacity->jobs * sizeof(TesseraJob)) +
-                               platform_cell_bytes(capacity->history * sizeof(TesseraHistory)) +
-                               platform_cell_bytes(capacity->heap * sizeof(TesseraDeadline)) +
-                               platform_cell_bytes(sizeof(TesseraLedger));
+    unsigned long long bytes = platform_cell_bytes(capacity->jobs * EMBED_SIZEOF(TesseraJob)) +
+                               platform_cell_bytes(capacity->history * EMBED_SIZEOF(TesseraHistory)) +
+                               platform_cell_bytes(capacity->heap * EMBED_SIZEOF(TesseraDeadline)) +
+                               platform_cell_bytes(EMBED_SIZEOF(TesseraLedger));
     if (count != 0ULL)
     {
-        bytes += platform_cell_bytes(count * sizeof(TesseraCall)) + platform_cell_bytes(count * sizeof(TesseraAnswer)) +
-                 platform_cell_bytes(sizeof(unsigned long long));
+        bytes += platform_cell_bytes(count * EMBED_SIZEOF(TesseraCall)) +
+                 platform_cell_bytes(count * EMBED_SIZEOF(TesseraAnswer)) +
+                 platform_cell_bytes(EMBED_SIZEOF(unsigned long long));
     }
     return bytes;
 }
@@ -147,9 +149,9 @@ unsigned long long tessera_device_bytes(const TesseraCapacity *capacity, unsigne
 int tessera_device_read(const TesseraDevice *device, TesseraLedger *copy)
 {
     TesseraLedger host_ledger;
-    if (!tessera_job_crossed_out(&host_ledger, device->ledger, sizeof(host_ledger)))
+    if (!tessera_job_crossed_out(&host_ledger, device->ledger, EMBED_SIZEOF(host_ledger)))
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = copy, .bytes = sizeof(*copy), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = copy, .bytes = EMBED_SIZEOF(*copy), .val = 0);
         return 0;
     }
     *copy = host_ledger;
@@ -159,24 +161,25 @@ int tessera_device_read(const TesseraDevice *device, TesseraLedger *copy)
     copy->heap_capacity = host_ledger.heap_count + 1ULL;
     // The copy lasts past this call until tessera_ledger_close. No call below the caller holds that life: the
     // persistent tier
-    copy->jobs = (TesseraJob *)platform_cell_taken((embed_word)copy->job_capacity * sizeof(TesseraJob),
+    copy->jobs = (TesseraJob *)platform_cell_taken((embed_word)copy->job_capacity * EMBED_SIZEOF(TesseraJob),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    copy->history = (TesseraHistory *)platform_cell_taken((embed_word)copy->history_capacity * sizeof(TesseraHistory),
-                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    copy->heap = (TesseraDeadline *)platform_cell_taken((embed_word)copy->heap_capacity * sizeof(TesseraDeadline),
+    copy->history =
+        (TesseraHistory *)platform_cell_taken((embed_word)copy->history_capacity * EMBED_SIZEOF(TesseraHistory),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    copy->heap = (TesseraDeadline *)platform_cell_taken((embed_word)copy->heap_capacity * EMBED_SIZEOF(TesseraDeadline),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const int read =
-        (copy->jobs != NULL) && (copy->history != NULL) && (copy->heap != NULL) &&
-        tessera_job_crossed_out(copy->jobs, host_ledger.jobs, host_ledger.job_count * sizeof(TesseraJob)) &&
+        (copy->jobs != EMBED_NULL) && (copy->history != EMBED_NULL) && (copy->heap != EMBED_NULL) &&
+        tessera_job_crossed_out(copy->jobs, host_ledger.jobs, host_ledger.job_count * EMBED_SIZEOF(TesseraJob)) &&
         tessera_job_crossed_out(copy->history, host_ledger.history,
-                                host_ledger.history_count * sizeof(TesseraHistory)) &&
-        tessera_job_crossed_out(copy->heap, host_ledger.heap, host_ledger.heap_count * sizeof(TesseraDeadline));
+                                host_ledger.history_count * EMBED_SIZEOF(TesseraHistory)) &&
+        tessera_job_crossed_out(copy->heap, host_ledger.heap, host_ledger.heap_count * EMBED_SIZEOF(TesseraDeadline));
     if (!read)
     {
         platform_cell_released(copy->jobs, platform_place_g_program_owner);
         platform_cell_released(copy->history, platform_place_g_program_owner);
         platform_cell_released(copy->heap, platform_place_g_program_owner);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = copy, .bytes = sizeof(*copy), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = copy, .bytes = EMBED_SIZEOF(*copy), .val = 0);
     }
     return read;
 }

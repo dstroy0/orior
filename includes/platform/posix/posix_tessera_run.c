@@ -27,7 +27,7 @@ void run_interrupts_passed(void)
 int run_processors_named(unsigned long long processors)
 {
     char text[24];
-    VerbaLinea formed_line_1 = mmgr_line_over(text, sizeof(text));
+    VerbaLinea formed_line_1 = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&formed_line_1, processors, 1u);
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;

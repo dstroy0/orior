@@ -20,7 +20,7 @@ static char s_sent[1u << 18u];
 
 static void sent(const char *text, unsigned long long size)
 {
-    VerbaLinea line = {s_sent, sizeof(s_sent), CLI_UNITY_LENGTH(s_sent)};
+    VerbaLinea line = {s_sent, EMBED_SIZEOF(s_sent), CLI_UNITY_LENGTH(s_sent)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, text, size);
     (void)mmgr_line_finish(&line);
@@ -248,7 +248,7 @@ static const char s_lines[] =
 
 static char s_dir[PATH_MAX_LEN];
 
-static Dap *const s_no_dap = NULL;
+static Dap *const s_no_dap = EMBED_NULL;
 
 // the file `name` of the case written with `text`, its path into `path`
 static void recording_written(const char *name, const char *text, char *path)
@@ -264,7 +264,7 @@ static void recorded(const char *lines, const char *code)
 {
     static unsigned long long s_written;
     char name[32];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, "out-");
     mmgr_line_decimal(&name_line, s_written, 1u);
     mmgr_line_put(&name_line, ".jsonl");
@@ -273,7 +273,7 @@ static void recorded(const char *lines, const char *code)
     char path[PATH_MAX_LEN];
     recording_written(name, lines, path);
     static char s_message[2u * PATH_MAX_LEN];
-    VerbaLinea line = {s_message, sizeof(s_message), 0ULL};
+    VerbaLinea line = {s_message, EMBED_SIZEOF(s_message), 0ULL};
     // the path as JSON quotes it, a backslash of a Windows path written twice
     mmgr_line_put(&line, "{\"type\":\"orior\",\"event\":\"recorded\",\"out\":");
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
@@ -290,7 +290,7 @@ static void recorded(const char *lines, const char *code)
 static const char *message_of(const char *id, const char *code, unsigned long long count)
 {
     static char s_text[512];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){"code"},
@@ -362,10 +362,10 @@ void test_a_run_sends_its_output_a_line_at_a_time_then_its_recording_and_code(vo
 {
     static const char s_written[] = "one\ntwo";
     s_run_text = s_written;
-    s_run_size = sizeof(s_written) - 1u;
+    s_run_size = EMBED_SIZEOF(s_written) - 1u;
     s_code = 3LL;
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("|shim|input-closed|ref|", s_sent);
     CLI_TEST_ASSERT_CONTAINS("\"category\":\"stdout\",\"output\":\"one\\n\"", s_sent);
     CLI_TEST_ASSERT_CONTAINS("\"category\":\"stdout\",\"output\":\"two\"", s_sent);
@@ -378,18 +378,18 @@ void test_a_run_that_a_signal_ended_has_no_code(void)
 {
     s_code = -1LL;
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS(",\"code\":null}", s_sent);
 }
 
 void test_a_line_past_its_room_goes_in_pieces(void)
 {
     static char s_long[CLI_RECORDING_OUTPUT_LINE + 10u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long)});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long)});
     s_run_text = s_long;
-    s_run_size = sizeof(s_long);
+    s_run_size = EMBED_SIZEOF(s_long);
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("\"output\":\"xxxxxxxxxx\"}}", s_sent);
 }
 
@@ -397,7 +397,7 @@ void test_a_run_whose_program_does_not_start_names_its_python(void)
 {
     s_starts = 0;
     char why[256];
-    TEST_ASSERT_FALSE(run_started(why, sizeof(why)));
+    TEST_ASSERT_FALSE(run_started(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING("refused: /usr/bin/python3", why);
     CLI_TEST_ASSERT_NOT_CONTAINS("ref", s_sent);
 }
@@ -406,10 +406,10 @@ void test_a_run_that_does_not_take_the_shim_is_killed_and_says_so(void)
 {
     s_takes_shim = 0;
     char why[256];
-    TEST_ASSERT_FALSE(run_started(why, sizeof(why)));
+    TEST_ASSERT_FALSE(run_started(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING("|shim|input-closed|killed|waited|closed", s_sent);
     char expected[256];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "recording-serve.cannot-give-shim",
                                            .out = &line,
                                            .names = (const char *const[]){"python"},
@@ -423,10 +423,10 @@ void test_a_replay_with_no_python_takes_the_one_found_or_says_none_is(void)
 {
     s_cli_replay->python[0] = '\0';
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     s_python_found = 0;
     s_sent[0] = '\0';
-    TEST_ASSERT_FALSE(run_started(why, sizeof(why)));
+    TEST_ASSERT_FALSE(run_started(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING(command_line_message("profile.cannot-find-python-set"), why);
     TEST_ASSERT_EQUAL_STRING("", s_sent);
 }
@@ -437,10 +437,10 @@ void test_a_pass_the_pool_refuses_in_a_read_sends_no_line_and_ends_the_run(void)
 {
     static const char s_written[] = "one\n";
     s_run_text = s_written;
-    s_run_size = sizeof(s_written) - 1u;
+    s_run_size = EMBED_SIZEOF(s_written) - 1u;
     s_pass_refused = 2u;
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_NOT_CONTAINS("stdout", s_sent);
     CLI_TEST_ASSERT_NOT_CONTAINS("waited", s_sent);
     CLI_TEST_ASSERT_NOT_CONTAINS("itself", s_sent);
@@ -451,7 +451,7 @@ void test_a_pass_the_pool_refuses_as_a_read_ends_ends_the_run(void)
 {
     s_pass_refused = 2u;
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_NOT_CONTAINS("waited", s_sent);
     CLI_TEST_ASSERT_NOT_CONTAINS("itself", s_sent);
     TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_going));
@@ -461,7 +461,7 @@ void test_a_pass_the_pool_refuses_to_the_last_reader_ends_the_run_unwaited(void)
 {
     s_pass_refused = 3u;
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING("|shim|input-closed|ref", s_sent);
     TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_going));
 }
@@ -473,7 +473,7 @@ void test_the_end_of_a_run_on_its_threads_kills_it_and_waits_for_its_readers(voi
     s_threads_start = 1;
     s_code = 5LL;
     char why[256];
-    TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
+    TEST_ASSERT_TRUE(run_started(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING("|shim|input-closed|ref", s_sent);
     TEST_ASSERT_EQUAL_UINT32(1u, EMBED_ATOMIC_LOAD(&s_going));
     cli_recording_run_end();
@@ -531,8 +531,8 @@ void test_a_code_that_is_not_a_whole_number_of_19_digits_or_fewer_is_unknown(voi
 
 void test_a_recording_cut_short_says_it_holds_the_first_lines(void)
 {
-    static char s_cut[sizeof(s_lines) + 16u];
-    VerbaLinea line = {s_cut, sizeof(s_cut), 0ULL};
+    static char s_cut[EMBED_SIZEOF(s_lines) + 16u];
+    VerbaLinea line = {s_cut, EMBED_SIZEOF(s_cut), 0ULL};
     mmgr_line_put(&line, s_lines);
     mmgr_line_put(&line, "[\"cut\"]\n");
     (void)mmgr_line_finish(&line);
@@ -580,7 +580,7 @@ void test_a_message_that_names_no_recording_says_nothing_ran(void)
 {
     static const char s_message[] = "{\"type\":\"orior\",\"event\":\"recorded\",\"code\":0}";
     unsigned int root = JSON_NONE;
-    const Json *const json = cli_unity_parsed(s_message, sizeof(s_message) - 1u, &root);
+    const Json *const json = cli_unity_parsed(s_message, EMBED_SIZEOF(s_message) - 1u, &root);
     cli_recording_on_record(&(CliRecordingDapJsonCtx){.dap = s_no_dap, .json = json, .message = root});
     CLI_TEST_ASSERT_CONTAINS(message_of("recording-serve.nothing-recorded", "0", 0ULL), s_sent);
     CLI_TEST_ASSERT_CONTAINS("|{\"type\":\"event\",\"event\":\"terminated\",\"body\":{}}", s_sent);

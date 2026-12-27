@@ -60,7 +60,8 @@ const CliSaveSettings *cli_save_commands_settings(void)
 // rest of no setting
 static unsigned long long save_rest(const char *value)
 {
-    const unsigned long long size = (value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = value, .cap = 32ULL}) : 0ULL;
+    const unsigned long long size =
+        (value != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = value, .cap = 32ULL}) : 0ULL;
     unsigned long long end = 0ULL;
     const unsigned long long seconds = (size != 0ULL) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = value,
                                                                    .at = 0ULL, .size = size, .end = &end)
@@ -80,12 +81,12 @@ int cli_save_commands_setting(const char *key, const char *value)
                          : save_is(key, "format-on-save") ? &s_settings.format_on_save
                          : save_is(key, "trim")           ? &s_settings.trim
                          : save_is(key, "final-newline")  ? &s_settings.final_newline
-                                                          : NULL;
-    if (setting == NULL)
+                                                          : EMBED_NULL;
+    if (setting == EMBED_NULL)
     {
         return 0;
     }
-    *setting = (value != NULL) && (save_is(value, "true") || save_is(value, "on"));
+    *setting = (value != EMBED_NULL) && (save_is(value, "true") || save_is(value, "on"));
     return 1;
 }
 
@@ -110,9 +111,9 @@ static void save_notebook_put(const EachTextLengthCfg *args)
     const unsigned long long last = (marks.lines > 0ULL) ? marks.lines - 1ULL : 0ULL;
     unsigned long long units = 0ULL;
     (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = last, .count = &units,
-                     .dst = NULL, .capacity = 0ULL, .from = 0ULL);
+                     .dst = EMBED_NULL, .capacity = 0ULL, .from = 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                      .input = &(ViewInput){.type = VIEW_REPLACE,
                                            .text = args->text,
@@ -129,7 +130,7 @@ int cli_save_commands_notebook(const char *key)
         return 1;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the key of the view outlives the call, as the callback reads it as its context
     return EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = key, .err_msg = &err_msg,
                       .each = save_notebook_put, .context = (void *)(embed_word)key) ||
@@ -143,7 +144,7 @@ static void save_tidy(const char *key, const char *full)
     char language[NAME_MAX_LEN];
     char program[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int known = EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = full, .id = language);
     if (s_settings.format_on_save && known &&
         EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = language, .program = program) &&
@@ -174,10 +175,10 @@ static void save_history_kept(const ViewWrittenCfg *args)
                                              .size_pointer = &before_size, .owner = g_view_owner);
     unsigned char *const after = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->adjacent,
                                             .size_pointer = &size, .owner = g_view_owner);
-    if (after != NULL)
+    if (after != EMBED_NULL)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = going->root, .path = going->relative,
                          .before = (const char *)before, .before_size = before_size, .text = (const char *)after,
                          .size = size, .err_msg = &err_msg);
@@ -190,19 +191,19 @@ static void save_history_kept(const ViewWrittenCfg *args)
 // VIEW_SAVE_NONE where the caller saves the view itself
 static ViewSaveState save_begun(const char *key, const char *relative, const char *root, VerbaLinea *err_msg)
 {
-    SaveGoing *going = NULL;
+    SaveGoing *going = EMBED_NULL;
     for (unsigned int at = 0u; at < SAVE_GOING_MAX; at += 1u)
     {
         // a second save of the view takes the place of the first, which the begin ends
         const int same = s_going[at].taken &&
                          cellul.eq(&(CatenaFinitaCfg){.src = s_going[at].key, .other = key, .cap = NAME_MAX_LEN});
-        going = (same || (!s_going[at].taken && (going == NULL))) ? &s_going[at] : going;
+        going = (same || (!s_going[at].taken && (going == EMBED_NULL))) ? &s_going[at] : going;
         if (same)
         {
             break;
         }
     }
-    if (going == NULL)
+    if (going == EMBED_NULL)
     {
         return VIEW_SAVE_NONE;
     }
@@ -258,10 +259,10 @@ static unsigned int save_disk(unsigned int at)
     char relative[PATH_MAX_LEN];
     char full[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long mark = 0ULL;
     const char *const root = command_line_root();
-    if (command_line_remote() || (root == NULL) || !editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) ||
+    if (command_line_remote() || (root == EMBED_NULL) || !editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) ||
         !view_path_at(&(ViewAtCfg){.at = at, .path_out = relative}))
     {
         return SAVE_DISK_ONE;
@@ -295,7 +296,7 @@ static unsigned int save_disk(unsigned int at)
             return SAVE_DISK_TOLD;
         }
         char text[PATH_MAX_LEN + NAME_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "window-notice.file-changed-apart",
                                                .out = &line,
                                                .names = (const char *const[]){"path"},
@@ -306,9 +307,9 @@ static unsigned int save_disk(unsigned int at)
         return SAVE_DISK_APART;
     }
     if ((taken == VIEW_DISK_REREAD) && !view_file_reread(&(ViewAtCfg){.at = at, .root = root}) &&
-        (s_file_reread != NULL))
+        (s_file_reread != EMBED_NULL))
     {
-        s_file_reread(NULL, relative);
+        s_file_reread(EMBED_NULL, relative);
     }
     s_saved = s_saved || (taken != VIEW_DISK_SAME);
     return SAVE_DISK_ONE;
@@ -336,7 +337,7 @@ static void save_going_step(int waits)
     {
         SaveGoing *const going = &s_going[at];
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         ViewSaveState state =
             going->taken ? EMBED_CALL(view_save_table.state, ViewSaveCfg, .key = going->key, .err_msg = &err_msg)
                          : VIEW_SAVE_GOES_ON;
@@ -399,7 +400,7 @@ static int save_view(unsigned int at, int rested, int waits)
     char relative[PATH_MAX_LEN];
     const char *const root = command_line_root();
     if (!editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) ||
-        !view_path_at(&(ViewAtCfg){.at = at, .path_out = relative}) || (root == NULL) ||
+        !view_path_at(&(ViewAtCfg){.at = at, .path_out = relative}) || (root == EMBED_NULL) ||
         (EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = relative) == CLI_PREVIEW_PDF))
     {
         // a PDF file shows its pages, and its view has no text to save
@@ -428,7 +429,7 @@ static int save_view(unsigned int at, int rested, int waits)
         save_tidy(key, full);
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewSaveState begun = waits ? VIEW_SAVE_NONE : save_begun(key, relative, root, &err_msg);
     if (begun != VIEW_SAVE_NONE)
     {
@@ -446,11 +447,11 @@ static int save_view(unsigned int at, int rested, int waits)
         unsigned long long size = 0ULL;
         unsigned char *const after = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                 .size_pointer = &size, .owner = g_view_owner);
-        if (after != NULL)
+        if (after != EMBED_NULL)
         {
             // a history that cannot keep the file does not fail the save
             char history_why[ERR_MSG_MAX_LEN];
-            VerbaLinea history_msg = {history_why, sizeof(history_why), 0ULL};
+            VerbaLinea history_msg = {history_why, EMBED_SIZEOF(history_why), 0ULL};
             (void)EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = root, .path = relative,
                              .before = (const char *)before, .before_size = before_size, .text = (const char *)after,
                              .size = size, .err_msg = &history_msg);

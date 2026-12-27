@@ -47,13 +47,13 @@ typedef int (*DapServe)(const DapServeCfg *args);
 
 // `program` started as the adapter with `args`, `count` of them, in `folder`, with its PATH `path`. `emit` takes its
 // events. Where `ends_program`, the end of the session ends the program. The call references it once for its starter.
-// Or NULL, with why (dap.c)
+// Or EMBED_NULL, with why (dap.c)
 Dap *dap_start(const DapProgramCfg *args);
 // a connection to the adapter that listens at `host`:`port`, within 5 s. The call references it once for its starter.
-// Or NULL, with why (dap.c)
+// Or EMBED_NULL, with why (dap.c)
 Dap *dap_connect(const DapEndsProgramCfg *args);
 // an adapter that runs in the program, started on a thread of its own, with each request passed to `serve`. The call
-// references it once for its starter. Or NULL, with why (dap.c)
+// references it once for its starter. Or EMBED_NULL, with why (dap.c)
 Dap *dap_within(const DapEmitCfg *args);
 // the adapter referenced once more (dap.c)
 void dap_ref(const DapCfg *args);
@@ -70,7 +70,7 @@ int dap_itself(const DapMessageCfg *args);
 // goes into `seq`. 1, or 0 with why (dap.c)
 int dap_on_send(const DapErrMsgCommandCfg *args);
 // the answer to the request waited for up to `wait` milliseconds, and passed over in `answer`. The caller gives its
-// message back to g_debug_owner. NULL where the request failed. It answers as dap_on_send does
+// message back to g_debug_owner. EMBED_NULL where the request failed. It answers as dap_on_send does
 int dap_wait(const DapErrMsgCommandSeqCfg *args);
 // the two calls above in turn. It answers as dap_on_send does
 int dap_request(const DapErrMsgCfg *args);

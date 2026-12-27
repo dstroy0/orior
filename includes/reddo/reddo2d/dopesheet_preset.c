@@ -41,7 +41,7 @@ static void dopesheet_preset_still(Reddo2dDopesheetEntry *entry, Reddo2dDopeshee
 static void dopesheet_preset_flat(Reddo2dDopesheetEntry *entry, Reddo2dDopesheetEntry *previous, unsigned int curve)
 {
     entry->handles[curve][1] = 0.0f;
-    if (previous != NULL)
+    if (previous != EMBED_NULL)
     {
         previous->handles[curve][3] = 0.0f;
     }
@@ -51,7 +51,7 @@ static void dopesheet_preset_flat(Reddo2dDopesheetEntry *entry, Reddo2dDopesheet
 static void dopesheet_preset_bounce(Reddo2dDopesheetEntry *entry, Reddo2dDopesheetEntry *previous, unsigned int curve)
 {
     entry->handles[curve][1] = entry->handles[curve][0] * entry->rise[curve];
-    if (previous != NULL)
+    if (previous != EMBED_NULL)
     {
         previous->handles[curve][3] = (previous->handles[curve][2] - 1.0f) * previous->rise[curve];
     }
@@ -88,8 +88,8 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args)
         return 1;
     }
     DopesheetNeighbor *const neighbors = (DopesheetNeighbor *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)args->entries_count * sizeof(DopesheetNeighbor), args->owner);
-    if (neighbors == NULL)
+        (unsigned long long)args->entries_count * EMBED_SIZEOF(DopesheetNeighbor), args->owner);
+    if (neighbors == EMBED_NULL)
     {
         return 0;
     }
@@ -104,7 +104,7 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args)
         separate &= (shaped == 0u) || (entry->separate != 0u);
         neighbors[at] = (DopesheetNeighbor){entry->group, at, entry->time};
     }
-    const unsigned int sorted = statement_sorted(neighbors, args->entries_count, sizeof(DopesheetNeighbor),
+    const unsigned int sorted = statement_sorted(neighbors, args->entries_count, EMBED_SIZEOF(DopesheetNeighbor),
                                                  dopesheet_neighbor_order, args->owner);
     for (unsigned int at = 0u; (sorted != REDDO2D_NONE) && (at < args->entries_count); at += 1u)
     {
@@ -114,11 +114,12 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args)
             continue;
         }
         const int follows = (at > 0u) && (neighbors[at - 1u].group == neighbors[at].group);
-        Reddo2dDopesheetEntry *const before = follows ? &args->entries[neighbors[at - 1u].at] : NULL;
+        Reddo2dDopesheetEntry *const before = follows ? &args->entries[neighbors[at - 1u].at] : EMBED_NULL;
         // the handle into the key lies in the curve before it, where that curve is a bezier
-        Reddo2dDopesheetEntry *const previous = ((before != NULL) && dopesheet_curve_bezier(before)) ? before : NULL;
+        Reddo2dDopesheetEntry *const previous =
+            ((before != EMBED_NULL) && dopesheet_curve_bezier(before)) ? before : EMBED_NULL;
         dopesheet_curve_made(entry);
-        if (previous != NULL)
+        if (previous != EMBED_NULL)
         {
             dopesheet_curve_made(previous);
         }
@@ -147,29 +148,30 @@ void dopesheet_automatic_placed(Reddo2dDopesheetEntry *entry, double time, Reddo
     {
         return;
     }
-    const double span = (next != NULL) ? (next_time - time) : entry->span;
-    const double before = (previous != NULL) ? (time - previous_time) : 0.0;
-    const double reach = ((next != NULL) ? span : 0.0) + before;
+    const double span = (next != EMBED_NULL) ? (next_time - time) : entry->span;
+    const double before = (previous != EMBED_NULL) ? (time - previous_time) : 0.0;
+    const double reach = ((next != EMBED_NULL) ? span : 0.0) + before;
     const int out = dopesheet_curve_bezier(entry);
-    Reddo2dDopesheetEntry *const into = ((previous != NULL) && dopesheet_curve_bezier(previous)) ? previous : NULL;
+    Reddo2dDopesheetEntry *const into =
+        ((previous != EMBED_NULL) && dopesheet_curve_bezier(previous)) ? previous : EMBED_NULL;
     if (out)
     {
         dopesheet_curve_made(entry);
     }
-    if (into != NULL)
+    if (into != EMBED_NULL)
     {
         dopesheet_curve_made(into);
     }
     for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
     {
         const double value = (double)entry->values[curve];
-        const double last = (previous != NULL) ? (double)previous->values[curve] : value;
-        const double following = (next != NULL) ? (double)next->values[curve] : value;
+        const double last = (previous != EMBED_NULL) ? (double)previous->values[curve] : value;
+        const double following = (next != EMBED_NULL) ? (double)next->values[curve] : value;
         const double slope = (reach > 0.0) ? ((following - last) / reach) : 0.0;
         // an offset of a value lies far inside the range of a float
         entry->handles[curve][1] =
             out ? (float)(slope * (double)entry->handles[curve][0] * span) : entry->handles[curve][1];
-        if (into != NULL)
+        if (into != EMBED_NULL)
         {
             into->handles[curve][3] = (float)(-slope * (1.0 - (double)into->handles[curve][2]) * before);
         }

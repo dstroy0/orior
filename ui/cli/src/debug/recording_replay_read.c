@@ -39,8 +39,8 @@ int cli_replay_integer(const CliRecordingJsonCtx *args)
     const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                         .node = args->id, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->id].text
-                                 : NULL;
-    const unsigned long long length = (text != NULL) ? args->json->node[args->id].length : 0ULL;
+                                 : EMBED_NULL;
+    const unsigned long long length = (text != EMBED_NULL) ? args->json->node[args->id].length : 0ULL;
     int whole = (length > 0ULL) && (length <= 19ULL);
     *value = 0ULL;
     unsigned long long at = 0ULL;
@@ -124,14 +124,14 @@ int replay_read_work_alloc(const RecordingReadCtx *args)
     ReadCounts counts;
     EMBED_CALL(read_on_count, RecordingReadCtx, .text = args->text, .size = args->size, .counts = &counts);
     const unsigned long long bytes =
-        ((unsigned long long)counts.steps * (sizeof(CliRecordedStep) + sizeof(unsigned int))) +
-        ((unsigned long long)counts.frames * sizeof(CliRecordedFrame)) +
-        ((unsigned long long)counts.files * sizeof(unsigned int)) +
-        ((unsigned long long)counts.threads * (sizeof(unsigned long long) + sizeof(unsigned int))) +
-        ((unsigned long long)counts.raises * sizeof(CliRecordedRaise)) + args->size + 1ULL + (8ULL * 8ULL);
+        ((unsigned long long)counts.steps * (EMBED_SIZEOF(CliRecordedStep) + EMBED_SIZEOF(unsigned int))) +
+        ((unsigned long long)counts.frames * EMBED_SIZEOF(CliRecordedFrame)) +
+        ((unsigned long long)counts.files * EMBED_SIZEOF(unsigned int)) +
+        ((unsigned long long)counts.threads * (EMBED_SIZEOF(unsigned long long) + EMBED_SIZEOF(unsigned int))) +
+        ((unsigned long long)counts.raises * EMBED_SIZEOF(CliRecordedRaise)) + args->size + 1ULL + (8ULL * 8ULL);
     // the tables last the read alone, which writes them into the recording's cell as it ends
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_debug_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -140,37 +140,37 @@ int replay_read_work_alloc(const RecordingReadCtx *args)
     args->work->bytes = bytes;
     args->work->steps =
         EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->steps_at,
-                   .bytes = (unsigned long long)counts.steps * sizeof(CliRecordedStep));
+                   .bytes = (unsigned long long)counts.steps * EMBED_SIZEOF(CliRecordedStep));
     recording->step_max = counts.steps;
     args->work->by_frame =
         EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->by_frame_at,
-                   .bytes = (unsigned long long)counts.steps * sizeof(unsigned int));
+                   .bytes = (unsigned long long)counts.steps * EMBED_SIZEOF(unsigned int));
     args->work->frames =
         EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->frames_at,
-                   .bytes = (unsigned long long)counts.frames * sizeof(CliRecordedFrame));
+                   .bytes = (unsigned long long)counts.frames * EMBED_SIZEOF(CliRecordedFrame));
     recording->frame_max = counts.frames;
     args->work->files =
         EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->files_at,
-                   .bytes = (unsigned long long)counts.files * sizeof(unsigned int));
+                   .bytes = (unsigned long long)counts.files * EMBED_SIZEOF(unsigned int));
     recording->file_max = counts.files;
     args->work->thread_ids =
         EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->thread_ids_at,
-                   .bytes = (unsigned long long)counts.threads * sizeof(unsigned long long));
+                   .bytes = (unsigned long long)counts.threads * EMBED_SIZEOF(unsigned long long));
     args->work->thread_names = EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at,
                                           .part_at = &recording->thread_names_at,
-                                          .bytes = (unsigned long long)counts.threads * sizeof(unsigned int));
+                                          .bytes = (unsigned long long)counts.threads * EMBED_SIZEOF(unsigned int));
     recording->thread_max = counts.threads;
     args->work->raised =
         EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->raised_at,
-                   .bytes = (unsigned long long)counts.raises * sizeof(CliRecordedRaise));
+                   .bytes = (unsigned long long)counts.raises * EMBED_SIZEOF(CliRecordedRaise));
     recording->raised_max = counts.raises;
     args->work->names = EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at,
                                    .part_at = &recording->names_at, .bytes = args->size + 1ULL);
     recording->names_max = args->size + 1ULL;
     memor.set(&(MemoriaCfg){
-        .dst = args->work->frames, .val = 0, .bytes = (embed_word)counts.frames * sizeof(CliRecordedFrame)});
-    memor.set(
-        &(MemoriaCfg){.dst = args->work->files, .val = 0, .bytes = (embed_word)counts.files * sizeof(unsigned int)});
+        .dst = args->work->frames, .val = 0, .bytes = (embed_word)counts.frames * EMBED_SIZEOF(CliRecordedFrame)});
+    memor.set(&(MemoriaCfg){
+        .dst = args->work->files, .val = 0, .bytes = (embed_word)counts.files * EMBED_SIZEOF(unsigned int)});
     args->work->names[0] = '\0';
     recording->used = 1u;
     return 1;
@@ -182,9 +182,9 @@ unsigned int replay_record_read(const RecordingReadCtx *args)
 {
     Json *const json = args->json;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int root = (args->size <= CLI_RECORDING_LINE_TEXT)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = json, .text = args->text, .size = args->size, .nodes_more = 0u,
@@ -230,8 +230,9 @@ int replay_read_type(const RecordingReadCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
                                       .array = args->record, .index = 0u),
-                   .length_pointer = NULL);
-    return (text != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->word_text, .cap = POOL_BYTES}));
+                   .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) &&
+           (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->word_text, .cap = POOL_BYTES}));
 }
 
 // the read's cells given back
@@ -239,7 +240,7 @@ void replay_read_work_released(const RecordingReadCtx *args)
 {
     g_platform_guard->buf_release(args->work->cell, g_debug_owner);
     g_platform_guard->buf_release(args->work->text, g_debug_owner);
-    memor.set(&(MemoriaCfg){.dst = args->work, .val = 0, .bytes = sizeof(*args->work)});
+    memor.set(&(MemoriaCfg){.dst = args->work, .val = 0, .bytes = EMBED_SIZEOF(*args->work)});
 }
 
 // the tables and the text, written into one movable cell of the recorded run's, with the text after the tables. Returns
@@ -249,7 +250,7 @@ int replay_read_stored(const RecordingReadCtx *args)
     CliRecording *const recording = args->recording;
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc(args->work->bytes + args->work->size + 1ULL, g_debug_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -280,13 +281,13 @@ void replay_read_value_append(const EachNameValueCfg *args)
     recorded->count = count;
     // A name cut short would name another variable. The read keeps no value for a change whose name passes its room. A
     // value is for display alone, and one past its room shows cut to it
-    const int named = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(recorded->values[0].name)}) <
-                      sizeof(recorded->values[0].name);
-    if ((args->value != NULL) && named && (recorded->count < recorded->capacity))
+    const int named = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = EMBED_SIZEOF(recorded->values[0].name)}) <
+                      EMBED_SIZEOF(recorded->values[0].name);
+    if ((args->value != EMBED_NULL) && named && (recorded->count < recorded->capacity))
     {
         CliRecordedValue *const put = &recorded->values[recorded->count];
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->name, .src = args->name, .cap = sizeof(put->name)});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->value, .src = args->value, .cap = sizeof(put->value)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->name, .src = args->name, .cap = EMBED_SIZEOF(put->name)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->value, .src = args->value, .cap = EMBED_SIZEOF(put->value)});
         put->has = 1;
         recorded->count += 1u;
     }
@@ -298,9 +299,10 @@ void replay_read_on_find(const EachNameValueCfg *args)
     if (!needle->found && (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = needle->name, .cap = POOL_BYTES})))
     {
         needle->found = 1;
-        needle->has = (args->value != NULL);
-        (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = needle->value, .src = (args->value != NULL) ? args->value : "", .cap = sizeof(needle->value)});
+        needle->has = (args->value != EMBED_NULL);
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = needle->value,
+                                             .src = (args->value != EMBED_NULL) ? args->value : "",
+                                             .cap = EMBED_SIZEOF(needle->value)});
     }
 }
 
@@ -316,8 +318,8 @@ const char *replay_answer_text(const RecordingAnswerCtx *args)
                                         .node = node, .type = CFG_JSON_STRING)
                                  ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                               .json_read = json, .node = node, .length_pointer = length)
-                                 : NULL;
-    if (text == NULL)
+                                 : EMBED_NULL;
+    if (text == EMBED_NULL)
     {
         *length = 0ULL;
         return "";

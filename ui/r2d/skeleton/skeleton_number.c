@@ -66,7 +66,7 @@ static const struct
     {"value", MATH_VALUE}, {"v", MATH_VALUE},     {"boneLength", MATH_LENGTH}, {"boneRotation", MATH_ROTATION},
     {"abs", MATH_ABS},     {"round", MATH_ROUND}, {"floor", MATH_FLOOR},       {"ceil", MATH_CEIL},
     {"min", MATH_MIN},     {"max", MATH_MAX},     {"clamp", MATH_CLAMP},       {"random", MATH_RANDOM}};
-#define MATH_WORDS ((unsigned int)(sizeof(s_math_words) / sizeof(s_math_words[0])))
+#define MATH_WORDS ((unsigned int)(EMBED_SIZEOF(s_math_words) / EMBED_SIZEOF(s_math_words[0])))
 
 // The read of a text with math: the text with its length and the place of the next byte. Then come the steps, the
 // operators that wait with the commas of each bracket, and the count of them. `base` is the count of those that the
@@ -185,8 +185,8 @@ static int math_word_put(MathRead *read)
     unsigned int act = MATH_ACTS;
     for (unsigned int at = 0u; at < MATH_WORDS; at += 1u)
     {
-        act = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_math_words[at].word, .cap = sizeof(word),
-                         .ci = 1)
+        act = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_math_words[at].word,
+                         .cap = EMBED_SIZEOF(word), .ci = 1)
                   ? s_math_words[at].act
                   : act;
     }
@@ -259,10 +259,10 @@ static int math_read(MathRead *read, int valued)
         }
         const char byte = read->text[read->at];
         const char *const sign = EMBED_CALL(memor.chr, MemoriaCfg, .src = s_signs, .val = (unsigned char)byte,
-                                            .bytes = sizeof(s_signs) - 1u);
+                                            .bytes = EMBED_SIZEOF(s_signs) - 1u);
         const int empty = opened && (byte == ')');
         opened = 0;
-        if (after && (sign != NULL))
+        if (after && (sign != EMBED_NULL))
         {
             // the signs stand in the order of their acts
             const unsigned int act = MATH_ADD + (unsigned int)(sign - s_signs);
@@ -322,7 +322,7 @@ static double math_random(void)
 {
     embed_u64 bits = 0ULL;
     const int given = EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = (unsigned char *)&bits,
-                                 .size = sizeof(bits));
+                                 .size = EMBED_SIZEOF(bits));
     // a double holds each whole number of 53 bits
     return given ? ((double)(bits >> 11u) / 9007199254740992.0) : 0.0;
 }
@@ -458,7 +458,7 @@ int r2d_skeleton_number_read(const R2dSkeletonNumberCfg *args)
     const unsigned long long part = digits_from(text + after, length - after);
     if (((after + part) != length) || ((whole + part) == 0ULL))
     {
-        return (args->math_out != NULL) && math_taken(args, relative ? first : '\0', from, assigns);
+        return (args->math_out != EMBED_NULL) && math_taken(args, relative ? first : '\0', from, assigns);
     }
     const float number = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = text);
     // a `-=` adds the number with the other sign
@@ -525,6 +525,6 @@ int r2d_skeleton_number_counted(const R2dSkeletonNumberCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = args->text, .bytes = (embed_word)args->length);
     // nine digits fit an unsigned int
     *args->count_out =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = 10u);
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = EMBED_NULL, .base = 10u);
     return 1;
 }

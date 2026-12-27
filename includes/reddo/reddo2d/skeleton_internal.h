@@ -137,7 +137,7 @@ typedef struct
 // The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or REDDO2D_UNKNOWN for a blank before the bracket
 // (skeleton_key_line.c)
 unsigned int skeleton_key_line(const char *text, unsigned int length, SkeletonKeyLine *line);
-// the bracket after the timeline of the key `line`, NULL for none (skeleton_key_line.c)
+// the bracket after the timeline of the key `line`, EMBED_NULL for none (skeleton_key_line.c)
 const char *skeleton_key_bracket(StatementLine line);
 // The place of the thing that the key `line` is about. It is REDDO2D_NONE where its name or its timeline names none. It
 // is REDDO2D_NONE too where the name alone names two constraints (skeleton_animation.c)

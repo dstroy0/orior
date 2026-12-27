@@ -98,7 +98,7 @@ static int tessera_uuid_bytes(const char *text, unsigned char device[TESSERA_DEV
 unsigned int tessera_measure_devices(unsigned char (*devices)[TESSERA_DEVICE_BYTES], unsigned int capacity)
 {
     void *const library = platform_library_opened(TESSERA_NVML_LIBRARY);
-    if (library == NULL)
+    if (library == EMBED_NULL)
     {
         return 0u;
     }
@@ -114,14 +114,14 @@ unsigned int tessera_measure_devices(unsigned char (*devices)[TESSERA_DEVICE_BYT
     // the code converts each symbol back to the type that the library exports it with
     const TesseraNvmlUuid uuid_read = (TesseraNvmlUuid)tessera_symbol(library, "nvmlDeviceGetUUID");
     unsigned int count = 0u;
-    const int listed = (init != NULL) && (shutdown != NULL) && (count_read != NULL) && (handle != NULL) &&
-                       (uuid_read != NULL) && (init() == TESSERA_NVML_SUCCESS);
+    const int listed = (init != EMBED_NULL) && (shutdown != EMBED_NULL) && (count_read != EMBED_NULL) &&
+                       (handle != EMBED_NULL) && (uuid_read != EMBED_NULL) && (init() == TESSERA_NVML_SUCCESS);
     unsigned int found = 0u;
     if (listed && (count_read(&count) == TESSERA_NVML_SUCCESS))
     {
         for (unsigned int index = 0u; (index < count) && (found < capacity); index += 1u)
         {
-            void *device = NULL;
+            void *device = EMBED_NULL;
             char uuid[TESSERA_NVML_UUID_BYTES];
             if ((handle(index, &device) == TESSERA_NVML_SUCCESS) &&
                 (uuid_read(device, uuid, TESSERA_NVML_UUID_BYTES) == TESSERA_NVML_SUCCESS) &&
@@ -159,10 +159,10 @@ TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_B
     // The measure lasts past this call until tessera_measure_close. No call below the caller holds that life: the
     // persistent tier
     TesseraMeasure *const measure = (TesseraMeasure *)platform_cell_cleared(
-        1u, sizeof(TesseraMeasure), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (measure == NULL)
+        1u, EMBED_SIZEOF(TesseraMeasure), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (measure == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     measure->luid = luid;
     // the host's processors: no library reads them, and each job's process reports its own use
@@ -176,7 +176,7 @@ TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_B
         if (affinity == 0ULL)
         {
             tessera_measure_close(measure);
-            return NULL;
+            return EMBED_NULL;
         }
         return measure;
     }
@@ -196,34 +196,35 @@ TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_B
         (TesseraNvmlProcesses)tessera_symbol(measure->library, "nvmlDeviceGetComputeRunningProcesses_v3");
     char uuid[TESSERA_UUID_TEXT];
     tessera_uuid_text(device, uuid);
-    int ok = (measure->library != NULL) && (init != NULL) && (handle != NULL) && (measure->shutdown != NULL) &&
-             (measure->memory_info != NULL) && (measure->processes != NULL) && (init() == TESSERA_NVML_SUCCESS) &&
+    int ok = (measure->library != EMBED_NULL) && (init != EMBED_NULL) && (handle != EMBED_NULL) &&
+             (measure->shutdown != EMBED_NULL) && (measure->memory_info != EMBED_NULL) &&
+             (measure->processes != EMBED_NULL) && (init() == TESSERA_NVML_SUCCESS) &&
              (handle(uuid, &measure->device) == TESSERA_NVML_SUCCESS);
 #if defined(_WIN32)
     // Windows counts each process's device memory, and NVML lists no process under WDDM
-    measure->counters = ok ? tessera_counters_open() : NULL;
-    ok = ok && (measure->counters != NULL);
+    measure->counters = ok ? tessera_counters_open() : EMBED_NULL;
+    ok = ok && (measure->counters != EMBED_NULL);
 #endif
     if (!ok)
     {
         tessera_measure_close(measure);
-        return NULL;
+        return EMBED_NULL;
     }
     return measure;
 }
 
 void tessera_measure_close(TesseraMeasure *measure)
 {
-    if (measure == NULL)
+    if (measure == EMBED_NULL)
     {
         return;
     }
     tessera_counters_close(measure->counters);
-    if ((measure->device != NULL) && (measure->shutdown != NULL))
+    if ((measure->device != EMBED_NULL) && (measure->shutdown != EMBED_NULL))
     {
         measure->shutdown();
     }
-    if (measure->library != NULL)
+    if (measure->library != EMBED_NULL)
     {
         platform_library_closed(measure->library);
     }
@@ -239,7 +240,7 @@ int tessera_measure_device(TesseraMeasure *measure, unsigned long long *capacity
         return 1;
     }
     TesseraNvmlMemory memory;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &memory, .bytes = sizeof(memory), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &memory, .bytes = EMBED_SIZEOF(memory), .val = 0);
     if (measure->memory_info(measure->device, &memory) != TESSERA_NVML_SUCCESS)
     {
         return 0;
@@ -261,7 +262,7 @@ int tessera_measure_process(TesseraMeasure *measure, unsigned long long pid, uns
     return tessera_counters_read(measure->counters, pid, measure->luid, used);
 #else
     unsigned int count = 0u;
-    int status = measure->processes(measure->device, &count, NULL);
+    int status = measure->processes(measure->device, &count, EMBED_NULL);
     if (status == TESSERA_NVML_SUCCESS)
     {
         return 1;
@@ -271,9 +272,9 @@ int tessera_measure_process(TesseraMeasure *measure, unsigned long long pid, uns
         return 0;
     }
     TesseraNvmlProcess *const list = (TesseraNvmlProcess *)platform_cell_cleared(
-        (unsigned long long)((embed_word)count + 1u), (unsigned long long)(sizeof(TesseraNvmlProcess)),
+        (unsigned long long)((embed_word)count + 1u), (unsigned long long)(EMBED_SIZEOF(TesseraNvmlProcess)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (list == NULL)
+    if (list == EMBED_NULL)
     {
         return 0;
     }

@@ -15,7 +15,7 @@
 // the cover of the pixel at x, y of a mask of `size` a side
 static unsigned int at(const RasterMask *mask, unsigned int x, unsigned int y)
 {
-    return (mask != NULL) ? mask->cover[(y * mask->width) + x] : 0u;
+    return (mask != EMBED_NULL) ? mask->cover[(y * mask->width) + x] : 0u;
 }
 
 int program_main(int word_count, char **words)
@@ -31,12 +31,13 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "gear") &&
                   !EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "nothing"),
               "the icons are known by their names");
-    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .name = "nothing", .size = 16u, .stroke = 2.0f) == NULL,
+    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .name = "nothing", .size = 16u, .stroke = 2.0f) == EMBED_NULL,
               "a name no icon has draws nothing");
 
     const RasterMask *const line =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = "minimize", .size = 16u, .stroke = 2.0f);
-    cli_check((line != NULL) && (line->width == 16u) && (line->height == 16u) && (line->left == 0) && (line->top == 0),
+    cli_check((line != EMBED_NULL) && (line->width == 16u) && (line->height == 16u) && (line->left == 0) &&
+                  (line->top == 0),
               "an icon is drawn on a square of its size");
     cli_check((at(line, 8u, 7u) == 255u) && (at(line, 8u, 8u) == 255u),
               "a line two pixels wide covers the two rows it runs on");
@@ -56,7 +57,7 @@ int program_main(int word_count, char **words)
 
     // the eye on its own box: its strokes drawn, its iris filled whole at its middle, and the square's corners clear
     const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye", .size = 64u, .stroke = 1.0f);
-    cli_check((logo != NULL) && (logo->width == 64u), "the eye is drawn on its square");
+    cli_check((logo != EMBED_NULL) && (logo->width == 64u), "the eye is drawn on its square");
     cli_check(at(logo, 31u, 43u) > 200u, "the iris is filled at its middle");
     cli_check((at(logo, 0u, 0u) == 0u) && (at(logo, 63u, 63u) == 0u), "the square's corners outside the eye are clear");
     unsigned int covered = 0u;
@@ -92,16 +93,16 @@ int program_main(int word_count, char **words)
     // pixels of the border stay clear of any line
     static const char *const s_inside[] = {"debug", "terminal", "comms", "close", "protocol", "launch", "wrench"};
     int inside = 1;
-    for (unsigned int icon = 0u; icon < (sizeof(s_inside) / sizeof(s_inside[0])); icon += 1u)
+    for (unsigned int icon = 0u; icon < (EMBED_SIZEOF(s_inside) / EMBED_SIZEOF(s_inside[0])); icon += 1u)
     {
         const RasterMask *const drawn =
             EMBED_CALL(window_icons.icon, IconsCfg, .name = s_inside[icon], .size = 16u, .stroke = ICON_STROKE);
-        for (unsigned int edge = 0u; (drawn != NULL) && (edge < 16u); edge += 1u)
+        for (unsigned int edge = 0u; (drawn != EMBED_NULL) && (edge < 16u); edge += 1u)
         {
             inside = inside && (at(drawn, edge, 0u) < 128u) && (at(drawn, edge, 15u) < 128u) &&
                      (at(drawn, 0u, edge) < 128u) && (at(drawn, 15u, edge) < 128u);
         }
-        inside = inside && (drawn != NULL);
+        inside = inside && (drawn != EMBED_NULL);
     }
     cli_check(inside, "each line of an icon stays inside its square, and the border of the square is clear");
     const RasterMask *const cross =
@@ -112,7 +113,8 @@ int program_main(int word_count, char **words)
 
     const RasterMask *const large =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = "folder", .size = 29u, .stroke = 2.0f);
-    cli_check((large != NULL) && (large->width == 29u) && (at(large, 14u, 23u) > 200u) && (at(large, 14u, 2u) == 0u),
+    cli_check((large != EMBED_NULL) && (large->width == 29u) && (at(large, 14u, 23u) > 200u) &&
+                  (at(large, 14u, 2u) == 0u),
               "an icon at the side_menu's size covers its folder's foot and not the space above it");
     EMBED_CALL(window_icons.end, IconsCfg);
 
@@ -151,8 +153,8 @@ int program_main(int word_count, char **words)
     for (unsigned int row = 0u; row < GUI_ICONS_COUNT; row += 1u)
     {
         char name[40];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'x', .bytes = sizeof(name));
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = gui_icons[row].name, .cap = sizeof(name));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'x', .bytes = EMBED_SIZEOF(name));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = gui_icons[row].name, .cap = EMBED_SIZEOF(name));
         copied = copied && EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = name);
     }
     cli_check(copied, "the search reads a name to its end and no further");

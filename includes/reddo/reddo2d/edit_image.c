@@ -79,7 +79,7 @@ static int image_named(const Reddo2dEditCfg *args, EditImage *images, unsigned i
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = own, .cap = REDDO2D_CHAIN_BYTES, .byte = '/');
     char stem[REDDO2D_CHAIN_BYTES];
-    if (renewed && !image_joined(stem, skeleton->bones[args->bone].name, (slash != NULL) ? (slash + 1) : own))
+    if (renewed && !image_joined(stem, skeleton->bones[args->bone].name, (slash != EMBED_NULL) ? (slash + 1) : own))
     {
         return 0;
     }
@@ -108,7 +108,7 @@ static int image_placed(const Reddo2dEditCfg *args, float place[2])
 {
     place[0] = 0.0f;
     place[1] = 0.0f;
-    if ((args->pose_read == NULL) || (args->slot != REDDO2D_NONE))
+    if ((args->pose_read == EMBED_NULL) || (args->slot != REDDO2D_NONE))
     {
         return 1;
     }
@@ -125,7 +125,7 @@ static int image_placed(const Reddo2dEditCfg *args, float place[2])
     return 1;
 }
 
-// The transform of a new region onto `out`: that of the region `source`, or the place `place` where it is NULL
+// The transform of a new region onto `out`: that of the region `source`, or the place `place` where it is EMBED_NULL
 static void image_transform_put(VerbaLinea *out, const Reddo2dAttachment *source, const float place[2])
 {
     static const char *const s_keys[5] = {" x", " y", " rotation", " scaleX", " scaleY"};
@@ -135,7 +135,7 @@ static void image_transform_put(VerbaLinea *out, const Reddo2dAttachment *source
     {
         const double plain = (key >= REDDO2D_ATTACHMENT_SCALE_X) ? 1.0 : 0.0;
         const double put = (key <= REDDO2D_ATTACHMENT_Y) ? (double)edit_rounded(place[key], EDIT_DRAG) : plain;
-        const double value = (source != NULL) ? source->value[key] : put;
+        const double value = (source != EMBED_NULL) ? source->value[key] : put;
         if (value != plain)
         {
             mmgr_line_put(out, s_keys[key]);
@@ -168,10 +168,10 @@ static void image_regions_put(const Reddo2dEditCfg *args, const EditImage *image
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const target =
-        (args->attachment < skeleton->count.attachments) ? &skeleton->attachments[args->attachment] : NULL;
+        (args->attachment < skeleton->count.attachments) ? &skeleton->attachments[args->attachment] : EMBED_NULL;
     // an attachment with vertices has no transform
     const Reddo2dAttachment *const source =
-        ((target != NULL) && (target->type == REDDO2D_ATTACHMENT_REGION)) ? target : NULL;
+        ((target != EMBED_NULL) && (target->type == REDDO2D_ATTACHMENT_REGION)) ? target : EMBED_NULL;
     mmgr_line_put(args->out, held ? "" : "skin default\n");
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -238,14 +238,14 @@ int reddo2d_edit_image_made(const Reddo2dEditCfg *args)
         return 0;
     }
     EditImage *const images =
-        g_platform_guard->temporary_buf_alloc((embed_word)args->count * sizeof(EditImage), args->owner);
-    int put = images != NULL;
+        g_platform_guard->temporary_buf_alloc((embed_word)args->count * EMBED_SIZEOF(EditImage), args->owner);
+    int put = images != EMBED_NULL;
     for (unsigned int at = 0u; put && (at < args->count); at += 1u)
     {
         put = image_named(args, images, at);
     }
     put = put && image_run_put(args, images);
-    if (images != NULL)
+    if (images != EMBED_NULL)
     {
         g_platform_guard->buf_release(images, args->owner);
     }

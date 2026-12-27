@@ -30,8 +30,8 @@ static void input_kept(void *context, const Input *input)
     s_given += 1u;
     s_type = input->type;
     s_value = input->value;
-    VerbaLinea line = {s_name, sizeof(s_name), 0ULL};
-    mmgr_line_put(&line, (input->name != NULL) ? input->name : "");
+    VerbaLinea line = {s_name, EMBED_SIZEOF(s_name), 0ULL};
+    mmgr_line_put(&line, (input->name != EMBED_NULL) ? input->name : "");
     (void)mmgr_line_finish(&line);
 }
 
@@ -59,8 +59,7 @@ static unsigned int text_read(const char *relative, const char *text, unsigned i
 {
     char path[PATH_MAX_LEN];
     path_of(relative, path);
-    (void)platform_file_written(path, text,
-                                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PATH_MAX_LEN));
+    (void)platform_file_written(path, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PATH_MAX_LEN));
     return read_of(relative, line);
 }
 
@@ -75,7 +74,7 @@ static unsigned int given_at(unsigned long long step)
 static void record_checked(void)
 {
     cli_check_folder("replay_tree", s_root);
-    VerbaLinea name = {s_game.name, sizeof(s_game.name), 0ULL};
+    VerbaLinea name = {s_game.name, EMBED_SIZEOF(s_game.name), 0ULL};
     mmgr_line_put(&name, "demo");
     (void)mmgr_line_finish(&name);
     for (unsigned int at = 0u; at < REDDO2D_DIGEST_BYTES; at += 1u)
@@ -143,7 +142,7 @@ static void refusals_checked(void)
     EMBED_CALL(reddo2d_replay.ended, Reddo2dReplayCfg, .replay = &s_replay, .owner = g_view_owner);
     cli_check((text_read("blurred.replay", "replay demo\n0 blur now\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
               "a blur with a word after it stops at its line");
-    cli_check((read_of("gone.replay", &line) == REDDO2D_UNREAD) && (s_replay.lines == NULL),
+    cli_check((read_of("gone.replay", &line) == REDDO2D_UNREAD) && (s_replay.lines == EMBED_NULL),
               "a record that is not there takes no cell");
 }
 

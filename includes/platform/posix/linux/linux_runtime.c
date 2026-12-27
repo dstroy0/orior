@@ -46,12 +46,12 @@ typedef struct
 static void linux_template_read(void)
 {
     const LinuxSegment *const segments = (const LinuxSegment *)s_linux_start.segments;
-    for (unsigned long at = 0UL; (segments != NULL) && (at < s_linux_start.segment_count); at += 1UL)
+    for (unsigned long at = 0UL; (segments != EMBED_NULL) && (at < s_linux_start.segment_count); at += 1UL)
     {
         if (segments[at].type == LINUX_SEGMENT_TLS)
         {
             // Explicit cast reads the address of the segment of a static image, which needs no relocation
-            s_linux_start.template_bytes = (const void *)(uintptr_t)segments[at].address;
+            s_linux_start.template_bytes = (const void *)(embed_address)segments[at].address;
             s_linux_start.template_file = (embed_word)segments[at].file_bytes;
             s_linux_start.template_memory = (embed_word)segments[at].memory_bytes;
             s_linux_start.template_align = (segments[at].align < 16U) ? 16U : (embed_word)segments[at].align;
@@ -85,7 +85,7 @@ void *linux_storage_laid(void *area)
 {
     const embed_word align = s_linux_start.template_align;
     // Explicit cast reads the address of the area as a number, to round it up to the alignment
-    const uintptr_t first = ((uintptr_t)area + align - 1u) & ~(uintptr_t)(align - 1u);
+    const embed_address first = ((embed_address)area + align - 1u) & ~(embed_address)(align - 1u);
 #if defined(__x86_64__)
     // the storage lies below the block of the thread on x86-64 alone
     const embed_word storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
@@ -112,7 +112,7 @@ void linux_thread_pointer_set(void *pointer)
 {
 #if defined(__x86_64__)
     // the code of arch_prctl that sets the base of FS
-    (void)linux_call2(LINUX_CALL_ARCH_PRCTL, 0x1002L, (long)(uintptr_t)pointer);
+    (void)linux_call2(LINUX_CALL_ARCH_PRCTL, 0x1002L, (long)(embed_address)pointer);
 #else
     __asm__ volatile("msr tpidr_el0, %0" : : "r"(pointer) : "memory");
 #endif
@@ -127,7 +127,8 @@ void linux_thread_pointer_set(void *pointer)
 unsigned long __getauxval(unsigned long kind);
 unsigned long __getauxval(unsigned long kind)
 {
-    for (const unsigned long *entry = s_linux_start.vector; (entry != NULL) && (entry[0] != LINUX_AUX_END); entry += 2)
+    for (const unsigned long *entry = s_linux_start.vector; (entry != EMBED_NULL) && (entry[0] != LINUX_AUX_END);
+         entry += 2)
     {
         if (entry[0] == kind)
         {
@@ -180,7 +181,7 @@ __attribute__((noreturn, used)) void linux_started(long *stack)
     s_linux_start.words = (char **)(stack + 1);
     s_linux_start.environment = s_linux_start.words + s_linux_start.count + 1;
     char **after = s_linux_start.environment;
-    while (*after != NULL)
+    while (*after != EMBED_NULL)
     {
         after += 1;
     }

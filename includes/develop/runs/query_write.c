@@ -90,7 +90,7 @@ int query_bridge(const QueryLoopsContextErrMsgRulesetsCfg *args)
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context, .under = QUERY_TABLE,
                .path_out = table);
     static QueryWords s_words;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = s_klq_write);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
@@ -146,12 +146,12 @@ EMBED_INLINE int query_part_write(const WriteCtx *args)
     EMBED_CALL(query_table_by_name, WriteCtx, .context = context, .name = "sass.krs", .path = sass_krs);
     EMBED_CALL(query_table_by_name, WriteCtx, .context = context, .name = "cu.krs", .path = cu_krs);
     const char *const krs_read[8] = {s_files.machine, s_files.costs,  part_krs,          sass_krs,
-                                     cu_krs,          s_files.layout, s_files.mnemonics, NULL};
-    const char *const gsm_read[4] = {s_files.machine, s_files.layout, s_files.mnemonics, NULL};
-    const char *const krs_words[9] = {s_tool,   "sass", "sm_86", s_files.machine, s_files.layout, s_files.mnemonics,
-                                      s_writer, cu_krs, NULL};
-    const char *const gsm_words[7] = {s_tool,   "sm_86", s_files.machine, s_files.layout, s_files.mnemonics,
-                                      s_writer, NULL};
+                                     cu_krs,          s_files.layout, s_files.mnemonics, EMBED_NULL};
+    const char *const gsm_read[4] = {s_files.machine, s_files.layout, s_files.mnemonics, EMBED_NULL};
+    const char *const krs_words[9] = {s_tool,   "sass", "sm_86",   s_files.machine, s_files.layout, s_files.mnemonics,
+                                      s_writer, cu_krs, EMBED_NULL};
+    const char *const gsm_words[7] = {s_tool,   "sm_86",   s_files.machine, s_files.layout, s_files.mnemonics,
+                                      s_writer, EMBED_NULL};
     long long code = -1LL;
     const int whole =
         EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
@@ -216,7 +216,7 @@ EMBED_INLINE void query_missing_files(const WriteCtx *args)
     {
         char file[QUERY_PATH_MAX_LEN];
         char path[QUERY_PATH_MAX_LEN];
-        VerbaLinea line = {file, sizeof(file), 0ULL};
+        VerbaLinea line = {file, EMBED_SIZEOF(file), 0ULL};
         mmgr_line_put(&line, args->name);
         mmgr_line_ch(&line, '.');
         mmgr_line_put(&line, types[at]);
@@ -237,7 +237,7 @@ EMBED_INLINE void query_missing_files(const WriteCtx *args)
 EMBED_INLINE int query_flagged_names(const WriteCtx *args)
 {
     static const char *const s_flags[3] = {"--from", "--to", "--part"};
-    const char *supplied[3] = {NULL, NULL, NULL};
+    const char *supplied[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     for (unsigned int at = 0u; at < args->plains; at += 2u)
     {
         unsigned int flag = 0u;
@@ -254,7 +254,7 @@ EMBED_INLINE int query_flagged_names(const WriteCtx *args)
     }
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        if (supplied[at] != NULL)
+        if (supplied[at] != EMBED_NULL)
         {
             args->names[*args->named] = supplied[at];
             *args->named += 1u;
@@ -303,7 +303,7 @@ EMBED_INLINE int query_names_usable(const WriteCtx *args)
 EMBED_INLINE int query_missing_reported(const WriteCtx *args)
 {
     char missing_text[QUERY_LINE_MAX_LEN];
-    VerbaLinea missing = {missing_text, sizeof(missing_text), 0ULL};
+    VerbaLinea missing = {missing_text, EMBED_SIZEOF(missing_text), 0ULL};
     for (unsigned int at = 0u; at < *args->named; at += 1u)
     {
         EMBED_CALL(query_missing_files, WriteCtx, .context = args->context, .name = args->names[at],
@@ -321,7 +321,7 @@ EMBED_INLINE int query_missing_reported(const WriteCtx *args)
         return 1;
     }
     char command[ERR_MSG_MAX_LEN];
-    VerbaLinea command_line = {command, sizeof(command), 0ULL};
+    VerbaLinea command_line = {command, EMBED_SIZEOF(command), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(&command_line, (at == 0u) ? "" : " ");
@@ -387,7 +387,7 @@ int query_query_run(const QueryLoopCfg *args)
     const char *const *words = args->words;
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    const char *names[3] = {NULL, NULL, NULL};
+    const char *names[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     unsigned int named = 0u;
     int dry = 0;
     if (!EMBED_CALL(query_loops_err_msg_context_words.query_words, QueryLoopsErrMsgContextWordsCfg,
@@ -398,11 +398,11 @@ int query_query_run(const QueryLoopCfg *args)
     }
     char from[QUERY_PATH_MAX_LEN];
     char to[QUERY_PATH_MAX_LEN];
-    VerbaLinea from_line = {from, sizeof(from), 0ULL};
+    VerbaLinea from_line = {from, EMBED_SIZEOF(from), 0ULL};
     mmgr_line_put(&from_line, names[0]);
     mmgr_line_put(&from_line, ".krs");
     mmgr_line_finish(&from_line);
-    VerbaLinea to_line = {to, sizeof(to), 0ULL};
+    VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
     mmgr_line_put(&to_line, names[1]);
     mmgr_line_put(&to_line, ".krs");
     mmgr_line_finish(&to_line);
@@ -414,5 +414,6 @@ int query_query_run(const QueryLoopCfg *args)
         return code;
     }
     return EMBED_CALL(query_loops_context_err_msg_part.pairs_pair, QueryLoopsContextErrMsgPartCfg, .context = context,
-                      .part = names[2], .to = names[1], .dry = dry, .seed = NULL, .trace = NULL, .err_msg = err_msg);
+                      .part = names[2], .to = names[1], .dry = dry, .seed = EMBED_NULL, .trace = EMBED_NULL,
+                      .err_msg = err_msg);
 }

@@ -33,7 +33,7 @@ static void window_program_layout(const WindowPreferencesViewCfg *args)
 // the color of `change` put into the chosen theme, where a theme is the chosen one
 static int window_program_colored(const WindowPreferencesViewCfg *args)
 {
-    if (cli_theme_commands_displayed() == NULL)
+    if (cli_theme_commands_displayed() == EMBED_NULL)
     {
         return 0;
     }

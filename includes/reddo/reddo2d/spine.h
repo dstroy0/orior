@@ -32,21 +32,21 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 // - REDDO2D_NO_CELL.
 //
 // The line of a refusal in the JSON goes into `line_out`, 0 where it names no line and for a binary. A refusal cuts
-// `text_out` back to its size at the call, and `parts` too. Where `byte_out` is not NULL, it gets the byte of a binary
-// where the read stopped, 0 where the refusal names none.
+// `text_out` back to its size at the call, and `parts` too. Where `byte_out` is not EMBED_NULL, it gets the byte of a
+// binary where the read stopped, 0 where the refusal names none.
 //
-// Where `images_out` is not NULL, the import puts the `images` of the head into it, REDDO2D_CHAIN_BYTES bytes, empty
-// where Spine gives none. A refusal keeps the `images` of a head that reads. Where `late_out` is not NULL, it gets 1
-// for a version after 4.3 or of a form that does not read, else 0. Where `parts` is not NULL, the import puts the image
-// of each attachment on it, one on each line, as the part of its file (png_art.h).
+// Where `images_out` is not EMBED_NULL, the import puts the `images` of the head into it, REDDO2D_CHAIN_BYTES bytes,
+// empty where Spine gives none. A refusal keeps the `images` of a head that reads. Where `late_out` is not EMBED_NULL,
+// it gets 1 for a version after 4.3 or of a form that does not read, else 0. Where `parts` is not EMBED_NULL, the
+// import puts the image of each attachment on it, one on each line, as the part of its file (png_art.h).
 //
-// Where `notes_out` is not NULL, the import puts its notes on it, one on each line as `<line>: <text>`. A note names a
-// thing that the import takes with a change, or a member of the file that it does not know. The line is 0 for a binary.
-// A refusal keeps the notes before it.
+// Where `notes_out` is not EMBED_NULL, the import puts its notes on it, one on each line as `<line>: <text>`. A note
+// names a thing that the import takes with a change, or a member of the file that it does not know. The line is 0 for a
+// binary. A refusal keeps the notes before it.
 //
-// Where `boxed_out` is not NULL, it gets 1 where the head has its place and its size, else 0. A head before version 3.8
-// gives a size and no place. The text then has no `x` and no `y`, and reddo2d_spine_boxed closes it. With NULL, the
-// place that is not there is 0
+// Where `boxed_out` is not EMBED_NULL, it gets 1 where the head has its place and its size, else 0. A head before
+// version 3.8 gives a size and no place. The text then has no `x` and no `y`, and reddo2d_spine_boxed closes it. With
+// EMBED_NULL, the place that is not there is 0
 unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args);
 // The box of the setup pose of the skeleton at `text_out`, put at the end of that text as `x`, `y` and `size`. The text
 // holds that skeleton alone. A read of a skeleton takes the last line of each of the three. The pose has the default
@@ -74,13 +74,14 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // the first of these rules that fits:
 // - the file of the name of the JSON with `.atlas` at its end, each region of it.
 // - the one atlas of the folder, each region of it.
-// - each atlas of the folder in the order of the names, where `parts` is not NULL. The pages with no `pma` go first.
+// - each atlas of the folder in the order of the names, where `parts` is not EMBED_NULL. The pages with no `pma` go
+// first.
 //   Each atlas then gives only the images of `parts`, which reddo2d_spine_imported put there.
 //
 // Where no rule fits, the cut does nothing. A folder with no atlas gives a note on `notes_out`, as a line of the
-// import, where that is not NULL.
+// import, where that is not EMBED_NULL.
 //
-// Where `images` is empty and `text_out` is NULL, the cut does nothing, as the skeleton then names no art. With a
+// Where `images` is empty and `text_out` is EMBED_NULL, the cut does nothing, as the skeleton then names no art. With a
 // `text_out`, an empty `images` is the folder `./images/`. The cut puts the line `images ./images/` at the end of that
 // text of the skeleton, where the folder has an image of the atlas. An `images` that begins with a drive names no
 // folder that the art reads, and thus it is `./images/` too. A note then names it.
@@ -94,14 +95,14 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // and gives a note in place of a file. A key of the atlas that the format does not give has a note for its name. So has
 // a format, a filter or a repeat with a word that the format does not give.
 //
-// Where `record` is not NULL, each file goes through it (import_record.h). `record` is a record of the folder of the
-// JSON. Thus a file of the last import that no person changed gets its new bytes. One that a person changed stays with
-// the new one beside it, and a file that no import wrote stays alone. A record holds no file outside its folder. Where
-// `images` leaves that folder, the cut thus takes no record, and a note names it.
+// Where `record` is not EMBED_NULL, each file goes through it (import_record.h). `record` is a record of the folder of
+// the JSON. Thus a file of the last import that no person changed gets its new bytes. One that a person changed stays
+// with the new one beside it, and a file that no import wrote stays alone. A record holds no file outside its folder.
+// Where `images` leaves that folder, the cut thus takes no record, and a note names it.
 //
 // With no record, a file that is there stays, as the images of the project of Spine are the art itself. Where
-// `written_out` is not NULL, it gets the count of the images that the cut put. Where `kept_out` is not NULL, it gets
-// the count of those whose file stays.
+// `written_out` is not EMBED_NULL, it gets the count of the images that the cut put. Where `kept_out` is not
+// EMBED_NULL, it gets the count of those whose file stays.
 //
 // Where the cut takes the images of `parts` alone, a page that gives none of them does not read. The cells come from
 // `owner` on the temporary tier, and go back before the call returns (spine_cut_find.c).
@@ -114,9 +115,9 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // - a refusal of the put of a record.
 //
 // A refusal of an atlas, a page or a region does not stop the others, and the answer is the first one. A page that does
-// not read is one refusal, and its regions have none. Where `errors_out` is not NULL, the cut puts each refusal on it,
-// one on each line as `<path>:<line>: <reason>`. A refusal with no line has `<path>: <reason>`. Where the cut has no
-// cell for itself, it puts none.
+// not read is one refusal, and its regions have none. Where `errors_out` is not EMBED_NULL, the cut puts each refusal
+// on it, one on each line as `<path>:<line>: <reason>`. A refusal with no line has `<path>: <reason>`. Where the cut
+// has no cell for itself, it puts none.
 //
 // The path of the file of the first refusal goes into `path_out`, REDDO2D_ART_PATH bytes. Its line in the atlas goes
 // into `line_out`, 0 where it has none

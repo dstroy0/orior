@@ -76,7 +76,7 @@ static const char *truth(embed_i64 value)
  */
 static void *gram_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -98,18 +98,19 @@ static embed_word gram_settle(GramSearch *search, const GramBracket *brackets, e
                               embed_i64 *signs, GramBracket *settled)
 {
     GramBracket *open = (GramBracket *)gram_memory(platform_cell_taken(
-        (count + 1u) * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = brackets, .bytes = count * sizeof(GramBracket));
+        (count + 1u) * EMBED_SIZEOF(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = brackets, .bytes = count * EMBED_SIZEOF(GramBracket));
     embed_word open_count = count;
     embed_word cuts = 0u;
     DecimalPair line;
     pair_small(5, 1, &line);
     while (open_count > 0u)
     {
-        embed_word *const ends = (embed_word *)gram_memory(platform_cell_taken(
-            (2u * open_count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        embed_word *const ends =
+            (embed_word *)gram_memory(platform_cell_taken((2u * open_count + 1u) * EMBED_SIZEOF(embed_word),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         ZetaPoint *const points = (ZetaPoint *)gram_memory(platform_cell_taken(
-            (2u * open_count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            (2u * open_count + 1u) * EMBED_SIZEOF(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word at = 0u; at < open_count; at += 1u)
         {
             points[2u * at].sigma = line;
@@ -228,8 +229,9 @@ int program_main(int argument_count, char **arguments)
     PlatformFile *const out = platform_file_output();
     DecimalPair height;
     pair_units((argument_count > 1) ? arguments[1] : "285", &height);
-    const int bits =
-        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 16;
+    const int bits = (argument_count > 2)
+                         ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL)
+                         : 16;
     platform_file_text_put(
         "  the Riemann-Siegel theta function and the Gram points by truthy and falsy verdicts, in exact integers\n",
         out);
@@ -243,7 +245,7 @@ int program_main(int argument_count, char **arguments)
     pair_small(1, 0, &walk_step);
     GramSearch search;
     gram_search_begun(&search, theta_phase, &walk_start, &walk_step);
-    GramBracket *found = NULL;
+    GramBracket *found = EMBED_NULL;
     const embed_word found_count = gram_walk(&search, &height, &found);
     if (found_count == 0u)
     {
@@ -267,15 +269,15 @@ int program_main(int argument_count, char **arguments)
     platform_file_flush(out);
 
     GramBracket *const placed = (GramBracket *)gram_memory(platform_cell_taken(
-        found_count * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = placed, .src = found, .bytes = found_count * sizeof(GramBracket));
+        found_count * EMBED_SIZEOF(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = placed, .src = found, .bytes = found_count * EMBED_SIZEOF(GramBracket));
     for (int bit = 0; bit < bits; bit += 1)
     {
         gram_cut(&search, placed, found_count);
     }
     char label[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+        VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
         mmgr_line_put(&buffer_line, "placed by ");
         mmgr_line_decimal_signed(&buffer_line, bits);
         mmgr_line_put(&buffer_line, " bits");
@@ -301,7 +303,7 @@ int program_main(int argument_count, char **arguments)
             mmgr_line_put(platform_file_line(out), "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)placed[at].index);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -335,12 +337,13 @@ int program_main(int argument_count, char **arguments)
     steering_begin(&zeta);
     // The indices run 0 to last_index, one bracket each, as the consecutive verdict checks.
     embed_i64 *const signs = (embed_i64 *)gram_memory(platform_cell_cleared(
-        (embed_word)last_index + 1u, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    GramBracket *const settled = (GramBracket *)gram_memory(platform_cell_cleared(
-        (embed_word)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)last_index + 1u, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    GramBracket *const settled =
+        (GramBracket *)gram_memory(platform_cell_cleared((embed_word)last_index + 1u, EMBED_SIZEOF(GramBracket),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     const embed_word cuts = gram_settle(&search, placed, found_count, &zeta, signs, settled);
-    embed_i64 *const ordered = (embed_i64 *)gram_memory(
-        platform_cell_taken(found_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const ordered = (embed_i64 *)gram_memory(platform_cell_taken(
+        found_count * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < found_count; at += 1u)
     {
         ordered[at] = signs[found[at].index];
@@ -352,7 +355,7 @@ int program_main(int argument_count, char **arguments)
             mmgr_line_put(platform_file_line(out), "    ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)found[row].index);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);

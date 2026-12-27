@@ -80,7 +80,8 @@ static void noise_root_pattern(const int *values, const unsigned long long box[4
     unsigned long long extent[4];
     noise_root_extent(term, box, extent);
     const unsigned long long cells = extent[0] * extent[1] * extent[2] * extent[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = (embed_word)cells * sizeof(unsigned long long), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = (embed_word)cells * EMBED_SIZEOF(unsigned long long),
+               .val = 0);
     unsigned long long place[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     for (unsigned long long at = 0ULL; at < voxels; at += 1ULL)
     {
@@ -122,13 +123,14 @@ static int noise_root_price(const NoiseRootRequest *request, const int *values, 
 extern "C" long noise_root_box(const NoiseRootRequest *request)
 {
     const unsigned int place = request->place;
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
     unsigned long long box[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    int inside = (request->volume != NULL) && (request->cost != NULL) && (request->measurement != NULL);
+    int inside =
+        (request->volume != EMBED_NULL) && (request->cost != EMBED_NULL) && (request->measurement != EMBED_NULL);
     for (unsigned int axis = 0u; inside && (axis < 4u); axis += 1u)
     {
         inside = (request->low[axis] < request->high[axis]) && (request->high[axis] <= request->extent[axis]);
@@ -140,17 +142,18 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
         return NOISE_DETECTOR_ERROR;
     }
     NoiseRootMeasurement *const measurement = request->measurement;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = sizeof(*measurement), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = EMBED_SIZEOF(*measurement), .val = 0);
     measurement->root = NOISE_ROOT_TERMS;
-    int *const values = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)), place,
+    int *const values = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(int)), place,
                                                    PLATFORM_TIER_TEMPORARY);
-    int *const residual = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)), place,
-                                                     PLATFORM_TIER_TEMPORARY);
-    int *const pattern = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)), place,
+    int *const residual = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(int)),
+                                                     place, PLATFORM_TIER_TEMPORARY);
+    int *const pattern = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(int)), place,
                                                     PLATFORM_TIER_TEMPORARY);
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)voxels * sizeof(unsigned long long)), place, PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK((values != NULL) && (residual != NULL) && (pattern != NULL) && (sums != NULL),
+        (unsigned long long)((embed_word)voxels * EMBED_SIZEOF(unsigned long long)), place, PLATFORM_TIER_TEMPORARY);
+    int ok = NOISE_DETECTOR_CHECK((values != EMBED_NULL) && (residual != EMBED_NULL) && (pattern != EMBED_NULL) &&
+                                      (sums != EMBED_NULL),
                                   &values, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -181,17 +184,18 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
         noise_root_pattern(values, box, voxels, root, sums, pattern);
         noise_root_spread(values, box, voxels, root, pattern, -1, residual);
     }
-    if (ok && (request->residual != NULL))
+    if (ok && (request->residual != EMBED_NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->residual,
-                   .src = (root < NOISE_ROOT_TERMS) ? residual : values, .bytes = (embed_word)voxels * sizeof(int));
+                   .src = (root < NOISE_ROOT_TERMS) ? residual : values,
+                   .bytes = (embed_word)voxels * EMBED_SIZEOF(int));
     }
-    if (ok && (request->pattern != NULL) && (root < NOISE_ROOT_TERMS))
+    if (ok && (request->pattern != EMBED_NULL) && (root < NOISE_ROOT_TERMS))
     {
         unsigned long long extent[4];
         noise_root_extent(root, box, extent);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->pattern, .src = pattern,
-                   .bytes = (embed_word)(extent[0] * extent[1] * extent[2] * extent[3]) * sizeof(int));
+                   .bytes = (embed_word)(extent[0] * extent[1] * extent[2] * extent[3]) * EMBED_SIZEOF(int));
     }
     platform_cell_released(values, place);
     platform_cell_released(residual, place);
@@ -202,13 +206,14 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
 
 extern "C" long noise_root_return(const NoiseReturnRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
     const unsigned long long voxels = noise_root_voxels(request->box);
-    if (!NOISE_DETECTOR_CHECK((request->residual != NULL) && (request->pattern != NULL) && (request->values != NULL) &&
-                                  (request->term < NOISE_ROOT_TERMS) && (voxels != 0ULL),
+    if (!NOISE_DETECTOR_CHECK((request->residual != EMBED_NULL) && (request->pattern != EMBED_NULL) &&
+                                  (request->values != EMBED_NULL) && (request->term < NOISE_ROOT_TERMS) &&
+                                  (voxels != 0ULL),
                               request, request->error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;

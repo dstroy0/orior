@@ -48,7 +48,8 @@ typedef struct
 static void take_used(const Reddo2dSkeleton *skeleton, void *context)
 {
     TakeUse *const use = (TakeUse *)context;
-    use->filled = take_filled(&s_take, skeleton, s_text, (unsigned int)(sizeof(s_text) - 1u), use->lines, use->count);
+    use->filled =
+        take_filled(&s_take, skeleton, s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u), use->lines, use->count);
     if (use->separates)
     {
         const unsigned long long bones[REDDO2D_POSE_BONE_WORDS] = {1ULL};
@@ -62,7 +63,7 @@ static void take_used(const Reddo2dSkeleton *skeleton, void *context)
 static int filled(const unsigned int *lines, unsigned int count)
 {
     TakeUse use = {lines, count, 0, 0, 0};
-    return EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    return EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                       .use = take_used, .context = &use, .owner = g_view_owner) &&
            use.filled;
 }
@@ -118,7 +119,7 @@ static void carry_checked(void)
         "the key that Shift carries stays out of the selection");
     EMBED_CALL(r2d_skeleton_take.carried, R2dSkeletonTakeCfg, .take = &s_take, .carries = 0);
     cli_check(s_take.entries[3].selected == 0u, "a marked key stays with no Shift");
-    (void)filled(NULL, 0u);
+    (void)filled(EMBED_NULL, 0u);
     EMBED_CALL(r2d_skeleton_take.marked, R2dSkeletonTakeCfg, .take = &s_take, .owner = g_view_owner);
     cli_check(s_take.carried[3] == 0u, "a take with no selected key marks none");
 }
@@ -173,7 +174,7 @@ static void offset_checked(void)
 static void curve_checked(void)
 {
     const unsigned int lines[1] = {10u};
-    (void)filled(NULL, 0u);
+    (void)filled(EMBED_NULL, 0u);
     cli_check(
         !EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg, .take = &s_take, .curve = REDDO2D_CURVE_STEPPED),
         "a curve with no selected key changes nothing");
@@ -183,7 +184,7 @@ static void curve_checked(void)
             (s_take.entries[1].own == REDDO2D_CURVE_STEPPED) && (s_take.entries[0].own != REDDO2D_CURVE_STEPPED),
         "a curve goes onto the selected key alone");
     TakeUse use = {lines, 1u, 0, 1, 0};
-    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                          .use = take_used, .context = &use, .owner = g_view_owner) &&
                   use.filled && !use.changed,
               "Separate changes no key of a bone with no key of the tool");

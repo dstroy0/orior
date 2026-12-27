@@ -20,7 +20,7 @@ int skeleton_work_picture_row(const SkeletonWorkCfg *args)
         EMBED_CALL(
             memor.cpy, MemoriaCfg, .dst = args->args_read->out,
             .src = &args->state->picture_pixels[((embed_word)args->args_read->y * PICTURE_SIDE) + args->args_read->x],
-            .bytes = (embed_word)args->args_read->width * sizeof(Color));
+            .bytes = (embed_word)args->args_read->width * EMBED_SIZEOF(Color));
     }
     return inside;
 }
@@ -77,8 +77,8 @@ void skeleton_work_physics_forwarded(const SkeletonWorkCfg *args)
     {
         return;
     }
-    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * sizeof(Reddo2dPose), g_skeleton_owner);
-    if (poses != NULL)
+    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner);
+    if (poses != EMBED_NULL)
     {
         skeleton_work_pose_animated(&(SkeletonWorkCfg){.state = args->state,
                                                        .skeleton = args->skeleton,
@@ -169,13 +169,13 @@ void skeleton_work_highlight_cleared(const SkeletonWorkCfg *args)
 {
     args->owns->highlight->layer = (R2dSkeletonGhostLayer){.pixels = args->owns->highlight->layer.pixels};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &args->owns->highlight->key, .val = 0,
-               .bytes = sizeof(args->owns->highlight->key));
+               .bytes = EMBED_SIZEOF(args->owns->highlight->key));
 }
 
 void *skeleton_work_cell_grown(void *cell, embed_word bytes)
 {
     // the old cell goes back first, and thus the new one can take its place and leaves no hole beside it
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_skeleton_owner);
     }
@@ -190,9 +190,9 @@ int skeleton_work_highlight_layer_taken(const SkeletonWorkCfg *args)
     {
         args->owns->highlight->room = room + (room / 2u);
         args->layer->pixels =
-            skeleton_work_cell_grown(args->layer->pixels, args->owns->highlight->room * sizeof(Color));
+            skeleton_work_cell_grown(args->layer->pixels, args->owns->highlight->room * EMBED_SIZEOF(Color));
         args->owns->highlight->layer.pixels = args->layer->pixels;
-        if (args->layer->pixels == NULL)
+        if (args->layer->pixels == EMBED_NULL)
         {
             args->owns->highlight->room = 0u;
             return 0;
@@ -200,7 +200,7 @@ int skeleton_work_highlight_layer_taken(const SkeletonWorkCfg *args)
     }
     if (room != 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->layer->pixels, .val = 0, .bytes = room * sizeof(Color));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->layer->pixels, .val = 0, .bytes = room * EMBED_SIZEOF(Color));
     }
     return 1;
 }
@@ -214,7 +214,7 @@ int skeleton_work_highlight_row(const SkeletonWorkCfg *args)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->args_read->out,
                    .src = layer->pixels + ((embed_word)args->args_read->y * layer->width) + args->args_read->x,
-                   .bytes = (embed_word)args->args_read->width * sizeof(Color));
+                   .bytes = (embed_word)args->args_read->width * EMBED_SIZEOF(Color));
     }
     return inside;
 }
@@ -222,7 +222,7 @@ int skeleton_work_highlight_row(const SkeletonWorkCfg *args)
 void skeleton_work_ghosts_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->ghosts->bones, .val = 0,
-               .bytes = sizeof(args->owns->ghosts->bones));
+               .bytes = EMBED_SIZEOF(args->owns->ghosts->bones));
     args->owns->ghosts->locked = 0;
     args->owns->ghosts->serial += 1ULL;
 }
@@ -249,17 +249,17 @@ embed_word skeleton_work_ghosts_layer_laid(const SkeletonWorkCfg *args)
     if (room > args->owns->ghosts->layer_room)
     {
         args->owns->ghosts->layer_room = room + (room / 2u);
-        layer.pixels = skeleton_work_cell_grown(layer.pixels, args->owns->ghosts->layer_room * sizeof(Color));
-        if (layer.pixels == NULL)
+        layer.pixels = skeleton_work_cell_grown(layer.pixels, args->owns->ghosts->layer_room * EMBED_SIZEOF(Color));
+        if (layer.pixels == EMBED_NULL)
         {
             args->owns->ghosts->layer_room = 0u;
-            args->owns->ghosts->layer = (R2dSkeletonGhostLayer){.pixels = NULL};
+            args->owns->ghosts->layer = (R2dSkeletonGhostLayer){.pixels = EMBED_NULL};
             return 0u;
         }
     }
     if (room != 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = layer.pixels, .val = 0, .bytes = room * sizeof(Color));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = layer.pixels, .val = 0, .bytes = room * EMBED_SIZEOF(Color));
     }
     args->owns->ghosts->layer = layer;
     return most;
@@ -276,9 +276,9 @@ int skeleton_work_ghosts_lines_taken(const SkeletonWorkCfg *args)
     const unsigned int room = count + (count / 2u);
     args->owns->ghosts->line_count = 0u;
     args->owns->ghosts->lines =
-        skeleton_work_cell_grown(args->owns->ghosts->lines, (embed_word)room * sizeof(R2dSkeletonGhostLine));
-    args->owns->ghosts->line_room = (args->owns->ghosts->lines != NULL) ? room : 0u;
-    return args->owns->ghosts->lines != NULL;
+        skeleton_work_cell_grown(args->owns->ghosts->lines, (embed_word)room * EMBED_SIZEOF(R2dSkeletonGhostLine));
+    args->owns->ghosts->line_room = (args->owns->ghosts->lines != EMBED_NULL) ? room : 0u;
+    return args->owns->ghosts->lines != EMBED_NULL;
 }
 
 int skeleton_work_ghosts_row(const SkeletonWorkCfg *args)
@@ -291,7 +291,7 @@ int skeleton_work_ghosts_row(const SkeletonWorkCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->args_read->out,
                    .src = args->state->ghosts->layer.pixels +
                           ((embed_word)args->args_read->y * args->state->ghosts->layer.width) + args->args_read->x,
-                   .bytes = (embed_word)args->args_read->width * sizeof(Color));
+                   .bytes = (embed_word)args->args_read->width * EMBED_SIZEOF(Color));
     }
     return inside;
 }
@@ -343,7 +343,7 @@ void skeleton_work_preview_sheet_ended(const SkeletonWorkCfg *args)
 void skeleton_work_preview_turned(const SkeletonWorkCfg *args)
 {
     SkeletonPreview *const preview = args->owns->preview;
-    if (args->opens && (preview->sheet.pose_bake.cell == NULL))
+    if (args->opens && (preview->sheet.pose_bake.cell == EMBED_NULL))
     {
         skeleton_work_preview_tracks_cleared(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     }
@@ -391,15 +391,15 @@ int skeleton_work_preview_row(const SkeletonWorkCfg *args)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->args_read->out,
                    .src = frame->pixels + ((embed_word)args->args_read->y * frame->width) + args->args_read->x,
-                   .bytes = (embed_word)args->args_read->width * sizeof(Color));
+                   .bytes = (embed_word)args->args_read->width * EMBED_SIZEOF(Color));
     }
     return inside;
 }
 
 Reddo2dPose *skeleton_work_pose_made(const SkeletonWorkCfg *args)
 {
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
-    if (pose != NULL)
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner);
+    if (pose != EMBED_NULL)
     {
         skeleton_work_posed(
             &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton, .pose_out = pose});

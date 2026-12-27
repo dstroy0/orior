@@ -51,8 +51,7 @@ void test_a_tree_unread_is_read_behind_the_window_until_it_is_listed(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root));
     EMBED_CALL(cli_files_root_paths.read_behind, FilesRootPathsCfg, .root = s_root);
     const unsigned long long until = clock_milliseconds() + 10000ULL;
-    while (EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root) &&
-           (clock_milliseconds() < until))
+    while (EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root) && (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
     }
@@ -72,7 +71,7 @@ static VerbaLinea s_err_msg;
 static void files_rank_set_up(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 static void files_rank_tear_down(void)
@@ -106,7 +105,7 @@ static void ranked_read(const CliFilesRankedEachCfg *each)
 {
     const CliFilesRanked *const ranked = each->ranked;
     s_ranked.count = ranked->count;
-    s_ranked.cell = ranked->cell != NULL;
+    s_ranked.cell = ranked->cell != EMBED_NULL;
     s_ranked.reading = ranked->reading;
     for (unsigned int at = 0u; (at < ranked->count) && (at < RANKED_ROWS); at += 1u)
     {
@@ -116,10 +115,10 @@ static void ranked_read(const CliFilesRankedEachCfg *each)
     }
 }
 
-// the file `name` of the ranked tree written, its folder `folder` made first where it is not NULL
+// the file `name` of the ranked tree written, its folder `folder` made first where it is not EMBED_NULL
 static void tree_file(const char *folder, const char *name)
 {
-    if (folder != NULL)
+    if (folder != EMBED_NULL)
     {
         char path[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = folder, .joined = path);
@@ -138,8 +137,8 @@ static void tree_listed(void)
         const char *const init[2] = {"init", "-q"};
         cli_unity_git(s_tree, init, 2u);
         tree_file("src", "src/view.rs");
-        tree_file(NULL, "src/view_model.rs");
-        tree_file(NULL, "src/review.rs");
+        tree_file(EMBED_NULL, "src/view_model.rs");
+        tree_file(EMBED_NULL, "src/review.rs");
         tree_file("a", "a/notes.txt");
         tree_file("b", "b/notes.txt");
     }
@@ -160,7 +159,7 @@ static unsigned int ranked(const char *root, const char *query, int fuzzy, const
 void test_a_name_as_typed_outranks_one_that_starts_with_it_which_outranks_a_longer_match(void)
 {
     tree_listed();
-    TEST_ASSERT_EQUAL_UINT(3u, ranked(s_tree, "view", 1, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, ranked(s_tree, "view", 1, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("src/view.rs", s_ranked.path[0]);
     TEST_ASSERT_EQUAL_STRING("src/view_model.rs", s_ranked.path[1]);
     TEST_ASSERT_EQUAL_STRING("src/review.rs", s_ranked.path[2]);
@@ -176,7 +175,7 @@ void test_a_name_as_typed_outranks_one_that_starts_with_it_which_outranks_a_long
 void test_a_file_opened_lately_outranks_an_equal_match(void)
 {
     tree_listed();
-    TEST_ASSERT_EQUAL_UINT(2u, ranked(s_tree, "notes", 1, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(2u, ranked(s_tree, "notes", 1, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("a/notes.txt", s_ranked.path[0]);
     const char *const recent[1] = {"b/notes.txt"};
     TEST_ASSERT_EQUAL_UINT(2u, ranked(s_tree, "notes", 1, recent, 1u));
@@ -187,10 +186,10 @@ void test_a_file_opened_lately_outranks_an_equal_match(void)
 void test_with_fuzzy_off_a_path_answers_only_where_it_contains_the_query(void)
 {
     tree_listed();
-    TEST_ASSERT_EQUAL_UINT(1u, ranked(s_tree, "vmr", 1, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, ranked(s_tree, "vmr", 0, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(1u, ranked(s_tree, "vmr", 1, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, ranked(s_tree, "vmr", 0, EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(s_ranked.cell);
-    TEST_ASSERT_EQUAL_UINT(2u, ranked(s_tree, "ew.r", 0, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(2u, ranked(s_tree, "ew.r", 0, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(4u, s_ranked.row[0].hit_count);
 }
 
@@ -208,17 +207,18 @@ void test_with_the_tree_unread_only_the_recent_files_answer_and_reading_is_1(voi
 
 // ---- each first suite's fixture, by the cases that came from it ----
 
-static const char *const s_fixture_files[] = {"test_a_tree_unread_is_read_behind_the_window_until_it_is_listed", NULL};
+static const char *const s_fixture_files[] = {"test_a_tree_unread_is_read_behind_the_window_until_it_is_listed",
+                                              EMBED_NULL};
 static const char *const s_fixture_files_rank[] = {
     "test_a_name_as_typed_outranks_one_that_starts_with_it_which_outranks_a_longer_match",
     "test_a_file_opened_lately_outranks_an_equal_match",
     "test_with_fuzzy_off_a_path_answers_only_where_it_contains_the_query",
-    "test_with_the_tree_unread_only_the_recent_files_answer_and_reading_is_1", NULL};
+    "test_with_the_tree_unread_only_the_recent_files_answer_and_reading_is_1", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

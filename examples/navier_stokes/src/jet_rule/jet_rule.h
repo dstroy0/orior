@@ -21,9 +21,9 @@
 //
 // An expression is one cell of the temporary tier, its terms sorted by their products. A call that gives one writes it
 // into `out`, which may be one of its operands. The call gives back the cell that was in `out`. The caller gives back
-// the result with jet_rule_released. A call fills its result unsorted at a count that its operands bound, sorts it once and
-// adds the terms of one product. A product is a fixed record of at max JET_RULE_FACTORS factors, and a product past it
-// is a refusal that jet_rule_short reports.
+// the result with jet_rule_released. A call fills its result unsorted at a count that its operands bound, sorts it once
+// and adds the terms of one product. A product is a fixed record of at max JET_RULE_FACTORS factors, and a product past
+// it is a refusal that jet_rule_short reports.
 
 #include "sim_rational.h"
 #include "verba_scribo/verba_linea.h"
@@ -64,7 +64,7 @@ typedef struct
 } JetRule;
 
 // an empty expression, with no cell
-#define JET_RULE_NONE {NULL, 0u, 0u}
+#define JET_RULE_NONE {EMBED_NULL, 0u, 0u}
 
 // the bases a power may be taken of
 typedef enum

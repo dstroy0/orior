@@ -125,7 +125,7 @@ int window_group_menu(const GuiWindowCtx *args)
         return 0;
     }
     menus_own_begin();
-    for (unsigned int each = 0u; each < sizeof(s_items) / sizeof(s_items[0]); each += 1u)
+    for (unsigned int each = 0u; each < EMBED_SIZEOF(s_items) / EMBED_SIZEOF(s_items[0]); each += 1u)
     {
         (void)menus_own_named(&(MenusCfg){.command = s_items[each], .item_args = s_menu_group});
     }
@@ -159,7 +159,7 @@ int window_strip_menu(const GuiWindowCtx *args)
     {
         return menus_own_named(&(MenusCfg){.command = "strip-icon", .item_args = ""});
     }
-    for (unsigned int each = 0u; each < sizeof(s_items) / sizeof(s_items[0]); each += 1u)
+    for (unsigned int each = 0u; each < EMBED_SIZEOF(s_items) / EMBED_SIZEOF(s_items[0]); each += 1u)
     {
         (void)menus_own_named(&(MenusCfg){.command = s_items[each], .item_args = cli_view_tools[args->at].name});
     }
@@ -191,12 +191,12 @@ int window_editor_menu(const GuiWindowCtx *args)
                                           "-",
                                           "save",
                                           "palette"};
-    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
+    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL)
     {
         return 0;
     }
     menus_own_begin();
-    for (unsigned int at = 0u; at < sizeof(s_items) / sizeof(s_items[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_items) / EMBED_SIZEOF(s_items[0]); at += 1u)
     {
         if (s_items[at][0] == '-')
         {

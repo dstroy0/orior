@@ -60,7 +60,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
             return REDDO2D_TABLE_FULL;
         }
         Reddo2dBone *const bone = &skeleton->bones[skeleton->count.bones];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bone, .val = 0, .bytes = sizeof(*bone));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bone, .val = 0, .bytes = EMBED_SIZEOF(*bone));
         answer = statement_named(words, count, bone->name);
         StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_BONE), bone->value, &bone->given);
         record.name = bone->icon;
@@ -77,7 +77,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
             return REDDO2D_TABLE_FULL;
         }
         Reddo2dSlot *const slot = &skeleton->slots[skeleton->count.slots];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = slot, .val = 0, .bytes = sizeof(*slot));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = slot, .val = 0, .bytes = EMBED_SIZEOF(*slot));
         answer = statement_named(words, count, slot->name);
         StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_SLOT), slot->value, &slot->given);
         record.name = slot->attachment;
@@ -92,7 +92,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dEvent *const event = &skeleton->events[skeleton->count.events];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = event, .val = 0, .bytes = sizeof(*event));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = event, .val = 0, .bytes = EMBED_SIZEOF(*event));
     answer = statement_named(words, count, event->name);
     // an event that gives no volume plays its audio at the whole volume, as in Spine
     event->value[REDDO2D_EVENT_VOLUME] = skeleton_rules(SKELETON_RULES_EVENT)->defaults[REDDO2D_EVENT_VOLUME];
@@ -112,7 +112,7 @@ static int skeleton_map_named(StatementWord word, Reddo2dTransformMap *map)
     const StatementWords *const properties = &skeleton_words()[SKELETON_WORDS_PROPERTY];
     const char *const dot = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = word.text, .val = (unsigned char)'.',
                                                      .bytes = word.length);
-    if (dot == NULL)
+    if (dot == EMBED_NULL)
     {
         return 0;
     }
@@ -209,7 +209,7 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
             return REDDO2D_TABLE_FULL;
         }
         Reddo2dSkin *const skin = &skeleton->skins[skeleton->count.skins];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = skin, .val = 0, .bytes = sizeof(*skin));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = skin, .val = 0, .bytes = EMBED_SIZEOF(*skin));
         answer = statement_named(words, count, skin->name);
         skin->line = read->line;
         record.keys = skeleton_rules(SKELETON_RULES_SKIN)->keys;
@@ -235,7 +235,7 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dConstraint *const constraint = &skeleton->constraints[skeleton->count.constraints];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = constraint, .val = 0, .bytes = sizeof(*constraint));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = constraint, .val = 0, .bytes = EMBED_SIZEOF(*constraint));
     answer = statement_named(words, count, constraint->name);
     constraint->kind = kind;
     constraint->line = read->line;
@@ -299,7 +299,7 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWo
             return REDDO2D_TABLE_FULL;
         }
         Reddo2dAnimation *const animation = &skeleton->animations[skeleton->count.animations];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = animation, .val = 0, .bytes = sizeof(*animation));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = animation, .val = 0, .bytes = EMBED_SIZEOF(*animation));
         unsigned int answer = statement_named(words, count, animation->name);
         animation->line = read->line;
         animation->from = next;
@@ -314,7 +314,7 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWo
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dTag *const tag = &skeleton->tags[skeleton->count.tags];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = sizeof(*tag));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = EMBED_SIZEOF(*tag));
     unsigned int answer = statement_named(words, count, tag->name);
     double value[3] = {0.0, 0.0, 0.0};
     unsigned int given = 0u;
@@ -352,9 +352,9 @@ static unsigned int skeleton_psd_read(SkeletonRead *read, const StatementWord *w
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dPsd *const psd = &skeleton->psds[skeleton->count.psds];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = psd, .val = 0, .bytes = sizeof(*psd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = psd, .val = 0, .bytes = EMBED_SIZEOF(*psd));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = psd->value, .src = skeleton_rules(SKELETON_RULES_PSD)->defaults,
-               .bytes = sizeof(psd->value));
+               .bytes = EMBED_SIZEOF(psd->value));
     unsigned int answer = statement_named(words, count, psd->path);
     unsigned int given = 0u;
     const StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_PSD), psd->value, &given);
@@ -380,7 +380,7 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
     {
         return REDDO2D_NO_HEAD;
     }
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(heads) / sizeof(heads[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(heads) / EMBED_SIZEOF(heads[0])); at += 1u)
     {
         if (statement_word_is(words[0], heads[at]))
         {

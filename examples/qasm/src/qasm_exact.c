@@ -16,14 +16,14 @@ void qasm_error(QasmParser *parser, const QasmToken *token, const char *message)
         return;
     }
     parser->failed = 1;
-    if ((parser->reason != NULL) && (parser->reason_capacity != 0u))
+    if ((parser->reason != EMBED_NULL) && (parser->reason_capacity != 0u))
     {
         VerbaLinea buffer_line = mmgr_line_over(parser->reason, parser->reason_capacity);
         mmgr_line_put(&buffer_line, parser->path);
         mmgr_line_put(&buffer_line, ":");
-        mmgr_line_decimal(&buffer_line, (token != NULL) ? token->line : 0u, 1u);
+        mmgr_line_decimal(&buffer_line, (token != EMBED_NULL) ? token->line : 0u, 1u);
         mmgr_line_put(&buffer_line, ":");
-        mmgr_line_decimal(&buffer_line, (token != NULL) ? token->column : 0u, 1u);
+        mmgr_line_decimal(&buffer_line, (token != EMBED_NULL) ? token->column : 0u, 1u);
         mmgr_line_put(&buffer_line, ": ");
         mmgr_line_put(&buffer_line, message);
         (void)mmgr_line_finish(&buffer_line);
@@ -38,7 +38,7 @@ int qasm_exact_ok(QasmParser *parser, OriorExactStatus status)
 {
     if (status != ORIOR_EXACT_OK)
     {
-        qasm_error(parser, (parser->at < parser->token_count) ? &parser->tokens[parser->at] : NULL,
+        qasm_error(parser, (parser->at < parser->token_count) ? &parser->tokens[parser->at] : EMBED_NULL,
                    "a value outgrew the exact integer's width");
         return 0;
     }
@@ -190,13 +190,13 @@ int qasm_fixed_divide_small(QasmParser *parser, const OriorExactInteger *value, 
     return qasm_exact_ok(parser, orior_exact_divide(value, &by, result, &remainder));
 }
 
-// the rational times 2^QASM_GUARD_BITS times `with` (or 2^QASM_GUARD_BITS alone when with is NULL), toward zero
+// the rational times 2^QASM_GUARD_BITS times `with` (or 2^QASM_GUARD_BITS alone when with is EMBED_NULL), toward zero
 int qasm_fixed_rational(QasmParser *parser, const QasmFraction *value, const OriorExactInteger *with,
                         OriorExactInteger *result)
 {
     OriorExactInteger scaled;
     OriorExactInteger remainder;
-    if (with == NULL)
+    if (with == EMBED_NULL)
     {
         OriorExactInteger scale;
         qasm_exact_power_of_two(&scale, QASM_GUARD_BITS);
@@ -221,7 +221,8 @@ int qasm_fixed_constants(QasmParser *parser)
     OriorExactInteger ten_power;
     OriorExactInteger product;
     OriorExactInteger remainder;
-    if (!qasm_exact_ok(parser, orior_exact_from_decimal(QASM_PI_TEXT, sizeof(QASM_PI_TEXT) - 1u, places, &pi_text)))
+    if (!qasm_exact_ok(parser,
+                       orior_exact_from_decimal(QASM_PI_TEXT, EMBED_SIZEOF(QASM_PI_TEXT) - 1u, places, &pi_text)))
     {
         return 0;
     }

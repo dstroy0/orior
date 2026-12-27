@@ -35,7 +35,7 @@ static const CliVersionsAlias *first_alias(unsigned int section)
         }
     }
     TEST_FAIL_MESSAGE("the section has no alias");
-    return NULL;
+    return EMBED_NULL;
 }
 
 // what completes the end of `text`
@@ -56,16 +56,16 @@ void tearDown(void)
 void test_a_librarys_alias_reads_its_module_and_version(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases,
-                                CliVersionCatalogTextSizeAliasesCtx, .text = s_catalog, .size = sizeof(s_catalog) - 1u,
-                                .aliases = &s_aliases));
+                                CliVersionCatalogTextSizeAliasesCtx, .text = s_catalog,
+                                .size = EMBED_SIZEOF(s_catalog) - 1u, .aliases = &s_aliases));
     const CliVersionsAlias *const library = first_alias(CLI_VERSIONS_LIBRARIES);
     CLI_TEST_ASSERT_TEXT("groovy-core", s_aliases.text + library->alias_at, library->alias_size);
     CLI_TEST_ASSERT_TEXT("org.codehaus.groovy:groovy, version groovy", s_aliases.text + library->about_at,
                          library->about_size);
     g_platform_guard->buf_release(s_aliases.text, g_versions_owner);
     g_platform_guard->buf_release(s_aliases.alias, g_versions_owner);
-    s_aliases.alias = NULL;
-    s_aliases.text = NULL;
+    s_aliases.alias = EMBED_NULL;
+    s_aliases.text = EMBED_NULL;
     s_aliases.count = 0u;
     s_aliases.used = 0u;
     s_aliases.capacity = 0u;
@@ -74,14 +74,14 @@ void test_a_librarys_alias_reads_its_module_and_version(void)
 void test_a_bundles_alias_reads_its_libraries(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases,
-                                CliVersionCatalogTextSizeAliasesCtx, .text = s_catalog, .size = sizeof(s_catalog) - 1u,
-                                .aliases = &s_aliases));
+                                CliVersionCatalogTextSizeAliasesCtx, .text = s_catalog,
+                                .size = EMBED_SIZEOF(s_catalog) - 1u, .aliases = &s_aliases));
     const CliVersionsAlias *const bundle = first_alias(CLI_VERSIONS_BUNDLES);
     CLI_TEST_ASSERT_TEXT("groovy-core, groovy-jsn", s_aliases.text + bundle->about_at, bundle->about_size);
     g_platform_guard->buf_release(s_aliases.text, g_versions_owner);
     g_platform_guard->buf_release(s_aliases.alias, g_versions_owner);
-    s_aliases.alias = NULL;
-    s_aliases.text = NULL;
+    s_aliases.alias = EMBED_NULL;
+    s_aliases.text = EMBED_NULL;
     s_aliases.count = 0u;
     s_aliases.used = 0u;
     s_aliases.capacity = 0u;

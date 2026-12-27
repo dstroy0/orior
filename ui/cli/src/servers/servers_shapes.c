@@ -14,7 +14,7 @@
 void servers_read_state_begin(const ServersReadStateAnswerCtx *args)
 {
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &args->read_state->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 unsigned int servers_read(const ServersReadStateCtx *args)
@@ -22,9 +22,9 @@ unsigned int servers_read(const ServersReadStateCtx *args)
     g_platform_guard->buf_release(args->read_state->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), args->read_state->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->read_state->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char quiet[256];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                       .json = &args->read_state->json, .text = args->text, .size = args->size, .nodes_more = 0u,
                       .text_more = 0ULL, .err_msg = &err_msg, .owner = g_servers_owner);
@@ -36,7 +36,7 @@ unsigned int servers_answer_read(const ServersReadStateAnswerCtx *args)
         EMBED_CALL(servers_read_state_internal.read, ServersReadStateCtx, .read_state = args->read_state,
                    .text = args->answer->text, .size = args->answer->size);
     g_platform_guard->buf_release(args->answer->message, g_servers_owner);
-    args->answer->message = NULL;
+    args->answer->message = EMBED_NULL;
     return root;
 }
 
@@ -47,7 +47,7 @@ int servers_request(const ServersErrMsgCtx *args)
     unsigned long long wait = args->wait;
     LspAnswer *answer = args->answer;
     VerbaLinea *err_msg = args->err_msg;
-    *answer = (LspAnswer){NULL, NULL, 0ULL};
+    *answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
     if (!mmgr_line_ok(params))
     {
         mmgr_line_put(err_msg, command_line_message("servers-shapes.parameters-request-too-large"));
@@ -69,7 +69,7 @@ int servers_request_at(const ServersPathCtx *args)
     unsigned int col = args->col;
     const char *added = args->added;
     char text[SERVERS_PARAMS];
-    VerbaLinea params = {text, sizeof(text), 0ULL};
+    VerbaLinea params = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(lsp_path.at, LspPathCfg, .path = path, .line = line, .col = col, .added = added,
                .params_verba_linea_pointer = &params);
     return EMBED_CALL(servers_err_msg_internal.request, ServersErrMsgCtx, .server = args->server,
@@ -120,7 +120,7 @@ TextPosition servers_position(const ServersJsonNodeOtherwiseCtx *args)
 void servers_path_write(const ServersPathErrMsgCtx *args)
 {
     char written[PATH_MAX_LEN];
-    VerbaLinea displayed = {written, sizeof(written), 0ULL};
+    VerbaLinea displayed = {written, EMBED_SIZEOF(written), 0ULL};
     EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->tree, .path = args->path,
                .out = &displayed);
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
@@ -132,7 +132,7 @@ void servers_markdown_get(const ServersJsonOutCtx *args)
     unsigned long long size = 0ULL;
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = args->contents, .length_pointer = &size);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         mmgr_line_put_n(args->out, text, size);
         return;
@@ -149,7 +149,7 @@ void servers_markdown_get(const ServersJsonOutCtx *args)
             char piece[64];
             VerbaLinea measure;
             EMBED_CALL(cli_measured_piece.measure_begin, CliMeasuredPieceCfg, .line = &measure, .piece = piece,
-                       .piece_size = sizeof(piece));
+                       .piece_size = EMBED_SIZEOF(piece));
             EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = args->json, .contents = part,
                        .out = &measure);
             if (EMBED_CALL(cli_measured_table.measure, CliMeasuredCfg, .line_read = &measure) == 0ULL)
@@ -175,11 +175,11 @@ void servers_markdown_get(const ServersJsonOutCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->contents, .name = "value"),
                    .length_pointer = &value_size);
-    if (value == NULL)
+    if (value == EMBED_NULL)
     {
         return;
     }
-    if (language != NULL)
+    if (language != EMBED_NULL)
     {
         mmgr_line_put(args->out, "```");
         mmgr_line_put_n(args->out, language, language_size);
@@ -237,7 +237,7 @@ EMBED_INLINE const char *shapes_type_get(const ServersShapesCtx *args)
     }
 }
 
-// a string member of `one`, NULL where it has none
+// a string member of `one`, EMBED_NULL where it has none
 EMBED_INLINE const char *shapes_member(const ServersShapesCtx *args)
 {
     const Json *json = args->json;
@@ -260,7 +260,7 @@ static void cli_servers_item_get_with(const ServersJsonOneCtx *args, CliServersI
     unsigned long long label_size = 0ULL;
     const char *label = EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
                                    .name = "label", .size = &label_size);
-    label = (label != NULL) ? label : "";
+    label = (label != EMBED_NULL) ? label : "";
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = label, .size = label_size, .from_u64s = &from,
@@ -279,7 +279,7 @@ static void cli_servers_item_get_with(const ServersJsonOneCtx *args, CliServersI
     unsigned long long name_size = 0ULL;
     const char *name = EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
                                   .name = "filterText", .size = &name_size);
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         name = displayed;
         name_size = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = displayed, .at = name_size,
@@ -293,19 +293,19 @@ static void cli_servers_item_get_with(const ServersJsonOneCtx *args, CliServersI
                                                 .json_read = args->json, .object = args->one, .name = "textEdit"),
                            .name = "newText"),
         .length_pointer = &insert_size);
-    insert = (insert != NULL) ? insert
-                              : EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
-                                           .name = "insertText", .size = &insert_size);
-    if (insert == NULL)
+    insert = (insert != EMBED_NULL) ? insert
+                                    : EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
+                                                 .name = "insertText", .size = &insert_size);
+    if (insert == EMBED_NULL)
     {
         insert = name;
         insert_size = name_size;
     }
-    VerbaLinea detail = {cell->detail, sizeof(cell->detail), 0ULL};
+    VerbaLinea detail = {cell->detail, EMBED_SIZEOF(cell->detail), 0ULL};
     unsigned long long detail_src_size = 0ULL;
     const char *const detail_src = EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
                                               .name = "detail", .size = &detail_src_size);
-    if (detail_src != NULL)
+    if (detail_src != EMBED_NULL)
     {
         mmgr_line_put_n(&detail, detail_src, detail_src_size);
         mmgr_line_ch(&detail, ' ');
@@ -331,13 +331,13 @@ static void cli_servers_item_get_with(const ServersJsonOneCtx *args, CliServersI
 
 void servers_item_get(const ServersJsonOneCtx *args)
 {
-    CliServersItemGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_servers_owner);
-    if (cell == NULL)
+    CliServersItemGetCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_servers_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_servers_item_get_with(args, cell);
     g_platform_guard->buf_release(cell, g_servers_owner);
 }
@@ -359,9 +359,9 @@ void servers_diagnostic_get(const ServersJsonCtx *args)
     unsigned long long size = 0ULL;
     const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                                   .node = message, .length_pointer = &size);
-    text = (text != NULL) ? text
-                          : EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = message,
-                                       .name = "value", .size = &size);
+    text = (text != EMBED_NULL) ? text
+                                : EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = message,
+                                             .name = "value", .size = &size);
     // the call cuts the severity to its low byte, as the protocol's 1 to 4 always fits
     const unsigned int severity =
         (unsigned int)(EMBED_CALL(servers_json_node_otherwise_internal.integer, ServersJsonNodeOtherwiseCtx,
@@ -371,5 +371,5 @@ void servers_diagnostic_get(const ServersJsonCtx *args)
                                   .otherwise = 1ULL) &
                        0xffULL);
     *args->diagnostic =
-        (ServerDiagnostic){from.line, from.col, to.line, to.col, severity, (text != NULL) ? text : "", size};
+        (ServerDiagnostic){from.line, from.col, to.line, to.col, severity, (text != EMBED_NULL) ? text : "", size};
 }

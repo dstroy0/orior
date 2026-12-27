@@ -58,7 +58,7 @@ static int tool_refused_why(VerbaLinea *err_msg, const char *why)
 static int tool_asked(const CliViewCommandsCfg *args)
 {
     return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
-                      .given = (args->count != 0u) ? args->words[0] : NULL);
+                      .given = (args->count != 0u) ? args->words[0] : EMBED_NULL);
 }
 
 // ---- the containers ----
@@ -92,8 +92,9 @@ static int containers_type(const CliViewCommandsCfg *args)
 static int containers_terminal(const CliViewCommandsCfg *args)
 {
     CliContainersLine line;
-    if (!EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = args->name + sizeof("container-") - 1u,
-                    .words = args->words, .count = args->count, .line_out = &line))
+    if (!EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg,
+                    .act = args->name + EMBED_SIZEOF("container-") - 1u, .words = args->words, .count = args->count,
+                    .line_out = &line))
     {
         return tool_refused("window-containers.window-cannot-make-command");
     }
@@ -109,7 +110,7 @@ static int containers_terminal(const CliViewCommandsCfg *args)
 static int containers_folder(const CliViewCommandsCfg *args)
 {
     char far[PATH_MAX_LEN];
-    VerbaLinea line = {far, sizeof(far), 0ULL};
+    VerbaLinea line = {far, EMBED_SIZEOF(far), 0ULL};
     mmgr_line_put(&line, "docker:");
     mmgr_line_put(&line, args->words[0]);
     mmgr_line_ch(&line, ':');
@@ -124,7 +125,7 @@ static int containers_folder(const CliViewCommandsCfg *args)
 // a container started, stopped or started again. The act is the word of the command after `container-`
 static int containers_act(const CliViewCommandsCfg *args)
 {
-    if (!EMBED_CALL(cli_containers_pane.act, CliContainersPaneCfg, .act = args->name + sizeof("container-") - 1u,
+    if (!EMBED_CALL(cli_containers_pane.act, CliContainersPaneCfg, .act = args->name + EMBED_SIZEOF("container-") - 1u,
                     .name = args->words[0]))
     {
         return tool_refused("containers.busy");
@@ -153,8 +154,8 @@ static int profile_started(const CliViewCommandsCfg *args)
         return tool_refused("profile.python-only");
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const char *const remote = tool_is(args->name, "profile-remote") ? args->words[0] : NULL;
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const char *const remote = tool_is(args->name, "profile-remote") ? args->words[0] : EMBED_NULL;
     const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = args->root, .path = path,
                                    .remote = remote, .err_msg = &err_msg);
     cli_view_panes_footed("profile");
@@ -178,7 +179,7 @@ static int profile_opened(const CliViewCommandsCfg *args)
 {
     CliProfilePaneRow row;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_profile_pane.function, CliProfilePaneCfg, .words = args->words, .count = args->count,
                     .row = &row, .err_msg = &err_msg))
     {
@@ -195,7 +196,7 @@ static int profile_opened(const CliViewCommandsCfg *args)
 static int profile_zoomed(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int done = 1;
     if (tool_is(args->name, "profile-zoom"))
     {
@@ -234,7 +235,7 @@ static int program_menus(const CliViewCommandsCfg *args)
     (void)args;
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return (EMBED_CALL(reader_menus.file, ReaderMenusCfg, .path_out = path, .err_msg = &err_msg) &&
             EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg)) ||
            tool_refused_why(&err_msg, why);
@@ -250,7 +251,7 @@ static int program_budget(const CliViewCommandsCfg *args)
     const unsigned long long mib =
         text_text_number(&(TextAtSizeCfg){.text = word, .at = 0ULL, .size = size, .end = &end});
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
+    VerbaLinea said = {text, EMBED_SIZEOF(text), 0ULL};
     const int inside =
         (size != 0ULL) && (end == size) && (mib >= POOL_BUDGET_LEAST_MIB) && (mib <= POOL_BUDGET_MOST_MIB);
     if (!inside)
@@ -266,7 +267,7 @@ static int program_budget(const CliViewCommandsCfg *args)
         return 0;
     }
     char value[24];
-    VerbaLinea number = {value, sizeof(value), 0ULL};
+    VerbaLinea number = {value, EMBED_SIZEOF(value), 0ULL};
     mmgr_line_decimal(&number, mib, 1u);
     (void)mmgr_line_finish(&number);
     EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = POOL_BUDGET_KEY, .value = value);
@@ -288,15 +289,15 @@ static int program_budget(const CliViewCommandsCfg *args)
 static int program_slow_plugins(const CliViewCommandsCfg *args)
 {
     (void)args;
-    const unsigned long long bytes = (unsigned long long)CLI_SCRIPTS_TIMED * sizeof(CliScriptsTimed);
+    const unsigned long long bytes = (unsigned long long)CLI_SCRIPTS_TIMED * EMBED_SIZEOF(CliScriptsTimed);
     // Explicit cast reads the temporary cell as the records of time
     CliScriptsTimed *const timed = (CliScriptsTimed *)g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
     unsigned long long untimed = 0ULL;
-    const unsigned int count =
-        (timed != NULL) ? EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = timed, .untimed_out = &untimed)
-                        : 0u;
+    const unsigned int count = (timed != EMBED_NULL) ? EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = timed,
+                                                                  .untimed_out = &untimed)
+                                                     : 0u;
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
+    VerbaLinea said = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&said, command_line_message((count != 0u) ? "view.slow-plugins" : "view.slow-plugins-none"));
     const unsigned int named = (count < PROGRAM_SLOW_PLUGINS_NAMED) ? count : PROGRAM_SLOW_PLUGINS_NAMED;
     for (unsigned int at = 0u; at < named; at += 1u)
@@ -342,13 +343,14 @@ static int program_servers(const CliViewCommandsCfg *args)
     (void)args;
     const unsigned int count = editor_view_count();
     const unsigned long long rooms = (unsigned long long)count * PATH_MAX_LEN;
-    char *const cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                           rooms + ((unsigned long long)count * sizeof(const char *)), g_view_owner)
-                                     : NULL;
+    char *const cell = (count != 0u)
+                           ? g_platform_guard->temporary_buf_alloc(
+                                 rooms + ((unsigned long long)count * EMBED_SIZEOF(const char *)), g_view_owner)
+                           : EMBED_NULL;
     // the rooms are a whole number of the alignment of a pointer, and thus the cell past them holds the pointers
-    const char **const paths = (cell != NULL) ? (const char **)(void *)(cell + rooms) : NULL;
+    const char **const paths = (cell != EMBED_NULL) ? (const char **)(void *)(cell + rooms) : EMBED_NULL;
     unsigned int given = 0u;
-    for (unsigned int at = 0u; (cell != NULL) && (at < count); at += 1u)
+    for (unsigned int at = 0u; (cell != EMBED_NULL) && (at < count); at += 1u)
     {
         char *const path = cell + ((unsigned long long)at * PATH_MAX_LEN);
         if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}))
@@ -357,11 +359,12 @@ static int program_servers(const CliViewCommandsCfg *args)
             given += 1u;
         }
     }
-    const unsigned int stopped =
-        ((count == 0u) || (cell != NULL)) ? servers_stop_idle(&(ServersPathsCfg){.paths = paths, .count = given}) : 0u;
+    const unsigned int stopped = ((count == 0u) || (cell != EMBED_NULL))
+                                     ? servers_stop_idle(&(ServersPathsCfg){.paths = paths, .count = given})
+                                     : 0u;
     g_platform_guard->buf_release(cell, g_view_owner);
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "window-commands.language-servers-stopped",
                                            .out = &line,
                                            .number_names = (const char *const[]){"stopped"},
@@ -385,8 +388,9 @@ static int quick_opened(const CliViewCommandsCfg *args)
     // the view on display is among the views where it is not negative
     const int keyed = (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key});
     const char *const typed = (args->count != 0u) ? args->words[0] : "";
-    if (!EMBED_CALL(cli_quick.open, CliQuickCfg, .command = args->name, .root = args->root, .key = keyed ? key : NULL,
-                    .text = typed, .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
+    if (!EMBED_CALL(cli_quick.open, CliQuickCfg, .command = args->name, .root = args->root,
+                    .key = keyed ? key : EMBED_NULL, .text = typed,
+                    .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
                     .now_ms = args->now_ms))
     {
         return 0;
@@ -433,7 +437,7 @@ int cli_tool_commands_command(const CliViewCommandsCfg *args)
         {POOL_BUDGET_KEY, 1u, program_budget},
         {CLI_SYNC_PLACE_KEY, 1u, program_sync_place},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (tool_is(args->name, s_commands[at].name))
         {

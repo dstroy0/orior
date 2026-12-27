@@ -104,7 +104,7 @@ void dialog_key(const DialogKeyCfg *args);
 void dialog_move(const DialogPointCfg *args);
 void dialog_press(const DialogPointCfg *args);
 void dialog_release(const DialogPointCfg *args);
-// the dialog drawn into `raster` over its lattice `ground`, or over the deep color where `ground` is NULL
+// the dialog drawn into `raster` over its lattice `ground`, or over the deep color where `ground` is EMBED_NULL
 void dialog_draw(const DialogDrawCfg *args);
 struct DialogCfg
 {

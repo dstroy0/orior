@@ -15,9 +15,9 @@ static char s_full[PATH_MAX_LEN + 1u];
 
 static void find_given(const CliCargoTestsCfg *args)
 {
-    CliCargoFound *const found = g_platform_guard->temporary_buf_alloc(sizeof(CliCargoFound), g_cargo_owner);
-    *args->tests = (CliCargoTests){found, (found != NULL) ? 1u : 0u, 1u, NULL, 0ULL, 0};
-    if (found != NULL)
+    CliCargoFound *const found = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliCargoFound), g_cargo_owner);
+    *args->tests = (CliCargoTests){found, (found != EMBED_NULL) ? 1u : 0u, 1u, EMBED_NULL, 0ULL, 0};
+    if (found != EMBED_NULL)
     {
         *found = (CliCargoFound){0};
         found->test.id = "long";
@@ -53,7 +53,7 @@ static unsigned long long artifact_line(unsigned int length)
         s_path[at] = 'p';
     }
     s_path[length] = '\0';
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea line = {s_line, EMBED_SIZEOF(s_line), 0ULL};
     mmgr_line_put(&line, "{\"reason\":\"compiler-artifact\",\"profile\":{\"test\":true},"
                          "\"target\":{\"name\":\"t\",\"type\":[\"test\"]},\"executable\":\"");
     mmgr_line_put(&line, s_path);
@@ -116,19 +116,19 @@ void test_a_test_whose_name_passes_the_room_of_a_path_builds_nothing(void)
     char full[PATH_MAX_LEN + 1u];
     char package[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     full[PATH_MAX_LEN] = 'z';
     TEST_ASSERT_FALSE(EMBED_CALL(cli_cargo_tests_id.cargo_binary, CliCargoTestsIdCfg, .id = "long", .root = ".",
                                  .program = s_program, .full = full, .package = package, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_CHAR('z', full[PATH_MAX_LEN]);
     char expected[512];
-    VerbaLinea named = {expected, sizeof(expected), 0ULL};
+    VerbaLinea named = {expected, EMBED_SIZEOF(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "cargo-binary.test-name-too-long",
-                                     .out = &named,
-                                     .names = (const char *const[]){"id"},
-                                     .values = (const char *const[]){"long"},
-                                     .count = 1u});
+                                           .out = &named,
+                                           .names = (const char *const[]){"id"},
+                                           .values = (const char *const[]){"long"},
+                                           .count = 1u});
     (void)mmgr_line_finish(&named);
     TEST_ASSERT_EQUAL_STRING(expected, why);
 }

@@ -33,6 +33,7 @@ typedef struct
     unsigned int place;
 } KernelBlobHead;
 
-EMBED_STATIC_ASSERT(sizeof(KernelBlobHead) == 16u, "KernelBlobHead must be the 16 bytes a kernel's blob opens with");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelBlobHead) == 16u,
+                    "KernelBlobHead must be the 16 bytes a kernel's blob opens with");
 
 #endif

@@ -103,14 +103,14 @@ static int check_back(const unsigned char *code, unsigned long long length, unsi
 static int check_parse(unsigned int count, unsigned char *work)
 {
     KcrBytesMatcher matcher;
-    KcrBytesNode *nodes = NULL;
-    KcrBytesToken *tokens = NULL;
+    KcrBytesNode *nodes = EMBED_NULL;
+    KcrBytesToken *tokens = EMBED_NULL;
     kcr_bytes_matched(s_in, count, work, &matcher, &nodes, &tokens);
     KcrBytesModel *const model = (KcrBytesModel *)(void *)work;
     kcr_bytes_model_reset(model);
     KcrBytesParse parse = {&matcher, model, nodes, 0ULL, 0ULL, {0u}};
     KcrRange range;
-    kcr_range_start(&range, KCR_ROLE_ENCODE, s_code, sizeof(s_code));
+    kcr_range_start(&range, KCR_ROLE_ENCODE, s_code, EMBED_SIZEOF(s_code));
     KcrBytesState state = {0u, {0u, 0u, 0u, 0u}};
     unsigned long long at = 0ULL;
     int fits = 1;
@@ -131,7 +131,7 @@ static int check_parse(unsigned int count, unsigned char *work)
         }
     }
     const unsigned long long length = kcr_range_finish(&range);
-    const unsigned long long whole = kcr_bytes_encode(s_in, count, s_again, sizeof(s_again));
+    const unsigned long long whole = kcr_bytes_encode(s_in, count, s_again, EMBED_SIZEOF(s_again));
     int same = fits && (length == whole) && (length <= kcr_bytes_bound(count));
     for (unsigned long long byte = 0ULL; same && (byte < length); byte += 1ULL)
     {
@@ -178,7 +178,7 @@ static int check_random_parse(unsigned int count, unsigned char *work, unsigned 
     KcrBytesModel *const model = (KcrBytesModel *)(void *)work;
     kcr_bytes_model_reset(model);
     KcrRange range;
-    kcr_range_start(&range, KCR_ROLE_ENCODE, s_code, sizeof(s_code));
+    kcr_range_start(&range, KCR_ROLE_ENCODE, s_code, EMBED_SIZEOF(s_code));
     KcrBytesState state = {0u, {0u, 0u, 0u, 0u}};
     unsigned long long at = 0ULL;
     int fits = 1;
@@ -192,7 +192,7 @@ static int check_random_parse(unsigned int count, unsigned char *work, unsigned 
         at += token.length;
     }
     const unsigned long long length = kcr_range_finish(&range);
-    return fits && (length <= sizeof(s_code)) && check_back(s_code, length, count);
+    return fits && (length <= EMBED_SIZEOF(s_code)) && check_back(s_code, length, count);
 }
 
 // Damaged codes (damaged_stops): noise, a code with one byte changed, and a code cut short. Each decode must return,
@@ -204,7 +204,7 @@ static int check_damaged(unsigned int *refused, unsigned int *taken)
     {
         const unsigned int count = 1u + (unsigned int)(check_next() % 600ULL);
         check_input(round % CHECK_KINDS, count);
-        unsigned long long length = kcr_bytes_encode(s_in, count, s_code, sizeof(s_code));
+        unsigned long long length = kcr_bytes_encode(s_in, count, s_code, EMBED_SIZEOF(s_code));
         const unsigned int harm = (unsigned int)(check_next() % 3ULL);
         for (unsigned long long at = 0ULL; (harm == 0u) && (at < length); at += 1ULL)
         {
@@ -239,7 +239,7 @@ static int check_numbers(KcrBytesModel *model)
     {
         KcrRange range;
         kcr_bytes_model_reset(model);
-        kcr_range_start(&range, KCR_ROLE_ENCODE, s_code, sizeof(s_code));
+        kcr_range_start(&range, KCR_ROLE_ENCODE, s_code, EMBED_SIZEOF(s_code));
         for (unsigned long long value = from; (value < (from + 4096ULL)) && (value < (1ULL << 17u)); value += 1ULL)
         {
             (void)kcr_bytes_number(&range, model->length_unary, model->length_low, value);
@@ -274,7 +274,7 @@ int program_main(int argc, char **argv)
     (void)argv;
     unsigned char *const work = (unsigned char *)platform_cell_taken(
         (embed_word)kcr_bytes_work_bytes(CHECK_MOST), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         check_line("work", "the pool gives the coder's work", 0);
         return 1;

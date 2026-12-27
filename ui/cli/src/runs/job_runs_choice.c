@@ -42,7 +42,7 @@ static const RowsChoiceLabel s_choice_labels[] = {
 void job_runs_state_written(const JobRunsCtx *args)
 {
     JobRunsRun *const run = args->copy;
-    VerbaLinea line = {run->state, sizeof(run->state), 0ULL};
+    VerbaLinea line = {run->state, EMBED_SIZEOF(run->state), 0ULL};
     mmgr_line_ch(&line, '#');
     mmgr_line_decimal(&line, run->run, 1u);
     mmgr_line_ch(&line, ' ');
@@ -75,7 +75,7 @@ void job_runs_state_written(const JobRunsCtx *args)
 void job_runs_run_cells_released(const JobRunsCtx *args)
 {
     (void)g_platform_guard->movable_buf_release(args->copy->job_id, g_job_runs_owner);
-    if (args->copy->rings_taken != NULL)
+    if (args->copy->rings_taken != EMBED_NULL)
     {
         *args->copy->rings_taken = 0u;
     }
@@ -108,10 +108,10 @@ void job_runs_oldest_released(const JobRunsCtx *args)
 void job_runs_emit(const EachEventCfg *args)
 {
     const RunEvent *const event = args->event;
-    const int stderr_stream =
-        (event->stream != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = event->stream, .other = "stderr", .cap = 8ULL});
-    const int command_stream =
-        (event->stream != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = event->stream, .other = "command", .cap = 8ULL});
+    const int stderr_stream = (event->stream != EMBED_NULL) &&
+                              cellul.eq(&(CatenaFinitaCfg){.src = event->stream, .other = "stderr", .cap = 8ULL});
+    const int command_stream = (event->stream != EMBED_NULL) &&
+                               cellul.eq(&(CatenaFinitaCfg){.src = event->stream, .other = "command", .cap = 8ULL});
     EMBED_CALL(job_runs_report.store, JobRunsReportCfg,
                .type = (event->type == RUN_EVENT_START)  ? JOB_RUNS_STARTED
                        : (event->type == RUN_EVENT_LINE) ? JOB_RUNS_LINE
@@ -148,12 +148,12 @@ int job_runs_word_among(const RowsCtx *args)
     return 0;
 }
 
-// the label of the choice of the `length` bytes at `text` from the message catalog, or NULL where the choice has none:
-// a binary search of s_choice_labels
+// the label of the choice of the `length` bytes at `text` from the message catalog, or EMBED_NULL where the choice has
+// none: a binary search of s_choice_labels
 const char *job_runs_choice_label(const RowsCtx *args)
 {
     unsigned int low = 0u;
-    unsigned int high = (unsigned int)(sizeof(s_choice_labels) / sizeof(s_choice_labels[0]));
+    unsigned int high = (unsigned int)(EMBED_SIZEOF(s_choice_labels) / EMBED_SIZEOF(s_choice_labels[0]));
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
@@ -177,7 +177,7 @@ const char *job_runs_choice_label(const RowsCtx *args)
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // whether `type` is the param type `text`

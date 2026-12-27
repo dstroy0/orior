@@ -44,7 +44,7 @@ static int descent_same_at(const void *field, embed_word corpus_at, embed_word n
 // seed. The count of the ladder's cases
 static unsigned int descent_cases(unsigned int anchor, LadderQuestion *cases)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_field, .bytes = sizeof(s_field), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_field, .bytes = EMBED_SIZEOF(s_field), .val = 0);
     unsigned int ladder = 0u;
     for (unsigned int at = 0u; at < LADDER_CASE_COUNT; at += 1u)
     {
@@ -56,7 +56,7 @@ static unsigned int descent_cases(unsigned int anchor, LadderQuestion *cases)
         PreceptCase *const given = &s_field.given[ladder];
         given->operands = s_ladder_cases[at].words;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = given->operand, .src = s_ladder_cases[at].word,
-                   .bytes = sizeof(unsigned int) * s_ladder_cases[at].words);
+                   .bytes = EMBED_SIZEOF(unsigned int) * s_ladder_cases[at].words);
         s_field.expected[ladder] = s_ladder_cases[at].expected;
         ladder += 1u;
     }

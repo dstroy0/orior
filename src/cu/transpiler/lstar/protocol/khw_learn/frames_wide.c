@@ -45,7 +45,7 @@ unsigned int khw_wide_frame_kept(unsigned int relation, unsigned long long *low,
     }
     char named[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
         mmgr_line_put(&buffer_line, FRAME_READS);
         mmgr_line_put(&buffer_line, s_frame_text[(relation == (unsigned int)WIDE_LOAD) ? FRAME_LOAD : FRAME_STORE]);
         (void)mmgr_line_finish(&buffer_line);
@@ -65,7 +65,7 @@ int khw_frame_qualified_seeded(unsigned long long *low, unsigned long long *high
     {
         char named[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+            VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
             mmgr_line_put(&buffer_line, FRAME_READS);
             mmgr_line_put(&buffer_line, s_frame_text[s_frame[at]]);
             (void)mmgr_line_finish(&buffer_line);
@@ -128,8 +128,8 @@ static int khw_wide_read(const RunQuestion *low, const RunQuestion *high, const 
     }
     const RunQuestion *const half_question[2] = {low, high};
     const RunQuestion *const half_nothing[2] = {nothing_low, nothing_high};
-    const int nothing_read = (nothing_low != NULL) && (nothing_high != NULL) && (nothing_low->cases >= cases) &&
-                             (nothing_high->cases >= cases);
+    const int nothing_read = (nothing_low != EMBED_NULL) && (nothing_high != EMBED_NULL) &&
+                             (nothing_low->cases >= cases) && (nothing_high->cases >= cases);
     for (unsigned int relation = 0u; relation < (unsigned int)WIDE_RELATION_COUNT; relation += 1u)
     {
         int as_nothing = nothing_read;
@@ -144,7 +144,7 @@ static int khw_wide_read(const RunQuestion *low, const RunQuestion *high, const 
                 const unsigned long long recorded = wide_recorded(relation, low->word[place], host, half);
                 const AnswerBracket bracket = {1, recorded, recorded};
                 fails |= ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = question->word[place], .other = low->word[place],
-                                      .bytes = WIDE_CASE_WORDS * sizeof(low->word[place][0])) != 0) ||
+                                      .bytes = WIDE_CASE_WORDS * EMBED_SIZEOF(low->word[place][0])) != 0) ||
                           (answer_read(&bracket, question->outcome, question->answered[place]) != ANSWER_ALIKE))
                              ? 1u
                              : 0u;
@@ -173,7 +173,7 @@ static int khw_wide_read(const RunQuestion *low, const RunQuestion *high, const 
 
 int khw_wide_of(const RunQuestion *low, const RunQuestion *high, KhwAnswered *form)
 {
-    return khw_wide_read(low, high, NULL, NULL, 0, form);
+    return khw_wide_read(low, high, EMBED_NULL, EMBED_NULL, 0, form);
 }
 
 int khw_wide_frame_of(const RunQuestion *low, const RunQuestion *high, const RunQuestion *nothing_low,

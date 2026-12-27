@@ -17,7 +17,7 @@ static char s_sent[2048];
 
 static void sent(const char *text, unsigned long long size)
 {
-    VerbaLinea line = {s_sent, sizeof(s_sent), CLI_UNITY_LENGTH(s_sent)};
+    VerbaLinea line = {s_sent, EMBED_SIZEOF(s_sent), CLI_UNITY_LENGTH(s_sent)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, text, size);
     (void)mmgr_line_finish(&line);
@@ -91,10 +91,10 @@ static int answered(const char *command, const char *arguments)
 {
     unsigned int root = JSON_NONE;
     const Json *const json = cli_unity_parsed(arguments, CLI_UNITY_LENGTH(arguments), &root);
-    VerbaLinea body = {s_body, sizeof(s_body), 0ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea body = {s_body, EMBED_SIZEOF(s_body), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int answer = cli_replay_answer(&(CliRecordingDapCtx){
-        .dap = NULL, .err_msg = &err_msg, .json = json, .command = command, .arguments = root, .body = &body});
+        .dap = EMBED_NULL, .err_msg = &err_msg, .json = json, .command = command, .arguments = root, .body = &body});
     (void)mmgr_line_finish(&body);
     (void)mmgr_line_finish(&err_msg);
     return answer;

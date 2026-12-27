@@ -20,7 +20,7 @@ static void listing_append(const EachKeyedEntryCfg *args)
     VerbaLinea *const line = args->context;
     char texts[256];
     const unsigned long long bytes = (unsigned long long)args->entry.key_size + args->entry.adjacent_size + 2ULL;
-    TEST_ASSERT_TRUE(bytes <= sizeof(texts));
+    TEST_ASSERT_TRUE(bytes <= EMBED_SIZEOF(texts));
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = args->entry.cell, .offset = 0u, .dst = texts, .bytes = (embed_word)bytes});
     (void)mmgr_line_put_n(line, texts, bytes);
@@ -48,8 +48,7 @@ static void assert_listing_size(unsigned long long required)
 void setUp(void)
 {
     cli_unity_begun();
-    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &s_keyed, .name = "a test's texts",
-               .entries_max = 16u);
+    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &s_keyed, .name = "a test's texts", .entries_max = 16u);
 }
 
 void tearDown(void)
@@ -106,21 +105,19 @@ void test_a_key_is_found_by_its_hash_and_the_entry_at_a_place_is_taken_out(void)
                      .adjacent_value = "b", .text = "text", .size_value = 4ULL);
     (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "two",
                      .adjacent_value = "", .text = "more", .size_value = 4ULL);
-    const unsigned int hash =
-        EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one");
-    const unsigned int at =
-        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one");
+    const unsigned int hash = EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one");
+    const unsigned int at = EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one");
     TEST_ASSERT_NOT_EQUAL(KEYED_NONE, at);
-    TEST_ASSERT_EQUAL_UINT(
-        at, EMBED_CALL(keyed_key.find_hash, KeyedKeyCfg, .keyed = &s_keyed, .key = "one", .hash = hash));
+    TEST_ASSERT_EQUAL_UINT(at,
+                           EMBED_CALL(keyed_key.find_hash, KeyedKeyCfg, .keyed = &s_keyed, .key = "one", .hash = hash));
     const unsigned int none_hash =
         EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "none");
-    TEST_ASSERT_EQUAL_UINT(KEYED_NONE, EMBED_CALL(keyed_key.find_hash, KeyedKeyCfg, .keyed = &s_keyed,
-                                                      .key = "none", .hash = none_hash));
+    TEST_ASSERT_EQUAL_UINT(
+        KEYED_NONE, EMBED_CALL(keyed_key.find_hash, KeyedKeyCfg, .keyed = &s_keyed, .key = "none", .hash = none_hash));
     EMBED_CALL(keyed_table.remove_at, KeyedCfg, .keyed_out = &s_keyed, .at = at);
-    TEST_ASSERT_EQUAL_UINT(KEYED_NONE, EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg,
-                                                      .keyed = &s_keyed, .key = "one"));
-    TEST_ASSERT_NOT_EQUAL(KEYED_NONE, EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg,
-                                                     .keyed = &s_keyed, .key = "two"));
+    TEST_ASSERT_EQUAL_UINT(KEYED_NONE,
+                           EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one"));
+    TEST_ASSERT_NOT_EQUAL(KEYED_NONE,
+                          EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "two"));
     assert_listing_size(5ULL);
 }

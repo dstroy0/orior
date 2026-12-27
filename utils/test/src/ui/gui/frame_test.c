@@ -283,7 +283,7 @@ int program_main(int word_count, char **words)
     // tabs row and the map go away
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     AutohideNumbers numbers = frame.claim;
-    cli_check(EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = &frame, .holes = NULL) == 0u,
+    cli_check(EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = &frame, .holes = EMBED_NULL) == 0u,
               "no claim makes no holes in the work");
     cli_check(
         same(frame.top_menu_band, 0, 0, 1440, TOP_MENU_HEIGHT) &&

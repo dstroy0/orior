@@ -55,7 +55,7 @@ static PlatformArray *pieces_begun(void)
 {
     static PlatformArray s_pieces;
     platform_array_ended(&s_pieces);
-    platform_array_begun(&s_pieces, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+    platform_array_begun(&s_pieces, EMBED_SIZEOF(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);
     return &s_pieces;
 }
@@ -69,7 +69,7 @@ static embed_word pieces_passed(const char *text, embed_word length, embed_word 
         const char *const end =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = text + next, .val = '\n', .bytes = length - next);
         // the line end lies inside the text
-        next = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
+        next = (end != EMBED_NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return next;
 }
@@ -104,7 +104,7 @@ static int pieces_give(const PlatformArray *pieces, const char *text, embed_word
                        const char *made)
 {
     static char s_put[PIECES_TEXT];
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     return pieces_applied(pieces, text, length, change, &out) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_put, .other = made, .cap = PIECES_TEXT) != EMBED_FALSE);
 }
@@ -132,7 +132,7 @@ static int pieces_read(const char *text, unsigned int length, Reddo2dSkeleton *s
     counts.links += PIECES_TEXT / 8u;
     counts.strings += PIECES_TEXT;
     if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) >
-        (PIECES_CELL_DOUBLES * sizeof(double)))
+        (PIECES_CELL_DOUBLES * EMBED_SIZEOF(double)))
     {
         return 0;
     }
@@ -205,7 +205,7 @@ static int pieces_long_read(Reddo2dSkeleton *skeleton, PiecesLines *lines, unsig
 {
     static char s_long[LONG_TEXT];
     static double s_cells[PIECES_CELL_DOUBLES];
-    VerbaLinea text = mmgr_line_over(s_long, sizeof(s_long));
+    VerbaLinea text = mmgr_line_over(s_long, EMBED_SIZEOF(s_long));
     mmgr_line_put(&text, "skeleton l\nbone root\nbone root.a\nbone root.b\nevent step\nevent stop\nanimation walk\n");
     for (unsigned int time = 1u; time <= LONG_KEYS; time += 1u)
     {
@@ -249,11 +249,11 @@ static inline void pieces_carried_by(int (*edit)(const Reddo2dEditCfg *args), co
     unsigned int line = 0u;
     unsigned int given = 0u;
     const PiecesLines lines = {.text = args->text, .length = args->length, .given = &given};
-    VerbaLinea whole = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea whole = mmgr_line_over(s_whole, EMBED_SIZEOF(s_whole));
     VerbaLinea asked;
-    pieces_out_begun(&asked, s_asked, sizeof(s_asked));
+    pieces_out_begun(&asked, s_asked, EMBED_SIZEOF(s_asked));
     PlatformArray *const pieces = pieces_begun();
-    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+    platform_array_begun(&s_own, EMBED_SIZEOF(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);
     Reddo2dEditCfg own = *args;
     own.out = &whole;
@@ -262,7 +262,7 @@ static inline void pieces_carried_by(int (*edit)(const Reddo2dEditCfg *args), co
     own.pieces_out = pieces;
     const int put = edit(&own);
     const unsigned int first = line;
-    own.text = NULL;
+    own.text = EMBED_NULL;
     own.length = 0u;
     own.lines = pieces_line_read;
     own.context = &lines;

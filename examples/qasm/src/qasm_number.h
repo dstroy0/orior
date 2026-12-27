@@ -60,7 +60,7 @@ extern "C"
 #define QASM_NUMBER_TEXT_CAPACITY                                                                                      \
     ((8ULL * ((((unsigned long long)(ORIOR_EXACT_BITS) * 302ULL) / 1000ULL) + 4ULL)) + 32ULL)
 
-    // The arithmetic below reads only the pointers that the caller gives it. `error` is never NULL.
+    // The arithmetic below reads only the pointers that the caller gives it. `error` is never EMBED_NULL.
 
     static const QasmNumber qasm_number_zero = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
                                                 {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
@@ -134,7 +134,7 @@ extern "C"
 
     // The bytes of a number for a seal, little-endian. Each rational gives its numerator, then its denominator. Each of
     // these gives its sign (4 bytes), then its used limbs (a 4-byte count, then 4 bytes a limb). Two equal numbers give
-    // the same bytes at any width. With bytes NULL it only counts. It returns the count either way.
+    // the same bytes at any width. With bytes EMBED_NULL it only counts. It returns the count either way.
     embed_word qasm_number_bytes(const QasmNumber *value, unsigned char *bytes);
 
     // mps_qubits' f_str without its float: "a + b i", each part "p", "q*sqrt2" or "(p + q*sqrt2)"

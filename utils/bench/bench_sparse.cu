@@ -375,15 +375,17 @@ int program_main(int argc, char **argv)
     unsigned long long *device_total = nullptr;
     unsigned long long *device_counted = nullptr;
     unsigned *device_at_word = nullptr;
-    (void)platform_device_room_taken(BLOCK_WORDS * sizeof(embed_u32), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(BLOCK_WORDS * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                      (void **)&device_base);
-    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1, (void **)&device_lightest);
-    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1, (void **)&device_deepest);
-    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
+                                     (void **)&device_lightest);
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
+                                     (void **)&device_deepest);
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_total);
-    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_counted);
-    (void)platform_device_room_taken(64u * sizeof(unsigned), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(64u * EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
                                      (void **)&device_at_word);
 
     mmgr_line_put(platform_line_out(), "\n  ");
@@ -437,12 +439,12 @@ int program_main(int argc, char **argv)
             start = 0u;
         }
 
-        (void)platform_device_crossed_into(device_base, block, sizeof(block));
-        (void)platform_device_filled(device_lightest, (unsigned char)(0xff), sizeof(unsigned));
-        (void)platform_device_filled(device_deepest, (unsigned char)(0), sizeof(unsigned));
-        (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
-        (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-        (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * sizeof(unsigned));
+        (void)platform_device_crossed_into(device_base, block, EMBED_SIZEOF(block));
+        (void)platform_device_filled(device_lightest, (unsigned char)(0xff), EMBED_SIZEOF(unsigned));
+        (void)platform_device_filled(device_deepest, (unsigned char)(0), EMBED_SIZEOF(unsigned));
+        (void)platform_device_filled(device_total, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_counted, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * EMBED_SIZEOF(unsigned));
 
         PLATFORM_DEVICE_LAUNCH(walk_sparse, 4096, 128, 0u, device_base, nonces, start, device_lightest, device_deepest,
                                device_total, device_counted, device_at_word, NONCE_WORD);
@@ -452,17 +454,17 @@ int program_main(int argc, char **argv)
         unsigned deepest = 0u;
         unsigned long long total = 0u;
         unsigned long long counted = 0u;
-        (void)platform_device_crossed_out(&lightest, device_lightest, sizeof(lightest));
-        (void)platform_device_crossed_out(&deepest, device_deepest, sizeof(deepest));
-        (void)platform_device_crossed_out(&total, device_total, sizeof(total));
-        (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
-        (void)platform_device_crossed_out(per_word[which], device_at_word, 64u * sizeof(unsigned));
+        (void)platform_device_crossed_out(&lightest, device_lightest, EMBED_SIZEOF(lightest));
+        (void)platform_device_crossed_out(&deepest, device_deepest, EMBED_SIZEOF(deepest));
+        (void)platform_device_crossed_out(&total, device_total, EMBED_SIZEOF(total));
+        (void)platform_device_crossed_out(&counted, device_counted, EMBED_SIZEOF(counted));
+        (void)platform_device_crossed_out(per_word[which], device_at_word, 64u * EMBED_SIZEOF(unsigned));
 
         char where[16];
         if (which < 2u)
         {
             {
-                VerbaLinea text_line = mmgr_line_over(where, sizeof(where));
+                VerbaLinea text_line = mmgr_line_over(where, EMBED_SIZEOF(where));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(VECTORS[which].nonce), 1u);
                 (void)mmgr_line_finish(&text_line);
             }
@@ -470,7 +472,7 @@ int program_main(int argc, char **argv)
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(where, sizeof(where));
+                VerbaLinea text_line = mmgr_line_over(where, EMBED_SIZEOF(where));
                 mmgr_line_put(&text_line, "-");
                 (void)mmgr_line_finish(&text_line);
             }
@@ -505,7 +507,7 @@ int program_main(int argc, char **argv)
     {
         embed_u32 block[BLOCK_WORDS];
         fill_block(block, VECTORS[0].header_hex);
-        (void)platform_device_crossed_into(device_base, block, sizeof(block));
+        (void)platform_device_crossed_into(device_base, block, EMBED_SIZEOF(block));
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_put_columns(platform_line_out(), "difference in", 14u);
@@ -533,18 +535,18 @@ int program_main(int argc, char **argv)
         const char *named[4] = {"W0 merkle", "W1 time", "W2 nbits", "W3 nonce"};
         for (unsigned from = 0u; from < 4u; from += 1u)
         {
-            (void)platform_device_filled(device_lightest, (unsigned char)(0xff), sizeof(unsigned));
-            (void)platform_device_filled(device_deepest, (unsigned char)(0), sizeof(unsigned));
-            (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
-            (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-            (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * sizeof(unsigned));
+            (void)platform_device_filled(device_lightest, (unsigned char)(0xff), EMBED_SIZEOF(unsigned));
+            (void)platform_device_filled(device_deepest, (unsigned char)(0), EMBED_SIZEOF(unsigned));
+            (void)platform_device_filled(device_total, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+            (void)platform_device_filled(device_counted, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+            (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * EMBED_SIZEOF(unsigned));
 
             PLATFORM_DEVICE_LAUNCH(walk_sparse, 4096, 128, 0u, device_base, nonces, 0u, device_lightest, device_deepest,
                                    device_total, device_counted, device_at_word, from);
             (void)platform_device_waited();
 
             unsigned counts[64];
-            (void)platform_device_crossed_out(counts, device_at_word, sizeof(counts));
+            (void)platform_device_crossed_out(counts, device_at_word, EMBED_SIZEOF(counts));
 
             for (unsigned at = 16u; at < 40u; at += 1u)
             {
@@ -580,7 +582,7 @@ int program_main(int argc, char **argv)
                 if (reached[from][at] == 0)
                 {
                     {
-                        VerbaLinea text_line = mmgr_line_over(trace_text, sizeof(trace_text));
+                        VerbaLinea text_line = mmgr_line_over(trace_text, EMBED_SIZEOF(trace_text));
                         mmgr_line_put(&text_line, "untouched");
                         (void)mmgr_line_finish(&text_line);
                     }
@@ -588,7 +590,7 @@ int program_main(int argc, char **argv)
                 else if (floored == 33u)
                 {
                     {
-                        VerbaLinea text_line = mmgr_line_over(trace_text, sizeof(trace_text));
+                        VerbaLinea text_line = mmgr_line_over(trace_text, EMBED_SIZEOF(trace_text));
                         mmgr_line_put(&text_line, "cancels");
                         (void)mmgr_line_finish(&text_line);
                     }
@@ -596,7 +598,7 @@ int program_main(int argc, char **argv)
                 else
                 {
                     {
-                        VerbaLinea text_line = mmgr_line_over(trace_text, sizeof(trace_text));
+                        VerbaLinea text_line = mmgr_line_over(trace_text, EMBED_SIZEOF(trace_text));
                         mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(floored), 1u);
                         (void)mmgr_line_finish(&text_line);
                     }

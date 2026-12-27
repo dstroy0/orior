@@ -16,7 +16,7 @@
 
 // one usage of a name: the tree's file it is in, by its path in the tree, and its line counted from 0. Its span from
 // `from` to `to` in UTF-16 units, and its line's text, `length` bytes. Then the editor's text of the tree's file at
-// `path`, with its size into `size`. The caller gives the cell back with g_platform_guard->buf_release. NULL
+// `path`, with its size into `size`. The caller gives the cell back with g_platform_guard->buf_release. EMBED_NULL
 // where the editor has no text of the file
 typedef void (*CodeUsage)(const UsageCfg *args);
 typedef char *(*OpenText)(const OpenTextCfg *args);
@@ -386,7 +386,7 @@ typedef struct OutlineCfg OutlineCfg;
 
 // The outline of the text under `key`, the file at `path`, in the language of the path, its rows in the order of their
 // lines. 1 where the call reads it anew. 0 where the outline in place is of this text at its serial, and it stays. 0
-// also where `key` is NULL or has no whole text under it, and then no outline stays
+// also where `key` is EMBED_NULL or has no whole text under it, and then no outline stays
 int code_outline_read(const OutlineCfg *args);
 // how many rows the outline has; and the row `at` into `row`: 1, or 0 past the last
 unsigned int outline_rows(const OutlineCfg *args);

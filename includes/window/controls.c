@@ -19,15 +19,15 @@ typedef struct
 // it
 EMBED_INLINE Rect controls_button(const ControlsCtx *args)
 {
-    const int pixel_width =
-        args->frame->controls_hidden ? 0
-                                     : EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                  .pixels = CONTROL_WIDTH, .scale = args->frame->scale);
+    const int pixel_width = args->frame->controls_hidden
+                                ? 0
+                                : EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = CONTROL_WIDTH,
+                                             .scale = args->frame->scale);
     const int gap =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = CONTROL_GAP, .scale = args->frame->scale);
     // the row that holds the control: the one passed in, else the row of the frame. The index of a control is one of
     // three
-    const Rect controls = (args->controls != NULL) ? *args->controls : args->frame->controls;
+    const Rect controls = (args->controls != EMBED_NULL) ? *args->controls : args->frame->controls;
     const int at = controls.x + ((int)args->which * (pixel_width + gap));
     const Rect button = {at, controls.y, pixel_width, controls.height};
     return button;
@@ -52,15 +52,14 @@ EMBED_INLINE void controls_beads_positioned(const ControlsRasterCfg *args)
         cells[which] = (Rect){button.x + ((button.width - side) / 2) - pad, rest_y, 0, 0};
     }
     Light lights[LIGHTS_MAX];
-    const unsigned int light_count =
-        EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = frame);
+    const unsigned int light_count = EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = frame);
     // the sides are a few pixels, which an unsigned int holds; the atlas's pixels over the third segment of the
     // block's bead part
     const ButtonsBakeCfg sizes = {.width = (unsigned int)side,
-                                     .height = (unsigned int)side,
-                                     .pad = (unsigned int)pad,
-                                     .reach = (reach < 3) ? 3u : (unsigned int)reach,
-                                     .tools = WINDOW_CONTROLS};
+                                  .height = (unsigned int)side,
+                                  .pad = (unsigned int)pad,
+                                  .reach = (reach < 3) ? 3u : (unsigned int)reach,
+                                  .tools = WINDOW_CONTROLS};
     unsigned char *const span = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BEAD, .segment = 2u,
                                            .bytes = buttons_bake_table.bytes(&sizes));
     (void)EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = args->buttons, .palette = args->palette,

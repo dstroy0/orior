@@ -34,7 +34,7 @@ static int s_lite_tried;
 // `statement` run on the table's connection, its answer in s_answer: 1, or 0 with its failure in s_failure
 static int statement_run(const char *statement)
 {
-    VerbaLinea out = {s_answer, sizeof(s_answer), 0ULL};
+    VerbaLinea out = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
     const int run = EMBED_CALL(cli_db_out_failure.run, CliDbOutFailureCfg, .open = s_lite, .statement = statement,
                                .size = CLI_UNITY_LENGTH(statement), .answered = 1, .page = CLI_DB_GRID_PAGE,
                                .out = &out, .failure = &s_failure);
@@ -64,13 +64,13 @@ static void lite_ready(void)
         char root[PATH_MAX_LEN];
         cli_unity_folder("db_grid_tree", root);
         CliDbConnection connection;
-        memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
+        memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = EMBED_SIZEOF(connection)});
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = "lite", .cap = NAME_MAX_LEN});
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = "sqlite", .cap = 16ULL});
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = "grid.db", .cap = PATH_MAX_LEN});
-        s_lite = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = root, .config = &connection, .password = NULL,
-                            .failure = &s_failure);
-        if (s_lite != NULL)
+        s_lite = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = root, .config = &connection,
+                            .password = EMBED_NULL, .failure = &s_failure);
+        if (s_lite != EMBED_NULL)
         {
             (void)statement_run("CREATE TABLE t (n INTEGER PRIMARY KEY, word TEXT, note TEXT)");
             (void)statement_run("INSERT INTO t (n, word, note) WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 "
@@ -213,8 +213,8 @@ void test_a_failure_is_its_lines(void)
 {
     lite_ready();
     TEST_ASSERT_FALSE(statement_run("SELECT * FROM no_such_table"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.adopt, CliDbGridCfg, .answer = NULL, .failure = &s_failure, .open = s_lite,
-                                .title = "lite"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.adopt, CliDbGridCfg, .answer = EMBED_NULL, .failure = &s_failure,
+                                .open = s_lite, .title = "lite"));
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_db_grid.columns, CliDbGridCfg, .at = 0ULL));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(1ULL, EMBED_CALL(cli_db_grid.rows, CliDbGridCfg, .at = 0ULL));
     CliDbGridRow row;
@@ -233,7 +233,7 @@ void test_a_statement_with_no_rows_is_what_it_did(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.row, CliDbGridCfg, .at = 0ULL, .row = &row));
     TEST_ASSERT_EQUAL_UINT(CLI_DB_GRID_ROW_NOTICE, row.type);
     CLI_TEST_ASSERT_CONTAINS("1", row.text);
-    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = NULL);
+    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = EMBED_NULL);
     TEST_ASSERT_NULL(EMBED_CALL(cli_db_grid.open, CliDbGridCfg, .at = 0ULL));
 }
 

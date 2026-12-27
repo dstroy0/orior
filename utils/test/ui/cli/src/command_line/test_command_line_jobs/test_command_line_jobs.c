@@ -37,8 +37,8 @@ static unsigned long long s_longest;
 static void written_put(const char *mark, const char *text, unsigned long long size)
 {
     s_longest = (size > s_longest) ? size : s_longest;
-    VerbaLinea line = {s_written, sizeof(s_written), CLI_UNITY_LENGTH(s_written)};
-    if ((line.at + size + 8u) >= sizeof(s_written))
+    VerbaLinea line = {s_written, EMBED_SIZEOF(s_written), CLI_UNITY_LENGTH(s_written)};
+    if ((line.at + size + 8u) >= EMBED_SIZEOF(s_written))
     {
         return;
     }
@@ -137,7 +137,7 @@ static int job_values_given(const CommandLineCatalogCtx *args)
     }
     if (!s_values_read)
     {
-        mmgr_line_put(args->err_msg, (s_reason != NULL) ? s_reason : "no value for name");
+        mmgr_line_put(args->err_msg, (s_reason != EMBED_NULL) ? s_reason : "no value for name");
     }
     return s_values_read;
 }
@@ -146,11 +146,11 @@ static int show_given(const RunnerErrMsgRootCfg *args)
 {
     if (!s_shown)
     {
-        mmgr_line_put(args->err_msg, (s_reason != NULL) ? s_reason : "no program");
+        mmgr_line_put(args->err_msg, (s_reason != EMBED_NULL) ? s_reason : "no program");
         return 0;
     }
     args->each(&(EachDisplayedCfg){.context = args->context,
-                                   .displayed = (s_displayed != NULL) ? s_displayed : "cc -o a a.c"});
+                                   .displayed = (s_displayed != EMBED_NULL) ? s_displayed : "cc -o a a.c"});
     args->each(&(EachDisplayedCfg){.context = args->context, .displayed = "./a"});
     return 1;
 }
@@ -163,7 +163,7 @@ static int runs_start_given(const RunnerErrMsgCfg *args)
     }
     if (!s_starts)
     {
-        mmgr_line_put(args->err_msg, (s_reason != NULL) ? s_reason : "no runner");
+        mmgr_line_put(args->err_msg, (s_reason != EMBED_NULL) ? s_reason : "no runner");
         return 0;
     }
     for (unsigned int at = 0u; at < s_event_count; at += 1u)
@@ -205,7 +205,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CommandLineNsTable s_test_out = {.out = out_given, .err = err_given, .contains_word = contains_given};
@@ -257,7 +257,8 @@ static void catalog_begun(void)
 {
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = JOBS_MAX,
                .params = s_params, .params_max = 16u, .steps = s_steps, .steps_max = 16u, .request = s_args,
-               .args_max = 16u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
+               .args_max = 16u, .lists = s_lists, .lists_max = 64u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
 }
 
 static unsigned int job_add(const char *id, const char *title, const char *about)
@@ -277,15 +278,15 @@ void setUp(void)
     s_real = 0;
     s_written[0] = '\0';
     s_longest = 0ULL;
-    s_tests = NULL;
+    s_tests = EMBED_NULL;
     s_test_count = 0u;
     s_values_read = 1;
     s_shown = 1;
     s_starts = 1;
-    s_events = NULL;
+    s_events = EMBED_NULL;
     s_event_count = 0u;
-    s_reason = NULL;
-    s_displayed = NULL;
+    s_reason = EMBED_NULL;
+    s_displayed = EMBED_NULL;
     s_width = 100u;
     s_terminal = 0;
     s_guard = *g_platform_guard;
@@ -301,7 +302,7 @@ void tearDown(void)
 
 // ---- command_line_tests_list ----
 
-static const CliTest s_two[2] = {{"tests/test_a.py::test_one", "tests/test_a.py", NULL, "test_one", 3u},
+static const CliTest s_two[2] = {{"tests/test_a.py::test_one", "tests/test_a.py", EMBED_NULL, "test_one", 3u},
                                  {"tests/test_a.py::Checks::test_two", "tests/test_a.py", "Checks", "test_two", 9u}};
 
 static int tests_listed(const char *const *words, unsigned int count)
@@ -321,7 +322,7 @@ void test_the_tests_list_each_by_its_id_and_line(void)
 
 void test_a_tree_with_no_test_says_so(void)
 {
-    TEST_ASSERT_EQUAL_INT(NO_CODE, tests_listed(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, tests_listed(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("|e:the project contains no test that pytest or unittest finds", said());
 }
 
@@ -358,7 +359,7 @@ void test_the_jobs_list_each_padded_to_the_longest_id_with_its_whole_about(void)
 {
     (void)job_add("build/a", "A", "builds a");
     (void)job_add("test/longer", "B", "tests b");
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("|o:build/a      builds a|o:test/longer  tests b", said());
 }
 
@@ -385,12 +386,12 @@ void test_at_a_terminal_an_about_is_cut_to_the_width_or_left_out(void)
     (void)job_add("a", "A", "a long about that runs well past the width of the terminal that the reader has");
     s_terminal = 1;
     s_width = 30u;
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_TRUE(s_longest <= 30u);
     CLI_TEST_ASSERT_CONTAINS("|o:a  a long about", said());
     s_written[0] = '\0';
     s_width = 10u;
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("|o:a", said());
 }
 
@@ -398,7 +399,7 @@ void test_an_id_past_forty_eight_characters_pads_the_others_to_forty_eight(void)
 {
     (void)job_add("a", "A", "first");
     (void)job_add("an/id/of/far/more/than/forty/eight/characters/in/all", "B", "second");
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS("|o:a                                                 first", said());
 }
 
@@ -408,7 +409,7 @@ void test_a_line_past_its_room_is_written_empty(void)
     memor.set(&(MemoriaCfg){.dst = s_about, .val = 'w', .bytes = 1u << 16u});
     s_about[1u << 16u] = '\0';
     (void)job_add("a", "A", s_about);
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("|o:", said());
 }
 
@@ -417,13 +418,13 @@ void test_the_jobs_list_stops_at_its_max(void)
     for (unsigned int at = 0u; at < (LINE_JOBS + 1u); at += 1u)
     {
         char id[16];
-        VerbaLinea line = {id, sizeof(id), 0ULL};
+        VerbaLinea line = {id, EMBED_SIZEOF(id), 0ULL};
         mmgr_line_put(&line, "j");
         mmgr_line_decimal(&line, at, 4u);
         (void)mmgr_line_finish(&line);
         (void)job_add(id, "J", "");
     }
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_NULL(
         cellul.find(&(CatenaFinitaCfg){.src = said(), .cap = POOL_BYTES, .other = "j4096", .other_cap = POOL_BYTES}));
     CLI_TEST_ASSERT_CONTAINS("|o:j4095", said());
@@ -433,7 +434,7 @@ void test_no_cell_for_the_jobs_list_lists_none(void)
 {
     (void)job_add("a", "A", "");
     s_refused = 1u;
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", said());
 }
 
@@ -490,18 +491,18 @@ void test_runs_that_do_not_show_say_why(void)
 static int job_ran(unsigned int job)
 {
     return EMBED_CALL(command_line_job_run, CommandLineRootCtx, .root = "/tree", .catalog = &s_catalog, .job = job,
-                      .words = NULL, .count = 0u);
+                      .words = EMBED_NULL, .count = 0u);
 }
 
 void test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code(void)
 {
     static const char s_views[2][PATH_MAX_LEN] = {"out/a.html", "out/b.html"};
     static const RunEvent s_run_events[6] = {
-        {RUN_EVENT_START, 9ULL, NULL, NULL, NULL, 0, 0LL, 0, NULL, 0u, NULL, 0.0},
-        {RUN_EVENT_LINE, 9ULL, NULL, "command", "cc -o a a.c", 0, 0LL, 0, NULL, 0u, NULL, 1.0},
-        {RUN_EVENT_LINE, 9ULL, NULL, "stdout", "built", 0, 0LL, 0, NULL, 0u, NULL, 2.0},
-        {RUN_EVENT_LINE, 9ULL, NULL, "stderr", "a warning", 0, 0LL, 0, NULL, 0u, NULL, 3.0},
-        {RUN_EVENT_LINE + 99u, 9ULL, NULL, NULL, NULL, 1, 3LL, 0, s_views, 2u, "out/a", 4.0},
+        {RUN_EVENT_START, 9ULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0, 0LL, 0, EMBED_NULL, 0u, EMBED_NULL, 0.0},
+        {RUN_EVENT_LINE, 9ULL, EMBED_NULL, "command", "cc -o a a.c", 0, 0LL, 0, EMBED_NULL, 0u, EMBED_NULL, 1.0},
+        {RUN_EVENT_LINE, 9ULL, EMBED_NULL, "stdout", "built", 0, 0LL, 0, EMBED_NULL, 0u, EMBED_NULL, 2.0},
+        {RUN_EVENT_LINE, 9ULL, EMBED_NULL, "stderr", "a warning", 0, 0LL, 0, EMBED_NULL, 0u, EMBED_NULL, 3.0},
+        {RUN_EVENT_LINE + 99u, 9ULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 1, 3LL, 0, s_views, 2u, "out/a", 4.0},
     };
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
@@ -514,7 +515,7 @@ void test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code(void)
 void test_a_run_that_ends_with_no_code_or_does_not_end_exits_with_none(void)
 {
     static const RunEvent s_run_events[1] = {
-        {RUN_EVENT_LINE + 99u, 9ULL, NULL, NULL, NULL, 0, 0LL, 1, NULL, 0u, NULL, 4.0}};
+        {RUN_EVENT_LINE + 99u, 9ULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0, 0LL, 1, EMBED_NULL, 0u, EMBED_NULL, 4.0}};
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
     s_event_count = 1u;
@@ -547,7 +548,7 @@ void test_a_run_whose_values_or_start_fail_says_why(void)
 static const char *long_text(char byte, unsigned long long size)
 {
     static char s_long[(1u << 17u) + 8u];
-    TEST_ASSERT_TRUE(size < sizeof(s_long));
+    TEST_ASSERT_TRUE(size < EMBED_SIZEOF(s_long));
     memor.set(&(MemoriaCfg){.dst = s_long, .val = byte, .bytes = size});
     s_long[size] = '\0';
     return s_long;
@@ -555,7 +556,7 @@ static const char *long_text(char byte, unsigned long long size)
 
 void test_a_test_whose_id_passes_its_line_is_written_empty(void)
 {
-    const CliTest one = {long_text('t', PATH_MAX_LEN * 2u), "a.py", NULL, "t", 0u};
+    const CliTest one = {long_text('t', PATH_MAX_LEN * 2u), "a.py", EMBED_NULL, "t", 0u};
     s_tests = &one;
     s_test_count = 1u;
     static const char *const s_words[2] = {"--json", "--json"};
@@ -574,7 +575,7 @@ void test_tests_past_the_room_of_the_list_are_not_read(void)
     const char *const id = long_text('i', 100u);
     for (unsigned int at = 0u; at < 45000u; at += 1u)
     {
-        s_many[at] = (CliTest){id, "a.py", NULL, "t", at};
+        s_many[at] = (CliTest){id, "a.py", EMBED_NULL, "t", at};
     }
     s_tests = s_many;
     s_test_count = 45000u;
@@ -588,7 +589,7 @@ void test_a_terminal_narrower_than_the_ids_shows_no_about(void)
     (void)job_add("an_id", "A", "about");
     s_terminal = 1;
     s_width = 3u;
-    TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
+    TEST_ASSERT_EQUAL_INT(0, jobs_listed(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("|o:an_id", said());
 }
 
@@ -637,7 +638,8 @@ void test_a_reason_past_its_room_is_written_empty(void)
 
 void test_a_run_line_past_its_room_is_written_empty(void)
 {
-    static RunEvent s_run_events[1] = {{RUN_EVENT_LINE, 9ULL, NULL, "command", NULL, 0, 0LL, 0, NULL, 0u, NULL, 1.0}};
+    static RunEvent s_run_events[1] = {
+        {RUN_EVENT_LINE, 9ULL, EMBED_NULL, "command", EMBED_NULL, 0, 0LL, 0, EMBED_NULL, 0u, EMBED_NULL, 1.0}};
     s_run_events[0].text = long_text('l', 1u << 16u);
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
@@ -684,10 +686,10 @@ static void run_result(void)
         EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "test/print",
                    .group = "test", .title = "print", .file = "print.py", .about = "", .opens = "");
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_run_catalog, .program = PROGRAM_PYTHON,
-               .text = "print.py", .tool_program = NULL, .system = 0);
+               .text = "print.py", .tool_program = EMBED_NULL, .system = 0);
     s_real = 1;
     s_run_code = EMBED_CALL(command_line_job_run, CommandLineRootCtx, .root = root, .catalog = &s_run_catalog,
-                            .job = job, .words = NULL, .count = 0u);
+                            .job = job, .words = EMBED_NULL, .count = 0u);
 }
 
 void test_a_run_at_the_terminal_exits_0(void)

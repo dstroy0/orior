@@ -92,7 +92,7 @@ void skeletonview_soft_draw(const SkeletonviewCtx *args)
     {
         const int sizes = at == R2D_SKELETON_SOFT_SIZE;
         char text[32];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, s_soft_sliders[at]);
         mmgr_line_put(&line, " ");
         const embed_word word = line.at;
@@ -139,7 +139,7 @@ void skeletonview_soft_rings_draw(const SkeletonviewCtx *args)
 Color skeletonview_soft_color(const SkeletonviewCtx *args, Color plain)
 {
     const float *const shares = args->shown->soft.shares;
-    if ((shares == NULL) || (args->at >= REDDO2D_EDIT_VERTICES))
+    if ((shares == EMBED_NULL) || (args->at >= REDDO2D_EDIT_VERTICES))
     {
         return plain;
     }

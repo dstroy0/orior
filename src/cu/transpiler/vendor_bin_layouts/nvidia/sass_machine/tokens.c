@@ -54,7 +54,8 @@ int sass_high_half(const char *text)
 // what type of thing `text` is, with any mark already cut off it
 static unsigned int sass_operand_type(const char *text)
 {
-    if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ') != NULL)
+    if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ') !=
+        EMBED_NULL)
     {
         return SASS_OPERAND_UNKNOWN;
     }
@@ -158,7 +159,7 @@ static void sass_operand_take(SassInstructionParts *parts, unsigned int place, c
 
 void sass_instruction_read(const char *text, SassInstructionParts *parts)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = sizeof(*parts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = EMBED_SIZEOF(*parts), .val = 0);
     text +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = SASS_SPACES);
     if (*text == '@')

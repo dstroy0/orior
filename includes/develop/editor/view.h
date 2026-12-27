@@ -29,7 +29,7 @@
 // the bytes they take, the pairs' part of the rings block
 #define VIEW_PAIR_SHIFT 3u
 #define VIEW_PAIR_SLOTS (1u << VIEW_PAIR_SHIFT)
-#define VIEW_PAIR_RING_BYTES ((unsigned long long)VIEW_PAIR_SLOTS * sizeof(EmbedTicketRingSlot))
+#define VIEW_PAIR_RING_BYTES ((unsigned long long)VIEW_PAIR_SLOTS * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 typedef struct ViewLineCfg ViewLineCfg;
 typedef struct ViewRowCfg ViewRowCfg;
@@ -276,7 +276,7 @@ typedef struct
 // under the key or the cells cannot meet it. The bytes of the frame the view keeps come next, 0 for none.
 //
 // The read copies the kept frame into `frame_out`, `capacity` bytes, a buffer of the caller's own call. The frame's
-// lists point into that buffer. Returns the frame, or NULL where the view keeps none or the capacity is short.
+// lists point into that buffer. Returns the frame, or EMBED_NULL where the view keeps none or the capacity is short.
 //
 // The views' table: the view `key`'s frame and its lines `first` to `last`, and the watcher. Then the view `at`, its
 // key into `key_out` and its path into `path_out`, shown, its close `closing`, and its file closed. Last, the sticky
@@ -383,19 +383,19 @@ void view_group_set(const ViewAtCfg *args);
 // it and the one beside it stay the same tabs
 void editor_view_move(const ViewAtCfg *args);
 
-// the views watched by `watcher` from here on, NULL for none
+// the views watched by `watcher` from here on, EMBED_NULL for none
 void view_watch(const ViewAtCfg *args);
-// the replaces of the views watched by `watcher` from here on, NULL for none. It is a second watcher beside the one of
-// view_watch, and only its `replaced` call comes
+// the replaces of the views watched by `watcher` from here on, EMBED_NULL for none. It is a second watcher beside the
+// one of view_watch, and only its `replaced` call comes
 void view_replaces_watch(const ViewAtCfg *args);
 // The views open in the order they opened, which are the files open as the window's tabs. A view opened with no path
 // is a pane's own and in no tab. First, how many there are. Then the key of the one at `at` into `key_out`, sized for
 // NAME_MAX_LEN. Its file's path from the tree's top goes into `path_out`, sized for PATH_MAX_LEN. Each returns
 // 1, or 0 past the views.
 //
-// Then its file's name, the last part of that path, inside `path_out` once the path is there, NULL past the views.
-// Then the place of the one on display and of the one on display before it, each -1 for none. Then the one at `at` on
-// display, with the one on display before it kept. Last, whether the close of the one at `at` waits on a second
+// Then its file's name, the last part of that path, inside `path_out` once the path is there, EMBED_NULL past the
+// views. Then the place of the one on display and of the one on display before it, each -1 for none. Then the one at
+// `at` on display, with the one on display before it kept. Last, whether the close of the one at `at` waits on a second
 // press, set as `closing` asks
 unsigned int editor_view_count(void);
 int editor_view_key(const ViewAtCfg *args);
@@ -438,10 +438,10 @@ void view_fill_set(const ViewAtCfg *args);
 // the tree's top. Its grammar applies, and the view opens at `rows` and `columns`.
 //
 // The view goes on display, and the one on display before it stays kept. Its cursor goes to `place` where it is not
-// NULL. Else it goes to the line and the column the path ends in, each a colon and digits counted from 1. A line alone
-// goes to its start. Returns the view's place, or -1 where the window refused the file, why written into `err_msg`. In
-// the remote mode it returns VIEW_FILE_WAITS while the far program sends the text, and an open again after the text
-// came opens the view.
+// EMBED_NULL. Else it goes to the line and the column the path ends in, each a colon and digits counted from 1. A line
+// alone goes to its start. Returns the view's place, or -1 where the window refused the file, why written into
+// `err_msg`. In the remote mode it returns VIEW_FILE_WAITS while the far program sends the text, and an open again
+// after the text came opens the view.
 //
 // Then the view at `at` closed and its text let go. Last, the session: the views' paths in order, a line each, the
 // one on display first. It goes into orior's folder under a key of the tree `root`'s own. The views it names open

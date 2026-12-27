@@ -18,7 +18,7 @@
 
 #define EXACT_CODE_PLACE platform_place_g_program_owner
 
-_Static_assert(sizeof(embed_u32) == sizeof(unsigned int), "exact_counts: a rank's limb is an unsigned int");
+_Static_assert(EMBED_SIZEOF(embed_u32) == EMBED_SIZEOF(unsigned int), "exact_counts: a rank's limb is an unsigned int");
 
 // A number in the arena: its first limb and its used limbs
 typedef struct
@@ -77,7 +77,7 @@ ExactCodeCtx *exact_code_open(unsigned long long symbols_max, unsigned long long
         return 0;
     }
     // the command that opens the code closes it before it returns: cells of the temporary tier
-    ExactCodeCtx *code = (ExactCodeCtx *)platform_cell_cleared(1ULL, sizeof(ExactCodeCtx), EXACT_CODE_PLACE,
+    ExactCodeCtx *code = (ExactCodeCtx *)platform_cell_cleared(1ULL, EMBED_SIZEOF(ExactCodeCtx), EXACT_CODE_PLACE,
                                                                PLATFORM_TIER_TEMPORARY);
     if (code == 0)
     {
@@ -88,17 +88,17 @@ ExactCodeCtx *exact_code_open(unsigned long long symbols_max, unsigned long long
     // n! is under n^n: n times the bit length of n bits. The stack holds a segment's three numbers, its two halves'
     // and the products of the join, and each is at max that long
     code->capacity = (12ULL * (((symbols_max * exact_code_length(symbols_max)) / 32ULL) + 2ULL)) + 1024ULL;
-    code->arena = (embed_u32 *)platform_cell_taken(code->capacity * sizeof(embed_u32), EXACT_CODE_PLACE,
+    code->arena = (embed_u32 *)platform_cell_taken(code->capacity * EMBED_SIZEOF(embed_u32), EXACT_CODE_PLACE,
                                                    PLATFORM_TIER_TEMPORARY);
-    code->left = (unsigned long long *)platform_cell_taken(values_max * sizeof(unsigned long long), EXACT_CODE_PLACE,
-                                                           PLATFORM_TIER_TEMPORARY);
-    code->tree = (unsigned long long *)platform_cell_taken((values_max + 1ULL) * sizeof(unsigned long long),
+    code->left = (unsigned long long *)platform_cell_taken(values_max * EMBED_SIZEOF(unsigned long long),
                                                            EXACT_CODE_PLACE, PLATFORM_TIER_TEMPORARY);
-    code->cum = (unsigned long long *)platform_cell_taken(symbols_max * sizeof(unsigned long long), EXACT_CODE_PLACE,
-                                                          PLATFORM_TIER_TEMPORARY);
-    code->width = (unsigned long long *)platform_cell_taken(symbols_max * sizeof(unsigned long long),
+    code->tree = (unsigned long long *)platform_cell_taken((values_max + 1ULL) * EMBED_SIZEOF(unsigned long long),
+                                                           EXACT_CODE_PLACE, PLATFORM_TIER_TEMPORARY);
+    code->cum = (unsigned long long *)platform_cell_taken(symbols_max * EMBED_SIZEOF(unsigned long long),
+                                                          EXACT_CODE_PLACE, PLATFORM_TIER_TEMPORARY);
+    code->width = (unsigned long long *)platform_cell_taken(symbols_max * EMBED_SIZEOF(unsigned long long),
                                                             EXACT_CODE_PLACE, PLATFORM_TIER_TEMPORARY);
-    code->factors = (unsigned long long *)platform_cell_taken(symbols_max * sizeof(unsigned long long),
+    code->factors = (unsigned long long *)platform_cell_taken(symbols_max * EMBED_SIZEOF(unsigned long long),
                                                               EXACT_CODE_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((code->arena == 0) || (code->left == 0) || (code->tree == 0) || (code->cum == 0) || (code->width == 0) ||
         (code->factors == 0))

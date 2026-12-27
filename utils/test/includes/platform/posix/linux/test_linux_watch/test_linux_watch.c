@@ -36,7 +36,7 @@ static int folder_watched(const PathRootCtx *args)
 static int watched(const char *root)
 {
     return command_line_watch_system_start(
-        &(RootContextCtx){.root = root, .context = NULL, .emit = change_seen, .folder_watched = folder_watched});
+        &(RootContextCtx){.root = root, .context = EMBED_NULL, .emit = change_seen, .folder_watched = folder_watched});
 }
 
 void test_a_watch_starts_on_a_tree_and_refuses_an_empty_root_or_one_past_a_paths_room(void)
@@ -48,10 +48,10 @@ void test_a_watch_starts_on_a_tree_and_refuses_an_empty_root_or_one_past_a_paths
     TEST_ASSERT_FALSE(watched(""));
     // a root past the room of a path, which a copy would cut to another folder
     static char s_long[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, tree);
     mmgr_line_ch(&line, '/');
-    while (line.at < (sizeof(s_long) - 2u))
+    while (line.at < (EMBED_SIZEOF(s_long) - 2u))
     {
         mmgr_line_ch(&line, 'f');
     }

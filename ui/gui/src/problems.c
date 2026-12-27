@@ -61,7 +61,7 @@ static void problems_head_draw(const GuiPaneCfg *args)
     const int pad =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PROBLEMS_PAD_LEFT, .scale = scale);
     char text[160];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     const int running = (problems->total != 0ULL) && (problems->done < problems->total);
     if (running)
     {
@@ -78,8 +78,8 @@ static void problems_head_draw(const GuiPaneCfg *args)
         // each count with its own singular and plural, then the two in one sentence
         char found[NAME_MAX_LEN];
         char files[NAME_MAX_LEN];
-        VerbaLinea found_line = {found, sizeof(found), 0ULL};
-        VerbaLinea files_line = {files, sizeof(files), 0ULL};
+        VerbaLinea found_line = {found, EMBED_SIZEOF(found), 0ULL};
+        VerbaLinea files_line = {files, EMBED_SIZEOF(files), 0ULL};
         command_line_message_put(&(MessageCfg){.id = (problems->items == 1u) ? "problems.problem" : "problems.problems",
                                                .out = &found_line,
                                                .number_names = (const char *const[]){"count"},
@@ -126,9 +126,9 @@ static unsigned int problems_head_hit(const GuiPaneCfg *args)
 // the head pressed: Check the project runs through the window, which runs every command
 static void problems_action(const GuiPaneCfg *args)
 {
-    if (args->command_run != NULL)
+    if (args->command_run != EMBED_NULL)
     {
-        (void)args->command_run(args->context, "check-project", NULL, 0u);
+        (void)args->command_run(args->context, "check-project", EMBED_NULL, 0u);
     }
 }
 
@@ -206,7 +206,7 @@ static void problems_row_draw(const GuiPaneCfg *args)
                    EMBED_CALL(problems_color, ProblemsCtx, .palette = args->palette, .severity = inner_one->severity),
                    frame->side_share));
     char where_text[48];
-    VerbaLinea where = {where_text, sizeof(where_text), 0ULL};
+    VerbaLinea where = {where_text, EMBED_SIZEOF(where_text), 0ULL};
     mmgr_line_decimal(&where, inner_one->line + 1ULL, 1u);
     mmgr_line_ch(&where, ':');
     mmgr_line_decimal(&where, inner_one->col + 1ULL, 1u);
@@ -239,14 +239,14 @@ static int problems_press(const GuiPaneCfg *args)
     return 1;
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *problems_row_text(const GuiPaneCfg *args)
 {
     static ProblemRow s_named;
     if (!servers_problems_row(&(ServersProblemsCfg){.at = args->row, .row = &s_named}))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_named.name, .cap = PATH_MAX_LEN});
     return s_named.name;
@@ -283,7 +283,7 @@ void gui_problems_underlined(const GuiProblemsPathRasterCfg *args)
     const char *const path =
         ((displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path}))
             ? displayed_path
-            : NULL;
+            : EMBED_NULL;
     const int thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
     const int up = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = scale);
     ProblemSpan span;

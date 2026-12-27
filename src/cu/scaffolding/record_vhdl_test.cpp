@@ -146,7 +146,7 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
 {
     KrepFormTable table;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     if (krep_forms_read(path, &table, &error) == 0)
     {
         return 0;
@@ -155,7 +155,7 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
     // the run keeps the names of the costs to its end, and no call holds that life: the persistent tier
     place->names = (char *)platform_cell_cleared(name_bytes + 1ULL, 1ULL, platform_place_g_program_owner,
                                                  PLATFORM_TIER_PERSISTENT);
-    if (place->names == NULL)
+    if (place->names == EMBED_NULL)
     {
         krep_forms_release(&table);
         return 0;
@@ -165,7 +165,8 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
         place->names[at] = (char)((table.words[table.forms + (at / 8ULL)] >> (8ULL * (at % 8ULL))) & 0xFFULL);
     }
     // the run keeps the costs with their names to its end: the persistent tier
-    platform_array_begun(&place->costs, sizeof(ScheduleCost), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_array_begun(&place->costs, EMBED_SIZEOF(ScheduleCost), platform_place_g_program_owner,
+                         PLATFORM_TIER_PERSISTENT);
     // the set's costs in one take at their full size
     int ok = platform_array_counted(&place->costs, table.forms) && platform_array_counted(&place->costs, 0ULL);
     unsigned long long start = 0ULL;
@@ -203,7 +204,7 @@ static void vhdl_check(VhdlResults *results, int passed, const char *what)
 static void vhdl_named_check(VhdlResults *results, int passed, const char *name, const char *rest)
 {
     char what[VHDL_TEST_WHAT_BYTES];
-    VerbaLinea line = mmgr_line_over(what, sizeof(what));
+    VerbaLinea line = mmgr_line_over(what, EMBED_SIZEOF(what));
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, rest);
     (void)mmgr_line_finish(&line);
@@ -236,21 +237,21 @@ static const char *vhdl_job_folder(const VhdlPlace *place, unsigned int job, cha
 static unsigned long long vhdl_after(const char *path, const char *label)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0ULL;
     }
     char line[1024];
     unsigned long long found = 0ULL;
-    while ((found == 0ULL) && (platform_file_text_read(line, sizeof(line), file) != NULL))
+    while ((found == 0ULL) && (platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL))
     {
         const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                           .other = label, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        found = (at != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                          .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label,
-                                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR),
-                                          .end = NULL, .base = 10)
-                             : 0ULL;
+        found = (at != EMBED_NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label,
+                                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                                                .end = EMBED_NULL, .base = 10)
+                                   : 0ULL;
     }
     platform_file_close(file);
     return found;
@@ -260,16 +261,16 @@ static unsigned long long vhdl_after(const char *path, const char *label)
 static unsigned long long vhdl_lines(const char *path, const char *label)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0ULL;
     }
     char line[1024];
     unsigned long long found = 0ULL;
-    while (platform_file_text_read(line, sizeof(line), file) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL)
     {
         found += (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = label, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                             .other = label, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
                      ? 1ULL
                      : 0ULL;
     }
@@ -284,14 +285,15 @@ static void vhdl_log_shown(const char *path)
     PlatformFile *const log = platform_file_open(path, "r");
     char log_text[1024];
     unsigned int shown = 0u;
-    while ((log != NULL) && (shown < 20u) && (platform_file_text_read(log_text, (int)sizeof(log_text), log) != NULL))
+    while ((log != EMBED_NULL) && (shown < 20u) &&
+           (platform_file_text_read(log_text, (int)EMBED_SIZEOF(log_text), log) != EMBED_NULL))
     {
         mmgr_line_put(platform_line_out(), log_text);
         const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = log_text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         shown += ((length != 0u) && (log_text[length - 1u] == '\n')) ? 1u : 0u;
     }
-    if (log != NULL)
+    if (log != EMBED_NULL)
     {
         (void)platform_file_close(log);
     }
@@ -336,13 +338,13 @@ static int vhdl_job_added(const VhdlPlace *place, unsigned int program, unsigned
     }
     const unsigned int index = table->jobs;
     VhdlJob *const job = &table->job[index];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = job, .bytes = sizeof(*job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = job, .bytes = EMBED_SIZEOF(*job), .val = 0);
     job->program = program;
     job->type = type;
     job->budget = budget;
     job->round = round;
     job->report = *report;
-    job->lines = (text != NULL) ? vhdl_line_count(text, length) : 0ULL;
+    job->lines = (text != EMBED_NULL) ? vhdl_line_count(text, length) : 0ULL;
     job->words = image->memory.count;
     job->status = -1L;
     job->synthesis_status = -1L;
@@ -350,11 +352,11 @@ static int vhdl_job_added(const VhdlPlace *place, unsigned int program, unsigned
     char program_path[PLATFORM_PATH_BYTES];
     char memory_path[PLATFORM_PATH_BYTES];
     char script_path[PLATFORM_PATH_BYTES];
-    (void)vhdl_job_folder(place, index, folder, sizeof(folder));
-    (void)vhdl_path(folder, "program.vhd", program_path, sizeof(program_path));
-    (void)vhdl_path(folder, "memory.txt", memory_path, sizeof(memory_path));
-    (void)vhdl_path(folder, "synth.ys", script_path, sizeof(script_path));
-    job->written = (text != NULL) && (length != 0ULL) && platform_folder_made(folder) &&
+    (void)vhdl_job_folder(place, index, folder, EMBED_SIZEOF(folder));
+    (void)vhdl_path(folder, "program.vhd", program_path, EMBED_SIZEOF(program_path));
+    (void)vhdl_path(folder, "memory.txt", memory_path, EMBED_SIZEOF(memory_path));
+    (void)vhdl_path(folder, "synth.ys", script_path, EMBED_SIZEOF(script_path));
+    job->written = (text != EMBED_NULL) && (length != 0ULL) && platform_folder_made(folder) &&
                    platform_file_written(program_path, text, length) && record_image_write(memory_path, image) &&
                    ((place->synthesis == 0) || platform_file_written(script_path, place->script, place->script_length));
     table->jobs += 1u;
@@ -368,8 +370,8 @@ static void vhdl_ends_written(const VhdlPlace *place, unsigned int index, VhdlPr
                               const EngineRecordLayout *layout, VhdlTarget &generator, const TargetInfo *target,
                               const char *program_text, unsigned long long program_length, const RecordImage *image)
 {
-    const ScheduleModel ends[2] = {{NULL, 0u, 0u, SCHEDULE_UNBOUNDED, SCHEDULE_UNBOUNDED},
-                                   {NULL, 0u, 1u, 1u, SCHEDULE_UNBOUNDED}};
+    const ScheduleModel ends[2] = {{EMBED_NULL, 0u, 0u, SCHEDULE_UNBOUNDED, SCHEDULE_UNBOUNDED},
+                                   {EMBED_NULL, 0u, 1u, 1u, SCHEDULE_UNBOUNDED}};
     PlatformText scheduled;
     platform_text_begun(&scheduled, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     for (unsigned int end = 0u; end < 2u; end += 1u)
@@ -382,7 +384,7 @@ static void vhdl_ends_written(const VhdlPlace *place, unsigned int index, VhdlPr
         const char *const scheduled_text = platform_text_bytes(&scheduled);
         if (end == 0u)
         {
-            program->split_same = (program_text != NULL) && (scheduled_text != NULL) &&
+            program->split_same = (program_text != EMBED_NULL) && (scheduled_text != EMBED_NULL) &&
                                   (program_length == scheduled_length) &&
                                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = program_text, .other = scheduled_text,
                                               .bytes = (embed_word)program_length) == 0);
@@ -391,12 +393,12 @@ static void vhdl_ends_written(const VhdlPlace *place, unsigned int index, VhdlPr
         program->room = program->room &&
                         vhdl_job_added(place, index, end, 0u, 0u, scheduled_text, scheduled_length, &report, image);
         // where program() is not the split end, its lane goes beside the job's program.vhd as whole.vhd, for a diff
-        if ((end == 0u) && (program->split_same == 0) && (program->room != 0) && (program_text != NULL))
+        if ((end == 0u) && (program->split_same == 0) && (program->room != 0) && (program_text != EMBED_NULL))
         {
             char folder[PLATFORM_PATH_BYTES];
             char whole_path[PLATFORM_PATH_BYTES];
-            (void)vhdl_job_folder(place, job, folder, sizeof(folder));
-            (void)vhdl_path(folder, "whole.vhd", whole_path, sizeof(whole_path));
+            (void)vhdl_job_folder(place, job, folder, EMBED_SIZEOF(folder));
+            (void)vhdl_path(folder, "whole.vhd", whole_path, EMBED_SIZEOF(whole_path));
             (void)qry_member_written(whole_path, program_text, program_length);
         }
     }
@@ -418,16 +420,17 @@ static int vhdl_round_before(const VhdlPlace *place, const unsigned int *rounds,
         }
         char folder[PLATFORM_PATH_BYTES];
         char program_path[PLATFORM_PATH_BYTES];
-        (void)vhdl_job_folder(place, rounds[at], folder, sizeof(folder));
-        (void)vhdl_path(folder, "program.vhd", program_path, sizeof(program_path));
+        (void)vhdl_job_folder(place, rounds[at], folder, EMBED_SIZEOF(folder));
+        (void)vhdl_path(folder, "program.vhd", program_path, EMBED_SIZEOF(program_path));
         unsigned long long size = 0ULL;
         // the earlier text is ephemeral work, given back before the next
         char *const earlier =
             ((platform_file_size(program_path, &size) != 0) && (size == length))
                 ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                : NULL;
+                : EMBED_NULL;
         unsigned long long read = 0ULL;
-        before = (earlier != NULL) && platform_file_read(program_path, earlier, size, &read) && (read == length) &&
+        before = (earlier != EMBED_NULL) && platform_file_read(program_path, earlier, size, &read) &&
+                 (read == length) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = earlier, .other = text, .bytes = (embed_word)length) == 0);
         platform_cell_released(earlier, platform_place_g_program_owner);
     }
@@ -459,8 +462,8 @@ static void vhdl_rounds_written(const VhdlPlace *place, unsigned int index, Vhdl
         const unsigned long long scheduled_length = platform_text_size(&scheduled);
         const char *const scheduled_text = platform_text_bytes(&scheduled);
         const unsigned long long digest =
-            (scheduled_text != NULL) ? vhdl_text_digest(scheduled_text, scheduled_length) : 0ULL;
-        if ((scheduled_text != NULL) &&
+            (scheduled_text != EMBED_NULL) ? vhdl_text_digest(scheduled_text, scheduled_length) : 0ULL;
+        if ((scheduled_text != EMBED_NULL) &&
             vhdl_round_before(place, rounds, digests, count, scheduled_text, scheduled_length, digest))
         {
             continue;
@@ -502,10 +505,10 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     }
     const unsigned int program_index = table->programs;
     VhdlProgram *const program = &table->program[program_index];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     program->errors = errors;
     program->room = 1;
-    VerbaLinea name_line = mmgr_line_over(program->name, sizeof(program->name));
+    VerbaLinea name_line = mmgr_line_over(program->name, EMBED_SIZEOF(program->name));
     mmgr_line_put(&name_line, host_program->name);
     mmgr_line_put(&name_line, reuse ? " (registers reused)" : "");
     (void)mmgr_line_finish(&name_line);
@@ -522,16 +525,16 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     // The host's records are a resource of the run: the test reads them in its last stage. No call holds that life:
     // the persistent tier
     program->host_records = (unsigned int *)platform_cell_cleared(
-        (program->record_words != 0ULL) ? program->record_words : 1ULL, sizeof(unsigned int),
+        (program->record_words != 0ULL) ? program->record_words : 1ULL, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (program->host_records == NULL)
+    if (program->host_records == EMBED_NULL)
     {
         vhdl_named_check(results, 0, program->name, " has room for the host's records");
         host_free(&loaded);
         return;
     }
     CycleRecordHostRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.layout = layout;
     for (unsigned int member = 0u; member < layout->members; member += 1u)
     {
@@ -554,10 +557,10 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     unsigned int live = 0u;
     PlatformText text;
     platform_text_begun(&text, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const int wrote = (generator != NULL) && (generator->ruleset(1) != NULL) &&
+    const int wrote = (generator != EMBED_NULL) && (generator->ruleset(1) != EMBED_NULL) &&
                       generator->program(layout, &target, "", &text, &places, &live);
     RecordImage image;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &image, .bytes = sizeof(image), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &image, .bytes = EMBED_SIZEOF(image), .val = 0);
     const int imaged = (wrote != 0) && record_image(layout, atoms, bodies, index, VHDL_TEST_LANES, &image);
     if (wrote == 0)
     {
@@ -617,17 +620,17 @@ static void vhdl_job_run(const VhdlPlace *place, unsigned int index)
     }
     char folder[PLATFORM_PATH_BYTES];
     char ghdl_log[PLATFORM_PATH_BYTES];
-    (void)vhdl_job_folder(place, index, folder, sizeof(folder));
-    (void)vhdl_path(folder, "ghdl.log", ghdl_log, sizeof(ghdl_log));
+    (void)vhdl_job_folder(place, index, folder, EMBED_SIZEOF(folder));
+    (void)vhdl_path(folder, "ghdl.log", ghdl_log, EMBED_SIZEOF(ghdl_log));
     char words[32];
-    VerbaLinea words_line = mmgr_line_over(words, sizeof(words));
+    VerbaLinea words_line = mmgr_line_over(words, EMBED_SIZEOF(words));
     mmgr_line_put(&words_line, "-gwords=");
     mmgr_line_decimal(&words_line, job->words, 1u);
     (void)mmgr_line_finish(&words_line);
-    const char *const analysis[] = {"ghdl", "-a", "--std=08", "program.vhd", place->bench, NULL};
-    const char *const run[] = {"ghdl", "--elab-run", "--std=08", "record_vhdl_bench", words, NULL};
-    long status = platform_program_run_in(analysis, folder, ghdl_log, NULL, 0);
-    status = (status == 0L) ? platform_program_run_in(run, folder, ghdl_log, NULL, 1) : status;
+    const char *const analysis[] = {"ghdl", "-a", "--std=08", "program.vhd", place->bench, EMBED_NULL};
+    const char *const run[] = {"ghdl", "--elab-run", "--std=08", "record_vhdl_bench", words, EMBED_NULL};
+    long status = platform_program_run_in(analysis, folder, ghdl_log, EMBED_NULL, 0);
+    status = (status == 0L) ? platform_program_run_in(run, folder, ghdl_log, EMBED_NULL, 1) : status;
     job->status = status;
     if ((place->synthesis == 0) || (status != 0L))
     {
@@ -635,22 +638,21 @@ static void vhdl_job_run(const VhdlPlace *place, unsigned int index)
     }
     // GHDL writes the Verilog of the program to synth.v and its errors to synth.log. Yosys then reads synth.ys
     char synthesis_words[32];
-    VerbaLinea synthesis_line = mmgr_line_over(synthesis_words, sizeof(synthesis_words));
+    VerbaLinea synthesis_line = mmgr_line_over(synthesis_words, EMBED_SIZEOF(synthesis_words));
     mmgr_line_put(&synthesis_line, "-gwords=");
     mmgr_line_decimal(&synthesis_line, VHDL_TEST_SYNTHESIS_WORDS, 1u);
     (void)mmgr_line_finish(&synthesis_line);
-    const char *const synthesis[] = {
-        "ghdl", "--synth", "--std=08", synthesis_words, "--out=verilog", "program.vhd", "-e", "cycle_program_unit",
-        NULL};
-    const char *const yosys[] = {"yosys", "-s", "synth.ys", NULL};
+    const char *const synthesis[] = {"ghdl",        "--synth", "--std=08",           synthesis_words, "--out=verilog",
+                                     "program.vhd", "-e",      "cycle_program_unit", EMBED_NULL};
+    const char *const yosys[] = {"yosys", "-s", "synth.ys", EMBED_NULL};
     char verilog[PLATFORM_PATH_BYTES];
     char synthesis_log[PLATFORM_PATH_BYTES];
     char yosys_log[PLATFORM_PATH_BYTES];
-    (void)vhdl_path(folder, "synth.v", verilog, sizeof(verilog));
-    (void)vhdl_path(folder, "synth.log", synthesis_log, sizeof(synthesis_log));
-    (void)vhdl_path(folder, "yosys.log", yosys_log, sizeof(yosys_log));
+    (void)vhdl_path(folder, "synth.v", verilog, EMBED_SIZEOF(verilog));
+    (void)vhdl_path(folder, "synth.log", synthesis_log, EMBED_SIZEOF(synthesis_log));
+    (void)vhdl_path(folder, "yosys.log", yosys_log, EMBED_SIZEOF(yosys_log));
     long synthesized = platform_program_run_in(synthesis, folder, verilog, synthesis_log, 0);
-    synthesized = (synthesized == 0L) ? platform_program_run_in(yosys, folder, yosys_log, NULL, 0) : synthesized;
+    synthesized = (synthesized == 0L) ? platform_program_run_in(yosys, folder, yosys_log, EMBED_NULL, 0) : synthesized;
     job->synthesis_status = synthesized;
 }
 
@@ -789,21 +791,21 @@ struct VhdlTrial
 static void vhdl_job_read(const VhdlPlace *place, unsigned int index, const VhdlProgram *program, VhdlTrial *trial)
 {
     const VhdlJob *const job = &s_vhdl_table.job[index];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = trial, .bytes = sizeof(*trial), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = trial, .bytes = EMBED_SIZEOF(*trial), .val = 0);
     // the records are ephemeral work, given back before the next job's
     trial->records = (unsigned int *)platform_cell_cleared(
-        (program->record_words != 0ULL) ? program->record_words : 1ULL, sizeof(unsigned int),
+        (program->record_words != 0ULL) ? program->record_words : 1ULL, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char folder[PLATFORM_PATH_BYTES];
     char records_path[PLATFORM_PATH_BYTES];
     char ghdl_log[PLATFORM_PATH_BYTES];
-    (void)vhdl_job_folder(place, index, folder, sizeof(folder));
-    (void)vhdl_path(folder, "records.txt", records_path, sizeof(records_path));
-    (void)vhdl_path(folder, "ghdl.log", ghdl_log, sizeof(ghdl_log));
+    (void)vhdl_job_folder(place, index, folder, EMBED_SIZEOF(folder));
+    (void)vhdl_path(folder, "records.txt", records_path, EMBED_SIZEOF(records_path));
+    (void)vhdl_path(folder, "ghdl.log", ghdl_log, EMBED_SIZEOF(ghdl_log));
     RecordImage shape;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &shape, .bytes = sizeof(shape), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &shape, .bytes = EMBED_SIZEOF(shape), .val = 0);
     shape.record_words = program->record_words;
-    trial->read = (trial->records != NULL) && (job->status == 0L) &&
+    trial->read = (trial->records != EMBED_NULL) && (job->status == 0L) &&
                   record_image_read(records_path, &shape, &trial->error, trial->records, &trial->clocks);
     if (trial->read == 0)
     {
@@ -821,8 +823,8 @@ static void vhdl_job_read(const VhdlPlace *place, unsigned int index, const Vhdl
     {
         char yosys_log[PLATFORM_PATH_BYTES];
         char memories_log[PLATFORM_PATH_BYTES];
-        (void)vhdl_path(folder, "yosys.log", yosys_log, sizeof(yosys_log));
-        (void)vhdl_path(folder, "memories.log", memories_log, sizeof(memories_log));
+        (void)vhdl_path(folder, "yosys.log", yosys_log, EMBED_SIZEOF(yosys_log));
+        (void)vhdl_path(folder, "memories.log", memories_log, EMBED_SIZEOF(memories_log));
         trial->memories = vhdl_after(memories_log, "$mem_v2");
         trial->registered = vhdl_lines(yosys_log, "merging output FF");
         trial->cells = vhdl_after(yosys_log, "Number of cells:");
@@ -837,9 +839,9 @@ static void vhdl_job_read(const VhdlPlace *place, unsigned int index, const Vhdl
 static int vhdl_report(VhdlResults *results, const VhdlPlace *place, const char *what, const VhdlTrial *trial,
                        const VhdlProgram *program)
 {
-    const int same = (trial->records != NULL) &&
+    const int same = (trial->records != EMBED_NULL) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = trial->records, .other = program->host_records,
-                                 .bytes = (embed_word)(program->record_words * sizeof(unsigned int))) == 0);
+                                 .bytes = (embed_word)(program->record_words * EMBED_SIZEOF(unsigned int))) == 0);
     const int passed = program->errors ? (trial->read && !program->host_ran && (trial->error != 0u))
                                        : (trial->read && program->host_ran && (trial->error == 0u) && same);
     vhdl_named_check(results, passed, what,
@@ -935,7 +937,7 @@ static void vhdl_program_checked(VhdlResults *results, const VhdlPlace *place, c
     {
         const VhdlJob *const job = &s_vhdl_table.job[index];
         char what[VHDL_TEST_WHAT_BYTES];
-        VerbaLinea what_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea what_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&what_line, program->name);
         if (job->type == VHDL_JOB_ROUND)
         {
@@ -1006,7 +1008,7 @@ int program_main(int argc, char **argv)
     // each line reaches the log as the test writes it, where stdout is a file
     platform_line_out_every_write();
     VhdlPlace place;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &place, .bytes = sizeof(place), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &place, .bytes = EMBED_SIZEOF(place), .val = 0);
     int usable = argc >= 3;
     for (int at = 3; usable && (at < argc); at += 1)
     {
@@ -1045,7 +1047,8 @@ int program_main(int argc, char **argv)
     if (place.synthesis != 0)
     {
         YosysScript *const yosys = yosys_script();
-        place.synthesis = (yosys != NULL) && yosys->synthesis("synth.v", "cycle_program_unit", "memories.log", &script);
+        place.synthesis =
+            (yosys != EMBED_NULL) && yosys->synthesis("synth.v", "cycle_program_unit", "memories.log", &script);
         place.script = platform_text_bytes(&script);
         place.script_length = platform_text_size(&script);
     }

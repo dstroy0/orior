@@ -66,10 +66,10 @@ static void linux_pad_state_read(int descriptor, const GamepadEvdev *evdev, Game
     unsigned char keys[GAMEPAD_EVDEV_KEY_BYTES] = {0};
     unsigned char events[(GAMEPAD_RAW_BUTTONS + GAMEPAD_EVDEV_ABSOLUTES) * GAMEPAD_EVDEV_EVENT_BYTES];
     unsigned int count = 0u;
-    const unsigned int time_bytes = (unsigned int)(2u * sizeof(void *));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = events, .val = 0, .bytes = sizeof(events));
+    const unsigned int time_bytes = (unsigned int)(2u * EMBED_SIZEOF(void *));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = events, .val = 0, .bytes = EMBED_SIZEOF(events));
     *raw = (GamepadRaw){0};
-    (void)kernel_ioctl(descriptor, LINUX_PAD_KEY_STATE(sizeof(keys)), keys);
+    (void)kernel_ioctl(descriptor, LINUX_PAD_KEY_STATE(EMBED_SIZEOF(keys)), keys);
     for (unsigned int code = 0u; (code < GAMEPAD_EVDEV_KEYS) && (count < GAMEPAD_RAW_BUTTONS); code += 1u)
     {
         if ((evdev->keys[code] != 0u) && (((keys[code / 8u] >> (code % 8u)) & 1u) == 1u))
@@ -112,7 +112,7 @@ static void linux_pad_joined(const char *name)
         return;
     }
     char path[LINUX_PAD_PATH_BYTES] = LINUX_PAD_FOLDER "/";
-    const embed_word folder = sizeof(LINUX_PAD_FOLDER);
+    const embed_word folder = EMBED_SIZEOF(LINUX_PAD_FOLDER);
     const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = LINUX_PAD_PATH_BYTES - folder - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + folder, .src = name, .bytes = length);
@@ -128,10 +128,10 @@ static void linux_pad_joined(const char *name)
     unsigned short id[4] = {0};
     char device_name[GAMEPAD_NAME_BYTES] = {0};
     const int known =
-        (kernel_ioctl(descriptor, LINUX_PAD_BITS(LINUX_PAD_EV_KEY, sizeof(keys)), keys) >= 0) &&
-        (kernel_ioctl(descriptor, LINUX_PAD_BITS(LINUX_PAD_EV_ABSOLUTE, sizeof(absolutes)), absolutes) >= 0) &&
+        (kernel_ioctl(descriptor, LINUX_PAD_BITS(LINUX_PAD_EV_KEY, EMBED_SIZEOF(keys)), keys) >= 0) &&
+        (kernel_ioctl(descriptor, LINUX_PAD_BITS(LINUX_PAD_EV_ABSOLUTE, EMBED_SIZEOF(absolutes)), absolutes) >= 0) &&
         (kernel_ioctl(descriptor, LINUX_PAD_ID, id) >= 0);
-    (void)kernel_ioctl(descriptor, LINUX_PAD_NAME(sizeof(device_name) - 1u), device_name);
+    (void)kernel_ioctl(descriptor, LINUX_PAD_NAME(EMBED_SIZEOF(device_name) - 1u), device_name);
     for (unsigned int code = 0u; code < GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
     {
         int facts[6] = {0};
@@ -179,7 +179,7 @@ static void linux_pads_scanned(void)
     {
         return;
     }
-    for (const KernelEntry *entry = kernel_folder_next(&s_pads.folder); entry != NULL;
+    for (const KernelEntry *entry = kernel_folder_next(&s_pads.folder); entry != EMBED_NULL;
          entry = kernel_folder_next(&s_pads.folder))
     {
         linux_pad_joined(entry->d_name);
@@ -194,7 +194,7 @@ static void linux_pad_events(unsigned int pad)
     unsigned char events[LINUX_PAD_READ_EVENTS * GAMEPAD_EVDEV_EVENT_BYTES];
     const LinuxPadDevice *const device = &s_pads.devices[pad];
     GamepadRaw *const raw = &s_pads.pads.slots[pad].raw;
-    kernel_ssize got = kernel_read(device->descriptor, events, sizeof(events));
+    kernel_ssize got = kernel_read(device->descriptor, events, EMBED_SIZEOF(events));
     unsigned int answer = GAMEPAD_EVDEV_NOTHING;
     while (got > 0)
     {
@@ -202,7 +202,7 @@ static void linux_pad_events(unsigned int pad)
         const unsigned int read = EMBED_CALL(gamepad_evdev.read, GamepadEvdevCfg, .evdev_read = &device->evdev,
                                              .bytes = events, .size = (unsigned int)got, .raw = raw);
         answer = (read == GAMEPAD_EVDEV_DROPPED) ? read : ((answer == GAMEPAD_EVDEV_NOTHING) ? read : answer);
-        got = kernel_read(device->descriptor, events, sizeof(events));
+        got = kernel_read(device->descriptor, events, EMBED_SIZEOF(events));
     }
     if (answer == GAMEPAD_EVDEV_DROPPED)
     {
@@ -219,11 +219,11 @@ static void linux_pad_events(unsigned int pad)
 static void linux_pads_noticed(void)
 {
     _Alignas(KernelNotice) unsigned char notices[4096];
-    kernel_ssize got = kernel_read(s_pads.notify, notices, sizeof(notices));
+    kernel_ssize got = kernel_read(s_pads.notify, notices, EMBED_SIZEOF(notices));
     while (got > 0)
     {
         embed_word at = 0u;
-        while ((at + sizeof(KernelNotice)) <= (embed_word)got)
+        while ((at + EMBED_SIZEOF(KernelNotice)) <= (embed_word)got)
         {
             const KernelNotice *const notice = (const KernelNotice *)(void *)(notices + at);
             const unsigned int handle = (notice->len > 0u) ? linux_pad_number(notice->name) : 0u;
@@ -240,9 +240,9 @@ static void linux_pads_noticed(void)
             {
                 linux_pad_joined(notice->name);
             }
-            at += sizeof(KernelNotice) + notice->len;
+            at += EMBED_SIZEOF(KernelNotice) + notice->len;
         }
-        got = kernel_read(s_pads.notify, notices, sizeof(notices));
+        got = kernel_read(s_pads.notify, notices, EMBED_SIZEOF(notices));
     }
 }
 

@@ -48,7 +48,7 @@ static Position layers_place(const char *text, unsigned int byte)
     unsigned int start = 0u;
     unsigned long long line = 0ULL;
     const char *end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = byte, .byte = '\n');
-    while (end != NULL)
+    while (end != EMBED_NULL)
     {
         line += 1ULL;
         // a place inside the text of a map, whose length is an unsigned int
@@ -86,7 +86,7 @@ void game_layers_order_read(R2dGameEditorRow *row, const Reddo2dMapLayerPlace *p
     // the place of a layer is inside the text of the map, whose line count is far inside an unsigned int
     const unsigned int line = (unsigned int)layers_place(text, place->from).line + 1u;
     *row = (R2dGameEditorRow){.key = "order", .line = line, .given = 1u, .keyed = 1u};
-    VerbaLinea value = mmgr_line_over(row->value, sizeof(row->value));
+    VerbaLinea value = mmgr_line_over(row->value, EMBED_SIZEOF(row->value));
     mmgr_line_decimal(&value, place->place, 1u);
     // the digits of a place below REDDO2D_MAP_LAYERS
     row->length = (unsigned int)mmgr_line_finish(&value);
@@ -99,7 +99,7 @@ static void layers_span(GameLayerRowsEntry *entry, unsigned int *from, unsigned 
 {
     const Reddo2dMapKey *const key = entry->key;
     const int empty = entry->field_length == 0u;
-    VerbaLinea put = mmgr_line_over(entry->put, sizeof(entry->put));
+    VerbaLinea put = mmgr_line_over(entry->put, EMBED_SIZEOF(entry->put));
     *from = (key->given && !empty) ? key->at : key->from;
     *to = key->given ? (empty ? key->to : (key->at + key->length)) : key->from;
     if (!key->given)
@@ -147,8 +147,8 @@ static int layers_held(const char *text, unsigned long long length, unsigned int
 {
     // Explicit cast reads the first byte of the layer as the unsigned byte that chr seeks
     return (to <= length) && (from < to) &&
-           (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_layer_heads, .cap = sizeof(s_layer_heads) - 1u,
-                       .byte = (uint8_t)text[from]) != NULL);
+           (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_layer_heads, .cap = EMBED_SIZEOF(s_layer_heads) - 1u,
+                       .byte = (embed_u8)text[from]) != EMBED_NULL);
 }
 
 // The bytes from `from` to the byte before `to` of `text` put at `at` of the cell `put`. The answer is the place after
@@ -176,7 +176,7 @@ void game_layers_move_read(const EachTextLengthCfg *args)
         return;
     }
     move->put = g_platform_guard->temporary_buf_alloc(to - from, g_game_editor_owner);
-    if (move->put == NULL)
+    if (move->put == EMBED_NULL)
     {
         return;
     }
@@ -203,7 +203,7 @@ void game_layers_move_read(const EachTextLengthCfg *args)
 int game_layers_order_of(const char *field, unsigned int field_length, unsigned int *order)
 {
     const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field, .cap = field_length,
-                                         .other = s_digits, .other_cap = sizeof(s_digits) - 1u);
+                                         .other = s_digits, .other_cap = EMBED_SIZEOF(s_digits) - 1u);
     if ((field_length == 0u) || (field_length > GAME_LAYER_ROWS_ORDER_DIGITS) || (digits != field_length))
     {
         return 0;

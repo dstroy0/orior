@@ -96,7 +96,7 @@ typedef struct
     unsigned int voices;
     embed_i32 sum[AUDIO_BLOCK * AUDIO_CHANNELS];
     mmgr_ring orders;
-    EMBED_ALIGN(8) unsigned char order_bytes[AUDIO_ORDERS * sizeof(AudioOrder)];
+    EMBED_ALIGN(8) unsigned char order_bytes[AUDIO_ORDERS * EMBED_SIZEOF(AudioOrder)];
     embed_atomic_u32 state;
     embed_atomic_u32 loudness;
 } AudioMixer;

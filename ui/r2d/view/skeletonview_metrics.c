@@ -90,7 +90,7 @@ static void metrics_row_draw(const SkeletonviewCtx *args)
     const R2dSkeletonMetricsShown *const metrics = &args->shown->metrics;
     const int both = metrics->picks && (args->at >= REDDO2D_METRICS_VISIBLE) && (args->at <= REDDO2D_METRICS_AREA);
     char text[METRICS_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     if (both)
     {
         metrics_number_put(&line, metrics->picked[args->at]);

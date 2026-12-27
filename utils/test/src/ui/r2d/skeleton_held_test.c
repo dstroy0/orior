@@ -61,9 +61,9 @@ static void fresh_used(const Reddo2dSkeleton *skeleton, void *context)
     const Reddo2dSkeleton *const kept = same->kept;
     same->same = (kept->count.keys == skeleton->count.keys) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept->keys, .other = skeleton->keys,
-                             .bytes = (embed_word)kept->count.keys * sizeof(Reddo2dKey)) == 0) &&
+                             .bytes = (embed_word)kept->count.keys * EMBED_SIZEOF(Reddo2dKey)) == 0) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept->animations, .other = skeleton->animations,
-                             .bytes = (embed_word)kept->count.animations * sizeof(Reddo2dAnimation)) == 0);
+                             .bytes = (embed_word)kept->count.animations * EMBED_SIZEOF(Reddo2dAnimation)) == 0);
 }
 
 static void kept_used(const EachTextLengthCfg *args)
@@ -76,7 +76,7 @@ static void kept_used(const EachTextLengthCfg *args)
 static int kept_stands(const char *key)
 {
     CheckSame same = {.kept = skeleton_text_kept(key), .same = 0};
-    if (same.kept != NULL)
+    if (same.kept != EMBED_NULL)
     {
         (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = kept_used, .context = &same);
     }
@@ -120,7 +120,7 @@ static unsigned int timeline_held(const char *key, unsigned int line, unsigned i
                    .lines_read = &line, .lines_count = 1u, .fps_out = &fps, .least_out = &least);
     *count_out = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = s_entries,
                             .entries_room = CHECK_FRAMES + 1u, .lines_text_out = s_lines_text,
-                            .text_room = sizeof(s_lines_text), .length_out = length_out);
+                            .text_room = EMBED_SIZEOF(s_lines_text), .length_out = length_out);
     unsigned int place = REDDO2D_NONE;
     for (unsigned int at = 0u; (held == 1u) && (at < *count_out); at += 1u)
     {
@@ -138,7 +138,7 @@ static int entry_replaced(unsigned int entry, unsigned int count, unsigned int l
     const int written =
         EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = s_entries, .entries_count = count,
                    .entry = entry, .value = 0u, .number = number, .text_out = s_lines_text, .length = length,
-                   .text_room = sizeof(s_lines_text), .length_out = &end) &&
+                   .text_room = EMBED_SIZEOF(s_lines_text), .length_out = &end) &&
         EMBED_CALL(r2d_skeleton_held.replaced, R2dSkeletonHeldCfg, .entries = s_entries, .entries_count = count,
                    .lines_text = s_lines_text, .write = REDDO2D_DOPESHEET_MOVED, .shift = shift, .factor = 1.0);
     const unsigned int line = s_entries[entry].line;
@@ -254,7 +254,7 @@ static const float s_followed[FOLLOW_LINES][5] = {
 static int follow_stands(const char *key, const float *line)
 {
     const Reddo2dSkeleton *const skeleton = skeleton_text_kept(key);
-    if ((skeleton == NULL) || (skeleton->count.keys != 3u))
+    if ((skeleton == EMBED_NULL) || (skeleton->count.keys != 3u))
     {
         return 0;
     }
@@ -307,7 +307,7 @@ static int time_held(const char *key, double time, unsigned int *count_out, unsi
                                 .kept = time_kept, .context = &time);
     *count_out = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = s_entries,
                             .entries_room = CHECK_FRAMES + 1u, .lines_text_out = s_lines_text,
-                            .text_room = sizeof(s_lines_text), .length_out = length_out);
+                            .text_room = EMBED_SIZEOF(s_lines_text), .length_out = length_out);
     return held;
 }
 
@@ -323,7 +323,7 @@ static void run_checked(void)
     static const char s_run[] = "bone a x 4\nbone b rotation 9\n";
     const R2dTextCfg run = {.key = key,
                             .text = s_run,
-                            .length = sizeof(s_run) - 1u,
+                            .length = EMBED_SIZEOF(s_run) - 1u,
                             .from = {2ULL, 0ULL},
                             .to = {4ULL, 0ULL},
                             .drag = R2D_TEXT_ALONE};
@@ -369,7 +369,7 @@ static void run_checked(void)
                                .to = {4ULL, 0ULL},
                                .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&headed) && view_holds(key, "fps 12\nanimation") &&
-                  (skeleton_text_kept(key) == NULL),
+                  (skeleton_text_kept(key) == EMBED_NULL),
               "after a write of a line with no record of its own the next use reads the text");
     view_ended(key);
 }
@@ -416,7 +416,7 @@ static void open_checked(void)
                                .from = {6ULL, 8ULL},
                                .to = {6ULL, 8ULL},
                                .drag = R2D_TEXT_ALONE};
-    cli_check(skeleton_text_replaced(&inside) && (skeleton_text_kept(key) == NULL),
+    cli_check(skeleton_text_replaced(&inside) && (skeleton_text_kept(key) == EMBED_NULL),
               "after a write inside of a line the next use reads the text");
     view_ended(key);
 }
@@ -436,7 +436,7 @@ static void skin_checked(void)
     static const char s_head[] = "attachment a.s.art region x 3 y 4";
     const R2dTextCfg head = {.key = key,
                              .text = s_head,
-                             .length = sizeof(s_head) - 1u,
+                             .length = EMBED_SIZEOF(s_head) - 1u,
                              .from = {7ULL, 0ULL},
                              .to = {7ULL, 25ULL},
                              .drag = R2D_TEXT_ALONE};
@@ -445,7 +445,7 @@ static void skin_checked(void)
     static const char s_block[] = "attachment a.s.box boundingbox\nvertices 0 0 2 0 2 2 0 2\nend";
     const R2dTextCfg block = {.key = key,
                               .text = s_block,
-                              .length = sizeof(s_block) - 1u,
+                              .length = EMBED_SIZEOF(s_block) - 1u,
                               .from = {4ULL, 0ULL},
                               .to = {6ULL, 3ULL},
                               .drag = R2D_TEXT_ALONE};
@@ -484,11 +484,11 @@ static void picked_checked(void)
     cli_check(time_held(key, 0.7, &count, &length) && (count == 0u), "a hold on a time with no key is a hold too");
     // a new key at a time of its own
     static const char s_new[] = "b.rotate(deg 6)\n";
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_lines_text, .src = s_new, .bytes = sizeof(s_new) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_lines_text, .src = s_new, .bytes = EMBED_SIZEOF(s_new) - 1u);
     s_entries[0] = (Reddo2dDopesheetEntry){.time = 0.7,
                                            .bezier = {0.0f, 0.0f, 1.0f, 1.0f},
                                            // the statement is a few bytes
-                                           .bytes = (unsigned int)(sizeof(s_new) - 1u),
+                                           .bytes = (unsigned int)(EMBED_SIZEOF(s_new) - 1u),
                                            .lines = 1u,
                                            .timeline = REDDO2D_TIMELINE_ROTATE,
                                            .curves = 1u,
@@ -512,9 +512,9 @@ static void picked_checked(void)
     cli_check(time_held(key, 0.5, &count, &length) && (count == 1u), "a hold on a time has the key there");
     s_entries[1] = s_entries[0];
     s_entries[1].from = length;
-    s_entries[1].bytes = (unsigned int)(sizeof(s_new) - 1u);
+    s_entries[1].bytes = (unsigned int)(EMBED_SIZEOF(s_new) - 1u);
     s_entries[1].values[0] = 6.0f;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_lines_text + length, .src = s_new, .bytes = sizeof(s_new) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_lines_text + length, .src = s_new, .bytes = EMBED_SIZEOF(s_new) - 1u);
     R2dSkeletonHeldCfg both = put;
     both.entries_count = 2u;
     selected[1] = 10u;
@@ -537,7 +537,7 @@ static void picked_checked(void)
 
 static void large_checked(void)
 {
-    VerbaLinea out = mmgr_line_over(s_large, sizeof(s_large));
+    VerbaLinea out = mmgr_line_over(s_large, EMBED_SIZEOF(s_large));
     mmgr_line_put(&out, "skeleton large\nfps 10\n");
     for (unsigned int bone = 0u; bone < CHECK_BONES; bone += 1u)
     {

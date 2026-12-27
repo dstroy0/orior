@@ -42,7 +42,7 @@ static int ruleset_same_templates(const InstrTemplate *left, const InstrTemplate
         same = (left[at].placeholder_count == right[at].placeholder_count) &&
                ((left[at].placeholder_count == 0u) ||
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left[at].placeholders, .other = right[at].placeholders,
-                            .bytes = (embed_word)left[at].placeholder_count * sizeof(unsigned int)) == 0));
+                            .bytes = (embed_word)left[at].placeholder_count * EMBED_SIZEOF(unsigned int)) == 0));
         for (unsigned int piece = 0u; (same != 0) && (piece <= left[at].placeholder_count); piece += 1u)
         {
             same = ruleset_same_text(left[at].pieces[piece], right[at].pieces[piece]);
@@ -94,7 +94,7 @@ int ruleset_same(const Ruleset *left, const Ruleset *right)
     const int heads = (left->schema == right->schema) && ruleset_same_text(left->path, right->path) &&
                       ruleset_same_text(left->error, right->error);
     // a ruleset whose file did not open stores no lists, and two such are the same where their heads are
-    if ((left->cell == NULL) || (right->cell == NULL))
+    if ((left->cell == EMBED_NULL) || (right->cell == EMBED_NULL))
     {
         return heads && (left->cell == right->cell);
     }
@@ -156,7 +156,7 @@ int ruleset_read_device(Ruleset *rules, const char *path, VerbaLinea *error)
     RulesetFlat flat;
     ruleset_flat_schema(rules->schema, &flat);
     DeviceArena reader_arena{};
-    reader_arena.ok = (flat.cell != NULL) ? 1 : 0;
+    reader_arena.ok = (flat.cell != EMBED_NULL) ? 1 : 0;
     RulesetCoreRead read{};
     read.schema = flat.schema;
     // the schema's one cell copied whole, and the device's view of it at the same offsets
@@ -168,7 +168,7 @@ int ruleset_read_device(Ruleset *rules, const char *path, VerbaLinea *error)
     read.text_length = (unsigned int)platform_text_size(&ruleset_text);
     read.text = codegen_device_copy(&reader_arena, (const unsigned char *)text, read.text_length);
     ruleset_capacities(read.text_length, &read);
-    RulesetMemory memory = {NULL, 0ULL};
+    RulesetMemory memory = {EMBED_NULL, 0ULL};
     RulesetCoreRead sized = read;
     reader_arena.ok = (reader_arena.ok != 0) && ruleset_memory_size(&memory, &sized);
     // the memory's one cell taken whole on the device, and the read pointed into it at the same offsets
@@ -213,7 +213,7 @@ unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *p
     PlatformText file_text;
     ruleset_text_begun(&file_text);
     char error_text[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     const int read_whole = ruleset_text(rules->schema, path, &file_text, &error);
     (void)mmgr_line_finish(&error);
     // ruleset_text holds a ruleset below RULESET_FILE_MAX characters
@@ -226,11 +226,11 @@ unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *p
     // The takes of ruleset_read_device, in its order. Each stays until the call gives the arena back. They are the
     // schema, the file, the memory of the read and the read
     RulesetCoreRead sized{};
-    RulesetCellPlan schema_plan = {NULL, 0ULL};
+    RulesetCellPlan schema_plan = {EMBED_NULL, 0ULL};
     ruleset_flat_layout(rules->schema, &schema_plan, &sized.schema);
     sized.text_length = text_length;
     ruleset_capacities(text_length, &sized);
-    RulesetCellPlan memory_plan = {NULL, 0ULL};
+    RulesetCellPlan memory_plan = {EMBED_NULL, 0ULL};
     ruleset_memory_layout(&memory_plan, &sized);
     return codegen_device_take_bytes<unsigned char>(schema_plan.used) +
            codegen_device_take_bytes<unsigned char>(text_length) +
@@ -255,7 +255,7 @@ unsigned long long ruleset_scratch_device_bytes(const Ruleset *rules)
 int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmPrinterWords *scratch, VerbaLinea *error)
 {
     const unsigned int forms = rules->schema->form_count;
-    scratch->words = NULL;
+    scratch->words = EMBED_NULL;
     scratch->count = 0ULL;
     RulesetFlatConstructs flat;
     if (ruleset_flat_constructs(rules, &flat) == 0)
@@ -264,10 +264,10 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
         return 0;
     }
     const unsigned long long words = (4ULL * forms) + 1ULL;
-    scratch->words = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner,
-                                                           PLATFORM_TIER_TEMPORARY);
+    scratch->words = (unsigned int *)platform_cell_cleared(words, EMBED_SIZEOF(unsigned int),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DeviceArena scratch_arena{};
-    scratch_arena.ok = (scratch->words != NULL) ? 1 : 0;
+    scratch_arena.ok = (scratch->words != EMBED_NULL) ? 1 : 0;
     RulesetCoreScratch arranged{};
     // the constructs' one cell copied whole, and the device's view of it at the same offsets
     unsigned char *const device_constructs =
@@ -278,8 +278,9 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
     arranged.banks[1] = banks[1];
     arranged.banks[2] = banks[2];
     arranged.scratch = codegen_device_take<unsigned int>(&scratch_arena, words);
-    scratch_arena.ok = (scratch_arena.ok != 0) && (platform_device_filled(arranged.scratch, (unsigned char)(0),
-                                                                          (embed_word)words * sizeof(unsigned int)));
+    scratch_arena.ok =
+        (scratch_arena.ok != 0) &&
+        (platform_device_filled(arranged.scratch, (unsigned char)(0), (embed_word)words * EMBED_SIZEOF(unsigned int)));
     arranged.counted = codegen_device_take<unsigned char>(&scratch_arena, (unsigned long long)forms + 1ULL);
     arranged.frames = codegen_device_take<RulesetCoreFrame>(&scratch_arena, (unsigned long long)forms + 1ULL);
     arranged.taken_bank =
@@ -299,7 +300,7 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
     if (ok == 0)
     {
         platform_cell_released(scratch->words, platform_place_g_program_owner);
-        scratch->words = NULL;
+        scratch->words = EMBED_NULL;
         mmgr_line_put(error, "the device errored on a call");
         return 0;
     }
@@ -321,7 +322,7 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
 {
     (void)rules;
     (void)banks;
-    scratch->words = NULL;
+    scratch->words = EMBED_NULL;
     scratch->count = 0ULL;
     mmgr_line_put(error, "the build has no device");
     return 0;

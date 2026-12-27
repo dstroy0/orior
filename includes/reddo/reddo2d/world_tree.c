@@ -83,7 +83,7 @@ static Reddo2dTransform tree_before(const Reddo2dWorld *world, unsigned int row)
     if (tree_level(world, row))
     {
         const Reddo2dTransform now = tree_transform(world, row);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before.turn, .src = now.turn, .bytes = sizeof(before.turn));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before.turn, .src = now.turn, .bytes = EMBED_SIZEOF(before.turn));
         return before;
     }
     EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &before);
@@ -219,7 +219,7 @@ void world_tree_followed(Reddo2dWorld *world, unsigned int jumps)
     for (unsigned int value = 0u; value < REDDO2D_TRANSFORM_VALUES; value += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->passed[value], .src = columns[value],
-                   .bytes = world->count * sizeof(embed_i32));
+                   .bytes = world->count * EMBED_SIZEOF(embed_i32));
     }
 }
 
@@ -460,6 +460,6 @@ void world_tree_digest(Reddo2dWorld *world, Blake3 *hash)
     tree_tables(world, columns);
     for (unsigned int column = 0u; (world->nested != 0u) && (column < TREE_COLUMNS); column += 1u)
     {
-        blake3_taken(hash, columns[column], (unsigned long long)world->count * sizeof(embed_u32));
+        blake3_taken(hash, columns[column], (unsigned long long)world->count * EMBED_SIZEOF(embed_u32));
     }
 }

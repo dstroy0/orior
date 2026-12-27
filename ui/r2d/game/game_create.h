@@ -41,7 +41,7 @@ struct GameCreateCfg
 // the most replaces of a command
 #define GAME_CREATE_WRITES 2u
 
-// a command: its name, the name of its new object or light, and the kind of its light. Each is NULL for none
+// a command: its name, the name of its new object or light, and the kind of its light. Each is EMBED_NULL for none
 typedef struct
 {
     const char *command;
@@ -72,25 +72,25 @@ typedef struct
 } GameCreateEntry;
 
 static const GameCreateRow s_create_commands[GAME_CREATE_COMMANDS] = {
-    {"create-empty", "game_object", NULL},
-    {"create-empty-child", "game_object", NULL},
+    {"create-empty", "game_object", EMBED_NULL},
+    {"create-empty-child", "game_object", EMBED_NULL},
     {"freeform-light-2d", "freeform_light_2d", "freeform"},
     {"sprite-light-2d", "sprite_light_2d", "sprite"},
     {"spot-light-2d", "spot_light_2d", "spot"},
     {"global-light-2d", "global_light_2d", "global"},
-    {"light-2d", NULL, "spot"},
-    {"shadow-caster-2d", NULL, NULL},
-    {"composite-shadow-caster-2d", NULL, NULL},
-    {"create-empty-parent", "game_object", NULL},
+    {"light-2d", EMBED_NULL, "spot"},
+    {"shadow-caster-2d", EMBED_NULL, EMBED_NULL},
+    {"composite-shadow-caster-2d", EMBED_NULL, EMBED_NULL},
+    {"create-empty-parent", "game_object", EMBED_NULL},
 };
 
 // the place of the command `name` among the commands, GAME_CREATE_COMMANDS where it is none of them
 unsigned int game_create_command(const char *name);
 
-// the object of the selected instance, or NULL where the selection is no instance
+// the object of the selected instance, or EMBED_NULL where the selection is no instance
 const Reddo2dObject *game_create_object(const GameCreateCfg *args);
 
-// the sprite of a new sprite light: that of the selected object, else the first of the objects. NULL for none
+// the sprite of a new sprite light: that of the selected object, else the first of the objects. EMBED_NULL for none
 const char *game_create_sprite(const GameCreateCfg *args);
 
 // the first blend style that no global light of `game` has, or REDDO2D_STYLES where each has one

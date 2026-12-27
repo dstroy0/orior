@@ -138,7 +138,7 @@ char *turing_listing_read(const char *path, embed_word *size, embed_word *points
  * @param[in,out] text The text [BORROWS].
  * @param[in]     size The bytes of the text.
  * @param[in,out] at   The place of the line. It moves past the line.
- * @return             The line [BORROWS], or NULL past the last line.
+ * @return             The line [BORROWS], or EMBED_NULL past the last line.
  */
 char *turing_listing_line(char *text, embed_word size, embed_word *at);
 
@@ -266,7 +266,7 @@ void turing_below(const TuringCell *cell, const TuringCell *back, ZetaRational *
  * @brief N at the F of the cell is at most this. The window runs on to the F of ahead, or to the last point.
  *
  * @param[in]  cell   The cell [BORROWS].
- * @param[in]  ahead  The cell after, or NULL [BORROWS].
+ * @param[in]  ahead  The cell after, or EMBED_NULL [BORROWS].
  * @param[out] result The bound [BORROWS].
  */
 void turing_above(const TuringCell *cell, const TuringCell *ahead, ZetaRational *result);

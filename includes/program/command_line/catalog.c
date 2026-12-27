@@ -37,7 +37,7 @@ void catalog_begin(const CatalogJobsMaxCfg *args)
     args->catalog->used = 0u;
     args->catalog->text_max = text_max;
     args->catalog->full = 0;
-    args->catalog->cells = NULL;
+    args->catalog->cells = EMBED_NULL;
     // the text at 0 is the empty one
     if (text_max != 0u)
     {
@@ -66,21 +66,21 @@ void catalog_alloc(const CatalogCellsCfg *args)
 {
     const CellOwner *cells = args->cells;
     unsigned int jobs_max = args->jobs_max;
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = args->catalog, .jobs = NULL, .jobs_max = 0u,
-               .params = NULL, .params_max = 0u, .steps = NULL, .steps_max = 0u, .request = NULL, .args_max = 0u,
-               .lists = NULL, .lists_max = 0u, .text_out = NULL, .text_max = 0u);
-    const unsigned long long job_bytes = (unsigned long long)CATALOG_LIST_MAX * sizeof(CatalogJob);
-    const unsigned long long param_bytes = (unsigned long long)CATALOG_LIST_MAX * sizeof(Param);
-    const unsigned long long step_bytes = (unsigned long long)CATALOG_LIST_MAX * sizeof(CatalogStep);
-    const unsigned long long arg_bytes = (unsigned long long)CATALOG_LIST_MAX * sizeof(Arg);
-    const unsigned long long list_bytes = (unsigned long long)CATALOG_LIST_MAX * sizeof(unsigned int);
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = args->catalog, .jobs = EMBED_NULL, .jobs_max = 0u,
+               .params = EMBED_NULL, .params_max = 0u, .steps = EMBED_NULL, .steps_max = 0u, .request = EMBED_NULL,
+               .args_max = 0u, .lists = EMBED_NULL, .lists_max = 0u, .text_out = EMBED_NULL, .text_max = 0u);
+    const unsigned long long job_bytes = (unsigned long long)CATALOG_LIST_MAX * EMBED_SIZEOF(CatalogJob);
+    const unsigned long long param_bytes = (unsigned long long)CATALOG_LIST_MAX * EMBED_SIZEOF(Param);
+    const unsigned long long step_bytes = (unsigned long long)CATALOG_LIST_MAX * EMBED_SIZEOF(CatalogStep);
+    const unsigned long long arg_bytes = (unsigned long long)CATALOG_LIST_MAX * EMBED_SIZEOF(Arg);
+    const unsigned long long list_bytes = (unsigned long long)CATALOG_LIST_MAX * EMBED_SIZEOF(unsigned int);
     // the catalog's cell is the process's own internal take, persistent, taken as the process starts and never given
     // back
     char *const cell = g_platform_guard->persistent_buf_alloc(
         job_bytes + param_bytes + step_bytes + arg_bytes + list_bytes + CATALOG_TEXT_MAX, cells);
     args->catalog->cells = cells;
-    args->catalog->full = cell == NULL;
-    if (cell == NULL)
+    args->catalog->full = cell == EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -103,7 +103,7 @@ void catalog_alloc(const CatalogCellsCfg *args)
 
 unsigned int command_line_catalog_text(const CatalogTextProgramCfg *args)
 {
-    if (args->text == NULL)
+    if (args->text == EMBED_NULL)
     {
         return CATALOG_NONE;
     }
@@ -302,7 +302,7 @@ EMBED_INLINE const char *command_line_from(const CatalogCtx *args)
 {
     unsigned int text = args->text;
     return (text == CATALOG_NONE)
-               ? NULL
+               ? EMBED_NULL
                : EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->from, .text_u32 = text);
 }
 
@@ -481,7 +481,7 @@ const unsigned int *command_line_values_get(const CatalogKeyCfg *args)
         }
     }
     *count = 0u;
-    return NULL;
+    return EMBED_NULL;
 }
 
 const char *command_line_values_first(const CatalogKeyCfg *args)
@@ -489,7 +489,7 @@ const char *command_line_values_first(const CatalogKeyCfg *args)
     unsigned int count = 0u;
     const unsigned int *const items =
         EMBED_CALL(catalog_key.values_get, CatalogKeyCfg, .values = args->values, .key = args->key, .count = &count);
-    return ((items != NULL) && (count != 0u)) ? (args->values->text + items[0]) : NULL;
+    return ((items != EMBED_NULL) && (count != 0u)) ? (args->values->text + items[0]) : EMBED_NULL;
 }
 
 const char *command_line_values_at(const CatalogTextValuesCfg *args)

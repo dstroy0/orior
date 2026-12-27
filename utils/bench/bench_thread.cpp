@@ -230,7 +230,7 @@ void measure_conditional_survival()
             const Candidate &candidate = living[at];
             embed_u32 plain[8];
             embed_u32 turned[8];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain, .src = candidate.state, .bytes = sizeof(plain));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain, .src = candidate.state, .bytes = EMBED_SIZEOF(plain));
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
                 turned[slot] = rotate_right(candidate.state[slot], FRAME);
@@ -242,7 +242,7 @@ void measure_conditional_survival()
             if (still_related(plain, turned))
             {
                 Candidate survivor;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = survivor.state, .src = plain, .bytes = sizeof(plain));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = survivor.state, .src = plain, .bytes = EMBED_SIZEOF(plain));
                 survivor.word = table_draw_next(&generator);
                 next[next_count] = survivor;
                 next_count += 1u;
@@ -385,7 +385,7 @@ void measure_survivor_signature()
         ranked[index].score = arith_abs(rate - 0.5) / standard_error;
         ranked[index].index = index;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = sizeof(Ranked), .scratch = ranked_scratch,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = EMBED_SIZEOF(Ranked), .scratch = ranked_scratch,
                      .count = 288u, .order = ranked_order);
 
     mmgr_line_put(platform_line_out(), "\n  strongest predictors among 288 input bits:\n");
@@ -413,7 +413,7 @@ void measure_survivor_signature()
         if (index < 256u)
         {
             {
-                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea text_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&text_line, "state word ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(index / 32u), 1u);
                 mmgr_line_put(&text_line, " bit ");
@@ -424,7 +424,7 @@ void measure_survivor_signature()
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea text_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&text_line, "message bit ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(index - 256u), 1u);
                 (void)mmgr_line_finish(&text_line);

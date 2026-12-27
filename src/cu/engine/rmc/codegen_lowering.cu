@@ -81,7 +81,7 @@ int asm_printer_program_device(const AsmPrinterProgram *program, EngineRecordLay
 {
     const LayoutRequest request = asm_printer_program_request(program);
     char why_text[RULESET_ERROR_BYTES];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     if (layout_device(&request, text_layout, &why) == 0)
     {
         (void)mmgr_line_finish(&why);
@@ -117,7 +117,7 @@ static void codegen_device_move(DeviceArena *memory, MachineInstr *to, const Mac
 {
     if ((memory->ok != 0) && (count != 0ULL))
     {
-        memory->ok = tessera_job_copied(to, from, count * sizeof(MachineInstr));
+        memory->ok = tessera_job_copied(to, from, count * EMBED_SIZEOF(MachineInstr));
     }
 }
 
@@ -240,7 +240,7 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     if (memory.ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(codegen_prologue_epilogue, 1u, 1u, 0u, program, errors, device_summary, lane_out, atoms,
-                               places, 0u, 5u, 0, 0u, device_parts, NULL);
+                               places, 0u, 5u, 0, 0u, device_parts, EMBED_NULL);
         codegen_device_launched(&memory);
     }
     codegen_device_read(&memory, &parts, device_parts, 1ULL);
@@ -259,7 +259,7 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
         mmgr_line_put(error, "the lane contains more forms than a scan counts");
         return 0;
     }
-    memory.ok = (memory.ok != 0) && tessera_job_crossed_into(device_parts, &parts, sizeof(parts));
+    memory.ok = (memory.ok != 0) && tessera_job_crossed_into(device_parts, &parts, EMBED_SIZEOF(parts));
     MachineInstr *const decided = codegen_device_take<MachineInstr>(&memory, first_count);
     if ((memory.ok != 0) && (steps != 0u))
     {
@@ -279,10 +279,10 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
         parts.count[CODEGEN_OPENED] + parts.count[CODEGEN_STEPPED] + parts.count[CODEGEN_CLOSED];
     // phase two: the body split into states, counted, then written. An error's label for the opening and one for each
     // step at max, and each loop the steps wrote
-    MachineInstr *scheduled_instrs = NULL;
+    MachineInstr *scheduled_instrs = EMBED_NULL;
     unsigned long long scheduled_count = 0ULL;
     unsigned int states = 0u;
-    if (costs != NULL)
+    if (costs != EMBED_NULL)
     {
         Schedule device_schedule{};
         device_schedule.cost = codegen_device_copy(&memory, costs->cost, OPCODE_COUNT);
@@ -297,7 +297,8 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
         if (memory.ok != 0)
         {
             PLATFORM_DEVICE_LAUNCH(codegen_schedule, 1u, 1u, 0u, program, device_summary, lane_out, device_schedule,
-                                   costs->writes, costs->ports, body, body_count, 0ULL, NULL, device_schedule_end);
+                                   costs->writes, costs->ports, body, body_count, 0ULL, EMBED_NULL,
+                                   device_schedule_end);
             codegen_device_launched(&memory);
         }
         codegen_device_read(&memory, &schedule_end, device_schedule_end, 1ULL);
@@ -322,18 +323,18 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
         report->over = schedule_end.over;
     }
     // phase three: the body's opening and the lane's end, counted, then written
-    const int is_scheduled = (costs != NULL) ? 1 : 0;
+    const int is_scheduled = (costs != EMBED_NULL) ? 1 : 0;
     if (memory.ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(codegen_prologue_epilogue, 1u, 1u, 0u, program, errors, device_summary, lane_out, atoms,
-                               places, 5u, 7u, is_scheduled, states, device_parts, NULL);
+                               places, 5u, 7u, is_scheduled, states, device_parts, EMBED_NULL);
         codegen_device_launched(&memory);
     }
     codegen_device_read(&memory, &parts, device_parts, 1ULL);
     parts.at[CODEGEN_BODY_OPEN] = 0ULL;
     parts.at[CODEGEN_ENDING] = parts.count[CODEGEN_BODY_OPEN];
     const unsigned long long last_count = parts.count[CODEGEN_BODY_OPEN] + parts.count[CODEGEN_ENDING];
-    memory.ok = (memory.ok != 0) && tessera_job_crossed_into(device_parts, &parts, sizeof(parts));
+    memory.ok = (memory.ok != 0) && tessera_job_crossed_into(device_parts, &parts, EMBED_SIZEOF(parts));
     MachineInstr *const closing = codegen_device_take<MachineInstr>(&memory, last_count);
     if (memory.ok != 0)
     {
@@ -345,7 +346,7 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     // the body, the body, split or as it runs, and the end
     const unsigned long long head = parts.count[CODEGEN_NOTE] + parts.count[CODEGEN_HEADER] +
                                     parts.count[CODEGEN_LANE_OPEN] + parts.count[CODEGEN_DECLARATIONS];
-    const unsigned long long body_written = (costs != NULL) ? scheduled_count : body_count;
+    const unsigned long long body_written = (costs != EMBED_NULL) ? scheduled_count : body_count;
     const unsigned long long total = head + last_count + body_written;
     if ((memory.ok != 0) && (total >= CODEGEN_COUNT_MAX))
     {
@@ -356,7 +357,7 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     codegen_device_move(&memory, text, decided, head);
     codegen_device_move(&memory, &text[head], closing, parts.count[CODEGEN_BODY_OPEN]);
     codegen_device_move(&memory, &text[head + parts.count[CODEGEN_BODY_OPEN]],
-                        (costs != NULL) ? scheduled_instrs : body, body_written);
+                        (costs != EMBED_NULL) ? scheduled_instrs : body, body_written);
     codegen_device_move(&memory, &text[head + parts.count[CODEGEN_BODY_OPEN] + body_written],
                         &closing[parts.at[CODEGEN_ENDING]], parts.count[CODEGEN_ENDING]);
     codegen_device_read(&memory, summary, device_summary, CODEGEN_SUMMARY);

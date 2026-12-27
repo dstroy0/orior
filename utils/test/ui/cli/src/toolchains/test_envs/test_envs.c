@@ -21,7 +21,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -38,7 +38,7 @@ static char s_names[4096];
 static const char *required(void)
 {
     cli_required_in(&(CliEnvsCtx){.required = &s_required, .folder = s_folder});
-    VerbaLinea line = {s_names, sizeof(s_names), 0ULL};
+    VerbaLinea line = {s_names, EMBED_SIZEOF(s_names), 0ULL};
     for (unsigned int at = 0u; at < s_required.count; at += 1u)
     {
         mmgr_line_ch(&line, '|');
@@ -72,7 +72,7 @@ void test_the_names_take_one_cell_at_their_max(void)
     TEST_ASSERT_EQUAL_UINT(0u, s_required.count);
     TEST_ASSERT_EQUAL_UINT(CLI_ENVS_NAMES, s_required.capacity);
     TEST_ASSERT_EQUAL_UINT(CLI_ENVS_TEXT, s_required.text_capacity);
-    TEST_ASSERT_EQUAL_PTR((char *)(void *)s_required.name + (CLI_ENVS_NAMES * sizeof(CliRequiredName)),
+    TEST_ASSERT_EQUAL_PTR((char *)(void *)s_required.name + (CLI_ENVS_NAMES * EMBED_SIZEOF(CliRequiredName)),
                           s_required.text);
 }
 
@@ -154,7 +154,7 @@ void test_names_past_the_count_or_the_text_are_left_out(void)
 void test_names_past_the_max_count_are_left_out(void)
 {
     static char s_text[(CLI_ENVS_NAMES + 8u) * 8u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int at = 0u; at < (CLI_ENVS_NAMES + 4u); at += 1u)
     {
         mmgr_line_put(&line, "p");
@@ -171,7 +171,7 @@ void test_names_past_the_max_text_are_left_out(void)
 {
     // 600 names of 2000 bytes each pass the text's 1 MiB
     static char s_text[600u * 2006u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int at = 0u; at < 600u; at += 1u)
     {
         mmgr_line_ch(&line, 'n');

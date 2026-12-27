@@ -304,7 +304,7 @@ long long blosc_decode(const BloscDecodeRequest *request)
     }
     const EngineBytesDecode stream_decode = request->decode[blosc_engine_codecs[head.codec]];
     const unsigned long long block_count = head.block_count;
-    if (stream_decode == NULL)
+    if (stream_decode == EMBED_NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -313,8 +313,8 @@ long long blosc_decode(const BloscDecodeRequest *request)
     unsigned char *const scratch =
         shuffled ? (unsigned char *)platform_cell_taken((embed_word)block_bytes, platform_place_g_program_owner,
                                                         PLATFORM_TIER_TEMPORARY)
-                 : NULL;
-    if (shuffled && (scratch == NULL))
+                 : EMBED_NULL;
+    if (shuffled && (scratch == EMBED_NULL))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -481,15 +481,16 @@ static void blosc_bit_shuffle(const unsigned char *in, unsigned char *shuffled, 
                .bytes = (embed_word)(bytes - total_bytes));
 }
 
-// The record's bytes `count` from `from` put at `*at`, or counted alone where the record is NULL. 1, or 0 for no room
+// The record's bytes `count` from `from` put at `*at`, or counted alone where the record is EMBED_NULL. 1, or 0 for no
+// room
 static int blosc_recorded(const BloscParseRequest *request, unsigned long long *at, const unsigned char *from,
                           unsigned long long count)
 {
-    if ((request->record != NULL) && (count > (request->record_capacity - *at)))
+    if ((request->record != EMBED_NULL) && (count > (request->record_capacity - *at)))
     {
         return 0;
     }
-    if ((request->record != NULL) && (count != 0ULL))
+    if ((request->record != EMBED_NULL) && (count != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->record + *at, .src = from, .bytes = (embed_word)count);
     }
@@ -501,7 +502,7 @@ long long blosc_parse(const BloscParseRequest *request)
 {
     const unsigned char *const chunk = request->chunk;
     BloscHead head;
-    if ((chunk == NULL) || !blosc_head(chunk, request->chunk_bytes, &head))
+    if ((chunk == EMBED_NULL) || !blosc_head(chunk, request->chunk_bytes, &head))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -520,12 +521,12 @@ long long blosc_parse(const BloscParseRequest *request)
     unsigned char *const plain =
         tried ? (unsigned char *)platform_cell_taken((embed_word)head.block_bytes + 1u, platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY)
-              : NULL;
+              : EMBED_NULL;
     unsigned char *const again =
         tried ? (unsigned char *)platform_cell_taken((embed_word)head.block_bytes + 1u, platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY)
-              : NULL;
-    ok = ok && (!tried || ((plain != NULL) && (again != NULL)));
+              : EMBED_NULL;
+    ok = ok && (!tried || ((plain != EMBED_NULL) && (again != EMBED_NULL)));
     unsigned long long covered = 0ULL;
     for (unsigned long long block = 0ULL; ok && (block < head.block_count); block += 1ULL)
     {
@@ -563,8 +564,9 @@ long long blosc_parse(const BloscParseRequest *request)
                                  .width = MMGR_ENDIAN_32);
                 ok = blosc_recorded(request, &at, word, BLOSC_START_BYTES);
                 const Lz4ParseRequest parse = {chunk + place, packed, stream_bytes,
-                                               (request->record != NULL) ? (request->record + at) : NULL,
-                                               (request->record != NULL) ? (request->record_capacity - at) : 0ULL};
+                                               (request->record != EMBED_NULL) ? (request->record + at) : EMBED_NULL,
+                                               (request->record != EMBED_NULL) ? (request->record_capacity - at)
+                                                                               : 0ULL};
                 const long long recorded = (ok && !same) ? lz4_block_parse(&parse) : 0LL;
                 ok = ok && (recorded >= 0LL);
                 at += ok ? (unsigned long long)recorded : 0ULL;
@@ -588,10 +590,10 @@ long long blosc_replay(const BloscReplayRequest *request)
     unsigned char *const out = request->out;
     BloscHead head;
     const unsigned long long stated =
-        ((record != NULL) && (request->record_bytes >= BLOSC_HEADER_BYTES))
+        ((record != EMBED_NULL) && (request->record_bytes >= BLOSC_HEADER_BYTES))
             ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record + 12u, .width = MMGR_ENDIAN_32)
             : 0ULL;
-    int ok = (stated != 0ULL) && (out != NULL) && (stated <= request->out_capacity) &&
+    int ok = (stated != 0ULL) && (out != EMBED_NULL) && (stated <= request->out_capacity) &&
              blosc_head(record, stated, &head) && (head.total_bytes == request->data_bytes);
     if (!ok)
     {
@@ -618,8 +620,8 @@ long long blosc_replay(const BloscReplayRequest *request)
     unsigned char *const shuffled =
         ok ? (unsigned char *)platform_cell_taken((embed_word)head.block_bytes, platform_place_g_program_owner,
                                                   PLATFORM_TIER_TEMPORARY)
-           : NULL;
-    ok = ok && (shuffled != NULL);
+           : EMBED_NULL;
+    ok = ok && (shuffled != EMBED_NULL);
     for (unsigned long long block = 0ULL; ok && (block < head.block_count); block += 1ULL)
     {
         unsigned long long streams = 1ULL;

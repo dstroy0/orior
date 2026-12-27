@@ -55,8 +55,8 @@ static void family_built(const EachTextLengthCfg *args);
 // 1 for each instance whose line changes
 static int family_has(const GameFamilyCfg *args, unsigned int at)
 {
-    return (args->marks != NULL) ? (args->marks[at] != 0u)
-                                 : ((at == args->index) || (args->game->placements[at].parent == args->index));
+    return (args->marks != EMBED_NULL) ? (args->marks[at] != 0u)
+                                       : ((at == args->index) || (args->game->placements[at].parent == args->index));
 }
 
 // the end of the line that begins at `from`
@@ -161,8 +161,9 @@ unsigned int game_family_written(const GameFamilyCfg *args)
         return REDDO2D_UNKNOWN;
     }
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = family_measured, .context = &entry);
-    entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
-    if (entry.put == NULL)
+    entry.put =
+        (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : EMBED_NULL;
+    if (entry.put == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

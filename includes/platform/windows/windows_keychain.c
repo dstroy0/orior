@@ -28,7 +28,7 @@ typedef struct
 EMBED_INLINE void keychain_target(const WindowsKeychainCtx *args)
 {
     char text[PATH_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "orior ");
     mmgr_line_put(&line, args->service);
     mmgr_line_ch(&line, ' ');
@@ -44,7 +44,7 @@ int command_line_keychain_store(const ErrMsgServiceCtx *args)
     EMBED_CALL(keychain_target, WindowsKeychainCtx, .service = args->service, .account = args->account, .name = name);
     (void)MultiByteToWideChar(CP_UTF8, 0u, args->account, -1, user, PATH_MAX_LEN);
     CREDENTIALW credential;
-    memor.set(&(MemoriaCfg){.dst = &credential, .val = 0, .bytes = sizeof(credential)});
+    memor.set(&(MemoriaCfg){.dst = &credential, .val = 0, .bytes = EMBED_SIZEOF(credential)});
     credential.Type = CRED_TYPE_GENERIC;
     credential.TargetName = name;
     credential.UserName = user;
@@ -70,8 +70,8 @@ int command_line_keychain_read(const ServiceCtx *args)
     char *out = args->out;
     wchar_t name[PATH_MAX_LEN];
     EMBED_CALL(keychain_target, WindowsKeychainCtx, .service = args->service, .account = args->account, .name = name);
-    PCREDENTIALW found = NULL;
-    if (!CredReadW(name, CRED_TYPE_GENERIC, 0u, &found) || (found == NULL))
+    PCREDENTIALW found = EMBED_NULL;
+    if (!CredReadW(name, CRED_TYPE_GENERIC, 0u, &found) || (found == EMBED_NULL))
     {
         return 0;
     }

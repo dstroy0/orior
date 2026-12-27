@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "double_fields.h"
+#include "embed_types.h"
 
-_Static_assert(sizeof(double) * 8u == ENGINE_DOUBLE_BITS,
+_Static_assert(EMBED_SIZEOF(double) * 8u == ENGINE_DOUBLE_BITS,
                "double is not 64 bits on this target, so every field position in this file is wrong");
-_Static_assert(sizeof(unsigned long long) == sizeof(double),
+_Static_assert(EMBED_SIZEOF(unsigned long long) == EMBED_SIZEOF(double),
                "the bit pattern of a double does not fit unsigned long long");
 _Static_assert(1u + ENGINE_DOUBLE_EXP_BITS + ENGINE_DOUBLE_MANT_BITS == ENGINE_DOUBLE_BITS,
                "the three fields do not add up to the width of the value");

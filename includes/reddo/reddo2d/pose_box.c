@@ -46,10 +46,10 @@ int reddo2d_pose_boxed(const Reddo2dPoseCfg *args)
     for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
     {
         const unsigned int at = pose->slots[slot].attachment;
-        const Reddo2dAttachment *const shown = (at == REDDO2D_NONE) ? NULL : &skeleton->attachments[at];
-        const embed_bool region = (shown != NULL) && (shown->type == REDDO2D_ATTACHMENT_REGION);
-        const embed_bool mesh = (shown != NULL) && ((shown->type == REDDO2D_ATTACHMENT_MESH) ||
-                                                    (shown->type == REDDO2D_ATTACHMENT_LINKEDMESH));
+        const Reddo2dAttachment *const shown = (at == REDDO2D_NONE) ? EMBED_NULL : &skeleton->attachments[at];
+        const embed_bool region = (shown != EMBED_NULL) && (shown->type == REDDO2D_ATTACHMENT_REGION);
+        const embed_bool mesh = (shown != EMBED_NULL) && ((shown->type == REDDO2D_ATTACHMENT_MESH) ||
+                                                          (shown->type == REDDO2D_ATTACHMENT_LINKEDMESH));
         float corners[2u * BOX_CORNERS];
         const float *const places = region ? corners : args->positions_out;
         unsigned int count = 0u;

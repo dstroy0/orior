@@ -18,9 +18,9 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     // a list with no tree saves nothing
-    EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = NULL);
+    EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = EMBED_NULL);
 }
 
 void tearDown(void)

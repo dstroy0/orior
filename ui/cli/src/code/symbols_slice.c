@@ -593,7 +593,7 @@ EMBED_INLINE void cli_slice_dispatch(const SymbolsSliceCtx *args)
                                      : "";
         if (length > 0ULL)
         {
-            EMBED_CALL(args->each, SliceLineCfg, .context = args->context, .path = NULL, .line = SLICE_NOWHERE,
+            EMBED_CALL(args->each, SliceLineCfg, .context = args->context, .path = EMBED_NULL, .line = SLICE_NOWHERE,
                        .text = text, .length = length);
         }
     }
@@ -633,11 +633,11 @@ EMBED_INLINE unsigned int cli_slice_head_first(const SymbolsSliceCtx *args)
 static int cli_slice_cut(const SymbolsSliceCtx *args)
 {
     CliEffect *effect = args->effect;
-    const unsigned long long name_bytes = CLI_EFFECT_LIST_MAX * sizeof(CliSliceName);
-    char *const lists =
-        g_platform_guard->temporary_buf_alloc(name_bytes + (CLI_EFFECT_LIST_MAX * sizeof(CliSlicePart)), g_code_owner);
-    CliSlice slice = {effect, JSON_NONE, NULL, 0u, 0u, NULL, 0u, 0u, NULL};
-    if (lists != NULL)
+    const unsigned long long name_bytes = CLI_EFFECT_LIST_MAX * EMBED_SIZEOF(CliSliceName);
+    char *const lists = g_platform_guard->temporary_buf_alloc(
+        name_bytes + (CLI_EFFECT_LIST_MAX * EMBED_SIZEOF(CliSlicePart)), g_code_owner);
+    CliSlice slice = {effect, JSON_NONE, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL};
+    if (lists != EMBED_NULL)
     {
         slice.name = (CliSliceName *)(void *)lists;
         slice.name_capacity = CLI_EFFECT_LIST_MAX;
@@ -661,9 +661,9 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
     }
     slice.written = (effect->seens != 0u)
                         ? g_platform_guard->temporary_buf_alloc((unsigned long long)effect->seens, g_code_owner)
-                        : NULL;
-    effect->refused |= (effect->seens != 0u) && (slice.written == NULL);
-    if (slice.written != NULL)
+                        : EMBED_NULL;
+    effect->refused |= (effect->seens != 0u) && (slice.written == EMBED_NULL);
+    if (slice.written != EMBED_NULL)
     {
         mmgr_buf_zero(slice.written, (embed_word)effect->seens);
     }
@@ -707,8 +707,8 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
     // a name that the slice follows but the walk did not sift for goes on to the next walk, which sifts for it too.
     // Only a walk that sifted for every name it follows, or the last walk, writes the slice
     CliSliceCarry *const carry = args->carry;
-    for (unsigned int at = 0u; (carry != NULL) && (carry->rounds_left != 0u) && !effect->refused && (at < slice.names);
-         at += 1u)
+    for (unsigned int at = 0u;
+         (carry != EMBED_NULL) && (carry->rounds_left != 0u) && !effect->refused && (at < slice.names); at += 1u)
     {
         const CliSliceName *const one = &slice.name[at];
         int sifted = 0;
@@ -729,7 +729,7 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
         carry->used += one->length;
         carry->again = 1;
     }
-    if (!effect->refused && (slice.start != JSON_NONE) && ((carry == NULL) || !carry->again))
+    if (!effect->refused && (slice.start != JSON_NONE) && ((carry == EMBED_NULL) || !carry->again))
     {
         EMBED_CALL(cli_slice_dispatch, SymbolsSliceCtx, .slice_read = &slice, .each = args->each,
                    .context = args->context);
@@ -742,15 +742,16 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
 int symbols_slice_each(const SymbolsPathCfg *args)
 {
     // the names every walk sifts for and the texts of those carried from a walk before, in one cell
-    const unsigned long long name_bytes = CLI_EFFECT_SIFT_NAMES * (sizeof(const char *) + sizeof(unsigned long long));
+    const unsigned long long name_bytes =
+        CLI_EFFECT_SIFT_NAMES * (EMBED_SIZEOF(const char *) + EMBED_SIZEOF(unsigned long long));
     char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_SLICE_CARRIED_BYTES, g_code_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("symbols-slice.not-enough-memory-slice"));
         return 0;
     }
     CliSliceCarry carry = {(const char **)(void *)cell,
-                           (unsigned long long *)(void *)(cell + (CLI_EFFECT_SIFT_NAMES * sizeof(const char *))),
+                           (unsigned long long *)(void *)(cell + (CLI_EFFECT_SIFT_NAMES * EMBED_SIZEOF(const char *))),
                            0u,
                            CLI_EFFECT_SIFT_NAMES,
                            cell + name_bytes,
@@ -770,7 +771,7 @@ int symbols_slice_each(const SymbolsPathCfg *args)
         CliEffect *const effect =
             EMBED_CALL(cli_symbols_path_name_internal.effect_init, CliSymbolsPathNameCtx, .path = args->path,
                        .name = "", .slicing = 1, .err_msg = args->err_msg, .scale = scale);
-        if (effect == NULL)
+        if (effect == EMBED_NULL)
         {
             break;
         }
@@ -907,7 +908,7 @@ int symbols_slices_each(const SymbolsPathTextSizeContextErrMsgCfg *args)
     CliEffect *const effect =
         EMBED_CALL(cli_symbols_path_name_internal.effect_init, CliSymbolsPathNameCtx, .path = args->path, .name = "",
                    .slicing = 1, .err_msg = args->err_msg, .scale = CLI_EFFECT_SCALES - 1u);
-    if (effect == NULL)
+    if (effect == EMBED_NULL)
     {
         return 0;
     }

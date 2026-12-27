@@ -67,7 +67,7 @@ typedef struct
 // on a target of MARGINAL_TEST_TARGETS, a weight of 1 to 1000 each, and an absent weight of 1 to 100
 static void marginal_test_drawn_case(MarginalTestCase *one)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = EMBED_SIZEOF(*one), .val = 0);
     for (unsigned int question = 0u; question < MARGINAL_TEST_QUESTIONS; question++)
     {
         one->questions[question].source_first = one->source_count;
@@ -92,7 +92,7 @@ static void marginal_test_drawn_case(MarginalTestCase *one)
 // the request of the case, its sums written to the sums of `path`
 static void marginal_test_request(MarginalTestCase *one, unsigned int path, MarginalRequest *request)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     request->questions = one->questions;
     request->question_count = MARGINAL_TEST_QUESTIONS;
     request->sources = one->sources;
@@ -108,10 +108,10 @@ static unsigned long long marginal_test_signum(const void *bytes, unsigned long 
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // Explicit cast reads the sums as the bytes that the signum reads
-    const ObsignatioSignumRequest request = {(const unsigned char *)bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum,
-                                             OBSIGNATIO_SIGNUM_BYTES,      &error};
+    const ObsignatioSignumRequest request = {
+        (const unsigned char *)bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
         return 0ULL;
@@ -132,8 +132,8 @@ int program_main(int argc, char **argv)
     static const unsigned long long SIGNUM = 0x70760423466edff5ULL;
     const unsigned int place = platform_place_g_program_owner;
     MarginalTestCase *const one =
-        (MarginalTestCase *)platform_cell_taken(sizeof(MarginalTestCase), place, PLATFORM_TIER_TEMPORARY);
-    if (one == NULL)
+        (MarginalTestCase *)platform_cell_taken(EMBED_SIZEOF(MarginalTestCase), place, PLATFORM_TIER_TEMPORARY);
+    if (one == EMBED_NULL)
     {
         return 1;
     }
@@ -144,8 +144,8 @@ int program_main(int argc, char **argv)
     marginal_test_request(one, 1u, &request);
     const long host = marginal_run_host(&request);
     const embed_word question_bytes =
-        (embed_word)MARGINAL_TEST_QUESTIONS * MARGINAL_SUMS * MARGINAL_LIMBS * sizeof(unsigned int);
-    const embed_word option_bytes = (embed_word)one->option_count * MARGINAL_LIMBS * sizeof(unsigned int);
+        (embed_word)MARGINAL_TEST_QUESTIONS * MARGINAL_SUMS * MARGINAL_LIMBS * EMBED_SIZEOF(unsigned int);
+    const embed_word option_bytes = (embed_word)one->option_count * MARGINAL_LIMBS * EMBED_SIZEOF(unsigned int);
     unsigned int failed = marginal_test_check((device == (long)MARGINAL_TEST_QUESTIONS) && (host == device),
                                               "marginal_run and marginal_run_host answer each question");
     failed += marginal_test_check((EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->question_sums[0],
@@ -154,14 +154,14 @@ int program_main(int argc, char **argv)
                                                   .other = one->option_sums[1], .bytes = option_bytes) == 0),
                                   "the sums of the device are the sums of the host");
     unsigned int marked = 0u;
-    for (embed_word word = 0u; word < (question_bytes / sizeof(unsigned int)); word++)
+    for (embed_word word = 0u; word < (question_bytes / EMBED_SIZEOF(unsigned int)); word++)
     {
         marked |= one->question_sums[0][word];
     }
     failed += marginal_test_check(marked != 0u, "the sums are not 0");
-    const unsigned long long word =
-        marginal_test_signum(one->question_sums[0],
-                             sizeof(one->question_sums[0]) + sizeof(one->question_sums[1]) + sizeof(one->option_sums));
+    const unsigned long long word = marginal_test_signum(
+        one->question_sums[0],
+        EMBED_SIZEOF(one->question_sums[0]) + EMBED_SIZEOF(one->question_sums[1]) + EMBED_SIZEOF(one->option_sums));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");

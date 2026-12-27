@@ -136,7 +136,7 @@ int cubin_constant_unsafe(const struct TablesSetTag *tables, unsigned long long 
 
 // The longest stall that the class of `tables` lets the encoding `low` and `high` carry, with its other bits as they
 // are. The class's opex table gives each stall that it reads, and the vendor's disassembler stops at one that it does
-// not give. The return is SASS_STALL_MAX_LEN where `tables` is NULL, or where no stall reads legal
+// not give. The return is SASS_STALL_MAX_LEN where `tables` is EMBED_NULL, or where no stall reads legal
 unsigned int cubin_stall_longest(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high);
 
 // cubin_stall_longest through the gate's own tables (cubin_safe_tables_read). The safety word sets this stall at the
@@ -144,8 +144,8 @@ unsigned int cubin_stall_longest(const struct TablesSetTag *tables, unsigned lon
 unsigned int cubin_safe_stall_longest(unsigned long long low, unsigned long long high);
 
 // The name that `tables` give the class of the encoding `low` and `high`, `LDG` for a global load. The safety word
-// reads the schedule of the probe's operation by this name (sass_operation_schedule). The return is NULL where
-// `tables` is NULL, or where the encoding belongs to no class
+// reads the schedule of the probe's operation by this name (sass_operation_schedule). The return is EMBED_NULL where
+// `tables` is EMBED_NULL, or where the encoding belongs to no class
 const char *cubin_class_mnemonic(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high);
 
 // cubin_class_mnemonic through the gate's own tables (cubin_safe_tables_read)
@@ -213,8 +213,8 @@ int cubin_safe_verdict_load(const char *path);
 
 // The same verdict, read from `gated_size` bytes at `gated`, the gated list as the cross passes it to the run
 // (qry_member.h). With it come the `faulted_size` bytes at `faulted`, the faulted table of the part, a line
-// `<low> <high> <cause>` each. `faulted` is NULL where there is no table. 1, or 0 where it did not fit memory. Then
-// nothing loads, and the gate blocks every code from the part
+// `<low> <high> <cause>` each. `faulted` is EMBED_NULL where there is no table. 1, or 0 where it did not fit memory.
+// Then nothing loads, and the gate blocks every code from the part
 int cubin_safe_verdict_read(const char *gated, unsigned long long gated_size, const char *faulted,
                             unsigned long long faulted_size);
 

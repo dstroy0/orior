@@ -16,7 +16,7 @@ static FloatedRaster s_floated_raster;
 
 int floated_raster_fit(const FloatedRasterCfg *args)
 {
-    if (s_floated_raster.raster.pixels == NULL)
+    if (s_floated_raster.raster.pixels == EMBED_NULL)
     {
         const unsigned int width_max = (args->width > args->width_max) ? args->width : args->width_max;
         const unsigned int height_max = (args->height > args->height_max) ? args->height : args->height_max;

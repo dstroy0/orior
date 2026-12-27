@@ -55,8 +55,8 @@ void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const 
 unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number);
 // The lines of `triangles` of `mesh` onto `out`, each after a line end (edit_mesh_write.c)
 void edit_mesh_triangles_put(VerbaLinea *out, const Reddo2dEditMesh *mesh);
-// The change of the text for the mesh `mesh_read`, or for the region of the transform `value` where it is not NULL. 1,
-// or 0 where `out` is full (edit_mesh_write.c)
+// The change of the text for the mesh `mesh_read`, or for the region of the transform `value` where it is not
+// EMBED_NULL. 1, or 0 where `out` is full (edit_mesh_write.c)
 int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value);
 
 // The vertices of `mesh`, which has its UVs, put with no weights where their UVs lie on the image of `mesh_read`. The

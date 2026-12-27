@@ -23,7 +23,7 @@
 _Static_assert((CLI_SCRIPTS_PRESSES & (CLI_SCRIPTS_PRESSES - 1u)) == 0u, "CLI_SCRIPTS_PRESSES is a power of two");
 
 // the place in a panel's cell of the row `at_`
-#define CLI_SCRIPTS_ROW_AT(at_) ((unsigned long long)(at_) * sizeof(CliScriptsPanelRow))
+#define CLI_SCRIPTS_ROW_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliScriptsPanelRow))
 
 // the bytes of the line that an ask's answer passes through, which the worker does not keep
 #define CLI_SCRIPTS_PRESS_ANSWER 64u
@@ -95,7 +95,7 @@ typedef struct
 static void panels_copied(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea line = {out, capacity, 0ULL};
-    mmgr_line_put(&line, (text != NULL) ? text : "");
+    mmgr_line_put(&line, (text != EMBED_NULL) ? text : "");
     (void)mmgr_line_finish(&line);
 }
 
@@ -133,21 +133,22 @@ static void panels_show_job(void *context)
         s_panel_count += 1u;
         s_displayed = found;
         s_changes |= CLI_SCRIPTS_PANELS_CAME;
-        s_panels[found].cell = NULL;
+        s_panels[found].cell = EMBED_NULL;
         s_panels[found].focused = CLI_SCRIPTS_PANEL_ROWS;
     }
     ScriptsPanel *const shown = &s_panels[found];
     job->released = shown->cell;
-    panels_copied(shown->id, sizeof(shown->id), args->id);
-    panels_copied(shown->panel, sizeof(shown->panel), args->panel);
-    panels_copied(shown->title, sizeof(shown->title), args->title);
+    panels_copied(shown->id, EMBED_SIZEOF(shown->id), args->id);
+    panels_copied(shown->panel, EMBED_SIZEOF(shown->panel), args->panel);
+    panels_copied(shown->title, EMBED_SIZEOF(shown->title), args->title);
     shown->tab_count = args->tab_count;
-    memor.cpy(&(MemoriaCfg){
-        .dst = shown->tabs, .src = args->tabs, .bytes = (embed_word)args->tab_count * sizeof(CliScriptsPanelPart)});
+    memor.cpy(&(MemoriaCfg){.dst = shown->tabs,
+                            .src = args->tabs,
+                            .bytes = (embed_word)args->tab_count * EMBED_SIZEOF(CliScriptsPanelPart)});
     shown->action_count = args->action_count;
     memor.cpy(&(MemoriaCfg){.dst = shown->actions,
                             .src = args->actions,
-                            .bytes = (embed_word)args->action_count * sizeof(CliScriptsPanelPart)});
+                            .bytes = (embed_word)args->action_count * EMBED_SIZEOF(CliScriptsPanelPart)});
     shown->cell = job->cell;
     shown->rows = args->row_count;
     // the field keeps the keys where the show still has its row
@@ -157,11 +158,11 @@ static void panels_show_job(void *context)
 
 int cli_scripts_panels_show(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     if (args->row_count != 0u)
     {
         job.cell = g_platform_guard->movable_buf_alloc(CLI_SCRIPTS_ROW_AT(args->row_count), g_scripts_owner);
-        if (job.cell == NULL)
+        if (job.cell == EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
@@ -170,7 +171,7 @@ int cli_scripts_panels_show(const CliScriptsPanelsCfg *args)
             .cell = job.cell, .offset = 0ULL, .src = args->rows, .bytes = CLI_SCRIPTS_ROW_AT(args->row_count)});
     }
     job_ring_run(&s_panels_jobs, panels_show_job, &job);
-    if (job.released != NULL)
+    if (job.released != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(job.released, g_scripts_owner);
     }
@@ -208,9 +209,9 @@ static void panels_hide_job(void *context)
 
 void cli_scripts_panels_hide(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_hide_job, &job);
-    if (job.released != NULL)
+    if (job.released != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(job.released, g_scripts_owner);
     }
@@ -226,7 +227,7 @@ static void panels_step_job(void *context)
 
 unsigned int cli_scripts_panels_step(void)
 {
-    ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_step_job, &job);
     return job.result;
 }
@@ -240,14 +241,14 @@ static void panels_count_job(void *context)
 
 unsigned int cli_scripts_panels_count(void)
 {
-    ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_count_job, &job);
     return job.result;
 }
 
 unsigned int cli_scripts_panels_displayed(void)
 {
-    ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 1, 0, 0, NULL};
+    ScriptsPanelsJob job = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 1, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_count_job, &job);
     return job.result;
 }
@@ -265,7 +266,7 @@ static void panels_choose_job(void *context)
 
 void cli_scripts_panels_choose(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_choose_job, &job);
 }
 
@@ -283,7 +284,7 @@ static void panels_title_job(void *context)
 
 int cli_scripts_panels_title(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_title_job, &job);
     return (int)job.result;
 }
@@ -301,12 +302,12 @@ static void panels_parts_job(void *context)
     job->result = job->args->on ? shown->action_count : shown->tab_count;
     memor.cpy(&(MemoriaCfg){.dst = job->args->parts_out,
                             .src = job->args->on ? shown->actions : shown->tabs,
-                            .bytes = (embed_word)job->result * sizeof(CliScriptsPanelPart)});
+                            .bytes = (embed_word)job->result * EMBED_SIZEOF(CliScriptsPanelPart)});
 }
 
 unsigned int cli_scripts_panels_parts(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_parts_job, &job);
     return job.result;
 }
@@ -317,7 +318,7 @@ static void panels_row_job(void *context)
 {
     ScriptsPanelsJob *const job = context;
     const unsigned int rows = (s_displayed < s_panel_count) ? s_panels[s_displayed].rows : 0u;
-    if (job->args == NULL)
+    if (job->args == EMBED_NULL)
     {
         job->result = rows;
         return;
@@ -328,21 +329,21 @@ static void panels_row_job(void *context)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_panels[s_displayed].cell,
                                                                      .offset = CLI_SCRIPTS_ROW_AT(job->args->at),
                                                                      .dst = job->args->row_out,
-                                                                     .bytes = sizeof(CliScriptsPanelRow)});
+                                                                     .bytes = EMBED_SIZEOF(CliScriptsPanelRow)});
         job->args->row_out->focused = job->args->at == s_panels[s_displayed].focused;
     }
 }
 
 unsigned int cli_scripts_panels_rows(void)
 {
-    ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_row_job, &job);
     return job.result;
 }
 
 int cli_scripts_panels_row(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_row_job, &job);
     return (int)job.result;
 }
@@ -372,7 +373,7 @@ static void panels_press_job(void *context)
         }
         CliScriptsPanelRow row;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(at), .dst = &row, .bytes = sizeof(row)});
+            .cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(at), .dst = &row, .bytes = EMBED_SIZEOF(row)});
         const int field = row.type == CLI_SCRIPTS_ROW_FIELD;
         if (field && !focused)
         {
@@ -384,8 +385,8 @@ static void panels_press_job(void *context)
         {
             return;
         }
-        memor.cpy(&(MemoriaCfg){.dst = press->command, .src = row.command, .bytes = sizeof(press->command)});
-        memor.cpy(&(MemoriaCfg){.dst = press->value, .src = row.value, .bytes = sizeof(press->value)});
+        memor.cpy(&(MemoriaCfg){.dst = press->command, .src = row.command, .bytes = EMBED_SIZEOF(press->command)});
+        memor.cpy(&(MemoriaCfg){.dst = press->value, .src = row.value, .bytes = EMBED_SIZEOF(press->value)});
     }
     else
     {
@@ -395,15 +396,15 @@ static void panels_press_job(void *context)
             return;
         }
         const CliScriptsPanelPart *const part = action ? &shown->actions[args->at] : &shown->tabs[args->at];
-        memor.cpy(&(MemoriaCfg){.dst = press->command, .src = part->command, .bytes = sizeof(press->command)});
-        memor.cpy(&(MemoriaCfg){.dst = press->value, .src = part->value, .bytes = sizeof(press->value)});
+        memor.cpy(&(MemoriaCfg){.dst = press->command, .src = part->command, .bytes = EMBED_SIZEOF(press->command)});
+        memor.cpy(&(MemoriaCfg){.dst = press->value, .src = part->value, .bytes = EMBED_SIZEOF(press->value)});
     }
     if (press->command[0] == '\0')
     {
         return;
     }
-    memor.cpy(&(MemoriaCfg){.dst = press->id, .src = shown->id, .bytes = sizeof(press->id)});
-    memor.cpy(&(MemoriaCfg){.dst = press->panel, .src = shown->panel, .bytes = sizeof(press->panel)});
+    memor.cpy(&(MemoriaCfg){.dst = press->id, .src = shown->id, .bytes = EMBED_SIZEOF(press->id)});
+    memor.cpy(&(MemoriaCfg){.dst = press->panel, .src = shown->panel, .bytes = EMBED_SIZEOF(press->panel)});
     s_press_count += 1u;
     job->result = 1u;
     job->start = !s_press_started;
@@ -451,7 +452,7 @@ static void panels_fields_job(void *context)
         return;
     }
     const ScriptsPanel *const shown = &s_panels[found];
-    if (job->fields != NULL)
+    if (job->fields != EMBED_NULL)
     {
         mmgr_line_put(job->fields, "{");
     }
@@ -460,29 +461,29 @@ static void panels_fields_job(void *context)
         CliScriptsPanelRow row;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = shown->cell,
-                                .offset = CLI_SCRIPTS_ROW_AT(at) + offsetof(CliScriptsPanelRow, type),
+                                .offset = CLI_SCRIPTS_ROW_AT(at) + EMBED_OFFSETOF(CliScriptsPanelRow, type),
                                 .dst = &row.type,
-                                .bytes = sizeof(row.type)});
+                                .bytes = EMBED_SIZEOF(row.type)});
         if (row.type != CLI_SCRIPTS_ROW_FIELD)
         {
             continue;
         }
-        if (job->fields != NULL)
+        if (job->fields != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(at), .dst = &row, .bytes = sizeof(row)});
+                .cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(at), .dst = &row, .bytes = EMBED_SIZEOF(row)});
             mmgr_line_put(job->fields, (job->result != 0u) ? "," : "");
             EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = job->fields,
                        .text_bytes = (const unsigned char *)row.name,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = sizeof(row.name)}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = EMBED_SIZEOF(row.name)}));
             mmgr_line_put(job->fields, ":");
             EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = job->fields,
                        .text_bytes = (const unsigned char *)row.detail,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = EMBED_SIZEOF(row.detail)}));
         }
         job->result += 1u;
     }
-    if (job->fields != NULL)
+    if (job->fields != EMBED_NULL)
     {
         mmgr_line_put(job->fields, "}");
     }
@@ -495,11 +496,11 @@ static int panels_fields_gathered(const ScriptsPress *press, char **text_out, un
                                   VerbaLinea *err_msg)
 {
     const CliScriptsPanelsCfg named = {.id = press->id, .panel = press->panel};
-    *text_out = NULL;
+    *text_out = EMBED_NULL;
     *length_out = 0ULL;
     for (;;)
     {
-        ScriptsPanelsJob counted = {&named, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+        ScriptsPanelsJob counted = {&named, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
         job_ring_run(&s_panels_jobs, panels_fields_job, &counted);
         if (counted.result == 0u)
         {
@@ -507,13 +508,13 @@ static int panels_fields_gathered(const ScriptsPress *press, char **text_out, un
         }
         const unsigned long long capacity = ((unsigned long long)counted.result * CLI_SCRIPTS_FIELD_JSON) + 3ULL;
         char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_scripts_owner);
-        if (text == NULL)
+        if (text == EMBED_NULL)
         {
             mmgr_line_put(err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
         }
         VerbaLinea line = mmgr_line_over(text, capacity);
-        ScriptsPanelsJob written = {&named, NULL, NULL, NULL, 0u, 0, 0, 0, &line};
+        ScriptsPanelsJob written = {&named, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, &line};
         job_ring_run(&s_panels_jobs, panels_fields_job, &written);
         if (mmgr_line_ok(&line))
         {
@@ -535,7 +536,7 @@ static void panels_work(void *context)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_press_wake);
         ScriptsPress press;
-        ScriptsPanelsJob taken = {NULL, NULL, NULL, &press, 0u, 0, 0, 0, NULL};
+        ScriptsPanelsJob taken = {EMBED_NULL, EMBED_NULL, EMBED_NULL, &press, 0u, 0, 0, 0, EMBED_NULL};
         job_ring_run(&s_panels_jobs, panels_taken_job, &taken);
         if (taken.result == 0u)
         {
@@ -548,11 +549,11 @@ static void panels_work(void *context)
             return;
         }
         char answer_text[CLI_SCRIPTS_PRESS_ANSWER];
-        VerbaLinea answer = {answer_text, sizeof(answer_text), 0ULL, panels_answer_dropped, NULL, 0ULL};
+        VerbaLinea answer = {answer_text, EMBED_SIZEOF(answer_text), 0ULL, panels_answer_dropped, EMBED_NULL, 0ULL};
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const int valued = press.value[0] != '\0';
-        char *fields = NULL;
+        char *fields = EMBED_NULL;
         unsigned long long fields_length = 0ULL;
         if ((!panels_fields_gathered(&press, &fields, &fields_length, &err_msg) ||
              !EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = press.id, .source = CLI_SCRIPTS_COMMAND,
@@ -571,18 +572,18 @@ static void panels_work(void *context)
 
 int cli_scripts_panels_press(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_press_job, &job);
     if (job.start)
     {
-        s_press_worker = (Thread){panels_work, NULL, 0u};
+        s_press_worker = (Thread){panels_work, EMBED_NULL, 0u};
         if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_press_worker))
         {
-            job_ring_run(&s_panels_jobs, panels_unstarted_job, NULL);
+            job_ring_run(&s_panels_jobs, panels_unstarted_job, EMBED_NULL);
         }
     }
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_press_wake);
-    if (args->keys_out != NULL)
+    if (args->keys_out != EMBED_NULL)
     {
         *args->keys_out = job.keys;
     }
@@ -603,8 +604,8 @@ static int panels_focused_read(CliScriptsPanelRow *row, unsigned int *at)
     {
         return 0;
     }
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(*at), .dst = row, .bytes = sizeof(*row)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(*at), .dst = row, .bytes = EMBED_SIZEOF(*row)});
     return row->type == CLI_SCRIPTS_ROW_FIELD;
 }
 
@@ -612,7 +613,7 @@ static int panels_focused_read(CliScriptsPanelRow *row, unsigned int *at)
 static void panels_focused_written(const CliScriptsPanelRow *row, unsigned int at)
 {
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = s_panels[s_displayed].cell, .offset = CLI_SCRIPTS_ROW_AT(at), .src = row, .bytes = sizeof(*row)});
+        .cell = s_panels[s_displayed].cell, .offset = CLI_SCRIPTS_ROW_AT(at), .src = row, .bytes = EMBED_SIZEOF(*row)});
 }
 
 // The job of a type: the text put after the text of the field that has the keys. A text that does not fit the field
@@ -626,8 +627,9 @@ static void panels_type_job(void *context)
     {
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)});
-    if (length + job->args->size + 1ULL > sizeof(row.detail))
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = EMBED_SIZEOF(row.detail)});
+    if (length + job->args->size + 1ULL > EMBED_SIZEOF(row.detail))
     {
         return;
     }
@@ -646,7 +648,7 @@ void cli_scripts_panels_type(const CliScriptsPanelsCfg *args)
         return;
     }
     const CliScriptsPanelsCfg typed = {.text = args->text, .size = size};
-    ScriptsPanelsJob job = {&typed, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {&typed, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_type_job, &job);
 }
 
@@ -680,9 +682,9 @@ static void panels_key_job(void *context)
             unsigned int type = CLI_SCRIPTS_ROW_HEADING;
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = shown->cell,
-                                    .offset = CLI_SCRIPTS_ROW_AT(next) + offsetof(CliScriptsPanelRow, type),
+                                    .offset = CLI_SCRIPTS_ROW_AT(next) + EMBED_OFFSETOF(CliScriptsPanelRow, type),
                                     .dst = &type,
-                                    .bytes = sizeof(type)});
+                                    .bytes = EMBED_SIZEOF(type)});
             if (type == CLI_SCRIPTS_ROW_FIELD)
             {
                 shown->focused = next;
@@ -694,7 +696,7 @@ static void panels_key_job(void *context)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Backspace", .cap = 16ULL}))
     {
         // the last character's bytes read back: a continuation byte each until its lead byte
-        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)});
+        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = EMBED_SIZEOF(row.detail)});
         const unsigned long long from =
             (length > CLI_SCRIPTS_CHARACTER_MAX) ? length - CLI_SCRIPTS_CHARACTER_MAX : 0ULL;
         while (length > from)
@@ -713,7 +715,7 @@ static void panels_key_job(void *context)
 
 int cli_scripts_panels_key(const CliScriptsPanelsCfg *args)
 {
-    ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
+    ScriptsPanelsJob job = {args, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0, 0, 0, EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_key_job, &job);
     if (job.send)
     {
@@ -737,11 +739,11 @@ static void panels_end_job(void *context)
 
 void cli_scripts_panels_end(void)
 {
-    const CarcerMovableEntry *cells[CLI_SCRIPTS_PANELS] = {NULL};
+    const CarcerMovableEntry *cells[CLI_SCRIPTS_PANELS] = {EMBED_NULL};
     job_ring_run(&s_panels_jobs, panels_end_job, cells);
     for (unsigned int at = 0u; at < CLI_SCRIPTS_PANELS; at += 1u)
     {
-        if (cells[at] != NULL)
+        if (cells[at] != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(cells[at], g_scripts_owner);
         }

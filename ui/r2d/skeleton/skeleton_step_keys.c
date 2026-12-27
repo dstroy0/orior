@@ -75,7 +75,7 @@ int skeleton_step_graph_deleted_called(const SkeletonStepCfg *args)
     }
     args->owns->key_picks->selection[0] = args->state->graph->graph_keys[args->args->at].line;
     args->owns->key_picks->selections = 1u;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
     // a place past the keys of the Dopesheet deletes the selection
     return skeleton_step_sheet_deleted_called(&(SkeletonStepCfg){
         .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.at = REDDO2D_NONE}});
@@ -356,7 +356,7 @@ void skeleton_step_sheet_boxed_called(const SkeletonStepCfg *args)
 {
     args->owns->key_picks->selections = (args->args->adds != 0) ? args->owns->key_picks->selections : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->base, .src = args->owns->key_picks->selection,
-               .bytes = (embed_word)args->owns->key_picks->selections * sizeof(unsigned int));
+               .bytes = (embed_word)args->owns->key_picks->selections * EMBED_SIZEOF(unsigned int));
     args->owns->key_picks->bases = args->owns->key_picks->selections;
     args->owns->dopesheet->boxing = 1;
     // a box without Ctrl takes the place of the kept boxes
@@ -368,7 +368,7 @@ void skeleton_step_sheet_boxed_called(const SkeletonStepCfg *args)
     args->owns->dopesheet->box[1] = args->args->row_place;
     args->owns->dopesheet->box[2] = args->args->place;
     args->owns->dopesheet->box[3] = args->args->row_place;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 void skeleton_step_keys_box_swept(const SkeletonStepCfg *args)
@@ -384,7 +384,7 @@ void skeleton_step_keys_box_swept(const SkeletonStepCfg *args)
     pick.lines_out = args->owns->key_picks->selection;
     pick.ends_out = args->owns->dopesheet->box_ends;
     args->owns->key_picks->selections = r2d_skeleton_sheet_pick.swept(&pick);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 int skeleton_step_keys_replaced(const SkeletonStepCfg *args)
@@ -404,8 +404,8 @@ int skeleton_step_keys_replaced(const SkeletonStepCfg *args)
     const unsigned int first = ((others + take->count) <= R2D_SKELETON_EDITOR_SHEET_KEYS) ? others : 0u;
     args->owns->key_picks->selections =
         first + EMBED_CALL(r2d_skeleton_take.lines, R2dSkeletonTakeCfg, .take_read = take, .lines_out = lines + first);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     return 1;
 }
 
@@ -419,8 +419,8 @@ int skeleton_step_keys_edited(const SkeletonStepCfg *args)
         return 0;
     }
     args->owns->key_picks->selections = count;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     return 1;
 }
 
@@ -432,7 +432,7 @@ int skeleton_step_keys_whole(const SkeletonStepCfg *args)
                    .lines_out = args->owns->key_picks->selection, .lines_count_out = &count))
     {
         args->owns->key_picks->selections = count;
-        job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
     }
     r2d_skeleton_held.released();
     if (!skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
@@ -563,7 +563,7 @@ int skeleton_step_sheet_deleted_called(const SkeletonStepCfg *args)
     r2d_skeleton_held.released();
     args->owns->key_picks->selections = written ? 0u : args->owns->key_picks->selections;
     args->owns->dopesheet->sheet_box_count = written ? 0u : args->owns->dopesheet->sheet_box_count;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
     return written;
 }
 
@@ -578,19 +578,19 @@ int skeleton_step_advanced(const SkeletonStepCfg *args)
         args->owns->playback->played = 0;
         if (left)
         {
-            job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+            job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
         }
         const unsigned long long failed = skeleton_read_physics_failed(&(SkeletonReadCfg){.state = args->state});
         const int swings = skeleton_call_physics_ticked(
             &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .now_ms = args->now_ms});
         if (swings)
         {
-            job_ring_run(args->state->jobs->ring, args->state->jobs->changes_followed, NULL);
+            job_ring_run(args->state->jobs->ring, args->state->jobs->changes_followed, EMBED_NULL);
         }
         // a spring that fails puts a warning beside its constraint in the tree
         if (skeleton_read_physics_failed(&(SkeletonReadCfg){.state = args->state}) != failed)
         {
-            job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+            job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
         }
         return left | swings;
     }
@@ -643,7 +643,7 @@ int skeleton_step_played_called(const SkeletonStepCfg *args)
         (control == R2D_SKELETON_EDITOR_LAST) ? (args->owns->play->span.frames - 1u) : args->owns->play->at;
     // Repeat alone leaves the place on show
     args->owns->playback->part = stops ? 0.0f : args->owns->playback->part;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
     return 1;
 }
 
@@ -651,14 +651,14 @@ void skeleton_step_graph_boxed_called(const SkeletonStepCfg *args)
 {
     args->owns->key_picks->selections = (args->args->adds != 0) ? args->owns->key_picks->selections : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->base, .src = args->owns->key_picks->selection,
-               .bytes = (embed_word)args->owns->key_picks->selections * sizeof(unsigned int));
+               .bytes = (embed_word)args->owns->key_picks->selections * EMBED_SIZEOF(unsigned int));
     args->owns->key_picks->bases = args->owns->key_picks->selections;
     args->owns->graph->plot_boxing = 1;
     args->owns->graph->plot_box[0] = args->args->x;
     args->owns->graph->plot_box[1] = args->args->y;
     args->owns->graph->plot_box[2] = args->args->x;
     args->owns->graph->plot_box[3] = args->args->y;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
 }
 
 int skeleton_step_key_set_called(const SkeletonStepCfg *args)
@@ -690,7 +690,7 @@ int skeleton_step_key_set_called(const SkeletonStepCfg *args)
     return skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
                                                        .owns = args->owns,
                                                        .timelines = tools,
-                                                       .lines = NULL,
+                                                       .lines = EMBED_NULL,
                                                        .lines_count = 0u,
                                                        .drag = R2D_TEXT_ALONE});
 }
@@ -710,7 +710,7 @@ int skeleton_step_key_boned_called(const SkeletonStepCfg *args)
     return skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
                                                        .owns = args->owns,
                                                        .timelines = tools,
-                                                       .lines = NULL,
+                                                       .lines = EMBED_NULL,
                                                        .lines_count = 0u,
                                                        .drag = R2D_TEXT_ALONE});
 }
@@ -723,7 +723,7 @@ static void key_constrained_read(const void *call, const Reddo2dSkeleton *skelet
     unsigned int *const tools = (unsigned int *)context;
     Reddo2dPose *const pose = skeleton_work_pose_shown_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -786,7 +786,7 @@ int skeleton_step_key_constrained_called(const SkeletonStepCfg *args)
     return skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
                                                        .owns = args->owns,
                                                        .timelines = tools,
-                                                       .lines = NULL,
+                                                       .lines = EMBED_NULL,
                                                        .lines_count = 0u,
                                                        .drag = R2D_TEXT_ALONE});
 }
@@ -825,7 +825,7 @@ int skeleton_step_key_changes_called(const SkeletonStepCfg *args)
     return skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
                                                        .owns = args->owns,
                                                        .timelines = tools,
-                                                       .lines = NULL,
+                                                       .lines = EMBED_NULL,
                                                        .lines_count = 0u,
                                                        .drag = R2D_TEXT_ALONE});
 }
@@ -887,11 +887,11 @@ int skeleton_step_sheet_followed(const SkeletonStepCfg *args)
     const unsigned int selected =
         skeleton_work_sheet_selected_named(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     const unsigned int names = args->state->dopesheet->name_count;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     skeleton_act_sheet_selected_found(
         &(SkeletonActCfg){.state = args->state, .owns = args->owns, .count = selected, .names = names});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
     return 1;
 }
 
@@ -960,18 +960,18 @@ void skeleton_step_sheet_setting_turned_called(const SkeletonStepCfg *args)
     if ((args->args->at >= R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) &&
         (args->args->at <= R2D_SKELETON_SETTING_SLOT_PATHS))
     {
-        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     }
     // Sync changes the rows of the Dopesheet and whether the Graph has rows. The settings of the skins change the keys
     // that each of them shows
     if ((args->args->at == R2D_SKELETON_SETTING_SYNC) || (args->args->at == R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ||
         (args->args->at == R2D_SKELETON_SETTING_VIEWPORT_SKIN))
     {
-        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     }
     if (args->args->at == R2D_SKELETON_SETTING_VIEWPORT_SKIN)
     {
-        job_ring_run(args->state->jobs->ring, args->state->jobs->changes_followed, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->changes_followed, EMBED_NULL);
     }
 }
 
@@ -982,7 +982,7 @@ void skeleton_step_sync_viewed(const SkeletonStepCfg *args)
     if (sheeted != args->owns->graph->sync_sheeted)
     {
         args->owns->graph->sync_sheeted = sheeted;
-        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     }
     if (!skeleton_read_synced(&(SkeletonReadCfg){.state = args->state}) || (args->owns->graph->plot[2] <= 0.0f))
     {
@@ -1023,7 +1023,7 @@ unsigned int skeleton_step_animation_made_called(const SkeletonStepCfg *args)
                                                          .key = args->args->key,
                                                          .kind = REDDO2D_TREE_ANIMATION,
                                                          .line = line});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     const unsigned int row = skeleton_call_tree_row_lined(&(SkeletonCallCfg){
         .state = args->state, .kinds = R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ANIMATION), .line_u64 = line});
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_picked, &(R2dSkeletonEditorCfg){.at = row});

@@ -52,7 +52,7 @@ static unsigned int body_read(const char *head, const char *body, char *whole)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = whole, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0u;
     }
@@ -69,7 +69,7 @@ static int key_matches(const char *body_text, unsigned int constraint, unsigned 
 {
     char whole[CHECK_TEXT];
     char ended[CHECK_TEXT];
-    VerbaLinea line = mmgr_line_over(ended, sizeof(ended));
+    VerbaLinea line = mmgr_line_over(ended, EMBED_SIZEOF(ended));
     (void)mmgr_line_put(&line, body_text);
     (void)mmgr_line_put(&line, "end\n");
     (void)mmgr_line_finish(&line);
@@ -91,9 +91,9 @@ static int key_matches(const char *body_text, unsigned int constraint, unsigned 
                                  .animation = CHECK_GO, .constraint = constraint, .timeline = timeline,
                                  .amounts_read = amounts, .frame = 4u, .entries = entries, .entries_count = count,
                                  .entries_room = CHECK_KEYS, .entries_count_out = &count, .text_out = s_text,
-                                 .length = bytes, .text_room = sizeof(s_text), .length_out = &bytes);
+                                 .length = bytes, .text_room = EMBED_SIZEOF(s_text), .length_out = &bytes);
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int lines = 0u;
     const int written =
         keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_text,

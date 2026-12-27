@@ -83,11 +83,11 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     }
     client->ticket += 1u;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea channel = {entry->channel, sizeof(entry->channel), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea channel = {entry->channel, EMBED_SIZEOF(entry->channel), 0ULL};
     mmgr_line_put(&channel, args->message);
     (void)mmgr_line_finish(&channel);
-    VerbaLinea from = {entry->from, sizeof(entry->from), 0ULL};
+    VerbaLinea from = {entry->from, EMBED_SIZEOF(entry->from), 0ULL};
     mmgr_line_put(&from, args->message + channel_end);
     (void)mmgr_line_finish(&from);
     const char *const rest = args->message + from_end + 1ULL;
@@ -132,7 +132,7 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
 // `stamp_out`
 static int client_popped(IpcClient *client, IpcEntry **entry_out, embed_word *stamp_out)
 {
-    void *job = NULL;
+    void *job = EMBED_NULL;
     embed_word seen = 0u;
     // Explicit cast carries the end's address as the pass's entry
     if (!ticket_order_pushed(&client->ring, client->taken, stamp_out) ||
@@ -161,7 +161,7 @@ static void client_read(void *context)
     for (;;)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         unsigned long long size = 0ULL;
         const int read =
             EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &client->end,
@@ -206,7 +206,7 @@ static int client_request(const InterfaceClientCtx *args)
         mmgr_line_put(args->err_msg, command_line_message("interface.interface-s-end-closed"));
         return 0;
     }
-    const unsigned long long wait = 10000ULL + (2000ULL * ((region != NULL) ? (region->length >> 20u) : 0ULL));
+    const unsigned long long wait = 10000ULL + (2000ULL * ((region != EMBED_NULL) ? (region->length >> 20u) : 0ULL));
     const unsigned long long until = clock_milliseconds() + wait;
     for (;;)
     {
@@ -231,10 +231,10 @@ static int client_request(const InterfaceClientCtx *args)
         mmgr_line_put_n(args->err_msg, args->client->answer + 1, args->client->answer_size - 1ULL);
         return 0;
     }
-    if ((delivered != NULL) && (args->client->answer_size > 1ULL))
+    if ((delivered != EMBED_NULL) && (args->client->answer_size > 1ULL))
     {
         *delivered = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->client->answer, .at = 1ULL,
-                                .size = args->client->answer_size, .end = NULL);
+                                .size = args->client->answer_size, .end = EMBED_NULL);
     }
     return 1;
 }
@@ -243,16 +243,16 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
 {
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                  (unsigned char *)s_clients, sizeof(s_clients[0]), &stamp);
-    IpcClient *const client = (place < IPC_CLIENTS) ? &s_clients[place] : NULL;
-    if (client != NULL)
+                                                  (unsigned char *)s_clients, EMBED_SIZEOF(s_clients[0]), &stamp);
+    IpcClient *const client = (place < IPC_CLIENTS) ? &s_clients[place] : EMBED_NULL;
+    if (client != EMBED_NULL)
     {
         s_stamps[place] = stamp;
     }
-    if (client == NULL)
+    if (client == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("interface-client.process-maximum-number-interface"));
-        return NULL;
+        return EMBED_NULL;
     }
     // an end's answer, frame and queued bodies are the buffers of the reader's thread. Thus they stay fixed outside the
     // pool, one set for each end, where they punch no hole in the persistent tier
@@ -264,21 +264,22 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
         client->recv_queue[at].body = client->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
     }
     client->wake = (Wake)WAKE_INIT;
-    memor.set(&(MemoriaCfg){.dst = &client->turnstiles, .val = 0, .bytes = sizeof(client->turnstiles)});
+    memor.set(&(MemoriaCfg){.dst = &client->turnstiles, .val = 0, .bytes = EMBED_SIZEOF(client->turnstiles)});
     // the places of the ring, this client's run of the clients' part of the rings block
-    EmbedTicketRingSlot *const slots = (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
-                                                                                  .part = RINGS_INTERFACE_CLIENTS) +
-                                                                       ((unsigned long long)(client - s_clients) *
-                                                                        IPC_RECV_QUEUE * sizeof(EmbedTicketRingSlot)));
+    EmbedTicketRingSlot *const slots =
+        (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
+                                                   .part = RINGS_INTERFACE_CLIENTS) +
+                                        ((unsigned long long)(client - s_clients) * IPC_RECV_QUEUE *
+                                         EMBED_SIZEOF(EmbedTicketRingSlot)));
     memor.set(&(MemoriaCfg){
-        .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_RECV_QUEUE * sizeof(EmbedTicketRingSlot)});
+        .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_RECV_QUEUE * EMBED_SIZEOF(EmbedTicketRingSlot)});
     EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &client->ring, slots, IPC_RECV_SHIFT);
     client->ticket = 0u;
     client->taken = 0u;
     EMBED_ATOMIC_STORE(&client->answered, 0u);
     EMBED_ATOMIC_STORE(&client->read_state, 1u);
     char hello[NAME_MAX_LEN * 2u];
-    VerbaLinea request = {hello, sizeof(hello), 0ULL};
+    VerbaLinea request = {hello, EMBED_SIZEOF(hello), 0ULL};
     mmgr_line_ch(&request, IPC_TYPE_JOIN);
     mmgr_line_put(&request, args->key);
     mmgr_line_ch(&request, '\0');
@@ -287,7 +288,7 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
         EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = args->address_read, .end = &client->end,
                    .err_msg = args->err_msg) &&
         EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &client->end, .bytes = request.out,
-                   .size = request.at, .region = NULL) &&
+                   .size = request.at, .region = EMBED_NULL) &&
         (EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &client->end, .frame = client->frame,
                     .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = args->err_msg) == IPC_FRAME_READ) &&
         (size != 0ULL);
@@ -296,16 +297,16 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
         mmgr_line_put_n(args->err_msg, client->frame + 1, size - 1ULL);
         joined = 0;
     }
-    VerbaLinea named = {client->name, sizeof(client->name), 0ULL};
+    VerbaLinea named = {client->name, EMBED_SIZEOF(client->name), 0ULL};
     mmgr_line_put_n(&named, client->frame + 1, joined ? (size - 1ULL) : 0ULL);
     (void)mmgr_line_finish(&named);
     client->reader = (Thread){client_read, client};
     if (!joined || !EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &client->reader))
     {
         EMBED_CALL(ipc_internal.close, IpcCtx, .end = &client->end);
-        client->answer = NULL;
+        client->answer = EMBED_NULL;
         ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
-        return NULL;
+        return EMBED_NULL;
     }
     return client;
 }
@@ -324,7 +325,7 @@ void ipc_leave(const IpcClientCfg *args)
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &args->client->wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &args->client->wake);
     }
-    IpcEntry *entry = NULL;
+    IpcEntry *entry = EMBED_NULL;
     embed_word stamp = 0u;
     while (client_popped(args->client, &entry, &stamp))
     {
@@ -335,7 +336,7 @@ void ipc_leave(const IpcClientCfg *args)
         EMBED_CALL(client_released, InterfaceClientCtx, .client = args->client, .stamp = stamp);
     }
     EMBED_CALL(ipc_internal.close, IpcCtx, .end = &args->client->end);
-    args->client->answer = NULL;
+    args->client->answer = EMBED_NULL;
     // the end lies in the table of the ends, at or past its start
     ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[args->client - s_clients]);
 }
@@ -343,12 +344,12 @@ void ipc_leave(const IpcClientCfg *args)
 int ipc_listen(const IpcErrMsgCfg *args)
 {
     char request[NAME_MAX_LEN + 8u];
-    VerbaLinea out = {request, sizeof(request), 0ULL};
+    VerbaLinea out = {request, EMBED_SIZEOF(request), 0ULL};
     mmgr_line_ch(&out, IPC_TYPE_LISTEN);
     mmgr_line_put(&out, args->channel);
     mmgr_line_ch(&out, '\0');
     return EMBED_CALL(client_request, InterfaceClientCtx, .client = args->client, .request = out.out, .size = out.at,
-                      .region = NULL, .delivered = NULL, .err_msg = args->err_msg);
+                      .region = EMBED_NULL, .delivered = EMBED_NULL, .err_msg = args->err_msg);
 }
 
 // What one call of ipc_send works in, a cell of the temporary tier that the call takes and gives back
@@ -368,7 +369,7 @@ static int ipc_send_with(const IpcErrMsgCfg *args, IpcSendCell *cell)
     {
         return 0;
     }
-    VerbaLinea out = {cell->request, sizeof(cell->request), 0ULL};
+    VerbaLinea out = {cell->request, EMBED_SIZEOF(cell->request), 0ULL};
     mmgr_line_ch(&out, IPC_TYPE_SEND);
     mmgr_line_put(&out, args->channel);
     mmgr_line_ch(&out, '\0');
@@ -386,7 +387,7 @@ static int ipc_send_with(const IpcErrMsgCfg *args, IpcSendCell *cell)
     *delivered = 0ULL;
     request = request &&
               EMBED_CALL(client_request, InterfaceClientCtx, .client = args->client, .request = out.out, .size = out.at,
-                         .region = long_body ? &region : NULL, .delivered = delivered, .err_msg = args->err_msg);
+                         .region = long_body ? &region : EMBED_NULL, .delivered = delivered, .err_msg = args->err_msg);
     if (long_body)
     {
         EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &region);
@@ -396,13 +397,13 @@ static int ipc_send_with(const IpcErrMsgCfg *args, IpcSendCell *cell)
 
 int ipc_send(const IpcErrMsgCfg *args)
 {
-    IpcSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
-    if (cell == NULL)
+    IpcSendCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_comms_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = ipc_send_with(args, cell);
     g_platform_guard->buf_release(cell, g_comms_owner);
     return done;
@@ -424,7 +425,7 @@ int ipc_next(const IpcClientCfg *args)
         (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &args->client->wake, .seen = seen,
                          .milliseconds_u64 = until - now);
     }
-    IpcEntry *entry = NULL;
+    IpcEntry *entry = EMBED_NULL;
     if (!client_popped(args->client, &entry, &stamp))
     {
         return 0;

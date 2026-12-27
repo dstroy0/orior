@@ -27,13 +27,13 @@ static int job_ring_one(JobRing *ring)
     ring->taken += 1u;
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &ring->turnstiles, address, &ring->jobs,
                      stamp, &popped, &found);
     // Explicit cast reads the job of the place as the job that its caller pushed
     RingJob *const job = (RingJob *)popped;
-    if (job != NULL)
+    if (job != EMBED_NULL)
     {
         job->run(job->context);
     }

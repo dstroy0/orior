@@ -37,13 +37,13 @@ void test_a_catalog_beside_the_program_adds_a_locale(void)
 {
     char program[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                                .capacity_bytes = sizeof(program)));
+                                .capacity_bytes = EMBED_SIZEOF(program)));
     const unsigned long long separator =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = EMBED_SIZEOF(program)}), .set = "/\\");
     TEST_ASSERT_TRUE(separator != 0ULL);
     char folder[PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
     (void)mmgr_line_put_n(&line, program, (embed_word)(separator - 1ULL));
     mmgr_line_put(&line, "/messages");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
@@ -51,14 +51,14 @@ void test_a_catalog_beside_the_program_adds_a_locale(void)
     cli_unity_file(folder, "qaa.json",
                    "{\"locale\": \"qaa\", \"messages\": {\"editor.no-file\": \"Qaa: no file.\", \"no.such\": \"x\"}}");
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "qaa", .err_msg = &err_msg}));
     TEST_ASSERT_EQUAL_STRING("qaa", messages_tag());
     TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "Qaa: no file."));
     TEST_ASSERT_TRUE(same(command_line_message("macro.recorded"), "Macro recorded."));
     TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "en", .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "No file is open in the editor."));
-    line = (VerbaLinea){folder, sizeof(folder), 0ULL};
+    line = (VerbaLinea){folder, EMBED_SIZEOF(folder), 0ULL};
     (void)mmgr_line_put_n(&line, program, (embed_word)(separator - 1ULL));
     mmgr_line_put(&line, "/messages/qaa.json");
     (void)mmgr_line_finish(&line);
@@ -79,7 +79,7 @@ void test_an_id_that_no_catalog_holds_gives_the_id(void)
 void test_each_name_in_braces_takes_its_value_in_the_order_of_the_text(void)
 {
     char said[256];
-    VerbaLinea out = {said, sizeof(said), 0ULL};
+    VerbaLinea out = {said, EMBED_SIZEOF(said), 0ULL};
     static const char *const names[2] = {"count", "file"};
     static const char *const values[2] = {"3", "main.c"};
     // an ID that no catalog holds reads as its own text. Thus the ID carries the braces
@@ -95,7 +95,7 @@ void test_each_name_in_braces_takes_its_value_in_the_order_of_the_text(void)
 void test_a_brace_that_names_nothing_stays_as_it_is(void)
 {
     char said[256];
-    VerbaLinea out = {said, sizeof(said), 0ULL};
+    VerbaLinea out = {said, EMBED_SIZEOF(said), 0ULL};
     static const char *const names[1] = {"file"};
     static const char *const values[1] = {"main.c"};
     command_line_message_put(&(MessageCfg){
@@ -109,7 +109,7 @@ void test_a_brace_that_names_nothing_stays_as_it_is(void)
 void test_a_name_with_no_text_value_takes_its_number(void)
 {
     char said[256];
-    VerbaLinea out = {said, sizeof(said), 0ULL};
+    VerbaLinea out = {said, EMBED_SIZEOF(said), 0ULL};
     static const char *const names[1] = {"file"};
     static const char *const values[1] = {"main.c"};
     static const char *const number_names[2] = {"count", "file"};
@@ -129,7 +129,7 @@ void test_a_name_with_no_text_value_takes_its_number(void)
 void test_a_value_with_a_size_takes_that_many_bytes(void)
 {
     char said[256];
-    VerbaLinea out = {said, sizeof(said), 0ULL};
+    VerbaLinea out = {said, EMBED_SIZEOF(said), 0ULL};
     static const char *const names[2] = {"key", "file"};
     static const char *const values[2] = {"version = 1", "main.c"};
     static const unsigned long long sizes[2] = {7ULL, MESSAGE_WHOLE};
@@ -142,7 +142,7 @@ void test_a_value_with_a_size_takes_that_many_bytes(void)
 void test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "en-GB", .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(same(messages_tag(), "en"));
     TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "xx-YY", .err_msg = &err_msg}));
@@ -153,7 +153,7 @@ void test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english(vo
 void test_the_system_locale_reads_a_catalog(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "system", .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(same(command_line_message("macro.recorded"), "Macro recorded."));
 }

@@ -52,7 +52,7 @@ embed_word tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2]);
  * @param[in]  first  The first cell.
  * @param[in]  last   The last cell.
  * @param[in]  extra  The steps finer than four points a zero.
- * @param[in]  given  N at the F of cells first and last, where a run of the machine closes over them, or NULL
+ * @param[in]  given  N at the F of cells first and last, where a run of the machine closes over them, or EMBED_NULL
  *                    [BORROWS].
  * @param[out] zeros  The zeros [BORROWS].
  * @note The program stops with a message where N holds one value at fewer than two F. It also stops where the zeros

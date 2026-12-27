@@ -38,7 +38,7 @@ static void parquet_resident_release(void)
     platform_cell_released(resident->member, platform_place_g_program_owner);
     platform_cell_released(resident->footer, platform_place_g_program_owner);
     parquet_column_release(&resident->column);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
 }
 
 // the row group and leaf a member names, `<row group>/<leaf path>` with the row group in decimal and no leading zero
@@ -79,7 +79,7 @@ static char *parquet_copy(const char *text)
     const embed_word size =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
     char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (copy != NULL)
+    if (copy != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = text, .bytes = size);
     }
@@ -89,7 +89,8 @@ static char *parquet_copy(const char *text)
 static int parquet_open(const EngineIngestTools *tools, const char *path, const char *member, EngineError *error)
 {
     ParquetResident *const resident = &s_parquet_resident;
-    if (!PARQUET_CHECK((tools != NULL) && (path != NULL) && (member != NULL), &path, error, ENGINE_ERROR_REQUEST))
+    if (!PARQUET_CHECK((tools != EMBED_NULL) && (path != EMBED_NULL) && (member != EMBED_NULL), &path, error,
+                       ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -103,12 +104,13 @@ static int parquet_open(const EngineIngestTools *tools, const char *path, const 
     }
     parquet_resident_release();
     // the resident member stays until the next member takes its place, across calls: the persistent tier
-    resident->footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter), platform_place_g_program_owner,
+    resident->footer = (ParquetFooter *)platform_cell_taken(EMBED_SIZEOF(ParquetFooter), platform_place_g_program_owner,
                                                             PLATFORM_TIER_PERSISTENT);
     resident->path = parquet_copy(path);
     resident->member = parquet_copy(member);
-    if (!PARQUET_CHECK((resident->footer != NULL) && (resident->path != NULL) && (resident->member != NULL), resident,
-                       error, ENGINE_ERROR_RESOURCE) ||
+    if (!PARQUET_CHECK((resident->footer != EMBED_NULL) && (resident->path != EMBED_NULL) &&
+                           (resident->member != EMBED_NULL),
+                       resident, error, ENGINE_ERROR_RESOURCE) ||
         !parquet_footer_read(tools, path, resident->footer, error))
     {
         parquet_resident_release();
@@ -122,7 +124,7 @@ static int parquet_open(const EngineIngestTools *tools, const char *path, const 
         values->room = resident->footer->footer_bytes + 1ULL;
         values->bytes = (unsigned char *)platform_cell_taken((embed_word)values->room, platform_place_g_program_owner,
                                                              PLATFORM_TIER_PERSISTENT);
-        ok = PARQUET_CHECK(values->bytes != NULL, values, error, ENGINE_ERROR_RESOURCE);
+        ok = PARQUET_CHECK(values->bytes != EMBED_NULL, values, error, ENGINE_ERROR_RESOURCE);
         if (ok)
         {
             EngineFileRange range;
@@ -161,7 +163,7 @@ static unsigned long long parquet_lanes(void)
 
 static void parquet_extent(EngineArrayExtent *extent)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = sizeof(*extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = EMBED_SIZEOF(*extent), .val = 0);
     extent->rank = 1u;
     extent->sizes[0] = parquet_lanes();
     extent->axes[0] = 'x';
@@ -171,11 +173,11 @@ static void parquet_extent(EngineArrayExtent *extent)
 
 long parquet_describe(const EngineDescribeRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return -1L;
     }
-    if (!PARQUET_CHECK(request->extent != NULL, request, request->error, ENGINE_ERROR_REQUEST) ||
+    if (!PARQUET_CHECK(request->extent != EMBED_NULL, request, request->error, ENGINE_ERROR_REQUEST) ||
         !parquet_open(request->tools, request->path, request->member, request->error))
     {
         return -1L;
@@ -194,7 +196,7 @@ static void parquet_side_release(EngineSideBytes *side)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
 }
 
 // the side leaves of the kept member: its byte count, eight bytes little-endian, and the levels of a leaf. Then the
@@ -222,29 +224,30 @@ static int parquet_side_fill(EngineSideBytes *side, EngineError *error)
         named += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PARQUET_SIDE_NAMES[leaf],
                             .cap = PLATFORM_TEXT_TO_TERMINATOR);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
     // the side goes back to the caller, which gives it back through its own release. No call holds that life: the
     // persistent tier
     const embed_word places = (embed_word)leaves + 1u;
     side->pixel_at = (unsigned long long *)platform_cell_cleared(
-        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        places, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->pixel_stored = (unsigned long long *)platform_cell_cleared(
-        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        places, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->byte_start = (unsigned long long *)platform_cell_cleared(
-        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        places, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->bytes = (unsigned char *)platform_cell_taken((embed_word)byte_total + 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_PERSISTENT);
     side->name_start = (unsigned long long *)platform_cell_cleared(
-        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        places, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
         (char *)platform_cell_taken((embed_word)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_crc = (unsigned long long *)platform_cell_cleared(
-        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        places, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_bytes = (unsigned long long *)platform_cell_cleared(
-        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!PARQUET_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
-                           (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
-                           (side->member_crc != NULL) && (side->member_bytes != NULL),
+        places, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (!PARQUET_CHECK((side->pixel_at != EMBED_NULL) && (side->pixel_stored != EMBED_NULL) &&
+                           (side->byte_start != EMBED_NULL) && (side->bytes != EMBED_NULL) &&
+                           (side->name_start != EMBED_NULL) && (side->names != EMBED_NULL) &&
+                           (side->member_crc != EMBED_NULL) && (side->member_bytes != EMBED_NULL),
                        side, error, ENGINE_ERROR_RESOURCE))
     {
         parquet_side_release(side);
@@ -278,12 +281,13 @@ static int parquet_side_fill(EngineSideBytes *side, EngineError *error)
 
 long long parquet_read(const EngineArrayRead *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return -1LL;
     }
     EngineError *const error = request->error;
-    if (!PARQUET_CHECK((request->extent != NULL) && (request->out != NULL), request, error, ENGINE_ERROR_REQUEST) ||
+    if (!PARQUET_CHECK((request->extent != EMBED_NULL) && (request->out != EMBED_NULL), request, error,
+                       ENGINE_ERROR_REQUEST) ||
         !parquet_open(request->tools, request->path, request->member, error))
     {
         return -1LL;
@@ -308,7 +312,7 @@ long long parquet_read(const EngineArrayRead *request)
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out + values->count, .bytes = (embed_word)(total - values->count),
                .val = 0);
-    const int sided = (request->side == NULL) || parquet_side_fill(request->side, error);
+    const int sided = (request->side == EMBED_NULL) || parquet_side_fill(request->side, error);
     parquet_resident_release();
     // the total fits the caller's capacity, a size in memory, and so fits a long long
     return sided ? (long long)total : -1LL;
@@ -316,13 +320,13 @@ long long parquet_read(const EngineArrayRead *request)
 
 unsigned int parquet_members(const EngineIngestTools *tools, const char *path, char ***names)
 {
-    *names = NULL;
+    *names = EMBED_NULL;
     EngineError probe;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = sizeof(probe), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = EMBED_SIZEOF(probe), .val = 0);
     // the footer ends with this call: the temporary tier
     ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(
-        sizeof(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((footer == NULL) || !parquet_footer_read(tools, path, footer, &probe))
+        EMBED_SIZEOF(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((footer == EMBED_NULL) || !parquet_footer_read(tools, path, footer, &probe))
     {
         platform_cell_released(footer, platform_place_g_program_owner);
         return 0u;
@@ -331,13 +335,13 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
     const unsigned int count = 1u + (footer->row_group_count * footer->leaf_count);
     // the list and its names go back to the caller, which gives them back. No call holds that life: the persistent
     // tier
-    char **const listed = (char **)platform_cell_cleared((embed_word)count + 1u, sizeof(char *),
+    char **const listed = (char **)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(char *),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    int ok = (listed != NULL);
+    int ok = (listed != EMBED_NULL);
     if (ok)
     {
         listed[0] = parquet_copy(PARQUET_FOOTER_MEMBER);
-        ok = (listed[0] != NULL);
+        ok = (listed[0] != EMBED_NULL);
     }
     unsigned int at = 1u;
     for (unsigned int group = 0u; ok && (group < footer->row_group_count); group += 1u)
@@ -348,7 +352,7 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
             const embed_word size = 12u + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = footer->leaf[leaf].path,
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR);
             listed[at] = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-            ok = (listed[at] != NULL);
+            ok = (listed[at] != EMBED_NULL);
             if (ok)
             {
                 VerbaLinea formed_line_1 = mmgr_line_over(listed[at], size);
@@ -364,7 +368,7 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
     platform_cell_released(footer, platform_place_g_program_owner);
     if (!ok)
     {
-        for (unsigned int index = 0u; (listed != NULL) && (index < count); index += 1u)
+        for (unsigned int index = 0u; (listed != EMBED_NULL) && (index < count); index += 1u)
         {
             platform_cell_released(listed[index], platform_place_g_program_owner);
         }

@@ -41,8 +41,8 @@ extern "C"
     // a skippable frame has no stream. 0, or -1 where the frame has none or the pool has no room
     long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context);
 
-    // The next `count` bytes of the content into `out`, or past them where `out` is NULL. The answer is the count, or
-    // -1 where the frame ends first or a block is not valid
+    // The next `count` bytes of the content into `out`, or past them where `out` is EMBED_NULL. The answer is the
+    // count, or -1 where the frame ends first or a block is not valid
     long long zstd_stream_read(ZstdStream *stream, unsigned char *out, unsigned long long count);
 
     // The cells of the stream back to the pool
@@ -65,8 +65,8 @@ extern "C"
         unsigned int checksum;
     } ZstdLibzstdRecipe;
     // The bytes `in` as one zstd frame into `out`, as libzstd 1.5.6 writes them under `recipe` with the input whole.
-    // `against`, where not NULL, holds the frame the writer must give, and bytes past it may follow. The writer then
-    // stops at the first block that differs, and `out` may be NULL
+    // `against`, where not EMBED_NULL, holds the frame the writer must give, and bytes past it may follow. The writer
+    // then stops at the first block that differs, and `out` may be EMBED_NULL
     typedef struct
     {
         const unsigned char *in;

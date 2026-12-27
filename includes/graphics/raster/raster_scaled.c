@@ -37,7 +37,7 @@ static void scaled_part(const RasterScaledCfg *args, unsigned int factor, unsign
     }
     // the cut part lies inside the source, and thus each place is not negative
     const unsigned int columns = (unsigned int)(to_x - from_x) * factor;
-    const unsigned long long row_bytes = (unsigned long long)columns * sizeof(Color);
+    const unsigned long long row_bytes = (unsigned long long)columns * EMBED_SIZEOF(Color);
     for (unsigned int y = (unsigned int)from_y; y < (unsigned int)to_y; y += 1u)
     {
         const Color *const from = source->pixels + ((unsigned long long)y * source->width) + (unsigned int)from_x;
@@ -64,8 +64,8 @@ unsigned int raster_scaled(const RasterScaledCfg *args)
 {
     Raster *const target = args->target;
     const Raster *const source = args->source;
-    if ((target->pixels == NULL) || (source->pixels == NULL) || (source->width == 0u) || (source->height == 0u) ||
-        (source->width > target->width) || (source->height > target->height))
+    if ((target->pixels == EMBED_NULL) || (source->pixels == EMBED_NULL) || (source->width == 0u) ||
+        (source->height == 0u) || (source->width > target->width) || (source->height > target->height))
     {
         return 0u;
     }
@@ -75,16 +75,16 @@ unsigned int raster_scaled(const RasterScaledCfg *args)
     const unsigned int left = (target->width - (source->width * factor)) / 2u;
     const unsigned int top = (target->height - (source->height * factor)) / 2u;
     Rect written = {0, 0, 0, 0};
-    if (args->part != NULL)
+    if (args->part != EMBED_NULL)
     {
         scaled_part(args, factor, left, top, &written);
-        if (args->written_out != NULL)
+        if (args->written_out != EMBED_NULL)
         {
             *args->written_out = written;
         }
         return factor;
     }
-    if (args->written_out != NULL)
+    if (args->written_out != EMBED_NULL)
     {
         // a raster's sides are far inside an int
         *args->written_out = (Rect){0, 0, (int)target->width, (int)target->height};
@@ -102,8 +102,9 @@ unsigned int raster_scaled(const RasterScaledCfg *args)
         if (((y - top) % factor) != 0u)
         {
             // the row repeats the row above it, the first row of its square
-            memor.cpy(&(MemoriaCfg){
-                .dst = row, .src = row - target->width, .bytes = (unsigned long long)target->width * sizeof(Color)});
+            memor.cpy(&(MemoriaCfg){.dst = row,
+                                    .src = row - target->width,
+                                    .bytes = (unsigned long long)target->width * EMBED_SIZEOF(Color)});
             continue;
         }
         const Color *const from = source->pixels + ((unsigned long long)((y - top) / factor) * source->width);

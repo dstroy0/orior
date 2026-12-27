@@ -33,14 +33,14 @@ int skeleton_edit_row_called(const SkeletonEditCfg *args)
     const Reddo2dSheet *const sheet = &args->state->viewport->pose_sheet;
     const Raster *const frame = sharp ? &sheet->view_bake.frame : &sheet->pose_bake.frame;
     const int drawn =
-        sharp ? (args->state->sharp->drawn && (sheet->view_bake.cell != NULL)) : args->state->viewport->posed;
+        sharp ? (args->state->sharp->drawn && (sheet->view_bake.cell != EMBED_NULL)) : args->state->viewport->posed;
     const int inside = drawn && (args->args_read->y < frame->height) && (args->args_read->x <= frame->width) &&
                        (args->args_read->width <= (frame->width - args->args_read->x));
     if (inside)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->args_read->out,
                    .src = frame->pixels + ((embed_word)args->args_read->y * frame->width) + args->args_read->x,
-                   .bytes = (embed_word)args->args_read->width * sizeof(Color));
+                   .bytes = (embed_word)args->args_read->width * EMBED_SIZEOF(Color));
     }
     return inside;
 }
@@ -125,7 +125,7 @@ unsigned int skeleton_edit_duplicate_put_called(const SkeletonEditCfg *args)
     {
         // the new skin becomes the pick, and the next read of the tree finds its row
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->picked->skin_picked, .src = read.name,
-                   .bytes = sizeof(read.name));
+                   .bytes = EMBED_SIZEOF(read.name));
         args->owns->picked->skin_row = REDDO2D_NONE;
     }
     return line;
@@ -152,20 +152,20 @@ void skeleton_edit_fold_seen_listed(const SkeletonEditCfg *args)
 
 void skeleton_edit_tree_searched(const SkeletonEditCfg *args)
 {
-    const embed_word room = ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int);
+    const embed_word room = ((embed_word)args->owns->tree->rows + 1u) * EMBED_SIZEOF(unsigned int);
     unsigned int *const matched = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
     // a pool with no room gives no match
     const int reads =
-        (matched == NULL) ||
+        (matched == EMBED_NULL) ||
         EMBED_CALL(r2d_skeleton_tree_search.matched, R2dSkeletonTreeSearchCfg, .rows_read = args->owns->tree->tree,
                    .rows = args->owns->tree->rows, .text = args->owns->tree->search_text,
                    .length = args->owns->tree->search_length, .matched_out = matched, .owner = g_skeleton_owner);
     args->owns->tree->search_wrong = !reads;
     for (unsigned int at = 0u; at < args->owns->tree->rows; at += 1u)
     {
-        args->owns->tree->tree[at].matched = (matched != NULL) ? matched[at] : 0u;
+        args->owns->tree->tree[at].matched = (matched != EMBED_NULL) ? matched[at] : 0u;
     }
-    if (matched != NULL)
+    if (matched != EMBED_NULL)
     {
         g_platform_guard->buf_release(matched, g_skeleton_owner);
     }
@@ -270,7 +270,7 @@ unsigned long long *skeleton_edit_picks_row(const SkeletonEditCfg *args)
             : REDDO2D_NONE;
     if (slot >= REDDO2D_SLOTS)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *args->bit = 1ULL << (slot % 64u);
     return &args->owns->picks->slot_picks[slot / 64u];
@@ -287,13 +287,13 @@ unsigned long long *skeleton_edit_picks_line(const SkeletonEditCfg *args)
             return skeleton_edit_picks_word(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .bone = at});
         }
     }
-    unsigned long long *word = NULL;
-    for (unsigned int row = 0u; (word == NULL) && (row < args->state->tree->rows); row += 1u)
+    unsigned long long *word = EMBED_NULL;
+    for (unsigned int row = 0u; (word == EMBED_NULL) && (row < args->state->tree->rows); row += 1u)
     {
         word = ((unsigned long long)args->state->tree->tree[row].line == args->line_u64)
                    ? skeleton_edit_picks_row(
                          &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .row = row, .bit = args->bit})
-                   : NULL;
+                   : EMBED_NULL;
     }
     return word;
 }
@@ -311,7 +311,7 @@ int skeleton_edit_row_held(const SkeletonEditCfg *args)
     unsigned long long bit = 0ULL;
     const unsigned long long *const word = skeleton_edit_picks_row(
         &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .row = args->row, .bit = &bit});
-    if (word != NULL)
+    if (word != EMBED_NULL)
     {
         return (*word & bit) != 0ULL;
     }
@@ -349,7 +349,7 @@ void skeleton_edit_resize_followed(const SkeletonEditCfg *args)
         {
             args->owns->picked->resize_line = attachment->line;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->picked->resize_name, .src = attachment->name,
-                       .bytes = sizeof(args->owns->picked->resize_name));
+                       .bytes = EMBED_SIZEOF(args->owns->picked->resize_name));
         }
     }
 }
@@ -361,22 +361,23 @@ int skeleton_edit_tree_room_taken(const SkeletonEditCfg *args)
         return 1;
     }
     SkeletonTree *const tree = args->owns->tree;
-    const embed_word row_bytes = sizeof(R2dSkeletonTreeRow) + (3u * sizeof(unsigned int));
+    const embed_word row_bytes = EMBED_SIZEOF(R2dSkeletonTreeRow) + (3u * EMBED_SIZEOF(unsigned int));
     // the rows are R2D_SKELETON_EDITOR_TREE_ROWS at most, far below the range of an unsigned int
     const unsigned int room = args->count + (args->count / 2u);
     // the next read of the rows fills the new cell, and no row stays for it
     tree->rows = 0u;
     tree->seen = 0u;
     char *const cell = skeleton_work_cell_grown(tree->tree, (embed_word)room * row_bytes);
-    tree->tree_room = (cell != NULL) ? room : 0u;
+    tree->tree_room = (cell != EMBED_NULL) ? room : 0u;
     // The rows come first, then the shapes, the places and the rows on show. Each part is at the alignment of an
     // unsigned int
     tree->tree = (R2dSkeletonTreeRow *)(void *)cell;
-    tree->tree_shapes =
-        (cell != NULL) ? (unsigned int *)(void *)(cell + ((embed_word)room * sizeof(R2dSkeletonTreeRow))) : NULL;
-    tree->tree_places = (cell != NULL) ? (tree->tree_shapes + room) : NULL;
-    tree->tree_seen = (cell != NULL) ? (tree->tree_places + room) : NULL;
-    return cell != NULL;
+    tree->tree_shapes = (cell != EMBED_NULL)
+                            ? (unsigned int *)(void *)(cell + ((embed_word)room * EMBED_SIZEOF(R2dSkeletonTreeRow)))
+                            : EMBED_NULL;
+    tree->tree_places = (cell != EMBED_NULL) ? (tree->tree_shapes + room) : EMBED_NULL;
+    tree->tree_seen = (cell != EMBED_NULL) ? (tree->tree_places + room) : EMBED_NULL;
+    return cell != EMBED_NULL;
 }
 
 void skeleton_edit_tree_picks_found(const SkeletonEditCfg *args)

@@ -63,7 +63,7 @@ extern "C"
         unsigned char signature[KSA_SIGNATURE_MAX];
     } KsaApproval;
 
-    // the scheme of `name`, or of the 4 bytes of `tag`: it, or NULL where the table has none
+    // the scheme of `name`, or of the 4 bytes of `tag`: it, or EMBED_NULL where the table has none
     const KsaScheme *ksa_scheme_named(const char *name);
     const KsaScheme *ksa_scheme_tagged(const char *tag);
     // the names of the schemes, one after another with a space between, for the information of a reader

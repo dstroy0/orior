@@ -298,7 +298,7 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
 {
     Reddo2dSkeletonCounts counts;
     *line = 0u;
-    *cell = NULL;
+    *cell = EMBED_NULL;
     const unsigned int counted =
         EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = size, .counts_out = &counts);
     if (counted != REDDO2D_READ)
@@ -308,7 +308,7 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
     *cell = g_platform_guard->temporary_buf_alloc(
         (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_view_owner);
-    if (*cell == NULL)
+    if (*cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -326,7 +326,7 @@ static int sample_copied(const char *folder, const char *file, const char *into)
     path_joined("../spine_samples", folder, "", from);
     path_joined(from, file, "", path);
     unsigned long long size = 0ULL;
-    if (!platform_file_read(path, s_file, sizeof(s_file), &size))
+    if (!platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &size))
     {
         return 0;
     }
@@ -339,7 +339,7 @@ static void page_counted(void *context, unsigned int page, const Raster *raster)
 {
     (void)page;
     // the width of a page widens before the product, which cannot wrap
-    s_page_bytes += (unsigned long long)raster->width * raster->height * sizeof(Color);
+    s_page_bytes += (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color);
     // the context of the bake of the check is the count of its pages
     *(unsigned int *)context += 1u;
 }
@@ -352,12 +352,12 @@ static void sample_baked(const CheckSample *sample, const char *bytes, unsigned 
     char out[PATH_MAX_LEN];
     path_joined(s_root, sample->name, "", out);
     Reddo2dSkeleton skeleton;
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int read_line = 0u;
     const unsigned int read_answer = skeleton_read_back(bytes, size, &skeleton, &cell, &read_line);
     const embed_bool whole =
         (read_answer == REDDO2D_READ) && (skeleton.count.bones != 0u) && (skeleton.count.animations != 0u);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
@@ -381,7 +381,7 @@ static void sample_baked(const CheckSample *sample, const char *bytes, unsigned 
         EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
     }
     char message[REDDO2D_ART_PATH + 256u];
-    VerbaLinea shown = {message, sizeof(message), 0ULL};
+    VerbaLinea shown = {message, EMBED_SIZEOF(message), 0ULL};
     mmgr_line_put(&shown, "the sample ");
     mmgr_line_put(&shown, sample->name);
     mmgr_line_put(&shown, " reads back, cuts its atlas and finds its art: the read gives ");
@@ -421,7 +421,7 @@ static void sample_binary_checked(const CheckSample *sample, const char *folder,
     // the path of a sample ends in `.json`, and `.skel` has as many bytes
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length - 5u, .src = ".skel", .bytes = 5u);
     unsigned long long size = 0ULL;
-    if (!platform_file_read(path, s_file, sizeof(s_file), &size))
+    if (!platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &size))
     {
         return;
     }
@@ -435,13 +435,13 @@ static void sample_binary_checked(const CheckSample *sample, const char *folder,
     const unsigned long long written = platform_text_size(&text);
     const char *const bytes = platform_text_bytes(&text);
     path_joined(out, sample->name, "-binary.skeleton", path);
-    (void)((bytes != NULL) && platform_file_written(path, bytes, written));
+    (void)((bytes != EMBED_NULL) && platform_file_written(path, bytes, written));
     Reddo2dSkeleton skeleton;
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int read_line = 0u;
     // the text of a sample is far below 4 GiB
     const unsigned int read_answer =
-        ((imported == REDDO2D_READ) && (bytes != NULL))
+        ((imported == REDDO2D_READ) && (bytes != EMBED_NULL))
             ? skeleton_read_back(bytes, (unsigned int)written, &skeleton, &cell, &read_line)
             : REDDO2D_UNREAD;
     const embed_bool same =
@@ -449,12 +449,12 @@ static void sample_binary_checked(const CheckSample *sample, const char *folder,
         (skeleton.count.slots == counts->slots) && (skeleton.count.constraints == counts->constraints) &&
         (skeleton.count.skins == counts->skins) && (skeleton.count.attachments == counts->attachments) &&
         (skeleton.count.animations == counts->animations);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
     char message[256u];
-    VerbaLinea shown = {message, sizeof(message), 0ULL};
+    VerbaLinea shown = {message, EMBED_SIZEOF(message), 0ULL};
     mmgr_line_put(&shown, "the binary of the sample ");
     mmgr_line_put(&shown, sample->name);
     mmgr_line_put(&shown, " gives the records of its JSON: the import gives ");
@@ -473,7 +473,7 @@ static void sample_binary_checked(const CheckSample *sample, const char *folder,
 static void samples_checked(void)
 {
     // the samples are a few rows, and so their count fits an unsigned int
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_samples) / sizeof(s_samples[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_samples) / EMBED_SIZEOF(s_samples[0])); at += 1u)
     {
         const CheckSample *const sample = &s_samples[at];
         char out[PATH_MAX_LEN];
@@ -485,7 +485,7 @@ static void samples_checked(void)
         unsigned long long size = 0ULL;
         if (!platform_folder_made(out) || !sample_copied(sample->folder, sample->atlas, out) ||
             !sample_copied(sample->folder, sample->page, out) ||
-            !platform_file_read(path, s_file, sizeof(s_file) - 1u, &size))
+            !platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size))
         {
             continue;
         }
@@ -501,9 +501,9 @@ static void samples_checked(void)
         const unsigned long long written = platform_text_size(&text);
         const char *const bytes = platform_text_bytes(&text);
         path_joined(out, sample->name, ".skeleton", path);
-        (void)((bytes != NULL) && platform_file_written(path, bytes, written));
+        (void)((bytes != EMBED_NULL) && platform_file_written(path, bytes, written));
         char message[256u];
-        VerbaLinea shown = {message, sizeof(message), 0ULL};
+        VerbaLinea shown = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&shown, "the sample ");
         mmgr_line_put(&shown, sample->name);
         mmgr_line_put(&shown, " imports: the import gives ");
@@ -511,8 +511,8 @@ static void samples_checked(void)
         mmgr_line_put(&shown, " at line ");
         mmgr_line_decimal(&shown, line, 1u);
         (void)mmgr_line_finish(&shown);
-        cli_check((imported == REDDO2D_READ) && (bytes != NULL), message);
-        if ((imported == REDDO2D_READ) && (bytes != NULL))
+        cli_check((imported == REDDO2D_READ) && (bytes != EMBED_NULL), message);
+        if ((imported == REDDO2D_READ) && (bytes != EMBED_NULL))
         {
             // the text of a sample is far below 4 GiB
             sample_baked(sample, bytes, (unsigned int)written, images);
@@ -528,9 +528,9 @@ static void samples_checked(void)
 // The PNG file at `path` read through s_file into `raster`, which the caller gives back. The answer of the read
 static unsigned int png_read_back(const char *path, Raster *raster)
 {
-    *raster = (Raster){.pixels = NULL};
+    *raster = (Raster){.pixels = EMBED_NULL};
     unsigned long long size = 0ULL;
-    if (!platform_file_read(path, s_file, sizeof(s_file), &size))
+    if (!platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &size))
     {
         return REDDO2D_NAME_UNKNOWN;
     }
@@ -578,13 +578,13 @@ static const char s_cut_atlas[] = "page.png\n"
 // the pixel at `column` and `row` of `raster`, 0 for a raster that did not read
 static Color pixel_at(const Raster *raster, unsigned int column, unsigned int row)
 {
-    return (raster->pixels != NULL) ? raster->pixels[(row * raster->width) + column] : 0u;
+    return (raster->pixels != EMBED_NULL) ? raster->pixels[(row * raster->width) + column] : 0u;
 }
 
 // the cell of the pixels of `raster` given back, where the read took one
 static void raster_ended(const Raster *raster)
 {
-    if (raster->pixels != NULL)
+    if (raster->pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(raster->pixels, g_view_owner);
     }
@@ -605,7 +605,7 @@ static void cut_checked(void)
               "a name of an image stays in the folder of the art, and each of its folders has a name");
     char bytes[REDDO2D_CHAIN_BYTES];
     char named[REDDO2D_CHAIN_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .val = 'a', .bytes = sizeof(bytes));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .val = 'a', .bytes = EMBED_SIZEOF(bytes));
     bytes[REDDO2D_CHAIN_BYTES - 1u] = '\0';
     cli_check(image_named_as(bytes, bytes), "a name at the bound of a chain stays as it is");
     bytes[0u] = '/';
@@ -631,12 +631,12 @@ static void cut_checked(void)
     // The page of the check is a few dozen bytes as a PNG, far inside s_file. The write puts bytes with no sign, which
     // each char of s_file holds the same
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = CUT_PAGE_WIDTH, .height = CUT_PAGE_HEIGHT,
-                     .raster = &page, .out = (unsigned char *)(void *)s_file, .room = sizeof(s_file), .size_out = &size,
-                     .owner = g_view_owner);
+                     .raster = &page, .out = (unsigned char *)(void *)s_file, .room = EMBED_SIZEOF(s_file),
+                     .size_out = &size, .owner = g_view_owner);
     path_joined(folder, "page.png", "", path);
     (void)platform_file_written(path, s_file, size);
     path_joined(folder, "cut.atlas", "", path);
-    (void)platform_file_written(path, s_cut_atlas, sizeof(s_cut_atlas) - 1u);
+    (void)platform_file_written(path, s_cut_atlas, EMBED_SIZEOF(s_cut_atlas) - 1u);
     path_joined(folder, "cut.json", "", path);
     char refused[REDDO2D_ART_PATH];
     unsigned int line = 0u;
@@ -696,12 +696,12 @@ static unsigned int bytes_imported(const char *file, unsigned int length, const 
                                            .name = name, .text_out = &text, .owner = g_view_owner, .line_out = line);
     const unsigned long long size = platform_text_size(&text);
     const char *const bytes = platform_text_bytes(&text);
-    const unsigned long long kept = (size < (sizeof(s_file) - 1u)) ? size : 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = bytes, .bytes = (bytes != NULL) ? kept : 0ULL);
-    s_file[(bytes != NULL) ? kept : 0ULL] = '\0';
+    const unsigned long long kept = (size < (EMBED_SIZEOF(s_file) - 1u)) ? size : 0ULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = bytes, .bytes = (bytes != EMBED_NULL) ? kept : 0ULL);
+    s_file[(bytes != EMBED_NULL) ? kept : 0ULL] = '\0';
     char out[PATH_MAX_LEN];
     path_joined(s_root, name, ".skeleton", out);
-    (void)platform_file_written(out, s_file, (bytes != NULL) ? kept : 0ULL);
+    (void)platform_file_written(out, s_file, (bytes != EMBED_NULL) ? kept : 0ULL);
     platform_text_ended(&text);
     return answer;
 }
@@ -730,7 +730,7 @@ static void shapes_checked(void)
         cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_file, .other = s_texts[at], .cap = CHECK_FILE),
                   "the text of a fixture is the text of the check");
         Reddo2dSkeleton skeleton;
-        void *cell = NULL;
+        void *cell = EMBED_NULL;
         unsigned int read_line = 0u;
         // the text of a fixture is a few thousand bytes
         const unsigned int text_size =
@@ -738,12 +738,12 @@ static void shapes_checked(void)
         const unsigned int read_answer = (imported == REDDO2D_READ)
                                              ? skeleton_read_back(s_file, text_size, &skeleton, &cell, &read_line)
                                              : REDDO2D_UNREAD;
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             g_platform_guard->buf_release(cell, g_view_owner);
         }
         char message[256];
-        VerbaLinea shown = {message, sizeof(message), 0ULL};
+        VerbaLinea shown = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&shown, "the fixture ");
         mmgr_line_put(&shown, s_names[at]);
         mmgr_line_put(&shown, " imports, and its text reads back: the import gives ");
@@ -765,10 +765,11 @@ static void shapes_checked(void)
 static void binaries_checked(void)
 {
     static const unsigned char *const s_binaries[CHECK_SHAPES] = {s_binary38, s_binary35, s_binary43};
-    static const unsigned int s_sizes[CHECK_SHAPES] = {sizeof(s_binary38), sizeof(s_binary35), sizeof(s_binary43)};
+    static const unsigned int s_sizes[CHECK_SHAPES] = {EMBED_SIZEOF(s_binary38), EMBED_SIZEOF(s_binary35),
+                                                       EMBED_SIZEOF(s_binary43)};
     static const char *const s_names[CHECK_SHAPES] = {"shape38", "shape35", "shape43"};
     static const char *const s_texts[CHECK_SHAPES] = {s_text38, s_text35, s_text43};
-    static char s_changed[sizeof(s_binary38) + sizeof(s_binary35) + sizeof(s_binary43)];
+    static char s_changed[EMBED_SIZEOF(s_binary38) + EMBED_SIZEOF(s_binary35) + EMBED_SIZEOF(s_binary43)];
     for (unsigned int at = 0u; at < CHECK_SHAPES; at += 1u)
     {
         const unsigned int size = s_sizes[at];
@@ -777,7 +778,7 @@ static void binaries_checked(void)
         const char *const file = (const char *)(const void *)s_binaries[at];
         const unsigned int imported = bytes_imported(file, size, s_names[at], &line);
         char message[128];
-        VerbaLinea shown = {message, sizeof(message), 0ULL};
+        VerbaLinea shown = {message, EMBED_SIZEOF(message), 0ULL};
         mmgr_line_put(&shown, "the text of the binary ");
         mmgr_line_put(&shown, s_names[at]);
         mmgr_line_put(&shown, " is the text of its JSON: the import gives ");

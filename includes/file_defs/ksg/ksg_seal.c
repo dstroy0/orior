@@ -24,7 +24,7 @@ static int ksg_joined(const KsgSeal *seal, const unsigned char *left, const unsi
     unsigned char both[2u * KSG_SIGNUM_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = both, .src = left, .bytes = KSG_SIGNUM_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = both + KSG_SIGNUM_BYTES, .src = right, .bytes = KSG_SIGNUM_BYTES);
-    return ksg_signed(seal->node_key, both, sizeof(both), out);
+    return ksg_signed(seal->node_key, both, EMBED_SIZEOF(both), out);
 }
 
 // the line carried sealed as a leaf, passed on and joined with those before it, the line emptied: 1, or 0 where it
@@ -56,7 +56,7 @@ static int ksg_line_sealed(KsgSeal *seal)
 
 int ksg_seal_begun(KsgSeal *seal, KsgLeaf leaf, void *context)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = EMBED_SIZEOF(*seal), .val = 0);
     seal->leaf = leaf;
     seal->context = context;
     seal->whole = obsignatio_host_level_key(OBSIGNATIO_LEVEL_ROW, seal->row_key) &&
@@ -103,7 +103,7 @@ int ksg_seal_ended(KsgSeal *seal, unsigned char *root, unsigned char *trailer)
     (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = rooted, .val = seal->size, .width = MMGR_ENDIAN_64);
     (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = rooted + 8u, .val = KSG_LINE_MAX, .width = MMGR_ENDIAN_64);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rooted + 16u, .src = top, .bytes = KSG_SIGNUM_BYTES);
-    if (!ksg_signed(seal->file_key, rooted, sizeof(rooted), root))
+    if (!ksg_signed(seal->file_key, rooted, EMBED_SIZEOF(rooted), root))
     {
         return 0;
     }
@@ -123,7 +123,7 @@ int ksg_type_sealed(const char *path)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    if ((dot == NULL) || ((slash != NULL) && (slash > dot)) || ((back != NULL) && (back > dot)))
+    if ((dot == EMBED_NULL) || ((slash != EMBED_NULL) && (slash > dot)) || ((back != EMBED_NULL) && (back > dot)))
     {
         return 0;
     }
@@ -135,7 +135,7 @@ int ksg_type_sealed(const char *path)
         return 1;
     }
     static const char *const s_own[] = {".ksg", ".ksa", ".ksk", ".kpk"};
-    for (unsigned int at = 0u; at < (sizeof(s_own) / sizeof(s_own[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_own) / EMBED_SIZEOF(s_own[0])); at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_own[at],
                        .ci = EMBED_FALSE))

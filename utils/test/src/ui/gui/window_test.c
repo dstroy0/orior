@@ -73,8 +73,8 @@
 static WindowWindow s_window;
 static char s_root[PATH_MAX_LEN];
 
-// The frame the window last built for the view on display, read into the checks' buffer for the check, NULL for none.
-// It also goes into the window's editor record, which the window empties at the end of each of its calls
+// The frame the window last built for the view on display, read into the checks' buffer for the check, EMBED_NULL for
+// none. It also goes into the window's editor record, which the window empties at the end of each of its calls
 static const ViewFrame *editor_frame(void)
 {
     char key[NAME_MAX_LEN];
@@ -82,7 +82,7 @@ static const ViewFrame *editor_frame(void)
     const ViewFrame *const frame =
         ((displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
             ? cli_check_frame_last(key)
-            : NULL;
+            : EMBED_NULL;
     EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = frame);
     return frame;
 }
@@ -95,8 +95,8 @@ static unsigned int editor_framed(void)
 }
 
 // A command the check asks of the window through the interface, on a thread of its own, as the command line asks it.
-// The record holds the command, its word, NULL for none, what the window answered, what the ask came to, and whether
-// the answer came.
+// The record holds the command, its word, EMBED_NULL for none, what the window answered, what the ask came to, and
+// whether the answer came.
 typedef struct
 {
     const char *command;
@@ -118,14 +118,14 @@ static void window_ask_run(void *context)
 {
     WindowAsk *const ask = (WindowAsk *)context;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     ask->requested =
         EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = command_line_root(), .menu = "", .command = ask->command,
                    .request = ask->words, .count = ask->count, .answer = &ask->answer, .err_msg = &err_msg);
     // an ask that did not reach the window keeps the reason in place of the answer, for the note of the refusal
     if ((ask->requested <= 0) && (mmgr_line_finish(&err_msg) != 0ULL))
     {
-        VerbaLinea text = {ask->answer.text, sizeof(ask->answer.text), 0ULL};
+        VerbaLinea text = {ask->answer.text, EMBED_SIZEOF(ask->answer.text), 0ULL};
         mmgr_line_put(&text, why);
         (void)mmgr_line_finish(&text);
     }
@@ -217,7 +217,7 @@ static void pulse_run(void *context)
 static int asked_words(const char *command, const char *const *words, unsigned int count)
 {
     s_ask = (WindowAsk){.command = command, .words = words, .count = count};
-    memor.set(&(MemoriaCfg){.dst = &s_stepped, .val = 0, .bytes = sizeof(s_stepped)});
+    memor.set(&(MemoriaCfg){.dst = &s_stepped, .val = 0, .bytes = EMBED_SIZEOF(s_stepped)});
     static Thread s_thread;
     s_thread = (Thread){window_ask_run, &s_ask, PLATFORM_PRIORITY_WORK};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread))
@@ -225,7 +225,7 @@ static int asked_words(const char *command, const char *const *words, unsigned i
         return 0;
     }
     static Thread s_pulse;
-    s_pulse = (Thread){pulse_run, NULL, PLATFORM_PRIORITY_WORK};
+    s_pulse = (Thread){pulse_run, EMBED_NULL, PLATFORM_PRIORITY_WORK};
     EMBED_ATOMIC_STORE(&s_pulse_ended, 0u);
     s_pulse_longest_ms = 0ULL;
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_pulse))
@@ -280,11 +280,11 @@ static int asked_words(const char *command, const char *const *words, unsigned i
     return ran;
 }
 
-// the command `command` with its word `word`, NULL for none, asked of the window through the interface
+// the command `command` with its word `word`, EMBED_NULL for none, asked of the window through the interface
 static int asked(const char *command, const char *word)
 {
     const char *const words[1] = {word};
-    return asked_words(command, words, (word != NULL) ? 1u : 0u);
+    return asked_words(command, words, (word != EMBED_NULL) ? 1u : 0u);
 }
 
 // The tab displayed checked as the printed tab of `command`, whose command ended. Its screen holds `printed`, what the
@@ -293,7 +293,7 @@ static void command_printed_checked(const char *command, const char *printed, co
 {
     const TerminalPanel panel = terminal_tabs_panel();
     char label_text[LABEL_MAX_LEN];
-    VerbaLinea label = {label_text, sizeof(label_text), 0ULL};
+    VerbaLinea label = {label_text, EMBED_SIZEOF(label_text), 0ULL};
     // the tab displayed is a place among the tabs, which an unsigned int counts
     const int ended = (panel.displayed >= 0) &&
                       terminal_tabs_label(&(TerminalTabsCfg){.at = (unsigned int)panel.displayed, .label_out = &label});
@@ -301,25 +301,26 @@ static void command_printed_checked(const char *command, const char *printed, co
     TerminalView view = {0};
     char state[64];
     char screen_text[8192];
-    VerbaLinea screen = {screen_text, sizeof(screen_text), 0ULL};
-    const int read = terminal_tabs_view(&(TerminalTabsCfg){.view = 0u, .out = &view}) && (view.key != NULL) &&
+    VerbaLinea screen = {screen_text, EMBED_SIZEOF(screen_text), 0ULL};
+    const int read = terminal_tabs_view(&(TerminalTabsCfg){.view = 0u, .out = &view}) && (view.key != EMBED_NULL) &&
                      (view.rows != 0u) &&
                      document_lines_read(&(DocumentKeyCfg){.key = view.key,
                                                            .first = view.xterm_line,
                                                            .last = view.xterm_line + view.rows - 1ULL,
                                                            .state = state,
-                                                           .capacity = sizeof(state),
+                                                           .capacity = EMBED_SIZEOF(state),
                                                            .out = &screen});
     (void)mmgr_line_finish(&screen);
-    cli_check(ended &&
-                  cellul.has(&(CatenaFinitaCfg){
-                      .src = label_text, .cap = sizeof(label_text), .other = command, .other_cap = LABEL_MAX_LEN}) &&
-                  read &&
-                  cellul.has(&(CatenaFinitaCfg){
-                      .src = screen_text, .cap = sizeof(screen_text), .other = printed, .other_cap = 64u}) &&
-                  cellul.has(&(CatenaFinitaCfg){
-                      .src = screen_text, .cap = sizeof(screen_text), .other = "[exited ", .other_cap = 8u}),
-              about);
+    cli_check(
+        ended &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = label_text, .cap = EMBED_SIZEOF(label_text), .other = command, .other_cap = LABEL_MAX_LEN}) &&
+            read &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = screen_text, .cap = EMBED_SIZEOF(screen_text), .other = printed, .other_cap = 64u}) &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = screen_text, .cap = EMBED_SIZEOF(screen_text), .other = "[exited ", .other_cap = 8u}),
+        about);
 }
 
 // the key `name` pressed as the system passes it on
@@ -364,7 +365,8 @@ static int file_reads(const char *name, const char *required)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_checks_owner);
-    const int same = (bytes != NULL) && (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
+    const int same = (bytes != EMBED_NULL) &&
+                     (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = required, .bytes = size}) == 0);
     g_platform_guard->buf_release((void *)(embed_word)bytes, (g_checks_owner));
     return same;
@@ -388,7 +390,7 @@ static int tab_opened_by(const char *command, const char *name)
     {
         // The window's notice says why it refused a file.
         char notice_text[PATH_MAX_LEN] = "";
-        const char *const notice = notice_displayed(&(NoticesCfg){.text_out = notice_text}) ? notice_text : NULL;
+        const char *const notice = notice_displayed(&(NoticesCfg){.text_out = notice_text}) ? notice_text : EMBED_NULL;
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -397,7 +399,7 @@ static int tab_opened_by(const char *command, const char *name)
             mmgr_line_put(&engine_note.line, ": displayed ");
             mmgr_line_decimal_signed(&engine_note.line, displayed);
             mmgr_line_put(&engine_note.line, ", notice ");
-            mmgr_line_put(&engine_note.line, (notice != NULL) ? notice : "none");
+            mmgr_line_put(&engine_note.line, (notice != EMBED_NULL) ? notice : "none");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -423,10 +425,10 @@ static void tabs_closed(const char *first, const char *first_text, const char *s
 {
     for (unsigned int asks = 0u; (editor_view_count() != 0u) && (asks < 16u); asks += 1u)
     {
-        (void)asked("close-all", NULL);
+        (void)asked("close-all", EMBED_NULL);
     }
     file_written(first, first_text);
-    if (second != NULL)
+    if (second != EMBED_NULL)
     {
         file_written(second, second_text);
     }
@@ -505,7 +507,7 @@ static int reduce_motion_on(void)
 
 static void saves_checked(void)
 {
-    tabs_closed("saved.txt", "alpha\nbeta\n", NULL, NULL);
+    tabs_closed("saved.txt", "alpha\nbeta\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("saved.txt"), "a file opened through the interface is as the tab displayed");
     cli_check(tab_opened_by("open-file", "saved.txt"), "File… with a path opens that file as the tab displayed");
     cli_check(!changed(0u), "a tab opened is the file as it is");
@@ -515,7 +517,7 @@ static void saves_checked(void)
     cli_check(!changed(0u), "undo back to the text as it opened leaves it unchanged");
     key_pressed("Mod+Y");
     cli_check(changed(0u), "redo changes it again");
-    cli_check(asked("save", NULL), "Save runs through the interface");
+    cli_check(asked("save", EMBED_NULL), "Save runs through the interface");
     cli_check(file_reads("saved.txt", "xalpha\nbeta\n"), "Save writes the text to its file");
     cli_check(!changed(0u), "a tab saved is no longer changed");
     key_pressed("Mod+Z");
@@ -523,10 +525,10 @@ static void saves_checked(void)
     key_pressed("Mod+Y");
     cli_check(!changed(0u), "redo back to the text as saved");
 
-    tabs_closed("crlf.txt", "a\r\nb\r\n", NULL, NULL);
+    tabs_closed("crlf.txt", "a\r\nb\r\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("crlf.txt"), "a file whose lines end in a carriage return opens");
     typed("x");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("crlf.txt", "xa\r\nb\r\n"), "it saves with its carriage returns");
 
     tabs_closed("first.txt", "one\n", "second.txt", "two\n");
@@ -534,7 +536,7 @@ static void saves_checked(void)
     typed("x");
     cli_check(tab_opened("second.txt"), "the second file opens");
     typed("y");
-    cli_check(asked("save-all", NULL), "Save All runs through the interface");
+    cli_check(asked("save-all", EMBED_NULL), "Save All runs through the interface");
     cli_check(file_reads("first.txt", "xone\n") && file_reads("second.txt", "ytwo\n"),
               "Save All writes every changed tab");
     cli_check(!changed(0u) && !changed(1u), "and neither is changed after");
@@ -546,19 +548,19 @@ static void closes_checked(void)
     (void)tab_opened("first.txt");
     (void)tab_opened("second.txt");
     typed("x");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     cli_check(editor_view_count() == 2u, "the changed tab is after the first close");
     cli_check(view_closing(&(ViewAtCfg){.at = 1u}), "and its close waits on a second");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     cli_check(editor_view_count() == 1u, "the second close closes it");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     cli_check(editor_view_count() == 0u, "the tab with no change closes at once");
 
     tabs_closed("first.txt", "one\n", "second.txt", "two\n");
     (void)tab_opened("first.txt");
     (void)tab_opened("second.txt");
     typed("x");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
     cli_check(editor_view_count() == 1u, "Close All closes the unchanged tabs");
     cli_check(view_closing(&(ViewAtCfg){.at = 0u}), "and marks the changed one");
 }
@@ -580,7 +582,7 @@ static void save_rows_checked(void)
 
 static void failed_save_checked(void)
 {
-    tabs_closed("saved.txt", "one\n", NULL, NULL);
+    tabs_closed("saved.txt", "one\n", EMBED_NULL, EMBED_NULL);
     (void)tab_opened("saved.txt");
     typed("x");
     // A folder stands where the file was, and no file takes its place.
@@ -611,7 +613,7 @@ static unsigned long long cells_in_use(unsigned long long *owners)
             cellul.eq(&(CatenaFinitaCfg){.src = mmgr_owner_table[at].name, .other = "comms", .cap = POOL_BYTES});
         const unsigned long long own = logs_asks ? 0ULL : (unsigned long long)mmgr_owner_in_use(&mmgr_owner_table[at]);
         in_use += own;
-        if (owners != NULL)
+        if (owners != EMBED_NULL)
         {
             owners[at] = own;
         }
@@ -784,15 +786,15 @@ static void tiers_moved(const RoundTiers *rounds)
 static void cells_rounds_checked(void)
 {
     static char s_lines[96u * 1024u];
-    VerbaLinea lines = {s_lines, sizeof(s_lines), 0ULL};
-    for (unsigned int line = 0u; mmgr_line_ok(&lines) && (lines.at + 48ULL < sizeof(s_lines)); line += 1u)
+    VerbaLinea lines = {s_lines, EMBED_SIZEOF(s_lines), 0ULL};
+    for (unsigned int line = 0u; mmgr_line_ok(&lines) && (lines.at + 48ULL < EMBED_SIZEOF(s_lines)); line += 1u)
     {
         mmgr_line_put(&lines, "line ");
         mmgr_line_decimal(&lines, line, 1u);
         mmgr_line_put(&lines, " of the rounds' document, held and let go\n");
     }
     (void)mmgr_line_finish(&lines);
-    tabs_closed("rounds.txt", s_lines, NULL, NULL);
+    tabs_closed("rounds.txt", s_lines, EMBED_NULL, EMBED_NULL);
     // The watch gives the tree each file that the checks wrote, and on macOS it can do so after the second round. The
     // rounds start once the tree holds the rounds' document, five seconds at most
     Wake pause = WAKE_INIT;
@@ -817,7 +819,7 @@ static void cells_rounds_checked(void)
         typed("x");
         for (unsigned int asks = 0u; (editor_view_count() != 0u) && (asks < 4u); asks += 1u)
         {
-            (void)asked("close-all", NULL);
+            (void)asked("close-all", EMBED_NULL);
         }
         after_last = cells_settled(s_round_owners[round]);
         tiers_read(&s_round_tiers[round]);
@@ -889,7 +891,7 @@ static void cells_rounds_checked(void)
 static unsigned int row_runs(unsigned int row)
 {
     const ViewFrame *const frame = editor_frame();
-    return ((frame != NULL) && (row < frame->count))
+    return ((frame != EMBED_NULL) && (row < frame->count))
                ? EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = frame->key,
                             .line = frame->row[row].number, .mirrored = 1)
                : 0u;
@@ -917,7 +919,7 @@ static int checks_on(const char *checks);
 // in the frame.
 static void typed_colored_checked(void)
 {
-    tabs_closed("typed.c", "int one(void)\n{\n    return 1;\n}\n", NULL, NULL);
+    tabs_closed("typed.c", "int one(void)\n{\n    return 1;\n}\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("typed.c"), "a C file opens for the typing check");
     cli_check(row_runs_waited(2u, 3000ULL) > 0u, "the walk colors the file's lines");
     cursor_put(2ULL, 4ULL);
@@ -930,12 +932,12 @@ static void typed_colored_checked(void)
     cursor_put(0ULL, 0ULL);
     typed("build/typed.c");
     key_pressed("Enter");
-    cli_check(asked("undo", NULL), "the line break undoes");
-    cli_check(asked("undo", NULL), "the text typed undoes");
-    cli_check(asked("save", NULL) && file_reads("typed.c", "int one(void)\n{\n    xyreturn 1;\n}\n"),
+    cli_check(asked("undo", EMBED_NULL), "the line break undoes");
+    cli_check(asked("undo", EMBED_NULL), "the text typed undoes");
+    cli_check(asked("save", EMBED_NULL) && file_reads("typed.c", "int one(void)\n{\n    xyreturn 1;\n}\n"),
               "text typed at a line's head and a line break after it undo back to the text as it was");
-    (void)asked("close-all", NULL);
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // the runs of the row `row` copied into `words`, `capacity` runs at most, a column then a name a run: how many runs
@@ -962,12 +964,12 @@ static void grammar_held_checked(void)
 {
     const unsigned long long held_bytes = 1536ULL << 10u;
     void *const held = g_platform_guard->temporary_buf_alloc(held_bytes, g_checks_owner);
-    cli_check(held != NULL, "a cell of 1.5 MiB is taken on the thread");
-    tabs_closed("held.c", "int one(void)\n{\n    return 1;\n}\n", NULL, NULL);
+    cli_check(held != EMBED_NULL, "a cell of 1.5 MiB is taken on the thread");
+    tabs_closed("held.c", "int one(void)\n{\n    return 1;\n}\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("held.c"), "a C file opens beside the held cell");
     cli_check(row_runs_waited(2u, 3000ULL) > 0u, "the walk colors the file's lines while the thread holds a cell");
     g_platform_guard->buf_release(held, g_checks_owner);
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 static unsigned long long cells_settled(unsigned long long *owners);
@@ -980,8 +982,8 @@ static void edits_cells_checked(void)
 {
     const unsigned long long capacity = 512ULL << 10u;
     char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_checks_owner);
-    cli_check(text != NULL, "a cell for the large text is taken");
-    if (text == NULL)
+    cli_check(text != EMBED_NULL, "a cell for the large text is taken");
+    if (text == EMBED_NULL)
     {
         return;
     }
@@ -995,7 +997,7 @@ static void edits_cells_checked(void)
         mmgr_line_put(&line, "u; // one line of the large text\n");
     }
     (void)mmgr_line_finish(&line);
-    tabs_closed("large.c", text, NULL, NULL);
+    tabs_closed("large.c", text, EMBED_NULL, EMBED_NULL);
     g_platform_guard->buf_release(text, g_checks_owner);
     cli_check(tab_opened("large.c"), "the large C file opens");
     cli_check(row_runs_waited(2u, 5000ULL) > 0u, "the walk colors it");
@@ -1025,7 +1027,7 @@ static void edits_cells_checked(void)
         for (unsigned int edit = 0u; edit < 10u; edit += 1u)
         {
             typed("x");
-            (void)cells_settled(NULL);
+            (void)cells_settled(EMBED_NULL);
         }
         last = cells_settled(owners_last);
     }
@@ -1056,7 +1058,7 @@ static void edits_cells_checked(void)
         engine_note_written(&engine_note);
     }
     cli_check(last <= first + (64ULL << 10u), "ten edits leave the cells within 64 KiB");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // Return the private `working set` of this process, in bytes, 0 if the system does not say.
@@ -1074,8 +1076,8 @@ static void idle_pages_checked(void)
 {
     const unsigned long long capacity = 512ULL << 10u;
     char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_checks_owner);
-    cli_check(text != NULL, "a cell for the large text is taken");
-    if (text == NULL)
+    cli_check(text != EMBED_NULL, "a cell for the large text is taken");
+    if (text == EMBED_NULL)
     {
         return;
     }
@@ -1089,7 +1091,7 @@ static void idle_pages_checked(void)
         mmgr_line_put(&line, "u; // one line of the large text\n");
     }
     (void)mmgr_line_finish(&line);
-    tabs_closed("large.c", text, NULL, NULL);
+    tabs_closed("large.c", text, EMBED_NULL, EMBED_NULL);
     g_platform_guard->buf_release(text, g_checks_owner);
     cli_check(tab_opened("large.c"), "the large C file opens");
     cli_check(row_runs_waited(2u, 5000ULL) > 0u, "the walk colors it");
@@ -1097,10 +1099,10 @@ static void idle_pages_checked(void)
     {
         cursor_put(10ULL + (edit * 100ULL), 0ULL);
         typed("x");
-        (void)cells_settled(NULL);
+        (void)cells_settled(EMBED_NULL);
     }
-    (void)asked("close-all", NULL);
-    (void)cells_settled(NULL);
+    (void)asked("close-all", EMBED_NULL);
+    (void)cells_settled(EMBED_NULL);
     const unsigned long long before = working_set();
     pool_idle_released();
     const unsigned long long after = working_set();
@@ -1123,7 +1125,7 @@ static void idle_pages_checked(void)
 // as they were before, and the string keeps its color as a string.
 static void retyped_colored_checked(void)
 {
-    tabs_closed("retyped.c", "#include \"a.h\"\nint one;\n", NULL, NULL);
+    tabs_closed("retyped.c", "#include \"a.h\"\nint one;\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("retyped.c"), "a C file with an include opens for the retyping check");
     cli_check(row_runs_waited(0u, 3000ULL) > 0u, "the walk colors the include line");
     unsigned int before[64];
@@ -1142,8 +1144,8 @@ static void retyped_colored_checked(void)
         same = before[at] == after[at];
     }
     cli_check(same, "the line's runs after the quote is typed back are as they were before it was erased");
-    (void)asked("close-all", NULL);
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // One language's sample: the file's name, whose extension names the plugin, and its text. The text has at most
@@ -1237,7 +1239,7 @@ static int sample_runs_same(unsigned int rows, unsigned int before[][2u * WINDOW
 // back. The rows' runs are as they were after every character typed back.
 static void language_sample_checked(const LanguageSample *sample)
 {
-    tabs_closed(sample->name, sample->text, NULL, NULL);
+    tabs_closed(sample->name, sample->text, EMBED_NULL, EMBED_NULL);
     if (!tab_opened(sample->name))
     {
         cli_check(0, sample->name);
@@ -1345,14 +1347,14 @@ static void language_sample_checked(const LanguageSample *sample)
         line += lengths[row] + 1u;
     }
     cli_check(same, sample->name);
-    (void)asked("close-all", NULL);
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // Every language plugin's sample: an edit to a line leaves every line's colors as they were.
 static void languages_colored_checked(void)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_language_samples) / sizeof(s_language_samples[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_language_samples) / EMBED_SIZEOF(s_language_samples[0])); at += 1u)
     {
         language_sample_checked(&s_language_samples[at]);
     }
@@ -1370,7 +1372,7 @@ static int first_run_colored(const char *key)
         unsigned int column = 0u;
         unsigned int name = 0u;
         char text[NAME_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         if (EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = key, .line = 0ULL, .mirrored = 0,
                        .run = 0u, .column = &column, .name = &name) &&
             EMBED_CALL(document_names.read, DocumentNamesCfg, .key = key, .name = name, .out = &line))
@@ -1392,7 +1394,7 @@ static void notebook_colored_checked(void)
                 "{\"cells\":[{\"cell_type\":\"code\",\"execution_count\":null,\"metadata\":{},\"outputs\":[],"
                 "\"source\":[\"import os\"]}],\"metadata\":{\"kernelspec\":{\"display_name\":\"Python 3\","
                 "\"language\":\"python\",\"name\":\"python3\"}},\"nbformat\":4,\"nbformat_minor\":5}\n",
-                NULL, NULL);
+                EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("cells.ipynb"), "cells.ipynb opens as text");
     char key[NAME_MAX_LEN] = "";
     const int displayed = editor_view_displayed();
@@ -1408,7 +1410,7 @@ static void notebook_colored_checked(void)
               "a code cell has the colors of the language of its kernel");
     cli_check(asked_words("tab-open-as", as_text, 2u) && first_run_colored(key),
               "the notebook as text again has the colors of JSON again");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 static void reduce_motion_checked(void)
@@ -1418,7 +1420,7 @@ static void reduce_motion_checked(void)
     cli_check(!reduce_motion_on(), "Reduce Motion is off while neither asks for less motion");
     EMBED_CALL(gui_window_reduced.motion_wish, GuiWindowReducedCfg, .window = &s_window, .reduced = 1);
     cli_check(reduce_motion_on(), "on while the system asks for less motion");
-    (void)asked("reduce-motion", NULL);
+    (void)asked("reduce-motion", EMBED_NULL);
     cli_check(reduce_motion_on(), "turned from on, the saved setting is off and the system's wish still shows");
     EMBED_CALL(gui_window_reduced.motion_wish, GuiWindowReducedCfg, .window = &s_window, .reduced = 0);
     cli_check(!reduce_motion_on(), "the system's wish gone, it is off");
@@ -1428,7 +1430,7 @@ static void reduce_motion_checked(void)
     cli_check(reduce_motion_on(), "on again stays on");
     (void)asked("reduce-motion", "off");
     cli_check(!reduce_motion_on(), "its word off sets it off");
-    (void)asked("reduce-motion", NULL);
+    (void)asked("reduce-motion", EMBED_NULL);
     cli_check(reduce_motion_on(), "with no word it turns from what shows");
     (void)asked("reduce-motion", "off");
 }
@@ -1437,7 +1439,7 @@ static void reduce_motion_checked(void)
 // 1. The cursor goes there. With a line alone, the cursor goes to the line's start.
 static void place_checked(void)
 {
-    tabs_closed("placed.txt", "one\ntwo\nthree\n", NULL, NULL);
+    tabs_closed("placed.txt", "one\ntwo\nthree\n", EMBED_NULL, EMBED_NULL);
     char path[PATH_MAX_LEN];
     tree_path("placed.txt:2:3", path);
     cli_check(asked("file", path), "a path with a line and a column opens through the interface");
@@ -1449,11 +1451,12 @@ static void place_checked(void)
                       .src = displayed_path, .cap = POOL_BYTES, .other = "placed.txt", .other_cap = 11u}),
               "the file of the path before the line and the column is as the tab displayed");
     const ViewFrame *const frame = editor_frame();
-    cli_check((frame != NULL) && (frame->cursor.line == 1ULL) && (frame->cursor.col == 2ULL),
+    cli_check((frame != EMBED_NULL) && (frame->cursor.line == 1ULL) && (frame->cursor.col == 2ULL),
               "the cursor is at the line and the column");
     tree_path("placed.txt:3", path);
     (void)asked("file", path);
-    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 2ULL) && (editor_frame()->cursor.col == 0ULL),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->cursor.line == 2ULL) &&
+                  (editor_frame()->cursor.col == 0ULL),
               "a line alone puts the cursor at the line's start");
 }
 
@@ -1482,7 +1485,7 @@ static int tick_owes_at(unsigned long long now_ms)
 // hides for the second.
 static void caret_checked(void)
 {
-    tabs_closed("first.txt", "one\n", NULL, NULL);
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the caret");
     const unsigned long long typed_ms = clock_milliseconds();
     typed("x");
@@ -1556,8 +1559,8 @@ static void displayed_waited(unsigned int part)
              (clock_milliseconds() < until));
 }
 
-// `command` asked for with `word`, NULL for none, and the window stepped until the command no longer waits for its
-// answer. What the ask gave
+// `command` asked for with `word`, EMBED_NULL for none, and the window stepped until the command no longer waits for
+// its answer. What the ask gave
 static int asked_whole_of(const char *command, const char *word)
 {
     const int answer = asked(command, word);
@@ -1571,7 +1574,7 @@ static int asked_whole_of(const char *command, const char *word)
 
 static int asked_whole(const char *command)
 {
-    return asked_whole_of(command, NULL);
+    return asked_whole_of(command, EMBED_NULL);
 }
 
 // The window stepped until no comparison waits for git, for 20 s at most. A worker reads git, and a step opens the
@@ -1579,7 +1582,7 @@ static int asked_whole(const char *command)
 static void comparison_waited(void)
 {
     const unsigned long long until = clock_milliseconds() + 20000ULL;
-    while (cli_diff_view_reading(&(CliDiffViewSourceErrMsgCfg){.root = NULL}) && (clock_milliseconds() < until))
+    while (cli_diff_view_reading(&(CliDiffViewSourceErrMsgCfg){.root = EMBED_NULL}) && (clock_milliseconds() < until))
     {
         stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
     }
@@ -1589,7 +1592,7 @@ static void comparison_waited(void)
 // and the side. A pointer that moves from the side_menu onto the side's rows arms no hide.
 static void explorer_stays_checked(void)
 {
-    tabs_closed("first.txt", "one\n", NULL, NULL);
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the explorer");
     typed("x");
     cli_check(gui_chrome_record.state()->claim.autohidden, "typing claims the edges");
@@ -1618,7 +1621,7 @@ static void explorer_stays_checked(void)
 static void minimap_lines_checked(void)
 {
     static char s_tall[POOL_BYTES / 4096u];
-    VerbaLinea tall = {s_tall, sizeof(s_tall), 0ULL};
+    VerbaLinea tall = {s_tall, EMBED_SIZEOF(s_tall), 0ULL};
     for (unsigned int line = 0u; line < 3000u; line += 1u)
     {
         mmgr_line_put(&tall, "int line_");
@@ -1626,7 +1629,7 @@ static void minimap_lines_checked(void)
         mmgr_line_put(&tall, ";\n");
     }
     (void)mmgr_line_finish(&tall);
-    tabs_closed("tall.c", s_tall, NULL, NULL);
+    tabs_closed("tall.c", s_tall, EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("tall.c"), "a tall file opens for the map");
     const GuiMinimap *const map = EMBED_CALL(gui_minimap.state, GuiMinimapCfg);
     unsigned long long held_from = 0ULL;
@@ -1650,7 +1653,7 @@ static void minimap_lines_checked(void)
 // right band shows the map. The pointer moved into the text takes it away after the hide's rest.
 static void map_collapses_checked(void)
 {
-    tabs_closed("first.txt", "one\n", NULL, NULL);
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the right edge");
     typed("x");
     cli_check(gui_chrome_record.state()->claim.autohidden, "typing claims the edges");
@@ -1720,7 +1723,7 @@ static int line_start_x(float cell)
     const ViewFrame *const frame = editor_frame();
     const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .split = editor_framed(),
                                   .cell = cell, .scale = s_window.frame.scale);
-    const float slid = (float)((frame != NULL) ? frame->left : 0ULL) * cell;
+    const float slid = (float)((frame != EMBED_NULL) ? frame->left : 0ULL) * cell;
     return (int)(((float)(s_window.frame.editor.x + gutter) - slid -
                   EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->scroll_x) +
                  0.5f);
@@ -1733,15 +1736,15 @@ static int caret_at_cells(float cell, int cells)
     const int x = caret_x();
     const int start = line_start_x(cell);
     const ViewFrame *const frame = editor_frame();
-    const int near = (frame != NULL) && cell_near(x, start, cell, cells);
+    const int near = (frame != EMBED_NULL) && cell_near(x, start, cell, cells);
     if (!near)
     {
         EngineNote engine_note;
         engine_note_begun(&engine_note);
         mmgr_line_put(&engine_note.line, "  caret: cursor ");
-        mmgr_line_decimal(&engine_note.line, (frame != NULL) ? frame->cursor.line : 0ULL, 1u);
+        mmgr_line_decimal(&engine_note.line, (frame != EMBED_NULL) ? frame->cursor.line : 0ULL, 1u);
         mmgr_line_put(&engine_note.line, ":");
-        mmgr_line_decimal(&engine_note.line, (frame != NULL) ? frame->cursor.col : 0ULL, 1u);
+        mmgr_line_decimal(&engine_note.line, (frame != EMBED_NULL) ? frame->cursor.col : 0ULL, 1u);
         mmgr_line_put(&engine_note.line, ", x ");
         mmgr_line_decimal_signed(&engine_note.line, x);
         mmgr_line_put(&engine_note.line, ", start ");
@@ -1762,7 +1765,7 @@ static int caret_at_cells(float cell, int cells)
 static unsigned long long column_offset(unsigned int column)
 {
     const ViewFrame *const frame = editor_frame();
-    return (frame != NULL) ? frame->column_offset[column] : ~0ULL;
+    return (frame != EMBED_NULL) ? frame->column_offset[column] : ~0ULL;
 }
 
 // The window stepped until the column `column` has the offset `cells` or `milliseconds` pass: its offset. The edit of a
@@ -1782,11 +1785,11 @@ static unsigned long long column_offset_waited(unsigned int column, unsigned lon
 
 static void table_checked(void)
 {
-    tabs_closed("grid.tsv", "a\tbb\tc\nxxxx\ty\tz\n", NULL, NULL);
+    tabs_closed("grid.tsv", "a\tbb\tc\nxxxx\ty\tz\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("grid.tsv"), "a tsv file opens as a table");
     const ViewFrame *const frame = editor_frame();
-    cli_check((frame != NULL) && (frame->table == '\t') && (frame->table_quote == 0u) && (frame->column_count == 3u) &&
-                  (frame->column_offset[1] == 5ULL) && (frame->column_offset[2] == 8ULL),
+    cli_check((frame != EMBED_NULL) && (frame->table == '\t') && (frame->table_quote == 0u) &&
+                  (frame->column_count == 3u) && (frame->column_offset[1] == 5ULL) && (frame->column_offset[2] == 8ULL),
               "the frame carries the tab delimiter and three column offsets, the second at cell 5 and the third at 8");
     // a cell's width as the glyphs give it, fractional where the face's advance is
     const float cell =
@@ -1799,7 +1802,7 @@ static void table_checked(void)
               "the caret at the second field's first character is five cells right of the line's start");
     key_pressed("End");
     cli_check(caret_at_cells(cell, 9), "the caret at the line's end is at cell 9");
-    cli_check((editor_frame() != NULL) && (editor_frame()->column_offset[3] == 10ULL),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->column_offset[3] == 10ULL),
               "the offset past the last column is at cell 10");
     // the first key hides the parts at the edges, and the editor moves until their slide rests
     displayed_waited(AUTOHIDE_NONE);
@@ -1930,9 +1933,9 @@ static void tips_checked(void)
     cli_check(!tip->displayed, "a tip waits for the rest on the button");
     stepped_for(TIP_REST_MS + 100ULL);
     cli_check(tip->displayed, "the rest on a tool shows its tip");
-    cli_check((tip->label != NULL) && same(tip->label, command_line_message(cli_view_tools[0].label)),
+    cli_check((tip->label != EMBED_NULL) && same(tip->label, command_line_message(cli_view_tools[0].label)),
               "the tip carries the tool's label");
-    cli_check((tip->keys != NULL) && same(tip->keys, "Ctrl+Shift+E"),
+    cli_check((tip->keys != EMBED_NULL) && same(tip->keys, "Ctrl+Shift+E"),
               "the tip carries the keys of the catalog row of the tool's command");
     // The box's rectangle comes from a drawn frame. The check draws one to read it.
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
@@ -1944,11 +1947,11 @@ static void tips_checked(void)
     moved(minimize.x + (minimize.width / 2), minimize.y + (minimize.height / 2));
     cli_check(!tip->displayed, "the pointer moved onto another button starts the rest again");
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(tip->displayed && (tip->label != NULL) && same(tip->label, "Minimize"),
+    cli_check(tip->displayed && (tip->label != EMBED_NULL) && same(tip->label, "Minimize"),
               "the rest on the minimize control names it");
     const Rect editor = s_window.frame.editor;
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
-    cli_check(!tip->displayed && (tip->label == NULL), "the tip goes as the pointer leaves the button");
+    cli_check(!tip->displayed && (tip->label == EMBED_NULL), "the tip goes as the pointer leaves the button");
     moved(tool.x + (tool.width / 2), tool.y + (tool.height / 2));
     stepped_for(TIP_REST_MS + 100ULL);
     cli_check(tip->displayed, "the tip shows again on the tool");
@@ -1989,8 +1992,8 @@ static void bar_tools_checked(void)
     cli_check(gui_chrome_record.state()->top_menu_tool_pointed == TOP_MENU_TOOL_PREFERENCES,
               "the pointer on the Preferences tool lights it");
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(tip->displayed && (tip->label != NULL) && same(tip->label, "Preferences") && (tip->keys != NULL) &&
-                  same(tip->keys, "Ctrl+,"),
+    cli_check(tip->displayed && (tip->label != EMBED_NULL) && same(tip->label, "Preferences") &&
+                  (tip->keys != EMBED_NULL) && same(tip->keys, "Ctrl+,"),
               "the rest on the Preferences tool names it with its keys");
     pressed_with(x, y, BUTTON_LEFT);
     released_with(x, y, BUTTON_LEFT);
@@ -2032,7 +2035,7 @@ static void floated_window_checked(void)
                .system_scale = SCALE_ONE);
     cli_check((gui_floated.state()->width == 380u) && (gui_floated.state()->height == 640u) &&
                   gui_floated.state()->pending &&
-                  (EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->pixels != NULL),
+                  (EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->pixels != EMBED_NULL),
               "the floated window sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
     unsigned int drawn = 0u;
@@ -2100,12 +2103,12 @@ static void floated_window_checked(void)
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) &&
                   gui_terminal.state()->panel.open,
               "and float terminal again puts it back in the main window's panel");
-    cli_check(asked("float", "terminal") && asked("toggle", NULL) && !gui_terminal.state()->panel.open &&
+    cli_check(asked("float", "terminal") && asked("toggle", EMBED_NULL) && !gui_terminal.state()->panel.open &&
                   (cli_view_panes()->floated == SIDE_MENU_NONE),
               "a closed panel ends the terminal's float");
     if (panel_before)
     {
-        (void)asked("toggle", NULL);
+        (void)asked("toggle", EMBED_NULL);
     }
     // the side and the panel as the check found them
     const char *const side_words[2] = {(side_before >= 0) ? cli_view_tools[side_before].name : "explorer",
@@ -2131,7 +2134,7 @@ static void preferences_window_checked(void)
     cli_check((gui_preferences_record.state()->preferences.width == 900u) &&
                   (gui_preferences_record.state()->preferences.height == 700u) &&
                   gui_preferences_record.state()->pending &&
-                  (EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)->pixels != NULL),
+                  (EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)->pixels != EMBED_NULL),
               "Preferences sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = &s_window);
     unsigned int drawn = 0u;
@@ -2217,7 +2220,8 @@ static void raw_checked(void)
 // pointer command drives.
 static void pointer_checked(void)
 {
-    tabs_closed("pointed.txt", "one two three four five six seven eight nine ten\nsecond line of text\n", NULL, NULL);
+    tabs_closed("pointed.txt", "one two three four five six seven eight nine ten\nsecond line of text\n", EMBED_NULL,
+                EMBED_NULL);
     cli_check(tab_opened("pointed.txt"), "a file of text opens for the pointer");
     const Rect editor = s_window.frame.editor;
     const int text_x = editor.x + (editor.width / 2);
@@ -2243,14 +2247,14 @@ static void pointer_checked(void)
     cli_check(s_window.pointer.shape == POINTER_HAND, "over a tool of the bar the pointer is the hand");
     moved(1, editor.y + (editor.height / 2));
     cli_check(s_window.pointer.shape == POINTER_RESIZE_EW, "on the left border the pointer is the arrow both ways");
-    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot != SIDE_MENU_NONE),
+    cli_check(asked("run-view", EMBED_NULL) && (gui_chrome_record.state()->side_menu.panes->foot != SIDE_MENU_NONE),
               "the Run tool opens its pane at the foot");
     stepped();
     const Rect foot = s_window.frame.terminal;
     moved(foot.x + (foot.width / 2), foot.y);
     cli_check((foot.height > 0) && (s_window.pointer.shape == POINTER_RESIZE_NS),
               "on the foot pane's top line the pointer is the arrow up and down");
-    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("run-view", EMBED_NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "and the Run tool closes its pane again");
     stepped();
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window, .input = LEFT_INPUT());
@@ -2453,12 +2457,13 @@ static void pointer_checked(void)
 // host.
 static void sessions_checked(void)
 {
-    cli_check(asked("sessions", NULL) && answered_is("no sessions"), "with no session the list answers no sessions");
+    cli_check(asked("sessions", EMBED_NULL) && answered_is("no sessions"),
+              "with no session the list answers no sessions");
     cli_check(!asked("session-leave", "nobody") && answered_is("no session is open on nobody"),
               "leaving a host with no session is refused with why");
     char imp[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_IMP",
-                    .value_out = imp, .capacity = sizeof(imp)))
+                    .value_out = imp, .capacity = EMBED_SIZEOF(imp)))
     {
         {
             EngineNote engine_note;
@@ -2469,27 +2474,27 @@ static void sessions_checked(void)
         }
         return;
     }
-    const char *const words[4] = {imp, "sessions", "relay", NULL};
+    const char *const words[4] = {imp, "sessions", "relay", EMBED_NULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_check(
         EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = "self", .words = words, .err_msg = &err_msg),
         "a far end of impero's joins as a host");
     // the join's answer, given through the module since no door command holds it
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     int done = 0;
     while (!EMBED_CALL(cli_sessions.step, CliSessionsCfg, .out = &line, .done = &done))
     {
     }
-    cli_check(asked("sessions", NULL) && answered_is("self"), "the list names the host");
+    cli_check(asked("sessions", EMBED_NULL) && answered_is("self"), "the list names the host");
     const char *const sent[3] = {"help", "telemetry", "on"};
     cli_check(
         asked_words("session-send", sent, 3u) && answered_is("self: "),
         "a command sent to every host reaches this window through its own door and answers under the host's name");
     // The door macros. The door records steps as it runs them, and the sessions replay them on the host. Each pointer
     // step goes on a hand of the sender's name.
-    cli_check(!asked("door-stop", NULL) && answered_is("no macro records"),
+    cli_check(!asked("door-stop", EMBED_NULL) && answered_is("no macro records"),
               "stopping with no recording is refused with why");
     cli_check(asked("door-record", "walk") && answered_is("recording walk"),
               "a door macro starts recording under its name");
@@ -2497,14 +2502,16 @@ static void sessions_checked(void)
     const char *const second[1] = {"click"};
     cli_check(asked_words("pointer", first, 2u) && asked_words("pointer", second, 1u),
               "door commands run as the macro records them");
-    cli_check(asked("door-stop", NULL) && answered_is("walk: 2 steps"), "the recording stops with its steps counted");
-    cli_check(asked("door-macros", NULL) && answered_is("walk: 2 steps"), "the list names the macro and its steps");
+    cli_check(asked("door-stop", EMBED_NULL) && answered_is("walk: 2 steps"),
+              "the recording stops with its steps counted");
+    cli_check(asked("door-macros", EMBED_NULL) && answered_is("walk: 2 steps"),
+              "the list names the macro and its steps");
     EMBED_CALL(window_hands.cut, WindowHandsCfg, .count = 0u);
     const char *const twice[2] = {"walk", "2"};
     cli_check(asked_words("door-send", twice, 2u) && answered_is("4 steps on every host"),
               "the macro replays twice on every host, each step answered before the next goes");
     char machine[PATH_MAX_LEN];
-    VerbaLinea machine_line = {machine, sizeof(machine), 0ULL};
+    VerbaLinea machine_line = {machine, EMBED_SIZEOF(machine), 0ULL};
     (void)platform_machine_name(&machine_line);
     (void)mmgr_line_finish(&machine_line);
     driven_taken();
@@ -2544,11 +2551,11 @@ static void sessions_checked(void)
     }
     cli_check(hand_found && (s_window.pointer.x != 130),
               "the replayed pointer steps drive a hand named for the sender, not the window's own pointer");
-    cli_check(asked("door-forget", "walk") && answered_is("forgot walk") && asked("door-macros", NULL) &&
+    cli_check(asked("door-forget", "walk") && answered_is("forgot walk") && asked("door-macros", EMBED_NULL) &&
                   answered_is("no macros"),
               "a macro forgotten leaves the list empty");
     cli_check(asked("session-leave", "self") && answered_is("left self"), "the host left answers so");
-    cli_check(asked("sessions", NULL) && answered_is("no sessions"), "the list is empty again");
+    cli_check(asked("sessions", EMBED_NULL) && answered_is("no sessions"), "the list is empty again");
 }
 
 // The window's redraws and waits. The window names the deadline that set a wait. It draws the changes again on the
@@ -2557,13 +2564,13 @@ static void sessions_checked(void)
 static void redraws_checked(void)
 {
     // every tab closed first: an editor with the keys holds the claim, and the slide below needs the claim free
-    tabs_closed("first.txt", "one\n", NULL, NULL);
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
     stepped();
     const unsigned long long wait_ms =
-        EMBED_CALL(cli_window_input.timeout_ms, GuiWindowInputCfg, .window_read = &s_window, .input = NULL);
+        EMBED_CALL(cli_window_input.timeout_ms, GuiWindowInputCfg, .window_read = &s_window, .input = EMBED_NULL);
     const unsigned int source = gui_window_timeout_source();
     cli_check((wait_ms == 0ULL) ? (source == GUI_WINDOW_WAKES)
-                                : ((source < GUI_WINDOW_WAKES) && (gui_window_wake_names[source] != NULL)),
+                                : ((source < GUI_WINDOW_WAKES) && (gui_window_wake_names[source] != EMBED_NULL)),
               "the deadline that set the wait is named, and none where the window waits on nothing");
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     (void)gui_redraw.damage_take();
@@ -2585,13 +2592,13 @@ static void redraws_checked(void)
                .time_ms = sent_ms);
     EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = &s_window,
                .time_ms = sent_ms + WINDOW_STAGE_MS);
-    cli_check((gui_chrome_record.state()->stage != NULL) && (gui_chrome_record.state()->stages.count != 0u) &&
+    cli_check((gui_chrome_record.state()->stage != EMBED_NULL) && (gui_chrome_record.state()->stages.count != 0u) &&
                   (s_window.frame.claim.claim == gui_chrome_record.state()->stage->frame.claim.claim),
               "while the claim slides the frame is the stage located at the moment");
     EMBED_CALL(gui_chrome_record.claim_turn, GuiChromeCfg, .on = !gui_chrome_record.state()->claim.autohidden,
                .time_ms = sent_ms + 10000ULL);
     EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = &s_window, .time_ms = now_ms);
-    cli_check((gui_chrome_record.state()->stage == NULL) && (gui_chrome_record.state()->stages.count == 0u) &&
+    cli_check((gui_chrome_record.state()->stage == EMBED_NULL) && (gui_chrome_record.state()->stages.count == 0u) &&
                   gui_redraw.state()->pending,
               "at rest no stage is located and a frame is owed");
     stepped();
@@ -2599,8 +2606,8 @@ static void redraws_checked(void)
 
 static void terminal_menu_checked(void)
 {
-    tabs_closed("first.txt", "one\n", NULL, NULL);
-    cli_check(asked("toggle", NULL), "the terminal opens through the interface");
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
+    cli_check(asked("toggle", EMBED_NULL), "the terminal opens through the interface");
     cli_check(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}), "and takes the keys");
     cli_check(caret_ink_at(clock_milliseconds()) == 0u, "the editor's caret is hidden while the terminal has the keys");
     key_pressed("ContextMenu");
@@ -2620,14 +2627,14 @@ static void terminal_menu_checked(void)
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_MENU, .x = 700, .y = 200});
     cli_check(menus_levels() == 0u, "a right press away from it closes it");
-    (void)asked("toggle", NULL);
+    (void)asked("toggle", EMBED_NULL);
 }
 
 // The tab's menu on a right press is the list's Tab popup at the point. Close is first, Close others is off with one
 // tab open, Close All is third, and a line follows it. It has fourteen rows in all, and Escape closes it.
 static void tab_menu_checked(void)
 {
-    tabs_closed("first.txt", "one\n", NULL, NULL);
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the tab's menu");
     // the tabs row is whole after the pointer rests in the head's band, with the claim on it or off
     moved(400, 2);
@@ -2657,7 +2664,7 @@ static void tab_menu_checked(void)
 // the keys, under no title of the bar. Escape closes it.
 static void editor_menu_checked(void)
 {
-    tabs_closed("first.txt", "one\n", NULL, NULL);
+    tabs_closed("first.txt", "one\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the editor's menu");
     typed("x");
     key_pressed("ContextMenu");
@@ -2699,8 +2706,8 @@ static int choice_saved(const char *name)
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     char chosen_text[NAME_MAX_LEN];
     const char *const chosen = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = "theme.dark", .out = chosen_text, .capacity = sizeof(chosen_text)});
-    const int named = (chosen != NULL) && same(chosen, name);
+        .entries = &entries, .key = "theme.dark", .out = chosen_text, .capacity = EMBED_SIZEOF(chosen_text)});
+    const int named = (chosen != EMBED_NULL) && same(chosen, name);
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     return named;
 }
@@ -2711,10 +2718,11 @@ static int choice_saved(const char *name)
 // of its own, takes its icon off, and deletes it. The themes and the choice are in the home's state.
 static void themes_checked(void)
 {
-    cli_check((themes_now()->cell != NULL) && (themes_now()->count == 0u) && (cli_theme_commands_state()->chosen == 0u),
+    cli_check((themes_now()->cell != EMBED_NULL) && (themes_now()->count == 0u) &&
+                  (cli_theme_commands_state()->chosen == 0u),
               "the window starts on the scheme's own colors with no themes");
     const Color accent = s_window.palette->signal;
-    cli_check(asked("theme-new", NULL), "theme-new runs through the interface");
+    cli_check(asked("theme-new", EMBED_NULL), "theme-new runs through the interface");
     cli_check((themes_now()->count == 1u) && (cli_theme_commands_state()->chosen == 0u) &&
                   same(theme_at(0u)->name, "Dark 2"),
               "a theme from the scheme's colors is named after it and chosen");
@@ -2738,19 +2746,20 @@ static void themes_checked(void)
                              .name = "accent", .color_pointer = &set) &&
                   (set == FORMATS_RGB(0x10u, 0x20u, 0x30u)),
               "theme-color sets the palette's color in the theme and the window");
-    cli_check(asked("theme-export", NULL), "theme-export runs");
+    cli_check(asked("theme-export", EMBED_NULL), "theme-export runs");
     char clipboard_text[8192];
-    VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
+    VerbaLinea clipboard = {clipboard_text, EMBED_SIZEOF(clipboard_text), 0ULL};
     (void)command_line_clipboard_text_read(&(Ctx){.text_verba_linea_pointer = &clipboard});
     (void)mmgr_line_finish(&clipboard);
-    cli_check(
-        cellul.has(&(CatenaFinitaCfg){
-            .src = clipboard_text, .other = "\"name\": \"Night\"", .cap = sizeof(clipboard_text), .other_cap = 16u}) &&
-            cellul.has(&(CatenaFinitaCfg){.src = clipboard_text,
-                                          .other = "\"accent\": \"#102030\"",
-                                          .cap = sizeof(clipboard_text),
-                                          .other_cap = 20u}),
-        "the clipboard holds the theme as text");
+    cli_check(cellul.has(&(CatenaFinitaCfg){.src = clipboard_text,
+                                            .other = "\"name\": \"Night\"",
+                                            .cap = EMBED_SIZEOF(clipboard_text),
+                                            .other_cap = 16u}) &&
+                  cellul.has(&(CatenaFinitaCfg){.src = clipboard_text,
+                                                .other = "\"accent\": \"#102030\"",
+                                                .cap = EMBED_SIZEOF(clipboard_text),
+                                                .other_cap = 20u}),
+              "the clipboard holds the theme as text");
     cli_check(asked("theme-choose", "Dark") && (cli_theme_commands_state()->chosen == 1u) &&
                   (s_window.palette->signal == accent),
               "theme-choose Dark puts the scheme's colors back");
@@ -2758,7 +2767,7 @@ static void themes_checked(void)
                   (s_window.palette->signal == FORMATS_RGB(0x10u, 0x20u, 0x30u)) && choice_saved("Night"),
               "theme-choose by name positions the theme's colors again");
     cli_check(!asked("theme-choose", "Nowhere"), "a name no theme has is refused");
-    cli_check(asked("theme-import", NULL) && (themes_now()->count == 2u) &&
+    cli_check(asked("theme-import", EMBED_NULL) && (themes_now()->count == 2u) &&
                   (cli_theme_commands_state()->chosen == 1u) && same(theme_at(1u)->name, "Night 2") &&
                   (theme_at(1u)->icons == 1u) &&
                   EMBED_CALL(cli_themes_at_color.color_get, CliThemesAtColorCfg, .themes = themes_now(), .at = 1u,
@@ -2767,7 +2776,7 @@ static void themes_checked(void)
               "theme-import reads the clipboard's theme in under a free name and chooses it");
     cli_check(asked("theme-icon-remove", "*.txt") && (theme_at(1u)->icons == 0u),
               "theme-icon-remove takes the icon off the chosen theme");
-    cli_check(asked("theme-delete", NULL) && (themes_now()->count == 1u) &&
+    cli_check(asked("theme-delete", EMBED_NULL) && (themes_now()->count == 1u) &&
                   (cli_theme_commands_state()->chosen == 1u) && (s_window.palette->signal == accent),
               "theme-delete takes the chosen theme out and goes back to the scheme's colors");
     char folder[PATH_MAX_LEN];
@@ -2776,15 +2785,15 @@ static void themes_checked(void)
     char retained_text[4096];
     char chosen_text[NAME_MAX_LEN];
     const char *const retained = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = "themes", .out = retained_text, .capacity = sizeof(retained_text)});
+        .entries = &entries, .key = "themes", .out = retained_text, .capacity = EMBED_SIZEOF(retained_text)});
     const char *const chosen = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = "theme.dark", .out = chosen_text, .capacity = sizeof(chosen_text)});
+        .entries = &entries, .key = "theme.dark", .out = chosen_text, .capacity = EMBED_SIZEOF(chosen_text)});
     cli_check(
-        (retained != NULL) &&
+        (retained != EMBED_NULL) &&
             cellul.has(&(CatenaFinitaCfg){.src = retained, .other = "\"Night\"", .cap = POOL_BYTES, .other_cap = 8u}) &&
             !cellul.has(&(CatenaFinitaCfg){.src = retained, .other = "Night 2", .cap = POOL_BYTES, .other_cap = 8u}),
         "the home's state retains the themes as they are");
-    cli_check((chosen != NULL) && same(chosen, "Dark"), "and the choice");
+    cli_check((chosen != EMBED_NULL) && same(chosen, "Dark"), "and the choice");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
@@ -2815,8 +2824,8 @@ static void theme_image_checked(void)
         0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
     char path[PATH_MAX_LEN];
     tree_path("red.png", path);
-    (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_red, .size = sizeof(s_red),
-                     .fresh = 1);
+    (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_red,
+                     .size = EMBED_SIZEOF(s_red), .fresh = 1);
     file_written("not.png", "no image\n");
     const Color ground = editor_corner();
     const unsigned int before = themes_now()->count;
@@ -2843,11 +2852,11 @@ static void theme_image_checked(void)
                       .src = theme_at(before)->image, .other = "red.png", .cap = CLI_THEME_IMAGE, .other_cap = 8u}) &&
                   (EMBED_CALL(gui_theme_image.raster, ThemeImageCfg)->width == 2u),
               "a file that is no PNG, or is not there, is refused and the theme keeps its image");
-    cli_check(asked("theme-image-remove", NULL) && (theme_at(before)->image[0] == '\0') &&
-                  (EMBED_CALL(gui_theme_image.raster, ThemeImageCfg)->pixels == NULL),
+    cli_check(asked("theme-image-remove", EMBED_NULL) && (theme_at(before)->image[0] == '\0') &&
+                  (EMBED_CALL(gui_theme_image.raster, ThemeImageCfg)->pixels == EMBED_NULL),
               "theme-image-remove takes the image off and gives its pages back");
     cli_check(editor_corner() == ground, "the frame draws the ground alone again");
-    cli_check(asked("theme-delete", NULL) && (themes_now()->count == before), "the theme of the check goes");
+    cli_check(asked("theme-delete", EMBED_NULL) && (themes_now()->count == before), "the theme of the check goes");
 }
 
 // 1 where the tab `at` has the group `name`, empty for none, and the fold `folded`
@@ -2903,7 +2912,7 @@ static void groups_checked(void)
                   asked_words("group-fold", pair_on, 2u) && grouped(1u, "pair", 1),
               "group-fold off and on set the fold");
     char key[PATH_MAX_LEN + 32u];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, "window.session.");
     mmgr_line_put(&keyed, command_line_root());
     (void)mmgr_line_finish(&keyed);
@@ -2915,7 +2924,7 @@ static void groups_checked(void)
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     for (unsigned int asks = 0u; (editor_view_count() != 0u) && (asks < 16u); asks += 1u)
     {
-        (void)asked("close-all", NULL);
+        (void)asked("close-all", EMBED_NULL);
     }
     view_session_restore(command_line_root(), &entries, gui_given.state()->rows, gui_given.state()->columns);
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
@@ -2938,7 +2947,7 @@ static void groups_checked(void)
               "group-rename to a group that is there puts the tabs after that group's own");
     cli_check(asked("group-close", "x") && (editor_view_count() == 1u) && tab_is(0u, "group_a.txt"),
               "group-close closes the group's tabs");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // whether the View menu's row `label` shows checked
@@ -2962,16 +2971,16 @@ static void bookmarks_checked(void)
 {
     file_written("bookmarked.txt", "one\ntwo\n");
     cli_check(tab_opened("bookmarked.txt"), "the file to bookmark opens");
-    cli_check(asked("bookmark", NULL) &&
+    cli_check(asked("bookmark", EMBED_NULL) &&
                   EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "bookmarked.txt", .line = 0u),
               "Toggle Bookmark bookmarks the cursor's line");
-    cli_check(asked("bookmarks", NULL) && (menus_levels() != 0u) && (menus_own_count() == 1u),
+    cli_check(asked("bookmarks", EMBED_NULL) && (menus_levels() != 0u) && (menus_own_count() == 1u),
               "Bookmarks lists it in a menu of one row");
     menus_close(&(MenusCfg){.level = 0u});
-    cli_check(asked("bookmark", NULL) &&
+    cli_check(asked("bookmark", EMBED_NULL) &&
                   !EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "bookmarked.txt", .line = 0u),
               "Toggle Bookmark again lets it go");
-    cli_check(asked("bookmarks", NULL) && (menus_levels() == 0u) && !command_line_notice_failed(),
+    cli_check(asked("bookmarks", EMBED_NULL) && (menus_levels() == 0u) && !command_line_notice_failed(),
               "Bookmarks with none opens no menu and says so");
 }
 
@@ -2981,7 +2990,7 @@ static unsigned int folds_closed(void)
     stepped();
     const ViewFrame *const frame = editor_frame();
     unsigned int closed = 0u;
-    for (unsigned int at = 0u; (frame != NULL) && (at < frame->folds); at += 1u)
+    for (unsigned int at = 0u; (frame != EMBED_NULL) && (at < frame->folds); at += 1u)
     {
         closed += frame->fold[at].closed ? 1u : 0u;
     }
@@ -2994,8 +3003,8 @@ static void fold_all_checked(void)
 {
     file_written("folded.c", "int f(void)\n{\n    if (1)\n    {\n        g();\n    }\n}\n");
     cli_check(tab_opened("folded.c"), "the file to fold opens");
-    cli_check(asked("fold-all", NULL) && (folds_closed() != 0u), "Fold All closes the file's folds");
-    cli_check(asked("unfold-all", NULL) && (folds_closed() == 0u), "Unfold All opens them");
+    cli_check(asked("fold-all", EMBED_NULL) && (folds_closed() != 0u), "Fold All closes the file's folds");
+    cli_check(asked("unfold-all", EMBED_NULL) && (folds_closed() == 0u), "Unfold All opens them");
     // the keys of two strokes run the same commands
     key_pressed("Mod+K");
     key_pressed("Mod+0");
@@ -3009,7 +3018,7 @@ static void fold_all_checked(void)
 // names the command and the words that it needs
 static void attach_address_checked(void)
 {
-    const int ran = asked("attach-address", NULL);
+    const int ran = asked("attach-address", EMBED_NULL);
     char notice[PATH_MAX_LEN] = "";
     const int noticed = notice_displayed(&(NoticesCfg){.text_out = notice});
     cli_check(!ran && noticed && command_line_notice_failed(), "attach-address with no words refuses with a notice");
@@ -3075,7 +3084,7 @@ static void side_tabs_checked(void)
                   state_saved("side-tabs", "false") && (frame->editor.y == frame->tabs.y + frame->tabs.height) &&
                   (frame->editor.x == frame->tabs.x),
               "side-tabs off puts the row back over the editor");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // the bar's title `at` and its menu's list
@@ -3098,15 +3107,15 @@ static unsigned int bar_title_at(const char *title)
     return titles;
 }
 
-// orior's menus.json written to read `text`, or taken away where `text` is NULL, and read again by the window
+// orior's menus.json written to read `text`, or taken away where `text` is EMBED_NULL, and read again by the window
 static void reader_menus_written(const char *text)
 {
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)path_err_msg_type_internal.home_menus(&(PathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg});
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = text,
                          .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .fresh = 1);
@@ -3165,7 +3174,7 @@ static void reader_menus_checked(void)
               "a command that the catalog has not says so, and the reader cannot choose it");
     menus_close(&(MenusCfg){.level = 0u});
     CommandLineItem tool;
-    const char *icon = NULL;
+    const char *icon = EMBED_NULL;
     cli_check((EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u) == 1u) &&
                   EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = 0u, .item = &tool, .icon_out = &icon) &&
                   same(tool.command, "save") && same(icon, "S"),
@@ -3187,25 +3196,26 @@ static void reader_menus_checked(void)
     cli_check(command_line_notice_failed(), "a file that is no JSON says why");
     cli_check((bar_title_at("Run") < menu_titles()) && (bar_title_at("Mine") == menu_titles()),
               "and orior's menus stay");
-    reader_menus_written(NULL);
+    reader_menus_written(EMBED_NULL);
     cli_check((menu_titles() == before) && (bar_title_at("Run") < before) &&
                   (EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u) == 0u) && !frame->tool_row_shown,
               "with no file, orior's menus are back and the toolbar's row goes");
     // the file that File, Menus and Toolbar opens in the reader's own program, which a check does not start
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long size = 0ULL;
     const int made = EMBED_CALL(reader_menus.file, ReaderMenusCfg, .path_out = path, .err_msg = &err_msg);
     const unsigned char *const bytes = made ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                          .size_pointer = &size, .owner = g_checks_owner)
-                                            : NULL;
-    cli_check((bytes != NULL) &&
-                  (cellul.find(&(CatenaFinitaCfg){
-                       .src = (const char *)bytes, .cap = size, .other = "\"toolbar\"", .other_cap = 16ULL}) != NULL),
-              "the menus' file is made with its note and its parts");
+                                            : EMBED_NULL;
+    cli_check(
+        (bytes != EMBED_NULL) &&
+            (cellul.find(&(CatenaFinitaCfg){
+                 .src = (const char *)bytes, .cap = size, .other = "\"toolbar\"", .other_cap = 16ULL}) != EMBED_NULL),
+        "the menus' file is made with its note and its parts");
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
-    reader_menus_written(NULL);
+    reader_menus_written(EMBED_NULL);
 }
 
 // The sticky rows stop short of the controls' pane. The check places the view inside a long function with the edges
@@ -3214,7 +3224,7 @@ static void reader_menus_checked(void)
 static void sticky_notch_checked(void)
 {
     static char s_long[8192];
-    VerbaLinea text = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea text = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&text, "void one(void)\n{\n");
     for (unsigned int line = 0u; line < 200u; line += 1u)
     {
@@ -3224,14 +3234,14 @@ static void sticky_notch_checked(void)
     }
     mmgr_line_put(&text, "}\n");
     (void)mmgr_line_finish(&text);
-    tabs_closed("long.c", s_long, NULL, NULL);
+    tabs_closed("long.c", s_long, EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("long.c"), "a long function opens for the sticky rows");
     char path[PATH_MAX_LEN];
     tree_path("long.c:120", path);
     cli_check(asked("file", path), "the view is placed inside the function");
     typed("x");
     stepped_for(AUTOHIDE_ANIMATION_MS + 100ULL);
-    cli_check(gui_chrome_record.state()->claim.autohidden && (editor_frame() != NULL) &&
+    cli_check(gui_chrome_record.state()->claim.autohidden && (editor_frame() != EMBED_NULL) &&
                   (editor_frame()->stickies == 1u),
               "typing claims the edges and the function's head is the one sticky row");
     cli_check(EMBED_CALL(cli_window_input.timeout_ms, GuiWindowInputCfg, .window_read = &s_window) != 0ULL,
@@ -3267,11 +3277,12 @@ static void sticky_notch_checked(void)
     pressed_with(editor.x + 60, editor.y + line_height - 2, BUTTON_LEFT);
     released_with(editor.x + 60, editor.y + line_height - 2, BUTTON_LEFT);
     const unsigned long long scrolled_until = clock_milliseconds() + 1000ULL;
-    while ((clock_milliseconds() < scrolled_until) && ((editor_frame() == NULL) || (editor_frame()->top != pinned)))
+    while ((clock_milliseconds() < scrolled_until) &&
+           ((editor_frame() == EMBED_NULL) || (editor_frame()->top != pinned)))
     {
         stepped_for(20ULL);
     }
-    cli_check((editor_frame() != NULL) && (editor_frame()->top == pinned),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->top == pinned),
               "a press on the sticky row puts its line at the view's top");
 }
 
@@ -3298,7 +3309,8 @@ static void solo_checked(void)
     cli_check(asked("solo", "terminal") && (frame->solo == FRAME_SOLO_FOOT) && gui_terminal.state()->panel.open &&
                   (frame->terminal.height == frame->inside.height) && (frame->editor.height == 0),
               "solo terminal makes the panel take the whole inside");
-    cli_check(asked("solo", NULL) && (frame->solo == FRAME_SOLO_OFF) && (frame->terminal.height < frame->inside.height),
+    cli_check(asked("solo", EMBED_NULL) && (frame->solo == FRAME_SOLO_OFF) &&
+                  (frame->terminal.height < frame->inside.height),
               "solo with no word ends it");
     const unsigned int minimized = s_window.minimized_asked;
     const char *const alone[2] = {"jobs", "window"};
@@ -3319,7 +3331,7 @@ static void solo_checked(void)
     }
     if (gui_terminal.state()->panel.open != panel_before)
     {
-        (void)asked("toggle", NULL);
+        (void)asked("toggle", EMBED_NULL);
     }
     stepped_for(2000ULL);
 }
@@ -3357,8 +3369,8 @@ static int rows_are(const char *required)
     stepped_for(300ULL);
     const ViewFrame *const frame = editor_frame();
     char shown[256];
-    VerbaLinea line = {shown, sizeof(shown), 0ULL};
-    for (unsigned int row = 0u; (frame != NULL) && (row < frame->count); row += 1u)
+    VerbaLinea line = {shown, EMBED_SIZEOF(shown), 0ULL};
+    for (unsigned int row = 0u; (frame != EMBED_NULL) && (row < frame->count); row += 1u)
     {
         mmgr_line_ch(&line, ' ');
         mmgr_line_decimal(&line, frame->row[row].number, 1u);
@@ -3372,14 +3384,15 @@ static int rows_are(const char *required)
 // below it. The cursor's own line stays on display. Off shows each line again, and the setting goes into the state
 static void hide_comments_checked(void)
 {
-    tabs_closed("hidden.c", "// head\nint a;\n// one\n    /* two */\nint b; // trail\n// last\n", NULL, NULL);
+    tabs_closed("hidden.c", "// head\nint a;\n// one\n    /* two */\nint b; // trail\n// last\n", EMBED_NULL,
+                EMBED_NULL);
     cli_check(tab_opened("hidden.c") && (row_runs_waited(5u, 3000ULL) > 0u), "a C file of comments opens, colored");
     cursor_put(1ULL, 0ULL);
     cli_check(asked("hide-comments", "on") && checks_on("hide-comments") && rows_are(" 1 4 6"),
               "hide-comments on takes the lines of a comment alone out of the view");
     cursor_put(4ULL, 0ULL);
     key_pressed("Up");
-    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 1ULL),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->cursor.line == 1ULL),
               "the cursor moves up past the hidden lines");
     // keys through the window, which builds the frame again after each
     cursor_put(2ULL, 0ULL);
@@ -3387,12 +3400,12 @@ static void hide_comments_checked(void)
     key_pressed("Left");
     cli_check(rows_are(" 1 2 4 6"), "the cursor's own line stays on display");
     cursor_put(1ULL, 0ULL);
-    cli_check(asked("hide-comments", NULL) && !checks_on("hide-comments") && rows_are(" 1 2 3 4 5 6"),
+    cli_check(asked("hide-comments", EMBED_NULL) && !checks_on("hide-comments") && rows_are(" 1 2 3 4 5 6"),
               "hide-comments with no word turns it off, and each line under the top shows again");
     cli_check(asked("hide-comments", "on") && asked("hide-comments", "off") && !checks_on("hide-comments"),
               "on and off set it");
     cli_check(state_saved("hide-comments", "false"), "the switch is saved as its setting");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // `word-wrap` puts a line wider than the editor on more than one row. Each row after the first starts after a blank,
@@ -3401,20 +3414,20 @@ static void hide_comments_checked(void)
 static void word_wrap_checked(void)
 {
     char text[512];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     for (unsigned int word = 0u; word < 80u; word += 1u)
     {
         mmgr_line_put(&line, "word ");
     }
     mmgr_line_put(&line, "\nend\n");
     (void)mmgr_line_finish(&line);
-    tabs_closed("wrapped.txt", text, NULL, NULL);
+    tabs_closed("wrapped.txt", text, EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("wrapped.txt"), "a file with a line of 400 characters opens");
     cursor_put(0ULL, 0ULL);
     cli_check(asked("word-wrap", "on") && checks_on("word-wrap"), "word-wrap on turns it on");
     stepped_for(300ULL);
     const ViewFrame *frame = editor_frame();
-    const int wrapped = (frame != NULL) && (frame->count > 2u) && (frame->row[0].number == 0ULL) &&
+    const int wrapped = (frame != EMBED_NULL) && (frame->count > 2u) && (frame->row[0].number == 0ULL) &&
                         (frame->row[1].number == 0ULL) && (frame->row[1].from != 0ULL) &&
                         ((frame->row[1].from % 5ULL) == 0ULL) && (frame->row[1].skip == frame->row[1].from) &&
                         (frame->left == 0ULL);
@@ -3422,12 +3435,12 @@ static void word_wrap_checked(void)
     const unsigned long long second = wrapped ? frame->row[1].from : 0ULL;
     key_pressed("Down");
     frame = editor_frame();
-    cli_check((frame != NULL) && (frame->cursor.line == 0ULL) && (frame->cursor.col == second),
+    cli_check((frame != EMBED_NULL) && (frame->cursor.line == 0ULL) && (frame->cursor.col == second),
               "Down moves the cursor to the start of the line's next row");
-    cli_check(asked("word-wrap", NULL) && !checks_on("word-wrap") && rows_are(" 0 1 2"),
+    cli_check(asked("word-wrap", EMBED_NULL) && !checks_on("word-wrap") && rows_are(" 0 1 2"),
               "word-wrap with no word turns it off, and each line takes one row again");
     cli_check(state_saved("word-wrap", "false"), "the switch is saved as its setting");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
@@ -3447,11 +3460,11 @@ static void cursor_shown_at(unsigned long long line, unsigned long long col)
 // and the text that the user types then writes over each of them
 static void cursors_checked(void)
 {
-    tabs_closed("cursors.txt", "abc\nabd\nabe\n", NULL, NULL);
+    tabs_closed("cursors.txt", "abc\nabd\nabe\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("cursors.txt"), "a file of three lines opens");
     cursor_put(0ULL, 1ULL);
-    cli_check(asked("cursor-below", NULL) && asked("cursor-below", NULL) && (editor_frame() != NULL) &&
-                  (editor_frame()->others == 2u),
+    cli_check(asked("cursor-below", EMBED_NULL) && asked("cursor-below", EMBED_NULL) &&
+                  (editor_frame() != EMBED_NULL) && (editor_frame()->others == 2u),
               "Add Cursor Below twice gives two cursors beside the view's own");
     // The claim of the edges slides as the edit begins. Its rest sizes the view again, and that starts the blink
     // again. Thus the check waits for the rest before it reads the start of the blink
@@ -3482,22 +3495,22 @@ static void cursors_checked(void)
     typed("X");
     key_pressed("Right");
     typed("Y");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("cursors.txt", "aXbYc\naXbYd\naXbYe\n"),
               "text typed goes in at each cursor, and so do a move and more text");
     key_pressed("Mod+Z");
-    (void)asked("save", NULL);
-    cli_check(file_reads("cursors.txt", "abc\nabd\nabe\n") && (editor_frame() != NULL) &&
+    (void)asked("save", EMBED_NULL);
+    cli_check(file_reads("cursors.txt", "abc\nabd\nabe\n") && (editor_frame() != EMBED_NULL) &&
                   (editor_frame()->others == 2u) && (editor_frame()->cursor.col == 1ULL),
               "undo takes out the text of the step at each cursor and puts the cursors back");
     key_pressed("Backspace");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("cursors.txt", "bc\nbd\nbe\n"), "Backspace takes out the character before each cursor");
     key_pressed("Mod+Z");
     key_pressed("Escape");
-    cli_check((editor_frame() != NULL) && (editor_frame()->others == 0u) && (editor_frame()->cursor.line == 0ULL),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->others == 0u) && (editor_frame()->cursor.line == 0ULL),
               "Escape leaves the view's own cursor alone");
-    cli_check(asked("cursor-above", NULL) && (editor_frame() != NULL) && (editor_frame()->others == 0u),
+    cli_check(asked("cursor-above", EMBED_NULL) && (editor_frame() != EMBED_NULL) && (editor_frame()->others == 0u),
               "Add Cursor Above on the first line adds none");
     cursor_shown_at(2ULL, 2ULL);
     const Rect below = caret_box();
@@ -3507,62 +3520,63 @@ static void cursors_checked(void)
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = DOWN_INPUT(below_x, below_y, MOD_ALT));
     released_with(below_x, below_y, BUTTON_LEFT);
-    cli_check((editor_frame() != NULL) && (editor_frame()->others == 1u) && (editor_frame()->cursor.line == 0ULL) &&
-                  (editor_frame()->other[0].cursor.line == 2ULL),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->others == 1u) &&
+                  (editor_frame()->cursor.line == 0ULL) && (editor_frame()->other[0].cursor.line == 2ULL),
               "a press with Alt adds a cursor at the press, and the view's own cursor stays");
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = DOWN_INPUT(below_x, below_y, MOD_ALT));
     released_with(below_x, below_y, BUTTON_LEFT);
-    cli_check((editor_frame() != NULL) && (editor_frame()->others == 0u),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->others == 0u),
               "a press with Alt on a cursor takes that cursor out");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 
-    tabs_closed("spread.txt", "a1\nb2\nc3\n", NULL, NULL);
+    tabs_closed("spread.txt", "a1\nb2\nc3\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("spread.txt"), "a file of three short lines opens");
     cursor_put(0ULL, 0ULL);
-    (void)asked("cursor-below", NULL);
-    (void)asked("cursor-below", NULL);
+    (void)asked("cursor-below", EMBED_NULL);
+    (void)asked("cursor-below", EMBED_NULL);
     key_pressed("Shift+End");
     key_pressed("Mod+C");
     key_pressed("End");
     key_pressed("Mod+V");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n"),
               "a copy at three cursors and a paste at three cursors put one line at each");
     key_pressed("Mod+X");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("spread.txt", ""), "a cut at cursors with no selection takes out each line");
     key_pressed("Mod+Z");
-    (void)asked("save", NULL);
-    cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n") && (editor_frame() != NULL) &&
+    (void)asked("save", EMBED_NULL);
+    cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n") && (editor_frame() != EMBED_NULL) &&
                   (editor_frame()->others == 2u),
               "undo puts the lines and the cursors back");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 
-    tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
+    tabs_closed("words.txt", "foo bar foo baz foobar foo\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("words.txt"), "a file of words opens");
     cursor_put(0ULL, 1ULL);
-    const ViewFrame *frame = NULL;
-    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 0u) &&
-                  (frame->anchor.col == 0ULL) && (frame->cursor.col == 3ULL),
+    const ViewFrame *frame = EMBED_NULL;
+    cli_check(asked("next-occurrence", EMBED_NULL) && ((frame = editor_frame()) != EMBED_NULL) &&
+                  (frame->others == 0u) && (frame->anchor.col == 0ULL) && (frame->cursor.col == 3ULL),
               "Add Next Occurrence on an empty selection selects the word at the cursor");
-    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 1u) &&
-                  (frame->other[0].anchor.col == 8ULL) && (frame->other[0].cursor.col == 11ULL),
+    cli_check(asked("next-occurrence", EMBED_NULL) && ((frame = editor_frame()) != EMBED_NULL) &&
+                  (frame->others == 1u) && (frame->other[0].anchor.col == 8ULL) &&
+                  (frame->other[0].cursor.col == 11ULL),
               "Add Next Occurrence again selects the next place of the word");
-    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 2u) &&
-                  (frame->other[1].anchor.col == 23ULL),
+    cli_check(asked("next-occurrence", EMBED_NULL) && ((frame = editor_frame()) != EMBED_NULL) &&
+                  (frame->others == 2u) && (frame->other[1].anchor.col == 23ULL),
               "it seeks whole words, and passes the word inside another");
     key_pressed("Escape");
     key_pressed("Escape");
-    cli_check(asked("all-occurrences", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 2u),
+    cli_check(asked("all-occurrences", EMBED_NULL) && ((frame = editor_frame()) != EMBED_NULL) && (frame->others == 2u),
               "Select All Occurrences selects every place of the word");
     typed("q");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("words.txt", "q bar q baz foobar q\n"), "typing writes over each selection");
-    (void)asked("close-all", NULL);
+    (void)asked("close-all", EMBED_NULL);
 
     // each command of the cursors runs the same by the door, by its keys and by its row of the Selection menu
-    tabs_closed("ways.txt", "foo x\nfoo y\nfoo z\n", NULL, NULL);
+    tabs_closed("ways.txt", "foo x\nfoo y\nfoo z\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("ways.txt"), "a file of three lines that start with one word opens");
     static const struct
     {
@@ -3576,13 +3590,13 @@ static void cursors_checked(void)
                   {"all-occurrences", "Mod+Shift+L", "Select All Occurrences", 0ULL, 2u}};
     for (unsigned int way = 0u; way < 3u; way += 1u)
     {
-        for (unsigned int each = 0u; each < sizeof(s_ways) / sizeof(s_ways[0]); each += 1u)
+        for (unsigned int each = 0u; each < EMBED_SIZEOF(s_ways) / EMBED_SIZEOF(s_ways[0]); each += 1u)
         {
             key_pressed("Escape");
             cursor_put(s_ways[each].line, 1ULL);
             if (way == 0u)
             {
-                (void)asked(s_ways[each].command, NULL);
+                (void)asked(s_ways[each].command, EMBED_NULL);
             }
             else if (way == 1u)
             {
@@ -3592,15 +3606,15 @@ static void cursors_checked(void)
             {
                 (void)menu_ran("Selection", s_ways[each].label);
             }
-            cli_check((editor_frame() != NULL) && (editor_frame()->others == s_ways[each].others),
+            cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->others == s_ways[each].others),
                       (way == 0u) ? s_ways[each].command : ((way == 1u) ? s_ways[each].keys : s_ways[each].label));
         }
         key_pressed("Escape");
         cursor_put(0ULL, 1ULL);
         if (way == 0u)
         {
-            (void)asked("next-occurrence", NULL);
-            (void)asked("next-occurrence", NULL);
+            (void)asked("next-occurrence", EMBED_NULL);
+            (void)asked("next-occurrence", EMBED_NULL);
         }
         else if (way == 1u)
         {
@@ -3612,26 +3626,26 @@ static void cursors_checked(void)
             (void)menu_ran("Selection", "Add Next Occurrence");
             (void)menu_ran("Selection", "Add Next Occurrence");
         }
-        cli_check((editor_frame() != NULL) && (editor_frame()->others == 1u) &&
+        cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->others == 1u) &&
                       (editor_frame()->other[0].cursor.line == 1ULL),
                   (way == 0u) ? "next-occurrence" : ((way == 1u) ? "Mod+D" : "Add Next Occurrence"));
     }
     // A chord's first stroke waits for the next, and the two run the chord's command. The text of its last stroke
     // types nothing
     key_pressed("Escape");
-    const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
+    const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = EMBED_NULL);
     key_pressed("Mod+K");
     cli_check((gui_chord.first()[0] != '\0') &&
-                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) == preview_was),
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = EMBED_NULL) == preview_was),
               "Ctrl+K waits for the next stroke of its chord");
     key_pressed("V");
     typed("v");
     cli_check((gui_chord.first()[0] == '\0') &&
-                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != preview_was),
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = EMBED_NULL) != preview_was),
               "Ctrl+K V runs Open Preview to the Side");
     key_pressed("Mod+K");
     key_pressed("V");
-    cli_check(EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) == preview_was,
+    cli_check(EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = EMBED_NULL) == preview_was,
               "Ctrl+K V again turns the preview back");
     key_pressed("Mod+K");
     key_pressed("Mod+Shift+Alt+F12");
@@ -3648,9 +3662,10 @@ static void cursors_checked(void)
                    .input = &(Input){.type = INPUT_KEY, .name = "Mod+K", .repeat = 1u});
         stepped();
     }
-    cli_check(cellul.eq(&(CatenaFinitaCfg){
-                  .src = gui_chord.first(), .cap = GUI_WINDOW_CHORD, .other = "Mod+K", .other_cap = sizeof("Mod+K")}),
-              "Ctrl+K held down waits on for the next stroke");
+    cli_check(
+        cellul.eq(&(CatenaFinitaCfg){
+            .src = gui_chord.first(), .cap = GUI_WINDOW_CHORD, .other = "Mod+K", .other_cap = EMBED_SIZEOF("Mod+K")}),
+        "Ctrl+K held down waits on for the next stroke");
     key_pressed("Mod+V");
     cli_check(gui_chord.first()[0] == '\0', "Ctrl+K held, then Ctrl+V, waits no longer");
     // two taps of the shift key open Quick Open. A tap and then another key goes on as that key
@@ -3663,16 +3678,16 @@ static void cursors_checked(void)
     cursor_put(0ULL, 0ULL);
     key_pressed("Shift");
     key_pressed("End");
-    cli_check((gui_chord.first()[0] == '\0') && (editor_frame() != NULL) && (editor_frame()->cursor.col == 5ULL),
+    cli_check((gui_chord.first()[0] == '\0') && (editor_frame() != EMBED_NULL) && (editor_frame()->cursor.col == 5ULL),
               "a tap of the shift key and then End moves to the end of the line");
-    (void)asked("save", NULL);
+    (void)asked("save", EMBED_NULL);
     cli_check(file_reads("ways.txt", "foo x\nfoo y\nfoo z\n"), "the strokes of a chord type nothing");
     key_pressed("Escape");
     cursor_put(0ULL, 0ULL);
-    const ViewFrame *placed = NULL;
-    cli_check(asked_words("cursor", (const char *const[]){"1", "2:3"}, 2u) && ((placed = editor_frame()) != NULL) &&
-                  (placed->others == 1u) && (placed->other[0].cursor.line == 1ULL) &&
-                  (placed->other[0].cursor.col == 2ULL),
+    const ViewFrame *placed = EMBED_NULL;
+    cli_check(asked_words("cursor", (const char *const[]){"1", "2:3"}, 2u) &&
+                  ((placed = editor_frame()) != EMBED_NULL) && (placed->others == 1u) &&
+                  (placed->other[0].cursor.line == 1ULL) && (placed->other[0].cursor.col == 2ULL),
               "cursor with a number and a place puts that cursor, by the door");
     key_pressed("Escape");
     cli_check(menu_ran("Selection", "Set Cursor Position") &&
@@ -3680,13 +3695,14 @@ static void cursors_checked(void)
               "the row of Set Cursor Position asks for its words");
     typed("1 3:1-3:4");
     key_pressed("Enter");
-    cli_check(((placed = editor_frame()) != NULL) && (placed->others == 1u) && (placed->other[0].cursor.line == 2ULL) &&
-                  (placed->other[0].anchor.col == 0ULL) && (placed->other[0].cursor.col == 3ULL),
+    cli_check(((placed = editor_frame()) != EMBED_NULL) && (placed->others == 1u) &&
+                  (placed->other[0].cursor.line == 2ULL) && (placed->other[0].anchor.col == 0ULL) &&
+                  (placed->other[0].cursor.col == 3ULL),
               "cursor puts that cursor with the words typed, by its row");
     cli_check(!asked_words("cursor", (const char *const[]){"3", "1:1"}, 2u),
               "cursor past one beyond the last is refused");
-    cli_check(!asked("cursor", NULL), "cursor by the door with no words is refused");
-    (void)asked("close-all", NULL);
+    cli_check(!asked("cursor", EMBED_NULL), "cursor by the door with no words is refused");
+    (void)asked("close-all", EMBED_NULL);
 }
 
 // whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
@@ -3696,7 +3712,7 @@ static int hints_came(unsigned int count)
     {
         const HintsShown *const shown = servers_panels_hints();
         const ViewFrame *const frame = editor_frame();
-        if ((frame != NULL) && (shown->count >= count) &&
+        if ((frame != EMBED_NULL) && (shown->count >= count) &&
             cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = frame->key, .cap = NAME_MAX_LEN}))
         {
             return 1;
@@ -3745,7 +3761,7 @@ static void hints_checked(void)
     const int row_y = caret.y + (caret.height / 2);
     pressed_with(cell_x(start, cell, 23), row_y, BUTTON_LEFT);
     released_with(cell_x(start, cell, 23), row_y, BUTTON_LEFT);
-    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 4ULL) &&
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->cursor.line == 4ULL) &&
                   (editor_frame()->cursor.col == 20ULL),
               "a press on the hint puts the cursor before the argument");
     // the first press takes the claim from the keys, and the row moves as the edges slide back
@@ -3753,7 +3769,7 @@ static void hints_checked(void)
     const int moved_x = cell_x(line_start_x(cell), cell, 28);
     pressed_with(moved_x, moved.y + (moved.height / 2), BUTTON_LEFT);
     released_with(moved_x, moved.y + (moved.height / 2), BUTTON_LEFT);
-    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.col == 22ULL),
+    cli_check((editor_frame() != EMBED_NULL) && (editor_frame()->cursor.col == 22ULL),
               "a press past the hint takes its cells out of the column");
     cli_check(asked("parameter-hints", "off") && !gui_switches.state()->parameter_hints && (shown->count == 0u),
               "Parameter Names off takes the hints away");
@@ -3764,7 +3780,7 @@ static void hints_checked(void)
 // View, Find the Slow Plugin. A notice tells the time of the plugins' code, or that no plugin's code ran
 static void slow_plugin_checked(void)
 {
-    cli_check(asked("find-slow-plugin", NULL), "find-slow-plugin runs");
+    cli_check(asked("find-slow-plugin", EMBED_NULL), "find-slow-plugin runs");
     stepped();
     char notice[PATH_MAX_LEN] = "";
     const int told = notice_displayed(&(NoticesCfg){.text_out = notice});
@@ -3787,15 +3803,15 @@ static void memory_budget_checked(void)
     cli_check(asked("memory-budget", "500"), "a budget inside the bounds runs");
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     const char *const saved = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = POOL_BUDGET_KEY, .out = value_text, .capacity = sizeof(value_text)});
-    cli_check((saved != NULL) && same(saved, "500"), "and goes into its setting");
+        .entries = &entries, .key = POOL_BUDGET_KEY, .out = value_text, .capacity = EMBED_SIZEOF(value_text)});
+    cli_check((saved != EMBED_NULL) && same(saved, "500"), "and goes into its setting");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     cli_check(pool_budget_bytes() == (512ULL << 20u),
               "the pool's read of the setting gives the budget up to the next 32 MiB");
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)state_value_save(
-        &(StateValueCfg){.folder = folder, .key = POOL_BUDGET_KEY, .value = NULL, .err_msg = &err_msg});
+        &(StateValueCfg){.folder = folder, .key = POOL_BUDGET_KEY, .value = EMBED_NULL, .err_msg = &err_msg});
     cli_check(pool_budget_bytes() == POOL_BYTES, "with no budget set, the pool keeps its own size");
 }
 
@@ -3887,7 +3903,7 @@ static void view_checked(void)
     cli_check(asked("render-whitespace", "on") && EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->whitespace &&
                   view_checked_on("Render Whitespace"),
               "whitespace on marks spaces and tabs and shows checked");
-    cli_check(asked("render-whitespace", NULL) && !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->whitespace,
+    cli_check(asked("render-whitespace", EMBED_NULL) && !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->whitespace,
               "render-whitespace without a word turns it off");
     cli_check(asked("smooth-scroll", "off") && !gui_scroll.state()->smooth && !view_checked_on("Smooth Scrolling"),
               "smooth-scroll off stops the ease");
@@ -3909,9 +3925,11 @@ static void view_checked(void)
     (void)EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     char retained_text[NAME_MAX_LEN];
-    const char *const retained = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = "render-whitespace", .out = retained_text, .capacity = sizeof(retained_text)});
-    cli_check((retained != NULL) && same(retained, "false"), "a switch is saved as its setting");
+    const char *const retained = state_entry_value(&(StateEntryCfg){.entries = &entries,
+                                                                    .key = "render-whitespace",
+                                                                    .out = retained_text,
+                                                                    .capacity = EMBED_SIZEOF(retained_text)});
+    cli_check((retained != EMBED_NULL) && same(retained, "false"), "a switch is saved as its setting");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     int comms = -1;
     for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
@@ -3922,9 +3940,9 @@ static void view_checked(void)
             comms = (int)at;
         }
     }
-    cli_check(asked("comms-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == comms),
+    cli_check(asked("comms-view", EMBED_NULL) && (gui_chrome_record.state()->side_menu.panes->foot == comms),
               "comms-view opens the Comms tool at the foot");
-    cli_check(asked("comms-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("comms-view", EMBED_NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "and closes it again");
     // the Containers pane's kind, read from a kubectl that is not there, and so the same on every machine
     int containers = -1;
@@ -3949,7 +3967,8 @@ static void view_checked(void)
               "containers-type pods shows the Containers pane on the cluster's pods");
     cli_check(!asked_words("containers-type", s_boats, 1u), "containers-type refuses a kind that is neither");
     EMBED_CALL(cli_containers_pane.waited, CliContainersPaneCfg, .kind = 0u);
-    cli_check(asked("containers-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("containers-view", EMBED_NULL) &&
+                  (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "containers-view closes the Containers pane");
 }
 
@@ -3962,16 +3981,16 @@ static void tests_menu_checked(void)
               "parallel-tests off runs the files one after another");
     cli_check(asked("parallel-tests", "on") && EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
               "and on spreads them over the cores");
-    cli_check(asked("parallel-tests", NULL) && !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
+    cli_check(asked("parallel-tests", EMBED_NULL) && !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
               "and without a word turns it from where it is");
-    cli_check(asked("cancel-test-run", NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
+    cli_check(asked("cancel-test-run", EMBED_NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
               "stop-tests runs with no run going on");
-    cli_check(asked("rerun-failed-tests", NULL), "rerun-failed-tests runs");
+    cli_check(asked("rerun-failed-tests", EMBED_NULL), "rerun-failed-tests runs");
     EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
     (void)asked("parallel-tests", began ? "on" : "off");
     // The update of the snapshots runs on a job of the window itself. The tree has no build, and the job's notice
     // tells why
-    cli_check(asked("update-snapshots", NULL), "update-snapshots runs in the window");
+    cli_check(asked("update-snapshots", EMBED_NULL), "update-snapshots runs in the window");
     cli_build_snapshots_waited();
     stepped();
     char snapshots[PATH_MAX_LEN] = "";
@@ -3991,8 +4010,8 @@ static void sync_place_checked(void)
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     char saved_text[PATH_MAX_LEN];
     const char *const saved = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
-    cli_check((saved != NULL) && same(saved, "sync_place_checked"), "and saves it as this machine's place");
+        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = saved_text, .capacity = EMBED_SIZEOF(saved_text)});
+    cli_check((saved != EMBED_NULL) && same(saved, "sync_place_checked"), "and saves it as this machine's place");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
@@ -4013,23 +4032,23 @@ static int explorer_has(const char *path)
 static void added_checked(void)
 {
     char folder[PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "_added");
     (void)mmgr_line_finish(&line);
     char file[PATH_MAX_LEN];
-    VerbaLinea file_line = {file, sizeof(file), 0ULL};
+    VerbaLinea file_line = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put(&file_line, folder);
     mmgr_line_put(&file_line, "/beside.txt");
     (void)mmgr_line_finish(&file_line);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = file, .bytes = "beside\n", .size = 7ULL,
                      .fresh = 1);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder)});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = EMBED_SIZEOF(folder)});
     const char *const base =
         folder + length - cellul.span_not_last(&(CatenaFinitaCfg){.src = folder, .cap = length, .other = "/\\"});
     char mounted[PATH_MAX_LEN];
-    VerbaLinea mounted_line = {mounted, sizeof(mounted), 0ULL};
+    VerbaLinea mounted_line = {mounted, EMBED_SIZEOF(mounted), 0ULL};
     mmgr_line_ch(&mounted_line, '@');
     mmgr_line_put(&mounted_line, base);
     (void)mmgr_line_finish(&mounted_line);
@@ -4045,7 +4064,7 @@ static void added_checked(void)
                   view_path_at(&(ViewAtCfg){.at = (unsigned int)file_at, .path_out = file_path}) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = file_path, .other = "@beside.txt", .cap = PATH_MAX_LEN}),
               "add-file opens the file in a tab");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     cli_check(asked("file-remove", mounted) && !explorer_has(mounted),
               "file-remove takes the folder out of the explorer");
     cli_check(asked("file-remove", "beside.txt") && !asked("file-remove", "beside.txt"),
@@ -4065,13 +4084,13 @@ static void problems_reported(const char *path, unsigned int count)
     const unsigned long long path_at = SERVER_REPORT_ITEM_AT(count);
     const unsigned long long message_at = path_at + path_bytes;
     const CarcerMovableEntry *const report = g_platform_guard->movable_buf_alloc(message_at + 2u, g_servers_owner);
-    if (report == NULL)
+    if (report == EMBED_NULL)
     {
         return;
     }
     const ServerReportHead head = {count, path_at};
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = report, .offset = path_at, .src = path, .bytes = path_bytes});
     (void)g_platform_guard->movable_buf_write(
@@ -4080,12 +4099,12 @@ static void problems_reported(const char *path, unsigned int count)
     {
         const ServerStoredDiagnostic item = {at, 0ULL, at, 4ULL, 1u, message_at, 1u};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = sizeof(item)});
+            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = EMBED_SIZEOF(item)});
     }
     const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = s_root});
     int taken = 0;
     sink.diagnostics(
-        &(ServerDiagnosticsCfg){.path = path, .item = NULL, .count = count, .report = report, .taken = &taken});
+        &(ServerDiagnosticsCfg){.path = path, .item = EMBED_NULL, .count = count, .report = report, .taken = &taken});
     if (!taken)
     {
         servers_report_release(&(ServersReportCfg){.report = report});
@@ -4098,7 +4117,7 @@ static unsigned long long cursor_line(void)
 {
     stepped();
     const ViewFrame *const frame = editor_frame();
-    return (frame != NULL) ? frame->cursor.line : 0xffffffffffffffffULL;
+    return (frame != EMBED_NULL) ? frame->cursor.line : 0xffffffffffffffffULL;
 }
 
 // whether the view on display shows the file `name`
@@ -4151,7 +4170,7 @@ static void problems_go_checked(void)
     cli_check(round, "Shift+F8 goes past the problem of a file that does not open");
     problems_reported("problems_a_gone.txt", 0u);
     problems_reported("problems_a.txt", 0u);
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
 }
 
 // whether the side pane shows, after the window steps past its slide
@@ -4170,7 +4189,7 @@ static void create_file_checked(void)
               "create-file makes an empty file with its folder and opens it");
     cli_check(!asked("create-file", "made_here/new_file.txt") && command_line_notice_failed(),
               "create-file refuses a file that is there already");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     key_pressed("Ctrl+N");
     cli_check(EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS)->open,
               "Ctrl+N opens the box that asks for the file's path");
@@ -4213,9 +4232,9 @@ static void quick_fix_checked(void)
     {
         // A second open of the file gives back why the server did not start, for the failure below
         char why_text[PATH_MAX_LEN] = "";
-        VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+        VerbaLinea why = {why_text, EMBED_SIZEOF(why_text), 0ULL};
         char other_path[PATH_MAX_LEN];
-        VerbaLinea other_line = {other_path, sizeof(other_path), 0ULL};
+        VerbaLinea other_line = {other_path, EMBED_SIZEOF(other_path), 0ULL};
         mmgr_line_put(&other_line, s_root);
         mmgr_line_put(&other_line, "/other.c");
         (void)mmgr_line_finish(&other_line);
@@ -4223,7 +4242,7 @@ static void quick_fix_checked(void)
         const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = s_root});
         int served = 0;
         const int opened = EMBED_CALL(servers_root.open, ServersRootCfg, .root = s_root, .path = other_path,
-                                      .language = "c", .text = s_other_text, .size = sizeof(s_other_text) - 1u,
+                                      .language = "c", .text = s_other_text, .size = EMBED_SIZEOF(s_other_text) - 1u,
                                       .sink = &sink, .served = &served, .err_msg = &why);
         (void)mmgr_line_finish(&why);
         EngineNote engine_note;
@@ -4275,8 +4294,8 @@ static void quick_fix_checked(void)
     }
     cli_check(reported, "clangd gives the error of the line with no semicolon");
     // the servers that no tab needs stopped with the file's tab closed, and the file opened again starts its server
-    (void)asked("close-editor", NULL);
-    cli_check(asked("servers-stop-idle", NULL) && tab_opened("fixed.c"),
+    (void)asked("close-editor", EMBED_NULL);
+    cli_check(asked("servers-stop-idle", EMBED_NULL) && tab_opened("fixed.c"),
               "fixed.c opens again after its language server stopped with no tab that needed it");
     // the view opens in its server once it rests
     const unsigned long long served_until = clock_milliseconds() + 10000ULL;
@@ -4309,15 +4328,15 @@ static void quick_fix_checked(void)
     char title[LABEL_MAX_LEN] = "";
     if (opened && menus_own_read(&(MenusCfg){.at = 0u, .item = &first}))
     {
-        VerbaLinea line = {title, sizeof(title), 0ULL};
+        VerbaLinea line = {title, EMBED_SIZEOF(title), 0ULL};
         mmgr_line_put(&line, first.label);
         (void)mmgr_line_finish(&line);
     }
     menus_close(&(MenusCfg){.level = 0u});
-    cli_check(asked_whole_of("quick-fix-apply", title) && asked("save", NULL) &&
+    cli_check(asked_whole_of("quick-fix-apply", title) && asked("save", EMBED_NULL) &&
                   file_reads("fixed.c", "int main(void)\n{\n    int x = 1;\n    return x;\n}\n"),
               "quick-fix-apply with the fix's title writes the semicolon in");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
 }
 
 // whether the view displayed is the tree's file `name`
@@ -4340,9 +4359,9 @@ static void places_checked(void)
     cli_check(displayed_is("place_one.txt"), "Alt+Left goes back to the file opened before");
     key_pressed("Alt+Right");
     cli_check(displayed_is("place_two.txt"), "Alt+Right goes forward to the file it came back from");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     (void)tab_opened("place_one.txt");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
 }
 
 // The status bar's items hidden, moved and set back, each change saved as the settings that keep the layout
@@ -4357,7 +4376,8 @@ static void status_checked(void)
             state_saved("status.order", "indentation lock encoding line-ends selection cursor focus memory plugins"),
         "status-move lock left moves the lock a place from the right end and saves the order");
     cli_check(!asked("status-show", "nothing-here") && command_line_notice_failed(), "an item that is none is refused");
-    cli_check(asked("status-reset", NULL) && !state_saved("status.order", "") && !state_saved("status.hidden", ""),
+    cli_check(asked("status-reset", EMBED_NULL) && !state_saved("status.order", "") &&
+                  !state_saved("status.hidden", ""),
               "status-reset sets the bar back as it starts, with no layout saved");
 }
 
@@ -4379,45 +4399,45 @@ static int sql_run_ended(void)
 static void sql_run_checked(void)
 {
     file_written("query.sql", "CREATE TABLE IF NOT EXISTS kept (a INTEGER);\nSELECT 1 AS one;\n");
-    cli_check(tab_opened("query.sql") && !asked("run-sql-file", NULL),
+    cli_check(tab_opened("query.sql") && !asked("run-sql-file", EMBED_NULL),
               "Run SQL File with no connection chosen is refused");
     char file[PATH_MAX_LEN];
     tree_path("kept.db", file);
     CliDbConnection connection;
-    memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
+    memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = EMBED_SIZEOF(connection)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = "lite", .cap = NAME_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = "sqlite", .cap = 16ULL});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = file, .cap = PATH_MAX_LEN});
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &connection, .was = NULL,
-                     .err_msg = &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    (void)EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &connection,
+                     .was = EMBED_NULL, .err_msg = &err_msg);
     EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = s_root);
     cli_check(asked("db-choose", "lite"), "the SQLite connection is chosen");
     cursor_put(0ULL, 3ULL);
-    cli_check(asked("run-statement", NULL) && sql_run_ended() &&
+    cli_check(asked("run-statement", EMBED_NULL) && sql_run_ended() &&
                   EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = file),
               "Run Statement runs the statement at the cursor, which makes the table's file");
     // the result's grid over the editor takes the keys until Escape closes it
     stepped_for(100ULL);
     key_pressed("Escape");
-    cli_check(asked("run-sql-file", NULL) && sql_run_ended(), "Run SQL File runs the whole file");
+    cli_check(asked("run-sql-file", EMBED_NULL) && sql_run_ended(), "Run SQL File runs the whole file");
     stepped_for(100ULL);
     key_pressed("Escape");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
 }
 
 // the zoom moved by its keys and its commands, and set back
 static void zoom_checked(void)
 {
-    (void)asked("zoom-reset", NULL);
+    (void)asked("zoom-reset", EMBED_NULL);
     const unsigned int start = gui_preferences_record.state()->values.zoom_step;
     key_pressed("Ctrl+=");
     cli_check(gui_preferences_record.state()->values.zoom_step == start + 1u, "Ctrl+= zooms in a step");
     key_pressed("Ctrl+-");
     key_pressed("Ctrl+-");
     cli_check(gui_preferences_record.state()->values.zoom_step == start - 1u, "Ctrl+- zooms out a step");
-    cli_check(asked("zoom-reset", NULL) &&
+    cli_check(asked("zoom-reset", EMBED_NULL) &&
                   (gui_preferences_record.state()->values.zoom_step == WINDOW_PREFERENCE_ZOOM_DEFAULT_STEP),
               "zoom-reset sets the zoom back to its default");
 }
@@ -4440,21 +4460,21 @@ static void commands_run_checked(void)
     cli_check(quick.open && (quick.mode == CLI_QUICK_FILES) && (quick.length == 0ULL),
               "Ctrl+E opens Quick Open Recent, the file box with no text, which lists the files opened last first");
     key_pressed("Escape");
-    cli_check(asked("servers-stop-idle", NULL), "servers-stop-idle runs");
+    cli_check(asked("servers-stop-idle", EMBED_NULL), "servers-stop-idle runs");
     // A command that impero runs in its console runs on a job of the window itself. It prints on a tab of its own,
     // which starts no shell
-    cli_check(asked("about", NULL) && terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}),
+    cli_check(asked("about", EMBED_NULL) && terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}),
               "a command the command line runs, about, runs in the window, its tab with the keys");
     cli_command_job_waited();
     stepped();
     command_printed_checked("about", "imp ", "and its tab prints what it writes, then its end");
-    (void)asked("terminal-close", NULL);
+    (void)asked("terminal-close", EMBED_NULL);
     // A command that impero runs at a terminal runs the same way. Its refusal prints on its tab, and it ends with 2
-    cli_check(asked("branch-delete", NULL), "a command of the terminal, branch-delete, runs in the window");
+    cli_check(asked("branch-delete", EMBED_NULL), "a command of the terminal, branch-delete, runs in the window");
     cli_command_job_waited();
     stepped();
     command_printed_checked("branch-delete", "[exited 2]", "and with no branch named it ends refused on its tab");
-    (void)asked("terminal-close", NULL);
+    (void)asked("terminal-close", EMBED_NULL);
     // Two rows give the name keys: Preferences' setting first, then Help's command of the console. The name alone
     // reads as the first. The row that a person chose says which one it is, and Help's runs as a job
     {
@@ -4469,30 +4489,30 @@ static void commands_run_checked(void)
         cli_check(EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "about", .item = &built),
                   "a row that a part builds, of about, reads the catalog by its name and is a command of the console");
         char keys_why[ERR_MSG_MAX_LEN];
-        VerbaLinea keys_err = {keys_why, sizeof(keys_why), 0ULL};
-        cli_check(EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "keys", .item = &help_keys, .words = NULL,
-                             .count = 0u, .root = NULL, .err_msg = &keys_err),
+        VerbaLinea keys_err = {keys_why, EMBED_SIZEOF(keys_why), 0ULL};
+        cli_check(EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "keys", .item = &help_keys,
+                             .words = EMBED_NULL, .count = 0u, .root = EMBED_NULL, .err_msg = &keys_err),
                   "and its job starts");
         cli_command_job_waited();
         stepped();
         command_printed_checked("keys", "Ctrl+S", "and its tab prints the keys, then its end");
-        (void)asked("terminal-close", NULL);
+        (void)asked("terminal-close", EMBED_NULL);
     }
     // A command that serves another process on its standard streams starts no job, and the window says why
     {
         char served_why[ERR_MSG_MAX_LEN];
-        VerbaLinea served_err = {served_why, sizeof(served_why), 0ULL};
-        cli_check(!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "relay", .words = NULL, .count = 0u,
-                              .root = NULL, .err_msg = &served_err),
+        VerbaLinea served_err = {served_why, EMBED_SIZEOF(served_why), 0ULL};
+        cli_check(!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "relay", .words = EMBED_NULL,
+                              .count = 0u, .root = EMBED_NULL, .err_msg = &served_err),
                   "relay, which serves another process on its standard streams, starts no job");
         (void)mmgr_line_finish(&served_err);
-        cli_check(
-            cellul.find(&(CatenaFinitaCfg){
-                .src = served_why, .cap = sizeof(served_why), .other = "serves another process", .other_cap = 22u}) !=
-                NULL,
-            "and the refusal says why");
+        cli_check(cellul.find(&(CatenaFinitaCfg){.src = served_why,
+                                                 .cap = EMBED_SIZEOF(served_why),
+                                                 .other = "serves another process",
+                                                 .other_cap = 22u}) != EMBED_NULL,
+                  "and the refusal says why");
     }
-    cli_check(!asked("open-repository", NULL), "open-repository without an address is refused");
+    cli_check(!asked("open-repository", EMBED_NULL), "open-repository without an address is refused");
     // A folder that is not a repository: the clone runs on its own thread, fails, and the window says why
     char nowhere[PATH_MAX_LEN];
     tree_path("no_repository_here", nowhere);
@@ -4503,13 +4523,13 @@ static void commands_run_checked(void)
     {
         stepped_for(20ULL);
         char notice_text[PATH_MAX_LEN] = "";
-        const char *const notice = notice_displayed(&(NoticesCfg){.text_out = notice_text}) ? notice_text : NULL;
+        const char *const notice = notice_displayed(&(NoticesCfg){.text_out = notice_text}) ? notice_text : EMBED_NULL;
         said =
-            (notice != NULL) && command_line_notice_failed() &&
+            (notice != EMBED_NULL) && command_line_notice_failed() &&
             cellul.has(&(CatenaFinitaCfg){.src = notice, .cap = POOL_BYTES, .other = "cannot clone", .other_cap = 12u});
     }
     cli_check(started && said, "open-repository of a folder that is no repository fails on its thread with why");
-    const int notes_asked = asked("show-release-notes", NULL);
+    const int notes_asked = asked("show-release-notes", EMBED_NULL);
     const int notes_at = editor_view_displayed();
     char notes_path[PATH_MAX_LEN];
     cli_check(notes_asked && (notes_at >= 0) &&
@@ -4517,7 +4537,7 @@ static void commands_run_checked(void)
                   cellul.has(&(CatenaFinitaCfg){
                       .src = notes_path, .cap = PATH_MAX_LEN, .other = "release_notes.md", .other_cap = 16u}),
               "whats-new opens the release notes in a tab");
-    (void)asked("close-editor", NULL);
+    (void)asked("close-editor", EMBED_NULL);
     added_checked();
 }
 
@@ -4534,15 +4554,15 @@ static Catalog s_run_catalog;
 // text reaches the param's value and leaves the editor as it is.
 static void run_keys_checked(void)
 {
-    tabs_closed("run_typed.txt", "one\n", NULL, NULL);
+    tabs_closed("run_typed.txt", "one\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("run_typed.txt"), "a file of text opens for the Run pane check");
-    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot != SIDE_MENU_NONE),
+    cli_check(asked("run-view", EMBED_NULL) && (gui_chrome_record.state()->side_menu.panes->foot != SIDE_MENU_NONE),
               "the Run tool opens its pane at the foot");
     stepped();
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs, .jobs_max = 4u,
                .params = s_run_params, .params_max = 4u, .steps = s_run_steps, .steps_max = 4u, .request = s_run_args,
                .args_max = 4u, .lists = s_run_lists, .lists_max = 8u, .text_out = s_run_text,
-               .text_max = sizeof(s_run_text));
+               .text_max = EMBED_SIZEOF(s_run_text));
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "build/alpha",
                      .group = "assemble", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
@@ -4550,7 +4570,7 @@ static void run_keys_checked(void)
                .required = 1);
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_run_catalog, .text = "job.sh",
                .program = PROGRAM_BASH);
-    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = NULL, .catalog = &s_run_catalog);
+    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = EMBED_NULL, .catalog = &s_run_catalog);
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     cli_check(EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u) == 1u, "the one group is listed");
     // Find a row by its text and a head action by its label, each in the foot pane.
@@ -4596,7 +4616,7 @@ static void run_keys_checked(void)
                   (param.second_length == 2ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = param.second, .other = "ab", .bytes = 2u}) == 0),
               "the text typed reaches the param's value");
-    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("run-view", EMBED_NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "the Run tool closes its pane again");
     stepped();
 }
@@ -4653,7 +4673,7 @@ static void file_checked(void)
     char path[PATH_MAX_LEN];
     joined(s_root, "made_here", path);
     cli_check(asked("create-folder", "made_here") && folder_is(path), "create-folder makes the folder in the tree");
-    cli_check(!asked("create-folder", NULL), "create-folder without a name is refused");
+    cli_check(!asked("create-folder", EMBED_NULL), "create-folder without a name is refused");
     // A folder made and a folder deleted on the disk, outside the window, list the explorer again as the watch reports
     // them. The folder holds a file, which the poll reads on a system that cannot watch the tree.
     char gone[PATH_MAX_LEN];
@@ -4683,23 +4703,23 @@ static void file_checked(void)
     cli_check(asked("auto-save", "on") && cli_save_commands_settings()->autosave &&
                   menus_checked(&(MenusCfg){.rows = &item}),
               "auto-save on shows checked");
-    cli_check(!asked("auto-save-delay", NULL) && (cli_save_commands_settings()->autosave_ms == CLI_SAVE_REST_MS),
+    cli_check(!asked("auto-save-delay", EMBED_NULL) && (cli_save_commands_settings()->autosave_ms == CLI_SAVE_REST_MS),
               "auto-save-delay without the seconds is refused and the rest is");
     cli_check(same(s_ask.answer.text, "the window refused auto-save-delay"),
               "a command of the window's that refuses its words is answered as refused");
-    cli_check(!asked("no-such-command", NULL) &&
+    cli_check(!asked("no-such-command", EMBED_NULL) &&
                   same(s_ask.answer.text, "no-such-command is not a command of the window's"),
               "a command the window has none of is answered as none of its");
     cli_check(asked("auto-save-delay", "3") && (cli_save_commands_settings()->autosave_ms == 3000ULL),
               "auto-save-delay sets the rest in seconds");
     cli_check(asked("trim", "on") && cli_save_commands_settings()->trim, "trim on is retained");
-    tabs_closed("retained.txt", "alpha  \n", NULL, NULL);
+    tabs_closed("retained.txt", "alpha  \n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("retained.txt"), "a file opens");
     typed("x");
     // An edit that does not reach the view fails with a report of where the text went. The report names the views
     // open, the one displayed, the dialog, the part that takes the keys, and the notice displayed.
     char edited_why[ERR_MSG_MAX_LEN];
-    VerbaLinea edited_line = {edited_why, sizeof(edited_why), 0ULL};
+    VerbaLinea edited_line = {edited_why, EMBED_SIZEOF(edited_why), 0ULL};
     mmgr_line_put(&edited_line, "an edit marks the tab changed and starts the rest");
     if (!changed(0u) || (cli_save_commands_settings()->edited_ms == 0ULL))
     {
@@ -4738,7 +4758,7 @@ static void file_checked(void)
     test_clock_set(GUI_TEST_CLOCK_MACHINE);
     // a save the file writer refused leaves a failure's notice, which the check carries
     char saved_why[ERR_MSG_MAX_LEN];
-    VerbaLinea saved_line = {saved_why, sizeof(saved_why), 0ULL};
+    VerbaLinea saved_line = {saved_why, EMBED_SIZEOF(saved_why), 0ULL};
     mmgr_line_put(&saved_line, "the rest past, auto save clears the changed mark");
     char notice[PATH_MAX_LEN] = "";
     if (changed(0u) && notice_displayed(&(NoticesCfg){.text_out = notice}))
@@ -4753,11 +4773,11 @@ static void file_checked(void)
     cli_check(asked("auto-save", "off") && !cli_save_commands_settings()->autosave, "auto-save off");
     cli_check(asked("final-newline", "on") && cli_save_commands_settings()->final_newline,
               "final-newline on is retained");
-    tabs_closed("tidy.txt", "alpha  \nbeta\t\ngamma", NULL, NULL);
+    tabs_closed("tidy.txt", "alpha  \nbeta\t\ngamma", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("tidy.txt"),
               "a file with blanks at its lines' ends and no line end after its last line opens");
     typed("x");
-    cli_check(asked("save", NULL) && !changed(0u) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
+    cli_check(asked("save", EMBED_NULL) && !changed(0u) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
               "Save takes the blanks off the lines' ends and puts a line end after the last line");
     key_pressed("Mod+Z");
     cli_check(changed(0u), "one undo takes the tidy back whole, and the tab reads changed");
@@ -4765,7 +4785,7 @@ static void file_checked(void)
     cli_check(asked("format-on-save", "on") && cli_save_commands_settings()->format_on_save &&
                   menus_checked(&(MenusCfg){.rows = &item}),
               "format-on-save on shows checked");
-    cli_check(asked("save", NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
+    cli_check(asked("save", EMBED_NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
               "a save with Format On Save on writes a file whose language no formatter formats, tidied");
     cli_check(asked("format-on-save", "off") && !cli_save_commands_settings()->format_on_save, "format-on-save off");
     cli_check(asked("trim", "off") && !cli_save_commands_settings()->trim, "trim off");
@@ -4780,7 +4800,7 @@ static void file_checked(void)
     int trusted = 0;
     cli_check(!cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}),
               "the tree has no trust answer yet");
-    cli_check(asked("manage-workspace-trust", NULL) &&
+    cli_check(asked("manage-workspace-trust", EMBED_NULL) &&
                   EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed &&
                   gui_questions.state()->trust &&
                   same(EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.label[0], "Trust"),
@@ -4791,15 +4811,15 @@ static void file_checked(void)
                   cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}) && trusted,
               "Trust pressed, the tree's answer is retained as trusted");
     cli_check(asked("environment", "none"), "environment runs with a word");
-    cli_check(!asked("environment", NULL), "and is refused without one");
-    cli_check(asked("reload-plugins", NULL), "reload-plugins runs");
+    cli_check(!asked("environment", EMBED_NULL), "and is refused without one");
+    cli_check(asked("reload-plugins", EMBED_NULL), "reload-plugins runs");
     char folder[PATH_MAX_LEN];
     (void)EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     char place_text[NAME_MAX_LEN];
-    const char *const place = state_entry_value(
-        &(StateEntryCfg){.entries = &entries, .key = "environment", .out = place_text, .capacity = sizeof(place_text)});
-    cli_check((place != NULL) && same(place, "none"), "the environment setting is saved");
+    const char *const place = state_entry_value(&(StateEntryCfg){
+        .entries = &entries, .key = "environment", .out = place_text, .capacity = EMBED_SIZEOF(place_text)});
+    cli_check((place != EMBED_NULL) && same(place, "none"), "the environment setting is saved");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
@@ -4810,9 +4830,9 @@ static int state_saved(const char *key, const char *required)
     (void)EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     char retained_text[4096];
-    const char *const retained = state_entry_value(
-        &(StateEntryCfg){.entries = &entries, .key = key, .out = retained_text, .capacity = sizeof(retained_text)});
-    const int saved = (retained != NULL) && same(retained, required);
+    const char *const retained = state_entry_value(&(StateEntryCfg){
+        .entries = &entries, .key = key, .out = retained_text, .capacity = EMBED_SIZEOF(retained_text)});
+    const int saved = (retained != EMBED_NULL) && same(retained, required);
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     return saved;
 }
@@ -4830,30 +4850,31 @@ static int checks_on(const char *checks)
 static void edit_checked(void)
 {
     cli_check(asked("doc-margin", "12") && (view_fill() == 12ULL), "doc-margin sets the fill's width");
-    tabs_closed("fill.txt", "aa bb cc dd ee\nff gg\n", NULL, NULL);
+    tabs_closed("fill.txt", "aa bb cc dd ee\nff gg\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("fill.txt"), "a paragraph of two lines opens");
-    cli_check(asked("fill-paragraph", NULL) && asked("save", NULL) && file_reads("fill.txt", "aa bb cc dd\nee ff gg\n"),
+    cli_check(asked("fill-paragraph", EMBED_NULL) && asked("save", EMBED_NULL) &&
+                  file_reads("fill.txt", "aa bb cc dd\nee ff gg\n"),
               "fill-paragraph positions the words again within the margin");
     cli_check(asked("doc-margin", "none") && (view_fill() == 0ULL) && state_saved("doc-margin", "none"),
               "doc-margin none goes back to the view's columns and is saved");
-    cli_check(!asked("doc-margin", NULL), "doc-margin without a word is refused");
-    tabs_closed("macro.txt", "", NULL, NULL);
+    cli_check(!asked("doc-margin", EMBED_NULL), "doc-margin without a word is refused");
+    tabs_closed("macro.txt", "", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("macro.txt"), "an empty file opens for the macro");
-    cli_check(!asked("macro-play", NULL), "macro-play with nothing recorded is refused");
-    cli_check(asked("macro-record", NULL) && cli_macro_commands_records() && checks_on("macro-recording"),
+    cli_check(!asked("macro-play", EMBED_NULL), "macro-play with nothing recorded is refused");
+    cli_check(asked("macro-record", EMBED_NULL) && cli_macro_commands_records() && checks_on("macro-recording"),
               "macro-record starts the recording and shows checked");
     typed("ab");
     key_pressed("Enter");
-    cli_check(asked("macro-record", NULL) && !cli_macro_commands_records() &&
+    cli_check(asked("macro-record", EMBED_NULL) && !cli_macro_commands_records() &&
                   same(cli_macro_commands_text(), "text ab\nkey Enter\n"),
               "macro-record again ends it with the text and the key recorded");
-    cli_check(asked("macro-play", "2") && asked("save", NULL) && file_reads("macro.txt", "ab\nab\nab\n"),
+    cli_check(asked("macro-play", "2") && asked("save", EMBED_NULL) && file_reads("macro.txt", "ab\nab\nab\n"),
               "macro-play 2 plays the macro twice");
-    cli_check(!asked("macro-retain", NULL), "macro-retain without a name is refused");
+    cli_check(!asked("macro-retain", EMBED_NULL), "macro-retain without a name is refused");
     cli_check(asked("macro-retain", "two") && state_saved("macro.two", "text ab\nkey Enter\n"),
               "macro-retain saves the macro under its name");
     const char *const by_name[2] = {"1", "two"};
-    cli_check(asked_words("macro-play", by_name, 2u) && asked("save", NULL) &&
+    cli_check(asked_words("macro-play", by_name, 2u) && asked("save", EMBED_NULL) &&
                   file_reads("macro.txt", "ab\nab\nab\nab\n"),
               "macro-play by name plays the retained macro");
     cli_check(!asked("macro-play", "nowhere"), "macro-play with a name none is retained under is refused");
@@ -4861,25 +4882,27 @@ static void edit_checked(void)
     cli_check(asked_words("macro-keys", bound, 2u) && state_saved("keys.macro.two", "Ctrl+Alt+F12"),
               "macro-keys binds the retained macro to its keys and saves them");
     key_pressed("Ctrl+Alt+F12");
-    cli_check(asked("save", NULL) && file_reads("macro.txt", "ab\nab\nab\nab\nab\n"), "and its keys play it");
+    cli_check(asked("save", EMBED_NULL) && file_reads("macro.txt", "ab\nab\nab\nab\nab\n"), "and its keys play it");
     cli_check(asked("macro-keys", "two"), "macro-keys with no keys takes them off");
     key_pressed("Ctrl+Alt+F12");
-    cli_check(asked("save", NULL) && file_reads("macro.txt", "ab\nab\nab\nab\nab\n"), "and the keys play it no more");
+    cli_check(asked("save", EMBED_NULL) && file_reads("macro.txt", "ab\nab\nab\nab\nab\n"),
+              "and the keys play it no more");
     (void)command_line_clipboard_text_write(&(SizeTextCtx){.size = 3ULL, .text = "ab\n"});
-    cli_check(asked("compare-clipboard", NULL), "compare-clipboard opens the clipboard against the file");
+    cli_check(asked("compare-clipboard", EMBED_NULL), "compare-clipboard opens the clipboard against the file");
     key_pressed("Escape");
-    cli_check(asked("undo-history", NULL), "undo-history shows the file against its newest snapshot");
+    cli_check(asked("undo-history", EMBED_NULL), "undo-history shows the file against its newest snapshot");
     key_pressed("Escape");
-    tabs_closed("fresh.txt", "x\n", NULL, NULL);
-    cli_check(tab_opened("fresh.txt") && !asked("undo-history", NULL), "a file never saved here has no snapshot");
-    cli_check(!asked("continuation", NULL), "continuation without words is refused");
+    tabs_closed("fresh.txt", "x\n", EMBED_NULL, EMBED_NULL);
+    cli_check(tab_opened("fresh.txt") && !asked("undo-history", EMBED_NULL), "a file never saved here has no snapshot");
+    cli_check(!asked("continuation", EMBED_NULL), "continuation without words is refused");
     const char *const indents[3] = {"4", "8", "4"};
     cli_check(asked_words("continuation", indents, 3u) && state_saved("continuation", "4 8 4"),
               "continuation saves its three indents");
     cli_check(asked("operator-next-line", "on") && checks_on("operator-next-line") &&
                   state_saved("operator-next-line", "true"),
               "operator-next-line on shows checked and is saved");
-    cli_check(asked("operator-next-line", NULL) && !checks_on("operator-next-line"), "and without a word turns off");
+    cli_check(asked("operator-next-line", EMBED_NULL) && !checks_on("operator-next-line"),
+              "and without a word turns off");
 }
 
 // the line end the system's clipboard holds between lines
@@ -4895,7 +4918,7 @@ static void cursor_put(unsigned long long line, unsigned long long col);
 static int clipboard_holds(const char *expected)
 {
     static char s_held[256];
-    VerbaLinea held = {s_held, sizeof(s_held), 0ULL};
+    VerbaLinea held = {s_held, EMBED_SIZEOF(s_held), 0ULL};
     (void)command_line_clipboard_text_read(&(Ctx){.text_verba_linea_pointer = &held});
     (void)mmgr_line_finish(&held);
     return same(s_held, expected);
@@ -4907,7 +4930,7 @@ static int clipboard_holds(const char *expected)
 // takes it out.
 static void clipboard_checked(void)
 {
-    tabs_closed("copy.txt", "one\ntwo\nthree\n", NULL, NULL);
+    tabs_closed("copy.txt", "one\ntwo\nthree\n", EMBED_NULL, EMBED_NULL);
     cli_check(tab_opened("copy.txt"), "a file of three lines opens for the clipboard");
     cursor_put(0ULL, 0ULL);
     key_pressed("Shift+Down");
@@ -4921,16 +4944,16 @@ static void clipboard_checked(void)
     cursor_put(2ULL, 0ULL);
     key_pressed("Shift+End");
     key_pressed("Mod+V");
-    cli_check(asked("save", NULL) && file_reads("copy.txt", "one\ntwo\npasted\n"),
+    cli_check(asked("save", EMBED_NULL) && file_reads("copy.txt", "one\ntwo\npasted\n"),
               "Paste puts the clipboard's text in place of the selection");
     cursor_put(1ULL, 3ULL);
     key_pressed("Mod+V");
-    cli_check(asked("save", NULL) && file_reads("copy.txt", "one\ntwopasted\npasted\n"),
+    cli_check(asked("save", EMBED_NULL) && file_reads("copy.txt", "one\ntwopasted\npasted\n"),
               "Paste puts the clipboard's text at the cursor");
     cursor_put(0ULL, 0ULL);
     key_pressed("Shift+End");
     key_pressed("Mod+X");
-    cli_check(clipboard_holds("one") && asked("save", NULL) && file_reads("copy.txt", "\ntwopasted\npasted\n"),
+    cli_check(clipboard_holds("one") && asked("save", EMBED_NULL) && file_reads("copy.txt", "\ntwopasted\npasted\n"),
               "Cut puts the selection on the clipboard and takes it out");
 }
 
@@ -4943,7 +4966,7 @@ static void cursor_put(unsigned long long line, unsigned long long col)
     if ((displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const ViewInput at = {.type = VIEW_POSITION, .row = line, .column = col};
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &at, .err_msg = &err_msg);
     }
@@ -4961,7 +4984,7 @@ static int displayed_at(const char *name, unsigned long long line)
     return (displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) &&
            editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) &&
            cellul.eq(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .other = name, .other_cap = PATH_MAX_LEN}) &&
-           view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = NULL}) && (cursor.line == line);
+           view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = EMBED_NULL}) && (cursor.line == line);
 }
 
 // the place among the strip's tools of the tool `name`, the count where none is
@@ -5014,7 +5037,8 @@ static void tool_dock_checked(void)
     cli_check(asked("solo", "structure") && (frame->solo == FRAME_SOLO_RIGHT) &&
                   (frame->right.width == frame->inside.width) && (frame->editor.width == 0),
               "solo structure gives the right side the whole inside");
-    cli_check(asked("solo", NULL) && (frame->solo == FRAME_SOLO_OFF) && (frame->right.width < frame->inside.width),
+    cli_check(asked("solo", EMBED_NULL) && (frame->solo == FRAME_SOLO_OFF) &&
+                  (frame->right.width < frame->inside.width),
               "solo with no word gives the inside back");
     cli_check(
         asked_words("tool-dock", bottom_words, 2u) &&
@@ -5089,7 +5113,7 @@ static void view_thread_checked(void)
 
     char home_before[PATH_MAX_LEN] = {0};
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_HOME",
-                     .value_out = home_before, .capacity = sizeof(home_before));
+                     .value_out = home_before, .capacity = EMBED_SIZEOF(home_before));
     char home[PATH_MAX_LEN];
     cli_check_folder("window_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
@@ -5163,13 +5187,14 @@ static void symbols_checked(void)
               "Enter in the definition's peek opens the declaration's file at its line");
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the definition's peek");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked("rename", NULL) && EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open &&
+    cli_check(asked("rename", EMBED_NULL) &&
+                  EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open &&
                   EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->selected,
               "Rename Symbol opens its box over the name with the name selected");
     typed("extent");
     key_pressed("Enter");
     const int renamed =
-        !EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open && asked("save-all", NULL) &&
+        !EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open && asked("save-all", EMBED_NULL) &&
         file_reads("sym/use.c", "#include \"shape.h\"\nint total(int n)\n{\n    int w = extent(n) + SIDES;\n    "
                                 "return w + extent(1);\n}\n") &&
         file_reads("sym/area.c", "#include \"shape.h\"\nint extent(int n)\n{\n    return n * n * SIDES;\n}\n") &&
@@ -5178,7 +5203,7 @@ static void symbols_checked(void)
     {
         // Write the rename's notice, which says why the window refused it, beside the check.
         char notice_text[PATH_MAX_LEN] = "";
-        const char *const notice = notice_displayed(&(NoticesCfg){.text_out = notice_text}) ? notice_text : NULL;
+        const char *const notice = notice_displayed(&(NoticesCfg){.text_out = notice_text}) ? notice_text : EMBED_NULL;
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -5186,7 +5211,7 @@ static void symbols_checked(void)
             mmgr_line_decimal_signed(&engine_note.line,
                                      EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open);
             mmgr_line_put(&engine_note.line, ", notice ");
-            mmgr_line_put(&engine_note.line, (notice != NULL) ? notice : "none");
+            mmgr_line_put(&engine_note.line, (notice != EMBED_NULL) ? notice : "none");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -5209,8 +5234,8 @@ static void hover_checked(void)
     cursor_put(3ULL, 12ULL);
     // the check reads the caret box at a frame that places the cursor on the word
     unsigned int frames = 0u;
-    while ((frames < 100u) &&
-           ((editor_frame() == NULL) || (editor_frame()->cursor.line != 3ULL) || (editor_frame()->cursor.col != 12ULL)))
+    while ((frames < 100u) && ((editor_frame() == EMBED_NULL) || (editor_frame()->cursor.line != 3ULL) ||
+                               (editor_frame()->cursor.col != 12ULL)))
     {
         stepped_for(20ULL);
         frames += 1u;
@@ -5229,12 +5254,13 @@ static void hover_checked(void)
     cli_check(!gui_redraw.state()->pending, "nor does one moved onto the word's cell");
     stepped();
     unsigned int waits = 0u;
-    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
+    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == EMBED_NULL) && (waits < 200u))
     {
         stepped_for(50ULL);
         waits += 1u;
     }
-    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) || (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line != 3ULL))
+    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == EMBED_NULL) ||
+        (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line != 3ULL))
     {
         // the word's box, the pointer's rest, the waits, and the panel that landed, for the failure below
         EngineNote engine_note;
@@ -5254,7 +5280,7 @@ static void hover_checked(void)
         mmgr_line_put(&engine_note.line, ", waits ");
         mmgr_line_decimal(&engine_note.line, waits, 1u);
         mmgr_line_put(&engine_note.line, ", panel ");
-        mmgr_line_put(&engine_note.line, (EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) ? "shown" : "none");
+        mmgr_line_put(&engine_note.line, (EMBED_CALL(gui_hover.shown, GuiHoverCfg) != EMBED_NULL) ? "shown" : "none");
         mmgr_line_put(&engine_note.line, ", its line ");
         mmgr_line_decimal(&engine_note.line, EMBED_CALL(gui_hover.held, GuiHoverCfg)->line, 1u);
         mmgr_line_put(&engine_note.line, ", its bytes ");
@@ -5275,7 +5301,7 @@ static void hover_checked(void)
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
+    cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != EMBED_NULL) &&
                   (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "the pointer at rest on area brings the tree's hover of it, landed from a worker");
     EMBED_CALL(gui_redraw.drawn, GuiRedrawCfg, .whole = 0);
@@ -5287,29 +5313,29 @@ static void hover_checked(void)
     moved(0, 0);
     stepped();
     cursor_put(3ULL, 12ULL);
-    const int asked_doc = asked("show-or-focus-hover", NULL);
+    const int asked_doc = asked("show-or-focus-hover", EMBED_NULL);
     waits = 0u;
-    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
+    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == EMBED_NULL) && (waits < 200u))
     {
         stepped_for(50ULL);
         waits += 1u;
     }
-    cli_check(asked_doc && (EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
+    cli_check(asked_doc && (EMBED_CALL(gui_hover.shown, GuiHoverCfg) != EMBED_NULL) &&
                   (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "Show or Focus Hover brings the hover of the word at the cursor");
     key_pressed("Escape");
     // its keys of two strokes, Ctrl+K Ctrl+I, ask the same hover
-    cli_check(EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL, "Escape closes the hover");
+    cli_check(EMBED_CALL(gui_hover.shown, GuiHoverCfg) == EMBED_NULL, "Escape closes the hover");
     cursor_put(3ULL, 12ULL);
     key_pressed("Mod+K");
     key_pressed("Mod+I");
     waits = 0u;
-    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
+    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == EMBED_NULL) && (waits < 200u))
     {
         stepped_for(50ULL);
         waits += 1u;
     }
-    cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
+    cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != EMBED_NULL) &&
                   (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "Ctrl+K Ctrl+I brings the hover of the word at the cursor");
     key_pressed("Escape");
@@ -5319,7 +5345,7 @@ static void hover_checked(void)
         file_reads("sym/use.c", "#include \"shape.h\"\nint total(int n)\n{\n    int w = extent(n) + SIDES;\n"
                                 "    return w + extent(1);\n}\n");
     cursor_put(3ULL, renamed ? 19ULL : 17ULL);
-    cli_check(asked("trigger-parameter-hints", NULL) && (servers_panels_signature() != NULL),
+    cli_check(asked("trigger-parameter-hints", EMBED_NULL) && (servers_panels_signature() != EMBED_NULL),
               "Trigger Parameter Hints shows the signature of the call at the cursor");
     key_pressed("Escape");
 }
@@ -5330,13 +5356,13 @@ static int check_wanted(const char *name)
 {
     char named[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_WINDOW_CHECKS",
-                    .value_out = named, .capacity = sizeof(named)) ||
+                    .value_out = named, .capacity = EMBED_SIZEOF(named)) ||
         (named[0] == '\0'))
     {
         return 1;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN});
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named)});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(named)});
     unsigned long long from = 0ULL;
     while (from <= size)
     {
@@ -5485,9 +5511,9 @@ static void floated_parts_checked(void)
                    s_window.palette->text),
               "the floated window draws the view in its client under its title row");
     key_pressed("F24");
-    cli_check(s_floated_seen.key == NULL, "the main window gives no key to a view that floats");
+    cli_check(s_floated_seen.key == EMBED_NULL, "the main window gives no key to a view that floats");
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window, .input = KEY_INPUT("F24"));
-    cli_check((s_floated_seen.key != NULL) &&
+    cli_check((s_floated_seen.key != EMBED_NULL) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = s_floated_seen.key, .other = "F24", .cap = 8ULL}),
               "a key in the floated window goes to the view");
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
@@ -5523,9 +5549,9 @@ static void floated_parts_checked(void)
                   asked("float", "explorer") && !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
               "a tool that floats takes the floated window from the view");
     EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &s_window.frame);
-    const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
+    const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = EMBED_NULL);
     cli_check(asked("float", "preview") && (cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW) &&
-                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != CLI_PREVIEW_OFF),
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = EMBED_NULL) != CLI_PREVIEW_OFF),
               "float preview floats the preview, and turns it on where it is off");
     stepped();
     cli_check((s_window.frame.preview.width == 0) && (gui_floated.state()->frame.preview.width > 0),
@@ -5545,8 +5571,8 @@ static int tree_git_ran(const char *const *request, unsigned int count)
 {
     char out_text[4096];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root, .out = &out,
                       .count = count, .err_msg = &err_msg, .request = request);
 }
@@ -5565,8 +5591,8 @@ static void review_comments_checked(void)
     file_written("review.txt", "alpha\nbeta\ngamma\n");
     char out_text[1024];
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    VerbaLinea why = {why_text, EMBED_SIZEOF(why_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why) &&
                   tree_git_ran(s_name, 3u) && tree_git_ran(s_mail, 3u) && tree_git_ran(s_add, 3u) &&
                   tree_git_ran(s_commit, 6u),
@@ -5579,7 +5605,7 @@ static void review_comments_checked(void)
                          .body = "look here", .err_msg = &why) &&
                   EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment),
               "a comment goes on the file's second line");
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = id, .src = comment.id, .cap = sizeof(id)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = id, .src = comment.id, .cap = EMBED_SIZEOF(id)});
     cli_check(asked("comment-open", id) && displayed_at("review.txt", 2ULL),
               "Open opens the file at the line where the comment's text moved to");
     cli_check(asked("comment-copy", id) && clipboard_holds("look here"), "Copy Comment puts its body on the clipboard");
@@ -5689,7 +5715,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_ROOT", .value = s_root),
               "the tree is set");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &s_window, .err_msg = &why,
                     .display_width = 1440u, .display_height = 920u))
     {
@@ -5726,13 +5752,13 @@ int program_main(int word_count, char **words)
     // the place past the folder's last slash of either type, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = s_root,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = s_root, .cap = sizeof(s_root)}), .set = "/\\");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = s_root, .cap = EMBED_SIZEOF(s_root)}), .set = "/\\");
     cli_check(
-        (s_window.title != NULL) &&
+        (s_window.title != EMBED_NULL) &&
             cellul.eq(&(CatenaFinitaCfg){
                 .src = s_window.title, .cap = PATH_MAX_LEN, .other = s_root + past_slash, .other_cap = PATH_MAX_LEN}),
         "the window's title is the tree's name, the last part of its folder");
-    for (unsigned int at = 0u; at < (sizeof(s_checks) / sizeof(s_checks[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_checks) / EMBED_SIZEOF(s_checks[0])); at += 1u)
     {
         if (check_wanted(s_checks[at].name))
         {

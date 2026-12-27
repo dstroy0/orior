@@ -43,7 +43,7 @@ static void font_walk_each(const EachNameIsFolderCfg *args)
         return;
     }
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, walk->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -119,13 +119,13 @@ EMBED_INLINE unsigned int font_folders_read(const FamiliesCtx *args)
     {
         // a folder under a variable's folder, where the system sets the variable, or a folder named whole
         const SystemFolder *const folder = &system_facts()->font_folders[at];
-        if (folder->variable == NULL)
+        if (folder->variable == EMBED_NULL)
         {
             EMBED_CALL(font_folder_add, FamiliesCtx, .folders = args->folders, .count_pointer = &count,
                        .base = folder->path, .under = "");
         }
         else if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = folder->variable,
-                            .value_out = named, .capacity = sizeof(named)))
+                            .value_out = named, .capacity = EMBED_SIZEOF(named)))
         {
             EMBED_CALL(font_folder_add, FamiliesCtx, .folders = args->folders, .count_pointer = &count, .base = named,
                        .under = folder->path);

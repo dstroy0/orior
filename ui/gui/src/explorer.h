@@ -43,7 +43,7 @@ EMBED_TABLE_STORAGE GuiExplorerFileNs gui_explorer_file EMBED_UNUSED = {
 // the explorer's pane table
 const GuiPaneTable *gui_explorer_pane_table(void);
 
-// the theme whose icons the marks consult first, NULL for none; it stays until the next call
+// the theme whose icons the marks consult first, EMBED_NULL for none; it stays until the next call
 typedef struct
 {
     const CliTheme *theme_read;

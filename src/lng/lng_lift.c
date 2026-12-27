@@ -62,7 +62,7 @@ const char *lng_lift(const LngTable *transpiler, const LngTable *from, const cha
         mmgr_line_put(note, "the Lean runtime did not start, and no lift goes through ");
         mmgr_line_put(note, bridge);
         lng_note_ended(refusals);
-        return NULL;
+        return EMBED_NULL;
     }
     lean_object *const answer = lng_lean_lift(
         lng_lift_column(transpiler, "word"), lng_lift_column(transpiler, "type"), lng_lift_column(transpiler, "anchor"),
@@ -71,11 +71,12 @@ const char *lng_lift(const LngTable *transpiler, const LngTable *from, const cha
         lng_lift_column(to, "word"), lng_lift_column(to, "witness"), lean_mk_string(to_name), lean_mk_string(bridge));
     // the first cell is the place of the row of `to` in decimal, or empty where the lift refuses
     const char *const place = lean_string_cstr(lean_array_get_core(answer, 0u));
-    const char *word = NULL;
+    const char *word = EMBED_NULL;
     if (place[0] != '\0')
     {
         // side_ok in Lng/lift_code.lean proves that the place is below the count of rows of `to`
-        const unsigned long row = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place, .end = NULL, .base = 10);
+        const unsigned long row =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place, .end = EMBED_NULL, .base = 10);
         word = lng_cell_or_none(to, (unsigned int)row, "word");
     }
     for (embed_word at = 1u; at < lean_array_size(answer); at += 1u)

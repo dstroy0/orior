@@ -18,7 +18,7 @@ int r2d_skeleton_clipboard_copied(const R2dSkeletonClipboardCfg *args)
     if (!clip->begun)
     {
         const unsigned int owner = platform_owner_place(args->owner);
-        platform_array_begun(&clip->keys, sizeof(Reddo2dDopesheetEntry), owner, PLATFORM_TIER_MOVABLE);
+        platform_array_begun(&clip->keys, EMBED_SIZEOF(Reddo2dDopesheetEntry), owner, PLATFORM_TIER_MOVABLE);
         platform_text_begun(&clip->text, REDDO2D_FILE_BYTES, owner, PLATFORM_TIER_MOVABLE);
         clip->begun = 1;
     }
@@ -64,10 +64,12 @@ typedef struct
 // the nodes of the kind `kind` among the `count` sorted nodes at `nodes`
 static ClipNodes clip_nodes(const unsigned int *nodes, unsigned int count, unsigned int kind)
 {
-    const unsigned int first = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes, .count = count,
-                                          .bytes = sizeof(unsigned int), .name = REDDO2D_SKELETON_PLACE(kind, 0u));
-    const unsigned int end = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes, .count = count,
-                                        .bytes = sizeof(unsigned int), .name = REDDO2D_SKELETON_PLACE(kind + 1u, 0u));
+    const unsigned int first =
+        EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes, .count = count,
+                   .bytes = EMBED_SIZEOF(unsigned int), .name = REDDO2D_SKELETON_PLACE(kind, 0u));
+    const unsigned int end =
+        EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes, .count = count,
+                   .bytes = EMBED_SIZEOF(unsigned int), .name = REDDO2D_SKELETON_PLACE(kind + 1u, 0u));
     return (ClipNodes){.nodes = nodes + first, .count = end - first};
 }
 
@@ -75,7 +77,7 @@ static ClipNodes clip_nodes(const unsigned int *nodes, unsigned int count, unsig
 static unsigned int clip_node_place(const ClipNodes *nodes, unsigned int node)
 {
     const unsigned int place = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes->nodes,
-                                          .count = nodes->count, .bytes = sizeof(unsigned int), .name = node);
+                                          .count = nodes->count, .bytes = EMBED_SIZEOF(unsigned int), .name = node);
     return ((place < nodes->count) && (nodes->nodes[place] == node)) ? place : nodes->count;
 }
 
@@ -99,7 +101,7 @@ static ClipNodes clip_targets(const ClipNodes *sources, const ClipNodes *targets
         // a node that gave keys adds 1, and each other node 0
         held += (unsigned int)(clip_node_place(sources, targets->nodes[at]) < sources->count);
     }
-    const ClipNodes own = {.nodes = NULL, .count = 0u};
+    const ClipNodes own = {.nodes = EMBED_NULL, .count = 0u};
     *left = 0;
     if ((sources->count == 1u) && (targets->count != 0u))
     {
@@ -125,7 +127,7 @@ static unsigned int clip_keys_pasted(const ClipPaste *paste)
     {
         const Reddo2dDopesheetEntry *const key = &paste->keys[at];
         const unsigned int kind = clip_kind(key->timeline);
-        ClipNodes onto = {.nodes = NULL, .count = 0u};
+        ClipNodes onto = {.nodes = EMBED_NULL, .count = 0u};
         int left = 0;
         if (kind != REDDO2D_NONE)
         {
@@ -162,10 +164,10 @@ unsigned int r2d_skeleton_clipboard_pasted(const R2dSkeletonClipboardCfg *args)
     }
     Reddo2dDopesheetEntry *const keys = dopesheet_array_copied(&clip->keys, args->owner);
     unsigned int *const sources =
-        g_platform_guard->temporary_buf_alloc((embed_word)clip->count * sizeof(unsigned int), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)clip->count * EMBED_SIZEOF(unsigned int), args->owner);
     ClipPaste paste = {.args = args, .keys = keys, .text = platform_text_bytes(&clip->text), .sources = sources};
     unsigned int made = 0u;
-    if ((keys != NULL) && (sources != NULL) && (paste.text != NULL))
+    if ((keys != EMBED_NULL) && (sources != EMBED_NULL) && (paste.text != EMBED_NULL))
     {
         unsigned int count = 0u;
         for (unsigned int at = 0u; at < clip->count; at += 1u)
@@ -178,11 +180,11 @@ unsigned int r2d_skeleton_clipboard_pasted(const R2dSkeletonClipboardCfg *args)
                                  .owner = args->owner);
         made = clip_keys_pasted(&paste);
     }
-    if (sources != NULL)
+    if (sources != EMBED_NULL)
     {
         g_platform_guard->buf_release(sources, args->owner);
     }
-    if (keys != NULL)
+    if (keys != EMBED_NULL)
     {
         g_platform_guard->buf_release(keys, args->owner);
     }

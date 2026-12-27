@@ -50,7 +50,7 @@ CliGitResult *cli_git_alloc(void);
 void cli_git_free(const CliGitResultCtx *args);
 // git at `root`, started with the words of trust, then the `count` words of `args`, as `how` specifies. GIT_INDEX_FILE
 // is `index` where the caller gives one. Its standard input is `length` bytes of `input` where the caller gives it,
-// else nothing. What it gave goes into `result`: 1, or 0 with why it did not start, as where `root` is NULL
+// else nothing. What it gave goes into `result`: 1, or 0 with why it did not start, as where `root` is EMBED_NULL
 int cli_git_result(const CliGitResultCtx *args);
 // git at `root` sent a question that changes nothing, `args`, `count` of them: what it wrote into `result`, 1, or 0
 // where it failed or wrote more than the result stores
@@ -62,10 +62,10 @@ int cli_git_on_run(const CliGitRootCtx *args);
 // the bytes from `*from` to `*to` with the whitespace at either end left off
 void cli_git_trim(const CliGitFromCtx *args);
 // the repository of the `count` at `repos` that holds the first `length` bytes of `path`, both paths in the tree. The
-// deepest whose folder holds it, or NULL where none does (cli_git.c)
+// deepest whose folder holds it, or EMBED_NULL where none does (cli_git.c)
 const char *cli_git_owner(const CliGitCountCtx *args);
 // the field from `*at` to the next `stop` or `end`: its start, its length into `length`, and `*at` moved past the
-// stop; NULL past the last field. And a whole number as written, a sign before it or none: 1 with its value
+// stop; EMBED_NULL past the last field. And a whole number as written, a sign before it or none: 1 with its value
 // into `value`, or 0 where it is no number
 const char *cli_git_field(const CliGitAtCtx *args);
 int cli_git_seconds(const CliGitLengthTextCtx *args);

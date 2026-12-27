@@ -19,7 +19,7 @@ const void *qasm_element_at(const QasmField *field, const void *elements, embed_
 
 void qasm_matrix_release(QasmMatrix *matrix)
 {
-    if (matrix->elements != NULL)
+    if (matrix->elements != EMBED_NULL)
     {
         // the rows widen to embed_word exactly. The product cannot wrap an unsigned int
         const embed_word count = (embed_word)matrix->rows * matrix->columns;
@@ -28,7 +28,7 @@ void qasm_matrix_release(QasmMatrix *matrix)
             matrix->field->release(&matrix->elements[index * matrix->field->element_bytes]);
         }
         platform_cell_released(matrix->elements, platform_place_g_program_owner);
-        matrix->elements = NULL;
+        matrix->elements = EMBED_NULL;
     }
 }
 
@@ -45,7 +45,7 @@ long qasm_matrix_alloc(const QasmField *field, unsigned int rows, unsigned int c
     // last past this call until qasm_matrix_release. No call below the caller holds that life: the persistent tier
     matrix->elements = (unsigned char *)platform_cell_cleared((count > 0u) ? count : 1u, field->element_bytes,
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (QASM_CHECK(matrix->elements != NULL, matrix, error, ENGINE_ERROR_RESOURCE) == 0)
+    if (QASM_CHECK(matrix->elements != EMBED_NULL, matrix, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
@@ -76,7 +76,7 @@ long qasm_matrix_multiply(const QasmMatrix *left, const QasmMatrix *right, QasmM
     const QasmField *const field = left->field;
     long status = qasm_matrix_alloc(field, left->rows, right->columns, product, error);
     QasmElement term;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = sizeof(term), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = EMBED_SIZEOF(term), .val = 0);
     for (unsigned int row = 0u; (status == 0L) && (row < left->rows); row += 1u)
     {
         for (unsigned int inner = 0u; (status == 0L) && (inner < left->columns); inner += 1u)
@@ -105,7 +105,7 @@ static long qasm_matrix_scaled_add(const QasmMatrix *accumulated, const void *sc
         return 0L;
     }
     QasmElement term;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = sizeof(term), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = EMBED_SIZEOF(term), .val = 0);
     long status = 0L;
     for (unsigned int row = 0u; (status == 0L) && (row < matrix->rows); row += 1u)
     {
@@ -153,9 +153,9 @@ static long qasm_matrix_eliminate(const QasmMatrix *rows, unsigned int pivot, un
     QasmElement inverse;
     QasmElement factor;
     QasmElement term;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &inverse, .bytes = sizeof(inverse), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &factor, .bytes = sizeof(factor), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = sizeof(term), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &inverse, .bytes = EMBED_SIZEOF(inverse), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &factor, .bytes = EMBED_SIZEOF(factor), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = EMBED_SIZEOF(term), .val = 0);
     long status = field->invert(qasm_matrix_at(rows, pivot, column), &inverse, error);
     for (unsigned int entry = 0u; (status == 0L) && (entry < rows->columns); entry += 1u)
     {
@@ -188,13 +188,15 @@ long qasm_matrix_factor(const QasmMatrix *matrix, QasmMatrix *pivot_columns, Qas
     const unsigned int height = matrix->rows;
     const unsigned int width = matrix->columns;
     QasmMatrix rows = QASM_MATRIX_EMPTY;
-    unsigned int *const pivots = (unsigned int *)platform_cell_taken(
-        ((width > 0u) ? width : 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const pivots =
+        (unsigned int *)platform_cell_taken(((width > 0u) ? width : 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const swap_row = (unsigned char *)platform_cell_taken(
         ((width > 0u) ? width : 1u) * field->element_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    long status = (QASM_CHECK((pivots != NULL) && (swap_row != NULL), matrix, error, ENGINE_ERROR_RESOURCE) != 0)
-                      ? qasm_matrix_copy(matrix, &rows, error)
-                      : QASM_ERROR;
+    long status =
+        (QASM_CHECK((pivots != EMBED_NULL) && (swap_row != EMBED_NULL), matrix, error, ENGINE_ERROR_RESOURCE) != 0)
+            ? qasm_matrix_copy(matrix, &rows, error)
+            : QASM_ERROR;
     unsigned int rank = 0u;
     for (unsigned int column = 0u; (status == 0L) && (rank < height) && (column < width); column += 1u)
     {
@@ -239,26 +241,27 @@ long qasm_matrix_factor(const QasmMatrix *matrix, QasmMatrix *pivot_columns, Qas
 
 void qasm_chain_release(QasmChain *chain)
 {
-    if ((chain != NULL) && (chain->tensors != NULL))
+    if ((chain != EMBED_NULL) && (chain->tensors != EMBED_NULL))
     {
         for (unsigned int tensor = 0u; tensor < (2u * chain->sites); tensor += 1u)
         {
             qasm_matrix_release(&chain->tensors[tensor]);
         }
         platform_cell_released(chain->tensors, platform_place_g_program_owner);
-        chain->tensors = NULL;
+        chain->tensors = EMBED_NULL;
         chain->sites = 0u;
     }
 }
 
 long qasm_chain_alloc(QasmChain *chain, const QasmField *field, unsigned int sites, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    const int ok = (chain != NULL) && (field != NULL) && (field->element_bytes <= sizeof(QasmElement)) &&
-                   (sites >= 1u) && (sites <= (0xFFFFFFFFu / 2u));
+    const int ok = (chain != EMBED_NULL) && (field != EMBED_NULL) &&
+                   (field->element_bytes <= EMBED_SIZEOF(QasmElement)) && (sites >= 1u) &&
+                   (sites <= (0xFFFFFFFFu / 2u));
     if (QASM_CHECK(ok, chain, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
@@ -267,8 +270,8 @@ long qasm_chain_alloc(QasmChain *chain, const QasmField *field, unsigned int sit
     // The tensors last past this call until qasm_chain_release. No call below the caller holds that life: the
     // persistent tier
     QasmMatrix *const tensors = (QasmMatrix *)platform_cell_cleared(
-        2u * (embed_word)sites, sizeof(QasmMatrix), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (QASM_CHECK(tensors != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
+        2u * (embed_word)sites, EMBED_SIZEOF(QasmMatrix), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (QASM_CHECK(tensors != EMBED_NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
@@ -291,12 +294,13 @@ long qasm_chain_alloc(QasmChain *chain, const QasmField *field, unsigned int sit
 
 long qasm_chain_apply_one(QasmChain *chain, const void *gate, unsigned int site, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (gate != NULL) && (site < chain->sites), chain, error,
-                   ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (gate != EMBED_NULL) &&
+                       (site < chain->sites),
+                   chain, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }

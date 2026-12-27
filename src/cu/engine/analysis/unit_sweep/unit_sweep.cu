@@ -12,7 +12,7 @@
 
 #define UNIT_SWEEP_INPUT_BITS 16u
 
-static_assert((sizeof(unsigned short) * 8u) == UNIT_SWEEP_INPUT_BITS,
+static_assert((EMBED_SIZEOF(unsigned short) * 8u) == UNIT_SWEEP_INPUT_BITS,
               "unit_sweep: UNIT_SWEEP_INPUT_BITS must equal the bits of an unsigned short input voxel");
 
 static_assert(0 == 0, "the engine reads a CUDA status of 0 as success");
@@ -396,9 +396,9 @@ PLATFORM_DEVICE_KERNEL(unit_sweep_compare_kernel, const unsigned int *left, cons
 // end of the call. 1, or 0 with the error set where the pool cannot meet it
 static int unit_sweep_room(TesseraJobCells *cells, unsigned long long words, unsigned int **room, EngineError *error)
 {
-    void *cell = NULL;
-    const int ok = UNIT_SWEEP_CHECK(tessera_job_cells_room(cells, words * sizeof(unsigned int), &cell), room, error,
-                                    ENGINE_ERROR_RESOURCE);
+    void *cell = EMBED_NULL;
+    const int ok = UNIT_SWEEP_CHECK(tessera_job_cells_room(cells, words * EMBED_SIZEOF(unsigned int), &cell), room,
+                                    error, ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the words that it holds
     *room = (unsigned int *)cell;
     return ok;
@@ -444,7 +444,7 @@ static int unit_sweep_combs(unsigned int *planes, const UnitSweepExtent *extent,
             continue;
         }
         const unsigned long long lines = extent->voxels / extent->extent[axis];
-        const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * sizeof(unsigned int);
+        const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * EMBED_SIZEOF(unsigned int);
         ok = UNIT_SWEEP_CHECK(lines <= 0x7FFFFFFFULL, &extent->extent[axis], error, ENGINE_ERROR_REQUEST) &&
              UNIT_SWEEP_CHECK(shared_bytes <= UNIT_SWEEP_SHARED_BYTES_MAX, &extent->extent[axis], error,
                               ENGINE_ERROR_REQUEST);
@@ -478,7 +478,7 @@ static int unit_sweep_axes(unsigned int *planes, const UnitSweepExtent *extent, 
             continue;
         }
         const unsigned long long lines = extent->voxels / extent->extent[axis];
-        const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * sizeof(unsigned int);
+        const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * EMBED_SIZEOF(unsigned int);
         ok = UNIT_SWEEP_CHECK(lines <= 0x7FFFFFFFULL, &extent->extent[axis], error, ENGINE_ERROR_REQUEST) &&
              UNIT_SWEEP_CHECK(shared_bytes <= UNIT_SWEEP_SHARED_BYTES_MAX, &extent->extent[axis], error,
                               ENGINE_ERROR_REQUEST);
@@ -512,7 +512,7 @@ static int unit_sweep_spaced(unsigned int *planes, const UnitSweepExtent *extent
                 continue;
             }
             const unsigned long long lines = extent->voxels / extent->extent[axis];
-            const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * sizeof(unsigned int);
+            const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * EMBED_SIZEOF(unsigned int);
             ok = UNIT_SWEEP_CHECK(lines <= 0x7FFFFFFFULL, &extent->extent[axis], error, ENGINE_ERROR_REQUEST) &&
                  UNIT_SWEEP_CHECK(shared_bytes <= UNIT_SWEEP_SHARED_BYTES_MAX, &extent->extent[axis], error,
                                   ENGINE_ERROR_REQUEST);
@@ -536,7 +536,7 @@ static int unit_sweep_planes_load(const UnitSweepRequest *request, const UnitSwe
     const unsigned int top_bits = request->input_bits % 32u;
     const unsigned int top_mask = (top_bits == 0u) ? 0u : ~((1u << top_bits) - 1u);
     unsigned int over_width = 0u;
-    unsigned int *device_over_width = NULL;
+    unsigned int *device_over_width = EMBED_NULL;
     int ok = unit_sweep_room(cells, 1ULL, &device_over_width, error);
     if (ok != 0)
     {
@@ -544,14 +544,15 @@ static int unit_sweep_planes_load(const UnitSweepRequest *request, const UnitSwe
                                input_limbs, top_mask, extent->voxels, narrow_limbs, narrow_planes, device_over_width);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), narrow_planes, error);
     }
-    ok = ok && UNIT_SWEEP_CHECK(tessera_job_crossed_out(&over_width, device_over_width, sizeof(unsigned int)),
+    ok = ok && UNIT_SWEEP_CHECK(tessera_job_crossed_out(&over_width, device_over_width, EMBED_SIZEOF(unsigned int)),
                                 device_over_width, error, ENGINE_ERROR_RESOURCE);
     return ok && UNIT_SWEEP_CHECK(over_width == 0u, &request->input_bits, error, ENGINE_ERROR_REQUEST);
 }
 
 extern "C" unsigned long long unit_sweep_bits(const UnitSweepRequest *request)
 {
-    unsigned long long bits = ((request->device_planes != NULL) ? request->input_bits : UNIT_SWEEP_INPUT_BITS) + 1ULL;
+    unsigned long long bits =
+        ((request->device_planes != EMBED_NULL) ? request->input_bits : UNIT_SWEEP_INPUT_BITS) + 1ULL;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         bits += (unsigned long long)request->smooth_orders[axis] + request->background_orders[axis] +
@@ -568,7 +569,8 @@ extern "C" unsigned long long unit_sweep_bits(const UnitSweepRequest *request)
 extern "C" unsigned long long unit_sweep_bytes(const UnitSweepRequest *request)
 {
     const unsigned long long voxels = (unsigned long long)request->depth * request->height * request->width;
-    unsigned long long narrow_bits = (request->device_planes != NULL) ? request->input_bits : UNIT_SWEEP_INPUT_BITS;
+    unsigned long long narrow_bits =
+        (request->device_planes != EMBED_NULL) ? request->input_bits : UNIT_SWEEP_INPUT_BITS;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         narrow_bits += (unsigned long long)request->smooth_orders[axis] + unit_sweep_comb_growth(request->comb[axis]);
@@ -578,31 +580,31 @@ extern "C" unsigned long long unit_sweep_bytes(const UnitSweepRequest *request)
         }
     }
     const unsigned long long wide_bits = unit_sweep_bits(request) - 1ULL;
-    const unsigned long long narrow = voxels * ((narrow_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
-    const unsigned long long wide = voxels * ((wide_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
+    const unsigned long long narrow = voxels * ((narrow_bits + 31ULL) / 32ULL) * EMBED_SIZEOF(unsigned int);
+    const unsigned long long wide = voxels * ((wide_bits + 31ULL) / 32ULL) * EMBED_SIZEOF(unsigned int);
     // the two planes, each a cell of the device pool. Where the request gives planes, also the word of
     // unit_sweep_planes_load that counts the readings past the width
     const unsigned long long over_width =
-        (request->device_planes != NULL) ? platform_cell_bytes(sizeof(unsigned int)) : 0ULL;
+        (request->device_planes != EMBED_NULL) ? platform_cell_bytes(EMBED_SIZEOF(unsigned int)) : 0ULL;
     return platform_cell_bytes(narrow) + platform_cell_bytes(wide) + over_width;
 }
 
 extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return UNIT_SWEEP_ERROR;
     }
     EngineError *const error = request->error;
-    const int planes_given = (request->device_planes != NULL) ? 1 : 0;
-    const int valid =
-        UNIT_SWEEP_CHECK(((request->device_volume != NULL) != (planes_given != 0)) && (request->device_out != NULL),
-                         request, error, ENGINE_ERROR_REQUEST) &&
-        UNIT_SWEEP_CHECK((planes_given == 0) ||
-                             ((request->input_bits != 0u) && (request->input_bits < (32u * request->limbs))),
-                         &request->input_bits, error, ENGINE_ERROR_REQUEST) &&
-        UNIT_SWEEP_CHECK((request->depth != 0u) && (request->height != 0u) && (request->width != 0u), &request->depth,
-                         error, ENGINE_ERROR_REQUEST);
+    const int planes_given = (request->device_planes != EMBED_NULL) ? 1 : 0;
+    const int valid = UNIT_SWEEP_CHECK(((request->device_volume != EMBED_NULL) != (planes_given != 0)) &&
+                                           (request->device_out != EMBED_NULL),
+                                       request, error, ENGINE_ERROR_REQUEST) &&
+                      UNIT_SWEEP_CHECK((planes_given == 0) || ((request->input_bits != 0u) &&
+                                                               (request->input_bits < (32u * request->limbs))),
+                                       &request->input_bits, error, ENGINE_ERROR_REQUEST) &&
+                      UNIT_SWEEP_CHECK((request->depth != 0u) && (request->height != 0u) && (request->width != 0u),
+                                       &request->depth, error, ENGINE_ERROR_REQUEST);
     if (valid == 0)
     {
         return UNIT_SWEEP_ERROR;
@@ -664,8 +666,8 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
     // last first before it returns, through kernels on the stream after the sweep
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
-    unsigned int *narrow_planes = NULL;
-    unsigned int *wide_planes = NULL;
+    unsigned int *narrow_planes = EMBED_NULL;
+    unsigned int *wide_planes = EMBED_NULL;
     int ok = unit_sweep_room(&cells, extent.voxels * narrow_limbs, &narrow_planes, error) &&
              unit_sweep_room(&cells, extent.voxels * wide_limbs, &wide_planes, error);
     if ((ok != 0) && (planes_given == 0))
@@ -715,21 +717,22 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
 
 extern "C" long unit_sweep_lanes_compare(const UnitSweepComparison *comparison)
 {
-    if ((comparison == NULL) || (comparison->error == NULL))
+    if ((comparison == EMBED_NULL) || (comparison->error == EMBED_NULL))
     {
         return UNIT_SWEEP_ERROR;
     }
     EngineError *const error = comparison->error;
-    if (!UNIT_SWEEP_CHECK((comparison->device_left != NULL) && (comparison->device_right != NULL) &&
-                              (comparison->disagreements != NULL),
+    if (!UNIT_SWEEP_CHECK((comparison->device_left != EMBED_NULL) && (comparison->device_right != EMBED_NULL) &&
+                              (comparison->disagreements != EMBED_NULL),
                           comparison, error, ENGINE_ERROR_REQUEST))
     {
         return UNIT_SWEEP_ERROR;
     }
     // the count of the lanes that differ, a temporary cell of the pool of the device, every byte 0 at the take
-    void *cell = NULL;
-    int ok = UNIT_SWEEP_CHECK(tessera_job_cell_taken(sizeof(unsigned long long), platform_place_g_engine_owner, &cell),
-                              comparison, error, ENGINE_ERROR_RESOURCE);
+    void *cell = EMBED_NULL;
+    int ok =
+        UNIT_SWEEP_CHECK(tessera_job_cell_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_engine_owner, &cell),
+                         comparison, error, ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the count that it holds
     unsigned long long *const device_disagreements = (unsigned long long *)cell;
     if ((ok != 0) && (comparison->lanes != 0ULL))
@@ -741,9 +744,9 @@ extern "C" long unit_sweep_lanes_compare(const UnitSweepComparison *comparison)
                                comparison->lanes, comparison->limbs, device_disagreements);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), device_disagreements, error);
     }
-    ok = ok && UNIT_SWEEP_CHECK(
-                   tessera_job_crossed_out(comparison->disagreements, device_disagreements, sizeof(unsigned long long)),
-                   comparison->disagreements, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && UNIT_SWEEP_CHECK(tessera_job_crossed_out(comparison->disagreements, device_disagreements,
+                                                        EMBED_SIZEOF(unsigned long long)),
+                                comparison->disagreements, error, ENGINE_ERROR_RESOURCE);
     tessera_job_given(cell, platform_place_g_engine_owner);
     return (ok != 0) ? 0L : UNIT_SWEEP_ERROR;
 }

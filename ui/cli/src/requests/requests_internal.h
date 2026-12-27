@@ -209,8 +209,8 @@ typedef struct
 // a file of requests read into `parsed`, and the cells that `parsed` had before given back. Returns 1, or 0 where it is
 // larger than `parsed` fits or the cells refuse it (requests_parse.c)
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args);
-// the request whose part holds line `line`, or the last before it, or the first where none does. NULL where the file
-// holds none (requests_parse.c)
+// the request whose part holds line `line`, or the last before it, or the first where none does. EMBED_NULL where the
+// file holds none (requests_parse.c)
 const CliRequest *cli_requests_at(const CliRequestsCtx *args);
 // a text of the pool (requests_white.c)
 const char *cli_requests_text(const CliRequestsPoolCtx *args);
@@ -235,7 +235,7 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args);
 // a value put in place of one of its name. Returns 1, or 0 where it does not fit or the cells refuse its work state
 // (requests_values.c)
 int cli_requests_value_append(const CliRequestsNameCtx *args);
-// a name's value, NULL where it has none (requests_values.c)
+// a name's value, EMBED_NULL where it has none (requests_values.c)
 const CliRequestsText *cli_requests_value(const CliRequestsSizeNameCtx *args);
 // whether the code checks the peer's certificate for environment `env` (requests_values.c)
 int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args);
@@ -250,7 +250,8 @@ void cli_requests_curl_write(const CliRequestsOutCtx *args);
 
 // the request at line `line` of the file at `path`, whose text is `size` bytes of `text`, made ready into `sent`. The
 // variables of the file and of environment `env` fill it. Its body goes into `body`, a line that the sent request's
-// body then points into. Its key goes into `key` where `key` is not NULL. 1, or 0 with why given (requests_ready.c)
+// body then points into. Its key goes into `key` where `key` is not EMBED_NULL. 1, or 0 with why given
+// (requests_ready.c)
 int cli_requests_ready(const CliRequestsTextCtx *args);
 
 // the `size` bytes of `text` read as Rust reads an unsigned integer of base `base`, 10 or 16, with a `+` let in before
@@ -262,7 +263,7 @@ int cli_requests_contains(const CliRequestsTextSizeNeedleCtx *args);
 int cli_requests_address(const CliRequestsErrMsgUrlCtx *args);
 // the address that `location` names, read from the address `base` that gave it, into `out` (requests_url.c)
 void cli_requests_join(const CliRequestsOutBaseCtx *args);
-// a header of an answer by its name, with ASCII case aside, NULL where it has none (requests_url.c)
+// a header of an answer by its name, with ASCII case aside, EMBED_NULL where it has none (requests_url.c)
 const CliRequestsText *cli_requests_header(const CliRequestsNameAnswerCtx *args);
 
 // the `size` bytes of `text` stored in the pool of the answer's head, into `text_span`. Returns 1, or 0 where the head

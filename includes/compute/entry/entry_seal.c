@@ -10,8 +10,8 @@
 int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other)
 {
     const embed_word leaves = (embed_word)one->leaves;
-    const embed_word words = leaves * sizeof(unsigned long long);
-    const embed_word fenced = (leaves + 1u) * sizeof(unsigned long long);
+    const embed_word words = leaves * EMBED_SIZEOF(unsigned long long);
+    const embed_word fenced = (leaves + 1u) * EMBED_SIZEOF(unsigned long long);
     if (one->leaves != other->leaves)
     {
         return 0;
@@ -114,7 +114,7 @@ static int entry_seal_stream(const EngineStream *stream, const EngineSignum *lea
     const unsigned long long bytes = offset_bytes + 8ULL + (ENGINE_SIGNUM_BYTES * stream->chunks);
     unsigned char *const buffer = (unsigned char *)platform_cell_taken(
         (embed_word)bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (ENGINE_CHECK(buffer != NULL, &buffer, error, ENGINE_ERROR_RESOURCE) == 0)
+    if (ENGINE_CHECK(buffer != EMBED_NULL, &buffer, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return 0;
     }
@@ -142,7 +142,7 @@ static int entry_seal_members(const EngineSideBytes *side, EngineSignum *root, E
     const unsigned long long bytes = (8ULL * words) + names;
     unsigned char *const buffer = (unsigned char *)platform_cell_taken(
         (embed_word)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (ENGINE_CHECK(buffer != NULL, &buffer, error, ENGINE_ERROR_RESOURCE) == 0)
+    if (ENGINE_CHECK(buffer != EMBED_NULL, &buffer, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return 0;
     }
@@ -187,21 +187,24 @@ static int entry_seal_sample(const EngineStream *stream, EngineSeal *seal, Engin
                .src = seal->roots[ENGINE_SEAL_SIDE].bytes, .bytes = ENGINE_SIGNUM_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &roots[3u * ENGINE_SIGNUM_BYTES],
                .src = seal->roots[ENGINE_SEAL_MEMBERS].bytes, .bytes = ENGINE_SIGNUM_BYTES);
-    return entry_keyed(OBSIGNATIO_LEVEL_SAMPLE, byte, sizeof(byte), &seal->roots[ENGINE_SEAL_SAMPLE], error);
+    return entry_keyed(OBSIGNATIO_LEVEL_SAMPLE, byte, EMBED_SIZEOF(byte), &seal->roots[ENGINE_SEAL_SAMPLE], error);
 }
 
 static int entry_seal_open(const EngineStream *stream, EngineSeal *seal, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = EMBED_SIZEOF(*seal), .val = 0);
     seal->lane_count = obsignatio_host_lanes_nodes(stream->extent);
     seal->chunk_count = stream->chunks;
     // the ingest gives the seal back before its call returns: cells of the temporary tier
-    seal->lane_nodes = (EngineSignum *)platform_cell_cleared((embed_word)seal->lane_count + 1u, sizeof(EngineSignum),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    seal->chunk_leaves = (EngineSignum *)platform_cell_cleared((embed_word)seal->chunk_count + 1u, sizeof(EngineSignum),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    return ENGINE_CHECK((seal->lane_count != 0ULL) && (seal->lane_nodes != NULL) && (seal->chunk_leaves != NULL), seal,
-                        error, ENGINE_ERROR_RESOURCE);
+    seal->lane_nodes =
+        (EngineSignum *)platform_cell_cleared((embed_word)seal->lane_count + 1u, EMBED_SIZEOF(EngineSignum),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    seal->chunk_leaves =
+        (EngineSignum *)platform_cell_cleared((embed_word)seal->chunk_count + 1u, EMBED_SIZEOF(EngineSignum),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    return ENGINE_CHECK((seal->lane_count != 0ULL) && (seal->lane_nodes != EMBED_NULL) &&
+                            (seal->chunk_leaves != EMBED_NULL),
+                        seal, error, ENGINE_ERROR_RESOURCE);
 }
 
 int entry_seal_shared(const EngineSideBytes *side, EngineSeal *seal, EngineError *error)
@@ -237,7 +240,8 @@ int entry_crystal_opened(const EngineStream *file, const EngineSideBytes *side, 
 {
     EngineSeal fresh;
     record->crystal_read = 1ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record->extent, .src = file->extent, .bytes = sizeof(record->extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record->extent, .src = file->extent,
+               .bytes = EMBED_SIZEOF(record->extent));
     record->root = seal->roots[ENGINE_SEAL_SAMPLE];
     int ok = entry_seal_open(file, &fresh, error);
     record->extent_differ =
@@ -254,15 +258,15 @@ int entry_crystal_opened(const EngineStream *file, const EngineSideBytes *side, 
     }
     // Where the caller gives no construction set, the crystal's own roots of it stand, and the sample root still
     // seals them. A construction set given must match them, and its members the head's count
-    if (ok && (side == NULL))
+    if (ok && (side == EMBED_NULL))
     {
         fresh.roots[ENGINE_SEAL_SIDE] = seal->roots[ENGINE_SEAL_SIDE];
         fresh.roots[ENGINE_SEAL_MEMBERS] = seal->roots[ENGINE_SEAL_MEMBERS];
     }
-    ok = ok && ((side == NULL) || (ENGINE_CHECK(side->leaves == file->leaves, side, error, ENGINE_ERROR_LOGIC) &&
-                                   entry_seal_side(side, &fresh.roots[ENGINE_SEAL_SIDE], error) &&
-                                   entry_seal_members(side, &fresh.roots[ENGINE_SEAL_MEMBERS], error)));
-    if (ok && (side != NULL))
+    ok = ok && ((side == EMBED_NULL) || (ENGINE_CHECK(side->leaves == file->leaves, side, error, ENGINE_ERROR_LOGIC) &&
+                                         entry_seal_side(side, &fresh.roots[ENGINE_SEAL_SIDE], error) &&
+                                         entry_seal_members(side, &fresh.roots[ENGINE_SEAL_MEMBERS], error)));
+    if (ok && (side != EMBED_NULL))
     {
         record->roots_differ +=
             entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE) + entry_roots_differ(&fresh, seal, ENGINE_SEAL_MEMBERS);
@@ -297,15 +301,15 @@ int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, 
                          EngineError *error)
 {
     // the room of the rebuilt samples, which the call takes and gives back where the caller gives none
-    unsigned short *const room =
-        (rebuilt != NULL)
-            ? NULL
-            : (unsigned short *)platform_cell_taken((embed_word)entry_lanes(file->extent) * sizeof(unsigned short),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const samples = (rebuilt != NULL) ? rebuilt : room;
+    unsigned short *const room = (rebuilt != EMBED_NULL)
+                                     ? EMBED_NULL
+                                     : (unsigned short *)platform_cell_taken(
+                                           (embed_word)entry_lanes(file->extent) * EMBED_SIZEOF(unsigned short),
+                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const samples = (rebuilt != EMBED_NULL) ? rebuilt : room;
     EngineSeal fresh;
     int ok = entry_crystal_opened(file, side, seal, &fresh, record, error);
-    const int decoded = ok && ENGINE_CHECK(samples != NULL, &samples, error, ENGINE_ERROR_RESOURCE) &&
+    const int decoded = ok && ENGINE_CHECK(samples != EMBED_NULL, &samples, error, ENGINE_ERROR_RESOURCE) &&
                         (entry_iapx_decode(file, source, samples, &record->voxels_differ, error) != 0);
     if ((ok != 0) && (decoded == 0))
     {

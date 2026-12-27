@@ -14,17 +14,18 @@ static void test_device_error(TestResults *results)
     unsigned char bytes[OBSIGNATIO_SIGNUM_BYTES] = {0};
     unsigned char signa[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioManyRequest many = {bytes, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioManyRequest many = {bytes, 1ULL, 1ULL, 1ULL, EMBED_NULL, OBSIGNATIO_MODE_HASH, signa, &error};
     test_count(results, (obsignatio_many(&many) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
                             (error.module == ENGINE_MODULE_OBSIGNATIO));
-    test_count(results, obsignatio_many(NULL) == OBSIGNATIO_ERROR);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    test_count(results, obsignatio_many(EMBED_NULL) == OBSIGNATIO_ERROR);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long offsets[2] = {0ULL, 0ULL};
-    const ObsignatioBitsRequest bits = {NULL, offsets, 1ULL, 0ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    const ObsignatioBitsRequest bits = {EMBED_NULL,           offsets, 1ULL,  0ULL, EMBED_NULL,
+                                        OBSIGNATIO_MODE_HASH, signa,   &error};
     test_count(results, (obsignatio_bits(&bits) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
                             (error.module == ENGINE_MODULE_OBSIGNATIO));
-    test_count(results, obsignatio_bits(NULL) == OBSIGNATIO_ERROR);
+    test_count(results, obsignatio_bits(EMBED_NULL) == OBSIGNATIO_ERROR);
 }
 #endif
 
@@ -33,7 +34,7 @@ static int test_staged(VerbaLinea *line, const char *text, unsigned int columns)
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const staged =
         (char *)platform_cell_cleared((length / 8u) + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (staged == NULL)
+    if (staged == EMBED_NULL)
     {
         line->at = line->capacity;
         return 0;
@@ -60,7 +61,7 @@ static int test_report(const TestResults *tallies, unsigned int count, const cha
     VerbaLinea line = {
         (char *)platform_cell_taken((embed_word)capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
         capacity, 0ULL};
-    if (line.out == NULL)
+    if (line.out == EMBED_NULL)
     {
         return 0;
     }
@@ -93,34 +94,34 @@ int program_main(int argc, char **argv)
     if (argc != 2)
     {
         platform_terminal_write(1, "  usage: obsignatio_test <test_vectors.json>\n",
-                                sizeof("  usage: obsignatio_test <test_vectors.json>\n") - 1ULL);
+                                EMBED_SIZEOF("  usage: obsignatio_test <test_vectors.json>\n") - 1ULL);
         return 2;
     }
     TestVectors vectors;
     if (test_vectors_load(argv[1], &vectors) == 0)
     {
         platform_terminal_write(1, "  the test vectors could not be read\n",
-                                sizeof("  the test vectors could not be read\n") - 1ULL);
+                                EMBED_SIZEOF("  the test vectors could not be read\n") - 1ULL);
         return 2;
     }
     unsigned char *const pattern = (unsigned char *)platform_cell_taken(
         (embed_word)vectors.longest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char context_key[OBSIGNATIO_KEY_BYTES];
 #if defined(__CUDACC__)
-    unsigned char *device_pattern = NULL;
-    unsigned char *device_signum = NULL;
-    const int ready = (pattern != NULL) &&
+    unsigned char *device_pattern = EMBED_NULL;
+    unsigned char *device_signum = EMBED_NULL;
+    const int ready = (pattern != EMBED_NULL) &&
                       (platform_device_room_taken((embed_word)vectors.longest + 1u, platform_place_g_program_owner, 1,
                                                   (void **)&device_pattern)) &&
                       (platform_device_room_taken(OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
                                                   (void **)&device_signum));
 #else
-    const int ready = pattern != NULL;
+    const int ready = pattern != EMBED_NULL;
 #endif
     if (ready == 0)
     {
         platform_terminal_write(1, "  the test could not place its pattern\n",
-                                sizeof("  the test could not place its pattern\n") - 1ULL);
+                                EMBED_SIZEOF("  the test could not place its pattern\n") - 1ULL);
         return 2;
     }
     for (unsigned long long byte = 0ULL; byte <= vectors.longest; byte += 1ULL)
@@ -133,14 +134,15 @@ int program_main(int argc, char **argv)
 #else
     const int copied = 1;
 #endif
-    const int placed = copied && (test_signum((const unsigned char *)vectors.context,
-                                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vectors.context,
-                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR),
-                                              NULL, OBSIGNATIO_MODE_CONTEXT, context_key, OBSIGNATIO_KEY_BYTES) == 0L);
+    const int placed =
+        copied && (test_signum((const unsigned char *)vectors.context,
+                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vectors.context,
+                                          .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                               EMBED_NULL, OBSIGNATIO_MODE_CONTEXT, context_key, OBSIGNATIO_KEY_BYTES) == 0L);
     if (placed == 0)
     {
         platform_terminal_write(1, "  the test could not place its pattern or context key\n",
-                                sizeof("  the test could not place its pattern or context key\n") - 1ULL);
+                                EMBED_SIZEOF("  the test could not place its pattern or context key\n") - 1ULL);
         return 2;
     }
 #if defined(__CUDACC__)
@@ -184,7 +186,7 @@ int program_main(int argc, char **argv)
     test_seal(pattern, &tallies[2]);
     test_device_error(&tallies[3]);
 #endif
-    const unsigned int count = (unsigned int)(sizeof(tallies) / sizeof(tallies[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(tallies) / EMBED_SIZEOF(tallies[0]));
     const int reported = test_report(tallies, count, argv[1]);
     unsigned long long failures = (reported != 0) ? 0ULL : 1ULL;
     for (unsigned int index = 0u; index < count; index += 1u)

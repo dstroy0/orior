@@ -22,7 +22,7 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args);
 // The end of a commit, a pull, a push or a roll back that a command began, told in a notice. 1 where one ended
 int cli_pane_commands_step(void);
 // The call of the program that draws the open views. A roll back reads the view of each of its files again with
-// `file_reread`, which takes `context` and can be NULL
+// `file_reread`, which takes `context` and can be EMBED_NULL
 void cli_pane_commands_views(const CliPaneCommandsCfg *args);
 // the name of the command that the tool `which` of the Commit pane runs, empty where the tool runs none
 const char *cli_pane_commands_changes(const CliPaneCommandsCfg *args);

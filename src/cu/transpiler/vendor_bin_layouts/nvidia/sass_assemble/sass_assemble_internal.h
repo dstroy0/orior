@@ -25,18 +25,18 @@ typedef struct
     unsigned int inverted;
 } SassField;
 
-#define SASS_DESCRIPTOR_FIELDS (sizeof(s_descriptor_fields) / sizeof(s_descriptor_fields[0]))
+#define SASS_DESCRIPTOR_FIELDS (EMBED_SIZEOF(s_descriptor_fields) / EMBED_SIZEOF(s_descriptor_fields[0]))
 
 #define SASS_DESCRIPTOR_DISPLAYED 101u
 
 // the field's value for URZ, every bit of it set
 #define SASS_DESCRIPTOR_ZERO 63ULL
 
-#define SASS_REGISTER_FIELDS (sizeof(s_register_fields) / sizeof(s_register_fields[0]))
+#define SASS_REGISTER_FIELDS (EMBED_SIZEOF(s_register_fields) / EMBED_SIZEOF(s_register_fields[0]))
 
-#define SASS_PREDICATE_FIELDS (sizeof(s_predicate_fields) / sizeof(s_predicate_fields[0]))
+#define SASS_PREDICATE_FIELDS (EMBED_SIZEOF(s_predicate_fields) / EMBED_SIZEOF(s_predicate_fields[0]))
 
-#define SASS_IMMEDIATE_FIELDS (sizeof(s_immediate_fields) / sizeof(s_immediate_fields[0]))
+#define SASS_IMMEDIATE_FIELDS (EMBED_SIZEOF(s_immediate_fields) / EMBED_SIZEOF(s_immediate_fields[0]))
 
 // where the assembler placed one operand of a form: the field that its value sits in. For an address, also the field
 // that its offset sits in

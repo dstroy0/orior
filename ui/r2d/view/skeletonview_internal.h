@@ -77,9 +77,9 @@ static const char r2d_skeletonview_create[] = "Create";
 static const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS] = {"Images", "Bones"};
 // the pink of a deformed vertex in animate mode, as in Spine
 #define R2D_SKELETONVIEW_DEFORMED 0xffff69b4u
-// 1 where the bits `bits_`, NULL for none, hold the bit of the vertex `vertex_`
+// 1 where the bits `bits_`, EMBED_NULL for none, hold the bit of the vertex `vertex_`
 #define R2D_SKELETONVIEW_VERTEX_BIT(bits_, vertex_)                                                                    \
-    (((bits_) != NULL) && ((((bits_)[(vertex_) / 64u] >> ((vertex_) % 64u)) & 1ULL) != 0ULL))
+    (((bits_) != EMBED_NULL) && ((((bits_)[(vertex_) / 64u] >> ((vertex_) % 64u)) & 1ULL) != 0ULL))
 // the word that puts regions at whole and half pixels, as Spine names it
 static const char r2d_skeletonview_pixels[] = "Pixels";
 // the word of the Weights tool in the toolbar, as Spine names it
@@ -504,8 +504,8 @@ EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
                                             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->text, .size = icon,
                                                          .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                            : NULL;
-    if (mask_bits != NULL)
+                                            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
@@ -663,7 +663,7 @@ unsigned int skeletonview_trace_dragged(const SkeletonviewCtx *args);
 
 // A slider: its row, and the `length` bytes of its word and its value at `text`. Then comes the share of its value from
 // 0 to 1, and 1 while a drag holds it. A slider whose number takes a typed text has the editor on show and its
-// field. `word` counts the bytes before the number. `shown` is NULL for another slider
+// field. `word` counts the bytes before the number. `shown` is EMBED_NULL for another slider
 typedef struct
 {
     Rect rect;

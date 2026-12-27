@@ -49,26 +49,26 @@ typedef struct
     int whole;
 } PsdCursor;
 
-// the next `count` bytes of the part, or NULL past its end
+// the next `count` bytes of the part, or EMBED_NULL past its end
 static const unsigned char *psd_taken(PsdCursor *cursor, unsigned long long count)
 {
     cursor->whole = cursor->whole && (count <= (cursor->end - cursor->at));
     const unsigned char *const from = cursor->bytes + cursor->at;
     cursor->at += cursor->whole ? count : 0ULL;
-    return cursor->whole ? from : NULL;
+    return cursor->whole ? from : EMBED_NULL;
 }
 
 static unsigned int psd_byte_read(PsdCursor *cursor)
 {
     const unsigned char *const from = psd_taken(cursor, 1ULL);
-    return (from != NULL) ? from[0] : 0u;
+    return (from != EMBED_NULL) ? from[0] : 0u;
 }
 
 static unsigned int psd_half_read(PsdCursor *cursor)
 {
     const unsigned char *const from = psd_taken(cursor, 2ULL);
     // the read of 16 bits fits an unsigned int
-    return (from != NULL)
+    return (from != EMBED_NULL)
                ? (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = MMGR_ENDIAN_16)
                : 0u;
 }
@@ -77,7 +77,7 @@ static unsigned int psd_word_read(PsdCursor *cursor)
 {
     const unsigned char *const from = psd_taken(cursor, 4ULL);
     // the read of 32 bits fits an unsigned int
-    return (from != NULL)
+    return (from != EMBED_NULL)
                ? (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = MMGR_ENDIAN_32)
                : 0u;
 }
@@ -90,22 +90,23 @@ static unsigned long long psd_length_read(PsdCursor *cursor, unsigned int large)
         return psd_word_read(cursor);
     }
     const unsigned char *const from = psd_taken(cursor, 8ULL);
-    return (from != NULL) ? EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = MMGR_ENDIAN_64) : 0ULL;
+    return (from != EMBED_NULL) ? EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = MMGR_ENDIAN_64)
+                                : 0ULL;
 }
 
 // the next `length` bytes as a part of their own, which the cursor passes
 static PsdCursor psd_part_taken(PsdCursor *cursor, unsigned long long length)
 {
     PsdCursor part = {.bytes = cursor->bytes, .at = cursor->at, .end = cursor->at, .whole = 0};
-    part.whole = psd_taken(cursor, length) != NULL;
+    part.whole = psd_taken(cursor, length) != EMBED_NULL;
     part.end = cursor->at;
     return part;
 }
 
-// 1 where the mark at `from` is `mark`. NULL is no mark
+// 1 where the mark at `from` is `mark`. EMBED_NULL is no mark
 static int psd_marked(const unsigned char *from, const char *mark)
 {
-    return (from != NULL) &&
+    return (from != EMBED_NULL) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = from, .other = mark, .bytes = PSD_MARK_BYTES) == 0);
 }
 
@@ -166,7 +167,7 @@ static void psd_section_read(PsdReadFile *file, PsdCursor *cursor)
 unsigned int psd_read_opened(const PsdReadCfg *args)
 {
     PsdReadFile *const file = args->file;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = sizeof(*file));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = EMBED_SIZEOF(*file));
     file->bytes = args->bytes;
     file->size = args->size;
     PsdCursor cursor = {.bytes = args->bytes, .end = args->size, .whole = 1};
@@ -230,7 +231,7 @@ static unsigned int psd_blend_read(const unsigned char *mark)
 static void psd_name_read(PsdReadLayer *layer, PsdCursor *part)
 {
     const unsigned int units = psd_word_read(part);
-    VerbaLinea line = mmgr_line_over(layer->name, sizeof(layer->name));
+    VerbaLinea line = mmgr_line_over(layer->name, EMBED_SIZEOF(layer->name));
     unsigned int high = 0u;
     for (unsigned int at = 0u; part->whole && (at < units); at += 1u)
     {
@@ -322,7 +323,7 @@ static void psd_mask_read(PsdReadLayer *layer, PsdCursor *part)
 // the record at `cursor` into `layer`, with no place for its planes, as those come after the last record
 static void psd_record_read(const PsdReadFile *file, PsdCursor *cursor, PsdReadLayer *layer)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layer, .val = 0, .bytes = sizeof(*layer));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layer, .val = 0, .bytes = EMBED_SIZEOF(*layer));
     layer->place = psd_rect_read(cursor);
     const unsigned int channels = psd_half_read(cursor);
     cursor->whole = cursor->whole && (channels <= PSD_CHANNELS_MAX);
@@ -342,7 +343,7 @@ static void psd_record_read(const PsdReadFile *file, PsdCursor *cursor, PsdReadL
     const unsigned int named = psd_byte_read(&extra);
     const unsigned char *const name = psd_taken(&extra, named);
     (void)psd_taken(&extra, (4u - ((named + 1u) & 3u)) & 3u);
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         // a short name has 255 bytes at most
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layer->name, .src = name, .bytes = named);
@@ -449,7 +450,7 @@ static int psd_rows_read(const PsdReadFile *file, PsdCursor *cursor, PsdReadRect
     {
         const unsigned int length = (file->large != 0u) ? psd_word_read(&counts) : psd_half_read(&counts);
         const unsigned char *const from = psd_taken(cursor, length);
-        whole = (from != NULL) &&
+        whole = (from != EMBED_NULL) &&
                 psd_row_unpacked(from, length, out + ((unsigned long long)row * place.width), place.width);
     }
     return whole;
@@ -466,12 +467,12 @@ static int psd_plane_read(const PsdReadFile *file, const PsdReadLayer *layer, un
     if (encoding == PSD_RAW)
     {
         const unsigned char *const from = psd_taken(&cursor, bytes);
-        if (from != NULL)
+        if (from != EMBED_NULL)
         {
             // the bytes of a plane are in memory, and thus their count fits a size
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = from, .bytes = (embed_word)bytes);
         }
-        return from != NULL;
+        return from != EMBED_NULL;
     }
     if (encoding == PSD_RLE)
     {

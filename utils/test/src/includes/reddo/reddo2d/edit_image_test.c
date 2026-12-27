@@ -20,7 +20,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -37,7 +37,7 @@ static unsigned int line_byte(const char *text, unsigned int length, unsigned in
     {
         const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
         // the line end lies inside the text of the check
-        at = (next != NULL) ? (unsigned int)(next - text) + 1u : length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - text) + 1u : length;
     }
     return (line != 0u) ? at : length;
 }
@@ -62,7 +62,7 @@ static int dropped(const char *text, const CheckDrop *drop, const char *const *i
     char whole[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea out = mmgr_line_over(change, EMBED_SIZEOF(change));
     if (!text_read(text, length))
     {
         return 0;
@@ -71,14 +71,14 @@ static int dropped(const char *text, const CheckDrop *drop, const char *const *i
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
     if (!EMBED_CALL(reddo2d_edit_image.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text,
                     .length = length, .slot = drop->slot, .bone = drop->bone, .attachment = drop->attachment,
-                    .pose_read = drop->placed ? &s_pose : NULL, .x = 10.0f, .y = 4.0f, .words_read = images,
+                    .pose_read = drop->placed ? &s_pose : EMBED_NULL, .x = 10.0f, .y = 4.0f, .words_read = images,
                     .count = count, .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner))
     {
         return 0;
     }
     const unsigned int from = line_byte(text, length, places[0]);
     const unsigned int to = line_byte(text, length, places[1]);
-    VerbaLinea made = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea made = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&made, text, from);
     (void)mmgr_line_put_n(&made, change, out.at);
     (void)mmgr_line_put_n(&made, text + to, (embed_word)length - to);

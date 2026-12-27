@@ -25,7 +25,8 @@ static const char *const s_profile_names[] = {
     "r2d.profile-shadow-textures",
 };
 
-_Static_assert((sizeof(s_profile_names) / sizeof(s_profile_names[0])) == GAME_PROFILE_ROWS, "each row has its name");
+_Static_assert((EMBED_SIZEOF(s_profile_names) / EMBED_SIZEOF(s_profile_names[0])) == GAME_PROFILE_ROWS,
+               "each row has its name");
 
 // what the lamp `lamp` reaches on the batch `batch` into `reached`. 1, or 0 where it does not light the batch
 static int batch_lamp_reached(const GamePart *part, unsigned int batch, unsigned int lamp, CompositorReached *reached);
@@ -51,7 +52,7 @@ static void batch_layers_read(const GamePart *part, const CompositorSurface *sur
 {
     embed_u32 layers[REDDO2D_ROOM_LAYERS] = {0u};
     part->owns->batches->batches = game_batch_layers(surface, layers);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->batches->layers, .src = layers, .bytes = sizeof(layers));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->batches->layers, .src = layers, .bytes = EMBED_SIZEOF(layers));
 }
 
 static void batch_row_kept(const GamePart *part, const GameBatchRow *row)
@@ -82,7 +83,7 @@ void game_batch_cleared(const GamePart *part, const GameBatchCfg *args)
     part->owns->batches->batches = 0u;
     part->owns->batches->selected = R2D_GAME_EDITOR_NONE;
     part->owns->batches->edges = 0u;
-    part->owns->batches->runner = NULL;
+    part->owns->batches->runner = EMBED_NULL;
 }
 
 void game_batch_read(const GamePart *part, const GameBatchCfg *args)
@@ -171,7 +172,7 @@ void game_batch_shown(const GamePart *part, const GameBatchCfg *args)
     shown->rows = part->owns->batches->count;
     shown->editing = R2D_GAME_EDITOR_NONE;
     shown->field_length = 0u;
-    shown->field_refusal = NULL;
+    shown->field_refusal = EMBED_NULL;
     CompositorReached reached;
     if ((part->owns->batches->selected != R2D_GAME_EDITOR_NONE) &&
         batch_lamp_reached(part, part->owns->batches->row[part->owns->batches->selected].batch,
@@ -197,7 +198,7 @@ static void body_kept(const GamePart *part, const GameBody *body)
 static void body_ragdoll_kept(const GamePart *part, Reddo2dWorld *world, unsigned int row, embed_i32 share)
 {
     const unsigned int at = world->ragdoll[row];
-    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL))
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == EMBED_NULL))
     {
         return;
     }
@@ -305,11 +306,11 @@ void game_profile_counting(const GamePart *part, const GameProfileCfg *args)
 
 void game_profile_kept(const GamePart *part, const GameProfileCfg *args)
 {
-    if (args->runner->profile == NULL)
+    if (args->runner->profile == EMBED_NULL)
     {
         return;
     }
-    args->runner->profile = NULL;
+    args->runner->profile = EMBED_NULL;
     part->owns->profiler->frame[part->owns->profiler->next] = part->owns->profiler->filled;
     part->owns->profiler->next = (part->owns->profiler->next + 1u) % R2D_GAME_EDITOR_SAMPLES;
     part->owns->profiler->count += (part->owns->profiler->count < R2D_GAME_EDITOR_SAMPLES) ? 1u : 0u;
@@ -378,7 +379,7 @@ void game_profile_shown(const GamePart *part, const GameProfileCfg *args)
     shown->rows = GAME_PROFILE_ROWS;
     shown->editing = R2D_GAME_EDITOR_NONE;
     shown->field_length = 0u;
-    shown->field_refusal = NULL;
+    shown->field_refusal = EMBED_NULL;
 }
 
 void game_shape_cleared(const GamePart *part, const GameShapeCfg *args)
@@ -403,7 +404,7 @@ static unsigned int shapes_of(const GamePart *part, const GameShapeCfg *args, Ga
 {
     *shapes = (GameShapes){.way = {{1.0, 0.0, 0.0, 1.0}}};
     const Reddo2dGame *const game = args->game;
-    if ((game == NULL) || (args->selected >= game->count.placements))
+    if ((game == EMBED_NULL) || (args->selected >= game->count.placements))
     {
         return 0u;
     }
@@ -496,7 +497,7 @@ int game_shape_moved(const GamePart *part, const GameShapeCfg *args)
 
 int game_shape_keyed(const GamePart *part, const GameShapeCfg *args)
 {
-    const int cut = (args->name != NULL) &&
+    const int cut = (args->name != EMBED_NULL) &&
                     EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "Delete", .cap = 16u);
     if (!cut || (part->state->shape->selected == R2D_GAME_EDITOR_NONE))
     {

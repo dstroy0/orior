@@ -40,7 +40,8 @@ extern "C" long fingerprint_program(const FingerprintRequest *request, EngineRec
     {
         return FINGERPRINT_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = FINGERPRINT_STEPS * sizeof(EngineRecordStep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = FINGERPRINT_STEPS * EMBED_SIZEOF(EngineRecordStep),
+               .val = 0);
     fingerprint_step(&program[FINGERPRINT_MASS], ENGINE_RECORD_FIELD, request->mass_field, 0u);
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {

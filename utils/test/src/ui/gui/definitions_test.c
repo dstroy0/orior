@@ -37,10 +37,10 @@ static void saved(void *context)
 static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
 {
     (void)context;
-    VerbaLinea command = {s_command, sizeof(s_command), 0ULL};
+    VerbaLinea command = {s_command, EMBED_SIZEOF(s_command), 0ULL};
     mmgr_line_put(&command, name);
     (void)mmgr_line_finish(&command);
-    VerbaLinea word = {s_word, sizeof(s_word), 0ULL};
+    VerbaLinea word = {s_word, EMBED_SIZEOF(s_word), 0ULL};
     mmgr_line_put(&word, (count > 0u) ? words[0] : "");
     (void)mmgr_line_finish(&word);
     s_count = count;
@@ -70,7 +70,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -88,7 +88,7 @@ int program_main(int word_count, char **words)
     static const char s_path[] = CLI_BRIDGE_DIR "/cu.klm";
     EditorShape shape;
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
-                         .size = sizeof(s_text) - 1u, .shape = &shape) &&
+                         .size = EMBED_SIZEOF(s_text) - 1u, .shape = &shape) &&
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = s_path),
               "the text is stored and viewed");
     ViewInput input = {0};
@@ -96,7 +96,7 @@ int program_main(int word_count, char **words)
     input.name = "";
     input.rows = 20u;
     input.columns = 80u;
-    VerbaLinea err_msg = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea err_msg = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg);
     input.type = VIEW_POSITION;
     input.row = 1ULL;
@@ -158,7 +158,7 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                           .x = key_rect.x + 20, .y = frame.column.y + 10, .row_pointer = &hit_row),
               "a press on the group's title lands on no row");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(
         EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = key_row, .open_out = &open) && open.placed &&
             (open.place.line == key_line) &&
@@ -182,7 +182,7 @@ int program_main(int word_count, char **words)
         "the field takes the text and Backspace");
     char query[CLI_DEFINITIONS_QUERY];
     cli_check((EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query) == 5ULL) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = query, .other = "word_", .cap = sizeof(query)}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = query, .other = "word_", .cap = EMBED_SIZEOF(query)}),
               "the search holds the text with its last character erased");
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_VIEW, .root = root, .key = s_key,
                .path = s_path);
@@ -192,19 +192,19 @@ int program_main(int word_count, char **words)
               "Escape lets the keys go");
     EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = GUI_DEFINITIONS_WRITE,
-               .save_all = saved, .command_run = command_ran, .context = NULL);
+               .save_all = saved, .command_run = command_ran, .context = EMBED_NULL);
     cli_check((s_saves == 1u) && (s_count == 1u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = s_command, .other = "write", .cap = sizeof(s_command)}) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = s_word, .other = "bridge", .cap = sizeof(s_word)}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = s_command, .other = "write", .cap = EMBED_SIZEOF(s_command)}) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = s_word, .other = "bridge", .cap = EMBED_SIZEOF(s_word)}),
               "Write saves every view, then runs write bridge");
 
-    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = root, .key = NULL,
-               .path = NULL);
+    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = root, .key = EMBED_NULL,
+               .path = EMBED_NULL);
     cli_check(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u) == 0u, "no view displayed leaves no rows");
 
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

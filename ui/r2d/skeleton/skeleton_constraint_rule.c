@@ -20,7 +20,7 @@
 // the buttons of the rows
 #define CONSTRAINT_MATCH 0u
 #define CONSTRAINT_NAMED(label_, value_, flags_)                                                                       \
-    {(label_), R2D_SKELETON_CONSTRAINT_NAME, (value_), NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_NONE, (flags_)}
+    {(label_), R2D_SKELETON_CONSTRAINT_NAME, (value_), EMBED_NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_NONE, (flags_)}
 #define CONSTRAINT_CHECKED(label_, value_, word_, rest_, timeline_, flags_)                                            \
     {(label_), R2D_SKELETON_CONSTRAINT_CHECK, (value_), (word_), 1.0, 0.0, 1.0, 1.0, (rest_), (timeline_), (flags_)}
 #define CONSTRAINT_WEIGHT(label_, value_, word_, least_, most_, rest_, timeline_, flags_)                              \
@@ -47,7 +47,7 @@
 
 // a line of the grid of a transform, for the property `value_`
 #define CONSTRAINT_MAPPED(label_, value_)                                                                              \
-    {(label_), R2D_SKELETON_CONSTRAINT_MAP, (value_), NULL, 1.0, 0.0, 0.0, 1.0, 0.0, REDDO2D_NONE, 0u}
+    {(label_), R2D_SKELETON_CONSTRAINT_MAP, (value_), EMBED_NULL, 1.0, 0.0, 0.0, 1.0, 0.0, REDDO2D_NONE, 0u}
 
 static const R2dSkeletonConstraintRule s_ik_rows[] = {
     CONSTRAINT_NAMED("Parent", R2D_CONSTRAINT_BONES, 0u),
@@ -88,7 +88,7 @@ static const R2dSkeletonConstraintRule s_transform_rows[] = {
                       R2D_CONSTRAINT_BESIDE),
     CONSTRAINT_NUMBER("Shear Y Offset", REDDO2D_TRANSFORM_SHEAR_Y, "shearY", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0,
                       REDDO2D_NONE, 0u),
-    {"Match", R2D_SKELETON_CONSTRAINT_ACT, CONSTRAINT_MATCH, NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_NONE,
+    {"Match", R2D_SKELETON_CONSTRAINT_ACT, CONSTRAINT_MATCH, EMBED_NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_NONE,
      R2D_CONSTRAINT_BESIDE},
     CONSTRAINT_WEIGHT("Rotate Mix", REDDO2D_TRANSFORM_MIX_ROTATE, "mixRotate", -1000.0, 1000.0, 1.0,
                       REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_BUTTON | R2D_CONSTRAINT_LINKED),
@@ -102,7 +102,7 @@ static const R2dSkeletonConstraintRule s_transform_rows[] = {
                       R2D_CONSTRAINT_LINKED | R2D_CONSTRAINT_KEPT | R2D_CONSTRAINT_BESIDE),
     CONSTRAINT_WEIGHT("Shear Y Mix", REDDO2D_TRANSFORM_MIX_SHEAR_Y, "mixShearY", -1000.0, 1000.0, 1.0,
                       REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_LINKED),
-    {"Link sliders", R2D_SKELETON_CONSTRAINT_LINK, 0u, NULL, 1.0, 0.0, 1.0, 1.0, 0.0, REDDO2D_TIMELINE_MIX, 0u}};
+    {"Link sliders", R2D_SKELETON_CONSTRAINT_LINK, 0u, EMBED_NULL, 1.0, 0.0, 1.0, 1.0, 0.0, REDDO2D_TIMELINE_MIX, 0u}};
 
 static const R2dSkeletonConstraintRule s_path_rows[] = {
     CONSTRAINT_NAMED("Bones", R2D_CONSTRAINT_BONES, 0u),
@@ -122,7 +122,7 @@ static const R2dSkeletonConstraintRule s_path_rows[] = {
                       R2D_CONSTRAINT_LINKED | R2D_CONSTRAINT_LEADS),
     CONSTRAINT_WEIGHT("Y", REDDO2D_PATH_MIX_Y, "mixY", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_MIX,
                       R2D_CONSTRAINT_LINKED | R2D_CONSTRAINT_KEPT | R2D_CONSTRAINT_BESIDE),
-    {"Link sliders", R2D_SKELETON_CONSTRAINT_LINK, 0u, NULL, 1.0, 0.0, 1.0, 1.0, 0.0, REDDO2D_TIMELINE_MIX, 0u}};
+    {"Link sliders", R2D_SKELETON_CONSTRAINT_LINK, 0u, EMBED_NULL, 1.0, 0.0, 1.0, 1.0, 0.0, REDDO2D_TIMELINE_MIX, 0u}};
 
 // the flags of a value of a physics constraint with a timeline of its own
 #define CONSTRAINT_SPRUNG (R2D_CONSTRAINT_BUTTON | R2D_CONSTRAINT_GLOBAL)
@@ -149,14 +149,14 @@ static const R2dSkeletonConstraintRule s_physics_rows[] = {
     CONSTRAINT_NUMBER("Gravity", REDDO2D_PHYSICS_GRAVITY, "gravity", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0,
                       REDDO2D_TIMELINE_GRAVITY, CONSTRAINT_SPRUNG),
     CONSTRAINT_WEIGHT("Mix", REDDO2D_PHYSICS_MIX, "mix", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_MIX, CONSTRAINT_SPRUNG),
-    {"Reset", R2D_SKELETON_CONSTRAINT_KEY, R2D_CONSTRAINT_RESET_ONE, NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
+    {"Reset", R2D_SKELETON_CONSTRAINT_KEY, R2D_CONSTRAINT_RESET_ONE, EMBED_NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
      REDDO2D_TIMELINE_RESET, R2D_CONSTRAINT_BUTTON},
-    {"Reset All", R2D_SKELETON_CONSTRAINT_KEY, R2D_CONSTRAINT_RESET_ALL, NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
+    {"Reset All", R2D_SKELETON_CONSTRAINT_KEY, R2D_CONSTRAINT_RESET_ALL, EMBED_NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
      REDDO2D_TIMELINE_RESET, R2D_CONSTRAINT_BUTTON},
-    {"Simulate", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_SIMULATE, NULL, 1.0, 0.0, 1.0, 1.0, 0.0,
+    {"Simulate", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_SIMULATE, EMBED_NULL, 1.0, 0.0, 1.0, 1.0, 0.0,
      REDDO2D_NONE, 0u},
-    {"Deterministic", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_DETERMINISTIC, NULL, 1.0, 0.0, 1.0, 1.0, 0.0,
-     REDDO2D_NONE, R2D_CONSTRAINT_BESIDE}};
+    {"Deterministic", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_DETERMINISTIC, EMBED_NULL, 1.0, 0.0, 1.0,
+     1.0, 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE}};
 
 // A slider with no bone shows its frame. One with a bone shows the property of the bone, and the range of the property
 // that gives the range of the frames
@@ -182,7 +182,7 @@ static const R2dSkeletonConstraintRule s_slider_rows[] = {
                       R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_RANGED | R2D_CONSTRAINT_FRAMED | R2D_CONSTRAINT_BESIDE),
     CONSTRAINT_WEIGHT("Mix", REDDO2D_SLIDER_MIX, "mix", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_BUTTON)};
 
-#define CONSTRAINT_COUNT(rows_) ((unsigned int)(sizeof(rows_) / sizeof((rows_)[0])))
+#define CONSTRAINT_COUNT(rows_) ((unsigned int)(EMBED_SIZEOF(rows_) / EMBED_SIZEOF((rows_)[0])))
 _Static_assert((CONSTRAINT_COUNT(s_transform_rows) <= R2D_SKELETON_CONSTRAINT_ROWS) &&
                    (CONSTRAINT_COUNT(s_physics_rows) <= R2D_SKELETON_CONSTRAINT_ROWS),
                "skeleton_constraint_rule.c: the rows of each kind fit the record on show");
@@ -201,22 +201,27 @@ static const unsigned int s_mix_count[REDDO2D_CONSTRAINT_KINDS] = {5u, 6u, 3u, 1
 static const char *const s_global_words[7] = {"inertiaGlobal", "strengthGlobal", "dampingGlobal", "massGlobal",
                                               "windGlobal",    "gravityGlobal",  "mixGlobal"};
 
-// The words of a choice by the place of its value: those of the show, then those of the text, each NULL past the last
+// The words of a choice by the place of its value: those of the show, then those of the text, each EMBED_NULL past the
+// last
 static const char *const s_spacing_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"Length", "Fixed", "Percent",
                                                                              "Proportional"};
-static const char *const s_position_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"Fixed", "Percent", NULL, NULL};
-static const char *const s_rotate_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"Tangent", "Chain", "Chain Scale", NULL};
+static const char *const s_position_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"Fixed", "Percent", EMBED_NULL,
+                                                                              EMBED_NULL};
+static const char *const s_rotate_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"Tangent", "Chain", "Chain Scale",
+                                                                            EMBED_NULL};
 static const char *const s_spacing_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"length", "fixed", "percent",
                                                                              "proportional"};
-static const char *const s_position_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"fixed", "percent", NULL, NULL};
-static const char *const s_rotate_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"tangent", "chain", "chainScale", NULL};
-static const char *const s_scale_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"None", "Uniform", "Volume", NULL};
-static const char *const s_scale_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"none", "uniform", "volume", NULL};
+static const char *const s_position_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"fixed", "percent", EMBED_NULL,
+                                                                              EMBED_NULL};
+static const char *const s_rotate_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"tangent", "chain", "chainScale",
+                                                                            EMBED_NULL};
+static const char *const s_scale_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"None", "Uniform", "Volume", EMBED_NULL};
+static const char *const s_scale_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"none", "uniform", "volume", EMBED_NULL};
 // the properties of the bone of a slider in two rows, by the places of REDDO2D_PROPERTY_*
 static const char *const s_property_names[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {
-    {"Rotate", "Translate X", "Translate Y", NULL}, {"Scale X", "Scale Y", "Shear Y", NULL}};
-static const char *const s_property_words[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {{"rotate", "x", "y", NULL},
-                                                                                 {"scaleX", "scaleY", "shearY", NULL}};
+    {"Rotate", "Translate X", "Translate Y", EMBED_NULL}, {"Scale X", "Scale Y", "Shear Y", EMBED_NULL}};
+static const char *const s_property_words[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {
+    {"rotate", "x", "y", EMBED_NULL}, {"scaleX", "scaleY", "shearY", EMBED_NULL}};
 _Static_assert((REDDO2D_PROPERTY_ROTATE == 0u) && (REDDO2D_PROPERTY_SCALE_X == R2D_CONSTRAINT_PROPERTY_WORDS) &&
                    (REDDO2D_PROPERTY_SHEAR_Y == 5u),
                "skeleton_constraint_rule.c: the words of a property stand in the order of their codes");
@@ -283,7 +288,7 @@ static void constraint_named(const Reddo2dSkeleton *skeleton, const Reddo2dConst
         // the tree shows the last segment of a chain, and a row of the Inspector does too
         const char *const dot =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-        const char *const last = (dot != NULL) ? (dot + 1) : name;
+        const char *const last = (dot != EMBED_NULL) ? (dot + 1) : name;
         read->bone_lines[at] = skeleton->bones[bone].line;
         if (ik && (at == 1u))
         {
@@ -299,7 +304,7 @@ static void constraint_named(const Reddo2dSkeleton *skeleton, const Reddo2dConst
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = target, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
     // the name of an animation is no chain, and shows whole
-    const int whole = (dot == NULL) || (constraint->kind == REDDO2D_CONSTRAINT_SLIDER);
+    const int whole = (dot == EMBED_NULL) || (constraint->kind == REDDO2D_CONSTRAINT_SLIDER);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->names[R2D_CONSTRAINT_TARGET],
                .src = whole ? target : (dot + 1), .cap = REDDO2D_CHAIN_BYTES);
 }
@@ -555,7 +560,7 @@ unsigned int r2d_skeleton_constraint_rule_linked(const R2dSkeletonConstraintRule
     {
         // the value that gives the last frame stays, and thus the seconds of each unit change
         double values[REDDO2D_CONSTRAINT_VALUES];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = args->read_from->values, .bytes = sizeof(values));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = args->read_from->values, .bytes = EMBED_SIZEOF(values));
         values[args->rules_read[args->at]->value] = args->value;
         const double scale = slider_scaled(values, slider_reach(args->read_from->values));
         for (unsigned int row = 0u; row < args->rules; row += 1u)
@@ -676,8 +681,8 @@ void r2d_skeleton_constraint_rule_rowed(const R2dSkeletonConstraintRuleCfg *args
 {
     const int mapped = args->read_from->found && (args->read_from->kind == REDDO2D_CONSTRAINT_TRANSFORM);
     *args->shown_out = (R2dSkeletonConstraintShown){.rows = args->rules,
-                                                    .grid = mapped ? &args->read_from->grid : NULL,
-                                                    .grid_texts = mapped ? args->grid_texts : NULL};
+                                                    .grid = mapped ? &args->read_from->grid : EMBED_NULL,
+                                                    .grid_texts = mapped ? args->grid_texts : EMBED_NULL};
     for (unsigned int at = 0u; at < args->rules; at += 1u)
     {
         args->shown_out->row[at] = rule_row(args, at);

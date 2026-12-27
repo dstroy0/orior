@@ -198,7 +198,7 @@ static void blake3_stack_merged(Blake3 *hash, unsigned int chaining[BLAKE3_CHAIN
 
 void blake3_begun(Blake3 *hash)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = hash, .val = 0, .bytes = sizeof(*hash));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = hash, .val = 0, .bytes = EMBED_SIZEOF(*hash));
     for (unsigned int at = 0u; at < BLAKE3_CHAINING_WORDS; at += 1u)
     {
         hash->chaining[at] = s_initial[at];

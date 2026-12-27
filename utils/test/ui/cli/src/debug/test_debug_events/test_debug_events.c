@@ -19,7 +19,7 @@ static char s_said[8192];
 
 static void said(const char *word, const char *text, unsigned long long size)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     mmgr_line_put_n(&line, text, size);
@@ -35,10 +35,10 @@ static int s_native_there;
 static CliDebugSession *take_given(const CliDebugErrMsgIdCtx *args)
 {
     char id[24];
-    VerbaLinea line = {id, sizeof(id), 0ULL};
+    VerbaLinea line = {id, EMBED_SIZEOF(id), 0ULL};
     mmgr_line_decimal(&line, args->id, 1u);
     said("take:", id, line.at);
-    return s_native_there ? &s_native : NULL;
+    return s_native_there ? &s_native : EMBED_NULL;
 }
 
 static int request_given(const CliDebugSessionCommandCtx *args)
@@ -85,7 +85,7 @@ static int pass_entered_given(PlatformPoolPass *pass)
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
@@ -146,7 +146,7 @@ static const CarcerMovableEntry *s_positioned;
 static void emitted(const DebugEventCfg *args)
 {
     TEST_ASSERT_NULL(args->context);
-    VerbaLinea line = {s_emitted, sizeof(s_emitted), CLI_UNITY_LENGTH(s_emitted)};
+    VerbaLinea line = {s_emitted, EMBED_SIZEOF(s_emitted), CLI_UNITY_LENGTH(s_emitted)};
     mmgr_line_ch(&line, '|');
     mmgr_line_decimal(&line, args->session, 1u);
     mmgr_line_ch(&line, ' ');
@@ -179,9 +179,9 @@ static void placed(const long long *numbers, unsigned int count)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = sizeof(s_session)});
+    memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = EMBED_SIZEOF(s_session)});
     s_session.info.id = 4u;
-    s_session.sink = (DebugSink){emitted, NULL};
+    s_session.sink = (DebugSink){emitted, EMBED_NULL};
     s_session.reserved = 1;
     s_said[0] = '\0';
     s_emitted[0] = '\0';
@@ -192,12 +192,12 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_given;
     s_refused = 0u;
     s_taken = 0u;
-    s_positioned = NULL;
+    s_positioned = EMBED_NULL;
 }
 
 void tearDown(void)
 {
-    if (s_positioned != NULL)
+    if (s_positioned != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_positioned, g_debug_owner);
     }

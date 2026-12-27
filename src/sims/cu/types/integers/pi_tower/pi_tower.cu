@@ -463,7 +463,7 @@ static int pi_tower_first_hit(PiWide multiplier, PiWide modulus, PiWide low, PiW
     const unsigned int modulus_bits = pi_tower_bit_length(modulus);
     const unsigned int bound =
         pi_tower_euclid_bound((multiplier_bits > modulus_bits) ? multiplier_bits : modulus_bits) + 1u;
-    PiTowerLevel *const levels = (PiTowerLevel *)pi_tower_taken(bound, sizeof(PiTowerLevel), 1);
+    PiTowerLevel *const levels = (PiTowerLevel *)pi_tower_taken(bound, EMBED_SIZEOF(PiTowerLevel), 1);
     unsigned int depth = 0u;
     PiWide found;
     for (;;)
@@ -582,7 +582,7 @@ static PiWide pi_tower_arctan(unsigned long long x, unsigned int bits, unsigned 
 void pi_tower_refused(const char *why)
 {
     static const char s_head[] = "pi_tower: ";
-    platform_terminal_write(1, s_head, (unsigned long long)(sizeof(s_head) - 1u));
+    platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));
     platform_terminal_write(
         1, why,
         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = why, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -595,7 +595,7 @@ void pi_tower_refused(const char *why)
 static void *pi_tower_taken(unsigned long long count, unsigned long long size, int ephemeral)
 {
     void *const cell = platform_cell_taken(count * size, (unsigned int)platform_place_g_program_owner, ephemeral);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         pi_tower_refused("the pool gave no cell");
     }
@@ -674,7 +674,7 @@ static unsigned int pi_tower_records(const PiTowerTurn &turn, int lowest, PiTowe
     {
         count += 1u;
     }
-    PiTowerRecord *const filled = (PiTowerRecord *)pi_tower_taken(count, sizeof(PiTowerRecord), 0);
+    PiTowerRecord *const filled = (PiTowerRecord *)pi_tower_taken(count, EMBED_SIZEOF(PiTowerRecord), 0);
     filled[0] = first;
     for (unsigned int at = 1u; at < count; at += 1u)
     {
@@ -856,8 +856,8 @@ static void pi_tower_floors(SimResults *results, const PiTowerTurn &turn, PiTowe
                                                                      1ULL, 2ULL,  2ULL, 2ULL,   2ULL,  1ULL, 84ULL};
     const PiWide one = pi_tower_unsigned(1ULL);
     const unsigned int bound_quotients = pi_tower_euclid_bound(pi_tower_bit_length(turn.modulus));
-    PiWide *const lower = (PiWide *)pi_tower_taken(bound_quotients, sizeof(PiWide), 1);
-    PiWide *const upper = (PiWide *)pi_tower_taken(bound_quotients, sizeof(PiWide), 1);
+    PiWide *const lower = (PiWide *)pi_tower_taken(bound_quotients, EMBED_SIZEOF(PiWide), 1);
+    PiWide *const upper = (PiWide *)pi_tower_taken(bound_quotients, EMBED_SIZEOF(PiWide), 1);
     const unsigned int lower_count = pi_tower_partial_quotients(turn.multiplier, turn.modulus, lower);
     const unsigned int upper_count =
         pi_tower_partial_quotients(pi_tower_sum(turn.multiplier, one), turn.modulus, upper);
@@ -875,8 +875,8 @@ static void pi_tower_floors(SimResults *results, const PiTowerTurn &turn, PiTowe
         agree = agree && (pi_tower_compare(lower[at], pi_tower_unsigned(published[at])) == 0);
     }
     floors->count = certified + 1u;
-    floors->denominator = (PiWide *)pi_tower_taken(floors->count, sizeof(PiWide), 0);
-    floors->quotient = (PiWide *)pi_tower_taken(floors->count, sizeof(PiWide), 0);
+    floors->denominator = (PiWide *)pi_tower_taken(floors->count, EMBED_SIZEOF(PiWide), 0);
+    floors->quotient = (PiWide *)pi_tower_taken(floors->count, EMBED_SIZEOF(PiWide), 0);
     PiWide before = pi_tower_unsigned(0ULL);
     PiWide denominator = one;
     floors->denominator[0] = denominator;
@@ -995,7 +995,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
                             unsigned int depth)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long lanes = pi_tower_bbp_lanes();
     unsigned int window = 0u;
     const PiWide tower_position = pi_tower_depth_position(pi_tower_unsigned(depth), &window);
@@ -1003,7 +1003,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
     static PiTowerBbp s_plans[PI_TOWER_PUBLISHED_COUNT + 1u];
     PiTowerBbp *const plans = s_plans;
     const embed_word plans_count = PI_TOWER_PUBLISHED_COUNT + 1u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_plans, .bytes = sizeof(s_plans), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_plans, .bytes = EMBED_SIZEOF(s_plans), .val = 0);
     int planned = lanes != 0ULL;
     unsigned long long declared = 0ULL;
     for (embed_word at = 0u; (planned != 0) && (at < plans_count); at += 1u)
@@ -1043,7 +1043,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
         char hex[PI_TOWER_HEX_MAX];
         if (readable != 0)
         {
-            pi_tower_bbp_hex(&plans[at], run.sum, expected_length, hex, sizeof(hex));
+            pi_tower_bbp_hex(&plans[at], run.sum, expected_length, hex, EMBED_SIZEOF(hex));
         }
         published = readable &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hex, .other = expected, .bytes = expected_length) == 0);
@@ -1081,7 +1081,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
 static void pi_tower_deep(SimResults *results, int count, char **arguments, const PiWide &depth)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const PiWide word = pi_tower_unsigned(64ULL);
     const PiWide precision = pi_tower_product(
         pi_tower_quotient(pi_tower_sum(pi_tower_sum(pi_tower_product(depth, pi_tower_unsigned(3ULL)), word),
@@ -1173,7 +1173,7 @@ static int pi_tower_digits(const char **text, PiWide *value)
 // is 0 where the text is neither, n is 0, or n outgrows the exact width
 static int pi_tower_request(const char *text, PiWide *value)
 {
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -1229,13 +1229,13 @@ static int pi_tower_resolution(const char *text, unsigned int *bits)
 static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBbpRun *run)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = run, .bytes = sizeof(*run), .val = 0);
-    unsigned int *inputs = NULL;
-    unsigned int *buffers[2] = {NULL, NULL};
-    unsigned int *index = NULL;
-    unsigned int *total = NULL;
-    const embed_word sum_bytes = bbp->out_limbs * sizeof(unsigned int);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = run, .bytes = EMBED_SIZEOF(*run), .val = 0);
+    unsigned int *inputs = EMBED_NULL;
+    unsigned int *buffers[2] = {EMBED_NULL, EMBED_NULL};
+    unsigned int *index = EMBED_NULL;
+    unsigned int *total = EMBED_NULL;
+    const embed_word sum_bytes = bbp->out_limbs * EMBED_SIZEOF(unsigned int);
     const unsigned long long capacity_bytes = (bbp->lanes + 1ULL) * sum_bytes;
     int ok = (cycle_record_load(&bbp->term.layout, &bbp->term.record, &error) != CYCLE_ERROR) &&
              (cycle_record_load(&bbp->tail.layout, &bbp->tail.record, &error) != CYCLE_ERROR) &&
@@ -1243,7 +1243,7 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
     sim_check(results, ok, "engine: the term, tail and pair programs load");
     ok = ok &&
          sim_status_check(results,
-                          !platform_device_room_taken(bbp->lanes * bbp->in_limbs * sizeof(unsigned int),
+                          !platform_device_room_taken(bbp->lanes * bbp->in_limbs * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&inputs),
                           "engine: the lanes' inputs") &&
          sim_status_check(
@@ -1255,7 +1255,7 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
              !platform_device_room_taken(capacity_bytes, platform_place_g_program_owner, 1, (void **)&buffers[1]),
              "engine: the sums") &&
          sim_status_check(results,
-                          !platform_device_room_taken((bbp->lanes + 1ULL) * sizeof(unsigned int),
+                          !platform_device_room_taken((bbp->lanes + 1ULL) * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&index),
                           "engine: the index") &&
          sim_status_check(results,
@@ -1266,9 +1266,9 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
     if (ok != 0)
     {
         const CycleRecordRunRequest tail = {bbp->tail.record,
-                                            {inputs, NULL, NULL},
+                                            {inputs, EMBED_NULL, EMBED_NULL},
                                             {bbp->tail_terms, 0ULL, 0ULL},
-                                            NULL,
+                                            EMBED_NULL,
                                             bbp->tail_terms,
                                             buffers[0],
                                             &error};
@@ -1276,8 +1276,8 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
         sim_check(results, ok, "engine: the tail program runs");
     }
     unsigned int *landed =
-        (ok != 0) ? pi_tower_bbp_reduce(results, bbp, buffers, index, bbp->tail_terms, &error) : NULL;
-    ok = (landed != NULL) &&
+        (ok != 0) ? pi_tower_bbp_reduce(results, bbp, buffers, index, bbp->tail_terms, &error) : EMBED_NULL;
+    ok = (landed != EMBED_NULL) &&
          sim_status_check(results, !platform_device_copied(total, landed, sum_bytes), "engine: the total");
     const unsigned long long start = platform_clock_ns();
     double next_report = 1.0;
@@ -1288,8 +1288,13 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
         const unsigned long long sweep =
             (pi_tower_compare(left, pi_tower_unsigned(bbp->lanes)) > 0) ? bbp->lanes : pi_tower_word(left);
         ok = pi_tower_bbp_counted(results, inputs, sweep, bbp->in_limbs, run->done);
-        const CycleRecordRunRequest terms = {
-            bbp->term.record, {inputs, NULL, NULL}, {sweep, 0ULL, 0ULL}, NULL, sweep, buffers[0], &error};
+        const CycleRecordRunRequest terms = {bbp->term.record,
+                                             {inputs, EMBED_NULL, EMBED_NULL},
+                                             {sweep, 0ULL, 0ULL},
+                                             EMBED_NULL,
+                                             sweep,
+                                             buffers[0],
+                                             &error};
         if ((ok != 0) && (cycle_record_run(&terms) == CYCLE_ERROR))
         {
             sim_check(results, 0, "engine: the term program runs a sweep");
@@ -1298,8 +1303,8 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
         ok = ok &&
              sim_status_check(results, !platform_device_copied(&buffers[0][sweep * bbp->out_limbs], total, sum_bytes),
                               "engine: the total carried in");
-        landed = (ok != 0) ? pi_tower_bbp_reduce(results, bbp, buffers, index, sweep + 1ULL, &error) : NULL;
-        ok = (landed != NULL) &&
+        landed = (ok != 0) ? pi_tower_bbp_reduce(results, bbp, buffers, index, sweep + 1ULL, &error) : EMBED_NULL;
+        ok = (landed != EMBED_NULL) &&
              sim_status_check(results, !platform_device_copied(total, landed, sum_bytes), "engine: the total");
         run->done += (ok != 0) ? sweep : 0ULL;
         run->sweeps += (ok != 0) ? 1ULL : 0ULL;
@@ -1321,9 +1326,9 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
     cycle_record_release(bbp->term.record);
     cycle_record_release(bbp->tail.record);
     cycle_record_release(bbp->pair.record);
-    bbp->term.record = NULL;
-    bbp->tail.record = NULL;
-    bbp->pair.record = NULL;
+    bbp->term.record = EMBED_NULL;
+    bbp->tail.record = EMBED_NULL;
+    bbp->pair.record = EMBED_NULL;
     return ok;
 }
 
@@ -1394,7 +1399,7 @@ static void pi_tower_bbp_print(SimResults *results, const PiTowerBbp *bbp, const
         mmgr_line_decimal(&results->line, certified, 1u);
         mmgr_line_put(&results->line, " bits certified: ");
         char hex[PI_TOWER_HEX_MAX];
-        pi_tower_bbp_hex(bbp, run->sum, certified / 4u, hex, sizeof(hex));
+        pi_tower_bbp_hex(bbp, run->sum, certified / 4u, hex, EMBED_SIZEOF(hex));
         mmgr_line_put(&results->line, hex);
     }
     mmgr_line_ch(&results->line, '\n');
@@ -1467,7 +1472,7 @@ static PiTowerSegment pi_tower_bbp_segment(SimResults *results, const PiWide &po
 {
     PiTowerSegment result = {1, 1, 1, 1, 0u};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     *length = 0u;
     segment[0] = '\0';
     // the digits a window certifies past the ones it gives, which the next window's first must be
@@ -1496,7 +1501,7 @@ static PiTowerSegment pi_tower_bbp_segment(SimResults *results, const PiWide &po
             result.windows += 1u;
             char read[PI_TOWER_HEX_MAX];
             const unsigned int read_length = certified / 4u;
-            pi_tower_bbp_hex(&bbp, run.sum, read_length, read, sizeof(read));
+            pi_tower_bbp_hex(&bbp, run.sum, read_length, read, EMBED_SIZEOF(read));
             result.certified = result.certified && (read_length >= (PI_TOWER_BBP_CERTIFIED / 4u));
             result.overlapped =
                 result.overlapped && (read_length >= pending_length) &&
@@ -1539,7 +1544,7 @@ static void pi_tower_segment_request(SimResults *results, int count, char **argu
                                      unsigned int digits)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long lanes = pi_tower_bbp_lanes();
     unsigned long long declared = 0ULL;
     const int planned = (lanes != 0ULL) && pi_tower_segment_declared(position, digits, lanes, &declared, &error);
@@ -1610,8 +1615,8 @@ static void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const 
     const PiWide *const quotients = floors->quotient;
     const unsigned int floors_count = floors->count;
     // the bracket of each residue's size, a floor each, in two cells of the temporary tier at the count of the floors
-    PiWide *const low = (PiWide *)pi_tower_taken(floors_count, sizeof(PiWide), 1);
-    PiWide *const high = (PiWide *)pi_tower_taken(floors_count, sizeof(PiWide), 1);
+    PiWide *const low = (PiWide *)pi_tower_taken(floors_count, EMBED_SIZEOF(PiWide), 1);
+    PiWide *const high = (PiWide *)pi_tower_taken(floors_count, EMBED_SIZEOF(PiWide), 1);
     unsigned int retained = 0u;
     PiWide numerator_before = pi_tower_unsigned(1ULL);
     PiWide numerator = pi_tower_unsigned(0ULL);

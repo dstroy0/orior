@@ -173,18 +173,18 @@ long noise_clips_sample(const unsigned short *volume, const unsigned long long e
     {
         return NOISE_DETECTOR_ERROR;
     }
-    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
-    const unsigned long long count_bytes = (unsigned long long)NOISE_CLIPS_COUNTS * sizeof(unsigned long long);
-    const unsigned long long box_bytes = (unsigned long long)NOISE_CLIPS_BOX * sizeof(unsigned int);
-    const unsigned long long value_bytes = (unsigned long long)NOISE_VALUES * sizeof(unsigned long long);
-    const unsigned long long spike_bytes = (unsigned long long)NOISE_SPIKE_CELLS * sizeof(unsigned long long);
+    const unsigned long long lane_bytes = frames * voxels * EMBED_SIZEOF(unsigned short);
+    const unsigned long long count_bytes = (unsigned long long)NOISE_CLIPS_COUNTS * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long box_bytes = (unsigned long long)NOISE_CLIPS_BOX * EMBED_SIZEOF(unsigned int);
+    const unsigned long long value_bytes = (unsigned long long)NOISE_VALUES * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long spike_bytes = (unsigned long long)NOISE_SPIKE_CELLS * EMBED_SIZEOF(unsigned long long);
     // an empty box: every least at the widest coordinate and every max at 0
     const unsigned int empty_box[NOISE_CLIPS_BOX] = {0xFFFFFFFFu, 0u, 0xFFFFFFFFu, 0u, 0xFFFFFFFFu, 0u};
     // The lanes and the box cross in, and the counts are temporary cells of the pool of the device, every byte 0 at
     // the take. The call gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
-    void *cell[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
+    void *cell[6] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int ok = NOISE_DETECTOR_CHECK(tessera_job_cells_in(&cells, volume, lane_bytes, &cell[0]) &&
                                       tessera_job_cells_in(&cells, empty_box, box_bytes, &cell[1]) &&
                                       tessera_job_cells_room(&cells, count_bytes, &cell[2]) &&
@@ -244,8 +244,8 @@ static void noise_clips_range(const NoiseClips *clips, unsigned int *least, unsi
 // the triples, spikes and dips pooled over the summary's level bins, means 40 to 199
 void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOISE_SPIKE_SUMS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled, .bytes = (embed_word)NOISE_SPIKE_SUMS * sizeof(unsigned long long),
-               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled,
+               .bytes = (embed_word)NOISE_SPIKE_SUMS * EMBED_SIZEOF(unsigned long long), .val = 0);
     for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
     {
         for (unsigned int sum = 0u; sum < NOISE_SPIKE_SUMS; sum += 1u)

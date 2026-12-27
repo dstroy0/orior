@@ -39,7 +39,7 @@ static const char *line_of(KfileLines *file, unsigned int at)
     static KfileLinesWalk s_walk;
     const char *const line = kfile_lines_line(file, &s_walk, at);
     kfile_lines_walk_end(&s_walk);
-    return (line != NULL) ? line : "";
+    return (line != EMBED_NULL) ? line : "";
 }
 
 static void check_that(int passed, const char *what)
@@ -64,19 +64,19 @@ static char s_before_bytes[QRY_WRITER_RING_BYTES / 4ULL];
 static char s_text_rows_bytes[QRY_WRITER_RING_BYTES / 4ULL];
 static char s_before_rows_bytes[QRY_WRITER_RING_BYTES / 4ULL];
 
-// the `written` bytes at `bytes` ended, of `room`: `bytes`, or NULL where they did not fit
+// the `written` bytes at `bytes` ended, of `room`: `bytes`, or EMBED_NULL where they did not fit
 static const char *ended(char *bytes, embed_word room, embed_word written)
 {
     if (!verba_finis.ok(&(VerbaFinisCfg){.cap = room, .at = written}))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     verba_finis.finish(&(VerbaFinisCfg){.out = bytes, .cap = room, .at = written});
     return bytes;
 }
 
-// `file`'s lines joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where they did not
-// fit
+// `file`'s lines joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or EMBED_NULL where they
+// did not fit
 static const char *joined(KscFile *file, char *bytes, embed_word room)
 {
     embed_word written = 0u;
@@ -89,17 +89,17 @@ static const char *joined(KscFile *file, char *bytes, embed_word room)
     return ended(bytes, room, written);
 }
 
-// `text` with its who lines left out, into the `room` bytes at `bytes`: `bytes`, or NULL where it did not fit
+// `text` with its who lines left out, into the `room` bytes at `bytes`: `bytes`, or EMBED_NULL where it did not fit
 static const char *without_who(const char *text, char *bytes, embed_word room)
 {
     embed_word written = 0u;
-    for (const char *line = text; (line != NULL) && (*line != '\0');)
+    for (const char *line = text; (line != EMBED_NULL) && (*line != '\0');)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
-        const embed_word length =
-            (end != NULL) ? (embed_word)(end - line)
-                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line)
+                                                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "who ", .ci = EMBED_FALSE))
         {
@@ -107,7 +107,7 @@ static const char *without_who(const char *text, char *bytes, embed_word room)
                 &(VerbaTextusCfg){.out = bytes, .cap = room, .at = written, .text = line, .text_len = length});
             written = verba_littera.ch(&(VerbaLitteraCfg){.out = bytes, .cap = room, .at = written, .ch = '\n'});
         }
-        line = (end != NULL) ? (end + 1) : (line + length);
+        line = (end != EMBED_NULL) ? (end + 1) : (line + length);
     }
     return ended(bytes, room, written);
 }
@@ -124,7 +124,7 @@ static int cost_rows_under(KscFile *file, const char *code)
                        .other = "who ", .ci = EMBED_FALSE))
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(whose, sizeof(whose));
+                VerbaLinea buffer_line = mmgr_line_over(whose, EMBED_SIZEOF(whose));
                 mmgr_line_put(&buffer_line, line_of(file, at) + 4u);
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -166,7 +166,7 @@ int program_main(int count, char **words)
     }
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/ksc_check.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -201,10 +201,10 @@ int program_main(int count, char **words)
     const Who put = WHO_HERE;
     check_that(ksc_rows_replaced_by(&s_file, "run", "stall", stalls, 2u, put), "a question's rows are replaced");
     char code[WHO_CODE_CHARACTERS + 1u];
-    who_code(put, code, sizeof(code));
+    who_code(put, code, EMBED_SIZEOF(code));
     char expected[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, "ksc part\ncount run      answers  2\ncount run      nothing  1\nrun answers "
                                     "00000001 query 1 2 3 4 5 6\nwho ");
         mmgr_line_put(&buffer_line, code);
@@ -212,10 +212,10 @@ int program_main(int count, char **words)
                                     "FADD\nwho -\nfield stall 105 4\n");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *text = joined(&s_file, s_text_bytes, sizeof(s_text_bytes));
+    const char *text = joined(&s_file, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
     check_that(
-        (text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                      .other = expected, .ci = EMBED_FALSE)),
+        (text != EMBED_NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                            .other = expected, .ci = EMBED_FALSE)),
         "the rows put after the channel's last row retained, under a who line of the code that put them, the who "
         "before them, none, written again after them, and the channel's counts taken again");
     check_that(ksc_row_read(line_of(&s_file, 4), "run", &s_row) == 0, "a who line is no row");
@@ -227,19 +227,20 @@ int program_main(int count, char **words)
     const char *const again[1] = {"run answers 00000009 stall LDG STG"};
     const Who later = WHO_HERE;
     check_that(ksc_rows_replaced_by(&s_file, "run", "stall", again, 1u, later), "the rows are replaced again");
-    text = joined(&s_file, s_text_bytes, sizeof(s_text_bytes));
+    text = joined(&s_file, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
     char later_code[WHO_CODE_CHARACTERS + 1u];
-    who_code(later, later_code, sizeof(later_code));
+    who_code(later, later_code, EMBED_SIZEOF(later_code));
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, "ksc part\ncount run      answers  2\ncount run      nothing  0\nrun answers "
                                     "00000001 query 1 2 3 4 5 6\nwho ");
         mmgr_line_put(&buffer_line, later_code);
         mmgr_line_put(&buffer_line, "\nrun answers 00000009 stall LDG STG\nwho -\nfield stall 105 4\n");
         (void)mmgr_line_finish(&buffer_line);
     }
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "and the who line left over no line by the rows let go is let go");
     check_that(ksc_write(&s_file, path) == 1, "the .ksc is written through the run's writer");
     check_that(ksc_read(&s_file, path) && (s_file.lines == 8u), "and read back, line for line");
@@ -353,7 +354,7 @@ int program_main(int count, char **words)
     if (count >= 3)
     {
         check_that(ksc_read(&s_file, words[2]) && (s_file.lines != 0u), "a part's .ksc reads");
-        const char *const before = joined(&s_file, s_before_bytes, sizeof(s_before_bytes));
+        const char *const before = joined(&s_file, s_before_bytes, EMBED_SIZEOF(s_before_bytes));
         const unsigned int lines = s_file.lines;
         const Who costs = WHO_HERE;
         unsigned int replaced = 0u;
@@ -366,7 +367,7 @@ int program_main(int count, char **words)
                             .other = "cost ", .ci = EMBED_FALSE)))
             {
                 {
-                    VerbaLinea buffer_line = mmgr_line_over(s_rows[rows], sizeof(s_rows[rows]));
+                    VerbaLinea buffer_line = mmgr_line_over(s_rows[rows], EMBED_SIZEOF(s_rows[rows]));
                     mmgr_line_put(&buffer_line, line_of(&s_file, at));
                     (void)mmgr_line_finish(&buffer_line);
                 }
@@ -380,22 +381,22 @@ int program_main(int count, char **words)
             // the words a cost row's question begins with, the form's: `cost`, its low word and its high word, sixteen
             // hex digits each, a space between
             {
-                VerbaLinea buffer_line = mmgr_line_over(query_text, sizeof(query_text));
+                VerbaLinea buffer_line = mmgr_line_over(query_text, EMBED_SIZEOF(query_text));
                 mmgr_line_put_max(&buffer_line, s_row.question, (embed_word)(38));
                 (void)mmgr_line_finish(&buffer_line);
             }
             const char *const one[1] = {s_rows[at]};
             replaced += ksc_rows_replaced_by(&s_file, "run", query_text, one, 1u, costs) ? 1u : 0u;
         }
-        who_code(costs, code, sizeof(code));
-        const char *const after = joined(&s_file, s_text_bytes, sizeof(s_text_bytes));
+        who_code(costs, code, EMBED_SIZEOF(code));
+        const char *const after = joined(&s_file, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
         // the rows as they were, the who lines aside, and every cost row under the who that put it again
-        const char *const before_rows = without_who(before, s_before_rows_bytes, sizeof(s_before_rows_bytes));
-        const char *const after_rows = without_who(after, s_text_rows_bytes, sizeof(s_text_rows_bytes));
-        const int same = (before_rows != NULL) && (after_rows != NULL) &&
+        const char *const before_rows = without_who(before, s_before_rows_bytes, EMBED_SIZEOF(s_before_rows_bytes));
+        const char *const after_rows = without_who(after, s_text_rows_bytes, EMBED_SIZEOF(s_text_rows_bytes));
+        const int same = (before_rows != EMBED_NULL) && (after_rows != EMBED_NULL) &&
                          (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = before_rows, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                      .other = after_rows, .ci = EMBED_FALSE));
-        const int under = (after != NULL) && cost_rows_under(&s_file, code);
+        const int under = (after != EMBED_NULL) && cost_rows_under(&s_file, code);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  ");

@@ -104,7 +104,7 @@ static void expect(const char *label, LngNotes *got, const char *const *wanted, 
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at],
                                                          .bytes = (embed_word)size - at, .val = '\n');
         // each note ends at a line feed inside the text, at or above `at`
-        const embed_word length = (end != NULL) ? (embed_word)(end - &bytes[at]) : ((embed_word)size - at);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - &bytes[at]) : ((embed_word)size - at);
         if ((read >= TEST_GOT) || (length >= TEST_LINE_BYTES))
         {
             platform_process_ended(2);
@@ -238,7 +238,7 @@ static void clean(void)
     blank("geq", "doing", "", "", "", "below", s_geq, 1u);
     blank("add", "doing", "", "", "", "", s_add, 1u);
     blank("and", "doing", "", "", "", "", s_and, 1u);
-    blank("word", "thing", "32", "0", "unsigned int", "", NULL, 0u);
+    blank("word", "thing", "32", "0", "unsigned int", "", EMBED_NULL, 0u);
 }
 
 // the head of a transpiler test table with a target column as the first line
@@ -373,7 +373,7 @@ static void asm_row(const char *const *cells, unsigned int count)
 static void use_set(LngUse *use, const char *word, const char *where)
 {
     lng_word_set(&use->word, word, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = LNG_WORD_BYTES));
-    VerbaLinea where_line = mmgr_line_over(use->where, sizeof(use->where));
+    VerbaLinea where_line = mmgr_line_over(use->where, EMBED_SIZEOF(use->where));
     mmgr_line_put(&where_line, where);
     (void)mmgr_line_finish(&where_line);
 }
@@ -389,11 +389,11 @@ int program_main(int argc, char **argv)
     clean();
     table_of(&table, &defects);
     expect_count("a clean table reads whole", table.rows, 5u);
-    expect("a clean table reads whole", &defects, NULL, 0u);
+    expect("a clean table reads whole", &defects, EMBED_NULL, 0u);
     lng_table_check(&table, LNG_TRANSPILER, &defects);
-    expect("a clean table has no defect", &defects, NULL, 0u);
+    expect("a clean table has no defect", &defects, EMBED_NULL, 0u);
     lng_table_findings(&table, &findings);
-    expect("a clean table has no finding", &findings, NULL, 0u);
+    expect("a clean table has no finding", &findings, EMBED_NULL, 0u);
 
     clean();
     line_add("short\tthing");
@@ -411,7 +411,7 @@ int program_main(int argc, char **argv)
         blank("geq", "doing", "", "", "", "add", s_geq, 1u);
         blank("add", "doing", "", "", "", "", s_add, 1u);
         blank("add", "doing", "", "", "", "", s_add, 1u);
-        blank("word", "noun", "", "", "", "", NULL, 0u);
+        blank("word", "noun", "", "", "", "", EMBED_NULL, 0u);
         table_of(&table, &defects);
         lng_table_check(&table, LNG_TRANSPILER, &defects);
         static const char *const s_wanted[4] = {
@@ -480,7 +480,7 @@ int program_main(int argc, char **argv)
         static const char *const s_compound[2] = {"&", "-"};
         expect_words("a compound assignment is its operator", operators.word, operators.count, s_compound, 2u);
         lng_c_operators("// a + b\\n", &operators);
-        expect_words("a note writes nothing", operators.word, operators.count, NULL, 0u);
+        expect_words("a note writes nothing", operators.word, operators.count, EMBED_NULL, 0u);
     }
 
     {
@@ -490,7 +490,7 @@ int program_main(int argc, char **argv)
         lng_word_set(&name, "word_add", 8u);
         const char *texts[1] = {"    {to} = {left} + {right};\\n"};
         lng_form_findings(&table, &name, texts, 1ULL, &findings);
-        expect("a form whose name matches its text", &findings, NULL, 0u);
+        expect("a form whose name matches its text", &findings, EMBED_NULL, 0u);
         texts[0] = "    {to} = {left} & {right};\\n";
         lng_form_findings(&table, &name, texts, 1ULL, &findings);
         static const char *const s_wanted[2] = {
@@ -505,7 +505,7 @@ int program_main(int argc, char **argv)
     {
         static const char *const s_add[1] = {"+"};
         head();
-        blank("word", "thing", "32", "0", "unsigned int", "", NULL, 0u);
+        blank("word", "thing", "32", "0", "unsigned int", "", EMBED_NULL, 0u);
         blank("add", "doing", "", "", "", "", s_add, 1u);
         table_of(&table, &defects);
         hol_head();
@@ -513,8 +513,8 @@ int program_main(int argc, char **argv)
         hol_row("plus", "plain", "", "", "add", "", "1");
         table_of(&hol, &defects);
         lng_hol_check(&table, &hol, &defects, &findings);
-        expect("a cross that agrees", &defects, NULL, 0u);
-        expect("a cross that agrees", &findings, NULL, 0u);
+        expect("a cross that agrees", &defects, EMBED_NULL, 0u);
+        expect("a cross that agrees", &findings, EMBED_NULL, 0u);
 
         hol_head();
         hol_row("i32_t", "type", "32", "1", "word", "", "");
@@ -544,13 +544,13 @@ int program_main(int argc, char **argv)
         hol_row("u32_t", "type", "32", "0", "word", "", "");
         table_of(&hol, &defects);
         head();
-        blank("word", "thing", "32", "0", "unsigned int", "", NULL, 0u);
+        blank("word", "thing", "32", "0", "unsigned int", "", EMBED_NULL, 0u);
         blank("add", "doing", "", "", "", "", s_add, 1u);
         blank("below", "doing", "", "", "", "", s_below, 1u);
         table_of(&table, &defects);
         lng_hol_check(&table, &hol, &defects, &findings);
         static const char *const s_wanted[1] = {"the transpiler names < below where the core op is lt"};
-        expect("a doing word named apart from its core op", &defects, NULL, 0u);
+        expect("a doing word named apart from its core op", &defects, EMBED_NULL, 0u);
         expect("a doing word named apart from its core op", &findings, s_wanted, 1u);
         lng_notes_ended(&findings);
     }
@@ -565,8 +565,8 @@ int program_main(int argc, char **argv)
         asm_row(s_rite, 10u);
         table_of(&matrix, &defects);
         lng_asm_check(&matrix, &defects, &findings);
-        expect("a matrix with nothing to find", &defects, NULL, 0u);
-        expect("a matrix with nothing to find", &findings, NULL, 0u);
+        expect("a matrix with nothing to find", &defects, EMBED_NULL, 0u);
+        expect("a matrix with nothing to find", &findings, EMBED_NULL, 0u);
     }
 
     {
@@ -612,8 +612,8 @@ int program_main(int argc, char **argv)
         }
         table_of(&matrix, &defects);
         lng_asm_check(&matrix, &defects, &findings);
-        expect("each arrow its bits give", &defects, NULL, 0u);
-        expect("each arrow its bits give", &findings, NULL, 0u);
+        expect("each arrow its bits give", &defects, EMBED_NULL, 0u);
+        expect("each arrow its bits give", &findings, EMBED_NULL, 0u);
 
         // the transpiler forms: a side that keeps its bit is copy, and one that reaches the other bit is invert
         LngTable words = {0};
@@ -621,14 +621,14 @@ int program_main(int argc, char **argv)
         line_add("set\tdoing\t\tcopy");
         line_add("not\tdoing\t\tinvert");
         table_of(&words, &defects);
-        const char *left = NULL;
-        const char *right = NULL;
+        const char *left = EMBED_NULL;
+        const char *right = EMBED_NULL;
         static char s_formed[4][64];
         const char *formed_texts[4];
         for (unsigned int row = 0u; row < 4u; row += 1u)
         {
             const int formed = lng_asm_form(&words, &matrix, row, &left, &right);
-            VerbaLinea formed_line = mmgr_line_over(s_formed[row], sizeof(s_formed[row]));
+            VerbaLinea formed_line = mmgr_line_over(s_formed[row], EMBED_SIZEOF(s_formed[row]));
             mmgr_line_put(&formed_line, s_rows[row][0]);
             mmgr_line_put(&formed_line, " ");
             mmgr_line_put(&formed_line, formed ? left : "-");
@@ -645,7 +645,7 @@ int program_main(int argc, char **argv)
             "sync has no transpiler form: no transition of it gives each side a bit",
         };
         expect_count("the mnemonics with a transpiler form", formed, 2u);
-        expect("the mnemonics with a transpiler form", &defects, NULL, 0u);
+        expect("the mnemonics with a transpiler form", &defects, EMBED_NULL, 0u);
         expect("the mnemonics with no transpiler form", &findings, s_holes, 2u);
         lng_notes_ended(&findings);
 
@@ -676,20 +676,20 @@ int program_main(int argc, char **argv)
         line_add("add\tdoing\t\tadd");
         line_add("lt\tdoing\t\t");
         table_of(&words, &defects);
-        const char *word = NULL;
+        const char *word = EMBED_NULL;
         static char s_read[2][64];
         const char *read_texts[2];
         const char *const plus = lng_g_anchor(&hol_words, &words, "+", &word);
-        VerbaLinea plus_line = mmgr_line_over(s_read[0], sizeof(s_read[0]));
-        mmgr_line_put(&plus_line, (word != NULL) ? word : "-");
+        VerbaLinea plus_line = mmgr_line_over(s_read[0], EMBED_SIZEOF(s_read[0]));
+        mmgr_line_put(&plus_line, (word != EMBED_NULL) ? word : "-");
         mmgr_line_put(&plus_line, " ");
-        mmgr_line_put(&plus_line, (plus != NULL) ? plus : "-");
+        mmgr_line_put(&plus_line, (plus != EMBED_NULL) ? plus : "-");
         (void)mmgr_line_finish(&plus_line);
         const char *const below = lng_g_anchor(&hol_words, &words, "<", &word);
-        VerbaLinea below_line = mmgr_line_over(s_read[1], sizeof(s_read[1]));
-        mmgr_line_put(&below_line, (word != NULL) ? word : "-");
+        VerbaLinea below_line = mmgr_line_over(s_read[1], EMBED_SIZEOF(s_read[1]));
+        mmgr_line_put(&below_line, (word != EMBED_NULL) ? word : "-");
         mmgr_line_put(&below_line, " ");
-        mmgr_line_put(&below_line, (below != NULL) ? below : "-");
+        mmgr_line_put(&below_line, (below != EMBED_NULL) ? below : "-");
         (void)mmgr_line_finish(&below_line);
         read_texts[0] = s_read[0];
         read_texts[1] = s_read[1];
@@ -745,13 +745,13 @@ int program_main(int argc, char **argv)
         {
             kfile_lines_line_add(&s_file, s_lines[at]);
         }
-        LngUses used = {NULL, 0ULL, 0ULL};
+        LngUses used = {EMBED_NULL, 0ULL, 0ULL};
         lng_ksc_words("x.ksc", &s_file, &used);
         static const char *const s_ksc_words[5] = {"channel", "count", "probe", "sm", "three"};
         static const char *const s_ksc_where[5] = {"x.ksc:1", "x.ksc:7", "x.ksc:1", "x.ksc:1", "x.ksc:7"};
         expect_uses("the ksc reads its own lines", &used, s_ksc_words, s_ksc_where, 5u);
         lng_uses_ended(&used);
-        LngLines found_lines = {NULL, NULL, 0u};
+        LngLines found_lines = {EMBED_NULL, EMBED_NULL, 0u};
         lng_ruleset_lines(&s_file, &found_lines);
         static const char *const s_lines_expected[7] = {
             "", "", "", "form word_add w = {to} = {left} + {right};", "bank wide 8", "", ""};
@@ -770,10 +770,10 @@ int program_main(int argc, char **argv)
         // the target of a file is its name without its folders and its extension
         char target[16];
         const char *got[1] = {target};
-        lng_target_of("src/table/openqasm2_0.krs", target, sizeof(target));
+        lng_target_of("src/table/openqasm2_0.krs", target, EMBED_SIZEOF(target));
         static const char *const s_qasm[1] = {"openqasm2_0"};
         expect_texts("the target of a path", got, 1u, s_qasm, 1u);
-        lng_target_of("table\\sm_86.ksc", target, sizeof(target));
+        lng_target_of("table\\sm_86.ksc", target, EMBED_SIZEOF(target));
         static const char *const s_part[1] = {"sm_86"};
         expect_texts("the target of a path with back slashes", got, 1u, s_part, 1u);
         lng_target_of("openqasm2_0.krs", target, 4u);
@@ -786,13 +786,13 @@ int program_main(int argc, char **argv)
         static const char *const s_add[1] = {"+"};
         target_head();
         target_row("add", "doing", "", "", "", s_add, 1u);
-        target_row("gate", "doing", "qasm", "", "", NULL, 0u);
-        target_row("t", "doing", "qasm", "", "", NULL, 0u);
-        target_row("t", "thing", "qasm", "", "", NULL, 0u);
+        target_row("gate", "doing", "qasm", "", "", EMBED_NULL, 0u);
+        target_row("t", "doing", "qasm", "", "", EMBED_NULL, 0u);
+        target_row("t", "thing", "qasm", "", "", EMBED_NULL, 0u);
         table_of(&table, &defects);
-        expect("a table with targets reads whole", &defects, NULL, 0u);
+        expect("a table with targets reads whole", &defects, EMBED_NULL, 0u);
         lng_table_check(&table, LNG_TRANSPILER, &defects);
-        expect("one word of two types in a target is no defect", &defects, NULL, 0u);
+        expect("one word of two types in a target is no defect", &defects, EMBED_NULL, 0u);
         static LngUse s_uses[4];
         use_set(&s_uses[0], "add", "x:1");
         use_set(&s_uses[1], "gate", "x:2");
@@ -821,21 +821,21 @@ int program_main(int argc, char **argv)
         // a target's word and the transpiler's word of the same letters are two words
         static const char *const s_add[1] = {"+"};
         target_head();
-        target_row("t", "thing", "", "", "", NULL, 0u);
-        target_row("t", "doing", "qasm", "", "", NULL, 0u);
+        target_row("t", "thing", "", "", "", EMBED_NULL, 0u);
+        target_row("t", "doing", "qasm", "", "", EMBED_NULL, 0u);
         target_row("add", "doing", "", "", "", s_add, 1u);
-        target_row("add", "doing", "qasm", "", "", NULL, 0u);
+        target_row("add", "doing", "qasm", "", "", EMBED_NULL, 0u);
         table_of(&table, &defects);
         lng_table_check(&table, LNG_TRANSPILER, &defects);
-        expect("a word in two targets is no defect", &defects, NULL, 0u);
+        expect("a word in two targets is no defect", &defects, EMBED_NULL, 0u);
         lng_table_findings(&table, &findings);
-        expect("a word in two targets has one meaning in each", &findings, NULL, 0u);
+        expect("a word in two targets has one meaning in each", &findings, EMBED_NULL, 0u);
         lng_notes_ended(&findings);
 
         target_head();
         target_row("add", "doing", "", "", "", s_add, 1u);
-        target_row("add", "doing", "qasm", "", "", NULL, 0u);
-        target_row("add", "doing", "qasm", "", "", NULL, 0u);
+        target_row("add", "doing", "qasm", "", "", EMBED_NULL, 0u);
+        target_row("add", "doing", "qasm", "", "", EMBED_NULL, 0u);
         table_of(&table, &defects);
         lng_table_check(&table, LNG_TRANSPILER, &defects);
         static const char *const s_twice[1] = {"add doing of qasm is listed twice"};
@@ -847,9 +847,9 @@ int program_main(int argc, char **argv)
         // the cross reads the transpiler's own things, and no target's thing
         static const char *const s_add[1] = {"+"};
         target_head();
-        target_row("word", "thing", "", "32", "0", NULL, 0u);
+        target_row("word", "thing", "", "32", "0", EMBED_NULL, 0u);
         target_row("add", "doing", "", "", "", s_add, 1u);
-        target_row("pi", "thing", "qasm", "", "", NULL, 0u);
+        target_row("pi", "thing", "qasm", "", "", EMBED_NULL, 0u);
         table_of(&table, &defects);
         hol_head();
         hol_row("u32_t", "type", "32", "0", "word", "", "");
@@ -859,7 +859,7 @@ int program_main(int argc, char **argv)
         lng_hol_check(&table, &hol, &defects, &findings);
         static const char *const s_crossed[1] = {"angle crosses to pi, which the transpiler has no word for"};
         expect("a cross into a target's thing", &defects, s_crossed, 1u);
-        expect("a cross into a target's thing", &findings, NULL, 0u);
+        expect("a cross into a target's thing", &findings, EMBED_NULL, 0u);
         lng_notes_ended(&defects);
         lng_notes_ended(&findings);
     }
@@ -871,11 +871,11 @@ int program_main(int argc, char **argv)
         bridge_of(&bridge, &defects);
         language_head();
         language_row("+", "core op", "", "cc", "", "", "add", s_add, 1u);
-        language_row("uint32_t", "type", "32 0", "cc", "32", "0", "word", NULL, 0u);
+        language_row("uint32_t", "type", "32 0", "cc", "32", "0", "word", EMBED_NULL, 0u);
         table_of(&table, &defects);
         lng_target_check(&bridge, &table, "c", &defects, &findings);
-        expect("a clean language table", &defects, NULL, 0u);
-        expect("a clean language table", &findings, NULL, 0u);
+        expect("a clean language table", &defects, EMBED_NULL, 0u);
+        expect("a clean language table", &findings, EMBED_NULL, 0u);
         lng_table_free(&bridge);
     }
 
@@ -887,10 +887,10 @@ int program_main(int argc, char **argv)
         bridge_of(&bridge, &defects);
         language_head();
         language_row("+", "verb", "", "cc", "", "", "add", s_add, 1u);
-        language_row("*", "core op", "", "cc", "", "", "mul", NULL, 0u);
+        language_row("*", "core op", "", "cc", "", "", "mul", EMBED_NULL, 0u);
         language_row("-", "core op", "", "", "", "", "add", s_minus, 1u);
-        language_row("uint16_t", "type", "16 0", "", "16", "0", "word", NULL, 0u);
-        language_row("+=", "core op", "", "", "", "", "", NULL, 0u);
+        language_row("uint16_t", "type", "16 0", "", "16", "0", "word", EMBED_NULL, 0u);
+        language_row("+=", "core op", "", "", "", "", "", EMBED_NULL, 0u);
         table_of(&table, &defects);
         lng_target_check(&bridge, &table, "c", &defects, &findings);
         static const char *const s_defects[5] = {
@@ -923,12 +923,12 @@ int program_main(int argc, char **argv)
         language_head();
         language_row("+", "core op", "", "cc", "", "", "add", s_add, 1u);
         language_row("-", "core op", "", "cc", "", "", "sub", s_minus, 1u);
-        language_row("*", "core op", "", "", "", "", "mul", NULL, 0u);
-        language_row("uint32_t", "type", "32 0", "cc", "32", "0", "word", NULL, 0u);
+        language_row("*", "core op", "", "", "", "", "mul", EMBED_NULL, 0u);
+        language_row("uint32_t", "type", "32 0", "cc", "32", "0", "word", EMBED_NULL, 0u);
         table_of(&c, &defects);
         language_head();
         language_row("+", "core op", "", "python", "", "", "add", s_add, 1u);
-        language_row("uint32_t", "type", "32 1", "python", "32", "0", "word", NULL, 0u);
+        language_row("uint32_t", "type", "32 1", "python", "32", "0", "word", EMBED_NULL, 0u);
         table_of(&py, &defects);
         const LngTable *const s_tables[2] = {&c, &py};
         static const char *const s_names[2] = {"c", "py"};
@@ -943,10 +943,10 @@ int program_main(int argc, char **argv)
 
         LngNotes refusals = {0};
         const char *const lifted = lng_lift(&bridge, &c, "c", &py, "py", "add", &refusals);
-        const char *const got[1] = {(lifted != NULL) ? lifted : "(refused)"};
+        const char *const got[1] = {(lifted != EMBED_NULL) ? lifted : "(refused)"};
         static const char *const s_lifted[1] = {"+"};
         expect_texts("a lift of add from c to py", got, 1u, s_lifted, 1u);
-        expect("a lift of add from c to py", &refusals, NULL, 0u);
+        expect("a lift of add from c to py", &refusals, EMBED_NULL, 0u);
         static const char *const s_refused[4] = {
             "py has no row for sub",
             "mul has no gsm cases, and no lift goes through it",
@@ -959,8 +959,9 @@ int program_main(int argc, char **argv)
         // a typo of add halts the lift, as every word outside the tables does
         const char *const typo = lng_lift(&bridge, &c, "c", &py, "py", "ad", &refusals);
         expect("each lift that refuses", &refusals, s_refused, 4u);
-        expect_count("each lift that refuses",
-                     (no_row == NULL) && (no_gsm == NULL) && (no_word == NULL) && (typo == NULL), 1u);
+        expect_count(
+            "each lift that refuses",
+            (no_row == EMBED_NULL) && (no_gsm == EMBED_NULL) && (no_word == EMBED_NULL) && (typo == EMBED_NULL), 1u);
         lng_notes_ended(&refusals);
 
         language_head();
@@ -969,7 +970,7 @@ int program_main(int argc, char **argv)
         const char *const unwitnessed = lng_lift(&bridge, &c, "c", &py, "py", "add", &refusals);
         static const char *const s_hole[1] = {"py's + for add has no witness"};
         expect("a lift into a hole", &refusals, s_hole, 1u);
-        expect_count("a lift into a hole", unwitnessed == NULL, 1u);
+        expect_count("a lift into a hole", unwitnessed == EMBED_NULL, 1u);
         lng_notes_ended(&refusals);
 
         // the proofs: the theorem names of a Lean file, one in guillemets, and a def that is no theorem
@@ -981,22 +982,22 @@ int program_main(int argc, char **argv)
             "def sub := 0",
             "  theorem inner : True := trivial",
         };
-        LngWords theorems = {NULL, 0ULL};
+        LngWords theorems = {EMBED_NULL, 0ULL};
         lng_theorem_names(s_lean, 4u, &theorems);
         static const char *const s_named[2] = {"add", "not"};
         expect_words("the theorems of a Lean file", theorems.word, theorems.count, s_named, 2u);
         // a witnessed relation with a theorem, one with none, a type and a hole: only the second is a finding
         language_head();
         language_row("+", "core op", "", "python", "", "", "add", s_add, 1u);
-        language_row("-", "core op", "", "python", "", "", "sub", NULL, 0u);
-        language_row("uint32_t", "type", "32 0", "python", "32", "0", "word", NULL, 0u);
-        language_row("*", "core op", "", "", "", "", "mul", NULL, 0u);
+        language_row("-", "core op", "", "python", "", "", "sub", EMBED_NULL, 0u);
+        language_row("uint32_t", "type", "32 0", "python", "32", "0", "word", EMBED_NULL, 0u);
+        language_row("*", "core op", "", "", "", "", "mul", EMBED_NULL, 0u);
         table_of(&py, &defects);
         lng_target_proofs(&py, "py", "Lng/py_lng.lean", &theorems, &findings);
         static const char *const s_unproven[1] = {"py's - for sub has no proof in Lng/py_lng.lean"};
         expect("a witnessed relation with no theorem", &findings, s_unproven, 1u);
         lng_notes_ended(&findings);
-        lng_target_proofs(&py, "py", "Lng/py_lng.lean", NULL, &findings);
+        lng_target_proofs(&py, "py", "Lng/py_lng.lean", EMBED_NULL, &findings);
         static const char *const s_no_file[1] = {"py has no proof file, Lng/py_lng.lean"};
         expect("a target with no Lean file", &findings, s_no_file, 1u);
         lng_notes_ended(&findings);

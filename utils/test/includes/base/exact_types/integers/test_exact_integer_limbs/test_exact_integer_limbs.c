@@ -102,7 +102,7 @@ static int reference_karatsuba(embed_u32 *result, const embed_u32 *left, const e
         return 0;
     }
     embed_u32 *const work = exact_work_taken(4u * (high + 1u), 0);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return 0;
     }
@@ -152,7 +152,7 @@ static int reference_product(embed_u32 *result, const embed_u32 *left, embed_wor
         return reference_karatsuba(result, left, right, left_count);
     }
     embed_u32 *const slice = exact_work_taken(2u * right_count, 0);
-    if (slice == NULL)
+    if (slice == EMBED_NULL)
     {
         return 0;
     }
@@ -223,7 +223,7 @@ void test_exact_integer_limbs_product_matches_the_reference_on_long_operands(voi
                                           {5003u, 1u},    {3333u, 3333u}, {6000u, 4000u}};
     for (unsigned int pattern = 0u; pattern < PATTERNS; pattern++)
     {
-        for (embed_word pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
+        for (embed_word pair = 0u; pair < (EMBED_SIZEOF(PAIRS) / EMBED_SIZEOF(PAIRS[0])); pair++)
         {
             const embed_word left_count = PAIRS[pair][0];
             const embed_word right_count = PAIRS[pair][1];
@@ -243,7 +243,7 @@ void test_exact_integer_limbs_ladder_matches_the_reference_past_the_transform(vo
     static const embed_word PAIRS[][2] = {{8192u, 8192u}, {9000u, 8200u}, {16384u, 12000u}};
     for (unsigned int pattern = 0u; pattern < PATTERNS; pattern++)
     {
-        for (embed_word pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
+        for (embed_word pair = 0u; pair < (EMBED_SIZEOF(PAIRS) / EMBED_SIZEOF(PAIRS[0])); pair++)
         {
             const embed_word left_count = PAIRS[pair][0];
             const embed_word right_count = PAIRS[pair][1];

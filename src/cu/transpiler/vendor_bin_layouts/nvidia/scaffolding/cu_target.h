@@ -11,7 +11,7 @@
 #include "../../../../engine/rmc/code_generator.h"
 
 // the CUDA source's code generator a process retains, the one code_generator() keeps for cu.krs, its ruleset read
-// at its first call to ruleset(). NULL where the pool holds no cell
+// at its first call to ruleset(). EMBED_NULL where the pool holds no cell
 CodeGenerator *cu_target(void);
 
 #endif

@@ -23,11 +23,11 @@ typedef struct R2dSkeletonGraphStoreCfg R2dSkeletonGraphStoreCfg;
 // The first `rows_count` rows of `curves` made its sorted curves. A row that is no curve goes. The sort takes its room
 // from `owner`, and with no room the curves are none
 void r2d_skeleton_graph_store_sorted(const R2dSkeletonGraphStoreCfg *args);
-// Each of the `rows_count` rows at `rows` given the points of the same curve of `curves_read`, NULL for no store. A row
-// with no kept curve has 0 points
+// Each of the `rows_count` rows at `rows` given the points of the same curve of `curves_read`, EMBED_NULL for no store.
+// A row with no kept curve has 0 points
 void r2d_skeleton_graph_store_matched(const R2dSkeletonGraphStoreCfg *args);
 // The value of the kept curve of `row` at the frame `frame`, on the line between the two points of `curves_read` around
-// it. It is `value` where the store has no point of the curve, or where `curves_read` is NULL
+// it. It is `value` where the store has no point of the curve, or where `curves_read` is EMBED_NULL
 float r2d_skeleton_graph_store_value(const R2dSkeletonGraphStoreCfg *args);
 
 struct R2dSkeletonGraphStoreCfg

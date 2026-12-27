@@ -81,7 +81,8 @@ int program_main(int argc, char **argv)
         (unsigned char *)platform_cell_taken(RASTER_TEST_CELLS, place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const signed_bytes =
         (unsigned char *)platform_cell_taken(RASTER_TEST_SIGNED, place, PLATFORM_TIER_TEMPORARY);
-    if ((corpus == NULL) || (device_cells == NULL) || (host_cells == NULL) || (signed_bytes == NULL))
+    if ((corpus == EMBED_NULL) || (device_cells == EMBED_NULL) || (host_cells == EMBED_NULL) ||
+        (signed_bytes == EMBED_NULL))
     {
         return 1;
     }
@@ -114,7 +115,7 @@ int program_main(int argc, char **argv)
                         if (volume == 0u)
                         {
                             OriorRasterConfig config;
-                            EMBED_CALL(memor.set, MemoriaCfg, .dst = &config, .bytes = sizeof(config), .val = 0);
+                            EMBED_CALL(memor.set, MemoriaCfg, .dst = &config, .bytes = EMBED_SIZEOF(config), .val = 0);
                             config.width = SHEETS[shape][0];
                             config.height = SHEETS[shape][1];
                             config.layout = (OriorRasterLayout)layout;
@@ -130,7 +131,7 @@ int program_main(int argc, char **argv)
                         else
                         {
                             OriorVolumeConfig config;
-                            EMBED_CALL(memor.set, MemoriaCfg, .dst = &config, .bytes = sizeof(config), .val = 0);
+                            EMBED_CALL(memor.set, MemoriaCfg, .dst = &config, .bytes = EMBED_SIZEOF(config), .val = 0);
                             config.width = VOLUMES[shape][0];
                             config.height = VOLUMES[shape][1];
                             config.depth = VOLUMES[shape][2];
@@ -140,9 +141,9 @@ int program_main(int argc, char **argv)
                             config.gain = (unsigned char)(1u + shape);
                             cells = config.width * config.height * config.depth;
                             drawn = orior_volume_device(device_cells, &config, corpus, RASTER_TEST_CORPUS, needle,
-                                                        RASTER_TEST_NEEDLE, probes, 2u, NULL);
+                                                        RASTER_TEST_NEEDLE, probes, 2u, EMBED_NULL);
                             hosted = orior_volume_render_host(host_cells, &config, corpus, RASTER_TEST_CORPUS, needle,
-                                                              RASTER_TEST_NEEDLE, probes, 2u, NULL);
+                                                              RASTER_TEST_NEEDLE, probes, 2u, EMBED_NULL);
                         }
                         cases += 1u;
                         raster_test_check(drawn == hosted, "the device answers each case as the host answers it");

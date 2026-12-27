@@ -119,7 +119,7 @@ unsigned int regexp_node(const RegexpReadTypeCtx *args)
                           .why = "more nodes than a pattern allows");
     }
     const unsigned int made = regexp->nodes;
-    memor.set(&(MemoriaCfg){.dst = &regexp->node[made], .val = 0, .bytes = sizeof(regexp->node[made])});
+    memor.set(&(MemoriaCfg){.dst = &regexp->node[made], .val = 0, .bytes = EMBED_SIZEOF(regexp->node[made])});
     regexp->node[made].type = type;
     regexp->node[made].group = REGEXP_NONE;
     regexp->nodes += 1u;
@@ -144,7 +144,7 @@ unsigned int regexp_parent(const RegexpReadTypeCtx *args)
     regexp->node[made].first = regexp->parts;
     regexp->node[made].count = count;
     memor.cpy(&(MemoriaCfg){
-        .dst = &regexp->part[regexp->parts], .src = args->children, .bytes = count * sizeof(args->children[0])});
+        .dst = &regexp->part[regexp->parts], .src = args->children, .bytes = count * EMBED_SIZEOF(args->children[0])});
     regexp->parts += count;
     return made;
 }
@@ -458,14 +458,16 @@ EMBED_INLINE int regexp_read_by(const RegexpReadCtxState *args)
     reader->length = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = source,
                                 .size = cellul.len(&(CatenaFinitaCfg){.src = source, .cap = REGEXP_TEXT_CAP}),
                                 .characters = reader->characters, .capacity_u64 = REGEXP_CHARACTERS);
-    reader->unicode = cellul.chr(&(CatenaFinitaCfg){.src = args->flags, .cap = REGEXP_TEXT_CAP, .byte = 'u'}) != NULL;
+    reader->unicode =
+        cellul.chr(&(CatenaFinitaCfg){.src = args->flags, .cap = REGEXP_TEXT_CAP, .byte = 'u'}) != EMBED_NULL;
     reader->regexp = regexp;
     reader->source = source;
     reader->err_msg = err_msg;
     regexp->nodes = 0u;
     regexp->items = 0u;
     regexp->parts = 0u;
-    regexp->fold = cellul.chr(&(CatenaFinitaCfg){.src = args->flags, .cap = REGEXP_TEXT_CAP, .byte = 'i'}) != NULL;
+    regexp->fold =
+        cellul.chr(&(CatenaFinitaCfg){.src = args->flags, .cap = REGEXP_TEXT_CAP, .byte = 'i'}) != EMBED_NULL;
     const unsigned int root = EMBED_CALL(regexp_read_internal.alternation, RegexpReadCtx, .reader = reader);
     if (root == REGEXP_FAILED)
     {
@@ -495,13 +497,13 @@ EMBED_INLINE int regexp_read_by(const RegexpReadCtxState *args)
 int regexp_read(const RegexpSourceCfg *args)
 {
     // many threads read patterns at once, each with a reader in a cell of its own
-    RegexpReader *const reader = regexp_cell_taken(sizeof(RegexpReader));
-    if (reader == NULL)
+    RegexpReader *const reader = regexp_cell_taken(EMBED_SIZEOF(RegexpReader));
+    if (reader == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "the pattern could not be read: the cells cannot meet it");
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = reader, .val = 0, .bytes = sizeof(*reader)});
+    memor.set(&(MemoriaCfg){.dst = reader, .val = 0, .bytes = EMBED_SIZEOF(*reader)});
     const int read = EMBED_CALL(regexp_read_by, RegexpReadCtxState, .reader = reader, .regexp = args->regexp_out,
                                 .source = args->source, .flags = args->flags, .err_msg = args->err_msg);
     regexp_cell_released(reader);

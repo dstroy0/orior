@@ -42,7 +42,7 @@ static const char *project_first(const CliViewCommandsCfg *args)
 static void project_noticed(const char *id, const char *name, int failed)
 {
     char said[ERR_MSG_MAX_LEN + 256u];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){"name"},
@@ -76,7 +76,7 @@ void cli_project_commands_whole(const CliProjectCfg *args)
     const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path) != 0ULL;
     const char *const root = command_line_root();
     VerbaLinea line = {args->path_out, PATH_MAX_LEN, 0ULL};
-    if (whole || (root != NULL))
+    if (whole || (root != EMBED_NULL))
     {
         mmgr_line_put(&line, whole ? "" : root);
         mmgr_line_put(&line, whole ? "" : "/");
@@ -85,19 +85,19 @@ void cli_project_commands_whole(const CliProjectCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
-// This program started again with the `count` settings `settings`, in the folder `folder`, NULL for this one. It starts
-// with no words, and thus no window on the tree takes its start. 1, or 0 with a notice
+// This program started again with the `count` settings `settings`, in the folder `folder`, EMBED_NULL for this one. It
+// starts with no words, and thus no window on the tree takes its start. 1, or 0 with a notice
 static int project_started(const char *folder, const PlatformSetting *settings, unsigned int count)
 {
     char program[PATH_MAX_LEN];
     if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)))
+                    .capacity_bytes = EMBED_SIZEOF(program)))
     {
         return project_refused("window.no-executable");
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const char *const words[2] = {program, NULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const char *const words[2] = {program, EMBED_NULL};
     PlatformProgram spawned;
     if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .words = words, .folder = folder,
                     .settings = settings, .count = count, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
@@ -118,9 +118,9 @@ int cli_project_commands_window(const CliProjectCfg *args)
 int cli_project_commands_remote(const CliProjectCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     CliLinkAddress address;
-    if ((args->address == NULL) ||
+    if ((args->address == EMBED_NULL) ||
         !EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->address, .address_out = &address,
                     .err_msg = &err_msg) ||
         (address.way == CLI_LINK_LOCAL))
@@ -128,7 +128,7 @@ int cli_project_commands_remote(const CliProjectCfg *args)
         return project_refused("remote.address-needed");
     }
     const PlatformSetting settings[1] = {{"ORIOR_REMOTE", args->address}};
-    return project_started(NULL, settings, 1u);
+    return project_started(EMBED_NULL, settings, 1u);
 }
 
 // The path of the folder `at` of the workspace file `workspace` into `folder`. A path that is not whole starts at the
@@ -137,7 +137,7 @@ static int project_folder(const char *workspace, unsigned int at, char folder[PA
 {
     Json json;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int top =
         EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json, .path = workspace,
                    .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_view_owner);
@@ -151,12 +151,12 @@ static int project_folder(const char *workspace, unsigned int at, char folder[PA
                                                            .json_read = &json, .object = item, .name = "path"),
                                         .length_pointer = &length);
     char given[PATH_MAX_LEN];
-    VerbaLinea given_line = {given, sizeof(given), 0ULL};
-    if (path != NULL)
+    VerbaLinea given_line = {given, EMBED_SIZEOF(given), 0ULL};
+    if (path != EMBED_NULL)
     {
         mmgr_line_put_n(&given_line, path, length);
     }
-    const int found = (path != NULL) && (length != 0ULL) && (mmgr_line_finish(&given_line) != 0ULL);
+    const int found = (path != EMBED_NULL) && (length != 0ULL) && (mmgr_line_finish(&given_line) != 0ULL);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     if (!found)
     {
@@ -178,7 +178,7 @@ void cli_project_commands_mounted(void)
 {
     char workspace[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_WORKSPACE",
-                    .value_out = workspace, .capacity = sizeof(workspace)) ||
+                    .value_out = workspace, .capacity = EMBED_SIZEOF(workspace)) ||
         (workspace[0] == '\0'))
     {
         return;
@@ -187,7 +187,7 @@ void cli_project_commands_mounted(void)
     for (unsigned int at = 1u; project_folder(workspace, at, folder); at += 1u)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         char mounted[NAME_MAX_LEN];
         if (!EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = folder, .err_msg = &err_msg,
                         .name_out = mounted))
@@ -235,24 +235,24 @@ static void project_end_pushed(void *record)
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_end_turnstiles, address, &s_ends,
                      stamp, record, &found);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
 }
 
 // The record of the next ended thread on the ring, which the step of the view pops, and its place released. The record,
-// or NULL where no thread ended
+// or EMBED_NULL where no thread ended
 static void *project_end_taken(void)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_end_turnstiles, address, &s_ends, stamp,
                      &popped, &found);
@@ -290,9 +290,9 @@ static void project_clone_line(const EachLineEndedCfg *args)
 static void project_clone_run(void *context)
 {
     ProjectClone *const clone = (ProjectClone *)context;
-    VerbaLinea err_msg = {clone->why, sizeof(clone->why), 0ULL};
+    VerbaLinea err_msg = {clone->why, EMBED_SIZEOF(clone->why), 0ULL};
     clone->cloned = EMBED_CALL(cli_git_err_msg.clone, CliGitErrMsgCfg, .url = clone->url, .target = clone->target,
-                               .progress_line = project_clone_line, .context = NULL, .err_msg = &err_msg);
+                               .progress_line = project_clone_line, .context = EMBED_NULL, .err_msg = &err_msg);
     clone->why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
     project_end_pushed(clone);
 }
@@ -318,7 +318,7 @@ static void project_pick_run(void *context)
 {
     ProjectPick *const pick = (ProjectPick *)context;
     pick->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = pick->path,
-                              .capacity_bytes = sizeof(pick->path), .type = pick->type);
+                              .capacity_bytes = EMBED_SIZEOF(pick->path), .type = pick->type);
     project_end_pushed(pick);
 }
 
@@ -328,7 +328,7 @@ static void project_pick_run(void *context)
 static int project_clone_open(const char *url)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (s_clone.out)
     {
         return project_refused("git.clone-running");
@@ -342,7 +342,7 @@ static int project_clone_open(const char *url)
         return project_failed("window-runs.window-cannot-clone-repository", &err_msg);
     }
     char git[PATH_MAX_LEN];
-    VerbaLinea git_line = {git, sizeof(git), 0ULL};
+    VerbaLinea git_line = {git, EMBED_SIZEOF(git), 0ULL};
     mmgr_line_put(&git_line, s_clone.target);
     mmgr_line_put(&git_line, "/.git");
     if ((mmgr_line_finish(&git_line) != 0ULL) &&
@@ -350,7 +350,7 @@ static int project_clone_open(const char *url)
     {
         return EMBED_CALL(cli_project_commands.window, CliProjectCfg, .folder = s_clone.target);
     }
-    VerbaLinea address = {s_clone.url, sizeof(s_clone.url), 0ULL};
+    VerbaLinea address = {s_clone.url, EMBED_SIZEOF(s_clone.url), 0ULL};
     mmgr_line_put(&address, url);
     if (mmgr_line_finish(&address) == 0ULL)
     {
@@ -375,7 +375,7 @@ static int project_pick_open(const char *name, unsigned int type)
     {
         return project_refused("window-runs.system-s-picker-open");
     }
-    VerbaLinea line = {s_pick.name, sizeof(s_pick.name), 0ULL};
+    VerbaLinea line = {s_pick.name, EMBED_SIZEOF(s_pick.name), 0ULL};
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
     s_pick.type = type;
@@ -408,8 +408,8 @@ static void project_repository_run(void *context)
     // Explicit cast reads the context as the repository that the work names
     ProjectRepository *const repository = (ProjectRepository *)context;
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {said, sizeof(said), 0ULL};
-    VerbaLinea err_msg = {repository->why, sizeof(repository->why), 0ULL};
+    VerbaLinea out = {said, EMBED_SIZEOF(said), 0ULL};
+    VerbaLinea err_msg = {repository->why, EMBED_SIZEOF(repository->why), 0ULL};
     repository->made =
         EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = repository->path, .out = &out, .err_msg = &err_msg);
     repository->why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
@@ -441,7 +441,7 @@ int cli_project_commands_step(void)
         project_repository_told();
         ran = 1;
     }
-    for (const void *record = project_end_taken(); record != NULL; record = project_end_taken())
+    for (const void *record = project_end_taken(); record != EMBED_NULL; record = project_end_taken())
     {
         // the end of the clone opens the repository in its own window, or tells why it failed
         if (record == &s_clone)
@@ -485,7 +485,7 @@ static int project_file(const CliViewCommandsCfg *args)
         return project_ask(args);
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_files_root_err_msg_text.create_file, FilesRootErrMsgTextCfg, .root = args->root,
                     .file = args->words[0], .err_msg = &err_msg))
     {
@@ -516,7 +516,7 @@ static int project_folder_made(const CliViewCommandsCfg *args)
 // it, and cli_project_commands_step tells the end. A second one waits here for the end of the first
 static int project_repository(const CliViewCommandsCfg *args)
 {
-    if ((args->count == 0u) && (args->root == NULL))
+    if ((args->count == 0u) && (args->root == EMBED_NULL))
     {
         return project_refused("root.no-folder-open");
     }
@@ -531,7 +531,7 @@ static int project_repository(const CliViewCommandsCfg *args)
     }
     else
     {
-        VerbaLinea top = {s_repository.path, sizeof(s_repository.path), 0ULL};
+        VerbaLinea top = {s_repository.path, EMBED_SIZEOF(s_repository.path), 0ULL};
         mmgr_line_put(&top, args->root);
         (void)mmgr_line_finish(&top);
     }
@@ -609,7 +609,7 @@ static int project_add(const CliViewCommandsCfg *args)
     char path[PATH_MAX_LEN];
     EMBED_CALL(cli_project_commands.whole, CliProjectCfg, .path = args->words[0], .path_out = path);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char mounted[NAME_MAX_LEN + 1u];
     mounted[0] = '@';
     if (!EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg,
@@ -630,7 +630,7 @@ static int project_remove(const CliViewCommandsCfg *args)
     }
     const char *const name = args->words[0];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int before = capacity_names_internal.mounts().count;
     EMBED_CALL(err_msg_name_internal.unmount, ErrMsgNameCtx, .name = name + ((name[0] == '@') ? 1 : 0),
                .err_msg = &err_msg);
@@ -669,10 +669,10 @@ static int project_names(const CliViewCommandsCfg *args)
         return project_ask(args);
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!cli_archive_names_set(&(CliArchiveNamesCfg){.root = args->root,
                                                      .path = args->words[0],
-                                                     .word = (args->count > 1u) ? args->words[1] : NULL,
+                                                     .word = (args->count > 1u) ? args->words[1] : EMBED_NULL,
                                                      .err_msg = &err_msg}))
     {
         (void)mmgr_line_finish(&err_msg);
@@ -708,20 +708,20 @@ static int project_made(const CliViewCommandsCfg *args)
     {
         EMBED_CALL(cli_project_commands.whole, CliProjectCfg, .path = args->words[2], .path_out = parent);
     }
-    else if (args->root == NULL)
+    else if (args->root == EMBED_NULL)
     {
         return project_refused("root.no-folder-open");
     }
     else
     {
         const unsigned long long last = project_last(args->root);
-        VerbaLinea line = {parent, sizeof(parent), 0ULL};
+        VerbaLinea line = {parent, EMBED_SIZEOF(parent), 0ULL};
         mmgr_line_put_n(&line, args->root, (last > 1ULL) ? (last - 1ULL) : 0ULL);
         (void)mmgr_line_finish(&line);
     }
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_templates_template_name.create, CliTemplatesTemplateNameCfg, .template_name = args->words[0],
                     .parent = parent, .name = args->words[1], .made = path, .err_msg = &err_msg))
     {
@@ -733,13 +733,13 @@ static int project_made(const CliViewCommandsCfg *args)
 // the tree saved as a template with the name given, or with its own name
 static int project_template(const CliViewCommandsCfg *args)
 {
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return project_refused("root.no-folder-open");
     }
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!cli_templates_save(
             &(CliTemplatesNameCfg){.name = (args->count != 0u) ? args->words[0] : args->root + project_last(args->root),
                                    .root = args->root,
@@ -755,7 +755,7 @@ static int project_template(const CliViewCommandsCfg *args)
 // the trust is of a tree, and a window with no tree has none to trust
 static int project_trust(const CliViewCommandsCfg *args)
 {
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return project_refused("root.no-folder-open");
     }
@@ -827,7 +827,7 @@ int cli_project_commands_command(const CliViewCommandsCfg *args)
     // a command with an empty first word has no words
     CliViewCommandsCfg given = *args;
     given.count = (project_first(args)[0] != '\0') ? args->count : 0u;
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (project_is(args->name, s_commands[at].name))
         {

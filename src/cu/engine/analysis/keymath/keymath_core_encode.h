@@ -79,7 +79,7 @@ KEYMATH_CORE int keymath_core_record_encode(KeymathCoreEncode *encoding)
         }
         if ((doing->operation == ENGINE_RECORD_FIELD) || (doing->operation == ENGINE_RECORD_FIELD_SIGNED))
         {
-            if (!((encoding->field_bits != NULL) && (doing->left < encoding->fields) &&
+            if (!((encoding->field_bits != EMBED_NULL) && (doing->left < encoding->fields) &&
                   (doing->member < encoding->members)))
             {
                 return keymath_core_error(encoding, KEYMATH_CORE_STEP, step);
@@ -180,13 +180,14 @@ KEYMATH_CORE int keymath_core_record_encode(KeymathCoreEncode *encoding)
         }
         else if (doing->operation == ENGINE_RECORD_TABLE)
         {
-            if (!((encoding->tables != NULL) && (doing->left < step) && (doing->right < encoding->table_count)))
+            if (!((encoding->tables != EMBED_NULL) && (doing->left < step) && (doing->right < encoding->table_count)))
             {
                 return keymath_core_error(encoding, KEYMATH_CORE_STEP, step);
             }
             const EngineRecordTable *const table = &encoding->tables[doing->right];
             if (!((table->index_bits >= 1u) && (table->index_bits <= ENGINE_RECORD_TABLE_INDEX_BITS_MAX) &&
-                  (table->index_bits <= terms[doing->left].bits) && (table->out_bits != 0u) && (table->values != NULL)))
+                  (table->index_bits <= terms[doing->left].bits) && (table->out_bits != 0u) &&
+                  (table->values != EMBED_NULL)))
             {
                 return keymath_core_error(encoding, KEYMATH_CORE_TABLE, step);
             }

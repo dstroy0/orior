@@ -50,7 +50,7 @@ static void flags_written(void)
     // slashes as JSON takes them
     char slashed[PATH_MAX_LEN];
     forward_slashed(s_flags_dir, slashed);
-    VerbaLinea database = {s_listed, sizeof(s_listed), 0ULL};
+    VerbaLinea database = {s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     mmgr_line_put(&database, "[{\"directory\": \"");
     mmgr_line_put(&database, slashed);
     mmgr_line_put(&database, "\", \"file\": \"");
@@ -71,7 +71,7 @@ static void define_recorded(const CliDefineEachCfg *args)
 {
     mmgr_line_put(&s_listing, args->define->name);
     mmgr_line_ch(&s_listing, '=');
-    mmgr_line_put(&s_listing, (args->define->value != NULL) ? args->define->value : "");
+    mmgr_line_put(&s_listing, (args->define->value != EMBED_NULL) ? args->define->value : "");
     mmgr_line_ch(&s_listing, '\n');
 }
 
@@ -96,35 +96,35 @@ void tearDown(void)
 void test_a_files_defines_come_from_its_entry_and_its_folders(void)
 {
     flags_written();
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
+    s_listing = (VerbaLinea){s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root.defines_get, CliCompileDbRootCfg, .root = s_flags_dir, .path = "src/a.c",
-               .each_define_each = define_recorded, .context = NULL);
+               .each_define_each = define_recorded, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("ALPHA=1\n", s_listed);
     CLI_TEST_ASSERT_CONTAINS("BETA=", s_listed);
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
+    s_listing = (VerbaLinea){s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root.defines_get, CliCompileDbRootCfg, .root = s_flags_dir, .path = "src/b.c",
-               .each_define_each = define_recorded, .context = NULL);
+               .each_define_each = define_recorded, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("ALPHA=1\n", s_listed);
-    TEST_ASSERT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = s_listed, .other = "BETA", .cap = sizeof(s_listed), .other_cap = 5ULL}));
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = s_listed, .other = "BETA", .cap = EMBED_SIZEOF(s_listed), .other_cap = 5ULL}));
 }
 
 void test_a_files_includes_are_its_entrys_and_the_trees_are_every_entrys_once(void)
 {
     flags_written();
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
+    s_listing = (VerbaLinea){s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root_path.includes_get, CliCompileDbRootPathCfg, .root = s_flags_dir, .path = "src/a.c",
-               .each = include_recorded, .context = NULL);
+               .each = include_recorded, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("inc\n", s_listed);
     CLI_TEST_ASSERT_CONTAINS("pre.h\n", s_listed);
-    TEST_ASSERT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = s_listed, .other = "other", .cap = sizeof(s_listed), .other_cap = 6ULL}));
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = s_listed, .other = "other", .cap = EMBED_SIZEOF(s_listed), .other_cap = 6ULL}));
+    s_listing = (VerbaLinea){s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root_path.includes_all, CliCompileDbRootPathCfg, .root = s_flags_dir,
-               .each = include_recorded, .context = NULL);
+               .each = include_recorded, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("inc\n", s_listed);
     CLI_TEST_ASSERT_CONTAINS("other\n", s_listed);

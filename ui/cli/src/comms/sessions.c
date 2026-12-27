@@ -105,18 +105,20 @@ static void sessions_local_job(void *context);
 // the record at `at` read into `session`, and `session_read` written at `at`
 EMBED_INLINE void session_read(const SessionsOpCtx *args)
 {
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_sessions.cell,
-                                                                 .offset = (embed_word)args->at * sizeof(CliSession),
-                                                                 .dst = args->session,
-                                                                 .bytes = sizeof(CliSession)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_sessions.cell,
+                            .offset = (embed_word)args->at * EMBED_SIZEOF(CliSession),
+                            .dst = args->session,
+                            .bytes = EMBED_SIZEOF(CliSession)});
 }
 
 EMBED_INLINE void session_write(const SessionsOpCtx *args)
 {
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_sessions.cell,
-                                                                  .offset = (embed_word)args->at * sizeof(CliSession),
-                                                                  .src = args->session_read,
-                                                                  .bytes = sizeof(CliSession)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = s_sessions.cell,
+                            .offset = (embed_word)args->at * EMBED_SIZEOF(CliSession),
+                            .src = args->session_read,
+                            .bytes = EMBED_SIZEOF(CliSession)});
 }
 
 // `size` written as a frame's head, little-endian, and read back from one
@@ -179,10 +181,10 @@ EMBED_INLINE void session_local_end(unsigned int place)
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &local->thread);
         local->started = 0;
     }
-    if (local->request != NULL)
+    if (local->request != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(local->request, g_comms_owner);
-        local->request = NULL;
+        local->request = EMBED_NULL;
     }
     local->used = 0;
 }
@@ -201,12 +203,12 @@ EMBED_INLINE int session_local_sent(const SessionsOpCtx *args)
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &local->thread);
         local->started = 0;
     }
-    if (local->request != NULL)
+    if (local->request != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(local->request, g_comms_owner);
     }
     local->request = g_platform_guard->movable_buf_alloc(args->size, g_comms_owner);
-    if (local->request == NULL)
+    if (local->request == EMBED_NULL)
     {
         return 0;
     }
@@ -256,7 +258,7 @@ EMBED_INLINE unsigned int session_find(const CliSessionsCfg *args)
 // the answer that waits, begun: its text started over, `done` as given
 EMBED_INLINE void sessions_answer_begin(const SessionsOpCtx *args)
 {
-    s_sessions.line = (VerbaLinea){s_sessions.text, sizeof(s_sessions.text), 0ULL};
+    s_sessions.line = (VerbaLinea){s_sessions.text, EMBED_SIZEOF(s_sessions.text), 0ULL};
     s_sessions.pending = 1;
     s_sessions.sending = 0;
     s_sessions.done = args->done;
@@ -293,7 +295,7 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("sessions.answer-still-gathered"));
         return 0;
     }
-    if (args->address == NULL)
+    if (args->address == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.type-address-host"));
         return 0;
@@ -308,8 +310,8 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
         return 0;
     }
     CliSession session;
-    memor.set(&(MemoriaCfg){.dst = &session, .val = 0, .bytes = sizeof(session)});
-    VerbaLinea address = {session.address, sizeof(session.address), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &session, .val = 0, .bytes = EMBED_SIZEOF(session)});
+    VerbaLinea address = {session.address, EMBED_SIZEOF(session.address), 0ULL};
     mmgr_line_put(&address, args->address);
     if (mmgr_line_finish(&address) == 0ULL)
     {
@@ -321,11 +323,11 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     // a session on this machine has no far end to start. Its place among the sessions on this machine is the
     // caller's, taken already
     session.local = args->local;
-    // the words end at a NULL, as a spawn reads them; the count is the settings', and there are none
+    // the words end at an EMBED_NULL, as a spawn reads them; the count is the settings', and there are none
     if ((session.local == 0u) &&
         !EMBED_CALL(words_err_msg_internal.spawn_piped_as, WordsErrMsgCtx, .priority = PLATFORM_PRIORITY_WORK,
-                    .spawned = &session.child, .words = args->words, .count = 0u, .folder = NULL, .settings = NULL,
-                    .detached = 0, .err_msg = args->err_msg))
+                    .spawned = &session.child, .words = args->words, .count = 0u, .folder = EMBED_NULL,
+                    .settings = EMBED_NULL, .detached = 0, .err_msg = args->err_msg))
     {
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_LINK_LOST);
         return 0;
@@ -337,33 +339,34 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
                    .pid = session.child.id);
     }
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-        (unsigned long long)(s_sessions.count + 1u) * sizeof(CliSession), g_comms_owner);
-    if ((grown == NULL) && (session.local != 0u))
+        (unsigned long long)(s_sessions.count + 1u) * EMBED_SIZEOF(CliSession), g_comms_owner);
+    if ((grown == EMBED_NULL) && (session.local != 0u))
     {
         session_local_end(session.local - 1u);
     }
-    if ((grown == NULL) && (session.local == 0u))
+    if ((grown == EMBED_NULL) && (session.local == 0u))
     {
         EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &session.child);
         (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &session.child);
         EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &session.child);
     }
-    if (grown == NULL)
+    if (grown == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.not-enough-memory-another"));
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_STOPPED);
         return 0;
     }
-    if (s_sessions.cell != NULL)
+    if (s_sessions.cell != EMBED_NULL)
     {
         CliSession retained;
         for (unsigned int at = 0u; at < s_sessions.count; at += 1u)
         {
             EMBED_CALL(session_read, SessionsOpCtx, .at = at, .session = &retained);
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = grown,
-                                                                          .offset = (embed_word)at * sizeof(CliSession),
-                                                                          .src = &retained,
-                                                                          .bytes = sizeof(CliSession)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = grown,
+                                    .offset = (embed_word)at * EMBED_SIZEOF(CliSession),
+                                    .src = &retained,
+                                    .bytes = EMBED_SIZEOF(CliSession)});
         }
         (void)g_platform_guard->movable_buf_release(s_sessions.cell, g_comms_owner);
     }
@@ -405,7 +408,7 @@ typedef struct
 // cli_sessions_join, working in `cell`
 static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCell *cell)
 {
-    if (args->address == NULL)
+    if (args->address == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.type-address-host"));
         return 0;
@@ -442,7 +445,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         return 0;
         // GCOVR_EXCL_STOP
     }
-    if (git && (args->root == NULL))
+    if (git && (args->root == EMBED_NULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.no-project-open-here"));
         return 0;
@@ -450,7 +453,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
     // the far end's line on the host. It gets the tree that the far window is open on, where the address names one. It
     // also gets the served tree's address, where the tree goes with the session
     char line[PATH_MAX_LEN * 3u + 32u];
-    VerbaLinea relay = {line, sizeof(line), 0ULL};
+    VerbaLinea relay = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&relay, "imp sessions relay");
     // an address read whole has a folder, as above
     if (address.folder[0] != '\0') // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
@@ -460,11 +463,11 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
                    .size = cellul.len(&(CatenaFinitaCfg){.src = address.folder, .cap = POOL_BYTES}), .out = &relay);
     }
     char forward[64];
-    const char *forward_read = NULL;
+    const char *forward_read = EMBED_NULL;
     if (git)
     {
         char url[PATH_MAX_LEN + 64u];
-        VerbaLinea url_line = {url, sizeof(url), 0ULL};
+        VerbaLinea url_line = {url, EMBED_SIZEOF(url), 0ULL};
         if (!EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = args->root, .address = args->address,
                         .out = &url_line, .err_msg = args->err_msg))
         {
@@ -474,12 +477,12 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         mmgr_line_put(&relay, " --git ");
         mmgr_line_put(&relay, url);
         // over ssh, the code leads the server's port to the same port on the far host
-        VerbaLinea forward_line = {forward, sizeof(forward), 0ULL};
+        VerbaLinea forward_line = {forward, EMBED_SIZEOF(forward), 0ULL};
         mmgr_line_decimal(&forward_line, s_sessions.port, 1u);
         mmgr_line_put(&forward_line, ":127.0.0.1:");
         mmgr_line_decimal(&forward_line, s_sessions.port, 1u);
         (void)mmgr_line_finish(&forward_line);
-        forward_read = (address.way == CLI_LINK_SSH) ? forward : NULL;
+        forward_read = (address.way == CLI_LINK_SSH) ? forward : EMBED_NULL;
     }
     if (mmgr_line_finish(&relay) == 0ULL)
     {
@@ -502,18 +505,19 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
             return 0;
         }
         SessionsLocal *const local = &s_local[place];
-        memor.set(&(MemoriaCfg){.dst = local, .val = 0, .bytes = sizeof(*local)});
+        memor.set(&(MemoriaCfg){.dst = local, .val = 0, .bytes = EMBED_SIZEOF(*local)});
         local->used = 1;
         const char *const served =
-            git ? cellul.find(&(CatenaFinitaCfg){.src = line, .cap = sizeof(line), .other = " --git ", .other_cap = 7u})
-                : NULL;
+            git ? cellul.find(
+                      &(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(line), .other = " --git ", .other_cap = 7u})
+                : EMBED_NULL;
         int ready = 1;
-        if (served != NULL)
+        if (served != EMBED_NULL)
         {
             // The read of the address gives a folder that is never empty and is shorter than a path's room. Thus
             // the root of the same room holds it whole
             (void)cellul.copy(
-                &(CatenaFinitaCfg){.dst = local->root, .src = address.folder, .cap = sizeof(local->root)});
+                &(CatenaFinitaCfg){.dst = local->root, .src = address.folder, .cap = EMBED_SIZEOF(local->root)});
             ready = EMBED_CALL(relay_tree_ready, SessionsOpCtx, .root = local->root, .address = served + 7,
                                .err_msg = args->err_msg);
         }
@@ -551,13 +555,13 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
 
 static int cli_sessions_join_run(const CliSessionsCfg *args)
 {
-    CliSessionsJoinCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
-    if (cell == NULL)
+    CliSessionsJoinCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_comms_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts at zero
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_sessions_join_with(args, cell);
     g_platform_guard->buf_release(cell, g_comms_owner);
     return done;
@@ -590,7 +594,7 @@ static int cli_sessions_leave_run(const CliSessionsCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("sessions.answer-still-gathered"));
         return 0;
     }
-    if (args->address == NULL)
+    if (args->address == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.type-address-host"));
         return 0;
@@ -618,7 +622,7 @@ static int cli_sessions_leave_run(const CliSessionsCfg *args)
     if (s_sessions.count == 0u)
     {
         (void)g_platform_guard->movable_buf_release(s_sessions.cell, g_comms_owner);
-        s_sessions.cell = NULL;
+        s_sessions.cell = EMBED_NULL;
     }
     EMBED_CALL(sessions_answer_begin, SessionsOpCtx, .done = 1);
     mmgr_line_put(&s_sessions.line, "left ");
@@ -648,8 +652,8 @@ int cli_sessions_leave(const CliSessionsCfg *args)
 
 static void cli_sessions_list_run(const CliSessionsCfg *args)
 {
-    VerbaLinea *const out = (args->out != NULL) ? args->out : &s_sessions.line;
-    if (args->out == NULL)
+    VerbaLinea *const out = (args->out != EMBED_NULL) ? args->out : &s_sessions.line;
+    if (args->out == EMBED_NULL)
     {
         EMBED_CALL(sessions_answer_begin, SessionsOpCtx, .done = 1);
     }
@@ -714,12 +718,12 @@ static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCel
         mmgr_line_put(args->err_msg, command_line_message("sessions.no-session-open-2"));
         return 0;
     }
-    if ((args->menu == NULL) || (args->command == NULL))
+    if ((args->menu == EMBED_NULL) || (args->command == EMBED_NULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.menu-command-needed"));
         return 0;
     }
-    VerbaLinea body = {cell->body, sizeof(cell->body), 0ULL};
+    VerbaLinea body = {cell->body, EMBED_SIZEOF(cell->body), 0ULL};
     s_sessions.id += 1ULL;
     mmgr_line_decimal(&body, s_sessions.id, 1u);
     mmgr_line_ch(&body, '\0');
@@ -759,13 +763,13 @@ static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCel
 
 static int cli_sessions_send_run(const CliSessionsCfg *args)
 {
-    CliSessionsSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
-    if (cell == NULL)
+    CliSessionsSendCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_comms_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts at zero
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_sessions_send_with(args, cell);
     g_platform_guard->buf_release(cell, g_comms_owner);
     return done;
@@ -841,8 +845,8 @@ EMBED_INLINE int session_gathered(const SessionsOpCtx *args)
     {
         const unsigned long long waiting =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_waiting, CapacityPipeHandleCtx,
-                       .pipe_handle = session->child.out, .capacity = 0ULL, .piece = NULL);
-        const unsigned long long room = sizeof(session->answer) - session->got;
+                       .pipe_handle = session->child.out, .capacity = 0ULL, .piece = EMBED_NULL);
+        const unsigned long long room = EMBED_SIZEOF(session->answer) - session->got;
         if ((waiting == 0ULL) || (room == 0ULL))
         {
             break;
@@ -986,11 +990,11 @@ static void cli_sessions_close_run(void)
         EMBED_CALL(session_end, SessionsOpCtx, .at = at);
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = ended.address, .event = CLI_OVERSEER_STOPPED);
     }
-    if (s_sessions.cell != NULL)
+    if (s_sessions.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_sessions.cell, g_comms_owner);
     }
-    s_sessions.cell = NULL;
+    s_sessions.cell = EMBED_NULL;
     s_sessions.count = 0u;
     s_sessions.pending = 0;
     s_sessions.sending = 0;
@@ -1014,18 +1018,18 @@ static void cli_sessions_close_job(void *context)
 
 void cli_sessions_close(void)
 {
-    job_ring_run(&s_sessions_jobs, cli_sessions_close_job, NULL);
+    job_ring_run(&s_sessions_jobs, cli_sessions_close_job, EMBED_NULL);
 }
 
-// the words `words`, ended by a NULL, run in the folder `root`, NULL for the working folder. The call gives 1 where
-// they exited with 0, with their output trimmed into `out` where the caller gives `out`. Else it gives 0 with their
-// errors, or their output where the errors are empty, into `err_msg`
+// the words `words`, ended by an EMBED_NULL, run in the folder `root`, EMBED_NULL for the working folder. The call
+// gives 1 where they exited with 0, with their output trimmed into `out` where the caller gives `out`. Else it gives 0
+// with their errors, or their output where the errors are empty, into `err_msg`
 EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
 {
     RunResult *const run_result = run_result_alloc();
     // A result that the pool refuses is a result of its own, whose run says that it did not start (ran.c), and never
-    // NULL. The check holds against an allocation that gives NULL
-    if (run_result == NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    // EMBED_NULL. The check holds against an allocation that gives EMBED_NULL
+    if (run_result == EMBED_NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         // GCOVR_EXCL_START
         mmgr_line_put(args->err_msg, command_line_message("sessions.not-enough-memory-output"));
@@ -1033,9 +1037,9 @@ EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
         // GCOVR_EXCL_STOP
     }
     const int ran = EMBED_CALL(words_internal.run, WordsCtx, .words = args->words, .folder = args->root,
-                               .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = args->err_msg);
+                               .settings = EMBED_NULL, .count = 0u, .run_result = run_result, .err_msg = args->err_msg);
     const int well = ran && (run_result->code == 0LL);
-    if (well && (args->out != NULL))
+    if (well && (args->out != EMBED_NULL))
     {
         EMBED_CALL(relay_text_put, SessionsOpCtx, .out = args->out,
                    .bytes_read = (const unsigned char *)run_result->out, .size = run_result->out_size);
@@ -1074,10 +1078,10 @@ EMBED_INLINE const char *sessions_tree_name(const SessionsOpCtx *args)
 static int sessions_tree_answered(const Socket *sock, const char *name)
 {
     char request[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {request, sizeof(request), 0ULL};
+    VerbaLinea line = {request, EMBED_SIZEOF(request), 0ULL};
     mmgr_line_put(&line, "0000git-upload-pack /");
     mmgr_line_put(&line, name);
-    mmgr_line_put_n(&line, "\0host=127.0.0.1", sizeof("\0host=127.0.0.1"));
+    mmgr_line_put_n(&line, "\0host=127.0.0.1", EMBED_SIZEOF("\0host=127.0.0.1"));
     const unsigned long long size = mmgr_line_finish(&line);
     if (size == 0ULL)
     {
@@ -1104,10 +1108,10 @@ static int sessions_tree_answered(const Socket *sock, const char *name)
                                  .bytes_out = answer + SESSIONS_GIT_DIGITS, .size = SESSIONS_GIT_DIGITS);
     if (whole)
     {
-        (void)EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = answer, .at = 0ULL, .size = sizeof(answer),
+        (void)EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = answer, .at = 0ULL, .size = EMBED_SIZEOF(answer),
                          .end = &end);
     }
-    return end == sizeof(answer);
+    return end == EMBED_SIZEOF(answer);
 }
 
 static int cli_sessions_served_run(const CliSessionsCfg *args)
@@ -1130,7 +1134,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
         return 0;
     }
     char base[PATH_MAX_LEN];
-    VerbaLinea base_line = {base, sizeof(base), 0ULL};
+    VerbaLinea base_line = {base, EMBED_SIZEOF(base), 0ULL};
     const char *const name = EMBED_CALL(sessions_tree_name, SessionsOpCtx, .root = args->root, .out = &base_line);
     (void)mmgr_line_finish(&base_line);
     if (s_sessions.port == 0u)
@@ -1142,20 +1146,21 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
             return 0;
         }
         char port_word[32];
-        VerbaLinea port_line = {port_word, sizeof(port_word), 0ULL};
+        VerbaLinea port_line = {port_word, EMBED_SIZEOF(port_word), 0ULL};
         mmgr_line_put(&port_line, "--port=");
         mmgr_line_decimal(&port_line, port, 1u);
         (void)mmgr_line_finish(&port_line);
         char base_word[PATH_MAX_LEN + 16u];
-        VerbaLinea base_word_line = {base_word, sizeof(base_word), 0ULL};
+        VerbaLinea base_word_line = {base_word, EMBED_SIZEOF(base_word), 0ULL};
         mmgr_line_put(&base_word_line, "--base-path=");
         mmgr_line_put(&base_word_line, base);
         (void)mmgr_line_finish(&base_word_line);
-        const char *const words[8] = {
-            "git", "daemon", "--export-all", "--reuseaddr", "--listen=127.0.0.1", port_word, base_word, NULL};
-        memor.set(&(MemoriaCfg){.dst = &s_sessions.server, .val = 0, .bytes = sizeof(s_sessions.server)});
+        const char *const words[8] = {"git",     "daemon",  "--export-all", "--reuseaddr", "--listen=127.0.0.1",
+                                      port_word, base_word, EMBED_NULL};
+        memor.set(&(MemoriaCfg){.dst = &s_sessions.server, .val = 0, .bytes = EMBED_SIZEOF(s_sessions.server)});
         if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &s_sessions.server, .words = words,
-                        .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = args->err_msg))
+                        .folder = EMBED_NULL, .settings = EMBED_NULL, .count = 0u, .detached = 1,
+                        .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -1165,7 +1170,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
         {
             Socket probe;
             char why[ERR_MSG_MAX_LEN];
-            VerbaLinea probe_err_msg = {why, sizeof(why), 0ULL};
+            VerbaLinea probe_err_msg = {why, EMBED_SIZEOF(why), 0ULL};
             if (EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &probe, .host = "127.0.0.1",
                            .port = port, .milliseconds = 200u, .err_msg = &probe_err_msg))
             {
@@ -1183,7 +1188,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
                 char errors[ERR_MSG_MAX_LEN];
                 const unsigned long long got =
                     EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                               .pipe_handle = s_sessions.server.err, .piece = errors, .capacity = sizeof(errors));
+                               .pipe_handle = s_sessions.server.err, .piece = errors, .capacity = EMBED_SIZEOF(errors));
                 EMBED_CALL(cols_internal.spawn_group_kill, ColsCtx, .spawned_read = &s_sessions.server);
                 (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &s_sessions.server);
                 EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &s_sessions.server);
@@ -1196,7 +1201,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
             (void)platform_program_ended_within(&s_sessions.server, 50000ULL);
         }
         s_sessions.port = port;
-        VerbaLinea served = {s_sessions.served, sizeof(s_sessions.served), 0ULL};
+        VerbaLinea served = {s_sessions.served, EMBED_SIZEOF(s_sessions.served), 0ULL};
         mmgr_line_put(&served, args->root);
         (void)mmgr_line_finish(&served);
     }
@@ -1204,8 +1209,8 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
     // loopback. In a container it is the host's name that the container knows
     CliLinkAddress address;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
-    const int docker = (args->address != NULL) &&
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
+    const int docker = (args->address != EMBED_NULL) &&
                        EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->address,
                                   .address_out = &address, .err_msg = &unread) &&
                        (address.way == CLI_LINK_DOCKER);
@@ -1239,9 +1244,9 @@ int cli_sessions_served(const CliSessionsCfg *args)
 int cli_sessions_pull(const CliSessionsCfg *args)
 {
     const char *const ref = (args->count > 0u) ? args->request[0] : "HEAD";
-    const char *const fetch[5] = {"git", "fetch", "session", ref, NULL};
-    const char *const checkout[5] = {"git", "checkout", "--detach", "FETCH_HEAD", NULL};
-    const char *const head[4] = {"git", "rev-parse", "HEAD", NULL};
+    const char *const fetch[5] = {"git", "fetch", "session", ref, EMBED_NULL};
+    const char *const checkout[5] = {"git", "checkout", "--detach", "FETCH_HEAD", EMBED_NULL};
+    const char *const head[4] = {"git", "rev-parse", "HEAD", EMBED_NULL};
     return EMBED_CALL(sessions_run, SessionsOpCtx, .root = args->root, .words = fetch, .err_msg = args->err_msg) &&
            EMBED_CALL(sessions_run, SessionsOpCtx, .root = args->root, .words = checkout, .err_msg = args->err_msg) &&
            EMBED_CALL(sessions_run, SessionsOpCtx, .root = args->root, .words = head, .out = args->out,
@@ -1253,15 +1258,15 @@ int cli_sessions_pull(const CliSessionsCfg *args)
 EMBED_INLINE int relay_tree_ready(const SessionsOpCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
-    const char *const inside[6] = {"git", "-C", args->root, "rev-parse", "--git-dir", NULL};
-    if (!EMBED_CALL(sessions_run, SessionsOpCtx, .root = NULL, .words = inside, .err_msg = &unread))
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
+    const char *const inside[6] = {"git", "-C", args->root, "rev-parse", "--git-dir", EMBED_NULL};
+    if (!EMBED_CALL(sessions_run, SessionsOpCtx, .root = EMBED_NULL, .words = inside, .err_msg = &unread))
     {
-        const char *const clone[7] = {"git", "clone", "-o", "session", args->address, args->root, NULL};
-        return EMBED_CALL(sessions_run, SessionsOpCtx, .root = NULL, .words = clone, .err_msg = args->err_msg);
+        const char *const clone[7] = {"git", "clone", "-o", "session", args->address, args->root, EMBED_NULL};
+        return EMBED_CALL(sessions_run, SessionsOpCtx, .root = EMBED_NULL, .words = clone, .err_msg = args->err_msg);
     }
-    const char *const remove[5] = {"git", "remote", "remove", "session", NULL};
-    const char *const add[6] = {"git", "remote", "add", "session", args->address, NULL};
+    const char *const remove[5] = {"git", "remote", "remove", "session", EMBED_NULL};
+    const char *const add[6] = {"git", "remote", "add", "session", args->address, EMBED_NULL};
     unread.at = 0ULL;
     (void)EMBED_CALL(sessions_run, SessionsOpCtx, .root = args->root, .words = remove, .err_msg = &unread);
     return EMBED_CALL(sessions_run, SessionsOpCtx, .root = args->root, .words = add, .err_msg = args->err_msg);
@@ -1274,12 +1279,12 @@ EMBED_INLINE void relay_text_put(const SessionsOpCtx *args)
     unsigned long long from = 0ULL;
     unsigned long long to = args->size;
     while ((from < to) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r", .cap = POOL_BYTES, .byte = text[from]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r", .cap = POOL_BYTES, .byte = text[from]}) != EMBED_NULL))
     {
         from += 1ULL;
     }
     while ((to > from) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r", .cap = POOL_BYTES, .byte = text[to - 1ULL]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r", .cap = POOL_BYTES, .byte = text[to - 1ULL]}) != EMBED_NULL))
     {
         to -= 1ULL;
     }
@@ -1290,7 +1295,7 @@ EMBED_INLINE void relay_text_put(const SessionsOpCtx *args)
 
 // What one call of relay_answered works in, a cell of the temporary tier that the call takes and gives back. That is
 // the reply, and the output and the errors of the run, each cut to what a reply carries. Then the words of the run and
-// what they came to. The words are a root word and its folder, the fields, and the NULL a run ends at
+// what they came to. The words are a root word and its folder, the fields, and the EMBED_NULL a run ends at
 typedef struct
 {
     char reply[SESSIONS_ANSWER];
@@ -1308,7 +1313,7 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
     unsigned long long at = 0ULL;
     const char *id = "0";
     unsigned int words = 0u;
-    if (args->root != NULL)
+    if (args->root != EMBED_NULL)
     {
         cell->word[words] = "--root";
         cell->word[words + 1u] = args->root;
@@ -1328,10 +1333,10 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
         fields += 1u;
         at += cellul.len(&(CatenaFinitaCfg){.src = body + at, .cap = args->size - at}) + 1ULL;
     }
-    cell->word[words] = NULL;
+    cell->word[words] = EMBED_NULL;
     const int framed = (fields >= REACH_HEAD_FIELDS) && (at <= args->size) && (body[args->size - 1ULL] == '\0');
-    VerbaLinea out = {cell->out, sizeof(cell->out), 0ULL};
-    VerbaLinea errors = {cell->errors, sizeof(cell->errors), 0ULL};
+    VerbaLinea out = {cell->out, EMBED_SIZEOF(cell->out), 0ULL};
+    VerbaLinea errors = {cell->errors, EMBED_SIZEOF(cell->errors), 0ULL};
     int done = 0;
     if (!framed)
     {
@@ -1344,14 +1349,14 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
         EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = &out, .errors_sink = &errors);
         EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = cell->word, .count = words,
                    .outcome = &cell->outcome);
-        EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = NULL);
+        EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = EMBED_NULL);
         if (cell->outcome.window)
         {
             mmgr_line_put(&errors, command_line_message("sessions.command-acts-window-no"));
         }
         done = !cell->outcome.window && (cell->outcome.code == 0);
     }
-    VerbaLinea reply = {cell->reply, sizeof(cell->reply), 0ULL};
+    VerbaLinea reply = {cell->reply, EMBED_SIZEOF(cell->reply), 0ULL};
     mmgr_line_put(&reply, id);
     mmgr_line_ch(&reply, '\0');
     mmgr_line_ch(&reply, done ? REACH_DONE : REACH_REFUSED);
@@ -1362,7 +1367,7 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
                .bytes_read = (const unsigned char *)(refused ? cell->errors : cell->out),
                .size = refused ? errors.at : out.at);
     const unsigned long long size = mmgr_line_ok(&reply) ? reply.at : 0ULL;
-    if (args->bytes == NULL)
+    if (args->bytes == EMBED_NULL)
     {
         (void)EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = args->pipe_handle,
                          .bytes_read = (const unsigned char *)cell->reply, .size = size);
@@ -1379,17 +1384,17 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
 // sends the command through the interface. Where none is, impero runs it here as the terminal can. The answer's mark
 // is the run's code. Its text is what the run printed, cut to what a frame of the answer carries.
 //
-// The code writes the answer as a frame to `pipe_handle`. Where `bytes` is not NULL, the frame goes there in place of
-// the pipe, with its bytes into `size_out`. The room of `bytes` is SESSIONS_HEAD and SESSIONS_ANSWER
+// The code writes the answer as a frame to `pipe_handle`. Where `bytes` is not EMBED_NULL, the frame goes there in
+// place of the pipe, with its bytes into `size_out`. The room of `bytes` is SESSIONS_HEAD and SESSIONS_ANSWER
 EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
 {
-    CliRelayAnsweredCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
-    if (cell == NULL)
+    CliRelayAnsweredCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_comms_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts at zero
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     relay_answered_with(args, cell);
     g_platform_guard->buf_release(cell, g_comms_owner);
 }
@@ -1401,13 +1406,13 @@ static void sessions_local_job(void *context)
 {
     SessionsLocal *const local = context;
     unsigned char *const body = g_platform_guard->temporary_buf_alloc(local->size, g_comms_owner);
-    if (body != NULL)
+    if (body != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = local->request, .offset = 0ULL, .dst = body, .bytes = local->size});
         // a session on this machine joins only once the code finds its folder's tree, and so its root is never empty
         EMBED_CALL(relay_answered, SessionsOpCtx, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                   .root = (local->root[0] != '\0') ? local->root : NULL, .bytes_read = body, .size = local->size,
+                   .root = (local->root[0] != '\0') ? local->root : EMBED_NULL, .bytes_read = body, .size = local->size,
                    .bytes = local->answer, .size_out = &local->answer_size);
         g_platform_guard->buf_release(body, g_comms_owner);
     }
@@ -1425,7 +1430,7 @@ static int cli_sessions_relay_with(const CliSessionsCfg *args, CliSessionsRelayC
 {
     const unsigned long long in = standard_input();
     const unsigned long long out = standard_output();
-    if ((args->address != NULL) && (args->root != NULL) &&
+    if ((args->address != EMBED_NULL) && (args->root != EMBED_NULL) &&
         !EMBED_CALL(relay_tree_ready, SessionsOpCtx, .root = args->root, .address = args->address,
                     .err_msg = args->err_msg))
     {
@@ -1439,7 +1444,7 @@ static int cli_sessions_relay_with(const CliSessionsCfg *args, CliSessionsRelayC
             return 1;
         }
         const unsigned long long size = EMBED_CALL(sessions_head_read, SessionsOpCtx, .bytes_read = head);
-        if ((size == 0ULL) || (size > sizeof(cell->body)))
+        if ((size == 0ULL) || (size > EMBED_SIZEOF(cell->body)))
         {
             // a frame no request fits is the end of what this far end reads
             return 1;
@@ -1455,13 +1460,13 @@ static int cli_sessions_relay_with(const CliSessionsCfg *args, CliSessionsRelayC
 
 int cli_sessions_relay(const CliSessionsCfg *args)
 {
-    CliSessionsRelayCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
-    if (cell == NULL)
+    CliSessionsRelayCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_comms_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts at zero
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_sessions_relay_with(args, cell);
     g_platform_guard->buf_release(cell, g_comms_owner);
     return done;

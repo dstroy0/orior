@@ -26,8 +26,8 @@
 // identity_internal.h takes IDENTITY_MOVABLE_MAX
 #define KREP_WRITTEN_MAX (1ULL << 34u)
 
-// the record of the run of the sequence `time`, as the call that reads the rows of a view finds it, NULL where none is.
-// `context` is the caller's
+// the record of the run of the sequence `time`, as the call that reads the rows of a view finds it, EMBED_NULL where
+// none is. `context` is the caller's
 typedef const QryRecord *(*KrepBaseFound)(const void *context, unsigned long long time);
 
 int krep_number_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at,

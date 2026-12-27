@@ -111,10 +111,10 @@ static unsigned long long paths_test_signum(const void *bytes, unsigned long lon
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // Explicit cast reads the answers as the bytes that the signum reads
-    const ObsignatioSignumRequest request = {(const unsigned char *)bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum,
-                                             OBSIGNATIO_SIGNUM_BYTES,      &error};
+    const ObsignatioSignumRequest request = {
+        (const unsigned char *)bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if (obsignatio_signum(&request) != 0L)
     {
         return 0ULL;
@@ -130,16 +130,16 @@ static unsigned long long paths_test_signum(const void *bytes, unsigned long lon
 // The objects of a residual on the device, its bodies in `bodies`. The count of the bodies, or -1 where the run errors
 static long paths_test_objects(const unsigned int *residual, EngineBody *bodies)
 {
-    const embed_word bytes = (embed_word)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
-    void *device = NULL;
+    const embed_word bytes = (embed_word)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int);
+    void *device = EMBED_NULL;
     long found = -1L;
     if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
         (platform_device_crossed_into(device, residual, bytes)))
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         MaxTreeObjectsRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         // Explicit cast reads the memory of the device as the residual that crossed into it
         request.device_residual = (const unsigned int *)device;
         request.depth = PATHS_TEST_DEPTH;
@@ -175,9 +175,9 @@ struct PathsTestAnswers
 static long paths_test_slide(const unsigned int *probes, PathsTestAnswers *answers)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     MaxTreeSlideRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.probe_voxels = probes;
     request.probe_count = PATHS_TEST_PROBES;
     request.steps = answers->slide_steps;
@@ -195,22 +195,22 @@ static long paths_test_slide(const unsigned int *probes, PathsTestAnswers *answe
 static long paths_test_pack(long bodies, PathsTestAnswers *answers)
 {
     MaxTreeLayout layout;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = EMBED_SIZEOF(layout), .val = 0);
     max_tree_layout(PATHS_TEST_DEPTH, PATHS_TEST_HEIGHT, PATHS_TEST_WIDTH, 2u, 1u, &layout);
-    const embed_word bytes = (embed_word)bodies * layout.limbs * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)bodies * layout.limbs * EMBED_SIZEOF(unsigned int);
     if ((layout.limbs > PATHS_TEST_LIMBS_MAX) || (bytes == 0u))
     {
         return -1L;
     }
-    void *device = NULL;
+    void *device = EMBED_NULL;
     long packed = -1L;
     if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
         (platform_device_filled(device, (unsigned char)(0), bytes)))
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         MaxTreePackRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.layout = &layout;
         // Explicit cast reads the memory of the device as the words of the pack
         request.device_magnitudes = (unsigned int *)device;
@@ -230,9 +230,9 @@ static long paths_test_pack(long bodies, PathsTestAnswers *answers)
 static long paths_test_overlap(const unsigned int *earlier, const unsigned int *later, PathsTestAnswers *answers)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     MaxTreeOverlapRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.probe_voxels[0] = earlier;
     request.probe_voxels[1] = later;
     request.probe_counts[0] = PATHS_TEST_PROBES;
@@ -254,11 +254,11 @@ static long paths_test_overlap(const unsigned int *earlier, const unsigned int *
 static long paths_test_bind(const unsigned int *residual, const unsigned int *levels, PathsTestAnswers *answers)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long bound_microseconds = 0ULL;
     unsigned long long proved_microseconds = 0ULL;
     MaxTreeBindRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.residual = residual;
     request.depth = PATHS_TEST_DEPTH;
     request.height = PATHS_TEST_HEIGHT;
@@ -285,20 +285,20 @@ static int paths_test_frame(const unsigned int *residual)
     const unsigned int top = resident->frame_top[place];
     const unsigned long long value_words = ((unsigned long long)top + 2ULL) * ENGINE_RESIDUAL_LIMBS;
     unsigned int *const codes = (unsigned int *)platform_cell_taken(
-        PATHS_TEST_VOXELS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        PATHS_TEST_VOXELS * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const frame_codes = (unsigned int *)platform_cell_taken(
-        PATHS_TEST_VOXELS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        PATHS_TEST_VOXELS * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values = (unsigned int *)platform_cell_taken(
-        value_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int agree = (codes != NULL) && (frame_codes != NULL) && (values != NULL) && (resident->frame_ready[place] != 0u) &&
-                (top == resident->top) &&
-                (platform_device_crossed_out(codes, resident->code, PATHS_TEST_VOXELS * sizeof(unsigned int))) &&
+        value_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int agree = (codes != EMBED_NULL) && (frame_codes != EMBED_NULL) && (values != EMBED_NULL) &&
+                (resident->frame_ready[place] != 0u) && (top == resident->top) &&
+                (platform_device_crossed_out(codes, resident->code, PATHS_TEST_VOXELS * EMBED_SIZEOF(unsigned int))) &&
                 (platform_device_crossed_out(frame_codes, resident->frame_code[place],
-                                             PATHS_TEST_VOXELS * sizeof(unsigned int))) &&
+                                             PATHS_TEST_VOXELS * EMBED_SIZEOF(unsigned int))) &&
                 (platform_device_crossed_out(values, resident->frame_values[place],
-                                             (embed_word)value_words * sizeof(unsigned int))) &&
+                                             (embed_word)value_words * EMBED_SIZEOF(unsigned int))) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = codes, .other = frame_codes,
-                            .bytes = PATHS_TEST_VOXELS * sizeof(unsigned int)) == 0);
+                            .bytes = PATHS_TEST_VOXELS * EMBED_SIZEOF(unsigned int)) == 0);
     for (unsigned int voxel = 0u; (agree != 0) && (voxel < PATHS_TEST_VOXELS); voxel++)
     {
         const unsigned int *const lane = &residual[voxel * ENGINE_RESIDUAL_LIMBS];
@@ -308,7 +308,7 @@ static int paths_test_frame(const unsigned int *residual)
         }
         agree = (codes[voxel] <= top) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &values[(embed_word)codes[voxel] * ENGINE_RESIDUAL_LIMBS],
-                            .other = lane, .bytes = ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)) == 0);
+                            .other = lane, .bytes = ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int)) == 0);
     }
     platform_cell_released(values, platform_place_g_program_owner);
     platform_cell_released(frame_codes, platform_place_g_program_owner);
@@ -338,18 +338,18 @@ int program_main(int argc, char **argv)
                                                         "the proof of the contraction"};
     const unsigned int place = platform_place_g_program_owner;
     const unsigned long long residual_bytes =
-        (unsigned long long)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
+        (unsigned long long)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int);
     unsigned int *const first = (unsigned int *)platform_cell_taken(residual_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned int *const second = (unsigned int *)platform_cell_taken(residual_bytes, place, PLATFORM_TIER_TEMPORARY);
-    EngineBody *const bodies =
-        (EngineBody *)platform_cell_taken(PATHS_TEST_BODIES_MAX * sizeof(EngineBody), place, PLATFORM_TIER_TEMPORARY);
+    EngineBody *const bodies = (EngineBody *)platform_cell_taken(PATHS_TEST_BODIES_MAX * EMBED_SIZEOF(EngineBody),
+                                                                 place, PLATFORM_TIER_TEMPORARY);
     PathsTestAnswers *const answers =
-        (PathsTestAnswers *)platform_cell_taken(sizeof(PathsTestAnswers), place, PLATFORM_TIER_TEMPORARY);
-    if ((first == NULL) || (second == NULL) || (bodies == NULL) || (answers == NULL))
+        (PathsTestAnswers *)platform_cell_taken(EMBED_SIZEOF(PathsTestAnswers), place, PLATFORM_TIER_TEMPORARY);
+    if ((first == EMBED_NULL) || (second == EMBED_NULL) || (bodies == EMBED_NULL) || (answers == EMBED_NULL))
     {
         return 1;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answers, .bytes = sizeof(*answers), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answers, .bytes = EMBED_SIZEOF(*answers), .val = 0);
     paths_test_residual(14u, first);
     paths_test_residual(14u, second);
     unsigned int earlier[PATHS_TEST_PROBES];
@@ -359,7 +359,7 @@ int program_main(int argc, char **argv)
     unsigned int failed = paths_test_check(max_tree_retain_frames() == 1, "the max tree retains its frames");
     // the cells of the tree, taken once for the lattice and a body at most at each voxel, before the frames run
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     failed += paths_test_check(max_tree_objects_reserve(PATHS_TEST_VOXELS, PATHS_TEST_VOXELS, &reserve_error),
                                "the max tree reserves its cells once");
     const long first_found = paths_test_objects(first, bodies);
@@ -370,13 +370,13 @@ int program_main(int argc, char **argv)
     {
         paths_test_probes(bodies, first_found, earlier);
         const int slid = paths_test_slide(earlier, answers) == 0L;
-        words[0] = slid ? paths_test_signum(answers->slide_steps, sizeof(answers->slide_steps) +
-                                                                      sizeof(answers->slide_partitions) +
-                                                                      sizeof(answers->slide_counts))
+        words[0] = slid ? paths_test_signum(answers->slide_steps, EMBED_SIZEOF(answers->slide_steps) +
+                                                                      EMBED_SIZEOF(answers->slide_partitions) +
+                                                                      EMBED_SIZEOF(answers->slide_counts))
                         : 0ULL;
         const int packed = paths_test_pack(first_found, answers) != -1L;
-        words[1] = packed ? paths_test_signum(answers->pack_words,
-                                              sizeof(answers->pack_words) + sizeof(answers->pack_mismatches))
+        words[1] = packed ? paths_test_signum(answers->pack_words, EMBED_SIZEOF(answers->pack_words) +
+                                                                       EMBED_SIZEOF(answers->pack_mismatches))
                           : 0ULL;
     }
     const long second_found = paths_test_objects(second, bodies);
@@ -387,22 +387,22 @@ int program_main(int argc, char **argv)
     {
         paths_test_probes(bodies, second_found, later);
         const int overlapped = paths_test_overlap(earlier, later, answers) == 0L;
-        words[2] = overlapped ? paths_test_signum(answers->overlap_steps, sizeof(answers->overlap_steps) +
-                                                                              sizeof(answers->overlap_probes) +
-                                                                              sizeof(answers->overlap_count))
+        words[2] = overlapped ? paths_test_signum(answers->overlap_steps, EMBED_SIZEOF(answers->overlap_steps) +
+                                                                              EMBED_SIZEOF(answers->overlap_probes) +
+                                                                              EMBED_SIZEOF(answers->overlap_count))
                               : 0ULL;
     }
     const int bound = (first_found > 0L) && (paths_test_bind(first, earlier, answers) != MAX_TREE_ERROR);
-    words[3] = bound
-                   ? paths_test_signum(answers->bind_bound, sizeof(answers->bind_bound) + sizeof(answers->bind_counts))
-                   : 0ULL;
+    words[3] = bound ? paths_test_signum(answers->bind_bound,
+                                         EMBED_SIZEOF(answers->bind_bound) + EMBED_SIZEOF(answers->bind_counts))
+                     : 0ULL;
     const int proved = max_tree_poc(first, PATHS_TEST_DEPTH, PATHS_TEST_HEIGHT, PATHS_TEST_WIDTH, answers->proof_bound,
                                     &answers->proof_rounds) != 0;
-    words[4] =
-        proved ? paths_test_signum(answers->proof_bound, sizeof(answers->proof_bound) + sizeof(answers->proof_rounds))
-               : 0ULL;
+    words[4] = proved ? paths_test_signum(answers->proof_bound,
+                                          EMBED_SIZEOF(answers->proof_bound) + EMBED_SIZEOF(answers->proof_rounds))
+                      : 0ULL;
     EngineError order_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &order_error, .bytes = sizeof(order_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &order_error, .bytes = EMBED_SIZEOF(order_error), .val = 0);
     failed += paths_test_check(
         max_tree_order_agrees(first, PATHS_TEST_DEPTH, PATHS_TEST_HEIGHT, PATHS_TEST_WIDTH, &order_error) != 0,
         "the order of the device agrees with the order of the host");

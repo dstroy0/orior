@@ -29,7 +29,7 @@ static unsigned int image_decoded(const SvgPaint *paint, const char *text, Reddo
 {
     const unsigned long long room = base64_decode_bound(piece.length);
     *bytes = g_platform_guard->temporary_buf_alloc(room, paint->owner);
-    if (*bytes == NULL)
+    if (*bytes == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -48,20 +48,21 @@ static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *s
 {
     const char *const text = paint->document->xml->text;
     const unsigned int place = (unsigned int)(shape - paint->document->shapes);
-    const Raster *const given = (paint->images != NULL) ? paint->images[place] : NULL;
+    const Raster *const given = (paint->images != EMBED_NULL) ? paint->images[place] : EMBED_NULL;
     *taken = 0u;
-    if (given != NULL)
+    if (given != EMBED_NULL)
     {
         *raster = *given;
         return REDDO2D_READ;
     }
-    const unsigned int head = (unsigned int)sizeof(s_png_head) - 1u;
+    const unsigned int head = (unsigned int)EMBED_SIZEOF(s_png_head) - 1u;
     if (!image_begins(text, shape->data, s_png_head, head))
     {
-        const unsigned int data = image_begins(text, shape->data, s_data_head, (unsigned int)sizeof(s_data_head) - 1u);
+        const unsigned int data =
+            image_begins(text, shape->data, s_data_head, (unsigned int)EMBED_SIZEOF(s_data_head) - 1u);
         return (data == 1u) ? REDDO2D_UNKNOWN : REDDO2D_NAME_UNKNOWN;
     }
-    unsigned char *bytes = NULL;
+    unsigned char *bytes = EMBED_NULL;
     embed_word count = 0u;
     unsigned int answer =
         image_decoded(paint, text, (Reddo2dXmlPiece){.at = shape->data.at + head, .length = shape->data.length - head},
@@ -69,7 +70,7 @@ static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *s
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = bytes,
                                                    .size = count, .raster_out = raster, .owner = paint->owner)
                                       : answer;
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         g_platform_guard->buf_release(bytes, paint->owner);
     }
@@ -80,7 +81,7 @@ static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *s
 unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
                             SvgPattern *pattern, float *box)
 {
-    pattern->tile = NULL;
+    pattern->tile = EMBED_NULL;
     pattern->smooth = (shape->style.image_pixelated == 1u) ? 0u : 1u;
     pattern->smoothing = paint->smoothing;
     Raster raster;
@@ -88,10 +89,10 @@ unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape,
     const unsigned int answer = image_raster(paint, shape, &raster, &taken);
     const embed_u64 pixels = (answer == REDDO2D_READ) ? ((embed_u64)raster.width * raster.height) : 0u;
     // the pixels of an image are far inside the range of a size
-    pattern->tile = (pixels != 0u)
-                        ? g_platform_guard->temporary_buf_alloc((embed_word)pixels * sizeof(embed_u32), paint->owner)
-                        : NULL;
-    for (embed_u64 at = 0u; (pattern->tile != NULL) && (at < pixels); at += 1u)
+    pattern->tile = (pixels != 0u) ? g_platform_guard->temporary_buf_alloc((embed_word)pixels * EMBED_SIZEOF(embed_u32),
+                                                                           paint->owner)
+                                   : EMBED_NULL;
+    for (embed_u64 at = 0u; (pattern->tile != EMBED_NULL) && (at < pixels); at += 1u)
     {
         pattern->tile[at] = svg_premultiplied(raster.pixels[at]);
     }
@@ -99,7 +100,7 @@ unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape,
     {
         g_platform_guard->buf_release(raster.pixels, paint->owner);
     }
-    if ((answer != REDDO2D_READ) || (pattern->tile == NULL))
+    if ((answer != REDDO2D_READ) || (pattern->tile == EMBED_NULL))
     {
         return ((answer == REDDO2D_READ) && (pixels != 0u)) ? REDDO2D_NO_CELL : answer;
     }
@@ -142,7 +143,7 @@ unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape,
     {
         // an image with no size, or a map that has no inverse, draws nothing
         g_platform_guard->buf_release(pattern->tile, paint->owner);
-        pattern->tile = NULL;
+        pattern->tile = EMBED_NULL;
         return (mapped == REDDO2D_UNKNOWN) ? mapped : REDDO2D_READ;
     }
     return REDDO2D_READ;

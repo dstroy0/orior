@@ -87,7 +87,7 @@ static int taken(void)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = s_length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -151,7 +151,7 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
     static char s_change[CHECK_TEXT];
     static char s_made[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
-    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    VerbaLinea out = mmgr_line_over(s_change, EMBED_SIZEOF(s_change));
     PlatformArray *const pieces = pieces_begun();
     if (!EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose,
                     .text = s_text, .length = s_length, .nodes_read = nodes, .nodes = count, .options = options,
@@ -161,7 +161,7 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
         return 0;
     }
     const unsigned int to = line_byte(places[1]);
-    VerbaLinea all = mmgr_line_over(s_made, sizeof(s_made));
+    VerbaLinea all = mmgr_line_over(s_made, EMBED_SIZEOF(s_made));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
@@ -176,8 +176,8 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
     unsigned int given = 0u;
     const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
     VerbaLinea own;
-    pieces_out_begun(&own, s_asked, sizeof(s_asked));
-    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+    pieces_out_begun(&own, s_asked, EMBED_SIZEOF(s_asked));
+    platform_array_begun(&s_own, EMBED_SIZEOF(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);
     cli_check(EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
                          .pose_read = &s_pose, .lines = pieces_line_read, .context = &lines, .nodes_read = nodes,
@@ -193,7 +193,7 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
 static int said(const char *part)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = s_length, .other = part,
-                      .other_len = length_of(part)) != NULL;
+                      .other_len = length_of(part)) != EMBED_NULL;
 }
 
 static void bone_checked(void)
@@ -305,7 +305,7 @@ static void long_checked(void)
     unsigned int places[2] = {0u, 0u};
     char change[256];
     VerbaLinea out;
-    pieces_out_begun(&out, change, sizeof(change));
+    pieces_out_begun(&out, change, EMBED_SIZEOF(change));
     PlatformArray *const pieces = pieces_begun();
     cli_check(ready &&
                   EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,

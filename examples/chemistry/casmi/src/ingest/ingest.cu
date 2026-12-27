@@ -35,7 +35,7 @@ static void ingest_error_line(SimResults *results, const char *what, const Engin
 
 static void ingest_names_release(char **names, unsigned int count)
 {
-    for (unsigned int at = 0u; (names != NULL) && (at < count); at += 1u)
+    for (unsigned int at = 0u; (names != EMBED_NULL) && (at < count); at += 1u)
     {
         platform_cell_released(names[at], platform_place_g_program_owner);
     }
@@ -46,7 +46,7 @@ int ingest_run(SimResults *results, int count, char **arguments)
 {
     const char *const path = arguments[2];
     const char *const set = arguments[3];
-    char **names = NULL;
+    char **names = EMBED_NULL;
     const unsigned int members = engine_source_samples(path, &names);
     if (members == 0u)
     {
@@ -63,7 +63,7 @@ int ingest_run(SimResults *results, int count, char **arguments)
     for (unsigned int member = 0u; ok && (member < members); member += 1u)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         unsigned long long lanes = 0ULL;
         ok = engine_source_lanes(path, names[member], &lanes, &error) == 0L;
         if (!ok)
@@ -75,7 +75,7 @@ int ingest_run(SimResults *results, int count, char **arguments)
         widest = (lanes > widest) ? lanes : widest;
         lanes_total += lanes;
     }
-    const unsigned long long declared = (widest * sizeof(unsigned short)) + tower_reserve_bytes(widest);
+    const unsigned long long declared = (widest * EMBED_SIZEOF(unsigned short)) + tower_reserve_bytes(widest);
     ingest_line_decimal(results, "  members: ", members);
     ingest_line_decimal(results, ", lanes ", lanes_total);
     ingest_line_decimal(results, ", the widest ", widest);
@@ -83,15 +83,15 @@ int ingest_run(SimResults *results, int count, char **arguments)
     ingest_line_end(results);
     ok = ok && (sim_job_submit(results, "casmi_driver", count, arguments, declared) != 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSetReport report;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = EMBED_SIZEOF(report), .val = 0);
     report.samples =
-        ok ? (EngineSampleRecord *)platform_cell_cleared((embed_word)members + 1u, sizeof(EngineSampleRecord),
+        ok ? (EngineSampleRecord *)platform_cell_cleared((embed_word)members + 1u, EMBED_SIZEOF(EngineSampleRecord),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
-    ok = ok && (report.samples != NULL);
-    const EngineIngestRequest ingest = {path, set, names, members, NULL, 0u, &error, &report};
+           : EMBED_NULL;
+    ok = ok && (report.samples != EMBED_NULL);
+    const EngineIngestRequest ingest = {path, set, names, members, EMBED_NULL, 0u, &error, &report};
     const long ingested = ok ? engine_ingest_set(&ingest) : ENGINE_ERROR;
     if (ok)
     {

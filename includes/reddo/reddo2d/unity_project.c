@@ -83,7 +83,7 @@ static int project_joined(char *path, const char *folder, const char *name)
 // the path `path` given to the caller with the reason that the table does not have it
 static void project_noted(const UnityProjectCfg *args, unsigned int reason, const char *path, const char *other)
 {
-    if (args->noted != NULL)
+    if (args->noted != EMBED_NULL)
     {
         args->noted(args->context, reason, path, other);
     }
@@ -148,7 +148,7 @@ static unsigned int project_top_found(const UnityProjectCfg *args)
     char path[REDDO2D_ART_PATH];
     // a path that is no folder begins at the folder of the file
     int there = platform_folder_is(args->path) || project_above(top);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = top, .bytes = sizeof(path));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = top, .bytes = EMBED_SIZEOF(path));
     int whole = 0;
     while (there && !whole)
     {
@@ -159,11 +159,11 @@ static unsigned int project_top_found(const UnityProjectCfg *args)
     args->project->whole = (unsigned int)whole;
     if (whole)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = top, .src = path, .bytes = sizeof(path));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = top, .src = path, .bytes = EMBED_SIZEOF(path));
     }
     else
     {
-        project_noted(args, REDDO2D_NAME_UNKNOWN, top, NULL);
+        project_noted(args, REDDO2D_NAME_UNKNOWN, top, EMBED_NULL);
     }
     return REDDO2D_READ;
 }
@@ -193,17 +193,17 @@ static unsigned int project_meta_read(const UnityWalk *walk, const char *path, u
     char head[PROJECT_META_BYTES];
     unsigned long long got = 0ULL;
     if (!project_joined(whole, walk->args->project->top, path) ||
-        !platform_file_read_at(whole, 0ULL, head, sizeof(head), &got))
+        !platform_file_read_at(whole, 0ULL, head, EMBED_SIZEOF(head), &got))
     {
         return REDDO2D_UNREAD;
     }
     // the read gives PROJECT_META_BYTES at the most
     const unsigned int length = (unsigned int)got;
     const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = head, .cap = length, .other = s_guid,
-                                         .other_cap = sizeof(s_guid), .other_len = sizeof(s_guid) - 1u);
+                                         .other_cap = EMBED_SIZEOF(s_guid), .other_len = EMBED_SIZEOF(s_guid) - 1u);
     // the guid lies inside the bytes that the file gave
     const unsigned int at =
-        (found != NULL) ? ((unsigned int)(found - head) + (unsigned int)sizeof(s_guid) - 1u) : length;
+        (found != EMBED_NULL) ? ((unsigned int)(found - head) + (unsigned int)EMBED_SIZEOF(s_guid) - 1u) : length;
     const int read =
         ((length - at) >= UNITY_GUID_DIGITS) && EMBED_CALL(unity_project_guid_read, UnityProjectCfg, .text = head + at,
                                                            .length = UNITY_GUID_DIGITS, .guid_out = guid);
@@ -215,7 +215,7 @@ static unsigned int project_meta_read(const UnityWalk *walk, const char *path, u
 static unsigned int project_asset_put(UnityWalk *walk, const char *path, unsigned int length)
 {
     UnityProject *const project = walk->args->project;
-    const unsigned int bytes = length - ((unsigned int)sizeof(s_meta) - 1u);
+    const unsigned int bytes = length - ((unsigned int)EMBED_SIZEOF(s_meta) - 1u);
     if ((walk->count >= walk->room) || ((walk->bytes_room - walk->bytes) <= bytes))
     {
         return REDDO2D_TABLE_FULL;
@@ -251,7 +251,7 @@ static int project_hidden(const char *name, unsigned int length, int folder)
         cvs = (name[at] == s_cvs[at][0]) || (name[at] == s_cvs[at][1]);
     }
     return (length == 0u) || (name[0] == '.') || (name[length - 1u] == '~') || cvs ||
-           (!folder && project_ends(name, length, s_temporary, (unsigned int)sizeof(s_temporary) - 1u));
+           (!folder && project_ends(name, length, s_temporary, (unsigned int)EMBED_SIZEOF(s_temporary) - 1u));
 }
 
 // An entry of the folder of the walk. A folder goes to the end of the folders of the walk, and a `.meta` counts or
@@ -260,7 +260,7 @@ static void project_entry(void *context, const char *name, int folder)
 {
     // the walk gives itself as the context of each listing
     UnityWalk *const walk = (UnityWalk *)context;
-    const unsigned int end = (unsigned int)sizeof(s_meta) - 1u;
+    const unsigned int end = (unsigned int)EMBED_SIZEOF(s_meta) - 1u;
     const unsigned int name_length = project_length(name);
     // the name of an asset has a byte before its `.meta`
     const int meta = !folder && project_ends(name, name_length, s_meta, end);
@@ -289,7 +289,7 @@ static void project_entry(void *context, const char *name, int folder)
     }
     if ((answer != REDDO2D_READ) && (walk->filling != 0u))
     {
-        project_noted(walk->args, answer, fits ? path : walk->folder, NULL);
+        project_noted(walk->args, answer, fits ? path : walk->folder, EMBED_NULL);
     }
 }
 
@@ -313,7 +313,7 @@ static unsigned int project_walked(UnityWalk *walk)
         // the path of the top from the top is empty
         (void)mmgr_line_put_n(&walk->folders.line, "", 1u);
         char above[REDDO2D_ART_PATH];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = above, .src = project->top, .bytes = sizeof(above));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = above, .src = project->top, .bytes = EMBED_SIZEOF(above));
         walk->alone = project_above(above) ? 0u : 1u;
     }
     int whole = 1;
@@ -331,7 +331,7 @@ static unsigned int project_walked(UnityWalk *walk)
         {
             if (walk->filling != 0u)
             {
-                project_noted(walk->args, REDDO2D_TABLE_FULL, walk->folder, NULL);
+                project_noted(walk->args, REDDO2D_TABLE_FULL, walk->folder, EMBED_NULL);
             }
             break;
         }
@@ -340,7 +340,7 @@ static unsigned int project_walked(UnityWalk *walk)
                            platform_folder_listed(path, project_entry, walk);
         if (whole && !listed && (walk->filling != 0u))
         {
-            project_noted(walk->args, REDDO2D_UNREAD, walk->folder, NULL);
+            project_noted(walk->args, REDDO2D_UNREAD, walk->folder, EMBED_NULL);
         }
         whole = whole && mmgr_line_ok(&walk->folders.line);
     }
@@ -359,7 +359,7 @@ static int project_asset_order(const void *left, const void *right)
 // whether the asset `asset` is in the folder of the packages that Unity downloads
 static int project_downloaded(const UnityProject *project, const UnityAsset *asset)
 {
-    const unsigned int front = (unsigned int)sizeof(s_library) - 1u;
+    const unsigned int front = (unsigned int)EMBED_SIZEOF(s_library) - 1u;
     return (project->whole != 0u) && (asset->path_length > front) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = project->paths + asset->path_at, .other = s_library,
                        .bytes = front) == 0);
@@ -414,19 +414,19 @@ static void project_twice_dropped(const UnityProjectCfg *args)
 unsigned int unity_project_begun(const UnityProjectCfg *args)
 {
     UnityProject *const project = args->project;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = project, .val = 0, .bytes = sizeof(*project));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = project, .val = 0, .bytes = EMBED_SIZEOF(*project));
     unsigned int answer = project_top_found(args);
     UnityWalk walk = {.args = args};
     answer = (answer == REDDO2D_READ) ? project_walked(&walk) : answer;
-    answer = ((answer == REDDO2D_READ) && (walk.bytes > UINT32_MAX)) ? REDDO2D_TOO_LARGE : answer;
+    answer = ((answer == REDDO2D_READ) && (walk.bytes > 0xffffffffu)) ? REDDO2D_TOO_LARGE : answer;
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
     // the assets go first, as they hold numbers of 32 bits. A project with no asset has a cell of one byte
-    const unsigned long long tables = (unsigned long long)walk.count * sizeof(UnityAsset);
+    const unsigned long long tables = (unsigned long long)walk.count * EMBED_SIZEOF(UnityAsset);
     project->cell = g_platform_guard->temporary_buf_alloc((embed_word)(tables + walk.bytes + 1ULL), args->owner);
-    if (project->cell == NULL)
+    if (project->cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -437,10 +437,10 @@ unsigned int unity_project_begun(const UnityProjectCfg *args)
     project->count = fill.count;
     // the bytes fit 32 bits, as the test of the first walk has it
     project->path_bytes = (unsigned int)fill.bytes;
-    const unsigned int twice =
-        (answer == REDDO2D_READ)
-            ? statement_sorted(project->assets, project->count, sizeof(UnityAsset), project_asset_order, args->owner)
-            : 0u;
+    const unsigned int twice = (answer == REDDO2D_READ)
+                                   ? statement_sorted(project->assets, project->count, EMBED_SIZEOF(UnityAsset),
+                                                      project_asset_order, args->owner)
+                                   : 0u;
     answer = (twice == REDDO2D_NONE) ? REDDO2D_NO_CELL : answer;
     if (answer != REDDO2D_READ)
     {
@@ -454,10 +454,10 @@ unsigned int unity_project_begun(const UnityProjectCfg *args)
 void unity_project_ended(const UnityProjectCfg *args)
 {
     UnityProject *const project = args->project;
-    if (project->cell != NULL)
+    if (project->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(project->cell, args->owner);
-        project->cell = NULL;
+        project->cell = EMBED_NULL;
         project->count = 0u;
     }
 }
@@ -480,7 +480,7 @@ const char *unity_project_found(const UnityProjectCfg *args)
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int unity_project_inside(const UnityProjectCfg *args)

@@ -24,7 +24,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         int gated_question = 0;
         if (!frame->readable)
         {
-            msq_gate_reported(verdicts, question, NULL,
+            msq_gate_reported(verdicts, question, EMBED_NULL,
                               "the vendor stopped in its code at no instruction it named, and the round is not carried",
                               0u);
             *unread += 1u;
@@ -35,7 +35,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         {
             char why[160];
             {
-                VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+                VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
                 mmgr_line_put(&buffer_line, "the vendor reads an illegal instruction at byte ");
                 mmgr_line_decimal(&buffer_line, frame->illegal[at], 1u);
                 mmgr_line_put(&buffer_line, " of the code");
@@ -53,7 +53,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
             {
                 char why[200];
                 {
-                    VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+                    VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
                     mmgr_line_put(&buffer_line, "the vendor reads R");
                     mmgr_line_decimal(&buffer_line, frame_reached, 1u);
                     mmgr_line_put(&buffer_line, " at byte ");
@@ -83,7 +83,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         }
         const MsqReading *const reading = &readings[question->word_index];
         const MsqType type = reading->type;
-        const char *const body = ((type == MSQ_READ) && (reading->body != NULL)) ? reading->body : "";
+        const char *const body = ((type == MSQ_READ) && (reading->body != EMBED_NULL)) ? reading->body : "";
         char why[256] = "";
         unsigned int clearing = 0u;
         // the encoding that the gate blocks for the question: the probe, or the composed place that refuses
@@ -117,7 +117,8 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
             }
         }
         int control = 0;
-        for (embed_word at = 0u; (type == MSQ_READ) && (at < (sizeof(s_control) / sizeof(s_control[0]))); at += 1u)
+        for (embed_word at = 0u; (type == MSQ_READ) && (at < (EMBED_SIZEOF(s_control) / EMBED_SIZEOF(s_control[0])));
+             at += 1u)
         {
             if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = reading->operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = s_control[at], .ci = EMBED_FALSE))
@@ -127,13 +128,13 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         }
         if (type == MSQ_ILLEGAL)
         {
-            VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+            VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
             mmgr_line_put(&buffer_line, s_illegal_why);
             (void)mmgr_line_finish(&buffer_line);
         }
         else if (control)
         {
-            VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+            VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
             mmgr_line_put(&buffer_line, "the vendor reads ");
             mmgr_line_put(&buffer_line, reading->operation);
             mmgr_line_put(&buffer_line, " at the probe, a control transfer");
@@ -142,7 +143,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         else if (msq_register_reached(body, question->registers, &reached))
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+                VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
                 mmgr_line_put(&buffer_line, "the vendor reads R");
                 mmgr_line_decimal(&buffer_line, reached, 1u);
                 mmgr_line_put(&buffer_line, " at the probe, past the ");
@@ -154,7 +155,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         }
         else if (overwritten >= 0)
         {
-            VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+            VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
             // a uniform register stands at MSQ_UNIFORM_FIRST past its number in the set
             const int uniform = overwritten >= (long long)MSQ_UNIFORM_FIRST;
             mmgr_line_put(&buffer_line, uniform ? "the vendor reads UR" : "the vendor reads R");
@@ -166,7 +167,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         else if ((body[0] != '\0') && msq_memory(body) &&
                  !msq_access_bounded(msq_tables(), question, &frame->listing, body, question->place * 16ULL, body))
         {
-            VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
+            VerbaLinea buffer_line = mmgr_line_over(why, EMBED_SIZEOF(why));
             mmgr_line_put(
                 &buffer_line,
                 "the vendor reads a memory access at the probe, through registers the question sets no address in");
@@ -175,7 +176,7 @@ void msq_questions_judged(const MsqQuestion *questions, embed_word question_coun
         else if (type == MSQ_READ)
         {
             unsigned long long refused_at = 0ULL;
-            msq_composed_read(msq_tables(), question, &frame->listing, body, why, sizeof(why), &refused_at);
+            msq_composed_read(msq_tables(), question, &frame->listing, body, why, EMBED_SIZEOF(why), &refused_at);
             blocked = (refused_at != 0ULL) ? (question->code.bytes + refused_at) : blocked;
         }
         if ((why[0] == '\0') && (type == MSQ_READ))

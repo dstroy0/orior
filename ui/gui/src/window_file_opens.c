@@ -48,7 +48,7 @@ void window_file_reread(void *context, const char *path)
         (void)view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = &anchor});
         view_file_close(&(ViewAtCfg){.at = at});
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)view_file_open(command_line_root(), path, gui_given.state()->rows, gui_given.state()->columns, &cursor,
                              &err_msg);
         // The view opened again is last. Where the one on display before was another and lay past the view closed, it
@@ -63,15 +63,15 @@ void window_file_reread(void *context, const char *path)
     }
 }
 
-// The file at `name` opened as a view and on display, its cursor at `place` where it is not NULL. Else the cursor goes
-// where the path's line and column put it. A file refused goes out as a failure's notice. The open records the place
-// it left and the place it came to, for Back and Forward, but where they open it
+// The file at `name` opened as a view and on display, its cursor at `place` where it is not EMBED_NULL. Else the cursor
+// goes where the path's line and column put it. A file refused goes out as a failure's notice. The open records the
+// place it left and the place it came to, for Back and Forward, but where they open it
 void window_file_open(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
     cli_place_commands_left();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int opened = view_file_open(command_line_root(), args->name, gui_given.state()->rows,
                                       gui_given.state()->columns, args->place, &err_msg);
     // The far imp sends the file's text, and the window opens the file again as the text comes
@@ -104,7 +104,7 @@ void window_pane_opened(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = args->window_read, .name = open->path,
-               .place = open->placed ? &open->place : NULL);
+               .place = open->placed ? &open->place : EMBED_NULL);
 }
 
 // The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it
@@ -112,10 +112,10 @@ void window_file_started(const GuiWindowCtx *args)
 {
     char file[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_FILE",
-                   .value_out = file, .capacity = sizeof(file)) &&
+                   .value_out = file, .capacity = EMBED_SIZEOF(file)) &&
         (file[0] != '\0'))
     {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = args->window_read, .name = file, .place = NULL);
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = args->window_read, .name = file, .place = EMBED_NULL);
     }
 }
 
@@ -142,9 +142,9 @@ void window_rename_accepted(const GuiWindowCtx *args)
     char path[PATH_MAX_LEN];
     const Position place = symbol_box->from;
     char name[NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = name, .src = symbol_box->text, .bytes = sizeof(name)});
+    memor.cpy(&(MemoriaCfg){.dst = name, .src = symbol_box->text, .bytes = EMBED_SIZEOF(name)});
     EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
-    if ((key != NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path))
+    if ((key != EMBED_NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path))
     {
         (void)cli_symbol_commands_renamed(path, &place, name);
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);

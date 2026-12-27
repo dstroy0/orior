@@ -172,7 +172,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -193,7 +193,7 @@ int program_main(int word_count, char **words)
     file_written("room/stick.skeleton", s_skeleton);
     char key[NAME_MAX_LEN];
     char why_open_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why_open = mmgr_line_over(why_open_text, sizeof(why_open_text));
+    VerbaLinea why_open = mmgr_line_over(why_open_text, EMBED_SIZEOF(why_open_text));
     cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/bodies.game", .key_out = key,
                          .err_msg = &why_open),
               "the view of the game opens");
@@ -223,8 +223,9 @@ int program_main(int word_count, char **words)
     const int high[4] = {24 * scale, 12 * scale, ((24000 + 4251) * scale) / 1000, ((12000 + 4235) * scale) / 1000};
     cli_check(body_found(&shown, R2D_GAME_EDITOR_LIMIT, low, 2) && body_found(&shown, R2D_GAME_EDITOR_LIMIT, high, 2),
               "the joint of the hand shows a limit at each end of the turn of its frames, past it by the slack");
-    memor.set(&(MemoriaCfg){
-        .dst = raster.pixels, .val = 0, .bytes = (unsigned long long)raster.width * raster.height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster.pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     const int left = panel_body(&frame, R2D_PANEL_SCENE).x + shown.view.x;
     const int top = panel_body(&frame, R2D_PANEL_SCENE).y + shown.view.y;

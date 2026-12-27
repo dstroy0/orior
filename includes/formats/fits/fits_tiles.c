@@ -78,7 +78,7 @@ static int fits_column_named(const FitsCards *cards, unsigned int name)
 static unsigned int fits_tiling(const FitsUnit *unit, FitsTiling *tiling)
 {
     const FitsCards *const cards = &unit->cards;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tiling, .bytes = sizeof(*tiling), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tiling, .bytes = EMBED_SIZEOF(*tiling), .val = 0);
     if ((cards->table == 0u) || (cards->zimage == 0u) || (cards->has_zbitpix == 0u) || (cards->has_znaxis == 0u) ||
         (cards->znaxis < 1LL) || (cards->znaxis > (long long)ENGINE_ARRAY_RANK) ||
         (cards->zaxes_seen != cards->znaxis) || (cards->ztile_bad != 0u) || (cards->columns_over != 0u) ||
@@ -442,17 +442,17 @@ static void fits_scratch_release(FitsTileScratch *scratch)
     platform_cell_released(scratch->raw, platform_place_g_program_owner);
     platform_cell_released(scratch->list, platform_place_g_program_owner);
     platform_cell_released(scratch->hcompress_cell, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = sizeof(*scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = EMBED_SIZEOF(*scratch), .val = 0);
 }
 
 static unsigned int fits_scratch_taken(const FitsTiling *tiling, FitsTileScratch *scratch, EngineError *error)
 {
     const unsigned long long pixels = tiling->tile_pixels;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = sizeof(*scratch), .val = 0);
-    scratch->values = (int *)platform_cell_taken((pixels * sizeof(int)) + 1ULL, platform_place_g_program_owner,
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = EMBED_SIZEOF(*scratch), .val = 0);
+    scratch->values = (int *)platform_cell_taken((pixels * EMBED_SIZEOF(int)) + 1ULL, platform_place_g_program_owner,
                                                  PLATFORM_TIER_TEMPORARY);
     scratch->offsets = (unsigned long long *)platform_cell_taken(
-        (pixels * sizeof(unsigned long long)) + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (pixels * EMBED_SIZEOF(unsigned long long)) + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a Rice stream direct-codes 32 bits a pixel at the most plus a split a block; a PLIO list two words a pixel
     scratch->coded_capacity = (pixels * 8ULL) + 64ULL;
     scratch->coded = (unsigned char *)platform_cell_taken(scratch->coded_capacity + 1ULL,
@@ -461,21 +461,22 @@ static unsigned int fits_scratch_taken(const FitsTiling *tiling, FitsTileScratch
     scratch->raw = (unsigned char *)platform_cell_taken(scratch->raw_capacity + 1ULL, platform_place_g_program_owner,
                                                         PLATFORM_TIER_TEMPORARY);
     scratch->list_capacity = (pixels * 2ULL) + 16ULL;
-    scratch->list = (short *)platform_cell_taken((scratch->list_capacity * sizeof(short)) + 1ULL,
+    scratch->list = (short *)platform_cell_taken((scratch->list_capacity * EMBED_SIZEOF(short)) + 1ULL,
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int placed = 1u;
     if (tiling->codec == FITS_CODEC_HCOMPRESS)
     {
         scratch->hcompress_cell = (unsigned char *)platform_cell_taken(
             hcompress_work_bytes(pixels) + 8ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        placed = (scratch->hcompress_cell != NULL) ? 1u : 0u;
+        placed = (scratch->hcompress_cell != EMBED_NULL) ? 1u : 0u;
         if (placed != 0u)
         {
             hcompress_work_placed(&scratch->hcompress, scratch->hcompress_cell, pixels);
         }
     }
-    if (!FITS_CHECK((scratch->values != NULL) && (scratch->offsets != NULL) && (scratch->coded != NULL) &&
-                        (scratch->raw != NULL) && (scratch->list != NULL) && (placed != 0u),
+    if (!FITS_CHECK((scratch->values != EMBED_NULL) && (scratch->offsets != EMBED_NULL) &&
+                        (scratch->coded != EMBED_NULL) && (scratch->raw != EMBED_NULL) &&
+                        (scratch->list != EMBED_NULL) && (placed != 0u),
                     scratch, error, ENGINE_ERROR_RESOURCE))
     {
         fits_scratch_release(scratch);
@@ -693,7 +694,7 @@ static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards 
     }
     // The bridge has the elements alone, and codes the tile from them. A coder's integer may be wider than the element
     // that took it. The check thus codes what the element keeps, the integer that fits_element_got reads from it
-    if (tiling->element_bytes < sizeof(int))
+    if (tiling->element_bytes < EMBED_SIZEOF(int))
     {
         const int mask = (1 << (8u * tiling->element_bytes)) - 1;
         const int top = (tiling->element_bytes == 1u) ? 0 : ((mask + 1) / 2);
@@ -744,7 +745,7 @@ static unsigned int fits_holes(const FitsTiling *tiling, const FitsCards *cards,
     if (found > 1ULL)
     {
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = holes, .scratch = scratch, .count = (embed_word)found,
-                         .bytes = sizeof(FitsHole), .order = &fits_hole_order);
+                         .bytes = EMBED_SIZEOF(FitsHole), .order = &fits_hole_order);
     }
     unsigned long long sum = 0ULL;
     for (unsigned long long hole = 0ULL; hole < found; hole += 1ULL)
@@ -778,14 +779,14 @@ long long fits_tiled_decoded(const FitsSource *source, const FitsUnit *unit, con
         unit->data_bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the kinds go to the caller's record where it keeps one, else to a cell of this read
     unsigned char *const own =
-        (kinds == NULL) ? (unsigned char *)platform_cell_taken(tiling.rows + 1ULL, platform_place_g_program_owner,
-                                                               PLATFORM_TIER_TEMPORARY)
-                        : NULL;
-    unsigned char *const record = (kinds != NULL) ? kinds : own;
+        (kinds == EMBED_NULL) ? (unsigned char *)platform_cell_taken(tiling.rows + 1ULL, platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY)
+                              : EMBED_NULL;
+    unsigned char *const record = (kinds != EMBED_NULL) ? kinds : own;
     FitsTileScratch scratch;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = EMBED_SIZEOF(scratch), .val = 0);
     unsigned int ok =
-        FITS_CHECK((data != NULL) && (record != NULL), &data, error, ENGINE_ERROR_RESOURCE) &&
+        FITS_CHECK((data != EMBED_NULL) && (record != EMBED_NULL), &data, error, ENGINE_ERROR_RESOURCE) &&
         fits_scratch_taken(&tiling, &scratch, error) &&
         FITS_CHECK(fits_fetch(source, unit->data_at, unit->data_bytes, data), unit, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long row = 0ULL; ok && (row < tiling.rows); row += 1ULL)
@@ -794,12 +795,13 @@ long long fits_tiled_decoded(const FitsSource *source, const FitsUnit *unit, con
                         ENGINE_ERROR_REQUEST);
     }
     fits_scratch_release(&scratch);
-    if (ok && (holes != NULL))
+    if (ok && (holes != EMBED_NULL))
     {
-        FitsHole *const found = (FitsHole *)platform_cell_taken(
-            (2ULL * tiling.rows * sizeof(FitsHole)) + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        FitsHole *const found =
+            (FitsHole *)platform_cell_taken((2ULL * tiling.rows * EMBED_SIZEOF(FitsHole)) + 1ULL,
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned long long total = 0ULL;
-        ok = FITS_CHECK(found != NULL, &found, error, ENGINE_ERROR_RESOURCE) &&
+        ok = FITS_CHECK(found != EMBED_NULL, &found, error, ENGINE_ERROR_RESOURCE) &&
              FITS_CHECK(fits_holes(&tiling, cards, data, record, unit->data_at + tiling.heap_at, found,
                                    found + tiling.rows, count, &total),
                         unit, error, ENGINE_ERROR_REQUEST);
@@ -838,13 +840,13 @@ unsigned int fits_tiled_written(const unsigned char *kinds, const FitsUnit *unit
                .bytes = (embed_word)tiling.heap_at);
     *file_at += tiling.heap_at;
     *literal_at += tiling.heap_at;
-    FitsHole *const holes = (FitsHole *)platform_cell_taken((2ULL * tiling.rows * sizeof(FitsHole)) + 1ULL,
+    FitsHole *const holes = (FitsHole *)platform_cell_taken((2ULL * tiling.rows * EMBED_SIZEOF(FitsHole)) + 1ULL,
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     FitsTileScratch scratch;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = EMBED_SIZEOF(scratch), .val = 0);
     unsigned long long count = 0ULL;
     unsigned long long total = 0ULL;
-    unsigned int ok = FITS_CHECK(holes != NULL, &holes, error, ENGINE_ERROR_RESOURCE) &&
+    unsigned int ok = FITS_CHECK(holes != EMBED_NULL, &holes, error, ENGINE_ERROR_RESOURCE) &&
                       fits_scratch_taken(&tiling, &scratch, error) &&
                       FITS_CHECK(fits_holes(&tiling, cards, out + (unit->data_at - base), kinds,
                                             unit->data_at + tiling.heap_at, holes, holes + tiling.rows, &count, &total),

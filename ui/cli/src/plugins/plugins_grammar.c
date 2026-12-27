@@ -34,7 +34,7 @@ typedef struct
 static embed_atomic_word s_grammars;
 static EmbedTurnstiles s_grammars_turnstiles;
 
-// the table of the plugins as the word holds it now, NULL before the first store. The caller is in a pass
+// the table of the plugins as the word holds it now, EMBED_NULL before the first store. The caller is in a pass
 static const CarcerMovableEntry *grammars_table(void)
 {
     // the atomic word holds the integer of the token's address
@@ -85,7 +85,7 @@ static void cli_grammar_each(const EachPluginCfg *args)
     needle->found = 1;
     platform_text_reset(needle->whole);
     const Json *const json = args->plugin->json;
-    const unsigned int root = (json != NULL) ? args->plugin->root : JSON_NONE;
+    const unsigned int root = (json != EMBED_NULL) ? args->plugin->root : JSON_NONE;
     if (root == JSON_NONE)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-grammar.plugin-s-plugin-json",
@@ -138,8 +138,8 @@ EMBED_INLINE int cli_grammar_resolved_store(const PluginsGrammarCtx *args)
     const char *key = args->key;
     VerbaLinea *err_msg = args->err_msg;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int grammar =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = args->whole->cell, .size = platform_text_size(args->whole), .nodes_more = 0u,
@@ -148,8 +148,8 @@ EMBED_INLINE int cli_grammar_resolved_store(const PluginsGrammarCtx *args)
         (grammar != JSON_NONE) && EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key,
                                              .json = &json, .def = grammar, .err_msg = err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return stored;
 }
 
@@ -162,19 +162,21 @@ static int grammar_stamp_same(const char *id, unsigned long long stamp)
                                           (embed_atomic_uptr_value)(embed_word)&listed);
     const CarcerMovableEntry *const table = grammars_table();
     unsigned int count = 0u;
-    if (table != NULL)
+    if (table != EMBED_NULL)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = table, .offset = offsetof(CliPluginGrammars, count), .dst = &count, .bytes = sizeof(count)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = table,
+                                                                     .offset = EMBED_OFFSETOF(CliPluginGrammars, count),
+                                                                     .dst = &count,
+                                                                     .bytes = EMBED_SIZEOF(count)});
     }
     int same = 0;
     for (unsigned int at = 0u; !same && (at < count); at += 1u)
     {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = table,
-                                .offset = offsetof(CliPluginGrammars, grammar) + ((embed_word)at * sizeof(listed)),
-                                .dst = &listed,
-                                .bytes = sizeof(listed)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = table,
+            .offset = EMBED_OFFSETOF(CliPluginGrammars, grammar) + ((embed_word)at * EMBED_SIZEOF(listed)),
+            .dst = &listed,
+            .bytes = EMBED_SIZEOF(listed)});
         same = cellul.eq(&(CatenaFinitaCfg){.src = listed.id, .other = id, .cap = NAME_MAX_LEN}) &&
                (listed.stamp == stamp);
     }
@@ -191,24 +193,24 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
 {
     // Explicit cast reads the temporary cell as the table that the store makes
     CliPluginGrammars *const grammars =
-        (CliPluginGrammars *)g_platform_guard->temporary_buf_alloc(sizeof(CliPluginGrammars), g_plugins_owner);
+        (CliPluginGrammars *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliPluginGrammars), g_plugins_owner);
     const unsigned long long id_bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = NAME_MAX_LEN - 1u}) + 1ULL;
     int published = 0;
-    int full = grammars == NULL;
+    int full = grammars == EMBED_NULL;
     while (!published && !full)
     {
         // Explicit cast carries the address of a local of this thread as the place that the pass enters at
         const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
                                               (embed_atomic_uptr_value)(embed_word)&published);
         const CarcerMovableEntry *const old = grammars_table();
-        if (old != NULL)
+        if (old != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = old, .offset = 0ULL, .dst = grammars, .bytes = sizeof(*grammars)});
+                &(CarcerMovableCfg){.cell = old, .offset = 0ULL, .dst = grammars, .bytes = EMBED_SIZEOF(*grammars)});
         }
         else
         {
-            memor.set(&(MemoriaCfg){.dst = grammars, .val = 0, .bytes = sizeof(*grammars)});
+            memor.set(&(MemoriaCfg){.dst = grammars, .val = 0, .bytes = EMBED_SIZEOF(*grammars)});
         }
         unsigned int at = 0u;
         while ((at < grammars->count) &&
@@ -217,15 +219,16 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
             at += 1u;
         }
         full = at == CLI_PLUGIN_GRAMMARS_MAX;
-        const CarcerMovableEntry *table = NULL;
+        const CarcerMovableEntry *table = EMBED_NULL;
         if (!full)
         {
             memor.cpy(&(MemoriaCfg){.dst = grammars->grammar[at].id, .src = id, .bytes = id_bytes});
             grammars->grammar[at].stamp = stamp;
             grammars->count = (at == grammars->count) ? (grammars->count + 1u) : grammars->count;
-            table = g_platform_guard->movable_buf_alloc(sizeof(*grammars), g_plugins_owner);
-            full = (table == NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                                          .cell = table, .offset = 0ULL, .src = grammars, .bytes = sizeof(*grammars)});
+            table = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(*grammars), g_plugins_owner);
+            full = (table == EMBED_NULL) ||
+                   !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                       .cell = table, .offset = 0ULL, .src = grammars, .bytes = EMBED_SIZEOF(*grammars)});
         }
         // the atomic word holds the integer of the token's address
         embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
@@ -251,7 +254,7 @@ int plugins_grammar_store(const PluginsIdKeyCfg *args)
     mmgr_line_put(&named, args->id);
     // the plugin's id, and the folder its language is for after a colon
     char plugin_id[NAME_MAX_LEN];
-    VerbaLinea split = {plugin_id, sizeof(plugin_id), 0ULL};
+    VerbaLinea split = {plugin_id, EMBED_SIZEOF(plugin_id), 0ULL};
     const char *name = args->id;
     name += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = name, .at = 0ULL,
                        .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .set = ":");
@@ -265,7 +268,7 @@ int plugins_grammar_store(const PluginsIdKeyCfg *args)
     }
     PlatformText whole;
     platform_text_begun(&whole, CLI_PLUGIN_GRAMMAR_CAPACITY, platform_place_g_plugins_owner, PLATFORM_TIER_TEMPORARY);
-    if (whole.cell == NULL)
+    if (whole.cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("plugins-grammar.not-enough-memory-grammar"));
         return 0;

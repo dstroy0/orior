@@ -211,7 +211,7 @@ static unsigned long long encode(const CheckImage *image)
     }
     table[17u + 17u] = 0u;
     s_second_code = 0u;
-    put_segment(&bits, 0xC4u, table, image->unusual ? sizeof(table) : (sizeof(table) - 1u));
+    put_segment(&bits, 0xC4u, table, image->unusual ? EMBED_SIZEOF(table) : (EMBED_SIZEOF(table) - 1u));
     const unsigned int interval = image->restart_rows * image->width;
     if (interval != 0u)
     {
@@ -326,7 +326,7 @@ static int same_samples(const CheckImage *image, long long produced)
 
 static long long decode(unsigned long long bytes, unsigned int category_16_bits, const char **reason)
 {
-    const EngineBytesRequest request = {s_stream, bytes, s_out, sizeof(s_out)};
+    const EngineBytesRequest request = {s_stream, bytes, s_out, EMBED_SIZEOF(s_out)};
     const LjpegRules rules = {category_16_bits};
     return ljpeg_decode_rules(&request, &rules, reason);
 }
@@ -334,14 +334,14 @@ static long long decode(unsigned long long bytes, unsigned int category_16_bits,
 // the recipe of the stream, and the replay of it from the decoded samples, give the stream again byte for byte
 static int replayed(unsigned long long bytes, unsigned int category_16_bits, long long produced, const char **reason)
 {
-    const EngineBytesRequest record = {s_stream, bytes, s_recipe, sizeof(s_recipe)};
+    const EngineBytesRequest record = {s_stream, bytes, s_recipe, EMBED_SIZEOF(s_recipe)};
     const LjpegRules rules = {category_16_bits};
     const long long recipe = ljpeg_record(&record, s_out, (unsigned long long)produced, &rules, reason);
     if (recipe == ENGINE_BYTES_ERROR)
     {
         return 0;
     }
-    const EngineBytesRequest replay = {s_recipe, (unsigned long long)recipe, s_again, sizeof(s_again)};
+    const EngineBytesRequest replay = {s_recipe, (unsigned long long)recipe, s_again, EMBED_SIZEOF(s_again)};
     const long long again = ljpeg_replay(&replay, s_out, (unsigned long long)produced, reason);
     return (again == (long long)bytes) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again, .other = s_stream, .bytes = (embed_word)bytes) == 0);
@@ -350,12 +350,12 @@ static int replayed(unsigned long long bytes, unsigned int category_16_bits, lon
 // the decode against the samples written, then the stream replayed from its recipe
 static void check_stream(const char *name, const CheckImage *image, unsigned long long bytes)
 {
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     const long long produced = decode(bytes, image->category_16_bits, &reason);
-    check_line(name, (reason != NULL) ? reason : "every sample as written", same_samples(image, produced));
-    reason = NULL;
+    check_line(name, (reason != EMBED_NULL) ? reason : "every sample as written", same_samples(image, produced));
+    reason = EMBED_NULL;
     const int again = (produced > 0LL) && replayed(bytes, image->category_16_bits, produced, &reason);
-    check_line(name, (reason != NULL) ? reason : "the stream again from its recipe, byte for byte", again);
+    check_line(name, (reason != EMBED_NULL) ? reason : "the stream again from its recipe, byte for byte", again);
 }
 
 static void check_image(const char *name, const CheckImage *image, unsigned int seed)
@@ -427,13 +427,13 @@ static void check_category_16(void)
     const unsigned long long bytes = encode(&image);
     check_stream("category 16 with 16 bits after it, read under the DNG before 1.1.0.0 rule", &image, bytes);
     // under T.81 the decoder takes those 16 bits as the next codes, and thus the samples cannot come out as written
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     long long produced = decode(bytes, 0u, &reason);
     check_line("category 16 with 16 bits after it, read under T.81, does not give the samples written",
-               (reason != NULL) ? reason : "other samples", !same_samples(&image, produced));
-    reason = NULL;
+               (reason != EMBED_NULL) ? reason : "other samples", !same_samples(&image, produced));
+    reason = EMBED_NULL;
     produced = decode(bytes, 8u, &reason);
-    check_line("a rule of 8 bits after category 16 is refused", (reason != NULL) ? reason : "decoded",
+    check_line("a rule of 8 bits after category 16 is refused", (reason != EMBED_NULL) ? reason : "decoded",
                produced == ENGINE_BYTES_ERROR);
 }
 
@@ -451,14 +451,14 @@ static unsigned long long find(unsigned long long bytes, unsigned int marker)
 
 static void check_refused(const char *name, unsigned long long bytes, const char *expected)
 {
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     const long long produced = decode(bytes, 0u, &reason);
-    int same = (produced == ENGINE_BYTES_ERROR) && (reason != NULL);
+    int same = (produced == ENGINE_BYTES_ERROR) && (reason != EMBED_NULL);
     for (unsigned int at = 0u; same && (expected[at] != '\0'); at += 1u)
     {
         same = reason[at] == expected[at];
     }
-    check_line(name, (reason != NULL) ? reason : "decoded", same);
+    check_line(name, (reason != EMBED_NULL) ? reason : "decoded", same);
 }
 
 // each case starts from a good stream and breaks one thing in it
@@ -540,10 +540,10 @@ static void check_refusals(void)
 
     const EngineBytesRequest small = {s_stream, bytes, s_out, 6ULL * 4ULL * 2ULL - 1ULL};
     const LjpegRules rules = {0u};
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     check_line("an image one byte larger than the space given for it",
                (ljpeg_decode_rules(&small, &rules, &reason) == ENGINE_BYTES_ERROR) ? reason : "decoded",
-               reason != NULL);
+               reason != EMBED_NULL);
 }
 
 int program_main(int count, char **words)

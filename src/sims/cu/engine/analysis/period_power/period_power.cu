@@ -34,9 +34,9 @@ static int power_read(SimResults *results, const unsigned short *lanes, const un
                       PeriodMeasurement *measurement)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     PeriodRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.lanes = device_lanes;
     request.rank = SIM_AXES;
     for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
@@ -69,7 +69,7 @@ int program_main(int argc, char **argv)
     const unsigned long long draw_count[POWER_DRAW_COUNTS] = {8ULL, 19ULL};
 
     SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = EMBED_SIZEOF(scene), .val = 0);
     scene.frames = 1ULL;
     scene.extent[0] = 32ULL;
     scene.extent[1] = 64ULL;
@@ -78,7 +78,7 @@ int program_main(int argc, char **argv)
     scene.plant_axis = 2u;
     scene.plant_period = POWER_PERIOD;
     SimCamera camera;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = sizeof(camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = EMBED_SIZEOF(camera), .val = 0);
     camera.offset = 100ULL;
     camera.gain = 1ULL;
     camera.read_square = 3ULL;
@@ -87,18 +87,18 @@ int program_main(int argc, char **argv)
 
     const unsigned long long voxels = sim_scene_voxels(&scene);
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin band[19ULL * SIM_AXES];
-    unsigned short *device_lanes = NULL;
-    int ok = lanes != NULL;
+    unsigned short *device_lanes = EMBED_NULL;
+    int ok = lanes != EMBED_NULL;
     // the lanes, the pool of period_read that its first read grows and keeps, and a render beside them
-    const unsigned long long declared = platform_cell_bytes(voxels * sizeof(unsigned short)) +
+    const unsigned long long declared = platform_cell_bytes(voxels * EMBED_SIZEOF(unsigned short)) +
                                         period_reserve_bytes(voxels, period_agreement_entries(SIM_AXES, scene.extent)) +
                                         sim_render_bytes(&scene, 0);
-    ok = ok && sim_job_submit(&results, "period_power", 0, NULL, declared);
+    ok = ok && sim_job_submit(&results, "period_power", 0, EMBED_NULL, declared);
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken(voxels * sizeof(unsigned short),
+                                !platform_device_room_taken(voxels * EMBED_SIZEOF(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),
                                 "lanes");
 
@@ -117,19 +117,19 @@ int program_main(int argc, char **argv)
         for (unsigned int level = 0u; ok && (level < POWER_AMPLITUDES); level += 1u)
         {
             PowerResults result;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &result, .bytes = sizeof(result), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &result, .bytes = EMBED_SIZEOF(result), .val = 0);
             scene.plant_amplitude = amplitude[level];
             for (unsigned int volume = 0u; ok && (volume < POWER_VOLUMES); volume += 1u)
             {
                 camera.key = sim_draw(POWER_KEY, (((counts * POWER_AMPLITUDES) + level) * POWER_VOLUMES) + volume);
                 scene.plant_key = camera.key ^ 0x504C414E54ULL;
                 unsigned long long clipped = 0ULL;
-                ok = sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
+                ok = sim_render(&results, &scene, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped);
                 ok = ok && (clipped == 0ULL);
-                ok = ok &&
-                     sim_status_check(
-                         &results, !platform_device_crossed_out(lanes, device_lanes, voxels * sizeof(unsigned short)),
-                         "lanes read");
+                ok = ok && sim_status_check(
+                               &results,
+                               !platform_device_crossed_out(lanes, device_lanes, voxels * EMBED_SIZEOF(unsigned short)),
+                               "lanes read");
                 PeriodMeasurement measurement;
                 ok = ok && power_read(&results, lanes, device_lanes, &scene, draws, band, &measurement);
                 if (ok)

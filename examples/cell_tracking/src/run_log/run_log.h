@@ -6,7 +6,7 @@
 #include "../../../../includes/platform/platform.h"
 #include "track.h"
 
-// the path of the log in place of the default one, NULL for the default
+// the path of the log in place of the default one, EMBED_NULL for the default
 void log_path_set(const char *path);
 
 // the rules of the run written as one line, which the log keeps: the line

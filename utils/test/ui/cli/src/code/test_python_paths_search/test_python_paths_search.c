@@ -23,13 +23,13 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     s_movable_taken += 1u;
-    return (s_movable_taken == s_movable_refused) ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return (s_movable_taken == s_movable_refused) ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_temporary_taken += 1u;
-    return (s_temporary_taken == s_temporary_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_temporary_taken == s_temporary_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 // whether the read of a script's bytes fails, as a file the search lists but cannot open
@@ -37,7 +37,7 @@ static int s_read_refused;
 
 static unsigned char *file_alloc_given(const CommandLinePathCtx *args)
 {
-    return s_read_refused ? NULL : path_internal.file_alloc(args);
+    return s_read_refused ? EMBED_NULL : path_internal.file_alloc(args);
 }
 
 static const PathNs s_test_path = {.file_alloc = file_alloc_given};
@@ -57,7 +57,7 @@ static char s_found[4096];
 static void found(const EachPathCfg *args)
 {
     (void)args->context;
-    VerbaLinea line = {s_found, sizeof(s_found), CLI_UNITY_LENGTH(s_found)};
+    VerbaLinea line = {s_found, EMBED_SIZEOF(s_found), CLI_UNITY_LENGTH(s_found)};
     mmgr_line_ch(&line, '|');
     const unsigned long long root = CLI_UNITY_LENGTH(s_root);
     mmgr_line_put(&line, args->path + ((CLI_UNITY_LENGTH(args->path) > root) ? root + 1u : 0u));
@@ -88,7 +88,8 @@ static void folder(const char *name)
 static unsigned int searched(const char *root, unsigned int max)
 {
     s_found[0] = '\0';
-    return EMBED_CALL(cli_python_paths, CliPythonPathsCfg, .root = root, .max = max, .each = found, .context = NULL);
+    return EMBED_CALL(cli_python_paths, CliPythonPathsCfg, .root = root, .max = max, .each = found,
+                      .context = EMBED_NULL);
 }
 
 // the published reading made older than its thirty seconds
@@ -98,10 +99,10 @@ static void reading_aged(void)
     TEST_ASSERT_NOT_NULL(cell);
     CliPySearchHead head;
     TEST_ASSERT_TRUE(g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)}));
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)}));
     head.at -= CLI_PY_FRESH_FOR + 1ULL;
     TEST_ASSERT_TRUE(g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}));
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)}));
 }
 
 static const char s_lib[] =
@@ -122,7 +123,7 @@ void setUp(void)
     // its own
     static unsigned int s_case;
     char name[32];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, "python_paths_search_");
     mmgr_line_decimal(&named, s_case, 1u);
     (void)mmgr_line_finish(&named);
@@ -151,7 +152,7 @@ void test_the_folders_scripts_put_on_sys_path_come_most_used_first(void)
 static void script_naming(const char *path, const char *name)
 {
     char text[512];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "import os, sys\nsys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), \"");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "\"))\n");
@@ -211,7 +212,7 @@ void test_a_script_whose_bytes_cannot_be_read_is_passed_over(void)
 void test_a_folder_too_long_to_hold_is_not_counted(void)
 {
     char text[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "import os, sys\nsys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), \"");
     for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
@@ -226,7 +227,7 @@ void test_a_folder_too_long_to_hold_is_not_counted(void)
 void test_a_root_too_long_to_hold_whole_is_searched_as_given(void)
 {
     char root[PATH_MAX_LEN];
-    VerbaLinea line = {root, sizeof(root), 0ULL};
+    VerbaLinea line = {root, EMBED_SIZEOF(root), 0ULL};
     while (line.at < (PATH_MAX_LEN - 16u))
     {
         mmgr_line_put(&line, "far/");
@@ -254,7 +255,7 @@ void test_a_script_of_a_git_tree_too_deep_to_open_is_passed_over(void)
     const unsigned long long base_length = CLI_UNITY_LENGTH(base);
     const unsigned long long within = (PATH_MAX_LEN + 4u) - CLI_UNITY_LENGTH(s_root);
     char deep[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {deep, sizeof(deep), 0ULL};
+    VerbaLinea line = {deep, EMBED_SIZEOF(deep), 0ULL};
     mmgr_line_put(&line, base);
     while ((line.at - base_length) < within)
     {
@@ -267,7 +268,7 @@ void test_a_script_of_a_git_tree_too_deep_to_open_is_passed_over(void)
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
     char script[PATH_MAX_LEN * 2u];
-    VerbaLinea path = {script, sizeof(script), 0ULL};
+    VerbaLinea path = {script, EMBED_SIZEOF(script), 0ULL};
     mmgr_line_put(&path, deep);
     mmgr_line_put(&path, "/x.py");
     (void)mmgr_line_finish(&path);
@@ -296,7 +297,7 @@ void test_a_script_of_a_git_tree_too_deep_to_open_is_passed_over(void)
 void test_a_script_past_the_largest_is_not_read(void)
 {
     static char s_big[(1u << 20u) + 256u];
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_put(&line, s_lib);
     while (line.at <= (1u << 20u))
     {
@@ -317,12 +318,12 @@ void test_the_top_a_folder_outside_the_tree_and_one_not_there_are_not_counted(vo
 void test_many_folders_grow_the_cells_that_count_them(void)
 {
     char text[4096];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "import os, sys\nHERE = os.path.dirname(os.path.abspath(__file__))\n");
     for (unsigned int at = 0u; at < 10u; at += 1u)
     {
         char name[16];
-        VerbaLinea named = {name, sizeof(name), 0ULL};
+        VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&named, "f");
         mmgr_line_decimal(&named, at, 1u);
         (void)mmgr_line_finish(&named);

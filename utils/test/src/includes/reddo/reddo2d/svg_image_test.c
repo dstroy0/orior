@@ -93,7 +93,7 @@ static unsigned int painted(const char *text, unsigned int given)
     {
         s_pixels[at] = 0u;
     }
-    s_images[0] = (given == 1u) ? &s_image : NULL;
+    s_images[0] = (given == 1u) ? &s_image : EMBED_NULL;
     s_raster = (Raster){.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
     const unsigned int read = document_of(text);
     const unsigned int answer =

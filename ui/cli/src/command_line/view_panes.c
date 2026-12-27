@@ -42,7 +42,7 @@ static unsigned int panes_dock(unsigned int at)
 // the panel of the terminal opened, or closed where it is open
 static void panes_terminal_turn(void)
 {
-    (void)terminal_tabs_command(&(TerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u});
+    (void)terminal_tabs_command(&(TerminalTabsCfg){.name = "toggle", .words = EMBED_NULL, .count = 0u});
 }
 
 // 0, for the command that failed as its word names no tool with a pane, with a notice that says so
@@ -382,7 +382,7 @@ int cli_view_panes_command(const CliViewCommandsCfg *args)
         {"run-view", panes_view},
         {"solo", panes_solo},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (panes_is(args->name, s_commands[at].name))
         {

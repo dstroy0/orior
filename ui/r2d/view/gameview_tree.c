@@ -71,7 +71,7 @@ static unsigned int tree_first(const WorkCfg *args, Rect body)
     const unsigned int count = tree_count();
     const unsigned int held = tree_held(args, body);
     const unsigned int most = (count > held) ? (count - held) : 0u;
-    const unsigned int scroll = (args->work != NULL) ? args->work->scroll : args->work_read->scroll;
+    const unsigned int scroll = (args->work != EMBED_NULL) ? args->work->scroll : args->work_read->scroll;
     return (scroll < most) ? scroll : most;
 }
 
@@ -102,8 +102,8 @@ static void tree_icon_draw(const WorkCfg *args, Rect line, int left, const char 
         (shows && (EMBED_CALL(window_icons.ready, IconsCfg)))
             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = icon, .size = (unsigned int)side,
                          .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-            : NULL;
-    if (mask_bits == NULL)
+            : EMBED_NULL;
+    if (mask_bits == EMBED_NULL)
     {
         return;
     }
@@ -148,7 +148,7 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
     const int name_x = box.x + box.width;
     const Rect place = {name_x, line.y, line.x + line.width - name_x, line.height};
     const unsigned long long length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = sizeof(row->name));
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = EMBED_SIZEOF(row->name));
     const Color color = (row->dim != 0u) ? args->palette->text_2 : args->palette->text;
     if (row->adopts != 0u)
     {

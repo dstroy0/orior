@@ -72,7 +72,7 @@ EMBED_INLINE int text_text_order(const StructureMarksCtx *args)
 // they were, what they became, and how many places, in order
 unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->state->became, .val = 0, .bytes = sizeof(args->state->became)});
+    memor.set(&(MemoriaCfg){.dst = args->state->became, .val = 0, .bytes = EMBED_SIZEOF(args->state->became)});
     for (unsigned int pair = 0u; pair < args->compare_read->pairs; pair += 1u)
     {
         const unsigned int from = args->state->old.token_name[args->state->pair_x[pair]];

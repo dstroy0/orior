@@ -91,7 +91,7 @@ unsigned int svg_filter_region_read(SvgFilter *filter, const SvgTarget *target)
     filter->height = (unsigned int)(filter->region[3] - filter->region[1]);
     filter->width = (filter->height == 0u) ? 0u : filter->width;
     filter->units = target->to_pixels;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filter->box, .src = box, .bytes = sizeof(filter->box));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filter->box, .src = box, .bytes = EMBED_SIZEOF(filter->box));
     if (filter->units_in_box == 1u)
     {
         EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = target->to_pixels,

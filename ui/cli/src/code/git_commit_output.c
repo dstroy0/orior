@@ -7,7 +7,7 @@
 
 void cli_git_commit_line(const CliGitLengthOutCtx *args)
 {
-    const char *first = NULL;
+    const char *first = EMBED_NULL;
     unsigned long long first_length = 0ULL;
     const char *line = args->output;
     const char *const end = args->output + args->length;
@@ -18,7 +18,7 @@ void cli_git_commit_line(const CliGitLengthOutCtx *args)
                            .size = (unsigned long long)(end - stop), .set = "\n");
         const unsigned long long size =
             (unsigned long long)(stop - line) - (((stop > line) && (stop[-1] == '\r')) ? 1ULL : 0ULL);
-        if (first == NULL)
+        if (first == EMBED_NULL)
         {
             first = line;
             first_length = size;
@@ -30,7 +30,7 @@ void cli_git_commit_line(const CliGitLengthOutCtx *args)
         }
         line = stop + 1;
     }
-    if (first != NULL)
+    if (first != EMBED_NULL)
     {
         mmgr_line_put_n(args->out, first, first_length);
     }
@@ -41,7 +41,7 @@ void cli_git_failed_after(const CliGitLengthCtx *args)
     const unsigned long long joined_capacity = (args->out_read->at - args->from_u64) + args->length + 2ULL;
     char *const joined_cell = g_platform_guard->temporary_buf_alloc(joined_capacity, g_code_owner);
     VerbaLinea joined = mmgr_line_over(joined_cell, joined_capacity);
-    if (joined.out == NULL)
+    if (joined.out == EMBED_NULL)
     {
         mmgr_line_put_n(args->err_msg, args->error, args->length);
         return;

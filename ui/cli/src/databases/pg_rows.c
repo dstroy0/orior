@@ -48,7 +48,7 @@ EMBED_INLINE const char *rows_type_name(const PgRowsCtx *args)
                    {1082u, "date", 0},     {1083u, "time", 0},   {1114u, "timestamp", 0}, {1184u, "timestamptz", 0},
                    {1186u, "interval", 0}, {1266u, "timetz", 0}, {1700u, "numeric", 1},   {2950u, "uuid", 0},
                    {3802u, "jsonb", 0}};
-    for (unsigned int at = 0u; at < sizeof(s_types) / sizeof(s_types[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_types) / EMBED_SIZEOF(s_types[0]); at += 1u)
     {
         if (s_types[at].oid == oid)
         {
@@ -71,10 +71,11 @@ EMBED_INLINE void rows_columns(const PgRowsCtx *args)
     for (unsigned long long one = 0ULL; (one < count) && (args->pg->head.column_count < CLI_DB_COLUMNS); one += 1ULL)
     {
         const unsigned char *const nul =
-            (at < size) ? memor.chr(&(MemoriaCfg){.src = body + at, .val = 0, .bytes = (embed_word)(size - at)}) : NULL;
-        const unsigned long long end = (nul != NULL) ? (unsigned long long)(nul - body) : size;
+            (at < size) ? memor.chr(&(MemoriaCfg){.src = body + at, .val = 0, .bytes = (embed_word)(size - at)})
+                        : EMBED_NULL;
+        const unsigned long long end = (nul != EMBED_NULL) ? (unsigned long long)(nul - body) : size;
         CliDbColumn *const column = &args->pg->head.columns[args->pg->head.column_count];
-        VerbaLinea name = {column->name, sizeof(column->name), 0ULL};
+        VerbaLinea name = {column->name, EMBED_SIZEOF(column->name), 0ULL};
         EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = body + at,
                    .length = end - at);
         mmgr_line_finish(&name);
@@ -83,7 +84,7 @@ EMBED_INLINE void rows_columns(const PgRowsCtx *args)
             (at + 10u <= size) ? EMBED_CALL(rows_number, PgRowsCtx, .at = body + at + 6u, .width = 4u) : 0ULL;
         at += 18ULL;
         const char *const type = EMBED_CALL(rows_type_name, PgRowsCtx, .oid = oid, .numeric = &column->numeric);
-        VerbaLinea type_line = {column->type, sizeof(column->type), 0ULL};
+        VerbaLinea type_line = {column->type, EMBED_SIZEOF(column->type), 0ULL};
         if (type[0] == '\0')
         {
             mmgr_line_put(&type_line, "oid ");
@@ -109,7 +110,7 @@ EMBED_INLINE unsigned int rows_row(const PgRowsCtx *args)
     unsigned long long one = 0ULL;
     while ((one < count) && (values < CLI_DB_COLUMNS) && (at + 4u <= size))
     {
-        // the length is a signed number of four bytes, -1 for NULL
+        // the length is a signed number of four bytes, -1 for EMBED_NULL
         const unsigned long long raw = EMBED_CALL(rows_number, PgRowsCtx, .at = body + at, .width = 4u);
         at += 4ULL;
         CliDbValue *const value = &args->pg->row[values];
@@ -337,7 +338,7 @@ int cli_pg_finish(const CliPgFailureCfg *args)
     {
         int done = 0;
         if (!EMBED_CALL(cli_pg_failure.rows, CliPgFailureCfg, .pg = args->pg, .count = 4096ULL, .each_row = rows_pass,
-                        .context = NULL, .done = &done, .tag = done_tag, .failure = args->failure))
+                        .context = EMBED_NULL, .done = &done, .tag = done_tag, .failure = args->failure))
         {
             return 0;
         }

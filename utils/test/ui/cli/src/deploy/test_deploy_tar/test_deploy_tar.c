@@ -29,7 +29,7 @@ static unsigned long long tar_written(void)
     char path[PATH_MAX_LEN];
     char tar[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
-    VerbaLinea name = {s_long_name, sizeof(s_long_name), 0ULL};
+    VerbaLinea name = {s_long_name, EMBED_SIZEOF(s_long_name), 0ULL};
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
         mmgr_line_put(&name, "folder");
@@ -43,10 +43,10 @@ static unsigned long long tar_written(void)
     cli_unity_file(dir, "run.sh", s_script);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = s_long_name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                                .bytes = s_script, .size = sizeof(s_script) - 1u));
+                                .bytes = s_script, .size = EMBED_SIZEOF(s_script) - 1u));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "stream.tar", .joined = tar);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_run.root = dir;
     s_run.deployment.from = ".";
     CliDeploySent sent[2] = {{"run.sh", 0755u, ""}, {s_long_name, 0644u, ""}};
@@ -54,11 +54,11 @@ static unsigned long long tar_written(void)
     s_run.sents = 2u;
     const int written =
         EMBED_CALL(cli_deploy_err_msg_path_internal.tar, CliDeployErrMsgPathCtx, .run = &s_run, .path = tar,
-                   .preserved = NULL, .preserved_count = 0u, .time = 1000ULL, .err_msg = &err_msg);
-    s_run.sent = NULL;
+                   .preserved = EMBED_NULL, .preserved_count = 0u, .time = 1000ULL, .err_msg = &err_msg);
+    s_run.sent = EMBED_NULL;
     s_run.sents = 0u;
     TEST_ASSERT_TRUE(written);
-    const unsigned long long size = qry_member_file_read(tar, s_stream, sizeof(s_stream));
+    const unsigned long long size = qry_member_file_read(tar, s_stream, EMBED_SIZEOF(s_stream));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(2048ULL, size);
     return size;
@@ -83,7 +83,7 @@ void test_a_files_header_names_it_and_its_mode(void)
 void test_a_files_bytes_follow_its_header(void)
 {
     (void)tar_written();
-    TEST_ASSERT_EQUAL_MEMORY(s_script, s_stream + 512, sizeof(s_script) - 1u);
+    TEST_ASSERT_EQUAL_MEMORY(s_script, s_stream + 512, EMBED_SIZEOF(s_script) - 1u);
 }
 
 void test_a_long_name_goes_in_a_pax_header(void)
@@ -91,7 +91,7 @@ void test_a_long_name_goes_in_a_pax_header(void)
     (void)tar_written();
     TEST_ASSERT_EQUAL_CHAR('x', (char)s_stream[1024 + 156]);
     char pax[300];
-    VerbaLinea pax_line = {pax, sizeof(pax), 0ULL};
+    VerbaLinea pax_line = {pax, EMBED_SIZEOF(pax), 0ULL};
     mmgr_line_put(&pax_line, "path=");
     mmgr_line_put(&pax_line, s_long_name);
     (void)mmgr_line_finish(&pax_line);

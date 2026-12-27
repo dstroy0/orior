@@ -24,10 +24,10 @@ unsigned int reddo2d_skeleton_line_named(const Reddo2dSkeletonLineCfg *args);
 unsigned int reddo2d_skeleton_line_record(const Reddo2dSkeletonLineCfg *args);
 // the same, or the target of the key of the animation `animation` at that line
 unsigned int reddo2d_skeleton_line_target(const Reddo2dSkeletonLineCfg *args);
-// The start of the line that is `lines` lines after the one at `text`, in a text that ends at `end`. NULL past the last
-// line, and for a `text` of NULL
+// The start of the line that is `lines` lines after the one at `text`, in a text that ends at `end`. EMBED_NULL past
+// the last line, and for a `text` of EMBED_NULL
 const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args);
-// the line end of the line at `text`, or `end` for a last line with none and for a `text` of NULL
+// the line end of the line at `text`, or `end` for a last line with none and for a `text` of EMBED_NULL
 const char *reddo2d_skeleton_line_stop(const Reddo2dSkeletonLineCfg *args);
 // The skins that name the record `place` of the kind `kind`, a bit for each skin. A skin is under REDDO2D_SKINS, and
 // thus the shift stays inside the word

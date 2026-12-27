@@ -31,17 +31,17 @@ static void machine_version(const ReportPageCtx *args)
 {
     mmgr_line_put(args->out, args->program);
     mmgr_line_put(args->out, " " VERSION);
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return;
     }
-    const char *const commit[5] = {"git", "rev-parse", "--short=10", "HEAD", NULL};
-    const char *const status[5] = {"git", "status", "--porcelain", "--untracked-files=no", NULL};
+    const char *const commit[5] = {"git", "rev-parse", "--short=10", "HEAD", EMBED_NULL};
+    const char *const status[5] = {"git", "status", "--porcelain", "--untracked-files=no", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(words_internal.run, WordsCtx, .words = commit, .folder = args->root, .settings = NULL, .count = 0u,
-                   .run_result = run_result, .err_msg = &unstarted) &&
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = commit, .folder = args->root, .settings = EMBED_NULL,
+                   .count = 0u, .run_result = run_result, .err_msg = &unstarted) &&
         (run_result->code == 0LL))
     {
         const char *from = run_result->out;
@@ -51,12 +51,12 @@ static void machine_version(const ReportPageCtx *args)
         to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
                                .at = (unsigned long long)(to - from), .set = TEXT_WHITE);
         char short_commit[64];
-        VerbaLinea line = {short_commit, sizeof(short_commit), 0ULL};
+        VerbaLinea line = {short_commit, EMBED_SIZEOF(short_commit), 0ULL};
         mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
         mmgr_line_finish(&line);
         unstarted.at = 0ULL;
         int changed = 0;
-        if (EMBED_CALL(words_internal.run, WordsCtx, .words = status, .folder = args->root, .settings = NULL,
+        if (EMBED_CALL(words_internal.run, WordsCtx, .words = status, .folder = args->root, .settings = EMBED_NULL,
                        .count = 0u, .run_result = run_result, .err_msg = &unstarted) &&
             (run_result->code == 0LL))
         {
@@ -178,8 +178,8 @@ void report_page(const ReportRootOutCfg *args)
 {
     char version[PATH_MAX_LEN];
     char system[NAME_MAX_LEN];
-    VerbaLinea versioned = {version, sizeof(version), 0ULL};
-    VerbaLinea systems = {system, sizeof(system), 0ULL};
+    VerbaLinea versioned = {version, EMBED_SIZEOF(version), 0ULL};
+    VerbaLinea systems = {system, EMBED_SIZEOF(system), 0ULL};
     EMBED_CALL(machine_version, ReportPageCtx, .root = args->root, .program = args->report->program, .out = &versioned);
     mmgr_line_finish(&versioned);
     EMBED_CALL(machine_system, ReportPageCtx, .out = &systems);

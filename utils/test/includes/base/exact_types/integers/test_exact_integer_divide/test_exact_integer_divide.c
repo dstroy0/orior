@@ -96,7 +96,7 @@ void test_exact_integer_divide_ladder_divide_meets_its_definition_at_every_pair_
 void test_exact_integer_divide_ladder_divide_meets_its_definition_past_the_newton_rung(void)
 {
     static const embed_word PAIRS[][2] = {{20000u, 9000u}, {16384u, 8192u}, {30000u, 4000u}, {12000u, 11999u}};
-    for (embed_word pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
+    for (embed_word pair = 0u; pair < (EMBED_SIZEOF(PAIRS) / EMBED_SIZEOF(PAIRS[0])); pair++)
     {
         divide_fill(s_top, PAIRS[pair][0], 0);
         divide_fill(s_bottom, PAIRS[pair][1], 0);

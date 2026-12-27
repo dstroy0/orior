@@ -31,8 +31,9 @@ extern "C"
         unsigned long long record_capacity;
     } Lz4ParseRequest;
 
-    // The record of the block `in` into `record`, or its count of bytes alone where `record` is NULL. The block must
-    // decode to `out_bytes` bytes and reach no byte before its own first. The record's bytes, or ENGINE_BYTES_ERROR
+    // The record of the block `in` into `record`, or its count of bytes alone where `record` is EMBED_NULL. The block
+    // must decode to `out_bytes` bytes and reach no byte before its own first. The record's bytes, or
+    // ENGINE_BYTES_ERROR
     long long lz4_block_parse(const Lz4ParseRequest *request);
 
     // A block written again from its record and the `data_bytes` bytes it decodes to. `*record_used` takes the

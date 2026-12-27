@@ -76,7 +76,8 @@ typedef struct
     VerbaLinea *out;
 } RunFileCtx;
 // the file name of `path` as its stem and its extension, split at the last dot. A dot that starts the name splits
-// nothing. The name's start goes into `name`, the stem's length into `stem`, and the extension, NULL where it has none
+// nothing. The name's start goes into `name`, the stem's length into `stem`, and the extension, EMBED_NULL where it has
+// none
 EMBED_INLINE const char *cli_name_split(const RunFileCtx *args)
 {
     const char **name = args->name;
@@ -90,11 +91,11 @@ EMBED_INLINE const char *cli_name_split(const RunFileCtx *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = start,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}), .byte = '.');
-    const int split = (dot != NULL) && (dot != start) &&
+    const int split = (dot != EMBED_NULL) && (dot != start) &&
                       (!cellul.eq(&(CatenaFinitaCfg){.src = start, .other = "..", .cap = POOL_BYTES}));
     // the dot lies in the name, at or past its start
     *stem = split ? (unsigned long long)(dot - start) : cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES});
-    return split ? (dot + 1) : NULL;
+    return split ? (dot + 1) : EMBED_NULL;
 }
 
 // the ways the toolchains give to run the file, by its language and extension first and then its language alone,
@@ -103,11 +104,11 @@ EMBED_INLINE unsigned int cli_ways(const RunFileCtx *args)
 {
     const Json *json = args->json;
     char keys[2][NAME_MAX_LEN];
-    VerbaLinea with = {keys[0], sizeof(keys[0]), 0ULL};
+    VerbaLinea with = {keys[0], EMBED_SIZEOF(keys[0]), 0ULL};
     mmgr_line_put(&with, args->language);
     mmgr_line_ch(&with, '.');
     EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .out = &with,
-               .text = (args->extension != NULL) ? args->extension : "");
+               .text = (args->extension != EMBED_NULL) ? args->extension : "");
     mmgr_line_finish(&with);
     memor.cpy(&(MemoriaCfg){.dst = keys[1],
                             .src = args->language,
@@ -130,8 +131,8 @@ EMBED_INLINE unsigned int cli_ways(const RunFileCtx *args)
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = runs, .name = keys[key]),
-                           .length_pointer = NULL);
-            if (line != NULL)
+                           .length_pointer = EMBED_NULL);
+            if (line != EMBED_NULL)
             {
                 args->named[count] = (CliNamed){tool, line};
                 count += 1u;
@@ -146,7 +147,8 @@ EMBED_INLINE unsigned int cli_ways(const RunFileCtx *args)
 EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
 {
     char key[NAME_MAX_LEN];
-    const unsigned long long copied_len = (args->length < sizeof(key)) ? args->length : (sizeof(key) - 1ULL);
+    const unsigned long long copied_len =
+        (args->length < EMBED_SIZEOF(key)) ? args->length : (EMBED_SIZEOF(key) - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = key, .src = args->name_value, .bytes = copied_len});
     key[copied_len] = '\0';
     if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "file", .cap = POOL_BYTES}))
@@ -174,7 +176,7 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "out", .cap = POOL_BYTES}))
     {
         char made[PATH_MAX_LEN];
-        VerbaLinea folder = {made, sizeof(made), 0ULL};
+        VerbaLinea folder = {made, EMBED_SIZEOF(made), 0ULL};
         mmgr_line_put(&folder, args->filling->root);
         mmgr_line_put(&folder, "/build/run");
         if ((mmgr_line_finish(&folder) == 0ULL) ||
@@ -184,7 +186,7 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
             return 0;
         }
         char out[PATH_MAX_LEN];
-        VerbaLinea file = {out, sizeof(out), 0ULL};
+        VerbaLinea file = {out, EMBED_SIZEOF(out), 0ULL};
         mmgr_line_put(&file, made);
         mmgr_line_ch(&file, '/');
         mmgr_line_put_n(&file, args->filling->name, args->filling->stem);
@@ -220,13 +222,13 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
 EMBED_INLINE int cli_template_fill(const RunFileCtx *args)
 {
     const char *rest = args->template;
-    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '{'}); open != NULL;
-         open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '{'}))
+    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '{'});
+         open != EMBED_NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '{'}))
     {
         // the open brace lies in the rest, at or past its start
         mmgr_line_put_n(args->line, rest, (unsigned long long)(open - rest));
         const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = open, .cap = POOL_BYTES, .byte = '}'});
-        if (close == NULL)
+        if (close == EMBED_NULL)
         {
             command_line_message_put(
                 &(MessageCfg){.id = "run-file.s-line-open",
@@ -271,16 +273,16 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
     if (!found)
     {
         char tools[PATH_MAX_LEN];
-        VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
+        VerbaLinea tools_line = {tools, EMBED_SIZEOF(tools), 0ULL};
         for (unsigned int at = 0u; at < args->named_u32; at += 1u)
         {
             const char *const displayed =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = args->ways[at].tool, .name = "name"),
-                           .length_pointer = NULL);
+                           .length_pointer = EMBED_NULL);
             mmgr_line_put(&tools_line, (at != 0u) ? command_line_message("list.or") : "");
-            mmgr_line_put(&tools_line, (displayed != NULL) ? displayed : "");
+            mmgr_line_put(&tools_line, (displayed != EMBED_NULL) ? displayed : "");
         }
         (void)mmgr_line_finish(&tools_line);
         command_line_message_put(&(MessageCfg){.id = "toolchains.runtime-not-found",
@@ -294,21 +296,22 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->ways[way].tool, .name = "name"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = found_tool.program, .out = folder))
     {
         folder[0] = '\0';
     }
     const CliFilling filling = {
-        args->root, path, (tool_name != NULL) ? tool_name : "", found_tool.program, folder, name, stem, args->language};
+        args->root, path,          (tool_name != EMBED_NULL) ? tool_name : "", found_tool.program, folder, name,
+        stem,       args->language};
     // the call writes the line straight into the answer's string as it fills it
     mmgr_line_put(out, "{\"line\":");
     char piece[1024];
     JsonQuoting quoting;
     VerbaLinea run;
     EMBED_CALL(json_tree_out.json_quoting_begin, JsonTreeOutCfg, .quoting = &quoting, .out = out, .line = &run,
-               .piece = piece, .piece_size = sizeof(piece));
+               .piece = piece, .piece_size = EMBED_SIZEOF(piece));
     mmgr_line_put(&run, "( cd ");
     EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = &run, .path = args->root);
     mmgr_line_put(&run, " && ");
@@ -358,7 +361,7 @@ int cli_run_file_line(const CliRunFileCfg *args)
         g_platform_guard->buf_release(folders, g_runs_owner);
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return done;
 }

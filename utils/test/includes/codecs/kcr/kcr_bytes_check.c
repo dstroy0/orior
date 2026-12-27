@@ -85,8 +85,8 @@ int program_main(int count, char **words)
         platform_cell_taken(bytes, KCR_BYTES_CHECK_PLACE, PLATFORM_TIER_TEMPORARY),
         platform_cell_taken(kcr_bytes_work_bytes(most), KCR_BYTES_CHECK_PLACE, PLATFORM_TIER_TEMPORARY)};
     unsigned long long read = 0ULL;
-    int ok = (cells.source != NULL) && (cells.codes != NULL) && (cells.back != NULL) && (cells.work != NULL) &&
-             platform_file_read(path, cells.source, bytes, &read) && (read == bytes);
+    int ok = (cells.source != EMBED_NULL) && (cells.codes != EMBED_NULL) && (cells.back != EMBED_NULL) &&
+             (cells.work != EMBED_NULL) && platform_file_read(path, cells.source, bytes, &read) && (read == bytes);
     unsigned long long coded = 0ULL;
     unsigned long long encode_ns = 0ULL;
     unsigned long long decode_ns = 0ULL;
@@ -109,8 +109,8 @@ int program_main(int count, char **words)
         whole = whole && ok &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cells.back + from, .other = cells.source + from,
                             .bytes = (embed_word)block_bytes) == 0);
-        counted =
-            counted && ok && (kcr_bytes_encode_in(cells.source + from, block_bytes, NULL, 0ULL, cells.work) == length);
+        counted = counted && ok &&
+                  (kcr_bytes_encode_in(cells.source + from, block_bytes, EMBED_NULL, 0ULL, cells.work) == length);
     }
     if (ok)
     {

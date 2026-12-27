@@ -29,7 +29,7 @@ static unsigned int foot_rows(const GuiPaneCfg *args)
 static void foot_row_draw(const GuiPaneCfg *args)
 {
     char digits[12];
-    VerbaLinea line = {digits, sizeof(digits), 0ULL};
+    VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0ULL};
     mmgr_line_decimal(&line, args->row, 1u);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
                      .x_f32 = (float)(args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
@@ -71,7 +71,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -137,7 +137,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = &sided) == frame.side_share,
               "a side table's text fades with the side's share");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

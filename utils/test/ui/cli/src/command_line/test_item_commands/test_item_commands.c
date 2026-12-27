@@ -19,7 +19,7 @@ static unsigned int s_count;
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -48,7 +48,7 @@ static const struct
 void setUp(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     s_notice[0] = '\0';
@@ -74,7 +74,7 @@ static int ran(const char *name, const CommandLineItem *item)
 
 void test_a_command_of_no_menu_is_left_alone(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", EMBED_NULL));
     TEST_ASSERT_NULL(cli_item_commands_key_taken());
     TEST_ASSERT_FALSE(cli_item_commands_terminal_taken());
 }
@@ -95,7 +95,7 @@ void test_a_command_of_the_command_line_starts_in_the_terminal(void)
 
 void test_a_command_of_the_editor_goes_on_as_a_key(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("undo", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("undo", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("undo", cli_item_commands_key_taken());
     TEST_ASSERT_NULL(cli_item_commands_key_taken());
     TEST_ASSERT_FALSE(cli_item_commands_terminal_taken());

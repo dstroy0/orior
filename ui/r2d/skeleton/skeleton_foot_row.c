@@ -16,7 +16,7 @@ typedef struct
 
 static FootRow foot_row_read(const R2dSkeletonFootRowCfg *args, unsigned int at)
 {
-    if (args->graph_read != NULL)
+    if (args->graph_read != EMBED_NULL)
     {
         const R2dSkeletonGraphRow *const row = &args->graph_read[at];
         return (FootRow){row->kind, row->target, row->line, (row->part == 0u) ? 1u : 0u};
@@ -95,7 +95,7 @@ unsigned int r2d_skeleton_foot_row_lines(const R2dSkeletonFootRowCfg *args)
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (args->graph_read != NULL)
+        if (args->graph_read != EMBED_NULL)
         {
             count = foot_curve_lines(args, &args->graph_read[at], count);
             continue;

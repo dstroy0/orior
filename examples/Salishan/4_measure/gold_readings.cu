@@ -121,7 +121,7 @@ typedef struct
 // |a B - b A| and 2 A B for one cell of one comparison
 static void gold_distance_program(unsigned int count_bits, unsigned int total_bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int a = stage_field(program, count_bits);
     const unsigned int b = stage_field(program, count_bits);
     const unsigned int big_a = stage_field(program, total_bits);
@@ -140,9 +140,9 @@ static void gold_distance_program(unsigned int count_bits, unsigned int total_bi
 static int gold_squash(const StageLines *lines, const GoldText *text, unsigned long long from, unsigned long long until,
                        unsigned long long step, GoldTable *table)
 {
-    table->counts = (unsigned int *)stage_cell(GOLD_CELLS, sizeof(unsigned int));
+    table->counts = (unsigned int *)stage_cell(GOLD_CELLS, EMBED_SIZEOF(unsigned int));
     table->total = 0ULL;
-    if (table->counts == NULL)
+    if (table->counts == EMBED_NULL)
     {
         return 0;
     }
@@ -172,20 +172,20 @@ static int gold_block(const StageLines *lines, unsigned long long *at, const cha
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
     char *const last = (char *)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = head,
                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-    if ((last == NULL) || ((embed_word)(last - head) <= opening))
+    if ((last == EMBED_NULL) || ((embed_word)(last - head) <= opening))
     {
         return 0;
     }
-    const unsigned long long count =
-        (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = last + 1, .end = NULL, .base = 10);
+    const unsigned long long count = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = last + 1,
+                                                                    .end = EMBED_NULL, .base = 10);
     *last = '\0';
     char *const named = head + opening;
-    text->language = NULL;
+    text->language = EMBED_NULL;
     if (with_language)
     {
         char *const space = (char *)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = named,
                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-        if (space == NULL)
+        if (space == EMBED_NULL)
         {
             return 0;
         }
@@ -217,7 +217,7 @@ typedef struct
 
 static int gold_read(const char *path, GoldInput *input, unsigned long long margin[2], unsigned long long *least)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .bytes = sizeof(*input), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .bytes = EMBED_SIZEOF(*input), .val = 0);
     if (!stage_lines(path, &input->lines))
     {
         return 0;
@@ -233,9 +233,9 @@ static int gold_read(const char *path, GoldInput *input, unsigned long long marg
     {
         return 0;
     }
-    input->corpus = (GoldText *)stage_cell(lines->count, sizeof(GoldText));
-    input->paper = (GoldText *)stage_cell(lines->count, sizeof(GoldText));
-    if ((input->corpus == NULL) || (input->paper == NULL))
+    input->corpus = (GoldText *)stage_cell(lines->count, EMBED_SIZEOF(GoldText));
+    input->paper = (GoldText *)stage_cell(lines->count, EMBED_SIZEOF(GoldText));
+    if ((input->corpus == EMBED_NULL) || (input->paper == EMBED_NULL))
     {
         return 0;
     }
@@ -272,11 +272,11 @@ static int gold_read(const char *path, GoldInput *input, unsigned long long marg
 // a comparison's name: `left`, `joint` and `right` put one after the other; 0 where they pass the name's bound
 static int gold_named(StageText *name, const char *left, const char *joint, const char *right)
 {
-    VerbaLinea line = mmgr_line_over(name->bytes, sizeof(name->bytes));
+    VerbaLinea line = mmgr_line_over(name->bytes, EMBED_SIZEOF(name->bytes));
     mmgr_line_put(&line, left);
     mmgr_line_put(&line, joint);
     mmgr_line_put(&line, right);
-    const int fits = line.at < sizeof(name->bytes);
+    const int fits = line.at < EMBED_SIZEOF(name->bytes);
     (void)mmgr_line_finish(&line);
     return fits;
 }
@@ -286,7 +286,7 @@ static int gold_whole_length(const char *text)
 {
     const char *const point =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    return (point != NULL)
+    return (point != EMBED_NULL)
                ? (int)(point - text)
                : (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
@@ -330,8 +330,8 @@ int program_main(int count, char **arguments)
 
     // the anchors: every corpus but English
     const unsigned long long named = input.corpora;
-    unsigned long long *const anchors = (unsigned long long *)stage_cell(named, sizeof(unsigned long long));
-    if (anchors == NULL)
+    unsigned long long *const anchors = (unsigned long long *)stage_cell(named, EMBED_SIZEOF(unsigned long long));
+    if (anchors == EMBED_NULL)
     {
         return 2;
     }
@@ -348,11 +348,11 @@ int program_main(int count, char **arguments)
     // The tables: each corpus whole, its midpoint halves and its alternating halves, then each paper whole and its
     // midpoint halves. The comparisons: every pair of corpora, each corpus's halves, and each paper's
     const unsigned long long pairs = stage_order_pairs(named);
-    GoldTable *const tables = (GoldTable *)stage_cell((5ULL * named) + (3ULL * paper_count), sizeof(GoldTable));
+    GoldTable *const tables = (GoldTable *)stage_cell((5ULL * named) + (3ULL * paper_count), EMBED_SIZEOF(GoldTable));
     GoldComparison *const comparisons = (GoldComparison *)stage_cell(
-        pairs + (2ULL * named) + (paper_count * (anchor_count + 1ULL)), sizeof(GoldComparison));
-    GoldPaper *const papers = (GoldPaper *)stage_cell(paper_count, sizeof(GoldPaper));
-    if ((tables == NULL) || (comparisons == NULL) || (papers == NULL))
+        pairs + (2ULL * named) + (paper_count * (anchor_count + 1ULL)), EMBED_SIZEOF(GoldComparison));
+    GoldPaper *const papers = (GoldPaper *)stage_cell(paper_count, EMBED_SIZEOF(GoldPaper));
+    if ((tables == EMBED_NULL) || (comparisons == EMBED_NULL) || (papers == EMBED_NULL))
     {
         return 2;
     }
@@ -503,15 +503,15 @@ int program_main(int count, char **arguments)
 
     // the distance program: each comparison a run of `run` lanes, its occupied cells first and zeros after
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     Stage distance_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &distance_stage, .bytes = sizeof(distance_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &distance_stage, .bytes = EMBED_SIZEOF(distance_stage), .val = 0);
     distance_stage.name = "distance";
     gold_distance_program(count_bits, total_bits, &distance_stage.program);
     const unsigned long long lanes = comparison_count * run;
     const unsigned int in_limbs = (distance_stage.program.record_bits + 31u) / 32u;
-    unsigned int *records = (unsigned int *)stage_cell(lanes * in_limbs, sizeof(unsigned int));
-    if (records == NULL)
+    unsigned int *records = (unsigned int *)stage_cell(lanes * in_limbs, EMBED_SIZEOF(unsigned int));
+    if (records == EMBED_NULL)
     {
         return 2;
     }
@@ -543,20 +543,24 @@ int program_main(int count, char **arguments)
     ok = stage_position(&job, &distance_stage, &error);
     // the buffers the program names for itself: the distance stage's records in and out, the max it stores at once
     const unsigned long long declared =
-        lanes * ((unsigned long long)in_limbs + distance_stage.layout.out_limbs) * sizeof(unsigned int);
+        lanes * ((unsigned long long)in_limbs + distance_stage.layout.out_limbs) * EMBED_SIZEOF(unsigned int);
     ok = ok && sim_job_submit(&job, "gold_readings", count, arguments, declared);
-    unsigned int *distance_out = NULL;
-    unsigned int *device_out = NULL;
+    unsigned int *distance_out = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
     ok = ok && stage_sweep(&job, &distance_stage, records, lanes * in_limbs, lanes, &distance_out, &device_out, &error);
     stage_cell_released(records);
-    records = NULL;
+    records = EMBED_NULL;
 
-    const DeviceRecordStep *apart = ok ? &distance_stage.layout.step_table[distance_stage.program.outputs[0]] : NULL;
-    const DeviceRecordStep *twice = ok ? &distance_stage.layout.step_table[distance_stage.program.outputs[1]] : NULL;
+    const DeviceRecordStep *apart =
+        ok ? &distance_stage.layout.step_table[distance_stage.program.outputs[0]] : EMBED_NULL;
+    const DeviceRecordStep *twice =
+        ok ? &distance_stage.layout.step_table[distance_stage.program.outputs[1]] : EMBED_NULL;
     const unsigned int sum_limbs = ok ? ((apart->out_bits + stage_bits(stage_whole(run)) + 31u) / 32u) + 1u : 0u;
-    unsigned int *const device_sums = (unsigned int *)stage_cell(comparison_count * sum_limbs, sizeof(unsigned int));
-    unsigned int *const host_sums = (unsigned int *)stage_cell(comparison_count * sum_limbs, sizeof(unsigned int));
-    ok = ok && (device_sums != NULL) && (host_sums != NULL);
+    unsigned int *const device_sums =
+        (unsigned int *)stage_cell(comparison_count * sum_limbs, EMBED_SIZEOF(unsigned int));
+    unsigned int *const host_sums =
+        (unsigned int *)stage_cell(comparison_count * sum_limbs, EMBED_SIZEOF(unsigned int));
+    ok = ok && (device_sums != EMBED_NULL) && (host_sums != EMBED_NULL);
     if (ok)
     {
         const unsigned int out_limbs = distance_stage.layout.out_limbs;
@@ -566,10 +570,10 @@ int program_main(int count, char **arguments)
                                                apart->out_bits, sum_limbs, host_sums, &error};
         ok = (cycle_record_sum(&on_device) != CYCLE_ERROR) && (cycle_record_sum_host(&on_host) != CYCLE_ERROR);
         ok = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_sums, .other = host_sums,
-                               .bytes = comparison_count * sum_limbs * sizeof(unsigned int)) == 0);
+                               .bytes = comparison_count * sum_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     }
     sim_check(&job, ok, "the device's sum of each comparison equals the host's");
-    if (device_out != NULL)
+    if (device_out != EMBED_NULL)
     {
         platform_device_given(device_out, platform_place_g_program_owner);
     }
@@ -586,22 +590,22 @@ int program_main(int count, char **arguments)
     bounded = bounded && stage_fits("distance");
     sim_check(&job, bounded, "every distance lies in [0, 1]");
     stage_cell_released(distance_out);
-    distance_out = NULL;
+    distance_out = EMBED_NULL;
     ok = ok && bounded;
 
     // the ratio of each corpus's midpoint split-half distance to its alternating one
     Stage ratio_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ratio_stage, .bytes = sizeof(ratio_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ratio_stage, .bytes = EMBED_SIZEOF(ratio_stage), .val = 0);
     ratio_stage.name = "ratio";
-    StageRational *const halves = (StageRational *)stage_cell(2ULL * named, sizeof(StageRational));
-    StageRational *const ratios = (StageRational *)stage_cell(named, sizeof(StageRational));
-    ok = ok && (halves != NULL) && (ratios != NULL);
+    StageRational *const halves = (StageRational *)stage_cell(2ULL * named, EMBED_SIZEOF(StageRational));
+    StageRational *const ratios = (StageRational *)stage_cell(named, EMBED_SIZEOF(StageRational));
+    ok = ok && (halves != EMBED_NULL) && (ratios != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < (2ULL * named)); at += 1ULL)
     {
         halves[at] = comparisons[pairs + at].distance;
     }
     stage_ratio_program(ok ? stage_widest(halves, 2ULL * named) : 1u, &ratio_stage.program);
-    StageTable ratio_rows = {NULL, 0ULL, 0u};
+    StageTable ratio_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&ratio_rows, named, 4u);
     for (unsigned long long at = 0ULL; ok && (at < named); at += 1ULL)
     {
@@ -613,7 +617,7 @@ int program_main(int count, char **arguments)
         row[2] = alt.num;
         row[3] = alt.den;
     }
-    StageTable ratio_out = {NULL, 0ULL, 0u};
+    StageTable ratio_out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &ratio_stage, &ratio_rows, &ratio_out, &error);
     for (unsigned long long at = 0ULL; ok && (at < named); at += 1ULL)
     {
@@ -622,18 +626,19 @@ int program_main(int count, char **arguments)
 
     // The first compare: each pair against each split-half distance, the orders the ranges need, and each paper's
     // distances to the language corpora. The values and names of the orders are cells at their counts
-    StageRational *const pair_values = (StageRational *)stage_cell(pairs, sizeof(StageRational));
-    StageRational *const midpoint_values = (StageRational *)stage_cell(named, sizeof(StageRational));
-    StageRational *const alternating_values = (StageRational *)stage_cell(named, sizeof(StageRational));
-    StageRational *const paper_values = (StageRational *)stage_cell(paper_count * anchor_count, sizeof(StageRational));
-    const char **const anchor_names = (const char **)stage_cell(anchor_count, sizeof(char *));
-    StageOrder *const paper_orders = (StageOrder *)stage_cell(paper_count, sizeof(StageOrder));
-    ok = ok && (pair_values != NULL) && (midpoint_values != NULL) && (alternating_values != NULL) &&
-         (paper_values != NULL) && (anchor_names != NULL) && (paper_orders != NULL);
-    StageOrder pair_order = {pair_values, NULL, pairs, 0ULL, NULL};
-    StageOrder midpoint_order = {midpoint_values, NULL, named, 0ULL, NULL};
-    StageOrder alternating_order = {alternating_values, NULL, named, 0ULL, NULL};
-    StageOrder ratio_order = {ratios, NULL, named, 0ULL, NULL};
+    StageRational *const pair_values = (StageRational *)stage_cell(pairs, EMBED_SIZEOF(StageRational));
+    StageRational *const midpoint_values = (StageRational *)stage_cell(named, EMBED_SIZEOF(StageRational));
+    StageRational *const alternating_values = (StageRational *)stage_cell(named, EMBED_SIZEOF(StageRational));
+    StageRational *const paper_values =
+        (StageRational *)stage_cell(paper_count * anchor_count, EMBED_SIZEOF(StageRational));
+    const char **const anchor_names = (const char **)stage_cell(anchor_count, EMBED_SIZEOF(char *));
+    StageOrder *const paper_orders = (StageOrder *)stage_cell(paper_count, EMBED_SIZEOF(StageOrder));
+    ok = ok && (pair_values != EMBED_NULL) && (midpoint_values != EMBED_NULL) && (alternating_values != EMBED_NULL) &&
+         (paper_values != EMBED_NULL) && (anchor_names != EMBED_NULL) && (paper_orders != EMBED_NULL);
+    StageOrder pair_order = {pair_values, EMBED_NULL, pairs, 0ULL, EMBED_NULL};
+    StageOrder midpoint_order = {midpoint_values, EMBED_NULL, named, 0ULL, EMBED_NULL};
+    StageOrder alternating_order = {alternating_values, EMBED_NULL, named, 0ULL, EMBED_NULL};
+    StageOrder ratio_order = {ratios, EMBED_NULL, named, 0ULL, EMBED_NULL};
     StageOrder *orders[4] = {&pair_order, &midpoint_order, &alternating_order, &ratio_order};
     unsigned long long first_count = (4ULL * pairs) + stage_order_pairs(pairs) + (3ULL * stage_order_pairs(named));
     for (unsigned long long at = 0ULL; ok && (at < pairs); at += 1ULL)
@@ -661,11 +666,11 @@ int program_main(int count, char **arguments)
         }
         first_count += stage_order_pairs(paper_order->count);
     }
-    StageRational *const xs = (StageRational *)stage_cell(first_count, sizeof(StageRational));
-    StageRational *const ys = (StageRational *)stage_cell(first_count, sizeof(StageRational));
-    int *const margined = (int *)stage_cell(first_count, sizeof(int));
-    int *const first_signs = (int *)stage_cell(first_count, sizeof(int));
-    ok = ok && (xs != NULL) && (ys != NULL) && (margined != NULL) && (first_signs != NULL);
+    StageRational *const xs = (StageRational *)stage_cell(first_count, EMBED_SIZEOF(StageRational));
+    StageRational *const ys = (StageRational *)stage_cell(first_count, EMBED_SIZEOF(StageRational));
+    int *const margined = (int *)stage_cell(first_count, EMBED_SIZEOF(int));
+    int *const first_signs = (int *)stage_cell(first_count, EMBED_SIZEOF(int));
+    ok = ok && (xs != EMBED_NULL) && (ys != EMBED_NULL) && (margined != EMBED_NULL) && (first_signs != EMBED_NULL);
     unsigned long long first_lanes = 0ULL;
     for (unsigned long long at = 0ULL; ok && (at < pairs); at += 1ULL)
     {
@@ -693,7 +698,7 @@ int program_main(int count, char **arguments)
         }
     }
     Stage first_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first_stage, .bytes = sizeof(first_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first_stage, .bytes = EMBED_SIZEOF(first_stage), .val = 0);
     ok = ok &&
          stage_compare(&job, &first_stage, "first compare", xs, ys, margined, first_lanes, margin, first_signs, &error);
     for (unsigned int at = 0u; ok && (at < 4u); at += 1u)
@@ -714,11 +719,11 @@ int program_main(int count, char **arguments)
 
     // each reserved paper's gap between its nearest corpus and the runner-up
     Stage gap_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &gap_stage, .bytes = sizeof(gap_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &gap_stage, .bytes = EMBED_SIZEOF(gap_stage), .val = 0);
     gap_stage.name = "gap";
-    StageRational *const near = (StageRational *)stage_cell(2ULL * paper_count, sizeof(StageRational));
-    unsigned long long *const gapped = (unsigned long long *)stage_cell(paper_count, sizeof(unsigned long long));
-    ok = ok && (near != NULL) && (gapped != NULL);
+    StageRational *const near = (StageRational *)stage_cell(2ULL * paper_count, EMBED_SIZEOF(StageRational));
+    unsigned long long *const gapped = (unsigned long long *)stage_cell(paper_count, EMBED_SIZEOF(unsigned long long));
+    ok = ok && (near != EMBED_NULL) && (gapped != EMBED_NULL);
     unsigned long long gapped_count = 0ULL;
     for (unsigned long long at = 0ULL; ok && (at < paper_count); at += 1ULL)
     {
@@ -731,7 +736,7 @@ int program_main(int count, char **arguments)
             gapped_count += 1ULL;
         }
     }
-    StageTable gap_rows = {NULL, 0ULL, 0u};
+    StageTable gap_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&gap_rows, gapped_count, 4u);
     for (unsigned long long at = 0ULL; ok && (at < gapped_count); at += 1ULL)
     {
@@ -742,7 +747,7 @@ int program_main(int count, char **arguments)
         row[3] = near[2ULL * at + 1ULL].den;
     }
     stage_gap_program(ok ? stage_widest(near, 2ULL * gapped_count) : 1u, &gap_stage.program);
-    StageTable gap_out = {NULL, 0ULL, 0u};
+    StageTable gap_out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &gap_stage, &gap_rows, &gap_out, &error);
     for (unsigned long long at = 0ULL; ok && (at < gapped_count); at += 1ULL)
     {
@@ -752,11 +757,12 @@ int program_main(int count, char **arguments)
     }
 
     // the second compare: each gap against the margin times its paper's split-half distance
-    StageRational *const gap_xs = (StageRational *)stage_cell(gapped_count, sizeof(StageRational));
-    StageRational *const gap_ys = (StageRational *)stage_cell(gapped_count, sizeof(StageRational));
-    int *const gap_margined = (int *)stage_cell(gapped_count, sizeof(int));
-    int *const second_signs = (int *)stage_cell(gapped_count, sizeof(int));
-    ok = ok && (gap_xs != NULL) && (gap_ys != NULL) && (gap_margined != NULL) && (second_signs != NULL);
+    StageRational *const gap_xs = (StageRational *)stage_cell(gapped_count, EMBED_SIZEOF(StageRational));
+    StageRational *const gap_ys = (StageRational *)stage_cell(gapped_count, EMBED_SIZEOF(StageRational));
+    int *const gap_margined = (int *)stage_cell(gapped_count, EMBED_SIZEOF(int));
+    int *const second_signs = (int *)stage_cell(gapped_count, EMBED_SIZEOF(int));
+    ok = ok && (gap_xs != EMBED_NULL) && (gap_ys != EMBED_NULL) && (gap_margined != EMBED_NULL) &&
+         (second_signs != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < gapped_count); at += 1ULL)
     {
         gap_xs[at] = papers[gapped[at]].gap;
@@ -764,7 +770,7 @@ int program_main(int count, char **arguments)
         gap_margined[at] = 1;
     }
     Stage second_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &second_stage, .bytes = sizeof(second_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &second_stage, .bytes = EMBED_SIZEOF(second_stage), .val = 0);
     ok = ok && stage_compare(&job, &second_stage, "second compare", gap_xs, gap_ys, gap_margined, gapped_count, margin,
                              second_signs, &error);
     for (unsigned long long at = 0ULL; ok && (at < gapped_count); at += 1ULL)
@@ -773,11 +779,11 @@ int program_main(int count, char **arguments)
     }
 
     // the third compare: the orders of the gaps and of the split-half distances over the papers reserved and not read
-    StageRational *const gap_values = (StageRational *)stage_cell(gapped_count, sizeof(StageRational));
-    StageRational *const floor_values = (StageRational *)stage_cell(gapped_count, sizeof(StageRational));
-    ok = ok && (gap_values != NULL) && (floor_values != NULL);
-    StageOrder gap_order = {gap_values, NULL, 0ULL, 0ULL, NULL};
-    StageOrder floor_order = {floor_values, NULL, 0ULL, 0ULL, NULL};
+    StageRational *const gap_values = (StageRational *)stage_cell(gapped_count, EMBED_SIZEOF(StageRational));
+    StageRational *const floor_values = (StageRational *)stage_cell(gapped_count, EMBED_SIZEOF(StageRational));
+    ok = ok && (gap_values != EMBED_NULL) && (floor_values != EMBED_NULL);
+    StageOrder gap_order = {gap_values, EMBED_NULL, 0ULL, 0ULL, EMBED_NULL};
+    StageOrder floor_order = {floor_values, EMBED_NULL, 0ULL, 0ULL, EMBED_NULL};
     for (unsigned long long at = 0ULL; ok && (at < gapped_count); at += 1ULL)
     {
         if (!papers[gapped[at]].reads)
@@ -789,11 +795,12 @@ int program_main(int count, char **arguments)
         }
     }
     const unsigned long long third_count = stage_order_pairs(gap_order.count) + stage_order_pairs(floor_order.count);
-    StageRational *const third_xs = (StageRational *)stage_cell(third_count, sizeof(StageRational));
-    StageRational *const third_ys = (StageRational *)stage_cell(third_count, sizeof(StageRational));
-    int *const third_margined = (int *)stage_cell(third_count, sizeof(int));
-    int *const third_signs = (int *)stage_cell(third_count, sizeof(int));
-    ok = ok && (third_xs != NULL) && (third_ys != NULL) && (third_margined != NULL) && (third_signs != NULL);
+    StageRational *const third_xs = (StageRational *)stage_cell(third_count, EMBED_SIZEOF(StageRational));
+    StageRational *const third_ys = (StageRational *)stage_cell(third_count, EMBED_SIZEOF(StageRational));
+    int *const third_margined = (int *)stage_cell(third_count, EMBED_SIZEOF(int));
+    int *const third_signs = (int *)stage_cell(third_count, EMBED_SIZEOF(int));
+    ok = ok && (third_xs != EMBED_NULL) && (third_ys != EMBED_NULL) && (third_margined != EMBED_NULL) &&
+         (third_signs != EMBED_NULL);
     unsigned long long third_lanes = 0ULL;
     if (ok)
     {
@@ -801,7 +808,7 @@ int program_main(int count, char **arguments)
         stage_order_lanes(&floor_order, third_xs, third_ys, &third_lanes);
     }
     Stage third_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &third_stage, .bytes = sizeof(third_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &third_stage, .bytes = EMBED_SIZEOF(third_stage), .val = 0);
     ok = ok && stage_compare(&job, &third_stage, "third compare", third_xs, third_ys, third_margined, third_lanes,
                              unit_margin, third_signs, &error);
     if (ok)
@@ -811,12 +818,12 @@ int program_main(int count, char **arguments)
 
     // the medians, a middle value or the mean of the middle two
     Stage mean_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &mean_stage, .bytes = sizeof(mean_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &mean_stage, .bytes = EMBED_SIZEOF(mean_stage), .val = 0);
     mean_stage.name = "mean";
     StageOrder *medians_of[2] = {&gap_order, &floor_order};
     StageRational medians[2] = {stage_unit(), stage_unit()};
     int median_qualified[2] = {0, 0};
-    StageTable mean_rows = {NULL, 0ULL, 0u};
+    StageTable mean_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&mean_rows, 2ULL, 4u);
     unsigned long long mean_count = 0ULL;
     unsigned long long mean_for[2] = {0ULL, 0ULL};
@@ -848,7 +855,7 @@ int program_main(int count, char **arguments)
     }
     mean_rows.rows = mean_count;
     stage_mean_program(stage_widest(mean_values, 2ULL * mean_count), &mean_stage.program);
-    StageTable mean_out = {NULL, 0ULL, 0u};
+    StageTable mean_out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &mean_stage, &mean_rows, &mean_out, &error);
     for (unsigned long long at = 0ULL; ok && (at < mean_count); at += 1ULL)
     {
@@ -857,9 +864,9 @@ int program_main(int count, char **arguments)
 
     // every value printed, as its whole part and six digits
     const unsigned long long printed_room = comparison_count + named + (2ULL * gapped_count) + 3ULL;
-    StageRational *const printed = (StageRational *)stage_cell(printed_room, sizeof(StageRational));
-    StageText *const decimal = (StageText *)stage_cell(printed_room, sizeof(StageText));
-    ok = ok && (printed != NULL) && (decimal != NULL);
+    StageRational *const printed = (StageRational *)stage_cell(printed_room, EMBED_SIZEOF(StageRational));
+    StageText *const decimal = (StageText *)stage_cell(printed_room, EMBED_SIZEOF(StageText));
+    ok = ok && (printed != EMBED_NULL) && (decimal != EMBED_NULL);
     unsigned long long printed_count = 0ULL;
     for (unsigned long long at = 0ULL; ok && (at < comparison_count); at += 1ULL)
     {
@@ -888,10 +895,10 @@ int program_main(int count, char **arguments)
 
     // how many times the median gap fits inside the median split-half distance
     Stage noise_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &noise_stage, .bytes = sizeof(noise_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &noise_stage, .bytes = EMBED_SIZEOF(noise_stage), .val = 0);
     noise_stage.name = "noise ratio";
     stage_ratio_program(stage_widest(medians, 2ULL), &noise_stage.program);
-    StageTable noise_rows = {NULL, 0ULL, 0u};
+    StageTable noise_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&noise_rows, 1ULL, 4u);
     noise_rows.rows = 0ULL;
     if (ok && median_qualified[0] && median_qualified[1] &&
@@ -904,7 +911,7 @@ int program_main(int count, char **arguments)
         row[3] = medians[0].den;
         noise_rows.rows = 1ULL;
     }
-    StageTable noise_out = {NULL, 0ULL, 0u};
+    StageTable noise_out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &noise_stage, &noise_rows, &noise_out, &error);
     const unsigned long long noise_at = printed_count;
     if (ok && (noise_out.rows != 0ULL))
@@ -913,17 +920,17 @@ int program_main(int count, char **arguments)
         printed_count += 1ULL;
     }
     Stage digits_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &digits_stage, .bytes = sizeof(digits_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &digits_stage, .bytes = EMBED_SIZEOF(digits_stage), .val = 0);
     digits_stage.name = "digits";
     stage_digits_program(ok ? stage_widest(printed, printed_count) : 1u, &digits_stage.program);
-    StageTable digit_rows = {NULL, 0ULL, 0u};
+    StageTable digit_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&digit_rows, printed_count, 2u);
     for (unsigned long long at = 0ULL; ok && (at < printed_count); at += 1ULL)
     {
         stage_row(&digit_rows, at)[0] = printed[at].num;
         stage_row(&digit_rows, at)[1] = printed[at].den;
     }
-    StageTable digit_out = {NULL, 0ULL, 0u};
+    StageTable digit_out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &digits_stage, &digit_rows, &digit_out, &error);
     for (unsigned long long at = 0ULL; ok && (at < printed_count); at += 1ULL)
     {
@@ -932,8 +939,8 @@ int program_main(int count, char **arguments)
 
     // the counts the readings come to
     unsigned int pairs_read[2] = {0u, 0u};
-    int *const pair_reads = (int *)stage_cell(pairs * 2ULL, sizeof(int));
-    ok = ok && (pair_reads != NULL);
+    int *const pair_reads = (int *)stage_cell(pairs * 2ULL, EMBED_SIZEOF(int));
+    ok = ok && (pair_reads != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < pairs); at += 1ULL)
     {
         for (unsigned long long type = 0ULL; type < 2ULL; type += 1ULL)
@@ -958,8 +965,8 @@ int program_main(int count, char **arguments)
     }
     const unsigned int unread = (unsigned int)paper_count - small - read;
 
-    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
-    if (out != NULL)
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : EMBED_NULL;
+    if (out != EMBED_NULL)
     {
         {
             mmgr_line_put(platform_file_line(out), "margin ");
@@ -1079,7 +1086,7 @@ int program_main(int count, char **arguments)
         }
         platform_file_close(out);
     }
-    sim_check(&job, out != NULL, "the records are written out");
+    sim_check(&job, out != EMBED_NULL, "the records are written out");
 
     if (ok)
     {
@@ -1199,7 +1206,7 @@ int program_main(int count, char **arguments)
     if (ok && (count == 4))
     {
         PlatformFile *figures = platform_file_open(arguments[3], "w");
-        if (figures != NULL)
+        if (figures != EMBED_NULL)
         {
             const char *const least_pair = decimal[pair_order.sorted[0]].bytes;
             const char *const max_pair = decimal[pair_order.sorted[pairs - 1ULL]].bytes;
@@ -1420,7 +1427,7 @@ int program_main(int count, char **arguments)
             }
             platform_file_close(figures);
         }
-        sim_check(&job, figures != NULL, "the figures are written out");
+        sim_check(&job, figures != EMBED_NULL, "the figures are written out");
     }
 
     stage_release(&distance_stage);
@@ -1434,17 +1441,19 @@ int program_main(int count, char **arguments)
     stage_release(&digits_stage);
     StageTable *const used_tables[] = {&digit_out, &digit_rows, &noise_out, &noise_rows, &mean_out,
                                        &mean_rows, &gap_out,    &gap_rows,  &ratio_out,  &ratio_rows};
-    for (unsigned int each = 0u; each < (unsigned int)(sizeof(used_tables) / sizeof(used_tables[0])); each += 1u)
+    for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(used_tables) / EMBED_SIZEOF(used_tables[0]));
+         each += 1u)
     {
         stage_table_released(used_tables[each]);
     }
     StageOrder *const used_orders[] = {&floor_order,       &gap_order,      &ratio_order,
                                        &alternating_order, &midpoint_order, &pair_order};
-    for (unsigned int each = 0u; each < (unsigned int)(sizeof(used_orders) / sizeof(used_orders[0])); each += 1u)
+    for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(used_orders) / EMBED_SIZEOF(used_orders[0]));
+         each += 1u)
     {
         stage_order_released(used_orders[each]);
     }
-    for (unsigned long long at = 0ULL; (paper_orders != NULL) && (at < paper_count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (paper_orders != EMBED_NULL) && (at < paper_count); at += 1ULL)
     {
         stage_order_released(&paper_orders[at]);
     }
@@ -1477,7 +1486,7 @@ int program_main(int count, char **arguments)
                            halves,
                            host_sums,
                            device_sums};
-    for (unsigned int each = 0u; each < (unsigned int)(sizeof(cells) / sizeof(cells[0])); each += 1u)
+    for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(cells) / EMBED_SIZEOF(cells[0])); each += 1u)
     {
         stage_cell_released(cells[each]);
     }
@@ -1486,7 +1495,8 @@ int program_main(int count, char **arguments)
         stage_cell_released(tables[at].counts);
     }
     void *const read_cells[] = {papers, comparisons, tables, anchors, input.paper, input.corpus};
-    for (unsigned int each = 0u; each < (unsigned int)(sizeof(read_cells) / sizeof(read_cells[0])); each += 1u)
+    for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(read_cells) / EMBED_SIZEOF(read_cells[0]));
+         each += 1u)
     {
         stage_cell_released(read_cells[each]);
     }

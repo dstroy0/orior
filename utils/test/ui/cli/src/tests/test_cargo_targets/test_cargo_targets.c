@@ -3,8 +3,8 @@
 // test_cargo_targets.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/tests/cargo_scan.c
-#include "ui/cli/src/tests/cargo_scan.c"
 #include "includes/text/text.h"
+#include "ui/cli/src/tests/cargo_scan.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)
@@ -21,7 +21,7 @@ void test_a_listed_target_whose_name_passes_its_room_is_no_target_and_one_that_f
 {
     // a manifest that lists a binary whose name fills a name's room, then one whose name fits
     static char s_manifest[NAME_MAX_LEN * 4u];
-    VerbaLinea text = {s_manifest, sizeof(s_manifest), 0ULL};
+    VerbaLinea text = {s_manifest, EMBED_SIZEOF(s_manifest), 0ULL};
     mmgr_line_put(&text, "[package]\nname = \"thing\"\nautobins = false\nautotests = false\n\n[[bin]]\nname = \"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {

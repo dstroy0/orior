@@ -276,7 +276,7 @@ static void run_spawn_job(void *context)
     }
     spawn->started = EMBED_CALL(
         words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = spawn->spawned, .words = command->words.word_text,
-        .folder = command->has_folder ? command->folder : NULL, .settings = command->setting,
+        .folder = command->has_folder ? command->folder : EMBED_NULL, .settings = command->setting,
         .count = command->settings, .detached = (EMBED_ATOMIC_LOAD(&s_attached) == 0u), .err_msg = spawn->err_msg);
     if (spawn->started)
     {
@@ -307,7 +307,7 @@ static void cli_run_print(const EachLineSizeCfg *args)
 {
     const char *text = args->line;
     char line[PATH_MAX_LEN * 4u];
-    VerbaLinea line_out = {line, sizeof(line), 0ULL};
+    VerbaLinea line_out = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put_n(&line_out, text, args->size);
     mmgr_line_finish(&line_out);
     EMBED_CALL(cli_runner_run_stream_internal.run_line, CliRunnerRunStreamCtx, .run = (CliRun *)args->context,
@@ -336,7 +336,7 @@ static int cli_find_init(const RunnerRunCtx *args)
     }
     const char *const id = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &pinned.catalog,
                                       .text_u32 = pinned.catalog.job[0].id);
-    VerbaLinea why = {args->made->why, sizeof(args->made->why), 0ULL};
+    VerbaLinea why = {args->made->why, EMBED_SIZEOF(args->made->why), 0ULL};
     args->made->found =
         EMBED_CALL(executables_path.init, ExecutablesPathCfg, .root = args->run->root, .id = id,
                    .values = pinned.values, .lines = args->run->lines, .path = args->made->file, .err_msg = &why);
@@ -372,15 +372,15 @@ static int cli_step(const RunnerRunCtx *args)
     double *step_began = args->step_began;
     const RunEvent line = {RUN_EVENT_LINE,
                            run->run,
-                           NULL,
+                           EMBED_NULL,
                            "command",
                            args->displayed,
                            0,
                            0LL,
                            0,
-                           NULL,
+                           EMBED_NULL,
                            0u,
-                           NULL,
+                           EMBED_NULL,
                            EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run)};
     EMBED_CALL(run->sink.emit, EachEventCfg, .context = run->sink.context, .event = &line);
     // the job read out of the run's cell for what it opens
@@ -388,7 +388,7 @@ static int cli_step(const RunnerRunCtx *args)
     const int opens_views =
         EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned) &&
         cellul.eq(&(CatenaFinitaCfg){.src = pinned.catalog.job[0].opens, .other = "views", .cap = POOL_BYTES});
-    if (pinned.cell != NULL)
+    if (pinned.cell != EMBED_NULL)
     {
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
     }
@@ -406,7 +406,7 @@ static int cli_step(const RunnerRunCtx *args)
     {
         // the PATH every step runs with, in a cell of the temporary tier for the call; the command keeps its own copy
         char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_runs_owner);
-        if (path != NULL)
+        if (path != EMBED_NULL)
         {
             EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = path, .size = PATH_TEXT);
             EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = "PATH",
@@ -415,7 +415,7 @@ static int cli_step(const RunnerRunCtx *args)
         }
     }
     char number[24];
-    VerbaLinea named = {number, sizeof(number), 0ULL};
+    VerbaLinea named = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&named, run->run, 1u);
     mmgr_line_finish(&named);
     // the number of the run goes in the environment of the step. A command that can reach a window on the tree sees
@@ -427,7 +427,7 @@ static int cli_step(const RunnerRunCtx *args)
     // reads it in a job. Thus it either finds the process there or prevents its start
     PlatformProgram spawned;
     char why[PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     CliRunSpawn spawn = {run, command, &spawned, &err_msg, 0, 0};
     cli_runs_run(run_spawn_job, &spawn);
     if (spawn.stopped)
@@ -443,7 +443,7 @@ static int cli_step(const RunnerRunCtx *args)
     {
         mmgr_line_finish(&err_msg);
         char line_text[PATH_MAX_LEN + 32u];
-        VerbaLinea could = {line_text, sizeof(line_text), 0ULL};
+        VerbaLinea could = {line_text, EMBED_SIZEOF(line_text), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "runner-run.could-not-start",
                                                .out = &could,
                                                .names = (const char *const[]){"why"},
@@ -492,10 +492,10 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
         if (args->run->has_first)
         {
             char line[96];
-            VerbaLinea line_out = {line, sizeof(line), 0ULL};
+            VerbaLinea line_out = {line, EMBED_SIZEOF(line), 0ULL};
             const double after = args->run->first - args->step_began_value;
             char milliseconds[32];
-            VerbaLinea milliseconds_line = {milliseconds, sizeof(milliseconds), 0ULL};
+            VerbaLinea milliseconds_line = {milliseconds, EMBED_SIZEOF(milliseconds), 0ULL};
             mmgr_line_decimal_signed(&milliseconds_line, arith_round_whole(after));
             (void)mmgr_line_finish(&milliseconds_line);
             command_line_message_put(&(MessageCfg){.id = "runner-run.first-output",
@@ -538,7 +538,7 @@ static int cli_sign_with(const RunnerRunCtx *args, CliSigning *signing)
         return 0;
     }
     char why[PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int steps =
         EMBED_CALL(executables_err_msg.sign_steps, ExecutablesErrMsgCfg, .file = args->made->file,
                    .commands = signing->commands, .displayed = signing->displayed, .capacity = 4u, .err_msg = &err_msg);
@@ -580,8 +580,8 @@ static int cli_sign_with(const RunnerRunCtx *args, CliSigning *signing)
 // goes on
 EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
 {
-    CliSigning *const signing = g_platform_guard->temporary_buf_alloc(sizeof(*signing), g_runs_owner);
-    if (signing == NULL)
+    CliSigning *const signing = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*signing), g_runs_owner);
+    if (signing == EMBED_NULL)
     {
         EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = args->run,
                    .text = command_line_message("runner-run.signing-could-not-given"));
@@ -590,7 +590,7 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = signing, .val = 0, .bytes = sizeof(*signing)});
+    memor.set(&(MemoriaCfg){.dst = signing, .val = 0, .bytes = EMBED_SIZEOF(*signing)});
     const int goes = cli_sign_with(args, signing);
     g_platform_guard->buf_release(signing, g_runs_owner);
     return goes;
@@ -601,25 +601,19 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
 EMBED_INLINE void cli_run_end(const RunnerRunCtx *args)
 {
     CliRun *run = args->run;
-    const RunEvent end = {RUN_EVENT_END,
-                          run->run,
-                          NULL,
-                          NULL,
-                          NULL,
-                          args->has_code_value,
-                          args->code_value,
-                          EMBED_CALL(cli_stopping, RunnerRunCtx, .run_read = run),
-                          args->pages_found,
-                          args->pages,
-                          args->created_text,
-                          EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run)};
+    const RunEvent end = {RUN_EVENT_END,      run->run,
+                          EMBED_NULL,         EMBED_NULL,
+                          EMBED_NULL,         args->has_code_value,
+                          args->code_value,   EMBED_CALL(cli_stopping, RunnerRunCtx, .run_read = run),
+                          args->pages_found,  args->pages,
+                          args->created_text, EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run)};
     EMBED_CALL(run->sink.emit, EachEventCfg, .context = run->sink.context, .event = &end);
-    if (run->job_cell != NULL)
+    if (run->job_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(run->job_cell, g_runs_owner);
     }
-    run->job_cell = NULL;
-    run->lines = NULL;
+    run->job_cell = EMBED_NULL;
+    run->lines = EMBED_NULL;
     cli_runs_run(run_ended_job, run);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_cli_runs_wake);
 }
@@ -698,7 +692,7 @@ EMBED_INLINE int cli_job_step(const RunnerRunCtx *args)
     else
     {
         char why[PATH_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         made = EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = run->root, .catalog = &pinned.catalog,
                           .step = step, .values = pinned.values, .command = args->command, .displayed = &displayed,
                           .err_msg = &err_msg);
@@ -756,7 +750,8 @@ static void cli_run_steps_within(CliRun *run)
     CliRunPinned pinned;
     if (EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned))
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = opens, .src = pinned.catalog.job[0].opens, .cap = sizeof(opens)});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = opens, .src = pinned.catalog.job[0].opens, .cap = EMBED_SIZEOF(opens)});
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
     }
     // the command of a step and its shown line, in a cell of the run while the step runs. Also the pages that the step
@@ -766,26 +761,26 @@ static void cli_run_steps_within(CliRun *run)
         Command command;
         char displayed[COMMAND_TEXT];
     } CliRunCommand;
-    CliRunCommand *const run_command = g_platform_guard->temporary_buf_alloc(sizeof(CliRunCommand), g_runs_owner);
-    if (run_command == NULL)
+    CliRunCommand *const run_command = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliRunCommand), g_runs_owner);
+    if (run_command == EMBED_NULL)
     {
         EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run,
                    .text = command_line_message("runner-run.not-enough-memory-command"));
-        EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = 0, .code_value = 0LL, .pages_found = NULL,
-                   .pages = 0u, .created_text = NULL);
+        EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = 0, .code_value = 0LL,
+                   .pages_found = EMBED_NULL, .pages = 0u, .created_text = EMBED_NULL);
         return;
     }
     Command *const command = &run_command->command;
     char view_out[PATH_MAX_LEN];
-    VerbaLinea named = {view_out, sizeof(view_out), 0ULL};
+    VerbaLinea named = {view_out, EMBED_SIZEOF(view_out), 0ULL};
     mmgr_line_put(&named, run->root);
     mmgr_line_put(&named, "/build/ui/views/");
     mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
     mmgr_line_decimal(&named, run->run, 1u);
     mmgr_line_finish(&named);
-    const int views = cellul.eq(&(CatenaFinitaCfg){.src = opens, .other = "views", .cap = sizeof(opens)});
-    const int program = cellul.eq(&(CatenaFinitaCfg){.src = opens, .other = "program", .cap = sizeof(opens)});
+    const int views = cellul.eq(&(CatenaFinitaCfg){.src = opens, .other = "views", .cap = EMBED_SIZEOF(opens)});
+    const int program = cellul.eq(&(CatenaFinitaCfg){.src = opens, .other = "program", .cap = EMBED_SIZEOF(opens)});
     if (views)
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = view_out);
@@ -798,7 +793,7 @@ static void cli_run_steps_within(CliRun *run)
     long long code = 0LL;
     int built = 1;
     CliCreated made;
-    memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
+    memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = EMBED_SIZEOF(made)});
     unsigned int at = 0u;
     int going = 1;
     while (going && (at < count))
@@ -824,8 +819,8 @@ static void cli_run_steps_within(CliRun *run)
     g_platform_guard->buf_release(run_command, g_runs_owner);
     char (*const pages_found)[PATH_MAX_LEN] =
         views ? g_platform_guard->temporary_buf_alloc((unsigned long long)VIEWS_MAX * PATH_MAX_LEN, g_runs_owner)
-              : NULL;
-    const unsigned int pages = (pages_found != NULL)
+              : EMBED_NULL;
+    const unsigned int pages = (pages_found != EMBED_NULL)
                                    ? EMBED_CALL(cli_runner_root_internal.run_pages, CliRunnerRootCtx, .root = run->root,
                                                 .view_out = view_out, .lines = run->lines, .views = pages_found)
                                    : 0u;
@@ -850,7 +845,7 @@ static void cli_run_steps_within(CliRun *run)
     }
     EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = has_code, .code_value = code,
                .pages_found = (const char (*)[PATH_MAX_LEN])pages_found, .pages = pages,
-               .created_text = has_created ? created_text : NULL);
+               .created_text = has_created ? created_text : EMBED_NULL);
     g_platform_guard->buf_release(pages_found, g_runs_owner);
 }
 
@@ -901,7 +896,8 @@ static void cli_run_line(const CliRunnerRunStreamCtx *args)
         args->run->first = ms;
         args->run->has_first = 1;
     }
-    const RunEvent event = {RUN_EVENT_LINE, args->run->run, NULL, args->stream, text, 0, 0LL, 0, NULL, 0u, NULL, ms};
+    const RunEvent event = {
+        RUN_EVENT_LINE, args->run->run, EMBED_NULL, args->stream, text, 0, 0LL, 0, EMBED_NULL, 0u, EMBED_NULL, ms};
     EMBED_CALL(args->run->sink.emit, EachEventCfg, .context = args->run->sink.context, .event = &event);
 }
 
@@ -969,7 +965,7 @@ EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
                         .set = "\n\r");
     const unsigned long long capacity = (3ULL * length) + 1ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_runs_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
@@ -1002,7 +998,7 @@ EMBED_INLINE void cli_pending_emit(const RunnerLinesCtx *args)
     const char *bytes = args->bytes;
     // the line buffers bytes only in a buffer it holds. Thus a size that is not 0 has a buffer
     if ((args->transport->pending_size == 0ULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-        (args->transport->pending == NULL))
+        (args->transport->pending == EMBED_NULL))
     {
         EMBED_CALL(cli_line_emit, RunnerLinesCtx, .transport = args->transport, .bytes = bytes, .length = args->size);
         return;
@@ -1026,7 +1022,7 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
     {
         const unsigned long long got =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = args->transport->pipe, .piece = piece, .capacity = sizeof(piece));
+                       .pipe_handle = args->transport->pipe, .piece = piece, .capacity = EMBED_SIZEOF(piece));
         if (got == 0ULL)
         {
             break;
@@ -1042,7 +1038,7 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
                 from = at + 1ULL;
             }
         }
-        if ((got > from) && (args->transport->pending != NULL))
+        if ((got > from) && (args->transport->pending != EMBED_NULL))
         {
             memor.cpy(&(MemoriaCfg){.dst = args->transport->pending + args->transport->pending_size,
                                     .src = piece + from,
@@ -1058,7 +1054,7 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
     }
     // the line buffers bytes only in a buffer it holds. Thus a size that is not 0 has a buffer
     if ((args->transport->pending_size != 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-        (args->transport->pending != NULL))
+        (args->transport->pending != EMBED_NULL))
     {
         EMBED_CALL(cli_pending_emit, RunnerLinesCtx, .transport = args->transport, .bytes = "", .size = 0ULL);
     }
@@ -1102,8 +1098,8 @@ static void cli_errors_stream_thread(void *context)
 static void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args)
 {
     // the step's two carriers, retained as long as the step goes, each with a cell of the max a line holds
-    CliTransport out_transport = {args->run, args->spawned->out, "stdout", 0, NULL, 0ULL};
-    CliTransport err_transport = {args->run, args->spawned->err, "stderr", 0, NULL, 0ULL};
+    CliTransport out_transport = {args->run, args->spawned->out, "stdout", 0, EMBED_NULL, 0ULL};
+    CliTransport err_transport = {args->run, args->spawned->err, "stderr", 0, EMBED_NULL, 0ULL};
     out_transport.pending = g_platform_guard->temporary_buf_alloc(CLI_TRANSFERRED_LINE, g_runs_owner);
     err_transport.pending = g_platform_guard->temporary_buf_alloc(CLI_TRANSFERRED_LINE, g_runs_owner);
     CliTransport *const out = &out_transport;
@@ -1140,7 +1136,7 @@ static void cli_page_append(const RunnerLinesCtx *args)
     char full[PATH_MAX_LEN];
     char relative[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = path, .full = full,
-                    .capacity = sizeof(full)) ||
+                    .capacity = EMBED_SIZEOF(full)) ||
         !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = full))
     {
         return;
@@ -1152,7 +1148,7 @@ static void cli_page_append(const RunnerLinesCtx *args)
     if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = full, .other_pointer = root, .size = length) ||
         ((full[length] != '\0') && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
          (cellul.chr(&(CatenaFinitaCfg){
-              .src = system_facts()->path_separators, .cap = POOL_BYTES, .byte = full[length]}) == NULL)))
+              .src = system_facts()->path_separators, .cap = POOL_BYTES, .byte = full[length]}) == EMBED_NULL)))
     {
         return;
     }
@@ -1199,11 +1195,11 @@ static void cli_page_each(const EachNameIsFolderCfg *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
-    if (!args->is_folder && (dot != NULL) &&
+    if (!args->is_folder && (dot != EMBED_NULL) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = ".html", .cap = POOL_BYTES})))
     {
         char path[PATH_MAX_LEN];
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&line, walk->folder);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, args->name);
@@ -1229,8 +1225,9 @@ static unsigned int cli_run_pages(const CliRunnerRootCtx *args)
     const unsigned long long longest =
         EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
-    char *const read = (lines_count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_runs_owner) : NULL;
-    for (unsigned int index = 0u; (read != NULL) && (index < lines_count); index += 1u)
+    char *const read =
+        (lines_count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_runs_owner) : EMBED_NULL;
+    for (unsigned int index = 0u; (read != EMBED_NULL) && (index < lines_count); index += 1u)
     {
         (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = index,
                          .out = read, .capacity = longest + 1ULL);
@@ -1246,12 +1243,12 @@ static unsigned int cli_run_pages(const CliRunnerRootCtx *args)
             const char *from = at;
             const char *to = end;
             while ((from < to) &&
-                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = POOL_BYTES, .byte = from[0]}) != NULL))
+                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = POOL_BYTES, .byte = from[0]}) != EMBED_NULL))
             {
                 from += 1;
             }
             while ((to > from) &&
-                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = POOL_BYTES, .byte = to[-1]}) != NULL))
+                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = POOL_BYTES, .byte = to[-1]}) != EMBED_NULL))
             {
                 to -= 1;
             }
@@ -1262,7 +1259,7 @@ static unsigned int cli_run_pages(const CliRunnerRootCtx *args)
             }
             char word_text[PATH_MAX_LEN];
             char path[PATH_MAX_LEN];
-            VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
+            VerbaLinea line = {word_text, EMBED_SIZEOF(word_text), 0ULL};
             mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
             if (mmgr_line_finish(&line) == 0ULL)
             {
@@ -1290,12 +1287,12 @@ static unsigned int cli_run_pages(const CliRunnerRootCtx *args)
 // A run started on a thread of its own, waited on, and stopped with all it started
 
 // a free place of the runs taken for a new run, given the next number, and marked used and not stopped. The call runs
-// as a job of the runs. The context is where the place goes, NULL where every place runs
+// as a job of the runs. The context is where the place goes, EMBED_NULL where every place runs
 static void runs_taken_job(void *context)
 {
     // Explicit cast reads the context as where the place goes
     CliRun **const taken = (CliRun **)context;
-    for (unsigned int at = 0u; (*taken == NULL) && (at < RUNNER_RUNS_MAX); at += 1u)
+    for (unsigned int at = 0u; (*taken == EMBED_NULL) && (at < RUNNER_RUNS_MAX); at += 1u)
     {
         CliRun *const run = &s_cli_runs[at];
         if (!run->used || run->ended)
@@ -1343,7 +1340,7 @@ static void runs_closed(void)
     CliRunsClosing closing = {{0ULL}, 0u};
     cli_runs_run(runs_closing_job, &closing);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     for (unsigned int at = 0u; at < closing.count; at += 1u)
     {
         (void)runner_runs_stop(&(RunnerErrMsgRunNumberCfg){.err_msg = &err_msg, .run_number = closing.number[at]});
@@ -1422,12 +1419,13 @@ static int cli_run_cells_alloc(const CliRunnerRunCtx *args)
         return 0;
     }
     const unsigned long long bytes =
-        sizeof(CatalogJob) + ((unsigned long long)extent.params * sizeof(Param)) +
-        ((unsigned long long)extent.steps * sizeof(CatalogStep)) + ((unsigned long long)extent.args * sizeof(Arg)) +
-        ((unsigned long long)extent.lists * sizeof(unsigned int)) + extent.text + sizeof(Values) + 64ULL;
+        EMBED_SIZEOF(CatalogJob) + ((unsigned long long)extent.params * EMBED_SIZEOF(Param)) +
+        ((unsigned long long)extent.steps * EMBED_SIZEOF(CatalogStep)) +
+        ((unsigned long long)extent.args * EMBED_SIZEOF(Arg)) +
+        ((unsigned long long)extent.lists * EMBED_SIZEOF(unsigned int)) + extent.text + EMBED_SIZEOF(Values) + 64ULL;
     // the job positioned in a cell of this call, then written into the run's movable cell
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_runs_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("runner-start.not-enough-memory-run"));
         return 0;
@@ -1437,23 +1435,23 @@ static int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     static RunLines s_lines[RUNNER_RUNS_MAX];
     const unsigned long long place = (unsigned long long)(args->run - s_cli_runs);
     RunLines *const lines = &s_lines[place];
-    memor.set(&(MemoriaCfg){.dst = lines, .val = 0, .bytes = sizeof(*lines)});
+    memor.set(&(MemoriaCfg){.dst = lines, .val = 0, .bytes = EMBED_SIZEOF(*lines)});
     unsigned char *const span =
         EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_RUNNER_LINES) + (place * RUN_LINES_SET_BYTES);
     lines->text_bytes = span + RUN_LINES_TEXT_AT;
     lines->line_bytes = (RunnerLine *)(void *)(span + RUN_LINES_LINE_AT);
     unsigned char *at = cell;
-    Values *const values = EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = sizeof(Values));
-    memor.set(&(MemoriaCfg){.dst = values, .val = 0, .bytes = sizeof(*values)});
-    CatalogJob *const jobs = EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = sizeof(CatalogJob));
-    Param *const params =
-        EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = (unsigned long long)extent.params * sizeof(Param));
+    Values *const values = EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = EMBED_SIZEOF(Values));
+    memor.set(&(MemoriaCfg){.dst = values, .val = 0, .bytes = EMBED_SIZEOF(*values)});
+    CatalogJob *const jobs = EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = EMBED_SIZEOF(CatalogJob));
+    Param *const params = EMBED_CALL(run_part, RunnerStartCtx, .at = &at,
+                                     .bytes = (unsigned long long)extent.params * EMBED_SIZEOF(Param));
     CatalogStep *const steps = EMBED_CALL(run_part, RunnerStartCtx, .at = &at,
-                                          .bytes = (unsigned long long)extent.steps * sizeof(CatalogStep));
+                                          .bytes = (unsigned long long)extent.steps * EMBED_SIZEOF(CatalogStep));
     Arg *const arguments =
-        EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = (unsigned long long)extent.args * sizeof(Arg));
+        EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = (unsigned long long)extent.args * EMBED_SIZEOF(Arg));
     unsigned int *const lists = EMBED_CALL(run_part, RunnerStartCtx, .at = &at,
-                                           .bytes = (unsigned long long)extent.lists * sizeof(unsigned int));
+                                           .bytes = (unsigned long long)extent.lists * EMBED_SIZEOF(unsigned int));
     char *const text = EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = extent.text);
     // the job's text is below an unsigned int's reach, as checked above
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &args->run->catalog, .jobs = jobs, .jobs_max = 1u,
@@ -1463,8 +1461,8 @@ static int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     const CarcerMovableEntry *const stored = (EMBED_CALL(catalog_from.copy, CatalogFromCfg, .from = args->catalog,
                                                          .index = args->job, .to = &args->run->catalog) != CATALOG_NONE)
                                                  ? g_platform_guard->movable_buf_alloc(bytes, g_runs_owner)
-                                                 : NULL;
-    if (stored != NULL)
+                                                 : EMBED_NULL;
+    if (stored != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = stored, .offset = 0ULL, .src = cell, .bytes = bytes});
@@ -1479,15 +1477,15 @@ static int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     args->run->list_at = (unsigned long long)((unsigned char *)lists - cell);
     args->run->text_at = (unsigned long long)((unsigned char *)text - cell);
     // the catalog's lists point into no cell between pins; its counts are
-    args->run->catalog.job = NULL;
-    args->run->catalog.param = NULL;
-    args->run->catalog.step = NULL;
-    args->run->catalog.arg = NULL;
-    args->run->catalog.list = NULL;
-    args->run->catalog.text = NULL;
+    args->run->catalog.job = EMBED_NULL;
+    args->run->catalog.param = EMBED_NULL;
+    args->run->catalog.step = EMBED_NULL;
+    args->run->catalog.arg = EMBED_NULL;
+    args->run->catalog.list = EMBED_NULL;
+    args->run->catalog.text = EMBED_NULL;
     g_platform_guard->buf_release(cell, g_runs_owner);
     args->run->lines = lines;
-    if (stored == NULL)
+    if (stored == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("runner-start.job-contains-more-than"));
         return 0;
@@ -1499,8 +1497,9 @@ static int cli_run_pinned(const CliRunnerRunCtx *args)
 {
     CliRunPinned *const pinned = args->pinned;
     const CliRun *const run = args->run;
-    pinned->cell = (run->job_cell != NULL) ? g_platform_guard->temporary_buf_alloc(run->job_bytes, g_runs_owner) : NULL;
-    if (pinned->cell == NULL)
+    pinned->cell = (run->job_cell != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(run->job_bytes, g_runs_owner)
+                                                 : EMBED_NULL;
+    if (pinned->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -1520,7 +1519,7 @@ static int cli_run_pinned(const CliRunnerRunCtx *args)
 static void cli_run_unpinned(const CliRunnerRunCtx *args)
 {
     g_platform_guard->buf_release(args->pinned->cell, g_runs_owner);
-    args->pinned->cell = NULL;
+    args->pinned->cell = EMBED_NULL;
 }
 
 // What one call of runner_runs_start works in, a cell of the temporary tier that the call takes and gives back
@@ -1544,7 +1543,7 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
     for (unsigned int at = 0u; at < job_at->steps; at += 1u)
     {
         const CatalogStep *const step = &args->catalog->step[job_at->step_first + at];
-        VerbaLinea displayed = {cell->displayed, sizeof(cell->displayed), 0ULL};
+        VerbaLinea displayed = {cell->displayed, EMBED_SIZEOF(cell->displayed), 0ULL};
         if ((step->program != PROGRAM_CREATED) &&
             EMBED_CALL(runner_command_table.runs, RunnerCommandCfg, .catalog = args->catalog, .step = step,
                        .values = args->values) &&
@@ -1556,9 +1555,9 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
         }
     }
     // a free place taken and given its number in one job of the runs
-    CliRun *run = NULL;
+    CliRun *run = EMBED_NULL;
     cli_runs_run(runs_taken_job, &run);
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("runner-start.too-many-runs-same"));
         return 0;
@@ -1570,7 +1569,7 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = run->job_cell, .offset = run->values_at, .src = args->values, .bytes = sizeof(*args->values)});
+        .cell = run->job_cell, .offset = run->values_at, .src = args->values, .bytes = EMBED_SIZEOF(*args->values)});
     memor.cpy(&(MemoriaCfg){.dst = run->root,
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
@@ -1589,14 +1588,14 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
                                 ? EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &pinned.catalog,
                                              .text_u32 = pinned.catalog.job[0].id)
                                 : "",
-                            NULL,
-                            NULL,
+                            EMBED_NULL,
+                            EMBED_NULL,
                             0,
                             0LL,
                             0,
-                            NULL,
+                            EMBED_NULL,
                             0u,
-                            NULL,
+                            EMBED_NULL,
                             0.0};
     EMBED_CALL(sink.emit, EachEventCfg, .context = sink.context, .event = &start);
     if (pinned_read)
@@ -1621,13 +1620,13 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
 
 int runner_runs_start(const RunnerErrMsgCfg *args)
 {
-    CliRunsStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    CliRunsStartCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_runs_start_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
     return done;

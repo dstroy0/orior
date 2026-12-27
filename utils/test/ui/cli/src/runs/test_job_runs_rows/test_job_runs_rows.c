@@ -28,7 +28,8 @@ static void catalog_positioned(const char *script)
 {
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u,
                .params = s_params, .params_max = 32u, .steps = s_steps, .steps_max = 16u, .request = s_args,
-               .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
+               .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
                      .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
@@ -56,7 +57,7 @@ static void catalog_positioned(const char *script)
 static void store_read(void)
 {
     catalog_positioned("job.sh");
-    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = NULL, .catalog = &s_catalog);
+    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = EMBED_NULL, .catalog = &s_catalog);
 }
 
 static unsigned int rows(void)
@@ -100,8 +101,9 @@ static unsigned int row_of(unsigned int type, unsigned int from)
 static void reported(unsigned int type, unsigned long long run, const char *job, const char *stream, const char *text,
                      long long code, int stopped)
 {
-    const RunEvent event = {type, run, job, stream, text, type == JOB_RUNS_ENDED, code, stopped, NULL, 0u, NULL, 0.0};
-    EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = NULL, .event = &event);
+    const RunEvent event = {type, run,     job,        stream, text,       type == JOB_RUNS_ENDED,
+                            code, stopped, EMBED_NULL, 0u,     EMBED_NULL, 0.0};
+    EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = EMBED_NULL, .event = &event);
 }
 
 // the first job, its group opened and the job chosen: the row of its first param
@@ -116,12 +118,12 @@ static unsigned int alpha_chosen(void)
 void setUp(void)
 {
     cli_unity_begun();
-    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed(void)
@@ -192,7 +194,7 @@ void test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_fo
     const unsigned int types[] = {JOB_RUN_GROUP,  JOB_RUN_JOB,    JOB_RUN_ABOUT, JOB_RUN_PARAM,
                                   JOB_RUN_CHOICE, JOB_RUN_CHOICE, JOB_RUN_PARAM, JOB_RUN_PARAM,
                                   JOB_RUN_JOB,    JOB_RUN_GROUP,  JOB_RUN_GROUP};
-    TEST_ASSERT_EQUAL_UINT(sizeof(types) / sizeof(types[0]), rows());
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(types) / EMBED_SIZEOF(types[0]), rows());
     for (unsigned int at = 0u; at < rows(); at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(types[at], row(at).type);
@@ -211,7 +213,7 @@ void test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays(void)
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
     TEST_ASSERT_EQUAL_UINT(0u, row(1u).flags & JOB_RUN_CHOSEN);
     // a second choice of the same job keeps it chosen, where a press lets it go
-    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/beta", .path_out = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/beta", .path_out = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
     TEST_ASSERT_TRUE(
         EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/alpha", .path_out = path, .chosen_stays = 1));
@@ -226,19 +228,19 @@ void test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays(void)
 void test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans(void)
 {
     (void)alpha_chosen();
-    reported(JOB_RUNS_STARTED, 901ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL));
-    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL));
+    reported(JOB_RUNS_STARTED, 901ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL));
     const unsigned int run = row_of(JOB_RUN_RUN, 0u);
     CLI_TEST_ASSERT_TEXT("#901 running", row(run).text, row(run).text_length);
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE | JOB_RUN_DISPLAYED, row(run).flags & (JOB_RUN_LIVE | JOB_RUN_DISPLAYED));
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE, row(1u).flags & JOB_RUN_LIVE);
     TEST_ASSERT_TRUE(EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = "."));
-    reported(JOB_RUNS_LINE, 901ULL, NULL, "command", "bash job.sh", 0LL, 0);
-    reported(JOB_RUNS_LINE, 901ULL, NULL, "stdout", "plain \x1b[31mred\x1b[0m", 0LL, 0);
-    reported(JOB_RUNS_LINE, 901ULL, NULL, "stderr", "", 0LL, 0);
-    reported(JOB_RUNS_ENDED, 901ULL, NULL, NULL, NULL, 0LL, 0);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    reported(JOB_RUNS_LINE, 901ULL, EMBED_NULL, "command", "bash job.sh", 0LL, 0);
+    reported(JOB_RUNS_LINE, 901ULL, EMBED_NULL, "stdout", "plain \x1b[31mred\x1b[0m", 0LL, 0);
+    reported(JOB_RUNS_LINE, 901ULL, EMBED_NULL, "stderr", "", 0LL, 0);
+    reported(JOB_RUNS_ENDED, 901ULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     CLI_TEST_ASSERT_TEXT("#901 exit 0", row(run).text, row(run).text_length);
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_OK, row(run).flags & (JOB_RUN_OK | JOB_RUN_FAILED | JOB_RUN_LIVE));
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_COMMAND, row(run + 1u).stream);
@@ -256,9 +258,9 @@ void test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spa
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_END, row(run + 4u).type);
     CLI_TEST_ASSERT_TEXT("exit 0", row(run + 4u).text, row(run + 4u).text_length);
     TEST_ASSERT_FALSE(EMBED_CALL(job_runs_row.line, JobRunsRowCfg, .row_at = run, .line_out = &line));
-    reported(JOB_RUNS_STARTED, 902ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    reported(JOB_RUNS_ENDED, 902ULL, NULL, NULL, NULL, 2LL, 0);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    reported(JOB_RUNS_STARTED, 902ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
+    reported(JOB_RUNS_ENDED, 902ULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 2LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     const unsigned int second = row_of(JOB_RUN_RUN, run + 1u);
     CLI_TEST_ASSERT_TEXT("#902 exit 2", row(second).text, row(second).text_length);
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_FAILED | JOB_RUN_DISPLAYED,
@@ -272,10 +274,10 @@ void test_select_all_holds_each_line_of_the_displayed_run_until_a_press(void)
 {
     (void)alpha_chosen();
     TEST_ASSERT_FALSE(job_runs_selected());
-    reported(JOB_RUNS_STARTED, 911ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    reported(JOB_RUNS_LINE, 911ULL, NULL, "stdout", "one", 0LL, 0);
-    reported(JOB_RUNS_LINE, 911ULL, NULL, "stdout", "two", 0LL, 0);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    reported(JOB_RUNS_STARTED, 911ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
+    reported(JOB_RUNS_LINE, 911ULL, EMBED_NULL, "stdout", "one", 0LL, 0);
+    reported(JOB_RUNS_LINE, 911ULL, EMBED_NULL, "stdout", "two", 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     const unsigned int run = row_of(JOB_RUN_RUN, 0u);
     TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & JOB_RUN_SELECTED);
     job_runs_select_all();
@@ -286,29 +288,29 @@ void test_select_all_holds_each_line_of_the_displayed_run_until_a_press(void)
     (void)pressed(run + 1u);
     TEST_ASSERT_FALSE(job_runs_selected());
     TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & JOB_RUN_SELECTED);
-    reported(JOB_RUNS_ENDED, 911ULL, NULL, NULL, NULL, 0LL, 0);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    reported(JOB_RUNS_ENDED, 911ULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void test_a_run_past_the_lines_bound_lets_its_oldest_lines_go(void)
 {
     (void)alpha_chosen();
-    reported(JOB_RUNS_STARTED, 903ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    reported(JOB_RUNS_STARTED, 903ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
     char text[16];
     for (unsigned int at = 0u; at < LINES_MAX + 10u; at += 1u)
     {
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);
-        reported(JOB_RUNS_LINE, 903ULL, NULL, "stdout", text, 0LL, 0);
+        reported(JOB_RUNS_LINE, 903ULL, EMBED_NULL, "stdout", text, 0LL, 0);
         // The reports ring holds 256 in flight. This thread is also the view's thread, and thus it steps before the
         // ring fills
         if ((at % 200u) == 199u)
         {
-            (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+            (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
         }
     }
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     const unsigned int run = row_of(JOB_RUN_RUN, 0u);
     TEST_ASSERT_EQUAL_UINT(run + 1u + LINES_MAX, row_of(JOB_RUN_JOB, run + 1u));
     CLI_TEST_ASSERT_TEXT("10", row(run + 1u).text, row(run + 1u).text_length);
@@ -317,13 +319,13 @@ void test_a_run_past_the_lines_bound_lets_its_oldest_lines_go(void)
 void test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is(void)
 {
     (void)alpha_chosen();
-    reported(JOB_RUNS_STARTED, 700ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    reported(JOB_RUNS_STARTED, 700ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
     for (unsigned long long run = 1ULL; run <= JOB_RUNS_RETAINED + 2u; run += 1ULL)
     {
-        reported(JOB_RUNS_STARTED, run, "build/alpha", NULL, NULL, 0LL, 0);
-        reported(JOB_RUNS_ENDED, run, NULL, NULL, NULL, 0LL, 0);
+        reported(JOB_RUNS_STARTED, run, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
+        reported(JOB_RUNS_ENDED, run, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0LL, 0);
     }
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     unsigned int runs = 0u;
     for (unsigned int at = 0u; at < rows(); at += 1u)
     {
@@ -338,14 +340,14 @@ void test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_on
 void test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it(void)
 {
     (void)alpha_chosen();
-    reported(JOB_RUNS_STARTED, 904ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    reported(JOB_RUNS_STARTED, 904ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     const unsigned int before = rows();
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
-        reported(JOB_RUNS_LINE, 904ULL, NULL, "stdout", "line", 0LL, 0);
+        reported(JOB_RUNS_LINE, 904ULL, EMBED_NULL, "stdout", "line", 0LL, 0);
     }
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(before + 20u, rows());
     TEST_ASSERT_EQUAL_UINT(
         rows() - 5u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg, .scroll_top = before - 5u, .capacity = 5u));

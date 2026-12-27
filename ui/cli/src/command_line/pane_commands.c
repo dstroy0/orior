@@ -49,10 +49,10 @@ typedef struct
     int (*run)(const CliViewCommandsCfg *args, unsigned int which);
 } PaneCommand;
 
-// `text` as a notice, or the first line of the refusal of git where `text` is NULL. 1 where git did not refuse
+// `text` as a notice, or the first line of the refusal of git where `text` is EMBED_NULL. 1 where git did not refuse
 static int pane_noticed(const char *text)
 {
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         notice_post(&(NoticesCfg){.text = text, .failed = 0});
         return 1;
@@ -62,7 +62,7 @@ static int pane_noticed(const char *text)
     const unsigned long long first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = refusal,
                                                 .at = 0ULL, .size = length, .set = "\n");
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     mmgr_line_put_n(&line, refusal, first);
     (void)mmgr_line_finish(&line);
     notice_post(&(NoticesCfg){.text = said, .failed = 1});
@@ -84,7 +84,7 @@ static int pane_act(const CliViewCommandsCfg *args, unsigned int which)
     {
         notice_post(&(NoticesCfg){.text = command_line_message("changes.armed"), .failed = 0});
     }
-    return (answer != CLI_CHANGES_ACT_REFUSED) || pane_noticed(NULL);
+    return (answer != CLI_CHANGES_ACT_REFUSED) || pane_noticed(EMBED_NULL);
 }
 
 // the files taken go into a commit after each open view is on the disk, and Commit and Push pushes it too
@@ -108,18 +108,18 @@ static int pane_rolled(void)
     unsigned int count = 0u;
     while (EMBED_CALL(cli_changes.acted_file, CliGitChangesCfg, .at = count, .text_out = path))
     {
-        if (s_views.file_reread != NULL)
+        if (s_views.file_reread != EMBED_NULL)
         {
             s_views.file_reread(s_views.context, path);
         }
         count += 1u;
     }
-    if (EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = NULL) != 0ULL)
+    if (EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = EMBED_NULL) != 0ULL)
     {
-        return pane_noticed(NULL);
+        return pane_noticed(EMBED_NULL);
     }
     char words[64];
-    VerbaLinea line = {words, sizeof(words), 0ULL};
+    VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = (count == 1u) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
                       .out = &line,
@@ -153,7 +153,7 @@ int cli_pane_commands_step(void)
     {
         at += 1u;
     }
-    (void)pane_noticed((acted == CLI_CHANGES_ACTED_DONE) ? command_line_message(s_ids[at]) : NULL);
+    (void)pane_noticed((acted == CLI_CHANGES_ACTED_DONE) ? command_line_message(s_ids[at]) : EMBED_NULL);
     return 1;
 }
 
@@ -254,7 +254,7 @@ static int pane_snapshots(const CliViewCommandsCfg *args, unsigned int which)
 {
     (void)which;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = args->root,
                    .err_msg = &err_msg))
     {
@@ -302,13 +302,13 @@ static const PaneCommand s_tests[] = {
 static const PaneCommand s_builds[] = {
     {"update-snapshots", 0u, pane_snapshots},
 };
-#define CHANGES_COMMANDS (sizeof(s_changes) / sizeof(s_changes[0]))
-#define SEARCH_COMMANDS (sizeof(s_search) / sizeof(s_search[0]))
-#define GIT_COMMANDS (sizeof(s_git) / sizeof(s_git[0]))
-#define PROBLEMS_COMMANDS (sizeof(s_problems) / sizeof(s_problems[0]))
-#define PANELS_COMMANDS (sizeof(s_panels) / sizeof(s_panels[0]))
-#define TESTS_COMMANDS (sizeof(s_tests) / sizeof(s_tests[0]))
-#define BUILDS_COMMANDS (sizeof(s_builds) / sizeof(s_builds[0]))
+#define CHANGES_COMMANDS (EMBED_SIZEOF(s_changes) / EMBED_SIZEOF(s_changes[0]))
+#define SEARCH_COMMANDS (EMBED_SIZEOF(s_search) / EMBED_SIZEOF(s_search[0]))
+#define GIT_COMMANDS (EMBED_SIZEOF(s_git) / EMBED_SIZEOF(s_git[0]))
+#define PROBLEMS_COMMANDS (EMBED_SIZEOF(s_problems) / EMBED_SIZEOF(s_problems[0]))
+#define PANELS_COMMANDS (EMBED_SIZEOF(s_panels) / EMBED_SIZEOF(s_panels[0]))
+#define TESTS_COMMANDS (EMBED_SIZEOF(s_tests) / EMBED_SIZEOF(s_tests[0]))
+#define BUILDS_COMMANDS (EMBED_SIZEOF(s_builds) / EMBED_SIZEOF(s_builds[0]))
 
 // the command of `table`, `count` rows, that `args` names run: 1, or 0 where the table has none of the name
 static int pane_ran(const PaneCommand *table, unsigned long long count, const CliViewCommandsCfg *args)

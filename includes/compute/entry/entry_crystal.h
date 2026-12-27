@@ -121,9 +121,10 @@ extern "C"
         char *paths;
     } EntryZarrStore;
 
-    // The arrays of the zarr store at `root`, found by the zarr.json of each node. `axes`, where not NULL, names the
-    // axes of every array, as the source read takes them. The count is 0 where an array has chunks that no shard codes
-    // again (zarr_shard.c). 1, or 0 with the error set. The caller gives the cells back by entry_zarr_store_release
+    // The arrays of the zarr store at `root`, found by the zarr.json of each node. `axes`, where not EMBED_NULL, names
+    // the axes of every array, as the source read takes them. The count is 0 where an array has chunks that no shard
+    // codes again (zarr_shard.c). 1, or 0 with the error set. The caller gives the cells back by
+    // entry_zarr_store_release
     int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, EngineError *error);
 
     void entry_zarr_store_release(EntryZarrStore *store);
@@ -219,8 +220,8 @@ extern "C"
     // codes them on the host's threads (compression.h)
     CompressionFloorsJob entry_compression_floors(void);
 
-    // The slots of the device that hold the large floors of many crystals for one launch, or NULL where the program
-    // has no device (compression.h)
+    // The slots of the device that hold the large floors of many crystals for one launch, or EMBED_NULL where the
+    // program has no device (compression.h)
     const CompressionFloorsSlots *entry_compression_slots(void);
 
     // The bytes of the device that a lift or a lower takes at most for each lane
@@ -274,19 +275,19 @@ extern "C"
 
     // The stream decoded and lowered in one job of the device. The rebuilt samples cross out into `rebuilt`, a room of
     // the lanes of the extent. The count of the samples that differ from `lanes` goes in `*mismatches`, 0 where `lanes`
-    // is NULL. 1, or 0 with the error set
+    // is EMBED_NULL. 1, or 0 with the error set
     int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                           unsigned long long *mismatches, EngineError *error);
 
     // The samples `lanes` on the host lifted and encoded in one job of the device, the code in `stream`. `planes` is
     // entry_parent_planes of the parent's element, each plane a tower of its own. The stream's offsets and words lie
-    // in `cells`, the caller's, until its next encode into them. With NULL `cells` the encode counts the bytes of its
-    // code alone, on the host. `stream` then takes the bits and no words. 1, or 0 with the error set
+    // in `cells`, the caller's, until its next encode into them. With EMBED_NULL `cells` the encode counts the bytes of
+    // its code alone, on the host. `stream` then takes the bits and no words. 1, or 0 with the error set
     int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
 
-    // The sorted distinct keys of a wide element (kcr.h's ranks) and their count. The keys are NULL where the count
-    // passes KREP_RANKS_MOST
+    // The sorted distinct keys of a wide element (kcr.h's ranks) and their count. The keys are EMBED_NULL where the
+    // count passes KREP_RANKS_MOST
     typedef struct
     {
         unsigned long long *keys;
@@ -375,9 +376,9 @@ extern "C"
     // A crystal of a rule keeps the tower form, and a crystal of ranks keeps its own. `kept` takes the form that stays.
     // The caller sets the parent and the basis first, and seals after. 1, or 0 with the error set
     //
-    // `ahead`, where not NULL, holds the byte form that the caller coded ahead (compression_bytes_begun), and this call
-    // codes no byte form of its own. With NULL `cells` each form counts its bytes alone, and `stream` takes the bits
-    // and the form of the least, with no words
+    // `ahead`, where not EMBED_NULL, holds the byte form that the caller coded ahead (compression_bytes_begun), and
+    // this call codes no byte form of its own. With EMBED_NULL `cells` each form counts its bytes alone, and `stream`
+    // takes the bits and the form of the least, with no words
     int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms,
                           const EntryBytesAhead *ahead, CompressionCells *cells, EngineStream *stream,
                           unsigned int *kept, EngineError *error);
@@ -407,8 +408,8 @@ extern "C"
                         EngineSeal *seal, EngineError *error);
 
     // The crystal read back and checked against its seal. The seal's roots of the construction set check `side`,
-    // where not NULL. The samples `source` on the host, where not NULL, count the samples that differ.
-    // The rebuilt samples go in `rebuilt`, where not NULL, and else in a room that the call takes and gives back
+    // where not EMBED_NULL. The samples `source` on the host, where not EMBED_NULL, count the samples that differ.
+    // The rebuilt samples go in `rebuilt`, where not EMBED_NULL, and else in a room that the call takes and gives back
     int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
                              const unsigned short *source, unsigned short *rebuilt, EngineSampleRecord *record,
                              EngineError *error);
@@ -439,8 +440,8 @@ extern "C"
 
     // One source ingested into the crystal at `crystal`. The call reads, codes, seals and writes the source. It then
     // reads the crystal back, rebuilds it against the source, and writes its parent again where the parent has a
-    // bridge. `member` names the sample inside an archive, and is NULL for a source of its own. The crystal's folder
-    // is the caller's to make and to remove.
+    // bridge. `member` names the sample inside an archive, and is EMBED_NULL for a source of its own. The crystal's
+    // folder is the caller's to make and to remove.
     //
     // `lanes_most` is the most lanes one crystal of a shard may hold, 0 for no bound. An image of more goes into a grid
     // of tiles, each a crystal under it. `prefer` is what the coder favors among the forms. A caller that leaves it 0
@@ -469,7 +470,7 @@ extern "C"
     int entry_crystal_ingest(const EntryCrystalIngest *ingest);
 
     // The crystal at `crystal` read, checked against its seal and rebuilt to its lanes. `head` takes its head words
-    // with no stream. `side`, where not NULL, takes the members and side bytes of the construction set beside the
+    // with no stream. `side`, where not EMBED_NULL, takes the members and side bytes of the construction set beside the
     // crystal, which the seal checks too. The caller gives them back by engine_side_release
     int entry_crystal_loaded(const char *crystal, EngineStream *head, unsigned short **volume, EngineSignum *root,
                              EngineSideBytes *side, EngineSampleRecord *record, EngineError *error);
@@ -500,15 +501,16 @@ extern "C"
     // seal as it writes. 1, or 0 with the error set, also where the parent's format has no bridge
     int entry_parent_listed(const char *crystal, EntryParentFile each, void *context, EngineError *error);
 
-    // The parent's members of an open view written under `folder`, each name kept inside it. `heard`, where not NULL,
-    // takes the word of each member once its file is whole
+    // The parent's members of an open view written under `folder`, each name kept inside it. `heard`, where not
+    // EMBED_NULL, takes the word of each member once its file is whole
     int entry_parent_filed(const EngineView *view, const char *folder, const EntryFileHeard *heard, EngineError *error);
 
 #define ENTRY_SHARD_SUFFIX ".ksh"
 
     // The count of image units at `source`, into `count`. A shard keeps a crystal of each image. An image whose lanes
     // pass a `lanes_most` not 0 has a crystal for each tile, and then `tiled` takes 1. A TIFF array counts 1 only
-    // where it goes as a grid. `axes`, where not NULL, is the axes word of -a, and it names the axes of a TIFF grid.
+    // where it goes as a grid. `axes`, where not EMBED_NULL, is the axes word of -a, and it names the axes of a TIFF
+    // grid.
     //
     // The count is 0 where no shard holds the source. A source of two or more, or of a tiled image, goes into a shard
     // (ksh.h). 1, or 0 with the error set
@@ -525,9 +527,9 @@ extern "C"
     int entry_shard_ingest(const EntryCrystalIngest *ingest);
 
     // One tile of a grid as entry_tiles_each reads it: the tile's place, the count of tiles, and its head. `lanes`
-    // holds its lanes in a temporary cell that the call gives back after the return. `lanes` is NULL for a tile of one
-    // value throughout, which a shard keeps in its construction set alone. 1 goes on to the next tile, and 0 stops the
-    // read
+    // holds its lanes in a temporary cell that the call gives back after the return. `lanes` is EMBED_NULL for a tile
+    // of one value throughout, which a shard keeps in its construction set alone. 1 goes on to the next tile, and 0
+    // stops the read
     typedef int (*EntryTileRead)(void *context, unsigned long long tile, unsigned long long tiles,
                                  const EngineStream *head, unsigned short *lanes);
 
@@ -537,10 +539,10 @@ extern "C"
     int entry_tiles_each(const EntryCrystalIngest *ingest, EntryTileRead each, void *context);
 
     // The shard at `shard` read, each crystal checked against its seal and rebuilt, and the parent written again and
-    // checked against its CRC-32 and bytes. Where `folder` is not NULL the parent goes there by its name. `heard`,
-    // where not NULL, takes the word of each piece as it reaches the file. On a device, the tiles of a grid load in
-    // batches under `lanes_most`, the budget in lanes at ENTRY_TILE_LANE_BYTES each. The record's root is the root of
-    // the crystals' roots. 1, or 0 with the error set
+    // checked against its CRC-32 and bytes. Where `folder` is not EMBED_NULL the parent goes there by its name.
+    // `heard`, where not EMBED_NULL, takes the word of each piece as it reaches the file. On a device, the tiles of a
+    // grid load in batches under `lanes_most`, the budget in lanes at ENTRY_TILE_LANE_BYTES each. The record's root is
+    // the root of the crystals' roots. 1, or 0 with the error set
     int entry_shard_filed(const char *shard, const char *folder, const EntryFileHeard *heard,
                           unsigned long long lanes_most, EngineSampleRecord *record, EngineError *error);
 

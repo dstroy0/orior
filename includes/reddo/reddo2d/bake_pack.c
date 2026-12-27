@@ -67,11 +67,12 @@ static unsigned int pack_taken(Pack *pack, const Bake *bake, unsigned int side)
 {
     // The count of the frames widens before the product. The orders and the skylines of REDDO2D_PAGES pages of a side
     // of 65535 at most fit a size
-    const unsigned long long orders = (((unsigned long long)bake->frames_count * sizeof(BakeOrder)) + 7ULL) & ~7ULL;
-    const unsigned long long slots = SKYLINE_SLOTS(side) * sizeof(embed_u16);
+    const unsigned long long orders =
+        (((unsigned long long)bake->frames_count * EMBED_SIZEOF(BakeOrder)) + 7ULL) & ~7ULL;
+    const unsigned long long slots = SKYLINE_SLOTS(side) * EMBED_SIZEOF(embed_u16);
     pack->cell = g_platform_guard->temporary_buf_alloc((embed_word)((2ULL * orders) + (3ULL * slots * REDDO2D_PAGES)),
                                                        bake->args->owner);
-    if (pack->cell == NULL)
+    if (pack->cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -176,7 +177,7 @@ static embed_i32 pack_pivot(float place, embed_i32 *fixed)
 // REDDO2D_CHAIN_BYTES
 static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, Reddo2dAtlasRegion *region)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0u, .bytes = sizeof(Reddo2dAtlasRegion));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0u, .bytes = EMBED_SIZEOF(Reddo2dAtlasRegion));
     VerbaLinea line = mmgr_line_over(region->name, REDDO2D_CHAIN_BYTES);
     mmgr_line_put(&line, bake->skeleton->name);
     if (frame->animation != REDDO2D_NONE)
@@ -228,7 +229,7 @@ static unsigned int pack_page_put(Bake *bake, const Pack *pack, unsigned int pag
     raster->height = pack->extent[page][1u];
     // the width of a page widens to a size, and the pixels of a page fit a size
     EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels, .val = 0u,
-               .bytes = (embed_word)raster->width * raster->height * sizeof(Color));
+               .bytes = (embed_word)raster->width * raster->height * EMBED_SIZEOF(Color));
     bake->companions = 0u;
     unsigned int answer = bake_page_drawn(bake, page, raster);
     if (answer == REDDO2D_READ)
@@ -269,7 +270,7 @@ static unsigned int pack_atlas_made(Bake *bake, const Pack *pack)
     for (unsigned int page = 0u; page < pack->pages; page += 1u)
     {
         Reddo2dAtlasPage *const record = &atlas->pages[page];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = sizeof(*record));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = EMBED_SIZEOF(*record));
         if (pack_page_named(bake, page, record->name) == 0u)
         {
             return REDDO2D_TEXT_LONG;
@@ -293,9 +294,9 @@ static unsigned int pack_atlas_made(Bake *bake, const Pack *pack)
         }
     }
     // the widest page widens to a size, and the pixels of the largest page fit a size
-    Raster raster = {.pixels = g_platform_guard->temporary_buf_alloc((embed_word)widest * tallest * sizeof(Color),
+    Raster raster = {.pixels = g_platform_guard->temporary_buf_alloc((embed_word)widest * tallest * EMBED_SIZEOF(Color),
                                                                      bake->args->owner)};
-    if (raster.pixels == NULL)
+    if (raster.pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -318,8 +319,8 @@ unsigned int bake_packed(Bake *bake)
     {
         return answer;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pack.orders, .bytes = sizeof(BakeOrder), .scratch = pack.scratch,
-                     .count = bake->frames_count, .order = pack_order);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pack.orders, .bytes = EMBED_SIZEOF(BakeOrder),
+                     .scratch = pack.scratch, .count = bake->frames_count, .order = pack_order);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < bake->frames_count); at += 1u)
     {
         const BakeOrder *const order = &pack.orders[at];

@@ -53,13 +53,13 @@ typedef struct
     unsigned int theirs_index;
 } NotebookMergeCtx;
 
-// the text member `key` of `cell` in `json`, NULL where it has none
+// the text member `key` of `cell` in `json`, EMBED_NULL where it has none
 EMBED_INLINE const char *command_line_member_text(const NotebookMergeCtx *args)
 {
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                          .object = args->cell, .name = args->key),
-                      .length_pointer = NULL);
+                      .length_pointer = EMBED_NULL);
 }
 
 // a line's end put after `out` where what it holds from `begun` on does not end in one
@@ -83,9 +83,9 @@ EMBED_INLINE void cli_output_written(const NotebookMergeCtx *args)
                                          .object = output, .name = "data");
     const char *displayed =
         EMBED_CALL(command_line_member_text, NotebookMergeCtx, .json = json, .cell = output, .key = "text");
-    displayed = (displayed != NULL) ? displayed
-                                    : EMBED_CALL(command_line_member_text, NotebookMergeCtx, .json = json, .cell = data,
-                                                 .key = "text/plain");
+    displayed = (displayed != EMBED_NULL) ? displayed
+                                          : EMBED_CALL(command_line_member_text, NotebookMergeCtx, .json = json,
+                                                       .cell = data, .key = "text/plain");
     const char *const evalue =
         EMBED_CALL(command_line_member_text, NotebookMergeCtx, .json = json, .cell = output, .key = "evalue");
     const char *const ename =
@@ -93,17 +93,17 @@ EMBED_INLINE void cli_output_written(const NotebookMergeCtx *args)
     const char *const typed =
         EMBED_CALL(command_line_member_text, NotebookMergeCtx, .json = json, .cell = output, .key = "output_type");
     mmgr_line_put(args->out, "## ");
-    mmgr_line_put(args->out, (typed != NULL) ? typed : "output");
-    if ((displayed != NULL) || (evalue != NULL))
+    mmgr_line_put(args->out, (typed != EMBED_NULL) ? typed : "output");
+    if ((displayed != EMBED_NULL) || (evalue != EMBED_NULL))
     {
         mmgr_line_ch(args->out, '\n');
-        if (displayed != NULL)
+        if (displayed != EMBED_NULL)
         {
             mmgr_line_put(args->out, displayed);
         }
         else
         {
-            mmgr_line_put(args->out, (ename != NULL) ? ename : "error");
+            mmgr_line_put(args->out, (ename != EMBED_NULL) ? ename : "error");
             mmgr_line_put(args->out, ": ");
             mmgr_line_put(args->out, evalue);
         }
@@ -135,7 +135,7 @@ EMBED_INLINE void cli_cell_written(const NotebookMergeCtx *args)
     mmgr_line_put(args->out, "# cell ");
     mmgr_line_decimal(args->out, args->index, 1u);
     mmgr_line_put(args->out, " (");
-    mmgr_line_put(args->out, (named != NULL) ? named : "code");
+    mmgr_line_put(args->out, (named != EMBED_NULL) ? named : "code");
     mmgr_line_put(args->out, ")\n");
     unsigned long long length = 0ULL;
     const char *const source = EMBED_CALL(cli_notebook_json_cell_internal.source, CliNotebookJsonCellCtx,
@@ -188,10 +188,10 @@ EMBED_INLINE unsigned int cli_lines_split(const NotebookMergeCtx *args)
     const char *at = args->text;
     while ((at < (args->text + args->length)) && (count < CLI_NOTEBOOK_LINES))
     {
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const char *const next = EMBED_CALL(cli_notebook_at_internal.line, CliNotebookAtCtx, .at = at,
                                             .end = args->text + args->length, .stop = &stop);
-        if (args->lines != NULL)
+        if (args->lines != EMBED_NULL)
         {
             args->lines[count][0] = at;
             args->lines[count][1] = stop;
@@ -221,14 +221,14 @@ EMBED_INLINE int cli_alike(const NotebookMergeCtx *args)
         return 1;
     }
     const unsigned int left =
-        EMBED_CALL(cli_lines_split, NotebookMergeCtx, .text = left_text, .length = left_length, .lines = NULL);
+        EMBED_CALL(cli_lines_split, NotebookMergeCtx, .text = left_text, .length = left_length, .lines = EMBED_NULL);
     const unsigned int right =
-        EMBED_CALL(cli_lines_split, NotebookMergeCtx, .text = right_text, .length = right_length, .lines = NULL);
+        EMBED_CALL(cli_lines_split, NotebookMergeCtx, .text = right_text, .length = right_length, .lines = EMBED_NULL);
     const char *(*const lines)[2] =
         ((left != 0u) && (right != 0u))
-            ? g_platform_guard->temporary_buf_alloc(((left + right) * sizeof(*lines)) + right, g_notebook_owner)
-            : NULL;
-    if (lines == NULL)
+            ? g_platform_guard->temporary_buf_alloc(((left + right) * EMBED_SIZEOF(*lines)) + right, g_notebook_owner)
+            : EMBED_NULL;
+    if (lines == EMBED_NULL)
     {
         return 0;
     }
@@ -269,12 +269,12 @@ EMBED_INLINE int cli_same_cell(const NotebookMergeCtx *args)
     const char *const left = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = one, .name = "id"),
-                                        .length_pointer = NULL);
+                                        .length_pointer = EMBED_NULL);
     const char *const right = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = json, .object = other, .name = "id"),
-                                         .length_pointer = NULL);
-    if ((left != NULL) && (right != NULL))
+                                         .length_pointer = EMBED_NULL);
+    if ((left != EMBED_NULL) && (right != EMBED_NULL))
     {
         return cellul.eq(&(CatenaFinitaCfg){.src = left, .other = right, .cap = POOL_BYTES});
     }
@@ -360,7 +360,7 @@ EMBED_INLINE unsigned int cli_cells(const NotebookMergeCtx *args)
                                  : JSON_NONE;
          (cell != JSON_NONE) && (count < CLI_NOTEBOOK_CELLS); cell = json->node[cell].next)
     {
-        if (args->cells != NULL)
+        if (args->cells != EMBED_NULL)
         {
             args->cells[count] = cell;
         }
@@ -565,16 +565,16 @@ EMBED_INLINE void cli_base_entry(const NotebookMergeCtx *args)
 unsigned int cli_notebook_merge(const CliNotebookCfg *args)
 {
     const unsigned int bases =
-        EMBED_CALL(cli_cells, NotebookMergeCtx, .json = args->json, .book = args->base, .cells = NULL);
+        EMBED_CALL(cli_cells, NotebookMergeCtx, .json = args->json, .book = args->base, .cells = EMBED_NULL);
     const unsigned int our_count =
-        EMBED_CALL(cli_cells, NotebookMergeCtx, .json = args->json, .book = args->ours, .cells = NULL);
+        EMBED_CALL(cli_cells, NotebookMergeCtx, .json = args->json, .book = args->ours, .cells = EMBED_NULL);
     const unsigned int their_count =
-        EMBED_CALL(cli_cells, NotebookMergeCtx, .json = args->json, .book = args->theirs, .cells = NULL);
+        EMBED_CALL(cli_cells, NotebookMergeCtx, .json = args->json, .book = args->theirs, .cells = EMBED_NULL);
     const unsigned long long wider = ((our_count > their_count) ? our_count : their_count) + 1ULL;
     const unsigned long long lists = (3ULL * bases) + our_count + their_count;
-    unsigned int *const cell =
-        g_platform_guard->temporary_buf_alloc((lists + ((bases + 1ULL) * wider)) * sizeof(*cell), g_notebook_owner);
-    if (cell == NULL)
+    unsigned int *const cell = g_platform_guard->temporary_buf_alloc(
+        (lists + ((bases + 1ULL) * wider)) * EMBED_SIZEOF(*cell), g_notebook_owner);
+    if (cell == EMBED_NULL)
     {
         return JSON_NONE;
     }

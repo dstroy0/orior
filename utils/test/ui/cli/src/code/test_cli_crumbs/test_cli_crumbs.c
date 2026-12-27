@@ -37,13 +37,13 @@ void setUp(void)
     cli_unity_begun();
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
-                                .size = sizeof(s_text) - 1u, .shape = &shape));
-    EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = NULL);
+                                .size = EMBED_SIZEOF(s_text) - 1u, .shape = &shape));
+    EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = EMBED_NULL);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .path = NULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .path = EMBED_NULL);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
@@ -96,7 +96,7 @@ void test_a_line_before_the_first_declaration_lists_none(void)
 
 void test_no_key_lists_the_folders_and_the_file_alone(void)
 {
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = "top.txt", .line = 0ULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = EMBED_NULL, .path = "top.txt", .line = 0ULL);
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u));
     crumb_is(0u, CLI_CRUMB_FILE, "top.txt");
 }
@@ -133,7 +133,7 @@ void test_the_menu_of_a_folder_lists_its_entries_each_running_file_open_with_its
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     cli_unity_file(tree, "src/code/a.py", "x");
     cli_unity_file(tree, "src/code/b.py", "x");
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = s_path, .line = 0ULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = EMBED_NULL, .path = s_path, .line = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .root = tree, .at = 1u));
     TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     menu_row_is(0u, "a.py", "file-open", "src/code/a.py");

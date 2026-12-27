@@ -49,7 +49,7 @@ static const ExportNote s_notes[] = {
      "Fast, small (default)"},
     {EXPORT_VIDEO, EXPORT_AT(audio), 0.0, 1.0, "PCM, 44.1 kHz, 16-bit, stereo"},
 };
-#define EXPORT_NOTES ((unsigned int)(sizeof(s_notes) / sizeof(s_notes[0])))
+#define EXPORT_NOTES ((unsigned int)(EMBED_SIZEOF(s_notes) / EMBED_SIZEOF(s_notes[0])))
 // the least Smoothing and the most one that have a linear filter, and the percent of each step
 #define EXPORT_LINEAR_LEAST 1.0
 #define EXPORT_LINEAR_MOST 10.0
@@ -130,13 +130,13 @@ static unsigned int export_word(const Reddo2dExportSettings *settings, const Exp
     {
         return export_derived(settings, row->derived);
     }
-    if (row->values == NULL)
+    if (row->values == EMBED_NULL)
     {
         return export_whole(settings, row->place);
     }
     const double number = *(const double *)(const void *)((const unsigned char *)settings + row->place);
     unsigned int word = 0u;
-    for (unsigned int at = 1u; (at < EXPORT_WORDS) && (row->words[at] != NULL); at += 1u)
+    for (unsigned int at = 1u; (at < EXPORT_WORDS) && (row->words[at] != EMBED_NULL); at += 1u)
     {
         word = (row->values[at] <= number) ? at : word;
     }
@@ -157,7 +157,7 @@ static void *export_place(Reddo2dExportSettings *settings, const ExportRow *row)
 
 const char *r2d_skeleton_export_format(const R2dSkeletonExportCfg *args)
 {
-    return (args->format < REDDO2D_FORMATS) ? s_formats[args->format] : NULL;
+    return (args->format < REDDO2D_FORMATS) ? s_formats[args->format] : EMBED_NULL;
 }
 
 unsigned int r2d_skeleton_export_rows(const R2dSkeletonExportCfg *args)
@@ -212,7 +212,7 @@ void r2d_skeleton_export_placed(const R2dSkeletonExportCfg *args)
 
 const char *r2d_skeleton_export_word(const R2dSkeletonExportCfg *args)
 {
-    return (args->word < EXPORT_WORDS) ? export_row(args->at)->words[args->word] : NULL;
+    return (args->word < EXPORT_WORDS) ? export_row(args->at)->words[args->word] : EMBED_NULL;
 }
 
 unsigned int r2d_skeleton_export_chosen(const R2dSkeletonExportCfg *args)
@@ -231,7 +231,7 @@ static void export_word_put(Reddo2dExportSettings *settings, const ExportRow *ro
             export_derive(settings, row->derived);
         }
     }
-    else if (row->values != NULL)
+    else if (row->values != EMBED_NULL)
     {
         *(double *)place = row->values[word];
     }
@@ -244,7 +244,8 @@ static void export_word_put(Reddo2dExportSettings *settings, const ExportRow *ro
 void r2d_skeleton_export_chose(const R2dSkeletonExportCfg *args)
 {
     const ExportRow *const row = export_row(args->at);
-    if ((row->form == R2D_SKELETON_EXPORT_CHOICE) && (args->word < EXPORT_WORDS) && (row->words[args->word] != NULL))
+    if ((row->form == R2D_SKELETON_EXPORT_CHOICE) && (args->word < EXPORT_WORDS) &&
+        (row->words[args->word] != EMBED_NULL))
     {
         export_word_put(args->settings, row, args->word);
     }
@@ -304,8 +305,8 @@ void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args)
     if (row->form == R2D_SKELETON_EXPORT_CHOICE)
     {
         const unsigned int word = export_word(settings, row);
-        const char *const text = (word < EXPORT_WORDS) ? row->words[word] : NULL;
-        mmgr_line_put(&line, (text != NULL) ? text : "");
+        const char *const text = (word < EXPORT_WORDS) ? row->words[word] : EMBED_NULL;
+        mmgr_line_put(&line, (text != EMBED_NULL) ? text : "");
     }
     else if (row->form == R2D_SKELETON_EXPORT_NUMBER)
     {
@@ -386,7 +387,7 @@ void r2d_skeleton_export_pressed(const R2dSkeletonExportCfg *args)
     {
         // each choice of the table has a word, and the turn thus ends
         unsigned int word = (export_word(args->settings, row) + 1u) % EXPORT_WORDS;
-        while (row->words[word] == NULL)
+        while (row->words[word] == EMBED_NULL)
         {
             word = (word + 1u) % EXPORT_WORDS;
         }
@@ -483,11 +484,11 @@ static int export_list_typed(const R2dSkeletonExportCfg *args, const ExportRow *
     void *const place = export_place(args->settings, row);
     if (row->form == R2D_SKELETON_EXPORT_NUMBERS)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = numbers, .bytes = sizeof(numbers));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = numbers, .bytes = EMBED_SIZEOF(numbers));
     }
     else
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = texts, .bytes = sizeof(texts));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = texts, .bytes = EMBED_SIZEOF(texts));
     }
     *(unsigned int *)(void *)((unsigned char *)args->settings + row->count_place) = count;
     return 1;

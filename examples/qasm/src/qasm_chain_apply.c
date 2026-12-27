@@ -7,12 +7,12 @@
 
 long qasm_chain_apply_two(QasmChain *chain, const void *gate, unsigned int site, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (gate != NULL) && (site < chain->sites) &&
-                       ((site + 1u) < chain->sites),
+    if (QASM_CHECK((chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (gate != EMBED_NULL) &&
+                       (site < chain->sites) && ((site + 1u) < chain->sites),
                    chain, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
@@ -29,7 +29,7 @@ long qasm_chain_apply_two(QasmChain *chain, const void *gate, unsigned int site,
     QasmMatrix reduced_rows = QASM_MATRIX_EMPTY;
     QasmMatrix fresh[4] = {QASM_MATRIX_EMPTY, QASM_MATRIX_EMPTY, QASM_MATRIX_EMPTY, QASM_MATRIX_EMPTY};
     QasmElement term;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = sizeof(term), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &term, .bytes = EMBED_SIZEOF(term), .val = 0);
     long status = 0L;
     for (unsigned int pair = 0u; (status == 0L) && (pair < 4u); pair += 1u)
     {
@@ -106,11 +106,12 @@ long qasm_chain_apply_two(QasmChain *chain, const void *gate, unsigned int site,
 
 long qasm_chain_amplitude(const QasmChain *chain, const unsigned char *bits, void *amplitude, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    int ok = (chain != NULL) && (chain->tensors != NULL) && (bits != NULL) && (amplitude != NULL);
+    int ok =
+        (chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (bits != EMBED_NULL) && (amplitude != EMBED_NULL);
     for (unsigned int site = 0u; (ok != 0) && (site < chain->sites); site += 1u)
     {
         ok = (bits[site] <= 1u);
@@ -158,12 +159,13 @@ static long qasm_chain_lens_term(const QasmMatrix *sigma_out, const QasmMatrix *
 
 long qasm_chain_expectation(const QasmChain *chain, const void *operators, void *value, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (operators != NULL) && (value != NULL), chain, error,
-                   ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (operators != EMBED_NULL) &&
+                       (value != EMBED_NULL),
+                   chain, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
@@ -217,12 +219,12 @@ long qasm_chain_expectation(const QasmChain *chain, const void *operators, void 
 
 long qasm_chain_norm(const QasmChain *chain, void *norm, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (norm != NULL), chain, error, ENGINE_ERROR_REQUEST) ==
-        0)
+    if (QASM_CHECK((chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (norm != EMBED_NULL), chain, error,
+                   ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
@@ -231,7 +233,7 @@ long qasm_chain_norm(const QasmChain *chain, void *norm, EngineError *error)
     const embed_word count = 4u * (embed_word)chain->sites;
     unsigned char *const identities = (unsigned char *)platform_cell_cleared(
         count, field->element_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (QASM_CHECK(identities != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
+    if (QASM_CHECK(identities != EMBED_NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
@@ -254,15 +256,16 @@ long qasm_chain_norm(const QasmChain *chain, void *norm, EngineError *error)
 unsigned int qasm_chain_bond(const QasmChain *chain, unsigned int site)
 {
     // site is tested below the sites first. Site + 1 cannot wrap
-    const int inside =
-        (chain != NULL) && (chain->tensors != NULL) && (site < chain->sites) && ((site + 1u) < chain->sites);
+    const int inside = (chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (site < chain->sites) &&
+                       ((site + 1u) < chain->sites);
     return inside ? chain->tensors[2u * site].columns : 0u;
 }
 
 unsigned long long qasm_chain_elements(const QasmChain *chain)
 {
     unsigned long long count = 0ULL;
-    for (unsigned int site = 0u; (chain != NULL) && (chain->tensors != NULL) && (site < chain->sites); site += 1u)
+    for (unsigned int site = 0u; (chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) && (site < chain->sites);
+         site += 1u)
     {
         const QasmMatrix *const sigma = &chain->tensors[2u * site];
         // both bonds widen to unsigned long long exactly before they multiply
@@ -273,12 +276,12 @@ unsigned long long qasm_chain_elements(const QasmChain *chain)
 
 long qasm_chain_seal(const QasmChain *chain, unsigned char *signum, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (chain->field == qasm_field_of_numbers()) &&
-                       (signum != NULL),
+    if (QASM_CHECK((chain != EMBED_NULL) && (chain->tensors != EMBED_NULL) &&
+                       (chain->field == qasm_field_of_numbers()) && (signum != EMBED_NULL),
                    chain, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
@@ -291,13 +294,13 @@ long qasm_chain_seal(const QasmChain *chain, unsigned char *signum, EngineError 
         const embed_word count = (embed_word)matrix->rows * matrix->columns;
         for (embed_word index = 0u; index < count; index += 1u)
         {
-            total += qasm_number_bytes(&((const QasmNumber *)(const void *)matrix->elements)[index], NULL);
+            total += qasm_number_bytes(&((const QasmNumber *)(const void *)matrix->elements)[index], EMBED_NULL);
         }
     }
     // a chain whose every bond fell to rank 0 contains no entries and seals an empty stream, as the Python digests one
     unsigned char *const bytes = (unsigned char *)platform_cell_taken(
         (total > 0u) ? total : 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (QASM_CHECK(bytes != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
+    if (QASM_CHECK(bytes != EMBED_NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }

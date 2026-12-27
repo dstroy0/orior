@@ -22,7 +22,7 @@
 // the interface's part of the rings block
 #define REACH_RING_SHIFT 6u
 #define REACH_RING_SLOTS (1u << REACH_RING_SHIFT)
-#define REACH_RING_BYTES ((unsigned long long)REACH_RING_SLOTS * sizeof(EmbedTicketRingSlot))
+#define REACH_RING_BYTES ((unsigned long long)REACH_RING_SLOTS * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 typedef struct ReachMenuCfg ReachMenuCfg;
 typedef struct ReachCfg ReachCfg;
@@ -49,8 +49,8 @@ typedef struct
 } ReachAnswer;
 
 // what a window stores for the command line: its process `process`, and the tree `root` that it has open, none where it
-// is NULL. Also its interface's `address` and `key`. The call stores them in `home`, in a file that only the reader can
-// read. 1, or 0 with why
+// is EMBED_NULL. Also its interface's `address` and `key`. The call stores them in `home`, in a file that only the
+// reader can read. 1, or 0 with why
 int reach_store_in(const ReachCfg *args);
 // the same of this window, in orior's home. It answers as reach_store_in does
 int reach_store(const ReachCfg *args);

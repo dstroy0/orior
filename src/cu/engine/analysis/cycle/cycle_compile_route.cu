@@ -31,7 +31,7 @@ static int cycle_program_add(const CycleCompiledProgram *program)
     return 1;
 }
 
-// the program of this process whose source is the `length` bytes at `text`, else NULL
+// the program of this process whose source is the `length` bytes at `text`, else EMBED_NULL
 static CycleCompiledProgram *cycle_program_found(const char *text, unsigned long long length)
 {
     for (unsigned long long at = 0ULL; at < s_cycle_program_count; at += 1ULL)
@@ -42,7 +42,7 @@ static CycleCompiledProgram *cycle_program_found(const char *text, unsigned long
             return program;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The program found in this process by its text, else in the cache, else built and cached in both. Then the call loads
@@ -55,7 +55,7 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
 {
     const char *const type = (ptx != 0) ? "PTX" : ((lto != 0) ? "LTO-IR" : "relocatable cubin");
     CycleCompiledProgram *const held = cycle_program_found(text, length);
-    if (held != NULL)
+    if (held != EMBED_NULL)
     {
         held->holders += 1ULL;
         record->kernel = held->kernel;
@@ -74,7 +74,7 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
         return 1;
     }
     // the cubin that the cache of the device holds for this source, a cell of the temporary tier as a CycleImage is
-    CycleImage cubin = {NULL, 0ULL};
+    CycleImage cubin = {EMBED_NULL, 0ULL};
     const int found = platform_device_image_found(text, length, &cubin.bytes, &cubin.count);
     unsigned long long object_bytes = 0ULL;
     unsigned long long compile_nanoseconds = 0ULL;
@@ -83,7 +83,7 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
     {
         const unsigned long long began = platform_clock_ns();
         // PTX goes to nvJitLink as its text with the NUL that ends it
-        CycleImage object = {NULL, 0ULL};
+        CycleImage object = {EMBED_NULL, 0ULL};
         const int compiled_ok = (ptx != 0) ? cycle_image_taken(&object, text, length + 1ULL)
                                            : cycle_program_compile(text, "cycle_program.cu", lane_target->major,
                                                                    lane_target->minor, lto, report, &object);
@@ -96,28 +96,28 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
         // the monotonic clock never runs back
         compile_nanoseconds = compiled - began;
         link_nanoseconds = linked - compiled;
-        if (cubin.bytes != NULL)
+        if (cubin.bytes != EMBED_NULL)
         {
             platform_device_image_kept(text, length, cubin.bytes, cubin.count);
         }
     }
     CycleCompiledProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     program.holders = 1ULL;
     program.length = length;
     // the source the process keeps to find the program by, in a movable cell
     program.source = cycle_source_cell(text, length);
-    const int loaded = (cubin.bytes != NULL) && (program.source != NULL) &&
+    const int loaded = (cubin.bytes != EMBED_NULL) && (program.source != EMBED_NULL) &&
                        platform_device_library_loaded(cubin.bytes, &program.library) &&
                        platform_device_library_kernel(program.library, "cycle_program", &program.kernel) &&
                        cycle_program_add(&program);
     const unsigned long long cubin_bytes = cubin.count;
-    const int had_cubin = cubin.bytes != NULL;
+    const int had_cubin = cubin.bytes != EMBED_NULL;
     cycle_image_ended(&cubin);
     if (!loaded)
     {
         platform_movable_released(program.source, platform_place_g_program_owner);
-        if (program.library != NULL)
+        if (program.library != EMBED_NULL)
         {
             platform_device_library_unloaded(program.library);
         }
@@ -207,7 +207,7 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
 // unloads it
 void cycle_program_release(void *kernel)
 {
-    for (unsigned long long at = 0ULL; (kernel != NULL) && (at < s_cycle_program_count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (kernel != EMBED_NULL) && (at < s_cycle_program_count); at += 1ULL)
     {
         CycleCompiledProgram *const program = &s_cycle_programs[at];
         if (program->kernel == kernel)
@@ -221,9 +221,9 @@ void cycle_program_release(void *kernel)
                 const unsigned long long after = s_cycle_program_count - at - 1ULL;
                 (((const unsigned char *)(program) <= (const unsigned char *)(program + 1))
                      ? EMBED_CALL(memor.move_down, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (embed_word)(after * sizeof(CycleCompiledProgram)))
+                                  .bytes = (embed_word)(after * EMBED_SIZEOF(CycleCompiledProgram)))
                      : EMBED_CALL(memor.move_up, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (embed_word)(after * sizeof(CycleCompiledProgram))));
+                                  .bytes = (embed_word)(after * EMBED_SIZEOF(CycleCompiledProgram))));
                 s_cycle_program_count -= 1ULL;
             }
             break;
@@ -238,8 +238,8 @@ static TargetInfo cycle_target_info(const CycleTarget *lane_target)
     return TargetInfo{lane_target->hash,
                       lane_target->major,
                       lane_target->minor,
-                      (compiler != NULL) ? compiler->major : 0,
-                      (compiler != NULL) ? compiler->minor : 0,
+                      (compiler != EMBED_NULL) ? compiler->major : 0,
+                      (compiler != EMBED_NULL) ? compiler->minor : 0,
                       cycle_prelude()};
 }
 
@@ -267,15 +267,15 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
     const unsigned int ptx_places = record->places;
     const embed_word ptx_frame = attributes.local_bytes;
     CodeGenerator *const generator = code_generator("c.krs");
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(report) : NULL;
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(report) : EMBED_NULL;
     const unsigned long long began = platform_clock_ns();
     const TargetInfo target = cycle_target_info(lane_target);
     unsigned int source_places = 0u;
     unsigned int source_live = 0u;
     PlatformText source;
     platform_text_begun(&source, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const int wrote =
-        (rules != NULL) && generator->program(layout, &target, target.prelude, &source, &source_places, &source_live);
+    const int wrote = (rules != EMBED_NULL) &&
+                      generator->program(layout, &target, target.prelude, &source, &source_places, &source_live);
     // the monotonic clock never runs back
     const unsigned long long written = platform_clock_ns() - began;
     const int built = wrote && cycle_program_load(layout, record, lane_target, platform_text_bytes(&source),
@@ -303,7 +303,7 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
     {
         char character[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(character, sizeof(character));
+            VerbaLinea buffer_line = mmgr_line_over(character, EMBED_SIZEOF(character));
             mmgr_line_put(&buffer_line, "a ");
             mmgr_line_decimal(&buffer_line, source_frame, 1u);
             mmgr_line_put(&buffer_line, "-byte frame");
@@ -368,7 +368,7 @@ static int cycle_codegen_written_before(const char *text, unsigned long long len
 }
 
 // a report on stderr of how the device read a ruleset: `head`, the ruleset's `name`, `how`, and `why` in brackets
-// where it is not NULL
+// where it is not EMBED_NULL
 static void cycle_codegen_read_noted(const char *head, const char *name, const char *how, const char *why)
 {
     EngineNote engine_note;
@@ -376,7 +376,7 @@ static void cycle_codegen_read_noted(const char *head, const char *name, const c
     mmgr_line_put(&engine_note.line, head);
     mmgr_line_put(&engine_note.line, name);
     mmgr_line_put(&engine_note.line, how);
-    if (why != NULL)
+    if (why != EMBED_NULL)
     {
         mmgr_line_put(&engine_note.line, " (");
         mmgr_line_put(&engine_note.line, why);
@@ -419,9 +419,9 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
         return 1;
     }
     AsmPrinterRuleset text_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = EMBED_SIZEOF(text_rules), .val = 0);
     char error_text[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     PlatformText written;
     platform_text_begun(&written, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     ScheduleCosts costs;
@@ -429,19 +429,20 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
     s_cycle_codegen_depth += 1;
     const int built = asm_printer_ruleset_build(rules, target, header, &text_rules, &error);
     // the ruleset's file read on the device as well, and the device's built from where it is the host's as read
-    Ruleset *const device_read = (Ruleset *)platform_cell_cleared(1ULL, sizeof(Ruleset), platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_TEMPORARY);
-    if (device_read != NULL)
+    Ruleset *const device_read = (Ruleset *)platform_cell_cleared(
+        1ULL, EMBED_SIZEOF(Ruleset), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (device_read != EMBED_NULL)
     {
         device_read->schema = rules->schema;
         device_read->tier = PLATFORM_TIER_TEMPORARY;
-        platform_array_begun(&device_read->folds, sizeof(RulesetFold), platform_place_g_program_owner,
+        platform_array_begun(&device_read->folds, EMBED_SIZEOF(RulesetFold), platform_place_g_program_owner,
                              PLATFORM_TIER_TEMPORARY);
         ruleset_released(device_read);
     }
     char read_error_text[RULESET_ERROR_BYTES];
-    VerbaLinea read_error = mmgr_line_over(read_error_text, sizeof(read_error_text));
-    const int read_ran = built && (device_read != NULL) && ruleset_read_device(device_read, rules->path, &read_error);
+    VerbaLinea read_error = mmgr_line_over(read_error_text, EMBED_SIZEOF(read_error_text));
+    const int read_ran =
+        built && (device_read != EMBED_NULL) && ruleset_read_device(device_read, rules->path, &read_error);
     (void)mmgr_line_finish(&read_error);
     const int read_same = read_ran && ruleset_same(device_read, rules);
     if (read_same != 0)
@@ -450,23 +451,25 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
         device_read->ready = rules->ready;
         if (report != 0)
         {
-            cycle_codegen_read_noted("  cycle: the device read the ruleset ", rules->name, " as the host did", NULL);
+            cycle_codegen_read_noted("  cycle: the device read the ruleset ", rules->name, " as the host did",
+                                     EMBED_NULL);
         }
     }
     else if (read_ran != 0)
     {
-        cycle_codegen_read_noted("  cycle: the device read the ruleset ", rules->name, " apart from the host", NULL);
+        cycle_codegen_read_noted("  cycle: the device read the ruleset ", rules->name, " apart from the host",
+                                 EMBED_NULL);
     }
     else if (built != 0)
     {
         cycle_codegen_read_noted("  cycle: the device did not read the ruleset ", rules->name, "",
-                                 (device_read != NULL) ? read_error_text : "the pool cannot meet the ruleset");
+                                 (device_read != EMBED_NULL) ? read_error_text : "the pool cannot meet the ruleset");
     }
     // the ruleset built on the device as well, and the device's written from where it is the host's word for word
     AsmPrinterRuleset device_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device_rules, .bytes = sizeof(device_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device_rules, .bytes = EMBED_SIZEOF(device_rules), .val = 0);
     char device_error_text[RULESET_ERROR_BYTES];
-    VerbaLinea device_error = mmgr_line_over(device_error_text, sizeof(device_error_text));
+    VerbaLinea device_error = mmgr_line_over(device_error_text, EMBED_SIZEOF(device_error_text));
     const int device_built = built && asm_printer_ruleset_device((read_same != 0) ? device_read : rules, target, header,
                                                                  &device_rules, &device_error);
     (void)mmgr_line_finish(&device_error);
@@ -505,7 +508,7 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
         mmgr_line_put(&error, "its ruleset on the device is not the host's");
     }
     const int ran = (read_same != 0) && (rules_same != 0) &&
-                    codegen_device(layout, &device_rules, places, has_costs ? &costs : NULL, &written, &error);
+                    codegen_device(layout, &device_rules, places, has_costs ? &costs : EMBED_NULL, &written, &error);
     (void)mmgr_line_finish(&error);
     if (built)
     {
@@ -515,7 +518,7 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
     {
         asm_printer_ruleset_release(&device_rules);
     }
-    if (device_read != NULL)
+    if (device_read != EMBED_NULL)
     {
         ruleset_released(device_read);
     }
@@ -575,7 +578,7 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
     {
         // the device's text is the host's byte for byte, and the host's stays where it is
         const CycleWritten retained = {cycle_source_cell(device_text, device_length), device_length};
-        if ((retained.cell != NULL) && (s_cycle_codegen_written_count < CYCLE_WRITTEN_MAX))
+        if ((retained.cell != EMBED_NULL) && (s_cycle_codegen_written_count < CYCLE_WRITTEN_MAX))
         {
             s_cycle_codegen_written[s_cycle_codegen_written_count] = retained;
             s_cycle_codegen_written_count += 1ULL;
@@ -620,7 +623,8 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
     const int known = platform_device_facts_read(&facts);
     const int major = (known != 0) ? (int)facts.major : 0;
     const int minor = (known != 0) ? (int)facts.minor : 0;
-    if ((platform_device_compiler_opened() == NULL) || (platform_device_linker_opened() == NULL) || (known == 0))
+    if ((platform_device_compiler_opened() == EMBED_NULL) || (platform_device_linker_opened() == EMBED_NULL) ||
+        (known == 0))
     {
         if (report != 0)
         {
@@ -641,15 +645,15 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
     if ((lto == 0) && (host == 0) && (cycle_environment_set("CYCLE_RECORD_NVRTC") == 0))
     {
         CodeGenerator *const generator = code_generator("ptx.krs");
-        const Ruleset *const rules = (generator != NULL) ? generator->ruleset(report) : NULL;
+        const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(report) : EMBED_NULL;
         const char *const header = cycle_ptx_header(major, minor, report);
         unsigned int places = 0u;
         unsigned int live = 0u;
         const unsigned long long began = platform_clock_ns();
         PlatformText ptx;
         platform_text_begun(&ptx, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-        const int wrote =
-            (rules != NULL) && (header[0] != '\0') && generator->program(layout, &target, header, &ptx, &places, &live);
+        const int wrote = (rules != EMBED_NULL) && (header[0] != '\0') &&
+                          generator->program(layout, &target, header, &ptx, &places, &live);
         // the monotonic clock never runs back
         const unsigned long long written = platform_clock_ns() - began;
         if (wrote &&
@@ -691,7 +695,7 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
             mmgr_line_decimal(&engine_note.line, layout->steps, 1u);
             mmgr_line_put(&engine_note.line, " steps goes to NVRTC (");
             mmgr_line_put(&engine_note.line,
-                          (rules == NULL)       ? "its ruleset, ptx.krs, errored"
+                          (rules == EMBED_NULL) ? "its ruleset, ptx.krs, errored"
                           : (header[0] == '\0') ? "PTX's header could not be read"
                           : !wrote ? "a step the lane does not support, or a form given other arguments than it takes"
                                    : "its PTX did not build");
@@ -701,13 +705,14 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
         }
     }
     CodeGenerator *const source_generator = code_generator("c.krs");
-    const Ruleset *const source_rules = (source_generator != NULL) ? source_generator->ruleset(report) : NULL;
+    const Ruleset *const source_rules =
+        (source_generator != EMBED_NULL) ? source_generator->ruleset(report) : EMBED_NULL;
     const unsigned long long began = platform_clock_ns();
     unsigned int source_places = 0u;
     unsigned int source_live = 0u;
     PlatformText source;
     platform_text_begun(&source, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const int wrote = (source_rules != NULL) &&
+    const int wrote = (source_rules != EMBED_NULL) &&
                       source_generator->program(layout, &target, target.prelude, &source, &source_places, &source_live);
     // the monotonic clock never runs back
     const unsigned long long written = platform_clock_ns() - began;
@@ -729,7 +734,7 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
             mmgr_line_decimal(&engine_note.line, layout->steps, 1u);
             mmgr_line_put(&engine_note.line, " steps runs on the interpreter (");
             mmgr_line_put(&engine_note.line,
-                          (source_rules == NULL)
+                          (source_rules == EMBED_NULL)
                               ? "its C ruleset, c.krs, errored"
                               : "a step it does not support, or a form given other arguments than it takes");
             mmgr_line_put(&engine_note.line, ")");
@@ -769,8 +774,8 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
                                               const EngineRecordLayout *layout)
 {
     CodeGenerator *const generator = code_generator(file);
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(0) : NULL;
-    if ((rules == NULL) || (header[0] == '\0'))
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(0) : EMBED_NULL;
+    if ((rules == EMBED_NULL) || (header[0] == '\0'))
     {
         return 0ULL;
     }
@@ -788,16 +793,16 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
     }
     // the forms of the lane as program() wrote them, and their counts in the parts that the device takes them by
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const ScheduleModel *const model = generator->program_schedule_model();
     ScheduleReport schedule_report{};
-    const int decided = (model != NULL) ? generator->decided(layout, *model, &schedule_report, &places, &items)
-                                        : generator->decided(layout, &places, &items);
+    const int decided = (model != EMBED_NULL) ? generator->decided(layout, *model, &schedule_report, &places, &items)
+                                              : generator->decided(layout, &places, &items);
     const CodegenCounts counts = generator->lane_counts();
     // the assembly printer as the host builds it, and the records of the forms
     AsmPrinterRuleset text_rules;
     char error_text[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     const int built = (decided != 0) && asm_printer_ruleset_build(rules, target, header, &text_rules, &error);
     unsigned long long records = 0ULL;
     unsigned long long lanes = 0ULL;
@@ -822,8 +827,8 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
         const unsigned long long printer_run =
             (s_cycle_codegen_depth < CYCLE_CODEGEN_OWN_LANE) ? cycle_record_run_bytes(printer->out_limbs, lanes) : 0ULL;
         s_cycle_codegen_depth -= 1;
-        const unsigned long long lane = codegen_device_lane_bytes(layout, &text_rules, &counts, (model != NULL) ? 1 : 0,
-                                                                  records, lanes, printer_load, printer_run);
+        const unsigned long long lane = codegen_device_lane_bytes(
+            layout, &text_rules, &counts, (model != EMBED_NULL) ? 1 : 0, records, lanes, printer_load, printer_run);
         bytes = (lane > bytes) ? lane : bytes;
     }
     if (built != 0)
@@ -840,7 +845,8 @@ extern "C" unsigned long long cycle_record_compile_bytes(const EngineRecordLayou
     PlatformDeviceFacts facts;
     const int known = platform_device_facts_read(&facts);
     if ((cycle_environment_set("CYCLE_RECORD_INTERPRET") != 0) || (s_cycle_codegen_depth >= CYCLE_CODEGEN_OWN_LANE) ||
-        (platform_device_compiler_opened() == NULL) || (platform_device_linker_opened() == NULL) || (known == 0))
+        (platform_device_compiler_opened() == EMBED_NULL) || (platform_device_linker_opened() == EMBED_NULL) ||
+        (known == 0))
     {
         return 0ULL;
     }

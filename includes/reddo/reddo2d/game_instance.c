@@ -29,10 +29,10 @@ static const StatementKey s_instance_keys[] = {
 
 const StatementKey *game_instance_keys(unsigned int *count)
 {
-    *count = (unsigned int)(sizeof(s_instance_keys) / sizeof(s_instance_keys[0]));
+    *count = (unsigned int)(EMBED_SIZEOF(s_instance_keys) / EMBED_SIZEOF(s_instance_keys[0]));
     return s_instance_keys;
 }
-_Static_assert((sizeof(s_instance_keys) / sizeof(s_instance_keys[0])) == REDDO2D_PLACEMENT_KEYS,
+_Static_assert((EMBED_SIZEOF(s_instance_keys) / EMBED_SIZEOF(s_instance_keys[0])) == REDDO2D_PLACEMENT_KEYS,
                "an instance has a row for each of its keys");
 static const unsigned int s_placement_objects[REDDO2D_PLACEMENT_VALUES] = {
     REDDO2D_OBJECT_DEPTH,        REDDO2D_OBJECT_VISIBLE,     REDDO2D_OBJECT_IMAGE_SPEED, REDDO2D_OBJECT_IMAGE_XSCALE,
@@ -57,7 +57,7 @@ unsigned int game_instance_read(GameRead *read, const StatementWord *words, unsi
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dPlacement *const placement = &game->placements[game->count.placements];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = placement, .val = 0, .bytes = sizeof(*placement));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = placement, .val = 0, .bytes = EMBED_SIZEOF(*placement));
     placement->object = REDDO2D_NONE;
     placement->line = read->line;
     placement->at = at;
@@ -68,7 +68,8 @@ unsigned int game_instance_read(GameRead *read, const StatementWord *words, unsi
     answer = statement_fixed(place[0], &placement->x);
     answer = (answer == REDDO2D_READ) ? statement_fixed(place[1], &placement->y) : answer;
     // no key of an instance takes a word of a table
-    answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, NULL, words + 4u, count - 4u, &record) : answer;
+    answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, EMBED_NULL, words + 4u, count - 4u, &record)
+                                      : answer;
     for (unsigned int value = 0u; (answer == REDDO2D_READ) && (value < REDDO2D_PLACEMENT_VALUES); value += 1u)
     {
         answer = statement_fixed(number[value], &placement->value[value]);
@@ -153,8 +154,8 @@ static unsigned int instances_parented(Reddo2dGame *game, const char *text, unsi
     }
     // a game whose lines name a parent and no instance still takes one record, as a cell of no byte is no cell
     Reddo2dNameKey *const names = (Reddo2dNameKey *)g_platform_guard->temporary_buf_alloc(
-        ((embed_word)count + 1u) * sizeof(Reddo2dNameKey), owner);
-    if (names == NULL)
+        ((embed_word)count + 1u) * EMBED_SIZEOF(Reddo2dNameKey), owner);
+    if (names == EMBED_NULL)
     {
         *line_out = 0u;
         return REDDO2D_NO_CELL;
@@ -171,7 +172,7 @@ static unsigned int instances_parented(Reddo2dGame *game, const char *text, unsi
             named += 1u;
         }
     }
-    const unsigned int twice = statement_sorted(names, count, sizeof(Reddo2dNameKey), instance_name_order, owner);
+    const unsigned int twice = statement_sorted(names, count, EMBED_SIZEOF(Reddo2dNameKey), instance_name_order, owner);
     unsigned int answer = (twice == REDDO2D_NONE) ? REDDO2D_NO_CELL : ((twice != 0u) ? REDDO2D_TWICE : REDDO2D_READ);
     *line_out = (answer == REDDO2D_TWICE) ? instance_twice_line(game, names, twice) : 0u;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.placements); at += 1u)

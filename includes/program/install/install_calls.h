@@ -17,8 +17,8 @@ typedef struct InstallCfg InstallCfg;
 #define INSTALL_LINKS ".local/bin"
 
 // A program that an install places, from the caller. First its name, with no end of the system. Then the ID of the
-// message for a folder without it, NULL to say nothing. Then whether an install without it is a refusal, and whether
-// its name goes on the PATH. The word `--no-<name>` leaves a name off the PATH
+// message for a folder without it, EMBED_NULL to say nothing. Then whether an install without it is a refusal, and
+// whether its name goes on the PATH. The word `--no-<name>` leaves a name off the PATH
 typedef struct
 {
     const char *name;

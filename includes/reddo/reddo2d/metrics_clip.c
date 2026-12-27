@@ -65,14 +65,14 @@ static void clip_ears_cut(Reddo2dMetricsClip *clip)
             if (clear)
             {
                 ear = at;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = corners, .src = tried, .bytes = sizeof(corners));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = corners, .src = tried, .bytes = EMBED_SIZEOF(corners));
             }
         }
         ear = (ear == left) ? 0u : ear;
         clip_triangle_put(clip, corners);
         left -= 1u;
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &ring[ear], .src = &ring[ear + 1u],
-                   .bytes = (embed_word)(left - ear) * sizeof(ring[0]));
+                   .bytes = (embed_word)(left - ear) * EMBED_SIZEOF(ring[0]));
     }
 }
 

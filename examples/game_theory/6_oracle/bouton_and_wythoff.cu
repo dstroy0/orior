@@ -259,7 +259,7 @@ static int wythoff_error_text(const OriorExactInteger *top, const OriorExactInte
                 break;
             }
         }
-        VerbaLinea found_line = mmgr_line_over(found[end], sizeof(found[end]));
+        VerbaLinea found_line = mmgr_line_over(found[end], EMBED_SIZEOF(found[end]));
         // the mantissa, from 100 to 999, and the size of the exponent are not negative, and re-sign exactly
         mmgr_line_decimal(&found_line, (unsigned long long)(mantissa / 100LL), 1u);
         mmgr_line_ch(&found_line, '.');
@@ -309,12 +309,12 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
                         unsigned char *lost)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long cells = (unsigned long long)side * side;
     const unsigned long long flags = (4ULL * side) - 1ULL;
-    unsigned int *device_cells = NULL;
-    unsigned int *device_flags[2] = {NULL, NULL};
-    unsigned int *device_index = NULL;
+    unsigned int *device_cells = EMBED_NULL;
+    unsigned int *device_flags[2] = {EMBED_NULL, EMBED_NULL};
+    unsigned int *device_index = EMBED_NULL;
     int ok = sim_status_check(results,
                               !platform_device_room_taken((cells + 1ULL) * 4ULL, platform_place_g_program_owner, 1,
                                                           (void **)&device_cells),
@@ -338,8 +338,8 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
     unsigned int *const index = (unsigned int *)platform_cell_taken(
         (embed_word)(flags * 3ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const start = (unsigned long long *)platform_cell_taken(
-        (2ULL * side) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (index != NULL) && (start != NULL);
+        (2ULL * side) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (index != EMBED_NULL) && (start != EMBED_NULL);
     unsigned long long place = 0ULL;
     for (unsigned int diagonal = 0u; ok && (diagonal < ((2u * side) - 1u)); diagonal += 1u)
     {
@@ -401,7 +401,7 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
         ok = ok && sim_status_check(results, !platform_device_crossed_into(device_index, index, flags * 2ULL * 4ULL),
                                     "flag index sent");
         const CycleRecordRunRequest run_flags = {flag->record,
-                                                 {device_flags[current], device_cells, NULL},
+                                                 {device_flags[current], device_cells, EMBED_NULL},
                                                  {flags, cells + 1ULL, 0ULL},
                                                  device_index,
                                                  flags,
@@ -412,7 +412,7 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
     }
     unsigned int *const read = (unsigned int *)platform_cell_taken(
         (embed_word)(cells * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (read != NULL) &&
+    ok = ok && (read != EMBED_NULL) &&
          sim_status_check(results, !platform_device_crossed_out(read, device_cells, cells * 4ULL), "cells read");
     for (unsigned int diagonal = 0u; ok && (diagonal < ((2u * side) - 1u)); diagonal += 1u)
     {
@@ -449,17 +449,17 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     // the heap size is a small whole number
-    const unsigned int heap = (argc > 1)
-                                  ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                            .src = argv[1], .end = NULL, .base = 10)
-                                  : 64u;
+    const unsigned int heap =
+        (argc > 1) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[1],
+                                                             .end = EMBED_NULL, .base = 10)
+                   : 64u;
     sim_check(&results, (heap >= 2u) && (heap <= 64u), "the heap size is from 2 to 64");
     if (results.failures != 0ULL)
     {
         return sim_close(&results, "bouton and wythoff");
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned int largest_side = WYTHOFF_SIDES[WYTHOFF_SIDE_COUNT - 1u];
     const unsigned long long nim_cells = 32ULL * 32ULL * 32ULL * 32ULL;
     const unsigned long long declared =
@@ -481,13 +481,13 @@ int program_main(int argc, char **argv)
         GameProgram program;
         unsigned int loss = 0u;
         ok = nim_make(heaps, &program, &loss, &error);
-        unsigned int *device_shared = NULL;
-        unsigned int *device_index = NULL;
-        unsigned int *device_out = NULL;
+        unsigned int *device_shared = EMBED_NULL;
+        unsigned int *device_index = EMBED_NULL;
+        unsigned int *device_out = EMBED_NULL;
         unsigned int *const sums = (unsigned int *)platform_cell_taken(
             (embed_word)((cells / side) + 1ULL) * 2ULL * 4ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok =
-            ok && (sums != NULL) &&
+            ok && (sums != EMBED_NULL) &&
             sim_status_check(
                 &results, !platform_device_room_taken(4ULL, platform_place_g_program_owner, 1, (void **)&device_shared),
                 "side") &&
@@ -502,8 +502,13 @@ int program_main(int argc, char **argv)
             sim_status_check(&results, !platform_device_crossed_into(device_shared, &side, 4ULL), "side sent") &&
             sim_status_check(&results, !platform_device_filled(device_index, (unsigned char)(0), cells * 4ULL),
                              "index set");
-        const CycleRecordRunRequest run = {
-            program.record, {device_shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, device_index, cells, device_out, &error};
+        const CycleRecordRunRequest run = {program.record,
+                                           {device_shared, EMBED_NULL, EMBED_NULL},
+                                           {1ULL, 0ULL, 0ULL},
+                                           device_index,
+                                           cells,
+                                           device_out,
+                                           &error};
         ok = ok && (cycle_record_run(&run) == (long)cells) &&
              game_sum(&program, loss, device_out, cells, side, sums, &error);
         unsigned long long seen_low = 0ULL;
@@ -533,13 +538,13 @@ int program_main(int argc, char **argv)
             ok = game_round_ratio(&top, &bottom, 5u, &density);
             char text[160];
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_put(&buffer_line, "  ");
                 mmgr_line_decimal(&buffer_line, heaps, 1u);
                 mmgr_line_put(&buffer_line, " heaps of ");
                 {
                     char linea_piece[24u];
-                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                     mmgr_line_decimal(&linea_piece_line, (embed_u64)(side), 1u);
                     (void)mmgr_line_finish(&linea_piece_line);
                     mmgr_line_put_columns(&buffer_line, linea_piece, 3u);
@@ -558,7 +563,7 @@ int program_main(int argc, char **argv)
                 if (present)
                 {
                     {
-                        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                        VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                         mmgr_line_put(&buffer_line, first ? "" : ", ");
                         mmgr_line_decimal(&buffer_line, count, 1u);
                         (void)mmgr_line_finish(&buffer_line);
@@ -589,7 +594,7 @@ int program_main(int argc, char **argv)
              game_round_ratio(&top, &bottom, 3u, &chance);
         char text[200];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(
                 &buffer_line,
                 "  a set of the same density scattered over the same cells puts exactly one in a line\n  of ");
@@ -600,7 +605,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(line, text);
         game_put_decimal(line, chance, 3u);
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, ". All-ones over ");
             mmgr_line_decimal(&buffer_line, heap * heap, 1u);
             mmgr_line_put(&buffer_line, " lines is not what a scatter gives\n");
@@ -621,8 +626,8 @@ int program_main(int argc, char **argv)
         (unsigned char *)platform_cell_taken((embed_word)((unsigned long long)largest_side * largest_side),
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const firsts = (unsigned int *)platform_cell_taken(
-        (embed_word)largest_side * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (lost != NULL) && (firsts != NULL);
+        (embed_word)largest_side * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (lost != EMBED_NULL) && (firsts != EMBED_NULL);
     unsigned int first_count = 0u;
     for (unsigned int shape = 0u; ok && (shape < WYTHOFF_SIDE_COUNT); shape += 1u)
     {
@@ -648,7 +653,7 @@ int program_main(int argc, char **argv)
                 agree = agree && (low == (long long)left) && ((low + (long long)count) == (long long)right);
                 if (count <= 12u)
                 {
-                    VerbaLinea formed_line_1 = mmgr_line_over(gaps_text + used, sizeof(gaps_text) - used);
+                    VerbaLinea formed_line_1 = mmgr_line_over(gaps_text + used, EMBED_SIZEOF(gaps_text) - used);
                     mmgr_line_put(&formed_line_1, (count > 1u) ? ", " : "");
                     mmgr_line_decimal(&formed_line_1, right - left, 1u);
                     (void)mmgr_line_finish(&formed_line_1);
@@ -663,7 +668,7 @@ int program_main(int argc, char **argv)
         {
             char text[200];
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_put(&buffer_line, "  ");
                 mmgr_line_decimal_columns(&buffer_line, side, 3u);
                 mmgr_line_put(&buffer_line, " square  ");
@@ -675,7 +680,7 @@ int program_main(int argc, char **argv)
             }
             mmgr_line_put(line, text);
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_put(&buffer_line, "              second minus first, first twelve: [");
                 mmgr_line_put(&buffer_line, gaps_text);
                 mmgr_line_put(&buffer_line, "]\n");
@@ -693,7 +698,8 @@ int program_main(int argc, char **argv)
                  game_divide(&estimate.low, &bottom, 0, &estimate.low) && game_multiply(&top, &unit, &estimate.high) &&
                  game_divide(&estimate.high, &bottom, 1, &estimate.high);
             char error_text[32];
-            unclear += (ok && wythoff_error_text(&top, &bottom, &phi, error_text, sizeof(error_text))) ? 0ULL : 1ULL;
+            unclear +=
+                (ok && wythoff_error_text(&top, &bottom, &phi, error_text, EMBED_SIZEOF(error_text))) ? 0ULL : 1ULL;
             mmgr_line_put(line, "              a_n / n = ");
             wythoff_put(line, &estimate, 6u, &unclear);
             mmgr_line_put(line, " against phi = ");

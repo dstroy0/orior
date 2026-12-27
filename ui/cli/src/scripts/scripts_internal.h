@@ -33,8 +33,9 @@ int cli_scripts_path(const CliScriptsPathCtx *args);
 // thread of the server `lsp`. The call's result goes into `answer`, or `{"oriorError": why}`. A call that waits on the
 // reader's answer writes nothing, and its answer goes to `lsp` later (scripts_calls.c)
 void cli_scripts_call(const CliScriptsCallCtx *args);
-// One call of a plugin's programs. It holds the plugin `id`, its host `lsp`, and the tree's top `root`, NULL where no
-// tree is open. Then it holds the call's JSON `json` with its args at `args`, and the answer, null or the error
+// One call of a plugin's programs. It holds the plugin `id`, its host `lsp`, and the tree's top `root`, EMBED_NULL
+// where no tree is open. Then it holds the call's JSON `json` with its args at `args`, and the answer, null or the
+// error
 typedef struct
 {
     const char *id;

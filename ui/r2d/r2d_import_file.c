@@ -37,7 +37,8 @@ static const char s_json_end[] = ".json";
 static const char s_skeleton_end[] = ".skeleton";
 static const char s_record_end[] = ".import";
 #define R2D_SPINE_END_BYTES 5u
-_Static_assert(((sizeof(s_binary_end) - 1u) == R2D_SPINE_END_BYTES) && (sizeof(s_json_end) == sizeof(s_binary_end)),
+_Static_assert(((EMBED_SIZEOF(s_binary_end) - 1u) == R2D_SPINE_END_BYTES) &&
+                   (EMBED_SIZEOF(s_json_end) == EMBED_SIZEOF(s_binary_end)),
                "the ends of a binary and of a JSON of Spine must have as many bytes");
 _Static_assert(PATH_MAX_LEN == REDDO2D_ART_PATH, "a path of r2d must fit a path of the art");
 
@@ -64,7 +65,7 @@ static const char s_images[] = "./images/";
 //
 // Then come the folder of the art, and the line and the byte of a refusal. Then come whether the version is after 4.3,
 // and whether the head has its place and its size. Then comes the record of the import. Then come the settings of
-// an Import PSD, NULL for a file of Spine. Last is the path of the PSD file from the folder of the skeleton
+// an Import PSD, EMBED_NULL for a file of Spine. Last is the path of the PSD file from the folder of the skeleton
 typedef struct
 {
     char source[PATH_MAX_LEN];
@@ -99,7 +100,7 @@ static void r2d_import_log_put(const char *line, embed_word length)
 static void r2d_import_message_put(const MessageCfg *message)
 {
     char shown[ERR_MSG_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(shown, sizeof(shown));
+    VerbaLinea line = mmgr_line_over(shown, EMBED_SIZEOF(shown));
     MessageCfg put = *message;
     put.out = &line;
     command_line_message_put(&put);
@@ -113,7 +114,7 @@ static void r2d_import_message_put(const MessageCfg *message)
 static int r2d_import_refused(R2d *r2d, const char *path, unsigned int line, unsigned int byte, unsigned int answer)
 {
     char shown[ERR_MSG_MAX_LEN];
-    VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
+    VerbaLinea out = mmgr_line_over(shown, EMBED_SIZEOF(shown));
     const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer);
     if (answer == REDDO2D_UNWRITTEN)
     {
@@ -156,7 +157,7 @@ static void r2d_import_note_put(const char *path, const char *line, embed_word l
                                 embed_word length)
 {
     char shown[ERR_MSG_MAX_LEN];
-    VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
+    VerbaLinea out = mmgr_line_over(shown, EMBED_SIZEOF(shown));
     const embed_bool lined = (line_length != 1u) || (line[0] != '0');
     const embed_bool whole = length <= R2D_NOTE_BYTES;
     mmgr_line_put(&out, path);
@@ -174,7 +175,7 @@ static embed_word r2d_import_line_length(const char *text, embed_word size, embe
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = size - at, .byte = '\n');
     // the end lies inside the text, at or after the start of the line
-    return (end != NULL) ? (embed_word)(end - (text + at)) : (size - at);
+    return (end != EMBED_NULL) ? (embed_word)(end - (text + at)) : (size - at);
 }
 
 // Each note of the import on the text `notes` shown for the file `path`, and the text emptied. A note is a line
@@ -183,7 +184,7 @@ static void r2d_import_notes_put(const char *path, PlatformText *notes)
 {
     // the notes come from the pool, and with no room for their copy this one refusal goes out in place of them
     const char *const bytes = platform_text_bytes(notes);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_NO_CELL);
         r2d_import_note_put(path, "0", 1u, reason,
@@ -214,7 +215,7 @@ static void r2d_import_errors_put(R2d *r2d, R2dImport *import, const char *path,
 {
     const char *const bytes = platform_text_bytes(&import->errors);
     // the refusals are below REDDO2D_FILE_BYTES, which a size holds
-    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(&import->errors) : 0u;
+    const embed_word size = (bytes != EMBED_NULL) ? (embed_word)platform_text_size(&import->errors) : 0u;
     if (size == 0u)
     {
         (void)r2d_import_refused(r2d, (path[0] != '\0') ? path : import->source, line, 0u, answer);
@@ -223,7 +224,7 @@ static void r2d_import_errors_put(R2d *r2d, R2dImport *import, const char *path,
     while (at < size)
     {
         char shown[ERR_MSG_MAX_LEN];
-        VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
+        VerbaLinea out = mmgr_line_over(shown, EMBED_SIZEOF(shown));
         const embed_word length = r2d_import_line_length(bytes, size, at);
         // a path, a line and a reason are far below ERR_MSG_MAX_LEN bytes
         (void)mmgr_line_put_n(&out, bytes + at, length);
@@ -243,25 +244,25 @@ static unsigned int r2d_import_read(R2dImport *import)
     // a file that does not read has no line and no byte, and a binary before it can have one
     import->line = 0u;
     import->byte = 0u;
-    const unsigned long long most = (import->psd != NULL) ? R2D_PSD_BYTES : REDDO2D_FILE_BYTES;
+    const unsigned long long most = (import->psd != EMBED_NULL) ? R2D_PSD_BYTES : REDDO2D_FILE_BYTES;
     unsigned int answer = !platform_file_size(import->whole, &size) ? REDDO2D_UNREAD
                           : (size >= most)                          ? REDDO2D_TOO_LARGE
                                                                     : REDDO2D_READ;
     // a file below its bound has a size that an embed_word holds
     import->bytes = (answer == REDDO2D_READ)
                         ? (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner)
-                        : NULL;
-    if (import->bytes == NULL)
+                        : EMBED_NULL;
+    if (import->bytes == EMBED_NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }
     if (!platform_file_read(import->whole, import->bytes, size, &import->size))
     {
         g_platform_guard->buf_release(import->bytes, g_r2d_owner);
-        import->bytes = NULL;
+        import->bytes = EMBED_NULL;
         return REDDO2D_UNREAD;
     }
-    if (import->psd != NULL)
+    if (import->psd != EMBED_NULL)
     {
         // the layers of a PSD go through the record, which begins after this read
         return REDDO2D_READ;
@@ -284,7 +285,7 @@ static unsigned int r2d_import_found(R2dImport *import)
     const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->whole, .cap = PATH_MAX_LEN);
     if ((answer != REDDO2D_READ) && (import->late != 0u) && (length > R2D_SPINE_END_BYTES) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = import->source + length - R2D_SPINE_END_BYTES,
-                   .other = s_binary_end, .cap = sizeof(s_binary_end)))
+                   .other = s_binary_end, .cap = EMBED_SIZEOF(s_binary_end)))
     {
         char binary[PATH_MAX_LEN];
         char json[PATH_MAX_LEN];
@@ -300,7 +301,7 @@ static unsigned int r2d_import_found(R2dImport *import)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = import->source + length - R2D_SPINE_END_BYTES, .src = s_json_end,
                        .bytes = R2D_SPINE_END_BYTES);
             char instead[ERR_MSG_MAX_LEN];
-            VerbaLinea line = mmgr_line_over(instead, sizeof(instead));
+            VerbaLinea line = mmgr_line_over(instead, EMBED_SIZEOF(instead));
             mmgr_line_put(&line, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer));
             mmgr_line_put(&line, ", and the import takes ");
             mmgr_line_put(&line, import->source);
@@ -325,10 +326,10 @@ static int r2d_import_paths_laid(const R2d *r2d, const char *path, R2dImport *im
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path + start, .cap = length - start, .byte = '.');
     // the dot lies inside the name
-    const embed_word end = ((dot != NULL) && (dot > (path + start))) ? (embed_word)(dot - path) : length;
-    VerbaLinea source = mmgr_line_over(import->source, sizeof(import->source));
-    VerbaLinea beside = mmgr_line_over(import->beside, sizeof(import->beside));
-    VerbaLinea name = mmgr_line_over(import->name, sizeof(import->name));
+    const embed_word end = ((dot != EMBED_NULL) && (dot > (path + start))) ? (embed_word)(dot - path) : length;
+    VerbaLinea source = mmgr_line_over(import->source, EMBED_SIZEOF(import->source));
+    VerbaLinea beside = mmgr_line_over(import->beside, EMBED_SIZEOF(import->beside));
+    VerbaLinea name = mmgr_line_over(import->name, EMBED_SIZEOF(import->name));
     mmgr_line_put(&source, path);
     (void)mmgr_line_put_n(&beside, path, start);
     (void)mmgr_line_put_n(&name, path + start, end - start);
@@ -371,8 +372,8 @@ static int r2d_import_cut(R2d *r2d, R2dImport *import, int read, unsigned int *i
     unsigned int kept = 0u;
     const char *const folder = (read || (import->images[0] != '\0')) ? import->images : s_images;
     const unsigned int answer = EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = import->whole, .images = folder,
-                                           .text_out = read ? &import->text : NULL, .notes_out = &import->notes,
-                                           .parts = read ? &import->parts : NULL, .owner = g_skeleton_owner,
+                                           .text_out = read ? &import->text : EMBED_NULL, .notes_out = &import->notes,
+                                           .parts = read ? &import->parts : EMBED_NULL, .owner = g_skeleton_owner,
                                            .line_out = &line, .path_out = refused, .errors_out = &import->errors,
                                            .record = &import->record, .written_out = &written, .kept_out = &kept);
     r2d_import_notes_put(import->source, &import->notes);
@@ -403,7 +404,7 @@ static int r2d_import_psd_refused(R2d *r2d, const R2dImport *import, unsigned in
         return r2d_import_refused(r2d, import->source, 0u, 0u, answer);
     }
     char shown[ERR_MSG_MAX_LEN];
-    VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
+    VerbaLinea out = mmgr_line_over(shown, EMBED_SIZEOF(shown));
     command_line_message_put(&(MessageCfg){
         .id = depicts ? own : "r2d.import-psd-layer",
         .out = &out,
@@ -426,8 +427,8 @@ typedef struct
     unsigned int kept;
 } R2dImportLayers;
 
-// The import of `layers`, into the skeleton of `into` where that is not NULL. Its lines go onto `out`. 1, or 0 for a
-// refusal
+// The import of `layers`, into the skeleton of `into` where that is not EMBED_NULL. Its lines go onto `out`. 1, or 0
+// for a refusal
 static int r2d_import_layers_made(R2dImportLayers *layers, const R2dSkeletonLinesCfg *into, PlatformText *out)
 {
     R2dImport *const import = layers->import;
@@ -445,7 +446,7 @@ static int r2d_import_layers_made(R2dImportLayers *layers, const R2dSkeletonLine
                                 .layer_out = layers->layer,
                                 .written_out = &layers->written,
                                 .kept_out = &layers->kept};
-    if (into != NULL)
+    if (into != EMBED_NULL)
     {
         made.skeleton_read = into->skeleton_read;
         made.text = into->text;
@@ -470,7 +471,7 @@ static int r2d_import_layers(R2d *r2d, R2dImport *import, unsigned int *images)
     const int made = (import->psd->into != 0u)
                          ? EMBED_CALL(r2d_skeleton_files.merged, R2dSkeletonEditorCfg, .key = r2d->view_key,
                                       .lines = r2d_import_layers_given, .context = &layers)
-                         : r2d_import_layers_made(&layers, NULL, &import->text);
+                         : r2d_import_layers_made(&layers, EMBED_NULL, &import->text);
     // lines that the text does not take are a write that did not go
     layers.answer = (!made && (layers.answer == REDDO2D_READ)) ? REDDO2D_UNWRITTEN : layers.answer;
     *images = layers.written + layers.kept;
@@ -498,13 +499,13 @@ static int r2d_import_source_named(R2d *r2d, R2dImport *import, const char *fold
     char whole[PATH_MAX_LEN];
     char from[PATH_MAX_LEN];
     char named[REDDO2D_ART_PATH];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = whole, .src = import->whole, .cap = sizeof(whole));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = from, .src = folder, .cap = sizeof(from));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = whole, .src = import->whole, .cap = EMBED_SIZEOF(whole));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = from, .src = folder, .cap = EMBED_SIZEOF(from));
     r2d_path_slashed(whole);
     r2d_path_slashed(from);
     EMBED_CALL(r2d_path_related, R2dPathCfg, .path = whole, .folder = from, .name_out = named);
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
-    if (length >= sizeof(import->named))
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(named));
+    if (length >= EMBED_SIZEOF(import->named))
     {
         return r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_TEXT_LONG);
     }
@@ -517,7 +518,8 @@ static int r2d_import_source_named(R2d *r2d, R2dImport *import, const char *fold
 // is outside of the folder of the skeleton, the record stands in it. 1, or 0 with the reason shown
 static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
 {
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->images, .src = s_images, .cap = sizeof(import->images));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->images, .src = s_images,
+               .cap = EMBED_SIZEOF(import->images));
     if (import->psd->into == 0u)
     {
         return r2d_import_source_named(r2d, import, import->folder);
@@ -544,22 +546,22 @@ static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
     {
         return 0;
     }
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(named));
     const int slashed = (length != 0u) && (named[length - 1u] == '/');
-    const int outside =
-        EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = named) ||
-        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = named, .cap = sizeof(named), .other = "..", .other_len = 2u);
+    const int outside = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = named) ||
+                        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(named), .other = "..",
+                                   .other_len = 2u);
     char whole[REDDO2D_ART_PATH];
     const int fits = EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = named, .folder = folder, .name_out = whole);
-    if (!fits || ((length + 2u) > sizeof(import->images)))
+    if (!fits || ((length + 2u) > EMBED_SIZEOF(import->images)))
     {
         return r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_TEXT_LONG);
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->folder, .src = outside ? whole : folder,
-               .cap = sizeof(import->folder));
+               .cap = EMBED_SIZEOF(import->folder));
     if (length != 0u)
     {
-        VerbaLinea images = mmgr_line_over(import->images, sizeof(import->images));
+        VerbaLinea images = mmgr_line_over(import->images, EMBED_SIZEOF(import->images));
         mmgr_line_put(&images, outside ? "" : named);
         mmgr_line_put(&images, (outside || slashed) ? "" : "/");
         (void)mmgr_line_finish(&images);
@@ -578,19 +580,20 @@ static int r2d_import_put(R2d *r2d, R2dImport *import, char *opened)
     char other[PATH_MAX_LEN];
     const int fits = r2d_import_joined(file, "", "", import->name, s_skeleton_end) &&
                      r2d_import_joined(relative, import->beside, "", file, "");
-    const char *const bytes = fits ? platform_text_bytes(&import->text) : NULL;
+    const char *const bytes = fits ? platform_text_bytes(&import->text) : EMBED_NULL;
     const unsigned int kept = import->record.kept;
     const unsigned int answer =
-        !fits             ? REDDO2D_TEXT_LONG
-        : (bytes == NULL) ? REDDO2D_NO_CELL
-                          : EMBED_CALL(reddo2d_import_record.put, Reddo2dImportRecordCfg, .record = &import->record,
-                                       .bytes = bytes, .size = platform_text_size(&import->text), .path = file,
-                                       .owner = g_skeleton_owner, .path_out = put);
+        !fits ? REDDO2D_TEXT_LONG
+        : (bytes == EMBED_NULL)
+            ? REDDO2D_NO_CELL
+            : EMBED_CALL(reddo2d_import_record.put, Reddo2dImportRecordCfg, .record = &import->record, .bytes = bytes,
+                         .size = platform_text_size(&import->text), .path = file, .owner = g_skeleton_owner,
+                         .path_out = put);
     if (answer != REDDO2D_READ)
     {
         return r2d_import_refused(r2d, fits ? relative : import->source, 0u, 0u, answer);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opened, .src = relative, .bytes = sizeof(relative));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opened, .src = relative, .bytes = EMBED_SIZEOF(relative));
     if (import->record.kept == kept)
     {
         r2d_import_message_put(&(MessageCfg){.id = "r2d.import-spine-written",
@@ -612,7 +615,7 @@ static int r2d_import_put(R2d *r2d, R2dImport *import, char *opened)
 // into `opened`. 1, or 0 with each reason shown
 static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
 {
-    const int layered = import->psd != NULL;
+    const int layered = import->psd != EMBED_NULL;
     const unsigned int answer = layered ? r2d_import_read(import) : r2d_import_found(import);
     const int read = answer == REDDO2D_READ;
     int whole = read;
@@ -620,7 +623,7 @@ static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
     {
         (void)r2d_import_refused(r2d, import->source, import->line, import->byte, answer);
     }
-    if (import->bytes == NULL)
+    if (import->bytes == EMBED_NULL)
     {
         // a file that is not there names no atlas
         return 0;
@@ -658,7 +661,7 @@ static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
     // an import that wrote no file leaves no record
     const unsigned int ended =
         EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = &import->record,
-                   .path = (fits && (files != 0u)) ? record : NULL, .owner = g_skeleton_owner);
+                   .path = (fits && (files != 0u)) ? record : EMBED_NULL, .owner = g_skeleton_owner);
     const unsigned int recorded = (begun != REDDO2D_READ) ? begun : ended;
     if (recorded != REDDO2D_READ)
     {
@@ -667,13 +670,13 @@ static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
     return whole;
 }
 
-// The file `path` from the top of the tree imported, a PSD with the settings `psd` where they are not NULL. The path of
-// a skeleton that went goes into `opened`, which stays empty where none does. 1, or 0 with each reason shown
+// The file `path` from the top of the tree imported, a PSD with the settings `psd` where they are not EMBED_NULL. The
+// path of a skeleton that went goes into `opened`, which stays empty where none does. 1, or 0 with each reason shown
 static int r2d_import_file(R2d *r2d, const char *path, const Reddo2dPsdSettings *psd, char *opened)
 {
     opened[0] = '\0';
     R2dImport import;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &import, .val = 0u, .bytes = sizeof(import));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &import, .val = 0u, .bytes = EMBED_SIZEOF(import));
     import.psd = psd;
     if (!r2d_import_paths_laid(r2d, path, &import))
     {
@@ -689,7 +692,7 @@ static int r2d_import_file(R2d *r2d, const char *path, const Reddo2dPsdSettings 
     {
         platform_text_ended(texts[at - 1u]);
     }
-    if (import.bytes != NULL)
+    if (import.bytes != EMBED_NULL)
     {
         g_platform_guard->buf_release(import.bytes, g_r2d_owner);
     }
@@ -718,7 +721,7 @@ static int r2d_import_words(R2d *r2d, const char *const *words, unsigned int cou
 
 int r2d_import_files(const R2dCfg *args)
 {
-    return r2d_import_words(args->r2d, args->words, args->count, NULL);
+    return r2d_import_words(args->r2d, args->words, args->count, EMBED_NULL);
 }
 
 // The option `word` of Import PSD with the word `value` after it put into `settings`. The answer is the count of the
@@ -747,7 +750,7 @@ static unsigned int r2d_import_option(const char *word, const char *value, Reddo
     char act = '=';
     float number = 0.0f;
     const embed_word length =
-        (value != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = LABEL_MAX_LEN) : 0u;
+        (value != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = LABEL_MAX_LEN) : 0u;
     const float most = (option == 0u) ? REDDO2D_PSD_SCALE_MOST : REDDO2D_PSD_PAD_MOST;
     const float least = (option == 0u) ? REDDO2D_PSD_SCALE_LEAST : 0.0f;
     if ((length == 0u) ||
@@ -776,7 +779,7 @@ int r2d_import_psds(const R2dCfg *args)
     unsigned int taken = 1u;
     while ((at < args->count) && (taken != 0u) && (taken != R2D_IMPORT_ODD))
     {
-        const char *const value = ((at + 1u) < args->count) ? args->words[at + 1u] : NULL;
+        const char *const value = ((at + 1u) < args->count) ? args->words[at + 1u] : EMBED_NULL;
         taken = r2d_import_option(args->words[at], value, &settings);
         at += taken;
     }

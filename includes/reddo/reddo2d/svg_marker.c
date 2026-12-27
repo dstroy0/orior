@@ -74,7 +74,7 @@ static unsigned int marker_length(const Reddo2dSvgResource *resource, const Redd
 {
     const Reddo2dXmlPiece value = svg_trimmed(xml->text, svg_attribute(xml, resource->node, name).value);
     *length = first;
-    for (unsigned int word = 0u; (words != NULL) && (word < 3u); word += 1u)
+    for (unsigned int word = 0u; (words != EMBED_NULL) && (word < 3u); word += 1u)
     {
         if (svg_is(xml->text, value, words[word]))
         {
@@ -113,10 +113,10 @@ static unsigned int marker_frame_read(const Reddo2dSvgResource *resource, const 
                  ? marker_angle_read(text, orient, &frame->angle)
                  : answer;
     answer = (answer == REDDO2D_READ)
-                 ? marker_length(resource, xml, "markerWidth", NULL, MARKER_SIDE, MARKER_SIDE, &frame->width)
+                 ? marker_length(resource, xml, "markerWidth", EMBED_NULL, MARKER_SIDE, MARKER_SIDE, &frame->width)
                  : answer;
     answer = (answer == REDDO2D_READ)
-                 ? marker_length(resource, xml, "markerHeight", NULL, MARKER_SIDE, MARKER_SIDE, &frame->height)
+                 ? marker_length(resource, xml, "markerHeight", EMBED_NULL, MARKER_SIDE, MARKER_SIDE, &frame->height)
                  : answer;
     float box[4] = {0.0f, 0.0f, frame->width, frame->height};
     unsigned int count = 0u;
@@ -246,7 +246,7 @@ static unsigned int marker_painted(const SvgPaint *paint, const Reddo2dSvgResour
     inner.end_shape = resource->first_shape + resource->shapes;
     inner.first_layer = resource->first_layer;
     inner.stack[0] = svg_layer_cell(&inner);
-    if (inner.stack[0] == NULL)
+    if (inner.stack[0] == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -302,13 +302,13 @@ unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, 
     // the places outlast the work, which each marker paints through
     MarkerPlace *const places =
         ((answer == REDDO2D_READ) && (count != 0u))
-            ? g_platform_guard->temporary_buf_alloc((embed_word)(count + 1u) * sizeof(MarkerPlace), paint->owner)
-            : NULL;
+            ? g_platform_guard->temporary_buf_alloc((embed_word)(count + 1u) * EMBED_SIZEOF(MarkerPlace), paint->owner)
+            : EMBED_NULL;
     if ((answer != REDDO2D_READ) || (count == 0u))
     {
         return answer;
     }
-    if (places == NULL)
+    if (places == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

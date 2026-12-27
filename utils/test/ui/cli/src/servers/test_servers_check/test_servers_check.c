@@ -44,11 +44,13 @@ static void check_one_given(const ServersPathSinkCtx *args)
         servers_check_one(args);
         return;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_checked_last, .src = args->path, .cap = sizeof(s_checked_last)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_checked_last, .src = args->path, .cap = EMBED_SIZEOF(s_checked_last)});
     // a check whose report goes nowhere by its end, where the case asks
     if (s_sink_dropped)
     {
-        EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 1ULL);
+        EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = EMBED_NULL, .done = 0ULL,
+                   .total = 1ULL);
     }
     (void)EMBED_ATOMIC_ADD_32(&s_checked, 1u);
 }
@@ -193,7 +195,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -205,7 +207,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -243,7 +245,8 @@ void test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_do
     EMBED_CALL(servers_on_internal.check_count, ServersOnCtx, .on_pointer = &on, .waiting_u32s = &waiting,
                .done_pointer = &done, .total_pointer = &total);
     const unsigned int moves = s_check_moves;
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 0, .sink = NULL, .done = 0ULL, .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 0, .sink = EMBED_NULL, .done = 0ULL,
+               .total = 0ULL);
     TEST_ASSERT_EQUAL_UINT(0u, waiting);
     TEST_ASSERT_EQUAL_UINT64(3ULL, done);
     TEST_ASSERT_EQUAL_UINT64(3ULL, total);
@@ -275,7 +278,7 @@ static void events_ignored(const EachEventJsonSizeCfg *args)
 // the bytes in use by the tree check's owners, as the memory audit counts them
 static unsigned long long check_bytes_in_use(void)
 {
-    VerbaLinea out = {s_owners, sizeof(s_owners), 0ULL};
+    VerbaLinea out = {s_owners, EMBED_SIZEOF(s_owners), 0ULL};
     pool_owners_write(&out);
     (void)mmgr_line_finish(&out);
     static const char s_named[] = "the tree's check";
@@ -286,7 +289,7 @@ static unsigned long long check_bytes_in_use(void)
         const char *const tab =
             line + cellul.span_not(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .other = "\t"});
         if ((*tab == '\t') &&
-            (memor.cmp(&(MemoriaCfg){.src = line, .other = s_named, .bytes = sizeof(s_named) - 1u}) == 0))
+            (memor.cmp(&(MemoriaCfg){.src = line, .other = s_named, .bytes = EMBED_SIZEOF(s_named) - 1u}) == 0))
         {
             in_use += cellul.to_ulong(&(TransfiguroCfg){.src = tab + 1u});
         }
@@ -302,7 +305,7 @@ static void servers_check_set_up(void)
     cli_unity_folder("servers_check", s_root);
     for (unsigned int at = 0u; at < CHECK_FILES; at += 1u)
     {
-        VerbaLinea name = {s_names[at], sizeof(s_names[at]), 0ULL};
+        VerbaLinea name = {s_names[at], EMBED_SIZEOF(s_names[at]), 0ULL};
         mmgr_line_put(&name, "notes/a_note_of_the_tree_numbered_");
         mmgr_line_decimal(&name, at, 5u);
         mmgr_line_put(&name, ".txt");
@@ -481,14 +484,15 @@ void test_the_checkers_check_each_file_pushed_once_and_report_how_far(void)
     TEST_ASSERT_TRUE(servers_check_on());
     // a tree's file pushed twice in one push waits once; the second gives its reference back. With nowhere to report
     // the checkers take no file. Thus none takes the first before the push reads the second
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = EMBED_NULL, .done = 0ULL,
+               .total = 0ULL);
     static const char *const s_paths[3] = {"a.py", "a.py", "elsewhere.py"};
     pushed(s_paths, 3u);
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_ADD_32(&s_unrefs, 0u));
     // the sink set wakes no checker: a push of nothing while files wait wakes them
     EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = &s_check_sink, .done = 0ULL,
                .total = 2ULL);
-    pushed(NULL, 0u);
+    pushed(EMBED_NULL, 0u);
     TEST_ASSERT_TRUE(checked_by_now(2u));
     int on = 0;
     unsigned int waiting = 9u;
@@ -508,7 +512,7 @@ void test_the_checkers_check_each_file_pushed_once_and_report_how_far(void)
     TEST_ASSERT_TRUE(reported_by_now(2u));
     // a push of nothing, with no file in wait, reports how far the check went
     const unsigned int moves = moves_now();
-    pushed(NULL, 0u);
+    pushed(EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_UINT(moves + 1u, moves_now());
     TEST_ASSERT_EQUAL_UINT64(2ULL, s_moved_total);
 }
@@ -517,7 +521,8 @@ void test_files_that_wait_while_the_check_stops_are_not_checked(void)
 {
     TEST_ASSERT_EQUAL_UINT(3u, tree_checked());
     // with nowhere to report, the checkers take no file
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = EMBED_NULL, .done = 0ULL,
+               .total = 0ULL);
     // eight files pass the five checkers of the tree's ring, which wait with their tickets: three wait in the ring
     static const char *const s_paths[8] = {"a.py", "b.py", "c.py", "d.py", "e.py", "f.py", "g.py", "h.py"};
     pushed(s_paths, 8u);
@@ -528,7 +533,7 @@ void test_files_that_wait_while_the_check_stops_are_not_checked(void)
     servers_stop_check();
     EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = &s_check_sink, .done = 0ULL,
                .total = 2ULL);
-    pushed(NULL, 0u);
+    pushed(EMBED_NULL, 0u);
     for (unsigned long long tries = 0ULL; (EMBED_ATOMIC_ADD_32(&s_unrefs, 0u) < 8u) && (tries < 50000000ULL);
          tries += 1ULL)
     {
@@ -566,8 +571,8 @@ void test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added(v
     cli_unity_file(s_tree, "new.py", "n\n");
     // the change leaves out a file whose path passes a path's room
     static char s_long[PATH_MAX_LEN + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     const char *const added[3] = {"a.py", "new.py", s_long};
     TEST_ASSERT_TRUE(EMBED_CALL(servers_check_files_change, ServersFilesCountCtx, .files = added, .count = 3u,
                                 .root = s_tree, .sink_out = &sink));
@@ -611,7 +616,8 @@ void test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing(voi
                                  .root = "", .sink_out = &sink));
     // with the tree's files and nowhere to report, the files do not change, and a stop reports nothing
     TEST_ASSERT_EQUAL_UINT(3u, tree_checked());
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = EMBED_NULL, .done = 0ULL,
+               .total = 0ULL);
     TEST_ASSERT_FALSE(EMBED_CALL(servers_check_files_change, ServersFilesCountCtx, .files = s_one, .count = 1u,
                                  .root = s_tree, .sink_out = &sink));
     const unsigned int moves = moves_now();
@@ -652,7 +658,7 @@ void test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers(void)
     EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = &s_check_sink, .done = 0ULL,
                .total = 5ULL);
     const unsigned int moves = moves_now();
-    pushed(NULL, 0u);
+    pushed(EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_UINT(moves, moves_now());
     TEST_ASSERT_TRUE(servers_checking());
 }
@@ -660,10 +666,10 @@ void test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers(void)
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_servers[] = {
-    "test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done", NULL};
+    "test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done", EMBED_NULL};
 static const char *const s_fixture_servers_check[] = {
     "test_every_file_is_listing_in_order", "test_another_tree_lists_no_files",
-    "test_the_checks_memory_is_sized_to_its_files", "test_stopping_the_check_releases_its_memory", NULL};
+    "test_the_checks_memory_is_sized_to_its_files", "test_stopping_the_check_releases_its_memory", EMBED_NULL};
 static const char *const s_fixture_check_run[] = {
     "test_a_check_whose_cells_the_pool_refuses_does_not_begin",
     "test_the_checkers_check_each_file_pushed_once_and_report_how_far",
@@ -673,12 +679,12 @@ static const char *const s_fixture_check_run[] = {
     "test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing",
     "test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing",
     "test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

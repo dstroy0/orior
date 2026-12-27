@@ -37,7 +37,7 @@
 // the root only while `rooted` is 0, and it stores `rooted` after the root. A reader loads `rooted` before it reads the
 // root. The end clears the root after it stops each thread that reads it.
 //
-// `woken` wakes the window from another thread, NULL for none
+// `woken` wakes the window from another thread, EMBED_NULL for none
 typedef struct
 {
     Outcome outcome;
@@ -58,7 +58,7 @@ typedef struct
 EMBED_INLINE void window_err(const CliCommandLineWindowCtx *args)
 {
     char text[ERR_MSG_MAX_LEN + 8u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "orior: ");
     mmgr_line_put_n(&line, args->err_msg->out, mmgr_line_ok(args->err_msg) ? args->err_msg->at : 0ULL);
     mmgr_line_ch(&line, '\n');
@@ -73,11 +73,11 @@ int command_line_window(const CommandLineWindowCfg *args)
     command_line_catalog_alloc();
     static const char *s_words[LAUNCH_ARGS];
     const unsigned int count = EMBED_CALL(capacity_count_internal.arguments, CapacityCountCtx, .count_i32 = 0,
-                                          .supplied = NULL, .words_read = s_words, .capacity_u32 = LAUNCH_ARGS);
+                                          .supplied = EMBED_NULL, .words_read = s_words, .capacity_u32 = LAUNCH_ARGS);
     if (count == 0u)
     {
         console_let_go();
-        memor.set(&(MemoriaCfg){.dst = &s_window.outcome, .val = 0, .bytes = sizeof(s_window.outcome)});
+        memor.set(&(MemoriaCfg){.dst = &s_window.outcome, .val = 0, .bytes = EMBED_SIZEOF(s_window.outcome)});
         s_window.outcome.window = 1;
         *args->window = 1;
         return 0;
@@ -114,7 +114,7 @@ static void window_watch_take(const CliWatchBatchCfg *args)
     if ((args->files->count != 0u) || args->lost)
     {
         cli_save_commands_disk_changed();
-        if (s_window.woken != NULL)
+        if (s_window.woken != EMBED_NULL)
         {
             s_window.woken();
         }
@@ -137,10 +137,11 @@ static void window_watch_take(const CliWatchBatchCfg *args)
         EMBED_CALL(cli_qry_path_root.run_write, CliQryPathRootCfg, .root = root, .path = written, .length = length);
         text_bytes += length + 1ULL;
     }
-    const unsigned long long list_bytes = (unsigned long long)files * sizeof(const char *);
+    const unsigned long long list_bytes = (unsigned long long)files * EMBED_SIZEOF(const char *);
     unsigned char *const cell =
-        (files != 0u) ? g_platform_guard->temporary_buf_alloc(list_bytes + text_bytes, g_command_line_owner) : NULL;
-    if (cell == NULL)
+        (files != 0u) ? g_platform_guard->temporary_buf_alloc(list_bytes + text_bytes, g_command_line_owner)
+                      : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -155,7 +156,7 @@ static void window_watch_take(const CliWatchBatchCfg *args)
         path[at] = text + used;
         used += cellul.len(&(CatenaFinitaCfg){.src = text + used, .cap = PATH_MAX_LEN}) + 1ULL;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = path, .count = files, .size = sizeof(path[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = path, .count = files, .size = EMBED_SIZEOF(path[0]),
                .order = window_path_order);
     unsigned int unique = 0u;
     for (unsigned int at = 0u; at < files; at += 1u)
@@ -186,7 +187,7 @@ static int window_remote_begun(VerbaLinea *err_msg)
 {
     char named[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_REMOTE",
-                    .value_out = named, .capacity = sizeof(named)))
+                    .value_out = named, .capacity = EMBED_SIZEOF(named)))
     {
         return 0;
     }
@@ -199,28 +200,29 @@ static int window_remote_begun(VerbaLinea *err_msg)
     // over ssh the name is `user@host`, and the other ways name the container or the distribution alone
     const int ssh = (address.way == CLI_LINK_SSH);
     const char *const at =
-        ssh ? cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'}) : NULL;
-    if (ssh && (at == NULL))
+        ssh ? cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = EMBED_SIZEOF(address.name), .byte = '@'})
+            : EMBED_NULL;
+    if (ssh && (at == EMBED_NULL))
     {
         mmgr_line_put(err_msg, command_line_message("command-line-window.type-remote-folder-user"));
         return 0;
     }
     char user[NAME_MAX_LEN];
-    VerbaLinea user_line = {user, sizeof(user), 0ULL};
+    VerbaLinea user_line = {user, EMBED_SIZEOF(user), 0ULL};
     // the '@' that chr found is inside the name, past its start
     mmgr_line_put_n(&user_line, address.name, ssh ? (unsigned long long)(at - address.name) : 0ULL);
     char program[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_REMOTE_IMP",
-                    .value_out = program, .capacity = sizeof(program)))
+                    .value_out = program, .capacity = EMBED_SIZEOF(program)))
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = program, .src = "imp", .cap = sizeof(program)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = program, .src = "imp", .cap = EMBED_SIZEOF(program)});
     }
     char command[PATH_MAX_LEN * 2u];
-    VerbaLinea command_line = {command, sizeof(command), 0ULL};
+    VerbaLinea command_line = {command, EMBED_SIZEOF(command), 0ULL};
     mmgr_line_put(&command_line, program);
     mmgr_line_put(&command_line, " sessions remote-serve ");
     EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = address.folder,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = address.folder, .cap = sizeof(address.folder)}),
+               .size = cellul.len(&(CatenaFinitaCfg){.src = address.folder, .cap = EMBED_SIZEOF(address.folder)}),
                .out = &command_line);
     // A line's finish gives 0 for an empty line as for a full one, and a container or a distribution has no user.
     // Thus the check reads whether each write fit
@@ -233,7 +235,8 @@ static int window_remote_begun(VerbaLinea *err_msg)
     (void)mmgr_line_finish(&command_line);
     // The read of the address gives a folder that is never empty and is shorter than a path's room. Thus the root of
     // the same room holds it whole
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = sizeof(s_window.root)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = EMBED_SIZEOF(s_window.root)});
     if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = ssh ? at + 1 : address.name, .user = user,
                     .command = command, .program = program, .folder = address.folder, .way = address.way,
                     .err_msg = err_msg))
@@ -256,7 +259,7 @@ void command_line_tree_begin(void (*woken)(void))
 {
     s_window.woken = woken;
     char error[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {error, sizeof(error), 0ULL};
+    VerbaLinea err_msg = {error, EMBED_SIZEOF(error), 0ULL};
     // inside a Flatpak's sandbox the machine's own programs run on the machine
     if (EMBED_CALL(cli_host_into.prepare, CliHostIntoCfg, .err_msg = &err_msg) == -1LL)
     {
@@ -281,7 +284,7 @@ void command_line_tree_begin(void (*woken)(void))
         EMBED_CALL(window_err, CliCommandLineWindowCtx, .err_msg = &err_msg);
     }
     char found[PATH_MAX_LEN];
-    const char *root = NULL;
+    const char *root = EMBED_NULL;
     if (s_window.outcome.has_root)
     {
         root = s_window.outcome.root;
@@ -291,8 +294,8 @@ void command_line_tree_begin(void (*woken)(void))
         root = found;
     }
     const unsigned long long size =
-        (root != NULL) ? (cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}) + 1ULL) : 0ULL;
-    const int rooted = (root != NULL) && (size <= sizeof(s_window.root));
+        (root != EMBED_NULL) ? (cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}) + 1ULL) : 0ULL;
+    const int rooted = (root != EMBED_NULL) && (size <= EMBED_SIZEOF(s_window.root));
     if (rooted)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_window.root, .src = root, .bytes = size});
@@ -308,7 +311,8 @@ void command_line_tree_begin(void (*woken)(void))
     }
     if (rooted)
     {
-        EMBED_CALL(cli_watch.start, CliWatchCfg, .root = s_window.root, .take = window_watch_take, .context = NULL);
+        EMBED_CALL(cli_watch.start, CliWatchCfg, .root = s_window.root, .take = window_watch_take,
+                   .context = EMBED_NULL);
     }
 }
 
@@ -327,13 +331,13 @@ void command_line_tree_end(void)
     container_members_end();
     reach_close();
     EMBED_ATOMIC_STORE(&s_window.rooted, 0u);
-    EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = NULL);
+    EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = EMBED_NULL);
     s_window.root[0] = '\0';
 }
 
 const char *command_line_root(void)
 {
-    return (EMBED_ATOMIC_LOAD(&s_window.rooted) != 0u) ? s_window.root : NULL;
+    return (EMBED_ATOMIC_LOAD(&s_window.rooted) != 0u) ? s_window.root : EMBED_NULL;
 }
 
 const char *command_line_tree_name(void)

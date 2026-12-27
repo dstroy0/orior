@@ -82,12 +82,12 @@ typedef struct
 // nothing set it. Then the bytes that the program holds in RAM, 0 where no reading came.
 //
 // Then the notice's first line, empty for none, and whether it is a failure's. Then whether Do Not Disturb holds the
-// notices, and how many wait on it. Then where the items go, NULL for the bar as it starts. Then the plugins' badges,
-// empty or NULL for none.
+// notices, and how many wait on it. Then where the items go, EMBED_NULL for the bar as it starts. Then the plugins'
+// badges, empty or EMBED_NULL for none.
 //
-// Then the program's items and how many, NULL or 0 for none. The bar shows at most WINDOW_STATUS_ITEMS of them. Then
-// the call that writes the text of an item of the host's kind, NULL where no item is of that kind. An empty text takes
-// no room. Last, whether the notice stands alone, with no Silence beside it
+// Then the program's items and how many, EMBED_NULL or 0 for none. The bar shows at most WINDOW_STATUS_ITEMS of them.
+// Then the call that writes the text of an item of the host's kind, EMBED_NULL where no item is of that kind. An empty
+// text takes no room. Last, whether the notice stands alone, with no Silence beside it
 typedef struct
 {
     const char *path;
@@ -109,7 +109,7 @@ typedef struct
     const WindowStatusItem *items;
     unsigned int items_count;
     void (*item_text)(const WindowStatusbarCfg *args);
-    // the call that draws the crumbs of the program at the left of the bar, NULL for none
+    // the call that draws the crumbs of the program at the left of the bar, EMBED_NULL for none
     float (*crumbs)(const WindowStatusCrumbsCfg *args);
     int notice_alone;
 } WindowStatus;
@@ -132,7 +132,7 @@ void window_status_selection_text(const WindowStatusbarCfg *args);
 // the indentation as a tab with its step or the step's spaces, into `text` of `size` bytes
 void window_status_indent_text(const WindowStatusbarCfg *args);
 // the bar drawn in the frame's status rectangle: its tint, the crumbs, the notice, and the items from the right. Where
-// `places` is not NULL, the places of its pressable items go into it
+// `places` is not EMBED_NULL, the places of its pressable items go into it
 void window_statusbar_draw(const WindowStatusbarStatusCfg *args);
 // what the pixel at x, y is on: WINDOW_HIT_NONE, WINDOW_HIT_STATUS_NOTICE, WINDOW_HIT_STATUS_SILENCE or
 // WINDOW_HIT_STATUS_FOCUS
@@ -165,7 +165,7 @@ struct WindowStatusbarCfg
 };
 
 // The room of the crumbs: they start at `x_f32` on `baseline` at the size `size`, and `clip` cuts them. The raster is
-// NULL where the call only lays them out. The call answers with the x after the last crumb
+// EMBED_NULL where the call only lays them out. The call answers with the x after the last crumb
 struct WindowStatusCrumbsCfg
 {
     Raster *raster;

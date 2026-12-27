@@ -52,7 +52,7 @@ void knf_departure_of(const OriorExactInteger *truth, const OriorExactInteger *d
 
 void knf_scene(SimScene *scene, SimBody *body, int with_bodies)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene, .bytes = sizeof(*scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene, .bytes = EMBED_SIZEOF(*scene), .val = 0);
     scene->frames = KNF_FRAMES;
     for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
     {
@@ -96,7 +96,7 @@ void knf_scene(SimScene *scene, SimBody *body, int with_bodies)
 
 void knf_camera(SimCamera *camera, unsigned long long key, unsigned long long pattern_range)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = sizeof(*camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = EMBED_SIZEOF(*camera), .val = 0);
     camera->key = key;
     camera->offset = 100ULL;
     camera->gain = 1ULL;
@@ -108,8 +108,8 @@ void knf_camera(SimCamera *camera, unsigned long long key, unsigned long long pa
 void knf_boxes(const SimScene *scene, KnfBox *box, unsigned short *boxes)
 {
     const unsigned long long side = scene->extent[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = boxes, .bytes = (embed_word)(side * side * side) * sizeof(unsigned short),
-               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = boxes,
+               .bytes = (embed_word)(side * side * side) * EMBED_SIZEOF(unsigned short), .val = 0);
     for (unsigned int index = 0u; index < scene->bodies; index += 1u)
     {
         const SimBody *const body = &scene->body[index];
@@ -193,13 +193,13 @@ static void knf_center(KnfRecord *record)
 int knf_project(SimResults *results, const unsigned short *lanes, KnfRecord *record)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineHistory history;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = sizeof(history), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = EMBED_SIZEOF(history), .val = 0);
     history.history = record->history;
     history.cloud = record->cloud;
     EntropyHistoryProjectRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.volume = lanes;
     request.extent[0] = KNF_FRAMES;
     for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)

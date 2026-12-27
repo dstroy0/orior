@@ -30,7 +30,7 @@ int cubin_run_clock_open(const char *machine_path)
             ? length - 4u
             : length;
     {
-        VerbaLinea buffer_line = mmgr_line_over(ksc, sizeof(ksc));
+        VerbaLinea buffer_line = mmgr_line_over(ksc, EMBED_SIZEOF(ksc));
         mmgr_line_put_max(&buffer_line, machine_path, (embed_word)((int)stem));
         mmgr_line_put(&buffer_line, ".ksc");
         (void)mmgr_line_finish(&buffer_line);

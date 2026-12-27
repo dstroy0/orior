@@ -63,7 +63,7 @@ static CliMysql *connect_given(const CliMysqlHostCfg *args)
     if (!s_reached)
     {
         cli_db_failure_set(&(CliDbWireCfg){.failure = args->failure, .message = "no route"});
-        return NULL;
+        return EMBED_NULL;
     }
     return &s_other;
 }
@@ -96,7 +96,7 @@ static const CliMysqlFailureSqlNs s_test_failure_sql = {
 static CliMysql s_mysql;
 static CliDbFailure s_failure;
 static char s_rows[4096];
-static VerbaLinea s_row_line = {s_rows, sizeof(s_rows), 0ULL};
+static VerbaLinea s_row_line = {s_rows, EMBED_SIZEOF(s_rows), 0ULL};
 // the rows a case takes before it stops, ~0u for all
 static unsigned int s_rows_left;
 
@@ -216,7 +216,7 @@ static void columns_sent(unsigned int count, const char *const *names, const uns
     }
 }
 
-// each row as its values joined by `,`, NULL as \N, after a `|`
+// each row as its values joined by `,`, EMBED_NULL as \N, after a `|`
 static int row_kept(const CliDbRowCfg *args)
 {
     mmgr_line_ch(&s_row_line, '|');
@@ -255,7 +255,7 @@ static int rows_read(unsigned long long count, int *done, char *tag)
                                                 .mysql_out = &s_mysql,
                                                 .count = count,
                                                 .each_row = row_kept,
-                                                .context = NULL,
+                                                .context = EMBED_NULL,
                                                 .done = done,
                                                 .tag = tag});
 }
@@ -263,9 +263,9 @@ static int rows_read(unsigned long long count, int *done, char *tag)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_mysql, .val = 0, .bytes = sizeof(s_mysql)});
-    memor.set(&(MemoriaCfg){.dst = &s_other, .val = 0, .bytes = sizeof(s_other)});
-    memor.set(&(MemoriaCfg){.dst = &s_failure, .val = 0, .bytes = sizeof(s_failure)});
+    memor.set(&(MemoriaCfg){.dst = &s_mysql, .val = 0, .bytes = EMBED_SIZEOF(s_mysql)});
+    memor.set(&(MemoriaCfg){.dst = &s_other, .val = 0, .bytes = EMBED_SIZEOF(s_other)});
+    memor.set(&(MemoriaCfg){.dst = &s_failure, .val = 0, .bytes = EMBED_SIZEOF(s_failure)});
     s_wire_used = 0ULL;
     s_packets = 0u;
     s_next = 0u;
@@ -369,8 +369,8 @@ void test_a_statement_whose_head_cannot_be_written_sends_none_of_its_text(void)
 void test_a_statement_of_16_mib_goes_in_two_packets_and_an_empty_one(void)
 {
     static char s_sql[0xfffffeu + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_sql, .val = ' ', .bytes = sizeof(s_sql) - 1u});
-    s_sql[sizeof(s_sql) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_sql, .val = ' ', .bytes = EMBED_SIZEOF(s_sql) - 1u});
+    s_sql[EMBED_SIZEOF(s_sql) - 1u] = '\0';
     ok_sent(0ULL, 0ULL, 0u, 0u, "");
     TEST_ASSERT_TRUE(started(s_sql));
     TEST_ASSERT_EQUAL_UINT(3u, s_writes);
@@ -685,7 +685,7 @@ void test_the_connections_facts_read_as_they_are(void)
 void test_a_kill_query_on_a_connection_of_its_own_stops_the_statement(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const CliMysqlCancel cancel = {.host = "db", .port = 3306u, .user = "u", .password = "p", .id = 9u};
     ok_sent(0ULL, 0ULL, 0u, 0u, "");
     TEST_ASSERT_TRUE(cli_mysql_cancel_send(&(CliMysqlCfg){.cancel_read = &cancel, .err_msg = &err_msg}));
@@ -696,7 +696,7 @@ void test_a_kill_query_on_a_connection_of_its_own_stops_the_statement(void)
 void test_a_kill_query_that_cannot_connect_or_is_refused_says_why(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const CliMysqlCancel cancel = {.host = "db", .port = 3306u, .user = "u", .password = "p", .id = 9u};
     s_reached = 0;
     TEST_ASSERT_FALSE(cli_mysql_cancel_send(&(CliMysqlCfg){.cancel_read = &cancel, .err_msg = &err_msg}));
@@ -779,12 +779,12 @@ void test_columns_past_the_max_are_read_past(void)
 void test_a_statement_past_16_mib_goes_on_in_a_second_packet(void)
 {
     static char s_sql[0xffffffu + 11u];
-    memor.set(&(MemoriaCfg){.dst = s_sql, .val = ' ', .bytes = sizeof(s_sql) - 1u});
-    s_sql[sizeof(s_sql) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_sql, .val = ' ', .bytes = EMBED_SIZEOF(s_sql) - 1u});
+    s_sql[EMBED_SIZEOF(s_sql) - 1u] = '\0';
     ok_sent(0ULL, 0ULL, 0u, 0u, "");
     TEST_ASSERT_TRUE(started(s_sql));
     TEST_ASSERT_EQUAL_UINT(4u, s_writes);
-    TEST_ASSERT_EQUAL_UINT64(5ULL + 4ULL + sizeof(s_sql) - 1ULL, s_written);
+    TEST_ASSERT_EQUAL_UINT64(5ULL + 4ULL + EMBED_SIZEOF(s_sql) - 1ULL, s_written);
 }
 
 void test_a_hex_value_past_the_connections_capacity_is_none(void)
@@ -828,7 +828,7 @@ void test_rows_cut_short_empty_or_of_numbers_in_the_binary_set_read_as_they_are(
 void test_a_literal_is_quoted_with_its_quotes_and_backslashes_doubled(void)
 {
     char out[64];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     cli_mysql_literal(&(CliMysqlTextCfg){.text = "it's a\\b", .out = &line});
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING("'it''s a\\\\b'", out);

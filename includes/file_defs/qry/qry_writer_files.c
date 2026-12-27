@@ -65,7 +65,7 @@ static void qry_writer_noted(unsigned long long hash)
 {
     if (s_written_run_count == QRY_WRITER_FILE_RUN)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_written_run, .bytes = sizeof(unsigned long long),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_written_run, .bytes = EMBED_SIZEOF(unsigned long long),
                          .scratch = s_written_room, .count = s_written_run_count, .order = qry_writer_hash_order);
         unsigned int from_order = s_written_ordered;
         unsigned int from_run = s_written_run_count;
@@ -177,7 +177,7 @@ static int qry_writer_file_in_place(QryShared *shared, const char *name, unsigne
 {
     static char s_placed[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
     static KsgWriting s_writing;
-    _Static_assert(sizeof(s_placed) <= KSG_PATH_MAX_LEN, "a placed file's path fits a sealed writer's");
+    _Static_assert(EMBED_SIZEOF(s_placed) <= KSG_PATH_MAX_LEN, "a placed file's path fits a sealed writer's");
     const embed_word top =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_placed, .src = shared->top, .bytes = top);
@@ -195,15 +195,15 @@ static int qry_writer_file_in_place(QryShared *shared, const char *name, unsigne
 }
 
 // The bytes of the stream of the .qry at `qry_path` that the blob of `record` names (QRY_HANDED), mapped, their size
-// into `size`. The result is NULL where the stream does not map
+// into `size`. The result is EMBED_NULL where the stream does not map
 static const unsigned char *qry_writer_stream_mapped(const char *qry_path, const QryRecord *record,
                                                      unsigned long long *size)
 {
     static char s_stream[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
     const embed_word qry = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if ((record->blob_length == 0ULL) || ((qry + 1ULL + record->blob_length) >= sizeof(s_stream)))
+    if ((record->blob_length == 0ULL) || ((qry + 1ULL + record->blob_length) >= EMBED_SIZEOF(s_stream)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stream, .src = qry_path, .bytes = qry);
     s_stream[qry] = ':';
@@ -232,7 +232,8 @@ static int qry_writer_disk_placed(QryShared *shared, embed_word top, const char 
     s_disk[top + 1u + length] = '\0';
     unsigned long long size = 0ULL;
     const unsigned char *const base = platform_file_mapped(s_disk, &size);
-    return qry_writer_file_in_place(shared, name, length, base, (base != NULL) ? size : 0ULL, base != NULL, hash, from);
+    return qry_writer_file_in_place(shared, name, length, base, (base != EMBED_NULL) ? size : 0ULL, base != EMBED_NULL,
+                                    hash, from);
 }
 
 int qry_writer_files_placed(QryShared *shared, const char *qry_path)
@@ -260,7 +261,7 @@ int qry_writer_files_placed(QryShared *shared, const char *qry_path)
             (QryWriterAddition){qry_writer_name_hash(name + 1, record->name_length - 1u), at};
         s_addition_count += 1u;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_additions, .bytes = sizeof(s_additions[0]),
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_additions, .bytes = EMBED_SIZEOF(s_additions[0]),
                      .scratch = s_addition_room, .count = s_addition_count, .order = qry_writer_addition_order);
     // the latest whole write of each file, and the additions after it
     for (unsigned long long at = scheduled; (top != 0u) && (at != 0ULL); at -= 1ULL)
@@ -295,7 +296,7 @@ int qry_writer_files_placed(QryShared *shared, const char *qry_path)
         unsigned long long size = record->blob_length;
         const unsigned char *const base =
             handed ? qry_writer_stream_mapped(qry_path, record, &size) : QRY_RECORD_BLOB(record);
-        whole &= (base != NULL) && qry_writer_file_in_place(shared, file, length, base, size, handed, hash, at);
+        whole &= (base != EMBED_NULL) && qry_writer_file_in_place(shared, file, length, base, size, handed, hash, at);
     }
     // each file with additions alone: the disk's file, then its additions
     for (unsigned int each = 0u; (top != 0u) && (each < s_addition_count); each += 1u)

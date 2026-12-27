@@ -17,17 +17,17 @@ static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
-// git run at the root with the words sent, NULL past the last: 1, its output trimmed into s_out, or 0
+// git run at the root with the words sent, EMBED_NULL past the last: 1, its output trimmed into s_out, or 0
 static int git_run_result(const char *one, const char *two, const char *three, const char *four)
 {
     const char *const words[4] = {one, two, three, four};
     unsigned int count = 0u;
-    while ((count < 4u) && (words[count] != NULL))
+    while ((count < 4u) && (words[count] != EMBED_NULL))
     {
         count += 1u;
     }
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     const int run_result = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                       .request = words, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
@@ -39,8 +39,8 @@ static void repository_created(const char *name)
 {
     cli_unity_folder(name, s_root);
     TEST_ASSERT_TRUE(git_run_result("init", "-q", "-b", "main"));
-    TEST_ASSERT_TRUE(git_run_result("config", "user.name", "t", NULL));
-    TEST_ASSERT_TRUE(git_run_result("config", "user.email", "t@t", NULL));
+    TEST_ASSERT_TRUE(git_run_result("config", "user.name", "t", EMBED_NULL));
+    TEST_ASSERT_TRUE(git_run_result("config", "user.email", "t@t", EMBED_NULL));
 }
 
 void setUp(void)
@@ -57,7 +57,7 @@ static void two_commits_made(const char *name, const char *first, const char *se
 {
     repository_created(name);
     cli_unity_file(s_root, "a.txt", first);
-    (void)git_run_result("add", ".", NULL, NULL);
+    (void)git_run_result("add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_run_result("commit", "-q", "-m", "first");
     cli_unity_file(s_root, "a.txt", second);
     (void)git_run_result("commit", "-q", "-am", "second");
@@ -90,7 +90,7 @@ static int step_placed(unsigned long long now_ms)
 
 void test_a_graph_asked_for_comes_in_a_later_step(void)
 {
-    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = NULL);
+    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = EMBED_NULL);
     two_commits_made("log_asked", "one\n", "two\n");
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
     EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = s_root);
@@ -100,7 +100,7 @@ void test_a_graph_asked_for_comes_in_a_later_step(void)
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 2ULL, .on = 1));
     // with no tree the list empties at once
-    EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = NULL);
+    EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
 }
 
@@ -119,5 +119,5 @@ void test_a_query_typed_while_a_worker_reads_lists_what_it_finds(void)
     {
         (void)EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = "Backspace", .now_ms = 2000ULL);
     }
-    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = NULL);
+    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = EMBED_NULL);
 }

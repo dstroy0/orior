@@ -62,7 +62,7 @@ static const char *const MOMENTS[MOMENT_COUNT] = {"inertia |w|^2",   "Re w", "Im
  */
 static void *carrier_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -104,11 +104,11 @@ static void python_repr(double value, char *text, embed_word capacity)
     int precision = 1;
     for (; precision <= 17; precision += 1)
     {
-        VerbaLinea digits_line = mmgr_line_over(digits, sizeof(digits));
+        VerbaLinea digits_line = mmgr_line_over(digits, EMBED_SIZEOF(digits));
         // Explicit cast takes the count of decimals, from 0 to 16, as unsigned
         mmgr_line_exponent(&digits_line, value, (unsigned int)(precision - 1), 0u, EMBED_FALSE);
         (void)mmgr_line_finish(&digits_line);
-        if (EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = NULL) == value)
+        if (EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = EMBED_NULL) == value)
         {
             break;
         }
@@ -126,7 +126,7 @@ static void python_repr(double value, char *text, embed_word capacity)
     const char *const mark =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = 'e');
     const int exponent =
-        (mark != NULL) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = mark + 1, .end = NULL) : 0;
+        (mark != EMBED_NULL) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = mark + 1, .end = EMBED_NULL) : 0;
     // The plain form has the same significant digits as the exponent form, at a point that the exponent moves. The
     // digits are the one before the point of the exponent form and the precision less one after it.
     const int negative = digits[0] == '-';
@@ -224,7 +224,7 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
     // The bits of a lattice are small.
     const embed_i64 p = (embed_i64)arith_ceil(arith_log2(16.0 * turing_rises(nu)));
     TuringCell *const cell = (TuringCell *)carrier_memory(
-        platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(EMBED_SIZEOF(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 3, cell, &bound);
     embed_word size = 0u;
@@ -232,13 +232,15 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
     char *const text = turing_listing_read(cell->path, &size, &capacity);
     // The listing lasts past this call until program_main gives it back. No call below the caller holds that life:
     // the persistent tier. The read of the listing counts its points before it fills
-    listing->ws = (OriorExactInteger(*)[2])carrier_memory(platform_cell_taken(
-        (capacity + 1u) * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    listing->ws = (OriorExactInteger(*)[2])carrier_memory(
+        platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner,
+                            PLATFORM_TIER_PERSISTENT));
     listing->lows = (OriorExactInteger *)carrier_memory(platform_cell_taken(
-        (capacity + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (capacity + 1u) * EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     listing->count = 0u;
     embed_word at = 0u;
-    for (char *line = turing_listing_line(text, size, &at); line != NULL; line = turing_listing_line(text, size, &at))
+    for (char *line = turing_listing_line(text, size, &at); line != EMBED_NULL;
+         line = turing_listing_line(text, size, &at))
     {
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "point", .ci = EMBED_FALSE))
@@ -641,12 +643,15 @@ int program_main(int argument_count, char **arguments)
         return 2;
     }
     const char *const binary = arguments[1];
-    const embed_i64 first = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL);
-    const embed_i64 last = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL);
-    const double rate =
-        (argument_count > 4) ? EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = arguments[4], .end = NULL) : 1.0;
+    const embed_i64 first =
+        (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL);
+    const embed_i64 last =
+        (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = EMBED_NULL);
+    const double rate = (argument_count > 4)
+                            ? EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = arguments[4], .end = EMBED_NULL)
+                            : 1.0;
     char rate_text[64];
-    python_repr(rate, rate_text, sizeof(rate_text));
+    python_repr(rate, rate_text, EMBED_SIZEOF(rate_text));
     DecimalPair rate_pair;
     pair_units(rate_text, &rate_pair);
     OriorExactInteger rate_under;
@@ -678,10 +683,12 @@ int program_main(int argument_count, char **arguments)
         {
             Carrier carrier;
             carrier_begin(&carrier, which, rate, &exact_rate, span);
-            embed_word *const idx = (embed_word *)carrier_memory(platform_cell_taken(
-                (carrier.count + 2u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-            embed_word *const drawn = (embed_word *)carrier_memory(platform_cell_taken(
-                (carrier.count + 2u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            embed_word *const idx = (embed_word *)carrier_memory(
+                platform_cell_taken((carrier.count + 2u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner,
+                                    PLATFORM_TIER_TEMPORARY));
+            embed_word *const drawn = (embed_word *)carrier_memory(
+                platform_cell_taken((carrier.count + 2u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner,
+                                    PLATFORM_TIER_TEMPORARY));
             unsigned char *const characters = (unsigned char *)carrier_memory(
                 platform_cell_taken(carrier.count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
             ZetaRational zero;
@@ -699,7 +706,7 @@ int program_main(int argument_count, char **arguments)
                 {
                     given_back = given_back && (drawn_count == idx_count) &&
                                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = drawn, .other = idx,
-                                             .bytes = idx_count * sizeof(embed_word)) == 0);
+                                             .bytes = idx_count * EMBED_SIZEOF(embed_word)) == 0);
                 }
                 add_moments(&listing, drawn, drawn_count, arms[0][which][d]);
                 arm_counts[0][which][d] += (embed_i64)drawn_count;
@@ -785,7 +792,7 @@ int program_main(int argument_count, char **arguments)
         for (int which = 0; which < CARRIER_COUNT; which += 1)
         {
             char real_text[128];
-            show(&values[which][at], real_text, sizeof(real_text));
+            show(&values[which][at], real_text, EMBED_SIZEOF(real_text));
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, "    ");
@@ -805,7 +812,7 @@ int program_main(int argument_count, char **arguments)
                 char side = '-';
                 const int reach = reach_of(&values[which][at], draws, &side);
                 char mean_text[128];
-                show_mean(draws, mean_text, sizeof(mean_text));
+                show_mean(draws, mean_text, EMBED_SIZEOF(mean_text));
                 {
                     VerbaLinea *const output_line = platform_line_out();
                     mmgr_line_put(output_line, (arm > 0) ? "   " : "");
@@ -813,7 +820,7 @@ int program_main(int argument_count, char **arguments)
                     mmgr_line_put(output_line, " ");
                     {
                         char linea_piece[24u];
-                        VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                        VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                         const embed_i64 linea_value = (embed_i64)(reach);
                         mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                         (void)mmgr_line_finish(&linea_piece_line);
@@ -853,7 +860,7 @@ int program_main(int argument_count, char **arguments)
             ZetaRational beat;
             rational_sub(&values[2][at], &values[other][at], &beat);
             char beat_text[128];
-            show(&beat, beat_text, sizeof(beat_text));
+            show(&beat, beat_text, EMBED_SIZEOF(beat_text));
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, (which > 0) ? "   " : "");

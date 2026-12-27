@@ -8,8 +8,8 @@
 #include "sql.h"
 
 // The writing of one level: where it goes, and how many nodes the call wrote. Also how the call writes a row, and the
-// type that its rows are, NULL where each row names its own. Then the schema that an object is under, and whether the
-// database is SQLite, whose objects are never leaves
+// type that its rows are, EMBED_NULL where each row names its own. Then the schema that an object is under, and whether
+// the database is SQLite, whose objects are never leaves
 typedef struct
 {
     VerbaLinea *out;
@@ -91,7 +91,7 @@ typedef struct
     const char *second;
     const char *after;
 } DbChildrenCtx;
-// a value of a row as text, empty where it is NULL or past the row's end
+// a value of a row as text, empty where it is EMBED_NULL or past the row's end
 EMBED_INLINE void children_text(const DbChildrenCtx *args)
 {
     VerbaLinea *out = args->out;
@@ -103,7 +103,7 @@ EMBED_INLINE void children_text(const DbChildrenCtx *args)
     }
 }
 
-// whether a value of a row is there and not NULL, and whether it is exactly `text`
+// whether a value of a row is there and not EMBED_NULL, and whether it is exactly `text`
 EMBED_INLINE int children_is(const DbChildrenCtx *args)
 {
     return (args->at < args->count) && !args->values[args->at].null;
@@ -174,9 +174,9 @@ static int children_row(const CliDbRowCfg *args)
     char first[PATH_MAX_LEN];
     char second[CLI_DB_FIELD];
     char detail[CLI_DB_FIELD * 2u];
-    VerbaLinea first_line = {first, sizeof(first), 0ULL};
-    VerbaLinea second_line = {second, sizeof(second), 0ULL};
-    VerbaLinea detail_line = {detail, sizeof(detail), 0ULL};
+    VerbaLinea first_line = {first, EMBED_SIZEOF(first), 0ULL};
+    VerbaLinea second_line = {second, EMBED_SIZEOF(second), 0ULL};
+    VerbaLinea detail_line = {detail, EMBED_SIZEOF(detail), 0ULL};
     EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 0u, .out = &first_line);
     mmgr_line_finish(&first_line);
     EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 1u, .out = &second_line);
@@ -203,7 +203,7 @@ static int children_row(const CliDbRowCfg *args)
         if (how == CHILDREN_LITE_KEY)
         {
             char third[PATH_MAX_LEN];
-            VerbaLinea third_line = {third, sizeof(third), 0ULL};
+            VerbaLinea third_line = {third, EMBED_SIZEOF(third), 0ULL};
             EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 2u, .out = &third_line);
             mmgr_line_finish(&third_line);
             mmgr_line_put(&detail_line, "references ");
@@ -212,7 +212,7 @@ static int children_row(const CliDbRowCfg *args)
             mmgr_line_put(&detail_line, third);
             mmgr_line_ch(&detail_line, ')');
         }
-        else if (children->type == NULL)
+        else if (children->type == EMBED_NULL)
         {
             // SQLite's indexes and triggers name their type in the row, and their definition after it
             EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 2u, .out = &detail_line);
@@ -227,7 +227,7 @@ static int children_row(const CliDbRowCfg *args)
         {
             type = "key";
         }
-        else if (children->type != NULL)
+        else if (children->type != EMBED_NULL)
         {
             type = children->type;
         }
@@ -236,10 +236,10 @@ static int children_row(const CliDbRowCfg *args)
             type = second;
         }
         EMBED_CALL(children_node, DbChildrenCtx, .children = children, .label = first, .type = type,
-                   .detail_text = detail, .leaf = 1, .at_characters = NULL, .count = 0u);
+                   .detail_text = detail, .leaf = 1, .at_characters = EMBED_NULL, .count = 0u);
         return 1;
     }
-    // a column: its type, whether it may not be NULL, its default, and what else its database reports of it
+    // a column: its type, whether it may not be EMBED_NULL, its default, and what else its database reports of it
     EMBED_CALL(children_word, DbChildrenCtx, .detail = &detail_line, .word_text = second,
                .size = cellul.len(&(CatenaFinitaCfg){.src = second, .cap = POOL_BYTES}));
     int not_null;
@@ -264,7 +264,7 @@ static int children_row(const CliDbRowCfg *args)
     if (has_default)
     {
         char value[CLI_DB_FIELD];
-        VerbaLinea value_line = {value, sizeof(value), 0ULL};
+        VerbaLinea value_line = {value, EMBED_SIZEOF(value), 0ULL};
         mmgr_line_put(&value_line, "default ");
         EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 3u, .out = &value_line);
         EMBED_CALL(children_word, DbChildrenCtx, .detail = &detail_line, .word_text = value_line.out,
@@ -273,7 +273,7 @@ static int children_row(const CliDbRowCfg *args)
     if (how == CHILDREN_MY_COLUMN)
     {
         char extra[CLI_DB_FIELD];
-        VerbaLinea extra_line = {extra, sizeof(extra), 0ULL};
+        VerbaLinea extra_line = {extra, EMBED_SIZEOF(extra), 0ULL};
         EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 4u, .out = &extra_line);
         EMBED_CALL(children_word, DbChildrenCtx, .detail = &detail_line, .word_text = extra_line.out,
                    .size = extra_line.at);
@@ -285,7 +285,7 @@ static int children_row(const CliDbRowCfg *args)
     }
     mmgr_line_finish(&detail_line);
     EMBED_CALL(children_node, DbChildrenCtx, .children = children, .label = first, .type = "column",
-               .detail_text = detail, .leaf = 1, .at_characters = NULL, .count = 0u);
+               .detail_text = detail, .leaf = 1, .at_characters = EMBED_NULL, .count = 0u);
     return 1;
 }
 
@@ -304,14 +304,14 @@ EMBED_INLINE int children_query(const DbChildrenCtx *args)
 }
 
 // a question made of `before`, a literal, `between`, a literal, and `after`; the second literal left out where
-// `between` is NULL
+// `between` is EMBED_NULL
 EMBED_INLINE void children_question(const DbChildrenCtx *args)
 {
     unsigned int dialect = args->dialect;
     args->query->at = 0ULL;
     mmgr_line_put(args->query, args->before);
     EMBED_CALL(cli_db_out_internal.literal, CliDbOutCtx, .text = args->first, .dialect = dialect, .out = args->query);
-    if (args->between != NULL)
+    if (args->between != EMBED_NULL)
     {
         mmgr_line_put(args->query, args->between);
         EMBED_CALL(cli_db_out_internal.literal, CliDbOutCtx, .text = args->second, .dialect = dialect,
@@ -349,7 +349,8 @@ EMBED_INLINE int children_postgres(const DbChildrenCtx *args)
                 "'function' END FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = ",
             .second = schema, .after = ") o ORDER BY type, name");
         return EMBED_CALL(children_query, DbChildrenCtx, .level = args->level, .link = args->link,
-                          .query_read = args->query, .how = CHILDREN_OBJECT, .type = NULL, .failure = args->failure);
+                          .query_read = args->query, .how = CHILDREN_OBJECT, .type = EMBED_NULL,
+                          .failure = args->failure);
     }
     if (args->level->count != 3u)
     {
@@ -357,7 +358,7 @@ EMBED_INLINE int children_postgres(const DbChildrenCtx *args)
     }
     // the relation as a regclass, its schema's and its own names quoted and joined, as a literal
     char named[PATH_MAX_LEN * 2u];
-    VerbaLinea name_line = {named, sizeof(named), 0ULL};
+    VerbaLinea name_line = {named, EMBED_SIZEOF(named), 0ULL};
     EMBED_CALL(cli_db_out_name_internal.quoted_name, CliDbOutNameCtx, .name = schema, .dialect = dialect,
                .out = &name_line);
     mmgr_line_ch(&name_line, '.');
@@ -365,7 +366,7 @@ EMBED_INLINE int children_postgres(const DbChildrenCtx *args)
                .out = &name_line);
     mmgr_line_finish(&name_line);
     char relation[PATH_MAX_LEN * 3u];
-    VerbaLinea relation_line = {relation, sizeof(relation), 0ULL};
+    VerbaLinea relation_line = {relation, EMBED_SIZEOF(relation), 0ULL};
     EMBED_CALL(cli_db_out_internal.literal, CliDbOutCtx, .text = named, .dialect = dialect, .out = &relation_line);
     mmgr_line_put(&relation_line, "::regclass");
     mmgr_line_finish(&relation_line);
@@ -417,7 +418,8 @@ EMBED_INLINE int children_mysql(const DbChildrenCtx *args)
                        "ROUTINE_SCHEMA = ",
             .second = schema, .after = ") o ORDER BY type, name");
         return EMBED_CALL(children_query, DbChildrenCtx, .level = args->level, .link = args->link,
-                          .query_read = args->query, .how = CHILDREN_OBJECT, .type = NULL, .failure = args->failure);
+                          .query_read = args->query, .how = CHILDREN_OBJECT, .type = EMBED_NULL,
+                          .failure = args->failure);
     }
     if (args->level->count != 3u)
     {
@@ -468,7 +470,7 @@ EMBED_INLINE int children_sqlite(const DbChildrenCtx *args)
     }
     const char *const schema = args->level->path[0];
     char master[PATH_MAX_LEN];
-    VerbaLinea master_line = {master, sizeof(master), 0ULL};
+    VerbaLinea master_line = {master, EMBED_SIZEOF(master), 0ULL};
     EMBED_CALL(cli_db_out_name_internal.quoted_name, CliDbOutNameCtx, .name = schema, .dialect = dialect,
                .out = &master_line);
     mmgr_line_put(&master_line, ".sqlite_master");
@@ -481,7 +483,8 @@ EMBED_INLINE int children_sqlite(const DbChildrenCtx *args)
                       " WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY "
                       "type, name");
         return EMBED_CALL(children_query, DbChildrenCtx, .level = args->level, .link = args->link,
-                          .query_read = args->query, .how = CHILDREN_OBJECT, .type = NULL, .failure = args->failure);
+                          .query_read = args->query, .how = CHILDREN_OBJECT, .type = EMBED_NULL,
+                          .failure = args->failure);
     }
     if (args->level->count != 3u)
     {
@@ -503,7 +506,7 @@ EMBED_INLINE int children_sqlite(const DbChildrenCtx *args)
     EMBED_CALL(cli_db_out_internal.literal, CliDbOutCtx, .text = table, .dialect = dialect, .out = args->query);
     mmgr_line_put(args->query, " ORDER BY type, name");
     if (!EMBED_CALL(children_query, DbChildrenCtx, .level = args->level, .link = args->link, .query_read = args->query,
-                    .how = CHILDREN_PART, .type = NULL, .failure = args->failure))
+                    .how = CHILDREN_PART, .type = EMBED_NULL, .failure = args->failure))
     {
         return 0;
     }
@@ -520,7 +523,7 @@ static int children_work(const CliEachLinkFailureCfg *args)
     CliDbFailure *failure = args->failure;
     CliDbLevel *const level = (CliDbLevel *)args->context;
     char question[PATH_MAX_LEN * 8u];
-    VerbaLinea query = {question, sizeof(question), 0ULL};
+    VerbaLinea query = {question, EMBED_SIZEOF(question), 0ULL};
     if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "postgres", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(children_postgres, DbChildrenCtx, .level = level, .link = link, .query = &query,
@@ -544,7 +547,7 @@ int cli_db_children(const CliDbOutCountCfg *args)
     CliDbLevel level = {args->open->config.type,
                         args->path_pointer,
                         args->count,
-                        {args->out, 0u, CHILDREN_TOP, NULL, (args->count > 0u) ? args->path_pointer[0] : "", 0}};
+                        {args->out, 0u, CHILDREN_TOP, EMBED_NULL, (args->count > 0u) ? args->path_pointer[0] : "", 0}};
     const unsigned long long from = args->out->at;
     mmgr_line_ch(args->out, '[');
     if (!EMBED_CALL(cli_db_failure_context_internal.with_meta, CliDbFailureContextCtx, .open = args->open,

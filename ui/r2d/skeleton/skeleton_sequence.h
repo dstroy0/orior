@@ -38,7 +38,7 @@ typedef struct
 } R2dSkeletonSequenceRead;
 
 // A new sequence for the attachment at the line `line`: the run of the text that it changes, and the sequence. `path`
-// is its new path, NULL where it keeps its path. `finds` is 1 where the art in `folder` gives the sequence
+// is its new path, EMBED_NULL where it keeps its path. `finds` is 1 where the art in `folder` gives the sequence
 typedef struct
 {
     R2dSkeletonRun run;

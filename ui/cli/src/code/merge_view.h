@@ -57,8 +57,8 @@ typedef struct
     unsigned int line[3];
 } CliMergeRow;
 
-// The file `path` of the tree at `root` opened, or with `path` NULL the first file that git holds in conflict. 1, or
-// 0 with why where the file cannot open or holds no conflict
+// The file `path` of the tree at `root` opened, or with `path` EMBED_NULL the first file that git holds in conflict. 1,
+// or 0 with why where the file cannot open or holds no conflict
 int cli_merge_open(const CliMergeCfg *args);
 // The same, with no wait for git on the thread of the window. A file that `path` names opens at once, and `open_out` is
 // then 1. With no path, a worker looks for the file, and `ended` opens it. 1, or 0 with why

@@ -21,7 +21,7 @@ static char s_json[PATH_MAX_LEN * 8u];
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_database, .val = 0, .bytes = sizeof(s_database)});
+    memor.set(&(MemoriaCfg){.dst = &s_database, .val = 0, .bytes = EMBED_SIZEOF(s_database)});
 }
 
 void tearDown(void)
@@ -48,7 +48,7 @@ static void put_compiler(VerbaLinea *line, unsigned int size)
 // word fills its room. Then a command's words pass the room after a first word that fits
 static const char *entries_written(void)
 {
-    VerbaLinea line = {s_json, sizeof(s_json), 0ULL};
+    VerbaLinea line = {s_json, EMBED_SIZEOF(s_json), 0ULL};
     mmgr_line_put(&line, "[{\"file\":\"a.c\",\"arguments\":[\"");
     put_compiler(&line, PATH_MAX_LEN);
     mmgr_line_put(&line, "\",\"-c\"]},{\"file\":\"b.c\",\"arguments\":[\"");
@@ -81,7 +81,7 @@ void test_a_databases_entries_note_each_compiler_that_fits_and_none_past_the_roo
                              cellul.len(&(CatenaFinitaCfg){.src = s_database.compiler[0], .cap = PATH_MAX_LEN}));
     TEST_ASSERT_EQUAL_STRING("/usr/bin/cc", s_database.compiler[1]);
     // with no folder
-    EMBED_CALL(cli_of_entries, CompileDbGatherCtx, .gather = &s_gather, .entries = root, .folder = NULL,
+    EMBED_CALL(cli_of_entries, CompileDbGatherCtx, .gather = &s_gather, .entries = root, .folder = EMBED_NULL,
                .database = &s_database);
     TEST_ASSERT_FALSE(s_database.has_folder);
     TEST_ASSERT_EQUAL_STRING("", s_database.folder);

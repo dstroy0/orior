@@ -56,7 +56,7 @@ EMBED_INLINE unsigned int runner_lines_read(const PurposeCommentCtx *args)
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - at;
         length -= bounds.stop - bounds.cut;
-        if (args->work_state->line != NULL)
+        if (args->work_state->line != EMBED_NULL)
         {
             args->work_state->line[lines] = (CliSpan){text + at, length};
         }
@@ -70,14 +70,14 @@ EMBED_INLINE unsigned int runner_lines_read(const PurposeCommentCtx *args)
 // text has its bytes and one more, at max CLI_COMMENT_CAPACITY. 1, or 0 where the cellblock refuses the cell
 EMBED_INLINE int cli_byte_buffer_alloc(const PurposeCommentCtx *args)
 {
-    args->work_state->line = NULL;
+    args->work_state->line = EMBED_NULL;
     const unsigned int lines = runner_lines_read(args);
     const unsigned int line_capacity = (lines != 0u) ? lines : 1u;
     const unsigned long long capacity =
         (args->size < CLI_COMMENT_CAPACITY) ? (args->size + 1ULL) : CLI_COMMENT_CAPACITY;
-    const unsigned long long spans = 2ULL * line_capacity * sizeof(CliSpan);
+    const unsigned long long spans = 2ULL * line_capacity * EMBED_SIZEOF(CliSpan);
     char *const cell = g_platform_guard->temporary_buf_alloc(spans + (3ULL * capacity), g_purpose_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -103,37 +103,38 @@ static void cli_plugin_each(const EachPluginCfg *args)
     }
     // the tree the plugins module keeps for the plugin. The record views the kept tree's cells, and this
     // reader gives none of them back
-    const Json json = (args->plugin->json != NULL) ? *args->plugin->json : (Json){0};
-    const unsigned int root = (args->plugin->json != NULL) ? args->plugin->root : JSON_NONE;
+    const Json json = (args->plugin->json != EMBED_NULL) ? *args->plugin->json : (Json){0};
+    const unsigned int root = (args->plugin->json != EMBED_NULL) ? args->plugin->root : JSON_NONE;
     const unsigned int comments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                              .object = root, .name = "comments");
     const char *const line = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = &json, .object = comments, .name = "line"),
-                                        .length_pointer = NULL);
+                                        .length_pointer = EMBED_NULL);
     const unsigned int block = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = comments, .name = "block");
     const char *const open = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                         .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                            .json_read = &json, .array = block, .index = 0u),
-                                        .length_pointer = NULL);
+                                        .length_pointer = EMBED_NULL);
     const char *const close = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                          .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                             .json_read = &json, .array = block, .index = 1u),
-                                         .length_pointer = NULL);
+                                         .length_pointer = EMBED_NULL);
     // A mark cut short would read text as a comment that is none. A mark past its room counts as none, as a plugin that
     // names no mark
     work_state->has_line =
-        (line != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = line, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN);
-    work_state->has_block = (open != NULL) && (close != NULL) &&
+        (line != EMBED_NULL) && (cellul.len(&(CatenaFinitaCfg){.src = line, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN);
+    work_state->has_block = (open != EMBED_NULL) && (close != EMBED_NULL) &&
                             (cellul.len(&(CatenaFinitaCfg){.src = open, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN) &&
                             (cellul.len(&(CatenaFinitaCfg){.src = close, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = work_state->line_mark,
+                                         .src = work_state->has_line ? line : "",
+                                         .cap = EMBED_SIZEOF(work_state->line_mark)});
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = work_state->line_mark, .src = work_state->has_line ? line : "", .cap = sizeof(work_state->line_mark)});
+        .dst = work_state->open, .src = work_state->has_block ? open : "", .cap = EMBED_SIZEOF(work_state->open)});
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = work_state->open, .src = work_state->has_block ? open : "", .cap = sizeof(work_state->open)});
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = work_state->close, .src = work_state->has_block ? close : "", .cap = sizeof(work_state->close)});
+        .dst = work_state->close, .src = work_state->has_block ? close : "", .cap = EMBED_SIZEOF(work_state->close)});
     // the first plugin of the id names the marks
     work_state->id[0] = '\0';
 }
@@ -248,20 +249,20 @@ EMBED_INLINE void cli_first_paragraph(const PurposeCommentCtx *args)
     const char *const end = args->work_state->joined + joined.at;
     for (;;)
     {
-        const char *open = NULL;
+        const char *open = EMBED_NULL;
         {
             const char *at = rest;
-            while ((open == NULL) && ((at + 1) < end))
+            while ((open == EMBED_NULL) && ((at + 1) < end))
             {
-                open = ((at[0] == ']') && (at[1] == '(')) ? at : NULL;
+                open = ((at[0] == ']') && (at[1] == '(')) ? at : EMBED_NULL;
                 at += 1;
             }
         }
         const char *const close =
-            (open != NULL)
+            (open != EMBED_NULL)
                 ? memor.chr(&(MemoriaCfg){.src = open, .val = ')', .bytes = (unsigned long long)(end - open)})
-                : NULL;
-        if (close == NULL)
+                : EMBED_NULL;
+        if (close == EMBED_NULL)
         {
             break;
         }
@@ -317,15 +318,15 @@ EMBED_INLINE void cli_block_read(const PurposeCommentCtx *args)
     const char *const joined = args->work_state->joined;
     const char *const opened = cellul.find(
         &(CatenaFinitaCfg){.src = joined, .cap = POOL_BYTES, .other = args->work_state->open, .other_cap = POOL_BYTES});
-    const unsigned long long from = ((opened != NULL) ? (unsigned long long)(opened - joined) : 0ULL) +
+    const unsigned long long from = ((opened != EMBED_NULL) ? (unsigned long long)(opened - joined) : 0ULL) +
                                     cellul.len(&(CatenaFinitaCfg){.src = args->work_state->open, .cap = POOL_BYTES});
     const char *const closed =
         (from <= rest.at)
             ? cellul.find(&(CatenaFinitaCfg){
                   .src = joined + from, .cap = POOL_BYTES, .other = args->work_state->close, .other_cap = POOL_BYTES})
-            : NULL;
+            : EMBED_NULL;
     unsigned long long end = rest.at;
-    if (closed != NULL)
+    if (closed != EMBED_NULL)
     {
         // the close mark lies past the open mark's end
         end = (unsigned long long)(closed - joined);
@@ -372,10 +373,10 @@ EMBED_INLINE void cli_comment_read(const PurposeCommentCtx *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
     char extension[16] = "";
-    if ((dot != NULL) && (dot != name))
+    if ((dot != EMBED_NULL) && (dot != name))
     {
         (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = extension,
-                         .capacity = sizeof(extension), .text = dot + 1);
+                         .capacity = EMBED_SIZEOF(extension), .text = dot + 1);
     }
     if ((cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "md", .cap = POOL_BYTES})) ||
         (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "markdown", .cap = POOL_BYTES})) ||
@@ -439,7 +440,7 @@ EMBED_INLINE void cli_comment_read(const PurposeCommentCtx *args)
         {
             const char *const quote =
                 (cellul.find(&(CatenaFinitaCfg){
-                     .src = trimmed.at, .cap = POOL_BYTES, .other = "'''", .other_cap = POOL_BYTES}) != NULL) &&
+                     .src = trimmed.at, .cap = POOL_BYTES, .other = "'''", .other_cap = POOL_BYTES}) != EMBED_NULL) &&
                         ((unsigned long long)(cellul.find(&(CatenaFinitaCfg){.src = trimmed.at,
                                                                              .cap = POOL_BYTES,
                                                                              .other = "'''",
@@ -449,12 +450,12 @@ EMBED_INLINE void cli_comment_read(const PurposeCommentCtx *args)
                     : "\"\"\"";
             const char *const first = cellul.find(
                 &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = quote, .other_cap = POOL_BYTES});
-            const char *const body = (first != NULL) ? (first + 3) : text;
+            const char *const body = (first != EMBED_NULL) ? (first + 3) : text;
             const char *const ended = cellul.find(
                 &(CatenaFinitaCfg){.src = body, .cap = POOL_BYTES, .other = quote, .other_cap = POOL_BYTES});
             mmgr_line_put_n(&text_line, body,
-                            (ended != NULL) ? (unsigned long long)(ended - body)
-                                            : cellul.len(&(CatenaFinitaCfg){.src = body, .cap = POOL_BYTES}));
+                            (ended != EMBED_NULL) ? (unsigned long long)(ended - body)
+                                                  : cellul.len(&(CatenaFinitaCfg){.src = body, .cap = POOL_BYTES}));
             // the call goes past a docstring that it reads, because a license's docstring must not stop the read
             at += 1u;
         }

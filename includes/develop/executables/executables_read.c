@@ -71,12 +71,12 @@ char *executables_text_alloc(const ExecutablesWalkCtx *args)
     unsigned long long size = 0ULL;
     char *const text = EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size)
                            ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_executables_owner)
-                           : NULL;
-    if ((text != NULL) && !EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx,
-                                      .path = args->path, .bytes = text, .capacity = size + 1ULL))
+                           : EMBED_NULL;
+    if ((text != EMBED_NULL) && !EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx,
+                                            .path = args->path, .bytes = text, .capacity = size + 1ULL))
     {
         g_platform_guard->buf_release(text, g_executables_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return text;
 }
@@ -86,9 +86,10 @@ void executables_walk_alloc(const ExecutablesWalkCtx *args)
     Walk *walk = args->walk;
     const unsigned long long paths = (unsigned long long)EXECUTABLES_PENDING + EXECUTABLES_SCRIPTS;
     char (*const cell)[PATH_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
-        (paths * PATH_MAX_LEN) + ((unsigned long long)EXECUTABLES_PENDING * sizeof(unsigned int)), g_executables_owner);
-    *walk = (Walk){NULL, NULL, 0u, 0u, NULL, 0u, NULL, 0u, 0u, 0};
-    if (cell == NULL)
+        (paths * PATH_MAX_LEN) + ((unsigned long long)EXECUTABLES_PENDING * EMBED_SIZEOF(unsigned int)),
+        g_executables_owner);
+    *walk = (Walk){EMBED_NULL, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, EMBED_NULL, 0u, 0u, 0};
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -244,7 +245,7 @@ EMBED_INLINE void read_found_append(const ExecutablesReadCtx *args)
         return;
     }
     Executable *const one = &args->found->item[args->found->count];
-    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
+    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = EMBED_SIZEOF(*one)});
     one->type = type;
     memor.cpy(&(MemoriaCfg){.dst = one->script,
                             .src = args->script,
@@ -289,9 +290,9 @@ static void executables_projects(const ExecutablesReadCtx *args)
         }
         char project[NAME_MAX_LEN];
         char *const top_text =
-            above ? NULL : EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = script);
+            above ? EMBED_NULL : EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = script);
         const int named =
-            (top_text != NULL) &&
+            (top_text != EMBED_NULL) &&
             ((args->type == TYPE_CMAKE) ? EMBED_CALL(executables_text_out_internal.cmake_project, ExecutablesTextOutCtx,
                                                      .text = top_text, .out = project)
                                         : EMBED_CALL(executables_text_out_internal.meson_project, ExecutablesTextOutCtx,
@@ -316,7 +317,7 @@ static void executables_projects(const ExecutablesReadCtx *args)
             }
             char *const reserved =
                 EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = args->walk->found[list]);
-            const char *const text = (reserved != NULL) ? reserved : "";
+            const char *const text = (reserved != EMBED_NULL) ? reserved : "";
             char own[NAME_MAX_LEN];
             if (args->type == TYPE_CMAKE)
             {
@@ -339,7 +340,7 @@ static void executables_projects(const ExecutablesReadCtx *args)
                            .names = &args->scripts->merged, .name = args->scripts->names.name[at],
                            .length =
                                cellul.len(&(CatenaFinitaCfg){.src = args->scripts->names.name[at], .cap = POOL_BYTES}),
-                           .value = NULL);
+                           .value = EMBED_NULL);
             }
         }
         for (unsigned int at = 0u; at < args->scripts->merged.count; at += 1u)
@@ -399,14 +400,14 @@ EMBED_INLINE void script_text_read(const ExecutablesReadCtx *args)
             EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx,
                        .names = &args->scripts->names, .name = name,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
-                       .value = (args->type == TYPE_DOTNET) ? NULL : path);
+                       .value = (args->type == TYPE_DOTNET) ? EMBED_NULL : path);
         }
         break;
     }
     }
     const int optimize =
         cellul.find(&(CatenaFinitaCfg){
-            .src = text, .cap = POOL_BYTES, .other = "standardOptimizeOption", .other_cap = POOL_BYTES}) != NULL;
+            .src = text, .cap = POOL_BYTES, .other = "standardOptimizeOption", .other_cap = POOL_BYTES}) != EMBED_NULL;
     for (unsigned int at = 0u; at < args->scripts->names.count; at += 1u)
     {
         const unsigned int before = args->found->count;
@@ -448,7 +449,7 @@ EMBED_INLINE void script_text_read(const ExecutablesReadCtx *args)
                        .relative_out = one->detail);
             char *const bin = EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = path);
             EMBED_CALL(executables_folder_internal.npm_builders, ExecutablesFolderCtx, .folder = folder,
-                       .script = (bin != NULL) ? bin : "", .one = one);
+                       .script = (bin != EMBED_NULL) ? bin : "", .one = one);
             g_platform_guard->buf_release(bin, g_executables_owner);
         }
     }
@@ -459,7 +460,7 @@ EMBED_INLINE void script_text_read(const ExecutablesReadCtx *args)
 EMBED_INLINE void executables_script_read(const ExecutablesReadCtx *args)
 {
     char *const text = EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = args->script);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         EMBED_CALL(script_text_read, ExecutablesReadCtx, .scripts = args->scripts, .root = args->root,
                    .script = args->script, .text = text, .type = args->type, .found = args->found);
@@ -471,12 +472,13 @@ void executables_read(const ExecutablesFoundCtx *args)
 {
     g_platform_guard->buf_release(args->found->item, g_executables_owner);
     g_platform_guard->buf_release(args->found->order, g_executables_owner);
-    *args->found = (Executables){NULL, 0u, 0u, NULL};
+    *args->found = (Executables){EMBED_NULL, 0u, 0u, EMBED_NULL};
     args->found->item = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)EXECUTABLES_MAX * sizeof(*args->found->item), g_executables_owner);
-    args->found->capacity = (args->found->item != NULL) ? EXECUTABLES_MAX : 0u;
-    ScriptsWorkState *const scripts = g_platform_guard->temporary_buf_alloc(sizeof(*scripts), g_executables_owner);
-    if (scripts == NULL)
+        (unsigned long long)EXECUTABLES_MAX * EMBED_SIZEOF(*args->found->item), g_executables_owner);
+    args->found->capacity = (args->found->item != EMBED_NULL) ? EXECUTABLES_MAX : 0u;
+    ScriptsWorkState *const scripts =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scripts), g_executables_owner);
+    if (scripts == EMBED_NULL)
     {
         return;
     }
@@ -501,7 +503,7 @@ void executables_read(const ExecutablesFoundCtx *args)
         }
     }
     g_platform_guard->buf_release(walk->pending, g_executables_owner);
-    *walk = (Walk){NULL, NULL, 0u, 0u, NULL, 0u, NULL, 0u, 0u, 0};
+    *walk = (Walk){EMBED_NULL, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, EMBED_NULL, 0u, 0u, 0};
     g_platform_guard->buf_release(scripts, g_executables_owner);
     executables_found_internal.order(args);
 }

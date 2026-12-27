@@ -63,7 +63,7 @@ static BenchMeasure bench_pass(BenchEach each, void *context)
         const unsigned long long began = clock_microseconds();
         for (unsigned int at = 0u; at < s_count; at += 1u)
         {
-            if (s_corpus[at].bytes != NULL)
+            if (s_corpus[at].bytes != EMBED_NULL)
             {
                 EMBED_CALL(each, BenchEachCfg, .path = s_paths[at], .bytes = s_corpus[at].bytes,
                            .size = s_corpus[at].size, .context = context);
@@ -136,7 +136,7 @@ static void each_find(const BenchEachCfg *args)
     unsigned long long at = 0ULL;
     *(unsigned long long *)context += (unsigned long long)EMBED_CALL(
         text_size_at.find, TextSizeAtCfg, .text = (const char *)args->bytes, .length_value = size,
-        .required = BENCH_NEEDLE, .size = sizeof(BENCH_NEEDLE) - 1u, .at_pointer = &at);
+        .required = BENCH_NEEDLE, .size = EMBED_SIZEOF(BENCH_NEEDLE) - 1u, .at_pointer = &at);
 }
 
 static void sift_found(const EachAtCfg *args)
@@ -149,7 +149,7 @@ static void each_sift(const BenchEachCfg *args)
 {
     void *context = args->context;
     (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = args->bytes, .length = args->size,
-                     .needle = (const unsigned char *)BENCH_NEEDLE, .needle_length = sizeof(BENCH_NEEDLE) - 1u,
+                     .needle = (const unsigned char *)BENCH_NEEDLE, .needle_length = EMBED_SIZEOF(BENCH_NEEDLE) - 1u,
                      .fold = 0, .found = sift_found, .context = context);
 }
 
@@ -159,14 +159,14 @@ static void bench_sift_file(unsigned long long whole)
 {
     // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned char *const text = g_platform_guard->persistent_buf_alloc(whole + 1ULL, g_checks_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
     unsigned long long used = 0ULL;
     for (unsigned int at = 0u; at < s_count; at += 1u)
     {
-        if (s_corpus[at].bytes != NULL)
+        if (s_corpus[at].bytes != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = text + used, .src = s_corpus[at].bytes, .bytes = s_corpus[at].size});
             used += s_corpus[at].size;
@@ -178,8 +178,9 @@ static void bench_sift_file(unsigned long long whole)
         unsigned long long sum = 0ULL;
         const unsigned long long began = clock_microseconds();
         (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = text, .length = used,
-                         .needle = (const unsigned char *)BENCH_NEEDLE, .needle_length = sizeof(BENCH_NEEDLE) - 1u,
-                         .fold = 0, .found = sift_found, .context = &sum);
+                         .needle = (const unsigned char *)BENCH_NEEDLE,
+                         .needle_length = EMBED_SIZEOF(BENCH_NEEDLE) - 1u, .fold = 0, .found = sift_found,
+                         .context = &sum);
         const unsigned long long consumed = clock_microseconds() - began;
         counted.min = (consumed < counted.min) ? consumed : counted.min;
     }
@@ -212,26 +213,26 @@ typedef struct
     unsigned long long colored;
 } BenchColoring;
 
-// The lines of the `size` bytes of `text`. Where `lines` is not NULL, each line goes into it, and a zero ends the line.
-// The answer is the count of the lines
+// The lines of the `size` bytes of `text`. Where `lines` is not EMBED_NULL, each line goes into it, and a zero ends the
+// line. The answer is the count of the lines
 static unsigned int lines_parted(char *text, unsigned long long size, const char **lines)
 {
     unsigned int count = 0u;
     char *line = text;
-    while (line != NULL)
+    while (line != EMBED_NULL)
     {
         const unsigned long long left = size - (unsigned long long)(line - text);
         char *const end = (char *)memor.chr(&(MemoriaCfg){.src = line, .bytes = left, .val = '\n'});
-        if (lines != NULL)
+        if (lines != EMBED_NULL)
         {
             lines[count] = line;
         }
-        if ((lines != NULL) && (end != NULL))
+        if ((lines != EMBED_NULL) && (end != EMBED_NULL))
         {
             *end = '\0';
         }
         count += 1u;
-        line = (end != NULL) ? (end + 1) : NULL;
+        line = (end != EMBED_NULL) ? (end + 1) : EMBED_NULL;
     }
     return count;
 }
@@ -244,7 +245,7 @@ static void each_color(const BenchEachCfg *args)
     coloring->copy[args->size] = '\0';
     const unsigned int count = lines_parted(coloring->copy, args->size, coloring->lines);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     coloring->out.at = 0ULL;
     coloring->colored += (unsigned long long)EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg,
                                                         .key = coloring->key, .state = "", .lines = coloring->lines,
@@ -261,15 +262,15 @@ BenchMeasure bench_colored(const char *key, const BenchFile *files, unsigned int
     {
         // the count changes no byte of the text
         char *const text = (char *)(embed_word)files[at].bytes;
-        const unsigned int lines = (text != NULL) ? lines_parted(text, files[at].size, NULL) : 0u;
+        const unsigned int lines = (text != EMBED_NULL) ? lines_parted(text, files[at].size, EMBED_NULL) : 0u;
         most = (lines > most) ? lines : most;
     }
     // the corpus gives the size, which can pass the room of a region: the persistent tier
     BenchColoring coloring = {
         key,
         g_platform_guard->persistent_buf_alloc(largest + 1ULL, g_checks_owner),
-        g_platform_guard->persistent_buf_alloc((unsigned long long)most * sizeof(const char *), g_checks_owner),
-        {NULL, 0ULL, 0ULL},
+        g_platform_guard->persistent_buf_alloc((unsigned long long)most * EMBED_SIZEOF(const char *), g_checks_owner),
+        {EMBED_NULL, 0ULL, 0ULL},
         0ULL};
     char *const out_cell = g_platform_guard->temporary_buf_alloc(1ULL << 22u, g_checks_owner);
     coloring.out = mmgr_line_over(out_cell, 1ULL << 22u);
@@ -286,7 +287,7 @@ static int bench_corpus(const char *list)
     unsigned long long size = 0ULL;
     const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = list,
                                                  .size_pointer = &size, .owner = g_checks_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -300,8 +301,8 @@ static int bench_corpus(const char *list)
         return 0;
     }
     s_paths = g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * PATH_MAX_LEN, g_checks_owner);
-    s_corpus =
-        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * sizeof(BenchFile), g_checks_owner);
+    s_corpus = g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * EMBED_SIZEOF(BenchFile),
+                                                      g_checks_owner);
     unsigned long long start = 0ULL;
     for (unsigned long long at = 0ULL; (at <= size) && (s_count < BENCH_FILES); at += 1ULL)
     {
@@ -335,13 +336,13 @@ static int bench_grammar_cached(void)
     unsigned long long size = 0ULL;
     const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                  .size_pointer = &size, .owner = g_checks_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
     Json json;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = (const char *)text, .size = size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
@@ -351,8 +352,8 @@ static int bench_grammar_cached(void)
                                                     .object = root, .name = "grammar"),
                                   .err_msg = &err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
     return cached;
 }
@@ -377,7 +378,7 @@ static BenchMeasure bench_json_tokens(unsigned long long *sum)
             unsigned long long size = 0ULL;
             const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                          .size_pointer = &size, .owner = g_checks_owner);
-            if (text == NULL)
+            if (text == EMBED_NULL)
             {
                 continue;
             }
@@ -414,7 +415,7 @@ static BenchMeasure bench_json(BenchMeasure *write)
             unsigned long long size = 0ULL;
             const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                          .size_pointer = &size, .owner = g_checks_owner);
-            if (text == NULL)
+            if (text == EMBED_NULL)
             {
                 continue;
             }
@@ -422,7 +423,7 @@ static BenchMeasure bench_json(BenchMeasure *write)
             char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_checks_owner);
             VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
             char why[ERR_MSG_MAX_LEN];
-            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
             for (unsigned int times = 0u; times < 20u; times += 1u)
             {
                 Json json;
@@ -439,7 +440,8 @@ static BenchMeasure bench_json(BenchMeasure *write)
                 consumed += read - began;
                 g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
                 EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                           .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                           .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL,
+                           .text_max = 0ULL);
                 bytes += size;
             }
             g_platform_guard->buf_release(out.out, g_checks_owner);
@@ -509,7 +511,7 @@ int main(int argc, char **argv)
         return 2;
     }
     s_repeat = (argc > 3) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[3],
-                                                                    .end = NULL, .base = 10)
+                                                                    .end = EMBED_NULL, .base = 10)
                           : s_repeat;
     s_repeat = (s_repeat == 0u) ? 1u : s_repeat;
     memor.cpy(&(MemoriaCfg){.dst = s_root,
@@ -537,13 +539,13 @@ int main(int argc, char **argv)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    bench_row("cell-read", bench_pass(each_read, NULL));
-    bench_row("utf8", bench_pass(each_utf8, NULL));
+    bench_row("cell-read", bench_pass(each_read, EMBED_NULL));
+    bench_row("utf8", bench_pass(each_utf8, EMBED_NULL));
     unsigned long long sum = 0ULL;
     bench_row("units", bench_pass(each_units, &sum));
     // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned int *const characters =
-        g_platform_guard->persistent_buf_alloc((largest + 1ULL) * sizeof(unsigned int), g_checks_owner);
+        g_platform_guard->persistent_buf_alloc((largest + 1ULL) * EMBED_SIZEOF(unsigned int), g_checks_owner);
     bench_row("characters", bench_pass(each_characters, characters));
     g_platform_guard->buf_release(characters, g_checks_owner);
     // each byte that starts no character written as U+FFFD's three bytes at max

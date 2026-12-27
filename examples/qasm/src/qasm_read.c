@@ -10,8 +10,8 @@ static int qasm_declare(QasmParser *parser, int quantum)
     char name[QASM_NAME_CAPACITY];
     const QasmToken *const token = qasm_peek(parser);
     unsigned int size = 0u;
-    if (!qasm_expect_ident(parser, name, NULL) || !qasm_expect(parser, "[") || !qasm_expect_count(parser, &size) ||
-        !qasm_expect(parser, "]") || !qasm_expect(parser, ";"))
+    if (!qasm_expect_ident(parser, name, EMBED_NULL) || !qasm_expect(parser, "[") ||
+        !qasm_expect_count(parser, &size) || !qasm_expect(parser, "]") || !qasm_expect(parser, ";"))
     {
         return 0;
     }
@@ -19,12 +19,12 @@ static int qasm_declare(QasmParser *parser, int quantum)
     unsigned int *const count = (quantum != 0) ? &parser->qreg_count : &parser->creg_count;
     unsigned int *const total = (quantum != 0) ? &parser->circuit->qubits : &parser->circuit->clbits;
     const unsigned int max = (quantum != 0) ? QASM_QUBITS_MAX : QASM_CLBITS_MAX;
-    if ((qasm_register(parser->qregs, parser->qreg_count, name) != NULL) ||
-        (qasm_register(parser->cregs, parser->creg_count, name) != NULL))
+    if ((qasm_register(parser->qregs, parser->qreg_count, name) != EMBED_NULL) ||
+        (qasm_register(parser->cregs, parser->creg_count, name) != EMBED_NULL))
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "the register '");
             mmgr_line_put(&formed_line, name);
             mmgr_line_put(&formed_line, "' is declared twice");
@@ -36,7 +36,7 @@ static int qasm_declare(QasmParser *parser, int quantum)
     if ((size == 0u) || (*count == QASM_REGISTERS_MAX) || ((*total + size) > max))
     {
         char formed[QASM_REASON_CAPACITY];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "past ");
         mmgr_line_decimal(&formed_line, max, 1u);
         mmgr_line_put(&formed_line, (quantum != 0) ? " qubits: the index names a record by 32 bits"
@@ -71,9 +71,9 @@ static int qasm_definitions_taken(QasmParser *parser)
     // one definition at least, so that a text of no gate still takes a cell
     parser->definition_capacity = (gates != 0u) ? gates : 1u;
     parser->definitions =
-        (QasmDefinition *)platform_cell_taken((embed_word)parser->definition_capacity * sizeof(QasmDefinition),
+        (QasmDefinition *)platform_cell_taken((embed_word)parser->definition_capacity * EMBED_SIZEOF(QasmDefinition),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!QASM_CHECK(parser->definitions != NULL, parser, parser->error))
+    if (!QASM_CHECK(parser->definitions != EMBED_NULL, parser, parser->error))
     {
         parser->failed = 1;
         return 0;
@@ -89,17 +89,17 @@ static int qasm_define(QasmParser *parser)
         return 0;
     }
     QasmDefinition *const definition = &parser->definitions[parser->definition_count];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = definition, .bytes = sizeof(*definition), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = definition, .bytes = EMBED_SIZEOF(*definition), .val = 0);
     const QasmToken *const token = qasm_peek(parser);
-    if (!qasm_expect_ident(parser, definition->name, NULL))
+    if (!qasm_expect_ident(parser, definition->name, EMBED_NULL))
     {
         return 0;
     }
-    if (qasm_definition(parser, definition->name) != NULL)
+    if (qasm_definition(parser, definition->name) != EMBED_NULL)
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "the gate '");
             mmgr_line_put(&formed_line, definition->name);
             mmgr_line_put(&formed_line, "' is defined twice");
@@ -116,7 +116,7 @@ static int qasm_define(QasmParser *parser)
             {
                 {
                     char formed[QASM_REASON_CAPACITY];
-                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                     mmgr_line_put(&formed_line, "a gate takes at max ");
                     mmgr_line_decimal(&formed_line, QASM_GATE_PARAMS_MAX, 1u);
                     mmgr_line_put(&formed_line, " parameters");
@@ -125,7 +125,7 @@ static int qasm_define(QasmParser *parser)
                 }
                 return 0;
             }
-            if (!qasm_expect_ident(parser, NULL, &definition->param_token[definition->params]))
+            if (!qasm_expect_ident(parser, EMBED_NULL, &definition->param_token[definition->params]))
             {
                 return 0;
             }
@@ -142,7 +142,7 @@ static int qasm_define(QasmParser *parser)
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "a gate takes at max ");
                 mmgr_line_decimal(&formed_line, QASM_GATE_ARGS_MAX, 1u);
                 mmgr_line_put(&formed_line, " qubits");
@@ -151,7 +151,7 @@ static int qasm_define(QasmParser *parser)
             }
             return 0;
         }
-        if (!qasm_expect_ident(parser, NULL, &definition->arg_token[definition->args]))
+        if (!qasm_expect_ident(parser, EMBED_NULL, &definition->arg_token[definition->args]))
         {
             return 0;
         }
@@ -178,7 +178,7 @@ static int qasm_define(QasmParser *parser)
 // statements up to the token `end`: inside a definition (scope set) only gates and barriers
 int qasm_statements(QasmParser *parser, const QasmScope *scope, unsigned int end)
 {
-    const int top = (scope == NULL) || (scope->definition == NULL);
+    const int top = (scope == EMBED_NULL) || (scope->definition == EMBED_NULL);
     while ((parser->failed == 0) && (parser->at < end) && (qasm_peek(parser)->type != QASM_TOKEN_END))
     {
         const QasmToken *const token = qasm_peek(parser);
@@ -248,7 +248,7 @@ int qasm_statements(QasmParser *parser, const QasmScope *scope, unsigned int end
             char name[QASM_NAME_CAPACITY];
             qasm_token_name(parser, token, name);
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_ch(&formed_line, '\'');
             mmgr_line_put(&formed_line, name);
             mmgr_line_put(&formed_line, top ? "' is not read: only unitary gates and a final measure are"
@@ -287,26 +287,28 @@ static int qasm_header(QasmParser *parser)
 
 long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return QASM_ERROR;
     }
     EngineError *const error = request->error;
-    if (!QASM_CHECK((circuit != NULL) && ((request->text != NULL) || (request->path != NULL)), request, error))
+    if (!QASM_CHECK((circuit != EMBED_NULL) && ((request->text != EMBED_NULL) || (request->path != EMBED_NULL)),
+                    request, error))
     {
         return QASM_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = circuit, .bytes = sizeof(*circuit), .val = 0);
-    platform_array_begun(&circuit->gates, sizeof(QasmGate), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    char *owned = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = circuit, .bytes = EMBED_SIZEOF(*circuit), .val = 0);
+    platform_array_begun(&circuit->gates, EMBED_SIZEOF(QasmGate), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
+    char *owned = EMBED_NULL;
     const char *text = request->text;
     embed_word length = request->length;
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         PlatformFile *const file = platform_file_open(request->path, "rb");
-        if (!engine_io_check(file != NULL, ENGINE_MODULE_QASM, __LINE__, request->path, error))
+        if (!engine_io_check(file != EMBED_NULL, ENGINE_MODULE_QASM, __LINE__, request->path, error))
         {
-            if (request->reason != NULL)
+            if (request->reason != EMBED_NULL)
             {
                 VerbaLinea buffer_line = mmgr_line_over(request->reason, request->reason_capacity);
                 mmgr_line_put(&buffer_line, request->path);
@@ -323,27 +325,27 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
         length = sized ? (embed_word)size : 0u;
         owned = sized
                     ? (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                    : NULL;
-        if ((owned != NULL) && (platform_file_read_items(owned, 1u, length, file) != length))
+                    : EMBED_NULL;
+        if ((owned != EMBED_NULL) && (platform_file_read_items(owned, 1u, length, file) != length))
         {
             platform_cell_released(owned, platform_place_g_program_owner);
-            owned = NULL;
+            owned = EMBED_NULL;
         }
         platform_file_close(file);
-        if (!QASM_CHECK(owned != NULL, request, error))
+        if (!QASM_CHECK(owned != EMBED_NULL, request, error))
         {
             return QASM_ERROR;
         }
         text = owned;
     }
     QasmParser *const parser = (QasmParser *)platform_cell_cleared(
-        1u, sizeof(QasmParser), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!QASM_CHECK(parser != NULL, request, error))
+        1u, EMBED_SIZEOF(QasmParser), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!QASM_CHECK(parser != EMBED_NULL, request, error))
     {
         platform_cell_released(owned, platform_place_g_program_owner);
         return QASM_ERROR;
     }
-    parser->path = (request->path != NULL) ? request->path : "<text>";
+    parser->path = (request->path != EMBED_NULL) ? request->path : "<text>";
     parser->text = text;
     parser->length = length;
     parser->circuit = circuit;
@@ -351,7 +353,7 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
     parser->reason_capacity = request->reason_capacity;
     parser->error = error;
     int ok = qasm_fixed_constants(parser) && qasm_lex(parser) && qasm_definitions_taken(parser) &&
-             qasm_header(parser) && qasm_statements(parser, NULL, 0xFFFFFFFFu);
+             qasm_header(parser) && qasm_statements(parser, EMBED_NULL, 0xFFFFFFFFu);
     if (ok && (circuit->qubits == 0u))
     {
         qasm_error(parser, qasm_peek(parser), "no qreg is declared");
@@ -390,7 +392,7 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
 
 void qasm_release(QasmCircuit *circuit)
 {
-    if (circuit == NULL)
+    if (circuit == EMBED_NULL)
     {
         return;
     }

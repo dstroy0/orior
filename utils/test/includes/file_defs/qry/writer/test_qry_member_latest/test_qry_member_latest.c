@@ -12,7 +12,7 @@ static unsigned char s_gathered[64];
 void setUp(void)
 {
     cli_unity_begun();
-    (void)qry_member_joined(NULL);
+    (void)qry_member_joined(EMBED_NULL);
 }
 
 void tearDown(void)
@@ -21,7 +21,7 @@ void tearDown(void)
 
 void test_with_no_run_a_name_has_no_latest_record(void)
 {
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     unsigned long long place = 7ULL;
     TEST_ASSERT_FALSE(qry_member_latest("name", &record, &place));
     TEST_ASSERT_NULL(record);
@@ -30,15 +30,15 @@ void test_with_no_run_a_name_has_no_latest_record(void)
 
 void test_with_no_run_a_name_has_no_blob(void)
 {
-    const unsigned char *blob = NULL;
+    const unsigned char *blob = EMBED_NULL;
     unsigned long long size = 0ULL;
-    TEST_ASSERT_FALSE(qry_member_blob("name", &blob, &size, NULL));
+    TEST_ASSERT_FALSE(qry_member_blob("name", &blob, &size, EMBED_NULL));
     TEST_ASSERT_NULL(blob);
 }
 
 void test_with_no_run_nothing_is_gathered(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_gathered("name", s_gathered, sizeof(s_gathered)));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_gathered("name", s_gathered, EMBED_SIZEOF(s_gathered)));
 }
 
 void test_with_no_run_no_name_of_many_is_found(void)
@@ -46,9 +46,9 @@ void test_with_no_run_no_name_of_many_is_found(void)
     QryNamed named[1];
     QryNamed scratch[1];
     const QryRecord *records[1] = {(const QryRecord *)s_gathered};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = named, .bytes = sizeof(named), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = named, .bytes = EMBED_SIZEOF(named), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named[0].name, .src = "name", .bytes = 4u);
-    TEST_ASSERT_EQUAL_UINT(0u, qry_member_latest_named(named, scratch, 1u, 0ULL, records, NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, qry_member_latest_named(named, scratch, 1u, 0ULL, records, EMBED_NULL));
     TEST_ASSERT_NULL(records[0]);
 }
 
@@ -57,7 +57,7 @@ void test_with_no_run_many_names_count_no_bytes(void)
     QryGathered named[1];
     QryGathered scratch[1];
     unsigned long long to = 7ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = named, .bytes = sizeof(named), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = named, .bytes = EMBED_SIZEOF(named), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named[0].name, .src = "name", .bytes = 4u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_named_counted(named, scratch, 1u, &to));
     TEST_ASSERT_EQUAL_UINT64(0ULL, to);

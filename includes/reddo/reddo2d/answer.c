@@ -28,11 +28,11 @@ static const char *const s_reasons[] = {
     "the caller stopped the bake",
 };
 
-_Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_STOPPED + 1u),
+_Static_assert((EMBED_SIZEOF(s_reasons) / EMBED_SIZEOF(s_reasons[0])) == (REDDO2D_STOPPED + 1u),
                "each answer of reddo2d.h must have its reason");
 
-// The reason of each answer of the read of a game, as the answers table of game_format.md gives it. NULL is an answer
-// that the table does not hold, which takes its reason from the first table
+// The reason of each answer of the read of a game, as the answers table of game_format.md gives it. EMBED_NULL is an
+// answer that the table does not hold, which takes its reason from the first table
 static const char *const s_game_reasons[] = {
     "the file reads whole",
     "the pool has no cell",
@@ -46,23 +46,23 @@ static const char *const s_game_reasons[] = {
     "a line, a name or a chain passes its bound",
     "a name comes twice",
     "a chain or a name names nothing, or an object comes before its parent",
-    NULL,
-    NULL,
+    EMBED_NULL,
+    EMBED_NULL,
     "the records of a table pass its bound",
-    NULL,
-    NULL,
+    EMBED_NULL,
+    EMBED_NULL,
     "a file does not read",
-    NULL,
-    NULL,
+    EMBED_NULL,
+    EMBED_NULL,
 };
 
-_Static_assert((sizeof(s_game_reasons) / sizeof(s_game_reasons[0])) == (REDDO2D_STOPPED + 1u),
+_Static_assert((EMBED_SIZEOF(s_game_reasons) / EMBED_SIZEOF(s_game_reasons[0])) == (REDDO2D_STOPPED + 1u),
                "each answer of reddo2d.h must have its place in the reasons of a game");
 
 const char *reddo2d_answer_reason(const Reddo2dAnswerCfg *args)
 {
-    const unsigned int count = (unsigned int)(sizeof(s_reasons) / sizeof(s_reasons[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_reasons) / EMBED_SIZEOF(s_reasons[0]));
     const unsigned int answer = (args->answer < count) ? args->answer : REDDO2D_UNKNOWN;
-    const char *const game = (args->game != 0u) ? s_game_reasons[answer] : NULL;
-    return (game != NULL) ? game : s_reasons[answer];
+    const char *const game = (args->game != 0u) ? s_game_reasons[answer] : EMBED_NULL;
+    return (game != EMBED_NULL) ? game : s_reasons[answer];
 }

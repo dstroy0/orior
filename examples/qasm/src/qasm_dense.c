@@ -10,24 +10,24 @@
 
 long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((state != NULL) && (qubits <= QASM_DENSE_QUBITS_MAX), state, error, ENGINE_ERROR_REQUEST) == 0)
+    if (QASM_CHECK((state != EMBED_NULL) && (qubits <= QASM_DENSE_QUBITS_MAX), state, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
     const unsigned long long count = 1ULL << qubits;
     // the count is at max 2^30. It fits in an embed_word on every target the capacity test admits
-    const int fits = (count <= ((~(embed_word)0) / sizeof(QasmNumber)));
+    const int fits = (count <= ((~(embed_word)0) / EMBED_SIZEOF(QasmNumber)));
     // The amplitudes last past this call until qasm_dense_release. No call below the caller holds that life: the
     // persistent tier
     QasmNumber *const amplitudes =
-        fits ? (QasmNumber *)platform_cell_taken((embed_word)count * sizeof(QasmNumber), platform_place_g_program_owner,
-                                                 PLATFORM_TIER_PERSISTENT)
-             : NULL;
-    if (QASM_CHECK(amplitudes != NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
+        fits ? (QasmNumber *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(QasmNumber),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+             : EMBED_NULL;
+    if (QASM_CHECK(amplitudes != EMBED_NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
@@ -43,10 +43,10 @@ long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
 
 void qasm_dense_release(QasmDense *state)
 {
-    if (state != NULL)
+    if (state != EMBED_NULL)
     {
         platform_cell_released(state->amplitudes, platform_place_g_program_owner);
-        state->amplitudes = NULL;
+        state->amplitudes = EMBED_NULL;
         state->qubits = 0u;
     }
 }
@@ -204,11 +204,11 @@ static long qasm_dense_two_qubit(QasmDense *state, unsigned int first, const Qas
 
 long qasm_dense_apply(QasmDense *state, const QasmExactGate *gate, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    const int present = (state != NULL) && (state->amplitudes != NULL) && (gate != NULL);
+    const int present = (state != EMBED_NULL) && (state->amplitudes != EMBED_NULL) && (gate != EMBED_NULL);
     const int pair = present && ((gate->type == QASM_EXACT_GATE_CNOT) || (gate->type == QASM_EXACT_GATE_CZ) ||
                                  (gate->type == QASM_EXACT_GATE_CONTROLLED_PHASE));
     const int numbered =
@@ -216,7 +216,7 @@ long qasm_dense_apply(QasmDense *state, const QasmExactGate *gate, EngineError *
                     (gate->type == QASM_EXACT_GATE_TWO_QUBIT));
     const int ok = present && (gate->type >= QASM_EXACT_GATE_X) && (gate->type <= QASM_EXACT_GATE_TWO_QUBIT) &&
                    (gate->first < state->qubits) && (!pair || (gate->second < state->qubits)) &&
-                   (!numbered || (gate->numbers != NULL)) &&
+                   (!numbered || (gate->numbers != EMBED_NULL)) &&
                    ((gate->type != QASM_EXACT_GATE_TWO_QUBIT) || ((gate->first + 1u) < state->qubits));
     if (QASM_CHECK(ok, gate, error, ENGINE_ERROR_REQUEST) == 0)
     {
@@ -265,11 +265,11 @@ long qasm_dense_apply(QasmDense *state, const QasmExactGate *gate, EngineError *
 
 long qasm_dense_norm(const QasmDense *state, QasmNumber *norm, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((state != NULL) && (state->amplitudes != NULL) && (norm != NULL), state, error,
+    if (QASM_CHECK((state != EMBED_NULL) && (state->amplitudes != EMBED_NULL) && (norm != EMBED_NULL), state, error,
                    ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
@@ -292,7 +292,7 @@ long qasm_dense_norm(const QasmDense *state, QasmNumber *norm, EngineError *erro
 
 int qasm_dense_equal(const QasmDense *left, const QasmDense *right)
 {
-    if ((left->qubits != right->qubits) || (left->amplitudes == NULL) || (right->amplitudes == NULL))
+    if ((left->qubits != right->qubits) || (left->amplitudes == EMBED_NULL) || (right->amplitudes == EMBED_NULL))
     {
         return 0;
     }
@@ -307,11 +307,11 @@ int qasm_dense_equal(const QasmDense *left, const QasmDense *right)
 
 long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((state != NULL) && (state->amplitudes != NULL) && (signum != NULL), state, error,
+    if (QASM_CHECK((state != EMBED_NULL) && (state->amplitudes != EMBED_NULL) && (signum != EMBED_NULL), state, error,
                    ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
@@ -320,11 +320,11 @@ long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError 
     embed_word total = 0u;
     for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
-        total += qasm_number_bytes(&state->amplitudes[index], NULL);
+        total += qasm_number_bytes(&state->amplitudes[index], EMBED_NULL);
     }
     unsigned char *const bytes =
         (unsigned char *)platform_cell_taken(total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (QASM_CHECK(bytes != NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
+    if (QASM_CHECK(bytes != EMBED_NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }

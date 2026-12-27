@@ -167,7 +167,7 @@ int cli_schema_on_get(const CliSchemaReadCtx *args);
 
 // a member of a schema object, JSON_NONE where it has none or is no object (schema_values.c)
 unsigned int cli_schema_get(const CliSchemaJsonCtx *args);
-// a schema's string member, NULL where it has none (schema_values.c)
+// a schema's string member, EMBED_NULL where it has none (schema_values.c)
 const char *cli_schema_string(const CliSchemaJsonCtx *args);
 // whether a schema node is `true` (schema_values.c)
 int cli_schema_true(const CliSchemaJsonNodeCtx *args);
@@ -195,8 +195,8 @@ void cli_schema_type_write(const CliSchemaSizeOutCtx *args);
 int cli_schema_matches(const CliSchemaTextCtx *args);
 
 // The work of one check or completion taken, a cell of the temporary tier with its head zero. The result is the work,
-// or NULL where the cells cannot meet it. Then the work `work` given back, with the cells of the read and of the store
-// (schema.c)
+// or EMBED_NULL where the cells cannot meet it. Then the work `work` given back, with the cells of the read and of the
+// store (schema.c)
 CliSchemaWork *cli_schema_work_taken(void);
 void cli_schema_free(CliSchemaWork *work);
 

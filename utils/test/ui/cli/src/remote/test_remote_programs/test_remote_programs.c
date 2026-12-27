@@ -29,14 +29,14 @@ static void logged(char *log, unsigned long long cap, const char *word)
 
 static void called(const char *word)
 {
-    logged(s_calls, sizeof(s_calls), word);
+    logged(s_calls, EMBED_SIZEOF(s_calls), word);
 }
 
 // the number `kind` put after a space at the end of `log`
 static void kind_logged(char *log, unsigned long long cap, unsigned int kind)
 {
     char text[8];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_decimal(&line, kind, 1u);
     (void)mmgr_line_finish(&line);
     logged(log, cap, text);
@@ -53,7 +53,7 @@ static unsigned int s_link_count;
 
 static unsigned int link_sent_given(const CliRemoteCfg *args)
 {
-    kind_logged(s_sent_kinds, sizeof(s_sent_kinds), args->bytes[0]);
+    kind_logged(s_sent_kinds, EMBED_SIZEOF(s_sent_kinds), args->bytes[0]);
     if (s_link_count < 4u)
     {
         const unsigned long long size = (args->size < 1024ULL) ? args->size : 1024ULL;
@@ -81,8 +81,8 @@ static unsigned int mode_sent_given(unsigned int channel, const unsigned char *b
                                     VerbaLinea *err_msg)
 {
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_PROGRAMS, channel);
-    kind_logged(s_given_kinds, sizeof(s_given_kinds), bytes[0]);
-    const unsigned long long kept = (size < sizeof(s_given)) ? size : sizeof(s_given);
+    kind_logged(s_given_kinds, EMBED_SIZEOF(s_given_kinds), bytes[0]);
+    const unsigned long long kept = (size < EMBED_SIZEOF(s_given)) ? size : EMBED_SIZEOF(s_given);
     memor.cpy(&(MemoriaCfg){.dst = s_given, .src = bytes, .bytes = kept});
     s_given_size = size;
     if (s_mode_answer != CLI_REMOTE_QUEUED)
@@ -173,16 +173,17 @@ static unsigned int s_seen_rows;
 static int start_seen(const PlatformStart *start, PlatformProgram *program)
 {
     s_seen_words = 0u;
-    while (start->words[s_seen_words] != NULL)
+    while (start->words[s_seen_words] != EMBED_NULL)
     {
         s_seen_words += 1u;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_seen_first, .src = (s_seen_words > 0u) ? start->words[0] : "", .cap = sizeof(s_seen_first)});
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_seen_folder, .src = (start->folder != NULL) ? start->folder : "(none)", .cap = sizeof(s_seen_folder)});
+        .dst = s_seen_first, .src = (s_seen_words > 0u) ? start->words[0] : "", .cap = EMBED_SIZEOF(s_seen_first)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_seen_folder,
+                                         .src = (start->folder != EMBED_NULL) ? start->folder : "(none)",
+                                         .cap = EMBED_SIZEOF(s_seen_folder)});
     s_seen_settings = start->setting_count;
-    s_seen_last_unset = (start->setting_count > 0u) && (start->settings[start->setting_count - 1u].value == NULL);
+    s_seen_last_unset = (start->setting_count > 0u) && (start->settings[start->setting_count - 1u].value == EMBED_NULL);
     s_seen_piped = start->input_piped;
     if (!s_program_starts)
     {
@@ -292,7 +293,7 @@ static void wait_seen_given(const WakeCtx *args)
     remote_number_put(&end[1], s_wait_key, 4u);
     end[5] = 0u;
     remote_number_put(&end[6], (unsigned long long)s_wait_code, 8u);
-    cli_remote_programs_taken(end, sizeof(end));
+    cli_remote_programs_taken(end, EMBED_SIZEOF(end));
 }
 
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
@@ -301,14 +302,14 @@ static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
                                    .wake_wait_for = system_calls_wake_wait_for,
                                    .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
-// What another thread does before a job of the ring of the states runs, NULL for none. A case sets it to land a move
-// of another thread between a find and a move of the call
+// What another thread does before a job of the ring of the states runs, EMBED_NULL for none. A case sets it to land a
+// move of another thread between a find and a move of the call
 static void (*s_before_job)(void (*run)(void *context), void *context);
 
 static void job_ring_run_given(JobRing *ring, void (*run)(void *context), void *context)
 {
     void (*const before)(void (*)(void *), void *) = s_before_job;
-    if (before != NULL)
+    if (before != EMBED_NULL)
     {
         before(run, context);
     }
@@ -330,13 +331,14 @@ static embed_word s_persistent_refused;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_persistent_refused != 0u) && (size == s_persistent_refused))
-               ? NULL
+               ? EMBED_NULL
                : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
@@ -387,7 +389,7 @@ static void *persistent_refused(embed_word size, const CellOwner *owner)
 
 // what a call says of why it failed
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -396,8 +398,8 @@ static const char *why_read(void)
 }
 
 // The start of each near case: its words, its folder and its settings, the last of them unset. Its input is a pipe
-static const char *const s_words[] = {"make", "all", NULL};
-static const PlatformSetting s_settings[2] = {{"A", "1"}, {"B", NULL}};
+static const char *const s_words[] = {"make", "all", EMBED_NULL};
+static const PlatformSetting s_settings[2] = {{"A", "1"}, {"B", EMBED_NULL}};
 static PlatformStart s_start;
 // the caller's program
 static PlatformProgram s_program;
@@ -423,7 +425,7 @@ static void went(unsigned int kind, unsigned int key)
     unsigned char bytes[PROGRAMS_HEAD];
     bytes[0] = (unsigned char)kind;
     remote_number_put(&bytes[1], key, 4u);
-    cli_remote_programs_went(bytes, sizeof(bytes));
+    cli_remote_programs_went(bytes, EMBED_SIZEOF(bytes));
 }
 
 // the message of `kind` for `key` with the `size` bytes of `fields`, which came to the near end
@@ -508,11 +510,11 @@ void setUp(void)
     s_code = 0LL;
     s_wait_key = 0u;
     s_wait_code = 0LL;
-    s_before_job = NULL;
+    s_before_job = EMBED_NULL;
     s_start = (PlatformStart){.words = s_words, .folder = "/w", .settings = s_settings, .setting_count = 2u};
     s_start.input_piped = 1;
-    memor.set(&(MemoriaCfg){.dst = &s_program, .val = 0, .bytes = sizeof(s_program)});
-    memor.set(&(MemoriaCfg){.dst = &s_far, .val = 0, .bytes = sizeof(s_far)});
+    memor.set(&(MemoriaCfg){.dst = &s_program, .val = 0, .bytes = EMBED_SIZEOF(s_program)});
+    memor.set(&(MemoriaCfg){.dst = &s_far, .val = 0, .bytes = EMBED_SIZEOF(s_far)});
     s_err.at = 0ULL;
     s_why[0] = '\0';
     cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = &s_link});
@@ -520,7 +522,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    s_before_job = NULL;
+    s_before_job = EMBED_NULL;
     for (unsigned int at = 0u; at < CLI_REMOTE_PROGRAMS_MAX; at += 1u)
     {
         if (s_near.programs[at].state != NEAR_FREE)
@@ -528,7 +530,7 @@ void tearDown(void)
             near_freed(&s_near.programs[at]);
         }
     }
-    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = NULL});
+    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = EMBED_NULL});
     cli_unity_pool_emptied();
 }
 
@@ -539,13 +541,13 @@ void test_the_programs_run_far_while_the_mode_has_a_link(void)
     TEST_ASSERT_TRUE(cli_remote_programs_on());
     TEST_ASSERT_TRUE(cli_remote_program_is(&(PlatformProgram){.id = CLI_REMOTE_PROGRAM_MARK | 5ULL}));
     TEST_ASSERT_FALSE(cli_remote_program_is(&(PlatformProgram){.id = 5ULL}));
-    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = NULL});
+    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = EMBED_NULL});
     TEST_ASSERT_FALSE(cli_remote_programs_on());
 }
 
 void test_a_start_without_a_link_says_the_mode_has_none_and_gives_its_record_back(void)
 {
-    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = NULL});
+    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = EMBED_NULL});
     TEST_ASSERT_FALSE(started(0));
     TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.remote-mode-no-link"), why_read());
     TEST_ASSERT_EQUAL_UINT(NEAR_FREE, s_near.programs[0].state);
@@ -580,15 +582,15 @@ void test_a_start_sends_its_words_folder_and_settings_and_hands_over_the_pipes(v
     // the head, the flags of a piped input, 80 columns and 24 rows, the folder, two words and two settings
     static const unsigned char after_key[] = {1u,  80u, 0u,  24u, 0u, '/', 'w', 0u, 2u,  'm', 'a', 'k', 'e', 0u,
                                               'a', 'l', 'l', 0u,  2u, 'A', 0u,  1u, '1', 0u,  'B', 0u,  0u,  0u};
-    TEST_ASSERT_EQUAL_UINT64(PROGRAMS_HEAD + sizeof(after_key), s_given_size);
+    TEST_ASSERT_EQUAL_UINT64(PROGRAMS_HEAD + EMBED_SIZEOF(after_key), s_given_size);
     TEST_ASSERT_EQUAL_UINT(PROGRAMS_START, s_given[0]);
     TEST_ASSERT_EQUAL_UINT(key_of(), (unsigned int)remote_number_read(&s_given[1], 4u));
-    TEST_ASSERT_EQUAL_MEMORY(after_key, &s_given[PROGRAMS_HEAD], sizeof(after_key));
+    TEST_ASSERT_EQUAL_MEMORY(after_key, &s_given[PROGRAMS_HEAD], EMBED_SIZEOF(after_key));
 }
 
 void test_a_terminal_start_makes_no_pipe_of_errors_and_sends_no_folder(void)
 {
-    s_start.folder = NULL;
+    s_start.folder = EMBED_NULL;
     s_start.setting_count = 0u;
     s_start.input_piped = 0;
     TEST_ASSERT_TRUE(started(1));
@@ -648,7 +650,7 @@ void test_a_start_of_too_many_words_says_it_is_too_long(void)
     {
         words[at] = "w";
     }
-    words[PROGRAMS_WORDS_MAX] = NULL;
+    words[PROGRAMS_WORDS_MAX] = EMBED_NULL;
     s_start.words = words;
     TEST_ASSERT_FALSE(started(0));
     TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.start-too-long"), why_read());
@@ -660,8 +662,8 @@ void test_a_start_of_too_many_words_says_it_is_too_long(void)
 void test_a_start_past_the_room_of_its_message_says_it_is_too_long(void)
 {
     static char folder[CLI_REMOTE_SMALL + 16u];
-    memor.set(&(MemoriaCfg){.dst = folder, .val = 'f', .bytes = sizeof(folder) - 1u});
-    folder[sizeof(folder) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = folder, .val = 'f', .bytes = EMBED_SIZEOF(folder) - 1u});
+    folder[EMBED_SIZEOF(folder) - 1u] = '\0';
     s_start.folder = folder;
     TEST_ASSERT_FALSE(started(0));
     TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.start-too-long"), why_read());
@@ -693,7 +695,7 @@ void test_a_start_that_went_lets_the_steps_take_the_program(void)
     TEST_ASSERT_TRUE(started(0));
     RemoteNearProgram *const program = near_found(key_of(), NEAR_RUNNING);
     const unsigned char short_message[4] = {PROGRAMS_START, 0u, 0u, 0u};
-    cli_remote_programs_went(short_message, sizeof(short_message));
+    cli_remote_programs_went(short_message, EMBED_SIZEOF(short_message));
     went(PROGRAMS_INPUT, key_of());
     went(PROGRAMS_START, key_of() + 1u);
     TEST_ASSERT_FALSE(program->start_sent);
@@ -752,7 +754,7 @@ void test_messages_for_no_program_or_one_whose_start_did_not_go_are_dropped(void
     TEST_ASSERT_TRUE(started(0));
     RemoteNearProgram *const program = near_found(key_of(), NEAR_RUNNING);
     const unsigned char short_message[4] = {PROGRAMS_OUTPUT, 0u, 0u, 0u};
-    cli_remote_programs_taken(short_message, sizeof(short_message));
+    cli_remote_programs_taken(short_message, EMBED_SIZEOF(short_message));
     taken(PROGRAMS_OUTPUT, key_of(), "\001abc", 4ULL);
     taken(PROGRAMS_OUTPUT, key_of() + 1u, "\001abc", 4ULL);
     TEST_ASSERT_EQUAL_UINT64(0ULL, program->held_size[0]);
@@ -860,10 +862,10 @@ void test_a_step_without_a_link_or_a_cell_does_no_work(void)
     RemoteNearProgram *const program = running(0);
     s_offer = 1LL << 40u;
     program->held_size[0] = 1ULL;
-    s_refused_size = sizeof(CliRemoteProgramsStepCell);
+    s_refused_size = EMBED_SIZEOF(CliRemoteProgramsStepCell);
     TEST_ASSERT_EQUAL_INT(0, cli_remote_programs_step());
     s_refused_size = 0u;
-    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = NULL});
+    cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = EMBED_NULL});
     TEST_ASSERT_EQUAL_INT(0, cli_remote_programs_step());
     TEST_ASSERT_EQUAL_UINT64(1ULL, program->held_size[0]);
 }
@@ -1061,7 +1063,7 @@ static void closed_first(void (*run)(void *context), void *context)
     RemoteStateJob *const job = context;
     if ((run == near_state_moved_job) && (job->from == NEAR_RUNNING))
     {
-        s_before_job = NULL;
+        s_before_job = EMBED_NULL;
         job->program->state = NEAR_CLOSING;
     }
 }
@@ -1082,7 +1084,7 @@ static void fresh_first(void (*run)(void *context), void *context)
     const RemoteStateJob *const job = context;
     if ((run == near_state_moved_job) && (job->from == NEAR_CLOSING))
     {
-        s_before_job = NULL;
+        s_before_job = EMBED_NULL;
         cli_remote_programs_fresh();
     }
 }
@@ -1157,7 +1159,7 @@ static const char *refusal_read(void)
 static const char *with_end(const char *key)
 {
     static char text[ERR_MSG_MAX_LEN + 2u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, command_line_message(key));
     mmgr_line_ch(&line, '\n');
     (void)mmgr_line_finish(&line);
@@ -1218,7 +1220,7 @@ void test_a_start_of_more_settings_than_the_host_reads_breaks_the_protocol(void)
 {
     // one word, and 70 settings counted, each named n with the value v
     static char fields[16u + (70u * 5u)];
-    VerbaLinea line = {fields, sizeof(fields), 0ULL};
+    VerbaLinea line = {fields, EMBED_SIZEOF(fields), 0ULL};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         mmgr_line_ch(&line, '\0');
@@ -1235,7 +1237,7 @@ void test_a_start_of_more_settings_than_the_host_reads_breaks_the_protocol(void)
         mmgr_line_put(&line, "v");
         mmgr_line_ch(&line, '\0');
     }
-    unsigned char bytes[PROGRAMS_HEAD + sizeof(fields)];
+    unsigned char bytes[PROGRAMS_HEAD + EMBED_SIZEOF(fields)];
     bytes[0] = PROGRAMS_START;
     remote_number_put(&bytes[1], 9u, 4u);
     memor.cpy(&(MemoriaCfg){.dst = &bytes[PROGRAMS_HEAD], .src = fields, .bytes = line.at});
@@ -1246,7 +1248,7 @@ void test_a_start_of_more_settings_than_the_host_reads_breaks_the_protocol(void)
 void test_messages_for_no_far_program_or_too_short_are_dropped(void)
 {
     const unsigned char short_message[4] = {PROGRAMS_CLOSE, 0u, 0u, 0u};
-    cli_remote_far_taken(&s_far, &s_link, short_message, sizeof(short_message));
+    cli_remote_far_taken(&s_far, &s_link, short_message, EMBED_SIZEOF(short_message));
     far_taken(PROGRAMS_CLOSE, 999u, "", 0ULL);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }
@@ -1351,7 +1353,7 @@ void test_a_far_step_reads_no_output_past_the_reach_or_without_a_cell(void)
     program->credit = PROGRAMS_HEAD + 1ULL;
     TEST_ASSERT_EQUAL_INT(0, cli_remote_far_step(&s_far, &s_link));
     program->credit = CLI_REMOTE_HELD_OUTPUT;
-    s_refused_size = sizeof(CliFarOutputSentCell);
+    s_refused_size = EMBED_SIZEOF(CliFarOutputSentCell);
     TEST_ASSERT_EQUAL_INT(0, cli_remote_far_step(&s_far, &s_link));
     TEST_ASSERT_EQUAL_UINT(0u, s_reads);
 }

@@ -148,9 +148,9 @@ const char *json_tree_json_string(const JsonTreeNodeLengthCfg *args)
     unsigned long long *length = args->length_pointer;
     if ((args->node == JSON_NONE) || (args->json_read->node[args->node].type != CFG_JSON_STRING))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    if (length != NULL)
+    if (length != EMBED_NULL)
     {
         *length = args->json_read->node[args->node].length;
     }
@@ -503,21 +503,21 @@ static unsigned int convert(const JsonTreeCtx *args)
 
 unsigned int json_tree_json_read(const JsonTreeTextSizeTokensCfg *args)
 {
-    CfgJsonParse parse = {0u, 0u, 0u, NULL};
+    CfgJsonParse parse = {0u, 0u, 0u, EMBED_NULL};
     if (!cfg_json_parse_metadata(args->text, (embed_word)args->size, args->tokens, args->tokens_max, &parse))
     {
-        command_line_message_put(&(MessageCfg){
-            .id = "json-tree.line-column",
-            .out = args->err_msg,
-            .names = (const char *const[]){"reason"},
-            .values =
-                (const char *const[]){(parse.reason != NULL) ? parse.reason
-                                                             : command_line_message("devcontainer-plan.not-json")},
-            .count = 1u,
-            .number_names = (const char *const[]){"line", "column"},
-            .numbers =
-                (const unsigned long long[]){(unsigned long long)(parse.line), (unsigned long long)(parse.column)},
-            .number_count = 2u});
+        command_line_message_put(
+            &(MessageCfg){.id = "json-tree.line-column",
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"reason"},
+                          .values = (const char *const[]){(parse.reason != EMBED_NULL)
+                                                              ? parse.reason
+                                                              : command_line_message("devcontainer-plan.not-json")},
+                          .count = 1u,
+                          .number_names = (const char *const[]){"line", "column"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(parse.line),
+                                                                  (unsigned long long)(parse.column)},
+                          .number_count = 2u});
         return JSON_NONE;
     }
     const unsigned int root =

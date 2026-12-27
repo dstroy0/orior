@@ -393,7 +393,7 @@ unsigned int game_tool_gizmo_grip(const R2dSceneGizmo *gizmo, unsigned int tool,
                   alone ? R2D_SCENE_GRIP_WIDER : R2D_SCENE_GRIP_ACROSS},
                  {alone ? middle : gizmo->up, alone ? gizmo->taller : middle, half,
                   alone ? R2D_SCENE_GRIP_TALLER : R2D_SCENE_GRIP_UP}};
-    for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
+    for (unsigned int part = 0u; part < (unsigned int)(EMBED_SIZEOF(parts) / EMBED_SIZEOF(parts[0])); part += 1u)
     {
         const int drawn = (parts[part].to[0] != middle[0]) || (parts[part].to[1] != middle[1]) ||
                           (parts[part].from[0] != middle[0]) || (parts[part].from[1] != middle[1]);

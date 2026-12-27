@@ -103,7 +103,7 @@ typedef struct
 // `length` bytes of `text` drawn from x on the baseline, in `color`, where there is a raster to draw on: the x after it
 EMBED_INLINE float statusbar_text(const StatusbarCtx *args)
 {
-    if (args->raster == NULL)
+    if (args->raster == EMBED_NULL)
     {
         return args->x + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                                     .size = args->size, .text = args->text, .length = args->length);
@@ -138,7 +138,7 @@ EMBED_INLINE int statusbar_fitted(const StatusbarCtx *args)
         return 0;
     }
     const float dots = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = args->size,
-                                  .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u);
+                                  .text = s_ellipsis, .length = EMBED_SIZEOF(s_ellipsis) - 1u);
     // the longest start of the text at a code point's first byte whose width and the ellipsis's fit
     unsigned long long low = 0ULL;
     unsigned long long high = whole;
@@ -199,7 +199,7 @@ EMBED_INLINE float statusbar_badge_item(const StatusbarItemCtx *args)
 {
     const WindowStatusbarStatusCfg *const cfg = args->cfg;
     const char *const badge = cfg->status->badge;
-    if ((badge == NULL) || (badge[0] == '\0'))
+    if ((badge == EMBED_NULL) || (badge[0] == '\0'))
     {
         return args->right;
     }
@@ -208,7 +208,7 @@ EMBED_INLINE float statusbar_badge_item(const StatusbarItemCtx *args)
                                .max = ((float)cfg->frame->width * (float)WINDOW_STATUS_BADGE_SHARE) / 100.0f,
                                .length_out = &displayed);
     const float dots = cut ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
-                                        .size = args->size, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u)
+                                        .size = args->size, .text = s_ellipsis, .length = EMBED_SIZEOF(s_ellipsis) - 1u)
                            : 0.0f;
     const float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                                          .size = args->size, .text = badge, .length = displayed) +
@@ -220,7 +220,7 @@ EMBED_INLINE float statusbar_badge_item(const StatusbarItemCtx *args)
     if (cut)
     {
         (void)EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .size = args->size, .x = after,
-                         .baseline = args->baseline, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u,
+                         .baseline = args->baseline, .text = s_ellipsis, .length = EMBED_SIZEOF(s_ellipsis) - 1u,
                          .color = cfg->palette->status_quiet, .clip = args->bar);
     }
     return start - (float)args->gap;
@@ -259,7 +259,7 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         const RasterMask *const mask_bits =
             EMBED_CALL(window_icons.icon, IconsCfg, .name = "unlock", .size = (unsigned int)lock,
                        .stroke = ICON_STROKE * (float)lock / ICON_UNITS);
-        if ((mask_bits != NULL) && (raster != NULL))
+        if ((mask_bits != EMBED_NULL) && (raster != EMBED_NULL))
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = raster, .mask_bits = mask_bits,
                        .x = (int)right, .y = bar.y + ((bar.height - lock) / 2), .color = cfg->palette->status_text,
@@ -271,35 +271,35 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         if (editing)
         {
             EMBED_CALL(window_statusbar.status_indent_text, WindowStatusbarCfg, .status = status, .text = text,
-                       .size = sizeof(text));
+                       .size = EMBED_SIZEOF(text));
         }
         break;
     case WINDOW_STATUS_ITEM_ENCODING:
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = editing ? "UTF-8" : "", .cap = sizeof(text)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = editing ? "UTF-8" : "", .cap = EMBED_SIZEOF(text)});
         break;
     case WINDOW_STATUS_ITEM_LINE_ENDS:
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = text, .src = editing ? (status->crlf ? "CRLF" : "LF") : "", .cap = sizeof(text)});
+        (void)cellul.copy(&(CatenaFinitaCfg){
+            .dst = text, .src = editing ? (status->crlf ? "CRLF" : "LF") : "", .cap = EMBED_SIZEOF(text)});
         break;
     case WINDOW_STATUS_ITEM_SELECTION:
         if (editing)
         {
             EMBED_CALL(window_statusbar.status_selection_text, WindowStatusbarCfg, .status = status, .text = text,
-                       .size = sizeof(text));
+                       .size = EMBED_SIZEOF(text));
         }
         break;
     case WINDOW_STATUS_ITEM_CURSOR:
         if (editing)
         {
             EMBED_CALL(window_statusbar.status_cursor_text, WindowStatusbarCfg, .status = status, .text = text,
-                       .size = sizeof(text));
+                       .size = EMBED_SIZEOF(text));
         }
         break;
     case WINDOW_STATUS_ITEM_HOST:
-        if (status->item_text != NULL)
+        if (status->item_text != EMBED_NULL)
         {
             status->item_text(
-                &(WindowStatusbarCfg){.text = text, .size = sizeof(text), .status = status, .item = args->item});
+                &(WindowStatusbarCfg){.text = text, .size = EMBED_SIZEOF(text), .status = status, .item = args->item});
         }
         break;
     case WINDOW_STATUS_ITEM_FOCUS: {
@@ -308,7 +308,7 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         {
             return right;
         }
-        VerbaLinea focused = {text, sizeof(text), 0ULL};
+        VerbaLinea focused = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&focused, STATUSBAR_FOCUS);
         if (status->focus_waiting != 0u)
         {
@@ -333,7 +333,7 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
             return right;
         }
         EMBED_CALL(window_statusbar_bytes.status_memory_text, WindowStatusbarBytesCfg, .bytes = status->memory,
-                   .text = text, .size = sizeof(text));
+                   .text = text, .size = EMBED_SIZEOF(text));
         const float min = (float)WINDOW_STATUS_MEMORY_ZEROS * EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg,
                                                                          .face = FACE_HEAD, .size = size, .text = "0",
                                                                          .length = 1ULL);
@@ -362,8 +362,8 @@ void window_statusbar_draw(const WindowStatusbarStatusCfg *args)
     Raster *raster = args->raster;
     const int scale = args->frame->scale;
     WindowStatusPlaces none;
-    memor.set(&(MemoriaCfg){.dst = &none, .val = 0, .bytes = sizeof(none)});
-    WindowStatusPlaces *const places = (args->places != NULL) ? args->places : &none;
+    memor.set(&(MemoriaCfg){.dst = &none, .val = 0, .bytes = EMBED_SIZEOF(none)});
+    WindowStatusPlaces *const places = (args->places != EMBED_NULL) ? args->places : &none;
     *places = none;
     // the bar's pane is the slat its edge shows, whole outside the claim, positioned by the frame's base; the items are
     // in the slat
@@ -383,15 +383,15 @@ void window_statusbar_draw(const WindowStatusbarStatusCfg *args)
     // Disturb while it holds the notices. The memory reading shows once a reading came, and the plugins' badges while
     // a plugin sets one
     const WindowStatusLayout *const layout = args->status->layout;
-    const unsigned int given = (args->status->items != NULL) ? args->status->items_count : 0u;
+    const unsigned int given = (args->status->items != EMBED_NULL) ? args->status->items_count : 0u;
     const unsigned int count = (given < WINDOW_STATUS_ITEMS) ? given : WINDOW_STATUS_ITEMS;
     float right =
         (float)(bar.x + bar.width -
                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_STATUS_PAD, .scale = scale));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const unsigned int item = (layout != NULL) ? layout->order[at] : at;
-        const unsigned int hidden = (layout != NULL) ? layout->hidden : 0u;
+        const unsigned int item = (layout != EMBED_NULL) ? layout->order[at] : at;
+        const unsigned int hidden = (layout != EMBED_NULL) ? layout->hidden : 0u;
         if ((item < count) && ((hidden & (1u << item)) == 0u))
         {
             right = EMBED_CALL(statusbar_right_item, StatusbarItemCtx, .cfg = args, .item = item, .right = right,
@@ -418,11 +418,11 @@ void window_statusbar_draw(const WindowStatusbarStatusCfg *args)
                                           .baseline = baseline,
                                           .clip = capacity,
                                           .scale = scale};
-    float x = (args->status->crumbs != NULL) ? args->status->crumbs(&crumbs) : crumbs_x;
+    float x = (args->status->crumbs != EMBED_NULL) ? args->status->crumbs(&crumbs) : crumbs_x;
     x += (x > crumbs_x) ? (float)gap : 0.0f;
     // the notice's first line, as much as half the window's width and the width before the items. The ellipsis ends
     // what does not fit, and a failure's line goes in the fail color. Silence goes beside it, quieter
-    if ((args->status->notice == NULL) || (args->status->notice[0] == '\0'))
+    if ((args->status->notice == EMBED_NULL) || (args->status->notice[0] == '\0'))
     {
         return;
     }
@@ -451,7 +451,8 @@ void window_statusbar_draw(const WindowStatusbarStatusCfg *args)
     if (cut)
     {
         x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .size = size, .x = x, .baseline = baseline,
-                       .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u, .color = notice_color, .clip = capacity);
+                       .text = s_ellipsis, .length = EMBED_SIZEOF(s_ellipsis) - 1u, .color = notice_color,
+                       .clip = capacity);
     }
     places->notice = (Rect){(int)start, bar.y, (int)(x - start + 0.5f), bar.height};
     if (args->status->notice_alone)
@@ -472,7 +473,7 @@ void window_statusbar_draw(const WindowStatusbarStatusCfg *args)
 unsigned int window_statusbar_hit(const WindowStatusbarXCfg *args)
 {
     WindowStatusPlaces places;
-    EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .status = args->status, .raster = NULL,
+    EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .status = args->status, .raster = EMBED_NULL,
                .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK), .frame = args->frame,
                .places = &places);
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = places.notice, .x = args->x, .y = args->y))

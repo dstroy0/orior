@@ -120,7 +120,7 @@ unsigned int gif_head(const GifCfg *args)
         return GIF_LARGE;
     }
     unsigned char *const out = args->out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_version, .bytes = sizeof(s_version));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_version, .bytes = EMBED_SIZEOF(s_version));
     gif_word_put(out + 6u, args->width);
     gif_word_put(out + 8u, args->height);
     // eight bits a channel, with no palette of the whole file
@@ -130,8 +130,8 @@ unsigned int gif_head(const GifCfg *args)
     unsigned long long size = 13ULL;
     if (args->forever)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + size, .src = s_repeat, .bytes = sizeof(s_repeat));
-        size += sizeof(s_repeat);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + size, .src = s_repeat, .bytes = EMBED_SIZEOF(s_repeat));
+        size += EMBED_SIZEOF(s_repeat);
     }
     *args->size_out = size;
     return GIF_WRITTEN;
@@ -261,7 +261,8 @@ static void gif_pixels_taken(const GifCfg *args, Color *taken, int *errors)
         int *const read = here;
         here = below;
         below = read;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = below, .val = 0, .bytes = ((embed_word)width + 2u) * sizeof(int));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = below, .val = 0,
+                   .bytes = ((embed_word)width + 2u) * EMBED_SIZEOF(int));
     }
 }
 
@@ -271,7 +272,7 @@ static void gif_pixels_taken(const GifCfg *args, Color *taken, int *errors)
 static void gif_box_measured(const Color *colors, GifBox *box)
 {
     unsigned int counts[GIF_CHANNELS][GIF_BYTE_VALUES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .val = 0, .bytes = sizeof(counts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .val = 0, .bytes = EMBED_SIZEOF(counts));
     for (unsigned long long at = 0ULL; at < box->count; at += 1ULL)
     {
         const Color color = colors[box->first + at];
@@ -433,7 +434,7 @@ static void gif_palette_refined(GifWork *work, const Color *colors, unsigned lon
     for (unsigned int pass = 0u; pass < passes; pass += 1u)
     {
         unsigned long long sums[GIF_CHANNELS + 1u][GIF_COLORS_MAX];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .val = 0, .bytes = sizeof(sums));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .val = 0, .bytes = EMBED_SIZEOF(sums));
         Color before = 0u;
         unsigned int entry = 0u;
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
@@ -530,7 +531,7 @@ static void gif_indexes_put(const GifCfg *args, const GifWork *work, const Color
         here = below;
         below = read;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = below, .val = 0,
-                   .bytes = (embed_word)GIF_CHANNELS * row_errors * sizeof(int));
+                   .bytes = (embed_word)GIF_CHANNELS * row_errors * EMBED_SIZEOF(int));
     }
 }
 
@@ -571,7 +572,7 @@ static void gif_codes_put(GifWork *work, GifData *data, const unsigned char *ind
     const unsigned int clear = 1u << first_bits;
     unsigned int width = first_bits + 1u;
     unsigned int last = clear + 1u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = work->next, .val = 0, .bytes = sizeof(work->next));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = work->next, .val = 0, .bytes = EMBED_SIZEOF(work->next));
     gif_code_put(data, clear, width);
     unsigned int held = indexes[0];
     for (unsigned long long at = 1ULL; at < count; at += 1ULL)
@@ -673,16 +674,16 @@ unsigned int gif_frame(const GifCfg *args)
     // One cell of this call. It holds the work, then the pixels as the ground makes them, then their opaque colors. Two
     // rows of errors of each channel come last. The indexes take the room of the opaque colors after the palette
     const unsigned long long pixels = (unsigned long long)args->width * args->height;
-    const unsigned long long errors_bytes = 2ULL * GIF_CHANNELS * (args->width + 2ULL) * sizeof(int);
+    const unsigned long long errors_bytes = 2ULL * GIF_CHANNELS * (args->width + 2ULL) * EMBED_SIZEOF(int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        sizeof(GifWork) + (2ULL * pixels * sizeof(Color)) + errors_bytes, args->owner);
-    if (cell == NULL)
+        EMBED_SIZEOF(GifWork) + (2ULL * pixels * EMBED_SIZEOF(Color)) + errors_bytes, args->owner);
+    if (cell == EMBED_NULL)
     {
         return GIF_NO_CELL;
     }
     // Explicit casts read each part of the cell as what it holds, and each part starts on a step of its type
     GifWork *const work = (GifWork *)(void *)cell;
-    Color *const taken = (Color *)(void *)(cell + sizeof(GifWork));
+    Color *const taken = (Color *)(void *)(cell + EMBED_SIZEOF(GifWork));
     Color *const colors = taken + pixels;
     int *const errors = (int *)(void *)(colors + pixels);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = errors, .val = 0, .bytes = errors_bytes);
@@ -706,7 +707,7 @@ unsigned int gif_frame(const GifCfg *args)
     unsigned char *const indexes = (unsigned char *)colors;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = errors, .val = 0, .bytes = errors_bytes);
     gif_indexes_put(args, work, taken, indexes, errors);
-    for (unsigned long long at = 0ULL; (args->shown != NULL) && (at < pixels); at += 1ULL)
+    for (unsigned long long at = 0ULL; (args->shown != EMBED_NULL) && (at < pixels); at += 1ULL)
     {
         // the index after the palette's last is the empty one
         const unsigned int entry = indexes[at];

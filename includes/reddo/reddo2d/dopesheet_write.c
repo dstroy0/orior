@@ -134,7 +134,7 @@ static int dopesheet_entry_put(const Reddo2dDopesheetCfg *args, DopesheetWalk *w
                                      .lead = walk->lead_lines,
                                      .statement = number,
                                      .group = held->group};
-    dopesheet_curve_taken(args->skeleton_read, key, (held->next != REDDO2D_NONE) ? &walk->keys[held->next] : NULL,
+    dopesheet_curve_taken(args->skeleton_read, key, (held->next != REDDO2D_NONE) ? &walk->keys[held->next] : EMBED_NULL,
                           entry);
     walk->open = *args->entries_count_out;
     *args->entries_count_out += 1u;
@@ -196,11 +196,11 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args)
     }
     *body = (Reddo2dDopesheetBody){at, 0u, 0u, 0u, 0u, animation->line + 1u};
     *args->entries_count_out = 0u;
-    DopesheetLine *const lines = (animation->keys != 0u)
-                                     ? (DopesheetLine *)g_platform_guard->temporary_buf_alloc(
-                                           (unsigned long long)animation->keys * sizeof(DopesheetLine), args->owner)
-                                     : NULL;
-    if ((animation->keys != 0u) && (lines == NULL))
+    DopesheetLine *const lines =
+        (animation->keys != 0u) ? (DopesheetLine *)g_platform_guard->temporary_buf_alloc(
+                                      (unsigned long long)animation->keys * EMBED_SIZEOF(DopesheetLine), args->owner)
+                                : EMBED_NULL;
+    if ((animation->keys != 0u) && (lines == EMBED_NULL))
     {
         return REDDO2D_NO_CELL;
     }
@@ -215,7 +215,7 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args)
         group = joined ? group : (place + 1u);
     }
     const unsigned int sorted =
-        statement_sorted(lines, animation->keys, sizeof(DopesheetLine), dopesheet_line_order, args->owner);
+        statement_sorted(lines, animation->keys, EMBED_SIZEOF(DopesheetLine), dopesheet_line_order, args->owner);
     DopesheetWalk walk = {&skeleton->keys[0], lines, 0u, animation->keys, REDDO2D_NONE, REDDO2D_NONE, 0u, 0};
     unsigned int answer = (sorted != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NO_CELL;
     for (unsigned int number = body->line;
@@ -228,7 +228,7 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args)
         body->lines += 1u;
     }
     body->bytes = at - body->from;
-    if (lines != NULL)
+    if (lines != EMBED_NULL)
     {
         g_platform_guard->buf_release(lines, args->owner);
     }
@@ -308,8 +308,8 @@ static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace
         return 1;
     }
     DopesheetLink *const links = (DopesheetLink *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)count * sizeof(DopesheetLink), args->owner);
-    if (links == NULL)
+        (unsigned long long)count * EMBED_SIZEOF(DopesheetLink), args->owner);
+    if (links == EMBED_NULL)
     {
         return 0;
     }
@@ -318,7 +318,7 @@ static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace
         links[at] = (DopesheetLink){args->entries[places[at].at].group, at};
     }
     const unsigned int sorted =
-        statement_sorted(links, count, sizeof(DopesheetLink), dopesheet_link_order, args->owner);
+        statement_sorted(links, count, EMBED_SIZEOF(DopesheetLink), dopesheet_link_order, args->owner);
     for (unsigned int at = 0u; (sorted != REDDO2D_NONE) && (at + 1u < count); at += 1u)
     {
         const int joined = links[at + 1u].group == links[at].group;
@@ -382,14 +382,15 @@ static void dopesheet_automatics_placed(const Reddo2dDopesheetCfg *args, const D
         {
             continue;
         }
-        const DopesheetPlace *const previous = (place->previous != REDDO2D_NONE) ? &places[place->previous] : NULL;
-        const DopesheetPlace *const next = (place->next != REDDO2D_NONE) ? &places[place->next] : NULL;
+        const DopesheetPlace *const previous =
+            (place->previous != REDDO2D_NONE) ? &places[place->previous] : EMBED_NULL;
+        const DopesheetPlace *const next = (place->next != REDDO2D_NONE) ? &places[place->next] : EMBED_NULL;
         // a kept time is far inside the places of a double
         dopesheet_automatic_placed(entry, (double)place->tick / REDDO2D_DOPESHEET_TICKS,
-                                   (previous != NULL) ? &args->entries[previous->at] : NULL,
-                                   (previous != NULL) ? ((double)previous->tick / REDDO2D_DOPESHEET_TICKS) : 0.0,
-                                   (next != NULL) ? &args->entries[next->at] : NULL,
-                                   (next != NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
+                                   (previous != EMBED_NULL) ? &args->entries[previous->at] : EMBED_NULL,
+                                   (previous != EMBED_NULL) ? ((double)previous->tick / REDDO2D_DOPESHEET_TICKS) : 0.0,
+                                   (next != EMBED_NULL) ? &args->entries[next->at] : EMBED_NULL,
+                                   (next != EMBED_NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
     }
 }
 
@@ -422,15 +423,15 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
     DopesheetPlace *const places =
         (args->entries_count != 0u)
             ? (DopesheetPlace *)g_platform_guard->temporary_buf_alloc(
-                  2ULL * (unsigned long long)args->entries_count * sizeof(DopesheetPlace), args->owner)
-            : NULL;
-    if ((args->entries_count != 0u) && (places == NULL))
+                  2ULL * (unsigned long long)args->entries_count * EMBED_SIZEOF(DopesheetPlace), args->owner)
+            : EMBED_NULL;
+    if ((args->entries_count != 0u) && (places == EMBED_NULL))
     {
         return 0;
     }
-    const unsigned int count = (places != NULL) ? dopesheet_places_put(args, places) : 0u;
+    const unsigned int count = (places != EMBED_NULL) ? dopesheet_places_put(args, places) : 0u;
     const unsigned int sorted =
-        statement_sorted(places, count, sizeof(DopesheetPlace), dopesheet_place_order, args->owner);
+        statement_sorted(places, count, EMBED_SIZEOF(DopesheetPlace), dopesheet_place_order, args->owner);
     const int linked = (sorted != REDDO2D_NONE) && dopesheet_nexts_found(args, places, count);
     if (linked)
     {
@@ -454,15 +455,15 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
             line += 1u;
             last = places[at].tick;
         }
-        const DopesheetPlace *const next = (places[at].next != REDDO2D_NONE) ? &places[places[at].next] : NULL;
+        const DopesheetPlace *const next = (places[at].next != REDDO2D_NONE) ? &places[places[at].next] : EMBED_NULL;
         // a kept time is far inside the places of a double
         dopesheet_key_put(out, args->text, entry, (double)places[at].tick / REDDO2D_DOPESHEET_TICKS,
-                          (next != NULL) ? &args->entries[next->at] : NULL,
-                          (next != NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
+                          (next != EMBED_NULL) ? &args->entries[next->at] : EMBED_NULL,
+                          (next != EMBED_NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
         entry->line = ((places[at].copy != 0u) || (entry->line == REDDO2D_NONE)) ? (line + entry->lead) : entry->line;
         line += entry->lines;
     }
-    if (places != NULL)
+    if (places != EMBED_NULL)
     {
         g_platform_guard->buf_release(places, args->owner);
     }

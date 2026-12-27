@@ -16,7 +16,7 @@ int window_displayed_place(const GuiWindowCtx *args)
     const int displayed = editor_view_displayed();
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     // the view displayed is among the views where it is not negative
-    if ((displayed < 0) || (frame == NULL) ||
+    if ((displayed < 0) || (frame == EMBED_NULL) ||
         !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = args->value_out}))
     {
         return 0;
@@ -31,7 +31,7 @@ static int window_displayed_language(const GuiWindowCtx *args)
     char path[PATH_MAX_LEN];
     char language[NAME_MAX_LEN];
     unsigned long long row = 0ULL;
-    return (window_own_read() != NULL) &&
+    return (window_own_read() != EMBED_NULL) &&
            EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window_own_read(), .value_out = path,
                       .row_out = &row) &&
            EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language) &&
@@ -44,7 +44,7 @@ static int window_displayed_file(const GuiWindowCtx *args)
     (void)args;
     char path[PATH_MAX_LEN];
     unsigned long long row = 0ULL;
-    return (window_own_read() != NULL) &&
+    return (window_own_read() != EMBED_NULL) &&
            EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window_own_read(), .value_out = path,
                       .row_out = &row);
 }
@@ -55,7 +55,7 @@ static int window_displayed_changes(const GuiWindowCtx *args)
     (void)args;
     const char *const displayed = gui_frames.displayed_key();
     unsigned int count = 0u;
-    if (displayed != NULL)
+    if (displayed != EMBED_NULL)
     {
         (void)EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = displayed, .at = 0u, .count_out = &count);
     }
@@ -66,8 +66,8 @@ static int window_displayed_changes(const GuiWindowCtx *args)
 int window_work_compares(const GuiWindowCtx *args)
 {
     (void)args;
-    return (window_own_read() != NULL) && ((gui_work.view()->open == gui_diffview_work_table()) ||
-                                           (gui_work.view()->open == gui_mergeview_work_table()));
+    return (window_own_read() != EMBED_NULL) && ((gui_work.view()->open == gui_diffview_work_table()) ||
+                                                 (gui_work.view()->open == gui_mergeview_work_table()));
 }
 
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
@@ -103,7 +103,7 @@ int window_item_disabled(const CommandLineItem *item)
         changed = changed || (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) && cli_tab_commands_changed(key));
     }
     const char *const displayed = gui_frames.displayed_key();
-    const int displayed_changed = (displayed != NULL) && cli_tab_commands_changed(displayed);
+    const int displayed_changed = (displayed != EMBED_NULL) && cli_tab_commands_changed(displayed);
     // a step of the Debug pane's bar is off where the bar has it off
     DebugBarItem step;
     const unsigned int step_at = EMBED_CALL(debug_pane_bar.named, DebugPaneBarCfg, .name = item->command);
@@ -138,13 +138,14 @@ int window_item_checked(const CommandLineItem *item)
 {
     const char *const checks = item->checks;
     int on = 0;
-    if ((checks != NULL) && EMBED_CALL(cli_view_switches.checked, CliViewSwitchesCfg, .name = checks, .on_out = &on))
+    if ((checks != EMBED_NULL) &&
+        EMBED_CALL(cli_view_switches.checked, CliViewSwitchesCfg, .name = checks, .on_out = &on))
     {
         return on;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = WINDOW_PREFERENCES_REDUCE_KEY))
     {
-        return (window_own_read() != NULL) &&
+        return (window_own_read() != EMBED_NULL) &&
                (gui_chrome_record.state()->motion_saved || gui_chrome_record.state()->motion_system);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "do-not-disturb"))
@@ -174,7 +175,7 @@ int window_item_checked(const CommandLineItem *item)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "tool-shown"))
     {
         // a tool window's row carries the tool's name as its word
-        return (window_own_read() != NULL) &&
+        return (window_own_read() != EMBED_NULL) &&
                EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window_own_read(),
                           .at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = item->args));
     }

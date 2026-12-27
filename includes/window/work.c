@@ -17,7 +17,7 @@ EMBED_INLINE WorkCfg work_positioned(const WorkCtx *args)
 {
     WorkCfg positioned = *args->work;
     positioned.rect = args->work->frame->editor;
-    positioned.table = (args->work->work != NULL) ? args->work->work->open : args->work->work_read->open;
+    positioned.table = (args->work->work != EMBED_NULL) ? args->work->work->open : args->work->work_read->open;
     return positioned;
 }
 
@@ -43,7 +43,7 @@ EMBED_INLINE int work_answered(const WorkCtx *args)
 
 void window_work_init(const WorkCfg *args)
 {
-    args->work->open = NULL;
+    args->work->open = EMBED_NULL;
     args->work->scroll = 0u;
 }
 
@@ -56,7 +56,7 @@ void work_open(const WorkCfg *args)
     }
     args->work->open = args->table;
     args->work->scroll = 0u;
-    if ((args->table != NULL) && (args->table->wheel != NULL))
+    if ((args->table != EMBED_NULL) && (args->table->wheel != EMBED_NULL))
     {
         WorkCfg turned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
         turned.rows = 0;
@@ -67,9 +67,9 @@ void work_open(const WorkCfg *args)
 void work_close(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    args->work->open = NULL;
+    args->work->open = EMBED_NULL;
     args->work->scroll = 0u;
-    if ((open != NULL) && (open->close != NULL))
+    if ((open != EMBED_NULL) && (open->close != EMBED_NULL))
     {
         WorkCfg closing = *args;
         closing.table = open;
@@ -79,12 +79,12 @@ void work_close(const WorkCfg *args)
 
 int work_is_open(const WorkCfg *args)
 {
-    return args->work_read->open != NULL;
+    return args->work_read->open != EMBED_NULL;
 }
 
 void work_draw(const WorkCfg *args)
 {
-    if ((args->work_read->open == NULL) || (args->work_read->open->draw == NULL))
+    if ((args->work_read->open == EMBED_NULL) || (args->work_read->open->draw == EMBED_NULL))
     {
         return;
     }
@@ -94,25 +94,25 @@ void work_draw(const WorkCfg *args)
 
 unsigned int work_hit(const WorkCfg *args)
 {
-    if ((args->work_read->open == NULL) || !EMBED_CALL(work_over, WorkCtx, .work = args))
+    if ((args->work_read->open == EMBED_NULL) || !EMBED_CALL(work_over, WorkCtx, .work = args))
     {
         return WORK_OUTSIDE;
     }
     unsigned int index = WORK_NOTHING;
     WorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
     positioned.index_out = &index;
-    const int found = (args->work_read->open->hit != NULL) && args->work_read->open->hit(&positioned);
+    const int found = (args->work_read->open->hit != EMBED_NULL) && args->work_read->open->hit(&positioned);
     return found ? index : WORK_NOTHING;
 }
 
 int work_press(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if (open == NULL)
+    if (open == EMBED_NULL)
     {
         return 0;
     }
-    if ((args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE) || (open->press == NULL))
+    if ((args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE) || (open->press == EMBED_NULL))
     {
         return WORK_TAKEN;
     }
@@ -126,7 +126,7 @@ int work_press(const WorkCfg *args)
 unsigned int work_moved(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if ((open == NULL) || (open->moved == NULL))
+    if ((open == EMBED_NULL) || (open->moved == EMBED_NULL))
     {
         return WORK_PASSED;
     }
@@ -139,7 +139,7 @@ unsigned int work_moved(const WorkCfg *args)
 void work_released(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if ((open != NULL) && (open->released != NULL))
+    if ((open != EMBED_NULL) && (open->released != EMBED_NULL))
     {
         const WorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
         open->released(&positioned);
@@ -149,7 +149,7 @@ void work_released(const WorkCfg *args)
 void work_pointed(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if ((open != NULL) && (open->pointed != NULL))
+    if ((open != EMBED_NULL) && (open->pointed != EMBED_NULL))
     {
         const WorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
         open->pointed(&positioned);
@@ -157,10 +157,10 @@ void work_pointed(const WorkCfg *args)
 }
 
 // a press of a button other than the left one, given to the call `press` of the open view. The answer of that call, or
-// WORK_PASSED where it is NULL or the press is on no part of the view
+// WORK_PASSED where it is EMBED_NULL or the press is on no part of the view
 static unsigned int work_other_press(const WorkCfg *args, unsigned int (*press)(const WorkCfg *args))
 {
-    if ((press == NULL) || (args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE))
+    if ((press == EMBED_NULL) || (args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE))
     {
         return WORK_PASSED;
     }
@@ -173,23 +173,23 @@ static unsigned int work_other_press(const WorkCfg *args, unsigned int (*press)(
 unsigned int work_right_press(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    return work_other_press(args, (open != NULL) ? open->right_press : NULL);
+    return work_other_press(args, (open != EMBED_NULL) ? open->right_press : EMBED_NULL);
 }
 
 unsigned int work_middle_press(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    return work_other_press(args, (open != NULL) ? open->middle_press : NULL);
+    return work_other_press(args, (open != EMBED_NULL) ? open->middle_press : EMBED_NULL);
 }
 
 int work_wheel(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if ((open == NULL) || !EMBED_CALL(work_over, WorkCtx, .work = args))
+    if ((open == EMBED_NULL) || !EMBED_CALL(work_over, WorkCtx, .work = args))
     {
         return 0;
     }
-    if (open->wheel == NULL)
+    if (open->wheel == EMBED_NULL)
     {
         return 1;
     }
@@ -200,13 +200,13 @@ int work_wheel(const WorkCfg *args)
 int work_key(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if (open == NULL)
+    if (open == EMBED_NULL)
     {
         return 0;
     }
     // the view sees the key first, and Escape closes the view only where the view passes it
     const WorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    const unsigned int answer = (open->key != NULL) ? open->key(&positioned) : WORK_PASSED;
+    const unsigned int answer = (open->key != EMBED_NULL) ? open->key(&positioned) : WORK_PASSED;
     if (EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer))
     {
         // an answer is one of the five of work.h, far inside an int
@@ -223,11 +223,11 @@ int work_key(const WorkCfg *args)
 int work_text(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if (open == NULL)
+    if (open == EMBED_NULL)
     {
         return 0;
     }
-    if (open->text == NULL)
+    if (open->text == EMBED_NULL)
     {
         return (int)WORK_TAKEN;
     }
@@ -241,7 +241,7 @@ int work_text(const WorkCfg *args)
 int work_menu(const WorkCfg *args)
 {
     const WorkTable *const open = args->work_read->open;
-    if ((open == NULL) || (open->menu == NULL))
+    if ((open == EMBED_NULL) || (open->menu == EMBED_NULL))
     {
         return 0;
     }

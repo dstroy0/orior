@@ -172,8 +172,9 @@ static void choose_bone_put(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
     }
     const embed_word room = REDDO2D_CHAIN_BYTES + CHOOSE_ADDS;
     // a constrained root has no bone over it that the target can go under
-    read->run.cell = (root != read->bones[0]) ? g_platform_guard->temporary_buf_alloc(room, read->run.owner) : NULL;
-    if (read->run.cell == NULL)
+    read->run.cell =
+        (root != read->bones[0]) ? g_platform_guard->temporary_buf_alloc(room, read->run.owner) : EMBED_NULL;
+    if (read->run.cell == EMBED_NULL)
     {
         return;
     }
@@ -205,9 +206,9 @@ static void choose_statement_put(const Reddo2dSkeleton *skeleton, R2dSkeletonCho
 {
     const int news = read->mode == R2D_SKELETON_CHOOSE_NEW;
     const unsigned int line = news ? 0u : skeleton->constraints[read->constraint].line;
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const char *const from = news ? read->run.text : choose_line_cut(read, line, &end);
-    if (from == NULL)
+    if (from == EMBED_NULL)
     {
         return;
     }
@@ -215,7 +216,7 @@ static void choose_statement_put(const Reddo2dSkeleton *skeleton, R2dSkeletonCho
     // each name stands in quotes at most, after a blank
     const embed_word room = held + (((embed_word)read->count + 2u) * (REDDO2D_CHAIN_BYTES + 3u)) + CHOOSE_ADDS;
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, read->run.owner);
-    if (read->run.cell == NULL)
+    if (read->run.cell == EMBED_NULL)
     {
         return;
     }

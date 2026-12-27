@@ -148,7 +148,7 @@ TESSERA_CORE TesseraJob *tessera_core_find(const TesseraLedger *ledger, unsigned
             return &ledger->jobs[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 TESSERA_CORE void tessera_core_remove(TesseraLedger *ledger, const TesseraJob *job)
@@ -235,7 +235,7 @@ TESSERA_CORE const TesseraHistory *tessera_core_history(const TesseraLedger *led
             return &ledger->history[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the ledger reserves for a job its whole declaration. That is the bytes that its process allocated as it requested,
@@ -252,7 +252,8 @@ TESSERA_CORE unsigned long long tessera_core_wants(const TesseraLedger *ledger, 
     const unsigned long long capacity =
         (job->request.device < TESSERA_LEDGER_DEVICES) ? ledger->capacity[job->request.device] : 0ULL;
     const unsigned long long peak =
-        (previous == NULL) ? 0ULL : (((capacity != 0ULL) && (previous->peak > capacity)) ? capacity : previous->peak);
+        (previous == EMBED_NULL) ? 0ULL
+                                 : (((capacity != 0ULL) && (previous->peak > capacity)) ? capacity : previous->peak);
     return (peak > total) ? peak : total;
 }
 
@@ -278,7 +279,7 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     // what its process holds and its declaration, as tessera_core_wants does. A job that declares 0 asks the ledger
     // for nothing, and its process already holds its bytes. That job is never over its budget
     const unsigned long long whole = tessera_core_sum(request->located, request->declared);
-    const int over = (previous != NULL) && (request->declared != 0ULL) && (whole > previous->peak) &&
+    const int over = (previous != EMBED_NULL) && (request->declared != 0ULL) && (whole > previous->peak) &&
                      (request->override_budget == 0u);
     TesseraJob *const job = &ledger->jobs[ledger->job_count];
     job->identity = ledger->next_identity;
@@ -305,14 +306,14 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     ledger->next_identity += 1ULL;
     *identity = job->identity;
     *event = tessera_core_event(over ? TESSERA_EVENT_OVER_BUDGET : TESSERA_EVENT_NONE, job->identity, whole,
-                                (previous != NULL) ? previous->peak : 0ULL);
+                                (previous != EMBED_NULL) ? previous->peak : 0ULL);
     return 1;
 }
 
 TESSERA_CORE int tessera_core_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
 {
     TesseraJob *const job = tessera_core_find(ledger, identity);
-    if ((job == NULL) || (job->state != TESSERA_JOB_OVER_BUDGET) || (now > job->grace_until))
+    if ((job == EMBED_NULL) || (job->state != TESSERA_JOB_OVER_BUDGET) || (now > job->grace_until))
     {
         return 0;
     }
@@ -333,7 +334,7 @@ TESSERA_CORE int tessera_core_measure(const TesseraLedger *ledger, unsigned long
 {
     *event = tessera_core_event(TESSERA_EVENT_NONE, 0ULL, 0ULL, 0ULL);
     TesseraJob *const job = tessera_core_find(ledger, identity);
-    if ((job == NULL) || (job->state != TESSERA_JOB_RUNNING))
+    if ((job == EMBED_NULL) || (job->state != TESSERA_JOB_RUNNING))
     {
         return 0;
     }

@@ -18,8 +18,9 @@ typedef struct R2dSkeletonFolderCfg R2dSkeletonFolderCfg;
 // node whose kind each moved node has, and the skin at `plain` stays.
 //
 // `from` is the path of the folder that moves, and each of its records keeps its name after the first `strip` bytes. A
-// NULL takes each record out of its own folder. `to` is the path that takes the place of those bytes. With `grows`, a
-// new folder in the folder of `lead` takes the records. `given` is the whole new name of `lead` alone, NULL for none.
+// EMBED_NULL takes each record out of its own folder. `to` is the path that takes the place of those bytes. With
+// `grows`, a new folder in the folder of `lead` takes the records. `given` is the whole new name of `lead` alone,
+// EMBED_NULL for none.
 //
 // `followed` is the name of a record of the kind of `lead`, and `followed_out` takes its name after the move, empty for
 // a name that stays. `path_out` takes the path of the folder that the records have after the move

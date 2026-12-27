@@ -276,7 +276,7 @@ void skeletonview_audio_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_ruled_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid,
                .at = R2D_SKELETON_PANE_AUDIO, .pixels = head);
     char number[R2D_SKELETON_FIELD_BYTES];
-    VerbaLinea line = mmgr_line_over(number, sizeof(number));
+    VerbaLinea line = mmgr_line_over(number, EMBED_SIZEOF(number));
     mmgr_line_decimal(&line, audio->volume, 1u);
     // the volume is 100 at most
     const SkeletonviewSlider slider = {.rect = parts[R2D_SKELETONVIEW_AUDIO_VOLUME],

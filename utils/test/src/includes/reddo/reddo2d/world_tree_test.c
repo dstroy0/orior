@@ -26,8 +26,8 @@ static unsigned char s_grid_down[CHECK_TILES * CHECK_TILES];
 static PhysicsTiles s_tiles;
 
 // a square of 8 pixels round its origin
-static const Reddo2dSprite s_sprites[1] = {
-    {"a.box", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), NULL, NULL, NULL}};
+static const Reddo2dSprite s_sprites[1] = {{"a.box", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4),
+                                            REDDO2D_FIXED(4), EMBED_NULL, EMBED_NULL, EMBED_NULL}};
 
 // A body with an arm in it. The body moves right by 2 pixels in each step
 static const char s_moves[] = "game moves\natlas a a.atlas\n"
@@ -123,7 +123,7 @@ static int begun(const char *text, const PhysicsTiles *tiles)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -134,10 +134,10 @@ static int begun(const char *text, const PhysicsTiles *tiles)
                        .sprites_count = 1u, .tiles = tiles, .room_width = 256u, .room_height = 256u) == REDDO2D_READ);
 }
 
-// `steps` steps of the world, with the key `key` down from the first of them where it is not NULL, then up
+// `steps` steps of the world, with the key `key` down from the first of them where it is not EMBED_NULL, then up
 static void stepped(unsigned int steps, const char *key)
 {
-    if (key != NULL)
+    if (key != EMBED_NULL)
     {
         EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &s_world, .name = key, .down = 1u);
     }
@@ -145,7 +145,7 @@ static void stepped(unsigned int steps, const char *key)
     {
         (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
     }
-    if (key != NULL)
+    if (key != EMBED_NULL)
     {
         EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &s_world, .name = key, .down = 0u);
     }
@@ -190,24 +190,25 @@ static int near(embed_i32 one, embed_i32 other, embed_i64 most)
 
 static void moves_checked(void)
 {
-    cli_check(begun(s_moves, NULL) && stands_at("body", 100, 100) && stands_at("arm", 110, 100),
+    cli_check(begun(s_moves, EMBED_NULL) && stands_at("body", 100, 100) && stands_at("arm", 110, 100),
               "a child starts at its place inside its parent");
     cli_check((s_world.nested == 1u) && (s_world.parent[row_of("arm")] == row_of("body")) &&
                   (s_world.parent[row_of("body")] == REDDO2D_NONE),
               "each row has the row of its parent");
-    stepped(50u, NULL);
+    stepped(50u, EMBED_NULL);
     cli_check(stands_at("body", 200, 100) && stands_at("arm", 210, 100) && local_at("arm", 10, 0),
               "a child goes with its parent and keeps its local place");
     cli_check(s_world.xprevious[row_of("arm")] == REDDO2D_FIXED(208), "a child has its place before the step");
-    cli_check(begun(s_both, NULL), "the world of the two motions begins");
-    stepped(10u, NULL);
+    cli_check(begun(s_both, EMBED_NULL), "the world of the two motions begins");
+    stepped(10u, EMBED_NULL);
     cli_check(stands_at("arm", 130, 110) && local_at("arm", 10, 10),
               "a child that moves by itself moves with its parent too");
 }
 
 static void turns_checked(void)
 {
-    cli_check(begun(s_turns, NULL) && stands_at("hand", 115, 100), "a line of parents gives the place of its last row");
+    cli_check(begun(s_turns, EMBED_NULL) && stands_at("hand", 115, 100),
+              "a line of parents gives the place of its last row");
     stepped(1u, "Left");
     cli_check(stands_at("arm", 100, 90) && stands_at("hand", 100, 85) &&
                   (s_world.image_angle[row_of("arm")] == REDDO2D_FIXED(90)) &&
@@ -216,13 +217,13 @@ static void turns_checked(void)
                   (s_world.rise_cosine[row_of("hand")] == s_world.turn_cosine[row_of("hand")]) &&
                   (s_world.rise_sine[row_of("hand")] == s_world.turn_sine[row_of("hand")]),
               "a parent that turns takes its children round itself, and each turns with it");
-    cli_check(begun(s_turns, NULL), "the world of the turns begins again");
+    cli_check(begun(s_turns, EMBED_NULL), "the world of the turns begins again");
     stepped(720u, "Right");
     cli_check((s_world.image_angle[row_of("body")] == REDDO2D_FIXED(360)) && stands_at("arm", 110, 100) &&
                   stands_at("hand", 115, 100) && local_at("arm", 10, 0) && local_at("hand", 5, 0),
               "a whole turn in 720 steps gives each child its place again");
-    cli_check(begun(s_spins, NULL), "the world of the spin begins");
-    stepped(4u, NULL);
+    cli_check(begun(s_spins, EMBED_NULL), "the world of the spin begins");
+    stepped(4u, EMBED_NULL);
     stepped(1u, "Left");
     // the arm moves down by 1 before the pass, and the quarter turn takes the way down to the right
     cli_check(stands_at("arm", 105, 90) && local_at("arm", 10, 5),
@@ -231,7 +232,7 @@ static void turns_checked(void)
 
 static void scales_checked(void)
 {
-    cli_check(begun(s_scales, NULL), "the world of the scales begins");
+    cli_check(begun(s_scales, EMBED_NULL), "the world of the scales begins");
     const unsigned int arm = row_of("arm");
     cli_check(stands_at("arm", 90, 105) && (s_world.image_xscale[arm] == REDDO2D_FIXED(-1)) &&
                   (s_world.image_yscale[arm] == REDDO2D_FIXED(2)) && (s_world.image_angle[arm] == REDDO2D_FIXED(-30)) &&
@@ -284,14 +285,14 @@ static void walls_checked(void)
                              .width = REDDO2D_FIXED(16),
                              .height = REDDO2D_FIXED(16)};
     cli_check(begun(s_walls, &s_tiles), "the world of the wall begins");
-    stepped(20u, NULL);
+    stepped(20u, EMBED_NULL);
     cli_check(stands_at("body", 156, 100) && stands_at("arm", 156, 80) && local_at("arm", 0, -20),
               "a wall that stops the parent stops its child with it");
 }
 
 static void ends_checked(void)
 {
-    cli_check(begun(s_ends, NULL), "the world of the ends begins");
+    cli_check(begun(s_ends, EMBED_NULL), "the world of the ends begins");
     stepped(1u, "Up");
     stepped(1u, "Right");
     cli_check((row_of("dust") == REDDO2D_NONE) && (s_world.parent[row_of("part.arm")] == row_of("body")) &&
@@ -303,7 +304,7 @@ static void ends_checked(void)
     const unsigned int part =
         REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "part"));
     cli_check(s_world.number[part] == 0u, "the number of an object leaves out the children that ended");
-    cli_check(begun(s_ends, NULL), "the world of the ends begins again");
+    cli_check(begun(s_ends, EMBED_NULL), "the world of the ends begins again");
     stepped(1u, "Left");
     stepped(1u, "Right");
     cli_check((s_world.count == 3u) && stands_at("body", 107, 100) &&
@@ -315,7 +316,7 @@ static void ends_checked(void)
 
 static void creates_checked(void)
 {
-    cli_check(begun(s_creates, NULL), "the world of the creates begins");
+    cli_check(begun(s_creates, EMBED_NULL), "the world of the creates begins");
     cli_check(stands_at("body", 108, 104) && stands_at("one", 118, 105) && stands_at("two", 128, 104),
               "a parent that moves as it comes, or as the game begins, takes each child along");
     cli_check(local_at("one", 10, 1) && local_at("two", 20, 0), "a child keeps the local place of its line");
@@ -324,8 +325,8 @@ static void creates_checked(void)
 
 static void pushes_checked(void)
 {
-    cli_check(begun(s_pushes, NULL), "the world of the pushes begins");
-    stepped(3u, NULL);
+    cli_check(begun(s_pushes, EMBED_NULL), "the world of the pushes begins");
+    stepped(3u, EMBED_NULL);
     cli_check(stands_at("body", 100, 100) && stands_at("arm", 102, 100), "two rows of one tree do not push each other");
     stepped(1u, "Up");
     cli_check(!stands_at("crowd", 104, 100), "a row of another tree is pushed");
@@ -335,7 +336,7 @@ static void pushes_checked(void)
 static void puts_checked(void)
 {
     static const Reddo2dLive live = {0};
-    cli_check(begun(s_turns, NULL), "the world of the writes begins");
+    cli_check(begun(s_turns, EMBED_NULL), "the world of the writes begins");
     const unsigned int body = row_of("body");
     const unsigned int arm = row_of("arm");
     PhysicsRagdoll *const ragdoll = &s_world.ragdolls[0];
@@ -358,7 +359,7 @@ static void puts_checked(void)
     cli_check(local_at("arm", 10, 3) && stands_at("hand", 165, 103) && stands_at("body", 150, 100),
               "a write to a child changes its local place and moves the rows below it");
     s_world.ragdoll[arm] = REDDO2D_NONE;
-    s_world.ragdoll_live[0] = NULL;
+    s_world.ragdoll_live[0] = EMBED_NULL;
 }
 
 // whether the digest of the world begun from `one` and that of the world begun from `other` are the same
@@ -368,7 +369,7 @@ static int digests_same(const char *one, const char *other)
     const char *const texts[2] = {one, other};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        if (!begun(texts[at], NULL))
+        if (!begun(texts[at], EMBED_NULL))
         {
             return 0;
         }
@@ -379,9 +380,9 @@ static int digests_same(const char *one, const char *other)
 
 static void digests_checked(void)
 {
-    cli_check(begun(s_plain, NULL) && (s_world.nested == 0u) && (s_world.turns == 0u),
+    cli_check(begun(s_plain, EMBED_NULL) && (s_world.nested == 0u) && (s_world.turns == 0u),
               "a game with no parent runs no pass");
-    cli_check(begun(s_nested, NULL) && (s_world.turns == 1u), "a game with a parent can turn an instance");
+    cli_check(begun(s_nested, EMBED_NULL) && (s_world.turns == 1u), "a game with a parent can turn an instance");
     cli_check(digests_same(s_nested, s_nested) && !digests_same(s_moved, s_nested),
               "the digest holds the parents of a game that has them");
 }

@@ -78,7 +78,7 @@ typedef embed_u32 BodyBits EMBED_VECTOR(32);
 static BodyWides body_wides(const embed_i32 *table, unsigned int at)
 {
     BodyWords lanes = {0};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = sizeof(lanes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = EMBED_SIZEOF(lanes));
     return __builtin_convertvector(lanes, BodyWides);
 }
 
@@ -86,10 +86,10 @@ static BodyWides body_wides(const embed_i32 *table, unsigned int at)
 static void body_added(embed_i32 *table, unsigned int at, BodyWides lanes)
 {
     BodyBits kept = {0};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &kept, .src = &table[at], .bytes = sizeof(kept));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &kept, .src = &table[at], .bytes = EMBED_SIZEOF(kept));
     // each lane fits 32 bits by the contract, and the lanes without a sign add with a wrap
     kept += (BodyBits) __builtin_convertvector(lanes, BodyWords);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &kept, .bytes = sizeof(kept));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &kept, .bytes = EMBED_SIZEOF(kept));
 }
 
 // the impulses of the eight rows from `at` on their bodies, as body_one gives each

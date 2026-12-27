@@ -19,12 +19,11 @@ unsigned int khw_round_plain_read(const KhwRoundCfg *args, KhwAnswered *related,
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
         form.low = args->lows[at];
         form.high = args->highs[at];
-        const int framed = (args->frame != NULL) && (args->frame[at] != 0);
-        const int answered =
-            framed ? khw_frame_of(&args->pool[at], &form) : khw_relation_of(&args->pool[at], &form, 0);
+        const int framed = (args->frame != EMBED_NULL) && (args->frame[at] != 0);
+        const int answered = framed ? khw_frame_of(&args->pool[at], &form) : khw_relation_of(&args->pool[at], &form, 0);
         if (answered)
         {
             related[found] = form;

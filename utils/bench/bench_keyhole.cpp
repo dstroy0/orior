@@ -95,7 +95,7 @@ int program_main(int argument_count, char **arguments)
     }
 
     char device_text[256];
-    const int multiprocessors = cuda_miner_device_report(device_text, sizeof(device_text));
+    const int multiprocessors = cuda_miner_device_report(device_text, EMBED_SIZEOF(device_text));
 
     mmgr_line_put(platform_line_out(), "================================================================\n");
     mmgr_line_put(platform_line_out(), "  Keyhole scan\n");
@@ -113,10 +113,10 @@ int program_main(int argument_count, char **arguments)
     CudaScanParameters parameters;
     Sha256State midstate;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parameters, .bytes = sizeof(parameters), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parameters, .bytes = EMBED_SIZEOF(parameters), .val = 0);
     sha256_header_midstate(&midstate, header.at);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parameters.midstate, .src = midstate.word,
-               .bytes = sizeof(parameters.midstate));
+               .bytes = EMBED_SIZEOF(parameters.midstate));
     parameters.merkle_root_tail = schedule_word_from_header(header.at + 64u);
     parameters.ntime = schedule_word_from_header(header.at + 68u);
     parameters.nbits = schedule_word_from_header(header.at + 72u);
@@ -138,7 +138,7 @@ int program_main(int argument_count, char **arguments)
     mmgr_line_put(platform_line_out(), " digests\n");
 
     CudaSurvey survey;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = sizeof(survey), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = EMBED_SIZEOF(survey), .val = 0);
 
     const embed_u32 chunk = 1u << 28;
     auto started = embed_clock_ns();
@@ -392,7 +392,7 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_put(platform_line_out(), "\n");
     }
 
-    const unsigned salt_count = (unsigned)(sizeof(salts) / sizeof(salts[0]));
+    const unsigned salt_count = (unsigned)(EMBED_SIZEOF(salts) / EMBED_SIZEOF(salts[0]));
     const unsigned tests = salt_count * 256u;
     mmgr_line_put(platform_line_out(), "\n  Each row is ");
     mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(keyhole_sample), 1u);

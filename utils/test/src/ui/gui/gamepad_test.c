@@ -52,8 +52,7 @@ static void gamepad_line_checked(void)
     cli_check(gamepad_line_read(s_xbox, &mapping) == GAMEPAD_READ, "a line of the database reads");
     cli_check((mapping.vendor == 0x045eu) && (mapping.product == 0x028eu) && (mapping.version == 0x0114u),
               "its GUID gives the vendor, the product and the version, low byte first");
-    cli_check((mapping.buttons[GAMEPAD_SOUTH].kind == GAMEPAD_BUTTON) &&
-                  (mapping.buttons[GAMEPAD_SOUTH].index == 0u) &&
+    cli_check((mapping.buttons[GAMEPAD_SOUTH].kind == GAMEPAD_BUTTON) && (mapping.buttons[GAMEPAD_SOUTH].index == 0u) &&
                   (mapping.buttons[GAMEPAD_RIGHT_STICK].index == 10u),
               "a button names its raw button");
     cli_check((mapping.buttons[GAMEPAD_LEFT].kind == GAMEPAD_HAT) &&
@@ -84,7 +83,7 @@ static void gamepad_file_checked(void)
     static GamepadMapping mappings[4];
     unsigned int count = 0u;
     unsigned int line = 0u;
-    const unsigned int length = (unsigned int)(sizeof(s_file) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_file) - 1u);
     cli_check(EMBED_CALL(gamepad.counted, GamepadCfg, .text = s_file, .length = length) == 4u,
               "the count takes each line that can hold a mapping");
     cli_check(EMBED_CALL(gamepad.read, GamepadCfg, .text = s_file, .length = length, .platform = "Linux",
@@ -94,24 +93,23 @@ static void gamepad_file_checked(void)
     cli_check((count == 2u) && (mappings[0].vendor == 0x0079u) && (mappings[1].vendor == 0x045eu),
               "the mappings of Linux sort by vendor, one for each device");
     cli_check(mappings[1].buttons[GAMEPAD_SOUTH].index == 0u, "the later line of a device takes its place");
-    const GamepadMapping *const found =
-        EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = mappings, .count = count, .vendor = 0x0079u,
-                   .product = 0x0006u, .version = 0x0110u);
+    const GamepadMapping *const found = EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = mappings, .count = count,
+                                                   .vendor = 0x0079u, .product = 0x0006u, .version = 0x0110u);
     cli_check((found == &mappings[0]) && (found->halves[GAMEPAD_LEFT_X] == 1u) &&
                   (found->axes[GAMEPAD_LEFT_Y][0].inverted == 1u),
               "a find gives the mapping of the device, with halves and an inverted axis");
     cli_check(EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = mappings, .count = count, .vendor = 0x045eu,
-                         .product = 0x028eu, .version = 0x0999u) == NULL,
+                         .product = 0x028eu, .version = 0x0999u) == EMBED_NULL,
               "a version that no mapping has finds none, where no mapping is of version 0");
     cli_check(EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = mappings, .count = count, .vendor = 0x1234u,
-                         .product = 0x0001u) == NULL,
+                         .product = 0x0001u) == EMBED_NULL,
               "a device with no mapping finds none");
     cli_check(EMBED_CALL(gamepad.read, GamepadCfg, .text = s_file, .length = length, .platform = "Linux",
                          .mappings = mappings, .room = 1u, .count_out = &count, .line_out = &line,
                          .owner = g_view_owner) == GAMEPAD_FULL_TABLE,
               "a table with no room is full");
     static const char bad[] = "# pads\n\n030000005e0400008e02000014010000,X,a:z,\n";
-    cli_check((EMBED_CALL(gamepad.read, GamepadCfg, .text = bad, .length = (unsigned int)(sizeof(bad) - 1u),
+    cli_check((EMBED_CALL(gamepad.read, GamepadCfg, .text = bad, .length = (unsigned int)(EMBED_SIZEOF(bad) - 1u),
                           .platform = "Linux", .mappings = mappings, .room = 4u, .count_out = &count, .line_out = &line,
                           .owner = g_view_owner) == GAMEPAD_UNKNOWN) &&
                   (line == 3u),
@@ -134,11 +132,10 @@ static void gamepad_fold_checked(void)
     cli_check((state.buttons[GAMEPAD_SOUTH] == GAMEPAD_FULL) && (state.buttons[GAMEPAD_EAST] == 0) &&
                   (state.buttons[GAMEPAD_RIGHT_STICK] == GAMEPAD_FULL),
               "a raw button down is a button full on");
-    cli_check((state.buttons[GAMEPAD_UP] == GAMEPAD_FULL) &&
-                  (state.buttons[GAMEPAD_LEFT] == GAMEPAD_FULL) && (state.buttons[GAMEPAD_DOWN] == 0),
+    cli_check((state.buttons[GAMEPAD_UP] == GAMEPAD_FULL) && (state.buttons[GAMEPAD_LEFT] == GAMEPAD_FULL) &&
+                  (state.buttons[GAMEPAD_DOWN] == 0),
               "each bit of a hat is a button of the d-pad");
-    cli_check((state.buttons[GAMEPAD_LEFT_TRIGGER] == GAMEPAD_FULL) &&
-                  (state.buttons[GAMEPAD_RIGHT_TRIGGER] == 0),
+    cli_check((state.buttons[GAMEPAD_LEFT_TRIGGER] == GAMEPAD_FULL) && (state.buttons[GAMEPAD_RIGHT_TRIGGER] == 0),
               "a trigger runs from 0 at the least of its axis to full at the most");
     cli_check((state.axes[GAMEPAD_LEFT_X] == -GAMEPAD_FULL) && (state.axes[GAMEPAD_LEFT_Y] == 16384),
               "a stick goes as its axis is, inside the full range");
@@ -158,8 +155,7 @@ static void gamepad_fold_checked(void)
     state.buttons[GAMEPAD_START] = GAMEPAD_FULL;
     state.axes[GAMEPAD_RIGHT_Y] = -5;
     s_inputs_count = 0u;
-    EMBED_CALL(gamepad.changed, GamepadCfg, .before = &before, .state = &state, .pad = 3u,
-               .each = gamepad_input_taken);
+    EMBED_CALL(gamepad.changed, GamepadCfg, .before = &before, .state = &state, .pad = 3u, .each = gamepad_input_taken);
     cli_check((s_inputs_count == 2u) && (s_inputs[0].type == INPUT_PAD_BUTTON) && (s_inputs[0].pad == 3u) &&
                   (s_inputs[0].control == GAMEPAD_START) && (s_inputs[0].value == GAMEPAD_FULL),
               "a button that changed goes on as an input of its pad");

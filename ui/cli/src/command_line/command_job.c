@@ -59,15 +59,15 @@ static void command_job_run(void *context)
 {
     (void)context;
     char stage[CLI_COMMAND_JOB_STAGE];
-    VerbaLinea line = {.out = stage, .capacity = sizeof(stage), .at = 0u, .flush = command_job_flushed};
+    VerbaLinea line = {.out = stage, .capacity = EMBED_SIZEOF(stage), .at = 0u, .flush = command_job_flushed};
     EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = &line);
     long long code = 0;
     // a window with no tree names none
-    const char *const root = (s_command_job.root[0] != '\0') ? s_command_job.root : NULL;
+    const char *const root = (s_command_job.root[0] != '\0') ? s_command_job.root : EMBED_NULL;
     if (s_command_job.terminal)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const int ran = EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg,
                                    .command = s_command_job.command, .root = root, .request = s_command_job.words,
                                    .count = s_command_job.count, .out = &line, .err_msg = &err_msg);
@@ -85,17 +85,17 @@ static void command_job_run(void *context)
                           .command = s_command_job.command);
     }
     (void)mmgr_line_flush(&line);
-    EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = NULL);
+    EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = EMBED_NULL);
     terminal_tabs_print(&(TerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = code});
     EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
 }
 
 // The item of the command of `args` into `item`: the catalog's row that `args` carries, else the first item of its
-// name. A row that a part builds has an input of NULL and no flags of its own. Its name then reads the catalog. 1, or 0
-// where the menus have no such command
+// name. A row that a part builds has an input of EMBED_NULL and no flags of its own. Its name then reads the catalog.
+// 1, or 0 where the menus have no such command
 static int command_job_item(const CliCommandJobCfg *args, CommandLineItem *item)
 {
-    if ((args->item != NULL) && (args->item->input != NULL))
+    if ((args->item != EMBED_NULL) && (args->item->input != EMBED_NULL))
     {
         *item = *args->item;
         return 1;
@@ -133,18 +133,19 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     cli_command_job_waited();
     CommandLineItem item;
     const unsigned long long name_length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_command_job.command)});
+        cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = EMBED_SIZEOF(s_command_job.command)});
     const unsigned long long root_length =
-        (args->root != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = sizeof(s_command_job.root)})
-                             : 0ULL;
+        (args->root != EMBED_NULL)
+            ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = EMBED_SIZEOF(s_command_job.root)})
+            : 0ULL;
     // the words fit their room, each with its end, before the call takes any of them
     unsigned long long bytes = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         bytes += cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_COMMAND_JOB_BYTES}) + 1ULL;
     }
-    if (!command_job_item(args, &item) || (name_length >= sizeof(s_command_job.command)) ||
-        (root_length >= sizeof(s_command_job.root)) || (args->count > CLI_COMMAND_JOB_WORDS) ||
+    if (!command_job_item(args, &item) || (name_length >= EMBED_SIZEOF(s_command_job.command)) ||
+        (root_length >= EMBED_SIZEOF(s_command_job.root)) || (args->count > CLI_COMMAND_JOB_WORDS) ||
         (bytes > CLI_COMMAND_JOB_BYTES))
     {
         command_line_message_put(&(MessageCfg){.id = "command-job.command-no-room-words",
@@ -156,7 +157,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = s_command_job.command, .src = args->name, .bytes = name_length + 1ULL});
     memor.cpy(&(MemoriaCfg){
-        .dst = s_command_job.root, .src = (args->root != NULL) ? args->root : "", .bytes = root_length + 1ULL});
+        .dst = s_command_job.root, .src = (args->root != EMBED_NULL) ? args->root : "", .bytes = root_length + 1ULL});
     unsigned long long used = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -166,7 +167,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         s_command_job.words[at] = s_command_job.text + used;
         used += length + 1ULL;
     }
-    s_command_job.words[args->count] = NULL;
+    s_command_job.words[args->count] = EMBED_NULL;
     s_command_job.count = args->count;
     s_command_job.terminal = item.terminal;
     if (!terminal_tabs_printed(&(TerminalTabsCfg){.name = args->name, .number_out = &s_command_job.number}))
@@ -175,7 +176,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         return 0;
     }
     EMBED_ATOMIC_STORE(&s_command_job.running, 1u);
-    s_command_job.thread = (Thread){command_job_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_command_job.thread = (Thread){command_job_run, EMBED_NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     s_command_job.started = 1;
     // the job never runs on the window's thread, which alone takes its prints. A full ring of prints would wait there
     // for that thread for good

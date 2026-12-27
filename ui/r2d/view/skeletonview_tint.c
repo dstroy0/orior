@@ -41,7 +41,7 @@ static int tint_area_row(const WindowImageRowCfg *args)
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out, .src = &s_tint_area.pixels[(args->y * TINT_SIDE) + args->x],
-               .bytes = (embed_word)args->width * sizeof(Color));
+               .bytes = (embed_word)args->width * EMBED_SIZEOF(Color));
     return 1;
 }
 
@@ -166,7 +166,7 @@ unsigned int skeletonview_tint_press(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args)
 {
-    const unsigned int held = EMBED_CALL(r2d_skeleton_tint.held, R2dSkeletonEditorCfg, .key = NULL);
+    const unsigned int held = EMBED_CALL(r2d_skeleton_tint.held, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     return (held == REDDO2D_NONE)
                ? WORK_PASSED
                : EMBED_CALL(tint_dragged, SkeletonviewCtx, .work = args->work, .laid = args->laid, .at = held);
@@ -263,7 +263,7 @@ void skeletonview_tint_draw(const SkeletonviewCtx *args)
     {
         static const char s_none[] = "No slot selected";
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = area, .x = area.x, .text = s_none,
-                   .length = sizeof(s_none) - 1ULL, .color = palette->text_2);
+                   .length = EMBED_SIZEOF(s_none) - 1ULL, .color = palette->text_2);
         return;
     }
     const int side = (area.width < TINT_SIDE) ? area.width : TINT_SIDE;

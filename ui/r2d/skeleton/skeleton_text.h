@@ -19,7 +19,7 @@ typedef struct
     void *context;
 } SkeletonTextUse;
 
-// a copy of a skeleton with its cell, NULL for none, and the bytes of the cell
+// a copy of a skeleton with its cell, EMBED_NULL for none, and the bytes of the cell
 typedef struct
 {
     Reddo2dSkeleton skeleton;
@@ -28,8 +28,8 @@ typedef struct
 } SkeletonTextCopy;
 
 // `use` called with the skeleton of the text of the view `key` and with `context`. The run `run` takes the text and the
-// owner first, NULL for a use with no run. A text that does not read makes no call. The skeleton and its text are the
-// use's own until it returns.
+// owner first, EMBED_NULL for a use with no run. A text that does not read makes no call. The skeleton and its text are
+// the use's own until it returns.
 //
 // With `lined` at 1, the run has no text, and an edit asks its `lines` for the lines that it needs. Else the text of a
 // run has each line. With `setup` at 1 it has the lines before the first animation alone, for a change
@@ -39,8 +39,9 @@ void skeleton_text_used(const SkeletonTextCfg *args);
 void skeleton_text_read(const SkeletonTextCfg *args);
 // the use of a SkeletonTextUse at `context`, for a read that gives a skeleton and a context alone
 void skeleton_text_use(const Reddo2dSkeleton *skeleton, void *context);
-// The skeleton that r2d keeps, for a change of its records in place. NULL where it does not stand for the text of the
-// view `key` as it is now, or where a use of it goes on. The caller changes the text in the same way, and says so next
+// The skeleton that r2d keeps, for a change of its records in place. EMBED_NULL where it does not stand for the text of
+// the view `key` as it is now, or where a use of it goes on. The caller changes the text in the same way, and says so
+// next
 Reddo2dSkeleton *skeleton_text_kept(const char *key);
 // Room in the tables of that skeleton for `more` new keys, with their numbers and the bytes of their strings. Where the
 // tables have no such room, the text reads again into larger ones. 1, or 0 where the text does not read or the pool has

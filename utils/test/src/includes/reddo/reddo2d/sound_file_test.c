@@ -25,7 +25,7 @@
 static char s_root[PATH_MAX_LEN];
 static unsigned char s_file[CHECK_FILE];
 static embed_i16 s_samples[CHECK_SAMPLES];
-static double s_cell[CHECK_CELL / sizeof(double)];
+static double s_cell[CHECK_CELL / EMBED_SIZEOF(double)];
 
 // a sample file: its name, its text, the sound that went in, and the most that its error can be of the tone
 typedef struct
@@ -40,10 +40,10 @@ typedef struct
 } CheckSound;
 
 static const CheckSound s_sounds[4] = {
-    {"stereo.mp3", s_sample_mp3_stereo, sizeof(s_sample_mp3_stereo) - 1u, 0, 44100u, 2u, 0.08},
-    {"mono.mp3", s_sample_mp3_mono, sizeof(s_sample_mp3_mono) - 1u, 0, 16000u, 1u, 0.08},
-    {"stereo.ogg", s_sample_ogg_stereo, sizeof(s_sample_ogg_stereo) - 1u, 1, 44100u, 2u, 0.10},
-    {"mono.ogg", s_sample_ogg_mono, sizeof(s_sample_ogg_mono) - 1u, 1, 8000u, 1u, 0.06}};
+    {"stereo.mp3", s_sample_mp3_stereo, EMBED_SIZEOF(s_sample_mp3_stereo) - 1u, 0, 44100u, 2u, 0.08},
+    {"mono.mp3", s_sample_mp3_mono, EMBED_SIZEOF(s_sample_mp3_mono) - 1u, 0, 16000u, 1u, 0.08},
+    {"stereo.ogg", s_sample_ogg_stereo, EMBED_SIZEOF(s_sample_ogg_stereo) - 1u, 1, 44100u, 2u, 0.10},
+    {"mono.ogg", s_sample_ogg_mono, EMBED_SIZEOF(s_sample_ogg_mono) - 1u, 1, 8000u, 1u, 0.06}};
 
 // the bytes of the sample file `sound` into s_file, their count the answer
 static unsigned int file_made(const CheckSound *sound)
@@ -137,10 +137,10 @@ static void files_checked(void)
         (void)platform_file_written(path, s_file, length);
         const unsigned long long before = mmgr_owner_in_use(g_view_owner);
         AudioSound out = {0};
-        void *cell = NULL;
+        void *cell = EMBED_NULL;
         const unsigned int answer = EMBED_CALL(reddo2d_sound_file.read, Reddo2dSoundFileCfg, .path = path,
                                                .sound_out = &out, .cell_out = &cell, .owner = g_view_owner);
-        const int read = (answer == REDDO2D_READ) && (cell != NULL);
+        const int read = (answer == REDDO2D_READ) && (cell != EMBED_NULL);
         const double left = read ? error_of(out.frames, out.count, 2u, 0u, AUDIO_RATE, 440.0, 0.5) : 1.0;
         const double turns = (sound->channels == 2u) ? 880.0 : 440.0;
         const double size = (sound->channels == 2u) ? 0.25 : 0.5;
@@ -148,7 +148,7 @@ static void files_checked(void)
         // the resample of the mixer draws a straight line between two samples, which takes some of the tone
         cli_check(read && (left < (sound->error + 0.03)) && (right < (sound->error + 0.03)),
                   "a sound file of MP3 or OGG reads as a sound of the mixer, and one channel goes to both");
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             g_platform_guard->buf_release(cell, g_view_owner);
         }
@@ -180,10 +180,10 @@ static void refusals_checked(void)
     {
         (void)platform_file_written(path, s_texts[own], s_lengths[own]);
         AudioSound out = {0};
-        void *cell = NULL;
+        void *cell = EMBED_NULL;
         const unsigned int answer = EMBED_CALL(reddo2d_sound_file.read, Reddo2dSoundFileCfg, .path = path,
                                                .sound_out = &out, .cell_out = &cell, .owner = g_view_owner);
-        refused = refused && (answer == REDDO2D_SOUND_FORMAT) && (cell == NULL);
+        refused = refused && (answer == REDDO2D_SOUND_FORMAT) && (cell == EMBED_NULL);
     }
     cli_check(refused, "a text of no sound format refuses, and gives no cell");
 }

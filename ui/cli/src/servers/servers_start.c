@@ -84,10 +84,10 @@ static void servers_emit_reporting_attributes(const ServersSinkKeyCtx *args);
 static int servers_plugins_open(const ServersPathSizeLanguageCtx *args);
 // the new text of the file, sent to each that has it open
 static void servers_plugins_change(const ServersPathSizeLanguageCtx *args);
-// the server of plugin `id`, referenced. The return is NULL with the reason where none runs (servers_start.c)
+// the server of plugin `id`, referenced. The return is EMBED_NULL with the reason where none runs (servers_start.c)
 static Lsp *servers_plugin_get(const ServersErrMsgServerCtx *args);
 // the next plugin server from the place `at` that has `path` open, referenced, with the id of its plugin into `id`,
-// sized for NAME_MAX_LEN, and `at` moved past it. The return is NULL where no server remains
+// sized for NAME_MAX_LEN, and `at` moved past it. The return is EMBED_NULL where no server remains
 static Lsp *servers_plugin_owner_get(const ServersPathIdCtx *args);
 // a run of the checker `id` over the file of `key`, counted. The return is its number. A later run of the same checker
 // over the same file replaces it (servers_start.c)
@@ -259,24 +259,24 @@ EMBED_TABLE_STORAGE ServersLengthNs servers_length_internal EMBED_UNUSED = {
 static ServersState s_servers = {0};
 
 // the texts of the files that the editor has open, by their keys with their paths (servers_start.c)
-static Keyed s_servers_texts = {"editor texts", {NULL}, 0u, CLI_SERVERS_TEXTS};
+static Keyed s_servers_texts = {"editor texts", {EMBED_NULL}, 0u, CLI_SERVERS_TEXTS};
 
 // the parses as last read, by their keys with the hashes of their texts
-static Keyed s_servers_parses = {"parses", {NULL}, 0u, CLI_SERVERS_TEXTS};
+static Keyed s_servers_parses = {"parses", {EMBED_NULL}, 0u, CLI_SERVERS_TEXTS};
 
 // the diagnostics of each file as its server last gave them (servers_start.c). Each is a JSON
 // array by its key with its URI
-static Keyed s_servers_published = {"published diagnostics", {NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
+static Keyed s_servers_published = {"published diagnostics", {EMBED_NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
 
 // the findings of the checkers, by the key of the file. Each is a JSON object of the
 // array of each checker by its id, its ids in order, with the URI
-static Keyed s_servers_checked = {"checkers' findings", {NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
+static Keyed s_servers_checked = {"checkers' findings", {EMBED_NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
 
 // the names that a build tool gives the file, by its key, one to a line
-static Keyed s_servers_input = {"names build tools give", {NULL}, 0u, 4096u};
+static Keyed s_servers_input = {"names build tools give", {EMBED_NULL}, 0u, 4096u};
 
 // what the family of each Python class sets, `class attribute` one to a line, by the key of the file
-static Keyed s_servers_supplied = {"names supplied", {NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
+static Keyed s_servers_supplied = {"names supplied", {EMBED_NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
 
 static const char *const s_servers_methods[SERVERS_METHODS] = {
     "textDocument/publishDiagnostics",
@@ -338,7 +338,7 @@ static void servers_tree_checked(const char *checked_root, const ServersSink *si
         servers_checkers_named();
     }
     ServersTree tree;
-    memor.set(&(MemoriaCfg){.dst = &tree, .val = 0, .bytes = sizeof(tree)});
+    memor.set(&(MemoriaCfg){.dst = &tree, .val = 0, .bytes = EMBED_SIZEOF(tree)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = tree.checked_root, .src = checked_root, .cap = PATH_MAX_LEN});
     tree.sink = *sink;
     servers_table_run(start_checked_job, &tree);
@@ -351,9 +351,9 @@ static JobRing s_database_jobs = JOB_RING_INIT(s_database_jobs);
 static Lsp *cli_servers_owner_get_run(const ServersPathLspCtx *args)
 {
     const char *path = args->path;
-    Lsp *found = NULL;
+    Lsp *found = EMBED_NULL;
     unsigned int at = 0u;
-    while ((found == NULL) && (at < SERVERS_MAX))
+    while ((found == EMBED_NULL) && (at < SERVERS_MAX))
     {
         ServerRunning *const one = &s_servers.running[at];
         if (one->used && EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = one->lsp, .path = path))
@@ -437,7 +437,7 @@ EMBED_INLINE unsigned int start_running(const ServersStartCtx *args)
     return SERVERS_MAX;
 }
 
-// why the toolchain `tool` failed, NULL where it did not. The call runs in a job of the servers' table
+// why the toolchain `tool` failed, EMBED_NULL where it did not. The call runs in a job of the servers' table
 EMBED_INLINE const char *start_fail(const ServersStartCtx *args)
 {
     for (unsigned int at = 0u; at < s_servers.failed; at += 1u)
@@ -447,7 +447,7 @@ EMBED_INLINE const char *start_fail(const ServersStartCtx *args)
             return s_servers.failed_msg[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // why the toolchain `tool` failed recorded. The call runs in a job of the servers' table
@@ -467,7 +467,7 @@ EMBED_INLINE void start_failure(const ServersStartCtx *args)
     VerbaLinea line = {s_servers.failed_tool[at], NAME_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->tool);
     (void)mmgr_line_finish(&line);
-    VerbaLinea why = {s_servers.failed_msg[at], sizeof(s_servers.failed_msg[at]), 0ULL};
+    VerbaLinea why = {s_servers.failed_msg[at], EMBED_SIZEOF(s_servers.failed_msg[at]), 0ULL};
     mmgr_line_put(&why, args->err_msg);
     (void)mmgr_line_finish(&why);
 }
@@ -533,17 +533,17 @@ static void start_looked_job(void *context)
     {
         ServerRunning *const one = &s_servers.running[look->at];
         look->state = one->starting ? SERVERS_LOOK_STARTING : SERVERS_LOOK_RUNNING;
-        look->lsp = one->starting ? NULL : one->lsp;
-        if (look->lsp != NULL)
+        look->lsp = one->starting ? EMBED_NULL : one->lsp;
+        if (look->lsp != EMBED_NULL)
         {
             EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = look->lsp);
         }
         return;
     }
     const char *const failed = EMBED_CALL(start_fail, ServersStartCtx, .tool = tool);
-    if (failed != NULL)
+    if (failed != EMBED_NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = look->failed, .src = failed, .cap = sizeof(look->failed)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = look->failed, .src = failed, .cap = EMBED_SIZEOF(look->failed)});
         look->state = SERVERS_LOOK_FAILED;
         return;
     }
@@ -554,7 +554,7 @@ static void start_looked_job(void *context)
         if (!one->used && !one->starting)
         {
             one->starting = 1;
-            one->lsp = NULL;
+            one->lsp = EMBED_NULL;
             one->spec = *look->spec;
             look->at = at;
         }
@@ -577,11 +577,11 @@ static void start_retired_job(void *context)
     one->used = 0;
     look->again = look->clangd || EMBED_CALL(start_again, ServersStartCtx, .tool = look->spec->tool);
     one->starting = look->again;
-    one->lsp = NULL;
+    one->lsp = EMBED_NULL;
 }
 
-// A launch that ends: the place it holds and the server, SERVERS_MAX and NULL where it has none. Then its spec,
-// and why it failed, NULL where it started
+// A launch that ends: the place it holds and the server, SERVERS_MAX and EMBED_NULL where it has none. Then its spec,
+// and why it failed, EMBED_NULL where it started
 typedef struct
 {
     unsigned int at;
@@ -596,7 +596,7 @@ static void start_placed_job(void *context)
 {
     // Explicit cast reads the context as the launch
     const ServersStartPlaced *const placed = (const ServersStartPlaced *)context;
-    if (placed->failed != NULL)
+    if (placed->failed != EMBED_NULL)
     {
         EMBED_CALL(start_failure, ServersStartCtx, .tool = placed->spec->tool, .err_msg = placed->failed);
     }
@@ -606,7 +606,7 @@ static void start_placed_job(void *context)
     }
     ServerRunning *const one = &s_servers.running[placed->at];
     one->starting = 0;
-    one->used = (placed->lsp != NULL);
+    one->used = (placed->lsp != EMBED_NULL);
     one->lsp = placed->lsp;
     one->waits = 0u;
     one->pending_requests = 0ULL;
@@ -660,11 +660,11 @@ Lsp *servers_server(const ServersLanguageCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if (!EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = args->language, .spec = spec))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the servers of another tree taken out in a job and stopped after it
     ServersStartRoot rooted;
-    memor.set(&(MemoriaCfg){.dst = &rooted, .val = 0, .bytes = sizeof(rooted)});
+    memor.set(&(MemoriaCfg){.dst = &rooted, .val = 0, .bytes = EMBED_SIZEOF(rooted)});
     rooted.root = root;
     servers_table_run(start_rooted_job, &rooted);
     for (unsigned int at = 0u; at < rooted.count; at += 1u)
@@ -674,7 +674,7 @@ Lsp *servers_server(const ServersLanguageCtx *args)
     }
     // the files that a server had open when it ended or started afresh, for the one that this start launches
     Keyed reopen;
-    memor.set(&(MemoriaCfg){.dst = &reopen, .val = 0, .bytes = sizeof(reopen)});
+    memor.set(&(MemoriaCfg){.dst = &reopen, .val = 0, .bytes = EMBED_SIZEOF(reopen)});
     EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &reopen, .name = "files to open again",
                .entries_max = 256u);
     // the place looked at until the start holds it. The call waits outside any job for a launch of the tool that
@@ -684,7 +684,7 @@ Lsp *servers_server(const ServersLanguageCtx *args)
     while (look.state != SERVERS_LOOK_RESERVED)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_placed);
-        memor.set(&(MemoriaCfg){.dst = &look, .val = 0, .bytes = sizeof(look)});
+        memor.set(&(MemoriaCfg){.dst = &look, .val = 0, .bytes = EMBED_SIZEOF(look)});
         look.spec = spec;
         servers_table_run(start_looked_job, &look);
         if (look.state == SERVERS_LOOK_STARTING)
@@ -696,7 +696,7 @@ Lsp *servers_server(const ServersLanguageCtx *args)
         {
             mmgr_line_put(err_msg, look.failed);
             EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
-            return NULL;
+            return EMBED_NULL;
         }
         if (look.state == SERVERS_LOOK_RESERVED)
         {
@@ -725,7 +725,7 @@ Lsp *servers_server(const ServersLanguageCtx *args)
         if (!look.again)
         {
             char why[LSP_COMPLAINT];
-            VerbaLinea complaint = {why, sizeof(why), 0ULL};
+            VerbaLinea complaint = {why, EMBED_SIZEOF(why), 0ULL};
             EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
             command_line_message_put(&(MessageCfg){
                 .id = "servers-start.ended-times-within-s",
@@ -743,7 +743,7 @@ Lsp *servers_server(const ServersLanguageCtx *args)
                 mmgr_line_put_n(err_msg, why, complaint.at);
             }
             (void)mmgr_line_finish(err_msg);
-            ServersStartPlaced failure = {SERVERS_MAX, NULL, spec, err_msg->out};
+            ServersStartPlaced failure = {SERVERS_MAX, EMBED_NULL, spec, err_msg->out};
             servers_table_run(start_placed_job, &failure);
             // the look's reference and the place's go back, and the server stays stopped, and its dot shows the failure
             EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
@@ -751,7 +751,7 @@ Lsp *servers_server(const ServersLanguageCtx *args)
             EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = spec->tool, .role = CLI_OVERSEER_SERVER,
                        .event = CLI_OVERSEER_FAILED);
             EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
-            return NULL;
+            return EMBED_NULL;
         }
         // the server's open files kept for the launch. clangd's stop takes the place's reference, and an ended server
         // gives it back here. The look's reference goes back after
@@ -771,30 +771,31 @@ Lsp *servers_server(const ServersLanguageCtx *args)
     // the launch, outside any job. Its server goes in the place that the start holds, with the place's reference
     Lsp *const server = EMBED_CALL(servers_root_internal.launch, ServersRootCtx, .root = root, .spec_read = spec,
                                    .sink = args->sink, .err_msg = err_msg);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         (void)mmgr_line_finish(err_msg);
-        ServersStartPlaced failure = {look.at, NULL, spec, err_msg->out};
+        ServersStartPlaced failure = {look.at, EMBED_NULL, spec, err_msg->out};
         servers_table_run(start_placed_job, &failure);
         EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_placed);
         EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned int one = 0u; one < reopen.entries; one += 1u)
     {
         KeyedEntry entry = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = reopen.page[one / KEYED_PAGE],
-                                .offset = (embed_word)(one % KEYED_PAGE) * sizeof(entry),
+                                .offset = (embed_word)(one % KEYED_PAGE) * EMBED_SIZEOF(entry),
                                 .dst = &entry,
-                                .bytes = sizeof(entry)});
+                                .bytes = EMBED_SIZEOF(entry)});
         if (!entry.used)
         {
             continue;
         }
         // the path is the key, read out of the entry's cell; the text goes to the server out of the cell
         char path[PATH_MAX_LEN];
-        const unsigned long long path_bytes = (entry.key_size < sizeof(path)) ? entry.key_size : (sizeof(path) - 1u);
+        const unsigned long long path_bytes =
+            (entry.key_size < EMBED_SIZEOF(path)) ? entry.key_size : (EMBED_SIZEOF(path) - 1u);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = entry.cell, .offset = 0u, .dst = path, .bytes = (embed_word)path_bytes});
         path[path_bytes] = '\0';
@@ -802,14 +803,14 @@ Lsp *servers_server(const ServersLanguageCtx *args)
         EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = spec, .path = path,
                    .language = args->language, .id_out = id);
         char ignored[256];
-        VerbaLinea quiet = {ignored, sizeof(ignored), 0ULL};
+        VerbaLinea quiet = {ignored, EMBED_SIZEOF(ignored), 0ULL};
         (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = server, .path = path, .language_id = id,
                          .cell = entry.cell, .at = entry.text_at, .length = entry.text_size, .err_msg = &quiet);
     }
     EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
     // the caller's reference comes before the place, from which the watcher can let the server go
     EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = server);
-    ServersStartPlaced placed = {look.at, server, spec, NULL};
+    ServersStartPlaced placed = {look.at, server, spec, EMBED_NULL};
     servers_table_run(start_placed_job, &placed);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_placed);
     return server;
@@ -897,17 +898,17 @@ Lsp *servers_launch(const ServersRootCtx *args)
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &manifest_json, .nodes_more = 0u, .text_more = 0ULL);
     char quiet[256];
-    VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const unsigned int tool =
         EMBED_CALL(toolchains_json_manifest.tool, ToolchainsJsonManifestCfg, .json_out = &manifest_json,
                    .manifest = manifest, .id = args->spec_read->tool, .err_msg = &ignored);
     CliServersLaunching *const launching =
-        g_platform_guard->temporary_buf_alloc(sizeof(*launching), g_servers_launch_owner);
-    if (launching != NULL)
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*launching), g_servers_launch_owner);
+    if (launching != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = &launching->found, .val = 0, .bytes = sizeof(launching->found)});
+        memor.set(&(MemoriaCfg){.dst = &launching->found, .val = 0, .bytes = EMBED_SIZEOF(launching->found)});
     }
-    if ((launching != NULL) && (tool != JSON_NONE))
+    if ((launching != EMBED_NULL) && (tool != JSON_NONE))
     {
         unsigned int count = 0u;
         char (*const folders)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_servers_launch_owner);
@@ -917,15 +918,15 @@ Lsp *servers_launch(const ServersRootCtx *args)
     }
     g_platform_guard->buf_release(manifest_json.node, mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&manifest_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    if (launching == NULL)
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    if (launching == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-launch.not-enough-memory-start",
                                                .out = err_msg,
                                                .names = (const char *const[]){"program"},
                                                .values = (const char *const[]){args->spec_read->program},
                                                .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     char program[PATH_MAX_LEN];
     const char *const names[1] = {args->spec_read->program};
@@ -940,7 +941,7 @@ Lsp *servers_launch(const ServersRootCtx *args)
                           .values = (const char *const[]){args->spec_read->program, args->spec_read->name},
                           .count = 2u});
         g_platform_guard->buf_release(launching, g_servers_launch_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     PlatformText options;
     platform_text_begun(&options, CLI_SERVERS_OPTIONS_CAPACITY, platform_place_g_servers_launch_owner,
@@ -956,15 +957,15 @@ Lsp *servers_launch(const ServersRootCtx *args)
                    .word_text = args->spec_read->arg[at]);
     }
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = launching->path,
-               .size = sizeof(launching->path));
-    const VsEnvironment *vs = NULL;
+               .size = EMBED_SIZEOF(launching->path));
+    const VsEnvironment *vs = EMBED_NULL;
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->spec_read->program, .other = "clangd", .cap = POOL_BYTES}))
     {
         (void)EMBED_CALL(cli_compile_db_root_database.refresh, CliCompileDbRootDatabaseCfg, .root = root,
                          .database = &launching->database);
         EMBED_CALL(cli_compile_db_database.words, CliCompileDbDatabaseCfg, .database_read = &launching->database,
                    .words = words);
-        vs = launching->database.msvc ? compile_db_vs_environment() : NULL;
+        vs = launching->database.msvc ? compile_db_vs_environment() : EMBED_NULL;
     }
     // the folders of the server's box in toolchains.json, beside the box's own. The box borrows the paths of the spec
     const ServerSpec *const spec = args->spec_read;
@@ -980,7 +981,7 @@ Lsp *servers_launch(const ServersRootCtx *args)
                                     .write_count = spec->box_writes,
                                     .runs = launching->box_run,
                                     .run_count = spec->box_runs};
-    VerbaLinea built = {launching->built, sizeof(launching->built), 0ULL};
+    VerbaLinea built = {launching->built, EMBED_SIZEOF(launching->built), 0ULL};
     mmgr_line_put(&built, root);
     mmgr_line_put(&built, "/build/");
     mmgr_line_put(&built, spec->tool);
@@ -988,13 +989,13 @@ Lsp *servers_launch(const ServersRootCtx *args)
     const unsigned int builds = (spec->build_setting[0] != '\0') ? 1u : 0u;
     // The settings of the server's environment, in a cell of their count. They are the PATH and Visual Studio's where
     // one is cl. Then comes the folder of its builds, where its box names a setting for it
-    const unsigned int max = 1u + ((vs != NULL) ? vs->count : 0u) + builds;
+    const unsigned int max = 1u + ((vs != EMBED_NULL) ? vs->count : 0u) + builds;
     PlatformSetting *const setting =
-        g_platform_guard->temporary_buf_alloc(max * sizeof(*setting), g_servers_launch_owner);
-    char *vs_path = NULL;
-    unsigned int settings = (setting != NULL) ? 1u : 0u;
-    const unsigned int vs_settings = ((setting != NULL) && (vs != NULL)) ? vs->count : 0u;
-    if (setting != NULL)
+        g_platform_guard->temporary_buf_alloc(max * EMBED_SIZEOF(*setting), g_servers_launch_owner);
+    char *vs_path = EMBED_NULL;
+    unsigned int settings = (setting != EMBED_NULL) ? 1u : 0u;
+    const unsigned int vs_settings = ((setting != EMBED_NULL) && (vs != EMBED_NULL)) ? vs->count : 0u;
+    if (setting != EMBED_NULL)
     {
         setting[0] = (PlatformSetting){"PATH", launching->path};
     }
@@ -1024,7 +1025,7 @@ Lsp *servers_launch(const ServersRootCtx *args)
         setting[settings] = (PlatformSetting){vs->name[at], vs->value[at]};
         settings += 1u;
     }
-    if ((setting != NULL) && (builds != 0u))
+    if ((setting != EMBED_NULL) && (builds != 0u))
     {
         setting[settings] = (PlatformSetting){spec->build_setting, launching->built};
         settings += 1u;
@@ -1033,9 +1034,9 @@ Lsp *servers_launch(const ServersRootCtx *args)
     ServersSink *const server_sink = &s_server_sinks[EMBED_ATOMIC_ADD_32(&s_server_sink_next, 1u) % 64u];
     *server_sink = *args->sink;
     char why[1024];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     const int boxed = spec->box_whole && built_whole;
-    const int met = boxed && (setting != NULL) && mmgr_line_ok(&options.line);
+    const int met = boxed && (setting != EMBED_NULL) && mmgr_line_ok(&options.line);
     if (!boxed)
     {
         mmgr_line_put(&reason, command_line_message("servers-launch.box-too-large"));
@@ -1051,12 +1052,12 @@ Lsp *servers_launch(const ServersRootCtx *args)
                          .recv = servers_recv, .context = server_sink, .overseen = args->spec_read->tool,
                          .methods = s_servers_methods, .method_count = SERVERS_METHODS, .more = &launching->more,
                          .err_msg = &reason)
-            : NULL;
+            : EMBED_NULL;
     g_platform_guard->buf_release(vs_path, g_servers_launch_owner);
     g_platform_guard->buf_release(setting, g_servers_launch_owner);
     platform_text_ended(&options);
     g_platform_guard->buf_release(launching, g_servers_launch_owner);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-launch.did-not-start",
                                                .out = err_msg,
@@ -1171,7 +1172,7 @@ unsigned int servers_list(const ServersCfg *args)
 void servers_stop_all(void)
 {
     // the servers taken out in a job, and each stopped after it
-    CliServersTaken servers = {{NULL}, 0u};
+    CliServersTaken servers = {{EMBED_NULL}, 0u};
     servers_table_run(running_taken_job, &servers);
     const unsigned int reserved = servers.count;
     for (unsigned int at = 0u; at < reserved; at += 1u)
@@ -1215,7 +1216,7 @@ static void running_idle_job(void *context)
 unsigned int servers_stop_idle(const ServersPathsCfg *args)
 {
     // the servers taken out in a job, and each stopped on a thread of the servers' after it
-    CliServersIdle idle = {args->paths, args->count, {{NULL}, 0u}};
+    CliServersIdle idle = {args->paths, args->count, {{EMBED_NULL}, 0u}};
     servers_table_run(running_idle_job, &idle);
     for (unsigned int at = 0u; at < idle.servers.count; at += 1u)
     {
@@ -1231,7 +1232,7 @@ void servers_let_go(void)
     EMBED_CALL(servers_store_cleared, KeyedNameCfg, .keyed_out = &s_servers_texts);
     EMBED_CALL(servers_store_cleared, KeyedNameCfg, .keyed_out = &s_servers_parses);
     // the servers taken out in a job, and each stopped after it
-    CliServersTaken servers = {{NULL}, 0u};
+    CliServersTaken servers = {{EMBED_NULL}, 0u};
     servers_table_run(running_taken_job, &servers);
     const unsigned int reserved = servers.count;
     for (unsigned int at = 0u; at < reserved; at += 1u)
@@ -1270,7 +1271,7 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
         !EMBED_CALL(lsp_body.member, LspBodyCfg, .body = params, .size_value = size, .name = "diagnostics",
                     .start = &all_at, .length_pointer = &all_length) ||
         !EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = params + uri_at, .length = uri_length,
-                    .out_capacity = uri, .capacity = sizeof(uri)))
+                    .out_capacity = uri, .capacity = EMBED_SIZEOF(uri)))
     {
         return;
     }
@@ -1290,8 +1291,8 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
     char *const mapped = sliced ? EMBED_CALL(servers_path_size_internal.slice_diagnostics, ServersPathSizeCtx,
                                              .path = path, .params_text = params, .params_size = size, .all = all,
                                              .size = all_length, .mapped_size = &all_length, .owner = g_servers_owner)
-                                : NULL;
-    if (sliced && (mapped == NULL))
+                                : EMBED_NULL;
+    if (sliced && (mapped == EMBED_NULL))
     {
         return;
     }
@@ -1334,7 +1335,7 @@ static void servers_recv(const LspRecvCfg *args)
     }
     else if ((cellul.eq(
                  &(CatenaFinitaCfg){.src = args->method, .other = "workspace/inlayHint/refresh", .cap = POOL_BYTES})) &&
-             (sink->emit != NULL))
+             (sink->emit != EMBED_NULL))
     {
         EMBED_CALL(sink->emit, EachEventJsonSizeCfg, .context = sink->context, .event = "lsp-hints", .json = "null",
                    .size = 4ULL);
@@ -1343,7 +1344,7 @@ static void servers_recv(const LspRecvCfg *args)
                  .src = args->method, .other = "workspace/semanticTokens/refresh", .cap = POOL_BYTES}))
     {
         servers_forget_tokens();
-        if (sink->emit != NULL)
+        if (sink->emit != EMBED_NULL)
         {
             EMBED_CALL(sink->emit, EachEventJsonSizeCfg, .context = sink->context, .event = "lsp-parse", .json = "null",
                        .size = 4ULL);
@@ -1424,7 +1425,7 @@ static int cli_servers_open_with(const ServersRootCfg *args, CliServersOpenCell 
     const unsigned long long before = err_msg->at;
     Lsp *const server = EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = args->root,
                                    .language = args->language, .sink = sink, .spec = &cell->spec, .err_msg = err_msg);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         // a file a plugin's server took is the editor's to report of its changes and its closing, its language's own
         // server or none
@@ -1457,7 +1458,7 @@ static int cli_servers_open_with(const ServersRootCfg *args, CliServersOpenCell 
     if (EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = server, .path = path))
     {
         done = cell->spec.slices ? EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx,
-                                              .server = server, .root = args->root, .path = path, .id = NULL,
+                                              .server = server, .root = args->root, .path = path, .id = EMBED_NULL,
                                               .text = text, .size = args->size, .err_msg = err_msg)
                                  : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = server, .path = path,
                                               .text = text, .length = args->size, .err_msg = err_msg);
@@ -1490,13 +1491,13 @@ static int cli_servers_open_with(const ServersRootCfg *args, CliServersOpenCell 
 
 int servers_open(const ServersRootCfg *args)
 {
-    CliServersOpenCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_servers_owner);
-    if (cell == NULL)
+    CliServersOpenCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_servers_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_servers_open_with(args, cell);
     g_platform_guard->buf_release(cell, g_servers_owner);
     return done;
@@ -1526,14 +1527,14 @@ static int cli_servers_change_with(const ServersRootCfg *args, CliServersChangeC
     EMBED_CALL(servers_path_size_language_internal.plugins_change, ServersPathSizeLanguageCtx, .path = path,
                .text = text, .size = args->size);
     Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_start, ServersPathLspCtx, .path = path);
-    const int done =
-        (server == NULL) ||
-        (EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path)
-             ? EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx, .server = server,
-                          .root = NULL, .path = path, .id = NULL, .text = text, .size = args->size, .err_msg = err_msg)
-             : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = server, .path = path, .text = text,
-                          .length = args->size, .err_msg = err_msg));
-    if (server != NULL)
+    const int done = (server == EMBED_NULL) ||
+                     (EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path)
+                          ? EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx,
+                                       .server = server, .root = EMBED_NULL, .path = path, .id = EMBED_NULL,
+                                       .text = text, .size = args->size, .err_msg = err_msg)
+                          : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = server, .path = path,
+                                       .text = text, .length = args->size, .err_msg = err_msg));
+    if (server != EMBED_NULL)
     {
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
     }
@@ -1542,13 +1543,13 @@ static int cli_servers_change_with(const ServersRootCfg *args, CliServersChangeC
 
 int servers_change(const ServersRootCfg *args)
 {
-    CliServersChangeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_servers_owner);
-    if (cell == NULL)
+    CliServersChangeCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_servers_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_servers_change_with(args, cell);
     g_platform_guard->buf_release(cell, g_servers_owner);
     return done;
@@ -1574,7 +1575,7 @@ static int cli_servers_close_with(const ServersPathOutErrMsgFromToCfg *args, Cli
                                                    .size_pointer = &read, .owner = g_servers_owner);
     const char *const disk = (const char *)mapped;
     const int integer =
-        (mapped != NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = disk, .size = read);
+        (mapped != EMBED_NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = disk, .size = read);
     char root[PATH_MAX_LEN];
     if (integer && EMBED_CALL(files_checked_sink, ServersFilesCtx, .root = root, .sink = &cell->sink))
     {
@@ -1588,7 +1589,7 @@ static int cli_servers_close_with(const ServersPathOutErrMsgFromToCfg *args, Cli
     EMBED_CALL(servers_path_lsp_internal.slice_close, ServersPathLspCtx, .path = path);
     EMBED_CALL(servers_path_lsp_internal.language_forgotten, ServersPathLspCtx, .path = path);
     Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_get, ServersPathLspCtx, .path = path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         return 1;
     }
@@ -1601,13 +1602,13 @@ static int cli_servers_close_with(const ServersPathOutErrMsgFromToCfg *args, Cli
 
 int servers_close(const ServersPathOutErrMsgFromToCfg *args)
 {
-    CliServersCloseCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_servers_owner);
-    if (cell == NULL)
+    CliServersCloseCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_servers_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_servers_close_with(args, cell);
     g_platform_guard->buf_release(cell, g_servers_owner);
     return done;
@@ -1627,14 +1628,14 @@ static int cli_servers_text_get_run(const ServersPathOutErrMsgFromToCfg *args)
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_servers_texts.page[place / KEYED_PAGE],
-                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     for (unsigned long long at = 0ULL; at < one.text_size;)
     {
         char window[SERVERS_FILES_WINDOW];
         const unsigned long long left = one.text_size - at;
-        const unsigned long long bytes = (left < sizeof(window)) ? left : sizeof(window);
+        const unsigned long long bytes = (left < EMBED_SIZEOF(window)) ? left : EMBED_SIZEOF(window);
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = one.cell, .offset = (embed_word)(one.text_at + at), .dst = window, .bytes = (embed_word)bytes});
         mmgr_line_put_n(args->out, window, bytes);
@@ -1674,17 +1675,17 @@ static char *cli_servers_text_alloc_run(const ServersPathSizeTypeCtx *args)
     if (place == KEYED_NONE)
     {
         *args->size_pointer = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_servers_texts.page[place / KEYED_PAGE],
-                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     *args->size_pointer = one.text_size;
     char *const reserved = g_platform_guard->temporary_buf_alloc(one.text_size + 1ULL, g_servers_owner);
-    if (reserved != NULL)
+    if (reserved != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = one.cell, .offset = (embed_word)one.text_at, .dst = reserved, .bytes = (embed_word)one.text_size});
@@ -1710,7 +1711,7 @@ static void cli_servers_text_alloc_job(void *context)
 
 char *servers_text_alloc(const ServersPathSizeTypeCtx *args)
 {
-    CliStoresJobServersTextAlloc call = {args, NULL};
+    CliStoresJobServersTextAlloc call = {args, EMBED_NULL};
     servers_stores_run(cli_servers_text_alloc_job, &call);
     return call.result;
 }
@@ -1729,9 +1730,9 @@ static int cli_servers_text_measure_run(const ServersPathSizeTypeCfg *args)
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_servers_texts.page[place / KEYED_PAGE],
-                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     *args->size_pointer = one.text_size;
     return 1;
 }
@@ -1818,14 +1819,14 @@ static void cli_servers_forget_tokens_run(void)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_servers_parses.page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         CliServersParseHead head = {0ULL, 1u, 0u, 0u, 0u, 0u};
-        if (one.used && (one.text_size >= sizeof(head)))
+        if (one.used && (one.text_size >= EMBED_SIZEOF(head)))
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = one.cell, .offset = (embed_word)one.text_at, .dst = &head, .bytes = sizeof(head)});
+                .cell = one.cell, .offset = (embed_word)one.text_at, .dst = &head, .bytes = EMBED_SIZEOF(head)});
         }
         if (one.used && !head.integer)
         {
@@ -1890,7 +1891,7 @@ EMBED_INLINE int changed_text_names(const ServersChangedCtx *args)
         const unsigned long long length = (unsigned long long)((text + cut) - line);
         for (unsigned int file = 0u; file < args->count; file += 1u)
         {
-            const char *stem = NULL;
+            const char *stem = EMBED_NULL;
             unsigned long long stem_size = 0ULL;
             if ((args->batch->file_tool[file] == args->tool) &&
                 EMBED_CALL(servers_changed_stem, ServersChangedCtx, .batch = args->batch, .file = args->files[file],
@@ -1913,7 +1914,7 @@ EMBED_INLINE int changed_names(const ServersChangedCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const mapped = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                    .size_pointer = &size, .owner = g_servers_owner);
-    if (mapped == NULL)
+    if (mapped == EMBED_NULL)
     {
         return 0;
     }
@@ -1934,9 +1935,9 @@ static void changed_removed_find(const EachKeyedEntryCfg *args)
     char key[PATH_MAX_LEN];
     char uri[PATH_MAX_LEN];
     const unsigned long long key_bytes =
-        (args->entry.key_size < sizeof(key)) ? args->entry.key_size : (sizeof(key) - 1u);
+        (args->entry.key_size < EMBED_SIZEOF(key)) ? args->entry.key_size : (EMBED_SIZEOF(key) - 1u);
     const unsigned long long uri_bytes =
-        (args->entry.adjacent_size < sizeof(uri)) ? args->entry.adjacent_size : (sizeof(uri) - 1u);
+        (args->entry.adjacent_size < EMBED_SIZEOF(uri)) ? args->entry.adjacent_size : (EMBED_SIZEOF(uri) - 1u);
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = args->entry.cell, .offset = 0u, .dst = key, .bytes = (embed_word)key_bytes});
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->entry.cell,
@@ -1990,13 +1991,13 @@ static void changed_servers_job(void *context)
 EMBED_INLINE void changed_servers_send(const ServersChangedCtx *args)
 {
     // the running servers gathered and referenced in a job, and each sent the round after it
-    ChangedServers servers = {{NULL}, {0}, 0u};
+    ChangedServers servers = {{EMBED_NULL}, {0}, 0u};
     servers_table_run(changed_servers_job, &servers);
     const unsigned int count = servers.count;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char quiet[256];
-        VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+        VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
         (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = servers.server[at],
                          .method = "workspace/didChangeWatchedFiles", .params = args->events, .length = args->size,
                          .err_msg = &ignored);
@@ -2062,7 +2063,8 @@ static void changed_events_job(void *context)
 EMBED_INLINE void changed_emit(const ServersChangedCtx *args)
 {
     // the events gathered in a job, and sent to the servers after it
-    ChangedEvents changed = {args, NULL, NULL, {NULL, 0ULL, 0ULL}, {NULL, 0ULL, 0ULL}, {NULL, 0, NULL}};
+    ChangedEvents changed = {
+        args, EMBED_NULL, EMBED_NULL, {EMBED_NULL, 0ULL, 0ULL}, {EMBED_NULL, 0ULL, 0ULL}, {EMBED_NULL, 0, EMBED_NULL}};
     servers_stores_run(changed_events_job, &changed);
     char *const uris = changed.uris;
     char *const changes_json = changed.changes_json;
@@ -2088,7 +2090,7 @@ void servers_on_change(const ServersRootSinkCountCfg *args)
 {
     // the state of this call
     CliServersChanged batch_record;
-    memor.set(&(MemoriaCfg){.dst = &batch_record, .val = 0, .bytes = sizeof(batch_record)});
+    memor.set(&(MemoriaCfg){.dst = &batch_record, .val = 0, .bytes = EMBED_SIZEOF(batch_record)});
     CliServersChanged *const batch = &batch_record;
     ServersSink emit;
     if (!EMBED_CALL(servers_files_count_internal.check_files_change, ServersFilesCountCtx, .root = args->root,
@@ -2105,13 +2107,13 @@ void servers_on_change(const ServersRootSinkCountCfg *args)
         unsigned long long size = 0ULL;
         const unsigned char *const mapped = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                        .size_pointer = &size, .owner = g_servers_owner);
-        const int integer = (mapped != NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
-                                                           .bytes = (const char *)mapped, .size = size);
+        const int integer = (mapped != EMBED_NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
+                                                                 .bytes = (const char *)mapped, .size = size);
         g_platform_guard->buf_release((void *)(embed_word)mapped, g_servers_owner);
         if (integer)
         {
             EMBED_CALL(servers_path_size_root_sink_internal.run_checkers, ServersPathSizeRootSinkCtx,
-                       .root = args->root, .path = path, .text = NULL, .size = 0ULL, .disk = 1, .sink = &emit);
+                       .root = args->root, .path = path, .text = EMBED_NULL, .size = 0ULL, .disk = 1, .sink = &emit);
         }
     }
     if (!EMBED_CALL(servers_changed_alloc, ServersChangedCtx, .batch = batch, .root = args->root, .count = args->count))
@@ -2132,7 +2134,7 @@ void servers_on_change(const ServersRootSinkCountCfg *args)
     int stems = 0;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        const char *stem = NULL;
+        const char *stem = EMBED_NULL;
         unsigned long long size = 0ULL;
         batch->file_tool[at] =
             EMBED_CALL(servers_changed_tool_get, ServersChangedCtx, .batch = batch, .file = args->files[at]);
@@ -2184,7 +2186,7 @@ void servers_on_change(const ServersRootSinkCountCfg *args)
 #define CLI_SERVERS_SAVE_FILES 256u
 
 // the languages that the sliced files opened as, by their keys
-static Keyed s_languages = {"sliced languages", {NULL}, 0u, CLI_SERVERS_SAVE_FILES};
+static Keyed s_languages = {"sliced languages", {EMBED_NULL}, 0u, CLI_SERVERS_SAVE_FILES};
 // the jobs that read and write the languages of the sliced files, one at a time, on a claim and job ring of their own
 static JobRing s_languages_jobs = JOB_RING_INIT(s_languages_jobs);
 
@@ -2262,7 +2264,7 @@ static void save_watch(void *context)
         if (!servers_slices_pending() && !servers_checking())
         {
             // the quiet servers taken out of their places in a job, and each stopped after it
-            SaveGoing going = {{NULL}, 0u};
+            SaveGoing going = {{EMBED_NULL}, 0u};
             servers_table_run(save_going_job, &going);
             for (unsigned int at = 0u; at < going.goes; at += 1u)
             {
@@ -2278,7 +2280,7 @@ static void save_watcher_start(void)
 {
     if (!s_watching)
     {
-        s_watcher = (Thread){save_watch, NULL};
+        s_watcher = (Thread){save_watch, EMBED_NULL};
         s_watching = EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_watcher);
     }
 }
@@ -2425,11 +2427,11 @@ EMBED_INLINE int save_language_get_run(const ServersSaveCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_languages.page[place / KEYED_PAGE],
-                                .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         const unsigned long long bytes =
-            (one.adjacent_size < sizeof(named)) ? one.adjacent_size : (sizeof(named) - 1ULL);
+            (one.adjacent_size < EMBED_SIZEOF(named)) ? one.adjacent_size : (EMBED_SIZEOF(named) - 1ULL);
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = one.cell, .offset = one.key_size + 1u, .dst = named, .bytes = (embed_word)bytes});
         named[bytes] = '\0';
@@ -2466,18 +2468,18 @@ Lsp *servers_owner_start(const ServersPathLspCtx *args)
 {
     const char *path = args->path;
     Lsp *const running = EMBED_CALL(servers_path_lsp_internal.owner_get, ServersPathLspCtx, .path = path);
-    if ((running != NULL) || !EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path))
+    if ((running != EMBED_NULL) || !EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path))
     {
         return running;
     }
     char language[NAME_MAX_LEN];
     if (!EMBED_CALL(save_language_get, ServersSaveCtx, .path = path, .language = language))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // two asks of the file at once start it and open it once
     Lsp *server = EMBED_CALL(servers_path_lsp_internal.owner_get, ServersPathLspCtx, .path = path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         ServersTree tree;
         servers_tree_read(&tree);
@@ -2485,30 +2487,32 @@ Lsp *servers_owner_start(const ServersPathLspCtx *args)
         const int has_sink = tree.has_sink;
         const ServersSink sink = tree.sink;
         ServerSpec *const spec =
-            has_sink ? g_platform_guard->temporary_buf_alloc(sizeof(ServerSpec), g_servers_owner) : NULL;
+            has_sink ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(ServerSpec), g_servers_owner) : EMBED_NULL;
         char why[1024];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        server = (spec != NULL) ? EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = root,
-                                             .language = language, .sink = &sink, .spec = spec, .err_msg = &err_msg)
-                                : NULL;
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+        server = (spec != EMBED_NULL)
+                     ? EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = root,
+                                  .language = language, .sink = &sink, .spec = spec, .err_msg = &err_msg)
+                     : EMBED_NULL;
         unsigned long long size = 0ULL;
-        char *const text = (server != NULL) ? EMBED_CALL(servers_path_size_type_internal.text_alloc,
-                                                         ServersPathSizeTypeCtx, .path = path, .size_pointer = &size)
-                                            : NULL;
+        char *const text = (server != EMBED_NULL)
+                               ? EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
+                                            .path = path, .size_pointer = &size)
+                               : EMBED_NULL;
         char id[NAME_MAX_LEN];
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = spec, .path = path,
                        .language = language, .id_out = id);
         }
         // a server that could not get the file gives no answer about it
-        if ((server != NULL) &&
-            ((text == NULL) ||
+        if ((server != EMBED_NULL) &&
+            ((text == EMBED_NULL) ||
              !EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx, .server = server,
                          .root = root, .path = path, .id = id, .text = text, .size = size, .err_msg = &err_msg)))
         {
             EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
-            server = NULL;
+            server = EMBED_NULL;
         }
         g_platform_guard->buf_release(text, g_servers_owner);
         g_platform_guard->buf_release(spec, g_servers_owner);
@@ -2562,9 +2566,9 @@ EMBED_INLINE int emit_supplied_run(const ServersEmitCtx *args)
     unsigned long long length = 0ULL;
     const char *const message = EMBED_CALL(servers_emit_message_get, ServersEmitCtx, .json = args->json,
                                            .item = args->item, .size_pointer = &length);
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     unsigned long long name_size = 0ULL;
-    const char *class_name = NULL;
+    const char *class_name = EMBED_NULL;
     unsigned long long class_size = 0ULL;
     if (!EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = message, .length = length,
                     .name_pointer = &name, .name_size = &name_size, .class_name = &class_name,
@@ -2573,7 +2577,7 @@ EMBED_INLINE int emit_supplied_run(const ServersEmitCtx *args)
         return 0;
     }
     static char s_attribute[1024];
-    if (name_size + 1ULL >= sizeof(s_attribute))
+    if (name_size + 1ULL >= EMBED_SIZEOF(s_attribute))
     {
         return 0;
     }
@@ -2616,13 +2620,13 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES});
     static const char s_construct[] = "/sconstruct";
     static const char s_script[] = "/sconscript";
-    int construct = (length >= sizeof(s_construct) - 1u);
-    int script = (length >= sizeof(s_script) - 1u);
+    int construct = (length >= EMBED_SIZEOF(s_construct) - 1u);
+    int script = (length >= EMBED_SIZEOF(s_script) - 1u);
     {
         unsigned int at = 0u;
-        while (construct && (at < sizeof(s_construct) - 1u))
+        while (construct && (at < EMBED_SIZEOF(s_construct) - 1u))
         {
-            const char one = uri[length - (sizeof(s_construct) - 1u) + at];
+            const char one = uri[length - (EMBED_SIZEOF(s_construct) - 1u) + at];
             // Explicit cast reads the byte as its code point
             const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             construct = (lower == s_construct[at]);
@@ -2631,9 +2635,9 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
     }
     {
         unsigned int at = 0u;
-        while (script && (at < sizeof(s_script) - 1u))
+        while (script && (at < EMBED_SIZEOF(s_script) - 1u))
         {
-            const char one = uri[length - (sizeof(s_script) - 1u) + at];
+            const char one = uri[length - (EMBED_SIZEOF(s_script) - 1u) + at];
             // Explicit cast reads the byte as its code point
             const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             script = (lower == s_script[at]);
@@ -2651,9 +2655,9 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
         *entry = (KeyedEntry){0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_servers_input.page[stored / KEYED_PAGE],
-                                .offset = (embed_word)(stored % KEYED_PAGE) * sizeof(*entry),
+                                .offset = (embed_word)(stored % KEYED_PAGE) * EMBED_SIZEOF(*entry),
                                 .dst = entry,
-                                .bytes = sizeof(*entry)});
+                                .bytes = EMBED_SIZEOF(*entry)});
         return 1;
     }
     char path[PATH_MAX_LEN];
@@ -2666,7 +2670,7 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
     unsigned long long build_size = 0ULL;
     const unsigned char *const build = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &build_size, .owner = g_servers_owner);
-    if (build == NULL)
+    if (build == EMBED_NULL)
     {
         return 0;
     }
@@ -2693,9 +2697,9 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
         *entry = (KeyedEntry){0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_servers_input.page[placed / KEYED_PAGE],
-                                .offset = (embed_word)(placed % KEYED_PAGE) * sizeof(*entry),
+                                .offset = (embed_word)(placed % KEYED_PAGE) * EMBED_SIZEOF(*entry),
                                 .dst = entry,
-                                .bytes = sizeof(*entry)});
+                                .bytes = EMBED_SIZEOF(*entry)});
     }
     return placed != KEYED_NONE;
 }
@@ -2730,8 +2734,8 @@ EMBED_INLINE void emit_items_position_run(const ServersEmitCtx *args)
     const Json *const json = args->json;
     // where the filter asks, the entries of the names supplied for the file and of those its build tool gives, read in
     // their cells
-    KeyedEntry supplied = {0, 0u, NULL, 0ULL, 0u, 0u, 0ULL, 0ULL};
-    KeyedEntry names = {0, 0u, NULL, 0ULL, 0u, 0u, 0ULL, 0ULL};
+    KeyedEntry supplied = {0, 0u, EMBED_NULL, 0ULL, 0u, 0u, 0ULL, 0ULL};
+    KeyedEntry names = {0, 0u, EMBED_NULL, 0ULL, 0u, 0u, 0ULL, 0ULL};
     if (args->filtered)
     {
         const unsigned int place =
@@ -2741,9 +2745,9 @@ EMBED_INLINE void emit_items_position_run(const ServersEmitCtx *args)
             supplied = (KeyedEntry){0};
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_servers_supplied.page[place / KEYED_PAGE],
-                                    .offset = (embed_word)(place % KEYED_PAGE) * sizeof(supplied),
+                                    .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(supplied),
                                     .dst = &supplied,
-                                    .bytes = sizeof(supplied)});
+                                    .bytes = EMBED_SIZEOF(supplied)});
         }
         (void)EMBED_CALL(emit_input_names, ServersEmitCtx, .key = key, .uri = args->uri, .entry_out = &names);
     }
@@ -2855,14 +2859,15 @@ static void emit_published_job(void *context)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_servers_published.page[place / KEYED_PAGE],
-                                .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
     }
     published->size = one.used ? one.text_size : 0ULL;
-    published->copy =
-        (published->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(published->size, published->owner) : NULL;
-    if (published->copy != NULL)
+    published->copy = (published->size > 0ULL)
+                          ? g_platform_guard->temporary_buf_alloc(published->size, published->owner)
+                          : EMBED_NULL;
+    if (published->copy != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
                                                                      .offset = (embed_word)one.text_at,
@@ -2876,9 +2881,9 @@ char *servers_published_alloc(const ServersPathSizeCtx *args)
     char key[PATH_MAX_LEN];
     EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
     EmitPublished published = {key, EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = key), args->owner,
-                               NULL, 0ULL};
+                               EMBED_NULL, 0ULL};
     servers_stores_run(emit_published_job, &published);
-    *args->mapped_size = (published.copy != NULL) ? published.size : 0ULL;
+    *args->mapped_size = (published.copy != EMBED_NULL) ? published.size : 0ULL;
     return published.copy;
 }
 
@@ -2902,15 +2907,15 @@ static void emit_stored_job(void *context)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = stores[store]->page[place / KEYED_PAGE],
-                                    .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                                    .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                                     .dst = &one,
-                                    .bytes = sizeof(one)});
+                                    .bytes = EMBED_SIZEOF(one)});
         }
         copied->sizes[store] = one.used ? one.text_size : 0ULL;
         copied->stored[store] = (copied->sizes[store] > 0ULL)
                                     ? g_platform_guard->temporary_buf_alloc(copied->sizes[store], g_servers_owner)
-                                    : NULL;
-        if (copied->stored[store] != NULL)
+                                    : EMBED_NULL;
+        if (copied->stored[store] != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
                                                                          .offset = (embed_word)one.text_at,
@@ -2918,7 +2923,7 @@ static void emit_stored_job(void *context)
                                                                          .bytes = (embed_word)copied->sizes[store]});
         }
         // the code copies only a text of some size, and thus each copy has a size
-        copied->tokens[store] = ((copied->stored[store] != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        copied->tokens[store] = ((copied->stored[store] != EMBED_NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
                                  (copied->sizes[store] > 0ULL))
                                     ? (EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
                                                   .text = copied->stored[store], .size = copied->sizes[store]) +
@@ -2936,7 +2941,7 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
 {
     const char *uri = args->uri;
     char path[PATH_MAX_LEN];
-    if ((args->sink->diagnostics == NULL) ||
+    if ((args->sink->diagnostics == EMBED_NULL) ||
         !EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .path_out = path))
     {
@@ -2944,14 +2949,14 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
     }
     const unsigned int hash = EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = args->key);
     char displayed[PATH_MAX_LEN];
-    VerbaLinea where = {displayed, sizeof(displayed), 0ULL};
+    VerbaLinea where = {displayed, EMBED_SIZEOF(displayed), 0ULL};
     EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->sink->tree, .path = path,
                .out = &where);
     const unsigned long long displayed_length = mmgr_line_finish(&where);
     // the file's stored texts, the server's and the checkers', copied out in a job. Also the nodes and bytes of the
     // tree that the code reads them into. That is a node for each token and the bytes of each text, as a tree read
     // whole takes
-    EmitStored copied = {args->key, hash, {NULL, NULL}, {0ULL, 0ULL}, {0u, 0u}, 0u, 0u, 0ULL, 0ULL};
+    EmitStored copied = {args->key, hash, {EMBED_NULL, EMBED_NULL}, {0ULL, 0ULL}, {0u, 0u}, 0u, 0u, 0ULL, 0ULL};
     servers_stores_run(emit_stored_job, &copied);
     char *const *const stored = copied.stored;
     const unsigned long long *const sizes = copied.sizes;
@@ -2961,21 +2966,21 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
     const unsigned long long bytes = copied.bytes;
     // the texts decoded once into one tree of the report's own, each read added to its end
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    CfgJsonToken *const scanned = (tokens_max != 0u)
-                                      ? g_platform_guard->temporary_buf_alloc(
-                                            (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_servers_owner)
-                                      : NULL;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    CfgJsonToken *const scanned =
+        (tokens_max != 0u) ? g_platform_guard->temporary_buf_alloc(
+                                 (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_servers_owner)
+                           : EMBED_NULL;
     const int reserved =
         (nodes == 0u) ||
-        ((scanned != NULL) && EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &json,
-                                         .nodes_max = nodes, .text_max = bytes, .owner = g_servers_owner));
+        ((scanned != EMBED_NULL) && EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &json,
+                                               .nodes_max = nodes, .text_max = bytes, .owner = g_servers_owner));
     unsigned int roots[SERVERS_EMIT_STORES] = {JSON_NONE, JSON_NONE};
     for (unsigned int store = 0u; reserved && (store < SERVERS_EMIT_STORES); store += 1u)
     {
         char quiet[256];
-        VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+        VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
         roots[store] = (tokens[store] != 0u)
                            ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json,
                                         .text = stored[store], .size = sizes[store], .tokens = scanned,
@@ -2993,11 +2998,11 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
     if (!reserved || (displayed_length == 0ULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         // GCOVR_EXCL_START
-        if (json.node != NULL)
+        if (json.node != EMBED_NULL)
         {
             g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
             EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                       .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                       .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         }
         // GCOVR_EXCL_STOP
         return 0ULL;
@@ -3013,10 +3018,10 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
         max += EMBED_CALL(servers_emit_array_count, ServersEmitCtx, .json = &json, .array = id);
     }
     // the diagnostics positioned in a cell of this call, their messages in the tree's texts
-    ServerDiagnostic *const items =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)max * sizeof(ServerDiagnostic), g_servers_owner);
+    ServerDiagnostic *const items = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)max * EMBED_SIZEOF(ServerDiagnostic), g_servers_owner);
     unsigned int positioned = 0u;
-    if (items != NULL)
+    if (items != EMBED_NULL)
     {
         EMBED_CALL(emit_items_position, ServersEmitCtx, .json = &json, .array = roots[0], .filtered = 1,
                    .key = args->key, .uri = uri, .items = items, .capacity = max, .positioned = &positioned);
@@ -3035,12 +3040,13 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
     const unsigned long long path_at = SERVER_REPORT_ITEM_AT(positioned);
     const unsigned long long messages_at = path_at + displayed_length + 1ULL;
     const CarcerMovableEntry *const report =
-        (items != NULL) ? g_platform_guard->movable_buf_alloc(messages_at + message_bytes, g_servers_owner) : NULL;
-    if (report != NULL)
+        (items != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(messages_at + message_bytes, g_servers_owner)
+                              : EMBED_NULL;
+    if (report != EMBED_NULL)
     {
         const ServerReportHead head = {positioned, path_at};
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = report, .offset = path_at, .src = displayed, .bytes = displayed_length + 1ULL});
         unsigned long long message_at = messages_at;
@@ -3049,8 +3055,10 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
             const ServerStoredDiagnostic diagnostic = {items[at].from_line,     items[at].from_col, items[at].to_line,
                                                        items[at].to_col,        items[at].severity, message_at,
                                                        items[at].message_length};
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &diagnostic, .bytes = sizeof(diagnostic)});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = report,
+                                                                          .offset = SERVER_REPORT_ITEM_AT(at),
+                                                                          .src = &diagnostic,
+                                                                          .bytes = EMBED_SIZEOF(diagnostic)});
             const char zero = '\0';
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = report, .offset = message_at, .src = items[at].message, .bytes = items[at].message_length});
@@ -3059,7 +3067,7 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
             message_at += items[at].message_length + 1ULL;
         }
     }
-    if (report != NULL)
+    if (report != EMBED_NULL)
     {
         int taken = 0;
         EMBED_CALL(args->sink->diagnostics, ServerDiagnosticsCfg, .context = args->sink->context, .path = displayed,
@@ -3070,11 +3078,11 @@ static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
         }
     }
     g_platform_guard->buf_release(items, g_servers_owner);
-    if (json.node != NULL)
+    if (json.node != EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
     return copied.number;
 }
@@ -3110,7 +3118,7 @@ static void emit_reporting_job(void *context)
 static void servers_emit_reporting_attributes(const ServersSinkKeyCtx *args)
 {
     // the keys and URIs of the files reporting copied out in a job, and each file emitted after it
-    VerbaLinea line = {NULL, 0ULL, 0ULL};
+    VerbaLinea line = {EMBED_NULL, 0ULL, 0ULL};
     servers_stores_run(emit_reporting_job, &line);
     char *const reporting = line.out;
     const unsigned long long size = mmgr_line_ok(&line) ? line.at : 0ULL;
@@ -3141,15 +3149,15 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_servers_checked.page[place / KEYED_PAGE],
-                                .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
     }
     const unsigned long long size = one.used ? one.text_size : 0ULL;
     // the JSON stored read out of its cell into the reader's own cell for this call
     char *const stored =
-        one.used ? g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_servers_owner) : NULL;
-    if ((stored != NULL) && (size != 0ULL))
+        one.used ? g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_servers_owner) : EMBED_NULL;
+    if ((stored != EMBED_NULL) && (size != 0ULL))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = one.cell, .offset = (embed_word)one.text_at, .dst = stored, .bytes = (embed_word)size});
@@ -3159,12 +3167,12 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = &args->found->json,
                .node = args->items, .nodes_pointer = &nodes_more, .text_u64s = &text_more);
     char quiet[256];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     unsigned int entry = JSON_NONE;
-    if (stored != NULL)
+    if (stored != EMBED_NULL)
     {
         entry = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                            .text = stored, .size = size, .nodes_more = nodes_more, .text_more = text_more,
@@ -3186,8 +3194,8 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
                                          .other_json = &args->found->json, .other = args->items))
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         return 0;
     }
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = entry, .name = args->id,
@@ -3208,8 +3216,8 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     }
     g_platform_guard->buf_release(entry_written, g_servers_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return 1;
 }
 
@@ -3239,7 +3247,7 @@ static void servers_findings_store(const ServersSizeCtx *args)
 {
     // the findings read, a tree of this call
     ServersReadState found_record;
-    memor.set(&(MemoriaCfg){.dst = &found_record, .val = 0, .bytes = sizeof(found_record)});
+    memor.set(&(MemoriaCfg){.dst = &found_record, .val = 0, .bytes = EMBED_SIZEOF(found_record)});
     ServersReadState *const found = &found_record;
     EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx, .read_state = found);
     const unsigned int root = EMBED_CALL(servers_read_state_internal.read, ServersReadStateCtx, .read_state = found,
@@ -3251,13 +3259,13 @@ static void servers_findings_store(const ServersSizeCtx *args)
                                    ? json->node[root].count
                                    : 0u;
     unsigned int *const changed_files =
-        (files > 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)files * sizeof(unsigned int), g_servers_owner)
-            : NULL;
+        (files > 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)files * EMBED_SIZEOF(unsigned int),
+                                                             g_servers_owner)
+                     : EMBED_NULL;
     unsigned int changed = 0u;
     char uri[PATH_MAX_LEN];
     char key[PATH_MAX_LEN];
-    for (unsigned int pair = (changed_files != NULL) ? json->node[root].first : JSON_NONE; pair != JSON_NONE;
+    for (unsigned int pair = (changed_files != EMBED_NULL) ? json->node[root].first : JSON_NONE; pair != JSON_NONE;
          pair = json->node[pair].next)
     {
         const unsigned int items = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
@@ -3291,7 +3299,7 @@ static void servers_findings_store(const ServersSizeCtx *args)
     g_platform_guard->buf_release(changed_files, g_servers_owner);
     g_platform_guard->buf_release(found->json.node, mmgr_owner_of_buf(platform_pool_series(), found->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&found->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // The files that impero reads itself: its build files and JSON by its schema. Its own reading checks
@@ -3331,8 +3339,8 @@ static void own_job(const ServersJobCfg *args)
 {
     unsigned long long size = args->size;
     const CliServersOwnJob *const own = args->job;
-    const char *const text = (const char *)args->job + sizeof(*own);
-    if (size < sizeof(*own) + own->size)
+    const char *const text = (const char *)args->job + EMBED_SIZEOF(*own);
+    if (size < EMBED_SIZEOF(*own) + own->size)
     {
         return;
     }
@@ -3376,27 +3384,27 @@ void servers_check_own(const ServersPathSizeRootSinkCtx *args)
                      .adjacent_value = "", .text = integer ? names.out : "", .size_value = integer ? names.at : 0ULL);
     g_platform_guard->buf_release(supplied, g_servers_owner);
     // the job made in a cell of this call's own, then copied into the cell the servers' thread takes it from
-    char *const job = g_platform_guard->temporary_buf_alloc(sizeof(CliServersOwnJob) + size, g_servers_owner);
-    if (job == NULL)
+    char *const job = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliServersOwnJob) + size, g_servers_owner);
+    if (job == EMBED_NULL)
     {
         return;
     }
     CliServersOwnJob *const own = (CliServersOwnJob *)(void *)job;
-    memor.set(&(MemoriaCfg){.dst = own, .val = 0, .bytes = sizeof(*own)});
+    memor.set(&(MemoriaCfg){.dst = own, .val = 0, .bytes = EMBED_SIZEOF(*own)});
     VerbaLinea line = mmgr_line_over(own->root, PATH_MAX_LEN);
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
     line = mmgr_line_over(own->path, PATH_MAX_LEN);
     mmgr_line_put(&line, args->path);
     (void)mmgr_line_finish(&line);
-    memor.cpy(&(MemoriaCfg){.dst = own->key, .src = key, .bytes = sizeof(key)});
+    memor.cpy(&(MemoriaCfg){.dst = own->key, .src = key, .bytes = EMBED_SIZEOF(key)});
     own->run = EMBED_CALL(servers_key_internal.run_count, ServersKeyCtx, .key = key, .id = SERVERS_OWN);
     own->sink = *sink;
     own->size = size;
     // a size under SERVERS_LARGEST fits an embed_word
-    memor.cpy(&(MemoriaCfg){.dst = job + sizeof(*own), .src = args->text, .bytes = (embed_word)size});
+    memor.cpy(&(MemoriaCfg){.dst = job + EMBED_SIZEOF(*own), .src = args->text, .bytes = (embed_word)size});
     (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = own_job, .job = job,
-                     .size = sizeof(*own) + size);
+                     .size = EMBED_SIZEOF(*own) + size);
     g_platform_guard->buf_release(job, g_servers_owner);
 }
 
@@ -3413,13 +3421,13 @@ EMBED_INLINE int own_had_run(const ServersOwnCtx *args)
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_servers_checked.page[place / KEYED_PAGE],
-                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     const unsigned long long size = one.text_size;
     // the JSON stored read out of its cell into the reader's own cell for this call
     char *const stored = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_servers_owner);
-    if (stored == NULL)
+    if (stored == EMBED_NULL)
     {
         return 0;
     }
@@ -3480,7 +3488,7 @@ EMBED_INLINE void own_tree_file(const ServersOwnCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const mapped = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                    .size_pointer = &size, .owner = g_servers_owner);
-    if ((mapped == NULL) ||
+    if ((mapped == EMBED_NULL) ||
         !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)mapped, .size = size))
     {
         g_platform_guard->buf_release((void *)(embed_word)mapped, g_servers_owner);
@@ -3520,7 +3528,7 @@ static void own_tree_job(const ServersJobCfg *args)
     platform_text_begun(&items, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_ch(&found.line, '[');
     int written = 0;
-    unsigned long long at = sizeof(*tree);
+    unsigned long long at = EMBED_SIZEOF(*tree);
     for (unsigned int file = 0u; (file < tree->count) && (at < size); file += 1u)
     {
         const char *const path = (const char *)args->job + at;
@@ -3543,7 +3551,7 @@ void servers_check_tree_own(const ServersServersFilesCtx *args)
     unsigned int count = args->count;
     const ServersSink *sink = args->sink;
     // the paths counted, then the job made in a cell of their size
-    unsigned long long used = sizeof(CliServersOwnTreeJob);
+    unsigned long long used = EMBED_SIZEOF(CliServersOwnTreeJob);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char path[PATH_MAX_LEN];
@@ -3553,23 +3561,23 @@ void servers_check_tree_own(const ServersServersFilesCtx *args)
                     ? (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u)
                     : 0u;
     }
-    if (used == sizeof(CliServersOwnTreeJob))
+    if (used == EMBED_SIZEOF(CliServersOwnTreeJob))
     {
         return;
     }
     // the job made in a cell of this call's own, then copied into the cell the servers' thread takes it from
     char *const job = g_platform_guard->temporary_buf_alloc(used, g_servers_owner);
-    if (job == NULL)
+    if (job == EMBED_NULL)
     {
         return;
     }
     CliServersOwnTreeJob *const tree = (CliServersOwnTreeJob *)(void *)job;
-    memor.set(&(MemoriaCfg){.dst = tree, .val = 0, .bytes = sizeof(*tree)});
+    memor.set(&(MemoriaCfg){.dst = tree, .val = 0, .bytes = EMBED_SIZEOF(*tree)});
     VerbaLinea line = mmgr_line_over(tree->root, PATH_MAX_LEN);
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
     tree->sink = *sink;
-    unsigned long long at_byte = sizeof(*tree);
+    unsigned long long at_byte = EMBED_SIZEOF(*tree);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (!EMBED_CALL(servers_path_size_root_sink_internal.own_reads, ServersPathSizeRootSinkCtx,
@@ -3617,7 +3625,7 @@ typedef struct
 } CliServersCheckerJob;
 
 // the runs of each checker on each file, counted by the key of the two, read and written in jobs of the runs ring
-static Keyed s_runs = {"checker runs", {NULL}, 0u, CLI_SERVERS_RUNS_MAX};
+static Keyed s_runs = {"checker runs", {EMBED_NULL}, 0u, CLI_SERVERS_RUNS_MAX};
 static JobRing s_runs_jobs = JOB_RING_INIT(s_runs_jobs);
 
 // `run` with `context` run as one job of the runs ring
@@ -3630,7 +3638,7 @@ static unsigned long long cli_servers_run_count_run(const ServersKeyCtx *args)
 {
     char joined[PATH_MAX_LEN + NAME_MAX_LEN + 2u];
     EMBED_CALL(servers_checkers_run_key, ServersCheckersCtx, .key = args->key, .id = args->id, .joined = joined,
-               .capacity = sizeof(joined));
+               .capacity = EMBED_SIZEOF(joined));
     const unsigned int stored =
         EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_runs, .key = joined);
     unsigned long long run = 0ULL;
@@ -3639,18 +3647,18 @@ static unsigned long long cli_servers_run_count_run(const ServersKeyCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_runs.page[stored / KEYED_PAGE],
-                                .offset = (embed_word)(stored % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(stored % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
-        if (one.text_size == sizeof(run))
+                                .bytes = EMBED_SIZEOF(one)});
+        if (one.text_size == EMBED_SIZEOF(run))
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = one.cell, .offset = (embed_word)one.text_at, .dst = &run, .bytes = sizeof(run)});
+                .cell = one.cell, .offset = (embed_word)one.text_at, .dst = &run, .bytes = EMBED_SIZEOF(run)});
         }
     }
     run += 1ULL;
     (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_runs, .key = joined,
-                     .adjacent_value = "", .text = (const char *)&run, .size_value = sizeof(run));
+                     .adjacent_value = "", .text = (const char *)&run, .size_value = EMBED_SIZEOF(run));
     return run;
 }
 
@@ -3680,7 +3688,7 @@ static int cli_servers_run_last_run(const ServersKeyCtx *args)
 {
     char joined[PATH_MAX_LEN + NAME_MAX_LEN + 2u];
     EMBED_CALL(servers_checkers_run_key, ServersCheckersCtx, .key = args->key, .id = args->id, .joined = joined,
-               .capacity = sizeof(joined));
+               .capacity = EMBED_SIZEOF(joined));
     const unsigned int stored =
         EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_runs, .key = joined);
     unsigned long long last = 0ULL;
@@ -3689,13 +3697,13 @@ static int cli_servers_run_last_run(const ServersKeyCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_runs.page[stored / KEYED_PAGE],
-                                .offset = (embed_word)(stored % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(stored % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
-        if (one.text_size == sizeof(last))
+                                .bytes = EMBED_SIZEOF(one)});
+        if (one.text_size == EMBED_SIZEOF(last))
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = one.cell, .offset = (embed_word)one.text_at, .dst = &last, .bytes = sizeof(last)});
+                .cell = one.cell, .offset = (embed_word)one.text_at, .dst = &last, .bytes = EMBED_SIZEOF(last)});
         }
     }
     return last == args->run_u64;
@@ -3729,15 +3737,15 @@ static void checkers_file_job(const ServersJobCfg *args)
 {
     unsigned long long size = args->size;
     const CliServersCheckerJob *const one = args->job;
-    if (size < sizeof(*one) + (one->has_text ? one->size : 0ULL))
+    if (size < EMBED_SIZEOF(*one) + (one->has_text ? one->size : 0ULL))
     {
         return;
     }
     PlatformText found;
     platform_text_begun(&found, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
-    const char *const text = one->has_text ? (const char *)args->job + sizeof(*one) : NULL;
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
+    const char *const text = one->has_text ? (const char *)args->job + EMBED_SIZEOF(*one) : EMBED_NULL;
     const int checked =
         EMBED_CALL(cli_checkers_out.check_file, CliCheckersOutCfg, .id = one->id, .root = one->root, .path = one->path,
                    .text = text, .length = one->size, .out = &found.line, .err_msg = &err_msg);
@@ -3755,14 +3763,14 @@ static void checkers_tree_job(const ServersJobCfg *args)
 {
     unsigned long long size = args->size;
     const CliServersCheckerJob *const one = args->job;
-    if (size < sizeof(*one))
+    if (size < EMBED_SIZEOF(*one))
     {
         return;
     }
     PlatformText found;
     platform_text_begun(&found, SERVERS_FINDINGS, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const int checked = EMBED_CALL(cli_checkers_out.check_tree, CliCheckersOutCfg, .id = one->id, .root = one->root,
                                    .out = &found.line, .err_msg = &err_msg);
     if (checked && mmgr_line_ok(&found.line))
@@ -3778,27 +3786,27 @@ static void checkers_named_job(void *context)
 {
     // Explicit cast reads the context as the read
     const CliServersCheckersRead *const read = (const CliServersCheckersRead *)context;
-    memor.cpy(&(MemoriaCfg){.dst = s_servers.checker, .src = read->id, .bytes = sizeof(read->id)});
+    memor.cpy(&(MemoriaCfg){.dst = s_servers.checker, .src = read->id, .bytes = EMBED_SIZEOF(read->id)});
     s_servers.checkers = read->count;
 }
 
 void servers_checkers_named(void)
 {
-    CliServersCheckersRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_servers_owner);
-    if (read == NULL)
+    CliServersCheckersRead *const read = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*read), g_servers_owner);
+    if (read == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = EMBED_SIZEOF(*read)});
     EMBED_CALL(settings_path_table.reader, SettingsPathCfg, .chain = &read->reader);
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &read->none.json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     EMBED_CALL(settings_root.layers, SettingsRootCfg, .reader = &read->reader, .tree = &read->none, .root = "",
                .layers = &read->layers);
     // the setting over the reader's own, else their own settings.json's, else under it
     const char *const over = EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers,
                                         .key = CLI_SERVERS_CHECKERS_KEY, .over = 1);
-    if (over != NULL)
+    if (over != EMBED_NULL)
     {
         servers_checkers_names_put(read, over, cellul.len(&(CatenaFinitaCfg){.src = over, .cap = POOL_BYTES}));
     }
@@ -3806,11 +3814,11 @@ void servers_checkers_named(void)
     {
         servers_checkers_own_put(read);
     }
-    const char *const under = ((over == NULL) && (read->count == 0u))
+    const char *const under = ((over == EMBED_NULL) && (read->count == 0u))
                                   ? EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers,
                                                .key = CLI_SERVERS_CHECKERS_KEY, .over = 0)
-                                  : NULL;
-    if (under != NULL)
+                                  : EMBED_NULL;
+    if (under != EMBED_NULL)
     {
         servers_checkers_names_put(read, under, cellul.len(&(CatenaFinitaCfg){.src = under, .cap = POOL_BYTES}));
     }
@@ -3833,7 +3841,7 @@ static void checkers_copied_job(void *context)
 {
     // Explicit cast reads the context as the copy
     CliServersCheckersCopy *const copy = (CliServersCheckersCopy *)context;
-    memor.cpy(&(MemoriaCfg){.dst = copy->id, .src = s_servers.checker, .bytes = sizeof(copy->id)});
+    memor.cpy(&(MemoriaCfg){.dst = copy->id, .src = s_servers.checker, .bytes = EMBED_SIZEOF(copy->id)});
     copy->count = s_servers.checkers;
 }
 
@@ -3868,20 +3876,20 @@ void servers_run_checkers(const ServersPathSizeRootSinkCtx *args)
         }
         // the job made in a cell of this call's own, with the text after it where the checker has it. Then the call
         // copies it into the cell that the servers' thread takes it from
-        const int has_text = (args->text != NULL) && (size <= SERVERS_LARGEST);
+        const int has_text = (args->text != EMBED_NULL) && (size <= SERVERS_LARGEST);
         const unsigned long long text_size = has_text ? size : 0ULL;
         char *const job =
-            g_platform_guard->temporary_buf_alloc(sizeof(CliServersCheckerJob) + text_size, g_servers_owner);
-        if (job == NULL)
+            g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliServersCheckerJob) + text_size, g_servers_owner);
+        if (job == EMBED_NULL)
         {
             continue;
         }
         CliServersCheckerJob *const one = (CliServersCheckerJob *)(void *)job;
-        memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
-        memor.cpy(&(MemoriaCfg){.dst = one->id, .src = id_read[at], .bytes = sizeof(one->id)});
+        memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = EMBED_SIZEOF(*one)});
+        memor.cpy(&(MemoriaCfg){.dst = one->id, .src = id_read[at], .bytes = EMBED_SIZEOF(one->id)});
         EMBED_CALL(servers_checkers_path_copy, ServersCheckersCtx, .path = args->root, .into = one->root);
         EMBED_CALL(servers_checkers_path_copy, ServersCheckersCtx, .path = path, .into = one->path);
-        memor.cpy(&(MemoriaCfg){.dst = one->key, .src = key, .bytes = sizeof(key)});
+        memor.cpy(&(MemoriaCfg){.dst = one->key, .src = key, .bytes = EMBED_SIZEOF(key)});
         one->run = EMBED_CALL(servers_key_internal.run_count, ServersKeyCtx, .key = key, .id = id_read[at]);
         one->sink = *sink;
         one->has_text = has_text;
@@ -3889,10 +3897,11 @@ void servers_run_checkers(const ServersPathSizeRootSinkCtx *args)
         if (has_text)
         {
             // a size under SERVERS_LARGEST fits an embed_word
-            memor.cpy(&(MemoriaCfg){.dst = job + sizeof(*one), .src = args->text, .bytes = (embed_word)text_size});
+            memor.cpy(
+                &(MemoriaCfg){.dst = job + EMBED_SIZEOF(*one), .src = args->text, .bytes = (embed_word)text_size});
         }
         (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = checkers_file_job, .job = job,
-                         .size = sizeof(*one) + text_size);
+                         .size = EMBED_SIZEOF(*one) + text_size);
         g_platform_guard->buf_release(job, g_servers_owner);
     }
 }
@@ -3911,12 +3920,12 @@ void servers_check_tree_with_checkers(const ServersServersFilesCtx *args)
             continue;
         }
         CliServersCheckerJob one;
-        memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = sizeof(one)});
-        memor.cpy(&(MemoriaCfg){.dst = one.id, .src = id_read[at], .bytes = sizeof(one.id)});
+        memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = EMBED_SIZEOF(one)});
+        memor.cpy(&(MemoriaCfg){.dst = one.id, .src = id_read[at], .bytes = EMBED_SIZEOF(one.id)});
         EMBED_CALL(servers_checkers_path_copy, ServersCheckersCtx, .path = args->root, .into = one.root);
         one.sink = *sink;
         (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = checkers_tree_job, .job = &one,
-                         .size = sizeof(one));
+                         .size = EMBED_SIZEOF(one));
     }
 }
 
@@ -3955,9 +3964,9 @@ typedef struct
     VerbaLinea gathered;
 } CliServersWait;
 
-static Keyed s_check_open = {"open checks", {NULL}, 0u, CLI_SERVERS_CHECK_OPEN_MAX};
+static Keyed s_check_open = {"open checks", {EMBED_NULL}, 0u, CLI_SERVERS_CHECK_OPEN_MAX};
 
-static Keyed s_letting = {"checks let go", {NULL}, 0u, CLI_SERVERS_CHECK_OPEN_MAX};
+static Keyed s_letting = {"checks let go", {EMBED_NULL}, 0u, CLI_SERVERS_CHECK_OPEN_MAX};
 static CliServersWait s_wait[SERVERS_CHECKING];
 
 static unsigned long long s_refused[CLI_SERVERS_REFUSED];
@@ -4026,16 +4035,17 @@ static void received_line_job(void *context)
     s_wait[change->checker].gathered = change->gathered;
 }
 
-// what the checker gathered copied into a cell of the temporary tier, NULL where it gathered none, as a job of the
-// received ring. The server's reader may write the line again after the job
+// what the checker gathered copied into a cell of the temporary tier, EMBED_NULL where it gathered none, as a job of
+// the received ring. The server's reader may write the line again after the job
 static void received_copied_job(void *context)
 {
     // Explicit cast reads the context as the change to the wait
     ReceivedWait *const change = (ReceivedWait *)context;
     const VerbaLinea *const gathered = &s_wait[change->checker].gathered;
     change->size = mmgr_line_ok(gathered) ? gathered->at : 0ULL;
-    change->copy = (change->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(change->size, g_servers_owner) : NULL;
-    if (change->copy != NULL)
+    change->copy =
+        (change->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(change->size, g_servers_owner) : EMBED_NULL;
+    if (change->copy != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = change->copy, .src = gathered->out, .bytes = (embed_word)change->size});
     }
@@ -4357,7 +4367,7 @@ EMBED_INLINE int check_one_woken_within(const ServersCheckOneCtx *args)
 {
     unsigned long long milliseconds = args->milliseconds;
     const unsigned long long until = clock_milliseconds() + milliseconds;
-    ReceivedWait look = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait look = {args->checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     // the call reads the wake before each look. Thus a wake that comes between the two ends the wait at once
     for (;;)
     {
@@ -4441,11 +4451,11 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     {
         return 0;
     }
-    ReceivedWait waited = {args->checker, key, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait waited = {args->checker, key, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_waited_job, &waited);
     EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = uri, .open = 1);
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const int sent =
         open ? EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = args->one->server, .path = path,
                           .text = text, .length = args->size, .err_msg = &err_msg)
@@ -4454,7 +4464,7 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     if (!sent)
     {
         EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = uri, .open = 0);
-        ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+        ReceivedWait ended = {args->checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
         received_run(received_ended_job, &ended);
     }
     return sent;
@@ -4476,14 +4486,14 @@ static void check_one_request(const ServersCheckOneCtx *args)
         return;
     }
     char params_text[SERVERS_PARAMS];
-    VerbaLinea params = {params_text, sizeof(params_text), 0ULL};
+    VerbaLinea params = {params_text, EMBED_SIZEOF(params_text), 0ULL};
     mmgr_line_put(&params, "{\"textDocument\":{\"uri\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &params, .text = uri,
                .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}));
     mmgr_line_put(&params, "}}");
     LspAnswer reply;
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(servers_err_msg_internal.request, ServersErrMsgCtx, .server = args->one->server,
                     .method = "textDocument/diagnostic", .params = &params, .wait = SERVERS_PATIENCE, .answer = &reply,
                     .err_msg = &err_msg))
@@ -4506,7 +4516,7 @@ static void check_one_request(const ServersCheckOneCtx *args)
     if (!EMBED_CALL(lsp_body.member, LspBodyCfg, .body = answer, .size_value = size, .name = "type", .start = &type_at,
                     .length_pointer = &type_length) ||
         !EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = answer + type_at, .length = type_length,
-                    .out_capacity = type, .capacity = sizeof(type)) ||
+                    .out_capacity = type, .capacity = EMBED_SIZEOF(type)) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "full", .cap = POOL_BYTES})))
     {
         g_platform_guard->buf_release(reply.message, g_servers_owner);
@@ -4524,7 +4534,7 @@ static void check_one_request(const ServersCheckOneCtx *args)
         char *const mapped = EMBED_CALL(servers_path_size_internal.slice_diagnostics, ServersPathSizeCtx, .path = path,
                                         .params_text = "{}", .params_size = 2ULL, .all = items, .size = items_size,
                                         .mapped_size = &mapped_size, .owner = g_servers_owner);
-        if (mapped != NULL)
+        if (mapped != EMBED_NULL)
         {
             (void)EMBED_CALL(servers_size_key_internal.gather, ServersSizeKeyCtx, .key = key, .all = mapped,
                              .size = mapped_size);
@@ -4555,14 +4565,14 @@ static int check_one_window(const ServersWindowCfg *args)
         sliced->stopped = 1;
         return 0;
     }
-    ReceivedWait waited = {checker, sliced->key, 1, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait waited = {checker, sliced->key, 1, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_waited_job, &waited);
     EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = sliced->uri, .open = 1);
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const int sent =
         EMBED_CALL(servers_err_msg_server_internal.cut_send, ServersErrMsgServerCtx, .server = sliced->one->server,
-                   .id = open ? NULL : sliced->one->id, .cut = cut, .err_msg = &err_msg);
+                   .id = open ? EMBED_NULL : sliced->one->id, .cut = cut, .err_msg = &err_msg);
     if (!sent && !open)
     {
         EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = sliced->uri, .open = 0);
@@ -4576,11 +4586,11 @@ static int check_one_window(const ServersWindowCfg *args)
     EMBED_CALL(check_one_request, ServersCheckOneCtx, .checker = checker, .path = sliced->path, .uri = sliced->uri,
                .key = sliced->key, .one = sliced->one, .sink = sliced->sink);
     // the window's diagnostics taken from the wait, as the thread that reads the server may write them again
-    ReceivedWait copied = {checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait copied = {checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_copied_job, &copied);
     char *const gathered = copied.copy;
     const unsigned long long size = copied.size;
-    if (gathered != NULL)
+    if (gathered != EMBED_NULL)
     {
         EMBED_CALL(servers_check_one_window_save, ServersCheckOneCtx, .sliced = sliced, .gathered = gathered,
                    .size = size, .first = first, .last = last);
@@ -4600,17 +4610,17 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     const ServersSink *sink = args->sink;
-    CliServersCheckSliced sliced = {args->checker, path, uri, key, args->one, sink, 0, 0, {NULL}, 0};
+    CliServersCheckSliced sliced = {args->checker, path, uri, key, args->one, sink, 0, 0, {EMBED_NULL}, 0};
     char *const gathered_cell = g_platform_guard->temporary_buf_alloc(CLI_SERVERS_GATHERED_CAPACITY, g_servers_owner);
-    ReceivedWait lined = {args->checker, NULL, 0, mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY),
-                          NULL,          0ULL, 0};
+    ReceivedWait lined = {args->checker, EMBED_NULL, 0, mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY),
+                          EMBED_NULL,    0ULL,       0};
     received_run(received_ungathered_job, &lined);
     received_run(received_line_job, &lined);
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     platform_text_begun(&sliced.all, CLI_SERVERS_GATHERED_CAPACITY, platform_place_g_servers_owner,
                         PLATFORM_TIER_TEMPORARY);
-    const int made = (gathered_cell != NULL) && (sliced.all.cell != NULL);
+    const int made = (gathered_cell != EMBED_NULL) && (sliced.all.cell != EMBED_NULL);
     mmgr_line_ch(&sliced.all.line, '[');
     // the call keeps the server while it slices the file, from its first window until the call lets the file go
     EMBED_CALL(servers_internal.request_begin, ServersCtx, .server_read = args->one->server);
@@ -4622,7 +4632,7 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     const int ours = EMBED_CALL(servers_uri_internal.check_open, ServersUriCtx, .uri = uri);
     const int editors = !ours && EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = args->one->server, .path = path);
     EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = uri, .open = 0);
-    ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait ended = {args->checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_ended_job, &ended);
     if (ours)
     {
@@ -4634,7 +4644,7 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
                          .err_msg = &err_msg);
         EMBED_CALL(servers_path_lsp_internal.slice_close, ServersPathLspCtx, .path = path);
     }
-    ReceivedWait ungathered = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait ungathered = {args->checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_ungathered_job, &ungathered);
     EMBED_CALL(servers_internal.request_end, ServersCtx, .server_read = args->one->server);
     mmgr_line_ch(&sliced.all.line, ']');
@@ -4646,13 +4656,13 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     }
     platform_text_ended(&sliced.all);
     // the wait's line set to none in a job before its cell goes back, so that no reader writes into the cell after
-    ReceivedWait unlined = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait unlined = {args->checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_line_job, &unlined);
     g_platform_guard->buf_release(gathered_cell, g_servers_owner);
 }
 
-// one file checked by the checker `checker`, its `size` bytes of `text` as the disk stores them. Where `text` is NULL,
-// the call could not read it whole, and the check lets it go
+// one file checked by the checker `checker`, its `size` bytes of `text` as the disk stores them. Where `text` is
+// EMBED_NULL, the call could not read it whole, and the check lets it go
 EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
 {
     const char *path = args->path;
@@ -4664,8 +4674,8 @@ EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
     EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = uri,
                .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .key = key);
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
-    if ((text == NULL) || (size > SERVERS_LARGEST) ||
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
+    if ((text == EMBED_NULL) || (size > SERVERS_LARGEST) ||
         !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = size))
     {
         if (EMBED_CALL(servers_uri_internal.check_open, ServersUriCtx, .uri = uri))
@@ -4691,7 +4701,7 @@ EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
                .one = args->one, .sink = args->sink);
     const int ours = EMBED_CALL(servers_uri_internal.check_open, ServersUriCtx, .uri = uri);
     EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = uri, .open = 0);
-    ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait ended = {args->checker, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_ended_job, &ended);
     if (ours)
     {
@@ -4792,10 +4802,10 @@ static void plugins_recv(const LspRecvCfg *args)
         return;
     }
     char request[64];
-    const int later = EMBED_CALL(servers_lsp.answer_later, LspCfg, .id = request, .capacity = sizeof(request));
+    const int later = EMBED_CALL(servers_lsp.answer_later, LspCfg, .id = request, .capacity = EMBED_SIZEOF(request));
     const unsigned long long capacity = args->size + 512ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_servers_owner);
-    VerbaLinea event = mmgr_line_over(text, (text != NULL) ? capacity : 0ULL);
+    VerbaLinea event = mmgr_line_over(text, (text != EMBED_NULL) ? capacity : 0ULL);
     mmgr_line_put(&event, "{\"plugin\":");
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &event,
                .text_bytes = (const unsigned char *)plugin->id,
@@ -4809,7 +4819,7 @@ static void plugins_recv(const LspRecvCfg *args)
     mmgr_line_put(&event, ",\"request\":");
     mmgr_line_put(&event, later ? request : "null");
     mmgr_line_put(&event, "}");
-    if ((plugin->sink.emit != NULL) && mmgr_line_ok(&event))
+    if ((plugin->sink.emit != EMBED_NULL) && mmgr_line_ok(&event))
     {
         EMBED_CALL(plugin->sink.emit, EachEventJsonSizeCfg, .context = plugin->sink.context, .event = "plugin-server",
                    .json = text, .size = event.at);
@@ -4849,10 +4859,10 @@ static void plugins_started(const EachPluginCfg *args)
     {
         return;
     }
-    Words *const words = (Words *)g_platform_guard->temporary_buf_alloc(sizeof(Words), g_servers_owner);
+    Words *const words = (Words *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Words), g_servers_owner);
     const unsigned long long capacity = (start->length * 2ULL) + PATH_MAX_LEN + 16ULL;
     char *const options = g_platform_guard->temporary_buf_alloc(capacity, g_servers_owner);
-    if ((words == NULL) || (options == NULL))
+    if ((words == EMBED_NULL) || (options == EMBED_NULL))
     {
         mmgr_line_put(start->err_msg, command_line_message("servers-plugins.no-room-start-plugin"));
         g_platform_guard->buf_release(words, g_servers_owner);
@@ -4871,13 +4881,13 @@ static void plugins_started(const EachPluginCfg *args)
                .folder = folder, .words = words);
     VerbaLinea optioned = mmgr_line_over(options, capacity);
     EMBED_CALL(servers_text_internal.plugin_folder_append, ServersTextCtx, .written = &optioned,
-               .text = (start->options != NULL) ? start->options : "null",
-               .length = (start->options != NULL) ? start->length : 4ULL, .folder = folder, .escaped = 1);
+               .text = (start->options != EMBED_NULL) ? start->options : "null",
+               .length = (start->options != EMBED_NULL) ? start->length : 4ULL, .folder = folder, .escaped = 1);
     // the place is the start's own until the job that puts the server there, as no reader reads a place with no
     // server
     CliPluginServer *const plugin = &s_plugin[starting->at];
     servers_plugins_languages_read(json, server, plugin);
-    plugin->sink = (start->sink != NULL) ? *start->sink : (ServersSink){0};
+    plugin->sink = (start->sink != EMBED_NULL) ? *start->sink : (ServersSink){0};
     const char *methods[LSP_METHODS];
     unsigned int method_count = 0u;
     const int methods_read = servers_plugins_methods_read(json, server, methods, &method_count, start->err_msg);
@@ -4887,9 +4897,9 @@ static void plugins_started(const EachPluginCfg *args)
                          .request = words->word_text, .count = words->count, .root = start->root, .options = options,
                          .length = optioned.at, .recv = plugins_recv, .context = plugin, .overseen = start->id,
                          .overseen_role = CLI_OVERSEER_SERVER, .methods = methods, .method_count = method_count)
-            : NULL;
+            : EMBED_NULL;
     starting->lsp = lsp;
-    starting->started = (lsp != NULL);
+    starting->started = (lsp != EMBED_NULL);
     g_platform_guard->buf_release(words, g_servers_owner);
     g_platform_guard->buf_release(options, g_servers_owner);
 }
@@ -4915,12 +4925,12 @@ static void plugins_reserved_job(void *context)
     if (at < CLI_SERVERS_PLUGINS)
     {
         s_plugin[at].used = 1;
-        s_plugin[at].lsp = NULL;
+        s_plugin[at].lsp = EMBED_NULL;
         s_plugin[at].languages = 0u;
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plugin[at].id, .src = look->id, .cap = NAME_MAX_LEN});
     }
     look->at = (at < CLI_SERVERS_PLUGINS) ? at : CLI_SERVERS_PLUGINS;
-    look->lsp = NULL;
+    look->lsp = EMBED_NULL;
 }
 
 // the server that a start made put in its place, or the place made free where none started, as a job of the plugins
@@ -4930,7 +4940,7 @@ static void plugins_placed_job(void *context)
     // Explicit cast reads the context as the start
     PluginsStarting *const starting = (PluginsStarting *)context;
     s_plugin[starting->at].lsp = starting->lsp;
-    s_plugin[starting->at].used = (starting->lsp != NULL);
+    s_plugin[starting->at].used = (starting->lsp != EMBED_NULL);
 }
 
 // The hand-over of the open files to a plugin's server that just started. It holds the start, and the files kept by
@@ -4966,8 +4976,9 @@ static void plugins_named_job(void *context)
     const char *const name = (s_plugin[named->at].lsp == named->lsp)
                                  ? EMBED_CALL(servers_plugins_by_name, ServersPluginsCtx,
                                               .plugin = &s_plugin[named->at], .language = named->language)
-                                 : NULL;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = named->name, .src = (name != NULL) ? name : "", .cap = NAME_MAX_LEN});
+                                 : EMBED_NULL;
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = named->name, .src = (name != EMBED_NULL) ? name : "", .cap = NAME_MAX_LEN});
 }
 
 // a file kept, opened in the server that just started where the server serves its language and does not have it open
@@ -4993,7 +5004,7 @@ static void plugins_open_handed(const EachKeyedEntryCfg *args)
         return;
     }
     char ignored[256];
-    VerbaLinea quiet = {ignored, sizeof(ignored), 0ULL};
+    VerbaLinea quiet = {ignored, EMBED_SIZEOF(ignored), 0ULL};
     (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = lsp, .path = path, .language_id = named.name,
                      .cell = args->entry.cell, .at = args->entry.text_at, .length = args->entry.text_size,
                      .err_msg = &quiet);
@@ -5005,7 +5016,7 @@ static void plugins_open_handed(const EachKeyedEntryCfg *args)
 static void plugins_handed(const PluginsStarting *starting)
 {
     PluginsHanding handing;
-    memor.set(&(MemoriaCfg){.dst = &handing, .val = 0, .bytes = sizeof(handing)});
+    memor.set(&(MemoriaCfg){.dst = &handing, .val = 0, .bytes = EMBED_SIZEOF(handing)});
     handing.starting = starting;
     EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &handing.opened, .name = "files to hand a plugin's server",
                .entries_max = s_servers_texts.entries_max);
@@ -5018,9 +5029,9 @@ static void plugins_handed(const PluginsStarting *starting)
 int servers_plugin_start(const ServersRootSinkCfg *args)
 {
     // a place found in use is the plugin's own, whose server runs or starts
-    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, NULL};
+    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, EMBED_NULL};
     cli_plugins_run(plugins_reserved_job, &look);
-    if ((look.at < CLI_SERVERS_PLUGINS) && (look.lsp != NULL))
+    if ((look.at < CLI_SERVERS_PLUGINS) && (look.lsp != EMBED_NULL))
     {
         return 1;
     }
@@ -5029,7 +5040,7 @@ int servers_plugin_start(const ServersRootSinkCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("servers-plugins.servers-too-many-plugins"));
         return 0;
     }
-    PluginsStarting starting = {args, look.at, 0, NULL};
+    PluginsStarting starting = {args, look.at, 0, EMBED_NULL};
     (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = plugins_started,
                      .context = &starting);
     // the hand-over holds the server of its own, because a stop can take the place's hold once the server is there
@@ -5051,9 +5062,9 @@ int servers_plugin_answer(const ServersErrMsgIdCfg *args)
     Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx, .id = args->id,
                                 .err_msg = args->err_msg);
     const int done =
-        (lsp != NULL) && EMBED_CALL(lsp_answered_table.answered, LspAnsweredCfg, .lsp = lsp, .id = args->request,
-                                    .result = args->result_text, .size = args->length, .err_msg = args->err_msg);
-    if (lsp != NULL)
+        (lsp != EMBED_NULL) && EMBED_CALL(lsp_answered_table.answered, LspAnsweredCfg, .lsp = lsp, .id = args->request,
+                                          .result = args->result_text, .size = args->length, .err_msg = args->err_msg);
+    if (lsp != EMBED_NULL)
     {
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
     }
@@ -5067,22 +5078,22 @@ static void plugins_taken_job(void *context)
     // Explicit cast reads the context as the look at the place
     PluginsLook *const look = (PluginsLook *)context;
     look->at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = look->id);
-    look->lsp = (look->at < CLI_SERVERS_PLUGINS) ? s_plugin[look->at].lsp : NULL;
-    if (look->lsp != NULL)
+    look->lsp = (look->at < CLI_SERVERS_PLUGINS) ? s_plugin[look->at].lsp : EMBED_NULL;
+    if (look->lsp != EMBED_NULL)
     {
         s_plugin[look->at].used = 0;
-        s_plugin[look->at].lsp = NULL;
+        s_plugin[look->at].lsp = EMBED_NULL;
     }
 }
 
-// the server of the plugin that runs, referenced, as a job of the plugins ring: NULL where none runs
+// the server of the plugin that runs, referenced, as a job of the plugins ring: EMBED_NULL where none runs
 static void plugins_referenced_job(void *context)
 {
     // Explicit cast reads the context as the look at the place
     PluginsLook *const look = (PluginsLook *)context;
     look->at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = look->id);
-    look->lsp = (look->at < CLI_SERVERS_PLUGINS) ? s_plugin[look->at].lsp : NULL;
-    if (look->lsp != NULL)
+    look->lsp = (look->at < CLI_SERVERS_PLUGINS) ? s_plugin[look->at].lsp : EMBED_NULL;
+    if (look->lsp != EMBED_NULL)
     {
         EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = look->lsp);
     }
@@ -5092,23 +5103,23 @@ void servers_plugin_stop(const ServersRootSinkCfg *args)
 {
     // the place made free in a job where its server runs, and the server stopped after the job. A place whose start
     // goes on stays the start's
-    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, NULL};
+    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, EMBED_NULL};
     cli_plugins_run(plugins_taken_job, &look);
     Lsp *const lsp = look.lsp;
-    if (lsp != NULL)
+    if (lsp != EMBED_NULL)
     {
         EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = lsp);
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
     }
 }
 
-// the server of plugin `id`, referenced, or NULL with why given where none runs
+// the server of plugin `id`, referenced, or EMBED_NULL with why given where none runs
 static Lsp *servers_plugin_get(const ServersErrMsgServerCtx *args)
 {
-    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, NULL};
+    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, EMBED_NULL};
     cli_plugins_run(plugins_referenced_job, &look);
     Lsp *const lsp = look.lsp;
-    if (lsp == NULL)
+    if (lsp == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-plugins.no-server-plugin-runs",
                                                .out = args->err_msg,
@@ -5128,11 +5139,11 @@ int servers_plugin_request(const ServersErrMsgCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx, .id = args->id,
                                 .err_msg = err_msg);
-    LspAnswer answer = {NULL, NULL, 0ULL};
-    const int done = (lsp != NULL) && EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = lsp,
-                                                 .method = method, .params = params, .length = length, .wait = wait,
-                                                 .answer = &answer, .err_msg = err_msg);
-    if (lsp != NULL)
+    LspAnswer answer = {EMBED_NULL, EMBED_NULL, 0ULL};
+    const int done = (lsp != EMBED_NULL) && EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = lsp,
+                                                       .method = method, .params = params, .length = length,
+                                                       .wait = wait, .answer = &answer, .err_msg = err_msg);
+    if (lsp != EMBED_NULL)
     {
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
     }
@@ -5153,9 +5164,9 @@ int servers_plugin_notify(const ServersErrMsgCfg *args)
     Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx, .id = args->id,
                                 .err_msg = err_msg);
     const int done =
-        (lsp != NULL) && EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = lsp, .method = method,
-                                    .params = params, .length = length, .err_msg = err_msg);
-    if (lsp != NULL)
+        (lsp != EMBED_NULL) && EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = lsp, .method = method,
+                                          .params = params, .length = length, .err_msg = err_msg);
+    if (lsp != EMBED_NULL)
     {
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
     }
@@ -5163,8 +5174,8 @@ int servers_plugin_notify(const ServersErrMsgCfg *args)
 }
 
 // The servers that a change goes to: the change, and each server referenced with the name of the file's language for
-// it. The name is NULL where the server does not serve it. Each name is a copy in `names`, which a stop of its server
-// does not change. Last, their count
+// it. The name is EMBED_NULL where the server does not serve it. Each name is a copy in `names`, which a stop of its
+// server does not change. Last, their count
 typedef struct
 {
     const CliPluginsChange *change;
@@ -5183,20 +5194,20 @@ static void plugins_gathered_job(void *context)
     for (unsigned int at = 0u; at < CLI_SERVERS_PLUGINS; at += 1u)
     {
         const char *const name =
-            (s_plugin[at].used && (s_plugin[at].lsp != NULL) && (gathered->change->language != NULL))
+            (s_plugin[at].used && (s_plugin[at].lsp != EMBED_NULL) && (gathered->change->language != EMBED_NULL))
                 ? EMBED_CALL(servers_plugins_by_name, ServersPluginsCtx, .plugin = &s_plugin[at],
                              .language = gathered->change->language)
-                : NULL;
-        if (s_plugin[at].used && (s_plugin[at].lsp != NULL) &&
-            ((name != NULL) ||
+                : EMBED_NULL;
+        if (s_plugin[at].used && (s_plugin[at].lsp != EMBED_NULL) &&
+            ((name != EMBED_NULL) ||
              EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = s_plugin[at].lsp, .path = gathered->change->path)))
         {
             EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = s_plugin[at].lsp);
             gathered->owners[gathered->count] = s_plugin[at].lsp;
             // the name copied out of the place, which a later start can take
             (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = gathered->names[gathered->count], .src = (name != NULL) ? name : "", .cap = NAME_MAX_LEN});
-            gathered->named[gathered->count] = (name != NULL) ? gathered->names[gathered->count] : NULL;
+                .dst = gathered->names[gathered->count], .src = (name != EMBED_NULL) ? name : "", .cap = NAME_MAX_LEN});
+            gathered->named[gathered->count] = (name != EMBED_NULL) ? gathered->names[gathered->count] : EMBED_NULL;
             gathered->count += 1u;
         }
     }
@@ -5208,13 +5219,13 @@ static unsigned int plugins_change_send(const ServersPluginsCtx *args)
 {
     // the servers that serve the file or have it open gathered and referenced in a job, and each sent the change
     // after it
-    PluginsGathered gathered = {args->change, {NULL}, {NULL}, {{0}}, 0u};
+    PluginsGathered gathered = {args->change, {EMBED_NULL}, {EMBED_NULL}, {{0}}, 0u};
     cli_plugins_run(plugins_gathered_job, &gathered);
     Lsp *const *const owners = gathered.owners;
     const char *const *const named = gathered.named;
     const unsigned int count = gathered.count;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const int has = EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = owners[at], .path = args->change->path);
@@ -5228,7 +5239,7 @@ static unsigned int plugins_change_send(const ServersPluginsCtx *args)
             (void)EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = owners[at], .path = args->change->path,
                              .text = args->change->text, .length = args->change->size, .err_msg = &err_msg);
         }
-        else if (!args->change->closes && (named[at] != NULL))
+        else if (!args->change->closes && (named[at] != EMBED_NULL))
         {
             (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = owners[at], .path = args->change->path,
                              .language_id = named[at], .text = args->change->text, .length = args->change->size,
@@ -5247,13 +5258,13 @@ static int servers_plugins_open(const ServersPathSizeLanguageCtx *args)
 
 static void servers_plugins_change(const ServersPathSizeLanguageCtx *args)
 {
-    const CliPluginsChange change = {args->path, NULL, args->text, args->size, 0};
+    const CliPluginsChange change = {args->path, EMBED_NULL, args->text, args->size, 0};
     (void)EMBED_CALL(plugins_change_send, ServersPluginsCtx, .change = &change);
 }
 
 void servers_plugins_close(const ServersPathLspCtx *args)
 {
-    const CliPluginsChange change = {args->path, NULL, "", 0ULL, 1};
+    const CliPluginsChange change = {args->path, EMBED_NULL, "", 0ULL, 1};
     (void)EMBED_CALL(plugins_change_send, ServersPluginsCtx, .change = &change);
 }
 
@@ -5273,12 +5284,12 @@ static void plugins_owner_job(void *context)
     const ServersPathIdCtx *const args = owner->args;
     unsigned int *at = args->at_pointer;
     const char *path = args->path;
-    Lsp *found = NULL;
-    while ((found == NULL) && (*at < CLI_SERVERS_PLUGINS))
+    Lsp *found = EMBED_NULL;
+    while ((found == EMBED_NULL) && (*at < CLI_SERVERS_PLUGINS))
     {
         const CliPluginServer *const plugin = &s_plugin[*at];
         *at += 1u;
-        if (plugin->used && (plugin->lsp != NULL) &&
+        if (plugin->used && (plugin->lsp != EMBED_NULL) &&
             EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = plugin->lsp, .path = path))
         {
             EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = plugin->lsp);
@@ -5291,7 +5302,7 @@ static void plugins_owner_job(void *context)
 
 static Lsp *servers_plugin_owner_get(const ServersPathIdCtx *args)
 {
-    PluginsOwner owner = {args, NULL};
+    PluginsOwner owner = {args, EMBED_NULL};
     cli_plugins_run(plugins_owner_job, &owner);
     return owner.found;
 }

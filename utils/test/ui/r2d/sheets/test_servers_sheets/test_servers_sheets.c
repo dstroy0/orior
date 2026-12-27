@@ -46,9 +46,9 @@ static R2dSheetMade made_of(unsigned int x)
     made.head.page_height[0] = 2u;
     made.head.frames = 1u;
     made.head.spans = 1u;
-    made.pages[0] = cell_of(s_page, sizeof(s_page));
-    made.frames = cell_of(&frame, sizeof(frame));
-    made.spans = cell_of(&span, sizeof(span));
+    made.pages[0] = cell_of(s_page, EMBED_SIZEOF(s_page));
+    made.frames = cell_of(&frame, EMBED_SIZEOF(frame));
+    made.spans = cell_of(&span, EMBED_SIZEOF(span));
     return made;
 }
 
@@ -106,7 +106,7 @@ void test_a_check_of_the_tree_takes_no_place_of_an_open_file(void)
     char path[32];
     for (unsigned int at = 0u; at < R2D_SHEETS; at += 1u)
     {
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&line, "/t/open");
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);
@@ -277,6 +277,6 @@ void test_a_refusal_is_a_text_of_the_head_at_its_line(void)
     R2dSheetHead head;
     TEST_ASSERT_TRUE(head_of("/t/bad.skeleton", &head));
     TEST_ASSERT_TRUE(cellul.starts(
-        &(CatenaFinitaCfg){.src = head.refusal, .cap = sizeof(head.refusal), .other = "bad.skeleton:2: "}));
+        &(CatenaFinitaCfg){.src = head.refusal, .cap = EMBED_SIZEOF(head.refusal), .other = "bad.skeleton:2: "}));
     TEST_ASSERT_EQUAL_UINT(0u, head.pages);
 }

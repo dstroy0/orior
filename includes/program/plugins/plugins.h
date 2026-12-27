@@ -105,7 +105,7 @@ typedef struct
 #define PLUGIN_TEXT_CAPACITY (1ULL << 20u)
 
 // A plugin that comes with orior: its id, and the text of its plugin.json, `size` bytes. The record also holds the code
-// of a script plugin, `code_size` bytes, NULL for a plugin with no code
+// of a script plugin, `code_size` bytes, EMBED_NULL for a plugin with no code
 typedef struct
 {
     const char *id;
@@ -120,9 +120,9 @@ const Bundled *bundled_plugins(void);
 unsigned int bundled_plugins_count(void);
 
 // A plugin as found: its id, and where it came from, "bundled" or "user". The record holds the folder of a reader's
-// own, NULL for one that comes with orior, and the text of its plugin.json. `json` is the tree of its settings and
-// `root` its root, as the plugins module keeps them in memory. `json` is NULL where the text is no JSON. A reader reads
-// the tree and does not read the text again (plugins_settings.c)
+// own, EMBED_NULL for one that comes with orior, and the text of its plugin.json. `json` is the tree of its settings
+// and `root` its root, as the plugins module keeps them in memory. `json` is EMBED_NULL where the text is no JSON. A
+// reader reads the tree and does not read the text again (plugins_settings.c)
 typedef struct
 {
     const char *id;

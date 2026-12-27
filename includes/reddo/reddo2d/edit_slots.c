@@ -19,7 +19,7 @@ static const char *slots_link(const char *name)
 {
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    return (dot != NULL) ? (dot + 1) : name;
+    return (dot != EMBED_NULL) ? (dot + 1) : name;
 }
 
 // the chain of the link `link` with the number `number` under `front` into `chain`. 1, or 0 where it is too long
@@ -122,13 +122,13 @@ static int slots_named(TreeNames *names)
 
 int reddo2d_edit_tree_boned(const Reddo2dEditTreeCfg *args)
 {
-    TreeNames *const names = (args->skeleton_read->count.bones < REDDO2D_BONES) ? tree_names_begun(args) : NULL;
-    if (names == NULL)
+    TreeNames *const names = (args->skeleton_read->count.bones < REDDO2D_BONES) ? tree_names_begun(args) : EMBED_NULL;
+    if (names == EMBED_NULL)
     {
         return 0;
     }
     names->keeps = 1;
-    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
+    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {EMBED_NULL};
     const int boned = slots_named(names) && tree_names_chained(names, links) && tree_names_renamed(names);
     g_platform_guard->buf_release(names, args->owner);
     return boned;

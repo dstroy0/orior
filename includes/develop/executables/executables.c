@@ -21,7 +21,7 @@ int executables_program(const ExecutablesToolCfg *args)
     Found found_tool;
     Json json;
     char why[NAME_MAX_LEN];
-    VerbaLinea unknown = {why, sizeof(why), 0ULL};
+    VerbaLinea unknown = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int one =
         EMBED_CALL(toolchains_json_manifest.tool, ToolchainsJsonManifestCfg, .json_out = &json,
                    .manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
@@ -30,8 +30,8 @@ int executables_program(const ExecutablesToolCfg *args)
     if (one == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         command_line_message_put(&(MessageCfg){.id = "executables.no-toolchain",
                                                .out = err_msg,
                                                .names = (const char *const[]){"tool"},
@@ -57,29 +57,29 @@ int executables_program(const ExecutablesToolCfg *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = one, .name = "name"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         command_line_message_put(
             &(MessageCfg){.id = "executables.builds-not-found-file",
                           .out = err_msg,
                           .names = (const char *const[]){"tool"},
-                          .values = (const char *const[]){(displayed != NULL) ? displayed : args->tool},
+                          .values = (const char *const[]){(displayed != EMBED_NULL) ? displayed : args->tool},
                           .count = 1u});
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return found;
 }
 
 int executables_version_read(const ExecutablesVersionCfg *args)
 {
     VerbaLinea *err_msg = args->err_msg;
-    const char *const words[3] = {args->program, "--version", NULL};
+    const char *const words[3] = {args->program, "--version", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char why[PATH_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                    .run_result = run_result, .err_msg = &unstarted))
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         mmgr_line_put(err_msg, args->program);
@@ -135,7 +135,7 @@ int executables_version_read(const ExecutablesVersionCfg *args)
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     *args->major = numbers[0];
     *args->minor = numbers[1];
-    if (args->patch != NULL)
+    if (args->patch != EMBED_NULL)
     {
         *args->patch = numbers[2];
     }
@@ -158,12 +158,12 @@ int executables_output(const ExecutablesNameCtx *args)
     {
         words[at + 1u] = args->request[at];
     }
-    words[((args->count < 14u) ? args->count : 14u) + 1u] = NULL;
+    words[((args->count < 14u) ? args->count : 14u) + 1u] = EMBED_NULL;
     char why[PATH_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     const int started =
-        EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->folder, .settings = NULL, .count = 0u,
-                   .run_result = args->run_result, .err_msg = &unstarted);
+        EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->folder, .settings = EMBED_NULL,
+                   .count = 0u, .run_result = args->run_result, .err_msg = &unstarted);
     if (!started || (args->run_result->code != 0LL))
     {
         mmgr_line_put(err_msg, name);
@@ -202,19 +202,19 @@ EMBED_INLINE int cargo_target(const ExecutablesCtx *args)
     {
         return 0;
     }
-    const char *const words[9] = {
-        cargo, "metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path", args->manifest, NULL};
+    const char *const words[9] = {cargo,       "metadata",        "--no-deps",    "--format-version", "1",
+                                  "--offline", "--manifest-path", args->manifest, EMBED_NULL};
     char folder[PATH_MAX_LEN];
     const int has_folder =
         EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->manifest, .out = folder);
     RunResult *const run_result = run_result_alloc();
     char why[PATH_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     // The manifest's path is the tree, a slash and Cargo.toml (executables_init), and it always has its folder. The
     // coverage report drops the arm of a manifest with none
     const int started = EMBED_CALL(words_internal.run, WordsCtx, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                                   .words = words, .folder = has_folder ? folder : NULL, .settings = NULL, .count = 0u,
-                                   .run_result = run_result, .err_msg = &unstarted);
+                                   .words = words, .folder = has_folder ? folder : EMBED_NULL, .settings = EMBED_NULL,
+                                   .count = 0u, .run_result = run_result, .err_msg = &unstarted);
     if (!started || (run_result->code != 0LL))
     {
         const char *from = started ? run_result->err : why;
@@ -230,7 +230,7 @@ EMBED_INLINE int cargo_target(const ExecutablesCtx *args)
     // Cargo's answer read into a tree sized to it
     Json json;
     char reason[NAME_MAX_LEN];
-    VerbaLinea unread = {reason, sizeof(reason), 0ULL};
+    VerbaLinea unread = {reason, EMBED_SIZEOF(reason), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = run_result->out, .size = run_result->out_size, .nodes_more = 0u, .text_more = 0ULL,
@@ -239,8 +239,8 @@ EMBED_INLINE int cargo_target(const ExecutablesCtx *args)
     if (root == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, command_line_message("executables.cargo-metadata"));
         mmgr_line_put_n(err_msg, reason, unread.at);
         return 0;
@@ -249,12 +249,12 @@ EMBED_INLINE int cargo_target(const ExecutablesCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = root, .name = "target_directory"),
-                   .length_pointer = NULL);
-    if (target == NULL)
+                   .length_pointer = EMBED_NULL);
+    if (target == EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, command_line_message("executables.cargo-metadata-no-target"));
         return 0;
     }
@@ -270,8 +270,8 @@ EMBED_INLINE int cargo_target(const ExecutablesCtx *args)
         mmgr_line_put(err_msg, command_line_message("executables.cargo-target-too-long"));
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return fits;
 }
 
@@ -282,7 +282,7 @@ int executables_dotnet_artifact(const ExecutablesNameOutErrMsgCtx *args)
 {
     const RunLines *lines = args->lines;
     char mark[NAME_MAX_LEN + 4u];
-    VerbaLinea marked = {mark, sizeof(mark), 0ULL};
+    VerbaLinea marked = {mark, EMBED_SIZEOF(mark), 0ULL};
     mmgr_line_put(&marked, args->name);
     mmgr_line_put(&marked, " -> ");
     mmgr_line_finish(&marked);
@@ -292,8 +292,8 @@ int executables_dotnet_artifact(const ExecutablesNameOutErrMsgCtx *args)
         EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest, the newest first
     char *const read =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
-    for (unsigned int index = (read != NULL) ? count : 0u; index > 0u; index -= 1u)
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : EMBED_NULL;
+    for (unsigned int index = (read != EMBED_NULL) ? count : 0u; index > 0u; index -= 1u)
     {
         unsigned long long length = EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines,
                                                .index = index - 1u, .out = read, .capacity = longest + 1ULL);
@@ -381,7 +381,7 @@ int executables_init(const ExecutablesPathCfg *args)
                                            .src = args->id,
                                            .other = "executable/",
                                            .cap = POOL_BYTES})) ||
-        (colon == NULL) || (colon < (args->id + 11)))
+        (colon == EMBED_NULL) || (colon < (args->id + 11)))
     {
         command_line_message_put(&(MessageCfg){.id = "executables.not-executable-job",
                                                .out = args->err_msg,
@@ -391,7 +391,7 @@ int executables_init(const ExecutablesPathCfg *args)
         return 0;
     }
     char script[PATH_MAX_LEN];
-    VerbaLinea scripted = {script, sizeof(script), 0ULL};
+    VerbaLinea scripted = {script, EMBED_SIZEOF(script), 0ULL};
     mmgr_line_put_n(&scripted, args->id + 11, (unsigned long long)(colon - (args->id + 11)));
     mmgr_line_finish(&scripted);
     const char *const name = colon + 1;
@@ -445,13 +445,13 @@ int executables_init(const ExecutablesPathCfg *args)
         else
         {
             char named[NAME_MAX_LEN];
-            VerbaLinea line = {named, sizeof(named), 0ULL};
+            VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
             mmgr_line_put(&line, name);
-            mmgr_line_put(&line,
-                          (cellul.find(&(CatenaFinitaCfg){
-                               .src = target, .cap = POOL_BYTES, .other = "windows", .other_cap = POOL_BYTES}) != NULL)
-                              ? ".exe"
-                              : "");
+            mmgr_line_put(&line, (cellul.find(&(CatenaFinitaCfg){
+                                      .src = target, .cap = POOL_BYTES, .other = "windows", .other_cap = POOL_BYTES}) !=
+                                  EMBED_NULL)
+                                     ? ".exe"
+                                     : "");
             mmgr_line_finish(&line);
             const char *const parts[4] = {built, target, profile_folder, named};
             EMBED_CALL(executables_parts, ExecutablesCtx, .parts = parts, .count = 4u, .out = args->path);
@@ -468,7 +468,7 @@ int executables_init(const ExecutablesPathCfg *args)
         EMBED_CALL(executables_out_internal.build_folder, ExecutablesOutCtx, .root = args->root, .script = full,
                    .tool = cmake ? "cmake" : "meson", .out = relative);
         char build[PATH_MAX_LEN];
-        VerbaLinea line = {build, sizeof(build), 0ULL};
+        VerbaLinea line = {build, EMBED_SIZEOF(build), 0ULL};
         mmgr_line_put(&line, args->root);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, relative);
@@ -481,21 +481,21 @@ int executables_init(const ExecutablesPathCfg *args)
     }
     else if (type == TYPE_GO)
     {
-        const char *host_system = NULL;
-        const char *host_processor = NULL;
+        const char *host_system = EMBED_NULL;
+        const char *host_processor = EMBED_NULL;
         EMBED_CALL(executables_system_internal.go_host, ExecutablesSystemCtx, .system = &host_system,
                    .processor = &host_processor);
         const char *const system = EMBED_CALL(executables_key_internal.first, ExecutablesKeyCtx, .values = args->values,
                                               .key = "GOOS", .fallback = host_system);
         char pair[NAME_MAX_LEN];
-        VerbaLinea line = {pair, sizeof(pair), 0ULL};
+        VerbaLinea line = {pair, EMBED_SIZEOF(pair), 0ULL};
         mmgr_line_put(&line, system);
         mmgr_line_ch(&line, '-');
         mmgr_line_put(&line, EMBED_CALL(executables_key_internal.first, ExecutablesKeyCtx, .values = args->values,
                                         .key = "GOARCH", .fallback = host_processor));
         mmgr_line_finish(&line);
         char named[NAME_MAX_LEN];
-        VerbaLinea program = {named, sizeof(named), 0ULL};
+        VerbaLinea program = {named, EMBED_SIZEOF(named), 0ULL};
         mmgr_line_put(&program, name);
         mmgr_line_put(&program, (cellul.eq(&(CatenaFinitaCfg){.src = system, .other = "windows", .cap = POOL_BYTES}))
                                     ? ".exe"
@@ -525,7 +525,7 @@ int executables_init(const ExecutablesPathCfg *args)
         char under[PATH_MAX_LEN];
         // the spec read, a cell of its size taken for the reading
         char *const spec = EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = full);
-        if (spec == NULL)
+        if (spec == EMBED_NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "executables.cannot-read",
                                                    .out = args->err_msg,

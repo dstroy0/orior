@@ -131,8 +131,8 @@ static void tiff_derived_block(const TiffDerivedBlock *block, unsigned int rule,
 // it did before any rule. Returns 1 where nothing failed
 static int tiff_derived_tried(TiffFile *file)
 {
-    const int clean = file->reason == NULL;
-    file->reason = NULL;
+    const int clean = file->reason == EMBED_NULL;
+    file->reason = EMBED_NULL;
     return clean;
 }
 
@@ -155,7 +155,7 @@ static int tiff_derived_nodata(TiffFile *file, unsigned long long ifd, unsigned 
     *nodata = 0ULL;
     if (!tiff_ifd_tag(file, ifd, TIFF_TAG_GDAL_NODATA, &entry) || !entry.present)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     char text[TIFF_NODATA_TEXT + 1u];
     if ((entry.type != 2u) || (entry.count == 0ULL) || (entry.count > TIFF_NODATA_TEXT) ||
@@ -205,13 +205,13 @@ static unsigned char *tiff_derived_taken(TiffFile *file, unsigned long long widt
     unsigned long long samples = 0ULL;
     if (!tiff_multiply(file, width, height, &samples) || !tiff_multiply(file, samples, element_bytes, bytes))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned char *const level =
         ((unsigned long long)(embed_word)*bytes == *bytes)
             ? (unsigned char *)platform_cell_cleared((embed_word)*bytes + 1u, 1u, platform_place_g_program_owner, tier)
-            : NULL;
-    if (level == NULL)
+            : EMBED_NULL;
+    if (level == EMBED_NULL)
     {
         tiff_fail(file, "out of memory");
     }
@@ -220,7 +220,7 @@ static unsigned char *tiff_derived_taken(TiffFile *file, unsigned long long widt
 
 int tiff_derived_begun(TiffFile *file, const TiffPage *first, unsigned long long ifd, TiffDerived *derived)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = derived, .bytes = sizeof(*derived), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = derived, .bytes = EMBED_SIZEOF(*derived), .val = 0);
     const unsigned int element_bytes = first->element_bytes;
     // a window of 2 by 2 from an even place lies inside one chunk where the chunk's sides are even
     const unsigned int inside = (((first->chunk_height % 2ULL) == 0ULL) || (first->chunks_down == 1ULL)) &&
@@ -228,9 +228,9 @@ int tiff_derived_begun(TiffFile *file, const TiffPage *first, unsigned long long
     const unsigned int samples = (first->element_type == ENGINE_ELEMENT_UNSIGNED) &&
                                  ((element_bytes == 1u) || (element_bytes == 2u) || (element_bytes == 4u)) &&
                                  (first->bits == (8ULL * element_bytes));
-    if ((file->reason != NULL) || !inside || !samples)
+    if ((file->reason != EMBED_NULL) || !inside || !samples)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     unsigned long long next = 0ULL;
     TiffPage page;
@@ -244,7 +244,7 @@ int tiff_derived_begun(TiffFile *file, const TiffPage *first, unsigned long long
     }
     unsigned long long bytes = 0ULL;
     derived->level = tiff_derived_taken(file, page.width, page.height, element_bytes, PLATFORM_TIER_TEMPORARY, &bytes);
-    if (!tiff_derived_tried(file) || (derived->level == NULL))
+    if (!tiff_derived_tried(file) || (derived->level == EMBED_NULL))
     {
         return 1;
     }
@@ -264,7 +264,7 @@ int tiff_derived_begun(TiffFile *file, const TiffPage *first, unsigned long long
 void tiff_derived_chunk(TiffDerived *derived, const TiffPage *page, const unsigned char *chunk,
                         unsigned long long index, unsigned long long rows, unsigned long long columns)
 {
-    if ((derived == NULL) || (derived->building == 0u) || (derived->level == NULL))
+    if ((derived == EMBED_NULL) || (derived->building == 0u) || (derived->level == EMBED_NULL))
     {
         return;
     }
@@ -288,9 +288,9 @@ static int tiff_derived_level_made(TiffFile *file, TiffDerived *derived, unsigne
     unsigned long long bytes = 0ULL;
     unsigned char *const level =
         tiff_derived_taken(file, width, height, derived->element_bytes, PLATFORM_TIER_TEMPORARY, &bytes);
-    if (level == NULL)
+    if (level == EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const TiffDerivedBlock block = {
         derived->level,        derived->level_width, 0ULL, 0ULL, derived->level_height, derived->level_width,
@@ -302,7 +302,7 @@ static int tiff_derived_level_made(TiffFile *file, TiffDerived *derived, unsigne
     derived->source_height = derived->level_height;
     derived->level_width = width;
     derived->level_height = height;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // The level under `rule` from the level above, which `above` holds, into `derived->level`
@@ -319,7 +319,7 @@ static int tiff_derived_level_tried(const TiffFile *file, TiffDerived *derived, 
                                     derived->source_width};
     tiff_derived_block(&block, rule, nodata, derived->element_bytes, derived->level, derived->level_width,
                        derived->level_height);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // 1 where every chunk of the overview `page` decodes to the level's samples and records its part. Any other chunk
@@ -329,8 +329,8 @@ static int tiff_derived_matched(TiffFile *file, TiffScratch *scratch, const Tiff
     const unsigned long long holes = scratch->holes.count;
     const unsigned long long parts = platform_text_size(&scratch->parts);
     const unsigned long long element_bytes = page->element_bytes;
-    unsigned long long *offsets = NULL;
-    unsigned long long *counts = NULL;
+    unsigned long long *offsets = EMBED_NULL;
+    unsigned long long *counts = EMBED_NULL;
     int matched = tiff_page_chunks(file, page, &offsets, &counts);
     unsigned long long past = 0ULL;
     const unsigned long long chunks = page->chunks_across * page->chunks_down;
@@ -387,7 +387,7 @@ static int tiff_derived_level_next(TiffFile *file, TiffScratch *scratch, TiffDer
     // The first level has one rule, the one the walk of the array's page built. Each later one tries each
     const unsigned int rules = first ? 1u : 2u;
     unsigned int matched = 0u;
-    for (unsigned int rule = 1u; (file->reason == NULL) && (matched == 0u) && (rule <= rules); rule += 1u)
+    for (unsigned int rule = 1u; (file->reason == EMBED_NULL) && (matched == 0u) && (rule <= rules); rule += 1u)
     {
         const unsigned int tried = first ? derived->rule[0] : rule;
         if (!first)
@@ -430,8 +430,8 @@ int tiff_derived_record(TiffFile *file, TiffScratch *scratch, TiffDerived *deriv
 {
     derived->building = 0u;
     derived->count = 0u;
-    unsigned char *above = NULL;
-    while ((file->reason == NULL) && (derived->level != NULL) && (derived->count < TIFF_DERIVED_PAGES_MAX))
+    unsigned char *above = EMBED_NULL;
+    while ((file->reason == EMBED_NULL) && (derived->level != EMBED_NULL) && (derived->count < TIFF_DERIVED_PAGES_MAX))
     {
         if (!tiff_derived_level_next(file, scratch, derived, &above))
         {
@@ -440,23 +440,23 @@ int tiff_derived_record(TiffFile *file, TiffScratch *scratch, TiffDerived *deriv
     }
     platform_cell_released(above, platform_place_g_program_owner);
     platform_cell_released(derived->level, platform_place_g_program_owner);
-    derived->level = NULL;
+    derived->level = EMBED_NULL;
     derived->head_bytes = tiff_number_put(derived->head, derived->count);
     for (unsigned int page = 0u; page < derived->count; page += 1u)
     {
         derived->head_bytes += tiff_number_put(derived->head + derived->head_bytes, derived->rule[page]);
         derived->head_bytes += tiff_number_put(derived->head + derived->head_bytes, derived->nodata[page]);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_derived_head_read(TiffFile *file, const unsigned char *in, unsigned long long end, unsigned long long *at,
                            const TiffPage *first, unsigned long long ifd, TiffDerived *derived)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = derived, .bytes = sizeof(*derived), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = derived, .bytes = EMBED_SIZEOF(*derived), .val = 0);
     unsigned long long count = 0ULL;
     // the stored word names a head only where the read derived a page, and thus a head of none is broken
-    if ((file->reason != NULL) || !tiff_number_get(in, end, at, &count) || (count == 0ULL) ||
+    if ((file->reason != EMBED_NULL) || !tiff_number_get(in, end, at, &count) || (count == 0ULL) ||
         (count > TIFF_DERIVED_PAGES_MAX))
     {
         return tiff_fail(file, "the side bytes hold no head of derived pages");
@@ -497,19 +497,19 @@ int tiff_derived_head_read(TiffFile *file, const unsigned char *in, unsigned lon
     derived->level_height = height;
     derived->ifd = next;
     derived->working = bytes + (((width + 1ULL) / 2ULL) * ((height + 1ULL) / 2ULL) * first->element_bytes);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_derived_next(TiffFile *file, TiffDerived *derived, TiffPage *page)
 {
-    if ((file->reason != NULL) || (derived->at >= derived->count) || (derived->level == NULL))
+    if ((file->reason != EMBED_NULL) || (derived->at >= derived->count) || (derived->level == EMBED_NULL))
     {
         return tiff_fail(file, "a walk past the derived pages");
     }
     derived->building = 0u;
     if ((derived->at > 0u) && (tiff_ifd_overview(file, derived->ifd, &derived->ifd) == 0))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (derived->ifd == 0ULL)
     {
@@ -518,11 +518,11 @@ int tiff_derived_next(TiffFile *file, TiffDerived *derived, TiffPage *page)
     if ((derived->at > 0u) &&
         !tiff_derived_level_made(file, derived, derived->rule[derived->at], derived->nodata[derived->at]))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if (!tiff_page(file, derived->ifd, page))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((page->width != derived->level_width) || (page->height != derived->level_height) ||
         (page->element_bytes != derived->element_bytes))
@@ -530,7 +530,7 @@ int tiff_derived_next(TiffFile *file, TiffDerived *derived, TiffPage *page)
         return tiff_fail(file, "a derived page has other sides than its rule gives");
     }
     derived->at += 1u;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_derived_fill(TiffFile *file, const TiffDerived *derived, const TiffPage *page, TiffScratch *scratch,
@@ -540,7 +540,7 @@ int tiff_derived_fill(TiffFile *file, const TiffDerived *derived, const TiffPage
     if (!tiff_reserve(file, &scratch->chunk, &scratch->chunk_capacity,
                       page->chunk_width * page->chunk_height * element_bytes))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long top = (index / page->chunks_across) * page->chunk_height;
     const unsigned long long left = (index % page->chunks_across) * page->chunk_width;
@@ -550,11 +550,11 @@ int tiff_derived_fill(TiffFile *file, const TiffDerived *derived, const TiffPage
                    .src = derived->level + ((((top + row) * page->width) + left) * element_bytes),
                    .bytes = (embed_word)(columns * element_bytes));
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 void tiff_derived_release(TiffDerived *derived)
 {
     platform_cell_released(derived->level, platform_place_g_program_owner);
-    derived->level = NULL;
+    derived->level = EMBED_NULL;
 }

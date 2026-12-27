@@ -132,19 +132,20 @@ typedef struct
 static int sort_test_pair_reserve(SortTestPair *pair, unsigned int sources, unsigned int targets,
                                   const unsigned int weights[ENGINE_AXES])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pair, .bytes = sizeof(*pair), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair->weights, .src = weights, .bytes = sizeof(pair->weights));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pair, .bytes = EMBED_SIZEOF(*pair), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair->weights, .src = weights, .bytes = EMBED_SIZEOF(pair->weights));
     pair->sources = sources;
     pair->targets = targets;
     // The pair's cells last past this call until sort_test_pair_release. No call below the caller holds that life:
     // the persistent tier
-    pair->source_places = (int *)platform_cell_taken((ENGINE_AXES * (embed_word)sources + 1u) * sizeof(int),
+    pair->source_places = (int *)platform_cell_taken((ENGINE_AXES * (embed_word)sources + 1u) * EMBED_SIZEOF(int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    pair->predictions = (int *)platform_cell_taken((ENGINE_AXES * (embed_word)sources + 1u) * sizeof(int),
+    pair->predictions = (int *)platform_cell_taken((ENGINE_AXES * (embed_word)sources + 1u) * EMBED_SIZEOF(int),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    pair->target_places = (int *)platform_cell_taken((ENGINE_AXES * (embed_word)targets + 1u) * sizeof(int),
+    pair->target_places = (int *)platform_cell_taken((ENGINE_AXES * (embed_word)targets + 1u) * EMBED_SIZEOF(int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    return (pair->source_places != NULL) && (pair->predictions != NULL) && (pair->target_places != NULL);
+    return (pair->source_places != EMBED_NULL) && (pair->predictions != EMBED_NULL) &&
+           (pair->target_places != EMBED_NULL);
 }
 
 static void sort_test_pair_release(SortTestPair *pair)
@@ -152,7 +153,7 @@ static void sort_test_pair_release(SortTestPair *pair)
     platform_cell_released(pair->source_places, platform_place_g_program_owner);
     platform_cell_released(pair->predictions, platform_place_g_program_owner);
     platform_cell_released(pair->target_places, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pair, .bytes = sizeof(*pair), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pair, .bytes = EMBED_SIZEOF(*pair), .val = 0);
 }
 
 // the weighted squared length, as the gate defines it
@@ -239,13 +240,15 @@ static int sort_test_augment(SortTestAugment *augment, unsigned int source, unsi
 static unsigned int sort_test_max_links(const SortLinks *links, unsigned int sources, unsigned int targets)
 {
     unsigned int *const start = (unsigned int *)platform_cell_cleared(
-        (embed_word)sources + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const matched = (unsigned int *)platform_cell_taken(
-        ((embed_word)targets + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const seen = (unsigned int *)platform_cell_taken(
-        ((embed_word)targets + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)sources + 2u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const matched =
+        (unsigned int *)platform_cell_taken(((embed_word)targets + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const seen =
+        (unsigned int *)platform_cell_taken(((embed_word)targets + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int max = SORT_TEST_NONE;
-    if ((start != NULL) && (matched != NULL) && (seen != NULL))
+    if ((start != EMBED_NULL) && (matched != EMBED_NULL) && (seen != EMBED_NULL))
     {
         for (unsigned int pair = 0u; pair < links->pairs; pair += 1u)
         {
@@ -287,12 +290,12 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     const unsigned int sources = pair->sources;
     const unsigned int targets = pair->targets;
     unsigned long long *const forward =
-        (unsigned long long *)platform_cell_taken(((embed_word)sources + 1u) * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken(((embed_word)sources + 1u) * EMBED_SIZEOF(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const backward =
-        (unsigned long long *)platform_cell_taken(((embed_word)targets + 1u) * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken(((embed_word)targets + 1u) * EMBED_SIZEOF(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (chosen >= 0L) && (forward != NULL) && (backward != NULL);
+    int ok = (chosen >= 0L) && (forward != EMBED_NULL) && (backward != EMBED_NULL);
     for (unsigned int source = 0u; ok && (source < sources); source += 1u)
     {
         forward[source] = ~0ULL;
@@ -342,18 +345,18 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     // the components by a breadth first walk from each gate pair's source in gate order
     const unsigned int nodes = sources + targets;
     unsigned int *const label = (unsigned int *)platform_cell_taken(
-        ((embed_word)nodes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)nodes + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const queue = (unsigned int *)platform_cell_taken(
-        ((embed_word)nodes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)nodes + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const by_source = (unsigned int *)platform_cell_cleared(
-        (embed_word)sources + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)sources + 2u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const by_target = (unsigned int *)platform_cell_cleared(
-        (embed_word)targets + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)targets + 2u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const target_pairs =
-        (unsigned int *)platform_cell_taken(((embed_word)links->pairs + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)links->pairs + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (label != NULL) && (queue != NULL) && (by_source != NULL) && (by_target != NULL) &&
-         (target_pairs != NULL);
+    ok = ok && (label != EMBED_NULL) && (queue != EMBED_NULL) && (by_source != EMBED_NULL) &&
+         (by_target != EMBED_NULL) && (target_pairs != EMBED_NULL);
     for (unsigned int pair_at = 0u; ok && (pair_at < links->pairs); pair_at += 1u)
     {
         by_source[links->source[pair_at] + 1u] += 1u;
@@ -409,9 +412,9 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     }
     ok = ok && (components == links->components);
     unsigned long long *const need =
-        (unsigned long long *)platform_cell_taken(((embed_word)components + 1u) * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken(((embed_word)components + 1u) * EMBED_SIZEOF(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (need != NULL);
+    ok = ok && (need != EMBED_NULL);
     for (unsigned int component = 0u; ok && (component < components); component += 1u)
     {
         need[component] = 1ULL;
@@ -432,7 +435,7 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
         (embed_word)sources + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const target_used = (unsigned char *)platform_cell_cleared(
         (embed_word)targets + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (source_used != NULL) && (target_used != NULL);
+    ok = ok && (source_used != EMBED_NULL) && (target_used != EMBED_NULL);
     unsigned int counted = 0u;
     for (unsigned int pair_at = 0u; ok && (pair_at < links->pairs); pair_at += 1u)
     {
@@ -449,12 +452,13 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     ok = ok && (counted == links->chosen) && ((unsigned long long)chosen == counted) &&
          (sort_test_max_links(links, sources, targets) == counted);
     // each component's gate pairs and chosen links, grouped by the host's labels
-    unsigned int *const group_start = (unsigned int *)platform_cell_cleared(
-        (embed_word)components + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const group_start =
+        (unsigned int *)platform_cell_cleared((embed_word)components + 2u, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const group =
-        (unsigned int *)platform_cell_taken(((embed_word)links->pairs + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)links->pairs + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (group_start != NULL) && (group != NULL);
+    ok = ok && (group_start != EMBED_NULL) && (group != EMBED_NULL);
     for (unsigned int pair_at = 0u; ok && (pair_at < links->pairs); pair_at += 1u)
     {
         group_start[label[links->source[pair_at]] + 2u] += 1u;
@@ -590,7 +594,7 @@ static void sort_test_small_frames(SimResults *results, SortLinks *links)
     const unsigned int weights[3] = {16u, 1u, 1u};
     const unsigned int hessians[3][2] = {{0u, 3u}, {3u, 0u}, {1u, 1u}};
     SortTestSums sums;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
     int ok = 1;
     for (unsigned int extent = 0u; extent < 3u; extent += 1u)
     {
@@ -626,7 +630,7 @@ static void sort_test_lattice(SimResults *results, SortLinks *links)
 {
     const unsigned int weight_sets[2][3] = {{1u, 1u, 1u}, {16u, 1u, 1u}};
     SortTestSums sums;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
     int ok = 1;
     for (unsigned int set = 0u; set < 2u; set += 1u)
     {
@@ -680,7 +684,7 @@ static void sort_test_outside(SimResults *results, SortLinks *links)
 {
     const unsigned int weights[3] = {16u, 1u, 1u};
     SortTestSums sums;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
     SortTestPair pair;
     int ok = sort_test_pair_reserve(&pair, 200u, 180u, weights);
     const long long view_low[3] = {0LL, 0LL, 0LL};
@@ -717,7 +721,7 @@ static void sort_test_pile(SimResults *results, SortLinks *links)
 {
     const unsigned int weights[3] = {16u, 1u, 1u};
     SortTestSums sums;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
     SortTestPair pair;
     int ok = sort_test_pair_reserve(&pair, SORT_TEST_PILE_SOURCES, SORT_TEST_PILE_TARGETS, weights);
     for (unsigned int source = 0u; ok && (source < pair.sources); source += 1u)
@@ -725,15 +729,15 @@ static void sort_test_pile(SimResults *results, SortLinks *links)
         const int place[3] = {2, 7, 9};
         const int predicted[3] = {3, 5, 11};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &pair.source_places[ENGINE_AXES * source], .src = place,
-                   .bytes = sizeof(place));
+                   .bytes = EMBED_SIZEOF(place));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &pair.predictions[ENGINE_AXES * source], .src = predicted,
-                   .bytes = sizeof(predicted));
+                   .bytes = EMBED_SIZEOF(predicted));
     }
     for (unsigned int target = 0u; ok && (target < pair.targets); target += 1u)
     {
         const int place[3] = {4, 6, 10};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &pair.target_places[ENGINE_AXES * target], .src = place,
-                   .bytes = sizeof(place));
+                   .bytes = EMBED_SIZEOF(place));
     }
     // the test gives back the pool first. The pile takes it for its own 50 points
     sort_release();
@@ -751,7 +755,7 @@ static void sort_test_small_draws(SimResults *results, SortLinks *links)
 {
     const unsigned int weight_sets[2][3] = {{16u, 1u, 1u}, {1u, 1u, 1u}};
     SortTestSums sums;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
     int ok = 1;
     for (unsigned int draw = 0u; draw < SORT_TEST_SMALL_DRAWS; draw += 1u)
     {
@@ -801,7 +805,7 @@ static void sort_test_large(SimResults *results, SortLinks *links)
     for (unsigned int set = 0u; set < 2u; set += 1u)
     {
         SortTestSums sums;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
         SortTestPair pair;
         int ok = sort_test_pair_reserve(&pair, SORT_TEST_POINTS_MAX, SORT_TEST_POINTS_MAX, weight_sets[set]);
         for (unsigned int source = 0u; ok && (source < pair.sources); source += 1u)
@@ -856,9 +860,9 @@ static void sort_test_errors(SimResults *results, SortLinks *links)
 {
     const unsigned int ones[3] = {1u, 1u, 1u};
     const int origin[3] = {0, 0, 0};
-    sim_check(results, sort_link_pair(NULL, links) == SORT_ERROR, "no request errors");
-    const SortPairRequest none = {{1u, 1u, 1u}, 1u, 1u, NULL, origin, origin};
-    sim_check(results, sort_link_pair(&none, NULL) == SORT_ERROR, "nowhere to write the links errors");
+    sim_check(results, sort_link_pair(EMBED_NULL, links) == SORT_ERROR, "no request errors");
+    const SortPairRequest none = {{1u, 1u, 1u}, 1u, 1u, EMBED_NULL, origin, origin};
+    sim_check(results, sort_link_pair(&none, EMBED_NULL) == SORT_ERROR, "nowhere to write the links errors");
     sim_check(results, (sort_link_pair(&none, links) == SORT_ERROR) && (links->why == SORT_WHY_REQUEST),
               "sources with no places error as a request");
     const SortPairRequest crowded = {{1u, 1u, 1u}, SORT_COUNT_MAX + 1u, 1u, origin, origin, origin};
@@ -909,10 +913,10 @@ static void sort_test_reserve_bytes(SimResults *results)
     // Each direction holds 3 places, a least length, a tie count, an offset and 2 list entries for each point. Each of
     // its 5 cells adds its header and its owner word
     const unsigned long long points = SORT_TEST_POINTS_MAX;
-    const unsigned long long direction = platform_cell_bytes(3ULL * sizeof(int) * points) +
-                                         platform_cell_bytes(sizeof(unsigned long long) * points) +
-                                         (2ULL * platform_cell_bytes(sizeof(unsigned int) * points)) +
-                                         platform_cell_bytes(2ULL * sizeof(unsigned int) * points);
+    const unsigned long long direction = platform_cell_bytes(3ULL * EMBED_SIZEOF(int) * points) +
+                                         platform_cell_bytes(EMBED_SIZEOF(unsigned long long) * points) +
+                                         (2ULL * platform_cell_bytes(EMBED_SIZEOF(unsigned int) * points)) +
+                                         platform_cell_bytes(2ULL * EMBED_SIZEOF(unsigned int) * points);
     sim_check(results, max == (2ULL * direction),
               "the gate's cells for 6031 points are 72 bytes a point, and each of the 10 cells has its header");
     sim_check(results, sort_reserve_bytes(0u) == 0ULL, "no points reserve nothing");
@@ -946,11 +950,11 @@ static int sort_test_file(const char *set, const char *sample, const char *suffi
 {
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const file =
-        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "wb") : NULL;
+        engine_sample_path(path, EMBED_SIZEOF(path), set, sample, suffix) ? platform_file_open(path, "wb") : EMBED_NULL;
     const int written =
-        (file != NULL) && (words->count <= words->capacity) &&
-        (platform_file_write_items(words->words, sizeof(unsigned int), words->count, file) == words->count);
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
+        (file != EMBED_NULL) && (words->count <= words->capacity) &&
+        (platform_file_write_items(words->words, EMBED_SIZEOF(unsigned int), words->count, file) == words->count);
+    const int closed = (file != EMBED_NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -958,14 +962,14 @@ static int sort_test_directory(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
     (void)platform_folder_made(set);
-    VerbaLinea formed_line_2 = mmgr_line_over(path, sizeof(path));
+    VerbaLinea formed_line_2 = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&formed_line_2, set);
     mmgr_line_put(&formed_line_2, "/");
     mmgr_line_put(&formed_line_2, sample);
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
     // a non-negative length is compared whole against the capacity
-    if ((written <= 0) || ((embed_word)written >= sizeof(path)))
+    if ((written <= 0) || ((embed_word)written >= EMBED_SIZEOF(path)))
     {
         return 0;
     }
@@ -979,12 +983,12 @@ static unsigned int sort_test_read(const char *set, const char *sample, const ch
 {
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const file =
-        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "rb") : NULL;
-    if (file == NULL)
+        engine_sample_path(path, EMBED_SIZEOF(path), set, sample, suffix) ? platform_file_open(path, "rb") : EMBED_NULL;
+    if (file == EMBED_NULL)
     {
         return SORT_TEST_NONE;
     }
-    const embed_word read = platform_file_read_items(words, sizeof(unsigned int), capacity, file);
+    const embed_word read = platform_file_read_items(words, EMBED_SIZEOF(unsigned int), capacity, file);
     const int ended = (read < capacity) && (platform_file_ended(file) != 0);
     platform_file_close(file);
     // a count below the capacity fits unsigned int
@@ -995,12 +999,12 @@ static int sort_test_exists(const char *set, const char *sample, const char *suf
 {
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const file =
-        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "rb") : NULL;
-    if (file != NULL)
+        engine_sample_path(path, EMBED_SIZEOF(path), set, sample, suffix) ? platform_file_open(path, "rb") : EMBED_NULL;
+    if (file != EMBED_NULL)
     {
         platform_file_close(file);
     }
-    return file != NULL;
+    return file != EMBED_NULL;
 }
 
 // the lag the .drift records at frame t + 1, carrying frame t onto it
@@ -1132,7 +1136,7 @@ static int sort_test_chain_read(SimResults *results, const unsigned int *links, 
     const unsigned int header[SORT_HEADER_WORDS] = {
         SORT_TEST_FRAMES, SORT_TEST_DEPTH, SORT_TEST_SIDE, SORT_TEST_SIDE, 16u, 1u, 1u, SORT_TERMS};
     int ok = (count >= SORT_HEADER_WORDS) &&
-             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = links, .other = header, .bytes = sizeof(header)) == 0);
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = links, .other = header, .bytes = EMBED_SIZEOF(header)) == 0);
     sim_check(results, ok, "the chain's .links opens with its frames, view, weights 16, 1, 1 and terms 1");
     unsigned int at = SORT_HEADER_WORDS;
     unsigned int predicted = 0u;
@@ -1248,14 +1252,14 @@ static void sort_test_walk(SimResults *results, const char *set)
     SortTestWords words;
     words.capacity = SORT_TEST_POINTS_HEAD_WORDS + 64u;
     words.count = 0u;
-    words.words = (unsigned int *)platform_cell_taken(words.capacity * sizeof(unsigned int),
+    words.words = (unsigned int *)platform_cell_taken(words.capacity * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const read = (unsigned int *)platform_cell_taken(
-        4096u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        4096u * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const again = (unsigned int *)platform_cell_taken(
-        4096u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        4096u * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const char *const names[3] = {"chain", "weighed", "wide"};
-    int ok = (set != NULL) && (words.words != NULL) && (read != NULL) && (again != NULL);
+    int ok = (set != EMBED_NULL) && (words.words != EMBED_NULL) && (read != EMBED_NULL) && (again != EMBED_NULL);
     for (unsigned int at = 0u; ok && (at < 3u); at += 1u)
     {
         ok = sort_test_directory(set, names[at]);
@@ -1268,7 +1272,7 @@ static void sort_test_walk(SimResults *results, const char *set)
     ok = ok && sort_test_file(set, "weighed", ".links", &words) && sort_test_file(set, "wide", ".links", &words);
     sim_check(results, ok, "the synthetic set is written: a chain, a chain of other weights, and a wide pair");
     char displayed[ENGINE_PATH_CAPACITY];
-    if (ok && engine_sample_path(displayed, sizeof(displayed), set, "chain", ".links"))
+    if (ok && engine_sample_path(displayed, EMBED_SIZEOF(displayed), set, "chain", ".links"))
     {
         mmgr_line_put(&results->line, "  the chain's .links, by the restated engine_sample_path: ");
         mmgr_line_put(&results->line, displayed);
@@ -1283,14 +1287,14 @@ static void sort_test_walk(SimResults *results, const char *set)
               "a sample with no .points gives no max points a frame");
     sim_flush(results);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long voxel_pm[3] = {1625000ULL, 406250ULL, 406250ULL};
     SortRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.set = set;
     request.samples = every;
     request.count = 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.voxel_pm, .src = voxel_pm, .bytes = sizeof(voxel_pm));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.voxel_pm, .src = voxel_pm, .bytes = EMBED_SIZEOF(voxel_pm));
     request.error = &error;
     platform_line_flushed();
     const long alone = ok ? sort_link_set(&request) : SORT_ERROR;
@@ -1305,7 +1309,7 @@ static void sort_test_walk(SimResults *results, const char *set)
     sim_check(results, all == SORT_ERROR, "a set with an erroring sample errors");
     sim_check(results,
               (count_again == count) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = read, .other = again,
-                                                    .bytes = (embed_word)count * sizeof(unsigned int)) == 0),
+                                                    .bytes = (embed_word)count * EMBED_SIZEOF(unsigned int)) == 0),
               "the chain's .links, sorted again beside erroring samples, is the same to the word");
     sim_check(results, sort_test_exists(set, "weighed", ".links") == 0,
               "a .drift of weights 1, 1, 1 under voxel_pm's 16, 1, 1 errors and leaves no .links");
@@ -1313,7 +1317,7 @@ static void sort_test_walk(SimResults *results, const char *set)
               "a component needing K = 10000000001 errors and leaves no .links");
     request.count = 0u;
     sim_check(results, sort_link_set(&request) == SORT_ERROR, "a set of no samples errors");
-    sim_check(results, sort_link_set(NULL) == SORT_ERROR, "no request errors");
+    sim_check(results, sort_link_set(EMBED_NULL) == SORT_ERROR, "no request errors");
     platform_cell_released(words.words, platform_place_g_program_owner);
     platform_cell_released(read, platform_place_g_program_owner);
     platform_cell_released(again, platform_place_g_program_owner);
@@ -1416,10 +1420,11 @@ static void sort_test_first_pool(SimResults *results)
               (sort_first_pool(over_limit, 2ULL, &blocks, &levels) == 0) && (over_limit[0].level == 99ULL) &&
                   (over_limit[1].level == 99ULL),
               "pairs summing to 2^64 error and set no level");
-    sim_check(results, sort_first_pool(hand, 8ULL, NULL, &levels) == 0, "nowhere to write the blocks errors");
+    sim_check(results, sort_first_pool(hand, 8ULL, EMBED_NULL, &levels) == 0, "nowhere to write the blocks errors");
     blocks = 7ULL;
     levels = 7ULL;
-    sim_check(results, (sort_first_pool(NULL, 0ULL, &blocks, &levels) == 1) && (blocks == 0ULL) && (levels == 0ULL),
+    sim_check(results,
+              (sort_first_pool(EMBED_NULL, 0ULL, &blocks, &levels) == 1) && (blocks == 0ULL) && (levels == 0ULL),
               "no distances pool into no blocks at no levels");
     SortFirstCount drawn[SORT_TEST_POOL_DRAWN_MAX];
     unsigned long long host[SORT_TEST_POOL_DRAWN_MAX];
@@ -1478,7 +1483,7 @@ typedef struct
 // the first a lag drawn in -1 to 1 on each axis
 static void sort_test_first_draw(SortTestDrawn *drawn)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = drawn, .bytes = sizeof(*drawn), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = drawn, .bytes = EMBED_SIZEOF(*drawn), .val = 0);
     const unsigned long long key = 0xF1257ULL;
     unsigned long long counter = 0ULL;
     for (unsigned int frame = 0u; frame < SORT_TEST_FIRST_FRAMES; frame += 1u)
@@ -1489,7 +1494,7 @@ static void sort_test_first_draw(SortTestDrawn *drawn)
                                        : (1u + (unsigned int)sim_draw_below(key, counter, SORT_TEST_FIRST_POINTS));
         counter += 1ULL;
         unsigned char taken[SORT_TEST_FIRST_VOXELS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof(taken), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = EMBED_SIZEOF(taken), .val = 0);
         for (unsigned int point = 0u; point < count; point += 1u)
         {
             unsigned int voxel = SORT_TEST_FIRST_VOXELS;
@@ -1638,14 +1643,14 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
 {
     const unsigned int sources = drawn->counts[frame];
     const unsigned int targets = drawn->counts[frame + 1u];
-    int ok =
-        (plain[0] == sources) && (plain[1] == targets) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = plain, .other = pooled, .bytes = 4u * sizeof(unsigned int)) == 0) &&
-        (plain[2] <= SORT_TEST_FIRST_PAIRS_MAX) && (plain[3] <= plain[2]);
+    int ok = (plain[0] == sources) && (plain[1] == targets) &&
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = plain, .other = pooled,
+                         .bytes = 4u * EMBED_SIZEOF(unsigned int)) == 0) &&
+             (plain[2] <= SORT_TEST_FIRST_PAIRS_MAX) && (plain[3] <= plain[2]);
     const unsigned int pairs = ok ? plain[2] : 0u;
     const unsigned int components = ok ? plain[3] : 0u;
     ok = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &plain[SORT_PAIR_WORDS], .other = &pooled[SORT_PAIR_WORDS],
-                           .bytes = SORT_SOURCE_WORDS * (embed_word)sources * sizeof(unsigned int)) == 0);
+                           .bytes = SORT_SOURCE_WORDS * (embed_word)sources * EMBED_SIZEOF(unsigned int)) == 0);
     const unsigned int *const plain_gate = &plain[SORT_PAIR_WORDS + (SORT_SOURCE_WORDS * sources)];
     const unsigned int *const gate = &pooled[SORT_PAIR_WORDS + (SORT_SOURCE_WORDS * sources)];
     unsigned int source[SORT_TEST_FIRST_PAIRS_MAX];
@@ -1684,8 +1689,8 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
     }
     unsigned char source_used[SORT_TEST_FIRST_POINTS];
     unsigned char target_used[SORT_TEST_FIRST_POINTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = source_used, .bytes = sizeof(source_used), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = target_used, .bytes = sizeof(target_used), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = source_used, .bytes = EMBED_SIZEOF(source_used), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = target_used, .bytes = EMBED_SIZEOF(target_used), .val = 0);
     unsigned int chosen = 0u;
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
@@ -1699,7 +1704,7 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
         chosen += 1u;
     }
     SortLinks links;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &links, .bytes = sizeof(links), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &links, .bytes = EMBED_SIZEOF(links), .val = 0);
     links.pairs = pairs;
     links.source = source;
     links.target = target;
@@ -1724,8 +1729,8 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
             chosen_links += ((flags[pair] & SORT_GATE_CHOSEN) != 0u) ? 1u : 0u;
             chosen_cost += ((flags[pair] & SORT_GATE_CHOSEN) != 0u) ? cost[pair] : 0ULL;
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = source_used, .bytes = sizeof(source_used), .val = 0);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = target_used, .bytes = sizeof(target_used), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = source_used, .bytes = EMBED_SIZEOF(source_used), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = target_used, .bytes = EMBED_SIZEOF(target_used), .val = 0);
         SortTestEnumeration enumeration = {&links, members, count, source_used, target_used, 0u, 0ULL};
         sort_test_enumerate(&enumeration, 0u, 0u, 0ULL);
         ok = (count != 0u) && (enumeration.best_links == chosen_links) && (enumeration.best_cost == chosen_cost);
@@ -1768,22 +1773,24 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
 static void sort_test_first_walk(SimResults *results, const char *set)
 {
     SortTestDrawn *const drawn = (SortTestDrawn *)platform_cell_taken(
-        sizeof(SortTestDrawn), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        EMBED_SIZEOF(SortTestDrawn), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     SortTestWords words;
     words.capacity = SORT_TEST_POINTS_HEAD_WORDS + 1024u;
     words.count = 0u;
-    words.words = (unsigned int *)platform_cell_taken(words.capacity * sizeof(unsigned int),
+    words.words = (unsigned int *)platform_cell_taken(words.capacity * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const plain = (unsigned int *)platform_cell_taken(
-        SORT_TEST_LINKS_CAPACITY * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        SORT_TEST_LINKS_CAPACITY * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const pooled = (unsigned int *)platform_cell_taken(
-        SORT_TEST_LINKS_CAPACITY * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    SortFirstCount *const counts = (SortFirstCount *)platform_cell_taken(
-        SORT_TEST_DISTANCES_MAX * sizeof(SortFirstCount), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const levels = (unsigned long long *)platform_cell_taken(
-        SORT_TEST_DISTANCES_MAX * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (set != NULL) && (drawn != NULL) && (words.words != NULL) && (plain != NULL) && (pooled != NULL) &&
-             (counts != NULL) && (levels != NULL);
+        SORT_TEST_LINKS_CAPACITY * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    SortFirstCount *const counts =
+        (SortFirstCount *)platform_cell_taken(SORT_TEST_DISTANCES_MAX * EMBED_SIZEOF(SortFirstCount),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const levels =
+        (unsigned long long *)platform_cell_taken(SORT_TEST_DISTANCES_MAX * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (set != EMBED_NULL) && (drawn != EMBED_NULL) && (words.words != EMBED_NULL) && (plain != EMBED_NULL) &&
+             (pooled != EMBED_NULL) && (counts != EMBED_NULL) && (levels != EMBED_NULL);
     if (ok)
     {
         sort_test_first_draw(drawn);
@@ -1792,17 +1799,17 @@ static void sort_test_first_walk(SimResults *results, const char *set)
          sort_test_first_write(set, "plain", drawn, &words) && sort_test_first_write(set, "pooled", drawn, &words);
     sim_check(results, ok, "O7's drawn sample is written twice, as plain and as pooled");
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long voxel_pm[3] = {1625000ULL, 406250ULL, 406250ULL};
     char *const plain_name[1] = {(char *)"plain"};
     char *const pooled_name[1] = {(char *)"pooled"};
     char *const wide_name[1] = {(char *)"wide"};
     SortRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.set = set;
     request.samples = plain_name;
     request.count = 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.voxel_pm, .src = voxel_pm, .bytes = sizeof(voxel_pm));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.voxel_pm, .src = voxel_pm, .bytes = EMBED_SIZEOF(voxel_pm));
     request.error = &error;
     platform_line_flushed();
     const long first_pass = ok ? sort_link_set(&request) : SORT_ERROR;
@@ -1817,7 +1824,8 @@ static void sort_test_first_walk(SimResults *results, const char *set)
                                           ? sort_test_read(set, "pooled", ".links", pooled, SORT_TEST_LINKS_CAPACITY)
                                           : SORT_TEST_NONE;
     ok = (plain_count != SORT_TEST_NONE) && (pooled_count == plain_count) &&
-         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = plain, .other = pooled, .bytes = 7u * sizeof(unsigned int)) == 0) &&
+         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = plain, .other = pooled, .bytes = 7u * EMBED_SIZEOF(unsigned int)) ==
+          0) &&
          (plain[7] == SORT_TERMS) && (pooled[7] == (SORT_TERMS | SORT_TERM_FIRST));
     sim_check(results, ok, "the pooled .links is the plain's length, its header the plain's with O7's term 8 added");
     const unsigned int distinct = ok ? sort_test_first_count(plain, plain_count, counts) : SORT_TEST_NONE;
@@ -1827,7 +1835,7 @@ static void sort_test_first_walk(SimResults *results, const char *set)
         sort_test_levels(counts, distinct, levels);
     }
     SortTestFirstSums sums;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = EMBED_SIZEOF(sums), .val = 0);
     unsigned int at = SORT_HEADER_WORDS;
     for (unsigned int frame = 0u; ok && ((frame + 1u) < SORT_TEST_FIRST_FRAMES); frame += 1u)
     {
@@ -1864,7 +1872,8 @@ static void sort_test_first_walk(SimResults *results, const char *set)
     // a stale .links, which the wide sample's error in its first pass must remove with O7 on too
     words.count = 0u;
     sort_test_put(&words, 0xDEADu);
-    const int stale = (set != NULL) && (words.words != NULL) && sort_test_file(set, "wide", ".links", &words);
+    const int stale =
+        (set != EMBED_NULL) && (words.words != EMBED_NULL) && sort_test_file(set, "wide", ".links", &words);
     request.samples = wide_name;
     const long wide = stale ? sort_link_set(&request) : 0L;
     platform_line_flushed();
@@ -1886,7 +1895,7 @@ int program_main(int count, char **arguments)
     const int admitted =
         sim_job_submit(&results, "sort_test", count, arguments, sort_reserve_bytes(SORT_TEST_POINTS_MAX));
     SortLinks links;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &links, .bytes = sizeof(links), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &links, .bytes = EMBED_SIZEOF(links), .val = 0);
     if (admitted != 0)
     {
         sort_test_reserve_bytes(&results);
@@ -1898,9 +1907,9 @@ int program_main(int count, char **arguments)
         sort_test_small_draws(&results, &links);
         sort_test_large(&results, &links);
         sort_test_errors(&results, &links);
-        sort_test_walk(&results, (count > 1) ? arguments[1] : NULL);
+        sort_test_walk(&results, (count > 1) ? arguments[1] : EMBED_NULL);
         sort_test_first_pool(&results);
-        sort_test_first_walk(&results, (count > 1) ? arguments[1] : NULL);
+        sort_test_first_walk(&results, (count > 1) ? arguments[1] : EMBED_NULL);
     }
     sort_links_release(&links);
     sort_release();

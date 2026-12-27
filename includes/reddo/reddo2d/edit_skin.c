@@ -30,7 +30,7 @@ static unsigned int skin_line_next(const void *records, unsigned int count, embe
     {
         unsigned int line = 0u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line, .src = bytes + ((embed_word)at * size) + line_at,
-                   .bytes = sizeof(line));
+                   .bytes = EMBED_SIZEOF(line));
         next = ((line > after) && (line < next)) ? line : next;
     }
     return next;
@@ -44,18 +44,19 @@ unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton)
     unsigned int next = 0xffffffffu;
     if (skins > 0u)
     {
-        next = skin_line_next(skeleton->bones, count->bones, sizeof(Reddo2dBone), offsetof(Reddo2dBone, line), after,
-                              next);
-        next = skin_line_next(skeleton->slots, count->slots, sizeof(Reddo2dSlot), offsetof(Reddo2dSlot, line), after,
-                              next);
-        next = skin_line_next(skeleton->skins, skins, sizeof(Reddo2dSkin), offsetof(Reddo2dSkin, line), after, next);
+        next = skin_line_next(skeleton->bones, count->bones, EMBED_SIZEOF(Reddo2dBone),
+                              EMBED_OFFSETOF(Reddo2dBone, line), after, next);
+        next = skin_line_next(skeleton->slots, count->slots, EMBED_SIZEOF(Reddo2dSlot),
+                              EMBED_OFFSETOF(Reddo2dSlot, line), after, next);
+        next = skin_line_next(skeleton->skins, skins, EMBED_SIZEOF(Reddo2dSkin), EMBED_OFFSETOF(Reddo2dSkin, line),
+                              after, next);
     }
-    next = skin_line_next(skeleton->constraints, count->constraints, sizeof(Reddo2dConstraint),
-                          offsetof(Reddo2dConstraint, line), after, next);
-    next = skin_line_next(skeleton->events, count->events, sizeof(Reddo2dEvent), offsetof(Reddo2dEvent, line), after,
-                          next);
-    next = skin_line_next(skeleton->animations, count->animations, sizeof(Reddo2dAnimation),
-                          offsetof(Reddo2dAnimation, line), after, next);
+    next = skin_line_next(skeleton->constraints, count->constraints, EMBED_SIZEOF(Reddo2dConstraint),
+                          EMBED_OFFSETOF(Reddo2dConstraint, line), after, next);
+    next = skin_line_next(skeleton->events, count->events, EMBED_SIZEOF(Reddo2dEvent),
+                          EMBED_OFFSETOF(Reddo2dEvent, line), after, next);
+    next = skin_line_next(skeleton->animations, count->animations, EMBED_SIZEOF(Reddo2dAnimation),
+                          EMBED_OFFSETOF(Reddo2dAnimation, line), after, next);
     return (next != 0xffffffffu) ? next : 0u;
 }
 
@@ -214,14 +215,14 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
     }
     const Reddo2dSlot *const slot = &skeleton->slots[args->slot];
     const embed_word chain = cellul.len(&(CatenaFinitaCfg){.src = slot->name, .cap = REDDO2D_CHAIN_BYTES});
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = EMBED_SIZEOF(name)});
     // the chain of the statement is the chain of the `slot`, a dot and the name, inside REDDO2D_CHAIN_BYTES
     if ((chain + 1u + length) >= REDDO2D_CHAIN_BYTES)
     {
         return 0;
     }
     char whole[REDDO2D_CHAIN_BYTES];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     mmgr_line_put(&joined, slot->name);
     mmgr_line_ch(&joined, '.');
     mmgr_line_put(&joined, name);

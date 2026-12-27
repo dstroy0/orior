@@ -69,7 +69,7 @@ static int check_same(const unsigned char *one, const unsigned char *other, unsi
 static long long check_replay(const unsigned char *data, unsigned long long data_bytes, unsigned long long record_bytes)
 {
     const BloscReplayRequest replay = {data,         data_bytes,  s_check.record,
-                                       record_bytes, s_check.out, sizeof(s_check.out)};
+                                       record_bytes, s_check.out, EMBED_SIZEOF(s_check.out)};
     return blosc_replay(&replay);
 }
 
@@ -81,12 +81,12 @@ static void check_chunk(unsigned long long number, unsigned long long index, uns
     decode_table[ENGINE_CODEC_LZ4] = lz4_block_decode;
     const unsigned char *const data = s_check.inputs[index];
     const unsigned long long data_bytes = s_check.input_bytes[index];
-    const BloscDecodeRequest decode = {{chunk, chunk_bytes, s_check.plain, sizeof(s_check.plain)}, decode_table};
+    const BloscDecodeRequest decode = {{chunk, chunk_bytes, s_check.plain, EMBED_SIZEOF(s_check.plain)}, decode_table};
     check_line("the chunk decodes to its input", number,
                (blosc_decode(&decode) == (long long)data_bytes) && check_same(s_check.plain, data, data_bytes));
-    const BloscParseRequest parse = {chunk, chunk_bytes, acceleration, s_check.record, sizeof(s_check.record)};
+    const BloscParseRequest parse = {chunk, chunk_bytes, acceleration, s_check.record, EMBED_SIZEOF(s_check.record)};
     const long long recorded = blosc_parse(&parse);
-    const BloscParseRequest sized = {chunk, chunk_bytes, acceleration, NULL, 0ULL};
+    const BloscParseRequest sized = {chunk, chunk_bytes, acceleration, EMBED_NULL, 0ULL};
     check_line("the parse sizes its record", number, (recorded >= 16LL) && (blosc_parse(&sized) == recorded));
     check_line("an lz4 chunk's parse holds no stream's sequences", number,
                (expected == 0ULL) || (recorded == (long long)expected));
@@ -113,7 +113,7 @@ static void check_chunk(unsigned long long number, unsigned long long index, uns
                (other != (long long)chunk_bytes) || !check_same(s_check.out, chunk, chunk_bytes));
     // A byte past the last block, with the header's size grown by one, leaves a byte that no block covers. A copied
     // chunk has no blocks, and its extra byte breaks its size instead
-    if ((chunk_bytes + 1ULL) <= sizeof(s_check.changed))
+    if ((chunk_bytes + 1ULL) <= EMBED_SIZEOF(s_check.changed))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_check.changed, .src = chunk, .bytes = (embed_word)chunk_bytes);
         s_check.changed[chunk_bytes] = 0u;
@@ -121,7 +121,7 @@ static void check_chunk(unsigned long long number, unsigned long long index, uns
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = chunk + 12u, .width = MMGR_ENDIAN_32) + 1ULL;
         (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s_check.changed + 12u, .val = grown,
                          .width = MMGR_ENDIAN_32);
-        const BloscParseRequest gap = {s_check.changed, chunk_bytes + 1ULL, acceleration, NULL, 0ULL};
+        const BloscParseRequest gap = {s_check.changed, chunk_bytes + 1ULL, acceleration, EMBED_NULL, 0ULL};
         check_line("a byte past the blocks has no parse", number, blosc_parse(&gap) < 0LL);
     }
 }
@@ -159,7 +159,7 @@ int program_main(int count, char **words)
     }
     check_path(path, words[1], "chunks.bin", 0ULL, 0);
     unsigned long long total = 0ULL;
-    const int read = platform_file_read(path, s_check.chunks, sizeof(s_check.chunks), &total);
+    const int read = platform_file_read(path, s_check.chunks, EMBED_SIZEOF(s_check.chunks), &total);
     check_line("the vectors read", 0ULL, read && (inputs != 0u) && (total != 0ULL));
     unsigned long long at = 0ULL;
     unsigned long long chunks = 0ULL;

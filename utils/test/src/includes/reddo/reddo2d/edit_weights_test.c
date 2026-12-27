@@ -77,7 +77,7 @@ static int begun(const char *text, unsigned int length, int mesh)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -103,7 +103,7 @@ static int bound(int mesh)
 {
     static const unsigned int s_bones[2] = {1u, 2u};
     return EMBED_CALL(reddo2d_weights.bound, Reddo2dWeightsCfg, .pose_read = &s_pose, .vertices_read = &s_mesh.set,
-                      .mesh_read = mesh ? &s_mesh : NULL, .weights = &s_weights, .bones = s_bones, .count = 2u,
+                      .mesh_read = mesh ? &s_mesh : EMBED_NULL, .weights = &s_weights, .bones = s_bones, .count = 2u,
                       .owner = g_view_owner);
 }
 
@@ -138,7 +138,7 @@ static int whole(void)
 
 static void automatic_checked(void)
 {
-    const int ready = begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    const int ready = begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     cli_check(ready && (s_weights.bones == 0u) && (s_weights.vertices == 6u), "a mesh with no weights has no bones");
     cli_check(bound(1) && (s_weights.bones == 2u) && (s_weights.bone[0] == 1u) && (s_weights.bone[1] == 2u) && whole(),
               "the first bones that a mesh is bound to take the weights of Auto, which add to 1");
@@ -147,11 +147,11 @@ static void automatic_checked(void)
                   near(s_weights.weight[0][0], s_weights.weight[3][1]) &&
                   near(s_weights.weight[5][0], s_weights.weight[2][1]),
               "each end follows its bone, and the two ends match by a half turn of the strip");
-    cli_check(begun(s_legs, (unsigned int)(sizeof(s_legs) - 1u), 1) && bound(1) && whole() &&
+    cli_check(begun(s_legs, (unsigned int)(EMBED_SIZEOF(s_legs) - 1u), 1) && bound(1) && whole() &&
                   (s_weights.weight[9][0] > 0.9f) && (s_weights.weight[8][0] > 0.8f) &&
                   (s_weights.weight[3][1] > 0.9f) && (s_weights.weight[4][1] > 0.9f),
               "a leg does not follow the bone of the other leg across the gap");
-    cli_check(begun(s_square, (unsigned int)(sizeof(s_square) - 1u), 0) && bound(0) && whole() &&
+    cli_check(begun(s_square, (unsigned int)(EMBED_SIZEOF(s_square) - 1u), 0) && bound(0) && whole() &&
                   (s_weights.weight[0][0] > 0.9f) && (s_weights.weight[1][1] > 0.9f) &&
                   (s_weights.weight[2][1] > 0.9f) && (s_weights.weight[3][0] > 0.9f),
               "Auto finds the weights of a clip from its sides");
@@ -161,7 +161,7 @@ static void direct_checked(void)
 {
     static const unsigned long long s_first[REDDO2D_EDIT_VERTEX_WORDS] = {1ULL};
     static const unsigned long long s_middle[REDDO2D_EDIT_VERTEX_WORDS] = {2ULL};
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     (void)bound(1);
     EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = &s_weights, .bone_picks = 1ULL,
                .vertex_picks = s_middle, .value = 0.8f);
@@ -192,7 +192,7 @@ static void soft_weights_checked(void)
         s_weights.weight[vertex][0] = 0.4f;
         s_weights.weight[vertex][1] = 0.6f;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = EMBED_SIZEOF(s_other));
     EMBED_CALL(reddo2d_weights.moved, Reddo2dWeightsCfg, .weights = &s_weights, .bone_picks = 1ULL,
                .vertex_picks = s_picked, .shares_read = s_shares, .value = 0.2f);
     cli_check(weighs(0u, 0.6f, 0.4f) && weighs(1u, 0.5f, 0.5f) && weighs(2u, 0.4f, 0.6f),
@@ -201,7 +201,7 @@ static void soft_weights_checked(void)
                .vertex_picks = s_picked, .shares_read = s_shares, .value = 0.8f);
     cli_check(weighs(0u, 0.8f, 0.2f) && weighs(1u, 0.65f, 0.35f) && weighs(2u, 0.4f, 0.6f),
               "the slider Weight takes a near vertex to its value by its share");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_weights, .src = &s_other, .bytes = sizeof(s_other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_weights, .src = &s_other, .bytes = EMBED_SIZEOF(s_other));
     EMBED_CALL(reddo2d_weights.brushed, Reddo2dWeightsCfg, .weights = &s_weights, .weights_read = &s_other,
                .brush_read = &s_replace, .bone_picks = 1ULL, .vertex_picks = s_picked, .shares_read = s_shares);
     cli_check(weighs(0u, 0.2f, 0.8f) && weighs(1u, 0.3f, 0.7f) && weighs(2u, 0.4f, 0.6f) && whole(),
@@ -212,9 +212,9 @@ static void brush_checked(void)
 {
     static const Reddo2dWeightBrush s_add = {REDDO2D_BRUSH_ADD, 0.2f, 4.0f, 0.5f};
     static const Reddo2dWeightBrush s_replace = {REDDO2D_BRUSH_REPLACE, 0.1f, 4.0f, 0.0f};
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     (void)bound(1);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = EMBED_SIZEOF(s_other));
     for (unsigned int stroke = 0u; stroke < 3u; stroke += 1u)
     {
         EMBED_CALL(reddo2d_weights.brushed, Reddo2dWeightsCfg, .weights = &s_weights, .weights_read = &s_other,
@@ -235,7 +235,7 @@ static void tools_checked(void)
 {
     static const unsigned long long s_first[REDDO2D_EDIT_VERTEX_WORDS] = {1ULL};
     static const unsigned long long s_corner[REDDO2D_EDIT_VERTEX_WORDS] = {0x21ULL};
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     (void)bound(1);
     // the left column goes whole to the upper bone
     EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = &s_weights, .bone_picks = 1ULL,
@@ -282,9 +282,9 @@ static void tools_checked(void)
 
 static void weld_checked(void)
 {
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     (void)bound(1);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = EMBED_SIZEOF(s_other));
     // the vertex 0 leaves the corner of the other strip, and goes between its first two columns
     s_weights.world[0] = 5.0f;
     EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = &s_weights, .bone_picks = 1ULL, .value = 0.25f);
@@ -306,9 +306,9 @@ static void paste_checked(void)
     static const unsigned long long s_left[REDDO2D_EDIT_VERTEX_WORDS] = {0x21ULL};
     static const unsigned long long s_right[REDDO2D_EDIT_VERTEX_WORDS] = {0xCULL};
     static const unsigned long long s_one[REDDO2D_EDIT_VERTEX_WORDS] = {2ULL};
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     (void)bound(1);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = EMBED_SIZEOF(s_other));
     cli_check(EMBED_CALL(reddo2d_weights.pasted, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
                          .weights_read = &s_other, .picks_read = s_left, .vertex_picks = s_right) &&
                   near(s_weights.weight[2][0], s_other.weight[0][0]) &&
@@ -318,7 +318,7 @@ static void paste_checked(void)
                           .weights_read = &s_other, .picks_read = s_left, .vertex_picks = s_one),
               "a paste onto another count of vertices is a refusal");
     // the strip has no bones, and the paste binds it to those of the copy
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     cli_check(EMBED_CALL(reddo2d_weights.pasted, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
                          .weights_read = &s_other, .picks_read = s_left, .vertex_picks = s_left) &&
                   (s_weights.bones == 2u) && near(s_weights.weight[0][0], s_other.weight[0][0]) &&
@@ -341,12 +341,12 @@ static int put(void)
 static void binding_checked(void)
 {
     static const unsigned long long s_right[REDDO2D_EDIT_VERTEX_WORDS] = {4ULL};
-    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)begun(s_strip, (unsigned int)(EMBED_SIZEOF(s_strip) - 1u), 1);
     (void)bound(1);
     cli_check(put() && (s_made.weighted == 1u) && (s_made.vertices == 6u) && stands(0u, 0.0f, 0.0f) &&
                   stands(2u, 20.0f, 0.0f) && stands(4u, 10.0f, 4.0f),
               "the bind moves no vertex");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = EMBED_SIZEOF(s_other));
     (void)EMBED_CALL(reddo2d_weights.taken, Reddo2dWeightsCfg, .pose_read = &s_pose, .vertices_read = &s_made,
                      .weights = &s_weights);
     cli_check((s_weights.bones == 2u) && near(s_weights.weight[0][0], s_other.weight[0][0]) &&
@@ -419,7 +419,7 @@ static int written(void)
     static char s_whole[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    VerbaLinea out = mmgr_line_over(s_change, EMBED_SIZEOF(s_change));
     if (!EMBED_CALL(reddo2d_weights.put, Reddo2dWeightsCfg, .pose_read = &s_pose, .vertices_read = &s_mesh.set,
                     .mesh_read = &s_mesh, .weights_read = &s_weights, .mesh_out = &s_mesh_made) ||
         !EMBED_CALL(reddo2d_edit_mesh.written, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose,
@@ -430,7 +430,7 @@ static int written(void)
         return 0;
     }
     const unsigned int to = line_byte(places[1]);
-    VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea all = mmgr_line_over(s_whole, EMBED_SIZEOF(s_whole));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
@@ -456,7 +456,7 @@ static int written(void)
 static int said(const char *part)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = s_length, .other = part,
-                      .other_len = length_of(part)) != NULL;
+                      .other_len = length_of(part)) != EMBED_NULL;
 }
 
 static void text_checked(void)
@@ -464,7 +464,7 @@ static void text_checked(void)
     static const unsigned int s_bones[3] = {2u, 1u, 3u};
     static const unsigned long long s_right[REDDO2D_EDIT_VERTEX_WORDS] = {4ULL};
     s_length = length_of(s_keyed);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_keyed, .bytes = sizeof(s_keyed));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_keyed, .bytes = EMBED_SIZEOF(s_keyed));
     int ready = begun(s_text, s_length, 1);
     ready = ready && EMBED_CALL(reddo2d_weights.bound, Reddo2dWeightsCfg, .pose_read = &s_pose,
                                 .vertices_read = &s_mesh.set, .mesh_read = &s_mesh, .weights = &s_weights,

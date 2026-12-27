@@ -140,7 +140,7 @@ int skeleton_step_bone_dragged(const SkeletonStepCfg *args)
             skeleton_work_compensate_forced(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
             args->owns->bone_set->count = 0u;
             args->owns->bone_set->items = 0u;
-            args->owns->bone_set->rode = args->owns->bone->slotted ? args->owns->bone->rode : NULL;
+            args->owns->bone_set->rode = args->owns->bone->slotted ? args->owns->bone->rode : EMBED_NULL;
             // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
             args->owns->bone_set->line = (unsigned int)args->owns->bone->line;
             const Reddo2dPoseValues *const local = &args->owns->bone->local[read.bone];
@@ -208,7 +208,7 @@ int skeleton_step_color_put(const SkeletonStepCfg *args)
     return skeleton_step_bone_key_put(&(SkeletonStepCfg){.state = args->state,
                                                          .owns = args->owns,
                                                          .key_word = "color",
-                                                         .word = (args->color == 0x989898u) ? NULL : digits,
+                                                         .word = (args->color == 0x989898u) ? EMBED_NULL : digits,
                                                          .drag = args->drag});
 }
 
@@ -292,7 +292,7 @@ int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args)
     {
         // Name is off and Select is on by default
         const int name = args->args->at == R2D_SKELETON_BONE_NAME;
-        const char *const word = name ? (on ? "true" : NULL) : (on ? NULL : "false");
+        const char *const word = name ? (on ? "true" : EMBED_NULL) : (on ? EMBED_NULL : "false");
         return skeleton_step_bone_key_put(&(SkeletonStepCfg){.state = args->state,
                                                              .owns = args->owns,
                                                              .key_word = name ? "name" : "select",
@@ -328,7 +328,7 @@ int skeleton_step_bone_keys_keyed_called(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    R2dSkeletonChangeKeys write = {.key_word = NULL};
+    R2dSkeletonChangeKeys write = {.key_word = EMBED_NULL};
     skeleton_edit_bone_keys_picked(
         &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .write_out = &write, .lead = lead, .inherits = 1});
     unsigned int codes[REDDO2D_BONES] = {0u};
@@ -358,7 +358,7 @@ int skeleton_step_bone_length_typed(const SkeletonStepCfg *args)
 void skeleton_step_bone_row_picked(const SkeletonStepCfg *args)
 {
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = args->line});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     job_ring_run(
         args->state->jobs->ring, args->state->jobs->tree_picked,
         &(R2dSkeletonEditorCfg){
@@ -435,8 +435,8 @@ void skeleton_step_compensate_keyed(const SkeletonStepCfg *args)
 void skeleton_step_compensate_moved(const SkeletonStepCfg *args)
 {
     CompensateRead *const read = (CompensateRead *)args->context;
-    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * sizeof(Reddo2dPose), g_skeleton_owner);
-    if (poses == NULL)
+    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * EMBED_SIZEOF(Reddo2dPose), g_skeleton_owner);
+    if (poses == EMBED_NULL)
     {
         return;
     }
@@ -499,12 +499,12 @@ int skeleton_step_editor_compensate_moved(const SkeletonStepCfg *args)
     {
         skeleton_work_compensate_dropped(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->compensate->touched, .val = 0,
-                   .bytes = sizeof(args->owns->compensate->touched));
+                   .bytes = EMBED_SIZEOF(args->owns->compensate->touched));
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->key,
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_compensate_posed_used,
-                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
         // each move works from the skeleton of the press, and the one that r2d keeps takes the moves
         args->owns->compensate->held =
             args->owns->compensate->held && skeleton_text_copied(args->key, &args->owns->compensate->copy);
@@ -674,7 +674,7 @@ int skeleton_step_chain_keyed(const SkeletonStepCfg *args)
         (args->state->tools->auto_key != 0) && skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
                                                                                            .owns = args->owns,
                                                                                            .timelines = tools,
-                                                                                           .lines = NULL,
+                                                                                           .lines = EMBED_NULL,
                                                                                            .lines_count = 0u,
                                                                                            .drag = args->drag});
     skeleton_act_pose_bones_posed(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
@@ -791,7 +791,7 @@ int skeleton_step_values_put(const SkeletonStepCfg *args)
 
 int skeleton_step_value_typed(const SkeletonStepCfg *args)
 {
-    if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->at}) == NULL)
+    if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->at}) == EMBED_NULL)
     {
         return 0;
     }
@@ -818,7 +818,7 @@ int skeleton_step_value_typed(const SkeletonStepCfg *args)
 
 int skeleton_step_value_stepped(const SkeletonStepCfg *args)
 {
-    if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->at}) == NULL)
+    if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->at}) == EMBED_NULL)
     {
         return 0;
     }
@@ -850,13 +850,13 @@ int skeleton_step_value_flipped_called(const SkeletonStepCfg *args)
                                                                                  .owns = args->owns,
                                                                                  .at = first + args->args->at,
                                                                                  .text = s_flip,
-                                                                                 .length = sizeof(s_flip) - 1u});
+                                                                                 .length = EMBED_SIZEOF(s_flip) - 1u});
 }
 
 void skeleton_step_value_pressed_called(const SkeletonStepCfg *args)
 {
     args->owns->values->held = 0u;
-    if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->args->at}) == NULL)
+    if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->args->at}) == EMBED_NULL)
     {
         return;
     }

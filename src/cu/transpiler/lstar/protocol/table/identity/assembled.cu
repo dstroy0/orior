@@ -25,18 +25,18 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
     }
     // the vendor's writer the query crate named, the latest IDENTITY_WRITER of the run
     static IdentityWriter s_writer;
-    const unsigned char *named = NULL;
+    const unsigned char *named = EMBED_NULL;
     unsigned long long named_size = 0ULL;
-    if (!qry_member_blob(IDENTITY_WRITER, &named, &named_size, NULL) || (named_size != sizeof(s_writer)) ||
+    if (!qry_member_blob(IDENTITY_WRITER, &named, &named_size, EMBED_NULL) || (named_size != EMBED_SIZEOF(s_writer)) ||
         (count_wanted == 0ULL))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_writer, .src = named, .bytes = sizeof(s_writer));
-    s_writer.program[sizeof(s_writer.program) - 1u] = '\0';
-    s_writer.part[sizeof(s_writer.part) - 1u] = '\0';
-    s_writer.layout[sizeof(s_writer.layout) - 1u] = '\0';
-    s_writer.mnemonics[sizeof(s_writer.mnemonics) - 1u] = '\0';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_writer, .src = named, .bytes = EMBED_SIZEOF(s_writer));
+    s_writer.program[EMBED_SIZEOF(s_writer.program) - 1u] = '\0';
+    s_writer.part[EMBED_SIZEOF(s_writer.part) - 1u] = '\0';
+    s_writer.layout[EMBED_SIZEOF(s_writer.layout) - 1u] = '\0';
+    s_writer.mnemonics[EMBED_SIZEOF(s_writer.mnemonics) - 1u] = '\0';
     s_call += 1ULL;
     PlatformText passed;
     identity_text_begun(&passed);
@@ -50,8 +50,8 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
     }
     const unsigned long long passed_size = platform_text_size(&passed);
     const char *const passed_bytes = platform_text_bytes(&passed);
-    const int appended = (passed_bytes != NULL) && (qry_member_append(ASSEMBLED_BLOB_TEXTS_NAME, passed_bytes,
-                                                                      passed_size, QRY_ORDINARY) != 0ULL);
+    const int appended = (passed_bytes != EMBED_NULL) && (qry_member_append(ASSEMBLED_BLOB_TEXTS_NAME, passed_bytes,
+                                                                            passed_size, QRY_ORDINARY) != 0ULL);
     platform_text_ended(&passed);
     if (!appended)
     {
@@ -65,11 +65,11 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
                              s_writer.mnemonics,
                              const_cast<char *>(ASSEMBLED_BLOB_TEXTS_NAME),
                              const_cast<char *>("assemble"),
-                             NULL};
-    const InterfaceProbe probe = {command, NULL, 0ULL};
+                             EMBED_NULL};
+    const InterfaceProbe probe = {command, EMBED_NULL, 0ULL};
     InterfaceAnswer answer = {};
     answer.output = s_writer_output;
-    answer.output_capacity = sizeof(s_writer_output);
+    answer.output_capacity = EMBED_SIZEOF(s_writer_output);
     EngineError error = {};
     // what this process passed moved into the run before the writer reads it, and what the writer passed once it ends
     qry_member_settled();
@@ -84,16 +84,17 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
         platform_line_out_ended();
         return;
     }
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long call = 0ULL;
     unsigned int count = 0u;
-    if (!qry_member_blob(ASSEMBLED_BLOB_NAME, &bytes, &size, NULL) || (size < (sizeof(call) + sizeof(count))))
+    if (!qry_member_blob(ASSEMBLED_BLOB_NAME, &bytes, &size, EMBED_NULL) ||
+        (size < (EMBED_SIZEOF(call) + EMBED_SIZEOF(count))))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &call, .src = bytes, .bytes = sizeof(call));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &count, .src = bytes + sizeof(call), .bytes = sizeof(count));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &call, .src = bytes, .bytes = EMBED_SIZEOF(call));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &count, .src = bytes + EMBED_SIZEOF(call), .bytes = EMBED_SIZEOF(count));
     if ((call != s_call) || (count != count_wanted))
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -109,19 +110,19 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
         platform_line_out_ended();
         return;
     }
-    unsigned long long at = sizeof(call) + sizeof(count);
-    for (unsigned long long text = 0ULL; (text < count_wanted) && ((at + sizeof(count)) <= size); text += 1ULL)
+    unsigned long long at = EMBED_SIZEOF(call) + EMBED_SIZEOF(count);
+    for (unsigned long long text = 0ULL; (text < count_wanted) && ((at + EMBED_SIZEOF(count)) <= size); text += 1ULL)
     {
         unsigned int instructions = 0u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &instructions, .src = bytes + at, .bytes = sizeof(instructions));
-        at += sizeof(instructions);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &instructions, .src = bytes + at, .bytes = EMBED_SIZEOF(instructions));
+        at += EMBED_SIZEOF(instructions);
         const unsigned long long length = 16ULL * instructions;
         if ((at + length) > size)
         {
             break;
         }
         IdentityCode *const code = (IdentityCode *)platform_array_at(codes, first_code + text);
-        if ((code != NULL) && platform_array_counted(code, length) && (length != 0ULL))
+        if ((code != EMBED_NULL) && platform_array_counted(code, length) && (length != 0ULL))
         {
             // a code of one text is at max the blob's bytes, which an embed_word counts
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = bytes + at, .bytes = (embed_word)length);
@@ -139,11 +140,11 @@ void vendor_assembled(const char *machine, const char *text, IdentityCode *code)
 {
     const char *const texts[1] = {text};
     PlatformArray codes;
-    platform_array_begun(&codes, sizeof(IdentityCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&codes, EMBED_SIZEOF(IdentityCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     vendor_assembled_on(machine, texts, 1ULL, &codes, code->tier);
     platform_array_ended(code);
     const IdentityCode *const made = (const IdentityCode *)platform_array_at(&codes, 0ULL);
-    if (made != NULL)
+    if (made != EMBED_NULL)
     {
         *code = *made;
     }

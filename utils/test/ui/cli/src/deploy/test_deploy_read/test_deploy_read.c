@@ -30,7 +30,7 @@ static void *place_given(const CliDeployPoolCtx *args)
     if (s_places == s_place_refused)
     {
         args->pool->refused = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     return cli_deploy_pool_internal.place(args);
 }
@@ -81,7 +81,7 @@ static int position_is_local(const char *text)
 {
     CliDeployPosition place;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run, .text = text, .root = "C:/tree",
                       .position_out = &place, .err_msg = &err_msg)
                ? place.here
@@ -91,11 +91,11 @@ static int position_is_local(const char *text)
 // deploy.json of the tree written with `text`, and read: what the read returns
 static int read_of(const char *text)
 {
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         cli_unity_file(s_root, "deploy.json", text);
     }
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done = EMBED_CALL(cli_deploy_read, CliDeployRootCtx, .run = &s_run, .root = s_root, .tree = &s_tree,
                                 .deployments = &s_read, .count_pointer = &s_count, .err_msg = &s_err_msg);
     (void)mmgr_line_finish(&s_err_msg);
@@ -154,7 +154,7 @@ void test_a_position_is_read_without_the_white_space_rust_trims(void)
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         char text[32];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line, s_spaces[at]);
         mmgr_line_put(&line, "./a");
         mmgr_line_put(&line, s_spaces[at]);
@@ -174,13 +174,13 @@ void test_a_folder_too_long_to_join_is_refused(void)
     static char s_long[PATH_MAX_LEN * 2u];
     s_long[0] = '.';
     s_long[1] = '/';
-    memor.set(&(MemoriaCfg){.dst = s_long + 2, .val = 'p', .bytes = sizeof(s_long) - 3u});
-    static const embed_word s_lengths[2] = {PATH_MAX_LEN - 1u, sizeof(s_long) - 1u};
+    memor.set(&(MemoriaCfg){.dst = s_long + 2, .val = 'p', .bytes = EMBED_SIZEOF(s_long) - 3u});
+    static const embed_word s_lengths[2] = {PATH_MAX_LEN - 1u, EMBED_SIZEOF(s_long) - 1u};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         s_long[s_lengths[at]] = '\0';
         CliDeployPosition place;
-        VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+        VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
         TEST_ASSERT_FALSE(EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run, .text = s_long,
                                      .root = "/tree", .position_out = &place, .err_msg = &err_msg));
         (void)mmgr_line_finish(&err_msg);
@@ -194,7 +194,7 @@ void test_a_folder_too_long_to_join_is_refused(void)
 void test_a_place_names_itself_by_its_folder_or_its_address(void)
 {
     CliDeployPosition places[2];
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run, .text = "./out",
                                 .root = "/tree", .position_out = &places[0], .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run,
@@ -203,7 +203,7 @@ void test_a_place_names_itself_by_its_folder_or_its_address(void)
     char name[256];
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .run = &s_run, .place = &places[at],
                    .out = &line);
         (void)mmgr_line_finish(&line);
@@ -218,10 +218,11 @@ void test_a_place_names_itself_by_its_folder_or_its_address(void)
 static int remote_ran(const CliDeployPosition *place)
 {
     char out_text[64];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
-    const int done = EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .run = &s_run, .place = place,
-                                .line_text = "ls", .input = NULL, .size = 0ULL, .out = &out, .err_msg = &s_err_msg);
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
+    const int done =
+        EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .run = &s_run, .place = place,
+                   .line_text = "ls", .input = EMBED_NULL, .size = 0ULL, .out = &out, .err_msg = &s_err_msg);
     (void)mmgr_line_finish(&s_err_msg);
     return done;
 }
@@ -229,7 +230,7 @@ static int remote_ran(const CliDeployPosition *place)
 void test_a_shell_line_runs_on_a_machine_and_not_in_a_folder(void)
 {
     CliDeployPosition places[2];
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run, .text = "./out",
                                 .root = "/tree", .position_out = &places[0], .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run,
@@ -308,7 +309,7 @@ void test_the_deployments_read_with_their_lists_and_defaults(void)
 
 void test_no_deploy_json_or_one_not_utf8_or_with_none_reads_as_no_deployment(void)
 {
-    TEST_ASSERT_TRUE(read_of(NULL));
+    TEST_ASSERT_TRUE(read_of(EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, s_count);
     TEST_ASSERT_TRUE(read_of("{\"deployments\": [\"\xff\"]}"));
     TEST_ASSERT_EQUAL_UINT(0u, s_count);

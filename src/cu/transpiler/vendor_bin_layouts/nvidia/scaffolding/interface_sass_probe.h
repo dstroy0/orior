@@ -218,7 +218,7 @@ int sass_cubin_safe(const SassProbe *probe, const char *path);
 unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
 // The kernel of `listing`, the listing of `name`, written as `into`.cubin in the folder of the probe. Where `question`
-// is NULL, the assembler writes each place that `machine` names from the text of its name, `named` of them. Else
+// is EMBED_NULL, the assembler writes each place that `machine` names from the text of its name, `named` of them. Else
 // `question` goes in the place of the add, assembled. Every other place keeps its encoding, with the safety word of
 // cubin_safe. The return is 1, or 0 with the reason printed
 int sass_cubin_related(const SassProbe *probe, const SassMachine *machine, const SassListing *listing, const char *name,

@@ -188,7 +188,7 @@ static void names_dir_string(const SconsSpanCfg *args)
     end = (args->from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text + args->from,
                                    .at = end - args->from, .set = "/"));
     char written_text[1u << 12u];
-    VerbaLinea written = {written_text, sizeof(written_text), 0ULL};
+    VerbaLinea written = {written_text, EMBED_SIZEOF(written_text), 0ULL};
     mmgr_line_put_n(&written, text + args->from, end - args->from);
     mmgr_line_ch(&written, '/');
     mmgr_line_put_n(&written, call->name, call->name_size);

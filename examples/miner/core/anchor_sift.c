@@ -146,7 +146,7 @@ static double two_to_the(double exponent)
 AnchorSiftArm anchor_sift_choose(const AnchorSiftPlan *plan)
 {
     // An empty needle has no anchor offsets. The naive arm counts it without an anchor.
-    if ((plan == NULL) || (plan->needle_len == 0u))
+    if ((plan == EMBED_NULL) || (plan->needle_len == 0u))
     {
         return &anchor_sift_naive;
     }

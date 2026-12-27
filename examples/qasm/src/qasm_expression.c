@@ -24,7 +24,7 @@ static int qasm_primary(QasmParser *parser, const QasmScope *scope, QasmAngle *v
             qasm_angle_rational(value, 0, 1, 1, 1);
             return 1;
         }
-        if ((scope != NULL) && (scope->definition != NULL))
+        if ((scope != EMBED_NULL) && (scope->definition != EMBED_NULL))
         {
             for (unsigned int param = 0u; param < scope->definition->params; param += 1u)
             {
@@ -37,13 +37,13 @@ static int qasm_primary(QasmParser *parser, const QasmScope *scope, QasmAngle *v
             }
         }
         static const char *const functions[] = {"sin", "cos", "tan", "exp", "ln", "sqrt"};
-        for (unsigned int at = 0u; at < (sizeof(functions) / sizeof(functions[0])); at += 1u)
+        for (unsigned int at = 0u; at < (EMBED_SIZEOF(functions) / EMBED_SIZEOF(functions[0])); at += 1u)
         {
             if (qasm_token_is(parser, token, functions[at]))
             {
                 {
                     char formed[QASM_REASON_CAPACITY];
-                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                     mmgr_line_put(&formed_line, functions[at]);
                     mmgr_line_put(&formed_line,
                                   "() in a parameter is not read: a parameter is + - * / over numbers and pi");
@@ -57,7 +57,7 @@ static int qasm_primary(QasmParser *parser, const QasmScope *scope, QasmAngle *v
         qasm_token_name(parser, token, name);
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "'");
             mmgr_line_put(&formed_line, name);
             mmgr_line_put(&formed_line, "' is not a parameter here");
@@ -265,7 +265,7 @@ static int qasm_bound_gate(QasmParser *parser, const QasmGate *gate)
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "the proved error bound reaches 1/2 at this gate (");
             mmgr_line_decimal(&formed_line, parser->circuit->rounded_gates, 1u);
             mmgr_line_put(&formed_line, " rounded gates at F = ");

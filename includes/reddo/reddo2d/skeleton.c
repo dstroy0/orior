@@ -57,11 +57,11 @@ static void skeleton_line_counted(const char *line, const StatementWord *words, 
     const int quoted = first.text != line;
     const int chained =
         quoted || linked ||
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first.text, .cap = first.length, .byte = '.') != NULL;
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first.text, .cap = first.length, .byte = '.') != EMBED_NULL;
     const int foldered = statement_word_is(first, "draworder");
     counts->keys += (statement_word_is(first, "event") || foldered || chained) ? 1u : 0u;
     counts->shapes += path ? 1u : 0u;
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_shapes) / sizeof(s_shapes[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_shapes) / EMBED_SIZEOF(s_shapes[0])); at += 1u)
     {
         counts->shapes += statement_word_is(first, s_shapes[at]) ? 1u : 0u;
     }
@@ -78,7 +78,7 @@ unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args)
         return REDDO2D_NOT_TEXT;
     }
     Reddo2dSkeletonCounts counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .val = 0, .bytes = sizeof(counts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .val = 0, .bytes = EMBED_SIZEOF(counts));
     for (unsigned int at = 0u; at < args->length;)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
@@ -118,20 +118,20 @@ static unsigned long long skeleton_table_bytes(unsigned int count, unsigned long
 // the bytes of each table of `counts`, in the order that the lay gives them their places
 static void skeleton_tables_measured(const Reddo2dSkeletonCounts *counts, unsigned long long *bytes)
 {
-    bytes[0] = skeleton_table_bytes(counts->bones, sizeof(Reddo2dBone));
-    bytes[1] = skeleton_table_bytes(counts->slots, sizeof(Reddo2dSlot));
-    bytes[2] = skeleton_table_bytes(counts->skins, sizeof(Reddo2dSkin));
-    bytes[3] = skeleton_table_bytes(counts->constraints, sizeof(Reddo2dConstraint));
-    bytes[4] = skeleton_table_bytes(counts->attachments, sizeof(Reddo2dAttachment));
-    bytes[5] = skeleton_table_bytes(counts->shapes, sizeof(Reddo2dShape));
-    bytes[6] = skeleton_table_bytes(counts->numbers, sizeof(float));
-    bytes[7] = skeleton_table_bytes(counts->links, sizeof(unsigned int));
-    bytes[8] = skeleton_table_bytes(counts->events, sizeof(Reddo2dEvent));
-    bytes[9] = skeleton_table_bytes(counts->animations, sizeof(Reddo2dAnimation));
-    bytes[10] = skeleton_table_bytes(counts->keys, sizeof(Reddo2dKey));
-    bytes[11] = skeleton_table_bytes(counts->tags, sizeof(Reddo2dTag));
-    bytes[12] = skeleton_table_bytes(counts->names, sizeof(Reddo2dNameKey));
-    bytes[13] = skeleton_table_bytes(counts->psds, sizeof(Reddo2dPsd));
+    bytes[0] = skeleton_table_bytes(counts->bones, EMBED_SIZEOF(Reddo2dBone));
+    bytes[1] = skeleton_table_bytes(counts->slots, EMBED_SIZEOF(Reddo2dSlot));
+    bytes[2] = skeleton_table_bytes(counts->skins, EMBED_SIZEOF(Reddo2dSkin));
+    bytes[3] = skeleton_table_bytes(counts->constraints, EMBED_SIZEOF(Reddo2dConstraint));
+    bytes[4] = skeleton_table_bytes(counts->attachments, EMBED_SIZEOF(Reddo2dAttachment));
+    bytes[5] = skeleton_table_bytes(counts->shapes, EMBED_SIZEOF(Reddo2dShape));
+    bytes[6] = skeleton_table_bytes(counts->numbers, EMBED_SIZEOF(float));
+    bytes[7] = skeleton_table_bytes(counts->links, EMBED_SIZEOF(unsigned int));
+    bytes[8] = skeleton_table_bytes(counts->events, EMBED_SIZEOF(Reddo2dEvent));
+    bytes[9] = skeleton_table_bytes(counts->animations, EMBED_SIZEOF(Reddo2dAnimation));
+    bytes[10] = skeleton_table_bytes(counts->keys, EMBED_SIZEOF(Reddo2dKey));
+    bytes[11] = skeleton_table_bytes(counts->tags, EMBED_SIZEOF(Reddo2dTag));
+    bytes[12] = skeleton_table_bytes(counts->names, EMBED_SIZEOF(Reddo2dNameKey));
+    bytes[13] = skeleton_table_bytes(counts->psds, EMBED_SIZEOF(Reddo2dPsd));
     bytes[14] = skeleton_table_bytes(counts->strings, 1ULL);
 }
 
@@ -177,7 +177,7 @@ void reddo2d_skeleton_laid(const Reddo2dSkeletonCfg *args)
     skeleton->psds = (Reddo2dPsd *)tables[13];
     skeleton->strings = (char *)tables[14];
     skeleton->room = *args->counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = sizeof(skeleton->count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = EMBED_SIZEOF(skeleton->count));
 }
 
 // The lines of the `length` bytes from `at` to `to` of the text, each given to the walk `walk`. The line of the first
@@ -330,8 +330,8 @@ static unsigned int skeleton_names_sorted(Reddo2dSkeleton *skeleton, const char 
                                           unsigned int *line_out)
 {
     skeleton_names_put(skeleton);
-    const unsigned int twice =
-        statement_sorted(skeleton->names, skeleton->count.names, sizeof(Reddo2dNameKey), skeleton_name_order, owner);
+    const unsigned int twice = statement_sorted(skeleton->names, skeleton->count.names, EMBED_SIZEOF(Reddo2dNameKey),
+                                                skeleton_name_order, owner);
     if (twice != 0u)
     {
         // the sort can put either of the two first, and the refusal names the later line
@@ -348,7 +348,7 @@ static unsigned int skeleton_names_sorted(Reddo2dSkeleton *skeleton, const char 
         return answer;
     }
     const unsigned int same = statement_sorted(skeleton->attachments, skeleton->count.attachments,
-                                               sizeof(Reddo2dAttachment), skeleton_attachment_order, owner);
+                                               EMBED_SIZEOF(Reddo2dAttachment), skeleton_attachment_order, owner);
     if (same != 0u)
     {
         const unsigned int one = (same == REDDO2D_NONE) ? 0u : skeleton->attachments[same - 1u].line;
@@ -368,7 +368,7 @@ static unsigned int skeleton_keys_sorted(Reddo2dSkeleton *skeleton, const CellOw
         const Reddo2dAnimation *const animation = &skeleton->animations[at];
         Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
         const unsigned int same =
-            statement_sorted(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, owner);
+            statement_sorted(keys, animation->keys, EMBED_SIZEOF(Reddo2dKey), skeleton_key_order, owner);
         if (same == REDDO2D_NONE)
         {
             *line_out = 0u;
@@ -434,7 +434,7 @@ static int skeleton_in_order(const void *records, unsigned int count, embed_word
 
 unsigned int skeleton_attachments_ordered(Reddo2dSkeleton *skeleton, const CellOwner *owner)
 {
-    const embed_word size = sizeof(Reddo2dAttachment);
+    const embed_word size = EMBED_SIZEOF(Reddo2dAttachment);
     const unsigned int same =
         skeleton_in_order(skeleton->attachments, skeleton->count.attachments, size, skeleton_attachment_order, 0)
             ? 0u
@@ -462,9 +462,9 @@ unsigned int skeleton_places_sorted(Reddo2dSkeleton *skeleton, const CellOwner *
     {
         const Reddo2dAnimation *const animation = &skeleton->animations[at];
         Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
-        whole =
-            skeleton_in_order(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, 1) ||
-            (statement_sorted(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, owner) != REDDO2D_NONE);
+        whole = skeleton_in_order(keys, animation->keys, EMBED_SIZEOF(Reddo2dKey), skeleton_key_order, 1) ||
+                (statement_sorted(keys, animation->keys, EMBED_SIZEOF(Reddo2dKey), skeleton_key_order, owner) !=
+                 REDDO2D_NONE);
     }
     return whole ? REDDO2D_READ : REDDO2D_NO_CELL;
 }
@@ -503,10 +503,10 @@ static unsigned int skeleton_strings_put(Reddo2dSkeleton *skeleton, const char *
 unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
 {
     Reddo2dSkeleton *const skeleton = args->skeleton;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = sizeof(skeleton->count));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = skeleton->name, .val = 0, .bytes = sizeof(skeleton->name));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = skeleton->images, .val = 0, .bytes = sizeof(skeleton->images));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = skeleton->audio, .val = 0, .bytes = sizeof(skeleton->audio));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = EMBED_SIZEOF(skeleton->count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = skeleton->name, .val = 0, .bytes = EMBED_SIZEOF(skeleton->name));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = skeleton->images, .val = 0, .bytes = EMBED_SIZEOF(skeleton->images));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = skeleton->audio, .val = 0, .bytes = EMBED_SIZEOF(skeleton->audio));
     skeleton->x = 0.0;
     skeleton->y = 0.0;
     skeleton->width = 0.0;
@@ -551,8 +551,8 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
     }
     if (answer != REDDO2D_READ)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = sizeof(skeleton->count));
-        if (args->line_out != NULL)
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = EMBED_SIZEOF(skeleton->count));
+        if (args->line_out != EMBED_NULL)
         {
             *args->line_out = line;
         }
@@ -599,28 +599,29 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
     const Reddo2dSkeleton *const from = args->skeleton_read;
     Reddo2dSkeleton tables;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg,
-               .counts = (args->counts != NULL) ? args->counts : &from->count, .cell = args->cell, .skeleton = &tables);
+               .counts = (args->counts != EMBED_NULL) ? args->counts : &from->count, .cell = args->cell,
+               .skeleton = &tables);
     const struct
     {
         void *to;
         const void *from;
         embed_word bytes;
     } parts[SKELETON_TABLES] = {
-        {tables.bones, from->bones, from->count.bones * sizeof(Reddo2dBone)},
-        {tables.slots, from->slots, from->count.slots * sizeof(Reddo2dSlot)},
-        {tables.skins, from->skins, from->count.skins * sizeof(Reddo2dSkin)},
-        {tables.constraints, from->constraints, from->count.constraints * sizeof(Reddo2dConstraint)},
-        {tables.attachments, from->attachments, from->count.attachments * sizeof(Reddo2dAttachment)},
-        {tables.shapes, from->shapes, from->count.shapes * sizeof(Reddo2dShape)},
-        {tables.numbers, from->numbers, from->count.numbers * sizeof(float)},
-        {tables.links, from->links, from->count.links * sizeof(unsigned int)},
-        {tables.events, from->events, from->count.events * sizeof(Reddo2dEvent)},
-        {tables.animations, from->animations, from->count.animations * sizeof(Reddo2dAnimation)},
-        {tables.keys, from->keys, from->count.keys * sizeof(Reddo2dKey)},
-        {tables.tags, from->tags, from->count.tags * sizeof(Reddo2dTag)},
-        {tables.names, from->names, from->count.names * sizeof(Reddo2dNameKey)},
-        {tables.psds, from->psds, from->count.psds * sizeof(Reddo2dPsd)},
-        {tables.strings, from->strings, from->count.strings * sizeof(char)}};
+        {tables.bones, from->bones, from->count.bones * EMBED_SIZEOF(Reddo2dBone)},
+        {tables.slots, from->slots, from->count.slots * EMBED_SIZEOF(Reddo2dSlot)},
+        {tables.skins, from->skins, from->count.skins * EMBED_SIZEOF(Reddo2dSkin)},
+        {tables.constraints, from->constraints, from->count.constraints * EMBED_SIZEOF(Reddo2dConstraint)},
+        {tables.attachments, from->attachments, from->count.attachments * EMBED_SIZEOF(Reddo2dAttachment)},
+        {tables.shapes, from->shapes, from->count.shapes * EMBED_SIZEOF(Reddo2dShape)},
+        {tables.numbers, from->numbers, from->count.numbers * EMBED_SIZEOF(float)},
+        {tables.links, from->links, from->count.links * EMBED_SIZEOF(unsigned int)},
+        {tables.events, from->events, from->count.events * EMBED_SIZEOF(Reddo2dEvent)},
+        {tables.animations, from->animations, from->count.animations * EMBED_SIZEOF(Reddo2dAnimation)},
+        {tables.keys, from->keys, from->count.keys * EMBED_SIZEOF(Reddo2dKey)},
+        {tables.tags, from->tags, from->count.tags * EMBED_SIZEOF(Reddo2dTag)},
+        {tables.names, from->names, from->count.names * EMBED_SIZEOF(Reddo2dNameKey)},
+        {tables.psds, from->psds, from->count.psds * EMBED_SIZEOF(Reddo2dPsd)},
+        {tables.strings, from->strings, from->count.strings * EMBED_SIZEOF(char)}};
     for (unsigned int at = 0u; at < SKELETON_TABLES; at += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parts[at].to, .src = parts[at].from, .bytes = parts[at].bytes);
@@ -663,7 +664,7 @@ unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     Reddo2dAttachment key;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = EMBED_SIZEOF(key));
     if (statement_name_set(
             key.name, (StatementWord){.text = args->name,
                                       .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,

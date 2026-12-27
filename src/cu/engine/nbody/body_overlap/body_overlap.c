@@ -4,8 +4,8 @@
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
-_Static_assert(sizeof(unsigned int) == 4u, "body_overlap: unsigned int must be 32 bits, a peak index");
-_Static_assert(sizeof(unsigned long long) == 8u, "body_overlap: unsigned long long must be 64 bits, a pair");
+_Static_assert(EMBED_SIZEOF(unsigned int) == 4u, "body_overlap: unsigned int must be 32 bits, a peak index");
+_Static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "body_overlap: unsigned long long must be 64 bits, a pair");
 
 static int overlap_order(const void *left, const void *right)
 {
@@ -55,12 +55,12 @@ static long long overlap_moved(const BodyOverlapRequest *args, unsigned int posi
 
 long body_overlap_host(const BodyOverlapRequest *args)
 {
-    if ((args == NULL) || (args->labels_before == NULL) || (args->positive_before == NULL) ||
-        (args->labels_after == NULL) || (args->positive_after == NULL) || (args->voxels == 0u) || (args->axes == 0u) ||
-        (args->axes > BODY_OVERLAP_AXES) || (args->capacity > BODY_OVERLAP_CAPACITY_LIMIT) ||
+    if ((args == EMBED_NULL) || (args->labels_before == EMBED_NULL) || (args->positive_before == EMBED_NULL) ||
+        (args->labels_after == EMBED_NULL) || (args->positive_after == EMBED_NULL) || (args->voxels == 0u) ||
+        (args->axes == 0u) || (args->axes > BODY_OVERLAP_AXES) || (args->capacity > BODY_OVERLAP_CAPACITY_LIMIT) ||
         ((args->capacity != 0u) &&
-         ((args->peaks_before == NULL) || (args->peaks_after == NULL) || (args->counts == NULL))) ||
-        ((args->lag_count != 0u) && ((args->lag_peaks == NULL) || (args->lag_steps == NULL))))
+         ((args->peaks_before == EMBED_NULL) || (args->peaks_after == EMBED_NULL) || (args->counts == EMBED_NULL))) ||
+        ((args->lag_count != 0u) && ((args->lag_peaks == EMBED_NULL) || (args->lag_steps == EMBED_NULL))))
     {
         return BODY_OVERLAP_ERROR;
     }
@@ -75,9 +75,9 @@ long body_overlap_host(const BodyOverlapRequest *args)
     }
     const embed_word voxels = (embed_word)args->voxels;
     unsigned long long *const pairs =
-        (unsigned long long *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned long long)),
+        (unsigned long long *)platform_cell_taken((unsigned long long)(voxels * EMBED_SIZEOF(unsigned long long)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (pairs == NULL)
+    if (pairs == EMBED_NULL)
     {
         return BODY_OVERLAP_ERROR;
     }
@@ -108,9 +108,9 @@ long body_overlap_host(const BodyOverlapRequest *args)
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)(total) * (unsigned long long)(sizeof(unsigned long long)),
+            platform_cell_taken((unsigned long long)(total) * (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pairs, .bytes = sizeof(unsigned long long),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pairs, .bytes = EMBED_SIZEOF(unsigned long long),
                          .scratch = sort_room, .count = total, .order = overlap_order);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }

@@ -22,7 +22,7 @@ PLATFORM_DEVICE_KERNEL(sim_render_kernel, SimScene scene, SimCamera camera, unsi
     place[1] = (long long)((voxel / scene.extent[2]) % scene.extent[1]);
     place[2] = (long long)(voxel % scene.extent[2]);
     const unsigned long long electrons = sim_light(&scene, &camera, frame, place);
-    if (signal != NULL)
+    if (signal != EMBED_NULL)
     {
         // the signal of every scene here is far below 2^32
         signal[index] = (unsigned int)electrons;
@@ -38,7 +38,7 @@ PLATFORM_DEVICE_KERNEL(sim_render_kernel, SimScene scene, SimCamera camera, unsi
     const long long clamped = (value < 0LL) ? 0LL : ((value > SIM_LANE_MAX) ? SIM_LANE_MAX : value);
     // the call clamps the value to the range of the u16 lane just above
     lanes[index] = (unsigned short)clamped;
-    if (truth == NULL)
+    if (truth == EMBED_NULL)
     {
         return;
     }

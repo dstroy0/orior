@@ -76,7 +76,7 @@ static unsigned int skeleton_answer(const char *text, unsigned int length)
     const unsigned int counted =
         EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length, .counts_out = &counts);
     if ((counted != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return (counted != REDDO2D_READ) ? counted : REDDO2D_NO_CELL;
     }
@@ -95,26 +95,26 @@ static int skeleton_read(const char *text, unsigned int length)
 static int skin_made(const char *text, unsigned int length, const char *block, unsigned int line)
 {
     char put[64];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     unsigned int before = 0xffffffffu;
     const int made =
         skeleton_read(text, length) && EMBED_CALL(reddo2d_edit.skin_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
                                                   .out = &out, .lines_out = &before);
     return made && (before == line) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = block, .cap = sizeof(put));
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = block, .cap = EMBED_SIZEOF(put));
 }
 
 static void skin_checked(void)
 {
     // each text of the check is a few hundred bytes at most
-    cli_check(skin_made(s_skins, (unsigned int)(sizeof(s_skins) - 1u), "skin skin\nend\n", 9u),
+    cli_check(skin_made(s_skins, (unsigned int)(EMBED_SIZEOF(s_skins) - 1u), "skin skin\nend\n", 9u),
               "a new skin is `skin`, after the last skin and before the next statement");
-    cli_check(skin_made(s_taken, (unsigned int)(sizeof(s_taken) - 1u), "skin skin2\nend\n", 3u),
+    cli_check(skin_made(s_taken, (unsigned int)(EMBED_SIZEOF(s_taken) - 1u), "skin skin2\nend\n", 3u),
               "a name that a bone has gives `skin2`, and with no skin the block goes before the first event");
-    cli_check(skin_made(s_bare, (unsigned int)(sizeof(s_bare) - 1u), "skin skin\nend\n", 0u),
+    cli_check(skin_made(s_bare, (unsigned int)(EMBED_SIZEOF(s_bare) - 1u), "skin skin\nend\n", 0u),
               "with no constraint, event or animation the block goes at the end");
     char put[8];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     unsigned int before = 0u;
     cli_check(!EMBED_CALL(reddo2d_edit.skin_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .out = &out,
                           .lines_out = &before),
@@ -133,7 +133,7 @@ static int row_is(const Reddo2dTreeRow *rows, unsigned int at, unsigned int kind
 static void placeholder_checked(void)
 {
     // each text of the check is a few hundred bytes at most
-    cli_check(skeleton_read(s_stub, (unsigned int)(sizeof(s_stub) - 1u)), "a `placeholder` statement reads");
+    cli_check(skeleton_read(s_stub, (unsigned int)(EMBED_SIZEOF(s_stub) - 1u)), "a `placeholder` statement reads");
     Reddo2dTreeRow rows[24];
     const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton,
                                          .rows_out = rows, .room = 24u, .deepest = 8u);
@@ -147,46 +147,48 @@ static void placeholder_checked(void)
                   row_is(rows, 3u, REDDO2D_TREE_ATTACHMENT, "placeholder") && (rows[3].depth == (rows[2].depth + 1u)),
               "the attachment of the active skin stands under the placeholder of the statement");
     char put[64];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     unsigned int before = 0u;
     cli_check(EMBED_CALL(reddo2d_edit.placeholder_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .slot = 0u,
                          .out = &out, .lines_out = &before) &&
                   (before == 4u) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = "placeholder root.body.placeholder2\n",
-                             .cap = sizeof(put)),
+                             .cap = EMBED_SIZEOF(put)),
               "a new placeholder takes a free name, after the statement of its `slot`");
     cli_check(!EMBED_CALL(reddo2d_edit.placeholder_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .slot = 1u,
                           .out = &out, .lines_out = &before),
               "a `slot` past the table gives no placeholder");
-    cli_check(skeleton_answer(s_twice, (unsigned int)(sizeof(s_twice) - 1u)) == REDDO2D_TWICE,
+    cli_check(skeleton_answer(s_twice, (unsigned int)(EMBED_SIZEOF(s_twice) - 1u)) == REDDO2D_TWICE,
               "a second placeholder of one name is a refusal");
-    cli_check(skeleton_answer(s_unknown, (unsigned int)(sizeof(s_unknown) - 1u)) == REDDO2D_NAME_UNKNOWN,
+    cli_check(skeleton_answer(s_unknown, (unsigned int)(EMBED_SIZEOF(s_unknown) - 1u)) == REDDO2D_NAME_UNKNOWN,
               "a placeholder of an unknown `slot` is a refusal");
-    cli_check(skeleton_answer(s_keyed, (unsigned int)(sizeof(s_keyed) - 1u)) == REDDO2D_WORD_COUNT,
+    cli_check(skeleton_answer(s_keyed, (unsigned int)(EMBED_SIZEOF(s_keyed) - 1u)) == REDDO2D_WORD_COUNT,
               "a placeholder takes no keys");
 }
 
 // The edit `edit` of the statement `text` with `key_word` and `value_word` gives `want`, or no statement where
-// `want` is NULL
+// `want` is EMBED_NULL
 static int statement_edited(int (*edit)(const Reddo2dEditCfg *args), const char *text, const char *key_word,
                             const char *value_word, const char *want)
 {
     char put[96];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     // each statement of the check is under 96 bytes
-    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(put));
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(put));
     const int written = EMBED_CALL(edit, Reddo2dEditCfg, .text = text, .length = length, .out = &out,
                                    .key_word = key_word, .value_word = value_word);
     mmgr_line_ch(&out, '\0');
-    return (want == NULL)
-               ? !written
-               : (written && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = want, .cap = sizeof(put)));
+    return (want == EMBED_NULL) ? !written
+                                : (written && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = want,
+                                                         .cap = EMBED_SIZEOF(put)));
 }
 
 static void link_checked(void)
 {
     // each text of the check is a few hundred bytes at most
-    cli_check(skeleton_read(s_linked, (unsigned int)(sizeof(s_linked) - 1u)), "a skin with a bone and an `ik` reads");
+    cli_check(skeleton_read(s_linked, (unsigned int)(EMBED_SIZEOF(s_linked) - 1u)),
+              "a skin with a bone and an `ik` reads");
     Reddo2dTreeRow rows[16];
     const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton,
                                          .rows_out = rows, .room = 16u, .deepest = 8u, .active = 1u);
@@ -224,21 +226,23 @@ static void link_checked(void)
               "Add to Skin puts a bone at the end of the list `bones`");
     cli_check(statement_edited(reddo2d_edit.skin_linked, "skin red", "physics", "sway", "skin red physics sway"),
               "a skin with no such list takes the key and the name at its end");
-    cli_check(statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat", "bones", "root.hat", NULL) &&
-                  statement_edited(reddo2d_edit.skin_linked, "skin crown", "x", "root", NULL) &&
-                  statement_edited(reddo2d_edit.skin_linked, "bone root", "bones", "root", NULL),
-              "a name in the list, a key of no skin and a statement of no skin give nothing");
+    cli_check(
+        statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat", "bones", "root.hat", EMBED_NULL) &&
+            statement_edited(reddo2d_edit.skin_linked, "skin crown", "x", "root", EMBED_NULL) &&
+            statement_edited(reddo2d_edit.skin_linked, "bone root", "bones", "root", EMBED_NULL),
+        "a name in the list, a key of no skin and a statement of no skin give nothing");
     cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat root ik aim", "bones", "root.hat",
                                "skin crown bones root ik aim"),
               "Remove takes the bone out of its list");
     cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat ik aim", "ik", "aim",
                                "skin crown bones root.hat"),
               "a list with no other name goes out with its key");
-    cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat", "bones", "root", NULL),
+    cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat", "bones", "root", EMBED_NULL),
               "a name that the list does not hold gives nothing");
     cli_check(
         statement_edited(reddo2d_edit.keyed, "bone root.hat x 2", "skin", "true", "bone root.hat x 2 skin true") &&
-            statement_edited(reddo2d_edit.keyed, "bone root.hat skin true x 2", "skin", NULL, "bone root.hat x 2"),
+            statement_edited(reddo2d_edit.keyed, "bone root.hat skin true x 2", "skin", EMBED_NULL,
+                             "bone root.hat x 2"),
         "a key goes at the end of a statement, and a key with no value goes out");
 }
 

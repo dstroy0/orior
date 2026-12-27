@@ -186,7 +186,7 @@ typedef struct
 
 // the first of the texts stored, as a job of the store (document_store.c)
 CliStoredText *cli_document_texts(void);
-// the text stored under `key`, or NULL, as a job of the store (document_store.c)
+// the text stored under `key`, or EMBED_NULL, as a job of the store (document_store.c)
 CliStoredText *cli_document_on_store(const CliDocumentKeyCtx *args);
 // the lines of a paged text, counted again as far as the index of the pages reads. Each line that the call did not
 // count before has no colors. The return is 1, or 0 where the cells cannot meet their states. The call runs as a job

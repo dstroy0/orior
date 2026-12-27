@@ -47,7 +47,7 @@ int program_main(int argc, char **argv)
     }
     static Decoding s_decoding;
     Decoding *const decoding = &s_decoding;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = decoding, .bytes = sizeof(*decoding), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = decoding, .bytes = EMBED_SIZEOF(*decoding), .val = 0);
     int code = decoding->log_read(argv[1], argv[3]);
     if (code == 0)
     {

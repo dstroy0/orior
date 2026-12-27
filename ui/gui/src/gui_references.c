@@ -85,7 +85,7 @@ static void references_row_draw(const GuiPaneCfg *args)
                              .rect = rect, .clip = args->clip, .depth = 1u);
     // the place, line and column counted from 1, at the right
     char place_text[48];
-    VerbaLinea place = {place_text, sizeof(place_text), 0ULL};
+    VerbaLinea place = {place_text, EMBED_SIZEOF(place_text), 0ULL};
     mmgr_line_decimal(&place, row.line + 1ULL, 1u);
     mmgr_line_ch(&place, ':');
     mmgr_line_decimal(&place, row.col + 1ULL, 1u);
@@ -137,14 +137,14 @@ static int references_press(const GuiPaneCfg *args)
     return 1;
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *references_row_text(const GuiPaneCfg *args)
 {
     static CliReferenceRow s_named;
     if (!cli_references_row(&(CliReferencesAtRowCfg){.at = args->row, .row = &s_named}))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = (s_named.text_length != 0ULL) ? s_named.text_length : s_named.name_length;
     return (s_named.text_length != 0ULL) ? s_named.text : s_named.name;

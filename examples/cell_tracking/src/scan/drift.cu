@@ -51,14 +51,14 @@ PLATFORM_DEVICE_KERNEL(drift_pack_kernel, const unsigned int *residual, unsigned
 static int drift_reserve(embed_word words)
 {
     DriftResident *const resident = &s_drift_resident;
-    int ok = (resident->positives != NULL) ||
-             (platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    int ok = (resident->positives != EMBED_NULL) ||
+             (platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&resident->positives));
     if ((ok != 0) && (words > resident->word_capacity))
     {
         platform_device_given(resident->words, platform_place_g_program_owner);
-        resident->words = NULL;
-        ok = (platform_device_room_taken(words * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        resident->words = EMBED_NULL;
+        ok = (platform_device_room_taken(words * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&resident->words));
         resident->word_capacity = (ok != 0) ? words : 0u;
     }
@@ -67,8 +67,8 @@ static int drift_reserve(embed_word words)
 
 extern "C" unsigned long long drift_bytes(unsigned long long voxels)
 {
-    return platform_cell_bytes(sizeof(unsigned long long)) +
-           platform_cell_bytes(DRIFT_WORDS(voxels) * sizeof(unsigned long long));
+    return platform_cell_bytes(EMBED_SIZEOF(unsigned long long)) +
+           platform_cell_bytes(DRIFT_WORDS(voxels) * EMBED_SIZEOF(unsigned long long));
 }
 
 extern "C" void drift_release(void)
@@ -76,12 +76,12 @@ extern "C" void drift_release(void)
     DriftResident *const resident = &s_drift_resident;
     platform_device_given(resident->words, platform_place_g_program_owner);
     platform_device_given(resident->positives, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
 }
 
 extern "C" long drift_positive(const DriftPositiveRequest *request)
 {
-    if ((request == NULL) || (request->device_residual == NULL) || (request->positive == NULL) ||
+    if ((request == EMBED_NULL) || (request->device_residual == EMBED_NULL) || (request->positive == EMBED_NULL) ||
         (request->depth == 0u) || (request->height == 0u) || (request->width == 0u) || (request->limbs == 0u))
     {
         return DRIFT_ERROR;
@@ -96,8 +96,8 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
     const embed_word words = (embed_word)DRIFT_WORDS(voxels);
     DriftResident *const resident = &s_drift_resident;
     int ok = drift_reserve(words) &&
-             (platform_device_filled(resident->words, (unsigned char)(0), words * sizeof(unsigned long long))) &&
-             (platform_device_filled(resident->positives, (unsigned char)(0), sizeof(unsigned long long)));
+             (platform_device_filled(resident->words, (unsigned char)(0), words * EMBED_SIZEOF(unsigned long long))) &&
+             (platform_device_filled(resident->positives, (unsigned char)(0), EMBED_SIZEOF(unsigned long long)));
     const unsigned int blocks = (voxels + DRIFT_THREADS - 1u) / DRIFT_THREADS;
     unsigned long long positives = 0ULL;
     if (ok != 0)
@@ -105,8 +105,9 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
         PLATFORM_DEVICE_LAUNCH(drift_pack_kernel, blocks, DRIFT_THREADS, 0u, request->device_residual, voxels,
                                request->limbs, (unsigned int *)resident->words, resident->positives);
         ok = (platform_device_waited()) &&
-             (platform_device_crossed_out(request->positive, resident->words, words * sizeof(unsigned long long))) &&
-             (platform_device_crossed_out(&positives, resident->positives, sizeof(positives)));
+             (platform_device_crossed_out(request->positive, resident->words,
+                                          words * EMBED_SIZEOF(unsigned long long))) &&
+             (platform_device_crossed_out(&positives, resident->positives, EMBED_SIZEOF(positives)));
     }
     // the positives are at max the voxels, below 2^31. They narrow to long exactly
     return (ok != 0) ? (long)positives : DRIFT_ERROR;
@@ -114,7 +115,7 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
 
 extern "C" int drift_weights(const unsigned long long voxel_pm[ENGINE_AXES], unsigned int weights[ENGINE_AXES])
 {
-    int ok = (voxel_pm != NULL) && (weights != NULL);
+    int ok = (voxel_pm != EMBED_NULL) && (weights != EMBED_NULL);
     unsigned long long common = 0ULL;
     for (unsigned int axis = 0u; ok && (axis < ENGINE_AXES); axis += 1u)
     {
@@ -139,7 +140,7 @@ extern "C" int drift_weights(const unsigned long long voxel_pm[ENGINE_AXES], uns
     }
     if (ok)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights, .src = squared, .bytes = sizeof(squared));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights, .src = squared, .bytes = EMBED_SIZEOF(squared));
     }
     return ok;
 }

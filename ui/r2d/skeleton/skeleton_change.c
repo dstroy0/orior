@@ -38,7 +38,7 @@
 static int change_begun(R2dSkeletonRun *run, embed_word room, VerbaLinea *out)
 {
     run->cell = g_platform_guard->temporary_buf_alloc(room, run->owner);
-    if (run->cell == NULL)
+    if (run->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -80,9 +80,9 @@ void r2d_skeleton_change_bones(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonChangeBones *const change = (R2dSkeletonChangeBones *)context;
     const R2dSkeletonBonesSet *const set = change->set;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), change->run.owner);
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Reddo2dPose), change->run.owner);
     VerbaLinea out;
-    if ((pose != NULL) &&
+    if ((pose != EMBED_NULL) &&
         change_begun(&change->run, (embed_word)change->run.length + ((embed_word)set->count * CHANGE_BONE_ADDS), &out))
     {
         unsigned int changed[REDDO2D_BONES] = {0u};
@@ -102,7 +102,7 @@ void r2d_skeleton_change_bones(const Reddo2dSkeleton *skeleton, void *context)
         EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places,
                    .bytes = out.at, .line = made ? set->line : 0u);
     }
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         g_platform_guard->buf_release(pose, change->run.owner);
     }
@@ -115,7 +115,7 @@ void r2d_skeleton_change_order(const Reddo2dSkeleton *skeleton, void *context)
     unsigned int order[REDDO2D_CONSTRAINTS] = {0u};
     const int resets = change->moved == REDDO2D_NONE;
     int ordered = count != 0u;
-    if (resets && (change->folder != NULL))
+    if (resets && (change->folder != EMBED_NULL))
     {
         constraint_order_foldered(skeleton, change->folder, order);
     }
@@ -173,7 +173,7 @@ void r2d_skeleton_change_cleaned(const Reddo2dSkeleton *skeleton, void *context)
 }
 
 // The statements at the sorted lines `lines` of the run, `count` of them, each with its line end, in a temporary cell
-// of its owner. The bytes go into `bytes_out`. NULL where a line does not read or the pool has no cell
+// of its owner. The bytes go into `bytes_out`. EMBED_NULL where a line does not read or the pool has no cell
 static char *change_lines_taken(const R2dSkeletonRun *run, const unsigned int *lines, unsigned int count,
                                 embed_word *bytes_out)
 {
@@ -190,11 +190,11 @@ static char *change_lines_taken(const R2dSkeletonRun *run, const unsigned int *l
     read = read && (mmgr_line_ok(&said.line) != EMBED_FALSE);
     // a text under REDDO2D_FILE_BYTES fits an embed_word
     const embed_word bytes = read ? (embed_word)platform_text_size(&said) : 0u;
-    char *cell = read ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : NULL;
-    if ((cell != NULL) && !platform_text_read(&said, 0ULL, cell, bytes))
+    char *cell = read ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : EMBED_NULL;
+    if ((cell != EMBED_NULL) && !platform_text_read(&said, 0ULL, cell, bytes))
     {
         g_platform_guard->buf_release(cell, run->owner);
-        cell = NULL;
+        cell = EMBED_NULL;
     }
     platform_text_ended(&said);
     *bytes_out = bytes;
@@ -202,14 +202,14 @@ static char *change_lines_taken(const R2dSkeletonRun *run, const unsigned int *l
 }
 
 // The statements at the sorted lines `lines`, `count` of them, with the value `word` for the key `key_word`. A `word`
-// of NULL takes the key out. With `attaches`, the statement of an attachment takes the keys of its type. Each statement
-// is a piece of the run
+// of EMBED_NULL takes the key out. With `attaches`, the statement of an attachment takes the keys of its type. Each
+// statement is a piece of the run
 static void change_lined(R2dSkeletonRun *run, const unsigned int *lines, unsigned int count, const char *key_word,
                          const char *word, int attaches)
 {
     embed_word bytes = 0u;
     char *const cell = change_lines_taken(run, lines, count, &bytes);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -253,8 +253,8 @@ static void change_noded(const Reddo2dSkeleton *skeleton, R2dSkeletonChangeNodes
                          const char *word)
 {
     unsigned int *const lines = g_platform_guard->temporary_buf_alloc(
-        ((embed_word)change->count + 1u) * sizeof(unsigned int), change->run.owner);
-    if (lines == NULL)
+        ((embed_word)change->count + 1u) * EMBED_SIZEOF(unsigned int), change->run.owner);
+    if (lines == EMBED_NULL)
     {
         return;
     }
@@ -286,7 +286,7 @@ void r2d_skeleton_change_layered(const Reddo2dSkeleton *skeleton, void *context)
     if (lead != REDDO2D_NONE)
     {
         change_noded(skeleton, change, change_animation_line, "layered",
-                     (skeleton->animations[lead].layered != 0u) ? NULL : "true");
+                     (skeleton->animations[lead].layered != 0u) ? EMBED_NULL : "true");
     }
 }
 
@@ -327,7 +327,7 @@ void r2d_skeleton_change_exported(const Reddo2dSkeleton *skeleton, void *context
     int exports = 0;
     if (change_export_read(skeleton, change->lead, &exports) != 0u)
     {
-        change_noded(skeleton, change, change_export_line, "export", exports ? "false" : NULL);
+        change_noded(skeleton, change, change_export_line, "export", exports ? "false" : EMBED_NULL);
     }
 }
 
@@ -364,11 +364,11 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int final = (unsigned int)run->total;
     char *const ended = (final != 0u) ? EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = run, .line = final,
                                                    .last = final, .length_out = &length)
-                                      : NULL;
-    if (ended == NULL)
+                                      : EMBED_NULL;
+    if (ended == EMBED_NULL)
     {
         g_platform_guard->buf_release(run->cell, run->owner);
-        run->cell = NULL;
+        run->cell = EMBED_NULL;
         return;
     }
     (void)EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = ended, .length = length, .units_out = &units);
@@ -484,14 +484,14 @@ void r2d_skeleton_change_word(const Reddo2dSkeleton *skeleton, void *context)
     }
     const unsigned int line = (change->line != 0u) ? change->line : skeleton->slots[change->slot].line;
     char name[(2u * REDDO2D_CHAIN_BYTES) + 3u];
-    VerbaLinea named = mmgr_line_over(name, sizeof(name));
+    VerbaLinea named = mmgr_line_over(name, EMBED_SIZEOF(name));
     if (change->attachment != REDDO2D_NONE)
     {
         statement_name_put(&named, skeleton->attachments[change->attachment].name);
     }
     (void)mmgr_line_finish(&named);
-    const char *const shown = (change->attachment != REDDO2D_NONE) ? name : NULL;
-    const int keyed = change->key_word != NULL;
+    const char *const shown = (change->attachment != REDDO2D_NONE) ? name : EMBED_NULL;
+    const int keyed = change->key_word != EMBED_NULL;
     change_lined(&change->run, &line, 1u, keyed ? change->key_word : "attachment", keyed ? change->word : shown, 0);
 }
 
@@ -547,14 +547,14 @@ void r2d_skeleton_change_stated(const EachTextLengthCfg *args)
     const char *const end = args->text + args->length;
     const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = args->text,
                                         .end = end, .lines = change->line);
-    if (from == NULL)
+    if (from == EMBED_NULL)
     {
         return;
     }
     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
     const unsigned int length =
         (unsigned int)(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = from, .end = end) - from);
-    VerbaLinea out = mmgr_line_over(change->put, sizeof(change->put));
+    VerbaLinea out = mmgr_line_over(change->put, EMBED_SIZEOF(change->put));
     if (!EMBED_CALL(reddo2d_edit.written, Reddo2dEditCfg, .text = from, .length = length, .values_read = change->values,
                     .changed = change->changed, .out = &out))
     {

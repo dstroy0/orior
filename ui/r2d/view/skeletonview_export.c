@@ -129,7 +129,7 @@ static unsigned int export_form(unsigned int row)
 // 1 where the two names of a line are one name
 static int export_same(const char *one, const char *other)
 {
-    return (one != NULL) && (other != NULL) &&
+    return (one != EMBED_NULL) && (other != EMBED_NULL) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = EXPORT_BYTES);
 }
 
@@ -145,7 +145,8 @@ static int export_word_width(const SkeletonviewCtx *args, const char *text)
     return EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = args->work, .text = text);
 }
 
-// The name before the field of `row`, for a number or a color that is not the first setting of its line. NULL for none
+// The name before the field of `row`, for a number or a color that is not the first setting of its line. EMBED_NULL for
+// none
 static const char *export_inner(const SkeletonviewCtx *args, unsigned int row)
 {
     const unsigned int form = export_form(row);
@@ -153,7 +154,7 @@ static const char *export_inner(const SkeletonviewCtx *args, unsigned int row)
     const char *const label = EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = row);
     const int fielded =
         ((form == R2D_SKELETON_EXPORT_NUMBER) && !export_slides(args, row)) || (form == R2D_SKELETON_EXPORT_COLOR);
-    return (fielded && (place.line != NULL) && !export_same(place.line, label)) ? label : NULL;
+    return (fielded && (place.line != EMBED_NULL) && !export_same(place.line, label)) ? label : EMBED_NULL;
 }
 
 // The words of the choice `row` side by side from the left of `rect` into `words`. A word that the dialog does not
@@ -166,9 +167,9 @@ static int export_words_laid(const SkeletonviewCtx *args, Rect rect, unsigned in
     {
         const unsigned int word = (at + REDDO2D_EXPORT_CURRENT) % R2D_SKELETON_EXPORT_WORDS;
         const char *const text = EMBED_CALL(r2d_skeleton_export.word, R2dSkeletonExportCfg, .at = row, .word = word);
-        const int wide = (text != NULL) ? export_word_width(args, text) : 0;
-        words[word] = (Rect){x, rect.y, wide, (text != NULL) ? rect.height : 0};
-        x += (text != NULL) ? (wide + gap) : 0;
+        const int wide = (text != EMBED_NULL) ? export_word_width(args, text) : 0;
+        words[word] = (Rect){x, rect.y, wide, (text != EMBED_NULL) ? rect.height : 0};
+        x += (text != EMBED_NULL) ? (wide + gap) : 0;
     }
     return x - rect.x - gap;
 }
@@ -180,7 +181,7 @@ static int export_choice_width(const SkeletonviewCtx *args, unsigned int row)
     for (unsigned int word = 0u; word < R2D_SKELETON_EXPORT_WORDS; word += 1u)
     {
         const char *const text = EMBED_CALL(r2d_skeleton_export.word, R2dSkeletonExportCfg, .at = row, .word = word);
-        const int wide = (text != NULL) ? export_word_width(args, text) : 0;
+        const int wide = (text != EMBED_NULL) ? export_word_width(args, text) : 0;
         most = (wide > most) ? wide : most;
     }
     return most;
@@ -217,7 +218,7 @@ static void export_lines_laid(const SkeletonviewCtx *args, const ExportSizes *si
     unsigned int rows[R2D_SKELETON_EXPORT_SHOWN];
     const unsigned int count = export_rows(args, rows);
     const int start = sizes->label + sizes->gap;
-    const char *line = NULL;
+    const char *line = EMBED_NULL;
     unsigned int group = 0u;
     int x = start;
     int y = 0;
@@ -236,7 +237,7 @@ static void export_lines_laid(const SkeletonviewCtx *args, const ExportSizes *si
         lines->rule = ruled ? (y + (sizes->high / 2)) : lines->rule;
         group = place.group;
         const char *const inner = export_inner(args, rows[at]);
-        const int named = (inner != NULL) ? export_word_width(args, inner) : 0;
+        const int named = (inner != EMBED_NULL) ? export_word_width(args, inner) : 0;
         const int wide = export_row_width(args, sizes, rows[at]);
         const int starts = !export_same(place.line, line);
         const int past = (x + named + wide) > width;
@@ -275,8 +276,8 @@ static void export_formats_laid(const ExportSizes *sizes, Rect area, Rect *forma
     int y = area.y;
     for (unsigned int format = 0u; format < REDDO2D_FORMATS; format += 1u)
     {
-        y += (s_export_heads[format] != NULL) ? sizes->step : 0;
-        const int named = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = format) != NULL;
+        y += (s_export_heads[format] != EMBED_NULL) ? sizes->step : 0;
+        const int named = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = format) != EMBED_NULL;
         formats[format] = named ? (Rect){area.x, y, area.width, sizes->high} : (Rect){0, 0, 0, 0};
         y += named ? sizes->step : 0;
     }
@@ -572,7 +573,7 @@ void skeletonview_setting_draw(const SkeletonviewCtx *args)
     }
     char text[EXPORT_BYTES];
     EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = text,
-               .room = sizeof(text));
+               .room = EMBED_SIZEOF(text));
     if (form == R2D_SKELETON_EXPORT_CHOICE)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = args->rect, .text = text,
@@ -620,7 +621,7 @@ static void export_words_draw(const SkeletonviewCtx *args, Rect rect, unsigned i
 static void export_name_draw(const SkeletonviewCtx *args, int x, Rect row, const char *name)
 {
     char text[EXPORT_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, name);
     mmgr_line_ch(&line, ':');
     (void)mmgr_line_finish(&line);
@@ -637,7 +638,7 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
     const Reddo2dExportSettings *const settings = args->shown->exporter.settings;
     const int gap = export_scaled(work, R2D_SKELETONVIEW_GAP);
     const char *const inner = export_inner(args, row);
-    if (inner != NULL)
+    if (inner != EMBED_NULL)
     {
         const int named = export_word_width(args, inner);
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
@@ -669,7 +670,7 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
     }
     char note[EXPORT_BYTES];
     EMBED_CALL(r2d_skeleton_export.note, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = note,
-               .room = sizeof(note));
+               .room = EMBED_SIZEOF(note));
     const Rect ground = args->laid->panes[R2D_SKELETON_PANE_EXPORT][0];
     export_text_draw(work, (Rect){beside.x, beside.y, ground.x + ground.width - beside.x, beside.height}, note,
                      work->palette->text_2);
@@ -686,7 +687,7 @@ static void export_rows_draw(const SkeletonviewCtx *args)
     const unsigned int kind = (exporter->settings->format <= REDDO2D_FORMAT_BINARY) ? 0u : (several ? 2u : 1u);
     unsigned int rows[R2D_SKELETON_EXPORT_SHOWN];
     const unsigned int count = export_rows(args, rows);
-    const char *line = NULL;
+    const char *line = EMBED_NULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const R2dSkeletonExportPlace place = export_place(rows[at]);
@@ -696,7 +697,7 @@ static void export_rows_draw(const SkeletonviewCtx *args)
                                           : EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = rows[at]);
         if ((place.foot == 0u) && !export_same(place.line, line))
         {
-            export_name_draw(args, output.x, rect, (place.line != NULL) ? place.line : label);
+            export_name_draw(args, output.x, rect, (place.line != EMBED_NULL) ? place.line : label);
         }
         line = place.line;
         if (!outputs)
@@ -751,12 +752,12 @@ static void export_formats_draw(const SkeletonviewCtx *args)
     {
         const Rect rect = parts[R2D_SKELETONVIEW_EXPORT_FORMAT + format];
         const char *const name = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = format);
-        if (s_export_heads[format] != NULL)
+        if (s_export_heads[format] != EMBED_NULL)
         {
             export_text_draw(work, (Rect){rect.x, rect.y - step, rect.width, rect.height}, s_export_heads[format],
                              palette->link);
         }
-        if (name != NULL)
+        if (name != EMBED_NULL)
         {
             EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect, .text = name,
                        .lit = (format == shown) ? 1ULL : 0ULL);

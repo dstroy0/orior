@@ -114,7 +114,7 @@ static int psd_source_part(const PsdImport *import, PsdPart *part)
     const Reddo2dSkeleton *const into = import->into;
     const char *const source = import->args->source;
     unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; (source != NULL) && (found == REDDO2D_NONE) && (at < into->count.psds); at += 1u)
+    for (unsigned int at = 0u; (source != EMBED_NULL) && (found == REDDO2D_NONE) && (at < into->count.psds); at += 1u)
     {
         found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = into->psds[at].path, .other = source,
                            .cap = REDDO2D_CHAIN_BYTES)
@@ -124,7 +124,7 @@ static int psd_source_part(const PsdImport *import, PsdPart *part)
     *part = (PsdPart){.line = into->bones[0].line, .kind = PSD_PART_SOURCE};
     if (found == REDDO2D_NONE)
     {
-        return source != NULL;
+        return source != EMBED_NULL;
     }
     Reddo2dPsdSettings old;
     const Reddo2dPsdSettings *const now = import->args->settings_read;
@@ -196,7 +196,7 @@ static unsigned int psd_parts_made(const PsdImport *import, PsdPart *parts)
         char chain[REDDO2D_CHAIN_BYTES];
         const unsigned int slot = psd_slot_put(import, at, chain);
         const unsigned int skin = psd_skin_found(import, at);
-        if ((slot == REDDO2D_NONE) && (psd_first(import, at, offsetof(Reddo2dPsdImage, slot)) == at))
+        if ((slot == REDDO2D_NONE) && (psd_first(import, at, EMBED_OFFSETOF(Reddo2dPsdImage, slot)) == at))
         {
             parts[count] = (PsdPart){.line = edit_slot_line(into), .kind = PSD_PART_SLOT, .at = at};
             count += 1u;
@@ -205,7 +205,7 @@ static unsigned int psd_parts_made(const PsdImport *import, PsdPart *parts)
         {
             count += psd_attachment_part(import, at, skin, slot, &parts[count]) ? 1u : 0u;
         }
-        else if (psd_first(import, at, offsetof(Reddo2dPsdImage, skin)) == at)
+        else if (psd_first(import, at, EMBED_OFFSETOF(Reddo2dPsdImage, skin)) == at)
         {
             // a new skin goes after the last one, and it has each of its images
             parts[count] =
@@ -252,8 +252,8 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
     const Reddo2dPsdImportCfg *const args = import->args;
     // the folder of the images, the PSD file, each bone, and for each image its slot and its attachment or its skin
     const embed_word room = 2u + import->set.bones_count + (2u * (embed_word)import->set.images_count);
-    PsdPart *const parts = g_platform_guard->temporary_buf_alloc(room * sizeof(PsdPart), args->owner);
-    if (parts == NULL)
+    PsdPart *const parts = g_platform_guard->temporary_buf_alloc(room * EMBED_SIZEOF(PsdPart), args->owner);
+    if (parts == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -265,9 +265,10 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
         g_platform_guard->buf_release(parts, args->owner);
         return REDDO2D_TABLE_FULL;
     }
-    unsigned int answer = (statement_sorted(parts, count, sizeof(PsdPart), psd_part_order, args->owner) != REDDO2D_NONE)
-                              ? REDDO2D_READ
-                              : REDDO2D_NO_CELL;
+    unsigned int answer =
+        (statement_sorted(parts, count, EMBED_SIZEOF(PsdPart), psd_part_order, args->owner) != REDDO2D_NONE)
+            ? REDDO2D_READ
+            : REDDO2D_NO_CELL;
     const char *const end = args->text + args->length;
     const char *from = args->text;
     unsigned int line = 1u;
@@ -277,7 +278,7 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
     {
         const char *const at = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = from,
                                           .end = end, .lines = parts[part].line - line);
-        const char *const start = (at != NULL) ? at : end;
+        const char *const start = (at != EMBED_NULL) ? at : end;
         // the lines between two parts go out again as they are
         const int between = part != 0u;
         // both places are in the text, and their distance fits a size
@@ -285,14 +286,14 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
         const int breaks = open && (start == end);
         if (!between)
         {
-            args->places_out[0] = ((at != NULL) && !breaks) ? parts[part].line : 0u;
+            args->places_out[0] = ((at != EMBED_NULL) && !breaks) ? parts[part].line : 0u;
         }
         mmgr_line_put(out, breaks ? "\n" : "");
         open = open && !breaks;
         answer = psd_part_put(import, &parts[part], out);
         const char *const after = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = start,
                                              .end = end, .lines = parts[part].out);
-        from = (after != NULL) ? after : end;
+        from = (after != EMBED_NULL) ? after : end;
         line = parts[part].line + parts[part].out;
         args->places_out[1] = (from != end) ? line : 0u;
     }

@@ -40,7 +40,7 @@ static void text_kept(char *out, unsigned long long capacity, const char *text, 
 
 static void notice_given(const NoticesCfg *args)
 {
-    text_kept(s_notice, sizeof(s_notice), args->text, CLI_UNITY_LENGTH(args->text));
+    text_kept(s_notice, EMBED_SIZEOF(s_notice), args->text, CLI_UNITY_LENGTH(args->text));
 }
 
 static const char *root_given(void)
@@ -56,11 +56,11 @@ static int print_given(const CliPrintTextOutCfg *args)
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
     }
     s_got = *args;
-    text_kept(s_goes, sizeof(s_goes), args->uri, CLI_UNITY_LENGTH(args->uri));
-    text_kept(s_pages, sizeof(s_pages), args->pages, CLI_UNITY_LENGTH(args->pages));
-    text_kept(s_path, sizeof(s_path), args->path, CLI_UNITY_LENGTH(args->path));
-    text_kept(s_text, sizeof(s_text), args->text, args->size);
-    text_kept(s_paper, sizeof(s_paper), args->paper, CLI_UNITY_LENGTH(args->paper));
+    text_kept(s_goes, EMBED_SIZEOF(s_goes), args->uri, CLI_UNITY_LENGTH(args->uri));
+    text_kept(s_pages, EMBED_SIZEOF(s_pages), args->pages, CLI_UNITY_LENGTH(args->pages));
+    text_kept(s_path, EMBED_SIZEOF(s_path), args->path, CLI_UNITY_LENGTH(args->path));
+    text_kept(s_text, EMBED_SIZEOF(s_text), args->text, args->size);
+    text_kept(s_paper, EMBED_SIZEOF(s_paper), args->paper, CLI_UNITY_LENGTH(args->paper));
     mmgr_line_put(args->err_msg, s_why);
     return s_works;
 }
@@ -115,7 +115,7 @@ void setUp(void)
 {
     cli_unity_begun();
     views_ended();
-    memor.set(&(MemoriaCfg){.dst = &s_form, .val = 0, .bytes = sizeof(s_form)});
+    memor.set(&(MemoriaCfg){.dst = &s_form, .val = 0, .bytes = EMBED_SIZEOF(s_form)});
     s_form.paper = s_papers[0];
     s_offered[0] = '\0';
     (void)cli_view_commands_over_taken();
@@ -141,9 +141,9 @@ void tearDown(void)
 static void displayed(const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, name, "one\n");
-    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, NULL, &err_msg) >= 0, name);
+    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, EMBED_NULL, &err_msg) >= 0, name);
 }
 
 // the command `name` run: what it gave, -1 where the module has no command of the name
@@ -302,7 +302,7 @@ void test_a_text_erases_by_the_character_and_refuses_what_does_not_fit(void)
     cli_print_form_erased(CLI_PRINT_FORM_PAGES);
     TEST_ASSERT_EQUAL_UINT64(0ULL, cli_print_form()->length[CLI_PRINT_FORM_PAGES]);
     static char s_long[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = sizeof(s_long)});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = EMBED_SIZEOF(s_long)});
     TEST_ASSERT_EQUAL_INT(0, cli_print_form_typed(CLI_PRINT_FORM_PATH, s_long, PATH_MAX_LEN));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     TEST_ASSERT_EQUAL_STRING("", cli_print_form()->text[CLI_PRINT_FORM_PATH]);

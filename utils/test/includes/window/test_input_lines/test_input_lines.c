@@ -31,26 +31,26 @@ static unsigned long long line_read(const char *text, unsigned long long size, u
 void test_an_input_written_reads_back(void)
 {
     static const char s_typed[] = "a\\b\nc";
-    VerbaLinea put = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea put = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     input_line_put(
-        &(InputLineCfg){.put = &put, .type = INPUT_LINE_TEXT, .text = s_typed, .size = sizeof(s_typed) - 1u});
+        &(InputLineCfg){.put = &put, .type = INPUT_LINE_TEXT, .text = s_typed, .size = EMBED_SIZEOF(s_typed) - 1u});
     input_line_put(&(InputLineCfg){.put = &put, .type = INPUT_LINE_KEY, .text = "Enter", .size = 5ULL});
     const unsigned long long size = mmgr_line_finish(&put);
     TEST_ASSERT_EQUAL_STRING("text a\\\\b\\nc\nkey Enter\n", s_text);
-    const unsigned long long next = line_read(s_text, size, sizeof(s_out));
+    const unsigned long long next = line_read(s_text, size, EMBED_SIZEOF(s_out));
     TEST_ASSERT_EQUAL_UINT(INPUT_LINE_TEXT, s_line.type);
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_typed) - 1u, s_line.length);
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_typed) - 1u, s_line.length);
     TEST_ASSERT_EQUAL_STRING(s_typed, s_out);
-    TEST_ASSERT_EQUAL_UINT64(size, next + line_read(s_text + next, size - next, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_UINT64(size, next + line_read(s_text + next, size - next, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(INPUT_LINE_KEY, s_line.type);
     TEST_ASSERT_EQUAL_STRING("Enter", s_out);
 }
 
 void test_a_line_of_no_type_is_passed(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(6ULL, line_read("wheel\nkey A\n", 12ULL, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_UINT64(6ULL, line_read("wheel\nkey A\n", 12ULL, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(INPUT_LINE_NONE, s_line.type);
-    TEST_ASSERT_EQUAL_UINT64(1ULL, line_read("\nkey A\n", 7ULL, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, line_read("\nkey A\n", 7ULL, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(INPUT_LINE_NONE, s_line.type);
 }
 

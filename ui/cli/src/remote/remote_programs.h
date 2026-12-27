@@ -33,8 +33,8 @@ typedef struct CliRemoteProgramsCfg CliRemoteProgramsCfg;
 #define CLI_REMOTE_TREE_STOP 4u
 #define CLI_REMOTE_HANG_UP 5u
 
-// The link of the near end given to the programs, or NULL where the mode ends. Every call here and every step of the
-// link runs on the mode's thread
+// The link of the near end given to the programs, or EMBED_NULL where the mode ends. Every call here and every step of
+// the link runs on the mode's thread
 void cli_remote_programs_linked(const CliRemoteProgramsCfg *args);
 // 1 where the near end has a link for its starts
 int cli_remote_programs_on(void);

@@ -32,7 +32,8 @@ static char s_run_path[CLI_DISASM_PATH_TEXT];
 
 void cli_disasm_steps_begin(void)
 {
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path, .size = sizeof(s_run_path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path,
+               .size = EMBED_SIZEOF(s_run_path));
 }
 
 // the words begun anew
@@ -41,7 +42,7 @@ static void verify_words_begin(void)
     s_words.count = 0u;
     s_words.used = 0u;
     s_words.full = 0;
-    s_words.word_text[0] = NULL;
+    s_words.word_text[0] = EMBED_NULL;
 }
 
 typedef struct
@@ -57,7 +58,7 @@ typedef struct
     unsigned int capacity;
 } DisasmVerifyStepsCtx;
 // a program run in `folder` with the toolchains' PATH and `settings` besides, within `patience` ms. What it gave, or
-// NULL with why. The call reports a program that ends with a code other than 0, with its errors' first bytes
+// EMBED_NULL with why. The call reports a program that ends with a code other than 0, with its errors' first bytes
 EMBED_INLINE RunResult *verify_run(const DisasmVerifyStepsCtx *args)
 {
     const char *folder = args->folder;
@@ -66,11 +67,11 @@ EMBED_INLINE RunResult *verify_run(const DisasmVerifyStepsCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     RunResult *const run_result = run_result_alloc();
     if (!EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = s_words.word_text, .folder = folder,
-                    .settings = settings, .count = count, .input = NULL, .length = 0ULL,
+                    .settings = settings, .count = count, .input = EMBED_NULL, .length = 0ULL,
                     .milliseconds_u64 = args->patience, .run_result = run_result, .err_msg = err_msg))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
-        return NULL;
+        return EMBED_NULL;
     }
     if (run_result->code != 0)
     {
@@ -87,7 +88,7 @@ EMBED_INLINE RunResult *verify_run(const DisasmVerifyStepsCtx *args)
             .number_count = 1u});
         mmgr_line_put_n(err_msg, run_result->err, (run_result->err_size < 600ULL) ? run_result->err_size : 600ULL);
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
-        return NULL;
+        return EMBED_NULL;
     }
     return run_result;
 }
@@ -98,7 +99,7 @@ int cli_disasm_adjacent(const CliDisasmVerifyPathCfg *args)
     char *path = args->path;
     char folder[PATH_MAX_LEN];
     unsigned int count = 0u;
-    while (names[count] != NULL)
+    while (names[count] != EMBED_NULL)
     {
         count += 1u;
     }
@@ -123,7 +124,7 @@ int cli_disasm_build(const CliDisasmVerifyCompilerCfg *args)
     char script[PATH_MAX_LEN];
     if (!EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = err_msg) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = script,
-                    .parts = (const char *const[]){args->top, "/ui/cli/build.sh", NULL}))
+                    .parts = (const char *const[]){args->top, "/ui/cli/build.sh", EMBED_NULL}))
     {
         return 0;
     }
@@ -136,7 +137,7 @@ int cli_disasm_build(const CliDisasmVerifyCompilerCfg *args)
     RunResult *const run_result =
         EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = args->top, .settings = settings, .count = 2u,
                    .patience = CLI_DISASM_BUILD_PATIENCE, .err_msg = err_msg);
-    if (run_result == NULL)
+    if (run_result == EMBED_NULL)
     {
         return 0;
     }
@@ -167,9 +168,10 @@ int cli_disasm_lifted(const CliDisasmVerifyIrCfg *args)
                    .word_text = args->ir);
     }
     const PlatformSetting settings[1] = {{"PATH", s_run_path}};
-    RunResult *const run_result = EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = NULL, .settings = settings,
-                                             .count = 1u, .patience = CLI_DISASM_READ_PATIENCE, .err_msg = err_msg);
-    if (run_result == NULL)
+    RunResult *const run_result =
+        EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = EMBED_NULL, .settings = settings, .count = 1u,
+                   .patience = CLI_DISASM_READ_PATIENCE, .err_msg = err_msg);
+    if (run_result == EMBED_NULL)
     {
         return 0;
     }
@@ -189,7 +191,7 @@ int cli_disasm_lifted(const CliDisasmVerifyIrCfg *args)
 }
 
 // the functions GNU's list `text`, `size` bytes, names, each line of a `T` symbol, into `names` up to `capacity`, or
-// counted alone with `names` NULL: how many
+// counted alone with `names` EMBED_NULL: how many
 EMBED_INLINE unsigned int verify_listed_functions(const DisasmVerifyStepsCtx *args)
 {
     unsigned int count = 0u;
@@ -201,13 +203,13 @@ EMBED_INLINE unsigned int verify_listed_functions(const DisasmVerifyStepsCtx *ar
                                                              .text = args->text + at, .at = end - at, .set = " \t");
         const int function =
             ((end - word_text) > 0ULL) && ((end - word_text) < NAME_MAX_LEN) && (args->text[at] == 'T');
-        if (function && (args->names != NULL) && (count < args->capacity))
+        if (function && (args->names != EMBED_NULL) && (count < args->capacity))
         {
             memor.cpy(
                 &(MemoriaCfg){.dst = args->names[count], .src = args->text + word_text, .bytes = end - word_text});
             args->names[count][end - word_text] = '\0';
         }
-        count += (function && ((args->names == NULL) || (count < args->capacity))) ? 1u : 0u;
+        count += (function && ((args->names == EMBED_NULL) || (count < args->capacity))) ? 1u : 0u;
         at = end + 1ULL;
     }
     return count;
@@ -219,7 +221,7 @@ unsigned int cli_disasm_functions(const CliDisasmVerifyIrCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->ir,
                                                  .size_pointer = &size, .owner = g_programs_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "disasm-verify-steps.not-written-lifter",
                                                .out = err_msg,
@@ -254,9 +256,10 @@ unsigned int cli_disasm_symbols(const CliDisasmVerifyCountErrMsgListerCfg *args)
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
                .word_text = args->program);
     const PlatformSetting settings[1] = {{"PATH", s_run_path}};
-    RunResult *const run_result = EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = NULL, .settings = settings,
-                                             .count = 1u, .patience = CLI_DISASM_READ_PATIENCE, .err_msg = err_msg);
-    if (run_result == NULL)
+    RunResult *const run_result =
+        EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = EMBED_NULL, .settings = settings, .count = 1u,
+                   .patience = CLI_DISASM_READ_PATIENCE, .err_msg = err_msg);
+    if (run_result == EMBED_NULL)
     {
         return 0u;
     }
@@ -286,10 +289,10 @@ RunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     const unsigned long long list_bytes =
         (((unsigned long long)count + 1ULL) * (NAME_MAX_LEN + 1ULL)) + CLI_DISASM_LIST_FLAG;
     char *const symbol_list = g_platform_guard->temporary_buf_alloc(list_bytes, g_programs_owner);
-    if (symbol_list == NULL)
+    if (symbol_list == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("disasm-verify-steps.not-enough-memory-symbol"));
-        return NULL;
+        return EMBED_NULL;
     }
     VerbaLinea list_entries = {symbol_list, list_bytes, 0ULL};
     mmgr_line_put(&list_entries, "--disassemble-symbols=");
@@ -309,7 +312,7 @@ RunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     {                                     // GCOVR_EXCL_START
         mmgr_line_put(err_msg, command_line_message("disasm-verify-steps.symbols-do-not-fit"));
         g_platform_guard->buf_release(symbol_list, g_programs_owner);
-        return NULL;
+        return EMBED_NULL;
     } // GCOVR_EXCL_STOP
     verify_words_begin();
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
@@ -324,9 +327,10 @@ RunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     // the words copy the list: its cell goes back before the run
     g_platform_guard->buf_release(symbol_list, g_programs_owner);
     const PlatformSetting settings[1] = {{"PATH", s_run_path}};
-    RunResult *const run_result = EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = NULL, .settings = settings,
-                                             .count = 1u, .patience = CLI_DISASM_READ_PATIENCE, .err_msg = err_msg);
-    if (run_result != NULL)
+    RunResult *const run_result =
+        EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = EMBED_NULL, .settings = settings, .count = 1u,
+                   .patience = CLI_DISASM_READ_PATIENCE, .err_msg = err_msg);
+    if (run_result != EMBED_NULL)
     {
         (void)EMBED_CALL(path_bytes_internal.private_file_write, PathBytesCtx, .path = args->into,
                          .bytes = run_result->out, .size = run_result->out_size);
@@ -345,31 +349,32 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     char script[PATH_MAX_LEN];
     char names[PATH_MAX_LEN];
     char project[PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = source,
-                    .parts = (const char *const[]){args->top, "/ui/plugins/ghidra/FunctionsDisassembled.java", NULL}) ||
+    if (!EMBED_CALL(
+            cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = source,
+            .parts = (const char *const[]){args->top, "/ui/plugins/ghidra/FunctionsDisassembled.java", EMBED_NULL}) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = scripts,
-                    .parts = (const char *const[]){folder, "/ghidra_scripts", NULL}) ||
+                    .parts = (const char *const[]){folder, "/ghidra_scripts", EMBED_NULL}) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = script,
-                    .parts = (const char *const[]){folder, "/ghidra_scripts/FunctionsDisassembled.java", NULL}) ||
+                    .parts = (const char *const[]){folder, "/ghidra_scripts/FunctionsDisassembled.java", EMBED_NULL}) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = names,
-                    .parts = (const char *const[]){folder, "/functions.txt", NULL}) ||
+                    .parts = (const char *const[]){folder, "/functions.txt", EMBED_NULL}) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = project,
-                    .parts = (const char *const[]){folder, "/ghidra_project", NULL}))
+                    .parts = (const char *const[]){folder, "/ghidra_project", EMBED_NULL}))
     {
         mmgr_line_put(err_msg, command_line_message("disasm-verify-steps.loop-s-paths-do"));
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long script_size = 0ULL;
     const unsigned char *const script_text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = source,
                                                         .size_pointer = &script_size, .owner = g_programs_owner);
-    if (script_text == NULL)
+    if (script_text == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-read",
                                                .out = err_msg,
                                                .names = (const char *const[]){"source"},
                                                .values = (const char *const[]){source},
                                                .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     const int made = EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = scripts) &&
                      EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = project) &&
@@ -379,10 +384,10 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     // the symbols' names a line each, in a cell of the call sized to them
     const unsigned long long names_bytes = ((unsigned long long)count + 1ULL) * (NAME_MAX_LEN + 1ULL);
     char *const names_text = g_platform_guard->temporary_buf_alloc(names_bytes, g_programs_owner);
-    if (names_text == NULL)
+    if (names_text == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("disasm-verify-steps.not-enough-memory-name"));
-        return NULL;
+        return EMBED_NULL;
     }
     VerbaLinea list_entries = {names_text, names_bytes, 0ULL};
     for (unsigned int each = 0u; each < count; each += 1u)
@@ -406,7 +411,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
                                                .names = (const char *const[]){"folder"},
                                                .values = (const char *const[]){folder},
                                                .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     verify_words_begin();
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
@@ -418,7 +423,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
                .word_text = "-import");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
                .word_text = args->program);
-    for (unsigned int each = 0u; args->loader[each] != NULL; each += 1u)
+    for (unsigned int each = 0u; args->loader[each] != EMBED_NULL; each += 1u)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
                    .word_text = args->loader[each]);
@@ -445,14 +450,14 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     const PlatformSetting settings[1] = {{"PATH", s_run_path}};
     RunResult *const run_result = EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = folder, .settings = settings,
                                              .count = 1u, .patience = CLI_DISASM_GHIDRA_PATIENCE, .err_msg = err_msg);
-    if (run_result == NULL)
+    if (run_result == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->into,
                                                  .size_pointer = size, .owner = g_programs_owner);
-    if ((text == NULL) || (*size == 0ULL))
+    if ((text == EMBED_NULL) || (*size == 0ULL))
     {
         g_platform_guard->buf_release((void *)(embed_word)text, g_programs_owner);
         command_line_message_put(&(MessageCfg){.id = "disasm-verify-steps.ghidra-s-script-wrote",
@@ -460,7 +465,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
                                                .names = (const char *const[]){"into"},
                                                .values = (const char *const[]){args->into},
                                                .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     return text;
 }
@@ -473,9 +478,9 @@ int cli_disasm_execute(const CliDisasmVerifyCountErrMsgCfg *args)
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words, .word_text = "help");
     const PlatformSetting settings[1] = {{"PATH", s_run_path}};
     RunResult *const run_result =
-        EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = NULL, .settings = settings, .count = 1u,
+        EMBED_CALL(verify_run, DisasmVerifyStepsCtx, .folder = EMBED_NULL, .settings = settings, .count = 1u,
                    .patience = CLI_DISASM_READ_PATIENCE, .err_msg = args->err_msg);
-    if (run_result == NULL)
+    if (run_result == EMBED_NULL)
     {
         return 0;
     }

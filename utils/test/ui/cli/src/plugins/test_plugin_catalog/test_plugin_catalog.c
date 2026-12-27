@@ -30,12 +30,12 @@ static char s_error[256];
 static unsigned int tree_read(const char *text, unsigned long long size)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
-               .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
-               .text_max = sizeof(s_text));
-    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
-                      .text = text, .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]),
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = s_node,
+               .nodes_max = EMBED_SIZEOF(s_node) / EMBED_SIZEOF(s_node[0]), .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json, .text = text,
+                      .size = size, .tokens = s_token, .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]),
                       .err_msg = &err_msg);
 }
 
@@ -54,26 +54,26 @@ void test_a_catalog_entry_is_checked_field_by_field(void)
     static const char s_bad_text[] = "{\"id\": 3}";
     static const char s_bad_list[] = "{\"id\": \"x\", \"reads\": \"a\"}";
     static const char s_not_object[] = "[1]";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
-                                .entry_u32 = tree_read(s_good, sizeof(s_good) - 1u), .where = "entries[0]",
+                                .entry_u32 = tree_read(s_good, EMBED_SIZEOF(s_good) - 1u), .where = "entries[0]",
                                 .err_msg = &err_msg));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
-                                 .entry_u32 = tree_read(s_bad_text, sizeof(s_bad_text) - 1u), .where = "entries[1]",
-                                 .err_msg = &err_msg));
+                                 .entry_u32 = tree_read(s_bad_text, EMBED_SIZEOF(s_bad_text) - 1u),
+                                 .where = "entries[1]", .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("entries[1]: invalid type: ", s_error);
     CLI_TEST_ASSERT_CONTAINS("expected a string", s_error);
     err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
-                                 .entry_u32 = tree_read(s_bad_list, sizeof(s_bad_list) - 1u), .where = "entries[2]",
-                                 .err_msg = &err_msg));
+                                 .entry_u32 = tree_read(s_bad_list, EMBED_SIZEOF(s_bad_list) - 1u),
+                                 .where = "entries[2]", .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("expected a sequence", s_error);
     err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
-                                 .entry_u32 = tree_read(s_not_object, sizeof(s_not_object) - 1u), .where = "entries[3]",
-                                 .err_msg = &err_msg));
+                                 .entry_u32 = tree_read(s_not_object, EMBED_SIZEOF(s_not_object) - 1u),
+                                 .where = "entries[3]", .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("expected struct Entry", s_error);
 }

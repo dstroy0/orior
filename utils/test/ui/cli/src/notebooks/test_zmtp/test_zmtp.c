@@ -59,7 +59,7 @@ static int write_given(const BytesSizeCtx *args)
     {
         return 0;
     }
-    TEST_ASSERT_TRUE((s_out_size + args->size) <= sizeof(s_out));
+    TEST_ASSERT_TRUE((s_out_size + args->size) <= EMBED_SIZEOF(s_out));
     memor.cpy(&(MemoriaCfg){.dst = s_out + s_out_size, .src = args->bytes, .bytes = (embed_word)args->size});
     s_out_size += args->size;
     return 1;
@@ -89,7 +89,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const SizeBytesNs s_test_read = {.socket_read = read_given};
@@ -115,7 +115,7 @@ static Socket s_socket;
 // `size` bytes put after the bytes the socket gives
 static void in_put(const void *bytes, unsigned long long size)
 {
-    TEST_ASSERT_TRUE((s_in_size + size) <= sizeof(s_in));
+    TEST_ASSERT_TRUE((s_in_size + size) <= EMBED_SIZEOF(s_in));
     memor.cpy(&(MemoriaCfg){.dst = s_in + s_in_size, .src = bytes, .bytes = (embed_word)size});
     s_in_size += size;
 }
@@ -148,12 +148,12 @@ static void frame_in(unsigned int flags, const void *body, unsigned long long si
 static void greeting_in(unsigned char first, unsigned char tenth, unsigned char version, const char *mechanism)
 {
     unsigned char greeting[64];
-    memor.set(&(MemoriaCfg){.dst = greeting, .val = 0, .bytes = sizeof(greeting)});
+    memor.set(&(MemoriaCfg){.dst = greeting, .val = 0, .bytes = EMBED_SIZEOF(greeting)});
     greeting[0] = first;
     greeting[9] = tenth;
     greeting[10] = version;
     memor.cpy(&(MemoriaCfg){.dst = &greeting[12], .src = mechanism, .bytes = CLI_UNITY_LENGTH(mechanism)});
-    in_put(greeting, sizeof(greeting));
+    in_put(greeting, EMBED_SIZEOF(greeting));
 }
 
 static int connected(const char *type)
@@ -171,7 +171,7 @@ static const char *said(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_why[0] = '\0';
     s_in_size = 0ULL;
     s_in_at = 0ULL;
@@ -215,8 +215,8 @@ void test_a_message_is_written_whole_as_the_wire_carries_it(void)
 void test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes(void)
 {
     static unsigned char s_body[300];
-    memor.set(&(MemoriaCfg){.dst = s_body, .val = 'x', .bytes = sizeof(s_body)});
-    const ZmtpFrame frame = {s_body, sizeof(s_body)};
+    memor.set(&(MemoriaCfg){.dst = s_body, .val = 'x', .bytes = EMBED_SIZEOF(s_body)});
+    const ZmtpFrame frame = {s_body, EMBED_SIZEOF(s_body)};
     TEST_ASSERT_TRUE(
         EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket, .frames = &frame, .count = 1u));
     TEST_ASSERT_EQUAL_UINT64(309ULL, s_out_size);
@@ -246,7 +246,7 @@ static ZmtpFrame s_frames[4];
 static unsigned int received(unsigned int max)
 {
     return EMBED_CALL(zmtp_socket.receive, ZmtpSocketCfg, .socket = &s_socket, .capacity = s_capacity,
-                      .capacity_bytes = sizeof(s_capacity), .frames_out = s_frames, .max = max);
+                      .capacity_bytes = EMBED_SIZEOF(s_capacity), .frames_out = s_frames, .max = max);
 }
 
 void test_a_message_of_frames_reads_each_and_passes_over_commands(void)
@@ -273,9 +273,9 @@ void test_frames_past_the_max_are_read_and_not_kept(void)
 void test_a_message_past_the_capacity_is_passed_over_for_the_next(void)
 {
     static unsigned char s_big[5000];
-    memor.set(&(MemoriaCfg){.dst = s_big, .val = 'b', .bytes = sizeof(s_big)});
+    memor.set(&(MemoriaCfg){.dst = s_big, .val = 'b', .bytes = EMBED_SIZEOF(s_big)});
     frame_in(CLI_ZMTP_MORE, "a", 1ULL, 0);
-    frame_in(CLI_ZMTP_MORE, s_big, sizeof(s_big), 1);
+    frame_in(CLI_ZMTP_MORE, s_big, EMBED_SIZEOF(s_big), 1);
     frame_in(0u, "c", 1ULL, 0);
     frame_in(0u, "next", 4ULL, 0);
     TEST_ASSERT_EQUAL_UINT(1u, received(4u));
@@ -301,7 +301,7 @@ void test_a_read_that_fails_reads_no_message(void)
     TEST_ASSERT_EQUAL_UINT(0u, received(4u));
     s_in_size = 0ULL;
     s_in_at = 0ULL;
-    frame_in(0u, s_big, sizeof(s_big), 1);
+    frame_in(0u, s_big, EMBED_SIZEOF(s_big), 1);
     s_in_size -= 10ULL;
     TEST_ASSERT_EQUAL_UINT(0u, received(4u));
 }
@@ -349,7 +349,7 @@ void test_a_greeting_not_written_or_read_says_so(void)
     TEST_ASSERT_FALSE(connected("REQ"));
     TEST_ASSERT_EQUAL_STRING("the kernel's greeting was not read", said());
     TEST_ASSERT_TRUE(s_closed);
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_write_fails = 0u;
     TEST_ASSERT_FALSE(connected("REQ"));
     TEST_ASSERT_EQUAL_STRING("the kernel's greeting was not read", said());
@@ -362,7 +362,7 @@ void test_a_peer_of_no_zmtp_three_is_refused(void)
     {
         s_in_size = 0ULL;
         s_in_at = 0ULL;
-        s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+        s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
         greeting_in(s_firsts[at][0], s_firsts[at][1], s_firsts[at][2], "NULL");
         TEST_ASSERT_FALSE(connected("REQ"));
         TEST_ASSERT_EQUAL_STRING("the peer uses no ZMTP 3", said());
@@ -376,7 +376,7 @@ void test_a_peer_of_another_mechanism_is_refused_by_its_name(void)
     TEST_ASSERT_EQUAL_STRING("The peer requested the CURVE security mechanism. impero supports only NULL", said());
     s_in_size = 0ULL;
     s_in_at = 0ULL;
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     greeting_in(0xffu, 0x7fu, 3u, "MECHANISMNAMEOFTWENTY");
     TEST_ASSERT_FALSE(connected("REQ"));
     TEST_ASSERT_EQUAL_STRING(
@@ -392,7 +392,7 @@ void test_a_peer_that_answers_with_no_ready_is_refused(void)
         s_in_at = 0ULL;
         s_writes = 0u;
         s_write_fails = (at < 2u) ? (at + 2u) : 0u;
-        s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+        s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
         greeting_in(0xffu, 0x7fu, 3u, "NULL");
         if (at == 3u)
         {

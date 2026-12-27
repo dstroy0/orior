@@ -19,17 +19,17 @@ int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right)
         same = same && (left->in_limbs[member] == right->in_limbs[member]);
     }
     same = same && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->step_table, .other = right->step_table,
-                               .bytes = (embed_word)left->steps * sizeof(DeviceRecordStep)) == 0);
+                               .bytes = (embed_word)left->steps * EMBED_SIZEOF(DeviceRecordStep)) == 0);
     return same && ((left->table_word_count == 0ULL) ||
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->table_values, .other = right->table_values,
-                                .bytes = (embed_word)left->table_word_count * sizeof(unsigned int)) == 0));
+                                .bytes = (embed_word)left->table_word_count * EMBED_SIZEOF(unsigned int)) == 0));
 }
 
 int layout_device_agrees(const LayoutRequest *request, EngineRecordLayout *layout, int report)
 {
     EngineRecordLayout device_layout{};
     char error_text[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     const int arranged = layout_device(request, &device_layout, &error);
     (void)mmgr_line_finish(&error);
     if (arranged == 0)
@@ -208,10 +208,10 @@ PLATFORM_DEVICE_KERNEL(codegen_device_left, const unsigned int *summary, unsigne
 // and the end follow. The scratch of a construct goes on from where each bank is.
 //
 // The call takes those from `first` to `last` of that order, in one thread, and goes on from the lane that `lane_out`
-// holds. Where `items` is NULL it counts them, and arranges the count of each part in `parts`. Otherwise it writes them
-// from `items` where `parts` puts each. The item of the header, which the assembly printer takes whole, goes where the
-// note goes. The lane stays in `lane_out` for the forms that the call decides after. `states` is the states of the
-// split body, 0 where the schedule does not split it
+// holds. Where `items` is EMBED_NULL it counts them, and arranges the count of each part in `parts`. Otherwise it
+// writes them from `items` where `parts` puts each. The item of the header, which the assembly printer takes whole,
+// goes where the note goes. The lane stays in `lane_out` for the forms that the call decides after. `states` is the
+// states of the split body, 0 where the schedule does not split it
 PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsigned int *errors, unsigned int *summary,
                        MachineFunction *lane_out, unsigned int atoms, unsigned int places, unsigned int first,
                        unsigned int last, int scheduled, unsigned int states, CodegenParts *parts, MachineInstr *items)
@@ -228,8 +228,8 @@ PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsig
     for (unsigned int decided = first; decided < last; decided += 1u)
     {
         const unsigned int part = order[decided];
-        lane.items = (items != NULL) ? &items[parts->at[part]] : NULL;
-        lane.capacity = (items != NULL) ? parts->count[part] : 0ULL;
+        lane.items = (items != EMBED_NULL) ? &items[parts->at[part]] : EMBED_NULL;
+        lane.capacity = (items != EMBED_NULL) ? parts->count[part] : 0ULL;
         lane.count = 0ULL;
         if (part == CODEGEN_NOTE)
         {
@@ -259,12 +259,12 @@ PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsig
         {
             codegen_end(&lane);
         }
-        if (items == NULL)
+        if (items == EMBED_NULL)
         {
             parts->count[part] = lane.count;
         }
     }
-    if ((items != NULL) && (first == 0u))
+    if ((items != EMBED_NULL) && (first == 0u))
     {
         MachineInstr *const header = &items[parts->at[CODEGEN_HEADER]];
         const MachineOperand none = codegen_zero();
@@ -278,11 +278,11 @@ PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsig
         header->scratch[1] = 0u;
         header->scratch[2] = 0u;
     }
-    if (items != NULL)
+    if (items != EMBED_NULL)
     {
         summary[CODEGEN_BROKEN] |= lane.broken;
-        lane.program = NULL;
-        lane.items = NULL;
+        lane.program = EMBED_NULL;
+        lane.items = EMBED_NULL;
         lane.capacity = 0ULL;
         lane.count = 0ULL;
         *lane_out = lane;
@@ -292,9 +292,9 @@ PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsig
 
 // The body split into states, in one thread, from the lane that `lane_out` holds. The forms of the body are
 // `body_count` forms from `body`, in the order that they run: the opening, the steps and the close. The call arranges
-// them into the schedule (codegen_schedule_instr), as the lane of the host splits them. Where `items` is NULL it counts
-// them. Otherwise it writes them there, and the lane stays in `lane_out` for the forms that the call decides after.
-// `ended` holds how the call split the body
+// them into the schedule (codegen_schedule_instr), as the lane of the host splits them. Where `items` is EMBED_NULL it
+// counts them. Otherwise it writes them there, and the lane stays in `lane_out` for the forms that the call decides
+// after. `ended` holds how the call split the body
 PLATFORM_DEVICE_KERNEL(codegen_schedule, IrProgram program, unsigned int *summary, MachineFunction *lane_out,
                        Schedule schedule, unsigned int writes, unsigned int ports, const MachineInstr *body,
                        unsigned long long body_count, unsigned long long capacity, MachineInstr *items,
@@ -308,7 +308,7 @@ PLATFORM_DEVICE_KERNEL(codegen_schedule, IrProgram program, unsigned int *summar
     MachineFunction lane = *lane_out;
     lane.program = &program;
     lane.items = items;
-    lane.capacity = (items != NULL) ? capacity : 0ULL;
+    lane.capacity = (items != EMBED_NULL) ? capacity : 0ULL;
     lane.count = 0ULL;
     codegen_schedule_open(&lane, &schedule, writes, ports);
     for (unsigned long long at = 0ULL; at < body_count; at += 1ULL)
@@ -320,11 +320,11 @@ PLATFORM_DEVICE_KERNEL(codegen_schedule, IrProgram program, unsigned int *summar
     ended->states = schedule.state;
     ended->max = schedule.max;
     ended->over = schedule.over;
-    if (items != NULL)
+    if (items != EMBED_NULL)
     {
         summary[CODEGEN_BROKEN] |= lane.broken;
-        lane.program = NULL;
-        lane.items = NULL;
+        lane.program = EMBED_NULL;
+        lane.items = EMBED_NULL;
         lane.capacity = 0ULL;
         lane.count = 0ULL;
         *lane_out = lane;

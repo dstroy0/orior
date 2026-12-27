@@ -14,7 +14,7 @@ typedef struct FloatedRasterCfg FloatedRasterCfg;
 // as the window does, because the system shows them again each time that it paints. 1, or 0 with the size as it was
 // where the block has no room or the size passes the room
 int floated_raster_fit(const FloatedRasterCfg *args);
-// The raster of the floated window. The window draws into it. Its pixels are NULL until the first fit
+// The raster of the floated window. The window draws into it. Its pixels are EMBED_NULL until the first fit
 Raster *floated_raster_raster(const FloatedRasterCfg *args);
 // The raster is empty. The call gives no pages back: the window gives its block back whole
 void floated_raster_reset(const FloatedRasterCfg *args);

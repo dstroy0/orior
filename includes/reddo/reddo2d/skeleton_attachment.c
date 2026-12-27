@@ -27,7 +27,7 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *w
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dAttachment *const attachment = &skeleton->attachments[skeleton->count.attachments];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment, .val = 0, .bytes = sizeof(*attachment));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment, .val = 0, .bytes = EMBED_SIZEOF(*attachment));
     unsigned int answer = statement_named(words, count, attachment->name);
     answer = ((answer == REDDO2D_READ) && (count < 3u)) ? REDDO2D_WORD_COUNT : answer;
     answer = (answer == REDDO2D_READ)
@@ -63,7 +63,7 @@ unsigned int skeleton_placeholder_read(SkeletonRead *read, const StatementWord *
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dAttachment *const attachment = &skeleton->attachments[skeleton->count.attachments];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment, .val = 0, .bytes = sizeof(*attachment));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment, .val = 0, .bytes = EMBED_SIZEOF(*attachment));
     const unsigned int answer = (count != 2u) ? REDDO2D_WORD_COUNT : statement_named(words, count, attachment->name);
     if (answer != REDDO2D_READ)
     {
@@ -90,7 +90,7 @@ static unsigned int skeleton_shape_read(SkeletonRead *read, const StatementWord 
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dShape *const shape = &skeleton->shapes[skeleton->count.shapes];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = shape, .val = 0, .bytes = sizeof(*shape));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = shape, .val = 0, .bytes = EMBED_SIZEOF(*shape));
     shape->kind = kind;
     shape->color = 0x000000ffu;
     shape->line = read->line;

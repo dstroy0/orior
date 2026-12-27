@@ -470,7 +470,7 @@ static unsigned long long check_frame(const CheckCase *one, const unsigned int *
     {
         table[4u + 1u + 16u + category] = (unsigned char)category;
     }
-    check_bytes(&bits, table, sizeof(table));
+    check_bytes(&bits, table, EMBED_SIZEOF(table));
     const unsigned int frame_width = columns / components;
     unsigned char frame[4u + 6u + 6u] = {0xFFu,
                                          0xC3u,
@@ -489,8 +489,8 @@ static unsigned long long check_frame(const CheckCase *one, const unsigned int *
                                          0x11u,
                                          0u};
     check_bytes(&bits, frame, 10u + (3u * components));
-    unsigned char scan[4u + 1u + 4u + 3u] = {0xFFu, 0xDAu, 0u, (unsigned char)(6u + (2u * components)),
-                                             (unsigned char)components, 1u, 0u, 2u, 0u};
+    unsigned char scan[4u + 1u + 4u + 3u] = {
+        0xFFu, 0xDAu, 0u, (unsigned char)(6u + (2u * components)), (unsigned char)components, 1u, 0u, 2u, 0u};
     scan[5u + (2u * components)] = 1u;
     scan[6u + (2u * components)] = 0u;
     scan[7u + (2u * components)] = 0u;
@@ -576,7 +576,7 @@ static unsigned long long check_deflated(const CheckCase *one, unsigned int inde
         {
             recipe = (DeflateZlibRecipe){1u + (index % 9u), 1u + ((index * 4u) % 9u), 9u + (index % 7u), index % 5u};
         }
-        const DeflateZlibRequest request = {raw, data, out, capacity, NULL, 0ULL, recipe};
+        const DeflateZlibRequest request = {raw, data, out, capacity, EMBED_NULL, 0ULL, recipe};
         const long long written = deflate_zlib_encode(&request);
         put = (written > 0LL) ? (unsigned long long)written : 0ULL;
     }
@@ -881,7 +881,7 @@ static unsigned int side_derived(const EngineSideBytes *side)
 // the whole file: its header, a DNG preview where the case has one, the raw pages and an EXIF IFD where it has one
 static void put_file(const CheckCase *one)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file, .bytes = sizeof(s_file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file, .bytes = EMBED_SIZEOF(s_file), .val = 0);
     s_big = one->big_endian;
     s_file[0] = one->big_endian ? 'M' : 'I';
     s_file[1] = s_file[0];
@@ -899,12 +899,12 @@ static void put_file(const CheckCase *one)
         }
         s_at += 4ULL;
         const unsigned long long version = (one->dng == 2u) ? 0x00000001ULL : 0x00000401ULL;
-        const CheckEntry entries[] = {{254u, 4u, 1u, 1u},          {256u, 3u, 1u, 2u},     {257u, 3u, 1u, 2u},
-                                      {258u, 3u, 1u, 8u},          {259u, 3u, 1u, 1u},     {262u, 3u, 1u, 1u},
-                                      {273u, 4u, 1u, preview_data}, {277u, 3u, 1u, 1u},    {278u, 3u, 1u, 2u},
-                                      {279u, 4u, 1u, 4u},          {330u, 4u, 1u, raw_ifd}, {50706u, 1u, 4u, version}};
+        const CheckEntry entries[] = {{254u, 4u, 1u, 1u},           {256u, 3u, 1u, 2u},      {257u, 3u, 1u, 2u},
+                                      {258u, 3u, 1u, 8u},           {259u, 3u, 1u, 1u},      {262u, 3u, 1u, 1u},
+                                      {273u, 4u, 1u, preview_data}, {277u, 3u, 1u, 1u},      {278u, 3u, 1u, 2u},
+                                      {279u, 4u, 1u, 4u},           {330u, 4u, 1u, raw_ifd}, {50706u, 1u, 4u, version}};
         unsigned long long preview_ifd = 0ULL;
-        (void)put_ifd(entries, sizeof(entries) / sizeof(entries[0]), &preview_ifd);
+        (void)put_ifd(entries, EMBED_SIZEOF(entries) / EMBED_SIZEOF(entries[0]), &preview_ifd);
         put_word(link, preview_ifd, 4u);
         return;
     }
@@ -939,7 +939,7 @@ static void check_case(const CheckCase *one, const char *folder)
 {
     put_file(one);
     char path[512];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, one->name);
@@ -951,15 +951,15 @@ static void check_case(const CheckCase *one, const char *folder)
         return;
     }
     EngineIngestTools tools;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = EMBED_SIZEOF(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
     tools.decode[ENGINE_CODEC_ZLIB] = inflate_zlib_decode;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
-    const EngineDescribeRequest describe = {path, NULL, &tools, &extent, &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = EMBED_SIZEOF(extent), .val = 0);
+    const EngineDescribeRequest describe = {path, EMBED_NULL, &tools, &extent, &error};
     const long described = tiff_describe(&describe);
     const unsigned int rank = (one->pages > 1u) ? 3u : 2u;
     check_line(one->name, "the describe gives the raw image's size",
@@ -970,9 +970,9 @@ static void check_case(const CheckCase *one, const char *folder)
         return;
     }
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const EngineArrayRead read = {path, NULL, &tools, &extent, 0ULL, extent.sizes[0], s_out, sizeof(s_out), &side,
-                                  &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
+    const EngineArrayRead read = {path,  EMBED_NULL,          &tools, &extent, 0ULL, extent.sizes[0],
+                                  s_out, EMBED_SIZEOF(s_out), &side,  &error};
     const long long got = tiff_read(&read);
     const unsigned int element_bytes = (one->bits > 8u) ? 2u : 1u;
     const unsigned int per_page = one->width * one->height;
@@ -982,12 +982,14 @@ static void check_case(const CheckCase *one, const char *folder)
         const unsigned int page = at / per_page;
         const unsigned int x = (at % per_page) % one->width;
         const unsigned int y = (at % per_page) / one->width;
-        const unsigned int word =
-            (element_bytes == 1u) ? s_out[at] : ((unsigned int)s_out[2u * at] | ((unsigned int)s_out[(2u * at) + 1u] << 8u));
+        const unsigned int word = (element_bytes == 1u)
+                                      ? s_out[at]
+                                      : ((unsigned int)s_out[2u * at] | ((unsigned int)s_out[(2u * at) + 1u] << 8u));
         same = (word == check_sample(one, page, x, y)) ? 1u : 0u;
     }
     check_line(one->name, "the read gives every sample", same != 0u);
-    check_line(one->name, (one->bridged != 0u) ? "the read fills side bytes of one leaf" : "the read keeps no side bytes",
+    check_line(one->name,
+               (one->bridged != 0u) ? "the read fills side bytes of one leaf" : "the read keeps no side bytes",
                side.leaves == one->bridged);
     if ((one->bridged == 0u) || (side.leaves != 1ULL) || (got < 0LL))
     {
@@ -1003,28 +1005,29 @@ static void check_case(const CheckCase *one, const char *folder)
                                         : "the side bytes derive no overview",
                    side_derived(&side) == one->derived);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = EMBED_SIZEOF(s_rebuilt), .val = 0xCC);
     const long long written =
-        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     check_line(one->name, "the bridge writes the file back byte for byte",
                (written == (long long)s_at) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = s_at) == 0));
     // the array feeds the file: a sample one higher gives another file, or a stream that does not replay
     s_out[element_bytes * (one->width + 1u)] ^= 1u;
     const long long changed =
-        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     check_line(one->name, "a changed sample gives another file",
-               (changed < 0LL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = s_at) != 0));
+               (changed < 0LL) ||
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = s_at) != 0));
     s_out[element_bytes * (one->width + 1u)] ^= 1u;
     side.byte_start[1] -= 1ULL;
     const long long cut =
-        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     side.byte_start[1] += 1ULL;
     check_line(one->name, "side bytes cut short give an error", cut < 0LL);
     // the stored word names the head of the derived pages: one that names it wrongly reads the parts out of place
     side.pixel_stored[0] ^= TIFF_STORED_DERIVED;
     const long long misnamed =
-        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, EMBED_SIZEOF(s_rebuilt), &error);
     side.pixel_stored[0] ^= TIFF_STORED_DERIVED;
     check_line(one->name, "a stored word that names derived pages wrongly gives an error", misnamed < 0LL);
     check_side_release(&side);
@@ -1036,7 +1039,7 @@ static void check_long_gap(void)
 {
     // the count, then each hole's gap and bytes, 7 bits a byte with the low bits first
     static unsigned char bytes[400] = {2u, 0x96u, 1u, 0u, 0u, 0x96u, 1u};
-    for (unsigned int at = 7u; at < sizeof(bytes); at += 1u)
+    for (unsigned int at = 7u; at < EMBED_SIZEOF(bytes); at += 1u)
     {
         bytes[at] = 0x77u;
     }
@@ -1048,7 +1051,7 @@ static void check_long_gap(void)
     unsigned long long member_crc[1] = {0ULL};
     unsigned long long member_bytes[1] = {200ULL};
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     side.leaves = 1ULL;
     side.pixel_at = pixel_at;
     side.pixel_stored = pixel_stored;
@@ -1059,11 +1062,11 @@ static void check_long_gap(void)
     side.member_crc = member_crc;
     side.member_bytes = member_bytes;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = EMBED_SIZEOF(s_rebuilt), .val = 0xCC);
     const long long written = tiff_member_write(&side, 0ULL, s_out, 1ULL, s_rebuilt, 200ULL, &error);
     unsigned int kept = 1u;
-    for (unsigned int at = 50u; at < sizeof(s_rebuilt); at += 1u)
+    for (unsigned int at = 50u; at < EMBED_SIZEOF(s_rebuilt); at += 1u)
     {
         kept &= (s_rebuilt[at] == 0xCCu) ? 1u : 0u;
     }
@@ -1074,15 +1077,15 @@ static void check_long_gap(void)
     // the writer refuses them, after its layout
     static const unsigned char row[11] = {2u, 2u, 3u, 2u, 1u, 0u, 1u, 5u, 6u, 8u, 9u};
     static const unsigned char laid[10] = {0u, 1u, 0u, 0u, 0u, 5u, 6u, 0u, 8u, 9u};
-    for (unsigned int at = 0u; at < sizeof(row); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(row); at += 1u)
     {
         bytes[at] = row[at];
     }
-    byte_start[1] = sizeof(row);
-    member_bytes[0] = sizeof(laid);
-    const long long refused = tiff_member_write(&side, 0ULL, s_out, 1ULL, s_rebuilt, sizeof(laid), &error);
+    byte_start[1] = EMBED_SIZEOF(row);
+    member_bytes[0] = EMBED_SIZEOF(laid);
+    const long long refused = tiff_member_write(&side, 0ULL, s_out, 1ULL, s_rebuilt, EMBED_SIZEOF(laid), &error);
     unsigned int same = 1u;
-    for (unsigned int at = 0u; at < sizeof(laid); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(laid); at += 1u)
     {
         same &= (s_rebuilt[at] == laid[at]) ? 1u : 0u;
     }
@@ -1098,7 +1101,7 @@ int program_main(int count, char **words)
         platform_line_out_ended();
         return 2;
     }
-    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_cases) / EMBED_SIZEOF(s_cases[0])); at += 1u)
     {
         check_case(&s_cases[at], words[1]);
     }

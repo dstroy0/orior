@@ -21,8 +21,8 @@ static int git_ran(const char *root, const char *const *request, unsigned int co
 {
     char out_text[4096];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root, .out = &out,
                       .count = count, .err_msg = &err_msg, .request = request);
 }
@@ -45,7 +45,8 @@ static int file_reads(const char *root, const char *relative, const char *requir
     unsigned long long size = 0ULL;
     unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                             .size_pointer = &size, .owner = g_checks_owner);
-    const int same = (bytes != NULL) && (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
+    const int same = (bytes != EMBED_NULL) &&
+                     (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = required, .bytes = size}) == 0);
     g_platform_guard->buf_release(bytes, g_checks_owner);
     return same;
@@ -72,9 +73,9 @@ static void repository_merged(const char *root)
     static const char *const s_first[4] = {"commit", "-qam", "first"};
     static const char *const s_merge[5] = {"-c", "merge.conflictStyle=merge", "merge", "-q", "other"};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char out_text[1024];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = root, .out = &out, .err_msg = &err_msg),
               "a repository is in the check's folder");
     cli_check(git_ran(root, s_name, 3u) && git_ran(root, s_mail, 3u), "the repository names its committer");
@@ -94,7 +95,7 @@ static int command_ran(void *context, const char *name, const char *const *words
     (void)context;
     int ran = 0;
     (void)EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words, .count = count,
-                     .root = NULL, .ran_out = &ran);
+                     .root = EMBED_NULL, .ran_out = &ran);
     return ran;
 }
 
@@ -121,7 +122,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -144,17 +145,17 @@ int program_main(int word_count, char **words)
     {
         conflicted_row += 1u;
     }
-    GuiPaneOpen opened = {NULL, {0ULL, 0ULL}, 0, 0};
+    GuiPaneOpen opened = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
     cli_check((changed.state == 'C') &&
                   EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = gui_changes_pane_table(), .row = conflicted_row,
-                             .frame = NULL, .root = s_root, .open_out = &opened) &&
+                             .frame = EMBED_NULL, .root = s_root, .open_out = &opened) &&
                   opened.conflicted,
               "a press on the Commit window's row of a file in conflict opens it in the merge's view");
     cli_check(!EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = "absent.txt", .err_msg = &why),
               "a file that is not there does not open");
     why.at = 0ULL;
     char path[PATH_MAX_LEN] = "";
-    cli_check(EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = NULL, .err_msg = &why) &&
+    cli_check(EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = EMBED_NULL, .err_msg = &why) &&
                   EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
               "with no file named, the view opens on the first file that git holds in conflict");
@@ -281,7 +282,7 @@ int program_main(int word_count, char **words)
     cli_check(file_reads(s_root, "notes.txt",
                          "one\ntwo main\nthree\nfour\nfive\nsix\nseven\neight\nnine both\nand more\nten\n"),
               "the file holds the result with no marks, and its last line's end");
-    cli_check(!EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = NULL, .err_msg = &why),
+    cli_check(!EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = EMBED_NULL, .err_msg = &why),
               "git holds no file in conflict after the file is staged");
     return cli_on_check();
 }

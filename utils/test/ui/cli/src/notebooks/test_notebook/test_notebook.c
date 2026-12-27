@@ -43,18 +43,18 @@ static char s_error[256];
 // the tree emptied
 static Json *tree_emptied(void)
 {
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
-               .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = s_node,
+               .nodes_max = EMBED_SIZEOF(s_node) / EMBED_SIZEOF(s_node[0]), .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_json;
 }
 
 // the text `text` of the file `path` read into the tree: its node
 static unsigned int read_as(const char *path, const char *text, unsigned long long size)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(cli_notebook_path.read, CliNotebookPathCfg, .json = tree_emptied(), .path = path, .text = text,
-                      .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]),
+                      .size = size, .tokens = s_token, .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]),
                       .err_msg = &err_msg);
 }
 
@@ -68,12 +68,12 @@ static const char *string_at(unsigned int node, const char *const *path, unsigne
         node = (path[at][0] == '#')
                    ? EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
                                 .array = node, .index = (unsigned int)(path[at][1] - '0'))
-                   : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                .object = node, .name = path[at]);
+                   : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json, .object = node,
+                                .name = path[at]);
     }
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = &s_json, .node = node, .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                        .node = node, .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }
 
 void setUp(void)
@@ -88,21 +88,21 @@ void tearDown(void)
 void test_a_cells_source_reads_as_one_string(void)
 {
     static const char *const s_path[3] = {"cells", "#0", "source"};
-    const unsigned int notebook = read_as("a.ipynb", s_notebook, sizeof(s_notebook) - 1u);
+    const unsigned int notebook = read_as("a.ipynb", s_notebook, EMBED_SIZEOF(s_notebook) - 1u);
     TEST_ASSERT_EQUAL_STRING("print('hi')\nx = 1", string_at(notebook, s_path, 3u));
 }
 
 void test_a_cells_output_text_reads_as_one_string(void)
 {
     static const char *const s_path[5] = {"cells", "#0", "outputs", "#0", "text"};
-    const unsigned int notebook = read_as("a.ipynb", s_notebook, sizeof(s_notebook) - 1u);
+    const unsigned int notebook = read_as("a.ipynb", s_notebook, EMBED_SIZEOF(s_notebook) - 1u);
     TEST_ASSERT_EQUAL_STRING("hi\n", string_at(notebook, s_path, 5u));
 }
 
 void test_a_notebook_writes_back_unchanged(void)
 {
-    const unsigned int notebook = read_as("a.ipynb", s_notebook, sizeof(s_notebook) - 1u);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    const unsigned int notebook = read_as("a.ipynb", s_notebook, EMBED_SIZEOF(s_notebook) - 1u);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .json = &s_json, .path = "a.ipynb",
                .book = notebook, .out = &out);
     CLI_TEST_ASSERT_TEXT(s_notebook, s_out, out.at);
@@ -111,7 +111,7 @@ void test_a_notebook_writes_back_unchanged(void)
 void test_a_script_stores_its_lines_before_a_cell(void)
 {
     static const char *const s_path[1] = {"header"};
-    const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
+    const unsigned int notebook = read_as("s.py", s_script, EMBED_SIZEOF(s_script) - 1u);
     TEST_ASSERT_EQUAL_STRING("# A script\n\n", string_at(notebook, s_path, 1u));
 }
 
@@ -121,7 +121,7 @@ void test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_t
     static const char *const s_type[3] = {"cells", "#0", "cell_type"};
     static const char *const s_source[3] = {"cells", "#0", "source"};
     static const char *const s_title[4] = {"cells", "#1", "metadata", "title"};
-    const unsigned int notebook = read_as("s.py", s_leading, sizeof(s_leading) - 1u);
+    const unsigned int notebook = read_as("s.py", s_leading, EMBED_SIZEOF(s_leading) - 1u);
     TEST_ASSERT_EQUAL_STRING("#!/usr/bin/env python\n\n", string_at(notebook, s_header, 1u));
     TEST_ASSERT_EQUAL_STRING("code", string_at(notebook, s_type, 3u));
     TEST_ASSERT_EQUAL_STRING("import os", string_at(notebook, s_source, 3u));
@@ -130,8 +130,8 @@ void test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_t
 
 void test_code_before_the_first_mark_writes_back_under_a_mark(void)
 {
-    const unsigned int notebook = read_as("s.py", s_leading, sizeof(s_leading) - 1u);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    const unsigned int notebook = read_as("s.py", s_leading, EMBED_SIZEOF(s_leading) - 1u);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .json = &s_json, .path = "s.py", .book = notebook,
                .out = &out);
     CLI_TEST_ASSERT_TEXT(s_leading_written, s_out, out.at);
@@ -141,7 +141,7 @@ void test_a_script_with_no_mark_is_one_code_cell(void)
 {
     static const char s_plain[] = "# a tool\nimport os\nprint(os.sep)\n";
     static const char *const s_source[3] = {"cells", "#0", "source"};
-    const unsigned int notebook = read_as("plain.py", s_plain, sizeof(s_plain) - 1u);
+    const unsigned int notebook = read_as("plain.py", s_plain, EMBED_SIZEOF(s_plain) - 1u);
     TEST_ASSERT_EQUAL_UINT(1u, s_json
                                    .node[EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = &s_json, .object = notebook, .name = "cells")]
@@ -151,7 +151,7 @@ void test_a_script_with_no_mark_is_one_code_cell(void)
 
 void test_each_percent_mark_begins_a_cell(void)
 {
-    const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
+    const unsigned int notebook = read_as("s.py", s_script, EMBED_SIZEOF(s_script) - 1u);
     TEST_ASSERT_EQUAL_UINT(3u, s_json
                                    .node[EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = &s_json, .object = notebook, .name = "cells")]
@@ -161,7 +161,7 @@ void test_each_percent_mark_begins_a_cell(void)
 void test_a_cells_mark_names_its_title(void)
 {
     static const char *const s_path[4] = {"cells", "#0", "metadata", "title"};
-    const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
+    const unsigned int notebook = read_as("s.py", s_script, EMBED_SIZEOF(s_script) - 1u);
     TEST_ASSERT_EQUAL_STRING("Load", string_at(notebook, s_path, 4u));
 }
 
@@ -169,15 +169,15 @@ void test_a_markdown_cell_reads_from_behind_its_comments(void)
 {
     static const char *const s_type[3] = {"cells", "#1", "cell_type"};
     static const char *const s_source[3] = {"cells", "#1", "source"};
-    const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
+    const unsigned int notebook = read_as("s.py", s_script, EMBED_SIZEOF(s_script) - 1u);
     TEST_ASSERT_EQUAL_STRING("markdown", string_at(notebook, s_type, 3u));
     TEST_ASSERT_EQUAL_STRING("A note\n\non two lines", string_at(notebook, s_source, 3u));
 }
 
 void test_a_script_writes_back_unchanged(void)
 {
-    const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    const unsigned int notebook = read_as("s.py", s_script, EMBED_SIZEOF(s_script) - 1u);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .json = &s_json, .path = "s.py", .book = notebook,
                .out = &out);
     CLI_TEST_ASSERT_TEXT(s_script, s_out, out.at);
@@ -186,7 +186,7 @@ void test_a_script_writes_back_unchanged(void)
 void test_a_script_of_cells_is_a_notebook(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_path.is, CliNotebookPathCfg, .path = "s.py", .text = s_script,
-                                .size = sizeof(s_script) - 1u));
+                                .size = EMBED_SIZEOF(s_script) - 1u));
 }
 
 void test_a_plain_script_is_not_a_notebook(void)

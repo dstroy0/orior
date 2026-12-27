@@ -15,17 +15,17 @@
 CliDeployWork *cli_deploy_work_taken(void)
 {
     // the work lives for one send: a cell of the temporary tier, every place and count of it 0
-    CliDeployWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_deploy_owner);
-    if (work != NULL)
+    CliDeployWork *const work = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work), g_deploy_owner);
+    if (work != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(*work)});
+        memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = EMBED_SIZEOF(*work)});
     }
     return work;
 }
 
 void cli_deploy_work_released(CliDeployWork *work)
 {
-    if (work != NULL)
+    if (work != EMBED_NULL)
     {
         cli_deploy_there_free(work);
         g_platform_guard->buf_release((void *)work->releases, g_deploy_owner);
@@ -43,17 +43,17 @@ typedef struct
 
 void cli_deploy_there_free(CliDeployWork *work)
 {
-    work->there = NULL;
+    work->there = EMBED_NULL;
     work->there_count = 0u;
-    work->last = NULL;
+    work->last = EMBED_NULL;
     work->last_count = 0u;
-    work->pairs = NULL;
+    work->pairs = EMBED_NULL;
     work->pool.used = 0ULL;
     work->pool.refused = 0;
     platform_text_ended(&work->listing);
     g_platform_guard->buf_release(work->record.node, mmgr_owner_of_buf(platform_pool_series(), work->record.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->record),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 typedef struct
@@ -66,9 +66,10 @@ typedef struct
 // a file's path and hash stored before the pairs stored already
 EMBED_INLINE void there_pair_append(const DeployThereCtx *args)
 {
-    CliDeployPairNode *const node = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work,
-                                               .run = args->run, .pool = &args->work->pool, .size = sizeof(*node));
-    if (node != NULL)
+    CliDeployPairNode *const node =
+        EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
+                   .pool = &args->work->pool, .size = EMBED_SIZEOF(*node));
+    if (node != EMBED_NULL)
     {
         node->pair = (CliDeployPair){args->path, args->hash};
         node->before = args->work->pairs;
@@ -84,7 +85,7 @@ static int there_order(const void *one, const void *other)
                       .right = ((const CliDeployPair *)other)->path);
 }
 
-// the text beside `path` among `count` sorted pairs, NULL where it is not among them
+// the text beside `path` among `count` sorted pairs, EMBED_NULL where it is not among them
 const char *cli_deploy_find(const CliDeployCountCtx *args)
 {
     unsigned int low = 0u;
@@ -101,10 +102,10 @@ const char *cli_deploy_find(const CliDeployCountCtx *args)
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// the hash the run sends `path` with, NULL where it does not send it
+// the hash the run sends `path` with, EMBED_NULL where it does not send it
 const char *cli_deploy_ours(const CliDeployCountCtx *args)
 {
     const CliDeployRun *const run = args->run;
@@ -122,7 +123,7 @@ const char *cli_deploy_ours(const CliDeployCountCtx *args)
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the file of the record of the hashes that the run's deployment last sent to the place at `index`, into `path`. It has
@@ -132,7 +133,7 @@ int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
     const CliDeployRun *const run = args->run;
     char home[PATH_MAX_LEN];
     char key[(3u * PATH_MAX_LEN) + 8u];
-    VerbaLinea key_line = {key, sizeof(key), 0ULL};
+    VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&key_line, run->root);
     // the root's separators as the system writes them
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = key, .size = key_line.at, .from = '/',
@@ -147,7 +148,7 @@ int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
         return 0;
     }
     char digest[65];
-    VerbaLinea digest_line = {digest, sizeof(digest), 0ULL};
+    VerbaLinea digest_line = {digest, EMBED_SIZEOF(digest), 0ULL};
     EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = key, .size = key_line.at,
                .text = &digest_line);
     VerbaLinea line = {args->path_out, PATH_MAX_LEN, 0ULL};
@@ -162,15 +163,15 @@ int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
 // pool at its count. None where it is not there, or reads as no object of texts
 void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
 {
-    args->work->last = NULL;
+    args->work->last = EMBED_NULL;
     args->work->last_count = 0u;
     g_platform_guard->buf_release(args->work->record.node,
                                   mmgr_owner_of_buf(platform_pool_series(), args->work->record.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->work->record),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea none = {why, sizeof(why), 0ULL};
+    VerbaLinea none = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int top =
         EMBED_CALL(cli_deploy_index_path_internal.record_path, CliDeployIndexPathCtx, .work = args->work,
                    .run = args->run, .index = args->index, .path_out = path)
@@ -187,7 +188,7 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
          member = args->work->record.node[member].next)
     {
         if (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work->record,
-                       .node = member, .length_pointer = NULL) == NULL)
+                       .node = member, .length_pointer = EMBED_NULL) == EMBED_NULL)
         {
             return;
         }
@@ -196,9 +197,9 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
     CliDeployPair *const last =
         (members > 0u)
             ? EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                         .pool = &args->work->pool, .size = (unsigned long long)members * sizeof(last[0]))
-            : NULL;
-    if (last == NULL)
+                         .pool = &args->work->pool, .size = (unsigned long long)members * EMBED_SIZEOF(last[0]))
+            : EMBED_NULL;
+    if (last == EMBED_NULL)
     {
         return;
     }
@@ -209,10 +210,10 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
         last[at] =
             (CliDeployPair){args->work->record.text + args->work->record.node[member].key,
                             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                       .json_read = &args->work->record, .node = member, .length_pointer = NULL)};
+                                       .json_read = &args->work->record, .node = member, .length_pointer = EMBED_NULL)};
         at += 1u;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = last, .count = members, .size = sizeof(last[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = last, .count = members, .size = EMBED_SIZEOF(last[0]),
                .order = there_order);
     args->work->last = last;
     args->work->last_count = members;
@@ -226,14 +227,14 @@ static void there_walk(const EachNameIsFolderCfg *args)
     CliDeployWork *const work = walking->work;
     const char *const folder = walking->folder;
     char path[PATH_MAX_LEN];
-    VerbaLinea path_line = {path, sizeof(path), 0ULL};
+    VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&path_line, folder);
     mmgr_line_put(&path_line, (folder[0] != '\0') ? "/" : "");
     mmgr_line_put(&path_line, args->name);
     // the path ends here, and the call writes the whole path from it
     const unsigned long long ended = mmgr_line_finish(&path_line);
     char full[(2u * PATH_MAX_LEN) + 2u];
-    VerbaLinea full_line = {full, sizeof(full), 0ULL};
+    VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&full_line, work->walk_top);
     mmgr_line_ch(&full_line, '/');
     mmgr_line_put(&full_line, (ended != 0ULL) ? path : "");
@@ -254,12 +255,12 @@ static void there_walk(const EachNameIsFolderCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                   .size_pointer = &size, .owner = g_deploy_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }
     char digest[65];
-    VerbaLinea digest_line = {digest, sizeof(digest), 0ULL};
+    VerbaLinea digest_line = {digest, EMBED_SIZEOF(digest), 0ULL};
     EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);
     EMBED_CALL(there_pair_append, DeployThereCtx, .work = work,
@@ -286,7 +287,7 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
     else
     {
         char line[(2u * PATH_MAX_LEN) + 128u];
-        VerbaLinea command = {line, sizeof(line), 0ULL};
+        VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&command, "cd ");
         EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = args->folder,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}), .out = &command);
@@ -295,7 +296,7 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
         platform_text_begun(&args->work->listing, CLI_DEPLOY_HASHES, platform_place_g_deploy_owner,
                             PLATFORM_TIER_TEMPORARY);
         const int run_result = EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work,
-                                          .run = args->run, .place = place, .line_text = line, .input = NULL,
+                                          .run = args->run, .place = place, .line_text = line, .input = EMBED_NULL,
                                           .size = 0ULL, .out = &args->work->listing.line, .err_msg = args->err_msg);
         if (!run_result)
         {
@@ -305,20 +306,22 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
         const unsigned long long size = args->work->walk_full ? 0ULL : platform_text_size(&args->work->listing);
         static const char s_split[] = "  ";
         // a 0 ends a line from its first write, and a line with none holds nothing to walk
-        for (char *at = (size > 0ULL) ? args->work->listing.cell : NULL; (at != NULL) && (*at != '\0');)
+        for (char *at = (size > 0ULL) ? args->work->listing.cell : EMBED_NULL; (at != EMBED_NULL) && (*at != '\0');)
         {
             const char *const newline = memor.chr(
                 &(MemoriaCfg){.src = at,
                               .bytes = (embed_word)(size - (unsigned long long)(at - args->work->listing.cell)),
                               .val = '\n'});
-            char *const end = (newline != NULL) ? (at + (newline - at)) : (args->work->listing.cell + size);
-            const int more = (newline != NULL);
+            char *const end = (newline != EMBED_NULL) ? (at + (newline - at)) : (args->work->listing.cell + size);
+            const int more = (newline != EMBED_NULL);
             *end = '\0';
             char *const entry = at;
             at = more ? (end + 1) : end;
-            const char *const split_read = cellul.find(&(CatenaFinitaCfg){
-                .src = entry, .cap = (embed_word)(end - entry) + 1u, .other = s_split, .other_cap = sizeof(s_split)});
-            if (split_read == NULL)
+            const char *const split_read = cellul.find(&(CatenaFinitaCfg){.src = entry,
+                                                                          .cap = (embed_word)(end - entry) + 1u,
+                                                                          .other = s_split,
+                                                                          .other_cap = EMBED_SIZEOF(s_split)});
+            if (split_read == EMBED_NULL)
             {
                 continue;
             }
@@ -340,25 +343,25 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
         (args->work->there_count > 0u)
             ? EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
                          .pool = &args->work->pool,
-                         .size = (unsigned long long)args->work->there_count * sizeof(there[0]))
-            : NULL;
+                         .size = (unsigned long long)args->work->there_count * EMBED_SIZEOF(there[0]))
+            : EMBED_NULL;
     if (args->work->walk_full || args->work->pool.refused)
     {
         cli_deploy_there_free(args->work);
         mmgr_line_put(args->err_msg, command_line_message("deploy-send.more-files-than-impero"));
         return 0;
     }
-    for (unsigned int at = args->work->there_count; (there != NULL) && (args->work->pairs != NULL);
+    for (unsigned int at = args->work->there_count; (there != EMBED_NULL) && (args->work->pairs != EMBED_NULL);
          args->work->pairs = args->work->pairs->before)
     {
         at -= 1u;
         there[at] = args->work->pairs->pair;
     }
     // no pairs is no array to order, and qsort takes no null
-    if (there != NULL)
+    if (there != EMBED_NULL)
     {
         EMBED_CALL(sort_records, SortRecordsCfg, .base = there, .count = args->work->there_count,
-                   .size = sizeof(there[0]), .order = there_order);
+                   .size = EMBED_SIZEOF(there[0]), .order = there_order);
     }
     args->work->there = there;
     return 1;

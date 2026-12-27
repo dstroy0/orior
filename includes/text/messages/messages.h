@@ -38,13 +38,13 @@ unsigned int bundled_messages_count(void);
 // the text. Where no catalog holds the ID, the answer is the ID itself. Thus a text that no catalog has shows its ID
 const char *command_line_message(const char *id);
 // The text of the message `id` put on `out`. Each name in braces that `names` holds, `count` of them, takes the value
-// of the same place in `values`. Where `sizes` is not NULL, a value takes the bytes of its size in `sizes`, and a size
-// of MESSAGE_WHOLE takes the value to its end. Each name that `number_names` holds, `number_count` of them, takes
+// of the same place in `values`. Where `sizes` is not EMBED_NULL, a value takes the bytes of its size in `sizes`, and a
+// size of MESSAGE_WHOLE takes the value to its end. Each name that `number_names` holds, `number_count` of them, takes
 // the number of the same place in `numbers` in decimal. A brace that names nothing in either stays as it is
 void command_line_message_put(const MessageCfg *args);
-// The locale `tag` made the program's, such as de or pt-BR. NULL or "system" takes the locale of the system. A tag that
-// no catalog has takes its language alone, as pt for pt-BR, and English where no catalog has that either. The answer
-// is 1, or 0 with why put on `err_msg` where the catalog does not read
+// The locale `tag` made the program's, such as de or pt-BR. EMBED_NULL or "system" takes the locale of the system. A
+// tag that no catalog has takes its language alone, as pt for pt-BR, and English where no catalog has that either. The
+// answer is 1, or 0 with why put on `err_msg` where the catalog does not read
 int messages_locale(const MessageCfg *args);
 // the tag of the catalog that the program reads its messages from, en until a call gives a locale
 const char *messages_tag(void);

@@ -28,7 +28,8 @@ static void catalog_positioned(const char *script)
 {
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u,
                .params = s_params, .params_max = 32u, .steps = s_steps, .steps_max = 16u, .request = s_args,
-               .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
+               .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
                      .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
@@ -56,7 +57,7 @@ static void catalog_positioned(const char *script)
 static void store_read(void)
 {
     catalog_positioned("job.sh");
-    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = NULL, .catalog = &s_catalog);
+    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = EMBED_NULL, .catalog = &s_catalog);
 }
 
 static unsigned int rows(void)
@@ -108,20 +109,20 @@ static unsigned int alpha_chosen(void)
 void setUp(void)
 {
     cli_unity_begun();
-    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void test_the_form_takes_typed_values_and_choices_and_fills_the_defaults(void)
 {
     (void)alpha_chosen();
-    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(1, pressed(5u));
-    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = EMBED_NULL));
     typed("w");
     typed("\xc3\xa9x");
     CLI_TEST_ASSERT_TEXT("w\xc3\xa9x", row(5u).second, row(5u).second_length);
@@ -146,8 +147,8 @@ void test_the_form_takes_typed_values_and_choices_and_fills_the_defaults(void)
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(4u).flags & JOB_RUN_CHOSEN);
     TEST_ASSERT_EQUAL_UINT(0u, row(5u).flags & JOB_RUN_CHOSEN);
     CLI_TEST_ASSERT_TEXT("Host", row(3u).second, row(3u).second_length);
-    EMBED_CALL(job_runs_field.filter_focus, JobRunsFieldCfg, .length_out = NULL);
-    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
+    EMBED_CALL(job_runs_field.filter_focus, JobRunsFieldCfg, .length_out = EMBED_NULL);
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, row(3u).flags & JOB_RUN_FOCUSED);
     TEST_ASSERT_EQUAL_UINT(rows(), row_of(JOB_RUN_CHOICE, 0u));
 }

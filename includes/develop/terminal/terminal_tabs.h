@@ -29,7 +29,7 @@ typedef struct TerminalTabsPressCfg TerminalTabsPressCfg;
 
 // the places of the ring that carries printed text from any thread to the window's thread, as a shift, and its bytes
 #define TERMINAL_PRINTED_SHIFT 8u
-#define TERMINAL_PRINTED_RING_BYTES ((1ULL << TERMINAL_PRINTED_SHIFT) * sizeof(EmbedTicketRingSlot))
+#define TERMINAL_PRINTED_RING_BYTES ((1ULL << TERMINAL_PRINTED_SHIFT) * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 // The panel: whether it is open and whether it takes the keys, and its height in pixels at a scale of one. Also how
 // many tabs it has, the tab displayed and the one beside it, -1 for none, and how many panes it shows
@@ -44,9 +44,9 @@ typedef struct
     unsigned int views;
 } TerminalPanel;
 
-// One pane: the key of its tab's text, NULL until the code stores it, and the text's line that the drawn screen starts
-// on. Also the xterm's columns and rows, 0 until the code sizes it. Also the cursor's column and row, and whether the
-// cursor shows. Also whether the keys go to its shell
+// One pane: the key of its tab's text, EMBED_NULL until the code stores it, and the text's line that the drawn screen
+// starts on. Also the xterm's columns and rows, 0 until the code sizes it. Also the cursor's column and row, and
+// whether the cursor shows. Also whether the keys go to its shell
 typedef struct
 {
     const char *key;
@@ -89,8 +89,8 @@ typedef struct
     unsigned int *number_out;
     const char **command_out;
 } TerminalTabsCfg;
-// The place read back from `entries`, NULL for none. A shell with no folder of its own starts in the tree's top folder
-// `root`. A print wakes the window's thread through `woken`
+// The place read back from `entries`, EMBED_NULL for none. A shell with no folder of its own starts in the tree's top
+// folder `root`. A print wakes the window's thread through `woken`
 void terminal_tabs_restore(const TerminalTabsCfg *args);
 // every shell hung up on and its tabs let go. The code stores the place and the rows of each tab for the next start
 void terminal_tabs_end(void);

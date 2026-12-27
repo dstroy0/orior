@@ -30,8 +30,8 @@ void cli_project_commands_mounted(void);
 // where the view has a result to show. Then 1 while a worker makes a repository
 int cli_project_commands_step(void);
 int cli_project_commands_waits(void);
-// A window of its own on the folder `folder`, NULL for none, with the workspace file `workspace` and the file `file`,
-// each NULL for none. Then one on the far tree at `address`. Each returns 1, or 0 with a notice
+// A window of its own on the folder `folder`, EMBED_NULL for none, with the workspace file `workspace` and the file
+// `file`, each EMBED_NULL for none. Then one on the far tree at `address`. Each returns 1, or 0 with a notice
 int cli_project_commands_window(const CliProjectCfg *args);
 int cli_project_commands_remote(const CliProjectCfg *args);
 // `path` whole into `path_out`: as it is from a root, else under the top of the tree, and empty with no tree

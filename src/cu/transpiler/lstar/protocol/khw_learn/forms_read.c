@@ -167,7 +167,7 @@ void khw_kept_left_printed(const KhwAnswered *kept, int answered, const KhwAnswe
     char relation[64];
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "  registers: the machine file's ");
-    mmgr_line_put(output_line, khw_relation_named(kept, 0, relation, sizeof(relation)));
+    mmgr_line_put(output_line, khw_relation_named(kept, 0, relation, EMBED_SIZEOF(relation)));
     mmgr_line_put(output_line, " at 0x");
     mmgr_line_hex(output_line, kept->low, 16u);
     mmgr_line_put(output_line, " 0x");
@@ -175,7 +175,7 @@ void khw_kept_left_printed(const KhwAnswered *kept, int answered, const KhwAnswe
     mmgr_line_put(output_line, answered ? " answers " : " answers no relation");
     if (answered)
     {
-        mmgr_line_put(output_line, khw_relation_named(asked, 0, relation, sizeof(relation)));
+        mmgr_line_put(output_line, khw_relation_named(asked, 0, relation, EMBED_SIZEOF(relation)));
         mmgr_line_put(output_line, " at 0x");
         mmgr_line_hex(output_line, asked->low, 16u);
         mmgr_line_put(output_line, " 0x");
@@ -240,7 +240,7 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
 {
     unsigned long long at = 0ULL;
     char line[512];
-    while (line_read(bytes, size, &at, line, sizeof(line)))
+    while (line_read(bytes, size, &at, line, EMBED_SIZEOF(line)))
     {
         char operation[64];
         char types[256];
@@ -249,7 +249,7 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
         const char *opening = line + 5;
         if ((EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "form ", .ci = EMBED_FALSE)) &&
-            khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
+            khw_form_line_read(&opening, operation, EMBED_SIZEOF(operation), types, EMBED_SIZEOF(types), &listed_low,
                                &listed_high) &&
             (listed_low == low) && (listed_high == high))
         {
@@ -264,7 +264,7 @@ int khw_form_listed_text(const unsigned char *bytes, unsigned long long size, un
 {
     unsigned long long at = 0ULL;
     char line[512];
-    while (line_read(bytes, size, &at, line, sizeof(line)))
+    while (line_read(bytes, size, &at, line, EMBED_SIZEOF(line)))
     {
         char operation[64];
         char types[256];
@@ -274,13 +274,13 @@ int khw_form_listed_text(const unsigned char *bytes, unsigned long long size, un
         const char *opening = line + 5;
         if ((EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "form ", .ci = EMBED_FALSE)) &&
-            khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
+            khw_form_line_read(&opening, operation, EMBED_SIZEOF(operation), types, EMBED_SIZEOF(types), &listed_low,
                                &listed_high) &&
             (listed_low == low) && (listed_high == high))
         {
             // the runs, the relation and the sign of its words come before the text
-            if (!line_word(&opening, word, sizeof(word)) || !line_word(&opening, word, sizeof(word)) ||
-                !line_word(&opening, word, sizeof(word)))
+            if (!line_word(&opening, word, EMBED_SIZEOF(word)) || !line_word(&opening, word, EMBED_SIZEOF(word)) ||
+                !line_word(&opening, word, EMBED_SIZEOF(word)))
             {
                 return 0;
             }
@@ -387,7 +387,7 @@ int khw_forms_frame_runs(const unsigned char *bytes, unsigned long long size, un
                          unsigned int *last, unsigned int *place, unsigned int *type, unsigned int *count)
 {
     char line[512];
-    while (line_read(bytes, size, at, line, sizeof(line)))
+    while (line_read(bytes, size, at, line, EMBED_SIZEOF(line)))
     {
         char operation[64];
         char types[256];
@@ -398,9 +398,9 @@ int khw_forms_frame_runs(const unsigned char *bytes, unsigned long long size, un
         const char *opening = line + 5;
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "form ", .ci = EMBED_FALSE) ||
-            !khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
+            !khw_form_line_read(&opening, operation, EMBED_SIZEOF(operation), types, EMBED_SIZEOF(types), &listed_low,
                                 &listed_high) ||
-            !line_word(&opening, runs, sizeof(runs)) || !line_word(&opening, named, sizeof(named)) ||
+            !line_word(&opening, runs, EMBED_SIZEOF(runs)) || !line_word(&opening, named, EMBED_SIZEOF(named)) ||
             !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = relation,
                         .ci = EMBED_FALSE))
         {
@@ -462,11 +462,11 @@ static void forms_relation_named(char *relation, KhwAnswered *answered)
         // the dot reached through the relation itself, which the read writes
         const char *const dot_found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = relation + frame_prefix,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-        char *const dot = (dot_found != NULL) ? &relation[dot_found - relation] : NULL;
-        answered->reading =
-            (dot != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = dot + 1, .end = NULL, .base = 16)
-                          : 0ULL;
-        if (dot != NULL)
+        char *const dot = (dot_found != EMBED_NULL) ? &relation[dot_found - relation] : EMBED_NULL;
+        answered->reading = (dot != EMBED_NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = dot + 1,
+                                                             .end = EMBED_NULL, .base = 16)
+                                                : 0ULL;
+        if (dot != EMBED_NULL)
         {
             *dot = '\0';
         }
@@ -497,20 +497,20 @@ static void forms_relation_named(char *relation, KhwAnswered *answered)
 
 int khw_form_line_answered(const char *line, KhwAnswered *answered)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answered, .bytes = sizeof(*answered), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answered, .bytes = EMBED_SIZEOF(*answered), .val = 0);
     char relation[256];
     const char *runs_at = line;
     // a working-set line leads with the phase and the read order. A vendor answers line leads with the relation. Each
     // form in it has its class, and reads in the order that the host put the words
     if (!line_unsigned(&runs_at, &answered->phase) || !line_signed(&runs_at, &answered->swapped) ||
-        !line_word(&runs_at, relation, sizeof(relation)) || !line_signed(&runs_at, &answered->signed_read) ||
+        !line_word(&runs_at, relation, EMBED_SIZEOF(relation)) || !line_signed(&runs_at, &answered->signed_read) ||
         !line_signed(&runs_at, &answered->signedness_queried) || !line_number(&runs_at, 1, &answered->low) ||
         !line_number(&runs_at, 1, &answered->high) || !line_unsigned(&runs_at, &answered->runs))
     {
         answered->phase = KHW_PHASE_CLASSIFIED;
         answered->swapped = 0;
         runs_at = line;
-        if (!line_word(&runs_at, relation, sizeof(relation)) || !line_signed(&runs_at, &answered->signed_read) ||
+        if (!line_word(&runs_at, relation, EMBED_SIZEOF(relation)) || !line_signed(&runs_at, &answered->signed_read) ||
             !line_signed(&runs_at, &answered->signedness_queried) || !line_number(&runs_at, 1, &answered->low) ||
             !line_number(&runs_at, 1, &answered->high) || !line_unsigned(&runs_at, &answered->runs))
         {
@@ -528,7 +528,7 @@ static unsigned int forms_operand_type(const char *types, unsigned int operand)
     static const char *const s_type_words[] = {"predicate", "address", "immediate", "constant"};
     static const unsigned int s_types[] = {KHW_TYPE_PREDICATE, KHW_TYPE_ADDRESS, KHW_TYPE_IMMEDIATE, KHW_TYPE_CONSTANT};
     unsigned int type = KHW_TYPE_REGISTER;
-    for (unsigned int each = 0u; each < (sizeof(s_types) / sizeof(s_types[0])); each += 1u)
+    for (unsigned int each = 0u; each < (EMBED_SIZEOF(s_types) / EMBED_SIZEOF(s_types[0])); each += 1u)
     {
         type = forms_operand_typed(types, operand, s_type_words[each]) ? s_types[each] : type;
     }
@@ -553,7 +553,7 @@ static unsigned int forms_unprinted_type(const KhwAnswered *answered, unsigned i
 
 int khw_machine_form_answered(const char *line, KhwAnswered *answered)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answered, .bytes = sizeof(*answered), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answered, .bytes = EMBED_SIZEOF(*answered), .val = 0);
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "form ",
                     .ci = EMBED_FALSE))
     {
@@ -564,9 +564,9 @@ int khw_machine_form_answered(const char *line, KhwAnswered *answered)
     char runs[KHW_RUNS * 16u];
     char relation[256];
     const char *opening = line + 5;
-    if (!khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &answered->low,
+    if (!khw_form_line_read(&opening, operation, EMBED_SIZEOF(operation), types, EMBED_SIZEOF(types), &answered->low,
                             &answered->high) ||
-        !line_word(&opening, runs, sizeof(runs)) || !line_word(&opening, relation, sizeof(relation)) ||
+        !line_word(&opening, runs, EMBED_SIZEOF(runs)) || !line_word(&opening, relation, EMBED_SIZEOF(relation)) ||
         !line_signed(&opening, &answered->signed_read))
     {
         return 0;
@@ -587,7 +587,7 @@ int khw_machine_form_answered(const char *line, KhwAnswered *answered)
         (answered->anchor < (unsigned int)LADDER_ANCHOR_COUNT) &&
         ((answered->signed_read != 0) ||
          (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                     .other = ".U32", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL));
+                     .other = ".U32", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL));
     answered->phase = KHW_PHASE_CLASSIFIED;
     return answered->runs != 0u;
 }
@@ -656,16 +656,16 @@ const char *khw_relation_named(const KhwAnswered *answered, int with_reading, ch
 
 unsigned int khw_forms_read(const char *name, KhwAnswered *forms)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(name, &bytes, &size, NULL))
+    if (!qry_member_blob(name, &bytes, &size, EMBED_NULL))
     {
         return 0u;
     }
     char line[2048];
     unsigned int read = 0u;
     unsigned long long next = 0ULL;
-    while ((read < KHW_FORMS) && line_read(bytes, size, &next, line, sizeof(line)))
+    while ((read < KHW_FORMS) && line_read(bytes, size, &next, line, EMBED_SIZEOF(line)))
     {
         if ((line[0] == '#') || (line[0] == '\n') || (line[0] == '\0'))
         {

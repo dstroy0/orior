@@ -28,11 +28,11 @@ static void job_worker(void *context)
             }
             EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &workers->wake, .seen = seen);
         }
-        void *job = NULL;
+        void *job = EMBED_NULL;
         embed_u64 found = 0u;
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &workers->turnstiles, address,
                          &workers->jobs, stamp, &job, &found);
-        more = (job == NULL) || workers->run(job);
+        more = (job == EMBED_NULL) || workers->run(job);
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &workers->turnstiles,
                          &workers->jobs, stamp, &found);
         (void)EMBED_ATOMIC_ADD_32(&workers->ended, 1u);

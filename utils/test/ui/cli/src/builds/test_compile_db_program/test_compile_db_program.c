@@ -34,7 +34,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
     {
         if (s_grants == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_grants -= 1u;
     }
@@ -42,7 +42,7 @@ static void *temporary_counted(embed_word size, const CellOwner *owner)
 }
 
 // Whether the test's stamp of a file refuses it, and whether its parent of a folder refuses it. Also the parent it
-// gives in place of the real one, NULL for the real one
+// gives in place of the real one, EMBED_NULL for the real one
 static int s_stamp_refused;
 // whether the test's next stamp fills the pool, so that the pool refuses the read of the file it stamps
 static int s_stamp_fills;
@@ -64,7 +64,7 @@ static int stamp_given(const CliCompileDbPathStampedCtx *args)
 // a folder's parent as the tree finds it, refused or given in its place where the case asks
 static int parent_given(const PathOutTypeCtx *args)
 {
-    if (s_parent != NULL)
+    if (s_parent != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->out, .src = s_parent, .bytes = CLI_UNITY_LENGTH(s_parent) + 1u});
         return 1;
@@ -101,7 +101,7 @@ static void path_in(const char *folder, const char *name, char *path)
 static void filled(const char *folder, const char *name, const char *text, const char *const *values)
 {
     static char s_text[1u << 14u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     unsigned int value = 0u;
     for (const char *at = text; at[0] != '\0'; at += 1)
     {
@@ -161,11 +161,11 @@ void setUp(void)
     s_stamp_refused = 0;
     s_stamp_fills = 0;
     s_parent_refused = 0;
-    s_parent = NULL;
+    s_parent = EMBED_NULL;
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_counted;
     s_test_facts = *facts_given();
-    memor.set(&(MemoriaCfg){.dst = &s_program, .val = 0, .bytes = sizeof(s_program)});
+    memor.set(&(MemoriaCfg){.dst = &s_program, .val = 0, .bytes = EMBED_SIZEOF(s_program)});
     cli_unity_folder("compile_db_program", s_dir);
     path_in(s_dir, "src/main.c", s_main);
 }
@@ -376,7 +376,7 @@ void test_a_program_with_debugging_information_or_built_later_ranks_higher(void)
 {
     static CliProgramSearch s_search;
     CliProgram program;
-    memor.set(&(MemoriaCfg){.dst = &s_search, .val = 0, .bytes = sizeof(s_search)});
+    memor.set(&(MemoriaCfg){.dst = &s_search, .val = 0, .bytes = EMBED_SIZEOF(s_search)});
     memor.cpy(&(MemoriaCfg){.dst = program.target, .src = "first", .bytes = 6u});
     EMBED_CALL(cli_program_append, CompileDbProgramCtx, .search = &s_search, .debugging = 1, .time = 5ULL,
                .program = &program);

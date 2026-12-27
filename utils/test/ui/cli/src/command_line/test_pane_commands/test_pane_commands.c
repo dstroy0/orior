@@ -24,8 +24,8 @@ static char s_calls[512];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls),
-                       cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)})};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls),
+                       cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = EMBED_SIZEOF(s_calls)})};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -107,7 +107,7 @@ static void take_all_given(const CliGitChangesCfg *args)
 
 static unsigned long long refusal_given(const CliGitChangesCfg *args)
 {
-    if (args->text_out != NULL)
+    if (args->text_out != EMBED_NULL)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->text_out, .src = s_refusal, .cap = CLI_CHANGES_REFUSAL_MAX});
     }
@@ -198,7 +198,7 @@ static int s_failed;
 
 static void notice_given(const NoticesCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = sizeof(s_notice)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = EMBED_SIZEOF(s_notice)});
     s_failed = args->failed;
 }
 
@@ -269,14 +269,15 @@ void tearDown(void)
 {
 }
 
-// what the command `name` gave with its first word `word`, NULL for none. -1 where no pane has a command of the name
+// what the command `name` gave with its first word `word`, EMBED_NULL for none. -1 where no pane has a command of the
+// name
 static int ran_with(const char *name, const char *word)
 {
     int answer = -1;
     const char *const words[1] = {word};
     (void)cli_pane_commands_command(&(CliViewCommandsCfg){.name = name,
                                                           .words = words,
-                                                          .count = (word != NULL) ? 1u : 0u,
+                                                          .count = (word != EMBED_NULL) ? 1u : 0u,
                                                           .root = "tree",
                                                           .now_ms = 1000ULL,
                                                           .ran_out = &answer});
@@ -286,7 +287,7 @@ static int ran_with(const char *name, const char *word)
 // what the command `name` gave with no word
 static int ran(const char *name)
 {
-    return ran_with(name, NULL);
+    return ran_with(name, EMBED_NULL);
 }
 
 void test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it(void)
@@ -348,7 +349,7 @@ void test_a_roll_back_waits_for_its_second_run_and_reads_the_views_again(void)
     TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING(" rollback a.c b.c", s_calls);
     TEST_ASSERT_TRUE(
-        cellul.has(&(CatenaFinitaCfg){.src = s_notice, .cap = sizeof(s_notice), .other = "2", .other_cap = 1u}));
+        cellul.has(&(CatenaFinitaCfg){.src = s_notice, .cap = EMBED_SIZEOF(s_notice), .other = "2", .other_cap = 1u}));
     TEST_ASSERT_FALSE(s_failed);
     // git refused a file
     s_refusal = "cannot restore b.c";

@@ -40,8 +40,8 @@ typedef struct
 // the setting read back from `entries`, on where the store holds none
 void cli_crumbs_begin(const CliCrumbsCfg *args);
 // the crumbs of the file at `path`, displayed under `key`, with the cursor at the line `line`. They are the folders and
-// the file always, and the declarations of the outline where `key` is not NULL. None where `path` is NULL or the
-// setting is off
+// the file always, and the declarations of the outline where `key` is not EMBED_NULL. None where `path` is EMBED_NULL
+// or the setting is off
 void cli_crumbs_read(const CliCrumbsCfg *args);
 // how many crumbs are; and the crumb `at` into `row`: 1, or 0 past the last
 unsigned int cli_crumbs_rows(const CliCrumbsCfg *args);

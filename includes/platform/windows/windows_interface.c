@@ -38,7 +38,7 @@ EMBED_INLINE HANDLE ipc_instance(const WindowsInterfaceCtx *args)
     const DWORD mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (args->first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0u);
     return CreateNamedPipeW(args->listener->name, mode,
                             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                            PIPE_UNLIMITED_INSTANCES, IPC_PIPE_CAPACITY, IPC_PIPE_CAPACITY, 0u, NULL);
+                            PIPE_UNLIMITED_INSTANCES, IPC_PIPE_CAPACITY, IPC_PIPE_CAPACITY, 0u, EMBED_NULL);
 }
 
 // one overlapped operation on `handle` of the kind `type`: 0 a read, 1 a write, 2 a wait for a join. The call starts
@@ -49,25 +49,25 @@ static int ipc_overlap(const WindowsInterfaceCtx *args)
     DWORD *moved = args->moved;
     // a closed end takes no read or write. A read or a write that starts after the shut must not wait for data
     // that never comes
-    if ((args->shut != NULL) && (WaitForSingleObject(args->shut, 0u) == WAIT_OBJECT_0))
+    if ((args->shut != EMBED_NULL) && (WaitForSingleObject(args->shut, 0u) == WAIT_OBJECT_0))
     {
         return 0;
     }
     OVERLAPPED work;
-    memor.set(&(MemoriaCfg){.dst = &work, .val = 0, .bytes = sizeof(work)});
-    work.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if (work.hEvent == NULL)
+    memor.set(&(MemoriaCfg){.dst = &work, .val = 0, .bytes = EMBED_SIZEOF(work)});
+    work.hEvent = CreateEventW(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    if (work.hEvent == EMBED_NULL)
     {
         return 0;
     }
     BOOL started;
     if (args->type == 0)
     {
-        started = ReadFile(args->handle, bytes, args->size, NULL, &work);
+        started = ReadFile(args->handle, bytes, args->size, EMBED_NULL, &work);
     }
     else if (args->type == 1)
     {
-        started = WriteFile(args->handle, bytes, args->size, NULL, &work);
+        started = WriteFile(args->handle, bytes, args->size, EMBED_NULL, &work);
     }
     else
     {
@@ -89,7 +89,7 @@ static int ipc_overlap(const WindowsInterfaceCtx *args)
             return 0;
         }
     }
-    if (args->shut != NULL)
+    if (args->shut != EMBED_NULL)
     {
         const HANDLE either[2] = {work.hEvent, args->shut};
         if (WaitForMultipleObjects(2u, either, FALSE, INFINITE) != WAIT_OBJECT_0)
@@ -112,8 +112,8 @@ static int ipc_overlap(const WindowsInterfaceCtx *args)
 EMBED_INLINE int ipc_end_open(const WindowsInterfaceCtx *args)
 {
     HANDLE handle = args->handle;
-    const HANDLE shut = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if (shut == NULL)
+    const HANDLE shut = CreateEventW(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    if (shut == EMBED_NULL)
     {
         CloseHandle(handle);
         return 0;
@@ -127,7 +127,7 @@ EMBED_INLINE int ipc_end_open(const WindowsInterfaceCtx *args)
 int ipc_listening(const IpcListenerAddressCtx *args)
 {
     unsigned char secret[8];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = EMBED_SIZEOF(secret)))
     {
         mmgr_line_put(args->err_msg, command_line_message("interface.no-secret"));
         return 0;
@@ -136,7 +136,7 @@ int ipc_listening(const IpcListenerAddressCtx *args)
     mmgr_line_put(&named, "\\\\.\\pipe\\orior-comms-");
     mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
-    for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(secret); at += 1u)
     {
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] >> 4u]);
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] & 15u]);
@@ -166,8 +166,8 @@ int ipc_accept(const IpcListenerCtx *args)
     // the handle of the instance that waits had the width of a pointer when the call stored it
     const HANDLE joined = (HANDLE)(embed_word)args->listener->waiting;
     DWORD moved = 0u;
-    const int joining = EMBED_CALL(ipc_overlap, WindowsInterfaceCtx, .handle = joined, .shut = NULL, .type = 2,
-                                   .bytes = NULL, .size = 0u, .moved = &moved);
+    const int joining = EMBED_CALL(ipc_overlap, WindowsInterfaceCtx, .handle = joined, .shut = EMBED_NULL, .type = 2,
+                                   .bytes = EMBED_NULL, .size = 0u, .moved = &moved);
     const DWORD error = GetLastError();
     // the next instance waits for the process after, whether a process joined this one or not
     args->listener->waiting = (unsigned long long)(embed_word)EMBED_CALL(ipc_instance, WindowsInterfaceCtx,
@@ -201,8 +201,8 @@ int ipc_connect(const IpcCtx *args)
     const unsigned long long until = clock_milliseconds() + IPC_BUSY_WAIT;
     for (;;)
     {
-        const HANDLE handle =
-            CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0u, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+        const HANDLE handle = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0u, EMBED_NULL, OPEN_EXISTING,
+                                          FILE_FLAG_OVERLAPPED, EMBED_NULL);
         if (handle != INVALID_HANDLE_VALUE)
         {
             if (!EMBED_CALL(ipc_end_open, WindowsInterfaceCtx, .end = args->end, .handle = handle))
@@ -284,7 +284,7 @@ void ipc_shut(const IpcCtx *args)
     if (args->end->open)
     {
         (void)SetEvent((HANDLE)(embed_word)args->end->shut);
-        (void)CancelIoEx((HANDLE)(embed_word)args->end->handle, NULL);
+        (void)CancelIoEx((HANDLE)(embed_word)args->end->handle, EMBED_NULL);
     }
 }
 
@@ -309,7 +309,7 @@ int ipc_dispatch(const IpcErrMsgRegionCtx *args)
     {
         return 0;
     }
-    mmgr_line_put_n(args->out, (const char *)&transfer, sizeof(transfer));
+    mmgr_line_put_n(args->out, (const char *)&transfer, EMBED_SIZEOF(transfer));
     return 1;
 }
 

@@ -224,7 +224,7 @@ extern "C"
     // what the reader read before. The opcodes of a refused text are those of the classes that the set holds
     int tables_set_read(TablesSet *set, const unsigned char *text, embed_word size);
 
-    // The first class of `set` whose opcode field, read off the encoding `low` and `high`, is its opcode; NULL
+    // The first class of `set` whose opcode field, read off the encoding `low` and `high`, is its opcode; EMBED_NULL
     // where none is. The call reads the opcode once for each layout of the opcode fields, then searches the opcodes of
     // the set
     const TablesClass *tables_class_of(const TablesSet *set, unsigned long long low, unsigned long long high);

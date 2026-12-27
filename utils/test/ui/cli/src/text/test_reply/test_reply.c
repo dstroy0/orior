@@ -14,7 +14,7 @@
 // an object whose array holds an object whose string holds brackets and an escaped quote
 static const char s_text[] = "{\"a\":[1,{\"b\":\"]}\\\"\"},3],\"c\":true}";
 
-static const Reply s_reply = {s_text, sizeof(s_text) - 1u};
+static const Reply s_reply = {s_text, EMBED_SIZEOF(s_text) - 1u};
 
 void setUp(void)
 {
@@ -53,7 +53,7 @@ void test_the_end_of_a_word_is_at_the_byte_that_follows_it(void)
 void test_an_unclosed_array_ends_at_the_size(void)
 {
     const char text[] = "[1,[2,3],\"x\"";
-    const Reply reply = {text, sizeof(text) - 1u};
+    const Reply reply = {text, EMBED_SIZEOF(text) - 1u};
     TEST_ASSERT_EQUAL_UINT64(reply.size, reply_value_end(&(ReplyAtCfg){.reply = &reply, .at = 0ULL}));
 }
 
@@ -62,12 +62,9 @@ void test_a_string_spans_its_inner_bytes_is_the_word_it_is_and_a_value_is_true_w
     TEST_ASSERT_EQUAL_UINT64(4ULL, EMBED_CALL(reply_at.string_span, ReplyAtCfg, .reply = &s_reply, .at = 13ULL));
     TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(reply_at.string_span, ReplyAtCfg, .reply = &s_reply, .at = 24ULL));
     TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(reply_at.string_span, ReplyAtCfg, .reply = &s_reply, .at = 6ULL));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(reply_at.string_is, ReplyAtCfg, .reply = &s_reply, .at = 24ULL, .word_text = "c"));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(reply_at.string_is, ReplyAtCfg, .reply = &s_reply, .at = 24ULL, .word_text = "d"));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(reply_at.string_is, ReplyAtCfg, .reply = &s_reply, .at = 6ULL, .word_text = "1"));
+    TEST_ASSERT_TRUE(EMBED_CALL(reply_at.string_is, ReplyAtCfg, .reply = &s_reply, .at = 24ULL, .word_text = "c"));
+    TEST_ASSERT_FALSE(EMBED_CALL(reply_at.string_is, ReplyAtCfg, .reply = &s_reply, .at = 24ULL, .word_text = "d"));
+    TEST_ASSERT_FALSE(EMBED_CALL(reply_at.string_is, ReplyAtCfg, .reply = &s_reply, .at = 6ULL, .word_text = "1"));
     TEST_ASSERT_TRUE(EMBED_CALL(reply_at.reply_true, ReplyAtCfg, .reply = &s_reply, .at = 28ULL));
     TEST_ASSERT_FALSE(EMBED_CALL(reply_at.reply_true, ReplyAtCfg, .reply = &s_reply, .at = 6ULL));
 }
@@ -79,7 +76,7 @@ void test_a_reply_file_is_read_whole_and_let_go(void)
     cli_unity_folder("reply_file", folder);
     cli_unity_file(folder, "reply.json", "{\"ok\":true}");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "reply.json", .joined = path);
-    Reply reply = {NULL, 0ULL};
+    Reply reply = {EMBED_NULL, 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(reply_path.read, ReplyPathCfg, .path = path, .reply_out = &reply));
     TEST_ASSERT_EQUAL_UINT64(11ULL, reply.size);
     const unsigned long long ok =

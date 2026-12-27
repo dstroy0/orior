@@ -171,23 +171,23 @@ void machine_core_release(ClimbMachine *machine)
     platform_cell_released(machine->core_lag, platform_place_g_program_owner);
     platform_cell_released(machine->core_width_first, platform_place_g_program_owner);
     platform_cell_released(machine->core_fields, platform_place_g_program_owner);
-    machine->core_earlier = NULL;
-    machine->core_later = NULL;
-    machine->core_side = NULL;
-    machine->core_leaf = NULL;
-    machine->core_match = NULL;
-    machine->core_lag = NULL;
-    machine->core_width_first = NULL;
-    machine->core_fields = NULL;
+    machine->core_earlier = EMBED_NULL;
+    machine->core_later = EMBED_NULL;
+    machine->core_side = EMBED_NULL;
+    machine->core_leaf = EMBED_NULL;
+    machine->core_match = EMBED_NULL;
+    machine->core_lag = EMBED_NULL;
+    machine->core_width_first = EMBED_NULL;
+    machine->core_fields = EMBED_NULL;
 }
 
 extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
 {
-    if ((machine == NULL) || (core == NULL))
+    if ((machine == EMBED_NULL) || (core == EMBED_NULL))
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = core, .bytes = sizeof(*core), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = core, .bytes = EMBED_SIZEOF(*core), .val = 0);
     machine_core_release(machine);
     const unsigned long long started = engine_clock_microseconds();
     const MachineGeometry geometry = machine->geometry;
@@ -211,41 +211,42 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     const embed_word residents = machine->capacity;
     // the machine keeps the cores until the next core or its close, across calls: the persistent tier
     machine->core_earlier = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->core_later = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->core_later = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->core_side = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+    machine->core_side = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->core_leaf = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+    machine->core_leaf = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->core_match = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+    machine->core_match = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->core_lag = (int *)platform_cell_taken(capacity * 3u * sizeof(int), platform_place_g_program_owner,
+    machine->core_lag = (int *)platform_cell_taken(capacity * 3u * EMBED_SIZEOF(int), platform_place_g_program_owner,
                                                    PLATFORM_TIER_PERSISTENT);
     machine->core_width_first = (unsigned int *)platform_cell_taken(
-        (capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (capacity + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned int *const listed_resident = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const listed_run_first = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const listed_run_end = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int *const listed_center = (int *)platform_cell_taken(capacity * 3u * sizeof(int), platform_place_g_program_owner,
-                                                          PLATFORM_TIER_TEMPORARY);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const listed_center = (int *)platform_cell_taken(capacity * 3u * EMBED_SIZEOF(int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const widths = (unsigned int *)platform_cell_cleared(
-        capacity, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        capacity, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_word *const staged_at = (embed_word *)platform_cell_cleared(
-        capacity, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        capacity, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const resident_first = (unsigned int *)platform_cell_cleared(
-        residents + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        residents + 1u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const resident_order = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int steps_succeeded =
-        (widest != 0u) && (machine->core_earlier != NULL) && (machine->core_later != NULL) &&
-        (machine->core_side != NULL) && (machine->core_leaf != NULL) && (machine->core_match != NULL) &&
-        (machine->core_lag != NULL) && (machine->core_width_first != NULL) && (listed_resident != NULL) &&
-        (listed_run_first != NULL) && (listed_run_end != NULL) && (listed_center != NULL) && (widths != NULL) &&
-        (staged_at != NULL) && (resident_first != NULL) && (resident_order != NULL);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int steps_succeeded = (widest != 0u) && (machine->core_earlier != EMBED_NULL) &&
+                          (machine->core_later != EMBED_NULL) && (machine->core_side != EMBED_NULL) &&
+                          (machine->core_leaf != EMBED_NULL) && (machine->core_match != EMBED_NULL) &&
+                          (machine->core_lag != EMBED_NULL) && (machine->core_width_first != EMBED_NULL) &&
+                          (listed_resident != EMBED_NULL) && (listed_run_first != EMBED_NULL) &&
+                          (listed_run_end != EMBED_NULL) && (listed_center != EMBED_NULL) && (widths != EMBED_NULL) &&
+                          (staged_at != EMBED_NULL) && (resident_first != EMBED_NULL) && (resident_order != EMBED_NULL);
     unsigned int climber_first = 0u;
     unsigned int listed_written = 0u;
     for (unsigned int pair = 0u; steps_succeeded && (pair < machine->ran_count); pair += 1u)
@@ -303,14 +304,14 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     }
     // the fill of each resident ends with this call: the temporary tier
     unsigned int *const resident_fill =
-        steps_succeeded ? (unsigned int *)platform_cell_taken((residents + 1u) * sizeof(unsigned int),
+        steps_succeeded ? (unsigned int *)platform_cell_taken((residents + 1u) * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                        : NULL;
-    steps_succeeded = steps_succeeded && (resident_fill != NULL);
+                        : EMBED_NULL;
+    steps_succeeded = steps_succeeded && (resident_fill != EMBED_NULL);
     if (steps_succeeded)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident_fill, .src = resident_first,
-                   .bytes = (residents + 1u) * sizeof(unsigned int));
+                   .bytes = (residents + 1u) * EMBED_SIZEOF(unsigned int));
     }
     for (unsigned int listed_place = 0u; steps_succeeded && (listed_place < listed_count); listed_place += 1u)
     {
@@ -339,17 +340,18 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     // them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, CLIMB_MACHINE_PLACE);
-    void *room[9] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    const unsigned long long item_words = (unsigned long long)item_capacity * sizeof(unsigned int);
-    const unsigned long long bytes[9] = {(unsigned long long)voxels * sizeof(unsigned int),
-                                         (unsigned long long)voxels * sizeof(unsigned int),
-                                         (unsigned long long)voxels * sizeof(unsigned int),
+    void *room[9] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL,
+                     EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    const unsigned long long item_words = (unsigned long long)item_capacity * EMBED_SIZEOF(unsigned int);
+    const unsigned long long bytes[9] = {(unsigned long long)voxels * EMBED_SIZEOF(unsigned int),
+                                         (unsigned long long)voxels * EMBED_SIZEOF(unsigned int),
+                                         (unsigned long long)voxels * EMBED_SIZEOF(unsigned int),
                                          item_words,
                                          item_words,
-                                         (unsigned long long)item_capacity * 3ULL * sizeof(int),
+                                         (unsigned long long)item_capacity * 3ULL * EMBED_SIZEOF(int),
                                          item_words,
-                                         ((unsigned long long)bins + 1ULL) * sizeof(unsigned long long),
-                                         sizeof(unsigned int)};
+                                         ((unsigned long long)bins + 1ULL) * EMBED_SIZEOF(unsigned long long),
+                                         EMBED_SIZEOF(unsigned int)};
     for (unsigned int which = 0u; steps_succeeded && (which < 9u); which += 1u)
     {
         steps_succeeded = tessera_job_cells_room(&cells, bytes[which], &room[which]);
@@ -366,32 +368,32 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     unsigned int *const device_error = (unsigned int *)room[8];
     // the host's copies of the items and the bins end with this call: the temporary tier
     unsigned int *const item_run_first =
-        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
+        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+                        : EMBED_NULL;
     unsigned int *const item_run_end =
-        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
+        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+                        : EMBED_NULL;
     int *const item_center = steps_succeeded
-                                 ? (int *)platform_cell_taken(item_capacity * 3u * sizeof(int),
+                                 ? (int *)platform_cell_taken(item_capacity * 3u * EMBED_SIZEOF(int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                 : NULL;
+                                 : EMBED_NULL;
     unsigned int *const item_match =
-        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
+        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+                        : EMBED_NULL;
     unsigned long long *const host_bins =
         steps_succeeded
-            ? (unsigned long long *)platform_cell_taken((bins + 1u) * sizeof(unsigned long long),
+            ? (unsigned long long *)platform_cell_taken((bins + 1u) * EMBED_SIZEOF(unsigned long long),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
-    steps_succeeded = steps_succeeded && (item_run_first != NULL) && (item_run_end != NULL) && (item_center != NULL) &&
-                      (item_match != NULL) && (host_bins != NULL);
+            : EMBED_NULL;
+    steps_succeeded = steps_succeeded && (item_run_first != EMBED_NULL) && (item_run_end != EMBED_NULL) &&
+                      (item_center != EMBED_NULL) && (item_match != EMBED_NULL) && (host_bins != EMBED_NULL);
     // the staged sums of each width of each item, a record of CLIMB_MACHINE_CORE_FIELDS words each. They grow across
     // every resident. The movable tier holds them
     PlatformArray staged;
-    platform_array_begun(&staged, CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
+    platform_array_begun(&staged, CLIMB_MACHINE_CORE_FIELDS * EMBED_SIZEOF(unsigned long long),
                          platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     embed_word staged_count = 0u;
     const unsigned int rows = geometry.depth * geometry.height;
@@ -421,10 +423,10 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         // 32 bits
         const embed_word resident_bins = (embed_word)resident_items * widest * CLIMB_MACHINE_CORE_FIELDS;
         // every voxel of the paint starts outside each leaf, every byte 0xFF
-        const unsigned long long resident_words = (unsigned long long)resident_items * sizeof(unsigned int);
+        const unsigned long long resident_words = (unsigned long long)resident_items * EMBED_SIZEOF(unsigned int);
         steps_succeeded =
             machine_filled(painted, voxels, CLIMB_MACHINE_OUTSIDE) &&
-            tessera_job_cleared(device_bins, (unsigned long long)resident_bins * sizeof(unsigned long long)) &&
+            tessera_job_cleared(device_bins, (unsigned long long)resident_bins * EMBED_SIZEOF(unsigned long long)) &&
             tessera_job_crossed_into(device_run_first, item_run_first, resident_words) &&
             tessera_job_crossed_into(device_run_end, item_run_end, resident_words) &&
             tessera_job_crossed_into(device_center, item_center, resident_words * 3ULL) &&
@@ -453,9 +455,9 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                                    range_first, geometry, widest, device_bins, device_error);
             steps_succeeded = machine_launched() && (platform_device_waited());
         }
-        steps_succeeded =
-            steps_succeeded && tessera_job_crossed_out(host_bins, device_bins,
-                                                       (unsigned long long)resident_bins * sizeof(unsigned long long));
+        steps_succeeded = steps_succeeded &&
+                          tessera_job_crossed_out(host_bins, device_bins,
+                                                  (unsigned long long)resident_bins * EMBED_SIZEOF(unsigned long long));
         for (unsigned int item = 0u; steps_succeeded && (item < resident_items); item += 1u)
         {
             const unsigned int listed_place = resident_order[resident_item_first + item];
@@ -490,15 +492,15 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         }
     }
     unsigned int error = 0u;
-    steps_succeeded = steps_succeeded && tessera_job_crossed_out(&error, device_error, sizeof(unsigned int)) &&
+    steps_succeeded = steps_succeeded && tessera_job_crossed_out(&error, device_error, EMBED_SIZEOF(unsigned int)) &&
                       (error == 0u) && (staged_count <= 0xFFFFFFFFULL);
     // the machine keeps the fields of the cores until the next core or its close, across calls: the persistent tier
     machine->core_fields = steps_succeeded
                                ? (unsigned long long *)platform_cell_taken(
-                                     (staged_count + 1u) * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
+                                     (staged_count + 1u) * CLIMB_MACHINE_CORE_FIELDS * EMBED_SIZEOF(unsigned long long),
                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                               : NULL;
-    steps_succeeded = steps_succeeded && (machine->core_fields != NULL);
+                               : EMBED_NULL;
+    steps_succeeded = steps_succeeded && (machine->core_fields != EMBED_NULL);
     embed_word widths_written = 0u;
     for (unsigned int listed_place = 0u; steps_succeeded && (listed_place < listed_count); listed_place += 1u)
     {

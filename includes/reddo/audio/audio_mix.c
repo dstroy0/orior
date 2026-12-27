@@ -29,7 +29,8 @@
 // AUDIO_LANES samples of 16 bits and of 32 bits with a sign
 typedef embed_i16 AudioShorts EMBED_VECTOR(16);
 typedef embed_i32 AudioWords EMBED_VECTOR(32);
-_Static_assert(sizeof(AudioWords) == AUDIO_LANES * sizeof(embed_i32), "AudioWords holds AUDIO_LANES samples");
+_Static_assert(EMBED_SIZEOF(AudioWords) == AUDIO_LANES * EMBED_SIZEOF(embed_i32),
+               "AudioWords holds AUDIO_LANES samples");
 
 // the value `value` in each lane
 static inline AudioWords mix_splat(embed_i32 value)
@@ -46,7 +47,7 @@ static inline AudioWords mix_paired(const embed_i32 *pair)
 #endif
 
 _Static_assert(AUDIO_CHANNELS == 2u, "the gains of a voice are those of the left and the right channel");
-_Static_assert((sizeof(AudioOrder) & (sizeof(AudioOrder) - 1u)) == 0u,
+_Static_assert((EMBED_SIZEOF(AudioOrder) & (EMBED_SIZEOF(AudioOrder) - 1u)) == 0u,
                "the bytes of an order are a power of two, as the ring takes them");
 _Static_assert((AUDIO_ORDERS & (AUDIO_ORDERS - 1u)) == 0u, "AUDIO_ORDERS is a power of two, as the ring takes it");
 _Static_assert((long long)AUDIO_VOICES *(AUDIO_SAMPLE_MOST + 1LL) <= 0x7fffffffLL,
@@ -55,14 +56,14 @@ _Static_assert((long long)AUDIO_VOICES *(AUDIO_SAMPLE_MOST + 1LL) <= 0x7fffffffL
 void audio_mixer_begun(const AudioCfg *args)
 {
     AudioMixer *const mixer = args->mixer;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer, .val = 0, .bytes = sizeof(*mixer));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer, .val = 0, .bytes = EMBED_SIZEOF(*mixer));
     mixer->sounds = args->sounds;
     mixer->sounds_count = args->sounds_count;
     // the gain is above 0, and an unsigned int holds it
     EMBED_ATOMIC_STORE(&mixer->loudness, (unsigned int)AUDIO_GAIN_ONE);
     (void)anularis.init(&(AnularisCfg){.ring = &mixer->orders,
                                        .buf = mixer->order_bytes,
-                                       .capacity = sizeof(mixer->order_bytes),
+                                       .capacity = EMBED_SIZEOF(mixer->order_bytes),
                                        .segment_count = AUDIO_ORDERS});
 }
 
@@ -88,7 +89,7 @@ unsigned int audio_played(const AudioCfg *args)
     }
     const AudioOrder order = {.sound = args->sound, .gain = args->gain, .balance = args->balance};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = anularis.seg_at(&(AnularisCfg){.ring = &mixer->orders, .index = at}),
-               .src = &order, .bytes = sizeof(order));
+               .src = &order, .bytes = EMBED_SIZEOF(order));
     anularis.seg_publish(&(AnularisCfg){.ring = &mixer->orders});
     return AUDIO_READ;
 }
@@ -126,7 +127,8 @@ static void mix_orders_taken(AudioMixer *mixer)
     {
         AudioOrder order;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &order,
-                   .src = anularis.seg_at(&(AnularisCfg){.ring = &mixer->orders, .index = at}), .bytes = sizeof(order));
+                   .src = anularis.seg_at(&(AnularisCfg){.ring = &mixer->orders, .index = at}),
+                   .bytes = EMBED_SIZEOF(order));
         anularis.seg_release(&(AnularisCfg){.ring = &mixer->orders});
         if ((order.sound < mixer->sounds_count) && (mixer->sounds[order.sound].count != 0u))
         {
@@ -155,10 +157,10 @@ static void mix_added(embed_i32 *sum, const embed_i16 *samples, unsigned int cou
         {
             AudioShorts taken;
             AudioWords total;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &taken, .src = &samples[at], .bytes = sizeof(taken));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &total, .src = &sum[at], .bytes = sizeof(total));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &taken, .src = &samples[at], .bytes = EMBED_SIZEOF(taken));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &total, .src = &sum[at], .bytes = EMBED_SIZEOF(total));
             total += (__builtin_convertvector(taken, AudioWords) * gains) >> 15;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sum[at], .src = &total, .bytes = sizeof(total));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sum[at], .src = &total, .bytes = EMBED_SIZEOF(total));
         }
     }
 #else
@@ -183,10 +185,10 @@ static void mix_clamped(embed_i16 *out, const embed_i32 *sum, unsigned int count
         for (; (at + AUDIO_LANES) <= count; at += AUDIO_LANES)
         {
             AudioWords total;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &total, .src = &sum[at], .bytes = sizeof(total));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &total, .src = &sum[at], .bytes = EMBED_SIZEOF(total));
             const AudioShorts clamped = __builtin_convertvector(
                 __builtin_elementwise_min(__builtin_elementwise_max(total, least), most), AudioShorts);
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[at], .src = &clamped, .bytes = sizeof(clamped));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[at], .src = &clamped, .bytes = EMBED_SIZEOF(clamped));
         }
     }
 #endif
@@ -203,7 +205,7 @@ static void mix_clamped(embed_i16 *out, const embed_i32 *sum, unsigned int count
 static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, embed_i32 loudness, int lanes)
 {
     const unsigned int samples = frames * AUDIO_CHANNELS;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer->sum, .val = 0, .bytes = samples * sizeof(embed_i32));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer->sum, .val = 0, .bytes = samples * EMBED_SIZEOF(embed_i32));
     unsigned int voice = 0u;
     while (voice < mixer->voices)
     {
@@ -250,7 +252,7 @@ static void mix_all(const AudioCfg *args, int lanes)
     {
         // the count of the frames widens to a size before the product
         EMBED_CALL(memor.set, MemoriaCfg, .dst = args->out, .val = 0,
-                   .bytes = (embed_word)args->count * AUDIO_CHANNELS * sizeof(embed_i16));
+                   .bytes = (embed_word)args->count * AUDIO_CHANNELS * EMBED_SIZEOF(embed_i16));
     }
 }
 

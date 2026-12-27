@@ -54,7 +54,7 @@ static const unsigned char nifti_two_single[8u] = {'n', '+', '2', 0x00u, 0x0Du, 
 
 static const unsigned char nifti_two_paired[8u] = {'n', 'i', '2', 0x00u, 0x0Du, 0x0Au, 0x1Au, 0x0Au};
 
-static const NiftiSource nifti_empty_source = {NULL, NULL, 0ULL, NULL};
+static const NiftiSource nifti_empty_source = {EMBED_NULL, EMBED_NULL, 0ULL, EMBED_NULL};
 
 static const NiftiLayout nifti_empty_layout = {
     {0u, {0ULL}, {'\0'}, 0u, ENGINE_ELEMENT_UNSIGNED}, 0u, 0u, 0u, 0ULL, 0ULL, 0ULL};
@@ -104,7 +104,7 @@ static unsigned int nifti_fetch(const NiftiSource *source, unsigned long long of
     {
         return 0u;
     }
-    if ((source->memory != NULL) && (bytes != 0ULL))
+    if ((source->memory != EMBED_NULL) && (bytes != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (embed_word)bytes);
         return 1u;
@@ -164,13 +164,13 @@ static unsigned int nifti_open(const EngineIngestTools *tools, const char *path,
     const unsigned long long file_bytes = (unsigned long long)size;
     if ((opening[0u] != 0x1Fu) || (opening[1u] != 0x8Bu))
     {
-        const NiftiSource plain = {tools, path, file_bytes, NULL};
+        const NiftiSource plain = {tools, path, file_bytes, EMBED_NULL};
         *source = plain;
         return 1u;
     }
     const EngineBytesDecode decode = tools->decode[ENGINE_CODEC_GZIP];
     unsigned char trailer[4u];
-    if ((decode == NULL) || (file_bytes < NIFTI_GZIP_SMALLEST) || !nifti_fits_memory(file_bytes) ||
+    if ((decode == EMBED_NULL) || (file_bytes < NIFTI_GZIP_SMALLEST) || !nifti_fits_memory(file_bytes) ||
         !nifti_file_fetch(tools, path, file_bytes - 4ULL, 4ULL, trailer))
     {
         return 0u;
@@ -186,7 +186,8 @@ static unsigned int nifti_open(const EngineIngestTools *tools, const char *path,
         platform_cell_taken((embed_word)file_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const unpacked =
         platform_cell_taken((embed_word)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (packed != NULL) && (unpacked != NULL) && nifti_file_fetch(tools, path, 0ULL, file_bytes, packed);
+    int ok =
+        (packed != EMBED_NULL) && (unpacked != EMBED_NULL) && nifti_file_fetch(tools, path, 0ULL, file_bytes, packed);
     if (ok)
     {
         const EngineBytesRequest request = {packed, file_bytes, unpacked, expected};
@@ -219,13 +220,13 @@ static unsigned int nifti_header(const unsigned char *bytes, unsigned long long 
     }
     const int second = (header_bytes == NIFTI_TWO_HEADER);
     const int single = second ? (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + 4u, .other = nifti_two_single,
-                                            .bytes = sizeof nifti_two_single) == 0)
+                                            .bytes = EMBED_SIZEOF(nifti_two_single)) == 0)
                               : (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + 344u, .other = nifti_one_single,
-                                            .bytes = sizeof nifti_one_single) == 0);
+                                            .bytes = EMBED_SIZEOF(nifti_one_single)) == 0);
     const int paired = second ? (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + 4u, .other = nifti_two_paired,
-                                            .bytes = sizeof nifti_two_paired) == 0)
+                                            .bytes = EMBED_SIZEOF(nifti_two_paired)) == 0)
                               : (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + 344u, .other = nifti_one_paired,
-                                            .bytes = sizeof nifti_one_paired) == 0);
+                                            .bytes = EMBED_SIZEOF(nifti_one_paired)) == 0);
     if (!single && !paired)
     {
         return 0u;
@@ -247,7 +248,7 @@ static unsigned int nifti_header(const unsigned char *bytes, unsigned long long 
     const unsigned long long bitpix = nifti_load(bytes + (second ? 14u : 72u), 2u, big_endian);
     NiftiLayout built = nifti_empty_layout;
     unsigned int typed = 0u;
-    for (embed_word entry = 0u; entry < (sizeof nifti_types / sizeof nifti_types[0u]); entry += 1u)
+    for (embed_word entry = 0u; entry < (EMBED_SIZEOF(nifti_types) / EMBED_SIZEOF(nifti_types[0u])); entry += 1u)
     {
         if (nifti_types[entry].code == datatype)
         {
@@ -320,13 +321,13 @@ static char *nifti_sibling(const char *path, const char *from, const char *to, u
     if ((stem_end < 4u) || (path[stem_end - 4u] != '.') || !nifti_character_is(path[stem_end - 3u], from[0u]) ||
         !nifti_character_is(path[stem_end - 2u], from[1u]) || !nifti_character_is(path[stem_end - 1u], from[2u]))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const int ends_gzipped = gzipped ? (toggle_gzip == 0u) : (toggle_gzip != 0u);
     char *const sibling = platform_cell_taken(stem_end + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (sibling == NULL)
+    if (sibling == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sibling, .src = path, .bytes = stem_end);
     for (embed_word character = 0u; character < 3u; character += 1u)
@@ -347,20 +348,20 @@ static char *nifti_existing_sibling(const EngineIngestTools *tools, const char *
     for (unsigned int toggle = 0u; toggle < 2u; toggle += 1u)
     {
         char *const sibling = nifti_sibling(path, from, to, toggle);
-        if ((sibling != NULL) && (tools->size(sibling) >= 0LL))
+        if ((sibling != EMBED_NULL) && (tools->size(sibling) >= 0LL))
         {
             return sibling;
         }
         platform_cell_released(sibling, platform_place_g_program_owner);
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned int nifti_prepare(const char *path, const char *member, const EngineIngestTools *tools,
                                   unsigned int noting, NiftiLayout *layout, NiftiSource *data, char **image_path)
 {
-    *image_path = NULL;
-    if (member != NULL)
+    *image_path = EMBED_NULL;
+    if (member != EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -374,7 +375,7 @@ static unsigned int nifti_prepare(const char *path, const char *member, const En
         return 0u;
     }
     char *const header_owned = nifti_existing_sibling(tools, path, "img", "hdr");
-    const char *const header_path = (header_owned != NULL) ? header_owned : path;
+    const char *const header_path = (header_owned != EMBED_NULL) ? header_owned : path;
     NiftiSource header = nifti_empty_source;
     unsigned char bytes[NIFTI_TWO_HEADER];
     NiftiLayout built = nifti_empty_layout;
@@ -382,7 +383,7 @@ static unsigned int nifti_prepare(const char *path, const char *member, const En
         nifti_open(tools, header_path, &header) &&
         nifti_fetch(&header, 0ULL, (header.length < NIFTI_TWO_HEADER) ? header.length : NIFTI_TWO_HEADER, bytes) &&
         nifti_header(bytes, (header.length < NIFTI_TWO_HEADER) ? header.length : NIFTI_TWO_HEADER, &built);
-    if (!parsed || ((built.paired == 0u) && (header_owned != NULL)))
+    if (!parsed || ((built.paired == 0u) && (header_owned != EMBED_NULL)))
     {
         platform_cell_released(header.memory, platform_place_g_program_owner);
         platform_cell_released(header_owned, platform_place_g_program_owner);
@@ -397,10 +398,10 @@ static unsigned int nifti_prepare(const char *path, const char *member, const En
         platform_cell_released(header.memory, platform_place_g_program_owner);
         *image_path = nifti_existing_sibling(tools, header_path, "hdr", "img");
         NiftiSource image = nifti_empty_source;
-        if ((*image_path == NULL) || !nifti_open(tools, *image_path, &image))
+        if ((*image_path == EMBED_NULL) || !nifti_open(tools, *image_path, &image))
         {
             platform_cell_released(*image_path, platform_place_g_program_owner);
-            *image_path = NULL;
+            *image_path = EMBED_NULL;
             platform_cell_released(header_owned, platform_place_g_program_owner);
             return 0u;
         }
@@ -409,9 +410,9 @@ static unsigned int nifti_prepare(const char *path, const char *member, const En
     if ((built.data_offset > data->length) || (built.data_bytes > (data->length - built.data_offset)))
     {
         platform_cell_released(data->memory, platform_place_g_program_owner);
-        data->memory = NULL;
+        data->memory = EMBED_NULL;
         platform_cell_released(*image_path, platform_place_g_program_owner);
-        *image_path = NULL;
+        *image_path = EMBED_NULL;
         platform_cell_released(header_owned, platform_place_g_program_owner);
         return 0u;
     }
@@ -445,7 +446,7 @@ long nifti_describe(const EngineDescribeRequest *request)
 {
     NiftiLayout layout = nifti_empty_layout;
     NiftiSource data = nifti_empty_source;
-    char *image_path = NULL;
+    char *image_path = EMBED_NULL;
     if (!nifti_prepare(request->path, request->member, request->tools, 1u, &layout, &data, &image_path))
     {
         return -1L;
@@ -460,7 +461,7 @@ long long nifti_read(const EngineArrayRead *request)
 {
     NiftiLayout layout = nifti_empty_layout;
     NiftiSource data = nifti_empty_source;
-    char *image_path = NULL;
+    char *image_path = EMBED_NULL;
     if (!nifti_prepare(request->path, request->member, request->tools, 0u, &layout, &data, &image_path))
     {
         return -1LL;

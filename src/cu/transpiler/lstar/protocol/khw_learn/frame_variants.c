@@ -55,8 +55,8 @@ static void khw_place_varied(const KhwAnswered *probed_form, const KhwFrameField
         unsigned int field_bits = 0u;
         char field[64];
         if ((probed_form->place[run] == KHW_PLACE_NONE) || (first_word && (fields->record == KHW_FIXED_NONE)) ||
-            !khw_field_covering(probed_form->first[run], probed_form->last[run], field, sizeof(field), &field_first,
-                                &field_bits))
+            !khw_field_covering(probed_form->first[run], probed_form->last[run], field, EMBED_SIZEOF(field),
+                                &field_first, &field_bits))
         {
             continue;
         }
@@ -105,9 +105,9 @@ static void khw_known_immediates_read(const KhwFrameVariantsCfg *args, KhwFrameF
     fields->known_immediates = 0u;
     for (unsigned int place = 0u; fields->immediate && (place < args->kernel_places); place += 1u)
     {
-        const unsigned long long low = EMBED_CALL(
-            parva_extremitas.rd, EndianCfg, .src = &args->kernel_text[place * KHW_INSTRUCTION],
-            .width = MMGR_ENDIAN_64);
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &args->kernel_text[place * KHW_INSTRUCTION],
+                       .width = MMGR_ENDIAN_64);
         const unsigned long long high =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &args->kernel_text[place * KHW_INSTRUCTION] + 8u,
                        .width = MMGR_ENDIAN_64);
@@ -144,7 +144,7 @@ unsigned int khw_frame_variants_read(const KhwFrameVariantsCfg *args, const RunQ
             continue;
         }
         KhwFrameRead *const entry = &read[count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &entry->form, .bytes = sizeof(entry->form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &entry->form, .bytes = EMBED_SIZEOF(entry->form), .val = 0);
         entry->form.low = variants[at].low;
         entry->form.high = variants[at].high;
         if (!khw_frame_of(&pool[pooled_at[at]], &entry->form))
@@ -161,7 +161,7 @@ unsigned int khw_frame_variants_listed(const KhwFrameVariantsCfg *args, KhwVaria
 {
     unsigned int count = 0u;
     KhwFrameFields fields;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fields, .bytes = sizeof(fields), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fields, .bytes = EMBED_SIZEOF(fields), .val = 0);
     fields.guarded = khw_field_read("guard", &fields.guard_first, &fields.guard_bits);
     fields.every_predicate = fields.guarded ? ((1ULL << fields.guard_bits) - 1ULL) : 0ULL;
     fields.immediate = khw_field_read("immediate", &fields.immediate_first, &fields.immediate_bits);
@@ -169,9 +169,9 @@ unsigned int khw_frame_variants_listed(const KhwFrameVariantsCfg *args, KhwVaria
     khw_known_immediates_read(args, &fields);
     for (unsigned int place = 0u; place < args->kernel_places; place += 1u)
     {
-        const unsigned long long low = EMBED_CALL(
-            parva_extremitas.rd, EndianCfg, .src = &args->kernel_text[place * KHW_INSTRUCTION],
-            .width = MMGR_ENDIAN_64);
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &args->kernel_text[place * KHW_INSTRUCTION],
+                       .width = MMGR_ENDIAN_64);
         const unsigned long long high =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &args->kernel_text[place * KHW_INSTRUCTION] + 8u,
                        .width = MMGR_ENDIAN_64);
@@ -183,9 +183,9 @@ unsigned int khw_frame_variants_listed(const KhwFrameVariantsCfg *args, KhwVaria
     }
     for (unsigned int place = 0u; place < args->opening_places; place += 1u)
     {
-        const unsigned long long low = EMBED_CALL(
-            parva_extremitas.rd, EndianCfg, .src = &args->opening_text[place * KHW_INSTRUCTION],
-            .width = MMGR_ENDIAN_64);
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &args->opening_text[place * KHW_INSTRUCTION],
+                       .width = MMGR_ENDIAN_64);
         const unsigned long long high =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &args->opening_text[place * KHW_INSTRUCTION] + 8u,
                        .width = MMGR_ENDIAN_64);

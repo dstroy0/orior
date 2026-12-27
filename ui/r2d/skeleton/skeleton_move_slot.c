@@ -12,11 +12,11 @@ int skeleton_move_slot_blended_called(const SkeletonMoveCfg *args)
     {
         return 0;
     }
-    return skeleton_step_slots_written(
-        &(SkeletonStepCfg){.state = args->state,
-                           .owns = args->owns,
-                           .key_word = "blend",
-                           .word = (args->args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->args->at] : NULL,
-                           .tinted = 0,
-                           .drag = R2D_TEXT_ALONE});
+    return skeleton_step_slots_written(&(SkeletonStepCfg){
+        .state = args->state,
+        .owns = args->owns,
+        .key_word = "blend",
+        .word = (args->args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->args->at] : EMBED_NULL,
+        .tinted = 0,
+        .drag = R2D_TEXT_ALONE});
 }

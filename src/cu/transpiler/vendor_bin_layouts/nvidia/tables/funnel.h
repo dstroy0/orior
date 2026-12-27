@@ -12,8 +12,8 @@ extern "C"
 {
 #endif
 
-    // Bytes the funnel owns, taken once at their count before the first write. `bytes` is NULL and the counts 0 before
-    // the take and after tables_text_freed
+    // Bytes the funnel owns, taken once at their count before the first write. `bytes` is EMBED_NULL and the counts 0
+    // before the take and after tables_text_freed
     typedef struct
     {
         unsigned char *bytes;

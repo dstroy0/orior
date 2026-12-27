@@ -208,7 +208,7 @@ static inline void twister_close(TwisterSet *set)
     platform_cell_released(set->host_index, platform_place_g_program_owner);
     platform_cell_released(set->host_out, platform_place_g_program_owner);
     platform_cell_released(set->host_requests, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
 }
 
 /** @brief The device bytes that a set of `count` generators asks for, at its first stream. */
@@ -237,9 +237,9 @@ static inline int twister_run(SimResults *results, TwisterSet *set, unsigned int
                               unsigned long long lanes)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned int members = 0u;
-    while ((members < ENGINE_RECORD_MEMBERS_MAX) && (inputs[members] != NULL))
+    while ((members < ENGINE_RECORD_MEMBERS_MAX) && (inputs[members] != EMBED_NULL))
     {
         members += 1u;
     }
@@ -325,7 +325,7 @@ static inline int twister_seed_step(SimResults *results, TwisterSet *set, unsign
     }
     const unsigned long long words = count * TWISTER_WORDS;
     const unsigned int *const inputs[ENGINE_RECORD_MEMBERS_MAX] = {set->state, here ? set->state : shared,
-                                                                   here ? shared : NULL};
+                                                                   here ? shared : EMBED_NULL};
     const unsigned long long bodies[ENGINE_RECORD_MEMBERS_MAX] = {words, here ? words : 1ULL,
                                                                   here ? (per ? count : 1ULL) : 0ULL};
     return twister_run(results, set, which, inputs, bodies, set->host_index, count) &&
@@ -398,7 +398,7 @@ static inline int twister_refill(SimResults *results, TwisterSet *set)
     if (ok && (set->rounds == set->capacity))
     {
         const unsigned long long grown = set->capacity * 2ULL;
-        unsigned int *stream = NULL;
+        unsigned int *stream = EMBED_NULL;
         ok = sim_status_check(results,
                               !platform_device_room_taken(grown * words * TWISTER_RECORD_BYTES,
                                                           platform_place_g_program_owner, 1, (void **)&stream),
@@ -418,7 +418,7 @@ static inline int twister_refill(SimResults *results, TwisterSet *set)
         // a word of the state is below 2^32 records
         set->host_index[word] = (unsigned int)word;
     }
-    const unsigned int *const inputs[ENGINE_RECORD_MEMBERS_MAX] = {set->state, NULL, NULL};
+    const unsigned int *const inputs[ENGINE_RECORD_MEMBERS_MAX] = {set->state, EMBED_NULL, EMBED_NULL};
     const unsigned long long bodies[ENGINE_RECORD_MEMBERS_MAX] = {words, 0ULL, 0ULL};
     ok = ok && twister_run(results, set, TWISTER_TEMPER, inputs, bodies, set->host_index, words) &&
          sim_status_check(results,
@@ -441,9 +441,9 @@ static inline int twister_refill(SimResults *results, TwisterSet *set)
 static inline int twister_open(SimResults *results, TwisterSet *set, const unsigned int *seeds,
                                unsigned long long count)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     set->count = count;
     const unsigned long long words = count * TWISTER_WORDS;
     set->room = words;
@@ -462,7 +462,7 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
     }
     sim_check(results, ok, "the six record programs of the twister imprint, arrange and load");
     // The set lasts past this call until twister_close. No call below the caller holds that life: the persistent tier
-    set->place = (unsigned long long *)platform_cell_cleared((embed_word)count, sizeof(unsigned long long),
+    set->place = (unsigned long long *)platform_cell_cleared((embed_word)count, EMBED_SIZEOF(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     set->host_index = (unsigned int *)platform_cell_taken((embed_word)(words * 3ULL * 4ULL),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -471,8 +471,8 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
     set->host_requests = (unsigned int *)platform_cell_taken((embed_word)(count * 2ULL * 4ULL),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok =
-        ok && (set->place != NULL) && (set->host_index != NULL) && (set->host_out != NULL) &&
-        (set->host_requests != NULL) &&
+        ok && (set->place != EMBED_NULL) && (set->host_index != EMBED_NULL) && (set->host_out != EMBED_NULL) &&
+        (set->host_requests != EMBED_NULL) &&
         sim_status_check(results,
                          !platform_device_room_taken(words * TWISTER_RECORD_BYTES, platform_place_g_program_owner, 1,
                                                      (void **)&set->state),
@@ -512,8 +512,9 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
     {
         step_numbers[step] = step;
     }
-    ok = ok && sim_status_check(results, !platform_device_crossed_into(set->steps, step_numbers, sizeof(step_numbers)),
-                                "steps sent");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_into(set->steps, step_numbers, EMBED_SIZEOF(step_numbers)),
+                          "steps sent");
     // init_genrand(19650218): word 0 is the constant, and each word i from word i - 1. Each is the same for every
     // generator.
     unsigned int *const column = set->host_out;
@@ -522,7 +523,7 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
         column[(2ULL * one) + 0ULL] = 19650218u;
         column[(2ULL * one) + 1ULL] = 0u;
     }
-    unsigned int *device_column = NULL;
+    unsigned int *device_column = EMBED_NULL;
     ok = ok &&
          sim_status_check(results,
                           !platform_device_room_taken(count * TWISTER_RECORD_BYTES, platform_place_g_program_owner, 1,
@@ -593,7 +594,7 @@ static inline int twister_below(SimResults *results, TwisterSet *set, const unsi
 {
     unsigned int *const pending = (unsigned int *)platform_cell_taken(
         (embed_word)((count + 1ULL) * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = pending != NULL;
+    int ok = pending != EMBED_NULL;
     unsigned long long open = 0ULL;
     for (unsigned long long one = 0ULL; ok && (one < count); one += 1ULL)
     {
@@ -631,7 +632,7 @@ static inline int twister_below(SimResults *results, TwisterSet *set, const unsi
             set->host_requests[(2ULL * at) + 0ULL] = 32u - bits;
             set->host_requests[(2ULL * at) + 1ULL] = bounds[one];
         }
-        const unsigned int *const inputs[ENGINE_RECORD_MEMBERS_MAX] = {set->stream, set->requests, NULL};
+        const unsigned int *const inputs[ENGINE_RECORD_MEMBERS_MAX] = {set->stream, set->requests, EMBED_NULL};
         const unsigned long long bodies[ENGINE_RECORD_MEMBERS_MAX] = {set->rounds * words, open, 0ULL};
         ok = ok &&
              sim_status_check(results,
@@ -689,7 +690,7 @@ static inline int twister_shuffle_each(SimResults *results, TwisterSet *set, con
         (embed_word)(count * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const draws = (unsigned int *)platform_cell_taken(
         (embed_word)(count * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (which != NULL) && (bounds != NULL) && (draws != NULL);
+    int ok = (which != EMBED_NULL) && (bounds != EMBED_NULL) && (draws != EMBED_NULL);
     unsigned int longest = 0u;
     for (unsigned long long one = 0ULL; ok && (one < count); one += 1ULL)
     {
@@ -740,7 +741,7 @@ static inline int twister_shuffle(SimResults *results, TwisterSet *set, unsigned
 {
     unsigned int *const lengths = (unsigned int *)platform_cell_taken(
         (embed_word)((set->count + 1ULL) * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = lengths != NULL;
+    int ok = lengths != EMBED_NULL;
     for (unsigned long long one = 0ULL; ok && (one < set->count); one += 1ULL)
     {
         lengths[one] = length;

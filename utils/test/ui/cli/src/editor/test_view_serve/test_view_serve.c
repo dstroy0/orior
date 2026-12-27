@@ -39,7 +39,7 @@ static char s_error[256];
 static ViewInput view_key(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
@@ -48,7 +48,7 @@ static ViewInput view_key(const char *name)
 static ViewInput view_text(const char *text)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_TEXT;
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
@@ -67,7 +67,7 @@ static ViewInput view_size(unsigned int rows)
 // the input sent to the view `key`, asserted accepted
 static void input_sent_to(const char *key, const ViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int accepted =
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -120,10 +120,10 @@ static void colored_view(const char *text, unsigned int rows)
     char id[NAME_MAX_LEN];
     char grammar[NAME_MAX_LEN];
     const ViewInput size = view_size(rows);
-    VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea why = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     fresh_named(text, "check/view.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
-                                .path = "check/view.c", .id_out = id));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "check/view.c", .id_out = id));
     TEST_ASSERT_TRUE(
         EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar, .err_msg = &why));
     TEST_ASSERT_TRUE(
@@ -141,14 +141,14 @@ static void main_view(void)
 // a second text stored and viewed, its cursor pressed to after `alp` on the second line
 static void words_view(void)
 {
-    const ViewInput sized = {VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
-    const ViewInput pressed = {
-        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
-    const ViewInput released = {
-        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput sized = {VIEW_SIZE, EMBED_NULL, EMBED_NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
+    const ViewInput pressed = {VIEW_POINTER, EMBED_NULL, EMBED_NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0,
+                               0ULL,         0u,         0u,         0};
+    const ViewInput released = {VIEW_POINTER, EMBED_NULL, EMBED_NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0,
+                                0ULL,         0u,         0u,         0};
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = s_words_text,
-                                .size = sizeof(s_words_text) - 1u, .shape = &shape));
+                                .size = EMBED_SIZEOF(s_words_text) - 1u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key2, .path = "check/words.txt"));
     input_sent_to(s_key2, &sized);
     input_sent_to(s_key2, &pressed);
@@ -235,8 +235,7 @@ void test_a_view_served_records_the_servers_path_found_until_it_closes(void)
     char full[PATH_MAX_LEN];
     words_view();
     TEST_ASSERT_FALSE(EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = s_key2, .full_out = full));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(view_full.served_set, ViewFullCfg, .key = s_key2, .full = "/tree/check/words.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_full.served_set, ViewFullCfg, .key = s_key2, .full = "/tree/check/words.txt"));
     TEST_ASSERT_TRUE(EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = s_key2, .full_out = full));
     TEST_ASSERT_EQUAL_STRING("/tree/check/words.txt", full);
     TEST_ASSERT_TRUE(EMBED_CALL(view_full.serving, ViewFullCfg, .full = "/tree/check/words.txt"));
@@ -253,8 +252,8 @@ void test_a_views_change_is_reported_once_and_its_words_and_map_come_off_the_wal
     main_view();
     // the names within the word lines of the cursor, the one the cursor is in left out
     s_view_words_count = 0u;
-    s_view_words_line = (VerbaLinea){s_view_words, sizeof(s_view_words), 0ULL};
-    view_words_each(&(ViewWordsCfg){.key = s_key, .each = view_word_noted, .context = NULL});
+    s_view_words_line = (VerbaLinea){s_view_words, EMBED_SIZEOF(s_view_words), 0ULL};
+    view_words_each(&(ViewWordsCfg){.key = s_key, .each = view_word_noted, .context = EMBED_NULL});
     (void)mmgr_line_finish(&s_view_words_line);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, s_view_words_count);
     CLI_TEST_ASSERT_CONTAINS("main", s_view_words);
@@ -265,11 +264,12 @@ void test_a_views_change_is_reported_once_and_its_words_and_map_come_off_the_wal
     unsigned long long capacity = 0ULL;
     const CarcerMovableEntry *const map =
         EMBED_CALL(document_map.map_alloc, DocumentMapCfg, .key = s_key, .first = 0ULL, .last = 4ULL, .tab = 4u,
-                   .owner = g_text_owner, .map = NULL, .capacity = &capacity);
+                   .owner = g_text_owner, .map = EMBED_NULL, .capacity = &capacity);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, capacity);
     TEST_ASSERT_NOT_NULL(map);
     DocumentMapHead head = {0ULL, 0u, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = map, .dst = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = map, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(4u, head.count);
     TEST_ASSERT_GREATER_THAN_UINT(0u, head.bars);
     (void)g_platform_guard->movable_buf_release(map, g_text_owner);
@@ -288,7 +288,8 @@ static void view_edits_set_up(void)
     cli_unity_begun();
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = view_edits_s_key,
-                                .text = view_edits_s_text, .size = sizeof(view_edits_s_text) - 1u, .shape = &shape));
+                                .text = view_edits_s_text, .size = EMBED_SIZEOF(view_edits_s_text) - 1u,
+                                .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
 }
 
@@ -301,7 +302,7 @@ static void view_edits_tear_down(void)
 void test_a_key_with_no_view_is_refused(void)
 {
     const Edit edit = {{0ULL, 0ULL}, {0ULL, 0ULL}, "x", 1ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = "no_such_view", .edit = &edit,
                                  .count = 1u, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
@@ -315,13 +316,13 @@ static const char *const s_fixture_view[] = {
     "test_a_view_opens_at_its_save_point_and_an_edit_moves_it_away",
     "test_a_view_served_records_the_servers_path_found_until_it_closes",
     "test_a_views_change_is_reported_once_and_its_words_and_map_come_off_the_walk",
-    NULL};
-static const char *const s_fixture_view_edits[] = {"test_a_key_with_no_view_is_refused", NULL};
+    EMBED_NULL};
+static const char *const s_fixture_view_edits[] = {"test_a_key_with_no_view_is_refused", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

@@ -183,7 +183,7 @@ static int output_test_directory(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
     (void)platform_folder_made(set);
-    if (output_test_path(path, sizeof(path), set, sample) == 0)
+    if (output_test_path(path, EMBED_SIZEOF(path), set, sample) == 0)
     {
         return 0;
     }
@@ -198,40 +198,43 @@ static int output_test_points(const char *set, const char *sample, const unsigne
                               const unsigned int *counts, const unsigned int *voxels, int trailing)
 {
     char path[ENGINE_PATH_CAPACITY];
-    PlatformFile *const file =
-        engine_sample_path(path, sizeof(path), set, sample, ".points") ? platform_file_open(path, "wb") : NULL;
-    int ok = (file != NULL) && (platform_file_write_items(head, sizeof(unsigned int), 6u, file) == 6u);
+    PlatformFile *const file = engine_sample_path(path, EMBED_SIZEOF(path), set, sample, ".points")
+                                   ? platform_file_open(path, "wb")
+                                   : EMBED_NULL;
+    int ok = (file != EMBED_NULL) && (platform_file_write_items(head, EMBED_SIZEOF(unsigned int), 6u, file) == 6u);
     const unsigned long long zero = 0ULL;
     for (unsigned int at = 0u; ok && (at < (1u + SCAN_READINGS)); at += 1u)
     {
-        ok = platform_file_write_items(&zero, sizeof(zero), 1u, file) == 1u;
+        ok = platform_file_write_items(&zero, EMBED_SIZEOF(zero), 1u, file) == 1u;
     }
     const unsigned int level = 0xA5A5A5A5u;
     unsigned int taken = 0u;
     for (unsigned int frame = 0u; ok && (frame < head[0]); frame += 1u)
     {
-        ok = (platform_file_write_items(&counts[frame], sizeof(unsigned int), 1u, file) == 1u) &&
-             (platform_file_write_items(&voxels[taken], sizeof(unsigned int), counts[frame], file) == counts[frame]);
+        ok = (platform_file_write_items(&counts[frame], EMBED_SIZEOF(unsigned int), 1u, file) == 1u) &&
+             (platform_file_write_items(&voxels[taken], EMBED_SIZEOF(unsigned int), counts[frame], file) ==
+              counts[frame]);
         for (unsigned int at = 0u; ok && (at < (counts[frame] * head[4])); at += 1u)
         {
-            ok = platform_file_write_items(&level, sizeof(level), 1u, file) == 1u;
+            ok = platform_file_write_items(&level, EMBED_SIZEOF(level), 1u, file) == 1u;
         }
         taken += counts[frame];
     }
-    ok = ok && ((trailing == 0) || (platform_file_write_items(&level, sizeof(level), 1u, file) == 1u));
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
+    ok = ok && ((trailing == 0) || (platform_file_write_items(&level, EMBED_SIZEOF(level), 1u, file) == 1u));
+    const int closed = (file != EMBED_NULL) && (platform_file_close(file) == 0);
     return ok && closed;
 }
 
 static int output_test_links(const char *set, const char *sample, const OutputTestWords *words)
 {
     char path[ENGINE_PATH_CAPACITY];
-    PlatformFile *const file =
-        engine_sample_path(path, sizeof(path), set, sample, ".links") ? platform_file_open(path, "wb") : NULL;
+    PlatformFile *const file = engine_sample_path(path, EMBED_SIZEOF(path), set, sample, ".links")
+                                   ? platform_file_open(path, "wb")
+                                   : EMBED_NULL;
     const int written =
-        (file != NULL) && (words->count <= OUTPUT_TEST_WORDS) &&
-        (platform_file_write_items(words->words, sizeof(unsigned int), words->count, file) == words->count);
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
+        (file != EMBED_NULL) && (words->count <= OUTPUT_TEST_WORDS) &&
+        (platform_file_write_items(words->words, EMBED_SIZEOF(unsigned int), words->count, file) == words->count);
+    const int closed = (file != EMBED_NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -318,7 +321,7 @@ static int output_test_chain_as(const char *set, const char *sample, OutputFlaw 
     const unsigned int counts[4] = {3u, 2u, 0u, 2u};
     const unsigned int voxels[7] = {7u, 50u, 100u, 8u, 119u, 0u, (flaw == OUTPUT_FLAW_POINTS_OUTSIDE) ? 120u : 31u};
     OutputTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     output_test_head(&words, (flaw == OUTPUT_FLAW_FRAMES) ? 3u : 4u, 4u, 5u, (flaw == OUTPUT_FLAW_VIEW) ? 7u : 6u);
     const unsigned int doubled = ((flaw == OUTPUT_FLAW_IN) || (flaw == OUTPUT_FLAW_OUT)) ? 1u : 0u;
     output_test_pair(&words, (flaw == OUTPUT_FLAW_COUNT) ? 4u : 3u, 2u, 2u + doubled,
@@ -350,7 +353,7 @@ static int output_test_chain_as(const char *set, const char *sample, OutputFlaw 
     }
     // the sample with no .links has none from an earlier run either
     char stale[ENGINE_PATH_CAPACITY];
-    if ((flaw == OUTPUT_FLAW_MISSING) && engine_sample_path(stale, sizeof(stale), set, sample, ".links"))
+    if ((flaw == OUTPUT_FLAW_MISSING) && engine_sample_path(stale, EMBED_SIZEOF(stale), set, sample, ".links"))
     {
         (void)platform_file_removed(stale);
     }
@@ -369,9 +372,9 @@ static int output_test_empty(const char *set)
 {
     const unsigned int head[6] = {0u, 4u, 5u, 6u, 2u, 34u};
     OutputTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     output_test_head(&words, 0u, 4u, 5u, 6u);
-    return output_test_directory(set, "empty") && output_test_points(set, "empty", head, NULL, NULL, 0) &&
+    return output_test_directory(set, "empty") && output_test_points(set, "empty", head, EMBED_NULL, EMBED_NULL, 0) &&
            output_test_links(set, "empty", &words);
 }
 
@@ -398,7 +401,7 @@ static int output_test_second_as(const char *set, const char *sample, OutputSeco
                                                          {0u, SORT_GATE_CHOSEN, 0u, 0u},
                                                          {SORT_GATE_CHOSEN, 0u, 0u, SORT_GATE_CHOSEN}};
     OutputTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     output_test_head(&words, 2u, 1u, 2u, 3u);
     output_test_pair(&words, 2u, 2u, (form == OUTPUT_SECOND_CROSSED) ? 4u : 3u,
                      (form == OUTPUT_SECOND_FEWER) ? 1u : 2u);
@@ -428,7 +431,7 @@ static int output_test_fork(const char *set, const char *sample)
     const unsigned int counts[2] = {2u, 3u};
     const unsigned int voxels[5] = {0u, 5u, 5u, 0u, 3u};
     OutputTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     output_test_head(&words, 2u, 1u, 2u, 3u);
     output_test_pair(&words, 2u, 3u, 3u, 2u);
     output_test_source(&words, 0u);
@@ -464,11 +467,11 @@ static unsigned long long output_test_file_crc(const char *path, int *read)
     embed_word got = 0u;
     do
     {
-        got = (file != NULL) ? platform_file_read_items(chunk, 1u, sizeof(chunk), file) : 0u;
+        got = (file != EMBED_NULL) ? platform_file_read_items(chunk, 1u, EMBED_SIZEOF(chunk), file) : 0u;
         crc = output_test_crc_bytes(crc, chunk, got);
-    } while (got == sizeof(chunk));
-    *read = (file != NULL) && (platform_file_failed(file) == 0);
-    if (file != NULL)
+    } while (got == EMBED_SIZEOF(chunk));
+    *read = (file != EMBED_NULL) && (platform_file_failed(file) == 0);
+    if (file != EMBED_NULL)
     {
         platform_file_close(file);
     }
@@ -516,11 +519,11 @@ static int output_test_beside(const char *set, const char *sample, const char *s
 {
     char path[ENGINE_PATH_CAPACITY];
     int read = 0;
-    const unsigned long long crc = engine_sample_path(path, sizeof(path), set, sample, ".links")
+    const unsigned long long crc = engine_sample_path(path, EMBED_SIZEOF(path), set, sample, ".links")
                                        ? (output_test_file_crc(path, &read) + skew)
                                        : 0ULL;
     OutputTestWords words;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = EMBED_SIZEOF(words), .val = 0);
     const unsigned int head[DIVIDE_HEADER_WORDS] = {
         view[0], view[1], view[2], view[3], (unsigned int)(crc & 0xFFFFFFFFULL), (unsigned int)(crc >> 32u)};
     for (unsigned int at = 0u; at < head_words; at += 1u)
@@ -542,12 +545,13 @@ static int output_test_beside(const char *set, const char *sample, const char *s
         output_test_put(&words, 0u);
     }
     words.count -= (short_by < words.count) ? short_by : words.count;
-    PlatformFile *const file =
-        (read && engine_sample_path(path, sizeof(path), set, sample, suffix)) ? platform_file_open(path, "wb") : NULL;
+    PlatformFile *const file = (read && engine_sample_path(path, EMBED_SIZEOF(path), set, sample, suffix))
+                                   ? platform_file_open(path, "wb")
+                                   : EMBED_NULL;
     const int written =
-        (file != NULL) && (words.count <= OUTPUT_TEST_WORDS) &&
-        (platform_file_write_items(words.words, sizeof(unsigned int), words.count, file) == words.count);
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
+        (file != EMBED_NULL) && (words.count <= OUTPUT_TEST_WORDS) &&
+        (platform_file_write_items(words.words, EMBED_SIZEOF(unsigned int), words.count, file) == words.count);
+    const int closed = (file != EMBED_NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -575,7 +579,7 @@ static int output_test_faces(const char *set, const char *sample, const unsigned
 static void output_test_undivide(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
-    if (engine_sample_path(path, sizeof(path), set, sample, ".divide"))
+    if (engine_sample_path(path, EMBED_SIZEOF(path), set, sample, ".divide"))
     {
         (void)platform_file_removed(path);
     }
@@ -624,7 +628,7 @@ static int output_test_second_divide(const char *set, const char *sample, Output
     case OUTPUT_DIVIDE_ORDER: {
         // Q divides first, and takes S from P; then P, which comes before Q
         const unsigned int two[2u * DIVIDE_WORDS] = {1u, 0u, 1u, 0u, 0u, 1u, 0u, 1u};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = divisions, .src = two, .bytes = sizeof(two));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = divisions, .src = two, .bytes = EMBED_SIZEOF(two));
         counts[0] = 2u;
     }
     break;
@@ -652,7 +656,7 @@ static int output_test_fork_divide(const char *set, const char *sample)
 static void output_test_unface(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
-    if (engine_sample_path(path, sizeof(path), set, sample, ".faces"))
+    if (engine_sample_path(path, EMBED_SIZEOF(path), set, sample, ".faces"))
     {
         (void)platform_file_removed(path);
     }
@@ -759,7 +763,7 @@ static int output_test_chain_faces(const char *set, const char *sample, OutputFa
 static int output_test_empty_faces(const char *set)
 {
     const unsigned int view[4] = {0u, 4u, 5u, 6u};
-    return output_test_faces(set, "empty", view, 0ULL, NULL, NULL, 0u, FACES_HEADER_WORDS, 0u);
+    return output_test_faces(set, "empty", view, 0ULL, EMBED_NULL, EMBED_NULL, 0u, FACES_HEADER_WORDS, 0u);
 }
 
 // second's .faces, beside second as it is: P and Q, at frame 0, carry their places back. At frame 1, the last, R
@@ -788,7 +792,7 @@ static int output_test_second_faces(const char *set, int moved)
     return output_test_faces(set, "second", view, 0ULL, counts, points, 0u, FACES_HEADER_WORDS, 0u);
 }
 
-// the whole file's bytes, or NULL
+// the whole file's bytes, or EMBED_NULL
 static char *output_test_text(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
@@ -796,14 +800,14 @@ static char *output_test_text(const char *path)
     // persistent tier
     char *const text =
         (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((file == NULL) || (text == NULL))
+    if ((file == EMBED_NULL) || (text == EMBED_NULL))
     {
-        if (file != NULL)
+        if (file != EMBED_NULL)
         {
             platform_file_close(file);
         }
         platform_cell_released(text, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word read = platform_file_read_items(text, 1u, OUTPUT_TEST_TEXT - 1u, file);
     const int ended = (platform_file_ended(file) != 0);
@@ -812,7 +816,7 @@ static char *output_test_text(const char *path)
     if (ended == 0)
     {
         platform_cell_released(text, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return text;
 }
@@ -829,22 +833,22 @@ typedef struct
 // headers written
 static int output_test_open(const char *set, const char *stem, OutputTestFiles *files)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = files->files, .bytes = sizeof(files->files), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = files->files, .bytes = EMBED_SIZEOF(files->files), .val = 0);
     char name[256];
     int ok = 1;
     char *const paths[3] = {files->nodes, files->submission, files->report};
     const char *const suffixes[3] = {"_nodes.tsv", "_submission.csv", "_report.txt"};
     for (unsigned int at = 0u; ok && (at < 3u); at += 1u)
     {
-        VerbaLinea formed_line_3 = mmgr_line_over(name, sizeof(name));
+        VerbaLinea formed_line_3 = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&formed_line_3, stem);
         mmgr_line_put(&formed_line_3, suffixes[at]);
         (void)mmgr_line_finish(&formed_line_3);
         const int named = (int)formed_line_3.at;
-        ok = (named > 0) && ((embed_word)named < sizeof(name)) &&
+        ok = (named > 0) && ((embed_word)named < EMBED_SIZEOF(name)) &&
              output_test_path(paths[at], ENGINE_PATH_CAPACITY, set, name);
-        files->files[at] = ok ? platform_file_open(paths[at], "wb") : NULL;
-        ok = files->files[at] != NULL;
+        files->files[at] = ok ? platform_file_open(paths[at], "wb") : EMBED_NULL;
+        ok = files->files[at] != EMBED_NULL;
     }
     ok = ok && (platform_file_text_put(OUTPUT_TEST_NODES_HEADER, files->files[0]) >= 0) &&
          (platform_file_text_put(OUTPUT_SUBMISSION_HEADER, files->files[1]) >= 0);
@@ -856,9 +860,9 @@ static int output_test_close(OutputTestFiles *files)
     int ok = 1;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        ok = ok && (files->files[at] != NULL);
-        ok = ((files->files[at] != NULL) && (platform_file_close(files->files[at]) == 0)) && ok;
-        files->files[at] = NULL;
+        ok = ok && (files->files[at] != EMBED_NULL);
+        ok = ((files->files[at] != EMBED_NULL) && (platform_file_close(files->files[at]) == 0)) && ok;
+        files->files[at] = EMBED_NULL;
     }
     return ok;
 }
@@ -867,9 +871,9 @@ static int output_test_same(const char *path, const char *expected)
 {
     char *const text = output_test_text(path);
     const int same =
-        (text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                      .other = expected, .ci = EMBED_FALSE));
-    if ((text != NULL) && (same == 0))
+        (text != EMBED_NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                            .other = expected, .ci = EMBED_FALSE));
+    if ((text != EMBED_NULL) && (same == 0))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -1165,14 +1169,14 @@ static void output_test_complete(OutputTestResults *results, const char *set)
     char *const expected =
         (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     output_test_check(results,
-                      (expected != NULL) && output_test_report(expected, OUTPUT_TEST_TEXT) &&
+                      (expected != EMBED_NULL) && output_test_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
                       "the counts are the hand's: frames, nodes, edges, ends and those outside, starts, and H4");
     char *const displayed = output_test_text(files.report);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the counts the set wrote:\n");
-        mmgr_line_put(output_line, (displayed != NULL) ? displayed : "  (they did not read)\n");
+        mmgr_line_put(output_line, (displayed != EMBED_NULL) ? displayed : "  (they did not read)\n");
         platform_line_out_ended();
     }
     platform_cell_released(displayed, platform_place_g_program_owner);
@@ -1181,7 +1185,7 @@ static void output_test_complete(OutputTestResults *results, const char *set)
     // no nodes and no submission named: the code checks and counts the set, and writes nothing
     OutputTestFiles quiet;
     const int opened = output_test_open(set, "quiet", &quiet);
-    const OutputRequest unnamed = {set, samples, 3u, NULL, NULL, quiet.files[2]};
+    const OutputRequest unnamed = {set, samples, 3u, EMBED_NULL, EMBED_NULL, quiet.files[2]};
     const long counted = opened ? output_graph_set(&unnamed) : OUTPUT_ERROR;
     output_test_close(&quiet);
     char *const text = output_test_text(quiet.report);
@@ -1191,7 +1195,7 @@ static void output_test_complete(OutputTestResults *results, const char *set)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     output_test_check(
         results,
-        (counted == 0L) && (text != NULL) &&
+        (counted == 0L) && (text != EMBED_NULL) &&
             (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) >= tail_length) &&
             (EMBED_CALL(
                 cellul.eq, CatenaFinitaCfg,
@@ -1210,9 +1214,9 @@ static int output_test_undivided(const char *set)
     const unsigned int empty[4] = {0u, 4u, 5u, 6u};
     const unsigned int second[4] = {2u, 1u, 2u, 3u};
     const unsigned int counts[3] = {0u, 0u, 0u};
-    return output_test_divide(set, "chain", chain, 0ULL, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
-           output_test_divide(set, "empty", empty, 0ULL, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
-           output_test_divide(set, "second", second, 0ULL, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u);
+    return output_test_divide(set, "chain", chain, 0ULL, counts, EMBED_NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
+           output_test_divide(set, "empty", empty, 0ULL, counts, EMBED_NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
+           output_test_divide(set, "second", second, 0ULL, counts, EMBED_NULL, 0u, DIVIDE_HEADER_WORDS, 0u);
 }
 
 // S7's divisions: the set with chain's .divide and second's, every row and count checked against the hand's. Then each
@@ -1237,15 +1241,16 @@ static void output_test_divided(OutputTestResults *results, const char *set)
     char *const expected =
         (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     output_test_check(results,
-                      closed_all && (expected != NULL) && output_test_divided_report(expected, OUTPUT_TEST_TEXT) &&
+                      closed_all && (expected != EMBED_NULL) &&
+                          output_test_divided_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
                       "the divided counts are the hand's: H4 with each parent counted, and the divisions and moves of"
                       " each .divide");
-    char *const displayed = closed_all ? output_test_text(files.report) : NULL;
+    char *const displayed = closed_all ? output_test_text(files.report) : EMBED_NULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the counts the divided set wrote:\n");
-        mmgr_line_put(output_line, (displayed != NULL) ? displayed : "  (they did not read)\n");
+        mmgr_line_put(output_line, (displayed != EMBED_NULL) ? displayed : "  (they did not read)\n");
         platform_line_out_ended();
     }
     platform_cell_released(displayed, platform_place_g_program_owner);
@@ -1287,15 +1292,15 @@ static void output_test_faced(OutputTestResults *results, const char *set)
     char *const expected =
         (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     output_test_check(results,
-                      closed_all && (expected != NULL) && output_test_faced_report(expected, OUTPUT_TEST_TEXT) &&
+                      closed_all && (expected != EMBED_NULL) && output_test_faced_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
                       "the faced counts are the hand's: the ends that leave the view, the starts that enter it, and"
                       " the points of the first and last frames");
-    char *const displayed = closed_all ? output_test_text(files.report) : NULL;
+    char *const displayed = closed_all ? output_test_text(files.report) : EMBED_NULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the counts the faced set wrote:\n");
-        mmgr_line_put(output_line, (displayed != NULL) ? displayed : "  (they did not read)\n");
+        mmgr_line_put(output_line, (displayed != EMBED_NULL) ? displayed : "  (they did not read)\n");
         platform_line_out_ended();
     }
     platform_cell_released(displayed, platform_place_g_program_owner);
@@ -1310,16 +1315,16 @@ static void output_test_faced(OutputTestResults *results, const char *set)
     output_test_check(results, closed_all && output_test_same(files.submission, OUTPUT_TEST_DIVIDED_SUBMISSION),
                       "the faced and divided submission is the divided set's byte for byte");
     output_test_check(results,
-                      closed_all && (expected != NULL) &&
+                      closed_all && (expected != EMBED_NULL) &&
                           output_test_faced_divided_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
                       "the faced and divided counts are the hand's: the ends and starts on the output's links, the"
                       " division's daughter no start");
-    char *const text = closed_all ? output_test_text(files.report) : NULL;
+    char *const text = closed_all ? output_test_text(files.report) : EMBED_NULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the counts the faced and divided set wrote:\n");
-        mmgr_line_put(output_line, (text != NULL) ? text : "  (they did not read)\n");
+        mmgr_line_put(output_line, (text != EMBED_NULL) ? text : "  (they did not read)\n");
         platform_line_out_ended();
     }
     platform_cell_released(text, platform_place_g_program_owner);
@@ -1333,7 +1338,7 @@ static void output_test_faced(OutputTestResults *results, const char *set)
 
 static void output_test_errors(OutputTestResults *results, const char *set)
 {
-    char *error[2] = {(char *)"chain", NULL};
+    char *error[2] = {(char *)"chain", EMBED_NULL};
     for (unsigned int flaw = OUTPUT_FLAW_FRAMES; flaw < (unsigned int)OUTPUT_FLAWS; flaw += 1u)
     {
         error[1] = (char *)OUTPUT_FLAW_NAMES[flaw];
@@ -1345,7 +1350,7 @@ static void output_test_errors(OutputTestResults *results, const char *set)
         const int closed = written && output_test_close(&files);
         char what[256];
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_put(&buffer_line, "the good chain and then ");
             mmgr_line_put(&buffer_line, OUTPUT_FLAW_NAMES[flaw]);
             mmgr_line_put(&buffer_line, ": the set errors and writes nothing past the headers");
@@ -1373,11 +1378,11 @@ static void output_test_errors(OutputTestResults *results, const char *set)
                       " headers");
 
     char *const one[1] = {(char *)"chain"};
-    const OutputRequest none = {set, one, 0u, NULL, NULL, platform_file_output()};
-    const OutputRequest unset = {NULL, one, 1u, NULL, NULL, platform_file_output()};
-    const OutputRequest unlisted = {set, NULL, 1u, NULL, NULL, platform_file_output()};
-    const OutputRequest unreported = {set, one, 1u, NULL, NULL, NULL};
-    output_test_check(results, output_graph_set(NULL) == OUTPUT_ERROR, "no request errors");
+    const OutputRequest none = {set, one, 0u, EMBED_NULL, EMBED_NULL, platform_file_output()};
+    const OutputRequest unset = {EMBED_NULL, one, 1u, EMBED_NULL, EMBED_NULL, platform_file_output()};
+    const OutputRequest unlisted = {set, EMBED_NULL, 1u, EMBED_NULL, EMBED_NULL, platform_file_output()};
+    const OutputRequest unreported = {set, one, 1u, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    output_test_check(results, output_graph_set(EMBED_NULL) == OUTPUT_ERROR, "no request errors");
     output_test_check(results, output_graph_set(&none) == OUTPUT_ERROR, "a set of no samples errors");
     output_test_check(results, output_graph_set(&unset) == OUTPUT_ERROR, "no set errors");
     output_test_check(results, output_graph_set(&unlisted) == OUTPUT_ERROR, "no sample list errors");
@@ -1389,7 +1394,7 @@ static void output_test_errors(OutputTestResults *results, const char *set)
 // the headers
 static void output_test_divide_errors(OutputTestResults *results, const char *set)
 {
-    char *error[2] = {(char *)"chain", NULL};
+    char *error[2] = {(char *)"chain", EMBED_NULL};
     for (unsigned int flaw = OUTPUT_DIVIDE_OK; flaw < (unsigned int)OUTPUT_DIVIDE_FLAWS; flaw += 1u)
     {
         const char *const sample = OUTPUT_DIVIDE_NAMES[flaw];
@@ -1405,7 +1410,7 @@ static void output_test_divide_errors(OutputTestResults *results, const char *se
         if (flaw == OUTPUT_DIVIDE_OK)
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_put(&buffer_line, "the good chain and then ");
                 mmgr_line_put(&buffer_line, sample);
                 mmgr_line_put(&buffer_line, ": the set writes");
@@ -1415,7 +1420,7 @@ static void output_test_divide_errors(OutputTestResults *results, const char *se
             continue;
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_put(&buffer_line, "the good chain and then ");
             mmgr_line_put(&buffer_line, sample);
             mmgr_line_put(&buffer_line, ": the set errors and writes nothing past the headers");
@@ -1448,7 +1453,7 @@ static void output_test_divide_errors(OutputTestResults *results, const char *se
 // The set errors and writes nothing past the headers
 static void output_test_faces_errors(OutputTestResults *results, const char *set)
 {
-    char *error[2] = {(char *)"chain", NULL};
+    char *error[2] = {(char *)"chain", EMBED_NULL};
     for (unsigned int flaw = OUTPUT_FACES_OK; flaw < (unsigned int)OUTPUT_FACES_FLAWS; flaw += 1u)
     {
         const char *const sample = OUTPUT_FACES_NAMES[flaw];
@@ -1462,7 +1467,7 @@ static void output_test_faces_errors(OutputTestResults *results, const char *set
         if (flaw == OUTPUT_FACES_OK)
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_put(&buffer_line, "the good chain and then ");
                 mmgr_line_put(&buffer_line, sample);
                 mmgr_line_put(&buffer_line, ": the set writes");
@@ -1472,7 +1477,7 @@ static void output_test_faces_errors(OutputTestResults *results, const char *set
             continue;
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_put(&buffer_line, "the good chain and then ");
             mmgr_line_put(&buffer_line, sample);
             mmgr_line_put(&buffer_line, ": the set errors and writes nothing past the headers");
@@ -1491,8 +1496,8 @@ static int output_test_before(char *out, embed_word capacity, const char *text, 
 {
     const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = stop, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const embed_word length = (at != NULL) ? (embed_word)(at - text) : 0u;
-    if ((at == NULL) || (length >= capacity))
+    const embed_word length = (at != EMBED_NULL) ? (embed_word)(at - text) : 0u;
+    if ((at == EMBED_NULL) || (length >= capacity))
     {
         return 0;
     }
@@ -1545,12 +1550,12 @@ static void output_test_changed(OutputTestResults *results, const char *set, Out
     output_test_between_set(output_test_rewrite_second);
     platform_line_flushed();
     const long result = written ? output_graph_set(&request) : 0L;
-    output_test_between_set(NULL);
+    output_test_between_set(EMBED_NULL);
     const int closed = written && output_test_close(&files);
-    char nodes[sizeof(OUTPUT_TEST_NODES)];
-    char submission[sizeof(OUTPUT_TEST_SUBMISSION)];
-    const int expected = output_test_before(nodes, sizeof(nodes), OUTPUT_TEST_NODES, "second\t") &&
-                         output_test_before(submission, sizeof(submission), OUTPUT_TEST_SUBMISSION, "8,second,");
+    char nodes[EMBED_SIZEOF(OUTPUT_TEST_NODES)];
+    char submission[EMBED_SIZEOF(OUTPUT_TEST_SUBMISSION)];
+    const int expected = output_test_before(nodes, EMBED_SIZEOF(nodes), OUTPUT_TEST_NODES, "second\t") &&
+                         output_test_before(submission, EMBED_SIZEOF(submission), OUTPUT_TEST_SUBMISSION, "8,second,");
     output_test_check(results,
                       written && closed && output_test_rewritten && expected && (result == OUTPUT_ERROR) &&
                           output_test_same(files.nodes, nodes) && output_test_same(files.submission, submission),
@@ -1565,7 +1570,7 @@ static void output_test_redivide_second(const OutputRequest *request)
     char path[ENGINE_PATH_CAPACITY];
     output_test_rewritten = output_test_dividing
                                 ? output_test_second_divide(request->set, "second", OUTPUT_DIVIDE_OK)
-                                : (engine_sample_path(path, sizeof(path), request->set, "second", ".divide") &&
+                                : (engine_sample_path(path, EMBED_SIZEOF(path), request->set, "second", ".divide") &&
                                    (platform_file_removed(path) == 1));
 }
 
@@ -1584,12 +1589,12 @@ static void output_test_divide_changed(OutputTestResults *results, const char *s
     output_test_rewritten = 0;
     output_test_between_set(output_test_redivide_second);
     const long result = written ? output_test_run(set, samples, 3u, "changed", &files, &closed_all) : 0L;
-    output_test_between_set(NULL);
-    char nodes[sizeof(OUTPUT_TEST_DIVIDED_NODES)];
-    char submission[sizeof(OUTPUT_TEST_DIVIDED_SUBMISSION)];
+    output_test_between_set(EMBED_NULL);
+    char nodes[EMBED_SIZEOF(OUTPUT_TEST_DIVIDED_NODES)];
+    char submission[EMBED_SIZEOF(OUTPUT_TEST_DIVIDED_SUBMISSION)];
     const int expected =
-        output_test_before(nodes, sizeof(nodes), OUTPUT_TEST_DIVIDED_NODES, "second\t") &&
-        output_test_before(submission, sizeof(submission), OUTPUT_TEST_DIVIDED_SUBMISSION, "9,second,");
+        output_test_before(nodes, EMBED_SIZEOF(nodes), OUTPUT_TEST_DIVIDED_NODES, "second\t") &&
+        output_test_before(submission, EMBED_SIZEOF(submission), OUTPUT_TEST_DIVIDED_SUBMISSION, "9,second,");
     output_test_check(results,
                       written && closed_all && output_test_rewritten && expected && (result == OUTPUT_ERROR) &&
                           output_test_same(files.nodes, nodes) && output_test_same(files.submission, submission),
@@ -1606,7 +1611,7 @@ static void output_test_reface_second(const OutputRequest *request)
     char path[ENGINE_PATH_CAPACITY];
     output_test_rewritten = output_test_refacing
                                 ? output_test_second_faces(request->set, 1)
-                                : (engine_sample_path(path, sizeof(path), request->set, "second", ".faces") &&
+                                : (engine_sample_path(path, EMBED_SIZEOF(path), request->set, "second", ".faces") &&
                                    (platform_file_removed(path) == 1));
 }
 
@@ -1623,11 +1628,11 @@ static void output_test_faces_changed(OutputTestResults *results, const char *se
     output_test_rewritten = 0;
     output_test_between_set(output_test_reface_second);
     const long result = written ? output_test_run(set, samples, 3u, "changed", &files, &closed_all) : 0L;
-    output_test_between_set(NULL);
-    char nodes[sizeof(OUTPUT_TEST_NODES)];
-    char submission[sizeof(OUTPUT_TEST_SUBMISSION)];
-    const int expected = output_test_before(nodes, sizeof(nodes), OUTPUT_TEST_NODES, "second\t") &&
-                         output_test_before(submission, sizeof(submission), OUTPUT_TEST_SUBMISSION, "8,second,");
+    output_test_between_set(EMBED_NULL);
+    char nodes[EMBED_SIZEOF(OUTPUT_TEST_NODES)];
+    char submission[EMBED_SIZEOF(OUTPUT_TEST_SUBMISSION)];
+    const int expected = output_test_before(nodes, EMBED_SIZEOF(nodes), OUTPUT_TEST_NODES, "second\t") &&
+                         output_test_before(submission, EMBED_SIZEOF(submission), OUTPUT_TEST_SUBMISSION, "8,second,");
     output_test_check(results,
                       written && closed_all && output_test_rewritten && expected && (result == OUTPUT_ERROR) &&
                           output_test_same(files.nodes, nodes) && output_test_same(files.submission, submission),
@@ -1642,7 +1647,7 @@ static void output_test_crossed_counts(OutputTestResults *results, const char *s
     char *const samples[3] = {(char *)"chain", (char *)"empty", (char *)"second"};
     OutputTestFiles files;
     const int written = output_test_second(set, OUTPUT_SECOND_CROSSED) && output_test_open(set, "crossed", &files);
-    const OutputRequest request = {set, samples, 3u, NULL, NULL, files.files[2]};
+    const OutputRequest request = {set, samples, 3u, EMBED_NULL, EMBED_NULL, files.files[2]};
     const long result = written ? output_graph_set(&request) : OUTPUT_ERROR;
     const int closed = written && output_test_close(&files);
     char *const worked =
@@ -1651,7 +1656,8 @@ static void output_test_crossed_counts(OutputTestResults *results, const char *s
         (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const char *const tail = "  the nodes: no output named, none written\n"
                              "  the submission: no output named, none written\n";
-    const int expected = (worked != NULL) && (counts != NULL) && output_test_report(worked, OUTPUT_TEST_TEXT) &&
+    const int expected = (worked != EMBED_NULL) && (counts != EMBED_NULL) &&
+                         output_test_report(worked, OUTPUT_TEST_TEXT) &&
                          output_test_before(counts,
                                             OUTPUT_TEST_TEXT - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail,
                                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR),
@@ -1679,10 +1685,10 @@ static void output_test_unwritable(OutputTestResults *results, const char *set)
 {
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const made =
-        output_test_path(path, sizeof(path), set, "unwritable.txt") ? platform_file_open(path, "wb") : NULL;
-    const int made_closed = (made != NULL) && (platform_file_close(made) == 0);
-    PlatformFile *const measurement = made_closed ? platform_file_open(path, "rb") : NULL;
-    if (measurement != NULL)
+        output_test_path(path, EMBED_SIZEOF(path), set, "unwritable.txt") ? platform_file_open(path, "wb") : EMBED_NULL;
+    const int made_closed = (made != EMBED_NULL) && (platform_file_close(made) == 0);
+    PlatformFile *const measurement = made_closed ? platform_file_open(path, "rb") : EMBED_NULL;
+    if (measurement != EMBED_NULL)
     {
         unsigned long long formed_mark_1;
         const int printed =
@@ -1705,7 +1711,7 @@ static void output_test_unwritable(OutputTestResults *results, const char *set)
             platform_line_out_ended();
         }
     }
-    output_test_check(results, measurement != NULL,
+    output_test_check(results, measurement != EMBED_NULL,
                       "a file is opened for reading, and what the C library returns is displayed");
 
     char *const samples[3] = {(char *)"chain", (char *)"empty", (char *)"second"};
@@ -1719,21 +1725,21 @@ static void output_test_unwritable(OutputTestResults *results, const char *set)
         // the test closes the file in the place of `which`, with its header written, and opens it again for reading
         char *const paths[2] = {files.nodes, files.submission};
         written = written && (platform_file_close(files.files[which]) == 0);
-        files.files[which] = written ? platform_file_open(paths[which], "rb") : NULL;
-        written = written && (files.files[which] != NULL);
+        files.files[which] = written ? platform_file_open(paths[which], "rb") : EMBED_NULL;
+        written = written && (files.files[which] != EMBED_NULL);
         const OutputRequest request = {set, samples, 3u, files.files[0], files.files[1], files.files[2]};
         platform_line_flushed();
         const long result = written ? output_graph_set(&request) : 0L;
         const int unwritten = written && (platform_file_failed(files.files[which]) != 0);
         const int errored = written && (output_close(files.files[which], paths[which]) == 0);
         const int other_closed = written && (output_close(files.files[other], paths[other]) == 1);
-        files.files[which] = NULL;
-        files.files[other] = NULL;
-        const int report_closed = (files.files[2] != NULL) && (platform_file_close(files.files[2]) == 0);
-        files.files[2] = NULL;
+        files.files[which] = EMBED_NULL;
+        files.files[other] = EMBED_NULL;
+        const int report_closed = (files.files[2] != EMBED_NULL) && (platform_file_close(files.files[2]) == 0);
+        files.files[2] = EMBED_NULL;
         char what[256];
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_put(&buffer_line, names[which]);
             mmgr_line_put(&buffer_line, " opened for reading: the set errors, the file's error is set, output_close "
                                         "fails on it and succeeds on ");
@@ -1746,7 +1752,7 @@ static void output_test_unwritable(OutputTestResults *results, const char *set)
                               other_closed && output_test_same(paths[other], expected_files[other]),
                           what);
     }
-    output_test_check(results, output_close(NULL, "no file") == 1,
+    output_test_check(results, output_close(EMBED_NULL, "no file") == 1,
                       "output_close on no file succeeds: nothing was named");
 }
 
@@ -1794,18 +1800,18 @@ static void output_test_line_ends(OutputTestResults *results, const char *set)
         {
             char name[256];
             char path[ENGINE_PATH_CAPACITY];
-            VerbaLinea formed_line_7 = mmgr_line_over(name, sizeof(name));
+            VerbaLinea formed_line_7 = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&formed_line_7, stems[stem]);
             mmgr_line_put(&formed_line_7, suffixes[suffix]);
             (void)mmgr_line_finish(&formed_line_7);
             const int named = (int)formed_line_7.at;
-            char *const text =
-                ((named > 0) && ((embed_word)named < sizeof(name)) && output_test_path(path, sizeof(path), set, name))
-                    ? output_test_text(path)
-                    : NULL;
-            clean = clean && (text != NULL) &&
+            char *const text = ((named > 0) && ((embed_word)named < EMBED_SIZEOF(name)) &&
+                                output_test_path(path, EMBED_SIZEOF(path), set, name))
+                                   ? output_test_text(path)
+                                   : EMBED_NULL;
+            clean = clean && (text != EMBED_NULL) &&
                     (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .byte = '\r') == NULL);
+                                .byte = '\r') == EMBED_NULL);
             platform_cell_released(text, platform_place_g_program_owner);
         }
     }
@@ -1815,9 +1821,9 @@ static void output_test_line_ends(OutputTestResults *results, const char *set)
 int program_main(int count, char **arguments)
 {
     OutputTestResults results = {0u, 0u};
-    const char *const set = (count > 1) ? arguments[1] : NULL;
-    output_test_check(&results, set != NULL, "the synthetic set's directory is named");
-    if (set != NULL)
+    const char *const set = (count > 1) ? arguments[1] : EMBED_NULL;
+    output_test_check(&results, set != EMBED_NULL, "the synthetic set's directory is named");
+    if (set != EMBED_NULL)
     {
         output_test_complete(&results, set);
         output_test_divided(&results, set);

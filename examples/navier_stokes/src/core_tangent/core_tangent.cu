@@ -54,7 +54,7 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
 }
 
 // an empty sequence, with no cell
-#define CORE_TANGENT_NONE {NULL, 0u, 0u}
+#define CORE_TANGENT_NONE {EMBED_NULL, 0u, 0u}
 
 // One field of one order: entry n the weights of mu^n, `count` of them, in a cell of the temporary tier. The weights
 // of each entry are a cell of that tier too. The caller gives the cells back with core_tangent_powers_released
@@ -67,11 +67,11 @@ typedef struct
 // `powers` with `count` entries, each empty
 static void core_tangent_powers_taken(CoreTangentPowers *powers, unsigned int count)
 {
-    powers->power = (count != 0u) ? (CoreRadiusWeights *)platform_cell_cleared(count, sizeof(CoreRadiusWeights),
+    powers->power = (count != 0u) ? (CoreRadiusWeights *)platform_cell_cleared(count, EMBED_SIZEOF(CoreRadiusWeights),
                                                                                platform_place_g_program_owner,
                                                                                PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
-    powers->count = (powers->power != NULL) ? count : 0u;
+                                  : EMBED_NULL;
+    powers->count = (powers->power != EMBED_NULL) ? count : 0u;
 }
 
 // every entry's cell and the entries' cell given back, and `powers` empty
@@ -82,7 +82,7 @@ static void core_tangent_powers_released(CoreTangentPowers *powers)
         core_radius_released(&powers->power[n]);
     }
     platform_cell_released(powers->power, platform_place_g_program_owner);
-    powers->power = NULL;
+    powers->power = EMBED_NULL;
     powers->count = 0u;
 }
 
@@ -91,7 +91,7 @@ static void core_tangent_powers_replaced(CoreTangentPowers *into, CoreTangentPow
 {
     core_tangent_powers_released(into);
     *into = *made;
-    made->power = NULL;
+    made->power = EMBED_NULL;
     made->count = 0u;
 }
 
@@ -227,8 +227,8 @@ static void core_tangent_turned(const CoreTangentPowers *g, SimRational c, unsig
 {
     const SimRational order_j = core_radius_number((long long)j, 1LL);
     const SimRational eta_turn = core_radius_number(-1LL, 1LL);
-    CoreTangentPowers made = {NULL, 0u};
-    CoreTangentPowers part = {NULL, 0u};
+    CoreTangentPowers made = {EMBED_NULL, 0u};
+    CoreTangentPowers part = {EMBED_NULL, 0u};
     core_tangent_l(g, scale, &part);
     core_tangent_eta(&part, scale, &part);
     core_tangent_scaled(
@@ -425,10 +425,10 @@ static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int las
     int taken = 1;
     for (unsigned int each = 0u; each < FIELDS; each += 1u)
     {
-        field[each] = (CoreRadiusWeights *)platform_cell_cleared(
-            (unsigned long long)last + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        taken = taken && (field[each] != NULL);
+        field[each] =
+            (CoreRadiusWeights *)platform_cell_cleared((unsigned long long)last + 1ULL, EMBED_SIZEOF(CoreRadiusWeights),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        taken = taken && (field[each] != EMBED_NULL);
     }
     CoreRadiusWeights *const angular_turned = field[ANGULAR_TURNED];
     CoreRadiusWeights *const along_turned = field[ALONG_TURNED];
@@ -526,7 +526,7 @@ static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int las
     }
     for (unsigned int each = 0u; each < FIELDS; each += 1u)
     {
-        for (unsigned int k = 0u; (field[each] != NULL) && (k <= last); k += 1u)
+        for (unsigned int k = 0u; (field[each] != EMBED_NULL) && (k <= last); k += 1u)
         {
             core_radius_released(&field[each][k]);
         }
@@ -868,20 +868,20 @@ int program_main(int count, char **arguments)
     const SimRational eight_h = core_radius_times(core_radius_number(8LL, 1LL), h);
     // the base's Z parts and the tangent's orders to `last`, each a cell of the temporary tier at last + 1 entries
     CoreRadiusWeights *const turned = (CoreRadiusWeights *)platform_cell_cleared(
-        2ULL * ((unsigned long long)last + 1ULL), sizeof(CoreRadiusWeights), platform_place_g_program_owner,
+        2ULL * ((unsigned long long)last + 1ULL), EMBED_SIZEOF(CoreRadiusWeights), platform_place_g_program_owner,
         PLATFORM_TIER_TEMPORARY);
     CoreRadiusWeights *const angular_turned = turned;
-    CoreRadiusWeights *const along_turned = (turned != NULL) ? (turned + last + 1u) : NULL;
+    CoreRadiusWeights *const along_turned = (turned != EMBED_NULL) ? (turned + last + 1u) : EMBED_NULL;
     CoreTangentPowers *const powers = (CoreTangentPowers *)platform_cell_cleared(
-        6ULL * ((unsigned long long)last + 1ULL), sizeof(CoreTangentPowers), platform_place_g_program_owner,
+        6ULL * ((unsigned long long)last + 1ULL), EMBED_SIZEOF(CoreTangentPowers), platform_place_g_program_owner,
         PLATFORM_TIER_TEMPORARY);
-    const int taken = (turned != NULL) && (powers != NULL) && (exact.count > last);
+    const int taken = (turned != EMBED_NULL) && (powers != EMBED_NULL) && (exact.count > last);
     CoreTangentPowers *const df = powers;
-    CoreTangentPowers *const du = taken ? (powers + (last + 1u)) : NULL;
-    CoreTangentPowers *const dp = taken ? (powers + 2u * (last + 1u)) : NULL;
-    CoreTangentPowers *const dw = taken ? (powers + 3u * (last + 1u)) : NULL;
-    CoreTangentPowers *const df_turned = taken ? (powers + 4u * (last + 1u)) : NULL;
-    CoreTangentPowers *const du_turned = taken ? (powers + 5u * (last + 1u)) : NULL;
+    CoreTangentPowers *const du = taken ? (powers + (last + 1u)) : EMBED_NULL;
+    CoreTangentPowers *const dp = taken ? (powers + 2u * (last + 1u)) : EMBED_NULL;
+    CoreTangentPowers *const dw = taken ? (powers + 3u * (last + 1u)) : EMBED_NULL;
+    CoreTangentPowers *const df_turned = taken ? (powers + 4u * (last + 1u)) : EMBED_NULL;
+    CoreTangentPowers *const du_turned = taken ? (powers + 5u * (last + 1u)) : EMBED_NULL;
     for (unsigned int k = 0u; taken && (k <= last); k += 1u)
     {
         core_radius_turned_weights(&f[k], angular_c, k, &scale, minus, &angular_turned[k]);
@@ -902,9 +902,9 @@ int program_main(int count, char **arguments)
         core_tangent_turned(&df[k], angular_c, k, &scale, &df_turned[k]);
         core_tangent_scaled(&du_turned[k], core_radius_times(minus, sim_rational_reciprocal(next)), &dw[k]);
         const SimRational d_eight = core_radius_times(core_radius_times(eight_h, order_k), scale.d);
-        CoreTangentPowers part = {NULL, 0u};
-        CoreTangentPowers other = {NULL, 0u};
-        CoreTangentPowers spin = {NULL, 0u};
+        CoreTangentPowers part = {EMBED_NULL, 0u};
+        CoreTangentPowers other = {EMBED_NULL, 0u};
+        CoreTangentPowers spin = {EMBED_NULL, 0u};
         core_tangent_l(&df[k], &scale, &part);
         core_tangent_scaled(&part, core_radius_plus(next, h), &spin);
         core_tangent_slope(&df[k], &scale, &part);
@@ -915,7 +915,7 @@ int program_main(int count, char **arguments)
         core_tangent_eta_square(&df[k], &scale, &part);
         core_tangent_scaled(&part, d_eight, &part);
         core_tangent_sum(&spin, &part, &spin);
-        CoreTangentPowers along = {NULL, 0u};
+        CoreTangentPowers along = {EMBED_NULL, 0u};
         core_tangent_l(&du[k], &scale, &part);
         core_tangent_scaled(&part, core_radius_plus(order_k, scale.a), &along);
         core_tangent_slope(&du[k], &scale, &part);
@@ -928,7 +928,7 @@ int program_main(int count, char **arguments)
         core_tangent_sum(&along, &part, &along);
         core_tangent_turned(&dp[k], pressure_c, k, &scale, &part);
         core_tangent_sum(&along, &part, &along);
-        CoreTangentPowers square = {NULL, 0u};
+        CoreTangentPowers square = {EMBED_NULL, 0u};
         for (unsigned int i = 0u; i <= k; i += 1u)
         {
             const unsigned int j = k - i;
@@ -1058,7 +1058,7 @@ int program_main(int count, char **arguments)
     int sign = 0;
     int one_sign = taken && (sim_rational_sign(sigma_point) > 0) && (sim_rational_sign(d_point) > 0) &&
                    (sim_rational_sign(l_point) > 0);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         PlatformText line;
         record_line_begun(&line);
@@ -1075,7 +1075,7 @@ int program_main(int count, char **arguments)
     for (unsigned int k = 1u; taken && (k <= last); k += 1u)
     {
         l_power = core_radius_times(l_power, core_radius_times(l_point, l_point));
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             PlatformText line;
             record_line_begun(&line);
@@ -1101,11 +1101,11 @@ int program_main(int count, char **arguments)
     sim_rational_print(&results.line, sigma_point);
     mmgr_line_put(&results.line, (sign < 0) ? ", the top coefficients below 0\n" : ", the top coefficients past 0\n");
     sim_flush(&results);
-    for (unsigned int k = 0u; (powers != NULL) && (k < 6u * (last + 1u)); k += 1u)
+    for (unsigned int k = 0u; (powers != EMBED_NULL) && (k < 6u * (last + 1u)); k += 1u)
     {
         core_tangent_powers_released(&powers[k]);
     }
-    for (unsigned int k = 0u; (turned != NULL) && (k < 2u * (last + 1u)); k += 1u)
+    for (unsigned int k = 0u; (turned != EMBED_NULL) && (k < 2u * (last + 1u)); k += 1u)
     {
         core_radius_released(&turned[k]);
     }
@@ -1159,7 +1159,7 @@ int program_main(int count, char **arguments)
             core_radius_pushed(&phi_series,
                                core_radius_over(root.value[k], core_radius_number(2LL * (long long)k + 1LL, 1LL)));
         }
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             PlatformText line;
             record_line_begun(&line);
@@ -1196,7 +1196,7 @@ int program_main(int count, char **arguments)
             CoreRadiusSequence swirl_principal = CORE_TANGENT_NONE;
             core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal,
                                       &swirl_principal);
-            if (record != NULL)
+            if (record != EMBED_NULL)
             {
                 core_tangent_mu_recorded(record, mu);
                 for (unsigned long long index = 1ULL; index <= measure_count; index += 1ULL)
@@ -1257,7 +1257,7 @@ int program_main(int count, char **arguments)
         // none, the slope alone, the plain terms alone, the pressure alone, and every part
         const CoreTangentParts choices[5] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 1}};
         int principal_same = 1;
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             PlatformText line;
             record_line_begun(&line);
@@ -1297,7 +1297,7 @@ int program_main(int count, char **arguments)
                     (sim_rational_sign(sim_rational_difference(swirl_parts[0].value[k], swirl_principal.value[k])) ==
                      0);
             }
-            if (record != NULL)
+            if (record != EMBED_NULL)
             {
                 core_tangent_mu_recorded(record, mu);
                 for (unsigned long long index = 1ULL; index <= apart_count; index += 1ULL)
@@ -1364,7 +1364,7 @@ int program_main(int count, char **arguments)
         CoreRadiusSequence u_v = CORE_TANGENT_NONE;
         CoreRadiusSequence f_v = CORE_TANGENT_NONE;
         core_tangent_base_at(&base, reach, xi_v, &u_v, &f_v);
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             PlatformText line;
             record_line_begun(&line);
@@ -1389,7 +1389,7 @@ int program_main(int count, char **arguments)
             CoreRadiusSequence swirl_principal = CORE_TANGENT_NONE;
             core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal,
                                       &swirl_principal);
-            if (record != NULL)
+            if (record != EMBED_NULL)
             {
                 core_tangent_mu_recorded(record, mu);
                 for (unsigned int y_at = 0u; y_at < slope_y.count; y_at += 1u)
@@ -1926,7 +1926,7 @@ int program_main(int count, char **arguments)
                       (sim_rational_sign(sim_rational_difference(swirl_slope.value[0], swirl_by_hand)) == 0),
                   "the swirl's b_0 is -L d f_0 / s_0 and its first coefficient (3/2) s_0 (L_eta / L + d_eta / d) + "
                   "(1/2) s_0 f_eta / f_0 - 2 s_eta at Y = 0");
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             PlatformText line;
             record_line_begun(&line);
@@ -2038,7 +2038,7 @@ int program_main(int count, char **arguments)
     mmgr_line_put(&results.line, fits ? "  every value is exact and stored in the build's width\n"
                                       : "  a value outgrew the build's width: run with a larger SIM_EXACT_LIMBS\n");
     sim_check(&results, fits, "every value stored");
-    const int recorded = (record != NULL) && record_close(record);
+    const int recorded = (record != EMBED_NULL) && record_close(record);
     sim_check(&results, recorded, "record written");
     return sim_close(&results, "core tangent");
 }

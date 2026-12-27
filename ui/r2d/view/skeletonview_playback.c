@@ -105,7 +105,7 @@ void skeletonview_playback_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; at < R2D_SKELETON_PLAYBACK_SLIDERS; at += 1u)
     {
         char text[32];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, s_playback_sliders[at]);
         mmgr_line_put(&line, " ");
         const embed_word word = line.at;

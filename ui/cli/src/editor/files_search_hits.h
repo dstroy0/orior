@@ -60,7 +60,7 @@ typedef struct
 // a line stored last in the store `hits`, its text cut to CLI_HIT_BYTES. A store with CLI_HITS_MAX lines lets the line
 // go, as the line comes after each of them. A store whose take the cellblock refuses lets it go too
 void cli_hits_put(const CliFilesSearchHitsCfg *args);
-// the first line that remains among the `stores` stores from `hits`, taken off its store. NULL where none remains
+// the first line that remains among the `stores` stores from `hits`, taken off its store. EMBED_NULL where none remains
 const CliSearchHit *cli_hits_next(const CliFilesSearchHitsCfg *args);
 // the cells of the `stores` stores from `hits` released, each store empty again
 

@@ -37,7 +37,7 @@ static int plant(OriorExactInteger *positions, embed_u64 *values, unsigned int p
     {
         char text[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_decimal(&buffer_line, at / 4u, 1u);
             mmgr_line_put(&buffer_line, ".");
             mmgr_line_decimal(&buffer_line, (at % 4u) * 25u, 2u);
@@ -94,7 +94,7 @@ static int grade_arms(const OriorExactArm *const *arms, unsigned int count, cons
         char verdict[96];
         if (differs != 0u)
         {
-            VerbaLinea buffer_line = mmgr_line_over(verdict, sizeof(verdict));
+            VerbaLinea buffer_line = mmgr_line_over(verdict, EMBED_SIZEOF(verdict));
             mmgr_line_put(&buffer_line, "DISAGREES on ");
             mmgr_line_decimal(&buffer_line, differs, 1u);
             mmgr_line_put(&buffer_line, " of ");
@@ -104,7 +104,7 @@ static int grade_arms(const OriorExactArm *const *arms, unsigned int count, cons
         }
         else if (seconds > 0.0)
         {
-            VerbaLinea buffer_line = mmgr_line_over(verdict, sizeof(verdict));
+            VerbaLinea buffer_line = mmgr_line_over(verdict, EMBED_SIZEOF(verdict));
             mmgr_line_put(&buffer_line, "agrees, ");
             mmgr_line_fixed(&buffer_line, (double)(portable_seconds / seconds), 2u, 0u, EMBED_FALSE);
             mmgr_line_put(&buffer_line, "x");
@@ -112,7 +112,7 @@ static int grade_arms(const OriorExactArm *const *arms, unsigned int count, cons
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(verdict, sizeof(verdict));
+            VerbaLinea buffer_line = mmgr_line_over(verdict, EMBED_SIZEOF(verdict));
             mmgr_line_put(&buffer_line, "agrees, too fast to time");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -123,7 +123,7 @@ static int grade_arms(const OriorExactArm *const *arms, unsigned int count, cons
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(seconds), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 10u);
@@ -149,7 +149,7 @@ int program_main(int argc, char **argv)
     unsigned int places = RUN_DEFAULT;
     if (argc > 1)
     {
-        const long requested = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1], .end = NULL);
+        const long requested = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1], .end = EMBED_NULL);
         if ((requested < 16) || (requested > (long)RUN_PLACES))
         {
             {
@@ -165,8 +165,8 @@ int program_main(int argc, char **argv)
     }
 
     OriorExactInteger *const positions = (OriorExactInteger *)platform_cell_taken(
-        (embed_word)places * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (positions == NULL)
+        (embed_word)places * EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (positions == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -196,7 +196,7 @@ int program_main(int argc, char **argv)
     {
         char text[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_decimal(&buffer_line, (at + 1u) / 4u, 1u);
             mmgr_line_put(&buffer_line, ".");
             mmgr_line_decimal(&buffer_line, ((at + 1u) % 4u) * 25u, 2u);
@@ -256,7 +256,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[48];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             mmgr_line_fixed(&linea_piece_line, (double)(portable_seconds), 3u, 0u, EMBED_FALSE);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 10u);
@@ -273,35 +273,35 @@ int program_main(int argc, char **argv)
     unsigned int count = 0u;
 #if defined(ORIOR_EXACT_HAVE_AVX2) && ORIOR_EXACT_HAVE_AVX2
     arms[count] = orior_exact_avx2_arm();
-    if (arms[count] != NULL)
+    if (arms[count] != EMBED_NULL)
     {
         count++;
     }
 #endif
 #if defined(ORIOR_EXACT_HAVE_AVX512) && ORIOR_EXACT_HAVE_AVX512
     arms[count] = orior_exact_avx512_arm();
-    if (arms[count] != NULL)
+    if (arms[count] != EMBED_NULL)
     {
         count++;
     }
 #endif
 #if defined(ORIOR_EXACT_HAVE_SVE) && ORIOR_EXACT_HAVE_SVE
     arms[count] = orior_exact_sve_arm();
-    if (arms[count] != NULL)
+    if (arms[count] != EMBED_NULL)
     {
         count++;
     }
 #endif
 #if defined(ORIOR_EXACT_HAVE_NEON) && ORIOR_EXACT_HAVE_NEON
     arms[count] = orior_exact_neon_arm();
-    if (arms[count] != NULL)
+    if (arms[count] != EMBED_NULL)
     {
         count++;
     }
 #endif
 #if defined(ORIOR_EXACT_HAVE_CUDA) && ORIOR_EXACT_HAVE_CUDA
     arms[count] = orior_exact_cuda_arm();
-    if (arms[count] != NULL)
+    if (arms[count] != EMBED_NULL)
     {
         count++;
     }
@@ -353,7 +353,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[48];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             mmgr_line_fixed(&linea_piece_line, (double)(repeated_seconds), 3u, 0u, EMBED_FALSE);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 10u);

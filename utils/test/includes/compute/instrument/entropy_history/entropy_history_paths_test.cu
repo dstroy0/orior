@@ -3,11 +3,11 @@
 // entropy_history_paths_test.cu: the path of the entropy history on the device, with the engine linked into the
 // program. The test draws a seeded volume and projects its history. The history and the cloud must equal the history
 // and the cloud that the host counts flip by flip. The signum of both must equal the signum of the device path
-#include "../../../../../../includes/compute/instrument/entropy_history/entropy_history.h"
-#include "entropy_history_case.h"
-#include "../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "../../../../../../includes/compute/instrument/entropy_history/entropy_history.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../src/cu/engine/engine.h"
+#include "entropy_history_case.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -37,10 +37,10 @@ static unsigned long long entropy_test_signum(const void *bytes, unsigned long l
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // Explicit cast reads the history as the bytes that the signum reads
-    const ObsignatioSignumRequest request = {(const unsigned char *)bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum,
-                                             OBSIGNATIO_SIGNUM_BYTES,      &error};
+    const ObsignatioSignumRequest request = {
+        (const unsigned char *)bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
         return 0ULL;
@@ -61,22 +61,22 @@ int program_main(int argc, char **argv)
     static const unsigned long long SIGNUM = 0x7f631766f71e8cf0ULL;
     const unsigned int place = platform_place_g_program_owner;
     EntropyTestCase *const one =
-        (EntropyTestCase *)platform_cell_taken(sizeof(EntropyTestCase), place, PLATFORM_TIER_TEMPORARY);
-    if (one == NULL)
+        (EntropyTestCase *)platform_cell_taken(EMBED_SIZEOF(EntropyTestCase), place, PLATFORM_TIER_TEMPORARY);
+    if (one == EMBED_NULL)
     {
         return 1;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = EMBED_SIZEOF(*one), .val = 0);
     entropy_test_drawn_volume(one);
     entropy_test_counted(one);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineHistory history;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = sizeof(history), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = EMBED_SIZEOF(history), .val = 0);
     history.history = one->history[0];
     history.cloud = one->cloud[0];
     EntropyHistoryProjectRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.volume = one->volume;
     request.extent[0] = ENTROPY_TEST_FRAMES;
     request.extent[1] = ENTROPY_TEST_DEPTH;
@@ -91,12 +91,13 @@ int program_main(int argc, char **argv)
     failed += entropy_test_check((broken == 0ULL) && (history.windows == ENTROPY_TEST_WINDOWS),
                                  "the parity of each voxel holds over its windows");
     failed += entropy_test_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->history[0], .other = one->history[1],
-                                            .bytes = sizeof(one->history[0])) == 0,
+                                            .bytes = EMBED_SIZEOF(one->history[0])) == 0,
                                  "the history of the device is the history of the host");
     failed += entropy_test_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->cloud[0], .other = one->cloud[1],
-                                            .bytes = sizeof(one->cloud[0])) == 0,
+                                            .bytes = EMBED_SIZEOF(one->cloud[0])) == 0,
                                  "the cloud of the device is the cloud of the host");
-    const unsigned long long word = entropy_test_signum(one->history[0], sizeof(one->history) + sizeof(one->cloud));
+    const unsigned long long word =
+        entropy_test_signum(one->history[0], EMBED_SIZEOF(one->history) + EMBED_SIZEOF(one->cloud));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the history and the cloud: signum 0x");

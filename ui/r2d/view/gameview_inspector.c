@@ -199,7 +199,7 @@ void gameview_inspector_draw(const WorkCfg *args, Rect body, const R2dGameEditor
             inspector_row_draw(args, place, (line.stepped != 0u) ? twisty : 0, line.index, shown);
         }
     }
-    if (shown->field_refusal != NULL)
+    if (shown->field_refusal != EMBED_NULL)
     {
         const Rect foot = {room.x, room.y + room.height - height, room.width, height};
         gameview_text_draw(args, foot, shown->field_refusal,

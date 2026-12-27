@@ -21,7 +21,7 @@
 // the room of the names of the status bar's items
 #define LAYOUT_NAMES (CLI_STATUS_ITEMS * 16u)
 
-_Static_assert(sizeof(cli_view_tools) / sizeof(cli_view_tools[0]) <= SIDE_MENU_TOOLS_MAX,
+_Static_assert(EMBED_SIZEOF(cli_view_tools) / EMBED_SIZEOF(cli_view_tools[0]) <= SIDE_MENU_TOOLS_MAX,
                "the side menu holds the view's tools");
 
 // the names of the status bar's items, by their numbers
@@ -63,7 +63,7 @@ static int layout_refused(const char *id)
 static void layout_saved(const char *start, unsigned int at, const char *value)
 {
     char key[NAME_MAX_LEN];
-    VerbaLinea line = {key, sizeof(key), 0ULL};
+    VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&line, start);
     mmgr_line_put(&line, cli_view_tools[at].name);
     // the start and a tool's name fit in a name
@@ -73,7 +73,7 @@ static void layout_saved(const char *start, unsigned int at, const char *value)
 
 void cli_view_layout_begin(void)
 {
-    memor.set(&(MemoriaCfg){.dst = s_layout.dock, .val = 0, .bytes = sizeof(s_layout.dock)});
+    memor.set(&(MemoriaCfg){.dst = s_layout.dock, .val = 0, .bytes = EMBED_SIZEOF(s_layout.dock)});
     s_layout.hidden = 0u;
 }
 
@@ -117,7 +117,7 @@ int cli_view_layout_setting(const CliViewLayoutCfg *args)
     {
         // a name that no tool has changes nothing
         const unsigned int at =
-            EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->key + sizeof(LAYOUT_ICON_KEY) - 1u);
+            EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->key + EMBED_SIZEOF(LAYOUT_ICON_KEY) - 1u);
         const unsigned int bit = (at < cli_view_tools_count) ? (1u << at) : 0u;
         const int on = cellul.eq(&(CatenaFinitaCfg){.src = args->value, .other = "true", .cap = LABEL_MAX_LEN});
         s_layout.hidden = on ? (s_layout.hidden & ~bit) : (s_layout.hidden | bit);
@@ -127,7 +127,7 @@ int cli_view_layout_setting(const CliViewLayoutCfg *args)
     {
         // a word that names no dock gives the tool its own dock back
         const unsigned int at =
-            EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->key + sizeof(LAYOUT_DOCK_KEY) - 1u);
+            EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->key + EMBED_SIZEOF(LAYOUT_DOCK_KEY) - 1u);
         const unsigned int dock = layout_named(s_dock_names, 3u, args->value);
         if (at < cli_view_tools_count)
         {
@@ -173,9 +173,9 @@ void cli_view_layout_status_read(const CliViewLayoutCfg *args)
     char text[LAYOUT_NAMES];
     CliStatusLayout read = {{0u}, 0u};
     unsigned int seen = 0u;
-    const char *const order = state_entry_value(
-        &(StateEntryCfg){.entries = args->entries, .key = LAYOUT_ORDER_KEY, .out = text, .capacity = sizeof(text)});
-    unsigned int placed = (order != NULL) ? layout_items(order, read.order, &seen) : 0u;
+    const char *const order = state_entry_value(&(StateEntryCfg){
+        .entries = args->entries, .key = LAYOUT_ORDER_KEY, .out = text, .capacity = EMBED_SIZEOF(text)});
+    unsigned int placed = (order != EMBED_NULL) ? layout_items(order, read.order, &seen) : 0u;
     if (placed != 0u)
     {
         for (unsigned int item = 0u; item < CLI_STATUS_ITEMS; item += 1u)
@@ -186,12 +186,12 @@ void cli_view_layout_status_read(const CliViewLayoutCfg *args)
                 placed += 1u;
             }
         }
-        memor.cpy(&(MemoriaCfg){.dst = s_layout.status.order, .src = read.order, .bytes = sizeof(read.order)});
+        memor.cpy(&(MemoriaCfg){.dst = s_layout.status.order, .src = read.order, .bytes = EMBED_SIZEOF(read.order)});
     }
-    const char *const hidden = state_entry_value(
-        &(StateEntryCfg){.entries = args->entries, .key = LAYOUT_HIDDEN_KEY, .out = text, .capacity = sizeof(text)});
+    const char *const hidden = state_entry_value(&(StateEntryCfg){
+        .entries = args->entries, .key = LAYOUT_HIDDEN_KEY, .out = text, .capacity = EMBED_SIZEOF(text)});
     s_layout.status.hidden = 0u;
-    if (hidden != NULL)
+    if (hidden != EMBED_NULL)
     {
         (void)layout_items(hidden, read.order, &s_layout.status.hidden);
     }
@@ -202,8 +202,8 @@ static void layout_status_saved(void)
 {
     char order[LAYOUT_NAMES];
     char hidden[LAYOUT_NAMES];
-    VerbaLinea order_line = {order, sizeof(order), 0ULL};
-    VerbaLinea hidden_line = {hidden, sizeof(hidden), 0ULL};
+    VerbaLinea order_line = {order, EMBED_SIZEOF(order), 0ULL};
+    VerbaLinea hidden_line = {hidden, EMBED_SIZEOF(hidden), 0ULL};
     int first = 1;
     for (unsigned int at = 0u; at < CLI_STATUS_ITEMS; at += 1u)
     {
@@ -218,9 +218,9 @@ static void layout_status_saved(void)
     }
     (void)mmgr_line_finish(&order_line);
     (void)mmgr_line_finish(&hidden_line);
-    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = LAYOUT_ORDER_KEY, .value = first ? NULL : order);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = LAYOUT_ORDER_KEY, .value = first ? EMBED_NULL : order);
     EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = LAYOUT_HIDDEN_KEY,
-               .value = (s_layout.status.hidden != 0u) ? hidden : NULL);
+               .value = (s_layout.status.hidden != 0u) ? hidden : EMBED_NULL);
 }
 
 // the status bar as it starts
@@ -341,7 +341,7 @@ int cli_view_layout_command(const CliViewCommandsCfg *args)
         {"status-move", layout_status_move}, {"status-reset", layout_status_reset}, {"status-show", layout_status_show},
         {"strip-icon", layout_strip_icon},   {"tool-dock", layout_tool_dock},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_commands[at].name, .cap = LABEL_MAX_LEN}))
         {

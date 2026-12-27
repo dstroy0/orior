@@ -97,7 +97,7 @@ static void package_media_read(const Reddo2dSkeleton *skeleton, void *context)
 static int package_refused(Package *package, unsigned int answer, const char *path)
 {
     package->answer = answer;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = package->file, .src = path, .cap = sizeof(package->file));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = package->file, .src = path, .cap = EMBED_SIZEOF(package->file));
     return 0;
 }
 
@@ -162,7 +162,7 @@ static int package_media_listed(Package *package, unsigned int kind)
         const char *const slash =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = package->folder, .cap = top, .byte = '/');
         // a slash is inside the folder, and its place is under REDDO2D_ART_PATH
-        top = (slash != NULL) ? (unsigned int)(slash - package->folder) : 0u;
+        top = (slash != EMBED_NULL) ? (unsigned int)(slash - package->folder) : 0u;
         up += 3u;
     }
     package->top = (top < package->top) ? top : package->top;
@@ -182,9 +182,9 @@ static void package_file_named(Package *package, unsigned int at)
         const PackageMedia *const media = &package->media[kind];
         left -= (kind != 0u) ? package->media[0].count : 0u;
         folder = media->whole;
-        name = (media->files.names != NULL) ? media->files.names[left] : "";
+        name = (media->files.names != EMBED_NULL) ? media->files.names[left] : "";
     }
-    VerbaLinea line = mmgr_line_over(package->file, sizeof(package->file));
+    VerbaLinea line = mmgr_line_over(package->file, EMBED_SIZEOF(package->file));
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, name);
     package->answer = (mmgr_line_finish(&line) != 0u) ? REDDO2D_READ : REDDO2D_TEXT_LONG;
@@ -210,7 +210,7 @@ static int package_part_put(Package *package, unsigned int at, unsigned int (*pu
     const char *const name = package->file + package->top + 1u;
     const unsigned int bytes = EMBED_CALL(put, ZipWriteCfg, .member_read = &package->members[at], .name = name,
                                           .length = package_length(package->file) - package->top - 1u,
-                                          .out = package->part, .room = sizeof(package->part));
+                                          .out = package->part, .room = EMBED_SIZEOF(package->part));
     // Explicit cast reads the bytes as those of a text, which a line takes
     mmgr_line_put_n(line, (const char *)package->part, bytes);
     package->at += bytes;
@@ -222,7 +222,7 @@ static int package_part_put(Package *package, unsigned int at, unsigned int (*pu
 static int package_file_put(Package *package, unsigned int at, VerbaLinea *line)
 {
     ZipMember *const member = &package->members[at];
-    char *read = NULL;
+    char *read = EMBED_NULL;
     unsigned long long length = package->length;
     package_file_named(package, at);
     if ((at != 0u) && (package->answer == REDDO2D_READ))
@@ -234,8 +234,8 @@ static int package_file_put(Package *package, unsigned int at, VerbaLinea *line)
     // a file is under REDDO2D_FILE_BYTES, and its bound fits a size
     unsigned char *const out = (package->answer == REDDO2D_READ)
                                    ? g_platform_guard->temporary_buf_alloc((embed_word)room, PACKAGE_OWNER)
-                                   : NULL;
-    package->answer = ((package->answer == REDDO2D_READ) && (out == NULL)) ? REDDO2D_NO_CELL : package->answer;
+                                   : EMBED_NULL;
+    package->answer = ((package->answer == REDDO2D_READ) && (out == EMBED_NULL)) ? REDDO2D_NO_CELL : package->answer;
     if (package->answer == REDDO2D_READ)
     {
         const char *const text = (at != 0u) ? read : package->text;
@@ -245,17 +245,17 @@ static int package_file_put(Package *package, unsigned int at, VerbaLinea *line)
         const unsigned char *const packed =
             EMBED_CALL(zip_write.made, ZipWriteCfg, .bytes = (const unsigned char *)text, .length = length, .out = out,
                        .room = room, .member = member);
-        const int put = (packed != NULL) && package_part_put(package, at, zip_write.head, line);
+        const int put = (packed != EMBED_NULL) && package_part_put(package, at, zip_write.head, line);
         package->answer = put ? REDDO2D_READ : REDDO2D_TOO_LARGE;
         // Explicit cast reads the bytes as those of a text, which a line takes. They are in memory and fit a size
         mmgr_line_put_n(line, (const char *)packed, put ? (embed_word)member->packed : 0u);
         package->at += put ? member->packed : 0ULL;
     }
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         g_platform_guard->buf_release(out, PACKAGE_OWNER);
     }
-    if (read != NULL)
+    if (read != EMBED_NULL)
     {
         g_platform_guard->buf_release(read, PACKAGE_OWNER);
     }
@@ -279,7 +279,7 @@ static int package_put(VerbaLinea *line, void *context)
     }
     const unsigned int end =
         whole ? EMBED_CALL(zip_write.end, ZipWriteCfg, .count = package->count, .at = from,
-                           .length = package->at - from, .out = package->part, .room = sizeof(package->part))
+                           .length = package->at - from, .out = package->part, .room = EMBED_SIZEOF(package->part))
               : 0u;
     // Explicit cast reads the bytes as those of a text, which a line takes
     mmgr_line_put_n(line, (const char *)package->part, end);
@@ -297,8 +297,8 @@ static void package_written(Package *package, const char *path)
         return;
     }
     package->count = 1u + package->media[0].count + package->media[1].count;
-    package->members = g_platform_guard->temporary_buf_alloc(package->count * sizeof(ZipMember), PACKAGE_OWNER);
-    if (package->members == NULL)
+    package->members = g_platform_guard->temporary_buf_alloc(package->count * EMBED_SIZEOF(ZipMember), PACKAGE_OWNER);
+    if (package->members == EMBED_NULL)
     {
         (void)package_refused(package, REDDO2D_NO_CELL, path);
         return;
@@ -315,13 +315,13 @@ static void package_written(Package *package, const char *path)
 void r2d_package_made(const EachTextLengthCfg *args)
 {
     R2dPackage *const made = (R2dPackage *)args->context;
-    Package *const package = g_platform_guard->temporary_buf_alloc(sizeof(*package), PACKAGE_OWNER);
-    if (package == NULL)
+    Package *const package = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*package), PACKAGE_OWNER);
+    if (package == EMBED_NULL)
     {
         made->answer = REDDO2D_NO_CELL;
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = package, .val = 0, .bytes = sizeof(*package));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = package, .val = 0, .bytes = EMBED_SIZEOF(*package));
     package->text = args->text;
     package->length = args->length;
     const int read = EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
@@ -329,7 +329,7 @@ void r2d_package_made(const EachTextLengthCfg *args)
     const int named = package_whole(".", made->skeleton, package->path);
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = package->path, .cap = REDDO2D_ART_PATH, .byte = '/');
-    if (!read || !named || (slash == NULL))
+    if (!read || !named || (slash == EMBED_NULL))
     {
         (void)package_refused(package, read ? REDDO2D_TEXT_LONG : REDDO2D_UNREAD, made->skeleton);
     }
@@ -347,6 +347,6 @@ void r2d_package_made(const EachTextLengthCfg *args)
     }
     made->answer = package->answer;
     made->count = package->count;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made->file, .src = package->file, .cap = sizeof(made->file));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made->file, .src = package->file, .cap = EMBED_SIZEOF(made->file));
     g_platform_guard->buf_release(package, PACKAGE_OWNER);
 }

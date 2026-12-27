@@ -41,7 +41,7 @@ int program_main(int count, char **words)
         return 1;
     }
     // the capture read once into a cell that lives as long as the process
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!qry_member_file_blob(words[1], &bytes, &size))
     {
@@ -56,8 +56,8 @@ int program_main(int count, char **words)
         }
         return 1;
     }
-    TablesText instructions = {NULL, 0u, 0u};
-    TablesText latencies = {NULL, 0u, 0u};
+    TablesText instructions = {EMBED_NULL, 0u, 0u};
+    TablesText latencies = {EMBED_NULL, 0u, 0u};
     // a capture that the process holds in one cell has a size that an embed_word counts
     tables_funnelled(bytes, (embed_word)size, &instructions, &latencies);
     int code = 0;

@@ -148,7 +148,7 @@ static embed_word energy_shells(const TorusVector *vector, embed_i64 shells[SHEL
             platform_process_ended(2);
         }
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &shells[place + 1u], .src = &shells[place],
-                   .bytes = (count - place) * sizeof(embed_i64));
+                   .bytes = (count - place) * EMBED_SIZEOF(embed_i64));
         shells[place] = norm;
         count += 1u;
     }
@@ -249,7 +249,7 @@ static int report_front(PlatformFile *out, const TorusVector *generic_velocity, 
                 mmgr_line_put(platform_file_line(out), "  ");
                 {
                     char linea_piece[24u];
-                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                     const embed_i64 linea_value = (embed_i64)(tally);
                     mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                     (void)mmgr_line_finish(&linea_piece_line);
@@ -534,8 +534,8 @@ int program_main(int argc, char **argv)
     abc_field(1, 2, 3, &abc);
     TorusVector generic_velocity[DEPTH + 1u];
     TorusVector abc_velocity[DEPTH + 1u];
-    taylor_velocity(&generic, VISCOSITY, DEPTH, generic_velocity, NULL);
-    taylor_velocity(&abc, VISCOSITY, DEPTH, abc_velocity, NULL);
+    taylor_velocity(&generic, VISCOSITY, DEPTH, generic_velocity, EMBED_NULL);
+    taylor_velocity(&abc, VISCOSITY, DEPTH, abc_velocity, EMBED_NULL);
 
     const int front = report_front(out, generic_velocity, abc_velocity);
     const int energy = report_energy(out, &generic, generic_velocity, abc_velocity);

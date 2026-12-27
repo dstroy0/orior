@@ -59,9 +59,9 @@ void survey_residual(const unsigned int *residual, embed_word voxels)
         return;
     }
     unsigned long long *const keys =
-        (unsigned long long *)platform_cell_taken((unsigned long long)(positive * sizeof(unsigned long long)),
+        (unsigned long long *)platform_cell_taken((unsigned long long)(positive * EMBED_SIZEOF(unsigned long long)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (keys == NULL)
+    if (keys == EMBED_NULL)
     {
         return;
     }
@@ -177,7 +177,7 @@ void survey_report(void)
             mmgr_line_put(output_line, "      rung ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)(band), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 3u);
@@ -185,7 +185,7 @@ void survey_report(void)
             mmgr_line_put(output_line, " from ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)(band_floor(band)), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);

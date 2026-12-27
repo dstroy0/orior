@@ -90,7 +90,7 @@ static void host_recv(void *context, unsigned int channel, const unsigned char *
     if (channel == CLI_REMOTE_ECHO)
     {
         char why[128];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &session->link, .channel = CLI_REMOTE_ECHO,
                          .bytes = bytes, .size = size, .err_msg = &err_msg);
     }
@@ -134,7 +134,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     char program[PATH_MAX_LEN];
     unsigned long long stamp[2] = {0ULL, 0ULL};
     if (EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                   .capacity_bytes = sizeof(program)))
+                   .capacity_bytes = EMBED_SIZEOF(program)))
     {
         (void)platform_file_size(program, &stamp[0]);
         (void)EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = program,
@@ -142,11 +142,11 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     }
     Blake3 hash;
     blake3_begun(&hash);
-    if (args->tree != NULL)
+    if (args->tree != EMBED_NULL)
     {
         blake3_taken(&hash, args->tree, cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = PATH_MAX_LEN}) + 1ULL);
     }
-    blake3_taken(&hash, stamp, sizeof(stamp));
+    blake3_taken(&hash, stamp, EMBED_SIZEOF(stamp));
     unsigned char name[BLAKE3_BYTES];
     blake3_digest(&hash, name);
     mmgr_line_ch(&path, '/');
@@ -173,7 +173,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
 
 int cli_remote_host_begun(const CliRemoteCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
+    memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = EMBED_SIZEOF(s_host)});
     if (!platform_local_listened(args->path, &s_host.listener))
     {
         command_line_message_put(&(MessageCfg){.id = "remote-host.host-cannot-listen",
@@ -212,7 +212,7 @@ static unsigned int host_session_found(const unsigned char *hello)
     }
     RemoteHostSession *const session = &s_host.sessions[free_place];
     char name[NAME_MAX_LEN];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "remote-host.session-name",
                                            .out = &named,
                                            .number_names = (const char *const[]){"number"},
@@ -220,7 +220,7 @@ static unsigned int host_session_found(const unsigned char *hello)
                                            .number_count = 1u});
     (void)mmgr_line_finish(&named);
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &session->link, .name = name, .far = 1, .recv = host_recv,
                     .context = session, .err_msg = &err_msg))
     {
@@ -389,16 +389,16 @@ void cli_remote_host_ended(void)
     {
         platform_stream_closed(s_host.listener);
     }
-    memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
+    memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = EMBED_SIZEOF(s_host)});
 }
 
 const char *cli_remote_host_tree(void)
 {
-    return (s_host.tree[0] != '\0') ? s_host.tree : NULL;
+    return (s_host.tree[0] != '\0') ? s_host.tree : EMBED_NULL;
 }
 
-// The host of `tree`, or of no tree where it is NULL, begun on its socket at `path`. It holds its tree open as a window
-// does: its toolchains, its plugins and its scripts are the tree's own. 1, or 0 with why given
+// The host of `tree`, or of no tree where it is EMBED_NULL, begun on its socket at `path`. It holds its tree open as a
+// window does: its toolchains, its plugins and its scripts are the tree's own. 1, or 0 with why given
 static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
 {
     if (!EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = err_msg))
@@ -407,17 +407,17 @@ static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
     }
     // The copy cuts a text past its room and counts what it kept. Thus the length, read up to the room, says whether
     // the tree fits. A tree cut short would be another folder
-    if ((tree != NULL) &&
-        (cellul.len(&(CatenaFinitaCfg){.src = tree, .cap = sizeof(s_host.tree)}) == sizeof(s_host.tree)))
+    if ((tree != EMBED_NULL) &&
+        (cellul.len(&(CatenaFinitaCfg){.src = tree, .cap = EMBED_SIZEOF(s_host.tree)}) == EMBED_SIZEOF(s_host.tree)))
     {
         mmgr_line_put(err_msg, command_line_message("remote-host.folder-host-too-long"));
         cli_remote_host_ended();
         return 0;
     }
     // an empty tree names no folder, and so the host holds none, as it does for no tree
-    if ((tree != NULL) && (tree[0] != '\0'))
+    if ((tree != EMBED_NULL) && (tree[0] != '\0'))
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = sizeof(s_host.tree)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = EMBED_SIZEOF(s_host.tree)});
         EMBED_CALL(toolchains_root.set_tree, ToolchainsRootCfg, .root = s_host.tree);
         EMBED_CALL(plugins_root.set_tree, PluginsRootCfg, .root = s_host.tree);
         EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_host.tree);
@@ -452,7 +452,7 @@ int cli_remote_host(const CliRemoteCfg *args)
     {
         return 0;
     }
-    host_run(NULL);
+    host_run(EMBED_NULL);
     return 1;
 }
 
@@ -482,7 +482,7 @@ static void host_thread_waited(void)
 // the host's thread begun, with its mark set first. The return is 1, or 0 where it could not start
 static int host_thread_started(void)
 {
-    s_host_thread = (Thread){host_thread_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_host_thread = (Thread){host_thread_run, EMBED_NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     EMBED_ATOMIC_STORE(&s_host_thread_live, 1u);
     if (EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_host_thread))
     {
@@ -514,7 +514,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     // serve until it holds no session for CLI_REMOTE_HOST_IDLE_MS. Thus a session outlives a link that drops. A serve
     // that cannot listen joins the host that another serve began in the same moment
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea held_err = {why, sizeof(why), 0ULL};
+    VerbaLinea held_err = {why, EMBED_SIZEOF(why), 0ULL};
     // a serve waits at its end only for the thread that it began itself
     const int held = !joined && host_held(path, args->tree, &held_err);
     const int began = held && host_thread_started();
@@ -560,7 +560,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
         (void)platform_streams_waited(waits, 2u, 1000ULL);
         if (up_size == up_at)
         {
-            const long long got = platform_stream_read(input, cell->up, sizeof(cell->up));
+            const long long got = platform_stream_read(input, cell->up, EMBED_SIZEOF(cell->up));
             ended = (got < 0LL);
             // a count of at most the bytes of the piece
             up_size = (got > 0LL) ? (unsigned long long)got : 0ULL;
@@ -574,7 +574,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
         }
         if (!ended && (down_size == down_at))
         {
-            const long long got = platform_stream_read(host, cell->down, sizeof(cell->down));
+            const long long got = platform_stream_read(host, cell->down, EMBED_SIZEOF(cell->down));
             ended = (got < 0LL);
             down_size = (got > 0LL) ? (unsigned long long)got : 0ULL;
             down_at = 0ULL;
@@ -597,13 +597,13 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
 
 int cli_remote_serve(const CliRemoteCfg *args)
 {
-    CliRemoteServeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_remote_owner);
-    if (cell == NULL)
+    CliRemoteServeCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_remote_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts at zero
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_remote_serve_with(args, cell);
     g_platform_guard->buf_release(cell, g_remote_owner);
     return done;

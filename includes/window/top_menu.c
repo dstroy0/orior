@@ -43,7 +43,7 @@ Rect top_menu_tool_rect(const TopMenuCfg *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_TOOL_GAP, .scale = args->frame->scale);
     // the row of the tools that holds the button: the one passed in, else the row of the frame. The place of a tool is
     // one of four
-    const Rect tools = (args->tools != NULL) ? *args->tools : args->frame->top_menu_tools;
+    const Rect tools = (args->tools != EMBED_NULL) ? *args->tools : args->frame->top_menu_tools;
     const int at = tools.x + ((int)args->which * (side + gap));
     const Rect button = {at, tools.y, side, side};
     return button;
@@ -91,7 +91,7 @@ EMBED_INLINE void top_menu_icon_draw(const TopMenuCtx *args)
     const RasterMask *const mask_bits =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = drawn->tool_list[args->which].glyph, .size = icon,
                    .stroke = TOP_MENU_TOOL_STROKE * (float)icon / ICON_UNITS);
-    if (mask_bits == NULL)
+    if (mask_bits == EMBED_NULL)
     {
         return;
     }
@@ -207,7 +207,7 @@ void top_menu_draw(const TopMenuRasterCfg *args)
                      .color = args->palette->top_menu_text,
                      .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = clip, .other = pane));
     // hidden tools, or no tools, have no width, and the row draws no tool and no bead
-    if ((args->frame->top_menu_tools.width == 0) || (args->tool_list == NULL))
+    if ((args->frame->top_menu_tools.width == 0) || (args->tool_list == EMBED_NULL))
     {
         return;
     }

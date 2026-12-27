@@ -46,14 +46,14 @@ typedef struct
     unsigned char *answer_bytes;
     unsigned char **answer_out;
 } IppExchangeCtx;
-// the text `prefix` begins `text` with, where it does: what follows it, else NULL
+// the text `prefix` begins `text` with, where it does: what follows it, else EMBED_NULL
 EMBED_INLINE const char *cli_after(const IppExchangeCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = POOL_BYTES});
     return EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->text, .other_pointer = args->prefix,
                       .size = length)
                ? (args->text + length)
-               : NULL;
+               : EMBED_NULL;
 }
 
 // a port as the address writes it: 1, or 0 where it writes none
@@ -97,7 +97,8 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
 {
     unsigned int *port = args->port;
     const char *rest = EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipp://");
-    if ((rest == NULL) && (EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipps://") != NULL))
+    if ((rest == EMBED_NULL) &&
+        (EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipps://") != EMBED_NULL))
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.takes-only-encrypted-ipp",
                                                .out = args->err_msg,
@@ -106,8 +107,8 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
                                                .count = 1u});
         return 0;
     }
-    rest = (rest != NULL) ? rest : EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "http://");
-    if (rest == NULL)
+    rest = (rest != EMBED_NULL) ? rest : EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "http://");
+    if (rest == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.not-ipp-address",
                                                .out = args->err_msg,
@@ -118,14 +119,15 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     }
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '/'});
     const char *const end =
-        (slash != NULL) ? slash : (rest + cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}));
+        (slash != EMBED_NULL) ? slash : (rest + cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}));
     // a path that fills its room has no end within it, and the copy would pass it
-    if ((slash != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = slash, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN))
+    if ((slash != EMBED_NULL) && (cellul.len(&(CatenaFinitaCfg){.src = slash, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN))
     {
         EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = (slash != NULL) ? slash : "/", .cap = PATH_MAX_LEN});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = args->path, .src = (slash != EMBED_NULL) ? slash : "/", .cap = PATH_MAX_LEN});
     VerbaLinea named = {args->host, PATH_MAX_LEN, 0ULL};
     *port = 631u;
     if (rest[0] == '[')
@@ -156,19 +158,19 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
         }
         return 1;
     }
-    const char *colon = NULL;
+    const char *colon = EMBED_NULL;
     for (const char *at = rest; at < end; at += 1)
     {
         colon = (at[0] == ':') ? at : colon;
     }
-    mmgr_line_put_n(&named, rest, (unsigned long long)(((colon != NULL) ? colon : end) - rest));
+    mmgr_line_put_n(&named, rest, (unsigned long long)(((colon != EMBED_NULL) ? colon : end) - rest));
     mmgr_line_finish(&named);
     if (!mmgr_line_ok(&named))
     {
         EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
         return 0;
     }
-    if ((colon != NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
+    if ((colon != EMBED_NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.no-port",
                                                .out = args->err_msg,
@@ -248,7 +250,7 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
     unsigned long long size = args->size;
     PlatformText body;
     platform_text_begun(&body, CLI_IPP_REQUEST_CAPACITY, platform_place_g_print_owner, PLATFORM_TIER_TEMPORARY);
-    if (body.cell == NULL)
+    if (body.cell == EMBED_NULL)
     {
         return 0;
     }
@@ -261,11 +263,12 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
     }
     const unsigned long long body_size = platform_text_size(&body);
     char head[PATH_MAX_LEN * 3u];
-    VerbaLinea line = {head, sizeof(head), 0ULL};
+    VerbaLinea line = {head, EMBED_SIZEOF(head), 0ULL};
     mmgr_line_put(&line, "POST ");
     mmgr_line_put(&line, args->path);
     mmgr_line_put(&line, " HTTP/1.1\r\nHost: ");
-    const int bracketed = cellul.chr(&(CatenaFinitaCfg){.src = args->host, .cap = POOL_BYTES, .byte = ':'}) != NULL;
+    const int bracketed =
+        cellul.chr(&(CatenaFinitaCfg){.src = args->host, .cap = POOL_BYTES, .byte = ':'}) != EMBED_NULL;
     mmgr_line_put(&line, bracketed ? "[" : "");
     mmgr_line_put(&line, args->host);
     mmgr_line_put(&line, bracketed ? "]:" : ":");
@@ -374,7 +377,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     }
     unsigned long long read = 0ULL;
     char *const answer_cell = g_platform_guard->temporary_buf_alloc(CLI_IPP_ANSWER, g_print_owner);
-    int read_state = answer_cell != NULL;
+    int read_state = answer_cell != EMBED_NULL;
     while (read_state && (read < CLI_IPP_ANSWER))
     {
         const long long got = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &socket,
@@ -387,7 +390,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     // Explicit cast reads the read answer as bytes. The entry holds the cell and gives it back
     unsigned char *const answer = (unsigned char *)answer_cell;
     *args->answer_out = answer;
-    if (answer == NULL)
+    if (answer == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("ipp-exchange.not-enough-memory-response"));
         return 0;
@@ -493,14 +496,15 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
 
 int cli_ipp_exchange(const CliIppSizeCfg *args)
 {
-    // the read answer, a cell that the exchange puts its body together in, in place. NULL until the exchange takes it
-    unsigned char *answer = NULL;
+    // the read answer, a cell that the exchange puts its body together in, in place. EMBED_NULL until the exchange
+    // takes it
+    unsigned char *answer = EMBED_NULL;
     const int done =
         EMBED_CALL(cli_exchange, IppExchangeCtx, .uri = args->uri, .request = args->request, .document = args->document,
                    .size = args->size, .answer = args->answer, .err_msg = args->err_msg, .answer_out = &answer);
     // the answer's own texts are in its bytes, and a document after them goes in the read answer, which the call gives
     // back
-    args->answer->data = NULL;
+    args->answer->data = EMBED_NULL;
     args->answer->data_length = 0ULL;
     g_platform_guard->buf_release(answer, g_print_owner);
     return done;

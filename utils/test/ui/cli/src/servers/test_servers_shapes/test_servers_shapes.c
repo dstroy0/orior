@@ -47,7 +47,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -59,7 +59,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -98,11 +98,11 @@ void test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached(
 {
     char params_text[4];
     char why[128];
-    VerbaLinea params = {params_text, sizeof(params_text), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea params = {params_text, EMBED_SIZEOF(params_text), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     LspAnswer answer;
     mmgr_line_put(&params, "{\"longer\":1}");
-    TEST_ASSERT_FALSE(EMBED_CALL(servers_err_msg_internal.request, ServersErrMsgCtx, .server = NULL,
+    TEST_ASSERT_FALSE(EMBED_CALL(servers_err_msg_internal.request, ServersErrMsgCtx, .server = EMBED_NULL,
                                  .method = "textDocument/hover", .params = &params, .wait = 0ULL, .answer = &answer,
                                  .err_msg = &err_msg));
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, err_msg.at);
@@ -112,7 +112,7 @@ void test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached(
 void test_a_hover_of_markdown_reads_as_markdown(void)
 {
     const unsigned int read = text_parsed("{\"type\":\"markdown\",\"value\":\"**x**\"}");
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("**x**", s_out, out.at);
@@ -121,7 +121,7 @@ void test_a_hover_of_markdown_reads_as_markdown(void)
 void test_a_hover_of_code_and_words_reads_as_markdown(void)
 {
     const unsigned int read = text_parsed("[{\"language\":\"cpp\",\"value\":\"int x\"},\"a note\"]");
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("```cpp\nint x\n```\n\na note", s_out, out.at);
@@ -133,8 +133,7 @@ void test_a_completion_is_named_by_what_it_inserts(void)
         text_parsed("{\"label\":\" printf(const char *, ...)\",\"type\":3,\"detail\":\"int\",\"filterText\":"
                     "\"printf\",\"insertText\":\"printf\"}");
     EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
-    EMBED_CALL(servers_json_one_internal.item_get, ServersJsonOneCtx, .json = s_json, .one = read,
-               .items = &s_items);
+    EMBED_CALL(servers_json_one_internal.item_get, ServersJsonOneCtx, .json = s_json, .one = read, .items = &s_items);
     const Completion *const item = &s_items.item[0];
     TEST_ASSERT_EQUAL_UINT(1u, s_items.count);
     TEST_ASSERT_TRUE(cli_unity_completes(&s_items, "printf"));

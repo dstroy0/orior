@@ -5,7 +5,7 @@
 
 void orior_exact_zero(OriorExactInteger *value)
 {
-    memor.set(&(MemoriaCfg){.dst = value->limb, .bytes = sizeof(value->limb), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = value->limb, .bytes = EMBED_SIZEOF(value->limb), .val = 0u});
     value->sign = 0;
 }
 

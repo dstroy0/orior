@@ -14,9 +14,9 @@ typedef struct CliLatexPdfCfg CliLatexPdfCfg;
 #define CLI_LATEX_PDF_BYTES (1ULL << 28u)
 
 // `length` bytes of `text` set on pages and written as a PDF at `path`, with `title` as its title. The files that the
-// text reads with \input and \include come from `folder`, and a NULL folder reads none. The rules of LaTeX come from
-// the language plugin of the id `plugin`, as cli_preview_latex_layout takes them. The count of its pages goes
-// into `pages_out` where that is not NULL. 1, or 0 with why given
+// text reads with \input and \include come from `folder`, and an EMBED_NULL folder reads none. The rules of LaTeX come
+// from the language plugin of the id `plugin`, as cli_preview_latex_layout takes them. The count of its pages goes into
+// `pages_out` where that is not EMBED_NULL. 1, or 0 with why given
 int cli_latex_pdf_written(const CliLatexPdfCfg *args);
 // the text of the document under `key` written as cli_latex_pdf_written writes it. 1, or 0 with why given
 int cli_latex_pdf_exported(const CliLatexPdfCfg *args);

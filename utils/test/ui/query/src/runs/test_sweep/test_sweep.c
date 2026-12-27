@@ -22,7 +22,7 @@ static char s_said[8192];
 
 static void said(const char *word)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -30,7 +30,7 @@ static void said(const char *word)
 
 static void line_printed(const EachLineSizeCfg *args)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, args->line, args->size);
     (void)mmgr_line_finish(&line);
@@ -54,7 +54,7 @@ static unsigned long long append_given(const char *name, const void *blob, unsig
 {
     TEST_ASSERT_EQUAL_STRING("sweep", name);
     TEST_ASSERT_EQUAL_UINT(QRY_CRITICAL, priority);
-    TEST_ASSERT_TRUE(blob_length <= sizeof(s_appended));
+    TEST_ASSERT_TRUE(blob_length <= EMBED_SIZEOF(s_appended));
     memor.cpy(&(MemoriaCfg){.dst = s_appended, .src = blob, .bytes = blob_length});
     s_appended_size = blob_length;
     return blob_length;
@@ -79,7 +79,7 @@ static QryShared *shared_made_given(const char *path, unsigned long long bytes)
 {
     (void)path;
     TEST_ASSERT_EQUAL_UINT64(s_region_whole, bytes);
-    return s_region_made ? (QryShared *)(void *)s_region : NULL;
+    return s_region_made ? (QryShared *)(void *)s_region : EMBED_NULL;
 }
 
 static void shared_released_given(QryShared *shared)
@@ -133,10 +133,10 @@ static unsigned int s_unmaps;
 static const unsigned char *mapped_given(const char *path, unsigned long long *size)
 {
     (void)path;
-    *size = s_maps_long ? sizeof(s_mapped_long) : sizeof(s_mapped);
+    *size = s_maps_long ? EMBED_SIZEOF(s_mapped_long) : EMBED_SIZEOF(s_mapped);
     if (!s_maps)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return s_maps_long ? s_mapped_long : s_mapped;
 }
@@ -144,7 +144,7 @@ static const unsigned char *mapped_given(const char *path, unsigned long long *s
 static void unmapped_given(const unsigned char *bytes, unsigned long long size)
 {
     TEST_ASSERT_EQUAL_PTR(s_maps_long ? s_mapped_long : s_mapped, bytes);
-    TEST_ASSERT_EQUAL_UINT64(s_maps_long ? sizeof(s_mapped_long) : sizeof(s_mapped), size);
+    TEST_ASSERT_EQUAL_UINT64(s_maps_long ? EMBED_SIZEOF(s_mapped_long) : EMBED_SIZEOF(s_mapped), size);
     s_unmaps += 1u;
 }
 
@@ -155,7 +155,7 @@ static const char *s_scratch_path;
 
 static int file_write_given(const QueryPathBytesSizeCtx *args)
 {
-    if ((s_scratch_path != NULL) &&
+    if ((s_scratch_path != EMBED_NULL) &&
         cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = s_scratch_path, .cap = QUERY_PATH_MAX_LEN}))
     {
         return s_scratch_written;
@@ -181,13 +181,13 @@ static int modify_given(const QueryPathSecondsCtx *args)
     return s_modify_reads;
 }
 
-// the hours between sweeps that the environment sets, NULL for none
+// the hours between sweeps that the environment sets, EMBED_NULL for none
 static const char *s_hours;
 
 static int environment_read_given(const QueryNameValueCtx *args)
 {
     TEST_ASSERT_EQUAL_STRING("QRY_SWEEP_HOURS", args->name);
-    if (s_hours == NULL)
+    if (s_hours == EMBED_NULL)
     {
         return 0;
     }
@@ -229,8 +229,8 @@ static unsigned long long s_record_sizes[6];
 static int runs_alloc_given(const QueryFolderRunsCtx *args)
 {
     args->runs->count = s_run_count;
-    args->runs->number = NULL;
-    args->runs->path = NULL;
+    args->runs->number = EMBED_NULL;
+    args->runs->path = EMBED_NULL;
     if (s_run_count == 0u)
     {
         return 0;
@@ -271,13 +271,13 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *persistent_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->persistent_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->persistent_buf_alloc(size, owner);
 }
 
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const QueryLoopsContextRunNs s_test_context = {.context_start = context_start_given,
@@ -368,9 +368,9 @@ static void record_written(unsigned int run, const unsigned long long *median, i
             (median[entry] != 0ULL) ? (median[entry] + 1ULL) : 0ULL,
             ((median[entry] != 0ULL) && !(gapped && (entry == 0u))) ? (median[entry] - 1ULL) : 0ULL, median[entry]};
         memor.cpy(&(MemoriaCfg){
-            .dst = s_records[run] + (entry * QUERY_SWEEP_ROUNDS * 8u), .src = rounds, .bytes = sizeof(rounds)});
+            .dst = s_records[run] + (entry * QUERY_SWEEP_ROUNDS * 8u), .src = rounds, .bytes = EMBED_SIZEOF(rounds)});
     }
-    s_record_sizes[run] = sizeof(s_records[run]);
+    s_record_sizes[run] = EMBED_SIZEOF(s_records[run]);
 }
 
 // the medians of the swept host: the region's fastest at 256 MiB, the write's at 16 MiB, and the slice's at 256 KiB
@@ -390,7 +390,7 @@ static int swept(char *why, unsigned long long capacity)
 {
     VerbaLinea err_msg = {why, capacity, 0ULL};
     const int code =
-        query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = NULL, .count = 0u, .err_msg = &err_msg});
+        query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = EMBED_NULL, .count = 0u, .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
     return code;
 }
@@ -404,35 +404,35 @@ void setUp(void)
         at[0] = (at[0] == '\\') ? '/' : at[0];
     }
     s_programs = query_on_path();
-    s_context =
-        (QueryContext){s_root, &s_programs, {line_printed, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
+    s_context = (QueryContext){
+        s_root, &s_programs, {line_printed, EMBED_NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
     s_guard = *g_platform_guard;
     s_guard.persistent_buf_alloc = persistent_given;
     s_guard.temporary_buf_alloc = temporary_given;
     s_said[0] = '\0';
     s_clock = 0ULL;
     s_appended_size = 0ULL;
-    s_region_whole = sizeof(s_region);
+    s_region_whole = EMBED_SIZEOF(s_region);
     s_region_made = 1;
-    memor.set(&(MemoriaCfg){.dst = s_region, .val = 0, .bytes = sizeof(s_region)});
+    memor.set(&(MemoriaCfg){.dst = s_region, .val = 0, .bytes = EMBED_SIZEOF(s_region)});
     s_file_opens = 1;
     s_put_fails = 0u;
     s_puts = 0u;
     s_file_closes = 1;
     s_maps = 1;
     s_maps_long = 0;
-    memor.set(&(MemoriaCfg){.dst = s_mapped_long, .val = 1, .bytes = sizeof(s_mapped_long)});
+    memor.set(&(MemoriaCfg){.dst = s_mapped_long, .val = 1, .bytes = EMBED_SIZEOF(s_mapped_long)});
     s_unmaps = 0u;
     s_scratch_written = 1;
     s_scratch_path = s_scratch;
     s_modify_reads = 1;
     s_modified = 0ULL;
-    s_hours = NULL;
+    s_hours = EMBED_NULL;
     s_run_starts = 1;
     s_run_ends = 1;
     s_start_why = "start refused";
     s_run_count = 0u;
-    memor.set(&(MemoriaCfg){.dst = s_record_sizes, .val = 0, .bytes = sizeof(s_record_sizes)});
+    memor.set(&(MemoriaCfg){.dst = s_record_sizes, .val = 0, .bytes = EMBED_SIZEOF(s_record_sizes)});
     s_refused = 0u;
     s_taken = 0u;
 }
@@ -445,7 +445,7 @@ void tearDown(void)
 
 void test_a_region_is_made_whole_and_each_page_past_its_first_touched(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_region), sweep_region(&(QuerySizeCfg){.size = 16ULL << 20u}));
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_region), sweep_region(&(QuerySizeCfg){.size = 16ULL << 20u}));
     TEST_ASSERT_EQUAL_UINT8(0u, s_region[0]);
     TEST_ASSERT_EQUAL_UINT8(1u, s_region[4096]);
     TEST_ASSERT_EQUAL_UINT8(1u, s_region[3u * 4096u]);
@@ -612,7 +612,7 @@ void test_sweeps_with_no_write_or_no_slice_timed_write_no_header(void)
     header_folder_made();
     s_run_count = 3u;
     unsigned long long medians[QUERY_SWEEP_ENTRIES];
-    memor.cpy(&(MemoriaCfg){.dst = medians, .src = s_medians, .bytes = sizeof(medians)});
+    memor.cpy(&(MemoriaCfg){.dst = medians, .src = s_medians, .bytes = EMBED_SIZEOF(medians)});
     // the writes, entries 4 to 9, did nothing
     for (unsigned int entry = 4u; entry < 10u; entry += 1u)
     {
@@ -625,7 +625,7 @@ void test_sweeps_with_no_write_or_no_slice_timed_write_no_header(void)
     TEST_ASSERT_EQUAL_INT(1, picked());
     TEST_ASSERT_EQUAL_STRING("|  fewer sweeps report than the host's sizes are written from", s_said);
     // the writes timed, and the slices, entries 10 to 16, did nothing
-    memor.cpy(&(MemoriaCfg){.dst = medians, .src = s_medians, .bytes = sizeof(medians)});
+    memor.cpy(&(MemoriaCfg){.dst = medians, .src = s_medians, .bytes = EMBED_SIZEOF(medians)});
     for (unsigned int entry = 10u; entry < QUERY_SWEEP_ENTRIES; entry += 1u)
     {
         medians[entry] = 0ULL;
@@ -656,7 +656,7 @@ void test_sweeps_whose_timings_the_pool_refuses_write_no_header(void)
 void test_a_sweep_takes_no_words(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const char *const words[1] = {"more"};
     TEST_ASSERT_EQUAL_INT(
         -1, query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = words, .count = 1u, .err_msg = &err_msg}));
@@ -669,7 +669,7 @@ void test_a_sweep_whose_run_does_not_start_says_why(void)
 {
     s_run_starts = 0;
     char why[256];
-    TEST_ASSERT_EQUAL_INT(-1, swept(why, sizeof(why)));
+    TEST_ASSERT_EQUAL_INT(-1, swept(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING("start refused", why);
     TEST_ASSERT_EQUAL_STRING("|started", s_said);
 }
@@ -680,14 +680,14 @@ void test_a_sweep_times_each_entry_records_it_and_writes_the_header_from_its_run
     char why[256];
     // the three runs that the sweep reads hold no record yet, and so it writes no header
     s_run_count = 3u;
-    TEST_ASSERT_EQUAL_INT(1, swept(why, sizeof(why)));
+    TEST_ASSERT_EQUAL_INT(1, swept(why, EMBED_SIZEOF(why)));
     CLI_TEST_ASSERT_CONTAINS("|ended|  fewer sweeps report than the host's sizes are written from", s_said);
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_records[0]), s_appended_size);
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_records[0]), s_appended_size);
     // then each holds this run's own record
     for (unsigned int run = 0u; run < 3u; run += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = s_records[run], .src = s_appended, .bytes = sizeof(s_records[run])});
-        s_record_sizes[run] = sizeof(s_records[run]);
+        memor.cpy(&(MemoriaCfg){.dst = s_records[run], .src = s_appended, .bytes = EMBED_SIZEOF(s_records[run])});
+        s_record_sizes[run] = EMBED_SIZEOF(s_records[run]);
     }
     const unsigned long long *const rates = (const unsigned long long *)(const void *)s_appended;
     // each entry took the clock's step: 1000 * 64 a MiB over the region's 16 KiB, 3 over the write's 256 MiB, and 15
@@ -708,7 +708,7 @@ void test_a_sweep_whose_bytes_the_pool_refuses_ends_its_run_and_says_so(void)
 {
     s_refused = 1u;
     char why[256];
-    TEST_ASSERT_EQUAL_INT(-1, swept(why, sizeof(why)));
+    TEST_ASSERT_EQUAL_INT(-1, swept(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING(command_line_message("sweep.sweep-s-bytes-could"), why);
     TEST_ASSERT_EQUAL_STRING("|started|ended", s_said);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_appended_size);
@@ -719,7 +719,7 @@ void test_a_sweep_whose_run_does_not_end_fails(void)
     s_refused = 1u;
     s_run_ends = 0;
     char why[256];
-    TEST_ASSERT_EQUAL_INT(-1, swept(why, sizeof(why)));
+    TEST_ASSERT_EQUAL_INT(-1, swept(why, EMBED_SIZEOF(why)));
     TEST_ASSERT_EQUAL_STRING("", why);
     TEST_ASSERT_EQUAL_STRING("|started|ended", s_said);
 }
@@ -770,6 +770,6 @@ void test_a_host_with_no_sweep_runs_one(void)
     TEST_ASSERT_EQUAL_STRING_LEN("|started|", s_said, 9u);
     const char last[] = "|ended|  fewer sweeps report than the host's sizes are written from";
     const unsigned long long length = CLI_UNITY_LENGTH(s_said);
-    TEST_ASSERT_TRUE(length > (sizeof(last) - 1u));
-    TEST_ASSERT_EQUAL_STRING(last, s_said + length - (sizeof(last) - 1u));
+    TEST_ASSERT_TRUE(length > (EMBED_SIZEOF(last) - 1u));
+    TEST_ASSERT_EQUAL_STRING(last, s_said + length - (EMBED_SIZEOF(last) - 1u));
 }

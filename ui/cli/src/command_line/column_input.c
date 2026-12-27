@@ -70,7 +70,7 @@ static unsigned long long column_units(const char *text, unsigned long long size
 static void column_block_set(const char *key, unsigned long long first, unsigned long long last, unsigned long long col)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                      .input = &(ViewInput){.type = VIEW_POSITION, .row = first, .column = col}, .err_msg = &err_msg);
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
@@ -86,8 +86,8 @@ static void column_copied(const char *key, const ColumnBlock *block)
     const unsigned long long bytes = ((block->last - block->first + 1ULL) * ((width * 3ULL) + 1ULL)) + 1ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
     unsigned short *const units =
-        g_platform_guard->temporary_buf_alloc((width + 1ULL) * sizeof(unsigned short), g_view_owner);
-    if ((text != NULL) && (units != NULL))
+        g_platform_guard->temporary_buf_alloc((width + 1ULL) * EMBED_SIZEOF(unsigned short), g_view_owner);
+    if ((text != EMBED_NULL) && (units != EMBED_NULL))
     {
         VerbaLinea out = {text, bytes, 0ULL};
         for (unsigned long long line = block->first; line <= block->last; line += 1ULL)
@@ -118,8 +118,8 @@ static void column_edited(const char *key, const ColumnBlock *block, const ViewI
     const unsigned long long length = typed ? input->length : 0ULL;
     const unsigned long long lines = block->last - block->first + 1ULL;
     const unsigned long long text_bytes = typed ? (lines * (block->low + length + 1ULL)) : 1ULL;
-    Edit *const edits = g_platform_guard->temporary_buf_alloc((lines * sizeof(Edit)) + text_bytes, g_view_owner);
-    if (edits == NULL)
+    Edit *const edits = g_platform_guard->temporary_buf_alloc((lines * EMBED_SIZEOF(Edit)) + text_bytes, g_view_owner);
+    if (edits == EMBED_NULL)
     {
         return;
     }
@@ -130,7 +130,7 @@ static void column_edited(const char *key, const ColumnBlock *block, const ViewI
     {
         unsigned long long size = 0ULL;
         (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = line, .count = &size,
-                         .dst = NULL, .capacity = 0ULL, .from = 0ULL);
+                         .dst = EMBED_NULL, .capacity = 0ULL, .from = 0ULL);
         unsigned long long from = (block->low < size) ? block->low : size;
         unsigned long long to = (block->high < size) ? block->high : size;
         // a block of no width takes one unit before it or after it, where the line has one there
@@ -150,7 +150,7 @@ static void column_edited(const char *key, const ColumnBlock *block, const ViewI
         count += 1u;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int applied = (count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = key, .edit = edits,
                                                     .count = count, .err_msg = &err_msg);
     g_platform_guard->buf_release(edits, g_view_owner);

@@ -41,11 +41,12 @@ void reddo2d_pad_folded(const Reddo2dPadCfg *args)
     Reddo2dPad *const pad = &args->pads->pads[input->pad];
     if (input->type == INPUT_PAD_JOINED)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = sizeof(*pad));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = EMBED_SIZEOF(*pad));
         pad->joined = 1u;
-        const embed_word name = (input->name == NULL) ? 0u
-                                                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = input->name,
-                                                                   .cap = GAMEPAD_NAME_BYTES - 1u);
+        const embed_word name =
+            (input->name == EMBED_NULL)
+                ? 0u
+                : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = input->name, .cap = GAMEPAD_NAME_BYTES - 1u);
         if (name != 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pad->name, .src = input->name, .bytes = name);
@@ -54,7 +55,7 @@ void reddo2d_pad_folded(const Reddo2dPadCfg *args)
     else if (input->type == INPUT_PAD_LEFT)
     {
         const embed_u32 released = pad->released | pad->down;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = sizeof(*pad));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = EMBED_SIZEOF(*pad));
         pad->released = released;
     }
     else if ((input->type == INPUT_PAD_BUTTON) && (input->control < GAMEPAD_BUTTONS))

@@ -151,9 +151,9 @@ PLATFORM_DEVICE_KERNEL(box_history_walk_kernel, const unsigned long long *window
 
 extern "C" long box_history_gather(const BoxHistoryRequest *request)
 {
-    if ((request == NULL) || (request->history == NULL) || (request->history->history == NULL) ||
-        (request->extents == NULL) || (request->counts == NULL) || (request->disagreements == NULL) ||
-        (request->microseconds == NULL) || (request->history->extent[1] > 0xFFFFFULL) ||
+    if ((request == EMBED_NULL) || (request->history == EMBED_NULL) || (request->history->history == EMBED_NULL) ||
+        (request->extents == EMBED_NULL) || (request->counts == EMBED_NULL) || (request->disagreements == EMBED_NULL) ||
+        (request->microseconds == EMBED_NULL) || (request->history->extent[1] > 0xFFFFFULL) ||
         (request->history->extent[2] > 0xFFFFFULL) || (request->history->extent[3] > 0xFFFFFULL))
     {
         return BOX_HISTORY_ERROR;
@@ -172,20 +172,21 @@ extern "C" long box_history_gather(const BoxHistoryRequest *request)
     const embed_word key_cells =
         (embed_word)(box_extent.depth + 1u) * (box_extent.height + 1u) * (box_extent.width + 1u);
     const embed_word count_entries = (embed_word)request->bodies * windows * ENGINE_HISTORY_BITS;
-    const unsigned long long window_bytes = voxels * sizeof(unsigned long long);
-    const unsigned long long key_bytes = (unsigned long long)key_cells * sizeof(unsigned int);
+    const unsigned long long window_bytes = voxels * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long key_bytes = (unsigned long long)key_cells * EMBED_SIZEOF(unsigned int);
     // The extents cross in. The window, the key, the counts and the count of the disagreements are temporary cells of
     // the pool of the device. Every byte is 0 at the take. The call gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, (unsigned int)platform_place_g_engine_owner);
-    void *cell[5] = {NULL, NULL, NULL, NULL, NULL};
+    void *cell[5] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int steps_succeeded =
-        tessera_job_cells_in(&cells, request->extents,
-                             (unsigned long long)request->bodies * BOX_HISTORY_EXTENT_FIELDS * sizeof(unsigned int),
-                             &cell[0]) &&
+        tessera_job_cells_in(
+            &cells, request->extents,
+            (unsigned long long)request->bodies * BOX_HISTORY_EXTENT_FIELDS * EMBED_SIZEOF(unsigned int), &cell[0]) &&
         tessera_job_cells_room(&cells, window_bytes, &cell[1]) && tessera_job_cells_room(&cells, key_bytes, &cell[2]) &&
-        tessera_job_cells_room(&cells, ((unsigned long long)count_entries + 1ULL) * sizeof(unsigned int), &cell[3]) &&
-        tessera_job_cells_room(&cells, sizeof(unsigned long long), &cell[4]);
+        tessera_job_cells_room(&cells, ((unsigned long long)count_entries + 1ULL) * EMBED_SIZEOF(unsigned int),
+                               &cell[3]) &&
+        tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned long long), &cell[4]);
     // Explicit casts read each cell as the words that it holds
     const unsigned int *const device_extents = (const unsigned int *)cell[0];
     unsigned long long *const device_window_counts = (unsigned long long *)cell[1];
@@ -231,10 +232,11 @@ extern "C" long box_history_gather(const BoxHistoryRequest *request)
         }
     }
     unsigned long long host_disagreements = 0ULL;
-    steps_succeeded = steps_succeeded && (platform_device_waited()) &&
-                      tessera_job_crossed_out(&host_disagreements, device_disagreements, sizeof(unsigned long long)) &&
-                      tessera_job_crossed_out(request->counts, device_counts,
-                                              (unsigned long long)count_entries * sizeof(unsigned int));
+    steps_succeeded =
+        steps_succeeded && (platform_device_waited()) &&
+        tessera_job_crossed_out(&host_disagreements, device_disagreements, EMBED_SIZEOF(unsigned long long)) &&
+        tessera_job_crossed_out(request->counts, device_counts,
+                                (unsigned long long)count_entries * EMBED_SIZEOF(unsigned int));
     tessera_job_cells_given(&cells);
     if (steps_succeeded)
     {

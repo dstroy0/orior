@@ -342,7 +342,7 @@ static void vorbis_submap_taken(const VorbisSetup *setup, VorbisWork *work, Vorb
     // the third form has the lines of all channels in one run, side by side
     float *const joined = work->joined;
     static const unsigned char s_none[1] = {0u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = joined, .val = 0, .bytes = (embed_word)runs * count * sizeof(float));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = joined, .val = 0, .bytes = (embed_word)runs * count * EMBED_SIZEOF(float));
     vorbis_residue_taken(setup, work, bits, residue, &joined, s_none, 1u, runs * count);
     for (unsigned int run = 0u; run < runs; run += 1u)
     {
@@ -485,7 +485,8 @@ static void vorbis_halves_added(const VorbisWork *work, float *lines, float *hal
         const float own = (at >= lead) ? work->block[at - lead + skip] : 0.0f;
         lines[at] = old + own;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = half, .src = work->block + own_half, .bytes = own_half * sizeof(float));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = half, .src = work->block + own_half,
+               .bytes = own_half * EMBED_SIZEOF(float));
 }
 
 unsigned int vorbis_block_read(const VorbisSetup *setup, VorbisWork *work, VorbisBits *bits, const VorbisHead *head)
@@ -499,7 +500,7 @@ unsigned int vorbis_block_read(const VorbisSetup *setup, VorbisWork *work, Vorbi
         const VorbisFloor *const floor = &setup->floor[mapping->floors[mapping->submap[channel]]];
         curved[channel] = vorbis_floor_taken(setup, bits, floor, work->heights[channel]) ? 1u : 0u;
         work->sounds[channel] = curved[channel];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = work->lines[channel], .val = 0, .bytes = count * sizeof(float));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = work->lines[channel], .val = 0, .bytes = count * EMBED_SIZEOF(float));
     }
     // a couple with one channel of sound has lines for both
     for (unsigned int couple = 0u; couple < mapping->couples; couple += 1u)
@@ -530,7 +531,7 @@ unsigned int vorbis_block_read(const VorbisSetup *setup, VorbisWork *work, Vorbi
         }
         else
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = work->block, .val = 0, .bytes = head->size * sizeof(float));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = work->block, .val = 0, .bytes = head->size * EMBED_SIZEOF(float));
         }
         vorbis_halves_added(work, lines, work->halves[channel], head->size);
     }

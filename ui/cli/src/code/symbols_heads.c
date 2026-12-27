@@ -334,8 +334,8 @@ EMBED_INLINE void cli_head_label(const SymbolsHeadsCtx *args)
 {
     unsigned int bytes[CLI_SYMBOLS_PARAMS][2];
     unsigned int name_bytes[CLI_SYMBOLS_PARAMS][2];
-    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = args->head->span, .bytes = sizeof(bytes)});
-    memor.cpy(&(MemoriaCfg){.dst = name_bytes, .src = args->head->named, .bytes = sizeof(name_bytes)});
+    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = args->head->span, .bytes = EMBED_SIZEOF(bytes)});
+    memor.cpy(&(MemoriaCfg){.dst = name_bytes, .src = args->head->named, .bytes = EMBED_SIZEOF(name_bytes)});
     const char *const text = args->read->text;
     const unsigned long long to = args->read->leaf[args->close].to;
     unsigned long long byte = 0ULL;
@@ -488,7 +488,7 @@ int cli_symbols_head_read(const CliSymbolsLanguagesCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                   .size_pointer = &size, .owner = g_code_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }
@@ -516,7 +516,7 @@ int cli_symbols_head_read(const CliSymbolsLanguagesCtx *args)
     if (counted == args->head->line)
     {
         g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-        read.leaf = NULL;
+        read.leaf = EMBED_NULL;
         read.count = 0u;
         read.capacity = 0u;
     }

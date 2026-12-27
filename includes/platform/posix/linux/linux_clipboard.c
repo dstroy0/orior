@@ -89,9 +89,9 @@ typedef struct
 EMBED_INLINE int clipboard_unreserved(const PosixClipboardCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->character})) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->character})) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->character})) ||
+    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character})) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character})) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character})) ||
            (args->character == '-') || (args->character == '.') || (args->character == '_') ||
            (args->character == '~') || (args->character == '/');
 }
@@ -128,7 +128,7 @@ static unsigned int clipboard_uris_read(const PosixClipboardCtx *args)
         unsigned long long end = at;
         end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->list, .at = end, .size = size,
                          .set = "\n\r");
-        const unsigned long long scheme = sizeof(CLIPBOARD_FILE_SCHEME) - 1u;
+        const unsigned long long scheme = EMBED_SIZEOF(CLIPBOARD_FILE_SCHEME) - 1u;
         int file = (end - at > scheme);
         {
             unsigned long long character = 0ULL;
@@ -144,7 +144,7 @@ static unsigned int clipboard_uris_read(const PosixClipboardCtx *args)
             from = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->list, .at = from,
                               .size = end, .set = "/");
             char path[PATH_MAX_LEN];
-            VerbaLinea decoded = {path, sizeof(path), 0ULL};
+            VerbaLinea decoded = {path, EMBED_SIZEOF(path), 0ULL};
             unsigned long long character = from;
             while (character < end)
             {
@@ -337,7 +337,7 @@ EMBED_INLINE int x11_packet(const PosixClipboardCtx *args)
     return EMBED_CALL(x11_receive, PosixClipboardCtx, .x11 = args->x11, .bytes_out = args->extra, .size = *size,
                       .wait = X11_WAIT) &&
            EMBED_CALL(x11_pass, PosixClipboardCtx, .x11 = args->x11, .size = more - *size, .storage = passed,
-                      .capacity_bytes = sizeof(passed));
+                      .capacity_bytes = EMBED_SIZEOF(passed));
 }
 
 // the reply to the last request, read into `packet` and `extra`. The call skips the events before it. The return is
@@ -367,7 +367,7 @@ EMBED_INLINE int x11_display(const PosixClipboardCtx *args)
     unsigned int *number = args->number_pointer;
     char display[256];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "DISPLAY",
-                    .value_out = display, .capacity = sizeof(display)))
+                    .value_out = display, .capacity = EMBED_SIZEOF(display)))
     {
         return 0;
     }
@@ -389,7 +389,7 @@ EMBED_INLINE int x11_display(const PosixClipboardCtx *args)
     // a display's number is no more than an unsigned int stores
     *number = (unsigned int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = display, .at = colon + 1u,
                                        .size = cellul.len(&(CatenaFinitaCfg){.src = display, .cap = POOL_BYTES}),
-                                       .end = NULL);
+                                       .end = EMBED_NULL);
     return 1;
 }
 
@@ -405,16 +405,17 @@ EMBED_INLINE int x11_socket(const PosixClipboardCtx *args)
         for (unsigned int abstract = 0u; abstract < 2u; abstract += 1u)
         {
             KernelAddressLocal address;
-            memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
+            memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = EMBED_SIZEOF(address)});
             address.sun_family = KERNEL_AF_UNIX;
-            VerbaLinea path = {address.sun_path + abstract, sizeof(address.sun_path) - abstract, 0ULL};
+            VerbaLinea path = {address.sun_path + abstract, EMBED_SIZEOF(address.sun_path) - abstract, 0ULL};
             // the X server's socket is at this path on every system
             mmgr_line_put(&path, "/tmp/.X11-unix/X"); // NOSONAR
             mmgr_line_decimal(&path, args->number, 1u);
             const unsigned long long length = mmgr_line_finish(&path);
             const int made = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
             // an address's length is far below what a kernel_socklen counts
-            const kernel_socklen size = (kernel_socklen)(offsetof(KernelAddressLocal, sun_path) + abstract + length);
+            const kernel_socklen size =
+                (kernel_socklen)(EMBED_OFFSETOF(KernelAddressLocal, sun_path) + abstract + length);
             if ((made >= 0) && (length != 0ULL) && (kernel_connect(made, (const struct sockaddr *)&address, size) == 0))
             {
                 (void)kernel_fcntl(made, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
@@ -434,7 +435,7 @@ EMBED_INLINE int x11_socket(const PosixClipboardCtx *args)
         return -1;
     }
     int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
-    if ((made >= 0) && (kernel_connect(made, &address, sizeof(address)) != 0))
+    if ((made >= 0) && (kernel_connect(made, &address, EMBED_SIZEOF(address)) != 0))
     {
         kernel_close(made);
         made = -1;
@@ -447,19 +448,19 @@ EMBED_INLINE int x11_socket(const PosixClipboardCtx *args)
 }
 
 // a field of the Xauthority file at `at`, with its length first in two bytes, the high byte first. The return is its
-// bytes and their count, with the place after it in `at`, or NULL where the file ends inside it
+// bytes and their count, with the place after it in `at`, or EMBED_NULL where the file ends inside it
 EMBED_INLINE const unsigned char *x11_authority_field(const PosixClipboardCtx *args)
 {
     unsigned long long *at = args->at_u64s;
     unsigned int *length = args->length;
     if (*at + 2ULL > args->size)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *length = ((unsigned int)args->file[*at] << 8u) | args->file[*at + 1ULL];
     const unsigned char *const field = args->file + *at + 2ULL;
     *at += 2ULL + *length;
-    return (*at <= args->size) ? field : NULL;
+    return (*at <= args->size) ? field : EMBED_NULL;
 }
 
 // whether `length` bytes of `field` are the text `text`
@@ -478,13 +479,13 @@ EMBED_INLINE int x11_cookie(const PosixClipboardCtx *args)
     static unsigned char s_file[X11_AUTHORITY_MAX];
     char path[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "XAUTHORITY",
-                    .value_out = path, .capacity = sizeof(path)) ||
+                    .value_out = path, .capacity = EMBED_SIZEOF(path)) ||
         (path[0] == '\0'))
     {
-        VerbaLinea home = {path, sizeof(path), 0ULL};
+        VerbaLinea home = {path, EMBED_SIZEOF(path), 0ULL};
         char folder[PATH_MAX_LEN];
         mmgr_line_put(&home, EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME",
-                                        .value_out = folder, .capacity = sizeof(folder))
+                                        .value_out = folder, .capacity = EMBED_SIZEOF(folder))
                                  ? folder
                                  : "");
         mmgr_line_put(&home, "/.Xauthority");
@@ -492,16 +493,16 @@ EMBED_INLINE int x11_cookie(const PosixClipboardCtx *args)
     }
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = path, .from = 0ULL, .bytes_bytes = s_file,
-                    .count_u64 = sizeof(s_file), .got = &size))
+                    .count_u64 = EMBED_SIZEOF(s_file), .got = &size))
     {
         return 0;
     }
     char own[256];
     own[0] = '\0';
-    (void)kernel_gethostname(own, sizeof(own) - 1u);
-    own[sizeof(own) - 1u] = '\0';
+    (void)kernel_gethostname(own, EMBED_SIZEOF(own) - 1u);
+    own[EMBED_SIZEOF(own) - 1u] = '\0';
     char display[16];
-    VerbaLinea display_line = {display, sizeof(display), 0ULL};
+    VerbaLinea display_line = {display, EMBED_SIZEOF(display), 0ULL};
     mmgr_line_decimal(&display_line, args->number, 1u);
     (void)mmgr_line_finish(&display_line);
     // the families of an address the file names: this machine by its name, and any machine
@@ -512,12 +513,12 @@ EMBED_INLINE int x11_cookie(const PosixClipboardCtx *args)
         const unsigned int family = ((unsigned int)s_file[at] << 8u) | s_file[at + 1ULL];
         at += 2ULL;
         unsigned int lengths[4] = {0u, 0u, 0u, 0u};
-        const unsigned char *fields[4] = {NULL, NULL, NULL, NULL};
+        const unsigned char *fields[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
         for (unsigned int field = 0u; field < 4u; field += 1u)
         {
             fields[field] = EMBED_CALL(x11_authority_field, PosixClipboardCtx, .file = s_file, .size = size,
                                        .at_u64s = &at, .length = &lengths[field]);
-            if (fields[field] == NULL)
+            if (fields[field] == EMBED_NULL)
             {
                 return 0;
             }
@@ -547,7 +548,7 @@ EMBED_INLINE int x11_set_up(const PosixClipboardCtx *args)
     unsigned int *root = args->root;
     unsigned char head[8];
     unsigned char fixed[32];
-    if (!EMBED_CALL(x11_receive, PosixClipboardCtx, .x11 = args->x11_out, .bytes_out = head, .size = sizeof(head),
+    if (!EMBED_CALL(x11_receive, PosixClipboardCtx, .x11 = args->x11_out, .bytes_out = head, .size = EMBED_SIZEOF(head),
                     .wait = X11_WAIT) ||
         (head[0] != 1u))
     {
@@ -556,7 +557,7 @@ EMBED_INLINE int x11_set_up(const PosixClipboardCtx *args)
     const unsigned long long length =
         (unsigned long long)EMBED_CALL(x11_get16, PosixClipboardCtx, .at_read = head + 6) * 4ULL;
     if ((length < 40ULL) || !EMBED_CALL(x11_receive, PosixClipboardCtx, .x11 = args->x11_out, .bytes_out = fixed,
-                                        .size = sizeof(fixed), .wait = X11_WAIT))
+                                        .size = EMBED_SIZEOF(fixed), .wait = X11_WAIT))
     {
         return 0;
     }
@@ -570,9 +571,9 @@ EMBED_INLINE int x11_set_up(const PosixClipboardCtx *args)
     unsigned char capacity[256];
     unsigned char screen[4];
     if (!EMBED_CALL(x11_pass, PosixClipboardCtx, .x11 = args->x11_out, .size = vendor + formats, .storage = capacity,
-                    .capacity_bytes = sizeof(capacity)) ||
-        !EMBED_CALL(x11_receive, PosixClipboardCtx, .x11 = args->x11_out, .bytes_out = screen, .size = sizeof(screen),
-                    .wait = X11_WAIT))
+                    .capacity_bytes = EMBED_SIZEOF(capacity)) ||
+        !EMBED_CALL(x11_receive, PosixClipboardCtx, .x11 = args->x11_out, .bytes_out = screen,
+                    .size = EMBED_SIZEOF(screen), .wait = X11_WAIT))
     {
         return 0;
     }
@@ -581,7 +582,7 @@ EMBED_INLINE int x11_set_up(const PosixClipboardCtx *args)
     // the window's id is the first the server gives this client
     args->x11_out->window = base | (mask_bits & (~mask_bits + 1u));
     return (read <= length) && EMBED_CALL(x11_pass, PosixClipboardCtx, .x11 = args->x11_out, .size = length - read,
-                                          .storage = capacity, .capacity_bytes = sizeof(capacity));
+                                          .storage = capacity, .capacity_bytes = EMBED_SIZEOF(capacity));
 }
 
 // a connection made to the display and set up. The call makes a window of its own that hears its own property
@@ -592,7 +593,7 @@ static int x11_connect(const PosixClipboardCtx *args)
     char host[256];
     unsigned int number = 0u;
     args->x11_out->socket = EMBED_CALL(x11_display, PosixClipboardCtx, .host_out = host,
-                                       .capacity_bytes_other = sizeof(host), .number_pointer = &number)
+                                       .capacity_bytes_other = EMBED_SIZEOF(host), .number_pointer = &number)
                                 ? EMBED_CALL(x11_socket, PosixClipboardCtx, .host = host, .number = number)
                                 : -1;
     if (args->x11_out->socket < 0)
@@ -603,7 +604,7 @@ static int x11_connect(const PosixClipboardCtx *args)
     unsigned char cookie[16];
     const int authorized = EMBED_CALL(x11_cookie, PosixClipboardCtx, .host = host, .number = number, .cookie = cookie);
     unsigned char setup[48];
-    memor.set(&(MemoriaCfg){.dst = setup, .val = 0, .bytes = sizeof(setup)});
+    memor.set(&(MemoriaCfg){.dst = setup, .val = 0, .bytes = EMBED_SIZEOF(setup)});
     setup[0] = 'l';
     EMBED_CALL(x11_put16, PosixClipboardCtx, .at = setup + 2, .value = 11u);
     EMBED_CALL(x11_put16, PosixClipboardCtx, .at = setup + 6, .value = authorized ? 18u : 0u);
@@ -631,8 +632,8 @@ static int x11_connect(const PosixClipboardCtx *args)
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = window + 24, .value = 0u);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = window + 28, .value = X11_EVENT_MASK);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = window + 32, .value = X11_PROPERTY_CHANGES);
-    made =
-        made && EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11_out, .bytes = window, .size = sizeof(window));
+    made = made &&
+           EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11_out, .bytes = window, .size = EMBED_SIZEOF(window));
     {
         unsigned int at = 0u;
         while (made && (at < X11_NAMED))
@@ -640,7 +641,7 @@ static int x11_connect(const PosixClipboardCtx *args)
             unsigned char intern[8 + 32];
             const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = s_atom_names[at], .cap = 32u});
             const embed_word padded = (length + 3u) & ~(embed_word)3u;
-            memor.set(&(MemoriaCfg){.dst = intern, .val = 0, .bytes = sizeof(intern)});
+            memor.set(&(MemoriaCfg){.dst = intern, .val = 0, .bytes = EMBED_SIZEOF(intern)});
             intern[0] = (unsigned char)X11_INTERN_ATOM;
             // a request's length in words is far below what 16 bits count
             EMBED_CALL(x11_put16, PosixClipboardCtx, .at = intern + 2, .value = (unsigned int)(2u + (padded / 4u)));
@@ -656,7 +657,7 @@ static int x11_connect(const PosixClipboardCtx *args)
         {
             unsigned char reply[32];
             unsigned long long size = 0ULL;
-            made = EMBED_CALL(x11_reply, PosixClipboardCtx, .x11 = args->x11_out, .packet = reply, .extra = NULL,
+            made = EMBED_CALL(x11_reply, PosixClipboardCtx, .x11 = args->x11_out, .packet = reply, .extra = EMBED_NULL,
                               .capacity = 0ULL, .size_pointer = &size);
             args->x11_out->atom[at] = made ? EMBED_CALL(x11_get32, PosixClipboardCtx, .at_read = reply + 8) : 0u;
             at += 1u;
@@ -690,7 +691,7 @@ EMBED_INLINE int x11_owner_set(const PosixClipboardCtx *args)
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 4, .value = args->owner);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 8, .value = args->x11->atom[X11_CLIPBOARD]);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 12, .value = 0u);
-    return EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = sizeof(request));
+    return EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = EMBED_SIZEOF(request));
 }
 
 // `size` bytes of `bytes` put as the property `property` of `window`, of `property_type` in units of `format` bits.
@@ -714,7 +715,7 @@ EMBED_INLINE int x11_property_append(const PosixClipboardCtx *args)
     // the units of the bytes are below what 32 bits count, as a piece is
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 20,
                .value = (unsigned int)(args->size / (args->format / 8u)));
-    return EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = sizeof(request)) &&
+    return EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = EMBED_SIZEOF(request)) &&
            x11_send(args) &&
            EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = s_pad, .size = padded - args->size);
 }
@@ -728,7 +729,7 @@ EMBED_INLINE int x11_property_delete(const PosixClipboardCtx *args)
     EMBED_CALL(x11_put16, PosixClipboardCtx, .at = request + 2, .value = 3u);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 4, .value = args->window);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 8, .value = args->property);
-    return EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = sizeof(request));
+    return EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = EMBED_SIZEOF(request));
 }
 
 // the next event of `type` for the window of this connection, of `property` where it is a property change. The call
@@ -738,7 +739,7 @@ EMBED_INLINE int x11_event(const PosixClipboardCtx *args)
     for (;;)
     {
         unsigned long long size = 0ULL;
-        if (!EMBED_CALL(x11_packet, PosixClipboardCtx, .x11 = args->x11, .packet = args->packet, .extra = NULL,
+        if (!EMBED_CALL(x11_packet, PosixClipboardCtx, .x11 = args->x11, .packet = args->packet, .extra = EMBED_NULL,
                         .capacity = 0ULL, .size_pointer = &size, .wait = X11_WAIT))
         {
             return 0;
@@ -780,9 +781,10 @@ EMBED_INLINE int x11_property_alloc(const PosixClipboardCtx *args)
         EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 20, .value = X11_PIECE / 4u);
         unsigned char reply[32];
         unsigned long long got = 0ULL;
-        if (!EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = sizeof(request)) ||
+        if (!EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request,
+                        .size = EMBED_SIZEOF(request)) ||
             !EMBED_CALL(x11_reply, PosixClipboardCtx, .x11 = args->x11, .packet = reply, .extra = s_piece,
-                        .capacity = sizeof(s_piece), .size_pointer = &got))
+                        .capacity = EMBED_SIZEOF(s_piece), .size_pointer = &got))
         {
             return 0;
         }
@@ -817,7 +819,7 @@ static int x11_convert(const PosixClipboardCtx *args)
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 16, .value = args->x11->atom[X11_PROPERTY]);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = request + 20, .value = 0u);
     unsigned char packet[32];
-    if (!EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = sizeof(request)) ||
+    if (!EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = args->x11, .bytes = request, .size = EMBED_SIZEOF(request)) ||
         !EMBED_CALL(x11_event, PosixClipboardCtx, .x11 = args->x11, .type = X11_SELECTION_NOTIFY, .property = 0u,
                     .packet = packet) ||
         (EMBED_CALL(x11_get32, PosixClipboardCtx, .at_read = packet + 20) == 0u))
@@ -855,8 +857,8 @@ static int x11_convert(const PosixClipboardCtx *args)
 // What the clipboard serves while this window owns it. First the connection that owns the clipboard, and whether its
 // thread runs, starts or failed to start. Then whether the window took the clipboard back after the last clear that
 // the server told it of. Then the text, the list of file URIs and the copied files of GNOME, each a cell of its own
-// or NULL, and their bytes. Then a content sent in pieces: to whom, as what, of what type, how far, and whether it
-// continues. Last, the thread
+// or EMBED_NULL, and their bytes. Then a content sent in pieces: to whom, as what, of what type, how far, and whether
+// it continues. Last, the thread
 typedef struct
 {
     PlatformX11 x11;
@@ -881,11 +883,11 @@ static void owner_contents_release(void)
 {
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
-        if (s_owner.content[place] != NULL)
+        if (s_owner.content[place] != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(s_owner.content[place], g_platform_owner);
         }
-        s_owner.content[place] = NULL;
+        s_owner.content[place] = EMBED_NULL;
         s_owner.size[place] = 0ULL;
     }
     clipboard_units_text_clear();
@@ -899,8 +901,8 @@ static void owner_contents_release(void)
 // whether the clipboard holds a content at `place`: its own cell, or for the text the pages units_put made
 static int owner_content_held(unsigned int place)
 {
-    return (place < 3u) &&
-           ((s_owner.content[place] != NULL) || ((place == X11_OWNER_TEXT) && (clipboard_units_text(NULL) != NULL)));
+    return (place < 3u) && ((s_owner.content[place] != EMBED_NULL) ||
+                            ((place == X11_OWNER_TEXT) && (clipboard_units_text(EMBED_NULL) != EMBED_NULL)));
 }
 
 static Wake s_started = WAKE_INIT;
@@ -935,7 +937,7 @@ EMBED_INLINE unsigned int owner_content_get(const PosixClipboardCtx *args)
 EMBED_INLINE void owner_notify(const PosixClipboardCtx *args)
 {
     unsigned char event[44];
-    memor.set(&(MemoriaCfg){.dst = event, .val = 0, .bytes = sizeof(event)});
+    memor.set(&(MemoriaCfg){.dst = event, .val = 0, .bytes = EMBED_SIZEOF(event)});
     event[0] = (unsigned char)X11_SEND_EVENT;
     EMBED_CALL(x11_put16, PosixClipboardCtx, .at = event + 2, .value = 11u);
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = event + 4,
@@ -950,7 +952,7 @@ EMBED_INLINE void owner_notify(const PosixClipboardCtx *args)
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = event + 28,
                .value = EMBED_CALL(x11_get32, PosixClipboardCtx, .at_read = args->request + 20));
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = event + 32, .value = args->property);
-    (void)EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = &s_owner.x11, .bytes = event, .size = sizeof(event));
+    (void)EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = &s_owner.x11, .bytes = event, .size = EMBED_SIZEOF(event));
 }
 
 // the call answers the request of a program for the clipboard: the targets that it holds, or its content as the
@@ -994,11 +996,11 @@ EMBED_INLINE void owner_request(const PosixClipboardCtx *args)
     const unsigned int type = (target == x11->atom[X11_TEXT]) ? x11->atom[X11_UTF8] : target;
     const unsigned long long max = (x11->request_max > 64ULL) ? x11->request_max - 64ULL : 0ULL;
     const unsigned long long whole = (max < X11_SENT_MAX) ? max : X11_SENT_MAX;
-    if ((s_owner.size[place] <= whole) && (s_owner.content[place] == NULL))
+    if ((s_owner.size[place] <= whole) && (s_owner.content[place] == EMBED_NULL))
     {
         // the text that units_put made lies in the system's pages, and goes from there whole
         (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = x11, .window = requestor, .property = property,
-                         .property_type = type, .format = 8u, .bytes = clipboard_units_text(NULL),
+                         .property_type = type, .format = 8u, .bytes = clipboard_units_text(EMBED_NULL),
                          .size = s_owner.size[place]);
         EMBED_CALL(owner_notify, PosixClipboardCtx, .request = args->request, .property = property);
         return;
@@ -1007,7 +1009,7 @@ EMBED_INLINE void owner_request(const PosixClipboardCtx *args)
     {
         // the content read out of its cell into a cell of this call and sent whole
         char *const sent = g_platform_guard->temporary_buf_alloc(s_owner.size[place] + 1ULL, g_platform_owner);
-        if (sent != NULL)
+        if (sent != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_owner.content[place], .offset = 0ULL, .dst = sent, .bytes = s_owner.size[place]});
@@ -1031,9 +1033,9 @@ EMBED_INLINE void owner_request(const PosixClipboardCtx *args)
     // the call puts the size of a content as the lower bound of INCR, cut to what 32 bits count
     EMBED_CALL(x11_put32, PosixClipboardCtx, .at = size,
                .value = (s_owner.size[place] < 0xffffffffULL) ? (unsigned int)s_owner.size[place] : 0xffffffffu);
-    (void)EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = x11, .bytes = receive, .size = sizeof(receive));
+    (void)EMBED_CALL(x11_send, PosixClipboardCtx, .x11 = x11, .bytes = receive, .size = EMBED_SIZEOF(receive));
     (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = x11, .window = requestor, .property = property,
-                     .property_type = x11->atom[X11_INCR], .format = 32u, .bytes = size, .size = sizeof(size));
+                     .property_type = x11->atom[X11_INCR], .format = 32u, .bytes = size, .size = EMBED_SIZEOF(size));
     EMBED_CALL(owner_notify, PosixClipboardCtx, .request = args->request, .property = property);
     s_owner.requestor = requestor;
     s_owner.property = property;
@@ -1057,27 +1059,28 @@ EMBED_INLINE void owner_piece_send(const PosixClipboardCtx *args)
     // the next piece read out of the content's cell into a cell of this call and sent. The text that units_put made
     // goes from the system's pages where it lies
     const CarcerMovableEntry *const content = s_owner.content[s_owner.piece_of];
-    const int paged = (content == NULL) && owner_content_held(s_owner.piece_of);
-    const unsigned long long left = ((content != NULL) || paged) ? s_owner.size[s_owner.piece_of] - s_owner.sent : 0ULL;
+    const int paged = (content == EMBED_NULL) && owner_content_held(s_owner.piece_of);
+    const unsigned long long left =
+        ((content != EMBED_NULL) || paged) ? s_owner.size[s_owner.piece_of] - s_owner.sent : 0ULL;
     const unsigned long long piece = (left < X11_SENT_MAX) ? left : X11_SENT_MAX;
     if (paged)
     {
         (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = &s_owner.x11, .window = s_owner.requestor,
                          .property = s_owner.property, .property_type = s_owner.type, .format = 8u,
-                         .bytes = clipboard_units_text(NULL) + s_owner.sent, .size = piece);
+                         .bytes = clipboard_units_text(EMBED_NULL) + s_owner.sent, .size = piece);
         s_owner.sent += piece;
         s_owner.sending = piece > 0ULL;
         return;
     }
     char *const sent = g_platform_guard->temporary_buf_alloc(piece + 1ULL, g_platform_owner);
-    if ((sent != NULL) && (piece > 0ULL))
+    if ((sent != EMBED_NULL) && (piece > 0ULL))
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = content, .offset = s_owner.sent, .dst = sent, .bytes = piece});
     }
     (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = &s_owner.x11, .window = s_owner.requestor,
                      .property = s_owner.property, .property_type = s_owner.type, .format = 8u,
-                     .bytes = (sent != NULL) ? sent : "", .size = (sent != NULL) ? piece : 0ULL);
+                     .bytes = (sent != EMBED_NULL) ? sent : "", .size = (sent != EMBED_NULL) ? piece : 0ULL);
     g_platform_guard->buf_release(sent, g_platform_owner);
     s_owner.sent += piece;
     s_owner.sending = piece > 0ULL;
@@ -1098,7 +1101,7 @@ static void owner_run(void *context)
         unsigned char packet[32];
         unsigned long long size = 0ULL;
         serving = EMBED_CALL(x11_packet, PosixClipboardCtx, .x11 = x11, .packet = packet, .extra = s_reply,
-                             .capacity = sizeof(s_reply), .size_pointer = &size, .wait = -1);
+                             .capacity = EMBED_SIZEOF(s_reply), .size_pointer = &size, .wait = -1);
         const unsigned int type = packet[0] & 0x7fu;
         if (serving && (type == X11_SELECTION_CLEAR))
         {
@@ -1127,7 +1130,7 @@ EMBED_INLINE int owner_content_append(const PosixClipboardCtx *args)
 {
     const char *bytes = args->bytes_text;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(args->size + 1ULL, g_platform_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -1151,7 +1154,7 @@ static int owner_own(void)
         return EMBED_CALL(x11_owner_set, PosixClipboardCtx, .x11 = &s_owner.x11, .owner = s_owner.x11.window);
     }
     s_owner.starting = 1;
-    s_owner.thread = (Thread){owner_run, NULL, PLATFORM_PRIORITY_WORK};
+    s_owner.thread = (Thread){owner_run, EMBED_NULL, PLATFORM_PRIORITY_WORK};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_owner.thread))
     {
         s_owner.starting = 0;
@@ -1169,17 +1172,17 @@ static int owner_own(void)
 int command_line_clipboard_text_read(const Ctx *args)
 {
     const int own = s_owner.owning && owner_content_held(X11_OWNER_TEXT);
-    if (own && (s_owner.content[X11_OWNER_TEXT] == NULL))
+    if (own && (s_owner.content[X11_OWNER_TEXT] == EMBED_NULL))
     {
         // the text that units_put made lies in the pages of the system, and the call puts it on the line from there
-        mmgr_line_put_n(args->text_verba_linea_pointer, clipboard_units_text(NULL), s_owner.size[X11_OWNER_TEXT]);
+        mmgr_line_put_n(args->text_verba_linea_pointer, clipboard_units_text(EMBED_NULL), s_owner.size[X11_OWNER_TEXT]);
     }
     else if (own)
     {
         // the text read out of its cell into a cell of this call, then put on the line
         const unsigned long long size = s_owner.size[X11_OWNER_TEXT];
         char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_platform_owner);
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_owner.content[X11_OWNER_TEXT], .offset = 0ULL, .dst = text, .bytes = size});
@@ -1272,12 +1275,12 @@ unsigned int command_line_clipboard_files_read(const EachCtx *args)
     unsigned int count = 0u;
     // a clipboard this window owns holds the files it put, or none where it put text
     const int own = s_owner.owning;
-    if (own && (s_owner.content[X11_OWNER_COPIED] != NULL))
+    if (own && (s_owner.content[X11_OWNER_COPIED] != EMBED_NULL))
     {
         // the list read out of its cell into a cell of this call, then its files read
         const unsigned long long size = s_owner.size[X11_OWNER_COPIED];
         char *const copied = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_platform_owner);
-        if ((copied != NULL) &&
+        if ((copied != EMBED_NULL) &&
             g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_owner.content[X11_OWNER_COPIED], .offset = 0ULL, .dst = copied, .bytes = size}))
         {
@@ -1293,7 +1296,7 @@ unsigned int command_line_clipboard_files_read(const EachCtx *args)
     const unsigned long long list_capacity = 4096u;
     char *const list_cell = g_platform_guard->temporary_buf_alloc(list_capacity, g_platform_owner);
     VerbaLinea list = mmgr_line_over(list_cell, list_capacity);
-    if (list.out == NULL)
+    if (list.out == EMBED_NULL)
     {
         return 0u;
     }
@@ -1345,7 +1348,7 @@ void clipboard_clear(void)
 void clipboard_units_released(void)
 {
     // the clipboard lets go of the text that it served from the pages
-    if ((clipboard_units_text(NULL) != NULL) && (s_owner.content[X11_OWNER_TEXT] == NULL))
+    if ((clipboard_units_text(EMBED_NULL) != EMBED_NULL) && (s_owner.content[X11_OWNER_TEXT] == EMBED_NULL))
     {
         s_owner.sending = 0;
         s_owner.size[X11_OWNER_TEXT] = 0ULL;

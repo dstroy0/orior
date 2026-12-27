@@ -100,8 +100,8 @@ int platform_folder_made(const char *path)
 int platform_folders_made(const char *path, unsigned int mode)
 {
     char prefix[PLATFORM_PATH_BYTES];
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(prefix));
-    if (length >= sizeof(prefix))
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = EMBED_SIZEOF(prefix));
+    if (length >= EMBED_SIZEOF(prefix))
     {
         return 0;
     }

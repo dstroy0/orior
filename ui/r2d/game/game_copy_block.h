@@ -51,8 +51,8 @@ struct GameCopyBlockCfg
 // A name for each line of `block` into `names_out`, REDDO2D_CHAIN_BYTES each, empty where the line has none. A name
 // that no instance of `game` has stays. Another gets the number past the greatest one of its name, after a `_`.
 //
-// `taken` is a name that the same write gives to an instance of `game`, or NULL. It counts as a name of the game. 1, or
-// 0 where a name passes its bound or the pool has no cell
+// `taken` is a name that the same write gives to an instance of `game`, or EMBED_NULL. It counts as a name of the game.
+// 1, or 0 where a name passes its bound or the pool has no cell
 int game_copy_block_named(const GameCopyBlockCfg *args);
 
 #endif

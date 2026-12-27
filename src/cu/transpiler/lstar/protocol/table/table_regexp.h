@@ -41,21 +41,21 @@ static RegexpWorkState s_table_work;
 // lasts past it
 static inline int table_pattern_read(TablePattern *pattern, const char *source, int tier)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pattern, .bytes = sizeof(*pattern), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pattern, .bytes = EMBED_SIZEOF(*pattern), .val = 0);
     const RegexpWorkStateCfg work = {&pattern->regexp, &s_table_work};
     regexp_on_capacity(&work);
     char why[256];
-    VerbaLinea error = mmgr_line_over(why, sizeof(why));
+    VerbaLinea error = mmgr_line_over(why, EMBED_SIZEOF(why));
     const RegexpSourceCfg read = {&pattern->regexp, source, "", &error};
     if (!regexp_read(&read))
     {
         return 0;
     }
     Regexp *const regexp = &pattern->regexp;
-    const embed_word nodes = (embed_word)regexp->nodes * sizeof(RegexpNode);
-    const embed_word items = (embed_word)regexp->items * sizeof(RegexpItem);
-    const embed_word parts = (embed_word)regexp->parts * sizeof(unsigned int);
-    const embed_word firsts = (embed_word)regexp->parts * sizeof(RegexpFirst);
+    const embed_word nodes = (embed_word)regexp->nodes * EMBED_SIZEOF(RegexpNode);
+    const embed_word items = (embed_word)regexp->items * EMBED_SIZEOF(RegexpItem);
+    const embed_word parts = (embed_word)regexp->parts * EMBED_SIZEOF(unsigned int);
+    const embed_word firsts = (embed_word)regexp->parts * EMBED_SIZEOF(RegexpFirst);
     // the four arrays one after another, each on a boundary of 16 bytes
     const embed_word nodes_at = 0u;
     const embed_word items_at = (nodes_at + nodes + 15u) & ~(embed_word)15u;
@@ -63,7 +63,7 @@ static inline int table_pattern_read(TablePattern *pattern, const char *source, 
     const embed_word firsts_at = (parts_at + parts + 15u) & ~(embed_word)15u;
     const embed_word bytes = firsts_at + firsts + 16u;
     char *const cell = (char *)platform_cell_cleared(bytes, 1ULL, platform_place_g_program_owner, tier);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -90,7 +90,7 @@ static inline int table_pattern_whole(TablePattern *pattern, const char *source,
     mmgr_line_put(&whole.line, source);
     mmgr_line_put(&whole.line, ")$");
     const char *const bytes = platform_text_bytes(&whole);
-    const int read = (bytes != NULL) && table_pattern_read(pattern, bytes, tier);
+    const int read = (bytes != EMBED_NULL) && table_pattern_read(pattern, bytes, tier);
     platform_text_ended(&whole);
     return read;
 }
@@ -99,7 +99,7 @@ static inline int table_pattern_whole(TablePattern *pattern, const char *source,
 static inline void table_pattern_ended(TablePattern *pattern)
 {
     platform_cell_released(pattern->cell, platform_place_g_program_owner);
-    pattern->cell = NULL;
+    pattern->cell = EMBED_NULL;
     pattern->read = 0;
 }
 
@@ -115,21 +115,21 @@ struct TableCharacters
 // the `length` bytes of `text` as characters, each a byte
 static inline void table_characters_begun(TableCharacters *characters, const char *text, embed_word length)
 {
-    characters->cell = NULL;
+    characters->cell = EMBED_NULL;
     characters->character = characters->local;
     if (length > TABLE_CHARACTERS_LOCAL)
     {
-        characters->cell =
-            platform_cell_taken(length * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        characters->cell = platform_cell_taken(length * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
         characters->character = (unsigned int *)characters->cell;
     }
-    const embed_word held = (characters->character != NULL) ? length : 0u;
+    const embed_word held = (characters->character != EMBED_NULL) ? length : 0u;
     for (embed_word at = 0u; at < held; at += 1u)
     {
         characters->character[at] = (unsigned char)text[at];
     }
     characters->length = held;
-    if (characters->character == NULL)
+    if (characters->character == EMBED_NULL)
     {
         characters->character = characters->local;
     }
@@ -138,7 +138,7 @@ static inline void table_characters_begun(TableCharacters *characters, const cha
 static inline void table_characters_ended(TableCharacters *characters)
 {
     platform_cell_released(characters->cell, platform_place_g_program_owner);
-    characters->cell = NULL;
+    characters->cell = EMBED_NULL;
 }
 
 // a match: each group's span, the whole match first

@@ -72,7 +72,7 @@ static const CheckRoom s_rooms[] = {
      3u,
      {{0, 0}, {32, 0}, {64, 0}, {96, 0}, {16, 8}, {48, 8}, {80, 8}, {112, 8}, {0, 16}, {32, 16}, {64, 16}, {96, 16}}},
 };
-#define CHECK_ROOMS (sizeof(s_rooms) / sizeof(s_rooms[0]))
+#define CHECK_ROOMS (EMBED_SIZEOF(s_rooms) / EMBED_SIZEOF(s_rooms[0]))
 
 // the cells on each line of the isometric room
 static const unsigned int s_isometric_counts[6] = {1u, 2u, 3u, 3u, 2u, 1u};

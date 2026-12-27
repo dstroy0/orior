@@ -97,7 +97,8 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
                    .detail = cell->model.text + cell->model.value_at[at], .detail_size = cell->model.value_size[at]);
     }
     g_platform_guard->buf_release(cell->model.name_at, g_maven_model_owner);
-    cell->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
+    cell->model = (CliMavenModel){EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL, 0u,
+                                  0u,         0,          0,          EMBED_NULL, 0u, 0u};
     for (unsigned int at = 0u; at < 11u; at += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
@@ -117,13 +118,14 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
 // the properties a POM may name, put after `token`
 EMBED_INLINE void complete_properties(const MavenCompleteCtx *args)
 {
-    CliCompletePropertiesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_maven_model_owner);
-    if (cell == NULL)
+    CliCompletePropertiesCell *const cell =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_maven_model_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     complete_properties_with(args, cell);
     g_platform_guard->buf_release(cell, g_maven_model_owner);
 }
@@ -137,7 +139,8 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
     unsigned long long token_size = args->token_size;
     Completions *items = args->items;
     g_platform_guard->buf_release(args->xml->element, g_xml_owner);
-    *args->xml = (CliXml){args->xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+    *args->xml = (CliXml){args->xml->text, 0ULL, EMBED_NULL, 0u,         0u, EMBED_NULL, EMBED_NULL, 0u, 0u,
+                          EMBED_NULL,      0u,   0u,         EMBED_NULL, 0u};
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = args->end,
                .xml_out = args->xml);
     if (args->xml->opens == 0u)
@@ -151,10 +154,10 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
     const CliXmlElement *const parent = &args->xml->element[open];
     const char *const name = text + parent->from;
     const unsigned long long name_size = parent->to - parent->from;
-    const char *const *names = NULL;
+    const char *const *names = EMBED_NULL;
     unsigned int count = 0u;
     char detail_text[1u << 12u];
-    VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
+    VerbaLinea detail = {detail_text, EMBED_SIZEOF(detail_text), 0ULL};
     if (EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx, .xml = args->xml, .element = open,
                    .name = "properties"))
     {
@@ -191,7 +194,7 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
         }
         const Completion *const item = &items->item[first];
         char insert_text[1u << 13u];
-        VerbaLinea insert = {insert_text, sizeof(insert_text), 0ULL};
+        VerbaLinea insert = {insert_text, EMBED_SIZEOF(insert_text), 0ULL};
         mmgr_line_put_n(&insert, items->text + item->insert_at, item->insert_size);
         mmgr_line_put(&insert, ">$0</");
         mmgr_line_put_n(&insert, token, base);
@@ -255,18 +258,18 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
     unsigned long long token_size = args->token_size;
     Completions *items = args->items;
     // the folders, a cell of this call that starts zero
-    CliMavenFolders *const folders = g_platform_guard->temporary_buf_alloc(sizeof(*folders), g_maven_model_owner);
-    if (folders == NULL)
+    CliMavenFolders *const folders = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*folders), g_maven_model_owner);
+    if (folders == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = folders, .val = 0, .bytes = sizeof(*folders)});
+    memor.set(&(MemoriaCfg){.dst = folders, .val = 0, .bytes = EMBED_SIZEOF(*folders)});
     folders->base = base;
     folders->base_size = base_size;
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                      .each = complete_folder_visit, .context_bytess = folders);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = folders->at, .count = folders->count,
-               .size = sizeof(folders->at[0]), .order = complete_folder_order);
+               .size = EMBED_SIZEOF(folders->at[0]), .order = complete_folder_order);
     for (unsigned int at = 0u; at < folders->count; at += 1u)
     {
         const char *const value = folders->at[at];
@@ -282,7 +285,7 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
 EMBED_INLINE void complete_group_path(const MavenCompleteCtx *args)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     for (unsigned long long at = 0ULL; at < args->size; at += 1u)
     {
         mmgr_line_ch(&line, (args->group[at] == '.') ? '/' : args->group[at]);
@@ -302,14 +305,15 @@ EMBED_INLINE void complete_coordinates(const MavenCompleteCtx *args)
         return;
     }
     g_platform_guard->buf_release(args->xml->element, g_xml_owner);
-    *args->xml = (CliXml){args->xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+    *args->xml = (CliXml){args->xml->text, 0ULL, EMBED_NULL, 0u,         0u, EMBED_NULL, EMBED_NULL, 0u, 0u,
+                          EMBED_NULL,      0u,   0u,         EMBED_NULL, 0u};
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = args->tag_end,
                .xml_out = args->xml);
     const unsigned int open = (args->xml->opens > 0u) ? args->xml->open[args->xml->opens - 1u] : CLI_XML_NONE;
     char group_text[1u << 12u];
     char artifact_text[1u << 12u];
-    VerbaLinea group = {group_text, sizeof(group_text), 0ULL};
-    VerbaLinea artifact = {artifact_text, sizeof(artifact_text), 0ULL};
+    VerbaLinea group = {group_text, EMBED_SIZEOF(group_text), 0ULL};
+    VerbaLinea artifact = {artifact_text, EMBED_SIZEOF(artifact_text), 0ULL};
     const int has_group = EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = args->xml,
                                      .of = open, .name = "groupId", .out = &group) &&
                           mmgr_line_ok(&group);
@@ -362,7 +366,7 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
     static const char *const s_layout[2] = {"default", "legacy"};
     static const char *const s_boolean_names[8] = {"optional", "activeByDefault", "filtering",       "inherited",
                                                    "enabled",  "uniqueVersion",   "excludeDefaults", "offline"};
-    const char *const *list = NULL;
+    const char *const *list = EMBED_NULL;
     unsigned int count = 0u;
     static const struct
     {
@@ -388,12 +392,12 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
             count = 2u;
         }
     }
-    if (list == NULL)
+    if (list == EMBED_NULL)
     {
         return 0;
     }
     char detail_text[1u << 12u];
-    VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
+    VerbaLinea detail = {detail_text, EMBED_SIZEOF(detail_text), 0ULL};
     mmgr_line_ch(&detail, '<');
     mmgr_line_put_n(&detail, name, args->size);
     mmgr_line_ch(&detail, '>');
@@ -428,14 +432,15 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
                         .suffix = "</"))
     {
         g_platform_guard->buf_release(xml->element, g_xml_owner);
-        *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+        *xml = (CliXml){xml->text, 0ULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL,
+                        0u,        0u,   EMBED_NULL, 0u, 0u, EMBED_NULL, 0u};
         EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = args->text, .size = token - 2u,
                    .xml_out = xml);
         if (xml->opens > 0u)
         {
             const CliXmlElement *const open = &xml->element[xml->open[xml->opens - 1u]];
             char insert_text[1u << 12u];
-            VerbaLinea insert = {insert_text, sizeof(insert_text), 0ULL};
+            VerbaLinea insert = {insert_text, EMBED_SIZEOF(insert_text), 0ULL};
             mmgr_line_put_n(&insert, args->text + open->from, open->to - open->from);
             mmgr_line_ch(&insert, '>');
             (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items,
@@ -457,7 +462,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
         tag = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = lead, .at = tag, .set = "<");
         if ((tag > 0u) && (tag < comment_prefix_size) && (lead[tag] != '/') &&
             (memor.chr(&(MemoriaCfg){
-                 .src = lead + tag, .val = '>', .bytes = (embed_word)(comment_prefix_size - tag)}) != NULL))
+                 .src = lead + tag, .val = '>', .bytes = (embed_word)(comment_prefix_size - tag)}) != EMBED_NULL))
         {
             unsigned long long name_end = tag;
             for (int lettered = 1; lettered && (name_end < comment_prefix_size);)
@@ -470,7 +475,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
                 name_end += lettered ? length : 0ULL;
             }
             char name_text[1u << 12u];
-            const unsigned long long name_size = (name_end - tag < sizeof(name_text)) ? name_end - tag : 0ULL;
+            const unsigned long long name_size = (name_end - tag < EMBED_SIZEOF(name_text)) ? name_end - tag : 0ULL;
             memor.cpy(&(MemoriaCfg){.dst = name_text, .src = lead + tag, .bytes = (embed_word)name_size});
             name_text[name_size] = '\0';
             if (!EMBED_CALL(complete_values, MavenCompleteCtx, .name = name_text, .size = name_size, .token = typed,
@@ -486,18 +491,19 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
         }
     }
     g_platform_guard->buf_release(xml->element, g_xml_owner);
-    *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
+    *xml = (CliXml){xml->text, 0ULL, EMBED_NULL, 0u, 0u, EMBED_NULL, EMBED_NULL,
+                    0u,        0u,   EMBED_NULL, 0u, 0u, EMBED_NULL, 0u};
 }
 
 void cli_maven_complete(const CliMavenTextSizeCtx *args)
 {
-    CliXml *const xml = g_platform_guard->temporary_buf_alloc(sizeof(*xml), g_xml_owner);
-    if (xml == NULL)
+    CliXml *const xml = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*xml), g_xml_owner);
+    if (xml == EMBED_NULL)
     {
         return;
     }
     // the cell starts zero, as the static did
-    memor.set(&(MemoriaCfg){.dst = xml, .val = 0, .bytes = sizeof(*xml)});
+    memor.set(&(MemoriaCfg){.dst = xml, .val = 0, .bytes = EMBED_SIZEOF(*xml)});
     cli_maven_complete_with(args, xml);
     // the call gives back the lists of its last parse, then the cell
     g_platform_guard->buf_release(xml->element, g_xml_owner);

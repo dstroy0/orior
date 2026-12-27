@@ -45,7 +45,7 @@ static unsigned int macos_pad_number(IOHIDDeviceRef device, CFStringRef key)
 {
     const CFTypeRef property = IOHIDDeviceGetProperty(device, key);
     int number = 0;
-    if ((property != NULL) && (CFGetTypeID(property) == CFNumberGetTypeID()))
+    if ((property != EMBED_NULL) && (CFGetTypeID(property) == CFNumberGetTypeID()))
     {
         (void)CFNumberGetValue((CFNumberRef)property, kCFNumberIntType, &number);
     }
@@ -67,8 +67,8 @@ static void macos_pad_released(MacosPadDevice *device)
 static void macos_pad_laid(IOHIDDeviceRef device, MacosPadDevice *staged)
 {
     staged->count = 0u;
-    const CFArrayRef elements = IOHIDDeviceCopyMatchingElements(device, NULL, kIOHIDOptionsTypeNone);
-    if (elements == NULL)
+    const CFArrayRef elements = IOHIDDeviceCopyMatchingElements(device, EMBED_NULL, kIOHIDOptionsTypeNone);
+    if (elements == EMBED_NULL)
     {
         return;
     }
@@ -103,7 +103,8 @@ static void macos_pad_value(void *context, IOReturn result, void *sender, IOHIDV
 {
     (void)context;
     (void)result;
-    const unsigned int pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)sender);
+    const unsigned int pad =
+        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)sender);
     if ((s_pads.on == 0) || (pad == GAMEPADS))
     {
         return;
@@ -113,7 +114,7 @@ static void macos_pad_value(void *context, IOReturn result, void *sender, IOHIDV
     const GamepadElement *const found =
         EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = device->elements, .count = device->count,
                    .page = IOHIDElementGetUsagePage(element), .usage = IOHIDElementGetUsage(element));
-    if ((found == NULL) || (found->kind == GAMEPAD_NONE))
+    if ((found == EMBED_NULL) || (found->kind == GAMEPAD_NONE))
     {
         return;
     }
@@ -131,19 +132,19 @@ static void macos_pad_matched(void *context, IOReturn result, void *sender, IOHI
     (void)result;
     (void)sender;
     if ((s_pads.on == 0) ||
-        (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device) != GAMEPADS))
+        (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)device) != GAMEPADS))
     {
         return;
     }
     char name[GAMEPAD_NAME_BYTES] = {0};
     const CFTypeRef product = IOHIDDeviceGetProperty(device, CFSTR(kIOHIDProductKey));
-    if ((product != NULL) && (CFGetTypeID(product) == CFStringGetTypeID()))
+    if ((product != EMBED_NULL) && (CFGetTypeID(product) == CFStringGetTypeID()))
     {
-        (void)CFStringGetCString((CFStringRef)product, name, (CFIndex)sizeof(name), kCFStringEncodingUTF8);
+        (void)CFStringGetCString((CFStringRef)product, name, (CFIndex)EMBED_SIZEOF(name), kCFStringEncodingUTF8);
     }
     macos_pad_laid(device, &s_pads.staged);
     const unsigned int pad =
-        EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device,
+        EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)device,
                    .vendor = macos_pad_number(device, CFSTR(kIOHIDVendorIDKey)),
                    .product = macos_pad_number(device, CFSTR(kIOHIDProductIDKey)),
                    .version = macos_pad_number(device, CFSTR(kIOHIDVersionNumberKey)), .name = name);
@@ -157,17 +158,17 @@ static void macos_pad_matched(void *context, IOReturn result, void *sender, IOHI
     s_pads.staged.count = 0u;
     for (unsigned int at = 0u; at < joined->count; at += 1u)
     {
-        IOHIDValueRef value = NULL;
+        IOHIDValueRef value = EMBED_NULL;
         if ((joined->elements[at].kind != GAMEPAD_NONE) &&
             (IOHIDDeviceGetValue(device, (IOHIDElementRef)joined->elements[at].handle, &value) == kIOReturnSuccess) &&
-            (value != NULL))
+            (value != EMBED_NULL))
         {
             EMBED_CALL(gamepads.element_put, GamepadsCfg, .element = &joined->elements[at],
                        .raw = &s_pads.pads.slots[pad].raw, .value = (int)IOHIDValueGetIntegerValue(value));
         }
     }
     EMBED_CALL(gamepads.raw_given, GamepadsCfg, .pads = &s_pads.pads, .pad = pad);
-    IOHIDDeviceRegisterInputValueCallback(device, macos_pad_value, NULL);
+    IOHIDDeviceRegisterInputValueCallback(device, macos_pad_value, EMBED_NULL);
 }
 
 // a device gone: its elements let go, and its pad goes on as a pad gone
@@ -176,34 +177,35 @@ static void macos_pad_removed(void *context, IOReturn result, void *sender, IOHI
     (void)context;
     (void)result;
     (void)sender;
-    const unsigned int pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
+    const unsigned int pad =
+        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)device);
     if (pad == GAMEPADS)
     {
         return;
     }
     macos_pad_released(&s_pads.devices[pad]);
-    EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
+    EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = (embed_address)device);
 }
 
-// The matches of the manager: a dictionary of page 1 and a usage for each usage of a pad. NULL where the system has no
-// memory for them
+// The matches of the manager: a dictionary of page 1 and a usage for each usage of a pad. EMBED_NULL where the system
+// has no memory for them
 static CFArrayRef macos_pads_matching(void)
 {
-    CFDictionaryRef matches[MACOS_PAD_USAGES] = {NULL, NULL, NULL};
+    CFDictionaryRef matches[MACOS_PAD_USAGES] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const int page = (int)GAMEPAD_PAGE_DESKTOP;
     const CFNumberRef page_number = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &page);
     unsigned int made = 0u;
-    for (unsigned int at = 0u; (at < MACOS_PAD_USAGES) && (page_number != NULL); at += 1u)
+    for (unsigned int at = 0u; (at < MACOS_PAD_USAGES) && (page_number != EMBED_NULL); at += 1u)
     {
         const CFNumberRef usage = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &s_usages[at]);
         const void *keys[2] = {CFSTR(kIOHIDDeviceUsagePageKey), CFSTR(kIOHIDDeviceUsageKey)};
         const void *values[2] = {page_number, usage};
-        matches[at] = (usage == NULL)
-                          ? NULL
+        matches[at] = (usage == EMBED_NULL)
+                          ? EMBED_NULL
                           : CFDictionaryCreate(kCFAllocatorDefault, keys, values, 2, &kCFTypeDictionaryKeyCallBacks,
                                                &kCFTypeDictionaryValueCallBacks);
-        made += (matches[at] != NULL) ? 1u : 0u;
-        if (usage != NULL)
+        made += (matches[at] != EMBED_NULL) ? 1u : 0u;
+        if (usage != EMBED_NULL)
         {
             CFRelease(usage);
         }
@@ -211,15 +213,15 @@ static CFArrayRef macos_pads_matching(void)
     const CFArrayRef matching = (made == MACOS_PAD_USAGES)
                                     ? CFArrayCreate(kCFAllocatorDefault, (const void **)matches,
                                                     (CFIndex)MACOS_PAD_USAGES, &kCFTypeArrayCallBacks)
-                                    : NULL;
+                                    : EMBED_NULL;
     for (unsigned int at = 0u; at < MACOS_PAD_USAGES; at += 1u)
     {
-        if (matches[at] != NULL)
+        if (matches[at] != EMBED_NULL)
         {
             CFRelease(matches[at]);
         }
     }
-    if (page_number != NULL)
+    if (page_number != EMBED_NULL)
     {
         CFRelease(page_number);
     }
@@ -241,13 +243,13 @@ int macos_pads_on(const MacosPadsCfg *args)
     }
     const IOHIDManagerRef manager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
     const CFArrayRef matching = macos_pads_matching();
-    if ((manager == NULL) || (matching == NULL))
+    if ((manager == EMBED_NULL) || (matching == EMBED_NULL))
     {
-        if (manager != NULL)
+        if (manager != EMBED_NULL)
         {
             CFRelease(manager);
         }
-        if (matching != NULL)
+        if (matching != EMBED_NULL)
         {
             CFRelease(matching);
         }
@@ -255,8 +257,8 @@ int macos_pads_on(const MacosPadsCfg *args)
     }
     IOHIDManagerSetDeviceMatchingMultiple(manager, matching);
     CFRelease(matching);
-    IOHIDManagerRegisterDeviceMatchingCallback(manager, macos_pad_matched, NULL);
-    IOHIDManagerRegisterDeviceRemovalCallback(manager, macos_pad_removed, NULL);
+    IOHIDManagerRegisterDeviceMatchingCallback(manager, macos_pad_matched, EMBED_NULL);
+    IOHIDManagerRegisterDeviceRemovalCallback(manager, macos_pad_removed, EMBED_NULL);
     IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
     s_pads.on = 1;
     s_pads.manager = manager;
@@ -265,7 +267,7 @@ int macos_pads_on(const MacosPadsCfg *args)
         IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
         CFRelease(manager);
         s_pads.on = 0;
-        s_pads.manager = NULL;
+        s_pads.manager = EMBED_NULL;
         return 0;
     }
     return 1;
@@ -288,7 +290,7 @@ void macos_pads_off(const MacosPadsCfg *args)
     IOHIDManagerUnscheduleFromRunLoop(s_pads.manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
     (void)IOHIDManagerClose(s_pads.manager, kIOHIDOptionsTypeNone);
     CFRelease(s_pads.manager);
-    s_pads.manager = NULL;
+    s_pads.manager = EMBED_NULL;
     s_pads.on = 0;
 }
 #endif

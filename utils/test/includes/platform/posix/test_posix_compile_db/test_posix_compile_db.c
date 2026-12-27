@@ -32,7 +32,7 @@ void test_visual_studios_environment_is_read_once_and_names_its_include_folders(
 {
     const VsEnvironment *const environment = compile_db_vs_environment();
 #if defined(_WIN32)
-    if (environment == NULL)
+    if (environment == EMBED_NULL)
     {
         TEST_IGNORE_MESSAGE("no Visual Studio with its C++ tools is found");
     }

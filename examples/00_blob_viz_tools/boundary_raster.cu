@@ -584,9 +584,9 @@ static void build_reading(float *coefficients, float *base_gain)
 static void raster_refused(const char *what, const char *path)
 {
     char text[512];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, what);
-    mmgr_line_put(&line, (path != NULL) ? path : "");
+    mmgr_line_put(&line, (path != EMBED_NULL) ? path : "");
     mmgr_line_ch(&line, '\n');
     platform_terminal_write(1, text, mmgr_line_finish(&line));
 }
@@ -603,28 +603,28 @@ int program_main(int argc, char **argv)
     float base_gain[DEGREE_CEILING + 1];
     build_reading(coefficients, base_gain);
 
-    unsigned char *image = NULL;
-    float *sampled = NULL;
-    float *directions = NULL;
-    float *device_coefficients = NULL;
-    float *device_gain = NULL;
+    unsigned char *image = EMBED_NULL;
+    float *sampled = EMBED_NULL;
+    float *directions = EMBED_NULL;
+    float *device_coefficients = EMBED_NULL;
+    float *device_gain = EMBED_NULL;
 
     const embed_word image_bytes = (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * 3;
-    const embed_word sampled_bytes = (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * sizeof(float);
+    const embed_word sampled_bytes = (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * EMBED_SIZEOF(float);
     const embed_word direction_bytes = sampled_bytes * 3;
 
     if (!platform_device_room_taken(image_bytes, platform_place_g_program_owner, 1, (void **)&image) ||
         !platform_device_room_taken(sampled_bytes, platform_place_g_program_owner, 1, (void **)&sampled) ||
         !platform_device_room_taken(direction_bytes, platform_place_g_program_owner, 1, (void **)&directions) ||
-        !platform_device_room_taken(sizeof(coefficients), platform_place_g_program_owner, 1,
+        !platform_device_room_taken(EMBED_SIZEOF(coefficients), platform_place_g_program_owner, 1,
                                     (void **)&device_coefficients) ||
-        !platform_device_room_taken(sizeof(base_gain), platform_place_g_program_owner, 1, (void **)&device_gain))
+        !platform_device_room_taken(EMBED_SIZEOF(base_gain), platform_place_g_program_owner, 1, (void **)&device_gain))
     {
-        raster_refused("the pool of the device refused the cell", NULL);
+        raster_refused("the pool of the device refused the cell", EMBED_NULL);
         return 1;
     }
-    (void)platform_device_crossed_into(device_coefficients, coefficients, sizeof(coefficients));
-    (void)platform_device_crossed_into(device_gain, base_gain, sizeof(base_gain));
+    (void)platform_device_crossed_into(device_coefficients, coefficients, EMBED_SIZEOF(coefficients));
+    (void)platform_device_crossed_into(device_gain, base_gain, EMBED_SIZEOF(base_gain));
 
     const PlatformDeviceDims block = {16u, 16u, 1u};
     const PlatformDeviceDims grid = {(IMAGE_WIDTH + block.x - 1u) / block.x, (IMAGE_HEIGHT + block.y - 1u) / block.y,
@@ -643,7 +643,7 @@ int program_main(int argc, char **argv)
     const unsigned long long ended_ns = platform_clock_ns();
     if (ran != 0)
     {
-        raster_refused("the kernel failed", NULL);
+        raster_refused("the kernel failed", EMBED_NULL);
         return 1;
     }
     const float milliseconds = (float)((double)(ended_ns - began_ns) / 1.0e6);
@@ -656,7 +656,7 @@ int program_main(int argc, char **argv)
         (float *)platform_cell_taken(direction_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!host_image || !host_sampled || !host_directions)
     {
-        raster_refused("the pool of the host refused a cell", NULL);
+        raster_refused("the pool of the host refused a cell", EMBED_NULL);
         return 1;
     }
     (void)platform_device_crossed_out(host_image, image, image_bytes);
@@ -664,14 +664,14 @@ int program_main(int argc, char **argv)
     (void)platform_device_crossed_out(host_directions, directions, direction_bytes);
 
     PlatformFile *out = platform_file_open(image_path, "wb");
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         raster_refused("the file did not open: ", image_path);
         return 1;
     }
     {
         char head[64];
-        VerbaLinea line = mmgr_line_over(head, sizeof(head));
+        VerbaLinea line = mmgr_line_over(head, EMBED_SIZEOF(head));
         mmgr_line_put(&line, "P6\n");
         mmgr_line_decimal_signed(&line, IMAGE_WIDTH);
         mmgr_line_ch(&line, ' ');
@@ -689,17 +689,18 @@ int program_main(int argc, char **argv)
      * comparison is of the basis, and never of two different readings.
      */
     out = platform_file_open(dump_path, "wb");
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         raster_refused("the file did not open: ", dump_path);
         return 1;
     }
     const int header[4] = {DEGREE_CEILING, COEFFICIENT_COUNT, IMAGE_WIDTH, IMAGE_HEIGHT};
-    (void)platform_file_write_items(header, sizeof(int), 4u, out);
-    (void)platform_file_write_items(coefficients, sizeof(float), COEFFICIENT_COUNT, out);
-    (void)platform_file_write_items(base_gain, sizeof(float), DEGREE_CEILING + 1, out);
-    (void)platform_file_write_items(host_directions, sizeof(float), (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * 3, out);
-    (void)platform_file_write_items(host_sampled, sizeof(float), (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT, out);
+    (void)platform_file_write_items(header, EMBED_SIZEOF(int), 4u, out);
+    (void)platform_file_write_items(coefficients, EMBED_SIZEOF(float), COEFFICIENT_COUNT, out);
+    (void)platform_file_write_items(base_gain, EMBED_SIZEOF(float), DEGREE_CEILING + 1, out);
+    (void)platform_file_write_items(host_directions, EMBED_SIZEOF(float), (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * 3,
+                                    out);
+    (void)platform_file_write_items(host_sampled, EMBED_SIZEOF(float), (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT, out);
     (void)platform_file_close(out);
 
     long hits = 0;

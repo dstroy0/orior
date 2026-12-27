@@ -102,14 +102,14 @@ void test_every_block_hashes()
         embed_u8 digest[32];
         sha256_double_hash(block.header, BITCOIN_HEADER_BYTES, digest);
 
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = block.id, .bytes = sizeof(digest)) == 0)
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = block.id, .bytes = EMBED_SIZEOF(digest)) == 0)
         {
             hash_matches += 1u;
         }
         else if (first_failure == nullptr)
         {
             first_failure = &block;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = failed_digest, .src = digest, .bytes = sizeof(digest));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = failed_digest, .src = digest, .bytes = EMBED_SIZEOF(digest));
         }
 
         // Every real solve must satisfy its own nbits, which exercises the target expansion and the
@@ -124,7 +124,7 @@ void test_every_block_hashes()
 
     char detail[64];
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_decimal(&text_line, (embed_u64)(hash_matches), 1u);
         mmgr_line_put(&text_line, " of ");
         mmgr_line_decimal(&text_line, (embed_u64)(g_block_count), 1u);
@@ -143,7 +143,7 @@ void test_every_block_hashes()
         mmgr_line_put(platform_line_out(), "\n");
     }
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_decimal(&text_line, (embed_u64)(target_matches), 1u);
         mmgr_line_put(&text_line, " of ");
         mmgr_line_decimal(&text_line, (embed_u64)(g_block_count), 1u);
@@ -183,7 +183,7 @@ void test_chain_links()
 
     char detail[64];
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_decimal(&text_line, (embed_u64)(links), 1u);
         mmgr_line_put(&text_line, " of ");
         mmgr_line_decimal(&text_line, (embed_u64)(checked), 1u);

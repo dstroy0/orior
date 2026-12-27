@@ -44,7 +44,7 @@ static int s_begun;
 // `text` split into s_lines as the page splits a file
 static const Lines *lines_of(const char *text)
 {
-    s_lines = (Lines){s_units, sizeof(s_units) / sizeof(s_units[0]), 0ULL, s_start, s_length, 256u, 0u, 0};
+    s_lines = (Lines){s_units, EMBED_SIZEOF(s_units) / EMBED_SIZEOF(s_units[0]), 0ULL, s_start, s_length, 256u, 0u, 0};
     EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = text, .size = CLI_UNITY_LENGTH(text),
                .lines_out = &s_lines);
     return &s_lines;
@@ -61,25 +61,25 @@ static DocNeedle needle_of(const char *query, int regex, int match_case, int wor
 static void assert_found(const Lines *lines, DocNeedle needle, unsigned long long max, const char *required)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg, .lines = lines,
-                                .needle = &needle, .max = max, .out = &out, .err_msg = &err_msg));
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg, .lines = lines, .needle = &needle,
+                                .max = max, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT(required, s_out, out.at);
 }
 
 void setUp(void)
 {
     unsigned int root = JSON_NONE;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_begun();
     if (!s_begun)
     {
         s_begun = 1;
-        const Json *const json = cli_unity_parsed(s_branch_grammar, sizeof(s_branch_grammar) - 1u, &root);
+        const Json *const json = cli_unity_parsed(s_branch_grammar, EMBED_SIZEOF(s_branch_grammar) - 1u, &root);
         TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "branch", .json = json,
                                     .def = root, .err_msg = &err_msg));
-        EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = NULL, .threaded = 0);
+        EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = EMBED_NULL, .threaded = 0);
     }
 }
 
@@ -140,8 +140,8 @@ void test_the_line_that_reaches_the_max_is_searched_complete(void)
 {
     unsigned int found = JSON_NONE;
     const DocNeedle max = needle_of("line", 0, 0, 0);
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     (void)EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg,
                      .lines = lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), .needle = &max, .max = 1ULL,
                      .out = &out, .err_msg = &err_msg);
@@ -177,8 +177,8 @@ void test_a_patterns_cols_are_in_utf16_units_end_a_character_outside_the_basic_p
 void test_a_pattern_that_does_not_read_is_refused(void)
 {
     const DocNeedle needle = needle_of("(", 1, 1, 0);
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg, .lines = lines_of("x_1 = 10"),
                                  .needle = &needle, .max = 100ULL, .out = &out, .err_msg = &err_msg));
 }
@@ -205,10 +205,10 @@ void test_find_each_passes_every_match_with_its_line_and_cols(void)
     const Lines *const lines = lines_of("one two\ntwo one\n");
     const DocNeedle needle = needle_of("one", 0, 1, 0);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_each_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = lines, .needle = &needle,
-                                .max = 10ULL, .err_msg = &err_msg, .each = each_found, .context = NULL));
+                                .max = 10ULL, .err_msg = &err_msg, .each = each_found, .context = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_each_count);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_each_found[0][0]);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_each_found[0][1]);
@@ -219,7 +219,7 @@ void test_find_each_passes_every_match_with_its_line_and_cols(void)
     // the max bounds the matches passed
     s_each_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = lines, .needle = &needle,
-                                .max = 1ULL, .err_msg = &err_msg, .each = each_found, .context = NULL));
+                                .max = 1ULL, .err_msg = &err_msg, .each = each_found, .context = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(1u, s_each_count);
 }
 
@@ -245,13 +245,11 @@ void test_utf16_units_read_as_characters_and_write_as_utf8_and_json(void)
     TEST_ASSERT_EQUAL_UINT(0xFFFDu, EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = units,
                                                .count = 5ULL, .at = 3ULL, .consumed = &consumed));
     TEST_ASSERT_EQUAL_UINT64(1ULL, consumed);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units, .count = 3ULL,
-               .out = &out);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units, .count = 3ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("a\xF0\x9F\x98\x80", s_out, out.at);
     out.at = 0ULL;
-    EMBED_CALL(document_units_count.units_write, DocumentUnitsCountCfg, .units = units, .count = 5ULL,
-               .out = &out);
+    EMBED_CALL(document_units_count.units_write, DocumentUnitsCountCfg, .units = units, .count = 5ULL, .out = &out);
     TEST_ASSERT_TRUE((out.at >= 4ULL) && (s_out[0] == '"') && (s_out[out.at - 1ULL] == '"') &&
                      (s_out[out.at - 2ULL] != '\\'));
     TEST_ASSERT_TRUE((s_out[out.at - 3ULL] == '\\') && (s_out[out.at - 2ULL] == '"'));

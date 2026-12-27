@@ -61,7 +61,7 @@ static void launch_project_entry(const EachNameIsFolderCfg *args);
 // `row_count`. 1, or 0 where the list names more than BOX_MORE
 EMBED_INLINE int start_box_list(const ServersStartCtx *args)
 {
-    ToolchainsPaths folders = {NULL, 0u, 0u};
+    ToolchainsPaths folders = {EMBED_NULL, 0u, 0u};
     (void)EMBED_CALL(toolchains_json_count.folders_for, ToolchainsJsonCountCfg, .json = args->json,
                      .by_system = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                              .object = args->object, .name = args->name),
@@ -91,8 +91,9 @@ EMBED_INLINE void start_string(const ServersStartCtx *args)
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = object, .name = name),
                                         .length_pointer = &size);
-    const unsigned long long copied_len = ((text != NULL) && (size < args->capacity)) ? size : 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = (text != NULL) ? text : "", .bytes = (embed_word)copied_len});
+    const unsigned long long copied_len = ((text != EMBED_NULL) && (size < args->capacity)) ? size : 0ULL;
+    memor.cpy(
+        &(MemoriaCfg){.dst = args->out, .src = (text != EMBED_NULL) ? text : "", .bytes = (embed_word)copied_len});
     args->out[copied_len] = '\0';
 }
 
@@ -122,13 +123,13 @@ EMBED_INLINE void start_json(const ServersStartCtx *args)
 EMBED_INLINE void start_spec(const ServersStartCtx *args)
 {
     const Json *json = args->json;
-    memor.set(&(MemoriaCfg){.dst = args->spec, .val = 0, .bytes = sizeof(*args->spec)});
+    memor.set(&(MemoriaCfg){.dst = args->spec, .val = 0, .bytes = EMBED_SIZEOF(*args->spec)});
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->tool_u32, .name = "id",
-               .out = args->spec->tool, .capacity = sizeof(args->spec->tool));
+               .out = args->spec->tool, .capacity = EMBED_SIZEOF(args->spec->tool));
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->tool_u32, .name = "name",
-               .out = args->spec->name, .capacity = sizeof(args->spec->name));
+               .out = args->spec->name, .capacity = EMBED_SIZEOF(args->spec->name));
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->server, .name = "program",
-               .out = args->spec->program, .capacity = sizeof(args->spec->program));
+               .out = args->spec->program, .capacity = EMBED_SIZEOF(args->spec->program));
     const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = args->server, .name = "args");
     for (unsigned int at = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
@@ -140,7 +141,7 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
         unsigned long long size = 0ULL;
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = at, .length_pointer = &size);
-        if ((text != NULL) && (size < sizeof(args->spec->arg[0])))
+        if ((text != EMBED_NULL) && (size < EMBED_SIZEOF(args->spec->arg[0])))
         {
             memor.cpy(&(MemoriaCfg){.dst = args->spec->arg[args->spec->args], .src = text, .bytes = (embed_word)size});
             args->spec->arg[args->spec->args][size] = '\0';
@@ -161,7 +162,7 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
         unsigned long long size = 0ULL;
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = at, .length_pointer = &size);
-        if ((text != NULL) && (size < NAME_MAX_LEN))
+        if ((text != EMBED_NULL) && (size < NAME_MAX_LEN))
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = args->spec->language[args->spec->languages], .src = text, .bytes = (embed_word)size});
@@ -181,8 +182,8 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = at, .length_pointer = &size);
         const char *const key = json->text + json->node[at].key;
-        if ((text != NULL) && (size < NAME_MAX_LEN) &&
-            (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) < sizeof(args->spec->id_extension[0])))
+        if ((text != EMBED_NULL) && (size < NAME_MAX_LEN) &&
+            (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) < EMBED_SIZEOF(args->spec->id_extension[0])))
         {
             memor.cpy(&(MemoriaCfg){.dst = args->spec->id_extension[args->spec->ids],
                                     .src = key,
@@ -194,15 +195,15 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
         }
     }
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->server, .name = "setup",
-               .out = args->spec->setup, .capacity = sizeof(args->spec->setup));
+               .out = args->spec->setup, .capacity = EMBED_SIZEOF(args->spec->setup));
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->server, .name = "projects",
-               .out = args->spec->projects, .capacity = sizeof(args->spec->projects));
+               .out = args->spec->projects, .capacity = EMBED_SIZEOF(args->spec->projects));
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->server, .name = "checks",
-               .out = args->spec->checks, .capacity = sizeof(args->spec->checks));
+               .out = args->spec->checks, .capacity = EMBED_SIZEOF(args->spec->checks));
     EMBED_CALL(start_json, ServersStartCtx, .json = json, .object = args->server, .name = "blocked",
-               .out = args->spec->blocked_args, .capacity = sizeof(args->spec->blocked_args));
+               .out = args->spec->blocked_args, .capacity = EMBED_SIZEOF(args->spec->blocked_args));
     EMBED_CALL(start_json, ServersStartCtx, .json = json, .object = args->server, .name = "trusted",
-               .out = args->spec->trusted, .capacity = sizeof(args->spec->trusted));
+               .out = args->spec->trusted, .capacity = EMBED_SIZEOF(args->spec->trusted));
     args->spec->slices = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                     .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                        .json_read = json, .object = args->server, .name = "slices"),
@@ -217,7 +218,7 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
                                       .rows = args->spec->box_run, .row_count = &args->spec->box_runs);
     args->spec->box_whole = reads_whole && writes_whole && runs_whole;
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = box, .name = "build_setting",
-               .out = args->spec->build_setting, .capacity = sizeof(args->spec->build_setting));
+               .out = args->spec->build_setting, .capacity = EMBED_SIZEOF(args->spec->build_setting));
 }
 
 int servers_spec_for(const ServersLanguageCtx *args)
@@ -242,7 +243,7 @@ int servers_spec_for(const ServersLanguageCtx *args)
             unsigned long long size = 0ULL;
             const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                 .json_read = &manifest_json, .node = at, .length_pointer = &size);
-            found = (text != NULL) &&
+            found = (text != EMBED_NULL) &&
                     (cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = POOL_BYTES}) == size) &&
                     (memor.cmp(&(MemoriaCfg){.src = text, .other = args->language, .bytes = (embed_word)size}) == 0);
         }
@@ -254,7 +255,7 @@ int servers_spec_for(const ServersLanguageCtx *args)
     }
     g_platform_guard->buf_release(manifest_json.node, mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&manifest_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return found;
 }
 
@@ -308,7 +309,7 @@ static void launch_project_entry(const EachNameIsFolderCfg *args)
 
 void servers_projects_in(const ServersRootOutCtx *args)
 {
-    CliServersProjects projects = {args->name, args->root, 0u, {NULL}, 0u};
+    CliServersProjects projects = {args->name, args->root, 0u, {EMBED_NULL}, 0u};
     platform_text_begun(&projects.found, CLI_SERVERS_FOUND_CAPACITY, platform_place_g_servers_launch_owner,
                         PLATFORM_TIER_TEMPORARY);
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->root,
@@ -316,8 +317,9 @@ void servers_projects_in(const ServersRootOutCtx *args)
     // the projects in order, each by where it starts among those found
     const unsigned int count = mmgr_line_ok(&projects.found.line) ? projects.count : 0u;
     const char **const found =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*found), g_servers_launch_owner) : NULL;
-    const unsigned int list_entries = (found != NULL) ? count : 0u;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(*found), g_servers_launch_owner)
+                      : EMBED_NULL;
+    const unsigned int list_entries = (found != EMBED_NULL) ? count : 0u;
     const char *path = projects.found.cell;
     for (unsigned int at = 0u; at < list_entries; at += 1u)
     {

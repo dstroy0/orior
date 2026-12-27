@@ -59,7 +59,7 @@ static void entry_listing_named(void *context, const char *name, int folder)
     }
     char stem[ENTRY_PATH_CAPACITY];
     {
-        VerbaLinea buffer_line = mmgr_line_over(stem, sizeof(stem));
+        VerbaLinea buffer_line = mmgr_line_over(stem, EMBED_SIZEOF(stem));
         mmgr_line_put(&buffer_line, name);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -67,8 +67,9 @@ static void entry_listing_named(void *context, const char *name, int folder)
     if (listing->samples_of_set != 0)
     {
         char character[ENTRY_PATH_CAPACITY];
-        has_sample = engine_sample_path(character, sizeof(character), listing->directory, name, ENTRY_CRYSTAL_SUFFIX) &&
-                     entry_exists(character);
+        has_sample =
+            engine_sample_path(character, EMBED_SIZEOF(character), listing->directory, name, ENTRY_CRYSTAL_SUFFIX) &&
+            entry_exists(character);
     }
     for (unsigned int suffix = 0u;
          (listing->samples_of_set == 0) && (has_sample == 0) && (suffix < ENTRY_SOURCE_SUFFIX_COUNT); suffix += 1u)
@@ -85,7 +86,7 @@ static void entry_listing_named(void *context, const char *name, int folder)
     {
         return;
     }
-    if (listing->listed == NULL)
+    if (listing->listed == EMBED_NULL)
     {
         listing->count += 1ULL;
         return;
@@ -101,7 +102,7 @@ static void entry_listing_named(void *context, const char *name, int folder)
     // the name goes back to the caller with its list, and the caller gives it back. No call holds that life: the
     // persistent tier
     char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (copy == NULL)
+    if (copy == EMBED_NULL)
     {
         listing->refused = 1;
         return;
@@ -113,16 +114,16 @@ static void entry_listing_named(void *context, const char *name, int folder)
 
 static unsigned int entry_listing(const char *directory, char ***names, int samples_of_set)
 {
-    *names = NULL;
+    *names = EMBED_NULL;
     // the count pass: a folder that the system does not open lists no names
-    EntryListing listing = {directory, samples_of_set, NULL, 0ULL, 0ULL, 0};
+    EntryListing listing = {directory, samples_of_set, EMBED_NULL, 0ULL, 0ULL, 0};
     (void)platform_folder_listed(directory, entry_listing_named, &listing);
     const unsigned long long room = listing.count;
     // The list goes back to the caller, which gives it back. No call holds that life: the persistent tier. The names
-    // end in NULL, which the list holds past its count
-    char **const listed = (char **)platform_cell_cleared(room + 1ULL, sizeof(char *), platform_place_g_program_owner,
-                                                         PLATFORM_TIER_PERSISTENT);
-    if (listed == NULL)
+    // end in EMBED_NULL, which the list holds past its count
+    char **const listed = (char **)platform_cell_cleared(room + 1ULL, EMBED_SIZEOF(char *),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (listed == EMBED_NULL)
     {
         return 0u;
     }
@@ -143,9 +144,9 @@ static unsigned int entry_listing(const char *directory, char ***names, int samp
     }
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
-        void *const sort_room = platform_cell_taken(count * (unsigned long long)(sizeof(char *)),
+        void *const sort_room = platform_cell_taken(count * (unsigned long long)(EMBED_SIZEOF(char *)),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = listed, .bytes = sizeof(char *), .scratch = sort_room,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = listed, .bytes = EMBED_SIZEOF(char *), .scratch = sort_room,
                          .count = (embed_word)count, .order = entry_order_names);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
@@ -172,9 +173,9 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
     char path[ENTRY_PATH_CAPACITY];
     char array_root[ENTRY_PATH_CAPACITY];
     ZarrLayout layout;
-    *bytes = NULL;
-    if ((entry_joined(path, sizeof(path), root, leaf) == 0) ||
-        (entry_zarr_describe(path, NULL, &layout, array_root, sizeof(array_root)) == 0) ||
+    *bytes = EMBED_NULL;
+    if ((entry_joined(path, EMBED_SIZEOF(path), root, leaf) == 0) ||
+        (entry_zarr_describe(path, EMBED_NULL, &layout, array_root, EMBED_SIZEOF(array_root)) == 0) ||
         (layout.extent.rank != want_rank) || (layout.extent.element_bytes != 8u) ||
         (layout.extent.element_type == ENGINE_ELEMENT_FLOAT))
     {
@@ -208,9 +209,9 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
     read.end = layout.extent.sizes[0];
     read.out = out;
     read.out_capacity = elements * 8ULL;
-    read.low = NULL;
-    read.high = NULL;
-    if ((out == NULL) || ((elements != 0ULL) && (zarr_read(&read) != (long long)(elements * 8ULL))))
+    read.low = EMBED_NULL;
+    read.high = EMBED_NULL;
+    if ((out == EMBED_NULL) || ((elements != 0ULL) && (zarr_read(&read) != (long long)(elements * 8ULL))))
     {
         platform_cell_released(out, platform_place_g_program_owner);
         return -1LL;
@@ -224,18 +225,18 @@ void engine_geff_release(EngineGeff *geff)
     platform_cell_released(geff->node_identity, platform_place_g_program_owner);
     platform_cell_released(geff->node_place, platform_place_g_program_owner);
     platform_cell_released(geff->edge_ends, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = geff, .bytes = sizeof(*geff), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = geff, .bytes = EMBED_SIZEOF(*geff), .val = 0);
 }
 
 long engine_geff_read(const char *path, EngineGeff *geff)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = geff, .bytes = sizeof(*geff), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = geff, .bytes = EMBED_SIZEOF(*geff), .val = 0);
     static const char *const PLACES[4] = {"nodes/props/t/values", "nodes/props/z/values", "nodes/props/y/values",
                                           "nodes/props/x/values"};
     unsigned long long rows = 0ULL;
-    unsigned char *ids = NULL;
-    unsigned char *edges = NULL;
-    unsigned char *places[4] = {NULL, NULL, NULL, NULL};
+    unsigned char *ids = EMBED_NULL;
+    unsigned char *edges = EMBED_NULL;
+    unsigned char *places[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int ok = (entry_geff_array(path, "nodes/ids", 1ULL, &geff->nodes, &ids) >= 0LL);
     for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
     {
@@ -243,14 +244,15 @@ long engine_geff_read(const char *path, EngineGeff *geff)
     }
     ok = ok && (entry_geff_array(path, "edges/ids", 2ULL, &geff->edges, &edges) >= 0LL);
     // the caller gives the graph back with engine_geff_release before its call returns: cells of the temporary tier
-    geff->node_identity =
-        ok ? (unsigned long long *)platform_cell_taken((embed_word)(geff->nodes + 1ULL) * sizeof(unsigned long long),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
-    geff->node_place = ok ? (long long *)platform_cell_taken((embed_word)(geff->nodes + 1ULL) * 4u * sizeof(long long),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                          : NULL;
-    ok = ok && (geff->node_identity != NULL) && (geff->node_place != NULL);
+    geff->node_identity = ok ? (unsigned long long *)platform_cell_taken(
+                                   (embed_word)(geff->nodes + 1ULL) * EMBED_SIZEOF(unsigned long long),
+                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                             : EMBED_NULL;
+    geff->node_place =
+        ok ? (long long *)platform_cell_taken((embed_word)(geff->nodes + 1ULL) * 4u * EMBED_SIZEOF(long long),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : EMBED_NULL;
+    ok = ok && (geff->node_identity != EMBED_NULL) && (geff->node_place != EMBED_NULL);
     for (unsigned long long node = 0ULL; ok && (node < geff->nodes); node += 1ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &geff->node_identity[node], .src = &ids[8ULL * node], .bytes = 8u);
@@ -263,7 +265,7 @@ long engine_geff_read(const char *path, EngineGeff *geff)
     if (ok)
     {
         geff->edge_ends = (unsigned long long *)edges;
-        edges = NULL;
+        edges = EMBED_NULL;
     }
     platform_cell_released(ids, platform_place_g_program_owner);
     platform_cell_released(edges, platform_place_g_program_owner);
@@ -281,22 +283,22 @@ long engine_geff_read(const char *path, EngineGeff *geff)
 
 long engine_iapx_head(const char *set, const char *sample, unsigned long long extent[4], EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENGINE_ERROR;
     }
     char path[ENTRY_PATH_CAPACITY];
     EngineStream stream;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
-    if ((ENGINE_CHECK(engine_sample_path(path, sizeof(path), set, sample, ENTRY_CRYSTAL_SUFFIX) != 0, sample, error,
-                      ENGINE_ERROR_REQUEST) == 0) ||
-        (krep_crystal_head(path, &stream, NULL, error) == 0))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = EMBED_SIZEOF(stream), .val = 0);
+    if ((ENGINE_CHECK(engine_sample_path(path, EMBED_SIZEOF(path), set, sample, ENTRY_CRYSTAL_SUFFIX) != 0, sample,
+                      error, ENGINE_ERROR_REQUEST) == 0) ||
+        (krep_crystal_head(path, &stream, EMBED_NULL, error) == 0))
     {
         engine_error_frame(error);
         engine_error_latch(error);
         return ENGINE_ERROR;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = stream.extent, .bytes = sizeof(stream.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = stream.extent, .bytes = EMBED_SIZEOF(stream.extent));
     return 0L;
 }
 
@@ -317,13 +319,14 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
 // the scratch of the host's tower over `extent`, as the tower sizes it
 static int *entry_tower_scratch(const unsigned long long extent[4])
 {
-    return (int *)platform_cell_taken((embed_word)tower_host_scratch_ints(extent) * sizeof(int),
+    return (int *)platform_cell_taken((embed_word)tower_host_scratch_ints(extent) * EMBED_SIZEOF(int),
                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 // The decoded `coefficients` of the stream lowered on the device, or on the host where there is none. The rebuilt
 // samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from `lanes` goes in
-// `*mismatches`, 0 where `lanes` is NULL. The lower on the host changes the coefficients. 1, or 0 with the error set
+// `*mismatches`, 0 where `lanes` is EMBED_NULL. The lower on the host changes the coefficients. 1, or 0 with the error
+// set
 static int entry_lattice_lowered(const EngineStream *stream, int *coefficients, const unsigned short *lanes,
                                  unsigned short *rebuilt, unsigned long long *mismatches, EngineError *error)
 {
@@ -343,17 +346,17 @@ static int entry_lattice_lowered(const EngineStream *stream, int *coefficients, 
             const unsigned long long from = at * plane_lanes;
             unsigned long long plane_differ = 0ULL;
             TowerLowerJobRequest lower;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
             lower.coefficients = coefficients + from;
-            lower.lanes = (lanes != NULL) ? (lanes + from) : NULL;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = plane, .bytes = sizeof(lower.extent));
-            lower.mismatches = (mismatches != NULL) ? &plane_differ : NULL;
+            lower.lanes = (lanes != EMBED_NULL) ? (lanes + from) : EMBED_NULL;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = plane, .bytes = EMBED_SIZEOF(lower.extent));
+            lower.mismatches = (mismatches != EMBED_NULL) ? &plane_differ : EMBED_NULL;
             lower.rebuilt = rebuilt + from;
             lower.error = error;
             ok = tower_lower_job(&lower) == 0L;
             differ += plane_differ;
         }
-        if ((ok != 0) && (mismatches != NULL))
+        if ((ok != 0) && (mismatches != EMBED_NULL))
         {
             *mismatches = differ;
         }
@@ -361,7 +364,7 @@ static int entry_lattice_lowered(const EngineStream *stream, int *coefficients, 
     else if (ok != 0)
     {
         int *const scratch = entry_tower_scratch(plane);
-        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
+        ok = ENGINE_CHECK(scratch != EMBED_NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
         for (unsigned int at = 0u; (ok != 0) && (at < planes); at += 1u)
         {
             ok = tower_host_lower(plane, coefficients + (at * plane_lanes), scratch) == 0L;
@@ -375,10 +378,10 @@ static int entry_lattice_lowered(const EngineStream *stream, int *coefficients, 
             const int value = coefficients[at];
             outside += ((value < 0) || (value > 65535)) ? 1ULL : 0ULL;
             rebuilt[at] = (unsigned short)((unsigned int)value & 0xFFFFu);
-            differ += ((lanes != NULL) && (lanes[at] != rebuilt[at])) ? 1ULL : 0ULL;
+            differ += ((lanes != EMBED_NULL) && (lanes[at] != rebuilt[at])) ? 1ULL : 0ULL;
         }
         ok = ok && ENGINE_CHECK(outside == 0ULL, &outside, error, ENGINE_ERROR_REQUEST);
-        if ((ok != 0) && (mismatches != NULL))
+        if ((ok != 0) && (mismatches != EMBED_NULL))
         {
             *mismatches = differ;
         }
@@ -392,10 +395,10 @@ static CompressionContextDecodeRequest entry_decode_request(const EngineStream *
                                                             EngineError *error)
 {
     CompressionContextDecodeRequest code;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
     code.stream = stream->stream;
     code.bits = stream->bits;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = stream->extent, .bytes = sizeof(code.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = stream->extent, .bytes = EMBED_SIZEOF(code.extent));
     code.coefficients = coefficients;
     code.error = error;
     // each plane of the parent's element is a tower of its own (compression.h)
@@ -404,13 +407,13 @@ static CompressionContextDecodeRequest entry_decode_request(const EngineStream *
     return code;
 }
 
-// a temporary cell of the coefficients of the stream's extent, NULL where the extent holds no lane
+// a temporary cell of the coefficients of the stream's extent, EMBED_NULL where the extent holds no lane
 static int *entry_coefficients_taken(const EngineStream *stream)
 {
     const unsigned long long count = entry_lanes(stream->extent);
-    return (count != 0ULL) ? (int *)platform_cell_taken((embed_word)count * sizeof(int), platform_place_g_program_owner,
-                                                        PLATFORM_TIER_TEMPORARY)
-                           : NULL;
+    return (count != 0ULL) ? (int *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                           : EMBED_NULL;
 }
 
 // The lanes from their bytes, two a lane, the low byte first, as the byte form and the raw form hold them (kcr.h)
@@ -432,11 +435,11 @@ static int entry_bytes_decoded(const EngineStream *stream, unsigned short *rebui
     unsigned char *const code = (unsigned char *)platform_cell_taken(
         (embed_word)length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const laid =
-        (raw || (code == NULL))
-            ? NULL
+        (raw || (code == EMBED_NULL))
+            ? EMBED_NULL
             : (unsigned char *)platform_cell_taken((embed_word)(2ULL * count), platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK((code != NULL) && (raw || (laid != NULL)), &code, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = ENGINE_CHECK((code != EMBED_NULL) && (raw || (laid != EMBED_NULL)), &code, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(!raw || (length == (2ULL * count)), stream, error, ENGINE_ERROR_REQUEST);
     if (ok != 0)
     {
@@ -461,8 +464,8 @@ static int entry_flat_decoded(const EngineStream *stream, unsigned short *rebuil
     CompressionContextDecodeRequest code = entry_decode_request(stream, values, error);
     // the flat code lifts no floor, and so no floor goes to the device
     code.flat = 1u;
-    code.floors = NULL;
-    int ok = ENGINE_CHECK(values != NULL, &values, error, ENGINE_ERROR_RESOURCE) &&
+    code.floors = EMBED_NULL;
+    int ok = ENGINE_CHECK(values != EMBED_NULL, &values, error, ENGINE_ERROR_RESOURCE) &&
              (compression_context_decode(&code) == 0L);
     unsigned long long outside = 0ULL;
     for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
@@ -477,7 +480,7 @@ static int entry_flat_decoded(const EngineStream *stream, unsigned short *rebuil
 }
 
 // The stream of a crystal of a form other than the tower (kcr.h), decoded on the host into `rebuilt`. The count of the
-// samples that differ from `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. 1, or 0 with the error set
+// samples that differ from `lanes` goes in `*mismatches`, 0 where `lanes` is EMBED_NULL. 1, or 0 with the error set
 static int entry_form_decoded(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                               unsigned long long *mismatches, EngineError *error)
 {
@@ -487,11 +490,11 @@ static int entry_form_decoded(const EngineStream *stream, const unsigned short *
     entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
     const unsigned long long count = entry_lanes(stream->extent);
     unsigned long long differ = 0ULL;
-    for (unsigned long long at = 0ULL; (ok != 0) && (lanes != NULL) && (at < count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (ok != 0) && (lanes != EMBED_NULL) && (at < count); at += 1ULL)
     {
         differ += (lanes[at] != rebuilt[at]) ? 1ULL : 0ULL;
     }
-    if ((ok != 0) && (mismatches != NULL))
+    if ((ok != 0) && (mismatches != EMBED_NULL))
     {
         *mismatches = differ;
     }
@@ -500,8 +503,8 @@ static int entry_form_decoded(const EngineStream *stream, const unsigned short *
 
 // A stream of the lanes' words decoded on the host, then lowered on the device, or on the host where there is none.
 // The rebuilt samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from
-// `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. A stream of another form than the tower decodes on the host
-// alone. 1, or 0 with the error set
+// `lanes` goes in `*mismatches`, 0 where `lanes` is EMBED_NULL. A stream of another form than the tower decodes on the
+// host alone. 1, or 0 with the error set
 static int entry_words_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                               unsigned long long *mismatches, EngineError *error)
 {
@@ -512,7 +515,7 @@ static int entry_words_decode(const EngineStream *stream, const unsigned short *
     int *const coefficients = entry_coefficients_taken(stream);
     const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
     const unsigned long long decode_begun = platform_clock_ns();
-    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = ENGINE_CHECK(coefficients != EMBED_NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
              (compression_context_decode(&code) == 0L);
     entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
     ok = ok && entry_lattice_lowered(stream, coefficients, lanes, rebuilt, mismatches, error);
@@ -577,7 +580,7 @@ static void entry_rank_views(const EngineStream *stream, EngineStream *ranks, En
     ranks->chunks = (ranks->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS;
     ranks->ranks = 0ULL;
     ranks->rank_bits = 0ULL;
-    ranks->offsets = NULL;
+    ranks->offsets = EMBED_NULL;
     *table = *ranks;
     table->extent[0] = planes;
     table->extent[1] = 1ULL;
@@ -634,21 +637,22 @@ static int entry_ranks_decode(const EngineStream *stream, const unsigned short *
     entry_rank_views(stream, &rank_view, &table_view);
     // the cells go back before the call returns: the temporary tier
     unsigned short *const ranks =
-        ok ? (unsigned short *)platform_cell_taken((embed_word)count * sizeof(unsigned short),
+        ok ? (unsigned short *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(unsigned short),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     unsigned short *const words =
-        ok ? (unsigned short *)platform_cell_taken((embed_word)(planes * side * side) * sizeof(unsigned short),
+        ok ? (unsigned short *)platform_cell_taken((embed_word)(planes * side * side) * EMBED_SIZEOF(unsigned short),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     unsigned long long *const keys =
-        ok ? (unsigned long long *)platform_cell_taken((embed_word)stream->ranks * sizeof(unsigned long long),
+        ok ? (unsigned long long *)platform_cell_taken((embed_word)stream->ranks * EMBED_SIZEOF(unsigned long long),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     ok = ok &&
-         ENGINE_CHECK((ranks != NULL) && (words != NULL) && (keys != NULL), &ranks, error, ENGINE_ERROR_RESOURCE) &&
-         entry_words_decode(&rank_view, NULL, ranks, NULL, error) &&
-         entry_words_decode(&table_view, NULL, words, NULL, error);
+         ENGINE_CHECK((ranks != EMBED_NULL) && (words != EMBED_NULL) && (keys != EMBED_NULL), &ranks, error,
+                      ENGINE_ERROR_RESOURCE) &&
+         entry_words_decode(&rank_view, EMBED_NULL, ranks, EMBED_NULL, error) &&
+         entry_words_decode(&table_view, EMBED_NULL, words, EMBED_NULL, error);
     const unsigned long long ranks_begun = platform_clock_ns();
     ok = ok && entry_rank_keys(words, stream->ranks, planes, keys, error);
     const unsigned long long sign = 1ULL << ((16u * planes) - 1u);
@@ -664,12 +668,12 @@ static int entry_ranks_decode(const EngineStream *stream, const unsigned short *
         {
             const unsigned long long lane = (plane * count) + at;
             rebuilt[lane] = (unsigned short)((word >> (16u * (planes - 1u - plane))) & 0xFFFFULL);
-            differ += ((lanes != NULL) && (lanes[lane] != rebuilt[lane])) ? 1ULL : 0ULL;
+            differ += ((lanes != EMBED_NULL) && (lanes[lane] != rebuilt[lane])) ? 1ULL : 0ULL;
         }
     }
     entry_phase_timed(ENTRY_PHASE_RANKS, ranks_begun);
     ok = ok && ENGINE_CHECK(outside == 0ULL, &outside, error, ENGINE_ERROR_LOGIC);
-    if (ok && (mismatches != NULL))
+    if (ok && (mismatches != EMBED_NULL))
     {
         *mismatches = differ;
     }
@@ -689,7 +693,7 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
 
 int entry_iapx_decode_begun(const EngineStream *stream, CompressionPending *pending, EngineError *error)
 {
-    pending->state = NULL;
+    pending->state = EMBED_NULL;
     // a stream of ranks is two codes, and waits in no slot: the end decodes it at once
     if (stream->ranks != 0ULL)
     {
@@ -697,7 +701,7 @@ int entry_iapx_decode_begun(const EngineStream *stream, CompressionPending *pend
     }
     const CompressionFloorsSlots *const slots = entry_compression_slots();
     // a crystal of another form than the tower has no floor, and it decodes on the host at its end
-    if ((slots == NULL) || (KREP_BASIS_FORM(stream->basis) != KREP_FORM_TOWER))
+    if ((slots == EMBED_NULL) || (KREP_BASIS_FORM(stream->basis) != KREP_FORM_TOWER))
     {
         return 1;
     }
@@ -705,7 +709,7 @@ int entry_iapx_decode_begun(const EngineStream *stream, CompressionPending *pend
     const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
     const unsigned long long decode_begun = platform_clock_ns();
     // an answer of 1 leaves the pending code empty, and the end then decodes the stream at once
-    const int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+    const int ok = ENGINE_CHECK(coefficients != EMBED_NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
                    (compression_context_decode_begun(&code, slots, pending) != COMPRESSION_ERROR);
     entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
     platform_cell_released(coefficients, platform_place_g_program_owner);
@@ -728,9 +732,9 @@ int entry_iapx_decode_ended(const EngineStream *stream, CompressionPending *pend
     int *const coefficients = entry_coefficients_taken(stream);
     const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
     const unsigned long long decode_begun = platform_clock_ns();
-    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
-             (((pending->state != NULL) ? compression_context_decode_ended(&code, pending)
-                                        : compression_context_decode(&code)) == 0L);
+    int ok = ENGINE_CHECK(coefficients != EMBED_NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+             (((pending->state != EMBED_NULL) ? compression_context_decode_ended(&code, pending)
+                                              : compression_context_decode(&code)) == 0L);
     compression_pending_released(pending);
     entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
     ok = ok && entry_lattice_lowered(stream, coefficients, lanes, rebuilt, mismatches, error);
@@ -748,7 +752,8 @@ static int entry_lattice_lifted(const unsigned short *lanes, const int *values, 
     unsigned long long plane[4];
     const int planed = compression_plane_extent(extent, planes, plane);
     const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
-    int ok = entry_going(error) && ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = entry_going(error) &&
+             ENGINE_CHECK(coefficients != EMBED_NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(planed, &planes, error, ENGINE_ERROR_REQUEST);
     // each plane of the parent's element lifts as a tower of its own (compression.h). The floors are the most of any
     *floors = 0u;
@@ -759,10 +764,10 @@ static int entry_lattice_lifted(const unsigned short *lanes, const int *values, 
             const unsigned long long from = at * plane_lanes;
             unsigned int plane_floors = 0u;
             TowerLiftJobRequest lift;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
-            lift.lanes = (lanes != NULL) ? (lanes + from) : NULL;
-            lift.values = (values != NULL) ? (values + from) : NULL;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = plane, .bytes = sizeof(lift.extent));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
+            lift.lanes = (lanes != EMBED_NULL) ? (lanes + from) : EMBED_NULL;
+            lift.values = (values != EMBED_NULL) ? (values + from) : EMBED_NULL;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = plane, .bytes = EMBED_SIZEOF(lift.extent));
             lift.coefficients = coefficients + from;
             lift.floors = &plane_floors;
             lift.error = error;
@@ -774,10 +779,10 @@ static int entry_lattice_lifted(const unsigned short *lanes, const int *values, 
     {
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
-            coefficients[at] = (values != NULL) ? values[at] : (int)lanes[at];
+            coefficients[at] = (values != EMBED_NULL) ? values[at] : (int)lanes[at];
         }
         int *const scratch = entry_tower_scratch(plane);
-        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
+        ok = ENGINE_CHECK(scratch != EMBED_NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
         for (unsigned int at = 0u; (ok != 0) && (at < planes); at += 1u)
         {
             unsigned int plane_floors = 0u;
@@ -793,16 +798,16 @@ static int entry_lattice_lifted(const unsigned short *lanes, const int *values, 
 }
 
 // The encode's request of `coefficients` of `extent`, its stream into `stream` and `cells`, with the job of the
-// device's floors. With NULL `cells` the encode counts the bytes of its code alone, and `stream` takes its bits
+// device's floors. With EMBED_NULL `cells` the encode counts the bytes of its code alone, and `stream` takes its bits
 static CompressionContextEncodeRequest entry_encode_request(int *coefficients, const unsigned long long extent[4],
                                                             unsigned int planes, CompressionCells *cells,
                                                             EngineStream *stream, EngineError *error)
 {
     CompressionContextEncodeRequest code;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
     code.coefficients = coefficients;
     code.planes = planes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = EMBED_SIZEOF(code.extent));
     code.chunks = &stream->chunks;
     code.bits = &stream->bits;
     code.offsets = &stream->offsets;
@@ -810,7 +815,7 @@ static CompressionContextEncodeRequest entry_encode_request(int *coefficients, c
     code.error = error;
     code.cells = cells;
     code.floors = entry_compression_floors();
-    code.counted = (cells == NULL) ? 1u : 0u;
+    code.counted = (cells == EMBED_NULL) ? 1u : 0u;
     return code;
 }
 
@@ -823,9 +828,9 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
 {
     const unsigned long long count = entry_lanes(extent);
     int *const coefficients = (count != 0ULL)
-                                  ? (int *)platform_cell_taken((embed_word)count * sizeof(int),
+                                  ? (int *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(int),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
+                                  : EMBED_NULL;
     int ok = entry_lattice_lifted(lanes, values, extent, planes, coefficients, floors, error);
     const CompressionContextEncodeRequest code =
         entry_encode_request(coefficients, extent, planes, cells, stream, error);
@@ -839,22 +844,22 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
 int entry_iapx_lifted(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                       int *coefficients, unsigned int *floors, EngineError *error)
 {
-    return entry_lattice_lifted(lanes, NULL, extent, planes, coefficients, floors, error);
+    return entry_lattice_lifted(lanes, EMBED_NULL, extent, planes, coefficients, floors, error);
 }
 
 int entry_iapx_code_begun(int *coefficients, const unsigned long long extent[4], unsigned int planes,
                           CompressionCells *cells, EngineStream *stream, CompressionPending *pending,
                           EngineError *error)
 {
-    pending->state = NULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
+    pending->state = EMBED_NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = EMBED_SIZEOF(*stream), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = EMBED_SIZEOF(stream->extent));
     const CompressionContextEncodeRequest code =
         entry_encode_request(coefficients, extent, planes, cells, stream, error);
     const CompressionFloorsSlots *const slots = entry_compression_slots();
     const unsigned long long code_begun = platform_clock_ns();
     // a code that cannot wait in slots codes at once
-    const long answer = (slots != NULL) ? compression_context_encode_begun(&code, slots, pending) : 1L;
+    const long answer = (slots != EMBED_NULL) ? compression_context_encode_begun(&code, slots, pending) : 1L;
     const int ok = (answer == 0L) || ((answer == 1L) && (compression_context_encode(&code) == 0L));
     entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
     return ok;
@@ -863,11 +868,11 @@ int entry_iapx_code_begun(int *coefficients, const unsigned long long extent[4],
 int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int planes, CompressionCells *cells,
                           EngineStream *stream, CompressionPending *pending, EngineError *error)
 {
-    if (pending->state == NULL)
+    if (pending->state == EMBED_NULL)
     {
         return 1;
     }
-    const CompressionContextEncodeRequest code = entry_encode_request(NULL, extent, planes, cells, stream, error);
+    const CompressionContextEncodeRequest code = entry_encode_request(EMBED_NULL, extent, planes, cells, stream, error);
     const unsigned long long code_begun = platform_clock_ns();
     const int ok = compression_context_encode_ended(&code, pending) == 0L;
     compression_pending_released(pending);
@@ -880,27 +885,28 @@ int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int plane
 
 EMBED_STATIC_ASSERT(EMBED_BIG_ENDIAN == 0, "the byte form and the raw form read the lanes low byte first");
 
-// The stream of `bytes` in place of the stream in `stream` and `cells`, and the form named in the basis word. With NULL
-// `cells` the stream takes the bits of the `length` bytes alone. 1, or 0 with the error set
+// The stream of `bytes` in place of the stream in `stream` and `cells`, and the form named in the basis word. With
+// EMBED_NULL `cells` the stream takes the bits of the `length` bytes alone. 1, or 0 with the error set
 static int entry_form_put(const unsigned char *bytes, unsigned long long length, unsigned int form,
                           CompressionCells *cells, EngineStream *stream, EngineError *error)
 {
-    const int ok = (cells == NULL) || compression_stream_given(bytes, length, cells, &stream->chunks, &stream->bits,
-                                                               &stream->offsets, &stream->stream, error);
-    stream->bits = (cells == NULL) ? (8ULL * length) : stream->bits;
+    const int ok =
+        (cells == EMBED_NULL) || compression_stream_given(bytes, length, cells, &stream->chunks, &stream->bits,
+                                                          &stream->offsets, &stream->stream, error);
+    stream->bits = (cells == EMBED_NULL) ? (8ULL * length) : stream->bits;
     stream->basis = ok ? KREP_BASIS_FORMED(stream->basis, form) : stream->basis;
     return ok;
 }
 
-// The flat code of `lanes` of `extent` into `flat` and the caller's `flat_cells`. With NULL `flat_cells` the code
+// The flat code of `lanes` of `extent` into `flat` and the caller's `flat_cells`. With EMBED_NULL `flat_cells` the code
 // counts its bytes alone. 1, or 0 with the error set
 static int entry_flat_coded(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                             CompressionCells *flat_cells, EngineStream *flat, EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
-    int *const values = (int *)platform_cell_taken((embed_word)count * sizeof(int), platform_place_g_program_owner,
-                                                   PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK(values != NULL, &values, error, ENGINE_ERROR_RESOURCE);
+    int *const values = (int *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(int),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK(values != EMBED_NULL, &values, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
     {
         values[at] = (int)lanes[at];
@@ -908,7 +914,7 @@ static int entry_flat_coded(const unsigned short *lanes, const unsigned long lon
     CompressionContextEncodeRequest code = entry_encode_request(values, extent, planes, flat_cells, flat, error);
     // the flat code lifts no floor, and so no floor goes to the device
     code.flat = 1u;
-    code.floors = NULL;
+    code.floors = EMBED_NULL;
     ok = ok && (compression_context_encode(&code) == 0L);
     platform_cell_released(values, platform_place_g_program_owner);
     return ok;
@@ -941,16 +947,16 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
     // the flat form first. Its cells take the place of the tower's where it is less
     const unsigned long long form_begun = platform_clock_ns();
     CompressionCells flat_cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat_cells, .bytes = sizeof(flat_cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat_cells, .bytes = EMBED_SIZEOF(flat_cells), .val = 0);
     EngineStream flat;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat, .bytes = sizeof(flat), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat, .bytes = EMBED_SIZEOF(flat), .val = 0);
     const int flat_coded = (forms & ENTRY_FORM_FLAT) != 0u;
-    // with NULL `cells` each form counts its bytes alone, and no cell holds its stream
-    ok = !flat_coded ||
-         entry_flat_coded(lanes, stream->extent, planes, (cells != NULL) ? &flat_cells : NULL, &flat, error);
+    // with EMBED_NULL `cells` each form counts its bytes alone, and no cell holds its stream
+    ok = !flat_coded || entry_flat_coded(lanes, stream->extent, planes,
+                                         (cells != EMBED_NULL) ? &flat_cells : EMBED_NULL, &flat, error);
     if ((ok != 0) && flat_coded && (((flat.bits / 8ULL) + ENTRY_FORM_HEAD_BYTES) < least))
     {
-        if (cells != NULL)
+        if (cells != EMBED_NULL)
         {
             const CompressionCells tower_cells = *cells;
             *cells = flat_cells;
@@ -970,22 +976,22 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
     const unsigned long long bytes_begun = platform_clock_ns();
     const int bytes_coded = (ok != 0) && ((forms & ENTRY_FORM_BYTES) != 0u);
     const unsigned long long bound = compression_bytes_bound(raw);
-    const int bytes_written = bytes_coded && (ahead == NULL) && (cells != NULL);
+    const int bytes_written = bytes_coded && (ahead == EMBED_NULL) && (cells != EMBED_NULL);
     unsigned char *const code =
         bytes_written ? (unsigned char *)platform_cell_taken((embed_word)bound, platform_place_g_program_owner,
                                                              PLATFORM_TIER_TEMPORARY)
-                      : NULL;
-    ok = ok && (!bytes_written || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
+                      : EMBED_NULL;
+    ok = ok && (!bytes_written || ENGINE_CHECK(code != EMBED_NULL, &code, error, ENGINE_ERROR_RESOURCE));
     // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
-    const unsigned long long matched =
-        (!bytes_coded || (ok == 0)) ? ~0ULL
-        : (ahead != NULL)
-            ? ahead->length
-            : compression_bytes_encode((const unsigned char *)lanes, raw, code, (code != NULL) ? bound : 0ULL, error);
+    const unsigned long long matched = (!bytes_coded || (ok == 0)) ? ~0ULL
+                                       : (ahead != EMBED_NULL)
+                                           ? ahead->length
+                                           : compression_bytes_encode((const unsigned char *)lanes, raw, code,
+                                                                      (code != EMBED_NULL) ? bound : 0ULL, error);
     ok = ok && (!bytes_coded || (matched != ~0ULL));
     if ((ok != 0) && bytes_coded && ((matched + ENTRY_FORM_HEAD_BYTES) < least))
     {
-        ok = entry_form_put((ahead != NULL) ? ahead->code : code, matched, KREP_FORM_BYTES, cells, stream, error);
+        ok = entry_form_put((ahead != EMBED_NULL) ? ahead->code : code, matched, KREP_FORM_BYTES, cells, stream, error);
         least = matched;
     }
     platform_cell_released(code, platform_place_g_program_owner);
@@ -1003,9 +1009,9 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
 int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                       CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
-    return entry_lattice_encoded(lanes, NULL, extent, planes, cells, stream, floors, error);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = EMBED_SIZEOF(*stream), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = EMBED_SIZEOF(stream->extent));
+    return entry_lattice_encoded(lanes, EMBED_NULL, extent, planes, cells, stream, floors, error);
 }
 
 // The keys sorted by a pass for each 16-bit word, the least first, through `spare` and `counts` (65,537 counts). Each
@@ -1016,7 +1022,7 @@ static void entry_rank_sorted(unsigned long long *keys, unsigned long long *spar
     for (unsigned int pass = 0u; pass < planes; pass += 1u)
     {
         const unsigned int shift = 16u * pass;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = 65537u * sizeof(unsigned long long), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = 65537u * EMBED_SIZEOF(unsigned long long), .val = 0);
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
             counts[((keys[at] >> shift) & 0xFFFFULL) + 1ULL] += 1ULL;
@@ -1032,7 +1038,7 @@ static void entry_rank_sorted(unsigned long long *keys, unsigned long long *spar
             counts[word] += 1ULL;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = spare,
-                   .bytes = (embed_word)count * sizeof(unsigned long long));
+                   .bytes = (embed_word)count * EMBED_SIZEOF(unsigned long long));
     }
 }
 
@@ -1068,21 +1074,22 @@ static int entry_ranks_joined(const EngineStream *ranks, const EngineStream *tab
     compression_cells_release(cells);
     // The cells last past this call until compression_cells_release, as the coder's own do: the persistent tier
     cells->offsets =
-        (unsigned long long *)platform_cell_cleared((embed_word)(chunks + 1ULL), sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)(chunks + 1ULL), EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     cells->stream =
-        (unsigned int *)platform_cell_cleared((embed_word)(rank_limbs + table_limbs + 1ULL), sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)(rank_limbs + table_limbs + 1ULL), EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    cells->offsets_room = (cells->offsets != NULL) ? (chunks + 1ULL) : 0ULL;
-    cells->stream_room = (cells->stream != NULL) ? (rank_limbs + table_limbs + 1ULL) : 0ULL;
-    if (ENGINE_CHECK((cells->offsets != NULL) && (cells->stream != NULL), cells, error, ENGINE_ERROR_RESOURCE) == 0)
+    cells->offsets_room = (cells->offsets != EMBED_NULL) ? (chunks + 1ULL) : 0ULL;
+    cells->stream_room = (cells->stream != EMBED_NULL) ? (rank_limbs + table_limbs + 1ULL) : 0ULL;
+    if (ENGINE_CHECK((cells->offsets != EMBED_NULL) && (cells->stream != EMBED_NULL), cells, error,
+                     ENGINE_ERROR_RESOURCE) == 0)
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cells->stream, .src = ranks->stream,
-               .bytes = (embed_word)rank_limbs * sizeof(unsigned int));
+               .bytes = (embed_word)rank_limbs * EMBED_SIZEOF(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &cells->stream[rank_limbs], .src = table->stream,
-               .bytes = (embed_word)table_limbs * sizeof(unsigned int));
+               .bytes = (embed_word)table_limbs * EMBED_SIZEOF(unsigned int));
     for (unsigned long long chunk = 0ULL; chunk < chunks; chunk += 1ULL)
     {
         cells->offsets[chunk] = chunk * KREP_CRYSTAL_CHUNK_BITS;
@@ -1098,7 +1105,7 @@ static int entry_ranks_joined(const EngineStream *ranks, const EngineStream *tab
 int entry_ranks_keyed(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
                       EntryRankKeys *keys, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = keys, .bytes = sizeof(*keys), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = keys, .bytes = EMBED_SIZEOF(*keys), .val = 0);
     const unsigned int planes = entry_parent_planes(element);
     const unsigned long long count = entry_lanes(extent) / planes;
     const unsigned long long sign = 1ULL << ((16u * planes) - 1u);
@@ -1112,13 +1119,13 @@ int entry_ranks_keyed(const unsigned short *lanes, const unsigned long long exte
     // The keys last until entry_ranks_released, within the caller's call: the temporary tier. The spare and the counts
     // lie above them and go back first
     unsigned long long *const sorted = (unsigned long long *)platform_cell_taken(
-        (embed_word)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const spare = (unsigned long long *)platform_cell_taken(
-        (embed_word)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counts = (unsigned long long *)platform_cell_taken(
-        65537u * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int ok =
-        ENGINE_CHECK((sorted != NULL) && (spare != NULL) && (counts != NULL), &sorted, error, ENGINE_ERROR_RESOURCE);
+        65537u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ok = ENGINE_CHECK((sorted != EMBED_NULL) && (spare != EMBED_NULL) && (counts != EMBED_NULL), &sorted,
+                                error, ENGINE_ERROR_RESOURCE);
     unsigned long long distinct = 0ULL;
     if (ok)
     {
@@ -1155,7 +1162,7 @@ int entry_ranks_keyed(const unsigned short *lanes, const unsigned long long exte
 void entry_ranks_released(EntryRankKeys *keys)
 {
     platform_cell_released(keys->keys, platform_place_g_program_owner);
-    keys->keys = NULL;
+    keys->keys = EMBED_NULL;
     keys->count = 0ULL;
 }
 
@@ -1171,15 +1178,15 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
                        const EntryRankKeys *keys, CompressionCells *cells, EngineStream *stream, unsigned int *floors,
                        EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = EMBED_SIZEOF(*stream), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = EMBED_SIZEOF(stream->extent));
     const unsigned int planes = entry_parent_planes(element);
     const unsigned long long count = entry_lanes(extent) / planes;
     const unsigned long long sign = 1ULL << ((16u * planes) - 1u);
     const int floats = (KREP_PARENT_ELEMENT_TYPE(element) == ENGINE_ELEMENT_FLOAT);
     const unsigned long long distinct = keys->count;
-    if (ENGINE_CHECK((planes >= 2u) && (count != 0ULL) && ((extent[0] % planes) == 0ULL) && (keys->keys != NULL) &&
-                         (distinct != 0ULL) && (distinct <= KREP_RANKS_MOST),
+    if (ENGINE_CHECK((planes >= 2u) && (count != 0ULL) && ((extent[0] % planes) == 0ULL) &&
+                         (keys->keys != EMBED_NULL) && (distinct != 0ULL) && (distinct <= KREP_RANKS_MOST),
                      keys, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return 0;
@@ -1187,8 +1194,8 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     const unsigned long long ranks_begun = platform_clock_ns();
     // the ranks and then the table's words go back before the call returns: the temporary tier
     unsigned short *const ranks = (unsigned short *)platform_cell_taken(
-        (embed_word)count * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK(ranks != NULL, &ranks, error, ENGINE_ERROR_RESOURCE);
+        (embed_word)count * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK(ranks != EMBED_NULL, &ranks, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; ok && (at < count); at += 1ULL)
     {
         ranks[at] = entry_rank_of(keys->keys, distinct,
@@ -1196,7 +1203,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     }
     const unsigned long long rank_extent[4] = {extent[0] / planes, extent[1], extent[2], extent[3]};
     CompressionCells rank_cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rank_cells, .bytes = sizeof(rank_cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rank_cells, .bytes = EMBED_SIZEOF(rank_cells), .val = 0);
     EngineStream rank_stream;
     entry_phase_timed(ENTRY_PHASE_RANKS, ranks_begun);
     ok = ok && entry_iapx_encode(ranks, rank_extent, 1u, &rank_cells, &rank_stream, floors, error);
@@ -1205,9 +1212,10 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     const unsigned long long table_begun = platform_clock_ns();
     const unsigned long long side = entry_rank_side(distinct);
     const unsigned long long square = side * side;
-    unsigned short *const words = (unsigned short *)platform_cell_cleared(
-        (embed_word)(planes * square), sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && ENGINE_CHECK(words != NULL, &words, error, ENGINE_ERROR_RESOURCE);
+    unsigned short *const words =
+        (unsigned short *)platform_cell_cleared((embed_word)(planes * square), EMBED_SIZEOF(unsigned short),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && ENGINE_CHECK(words != EMBED_NULL, &words, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; ok && (at < distinct); at += 1ULL)
     {
         const unsigned long long step = (at == 0ULL) ? keys->keys[0] : (keys->keys[at] - keys->keys[at - 1ULL]);
@@ -1218,7 +1226,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     }
     const unsigned long long table_extent[4] = {planes, 1ULL, side, side};
     CompressionCells table_cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &table_cells, .bytes = sizeof(table_cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &table_cells, .bytes = EMBED_SIZEOF(table_cells), .val = 0);
     EngineStream table_stream;
     unsigned int table_floors = 0u;
     entry_phase_timed(ENTRY_PHASE_RANKS, table_begun);
@@ -1235,20 +1243,20 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
 long engine_lattice_bits(const int *values, const unsigned long long extent[4], unsigned long long *bits,
                          EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENGINE_ERROR;
     }
-    const unsigned long long lanes = (extent != NULL) ? entry_lanes(extent) : 0ULL;
+    const unsigned long long lanes = (extent != EMBED_NULL) ? entry_lanes(extent) : 0ULL;
     unsigned int floors = 0u;
     // The call keeps the bits alone, and so its cells go back before it returns
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     EngineStream stream;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
-    const int ok =
-        ENGINE_CHECK((values != NULL) && (bits != NULL) && (lanes != 0ULL), &values, error, ENGINE_ERROR_REQUEST) &&
-        entry_lattice_encoded(NULL, values, extent, 1u, &cells, &stream, &floors, error);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = EMBED_SIZEOF(stream), .val = 0);
+    const int ok = ENGINE_CHECK((values != EMBED_NULL) && (bits != EMBED_NULL) && (lanes != 0ULL), &values, error,
+                                ENGINE_ERROR_REQUEST) &&
+                   entry_lattice_encoded(EMBED_NULL, values, extent, 1u, &cells, &stream, &floors, error);
     compression_cells_release(&cells);
     if (ok != 0)
     {

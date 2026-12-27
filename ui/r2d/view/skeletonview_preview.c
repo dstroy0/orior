@@ -245,7 +245,7 @@ static void preview_slider_draw(const SkeletonviewCtx *args)
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
     const float value = preview->sliders[preview->track][args->at];
     char text[32];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, s_preview_sliders[args->at]);
     mmgr_line_put(&line, " ");
     const embed_word word = line.at;

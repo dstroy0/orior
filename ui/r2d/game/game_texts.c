@@ -35,8 +35,8 @@ static unsigned long long texts_beside(const char *root, const char *path, const
 int game_texts_key(const GameTextsCfg *args)
 {
     char full[PATH_MAX_LEN];
-    if ((args->root == NULL) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                            .path = args->path, .full = full, .capacity = sizeof(full)))
+    if ((args->root == EMBED_NULL) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
+                                                  .path = args->path, .full = full, .capacity = EMBED_SIZEOF(full)))
     {
         return 0;
     }
@@ -59,9 +59,9 @@ int game_texts_opened(const GameTextsCfg *args)
     {
         return 1;
     }
-    const embed_word head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
+    const embed_word head = EMBED_SIZEOF(R2D_TEXT_KEY_HEAD) - 1u;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     char opened[NAME_MAX_LEN];
     return EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = args->root, .path = args->key_out + head, .key_out = opened,
                       .err_msg = &err_msg);
@@ -93,7 +93,7 @@ static unsigned long long texts_beside(const char *root, const char *path, const
 // that the play reads them. A kept refusal `refused` gives the serial of the file of the refusal alone
 void game_texts_serials(const GameTextsCfg *args, GameTextsSerials *serials)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = serials, .val = 0, .bytes = sizeof(*serials));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = serials, .val = 0, .bytes = EMBED_SIZEOF(*serials));
     if (args->refused[0] != '\0')
     {
         serials->refused = texts_serial(args->root, args->refused);

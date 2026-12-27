@@ -19,7 +19,7 @@ EMBED_INLINE int name_same(const RegexpReader *reader, const RegexpName *one, co
     return (one->length == other->length) &&
            (memor.cmp(&(MemoriaCfg){.src = &reader->characters[one->from],
                                     .other = &reader->characters[other->from],
-                                    .bytes = one->length * sizeof(reader->characters[0])}) == 0);
+                                    .bytes = one->length * EMBED_SIZEOF(reader->characters[0])}) == 0);
 }
 
 int regexp_name_read(const RegexpReadNameCtx *args)

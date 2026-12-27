@@ -73,10 +73,10 @@ int servers_hover(const ServersPathOutCfg *args)
 {
     // what the server answers, read into a tree of this call
     ServersReadState quick_record;
-    memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = sizeof(quick_record)});
+    memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = EMBED_SIZEOF(quick_record)});
     ServersReadState *const quick = &quick_record;
     Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         return 1;
     }
@@ -84,7 +84,7 @@ int servers_hover(const ServersPathOutCfg *args)
     int requested = 0;
     const unsigned int root = EMBED_CALL(request_read, ServersRequestCtx, .server = server, .read_state = quick,
                                          .method = "textDocument/hover", .path = args->path, .line = args->line,
-                                         .col = args->col, .added = NULL, .wait = SERVERS_REQUEST_TIMEOUT_MS,
+                                         .col = args->col, .added = EMBED_NULL, .wait = SERVERS_REQUEST_TIMEOUT_MS,
                                          .requested = &requested, .err_msg = args->err_msg);
     if (requested)
     {
@@ -109,12 +109,12 @@ int servers_hover(const ServersPathOutCfg *args)
     }
     g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&quick->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return requested;
 }
 
-// the completions read into one cell of `owner`, each text ended by a 0: the cell, or NULL where the cells cannot meet
-// it
+// the completions read into one cell of `owner`, each text ended by a 0: the cell, or EMBED_NULL where the cells cannot
+// meet it
 EMBED_INLINE ServerItems *request_items_alloc(const ServersRequestCtx *args)
 {
     unsigned long long bytes = 0ULL;
@@ -125,10 +125,10 @@ EMBED_INLINE ServerItems *request_items_alloc(const ServersRequestCtx *args)
                  cellul.len(&(CatenaFinitaCfg){.src = one->type, .cap = POOL_BYTES}) + 1ULL;
     }
     ServerItems *const items = g_platform_guard->temporary_buf_alloc(
-        sizeof(*items) + (args->items_found->count * sizeof(ServerItem)) + bytes, args->owner);
-    if (items == NULL)
+        EMBED_SIZEOF(*items) + (args->items_found->count * EMBED_SIZEOF(ServerItem)) + bytes, args->owner);
+    if (items == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     items->count = args->items_found->count;
     items->item = (ServerItem *)(void *)(items + 1);
@@ -192,17 +192,17 @@ EMBED_INLINE void request_tree_complete(const ServersRequestCtx *args)
     servers_tree_read(&servers_tree);
     const char *const tree = servers_tree.checked_root;
     char own[PATH_MAX_LEN];
-    VerbaLinea own_line = {own, sizeof(own), 0ULL};
+    VerbaLinea own_line = {own, EMBED_SIZEOF(own), 0ULL};
     EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = tree, .path = path,
                .out = &own_line);
     unsigned long long size = 0ULL;
     char *const text = (mmgr_line_finish(&own_line) != 0ULL)
                            ? EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
                                         .path = path, .size_pointer = &size)
-                           : NULL;
+                           : EMBED_NULL;
     char quiet[256];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
-    if (text != NULL)
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
+    if (text != EMBED_NULL)
     {
         (void)EMBED_CALL(symbols_path_text_size.complete, SymbolsPathTextSizeCfg, .path = own, .text = text,
                          .size = size, .line = line, .col = col, .each_declared = request_tree_item,
@@ -215,13 +215,13 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
 {
     // what the server answers, read into a tree of this call
     ServersReadState quick_record;
-    memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = sizeof(quick_record)});
+    memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = EMBED_SIZEOF(quick_record)});
     ServersReadState *const quick = &quick_record;
     // the completions that the ask gathers, a cell of the temporary tier of this call
-    Completions *const items_found = g_platform_guard->temporary_buf_alloc(sizeof(*items_found), g_servers_owner);
-    if (items_found == NULL)
+    Completions *const items_found = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*items_found), g_servers_owner);
+    if (items_found == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *path = args->path;
     unsigned int line = args->line;
@@ -242,13 +242,13 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
         unsigned long long size = 0ULL;
         char *const text = (root[0] != '\0') ? EMBED_CALL(servers_path_size_type_internal.text_alloc,
                                                           ServersPathSizeTypeCtx, .path = path, .size_pointer = &size)
-                                             : NULL;
-        if ((text != NULL) && (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u))
+                                             : EMBED_NULL;
+        if ((text != EMBED_NULL) && (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u))
         {
             EMBED_CALL(cli_builds_path.build_complete, CliBuildsPathCfg, .root = root, .path = path, .text = text,
                        .size = size, .line = line, .col = col, .items = items_found);
         }
-        else if (text != NULL)
+        else if (text != EMBED_NULL)
         {
             EMBED_CALL(cli_schema_line.complete, CliSchemaLineCfg, .path = path, .text = text, .size = size,
                        .line = line, .col = col, .items = items_found);
@@ -257,7 +257,7 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
     }
     Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = path);
     int requested = 1;
-    if (server != NULL)
+    if (server != EMBED_NULL)
     {
         const unsigned long long before = args->err_msg->at;
         const unsigned int root = EMBED_CALL(
@@ -287,10 +287,10 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
     }
     ServerItems *const answered =
         requested ? EMBED_CALL(request_items_alloc, ServersRequestCtx, .items_found = items_found, .owner = args->owner)
-                  : NULL;
+                  : EMBED_NULL;
     g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&quick->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(items_found, g_servers_owner);
     return answered;
 }
@@ -299,10 +299,10 @@ int servers_signature_read(const ServersAskCfg *args)
 {
     // what the server answers, read into a tree of this call
     ServersReadState quick_record;
-    memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = sizeof(quick_record)});
+    memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = EMBED_SIZEOF(quick_record)});
     ServersReadState *const quick = &quick_record;
     Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         return 0;
     }
@@ -310,12 +310,12 @@ int servers_signature_read(const ServersAskCfg *args)
     int requested = 0;
     const unsigned int root = EMBED_CALL(request_read, ServersRequestCtx, .server = server, .read_state = quick,
                                          .method = "textDocument/signatureHelp", .path = args->path, .line = args->line,
-                                         .col = args->col, .added = NULL, .wait = SERVERS_REQUEST_TIMEOUT_MS,
+                                         .col = args->col, .added = EMBED_NULL, .wait = SERVERS_REQUEST_TIMEOUT_MS,
                                          .requested = &requested, .err_msg = args->err_msg);
     const int written = requested && EMBED_CALL(servers_json_out_help_internal.signature_get, ServersJsonOutHelpCtx,
                                                 .json = &quick->json, .help = root, .store = args->store);
     g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&quick->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return written;
 }

@@ -92,30 +92,31 @@ static void kdm_costs_read(const char *path)
     for (unsigned int at = 0u; (at < s_file.lines) && (s_cost_row_count < KDM_ROWS); at += 1u)
     {
         const char *const line = kfile_lines_line(&s_file, &walk, at);
-        if ((line == NULL) || !kdm_row_read(line, &s_row) ||
+        if ((line == EMBED_NULL) || !kdm_row_read(line, &s_row) ||
             (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_row.chain, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
-             sizeof(s_cost_rows[0].text)))
+             EMBED_SIZEOF(s_cost_rows[0].text)))
         {
             continue;
         }
         KdmCostRow *const row = &s_cost_rows[s_cost_row_count];
         {
-            VerbaLinea buffer_line = mmgr_line_over(row->text, sizeof(row->text));
+            VerbaLinea buffer_line = mmgr_line_over(row->text, EMBED_SIZEOF(row->text));
             mmgr_line_put(&buffer_line, s_row.chain);
             (void)mmgr_line_finish(&buffer_line);
         }
         row->runs = s_row.runs;
         // the code does not carry a cost that is not an exact rational of decimal digits. It refuses the cost, and
         // the row reads as never timed
-        if ((kdm_exact_text(s_row.cost) == 0) || (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_row.cost,
-                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR) >= sizeof(row->cost)))
+        if ((kdm_exact_text(s_row.cost) == 0) ||
+            (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_row.cost, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
+             EMBED_SIZEOF(row->cost)))
         {
             row->runs = 0u;
             row->cost[0] = '\0';
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(row->cost, sizeof(row->cost));
+            VerbaLinea buffer_line = mmgr_line_over(row->cost, EMBED_SIZEOF(row->cost));
             mmgr_line_put(&buffer_line, s_row.cost);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -124,7 +125,7 @@ static void kdm_costs_read(const char *path)
     kfile_lines_walk_end(&walk);
 }
 
-// the row `text` was in the last time, or NULL where nothing timed it
+// the row `text` was in the last time, or EMBED_NULL where nothing timed it
 static const KdmCostRow *kdm_cost(const char *text)
 {
     for (unsigned int at = 0u; at < s_cost_row_count; at += 1u)
@@ -136,7 +137,7 @@ static const KdmCostRow *kdm_cost(const char *text)
             return &s_cost_rows[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the cases of `anchor`, into `cases`; the count found
@@ -178,15 +179,15 @@ static embed_word s_section_at;
 // `text` written after what the section contains
 static void section_text(const char *text)
 {
-    s_section_at = verba_textus.put(
-        &(VerbaTextusCfg){.out = s_section_bytes, .cap = sizeof(s_section_bytes), .at = s_section_at, .text = text});
+    s_section_at = verba_textus.put(&(VerbaTextusCfg){
+        .out = s_section_bytes, .cap = EMBED_SIZEOF(s_section_bytes), .at = s_section_at, .text = text});
 }
 
 // `value` written in base ten after what the section contains
 static void section_number(unsigned long long value)
 {
-    s_section_at = verba_numerus.u64(
-        &(VerbaNumerusCfg){.out = s_section_bytes, .cap = sizeof(s_section_bytes), .at = s_section_at, .val = value});
+    s_section_at = verba_numerus.u64(&(VerbaNumerusCfg){
+        .out = s_section_bytes, .cap = EMBED_SIZEOF(s_section_bytes), .at = s_section_at, .val = value});
 }
 
 int program_main(int count, char **word)
@@ -253,7 +254,7 @@ int program_main(int count, char **word)
         unsigned int distinct = 0u;
         for (unsigned int at = 0u; at < chains; at += 1u)
         {
-            chain_text(&set.chain[at], text, sizeof(text));
+            chain_text(&set.chain[at], text, EMBED_SIZEOF(text));
             unsigned int seen = 0u;
             while ((seen < distinct) &&
                    (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_written[seen], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -265,10 +266,10 @@ int program_main(int count, char **word)
             {
                 continue;
             }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_written[distinct], .src = text, .bytes = sizeof(text));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_written[distinct], .src = text, .bytes = EMBED_SIZEOF(text));
             distinct += 1u;
             const KdmCostRow *const cost_row = kdm_cost(text);
-            if (cost_row == NULL)
+            if (cost_row == EMBED_NULL)
             {
                 section_text(s_anchor_text[anchor]);
                 section_text("\t");
@@ -301,9 +302,9 @@ int program_main(int count, char **word)
             section_text("\t0\t-\t-\t0\n");
         }
     }
-    const char **lines = NULL;
+    const char **lines = EMBED_NULL;
     unsigned int line_count = 0u;
-    const int put = verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_section_bytes), .at = s_section_at}) &&
+    const int put = verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_section_bytes), .at = s_section_at}) &&
                     kfile_lines_cut(s_section_bytes, s_section_at, &lines, &line_count) &&
                     kdm_section_written(&s_file, part, lines, line_count) && kdm_write(&s_file, word[2]);
     platform_cell_released(lines, platform_place_g_program_owner);

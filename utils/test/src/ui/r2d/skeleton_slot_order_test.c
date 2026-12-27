@@ -208,8 +208,8 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(1u << 26u);
-    text_used(orders_used, s_text, sizeof(s_text) - 1u);
-    text_used(separates_used, s_text, sizeof(s_text) - 1u);
-    text_used(folders_used, s_folders, sizeof(s_folders) - 1u);
+    text_used(orders_used, s_text, EMBED_SIZEOF(s_text) - 1u);
+    text_used(separates_used, s_text, EMBED_SIZEOF(s_text) - 1u);
+    text_used(folders_used, s_folders, EMBED_SIZEOF(s_folders) - 1u);
     return cli_on_check();
 }

@@ -22,8 +22,10 @@
 #include "window.h"
 #include "window_floated.h"
 
-EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= VIEW_EVENT_SEGMENT, "a CliViewEvent fits one segment of the event ring");
-EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= VIEW_ORDER_SEGMENT, "a CliViewOrder fits one segment of the order ring");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(CliViewEvent) <= VIEW_EVENT_SEGMENT,
+                    "a CliViewEvent fits one segment of the event ring");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(CliViewOrder) <= VIEW_ORDER_SEGMENT,
+                    "a CliViewOrder fits one segment of the order ring");
 
 // A surface's maps on their way over. The view's thread pushes a map on the ticket ring each frame, and the system's
 // thread pops them off in order. Its entries are a run of the view's part of the rings block. Then the stamp of the
@@ -202,7 +204,7 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
         return;
     }
     char wakes[512];
-    VerbaLinea line = {wakes, sizeof(wakes), 0u, NULL, NULL, 0u};
+    VerbaLinea line = {wakes, EMBED_SIZEOF(wakes), 0u, EMBED_NULL, EMBED_NULL, 0u};
     // a line with passes and no frame divides the means by 1
     if ((frame_telemetry->frames != 0ULL) || (frame_telemetry->passes != 0ULL))
     {
@@ -248,7 +250,7 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
     if ((line.at != 0u) && mmgr_line_ok(&line))
     {
         char woken[ERR_MSG_MAX_LEN];
-        VerbaLinea named = {woken, sizeof(woken), 0u, NULL, NULL, 0u};
+        VerbaLinea named = {woken, EMBED_SIZEOF(woken), 0u, EMBED_NULL, EMBED_NULL, 0u};
         mmgr_line_put(&named, "wakes");
         mmgr_line_put_n(&named, wakes, line.at);
         mmgr_line_ch(&named, '\n');
@@ -282,7 +284,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
     embed_word stamp = 0u;
     while (ticket_order_pushed(&transfer->ring, transfer->taken, &stamp))
     {
-        void *job = NULL;
+        void *job = EMBED_NULL;
         embed_u64 seen = 0u;
         if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_view.hits_turnstiles, address,
                         &transfer->ring, stamp, &job, &seen))
@@ -291,7 +293,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
         }
         const ViewHits *const map = job;
         Rect *const rects = transfer->retained->client;
-        memor.cpy(&(MemoriaCfg){.dst = rects, .src = map->client, .bytes = WINDOW_HIT_CLIENTS * sizeof(Rect)});
+        memor.cpy(&(MemoriaCfg){.dst = rects, .src = map->client, .bytes = WINDOW_HIT_CLIENTS * EMBED_SIZEOF(Rect)});
         *transfer->retained = *map;
         transfer->retained->client = rects;
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_view.hits_turnstiles,
@@ -302,8 +304,8 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
                       .y = args->y);
 }
 
-// On the view's thread: the buffer of the next map of `surface`, with its ticket's entry granted. NULL where every
-// entry is in flight, and the frame goes with no new map
+// On the view's thread: the buffer of the next map of `surface`, with its ticket's entry granted. EMBED_NULL where
+// every entry is in flight, and the frame goes with no new map
 static ViewHits *view_hits_next(const ViewThreadCtx *args)
 {
     CliViewHitsTransfer *const transfer = &s_view.hits[args->surface];
@@ -313,7 +315,7 @@ static ViewHits *view_hits_next(const ViewThreadCtx *args)
     if (!EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_view.hits_turnstiles,
                     (embed_atomic_uptr_value)(embed_word)transfer, &transfer->ring, stamp, &seen))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     transfer->granted = stamp;
     return &transfer->buffer[transfer->ticket & (VIEW_HITS_SLOTS - 1u)];
@@ -350,7 +352,7 @@ void cli_view_event(const CliViewThreadCfg *args)
     }
     else
     {
-        bytes = NULL;
+        bytes = EMBED_NULL;
     }
     unsigned long long length;
     if (keyed)
@@ -791,10 +793,10 @@ static void view_preferences_follow(void)
     {
         EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = window);
         const Raster *const preferences_raster = EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg);
-        if (preferences_raster->pixels != NULL)
+        if (preferences_raster->pixels != EMBED_NULL)
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_PREFERENCES);
-            if (map != NULL)
+            if (map != EMBED_NULL)
             {
                 EMBED_CALL(gui_window_table.preferences_hits, GuiWindowHitsCfg, .window = window, .hits = map);
                 EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_PREFERENCES);
@@ -845,10 +847,10 @@ static void view_dialog_follow(void)
     if (s_view.dialog_opened && dialog->pending && !s_view.presenting_dialog)
     {
         EMBED_CALL(gui_window_dialog_table.draw, DialogWindowCfg, .palette = window->palette);
-        if (dialog->raster.pixels != NULL)
+        if (dialog->raster.pixels != EMBED_NULL)
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_DIALOG);
-            if (map != NULL)
+            if (map != EMBED_NULL)
             {
                 EMBED_CALL(gui_window_dialog_table.hits, DialogWindowCfg, .hits = map);
                 EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_DIALOG);
@@ -904,10 +906,10 @@ static void view_floated_follow(void)
     {
         EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = window);
         const Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
-        if ((raster->pixels != NULL) && (raster->width != 0u))
+        if ((raster->pixels != EMBED_NULL) && (raster->width != 0u))
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_FLOATED);
-            if (map != NULL)
+            if (map != EMBED_NULL)
             {
                 EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = window, .hits = map);
                 EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_FLOATED);
@@ -940,7 +942,7 @@ static void view_part_order(const ViewThreadCtx *args)
     const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT_PART,
                                 .surface = VIEW_MAIN,
                                 .part = args->part,
-                                .raster = *((window->displayed != NULL) ? window->displayed : window->raster),
+                                .raster = *((window->displayed != EMBED_NULL) ? window->displayed : window->raster),
                                 .border_active = window->palette->signal,
                                 .border_inactive = window->palette->line};
     s_view.presenting_main = EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order);
@@ -967,12 +969,12 @@ static void view_frame(void)
                                             : s_frame_telemetry.draw_max_us;
         s_frame_telemetry.ordered_at_us = drawn_us;
         EMBED_CALL(view_frame_telemetry_log, ViewThreadCtx, .now_us = drawn_us);
-        if (window->raster->pixels == NULL)
+        if (window->raster->pixels == EMBED_NULL)
         {
             return;
         }
         ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_MAIN);
-        if (map != NULL)
+        if (map != EMBED_NULL)
         {
             EMBED_CALL(gui_window_table.hits, GuiWindowHitsCfg, .window = window, .hits = map);
             EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_MAIN);
@@ -1327,10 +1329,10 @@ static void view_run(void *context)
         (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_view.wake, .seen = seen,
                          .milliseconds_u64 = wait_ms);
     }
-    s_view.icon_small.pixels = NULL;
+    s_view.icon_small.pixels = EMBED_NULL;
     s_view.icon_small.width = 0u;
     s_view.icon_small.height = 0u;
-    s_view.icon_large.pixels = NULL;
+    s_view.icon_large.pixels = EMBED_NULL;
     s_view.icon_large.width = 0u;
     s_view.icon_large.height = 0u;
     EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = window);
@@ -1351,7 +1353,7 @@ static int view_cell_init(void)
 {
     const embed_word event_bytes = (embed_word)VIEW_EVENTS * VIEW_EVENT_SEGMENT;
     const embed_word order_bytes = (embed_word)VIEW_ORDERS * VIEW_ORDER_SEGMENT;
-    const embed_word map_bytes = sizeof(ViewHits) + (WINDOW_HIT_CLIENTS * sizeof(Rect));
+    const embed_word map_bytes = EMBED_SIZEOF(ViewHits) + (WINDOW_HIT_CLIENTS * EMBED_SIZEOF(Rect));
     // a surface's maps: one an entry of its ring, and the one the system's thread retains
     const embed_word maps_each = (embed_word)VIEW_HITS_SLOTS + 1u;
     const embed_word maps_bytes = (embed_word)VIEW_SURFACES * maps_each * map_bytes;
@@ -1376,10 +1378,10 @@ static int view_cell_init(void)
     // the map rings' entries after the rectangles, each surface's run of them zeros as the view begins
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(rects + ((embed_word)VIEW_SURFACES * maps_each * WINDOW_HIT_CLIENTS));
-    memor.set(
-        &(MemoriaCfg){.dst = slots,
-                      .val = 0,
-                      .bytes = (unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS * sizeof(EmbedTicketRingSlot)});
+    memor.set(&(MemoriaCfg){.dst = slots,
+                            .val = 0,
+                            .bytes = (unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS *
+                                     EMBED_SIZEOF(EmbedTicketRingSlot)});
     for (unsigned int surface = 0u; surface < VIEW_SURFACES; surface += 1u)
     {
         CliViewHitsTransfer *const transfer = &s_view.hits[surface];
@@ -1399,7 +1401,7 @@ static int view_cell_init(void)
 
 int cli_view_begin(const CliViewBeginCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_view, .val = 0, .bytes = sizeof(s_view)});
+    memor.set(&(MemoriaCfg){.dst = &s_view, .val = 0, .bytes = EMBED_SIZEOF(s_view)});
     s_view.woken = args->woken;
     s_view.context = args->context;
     s_view.frame_ms = VIEW_FRAME_MS;
@@ -1416,7 +1418,7 @@ int cli_view_begin(const CliViewBeginCfg *args)
     command_line_tree_begin(view_woken);
     EMBED_CALL(gui_window_table.start, GuiWindowCfg, .window = &s_view.window, .woken = view_woken);
     s_view.thread.run = view_run;
-    s_view.thread.context = NULL;
+    s_view.thread.context = EMBED_NULL;
     s_view.thread.priority = PLATFORM_PRIORITY_WORK;
     (void)EMBED_ATOMIC_ADD_32(&s_view.running, 1u);
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_view.thread))
@@ -1446,5 +1448,5 @@ void cli_view_end(void)
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_view.ended, .seen = seen);
     }
     command_line_tree_end();
-    s_view.cell = NULL;
+    s_view.cell = EMBED_NULL;
 }

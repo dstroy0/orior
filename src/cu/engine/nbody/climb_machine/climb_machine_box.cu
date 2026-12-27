@@ -16,14 +16,14 @@ void machine_box_release(ClimbMachine *machine)
     platform_cell_released(machine->box_entry_first, platform_place_g_program_owner);
     platform_cell_released(machine->box_target, platform_place_g_program_owner);
     platform_cell_released(machine->box_count, platform_place_g_program_owner);
-    machine->box_earlier = NULL;
-    machine->box_later = NULL;
-    machine->box_leaf = NULL;
-    machine->box_cell_first = NULL;
-    machine->box_cell_shift = NULL;
-    machine->box_entry_first = NULL;
-    machine->box_target = NULL;
-    machine->box_count = NULL;
+    machine->box_earlier = EMBED_NULL;
+    machine->box_later = EMBED_NULL;
+    machine->box_leaf = EMBED_NULL;
+    machine->box_cell_first = EMBED_NULL;
+    machine->box_cell_shift = EMBED_NULL;
+    machine->box_entry_first = EMBED_NULL;
+    machine->box_target = EMBED_NULL;
+    machine->box_count = EMBED_NULL;
 }
 
 static int machine_box_piece_order(const void *left, const void *right)
@@ -43,8 +43,8 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
         widest = (size > widest) ? size : widest;
     }
     MachineBoxPiece *const pieces = (MachineBoxPiece *)platform_cell_taken(
-        (widest + 1u) * sizeof(MachineBoxPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (pieces == NULL)
+        (widest + 1u) * EMBED_SIZEOF(MachineBoxPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (pieces == EMBED_NULL)
     {
         return 0;
     }
@@ -76,10 +76,10 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
         }
         {
             // the room of the sort, on the temporary tier, which goes back as the sort ends
-            void *const sort_room =
-                platform_cell_taken((unsigned long long)(piece_count) * (unsigned long long)(sizeof(MachineBoxPiece)),
-                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pieces, .bytes = sizeof(MachineBoxPiece),
+            void *const sort_room = platform_cell_taken((unsigned long long)(piece_count) *
+                                                            (unsigned long long)(EMBED_SIZEOF(MachineBoxPiece)),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pieces, .bytes = EMBED_SIZEOF(MachineBoxPiece),
                              .scratch = sort_room, .count = piece_count, .order = machine_box_piece_order);
             platform_cell_released(sort_room, platform_place_g_program_owner);
         }
@@ -106,11 +106,11 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
 
 extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
 {
-    if ((machine == NULL) || (box == NULL))
+    if ((machine == EMBED_NULL) || (box == EMBED_NULL))
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .bytes = sizeof(*box), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .bytes = EMBED_SIZEOF(*box), .val = 0);
     machine_box_release(machine);
     const unsigned long long started = engine_clock_microseconds();
     unsigned int boxed = 0u;
@@ -128,30 +128,31 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     const embed_word cell_count = (cells <= 0x7FFFFFFFULL) ? (embed_word)cells : 0u;
     // the machine keeps the boxes until the next box or its close, across calls: the persistent tier
     machine->box_earlier = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->box_later = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_later = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->box_leaf = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+    machine->box_leaf = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     machine->box_cell_first = (unsigned int *)platform_cell_taken(
-        (capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    machine->box_cell_shift = (int *)platform_cell_taken((cell_count + 1u) * 3u * sizeof(int),
+        (capacity + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_cell_shift = (int *)platform_cell_taken((cell_count + 1u) * 3u * EMBED_SIZEOF(int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     machine->box_entry_first = (unsigned int *)platform_cell_taken(
-        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (cell_count + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     // the climber of each box and the counts of each cell end with this call: the temporary tier
     unsigned int *const climber_of_box = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const cell_climber = (unsigned int *)platform_cell_taken(
-        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (cell_count + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const cell_total = (unsigned int *)platform_cell_taken(
-        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (cell_count + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const cell_raw = (unsigned int *)platform_cell_taken(
-        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (cells <= 0x7FFFFFFFULL) && (machine->box_earlier != NULL) && (machine->box_later != NULL) &&
-             (machine->box_leaf != NULL) && (machine->box_cell_first != NULL) && (machine->box_cell_shift != NULL) &&
-             (machine->box_entry_first != NULL) && (climber_of_box != NULL) && (cell_climber != NULL) &&
-             (cell_total != NULL) && (cell_raw != NULL);
+        (cell_count + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (cells <= 0x7FFFFFFFULL) && (machine->box_earlier != EMBED_NULL) && (machine->box_later != EMBED_NULL) &&
+             (machine->box_leaf != EMBED_NULL) && (machine->box_cell_first != EMBED_NULL) &&
+             (machine->box_cell_shift != EMBED_NULL) && (machine->box_entry_first != EMBED_NULL) &&
+             (climber_of_box != EMBED_NULL) && (cell_climber != EMBED_NULL) && (cell_total != EMBED_NULL) &&
+             (cell_raw != EMBED_NULL);
     unsigned int climber = 0u;
     unsigned int at = 0u;
     for (unsigned int pair = 0u; ok && (pair < machine->ran_count); pair += 1u)
@@ -199,21 +200,21 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
         machine->box_cell_first[boxed] = (unsigned int)cell_count;
     }
     MachineBoxCells device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
     // The scratch of the box is temporary cells of the pool of the device, every byte 0 at the take. The call gives
     // them back last first before it returns
     TesseraJobCells job_cells;
     tessera_job_cells_begun(&job_cells, CLIMB_MACHINE_PLACE);
-    const unsigned long long cell_words = ((unsigned long long)cell_count + 1ULL) * sizeof(unsigned int);
-    void *room[8] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    const unsigned long long cell_words = ((unsigned long long)cell_count + 1ULL) * EMBED_SIZEOF(unsigned int);
+    void *room[8] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const unsigned long long bytes[8] = {cell_words,
-                                         (unsigned long long)capacity * sizeof(unsigned int),
-                                         ((unsigned long long)cell_count + 1ULL) * 3ULL * sizeof(int),
+                                         (unsigned long long)capacity * EMBED_SIZEOF(unsigned int),
+                                         ((unsigned long long)cell_count + 1ULL) * 3ULL * EMBED_SIZEOF(int),
                                          cell_words,
                                          cell_words,
                                          cell_words,
                                          cell_words,
-                                         2ULL * sizeof(unsigned int)};
+                                         2ULL * EMBED_SIZEOF(unsigned int)};
     for (unsigned int which = 0u; ok && (which < 8u); which += 1u)
     {
         ok = tessera_job_cells_room(&job_cells, bytes[which], &room[which]);
@@ -227,15 +228,15 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     unsigned int *const device_cell_total = (unsigned int *)room[5];
     unsigned int *const device_cell_raw = (unsigned int *)room[6];
     unsigned int *const device_error = (unsigned int *)room[7];
-    unsigned int *device_target = NULL;
-    unsigned int *device_count = NULL;
+    unsigned int *device_target = EMBED_NULL;
+    unsigned int *device_count = EMBED_NULL;
     ok = ok &&
          tessera_job_crossed_into(device_cell_climber, cell_climber,
-                                  (unsigned long long)cell_count * sizeof(unsigned int)) &&
+                                  (unsigned long long)cell_count * EMBED_SIZEOF(unsigned int)) &&
          tessera_job_crossed_into(device_climber_of_box, climber_of_box,
-                                  (unsigned long long)boxed * sizeof(unsigned int)) &&
+                                  (unsigned long long)boxed * EMBED_SIZEOF(unsigned int)) &&
          tessera_job_crossed_into(device_cell_shift, machine->box_cell_shift,
-                                  (unsigned long long)cell_count * 3ULL * sizeof(int));
+                                  (unsigned long long)cell_count * 3ULL * EMBED_SIZEOF(int));
     device.cell_climber = device_cell_climber;
     device.climber_of_box = device_climber_of_box;
     device.cell_shift = device_cell_shift;
@@ -255,7 +256,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
                                machine->positive, machine->geometry);
         ok = machine_launched() && (platform_device_waited());
     }
-    const unsigned long long counted_bytes = (unsigned long long)cell_count * sizeof(unsigned int);
+    const unsigned long long counted_bytes = (unsigned long long)cell_count * EMBED_SIZEOF(unsigned int);
     ok = ok && tessera_job_crossed_out(machine->box_entry_first, device_cell_entries, counted_bytes) &&
          tessera_job_crossed_out(cell_total, device_cell_total, counted_bytes) &&
          tessera_job_crossed_out(cell_raw, device_cell_raw, counted_bytes);
@@ -274,17 +275,17 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     const embed_word entry_count = ok ? (embed_word)entries : 0u;
     // the machine keeps the entries of the boxes until the next box or its close, across calls: the persistent tier
     machine->box_target =
-        ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * EMBED_SIZEOF(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-           : NULL;
+           : EMBED_NULL;
     machine->box_count =
-        ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * EMBED_SIZEOF(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-           : NULL;
-    const unsigned long long entry_words = ((unsigned long long)entry_count + 1ULL) * sizeof(unsigned int);
-    void *target_cell = NULL;
-    void *count_cell = NULL;
-    ok = ok && (machine->box_target != NULL) && (machine->box_count != NULL) &&
+           : EMBED_NULL;
+    const unsigned long long entry_words = ((unsigned long long)entry_count + 1ULL) * EMBED_SIZEOF(unsigned int);
+    void *target_cell = EMBED_NULL;
+    void *count_cell = EMBED_NULL;
+    ok = ok && (machine->box_target != EMBED_NULL) && (machine->box_count != EMBED_NULL) &&
          tessera_job_cells_room(&job_cells, entry_words, &target_cell) &&
          tessera_job_cells_room(&job_cells, entry_words, &count_cell) &&
          tessera_job_crossed_into(device_entry_first, machine->box_entry_first, cell_words);
@@ -304,11 +305,11 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
         ok = machine_launched() && (platform_device_waited());
     }
     unsigned int error[2] = {0u, 0u};
-    const unsigned long long target_bytes = (unsigned long long)entry_count * sizeof(unsigned int);
+    const unsigned long long target_bytes = (unsigned long long)entry_count * EMBED_SIZEOF(unsigned int);
     ok = ok && tessera_job_crossed_out(machine->box_target, device_target, target_bytes) &&
          tessera_job_crossed_out(machine->box_count, device_count, target_bytes);
     const int counted =
-        (device_error != NULL) && tessera_job_crossed_out(error, device_error, 2ULL * sizeof(unsigned int));
+        (device_error != EMBED_NULL) && tessera_job_crossed_out(error, device_error, 2ULL * EMBED_SIZEOF(unsigned int));
     box->climbers = boxed;
     box->cells = (unsigned int)((cells <= 0xFFFFFFFFULL) ? cells : 0xFFFFFFFFULL);
     box->crowded = counted ? error[0] : 0u;

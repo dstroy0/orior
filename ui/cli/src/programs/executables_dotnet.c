@@ -66,7 +66,7 @@ EMBED_INLINE unsigned int cli_numbers(const ExecutablesDotnetCtx *args)
             (digits != 0ULL) && (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = part,
                                             .at = 0ULL, .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
         const unsigned long long value = number ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = part,
-                                                             .at = 0ULL, .size = digits, .end = NULL)
+                                                             .at = 0ULL, .size = digits, .end = EMBED_NULL)
                                                 : 0ULL;
         if (number && (value <= 0xffffffffULL))
         {
@@ -135,13 +135,13 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->framework, .name = "name"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     const char *const version =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->framework, .name = "version"),
-                   .length_pointer = NULL);
-    if ((name == NULL) || (version == NULL))
+                   .length_pointer = EMBED_NULL);
+    if ((name == EMBED_NULL) || (version == EMBED_NULL))
     {
         return;
     }
@@ -169,7 +169,7 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
     const char *base;
     if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                   .byte = '/') != NULL)
+                   .byte = '/') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -178,7 +178,7 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
     }
     else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                        .byte = '\\') != NULL)
+                        .byte = '\\') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -190,10 +190,10 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
         base = args->file;
     }
     char print_buf[PATH_MAX_LEN * (CLI_DOTNET_POSITIONS + 2u)];
-    VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
+    VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
     // the folders that the program looks in, as one list, then the sentence that names them
     char folders[PATH_MAX_LEN * CLI_DOTNET_POSITIONS];
-    VerbaLinea folders_line = {folders, sizeof(folders), 0ULL};
+    VerbaLinea folders_line = {folders, EMBED_SIZEOF(folders), 0ULL};
     for (unsigned int at = 0u; at < args->position_count; at += 1u)
     {
         mmgr_line_put(&folders_line, (at != 0u) ? ", " : "");
@@ -219,7 +219,7 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
     const char *base;
     if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                   .byte = '/') != NULL)
+                   .byte = '/') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -228,7 +228,7 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
     }
     else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                        .byte = '\\') != NULL)
+                        .byte = '\\') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -244,11 +244,11 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
             ? EMBED_CALL(text_byte.last, TextByteCfg, .text = base + 1,
                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = base + 1, .cap = POOL_BYTES}),
                          .byte = '.')
-            : NULL;
-    VerbaLinea named = {config, sizeof(config), 0ULL};
+            : EMBED_NULL;
+    VerbaLinea named = {config, EMBED_SIZEOF(config), 0ULL};
     mmgr_line_put_n(&named, args->file,
-                    (dot != NULL) ? (unsigned long long)(dot - args->file)
-                                  : cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
+                    (dot != EMBED_NULL) ? (unsigned long long)(dot - args->file)
+                                        : cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
     mmgr_line_put(&named, ".runtimeconfig.json");
     if (mmgr_line_finish(&named) == 0ULL)
     {
@@ -256,7 +256,7 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
     }
     Json json;
     char why[NAME_MAX_LEN];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json, .path = config,
                    .nodes_more = 0u, .text_more = 0ULL, .err_msg = &reason, .owner = g_executables_owner);
@@ -267,12 +267,12 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
                                                .object = options, .name = "includedFrameworks") == JSON_NONE))
             ? g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_DOTNET_POSITIONS * PATH_MAX_LEN,
                                                     g_executables_owner)
-            : NULL;
-    if (positions == NULL)
+            : EMBED_NULL;
+    if (positions == EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         return;
     }
     const unsigned int position_count = EMBED_CALL(cli_dotnet_positions, ExecutablesDotnetCtx, .positions = positions);
@@ -296,8 +296,8 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
     }
     g_platform_guard->buf_release(positions, g_executables_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // The tree's own code beside a spec, and what the call reports of the modules that it imports that PyInstaller did not
@@ -340,8 +340,8 @@ EMBED_INLINE int cli_is_own(const ExecutablesDotnetCtx *args)
     char path[PATH_MAX_LEN];
     char marked[PATH_MAX_LEN];
     EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = args->importer,
-               .length = top, .out = name, .capacity = sizeof(name));
-    VerbaLinea line = {name + top, sizeof(name) - top, 0ULL};
+               .length = top, .out = name, .capacity = EMBED_SIZEOF(name));
+    VerbaLinea line = {name + top, EMBED_SIZEOF(name) - top, 0ULL};
     mmgr_line_put(&line, ".py");
     mmgr_line_finish(&line);
     if (EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = folder,
@@ -379,12 +379,12 @@ static void cli_own_each(const EachModuleImportersCfg *args)
         const char *close = stop;
         close = start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = start,
                                    .at = (unsigned long long)(close - start), .set = ")");
-        const char *split = NULL;
+        const char *split = EMBED_NULL;
         for (const char *at = start; (at + 1) < close; at += 1)
         {
             split = ((at[0] == ' ') && (at[1] == '(')) ? at : split;
         }
-        if (split == NULL)
+        if (split == EMBED_NULL)
         {
             continue;
         }
@@ -417,7 +417,7 @@ static void cli_own_each(const EachModuleImportersCfg *args)
             displayed = ((name[at] == '/') || (name[at] == '\\')) ? (name + at + 1) : displayed;
         }
         char print_buf[PATH_MAX_LEN * 2u];
-        VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = "executables-dotnet.module-imported-missing",
                           .out = &line,
@@ -438,12 +438,12 @@ void executables_built_advice(const ExecutablesRootCfg *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->id,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}), .byte = ':');
     if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->id, .other = "executable/", .cap = POOL_BYTES})) ||
-        (colon == NULL) || (colon < (args->id + 11)))
+        (colon == EMBED_NULL) || (colon < (args->id + 11)))
     {
         return;
     }
     char script[PATH_MAX_LEN];
-    VerbaLinea scripted = {script, sizeof(script), 0ULL};
+    VerbaLinea scripted = {script, EMBED_SIZEOF(script), 0ULL};
     mmgr_line_put_n(&scripted, args->id + 11, (unsigned long long)(colon - (args->id + 11)));
     mmgr_line_finish(&scripted);
     char path[PATH_MAX_LEN];
@@ -452,7 +452,7 @@ void executables_built_advice(const ExecutablesRootCfg *args)
     const char *const base =
         (EMBED_CALL(text_byte.last, TextByteCfg, .text = script,
                     .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = POOL_BYTES}),
-                    .byte = '/') != NULL)
+                    .byte = '/') != EMBED_NULL)
             ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = script,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = POOL_BYTES}),
                           .byte = '/') +
@@ -464,7 +464,7 @@ void executables_built_advice(const ExecutablesRootCfg *args)
     {
         char file[PATH_MAX_LEN];
         char why[NAME_MAX_LEN];
-        VerbaLinea unnamed = {why, sizeof(why), 0ULL};
+        VerbaLinea unnamed = {why, EMBED_SIZEOF(why), 0ULL};
         if (EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact, ExecutablesNameOutErrMsgCtx,
                        .name = colon + 1, .lines = args->lines, .out = file, .err_msg = &unnamed))
         {
@@ -479,7 +479,7 @@ void executables_built_advice(const ExecutablesRootCfg *args)
                                         .folder_out = folder);
         own.folder = folder;
         EMBED_CALL(executables_text_each_internal.pyinstaller_missing, ExecutablesTextEachCtx,
-                   .text = (warned != NULL) ? warned : "", .each_callback = cli_own_each, .context = &own);
+                   .text = (warned != EMBED_NULL) ? warned : "", .each_callback = cli_own_each, .context = &own);
         g_platform_guard->buf_release(warned, g_executables_owner);
     }
 }

@@ -245,7 +245,7 @@ static unsigned int dbgrid_text_typed(const WorkCfg *args)
 static void dbgrid_close(const WorkCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = NULL, .title = NULL);
+    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = EMBED_NULL, .title = EMBED_NULL);
 }
 
 static const WorkTable s_work_table = {

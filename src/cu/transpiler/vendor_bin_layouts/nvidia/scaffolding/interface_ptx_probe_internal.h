@@ -102,7 +102,8 @@ void probe_form(ProbeWriter *writer, VerbaLinea *text, const char *name, const c
     do                                                                                                                 \
     {                                                                                                                  \
         const char *const arguments_[] = {__VA_ARGS__};                                                                \
-        probe_form(writer_, text_, name_, arguments_, (unsigned int)(sizeof(arguments_) / sizeof(arguments_[0])));     \
+        probe_form(writer_, text_, name_, arguments_,                                                                  \
+                   (unsigned int)(EMBED_SIZEOF(arguments_) / EMBED_SIZEOF(arguments_[0])));                            \
     } while (0)
 
 void probe_case(unsigned int number, unsigned int *in);

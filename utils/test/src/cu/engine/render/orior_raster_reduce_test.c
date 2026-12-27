@@ -53,22 +53,22 @@ int program_main(int argc, char **argv)
     const embed_u8 needle[2] = {1u, 1u};
     OriorRasterConfig config = {2u, 1u, ORIOR_LAYOUT_ROWS, ORIOR_CHANNEL_BYTE, ORIOR_REDUCE_MIN, 1u};
     embed_u8 pixels[2] = {0u, 0u};
-    int rendered = orior_raster_host(pixels, &config, corpus, 9u, needle, 2u, NULL, 0u);
+    int rendered = orior_raster_host(pixels, &config, corpus, 9u, needle, 2u, EMBED_NULL, 0u);
     reduce_check((rendered != 0) && (pixels[0] == 0u) && (pixels[1] == 0u),
                  "the raster's minimum retains a 0 byte that arrives first", pixels[0], pixels[1]);
     config.reduce = ORIOR_REDUCE_MAX;
-    rendered = orior_raster_host(pixels, &config, corpus, 9u, needle, 2u, NULL, 0u);
+    rendered = orior_raster_host(pixels, &config, corpus, 9u, needle, 2u, EMBED_NULL, 0u);
     reduce_check((rendered != 0) && (pixels[0] == 9u) && (pixels[1] == 6u),
                  "the raster's max over the same bytes is 9 and 6", pixels[0], pixels[1]);
     OriorVolumeConfig volume = {2u, 1u, 1u, ORIOR_VOLUME_SLABS, ORIOR_CHANNEL_BYTE, ORIOR_REDUCE_MIN, 1u};
     embed_u8 voxels[2] = {0u, 0u};
-    rendered = orior_volume_render_host(voxels, &volume, corpus, 9u, needle, 2u, NULL, 0u, NULL);
+    rendered = orior_volume_render_host(voxels, &volume, corpus, 9u, needle, 2u, EMBED_NULL, 0u, EMBED_NULL);
     reduce_check((rendered != 0) && (voxels[0] == 0u) && (voxels[1] == 3u),
                  "the volume's minimum retains a 0 byte that arrives first and again later", voxels[0], voxels[1]);
     // sixteen cells and eight alignments: the cells nothing reaches write ORIOR_RASTER_EMPTY
     embed_u8 wide[16];
     const OriorRasterConfig sparse = {16u, 1u, ORIOR_LAYOUT_ROWS, ORIOR_CHANNEL_BYTE, ORIOR_REDUCE_MIN, 1u};
-    rendered = orior_raster_host(wide, &sparse, corpus, 9u, needle, 2u, NULL, 0u);
+    rendered = orior_raster_host(wide, &sparse, corpus, 9u, needle, 2u, EMBED_NULL, 0u);
     unsigned int empty = 0u;
     for (unsigned int cell = 0u; cell < 16u; cell += 1u)
     {

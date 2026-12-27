@@ -39,8 +39,8 @@ void tearDown(void)
 void test_a_command_lines_quoted_words_stay_complete(void)
 {
     static const char s_line[] = "\"C:/Program Files/LLVM/bin/clang.exe\" -I \"a b\" -c x.c";
-    VerbaLinea words = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea words = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     EMBED_CALL(cli_compile_db_text_internal.compile_words_each, CliCompileDbTextCtx, .text = s_line,
-               .length = sizeof(s_line) - 1u, .each = word_recorded, .context = &words);
+               .length = EMBED_SIZEOF(s_line) - 1u, .each = word_recorded, .context = &words);
     CLI_TEST_ASSERT_TEXT("C:/Program Files/LLVM/bin/clang.exe|-I|a b|-c|x.c", s_text, words.at);
 }

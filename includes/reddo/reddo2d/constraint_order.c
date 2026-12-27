@@ -38,7 +38,7 @@ void constraint_order_read(const Reddo2dSkeleton *skeleton, unsigned int *order_
         places[at] =
             (ConstraintPlace){.order = skeleton->constraints[at].value[REDDO2D_CONSTRAINT_ORDER], .constraint = at};
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof(ConstraintPlace), .scratch = spare,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = EMBED_SIZEOF(ConstraintPlace), .scratch = spare,
                      .count = count, .order = constraint_place_order);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -184,14 +184,14 @@ int constraint_order_moved(unsigned int *order, unsigned int count, unsigned int
     }
     // the constraints after it close its place, and those from the other one on make room
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &order[from], .src = &order[from + 1u],
-               .bytes = (embed_word)(count - from - 1u) * sizeof(order[0]));
+               .bytes = (embed_word)(count - from - 1u) * EMBED_SIZEOF(order[0]));
     unsigned int to = 0u;
     while ((to < (count - 1u)) && (order[to] != before))
     {
         to += 1u;
     }
     EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &order[to + 1u], .src = &order[to],
-               .bytes = (embed_word)(count - to - 1u) * sizeof(order[0]));
+               .bytes = (embed_word)(count - to - 1u) * EMBED_SIZEOF(order[0]));
     order[to] = moved;
     return 1;
 }

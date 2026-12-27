@@ -77,9 +77,9 @@ static int lsp_input_write(const SinkBytesSizeCfg *args)
                       .bytes = bytes, .size = size);
 }
 
-// a server's place taken, referenced once, numbered apart from every other started, and made empty. The server, or NULL
-// where no place is free. A server's record holds the wake that its readers wait on. Thus the records stay fixed
-// outside the pool, one for each server that runs at once. There they punch no hole in the persistent tier
+// a server's place taken, referenced once, numbered apart from every other started, and made empty. The server, or
+// EMBED_NULL where no place is free. A server's record holds the wake that its readers wait on. Thus the records stay
+// fixed outside the pool, one for each server that runs at once. There they punch no hole in the persistent tier
 static Lsp s_places[CLI_LSP_PLACES];
 
 // The hook that the close of the pool runs before it drains the passes. Each server that still runs ends, its whole
@@ -105,27 +105,27 @@ static Lsp *lsp_position_alloc(void)
     {
         s_close_hooked = platform_at_close(lsp_places_closed);
     }
-    Lsp *lsp = NULL;
-    for (unsigned int at = 0u; (lsp == NULL) && (at < CLI_LSP_PLACES); at += 1u)
+    Lsp *lsp = EMBED_NULL;
+    for (unsigned int at = 0u; (lsp == EMBED_NULL) && (at < CLI_LSP_PLACES); at += 1u)
     {
-        lsp = (s_places[at].reserved == 0) ? &s_places[at] : NULL;
+        lsp = (s_places[at].reserved == 0) ? &s_places[at] : EMBED_NULL;
     }
-    if (lsp != NULL)
+    if (lsp != EMBED_NULL)
     {
         lsp->reserved = 1;
         EMBED_ATOMIC_STORE(&lsp->refs, 1u);
         lsp->number = EMBED_ATOMIC_ADD_32(&s_started, 1u);
     }
-    if (lsp != NULL)
+    if (lsp != EMBED_NULL)
     {
         lsp->ended = 0;
-        memor.set(&(MemoriaCfg){.dst = &lsp->spawned, .val = 0, .bytes = sizeof(lsp->spawned)});
+        memor.set(&(MemoriaCfg){.dst = &lsp->spawned, .val = 0, .bytes = EMBED_SIZEOF(lsp->spawned)});
         lsp->wake = (Wake)WAKE_INIT;
         lsp->next = 1ULL;
-        memor.set(&(MemoriaCfg){.dst = lsp->waiters, .val = 0, .bytes = sizeof(lsp->waiters)});
+        memor.set(&(MemoriaCfg){.dst = lsp->waiters, .val = 0, .bytes = EMBED_SIZEOF(lsp->waiters)});
         lsp->complaint_size = 0ULL;
         EMBED_ATOMIC_STORE(&lsp->read_state, 0u);
-        lsp->capabilities = NULL;
+        lsp->capabilities = EMBED_NULL;
         lsp->capabilities_size = 0ULL;
         // the ring that each message to the server goes out whole on, begun empty. Then the ring of the store that the
         // reader and the callers share, begun empty
@@ -151,7 +151,7 @@ EMBED_INLINE void lsp_initialize_params(const LspStartCtx *args)
     VerbaLinea *out = args->out;
     char uri[PATH_MAX_LEN * 3u];
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->root, .uri_out = uri,
-               .capacity = sizeof(uri));
+               .capacity = EMBED_SIZEOF(uri));
     embed_word end = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     end = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root, .at = end,
                                  .set = "/\\");
@@ -242,7 +242,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
         return 1;
     }
     char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_servers_owner);
-    if (room == NULL)
+    if (room == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "lsp-start.no-room-sort-server",
                                                .out = args->err_msg,
@@ -264,23 +264,24 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     LspRecvFn recv = args->recv;
     void *context = args->context;
     Lsp *const lsp = lsp_position_alloc();
-    if (lsp == NULL)
+    if (lsp == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("lsp-start.no-more-language-servers"));
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(lsp_table_read, LspTableCtx, .table = &lsp->method[0][0], .width = LSP_METHOD_LEN,
                     .max = LSP_METHODS, .names = args->methods, .count = args->method_count, .order = lsp_method_order,
                     .rows = "methods", .retained = &lsp->methods, .err_msg = args->err_msg))
     {
         lsp->reserved = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     lsp->recv = recv;
     lsp->context = context;
     lsp->stopping = 0;
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = lsp->overseen, .src = (args->overseen != NULL) ? args->overseen : "", .cap = sizeof(lsp->overseen)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = lsp->overseen,
+                                         .src = (args->overseen != EMBED_NULL) ? args->overseen : "",
+                                         .cap = EMBED_SIZEOF(lsp->overseen)});
     lsp->overseen_role = args->overseen_role;
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_CONNECTING);
     lsp->words.count = 0u;
@@ -296,17 +297,17 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     // the box's three settings of the folder for temporary files come after the start's own
     const unsigned int settings_given = (args->setting_count < 61u) ? args->setting_count : 61u;
     memor.cpy(&(MemoriaCfg){
-        .dst = lsp->settings, .src = args->settings, .bytes = settings_given * sizeof(args->settings[0])});
+        .dst = lsp->settings, .src = args->settings, .bytes = settings_given * EMBED_SIZEOF(args->settings[0])});
     // the box is temporary: the child reads it as it starts, and the start gives it back
-    SystemCallsBox *const box = g_platform_guard->temporary_buf_alloc(sizeof(SystemCallsBox), g_servers_owner);
+    SystemCallsBox *const box = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(SystemCallsBox), g_servers_owner);
     char name[NAME_MAX_LEN];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, "server_");
     mmgr_line_decimal(&named, lsp->number, 1u);
     (void)mmgr_line_finish(&named);
     const int boxed =
-        (box != NULL) && box_made(args->root, args->program, (lsp->overseen[0] != '\0') ? lsp->overseen : name,
-                                  args->more, box, args->err_msg);
+        (box != EMBED_NULL) && box_made(args->root, args->program, (lsp->overseen[0] != '\0') ? lsp->overseen : name,
+                                        args->more, box, args->err_msg);
     const unsigned int settings_used = settings_given + (boxed ? 3u : 0u);
     if (boxed)
     {
@@ -323,18 +324,19 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     {
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_FAILED);
         lsp->reserved = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_SPAWNED);
     EMBED_CALL(cli_lsp_internal.readers_start, CliLspCtx, .lsp = lsp);
     // the params in a cell of the max that they hold: the tree's URI twice, and its folder's name escaped. Also what
     // orior can do, the server's options, and the members around them
-    const unsigned long long params_capacity = (PATH_MAX_LEN * 12ULL) + sizeof(s_capabilities) + args->length + 256ULL;
+    const unsigned long long params_capacity =
+        (PATH_MAX_LEN * 12ULL) + EMBED_SIZEOF(s_capabilities) + args->length + 256ULL;
     char *const params_text = g_platform_guard->temporary_buf_alloc(params_capacity, g_servers_owner);
     VerbaLinea params = mmgr_line_over(params_text, params_capacity);
     EMBED_CALL(lsp_initialize_params, LspStartCtx, .root = args->root, .options = args->options, .length = args->length,
                .out = &params);
-    LspAnswer answer = {NULL, NULL, 0ULL};
+    LspAnswer answer = {EMBED_NULL, EMBED_NULL, 0ULL};
     const unsigned long long err_from = args->err_msg->at;
     if (!mmgr_line_ok(&params))
     {
@@ -355,7 +357,7 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
             (void)platform_program_ended_within(&lsp->spawned, 200000ULL);
         }
         char complaint[LSP_COMPLAINT];
-        VerbaLinea complaint_line = {complaint, sizeof(complaint), 0ULL};
+        VerbaLinea complaint_line = {complaint, EMBED_SIZEOF(complaint), 0ULL};
         EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = lsp, .out = &complaint_line);
         if ((complaint_line.at > 0ULL) && (args->err_msg->at > err_from))
         {
@@ -366,7 +368,7 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_FAILED);
         job_ring_run(&lsp->store, lsp_start_stopping_job, lsp);
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
-        return NULL;
+        return EMBED_NULL;
     }
     // what the server reported it can do, in a cell of its size
     unsigned long long at = 0ULL;
@@ -375,7 +377,7 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
                                .name = "capabilities", .start = &at, .length_pointer = &size);
     lsp->capabilities_size = has ? size : 4ULL;
     lsp->capabilities = g_platform_guard->movable_buf_alloc(lsp->capabilities_size + 1ULL, g_servers_owner);
-    if (lsp->capabilities != NULL)
+    if (lsp->capabilities != EMBED_NULL)
     {
         const char end = '\0';
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = lsp->capabilities,
@@ -387,7 +389,7 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     }
     g_platform_guard->buf_release(answer.message, g_servers_owner);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unsent = {why, sizeof(why), 0ULL};
+    VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = lsp, .method = "initialized", .params = "{}",
                      .length = 2ULL, .err_msg = &unsent);
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_READY);

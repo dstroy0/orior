@@ -109,7 +109,7 @@ int program_main(int argc, char **argv)
 #if defined(ORIOR_STEER_HAVE_AVX512) && ORIOR_STEER_HAVE_AVX512
     {
         const OriorSteerEngine *avx512 = orior_steer_avx512_engine();
-        if (avx512 != NULL)
+        if (avx512 != EMBED_NULL)
         {
             arms[arm_count] = avx512;
             arm_count += 1u;
@@ -127,7 +127,7 @@ int program_main(int argc, char **argv)
 #if defined(ORIOR_STEER_HAVE_AVX2) && ORIOR_STEER_HAVE_AVX2
     {
         const OriorSteerEngine *avx2 = orior_steer_avx2_engine();
-        if (avx2 != NULL)
+        if (avx2 != EMBED_NULL)
         {
             arms[arm_count] = avx2;
             arm_count += 1u;
@@ -145,7 +145,7 @@ int program_main(int argc, char **argv)
 #if defined(ORIOR_STEER_HAVE_SVE) && ORIOR_STEER_HAVE_SVE
     {
         const OriorSteerEngine *sve = orior_steer_sve_engine();
-        if (sve != NULL)
+        if (sve != EMBED_NULL)
         {
             arms[arm_count] = sve;
             arm_count += 1u;
@@ -163,7 +163,7 @@ int program_main(int argc, char **argv)
 #if defined(ORIOR_STEER_HAVE_NEON) && ORIOR_STEER_HAVE_NEON
     {
         const OriorSteerEngine *neon = orior_steer_neon_engine();
-        if (neon != NULL)
+        if (neon != EMBED_NULL)
         {
             arms[arm_count] = neon;
             arm_count += 1u;
@@ -174,10 +174,10 @@ int program_main(int argc, char **argv)
 #if defined(ORIOR_STEER_HAVE_CUDA) && ORIOR_STEER_HAVE_CUDA
     {
         const OriorSteerEngine *cuda = orior_steer_cuda_engine();
-        if (cuda != NULL)
+        if (cuda != EMBED_NULL)
         {
             char device[128];
-            if (orior_steer_cuda_describe(device, sizeof(device)) != 0)
+            if (orior_steer_cuda_describe(device, EMBED_SIZEOF(device)) != 0)
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, "  cuda device: ");
@@ -202,7 +202,7 @@ int program_main(int argc, char **argv)
         (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *alive =
         (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((corpus == NULL) || (alive == NULL))
+    if ((corpus == EMBED_NULL) || (alive == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -242,7 +242,7 @@ int program_main(int argc, char **argv)
     }
 
     const embed_word lengths[] = {1u, 2u, 31u, 32u, 33u, 63u, 64u, 65u, 1000u, 65536u};
-    const embed_word length_count = sizeof(lengths) / sizeof(lengths[0]);
+    const embed_word length_count = EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0]);
 
     {
         VerbaLinea *const output_line = platform_line_out();

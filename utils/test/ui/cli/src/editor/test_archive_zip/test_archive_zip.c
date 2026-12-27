@@ -32,13 +32,13 @@ void test_the_dos_page_has_a_character_for_each_high_byte(void)
 {
     unsigned char high[128];
     char out[512];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     for (unsigned int at = 0u; at < 128u; at += 1u)
     {
         // a high byte fits a byte
         high[at] = (unsigned char)(0x80u + at);
     }
-    EMBED_CALL(cli_archive_bytes_size.dos, CliArchiveBytesSizeCfg, .bytes = high, .size = sizeof(high),
+    EMBED_CALL(cli_archive_bytes_size.dos, CliArchiveBytesSizeCfg, .bytes = high, .size = EMBED_SIZEOF(high),
                .out_verba_linea_pointer = &line);
     unsigned int characters = 0u;
     for (unsigned long long at = 0ULL; at < line.at; at += 1ULL)
@@ -53,8 +53,8 @@ void test_the_dos_page_reads_as_the_page_defines_it(void)
 {
     static const unsigned char s_some[4] = {'a', 0x81u, 0x9cu, 0xe1u};
     char out[512];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
-    EMBED_CALL(cli_archive_bytes_size.dos, CliArchiveBytesSizeCfg, .bytes = s_some, .size = sizeof(s_some),
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
+    EMBED_CALL(cli_archive_bytes_size.dos, CliArchiveBytesSizeCfg, .bytes = s_some, .size = EMBED_SIZEOF(s_some),
                .out_verba_linea_pointer = &line);
     CLI_TEST_ASSERT_TEXT("a\xC3\xBC\xC2\xA3\xC3\x9F", out, line.at);
 }

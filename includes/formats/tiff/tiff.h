@@ -124,8 +124,8 @@ extern "C"
     typedef struct TiffShardState TiffShardState;
 
     // The writer of a TIFF file from its side bytes and the grid's tiles in turn. It writes each chunk again from its
-    // tile and hands it to `sink` where not NULL, then the bytes outside the chunks at the end. It checks the file's
-    // CRC-32 over the pieces in the file's order. A shard's bridge thus holds one tile and one chunk at a time
+    // tile and hands it to `sink` where not EMBED_NULL, then the bytes outside the chunks at the end. It checks the
+    // file's CRC-32 over the pieces in the file's order. A shard's bridge thus holds one tile and one chunk at a time
     typedef struct
     {
         const EngineSideBytes *side;
@@ -136,14 +136,14 @@ extern "C"
         TiffShardState *state;
     } TiffShardWriter;
 
-    // The writer begun over `side`, a grid leaf, with `sink` and its `context` or NULL. Its grid is in `writer->grid`.
-    // `each` runs the chunks of a batch on the workers, and where it is NULL the writer codes one chunk at a time.
-    // 0, or -1 with the error set
+    // The writer begun over `side`, a grid leaf, with `sink` and its `context` or EMBED_NULL. Its grid is in
+    // `writer->grid`. `each` runs the chunks of a batch on the workers, and where it is EMBED_NULL the writer codes one
+    // chunk at a time. 0, or -1 with the error set
     long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, TiffShardSink sink, void *context,
                           EngineEach each, EngineError *error);
 
     // The next tile written from its elements, the `elements_bytes` that tiff_grid_tile_extent gives, least byte first.
-    // A constant tile takes NULL and comes from the record. 0, or -1 with the error set
+    // A constant tile takes EMBED_NULL and comes from the record. 0, or -1 with the error set
     long tiff_shard_tile(TiffShardWriter *writer, const unsigned char *elements, unsigned long long elements_bytes,
                          EngineError *error);
 

@@ -75,15 +75,15 @@ typedef struct
     const char *word_text;
 } ExecutablesScanMoreCtx;
 // the text of the first element `tag` contains in an MSBuild project, trimmed: its start, its length into `length`, or
-// NULL where it has none
+// EMBED_NULL where it has none
 EMBED_INLINE const char *msbuild_value(const ExecutablesScanMoreCtx *args)
 {
     const char *text = args->text;
     unsigned long long *length = args->length;
     char open[NAME_MAX_LEN];
     char close[NAME_MAX_LEN];
-    VerbaLinea opened = {open, sizeof(open), 0ULL};
-    VerbaLinea closed = {close, sizeof(close), 0ULL};
+    VerbaLinea opened = {open, EMBED_SIZEOF(open), 0ULL};
+    VerbaLinea closed = {close, EMBED_SIZEOF(close), 0ULL};
     mmgr_line_ch(&opened, '<');
     mmgr_line_put(&opened, args->tag);
     mmgr_line_ch(&opened, '>');
@@ -94,16 +94,16 @@ EMBED_INLINE const char *msbuild_value(const ExecutablesScanMoreCtx *args)
     mmgr_line_finish(&closed);
     const char *const found =
         cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = open, .other_cap = POOL_BYTES});
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *start = found + cellul.len(&(CatenaFinitaCfg){.src = open, .cap = POOL_BYTES});
     const char *const end =
         cellul.find(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES, .other = close, .other_cap = POOL_BYTES});
-    if (end == NULL)
+    if (end == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *length = (unsigned long long)(end - start);
     EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &start,
@@ -137,17 +137,17 @@ int executables_dotnet_program(const ExecutablesTextOutCtx *args)
     unsigned long long length = 0ULL;
     const char *const output =
         EMBED_CALL(msbuild_value, ExecutablesScanMoreCtx, .text = args->text, .tag = "OutputType", .length = &length);
-    if ((output == NULL) || (!EMBED_CALL(executables_same, ExecutablesScanMoreCtx, .text = output,
-                                         .length_value = length, .word_text = "exe") &&
-                             !EMBED_CALL(executables_same, ExecutablesScanMoreCtx, .text = output,
-                                         .length_value = length, .word_text = "winexe")))
+    if ((output == EMBED_NULL) || (!EMBED_CALL(executables_same, ExecutablesScanMoreCtx, .text = output,
+                                               .length_value = length, .word_text = "exe") &&
+                                   !EMBED_CALL(executables_same, ExecutablesScanMoreCtx, .text = output,
+                                               .length_value = length, .word_text = "winexe")))
     {
         return 0;
     }
     unsigned long long name_length = 0ULL;
     const char *const name = EMBED_CALL(msbuild_value, ExecutablesScanMoreCtx, .text = args->text,
                                         .tag = "AssemblyName", .length = &name_length);
-    int named = (name != NULL) && (name_length != 0ULL);
+    int named = (name != EMBED_NULL) && (name_length != 0ULL);
     {
         unsigned long long at = 0ULL;
         while (named && ((at + 1ULL) < name_length))
@@ -168,16 +168,16 @@ int executables_dotnet_program(const ExecutablesTextOutCtx *args)
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->project,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->project, .cap = POOL_BYTES}), .set = "/\\");
     stem = (stem_end != 0ULL) ? (args->project + stem_end) : stem;
-    const char *dot = NULL;
+    const char *dot = EMBED_NULL;
     const unsigned long long dot_end =
         (stem[0] != '\0')
             ? EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = stem + 1,
                          .at = cellul.len(&(CatenaFinitaCfg){.src = stem + 1, .cap = POOL_BYTES}), .set = ".")
             : 0ULL;
-    dot = (dot_end != 0ULL) ? (stem + dot_end) : NULL;
+    dot = (dot_end != 0ULL) ? (stem + dot_end) : EMBED_NULL;
     EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = stem,
-               .length = (dot != NULL) ? (unsigned long long)(dot - stem)
-                                       : cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = POOL_BYTES}),
+               .length = (dot != EMBED_NULL) ? (unsigned long long)(dot - stem)
+                                             : cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = POOL_BYTES}),
                .out = args->out, .capacity = NAME_MAX_LEN);
     return stem[0] != '\0';
 }
@@ -227,7 +227,8 @@ int executables_keyword(const ExecutablesLengthCtx *args)
         // the quote that closes the value, else the end of the call
         const char *const closed = (const char *)memor.chr(&(MemoriaCfg){
             .src = args->call + rest + 1ULL, .bytes = args->length - rest - 1ULL, .val = (embed_u8)quote});
-        const unsigned long long end = (closed != NULL) ? (unsigned long long)(closed - args->call) : args->length;
+        const unsigned long long end =
+            (closed != EMBED_NULL) ? (unsigned long long)(closed - args->call) : args->length;
         EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx,
                    .text = args->call + rest + 1ULL, .length = end - rest - 1ULL, .out = args->out,
                    .capacity = NAME_MAX_LEN);
@@ -242,7 +243,7 @@ void executables_zig_exes(const ExecutablesNamesCtx *args)
     // each line up to its `//`, the lines joined by a newline, no longer than the text
     const unsigned long long capacity = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
     char *const code_cell = g_platform_guard->temporary_buf_alloc(capacity, g_executables_owner);
-    if (code_cell == NULL)
+    if (code_cell == EMBED_NULL)
     {
         return;
     }
@@ -265,7 +266,7 @@ void executables_zig_exes(const ExecutablesNamesCtx *args)
         first = 0;
     }
     mmgr_line_finish(&code);
-    Call *calls = NULL;
+    Call *calls = EMBED_NULL;
     const unsigned int count = EMBED_CALL(executables_code_command_internal.calls_alloc, ExecutablesCodeCommandCtx,
                                           .code = code_cell, .command = "addExecutable", .calls_pointer = &calls);
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -283,7 +284,7 @@ void executables_zig_exes(const ExecutablesNamesCtx *args)
             end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = call, .at = end, .size = length,
                              .set = "\"");
             EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = call + 1,
-                       .length = end - 1ULL, .out = name, .capacity = sizeof(name));
+                       .length = end - 1ULL, .out = name, .capacity = EMBED_SIZEOF(name));
         }
         else if (!EMBED_CALL(executables_length_internal.keyword, ExecutablesLengthCtx, .call = call, .length = length,
                              .key = ".name", .out = name))
@@ -294,7 +295,7 @@ void executables_zig_exes(const ExecutablesNamesCtx *args)
         {
             EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = args->names,
                        .name = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
-                       .value = NULL);
+                       .value = EMBED_NULL);
         }
     }
     g_platform_guard->buf_release(calls, g_executables_owner);
@@ -305,14 +306,14 @@ int executables_spec_init(const ExecutablesTextExeCtx *args)
 {
     char *const code =
         EMBED_CALL(executables_text_internal.uncommented_alloc, ExecutablesTextCtx, .text = args->text, .quote = '\'');
-    if (code == NULL)
+    if (code == EMBED_NULL)
     {
         return 0;
     }
     int found = EMBED_CALL(executables_code_internal.calls, ExecutablesCodeCtx, .code = code, .command = "Analysis",
-                           .calls = NULL, .capacity_u32 = 0u) != 0u;
+                           .calls = EMBED_NULL, .capacity_u32 = 0u) != 0u;
     int named = 0;
-    Call *calls = NULL;
+    Call *calls = EMBED_NULL;
     const unsigned int exes = found
                                   ? EMBED_CALL(executables_code_command_internal.calls_alloc, ExecutablesCodeCommandCtx,
                                                .code = code, .command = "EXE", .calls_pointer = &calls)
@@ -327,7 +328,7 @@ int executables_spec_init(const ExecutablesTextExeCtx *args)
         }
     }
     g_platform_guard->buf_release(calls, g_executables_owner);
-    calls = NULL;
+    calls = EMBED_NULL;
     found = found && named;
     char folder[NAME_MAX_LEN];
     int collected = 0;
@@ -377,10 +378,10 @@ void executables_npm_bins(const ExecutablesNamesTextModuleCtx *args)
     args->names->count = 0u;
     *module = 0;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int package =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}), .nodes_more = 0u,
@@ -389,24 +390,25 @@ void executables_npm_bins(const ExecutablesNamesTextModuleCtx *args)
                                               .node = package, .type = CFG_JSON_OBJECT))
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         return;
     }
     const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = &json, .object = package, .name = "type"),
-                                        .length_pointer = NULL);
-    *module = (type != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "module", .cap = POOL_BYTES}));
+                                        .length_pointer = EMBED_NULL);
+    *module =
+        (type != EMBED_NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "module", .cap = POOL_BYTES}));
     const char *full = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                      .json_read = &json, .object = package, .name = "name"),
-                                  .length_pointer = NULL);
-    full = (full != NULL) ? full : "";
+                                  .length_pointer = EMBED_NULL);
+    full = (full != EMBED_NULL) ? full : "";
     const char *const name =
         (EMBED_CALL(text_byte.last, TextByteCfg, .text = full,
                     .length_value = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}),
-                    .byte = '/') != NULL)
+                    .byte = '/') != EMBED_NULL)
             ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = full,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}), .byte = '/') +
                1)
@@ -414,8 +416,8 @@ void executables_npm_bins(const ExecutablesNamesTextModuleCtx *args)
     const unsigned int bin = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                         .object = package, .name = "bin");
     const char *const entry = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                                         .node = bin, .length_pointer = NULL);
-    if ((entry != NULL) && (name[0] != '\0'))
+                                         .node = bin, .length_pointer = EMBED_NULL);
+    if ((entry != EMBED_NULL) && (name[0] != '\0'))
     {
         EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = args->names,
                    .name = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
@@ -427,8 +429,8 @@ void executables_npm_bins(const ExecutablesNamesTextModuleCtx *args)
         for (unsigned int member = json.node[bin].first; member != JSON_NONE; member = json.node[member].next)
         {
             const char *const script = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                  .json_read = &json, .node = member, .length_pointer = NULL);
-            if (script != NULL)
+                                                  .json_read = &json, .node = member, .length_pointer = EMBED_NULL);
+            if (script != EMBED_NULL)
             {
                 const char *const key = json.text + json.node[member].key;
                 EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = args->names,
@@ -438,6 +440,6 @@ void executables_npm_bins(const ExecutablesNamesTextModuleCtx *args)
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }

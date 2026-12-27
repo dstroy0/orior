@@ -571,8 +571,11 @@ static void plot_edits_checked(Work *work, const WindowFrame *frame, const char 
 static void handle_drag_checked(Work *work, const WindowFrame *frame, const char *key, Rect plot)
 {
     static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
-    const R2dTextCfg curved = {
-        .key = key, .text = s_bezier, .length = sizeof(s_bezier) - 1u, .from = {13ULL, 0ULL}, .to = {14ULL, 0ULL}};
+    const R2dTextCfg curved = {.key = key,
+                               .text = s_bezier,
+                               .length = EMBED_SIZEOF(s_bezier) - 1u,
+                               .from = {13ULL, 0ULL},
+                               .to = {14ULL, 0ULL}};
     text_replaced(&curved);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     R2dSkeletonEditorShown shown = shown_read();
@@ -855,8 +858,11 @@ static void handle_mode_checked(Work *work, const WindowFrame *frame, const char
                   (shown_read().graph_shape == 1u),
               "a press on Shape puts the handle mode Shape in use");
     static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
-    const R2dTextCfg curved = {
-        .key = key, .text = s_bezier, .length = sizeof(s_bezier) - 1u, .from = {13ULL, 0ULL}, .to = {14ULL, 0ULL}};
+    const R2dTextCfg curved = {.key = key,
+                               .text = s_bezier,
+                               .length = EMBED_SIZEOF(s_bezier) - 1u,
+                               .from = {13ULL, 0ULL},
+                               .to = {14ULL, 0ULL}};
     text_replaced(&curved);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const unsigned int first = shown_read().graph[2].first_key;
@@ -1286,8 +1292,11 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     }
     cursor_stepped(key, 12ULL);
     static const char s_attached[] = "root.body.attachment(square)\n";
-    const R2dTextCfg attached = {
-        .key = key, .text = s_attached, .length = sizeof(s_attached) - 1u, .from = {16ULL, 0ULL}, .to = {16ULL, 0ULL}};
+    const R2dTextCfg attached = {.key = key,
+                                 .text = s_attached,
+                                 .length = EMBED_SIZEOF(s_attached) - 1u,
+                                 .from = {16ULL, 0ULL},
+                                 .to = {16ULL, 0ULL}};
     text_replaced(&attached);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((found == 31u) && view_holds(key, "time 1\nroot.body.attachment(square)\nroot.rotate(deg 180)\nend\n") &&
@@ -1352,7 +1361,7 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, const cha
     }
     static const char s_tip[] = "bone tip length 2\n";
     const R2dTextCfg tipped = {
-        .key = key, .text = s_tip, .length = sizeof(s_tip) - 1u, .from = {6ULL, 0ULL}, .to = {6ULL, 0ULL}};
+        .key = key, .text = s_tip, .length = EMBED_SIZEOF(s_tip) - 1u, .from = {6ULL, 0ULL}, .to = {6ULL, 0ULL}};
     text_replaced(&tipped);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     // the statement of the animation is on the line 14 now, and it selects no record
@@ -1489,7 +1498,7 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, const char 
               "the wheel down over the ruler zooms out past the end of the animation");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = ruler_x, .y = ruler_y, .rows = 64);
     cli_check(shown_read().sheet_across == 100.0f, "a short animation has at most 100 columns across the view");
-    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check((shown_read().sheet_from == 0.0f) && (shown_read().sheet_across == 3.0f),
               "a fit of the columns shows each key");
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
@@ -1753,7 +1762,7 @@ static void foot_settings_checked(Work *work, const WindowFrame *frame, const ch
 {
     (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_DOPESHEET);
     // the columns keep the pan of the checks before
-    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     int x[2] = {0, 0};
     int y[2] = {0, 0};
     const int found = part_found(work, frame, R2D_SKELETONVIEW_KEYS, &x[0], &y[0]) &&
@@ -1825,7 +1834,7 @@ static void foot_settings_checked(Work *work, const WindowFrame *frame, const ch
 static void deselect_checked(Work *work, const WindowFrame *frame, const char *key)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    const unsigned long long animation = (shown.span != NULL) ? (unsigned long long)shown.span->line : 0ULL;
+    const unsigned long long animation = (shown.span != EMBED_NULL) ? (unsigned long long)shown.span->line : 0ULL;
     int view_x = 0;
     int view_y = 0;
     const int found = part_found(work, frame, R2D_SKELETONVIEW_VIEWPORT, &view_x, &view_y);
@@ -1896,10 +1905,10 @@ static void sheet_fields_checked(Work *work, const WindowFrame *frame, const cha
 {
     static const char s_later[] = "time 1.5\nroot.rotate(deg 0)\ntime 2\nroot.rotate(deg 90)\n";
     const R2dTextCfg later = {
-        .key = key, .text = s_later, .length = sizeof(s_later) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+        .key = key, .text = s_later, .length = EMBED_SIZEOF(s_later) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
     text_replaced(&later);
     char text[CHECK_COPY];
-    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
     baked("skel/dot.skeleton", text, 2ULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
@@ -2160,7 +2169,7 @@ static void offset_checked(Work *work, const WindowFrame *frame, const char *key
     // the line `end` of the animation is the row 17 from 0
     const char loop[] = "time 2\nroot.rotate(deg 0)\n";
     const R2dTextCfg added = {
-        .key = key, .text = loop, .length = sizeof(loop) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+        .key = key, .text = loop, .length = EMBED_SIZEOF(loop) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
     text_replaced(&added);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const int looped = view_holds(key, "time 2\nroot.rotate(deg 0)\nend\n");
@@ -2205,7 +2214,7 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     const int start_x = sheet_frame_x(frame, 0u);
     const int middle_x = sheet_frame_x(frame, 1u);
     // the columns keep the zoom of the checks before
-    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)key_pressed(work, frame, first, start_x, row_y, MOD_CONTROL, 1u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     cli_check(key_selected(0u) && key_selected(1u), "a press with Ctrl adds a key to the selection");
@@ -2325,10 +2334,10 @@ static void adjust_checked(Work *work, const WindowFrame *frame, const char *key
     static const char s_later[] = "root.translate(px 10 0)\n";
     static const char s_first[] = "root.translate(px 0 0)\n";
     const R2dTextCfg later = {
-        .key = key, .text = s_later, .length = sizeof(s_later) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+        .key = key, .text = s_later, .length = EMBED_SIZEOF(s_later) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
     text_replaced(&later);
     const R2dTextCfg first = {
-        .key = key, .text = s_first, .length = sizeof(s_first) - 1u, .from = {15ULL, 0ULL}, .to = {15ULL, 0ULL}};
+        .key = key, .text = s_first, .length = EMBED_SIZEOF(s_first) - 1u, .from = {15ULL, 0ULL}, .to = {15ULL, 0ULL}};
     text_replaced(&first);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
@@ -2531,7 +2540,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -2627,7 +2636,7 @@ int program_main(int word_count, char **words)
               "a tab back to its text leaves the other open");
     EMBED_CALL(window_work.close, WorkCfg, .work = &work, .frame = &frame);
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

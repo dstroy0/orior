@@ -30,9 +30,10 @@ unsigned int r2d_file_read(const R2dFileCfg *args)
                           : (size >= REDDO2D_FILE_BYTES)         ? REDDO2D_TOO_LARGE
                                                                  : REDDO2D_READ;
     // a file below REDDO2D_FILE_BYTES has a size that an embed_word holds
-    char *const text =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, R2D_BAKE_OWNER) : NULL;
-    answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
+    char *const text = (answer == REDDO2D_READ)
+                           ? g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, R2D_BAKE_OWNER)
+                           : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (text == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     answer = ((answer == REDDO2D_READ) && !platform_file_read(args->path, text, size, args->got_out)) ? REDDO2D_UNREAD
                                                                                                       : answer;
     *args->text_out = text;
@@ -45,7 +46,7 @@ static int bake_skeleton_written(const char *path, const char *out)
 {
     // a run of r2d makes one sheet at a time
     static Reddo2dSheet s_sheet;
-    char *text = NULL;
+    char *text = EMBED_NULL;
     unsigned long long got = 0ULL;
     unsigned int answer = EMBED_CALL(r2d_file_read, R2dFileCfg, .path = path, .text_out = &text, .got_out = &got);
     answer = ((answer == REDDO2D_READ) && !platform_folders_made(out, 0755u)) ? REDDO2D_UNWRITTEN : answer;
@@ -63,7 +64,7 @@ static int bake_skeleton_written(const char *path, const char *out)
                               .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .sheet = &s_sheet,
                               .owner = R2D_BAKE_OWNER, .line_out = &line, .step_out = &step, .out = out)
                  : answer;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, R2D_BAKE_OWNER);
     }
@@ -71,7 +72,7 @@ static int bake_skeleton_written(const char *path, const char *out)
     {
         return 0;
     }
-    VerbaLinea refusal = mmgr_line_over(s_refusal, sizeof(s_refusal));
+    VerbaLinea refusal = mmgr_line_over(s_refusal, EMBED_SIZEOF(s_refusal));
     EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &s_sheet, .path = path, .answer = answer,
                .line = line, .step = step, .text_out = &refusal);
     bake_refusal_said(&refusal);
@@ -82,7 +83,7 @@ static int bake_skeleton_written(const char *path, const char *out)
 // table of game_format.md. The answer is 1
 static int bake_game_refused(const char *path, unsigned int line, unsigned int answer)
 {
-    VerbaLinea refusal = mmgr_line_over(s_refusal, sizeof(s_refusal));
+    VerbaLinea refusal = mmgr_line_over(s_refusal, EMBED_SIZEOF(s_refusal));
     mmgr_line_put(&refusal, path);
     if (line != 0u)
     {
@@ -116,7 +117,7 @@ static int bake_game_named(const char *name)
 // passes it. Each skeleton bakes, though one before it refuses. The answer is 0, or 1 where one refuses
 static int bake_game_written(const char *path, const char *out)
 {
-    char *text = NULL;
+    char *text = EMBED_NULL;
     unsigned long long got = 0ULL;
     unsigned int answer = EMBED_CALL(r2d_file_read, R2dFileCfg, .path = path, .text_out = &text, .got_out = &got);
     Reddo2dGameCounts counts;
@@ -128,9 +129,10 @@ static int bake_game_written(const char *path, const char *out)
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
     // the bytes of the tables are under the bound of the game, which an embed_word holds
-    void *const cell =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, R2D_BAKE_OWNER) : NULL;
-    answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    void *const cell = (answer == REDDO2D_READ)
+                           ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, R2D_BAKE_OWNER)
+                           : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (cell == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     Reddo2dGame game;
     unsigned int line = 0u;
     if (answer == REDDO2D_READ)
@@ -139,13 +141,13 @@ static int bake_game_written(const char *path, const char *out)
         answer = EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length, .game = &game,
                             .owner = R2D_BAKE_OWNER, .line_out = &line);
     }
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, R2D_BAKE_OWNER);
     }
     if (answer != REDDO2D_READ)
     {
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             g_platform_guard->buf_release(cell, R2D_BAKE_OWNER);
         }

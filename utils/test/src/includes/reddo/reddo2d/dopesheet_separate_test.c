@@ -88,7 +88,7 @@ static int body_read(const char *body, unsigned int body_length, char *whole, un
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = whole, .length = *length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -134,12 +134,12 @@ static unsigned int case_put(const SeparateCase *each, VerbaLinea *put)
                                        .animation = 0u, .bone = 1u, .tool = each->tool, .axis = 1u, .frame = 4u,
                                        .values_read = &values, .entries = entries, .entries_count = count,
                                        .entries_room = CHECK_KEYS, .entries_count_out = &count, .text_out = s_text,
-                                       .length = bytes, .text_room = sizeof(s_text), .length_out = &bytes)
+                                       .length = bytes, .text_room = EMBED_SIZEOF(s_text), .length_out = &bytes)
                           : EMBED_CALL(reddo2d_dopesheet.separated, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
                                        .animation = 0u, .bone = 1u, .tool = each->tool, .separate = each->separate,
                                        .entries = entries, .entries_count = count, .entries_room = CHECK_KEYS,
                                        .entries_count_out = &count, .text_out = s_text, .length = bytes,
-                                       .text_room = sizeof(s_text), .length_out = &bytes, .owner = g_view_owner);
+                                       .text_room = EMBED_SIZEOF(s_text), .length_out = &bytes, .owner = g_view_owner);
     unsigned int lines = 0u;
     const int written =
         acted && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_text,
@@ -152,7 +152,7 @@ static unsigned int case_put(const SeparateCase *each, VerbaLinea *put)
 static int case_matches(const SeparateCase *each, const char *wanted)
 {
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     const unsigned int length = case_put(each, &put);
     return (length != 0u) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted, .cap = CHECK_TEXT) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = wanted, .bytes = length) == 0);
@@ -178,10 +178,10 @@ static void mixed_checked(void)
     unsigned int length = 0u;
     float before[CHECK_TIMES][2];
     float after[CHECK_TIMES][2];
-    int read = body_read(s_mixed, (unsigned int)(sizeof(s_mixed) - 1u), whole, &length);
+    int read = body_read(s_mixed, (unsigned int)(EMBED_SIZEOF(s_mixed) - 1u), whole, &length);
     scales_posed(before);
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     const unsigned int joined = case_put(&(SeparateCase){s_mixed, REDDO2D_TOOL_SCALE, 0u, 0}, &put);
     read = read && (joined != 0u) && body_read(text, joined, whole, &length);
     int both = read && (s_skeleton.animations[0].keys == s_mixed_keys);

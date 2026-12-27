@@ -52,7 +52,7 @@ static EmbedTurnstiles s_records_turnstiles;
 static embed_atomic_u32 s_changed;
 static unsigned long long s_next_tick_ms;
 
-// the records' cell as the word holds it now, NULL where there is none. The caller is in a pass
+// the records' cell as the word holds it now, EMBED_NULL where there is none. The caller is in a pass
 static const CarcerMovableEntry *overseer_cell(void)
 {
     // the atomic word holds the integer of the token's address
@@ -61,44 +61,44 @@ static const CarcerMovableEntry *overseer_cell(void)
 }
 
 // the bytes of the count at the head of the records' cell, before the records
-#define OVERSEER_HEAD sizeof(unsigned long long)
+#define OVERSEER_HEAD EMBED_SIZEOF(unsigned long long)
 
 // the count of the records of the cell `cell`, read off its head, 0 for none
 static unsigned int overseer_count(const CarcerMovableEntry *cell)
 {
     unsigned long long count = 0ULL;
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &count, .bytes = sizeof(count)});
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &count, .bytes = EMBED_SIZEOF(count)});
     }
     // the count is far below what an unsigned int counts, as each record is a process that runs
     return (unsigned int)count;
 }
 
 // The records copied out of the cell inside a pass, into a temporary cell of their count and `room` more, with their
-// count into `count_out`. The cell, or NULL where it holds no record and `room` is 0, or where the cells cannot meet
-// it. The caller gives the copy back
+// count into `count_out`. The cell, or EMBED_NULL where it holds no record and `room` is 0, or where the cells cannot
+// meet it. The caller gives the copy back
 static OverseerRecord *overseer_copied(const CarcerMovableEntry *cell, unsigned int room, unsigned int *count_out)
 {
     const unsigned int count = overseer_count(cell);
     *count_out = 0u;
     if ((count + room) == 0u)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast reads the temporary cell as the records that the copy holds
     OverseerRecord *const records = (OverseerRecord *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)(count + room) * sizeof(OverseerRecord), g_overseer_owner);
-    if ((records != NULL) && (count != 0u))
+        (unsigned long long)(count + room) * EMBED_SIZEOF(OverseerRecord), g_overseer_owner);
+    if ((records != EMBED_NULL) && (count != 0u))
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell,
                                 .offset = OVERSEER_HEAD,
                                 .dst = records,
-                                .bytes = (unsigned long long)count * sizeof(OverseerRecord)});
+                                .bytes = (unsigned long long)count * EMBED_SIZEOF(OverseerRecord)});
     }
-    *count_out = (records != NULL) ? count : 0u;
+    *count_out = (records != EMBED_NULL) ? count : 0u;
     return records;
 }
 
@@ -141,20 +141,22 @@ static void overseer_changed(OverseerChange *change)
         unsigned int count = 0u;
         OverseerRecord *const records = overseer_copied(old, 1u, &count);
         change->state_changed = 0;
-        const int changed = (records != NULL) && change->change(change, records, &count);
+        const int changed = (records != EMBED_NULL) && change->change(change, records, &count);
         const unsigned long long counted = count;
         const CarcerMovableEntry *const cell =
             (changed && (count != 0u)) ? g_platform_guard->movable_buf_alloc(
-                                             OVERSEER_HEAD + (counted * sizeof(OverseerRecord)), g_overseer_owner)
-                                       : NULL;
+                                             OVERSEER_HEAD + (counted * EMBED_SIZEOF(OverseerRecord)), g_overseer_owner)
+                                       : EMBED_NULL;
         const int made =
             changed &&
-            ((count == 0u) ||
-             ((cell != NULL) &&
-              g_platform_guard->movable_buf_write(
-                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &counted, .bytes = sizeof(counted)}) &&
-              g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                  .cell = cell, .offset = OVERSEER_HEAD, .src = records, .bytes = counted * sizeof(OverseerRecord)})));
+            ((count == 0u) || ((cell != EMBED_NULL) &&
+                               g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                                   .cell = cell, .offset = 0ULL, .src = &counted, .bytes = EMBED_SIZEOF(counted)}) &&
+                               g_platform_guard->movable_buf_write(
+                                   &(CarcerMovableCfg){.cell = cell,
+                                                       .offset = OVERSEER_HEAD,
+                                                       .src = records,
+                                                       .bytes = counted * EMBED_SIZEOF(OverseerRecord)})));
         // the atomic word holds the integer of the token's address
         embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
         const int swapped =
@@ -216,8 +218,9 @@ static int overseer_reported(OverseerChange *change, OverseerRecord *records, un
     OverseerRecord *const record = &records[at];
     if (at == *count)
     {
-        memor.set(&(MemoriaCfg){.dst = record, .val = 0, .bytes = sizeof(*record)});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = record->name, .src = args->name, .cap = sizeof(record->name)});
+        memor.set(&(MemoriaCfg){.dst = record, .val = 0, .bytes = EMBED_SIZEOF(*record)});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = record->name, .src = args->name, .cap = EMBED_SIZEOF(record->name)});
         record->role = args->role;
         *count += 1u;
     }
@@ -241,11 +244,11 @@ static int overseer_reported(OverseerChange *change, OverseerRecord *records, un
 
 void cli_overseer_report(const CliOverseerCfg *args)
 {
-    if ((args->name == NULL) || (args->event > CLI_OVERSEER_ANSWERED))
+    if ((args->name == EMBED_NULL) || (args->event > CLI_OVERSEER_ANSWERED))
     {
         return;
     }
-    OverseerChange change = {overseer_reported, args, NULL, 0};
+    OverseerChange change = {overseer_reported, args, EMBED_NULL, 0};
     overseer_changed(&change);
 }
 
@@ -269,7 +272,7 @@ static int overseer_limited(OverseerChange *change, OverseerRecord *records, uns
 
 void cli_overseer_limits(const CliOverseerCfg *args)
 {
-    OverseerChange change = {overseer_limited, args, NULL, 0};
+    OverseerChange change = {overseer_limited, args, EMBED_NULL, 0};
     overseer_changed(&change);
 }
 
@@ -279,7 +282,7 @@ EMBED_INLINE int overseer_measure(const OverseerCtx *args)
 {
     OverseerRecord *const record = args->record;
     ProcessMemory measured;
-    memor.set(&(MemoriaCfg){.dst = &measured, .val = 0, .bytes = sizeof(measured)});
+    memor.set(&(MemoriaCfg){.dst = &measured, .val = 0, .bytes = EMBED_SIZEOF(measured)});
     // a pid the system gives is below what an unsigned int counts
     const int read = (record->pid != 0ULL) && EMBED_CALL(pid_internal.process_memory, PidCtx,
                                                          .pid = (unsigned int)record->pid, .memory = &measured);
@@ -345,7 +348,7 @@ EMBED_INLINE void overseer_telemetry(const OverseerCtx *args)
     static const char *const s_names[CLI_OVERSEER_CRITICAL + 1u] = {"none",     "starting", "up",
                                                                     "stopping", "error",    "critical"};
     char text[NAME_MAX_LEN + 96u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "overseer ");
     mmgr_line_put(&line, args->record->name);
     mmgr_line_ch(&line, ' ');
@@ -409,15 +412,15 @@ int cli_overseer_tick(const CliOverseerCfg *args)
             cli_overseer_report(&(CliOverseerCfg){.name = record.name, .event = CLI_OVERSEER_LINK_LOST});
         }
         char why[NAME_MAX_LEN + 96u];
-        VerbaLinea line = {why, sizeof(why), 0ULL};
+        VerbaLinea line = {why, EMBED_SIZEOF(why), 0ULL};
         const int past =
-            (record.end != NULL) && (record.pid != 0ULL) &&
+            (record.end != EMBED_NULL) && (record.pid != 0ULL) &&
             EMBED_CALL(overseer_past, OverseerCtx, .record = &record, .now_ms = args->now_ms, .line = &line);
         if (args->telemetry)
         {
             EMBED_CALL(overseer_telemetry, OverseerCtx, .record = &record);
         }
-        OverseerChange measured = {overseer_measured, NULL, &record, 0};
+        OverseerChange measured = {overseer_measured, EMBED_NULL, &record, 0};
         overseer_changed(&measured);
         if (past)
         {
@@ -425,7 +428,7 @@ int cli_overseer_tick(const CliOverseerCfg *args)
             record.end(record.context);
             cli_overseer_report(&(CliOverseerCfg){.name = record.name, .event = CLI_OVERSEER_ENDED});
             char text[NAME_MAX_LEN * 2u + 128u];
-            VerbaLinea notice = {text, sizeof(text), 0ULL};
+            VerbaLinea notice = {text, EMBED_SIZEOF(text), 0ULL};
             mmgr_line_put(&notice, record.name);
             mmgr_line_put(&notice, " ended: ");
             mmgr_line_put_n(&notice, why, mmgr_line_ok(&line) ? line.at : 0ULL);
@@ -470,7 +473,7 @@ unsigned int cli_overseer_seen(const CliOverseerCfg *args)
             place -= 1u;
         }
         CliOverseerSeen *const seen = &args->seen_out[place];
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = seen->name, .src = record.name, .cap = sizeof(seen->name)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = seen->name, .src = record.name, .cap = EMBED_SIZEOF(seen->name)});
         seen->role = record.role;
         seen->state = record.state;
         seen->working = record.working;
@@ -570,13 +573,13 @@ static void overseer_log_appended_job(void *context)
         ((size + log->size) > CLI_OVERSEER_LOG_MAX))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea unmoved = {why, sizeof(why), 0ULL};
+        VerbaLinea unmoved = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(err_msg_from_internal.move, ErrMsgFromCtx, .err_msg = &unmoved, .from_text = log->path,
                          .to = log->retained);
     }
     // the open in `ab` makes a log that is not there, and writes after the end of one that is, in one call
     PlatformFile *const file = platform_file_open(log->path, "ab");
-    if (file != NULL)
+    if (file != EMBED_NULL)
     {
         (void)platform_file_write_items(log->text, 1u, log->size, file);
         (void)platform_file_close(file);
@@ -592,21 +595,21 @@ void cli_overseer_logged(const CliOverseerCfg *args)
     {
         return;
     }
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&named, folder);
     mmgr_line_put(&named, "/confinement.jsonl");
-    VerbaLinea copy = {retained, sizeof(retained), 0ULL};
+    VerbaLinea copy = {retained, EMBED_SIZEOF(retained), 0ULL};
     mmgr_line_put(&copy, folder);
     mmgr_line_put(&copy, "/confinement.jsonl.1");
     if ((mmgr_line_finish(&named) == 0ULL) || (mmgr_line_finish(&copy) == 0ULL))
     {
         return;
     }
-    const char *const name = (args->name != NULL) ? args->name : "";
-    const char *const kind = (args->kind != NULL) ? args->kind : "";
-    const char *const detail = (args->detail != NULL) ? args->detail : "";
+    const char *const name = (args->name != EMBED_NULL) ? args->name : "";
+    const char *const kind = (args->kind != EMBED_NULL) ? args->kind : "";
+    const char *const detail = (args->detail != EMBED_NULL) ? args->detail : "";
     char text[CLI_OVERSEER_LOG_LINE];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "{\"at\":");
     mmgr_line_decimal(&line, wall_milliseconds(), 1u);
     mmgr_line_put(&line, ",\"process\":");

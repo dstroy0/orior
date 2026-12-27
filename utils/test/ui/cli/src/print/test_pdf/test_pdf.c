@@ -9,8 +9,8 @@
 // test_pdf.c: a listing is a PDF whose cross-reference finds each object, and a layout that names one page prints one
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/print/print.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/print/print.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_pdf[1u << 22u];
@@ -25,7 +25,7 @@ static unsigned long long s_size;
 static void pdf_written(const char *layout_text)
 {
     static char s_listing[1u << 16u];
-    VerbaLinea text = {s_listing, sizeof(s_listing), 0ULL};
+    VerbaLinea text = {s_listing, EMBED_SIZEOF(s_listing), 0ULL};
     mmgr_line_put(&text, "{\"title\":\"main.py \xe2\x80\x94 orior\",\"lines\":[");
     for (unsigned int number = 1u; number <= 120u; number += 1u)
     {
@@ -42,14 +42,14 @@ static void pdf_written(const char *layout_text)
     unsigned int read = JSON_NONE;
     const Json *json = cli_unity_parsed(s_listing, text.at, &read);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliPrintListing *listing = NULL;
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    CliPrintListing *listing = EMBED_NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
     json = cli_unity_parsed(layout_text, CLI_UNITY_LENGTH(layout_text), &read);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
                                 .layout_out = &s_layout, .err_msg = &err_msg));
-    VerbaLinea pdf = {s_pdf, sizeof(s_pdf) - 1u, 0ULL};
+    VerbaLinea pdf = {s_pdf, EMBED_SIZEOF(s_pdf) - 1u, 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pdf, CliPrintLayoutListingOutCfg, .listing = listing, .layout = &s_layout,
                .out = &pdf, .pages = &s_pages);
     s_size = pdf.at;
@@ -59,11 +59,11 @@ static void pdf_written(const char *layout_text)
 // where the last `startxref` of the PDF points, the test failed where it has none
 static unsigned long long cross_reference_offset(void)
 {
-    const char *start = NULL;
-    for (const char *at = cellul.find(&(CatenaFinitaCfg){
-             .src = s_pdf, .cap = POOL_BYTES, .other = "startxref\n", .other_cap = POOL_BYTES});
-         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                         .src = at + 1, .cap = POOL_BYTES, .other = "startxref\n", .other_cap = POOL_BYTES}))
+    const char *start = EMBED_NULL;
+    for (const char *at = cellul.find(
+             &(CatenaFinitaCfg){.src = s_pdf, .cap = POOL_BYTES, .other = "startxref\n", .other_cap = POOL_BYTES});
+         at != EMBED_NULL; at = cellul.find(&(CatenaFinitaCfg){
+                               .src = at + 1, .cap = POOL_BYTES, .other = "startxref\n", .other_cap = POOL_BYTES}))
     {
         start = at;
     }
@@ -115,7 +115,7 @@ void test_a_line_is_displayed_as_its_text(void)
 void test_the_page_tree_counts_the_pages(void)
 {
     char count[32];
-    VerbaLinea counted = {count, sizeof(count), 0ULL};
+    VerbaLinea counted = {count, EMBED_SIZEOF(count), 0ULL};
     mmgr_line_put(&counted, "/Count ");
     mmgr_line_decimal(&counted, s_pages, 1u);
     (void)mmgr_line_finish(&counted);
@@ -141,7 +141,7 @@ void test_each_cross_reference_offset_starts_its_object(void)
             offset = offset * 10ULL + (unsigned long long)(line[digit] - '0');
         }
         char object[32];
-        VerbaLinea named = {object, sizeof(object), 0ULL};
+        VerbaLinea named = {object, EMBED_SIZEOF(object), 0ULL};
         mmgr_line_decimal(&named, index, 1u);
         mmgr_line_put(&named, " 0 obj");
         (void)mmgr_line_finish(&named);

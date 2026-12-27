@@ -92,7 +92,8 @@ PLATFORM_DEVICE_KERNEL(floor_massey_kernel, const FloorStream *streams, unsigned
 
 unsigned long long floor_massey_bytes(unsigned int count)
 {
-    return platform_cell_bytes(count * sizeof(FloorStream)) + (2ULL * platform_cell_bytes(count * sizeof(unsigned int)));
+    return platform_cell_bytes(count * EMBED_SIZEOF(FloorStream)) +
+           (2ULL * platform_cell_bytes(count * EMBED_SIZEOF(unsigned int)));
 }
 
 unsigned int floor_plane_streams(unsigned long long lanes_count)
@@ -104,26 +105,26 @@ unsigned int floor_plane_streams(unsigned long long lanes_count)
 static int floor_massey(SimResults *results, const FloorStream *streams, unsigned int count, unsigned int *lengths,
                         unsigned int *regenerated)
 {
-    FloorStream *device_streams = NULL;
-    unsigned int *device_lengths = NULL;
-    unsigned int *device_regenerated = NULL;
+    FloorStream *device_streams = EMBED_NULL;
+    unsigned int *device_lengths = EMBED_NULL;
+    unsigned int *device_regenerated = EMBED_NULL;
     int ok = sim_status_check(results,
-                              !platform_device_room_taken(count * sizeof(FloorStream), platform_place_g_program_owner,
-                                                          1, (void **)&device_streams),
+                              !platform_device_room_taken(count * EMBED_SIZEOF(FloorStream),
+                                                          platform_place_g_program_owner, 1, (void **)&device_streams),
                               "massey: streams");
     ok =
         ok && sim_status_check(results,
-                               !platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
-                                                           1, (void **)&device_lengths),
+                               !platform_device_room_taken(count * EMBED_SIZEOF(unsigned int),
+                                                           platform_place_g_program_owner, 1, (void **)&device_lengths),
                                "massey: lengths");
-    ok =
-        ok && sim_status_check(results,
-                               !platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
-                                                           1, (void **)&device_regenerated),
-                               "massey: regenerated");
     ok = ok &&
-         sim_status_check(results, !platform_device_crossed_into(device_streams, streams, count * sizeof(FloorStream)),
-                          "massey: upload");
+         sim_status_check(results,
+                          !platform_device_room_taken(count * EMBED_SIZEOF(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device_regenerated),
+                          "massey: regenerated");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_into(device_streams, streams, count * EMBED_SIZEOF(FloorStream)),
+                   "massey: upload");
     if (ok)
     {
         // the stream count is far below 2^31
@@ -133,12 +134,13 @@ static int floor_massey(SimResults *results, const FloorStream *streams, unsigne
         ok = sim_status_check(results, !platform_device_waited(), "massey: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "massey: run");
     }
-    ok = ok &&
-         sim_status_check(results, !platform_device_crossed_out(lengths, device_lengths, count * sizeof(unsigned int)),
-                          "massey: lengths read");
     ok = ok && sim_status_check(
-                   results, !platform_device_crossed_out(regenerated, device_regenerated, count * sizeof(unsigned int)),
-                   "massey: regenerated read");
+                   results, !platform_device_crossed_out(lengths, device_lengths, count * EMBED_SIZEOF(unsigned int)),
+                   "massey: lengths read");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_out(regenerated, device_regenerated, count * EMBED_SIZEOF(unsigned int)),
+             "massey: regenerated read");
     platform_device_given(device_regenerated, platform_place_g_program_owner);
     platform_device_given(device_lengths, platform_place_g_program_owner);
     platform_device_given(device_streams, platform_place_g_program_owner);
@@ -148,7 +150,7 @@ static int floor_massey(SimResults *results, const FloorStream *streams, unsigne
 static void floor_seeded_stream(FloorStream *stream, unsigned int degree, unsigned long long key,
                                 unsigned long long index)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = EMBED_SIZEOF(*stream), .val = 0);
     const unsigned long long range = (degree == 64u) ? 0xFFFFFFFFFFFFFFFFULL : ((1ULL << degree) - 1ULL);
     const unsigned long long taps = (sim_draw(key, (index * 4ULL) + 0ULL) & range) | (1ULL << (degree - 1u));
     unsigned long long state = sim_draw(key, (index * 4ULL) + 1ULL) & range;
@@ -261,16 +263,16 @@ void floor_planes(SimResults *results, const unsigned short *lanes, unsigned lon
 {
     const unsigned int count = floor_plane_streams(lanes_count);
     const unsigned int per_plane = count / FLOOR_PLANES;
-    FloorStream *const streams =
-        (FloorStream *)platform_cell_cleared((unsigned long long)(count), (unsigned long long)(sizeof(FloorStream)),
-                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const lengths = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(count * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned int *const regenerated = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(count * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    const int ok = (streams != NULL) && (lengths != NULL) && (regenerated != NULL);
+    FloorStream *const streams = (FloorStream *)platform_cell_cleared(
+        (unsigned long long)(count), (unsigned long long)(EMBED_SIZEOF(FloorStream)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const lengths =
+        (unsigned int *)platform_cell_taken((unsigned long long)(count * EMBED_SIZEOF(unsigned int)),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const regenerated =
+        (unsigned int *)platform_cell_taken((unsigned long long)(count * EMBED_SIZEOF(unsigned int)),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ok = (streams != EMBED_NULL) && (lengths != EMBED_NULL) && (regenerated != EMBED_NULL);
     sim_check(results, ok, "plane buffers");
     if (ok)
     {

@@ -25,13 +25,13 @@ static unsigned char s_read[256];
 // the region of a run whose top of the tree is `top`, with no record
 static QryShared *region_made(const char *top)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_region, .bytes = sizeof(s_region), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_region, .bytes = EMBED_SIZEOF(s_region), .val = 0);
     QryShared *const shared = (QryShared *)(void *)s_region;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shared->top, .src = top, .bytes = CLI_UNITY_LENGTH(top));
     shared->places = REGION_PLACES;
-    shared->schedule_at = (sizeof(QryShared) + 63ULL) & ~63ULL;
+    shared->schedule_at = (EMBED_SIZEOF(QryShared) + 63ULL) & ~63ULL;
     shared->records_at = shared->schedule_at + (REGION_PLACES * 8ULL);
-    shared->run_bytes = sizeof(s_region) - shared->records_at;
+    shared->run_bytes = EMBED_SIZEOF(s_region) - shared->records_at;
     s_tail = 0ULL;
     return shared;
 }
@@ -42,9 +42,9 @@ static void record_put(QryShared *shared, const char *name, const char *blob, un
     const unsigned int length = (unsigned int)CLI_UNITY_LENGTH(name);
     const QryRecord head = {.time = 1ULL, .blob_length = size, .name_length = length, .priority = QRY_ORDINARY};
     unsigned char *const at = qry_shared_records(shared) + s_tail;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at, .src = &head, .bytes = sizeof(head));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + sizeof(head), .src = name, .bytes = length);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + sizeof(head) + length, .src = blob, .bytes = size);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at, .src = &head, .bytes = EMBED_SIZEOF(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + EMBED_SIZEOF(head), .src = name, .bytes = length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + EMBED_SIZEOF(head) + length, .src = blob, .bytes = size);
     const unsigned long long scheduled = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->scheduled);
     qry_shared_schedule(shared)[scheduled] = s_tail;
     s_tail += QRY_RECORD_BYTES(length, size);
@@ -54,7 +54,7 @@ static void record_put(QryShared *shared, const char *name, const char *blob, un
 // the path of the file `leaf` in the folder of the cases, into s_path
 static const char *path_of(const char *leaf)
 {
-    VerbaLinea line = {s_path, sizeof(s_path), 0ULL};
+    VerbaLinea line = {s_path, EMBED_SIZEOF(s_path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/");
     mmgr_line_put(&line, leaf);
@@ -73,7 +73,7 @@ static void disk_written(const char *leaf, const char *text)
 // the file `leaf` in the folder of the cases holds exactly `text`
 static void assert_file(const char *leaf, const char *text)
 {
-    const unsigned long long size = qry_member_file_read(path_of(leaf), s_read, sizeof(s_read));
+    const unsigned long long size = qry_member_file_read(path_of(leaf), s_read, EMBED_SIZEOF(s_read));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     CLI_TEST_ASSERT_TEXT(text, s_read, size);
 }
@@ -93,7 +93,8 @@ void test_a_run_with_no_top_places_no_file(void)
     QryShared *const shared = region_made("");
     record_put(shared, "qry_writer_files/none.txt", "bytes", 5ULL);
     TEST_ASSERT_TRUE(qry_writer_files_placed(shared, path_of("run.qry")));
-    TEST_ASSERT_EQUAL_UINT64(QRY_MEMBER_UNREAD, qry_member_file_read(path_of("none.txt"), s_read, sizeof(s_read)));
+    TEST_ASSERT_EQUAL_UINT64(QRY_MEMBER_UNREAD,
+                             qry_member_file_read(path_of("none.txt"), s_read, EMBED_SIZEOF(s_read)));
 }
 
 void test_a_whole_write_is_placed_as_its_file(void)

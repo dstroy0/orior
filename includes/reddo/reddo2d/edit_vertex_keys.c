@@ -62,7 +62,7 @@ static void carry_offset_world(const Reddo2dEditCfg *args, const Reddo2dEditVert
 static int carry_bones_same(const EditKeysRun *run, unsigned int was, unsigned int now, unsigned int pairs)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &run->from->bone[was], .other = &run->to->bone[now],
-                      .bytes = (embed_word)pairs * sizeof(unsigned int)) == 0;
+                      .bytes = (embed_word)pairs * EMBED_SIZEOF(unsigned int)) == 0;
 }
 
 // The offsets `old` of the old vertices as the offsets `made` of the new vertices, which start at 0. The answer is
@@ -93,7 +93,7 @@ static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun 
         if (kept && same)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &made[2u * place], .src = &old[2u * was],
-                       .bytes = 2u * (embed_word)pairs * sizeof(float));
+                       .bytes = 2u * (embed_word)pairs * EMBED_SIZEOF(float));
         }
         double world[2] = {0.0, 0.0};
         if (kept && !same)
@@ -125,14 +125,14 @@ unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run
     float old[CARRY_OFFSETS];
     float made[CARRY_OFFSETS];
     VerbaLinea *const out = args->out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = old, .val = 0, .bytes = sizeof(old));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = sizeof(made));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = old, .val = 0, .bytes = EMBED_SIZEOF(old));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = EMBED_SIZEOF(made));
     // the read keeps the places and the count whole and inside the offsets of the attachment
     const unsigned int offset = (unsigned int)key->value[REDDO2D_DEFORM_OFFSET];
     const unsigned int first = (unsigned int)key->value[REDDO2D_DEFORM_FIRST];
     const unsigned int given = (unsigned int)key->value[REDDO2D_DEFORM_COUNT];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &old[offset], .src = &args->skeleton_read->numbers[first],
-               .bytes = given * sizeof(float));
+               .bytes = given * EMBED_SIZEOF(float));
     unsigned int end = carry_offsets(args, run, old, made);
     while ((end != 0u) && carry_offset_still(made[end - 1u]))
     {
@@ -148,7 +148,7 @@ unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run
     const char *const open = skeleton_key_bracket(line);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ')');
-    if ((open == NULL) || (close == NULL))
+    if ((open == EMBED_NULL) || (close == EMBED_NULL))
     {
         return 0u;
     }
@@ -186,15 +186,15 @@ static int carry_change_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-// The changes into `changes` where it is not NULL. They are the attachment, then each deform key on its vertices where
-// `keyed` is 1. The `count` places at `holders` are those of the attachment and of its linked meshes. The answer is
-// the count of the changes
+// The changes into `changes` where it is not EMBED_NULL. They are the attachment, then each deform key on its vertices
+// where `keyed` is 1. The `count` places at `holders` are those of the attachment and of its linked meshes. The answer
+// is the count of the changes
 static unsigned int carry_changes_put(const Reddo2dEditCfg *args, int keyed, const unsigned int *holders,
                                       unsigned int count, CarryChange *changes)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     unsigned int put = 1u;
-    if (changes != NULL)
+    if (changes != EMBED_NULL)
     {
         changes[0] = (CarryChange){skeleton->attachments[args->attachment].line, REDDO2D_NONE};
     }
@@ -205,7 +205,7 @@ static unsigned int carry_changes_put(const Reddo2dEditCfg *args, int keyed, con
         {
             held = edit_key_deforms(&skeleton->keys[at], &skeleton->attachments[holders[each]]);
         }
-        if (held && (changes != NULL))
+        if (held && (changes != EMBED_NULL))
         {
             changes[put] = (CarryChange){skeleton->keys[at].line, at};
         }
@@ -229,7 +229,7 @@ static unsigned int carry_change_put(const Reddo2dEditCfg *args, const EditKeysR
     }
     const unsigned int end = edit_key_end(args, at, lines);
     const unsigned int kept =
-        (run->sources == NULL) ? 0u : edit_key_carried(args, run, at, &args->skeleton_read->keys[change.key]);
+        (run->sources == EMBED_NULL) ? 0u : edit_key_carried(args, run, at, &args->skeleton_read->keys[change.key]);
     // a key that gains lines wraps the count below 0, and the line of the attachment wraps it back
     *gone += *lines - kept;
     return end;
@@ -241,7 +241,7 @@ static int carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, cons
                         unsigned int count, const TreeSpans *spans)
 {
     Reddo2dEditCfg own = *args;
-    unsigned int at = (spans == NULL) ? edit_mesh_line_at(args, changes[0].line) : 0u;
+    unsigned int at = (spans == EMBED_NULL) ? edit_mesh_line_at(args, changes[0].line) : 0u;
     unsigned int number = changes[0].line;
     unsigned int put = at;
     unsigned int gone = 0u;
@@ -250,7 +250,7 @@ static int carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, cons
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         const CarryChange change = changes[each];
-        if (spans != NULL)
+        if (spans != EMBED_NULL)
         {
             own.text = spans->text;
             own.length = spans->span[each].end;
@@ -263,15 +263,15 @@ static int carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, cons
             at = edit_text_next(&own, &passed);
             number += 1u;
         }
-        edit_text_put(args, (spans == NULL) ? put : at, at);
+        edit_text_put(args, (spans == EMBED_NULL) ? put : at, at);
         Reddo2dSkeletonPiece piece = {.line = change.line, .from = statement_put_bytes(args->out)};
         at = carry_change_put(&own, run, change, at, &piece.out, &gone);
         piece.bytes = statement_put_bytes(args->out) - piece.from;
-        fits = fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &piece));
+        fits = fits && ((args->pieces_out == EMBED_NULL) || platform_array_appended(args->pieces_out, &piece));
         put = at;
         number += piece.out;
     }
-    args->places_out[1] = ((spans != NULL) || (at < args->length)) ? number : 0u;
+    args->places_out[1] = ((spans != EMBED_NULL) || (at < args->length)) ? number : 0u;
     return fits;
 }
 
@@ -281,9 +281,10 @@ static int carry_spans_walked(const Reddo2dEditCfg *args, const EditKeysRun *run
                               unsigned int count)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(TreeSpan), args->owner),
-                       .count = count};
-    if (spans.span == NULL)
+    TreeSpans spans = {
+        .span = g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(TreeSpan), args->owner),
+        .count = count};
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
@@ -300,7 +301,7 @@ static int carry_spans_walked(const Reddo2dEditCfg *args, const EditKeysRun *run
                                                                : (skeleton->animations[animation].end_line - 1u);
         spans.span[each] = (TreeSpan){.line = change.line, .last = last};
     }
-    tree_spans_cut(skeleton, &spans, NULL);
+    tree_spans_cut(skeleton, &spans, EMBED_NULL);
     const int read = tree_spans_read(args, &spans);
     const int walked = read && carry_walked(args, run, changes, count, &spans);
     if (read)
@@ -314,7 +315,7 @@ static int carry_spans_walked(const Reddo2dEditCfg *args, const EditKeysRun *run
 // 1 where the edit keeps each old vertex at its place in the tables, on its bones
 static int carry_kept(const EditKeysRun *run)
 {
-    int kept = (run->sources != NULL) && (run->to->vertices == run->from->vertices) &&
+    int kept = (run->sources != EMBED_NULL) && (run->to->vertices == run->from->vertices) &&
                (run->to->weights == run->from->weights) && (run->to->numbers == run->from->numbers) &&
                carry_bones_same(run, 0u, 0u, run->to->weights);
     for (unsigned int vertex = 0u; kept && (vertex < run->to->vertices); vertex += 1u)
@@ -338,21 +339,21 @@ int edit_keys_run_put(const Reddo2dEditCfg *args, const EditKeysRun *run)
         held += ((one->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (one->parent == args->attachment)) ? 1u : 0u;
     }
     const int keyed = !carry_kept(run);
-    const unsigned int count = carry_changes_put(args, keyed, holders, held, NULL);
+    const unsigned int count = carry_changes_put(args, keyed, holders, held, EMBED_NULL);
     CarryChange *const changes = (CarryChange *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)count * sizeof(CarryChange), args->owner);
-    if (changes == NULL)
+        (unsigned long long)count * EMBED_SIZEOF(CarryChange), args->owner);
+    if (changes == EMBED_NULL)
     {
         return 0;
     }
     (void)carry_changes_put(args, keyed, holders, held, changes);
     const int sorted =
-        statement_sorted(changes, count, sizeof(CarryChange), carry_change_order, args->owner) != REDDO2D_NONE;
+        statement_sorted(changes, count, EMBED_SIZEOF(CarryChange), carry_change_order, args->owner) != REDDO2D_NONE;
     int written = 0;
     if (sorted)
     {
-        written = (args->lines != NULL) ? carry_spans_walked(args, run, changes, count)
-                                        : carry_walked(args, run, changes, count, NULL);
+        written = (args->lines != EMBED_NULL) ? carry_spans_walked(args, run, changes, count)
+                                              : carry_walked(args, run, changes, count, EMBED_NULL);
     }
     g_platform_guard->buf_release(changes, args->owner);
     return written && (mmgr_line_ok(args->out) != EMBED_FALSE);

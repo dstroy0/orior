@@ -69,13 +69,13 @@ EMBED_INLINE void cli_on_lower_with(const GitGraphCtx *args, CliOnLowerCell *cel
 // `length` bytes of `text` put in lower case after `line`
 EMBED_INLINE void cli_on_lower(const GitGraphCtx *args)
 {
-    CliOnLowerCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
-    if (cell == NULL)
+    CliOnLowerCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_git_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_on_lower_with(args, cell);
     g_platform_guard->buf_release(cell, g_git_owner);
 }
@@ -270,13 +270,13 @@ static void cli_git_layout_out_with(const CliGitFoundCtx *args, CliGitLayoutOutC
 // column that waits for it or opens one of its own
 void cli_git_layout_out(const CliGitFoundCtx *args)
 {
-    CliGitLayoutOutCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
-    if (cell == NULL)
+    CliGitLayoutOutCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_git_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_git_layout_out_with(args, cell);
     g_platform_guard->buf_release(cell, g_git_owner);
 }
@@ -290,7 +290,7 @@ typedef struct
 // cli_commit_matches, working in `cell`
 EMBED_INLINE int cli_commit_matches_with(const GitGraphCtx *args, CliCommitMatchesCell *cell)
 {
-    VerbaLinea line = {cell->lower_text, sizeof(cell->lower_text), 0ULL};
+    VerbaLinea line = {cell->lower_text, EMBED_SIZEOF(cell->lower_text), 0ULL};
     const char *const subject = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                            .text_read = &args->found_read->text, .at = args->drawn_read->subject);
     const char *const author = args->authors
@@ -320,7 +320,8 @@ EMBED_INLINE int cli_commit_matches_with(const GitGraphCtx *args, CliCommitMatch
     for (unsigned int at = 0u; at < args->count_value; at += 1u)
     {
         if (cellul.find(&(CatenaFinitaCfg){
-                .src = cell->lower_text, .cap = POOL_BYTES, .other = args->words[at], .other_cap = POOL_BYTES}) == NULL)
+                .src = cell->lower_text, .cap = POOL_BYTES, .other = args->words[at], .other_cap = POOL_BYTES}) ==
+            EMBED_NULL)
         {
             return 0;
         }
@@ -331,13 +332,13 @@ EMBED_INLINE int cli_commit_matches_with(const GitGraphCtx *args, CliCommitMatch
 // whether a commit's subject, author where `authors`, id and names, in lower case, contain each word of the query
 EMBED_INLINE int cli_commit_matches(const GitGraphCtx *args)
 {
-    CliCommitMatchesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
-    if (cell == NULL)
+    CliCommitMatchesCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_git_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_commit_matches_with(args, cell);
     g_platform_guard->buf_release(cell, g_git_owner);
     return done;
@@ -350,15 +351,15 @@ EMBED_INLINE int cli_draw_append(const GitGraphCtx *args)
     const char *stop = args->stop;
     const char *at = args->line_text;
     unsigned long long lengths[5] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
-    const char *fields[5] = {NULL, NULL, NULL, NULL, NULL};
+    const char *fields[5] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     for (unsigned int field = 0u; field < 5u; field += 1u)
     {
         fields[field] = EMBED_CALL(cli_git_at_internal.field, CliGitAtCtx, .at = &at, .end = stop, .stop = '\x1f',
                                    .length_pointer = &lengths[field]);
     }
     long long when = 0LL;
-    if ((fields[4] == NULL) || !EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx, .text = fields[3],
-                                           .length = lengths[3], .value = &when))
+    if ((fields[4] == EMBED_NULL) || !EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx,
+                                                 .text = fields[3], .length = lengths[3], .value = &when))
     {
         return 0;
     }
@@ -493,13 +494,13 @@ static void cli_git_graph_with(const CliGitRootQueryCfg *args, CliGitGraphCell *
 
 void cli_git_graph(const CliGitRootQueryCfg *args)
 {
-    CliGitGraphCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
-    if (cell == NULL)
+    CliGitGraphCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_git_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_git_graph_with(args, cell);
     g_platform_guard->buf_release(cell, g_git_owner);
 }

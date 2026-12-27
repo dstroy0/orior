@@ -31,7 +31,7 @@ typedef struct
     unsigned long long *length;
 } EntryCtx;
 
-// the characters of the string member `name` of the root, NULL where the root has no such string
+// the characters of the string member `name` of the root, EMBED_NULL where the root has no such string
 EMBED_INLINE const char *entry_string(const EntryCtx *args)
 {
     const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
@@ -55,7 +55,7 @@ EMBED_INLINE unsigned int entry_composed(const EntryCtx *args)
     unsigned long long length = 0ULL;
     const char *const text =
         EMBED_CALL(entry_string, EntryCtx, .json = args->json, .root = args->root, .name = "text", .length = &length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return CLI_ENTRY_NOT_BODY;
     }
@@ -91,7 +91,7 @@ EMBED_INLINE unsigned int entry_listed(const EntryCtx *args)
                                              .json_read = args->json, .array = items, .index = at);
         unsigned long long length = 0ULL;
         if (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json, .node = item,
-                       .length_pointer = &length) == NULL)
+                       .length_pointer = &length) == EMBED_NULL)
         {
             return CLI_ENTRY_NOT_BODY;
         }
@@ -152,14 +152,14 @@ EMBED_INLINE unsigned int entry_committed(const EntryCtx *args)
     unsigned long long length = 0ULL;
     const char *const text =
         EMBED_CALL(entry_string, EntryCtx, .json = args->json, .root = args->root, .name = "text", .length = &length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return CLI_ENTRY_NOT_BODY;
     }
     const int displayed = editor_view_displayed();
     char key[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewInput typed = {.type = VIEW_TEXT, .text = text, .length = length};
     // the place of the view on display is not negative where it is among the views
     const int typed_in =
@@ -178,11 +178,11 @@ EMBED_INLINE unsigned int entry_committed(const EntryCtx *args)
 static int entry_received(const CommsRecvCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea quiet = {why, sizeof(why), 0ULL};
+    VerbaLinea quiet = {why, EMBED_SIZEOF(why), 0ULL};
     Json json;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = s_entry_nodes, .nodes_max = CLI_ENTRY_TOKENS, .text_out = s_entry_texts,
-               .text_max = sizeof(s_entry_texts));
+               .text_max = EMBED_SIZEOF(s_entry_texts));
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json, .text = args->body,
                    .size = args->size, .tokens = s_entry_tokens, .tokens_max = CLI_ENTRY_TOKENS, .err_msg = &quiet);
@@ -238,9 +238,10 @@ int cli_entry_open(const CliEntryCfg *args)
     const int registered =
         EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "text entry", .has_process = 0, .listen = s_listen,
                    .listens = 1u, .key_out = s_entry_key, .err_msg = args->err_msg);
-    s_entry_opened = registered && EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_entry_key,
-                                              .channel = CLI_ENTRY_GRANT, .queued = 0, .recv = entry_received,
-                                              .context = NULL, .listener = &s_entry_listener, .err_msg = args->err_msg);
+    s_entry_opened =
+        registered && EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_entry_key, .channel = CLI_ENTRY_GRANT,
+                                 .queued = 0, .recv = entry_received, .context = EMBED_NULL,
+                                 .listener = &s_entry_listener, .err_msg = args->err_msg);
     // a part that listens on nothing leaves
     if (registered && !s_entry_opened)
     {
@@ -257,7 +258,7 @@ void cli_entry_close(void)
         EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = s_entry_key);
     }
     s_entry_opened = 0;
-    memor.set(&(MemoriaCfg){.dst = &s_entry, .val = 0, .bytes = sizeof(s_entry)});
+    memor.set(&(MemoriaCfg){.dst = &s_entry, .val = 0, .bytes = EMBED_SIZEOF(s_entry)});
 }
 
 const CliEntry *cli_entry_state(void)

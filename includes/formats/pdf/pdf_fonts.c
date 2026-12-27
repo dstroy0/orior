@@ -35,9 +35,8 @@ static unsigned int truetype_mapped(const Font *font, unsigned long long at, uns
     {
         const unsigned int first = truetype_half(font, at + 6ULL);
         const unsigned int count = truetype_half(font, at + 8ULL);
-        return ((code >= first) && ((code - first) < count))
-                   ? truetype_half(font, at + 10ULL + (2ULL * (code - first)))
-                   : 0u;
+        return ((code >= first) && ((code - first) < count)) ? truetype_half(font, at + 10ULL + (2ULL * (code - first)))
+                                                             : 0u;
     }
     if (form == 4u)
     {
@@ -65,8 +64,7 @@ static unsigned int truetype_mapped(const Font *font, unsigned long long at, uns
     }
     if (form == 12u)
     {
-        const unsigned int groups =
-            (truetype_half(font, at + 12ULL) << 16u) | truetype_half(font, at + 14ULL);
+        const unsigned int groups = (truetype_half(font, at + 12ULL) << 16u) | truetype_half(font, at + 14ULL);
         for (unsigned int group = 0u; (group < groups) && ((at + 16ULL + (12ULL * group)) < font->size); group += 1u)
         {
             const unsigned long long row = at + 16ULL + (12ULL * group);
@@ -97,8 +95,7 @@ static unsigned int truetype_code(const Font *font, unsigned int platform, unsig
         const unsigned long long at = map + 4ULL + (8ULL * row);
         if ((truetype_half(font, at) == platform) && (truetype_half(font, at + 2ULL) == encoding))
         {
-            const unsigned int offset =
-                (truetype_half(font, at + 4ULL) << 16u) | truetype_half(font, at + 6ULL);
+            const unsigned int offset = (truetype_half(font, at + 4ULL) << 16u) | truetype_half(font, at + 6ULL);
             return truetype_mapped(font, map + offset, code);
         }
     }
@@ -123,7 +120,7 @@ static void widths_read(PdfDocument *document, PdfFont *font, PdfValue array)
     PdfValue value;
     float held[2] = {0.0f};
     unsigned int count = 0u;
-    while (cursor.bytes != NULL)
+    while (cursor.bytes != EMBED_NULL)
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -164,10 +161,10 @@ static void widths_read(PdfDocument *document, PdfFont *font, PdfValue array)
 static int widths_taken(PdfDocument *document, PdfFont *font, unsigned int count, float otherwise)
 {
     font->otherwise = otherwise;
-    font->advance = pdf_taken(document, count * sizeof(float));
-    font->advances = (font->advance != NULL) ? count : 0u;
+    font->advance = pdf_taken(document, count * EMBED_SIZEOF(float));
+    font->advances = (font->advance != EMBED_NULL) ? count : 0u;
     widths_put(font, 0LL, (long long)count - 1LL, otherwise);
-    return font->advance != NULL;
+    return font->advance != EMBED_NULL;
 }
 
 // ---- the font files ----
@@ -175,13 +172,13 @@ static int widths_taken(PdfDocument *document, PdfFont *font, unsigned int count
 // the font file of `descriptor` read into `font`, whose kind says what it is
 static void file_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, PdfValue descriptor)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     const PdfValue truetype = pdf_key(document, descriptor, "FontFile2");
     const PdfValue compact = pdf_key(document, descriptor, "FontFile3");
-    const PdfValue packed = (truetype.bytes != NULL) ? truetype : compact;
-    const PdfValue file = (packed.bytes != NULL) ? packed : pdf_key(document, descriptor, "FontFile");
-    if ((file.bytes == NULL) || (pdf_stream(document, file, &bytes, &size) != PDF_STREAM_BYTES) || (size < 12ULL))
+    const PdfValue packed = (truetype.bytes != EMBED_NULL) ? truetype : compact;
+    const PdfValue file = (packed.bytes != EMBED_NULL) ? packed : pdf_key(document, descriptor, "FontFile");
+    if ((file.bytes == EMBED_NULL) || (pdf_stream(document, file, &bytes, &size) != PDF_STREAM_BYTES) || (size < 12ULL))
     {
         return;
     }
@@ -190,7 +187,7 @@ static void file_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, Pdf
         font->kind = PDF_FONT_CFF;
         return;
     }
-    if (packed.bytes == NULL)
+    if (packed.bytes == EMBED_NULL)
     {
         font->kind = pdf_type1_read(document, bytes, size, &font->type1) ? PDF_FONT_TYPE1 : PDF_FONT_NONE;
         return;
@@ -206,7 +203,7 @@ static void file_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, Pdf
 // whether the name of the font has the word `part` in it
 static int name_holds(PdfValue name, const char *part)
 {
-    return (name.bytes != NULL) && (pdf_found(name.bytes, name.at, name.end, part) < name.end);
+    return (name.bytes != EMBED_NULL) && (pdf_found(name.bytes, name.at, name.end, part) < name.end);
 }
 
 // The face of the caller read for a font that the file does not hold, by the flags of `descriptor` and by its name. The
@@ -227,9 +224,9 @@ static unsigned int face_read(PdfDocument *document, PdfFonts *fonts, PdfFont *f
     style |= (((flags & FONT_FIXED) != 0LL) || name_holds(name, "Courier")) ? PDF_FACE_FIXED : 0u;
     style = (symbols == PDF_SYMBOLS_GREEK) ? PDF_FACE_MATH : ((symbols != 0u) ? 0u : style);
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = (document->face != NULL) ? document->face(style, &size) : NULL;
-    if ((bytes != NULL) && EMBED_CALL(font_data.read, FontDataCfg, .font_out = &font->truetype, .data = bytes,
-                                      .size = size, .ranges = fonts->ranges))
+    const unsigned char *const bytes = (document->face != EMBED_NULL) ? document->face(style, &size) : EMBED_NULL;
+    if ((bytes != EMBED_NULL) && EMBED_CALL(font_data.read, FontDataCfg, .font_out = &font->truetype, .data = bytes,
+                                            .size = size, .ranges = fonts->ranges))
     {
         font->kind = PDF_FONT_TRUETYPE;
         font->faced = 1;
@@ -249,7 +246,7 @@ typedef struct
 
 static void names_read(PdfDocument *document, PdfValue encoding, FontNames *names)
 {
-    memor.set(&(MemoriaCfg){.dst = names, .val = 0, .bytes = sizeof(*names)});
+    memor.set(&(MemoriaCfg){.dst = names, .val = 0, .bytes = EMBED_SIZEOF(*names)});
     const PdfValue base =
         (pdf_kind(encoding) == PDF_TOKEN_NAME) ? encoding : pdf_key(document, encoding, "BaseEncoding");
     names->based = 1;
@@ -269,7 +266,7 @@ static void names_read(PdfDocument *document, PdfValue encoding, FontNames *name
     PdfValue cursor = pdf_walk(pdf_key(document, encoding, "Differences"));
     PdfValue value;
     long long code = 0LL;
-    while (cursor.bytes != NULL)
+    while (cursor.bytes != EMBED_NULL)
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -295,23 +292,23 @@ static void names_read(PdfDocument *document, PdfValue encoding, FontNames *name
 static unsigned int name_of(const FontNames *names, unsigned int code, const char **name)
 {
     const PdfValue different = names->different[code];
-    if (different.bytes != NULL)
+    if (different.bytes != EMBED_NULL)
     {
         // a name starts after its slash, and its length is far inside an unsigned int
         *name = (const char *)(const void *)(different.bytes + different.at + 1ULL);
         return (unsigned int)(different.end - different.at - 1ULL);
     }
-    *name = names->based ? pdf_code_name(names->base, code) : NULL;
-    return (*name != NULL) ? (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = *name, .cap = 64u}) : 0u;
+    *name = names->based ? pdf_code_name(names->base, code) : EMBED_NULL;
+    return (*name != EMBED_NULL) ? (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = *name, .cap = 64u}) : 0u;
 }
 
 // the glyph of `code` in the TrueType font `font`
 static unsigned int truetype_glyph(const Font *font, const FontNames *names, int symbolic, unsigned int code)
 {
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     const unsigned int length = name_of(names, code, &name);
     unsigned int glyph = 0u;
-    if ((length != 0u) && (!symbolic || (names->different[code].bytes != NULL)))
+    if ((length != 0u) && (!symbolic || (names->different[code].bytes != EMBED_NULL)))
     {
         const unsigned int character = pdf_name_character(name, length);
         glyph = (character != 0u) ? truetype_code(font, 3u, 1u, character) : 0u;
@@ -326,15 +323,15 @@ static unsigned int truetype_glyph(const Font *font, const FontNames *names, int
     }
     const char *const standard = pdf_code_name(PDF_ENCODING_WIN, code);
     const unsigned int character =
-        (standard != NULL)
+        (standard != EMBED_NULL)
             ? pdf_name_character(standard, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = standard, .cap = 64u}))
             : code;
     glyph = truetype_code(font, 3u, 1u, character);
     return (glyph != 0u) ? glyph : truetype_code(font, 0u, 3u, character);
 }
 
-// The disc of ZapfDingbats: its code, its width in thousandths, then its middle and its radius in ems. Programs that plot
-// draw each circle with it, thus it keeps the size that the font gives it
+// The disc of ZapfDingbats: its code, its width in thousandths, then its middle and its radius in ems. Programs that
+// plot draw each circle with it, thus it keeps the size that the font gives it
 #define DISC_CODE 0x6cu
 #define DISC_ADVANCE 791.0f
 #define DISC_X 0.396f
@@ -363,17 +360,17 @@ static void disc_outline(const float *matrix, PdfPath *path)
         pdf_matrix_point(joined, to[0], to[1], curve + 4);
         pdf_path_step(path, PDF_CURVE, curve);
     }
-    pdf_path_step(path, PDF_CLOSE, NULL);
+    pdf_path_step(path, PDF_CLOSE, EMBED_NULL);
 }
 
-// The glyph of `code` in the face of the caller that stands for the font. The width of the glyph goes over the width that
-// the file gives, or takes its place where the file gives none
+// The glyph of `code` in the face of the caller that stands for the font. The width of the glyph goes over the width
+// that the file gives, or takes its place where the file gives none
 static unsigned int faced_glyph(PdfFont *font, const FontNames *names, unsigned int symbols, int wide,
                                 unsigned int code)
 {
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     const unsigned int length = name_of(names, code, &name);
-    const int own = (symbols != 0u) && (names->different[code].bytes == NULL);
+    const int own = (symbols != 0u) && (names->different[code].bytes == EMBED_NULL);
     const unsigned int character =
         own ? pdf_symbol_character(symbols, code) : ((length != 0u) ? pdf_name_character(name, length) : 0u);
     const unsigned int glyph =
@@ -413,7 +410,7 @@ static void simple_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font)
     const PdfValue widths = pdf_key(document, dictionary, "Widths");
     PdfValue cursor = pdf_walk(widths);
     PdfValue value;
-    for (long long code = first; cursor.bytes != NULL; code += 1LL)
+    for (long long code = first; cursor.bytes != EMBED_NULL; code += 1LL)
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -432,7 +429,7 @@ static void simple_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font)
         unsigned int glyph = 0u;
         if (font->faced)
         {
-            glyph = faced_glyph(font, &names, symbols, widths.bytes != NULL, code);
+            glyph = faced_glyph(font, &names, symbols, widths.bytes != EMBED_NULL, code);
         }
         else if (font->kind == PDF_FONT_TRUETYPE)
         {
@@ -440,18 +437,19 @@ static void simple_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font)
         }
         else if (font->kind == PDF_FONT_CFF)
         {
-            const char *name = NULL;
+            const char *name = EMBED_NULL;
             const unsigned int length = name_of(&names, code, &name);
             glyph = (length != 0u) ? pdf_cff_named(&font->cff, name, length) : 0u;
-            glyph = ((glyph == 0u) && (names.different[code].bytes == NULL)) ? pdf_cff_code(&font->cff, code) : glyph;
+            glyph =
+                ((glyph == 0u) && (names.different[code].bytes == EMBED_NULL)) ? pdf_cff_code(&font->cff, code) : glyph;
             glyph = ((glyph == 0u) && font->cff.by_cid) ? pdf_cff_cid(&font->cff, code) : glyph;
         }
         else if (font->kind == PDF_FONT_TYPE1)
         {
-            const char *name = NULL;
+            const char *name = EMBED_NULL;
             const unsigned int length = name_of(&names, code, &name);
             glyph = (length != 0u) ? pdf_type1_named(&font->type1, name, length) : 0u;
-            glyph = ((glyph == 0u) && (names.different[code].bytes == NULL)) ? font->type1.code[code] : glyph;
+            glyph = ((glyph == 0u) && (names.different[code].bytes == EMBED_NULL)) ? font->type1.code[code] : glyph;
         }
         // a font has at most 65536 glyphs
         font->glyph[code] = (unsigned short)glyph;
@@ -465,7 +463,7 @@ static void content_read(PdfDocument *document, PdfFont *font)
     font->kind = PDF_FONT_CONTENT;
     font->resources = pdf_key(document, dictionary, "Resources");
     static const float s_thousandth[6] = {0.001f, 0.0f, 0.0f, 0.001f, 0.0f, 0.0f};
-    memor.cpy(&(MemoriaCfg){.dst = font->matrix, .src = s_thousandth, .bytes = sizeof(font->matrix)});
+    memor.cpy(&(MemoriaCfg){.dst = font->matrix, .src = s_thousandth, .bytes = EMBED_SIZEOF(font->matrix)});
     (void)pdf_numbers(document, pdf_key(document, dictionary, "FontMatrix"), font->matrix, 6u);
     if (!widths_taken(document, font, 256u, 0.0f))
     {
@@ -474,15 +472,14 @@ static void content_read(PdfDocument *document, PdfFont *font)
     const long long first = pdf_whole(pdf_key(document, dictionary, "FirstChar"), 0LL);
     PdfValue cursor = pdf_walk(pdf_key(document, dictionary, "Widths"));
     PdfValue value;
-    for (long long code = first; cursor.bytes != NULL; code += 1LL)
+    for (long long code = first; cursor.bytes != EMBED_NULL; code += 1LL)
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
         {
             break;
         }
-        widths_put(font, code, code,
-                   pdf_number(pdf_resolved(document, value), 0.0f) * font->matrix[0] * 1000.0f);
+        widths_put(font, code, code, pdf_number(pdf_resolved(document, value), 0.0f) * font->matrix[0] * 1000.0f);
     }
     FontNames names;
     names_read(document, pdf_key(document, dictionary, "Encoding"), &names);
@@ -493,7 +490,7 @@ static void content_read(PdfDocument *document, PdfFont *font)
     {
         for (unsigned int code = 0u; code < 256u; code += 1u)
         {
-            const char *name = NULL;
+            const char *name = EMBED_NULL;
             const unsigned int length = name_of(&names, code, &name);
             if ((length != 0u) && ((key.end - key.at) == (length + 1ULL)) &&
                 (memor.cmp(&(MemoriaCfg){.src = key.bytes + key.at + 1ULL, .other = name, .bytes = length}) == 0))
@@ -508,14 +505,14 @@ static void content_read(PdfDocument *document, PdfFont *font)
 // needs no table, as its codes are the CIDs
 static void map_read(PdfDocument *document, PdfFont *font, PdfValue map)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (pdf_stream(document, map, &bytes, &size) != PDF_STREAM_BYTES)
     {
         return;
     }
-    unsigned short *const table = pdf_taken(document, FONT_CIDS * sizeof(unsigned short));
-    if (table == NULL)
+    unsigned short *const table = pdf_taken(document, FONT_CIDS * EMBED_SIZEOF(unsigned short));
+    if (table == EMBED_NULL)
     {
         return;
     }
@@ -528,8 +525,7 @@ static void map_read(PdfDocument *document, PdfFont *font, PdfValue map)
     unsigned int form = 0u;
     unsigned int held[2] = {0u};
     unsigned int count = 0u;
-    for (unsigned int kind = pdf_token(&cursor, 0, &token); kind != PDF_TOKEN_END;
-         kind = pdf_token(&cursor, 0, &token))
+    for (unsigned int kind = pdf_token(&cursor, 0, &token); kind != PDF_TOKEN_END; kind = pdf_token(&cursor, 0, &token))
     {
         if (kind == PDF_TOKEN_WORD)
         {
@@ -539,7 +535,7 @@ static void map_read(PdfDocument *document, PdfFont *font, PdfValue map)
         else if ((form != 0u) && (kind == PDF_TOKEN_HEX) && (count < form))
         {
             unsigned char code[4] = {0u};
-            const unsigned long long length = pdf_string(token, code, sizeof(code));
+            const unsigned long long length = pdf_string(token, code, EMBED_SIZEOF(code));
             held[count] = (length == 2ULL) ? (((unsigned int)code[0] << 8u) | code[1]) : code[0];
             count += 1u;
         }
@@ -593,19 +589,19 @@ PdfFont *pdf_font(PdfDocument *document, PdfFonts *fonts, PdfValue dictionary)
     }
     if ((fonts->fonts >= PDF_FONTS) || (pdf_kind(dictionary) != PDF_TOKEN_DICTIONARY))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    if (fonts->ranges == NULL)
+    if (fonts->ranges == EMBED_NULL)
     {
-        fonts->ranges = pdf_taken(document, (unsigned long long)FONT_RANGES * sizeof(fonts->ranges[0]));
-        fonts->contours = pdf_taken(document, sizeof(FontContours));
+        fonts->ranges = pdf_taken(document, (unsigned long long)FONT_RANGES * EMBED_SIZEOF(fonts->ranges[0]));
+        fonts->contours = pdf_taken(document, EMBED_SIZEOF(FontContours));
     }
-    PdfFont *const font = pdf_taken(document, sizeof(PdfFont));
-    if ((font == NULL) || (fonts->ranges == NULL) || (fonts->contours == NULL))
+    PdfFont *const font = pdf_taken(document, EMBED_SIZEOF(PdfFont));
+    if ((font == EMBED_NULL) || (fonts->ranges == EMBED_NULL) || (fonts->contours == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    memor.set(&(MemoriaCfg){.dst = font, .val = 0, .bytes = sizeof(*font)});
+    memor.set(&(MemoriaCfg){.dst = font, .val = 0, .bytes = EMBED_SIZEOF(*font)});
     font->dictionary = dictionary;
     const PdfValue type = pdf_key(document, dictionary, "Subtype");
     if (pdf_named(type, "Type0"))
@@ -634,8 +630,8 @@ unsigned int pdf_font_glyph(const PdfFont *font, unsigned int code, unsigned int
         *cid = code;
         return (code < 256u) ? font->glyph[code] : 0u;
     }
-    *cid = ((font->code_cid != NULL) && (code < FONT_CIDS)) ? font->code_cid[code] : code;
-    if (font->cid_glyph != NULL)
+    *cid = ((font->code_cid != EMBED_NULL) && (code < FONT_CIDS)) ? font->code_cid[code] : code;
+    if (font->cid_glyph != EMBED_NULL)
     {
         const unsigned long long at = 2ULL * *cid;
         return ((at + 1ULL) < font->cid_glyphs)
@@ -645,8 +641,8 @@ unsigned int pdf_font_glyph(const PdfFont *font, unsigned int code, unsigned int
     return (font->kind == PDF_FONT_CFF) ? pdf_cff_cid(&font->cff, *cid) : *cid;
 }
 
-void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, unsigned int code,
-                      const float *matrix, PdfPath *path)
+void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, unsigned int code, const float *matrix,
+                      PdfPath *path)
 {
     float joined[6];
     if (font->kind == PDF_FONT_CFF)
@@ -692,7 +688,7 @@ void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, 
             break;
         }
         pdf_matrix_point(placed, contours->x[first], contours->y[first], start);
-        memor.cpy(&(MemoriaCfg){.dst = now, .src = start, .bytes = sizeof(now)});
+        memor.cpy(&(MemoriaCfg){.dst = now, .src = start, .bytes = EMBED_SIZEOF(now)});
         pdf_path_step(path, PDF_MOVE, start);
         for (unsigned int at = first + 1u; at < end; at += 1u)
         {
@@ -701,7 +697,7 @@ void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, 
             if (contours->control[at] == 0u)
             {
                 pdf_path_step(path, PDF_LINE, point);
-                memor.cpy(&(MemoriaCfg){.dst = now, .src = point, .bytes = sizeof(now)});
+                memor.cpy(&(MemoriaCfg){.dst = now, .src = point, .bytes = EMBED_SIZEOF(now)});
                 continue;
             }
             // the quadratic curve over the control to the next point, as a cubic one
@@ -717,10 +713,10 @@ void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, 
                                     next[0],
                                     next[1]};
             pdf_path_step(path, PDF_CURVE, curve);
-            memor.cpy(&(MemoriaCfg){.dst = now, .src = next, .bytes = sizeof(now)});
+            memor.cpy(&(MemoriaCfg){.dst = now, .src = next, .bytes = EMBED_SIZEOF(now)});
             at += 1u;
         }
-        pdf_path_step(path, PDF_CLOSE, NULL);
+        pdf_path_step(path, PDF_CLOSE, EMBED_NULL);
         first = end;
     }
 }

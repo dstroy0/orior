@@ -147,7 +147,7 @@ static void zlib_put(const unsigned char *bytes, unsigned int count)
 {
     // Explicit casts keep the low byte of the count
     const unsigned char head[7] = {0x78u, 0x01u, 0x01u, (unsigned char)count, 0u, (unsigned char)~count, 0xffu};
-    bytes_put(head, sizeof(head));
+    bytes_put(head, EMBED_SIZEOF(head));
     bytes_put(bytes, count);
     word_put(0u);
 }
@@ -254,17 +254,17 @@ static unsigned int pixels_read(unsigned int at)
     const PsdReadLayer *const layer = &s_layers[at];
     Raster raster = {.width = layer->place.width, .height = layer->place.height, .pixels = s_back};
     const unsigned long long room = EMBED_CALL(psd_read.room, PsdReadCfg, .layer_read = layer);
-    if ((room > sizeof(s_plane)) || (((unsigned long long)raster.width * raster.height) > CHECK_PLANE))
+    if ((room > EMBED_SIZEOF(s_plane)) || (((unsigned long long)raster.width * raster.height) > CHECK_PLANE))
     {
         return PSD_READ_DAMAGED;
     }
     return EMBED_CALL(psd_read.pixels, PsdReadCfg, .file_read = &s_open, .layer_read = layer, .raster = &raster,
-                      .room = s_plane, .room_bytes = sizeof(s_plane));
+                      .room = s_plane, .room_bytes = EMBED_SIZEOF(s_plane));
 }
 
 static int back_is(const Color *pixels, embed_word count)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_back, .other = pixels, .bytes = count * sizeof(Color)) == 0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_back, .other = pixels, .bytes = count * EMBED_SIZEOF(Color)) == 0;
 }
 
 static int name_is(unsigned int at, const char *name)
@@ -305,7 +305,7 @@ static void writer_checked(void)
             call.name = (layer == 0u) ? "body" : "h\xc3\xa9 [slot]";
             call.blend = (layer == 0u) ? PSD_NORMAL : PSD_ADDITIVE;
             call.out = s_file + start + channels;
-            call.room = sizeof(s_file) - start - channels;
+            call.room = EMBED_SIZEOF(s_file) - start - channels;
             whole = whole && (formats_psd.layer(&call) == PSD_WRITTEN);
             channels += size;
             call.out = s_file + formats_psd.place(&call);
@@ -361,7 +361,7 @@ static void made_checked(unsigned int large)
     s_back[1] = 0xff102030u;
     cli_check((EMBED_CALL(psd_read.masked, PsdReadCfg, .file_read = &s_open, .layer_read = &s_layers[0],
                           .place_read = &(PsdReadRect){1, 1, 2u, 1u}, .raster = &raster, .room = s_plane,
-                          .room_bytes = sizeof(s_plane)) == PSD_READ_WHOLE) &&
+                          .room_bytes = EMBED_SIZEOF(s_plane)) == PSD_READ_WHOLE) &&
                   back_is(s_masked, 2u),
               "the mask of one record goes onto the pixels of another");
 }
@@ -384,7 +384,7 @@ static void damage_checked(void)
     for (unsigned long long end = 0ULL; end < size; end += 1ULL)
     {
         // the bytes end at the end of the room, and thus a read past them leaves it
-        unsigned char *const from = s_broken + (sizeof(s_broken) - end);
+        unsigned char *const from = s_broken + (EMBED_SIZEOF(s_broken) - end);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = s_file, .bytes = (embed_word)end);
         refused += (file_read(from, end) != PSD_READ_WHOLE) ? 1u : 0u;
     }

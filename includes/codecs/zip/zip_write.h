@@ -46,7 +46,7 @@ typedef struct
 void zip_write_dated(const ZipWriteCfg *args);
 // The `length` bytes at `bytes` packed into `out` of `room` bytes, deflate_raw_bound of them (deflate.h). The sizes,
 // the CRC and the method go into `member`. The answer is the packed bytes, `member->packed` of them. That is `bytes`
-// where the deflate makes them no fewer. It is NULL where the member is too large
+// where the deflate makes them no fewer. It is EMBED_NULL where the member is too large
 const unsigned char *zip_write_made(const ZipWriteCfg *args);
 // The head of `member_read` with the `length` bytes of its name `name`, put into `out`. The packed bytes follow it. The
 // answer is the bytes of the head. It is 0 for a value outside its range or a `room` that is too small

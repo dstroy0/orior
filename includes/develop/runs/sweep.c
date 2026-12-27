@@ -44,7 +44,7 @@ static unsigned long long sweep_region(const QuerySizeCfg *args)
     unsigned long long run_bytes = 0ULL;
     const unsigned long long whole = qry_shared_positioned(args->size, &members, &positions, &run_bytes);
     QryShared *const shared = qry_writer_shared_made(s_scratch, whole);
-    if (shared == NULL)
+    if (shared == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -85,11 +85,12 @@ static unsigned long long sweep_slice(const QuerySizeCfg *args)
     {
         unsigned long long mapped = 0ULL;
         const unsigned char *const bytes = platform_file_mapped(s_scratch, &mapped);
-        for (unsigned long long byte = at; (bytes != NULL) && (byte < (at + size)) && (byte < mapped); byte += 1ULL)
+        for (unsigned long long byte = at; (bytes != EMBED_NULL) && (byte < (at + size)) && (byte < mapped);
+             byte += 1ULL)
         {
             sum += bytes[byte];
         }
-        if (bytes != NULL)
+        if (bytes != EMBED_NULL)
         {
             platform_file_unmapped(bytes, mapped);
         }
@@ -110,7 +111,7 @@ static const QuerySweepEntry s_entries[] = {
     {"slice", 512ULL << 10u, sweep_slice},   {"slice", 1ULL << 20u, sweep_slice},
     {"slice", 2ULL << 20u, sweep_slice}};
 
-#define QUERY_SWEEP_ENTRIES ((unsigned int)(sizeof(s_entries) / sizeof(s_entries[0])))
+#define QUERY_SWEEP_ENTRIES ((unsigned int)(EMBED_SIZEOF(s_entries) / EMBED_SIZEOF(s_entries[0])))
 
 typedef struct
 {
@@ -192,13 +193,13 @@ EMBED_INLINE void sweep_on_write(const SweepCtx *args)
     char path[QUERY_PATH_MAX_LEN];
     EMBED_CALL(sweep_path, SweepCtx, .context_read = context, .relative = args->relative, .path = path);
     static unsigned char s_was[4096];
-    const unsigned long long was = qry_member_file_read(path, s_was, sizeof(s_was));
+    const unsigned long long was = qry_member_file_read(path, s_was, EMBED_SIZEOF(s_was));
     const int same =
         (was == text->at) && (memor.cmp(&(MemoriaCfg){.src = s_was, .other = text->out, .bytes = was}) == 0);
     const int written = same || EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                            .path = path, .bytes = text->out, .size = text->at);
     char print_buf[QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
+    VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
     mmgr_line_put(&line, "  ");
     mmgr_line_put(&line, args->relative);
     const char *const outcome = written ? " written" : " could not be written";
@@ -221,14 +222,14 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     unsigned long long *const rates =
         (capacity != 0u) ? g_platform_guard->temporary_buf_alloc(
                                (unsigned long long)QUERY_SWEEP_ENTRIES * capacity * 8ULL, g_query_owner)
-                         : NULL;
+                         : EMBED_NULL;
     unsigned int sweeps = 0u;
-    for (unsigned int at = 0u; (rates != NULL) && (at < runs.count); at += 1u)
+    for (unsigned int at = 0u; (rates != EMBED_NULL) && (at < runs.count); at += 1u)
     {
         QueryWriter writer;
         EMBED_CALL(query_retention_own_internal.writer_get, QueryRetentionOwnCtx, .own = own, .qry = runs.path[at],
                    .writer = &writer);
-        const unsigned char *blob = NULL;
+        const unsigned char *blob = EMBED_NULL;
         unsigned long long size = 0ULL;
         if (EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &writer, .name = "sweep",
                        .bytes_u8s = &blob, .size_pointer = &size) &&
@@ -245,7 +246,7 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     }
     g_platform_guard->buf_release(runs.number, g_query_owner);
     g_platform_guard->buf_release(runs.path, g_query_owner);
-    runs = (QueryRuns){NULL, NULL, 0u};
+    runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
     unsigned long long median[QUERY_SWEEP_ENTRIES] = {0ULL};
     for (unsigned int entry = 0u; (sweeps >= QUERY_SWEEP_MIN) && (entry < QUERY_SWEEP_ENTRIES); entry += 1u)
     {
@@ -273,7 +274,7 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
         return 1;
     }
     char text[1024];
-    VerbaLinea header = {text, sizeof(text), 0ULL};
+    VerbaLinea header = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&header,
                   "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
                   "LicenseRef-Commercial OR LicenseRef-Educational\n// platform_host.h: this host's sizes for the "
@@ -308,7 +309,7 @@ int query_sweep_run(const QueryLoopCfg *args)
     // the call gives the bytes back before it returns: the temporary tier, whose large region holds them
     s_bytes = g_platform_guard->temporary_buf_alloc(QUERY_SWEEP_READ_BYTES, g_query_owner);
     static unsigned long long s_rates[QUERY_SWEEP_ENTRIES][QUERY_SWEEP_ROUNDS];
-    const int timed = s_bytes != NULL;
+    const int timed = s_bytes != EMBED_NULL;
     if (timed)
     {
         for (unsigned long long at = 0ULL; at < QUERY_SWEEP_READ_BYTES; at += 1ULL)
@@ -326,10 +327,10 @@ int query_sweep_run(const QueryLoopCfg *args)
                 s_rates[entry][round] = EMBED_CALL(sweep_time, SweepCtx, .entry = &s_entries[entry]);
             }
         }
-        (void)qry_member_append("sweep", s_rates, sizeof(s_rates), QRY_CRITICAL);
+        (void)qry_member_append("sweep", s_rates, EMBED_SIZEOF(s_rates), QRY_CRITICAL);
     }
     g_platform_guard->buf_release(s_bytes, g_query_owner);
-    s_bytes = NULL;
+    s_bytes = EMBED_NULL;
     const QueryWriter own = s_run.writer;
     if (!EMBED_CALL(query_loops_context_run.context_end, QueryLoopsContextRunCfg, .context = context, .run_out = &s_run,
                     .err_msg = err_msg))
@@ -350,10 +351,11 @@ void query_swept_again(const QueryRetentionContextCtx *args)
     char text[32];
     unsigned long long hours = 0ULL;
     const int supplied = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                                    .name = "QRY_SWEEP_HOURS", .value_out = text, .capacity = sizeof(text));
-    hours = supplied ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = 0ULL,
-                                  .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .end = NULL)
-                     : 0ULL;
+                                    .name = "QRY_SWEEP_HOURS", .value_out = text, .capacity = EMBED_SIZEOF(text));
+    hours = supplied
+                ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = 0ULL,
+                             .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .end = EMBED_NULL)
+                : 0ULL;
     hours = (hours != 0ULL) ? hours : 12ULL;
     char folder[QUERY_PATH_MAX_LEN];
     EMBED_CALL(sweep_path, SweepCtx, .context_read = context, .relative = QUERY_SWEEPS, .path = folder);
@@ -369,15 +371,15 @@ void query_swept_again(const QueryRetentionContextCtx *args)
     }
     g_platform_guard->buf_release(runs.number, g_query_owner);
     g_platform_guard->buf_release(runs.path, g_query_owner);
-    runs = (QueryRuns){NULL, NULL, 0u};
+    runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
     char why[QUERY_LINE_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (within)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context,
                    .text = "  a sweep of the host is newer than QRY_SWEEP_HOURS: none is run");
     }
-    else if ((EMBED_CALL(query_loop.sweep_run, QueryLoopCfg, .context = context, .words = NULL, .count = 0u,
+    else if ((EMBED_CALL(query_loop.sweep_run, QueryLoopCfg, .context = context, .words = EMBED_NULL, .count = 0u,
                          .err_msg = &err_msg) < 0) &&
              (mmgr_line_finish(&err_msg) != 0ULL))
     {

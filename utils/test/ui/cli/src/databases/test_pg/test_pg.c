@@ -60,14 +60,14 @@ static int row_recorded(const CliDbRowCfg *args)
 static void server_required(void)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_PG_PASSWORD",
-                    .value_out = s_password, .capacity = sizeof(s_password)))
+                    .value_out = s_password, .capacity = EMBED_SIZEOF(s_password)))
     {
         TEST_IGNORE_MESSAGE("ORIOR_PG_PASSWORD names no password");
     }
     cli_unity_server("PG", 5432u, s_host, &s_port);
     s_pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = "postgres",
                       .password = s_password, .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
-    if (s_pg == NULL)
+    if (s_pg == EMBED_NULL)
     {
         TEST_IGNORE_MESSAGE("no PostgreSQL answers");
     }
@@ -84,11 +84,11 @@ static void roles_created(void)
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         (void)EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = s_pg, .sql = s_setup[at],
-                         .size = CLI_UNITY_LENGTH(s_setup[at]), .each_row = row_recorded, .context = NULL,
+                         .size = CLI_UNITY_LENGTH(s_setup[at]), .each_row = row_recorded, .context = EMBED_NULL,
                          .failure = &s_failure);
     }
     EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = s_pg);
-    s_pg = NULL;
+    s_pg = EMBED_NULL;
 }
 
 // `user` signs in with `password` and not with another
@@ -103,7 +103,7 @@ static void assert_signs_in(const char *user, const char *password)
     CliPg *const wrong =
         EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = user,
                    .password = "not it", .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
-    if (wrong != NULL)
+    if (wrong != EMBED_NULL)
     {
         EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = wrong);
     }
@@ -114,14 +114,14 @@ static void assert_signs_in(const char *user, const char *password)
 void setUp(void)
 {
     cli_unity_begun();
-    s_pg = NULL;
+    s_pg = EMBED_NULL;
     s_rows = 0u;
     s_done = 0;
 }
 
 void tearDown(void)
 {
-    if (s_pg != NULL)
+    if (s_pg != EMBED_NULL)
     {
         EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = s_pg);
     }

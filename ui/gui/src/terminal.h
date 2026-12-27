@@ -50,7 +50,7 @@ typedef struct GuiTerminalCfg GuiTerminalCfg;
 
 // The terminal as the window last read it of the terminal's tabs: the panel, and its two panes. The one on display
 // comes first, then the one beside it. Then each pane's frame of its tab's text, read for the window's call alone,
-// NULL for none.
+// EMBED_NULL for none.
 // Last, whether each pane's view keeps a frame to read
 typedef struct
 {
@@ -64,7 +64,7 @@ typedef struct
 const GuiTerminal *gui_terminal_state(void);
 // the terminal taken from `terminal_read`, its frames too
 void gui_terminal_set(const GuiTerminalCfg *args);
-// the frame of the pane `view` set to `text_frame`, NULL for none
+// the frame of the pane `view` set to `text_frame`, EMBED_NULL for none
 void gui_terminal_frame_set(const GuiTerminalCfg *args);
 // The columns and rows the pane `view` shows, 0 the one on display and 1 the one beside it, into `columns` and `rows`.
 // There are two of each at the least. Returns 1, or 0 where the panel is not open or the view not on display

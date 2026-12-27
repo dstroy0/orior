@@ -157,9 +157,9 @@ typedef struct
 void cli_runs_pane_begin(const CliRunsPaneCfg *args);
 // the runs of the tree at `root` listed now
 void cli_runs_pane_relist(const CliRunsPaneCfg *args);
-// one step of the window at `now_ms` for the tree at `root`, NULL where none is open, with the pane in sight where
-// `displayed`. The code lists the runs where it listed none, where the listing is stale, or where a run is live and
-// CLI_RUNS_LIST_LIVE_MS passed. Where the pane shows, it reads on each opened live run where CLI_RUNS_READ_LIVE_MS
+// one step of the window at `now_ms` for the tree at `root`, EMBED_NULL where none is open, with the pane in sight
+// where `displayed`. The code lists the runs where it listed none, where the listing is stale, or where a run is live
+// and CLI_RUNS_LIST_LIVE_MS passed. Where the pane shows, it reads on each opened live run where CLI_RUNS_READ_LIVE_MS
 // passed. Returns 1 where the rows changed (qry_listed.c)
 int cli_runs_pane_step(const CliRunsPaneCfg *args);
 // when the next beat falls, 0 where the window waits for none (qry_listed.c)

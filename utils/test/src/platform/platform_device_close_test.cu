@@ -58,9 +58,9 @@ static int close_test_crossed(void)
         (unsigned char *)platform_cell_taken(CLOSE_TEST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const back = (unsigned char *)platform_cell_cleared(
         CLOSE_TEST_BYTES, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    void *cell = NULL;
-    int whole =
-        (sent != NULL) && (back != NULL) && platform_device_room_taken(CLOSE_TEST_BYTES, CLOSE_TEST_PLACE, 1, &cell);
+    void *cell = EMBED_NULL;
+    int whole = (sent != EMBED_NULL) && (back != EMBED_NULL) &&
+                platform_device_room_taken(CLOSE_TEST_BYTES, CLOSE_TEST_PLACE, 1, &cell);
     for (unsigned long long at = 0ULL; (whole != 0) && (at < CLOSE_TEST_BYTES); at += 1ULL)
     {
         // Explicit cast keeps the low byte of a product that differs from piece to piece

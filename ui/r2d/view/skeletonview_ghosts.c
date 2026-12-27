@@ -197,7 +197,7 @@ static void ghosts_slider_draw(const SkeletonviewCtx *args)
     const float number = ghosts->sliders[args->at];
     const int offsets = args->at >= R2D_SKELETON_GHOST_OFFSETS;
     char text[48];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, s_ghosts_sliders[args->at]);
     mmgr_line_put(&line, " ");
     const embed_word word = line.at;

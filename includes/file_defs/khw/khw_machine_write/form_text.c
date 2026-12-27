@@ -84,8 +84,8 @@ static const KhwParameterPlace s_parameter_places[] = {{"frame.parameter", RUN_C
 // 1 where `relation` is a parameter relation, with the byte place of its parameter through `place`. Else 0
 static int khw_parameter_place(const char *relation, unsigned int *place)
 {
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_parameter_places) / sizeof(s_parameter_places[0]));
-         at += 1u)
+    for (unsigned int at = 0u;
+         at < (unsigned int)(EMBED_SIZEOF(s_parameter_places) / EMBED_SIZEOF(s_parameter_places[0])); at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = s_parameter_places[at].relation, .ci = EMBED_FALSE))
@@ -138,7 +138,7 @@ static unsigned int khw_printed_runs(const KhwForm *form, unsigned int *order)
         }
     }
     const char *const pattern = khw_piece_reading("order", form->relation);
-    if ((pattern == NULL) ||
+    if ((pattern == EMBED_NULL) ||
         (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pattern, .cap = PLATFORM_TEXT_TO_TERMINATOR) != count))
     {
         return count;
@@ -162,7 +162,7 @@ static unsigned int khw_printed_runs(const KhwForm *form, unsigned int *order)
         taken[found] = 1u;
         ordered[each] = order[found];
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = order, .src = ordered, .bytes = count * sizeof(order[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = order, .src = ordered, .bytes = count * EMBED_SIZEOF(order[0]));
     return count;
 }
 
@@ -184,7 +184,7 @@ static unsigned int khw_printed_runs(const KhwForm *form, unsigned int *order)
 void khw_text_composed(const KhwForm *form, char *written, embed_word room)
 {
     char name[KHW_NAME];
-    khw_name_composed(form, name, sizeof(name));
+    khw_name_composed(form, name, EMBED_SIZEOF(name));
     written[0] = '\0';
     if (name[0] == '\0')
     {
@@ -224,10 +224,10 @@ void khw_text_composed(const KhwForm *form, char *written, embed_word room)
     {
         const unsigned int run = order[each];
         const unsigned long long number = khw_bits_read(form->low, form->high, form->first[run], form->last[run]);
-        const char *const mark = ((marked != NULL) && (form->place[run] == 1u)) ? marked : "";
+        const char *const mark = ((marked != EMBED_NULL) && (form->place[run] == 1u)) ? marked : "";
         char between[8];
         {
-            VerbaLinea buffer_line = mmgr_line_over(between, sizeof(between));
+            VerbaLinea buffer_line = mmgr_line_over(between, EMBED_SIZEOF(between));
             mmgr_line_put(&buffer_line, (printed == 0u) ? " " : ", ");
             mmgr_line_put(&buffer_line, mark);
             (void)mmgr_line_finish(&buffer_line);
@@ -335,8 +335,9 @@ void khw_text_composed(const KhwForm *form, char *written, embed_word room)
 // only where the machine has no such form yet, or holds it at the encoding of `form`. Otherwise it changes nothing
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
 {
-    SassForm *stored = NULL;
-    if (!sass_machine_take_related(machine, text, form->low, form->high, form->relation, &stored) || (stored == NULL))
+    SassForm *stored = EMBED_NULL;
+    if (!sass_machine_take_related(machine, text, form->low, form->high, form->relation, &stored) ||
+        (stored == EMBED_NULL))
     {
         return 0;
     }
@@ -346,14 +347,14 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
     }
     // the text of the answer, as its runs print it. A form found by its text keeps the text of the earlier runs
     {
-        VerbaLinea text_line = mmgr_line_over(stored->text, sizeof(stored->text));
+        VerbaLinea text_line = mmgr_line_over(stored->text, EMBED_SIZEOF(stored->text));
         mmgr_line_put(&text_line, text);
         (void)mmgr_line_finish(&text_line);
     }
     // the name of the relation fits the room of the form, and the code cuts a longer name to it
     {
-        VerbaLinea buffer_line = mmgr_line_over(stored->relation, sizeof(stored->relation));
-        mmgr_line_put_max(&buffer_line, form->relation, (embed_word)((int)(sizeof(stored->relation) - 1u)));
+        VerbaLinea buffer_line = mmgr_line_over(stored->relation, EMBED_SIZEOF(stored->relation));
+        mmgr_line_put_max(&buffer_line, form->relation, (embed_word)((int)(EMBED_SIZEOF(stored->relation) - 1u)));
         (void)mmgr_line_finish(&buffer_line);
     }
     stored->signed_read = form->signed_read;

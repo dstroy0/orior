@@ -37,22 +37,22 @@ typedef struct
     float height;
 } PdfHead;
 
-// The count of the pages of the `size` bytes of a PDF file, and the size of the page `page` counted from 0, into `head`.
-// Where `sizes` is not NULL, the width and the height of each page go into it, up to `sizes_most` pages. The call takes its
-// cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why not
+// The count of the pages of the `size` bytes of a PDF file, and the size of the page `page` counted from 0, into
+// `head`. Where `sizes` is not EMBED_NULL, the width and the height of each page go into it, up to `sizes_most` pages.
+// The call takes its cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why not
 unsigned int pdf_head(const PdfCfg *args);
 // The page `page` of the file drawn over the whole of `raster`, whose size and pixels the caller gives. Each pixel is
 // opaque. The call takes its cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why
 // not.
 //
 // A file can name a font and not hold it. The page then draws the text with the TrueType file that `face` gives for the
-// style, at its size in bytes. The bytes stay as they are to the end of the call. Where `face` is NULL, or gives NULL,
-// that text does not draw
+// style, at its size in bytes. The bytes stay as they are to the end of the call. Where `face` is EMBED_NULL, or gives
+// EMBED_NULL, that text does not draw
 unsigned int pdf_page(const PdfCfg *args);
 // The page `page` put into `out` as the form object `number` of another PDF. The form draws the page over the unit
 // square, as an image does. The objects that it needs follow with the numbers from `first`, and their count goes into
 // `objects`. The call names each object to `begun` before its text, and `begun` puts the words that begin an object. A
-// call with `out` NULL counts the objects alone. The answer is PDF_READ, or why not
+// call with `out` EMBED_NULL counts the objects alone. The answer is PDF_READ, or why not
 unsigned int pdf_form(const PdfCfg *args);
 
 struct PdfCfg

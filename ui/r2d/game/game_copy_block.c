@@ -55,7 +55,7 @@ static BlockName block_name(const char *name, unsigned int line)
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     BlockName out = {.name = name, .stem = length, .number = 0u, .line = line};
     const char *const mark = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = length, .byte = '_');
-    if ((mark == NULL) || (mark == name))
+    if ((mark == EMBED_NULL) || (mark == name))
     {
         return out;
     }
@@ -143,8 +143,8 @@ int game_copy_block_named(const GameCopyBlockCfg *args)
     const GameCopyBlock *const block = args->block;
     // one more for the name that the write takes
     const embed_word room = (embed_word)game->count.placements + block->count + 1u;
-    BlockName *const names = g_platform_guard->temporary_buf_alloc(room * sizeof(*names), g_game_editor_owner);
-    if (names == NULL)
+    BlockName *const names = g_platform_guard->temporary_buf_alloc(room * EMBED_SIZEOF(*names), g_game_editor_owner);
+    if (names == EMBED_NULL)
     {
         return 0;
     }
@@ -157,7 +157,7 @@ int game_copy_block_named(const GameCopyBlockCfg *args)
             count += 1u;
         }
     }
-    if (args->taken != NULL)
+    if (args->taken != EMBED_NULL)
     {
         names[count] = block_name(args->taken, REDDO2D_NONE);
         count += 1u;
@@ -171,8 +171,8 @@ int game_copy_block_named(const GameCopyBlockCfg *args)
             count += 1u;
         }
     }
-    int fits = (count == 0u) ||
-               (statement_sorted(names, count, sizeof(*names), block_name_order, g_game_editor_owner) != REDDO2D_NONE);
+    int fits = (count == 0u) || (statement_sorted(names, count, EMBED_SIZEOF(*names), block_name_order,
+                                                  g_game_editor_owner) != REDDO2D_NONE);
     for (unsigned int first = 0u; fits && (first < count);)
     {
         unsigned int end = first + 1u;

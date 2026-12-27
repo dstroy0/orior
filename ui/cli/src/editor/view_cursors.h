@@ -55,8 +55,8 @@ Position view_cursor_start(const CliViewCursor *one);
 Position view_cursor_end(const CliViewCursor *one);
 
 // The cursors of the view `view` copied into a temporary cell with room for `count` records at the least. Its own
-// cursor comes first, then those beside it in the order they came. Returns the cell, or NULL where no cell is there.
-// The caller gives it back
+// cursor comes first, then those beside it in the order they came. Returns the cell, or EMBED_NULL where no cell is
+// there. The caller gives it back
 CliViewCursor *view_cursors_list(const ViewCtx *args);
 
 // The numbers of the `count_u32` cursors of `cursors` into `order`, in the order of the starts of their selections.
@@ -64,8 +64,8 @@ CliViewCursor *view_cursors_list(const ViewCtx *args);
 void view_cursors_sorted(const ViewCtx *args);
 
 // The cursors of the view `view` copied into a temporary cell in the order that view_cursors_each runs them, the order
-// of the starts of their selections. There are as many as its others and its own. Returns the cell, or NULL where no
-// cell is there. The caller gives it back
+// of the starts of their selections. There are as many as its others and its own. Returns the cell, or EMBED_NULL where
+// no cell is there. The caller gives it back
 CliViewCursor *view_cursors_ordered(const ViewCtx *args);
 
 // The cursors of `cursors` in the order `order` gives, those that overlap made one, as VS Code makes them one. Two

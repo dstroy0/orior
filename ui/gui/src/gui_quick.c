@@ -317,7 +317,7 @@ int gui_quick_key(const GuiQuickCfg *args)
         const char *name;
         int by;
     } s_steps[] = {{"Up", -1}, {"Down", 1}, {"PageUp", -GUI_QUICK_PAGE}, {"PageDown", GUI_QUICK_PAGE}};
-    for (unsigned int at = 0u; at < sizeof(s_steps) / sizeof(s_steps[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_steps) / EMBED_SIZEOF(s_steps[0]); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at].name, .cap = NAME_MAX_LEN}))
         {

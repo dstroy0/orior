@@ -181,7 +181,7 @@ void gui_window_dialog_resize(const DialogWindowCfg *args)
     s_dialog_window.pending = 1;
     // The raster's pixels are for as long as the view does, as the system shows them again each time it paints.
     // The window makes them once, with room for the largest monitor
-    if (s_dialog_window.raster.pixels == NULL)
+    if (s_dialog_window.raster.pixels == EMBED_NULL)
     {
         const unsigned int max_width = (width > args->display_width) ? width : args->display_width;
         const unsigned int max_height = (height > args->display_height) ? height : args->display_height;
@@ -248,17 +248,17 @@ unsigned int gui_window_dialog_hit(const DialogWindowCfg *args)
 void gui_window_dialog_draw(const DialogWindowCfg *args)
 {
     s_dialog_window.pending = 0;
-    if (s_dialog_window.raster.pixels == NULL)
+    if (s_dialog_window.raster.pixels == EMBED_NULL)
     {
         return;
     }
     // the lattice under the panes where the window positioned it at the dialog's size, else the deep color
     const Raster *const ground = &s_dialog_window.ground.raster;
-    const int positioned = s_dialog_window.ground.positioned && (ground->pixels != NULL) &&
+    const int positioned = s_dialog_window.ground.positioned && (ground->pixels != EMBED_NULL) &&
                            (ground->width == s_dialog_window.raster.width) &&
                            (ground->height == s_dialog_window.raster.height);
     EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &s_dialog_window.dialog,
-               .raster = &s_dialog_window.raster, .palette = args->palette, .ground = positioned ? ground : NULL);
+               .raster = &s_dialog_window.raster, .palette = args->palette, .ground = positioned ? ground : EMBED_NULL);
 }
 
 void gui_window_dialog_close(const DialogWindowCfg *args)
@@ -343,7 +343,8 @@ static const InputHandlers s_dialog_handlers = {{[INPUT_MOVED] = window_dialog_m
 
 void gui_window_dialog_input(const DialogWindowCfg *args)
 {
-    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_dialog_handlers, .window = NULL, .input = args->input);
+    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_dialog_handlers, .window = EMBED_NULL,
+               .input = args->input);
     // the pointer is on a surface of its own: its move draws nothing on the dialog's frame
     (void)EMBED_CALL(gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = &s_dialog_window.pointer,
                      .input = args->input,

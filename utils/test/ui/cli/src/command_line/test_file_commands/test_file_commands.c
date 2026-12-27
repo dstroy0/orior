@@ -26,11 +26,11 @@ static char s_calls[1024];
 
 static void called(const char *word, const char *what)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls),
-                       cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)})};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls),
+                       cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = EMBED_SIZEOF(s_calls)})};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
-    if (what != NULL)
+    if (what != EMBED_NULL)
     {
         mmgr_line_ch(&line, ':');
         mmgr_line_put(&line, what);
@@ -68,12 +68,12 @@ static int explorer_given(const CliFilesExplorerCfg *args)
 
 static void refresh_given(void)
 {
-    called("refresh", NULL);
+    called("refresh", EMBED_NULL);
 }
 
 static void collapse_given(void)
 {
-    called("collapse", NULL);
+    called("collapse", EMBED_NULL);
 }
 
 static int terminal_given(const TerminalTabsCfg *args)
@@ -84,7 +84,7 @@ static int terminal_given(const TerminalTabsCfg *args)
 
 static void notice_given(const NoticesCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = sizeof(s_notice)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = EMBED_SIZEOF(s_notice)});
 }
 
 static int message_given(const CliGitLogCfg *args)
@@ -193,13 +193,13 @@ void tearDown(void)
 {
 }
 
-// the command `name` run on the tree `root` with the words `first` and `second`, each NULL for none. What the command
-// gave, -1 where the module has no command of the name
+// the command `name` run on the tree `root` with the words `first` and `second`, each EMBED_NULL for none. What the
+// command gave, -1 where the module has no command of the name
 static int ran_on(const char *root, const char *name, const char *first, const char *second)
 {
     const char *const words[2] = {first, second};
     int answer = -1;
-    const unsigned int count = ((first != NULL) ? 1u : 0u) + ((second != NULL) ? 1u : 0u);
+    const unsigned int count = ((first != EMBED_NULL) ? 1u : 0u) + ((second != EMBED_NULL) ? 1u : 0u);
     (void)cli_file_commands_command(
         &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = root, .ran_out = &answer});
     return answer;
@@ -212,91 +212,91 @@ static int ran(const char *name, const char *first, const char *second)
 
 void test_a_name_of_no_command_is_not_taken(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, ran("file-none", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("file-none", EMBED_NULL, EMBED_NULL));
 }
 
 void test_a_file_waits_for_the_view_and_a_folder_opens_in_the_explorer(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("file-open", "folder", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-open", "folder", EMBED_NULL));
     TEST_ASSERT_NULL(cli_view_opens_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("file-open", "a.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-open", "a.c", EMBED_NULL));
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
     TEST_ASSERT_EQUAL_STRING("a.c", open->path);
     TEST_ASSERT_FALSE(open->placed);
-    TEST_ASSERT_EQUAL_INT(1, ran("file-open", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-open", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_NULL(cli_view_opens_taken());
 }
 
 void test_a_path_an_id_and_a_message_go_on_the_clipboard(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("file-copy-path", "a/b.c", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("commit-copy-id", "1234", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("commit-copy-message", "1234", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-copy-path", "a/b.c", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("commit-copy-id", "1234", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("commit-copy-message", "1234", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" clipboard:a/b.c clipboard:1234 clipboard:message of 1234", s_calls);
     // with no word, or no message, the clipboard keeps what it has
     s_calls[0] = '\0';
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(1, ran("file-copy-path", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("commit-copy-message", "1234", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-copy-path", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("commit-copy-message", "1234", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }
 
 void test_a_path_cut_moves_once_and_a_path_copied_pastes_again(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("explorer.nothing-to-paste"), s_notice);
-    TEST_ASSERT_EQUAL_INT(1, ran("file-copy", "x.c", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "top.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-copy", "x.c", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "top.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" copy:x.c into:a refresh copy:x.c into: refresh", s_calls);
     s_calls[0] = '\0';
     s_notice[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, ran("file-cut", "x.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-cut", "x.c", EMBED_NULL));
     // a paste that fails says why, and the path is still there to paste
     s_takes = 0;
     s_why = "no room";
-    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("no room", s_notice);
     s_takes = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" move:x.c into:a move:x.c into:a refresh", s_calls);
-    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-paste", "a/b.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("explorer.nothing-to-paste"), s_notice);
 }
 
 void test_a_terminal_opens_in_the_folder_of_the_row(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("file-terminal", "a/b.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-terminal", "a/b.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" new:tree/a", s_calls);
     // a view with no tree has no folder for it
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, ran_on(NULL, "file-terminal", "a/b.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran_on(EMBED_NULL, "file-terminal", "a/b.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }
 
 void test_a_compare_takes_the_file_selected_or_the_second_one_named(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("explorer.compare-not-selected"), s_notice);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("file-select-compare", "b.c", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-select-compare", "b.c", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_CHANGES, cli_view_commands_over_taken());
     TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", "c.c"));
     TEST_ASSERT_EQUAL_STRING(" compare:b.c with:a.c compare:c.c with:a.c", s_calls);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_CHANGES, cli_view_commands_over_taken());
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file-compare", "a.c", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.compare-failed"), s_notice);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
 }
 
 void test_the_explorer_lists_again_or_closes_and_a_commit_shows_its_files(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("explorer-refresh", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("explorer-collapse", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("commit-files", "1234", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("explorer-refresh", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("explorer-collapse", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("commit-files", "1234", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" refresh collapse files:1234", s_calls);
 }
 
@@ -304,14 +304,14 @@ void test_a_command_of_the_comms_shows_its_pane_and_gives_its_text_and_its_file(
 {
     const unsigned int comms = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = "comms");
     TEST_ASSERT_TRUE(comms < cli_view_tools_count);
-    TEST_ASSERT_EQUAL_INT(1, ran("network", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("network", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = comms));
     // a pane on display stays
-    TEST_ASSERT_EQUAL_INT(1, ran("network", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("network", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = comms));
-    TEST_ASSERT_EQUAL_INT(1, ran("copy-as-curl", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("copy-as-curl", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" clipboard:curl x", s_calls);
-    TEST_ASSERT_EQUAL_INT(1, ran("private-environment", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("private-environment", EMBED_NULL, EMBED_NULL));
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
     TEST_ASSERT_EQUAL_STRING("private.env.json", open->path);

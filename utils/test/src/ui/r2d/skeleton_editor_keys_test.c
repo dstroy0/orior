@@ -55,7 +55,7 @@ static void outline_pane_checked(Raster *raster, Work *work, const WindowFrame *
               "the wheel over the pane zooms the pane alone");
     (void)pressed(work, frame, (int)(first + R2D_SKELETONVIEW_OUTLINE_FIT));
     cli_check(shown_read().outline.camera.zoom == 0.0f, "the other button fits the skeleton in the pane");
-    toast_gone(NULL);
+    toast_gone(EMBED_NULL);
     // the viewport shows less than the pane. The zoom stays, and the left edge of the pane stands outside the frame
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 64.0f, .x = 8.0f, .y = 8.0f);
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
@@ -67,7 +67,7 @@ static void outline_pane_checked(Raster *raster, Work *work, const WindowFrame *
     const Rect box = {left, top, 340, 240};
     drawn(raster, work, frame, palette);
     const int orange = outline_orange(raster, box, palette);
-    const unsigned long long end = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
+    const unsigned long long end = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = end);
     drawn(raster, work, frame, palette);
     cli_check(orange && !shown_read().outline.shines && !outline_orange(raster, box, palette),
@@ -171,7 +171,7 @@ static void camera_drags_checked(Work *work, const WindowFrame *frame, int x, in
                    .y = 9.0f, .now_ms = begun + (10ULL * move));
     }
     EMBED_CALL(r2d_skeleton_camera.released, R2dSkeletonEditorCfg, .now_ms = begun + 20ULL);
-    const unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
+    const unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = shown_read().key,
                      .path = "skel/lens.skeleton", .now_ms = begun + 500ULL);
     cli_check((due > begun) && (due < (begun + 100ULL)) && (shown_read().camera.x < 1.0f) &&
@@ -337,7 +337,7 @@ static void bone_inherit_checked(Work *work, const WindowFrame *frame, const cha
               "the key button writes the key, and the setup pose stays");
     (void)pressed(work, frame, first + R2D_SKELETON_BONE_ROTATION);
     cli_check((shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
-                  EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+                  EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   view_holds(key, "root.rotate(deg 0)\nroot.turn.inherit(onlyTranslation)\nend\n"),
               "K puts the next change into the same key");
     arm_undone(work, frame, key);
@@ -345,11 +345,11 @@ static void bone_inherit_checked(Work *work, const WindowFrame *frame, const cha
     cli_check(view_holds(key, "root.turn.inherit(noScale)\n") && (shown_read().bone.on == 0x15u) &&
                   (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_KEYED),
               "after an undo the checks follow the key of the text");
-    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check((pressed(work, frame, first + R2D_SKELETON_BONE_SCALE) == (int)WORK_EDITED) &&
                   view_holds(key, "root.turn.inherit(normal)\n"),
               "with Auto Key the press writes the key");
-    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, first + R2D_SKELETON_BONE_SCALE);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     cli_check((shown_read().bone.on == 0x17u) && (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_OFF) &&
@@ -377,7 +377,7 @@ static void bone_separate_checked(Work *work, const WindowFrame *frame, const ch
     (void)pressed(work, frame, across);
     (void)field_typed(work, frame, "5");
     (void)key_typed(work, frame, "Enter");
-    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   view_holds(key, "root.turn.translatex(px 3)\nroot.turn.translatey(px 0)\nend\n"),
               "K after a change of X writes the key of X");
     cli_check((pressed(work, frame, check) == (int)WORK_EDITED) &&
@@ -508,7 +508,7 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     (void)editor_stepped(key, "skel/knob.skeleton");
     (void)pressed(work, frame, first + R2D_SKELETON_BONE_SELECT);
     cli_check(view_holds(key, "bone root x -6 y -6 length 4 select false\n"), "Select off has its key");
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)arm_pressed(work, frame, -4.0f, -6.0f, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     cli_check(arm_picks() == 0ULL, "with Select off, a press in the viewport passes over the bone");
@@ -578,7 +578,7 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
                                   "end\n";
     baked("skel/knob.skeleton", s_green, 2ULL);
     (void)editor_stepped(key, "skel/knob.skeleton");
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
     (void)editor_stepped(key, "skel/knob.skeleton");
     drawn(raster, work, frame, palette);
@@ -654,14 +654,14 @@ static void slot_color_keys_checked(Raster *raster, Work *work, const WindowFram
                   (faded.states[R2D_SKELETON_SLOT_COLOR] == R2D_SKELETON_EDITOR_KEY_KEYED),
               "a drag to the foot of the bar of the alpha changes the alpha alone");
     (void)key_typed(work, frame, "Escape");
-    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   view_holds(key, "root.hand.rgb(ff0000)\nroot.hand.alpha(0)\nend\n"),
               "K keys the alpha alone");
     cli_check((pressed(work, frame, first + R2D_SKELETONVIEW_SLOT_SEPARATE) == (int)WORK_EDITED) &&
                   view_holds(key, "root.rotate(deg 0)\nroot.hand.rgba(ff000000)\nend\n") && !shown_read().slot.separate,
               "Separate off joins the two keys");
     // Auto Key keys each move of a drag, and the whole drag is one step of undo
-    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, first + R2D_SKELETONVIEW_SLOT_COLOR);
     (void)part_found(work, frame, pane + R2D_SKELETONVIEW_BONE_PANE_ALPHA, &left, &top);
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
@@ -669,7 +669,7 @@ static void slot_color_keys_checked(Raster *raster, Work *work, const WindowFram
     (void)moved_to(work, frame, left, top + 30, 0u);
     (void)moved_to(work, frame, left, top - 400, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)key_typed(work, frame, "Escape");
     cli_check(view_holds(key, "root.hand.rgba(ff0000ff)\nend\n"), "Auto Key keys the drag of a color");
     arm_undone(work, frame, key);
@@ -774,7 +774,7 @@ static int drawn_named(unsigned int count, const char *names)
     const R2dSkeletonEditorShown shown = shown_read();
     const unsigned int group = tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
     char text[CHECK_COPY];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     int drawn = (group + count) < shown.rows;
     for (unsigned int at = 0u; drawn && (at < count); at += 1u)
     {
@@ -985,13 +985,13 @@ static void drawn_folders_checked(Work *work, const WindowFrame *frame)
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.sheet[2].name, .other = "Draw Order: hair",
                              .cap = REDDO2D_CHAIN_BYTES),
               "the Dopesheet has a row for the folder");
-    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   view_holds(key, "root.red.draworder(3)\n") &&
                   view_holds(key, "draworder root.hair/blue root.hair/lime\n"),
               "K keys the change that waits");
     (void)editor_stepped(key, "skel/hair.skeleton");
     drawn_dragged(work, frame, "hair/blue", "hair/lime", 0);
-    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   view_holds(key, "root.red.draworder(3)\n") &&
                   view_holds(key, "draworder root.hair/lime root.hair/blue\n"),
               "K keys a change in a folder with keys as a key of the folder");
@@ -1394,7 +1394,7 @@ static void grid_checked(Raster *raster, Work *work, const WindowFrame *frame, c
     (void)row_pressed(work, frame, REDDO2D_TREE_CONSTRAINT, "copy");
     drawn(raster, work, frame, palette);
     const R2dSkeletonEditorShown shown = shown_read();
-    cli_check((shown.constraint.grid != NULL) && (shown.constraint.grid->wires[REDDO2D_PROPERTY_X] == 0u) &&
+    cli_check((shown.constraint.grid != EMBED_NULL) && (shown.constraint.grid->wires[REDDO2D_PROPERTY_X] == 0u) &&
                   (shown.constraint.grid_texts[REDDO2D_PROPERTY_X * R2D_SKELETON_GRID_NUMBERS][0] == '\0'),
               "a transform with no mix has a grid with no wire, and its numbers show no text");
     cli_check((grid_wired(work, frame, "Translate X", 2u, "Rotate", 3u) == WORK_EDITED) &&

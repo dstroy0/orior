@@ -136,7 +136,7 @@ static inline EMBED_HOST_DEVICE unsigned long long sim_poisson_four_cumulants(un
 
 static inline void sim_open(SimResults *results, char *capacity)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = EMBED_SIZEOF(*results), .val = 0);
     results->line.out = capacity;
     results->line.capacity = SIM_LINE_CAPACITY;
 }

@@ -156,11 +156,11 @@ static const CommandsNamed s_named[] = {
 };
 
 // a movable cell of `size` bytes, taken with the first `length` bytes of `text`'s cell copied in through a cell of this
-// call. The code releases the old cell. The new cell, or NULL where the cells cannot meet it, with the old left as it
-// is
+// call. The code releases the old cell. The new cell, or EMBED_NULL where the cells cannot meet it, with the old left
+// as it is
 const CarcerMovableEntry *debug_pane_cell_grown(const DebugPaneCtx *args);
 
-// the string member `name` of `node`, its bytes into `length_out`: NULL where it has none
+// the string member `name` of `node`, its bytes into `length_out`: EMBED_NULL where it has none
 const char *debug_pane_member(const DebugPaneCtx *args);
 
 // the number member `name` of `node` into `value`: 1, or 0 where it has none
@@ -172,7 +172,7 @@ const char *debug_pane_why(const DebugPaneCtx *args);
 // whether `length` bytes of `text` start a path outside any tree: a root, a drive or a share
 int debug_pane_rows_absolute(const DebugPaneRowsCtx *args);
 
-// the string member `name` of `node`, its bytes into `length_out`: NULL where it has none
+// the string member `name` of `node`, its bytes into `length_out`: EMBED_NULL where it has none
 const char *debug_pane_rows_member(const DebugPaneRowsCtx *args);
 
 // the number member `name` of `node` into `value`: 1, or 0 where it has none

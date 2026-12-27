@@ -31,7 +31,7 @@ static void file_written(const char *dir, const char *path, const char *text)
 static void assert_names(int values, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     for (unsigned int at = 0u; at < s_names.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");

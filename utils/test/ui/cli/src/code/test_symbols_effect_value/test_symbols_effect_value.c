@@ -145,7 +145,7 @@ static const char *const s_conditions[] = {
 // whether each condition holds
 static const int s_holds[] = {1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0,
                               0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0};
-#define TEST_CONDITIONS (sizeof(s_conditions) / sizeof(s_conditions[0]))
+#define TEST_CONDITIONS (EMBED_SIZEOF(s_conditions) / EMBED_SIZEOF(s_conditions[0]))
 
 // the head of the file: the macros its conditions read
 static const char s_head[] = "#define A 1\n#define TWICE(x) ((x) * 2)\n#define ADD(a, b) ((a) + (b))\n"
@@ -193,7 +193,7 @@ static void tree_begun(void)
     }
     s_begun = 1;
     static char s_text[1u << 16u];
-    file_written(s_text, sizeof(s_text));
+    file_written(s_text, EMBED_SIZEOF(s_text));
     cli_unity_folder("build/harness/effect_value_tree", s_tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
@@ -222,7 +222,7 @@ static unsigned int definition_of(unsigned int at)
 {
     char path[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "conditions.c", .joined = path);
     s_found = 0u;
     const unsigned int use = TEST_HEAD_LINES + (5u * TEST_CONDITIONS) + at;
@@ -245,9 +245,9 @@ void tearDown(void)
 
 void test_each_condition_chooses_its_branch_by_its_value(void)
 {
-    TEST_ASSERT_EQUAL_UINT(TEST_CONDITIONS, sizeof(s_holds) / sizeof(s_holds[0]));
+    TEST_ASSERT_EQUAL_UINT(TEST_CONDITIONS, EMBED_SIZEOF(s_holds) / EMBED_SIZEOF(s_holds[0]));
     char wrong[1u << 15u];
-    VerbaLinea line = {wrong, sizeof(wrong), 0ULL};
+    VerbaLinea line = {wrong, EMBED_SIZEOF(wrong), 0ULL};
     for (unsigned int at = 0u; at < TEST_CONDITIONS; at += 1u)
     {
         const unsigned int branch = TEST_HEAD_LINES + (5u * at);

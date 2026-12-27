@@ -74,8 +74,8 @@ EMBED_INLINE void complete_branch(const SymbolsCompleteCtx *args)
     {
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
     }
-    char *const scratch = ((file < BRANCHES_MAX) && branch.used) ? cli_branch_copy_alloc() : NULL;
-    if (scratch == NULL)
+    char *const scratch = ((file < BRANCHES_MAX) && branch.used) ? cli_branch_copy_alloc() : EMBED_NULL;
+    if (scratch == EMBED_NULL)
     {
         return;
     }
@@ -145,12 +145,12 @@ static int cli_symbols_complete_run(const SymbolsPathTextSizeCfg *args)
                       ((read.leaf[place].is & CLI_LEAF_NAME) != 0u) && ((read.leaf[place].is & words) == 0u);
     CliComplete complete = {named ? args->text + start + read.leaf[place].from : "",
                             named ? at - read.leaf[place].from : 0ULL,
-                            {NULL},
+                            {EMBED_NULL},
                             args->each_declared,
                             args->context};
     platform_text_begun(&complete.transferred, CLI_COMPLETE_CAPACITY, platform_place_g_code_owner,
                         PLATFORM_TIER_TEMPORARY);
-    const int done = complete.transferred.cell != NULL;
+    const int done = complete.transferred.cell != EMBED_NULL;
     if (done)
     {
         EMBED_CALL(complete_branch, SymbolsCompleteCtx, .complete = &complete, .path = args->path);

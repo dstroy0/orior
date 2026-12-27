@@ -54,18 +54,19 @@ typedef struct
 } CliViewQuestion;
 
 // The command `name` with its `count` `words` run for the tree at `root` at the time `now_ms`. `ran_out` takes 1, or 0
-// where the command refused. 1 where `name` is a command of this module. `item` is the row of the menus that asks, NULL
-// where the command comes by its name alone. `console` is 1 where that row runs in the console
+// where the command refused. 1 where `name` is a command of this module. `item` is the row of the menus that asks,
+// EMBED_NULL where the command comes by its name alone. `console` is 1 where that row runs in the console
 int cli_view_commands_command(const CliViewCommandsCfg *args);
 // whether a person chose the command that runs next, as `on` says. Such a command asks for the words that it needs
 void cli_view_commands_person(const CliViewCommandsCfg *args);
-// The question for the words of the command `name`, with `given` as the words that it has, NULL for none. 1 where a
-// person chose the command. Else a notice names the words, and the call gives 0
+// The question for the words of the command `name`, with `given` as the words that it has, EMBED_NULL for none. 1 where
+// a person chose the command. Else a notice names the words, and the call gives 0
 int cli_view_commands_ask(const CliViewCommandsCfg *args);
 // The end of a review that a command asked for, opened over the editor or told in a notice. 1 where one ended for the
 // tree at `root`, and the window then takes what the command gives
 int cli_view_commands_step(const CliViewCommandsCfg *args);
-// the question that no view shows yet, or NULL where there is none. The next call gives NULL until a command asks again
+// the question that no view shows yet, or EMBED_NULL where there is none. The next call gives EMBED_NULL until a
+// command asks again
 const CliViewQuestion *cli_view_commands_question_taken(void);
 // the question asked last. Its command runs with the words typed
 const CliViewQuestion *cli_view_commands_question(void);

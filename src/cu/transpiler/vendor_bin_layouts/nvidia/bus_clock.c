@@ -41,7 +41,7 @@ static int bus_clock_recorded(const char *ksc, unsigned int offset)
 {
     char row[96];
     {
-        VerbaLinea buffer_line = mmgr_line_over(row, sizeof(row));
+        VerbaLinea buffer_line = mmgr_line_over(row, EMBED_SIZEOF(row));
         mmgr_line_put(&buffer_line, "run answers ");
         mmgr_line_hex(&buffer_line, offset, 8u);
         mmgr_line_put(&buffer_line, " clock address");
@@ -58,7 +58,7 @@ static int bus_clock_recorded(const char *ksc, unsigned int offset)
     if (written && (removed.lines != 0u))
     {
         char krf[1200];
-        krf_path_beside(ksc, krf, sizeof(krf));
+        krf_path_beside(ksc, krf, EMBED_SIZEOF(krf));
         if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -89,11 +89,11 @@ int program_main(int count, char **words)
     }
     const char *const ksc = words[1];
     const unsigned long long from =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[2], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[2], .end = EMBED_NULL, .base = 16);
     const unsigned long long address_given =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = EMBED_NULL, .base = 16);
     const unsigned long long turns =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = NULL, .base = 16);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = EMBED_NULL, .base = 16);
     if ((address_given == 0ULL) || (address_given > BUS_CLOCK_WORDS_MAX) || ((from % 4ULL) != 0ULL))
     {
         {
@@ -140,13 +140,13 @@ int program_main(int count, char **words)
     }
     QryShared *const run = qry_member_run();
     char plan[64];
-    VerbaLinea formed_line_1 = mmgr_line_over(plan, sizeof(plan));
+    VerbaLinea formed_line_1 = mmgr_line_over(plan, EMBED_SIZEOF(plan));
     mmgr_line_put(&formed_line_1, "clock ");
     mmgr_line_decimal(&formed_line_1, address_given, 1u);
     mmgr_line_put(&formed_line_1, "\n");
     (void)mmgr_line_finish(&formed_line_1);
     const int plan_length = (int)formed_line_1.at;
-    if ((plan_length > 0) && (run != NULL))
+    if ((plan_length > 0) && (run != EMBED_NULL))
     {
         qry_member_append("plan.txt", plan, (unsigned long long)plan_length, QRY_ORDINARY);
     }
@@ -180,7 +180,7 @@ int program_main(int count, char **words)
             }
         }
         const unsigned int advanced = query_advanced(first, then);
-        VerbaLinea formed_line_2 = mmgr_line_over(s_lines + value_read, sizeof(s_lines) - value_read);
+        VerbaLinea formed_line_2 = mmgr_line_over(s_lines + value_read, EMBED_SIZEOF(s_lines) - value_read);
         mmgr_line_hex(&formed_line_2, offset, 1u);
         mmgr_line_put(&formed_line_2, " ");
         mmgr_line_decimal(&formed_line_2, advanced, 1u);
@@ -199,7 +199,7 @@ int program_main(int count, char **words)
         }
     }
     mmio_close(device);
-    if (run != NULL)
+    if (run != EMBED_NULL)
     {
         qry_member_append("clock.txt", s_lines, value_read, QRY_ORDINARY);
     }

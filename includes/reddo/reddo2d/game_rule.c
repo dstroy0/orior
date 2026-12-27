@@ -81,15 +81,16 @@ static const char *const s_kept[] = {"x",
                                      "local_yscale",
                                      "local_angle",
                                      "active_self"};
-static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
-_Static_assert((sizeof(s_kept) / sizeof(s_kept[0])) <= REDDO2D_VARIABLE_ALARM,
+static const StatementWords s_kept_words = {s_kept, (unsigned int)(EMBED_SIZEOF(s_kept) / EMBED_SIZEOF(s_kept[0]))};
+_Static_assert((EMBED_SIZEOF(s_kept) / EMBED_SIZEOF(s_kept[0])) <= REDDO2D_VARIABLE_ALARM,
                "the codes of the variables that the world keeps must stay below the codes of the alarms");
 
 // the events, each in the order of its code, and the states of a key or a button
 static const char *const s_events[] = {"create",       "destroy",      "step", "alarm",
                                        "collision",    "key",          "pad",  "animation_end",
                                        "outside_room", "outside_view", "tile", "draw_gui"};
-static const StatementWords s_event_words = {s_events, (unsigned int)(sizeof(s_events) / sizeof(s_events[0]))};
+static const StatementWords s_event_words = {s_events,
+                                             (unsigned int)(EMBED_SIZEOF(s_events) / EMBED_SIZEOF(s_events[0]))};
 static const char *const s_states[] = {"pressed", "released", "down"};
 static const StatementWords s_state_words = {s_states, 3u};
 
@@ -152,7 +153,7 @@ static unsigned int game_chains_split(const char *text, unsigned int length, Sta
         {
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + end, .cap = length - end, .byte = ')');
-            if (close == NULL)
+            if (close == EMBED_NULL)
             {
                 return REDDO2D_WORD_COUNT;
             }
@@ -176,7 +177,7 @@ static unsigned int game_pressed_read(Reddo2dRule *rule, const char *text)
     const char *const rest = one ? (text + 2) : text;
     const StatementWord whole = game_word(rest);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = rest, .cap = whole.length, .byte = '.');
-    if ((dot == NULL) || (dot == rest))
+    if ((dot == EMBED_NULL) || (dot == rest))
     {
         return REDDO2D_UNKNOWN;
     }
@@ -251,12 +252,12 @@ static unsigned int game_event_read(const Reddo2dGame *game, Reddo2dRule *rule, 
     }
     const char *const dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = event, .cap = chain.length, .byte = '.');
     // the dot, where found, lies inside the event
-    const unsigned int word = (dot != NULL) ? (unsigned int)(dot - event) : chain.length;
+    const unsigned int word = (dot != EMBED_NULL) ? (unsigned int)(dot - event) : chain.length;
     if (statement_code((StatementWord){event, word}, &s_event_words, &rule->event) != REDDO2D_READ)
     {
         return REDDO2D_UNKNOWN;
     }
-    const char *const rest = (dot != NULL) ? (dot + 1) : (event + chain.length);
+    const char *const rest = (dot != EMBED_NULL) ? (dot + 1) : (event + chain.length);
     const int alone = rest[0] == '\0';
     switch (rule->event)
     {

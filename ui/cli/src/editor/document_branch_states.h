@@ -160,8 +160,8 @@ typedef struct
 
 #define CLI_DOC_SCOPE_SAME 0xfffffffeu
 
-// A cell of the temporary tier that a read over many lines takes once, and reads each line into. It is the cell, NULL
-// for none, and its bytes. It grows by half again where a line needs more, and goes back as the read ends
+// A cell of the temporary tier that a read over many lines takes once, and reads each line into. It is the cell,
+// EMBED_NULL for none, and its bytes. It grows by half again where a line needs more, and goes back as the read ends
 typedef struct
 {
     void *cell;
@@ -274,7 +274,7 @@ typedef struct
     const void *copy_read;
 } DocumentBranchCtx;
 
-// the cell of the state at the place `at` among the text's states, NULL past them
+// the cell of the state at the place `at` among the text's states, EMBED_NULL past them
 const CarcerMovableEntry *document_branch_state_cell(const DocumentBranchCtx *args);
 
 // The calls that one of the document_branch files makes into another. The file that defines each one describes it

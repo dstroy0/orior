@@ -36,8 +36,8 @@
 
 #define CYCLE_BLOCK 256u
 
-static_assert(sizeof(unsigned int) == 4u, "cycle: unsigned int must be 32 bits, a limb");
-static_assert(sizeof(unsigned long long) == 8u, "cycle: unsigned long long must be 64 bits, a limb product");
+static_assert(EMBED_SIZEOF(unsigned int) == 4u, "cycle: unsigned int must be 32 bits, a limb");
+static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "cycle: unsigned long long must be 64 bits, a limb product");
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define CYCLE_STATUS_CHECK(call_, evacaddr_, error_)                                                                   \
@@ -61,8 +61,8 @@ static_assert(sizeof(unsigned long long) == 8u, "cycle: unsigned long long must 
 //   launch. `shared_bytes` is all that a thread block uses, with the own memory of the kernel beside them.
 // - `resident`: the thread blocks that the device fits at once.
 // - `host_program`: the resident of a program that the compiler of the host built (CYCLE_RECORD_HOST_C=1), which runs
-//   on the threads of the host. `host_grid` sets the threads that it runs on. Both are NULL where the program belongs
-//   to the device.
+//   on the threads of the host. `host_grid` sets the threads that it runs on. Both are EMBED_NULL where the program
+//   belongs to the device.
 // - `table_words`: the words of the tables of the program.
 typedef void (*CycleHostEntry)(CycleCompiledLaunch launch);
 

@@ -23,12 +23,12 @@ unsigned int export_frames_begun(const ExportFramesCfg *args)
     ExportFrames *const frames = args->frames;
     *frames = (ExportFrames){.room = args->count, .owner = args->owner};
     // the frames of an export are 2^20 at most, and their records fit a size
-    const embed_word streams = (embed_word)args->count * sizeof(*frames->streams);
-    const embed_word images = (embed_word)args->count * sizeof(Reddo2dAtlasImage);
+    const embed_word streams = (embed_word)args->count * EMBED_SIZEOF(*frames->streams);
+    const embed_word images = (embed_word)args->count * EMBED_SIZEOF(Reddo2dAtlasImage);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(streams + images, args->owner);
     // the place of an owner is a row of the list of owners, which an unsigned int holds
     platform_text_begun(&frames->text, FRAMES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -74,7 +74,7 @@ unsigned int export_frames_put(const ExportFramesCfg *args)
     const long long bytes = deflate_raw_encode(
         &(DeflateRequest){.filled = frames_filled,
                           .context = &raster,
-                          .in_bytes = (unsigned long long)raster.width * raster.height * sizeof(Color),
+                          .in_bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(Color),
                           .out = args->out,
                           .out_capacity = args->bytes,
                           .adler_out = &adler,
@@ -101,11 +101,11 @@ static unsigned int frames_read(const ExportFrames *frames, unsigned int at, Col
     const unsigned long long *const stream = frames->streams[at];
     // a stream is inside FRAMES_BYTES, which a size holds
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)stream[1], frames->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    const unsigned long long bytes = (unsigned long long)image->width * image->height * sizeof(Color);
+    const unsigned long long bytes = (unsigned long long)image->width * image->height * EMBED_SIZEOF(Color);
     const int whole =
         platform_text_read(&frames->text, stream[0], cell, stream[1]) &&
         (inflate_raw_decode(&(EngineBytesRequest){
@@ -128,9 +128,9 @@ static unsigned int frames_drawn(void *context, unsigned int at, float scale, un
     }
     Raster source = {.width = image->width, .height = image->height};
     // a side is REDDO2D_PNG_SIDE at most, and its bytes fit a size
-    source.pixels =
-        g_platform_guard->temporary_buf_alloc((embed_word)source.width * source.height * sizeof(Color), frames->owner);
-    if (source.pixels == NULL)
+    source.pixels = g_platform_guard->temporary_buf_alloc(
+        (embed_word)source.width * source.height * EMBED_SIZEOF(Color), frames->owner);
+    if (source.pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -160,7 +160,7 @@ unsigned int export_frames_packed(const ExportFramesCfg *args)
 void export_frames_ended(const ExportFramesCfg *args)
 {
     ExportFrames *const frames = args->frames;
-    if (frames->streams != NULL)
+    if (frames->streams != EMBED_NULL)
     {
         g_platform_guard->buf_release(frames->streams, frames->owner);
     }

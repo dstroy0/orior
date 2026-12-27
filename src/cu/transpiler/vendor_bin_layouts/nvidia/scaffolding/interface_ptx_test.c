@@ -46,20 +46,20 @@ static int interface_ptx_probe(const InterfacePtxTest *test, const char *questio
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, test->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, question);
         mmgr_line_put(&buffer_line, ".out");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *const command[] = {test->probe, question, NULL};
+    const char *const command[] = {test->probe, question, EMBED_NULL};
     const InterfaceProbe probe = {command, path, INTERFACE_PTX_LIMIT};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = sizeof(*answer), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = EMBED_SIZEOF(*answer), .val = 0);
     answer->output = s_interface_ptx_output;
-    answer->output_capacity = sizeof(s_interface_ptx_output);
+    answer->output_capacity = EMBED_SIZEOF(s_interface_ptx_output);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     if (interface_probe_run(&probe, answer, &error) != 0L)
     {
         {
@@ -114,7 +114,7 @@ static void interface_ptx_alive(InterfacePtxTest *test, const char *after)
     char what[256];
     const int result = interface_ptx_probe(test, "alive", &answer);
     {
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, "a fresh probe after ");
         mmgr_line_put(&buffer_line, after);
         mmgr_line_put(&buffer_line, ": the device answers 6 + 7 = 0x0000000d");
@@ -124,7 +124,7 @@ static void interface_ptx_alive(InterfacePtxTest *test, const char *after)
                         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
                             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_interface_ptx_output,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "answered 0000000d",
-                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
+                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
                         what);
 }
 
@@ -134,13 +134,13 @@ static void interface_ptx_error(InterfacePtxTest *test, const char *question, co
 {
     InterfaceAnswer answer;
     const int result = interface_ptx_probe(test, question, &answer);
-    const int named = (error == NULL)
+    const int named = (error == EMBED_NULL)
                           ? (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_interface_ptx_output,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "error ",
-                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
                           : (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_interface_ptx_output,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = error,
-                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL);
+                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL);
     interface_ptx_check(test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 3ULL) && named,
                         what);
 }
@@ -169,7 +169,7 @@ int program_main(int count, char **arguments)
         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_interface_ptx_output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = " questions, 0 with a case that differs", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .ci = EMBED_FALSE) != NULL),
+                        .ci = EMBED_FALSE) != EMBED_NULL),
         "membership: every defined answer of every form agrees with the host's integers");
 
     interface_ptx_error(&test, "address", "error 700 CUDA_ERROR_ILLEGAL_ADDRESS",
@@ -178,7 +178,7 @@ int program_main(int count, char **arguments)
     interface_ptx_error(&test, "misaligned", "error 716 CUDA_ERROR_MISALIGNED_ADDRESS",
                         "a 32-bit load one byte in errors as a misaligned address (716)");
     interface_ptx_alive(&test, "a misaligned address");
-    interface_ptx_error(&test, "trap", NULL, "trap errors with a CUDA error");
+    interface_ptx_error(&test, "trap", EMBED_NULL, "trap errors with a CUDA error");
     interface_ptx_alive(&test, "a trap");
 
     result = interface_ptx_probe(&test, "lacking", &answer);
@@ -186,7 +186,7 @@ int program_main(int count, char **arguments)
         &test,
         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 4ULL) &&
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_interface_ptx_output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "errored", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
+                        .other = "errored", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
         "elect.sync, which PTX gives sm_90 and later, errors in the toolchain for this device");
     interface_ptx_alive(&test, "an instruction the part lacks");
 

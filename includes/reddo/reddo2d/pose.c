@@ -56,7 +56,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
     pose->skins_count = pose_skins_put(args, pose->skins);
     pose->x = args->x;
     pose->y = args->y;
-    pose->physics = NULL;
+    pose->physics = EMBED_NULL;
     pose->physics_mode = REDDO2D_PHYSICS_NONE;
     pose->time = 0.0;
     pose->slid = 0u;
@@ -84,7 +84,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
         put->attachment = pose_attachment_found(pose, at, slot->attachment);
         put->deform_key = REDDO2D_NONE;
         put->deform_share = 0.0f;
-        put->numbers = NULL;
+        put->numbers = EMBED_NULL;
         put->sequence = REDDO2D_NONE;
         pose->order[at] = at;
     }
@@ -329,7 +329,7 @@ void reddo2d_pose_world(const Reddo2dPoseCfg *args)
     Reddo2dPose *const pose = args->pose;
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     pose->physics = args->physics;
-    pose->physics_mode = (args->physics == NULL) ? REDDO2D_PHYSICS_NONE : args->physics_mode;
+    pose->physics_mode = (args->physics == EMBED_NULL) ? REDDO2D_PHYSICS_NONE : args->physics_mode;
     pose->time = args->time;
     pose->transforms = 0u;
     pose_slid_undone(pose);

@@ -35,9 +35,9 @@
 #define R2D_SKELETON_EXPORT_WORDS REDDO2D_EXPORT_VERSIONS
 
 // Where a row stands in the dialog. The rows with one `line` in turn stand side by side after that name, and a `line`
-// of NULL is a line of its own. `group` is 1 for the settings of one format, which stand under a rule. `spread` is 1
-// for a choice with each of its words on show, and `foot` for a row between the buttons of the foot. `derived` is one
-// of the switches, or 0. `names` tells which names the text of the row is one of, R2D_SKELETON_EXPORT_ANIMATIONS or
+// of EMBED_NULL is a line of its own. `group` is 1 for the settings of one format, which stand under a rule. `spread`
+// is 1 for a choice with each of its words on show, and `foot` for a row between the buttons of the foot. `derived` is
+// one of the switches, or 0. `names` tells which names the text of the row is one of, R2D_SKELETON_EXPORT_ANIMATIONS or
 // R2D_SKELETON_EXPORT_SKINS, and 0 for another text
 #define R2D_SKELETON_EXPORT_ANIMATIONS 1u
 #define R2D_SKELETON_EXPORT_SKINS 2u
@@ -53,7 +53,7 @@ typedef struct
 
 typedef struct R2dSkeletonExportCfg R2dSkeletonExportCfg;
 
-// the name of the format `format` in the Export dialog, NULL for a format that no writer of r2d makes
+// the name of the format `format` in the Export dialog, EMBED_NULL for a format that no writer of r2d makes
 const char *r2d_skeleton_export_format(const R2dSkeletonExportCfg *args);
 // The rows that the settings `settings_read` show, as their places in the table, into `rows_out` of
 // R2D_SKELETON_EXPORT_SHOWN. With `packer` at 1, the rows are those of the texture packer, and with 2 those of the
@@ -64,8 +64,8 @@ const char *r2d_skeleton_export_label(const R2dSkeletonExportCfg *args);
 unsigned int r2d_skeleton_export_form(const R2dSkeletonExportCfg *args);
 // the place of the row `at` in the dialog into `place_out`
 void r2d_skeleton_export_placed(const R2dSkeletonExportCfg *args);
-// The word `word` of the choice `at`, or NULL for a word that the dialog does not offer. Then comes the word that the
-// choice has in `settings_read`
+// The word `word` of the choice `at`, or EMBED_NULL for a word that the dialog does not offer. Then comes the word that
+// the choice has in `settings_read`
 const char *r2d_skeleton_export_word(const R2dSkeletonExportCfg *args);
 unsigned int r2d_skeleton_export_chosen(const R2dSkeletonExportCfg *args);
 // the choice `at` of `settings` put to its word `word`. A word that the dialog does not offer changes nothing

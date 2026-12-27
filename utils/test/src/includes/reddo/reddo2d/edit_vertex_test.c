@@ -70,7 +70,7 @@ static int posed(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -358,9 +358,10 @@ static unsigned int block_written(const Reddo2dEditVertices *set, unsigned int l
     VerbaLinea out = mmgr_line_over(put, room);
     unsigned int lines = 0u;
     // the text of the check is a few hundred bytes
-    const int written = EMBED_CALL(
-        reddo2d_edit.vertices_written, Reddo2dEditCfg, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
-        .line = line, .skeleton_read = &s_skeleton, .vertices_read = set, .out = &out, .lines_out = &lines);
+    const int written =
+        EMBED_CALL(reddo2d_edit.vertices_written, Reddo2dEditCfg, .text = s_text,
+                   .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u), .line = line, .skeleton_read = &s_skeleton,
+                   .vertices_read = set, .out = &out, .lines_out = &lines);
     // a block of the check is under a thousand bytes
     *length = (unsigned int)out.at;
     return written ? lines : 0u;
@@ -384,13 +385,13 @@ static void written_checked(void)
                                  "vertices 9 0 10 0 11 0\n"
                                  "lengths 10 10\n"
                                  "end";
-    cli_check((block_written(&s_taken, CHECK_LINE_AT, put, sizeof(put), &length) == 5u) &&
+    cli_check((block_written(&s_taken, CHECK_LINE_AT, put, EMBED_SIZEOF(put), &length) == 5u) &&
                   begins(put, length, straight) &&
                   (length == (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = straight, .cap = 4096u)),
               "the block of the path takes its vertices and the lengths of its curves");
     const float knot[2] = {10.0f, 30.0f};
     dragged(CHECK_LINE, 4u, knot, 3.0f, 0.0f, 0u);
-    cli_check((block_written(&s_made, CHECK_LINE_AT, put, sizeof(put), &length) == 5u) &&
+    cli_check((block_written(&s_made, CHECK_LINE_AT, put, EMBED_SIZEOF(put), &length) == 5u) &&
                   begins(put, length,
                          "attachment root.arm.line.line path constantSpeed false\n"
                          "vertices -1 0 0 0 1 0\n"
@@ -399,7 +400,7 @@ static void written_checked(void)
               "the block of the path takes the numbers of a drag");
     (void)EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_SOFT,
                      .vertices_out = &s_made);
-    cli_check((block_written(&s_made, CHECK_SOFT_AT, put, sizeof(put), &length) == 8u) &&
+    cli_check((block_written(&s_made, CHECK_SOFT_AT, put, EMBED_SIZEOF(put), &length) == 8u) &&
                   begins(put, length,
                          "attachment root.soft.soft path\n"
                          "vertices 2 root 0 -1 0.5 root.hand -4 -1 0.5\n"
@@ -408,18 +409,18 @@ static void written_checked(void)
     const char *const statement = "attachment root.arm.line.line path constantSpeed false";
     // the statement of the check is under a hundred bytes
     const unsigned int bytes = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = statement, .cap = 4096u);
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     const int added = EMBED_CALL(reddo2d_edit.attachment_keyed, Reddo2dEditCfg, .text = statement, .length = bytes,
                                  .key_word = "closed", .value_word = "true", .out = &out);
     cli_check(added && begins(put, out.at, "attachment root.arm.line.line path constantSpeed false closed true"),
               "a key that the attachment leaves out goes at its end");
-    out = mmgr_line_over(put, sizeof(put));
+    out = mmgr_line_over(put, EMBED_SIZEOF(put));
     const int changed = EMBED_CALL(reddo2d_edit.attachment_keyed, Reddo2dEditCfg, .text = statement, .length = bytes,
                                    .key_word = "constantSpeed", .value_word = "true", .out = &out);
     cli_check(changed && (out.at == bytes - 1u) &&
                   begins(put, out.at, "attachment root.arm.line.line path constantSpeed true"),
               "a key that the attachment gives takes its new value in place");
-    out = mmgr_line_over(put, sizeof(put));
+    out = mmgr_line_over(put, EMBED_SIZEOF(put));
     cli_check(!EMBED_CALL(reddo2d_edit.attachment_keyed, Reddo2dEditCfg, .text = "bone root", .length = 9u,
                           .key_word = "closed", .value_word = "true", .out = &out),
               "a statement of another kind takes no key");
@@ -434,9 +435,9 @@ static void read_back_checked(void)
     unsigned int length = 0u;
     (void)EMBED_CALL(reddo2d_edit.knot_inserted, Reddo2dEditCfg, .vertices_read = &s_taken, .pose_read = &s_pose,
                      .x = 10.0f, .y = 25.0f, .grip = 1.0f, .vertices_out = &s_made);
-    const unsigned int lines = block_written(&s_made, CHECK_LINE_AT, block, sizeof(block), &length);
+    const unsigned int lines = block_written(&s_made, CHECK_LINE_AT, block, EMBED_SIZEOF(block), &length);
     // the text of the check is a few hundred bytes
-    const unsigned int whole = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int whole = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     const char *const start = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = whole,
                                          .other = "attachment root.arm", .other_len = 19u);
     const char *const stop = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = whole,
@@ -459,7 +460,7 @@ static void read_back_checked(void)
 // place x, y in the world into the place y - 20, 10 - x in its axes
 static void new_checked(void)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_again, .src = &s_taken, .bytes = sizeof(s_again));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_again, .src = &s_taken, .bytes = EMBED_SIZEOF(s_again));
     s_again.vertices = 0u;
     s_again.numbers = 0u;
     const int appended = EMBED_CALL(reddo2d_edit.knot_appended, Reddo2dEditCfg, .vertices_read = &s_again,
@@ -503,7 +504,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     // the text of the check is a few hundred bytes
-    cli_check(posed(s_text, (unsigned int)(sizeof(s_text) - 1u)), "the skeleton of the check reads");
+    cli_check(posed(s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u)), "the skeleton of the check reads");
     taken_checked();
     moved_checked();
     tools_checked();

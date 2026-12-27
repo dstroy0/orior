@@ -48,15 +48,15 @@ int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
     args->names_out->capacity =
         (unsigned int)((bytes < CLI_VERSIONS_NAMES_TEXT) ? bytes : CLI_VERSIONS_NAMES_TEXT) + 1u;
     args->names_out->at = g_platform_guard->temporary_buf_alloc(
-        2ULL * (args->names_out->max + 1ULL) * sizeof(unsigned int), g_versions_owner);
+        2ULL * (args->names_out->max + 1ULL) * EMBED_SIZEOF(unsigned int), g_versions_owner);
     args->names_out->text = g_platform_guard->temporary_buf_alloc(args->names_out->capacity, g_versions_owner);
-    if ((args->names_out->at == NULL) || (args->names_out->text == NULL))
+    if ((args->names_out->at == EMBED_NULL) || (args->names_out->text == EMBED_NULL))
     {
         g_platform_guard->buf_release(args->names_out->text, g_versions_owner);
         g_platform_guard->buf_release(args->names_out->at, g_versions_owner);
-        args->names_out->at = NULL;
-        args->names_out->size = NULL;
-        args->names_out->text = NULL;
+        args->names_out->at = EMBED_NULL;
+        args->names_out->size = EMBED_NULL;
+        args->names_out->text = EMBED_NULL;
         args->names_out->max = 0u;
         args->names_out->capacity = 0u;
         return 0;
@@ -138,7 +138,7 @@ EMBED_INLINE void check_update(const VersionCatalogCheckCtx *args)
                                            .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
                                            .count = 1u});
     char line[PATH_MAX_LEN + 64u];
-    VerbaLinea command = {line, sizeof(line), 0ULL};
+    VerbaLinea command = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
     mmgr_line_put(&command, " --refresh-dependencies dependencies");
     EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = args->check->found, .finding = finding,
@@ -198,7 +198,7 @@ void cli_versions_adjacent(const CliVersionCatalogSizeCtx *args)
                    .one = args->known[at],
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->known[at], .cap = POOL_BYTES}));
     }
-    for (unsigned int at = 0u; (args->names != NULL) && (at < args->names->count); at += 1u)
+    for (unsigned int at = 0u; (args->names != EMBED_NULL) && (at < args->names->count); at += 1u)
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                    .one = args->names->text + args->names->at[at], .size = args->names->size[at]);
@@ -229,7 +229,7 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
                                        .versions = args->versions, .at = args->field->key_at);
     // the key without its backticks, which would end the mark around it
     char key_text[VERSION_CATALOG_KEY_TEXT];
-    VerbaLinea key_line = {key_text, sizeof(key_text), 0ULL};
+    VerbaLinea key_line = {key_text, EMBED_SIZEOF(key_text), 0ULL};
     for (unsigned int at = 0u; at < args->field->key_size; at += 1u)
     {
         if (key[at] != '`')
@@ -256,8 +256,8 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
                    .severity = CLI_BUILD_WARNING, .code = "catalog-key");
     EMBED_CALL(cli_version_catalog_size_internal.versions_adjacent, CliVersionCatalogSizeCtx,
                .versions = args->versions, .check = check, .finding = finding, .name = key,
-               .size = args->field->key_size, .known = known, .count = count, .names = NULL, .from = args->field->from,
-               .to = args->field->to, .open = "", .close = "");
+               .size = args->field->key_size, .known = known, .count = count, .names = EMBED_NULL,
+               .from = args->field->from, .to = args->field->to, .open = "", .close = "");
 }
 
 // the keys of a table no table of its type knows, each a finding
@@ -320,7 +320,7 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
         const CliVersionsField *const field = &args->versions->parsed.field[at];
         const char *const key = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                            .versions = args->versions, .at = field->key_at);
-        const CliVersionsField *named = NULL;
+        const CliVersionsField *named = EMBED_NULL;
         if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version.ref", .cap = POOL_BYTES})) &&
             (field->shape == CLI_VERSIONS_TEXT))
         {
@@ -334,7 +334,7 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
                            .versions = args->versions, .first = field->first, .key = "ref");
             named = ((inner != CLI_VERSIONS_NONE) && (args->versions->parsed.field[inner].shape == CLI_VERSIONS_TEXT))
                         ? &args->versions->parsed.field[inner]
-                        : NULL;
+                        : EMBED_NULL;
         }
         else if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version", .cap = POOL_BYTES})) &&
                  (field->shape == CLI_VERSIONS_TEXT) &&
@@ -354,14 +354,14 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
                        .versions = args->versions, .check = args->check, .from = field->value_from,
                        .to = field->value_to, .text = args->check->full, .size = full.at);
         }
-        if (named == NULL)
+        if (named == EMBED_NULL)
         {
             continue;
         }
         const char *const name = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                             .versions = args->versions, .at = named->text_at);
         char accessor[1u << 12u];
-        VerbaLinea line = {accessor, sizeof(accessor), 0ULL};
+        VerbaLinea line = {accessor, EMBED_SIZEOF(accessor), 0ULL};
         if (EMBED_CALL(cli_version_catalog_size_out_internal.versions_contains, CliVersionCatalogSizeOutCtx,
                        .versions = args->versions, .names = &args->versions->known, .name = name,
                        .size = named->text_size, .out = &line))
@@ -381,7 +381,7 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
                        .severity = CLI_BUILD_ERROR, .code = "catalog-reference");
         EMBED_CALL(cli_version_catalog_size_internal.versions_adjacent, CliVersionCatalogSizeCtx,
                    .versions = args->versions, .check = args->check, .finding = finding, .name = accessor,
-                   .size = line.at, .known = NULL, .count = 0u, .names = &args->versions->known,
+                   .size = line.at, .known = EMBED_NULL, .count = 0u, .names = &args->versions->known,
                    .from = named->value_from, .to = named->value_to, .open = "", .close = "");
     }
 }

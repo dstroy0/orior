@@ -316,13 +316,13 @@ static int cycle_host_step(const DeviceRecordStep *step, const unsigned int *ato
 
 long cycle_record_run_host(const CycleRecordHostRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
     EngineError *const error = request->error;
     const EngineRecordLayout *const layout = request->layout;
-    if (!CYCLE_CHECK((layout != NULL) && (request->out != NULL), request, error, ENGINE_ERROR_REQUEST) ||
+    if (!CYCLE_CHECK((layout != EMBED_NULL) && (request->out != EMBED_NULL), request, error, ENGINE_ERROR_REQUEST) ||
         !CYCLE_CHECK((layout->steps != 0u) && (layout->out_limbs != 0u) && (layout->members != 0u) &&
                          (layout->members <= ENGINE_RECORD_MEMBERS_MAX),
                      layout, error, ENGINE_ERROR_REQUEST))
@@ -332,8 +332,8 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
     for (unsigned int member = 0u; member < layout->members; member += 1u)
     {
         // with no index, lane i reads record i of a member, or its one record where it has one
-        if (!CYCLE_CHECK((request->in[member] != NULL) && (request->bodies[member] != 0ULL) &&
-                             ((request->index != NULL) ||
+        if (!CYCLE_CHECK((request->in[member] != EMBED_NULL) && (request->bodies[member] != 0ULL) &&
+                             ((request->index != EMBED_NULL) ||
                               (request->first + request->count <= request->bodies[member]) ||
                               (request->bodies[member] == 1ULL)),
                          &request->in[member], error, ENGINE_ERROR_REQUEST))
@@ -353,8 +353,8 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
     }
     // the register file of the run, ephemeral work that goes back before the run returns
     OriorExactInteger *const file = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)layout->steps * sizeof(OriorExactInteger), CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
-    if (!CYCLE_CHECK(file != NULL, layout, error, ENGINE_ERROR_RESOURCE))
+        (unsigned long long)layout->steps * EMBED_SIZEOF(OriorExactInteger), CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
+    if (!CYCLE_CHECK(file != EMBED_NULL, layout, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
     }
@@ -365,7 +365,7 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
         const unsigned int *atom[ENGINE_RECORD_MEMBERS_MAX];
         for (unsigned int member = 0u; member < layout->members; member += 1u)
         {
-            const unsigned long long body = (request->index != NULL)
+            const unsigned long long body = (request->index != EMBED_NULL)
                                                 ? (unsigned long long)request->index[(lane * layout->members) + member]
                                                 : ((request->bodies[member] == 1ULL) ? 0ULL : lane);
             // a lane whose index names a record past its member errors on the run, as the device's errored count does
@@ -374,8 +374,8 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
             atom[member] = &request->in[member][(ok ? body : 0ULL) * layout->in_limbs[member]];
         }
         unsigned int *const record = &request->out[written * layout->out_limbs];
-        memor.set(
-            &(MemoriaCfg){.dst = record, .bytes = (embed_word)layout->out_limbs * sizeof(unsigned int), .val = 0u});
+        memor.set(&(MemoriaCfg){
+            .dst = record, .bytes = (embed_word)layout->out_limbs * EMBED_SIZEOF(unsigned int), .val = 0u});
         for (unsigned int at = 0u; ok && (at < layout->steps); at += 1u)
         {
             const DeviceRecordStep *const step = &layout->step_table[at];
@@ -413,12 +413,12 @@ static int cycle_host_latch_valid(const unsigned int *record, unsigned int offse
 
 long cycle_record_latch_host(const CycleRecordLatchRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!CYCLE_CHECK((request->records != NULL) && (request->first != NULL) && (request->count != 0ULL) &&
+    if (!CYCLE_CHECK((request->records != EMBED_NULL) && (request->first != EMBED_NULL) && (request->count != 0ULL) &&
                          (request->out_limbs != 0u) && (request->bits != 0u) &&
                          (((unsigned long long)request->offset + request->bits) <=
                           (32ULL * (unsigned long long)request->out_limbs)),
@@ -453,7 +453,7 @@ static unsigned int cycle_host_bit_length(unsigned long long value)
 // routes call this
 int cycle_record_sum_valid(const CycleRecordSumRequest *request)
 {
-    return (request->records != NULL) && (request->sums != NULL) && (request->count != 0ULL) &&
+    return (request->records != EMBED_NULL) && (request->sums != EMBED_NULL) && (request->count != 0ULL) &&
            (request->group != 0ULL) && (request->group <= (1ULL << 32u)) &&
            ((request->count % request->group) == 0ULL) && (request->out_limbs != 0u) && (request->bits != 0u) &&
            (((unsigned long long)request->offset + request->bits) <=
@@ -466,7 +466,7 @@ int cycle_record_sum_valid(const CycleRecordSumRequest *request)
 static void cycle_host_sum_field(const unsigned int *record, unsigned int offset, unsigned int bits,
                                  unsigned int *value, unsigned int limbs)
 {
-    memor.set(&(MemoriaCfg){.dst = value, .bytes = limbs * sizeof(unsigned int), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = value, .bytes = limbs * EMBED_SIZEOF(unsigned int), .val = 0u});
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int from = offset + bit;
@@ -482,7 +482,7 @@ static void cycle_host_sum_field(const unsigned int *record, unsigned int offset
 
 long cycle_record_sum_host(const CycleRecordSumRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
@@ -492,9 +492,9 @@ long cycle_record_sum_host(const CycleRecordSumRequest *request)
         return CYCLE_ERROR;
     }
     const unsigned int limbs = request->sum_limbs;
-    unsigned int *const value = (unsigned int *)platform_cell_taken((unsigned long long)limbs * sizeof(unsigned int),
-                                                                    CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
-    if (!CYCLE_CHECK(value != NULL, request, error, ENGINE_ERROR_RESOURCE))
+    unsigned int *const value = (unsigned int *)platform_cell_taken(
+        (unsigned long long)limbs * EMBED_SIZEOF(unsigned int), CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
+    if (!CYCLE_CHECK(value != EMBED_NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
     }
@@ -502,7 +502,7 @@ long cycle_record_sum_host(const CycleRecordSumRequest *request)
     for (unsigned long long run = 0ULL; run < runs; run += 1ULL)
     {
         unsigned int *const sum = &request->sums[run * limbs];
-        memor.set(&(MemoriaCfg){.dst = sum, .bytes = limbs * sizeof(unsigned int), .val = 0u});
+        memor.set(&(MemoriaCfg){.dst = sum, .bytes = limbs * EMBED_SIZEOF(unsigned int), .val = 0u});
         for (unsigned long long lane = run * request->group; lane < ((run + 1ULL) * request->group); lane += 1ULL)
         {
             cycle_host_sum_field(&request->records[lane * request->out_limbs], request->offset, request->bits, value,
@@ -524,7 +524,7 @@ long cycle_record_sum_host(const CycleRecordSumRequest *request)
 // so every lane is a 32-bit index. The field lies inside its record. Both routes call this
 int cycle_record_sort_valid(const CycleRecordSortRequest *request)
 {
-    return (request->records != NULL) && (request->order != NULL) && (request->count != 0ULL) &&
+    return (request->records != EMBED_NULL) && (request->order != EMBED_NULL) && (request->count != 0ULL) &&
            (request->count <= (1ULL << 32u)) && (request->group != 0ULL) &&
            ((request->count % request->group) == 0ULL) && (request->out_limbs != 0u) && (request->bits != 0u) &&
            (((unsigned long long)request->offset + request->bits) <= (32ULL * (unsigned long long)request->out_limbs));
@@ -556,7 +556,7 @@ static int cycle_host_sort_order(const CycleRecordSortRequest *request, unsigned
 
 long cycle_record_sort_host(const CycleRecordSortRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
@@ -566,9 +566,9 @@ long cycle_record_sort_host(const CycleRecordSortRequest *request)
         return CYCLE_ERROR;
     }
     // a run of at max 2^32 records goes into host memory, its count below MMGR_WORD_MAX
-    unsigned int *const spare = (unsigned int *)platform_cell_taken(request->group * sizeof(unsigned int), CYCLE_PLACE,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    if (!CYCLE_CHECK(spare != NULL, request, error, ENGINE_ERROR_RESOURCE))
+    unsigned int *const spare = (unsigned int *)platform_cell_taken(request->group * EMBED_SIZEOF(unsigned int),
+                                                                    CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
+    if (!CYCLE_CHECK(spare != EMBED_NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
     }
@@ -600,7 +600,8 @@ long cycle_record_sort_host(const CycleRecordSortRequest *request)
                     spare[out] = take_right ? order[right++] : order[left++];
                 }
             }
-            memor.cpy(&(MemoriaCfg){.dst = order, .src = spare, .bytes = (embed_word)group * sizeof(unsigned int)});
+            memor.cpy(
+                &(MemoriaCfg){.dst = order, .src = spare, .bytes = (embed_word)group * EMBED_SIZEOF(unsigned int)});
         }
     }
     platform_cell_released(spare, CYCLE_PLACE);

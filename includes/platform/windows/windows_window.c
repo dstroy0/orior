@@ -89,7 +89,7 @@ struct System
     int owner;
     int min_width;
     int min_height;
-    // the window a modal window disables while it is, NULL for a window that is not modal
+    // the window a modal window disables while it is, EMBED_NULL for a window that is not modal
     HWND modal_owner;
     // the wheel's units turned down that make no whole notch yet, kept for the next turn's count of rows
     int wheel_rest;
@@ -123,14 +123,14 @@ static System s_systems[SYSTEM_WINDOWS];
 #define SYSTEM_PLACE (64ULL << 10u)
 #define SYSTEM_ROW_STEP 256u
 
-// the COM object released where there is one, and the pointer left NULL
+// the COM object released where there is one, and the pointer left EMBED_NULL
 #define SYSTEM_RELEASED(object_, release_)                                                                             \
     do                                                                                                                 \
     {                                                                                                                  \
-        if ((object_) != NULL)                                                                                         \
+        if ((object_) != EMBED_NULL)                                                                                   \
         {                                                                                                              \
             release_(object_);                                                                                         \
-            (object_) = NULL;                                                                                          \
+            (object_) = EMBED_NULL;                                                                                    \
         }                                                                                                              \
     } while (0)
 
@@ -178,7 +178,7 @@ typedef struct
 // the buffers of the device and of the swapchain let go, and the heap with them, after the queue completes every copy
 EMBED_INLINE void system_surfaces_release(const SystemWindowsCtx *args)
 {
-    if ((args->device->queue != NULL) && (args->device->fence != NULL))
+    if ((args->device->queue != EMBED_NULL) && (args->device->fence != EMBED_NULL))
     {
         args->device->fence_value += 1ULL;
         ID3D12CommandQueue_Signal(args->device->queue, args->device->fence, args->device->fence_value);
@@ -194,7 +194,7 @@ EMBED_INLINE void system_surfaces_release(const SystemWindowsCtx *args)
         args->device->positioned_at[at] = 0ULL;
     }
     SYSTEM_RELEASED(args->device->heap, ID3D12Heap_Release);
-    args->device->heap_pages = NULL;
+    args->device->heap_pages = EMBED_NULL;
 }
 
 // the swapchain's buffers let go
@@ -217,10 +217,10 @@ EMBED_INLINE void system_device_release(const SystemWindowsCtx *args)
     SYSTEM_RELEASED(args->device->fence, ID3D12Fence_Release);
     SYSTEM_RELEASED(args->device->queue, ID3D12CommandQueue_Release);
     SYSTEM_RELEASED(args->device->device, ID3D12Device3_Release);
-    if (args->device->fence_event != NULL)
+    if (args->device->fence_event != EMBED_NULL)
     {
         CloseHandle(args->device->fence_event);
-        args->device->fence_event = NULL;
+        args->device->fence_event = EMBED_NULL;
     }
     args->device->ready = 0;
 }
@@ -230,9 +230,9 @@ EMBED_INLINE void system_device_release(const SystemWindowsCtx *args)
 // where they lie refuses the heap before a swapchain is over the window. The return is 1, or 0 with nothing made
 EMBED_INLINE int system_device_init(const SystemWindowsCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->device, .val = 0, .bytes = sizeof(*args->device)});
-    ID3D12Device *made = NULL;
-    if (FAILED(D3D12CreateDevice(NULL, D3D_FEATURE_LEVEL_11_0, &IID_ID3D12Device, (void **)&made)))
+    memor.set(&(MemoriaCfg){.dst = args->device, .val = 0, .bytes = EMBED_SIZEOF(*args->device)});
+    ID3D12Device *made = EMBED_NULL;
+    if (FAILED(D3D12CreateDevice(EMBED_NULL, D3D_FEATURE_LEVEL_11_0, &IID_ID3D12Device, (void **)&made)))
     {
         return 0;
     }
@@ -242,17 +242,17 @@ EMBED_INLINE int system_device_init(const SystemWindowsCtx *args)
     {
         return 0;
     }
-    ID3D12Heap *trial_heap = NULL;
+    ID3D12Heap *trial_heap = EMBED_NULL;
     const int pinned = SUCCEEDED(ID3D12Device3_OpenExistingHeapFromAddress(args->device->device, args->pages,
                                                                            &IID_ID3D12Heap, (void **)&trial_heap));
     SYSTEM_RELEASED(trial_heap, ID3D12Heap_Release);
     D3D12_COMMAND_QUEUE_DESC queue_desc;
-    memor.set(&(MemoriaCfg){.dst = &queue_desc, .val = 0, .bytes = sizeof(queue_desc)});
+    memor.set(&(MemoriaCfg){.dst = &queue_desc, .val = 0, .bytes = EMBED_SIZEOF(queue_desc)});
     queue_desc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-    IDXGIFactory4 *factory = NULL;
-    IDXGISwapChain1 *chain = NULL;
+    IDXGIFactory4 *factory = EMBED_NULL;
+    IDXGISwapChain1 *chain = EMBED_NULL;
     DXGI_SWAP_CHAIN_DESC1 chain_desc;
-    memor.set(&(MemoriaCfg){.dst = &chain_desc, .val = 0, .bytes = sizeof(chain_desc)});
+    memor.set(&(MemoriaCfg){.dst = &chain_desc, .val = 0, .bytes = EMBED_SIZEOF(chain_desc)});
     chain_desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     chain_desc.SampleDesc.Count = 1u;
     chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
@@ -260,25 +260,25 @@ EMBED_INLINE int system_device_init(const SystemWindowsCtx *args)
     chain_desc.Scaling = DXGI_SCALING_NONE;
     chain_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
     chain_desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
-    args->device->fence_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    args->device->fence_event = CreateEventW(EMBED_NULL, FALSE, FALSE, EMBED_NULL);
     const int created_all =
-        pinned && (args->device->fence_event != NULL) &&
+        pinned && (args->device->fence_event != EMBED_NULL) &&
         SUCCEEDED(ID3D12Device3_CreateCommandQueue(args->device->device, &queue_desc, &IID_ID3D12CommandQueue,
                                                    (void **)&args->device->queue)) &&
         SUCCEEDED(ID3D12Device3_CreateCommandAllocator(args->device->device, D3D12_COMMAND_LIST_TYPE_DIRECT,
                                                        &IID_ID3D12CommandAllocator,
                                                        (void **)&args->device->allocator)) &&
         SUCCEEDED(ID3D12Device3_CreateCommandList(args->device->device, 0u, D3D12_COMMAND_LIST_TYPE_DIRECT,
-                                                  args->device->allocator, NULL, &IID_ID3D12GraphicsCommandList,
+                                                  args->device->allocator, EMBED_NULL, &IID_ID3D12GraphicsCommandList,
                                                   (void **)&args->device->list)) &&
         SUCCEEDED(ID3D12GraphicsCommandList_Close(args->device->list)) &&
         SUCCEEDED(ID3D12Device3_CreateFence(args->device->device, 0ULL, D3D12_FENCE_FLAG_NONE, &IID_ID3D12Fence,
                                             (void **)&args->device->fence)) &&
         SUCCEEDED(CreateDXGIFactory2(0u, &IID_IDXGIFactory4, (void **)&factory)) &&
         SUCCEEDED(IDXGIFactory4_CreateSwapChainForHwnd(factory, (IUnknown *)args->device->queue, args->window,
-                                                       &chain_desc, NULL, NULL, &chain)) &&
+                                                       &chain_desc, EMBED_NULL, EMBED_NULL, &chain)) &&
         SUCCEEDED(IDXGISwapChain1_QueryInterface(chain, &IID_IDXGISwapChain3, (void **)&args->device->chain));
-    if (factory != NULL)
+    if (factory != EMBED_NULL)
     {
         IDXGIFactory4_MakeWindowAssociation(factory, args->window, DXGI_MWA_NO_ALT_ENTER);
         IDXGIFactory4_Release(factory);
@@ -305,7 +305,8 @@ EMBED_INLINE int system_back_resize(const SystemWindowsCtx *args)
     {
         return 0;
     }
-    if ((args->device->back[0] != NULL) && (width == args->device->back_width) && (height == args->device->back_height))
+    if ((args->device->back[0] != EMBED_NULL) && (width == args->device->back_width) &&
+        (height == args->device->back_height))
     {
         return 1;
     }
@@ -333,7 +334,7 @@ EMBED_INLINE int system_back_resize(const SystemWindowsCtx *args)
 }
 
 // the buffer over the pixels of `raster`, in the heap over its pages. Where the open heap is over other pages, the call
-// opens a heap over these. The return is the buffer, or NULL where the device refuses it
+// opens a heap over these. The return is the buffer, or EMBED_NULL where the device refuses it
 EMBED_INLINE ID3D12Resource *system_position(const SystemWindowsCtx *args)
 {
     if (args->device->heap_pages != args->raster->pages)
@@ -342,21 +343,22 @@ EMBED_INLINE ID3D12Resource *system_position(const SystemWindowsCtx *args)
         if (FAILED(ID3D12Device3_OpenExistingHeapFromAddress(args->device->device, args->raster->pages, &IID_ID3D12Heap,
                                                              (void **)&args->device->heap)))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         args->device->heap_pages = args->raster->pages;
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        if ((args->device->positioned[at] != NULL) && (args->device->positioned_at[at] == args->raster->positioned))
+        if ((args->device->positioned[at] != EMBED_NULL) &&
+            (args->device->positioned_at[at] == args->raster->positioned))
         {
             return args->device->positioned[at];
         }
     }
-    const unsigned int entry = (args->device->positioned[0] == NULL) ? 0u : 1u;
+    const unsigned int entry = (args->device->positioned[0] == EMBED_NULL) ? 0u : 1u;
     SYSTEM_RELEASED(args->device->positioned[entry], ID3D12Resource_Release);
     D3D12_RESOURCE_DESC desc;
-    memor.set(&(MemoriaCfg){.dst = &desc, .val = 0, .bytes = sizeof(desc)});
+    memor.set(&(MemoriaCfg){.dst = &desc, .val = 0, .bytes = EMBED_SIZEOF(desc)});
     desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
     // the buffer reaches from the place of the raster to the end of the region. Thus it holds the raster at any size
     // that its capacity fits. The device copies a resized raster in the same region through the same buffer
@@ -368,10 +370,10 @@ EMBED_INLINE ID3D12Resource *system_position(const SystemWindowsCtx *args)
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
     if (FAILED(ID3D12Device3_CreatePlacedResource(args->device->device, args->device->heap, args->raster->positioned,
-                                                  &desc, D3D12_RESOURCE_STATE_COMMON, NULL, &IID_ID3D12Resource,
+                                                  &desc, D3D12_RESOURCE_STATE_COMMON, EMBED_NULL, &IID_ID3D12Resource,
                                                   (void **)&args->device->positioned[entry])))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     args->device->positioned_at[entry] = args->raster->positioned;
     return args->device->positioned[entry];
@@ -407,21 +409,21 @@ EMBED_INLINE Rect system_rect_join(const SystemWindowsCtx *args)
 static int system_flip(const SystemWindowsCtx *args)
 {
     SystemDevice *const device = &args->system->device;
-    if (!device->ready && !args->system->owner && !args->system->device_tried && (args->raster->pages != NULL))
+    if (!device->ready && !args->system->owner && !args->system->device_tried && (args->raster->pages != EMBED_NULL))
     {
         (void)EMBED_CALL(system_device_init, SystemWindowsCtx, .device = device, .window = args->system->window,
                          .pages = args->raster->pages);
         args->system->device_tried = 1;
     }
-    if (!device->ready || (args->raster->pages == NULL) ||
-        (((unsigned long long)args->raster->width * sizeof(Color)) % SYSTEM_ROW_STEP != 0ULL) ||
+    if (!device->ready || (args->raster->pages == EMBED_NULL) ||
+        (((unsigned long long)args->raster->width * EMBED_SIZEOF(Color)) % SYSTEM_ROW_STEP != 0ULL) ||
         !EMBED_CALL(system_back_resize, SystemWindowsCtx, .device = device, .window = args->system->window))
     {
         return 0;
     }
     ID3D12Resource *const source =
         EMBED_CALL(system_position, SystemWindowsCtx, .device = device, .raster = args->raster);
-    if (source == NULL)
+    if (source == EMBED_NULL)
     {
         return 0;
     }
@@ -442,9 +444,9 @@ static int system_flip(const SystemWindowsCtx *args)
     const Rect copied = device->stale[index];
     device->stale[index] = (Rect){0, 0, 0, 0};
     ID3D12CommandAllocator_Reset(device->allocator);
-    ID3D12GraphicsCommandList_Reset(device->list, device->allocator, NULL);
+    ID3D12GraphicsCommandList_Reset(device->list, device->allocator, EMBED_NULL);
     D3D12_RESOURCE_BARRIER barrier;
-    memor.set(&(MemoriaCfg){.dst = &barrier, .val = 0, .bytes = sizeof(barrier)});
+    memor.set(&(MemoriaCfg){.dst = &barrier, .val = 0, .bytes = EMBED_SIZEOF(barrier)});
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barrier.Transition.pResource = target;
     barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
@@ -452,12 +454,12 @@ static int system_flip(const SystemWindowsCtx *args)
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
     ID3D12GraphicsCommandList_ResourceBarrier(device->list, 1u, &barrier);
     D3D12_TEXTURE_COPY_LOCATION to;
-    memor.set(&(MemoriaCfg){.dst = &to, .val = 0, .bytes = sizeof(to)});
+    memor.set(&(MemoriaCfg){.dst = &to, .val = 0, .bytes = EMBED_SIZEOF(to)});
     to.pResource = target;
     to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
     to.SubresourceIndex = 0u;
     D3D12_TEXTURE_COPY_LOCATION from;
-    memor.set(&(MemoriaCfg){.dst = &from, .val = 0, .bytes = sizeof(from)});
+    memor.set(&(MemoriaCfg){.dst = &from, .val = 0, .bytes = EMBED_SIZEOF(from)});
     from.pResource = source;
     from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     from.PlacedFootprint.Offset = 0ULL;
@@ -465,7 +467,7 @@ static int system_flip(const SystemWindowsCtx *args)
     from.PlacedFootprint.Footprint.Width = args->raster->width;
     from.PlacedFootprint.Footprint.Height = args->raster->height;
     from.PlacedFootprint.Footprint.Depth = 1u;
-    from.PlacedFootprint.Footprint.RowPitch = args->raster->width * (UINT)sizeof(Color);
+    from.PlacedFootprint.Footprint.RowPitch = args->raster->width * (UINT)EMBED_SIZEOF(Color);
     // the stale rectangle lies inside the shown one, and thus its sides are not negative
     const D3D12_BOX box = {
         (UINT)copied.x, (UINT)copied.y, 0u, (UINT)(copied.x + copied.width), (UINT)(copied.y + copied.height), 1u};
@@ -489,7 +491,7 @@ static int system_flip(const SystemWindowsCtx *args)
     const int partial = ((part.width != shown.width) || (part.height != shown.height)) &&
                         !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = part);
     const DXGI_PRESENT_PARAMETERS parameters = {.DirtyRectsCount = partial ? 1u : 0u,
-                                                .pDirtyRects = partial ? &dirty : NULL};
+                                                .pDirtyRects = partial ? &dirty : EMBED_NULL};
     const HRESULT displayed = IDXGISwapChain3_Present1(device->chain, 1u, 0u, &parameters);
     if (ID3D12Fence_GetCompletedValue(device->fence) < device->fence_value)
     {
@@ -504,11 +506,11 @@ static int system_flip(const SystemWindowsCtx *args)
 EMBED_INLINE unsigned int system_frame_ms_get(const SystemWindowsCtx *args)
 {
     MONITORINFOEXW info;
-    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
-    info.cbSize = sizeof(info);
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = EMBED_SIZEOF(info)});
+    info.cbSize = EMBED_SIZEOF(info);
     DEVMODEW mode;
-    memor.set(&(MemoriaCfg){.dst = &mode, .val = 0, .bytes = sizeof(mode)});
-    mode.dmSize = sizeof(mode);
+    memor.set(&(MemoriaCfg){.dst = &mode, .val = 0, .bytes = EMBED_SIZEOF(mode)});
+    mode.dmSize = EMBED_SIZEOF(mode);
     unsigned int hertz = 60u;
     if (GetMonitorInfoW(MonitorFromWindow(args->window, MONITOR_DEFAULTTONEAREST), (MONITORINFO *)&info) &&
         EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) && (mode.dmDisplayFrequency > 1u))
@@ -595,7 +597,7 @@ EMBED_INLINE int system_key_by_name(const SystemWindowsCtx *args)
                    {VK_OEM_MINUS, "-"},   {VK_OEM_PLUS, "="},    {VK_APPS, "ContextMenu"},
                    {VK_ADD, "+"},         {VK_SUBTRACT, "-"}};
     VerbaLinea line = {name, args->capacity, 0ULL};
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]); at += 1u)
     {
         if (s_named[at].key == key)
         {
@@ -604,8 +606,8 @@ EMBED_INLINE int system_key_by_name(const SystemWindowsCtx *args)
         }
     }
     // Explicit cast reads the byte as its code point
-    if (((((key) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(key)}))) ||
-        ((((key) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(key)}))))
+    if (((((key) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(key)}))) ||
+        ((((key) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(key)}))))
     {
         // a character's or a digit's virtual key is its own character
         mmgr_line_ch(&line, (char)key);
@@ -625,13 +627,13 @@ EMBED_INLINE int system_key_by_name(const SystemWindowsCtx *args)
 EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
 {
     char own[32];
-    if (!EMBED_CALL(system_key_by_name, SystemWindowsCtx, .key = args->key, .name = own, .capacity = sizeof(own)))
+    if (!EMBED_CALL(system_key_by_name, SystemWindowsCtx, .key = args->key, .name = own, .capacity = EMBED_SIZEOF(own)))
     {
         return;
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = args->system);
     char named[48];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&line, (mods & MOD_CONTROL) ? "Mod+" : "");
     mmgr_line_put(&line, (mods & MOD_ALT) ? "Alt+" : "");
     mmgr_line_put(&line, (mods & MOD_SHIFT) ? "Shift+" : "");
@@ -661,7 +663,8 @@ EMBED_INLINE void system_key_moved(const SystemWindowsCtx *args)
     {
         bare = "Alt";
     }
-    else if (!EMBED_CALL(system_key_by_name, SystemWindowsCtx, .key = args->key, .name = own, .capacity = sizeof(own)))
+    else if (!EMBED_CALL(system_key_by_name, SystemWindowsCtx, .key = args->key, .name = own,
+                         .capacity = EMBED_SIZEOF(own)))
     {
         return;
     }
@@ -698,7 +701,7 @@ EMBED_INLINE void system_char_type(const SystemWindowsCtx *args)
         args->system->high_surrogate = 0u;
     }
     char text[8];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
     EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
                .input = TEXT_INPUT(text, line.at));
@@ -725,7 +728,7 @@ EMBED_INLINE int system_frame_get(const SystemWindowsCtx *args)
 EMBED_INLINE void system_blit(const SystemWindowsCtx *args)
 {
     const Raster *const raster = &args->system->displayed;
-    if ((raster->pixels == NULL) || (args->from >= raster->height) || (args->rows == 0u) ||
+    if ((raster->pixels == EMBED_NULL) || (args->from >= raster->height) || (args->rows == 0u) ||
         (args->left >= raster->width))
     {
         return;
@@ -734,8 +737,8 @@ EMBED_INLINE void system_blit(const SystemWindowsCtx *args)
     const unsigned int room = raster->width - args->left;
     const unsigned int across = ((args->columns != 0u) && (args->columns < room)) ? args->columns : room;
     BITMAPINFO info;
-    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
-    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = EMBED_SIZEOF(info)});
+    info.bmiHeader.biSize = EMBED_SIZEOF(info.bmiHeader);
     // a raster's sides are far inside what a LONG represents; a negative height positions the rows top down
     info.bmiHeader.biWidth = (LONG)raster->width;
     info.bmiHeader.biHeight = -(LONG)count;
@@ -762,7 +765,7 @@ EMBED_INLINE void system_leave_watch(const SystemWindowsCtx *args)
         {
             return;
         }
-        TRACKMOUSEEVENT track = {sizeof(track), args->flags, args->window, 0u};
+        TRACKMOUSEEVENT track = {EMBED_SIZEOF(track), args->flags, args->window, 0u};
         args->system->leave_watched = TrackMouseEvent(&track) ? args->flags : 0u;
     }
 }
@@ -795,10 +798,10 @@ EMBED_INLINE void system_border_color(const SystemWindowsCtx *args)
 {
     COLORREF color = DWMWA_COLOR_DEFAULT;
     DWORD prevalence = 0u;
-    DWORD bytes = sizeof(prevalence);
+    DWORD bytes = EMBED_SIZEOF(prevalence);
     if (args->active &&
         (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"ColorPrevalence", RRF_RT_REG_DWORD,
-                      NULL, &prevalence, &bytes) == ERROR_SUCCESS) &&
+                      EMBED_NULL, &prevalence, &bytes) == ERROR_SUCCESS) &&
         (prevalence != 0u))
     {
         DWORD accent = 0u;
@@ -809,7 +812,7 @@ EMBED_INLINE void system_border_color(const SystemWindowsCtx *args)
             color = RGB((accent >> 16u) & 0xffu, (accent >> 8u) & 0xffu, accent & 0xffu);
         }
     }
-    DwmSetWindowAttribute(args->window, DWMWA_BORDER_COLOR, &color, sizeof(color));
+    DwmSetWindowAttribute(args->window, DWMWA_BORDER_COLOR, &color, EMBED_SIZEOF(color));
 }
 
 // The cursor clipped to the one pixel in the middle of the client of the window, on the screen. The pointer stays
@@ -830,9 +833,9 @@ EMBED_INLINE void system_lock_clip(const SystemWindowsCtx *args)
 EMBED_INLINE void system_raw_read(const SystemWindowsCtx *args)
 {
     RAWINPUT input;
-    UINT bytes = sizeof(input);
+    UINT bytes = EMBED_SIZEOF(input);
     if (!args->system_read->raw ||
-        (GetRawInputData(args->raw, RID_INPUT, &input, &bytes, sizeof(RAWINPUTHEADER)) == (UINT)-1) ||
+        (GetRawInputData(args->raw, RID_INPUT, &input, &bytes, EMBED_SIZEOF(RAWINPUTHEADER)) == (UINT)-1) ||
         (input.header.dwType != RIM_TYPEMOUSE) || ((input.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0u) ||
         ((input.data.mouse.lLastX == 0) && (input.data.mouse.lLastY == 0)))
     {
@@ -847,7 +850,7 @@ EMBED_INLINE void system_raw_read(const SystemWindowsCtx *args)
 static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_width, LPARAM low)
 {
     System *const system = (System *)GetWindowLongPtrW(window, GWLP_USERDATA);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return DefWindowProcW(window, message, pixel_width, low);
     }
@@ -858,7 +861,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         // the window, and over the frame that it draws for a decorated window
         if (!system->sizing && (!system->decorated || (LOWORD(low) == HTCLIENT)))
         {
-            SetCursor(NULL);
+            SetCursor(EMBED_NULL);
             return TRUE;
         }
         return DefWindowProcW(window, message, pixel_width, low);
@@ -951,7 +954,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         // The system names the area of a change of its colors ImmersiveColorSet. The light or dark scheme is one
         // such change. Explicit cast reads the message's word as that name, where it gives one
         const wchar_t *const area = (const wchar_t *)low;
-        const int colors = (area != NULL) && (lstrcmpW(area, L"ImmersiveColorSet") == 0);
+        const int colors = (area != EMBED_NULL) && (lstrcmpW(area, L"ImmersiveColorSet") == 0);
         if ((pixel_width == SPI_SETCLIENTAREAANIMATION) || colors)
         {
             system->events->motion(system->context);
@@ -963,12 +966,12 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         // of the main window, at the scale of its monitor. A size at a scale is far inside a LONG
         MINMAXINFO *const limits = (MINMAXINFO *)low;
         const int scale = EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = window);
-        const int owned = (system != NULL) && system->owner;
+        const int owned = (system != EMBED_NULL) && system->owner;
         limits->ptMinTrackSize.x = owned ? (LONG)system->min_width : (LONG)((POSITION_MIN_WIDTH * scale) / 100);
         limits->ptMinTrackSize.y = owned ? (LONG)system->min_height : (LONG)((POSITION_MIN_HEIGHT * scale) / 100);
         // maximized it fills the part of its monitor the taskbar leaves, its frame past those edges
         MONITORINFO info;
-        info.cbSize = sizeof(info);
+        info.cbSize = EMBED_SIZEOF(info);
         if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info))
         {
             const int frame = EMBED_CALL(system_frame_get, SystemWindowsCtx, .window = window);
@@ -982,7 +985,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
     }
     case WM_DPICHANGED: {
         const RECT *const suggested = (const RECT *)low;
-        SetWindowPos(window, NULL, suggested->left, suggested->top, suggested->right - suggested->left,
+        SetWindowPos(window, EMBED_NULL, suggested->left, suggested->top, suggested->right - suggested->left,
                      suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
         system->frame_ms = EMBED_CALL(system_frame_ms_get, SystemWindowsCtx, .window = window);
         return 0;
@@ -993,7 +996,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
     case WM_PAINT: {
         PAINTSTRUCT paint;
         HDC context = BeginPaint(window, &paint);
-        if ((system->displayed.pixels != NULL) &&
+        if ((system->displayed.pixels != EMBED_NULL) &&
             !EMBED_CALL(system_flip, SystemWindowsCtx, .system = system, .raster = &system->displayed,
                         .part = (Rect){0, 0, (int)system->displayed.width, (int)system->displayed.height}))
         {
@@ -1249,7 +1252,7 @@ static BOOL CALLBACK system_monitor_visit(HMONITOR monitor, HDC context, LPRECT 
     WindowArea *const areas = asked->areas;
     unsigned int *const count = asked->count_out;
     MONITORINFO info;
-    info.cbSize = sizeof(info);
+    info.cbSize = EMBED_SIZEOF(info);
     if (!GetMonitorInfoW(monitor, &info) || (count[0] >= asked->max))
     {
         return TRUE;
@@ -1278,7 +1281,7 @@ static BOOL CALLBACK system_monitor_measure(HMONITOR monitor, HDC context, LPREC
     (void)rect;
     unsigned int *const max = (unsigned int *)data;
     MONITORINFO info;
-    info.cbSize = sizeof(info);
+    info.cbSize = EMBED_SIZEOF(info);
     if (GetMonitorInfoW(monitor, &info))
     {
         // a monitor's sides are not negative
@@ -1300,7 +1303,7 @@ void system_display_max(const SystemWidthCfg *args)
     unsigned int *width = args->width;
     unsigned int *height = args->height;
     unsigned int max[2] = {0u, 0u};
-    EnumDisplayMonitors(NULL, NULL, system_monitor_measure, (LPARAM)max);
+    EnumDisplayMonitors(EMBED_NULL, EMBED_NULL, system_monitor_measure, (LPARAM)max);
     *width = max[0];
     *height = max[1];
 }
@@ -1309,43 +1312,43 @@ unsigned int platform_system_areas(const SystemAreasCfg *args)
 {
     unsigned int count = 0u;
     const SystemAreasCfg counted = {args->areas, args->max, &count};
-    EnumDisplayMonitors(NULL, NULL, system_monitor_visit, (LPARAM)&counted);
+    EnumDisplayMonitors(EMBED_NULL, EMBED_NULL, system_monitor_visit, (LPARAM)&counted);
     return count;
 }
 
 // a window made at `place` under `owner`, or under none for a window of its own. The call makes its record with it and
-// leaves the window for the caller to show. The return is the record, or NULL with the reason given
+// leaves the window for the caller to show. The return is the record, or EMBED_NULL with the reason given
 static System *system_window_init(const SystemWindowsCtx *args)
 {
     const SystemEvents *events = args->events;
     void *context = args->context_bytess;
-    System *system = NULL;
-    for (unsigned int at = 0u; (at < SYSTEM_WINDOWS) && (system == NULL); at += 1u)
+    System *system = EMBED_NULL;
+    for (unsigned int at = 0u; (at < SYSTEM_WINDOWS) && (system == EMBED_NULL); at += 1u)
     {
-        system = s_systems[at].taken ? NULL : &s_systems[at];
+        system = s_systems[at].taken ? EMBED_NULL : &s_systems[at];
     }
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
-        return NULL;
+        return EMBED_NULL;
     }
-    memor.set(&(MemoriaCfg){.dst = system, .val = 0, .bytes = sizeof(*system)});
+    memor.set(&(MemoriaCfg){.dst = system, .val = 0, .bytes = EMBED_SIZEOF(*system)});
     system->taken = 1;
     system->events = events;
     system->context = context;
     WNDCLASSEXW class_of;
-    memor.set(&(MemoriaCfg){.dst = &class_of, .val = 0, .bytes = sizeof(class_of)});
-    class_of.cbSize = sizeof(class_of);
+    memor.set(&(MemoriaCfg){.dst = &class_of, .val = 0, .bytes = EMBED_SIZEOF(class_of)});
+    class_of.cbSize = EMBED_SIZEOF(class_of);
     class_of.style = CS_HREDRAW | CS_VREDRAW;
     class_of.lpfnWndProc = system_message;
-    class_of.hInstance = GetModuleHandleW(NULL);
-    class_of.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    class_of.hInstance = GetModuleHandleW(EMBED_NULL);
+    class_of.hCursor = LoadCursorW(EMBED_NULL, IDC_ARROW);
     class_of.lpszClassName = s_class;
     if ((RegisterClassExW(&class_of) == 0) && (GetLastError() != ERROR_CLASS_ALREADY_EXISTS))
     {
         system->taken = 0;
         mmgr_line_put(args->err_msg, command_line_message("window.class-not-registered"));
-        return NULL;
+        return EMBED_NULL;
     }
     wchar_t width_title[NAME_MAX_LEN];
     const int wrote = MultiByteToWideChar(CP_UTF8, 0, args->title, -1, width_title, NAME_MAX_LEN);
@@ -1357,24 +1360,24 @@ static System *system_window_init(const SystemWindowsCtx *args)
     system->window = CreateWindowExW(0, s_class, width_title,
                                      WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
                                      args->place->x, args->place->y, (int)args->place->width, (int)args->place->height,
-                                     args->owner, NULL, class_of.hInstance, NULL);
-    if (system->window == NULL)
+                                     args->owner, EMBED_NULL, class_of.hInstance, EMBED_NULL);
+    if (system->window == EMBED_NULL)
     {
         system->taken = 0;
         mmgr_line_put(args->err_msg, command_line_message("window.not-created"));
-        return NULL;
+        return EMBED_NULL;
     }
     SetWindowLongPtrW(system->window, GWLP_USERDATA, (LONG_PTR)system);
     system->frame_ms = EMBED_CALL(system_frame_ms_get, SystemWindowsCtx, .window = system->window);
     // the window takes up the change of the frame now that the client is the whole window
-    SetWindowPos(system->window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    SetWindowPos(system->window, EMBED_NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     // the compositor rounds the window's corners and draws its one-pixel border in the system's color
     const DWM_WINDOW_CORNER_PREFERENCE corners = DWMWCP_ROUND;
-    DwmSetWindowAttribute(system->window, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    DwmSetWindowAttribute(system->window, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, EMBED_SIZEOF(corners));
     // The window has no pixels of its own until its first frame, and the system fills such a window with white. The
     // compositor keeps the window out of sight until that frame shows
     const BOOL cloak = TRUE;
-    system->cloaked = SUCCEEDED(DwmSetWindowAttribute(system->window, DWMWA_CLOAK, &cloak, sizeof(cloak)));
+    system->cloaked = SUCCEEDED(DwmSetWindowAttribute(system->window, DWMWA_CLOAK, &cloak, EMBED_SIZEOF(cloak)));
     return system;
 }
 
@@ -1384,19 +1387,19 @@ static void system_uncloaked(System *system)
     if (system->cloaked)
     {
         const BOOL cloak = FALSE;
-        DwmSetWindowAttribute(system->window, DWMWA_CLOAK, &cloak, sizeof(cloak));
+        DwmSetWindowAttribute(system->window, DWMWA_CLOAK, &cloak, EMBED_SIZEOF(cloak));
         system->cloaked = 0;
     }
 }
 
 System *system_open(const SystemPositionTitleCfg *args)
 {
-    System *const system =
-        EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = NULL, .place = args->place, .title = args->title,
-                   .events = args->events, .context_bytess = args->context, .err_msg = args->err_msg);
-    if (system == NULL)
+    System *const system = EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = EMBED_NULL, .place = args->place,
+                                      .title = args->title, .events = args->events, .context_bytess = args->context,
+                                      .err_msg = args->err_msg);
+    if (system == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     ShowWindow(system->window, args->place->maximized ? SW_SHOWMAXIMIZED : SW_SHOW);
     return system;
@@ -1407,9 +1410,9 @@ System *system_owner_open(const SystemPositionTitleCfg *args)
     System *const system = EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = args->owner->window,
                                       .place = args->place, .title = args->title, .events = args->events,
                                       .context_bytess = args->context, .err_msg = args->err_msg);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     system->owner = 1;
     // a drag makes an owned window no smaller than it opened, at the size that its owner asked for. The sides of a
@@ -1431,11 +1434,12 @@ System *system_owner_open(const SystemPositionTitleCfg *args)
 // came already. That place would put it after the release of the modifiers
 EMBED_INLINE void system_message_alloc(const SystemWindowsCtx *args)
 {
-    const System *const system =
-        (args->message->hwnd != NULL) ? (const System *)GetWindowLongPtrW(args->message->hwnd, GWLP_USERDATA) : NULL;
+    const System *const system = (args->message->hwnd != EMBED_NULL)
+                                     ? (const System *)GetWindowLongPtrW(args->message->hwnd, GWLP_USERDATA)
+                                     : EMBED_NULL;
     const int keyed = (args->message->message == WM_KEYDOWN) || (args->message->message == WM_KEYUP) ||
                       (args->message->message == WM_SYSKEYDOWN) || (args->message->message == WM_SYSKEYUP);
-    if (!keyed || (system == NULL) || ((system->mods & (MOD_CONTROL | MOD_ALT)) == 0u))
+    if (!keyed || (system == EMBED_NULL) || ((system->mods & (MOD_CONTROL | MOD_ALT)) == 0u))
     {
         TranslateMessage(args->message);
     }
@@ -1445,13 +1449,13 @@ EMBED_INLINE void system_message_alloc(const SystemWindowsCtx *args)
 void system_run(const SystemCfg *args)
 {
     MSG message;
-    while (!args->system->closed && (GetMessageW(&message, NULL, 0u, 0u) > 0))
+    while (!args->system->closed && (GetMessageW(&message, EMBED_NULL, 0u, 0u) > 0))
     {
         // The system gives a posted message before the input that waits. A window that draws at each wake can get its
         // next wake before the draw ends, and its input would then never come. Thus the input goes before the wake
         MSG input;
         while ((message.message == WAKE_MESSAGE) && !args->system->closed &&
-               PeekMessageW(&input, NULL, 0u, 0u, PM_REMOVE | PM_QS_INPUT))
+               PeekMessageW(&input, EMBED_NULL, 0u, 0u, PM_REMOVE | PM_QS_INPUT))
         {
             EMBED_CALL(system_message_alloc, SystemWindowsCtx, .message = &input);
         }
@@ -1462,7 +1466,7 @@ void system_run(const SystemCfg *args)
 void system_pumped(const SystemCfg *args)
 {
     MSG message;
-    while (!args->system->closed && PeekMessageW(&message, NULL, 0u, 0u, PM_REMOVE))
+    while (!args->system->closed && PeekMessageW(&message, EMBED_NULL, 0u, 0u, PM_REMOVE))
     {
         EMBED_CALL(system_message_alloc, SystemWindowsCtx, .message = &message);
     }
@@ -1496,15 +1500,15 @@ void system_close(const SystemCfg *args)
     EMBED_CALL(windows_pads_off, WindowsPadsCfg, .window = args->system->window);
     EMBED_CALL(system_device_release, SystemWindowsCtx, .device = &args->system->device);
     // The owner of a modal window takes input again before the modal window goes. Thus the system gives it the focus
-    if (args->system->modal_owner != NULL)
+    if (args->system->modal_owner != EMBED_NULL)
     {
         EnableWindow(args->system->modal_owner, TRUE);
-        args->system->modal_owner = NULL;
+        args->system->modal_owner = EMBED_NULL;
     }
-    if (args->system->window != NULL)
+    if (args->system->window != EMBED_NULL)
     {
         DestroyWindow(args->system->window);
-        args->system->window = NULL;
+        args->system->window = EMBED_NULL;
     }
     args->system->closed = 1;
 }
@@ -1555,7 +1559,7 @@ void system_wake(const SystemCfg *args)
 {
     // one wake at most is in the queue. More would each run in turn, long after the moment that asked for them
     embed_atomic_word_value none = 0u;
-    if ((args->system->window != NULL) &&
+    if ((args->system->window != EMBED_NULL) &&
         EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &args->system->wake_posted,
                    .expected = &none, .value = 1u) &&
         !PostMessageW(args->system->window, WAKE_MESSAGE, 0u, 0))
@@ -1576,16 +1580,16 @@ int system_refresh_wait(void)
     // next blank after now is a whole count of periods after the last. DwmFlush returns at once where the compositor
     // has nothing to compose. It is the wait only where the compositor's times or the timer are not available
     DWM_TIMING_INFO timing;
-    memor.set(&(MemoriaCfg){.dst = &timing, .val = 0, .bytes = sizeof(timing)});
-    timing.cbSize = sizeof(timing);
+    memor.set(&(MemoriaCfg){.dst = &timing, .val = 0, .bytes = EMBED_SIZEOF(timing)});
+    timing.cbSize = EMBED_SIZEOF(timing);
     LARGE_INTEGER now;
     LARGE_INTEGER frequency;
-    if (t_refresh_timer == NULL)
+    if (t_refresh_timer == EMBED_NULL)
     {
-        t_refresh_timer =
-            CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_MODIFY_STATE | SYNCHRONIZE);
+        t_refresh_timer = CreateWaitableTimerExW(EMBED_NULL, EMBED_NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                                 TIMER_MODIFY_STATE | SYNCHRONIZE);
     }
-    if ((t_refresh_timer == NULL) || FAILED(DwmGetCompositionTimingInfo(NULL, &timing)) ||
+    if ((t_refresh_timer == EMBED_NULL) || FAILED(DwmGetCompositionTimingInfo(EMBED_NULL, &timing)) ||
         (timing.qpcRefreshPeriod == 0ULL) || !QueryPerformanceCounter(&now) || !QueryPerformanceFrequency(&frequency))
     {
         return DwmFlush() == S_OK;
@@ -1600,7 +1604,7 @@ int system_refresh_wait(void)
     // LONGLONG
     LARGE_INTEGER due;
     due.QuadPart = -(LONGLONG)(((next - at) * 10000000ULL) / (ULONGLONG)frequency.QuadPart);
-    return SetWaitableTimerEx(t_refresh_timer, &due, 0, NULL, NULL, NULL, 0u) &&
+    return SetWaitableTimerEx(t_refresh_timer, &due, 0, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u) &&
            (WaitForSingleObject(t_refresh_timer, INFINITE) == WAIT_OBJECT_0);
 }
 
@@ -1609,8 +1613,8 @@ int system_refresh_wait(void)
 EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
 {
     BITMAPV5HEADER header;
-    memor.set(&(MemoriaCfg){.dst = &header, .val = 0, .bytes = sizeof(header)});
-    header.bV5Size = sizeof(header);
+    memor.set(&(MemoriaCfg){.dst = &header, .val = 0, .bytes = EMBED_SIZEOF(header)});
+    header.bV5Size = EMBED_SIZEOF(header);
     // a raster's sides are far inside what a LONG represents; a negative height positions the rows top down
     header.bV5Width = (LONG)args->raster->width;
     header.bV5Height = -(LONG)args->raster->height;
@@ -1621,16 +1625,17 @@ EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
     header.bV5GreenMask = 0x0000ff00u;
     header.bV5BlueMask = 0x000000ffu;
     header.bV5AlphaMask = 0xff000000u;
-    void *bits = NULL;
-    HBITMAP color = CreateDIBSection(NULL, (const BITMAPINFO *)&header, DIB_RGB_COLORS, &bits, NULL, 0u);
-    if ((color == NULL) || (bits == NULL))
+    void *bits = EMBED_NULL;
+    HBITMAP color = CreateDIBSection(EMBED_NULL, (const BITMAPINFO *)&header, DIB_RGB_COLORS, &bits, EMBED_NULL, 0u);
+    if ((color == EMBED_NULL) || (bits == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    memor.cpy(&(MemoriaCfg){.dst = bits,
-                            .src = args->raster->pixels,
-                            .bytes = (unsigned long long)args->raster->width * args->raster->height * sizeof(Color)});
-    HBITMAP mask = CreateBitmap((int)args->raster->width, (int)args->raster->height, 1u, 1u, NULL);
+    memor.cpy(
+        &(MemoriaCfg){.dst = bits,
+                      .src = args->raster->pixels,
+                      .bytes = (unsigned long long)args->raster->width * args->raster->height * EMBED_SIZEOF(Color)});
+    HBITMAP mask = CreateBitmap((int)args->raster->width, (int)args->raster->height, 1u, 1u, EMBED_NULL);
     ICONINFO info;
     info.fIcon = TRUE;
     info.xHotspot = 0u;
@@ -1639,7 +1644,7 @@ EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
     info.hbmColor = color;
     HICON icon = CreateIconIndirect(&info);
     DeleteObject(color);
-    if (mask != NULL)
+    if (mask != EMBED_NULL)
     {
         DeleteObject(mask);
     }
@@ -1648,17 +1653,17 @@ EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
 
 void system_icon(const SystemTitleIconCfg *args)
 {
-    if (args->system->window == NULL)
+    if (args->system->window == EMBED_NULL)
     {
         return;
     }
     HICON title = EMBED_CALL(system_icon_init, SystemWindowsCtx, .raster = args->title_icon);
     HICON taskbar = EMBED_CALL(system_icon_init, SystemWindowsCtx, .raster = args->taskbar_icon);
-    if (title != NULL)
+    if (title != EMBED_NULL)
     {
         SendMessageW(args->system->window, WM_SETICON, ICON_SMALL, (LPARAM)title);
     }
-    if (taskbar != NULL)
+    if (taskbar != EMBED_NULL)
     {
         SendMessageW(args->system->window, WM_SETICON, ICON_BIG, (LPARAM)taskbar);
     }
@@ -1683,8 +1688,8 @@ static BOOL CALLBACK system_monitor_listed(HMONITOR monitor, HDC context, LPRECT
 // that state, and the system fills the next monitor with it
 static void system_display_next(const SystemWindowsCtx *args)
 {
-    SystemMonitorList list = {{NULL}, 0u};
-    EnumDisplayMonitors(NULL, NULL, system_monitor_listed, (LPARAM)&list);
+    SystemMonitorList list = {{EMBED_NULL}, 0u};
+    EnumDisplayMonitors(EMBED_NULL, EMBED_NULL, system_monitor_listed, (LPARAM)&list);
     const HMONITOR own = MonitorFromWindow(args->window, MONITOR_DEFAULTTONEAREST);
     unsigned int at = 0u;
     while ((at < list.count) && (list.monitors[at] != own))
@@ -1697,14 +1702,14 @@ static void system_display_next(const SystemWindowsCtx *args)
     }
     MONITORINFO from;
     MONITORINFO to;
-    from.cbSize = sizeof(from);
-    to.cbSize = sizeof(to);
+    from.cbSize = EMBED_SIZEOF(from);
+    to.cbSize = EMBED_SIZEOF(to);
     if (!GetMonitorInfoW(own, &from) || !GetMonitorInfoW(list.monitors[(at + 1u) % list.count], &to))
     {
         return;
     }
     WINDOWPLACEMENT placement;
-    placement.length = sizeof(placement);
+    placement.length = EMBED_SIZEOF(placement);
     if (!GetWindowPlacement(args->window, &placement))
     {
         return;
@@ -1753,8 +1758,8 @@ void system_act(const SystemCfg *args)
     {
         // the mouse's raw input to this window while it has the focus, or to no window
         const int on = args->act == ACT_RAW_ON;
-        RAWINPUTDEVICE device = {0x01u, 0x02u, on ? 0u : RIDEV_REMOVE, on ? args->system->window : NULL};
-        args->system->raw = on && RegisterRawInputDevices(&device, 1u, sizeof(device));
+        RAWINPUTDEVICE device = {0x01u, 0x02u, on ? 0u : RIDEV_REMOVE, on ? args->system->window : EMBED_NULL};
+        args->system->raw = on && RegisterRawInputDevices(&device, 1u, EMBED_SIZEOF(device));
     }
     else if (args->act == ACT_LOCK_ON)
     {
@@ -1764,7 +1769,7 @@ void system_act(const SystemCfg *args)
     else if (args->act == ACT_LOCK_OFF)
     {
         args->system->locked = 0;
-        ClipCursor(NULL);
+        ClipCursor(EMBED_NULL);
     }
     else if ((args->act == ACT_DECORATED) || (args->act == ACT_UNDECORATED))
     {
@@ -1779,7 +1784,7 @@ void system_act(const SystemCfg *args)
                 ? (LONG_PTR)WS_OVERLAPPEDWINDOW
                 : (LONG_PTR)(WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
         SetWindowLongPtrW(args->system->window, GWL_STYLE, style | kept);
-        SetWindowPos(args->system->window, NULL, 0, 0, 0, 0,
+        SetWindowPos(args->system->window, EMBED_NULL, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
     else
@@ -1791,7 +1796,7 @@ void system_act(const SystemCfg *args)
 void system_on_position(const SystemPositionCfg *args)
 {
     WINDOWPLACEMENT placement;
-    placement.length = sizeof(placement);
+    placement.length = EMBED_SIZEOF(placement);
     GetWindowPlacement(args->system_read->window, &placement);
     const RECT *const rect = &placement.rcNormalPosition;
     args->position_out->x = rect->left;
@@ -1813,10 +1818,10 @@ int system_scheme_light(const SystemPositionCfg *args)
 {
     (void)args;
     DWORD light = 0u;
-    DWORD size = sizeof(light);
+    DWORD size = EMBED_SIZEOF(light);
     const LSTATUS read =
         RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &size);
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, EMBED_NULL, &light, &size);
     return (read == ERROR_SUCCESS) && (light != 0u);
 }
 
@@ -1860,24 +1865,24 @@ static LRESULT CALLBACK system_pointer_message(HWND window, UINT message, WPARAM
 // Every part of the surface `pointer` let go, and the record left empty with its refusal kept
 static void system_pointer_release(SystemPointer *pointer)
 {
-    if ((pointer->context != NULL) && (pointer->first != NULL))
+    if ((pointer->context != EMBED_NULL) && (pointer->first != EMBED_NULL))
     {
         SelectObject(pointer->context, pointer->first);
     }
-    if (pointer->picture != NULL)
+    if (pointer->picture != EMBED_NULL)
     {
         DeleteObject(pointer->picture);
     }
-    if (pointer->context != NULL)
+    if (pointer->context != EMBED_NULL)
     {
         DeleteDC(pointer->context);
     }
-    if (pointer->window != NULL)
+    if (pointer->window != EMBED_NULL)
     {
         DestroyWindow(pointer->window);
     }
     const int refused = pointer->refused;
-    memor.set(&(MemoriaCfg){.dst = pointer, .val = 0, .bytes = sizeof(*pointer)});
+    memor.set(&(MemoriaCfg){.dst = pointer, .val = 0, .bytes = EMBED_SIZEOF(*pointer)});
     pointer->refused = refused;
 }
 
@@ -1886,32 +1891,32 @@ static void system_pointer_release(SystemPointer *pointer)
 static void system_pointer_open(SystemPointer *pointer)
 {
     WNDCLASSEXW class_of;
-    memor.set(&(MemoriaCfg){.dst = &class_of, .val = 0, .bytes = sizeof(class_of)});
-    class_of.cbSize = sizeof(class_of);
+    memor.set(&(MemoriaCfg){.dst = &class_of, .val = 0, .bytes = EMBED_SIZEOF(class_of)});
+    class_of.cbSize = EMBED_SIZEOF(class_of);
     class_of.lpfnWndProc = system_pointer_message;
-    class_of.hInstance = GetModuleHandleW(NULL);
+    class_of.hInstance = GetModuleHandleW(EMBED_NULL);
     class_of.lpszClassName = s_pointer_class;
     if ((RegisterClassExW(&class_of) == 0) && (GetLastError() != ERROR_CLASS_ALREADY_EXISTS))
     {
         pointer->refused = 1;
         return;
     }
-    pointer->window =
-        CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                        s_pointer_class, L"", WS_POPUP, 0, 0, 1, 1, NULL, NULL, class_of.hInstance, NULL);
+    pointer->window = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, s_pointer_class, L"",
+        WS_POPUP, 0, 0, 1, 1, EMBED_NULL, EMBED_NULL, class_of.hInstance, EMBED_NULL);
     BITMAPINFO header;
-    memor.set(&(MemoriaCfg){.dst = &header, .val = 0, .bytes = sizeof(header)});
-    header.bmiHeader.biSize = sizeof(header.bmiHeader);
+    memor.set(&(MemoriaCfg){.dst = &header, .val = 0, .bytes = EMBED_SIZEOF(header)});
+    header.bmiHeader.biSize = EMBED_SIZEOF(header.bmiHeader);
     header.bmiHeader.biWidth = (LONG)POINTER_PIXELS_MAX;
     // a negative height puts the rows top down
     header.bmiHeader.biHeight = -(LONG)POINTER_PIXELS_MAX;
     header.bmiHeader.biPlanes = 1;
     header.bmiHeader.biBitCount = 32;
     header.bmiHeader.biCompression = BI_RGB;
-    pointer->context = CreateCompatibleDC(NULL);
-    pointer->picture = CreateDIBSection(NULL, &header, DIB_RGB_COLORS, &pointer->bits, NULL, 0u);
-    if ((pointer->window == NULL) || (pointer->context == NULL) || (pointer->picture == NULL) ||
-        (pointer->bits == NULL))
+    pointer->context = CreateCompatibleDC(EMBED_NULL);
+    pointer->picture = CreateDIBSection(EMBED_NULL, &header, DIB_RGB_COLORS, &pointer->bits, EMBED_NULL, 0u);
+    if ((pointer->window == EMBED_NULL) || (pointer->context == EMBED_NULL) || (pointer->picture == EMBED_NULL) ||
+        (pointer->bits == EMBED_NULL))
     {
         system_pointer_release(pointer);
         pointer->refused = 1;
@@ -1927,11 +1932,11 @@ void system_pointer_put(const SystemPointerCfg *args)
         return;
     }
     SystemPointer *const pointer = &s_pointers[args->at];
-    if ((pointer->window == NULL) && !pointer->refused)
+    if ((pointer->window == EMBED_NULL) && !pointer->refused)
     {
         system_pointer_open(pointer);
     }
-    if (pointer->window == NULL)
+    if (pointer->window == EMBED_NULL)
     {
         return;
     }
@@ -1945,20 +1950,20 @@ void system_pointer_put(const SystemPointerCfg *args)
         return;
     }
     const int pictured =
-        (args->picture != NULL) && (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
+        (args->picture != EMBED_NULL) && (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
     if (pictured)
     {
         for (unsigned int row = 0u; row < args->height; row += 1u)
         {
             memor.cpy(&(MemoriaCfg){.dst = (Color *)pointer->bits + ((unsigned long long)row * POINTER_PIXELS_MAX),
                                     .src = args->picture + ((unsigned long long)row * args->width),
-                                    .bytes = (unsigned long long)args->width * sizeof(Color)});
+                                    .bytes = (unsigned long long)args->width * EMBED_SIZEOF(Color)});
         }
         // a picture's sides are a few dozen pixels, far inside a LONG
         pointer->size = (SIZE){(LONG)args->width, (LONG)args->height};
     }
     POINT at = {args->x, args->y};
-    if (args->system_read != NULL)
+    if (args->system_read != EMBED_NULL)
     {
         ClientToScreen(args->system_read->window, &at);
     }
@@ -1967,12 +1972,12 @@ void system_pointer_put(const SystemPointerCfg *args)
     {
         POINT origin = {0, 0};
         BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        UpdateLayeredWindow(pointer->window, NULL, &at, &pointer->size, pointer->context, &origin, 0u, &blend,
+        UpdateLayeredWindow(pointer->window, EMBED_NULL, &at, &pointer->size, pointer->context, &origin, 0u, &blend,
                             ULW_ALPHA);
     }
     else
     {
-        UpdateLayeredWindow(pointer->window, NULL, &at, NULL, NULL, NULL, 0u, NULL, 0u);
+        UpdateLayeredWindow(pointer->window, EMBED_NULL, &at, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u, EMBED_NULL, 0u);
     }
     if (!pointer->shown)
     {

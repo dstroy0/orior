@@ -33,7 +33,7 @@ extern "C"
      *
      * That is not a convenience wrapper over the byte path. It is the path that the theory describes, and the byte
      * members are the specialization. Soundness uses equality alone, and reads neither order, dimension nor alphabet.
-     * An engine that demands a `uint8_t *` is narrower than its own proof. The byte path stays, because it is
+     * An engine that demands an `embed_u8 *` is narrower than its own proof. The byte path stays, because it is
      * faster, and because each current caller passes bytes.
      *
      * WHAT `force_full_depth` MAKES TESTABLE. The descent normally stops at a level whose best candidate leaves the

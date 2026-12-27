@@ -20,9 +20,10 @@
 // the pixels of a shadow
 #define SVG_FILTER_PLANES (SVG_FILTER_RESULTS + 3u)
 
-// A result: its pixels, NULL until a primitive asks for it, and its subregion. The subregion is the left, the top, the
-// right and the bottom in the pixels of the paint. Then the name that its `result` gives, and 1 for linear colors. Last
-// comes the place of the last result that reads it. That is 0 where none does, and SVG_FILTER_RESULTS for the layer
+// A result: its pixels, EMBED_NULL until a primitive asks for it, and its subregion. The subregion is the left, the
+// top, the right and the bottom in the pixels of the paint. Then the name that its `result` gives, and 1 for linear
+// colors. Last comes the place of the last result that reads it. That is 0 where none does, and SVG_FILTER_RESULTS for
+// the layer
 typedef struct
 {
     embed_u32 *pixels;
@@ -95,12 +96,13 @@ void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, embed_word co
 // past the room
 unsigned int svg_primitive_numbers(const SvgPrimitive *primitive, const char *name, float *numbers, unsigned int room,
                                    unsigned int *count);
-// A plane of the filter that is not in use, else a new cell of the pool. Its pixels are not clear. The answer is NULL
-// where the pool has none
+// A plane of the filter that is not in use, else a new cell of the pool. Its pixels are not clear. The answer is
+// EMBED_NULL where the pool has none
 embed_u32 *svg_filter_plane(SvgFilter *filter);
-// The cell of the work of a blur of the region, taken once for the filter. The answer is NULL where the pool has none
+// The cell of the work of a blur of the region, taken once for the filter. The answer is EMBED_NULL where the pool has
+// none
 embed_u32 *svg_filter_work(SvgFilter *filter);
-// The plane at `pixels` is not in use from here on. Pixels that are no plane of the filter, and NULL, do nothing
+// The plane at `pixels` is not in use from here on. Pixels that are no plane of the filter, and EMBED_NULL, do nothing
 void svg_filter_plane_left(SvgFilter *filter, const embed_u32 *pixels);
 
 // The work of each primitive into its result (svg_filter_effect.c, svg_filter_blend.c). Each writes every pixel of it.

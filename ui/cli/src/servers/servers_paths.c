@@ -46,12 +46,13 @@ void servers_id_get(const ServersPathLanguageCtx *args)
     const char *const back =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '\\');
-    const int named = (dot != NULL) && ((slash == NULL) || (dot > slash)) && ((back == NULL) || (dot > back));
+    const int named =
+        (dot != EMBED_NULL) && ((slash == EMBED_NULL) || (dot > slash)) && ((back == EMBED_NULL) || (dot > back));
     char extension[32] = {0};
     if (named)
     {
         (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = extension,
-                         .capacity = sizeof(extension), .text = dot + 1);
+                         .capacity = EMBED_SIZEOF(extension), .text = dot + 1);
     }
     VerbaLinea line = {args->id_out, NAME_MAX_LEN, 0ULL};
     for (unsigned int at = 0u; at < args->spec_read->ids; at += 1u)
@@ -98,17 +99,17 @@ void servers_tree_path(const ServersPathErrMsgCtx *args)
 {
     char full_path[PATH_MAX_LEN];
     char full_tree[PATH_MAX_LEN];
-    if ((args->tree == NULL) || (args->tree[0] == '\0'))
+    if ((args->tree == EMBED_NULL) || (args->tree[0] == '\0'))
     {
         mmgr_line_put(args->out, args->path);
         return;
     }
     const char *const integer = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                           .path = args->path, .full = full_path, .capacity = sizeof(full_path))
+                                           .path = args->path, .full = full_path, .capacity = EMBED_SIZEOF(full_path))
                                     ? full_path
                                     : args->path;
     const char *const top = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->tree,
-                                       .full = full_tree, .capacity = sizeof(full_tree))
+                                       .full = full_tree, .capacity = EMBED_SIZEOF(full_tree))
                                 ? full_tree
                                 : args->tree;
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = top, .cap = POOL_BYTES});
@@ -122,8 +123,10 @@ void servers_tree_path(const ServersPathErrMsgCtx *args)
     {
         // each mount read out of the process's cell
         Mount mount;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(mount)});
         const embed_word base = cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = PATH_MAX_LEN});
         mounted =
             EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = integer, .other_pointer = mount.path, .size = base) &&
@@ -152,7 +155,7 @@ int servers_findings_file_get(const ServersFindingsCtx *args)
                                       .json_read = &args->found->json, .array = args->pair, .index = 0u),
                    .length_pointer = &size);
     char path[PATH_MAX_LEN];
-    if ((named == NULL) || (size >= sizeof(path)))
+    if ((named == EMBED_NULL) || (size >= EMBED_SIZEOF(path)))
     {
         return 0;
     }
@@ -169,7 +172,7 @@ void servers_reread_open(const ServersServerCommandCtx *args)
     unsigned long long size = 0ULL;
     char *const open =
         EMBED_CALL(lsp_size.open_uris_alloc, LspSizeCfg, .lsp = args->server, .size = &size, .owner = g_servers_owner);
-    for (unsigned long long at = 0ULL; (open != NULL) && (at < size);
+    for (unsigned long long at = 0ULL; (open != EMBED_NULL) && (at < size);
          at += cellul.len(&(CatenaFinitaCfg){.src = open + at, .cap = POOL_BYTES}) + 1u)
     {
         const char *const uri = open + at;
@@ -179,7 +182,7 @@ void servers_reread_open(const ServersServerCommandCtx *args)
                        .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .path_out = path))
         {
             char quiet[256];
-            VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+            VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
             (void)EMBED_CALL(lsp_err_msg_text.read_again, LspErrMsgTextCfg, .lsp = args->server, .path = path,
                              .err_msg = &ignored);
         }

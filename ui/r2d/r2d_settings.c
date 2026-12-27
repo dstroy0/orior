@@ -141,12 +141,12 @@ int r2d_spine_choice(unsigned int at, const char *value, unsigned int *number)
 {
     unsigned int word = 0u;
     while (
-        (word < NUMBER_WORDS) && (s_number_words[at][word] != NULL) &&
+        (word < NUMBER_WORDS) && (s_number_words[at][word] != EMBED_NULL) &&
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = value, .other = s_number_words[at][word], .cap = LABEL_MAX_LEN))
     {
         word += 1u;
     }
-    const int found = (word < NUMBER_WORDS) && (s_number_words[at][word] != NULL);
+    const int found = (word < NUMBER_WORDS) && (s_number_words[at][word] != EMBED_NULL);
     *number = found ? word : *number;
     return found;
 }
@@ -192,10 +192,10 @@ unsigned int r2d_play_state(unsigned int at)
 {
     if (at == R2D_PLAY_MODE)
     {
-        return EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL);
+        return EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL);
     }
-    const int on = (at == R2D_PLAY_MUTE) ? EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL)
-                                         : EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = NULL);
+    const int on = (at == R2D_PLAY_MUTE) ? EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = EMBED_NULL)
+                                         : EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = EMBED_NULL);
     return on ? 1u : 0u;
 }
 
@@ -247,17 +247,17 @@ void r2d_scene_put(const char *folder, const char *key)
     const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = &entries, .key = key});
     char *const text = ((size != STATE_NONE) && (size != 0ULL))
                            ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_view_owner)
-                           : NULL;
+                           : EMBED_NULL;
     const char *const saved =
-        (text != NULL)
+        (text != EMBED_NULL)
             ? state_entry_value(&(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = size + 1ULL})
-            : NULL;
-    if (saved != NULL)
+            : EMBED_NULL;
+    if (saved != EMBED_NULL)
     {
         // a state has a line for each row of a tree, far inside 32 bits
         (void)EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = saved, .length = (unsigned int)size);
     }
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, g_view_owner);
     }
@@ -267,15 +267,15 @@ void r2d_scene_put(const char *folder, const char *key)
 int r2d_scene_saved(const R2d *r2d, char *reason, unsigned long long capacity)
 {
     char folder[PATH_MAX_LEN];
-    char key[PATH_MAX_LEN + sizeof(SCENE_KEY)];
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(SCENE_KEY)];
     // a state that never came back stays as orior's folder has it
-    if (!r2d->game || !r2d->scene_begun || !r2d_scene_keyed(r2d, key, sizeof(key), folder))
+    if (!r2d->game || !r2d->scene_begun || !r2d_scene_keyed(r2d, key, EMBED_SIZEOF(key), folder))
     {
         return 1;
     }
     const unsigned long long room = EMBED_CALL(r2d_scene_state.room, R2dSceneStateCfg, .length = 0u);
     char *const text = g_platform_guard->temporary_buf_alloc(room, g_view_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 1;
     }

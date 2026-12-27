@@ -51,10 +51,10 @@ EMBED_INLINE unsigned int jupyter_entry_append(const JupyterFoldersCtx *args)
         const char *const quote =
             system_facts()->list_quoted
                 ? memor.chr(&(MemoriaCfg){.src = from, .val = '"', .bytes = (embed_word)(args->end - from)})
-                : NULL;
-        const char *const stop = (quote != NULL) ? quote : args->end;
+                : EMBED_NULL;
+        const char *const stop = (quote != EMBED_NULL) ? quote : args->end;
         mmgr_line_put_n(&line, from, (unsigned long long)(stop - from));
-        from = (quote != NULL) ? (quote + 1) : args->end;
+        from = (quote != EMBED_NULL) ? (quote + 1) : args->end;
     }
     mmgr_line_finish(&line);
     return args->count + 1u;
@@ -145,7 +145,7 @@ static unsigned int kernel_pythons_with(const JupyterPythonsCtx *args, KernelPyt
     }
     char python[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "python", .name = "python", .path = python,
                    .err_msg = &err_msg) &&
         ((count == 0u) ||
@@ -159,13 +159,13 @@ static unsigned int kernel_pythons_with(const JupyterPythonsCtx *args, KernelPyt
 
 unsigned int jupyter_kernel_pythons(const JupyterPythonsCtx *args)
 {
-    KernelPythonsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_notebook_owner);
-    if (cell == NULL)
+    KernelPythonsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_notebook_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const unsigned int done = kernel_pythons_with(args, cell);
     g_platform_guard->buf_release(cell, g_notebook_owner);
     return done;
@@ -184,7 +184,7 @@ static unsigned int kernel_data_folders_with(const JupyterPythonsPythonCountCtx 
     char (*folders)[PATH_MAX_LEN] = args->folders;
     unsigned int count = 0u;
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "JUPYTER_PATH",
-                   .value_out = cell->paths, .capacity = sizeof(cell->paths)))
+                   .value_out = cell->paths, .capacity = EMBED_SIZEOF(cell->paths)))
     {
         const char between[2] = {system_facts()->list_separator, '\0'};
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->paths, .cap = POOL_BYTES});
@@ -216,13 +216,13 @@ static unsigned int kernel_data_folders_with(const JupyterPythonsPythonCountCtx 
 
 unsigned int jupyter_kernel_data_folders(const JupyterPythonsPythonCountCtx *args)
 {
-    KernelDataFoldersCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_notebook_owner);
-    if (cell == NULL)
+    KernelDataFoldersCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_notebook_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const unsigned int done = kernel_data_folders_with(args, cell);
     g_platform_guard->buf_release(cell, g_notebook_owner);
     return done;

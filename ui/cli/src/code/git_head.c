@@ -29,14 +29,14 @@ static void head_stored_each(const EachHunkCfg *args)
 // file that the last commit does not contain as none
 static void head_read_job(const ServersJobCfg *args)
 {
-    if (args->size < sizeof(GitHeadRead))
+    if (args->size < EMBED_SIZEOF(GitHeadRead))
     {
         return;
     }
     GitHeadRead read;
-    memor.cpy(&(MemoriaCfg){.dst = &read, .src = args->job, .bytes = sizeof(read)});
+    memor.cpy(&(MemoriaCfg){.dst = &read, .src = args->job, .bytes = EMBED_SIZEOF(read)});
     char *const scratch = g_platform_guard->temporary_buf_alloc(GIT_HEAD_MAX, g_git_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return;
     }
@@ -45,21 +45,21 @@ static void head_read_job(const ServersJobCfg *args)
                                    .file = read.path, .out = &out) &&
                         mmgr_line_ok(&out);
     (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = read.key, .head_given = 1,
-                     .head = tracked ? scratch : NULL, .head_size = tracked ? out.at : 0ULL, .each = head_stored_each,
-                     .context = NULL);
+                     .head = tracked ? scratch : EMBED_NULL, .head_size = tracked ? out.at : 0ULL,
+                     .each = head_stored_each, .context = EMBED_NULL);
     g_platform_guard->buf_release(scratch, g_git_owner);
     cli_document_colored_wake();
 }
 
 void cli_git_head_later(const CliGitRootPathKeyCfg *args)
 {
-    if ((args->root == NULL) || (args->path == NULL) || (args->key == NULL) ||
+    if ((args->root == EMBED_NULL) || (args->path == EMBED_NULL) || (args->key == EMBED_NULL) ||
         EMBED_CALL(editor_document.has_head, DocumentCfg, .key = args->key))
     {
         return;
     }
     GitHeadRead read;
-    memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = sizeof(read)});
+    memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = EMBED_SIZEOF(read)});
     memor.cpy(&(MemoriaCfg){.dst = read.root,
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = PATH_MAX_LEN - 1u})});
@@ -70,5 +70,5 @@ void cli_git_head_later(const CliGitRootPathKeyCfg *args)
                             .src = args->key,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = NAME_MAX_LEN - 1u})});
     (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = head_read_job, .job = &read,
-                     .size = sizeof(read));
+                     .size = EMBED_SIZEOF(read));
 }

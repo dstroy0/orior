@@ -40,7 +40,7 @@ EMBED_INLINE void jobs_choice(const DeployJobsCtx *args)
                .required = 1);
     EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->first);
     EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->second);
-    if (args->third != NULL)
+    if (args->third != EMBED_NULL)
     {
         EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->third);
     }
@@ -51,15 +51,15 @@ void command_line_deploy_jobs(const CatalogRootCfg *args)
     const char *root = args->root;
     unsigned int count = 0u;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea none = {why, sizeof(why), 0ULL};
-    const CliDeployment *deployments = NULL;
+    VerbaLinea none = {why, EMBED_SIZEOF(why), 0ULL};
+    const CliDeployment *deployments = EMBED_NULL;
     // the tree that the call reads deploy.json into, apart from a run's, a cell of this call
-    CliDeployTree *const tree = g_platform_guard->temporary_buf_alloc(sizeof(*tree), g_deploy_owner);
-    if (tree == NULL)
+    CliDeployTree *const tree = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*tree), g_deploy_owner);
+    if (tree == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = &tree->json, .val = 0, .bytes = sizeof(tree->json)});
+    memor.set(&(MemoriaCfg){.dst = &tree->json, .val = 0, .bytes = EMBED_SIZEOF(tree->json)});
     tree->pool.used = 0ULL;
     tree->pool.refused = 0;
     if (!EMBED_CALL(cli_deploy_root_internal.read, CliDeployRootCtx, .root = root, .tree = tree,
@@ -71,12 +71,12 @@ void command_line_deploy_jobs(const CatalogRootCfg *args)
     {
         const CliDeployment *const deployment = &deployments[index];
         char id_read[PATH_MAX_LEN];
-        VerbaLinea id = {id_read, sizeof(id_read), 0ULL};
+        VerbaLinea id = {id_read, EMBED_SIZEOF(id_read), 0ULL};
         // the description: the folder it sends from and each place, and the words around them. The places, joined by
         // commas, take the second half of the same cell
         const unsigned long long capacity = 2ULL * ((unsigned long long)deployment->tos + 2ULL) * PATH_MAX_LEN;
         char *const about_text = g_platform_guard->temporary_buf_alloc(capacity, g_deploy_owner);
-        if (about_text == NULL)
+        if (about_text == EMBED_NULL)
         {
             continue;
         }
@@ -108,24 +108,24 @@ void command_line_deploy_jobs(const CatalogRootCfg *args)
         EMBED_CALL(jobs_choice, DeployJobsCtx, .catalog = args->catalog, .key = "do", .first = "preview",
                    .second = "send", .third = "roll back");
         EMBED_CALL(jobs_choice, DeployJobsCtx, .catalog = args->catalog, .key = "changed there", .first = "retain them",
-                   .second = "replace them", .third = NULL);
+                   .second = "replace them", .third = EMBED_NULL);
         EMBED_CALL(jobs_choice, DeployJobsCtx, .catalog = args->catalog, .key = "gone there", .first = "retain them",
-                   .second = "delete them", .third = NULL);
+                   .second = "delete them", .third = EMBED_NULL);
         EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog, .program = PROGRAM_ORIOR,
-                   .text = NULL, .tool_program = NULL, .system = 0);
+                   .text = EMBED_NULL, .tool_program = EMBED_NULL, .system = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
-                   .a = "deploy", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = "deploy", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
-                   .a = deployment->name, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = deployment->name, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_VALUE,
-                   .a = "do", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = "do", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_VALUE,
-                   .a = "changed there", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = "changed there", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_VALUE,
-                   .a = "gone there", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = "gone there", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     }
     g_platform_guard->buf_release(tree->json.node, mmgr_owner_of_buf(platform_pool_series(), tree->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&tree->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(tree, g_deploy_owner);
 }

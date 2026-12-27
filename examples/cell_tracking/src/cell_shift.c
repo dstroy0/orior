@@ -21,11 +21,11 @@ typedef struct
 static int shift_from_unsigned(unsigned long long value, OriorExactInteger *result)
 {
     char text[SHIFT_TEXT];
-    VerbaLinea formed_line_1 = mmgr_line_over(text, sizeof(text));
+    VerbaLinea formed_line_1 = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&formed_line_1, value, 1u);
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    if ((written <= 0) || ((embed_word)written >= sizeof(text)))
+    if ((written <= 0) || ((embed_word)written >= EMBED_SIZEOF(text)))
     {
         return 0;
     }
@@ -35,7 +35,7 @@ static int shift_from_unsigned(unsigned long long value, OriorExactInteger *resu
 static int shift_read_frame(const char *path, unsigned long long side_y, unsigned long long side_x, CellFrame *frame)
 {
     PlatformFile *handle = platform_file_open(path, "r");
-    if (handle == NULL)
+    if (handle == EMBED_NULL)
     {
         return 0;
     }
@@ -55,12 +55,12 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
     // The frame lasts past this call until program_main gives it back. No call below the caller holds that life: the
     // persistent tier
     const embed_word capacity = (rows != 0u) ? rows : 1u;
-    frame->positions = platform_cell_taken(capacity * sizeof(*frame->positions), platform_place_g_program_owner,
+    frame->positions = platform_cell_taken(capacity * EMBED_SIZEOF(*frame->positions), platform_place_g_program_owner,
                                            PLATFORM_TIER_PERSISTENT);
-    frame->values = platform_cell_taken(capacity * sizeof(*frame->values), platform_place_g_program_owner,
+    frame->values = platform_cell_taken(capacity * EMBED_SIZEOF(*frame->values), platform_place_g_program_owner,
                                         PLATFORM_TIER_PERSISTENT);
     frame->count = 0u;
-    if ((frame->positions == NULL) || (frame->values == NULL) ||
+    if ((frame->positions == EMBED_NULL) || (frame->values == EMBED_NULL) ||
         (platform_file_seek(handle, 0LL, PLATFORM_FILE_FROM_START) != 0))
     {
         platform_file_close(handle);
@@ -106,11 +106,11 @@ int program_main(int argc, char **argv)
         return 2;
     }
 
-    const unsigned long long side_y =
-        (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[3], .end = NULL, .base = 10);
-    const unsigned long long side_x =
-        (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[4], .end = NULL, .base = 10);
-    const long max_step = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[5], .end = NULL);
+    const unsigned long long side_y = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[3],
+                                                                     .end = EMBED_NULL, .base = 10);
+    const unsigned long long side_x = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[4],
+                                                                     .end = EMBED_NULL, .base = 10);
+    const long max_step = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[5], .end = EMBED_NULL);
 
     CellFrame first;
     CellFrame second;
@@ -141,10 +141,10 @@ int program_main(int argc, char **argv)
 
     const embed_word total = first.count + second.count;
     OriorExactInteger *positions =
-        platform_cell_taken(total * sizeof(*positions), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken(total * EMBED_SIZEOF(*positions), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u64 *values =
-        platform_cell_taken(total * sizeof(*values), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((positions == NULL) || (values == NULL))
+        platform_cell_taken(total * EMBED_SIZEOF(*values), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((positions == EMBED_NULL) || (values == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -158,23 +158,23 @@ int program_main(int argc, char **argv)
         return 1;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = positions, .src = first.positions,
-               .bytes = first.count * sizeof(*positions));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = first.values, .bytes = first.count * sizeof(*values));
+               .bytes = first.count * EMBED_SIZEOF(*positions));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = first.values, .bytes = first.count * EMBED_SIZEOF(*values));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = positions + first.count, .src = second.positions,
-               .bytes = second.count * sizeof(*positions));
+               .bytes = second.count * EMBED_SIZEOF(*positions));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values + first.count, .src = second.values,
-               .bytes = second.count * sizeof(*values));
+               .bytes = second.count * EMBED_SIZEOF(*values));
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(total) * (sizeof(*positions)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(total) * (EMBED_SIZEOF(*positions)),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = positions, .bytes = sizeof(*positions), .scratch = sort_scratch,
-                         .count = total, .order = shift_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = positions, .bytes = EMBED_SIZEOF(*positions),
+                         .scratch = sort_scratch, .count = total, .order = shift_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
 
@@ -184,7 +184,7 @@ int program_main(int argc, char **argv)
                                    .other = "portable", .ci = EMBED_FALSE)))
     {
         const OriorExactArm *device = orior_exact_cuda_arm();
-        if (device != NULL)
+        if (device != EMBED_NULL)
         {
             engine = device;
         }
@@ -243,7 +243,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)(dz);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -252,7 +252,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)(step), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 14u);

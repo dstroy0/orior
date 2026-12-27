@@ -20,7 +20,7 @@ static char s_said[1u << 16u];
 
 static void said_n(const char *word, const char *text, unsigned long long size)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, word);
     mmgr_line_put_n(&line, text, size);
@@ -95,8 +95,8 @@ static const char *s_written;
 
 static int done_given(const char *call, const char *id, VerbaLinea *out, VerbaLinea *err_msg)
 {
-    said(call, (id != NULL) ? id : "(none)");
-    if ((out != NULL) && s_done)
+    said(call, (id != EMBED_NULL) ? id : "(none)");
+    if ((out != EMBED_NULL) && s_done)
     {
         mmgr_line_put(out, s_written);
     }
@@ -116,44 +116,44 @@ static int toolchain_add_given(const CommandLineOutErrMsgCtx *args)
 
 static int add_group_given(const ToolchainsErrMsgNameCfg *args)
 {
-    return done_given("add-group:", args->name, NULL, args->err_msg);
+    return done_given("add-group:", args->name, EMBED_NULL, args->err_msg);
 }
 
 static int remove_group_given(const ToolchainsErrMsgNameCfg *args)
 {
-    return done_given("remove-group:", args->name, NULL, args->err_msg);
+    return done_given("remove-group:", args->name, EMBED_NULL, args->err_msg);
 }
 
 static int remove_given(const ToolchainsIdErrMsgCfg *args)
 {
-    return done_given("remove:", args->id, NULL, args->err_msg);
+    return done_given("remove:", args->id, EMBED_NULL, args->err_msg);
 }
 
 static int forget_given(const ToolchainsIdErrMsgCfg *args)
 {
-    return done_given("forget:", args->id, NULL, args->err_msg);
+    return done_given("forget:", args->id, EMBED_NULL, args->err_msg);
 }
 
 static int add_to_path_given(const ToolchainsErrMsgFolderCfg *args)
 {
     mmgr_line_put(&(VerbaLinea){args->folder, PATH_MAX_LEN, 0ULL}, "/opt/tool/bin");
-    return done_given("add-path:", args->what, NULL, args->err_msg);
+    return done_given("add-path:", args->what, EMBED_NULL, args->err_msg);
 }
 
 static int choose_given(const ToolchainsIdCfg *args)
 {
     said("folder:", args->folder_read);
     mmgr_line_put(&(VerbaLinea){args->program, PATH_MAX_LEN, 0ULL}, "/opt/tool/bin/tool");
-    return done_given("use:", args->id, NULL, args->err_msg);
+    return done_given("use:", args->id, EMBED_NULL, args->err_msg);
 }
 
 static int where_given(const ToolchainsIdProgramCfg *args)
 {
-    said("program:", (args->program != NULL) ? args->program : "(none)");
+    said("program:", (args->program != EMBED_NULL) ? args->program : "(none)");
     return done_given("where:", args->id, args->out, args->err_msg);
 }
 
-// a tool's install: the line its makers give, NULL for none, and whether its page opens with what URL
+// a tool's install: the line its makers give, EMBED_NULL for none, and whether its page opens with what URL
 static const char *s_setup;
 static int s_opens;
 static const char *s_url;
@@ -161,7 +161,7 @@ static const char *s_url;
 static int setup_line_given(const ToolchainsIdErrMsgCfg *args)
 {
     said("setup:", args->id);
-    if (s_setup == NULL)
+    if (s_setup == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "no setup");
         return 0;
@@ -231,8 +231,7 @@ static const RunnerNameNs s_test_runner = {.bash = bash_given};
 static const ToolchainsCountPathNs s_test_path = {.run_path = run_path_given};
 static const WordsErrMsgSettingsNs s_test_spawn = {.spawn_share = spawn_share_given};
 static const CommandLineOutErrMsgNs s_test_add = {.toolchain_add = toolchain_add_given};
-static const ToolchainsErrMsgNameNs s_test_name = {.add_group = add_group_given,
-                                                      .remove_group = remove_group_given};
+static const ToolchainsErrMsgNameNs s_test_name = {.add_group = add_group_given, .remove_group = remove_group_given};
 static const ToolchainsErrMsgFolderNs s_test_folder = {.add_to_path = add_to_path_given};
 static const ToolchainsIdNs s_test_choose = {.choose = choose_given};
 static const ToolchainsIdProgramNs s_test_where = {.where = where_given};
@@ -289,7 +288,7 @@ static int run(const char *const *words, unsigned int count)
 static const char *listed(const char *id, const char *state_id, const char *tail)
 {
     static char s_text[512];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "|out:  ");
     mmgr_line_put(&line, id);
     for (unsigned long long at = CLI_UNITY_LENGTH(id); at < 10ULL; at += 1ULL)
@@ -313,12 +312,12 @@ static const char *listed(const char *id, const char *state_id, const char *tail
 static const char *message_of(const char *id, const char *name, const char *value)
 {
     static char s_text[1024];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
-                                     .out = &line,
-                                     .names = (const char *const[]){name},
-                                     .values = (const char *const[]){value},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){name},
+                                           .values = (const char *const[]){value},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     return s_text;
 }
@@ -327,7 +326,7 @@ static const char *message_of(const char *id, const char *name, const char *valu
 static const char *impero_line(const char *id)
 {
     static char s_text[1024];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "|out:\n");
     mmgr_line_put(&line, message_of(id, "folder", "/home/reader/bin"));
     (void)mmgr_line_finish(&line);
@@ -338,8 +337,8 @@ static const char *impero_line(const char *id)
 static const char *long_text(void)
 {
     static char s_long[(PATH_MAX_LEN * 4u) + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     return s_long;
 }
 
@@ -370,13 +369,13 @@ void tearDown(void)
 
 void test_the_toolchains_are_listed_a_group_at_a_time_with_their_state_and_program(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, run(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, run(EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS("|out:\ncompilers", s_said);
     CLI_TEST_ASSERT_CONTAINS(listed("gcc", "command-line-toolchains.state-on-path", "13.2  /usr/bin/gcc"), s_said);
     CLI_TEST_ASSERT_CONTAINS(listed("clang-long", "command-line-toolchains.state-named", "/opt/clang"), s_said);
     CLI_TEST_ASSERT_CONTAINS("|out:\ndebuggers", s_said);
-    CLI_TEST_ASSERT_CONTAINS(
-        listed("lldb", "command-line-toolchains.state-chosen", "install: https://lldb.llvm.org"), s_said);
+    CLI_TEST_ASSERT_CONTAINS(listed("lldb", "command-line-toolchains.state-chosen", "install: https://lldb.llvm.org"),
+                             s_said);
     CLI_TEST_ASSERT_CONTAINS(listed("gdb", "command-line-toolchains.state-not-on-path", ""), s_said);
     CLI_TEST_ASSERT_CONTAINS(listed("odd", "command-line-toolchains.state-missing", ""), s_said);
     CLI_TEST_ASSERT_CONTAINS(listed("", "command-line-toolchains.state-missing", ""), s_said);
@@ -402,7 +401,7 @@ void test_toolchains_that_are_not_found_or_not_a_list_list_no_group(void)
     {
         s_said[0] = '\0';
         s_found = s_founds[at];
-        TEST_ASSERT_EQUAL_INT(0, run(NULL, 0u));
+        TEST_ASSERT_EQUAL_INT(0, run(EMBED_NULL, 0u));
         TEST_ASSERT_EQUAL_STRING(impero_line("command-line-toolchains.imp-on-path"), s_said);
     }
 }
@@ -410,27 +409,27 @@ void test_toolchains_that_are_not_found_or_not_a_list_list_no_group(void)
 void test_a_listing_whose_own_folder_is_not_found_says_why(void)
 {
     s_own_found = 0;
-    TEST_ASSERT_EQUAL_INT(0, run(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, run(EMBED_NULL, 0u));
     const char *const end = s_said + CLI_UNITY_LENGTH(s_said) - CLI_UNITY_LENGTH("|err:no own folder");
     TEST_ASSERT_EQUAL_STRING("|err:no own folder", end);
     // the command puts out a why past its room as an empty line
     s_said[0] = '\0';
     s_found = "";
     s_own_why = long_text();
-    TEST_ASSERT_EQUAL_INT(0, run(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, run(EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("|err:", s_said);
 }
 
 void test_a_toolchain_line_past_its_room_is_put_out_empty(void)
 {
     static char s_found_long[(PATH_MAX_LEN * 4u) + 128u];
-    VerbaLinea line = {s_found_long, sizeof(s_found_long), 0ULL};
+    VerbaLinea line = {s_found_long, EMBED_SIZEOF(s_found_long), 0ULL};
     mmgr_line_put(&line, "[{\"id\":\"big\",\"group\":\"compilers\",\"state\":\"path\",\"program\":\"");
     mmgr_line_put_n(&line, long_text(), (PATH_MAX_LEN * 4u) - 16u);
     mmgr_line_put(&line, "\"}]");
     (void)mmgr_line_finish(&line);
     s_found = s_found_long;
-    TEST_ASSERT_EQUAL_INT(0, run(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, run(EMBED_NULL, 0u));
     CLI_TEST_ASSERT_CONTAINS("|out:\ncompilers|out:|out:\ndebuggers", s_said);
 }
 
@@ -454,7 +453,7 @@ void test_a_group_added_or_taken_out_says_so(void)
     const char *const remove[2] = {"remove-group", "mine"};
     TEST_ASSERT_EQUAL_INT(0, run(remove, 2u));
     char expected[1024];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "|add-group:mine|out:");
     mmgr_line_put(&line, message_of("command-line-toolchains.added-group", "second", "mine"));
     mmgr_line_put(&line, "|remove-group:mine|out:");
@@ -482,8 +481,8 @@ void test_a_folder_put_on_the_path_says_it_is_there_from_now(void)
 {
     const char *const words[2] = {"add-path", "gcc"};
     TEST_ASSERT_EQUAL_INT(0, run(words, 2u));
-    CLI_TEST_ASSERT_CONTAINS(
-        message_of("command-line-toolchains.your-path-every-terminal", "folder", "/opt/tool/bin"), s_said);
+    CLI_TEST_ASSERT_CONTAINS(message_of("command-line-toolchains.your-path-every-terminal", "folder", "/opt/tool/bin"),
+                             s_said);
 }
 
 void test_a_tool_used_from_a_folder_says_what_impero_runs(void)
@@ -520,10 +519,10 @@ void test_an_out_or_a_why_past_its_room_is_put_out_empty(void)
 
 void test_words_the_command_does_not_take_give_its_usage(void)
 {
-    static const char *const s_words[][4] = {{"check", "gcc"}, {"nonsense"}, {"use", "gcc"}, {"where"},
-                                             {"where", "a", "b", "c"}, {"install"}, {"remove"}};
+    static const char *const s_words[][4] = {{"check", "gcc"},         {"nonsense"}, {"use", "gcc"}, {"where"},
+                                             {"where", "a", "b", "c"}, {"install"},  {"remove"}};
     static const unsigned int s_counts[] = {2u, 1u, 2u, 1u, 4u, 1u, 1u};
-    for (unsigned int at = 0u; at < (sizeof(s_counts) / sizeof(s_counts[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_counts) / EMBED_SIZEOF(s_counts[0])); at += 1u)
     {
         s_said[0] = '\0';
         TEST_ASSERT_EQUAL_INT(WRONG, run(s_words[at], s_counts[at]));
@@ -563,7 +562,7 @@ void test_an_install_whose_bash_or_run_fails_says_why(void)
 void test_a_tool_with_no_install_line_opens_its_install_page(void)
 {
     const char *const words[2] = {"install", "rust"};
-    s_setup = NULL;
+    s_setup = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(0, run(words, 2u));
     TEST_ASSERT_EQUAL_STRING("|setup:rust|open:rust|out:opened https://example.org/install", s_said);
     // an empty line opens the page too
@@ -576,7 +575,7 @@ void test_a_tool_with_no_install_line_opens_its_install_page(void)
 void test_an_install_page_that_does_not_open_says_why_and_a_url_past_its_room_is_left_out(void)
 {
     const char *const words[2] = {"install", "rust"};
-    s_setup = NULL;
+    s_setup = EMBED_NULL;
     s_opens = 0;
     TEST_ASSERT_EQUAL_INT(NO_CODE, run(words, 2u));
     TEST_ASSERT_EQUAL_STRING("|setup:rust|open:rust|err:no page", s_said);

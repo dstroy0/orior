@@ -24,7 +24,7 @@ static void file_written(const char *root, const char *relative, const char *tex
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
         path[past_slash - 1ULL] = '\0';
@@ -40,7 +40,7 @@ static void file_written(const char *root, const char *relative, const char *tex
 static void reported(const char *json)
 {
     cli_tests_pane_event(&(EachJsonSizeCfg){
-        .context = NULL, .json = json, .size = cellul.len(&(CatenaFinitaCfg){.src = json, .cap = POOL_BYTES})});
+        .context = EMBED_NULL, .json = json, .size = cellul.len(&(CatenaFinitaCfg){.src = json, .cap = POOL_BYTES})});
     cli_check(EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u), "the window takes the report");
 }
 
@@ -61,7 +61,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -80,7 +80,7 @@ int program_main(int word_count, char **words)
 
     const GuiPaneTable *const table = gui_tests_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "tests") == table, "the Tests tool has the table");
-    EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = NULL, .entries = NULL);
+    EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = EMBED_NULL, .entries = EMBED_NULL);
     cli_check(!EMBED_CALL(cli_tests_pane.loaded, CliTestsPaneCfg, .at = 0u), "the tests begin not read");
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = s_root);
     cli_check(EMBED_CALL(cli_tests_pane.loaded, CliTestsPaneCfg, .at = 0u),
@@ -135,8 +135,10 @@ int program_main(int word_count, char **words)
     cli_check(
         EMBED_CALL(cli_tests_pane.said, CliTestsPaneCfg, .at = 0u) &&
             (EMBED_CALL(cli_tests_pane.summary, CliTestsPaneCfg, .text = summary, .failed_out = &failed) != 0ULL) &&
-            cellul.eq(&(CatenaFinitaCfg){
-                .src = summary, .cap = sizeof(summary), .other = "1 passed, 1 failed in 1.7 s", .other_cap = 28u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = summary,
+                                         .cap = EMBED_SIZEOF(summary),
+                                         .other = "1 passed, 1 failed in 1.7 s",
+                                         .other_cap = 28u}) &&
             failed,
         "the run's end is summed up with its seconds to a tenth");
     reported("{\"type\":\"coverage\",\"run\":1,\"files\":[{\"file\":\"pkg/c.py\",\"ran\":[1,2,3],\"missed\":[9,5]}]}");
@@ -181,7 +183,7 @@ int program_main(int word_count, char **words)
     const Rect message =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 4u);
     cli_check(message.y == first.y + (4 * TREE_ROW_HEIGHT), "the message's row is four rows under the first");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 3u, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = open.path, .cap = POOL_BYTES, .other = "tests/test_a.py", .other_cap = 16u}) &&
@@ -198,11 +200,11 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_tests_pane.rows, CliTestsPaneCfg, .at = 0u) == 7u),
               "a file's row pressed closes its tests and opens no file");
 
-    EMBED_CALL(cli_tests_pane.read, CliTestsPaneCfg, .root = NULL);
+    EMBED_CALL(cli_tests_pane.read, CliTestsPaneCfg, .root = EMBED_NULL);
     cli_check(EMBED_CALL(cli_tests_pane.rows, CliTestsPaneCfg, .at = 0u) == 2u,
               "no tree leaves no files, the coverage located");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

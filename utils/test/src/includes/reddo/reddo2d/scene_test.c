@@ -98,7 +98,7 @@ static unsigned int game_of(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return REDDO2D_NO_CELL;
     }
@@ -175,7 +175,7 @@ static unsigned int drawn(embed_i32 alpha)
     const unsigned int refused =
         EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
                    .world_read = &s_world, .compositor = &s_compositor, .surface = 0u, .alpha = alpha);
-    Raster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
     return refused;
@@ -251,7 +251,7 @@ static void drawn_checked(void)
 {
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)),
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)),
               "the compositor of the check begins");
     const int open = EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
                                 .surface = 0u, .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK,
@@ -337,7 +337,7 @@ static void snapped_checked(void)
                   (s_world.view_x == 0x4000),
               "the view snaps as a sprite does, and the world keeps its view");
     // the view of an editor keeps its place, and the room under it snaps
-    const Reddo2dSceneView seen = {0x4000, 0, REDDO2D_FIXED(CHECK_WIDTH), REDDO2D_FIXED(CHECK_HEIGHT), NULL};
+    const Reddo2dSceneView seen = {0x4000, 0, REDDO2D_FIXED(CHECK_WIDTH), REDDO2D_FIXED(CHECK_HEIGHT), EMBED_NULL};
     snap_placed(hero, REDDO2D_FIXED(12) + 0xA000, 0);
     (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
                      .world_read = &s_world, .compositor = &s_compositor, .surface = 0u, .alpha = REDDO2D_FIXED(1),
@@ -556,7 +556,7 @@ static void skins_checked(unsigned int hero)
     s_world.ragdoll[hero] = held;
     s_world.ragdoll_live[0] = kept;
     *ragdoll = (PhysicsRagdoll){0};
-    s_scene.live[sprite] = NULL;
+    s_scene.live[sprite] = EMBED_NULL;
     s_scene.live_frame[first] = frames[0];
     s_scene.live_frame[first + 1u] = frames[1];
     value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D);
@@ -677,7 +677,7 @@ static void lights_checked(void)
               "a sprite light has the place of its sprite, and the flag shadow of the map has its bit");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
               "the compositor of the lights begins");
@@ -702,7 +702,7 @@ static void lights_checked(void)
         named = named && (light < s_game.count.lights) && (s_game.lights[light].kind == lamp[at].kind);
     }
     cli_check(named, "the scene names the light of the game that gave each lamp");
-    cli_check((s_scene.light_cell != NULL) && (s_compositor.room == s_scene.light_room) &&
+    cli_check((s_scene.light_cell != EMBED_NULL) && (s_compositor.room == s_scene.light_room) &&
                   (s_compositor.lamps_room == s_scene.lamps_room) && (s_scene.lamps_room >= 3u) &&
                   (s_compositor.edges_room == s_scene.edges_room) && (s_scene.edges_room >= surface->edges),
               "the first frame takes one cell for its lamps, points and edges, and the compositor takes its tables "
@@ -838,7 +838,7 @@ static void shapes_painted(void)
             s_shape[(y * 72u) + x] = (hero || square || disc) ? CHECK_WHITE : (faint ? 0x40404040u : 0u);
         }
     }
-    s_shapes[0] = (Raster){72u, 64u, s_shape, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    s_shapes[0] = (Raster){72u, 64u, s_shape, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
 }
 
 // the outline of the frame `frame` of the sprite `sprite`, at the alpha cutoff of the object `object`
@@ -914,7 +914,7 @@ static void outlines_checked(void)
               "a pixel below the alpha cutoff is out of the outline at that cutoff");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
               "the compositor of the outlines begins");
@@ -943,7 +943,7 @@ static void outlines_checked(void)
     cli_check(edge_is(0u, 9.0f, 12.0f, 13.0f, 12.0f) && edge_is(5u, 13.0f, 12.0f, 13.0f, 8.0f),
               "a negative scale mirrors the outline, and its edges go the other way to keep the outside at the right");
     EMBED_CALL(reddo2d_scene.ended, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner);
-    cli_check((s_scene.outlines == NULL) && (s_scene.outline_cell == NULL),
+    cli_check((s_scene.outlines == EMBED_NULL) && (s_scene.outline_cell == EMBED_NULL),
               "the end of the outlines gives their cell back");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check((game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nobject ghost shadow_caster "
@@ -980,7 +980,7 @@ static void meshes_checked(void)
               "the scene of a game with a mesh light is made");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
               "the compositor of the mesh light begins");
@@ -1022,7 +1022,7 @@ static void bounds_checked(void)
               "the scene of a game with a light whose keys name variables is made");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
               "the compositor of the bound light begins");
@@ -1061,7 +1061,7 @@ static void frames_checked(void)
               "the scene of a game with a sprite light and a cookie of two frames is made");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
               "the compositor of the framed lights begins");
@@ -1121,7 +1121,7 @@ static void refusals_checked(void)
 static void pages_checked(void)
 {
     static char s_many[CHECK_ATLAS_PAGES * 8u];
-    VerbaLinea many = mmgr_line_over(s_many, sizeof(s_many));
+    VerbaLinea many = mmgr_line_over(s_many, EMBED_SIZEOF(s_many));
     for (unsigned int page = 0u; page < CHECK_ATLAS_PAGES; page += 1u)
     {
         mmgr_line_put(&many, "a.png\n\n");

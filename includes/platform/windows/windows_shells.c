@@ -11,7 +11,7 @@
 void terminal_shell_system(const TerminalShellSystemCtx *args)
 {
     char why[PATH_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = args->program, .err_msg = &unread))
     {
         // Git's bash starts a login shell in its home unless told to stay in the folder it starts in

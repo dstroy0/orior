@@ -14,11 +14,12 @@
 // the ends of the files of each kind, in the order of a find, and the bytes of an end
 #define MEDIA_ENDS 3u
 #define MEDIA_END_BYTES 4u
-static const char *const s_ends[REDDO2D_MEDIA_KINDS][MEDIA_ENDS] = {{".png", NULL, NULL}, {".wav", ".mp3", ".ogg"}};
+static const char *const s_ends[REDDO2D_MEDIA_KINDS][MEDIA_ENDS] = {{".png", EMBED_NULL, EMBED_NULL},
+                                                                    {".wav", ".mp3", ".ogg"}};
 
 // The walk. It holds the path of the entry at hand with its bytes. Then come the bytes of the folder of the media with
-// the slash after it. Then come the kind, the most files and the files so far. `names` is NULL in the walk that counts.
-// Last are 1 for files past the most, and 1 for a folder that does not list
+// the slash after it. Then come the kind, the most files and the files so far. `names` is EMBED_NULL in the walk that
+// counts. Last are 1 for files past the most, and 1 for a folder that does not list
 typedef struct
 {
     char path[REDDO2D_ART_PATH];
@@ -45,7 +46,7 @@ static int media_ends(unsigned int kind, const char *name, unsigned int length)
     int own = 0;
     for (unsigned int end = 0u; (length > MEDIA_END_BYTES) && (end < MEDIA_ENDS); end += 1u)
     {
-        own |= (s_ends[kind][end] != NULL) &&
+        own |= (s_ends[kind][end] != EMBED_NULL) &&
                EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name + length - MEDIA_END_BYTES,
                           .cap = MEDIA_END_BYTES, .other = s_ends[kind][end], .ci = 1);
     }
@@ -79,7 +80,7 @@ static void media_entry(void *context, const char *name, int folder)
     }
     else
     {
-        if (walk->names != NULL)
+        if (walk->names != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->names[walk->count], .src = walk->path + walk->base,
                        .bytes = (embed_word)(whole - walk->base) + 1u);
@@ -127,10 +128,10 @@ static int media_cells_taken(const Reddo2dMediaFilesCfg *args, unsigned int coun
 {
     const embed_word bytes = (embed_word)count * REDDO2D_CHAIN_BYTES;
     void *const cell = g_platform_guard->persistent_buf_alloc(bytes, args->owner);
-    void *const spare = (cell != NULL) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : NULL;
-    if (spare == NULL)
+    void *const spare = (cell != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : EMBED_NULL;
+    if (spare == EMBED_NULL)
     {
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             g_platform_guard->buf_release(cell, args->owner);
         }
@@ -180,7 +181,7 @@ static unsigned int media_groups_read(const Reddo2dMediaFilesCfg *args)
     }
     const unsigned int most = (args->most < REDDO2D_MEDIA_MOST) ? args->most : REDDO2D_MEDIA_MOST;
     const unsigned int room = (count < most) ? count : most;
-    void *spare = NULL;
+    void *spare = EMBED_NULL;
     const int taken = (room == 0u) || media_cells_taken(args, room, &spare);
     for (unsigned int at = 0u; taken && (files->count < room) && (at < art.svg.document.groups_count); at += 1u)
     {
@@ -193,7 +194,7 @@ static unsigned int media_groups_read(const Reddo2dMediaFilesCfg *args)
         }
     }
     files->more = (taken && (count > room)) ? 1u : 0u;
-    if (spare != NULL)
+    if (spare != EMBED_NULL)
     {
         media_sorted(args, spare);
     }
@@ -216,7 +217,7 @@ unsigned int reddo2d_media_files_read(const Reddo2dMediaFilesCfg *args)
     {
         return media_groups_read(args);
     }
-    MediaWalk walk = {.names = NULL};
+    MediaWalk walk = {.names = EMBED_NULL};
     const unsigned int begun = media_begun(&walk, args);
     if (begun != REDDO2D_READ)
     {
@@ -232,7 +233,7 @@ unsigned int reddo2d_media_files_read(const Reddo2dMediaFilesCfg *args)
     {
         return REDDO2D_READ;
     }
-    void *spare = NULL;
+    void *spare = EMBED_NULL;
     if (!media_cells_taken(args, count, &spare))
     {
         return REDDO2D_NO_CELL;
@@ -251,7 +252,7 @@ unsigned int reddo2d_media_files_read(const Reddo2dMediaFilesCfg *args)
 
 void reddo2d_media_files_ended(const Reddo2dMediaFilesCfg *args)
 {
-    if (args->files->names != NULL)
+    if (args->files->names != EMBED_NULL)
     {
         g_platform_guard->buf_release(args->files->names, args->owner);
     }
@@ -285,10 +286,10 @@ unsigned int reddo2d_media_files_found(const Reddo2dMediaFilesCfg *args)
     {
         const char *const last = (end < MEDIA_ENDS) ? s_ends[args->kind][end] : "";
         char name[REDDO2D_CHAIN_BYTES] = {0};
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
         (void)mmgr_line_put_n(&line, args->name, args->length);
-        mmgr_line_put(&line, (last != NULL) ? last : "");
-        const int whole = (last != NULL) && (mmgr_line_finish(&line) != 0u);
+        mmgr_line_put(&line, (last != EMBED_NULL) ? last : "");
+        const int whole = (last != EMBED_NULL) && (mmgr_line_finish(&line) != 0u);
         found = whole ? media_named(args->files_read, name) : REDDO2D_NONE;
     }
     return found;
@@ -298,11 +299,12 @@ void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const unsigned int words = (args->files_read->count + 63u) / 64u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->used_out, .val = 0u, .bytes = words * sizeof(unsigned long long));
-    if (args->missing_out != NULL)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->used_out, .val = 0u,
+               .bytes = words * EMBED_SIZEOF(unsigned long long));
+    if (args->missing_out != EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = args->missing_out, .val = 0u,
-                   .bytes = REDDO2D_MEDIA_EVENT_WORDS * sizeof(unsigned long long));
+                   .bytes = REDDO2D_MEDIA_EVENT_WORDS * EMBED_SIZEOF(unsigned long long));
     }
     for (unsigned int event = 0u; event < skeleton->count.events; event += 1u)
     {
@@ -316,7 +318,7 @@ void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args)
         {
             args->used_out[place / 64u] |= 1ULL << (place % 64u);
         }
-        else if ((args->missing_out != NULL) && (text[1] != 0u))
+        else if ((args->missing_out != EMBED_NULL) && (text[1] != 0u))
         {
             args->missing_out[event / 64u] |= 1ULL << (event % 64u);
         }

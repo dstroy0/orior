@@ -54,10 +54,10 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
     unsigned char *const stream =
         (unsigned char *)platform_cell_taken(stream_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformFile *const handle = platform_file_open(path, "wb");
-    if ((stream == NULL) || (handle == NULL))
+    if ((stream == EMBED_NULL) || (handle == EMBED_NULL))
     {
         platform_cell_released(stream, platform_place_g_program_owner);
-        if (handle != NULL)
+        if (handle != EMBED_NULL)
         {
             platform_file_close(handle);
         }
@@ -118,7 +118,7 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
                                       0u};
     png_chunk(handle, "IHDR", header, 13u);
     png_chunk(handle, "IDAT", stream, at);
-    png_chunk(handle, "IEND", NULL, 0u);
+    png_chunk(handle, "IEND", EMBED_NULL, 0u);
     const int ok = (platform_file_failed(handle) == 0);
     platform_file_close(handle);
     platform_cell_released(stream, platform_place_g_program_owner);
@@ -174,16 +174,17 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
     unsigned char *const rgb = (unsigned char *)platform_cell_cleared(
         (embed_word)width * height * 3u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const raw[2] = {
-        (unsigned short *)platform_cell_taken((embed_word)plane * sizeof(unsigned short),
+        (unsigned short *)platform_cell_taken((embed_word)plane * EMBED_SIZEOF(unsigned short),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
-        (unsigned short *)platform_cell_taken((embed_word)plane * sizeof(unsigned short),
+        (unsigned short *)platform_cell_taken((embed_word)plane * EMBED_SIZEOF(unsigned short),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
     unsigned int *const object[2] = {
-        (unsigned int *)platform_cell_taken((embed_word)VIS_CROP * VIS_CROP * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)VIS_CROP * VIS_CROP * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
-        (unsigned int *)platform_cell_taken((embed_word)VIS_CROP * VIS_CROP * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)VIS_CROP * VIS_CROP * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
-    int ok = (rgb != NULL) && (raw[0] != NULL) && (raw[1] != NULL) && (object[0] != NULL) && (object[1] != NULL);
+    int ok = (rgb != EMBED_NULL) && (raw[0] != EMBED_NULL) && (raw[1] != EMBED_NULL) && (object[0] != EMBED_NULL) &&
+             (object[1] != EMBED_NULL);
 
     const int top =
         (view->from[2] - (int)(VIS_CROP / 2u) < 0)
@@ -208,7 +209,7 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = raw[side],
                        .src = &inputs->volume[((embed_word)times[side] * voxels) + ((embed_word)slice[side] * plane)],
-                       .bytes = (embed_word)plane * sizeof(unsigned short));
+                       .bytes = (embed_word)plane * EMBED_SIZEOF(unsigned short));
         }
         for (unsigned int down = 0u; (ok != 0) && (down < VIS_CROP); down += 1u)
         {
@@ -321,14 +322,14 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
         paint_marker(rgb, width, 0u, view->from[2] - top, view->from[3] - left_column, green);
         paint_marker(rgb, width, 0u, peak_place[1] - top, peak_place[2] - left_column, white);
         paint_marker(rgb, width, panel + VIS_GAP, view->to[2] - top, view->to[3] - left_column, green);
-        const int *const lag = (view->earlier->forward_lag != NULL)
+        const int *const lag = (view->earlier->forward_lag != EMBED_NULL)
                                    ? &view->earlier->forward_lag[3u * view->source_leaf]
                                    : view->earlier->lag_to_next;
         paint_marker(rgb, width, panel + VIS_GAP, peak_place[1] + lag[1] - top, peak_place[2] + lag[2] - left_column,
                      magenta);
 
         char path[ENGINE_PATH_CAPACITY];
-        VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+        VerbaLinea formed_line_1 = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&formed_line_1, inputs->vis_directory);
         mmgr_line_put(&formed_line_1, "/");
         mmgr_line_put(&formed_line_1, inputs->sample);
@@ -339,7 +340,7 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
         mmgr_line_put(&formed_line_1, ".png");
         (void)mmgr_line_finish(&formed_line_1);
         const int written = (int)formed_line_1.at;
-        ok = (written > 0) && ((embed_word)written < sizeof(path)) && write_png_rgb(path, rgb, width, height);
+        ok = (written > 0) && ((embed_word)written < EMBED_SIZEOF(path)) && write_png_rgb(path, rgb, width, height);
         unsigned int linked_count = links_begin[1] - links_begin[0];
         int linked_true = 0;
         for (unsigned int link = links_begin[0]; link < links_begin[1]; link += 1u)

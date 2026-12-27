@@ -88,7 +88,7 @@ void game_tool_line_read(const EachTextLengthCfg *args)
     {
         return;
     }
-    VerbaLinea put = mmgr_line_over(entry->put, sizeof(entry->put));
+    VerbaLinea put = mmgr_line_over(entry->put, EMBED_SIZEOF(entry->put));
     unsigned int at = first;
     for (unsigned int value = game_tool_next(entry, entry->keys, at); value != GAME_TOOL_VALUES;
          value = game_tool_next(entry, entry->keys, at))

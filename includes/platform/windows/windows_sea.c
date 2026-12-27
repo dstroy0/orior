@@ -72,7 +72,7 @@ int sea_copy(const SeaSystemCfg *args)
         EMBED_CALL(sea_print, WindowsSeaCtx, .sink = args->sink, .text = command_line_message("sea.signature-removed"));
     }
     const FilePiece unsigned_pieces[3] = {{program, (cut > 0) ? entry : length},
-                                          {NULL, (cut > 0) ? 8ULL : 0ULL},
+                                          {EMBED_NULL, (cut > 0) ? 8ULL : 0ULL},
                                           {program + entry + 8ULL, (cut > 0) ? (length - entry - 8ULL) : 0ULL}};
     if (!EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = args->output,
                     .pieces = unsigned_pieces, .count = 3u))
@@ -86,7 +86,7 @@ int sea_copy(const SeaSystemCfg *args)
         return 0;
     }
     char print_line[NAME_MAX_LEN];
-    VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
+    VerbaLinea line = {print_line, EMBED_SIZEOF(print_line), 0ULL};
     const unsigned long long added = args->data_size;
     command_line_message_put(&(MessageCfg){.id = "sea.blob-added",
                                            .out = &line,
@@ -98,13 +98,13 @@ int sea_copy(const SeaSystemCfg *args)
     unsigned long long created_size = 0ULL;
     const unsigned char *const made = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->output,
                                                  .size_pointer = &created_size, .owner = g_sea_owner);
-    if (made == NULL)
+    if (made == EMBED_NULL)
     {
         return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = "files.not-read", .err_msg = err_msg);
     }
     unsigned long long fuse = 0ULL;
     char fused[PATH_MAX_LEN];
-    VerbaLinea fused_line = {fused, sizeof(fused), 0ULL};
+    VerbaLinea fused_line = {fused, EMBED_SIZEOF(fused), 0ULL};
     mmgr_line_put(&fused_line, args->output);
     mmgr_line_put(&fused_line, ".fused");
     static const unsigned char s_turned = '1';

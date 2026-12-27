@@ -66,8 +66,8 @@ static const char *tree_name_shown(const R2dSkeletonTreeRowCfg *args)
     const Reddo2dAttachment *const attachment =
         ((row->kind == REDDO2D_TREE_ATTACHMENT) && (row->place < skeleton->count.attachments))
             ? &skeleton->attachments[row->place]
-            : NULL;
-    const int own = (attachment != NULL) && (attachment->skin != plain) &&
+            : EMBED_NULL;
+    const int own = (attachment != EMBED_NULL) && (attachment->skin != plain) &&
                     ((attachment->type == REDDO2D_ATTACHMENT_REGION) || (attachment->type == REDDO2D_ATTACHMENT_MESH) ||
                      (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH));
     return own ? attachment->path
@@ -193,7 +193,7 @@ static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *
         // one bit of a word, 0 or 1
         row->warned = (unsigned int)((warnings->constraints >> (place % 64u)) & 1ULL);
         row->constraint = constraint->kind;
-        const int on = (active == NULL) || (((active[place / 64u] >> (place % 64u)) & 1ULL) != 0ULL);
+        const int on = (active == EMBED_NULL) || (((active[place / 64u] >> (place % 64u)) & 1ULL) != 0ULL);
         row->inactive = (on && tree_mixed(constraint)) ? 0u : 1u;
         row->constraint_bone = colored ? REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link]) : REDDO2D_NONE;
     }
@@ -253,7 +253,7 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     const Reddo2dAttachment *const attachment =
         ((from->kind == REDDO2D_TREE_ATTACHMENT) && (from->place < skeleton->count.attachments))
             ? &skeleton->attachments[from->place]
-            : NULL;
+            : EMBED_NULL;
     const int animates = (from->kind == REDDO2D_TREE_ANIMATION) && (from->place < skeleton->count.animations);
     R2dSkeletonTreeRow row = *args->row_read;
     row.kind = from->kind;
@@ -265,15 +265,15 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
         (!args->in_skin && tree_skinned(skeleton, from)) ? R2D_SKELETON_TREE_DOT_SKIN : R2D_SKELETON_TREE_DOT_NONE;
     row.layered = animates ? skeleton->animations[from->place].layered : 0u;
     row.exports = tree_exports(skeleton, from, args->plain);
-    row.mesh = (attachment != NULL) ? tree_meshed(attachment) : R2D_SKELETON_MESH_NONE;
-    row.wireframe = ((attachment != NULL) && (attachment->value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)) ? 1u : 0u;
-    row.inherits = ((attachment != NULL) && (row.mesh == R2D_SKELETON_MESH_LINKED) &&
+    row.mesh = (attachment != EMBED_NULL) ? tree_meshed(attachment) : R2D_SKELETON_MESH_NONE;
+    row.wireframe = ((attachment != EMBED_NULL) && (attachment->value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)) ? 1u : 0u;
+    row.inherits = ((attachment != EMBED_NULL) && (row.mesh == R2D_SKELETON_MESH_LINKED) &&
                     (attachment->value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0))
                        ? 1u
                        : 0u;
     // the active skin has a row with no attachment under a placeholder that it does not fill
     const unsigned int vacant = (from->kind == REDDO2D_TREE_VACANT) ? args->active : REDDO2D_NONE;
-    const unsigned int owner = (attachment != NULL) ? attachment->skin : vacant;
+    const unsigned int owner = (attachment != EMBED_NULL) ? attachment->skin : vacant;
     const int owned = args->every_skin && (owner < skeleton->count.skins) && (owner != args->plain);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.skin, .src = owned ? skeleton->skins[owner].name : "",
                .cap = REDDO2D_CHAIN_BYTES);

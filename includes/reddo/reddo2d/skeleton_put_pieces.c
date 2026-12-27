@@ -145,7 +145,8 @@ static unsigned int keys_read(KeysPut *put)
                                  .time = old->time,
                                  .curve = old->curve,
                                  .deform = REDDO2D_NONE};
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read.bezier, .src = old->bezier, .bytes = sizeof(read.bezier));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read.bezier, .src = old->bezier,
+                       .bytes = EMBED_SIZEOF(read.bezier));
             // the text of an edit is under REDDO2D_FILE_BYTES, which an unsigned int holds
             answer = skeleton_walked(&read, (unsigned int)piece->from, (unsigned int)(piece->from + piece->bytes));
             answer = ((answer == REDDO2D_READ) && (read.time != old->time)) ? REDDO2D_UNKNOWN : answer;
@@ -197,8 +198,8 @@ static int keys_merged(Reddo2dSkeleton *skeleton, Reddo2dAnimation *animation, c
     int whole = 1;
     while (left > 0u)
     {
-        const Reddo2dKey *const own = (kept != 0u) ? &skeleton->keys[animation->first_key + kept - 1u] : NULL;
-        const int order = (own != NULL) ? skeleton_key_order(own, &made[left - 1u]) : -1;
+        const Reddo2dKey *const own = (kept != 0u) ? &skeleton->keys[animation->first_key + kept - 1u] : EMBED_NULL;
+        const int order = (own != EMBED_NULL) ? skeleton_key_order(own, &made[left - 1u]) : -1;
         whole = whole && (order != 0);
         to -= 1u;
         skeleton->keys[to] = (order > 0) ? *own : made[left - 1u];
@@ -207,7 +208,7 @@ static int keys_merged(Reddo2dSkeleton *skeleton, Reddo2dAnimation *animation, c
     }
     // the rest of the keys that stay moves as one
     EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &skeleton->keys[to - kept],
-               .src = &skeleton->keys[animation->first_key], .bytes = kept * sizeof(Reddo2dKey));
+               .src = &skeleton->keys[animation->first_key], .bytes = kept * EMBED_SIZEOF(Reddo2dKey));
     animation->keys += come;
     // an animation with no key has the place 0, as the read of a text gives it
     animation->first_key = (animation->keys != 0u) ? (to - kept) : 0u;
@@ -229,7 +230,8 @@ static int keys_put(const KeysPut *put)
         Reddo2dAnimation *const animation = &skeleton->animations[left - 1u];
         const unsigned int come = put->come[left - 1u];
         from -= come;
-        whole = (statement_sorted(&made[from], come, sizeof(Reddo2dKey), skeleton_key_order, put->args->owner) == 0u) &&
+        whole = (statement_sorted(&made[from], come, EMBED_SIZEOF(Reddo2dKey), skeleton_key_order, put->args->owner) ==
+                 0u) &&
                 whole;
         const unsigned int first = end - (animation->keys + come);
         whole = keys_merged(skeleton, animation, &made[from], come, end) && whole;
@@ -249,7 +251,7 @@ static int keys_put(const KeysPut *put)
 static unsigned int keys_counted(const KeysPut *put, Reddo2dSkeletonCounts *counts)
 {
     unsigned int answer = REDDO2D_READ;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .val = 0, .bytes = sizeof(*counts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .val = 0, .bytes = EMBED_SIZEOF(*counts));
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < put->count); at += 1u)
     {
         Reddo2dSkeletonCounts own;
@@ -280,7 +282,7 @@ static unsigned int keys_pieces_put(KeysPut *put)
     // the tables of the lines of a text under REDDO2D_FILE_BYTES fit an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
         (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), put->args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -307,7 +309,7 @@ static unsigned int keys_pieces_put(KeysPut *put)
     if (answer == REDDO2D_READ)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &skeleton->numbers[skeleton->count.numbers], .src = put->made.numbers,
-                   .bytes = numbers * sizeof(float));
+                   .bytes = numbers * EMBED_SIZEOF(float));
         skeleton->count.numbers += numbers;
         keys_gone_taken(put);
         dopesheet_lines_shifted(skeleton, put->shifts, put->count);
@@ -327,10 +329,10 @@ static unsigned int keys_pieces_begun(const Reddo2dSkeletonCfg *args, const Redd
         return REDDO2D_READ;
     }
     const unsigned int animations = args->skeleton->count.animations;
-    const embed_word each = sizeof(KeyedPiece) + sizeof(DopesheetShift);
+    const embed_word each = EMBED_SIZEOF(KeyedPiece) + EMBED_SIZEOF(DopesheetShift);
     KeyedPiece *const cell = g_platform_guard->temporary_buf_alloc(
-        ((embed_word)count * each) + ((embed_word)animations * sizeof(unsigned int)), args->owner);
-    if (cell == NULL)
+        ((embed_word)count * each) + ((embed_word)animations * EMBED_SIZEOF(unsigned int)), args->owner);
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -342,7 +344,7 @@ static unsigned int keys_pieces_begun(const Reddo2dSkeletonCfg *args, const Redd
                    .keyed = cell,
                    .shifts = shifts,
                    .come = (unsigned int *)(void *)(shifts + count)};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = put.come, .val = 0, .bytes = animations * sizeof(unsigned int));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = put.come, .val = 0, .bytes = animations * EMBED_SIZEOF(unsigned int));
     unsigned int from = 0u;
     int inside = 1;
     for (unsigned int at = 0u; inside && (at < count); at += 1u)
@@ -367,7 +369,7 @@ static unsigned int pieces_lines(const char *text, embed_word bytes)
     {
         const char *const stop =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (embed_word)(end - at));
-        at = (stop != NULL) ? (stop + 1) : end;
+        at = (stop != EMBED_NULL) ? (stop + 1) : end;
         lines += 1u;
     }
     return lines;
@@ -448,7 +450,7 @@ static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2d
         // the statement of the skin is the last line, and the text has a line end before it
         const char *const stop =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = piece->bytes - 1u, .byte = '\n');
-        const embed_word front = (stop != NULL) ? ((embed_word)(stop - text) + 1u) : 0u;
+        const embed_word front = (stop != EMBED_NULL) ? ((embed_word)(stop - text) + 1u) : 0u;
         const unsigned int answer = pieces_lines_put(args, line, 0u, piece->from, front);
         return (answer == REDDO2D_READ)
                    ? pieces_lines_put(args, line + come - 1u, 1u, piece->from + front, piece->bytes - front)
@@ -458,7 +460,7 @@ static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2d
     {
         const char *const stop = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .val = '\n', .bytes = piece->bytes);
         // the first of two lines has a line end
-        const embed_word front = (stop != NULL) ? ((embed_word)(stop - text) + 1u) : piece->bytes;
+        const embed_word front = (stop != EMBED_NULL) ? ((embed_word)(stop - text) + 1u) : piece->bytes;
         return pieces_lines_put(args, line + 1u, 0u, piece->from + front, piece->bytes - front);
     }
     return pieces_lines_put(args, line, piece->out, piece->from, piece->bytes);
@@ -500,8 +502,8 @@ static int pieces_name_found(const Reddo2dSkeletonCfg *args, unsigned int line, 
         low = below ? (middle + 1u) : low;
         high = below ? high : middle;
     }
-    const Reddo2dSkeletonPiece *const piece = (low < args->pieces_count) ? &args->pieces_read[low] : NULL;
-    if ((piece == NULL) || (piece->line != line) || (piece->out != 1u) || (piece->bytes == 0u))
+    const Reddo2dSkeletonPiece *const piece = (low < args->pieces_count) ? &args->pieces_read[low] : EMBED_NULL;
+    if ((piece == EMBED_NULL) || (piece->line != line) || (piece->out != 1u) || (piece->bytes == 0u))
     {
         return 0;
     }
@@ -522,9 +524,9 @@ static int pieces_names_freed(const Reddo2dSkeletonCfg *args)
 {
     Reddo2dSkeleton *const skeleton = args->skeleton;
     const unsigned int count = skeleton->count.names;
-    Reddo2dNameKey *const spare =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * (sizeof(Reddo2dNameKey) + 1u), args->owner);
-    if (spare == NULL)
+    Reddo2dNameKey *const spare = g_platform_guard->temporary_buf_alloc(
+        ((embed_word)count + 1u) * (EMBED_SIZEOF(Reddo2dNameKey) + 1u), args->owner);
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
@@ -565,8 +567,8 @@ unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args)
     Reddo2dSkeleton *const skeleton = args->skeleton;
     const Reddo2dSkeletonPiece *const pieces = args->pieces_read;
     Reddo2dSkeletonPiece *const inside = g_platform_guard->temporary_buf_alloc(
-        ((embed_word)args->pieces_count + 1u) * sizeof(Reddo2dSkeletonPiece), args->owner);
-    if (inside == NULL)
+        ((embed_word)args->pieces_count + 1u) * EMBED_SIZEOF(Reddo2dSkeletonPiece), args->owner);
+    if (inside == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

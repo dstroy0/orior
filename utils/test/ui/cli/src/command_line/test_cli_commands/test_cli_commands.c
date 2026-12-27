@@ -30,7 +30,7 @@ void setUp(void)
 {
     cli_unity_begun();
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
 }
 
@@ -45,7 +45,7 @@ static int list_item(unsigned int list, const char *command, CommandLineItem *it
         command_line_menu_rows(&(MenusCfg){.list = list, .items = s_items, .capacity = ITEMS_MAX});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if ((s_items[at].command != NULL) &&
+        if ((s_items[at].command != EMBED_NULL) &&
             cellul.eq(&(CatenaFinitaCfg){.src = s_items[at].command, .other = command, .cap = POOL_BYTES}))
         {
             *item_out = s_items[at];
@@ -73,8 +73,8 @@ void test_no_menu_lists_a_command_twice(void)
 {
     for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                              .menu = menu, .items = s_items, .capacity = ITEMS_MAX);
+        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
+                                              .items = s_items, .capacity = ITEMS_MAX);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
             for (unsigned int before = 0u; before < at; before += 1u)
@@ -92,8 +92,8 @@ void test_every_command_is_one_word(void)
 {
     for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                              .menu = menu, .items = s_items, .capacity = ITEMS_MAX);
+        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
+                                              .items = s_items, .capacity = ITEMS_MAX);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
             TEST_ASSERT_NULL_MESSAGE(
@@ -113,8 +113,8 @@ void test_no_command_of_a_job_menu_is_a_job_path(void)
         {
             continue;
         }
-        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                              .menu = menu, .items = s_items, .capacity = ITEMS_MAX);
+        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
+                                              .items = s_items, .capacity = ITEMS_MAX);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
             TEST_ASSERT_NULL_MESSAGE(
@@ -129,8 +129,8 @@ void test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_
     unsigned int found = 0u;
     for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                              .menu = menu, .items = s_items, .capacity = ITEMS_MAX);
+        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
+                                              .items = s_items, .capacity = ITEMS_MAX);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
             if (cellul.eq(&(CatenaFinitaCfg){.src = s_items[at].command, .other = "split", .cap = POOL_BYTES}))
@@ -138,8 +138,7 @@ void test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_
                 TEST_ASSERT_EQUAL_STRING("terminal-split", s_items[at].checks);
                 found += 1u;
             }
-            else if (cellul.eq(
-                         &(CatenaFinitaCfg){.src = s_items[at].command, .other = "toggle", .cap = POOL_BYTES}))
+            else if (cellul.eq(&(CatenaFinitaCfg){.src = s_items[at].command, .other = "toggle", .cap = POOL_BYTES}))
             {
                 TEST_ASSERT_EQUAL_STRING("", s_items[at].checks);
                 found += 1u;
@@ -181,9 +180,8 @@ void test_the_preferences_list_the_terminals_folder_and_lines_as_settings(void)
     unsigned int preferences = command_line_menus();
     for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        preferences = cellul.eq(&(CatenaFinitaCfg){.src = menu_title_text(&(MenusCfg){.menu = menu}),
-                                                   .other = "Preferences",
-                                                   .cap = POOL_BYTES})
+        preferences = cellul.eq(&(CatenaFinitaCfg){
+                          .src = menu_title_text(&(MenusCfg){.menu = menu}), .other = "Preferences", .cap = POOL_BYTES})
                           ? menu
                           : preferences;
     }

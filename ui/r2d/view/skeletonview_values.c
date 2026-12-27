@@ -61,7 +61,7 @@ void skeletonview_values_laid(const SkeletonviewCtx *args)
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
     {
-        const int width = (args->shown->values[at] != NULL) ? args->pixels : 0;
+        const int width = (args->shown->values[at] != EMBED_NULL) ? args->pixels : 0;
         const Rect word = laid->words[(at + 1u) / 2u];
         const int second = (at != 0u) && ((at % 2u) == 0u);
         laid->values[at] = (Rect){word.x + (second ? (width + between) : 0), word.y + word.height + gap, width,
@@ -74,7 +74,7 @@ void skeletonview_values_draw(const SkeletonviewCtx *args)
     const R2dSkeletonEditorShown *const shown = args->shown;
     for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
     {
-        if (shown->values[at] == NULL)
+        if (shown->values[at] == EMBED_NULL)
         {
             continue;
         }
@@ -105,7 +105,7 @@ unsigned int skeletonview_values_press(const SkeletonviewCtx *args)
 unsigned int skeletonview_values_dragged(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    if (!EMBED_CALL(r2d_skeleton_value.held, R2dSkeletonEditorCfg, .key = NULL))
+    if (!EMBED_CALL(r2d_skeleton_value.held, R2dSkeletonEditorCfg, .key = EMBED_NULL))
     {
         return WORK_PASSED;
     }

@@ -31,7 +31,8 @@
 #define PREVIEW_JOBS_SHIFT 2u
 
 // the bytes of the picture of a frame at most
-#define PREVIEW_PIXELS ((unsigned long long)REDDO2D_EXPORT_PREVIEW_SIDE * REDDO2D_EXPORT_PREVIEW_SIDE * sizeof(Color))
+#define PREVIEW_PIXELS                                                                                                 \
+    ((unsigned long long)REDDO2D_EXPORT_PREVIEW_SIDE * REDDO2D_EXPORT_PREVIEW_SIDE * EMBED_SIZEOF(Color))
 
 // the least and the most of each side of the area of the frame, and its size at the start, at the scale 100
 #define PREVIEW_LEAST 160
@@ -107,13 +108,13 @@ static void preview_worked(void *context);
 static void preview_woken(void *context)
 {
     (void)context;
-    if (s_preview.woken != NULL)
+    if (s_preview.woken != EMBED_NULL)
     {
         s_preview.woken();
     }
 }
-static RingJob s_preview_work = {preview_worked, NULL};
-static RingJob s_preview_wakes = {preview_woken, NULL};
+static RingJob s_preview_work = {preview_worked, EMBED_NULL};
+static RingJob s_preview_wakes = {preview_woken, EMBED_NULL};
 
 static int preview_job_ran(void *job)
 {
@@ -181,7 +182,7 @@ int r2d_skeleton_export_preview_due(const R2dSkeletonExportPreviewCfg *args)
     }
     PreviewFacts *const next = &s_preview.next;
     // each byte between the facts is 0, as the compare reads the whole record
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = next, .val = 0u, .bytes = sizeof(*next));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = next, .val = 0u, .bytes = EMBED_SIZEOF(*next));
     next->puts = args->puts;
     next->poses = (args->settings_read->export_type == REDDO2D_EXPORT_POSE) ? args->poses : 0ULL;
     next->skin = args->skin;
@@ -189,22 +190,22 @@ int r2d_skeleton_export_preview_due(const R2dSkeletonExportPreviewCfg *args)
     if (next->pins_count != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = next->pins, .src = args->pins_read,
-                   .bytes = next->pins_count * sizeof(unsigned int));
+                   .bytes = next->pins_count * EMBED_SIZEOF(unsigned int));
     }
     next->at = s_preview.at;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = next->name, .src = args->name, .cap = sizeof(next->name));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = next->name, .src = args->name, .cap = EMBED_SIZEOF(next->name));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &next->settings, .src = args->settings_read,
-               .bytes = sizeof(next->settings));
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = next, .other = &s_preview.drawn, .bytes = sizeof(*next)) == 0)
+               .bytes = EMBED_SIZEOF(next->settings));
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = next, .other = &s_preview.drawn, .bytes = EMBED_SIZEOF(*next)) == 0)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_preview.drawn, .src = next, .bytes = sizeof(*next));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_preview.drawn, .src = next, .bytes = EMBED_SIZEOF(*next));
     return 1;
 }
 
-// The frame of the draw from the skeleton `skeleton`, with the current pose `pose` or NULL. Its pixels go into the
-// text that is not on show, and its answer goes into the state
+// The frame of the draw from the skeleton `skeleton`, with the current pose `pose` or EMBED_NULL. Its pixels go into
+// the text that is not on show, and its answer goes into the state
 static void preview_drawn(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
     SkeletonExportPreview *const preview = &s_preview;
@@ -233,7 +234,7 @@ static void preview_worked(void *context)
     (void)context;
     s_preview.answer = REDDO2D_UNREAD;
     s_preview.line = 0u;
-    preview_drawn(&s_preview.copy.skeleton, NULL);
+    preview_drawn(&s_preview.copy.skeleton, EMBED_NULL);
 }
 
 // the frame of the draw that ended put on show, or its refusal
@@ -255,10 +256,10 @@ static void preview_taken(void)
     preview->ready = 0u;
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = preview->path, .cap = PATH_MAX_LEN, .byte = '/');
-    VerbaLinea said = mmgr_line_over(preview->refusal, sizeof(preview->refusal));
+    VerbaLinea said = mmgr_line_over(preview->refusal, EMBED_SIZEOF(preview->refusal));
     EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &preview->sheet,
-               .path = (slash != NULL) ? (slash + 1) : preview->path, .answer = preview->answer, .line = preview->line,
-               .step = preview->step, .text_out = &said);
+               .path = (slash != EMBED_NULL) ? (slash + 1) : preview->path, .answer = preview->answer,
+               .line = preview->line, .step = preview->step, .text_out = &said);
     (void)mmgr_line_finish(&said);
 }
 
@@ -275,7 +276,7 @@ int r2d_skeleton_export_preview_started(const R2dSkeletonExportPreviewCfg *args)
     preview->woken = args->woken;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->path, .src = args->path, .cap = PATH_MAX_LEN);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->folder, .src = args->folder, .cap = PATH_MAX_LEN);
-    if ((args->pose_read != NULL) && (preview->run.export_type == REDDO2D_EXPORT_POSE))
+    if ((args->pose_read != EMBED_NULL) && (preview->run.export_type == REDDO2D_EXPORT_POSE))
     {
         preview_drawn(args->skeleton_read, args->pose_read);
         preview_taken();
@@ -359,7 +360,8 @@ int r2d_skeleton_export_preview_moved(const R2dSkeletonExportPreviewCfg *args)
     // Crop goes in whole units. Its y goes up, and that of the screen goes down
     const double move[2] = {arith_round((double)across), arith_round(-(double)down)};
     double *const crop = args->crop_out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crop, .src = preview->held_crop, .bytes = sizeof(preview->held_crop));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crop, .src = preview->held_crop,
+               .bytes = EMBED_SIZEOF(preview->held_crop));
     if (hold == R2D_SKELETON_EXPORT_PREVIEW_MOVES)
     {
         crop[0] += move[0];
@@ -397,9 +399,9 @@ int r2d_skeleton_export_preview_row(const WindowImageRowCfg *args)
         return 0;
     }
     // each factor widens before its product
-    const unsigned long long from = (((unsigned long long)args->y * sides[0]) + args->x) * sizeof(Color);
+    const unsigned long long from = (((unsigned long long)args->y * sides[0]) + args->x) * EMBED_SIZEOF(Color);
     return platform_text_read(&s_preview.pixels[s_preview.front], from, args->out,
-                              (unsigned long long)args->width * sizeof(Color));
+                              (unsigned long long)args->width * EMBED_SIZEOF(Color));
 }
 
 void r2d_skeleton_export_preview_ended(const R2dSkeletonExportPreviewCfg *args)

@@ -19,7 +19,7 @@
 static const char *const s_skin_keys[KEYED_SKIN_KEYS] = {"bones", "ik", "transform", "path", "physics", "slider"};
 
 // The statement of the `count` words at `words` onto `out`, with `value_word` for the key `key_word` from the word
-// `first` on. A key can stand at each `step` words from there. A `value_word` of NULL takes the key and its value
+// `first` on. A key can stand at each `step` words from there. A `value_word` of EMBED_NULL takes the key and its value
 // out
 static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, unsigned int count, unsigned int first,
                      unsigned int step)
@@ -36,10 +36,10 @@ static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, uns
         }
         const StatementWord value = words[at + 1u];
         // a key out goes with the blanks before it, from the end of the word before it
-        const char *const from = (args->value_word != NULL) ? statement_word_from(args->text, value)
-                                                            : statement_word_end(end, words[at - 1u]);
+        const char *const from = (args->value_word != EMBED_NULL) ? statement_word_from(args->text, value)
+                                                                  : statement_word_end(end, words[at - 1u]);
         (void)mmgr_line_put_n(out, put, (embed_word)(from - put));
-        if (args->value_word != NULL)
+        if (args->value_word != EMBED_NULL)
         {
             mmgr_line_put(out, args->value_word);
         }
@@ -47,7 +47,7 @@ static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, uns
         found = 1;
     }
     (void)mmgr_line_put_n(out, put, (embed_word)(end - put));
-    if (!found && (args->value_word != NULL))
+    if (!found && (args->value_word != EMBED_NULL))
     {
         mmgr_line_ch(out, ' ');
         mmgr_line_put(out, args->key_word);

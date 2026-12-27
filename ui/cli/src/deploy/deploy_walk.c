@@ -48,7 +48,7 @@ EMBED_INLINE const char *walk_path(const DeployWalkCtx *args)
 {
     CliDeployPool *pool = args->pool;
     char path[PATH_MAX_LEN + 2u];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_put(&line, (args->folder[0] != '\0') ? "/" : "");
     mmgr_line_put(&line, args->name);
@@ -69,7 +69,7 @@ static void walk_entry(const EachNameIsFolderCfg *args)
     const char *const path = EMBED_CALL(walk_path, DeployWalkCtx, .run = run, .pool = &run->walk_pool, .folder = folder,
                                         .name = name, .after = "");
     char probe[PATH_MAX_LEN + 4u];
-    VerbaLinea probe_line = {probe, sizeof(probe), 0ULL};
+    VerbaLinea probe_line = {probe, EMBED_SIZEOF(probe), 0ULL};
     mmgr_line_put(&probe_line, path);
     mmgr_line_put(&probe_line, "/x");
     mmgr_line_finish(&probe_line);
@@ -79,11 +79,11 @@ static void walk_entry(const EachNameIsFolderCfg *args)
                          .patterns = run->walk_folder_patterns, .count = run->walk_folder_pattern_count, .path = probe)
             : EMBED_CALL(cli_deploy_patterns_internal.left_out_by, CliDeployPatternsCtx, .run = run,
                          .patterns = run->pattern, .count = run->patterns, .path = path);
-    if (rule != NULL)
+    if (rule != EMBED_NULL)
     {
         CliDeployPairNode *const out = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .run = run,
-                                                  .pool = &run->walk_pool, .size = sizeof(*out));
-        if (out != NULL)
+                                                  .pool = &run->walk_pool, .size = EMBED_SIZEOF(*out));
+        if (out != EMBED_NULL)
         {
             out->pair = (CliDeployPair){EMBED_CALL(walk_path, DeployWalkCtx, .run = run, .pool = &run->pool,
                                                    .folder = folder, .name = name, .after = args->is_folder ? "/" : ""),
@@ -97,8 +97,8 @@ static void walk_entry(const EachNameIsFolderCfg *args)
     if (args->is_folder)
     {
         CliDeployFolder *const below = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .run = run,
-                                                  .pool = &run->walk_pool, .size = sizeof(*below));
-        if (below != NULL)
+                                                  .pool = &run->walk_pool, .size = EMBED_SIZEOF(*below));
+        if (below != EMBED_NULL)
         {
             below->path = path;
             below->below = run->walk_folders;
@@ -107,13 +107,13 @@ static void walk_entry(const EachNameIsFolderCfg *args)
         return;
     }
     CliDeploySentNode *const sent = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .run = run,
-                                               .pool = &run->walk_pool, .size = sizeof(*sent));
-    if (sent != NULL)
+                                               .pool = &run->walk_pool, .size = EMBED_SIZEOF(*sent));
+    if (sent != EMBED_NULL)
     {
         char in_tree[(2u * PATH_MAX_LEN) + 2u];
         char full[(2u * PATH_MAX_LEN) + 2u];
-        VerbaLinea tree_line = {in_tree, sizeof(in_tree), 0ULL};
-        VerbaLinea full_line = {full, sizeof(full), 0ULL};
+        VerbaLinea tree_line = {in_tree, EMBED_SIZEOF(in_tree), 0ULL};
+        VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
         mmgr_line_put(&tree_line, run->walk_from);
         mmgr_line_put(&tree_line, (run->walk_from[0] != '\0') ? "/" : "");
         mmgr_line_put(&tree_line, path);
@@ -147,7 +147,7 @@ void cli_deploy_full(const CliDeployOutIndexCtx *args)
 // the path of the folder sent in the tree, its `.` and empty parts taken out, into args->run->walk_from
 EMBED_INLINE void walk_from(const DeployWalkCtx *args)
 {
-    VerbaLinea line = {args->run->walk_from, sizeof(args->run->walk_from), 0ULL};
+    VerbaLinea line = {args->run->walk_from, EMBED_SIZEOF(args->run->walk_from), 0ULL};
     for (const char *part = args->from; *part != '\0';)
     {
         embed_word length = 0u;
@@ -208,9 +208,9 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     args->run->walk_folder_patterns =
         EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
                    .pool = &args->run->walk_pool,
-                   .size = (unsigned long long)run->patterns * sizeof(args->run->walk_folder_patterns[0]));
+                   .size = (unsigned long long)run->patterns * EMBED_SIZEOF(args->run->walk_folder_patterns[0]));
     args->run->walk_folder_pattern_count = 0u;
-    for (unsigned int at = 0u; (args->run->walk_folder_patterns != NULL) && (at < run->patterns); at += 1u)
+    for (unsigned int at = 0u; (args->run->walk_folder_patterns != EMBED_NULL) && (at < run->patterns); at += 1u)
     {
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = run->pattern[at], .cap = POOL_BYTES});
         if ((length > 0u) && (run->pattern[at][length - 1u] == '/'))
@@ -221,27 +221,27 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     }
     EMBED_CALL(cli_deploy_pool_internal.modes_read, CliDeployPoolCtx, .work = args->work, .run = args->run,
                .pool = &args->run->walk_pool);
-    run->sent = NULL;
+    run->sent = EMBED_NULL;
     run->sents = 0u;
-    run->out = NULL;
+    run->out = EMBED_NULL;
     run->outs = 0u;
-    args->run->walk_sents = NULL;
-    args->run->walk_outs = NULL;
+    args->run->walk_sents = EMBED_NULL;
+    args->run->walk_outs = EMBED_NULL;
     args->run->walk_overflowed = 0;
     args->run->walk_folders =
         EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                   .pool = &args->run->walk_pool, .size = sizeof(*args->run->walk_folders));
-    if (args->run->walk_folders != NULL)
+                   .pool = &args->run->walk_pool, .size = EMBED_SIZEOF(*args->run->walk_folders));
+    if (args->run->walk_folders != EMBED_NULL)
     {
         args->run->walk_folders->path = "";
-        args->run->walk_folders->below = NULL;
+        args->run->walk_folders->below = EMBED_NULL;
     }
-    while (args->run->walk_folders != NULL)
+    while (args->run->walk_folders != EMBED_NULL)
     {
         const char *const folder = args->run->walk_folders->path;
         args->run->walk_folders = args->run->walk_folders->below;
         char full[(2u * PATH_MAX_LEN) + 2u];
-        VerbaLinea line = {full, sizeof(full), 0ULL};
+        VerbaLinea line = {full, EMBED_SIZEOF(full), 0ULL};
         mmgr_line_put(&line, args->run->walk_top);
         mmgr_line_put(&line, (folder[0] != '\0') ? "/" : "");
         mmgr_line_put(&line, folder);
@@ -255,16 +255,16 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         }
     }
     run->sent = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                           .pool = &run->pool, .size = (unsigned long long)run->sents * sizeof(run->sent[0]));
+                           .pool = &run->pool, .size = (unsigned long long)run->sents * EMBED_SIZEOF(run->sent[0]));
     run->out = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                          .pool = &run->pool, .size = (unsigned long long)run->outs * sizeof(run->out[0]));
-    for (unsigned int at = run->sents; (args->run->walk_sents != NULL) && (run->sent != NULL);
+                          .pool = &run->pool, .size = (unsigned long long)run->outs * EMBED_SIZEOF(run->out[0]));
+    for (unsigned int at = run->sents; (args->run->walk_sents != EMBED_NULL) && (run->sent != EMBED_NULL);
          args->run->walk_sents = args->run->walk_sents->before)
     {
         at -= 1u;
         run->sent[at] = args->run->walk_sents->sent;
     }
-    for (unsigned int at = run->outs; (args->run->walk_outs != NULL) && (run->out != NULL);
+    for (unsigned int at = run->outs; (args->run->walk_outs != EMBED_NULL) && (run->out != EMBED_NULL);
          args->run->walk_outs = args->run->walk_outs->before)
     {
         at -= 1u;
@@ -273,9 +273,9 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     const int overflowed = args->run->walk_overflowed || args->run->walk_pool.refused || run->pool.refused;
     args->run->walk_pool.used = 0ULL;
     args->run->walk_pool.refused = 0;
-    args->run->walk_folder_patterns = NULL;
-    args->run->walk_sents = NULL;
-    args->run->walk_outs = NULL;
+    args->run->walk_folder_patterns = EMBED_NULL;
+    args->run->walk_sents = EMBED_NULL;
+    args->run->walk_outs = EMBED_NULL;
     if (overflowed)
     {
         run->sents = 0u;
@@ -287,14 +287,14 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
                                                .count = 1u});
         return 0;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = run->sent, .count = run->sents, .size = sizeof(run->sent[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = run->sent, .count = run->sents, .size = EMBED_SIZEOF(run->sent[0]),
                .order = walk_sent_order);
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = run->out, .count = run->outs, .size = sizeof(run->out[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = run->out, .count = run->outs, .size = EMBED_SIZEOF(run->out[0]),
                .order = walk_out_order);
     for (unsigned int at = 0u; at < run->sents; at += 1u)
     {
         char full[(2u * PATH_MAX_LEN) + 2u];
-        VerbaLinea line = {full, sizeof(full), 0ULL};
+        VerbaLinea line = {full, EMBED_SIZEOF(full), 0ULL};
         EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .work = args->work, .run = args->run,
                    .index = at, .out = &line);
         unsigned long long size = 0ULL;
@@ -303,10 +303,10 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                                                ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                             .size_pointer = &size, .owner = g_deploy_owner)
-                                               : NULL;
-        if (bytes != NULL)
+                                               : EMBED_NULL;
+        if (bytes != EMBED_NULL)
         {
-            VerbaLinea hash = {run->sent[at].hash, sizeof(run->sent[at].hash), 0ULL};
+            VerbaLinea hash = {run->sent[at].hash, EMBED_SIZEOF(run->sent[at].hash), 0ULL};
             EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &hash);
             mmgr_line_finish(&hash);
             g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);

@@ -78,7 +78,8 @@ unsigned int export_triangles_sorted(const Reddo2dExportCfg *args, ExportTriangl
 // fit (export_pack.c)
 unsigned int export_images_of(const Reddo2dExportCfg *args, const Reddo2dAttachment *attachment);
 int export_image_named(const Reddo2dAttachment *attachment, unsigned int index, ExportImage *image);
-// The mesh with the UVs of `attachment`. A linked mesh gives its parent, and a region or a mesh with no UVs gives NULL
+// The mesh with the UVs of `attachment`. A linked mesh gives its parent, and a region or a mesh with no UVs gives
+// EMBED_NULL
 const Reddo2dAttachment *export_mesh_of(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment);
 
 // 1 where a region of `skeleton` leaves out its width or its height, and thus needs its image

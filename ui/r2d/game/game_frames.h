@@ -7,10 +7,10 @@
 #define R2D_GAME_FRAMES_H
 #include "game_editor.h"
 
-// The frames of the instances. First come the game of the last read, NULL for none, with the Transform of each
-// instance in the room and 1 for an active one. Then comes the world of the game that plays, NULL where no game plays.
-// Next comes the row in it of each placement, at a bound of `rows`. Last comes the share of the way from the last step
-// to the next
+// The frames of the instances. First come the game of the last read, EMBED_NULL for none, with the Transform of each
+// instance in the room and 1 for an active one. Then comes the world of the game that plays, EMBED_NULL where no game
+// plays. Next comes the row in it of each placement, at a bound of `rows`. Last comes the share of the way from the
+// last step to the next
 typedef struct
 {
     const Reddo2dGame *game;

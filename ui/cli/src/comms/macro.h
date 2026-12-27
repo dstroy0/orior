@@ -39,9 +39,9 @@ void cli_door_macro_list(const CliDoorMacroCfg *args);
 // the macro `name` forgotten: 1, or 0 with why given where there is none
 int cli_door_macro_forget(const CliDoorMacroCfg *args);
 // The macro `name` sent to every joined host `times` times over, or 1 time where `times` is 0. Each pointer step goes
-// on the hand that `sender` names, or on this machine's name where `sender` is NULL. The call gives 1 with the first
-// step sent, or 0 with why given where there is no such macro or it has no steps. It also gives 0 where a send is on
-// already or the sessions take no request. The replay goes on as the window steps
+// on the hand that `sender` names, or on this machine's name where `sender` is EMBED_NULL. The call gives 1 with the
+// first step sent, or 0 with why given where there is no such macro or it has no steps. It also gives 0 where a send is
+// on already or the sessions take no request. The replay goes on as the window steps
 int cli_door_macro_send(const CliDoorMacroCfg *args);
 // whether a send or a list waits for an answer
 int cli_door_macro_pending(void);

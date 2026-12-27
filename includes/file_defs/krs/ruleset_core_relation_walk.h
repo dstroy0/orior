@@ -131,10 +131,10 @@ struct RulesetCoreRelation
     unsigned int other;
 };
 
-// the files that the walk reads together, and what it reads of them. The schema has its characters, NULL where the
-// files have no schema. The characters of each file follow, each file a span of them. Then come the entries, the marks
-// and stack of the walk, and the relations, each with the capacity that the caller gives. The walk counts a relation
-// past the capacity and does not record it
+// the files that the walk reads together, and what it reads of them. The schema has its characters, EMBED_NULL where
+// the files have no schema. The characters of each file follow, each file a span of them. Then come the entries, the
+// marks and stack of the walk, and the relations, each with the capacity that the caller gives. The walk counts a
+// relation past the capacity and does not record it
 struct RulesetCoreRelations
 {
     RulesetCoreSchema schema;
@@ -163,7 +163,7 @@ CODEGEN_CORE unsigned int ruleset_core_relation_find(const unsigned char *text, 
     const unsigned char *const start = &text[within.first + from];
     const void *const found =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = start, .bytes = within.length - from, .val = character);
-    return (found != NULL) ? (from + (unsigned int)((const unsigned char *)found - start)) : within.length;
+    return (found != EMBED_NULL) ? (from + (unsigned int)((const unsigned char *)found - start)) : within.length;
 }
 
 // part `index` of the span `within`, cut at `character`. Where `character` is a space, a run of it counts as one.

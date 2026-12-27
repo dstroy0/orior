@@ -139,7 +139,7 @@ static int window_shown(X11Wire *wire, X11Id window)
 static void stdin_ended(void)
 {
     char drained[64];
-    while (kernel_read(0, drained, sizeof(drained)) > 0)
+    while (kernel_read(0, drained, EMBED_SIZEOF(drained)) > 0)
     {
     }
 }
@@ -179,11 +179,11 @@ static int mode_keys(X11Wire *wire)
 {
     for (unsigned int keycode = 8u; keycode <= 255u; keycode += 1u)
     {
-        for (unsigned int at = 0u; at < sizeof(s_states) / sizeof(s_states[0]); at += 1u)
+        for (unsigned int at = 0u; at < EMBED_SIZEOF(s_states) / EMBED_SIZEOF(s_states[0]); at += 1u)
         {
             embed_u32 keysym = 0u;
             char text[8];
-            const unsigned int length = x11_key_lookup(wire, keycode, s_states[at], &keysym, text, sizeof(text));
+            const unsigned int length = x11_key_lookup(wire, keycode, s_states[at], &keysym, text, EMBED_SIZEOF(text));
             decimal(keycode);
             put(" ");
             hex_marked(s_states[at]);
@@ -349,12 +349,12 @@ static int mode_calls(X11Wire *wire)
     failed |= !window_shown(wire, window);
     // a property of each format written, then read back whole and in a part too small for it
     static const char s_text[] = "a property of format 8";
-    x11_change_property(wire, window, first, X11_ATOM_STRING, 8u, s_text, sizeof(s_text) - 1u);
+    x11_change_property(wire, window, first, X11_ATOM_STRING, 8u, s_text, EMBED_SIZEOF(s_text) - 1u);
     char read_text[64];
-    X11Property property = {.out = read_text, .capacity = sizeof(read_text)};
+    X11Property property = {.out = read_text, .capacity = EMBED_SIZEOF(read_text)};
     failed |= !x11_get_property(wire, window, first, X11_NONE, &property) || (property.format != 8u) ||
-              (property.type != X11_ATOM_STRING) || (property.bytes != sizeof(s_text) - 1u) ||
-              (memor.cmp(&(MemoriaCfg){.src = read_text, .other = s_text, .bytes = sizeof(s_text) - 1u}) != 0) ||
+              (property.type != X11_ATOM_STRING) || (property.bytes != EMBED_SIZEOF(s_text) - 1u) ||
+              (memor.cmp(&(MemoriaCfg){.src = read_text, .other = s_text, .bytes = EMBED_SIZEOF(s_text) - 1u}) != 0) ||
               (property.after != 0u);
     put("property8 ");
     decimal(property.format);
@@ -366,9 +366,10 @@ static int mode_calls(X11Wire *wire)
     const embed_u32 words[3] = {1u, 0x12345678u, 0xffffffffu};
     x11_change_property(wire, window, first, X11_ATOM_CARDINAL, 32u, words, 3u);
     embed_u32 read_words[3] = {0u, 0u, 0u};
-    property = (X11Property){.out = read_words, .capacity = sizeof(read_words)};
+    property = (X11Property){.out = read_words, .capacity = EMBED_SIZEOF(read_words)};
     failed |= !x11_get_property(wire, window, first, X11_ATOM_CARDINAL, &property) || (property.format != 32u) ||
-              (property.bytes != 12u) || (memor.cmp(&(MemoriaCfg){.src = read_words, .other = words, .bytes = 12u}) != 0);
+              (property.bytes != 12u) ||
+              (memor.cmp(&(MemoriaCfg){.src = read_words, .other = words, .bytes = 12u}) != 0);
     put("property32 ");
     decimal(property.format);
     put(" ");
@@ -555,7 +556,7 @@ static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
                 embed_u32 keysym = 0u;
                 char text[8];
                 const unsigned int length =
-                    x11_key_lookup(wire, event.detail, event.state, &keysym, text, sizeof(text));
+                    x11_key_lookup(wire, event.detail, event.state, &keysym, text, EMBED_SIZEOF(text));
                 put(" keysym ");
                 hex_marked(keysym);
                 put(" text");
@@ -572,7 +573,7 @@ static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
         if (waits[0].revents != 0)
         {
             char drained[64];
-            if (kernel_read(0, drained, sizeof(drained)) <= 0)
+            if (kernel_read(0, drained, EMBED_SIZEOF(drained)) <= 0)
             {
                 return 0;
             }
@@ -615,7 +616,7 @@ int program_main(int count, char **words)
     // x11_wire_test.py reads the window's id and each event as they come, while the program runs
     platform_line_out_every_write();
     X11Wire *const wire = x11_wire_open();
-    if (wire == NULL)
+    if (wire == EMBED_NULL)
     {
         put("open refused");
         ended();

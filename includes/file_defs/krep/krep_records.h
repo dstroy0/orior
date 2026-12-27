@@ -239,7 +239,8 @@ extern "C"
     // together from the rows of the table `table` of the finished .qry at `path`, in the order of their sequences.
     //
     // It goes into `view`, which starts as an empty file of its type, or as the bytes that the row of the base names.
-    // The view then holds the map of the .qry until it frees. Where `name` is NULL, it is the first file of the table.
+    // The view then holds the map of the .qry until it frees. Where `name` is EMBED_NULL, it is the first file of the
+    // table.
     //
     // The result is 1, or 0 with the reason in `error`, which has room for `room`. It is 0 where the call cannot read
     // the .qry, or the table holds no head of the file. It is also 0 where a row does not fit the file that it puts
@@ -266,8 +267,8 @@ extern "C"
     int krep_record_set(KrepFile *file, unsigned int at, const unsigned long long *words, unsigned int count);
 
     // The record at `at` of the order of `file`, into `record`. Its first words, as many as `room` holds, go into
-    // `words`. A room of 0 reads the code and the count alone, and `words` can then be NULL. The result is 1, or 0 past
-    // the last record or where the call cannot read the words
+    // `words`. A room of 0 reads the code and the count alone, and `words` can then be EMBED_NULL. The result is 1, or
+    // 0 past the last record or where the call cannot read the words
     int krep_record_read(const KrepFile *file, unsigned int at, KrepRecord *record, unsigned long long *words,
                          unsigned int room);
 

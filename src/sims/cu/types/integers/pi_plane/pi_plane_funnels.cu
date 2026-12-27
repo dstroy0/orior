@@ -62,7 +62,7 @@ int plane_blind(SimResults *results, const PlaneRings *sizes, unsigned long long
     char path[PLATFORM_PATH_BYTES];
     // the answer has one row for each pair, at max PLANE_BLIND_MAX rows. It goes whole to the run's writer at the end
     char text[(PLANE_BLIND_MAX * PLANE_ANSWER_ROW_BYTES) + 1u];
-    VerbaLinea answer = mmgr_line_over(text, sizeof(text));
+    VerbaLinea answer = mmgr_line_over(text, EMBED_SIZEOF(text));
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
         const embed_word from = (embed_word)(seen + ((first + pair) * block));
@@ -71,7 +71,7 @@ int plane_blind(SimResults *results, const PlaneRings *sizes, unsigned long long
         const int pi_first =
             balanced ? (sides[pair] != 0u) : ((sim_draw(PLANE_KEY ^ 0x424C494E44ULL, first + pair) & 1ULL) == 0ULL);
         char number[24];
-        VerbaLinea number_line = mmgr_line_over(number, sizeof(number));
+        VerbaLinea number_line = mmgr_line_over(number, EMBED_SIZEOF(number));
         mmgr_line_decimal(&number_line, pair + 1u, 1u);
         (void)mmgr_line_finish(&number_line);
         plane_path(path, directory, "/blind_", number, "_A.png");
@@ -311,17 +311,17 @@ static int plane_funnel_picture(const PlaneRings *rings, const unsigned char *bi
     unsigned char *const pixels = (unsigned char *)plane_taken(width * height * 3ULL, 1u, 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = (embed_word)(width * height * 3ULL),
                .val = PLANE_EMPTY_SHADE);
-    unsigned long long *const ones = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
-    unsigned long long *const counted = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
-    unsigned long long *const tinted = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
+    unsigned long long *const ones = (unsigned long long *)plane_taken(width, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const counted = (unsigned long long *)plane_taken(width, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const tinted = (unsigned long long *)plane_taken(width, EMBED_SIZEOF(unsigned long long), 1);
     for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         const unsigned long long size = rings->size[ring];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (embed_word)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (embed_word)width * EMBED_SIZEOF(unsigned long long),
                    .val = 0u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (embed_word)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (embed_word)width * EMBED_SIZEOF(unsigned long long),
                    .val = 0u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = tinted, .bytes = (embed_word)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tinted, .bytes = (embed_word)width * EMBED_SIZEOF(unsigned long long),
                    .val = 0u);
         for (unsigned long long place = 0ULL; place < size; place += 1ULL)
         {
@@ -369,8 +369,9 @@ static void plane_funnel_blocks(SimResults *results, const PlaneRings *rings, co
     const unsigned long long block = plane_ring_total(rings);
     PlaneFunnelMeasurement pi_total = {{0ULL, 0ULL, 0ULL}};
     PlaneFunnelMeasurement *const drawn_total =
-        (PlaneFunnelMeasurement *)plane_taken(draws, sizeof(PlaneFunnelMeasurement), 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = drawn_total, .bytes = draws * sizeof(PlaneFunnelMeasurement), .val = 0u);
+        (PlaneFunnelMeasurement *)plane_taken(draws, EMBED_SIZEOF(PlaneFunnelMeasurement), 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = drawn_total, .bytes = draws * EMBED_SIZEOF(PlaneFunnelMeasurement),
+               .val = 0u);
     // the blocks of one set are at max PLANE_FUNNEL_FRESH_MAX
     unsigned long long reached[PLANE_FUNNEL_READINGS][PLANE_FUNNEL_FRESH_MAX] = {{0ULL}};
     unsigned char *const drawn = (unsigned char *)plane_taken(block, 1u, 1);
@@ -403,7 +404,7 @@ static void plane_funnel_blocks(SimResults *results, const PlaneRings *rings, co
     mmgr_line_put(line, " to ");
     mmgr_line_decimal(line, from + (blocks * block), 1u);
     mmgr_line_ch(line, '\n');
-    unsigned long long *const band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
+    unsigned long long *const band = (unsigned long long *)plane_taken(draws, EMBED_SIZEOF(unsigned long long), 1);
     for (unsigned int type = 0u; type < PLANE_FUNNEL_READINGS; type += 1u)
     {
         for (unsigned int draw = 0u; draw < draws; draw += 1u)

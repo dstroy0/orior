@@ -38,7 +38,7 @@ void skeleton_step_weights_settled(const SkeletonStepCfg *args)
     const unsigned long long line =
         leads ? (args->owns->picks->pick_cursor + 1ULL) : (unsigned long long)args->owns->weights->line;
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = line});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
 }
 
@@ -62,12 +62,13 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
         waits[other] = skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = other});
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = vertices, .src = args->owns->shape->vertex_picks,
-               .bytes = sizeof(vertices));
+               .bytes = EMBED_SIZEOF(vertices));
     unsigned int slots[R2D_SKELETON_WEIGHTS_MESHES];
     int written = args->changed_i32;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_other_names, .src = args->owns->weights_names,
                .bytes = (embed_word)REDDO2D_BOUND_BONES * REDDO2D_CHAIN_BYTES);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slots, .src = args->owns->weights_others->slot, .bytes = sizeof(slots));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slots, .src = args->owns->weights_others->slot,
+               .bytes = EMBED_SIZEOF(slots));
     for (unsigned int other = 0u; other < count; other += 1u)
     {
         if (waits[other])
@@ -77,11 +78,11 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
         const unsigned long long *const own_vertices =
             vertexed ? skeleton_work_weights_vertices(
                            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = slots[other]})
-                     : NULL;
-        if (own_vertices != NULL)
+                     : EMBED_NULL;
+        if (own_vertices != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = own_vertices,
-                       .bytes = sizeof(vertices));
+                       .bytes = EMBED_SIZEOF(vertices));
         }
         args->owns->shape->shape = slots[other] + 1u;
         skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
@@ -104,7 +105,7 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
     }
     args->owns->shape->shape = shape;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = vertices,
-               .bytes = sizeof(vertices));
+               .bytes = EMBED_SIZEOF(vertices));
     skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
     args->owns->weights->picks = picks;
     args->owns->weights->first = first;
@@ -233,7 +234,7 @@ void skeleton_step_weights_tooled(const SkeletonStepCfg *args)
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = tool->kept_item, .src = args->owns->weights->item,
                    .cap = REDDO2D_CHAIN_BYTES);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tool->kept_vertices, .src = args->owns->shape->vertex_picks,
-                   .bytes = sizeof(tool->kept_vertices));
+                   .bytes = EMBED_SIZEOF(tool->kept_vertices));
     }
     if (args->to_u32 != R2D_SKELETON_TOOL_WEIGHTS)
     {
@@ -251,8 +252,8 @@ void skeleton_step_weights_tooled(const SkeletonStepCfg *args)
     {
         return;
     }
-    skeleton_step_bones_cleared_called(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     skeleton_act_vertices_shaped_called(&(SkeletonActCfg){
         .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = editor->key, .line = line}});
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = editor->key, .line_u64 = line});
@@ -262,7 +263,7 @@ void skeleton_step_weights_tooled(const SkeletonStepCfg *args)
             .state = args->state, .one_read = tool->kept_item, .other_read = args->owns->weights->item}))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = tool->kept_vertices,
-                   .bytes = sizeof(tool->kept_vertices));
+                   .bytes = EMBED_SIZEOF(tool->kept_vertices));
         args->owns->weights->picks = tool->kept_picks;
         skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     }
@@ -339,24 +340,25 @@ int skeleton_step_weights_copied_called(const SkeletonStepCfg *args)
         return 0;
     }
     if (!skeleton_read_weighing(&(SkeletonReadCfg){.state = args->state}) ||
-        (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL))
+        (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == EMBED_NULL))
     {
         return skeleton_call_weights_bones_copied(
             &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .every = args->args->every});
     }
     (*args->owns->weights_copies) = WEIGHTS_COPY_VERTICES;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_copied, .src = args->state->weights_table,
-               .bytes = sizeof(Reddo2dEditWeights));
+               .bytes = EMBED_SIZEOF(Reddo2dEditWeights));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_copied_picks, .src = args->state->shape->vertex_picks,
-               .bytes = REDDO2D_EDIT_VERTEX_WORDS * sizeof(unsigned long long));
+               .bytes = REDDO2D_EDIT_VERTEX_WORDS * EMBED_SIZEOF(unsigned long long));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_copied_names, .src = args->owns->weights_names,
                .bytes = (embed_word)REDDO2D_BOUND_BONES * REDDO2D_CHAIN_BYTES);
     skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
-    skeleton_call_toasted(&(SkeletonCallCfg){
-        .state = args->state,
-        .owns = args->owns,
-        .toast = &(R2dSkeletonToast){
-            .action = "Copy", .things = {"Vertices", NULL}, .counts = {args->owns->transforms_order->count, 0u}}});
+    skeleton_call_toasted(
+        &(SkeletonCallCfg){.state = args->state,
+                           .owns = args->owns,
+                           .toast = &(R2dSkeletonToast){.action = "Copy",
+                                                        .things = {"Vertices", EMBED_NULL},
+                                                        .counts = {args->owns->transforms_order->count, 0u}}});
     return 1;
 }
 
@@ -373,11 +375,11 @@ int skeleton_step_weights_pasted_called(const SkeletonStepCfg *args)
         skeleton_call_toasted(&(SkeletonCallCfg){
             .state = args->state,
             .owns = args->owns,
-            .toast = &(R2dSkeletonToast){.action = "Paste", .things = {"Bones", NULL}, .counts = {bones, 0u}}});
+            .toast = &(R2dSkeletonToast){.action = "Paste", .things = {"Bones", EMBED_NULL}, .counts = {bones, 0u}}});
         return bound ? 2 : 1;
     }
     if (!skeleton_read_weighing(&(SkeletonReadCfg){.state = args->state}) ||
-        (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL) ||
+        (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == EMBED_NULL) ||
         ((*args->state->weights_copies) == WEIGHTS_COPY_NONE))
     {
         return 0;
@@ -392,7 +394,7 @@ int skeleton_step_weights_pasted_called(const SkeletonStepCfg *args)
     skeleton_call_toasted(&(SkeletonCallCfg){.state = args->state,
                                              .owns = args->owns,
                                              .toast = &(R2dSkeletonToast){.action = "Paste",
-                                                                          .things = {"Vertices", NULL},
+                                                                          .things = {"Vertices", EMBED_NULL},
                                                                           .counts = {pasted ? vertices : 0u, 0u}}});
     return pasted ? 2 : 1;
 }
@@ -458,14 +460,14 @@ void skeleton_step_weights_tool_shown(const SkeletonStepCfg *args)
     args->shown_out_out->picks = args->state->weights->picks;
     args->shown_out_out->stroke = tool->stroke;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->shown_out_out->press, .src = tool->press,
-               .bytes = sizeof(args->shown_out_out->press));
-    args->shown_out_out->table = weighs ? args->table : NULL;
-    args->shown_out_out->bone_at = weighs ? args->owns->weights_bone_at : NULL;
+               .bytes = EMBED_SIZEOF(args->shown_out_out->press));
+    args->shown_out_out->table = weighs ? args->table : EMBED_NULL;
+    args->shown_out_out->bone_at = weighs ? args->owns->weights_bone_at : EMBED_NULL;
     const R2dSkeletonEditorCfg *const pointer = skeleton_read_bone_pointer(&(SkeletonReadCfg){.state = args->state});
     const int strokes = tool->stroke == WEIGHTS_STROKE_MOVED;
-    args->shown_out_out->pointing = strokes || (pointer != NULL);
-    args->shown_out_out->pointer[0] = strokes ? tool->last[0] : ((pointer != NULL) ? pointer->x : 0.0f);
-    args->shown_out_out->pointer[1] = strokes ? tool->last[1] : ((pointer != NULL) ? pointer->y : 0.0f);
+    args->shown_out_out->pointing = strokes || (pointer != EMBED_NULL);
+    args->shown_out_out->pointer[0] = strokes ? tool->last[0] : ((pointer != EMBED_NULL) ? pointer->x : 0.0f);
+    args->shown_out_out->pointer[1] = strokes ? tool->last[1] : ((pointer != EMBED_NULL) ? pointer->y : 0.0f);
 }
 
 int skeleton_step_weights_bind_turned(const SkeletonStepCfg *args)
@@ -486,7 +488,7 @@ int skeleton_step_weights_bind_turned(const SkeletonStepCfg *args)
     if (weights->ready)
     {
         // the selection is the attachment, and each bone comes from a press
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = weights->bound, .val = 0, .bytes = sizeof(weights->bound));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = weights->bound, .val = 0, .bytes = EMBED_SIZEOF(weights->bound));
     }
     weights->mode =
         weights->ready ? R2D_SKELETON_WEIGHTS_BONES : (bones ? R2D_SKELETON_WEIGHTS_MESH : R2D_SKELETON_WEIGHTS_IDLE);
@@ -645,7 +647,7 @@ int skeleton_step_weights_pressed_called(const SkeletonStepCfg *args)
             .state = args->state,
             .owns = args->owns,
             .toast = &(R2dSkeletonToast){
-                .action = "Weld", .things = {"Vertices", NULL}, .counts = {(*args->owns->weights_welds), 0u}}});
+                .action = "Weld", .things = {"Vertices", EMBED_NULL}, .counts = {(*args->owns->weights_welds), 0u}}});
         return welded;
     }
     skeleton_act_vertices_shaped_called(
@@ -676,7 +678,7 @@ static R2dSkeletonWeightsRow weights_row_merged(const SkeletonStepCfg *args, uns
         const unsigned long long *const vertices =
             skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other});
         const Reddo2dEditWeights *const table = &args->state->weights_others->cell[other];
-        for (unsigned int own = 0u; (vertices != NULL) && (own < table->bones); own += 1u)
+        for (unsigned int own = 0u; (vertices != EMBED_NULL) && (own < table->bones); own += 1u)
         {
             if (args->state->weights_others->place[other][own] != (bone + 1u))
             {
@@ -734,7 +736,8 @@ R2dSkeletonWeightsShown skeleton_step_weights_shown(const SkeletonStepCfg *args)
                                      .weld = weights->weld,
                                      .slider = weights->slider,
                                      .pruned = weights->pruned};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.sliders, .src = weights->sliders, .bytes = sizeof(shown.sliders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.sliders, .src = weights->sliders,
+               .bytes = EMBED_SIZEOF(shown.sliders));
     shown.sliders[R2D_SKELETON_WEIGHTS_WEIGHT] =
         skeleton_call_weights_slider_weight(&(SkeletonCallCfg){.state = args->state});
     skeleton_step_weights_tool_shown(

@@ -22,15 +22,15 @@
 #define FILES_PACKAGE ".zip"
 
 // The whole path of the file `path`, a whole path or one from the top of the tree, into `full`. A path that does not
-// end in `end` takes it, and NULL adds nothing. 1, or 0 where the path does not fit
+// end in `end` takes it, and EMBED_NULL adds nothing. 1, or 0 where the path does not fit
 static int files_full(const R2d *r2d, const char *path, const char *end, char *full)
 {
     char joined[PATH_MAX_LEN];
     char named[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = path, .joined = joined);
-    VerbaLinea line = mmgr_line_over(named, sizeof(named));
+    VerbaLinea line = mmgr_line_over(named, EMBED_SIZEOF(named));
     mmgr_line_put(&line, joined);
-    mmgr_line_put(&line, ((end != NULL) && !r2d_path_ends(joined, end)) ? end : "");
+    mmgr_line_put(&line, ((end != EMBED_NULL) && !r2d_path_ends(joined, end)) ? end : "");
     return (joined[0] != '\0') && (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = named, .full = full,
                       .capacity = PATH_MAX_LEN);
@@ -40,7 +40,7 @@ static int files_full(const R2d *r2d, const char *path, const char *end, char *f
 static int files_refused(R2d *r2d, const char *id, const char *path)
 {
     char text[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){"path"},
@@ -58,9 +58,9 @@ static int files_started(R2d *r2d, const char *full)
     char folder[PATH_MAX_LEN];
     char joined[PATH_MAX_LEN];
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     const int topped = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = r2d->root,
-                                  .full = top, .capacity = sizeof(top));
+                                  .full = top, .capacity = EMBED_SIZEOF(top));
     EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = topped ? top : r2d->root, .path = full,
                .relative_out = relative);
     // a path of a mount begins with its mark, and a path outside the tree is whole or climbs out
@@ -96,7 +96,7 @@ static int files_made(const R2dCfg *args)
         return 0;
     }
     char text[LABEL_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "skeleton skeleton\nx -256\ny -256\nsize 512 512\nfps ");
     mmgr_line_decimal(&line, EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_FPS), 1u);
     mmgr_line_put(&line, "\nbone root\nskin default\nend\n");
@@ -132,7 +132,7 @@ static int files_saved_as(const R2dCfg *args)
     {
         return 0;
     }
-    if (files_full(r2d, r2d->path, NULL, own) &&
+    if (files_full(r2d, r2d->path, EMBED_NULL, own) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = full, .cap = PATH_MAX_LEN))
     {
         return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = R2D_COMMAND_SAVE);
@@ -151,7 +151,7 @@ static int files_saved_as(const R2dCfg *args)
     {
         return 0;
     }
-    if (r2d->system != NULL)
+    if (r2d->system != EMBED_NULL)
     {
         EMBED_CALL(system_table.close, SystemCfg, .system = r2d->system);
     }
@@ -162,7 +162,7 @@ static int files_opened(const R2dCfg *args)
 {
     char full[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
-    const int there = files_full(args->r2d, args->words[0], NULL, full) && platform_file_size(full, &size) &&
+    const int there = files_full(args->r2d, args->words[0], EMBED_NULL, full) && platform_file_size(full, &size) &&
                       (r2d_path_ends(full, FILES_SKELETON) || r2d_path_ends(full, FILES_GAME));
     return there ? files_started(args->r2d, full)
                  : files_refused(args->r2d, "window-notice.cannot-open-file", args->words[0]);
@@ -183,7 +183,7 @@ static int files_packaged(const R2dCfg *args)
         return 0;
     }
     char own[PATH_MAX_LEN];
-    if (!files_full(r2d, r2d->path, NULL, own))
+    if (!files_full(r2d, r2d->path, EMBED_NULL, own))
     {
         return files_refused(r2d, "r2d.file-not-written", full);
     }
@@ -193,10 +193,10 @@ static int files_packaged(const R2dCfg *args)
     const int rooted = package.answer == REDDO2D_RANGE;
     char text[(2u * PATH_MAX_LEN) + ERR_MSG_MAX_LEN];
     char count[LABEL_MAX_LEN];
-    VerbaLinea counted = mmgr_line_over(count, sizeof(count));
+    VerbaLinea counted = mmgr_line_over(count, EMBED_SIZEOF(count));
     mmgr_line_decimal(&counted, package.count, 1u);
     (void)mmgr_line_finish(&counted);
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = package.answer);
     command_line_message_put(
         &(MessageCfg){.id = made ? "r2d.packaged" : (rooted ? "r2d.package-rooted" : "r2d.package-refused"),
@@ -212,7 +212,7 @@ static int files_packaged(const R2dCfg *args)
     }
     EMBED_CALL(r2d_said, R2dCfg, .text = text);
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = text,
-               .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(text)),
+               .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(text)),
                .type = R2D_CONSOLE_LOG);
     return 1;
 }
@@ -229,7 +229,7 @@ static const FilesCommand s_files_commands[] = {{R2D_COMMAND_NEW, PICK_SAVE, fil
                                                 {R2D_COMMAND_OPEN, PICK_FILE, files_opened},
                                                 {R2D_COMMAND_SAVE_AS, PICK_SAVE, files_saved_as},
                                                 {R2D_COMMAND_PACKAGE, PICK_SAVE, files_packaged}};
-#define FILES_COMMANDS (sizeof(s_files_commands) / sizeof(s_files_commands[0]))
+#define FILES_COMMANDS (EMBED_SIZEOF(s_files_commands) / EMBED_SIZEOF(s_files_commands[0]))
 
 int r2d_files_run(const R2dCfg *args)
 {

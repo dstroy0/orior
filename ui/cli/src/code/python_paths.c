@@ -205,7 +205,7 @@ EMBED_INLINE Values cli_loop(const PythonPathsCtx *args)
         return EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py, .expr = expr);
     }
     char dotted[NAME_MAX_LEN];
-    VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
+    VerbaLinea line = {dotted, EMBED_SIZEOF(dotted), 0ULL};
     const int named = EMBED_CALL(cli_python_paths_expr_internal.py_dot, CliPythonPathsExprCtx, .py = args->py,
                                  .expr = one->left, .out = &line);
     mmgr_line_finish(&line);

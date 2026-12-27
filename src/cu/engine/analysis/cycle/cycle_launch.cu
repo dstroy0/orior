@@ -13,40 +13,41 @@
 
 extern "C" long cycle_key_load(const EngineKeyLayout *layout, CycleKey **key_out, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return CYCLE_ERROR;
     }
-    if (!CYCLE_CHECK((layout != NULL) && (key_out != NULL), layout, error, ENGINE_ERROR_REQUEST) ||
-        !CYCLE_CHECK((layout->term_table != NULL) && (layout->weights != NULL) && (layout->terms != 0u), layout, error,
-                     ENGINE_ERROR_REQUEST))
+    if (!CYCLE_CHECK((layout != EMBED_NULL) && (key_out != EMBED_NULL), layout, error, ENGINE_ERROR_REQUEST) ||
+        !CYCLE_CHECK((layout->term_table != EMBED_NULL) && (layout->weights != EMBED_NULL) && (layout->terms != 0u),
+                     layout, error, ENGINE_ERROR_REQUEST))
     {
         return CYCLE_ERROR;
     }
-    *key_out = NULL;
+    *key_out = EMBED_NULL;
     // The key is a resource that the caller gives back with cycle_key_release. It lasts past this call, and no call
     // below the caller holds that life: the persistent tier
-    CycleKey *const key = (CycleKey *)platform_cell_taken(sizeof(CycleKey), CYCLE_KEY_PLACE, PLATFORM_TIER_PERSISTENT);
-    int ok = CYCLE_CHECK(key != NULL, key_out, error, ENGINE_ERROR_RESOURCE);
+    CycleKey *const key =
+        (CycleKey *)platform_cell_taken(EMBED_SIZEOF(CycleKey), CYCLE_KEY_PLACE, PLATFORM_TIER_PERSISTENT);
+    int ok = CYCLE_CHECK(key != EMBED_NULL, key_out, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = sizeof(CycleKey), .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = EMBED_SIZEOF(CycleKey), .val = 0u);
     }
     // The terms and the weights of the key are persistent cells of the pool of the device. The key holds them from its
     // load to its release, across every run. The weights hold one word past their count, every byte 0 at the take
-    void *cell = NULL;
-    const unsigned long long term_bytes = (unsigned long long)layout->terms * sizeof(DeviceTerm);
+    void *cell = EMBED_NULL;
+    const unsigned long long term_bytes = (unsigned long long)layout->terms * EMBED_SIZEOF(DeviceTerm);
     ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(term_bytes, CYCLE_KEY_PLACE, &cell) &&
                                tessera_job_crossed_into(cell, layout->term_table, term_bytes),
                            layout, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
-    key->device_terms = (ok != 0) ? (DeviceTerm *)cell : NULL;
-    ok = ok &&
-         CYCLE_CHECK(tessera_job_persistent_taken((layout->weight_count + 1ULL) * sizeof(unsigned int), CYCLE_KEY_PLACE,
-                                                  &cell) &&
-                         tessera_job_crossed_into(cell, layout->weights, layout->weight_count * sizeof(unsigned int)),
-                     layout, error, ENGINE_ERROR_RESOURCE);
-    key->device_weights = (ok != 0) ? (unsigned int *)cell : NULL;
+    key->device_terms = (ok != 0) ? (DeviceTerm *)cell : EMBED_NULL;
+    ok = ok && CYCLE_CHECK(tessera_job_persistent_taken((layout->weight_count + 1ULL) * EMBED_SIZEOF(unsigned int),
+                                                        CYCLE_KEY_PLACE, &cell) &&
+                               tessera_job_crossed_into(cell, layout->weights,
+                                                        layout->weight_count * EMBED_SIZEOF(unsigned int)),
+                           layout, error, ENGINE_ERROR_RESOURCE);
+    key->device_weights = (ok != 0) ? (unsigned int *)cell : EMBED_NULL;
     if (ok == 0)
     {
         cycle_key_release(key);
@@ -66,11 +67,11 @@ extern "C" long cycle_key_load(const EngineKeyLayout *layout, CycleKey **key_out
 
 extern "C" void cycle_key_release(CycleKey *key)
 {
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return;
     }
-    // the persistent cells go back newest first, and tessera_job_given passes over a NULL cell
+    // the persistent cells go back newest first, and tessera_job_given passes over an EMBED_NULL cell
     tessera_job_given(key->device_weights, CYCLE_KEY_PLACE);
     tessera_job_given(key->device_terms, CYCLE_KEY_PLACE);
     platform_cell_released(key, CYCLE_KEY_PLACE);
@@ -78,14 +79,14 @@ extern "C" void cycle_key_release(CycleKey *key)
 
 extern "C" unsigned int cycle_key_scratch_limbs(const CycleKey *key)
 {
-    return (key != NULL) ? key->planes : 0u;
+    return (key != EMBED_NULL) ? key->planes : 0u;
 }
 
 extern "C" unsigned long long cycle_key_bytes(const EngineKeyLayout *layout)
 {
     // the terms, and the weights with a word more than their count
-    return platform_cell_bytes((unsigned long long)layout->terms * sizeof(DeviceTerm)) +
-           platform_cell_bytes((layout->weight_count + 1ULL) * sizeof(unsigned int));
+    return platform_cell_bytes((unsigned long long)layout->terms * EMBED_SIZEOF(DeviceTerm)) +
+           platform_cell_bytes((layout->weight_count + 1ULL) * EMBED_SIZEOF(unsigned int));
 }
 
 extern "C" unsigned long long cycle_run_bytes(const EngineKeyLayout *layout, const Atom *extent,
@@ -96,9 +97,9 @@ extern "C" unsigned long long cycle_run_bytes(const EngineKeyLayout *layout, con
     const unsigned long long folds =
         extent->depth + extent->height + extent->width +
         (2ULL * ((unsigned long long)layout->range[0] + layout->range[1] + layout->range[2]));
-    return platform_cell_bytes(total * layout->planes * sizeof(unsigned int)) +
-           platform_cell_bytes(count * sizeof(const unsigned short *)) +
-           platform_cell_bytes(folds * sizeof(unsigned long long));
+    return platform_cell_bytes(total * layout->planes * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(count * EMBED_SIZEOF(const unsigned short *)) +
+           platform_cell_bytes(folds * EMBED_SIZEOF(unsigned long long));
 }
 
 // The stack that a launch grew, given back once its work ends. A launch of a frame past the stack of the platform
@@ -189,13 +190,13 @@ template <unsigned int WIDE> static int cycle_launch(CycleLaunch launch, EngineE
 
 extern "C" long cycle_run(const CycleRunRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!CYCLE_CHECK((request->key != NULL) && (request->atoms != NULL) && (request->count != 0ULL) &&
-                         (request->device_out != NULL),
+    if (!CYCLE_CHECK((request->key != EMBED_NULL) && (request->atoms != EMBED_NULL) && (request->count != 0ULL) &&
+                         (request->device_out != EMBED_NULL),
                      request, error, ENGINE_ERROR_REQUEST) ||
         !CYCLE_CHECK(((unsigned long long)request->limbs * 32ULL) >= request->key->bits, &request->limbs, error,
                      ENGINE_ERROR_REQUEST))
@@ -211,8 +212,8 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     for (unsigned long long atom = 0ULL; atom < request->count; atom += 1ULL)
     {
         const Atom *const each = &request->atoms[atom];
-        if (!CYCLE_CHECK((each->lanes != NULL) && (each->depth == extent->depth) && (each->height == extent->height) &&
-                             (each->width == extent->width),
+        if (!CYCLE_CHECK((each->lanes != EMBED_NULL) && (each->depth == extent->depth) &&
+                             (each->height == extent->height) && (each->width == extent->width),
                          each, error, ENGINE_ERROR_REQUEST))
         {
             return CYCLE_ERROR;
@@ -238,28 +239,30 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     // back last first before it returns, after the sweep that reads them ends
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, CYCLE_KEY_PLACE);
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     const unsigned long long scratch_words = total * request->key->planes;
-    int ok = CYCLE_CHECK(tessera_job_cells_room(&cells, scratch_words * sizeof(unsigned int), &cell), request, error,
-                         ENGINE_ERROR_RESOURCE);
+    int ok = CYCLE_CHECK(tessera_job_cells_room(&cells, scratch_words * EMBED_SIZEOF(unsigned int), &cell), request,
+                         error, ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the words of the scratch
     unsigned int *const device_scratch = (unsigned int *)cell;
     // the table of lanes on the host, ephemeral work that the run crosses in and gives back
     const unsigned short **const table = (const unsigned short **)platform_cell_taken(
-        (unsigned long long)request->count * sizeof(const unsigned short *), CYCLE_KEY_PLACE, PLATFORM_TIER_TEMPORARY);
-    ok = ok && CYCLE_CHECK(table != NULL, request, error, ENGINE_ERROR_RESOURCE);
+        (unsigned long long)request->count * EMBED_SIZEOF(const unsigned short *), CYCLE_KEY_PLACE,
+        PLATFORM_TIER_TEMPORARY);
+    ok = ok && CYCLE_CHECK(table != EMBED_NULL, request, error, ENGINE_ERROR_RESOURCE);
     for (embed_word atom = 0u; (ok != 0) && (atom < (embed_word)request->count); atom += 1u)
     {
         table[atom] = request->atoms[atom].lanes;
     }
-    ok = ok && CYCLE_CHECK(tessera_job_cells_in(&cells, table, request->count * sizeof(const unsigned short *), &cell),
-                           request, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         CYCLE_CHECK(tessera_job_cells_in(&cells, table, request->count * EMBED_SIZEOF(const unsigned short *), &cell),
+                     request, error, ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the table of the addresses of the lanes
     const unsigned short *const *const device_table = (const unsigned short *const *)cell;
     platform_cell_released(table, CYCLE_KEY_PLACE);
 
     CycleLaunch launch;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &launch, .bytes = sizeof(launch), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &launch, .bytes = EMBED_SIZEOF(launch), .val = 0u);
     launch.extent[0] = extent->depth;
     launch.extent[1] = extent->height;
     launch.extent[2] = extent->width;
@@ -275,7 +278,7 @@ extern "C" long cycle_run(const CycleRunRequest *request)
         fold_count += launch.extent[axis] + (2ULL * launch.range[axis]);
     }
     PlatformArray folds;
-    platform_array_begun(&folds, sizeof(unsigned long long), CYCLE_KEY_PLACE, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&folds, EMBED_SIZEOF(unsigned long long), CYCLE_KEY_PLACE, PLATFORM_TIER_TEMPORARY);
     ok = ok && CYCLE_CHECK(platform_array_counted(&folds, fold_count), request, error, ENGINE_ERROR_RESOURCE);
     unsigned long long fold_at = 0ULL;
     for (unsigned int axis = 0u; (ok != 0) && (axis < 3u); axis += 1u)
@@ -291,8 +294,9 @@ extern "C" long cycle_run(const CycleRunRequest *request)
             fold_at += 1ULL;
         }
     }
-    ok = ok && CYCLE_CHECK(tessera_job_cells_in(&cells, folds.cell, folds.count * sizeof(unsigned long long), &cell),
-                           request, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         CYCLE_CHECK(tessera_job_cells_in(&cells, folds.cell, folds.count * EMBED_SIZEOF(unsigned long long), &cell),
+                     request, error, ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the folds that crossed into it
     const unsigned long long *const device_folds = (const unsigned long long *)cell;
     platform_array_ended(&folds);

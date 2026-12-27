@@ -14,11 +14,11 @@
 // Stand-ins take a server's capabilities, the document's text and the file's, and the tree's spans. They also take the
 // server that owns a file, its references, its requests and their answer, and the pool's next temporary cell
 
-// the server's capabilities, the document's text, NULL for none, and the file's text, NULL for none
+// the server's capabilities, the document's text, EMBED_NULL for none, and the file's text, EMBED_NULL for none
 static const char *s_capabilities;
 static const char *s_document;
 static const char *s_file;
-// whether the spans' read fails, whether the file goes as slices, the server that owns it, NULL for none
+// whether the spans' read fails, whether the file goes as slices, the server that owns it, EMBED_NULL for none
 static int s_spans_failed;
 static int s_sliced;
 static Lsp *s_owner;
@@ -31,9 +31,9 @@ static int s_temporary_refused;
 
 static const char *capabilities_given(const LspSizeTypeCfg *args)
 {
-    const unsigned long long size = (s_capabilities != NULL) ? CLI_UNITY_LENGTH(s_capabilities) : 0ULL;
+    const unsigned long long size = (s_capabilities != EMBED_NULL) ? CLI_UNITY_LENGTH(s_capabilities) : 0ULL;
     *args->size = size;
-    if ((args->out != NULL) && (args->capacity > size))
+    if ((args->out != EMBED_NULL) && (args->capacity > size))
     {
         memor.cpy(&(MemoriaCfg){.dst = args->out, .src = s_capabilities, .bytes = size});
         args->out[size] = '\0';
@@ -45,7 +45,7 @@ static const LspSizeTypeNs s_test_size_type = {.capabilities = capabilities_give
 
 static int text_each_given(const DocumentKeyCfg *args)
 {
-    if (s_document == NULL)
+    if (s_document == EMBED_NULL)
     {
         return 0;
     }
@@ -73,9 +73,9 @@ static const SymbolsPathTextSizeContextErrMsgFromSymbolPositionNs s_test_spans =
 
 static char *text_alloc_given(const ServersPathSizeTypeCtx *args)
 {
-    if (s_file == NULL)
+    if (s_file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_file);
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_servers_owner);
@@ -124,7 +124,7 @@ static int request_given(const ServersErrMsgCtx *args)
     {
         return 0;
     }
-    *args->answer = (LspAnswer){NULL, s_answer, CLI_UNITY_LENGTH(s_answer), 0};
+    *args->answer = (LspAnswer){EMBED_NULL, s_answer, CLI_UNITY_LENGTH(s_answer), 0};
     return 1;
 }
 
@@ -160,7 +160,7 @@ static void *temporary_given(embed_word size, const CellOwner *owner)
     if (s_temporary_refused)
     {
         s_temporary_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return g_platform_guard->temporary_buf_alloc(size, owner);
 }
@@ -197,9 +197,9 @@ void setUp(void)
     cli_unity_begun();
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
-    s_capabilities = NULL;
-    s_document = NULL;
-    s_file = NULL;
+    s_capabilities = EMBED_NULL;
+    s_document = EMBED_NULL;
+    s_file = EMBED_NULL;
     s_spans_failed = 0;
     s_sliced = 0;
     s_owner = s_server;
@@ -223,7 +223,7 @@ static const char s_capable[] =
 // whether the server can `name`, `inner` within it where given
 static int capable(const char *name, const char *inner)
 {
-    return (inner == NULL)
+    return (inner == EMBED_NULL)
                ? servers_capable(&(ServersServerCtx){.server = s_server, .name = name})
                : servers_capable_true(&(ServersServerCtx){.server = s_server, .name = name, .inner = inner});
 }
@@ -231,10 +231,10 @@ static int capable(const char *name, const char *inner)
 void test_a_server_can_what_its_capabilities_name_and_not_what_they_set_null_or_false(void)
 {
     s_capabilities = s_capable;
-    TEST_ASSERT_TRUE(capable("inlayHintProvider", NULL));
-    TEST_ASSERT_FALSE(capable("nothing", NULL));
-    TEST_ASSERT_FALSE(capable("off", NULL));
-    TEST_ASSERT_FALSE(capable("missing", NULL));
+    TEST_ASSERT_TRUE(capable("inlayHintProvider", EMBED_NULL));
+    TEST_ASSERT_FALSE(capable("nothing", EMBED_NULL));
+    TEST_ASSERT_FALSE(capable("off", EMBED_NULL));
+    TEST_ASSERT_FALSE(capable("missing", EMBED_NULL));
     TEST_ASSERT_TRUE(capable("renameProvider", "prepareProvider"));
     TEST_ASSERT_FALSE(capable("renameProvider", "other"));
     // the commands it runs, which a list of no names does not hold
@@ -245,7 +245,7 @@ void test_a_server_can_what_its_capabilities_name_and_not_what_they_set_null_or_
     // a cell the pool refuses can nothing
     s_capabilities = s_capable;
     s_temporary_refused = 1;
-    TEST_ASSERT_FALSE(capable("inlayHintProvider", NULL));
+    TEST_ASSERT_FALSE(capable("inlayHintProvider", EMBED_NULL));
 }
 
 static char s_spans[256];
@@ -253,9 +253,9 @@ static char s_spans[256];
 // the spans of the selection from 1:2 to 1:5 of the view under `key`, written into s_spans: whether the read worked
 static int selected(const char *key)
 {
-    VerbaLinea out = {s_spans, sizeof(s_spans), 0ULL};
+    VerbaLinea out = {s_spans, EMBED_SIZEOF(s_spans), 0ULL};
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int done = servers_selection(&(ServersPathErrMsgOutCtx){
         .path = "a.c", .key = key, .from = {1u, 2u}, .to = {1u, 5u}, .out = &out, .err_msg = &err_msg});
     (void)mmgr_line_finish(&out);
@@ -270,17 +270,17 @@ void test_the_spans_of_a_selection_come_from_the_view_or_else_the_file(void)
     TEST_ASSERT_EQUAL_STRING("[[{\"line\":1,\"col\":2},{\"line\":1,\"col\":5}],[{\"line\":0,\"col\":0},"
                              "{\"line\":3,\"col\":0}]]",
                              s_spans);
-    s_document = NULL;
+    s_document = EMBED_NULL;
     s_file = "int a;\n";
     TEST_ASSERT_TRUE(selected("view"));
-    TEST_ASSERT_TRUE(selected(NULL));
+    TEST_ASSERT_TRUE(selected(EMBED_NULL));
     // no text gives no span, and a read of the spans that fails says so
-    s_file = NULL;
-    TEST_ASSERT_TRUE(selected(NULL));
+    s_file = EMBED_NULL;
+    TEST_ASSERT_TRUE(selected(EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("[]", s_spans);
     s_file = "int a;\n";
     s_spans_failed = 1;
-    TEST_ASSERT_FALSE(selected(NULL));
+    TEST_ASSERT_FALSE(selected(EMBED_NULL));
 }
 
 // The hints that the server gives, each its line, column, text, type and spaces, one after another
@@ -289,7 +289,7 @@ static unsigned int s_hints;
 
 static void hinted(const HintedCfg *args)
 {
-    VerbaLinea line = {s_hinted, sizeof(s_hinted), CLI_UNITY_LENGTH(s_hinted)};
+    VerbaLinea line = {s_hinted, EMBED_SIZEOF(s_hinted), CLI_UNITY_LENGTH(s_hinted)};
     mmgr_line_decimal(&line, args->line, 1u);
     mmgr_line_ch(&line, ':');
     mmgr_line_decimal(&line, args->col, 1u);
@@ -318,7 +318,7 @@ void test_the_hints_a_server_gives_are_its_labels_at_their_places_with_their_typ
     s_sliced = 1;
     TEST_ASSERT_FALSE(hints());
     s_sliced = 0;
-    s_owner = NULL;
+    s_owner = EMBED_NULL;
     TEST_ASSERT_FALSE(hints());
     s_owner = s_server;
     s_capabilities = "{}";

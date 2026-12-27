@@ -41,8 +41,8 @@ static int probe_descend(int depth)
 {
     volatile char page[4096];
     page[0] = (char)depth;
-    page[sizeof(page) - 1u] = page[0];
-    return probe_descend(depth + 1) + page[sizeof(page) - 1u];
+    page[EMBED_SIZEOF(page) - 1u] = page[0];
+    return probe_descend(depth + 1) + page[EMBED_SIZEOF(page) - 1u];
 }
 
 static void probe_pause_second(void)
@@ -58,7 +58,7 @@ int program_main(int count, char **arguments)
         (count > 2))
     {
         // Explicit cast narrows the code of the exit, which the probe names below 256
-        return (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL);
+        return (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL);
     }
     if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "write",
                     .ci = EMBED_FALSE)) &&
@@ -87,12 +87,12 @@ int program_main(int count, char **arguments)
         // more than any pipe buffers, written a piece at a time: an interface that does not read a pipe as it is
         // written blocks the probe here
         char piece[4096];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = piece, .bytes = sizeof(piece), .val = 'x');
-        unsigned long left =
-            (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = piece, .bytes = EMBED_SIZEOF(piece), .val = 'x');
+        unsigned long left = (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2],
+                                                       .end = EMBED_NULL, .base = 10);
         while (left != 0UL)
         {
-            const embed_word now = (left < sizeof(piece)) ? (embed_word)left : sizeof(piece);
+            const embed_word now = (left < EMBED_SIZEOF(piece)) ? (embed_word)left : EMBED_SIZEOF(piece);
             {
                 VerbaLinea *const output_line = platform_line_out();
                 (void)mmgr_line_put_n(output_line, (const char *)(piece), (embed_word)(1u) * (embed_word)(now));

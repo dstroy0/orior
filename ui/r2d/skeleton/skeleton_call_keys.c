@@ -84,7 +84,7 @@ int skeleton_call_graph_grabbed_called(const SkeletonCallCfg *args)
     EMBED_CALL(r2d_skeleton_curve_drag.anchored, R2dSkeletonCurveDragCfg, .rows = args->state->graph->graph,
                .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
                .key_count = args->state->graph->graph_key_count, .at = args->args_read->at, .take_read = take,
-               .twins_read = (args->args_read->copies != 0) ? args->owns->twins : NULL, .drag_out = drag);
+               .twins_read = (args->args_read->copies != 0) ? args->owns->twins : EMBED_NULL, .drag_out = drag);
     drag->held = drag->count != 0u;
     return drag->held;
 }
@@ -145,7 +145,7 @@ int skeleton_call_take_filled(const SkeletonCallCfg *args)
                                           .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length);
     take->count = (count != REDDO2D_NONE) ? count : 0u;
     take->wrapped = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = EMBED_SIZEOF(take->carried));
     return count != REDDO2D_NONE;
 }
 

@@ -118,18 +118,18 @@ static const SettingWords s_packing_words = SETTING_LIST(s_packings);
 
 // the rows of a table, each with the member of the record that it fills
 #define SETTING_AT(form_, formats_, name_, member_)                                                                    \
-    {.name = (name_), .form = (form_), .formats = (formats_), .place = offsetof(Reddo2dExportSettings, member_)}
+    {.name = (name_), .form = (form_), .formats = (formats_), .place = EMBED_OFFSETOF(Reddo2dExportSettings, member_)}
 #define SETTING_TEXT_AT(formats_, name_, member_, room_)                                                               \
     {.name = (name_),                                                                                                  \
      .form = SETTING_TEXT,                                                                                             \
      .formats = (formats_),                                                                                            \
-     .place = offsetof(Reddo2dExportSettings, member_),                                                                \
+     .place = EMBED_OFFSETOF(Reddo2dExportSettings, member_),                                                          \
      .room = (room_)}
 #define SETTING_WORD_AT(formats_, name_, member_, words_)                                                              \
     {.name = (name_),                                                                                                  \
      .form = SETTING_WORD,                                                                                             \
      .formats = (formats_),                                                                                            \
-     .place = offsetof(Reddo2dExportSettings, member_),                                                                \
+     .place = EMBED_OFFSETOF(Reddo2dExportSettings, member_),                                                          \
      .words = &(words_)}
 
 static const SettingRow s_rows[] = {
@@ -171,7 +171,7 @@ static const SettingRow s_rows[] = {
     {.name = "version",
      .form = SETTING_VERSION,
      .formats = SETTING_BIT(REDDO2D_FORMAT_JSON),
-     .place = offsetof(Reddo2dExportSettings, version),
+     .place = EMBED_OFFSETOF(Reddo2dExportSettings, version),
      .words = &s_version_words},
     // Spine reads this member only between the version and the output
     SETTING_AT(SETTING_TRUTH, SETTING_BIT(REDDO2D_FORMAT_JSON), "all", every),
@@ -201,20 +201,20 @@ static const SettingTable s_table = {s_rows, SPINE_ROWS(s_rows)};
 
 // the rows of the packer, which each format that packs has
 #define PACKER_AT(form_, name_, member_)                                                                               \
-    {.name = (name_), .form = (form_), .formats = SETTING_EVERY, .place = offsetof(Reddo2dPackSettings, member_)}
+    {.name = (name_), .form = (form_), .formats = SETTING_EVERY, .place = EMBED_OFFSETOF(Reddo2dPackSettings, member_)}
 #define PACKER_WORD_AT(name_, member_, words_)                                                                         \
     {.name = (name_),                                                                                                  \
      .form = SETTING_WORD,                                                                                             \
      .formats = SETTING_EVERY,                                                                                         \
-     .place = offsetof(Reddo2dPackSettings, member_),                                                                  \
+     .place = EMBED_OFFSETOF(Reddo2dPackSettings, member_),                                                            \
      .words = &(words_)}
 #define PACKER_LIST_AT(form_, name_, member_, count_, words_)                                                          \
     {.name = (name_),                                                                                                  \
      .form = (form_),                                                                                                  \
      .formats = SETTING_EVERY,                                                                                         \
-     .place = offsetof(Reddo2dPackSettings, member_),                                                                  \
+     .place = EMBED_OFFSETOF(Reddo2dPackSettings, member_),                                                            \
      .room = REDDO2D_SETTING_BYTES,                                                                                    \
-     .count_place = offsetof(Reddo2dPackSettings, count_),                                                             \
+     .count_place = EMBED_OFFSETOF(Reddo2dPackSettings, count_),                                                       \
      .words = (words_)}
 
 static const SettingRow s_packer_rows[] = {
@@ -236,8 +236,8 @@ static const SettingRow s_packer_rows[] = {
     PACKER_AT(SETTING_TRUTH, "premultiplyAlpha", premultiply),
     PACKER_AT(SETTING_TRUTH, "bleed", bleed),
     PACKER_AT(SETTING_NUMBER, "bleedIterations", bleed_steps),
-    PACKER_LIST_AT(SETTING_NUMBERS, "scale", scales, scales_count, NULL),
-    PACKER_LIST_AT(SETTING_TEXTS, "scaleSuffix", suffixes, suffixes_count, NULL),
+    PACKER_LIST_AT(SETTING_NUMBERS, "scale", scales, scales_count, EMBED_NULL),
+    PACKER_LIST_AT(SETTING_TEXTS, "scaleSuffix", suffixes, suffixes_count, EMBED_NULL),
     PACKER_LIST_AT(SETTING_WORDS, "scaleResampling", resamplings, resamplings_count, &s_resampling_words),
     PACKER_AT(SETTING_NUMBER, "paddingX", padding[0]),
     PACKER_AT(SETTING_NUMBER, "paddingY", padding[1]),
@@ -251,7 +251,7 @@ static const SettingRow s_packer_rows[] = {
     {.name = "atlasExtension",
      .form = SETTING_TEXT,
      .formats = SETTING_EVERY,
-     .place = offsetof(Reddo2dPackSettings, atlas_extension),
+     .place = EMBED_OFFSETOF(Reddo2dPackSettings, atlas_extension),
      .room = REDDO2D_SETTING_BYTES},
     PACKER_AT(SETTING_TRUTH, "combineSubdirectories", combine_folders),
     PACKER_AT(SETTING_TRUTH, "flattenPaths", flatten_paths),
@@ -268,13 +268,13 @@ static const SettingRow s_packer_rows[] = {
     {.name = "separator",
      .form = SETTING_TEXT,
      .formats = SETTING_EVERY,
-     .place = offsetof(Reddo2dPackSettings, separator),
+     .place = EMBED_OFFSETOF(Reddo2dPackSettings, separator),
      .room = REDDO2D_SETTING_BYTES,
      .read_alone = 1u},
     {.name = "ignore",
      .form = SETTING_TRUTH,
      .formats = SETTING_EVERY,
-     .place = offsetof(Reddo2dPackSettings, ignore),
+     .place = EMBED_OFFSETOF(Reddo2dPackSettings, ignore),
      .read_alone = 1u},
 };
 static const SettingTable s_packer_table = {s_packer_rows, SPINE_ROWS(s_packer_rows)};
@@ -360,7 +360,7 @@ static unsigned int setting_word_read(SpineImport *import, unsigned int node, co
                                       unsigned int count, unsigned int *place)
 {
     char word[SETTING_WORD_BYTES];
-    const unsigned int answer = spine_text(import, node, NULL, SPINE_TEXT, word, SETTING_WORD_BYTES);
+    const unsigned int answer = spine_text(import, node, EMBED_NULL, SPINE_TEXT, word, SETTING_WORD_BYTES);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -382,7 +382,7 @@ static unsigned int setting_version_read(SpineImport *import, unsigned int node,
                                          unsigned int *place)
 {
     char word[SETTING_WORD_BYTES];
-    const unsigned int answer = spine_text(import, node, NULL, SPINE_TEXT, word, SETTING_WORD_BYTES);
+    const unsigned int answer = spine_text(import, node, EMBED_NULL, SPINE_TEXT, word, SETTING_WORD_BYTES);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -398,7 +398,7 @@ static unsigned int setting_version_read(SpineImport *import, unsigned int node,
             return REDDO2D_READ;
         }
     }
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const double number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word, .end = &end);
     const double newest = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = words->words[0], .end = &end);
     *place = 0u;
@@ -432,7 +432,7 @@ static unsigned int setting_color_read(SpineImport *import, unsigned int node, C
         return answer;
     }
     char digits[SETTING_WORD_BYTES];
-    const unsigned int answer = spine_text(import, node, NULL, SPINE_TEXT, digits, SETTING_WORD_BYTES);
+    const unsigned int answer = spine_text(import, node, EMBED_NULL, SPINE_TEXT, digits, SETTING_WORD_BYTES);
     // a text of the cell is shorter than the cell
     const unsigned int length =
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = digits, .cap = SETTING_WORD_BYTES);
@@ -470,12 +470,12 @@ static unsigned int setting_list_read(SpineImport *import, unsigned int node, co
     {
         if (row->form == SETTING_NUMBERS)
         {
-            answer = spine_number(import, element, NULL, (double *)place + at);
+            answer = spine_number(import, element, EMBED_NULL, (double *)place + at);
         }
         else if (row->form == SETTING_TEXTS)
         {
-            answer =
-                spine_text(import, element, NULL, SPINE_TEXT, (char *)place + ((embed_word)at * row->room), row->room);
+            answer = spine_text(import, element, EMBED_NULL, SPINE_TEXT, (char *)place + ((embed_word)at * row->room),
+                                row->room);
         }
         else
         {
@@ -508,14 +508,14 @@ static unsigned int setting_rows_read(SpineImport *import, unsigned int object, 
         switch (row->form)
         {
         case SETTING_NUMBER:
-            answer = spine_number(import, node, NULL, (double *)place);
+            answer = spine_number(import, node, EMBED_NULL, (double *)place);
             break;
         case SETTING_TRUTH:
-            answer = spine_truth(import, node, NULL, &truth);
+            answer = spine_truth(import, node, EMBED_NULL, &truth);
             *(unsigned int *)place = truth ? 1u : 0u;
             break;
         case SETTING_TEXT:
-            answer = spine_text(import, node, NULL, SPINE_TEXT, (char *)place, row->room);
+            answer = spine_text(import, node, EMBED_NULL, SPINE_TEXT, (char *)place, row->room);
             break;
         case SETTING_WORD:
             answer = setting_word_read(import, node, row->words->words, row->words->count, (unsigned int *)place);
@@ -541,7 +541,7 @@ static unsigned int setting_rows_read(SpineImport *import, unsigned int object, 
 // The settings of the JSON of `import` into those of `args`. The answer is REDDO2D_READ, or a refusal
 static unsigned int setting_file_read(const Reddo2dExportSettingsCfg *args, SpineImport *import)
 {
-    if (args->packer != NULL)
+    if (args->packer != EMBED_NULL)
     {
         // the rows of the packer hold no packer
         unsigned int none = 0u;
@@ -580,8 +580,8 @@ static unsigned int setting_json_read(const Reddo2dExportSettingsCfg *args)
     const unsigned int bound = cfg_json_tokens_counted(args->text, args->length);
     // the tokens are no more than the bytes of the file, and so their bytes fit a size
     CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc(((embed_word)bound * sizeof(CfgJsonToken)) + 8u, args->owner);
-    if (tokens == NULL)
+        g_platform_guard->temporary_buf_alloc(((embed_word)bound * EMBED_SIZEOF(CfgJsonToken)) + 8u, args->owner);
+    if (tokens == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -590,7 +590,7 @@ static unsigned int setting_json_read(const Reddo2dExportSettingsCfg *args)
     if (cfg_json_parse_metadata(args->text, args->length, tokens, bound, &parsed))
     {
         SpineImport import;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &import, .val = 0u, .bytes = sizeof(import));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &import, .val = 0u, .bytes = EMBED_SIZEOF(import));
         import.text = args->text;
         import.tokens = tokens;
         answer = (tokens[0].type == CFG_JSON_OBJECT) ? setting_file_read(args, &import) : REDDO2D_MARKUP;
@@ -625,8 +625,8 @@ static unsigned int setting_text_read(const Reddo2dExportSettingsCfg *args)
     platform_text_begun(&json, 2ULL * SETTING_FILE_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     answer = EMBED_CALL(reddo2d_json_minimal.put, Reddo2dJsonMinimalCfg, .text = args->text, .length = args->length,
                         .text_out = &json, .line_out = args->line_out);
-    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
-    answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (bytes == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         Reddo2dExportSettingsCfg read = *args;
@@ -642,7 +642,7 @@ static unsigned int setting_text_read(const Reddo2dExportSettingsCfg *args)
 unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
 {
     Reddo2dExportSettingsCfg read = *args;
-    read.packer = NULL;
+    read.packer = EMBED_NULL;
     return setting_text_read(&read);
 }
 
@@ -675,7 +675,7 @@ static void setting_list_put(SpineWrite *write, const SettingRow *row, const uns
     spine_write_opened(write, row->name, '[');
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        spine_write_member(write, NULL, 0u);
+        spine_write_member(write, EMBED_NULL, 0u);
         if (row->form == SETTING_NUMBERS)
         {
             spine_write_number(write, ((const double *)place)[at]);
@@ -771,7 +771,7 @@ unsigned int reddo2d_export_settings_written(const Reddo2dExportSettingsCfg *arg
     const Reddo2dExportSettings *const settings = args->settings_read;
     const unsigned long long size = platform_text_size(args->text_out);
     SpineWrite write = {.out = &args->text_out->line, .first = 1, .pretty = 1};
-    spine_write_opened(&write, NULL, '{');
+    spine_write_opened(&write, EMBED_NULL, '{');
     setting_member(&write, "class");
     setting_quoted(&write,
                    EMBED_CALL(reddo2d_export_settings_class, Reddo2dExportSettingsCfg, .format = settings->format),
@@ -797,7 +797,7 @@ unsigned int reddo2d_export_settings_packer_written(const Reddo2dExportSettingsC
 {
     const unsigned long long size = platform_text_size(args->text_out);
     SpineWrite write = {.out = &args->text_out->line, .first = 1, .pretty = 1};
-    spine_write_opened(&write, NULL, '{');
+    spine_write_opened(&write, EMBED_NULL, '{');
     setting_rows_put(&write, &s_packer_table, REDDO2D_FORMAT_JSON, args->packer);
     return setting_file_closed(args, &write, size);
 }

@@ -63,7 +63,7 @@ void skeleton_work_favor_based(const SkeletonWorkCfg *args)
     FavorSlider *const favor = args->owns->favor;
     favor->count = EMBED_CALL(r2d_skeleton_favor_keys.keyed, R2dSkeletonFavorKeysCfg, .rows = args->state->graph->graph,
                               .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
-                              .store = args->state->graph_store->held ? &args->state->graph_store->curves : NULL,
+                              .store = args->state->graph_store->held ? &args->state->graph_store->curves : EMBED_NULL,
                               .mode = favor->mode, .keys_out = favor->keys, .owner = g_skeleton_owner);
     favor->place = 0.0f;
     favor->based = favor->count != 0u;
@@ -135,7 +135,7 @@ unsigned int skeleton_work_sheet_places_found(const SkeletonWorkCfg *args)
     unsigned int scratch[R2D_SKELETON_EDITOR_EXPANDED];
     if (count > 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = args->places_out, .bytes = sizeof(unsigned int),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = args->places_out, .bytes = EMBED_SIZEOF(unsigned int),
                          .scratch = scratch, .count = count, .order = r2d_skeleton_sorted.line_order);
     }
     return count;

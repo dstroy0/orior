@@ -25,7 +25,7 @@ typedef struct
 EMBED_INLINE int cli_entry_include(const CatalogListsCtx *args)
 {
     const int included = args->walk->folders ? args->is_folder
-                                             : (!args->is_folder && (args->walk->filter != NULL) &&
+                                             : (!args->is_folder && (args->walk->filter != EMBED_NULL) &&
                                                 EMBED_CALL(args->walk->filter, NameCfg, .name = args->name));
     return included && (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) < NAME_MAX_LEN);
 }
@@ -67,7 +67,7 @@ void cli_catalog_entries(const CliCatalogFolderCtx *args)
 {
     CliEntries *entries = args->entries;
     g_platform_guard->buf_release(entries->name, g_catalog_owner);
-    entries->name = NULL;
+    entries->name = EMBED_NULL;
     entries->count = 0u;
     entries->capacity = 0u;
     CliEntryWalk walk = {entries, args->folders, args->filter, 0u};
@@ -83,22 +83,22 @@ void cli_catalog_entries(const CliCatalogFolderCtx *args)
 
 int cli_catalog_names_capacity(const CliCatalogNamesCtx *args)
 {
-    if ((args->names->name == NULL) && (args->max <= CLI_CATALOG_ENTRIES_MAX))
+    if ((args->names->name == EMBED_NULL) && (args->max <= CLI_CATALOG_ENTRIES_MAX))
     {
         args->names->name = g_platform_guard->temporary_buf_alloc(
             (unsigned long long)CLI_CATALOG_ENTRIES_MAX * NAME_MAX_LEN, g_catalog_owner);
-        args->names->capacity = (args->names->name != NULL) ? CLI_CATALOG_ENTRIES_MAX : 0u;
+        args->names->capacity = (args->names->name != EMBED_NULL) ? CLI_CATALOG_ENTRIES_MAX : 0u;
     }
     return args->max <= args->names->capacity;
 }
 
 int cli_catalog_paths_capacity(const CliCatalogMaxCtx *args)
 {
-    if ((args->paths->path == NULL) && (args->max <= CLI_CATALOG_ENTRIES_MAX))
+    if ((args->paths->path == EMBED_NULL) && (args->max <= CLI_CATALOG_ENTRIES_MAX))
     {
         args->paths->path = g_platform_guard->temporary_buf_alloc(
             (unsigned long long)CLI_CATALOG_ENTRIES_MAX * PATH_MAX_LEN, g_catalog_owner);
-        args->paths->capacity = (args->paths->path != NULL) ? CLI_CATALOG_ENTRIES_MAX : 0u;
+        args->paths->capacity = (args->paths->path != EMBED_NULL) ? CLI_CATALOG_ENTRIES_MAX : 0u;
     }
     return args->max <= args->paths->capacity;
 }

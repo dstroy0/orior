@@ -114,7 +114,7 @@ static embed_u32 fitness_magnitude(const embed_u16 *const index)
 /** @brief The spec of one word of a template: a fixed word, a restricted set, or fully open. */
 typedef struct
 {
-    const embed_u16 *candidate; /**< The allowed indices, or NULL for the whole wordlist [BORROWS]. */
+    const embed_u16 *candidate; /**< The allowed indices, or EMBED_NULL for the whole wordlist [BORROWS]. */
     embed_u16 count;            /**< How many; 1 is a known word, WORDLIST_SIZE is fully open. */
 } WordSpec;
 
@@ -153,7 +153,7 @@ static void recurse(const embed_u32 depth, embed_u16 *const index, const WordSpe
     const WordSpec *const here = &spec[depth];
     for (embed_u16 choice = 0u; choice < here->count; ++choice)
     {
-        index[depth] = (here->candidate != NULL) ? here->candidate[choice] : choice;
+        index[depth] = (here->candidate != EMBED_NULL) ? here->candidate[choice] : choice;
         recurse(depth + 1u, index, spec, counters);
     }
 }
@@ -229,7 +229,7 @@ static void enumerate_flat(const WordSpec *const spec, Counters *const counters)
     {
         for (embed_u32 at = 0u; at < MNEMONIC_WORDS; ++at)
         {
-            index[at] = (spec[at].candidate != NULL) ? spec[at].candidate[choice[at]] : choice[at];
+            index[at] = (spec[at].candidate != EMBED_NULL) ? spec[at].candidate[choice[at]] : choice[at];
         }
         ++counters->leaves;
         if (fitness_magnitude(index) != 0u)
@@ -322,7 +322,7 @@ int program_main(int word_count, char **words)
     // exactly that. A middle word is all entropy, and the checksum is whatever SHA-256 makes of it.
     {
         template_from(spec, known);
-        spec[5].candidate = NULL;
+        spec[5].candidate = EMBED_NULL;
         spec[5].count = WORDLIST_SIZE;
         good = grade_template("one middle word open", spec, 2048u) && good;
     }
@@ -332,7 +332,7 @@ int program_main(int word_count, char **words)
     // value fits. A separate check below asserts that exact invariant.
     {
         template_from(spec, known);
-        spec[11].candidate = NULL;
+        spec[11].candidate = EMBED_NULL;
         spec[11].count = WORDLIST_SIZE;
         good = grade_template("last word open", spec, 2048u) && good;
     }
@@ -340,9 +340,9 @@ int program_main(int word_count, char **words)
     // Two words open: 2048^2 leaves, survivors a draw around 2048^2/16.
     {
         template_from(spec, known);
-        spec[3].candidate = NULL;
+        spec[3].candidate = EMBED_NULL;
         spec[3].count = WORDLIST_SIZE;
-        spec[8].candidate = NULL;
+        spec[8].candidate = EMBED_NULL;
         spec[8].count = WORDLIST_SIZE;
         good = grade_template("two words open", spec, 2048ULL * 2048ULL) && good;
     }
@@ -364,7 +364,7 @@ int program_main(int word_count, char **words)
     // grades the claim, and does not merely average it.
     {
         template_from(spec, known);
-        spec[11].candidate = NULL;
+        spec[11].candidate = EMBED_NULL;
         spec[11].count = WORDLIST_SIZE;
         embed_u16 index[MNEMONIC_WORDS];
         Counters counters = {0u, 0u};
@@ -523,9 +523,9 @@ int program_main(int word_count, char **words)
     }
     {
         template_from(spec, known);
-        spec[3].candidate = NULL;
+        spec[3].candidate = EMBED_NULL;
         spec[3].count = WORDLIST_SIZE;
-        spec[8].candidate = NULL;
+        spec[8].candidate = EMBED_NULL;
         spec[8].count = WORDLIST_SIZE;
 
         embed_u16 index[MNEMONIC_WORDS];

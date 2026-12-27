@@ -20,7 +20,7 @@ typedef struct IpcServeErrorCfg IpcServeErrorCfg;
 #define IPC_ENTRIES (1u << IPC_ENTRIES_SHIFT)
 #define IPC_LISTENS 32u
 // the bytes of the places of the rings of the joined processes, their part of the block of rings
-#define INTERFACE_JOINED_RING_BYTES ((unsigned long long)IPC_JOINED * IPC_ENTRIES * sizeof(EmbedTicketRingSlot))
+#define INTERFACE_JOINED_RING_BYTES ((unsigned long long)IPC_JOINED * IPC_ENTRIES * EMBED_SIZEOF(EmbedTicketRingSlot))
 #define IPC_SERVE_ANSWER (ERR_MSG_MAX_LEN + NAME_MAX_LEN + 8u)
 
 // A joined process's place, a cell of the cellblock from its join to the end of its last thread. That is where it is

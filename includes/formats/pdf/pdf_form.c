@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pdf_form.c: a page copied as a form, for another PDF to hold. The form has the content of the page. Its matrix takes the box of the page to the unit square, as an image has it. Each object that the form reaches goes after it with
-// a new number. The bytes of a stream go as they stand in the file, thus a font and an image stay exact
+// pdf_form.c: a page copied as a form, for another PDF to hold. The form has the content of the page. Its matrix takes
+// the box of the page to the unit square, as an image has it. Each object that the form reaches goes after it with a
+// new number. The bytes of a stream go as they stand in the file, thus a font and an image stay exact
 #include "pdf_internal.h"
 
-// The copy of a page. It holds the document and the caller's request. `given` has the place of each object in the list `row`, counted from 1. It is 0 for an object that the form does not reach. The list grows as the copy goes along it
+// The copy of a page. It holds the document and the caller's request. `given` has the place of each object in the list
+// `row`, counted from 1. It is 0 for an object that the form does not reach. The list grows as the copy goes along it
 typedef struct
 {
     PdfDocument *document;
@@ -17,7 +19,7 @@ typedef struct
 // `length` bytes of `bytes` put into the text of the copy
 static void copy_bytes(const PdfCopy *copy, const unsigned char *bytes, unsigned long long length)
 {
-    if (copy->args->out != NULL)
+    if (copy->args->out != EMBED_NULL)
     {
         // the bytes of a file go in as they are, each a char of the text
         (void)mmgr_line_put_n(copy->args->out, (const char *)(const void *)bytes, length);
@@ -26,7 +28,7 @@ static void copy_bytes(const PdfCopy *copy, const unsigned char *bytes, unsigned
 
 static void copy_put(const PdfCopy *copy, const char *text)
 {
-    if (copy->args->out != NULL)
+    if (copy->args->out != EMBED_NULL)
     {
         mmgr_line_put(copy->args->out, text);
     }
@@ -34,7 +36,7 @@ static void copy_put(const PdfCopy *copy, const char *text)
 
 static void copy_whole(const PdfCopy *copy, unsigned long long value)
 {
-    if (copy->args->out != NULL)
+    if (copy->args->out != EMBED_NULL)
     {
         mmgr_line_decimal(copy->args->out, value, 1u);
     }
@@ -49,7 +51,7 @@ static void copy_number(const PdfCopy *copy, float value)
     copy_put(copy, (parts < 0LL) ? " -" : " ");
     copy_whole(copy, size / 1000000000ULL);
     copy_put(copy, ".");
-    if (copy->args->out != NULL)
+    if (copy->args->out != EMBED_NULL)
     {
         mmgr_line_decimal(copy->args->out, size % 1000000000ULL, 9u);
     }
@@ -77,7 +79,7 @@ static unsigned int copy_given(PdfCopy *copy, long long number)
 static void copy_value(PdfCopy *copy, PdfValue value)
 {
     PdfValue token;
-    if (value.bytes == NULL)
+    if (value.bytes == EMBED_NULL)
     {
         copy_put(copy, " null");
         return;
@@ -112,7 +114,7 @@ static void copy_stream(const PdfCopy *copy, const unsigned char *bytes, unsigne
 // the object `number` begun in the text of the copy, which the caller notes
 static void copy_begun(const PdfCopy *copy, unsigned int number)
 {
-    if (copy->args->out != NULL)
+    if (copy->args->out != EMBED_NULL)
     {
         copy->args->begun(copy->args->context, number);
     }
@@ -123,7 +125,7 @@ static void copy_object(PdfCopy *copy, unsigned int number)
 {
     PdfDocument *const document = copy->document;
     const PdfValue value = pdf_object(document, number);
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!pdf_stream_found(document, value, &bytes, &size))
     {
@@ -161,7 +163,7 @@ static int copy_page(PdfCopy *copy, const PdfPage *page)
     const float tall = page->box[3] - page->box[1];
     const float unit[6] = {1.0f / wide, 0.0f, 0.0f, 1.0f / tall, -page->box[0] / wide, -page->box[1] / tall};
     float matrix[6];
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     PdfDocument *const document = copy->document;
     pdf_matrix_joined(unit, s_turns[page->turn], matrix);
@@ -186,7 +188,7 @@ static int copy_page(PdfCopy *copy, const PdfPage *page)
     copy_put(copy, " ] /Resources");
     copy_value(copy, page->resources);
     const PdfValue group = pdf_key_raw(document, page->dictionary, "Group");
-    if (group.bytes != NULL)
+    if (group.bytes != EMBED_NULL)
     {
         copy_put(copy, " /Group");
         copy_value(copy, group);
@@ -196,7 +198,7 @@ static int copy_page(PdfCopy *copy, const PdfPage *page)
     for (unsigned int key = 0u; single && (key < 2u); key += 1u)
     {
         const PdfValue value = pdf_key_raw(document, contents, s_keys[key]);
-        if (value.bytes != NULL)
+        if (value.bytes != EMBED_NULL)
         {
             copy_put(copy, s_puts[key]);
             copy_value(copy, value);
@@ -215,7 +217,7 @@ unsigned int pdf_form(const PdfCfg *args)
     PdfDocument document;
     PdfPage page;
     unsigned int answer = pdf_opened(&document, args);
-    if (document.cell == NULL)
+    if (document.cell == EMBED_NULL)
     {
         return answer;
     }
@@ -223,12 +225,12 @@ unsigned int pdf_form(const PdfCfg *args)
     *args->objects = 0u;
     if (answer == PDF_READ)
     {
-        const unsigned long long bytes = (unsigned long long)document.places * sizeof(unsigned int);
+        const unsigned long long bytes = (unsigned long long)document.places * EMBED_SIZEOF(unsigned int);
         PdfCopy copy = {.document = &document, .args = args};
         copy.given = pdf_taken(&document, bytes);
         copy.row = pdf_taken(&document, bytes);
         pdf_stays(&document);
-        if ((copy.given != NULL) && (copy.row != NULL))
+        if ((copy.given != EMBED_NULL) && (copy.row != EMBED_NULL))
         {
             memor.set(&(MemoriaCfg){.dst = copy.given, .val = 0, .bytes = bytes});
             answer = copy_page(&copy, &page) ? PDF_READ : PDF_UNREAD;

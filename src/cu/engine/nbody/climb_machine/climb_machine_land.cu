@@ -280,7 +280,7 @@ PLATFORM_DEVICE_KERNEL(machine_row_kernel, const unsigned int *labels, const int
     }
     const unsigned int first = row * geometry.width;
     const unsigned int end = first + geometry.width;
-    unsigned int resident = (offsets != NULL) ? offsets[row] : 0u;
+    unsigned int resident = (offsets != EMBED_NULL) ? offsets[row] : 0u;
     unsigned int runs = 0u;
     unsigned int voxel = first;
     while (voxel < end)
@@ -297,7 +297,7 @@ PLATFORM_DEVICE_KERNEL(machine_row_kernel, const unsigned int *labels, const int
         {
             continue;
         }
-        if (offsets != NULL)
+        if (offsets != EMBED_NULL)
         {
             run_start[resident] = start;
             run_length[resident] = voxel - start;
@@ -306,7 +306,7 @@ PLATFORM_DEVICE_KERNEL(machine_row_kernel, const unsigned int *labels, const int
         }
         runs += 1u;
     }
-    if (offsets == NULL)
+    if (offsets == EMBED_NULL)
     {
         counts[row] = runs;
     }
@@ -357,7 +357,7 @@ int machine_cell_taken(void **cell, unsigned long long bytes)
 void machine_cell_given(void **cell)
 {
     tessera_job_given(*cell, CLIMB_MACHINE_PLACE);
-    *cell = NULL;
+    *cell = EMBED_NULL;
 }
 
 PLATFORM_DEVICE_KERNEL(machine_filled_kernel, unsigned int *words, unsigned long long count, unsigned int value)
@@ -374,7 +374,7 @@ PLATFORM_DEVICE_KERNEL(machine_filled_kernel, unsigned int *words, unsigned long
 
 int machine_filled(void *cell, unsigned long long words, unsigned int value)
 {
-    if ((words == 0ULL) || (cell == NULL))
+    if ((words == 0ULL) || (cell == EMBED_NULL))
     {
         return (words == 0ULL) ? 1 : 0;
     }
@@ -391,5 +391,5 @@ int machine_grow(void **host, void **device, embed_word bytes)
     machine_cell_given(device);
     // the machine keeps the host table beside its device table until it grows again or closes: the persistent tier
     *host = platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    return ((*host != NULL) && machine_cell_taken(device, bytes)) ? 1 : 0;
+    return ((*host != EMBED_NULL) && machine_cell_taken(device, bytes)) ? 1 : 0;
 }

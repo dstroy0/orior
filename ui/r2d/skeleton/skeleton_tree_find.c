@@ -30,18 +30,18 @@ unsigned int r2d_skeleton_tree_find_placed(const R2dSkeletonTreeFindCfg *args)
     return row;
 }
 
-// the name of the record of the row of the kind `kind` at the place `place`, NULL for none
+// the name of the record of the row of the kind `kind` at the place `place`, EMBED_NULL for none
 static const char *find_record_name(const Reddo2dSkeleton *skeleton, unsigned int kind, unsigned int place)
 {
     if (kind == REDDO2D_TREE_EVENT)
     {
-        return (place < skeleton->count.events) ? skeleton->events[place].name : NULL;
+        return (place < skeleton->count.events) ? skeleton->events[place].name : EMBED_NULL;
     }
     if (kind == REDDO2D_TREE_CONSTRAINT)
     {
-        return (place < skeleton->count.constraints) ? skeleton->constraints[place].name : NULL;
+        return (place < skeleton->count.constraints) ? skeleton->constraints[place].name : EMBED_NULL;
     }
-    return ((kind == REDDO2D_TREE_SKIN) && (place < skeleton->count.skins)) ? skeleton->skins[place].name : NULL;
+    return ((kind == REDDO2D_TREE_SKIN) && (place < skeleton->count.skins)) ? skeleton->skins[place].name : EMBED_NULL;
 }
 
 unsigned int r2d_skeleton_tree_find_named(const R2dSkeletonTreeFindCfg *args)
@@ -51,9 +51,9 @@ unsigned int r2d_skeleton_tree_find_named(const R2dSkeletonTreeFindCfg *args)
     {
         const char *const name = (args->rows_read[row].kind == args->kind)
                                      ? find_record_name(args->skeleton_read, args->kind, args->places_read[row])
-                                     : NULL;
-        const int own = (name != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = args->name,
-                                                     .cap = REDDO2D_CHAIN_BYTES);
+                                     : EMBED_NULL;
+        const int own = (name != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = args->name,
+                                                           .cap = REDDO2D_CHAIN_BYTES);
         found = own ? row : found;
     }
     return found;

@@ -217,8 +217,8 @@ int game_inspector_row(const GamePart *part, unsigned int index, R2dGameEditorRo
         }
         if (inspector_mixed(part, index))
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->value, .src = s_mixed, .bytes = sizeof(s_mixed));
-            row->length = sizeof(s_mixed) - 1u;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->value, .src = s_mixed, .bytes = EMBED_SIZEOF(s_mixed));
+            row->length = EMBED_SIZEOF(s_mixed) - 1u;
             row->refused = 0u;
             row->mixed = 1u;
         }
@@ -301,7 +301,7 @@ void game_inspector_cleared(const GamePart *part, const GameInspectorCfg *args)
     (void)args;
     part->owns->inspector->count = 0u;
     part->owns->inspector->instance = REDDO2D_NONE;
-    part->owns->inspector->game = NULL;
+    part->owns->inspector->game = EMBED_NULL;
     game_inspector_group_read(part, &(GameInspectorGroupCfg){.index = REDDO2D_NONE});
     game_part_sections_cleared(part, &(R2dGameSectionsCfg){.at = 0u});
     game_layer_rows_cleared(part, &(GameLayerRowsCfg){.index = 0u});
@@ -339,7 +339,7 @@ void game_inspector_shown(const GamePart *part, const GameInspectorCfg *args)
     shown->field_length = part->owns->inspector->field_length;
     shown->field_refusal =
         (part->owns->inspector->refused == REDDO2D_READ)
-            ? NULL
+            ? EMBED_NULL
             : EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = part->owns->inspector->refused, .game = 1u);
 }
 
@@ -347,8 +347,9 @@ void game_inspector_erased(const GamePart *part)
 {
     unsigned int length = part->owns->inspector->field_length;
     // Explicit cast reads each byte of the field as the unsigned byte that chr seeks
-    while ((length > 0u) && (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_follows, .cap = sizeof(s_follows) - 1u,
-                                        .byte = (uint8_t)part->owns->inspector->field[length - 1u]) != NULL))
+    while ((length > 0u) &&
+           (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_follows, .cap = EMBED_SIZEOF(s_follows) - 1u,
+                       .byte = (embed_u8)part->owns->inspector->field[length - 1u]) != EMBED_NULL))
     {
         length -= 1u;
     }
@@ -466,7 +467,7 @@ static void game_inspector_group_read(const GamePart *part, const GameInspectorG
     part->owns->inspector_group->count = 0u;
     part->owns->inspector_group->instances = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = part->owns->inspector_group->mixed, .val = 0,
-               .bytes = sizeof(part->owns->inspector_group->mixed));
+               .bytes = EMBED_SIZEOF(part->owns->inspector_group->mixed));
     if (args->index == REDDO2D_NONE)
     {
         return;
@@ -569,7 +570,7 @@ static unsigned int group_line_put(const GamePart *part, const EachTextLengthCfg
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     char value[GAME_INSPECTOR_ENTRY_BYTES];
-    VerbaLinea put = mmgr_line_over(value, sizeof(value));
+    VerbaLinea put = mmgr_line_over(value, EMBED_SIZEOF(value));
     // an instance with the state of its object needs no key
     const int plain =
         cfg->states && ((cfg->game->objects[cfg->game->placements[part->state->inspector_group->owner[line]].object]
@@ -636,8 +637,9 @@ unsigned int game_inspector_group_entered(const GamePart *part, const GameInspec
         (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = group_measured,
                          .context = &(GamePartUse){part, (void *)&entry});
     }
-    entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
-    if (entry.put == NULL)
+    entry.put =
+        (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : EMBED_NULL;
+    if (entry.put == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -652,14 +654,14 @@ unsigned int game_inspector_group_entered(const GamePart *part, const GameInspec
 
 static void live_read(const GamePart *part)
 {
-    if (part->owns->live->runner == NULL)
+    if (part->owns->live->runner == EMBED_NULL)
     {
         return;
     }
     const Reddo2dWorld *const world = &part->owns->live->runner->world;
     // each byte of REDDO2D_NONE is 0xff
     EMBED_CALL(memor.set, MemoriaCfg, .dst = part->owns->live->row, .val = 0xff,
-               .bytes = sizeof(part->owns->live->row));
+               .bytes = EMBED_SIZEOF(part->owns->live->row));
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
         const unsigned int placement = world->placement[row];
@@ -687,12 +689,14 @@ void game_live_owed(const GamePart *part, const GameLiveCfg *args)
 int game_live_plays(const GamePart *part, const GameLiveCfg *args)
 {
     (void)args;
-    return (part->state->live->runner != NULL) && game_part_editor_playing(part, &(R2dGameEditorCfg){.key = NULL});
+    return (part->state->live->runner != EMBED_NULL) &&
+           game_part_editor_playing(part, &(R2dGameEditorCfg){.key = EMBED_NULL});
 }
 
 unsigned int game_live_row(const GamePart *part, const GameLiveCfg *args)
 {
-    if ((part->state->live->runner == NULL) || (args->index >= part->state->live->runner->play.game.count.placements))
+    if ((part->state->live->runner == EMBED_NULL) ||
+        (args->index >= part->state->live->runner->play.game.count.placements))
     {
         return REDDO2D_NONE;
     }
@@ -706,7 +710,7 @@ static embed_i32 live_between(const GamePart *part, embed_i32 before, embed_i32 
 
 void game_live_lens(const GamePart *part, const GameLiveCfg *args)
 {
-    if (part->owns->live->runner == NULL)
+    if (part->owns->live->runner == EMBED_NULL)
     {
         *args->lens_out = (GameLens){.scale = 1u, .shrink = 1u};
         return;
@@ -735,7 +739,8 @@ static embed_i32 live_value(const GamePart *part, unsigned int row, unsigned int
 
 static int game_live_placement(const GamePart *part, const GameLiveCfg *args)
 {
-    if ((part->owns->live->runner == NULL) || (args->index >= part->owns->live->runner->play.game.count.placements))
+    if ((part->owns->live->runner == EMBED_NULL) ||
+        (args->index >= part->owns->live->runner->play.game.count.placements))
     {
         return 0;
     }
@@ -783,7 +788,7 @@ void game_live_rows_shown(const GamePart *part, const GameLiveRowsCfg *args)
         row->refused = 1u;
         return;
     }
-    VerbaLinea put = mmgr_line_over(row->value, sizeof(row->value));
+    VerbaLinea put = mmgr_line_over(row->value, EMBED_SIZEOF(row->value));
     if (game_live_truth(args->row))
     {
         mmgr_line_put(&put, (live.value[args->row - LIVE_PLACES] != 0) ? "true" : "false");
@@ -988,7 +993,7 @@ int game_inspector_toggled(const GamePart *part, const GameInspectorCfg *args)
     // One instance in the text with the state of its object needs no key. The write of more than one tests that for
     // each
     const int needless = !lives && !game_inspector_grouped(part, at) && (plain != active);
-    VerbaLinea put = mmgr_line_over(part->owns->inspector->field, sizeof(part->owns->inspector->field));
+    VerbaLinea put = mmgr_line_over(part->owns->inspector->field, EMBED_SIZEOF(part->owns->inspector->field));
     mmgr_line_put(&put, needless ? "" : (active ? "false" : "true"));
     // the two states are far below the bound of a value
     part->owns->inspector->field_length = (unsigned int)mmgr_line_finish(&put);
@@ -1048,5 +1053,5 @@ int game_group_put(const GamePart *part, const GameToolCfg *tool)
     }
     return EMBED_CALL(game_family_written, GameFamilyCfg, .game = &tool->runner->play.game, .key = tool->key,
                       .marks = part->owns->tool_group->takes, .edited = game_group_edited,
-                      .context = &(GamePartUse){part, NULL}, .drag = tool->drag) == REDDO2D_READ;
+                      .context = &(GamePartUse){part, EMBED_NULL}, .drag = tool->drag) == REDDO2D_READ;
 }

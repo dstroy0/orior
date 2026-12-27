@@ -32,8 +32,8 @@
 // place of its first node, and the count of the copies at `nodes`. Then comes the count of the attachment keys that
 // go with a Delete, and whether the edit has something to do.
 //
-// `folder` is the path of the folder whose records take a copy, with its last slash, and NULL for none. The path of the
-// folder of the copies goes into `folder_made`
+// `folder` is the path of the folder whose records take a copy, with its last slash, and EMBED_NULL for none. The path
+// of the folder of the copies goes into `folder_made`
 typedef struct
 {
     R2dSkeletonRun run;

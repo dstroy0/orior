@@ -119,7 +119,7 @@ static int edit_knot_put(const Reddo2dEditCfg *args, const unsigned int *numbers
 // the place `source` that the vertex had which goes next onto the vertices of the change, where the caller asks for it
 static void edit_source_put(const Reddo2dEditCfg *args, unsigned int source)
 {
-    if ((args->sources_out != NULL) && (args->vertices_out->vertices < REDDO2D_EDIT_VERTICES))
+    if ((args->sources_out != EMBED_NULL) && (args->vertices_out->vertices < REDDO2D_EDIT_VERTICES))
     {
         args->sources_out[args->vertices_out->vertices] = source;
     }

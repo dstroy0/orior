@@ -15,7 +15,7 @@ void spawn_lines_read(const SpawnLinesCtx *args)
     {
         const unsigned long long count =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = args->pipe_handle, .piece = piece, .capacity = sizeof(piece));
+                       .pipe_handle = args->pipe_handle, .piece = piece, .capacity = EMBED_SIZEOF(piece));
         if (count == 0ULL)
         {
             break;

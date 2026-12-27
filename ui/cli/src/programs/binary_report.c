@@ -8,7 +8,7 @@
 #include "binary.h"
 
 // The data of one line of a report: the catalog ID of its sentence, and the library, folder or version as `name`.
-// Then the program that loads the library as `by`, or NULL, and a path as `at`
+// Then the program that loads the library as `by`, or EMBED_NULL, and a path as `at`
 typedef struct
 {
     QuerySink sink;
@@ -23,8 +23,8 @@ typedef struct
 EMBED_INLINE void cli_report_line_print(const BinaryReportCtx *args)
 {
     char library[PATH_MAX_LEN];
-    VerbaLinea library_line = {library, sizeof(library), 0ULL};
-    if (args->by != NULL)
+    VerbaLinea library_line = {library, EMBED_SIZEOF(library), 0ULL};
+    if (args->by != EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "binary-report.library-loaded-by",
                                                .out = &library_line,
@@ -38,7 +38,7 @@ EMBED_INLINE void cli_report_line_print(const BinaryReportCtx *args)
     }
     (void)mmgr_line_finish(&library_line);
     char line[PATH_MAX_LEN * 2u];
-    VerbaLinea made = {line, sizeof(line), 0ULL};
+    VerbaLinea made = {line, EMBED_SIZEOF(line), 0ULL};
     command_line_message_put(&(MessageCfg){.id = args->message,
                                            .out = &made,
                                            .names = (const char *const[]){"library", "path", "name"},
@@ -62,7 +62,7 @@ void cli_binary_report_print(const CliBinaryReportCfg *args)
     for (unsigned int at = 0u; at < args->report_read->libraries; at += 1u)
     {
         const CliLibrary *const one = &args->report_read->library[at];
-        if ((one->found <= CLI_FOUND_MISSING) && (s_found[one->found] != NULL))
+        if ((one->found <= CLI_FOUND_MISSING) && (s_found[one->found] != EMBED_NULL))
         {
             EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = s_found[one->found],
                        .name = one->name, .by = one->by, .at = one->has_at ? one->at : "");
@@ -71,7 +71,7 @@ void cli_binary_report_print(const CliBinaryReportCfg *args)
     for (unsigned int at = 0u; at < args->report_read->build_paths; at += 1u)
     {
         EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = "binary-report.build-path",
-                   .name = args->report_read->build_path[at], .by = NULL, .at = "");
+                   .name = args->report_read->build_path[at], .by = EMBED_NULL, .at = "");
     }
     if (args->report_read->has_glibc)
     {
@@ -80,7 +80,7 @@ void cli_binary_report_print(const CliBinaryReportCfg *args)
                 ? (args->report_read->glibc + 6)
                 : args->report_read->glibc;
         EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = "binary-report.glibc",
-                   .name = version, .by = NULL, .at = "");
+                   .name = version, .by = EMBED_NULL, .at = "");
     }
 }
 
@@ -95,7 +95,7 @@ static int cli_binary_print_with(const CliBinaryPathOriorPathCountCfg *args, Cli
 {
     QuerySink sink = args->sink;
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     const int read =
         EMBED_CALL(cli_binary_path_orior_path.read, CliBinaryPathOriorPathCfg, .path = args->path,
                    .orior_path = args->orior_path, .count = args->count, .report = &cell->report, .err_msg = &err_msg);
@@ -108,13 +108,13 @@ static int cli_binary_print_with(const CliBinaryPathOriorPathCountCfg *args, Cli
 
 int cli_binary_print(const CliBinaryPathOriorPathCountCfg *args)
 {
-    CliBinaryPrintCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_executables_owner);
-    if (cell == NULL)
+    CliBinaryPrintCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_executables_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_binary_print_with(args, cell);
     g_platform_guard->buf_release(cell, g_executables_owner);
     return done;
@@ -151,7 +151,7 @@ int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
             continue;
         }
         char to[PATH_MAX_LEN];
-        VerbaLinea line = {to, sizeof(to), 0ULL};
+        VerbaLinea line = {to, EMBED_SIZEOF(to), 0ULL};
         mmgr_line_put(&line, folder);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, one->name);

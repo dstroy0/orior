@@ -101,7 +101,7 @@ static unsigned long long zip_written(const ArchiveEntry *entries, unsigned int 
         const unsigned long long body =
             entry->deflated
                 ? EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = (const unsigned char *)entry->data,
-                             .size = data_size, .out = s_packed, .capacity = sizeof(s_packed))
+                             .size = data_size, .out = s_packed, .capacity = EMBED_SIZEOF(s_packed))
                 : data_size;
         const unsigned long long offset = at;
         head_written(s_zip, &at, entry, body, offset, 0);
@@ -170,14 +170,14 @@ static void stored_text_held(const EachTextLengthCfg *args)
 void test_a_file_in_a_zip_opens_whole_as_its_text(void)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     jar_written();
     TEST_ASSERT_EQUAL_UINT(CLI_FILES_OPEN_WHOLE,
                            EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = s_dir,
                                       .file = "a.jar/docs/read.me", .key = "zipped", .err_msg = &err_msg));
     ArchiveRead read = {"hello from a zip\n", 0u, 0, 0};
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = "zipped",
-                                .each = stored_text_held, .context = &read));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = "zipped", .each = stored_text_held,
+                                .context = &read));
     TEST_ASSERT_EQUAL_UINT(1u, read.calls);
     TEST_ASSERT_TRUE(read.matched);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = "zipped");

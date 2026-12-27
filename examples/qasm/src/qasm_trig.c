@@ -34,7 +34,7 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
     // x = a 2^G + b pi 2^G: a's floor loses one unit, b P loses |b| * 1 + 1 <= 3, P itself is within one of pi 2^G
     OriorExactInteger x;
     OriorExactInteger b_part;
-    if (!qasm_fixed_rational(parser, &angle->a, NULL, &x) ||
+    if (!qasm_fixed_rational(parser, &angle->a, EMBED_NULL, &x) ||
         !qasm_fixed_rational(parser, &b, &parser->pi_fixed, &b_part) ||
         !qasm_exact_ok(parser, orior_exact_add(&x, &b_part, &x)))
     {

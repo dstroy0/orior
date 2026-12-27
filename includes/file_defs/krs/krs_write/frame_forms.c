@@ -35,7 +35,7 @@ static inline int frame_forms_text_order(const char *left, const char *right, em
 int krs_frame_relation(const char *relation)
 {
     static const char *const s_named[] = {KRS_READS_FRAME, KRS_READS_WIDE};
-    for (unsigned int each = 0u; each < (unsigned int)(sizeof(s_named) / sizeof(s_named[0])); each += 1u)
+    for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0])); each += 1u)
     {
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = s_named[each], .ci = EMBED_FALSE))
@@ -89,9 +89,11 @@ static void frame_table_beside(char *path, embed_word room)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const slash = (back == NULL) ? forward : ((forward == NULL) || (back > forward)) ? back : forward;
+    const char *const slash = (back == EMBED_NULL)                            ? forward
+                              : ((forward == EMBED_NULL) || (back > forward)) ? back
+                                                                              : forward;
     // The folder is __FILE__ up to and with its last slash. A file name with no folder is in this folder.
-    const int folder = (slash != NULL) ? (int)((slash - file) + 1) : 0;
+    const int folder = (slash != EMBED_NULL) ? (int)((slash - file) + 1) : 0;
     {
         VerbaLinea buffer_line = mmgr_line_over(path, room);
         mmgr_line_put_max(&buffer_line, file, (embed_word)(folder));
@@ -103,13 +105,13 @@ static void frame_table_beside(char *path, embed_word room)
 unsigned int krs_frame_read(const char *path)
 {
     char beside[1024];
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
-        frame_table_beside(beside, sizeof(beside));
+        frame_table_beside(beside, EMBED_SIZEOF(beside));
         path = beside;
     }
     s_rows = 0u;
-    const unsigned char *file_bytes = NULL;
+    const unsigned char *file_bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     unsigned long long file_at = 0ULL;
     if (!qry_member_file_blob(path, &file_bytes, &file_size))
@@ -117,7 +119,7 @@ unsigned int krs_frame_read(const char *path)
         return 0u;
     }
     char line[1024];
-    while (line_read(file_bytes, file_size, &file_at, line, sizeof(line)))
+    while (line_read(file_bytes, file_size, &file_at, line, EMBED_SIZEOF(line)))
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -128,11 +130,11 @@ unsigned int krs_frame_read(const char *path)
         // each tab reached through the line itself, which the loop writes
         const char *const form_found =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        const char *const qualifiers_found = (form_found != NULL)
+        const char *const qualifiers_found = (form_found != EMBED_NULL)
                                                  ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form_found + 1,
                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t')
-                                                 : NULL;
-        if (qualifiers_found == NULL)
+                                                 : EMBED_NULL;
+        if (qualifiers_found == EMBED_NULL)
         {
             continue;
         }
@@ -143,8 +145,8 @@ unsigned int krs_frame_read(const char *path)
         // The places column can be empty, a form of no parameters, and a line can end before it.
         const char *const places_found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = qualifiers + 1,
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        char *const places = (places_found != NULL) ? &line[places_found - line] : NULL;
-        if (places != NULL)
+        char *const places = (places_found != EMBED_NULL) ? &line[places_found - line] : EMBED_NULL;
+        if (places != EMBED_NULL)
         {
             *places = '\0';
         }
@@ -177,22 +179,22 @@ unsigned int krs_frame_read(const char *path)
         }
         KrsFrameRow *const row = &s_row[s_rows];
         {
-            VerbaLinea buffer_line = mmgr_line_over(row->relation, sizeof(row->relation));
+            VerbaLinea buffer_line = mmgr_line_over(row->relation, EMBED_SIZEOF(row->relation));
             mmgr_line_put(&buffer_line, line);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(row->form, sizeof(row->form));
+            VerbaLinea buffer_line = mmgr_line_over(row->form, EMBED_SIZEOF(row->form));
             mmgr_line_put(&buffer_line, form + 1);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(row->qualifiers, sizeof(row->qualifiers));
+            VerbaLinea buffer_line = mmgr_line_over(row->qualifiers, EMBED_SIZEOF(row->qualifiers));
             mmgr_line_put(&buffer_line, qualifiers + 1);
             (void)mmgr_line_finish(&buffer_line);
         }
         row->places = 0u;
-        const char *rest = (places != NULL) ? (places + 1) : "";
+        const char *rest = (places != EMBED_NULL) ? (places + 1) : "";
         unsigned long long place = 0ULL;
         while ((row->places < KRS_FRAME_PLACES) && line_number(&rest, 0, &place) && (place <= 0xffffffffULL))
         {
@@ -212,8 +214,8 @@ static unsigned int frame_places_count(const char *text)
     // each open brace, where a place begins, reached from the one before it
     for (const char *walk =
              EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '{');
-         walk != NULL; walk = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = walk + 1,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '{'))
+         walk != EMBED_NULL; walk = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = walk + 1,
+                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '{'))
     {
         unsigned int place = 0u;
         int length = 0;
@@ -245,12 +247,12 @@ static int frame_qualifiers_fit(const KrsFrameRow *row, const char *text)
     {
         const char *const space =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-        mnemonic = (space != NULL) ? (space + 1) : "";
+        mnemonic = (space != EMBED_NULL) ? (space + 1) : "";
     }
     const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     const char *const dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mnemonic, .cap = length, .byte = '.');
-    const char *const qualifiers = (dot != NULL) ? (dot + 1) : &mnemonic[length];
+    const char *const qualifiers = (dot != EMBED_NULL) ? (dot + 1) : &mnemonic[length];
     // the dot is inside the mnemonic, and the qualifiers end where the mnemonic ends
     const embed_word qualifiers_length = (embed_word)(&mnemonic[length] - qualifiers);
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->qualifiers, .cap = PLATFORM_TEXT_TO_TERMINATOR) !=
@@ -272,7 +274,7 @@ static int frame_row_fits(const KrsFrameRow *row, const KrsFrameForm *form)
            frame_qualifiers_fit(row, form->text) && (row->places == frame_places_count(form->text));
 }
 
-// Return the first row that names `form`, or NULL if none does.
+// Return the first row that names `form`, or EMBED_NULL if none does.
 static const KrsFrameRow *frame_row_of(const KrsFrameForm *form)
 {
     for (unsigned int at = 0u; at < s_rows; at += 1u)
@@ -282,7 +284,7 @@ static const KrsFrameRow *frame_row_of(const KrsFrameForm *form)
             return &s_row[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Write `form` without its guard into `bare` if its text opens with a placed guard, `@{<place>}`, and that is its
@@ -299,7 +301,7 @@ static int frame_unguarded(const KrsFrameForm *form, KrsFrameForm *bare)
     }
     *bare = *form;
     {
-        VerbaLinea buffer_line = mmgr_line_over(bare->text, sizeof(bare->text));
+        VerbaLinea buffer_line = mmgr_line_over(bare->text, EMBED_SIZEOF(bare->text));
         mmgr_line_put(&buffer_line, form->text + length + 2);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -311,7 +313,7 @@ static int frame_unguarded(const KrsFrameForm *form, KrsFrameForm *bare)
 static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, const char *named_ruleset, char *line,
                            embed_word room)
 {
-    if (row == NULL)
+    if (row == EMBED_NULL)
     {
         return 0;
     }
@@ -338,11 +340,11 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
             if ((named == row->places) ||
                 ((at +
                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parameter[named], .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-                  3u) >= sizeof(text)))
+                  3u) >= EMBED_SIZEOF(text)))
             {
                 return 0;
             }
-            VerbaLinea formed_line_1 = mmgr_line_over(text + at, sizeof(text) - at);
+            VerbaLinea formed_line_1 = mmgr_line_over(text + at, EMBED_SIZEOF(text) - at);
             mmgr_line_put(&formed_line_1, "{");
             mmgr_line_put(&formed_line_1, parameter[named]);
             mmgr_line_put(&formed_line_1, "}");
@@ -351,7 +353,7 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
             walk += length;
             continue;
         }
-        if ((at + 2u) >= sizeof(text))
+        if ((at + 2u) >= EMBED_SIZEOF(text))
         {
             return 0;
         }
@@ -360,7 +362,7 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
         text[at] = '\0';
         walk += 1;
     }
-    if (!krs_fixed_placed(text, sizeof(text)))
+    if (!krs_fixed_placed(text, EMBED_SIZEOF(text)))
     {
         return 0;
     }
@@ -403,21 +405,21 @@ int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *l
 // the count, 0 if there is no path or no file.
 static unsigned int frame_given_read(const char *krs_path, KrsFrameGiven *given)
 {
-    const unsigned char *file_bytes = NULL;
+    const unsigned char *file_bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     unsigned long long file_at = 0ULL;
     unsigned int count = 0u;
-    if ((krs_path == NULL) || !qry_member_file_blob(krs_path, &file_bytes, &file_size))
+    if ((krs_path == EMBED_NULL) || !qry_member_file_blob(krs_path, &file_bytes, &file_size))
     {
         return 0u;
     }
     char line[KRS_FRAME_LINE];
-    while (line_read(file_bytes, file_size, &file_at, line, sizeof(line)) && (count < KRS_FRAME_GIVEN_MAX))
+    while (line_read(file_bytes, file_size, &file_at, line, EMBED_SIZEOF(line)) && (count < KRS_FRAME_GIVEN_MAX))
     {
         char type[KRS_NAME];
         char name[KRS_NAME];
         const char *at = line;
-        if (!line_word(&at, type, sizeof(type)) || !line_word(&at, name, sizeof(name)) ||
+        if (!line_word(&at, type, EMBED_SIZEOF(type)) || !line_word(&at, name, EMBED_SIZEOF(name)) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "form",
                          .ci = EMBED_FALSE)))
         {
@@ -426,12 +428,12 @@ static unsigned int frame_given_read(const char *krs_path, KrsFrameGiven *given)
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
         {
-            VerbaLinea buffer_line = mmgr_line_over(given[count].name, sizeof(given[count].name));
+            VerbaLinea buffer_line = mmgr_line_over(given[count].name, EMBED_SIZEOF(given[count].name));
             mmgr_line_put(&buffer_line, name);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(given[count].line, sizeof(given[count].line));
+            VerbaLinea buffer_line = mmgr_line_over(given[count].line, EMBED_SIZEOF(given[count].line));
             mmgr_line_put(&buffer_line, line);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -440,7 +442,7 @@ static unsigned int frame_given_read(const char *krs_path, KrsFrameGiven *given)
     return count;
 }
 
-// Return the line the ruleset gave the form `name` before this run, of the `count` lines in `given`. Return NULL
+// Return the line the ruleset gave the form `name` before this run, of the `count` lines in `given`. Return EMBED_NULL
 // if it gave none.
 static const char *frame_given_of(const KrsFrameGiven *given, unsigned int count, const char *name)
 {
@@ -452,7 +454,7 @@ static const char *frame_given_of(const KrsFrameGiven *given, unsigned int count
             return given[at].line;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Return 1 if `before`, a line with no newline, is `line` up to its newline.
@@ -517,30 +519,30 @@ unsigned int krs_frame_written(char *out, embed_word cap, embed_word *at, const 
         {
             named = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row[other].form,
                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = row->form, .ci = EMBED_FALSE)) &&
-                    frame_row_written(&s_row[other], form, count, named_ruleset, line, sizeof(line));
+                    frame_row_written(&s_row[other], form, count, named_ruleset, line, EMBED_SIZEOF(line));
         }
         const char *const before = frame_given_of(s_given, givens, row->form);
         if (named)
         {
             *at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = cap, .at = *at, .text = line});
             written += 1u;
-            if ((before != NULL) && !frame_same_line(before, line))
+            if ((before != EMBED_NULL) && !frame_same_line(before, line))
             {
                 removed[removals] = before;
                 removals += 1u;
             }
             continue;
         }
-        if (before != NULL)
+        if (before != EMBED_NULL)
         {
             // Keep the line as the ruleset gave it. Each fixed register it names by its number gets its placeholder.
             char retained[KRS_FRAME_LINE];
             {
-                VerbaLinea buffer_line = mmgr_line_over(retained, sizeof(retained));
+                VerbaLinea buffer_line = mmgr_line_over(retained, EMBED_SIZEOF(retained));
                 mmgr_line_put(&buffer_line, before);
                 (void)mmgr_line_finish(&buffer_line);
             }
-            (void)krs_fixed_placed(retained, sizeof(retained));
+            (void)krs_fixed_placed(retained, EMBED_SIZEOF(retained));
             *at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = cap, .at = *at, .text = retained});
             *at = verba_littera.ch(&(VerbaLitteraCfg){.out = out, .cap = cap, .at = *at, .ch = '\n'});
             written += 1u;
@@ -557,7 +559,7 @@ unsigned int krs_frame_written(char *out, embed_word cap, embed_word *at, const 
     if (removals != 0u)
     {
         char krf[1200];
-        krf_path_beside(ksc_path, krf, sizeof(krf));
+        krf_path_beside(ksc_path, krf, EMBED_SIZEOF(krf));
         if (!krf_removed(krf, "krs", "replaced", removed, removals))
         {
             VerbaLinea *const output_line = platform_line_out();

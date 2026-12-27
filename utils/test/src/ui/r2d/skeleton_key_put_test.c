@@ -47,7 +47,7 @@ static int writes(const char *said)
 // the take filled from the text again, with no key of a put
 static void take_begun(const Reddo2dSkeleton *skeleton)
 {
-    (void)take_filled(&s_take, skeleton, s_text, (unsigned int)(sizeof(s_text) - 1u), NULL, 0u);
+    (void)take_filled(&s_take, skeleton, s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u), EMBED_NULL, 0u);
 }
 
 static void puts_checked(const Reddo2dSkeleton *skeleton, void *context)
@@ -88,7 +88,7 @@ static void puts_checked(const Reddo2dSkeleton *skeleton, void *context)
 
     take_begun(skeleton);
     any = 0u;
-    put.places_read = NULL;
+    put.places_read = EMBED_NULL;
     cli_check(r2d_skeleton_key_put.order(&put) && (any == 0u), "no change of the draw order puts no key");
 
     take_begun(skeleton);
@@ -176,8 +176,8 @@ int program_main(int word_count, char **words)
                                                                                deforms_checked};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
-                             .use = checks[at], .owner = g_view_owner),
+        cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text,
+                             .length = EMBED_SIZEOF(s_text) - 1u, .use = checks[at], .owner = g_view_owner),
                   "the text of the check reads as a skeleton");
     }
     return cli_on_check();

@@ -301,7 +301,7 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
     make_folder("build/sphere");
     char path[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, "build/sphere/ball_");
         mmgr_line_decimal_signed(&buffer_line, (long long)first);
         mmgr_line_put(&buffer_line, "_");
@@ -312,15 +312,15 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
         (void)mmgr_line_finish(&buffer_line);
     }
     PlatformFile *const trace = platform_file_open(path, "w");
-    if (trace == NULL)
+    if (trace == EMBED_NULL)
     {
         zeta_stop("cannot write the trace");
     }
     platform_file_text_put("x\tradius_squared_less_h\tD\tE\tZ\tL\tenergy\tW_re\tW_im\n", trace);
     Ball *const rows = (Ball *)siegel_memory(platform_cell_taken(
-        ((embed_word)steps + 1u) * sizeof(Ball), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)steps + 1u) * EMBED_SIZEOF(Ball), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     int *const flags = (int *)siegel_memory(platform_cell_taken(
-        (((embed_word)steps * 2u) + 2u) * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (((embed_word)steps * 2u) + 2u) * EMBED_SIZEOF(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         const embed_i64 begun = now_ms();
@@ -345,7 +345,7 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
             DecimalPair x;
             dyadic_pair((nu * steps) + j, (embed_i32)m, &x);
             char text[512];
-            pair_text(&x, (embed_i32)m, text, sizeof(text));
+            pair_text(&x, (embed_i32)m, text, EMBED_SIZEOF(text));
             platform_file_text_put(text, trace);
             OriorExactInteger less;
             z_sub(&rows[j].radius, &harmonic, &less);
@@ -354,7 +354,7 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
                 &rows[j].energy, &rows[j].shadow[0], &rows[j].shadow[1]};
             for (int at = 0; at < 8; at += 1)
             {
-                signed_text(values[at], work, text, sizeof(text));
+                signed_text(values[at], work, text, EMBED_SIZEOF(text));
                 {
                     mmgr_line_put(platform_file_line(trace), "\t");
                     mmgr_line_put(platform_file_line(trace), text);
@@ -374,7 +374,7 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
                     (which == 0) ? &rows[j].d : ((which == 1) ? &rows[j].e : &rows[j].z);
                 flags[j] = value->sign > 0;
             }
-            flips[which] = sign_changes(flags, (embed_word)steps + 1u, NULL);
+            flips[which] = sign_changes(flags, (embed_word)steps + 1u, EMBED_NULL);
         }
         for (embed_i64 j = 0; j <= (2 * steps); j += 1)
         {
@@ -387,7 +387,7 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
             z_add(&s, &r, &z_value);
             flags[j] = z_value.sign > 0;
         }
-        const embed_word z_finer = sign_changes(flags, ((embed_word)steps * 2u) + 1u, NULL);
+        const embed_word z_finer = sign_changes(flags, ((embed_word)steps * 2u) + 1u, EMBED_NULL);
         OriorExactInteger drop;
         z_ten_to(work - 12, &drop);
         OriorExactInteger reads[4];
@@ -398,11 +398,11 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
         char texts[5][256];
         for (int at = 0; at < 4; at += 1)
         {
-            signed_text(&reads[at], 12, texts[at], sizeof(texts[at]));
+            signed_text(&reads[at], 12, texts[at], EMBED_SIZEOF(texts[at]));
         }
-        signed_text(&rows[0].arrival, work, texts[4], sizeof(texts[4]));
+        signed_text(&rows[0].arrival, work, texts[4], EMBED_SIZEOF(texts[4]));
         char gap_text[256];
-        z_text(&gap, gap_text, sizeof(gap_text));
+        z_text(&gap, gap_text, EMBED_SIZEOF(gap_text));
         {
             mmgr_line_put(platform_file_line(out), "  cell ");
             mmgr_line_decimal_signed(platform_file_line(out), (long long)nu);
@@ -501,7 +501,7 @@ static void null_turns(const OriorExactInteger (*heads)[2], embed_i64 nu, int lo
                        const OriorExactInteger *scale, OriorExactInteger (*turns)[2])
 {
     embed_i64 *const seats = (embed_i64 *)siegel_memory(platform_cell_taken(
-        ((embed_word)nu + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)nu + 1u) * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word count = 0u;
     for (embed_i64 n = 2; n <= nu; n += 1)
     {
@@ -532,8 +532,9 @@ static void null_turns(const OriorExactInteger (*heads)[2], embed_i64 nu, int lo
         }
         seed += 1u << 16;
     }
-    OriorExactInteger(*const sent)[2] = (OriorExactInteger(*)[2])siegel_memory(platform_cell_cleared(
-        (embed_word)nu + 1u, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger(*const sent)[2] = (OriorExactInteger(*)[2])siegel_memory(
+        platform_cell_cleared((embed_word)nu + 1u, EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         const embed_i64 n = seats[at];
@@ -842,7 +843,7 @@ static void motion_point(MotionCell *cell, const OriorExactInteger *j, embed_i64
     pair_small(5, 1, &at_point.sigma);
     at_point.t = t;
     OriorExactInteger(*const waves)[2] = (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
-        (embed_word)nu * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)nu * EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     // The cell holds ln n at the work places. The walk gives pi and ln 2 there, and holds no logs
     ZetaPowerWalk walk;
     zeta_power_walk_begun(&walk, work);
@@ -864,8 +865,8 @@ static void motion_point(MotionCell *cell, const OriorExactInteger *j, embed_i64
     zeta_power_walk_ended(&walk);
     OriorExactInteger turn;
     theta_prime_at(&t, work, &turn);
-    OriorExactInteger *const rates = (OriorExactInteger *)siegel_memory(
-        platform_cell_taken((embed_word)nu * sizeof(*rates), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const rates = (OriorExactInteger *)siegel_memory(platform_cell_taken(
+        (embed_word)nu * EMBED_SIZEOF(*rates), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     orior_exact_zero(&point->rate_sum);
     for (embed_i64 n = 1; n <= nu; n += 1)
     {
@@ -882,9 +883,9 @@ static void motion_point(MotionCell *cell, const OriorExactInteger *j, embed_i64
     // The point's cells last past this call until motion_point_free. No call below the caller holds that life: the
     // persistent tier
     point->m = (OriorExactInteger *)siegel_memory(platform_cell_taken(
-        cell->ball_count * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        cell->ball_count * EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     point->d = (OriorExactInteger *)siegel_memory(platform_cell_taken(
-        cell->ball_count * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        cell->ball_count * EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_word ball = 0u; ball < cell->ball_count; ball += 1u)
     {
         OriorExactInteger re_sum;
@@ -1033,7 +1034,7 @@ static void motion_walk(MotionCell *cell, const OriorExactInteger *j, embed_i64 
                         const MotionPoint *right, const embed_word *pending, embed_word count)
 {
     embed_word *const unsure = (embed_word *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word unsure_count = 0u;
     OriorExactInteger zero;
     orior_exact_zero(&zero);
@@ -1137,9 +1138,9 @@ static int gram_signs_at(const GramSigns *signs, embed_word at)
  */
 static embed_i64 middle_of(const embed_i64 *values, embed_word count)
 {
-    embed_i64 *const sorted = (embed_i64 *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = values, .bytes = count * sizeof(embed_i64));
+    embed_i64 *const sorted = (embed_i64 *)siegel_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = values, .bytes = count * EMBED_SIZEOF(embed_i64));
     for (embed_word at = 1u; at < count; at += 1u)
     {
         const embed_i64 moving = sorted[at];
@@ -1200,13 +1201,14 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
     const embed_i32 work = digits + ZETA_GUARD;
     first = (first > 6) ? first : 6;
     const embed_word ball_count = 1u + (2u * (embed_word)draws);
-    embed_i64 *const totals = (embed_i64 *)siegel_memory(
-        platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    GramSigns *const gram = (GramSigns *)siegel_memory(
-        platform_cell_cleared(ball_count, sizeof(GramSigns), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const totals = (embed_i64 *)siegel_memory(platform_cell_cleared(
+        ball_count, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    GramSigns *const gram = (GramSigns *)siegel_memory(platform_cell_cleared(
+        ball_count, EMBED_SIZEOF(GramSigns), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word ball = 0u; ball < ball_count; ball += 1u)
     {
-        platform_array_begun(&gram[ball].sign, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        platform_array_begun(&gram[ball].sign, EMBED_SIZEOF(int), platform_place_g_program_owner,
+                             PLATFORM_TIER_MOVABLE);
     }
     OriorExactInteger big_pi;
     zeta_pi(work, &big_pi);
@@ -1217,7 +1219,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
     {
         const embed_i64 begun = now_ms();
         MotionCell cell;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cell, .bytes = sizeof(cell), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cell, .bytes = EMBED_SIZEOF(cell), .val = 0);
         cell.nu = nu;
         cell.digits = digits;
         cell.ball_count = ball_count;
@@ -1225,7 +1227,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         cell.deepest = 12;
         z_ten_to(work, &cell.scale);
         OriorExactInteger *const logs = (OriorExactInteger *)siegel_memory(platform_cell_taken(
-            (embed_word)nu * sizeof(*logs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            (embed_word)nu * EMBED_SIZEOF(*logs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_i64 n = 1; n <= nu; n += 1)
         {
             zeta_ln(n, work, &logs[n - 1]);
@@ -1245,8 +1247,9 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         ZetaPoint at_point;
         pair_small(5, 1, &at_point.sigma);
         at_point.t = t;
-        OriorExactInteger(*const heads)[2] = (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
-            (embed_word)nu * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        OriorExactInteger(*const heads)[2] = (OriorExactInteger(*)[2])siegel_memory(
+            platform_cell_taken((embed_word)nu * EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (embed_i64 n = 1; n <= nu; n += 1)
         {
             OriorExactInteger wave[4];
@@ -1271,12 +1274,13 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
             times_over(&re, &root, &cell.scale, &heads[n - 1][0]);
             times_over(&im, &root, &cell.scale, &heads[n - 1][1]);
         }
-        OriorExactInteger(**const balls)[2] = (OriorExactInteger(**)[2])siegel_memory(platform_cell_taken(
-            ball_count * sizeof(OriorExactInteger(*)[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        OriorExactInteger(**const balls)[2] = (OriorExactInteger(**)[2])siegel_memory(
+            platform_cell_taken(ball_count * EMBED_SIZEOF(OriorExactInteger(*)[2]), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (embed_word ball = 0u; ball < ball_count; ball += 1u)
         {
             balls[ball] = (OriorExactInteger(*)[2])siegel_memory(
-                platform_cell_taken((embed_word)nu * sizeof(OriorExactInteger[2]), platform_place_g_program_owner,
+                platform_cell_taken((embed_word)nu * EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner,
                                     PLATFORM_TIER_TEMPORARY));
         }
         for (embed_i64 n = 0; n < nu; n += 1)
@@ -1296,12 +1300,12 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         cell.balls = balls;
         budgets(nu, work, cell.bounds, &cell.rho);
         cell.zeros = (embed_i64 *)siegel_memory(platform_cell_cleared(
-            ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            ball_count, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         cell.open = (embed_i64 *)siegel_memory(platform_cell_cleared(
-            ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            ball_count, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         const embed_word grid_count = ((embed_word)1 << bits) + 1u;
         MotionPoint *const grid = (MotionPoint *)siegel_memory(platform_cell_taken(
-            grid_count * sizeof(MotionPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            grid_count * EMBED_SIZEOF(MotionPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word j = 0u; j < grid_count; j += 1u)
         {
             OriorExactInteger numerator;
@@ -1310,7 +1314,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
             motion_point(&cell, &numerator, bits, &grid[j]);
         }
         embed_word *const all = (embed_word *)siegel_memory(platform_cell_taken(
-            ball_count * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            ball_count * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word ball = 0u; ball < ball_count; ball += 1u)
         {
             all[ball] = ball;
@@ -1323,7 +1327,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
             motion_walk(&cell, &numerator, bits, &grid[j], &grid[j + 1u], all, ball_count);
         }
         embed_i64 *const index = (embed_i64 *)siegel_memory(platform_cell_taken(
-            grid_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            grid_count * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word j = 0u; j < grid_count; j += 1u)
         {
             OriorExactInteger ratio;
@@ -1396,7 +1400,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         }
         floor_bits(&expected, bits + 1, &expected);
         embed_i64 *const excess = (embed_i64 *)siegel_memory(platform_cell_taken(
-            ball_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            ball_count * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         embed_i64 open_nulls = 0;
         for (embed_word ball = 0u; ball < ball_count; ball += 1u)
         {
@@ -1410,15 +1414,15 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         OriorExactInteger drop;
         z_ten_to(work - 1, &drop);
         z_floor_div(&expected, &drop, &read);
-        signed_text(&read, 1, texts[0], sizeof(texts[0]));
+        signed_text(&read, 1, texts[0], EMBED_SIZEOF(texts[0]));
         z_ten_to(work - 3, &drop);
         z_floor_div(&cell.bounds[0], &drop, &read);
-        signed_text(&read, 3, texts[1], sizeof(texts[1]));
+        signed_text(&read, 3, texts[1], EMBED_SIZEOF(texts[1]));
         z_floor_div(&cell.bounds[1], &drop, &read);
-        signed_text(&read, 3, texts[2], sizeof(texts[2]));
+        signed_text(&read, 3, texts[2], EMBED_SIZEOF(texts[2]));
         z_ten_to(work - 9, &drop);
         z_floor_div(&cell.rho, &drop, &read);
-        signed_text(&read, 9, texts[3], sizeof(texts[3]));
+        signed_text(&read, 9, texts[3], EMBED_SIZEOF(texts[3]));
         {
             mmgr_line_put(platform_file_line(out), "  cell ");
             mmgr_line_decimal_signed(platform_file_line(out), (long long)nu);
@@ -1480,10 +1484,10 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         platform_cell_released(cell.open, platform_place_g_program_owner);
     }
     zeta_power_walk_ended(&walk);
-    embed_i64 *const agree = (embed_i64 *)siegel_memory(
-        platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    embed_i64 *const pairs = (embed_i64 *)siegel_memory(
-        platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const agree = (embed_i64 *)siegel_memory(platform_cell_cleared(
+        ball_count, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const pairs = (embed_i64 *)siegel_memory(platform_cell_cleared(
+        ball_count, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word ball = 0u; ball < ball_count; ball += 1u)
     {
         const GramSigns *const signs = &gram[ball];
@@ -1585,7 +1589,7 @@ static void binary_heard(void *context, const char *name, int folder)
     for (unsigned int which = 0u; which < 2u; which += 1u)
     {
         char path[512];
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, "build/");
         mmgr_line_put_max(&path_line, name, 200u);
         mmgr_line_put(&path_line, "/");
@@ -1630,16 +1634,16 @@ static void tail_build(char binary[512])
     }
     binary[0] = '\0';
     // the build writes its output to a log, and the last line of it names the program
-    const char *const build[3] = {"bash", TAIL_BUILD, NULL};
-    const long built = platform_program_run_in(build, NULL, "build/exact_zeta_riemann_siegel_build.txt",
+    const char *const build[3] = {"bash", TAIL_BUILD, EMBED_NULL};
+    const long built = platform_program_run_in(build, EMBED_NULL, "build/exact_zeta_riemann_siegel_build.txt",
                                                "build/exact_zeta_riemann_siegel_build_errors.txt", 0);
     PlatformFile *const made = platform_file_open("build/exact_zeta_riemann_siegel_build.txt", "r");
-    if (made == NULL)
+    if (made == EMBED_NULL)
     {
         zeta_stop("cannot run the build of the device program");
     }
     char line[512];
-    while (platform_file_text_read(line, sizeof(line), made) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), made) != EMBED_NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -1713,8 +1717,8 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     }
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
-    OriorExactInteger *const big_ts = (OriorExactInteger *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(*big_ts), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const big_ts = (OriorExactInteger *)siegel_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(*big_ts), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger widest_t;
     orior_exact_zero(&widest_t);
     for (embed_word at = 0u; at < count; at += 1u)
@@ -1733,8 +1737,9 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     z_add(&top, &one, &top);
     z_two_to(z_bit_length(&top), &top);
     const embed_i64 top_small = z_small(&top);
-    OriorExactInteger *const rho = (OriorExactInteger *)siegel_memory(platform_cell_cleared(
-        (embed_word)n_sum + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const rho = (OriorExactInteger *)siegel_memory(
+        platform_cell_cleared((embed_word)n_sum + 1u, EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     OriorExactInteger n_square;
     z_set(&n_square, n_sum * n_sum);
     for (embed_i64 k = 2; k <= n_sum; k += 1)
@@ -1785,10 +1790,10 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     }
     const embed_i64 width = signed_bits(&widest) + 2;
     const embed_word field_count = 3u + (embed_word)(n_sum - 1);
-    embed_i64 *const bits = (embed_i64 *)siegel_memory(
-        platform_cell_taken(field_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    embed_i64 *const offsets = (embed_i64 *)siegel_memory(
-        platform_cell_taken(field_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const bits = (embed_i64 *)siegel_memory(platform_cell_taken(
+        field_count * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const offsets = (embed_i64 *)siegel_memory(platform_cell_taken(
+        field_count * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger value;
     z_mul(&top, &scale, &value);
     bits[0] = signed_bits(&value);
@@ -1836,7 +1841,7 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     char given[256];
     char taken[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(given, sizeof(given));
+        VerbaLinea buffer_line = mmgr_line_over(given, EMBED_SIZEOF(given));
         mmgr_line_put(&buffer_line, "build/tail_in_");
         mmgr_line_decimal_signed(&buffer_line, (long long)n_sum);
         mmgr_line_put(&buffer_line, "_");
@@ -1845,7 +1850,7 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(taken, sizeof(taken));
+        VerbaLinea buffer_line = mmgr_line_over(taken, EMBED_SIZEOF(taken));
         mmgr_line_put(&buffer_line, "build/tail_out_");
         mmgr_line_decimal_signed(&buffer_line, (long long)n_sum);
         mmgr_line_put(&buffer_line, "_");
@@ -1854,7 +1859,7 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
         (void)mmgr_line_finish(&buffer_line);
     }
     PlatformFile *const input = platform_file_open(given, "wb");
-    if (input == NULL)
+    if (input == EMBED_NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
@@ -1888,10 +1893,10 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     }
     put_words(input, &shared, shared_bits, shared_limbs);
     platform_file_close(input);
-    const char *const run[4] = {tail->binary, given, taken, NULL};
+    const char *const run[4] = {tail->binary, given, taken, EMBED_NULL};
     const int status = (int)platform_program_run(run, "build/riemann_siegel_device.txt");
     PlatformFile *const output = platform_file_open(taken, "r");
-    if (output == NULL)
+    if (output == EMBED_NULL)
     {
         zeta_stop("the device wrote no output");
     }
@@ -1902,11 +1907,11 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     long long im_offset = 0;
     long long im_bits = 0;
     PlatformFields scanned;
-    if ((platform_file_text_read(line, sizeof(line), output) == NULL) ||
-        (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+    if ((platform_file_text_read(line, EMBED_SIZEOF(line), output) == EMBED_NULL) ||
+        (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
            platform_field_i64(&scanned, &out_limbs))) ||
-        (platform_file_text_read(line, sizeof(line), output) == NULL) ||
-        (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+        (platform_file_text_read(line, EMBED_SIZEOF(line), output) == EMBED_NULL) ||
+        (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
            platform_field_i64(&scanned, &re_offset) && platform_field_i64(&scanned, &re_bits) &&
            platform_field_i64(&scanned, &im_offset) && platform_field_i64(&scanned, &im_bits))))
     {
@@ -1914,7 +1919,7 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
     }
     for (embed_word at = 0u; at < count; at += 1u)
     {
-        if (platform_file_text_read(line, sizeof(line), output) == NULL)
+        if (platform_file_text_read(line, EMBED_SIZEOF(line), output) == EMBED_NULL)
         {
             zeta_stop("the device output is short");
         }
@@ -1952,7 +1957,7 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
         }
     }
     int same = 0;
-    if (platform_file_text_read(line, sizeof(line), output) != NULL)
+    if (platform_file_text_read(line, EMBED_SIZEOF(line), output) != EMBED_NULL)
     {
         same = (int)EMBED_CALL(
             cellul.to_long, TransfiguroCfg,
@@ -1961,7 +1966,7 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, embed_word
                                     .byte = ' ') +
                              1
                        : line,
-            .end = NULL);
+            .end = EMBED_NULL);
     }
     platform_file_close(output);
     tail->swept += count;
@@ -2042,9 +2047,11 @@ static int round_key_order(const void *left, const void *right)
 static void cache_begun(CacheTable *table)
 {
     // The keys, the values and their order grow across the rounds and last until cache_ended: the movable tier
-    platform_array_begun(&table->keys, sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&table->values, sizeof(CachedPair), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&table->order, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&table->keys, EMBED_SIZEOF(CellKey), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&table->values, EMBED_SIZEOF(CachedPair), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&table->order, EMBED_SIZEOF(embed_word), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
 }
 
 /**
@@ -2162,15 +2169,15 @@ static embed_word cache_lacked(const CacheTable *table, const CellKey *keys, emb
     }
     // The keys of the round and their sort last for this call alone: the temporary tier
     RoundKey *const entries = (RoundKey *)siegel_memory(
-        platform_cell_taken(count * sizeof(RoundKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(count * EMBED_SIZEOF(RoundKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         entries[at].key = &keys[at];
         entries[at].at = at;
     }
     void *const sort_room = siegel_memory(
-        platform_cell_taken(count * sizeof(RoundKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = sizeof(RoundKey), .scratch = sort_room,
+        platform_cell_taken(count * EMBED_SIZEOF(RoundKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = EMBED_SIZEOF(RoundKey), .scratch = sort_room,
                      .count = count, .order = round_key_order);
     platform_cell_released(sort_room, platform_place_g_program_owner);
     embed_word lacked_count = 0u;
@@ -2227,7 +2234,7 @@ static void cache_merged(CacheTable *table, const embed_word *places, const embe
     // The order holds the keys of the table, which fit the memory of the machine.
     const embed_word old_count = (embed_word)table->order.count;
     PlatformArray merged;
-    platform_array_begun(&merged, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&merged, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     if (platform_array_counted(&merged, (unsigned long long)(old_count + count)) == 0)
     {
         zeta_stop("out of memory");
@@ -2275,15 +2282,15 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, const embed_word 
 {
     // The index of each key in the table lasts for this call alone: the temporary tier
     embed_word *const indices = (embed_word *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     const embed_i32 digits = keys[0].digits;
     const embed_i32 work = digits + ZETA_GUARD;
     OriorExactInteger scale;
     z_ten_to(work, &scale);
     DecimalPair *const ts = (DecimalPair *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger(*const turns)[2] = (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         rs_time_at(keys[at].nu, &keys[at].p, work, &ts[at]);
@@ -2292,7 +2299,7 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, const embed_word 
         zeta_cos_sin(&theta, work, &turns[at][0], &turns[at][1]);
     }
     embed_word *open = (embed_word *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         open[at] = at;
@@ -2301,12 +2308,13 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, const embed_word 
     embed_i64 n_sum = 1;
     int same = 1;
     DecimalPair *const asked = (DecimalPair *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    OriorExactInteger(*const routes[2])[2] = {
-        (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
-            (count + 1u) * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)),
-        (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
-            (count + 1u) * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY))};
+        (count + 1u) * EMBED_SIZEOF(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger(*const routes[2])[2] = {(OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
+                                                  (count + 1u) * EMBED_SIZEOF(OriorExactInteger[2]),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)),
+                                              (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
+                                                  (count + 1u) * EMBED_SIZEOF(OriorExactInteger[2]),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY))};
     // The powers of every point read pi, ln 2 and ln m at the work places from one walk, which ends with the loop
     ZetaPowerWalk walk;
     zeta_power_walk_begun(&walk, work);
@@ -2569,12 +2577,12 @@ typedef struct
 static void triangle_rs_filled(Triangle *triangle, const CellKey *keys, embed_word count)
 {
     // The keys that the table lacks, their places and their indices last for this call alone: the temporary tier
-    CellKey *const lacked = (CellKey *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    CellKey *const lacked = (CellKey *)siegel_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word *const places = (embed_word *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word *const indices = (embed_word *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     const embed_word lacked_count = cache_lacked(&triangle->rs, keys, count, lacked, places);
     CachedPair pair;
     for (embed_word at = 0u; at < lacked_count; at += 1u)
@@ -2620,10 +2628,10 @@ static void triangle_e(const Triangle *triangle, const CellKey *key, OriorExactI
 static void triangle_fill(Triangle *triangle, const CellKey *keys, embed_word count)
 {
     // The keys that the table lacks and their places last for this call alone: the temporary tier
-    CellKey *const fresh = (CellKey *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    CellKey *const fresh = (CellKey *)siegel_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word *const places = (embed_word *)siegel_memory(platform_cell_taken(
-        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     const embed_word fresh_count = cache_lacked(triangle->em, keys, count, fresh, places);
     if (fresh_count > 0u)
     {
@@ -2670,7 +2678,7 @@ static void triangle_row(Triangle *triangle, embed_i64 nu, embed_i64 m, embed_i3
     const embed_word length = ((embed_word)1 << m) + 1u;
     // The keys of the row last for this call alone: the temporary tier
     CellKey *const keys = (CellKey *)siegel_memory(
-        platform_cell_taken(length * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(length * EMBED_SIZEOF(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word j = 0u; j < length; j += 1u)
     {
         OriorExactInteger numerator;
@@ -2700,38 +2708,39 @@ static void triangle_row(Triangle *triangle, embed_i64 nu, embed_i64 m, embed_i3
  */
 static void triangle_crossings(Triangle *triangle, embed_i64 nu, embed_i32 digits)
 {
-    if ((triangle->crossings != NULL) && (triangle->crossed_nu == nu) && (triangle->crossed_digits == digits))
+    if ((triangle->crossings != EMBED_NULL) && (triangle->crossed_nu == nu) && (triangle->crossed_digits == digits))
     {
         return;
     }
     embed_i64 m = 8;
-    int *row = (int *)siegel_memory(platform_cell_taken((((embed_word)1 << m) + 1u) * sizeof(int),
+    int *row = (int *)siegel_memory(platform_cell_taken((((embed_word)1 << m) + 1u) * EMBED_SIZEOF(int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    int *finer = (int *)siegel_memory(platform_cell_taken((((embed_word)2 << m) + 1u) * sizeof(int),
+    int *finer = (int *)siegel_memory(platform_cell_taken((((embed_word)2 << m) + 1u) * EMBED_SIZEOF(int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     triangle_row(triangle, nu, m, digits, row);
     triangle_row(triangle, nu, m + 1, digits, finer);
-    while (sign_changes(row, ((embed_word)1 << m) + 1u, NULL) != sign_changes(finer, ((embed_word)2 << m) + 1u, NULL))
+    while (sign_changes(row, ((embed_word)1 << m) + 1u, EMBED_NULL) !=
+           sign_changes(finer, ((embed_word)2 << m) + 1u, EMBED_NULL))
     {
         m += 1;
         platform_cell_released(row, platform_place_g_program_owner);
         row = finer;
-        finer = (int *)siegel_memory(platform_cell_taken((((embed_word)2 << m) + 1u) * sizeof(int),
+        finer = (int *)siegel_memory(platform_cell_taken((((embed_word)2 << m) + 1u) * EMBED_SIZEOF(int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         triangle_row(triangle, nu, m + 1, digits, finer);
     }
     const embed_word length = ((embed_word)2 << m) + 1u;
     embed_i64 *const changes = (embed_i64 *)siegel_memory(
-        platform_cell_taken(length * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(length * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     const embed_word count = sign_changes(finer, length, changes);
     platform_cell_released(triangle->crossings, platform_place_g_program_owner);
     // The crossings last past this call in the triangle until its next cell or its end. No call below the caller
     // holds that life: the persistent tier
-    triangle->crossings = (Crossing *)siegel_memory(
-        platform_cell_cleared(count + 1u, sizeof(Crossing), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    triangle->crossings = (Crossing *)siegel_memory(platform_cell_cleared(
+        count + 1u, EMBED_SIZEOF(Crossing), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     // The probes of the halvings, two at each crossing, last for this call alone: the temporary tier
     CellKey *const keys = (CellKey *)siegel_memory(platform_cell_taken(
-        (2u * count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (2u * count + 1u) * EMBED_SIZEOF(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger one;
     z_set(&one, 1);
     for (embed_word at = 0u; at < count; at += 1u)
@@ -2823,7 +2832,7 @@ static void triangle_sides(Triangle *triangle, embed_i64 nu, embed_i32 digits, e
     triangle_crossings(triangle, nu, digits);
     const embed_i64 steps = (embed_i64)1 << m;
     CellKey *const keys = (CellKey *)siegel_memory(platform_cell_taken(
-        ((embed_word)steps + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)steps + 1u) * EMBED_SIZEOF(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 j = 0; j <= steps; j += 1)
     {
         OriorExactInteger numerator;
@@ -2838,9 +2847,9 @@ static void triangle_sides(Triangle *triangle, embed_i64 nu, embed_i32 digits, e
     orior_exact_zero(&b);
     orior_exact_zero(&delta);
     OriorExactInteger *const ds = (OriorExactInteger *)siegel_memory(platform_cell_taken(
-        ((embed_word)steps + 1u) * sizeof(*ds), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)steps + 1u) * EMBED_SIZEOF(*ds), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger *const es = (OriorExactInteger *)siegel_memory(platform_cell_taken(
-        ((embed_word)steps + 1u) * sizeof(*es), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)steps + 1u) * EMBED_SIZEOF(*es), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger spike_unit;
     z_two_to(SPIKE_BITS, &spike_unit);
     CachedPair pair;
@@ -3072,7 +3081,7 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
 {
     PlatformFile *const out = platform_file_output();
     DeviceTail tail;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tail, .bytes = sizeof(tail), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tail, .bytes = EMBED_SIZEOF(tail), .val = 0);
     tail_build(tail.binary);
     {
         mmgr_line_put(platform_file_line(out), "  the triangle between the two pairs, C on the device from ");
@@ -3086,7 +3095,7 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
     for (embed_word which = 0u; which < count; which += 1u)
     {
         Triangle triangle;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &triangle, .bytes = sizeof(triangle), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &triangle, .bytes = EMBED_SIZEOF(triangle), .val = 0);
         cache_begun(&triangle.rs);
         triangle.tail = &tail;
         triangle.cut = (cuts[which] < 0) ? -1 : cuts[which];
@@ -3103,15 +3112,15 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
             OriorExactInteger read;
             const embed_i32 at = triangle_angle(sides, &read);
             char texts[6][512];
-            signed_text(&sides[0], digits, texts[0], sizeof(texts[0]));
-            signed_text(&sides[1], digits, texts[1], sizeof(texts[1]));
-            signed_text(&sides[2], digits, texts[2], sizeof(texts[2]));
-            signed_text(&kappa, places, texts[3], sizeof(texts[3]));
+            signed_text(&sides[0], digits, texts[0], EMBED_SIZEOF(texts[0]));
+            signed_text(&sides[1], digits, texts[1], EMBED_SIZEOF(texts[1]));
+            signed_text(&sides[2], digits, texts[2], EMBED_SIZEOF(texts[2]));
+            signed_text(&kappa, places, texts[3], EMBED_SIZEOF(texts[3]));
             OriorExactInteger ratio = sides[0];
             zeta_require(orior_exact_scale_by_ten(&ratio, 12u), "scale");
             z_floor_div(&ratio, &sides[1], &ratio);
-            signed_text(&ratio, 12, texts[4], sizeof(texts[4]));
-            signed_text(&read, at, texts[5], sizeof(texts[5]));
+            signed_text(&ratio, 12, texts[4], EMBED_SIZEOF(texts[4]));
+            signed_text(&read, at, texts[5], EMBED_SIZEOF(texts[5]));
             const embed_word crossings =
                 ((triangle.crossed_nu == nu) && (triangle.crossed_digits == digits)) ? triangle.crossing_count : 0u;
             {
@@ -3165,7 +3174,7 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
 static embed_i64 argument_or(int argument_count, char **arguments, int at, embed_i64 fallback)
 {
     return (at < argument_count)
-               ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = NULL)
+               ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = EMBED_NULL)
                : fallback;
 }
 
@@ -3223,7 +3232,8 @@ int program_main(int argument_count, char **arguments)
         embed_word count = 0u;
         for (int at = 4; (at < argument_count) && (count < 64u); at += 1)
         {
-            cuts[count] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = NULL);
+            cuts[count] =
+                (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = EMBED_NULL);
             count += 1u;
         }
         if (count == 0u)
@@ -3254,7 +3264,8 @@ int program_main(int argument_count, char **arguments)
                            argument_or(argument_count, arguments, 4, 10), argument_or(argument_count, arguments, 5, 8),
                            (embed_i32)argument_or(argument_count, arguments, 6, 24));
     }
-    return main_report(
-        (argument_count > 1) ? arguments[1] : "285",
-        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 16);
+    return main_report((argument_count > 1) ? arguments[1] : "285",
+                       (argument_count > 2)
+                           ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL)
+                           : 16);
 }

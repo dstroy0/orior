@@ -69,7 +69,7 @@ int answer_truthy(AnswerRead read);
 // - alike, where every bracketed case is alike and one has a bracket
 // - gray, where no case has a bracket, or no answer of the part came to read
 //
-// The read of each case goes into `reads` where `reads` is not NULL
+// The read of each case goes into `reads` where `reads` is not EMBED_NULL
 AnswerTally answer_tally_read(const AnswerBracket *host, unsigned int cases, unsigned int outcome,
                               const unsigned long long *answered, AnswerRead *reads);
 

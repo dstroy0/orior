@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_kernel.h: the calls of the kernel that the POSIX files of the platform make, with no C library. Each call has
 // the arguments and the answer of the call of POSIX of the same name past its prefix. A call that fails answers -1, or
-// NULL for a pointer, and leaves the number of its error for kernel_error_last. Linux makes each call through the
+// EMBED_NULL for a pointer, and leaves the number of its error for kernel_error_last. Linux makes each call through the
 // instruction of the system call (linux_calls.c). macOS makes it through the wrapper of the system call in libSystem
 // (macos_calls.c). The constants and the structures are those of the kernel of each system
 #ifndef POSIX_KERNEL_H
@@ -275,7 +275,7 @@ char *kernel_getcwd(char *bytes, embed_word capacity);
 int kernel_chdir(const char *path);
 
 // The path of `path` with every link and each "." and ".." resolved, into `resolved` of `capacity` bytes, as realpath
-// gives it. `resolved`, or NULL where a part is not there or the path does not fit
+// gives it. `resolved`, or EMBED_NULL where a part is not there or the path does not fit
 char *kernel_realpath(const char *path, char *resolved, embed_word capacity);
 
 // ---- folders ----
@@ -304,7 +304,7 @@ typedef struct
 // the folder at `path` opened into `folder`: 0, or -1
 int kernel_folder_opened(const char *path, KernelFolder *folder);
 
-// the next entry of the folder, "." and ".." among them, or NULL at the end or where the read failed
+// the next entry of the folder, "." and ".." among them, or EMBED_NULL at the end or where the read failed
 const KernelEntry *kernel_folder_next(KernelFolder *folder);
 
 // the folder closed
@@ -419,11 +419,11 @@ int kernel_gethostname(char *name, embed_word capacity);
 // the environment that the process started with, which the entry of each system gives once, before program_main
 void kernel_environment_started(char **environment);
 
-// The environment of the process, each "name=value", NULL after the last [BORROWS]. The platform keeps it, and a set
-// changes it for this process and for the programs that it starts from then on
+// The environment of the process, each "name=value", EMBED_NULL after the last [BORROWS]. The platform keeps it, and a
+// set changes it for this process and for the programs that it starts from then on
 char **kernel_environment(void);
 
-// the value of `name` in the environment, or NULL where it has none [BORROWS]
+// the value of `name` in the environment, or EMBED_NULL where it has none [BORROWS]
 const char *kernel_getenv(const char *name);
 
 // `name` set to `value` in the environment, in place of any value that it had: 0, or -1
@@ -751,9 +751,9 @@ void kernel_yield(void);
 
 // ---- the module ----
 
-// The path of the file of the image that holds `address`, into `path` of `capacity` bytes where `path` is not NULL.
-// The address that the image maps its first byte to goes into `*base` where `base` is not NULL. The length of the
-// path, or 1 for a call with no path, or 0 where no image holds the address
+// The path of the file of the image that holds `address`, into `path` of `capacity` bytes where `path` is not
+// EMBED_NULL. The address that the image maps its first byte to goes into `*base` where `base` is not EMBED_NULL. The
+// length of the path, or 1 for a call with no path, or 0 where no image holds the address
 embed_word kernel_module_path(const void *address, char *path, embed_word capacity, embed_u64 *base);
 
 // The path of the program that this process runs, into `path` of `capacity` bytes, terminated. Its length, or 0 where

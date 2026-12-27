@@ -11,10 +11,21 @@
 static Hdf5Walk hdf5_group_links(Hdf5File *file, unsigned long long header, Hdf5LinkVisit visit, void *state,
                                  const char *name, embed_word name_length)
 {
-    const embed_u32 hash = (name != NULL) ? hdf5_lookup3((const unsigned char *)name, name_length) : 0u;
-    Hdf5GroupWalk walk = {
-        visit,      state, 0, 0ULL, 0ULL, 0, 0ULL, 0ULL, name != NULL, hash, NULL, 0u, (const unsigned char *)name,
-        name_length};
+    const embed_u32 hash = (name != EMBED_NULL) ? hdf5_lookup3((const unsigned char *)name, name_length) : 0u;
+    Hdf5GroupWalk walk = {visit,
+                          state,
+                          0,
+                          0ULL,
+                          0ULL,
+                          0,
+                          0ULL,
+                          0ULL,
+                          name != EMBED_NULL,
+                          hash,
+                          EMBED_NULL,
+                          0u,
+                          (const unsigned char *)name,
+                          name_length};
     const Hdf5Walk messages = hdf5_header_walk(file, header, hdf5_group_message, &walk);
     if (messages != HDF5_WALK_ON)
     {
@@ -137,8 +148,9 @@ static Hdf5Walk hdf5_survey_link(Hdf5File *file, void *state, const unsigned cha
     else if ((step == HDF5_WALK_ON) && object.group && !object.has_layout)
     {
         survey->depth += 1u;
-        step = (survey->depth > HDF5_GROUP_DEPTH) ? hdf5_walk_error(file, "groups nested deeper than the survey goes")
-                                                  : hdf5_group_links(file, address, hdf5_survey_link, survey, NULL, 0u);
+        step = (survey->depth > HDF5_GROUP_DEPTH)
+                   ? hdf5_walk_error(file, "groups nested deeper than the survey goes")
+                   : hdf5_group_links(file, address, hdf5_survey_link, survey, EMBED_NULL, 0u);
         survey->depth -= 1u;
     }
     hdf5_object_close(&object);
@@ -157,15 +169,15 @@ static int hdf5_survey_pass(Hdf5File *file, Hdf5Survey *survey, int printing)
     survey->path[0u] = '\0';
     survey->seen_count = 0u;
     return (hdf5_survey_mark(file, survey, file->root) >= 0) &&
-           (hdf5_group_links(file, file->root, hdf5_survey_link, survey, NULL, 0u) != HDF5_WALK_FAILED);
+           (hdf5_group_links(file, file->root, hdf5_survey_link, survey, EMBED_NULL, 0u) != HDF5_WALK_FAILED);
 }
 
 static int hdf5_survey(Hdf5File *file, unsigned long long *address)
 {
     // the survey and its seen objects, at their bound, go back before this call returns: a cell of the temporary tier
     Hdf5Survey *const survey = (Hdf5Survey *)platform_cell_cleared(
-        1u, sizeof(Hdf5Survey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (survey == NULL)
+        1u, EMBED_SIZEOF(Hdf5Survey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (survey == EMBED_NULL)
     {
         return hdf5_error(file, "no memory for the survey");
     }
@@ -197,7 +209,7 @@ static int hdf5_survey(Hdf5File *file, unsigned long long *address)
 
 int hdf5_locate(Hdf5File *file, const char *member, unsigned long long *address)
 {
-    if (member == NULL)
+    if (member == EMBED_NULL)
     {
         return hdf5_survey(file, address);
     }
@@ -224,7 +236,7 @@ int hdf5_locate(Hdf5File *file, const char *member, unsigned long long *address)
         {
             if (file->reason[0u] == '\0')
             {
-                VerbaLinea formed_line_1 = mmgr_line_over(file->reason, sizeof(file->reason));
+                VerbaLinea formed_line_1 = mmgr_line_over(file->reason, EMBED_SIZEOF(file->reason));
                 mmgr_line_put(&formed_line_1, "no member named ");
                 mmgr_line_put(&formed_line_1, member);
                 (void)mmgr_line_finish(&formed_line_1);
@@ -246,10 +258,11 @@ int hdf5_locate(Hdf5File *file, const char *member, unsigned long long *address)
 static int hdf5_codec_ready(const Hdf5File *file, unsigned int identifier)
 {
     const EngineBytesDecode *const decode = file->tools->decode;
-    return (identifier == 2u) || (identifier == 3u) || ((identifier == 1u) && (decode[ENGINE_CODEC_ZLIB] != NULL)) ||
-           ((identifier == 32001u) && (decode[ENGINE_CODEC_BLOSC] != NULL)) ||
-           ((identifier == 32004u) && (decode[ENGINE_CODEC_LZ4] != NULL)) ||
-           ((identifier == 32015u) && (decode[ENGINE_CODEC_ZSTD] != NULL));
+    return (identifier == 2u) || (identifier == 3u) ||
+           ((identifier == 1u) && (decode[ENGINE_CODEC_ZLIB] != EMBED_NULL)) ||
+           ((identifier == 32001u) && (decode[ENGINE_CODEC_BLOSC] != EMBED_NULL)) ||
+           ((identifier == 32004u) && (decode[ENGINE_CODEC_LZ4] != EMBED_NULL)) ||
+           ((identifier == 32015u) && (decode[ENGINE_CODEC_ZSTD] != EMBED_NULL));
 }
 
 static int hdf5_codec_known(unsigned int identifier)

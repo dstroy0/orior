@@ -47,8 +47,9 @@ int symbols_calls_is_call(const SymbolsCallsCtx *args)
 CliCallsFunction symbols_calls_function_at(const SymbolsCallsCtx *args)
 {
     CliCallsFunction one;
-    memor.cpy(&(MemoriaCfg){
-        .dst = &one, .src = args->file->functions.cell + ((embed_word)args->at * sizeof(one)), .bytes = sizeof(one)});
+    memor.cpy(&(MemoriaCfg){.dst = &one,
+                            .src = args->file->functions.cell + ((embed_word)args->at * EMBED_SIZEOF(one)),
+                            .bytes = EMBED_SIZEOF(one)});
     return one;
 }
 
@@ -93,7 +94,7 @@ void symbols_calls_functions_read(const SymbolsCallsCtx *args)
             const CliCallsFunction one = {statement, open, leaf + 1u, name};
             if (name != JSON_NONE)
             {
-                mmgr_line_put_n(&args->file_out->functions.line, (const char *)&one, sizeof(one));
+                mmgr_line_put_n(&args->file_out->functions.line, (const char *)&one, EMBED_SIZEOF(one));
                 args->file_out->count += 1u;
             }
             statement = leaf + 1u;
@@ -159,11 +160,11 @@ void symbols_calls_file_released(const SymbolsCallsCtx *args)
     if (args->file_out->leaved)
     {
         g_platform_guard->buf_release(args->file_out->read.leaf, g_leaves_owner);
-        args->file_out->read.leaf = NULL;
+        args->file_out->read.leaf = EMBED_NULL;
         args->file_out->read.count = 0u;
         args->file_out->read.capacity = 0u;
     }
-    if (args->file_out->mapped && (args->file_out->text != NULL))
+    if (args->file_out->mapped && (args->file_out->text != EMBED_NULL))
     {
         g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text), g_code_owner);
     }
@@ -177,8 +178,9 @@ void symbols_calls_file_released(const SymbolsCallsCtx *args)
 CliCallFound symbols_calls_found_at(const SymbolsCallsCtx *args)
 {
     CliCallFound one;
-    memor.cpy(&(MemoriaCfg){
-        .dst = &one, .src = args->calls_read->found.cell + ((embed_word)args->at * sizeof(one)), .bytes = sizeof(one)});
+    memor.cpy(&(MemoriaCfg){.dst = &one,
+                            .src = args->calls_read->found.cell + ((embed_word)args->at * EMBED_SIZEOF(one)),
+                            .bytes = EMBED_SIZEOF(one)});
     return one;
 }
 
@@ -188,7 +190,7 @@ EMBED_INLINE void calls_found_append(const SymbolsCallsCtx *args)
     const CliCallFound one = {platform_text_size(&args->calls->paths), args->line, args->from, args->to, args->site};
     mmgr_line_put(&args->calls->paths.line, args->path);
     mmgr_line_ch(&args->calls->paths.line, '\0');
-    mmgr_line_put_n(&args->calls->found.line, (const char *)&one, sizeof(one));
+    mmgr_line_put_n(&args->calls->found.line, (const char *)&one, EMBED_SIZEOF(one));
     args->calls->count += 1u;
 }
 
@@ -210,7 +212,7 @@ int symbols_calls_found_begin(const SymbolsCallsCtx *args)
     platform_text_begun(&calls->found, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&calls->paths, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     calls->count = 0u;
-    return (calls->found.cell != NULL) && (calls->paths.cell != NULL);
+    return (calls->found.cell != EMBED_NULL) && (calls->paths.cell != EMBED_NULL);
 }
 
 // the leaf of `file` at `line`, `col` in UTF-16 units, `file->read.count` where none starts there

@@ -64,11 +64,11 @@ typedef struct
 
 static int skeleton_read(unsigned int *line)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     Reddo2dSkeletonCounts counts;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -97,8 +97,8 @@ static int row_matches(unsigned int at, const RowRequired *required)
 {
     char name[REDDO2D_CHAIN_BYTES];
     char whole[REDDO2D_CHAIN_BYTES];
-    VerbaLinea words = mmgr_line_over(name, sizeof(name));
-    VerbaLinea item = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea words = mmgr_line_over(name, EMBED_SIZEOF(name));
+    VerbaLinea item = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .row = &s_rows[at],
                .out = &words);
     EMBED_CALL(reddo2d_dopesheet_row.whole, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .row = &s_rows[at],
@@ -132,8 +132,8 @@ int program_main(int word_count, char **words)
         {"Wind: Global physics", "Global physics", 1u},
         {"Reset: Global physics", "Global physics", 1u},
     };
-    const unsigned int count = (unsigned int)(sizeof(s_required) / sizeof(s_required[0]));
-    int matched = rows_made(NULL) == count;
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_required) / EMBED_SIZEOF(s_required[0]));
+    int matched = rows_made(EMBED_NULL) == count;
     for (unsigned int at = 0u; matched && (at < count); at += 1u)
     {
         matched = row_matches(at, &s_required[at]);

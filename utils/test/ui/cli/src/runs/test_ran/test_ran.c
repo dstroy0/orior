@@ -42,14 +42,14 @@ static void test_python_read(char *python, unsigned long long capacity)
 void test_a_run_past_its_limit_is_ended_and_marked_stopped(void)
 {
     char python[PATH_MAX_LEN];
-    test_python_read(python, sizeof(python));
-    const char *const words[5] = {python, "-I", "-c", "import time; time.sleep(30)", NULL};
+    test_python_read(python, EMBED_SIZEOF(python));
+    const char *const words[5] = {python, "-I", "-c", "import time; time.sleep(30)", EMBED_NULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
     const unsigned long long began = clock_milliseconds();
-    TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = words,
-                                .milliseconds_u64 = 500ULL, .run_result = run_result, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = words, .milliseconds_u64 = 500ULL,
+                                .run_result = run_result, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(run_result->stopped);
     TEST_ASSERT_LESS_THAN_UINT64(10000ULL, clock_milliseconds() - began);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -58,10 +58,10 @@ void test_a_run_past_its_limit_is_ended_and_marked_stopped(void)
 void test_a_run_that_ends_inside_its_limit_returns_at_its_end(void)
 {
     char python[PATH_MAX_LEN];
-    test_python_read(python, sizeof(python));
-    const char *const words[5] = {python, "-I", "-c", "print(7)", NULL};
+    test_python_read(python, EMBED_SIZEOF(python));
+    const char *const words[5] = {python, "-I", "-c", "print(7)", EMBED_NULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
     const unsigned long long began = clock_milliseconds();
     TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = words,
@@ -86,9 +86,9 @@ static void writer_built(char *binary, unsigned long long capacity)
     const QueryPrograms programs = query_on_path();
     char compiler[QUERY_PATH_MAX_LEN];
     char out[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     if (!EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context,
-                    .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
+                    .role = QUERY_ROLE_C, .path = compiler, .capacity = EMBED_SIZEOF(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
@@ -121,13 +121,13 @@ static void query_tools_tear_down(void)
 void test_the_writer_with_no_words_exits_2(void)
 {
     char binary[QUERY_PATH_MAX_LEN];
-    writer_built(binary, sizeof(binary));
-    const char *const words[2] = {binary, NULL};
+    writer_built(binary, EMBED_SIZEOF(binary));
+    const char *const words[2] = {binary, EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int run_result_well =
-        EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                   .run_result = run_result, .err_msg = &err_msg);
+        EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                   .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     const long long code = run_result->code;
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     TEST_ASSERT_TRUE(run_result_well);
@@ -150,7 +150,7 @@ static void zstd_lines_written(unsigned long long from, unsigned long long size)
     unsigned long long at = from;
     for (unsigned int number = 0u; at < (from + size); number += 1u)
     {
-        VerbaLinea written = {line, sizeof(line), 0ULL};
+        VerbaLinea written = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&written, "    const unsigned int value_");
         mmgr_line_decimal(&written, number % 977u, 1u);
         mmgr_line_put(&written, " = table[at] + offset; // the next value\n");
@@ -177,17 +177,17 @@ static void remote_tear_down(void)
 static void zstd_reference_reads(const char *root, const char *name, unsigned long long size)
 {
     const long long packed = zstd_encode(&(EngineBytesRequest){
-        .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = sizeof(s_zstd_frame)});
+        .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = EMBED_SIZEOF(s_zstd_frame)});
     TEST_ASSERT_GREATER_THAN_INT64(0LL, packed);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = (const char *)s_zstd_frame, .size = (unsigned long long)packed));
-    const char *const words[5] = {"zstd", "-d", "-c", path, NULL};
+    const char *const words[5] = {"zstd", "-d", "-c", path, EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int ran = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = root, .settings = NULL,
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int ran = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = root, .settings = EMBED_NULL,
                                .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     const long long code = run_result->code;
@@ -196,7 +196,7 @@ static void zstd_reference_reads(const char *root, const char *name, unsigned lo
                      ((size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = run_result->out, .other = s_zstd_input, .bytes = size}) == 0));
     char failure[512];
-    VerbaLinea failure_line = {failure, sizeof(failure), 0ULL};
+    VerbaLinea failure_line = {failure, EMBED_SIZEOF(failure), 0ULL};
     mmgr_line_put(&failure_line, name);
     mmgr_line_put(&failure_line, ": ");
     mmgr_line_put_n(&failure_line, run_result->err, (run_result->err_size < 300ULL) ? run_result->err_size : 300ULL);
@@ -231,33 +231,33 @@ void test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason(void)
     TEST_ASSERT_TRUE(platform_programs_open());
     platform_programs_closed();
     TEST_ASSERT_FALSE(platform_programs_open());
-    const char *const words[3] = {"zstd", "--version", NULL};
+    const char *const words[3] = {"zstd", "--version", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int ran = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                               .count = 0u, .run_result = run_result, .err_msg = &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int ran = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL,
+                               .settings = EMBED_NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_FALSE(ran);
     CLI_TEST_ASSERT_CONTAINS(PLATFORM_PROGRAMS_CLOSED, why);
-    const char *const arguments[3] = {"zstd", "--version", NULL};
-    TEST_ASSERT_EQUAL_INT64(-1LL, (long long)platform_program_run_in(arguments, NULL, NULL, NULL, 0));
+    const char *const arguments[3] = {"zstd", "--version", EMBED_NULL};
+    TEST_ASSERT_EQUAL_INT64(-1LL, (long long)platform_program_run_in(arguments, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0));
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_runner[] = {"test_a_run_past_its_limit_is_ended_and_marked_stopped",
-                                               "test_a_run_that_ends_inside_its_limit_returns_at_its_end", NULL};
-static const char *const s_fixture_query_tools[] = {"test_the_writer_with_no_words_exits_2", NULL};
+                                               "test_a_run_that_ends_inside_its_limit_returns_at_its_end", EMBED_NULL};
+static const char *const s_fixture_query_tools[] = {"test_the_writer_with_no_words_exits_2", EMBED_NULL};
 static const char *const s_fixture_remote[] = {
     "test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in",
-    "test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason", NULL};
+    "test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

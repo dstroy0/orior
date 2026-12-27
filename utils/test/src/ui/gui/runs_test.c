@@ -22,7 +22,7 @@ static void file_written(const char *root, const char *relative, const void *byt
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
         path[past_slash - 1ULL] = '\0';
@@ -42,14 +42,14 @@ static void record_appended(VerbaLinea *line, const char *name, const char *blob
     const unsigned long long blob_length = cellul.len(&(CatenaFinitaCfg){.src = blob, .cap = POOL_BYTES});
     const unsigned long long whole = QRY_RECORD_BYTES(name_length, blob_length);
     unsigned char bytes[512];
-    memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = sizeof(bytes)});
+    memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = EMBED_SIZEOF(bytes)});
     // the record's name is far shorter than its limit
     const QryRecord head = {7ULL, blob_length, (unsigned int)name_length, priority};
-    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &head, .bytes = sizeof(head)});
-    memor.cpy(&(MemoriaCfg){.dst = bytes + sizeof(head), .src = name, .bytes = name_length});
-    memor.cpy(&(MemoriaCfg){.dst = bytes + sizeof(head) + name_length, .src = blob, .bytes = blob_length});
+    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &head, .bytes = EMBED_SIZEOF(head)});
+    memor.cpy(&(MemoriaCfg){.dst = bytes + EMBED_SIZEOF(head), .src = name, .bytes = name_length});
+    memor.cpy(&(MemoriaCfg){.dst = bytes + EMBED_SIZEOF(head) + name_length, .src = blob, .bytes = blob_length});
     const unsigned long long crc = qry_record_crc(bytes, whole - 8ULL);
-    memor.cpy(&(MemoriaCfg){.dst = bytes + whole - 8ULL, .src = &crc, .bytes = sizeof(crc)});
+    memor.cpy(&(MemoriaCfg){.dst = bytes + whole - 8ULL, .src = &crc, .bytes = EMBED_SIZEOF(crc)});
     (void)mmgr_line_put_n(line, (const char *)bytes, whole);
 }
 
@@ -57,7 +57,7 @@ static void record_appended(VerbaLinea *line, const char *name, const char *blob
 static int row_is(unsigned int at, unsigned int type, const char *text, CliRunsRow *row)
 {
     return EMBED_CALL(cli_runs_pane.row, CliRunsPaneCfg, .at = at, .row = row) && (row->type == type) &&
-           ((text == NULL) ||
+           ((text == EMBED_NULL) ||
             ((row->text_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})) &&
              (memor.cmp(&(MemoriaCfg){.src = row->text, .other = text, .bytes = row->text_length}) == 0)));
 }
@@ -78,7 +78,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -95,7 +95,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("runs_tree", s_root);
     cli_check_folder("runs_empty", s_empty);
     char qry[2048];
-    VerbaLinea run = {qry, sizeof(qry), 0ULL};
+    VerbaLinea run = {qry, EMBED_SIZEOF(qry), 0ULL};
     record_appended(&run, "hello", "x", QRY_ORDINARY);
     record_appended(&run, "conference_why_it_failed", "alpha: because\n\noverseer: ruled so\n", QRY_ORDINARY);
     record_appended(&run, "panic", "boom\nline two\n", QRY_PANIC);
@@ -106,7 +106,7 @@ int program_main(int word_count, char **words)
 
     const GuiPaneTable *const table = gui_runs_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "runs") == table, "the Runs tool has the table");
-    EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = NULL);
+    EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = EMBED_NULL);
     cli_check(EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 0u, "nothing is listed before a step");
     cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = s_root, .now_ms = 1000ULL, .displayed = 1),
               "the first step lists the tree's runs");
@@ -119,7 +119,7 @@ int program_main(int word_count, char **words)
                       .src = row.path, .cap = POOL_BYTES, .other = "runs/a.qry", .other_cap = 11u}) &&
                   (row.size == run.at) && !row.live && !row.open && (row.panicked == 0ULL),
               "the run's row carries its name without the ending, its path, its bytes and no writer");
-    cli_check(row_is(2u, CLI_RUNS_ROW_LESSONS, NULL, &row), "the lessons' head follows the runs");
+    cli_check(row_is(2u, CLI_RUNS_ROW_LESSONS, EMBED_NULL, &row), "the lessons' head follows the runs");
     cli_check(row_is(3u, CLI_RUNS_ROW_LESSON, "cause_a", &row) && second_is(&row, "*") && (row.third_length == 7ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = row.third, .other = "alias_a", .bytes = 7u}) == 0),
               "a lesson's row carries its cause, its carrier and its stand-in");
@@ -136,11 +136,11 @@ int program_main(int word_count, char **words)
               "with no run live no beat is awaited");
 
     char other[512];
-    VerbaLinea second_run = {other, sizeof(other), 0ULL};
+    VerbaLinea second_run = {other, EMBED_SIZEOF(other), 0ULL};
     record_appended(&second_run, "one", "y", QRY_CRITICAL);
     file_written(s_root, "runs/b.qry", other, second_run.at);
     EMBED_CALL(cli_qry_path_root.run_write, CliQryPathRootCfg, .root = s_root, .path = "runs/b.qry",
-               .length = sizeof("runs/b.qry") - 1u);
+               .length = EMBED_SIZEOF("runs/b.qry") - 1u);
     cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = s_root, .now_ms = 3100ULL, .displayed = 1),
               "a run the watch saw written has the runs listed again");
     cli_check((EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 6u) &&
@@ -152,7 +152,7 @@ int program_main(int word_count, char **words)
               "the run opened adds its panic's head and two lines, the question and two accounts, the count and three "
               "records");
     cli_check(row_is(1u, CLI_RUNS_ROW_RUN, "a", &row) && row.open, "the run's row is opened");
-    cli_check(row_is(2u, CLI_RUNS_ROW_PANIC, NULL, &row) && (row.number == 2ULL),
+    cli_check(row_is(2u, CLI_RUNS_ROW_PANIC, EMBED_NULL, &row) && (row.number == 2ULL),
               "the panic's head carries its sequence");
     cli_check(row_is(3u, CLI_RUNS_ROW_PANIC_LINE, "boom", &row) &&
                   row_is(4u, CLI_RUNS_ROW_PANIC_LINE, "line two", &row),
@@ -163,7 +163,8 @@ int program_main(int word_count, char **words)
               "an account's row carries the expert and the expert's account");
     cli_check(row_is(7u, CLI_RUNS_ROW_ACCOUNT, "ruled so", &row) && second_is(&row, "overseer") && row.ruling,
               "the overseer's line is the ruling, the blank line between passed over");
-    cli_check(row_is(8u, CLI_RUNS_ROW_COUNT, NULL, &row) && (row.number == 3ULL) && !row.live && (row.size == 0ULL),
+    cli_check(row_is(8u, CLI_RUNS_ROW_COUNT, EMBED_NULL, &row) && (row.number == 3ULL) && !row.live &&
+                  (row.size == 0ULL),
               "the count row counts the records, none live and no bytes left over");
     cli_check(row_is(9u, CLI_RUNS_ROW_BLOB, "hello", &row) && (row.number == 0ULL) && (row.size == 1ULL) &&
                   (row.priority == QRY_ORDINARY),
@@ -173,7 +174,7 @@ int program_main(int word_count, char **words)
     cli_check(row_is(11u, CLI_RUNS_ROW_BLOB, "panic", &row) && (row.priority == QRY_PANIC),
               "the panic's record carries its priority");
     cli_check(row_is(12u, CLI_RUNS_ROW_RUN, "b", &row) && !row.open, "the second run follows the detail");
-    cli_check(row_is(13u, CLI_RUNS_ROW_LESSONS, NULL, &row), "the lessons follow the folder's runs");
+    cli_check(row_is(13u, CLI_RUNS_ROW_LESSONS, EMBED_NULL, &row), "the lessons follow the folder's runs");
 
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
@@ -191,7 +192,7 @@ int program_main(int word_count, char **words)
               "a press on the second row lands on the run");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Runs", .tree = "");
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open, .root = s_root) &&
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 6u),
               "the run's row pressed closes it and opens no file");
@@ -201,15 +202,15 @@ int program_main(int word_count, char **words)
 
     cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = s_empty, .now_ms = 4000ULL, .displayed = 1) &&
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 1u) &&
-                  row_is(0u, CLI_RUNS_ROW_EMPTY, NULL, &row),
+                  row_is(0u, CLI_RUNS_ROW_EMPTY, EMBED_NULL, &row),
               "another tree with no run lists one row that reads so");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Runs", .tree = "");
-    cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = NULL, .now_ms = 5000ULL, .displayed = 0) &&
+    cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = EMBED_NULL, .now_ms = 5000ULL, .displayed = 0) &&
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 0u),
               "no tree leaves no rows");
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

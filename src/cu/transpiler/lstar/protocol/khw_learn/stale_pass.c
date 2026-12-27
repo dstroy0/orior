@@ -92,8 +92,9 @@ static int khw_stale_asked(const KhwPassCfg *args, unsigned int load, unsigned i
                .src = &args->kernel_text[(args->probe_place + 1u) * KHW_INSTRUCTION],
                .bytes = (embed_word)after * KHW_INSTRUCTION);
     place += after;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_stale_question, .bytes = sizeof(s_stale_question), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_STALE_CASES, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_stale_question, .bytes = EMBED_SIZEOF(s_stale_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = EMBED_SIZEOF(s_rows.word[0]) * KHW_STALE_CASES,
+               .val = 0);
     s_stale_question.word = s_rows.word;
     s_stale_question.answered = s_rows.answered;
     s_stale_question.code = s_stale_code;
@@ -111,7 +112,7 @@ static int khw_stale_asked(const KhwPassCfg *args, unsigned int load, unsigned i
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
     const int answered = run_channel_put(&s_stale_question);
     khw_round_printed(1u, before);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stale, .bytes = sizeof(stale[0]) * KHW_STALE_BLOCKS, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stale, .bytes = EMBED_SIZEOF(stale[0]) * KHW_STALE_BLOCKS, .val = 0);
     *reads = 0u;
     *other = 0u;
     if (!answered)
@@ -147,9 +148,9 @@ unsigned int khw_stale_queried(const KhwPassCfg *args)
     static char s_texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES];
     static char s_rows[KHW_STALE_COUNTS * KHW_STALE_ASKS][128];
     static const char *s_row[KHW_STALE_COUNTS * KHW_STALE_ASKS];
-    const unsigned char *ruleset = NULL;
+    const unsigned char *ruleset = EMBED_NULL;
     unsigned long long ruleset_size = 0ULL;
-    const unsigned char *schema = NULL;
+    const unsigned char *schema = EMBED_NULL;
     unsigned long long schema_size = 0ULL;
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
         !qry_member_file_blob(args->schema_path, &schema, &schema_size) ||
@@ -236,7 +237,7 @@ unsigned int khw_stale_queried(const KhwPassCfg *args)
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            VerbaLinea row = mmgr_line_over(s_rows[rows], sizeof(s_rows[rows]));
+            VerbaLinea row = mmgr_line_over(s_rows[rows], EMBED_SIZEOF(s_rows[rows]));
             mmgr_line_put(&row, "run answers ");
             mmgr_line_hex(&row, stale_all, 8u);
             mmgr_line_put(&row, " stale ");

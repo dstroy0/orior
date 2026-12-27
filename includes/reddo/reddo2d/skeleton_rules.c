@@ -10,7 +10,7 @@
 #include "../../platform/platform_pool.h"
 #include "skeleton_internal.h"
 
-// a record of the ruleset by its name and its type, NULL for each type
+// a record of the ruleset by its name and its type, EMBED_NULL for each type
 typedef struct
 {
     const char *name;
@@ -18,27 +18,14 @@ typedef struct
 } RuledRecord;
 
 // the records, in the order of the codes SKELETON_RULES_*
-static const RuledRecord s_named[SKELETON_RULES] = {{"bone", NULL},
-                                                    {"slot", NULL},
-                                                    {"ik", NULL},
-                                                    {"transform", NULL},
-                                                    {"path", NULL},
-                                                    {"physics", NULL},
-                                                    {"slider", NULL},
-                                                    {"event", NULL},
-                                                    {"keyed", NULL},
-                                                    {"skin", NULL},
-                                                    {"tag", NULL},
-                                                    {"paint", NULL},
-                                                    {"attachment", ""},
-                                                    {"attachment", "region"},
-                                                    {"attachment", "boundingbox"},
-                                                    {"attachment", "point"},
-                                                    {"attachment", "clipping"},
-                                                    {"attachment", "mesh"},
-                                                    {"attachment", "linkedmesh"},
-                                                    {"attachment", "path"},
-                                                    {"psd", NULL}};
+static const RuledRecord s_named[SKELETON_RULES] = {
+    {"bone", EMBED_NULL},         {"slot", EMBED_NULL},       {"ik", EMBED_NULL},
+    {"transform", EMBED_NULL},    {"path", EMBED_NULL},       {"physics", EMBED_NULL},
+    {"slider", EMBED_NULL},       {"event", EMBED_NULL},      {"keyed", EMBED_NULL},
+    {"skin", EMBED_NULL},         {"tag", EMBED_NULL},        {"paint", EMBED_NULL},
+    {"attachment", ""},           {"attachment", "region"},   {"attachment", "boundingbox"},
+    {"attachment", "point"},      {"attachment", "clipping"}, {"attachment", "mesh"},
+    {"attachment", "linkedmesh"}, {"attachment", "path"},     {"psd", EMBED_NULL}};
 
 // the ruleset, and where each record has its keys and its defaults in it
 static Reddo2dRules s_rules;
@@ -61,7 +48,7 @@ static void ruled_filled(void *context)
     {
         return;
     }
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int line = 0u;
     int whole = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "skeleton", .rules = &s_rules,
                            .owner = g_program_owner, .cell_out = &cell, .line_out = &line, .kept = 1) == REDDO2D_READ;
@@ -94,7 +81,7 @@ static void ruled_filled(void *context)
     {
         s_ruled[at] = (SkeletonRules){.defaults = s_no_defaults, .taken = s_no_taken};
     }
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_program_owner);
     }
@@ -104,7 +91,7 @@ int skeleton_rules_ready(void)
 {
     if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_filled) == 0u)
     {
-        job_ring_run(&s_jobs, ruled_filled, NULL);
+        job_ring_run(&s_jobs, ruled_filled, EMBED_NULL);
     }
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_filled) != 0u;
 }

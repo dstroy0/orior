@@ -11,7 +11,7 @@ static const unsigned char s_chain_precepts[] = {
     PRECEPT_NOT, PRECEPT_BITAND, PRECEPT_BITOR, PRECEPT_BITXOR, PRECEPT_NAND, PRECEPT_NOR, PRECEPT_MOV, PRECEPT_SHL,
     PRECEPT_SHR, PRECEPT_ASR,    PRECEPT_ROL,   PRECEPT_ROR,    PRECEPT_ADD,  PRECEPT_SUB, PRECEPT_MUL};
 
-#define CHAIN_PRECEPT_COUNT (sizeof(s_chain_precepts) / sizeof(s_chain_precepts[0]))
+#define CHAIN_PRECEPT_COUNT (EMBED_SIZEOF(s_chain_precepts) / EMBED_SIZEOF(s_chain_precepts[0]))
 
 #define PRECEPT_TEXT(name_, text_, arity_) text_,
 static const char *const s_precept_text[] = {PRECEPTS(PRECEPT_TEXT)};
@@ -140,7 +140,7 @@ static int chain_swept(const ChainWork *work)
     for (unsigned int at = 0u; at < CHAIN_SWEEP; at += 1u)
     {
         PreceptCase given;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = sizeof(given), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = EMBED_SIZEOF(given), .val = 0);
         given.operands = 2u;
         given.operand[0] = ladder_swept(&state);
         given.operand[1] = ladder_swept(&state);
@@ -236,7 +236,7 @@ unsigned int chain_build(ChainSet *set, const LadderQuestion *cases, unsigned in
 
 unsigned int chain_build_cases(ChainSet *set, const LadderQuestion *cases, unsigned int count, int swept)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
     if ((count == 0u) || (count > LADDER_CASE_COUNT))
     {
         return 0u;
@@ -248,7 +248,7 @@ unsigned int chain_build_cases(ChainSet *set, const LadderQuestion *cases, unsig
         return 0u;
     }
     static ChainWork work;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &work, .bytes = sizeof(work), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &work, .bytes = EMBED_SIZEOF(work), .val = 0);
     work.set = set;
     work.cases = cases;
     work.count = count;

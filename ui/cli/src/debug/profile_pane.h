@@ -72,12 +72,13 @@ int cli_profile_pane_row(const CliProfilePaneCfg *args);
 // the status line into `status_out`
 void cli_profile_pane_status(const CliProfilePaneCfg *args);
 // The file `path` of the tree at `root` profiled, on the machine that `remote` names as `user@host:folder` where it is
-// not NULL. The table empties and the zoom chain with it. 1, or 0 with why on the status line
+// not EMBED_NULL. The table empties and the zoom chain with it. 1, or 0 with why on the status line
 int cli_profile_pane_start(const CliProfilePaneCfg *args);
 // the profile that runs stopped, with the counts so far kept
 void cli_profile_pane_stop(const CliProfilePaneCfg *args);
 // The function of the table that `words`, `count` of them, name. That is its name, then its file and line as
-// `file:line` where two share the name. Its row into `row` where `row` is not NULL. 1, or 0 with why into `err_msg`
+// `file:line` where two share the name. Its row into `row` where `row` is not EMBED_NULL. 1, or 0 with why into
+// `err_msg`
 int cli_profile_pane_function(const CliProfilePaneCfg *args);
 // the zoom chain: the named function put at its end, its last function taken off, or every one taken off. 1, or 0
 // with why into `err_msg`

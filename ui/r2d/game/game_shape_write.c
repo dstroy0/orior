@@ -63,14 +63,14 @@ static void shape_cut_read(const EachTextLengthCfg *args);
 static embed_word shape_gap(const char *text, embed_word bytes)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_shape_gaps,
-                      .other_cap = sizeof(s_shape_gaps) - 1u);
+                      .other_cap = EMBED_SIZEOF(s_shape_gaps) - 1u);
 }
 
 // the bytes of the word at the start of the `bytes` bytes at `text`
 static embed_word shape_word(const char *text, embed_word bytes)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_shape_gaps,
-                      .other_cap = sizeof(s_shape_gaps) - 1u);
+                      .other_cap = EMBED_SIZEOF(s_shape_gaps) - 1u);
 }
 
 // the bytes of the line at the start of the `bytes` bytes at `text`, without its end
@@ -78,7 +78,7 @@ static embed_word shape_line_bytes(const char *text, embed_word bytes)
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = bytes, .byte = '\n');
     // the end of a line is inside the text, after its start
-    return (end != NULL) ? (embed_word)(end - text) : bytes;
+    return (end != EMBED_NULL) ? (embed_word)(end - text) : bytes;
 }
 
 // The change of `args` laid against its line: the place of the line in the text, and its new place in whole pixels
@@ -185,7 +185,7 @@ static void shape_cut_read(const EachTextLengthCfg *args)
     const char *const before =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->text, .cap = entry->at - 1u, .byte = '\n');
     // the end of the line before lies inside the text, before the line
-    const embed_word start = (before != NULL) ? ((embed_word)(before - args->text) + 1u) : 0u;
+    const embed_word start = (before != EMBED_NULL) ? ((embed_word)(before - args->text) + 1u) : 0u;
     entry->replace.from_line -= 1ULL;
     entry->replace.from_column = game_inspector_units(args->text + start, (entry->at - 1u) - start);
     entry->replace.to_column = game_inspector_units(line, bytes);

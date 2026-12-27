@@ -77,12 +77,12 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
                                                             .json_read = json, .object = args->file, .name = "path"),
                                          .length_pointer = &length);
     char path[PATH_MAX_LEN];
-    VerbaLinea path_line = {path, sizeof(path), 0ULL};
-    if (named != NULL)
+    VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
+    if (named != EMBED_NULL)
     {
         mmgr_line_put_n(&path_line, named, length);
     }
-    if ((named == NULL) || (mmgr_line_finish(&path_line) == 0ULL))
+    if ((named == EMBED_NULL) || (mmgr_line_finish(&path_line) == 0ULL))
     {
         mmgr_line_put(cfg->err_msg, command_line_message("servers-act.edit-names-no-file"));
         return -1;
@@ -94,8 +94,9 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
     {
         return 0;
     }
-    Edit *const edit = g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(Edit), g_servers_owner);
-    if (edit == NULL)
+    Edit *const edit =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(Edit), g_servers_owner);
+    if (edit == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-act.not-enough-memory-edits",
                                                .out = cfg->err_msg,
@@ -121,15 +122,15 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
                            EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = from, .name = "col")},
                           {EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = to, .name = "line"),
                            EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = to, .name = "col")},
-                          (text != NULL) ? text : "",
-                          (text != NULL) ? text_length : 0ULL};
+                          (text != EMBED_NULL) ? text : "",
+                          (text != EMBED_NULL) ? text_length : 0ULL};
     }
     unsigned int at = EMBED_CALL(act_view_of, ServersActCtx, .path = path);
     const int opened_here = at == editor_view_count();
     int written = -1;
     if (opened_here)
     {
-        const int opened = view_file_open(cfg->root, path, cfg->rows, cfg->columns, NULL, cfg->err_msg);
+        const int opened = view_file_open(cfg->root, path, cfg->rows, cfg->columns, EMBED_NULL, cfg->err_msg);
         // a view's place is far inside what an unsigned int counts
         at = (opened >= 0) ? (unsigned int)opened : at;
     }
@@ -173,7 +174,7 @@ int servers_edits_write(const ServersEditsCfg *args)
         written = (file_written < 0) ? -1 : written + file_written;
         files += 1u;
     }
-    if (args->files_out != NULL)
+    if (args->files_out != EMBED_NULL)
     {
         *args->files_out = files;
     }
@@ -230,9 +231,10 @@ static void act_edits_take_job(void *context)
         return;
     }
     const unsigned long long size = platform_text_size(&s_edits_waiting);
-    const char *const bytes = (size > 0ULL) ? platform_text_bytes(&s_edits_waiting) : NULL;
-    take->copy = (bytes != NULL) ? g_platform_guard->persistent_buf_alloc(size + 1ULL, g_servers_owner) : NULL;
-    if (take->copy != NULL)
+    const char *const bytes = (size > 0ULL) ? platform_text_bytes(&s_edits_waiting) : EMBED_NULL;
+    take->copy =
+        (bytes != EMBED_NULL) ? g_platform_guard->persistent_buf_alloc(size + 1ULL, g_servers_owner) : EMBED_NULL;
+    if (take->copy != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = take->copy, .src = bytes, .bytes = size + 1ULL});
         take->size = size;
@@ -247,16 +249,16 @@ void servers_edits_wait(const EachEventJsonSizeCfg *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->event, .other = "lsp-edits", .cap = NAME_MAX_LEN}) &&
         (args->size > 2ULL))
     {
-        ActWaiting add = {args->json, args->size, NULL};
+        ActWaiting add = {args->json, args->size, EMBED_NULL};
         job_ring_run(&s_edits_jobs, act_edits_add_job, &add);
     }
 }
 
 int servers_edits_take(const ServersEditsCfg *args)
 {
-    ActWaiting take = {NULL, 0ULL, NULL};
+    ActWaiting take = {EMBED_NULL, 0ULL, EMBED_NULL};
     job_ring_run(&s_edits_jobs, act_edits_take_job, &take);
-    if (take.copy == NULL)
+    if (take.copy == EMBED_NULL)
     {
         return 0;
     }

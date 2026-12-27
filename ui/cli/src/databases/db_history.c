@@ -36,10 +36,10 @@ EMBED_INLINE int history_file(const DbHistoryCtx *args)
     {
         return 0;
     }
-    VerbaLinea account_line = {account, sizeof(account), 0ULL};
+    VerbaLinea account_line = {account, EMBED_SIZEOF(account), 0ULL};
     EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &args->open->config,
                .out = &account_line);
-    VerbaLinea hash_line = {hash, sizeof(hash), 0ULL};
+    VerbaLinea hash_line = {hash, EMBED_SIZEOF(hash), 0ULL};
     EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = account_line.out, .size = account_line.at,
                .text = &hash_line);
     hash_line.at = 16ULL;
@@ -64,11 +64,11 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
     {
         return;
     }
-    VerbaLinea next_line = {next, sizeof(next), 0ULL};
+    VerbaLinea next_line = {next, EMBED_SIZEOF(next), 0ULL};
     mmgr_line_put(&next_line, path);
     mmgr_line_put(&next_line, ".next");
     mmgr_line_finish(&next_line);
-    VerbaLinea entry = {cell->entry, sizeof(cell->entry), 0ULL};
+    VerbaLinea entry = {cell->entry, EMBED_SIZEOF(cell->entry), 0ULL};
     mmgr_line_put(&entry, "{\"at\":");
     mmgr_line_decimal(&entry, wall_milliseconds(), 1u);
     mmgr_line_put(&entry, ",\"sql\":");
@@ -92,14 +92,14 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
     unsigned int count = 0u;
     const char *newline =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = (const char *)history, .length_value = end, .byte = '\n');
-    while ((newline != NULL) && (count < CLI_DB_HISTORY - 2u))
+    while ((newline != EMBED_NULL) && (count < CLI_DB_HISTORY - 2u))
     {
         count += 1u;
         // a newline found lies in the bytes
         newline = EMBED_CALL(text_byte.last, TextByteCfg, .text = (const char *)history,
                              .length_value = (unsigned long long)(newline - (const char *)history), .byte = '\n');
     }
-    start = (newline != NULL) ? ((unsigned long long)(newline - (const char *)history) + 1ULL) : 0ULL;
+    start = (newline != EMBED_NULL) ? ((unsigned long long)(newline - (const char *)history) + 1ULL) : 0ULL;
     int written = mmgr_line_ok(&entry) && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next,
                                                      .bytes = "", .size = 0ULL, .fresh = 1);
     if (written && (start < history_size))
@@ -123,13 +123,13 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
 
 void cli_db_remembered(const CliDbStatementCtx *args)
 {
-    CliDbRememberedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
-    if (cell == NULL)
+    CliDbRememberedCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_db_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_db_remembered_with(args, cell);
     g_platform_guard->buf_release(cell, g_db_owner);
 }
@@ -141,16 +141,16 @@ void cli_db_history(const CliDbOutCountCfg *args)
     const unsigned char *const bytes = EMBED_CALL(history_file, DbHistoryCtx, .open = args->open, .path = path)
                                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                         .size_pointer = &size, .owner = g_db_owner)
-                                           : NULL;
+                                           : EMBED_NULL;
     mmgr_line_ch(args->out, '[');
     unsigned int written = 0u;
     // the lines from the last back, each that reads as JSON
-    for (unsigned long long end = size; (bytes != NULL) && (end > 0u);)
+    for (unsigned long long end = size; (bytes != EMBED_NULL) && (end > 0u);)
     {
         unsigned long long start = end;
         start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = (const char *)bytes,
                            .at = start, .set = "\n");
-        VerbaLinea none = {NULL, 0ULL, 0ULL};
+        VerbaLinea none = {EMBED_NULL, 0ULL, 0ULL};
         if ((end > start) && EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
                                         .text = (const char *)bytes + start, .size = end - start, .out = &none))
         {

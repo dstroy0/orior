@@ -8,7 +8,7 @@
 static int tint_reads(unsigned int field, const char *text)
 {
     const char *const own = shown_read().tint.texts[field];
-    return (own != NULL) &&
+    return (own != EMBED_NULL) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = text, .cap = R2D_SKELETON_FIELD_BYTES);
 }
 
@@ -90,7 +90,7 @@ static void tint_checked(Work *work, const WindowFrame *frame)
                                   "slot root.coat blend screen\nslot root.belt color 00ff00ff\n"),
               "Blending goes to each selected `slot`");
     text_undone(key);
-    cli_check(EMBED_CALL(r2d_skeleton_slot.tinted, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_slot.tinted, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   view_holds(key, "slot root.hat color ff0000ff attachment brim dark 000000\n"
                                   "slot root.coat dark 000000\nslot root.belt color 00ff00ff\n"),
               "Tint Black goes to each selected `slot`");
@@ -150,12 +150,12 @@ static void tint_checked(Work *work, const WindowFrame *frame)
     cli_check(EMBED_CALL(r2d_skeleton_slot.keyed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SLOT_COLOR) &&
                   view_holds(key, "root.hat.rgba(") && view_holds(key, "root.coat.rgba(ffffffff)\n"),
               "the key button keys each selected `slot`");
-    cli_check(EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   shown_read().slot.separate && view_holds(key, "root.hat.rgb(") &&
                   view_holds(key, "root.coat.rgb(ffffff)\n") && view_holds(key, "root.coat.alpha(1)\n") &&
                   !view_holds(key, "root.hat.rgba(") && view_holds(key, "root.belt.rgba(000000ff)\n"),
               "Separate splits the keys of each selected `slot`");
-    cli_check(EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = NULL) &&
+    cli_check(EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                   !shown_read().slot.separate && view_holds(key, "root.hat.rgba(") &&
                   view_holds(key, "root.coat.rgba(ffffffff)\n"),
               "Separate again joins the keys of each of them");
@@ -220,7 +220,8 @@ static void playback_checked(Work *work, const WindowFrame *frame)
     const float rest = playback_tip();
     (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
                      .now_ms = 1000ULL);
-    const unsigned long long soon = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
+    const unsigned long long soon =
+        EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1250ULL);
     const float between = playback_tip();
     const unsigned int between_at = shown_read().at;
@@ -239,7 +240,7 @@ static void playback_checked(Work *work, const WindowFrame *frame)
     (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
                      .now_ms = 3000ULL);
     cli_check((shown_read().playback.sliders[R2D_SKELETON_PLAYBACK_SPEED] == 200u) &&
-                  (EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL) == 3250ULL),
+                  (EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = EMBED_NULL) == 3250ULL),
               "the button 200% halves the time of a frame");
     (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST);
     (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_NEXT);
@@ -337,7 +338,7 @@ static void highlight_checked(Work *work, const WindowFrame *frame)
     baked("skel/marquee.skeleton", s_marquee, 1ULL);
     (void)editor_stepped(key, "skel/marquee.skeleton");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     arm_pointed(work, frame, 0.0f, 6.0f);
     cli_check(highlight_covers(0, 0, 0u, 0u), "no edge shows with the pointer off each image and no selection");
     arm_pointed(work, frame, -4.0f, 1.0f);
@@ -558,7 +559,7 @@ static int export_ended(void)
 static unsigned long long export_bytes(const char *name)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/skel/export/");
     mmgr_line_put(&line, name);
@@ -665,7 +666,7 @@ static unsigned int s_psd_imports;
 
 static int psd_kept(const char *path, const Reddo2dPsdSettings *settings)
 {
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_psd_path, .src = path, .cap = sizeof(s_psd_path));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_psd_path, .src = path, .cap = EMBED_SIZEOF(s_psd_path));
     s_psd_settings = *settings;
     s_psd_imports += 1u;
     return 1;
@@ -704,12 +705,13 @@ static void psds_checked(Work *work, const WindowFrame *frame)
     }
     (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_RUN);
     texture_path("skel/hero.psd", path);
-    cli_check((s_psd_imports == 1u) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_psd_path, .other = path, .cap = sizeof(s_psd_path)) &&
-                  (s_psd_settings.scale == 0.25f) && (s_psd_settings.pad == 3u) && (s_psd_settings.trim == 0u) &&
-                  (s_psd_settings.hidden == 0u) && (s_psd_settings.into == 1u) && (s_psd_settings.replace == 1u) &&
-                  (s_psd_settings.clears == 1u),
-              "Import takes the file with its scale, its padding and its checks, and a number that is odd stays out");
+    cli_check(
+        (s_psd_imports == 1u) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_psd_path, .other = path, .cap = EMBED_SIZEOF(s_psd_path)) &&
+            (s_psd_settings.scale == 0.25f) && (s_psd_settings.pad == 3u) && (s_psd_settings.trim == 0u) &&
+            (s_psd_settings.hidden == 0u) && (s_psd_settings.into == 1u) && (s_psd_settings.replace == 1u) &&
+            (s_psd_settings.clears == 1u),
+        "Import takes the file with its scale, its padding and its checks, and a number that is odd stays out");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PSD);
 }
 
@@ -926,13 +928,13 @@ static void export_checked(Work *work, const WindowFrame *frame)
     const Reddo2dExportSettings *const own = shown_read().exporter.settings;
     cli_check(spread && (own->animation_type == REDDO2D_EXPORT_SINGLE) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own->animation, .other = "slide",
-                             .cap = sizeof(own->animation)),
+                             .cap = EMBED_SIZEOF(own->animation)),
               "a press on Single takes the active animation");
     (void)pressed(work, frame, export_row("Animation"));
     (void)field_typed(work, frame, "none");
     (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_NAME);
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().exporter.settings->animation, .other = "slide",
-                         .cap = sizeof(own->animation)) &&
+                         .cap = EMBED_SIZEOF(own->animation)) &&
                   !shown_read().field_open,
               "the open field of an animation has a list, and a press on a name takes it");
     (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_BUTTON);
@@ -1203,10 +1205,10 @@ static void audio_pane_checked(Raster *raster, Work *work, const WindowFrame *fr
                                                 0u,  16u, 0u,    'd',   'a',   't',   'a', 0x80u, 0x25u, 0u,  0u};
     char wave_path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/step.wav", .joined = wave_path);
-    cli_check(platform_file_written(wave_path, s_wave, sizeof(s_wave)), "skel/step.wav");
+    cli_check(platform_file_written(wave_path, s_wave, EMBED_SIZEOF(s_wave)), "skel/step.wav");
     // the folder of the sounds is whole, as the check opens its files by short paths
-    char sounding[PATH_MAX_LEN + sizeof(s_rest) + 32u];
-    VerbaLinea line = mmgr_line_over(sounding, sizeof(sounding));
+    char sounding[PATH_MAX_LEN + EMBED_SIZEOF(s_rest) + 32u];
+    VerbaLinea line = mmgr_line_over(sounding, EMBED_SIZEOF(sounding));
     mmgr_line_put(&line, "skeleton sounding\naudio ");
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, s_rest);

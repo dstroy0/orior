@@ -59,7 +59,7 @@ void toolchains_trim(const ToolchainsTextCtx *args);
 // The folders go into `folders_out`, and toolchains_find_release gives them back. The answer is their count
 // (toolchains_find.c)
 unsigned int toolchains_find_path(const char (**folders_out)[PATH_MAX_LEN]);
-// the call's manifest, where `json` is not NULL, given back, and the call's folders with it (toolchains_find.c)
+// the call's manifest, where `json` is not EMBED_NULL, given back, and the call's folders with it (toolchains_find.c)
 void toolchains_find_release(const ToolchainsJsonCtx *args);
 
 struct ToolchainsToolchainsPathCtx

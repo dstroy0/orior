@@ -9,8 +9,8 @@
 
 typedef struct SavedSettingCfg SavedSettingCfg;
 
-// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL. A notice says where it
-// fails
+// the setting `key` saved as `value` in orior's folder, or taken out where `value` is EMBED_NULL. A notice says where
+// it fails
 void saved_setting_save(const SavedSettingCfg *args);
 // the setting `key` with the text `value`, which another program saved, new for the view as one saved here is
 void saved_setting_given(const SavedSettingCfg *args);

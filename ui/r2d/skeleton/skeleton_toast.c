@@ -7,13 +7,13 @@
 void r2d_skeleton_toast_put(const R2dSkeletonToastCfg *args)
 {
     const R2dSkeletonToast *const toast = args->toast;
-    VerbaLinea line = mmgr_line_over(args->shown->text, sizeof(args->shown->text));
+    VerbaLinea line = mmgr_line_over(args->shown->text, EMBED_SIZEOF(args->shown->text));
     mmgr_line_put(&line, toast->action);
     mmgr_line_put(&line, ":");
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         const int alone = (at == 0u) && (toast->counts[1] == 0u);
-        if ((toast->things[at] != NULL) && ((toast->counts[at] != 0u) || alone))
+        if ((toast->things[at] != EMBED_NULL) && ((toast->counts[at] != 0u) || alone))
         {
             mmgr_line_put(&line, " ");
             mmgr_line_put(&line, toast->things[at]);

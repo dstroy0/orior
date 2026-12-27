@@ -27,14 +27,14 @@ typedef struct
 
 static void mov_word(MovLine *line, unsigned int value)
 {
-    line->at += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value,
-                           .width = MMGR_ENDIAN_32);
+    line->at +=
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_32);
 }
 
 static void mov_half(MovLine *line, unsigned int value)
 {
-    line->at += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value,
-                           .width = MMGR_ENDIAN_16);
+    line->at +=
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_16);
 }
 
 // the four letters of a name
@@ -108,12 +108,12 @@ unsigned int mov_head(const MovCfg *args)
     for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
     {
         bytes += args->sizes[frame];
-        bytes += (args->sounds != NULL) ? args->sounds[frame] : 0u;
+        bytes += (args->sounds != EMBED_NULL) ? args->sounds[frame] : 0u;
     }
     mov_word(&line, 1u);
     mov_name(&line, "mdat");
-    line.at += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line.out + line.at, .val = bytes,
-                          .width = MMGR_ENDIAN_64);
+    line.at +=
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line.out + line.at, .val = bytes, .width = MMGR_ENDIAN_64);
     *args->size_out = line.at;
     return MOV_WRITTEN;
 }
@@ -134,8 +134,8 @@ unsigned int mov_raw(const MovCfg *args)
     for (unsigned long long at = 0ULL; at < pixels; at += 1ULL)
     {
         // a color has its alpha in the high byte, which goes first
-        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = args->out + (at * MOV_PIXEL),
-                         .val = raster->pixels[at], .width = MMGR_ENDIAN_32);
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = args->out + (at * MOV_PIXEL), .val = raster->pixels[at],
+                         .width = MMGR_ENDIAN_32);
     }
     *args->size_out = pixels * MOV_PIXEL;
     return MOV_WRITTEN;
@@ -238,7 +238,7 @@ static void mov_table(MovLine *line, const MovCfg *args)
     mov_word(line, 0u);
     mov_word(line, 1u);
     mov_word(line, 1u);
-    mov_word(line, (args->sounds != NULL) ? 1u : args->frames);
+    mov_word(line, (args->sounds != EMBED_NULL) ? 1u : args->frames);
     mov_word(line, 1u);
     mov_ended(line, runs);
     const unsigned long long sizes = mov_begun(line, "stsz");
@@ -250,7 +250,7 @@ static void mov_table(MovLine *line, const MovCfg *args)
         mov_word(line, args->sizes[frame]);
     }
     mov_ended(line, sizes);
-    if (args->sounds != NULL)
+    if (args->sounds != EMBED_NULL)
     {
         mov_places(line, args, 0);
     }
@@ -336,7 +336,7 @@ unsigned int mov_end(const MovCfg *args)
     {
         return MOV_RANGE;
     }
-    const int sounds = args->sounds != NULL;
+    const int sounds = args->sounds != EMBED_NULL;
     if (sounds && ((args->sound_rate == 0u) || (args->sound_rate > MOV_SOUND_RATE_MAX)))
     {
         return MOV_RANGE;
@@ -354,7 +354,8 @@ unsigned int mov_end(const MovCfg *args)
     }
     MovLine line = {.out = args->out};
     const unsigned long long movie = mov_begun(&line, "moov");
-    // The movie: its times, its rate, its sound, its matrix, and the number of its next track. A unit of time is a frame
+    // The movie: its times, its rate, its sound, its matrix, and the number of its next track. A unit of time is a
+    // frame
     const unsigned long long head = mov_begun(&line, "mvhd");
     mov_zeros(&line, 12u);
     mov_word(&line, args->rate);

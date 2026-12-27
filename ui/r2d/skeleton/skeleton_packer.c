@@ -26,7 +26,7 @@ static unsigned int packer_answered(const R2dSkeletonPackerCfg *args, unsigned i
 
 unsigned int r2d_skeleton_packer_loaded(const R2dSkeletonPackerCfg *args)
 {
-    char *text = NULL;
+    char *text = EMBED_NULL;
     unsigned long long got = 0ULL;
     unsigned int answer = EMBED_CALL(r2d_file_read, R2dFileCfg, .path = args->path, .text_out = &text, .got_out = &got);
     // the text is under 64 MiB, as the read checks, and fits an unsigned int
@@ -34,7 +34,7 @@ unsigned int r2d_skeleton_packer_loaded(const R2dSkeletonPackerCfg *args)
                                                    .text = text, .length = (unsigned int)got, .packer = args->packer,
                                                    .owner = args->owner, .line_out = args->line_out)
                                       : answer;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, args->owner);
     }

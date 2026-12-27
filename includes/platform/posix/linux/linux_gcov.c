@@ -96,9 +96,9 @@ static int linux_gcov_put(const void *bytes, embed_word count)
 }
 
 // A word of 32 bits put in the order of the machine, as GCDAProfiling.c writes it
-static void linux_gcov_put_32(uint32_t value)
+static void linux_gcov_put_32(embed_u32 value)
 {
-    if (!linux_gcov_put(&value, sizeof(value)))
+    if (!linux_gcov_put(&value, EMBED_SIZEOF(value)))
     {
         s_gcov.open = 0;
         linux_gcov_said("the file is past its room, and the writeout leaves it as it was: ");
@@ -106,37 +106,37 @@ static void linux_gcov_put_32(uint32_t value)
 }
 
 // a word of 64 bits put as its low half and then its high half, the order of gcov on every machine
-static void linux_gcov_put_64(uint64_t value)
+static void linux_gcov_put_64(embed_u64 value)
 {
     // Explicit casts take the low and the high half of the count
-    linux_gcov_put_32((uint32_t)value);
-    linux_gcov_put_32((uint32_t)(value >> 32u));
+    linux_gcov_put_32((embed_u32)value);
+    linux_gcov_put_32((embed_u32)(value >> 32u));
 }
 
 // The next word of 32 bits in the file, or LINUX_GCOV_NONE for a new file or a read past its end. A file
 // changed by another build then reads as none, not as the bytes after it
-static uint32_t linux_gcov_got_32(void)
+static embed_u32 linux_gcov_got_32(void)
 {
     if (s_gcov.fresh || (s_gcov.at + 4u > s_gcov.file_bytes))
     {
         return LINUX_GCOV_NONE;
     }
-    uint32_t value = 0u;
+    embed_u32 value = 0u;
     // Explicit cast writes the word as the bytes that the file holds
     unsigned char *const to = (unsigned char *)&value;
-    for (embed_word step = 0u; step < sizeof(value); step += 1u)
+    for (embed_word step = 0u; step < EMBED_SIZEOF(value); step += 1u)
     {
         to[step] = s_gcov.bytes[s_gcov.at + step];
     }
-    s_gcov.at += sizeof(value);
+    s_gcov.at += EMBED_SIZEOF(value);
     return value;
 }
 
-static uint64_t linux_gcov_got_64(void)
+static embed_u64 linux_gcov_got_64(void)
 {
-    const uint32_t low = linux_gcov_got_32();
-    const uint32_t high = linux_gcov_got_32();
-    return ((uint64_t)high << 32u) | (uint64_t)low;
+    const embed_u32 low = linux_gcov_got_32();
+    const embed_u32 high = linux_gcov_got_32();
+    return ((embed_u64)high << 32u) | (embed_u64)low;
 }
 
 // Each folder of the file's path made, the first first, as __llvm_profile_recursive_mkdir makes them. A folder that is
@@ -200,21 +200,21 @@ static int linux_gcov_read(void)
     return 1;
 }
 
-void llvm_gcda_start_file(const char *orig_filename, uint32_t version, uint32_t checksum);
-void llvm_gcda_emit_function(uint32_t ident, uint32_t func_checksum, uint32_t cfg_checksum);
-void llvm_gcda_emit_arcs(uint32_t num_counters, uint64_t *counters);
+void llvm_gcda_start_file(const char *orig_filename, embed_u32 version, embed_u32 checksum);
+void llvm_gcda_emit_function(embed_u32 ident, embed_u32 func_checksum, embed_u32 cfg_checksum);
+void llvm_gcda_emit_arcs(embed_u32 num_counters, embed_u64 *counters);
 void llvm_gcda_summary_info(void);
 void llvm_gcda_end_file(void);
 void llvm_gcov_init(LinuxGcovCall writeout, LinuxGcovCall reset);
 
-void llvm_gcda_start_file(const char *orig_filename, uint32_t version, uint32_t checksum)
+void llvm_gcda_start_file(const char *orig_filename, embed_u32 version, embed_u32 checksum)
 {
     s_gcov.open = 0;
     s_gcov.at = 0u;
     s_gcov.end = 0u;
     s_gcov.file_bytes = 0u;
     embed_word length = 0u;
-    while ((orig_filename[length] != '\0') && (length + 1u < sizeof(s_gcov.path)))
+    while ((orig_filename[length] != '\0') && (length + 1u < EMBED_SIZEOF(s_gcov.path)))
     {
         s_gcov.path[length] = orig_filename[length];
         length += 1u;
@@ -245,9 +245,9 @@ void llvm_gcda_start_file(const char *orig_filename, uint32_t version, uint32_t 
     s_gcov.fresh = s_gcov.file_bytes == 0u;
     s_gcov.open = 1;
     // The version is four bytes, "B33*" for gcov 13.3 or "408*" for gcov 4.8. Explicit casts take each byte
-    const unsigned int c3 = (unsigned int)(uint8_t)(version >> 24u);
-    const unsigned int c2 = (unsigned int)(uint8_t)(version >> 16u);
-    const unsigned int c1 = (unsigned int)(uint8_t)(version >> 8u);
+    const unsigned int c3 = (unsigned int)(embed_u8)(version >> 24u);
+    const unsigned int c2 = (unsigned int)(embed_u8)(version >> 16u);
+    const unsigned int c1 = (unsigned int)(embed_u8)(version >> 8u);
     s_gcov.version =
         (c3 >= 'A') ? (((c3 - 'A') * 100u) + ((c2 - '0') * 10u) + (c1 - '0')) : (((c3 - '0') * 10u) + (c1 - '0'));
     linux_gcov_put_32(LINUX_GCOV_DATA_MAGIC);
@@ -255,7 +255,7 @@ void llvm_gcda_start_file(const char *orig_filename, uint32_t version, uint32_t 
     linux_gcov_put_32(checksum);
 }
 
-void llvm_gcda_emit_function(uint32_t ident, uint32_t func_checksum, uint32_t cfg_checksum)
+void llvm_gcda_emit_function(embed_u32 ident, embed_u32 func_checksum, embed_u32 cfg_checksum)
 {
     if (!s_gcov.open)
     {
@@ -273,19 +273,19 @@ void llvm_gcda_emit_function(uint32_t ident, uint32_t func_checksum, uint32_t cf
     }
 }
 
-void llvm_gcda_emit_arcs(uint32_t num_counters, uint64_t *counters)
+void llvm_gcda_emit_arcs(embed_u32 num_counters, embed_u64 *counters)
 {
     if (!s_gcov.open)
     {
         return;
     }
     const embed_word before = s_gcov.at;
-    uint32_t tag = linux_gcov_got_32();
+    embed_u32 tag = linux_gcov_got_32();
     // the counts of the file at this place add to the counts of this process, where the file holds them in this shape
     int merged = 0;
     if (tag != LINUX_GCOV_NONE)
     {
-        const uint32_t words = linux_gcov_got_32();
+        const embed_u32 words = linux_gcov_got_32();
         if ((tag != LINUX_GCOV_TAG_COUNTER_ARCS) || (words / 2u != num_counters))
         {
             s_gcov.open = 0;
@@ -294,14 +294,14 @@ void llvm_gcda_emit_arcs(uint32_t num_counters, uint64_t *counters)
         }
         merged = 1;
     }
-    for (uint32_t index = 0u; merged && (index < num_counters); index += 1u)
+    for (embed_u32 index = 0u; merged && (index < num_counters); index += 1u)
     {
         counters[index] += linux_gcov_got_64();
     }
     s_gcov.at = before;
     linux_gcov_put_32(LINUX_GCOV_TAG_COUNTER_ARCS);
     linux_gcov_put_32(num_counters * 2u);
-    for (uint32_t index = 0u; index < num_counters; index += 1u)
+    for (embed_u32 index = 0u; index < num_counters; index += 1u)
     {
         linux_gcov_put_64(counters[index]);
     }
@@ -314,10 +314,10 @@ void llvm_gcda_summary_info(void)
         return;
     }
     const embed_word before = s_gcov.at;
-    const uint32_t summary = (s_gcov.version >= 90u) ? LINUX_GCOV_TAG_OBJECT_SUMMARY : LINUX_GCOV_TAG_PROGRAM_SUMMARY;
+    const embed_u32 summary = (s_gcov.version >= 90u) ? LINUX_GCOV_TAG_OBJECT_SUMMARY : LINUX_GCOV_TAG_PROGRAM_SUMMARY;
     // A process writes each file once, at its end, and so it adds one run to the runs of the file
-    uint32_t runs = 1u;
-    const uint32_t tag = linux_gcov_got_32();
+    embed_u32 runs = 1u;
+    const embed_u32 tag = linux_gcov_got_32();
     if (tag != LINUX_GCOV_NONE)
     {
         if (tag != summary)
@@ -327,7 +327,7 @@ void llvm_gcda_summary_info(void)
             return;
         }
         (void)linux_gcov_got_32();
-        uint32_t previous = 0u;
+        embed_u32 previous = 0u;
         if (s_gcov.version < 90u)
         {
             (void)linux_gcov_got_32();
@@ -403,7 +403,7 @@ void llvm_gcov_init(LinuxGcovCall writeout, LinuxGcovCall reset)
     // The constructors run on one thread before program_main. A reset is for __gcov_reset, which no code of the tree
     // calls
     (void)reset;
-    if (writeout == NULL)
+    if (writeout == EMBED_NULL)
     {
         return;
     }

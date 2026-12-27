@@ -164,7 +164,7 @@ static DrawRole draw_role(const Reddo2dObject *object)
 static unsigned int draw_companion(const SceneDraw *draw, unsigned int kind, unsigned int image)
 {
     const unsigned int companion = draw->scene->companion[kind][image];
-    const int there = (companion != REDDO2D_NONE) && (draw->compositor->image[companion].pixels != NULL);
+    const int there = (companion != REDDO2D_NONE) && (draw->compositor->image[companion].pixels != EMBED_NULL);
     return there ? companion : REDDO2D_NONE;
 }
 
@@ -379,15 +379,16 @@ static DrawTilemap draw_tilemap(const SceneDraw *draw, const Reddo2dMap *map, co
     const Reddo2dScene *const scene = draw->scene;
     const Reddo2dGame *const game = draw->world->game;
     const unsigned int place = scene->layer_tilemap[file][at];
-    const Reddo2dTilemap *const tilemap = (place != REDDO2D_NONE) ? &game->tilemaps[place] : NULL;
+    const Reddo2dTilemap *const tilemap = (place != REDDO2D_NONE) ? &game->tilemaps[place] : EMBED_NULL;
     unsigned int order = draw_file_order(map);
     DrawTilemap tiles = {
         .layer = scene->layer_place[file][at],
         .light = draw_layer_light(&map->layers[at]),
         .role = {COMPOSITOR_SHADOW_TAKES, SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL, REDDO2D_RENDERING_DEFAULT, 0},
         .time = (draw->world->step * 1000ULL) / game->speed};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tiles.reach, .src = scene->reach[file], .bytes = sizeof(tiles.reach));
-    if (tilemap != NULL)
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tiles.reach, .src = scene->reach[file],
+               .bytes = EMBED_SIZEOF(tiles.reach));
+    if (tilemap != EMBED_NULL)
     {
         const embed_i32 *const value = tilemap->value;
         const int ordered = ((tilemap->given >> REDDO2D_TILEMAP_SORT_ORDER) & 1u) != 0u;
@@ -542,7 +543,7 @@ static void draw_ordered(SceneDraw *draw)
     }
     if (descents != 0u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = order, .bytes = sizeof(embed_u64),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = order, .bytes = EMBED_SIZEOF(embed_u64),
                          .scratch = draw->scene->order_spare, .count = world->count, .order = draw_key_order);
     }
 }
@@ -617,7 +618,7 @@ static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, em
                       DrawRole role)
 {
     const SceneView view = {draw->scene,  draw->world, draw->compositor, draw->surface, draw->view_x,
-                            draw->view_y, draw->alpha, draw->scale,      NULL,          NULL};
+                            draw->view_y, draw->alpha, draw->scale,      EMBED_NULL,    EMBED_NULL};
     const SceneLive instance = scene_live_made(&view, row, sprite, x, y);
     DrawLive live = {draw, light, role};
     scene_live_walked(&view, &instance, draw_capsule, &live);
@@ -636,7 +637,7 @@ static void draw_instance(SceneDraw *draw, unsigned int row, unsigned int sprite
     const embed_i64 place_y = scene_between(world->yprevious[row], world->y[row], draw->alpha);
     const embed_i32 x = scene_seen(draw_snapped(world->game, place_x), draw->view_x);
     const embed_i32 y = scene_seen(draw_snapped(world->game, place_y), draw->view_y);
-    if (scene->live[sprite] != NULL)
+    if (scene->live[sprite] != EMBED_NULL)
     {
         draw_live(draw, row, sprite, x, y, draw_tinted(world->image_alpha[row], blend), role);
         return;
@@ -704,13 +705,13 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     const Reddo2dSceneView own = {(embed_i32)draw_snapped(world->game, own_x),
                                   (embed_i32)draw_snapped(world->game, own_y),
                                   draw_side(world->view_wprevious, world->view_width, alpha),
-                                  draw_side(world->view_hprevious, world->view_height, alpha), NULL};
+                                  draw_side(world->view_hprevious, world->view_height, alpha), EMBED_NULL};
     // a margin is inside a window, far below 32768 pixels
     const embed_i32 margin_x = REDDO2D_FIXED((embed_i32)args->margin_x);
     const embed_i32 margin_y = REDDO2D_FIXED((embed_i32)args->margin_y);
     const Reddo2dSceneView open = {own.x - margin_x, own.y - margin_y, own.width + (2 * margin_x),
-                                   own.height + (2 * margin_y), NULL};
-    const Reddo2dSceneView *const seen = (args->seen != NULL) ? args->seen : &open;
+                                   own.height + (2 * margin_y), EMBED_NULL};
+    const Reddo2dSceneView *const seen = (args->seen != EMBED_NULL) ? args->seen : &open;
     SceneDraw draw = {args->scene, world, args->compositor, args->surface, seen->x, seen->y, alpha,
                       // the scale of a window is a small whole number
                       (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u, seen->width,
@@ -719,9 +720,9 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
                             draw.view_y, draw.alpha, draw.scale,      args->owner,  draw.hidden};
     draw.refused += scene_lamps_set(&view, &draw.lit);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->scene->sprites_shown, .val = 0,
-               .bytes = sizeof(args->scene->sprites_shown));
+               .bytes = EMBED_SIZEOF(args->scene->sprites_shown));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->scene->atlases_shown, .val = 0,
-               .bytes = sizeof(args->scene->atlases_shown));
+               .bytes = EMBED_SIZEOF(args->scene->atlases_shown));
     args->scene->tilemaps_shown = 0u;
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
@@ -729,12 +730,13 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
                    .surface = args->surface, .layer = layer);
     }
     const unsigned int room = world->room;
-    const Reddo2dMap *const map = ((room != REDDO2D_NONE) && (world->maps != NULL)) ? world->maps[room] : NULL;
+    const Reddo2dMap *const map =
+        ((room != REDDO2D_NONE) && (world->maps != EMBED_NULL)) ? world->maps[room] : EMBED_NULL;
     const unsigned char *const layers = scene_layers_hidden(draw.hidden, room);
-    for (unsigned int at = 0u; (map != NULL) && (at < map->layers_count); at += 1u)
+    for (unsigned int at = 0u; (map != EMBED_NULL) && (at < map->layers_count); at += 1u)
     {
         const unsigned int kind = map->layers[at].kind;
-        const int shows = (map->layers[at].visible != 0u) && ((layers == NULL) || (layers[at] == 0u));
+        const int shows = (map->layers[at].visible != 0u) && ((layers == EMBED_NULL) || (layers[at] == 0u));
         if (shows && (kind == REDDO2D_MAP_TILE_LAYER))
         {
             draw_tiles(&draw, map, room, at);

@@ -8,7 +8,7 @@
 
 static void qasm_gate_start(QasmGate *gate, unsigned int type, unsigned int pattern, const QasmToken *token)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = gate, .bytes = sizeof(*gate), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = gate, .bytes = EMBED_SIZEOF(*gate), .val = 0);
     gate->type = type;
     gate->pattern = pattern;
     gate->line = token->line;
@@ -139,7 +139,7 @@ static const QasmBuiltin QASM_BUILTINS[] = {
 
 const QasmBuiltin *qasm_builtin(const char *name)
 {
-    for (unsigned int at = 0u; at < (sizeof(QASM_BUILTINS) / sizeof(QASM_BUILTINS[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(QASM_BUILTINS) / EMBED_SIZEOF(QASM_BUILTINS[0])); at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = QASM_BUILTINS[at].name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = name, .ci = EMBED_FALSE))
@@ -147,7 +147,7 @@ const QasmBuiltin *qasm_builtin(const char *name)
             return &QASM_BUILTINS[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // a pair gate with its entries computed from U3 plus a phase, under the given controls
@@ -203,7 +203,7 @@ static int qasm_lower_sx(QasmParser *parser, int dagger, const unsigned int *con
     const long long half = 1LL << (QASM_FRACTION_BITS - 1u);
     const long long sign = (dagger != 0) ? -1 : 1;
     const long long entries[8] = {half, sign * half, half, -sign * half, half, -sign * half, half, sign * half};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gate.entries, .src = entries, .bytes = sizeof(entries));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gate.entries, .src = entries, .bytes = EMBED_SIZEOF(entries));
     gate.exact_entries = 1u;
     return qasm_push_gate(parser, &gate);
 }
@@ -238,19 +238,19 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "u",
                     .ci = EMBED_FALSE)))
     {
-        return qasm_lower_u3(parser, &angles[0], &angles[1], &angles[2], &zero, NULL, 0u, q0, token);
+        return qasm_lower_u3(parser, &angles[0], &angles[1], &angles[2], &zero, EMBED_NULL, 0u, q0, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "u2",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_u3(parser, &half_pi, &angles[0], &angles[1], &zero, NULL, 0u, q0, token);
+        return qasm_lower_u3(parser, &half_pi, &angles[0], &angles[1], &zero, EMBED_NULL, 0u, q0, token);
     }
     if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "u1",
                     .ci = EMBED_FALSE)) ||
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "p",
                     .ci = EMBED_FALSE)))
     {
-        return qasm_lower_phase(parser, &angles[0], NULL, 0u, q0, token);
+        return qasm_lower_phase(parser, &angles[0], EMBED_NULL, 0u, q0, token);
     }
     if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "id",
                     .ci = EMBED_FALSE)) ||
@@ -286,12 +286,12 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "x",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_permute(parser, QASM_PERMUTE_FLIP, 0u, NULL, 0u, q0, 0u, token);
+        return qasm_lower_permute(parser, QASM_PERMUTE_FLIP, 0u, EMBED_NULL, 0u, q0, 0u, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "y",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_permute(parser, QASM_PERMUTE_Y, 0u, NULL, 0u, q0, 0u, token);
+        return qasm_lower_permute(parser, QASM_PERMUTE_Y, 0u, EMBED_NULL, 0u, q0, 0u, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cy",
                    .ci = EMBED_FALSE))
@@ -301,7 +301,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "z",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_permute(parser, QASM_PERMUTE_PHASE, 2u, NULL, 0u, q0, 0u, token);
+        return qasm_lower_permute(parser, QASM_PERMUTE_PHASE, 2u, EMBED_NULL, 0u, q0, 0u, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cz",
                    .ci = EMBED_FALSE))
@@ -311,17 +311,17 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "s",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_permute(parser, QASM_PERMUTE_PHASE, 1u, NULL, 0u, q0, 0u, token);
+        return qasm_lower_permute(parser, QASM_PERMUTE_PHASE, 1u, EMBED_NULL, 0u, q0, 0u, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sdg",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_permute(parser, QASM_PERMUTE_PHASE, 3u, NULL, 0u, q0, 0u, token);
+        return qasm_lower_permute(parser, QASM_PERMUTE_PHASE, 3u, EMBED_NULL, 0u, q0, 0u, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "swap",
                    .ci = EMBED_FALSE))
     {
-        return qasm_lower_permute(parser, QASM_PERMUTE_SWAP, 0u, NULL, 0u, qubits[0], qubits[1], token);
+        return qasm_lower_permute(parser, QASM_PERMUTE_SWAP, 0u, EMBED_NULL, 0u, qubits[0], qubits[1], token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cswap",
                    .ci = EMBED_FALSE))
@@ -340,7 +340,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
                                 ? 1
                                 : -1,
                             4);
-        return qasm_lower_phase(parser, &eighth, NULL, 0u, q0, token);
+        return qasm_lower_phase(parser, &eighth, EMBED_NULL, 0u, q0, token);
     }
     if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cu1",
                     .ci = EMBED_FALSE)) ||
@@ -431,9 +431,10 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         // X = H Z H: RXX = (H x H) RZZ (H x H)
         const unsigned int a[1] = {qubits[0]};
         const unsigned int b[1] = {qubits[1]};
-        return qasm_lower_gate(parser, "h", NULL, a, token) && qasm_lower_gate(parser, "h", NULL, b, token) &&
-               qasm_lower_gate(parser, "rzz", angles, qubits, token) && qasm_lower_gate(parser, "h", NULL, a, token) &&
-               qasm_lower_gate(parser, "h", NULL, b, token);
+        return qasm_lower_gate(parser, "h", EMBED_NULL, a, token) &&
+               qasm_lower_gate(parser, "h", EMBED_NULL, b, token) &&
+               qasm_lower_gate(parser, "rzz", angles, qubits, token) &&
+               qasm_lower_gate(parser, "h", EMBED_NULL, a, token) && qasm_lower_gate(parser, "h", EMBED_NULL, b, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "ryy",
                    .ci = EMBED_FALSE))
@@ -441,9 +442,10 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         // Y = S X Sdg: RYY = (S x S) RXX (Sdg x Sdg)
         const unsigned int a[1] = {qubits[0]};
         const unsigned int b[1] = {qubits[1]};
-        return qasm_lower_gate(parser, "sdg", NULL, a, token) && qasm_lower_gate(parser, "sdg", NULL, b, token) &&
-               qasm_lower_gate(parser, "rxx", angles, qubits, token) && qasm_lower_gate(parser, "s", NULL, a, token) &&
-               qasm_lower_gate(parser, "s", NULL, b, token);
+        return qasm_lower_gate(parser, "sdg", EMBED_NULL, a, token) &&
+               qasm_lower_gate(parser, "sdg", EMBED_NULL, b, token) &&
+               qasm_lower_gate(parser, "rxx", angles, qubits, token) &&
+               qasm_lower_gate(parser, "s", EMBED_NULL, a, token) && qasm_lower_gate(parser, "s", EMBED_NULL, b, token);
     }
     if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sx",
                     .ci = EMBED_FALSE)) ||
@@ -453,7 +455,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         return qasm_lower_sx(parser,
                              EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                         .other = "sxdg", .ci = EMBED_FALSE),
-                             NULL, 0u, q0, token);
+                             EMBED_NULL, 0u, q0, token);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "csx",
                    .ci = EMBED_FALSE))
@@ -472,7 +474,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
     }
     {
         char formed[QASM_REASON_CAPACITY];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "the gate '");
         mmgr_line_put(&formed_line, name);
         mmgr_line_put(&formed_line, "' has no built-in form");

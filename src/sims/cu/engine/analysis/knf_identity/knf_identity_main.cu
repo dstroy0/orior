@@ -23,7 +23,7 @@ static void knf_print_share(VerbaLinea *line, const OriorExactInteger *part, con
     char text_buffer[32];
     VerbaLinea cell;
     cell.out = text_buffer;
-    cell.capacity = sizeof(text_buffer);
+    cell.capacity = EMBED_SIZEOF(text_buffer);
     cell.at = 0ULL;
     sim_ratio_print(&cell, part, whole, 3u);
     mmgr_line_finish(&cell);
@@ -37,7 +37,7 @@ static int knf_departure(SimResults *results, const KnfRecord *record, const uns
     static const unsigned long long s_knf_tiles[KNF_SCALES] = {1ULL, 2ULL, 4ULL, 8ULL, 16ULL, 32ULL, 64ULL};
     const unsigned long long side = record->side;
     KnfEntangled whole;
-    knf_entangle(record, NULL, side, boxes, &whole);
+    knf_entangle(record, EMBED_NULL, side, boxes, &whole);
     OriorExactInteger truth;
     knf_exact_total(&whole, &truth);
     OriorExactInteger inside_departure[KNF_SCALES];
@@ -51,7 +51,7 @@ static int knf_departure(SimResults *results, const KnfRecord *record, const uns
     {
         const unsigned long long tile = s_knf_tiles[scale];
         KnfEntangled split;
-        knf_entangle(record, NULL, tile, NULL, &split);
+        knf_entangle(record, EMBED_NULL, tile, EMBED_NULL, &split);
         OriorExactInteger split_total;
         knf_exact_total(&split, &split_total);
         split_matches += (orior_exact_compare(&split_total, &truth) == 0) ? 1ULL : 0ULL;
@@ -86,7 +86,7 @@ static int knf_departure(SimResults *results, const KnfRecord *record, const uns
                 body_sum[body] = running;
             }
             knf_between_draw(map, cells, side, tile, sim_draw(KNF_KEY ^ KNF_NULL_PURPOSE, counter + KNF_DRAWS));
-            knf_entangle(record, map, tile, NULL, &drawn);
+            knf_entangle(record, map, tile, EMBED_NULL, &drawn);
             stored_count += knf_wide_equal(&drawn.inside, &split.inside) ? 1ULL : 0ULL;
             knf_exact_total(&drawn, &total);
             between_identified[scale] = between_identified[scale] && (orior_exact_compare(&total, &truth) < 0);
@@ -137,7 +137,7 @@ static int knf_departure(SimResults *results, const KnfRecord *record, const uns
     sim_check(results, inside_departure[0].sign == 0, "a tile of one voxel shuffles nothing: no departure");
     sim_check(results, between_departure[KNF_SCALES - 1u].sign == 0,
               "one tile moved whole moves nothing: no departure");
-    if (box == NULL)
+    if (box == EMBED_NULL)
     {
         sim_flush(results);
         return inside_identified[KNF_SCALES - 1u];
@@ -199,7 +199,7 @@ static void knf_controls(SimResults *results, unsigned short *device_lanes, unsi
                          unsigned int *map, unsigned int *cells)
 {
     SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = EMBED_SIZEOF(scene), .val = 0);
     scene.frames = KNF_FRAMES;
     for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
     {
@@ -217,10 +217,12 @@ static void knf_controls(SimResults *results, unsigned short *device_lanes, unsi
         SimCamera camera;
         knf_camera(&camera, sim_draw(KNF_KEY ^ KNF_CONTROL_PURPOSE, control), 0ULL);
         unsigned long long clipped = 0ULL;
-        int ok = sim_render(results, &scene, &camera, device_lanes, NULL, NULL, &clipped) && (clipped == 0ULL);
-        ok = ok && sim_status_check(
-                       results, !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
-                       "control lanes read");
+        int ok =
+            sim_render(results, &scene, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped) && (clipped == 0ULL);
+        ok = ok &&
+             sim_status_check(
+                 results, !platform_device_crossed_out(lanes, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                 "control lanes read");
         ok = ok && knf_project(results, lanes, record);
         if (ok == 0)
         {
@@ -261,7 +263,7 @@ int program_main(int count, char **arguments)
     SimResults results;
     sim_open(&results, line_buffer);
     SimBody body[KNF_BODIES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = sizeof(body), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = EMBED_SIZEOF(body), .val = 0);
     SimScene scene;
     knf_scene(&scene, body, 1);
     SimCamera camera;
@@ -271,43 +273,46 @@ int program_main(int count, char **arguments)
     const unsigned long long history_words = KNF_WINDOWS * voxels;
     const unsigned long long cloud_words = KNF_WINDOWS * KNF_WINDOWS;
 
-    unsigned short *lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *moved =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *lanes = (unsigned short *)platform_cell_taken(
+        (unsigned long long)((embed_word)lanes_count * EMBED_SIZEOF(unsigned short)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *moved = (unsigned short *)platform_cell_taken(
+        (unsigned long long)((embed_word)lanes_count * EMBED_SIZEOF(unsigned short)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *map =
-        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *cells =
-        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *boxes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     KnfRecord record;
     KnfRecord moved_record;
     record.side = KNF_SIDE;
     record.voxels = voxels;
-    record.history = (unsigned long long *)platform_cell_taken((embed_word)history_words * sizeof(unsigned long long),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    record.cloud = (unsigned long long *)platform_cell_taken((embed_word)cloud_words * sizeof(unsigned long long),
+    record.history =
+        (unsigned long long *)platform_cell_taken((embed_word)history_words * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    record.cloud = (unsigned long long *)platform_cell_taken((embed_word)cloud_words * EMBED_SIZEOF(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    record.centerd = (long long *)platform_cell_taken((embed_word)history_words * sizeof(long long),
+    record.centerd = (long long *)platform_cell_taken((embed_word)history_words * EMBED_SIZEOF(long long),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     moved_record = record;
     moved_record.history =
-        (unsigned long long *)platform_cell_taken((embed_word)history_words * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken((embed_word)history_words * EMBED_SIZEOF(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    moved_record.cloud = (unsigned long long *)platform_cell_taken(
-        (embed_word)cloud_words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    moved_record.centerd = (long long *)platform_cell_taken((embed_word)history_words * sizeof(long long),
+    moved_record.cloud =
+        (unsigned long long *)platform_cell_taken((embed_word)cloud_words * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    moved_record.centerd = (long long *)platform_cell_taken((embed_word)history_words * EMBED_SIZEOF(long long),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    int ok = (lanes != NULL) && (moved != NULL) && (map != NULL) && (cells != NULL) && (boxes != NULL) &&
-             (record.history != NULL) && (record.cloud != NULL) && (record.centerd != NULL) &&
-             (moved_record.history != NULL) && (moved_record.cloud != NULL) && (moved_record.centerd != NULL);
+    unsigned short *device_lanes = EMBED_NULL;
+    int ok = (lanes != EMBED_NULL) && (moved != EMBED_NULL) && (map != EMBED_NULL) && (cells != EMBED_NULL) &&
+             (boxes != EMBED_NULL) && (record.history != EMBED_NULL) && (record.cloud != EMBED_NULL) &&
+             (record.centerd != EMBED_NULL) && (moved_record.history != EMBED_NULL) &&
+             (moved_record.cloud != EMBED_NULL) && (moved_record.centerd != EMBED_NULL);
     sim_check(&results, ok, "host buffers");
     // The lanes on the device, beside a render or a projection of the entropy history, the larger of the two. The scene
     // with its bodies renders with the most cells; the empty scene and the controls take none for bodies
@@ -317,10 +322,10 @@ int program_main(int count, char **arguments)
     sim_check(&results, project != 0ULL, "the projection counts its bytes on the device");
     ok = ok && (project != 0ULL) &&
          sim_job_submit(&results, "knf_identity", count, arguments,
-                        platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
+                        platform_cell_bytes(lanes_count * EMBED_SIZEOF(unsigned short)) +
                             ((render > project) ? render : project));
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken(lanes_count * sizeof(unsigned short),
+                                !platform_device_room_taken(lanes_count * EMBED_SIZEOF(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),
                                 "lanes");
 
@@ -336,14 +341,15 @@ int program_main(int count, char **arguments)
     sim_flush(&results);
 
     unsigned long long clipped = 0ULL;
-    ok = ok && sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
-                                "lanes read");
+    ok = ok && sim_render(&results, &scene, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped);
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(lanes, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                          "lanes read");
     ok = ok && (clipped == 0ULL);
     sim_check(&results, ok, "the lattice renders, no lane clipped");
     KnfBox box[KNF_BODIES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .bytes = sizeof(box), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .bytes = EMBED_SIZEOF(box), .val = 0);
     if (ok)
     {
         knf_boxes(&scene, box, boxes);
@@ -362,15 +368,17 @@ int program_main(int count, char **arguments)
 
     SimScene empty;
     knf_scene(&empty, body, 0);
-    ok = ok && sim_render(&results, &empty, &camera, device_lanes, NULL, NULL, &clipped);
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
-                                "empty lanes read");
+    ok = ok && sim_render(&results, &empty, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped);
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(lanes, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                          "empty lanes read");
     ok = ok && (clipped == 0ULL) && knf_project(&results, lanes, &record);
     sim_check(&results, ok, "the same scene with no bodies renders and projects");
     if (ok)
     {
-        knf_departure(&results, &record, NULL, &empty, NULL, 1ULL, map, cells, "the same camera and ramp, no bodies");
+        knf_departure(&results, &record, EMBED_NULL, &empty, EMBED_NULL, 1ULL, map, cells,
+                      "the same camera and ramp, no bodies");
         knf_controls(&results, device_lanes, lanes, &record, map, cells);
     }
 

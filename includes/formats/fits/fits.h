@@ -26,7 +26,7 @@ extern "C"
 
     // The image units of a FITS file, plain or tile-compressed, by their places in file order. A shard holds each as a
     // lattice of its own, since a transform across two images of other scenes costs bytes and gains none. `count`
-    // takes every image; `places` takes the first `capacity` of them, and may be NULL to count alone
+    // takes every image; `places` takes the first `capacity` of them, and may be EMBED_NULL to count alone
     typedef struct
     {
         const char *path;
@@ -41,7 +41,7 @@ extern "C"
 
     // The construction set of a shard's FITS parent: a leaf for each image unit at `places`, in file order. The first
     // leaf's bytes hold the file less every image, and each leaf's record says how its tiles come back. Where `sides`
-    // is not NULL, an image with a side not 0 there goes into a grid of square tiles of that side. Each tile is a
+    // is not EMBED_NULL, an image with a side not 0 there goes into a grid of square tiles of that side. Each tile is a
     // lattice of its own. A memory budget thus holds one tile, however large the image
     typedef struct
     {
@@ -105,9 +105,9 @@ extern "C"
 
     // The writer of a FITS file from its side bytes and each leaf's elements in turn, little-endian as each crystal
     // gives them. With `out` it writes the whole file there, and the caller checks it. With no `out` it writes one
-    // leaf's span at a time into a cell it lets go. It hands each span to `sink` where not NULL, and checks the file's
-    // CRC-32 as it goes. A shard's bridge thus holds one image's elements at a time, however many images the file
-    // holds. A grid leaf takes one tile at a time, and only a writer with no `out` takes one
+    // leaf's span at a time into a cell it lets go. It hands each span to `sink` where not EMBED_NULL, and checks the
+    // file's CRC-32 as it goes. A shard's bridge thus holds one image's elements at a time, however many images the
+    // file holds. A grid leaf takes one tile at a time, and only a writer with no `out` takes one
     typedef struct
     {
         const EngineSideBytes *side;
@@ -128,8 +128,8 @@ extern "C"
         unsigned long long *piece_crc;
     } FitsShardWriter;
 
-    // the writer begun over `side`, `out` of `capacity` bytes or NULL, and `sink` with its `context` or NULL. 0, or -1
-    // with the error set
+    // the writer begun over `side`, `out` of `capacity` bytes or EMBED_NULL, and `sink` with its `context` or
+    // EMBED_NULL. 0, or -1 with the error set
     long fits_shard_begun(FitsShardWriter *writer, const EngineSideBytes *side, unsigned char *out,
                           unsigned long long capacity, FitsShardSink sink, void *context, EngineError *error);
 
@@ -143,7 +143,7 @@ extern "C"
 
     // The next tile of the grid written from its elements, `element_count` bytes as fits_grid_tile_extent gives them,
     // little-endian as its crystal gives them. The call turns them to the file's words in place. A constant tile takes
-    // NULL and comes from the record. Each row of the tile goes to its place in the file. After the last tile the
+    // EMBED_NULL and comes from the record. Each row of the tile goes to its place in the file. After the last tile the
     // writer folds the rows' CRC-32 into the file's in file order, and the leaf ends. 0, or -1 with the error set
     long fits_shard_tile(FitsShardWriter *writer, unsigned char *elements, unsigned long long element_count,
                          EngineError *error);

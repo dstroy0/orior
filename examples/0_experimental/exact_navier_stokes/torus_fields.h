@@ -566,7 +566,7 @@ int is_real_field(const TorusVector *vector);
  * @param[in]  viscosity  The viscosity.
  * @param[in]  order      The highest order.
  * @param[out] velocities Array of order + 1 fields [BORROWS].
- * @param[out] pressures  Array of order fields, or NULL where the caller needs none [BORROWS].
+ * @param[out] pressures  Array of order fields, or EMBED_NULL where the caller needs none [BORROWS].
  */
 void taylor_velocity(const TorusVector *datum, Viscosity viscosity, unsigned order, TorusVector *velocities,
                      TorusScalar *pressures);

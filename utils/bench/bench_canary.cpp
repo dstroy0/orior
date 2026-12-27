@@ -194,7 +194,7 @@ Step take_step(TableDraw &generator, embed_u32 input_delta, unsigned round, unsi
         g_ranked[ranked_count] = entry;
         ranked_count += 1u;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_ranked, .bytes = sizeof(BenchTallyRun),
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_ranked, .bytes = EMBED_SIZEOF(BenchTallyRun),
                      .scratch = g_ranked_scratch, .count = ranked_count, .order = rank_order);
     const BenchTallyRun *const ranked = g_ranked;
 

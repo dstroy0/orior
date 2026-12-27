@@ -90,9 +90,9 @@ static int width_read(SimResults *results, WidthDetector *detector, unsigned lon
                       unsigned long long positions, unsigned int longest, DetectorReading *readings)
 {
     DetectorLagSums *const sums =
-        (DetectorLagSums *)platform_cell_cleared((embed_word)(count * (longest + 1ULL)), sizeof(DetectorLagSums),
+        (DetectorLagSums *)platform_cell_cleared((embed_word)(count * (longest + 1ULL)), EMBED_SIZEOF(DetectorLagSums),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = sums != NULL;
+    int ok = sums != EMBED_NULL;
     const DetectorSweep sweep = {&detector->lag, detector->steps,      detector->values, count,         positions,
                                  longest,        detector->host_index, detector->index,  detector->out, detector->sums};
     ok = ok && detector_sweep(results, &sweep, sums);
@@ -149,17 +149,17 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     // the games are a small whole number
-    const unsigned int games = (argc > 1)
-                                   ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                             .src = argv[1], .end = NULL, .base = 10)
-                                   : 120u;
+    const unsigned int games =
+        (argc > 1) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[1],
+                                                             .end = EMBED_NULL, .base = 10)
+                   : 120u;
     sim_check(&results, (games >= 1u) && (games <= 4096u), "the games are from 1 to 4096");
     if (results.failures != 0ULL)
     {
         return sim_close(&results, "board width");
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long board_values = (unsigned long long)games * REVERSI_SQUARES;
     // the cells of the run, and the pool of the device that the lane of the count takes its arena from
     const unsigned long long declared = (twister_bytes(2ULL * games) * 2ULL) + (2ULL * games * 64ULL) +
@@ -168,7 +168,7 @@ int program_main(int argc, char **argv)
                                         (128ULL * 1024ULL * 4ULL) + s_device_pool_bytes;
     int ok = sim_job_submit(&results, "board_width", argc, argv, declared);
     WidthDetector detector;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &detector, .bytes = sizeof(detector), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &detector, .bytes = EMBED_SIZEOF(detector), .val = 0);
     const unsigned long long value_room =
         ((board_values > (128ULL * 1024ULL)) ? board_values : (128ULL * 1024ULL)) + 1ULL;
     ok = ok && detector_make_lag(2u, &detector.lag, detector.steps, &error) &&
@@ -190,16 +190,16 @@ int program_main(int argc, char **argv)
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values = (unsigned int *)platform_cell_taken(
         (embed_word)(value_room * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (detector.host_index != NULL) && (detector.sums != NULL) && (values != NULL);
+    ok = ok && (detector.host_index != EMBED_NULL) && (detector.sums != EMBED_NULL) && (values != EMBED_NULL);
     // Reversi: each player plays `games` games at the seeds 0 to games - 1, the same player for both colors
     const unsigned int total = 2u * games;
     unsigned int *const players = (unsigned int *)platform_cell_taken(
-        total * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        total * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const seeds = (unsigned int *)platform_cell_taken(
-        total * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        total * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const finals = (unsigned char *)platform_cell_taken(
         (embed_word)total * REVERSI_SQUARES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (players != NULL) && (seeds != NULL) && (finals != NULL);
+    ok = ok && (players != EMBED_NULL) && (seeds != EMBED_NULL) && (finals != EMBED_NULL);
     for (unsigned int game = 0u; ok && (game < total); game += 1u)
     {
         players[game] = (game < games) ? REVERSI_RANDOM : REVERSI_CORNER;
@@ -210,11 +210,11 @@ int program_main(int argc, char **argv)
     // the null of each board: its colors over its occupied squares, in the order of random.Random(seed).shuffle at the
     // seed of the game
     unsigned int *const lengths = (unsigned int *)platform_cell_taken(
-        total * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        total * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const orders =
-        (unsigned int *)platform_cell_taken((embed_word)total * REVERSI_SQUARES * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)total * REVERSI_SQUARES * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (lengths != NULL) && (orders != NULL);
+    ok = ok && (lengths != EMBED_NULL) && (orders != EMBED_NULL);
     for (unsigned int game = 0u; ok && (game < total); game += 1u)
     {
         lengths[game] = 0u;
@@ -224,13 +224,13 @@ int program_main(int argc, char **argv)
         }
     }
     TwisterSet scatter;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scatter, .bytes = sizeof(scatter), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scatter, .bytes = EMBED_SIZEOF(scatter), .val = 0);
     ok = ok && twister_open(&results, &scatter, seeds, total) &&
          twister_shuffle_each(&results, &scatter, lengths, REVERSI_SQUARES, orders);
     twister_close(&scatter);
     char text[200];
     {
-        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&buffer_line, "Reversi, ");
         mmgr_line_decimal(&buffer_line, games, 1u);
         mmgr_line_put(&buffer_line, " final positions concatenated, true width ");
@@ -283,18 +283,18 @@ int program_main(int argc, char **argv)
             char period_text[16];
             char margin_text[32];
             {
-                VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof(period_text));
+                VerbaLinea buffer_line = mmgr_line_over(period_text, EMBED_SIZEOF(period_text));
                 mmgr_line_decimal(&buffer_line, found.period, 1u);
                 (void)mmgr_line_finish(&buffer_line);
             }
             {
-                VerbaLinea buffer_line = mmgr_line_over(margin_text, sizeof(margin_text));
+                VerbaLinea buffer_line = mmgr_line_over(margin_text, EMBED_SIZEOF(margin_text));
                 mmgr_line_put(&buffer_line, "none");
                 (void)mmgr_line_finish(&buffer_line);
             }
             if (found.period == 0u)
             {
-                VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof(period_text));
+                VerbaLinea buffer_line = mmgr_line_over(period_text, EMBED_SIZEOF(period_text));
                 mmgr_line_put(&buffer_line, "None");
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -306,7 +306,7 @@ int program_main(int argc, char **argv)
                 // the margin lies between -2 and 2: its digits fit the text
                 // the size of the margin in ten-thousandths, which is not negative, re-signs exactly
                 const unsigned long long size = (unsigned long long)((scaled < 0) ? -scaled : scaled);
-                VerbaLinea margin_line = mmgr_line_over(margin_text, sizeof(margin_text));
+                VerbaLinea margin_line = mmgr_line_over(margin_text, EMBED_SIZEOF(margin_text));
                 mmgr_line_put(&margin_line, (scaled < 0) ? "-" : "");
                 mmgr_line_decimal(&margin_line, size / 10000ULL, 1u);
                 mmgr_line_ch(&margin_line, '.');
@@ -314,7 +314,7 @@ int program_main(int argc, char **argv)
                 (void)mmgr_line_finish(&margin_line);
             }
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_put(&buffer_line, "  ");
                 mmgr_line_put_columns(&buffer_line, PLAYER_NAMES[player], 7u);
                 mmgr_line_put(&buffer_line, " ");
@@ -351,7 +351,7 @@ int program_main(int argc, char **argv)
         } while (width_next(chosen, size, 7u));
     }
     SubtractionGames heaps;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = sizeof(heaps), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = EMBED_SIZEOF(heaps), .val = 0);
     unsigned int own[64];
     ok = ok && subtraction_open(&results, &heaps, masks, swept, 7u, 3u, WIDTH_SEQUENCE, DETECTOR_SWEEP_LANES) &&
          subtraction_periods(&results, &heaps, own);
@@ -365,11 +365,11 @@ int program_main(int argc, char **argv)
     }
     const unsigned int widest_cells = WIDTHS[WIDTH_COUNT - 1u] * WIDTHS[WIDTH_COUNT - 1u];
     unsigned int *const grid_orders =
-        (unsigned int *)platform_cell_taken((embed_word)WIDTH_COUNT * widest_cells * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)WIDTH_COUNT * widest_cells * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet grids;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &grids, .bytes = sizeof(grids), .val = 0);
-    ok = ok && (grid_orders != NULL) && twister_open(&results, &grids, width_seeds, WIDTH_COUNT) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &grids, .bytes = EMBED_SIZEOF(grids), .val = 0);
+    ok = ok && (grid_orders != EMBED_NULL) && twister_open(&results, &grids, width_seeds, WIDTH_COUNT) &&
          twister_shuffle_each(&results, &grids, width_lengths, widest_cells, grid_orders);
     twister_close(&grids);
     long long tally[WIDTH_LABELS] = {0, 0, 0, 0};
@@ -379,9 +379,10 @@ int program_main(int argc, char **argv)
     unsigned int *const pairs =
         (unsigned int *)platform_cell_taken((embed_word)(swept + WIDTH_SHUFFLED_GAMES) * widest_cells * 2u * 4u,
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    DetectorReading *const readings = (DetectorReading *)platform_cell_cleared(
-        swept + WIDTH_SHUFFLED_GAMES, sizeof(DetectorReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (pairs != NULL) && (readings != NULL);
+    DetectorReading *const readings =
+        (DetectorReading *)platform_cell_cleared(swept + WIDTH_SHUFFLED_GAMES, EMBED_SIZEOF(DetectorReading),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (pairs != EMBED_NULL) && (readings != EMBED_NULL);
     for (unsigned int width = 0u; ok && (width < WIDTH_COUNT); width += 1u)
     {
         const unsigned int side = WIDTHS[width];
@@ -457,13 +458,13 @@ int program_main(int argc, char **argv)
             }
             shown[best] = 1u;
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_put(&buffer_line, "  ");
                 mmgr_line_put_columns(&buffer_line, WIDTH_LABEL_TEXT[best], 46u);
                 mmgr_line_put(&buffer_line, " ");
                 {
                     char linea_piece[24u];
-                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                     const embed_i64 linea_value = (embed_i64)(tally[best]);
                     mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                     (void)mmgr_line_finish(&linea_piece_line);
@@ -477,7 +478,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(line, text);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "  the same grids shuffled return the width on ");
             mmgr_line_decimal(&buffer_line, hits, 1u);
             mmgr_line_put(&buffer_line, " of ");

@@ -146,8 +146,8 @@ static const KhwAnswered *khw_probe_form(void);
 static KhwPassCfg khw_pass_read(const char *ksc_path, const char *krs_path, const char *schema_path);
 // The pass `pass_name` run: the branch, the costs, the late, the reach or the stale pass, with its questions `queried`.
 // Their texts come from the part's ruleset at `krs_path` and the fixed registers of the schema at `schema_path`. The
-// costs pass takes no fixed register, and its `schema_path` is NULL. The vendor's writer assembles the texts against
-// the gate's file. The rows go in the .ksc at `ksc_path`. The result is the exit code of the program
+// costs pass takes no fixed register, and its `schema_path` is EMBED_NULL. The vendor's writer assembles the texts
+// against the gate's file. The rows go in the .ksc at `ksc_path`. The result is the exit code of the program
 static int khw_composed_run(const char *pass_name, unsigned int (*queried)(const KhwPassCfg *args),
                             const char *ksc_path, const char *krs_path, const char *schema_path);
 
@@ -206,18 +206,19 @@ static int khw_channel_begun(int count, char **word, int split, const char *ksc_
 {
     const char *carrier[KHW_CARRIER_WORDS];
     unsigned int words = 0u;
-    for (int at = split + 1; (at < count) && (words < ((sizeof(carrier) / sizeof(carrier[0])) - 1u)); at += 1)
+    for (int at = split + 1; (at < count) && (words < ((EMBED_SIZEOF(carrier) / EMBED_SIZEOF(carrier[0])) - 1u));
+         at += 1)
     {
         carrier[words] = word[at];
         words += 1u;
     }
-    carrier[words] = NULL;
+    carrier[words] = EMBED_NULL;
     if (!run_channel_open(carrier, 60000000ULL))
     {
         return 0;
     }
     char record[1024];
-    khw_path_beside(s_writer.path, ".kqr", record, sizeof(record));
+    khw_path_beside(s_writer.path, ".kqr", record, EMBED_SIZEOF(record));
     // the part's operand fields into the .ksc the walks read them from
     khw_part_fields_begun(ksc_path);
     khw_fields_written(ksc_path, s_fields);
@@ -245,7 +246,7 @@ static int khw_enumerate_run(const KhwLearnWords *asked)
     }
     khw_enumerate(asked->enumerate, asked->forms);
     run_channel_close();
-    khw_enumerated_printed(asked->enumerate, asked->forms != NULL, s_query_count);
+    khw_enumerated_printed(asked->enumerate, asked->forms != EMBED_NULL, s_query_count);
     return 0;
 }
 
@@ -262,7 +263,7 @@ static int khw_discover_run(const char *seeds)
         // queries its relation, but leaves its fields to the turns and register passes, after a cross reads them, as
         // for any form. The relation is the real instruction that the part already ran, safe to query without a cross
         KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
         if (khw_relation_queried(probe_low, probe_high, &form))
         {
             form.phase = KHW_PHASE_DISCOVERED;
@@ -272,15 +273,15 @@ static int khw_discover_run(const char *seeds)
         }
         khw_probe_place_printed(s_probe_place, s_kernel_places, 1);
     }
-    if (seeds != NULL)
+    if (seeds != EMBED_NULL)
     {
         seeded += khw_seeds_queried(seeds);
     }
     // the frame round, where a classified form contains the registers of the position. That is the own form of the
     // position, which a register pass before this discover classified
     const KhwAnswered *const probed_form = khw_classified_form_at(s_named, s_names, probe_low, probe_high);
-    const unsigned int framed = (probed_form != NULL) ? khw_frame_round(probed_form, 1) : 0u;
-    khw_frames_discovered_printed(framed, probed_form != NULL);
+    const unsigned int framed = (probed_form != EMBED_NULL) ? khw_frame_round(probed_form, 1) : 0u;
+    khw_frames_discovered_printed(framed, probed_form != EMBED_NULL);
     khw_plan_passed("discover", (unsigned long long)KHW_FORMS);
     const unsigned int found = khw_widened(0u, 1);
     run_channel_close();
@@ -365,7 +366,7 @@ static int khw_registers_run(void)
 static int khw_split_run(const KhwLearnWords *asked, const char *ksc_path)
 {
     KhwAnswered kernel;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = EMBED_SIZEOF(kernel), .val = 0);
     unsigned long long nanoseconds = 0ULL;
     unsigned int probe_place = 0u;
     if (!khw_first_round(&kernel, &probe_place, &nanoseconds) || (probe_place == s_kernel_places))
@@ -398,23 +399,25 @@ static int khw_split_run(const KhwLearnWords *asked, const char *ksc_path)
     {
         return khw_turns_run();
     }
-    if ((asked->stale != NULL) || (asked->late != NULL) || (asked->branch != NULL) || (asked->reaching != NULL))
+    if ((asked->stale != EMBED_NULL) || (asked->late != EMBED_NULL) || (asked->branch != EMBED_NULL) ||
+        (asked->reaching != EMBED_NULL))
     {
         // the part's ruleset beside the machine file, its .krs, and its .ksc for the rows
         char krs_path[1024];
-        khw_path_beside(s_writer.path, ".krs", krs_path, sizeof(krs_path));
-        return (asked->reaching != NULL)
+        khw_path_beside(s_writer.path, ".krs", krs_path, EMBED_SIZEOF(krs_path));
+        return (asked->reaching != EMBED_NULL)
                    ? khw_composed_run("reach", khw_reach_queried, ksc_path, krs_path, asked->reaching)
-               : (asked->branch != NULL)
+               : (asked->branch != EMBED_NULL)
                    ? khw_composed_run("branch", khw_branch_queried, ksc_path, krs_path, asked->branch)
-               : (asked->late != NULL) ? khw_composed_run("late", khw_late_queried, ksc_path, krs_path, asked->late)
-                                       : khw_composed_run("stale", khw_stale_queried, ksc_path, krs_path, asked->stale);
+               : (asked->late != EMBED_NULL)
+                   ? khw_composed_run("late", khw_late_queried, ksc_path, krs_path, asked->late)
+                   : khw_composed_run("stale", khw_stale_queried, ksc_path, krs_path, asked->stale);
     }
     if (asked->costs != 0)
     {
         char krs_path[1024];
-        khw_path_beside(s_writer.path, ".krs", krs_path, sizeof(krs_path));
-        return khw_composed_run("costs", khw_costs_queried, ksc_path, krs_path, NULL);
+        khw_path_beside(s_writer.path, ".krs", krs_path, EMBED_SIZEOF(krs_path));
+        return khw_composed_run("costs", khw_costs_queried, ksc_path, krs_path, EMBED_NULL);
     }
     return khw_registers_run();
 }
@@ -424,7 +427,7 @@ static int khw_split_run(const KhwLearnWords *asked, const char *ksc_path)
 static int khw_loop_run(unsigned int rounds)
 {
     KhwAnswered kernel;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = EMBED_SIZEOF(kernel), .val = 0);
     unsigned long long nanoseconds = 0ULL;
     unsigned int probe_place = 0u;
     const int related = khw_first_round(&kernel, &probe_place, &nanoseconds);
@@ -515,7 +518,7 @@ static int khw_learn_run(int count, char **word)
     }
     // the .ksc beside the machine file
     char ksc_path[1024];
-    khw_path_beside(s_writer.path, ".ksc", ksc_path, sizeof(ksc_path));
+    khw_path_beside(s_writer.path, ".ksc", ksc_path, EMBED_SIZEOF(ksc_path));
     if (!khw_channel_begun(count, word, asked.split, ksc_path))
     {
         return 1;
@@ -525,7 +528,8 @@ static int khw_learn_run(int count, char **word)
         return khw_enumerate_run(&asked);
     }
     if ((asked.discover != 0) || (asked.turns != 0) || (asked.registers != 0) || (asked.costs != 0) ||
-        (asked.stale != NULL) || (asked.late != NULL) || (asked.branch != NULL) || (asked.reaching != NULL))
+        (asked.stale != EMBED_NULL) || (asked.late != EMBED_NULL) || (asked.branch != EMBED_NULL) ||
+        (asked.reaching != EMBED_NULL))
     {
         return khw_split_run(&asked, ksc_path);
     }
@@ -674,7 +678,7 @@ static void khw_code_put(unsigned char *code, unsigned int place, unsigned long 
 static int khw_question_put(const unsigned int word[][2], unsigned int count, unsigned int kernel_place,
                             unsigned long long *answered)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = EMBED_SIZEOF(s_question), .val = 0);
     s_question.word = s_question_rows.word;
     s_question.answered = s_question_rows.answered;
     s_question.code = s_code;
@@ -725,7 +729,7 @@ unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned lon
         khw_kernel_put(s_pool_code[at]);
     }
     RunQuestion *const question = &s_pool[at];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = sizeof(*question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = EMBED_SIZEOF(*question), .val = 0);
     question->word = &s_round_word[s_round_rows];
     question->answered = &s_round_answered[s_round_rows];
     s_round_rows += count;
@@ -740,8 +744,8 @@ unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned lon
                                                                  : RUN_PLACE_NONE;
     // a row holds its pair, then 0 in each word past it. While the wide cases are on, the words 2 and 3 are those of a
     // wide frame case
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = question->word, .bytes = (embed_word)count * sizeof(question->word[0]),
-               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = question->word,
+               .bytes = (embed_word)count * EMBED_SIZEOF(question->word[0]), .val = 0);
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         question->word[each][0] = word[each][0];
@@ -1070,7 +1074,7 @@ static unsigned int khw_fields_tied(KhwAnswered *const *forms, unsigned int coun
             first = staged_count;
             khw_round_emptied();
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &staged[staged_count], .bytes = sizeof(staged[0]), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &staged[staged_count], .bytes = EMBED_SIZEOF(staged[0]), .val = 0);
         staged[staged_count].form = form;
         staged[staged_count].at = s_pooled;
         staged[staged_count].expected = written;
@@ -1094,8 +1098,8 @@ static unsigned int khw_fields_tied(KhwAnswered *const *forms, unsigned int coun
 
 // The relation: the fields queried
 
-// the probe place's own form: the classified ladder form whose encoding the kernel's probe place contains, or NULL
-// where none is yet
+// the probe place's own form: the classified ladder form whose encoding the kernel's probe place contains, or
+// EMBED_NULL where none is yet
 static const KhwAnswered *khw_probe_form(void)
 {
     unsigned long long low = 0ULL;
@@ -1118,7 +1122,7 @@ static unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int
     static KhwStaged s_staged[KHW_FORMS];
     // each form of the list with a question that did not reach the part, at its place in the list
     static unsigned char s_unreached[KHW_FORMS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_unreached, .bytes = sizeof(s_unreached), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_unreached, .bytes = EMBED_SIZEOF(s_unreached), .val = 0);
     unsigned int classified = 0u;
     for (unsigned int stage_number = 0u; stage_number < KHW_STAGES; stage_number += 1u)
     {
@@ -1127,7 +1131,7 @@ static unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             KhwStaged *const stage = &s_staged[staged];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = EMBED_SIZEOF(*stage), .val = 0);
             stage->listed = at;
             if (s_unreached[at] != 0u)
             {
@@ -1150,7 +1154,7 @@ static unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int
             }
             // the first stage of a frame form alone reads the fields of the probe form
             const int framed = (stage_number == 0u) && (forms[at]->frame != (unsigned int)FRAME_RELATION_COUNT);
-            khw_stage_listed(forms[at], stage_number, framed ? khw_probe_form() : NULL, &s_listed);
+            khw_stage_listed(forms[at], stage_number, framed ? khw_probe_form() : EMBED_NULL, &s_listed);
             // a predicate form queries nothing. The call reads its runs from its own encoding in the first stage
             if ((s_listed.count == 0u) && (stage_number == 0u) &&
                 (forms[at]->frame == (unsigned int)FRAME_RELATION_COUNT) && ladder_predicate(forms[at]->anchor))
@@ -1261,7 +1265,7 @@ static void khw_turns_pooled(const KhwStaged *stage)
 static void khw_turns_queried(KhwAnswered *form, const unsigned int word[1][2])
 {
     KhwStaged stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     if (!khw_turning_case(form, &stage))
     {
         stage.word[0][0] = word[0][0];
@@ -1292,7 +1296,7 @@ static unsigned int khw_forms_kept_queried(void)
             continue;
         }
         KhwAnswered asked;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = sizeof(asked), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = EMBED_SIZEOF(asked), .val = 0);
         // a frame form answers through a frame question, and every other form through the relation of the ladder
         const int queried = (kept.frame != (unsigned int)FRAME_RELATION_COUNT)
                                 ? khw_frame_relation_queried(kept.low, kept.high, &asked)
@@ -1302,7 +1306,7 @@ static unsigned int khw_forms_kept_queried(void)
         {
             s_left[left].low = kept.low;
             s_left[left].high = kept.high;
-            (void)khw_relation_named(&kept, 0, s_left[left].relation, sizeof(s_left[left].relation));
+            (void)khw_relation_named(&kept, 0, s_left[left].relation, EMBED_SIZEOF(s_left[left].relation));
             left += 1u;
             khw_kept_left_printed(&kept, answered, &asked);
         }
@@ -1345,7 +1349,7 @@ static unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int cou
         for (unsigned int turning = 0u; staged < KHW_FORMS; turning += 1u)
         {
             KhwStaged stage;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
             stage.turning = turning;
             stage.phase = forms[at]->phase;
             if (((turning != 0u) && !predicate) || !khw_turning_case(forms[at], &stage))
@@ -1374,7 +1378,7 @@ static unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int cou
     // staged them. The stages of a form are next to each other. Thus a stage that did not reach the part names its
     // form for the stages after it, across the rounds
     unsigned int first = 0u;
-    const KhwAnswered *unreached = NULL;
+    const KhwAnswered *unreached = EMBED_NULL;
     for (unsigned int at = 0u; at < on; at += 1u)
     {
         if (!khw_round_room(KHW_TURNS, s_staged[at].count))
@@ -1548,7 +1552,7 @@ static unsigned int khw_kept_forms_named(void)
     KhwAnswered kept;
     while ((s_names < KHW_FORMS) && khw_form_kept_next(&at, &kept))
     {
-        if (khw_classified_form_at(s_named, s_names, kept.low, kept.high) != NULL)
+        if (khw_classified_form_at(s_named, s_names, kept.low, kept.high) != EMBED_NULL)
         {
             continue;
         }
@@ -1660,11 +1664,11 @@ static void khw_enumerate(unsigned int place, const char *forms)
 {
     s_probe_place = place;
     const unsigned int word[1][2] = {{3u, 5u}};
-    const unsigned int known = (forms != NULL) ? khw_forms_read(forms, s_named) : 0u;
+    const unsigned int known = (forms != EMBED_NULL) ? khw_forms_read(forms, s_named) : 0u;
     if (known == 0u)
     {
         KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
         khw_place_read(s_kernel_text, place, &form.low, &form.high);
         khw_turns_queried(&form, word);
         return;
@@ -1690,7 +1694,7 @@ static void khw_enumerate(unsigned int place, const char *forms)
 // there. The return is 1, or 0 where the run holds no kernel that this call reads
 int khw_kernel_read(void)
 {
-    if (qry_member_run() == NULL)
+    if (qry_member_run() == EMBED_NULL)
     {
         return 0;
     }
@@ -1700,7 +1704,7 @@ int khw_kernel_read(void)
         return 0;
     }
     qry_member_rings_settled();
-    const unsigned char *kernel = NULL;
+    const unsigned char *kernel = EMBED_NULL;
     unsigned long long kernel_size = 0ULL;
     unsigned long long place = 0ULL;
     KernelBlobHead head;
@@ -1709,7 +1713,7 @@ int khw_kernel_read(void)
     {
         return 0;
     }
-    const unsigned char *const code = kernel + sizeof(head);
+    const unsigned char *const code = kernel + EMBED_SIZEOF(head);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_opening_text, .src = code,
                .bytes = (embed_word)head.from * KHW_INSTRUCTION);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_text, .src = code + ((embed_word)head.from * KHW_INSTRUCTION),
@@ -1738,7 +1742,7 @@ static int khw_form_queried(unsigned long long low, unsigned long long high)
         return 0;
     }
     KhwAnswered form;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
     if (!khw_relation_queried(low, high, &form))
     {
         return 0;
@@ -1874,7 +1878,7 @@ static unsigned int khw_wide_round(const unsigned long long *lows, const unsigne
         for (unsigned int at = 0u; (at < (last - first)) && (s_names < KHW_FORMS); at += 1u)
         {
             KhwAnswered form;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
             form.low = lows[first + at];
             form.high = highs[first + at];
             entered += khw_wide_of(&s_pool[2u * at], &s_pool[(2u * at) + 1u], &form) ? khw_seed_entered(&form) : 0u;
@@ -1931,7 +1935,7 @@ static unsigned int khw_wide_frame_round(const unsigned long long *lows, const u
         for (unsigned int at = 0u; (at < (last - first)) && (s_names < KHW_FORMS); at += 1u)
         {
             KhwAnswered form;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
             form.low = lows[first + at];
             form.high = highs[first + at];
             const RunQuestion *const halves = &s_pool[2u * (at + 1u)];
@@ -1987,7 +1991,7 @@ static unsigned int khw_listed_frame_round(const KhwListedSeed *seeds, unsigned 
         {
             const KhwListedSeed *const seed = &seeds[first + at];
             KhwAnswered form;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
             form.low = seed->low;
             form.high = seed->high;
             if ((s_pooled_at[at] >= SCHEDULER_ROUND_MAX) || !khw_frame_of(&s_pool[s_pooled_at[at]], &form))
@@ -2048,7 +2052,7 @@ static unsigned int khw_seeds_queried(const char *name)
         khw_round_carried();
         static KhwAnswered s_seed_related[SCHEDULER_ROUND_MAX];
         const unsigned int related =
-            khw_round_related(plain->low + first, plain->high + first, NULL, last - first, s_seed_related);
+            khw_round_related(plain->low + first, plain->high + first, EMBED_NULL, last - first, s_seed_related);
         for (unsigned int at = 0u; (at < related) && (s_names < KHW_FORMS); at += 1u)
         {
             entered += khw_seed_entered(&s_seed_related[at]);

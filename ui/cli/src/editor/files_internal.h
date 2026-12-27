@@ -35,9 +35,9 @@ typedef struct
     unsigned int at;
 } CliTopPlace;
 
-// A cell of `bytes` for work given back within its call, from the temporary tier, or NULL where the cellblock cannot
-// meet it. The files' report goes out where their mark rose a step past the last report. The caller gives the cell
-// back with g_platform_guard->buf_release, and NULL gives back nothing.
+// A cell of `bytes` for work given back within its call, from the temporary tier, or EMBED_NULL where the cellblock
+// cannot meet it. The files' report goes out where their mark rose a step past the last report. The caller gives the
+// cell back with g_platform_guard->buf_release, and EMBED_NULL gives back nothing.
 //
 // A list made for work for `count` paths of `bytes` together, each bounded by the list's limits, and none for no
 // paths. Returns 1, or 0 where the cellblock cannot meet its cells and the list stays empty. A path put after the files
@@ -98,9 +98,9 @@ void cli_files_hits_in(const CliFilesContextCtx *args);
 #define CLI_GIT_SEARCH_FAILED 2
 
 // A found line written as the window reads it, `{"path", "line", "col", "text"}`, with a comma before it where it is
-// not the first. Where `each` is not NULL, the line goes to `each` with `context`, its text cut where a hit cuts it.
-// Then a regular expression git searches for over the files `specs` name, less those `patterns` or `set` hide. At max
-// CLI_HITS_MAX lines go out as a JSON array, or each goes to `each` (files_find.c)
+// not the first. Where `each` is not EMBED_NULL, the line goes to `each` with `context`, its text cut where a hit cuts
+// it. Then a regular expression git searches for over the files `specs` name, less those `patterns` or `set` hide. At
+// max CLI_HITS_MAX lines go out as a JSON array, or each goes to `each` (files_find.c)
 void cli_hit_write(const CliFilesPathCtx *args);
 int cli_search_by_git(const CliFilesRootCtx *args);
 
@@ -474,8 +474,8 @@ EMBED_TABLE_STORAGE CliFilesBytesRequestedNs cli_files_bytes_requested_internal 
 
 // The views the files sources take for their own work. A view is every file of the tree at `root`, at max
 // FILES_MAX, sorted, positioned flat in a temporary cell. The types view is each name and each ending once, sorted.
-// Each returns NULL where the cellblock cannot meet it. The source that takes a view gives it back with the let before
-// it returns (files_seen.c)
+// Each returns EMBED_NULL where the cellblock cannot meet it. The source that takes a view gives it back with the let
+// before it returns (files_seen.c)
 const Files *cli_files_view(const FilesRootPathsCfg *args);
 const Files *cli_files_types_view(const FilesRootPathsCfg *args);
 void cli_files_let(const FilesCfg *args);

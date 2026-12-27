@@ -57,7 +57,7 @@ static unsigned long long check_next(void)
 static EngineSideBytes check_side(unsigned long long leaves)
 {
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     side.leaves = leaves;
     side.pixel_at = s_words[0];
     side.pixel_stored = s_words[1];
@@ -140,8 +140,8 @@ static int check_side_same(const EngineSideBytes *left, const EngineSideBytes *r
 static unsigned long long check_put(const EngineSideBytes *side)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    VerbaLinea line = mmgr_line_over((char *)s_file, sizeof(s_file));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    VerbaLinea line = mmgr_line_over((char *)s_file, EMBED_SIZEOF(s_file));
     return (krep_construction_put(&line, side, &error) && mmgr_line_ok(&line)) ? (unsigned long long)line.at : 0ULL;
 }
 
@@ -149,7 +149,7 @@ static unsigned long long check_put(const EngineSideBytes *side)
 static int check_parsed(unsigned long long size, unsigned long long leaves, EngineSideBytes *got)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     KrepFileRead read = {s_file, size, 0ULL, 0};
     return krep_construction_parse(&read, leaves, got, &error);
 }
@@ -178,7 +178,7 @@ static int check_round_trips(unsigned int rounds, unsigned long long most)
         if (holds)
         {
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             const KrepFileRead read = {s_file, size, 0ULL, 0};
             unsigned long long counted = 0ULL;
             holds = check_side_same(&side, &got) && krep_construction_counted(&read, &counted, &error) &&
@@ -244,8 +244,8 @@ static int check_changed(unsigned int rounds, unsigned int *taken, unsigned int 
             unsigned long long length = 0ULL;
             const unsigned long long raw = (8ULL * ((6ULL * leaves) + 2ULL)) + names + bytes;
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+            VerbaLinea line = mmgr_line_over((char *)s_bytes, EMBED_SIZEOF(s_bytes));
             holds = (leaves == side.leaves) && krep_numbers_read(&read, head, KREP_CONSTRUCTION_HEAD_WORDS) &&
                     (head[0] == 2ULL) && (head[1] == leaves) && (head[2] == bytes) && (head[3] == names) &&
                     krep_number_read(&read, &length) && ((read.at + length) == size) &&
@@ -284,8 +284,8 @@ static int check_fair_row(void)
 {
     const EngineSideBytes side = check_fair(2ULL);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    VerbaLinea line = mmgr_line_over((char *)s_kept, sizeof(s_kept));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    VerbaLinea line = mmgr_line_over((char *)s_kept, EMBED_SIZEOF(s_kept));
     int holds = krep_members_put(&line, &side, &error) && (line.at == 118u) && (krep_members_raw(&side) == 118ULL);
     static const unsigned char words[14] = {0u, 1u, 4u, 5u, 0u, 2u, 3u, 0u, 1u, 3u, 6u, 7u, 8u, 9u};
     static const unsigned char tail[6] = {97u, 98u, 99u, 10u, 11u, 12u};

@@ -34,7 +34,7 @@ static int resolver_dotted(const char *text, embed_word length, embed_u32 *addre
         char piece[4];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = text + at, .bytes = digits);
         piece[digits] = '\0';
-        const long number = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = piece, .end = NULL);
+        const long number = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = piece, .end = EMBED_NULL);
         if (number > 255L)
         {
             return 0;
@@ -83,15 +83,15 @@ static embed_word resolver_file_read(const char *path, char *bytes)
     return held;
 }
 
-// The next word of the line at `*at` of `text`, its bytes and its length, past the blanks. NULL at the end of the line
-// or at a comment
+// The next word of the line at `*at` of `text`, its bytes and its length, past the blanks. EMBED_NULL at the end of the
+// line or at a comment
 static const char *resolver_word(const char *text, embed_word *at, embed_word *length)
 {
     *at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + *at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                       .other = " \t\r");
     if ((text[*at] == '\0') || (text[*at] == '\n') || (text[*at] == '#'))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const word = text + *at;
     *length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -120,10 +120,10 @@ static int resolver_hosts(const char *host, embed_word length, embed_u32 *addres
         embed_word word_length = 0u;
         const char *const first = resolver_word(s_hosts, &line, &word_length);
         embed_u32 found = 0u;
-        if ((first != NULL) && resolver_dotted(first, word_length, &found))
+        if ((first != EMBED_NULL) && resolver_dotted(first, word_length, &found))
         {
             embed_word name_length = 0u;
-            for (const char *name = resolver_word(s_hosts, &line, &name_length); name != NULL;
+            for (const char *name = resolver_word(s_hosts, &line, &name_length); name != EMBED_NULL;
                  name = resolver_word(s_hosts, &line, &name_length))
             {
                 if ((name_length == length) &&
@@ -156,8 +156,8 @@ static embed_word resolver_question(const char *host, embed_word length, embed_u
                                     0x00u,
                                     0x00u,
                                     0x00u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = head, .bytes = sizeof(head));
-    embed_word at = sizeof(head);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = head, .bytes = EMBED_SIZEOF(head));
+    embed_word at = EMBED_SIZEOF(head);
     embed_word read = 0u;
     while (read < length)
     {
@@ -175,8 +175,8 @@ static embed_word resolver_question(const char *host, embed_word length, embed_u
     }
     // the end of the name, then the type A and the class of the internet
     const unsigned char tail[5] = {0x00u, 0x00u, 0x01u, 0x00u, 0x01u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + at, .src = tail, .bytes = sizeof(tail));
-    return at + sizeof(tail);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + at, .src = tail, .bytes = EMBED_SIZEOF(tail));
+    return at + EMBED_SIZEOF(tail);
 }
 
 // the place past the name at `at` of the answer of `count`, its labels or a pointer of compression, or 0 past the end
@@ -257,22 +257,22 @@ static int resolver_asked(embed_u32 server, const char *host, embed_word length,
         return 0;
     }
     KernelAddressIp to;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &to, .bytes = sizeof(to), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &to, .bytes = EMBED_SIZEOF(to), .val = 0);
 #if defined(__APPLE__)
-    to.sin_len = sizeof(to);
+    to.sin_len = EMBED_SIZEOF(to);
 #endif
     to.sin_family = KERNEL_AF_INET;
     // the port of DNS, in the order of the network
     to.sin_port = kernel_htons(53u);
     to.sin_addr.s_addr = server;
     int found = 0;
-    if ((kernel_connect(socket, &to, sizeof(to)) == 0) &&
+    if ((kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) &&
         (kernel_send(socket, message, asked, 0) == (kernel_ssize)asked))
     {
         KernelWait wait = {socket, KERNEL_POLLIN, 0};
         if (kernel_poll(&wait, 1u, RESOLVER_WAIT_MILLISECONDS) == 1)
         {
-            const kernel_ssize got = kernel_recv(socket, message, sizeof(message), 0);
+            const kernel_ssize got = kernel_recv(socket, message, EMBED_SIZEOF(message), 0);
             // Explicit cast takes the count of the bytes of the answer, which its room bounds
             found = (got > 0) && resolver_answer_read(message, (embed_word)got, id, address);
         }
@@ -301,14 +301,14 @@ int kernel_address_found(const char *host, embed_u32 *address)
         embed_word line = at;
         embed_word word_length = 0u;
         const char *const word = resolver_word(s_servers, &line, &word_length);
-        if ((word != NULL) && (word_length == 10u) &&
+        if ((word != EMBED_NULL) && (word_length == 10u) &&
             EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = word, .cap = word_length, .other = "nameserver",
                        .other_cap = 10u, .ci = EMBED_FALSE))
         {
             embed_word server_length = 0u;
             const char *const server_text = resolver_word(s_servers, &line, &server_length);
             embed_u32 server = 0u;
-            if ((server_text != NULL) && resolver_dotted(server_text, server_length, &server))
+            if ((server_text != EMBED_NULL) && resolver_dotted(server_text, server_length, &server))
             {
                 asked += 1u;
                 if (resolver_asked(server, host, length, address))
@@ -324,9 +324,9 @@ int kernel_address_found(const char *host, embed_u32 *address)
 
 int kernel_host_address(const char *host, unsigned int port, KernelAddressIp *address)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = address, .bytes = sizeof(*address), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = address, .bytes = EMBED_SIZEOF(*address), .val = 0);
 #if defined(__APPLE__)
-    address->sin_len = sizeof(*address);
+    address->sin_len = EMBED_SIZEOF(*address);
 #endif
     address->sin_family = KERNEL_AF_INET;
     // Explicit cast narrows the port, which a port of the internet holds in 16 bits

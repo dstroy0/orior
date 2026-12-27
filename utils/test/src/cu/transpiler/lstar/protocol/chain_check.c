@@ -74,7 +74,7 @@ int program_main(int argc, char **argv)
             for (unsigned int which = 0u; which < built; which += 1u)
             {
                 is_relation += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &fitted.chain[at],
-                                           .other = &swept.chain[which], .bytes = sizeof(Chain)) == 0)
+                                           .other = &swept.chain[which], .bytes = EMBED_SIZEOF(Chain)) == 0)
                                    ? 1u
                                    : 0u;
             }
@@ -82,7 +82,7 @@ int program_main(int argc, char **argv)
             {
                 continue;
             }
-            chain_text(&fitted.chain[at], text, sizeof(text));
+            chain_text(&fitted.chain[at], text, EMBED_SIZEOF(text));
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, "      shortest one that is not: ");

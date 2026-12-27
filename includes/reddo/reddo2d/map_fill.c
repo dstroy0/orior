@@ -21,26 +21,26 @@
 
 // The orientations of a map that the read takes, each at the place of its code. The word `oblique` of Tiled has no row
 static const char *const s_orientations[] = {"orthogonal", "isometric", "staggered", "hexagonal"};
-static const StatementWords s_orientation_words = {s_orientations,
-                                                   (unsigned int)(sizeof(s_orientations) / sizeof(s_orientations[0]))};
+static const StatementWords s_orientation_words = {
+    s_orientations, (unsigned int)(EMBED_SIZEOF(s_orientations) / EMBED_SIZEOF(s_orientations[0]))};
 
-_Static_assert((sizeof(s_orientations) / sizeof(s_orientations[0])) == (REDDO2D_MAP_HEXAGONAL + 1u),
+_Static_assert((EMBED_SIZEOF(s_orientations) / EMBED_SIZEOF(s_orientations[0])) == (REDDO2D_MAP_HEXAGONAL + 1u),
                "each orientation of map.h must have its word");
 
 // the orders of the draw of the tiles, each at the place of its code
 static const char *const s_render_orders[] = {"right-down", "right-up", "left-down", "left-up"};
 static const StatementWords s_render_order_words = {
-    s_render_orders, (unsigned int)(sizeof(s_render_orders) / sizeof(s_render_orders[0]))};
+    s_render_orders, (unsigned int)(EMBED_SIZEOF(s_render_orders) / EMBED_SIZEOF(s_render_orders[0]))};
 
-_Static_assert((sizeof(s_render_orders) / sizeof(s_render_orders[0])) == (REDDO2D_MAP_LEFT_UP + 1u),
+_Static_assert((EMBED_SIZEOF(s_render_orders) / EMBED_SIZEOF(s_render_orders[0])) == (REDDO2D_MAP_LEFT_UP + 1u),
                "each order of map.h must have its word");
 
 // the words of the compressions of base64, each at the place of its code. No compression has no word
 static const char *const s_compressions[] = {"", "zlib", "gzip", "zstd"};
-static const StatementWords s_compression_words = {s_compressions,
-                                                   (unsigned int)(sizeof(s_compressions) / sizeof(s_compressions[0]))};
+static const StatementWords s_compression_words = {
+    s_compressions, (unsigned int)(EMBED_SIZEOF(s_compressions) / EMBED_SIZEOF(s_compressions[0]))};
 
-_Static_assert((sizeof(s_compressions) / sizeof(s_compressions[0])) == (REDDO2D_MAP_ZSTD + 1u),
+_Static_assert((EMBED_SIZEOF(s_compressions) / EMBED_SIZEOF(s_compressions[0])) == (REDDO2D_MAP_ZSTD + 1u),
                "each compression of map_data.h must have its word");
 
 StatementWord map_word(const MapSource *source, unsigned int node, const char *name)
@@ -51,7 +51,7 @@ StatementWord map_word(const MapSource *source, unsigned int node, const char *n
             EMBED_CALL(reddo2d_xml.attribute, Reddo2dXmlCfg, .xml_read = source->xml, .node = node, .name = name);
         if (attribute == REDDO2D_NONE)
         {
-            return (StatementWord){NULL, 0u};
+            return (StatementWord){EMBED_NULL, 0u};
         }
         const Reddo2dXmlPiece value = source->xml->attributes[attribute].value;
         return (StatementWord){source->xml->text + value.at, value.length};
@@ -59,7 +59,7 @@ StatementWord map_word(const MapSource *source, unsigned int node, const char *n
     const unsigned int member = cfg_json_member(source->text, source->tokens, node, name);
     if (member == 0u)
     {
-        return (StatementWord){NULL, 0u};
+        return (StatementWord){EMBED_NULL, 0u};
     }
     // a token of a map file lies inside its text, whose length is an unsigned int
     return (StatementWord){source->text + source->tokens[member].start,
@@ -97,8 +97,8 @@ unsigned int map_line(const MapSource *source, unsigned int node)
     while (at < end)
     {
         const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(end - at), .val = (uint8_t)'\n');
-        if (next == NULL)
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(end - at), .val = (embed_u8)'\n');
+        if (next == EMBED_NULL)
         {
             break;
         }
@@ -110,13 +110,13 @@ unsigned int map_line(const MapSource *source, unsigned int node)
 
 unsigned int map_number(StatementWord word, double *value)
 {
-    if (word.text == NULL)
+    if (word.text == EMBED_NULL)
     {
         return REDDO2D_READ;
     }
     // The byte past the word is a byte of the file that ends the number, a quote or a byte of JSON. The conversion
     // passes over a blank before a number, and a number of a map has none
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const double read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word.text, .end = &end);
     if ((word.length == 0u) || (end != (word.text + word.length)) ||
         EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = word.text))
@@ -135,7 +135,7 @@ unsigned int map_whole(StatementWord word, double high, unsigned int *value)
 {
     double number = 0.0;
     const unsigned int answer = map_number(word, &number);
-    if ((word.text == NULL) || (answer != REDDO2D_READ))
+    if ((word.text == EMBED_NULL) || (answer != REDDO2D_READ))
     {
         return answer;
     }
@@ -153,8 +153,8 @@ static unsigned int map_truth(StatementWord word, unsigned int *value)
 {
     const unsigned int truth = (statement_word_is(word, "true") || statement_word_is(word, "1")) ? 1u : 0u;
     const unsigned int other = (statement_word_is(word, "false") || statement_word_is(word, "0")) ? 1u : 0u;
-    *value = truth | ((word.text == NULL) ? *value : 0u);
-    return ((word.text == NULL) || (truth == 1u) || (other == 1u)) ? REDDO2D_READ : REDDO2D_NUMBER;
+    *value = truth | ((word.text == EMBED_NULL) ? *value : 0u);
+    return ((word.text == EMBED_NULL) || (truth == 1u) || (other == 1u)) ? REDDO2D_READ : REDDO2D_NUMBER;
 }
 
 // The grid of the map at the node `node` into `map`: its orientation, the side of its hexagon, and its stagger. Then
@@ -170,7 +170,7 @@ static unsigned int map_grid_filled(const MapSource *source, unsigned int node, 
     map->stagger_even = statement_word_is(map_word(source, node, "staggerindex"), "even") ? 1u : 0u;
     map->render_order = REDDO2D_MAP_RIGHT_DOWN;
     (void)statement_code(map_word(source, node, "renderorder"), &s_render_order_words, &map->render_order);
-    const unsigned int answer = (orientation.text != NULL)
+    const unsigned int answer = (orientation.text != EMBED_NULL)
                                     ? statement_code(orientation, &s_orientation_words, &map->orientation)
                                     : REDDO2D_READ;
     return (answer == REDDO2D_READ) ? map_whole(map_word(source, node, "hexsidelength"), 4096.0, &map->hex_side)
@@ -419,9 +419,9 @@ unsigned int map_object_put(MapRead *read, unsigned int node)
     object->visible = 1u;
     object->line = map_line(source, node);
     unsigned int answer = map_text(source, node, "name", object->name, REDDO2D_CHAIN_BYTES);
-    answer = (answer == REDDO2D_READ)
-                 ? map_text(source, node, (type.text != NULL) ? "type" : "class", object->type, REDDO2D_CHAIN_BYTES)
-                 : answer;
+    answer = (answer == REDDO2D_READ) ? map_text(source, node, (type.text != EMBED_NULL) ? "type" : "class",
+                                                 object->type, REDDO2D_CHAIN_BYTES)
+                                      : answer;
     answer = (answer == REDDO2D_READ) ? map_number(map_word(source, node, "x"), &box[0]) : answer;
     answer = (answer == REDDO2D_READ) ? map_number(map_word(source, node, "y"), &box[1]) : answer;
     answer = (answer == REDDO2D_READ) ? map_number(map_word(source, node, "width"), &box[2]) : answer;
@@ -486,8 +486,8 @@ static unsigned int map_base64_read(StatementWord data, unsigned int compression
     const int gzip = compression == REDDO2D_MAP_GZIP;
     const unsigned long long room = base64_decode_bound(data.length);
     const int packed = compression != REDDO2D_MAP_PLAIN;
-    unsigned char *const cell = packed ? g_platform_guard->temporary_buf_alloc(room, owner) : NULL;
-    if (packed && (cell == NULL))
+    unsigned char *const cell = packed ? g_platform_guard->temporary_buf_alloc(room, owner) : EMBED_NULL;
+    if (packed && (cell == EMBED_NULL))
     {
         return REDDO2D_NO_CELL;
     }
@@ -550,7 +550,7 @@ static unsigned int map_plain_read(StatementWord data, unsigned int encoding, un
 
 int map_escaped(StatementWord data)
 {
-    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = data.text, .cap = data.length, .byte = '\\') != NULL;
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = data.text, .cap = data.length, .byte = '\\') != EMBED_NULL;
 }
 
 unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
@@ -562,7 +562,7 @@ unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned i
     }
     const embed_word room = (embed_word)data.length + 1u;
     char *const cell = g_platform_guard->temporary_buf_alloc(room, owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

@@ -31,7 +31,7 @@ EMBED_INLINE int cli_clangd_names(const CompileDbLookCtx *args)
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_compile_owner);
     int named = 0;
-    for (unsigned long long at = 0ULL; (bytes != NULL) && !named && (at < size);)
+    for (unsigned long long at = 0ULL; (bytes != EMBED_NULL) && !named && (at < size);)
     {
         const unsigned long long end =
             EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)bytes, .at = at, .size = size).stop;
@@ -48,7 +48,7 @@ EMBED_INLINE int cli_clangd_names(const CompileDbLookCtx *args)
         from += 20;
         const char *const hash =
             memor.chr(&(MemoriaCfg){.src = from, .val = '#', .bytes = (unsigned long long)(to - from)});
-        to = (hash != NULL) ? hash : to;
+        to = (hash != EMBED_NULL) ? hash : to;
         from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                            .size = (unsigned long long)(to - from), .set = TEXT_WHITE "\"");
         to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
@@ -85,10 +85,10 @@ void cli_compile_inputs(const CliCompileDbInputsCtx *args)
 {
     static const char *const s_reply[4] = {".cmake", "api", "v1", "reply"};
     g_platform_guard->buf_release(args->inputs->file, g_compile_owner);
-    *args->inputs = (CliInputs){0, NULL, 0u, 0u};
+    *args->inputs = (CliInputs){0, EMBED_NULL, 0u, 0u};
     args->inputs->file = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_COMPILE_INPUTS * sizeof(CliStamped), g_compile_owner);
-    args->inputs->capacity = (args->inputs->file != NULL) ? CLI_COMPILE_INPUTS : 0u;
+        (unsigned long long)CLI_COMPILE_INPUTS * EMBED_SIZEOF(CliStamped), g_compile_owner);
+    args->inputs->capacity = (args->inputs->file != EMBED_NULL) ? CLI_COMPILE_INPUTS : 0u;
     char own[3][PATH_MAX_LEN];
     unsigned int owner = 0u;
     char named[PATH_MAX_LEN];
@@ -136,9 +136,9 @@ void cli_compile_inputs(const CliCompileDbInputsCtx *args)
         (void)EMBED_CALL(cli_input_append, CompileDbLookCtx, .inputs = args->inputs, .path = found.path[at]);
     }
     g_platform_guard->buf_release(found.path, g_compile_owner);
-    found = (CliFoundFolders){NULL, 0u, 0u};
+    found = (CliFoundFolders){EMBED_NULL, 0u, 0u};
     // sorted by path, then time
-    for (unsigned int at = 1u; (args->inputs->file != NULL) && (at < args->inputs->count); at += 1u)
+    for (unsigned int at = 1u; (args->inputs->file != EMBED_NULL) && (at < args->inputs->count); at += 1u)
     {
         const CliStamped pivot = args->inputs->file[at];
         unsigned int place = at;
@@ -184,22 +184,22 @@ typedef struct
 // the reading, given back
 EMBED_INLINE void cli_inputs_save(const CompileDbLookCtx *args)
 {
-    if (s_cache.files != NULL)
+    if (s_cache.files != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_cache.files, g_compile_owner);
     }
-    s_cache.files = NULL;
+    s_cache.files = EMBED_NULL;
     s_cache.count = 0u;
-    const unsigned long long bytes = (unsigned long long)args->read_state->count * sizeof(CliStamped);
-    s_cache.files = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, g_compile_owner) : NULL;
-    if (s_cache.files != NULL)
+    const unsigned long long bytes = (unsigned long long)args->read_state->count * EMBED_SIZEOF(CliStamped);
+    s_cache.files = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, g_compile_owner) : EMBED_NULL;
+    if (s_cache.files != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_cache.files, .offset = 0ULL, .src = args->read_state->file, .bytes = bytes});
         s_cache.count = args->read_state->count;
     }
     g_platform_guard->buf_release(args->read_state->file, g_compile_owner);
-    *args->read_state = (CliInputs){0, NULL, 0u, 0u};
+    *args->read_state = (CliInputs){0, EMBED_NULL, 0u, 0u};
 }
 
 // whether the look read the same files at the same times as the last look saved
@@ -213,10 +213,11 @@ EMBED_INLINE int cli_same_inputs(const CompileDbLookCtx *args)
     for (unsigned int at = 0u; at < s_cache.count; at += 1u)
     {
         CliStamped saved;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cache.files,
-                                                                     .offset = (unsigned long long)at * sizeof(saved),
-                                                                     .dst = &saved,
-                                                                     .bytes = sizeof(saved)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_cache.files,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(saved),
+                                .dst = &saved,
+                                .bytes = EMBED_SIZEOF(saved)});
         if ((saved.time != other->file[at].time) ||
             (!cellul.eq(&(CatenaFinitaCfg){.src = saved.path, .other = other->file[at].path, .cap = POOL_BYTES})))
         {
@@ -238,13 +239,13 @@ static int cli_compile_db_refresh_run(const CliCompileDbRootDatabaseCfg *args)
         *database = s_cache.database;
         return 0;
     }
-    CliInputs read_state = {0, NULL, 0u, 0u};
+    CliInputs read_state = {0, EMBED_NULL, 0u, 0u};
     EMBED_CALL(cli_compile_db_inputs_internal.compile_inputs, CliCompileDbInputsCtx, .root = args->root,
                .inputs = &read_state);
     if (same && EMBED_CALL(cli_same_inputs, CompileDbLookCtx, .other = &read_state))
     {
         g_platform_guard->buf_release(read_state.file, g_compile_owner);
-        read_state = (CliInputs){0, NULL, 0u, 0u};
+        read_state = (CliInputs){0, EMBED_NULL, 0u, 0u};
         s_cache.at = clock_milliseconds();
         *database = s_cache.database;
         return 0;
@@ -286,7 +287,7 @@ int cli_compile_db_is_cl(const CliCompileDbCfg *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
-    const unsigned long long stem = ((dot != NULL) && (dot != name))
+    const unsigned long long stem = ((dot != EMBED_NULL) && (dot != name))
                                         ? (unsigned long long)(dot - name)
                                         : cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     return (stem == 2ULL) && ((name[0] | 0x20) == 'c') && ((name[1] | 0x20) == 'l');
@@ -297,14 +298,14 @@ void cli_compile_db_words(const CliCompileDbDatabaseCfg *args)
     char word_text[PATH_MAX_LEN * 4u];
     if (args->database_read->has_folder)
     {
-        VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
+        VerbaLinea line = {word_text, EMBED_SIZEOF(word_text), 0ULL};
         mmgr_line_put(&line, "--compile-commands-dir=");
         mmgr_line_put(&line, args->database_read->folder);
         mmgr_line_finish(&line);
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = word_text);
     }
-    VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
+    VerbaLinea line = {word_text, EMBED_SIZEOF(word_text), 0ULL};
     mmgr_line_put(&line, "--query-driver=");
     unsigned int drivers = 0u;
     for (unsigned int at = 0u; at < args->database_read->compilers; at += 1u)

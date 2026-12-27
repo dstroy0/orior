@@ -7,7 +7,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-static const char *s_log_path = NULL;
+static const char *s_log_path = EMBED_NULL;
 
 void log_path_set(const char *path)
 {
@@ -18,22 +18,23 @@ static char s_log_default[4096];
 
 static const char *log_path(void)
 {
-    if (s_log_path != NULL)
+    if (s_log_path != EMBED_NULL)
     {
         return s_log_path;
     }
-    char directory[sizeof(s_log_default)];
-    const int found = engine_program_directory(directory, sizeof(directory));
+    char directory[EMBED_SIZEOF(s_log_default)];
+    const int found = engine_program_directory(directory, EMBED_SIZEOF(directory));
     VerbaLinea formed_line_1;
     VerbaLinea formed_line_2;
     const int written =
-        found ? (formed_line_1 = mmgr_line_over(s_log_default, sizeof(s_log_default)),
+        found ? (formed_line_1 = mmgr_line_over(s_log_default, EMBED_SIZEOF(s_log_default)),
                  mmgr_line_put(&formed_line_1, directory), mmgr_line_put(&formed_line_1, "/logs/track_driver.log"),
                  (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
-              : (formed_line_2 = mmgr_line_over(s_log_default, sizeof(s_log_default)),
+              : (formed_line_2 = mmgr_line_over(s_log_default, EMBED_SIZEOF(s_log_default)),
                  mmgr_line_put(&formed_line_2, "logs/track_driver.log"), (void)mmgr_line_finish(&formed_line_2),
                  (int)formed_line_2.at);
-    return ((written > 0) && ((embed_word)written < sizeof(s_log_default))) ? s_log_default : "logs/track_driver.log";
+    return ((written > 0) && ((embed_word)written < EMBED_SIZEOF(s_log_default))) ? s_log_default
+                                                                                  : "logs/track_driver.log";
 }
 
 static char s_rules_line[256] = {0};
@@ -74,7 +75,7 @@ static void rules_line(const TreeRules *rules, char *line, embed_word capacity)
         {"climb", rules->climb},
     };
     line[0] = '\0';
-    for (unsigned int index = 0u; index < (unsigned int)(sizeof(every) / sizeof(every[0])); index += 1u)
+    for (unsigned int index = 0u; index < (unsigned int)(EMBED_SIZEOF(every) / EMBED_SIZEOF(every[0])); index += 1u)
     {
         const embed_word at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const int fits =
@@ -95,8 +96,8 @@ static void rules_line(const TreeRules *rules, char *line, embed_word capacity)
 PlatformFile *log_open(void)
 {
     const char *const path = log_path();
-    PlatformFile *const log = engine_directories_make(path, 0) ? platform_file_open(path, "a") : NULL;
-    const int sought = (log != NULL) ? platform_file_seek(log, 0L, PLATFORM_FILE_FROM_END) : -1;
+    PlatformFile *const log = engine_directories_make(path, 0) ? platform_file_open(path, "a") : EMBED_NULL;
+    const int sought = (log != EMBED_NULL) ? platform_file_seek(log, 0L, PLATFORM_FILE_FROM_END) : -1;
     if ((sought == 0) && (platform_file_tell(log) <= 0L))
     {
         mmgr_line_put(platform_file_line(log),
@@ -133,7 +134,7 @@ void log_when(char *when, embed_word capacity)
 
 const char *log_rules_set(const TreeRules *rules)
 {
-    rules_line(rules, s_rules_line, sizeof(s_rules_line));
+    rules_line(rules, s_rules_line, EMBED_SIZEOF(s_rules_line));
     return s_rules_line;
 }
 

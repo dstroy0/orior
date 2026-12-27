@@ -26,7 +26,7 @@ void skeletonview_notes_draw(const SkeletonviewCtx *args)
         const RasterMask *const icon =
             EMBED_CALL(window_icons.icon, IconsCfg, .name = target ? "bone_ik" : "link",
                        .size = (unsigned int)place.width, .stroke = ICON_STROKE * (float)place.width / ICON_UNITS);
-        if (icon != NULL)
+        if (icon != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
                        .x = place.x, .y = place.y, .color = work->palette->text_2, .clip = work->rect);

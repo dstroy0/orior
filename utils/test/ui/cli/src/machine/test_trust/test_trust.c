@@ -66,7 +66,7 @@ void test_a_tree_with_no_answer_has_none(void)
 void test_an_answer_set_is_read_back_and_the_last_answer_is(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_trust_folder.answer_set, CliTrustFolderCfg, .folder = s_tree, .trusted_value = 1,
                                 .path = s_answers, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(1, tree_answer());

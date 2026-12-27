@@ -93,7 +93,7 @@ int toolchains_chosen_program(const ToolchainsIdPathCfg *args);
 void toolchains_find(const ToolchainsJsonCfg *args);
 // every toolchain, as the program finds it now, written as the window reads it. Each has its version where the window
 // requested one and `versions` asks for versions. It also says whether the tree uses it, as `seen` reports of a name or
-// an ending that its view saw, given `context`. That is none where `seen` is NULL (toolchains_find.c)
+// an ending that its view saw, given `context`. That is none where `seen` is EMBED_NULL (toolchains_find.c)
 void toolchains_check(const ToolchainsVersionsCfg *args);
 // what tool `id` reports as its version, into `out`. That is the first line it writes with a dotted number in it, such
 // as 13.3, which a copyright's years are not. 1, or 0 with why given (toolchains_find.c)
@@ -105,8 +105,8 @@ int toolchains_setup_line(const ToolchainsIdErrMsgCfg *args);
 int toolchains_open_install(const ToolchainsIdErrMsgCfg *args);
 // The path of a program of tool `id` into `out`. The search finds the tool as the listing finds it. It reads the
 // tool's setting, the folder the reader chose, the PATH, then the folders that toolchains.json names. `program` names
-// a program beside the one found, as nvdisasm is beside nvcc, and NULL takes the one found. 1, or 0 with why given and
-// how to give the folder (toolchains_find.c)
+// a program beside the one found, as nvdisasm is beside nvcc, and EMBED_NULL takes the one found. 1, or 0 with why
+// given and how to give the folder (toolchains_find.c)
 int toolchains_where(const ToolchainsIdProgramCfg *args);
 
 struct ToolchainsJsonCfg

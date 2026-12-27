@@ -143,7 +143,8 @@ extern "C"
         unsigned int register_last;
         KscReach reach;
         // where the operands of each form sit and the bits that it leaves open. The call sass_encoding_places_built
-        // (sass_assemble.h) stores them once for every later read of an encoding. NULL where each read finds them again
+        // (sass_assemble.h) stores them once for every later read of an encoding. EMBED_NULL where each read finds them
+        // again
         void *places_built;
     } SassMachine;
 

@@ -48,7 +48,7 @@ EMBED_INLINE int read_peek(const SchemaReadCtx *args)
 EMBED_INLINE unsigned int read_store(const SchemaReadCtx *args)
 {
     const char *bytes = args->bytes;
-    if ((args->read->pool == NULL) || ((args->read->used + args->size + 1ULL) > args->read->pool_max))
+    if ((args->read->pool == EMBED_NULL) || ((args->read->used + args->size + 1ULL) > args->read->pool_max))
     {
         args->read->full = 1;
         return CLI_SCHEMA_POOL;
@@ -66,13 +66,14 @@ EMBED_INLINE void read_error(const SchemaReadCtx *args)
 {
     CliSchemaRead *const read = args->reader->read;
     char name[CLI_SCHEMA_NAME_TEXT];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
-    if (args->middle != NULL)
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
+    if (args->middle != EMBED_NULL)
     {
         (void)mmgr_line_put_n(&name_line, args->middle, args->size);
     }
     (void)mmgr_line_finish(&name_line);
-    VerbaLinea err_msg = {args->work->texts.read_error_err_buf, sizeof(args->work->texts.read_error_err_buf), 0ULL};
+    VerbaLinea err_msg = {args->work->texts.read_error_err_buf, EMBED_SIZEOF(args->work->texts.read_error_err_buf),
+                          0ULL};
     command_line_message_put(&(MessageCfg){.id = args->message,
                                            .out = &err_msg,
                                            .names = (const char *const[]){"name"},
@@ -131,7 +132,7 @@ EMBED_INLINE unsigned long long read_stop(const SchemaReadCtx *args)
     unsigned long long end = args->reader_read->at;
     while ((end < size) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = args->stops, .cap = POOL_BYTES, .byte = args->reader_read->read->text[end]}) == NULL))
+                .src = args->stops, .cap = POOL_BYTES, .byte = args->reader_read->read->text[end]}) == EMBED_NULL))
     {
         end += 1u;
     }
@@ -179,8 +180,9 @@ static void read_string(const SchemaReadCtx *args)
         static const char s_from[5] = {'n', 't', 'r', 'b', 'f'};
         static const char s_to[5] = {'\n', '\t', '\r', '\b', '\f'};
         const char *const escape =
-            (next < 0x80u) ? memor.chr(&(MemoriaCfg){.src = s_from, .val = (unsigned char)next, .bytes = 5u}) : NULL;
-        if (escape != NULL)
+            (next < 0x80u) ? memor.chr(&(MemoriaCfg){.src = s_from, .val = (unsigned char)next, .bytes = 5u})
+                           : EMBED_NULL;
+        if (escape != EMBED_NULL)
         {
             mmgr_line_ch(args->out, s_to[escape - s_from]);
         }
@@ -221,7 +223,7 @@ EMBED_INLINE unsigned int read_node(const SchemaReadCtx *args)
         return CLI_SCHEMA_NONE;
     }
     CliSchemaNode *const node = &read->node[read->nodes];
-    memor.set(&(MemoriaCfg){.dst = node, .val = 0, .bytes = sizeof(*node)});
+    memor.set(&(MemoriaCfg){.dst = node, .val = 0, .bytes = EMBED_SIZEOF(*node)});
     node->type = type;
     node->from = from;
     node->to = args->reader->at;
@@ -269,7 +271,7 @@ static unsigned int read_members(const SchemaReadCtx *args)
             continue;
         }
         const unsigned long long from = args->reader->at;
-        VerbaLinea key = {args->work->texts.read_members_key, sizeof(args->work->texts.read_members_key), 0ULL};
+        VerbaLinea key = {args->work->texts.read_members_key, EMBED_SIZEOF(args->work->texts.read_members_key), 0ULL};
         EMBED_CALL(read_string, SchemaReadCtx, .work = args->work, .reader = args->reader, .out = &key);
         const unsigned long long to = args->reader->at;
         const unsigned int key_at = EMBED_CALL(read_store, SchemaReadCtx, .work = args->work, .read = read,
@@ -469,12 +471,12 @@ EMBED_INLINE unsigned int read_number(const SchemaReadCtx *args)
     char raw[512];
     const unsigned long long size = args->reader->at - args->from;
     double value = 0.0;
-    int read = (size > 0u) && (size < sizeof(raw));
+    int read = (size > 0u) && (size < EMBED_SIZEOF(raw));
     if (read)
     {
         memor.cpy(&(MemoriaCfg){.dst = raw, .src = text + args->from, .bytes = (embed_word)size});
         raw[size] = '\0';
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         value = cellul.to_double(&(TransfiguroCfg){.src = raw, .end = &end});
         read = (end == raw + size);
     }
@@ -530,7 +532,8 @@ static unsigned int read_value(const SchemaReadCtx *args)
     }
     if (byte == '"')
     {
-        VerbaLinea text = {args->work->texts.read_value_string, sizeof(args->work->texts.read_value_string), 0ULL};
+        VerbaLinea text = {args->work->texts.read_value_string, EMBED_SIZEOF(args->work->texts.read_value_string),
+                           0ULL};
         EMBED_CALL(read_string, SchemaReadCtx, .work = args->work, .reader = args->reader, .out = &text);
         const unsigned int node = EMBED_CALL(read_node, SchemaReadCtx, .work = args->work, .reader = args->reader,
                                              .type = CLI_SCHEMA_TEXT, .from = from);
@@ -568,9 +571,9 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     g_platform_guard->buf_release(args->read_out->node, g_schema_owner);
-    args->read_out->node = NULL;
-    args->read_out->member = NULL;
-    args->read_out->pool = NULL;
+    args->read_out->node = EMBED_NULL;
+    args->read_out->member = EMBED_NULL;
+    args->read_out->pool = EMBED_NULL;
     args->read_out->nodes_max = 0u;
     args->read_out->members_max = 0u;
     args->read_out->pool_max = 0u;
@@ -584,14 +587,15 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
     args->read_out->nodes_max = (nodes < CLI_SCHEMA_NODES) ? (unsigned int)nodes : CLI_SCHEMA_NODES;
     args->read_out->members_max = (keyed < CLI_SCHEMA_MEMBERS) ? (unsigned int)keyed : CLI_SCHEMA_MEMBERS;
     args->read_out->pool_max = (pool < CLI_SCHEMA_POOL) ? (unsigned int)pool : CLI_SCHEMA_POOL;
-    const unsigned long long node_bytes = (unsigned long long)args->read_out->nodes_max * sizeof(CliSchemaNode);
-    const unsigned long long member_bytes = (unsigned long long)args->read_out->members_max * sizeof(CliSchemaMember);
+    const unsigned long long node_bytes = (unsigned long long)args->read_out->nodes_max * EMBED_SIZEOF(CliSchemaNode);
+    const unsigned long long member_bytes =
+        (unsigned long long)args->read_out->members_max * EMBED_SIZEOF(CliSchemaMember);
     char *const cell =
         g_platform_guard->temporary_buf_alloc(node_bytes + member_bytes + args->read_out->pool_max, g_schema_owner);
     args->read_out->node = (CliSchemaNode *)(void *)cell;
-    args->read_out->member = NULL;
-    args->read_out->pool = NULL;
-    if (cell != NULL)
+    args->read_out->member = EMBED_NULL;
+    args->read_out->pool = EMBED_NULL;
+    if (cell != EMBED_NULL)
     {
         args->read_out->member = (CliSchemaMember *)(void *)(cell + node_bytes);
         args->read_out->pool = cell + node_bytes + member_bytes;

@@ -40,11 +40,11 @@ void cli_git_text_begin(const CliGitTextCfg *args)
 {
     // the read writes into a work cell of the temporary tier; a list read before had its texts released by its holder
     args->text->bytes = g_platform_guard->temporary_buf_alloc(CLI_GIT_TEXT, g_git_owner);
-    args->text->cell = NULL;
+    args->text->cell = EMBED_NULL;
     args->text->capacity = 0ULL;
     args->text->used = 0ULL;
     args->text->full = 0;
-    if (args->text->bytes != NULL)
+    if (args->text->bytes != EMBED_NULL)
     {
         args->text->capacity = CLI_GIT_TEXT;
         args->text->used = 1ULL;
@@ -55,22 +55,22 @@ void cli_git_text_begin(const CliGitTextCfg *args)
 void cli_git_text_end(const CliGitTextCfg *args)
 {
     CliGitText *const text = args->text;
-    if (!text->located || (text->bytes == NULL))
+    if (!text->located || (text->bytes == EMBED_NULL))
     {
         return;
     }
     // the texts moved into a movable cell sized to them; where the cells cannot meet it the list holds none
     text->cell = g_platform_guard->movable_buf_alloc(text->used, g_git_owner);
-    if (text->cell != NULL)
+    if (text->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = text->cell, .src = text->bytes, .bytes = text->used});
     }
     g_platform_guard->buf_release(text->bytes, g_git_owner);
-    text->bytes = NULL;
+    text->bytes = EMBED_NULL;
     text->capacity = 0ULL;
-    text->used = (text->cell != NULL) ? text->used : 0ULL;
-    text->full = (text->cell != NULL) ? text->full : 1;
+    text->used = (text->cell != EMBED_NULL) ? text->used : 0ULL;
+    text->full = (text->cell != EMBED_NULL) ? text->full : 1;
 }
 
 void cli_git_text_release(const CliGitTextCfg *args)
@@ -78,8 +78,8 @@ void cli_git_text_release(const CliGitTextCfg *args)
     CliGitText *const text = args->text;
     g_platform_guard->buf_release(text->bytes, g_git_owner);
     (void)g_platform_guard->movable_buf_release(text->cell, g_git_owner);
-    text->bytes = NULL;
-    text->cell = NULL;
+    text->bytes = EMBED_NULL;
+    text->cell = EMBED_NULL;
     text->used = 0ULL;
     text->capacity = 0ULL;
     text->full = 0;
@@ -88,7 +88,7 @@ void cli_git_text_release(const CliGitTextCfg *args)
 unsigned int cli_git_text_append(const CliGitTextCfg *args)
 {
     const unsigned long long max = args->text->used + args->length + 1ULL;
-    if ((max > CLI_GIT_TEXT) || (args->text->bytes == NULL))
+    if ((max > CLI_GIT_TEXT) || (args->text->bytes == EMBED_NULL))
     {
         args->text->full = 1;
         return 0u;
@@ -104,11 +104,11 @@ unsigned int cli_git_text_append(const CliGitTextCfg *args)
 const char *cli_git_text_get(const CliGitTextAtCfg *args)
 {
     const CliGitText *const text = args->text_read;
-    if (text->bytes != NULL)
+    if (text->bytes != EMBED_NULL)
     {
         return text->bytes + args->at;
     }
-    if ((text->cell == NULL) || (args->dst == NULL) || (args->capacity == 0ULL) || (args->at >= text->used))
+    if ((text->cell == EMBED_NULL) || (args->dst == EMBED_NULL) || (args->capacity == 0ULL) || (args->at >= text->used))
     {
         return "";
     }
@@ -125,14 +125,14 @@ const char *cli_git_text_get(const CliGitTextAtCfg *args)
 CliGitResult *cli_git_alloc(void)
 {
     // the run's cell lives for the one call that takes it and gives it back: a take of the temporary tier
-    CliGitWorkState *const work_state = g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_git_owner);
-    if (work_state == NULL)
+    CliGitWorkState *const work_state = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work_state), g_git_owner);
+    if (work_state == EMBED_NULL)
     {
         // Explicit cast passes out the read-only refusal, which no call writes
         return (CliGitResult *)&s_refused;
     }
     platform_text_begun(&work_state->out, CLI_GIT_OUT, platform_place_g_git_owner, PLATFORM_TIER_TEMPORARY);
-    if (work_state->out.cell == NULL)
+    if (work_state->out.cell == EMBED_NULL)
     {
         g_platform_guard->buf_release(work_state, g_git_owner);
         // Explicit cast passes out the read-only refusal, which no call writes
@@ -152,7 +152,7 @@ typedef struct
 // the work state that contains `result`, one cli_git_alloc took from the cells
 EMBED_INLINE CliGitWorkState *capacity_get(const GitRunCtx *args)
 {
-    return (CliGitWorkState *)(void *)((char *)args->result - offsetof(CliGitWorkState, result));
+    return (CliGitWorkState *)(void *)((char *)args->result - EMBED_OFFSETOF(CliGitWorkState, result));
 }
 
 void cli_git_free(const CliGitResultCtx *args)
@@ -177,7 +177,7 @@ static void errors_read(void *context)
         char *const into = (capacity_remaining != 0ULL) ? (result->err + result->err_size) : reserve;
         const unsigned long long got = EMBED_CALL(
             capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = work_state->spawned.err,
-            .piece = into, .capacity = (capacity_remaining != 0ULL) ? capacity_remaining : sizeof(reserve));
+            .piece = into, .capacity = (capacity_remaining != 0ULL) ? capacity_remaining : EMBED_SIZEOF(reserve));
         if (got == 0ULL)
         {
             break;
@@ -206,7 +206,7 @@ int cli_git_result(const CliGitResultCtx *args)
         return 0;
     }
     // git runs in a tree, and a window with no tree passes none
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("root.no-folder-open"));
         return 0;
@@ -215,7 +215,7 @@ int cli_git_result(const CliGitResultCtx *args)
     // a run after another on the same state starts its output's line over, at its first cell
     platform_text_ended(&work_state->out);
     platform_text_begun(&work_state->out, CLI_GIT_OUT, platform_place_g_git_owner, PLATFORM_TIER_TEMPORARY);
-    if (work_state->out.cell == NULL)
+    if (work_state->out.cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("git-run.git-not-enough-memory"));
         return 0;
@@ -242,7 +242,7 @@ int cli_git_result(const CliGitResultCtx *args)
         work_state->words[words] = args->request[at];
         words += 1u;
     }
-    work_state->words[words] = NULL;
+    work_state->words[words] = EMBED_NULL;
     PlatformSetting settings[3];
     unsigned int set = 0u;
     if ((args->how & CLI_GIT_LOCKS_OFF) != 0u)
@@ -255,18 +255,19 @@ int cli_git_result(const CliGitResultCtx *args)
         settings[set] = (PlatformSetting){"GIT_TERMINAL_PROMPT", "0"};
         set += 1u;
     }
-    if (args->index != NULL)
+    if (args->index != EMBED_NULL)
     {
         settings[set] = (PlatformSetting){"GIT_INDEX_FILE", args->index};
         set += 1u;
     }
     const int started =
-        (input != NULL) ? EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &work_state->spawned,
-                                     .words = work_state->words, .folder = args->root, .settings = settings,
-                                     .count = set, .detached = 1, .err_msg = args->err_msg)
-                        : EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &work_state->spawned,
-                                     .words = work_state->words, .folder = args->root, .settings = settings,
-                                     .count = set, .detached = 1, .err_msg = args->err_msg);
+        (input != EMBED_NULL)
+            ? EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &work_state->spawned,
+                         .words = work_state->words, .folder = args->root, .settings = settings, .count = set,
+                         .detached = 1, .err_msg = args->err_msg)
+            : EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &work_state->spawned,
+                         .words = work_state->words, .folder = args->root, .settings = settings, .count = set,
+                         .detached = 1, .err_msg = args->err_msg);
     if (!started)
     {
         return 0;
@@ -279,8 +280,8 @@ int cli_git_result(const CliGitResultCtx *args)
     // tickets before it gives the work state back
     const int read_state = EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->reader);
     const int write_state =
-        (input != NULL) && EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->writer);
-    if ((input != NULL) && !write_state)
+        (input != EMBED_NULL) && EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->writer);
+    if ((input != EMBED_NULL) && !write_state)
     {
         input_write(work_state);
     }
@@ -290,7 +291,7 @@ int cli_git_result(const CliGitResultCtx *args)
         char piece[CLI_GIT_READ];
         const unsigned long long got =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = work_state->spawned.out, .piece = piece, .capacity = sizeof(piece));
+                       .pipe_handle = work_state->spawned.out, .piece = piece, .capacity = EMBED_SIZEOF(piece));
         if (got == 0ULL)
         {
             break;
@@ -321,10 +322,10 @@ int cli_git_result(const CliGitResultCtx *args)
 int cli_git_query(const CliGitResultCtx *args)
 {
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_git_result_internal.result, CliGitResultCtx, .root = args->root, .request = args->request,
-                      .count = args->count, .how = CLI_GIT_LOCKS_OFF, .index = NULL, .input = NULL, .length = 0ULL,
-                      .result = args->result, .err_msg = &err_msg) &&
+                      .count = args->count, .how = CLI_GIT_LOCKS_OFF, .index = EMBED_NULL, .input = EMBED_NULL,
+                      .length = 0ULL, .result = args->result, .err_msg = &err_msg) &&
            args->result->ok && args->result->out_untruncated;
 }
 
@@ -342,7 +343,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
 {
     CliGitResult *const result = cli_git_alloc();
     char why[PATH_MAX_LEN];
-    VerbaLinea started = {why, sizeof(why), 0ULL};
+    VerbaLinea started = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_git_result_internal.result, CliGitResultCtx, .root = args->root, .request = args->request,
                     .count = args->count, .how = CLI_GIT_PROMPT_OFF, .index = args->index, .input = args->input,
                     .length = args->length, .result = result, .err_msg = &started))
@@ -356,7 +357,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
     const unsigned long long joined_capacity = result->out_size + result->err_size + 1ULL;
     char *const joined_cell = g_platform_guard->temporary_buf_alloc(joined_capacity, g_git_owner);
     VerbaLinea joined = mmgr_line_over(joined_cell, joined_capacity);
-    if (joined.out == NULL)
+    if (joined.out == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("git-run.git-not-enough-memory-2"));
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
@@ -393,7 +394,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
 int cli_git_run(const CliGitRootOutCountErrMsgCfg *args)
 {
     return EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->root, .request = args->request,
-                      .count = args->count, .index = NULL, .input = NULL, .length = 0ULL, .out = args->out,
+                      .count = args->count, .index = EMBED_NULL, .input = EMBED_NULL, .length = 0ULL, .out = args->out,
                       .err_msg = args->err_msg);
 }
 
@@ -467,13 +468,13 @@ const char *cli_git_field(const CliGitAtCtx *args)
     unsigned long long *length = args->length_pointer;
     if (*at > args->end)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const start = *at;
     // the field's stop, else the end of the output
     const char *const found = (const char *)memor.chr(
         &(MemoriaCfg){.src = start, .bytes = (embed_word)(args->end - start), .val = (embed_u8)args->stop});
-    const char *const place = (found != NULL) ? found : args->end;
+    const char *const place = (found != EMBED_NULL) ? found : args->end;
     *length = (unsigned long long)(place - start);
     *at = place + 1;
     return start;

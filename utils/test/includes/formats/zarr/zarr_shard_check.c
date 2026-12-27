@@ -113,8 +113,8 @@ static ZarrShardArray s_arrays[2];
 
 static void check_layouts(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_layout_a, .bytes = sizeof(s_layout_a), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_layout_b, .bytes = sizeof(s_layout_b), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_layout_a, .bytes = EMBED_SIZEOF(s_layout_a), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_layout_b, .bytes = EMBED_SIZEOF(s_layout_b), .val = 0);
     ZarrLayout *const a = &s_layout_a;
     a->format = ZARR_FORMAT_V3;
     a->extent.rank = 3u;
@@ -191,9 +191,9 @@ static int check_store(const char *root)
                         at += 2u;
                     }
                 }
-                const ZstdLibzstdRequest request = {raw, 24ULL, frame, sizeof(frame), NULL, 0ULL, {3, 0u}};
+                const ZstdLibzstdRequest request = {raw, 24ULL, frame, EMBED_SIZEOF(frame), EMBED_NULL, 0ULL, {3, 0u}};
                 const long long bytes = zstd_libzstd_encode(&request);
-                VerbaLinea line = mmgr_line_over(name, sizeof(name));
+                VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
                 mmgr_line_put(&line, "a/c/");
                 mmgr_line_decimal(&line, c, 1u);
                 mmgr_line_ch(&line, '/');
@@ -251,7 +251,7 @@ static void check_side_release(EngineSideBytes *side)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
 }
 
 // The writer over `side` given images 0 to `images` less 1, with image `changed` given one sample off, and
@@ -259,11 +259,11 @@ static void check_side_release(EngineSideBytes *side)
 static long long check_written(const EngineSideBytes *side, unsigned int images, unsigned int changed,
                                unsigned int short_image)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sink, .bytes = sizeof(s_sink), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sink, .bytes = EMBED_SIZEOF(s_sink), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     ZarrShardWriter writer;
-    if (zarr_shard_begun(&writer, side, check_sunk, NULL, &error) != 0L)
+    if (zarr_shard_begun(&writer, side, check_sunk, EMBED_NULL, &error) != 0L)
     {
         return -1LL;
     }
@@ -296,7 +296,7 @@ static int check_given(const char *root, const EngineSideBytes *side)
         char path[CHECK_PATH];
         check_path(path, root, name);
         unsigned long long bytes = 0ULL;
-        ok = (s_sink.given[member] == 1u) && platform_file_read(path, file, sizeof(file), &bytes) &&
+        ok = (s_sink.given[member] == 1u) && platform_file_read(path, file, EMBED_SIZEOF(file), &bytes) &&
              (bytes == s_sink.count[member]) &&
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = file, .other = s_sink.bytes[member],
                          .bytes = (embed_word)bytes) == 0);
@@ -389,7 +389,7 @@ static void check_open(void)
         byte_start[column + 1u] = (column + 1ULL) * CHECK_RECORD_WORDS * 8ULL;
     }
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     side.leaves = CHECK_COLUMNS_OPEN;
     side.pixel_at = pixel_at;
     side.pixel_stored = pixel_stored;
@@ -400,21 +400,21 @@ static void check_open(void)
     side.member_crc = member_crc;
     side.member_bytes = member_bytes;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     static struct
     {
         ZarrShardWriter writer;
         unsigned char after[256];
     } held;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &held, .bytes = sizeof(held), .val = 0xCC);
-    const int begun = zarr_shard_begun(&held.writer, &side, NULL, NULL, &error) == 0L;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &held, .bytes = EMBED_SIZEOF(held), .val = 0xCC);
+    const int begun = zarr_shard_begun(&held.writer, &side, EMBED_NULL, EMBED_NULL, &error) == 0L;
     const int tiled = begun && (zarr_shard_tiles(&held.writer) == 2ULL);
-    const int first = tiled && (zarr_shard_tile(&held.writer, row, sizeof(row), &error) == 0L);
+    const int first = tiled && (zarr_shard_tile(&held.writer, row, EMBED_SIZEOF(row), &error) == 0L);
     const int all = first && (held.writer.opened == CHECK_COLUMNS_OPEN);
-    const int ended = first && (zarr_shard_tile(&held.writer, row, sizeof(row), &error) == 0L) &&
+    const int ended = first && (zarr_shard_tile(&held.writer, row, EMBED_SIZEOF(row), &error) == 0L) &&
                       (zarr_shard_ended(&held.writer, &error) == (4LL * CHECK_COLUMNS_OPEN));
     unsigned int kept = 1u;
-    for (unsigned int at = 0u; at < sizeof(held.after); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(held.after); at += 1u)
     {
         kept &= (held.after[at] == 0xCCu) ? 1u : 0u;
     }
@@ -430,18 +430,18 @@ static void check_open(void)
     pixel_stored[0] = 0ULL;
     member_bytes[0] = byte_start[1];
     bytes[((CHECK_COLUMNS_OPEN - 1u) * CHECK_RECORD_WORDS * 8u) + 40u] = 4u;
-    const int again = zarr_shard_begun(&held.writer, &side, NULL, NULL, &error) == 0L;
+    const int again = zarr_shard_begun(&held.writer, &side, EMBED_NULL, EMBED_NULL, &error) == 0L;
     const long other = again && (zarr_shard_tiles(&held.writer) == 2ULL)
-                           ? zarr_shard_tile(&held.writer, row, sizeof(row), &error)
+                           ? zarr_shard_tile(&held.writer, row, EMBED_SIZEOF(row), &error)
                            : 0L;
     check_line("open", "a chunk of another element than its image's gives an error", other != 0L);
     zarr_shard_released(&held.writer);
     bytes[((CHECK_COLUMNS_OPEN - 1u) * CHECK_RECORD_WORDS * 8u) + 40u] = 2u;
     member_bytes[CHECK_COLUMNS_OPEN - 1u] = ~0ULL;
-    const int last = zarr_shard_begun(&held.writer, &side, NULL, NULL, &error) == 0L;
+    const int last = zarr_shard_begun(&held.writer, &side, EMBED_NULL, EMBED_NULL, &error) == 0L;
     check_line("open", "a chunk of the largest word of bytes gives an error",
                last && (zarr_shard_tiles(&held.writer) == 2ULL) &&
-                   (zarr_shard_tile(&held.writer, row, sizeof(row), &error) != 0L));
+                   (zarr_shard_tile(&held.writer, row, EMBED_SIZEOF(row), &error) != 0L));
     zarr_shard_released(&held.writer);
 
     // every record then names the first chunk of a grid of 13, each of 5 columns: 65 chunks where the grid has 13
@@ -452,9 +452,9 @@ static void check_open(void)
         pixel_stored[column] = 10ULL;
         member_bytes[column] = 20ULL;
     }
-    const int doubled =
-        (zarr_shard_begun(&held.writer, &side, NULL, NULL, &error) == 0L) && (zarr_shard_tiles(&held.writer) == 2ULL);
-    const long past = doubled ? zarr_shard_tile(&held.writer, row, sizeof(row), &error) : 0L;
+    const int doubled = (zarr_shard_begun(&held.writer, &side, EMBED_NULL, EMBED_NULL, &error) == 0L) &&
+                        (zarr_shard_tiles(&held.writer) == 2ULL);
+    const long past = doubled ? zarr_shard_tile(&held.writer, row, EMBED_SIZEOF(row), &error) : 0L;
     check_line("open", "more chunks than the grid has give an error at the table's end",
                (past != 0L) && (held.writer.open_most == 13ULL) && (held.writer.opened == 13ULL));
     zarr_shard_released(&held.writer);
@@ -477,7 +477,7 @@ static void check_grids(void)
     static char names[1];
     static const unsigned char zeros[CHECK_GRID_CHUNKS];
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     side.pixel_at = pixel_at;
     side.pixel_stored = pixel_stored;
     side.byte_start = byte_start;
@@ -487,7 +487,7 @@ static void check_grids(void)
     side.member_crc = member_crc;
     side.member_bytes = member_bytes;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long grids = 0ULL;
     unsigned long long whole = 0ULL;
     // a case is a digit for each axis's size, chunk and tile, and the cases whose tile passes the size drop out
@@ -537,7 +537,7 @@ static void check_grids(void)
             byte_start[member + 1ULL] = (member + 1ULL) * CHECK_GRID_WORDS * 8ULL;
         }
         ZarrShardWriter writer;
-        int ok = zarr_shard_begun(&writer, &side, NULL, NULL, &error) == 0L;
+        int ok = zarr_shard_begun(&writer, &side, EMBED_NULL, EMBED_NULL, &error) == 0L;
         const unsigned long long tiles = ok ? zarr_shard_tiles(&writer) : 0ULL;
         for (unsigned long long next = 0ULL; ok && (next < tiles); next += 1ULL)
         {
@@ -570,7 +570,7 @@ int program_main(int count, char **words)
     check_layouts();
     check_line("store", "the store is written", check_store(root));
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSideBytes side;
     const ZarrShardRequest request = {root, s_arrays, 2u, &side, &error};
     const long filled = zarr_shard_side(&request);

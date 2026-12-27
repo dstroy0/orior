@@ -51,7 +51,7 @@ static int write_given(const BytesSizeCtx *args)
 
 static unsigned char *message_given(const ZmtpCfg *args)
 {
-    return s_message_refused ? NULL : zmtp_message_init(args);
+    return s_message_refused ? EMBED_NULL : zmtp_message_init(args);
 }
 
 static unsigned long long wall_given(void)
@@ -94,11 +94,11 @@ static ZmtpFrame s_frames[7];
 static void frames_signed(void)
 {
     char signed_text[256];
-    VerbaLinea signed_parts = {signed_text, sizeof(signed_text), 0ULL};
+    VerbaLinea signed_parts = {signed_text, EMBED_SIZEOF(signed_text), 0ULL};
     mmgr_line_put(&signed_parts, s_header);
     mmgr_line_put(&signed_parts, "{}{}");
     mmgr_line_put(&signed_parts, s_content);
-    VerbaLinea hex = {s_signature, sizeof(s_signature), 0ULL};
+    VerbaLinea hex = {s_signature, EMBED_SIZEOF(s_signature), 0ULL};
     EMBED_CALL(cli_digest_text.hmac_sha256_text, CliDigestTextCfg, .key = "secret", .key_size = 6ULL,
                .message = signed_text, .message_size = signed_parts.at, .text = &hex);
     s_signature_size = hex.at;
@@ -108,10 +108,10 @@ static void frames_signed(void)
     s_frames[0] = (ZmtpFrame){(const unsigned char *)"route", 5ULL};
     s_frames[1] = (ZmtpFrame){(const unsigned char *)"<IDS|MSG>", 9ULL};
     s_frames[2] = (ZmtpFrame){(const unsigned char *)s_signature, s_signature_size};
-    s_frames[3] = (ZmtpFrame){(const unsigned char *)s_header, sizeof(s_header) - 1u};
+    s_frames[3] = (ZmtpFrame){(const unsigned char *)s_header, EMBED_SIZEOF(s_header) - 1u};
     s_frames[4] = (ZmtpFrame){(const unsigned char *)"{}", 2ULL};
     s_frames[5] = (ZmtpFrame){(const unsigned char *)"{}", 2ULL};
-    s_frames[6] = (ZmtpFrame){(const unsigned char *)s_content, sizeof(s_content) - 1u};
+    s_frames[6] = (ZmtpFrame){(const unsigned char *)s_content, EMBED_SIZEOF(s_content) - 1u};
 }
 
 void setUp(void)
@@ -122,7 +122,7 @@ void setUp(void)
     s_message_refused = 0;
     s_wall = 0ULL;
     s_writes = 0u;
-    s_written_to = NULL;
+    s_written_to = EMBED_NULL;
     s_written_size = 0ULL;
 }
 
@@ -134,7 +134,7 @@ void test_a_signed_message_reads_back_with_its_type(void)
 {
     char out[512];
     char parent[KERNEL_ID];
-    VerbaLinea message = {out, sizeof(out), 0ULL};
+    VerbaLinea message = {out, EMBED_SIZEOF(out), 0ULL};
     frames_signed();
     TEST_ASSERT_TRUE(EMBED_CALL(jupyter_out_internal.kernel_message_write, JupyterOutCtx, .reader = &s_reader,
                                 .frames = s_frames, .count = 7u, .out = &message, .parent_out = parent));
@@ -147,7 +147,7 @@ void test_a_signed_message_reads_back_with_its_content(void)
 {
     char out[512];
     char parent[KERNEL_ID];
-    VerbaLinea message = {out, sizeof(out), 0ULL};
+    VerbaLinea message = {out, EMBED_SIZEOF(out), 0ULL};
     frames_signed();
     TEST_ASSERT_TRUE(EMBED_CALL(jupyter_out_internal.kernel_message_write, JupyterOutCtx, .reader = &s_reader,
                                 .frames = s_frames, .count = 7u, .out = &message, .parent_out = parent));
@@ -163,10 +163,10 @@ void test_a_forged_message_does_not_read_back(void)
 {
     char out[512];
     char parent[KERNEL_ID];
-    VerbaLinea message = {out, sizeof(out), 0ULL};
+    VerbaLinea message = {out, EMBED_SIZEOF(out), 0ULL};
     frames_signed();
     s_frames[6].bytes = (const unsigned char *)s_forged;
-    s_frames[6].size = sizeof(s_forged) - 1u;
+    s_frames[6].size = EMBED_SIZEOF(s_forged) - 1u;
     TEST_ASSERT_FALSE(EMBED_CALL(jupyter_out_internal.kernel_message_write, JupyterOutCtx, .reader = &s_reader,
                                  .frames = s_frames, .count = 7u, .out = &message, .parent_out = parent));
 }
@@ -210,7 +210,7 @@ void test_an_id_is_the_session_and_a_number_that_steps(void)
 static const char *time_at(unsigned long long milliseconds)
 {
     static char s_time[64];
-    VerbaLinea line = {s_time, sizeof(s_time), 0ULL};
+    VerbaLinea line = {s_time, EMBED_SIZEOF(s_time), 0ULL};
     s_wall = milliseconds;
     jupyter_kernel_now_write(&(JupyterOutCtx){.out = &line});
     (void)mmgr_line_finish(&line);
@@ -231,9 +231,10 @@ static char s_queue[4096];
 
 static void sender_set(const char *key, unsigned long long room)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_sender, .val = 0, .bytes = sizeof(s_sender)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sender.key, .src = key, .cap = sizeof(s_sender.key)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sender.session, .src = "sess", .cap = sizeof(s_sender.session)});
+    memor.set(&(MemoriaCfg){.dst = &s_sender, .val = 0, .bytes = EMBED_SIZEOF(s_sender)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sender.key, .src = key, .cap = EMBED_SIZEOF(s_sender.key)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_sender.session, .src = "sess", .cap = EMBED_SIZEOF(s_sender.session)});
     s_sender.shell_queue = (VerbaLinea){s_queue, room, 0ULL};
 }
 
@@ -251,7 +252,7 @@ static void answered(const char *parent)
 
 void test_a_request_goes_at_once_off_the_shell_and_on_a_free_shell(void)
 {
-    sender_set("secret", sizeof(s_queue));
+    sender_set("secret", EMBED_SIZEOF(s_queue));
     TEST_ASSERT_TRUE(sent(&s_sender.control, "c1", "interrupt_request"));
     TEST_ASSERT_EQUAL_PTR(&s_sender.control, s_written_to);
     TEST_ASSERT_EQUAL_STRING("", s_sender.shell_flight);
@@ -262,7 +263,7 @@ void test_a_request_goes_at_once_off_the_shell_and_on_a_free_shell(void)
 
 void test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes(void)
 {
-    sender_set("secret", sizeof(s_queue));
+    sender_set("secret", EMBED_SIZEOF(s_queue));
     TEST_ASSERT_TRUE(sent(&s_sender.shell, "r1", "execute_request"));
     TEST_ASSERT_TRUE(sent(&s_sender.shell, "r2", "execute_request"));
     TEST_ASSERT_TRUE(sent(&s_sender.shell, "r3", "execute_request"));
@@ -275,7 +276,7 @@ void test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes(void
     TEST_ASSERT_EQUAL_UINT(2u, s_writes);
     // the answer passes over a queued request that the connection refuses, for the one after it
     s_write_refused = 1u;
-    sender_set("secret", sizeof(s_queue));
+    sender_set("secret", EMBED_SIZEOF(s_queue));
     s_write_refused = 0u;
     TEST_ASSERT_TRUE(sent(&s_sender.shell, "a1", "execute_request"));
     TEST_ASSERT_TRUE(sent(&s_sender.shell, "a2", "execute_request"));
@@ -294,7 +295,7 @@ void test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes(void
 
 void test_a_request_that_cannot_go_or_wait_is_not_sent(void)
 {
-    sender_set("secret", sizeof(s_queue));
+    sender_set("secret", EMBED_SIZEOF(s_queue));
     s_write_refused = 1u;
     TEST_ASSERT_FALSE(sent(&s_sender.shell, "r1", "execute_request"));
     TEST_ASSERT_EQUAL_STRING("", s_sender.shell_flight);
@@ -307,8 +308,8 @@ void test_a_request_that_cannot_go_or_wait_is_not_sent(void)
     TEST_ASSERT_FALSE(sent(&s_sender.control, "c1", "interrupt_request"));
     s_message_refused = 0;
     static char s_type[2100];
-    memor.set(&(MemoriaCfg){.dst = s_type, .val = 't', .bytes = sizeof(s_type) - 1u});
-    s_type[sizeof(s_type) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_type, .val = 't', .bytes = EMBED_SIZEOF(s_type) - 1u});
+    s_type[EMBED_SIZEOF(s_type) - 1u] = '\0';
     TEST_ASSERT_FALSE(sent(&s_sender.control, "c1", s_type));
 }
 
@@ -316,7 +317,7 @@ void test_a_key_past_a_blocks_room_signs_by_its_digest(void)
 {
     // a key of 70 bytes: the signing hashes it to its 32 first
     static const char s_long_key[] = "0123456789012345678901234567890123456789012345678901234567890123456789";
-    sender_set(s_long_key, sizeof(s_queue));
+    sender_set(s_long_key, EMBED_SIZEOF(s_queue));
     TEST_ASSERT_TRUE(sent(&s_sender.control, "c1", "interrupt_request"));
     TEST_ASSERT_TRUE(s_written_size > 0ULL);
 }
@@ -339,10 +340,10 @@ void test_a_message_with_no_mark_too_few_frames_or_a_wrong_signature_does_not_re
 {
     frames_signed();
     // the route alone, then the mark with too few frames after it
-    TEST_ASSERT_FALSE(read_back(1u, sizeof(s_read)));
-    TEST_ASSERT_FALSE(read_back(5u, sizeof(s_read)));
+    TEST_ASSERT_FALSE(read_back(1u, EMBED_SIZEOF(s_read)));
+    TEST_ASSERT_FALSE(read_back(5u, EMBED_SIZEOF(s_read)));
     s_frames[2].size = 10ULL;
-    TEST_ASSERT_FALSE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_FALSE(read_back(7u, EMBED_SIZEOF(s_read)));
     // a message past the room written into does not read
     frames_signed();
     TEST_ASSERT_FALSE(read_back(7u, 32ULL));
@@ -353,7 +354,7 @@ void test_a_kernel_with_no_key_reads_its_messages_unsigned(void)
     frames_signed();
     s_kernel.key[0] = '\0';
     s_frames[2].size = 3ULL;
-    TEST_ASSERT_TRUE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_TRUE(read_back(7u, EMBED_SIZEOF(s_read)));
     // the parent's header names no msg_id: the parent is ""
     TEST_ASSERT_EQUAL_STRING("", s_parent);
 }
@@ -364,24 +365,24 @@ void test_a_header_or_content_that_is_no_json_does_not_read(void)
     s_kernel.key[0] = '\0';
     static const unsigned char s_bad[2] = {0xffu, 0xfeu};
     s_frames[3] = (ZmtpFrame){s_bad, 2ULL};
-    TEST_ASSERT_FALSE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_FALSE(read_back(7u, EMBED_SIZEOF(s_read)));
     s_frames[3] = (ZmtpFrame){(const unsigned char *)"not json", 8ULL};
-    TEST_ASSERT_FALSE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_FALSE(read_back(7u, EMBED_SIZEOF(s_read)));
     frames_signed();
     s_kernel.key[0] = '\0';
     s_frames[6] = (ZmtpFrame){s_bad, 2ULL};
-    TEST_ASSERT_FALSE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_FALSE(read_back(7u, EMBED_SIZEOF(s_read)));
     frames_signed();
     s_kernel.key[0] = '\0';
     s_frames[4] = (ZmtpFrame){(const unsigned char *)"[", 1ULL};
-    TEST_ASSERT_FALSE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_FALSE(read_back(7u, EMBED_SIZEOF(s_read)));
 }
 
 void test_a_parent_id_past_its_room_reads_as_none(void)
 {
     static const char s_with_nul[] = "{\"msg_id\":\"a\\u0000b\"}";
     static char s_long_parent[KERNEL_ID + 32u];
-    VerbaLinea line = {s_long_parent, sizeof(s_long_parent), 0ULL};
+    VerbaLinea line = {s_long_parent, EMBED_SIZEOF(s_long_parent), 0ULL};
     mmgr_line_put(&line, "{\"msg_id\":\"");
     for (unsigned int at = 0u; at < KERNEL_ID; at += 1u)
     {
@@ -392,12 +393,12 @@ void test_a_parent_id_past_its_room_reads_as_none(void)
     frames_signed();
     s_kernel.key[0] = '\0';
     // the reader refuses a NUL in a string: a parent's header that holds one reads as no message
-    s_frames[4] = (ZmtpFrame){(const unsigned char *)s_with_nul, sizeof(s_with_nul) - 1u};
-    TEST_ASSERT_FALSE(read_back(7u, sizeof(s_read)));
+    s_frames[4] = (ZmtpFrame){(const unsigned char *)s_with_nul, EMBED_SIZEOF(s_with_nul) - 1u};
+    TEST_ASSERT_FALSE(read_back(7u, EMBED_SIZEOF(s_read)));
     s_frames[4] = (ZmtpFrame){(const unsigned char *)s_long_parent, line.at};
-    TEST_ASSERT_TRUE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_TRUE(read_back(7u, EMBED_SIZEOF(s_read)));
     TEST_ASSERT_EQUAL_STRING("", s_parent);
     s_frames[4] = (ZmtpFrame){(const unsigned char *)"{\"msg_id\":\"m0\"}", 15ULL};
-    TEST_ASSERT_TRUE(read_back(7u, sizeof(s_read)));
+    TEST_ASSERT_TRUE(read_back(7u, EMBED_SIZEOF(s_read)));
     TEST_ASSERT_EQUAL_STRING("m0", s_parent);
 }

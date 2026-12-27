@@ -27,9 +27,9 @@ static void fill_uniform(embed_u8 *bytes, embed_word length, embed_u64 seed)
         const embed_u64 drawn = splitmix64(&state);
         embed_word taking = length - written;
 
-        if (taking > sizeof drawn)
+        if (taking > EMBED_SIZEOF(drawn))
         {
-            taking = sizeof drawn;
+            taking = EMBED_SIZEOF(drawn);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + written, .src = &drawn, .bytes = taking);
         written += taking;
@@ -42,24 +42,24 @@ static void map_skewed(embed_u8 *bytes, embed_word length)
     embed_word filled = 0u;
     embed_u8 symbol = 0u;
 
-    while ((filled < sizeof table) && (symbol < SKEWED_SYMBOLS))
+    while ((filled < EMBED_SIZEOF(table)) && (symbol < SKEWED_SYMBOLS))
     {
-        embed_word width = (sizeof table - filled) / 2u;
+        embed_word width = (EMBED_SIZEOF(table) - filled) / 2u;
 
         if (width == 0u)
         {
             width = 1u;
         }
-        if ((filled + width) > sizeof table)
+        if ((filled + width) > EMBED_SIZEOF(table))
         {
-            width = sizeof table - filled;
+            width = EMBED_SIZEOF(table) - filled;
         }
         // Explicit cast takes the symbol, a letter, as the byte that the fill writes
         EMBED_CALL(memor.set, MemoriaCfg, .dst = table + filled, .bytes = width, .val = (embed_u8)('a' + symbol));
         filled += width;
         symbol += 1u;
     }
-    while (filled < sizeof table)
+    while (filled < EMBED_SIZEOF(table))
     {
         table[filled] = (embed_u8)' ';
         filled += 1u;

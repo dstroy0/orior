@@ -27,7 +27,7 @@ static Names s_names;
 static void assert_names(int values, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     for (unsigned int at = 0u; at < s_names.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -76,28 +76,27 @@ void test_mesons_project_is_read(void)
 
 void test_mesons_executables_are_those_written_out(void)
 {
-    EMBED_CALL(executables_names_internal.meson_targets, ExecutablesNamesCtx, .text = s_meson_build,
-               .names = &s_names);
+    EMBED_CALL(executables_names_internal.meson_targets, ExecutablesNamesCtx, .text = s_meson_build, .names = &s_names);
     assert_names(0, "hello");
 }
 
 // `name` with the value `value` put after the names in s_names
 static void appended(const char *name, const char *value)
 {
-    EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = &s_names,
-               .name = name, .length = CLI_UNITY_LENGTH(name), .value = value);
+    EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = &s_names, .name = name,
+               .length = CLI_UNITY_LENGTH(name), .value = value);
 }
 
 void test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed(void)
 {
     static char s_entry[PATH_MAX_LEN + 1u];
-    memor.set(&(MemoriaCfg){.dst = &s_names, .val = 0, .bytes = sizeof(s_names)});
+    memor.set(&(MemoriaCfg){.dst = &s_names, .val = 0, .bytes = EMBED_SIZEOF(s_names)});
     memor.set(&(MemoriaCfg){.dst = s_entry, .val = 'e', .bytes = PATH_MAX_LEN});
     appended("long", s_entry);
     TEST_ASSERT_EQUAL_UINT(0u, s_names.count);
     s_entry[PATH_MAX_LEN - 1u] = '\0';
     appended("fits", s_entry);
-    appended("bare", NULL);
+    appended("bare", EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(2u, s_names.count);
     TEST_ASSERT_EQUAL_STRING("fits", s_names.name[0]);
     TEST_ASSERT_EQUAL_STRING(s_entry, s_names.value[0]);

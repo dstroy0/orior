@@ -93,9 +93,9 @@ EMBED_INLINE int diff_reserve(const DiffCtx *args)
         (both < (unsigned long long)CLI_DIFF_MAX_EDITS) ? both : (unsigned long long)CLI_DIFF_MAX_EDITS;
     const unsigned long long bytes =
         (8ULL * both) + (8ULL * ((2ULL * max) + 3ULL)) + both + (4ULL * both) + (8ULL * 8ULL);
-    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = sizeof(*args->diff)});
+    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = EMBED_SIZEOF(*args->diff)});
     args->diff->cell = g_platform_guard->temporary_buf_alloc(bytes, g_text_owner);
-    if (args->diff->cell == NULL)
+    if (args->diff->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -141,7 +141,7 @@ EMBED_INLINE int cli_same_line(const DiffCtx *args)
     return (length == b->length[args->other]) &&
            ((length == 0ULL) || (memor.cmp(&(MemoriaCfg){.src = a->unit + a->start[args->one],
                                                          .other = b->unit + b->start[args->other],
-                                                         .bytes = length * sizeof(unsigned short)}) == 0));
+                                                         .bytes = length * EMBED_SIZEOF(unsigned short)}) == 0));
 }
 
 // how many lines of `a` from `x` and of `b` from `y` are the same, one for one. That is as many as their hashes agree,
@@ -204,14 +204,14 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
     // CLI_DIFF_ROUNDS_FIRST rounds first. The room doubles as the rounds pass it, and the frontiers move into the
     // larger cell
     long long rounds = (max < CLI_DIFF_ROUNDS_FIRST) ? (max + 1) : CLI_DIFF_ROUNDS_FIRST;
-    args->diff->trace =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)(rounds * rounds) * sizeof(long long), g_text_owner);
-    if (args->diff->trace == NULL)
+    args->diff->trace = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)(rounds * rounds) * EMBED_SIZEOF(long long), g_text_owner);
+    if (args->diff->trace == EMBED_NULL)
     {
         return 0;
     }
     memor.set(&(MemoriaCfg){
-        .dst = args->diff->v, .val = 0, .bytes = (unsigned long long)((2 * max) + 3) * sizeof(long long)});
+        .dst = args->diff->v, .val = 0, .bytes = (unsigned long long)((2 * max) + 3) * EMBED_SIZEOF(long long)});
     long long found = -1;
     for (long long d = 0; (found < 0) && (d <= max); d += 1)
     {
@@ -219,21 +219,22 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
         {
             const long long wider = ((rounds * 2) < (max + 1)) ? (rounds * 2) : (max + 1);
             long long *const grown = g_platform_guard->temporary_buf_alloc(
-                (unsigned long long)(wider * wider) * sizeof(long long), g_text_owner);
-            if (grown == NULL)
+                (unsigned long long)(wider * wider) * EMBED_SIZEOF(long long), g_text_owner);
+            if (grown == EMBED_NULL)
             {
                 return 0;
             }
             // the rounds before `d` are in the first d * d entries
-            memor.cpy(&(MemoriaCfg){
-                .dst = grown, .src = args->diff->trace, .bytes = (unsigned long long)(d * d) * sizeof(long long)});
+            memor.cpy(&(MemoriaCfg){.dst = grown,
+                                    .src = args->diff->trace,
+                                    .bytes = (unsigned long long)(d * d) * EMBED_SIZEOF(long long)});
             g_platform_guard->buf_release(args->diff->trace, g_text_owner);
             args->diff->trace = grown;
             rounds = wider;
         }
         memor.cpy(&(MemoriaCfg){.dst = args->diff->trace + (d * d),
                                 .src = args->diff->v + (middle - d),
-                                .bytes = (unsigned long long)((2 * d) + 1) * sizeof(long long)});
+                                .bytes = (unsigned long long)((2 * d) + 1) * EMBED_SIZEOF(long long)});
         for (long long k = -d; k <= d; k += 2)
         {
             const int down = (k == -d) || ((k != d) && (args->diff->v[middle + k - 1] < args->diff->v[middle + k + 1]));

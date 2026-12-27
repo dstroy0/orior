@@ -37,7 +37,8 @@ typedef struct
 } ContainersReport;
 
 // the offset of the record `at` in a job's cell, after the report
-#define PANE_ROW_AT(at) (sizeof(ContainersReport) + ((unsigned long long)(at) * sizeof(CliContainersPaneRow)))
+#define PANE_ROW_AT(at)                                                                                                \
+    (EMBED_SIZEOF(ContainersReport) + ((unsigned long long)(at) * EMBED_SIZEOF(CliContainersPaneRow)))
 
 // The job: the kind it reads, and the act and the container before the read, an empty act for none. Then its record of
 // the jobs' ring, its cell, and the report that it writes at the start of the cell. The caller keeps it until the
@@ -104,7 +105,7 @@ EMBED_INLINE int pane_member_text(const ContainersPaneCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         length = 0ULL;
     }
@@ -112,7 +113,7 @@ EMBED_INLINE int pane_member_text(const ContainersPaneCtx *args)
     {
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = (text != NULL) ? text : "", .bytes = length});
+    memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = (text != EMBED_NULL) ? text : "", .bytes = length});
     args->text_out[length] = '\0';
     *args->length_out = length;
     return 1;
@@ -132,7 +133,7 @@ EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
     CliContainersPaneRow *const row = args->row;
     Json json = {0};
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
                    .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
@@ -149,7 +150,7 @@ EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
                                 .text_out = row->third, .length_out = &row->third_length) &&
                      EMBED_CALL(pane_member_text, ContainersPaneCtx, .json = &json, .node = root, .name = "State",
                                 .text_out = state, .length_out = &state_length);
-    if (json.node != NULL)
+    if (json.node != EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, g_containers_pane_owner);
     }
@@ -160,9 +161,10 @@ EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
     row->type = CLI_CONTAINERS_ROW_ITEM;
     row->container[0] = '\0';
     // a docker with no State runs the container where its status starts with Up
-    row->running = (state_length != 0ULL)
-                       ? cellul.eq(&(CatenaFinitaCfg){.src = state, .other = "running", .cap = sizeof(state)})
-                       : cellul.starts(&(CatenaFinitaCfg){.src = row->third, .other = "Up", .cap = sizeof(row->third)});
+    row->running =
+        (state_length != 0ULL)
+            ? cellul.eq(&(CatenaFinitaCfg){.src = state, .other = "running", .cap = EMBED_SIZEOF(state)})
+            : cellul.starts(&(CatenaFinitaCfg){.src = row->third, .other = "Up", .cap = EMBED_SIZEOF(row->third)});
     return 1;
 }
 
@@ -177,12 +179,12 @@ EMBED_INLINE int pane_docker_read(const ContainersPaneCtx *args)
     {
         const char *const stop =
             cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = (unsigned long long)(end - line), .byte = '\n'});
-        const char *const after = (stop != NULL) ? stop : end;
+        const char *const after = (stop != EMBED_NULL) ? stop : end;
         lines += (after > line) ? 1u : 0u;
         line = after + 1;
     }
     run->cell = g_platform_guard->movable_buf_alloc(PANE_ROW_AT(lines), g_containers_pane_owner);
-    if (run->cell == NULL)
+    if (run->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -190,14 +192,14 @@ EMBED_INLINE int pane_docker_read(const ContainersPaneCtx *args)
     {
         const char *const stop =
             cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = (unsigned long long)(end - line), .byte = '\n'});
-        const char *const after = (stop != NULL) ? stop : end;
+        const char *const after = (stop != EMBED_NULL) ? stop : end;
         // the line's bytes run to the newline, a carriage return before it among them, which JSON reads as space
         CliContainersPaneRow row;
         if ((after > line) && EMBED_CALL(pane_docker_row, ContainersPaneCtx, .text = line,
                                          .size = (unsigned long long)(after - line), .row = &row))
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = run->cell, .offset = PANE_ROW_AT(run->report.count), .src = &row, .bytes = sizeof(row)});
+                .cell = run->cell, .offset = PANE_ROW_AT(run->report.count), .src = &row, .bytes = EMBED_SIZEOF(row)});
             run->report.count += 1u;
         }
         else if (after > line)
@@ -233,12 +235,12 @@ EMBED_INLINE int pane_pod_row(const ContainersPaneCtx *args)
     {
         return 0;
     }
-    VerbaLinea text = {row->text, sizeof(row->text), 0ULL};
+    VerbaLinea text = {row->text, EMBED_SIZEOF(row->text), 0ULL};
     mmgr_line_put_n(&text, space, space_length);
     mmgr_line_ch(&text, '/');
     mmgr_line_put_n(&text, name, name_length);
     row->text_length = text.at;
-    VerbaLinea second = {row->second, sizeof(row->second), 0ULL};
+    VerbaLinea second = {row->second, EMBED_SIZEOF(row->second), 0ULL};
     row->container[0] = '\0';
     const unsigned int spec =
         EMBED_CALL(pane_member, ContainersPaneCtx, .json = json, .node = args->node, .name = "spec");
@@ -275,7 +277,8 @@ EMBED_INLINE int pane_pod_row(const ContainersPaneCtx *args)
         return 0;
     }
     row->type = CLI_CONTAINERS_ROW_ITEM;
-    row->running = cellul.eq(&(CatenaFinitaCfg){.src = row->third, .other = "Running", .cap = sizeof(row->third)});
+    row->running =
+        cellul.eq(&(CatenaFinitaCfg){.src = row->third, .other = "Running", .cap = EMBED_SIZEOF(row->third)});
     return 1;
 }
 
@@ -286,7 +289,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
 {
     ContainersRun *const run = args->run;
     Json json = {0};
-    VerbaLinea err_msg = {run->report.why, sizeof(run->report.why), 0ULL};
+    VerbaLinea err_msg = {run->report.why, EMBED_SIZEOF(run->report.why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
                    .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
@@ -309,7 +312,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
     if (read)
     {
         run->cell = g_platform_guard->movable_buf_alloc(PANE_ROW_AT(pods), g_containers_pane_owner);
-        read = run->cell != NULL;
+        read = run->cell != EMBED_NULL;
     }
     for (unsigned int child = read ? json.node[items].first : JSON_NONE; child != JSON_NONE;
          child = json.node[child].next)
@@ -318,7 +321,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
         if (EMBED_CALL(pane_pod_row, ContainersPaneCtx, .json = &json, .node = child, .row = &row))
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = run->cell, .offset = PANE_ROW_AT(run->report.count), .src = &row, .bytes = sizeof(row)});
+                .cell = run->cell, .offset = PANE_ROW_AT(run->report.count), .src = &row, .bytes = EMBED_SIZEOF(row)});
             run->report.count += 1u;
         }
         else
@@ -326,7 +329,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
             run->report.refused += 1u;
         }
     }
-    if (json.node != NULL)
+    if (json.node != EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, g_containers_pane_owner);
     }
@@ -334,8 +337,8 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
     return read;
 }
 
-// The job's cell pushed on the ring under the next ticket, NULL where the pool had no room for it. The job waits while
-// the place of the ticket holds the ticket of one lap before. Then the view's thread wakes
+// The job's cell pushed on the ring under the next ticket, EMBED_NULL where the pool had no room for it. The job waits
+// while the place of the ticket holds the ticket of one lap before. Then the view's thread wakes
 EMBED_INLINE void pane_report_pushed(const ContainersPaneCtx *args)
 {
     const CarcerMovableEntry *const cell = args->run->cell;
@@ -358,14 +361,14 @@ EMBED_INLINE void pane_report_pushed(const ContainersPaneCtx *args)
     // Explicit cast carries the token of the cell as the job of the place
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_report_turnstiles, address, &s_reports,
                      stamp, (void *)(embed_word)cell, &found);
-    if (s_pane.woken != NULL)
+    if (s_pane.woken != EMBED_NULL)
     {
         s_pane.woken();
     }
 }
 
 // The next job's cell on the ring, which the step pops, into `cell_out`, and its place released. 1, or 0 where no job
-// pushed one. The cell is NULL where the pool had no room for it
+// pushed one. The cell is EMBED_NULL where the pool had no room for it
 EMBED_INLINE int pane_report_taken(const CarcerMovableEntry **cell_out)
 {
     embed_word stamp = 0u;
@@ -375,7 +378,7 @@ EMBED_INLINE int pane_report_taken(const CarcerMovableEntry **cell_out)
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_report_turnstiles, address, &s_reports,
                      stamp, &popped, &found);
@@ -401,7 +404,7 @@ static void pane_run_job(void *context)
         return;
     }
     ContainersReport *const report = &run->report;
-    VerbaLinea err_msg = {report->why, sizeof(report->why), 0ULL};
+    VerbaLinea err_msg = {report->why, EMBED_SIZEOF(report->why), 0ULL};
     const int docker = run->kind == CLI_CONTAINERS_DOCKER;
     int acted = 1;
     if (run->act[0] != '\0')
@@ -426,19 +429,19 @@ static void pane_run_job(void *context)
                                            .size = run_result->out_size, .run = run);
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
-    if (run->cell == NULL)
+    if (run->cell == EMBED_NULL)
     {
         // the report alone, where no list read or the read took no cell
-        run->cell = g_platform_guard->movable_buf_alloc(sizeof(ContainersReport), g_containers_pane_owner);
+        run->cell = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(ContainersReport), g_containers_pane_owner);
     }
     // The cell holds the report at its start, sized for it or for it and the rows. MMgr refuses a write only past a
     // cell's end or on a free entry, and this write never fails. The coverage report drops its arm
-    if ((run->cell != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((run->cell != EMBED_NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         !g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = run->cell, .offset = 0ULL, .src = report, .bytes = sizeof(*report)}))
+            &(CarcerMovableCfg){.cell = run->cell, .offset = 0ULL, .src = report, .bytes = EMBED_SIZEOF(*report)}))
     { // GCOVR_EXCL_START
         (void)g_platform_guard->movable_buf_release(run->cell, g_containers_pane_owner);
-        run->cell = NULL;
+        run->cell = EMBED_NULL;
     }
     // GCOVR_EXCL_STOP
     EMBED_CALL(pane_report_pushed, ContainersPaneCtx, .run = run);
@@ -449,7 +452,7 @@ static void pane_run_job(void *context)
 EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
 {
     (void)args;
-    VerbaLinea line = {s_pane.status, sizeof(s_pane.status), 0ULL};
+    VerbaLinea line = {s_pane.status, EMBED_SIZEOF(s_pane.status), 0ULL};
     const int docker = s_pane.kind == CLI_CONTAINERS_DOCKER;
     if (s_pane.out)
     {
@@ -488,7 +491,7 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         }
         // the count of containers or pods with its own singular and plural, then the count that runs
         char counted[CONTAINERS_PANE_COUNT_TEXT];
-        VerbaLinea counted_line = {counted, sizeof(counted), 0ULL};
+        VerbaLinea counted_line = {counted, EMBED_SIZEOF(counted), 0ULL};
         const char *const containers = (count == 1u) ? "containers-pane.container" : "containers-pane.containers";
         const char *const pods = (count == 1u) ? "containers-pane.pod" : "containers-pane.pods";
         command_line_message_put(&(MessageCfg){.id = docker ? containers : pods,
@@ -523,11 +526,11 @@ EMBED_INLINE int pane_run_start(const ContainersPaneCtx *args)
     }
     ContainersRun *const run = &s_pane.run;
     run->kind = s_pane.kind;
-    run->cell = NULL;
-    memor.set(&(MemoriaCfg){.dst = &run->report, .val = 0, .bytes = sizeof(run->report)});
+    run->cell = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = &run->report, .val = 0, .bytes = EMBED_SIZEOF(run->report)});
     run->report.kind = s_pane.kind;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->act, .src = args->act, .cap = sizeof(run->act)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->name, .src = args->name, .cap = sizeof(run->name)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->act, .src = args->act, .cap = EMBED_SIZEOF(run->act)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->name, .src = args->name, .cap = EMBED_SIZEOF(run->name)});
     s_pane.out = 1;
     s_pane.read_once = 1;
     EMBED_CALL(pane_status_write, ContainersPaneCtx, .run = run);
@@ -558,7 +561,7 @@ void cli_containers_pane_waited(const CliContainersPaneCfg *args)
 int cli_containers_pane_step(const CliContainersPaneCfg *args)
 {
     (void)args;
-    const CarcerMovableEntry *cell = NULL;
+    const CarcerMovableEntry *cell = EMBED_NULL;
     if (!pane_report_taken(&cell))
     {
         return 0;
@@ -569,11 +572,11 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
     ContainersReport report = {0};
     // A job's cell holds its report at its start, and MMgr refuses a read only past a cell's end or on a free entry.
     // The read never fails, and the coverage report drops its arm
-    if ((cell == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((cell == EMBED_NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         !g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)}))
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = EMBED_SIZEOF(report)}))
     {
-        VerbaLinea why = {report.why, sizeof(report.why), 0ULL};
+        VerbaLinea why = {report.why, EMBED_SIZEOF(report.why), 0ULL};
         mmgr_line_put(&why, command_line_message("containers-pane.pool-no-room-list"));
         report.why_length = why.at;
         report.kind = s_pane.kind;
@@ -599,7 +602,7 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
     {
         // an act that failed keeps the last list, and its why goes on the status line
         (void)g_platform_guard->movable_buf_release(cell, g_containers_pane_owner);
-        memor.cpy(&(MemoriaCfg){.dst = s_pane.taken.why, .src = report.why, .bytes = sizeof(report.why)});
+        memor.cpy(&(MemoriaCfg){.dst = s_pane.taken.why, .src = report.why, .bytes = EMBED_SIZEOF(report.why)});
         s_pane.taken.why_length = report.why_length;
     }
     s_pane.failed = !report.read;
@@ -616,8 +619,8 @@ void cli_containers_pane_kind_set(const CliContainersPaneCfg *args)
         return;
     }
     (void)g_platform_guard->movable_buf_release(s_pane.list, g_containers_pane_owner);
-    s_pane.list = NULL;
-    memor.set(&(MemoriaCfg){.dst = &s_pane.taken, .val = 0, .bytes = sizeof(s_pane.taken)});
+    s_pane.list = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = &s_pane.taken, .val = 0, .bytes = EMBED_SIZEOF(s_pane.taken)});
     s_pane.failed = 0;
     (void)EMBED_CALL(pane_run_start, ContainersPaneCtx, .act = "", .name = "");
 }
@@ -656,7 +659,7 @@ int cli_containers_pane_row(const CliContainersPaneCfg *args)
     if (args->at < s_pane.taken.count)
     {
         return g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_pane.list, .offset = PANE_ROW_AT(args->at), .dst = row, .bytes = sizeof(*row)});
+            .cell = s_pane.list, .offset = PANE_ROW_AT(args->at), .dst = row, .bytes = EMBED_SIZEOF(*row)});
     }
     // A row at 0 with a count past 0 took the read above, and the test of the count never passes. The coverage report
     // drops it
@@ -667,7 +670,7 @@ int cli_containers_pane_row(const CliContainersPaneCfg *args)
     }
     row->type = CLI_CONTAINERS_ROW_NOTICE;
     row->running = 0;
-    VerbaLinea text = {row->text, sizeof(row->text), 0ULL};
+    VerbaLinea text = {row->text, EMBED_SIZEOF(row->text), 0ULL};
     mmgr_line_put(&text, command_line_message((s_pane.kind == CLI_CONTAINERS_DOCKER) ? "containers-pane.no-containers"
                                                                                      : "containers-pane.no-pods"));
     row->text_length = text.at;
@@ -716,8 +719,8 @@ int cli_containers_pane_line(const CliContainersPaneCfg *args)
     for (unsigned int at = 0u; at < s_words.count; at += 1u)
     {
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = s_words.word_text[at], .cap = sizeof(line->text)});
-        if (used + length + 1ULL > sizeof(line->text))
+            cellul.len(&(CatenaFinitaCfg){.src = s_words.word_text[at], .cap = EMBED_SIZEOF(line->text)});
+        if (used + length + 1ULL > EMBED_SIZEOF(line->text))
         {
             return 0;
         }
@@ -725,7 +728,7 @@ int cli_containers_pane_line(const CliContainersPaneCfg *args)
         line->word[at] = line->text + used;
         used += length + 1ULL;
     }
-    line->word[s_words.count] = NULL;
+    line->word[s_words.count] = EMBED_NULL;
     line->count = s_words.count;
     return 1;
 }
@@ -741,13 +744,13 @@ int cli_containers_pane_command(const CliContainersPaneCfg *args)
     const int run = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "run", .cap = POOL_BYTES});
     // Docker refuses a slash in a container's name. Thus a slash names a pod as `namespace/name`
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = CLI_CONTAINERS_TEXT, .byte = '/'});
-    if ((name[0] == '\0') || !(logs || terminal || run) || (run && ((slash != NULL) || (args->count < 2u))))
+    if ((name[0] == '\0') || !(logs || terminal || run) || (run && ((slash != EMBED_NULL) || (args->count < 2u))))
     {
         return 0;
     }
     const char *words[CLI_CONTAINERS_WORDS];
     unsigned int count = 0u;
-    if (slash == NULL)
+    if (slash == EMBED_NULL)
     {
         static const char *const s_logs[] = {"logs", "-f", "--tail", PANE_LOG_TAIL};
         static const char *const s_exec[] = {"exec", "-it"};
@@ -822,7 +825,7 @@ int cli_containers_pane_menu(const CliContainersPaneCfg *args)
     {
         // a tab parts a pod's name from its first container, two words of the command
         char words[(2u * CLI_CONTAINERS_TEXT) + 2u];
-        VerbaLinea line = {words, sizeof(words), 0ULL};
+        VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
         mmgr_line_put(&line, row.text);
         if (!docker && (row.container[0] != '\0'))
         {

@@ -36,7 +36,7 @@ static void posix_part_dropped(char *resolved, embed_word *length)
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = resolved, .cap = *length, .byte = '/');
     // the slash comes at or after the start of the resolution, which always opens with one
-    *length = ((slash == NULL) || (slash == resolved)) ? 1u : (embed_word)(slash - resolved);
+    *length = ((slash == EMBED_NULL) || (slash == resolved)) ? 1u : (embed_word)(slash - resolved);
     resolved[*length] = '\0';
 }
 
@@ -46,10 +46,10 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
     char left[POSIX_PATH_BYTES];
     char held[POSIX_PATH_BYTES];
     embed_word length = 0u;
-    const embed_word asked = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(left));
-    if ((asked == 0u) || (asked >= sizeof(left)) || (capacity < 2u))
+    const embed_word asked = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = EMBED_SIZEOF(left));
+    if ((asked == 0u) || (asked >= EMBED_SIZEOF(left)) || (capacity < 2u))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left, .src = path, .bytes = asked + 1u);
     if (left[0] == '/')
@@ -60,11 +60,11 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
     }
     else
     {
-        if (kernel_getcwd(held, sizeof(held)) == NULL)
+        if (kernel_getcwd(held, EMBED_SIZEOF(held)) == EMBED_NULL)
         {
-            return NULL;
+            return EMBED_NULL;
         }
-        length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = held, .cap = sizeof(held));
+        length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = held, .cap = EMBED_SIZEOF(held));
     }
     unsigned int links = 0u;
     embed_word at = 0u;
@@ -87,9 +87,9 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
         }
         const embed_word before = length;
         const embed_word joined = length + ((length > 1u) ? 1u : 0u) + part_length;
-        if (joined >= sizeof(held))
+        if (joined >= EMBED_SIZEOF(held))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (length > 1u)
         {
@@ -102,7 +102,7 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
         KernelFacts facts;
         if (kernel_lstat(held, &facts) != 0)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (!KERNEL_S_ISLNK(facts.st_mode))
         {
@@ -111,17 +111,17 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
         // a link: its target goes before the rest of the walk, and an absolute target starts from the root
         links += 1u;
         char target[POSIX_PATH_BYTES];
-        const kernel_ssize read = kernel_readlink(held, target, sizeof(target) - 1u);
+        const kernel_ssize read = kernel_readlink(held, target, EMBED_SIZEOF(target) - 1u);
         if ((links > POSIX_LINKS_MOST) || (read <= 0))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         // Explicit cast takes the length of the target, which the read bounds by its room
         const embed_word target_length = (embed_word)read;
-        const embed_word rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left + at, .cap = sizeof(left));
-        if ((target_length + 1u + rest) >= sizeof(left))
+        const embed_word rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left + at, .cap = EMBED_SIZEOF(left));
+        if ((target_length + 1u + rest) >= EMBED_SIZEOF(left))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         char walked[POSIX_PATH_BYTES];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walked, .src = target, .bytes = target_length);
@@ -143,7 +143,7 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
     }
     if (length >= capacity)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resolved, .src = held, .bytes = length + 1u);
     return resolved;
@@ -157,8 +157,8 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
 // the bytes of one entry that a set writes, its name, its "=", its value and its terminator among them
 #define POSIX_SETTING_BYTES 4096u
 
-// The environment that the process started with, and the entries that each set wrote, in one list that ends with NULL.
-// A set writes its entry in a place of the table of the settings, and the list points at it
+// The environment that the process started with, and the entries that each set wrote, in one list that ends with
+// EMBED_NULL. A set writes its entry in a place of the table of the settings, and the list points at it
 static char **s_environment_started;
 static char *s_environment[POSIX_SETTINGS_MOST * 2u + 1u];
 static char s_settings[POSIX_SETTINGS_MOST][POSIX_SETTING_BYTES];
@@ -180,7 +180,7 @@ static void posix_environment_copied(void)
         return;
     }
     s_environment_copied = 1;
-    for (char **entry = s_environment_started; (entry != NULL) && (*entry != NULL); entry += 1)
+    for (char **entry = s_environment_started; (entry != EMBED_NULL) && (*entry != EMBED_NULL); entry += 1)
     {
         if (s_environment_count < POSIX_SETTINGS_MOST)
         {
@@ -188,7 +188,7 @@ static void posix_environment_copied(void)
             s_environment_count += 1u;
         }
     }
-    s_environment[s_environment_count] = NULL;
+    s_environment[s_environment_count] = EMBED_NULL;
 }
 
 // the place in the list of the entry of `name`, or the count of the list where it holds none
@@ -218,7 +218,7 @@ const char *kernel_getenv(const char *name)
     posix_environment_copied();
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
     const unsigned int at = posix_entry_found(name, length);
-    return (at < s_environment_count) ? (s_environment[at] + length + 1u) : NULL;
+    return (at < s_environment_count) ? (s_environment[at] + length + 1u) : EMBED_NULL;
 }
 
 int kernel_setenv(const char *name, const char *value)
@@ -242,7 +242,7 @@ int kernel_setenv(const char *name, const char *value)
     if (at == s_environment_count)
     {
         s_environment_count += 1u;
-        s_environment[s_environment_count] = NULL;
+        s_environment[s_environment_count] = EMBED_NULL;
     }
     return 0;
 }
@@ -256,19 +256,20 @@ int kernel_execvp(const char *file, char *const words[])
 
 int kernel_execvpe(const char *file, char *const words[], char *const environment[])
 {
-    if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') != NULL)
+    if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') !=
+        EMBED_NULL)
     {
         return kernel_execve(file, words, environment);
     }
     const char *const folders = kernel_getenv("PATH");
-    const char *at = (folders != NULL) ? folders : "/usr/local/bin:/usr/bin:/bin";
+    const char *at = (folders != EMBED_NULL) ? folders : "/usr/local/bin:/usr/bin:/bin";
     const embed_word file_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = POSIX_PATH_BYTES);
     for (;;)
     {
         const embed_word folder_length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ":");
         char path[POSIX_PATH_BYTES];
-        if ((folder_length + 1u + file_length) < sizeof(path))
+        if ((folder_length + 1u + file_length) < EMBED_SIZEOF(path))
         {
             // an empty folder of PATH names the folder of the process
             const char *const folder = (folder_length > 0u) ? at : ".";
@@ -294,11 +295,11 @@ unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
     // the tree keeps its pointers of the frames
     void **frame = (void **)__builtin_frame_address(0);
     unsigned int count = 0u;
-    while ((frame != NULL) && (count < capacity))
+    while ((frame != EMBED_NULL) && (count < capacity))
     {
         void **const before = (void **)frame[0];
         void *const returned = frame[1];
-        if ((returned == NULL) || (before <= frame))
+        if ((returned == EMBED_NULL) || (before <= frame))
         {
             break;
         }

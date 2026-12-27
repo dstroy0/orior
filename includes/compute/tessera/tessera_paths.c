@@ -42,7 +42,7 @@ int tessera_text_staged(VerbaLinea *line, const char *text)
     char *const staged =
         (char *)platform_cell_cleared((unsigned long long)((length / 8u) + 1u), (unsigned long long)(8u),
                                       (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (staged == NULL)
+    if (staged == EMBED_NULL)
     {
         line->at = line->capacity;
         return 0;
@@ -81,7 +81,7 @@ unsigned long long tessera_hex_value(const char *text, unsigned int digits)
     char piece[(2u * TESSERA_HEX_PIECE) + 1u];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = text, .bytes = digits);
     piece[digits] = '\0';
-    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u);
+    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = EMBED_NULL, .base = 16u);
 }
 
 int tessera_hex_bytes(const char *text, unsigned char *bytes, unsigned int count)
@@ -101,10 +101,11 @@ int tessera_hex_bytes(const char *text, unsigned char *bytes, unsigned int count
     return 1;
 }
 
-// the value of the variable `name` in `out` of PLATFORM_ENVIRONMENT_BYTES, or NULL where it holds none or an empty one
+// the value of the variable `name` in `out` of PLATFORM_ENVIRONMENT_BYTES, or EMBED_NULL where it holds none or an
+// empty one
 static const char *tessera_environment(const char *name, char out[PLATFORM_ENVIRONMENT_BYTES])
 {
-    return (platform_environment(name, out, PLATFORM_ENVIRONMENT_BYTES) != 0ULL) ? out : NULL;
+    return (platform_environment(name, out, PLATFORM_ENVIRONMENT_BYTES) != 0ULL) ? out : EMBED_NULL;
 }
 
 static int tessera_line_done(VerbaLinea *line)
@@ -125,7 +126,7 @@ int tessera_path_root(char *path, unsigned int capacity)
 #if defined(_WIN32)
     char local_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *const local = tessera_environment("LOCALAPPDATA", local_text);
-    if (local == NULL)
+    if (local == EMBED_NULL)
     {
         return 0;
     }
@@ -137,12 +138,12 @@ int tessera_path_root(char *path, unsigned int capacity)
     char home_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *const state = tessera_environment("XDG_STATE_HOME", state_text);
     const char *const home = tessera_environment("HOME", home_text);
-    if ((state == NULL) && (home == NULL))
+    if ((state == EMBED_NULL) && (home == EMBED_NULL))
     {
         return 0;
     }
-    tessera_text_staged(&line, (state != NULL) ? state : home);
-    if (state != NULL)
+    tessera_text_staged(&line, (state != EMBED_NULL) ? state : home);
+    if (state != EMBED_NULL)
     {
         mmgr_line_ch(&line, TESSERA_SEPARATOR);
         mmgr_line_put(&line, s_tessera_folder);

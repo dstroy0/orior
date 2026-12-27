@@ -32,29 +32,29 @@ static void qry_shared_named(const char *path, char *name)
         // Windows reads a path the same with either separator, and whatever the case of its
         // characters. Each written form of one path thus names one map. Explicit casts read the byte as its code point
         const unsigned char folded =
-            (*at == '\\') ? (unsigned char)'/' : EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)*at);
+            (*at == '\\') ? (unsigned char)'/' : EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)*at);
         hash = (hash ^ folded) * 0x100000001b3ULL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = s_prefix, .bytes = sizeof(s_prefix) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = s_prefix, .bytes = EMBED_SIZEOF(s_prefix) - 1u);
     for (unsigned int digit = 0u; digit < 16u; digit += 1u)
     {
-        name[sizeof(s_prefix) - 1u + digit] = s_digits[(hash >> (60u - (4u * digit))) & 0xfULL];
+        name[EMBED_SIZEOF(s_prefix) - 1u + digit] = s_digits[(hash >> (60u - (4u * digit))) & 0xfULL];
     }
-    name[sizeof(s_prefix) - 1u + 16u] = '\0';
+    name[EMBED_SIZEOF(s_prefix) - 1u + 16u] = '\0';
 }
 
-static HANDLE s_section = NULL;
+static HANDLE s_section = EMBED_NULL;
 
 QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes)
 {
     char name[32];
     qry_shared_named(path, name);
     // the region made whole, zeros, its bytes the system's to manage from here
-    s_section = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, (DWORD)(bytes >> 32u),
+    s_section = CreateFileMappingA(INVALID_HANDLE_VALUE, EMBED_NULL, PAGE_READWRITE, (DWORD)(bytes >> 32u),
                                    (DWORD)(bytes & 0xffffffffULL), name);
-    if ((s_section == NULL) || (GetLastError() == ERROR_ALREADY_EXISTS))
+    if ((s_section == EMBED_NULL) || (GetLastError() == ERROR_ALREADY_EXISTS))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return (QryShared *)MapViewOfFile(s_section, FILE_MAP_ALL_ACCESS, 0u, 0u, 0u);
 }
@@ -79,9 +79,10 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length + 1u, .src = name, .bytes = name_length);
     path[length + 1u + name_length] = '\0';
     wchar_t wide[QRY_WIDE_MAX_LEN];
-    const HANDLE file = platform_wide(path, wide, QRY_WIDE_MAX_LEN)
-                            ? CreateFileW(wide, GENERIC_WRITE, 0u, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
-                            : INVALID_HANDLE_VALUE;
+    const HANDLE file =
+        platform_wide(path, wide, QRY_WIDE_MAX_LEN)
+            ? CreateFileW(wide, GENERIC_WRITE, 0u, EMBED_NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -109,7 +110,7 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
         const unsigned long long left = room - size;
         const DWORD piece = (DWORD)((left < (1ULL << 30u)) ? left : (1ULL << 30u));
         DWORD got = 0u;
-        if (!ReadFile(input, bytes + size, piece, &got, NULL))
+        if (!ReadFile(input, bytes + size, piece, &got, EMBED_NULL))
         {
             // a pipe whose writer closed it ends a read so
             return (GetLastError() == ERROR_BROKEN_PIPE) ? size : QRY_MEMBER_UNREAD;
@@ -138,15 +139,16 @@ static _Thread_local HANDLE t_pause_timer;
 
 void qry_writer_paused(void)
 {
-    if (t_pause_timer == NULL)
+    if (t_pause_timer == EMBED_NULL)
     {
-        t_pause_timer =
-            CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_MODIFY_STATE | SYNCHRONIZE);
+        t_pause_timer = CreateWaitableTimerExW(EMBED_NULL, EMBED_NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                               TIMER_MODIFY_STATE | SYNCHRONIZE);
     }
     // the wait is 1 ms in units of 100 ns, negative for a time from now
     LARGE_INTEGER due;
     due.QuadPart = -10000LL;
-    if ((t_pause_timer == NULL) || !SetWaitableTimerEx(t_pause_timer, &due, 0, NULL, NULL, NULL, 0u) ||
+    if ((t_pause_timer == EMBED_NULL) ||
+        !SetWaitableTimerEx(t_pause_timer, &due, 0, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u) ||
         (WaitForSingleObject(t_pause_timer, INFINITE) != WAIT_OBJECT_0))
     {
         platform_paused(1ULL);
@@ -159,7 +161,7 @@ int qry_writer_process_ended(unsigned long long process)
 {
     // a member's process number is the DWORD GetCurrentProcessId gave it, widened
     const HANDLE opened = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)process);
-    if (opened == NULL)
+    if (opened == EMBED_NULL)
     {
         return GetLastError() == ERROR_INVALID_PARAMETER;
     }
@@ -173,18 +175,18 @@ QryShared *qry_member_shared(const char *path)
     char name[32];
     qry_shared_named(path, name);
     const HANDLE section = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, name);
-    if (section == NULL)
+    if (section == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the view maps the section for as long as the map stays
     QryShared *const shared = (QryShared *)MapViewOfFile(section, FILE_MAP_ALL_ACCESS, 0u, 0u, 0u);
     CloseHandle(section);
     // a region whose whole the writer has not written yet is no run yet
-    if ((shared != NULL) && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole) == 0ULL))
+    if ((shared != EMBED_NULL) && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole) == 0ULL))
     {
         UnmapViewOfFile(shared);
-        return NULL;
+        return EMBED_NULL;
     }
     return shared;
 }
@@ -197,7 +199,7 @@ void qry_member_unshared(QryShared *run)
 int qry_member_program(char *path, embed_word room)
 {
     wchar_t wide[QRY_WIDE_MAX_LEN];
-    const DWORD length = GetModuleFileNameW(NULL, wide, QRY_WIDE_MAX_LEN);
+    const DWORD length = GetModuleFileNameW(EMBED_NULL, wide, QRY_WIDE_MAX_LEN);
     // the room of a path is far below what an int counts
     // the room of a path is far below what an unsigned int counts
     return (length != 0u) && (length < QRY_WIDE_MAX_LEN) && platform_narrow(wide, path, (unsigned int)room);

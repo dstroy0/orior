@@ -36,34 +36,34 @@ static int run_gives(R2dSkeletonRun *run, const char *line)
     unsigned long long length = 0ULL;
     const int pieced = run->pieces.count != 0ULL;
     static char s_put[4096];
-    VerbaLinea put = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea put = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     if (pieced && (run->line != 0u))
     {
         lines_pieces_put(run, s_text, &put);
     }
-    const int held =
-        (mmgr_line_finish(&put) != EMBED_FALSE) &&
-        (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_put, .cap = put.at, .other = line,
-                    .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN)) != NULL);
+    const int held = (mmgr_line_finish(&put) != EMBED_FALSE) &&
+                     (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_put, .cap = put.at, .other = line,
+                                 .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line,
+                                                         .cap = PATH_MAX_LEN)) != EMBED_NULL);
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = run);
-    char *const made = (!pieced && (run->line != 0u) && (run->cell != NULL))
+    char *const made = (!pieced && (run->line != 0u) && (run->cell != EMBED_NULL))
                            ? EMBED_CALL(r2d_skeleton_run.spliced, R2dSkeletonRunCfg, .run = run, .owner = g_view_owner,
                                         .length_out = &length)
-                           : NULL;
+                           : EMBED_NULL;
     // a text of this check is far inside a size
     const embed_word line_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN);
     const int found =
-        (made != NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = made, .cap = (embed_word)length,
-                                      .other = line, .other_len = line_length) != NULL);
-    if (made != NULL)
+        (made != EMBED_NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = made, .cap = (embed_word)length,
+                                            .other = line, .other_len = line_length) != EMBED_NULL);
+    if (made != EMBED_NULL)
     {
         g_platform_guard->buf_release(made, g_view_owner);
     }
-    if (run->cell != NULL)
+    if (run->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(run->cell, g_view_owner);
     }
-    run->cell = NULL;
+    run->cell = EMBED_NULL;
     run->line = 0u;
     return found || held;
 }
@@ -78,7 +78,7 @@ static void posed(const Reddo2dSkeleton *skeleton)
 static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
 {
     *(int *)context = 1;
-    R2dSkeletonRun run = {.text = s_text, .length = sizeof(s_text) - 1u, .owner = g_view_owner};
+    R2dSkeletonRun run = {.text = s_text, .length = EMBED_SIZEOF(s_text) - 1u, .owner = g_view_owner};
     posed(skeleton);
     EMBED_CALL(r2d_skeleton_bone_change.made, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
                .pose = &s_pose, .bone = 0u, .x = 3.0f, .y = 5.0f);
@@ -142,7 +142,7 @@ static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
               "a bone keeps its place in the world under its new parent, and gives its new chain");
     EMBED_CALL(r2d_skeleton_bone_change.parented, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
                .pose = &s_pose, .parent_name = "root.tail", .count = 1u, .names_out = names);
-    cli_check((run.line == 0u) && (run.cell == NULL), "a parent that the text does not have changes nothing");
+    cli_check((run.line == 0u) && (run.cell == EMBED_NULL), "a parent that the text does not have changes nothing");
 
     posed(skeleton);
     unsigned long long made[REDDO2D_POSE_BONE_WORDS] = {0ULL};
@@ -155,7 +155,7 @@ static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
 static void attachments_used(const Reddo2dSkeleton *skeleton, void *context)
 {
     *(int *)context = 1;
-    R2dSkeletonRun run = {.text = s_text, .length = sizeof(s_text) - 1u, .owner = g_view_owner};
+    R2dSkeletonRun run = {.text = s_text, .length = EMBED_SIZEOF(s_text) - 1u, .owner = g_view_owner};
     run.key = s_text;
     run.lines = text_lines;
     posed(skeleton);
@@ -165,21 +165,21 @@ static void attachments_used(const Reddo2dSkeleton *skeleton, void *context)
     cli_check(run_gives(&run, "attachment root.arm.body.box mesh"), "a region becomes a mesh");
     EMBED_CALL(r2d_skeleton_attachment_change.meshed, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
                .run = &run, .line = 3u, .pose_read = &s_pose, .size_read = size);
-    cli_check((run.line == 0u) && (run.cell == NULL), "a line with no attachment changes nothing");
+    cli_check((run.line == 0u) && (run.cell == EMBED_NULL), "a line with no attachment changes nothing");
     EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
                .run = &run, .line = 10u, .skin = 1u, .target = REDDO2D_NONE);
     cli_check(run_gives(&run, "skin red\nattachment root.arm.body.placeholder region"),
               "an attachment goes into the active skin for a new placeholder");
     EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
                .run = &run, .line = 10u, .skin = REDDO2D_NONE, .target = REDDO2D_NONE);
-    cli_check((run.line == 0u) && (run.cell == NULL), "with no active skin, an attachment stays");
+    cli_check((run.line == 0u) && (run.cell == EMBED_NULL), "with no active skin, an attachment stays");
 }
 
 // the sample read, and `use` called with its skeleton
 static void sample_used(void (*use)(const Reddo2dSkeleton *skeleton, void *context))
 {
     int used = 0;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = use, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text reads");
 }

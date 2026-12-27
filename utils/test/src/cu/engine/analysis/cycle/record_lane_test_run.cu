@@ -63,7 +63,7 @@ static unsigned int lane_output(LaneProgram *program, unsigned int step)
 // against the hash. With `write_all` the program writes the lane, x, the hash and the hit, else the hit alone
 void lane_search_build(LaneProgram *program, int write_all, LaneSearch *search)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int lane = lane_append(program, ENGINE_RECORD_LANE, 0u, 0u);
     const unsigned int base = lane_append(program, ENGINE_RECORD_FIELD, 0u, 0u);
     const unsigned int threshold = lane_append(program, ENGINE_RECORD_FIELD, 1u, 0u);
@@ -83,7 +83,7 @@ void lane_search_build(LaneProgram *program, int write_all, LaneSearch *search)
     const unsigned int doubled = lane_append(program, ENGINE_RECORD_SUM, order, size);
     const unsigned int two = lane_append(program, ENGINE_RECORD_CONSTANT, 2u, 0u);
     const unsigned int hit = lane_append(program, ENGINE_RECORD_QUOTIENT, doubled, two);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = search, .bytes = sizeof(*search), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = search, .bytes = EMBED_SIZEOF(*search), .val = 0);
     if (write_all != 0)
     {
         search->lane = lane_output(program, lane);
@@ -123,12 +123,12 @@ unsigned long long lane_load_bytes(const LaneLoaded *loaded, int interpret)
 
 int lane_arranged(const LaneProgram *program, LaneLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     const unsigned int field_bits[2] = {LANE_TEST_BASE_BITS, LANE_TEST_THRESHOLD_BITS};
     const unsigned int field_offset[2] = {0u, LANE_TEST_THRESHOLD_OFFSET};
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {LANE_TEST_SHARED_LIMBS, 0u, 0u};
     const KeymathRecordRequest encode_request = {program->steps,   program->count,        field_bits, 2u, 1u,
-                                                 program->outputs, program->output_count, NULL,       0u, &loaded->key,
+                                                 program->outputs, program->output_count, EMBED_NULL, 0u, &loaded->key,
                                                  &loaded->error};
     if (keymath_record_encode(&encode_request) == KEYMATH_ERROR)
     {
@@ -171,7 +171,8 @@ void lane_put(unsigned int *record, unsigned int offset, unsigned int bits, unsi
 // the shared record: base, then T
 void lane_shared(unsigned int *record, unsigned long long base, unsigned long long threshold)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = LANE_TEST_SHARED_LIMBS * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = LANE_TEST_SHARED_LIMBS * EMBED_SIZEOF(unsigned int),
+               .val = 0);
     lane_put(record, 0u, LANE_TEST_BASE_BITS, base);
     lane_put(record, LANE_TEST_THRESHOLD_OFFSET, LANE_TEST_THRESHOLD_BITS, threshold);
 }
@@ -227,7 +228,8 @@ int lane_sweep(LaneLoaded *loaded, const unsigned int *device_shared, unsigned l
                unsigned int *device_out)
 {
     const CycleRecordRunRequest run = {
-        loaded->record, {device_shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, lanes, device_out, &loaded->error};
+        loaded->record, {device_shared, EMBED_NULL, EMBED_NULL}, {1ULL, 0ULL, 0ULL}, EMBED_NULL, lanes, device_out,
+        &loaded->error};
     return cycle_record_run(&run) != CYCLE_ERROR;
 }
 

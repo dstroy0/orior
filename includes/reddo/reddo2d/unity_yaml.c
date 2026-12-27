@@ -45,8 +45,8 @@ unsigned int yaml_bytes_counted(const char *text, unsigned int length, char byte
     while (at < length)
     {
         const char *const found =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = (uint8_t)byte);
-        if (found == NULL)
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = (embed_u8)byte);
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -91,7 +91,7 @@ static unsigned int yaml_colon_found(const char *text, unsigned int from, unsign
     {
         const char *const found =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = to - at, .byte = ':');
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -172,8 +172,8 @@ unsigned int unity_yaml_counted(const UnityYamlCfg *args)
 unsigned long long unity_yaml_bytes(const UnityYamlCfg *args)
 {
     const UnityYamlCounts *const counts = args->counts;
-    return ((unsigned long long)counts->documents * sizeof(UnityYamlDocument)) +
-           ((unsigned long long)counts->nodes * (sizeof(UnityYamlNode) + sizeof(UnityYamlLevel)));
+    return ((unsigned long long)counts->documents * EMBED_SIZEOF(UnityYamlDocument)) +
+           ((unsigned long long)counts->nodes * (EMBED_SIZEOF(UnityYamlNode) + EMBED_SIZEOF(UnityYamlLevel)));
 }
 
 void unity_yaml_laid(const UnityYamlCfg *args)
@@ -577,7 +577,7 @@ static unsigned int yaml_marker_read(YamlRead *read)
         {
             embed_i64 class_id = 0;
             answer = yaml_whole_read((StatementWord){.text = word.text + 3u, .length = word.length - 3u}, &class_id);
-            answer = ((class_id < 0) || (class_id > (embed_i64)UINT32_MAX)) ? REDDO2D_NUMBER : answer;
+            answer = ((class_id < 0) || (class_id > (embed_i64)0xffffffffu)) ? REDDO2D_NUMBER : answer;
             // the class is from 0 to the greatest number of 32 bits
             document->class_id = (answer == REDDO2D_READ) ? (unsigned int)class_id : 0u;
         }
@@ -608,10 +608,10 @@ static unsigned int yaml_marker_read(YamlRead *read)
 static int yaml_indent_read(YamlRead *read, unsigned int indent, int dash, unsigned int *target)
 {
     const UnityYaml *const yaml = read->yaml;
-    const UnityYamlLevel *const top = (read->levels != 0u) ? &yaml->levels[read->levels - 1u] : NULL;
+    const UnityYamlLevel *const top = (read->levels != 0u) ? &yaml->levels[read->levels - 1u] : EMBED_NULL;
     // the items of the list of a key can stand at the column of that key
     const int listed =
-        dash && (top != NULL) && (top->indent == indent) && (yaml->nodes[top->node].type == UNITY_YAML_MAP);
+        dash && (top != EMBED_NULL) && (top->indent == indent) && (yaml->nodes[top->node].type == UNITY_YAML_MAP);
     *target = ((read->waits != REDDO2D_NONE) && ((indent >= read->least) || listed)) ? read->waits : REDDO2D_NONE;
     read->waits = REDDO2D_NONE;
     if (*target != REDDO2D_NONE)
@@ -751,8 +751,9 @@ unsigned int unity_yaml_read(const UnityYamlCfg *args)
         }
     }
     yaml_document_ended(&read);
-    if ((answer == REDDO2D_READ) && (statement_sorted(yaml->documents, yaml->documents_count, sizeof(UnityYamlDocument),
-                                                      yaml_document_order, args->owner) == REDDO2D_NONE))
+    if ((answer == REDDO2D_READ) &&
+        (statement_sorted(yaml->documents, yaml->documents_count, EMBED_SIZEOF(UnityYamlDocument), yaml_document_order,
+                          args->owner) == REDDO2D_NONE))
     {
         answer = REDDO2D_NO_CELL;
     }

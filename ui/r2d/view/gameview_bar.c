@@ -39,10 +39,10 @@ typedef struct
 
 static GameviewBar s_bar;
 
-// The message of the word of each control after the mode of Play, NULL for a control before them. Then the message of
-// each mode of Play. The words are those of the Unity editor
+// The message of the word of each control after the mode of Play, EMBED_NULL for a control before them. Then the
+// message of each mode of Play. The words are those of the Unity editor
 static const char *const s_words[R2D_GAMEVIEW_BAR_CONTROLS] = {
-    NULL, NULL, NULL, "r2d.game-mute", "r2d.game-shortcuts", "r2d.game-stats", "r2d.game-gizmos"};
+    EMBED_NULL, EMBED_NULL, EMBED_NULL, "r2d.game-mute", "r2d.game-shortcuts", "r2d.game-stats", "r2d.game-gizmos"};
 static const char *const s_plays[R2D_GAMEVIEW_PLAYS] = {"r2d.game-play-focused", "r2d.game-play-maximized",
                                                         "r2d.game-play-unfocused"};
 
@@ -81,7 +81,7 @@ static unsigned long long bar_word(const R2dGameEditorShown *shown, unsigned int
     }
     else
     {
-        const unsigned int mode = EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL);
+        const unsigned int mode = EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL);
         mmgr_line_put(&line, command_line_message((at == R2D_GAMEVIEW_BAR_PLAY) ? s_plays[mode] : s_words[at]));
     }
     return mmgr_line_finish(&line);
@@ -93,9 +93,9 @@ static int bar_lit(unsigned int at)
     switch (at)
     {
     case R2D_GAMEVIEW_BAR_MUTE:
-        return EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL);
+        return EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = EMBED_NULL);
     case R2D_GAMEVIEW_BAR_SHORTCUTS:
-        return EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = NULL);
+        return EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = EMBED_NULL);
     case R2D_GAMEVIEW_BAR_STATS:
         return s_bar.stats;
     case R2D_GAMEVIEW_BAR_GIZMOS:
@@ -278,7 +278,7 @@ int gameview_bar_pressed(const GameviewBarCfg *args)
         return 1;
     case R2D_GAMEVIEW_BAR_PLAY:
         EMBED_CALL(gameview_play.moded, GameviewPlayCfg,
-                   .at = (EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) +
+                   .at = (EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL) +
                           (back ? (R2D_GAMEVIEW_PLAYS - 1u) : 1u)) %
                          R2D_GAMEVIEW_PLAYS);
         return 1;

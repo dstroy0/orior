@@ -43,7 +43,7 @@ static embed_bool pack_listed(const SpinePack *pack, unsigned int at, SpinePackL
     {
         inside = inside || spine_same(bytes->at, s_inside[word]);
     }
-    list->record = spine_ruled(&pack->json, bytes->at, NULL);
+    list->record = spine_ruled(&pack->json, bytes->at, EMBED_NULL);
     list->node = spine_record_member(&pack->json, 0u, list->record);
     return !inside && (list->record != REDDO2D_NONE);
 }
@@ -65,7 +65,7 @@ static unsigned int pack_entry(const SpinePack *pack, const SpinePackList *list,
 // the node of the attachments of the skin `skin`
 static unsigned int pack_attachments_found(const SpinePack *pack, unsigned int skin)
 {
-    return spine_record_member(&pack->json, skin, spine_ruled(&pack->json, "attachment", NULL));
+    return spine_record_member(&pack->json, skin, spine_ruled(&pack->json, "attachment", EMBED_NULL));
 }
 
 // Whether the skin whose name is at the node `name` is the default one
@@ -104,8 +104,9 @@ static unsigned int pack_kind_listed(const SpinePack *pack, const SpinePackList 
     return REDDO2D_NONE;
 }
 
-// The names of each list into `names`, or their count alone where `names` is NULL. The answer is the count. The default
-// skin has the place 0 where it has an attachment. It has no place where it has none, as the file then does not hold it
+// The names of each list into `names`, or their count alone where `names` is EMBED_NULL. The answer is the count. The
+// default skin has the place 0 where it has an attachment. It has no place where it has none, as the file then does not
+// hold it
 static unsigned int pack_names_filled(const SpinePack *pack, SpinePackName *names)
 {
     unsigned int count = 0u;
@@ -131,7 +132,7 @@ static unsigned int pack_names_filled(const SpinePack *pack, SpinePackName *name
             {
                 continue;
             }
-            if (names != NULL)
+            if (names != EMBED_NULL)
             {
                 const CfgJsonToken *const token = &pack->json.tokens[name];
                 // the text of the JSON is REDDO2D_FILE_BYTES at most, which an unsigned int holds
@@ -153,26 +154,26 @@ static unsigned int pack_names_filled(const SpinePack *pack, SpinePackName *name
 // one name, or REDDO2D_NO_CELL
 static unsigned int pack_names_laid(SpinePack *pack, SpinePackCells *cells)
 {
-    const unsigned int count = pack_names_filled(pack, NULL);
+    const unsigned int count = pack_names_filled(pack, EMBED_NULL);
     // the names are fewer than the tokens, whose cell fits a size
     cells->names =
-        g_platform_guard->temporary_buf_alloc(((embed_word)count * sizeof(SpinePackName)) + 8u, pack->json.owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count * EMBED_SIZEOF(SpinePackName)) + 8u, pack->json.owner);
     SpinePackName *const names = (SpinePackName *)cells->names;
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     pack->names = names;
     pack->names_count = pack_names_filled(pack, names);
     const unsigned int second =
-        statement_sorted(names, count, sizeof(SpinePackName), spine_pack_order, pack->json.owner);
+        statement_sorted(names, count, EMBED_SIZEOF(SpinePackName), spine_pack_order, pack->json.owner);
     return (second == REDDO2D_NONE) ? REDDO2D_NO_CELL : ((second != 0u) ? REDDO2D_TWICE : REDDO2D_READ);
 }
 
 // The table of texts sorted, with each text once. The answer is REDDO2D_READ, or REDDO2D_NO_CELL
 static unsigned int pack_strings_sorted(SpinePack *pack)
 {
-    if (statement_sorted(pack->strings, pack->strings_count, sizeof(SpinePackName), spine_pack_order,
+    if (statement_sorted(pack->strings, pack->strings_count, EMBED_SIZEOF(SpinePackName), spine_pack_order,
                          pack->json.owner) == REDDO2D_NONE)
     {
         return REDDO2D_NO_CELL;
@@ -196,14 +197,14 @@ static unsigned int pack_strings_sorted(SpinePack *pack)
 static void pack_attachments(SpinePack *pack, unsigned int node, unsigned int skin)
 {
     const SpineRules heads = spine_pack_rules(pack, spine_pack_record(pack, "attachment", ""));
-    const SpineRules first = spine_record_rules(&pack->json, spine_ruled(&pack->json, "attachment", NULL));
+    const SpineRules first = spine_record_rules(&pack->json, spine_ruled(&pack->json, "attachment", EMBED_NULL));
     const Reddo2dRule *const type = spine_rule_found(first, "type");
-    spine_pack_refused(pack, (heads.count != 2u) || (type == NULL), REDDO2D_UNKNOWN);
+    spine_pack_refused(pack, (heads.count != 2u) || (type == EMBED_NULL), REDDO2D_UNKNOWN);
     const unsigned int slots = spine_count(&pack->json, node);
     spine_pack_varint(pack, slots);
     unsigned int slot = node + 1u;
     SpinePackItem item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
     item.skin = skin;
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < slots); at += 1u)
     {
@@ -221,7 +222,8 @@ static void pack_attachments(SpinePack *pack, unsigned int node, unsigned int sk
             item.node = key + 1u;
             spine_pack_fields(pack, (SpineRules){&heads.rows[1], 1u}, &item);
             const unsigned int given = spine_ruled_member(&pack->json, item.node, type);
-            const unsigned int answer = spine_text(&pack->json, given, NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
+            const unsigned int answer =
+                spine_text(&pack->json, given, EMBED_NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
             spine_pack_refused(pack, answer != REDDO2D_READ, answer);
             const char *const kind = (given != 0u) ? word : type->fallback_word;
             const SpineRules fields = spine_pack_rules(pack, spine_pack_record(pack, "attachment", kind));
@@ -254,7 +256,7 @@ static void pack_skins(SpinePack *pack, const SpinePackList *list, SpineRules fi
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         SpinePackItem item;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
         item.rows = rows;
         item.node = pack_entry(pack, list, &element, &item.name);
         if (item.node != first)
@@ -275,7 +277,7 @@ static void pack_records(SpinePack *pack, const SpinePackList *list, SpineRules 
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         SpinePackItem item;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
         item.rows = spine_record_rules(&pack->json, list->record);
         item.node = pack_entry(pack, list, &element, &item.name);
         item.first = at == 0u;
@@ -293,13 +295,13 @@ static void pack_records(SpinePack *pack, const SpinePackList *list, SpineRules 
 static void pack_last(SpinePack *pack)
 {
     const SpineRules fields = spine_pack_rules(pack, spine_pack_record(pack, "constraint", "last"));
-    const unsigned int record = spine_ruled(&pack->json, "constraint", NULL);
+    const unsigned int record = spine_ruled(&pack->json, "constraint", EMBED_NULL);
     const SpinePackList list = {record, spine_record_member(&pack->json, 0u, record)};
     unsigned int element = list.node + 1u;
     for (unsigned int at = 0u; (fields.count != 0u) && (at < spine_count(&pack->json, list.node)); at += 1u)
     {
         SpinePackItem item;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
         item.rows = spine_record_rules(&pack->json, record);
         item.node = pack_entry(pack, &list, &element, &item.name);
         pack->flags = 0u;
@@ -310,10 +312,10 @@ static void pack_last(SpinePack *pack)
 // the bytes of the whole file, in the order of the records `bytes` of the ruleset
 static void pack_file(SpinePack *pack)
 {
-    const unsigned int record = spine_ruled(&pack->json, "head", NULL);
+    const unsigned int record = spine_ruled(&pack->json, "head", EMBED_NULL);
     const SpineRules head = spine_pack_rules(pack, spine_pack_record(pack, "head", ""));
     SpinePackItem item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = EMBED_SIZEOF(item));
     item.rows = spine_record_rules(&pack->json, record);
     item.node = spine_record_member(&pack->json, 0u, record);
     // a ruleset with no bytes is of a version whose binary the export does not write
@@ -351,10 +353,10 @@ static unsigned int pack_passed(SpinePack *pack, PlatformText *text_out, SpinePa
         {
             // each text comes from a token of the JSON, whose cell fits a size
             cells->strings = g_platform_guard->temporary_buf_alloc(
-                ((embed_word)pack->strings_count * sizeof(SpinePackName)) + 8u, pack->json.owner);
+                ((embed_word)pack->strings_count * EMBED_SIZEOF(SpinePackName)) + 8u, pack->json.owner);
             pack->strings = (SpinePackName *)cells->strings;
             pack->strings_count = 0u;
-            spine_pack_refused(pack, pack->strings == NULL, REDDO2D_NO_CELL);
+            spine_pack_refused(pack, pack->strings == EMBED_NULL, REDDO2D_NO_CELL);
         }
         if ((pass == SPINE_PACK_WRITTEN) && (pack->answer == REDDO2D_READ))
         {
@@ -376,11 +378,12 @@ static unsigned int pack_passed(SpinePack *pack, PlatformText *text_out, SpinePa
 // the `length` bytes of the JSON at `text` as the binary of the call `args`. The answer is REDDO2D_READ, or a refusal
 static unsigned int pack_json(const Reddo2dSpineWriteCfg *args, const char *text, unsigned int length)
 {
-    SpinePackCells cells = {NULL, NULL, NULL};
+    SpinePackCells cells = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const unsigned int bound = cfg_json_tokens_counted(text, length);
     // the tokens are no more than the bytes of the text, and so their bytes fit a size
-    cells.tokens = g_platform_guard->temporary_buf_alloc(((embed_word)bound * sizeof(CfgJsonToken)) + 8u, args->owner);
-    if (cells.tokens == NULL)
+    cells.tokens =
+        g_platform_guard->temporary_buf_alloc(((embed_word)bound * EMBED_SIZEOF(CfgJsonToken)) + 8u, args->owner);
+    if (cells.tokens == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -388,7 +391,7 @@ static unsigned int pack_json(const Reddo2dSpineWriteCfg *args, const char *text
     unsigned int answer =
         cfg_json_parse_metadata(text, length, cells.tokens, bound, &parsed) ? REDDO2D_READ : REDDO2D_MARKUP;
     SpinePack pack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pack, .val = 0u, .bytes = sizeof(pack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pack, .val = 0u, .bytes = EMBED_SIZEOF(pack));
     pack.json.text = text;
     pack.json.tokens = (const CfgJsonToken *)cells.tokens;
     pack.json.rules = args->rules_read;
@@ -401,7 +404,7 @@ static unsigned int pack_json(const Reddo2dSpineWriteCfg *args, const char *text
     void *const held_cells[] = {cells.strings, cells.names, cells.tokens};
     for (unsigned int at = 0u; at < SPINE_ROWS(held_cells); at += 1u)
     {
-        if (held_cells[at] != NULL)
+        if (held_cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(held_cells[at], args->owner);
         }
@@ -420,8 +423,8 @@ unsigned int reddo2d_spine_packed(const Reddo2dSpineWriteCfg *args)
     write.text_out = &json;
     write.data_format = REDDO2D_DATA_JSON;
     unsigned int answer = reddo2d_spine_written(&write);
-    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
-    answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (bytes == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         // the text is REDDO2D_FILE_BYTES at most, which an unsigned int holds

@@ -40,29 +40,32 @@ static ShellsStart s_start;
 EMBED_INLINE void shells_path(void)
 {
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_start.path,
-               .size = sizeof(s_start.path));
+               .size = EMBED_SIZEOF(s_start.path));
     if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = s_start.own,
-                    .capacity_bytes = sizeof(s_start.own)))
+                    .capacity_bytes = EMBED_SIZEOF(s_start.own)))
     {
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_start.own, .cap = sizeof(s_start.own)});
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = s_start.own, .cap = EMBED_SIZEOF(s_start.own)});
     // the last separator of either type, each type's last found by a search from the one before
     unsigned long long cut = 0ULL;
-    for (const char *slash = memor.chr(&(MemoriaCfg){.src = s_start.own, .val = '/', .bytes = length}); slash != NULL;
+    for (const char *slash = memor.chr(&(MemoriaCfg){.src = s_start.own, .val = '/', .bytes = length});
+         slash != EMBED_NULL;
          slash = memor.chr(&(MemoriaCfg){.src = slash + 1, .val = '/', .bytes = length - (slash + 1 - s_start.own)}))
     {
         cut = (unsigned long long)(slash - s_start.own);
     }
-    for (const char *slash = memor.chr(&(MemoriaCfg){.src = s_start.own, .val = '\\', .bytes = length}); slash != NULL;
+    for (const char *slash = memor.chr(&(MemoriaCfg){.src = s_start.own, .val = '\\', .bytes = length});
+         slash != EMBED_NULL;
          slash = memor.chr(&(MemoriaCfg){.src = slash + 1, .val = '\\', .bytes = length - (slash + 1 - s_start.own)}))
     {
         cut = ((unsigned long long)(slash - s_start.own) > cut) ? (unsigned long long)(slash - s_start.own) : cut;
     }
     s_start.own[cut] = '\0';
     const unsigned long long path_length =
-        cellul.len(&(CatenaFinitaCfg){.src = s_start.path, .cap = sizeof(s_start.path)});
-    VerbaLinea line = {s_start.path, sizeof(s_start.path), path_length};
+        cellul.len(&(CatenaFinitaCfg){.src = s_start.path, .cap = EMBED_SIZEOF(s_start.path)});
+    VerbaLinea line = {s_start.path, EMBED_SIZEOF(s_start.path), path_length};
     mmgr_line_ch(&line, system_facts()->list_separator);
     mmgr_line_put(&line, s_start.own);
     if ((cut == 0ULL) || (mmgr_line_finish(&line) == 0ULL))
@@ -75,7 +78,7 @@ EMBED_INLINE void shells_path(void)
 EMBED_INLINE int shells_environment(const ShellsCtx *args)
 {
     return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = args->name,
-                      .value_out = s_start.program, .capacity = sizeof(s_start.program)) &&
+                      .value_out = s_start.program, .capacity = EMBED_SIZEOF(s_start.program)) &&
            (s_start.program[0] != '\0');
 }
 
@@ -83,9 +86,9 @@ EMBED_INLINE int shells_environment(const ShellsCtx *args)
 EMBED_INLINE void shells_reader_shell(void)
 {
     s_start.words[0] = s_start.program;
-    s_start.words[1] = NULL;
-    s_start.words[2] = NULL;
-    s_start.words[3] = NULL;
+    s_start.words[1] = EMBED_NULL;
+    s_start.words[2] = EMBED_NULL;
+    s_start.words[3] = EMBED_NULL;
     const PlatformSetting settings[4] = {
         {"TERM", "xterm-256color"},
         {"COLORTERM", "truecolor"},
@@ -119,10 +122,10 @@ EMBED_INLINE void shells_send(const ShellsCtx *args)
 int terminal_shell_start(const TerminalShellCfg *args)
 {
     TerminalShell *const shell = args->shell;
-    const PlatformSetting *settings = NULL;
+    const PlatformSetting *settings = EMBED_NULL;
     unsigned int setting_count = 0u;
     const char *const *words = args->words;
-    if (words == NULL)
+    if (words == EMBED_NULL)
     {
         shells_reader_shell();
         words = s_start.words;
@@ -136,7 +139,7 @@ int terminal_shell_start(const TerminalShellCfg *args)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = shell, .val = 0, .bytes = sizeof(*shell)});
+    memor.set(&(MemoriaCfg){.dst = shell, .val = 0, .bytes = EMBED_SIZEOF(*shell)});
     shell->spawned = spawned;
     shell->state = TERMINAL_SHELL_RUNNING;
     return 1;
@@ -200,15 +203,15 @@ EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
             break;
         }
         unsigned char piece[SHELLS_PIECE];
-        const unsigned long long size = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                                                   .pipe_handle = shell->spawned.out, .piece = (char *)piece,
-                                                   .capacity = (waiting < sizeof(piece)) ? waiting : sizeof(piece));
+        const unsigned long long size = EMBED_CALL(
+            capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = shell->spawned.out,
+            .piece = (char *)piece, .capacity = (waiting < EMBED_SIZEOF(piece)) ? waiting : EMBED_SIZEOF(piece));
         if (size == 0ULL)
         {
             break;
         }
         received = 1;
-        if (xterm != NULL)
+        if (xterm != EMBED_NULL)
         {
             EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = xterm, .bytes = piece, .size = size);
             EMBED_CALL(shells_send, ShellsCtx, .shell = shell, .bytes = xterm->answer, .size = xterm->answer_size);
@@ -223,10 +226,10 @@ EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
 EMBED_INLINE void shells_exited(const ShellsCtx *args)
 {
     TerminalShell *const shell = args->shell;
-    if (args->xterm != NULL)
+    if (args->xterm != EMBED_NULL)
     {
         char text[48];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line, "\r\n[exited ");
         // a code below 0 is a signal where the system ends a process by one
         const int signalled = system_facts()->signals && (args->code < 0LL);

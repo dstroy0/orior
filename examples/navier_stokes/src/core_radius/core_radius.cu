@@ -24,7 +24,7 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
 }
 
 // an empty sequence, with no cell
-#define CORE_RADIUS_NONE {NULL, 0u, 0u}
+#define CORE_RADIUS_NONE {EMBED_NULL, 0u, 0u}
 
 // The ellipse E_rho is the image of the circle |z| = rho under eta = (z + 1/z) / 2, drawn over the segment
 // [-1, 1] with its feet at eta = -1 and eta = +1, where d = 1 - eta^2 is 0. A field f = sum f_m T_m(eta), its
@@ -474,13 +474,13 @@ static int core_radius_fixed_proof(const CoreRadiusScale *scale, const CoreRadiu
 static int core_radius_lean_write(const char *cfg_path, const RunCfg *cfg, const char *member, PlatformText *text)
 {
     char path[PLATFORM_PATH_BYTES];
-    const char *const bytes = mmgr_line_ok(&text->line) ? platform_text_bytes(text) : NULL;
-    if ((bytes == NULL) || (run_cfg_beside(cfg_path, cfg, member, path, sizeof(path)) == 0))
+    const char *const bytes = mmgr_line_ok(&text->line) ? platform_text_bytes(text) : EMBED_NULL;
+    if ((bytes == EMBED_NULL) || (run_cfg_beside(cfg_path, cfg, member, path, EMBED_SIZEOF(path)) == 0))
     {
         return 0;
     }
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -703,7 +703,7 @@ static SimRational core_radius_fixed_rate(const CoreRadiusScale *scale, const Co
         proof.w = CoreRadiusSequence CORE_RADIUS_NONE;
     }
     core_radius_proof_released(&proof);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         PlatformText line;
         record_line_begun(&line);
@@ -1025,13 +1025,13 @@ typedef struct
     SimRational tau;
 } CoreRadiusWall;
 
-// the wall "<before><share><after>" of the time left `tau`, the share left out where `share` is NULL
+// the wall "<before><share><after>" of the time left `tau`, the share left out where `share` is EMBED_NULL
 static CoreRadiusWall core_radius_wall(const char *before, const SimRational *share, const char *after, SimRational tau)
 {
     CoreRadiusWall wall;
-    VerbaLinea name = {wall.name, sizeof(wall.name), 0ULL};
+    VerbaLinea name = {wall.name, EMBED_SIZEOF(wall.name), 0ULL};
     mmgr_line_put(&name, before);
-    if (share != NULL)
+    if (share != EMBED_NULL)
     {
         record_rational(&name, *share);
     }
@@ -1069,25 +1069,25 @@ static unsigned int core_radius_walls(SimRational nu, SimRational x, SimRational
     {
         // V^2 = 2 E / m
         walls[count] = core_radius_wall(
-            "collisions that free an electron", NULL, "",
+            "collisions that free an electron", EMBED_NULL, "",
             core_radius_wall_speed(
                 nu, x, least, core_radius_over(core_radius_times(core_radius_number(2LL, 1LL), ionization), mass)));
         count += 1u;
     }
-    walls[count] = core_radius_wall("speed of light", NULL, "",
+    walls[count] = core_radius_wall("speed of light", EMBED_NULL, "",
                                     core_radius_wall_speed(nu, x, least, core_radius_times(light, light)));
     count += 1u;
     const SimRational radius_tau = core_radius_over(
         core_radius_times(spacing, spacing), core_radius_times(core_radius_times(core_radius_number(2LL, 1LL), nu), x));
     const SimRational one = core_radius_number(1LL, 1LL);
-    walls[count] = core_radius_wall("radius at the spacing", NULL, "", core_radius_least(radius_tau, one));
+    walls[count] = core_radius_wall("radius at the spacing", EMBED_NULL, "", core_radius_least(radius_tau, one));
     count += 1u;
     if (sim_rational_sign(relaxation) > 0)
     {
-        walls[count] = core_radius_wall("elastic answer", NULL, "", core_radius_least(relaxation, one));
+        walls[count] = core_radius_wall("elastic answer", EMBED_NULL, "", core_radius_least(relaxation, one));
         count += 1u;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = walls, .bytes = sizeof(CoreRadiusWall), .scratch = room,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = walls, .bytes = EMBED_SIZEOF(CoreRadiusWall), .scratch = room,
                      .count = count, .order = core_radius_wall_order);
     return count;
 }
@@ -1116,7 +1116,7 @@ static SimRational core_radius_rate(const CoreRadiusScale *scale, const CoreRadi
         }
     }
     const SimRational proved = core_radius_times(core_radius_number((long long)low, 1LL), step);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         PlatformText line;
         record_line_begun(&line);
@@ -1318,7 +1318,7 @@ int program_main(int count, char **arguments)
     // the carried magnitudes rounded up to multiples of 2^-bits
     OriorExactInteger unit;
     sim_rational_status_check(sim_exact_power(2ULL, bits, &unit));
-    core_radius_continued(&constants, &exact, (unsigned int)order, (unsigned int)carry, &unit, NULL, &continued);
+    core_radius_continued(&constants, &exact, (unsigned int)order, (unsigned int)carry, &unit, EMBED_NULL, &continued);
     // the carry on the device to the cfg's reach, its primes enough for sums of twice the bits and 256 more
     CoreRadiusDevice device;
     const unsigned int reach_modes = g0 + (g0 + 4u) * (unsigned int)reach + 8u;
@@ -1356,8 +1356,8 @@ int program_main(int count, char **arguments)
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const backslash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = arguments[1],
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    cfg_name = ((slash != NULL) && ((slash + 1) > cfg_name)) ? (slash + 1) : cfg_name;
-    cfg_name = ((backslash != NULL) && ((backslash + 1) > cfg_name)) ? (backslash + 1) : cfg_name;
+    cfg_name = ((slash != EMBED_NULL) && ((slash + 1) > cfg_name)) ? (slash + 1) : cfg_name;
+    cfg_name = ((backslash != EMBED_NULL) && ((backslash + 1) > cfg_name)) ? (backslash + 1) : cfg_name;
     PlatformText lean;
     core_radius_lean_begun(&lean);
     mmgr_line_put(&lean.line, "-- SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
@@ -1404,7 +1404,7 @@ int program_main(int count, char **arguments)
         scale.k3 = core_radius_over(core_radius_times(core_radius_number(3LL, 1LL), rho_square), inner_square);
         scale.d = sim_rational_difference(half, h);
         scale.a = core_radius_plus(half, h);
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             PlatformText line;
             record_line_begun(&line);
@@ -1445,7 +1445,7 @@ int program_main(int count, char **arguments)
         }
         // a cut's witnesses carry names of their own, beside the whole segment's in one Lean library
         char ellipse[CORE_RADIUS_WITNESS_NAME];
-        VerbaLinea ellipse_line = {ellipse, sizeof(ellipse), 0ULL};
+        VerbaLinea ellipse_line = {ellipse, EMBED_SIZEOF(ellipse), 0ULL};
         mmgr_line_put(&ellipse_line, whole ? "ellipse_" : "cut_ellipse_");
         mmgr_line_decimal(&ellipse_line, index, 1u);
         (void)mmgr_line_finish(&ellipse_line);
@@ -1483,7 +1483,7 @@ int program_main(int count, char **arguments)
                                                         (unsigned int)reach, &reached_proof, principal_reach,
                                                         principal_pieces, &vertex, &s_least, &grown_least);
             principal_all = principal_all && vertex_ok;
-            if (record != NULL)
+            if (record != EMBED_NULL)
             {
                 PlatformText line;
                 record_line_begun(&line);
@@ -1588,11 +1588,11 @@ int program_main(int count, char **arguments)
         record_rational(&line.line, best_ellipse);
         mmgr_line_put(&line.line, ", F_low = ");
         record_rational(&line.line, best_least);
-        const char *const at = mmgr_line_ok(&line.line) ? platform_text_bytes(&line) : NULL;
+        const char *const at = mmgr_line_ok(&line.line) ? platform_text_bytes(&line) : EMBED_NULL;
         mmgr_line_put(&results.line, "  ");
-        mmgr_line_put(&results.line, (at != NULL) ? at : "walls at X: the line passed RECORD_LINE_MAX");
+        mmgr_line_put(&results.line, (at != EMBED_NULL) ? at : "walls at X: the line passed RECORD_LINE_MAX");
         mmgr_line_ch(&results.line, '\n');
-        if (record != NULL)
+        if (record != EMBED_NULL)
         {
             record_line_ended(record, &line);
         }
@@ -1602,9 +1602,9 @@ int program_main(int count, char **arguments)
         }
         // the walls of a medium and the room their sort writes, cells of the temporary tier at the walls' max
         CoreRadiusWall *const walls = (CoreRadiusWall *)platform_cell_taken(
-            2ULL * ((unsigned long long)mach.count + 4ULL) * sizeof(CoreRadiusWall), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        for (unsigned int index = 0u; (walls != NULL) && (index < count_media); index += 1u)
+            2ULL * ((unsigned long long)mach.count + 4ULL) * EMBED_SIZEOF(CoreRadiusWall),
+            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        for (unsigned int index = 0u; (walls != EMBED_NULL) && (index < count_media); index += 1u)
         {
             const unsigned int walls_count =
                 core_radius_walls(viscosity.value[index], best_x, best_least, sound.value[index], spacing.value[index],
@@ -1613,7 +1613,7 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&results.line, "  ");
             mmgr_line_put(&results.line, s_media[index]);
             mmgr_line_put(&results.line, ", the time left before T each wall is passed by:\n");
-            if (record != NULL)
+            if (record != EMBED_NULL)
             {
                 record_line_begun(&line);
                 mmgr_line_put(&line.line, "  ");
@@ -1636,7 +1636,7 @@ int program_main(int count, char **arguments)
                 mmgr_line_put(&results.line, " s, then ");
                 mmgr_line_decimal(&results.line, halves, 1u);
                 mmgr_line_put(&results.line, " halves of the radius to the Planck time\n");
-                if (record != NULL)
+                if (record != EMBED_NULL)
                 {
                     record_line_begun(&line);
                     mmgr_line_put(&line.line, "    ");
@@ -1672,7 +1672,7 @@ int program_main(int count, char **arguments)
                                      ? "  every bound is exact and stored in the build's width\n"
                                      : "  a bound outgrew the build's width: run with a larger SIM_EXACT_LIMBS\n");
     sim_check(&results, conditions_met, "every bound bounded");
-    const int recorded = (record != NULL) && record_close(record);
+    const int recorded = (record != EMBED_NULL) && record_close(record);
     sim_check(&results, recorded, "record written");
     return sim_close(&results, "core radius");
 }

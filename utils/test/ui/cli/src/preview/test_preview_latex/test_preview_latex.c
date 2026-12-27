@@ -42,7 +42,7 @@ static CliPreviewItem item_of(const CliPreviewItems *items, unsigned int at)
 {
     CliPreviewItem item = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+        .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = EMBED_SIZEOF(item)});
     return item;
 }
 
@@ -51,7 +51,7 @@ static CliPreviewBlock block_of(const CliPreviewItems *items, unsigned int at)
 {
     CliPreviewBlock block = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = items->cell, .offset = CLI_PREVIEW_BLOCK_AT(items, at), .dst = &block, .bytes = sizeof(block)});
+        .cell = items->cell, .offset = CLI_PREVIEW_BLOCK_AT(items, at), .dst = &block, .bytes = EMBED_SIZEOF(block)});
     return block;
 }
 
@@ -78,7 +78,7 @@ static unsigned int run_letters(const CliPreviewItems *items, const CliPreviewIt
                                 unsigned int capacity)
 {
     char bytes[256];
-    if (run->length > sizeof(bytes))
+    if (run->length > EMBED_SIZEOF(bytes))
     {
         return 0u;
     }
@@ -121,7 +121,7 @@ static int run_reads(const CliPreviewItems *items, const CliPreviewItem *run, co
                      unsigned long long length, unsigned long long *read_out)
 {
     char letters[256];
-    const unsigned int count = run_letters(items, run, letters, sizeof(letters));
+    const unsigned int count = run_letters(items, run, letters, EMBED_SIZEOF(letters));
     *read_out = count;
     return (count > 0u) && (count <= length) &&
            (memor.cmp(&(MemoriaCfg){.src = letters, .other = text, .bytes = count}) == 0);
@@ -170,7 +170,7 @@ static int run_joined(const CliPreviewItems *items, unsigned int at, const char 
     return read == length;
 }
 
-// how many runs of `items` read `text` whole, and the last of them into `run_out` where that is not NULL
+// how many runs of `items` read `text` whole, and the last of them into `run_out` where that is not EMBED_NULL
 static unsigned int runs_reading(const CliPreviewItems *items, const char *text, CliPreviewItem *run_out)
 {
     unsigned int count = 0u;
@@ -180,7 +180,7 @@ static unsigned int runs_reading(const CliPreviewItems *items, const char *text,
         if (run_joined(items, at, text, &run))
         {
             count += 1u;
-            if (run_out != NULL)
+            if (run_out != EMBED_NULL)
             {
                 *run_out = run;
             }
@@ -199,7 +199,7 @@ static unsigned int items_reading(const CliPreviewItems *items, const char *text
         const CliPreviewItem run = item_of(items, at);
         char letters[256];
         const unsigned int read =
-            (run.type == CLI_PREVIEW_ITEM_TEXT) ? run_letters(items, &run, letters, sizeof(letters)) : 0u;
+            (run.type == CLI_PREVIEW_ITEM_TEXT) ? run_letters(items, &run, letters, EMBED_SIZEOF(letters)) : 0u;
         count += ((read == length) && (memor.cmp(&(MemoriaCfg){.src = letters, .other = text, .bytes = length}) == 0))
                      ? 1u
                      : 0u;
@@ -229,11 +229,11 @@ static void positioned(const char *text, CliPreviewItems *items)
 // the cells of `items` released
 static void released(CliPreviewItems *items)
 {
-    if (items->cell != NULL)
+    if (items->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(items->cell, g_preview_owner);
     }
-    if (items->text_cell != NULL)
+    if (items->text_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(items->text_cell, g_preview_owner);
     }
@@ -256,11 +256,11 @@ void test_a_document_sets_its_heading_display_and_reference_in_blocks_sorted_by_
     positioned(s_text, &items);
     TEST_ASSERT_TRUE(items.blocks >= 3u);
     // the equation's number and the reference to it read alike, and \ref reads the number alone
-    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "(1)", NULL));
-    TEST_ASSERT_TRUE(runs_reading(&items, "1.", NULL) >= 1u);
-    TEST_ASSERT_TRUE(runs_reading(&items, "text", NULL) == 1u);
+    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "(1)", EMBED_NULL));
+    TEST_ASSERT_TRUE(runs_reading(&items, "1.", EMBED_NULL) >= 1u);
+    TEST_ASSERT_TRUE(runs_reading(&items, "text", EMBED_NULL) == 1u);
     // the preamble sets nothing
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "article", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "article", EMBED_NULL));
     // the fraction draws its bar
     TEST_ASSERT_TRUE(items_of(&items, CLI_PREVIEW_ITEM_RULE) >= 1u);
     int top = -1;
@@ -333,9 +333,9 @@ void test_a_macro_of_the_text_expands_where_it_is_used(void)
     CliPreviewItems items;
     positioned(s_text, &items);
     // the double struck capital R stands in its letterlike place
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x84\x9d", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x84\x9d", EMBED_NULL));
     // the definitions themselves set nothing
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "newcommand", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "newcommand", EMBED_NULL));
     released(&items);
 }
 
@@ -356,9 +356,9 @@ void test_lists_label_each_item_and_a_table_rules_its_rows(void)
                                  "\\end{tabular}\n";
     CliPreviewItems items;
     positioned(s_text, &items);
-    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "\xe2\x80\xa2", NULL));
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "1.", NULL));
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2.", NULL));
+    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "\xe2\x80\xa2", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "1.", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2.", EMBED_NULL));
     CliPreviewItem label = {0};
     CliPreviewItem text = {0};
     (void)runs_reading(&items, "1.", &label);
@@ -380,8 +380,8 @@ void test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_bot
     CliPreviewItems items;
     positioned(s_text, &items);
     // a thick space parts each relation from the cells on both sides. No run thus joins them
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "a=", NULL));
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "=b", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "a=", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "=b", EMBED_NULL));
     CliPreviewItem equals = {0};
     CliPreviewItem less = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "=", &equals));
@@ -401,7 +401,7 @@ void test_implies_sets_the_long_double_arrow_as_a_relation(void)
     // the math italic p, then the long double arrows
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x9d", &before));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x9f\xb9", &arrow));
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x9f\xb8", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x9f\xb8", EMBED_NULL));
     // amsmath sets \implies as \;\Longrightarrow\;, a thick space and the relation's own thick space on each side
     TEST_ASSERT_TRUE(arrow.x - (before.x + before.width) >= 80);
     released(&items);
@@ -450,7 +450,7 @@ void test_a_command_the_layout_does_not_know_shows_in_the_signal(void)
         signals += ((item.type == CLI_PREVIEW_ITEM_TEXT) && (item.role == CLI_PREVIEW_ROLE_SIGNAL)) ? 1u : 0u;
     }
     TEST_ASSERT_EQUAL_UINT(1u, signals);
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "A", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "A", EMBED_NULL));
     released(&items);
 }
 
@@ -504,7 +504,7 @@ void test_the_words_of_a_last_line_stand_a_space_of_the_face_apart(void)
     {
         CliPreviewItem word = {0};
         char shown[64];
-        VerbaLinea line = {.out = shown, .capacity = sizeof(shown)};
+        VerbaLinea line = {.out = shown, .capacity = EMBED_SIZEOF(shown)};
         mmgr_line_put(&line, "the word ");
         mmgr_line_put(&line, s_words[at]);
         (void)mmgr_line_finish(&line);
@@ -632,7 +632,7 @@ void test_input_and_include_read_their_files_from_the_folder_at_the_line_of_thei
     TEST_ASSERT_EQUAL_UINT(6u, line_reading(&items, "Delta"));
     TEST_ASSERT_EQUAL_UINT(8u, line_reading(&items, "Last"));
     TEST_ASSERT_EQUAL_UINT(10u, line_reading(&items, "No"));
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "Yes", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "Yes", EMBED_NULL));
     // \include sets its file on a page of its own
     TEST_ASSERT_EQUAL_UINT(3u, items.pages);
     released(&items);
@@ -642,7 +642,7 @@ void test_input_and_include_read_their_files_from_the_folder_at_the_line_of_thei
 static unsigned int paper_signals(const char *folder)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, "/main.tex");
     unsigned long long size = 0ULL;
@@ -668,7 +668,7 @@ static unsigned int paper_signals(const char *folder)
             continue;
         }
         char shown[PATH_MAX_LEN];
-        VerbaLinea said = {shown, sizeof(shown), 0ULL};
+        VerbaLinea said = {shown, EMBED_SIZEOF(shown), 0ULL};
         mmgr_line_put(&said, folder);
         mmgr_line_put(&said, " line ");
         mmgr_line_decimal(&said, run.line + 1u, 1u);
@@ -684,7 +684,7 @@ static unsigned int paper_signals(const char *folder)
         signals += 1u;
     }
     char pages[PATH_MAX_LEN];
-    VerbaLinea counted = {pages, sizeof(pages), 0ULL};
+    VerbaLinea counted = {pages, EMBED_SIZEOF(pages), 0ULL};
     mmgr_line_put(&counted, folder);
     mmgr_line_put(&counted, " pages ");
     mmgr_line_decimal(&counted, items.pages, 1u);
@@ -778,7 +778,7 @@ void test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_it
     CliPreviewItems items;
     positioned(s_text, &items);
     TEST_ASSERT_EQUAL_UINT(2u, items.pages);
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2", EMBED_NULL));
     // The footnote ends less than a line above the foot of the first page's text block, under every line of the text
     // on that page. The lines that the page cannot hold go to the second page, whose text block starts a page and a
     // gap down
@@ -832,9 +832,9 @@ void test_a_longtable_repeats_its_head_on_each_page_and_wraps_its_paragraph_cell
     // Sixty rows of 12pt do not fit the 550pt text block. Each page starts with the head, and the foot closes each page
     // but the last
     TEST_ASSERT_EQUAL_UINT(2u, items.pages);
-    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "Name", NULL));
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "continued", NULL));
-    TEST_ASSERT_EQUAL_UINT(60u, runs_reading(&items, "Key", NULL));
+    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "Name", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "continued", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(60u, runs_reading(&items, "Key", EMBED_NULL));
     // with \LTleft at 0pt and @{} at the left edge, the first column starts at the left of the measure
     CliPreviewItem name = {0};
     (void)runs_reading(&items, "Name", &name);
@@ -865,16 +865,17 @@ void test_a_longtable_repeats_its_head_on_each_page_and_wraps_its_paragraph_cell
 #define BOOKTABS_ROWS 64u
 static void booktabs_written(char *text, unsigned int rows)
 {
-    unsigned long long at = sizeof(BOOKTABS_HEAD) - 1u;
+    unsigned long long at = EMBED_SIZEOF(BOOKTABS_HEAD) - 1u;
     memor.cpy(&(MemoriaCfg){.dst = text, .src = BOOKTABS_HEAD, .bytes = at});
     for (unsigned int row = 0u; (row < rows) && (row < BOOKTABS_ROWS); row += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = text + at, .src = TABLE_ROW, .bytes = sizeof(TABLE_ROW) - 1u});
-        at += sizeof(TABLE_ROW) - 1u;
+        memor.cpy(&(MemoriaCfg){.dst = text + at, .src = TABLE_ROW, .bytes = EMBED_SIZEOF(TABLE_ROW) - 1u});
+        at += EMBED_SIZEOF(TABLE_ROW) - 1u;
     }
-    memor.cpy(&(MemoriaCfg){.dst = text + at, .src = BOOKTABS_FOOT, .bytes = sizeof(BOOKTABS_FOOT)});
+    memor.cpy(&(MemoriaCfg){.dst = text + at, .src = BOOKTABS_FOOT, .bytes = EMBED_SIZEOF(BOOKTABS_FOOT)});
 }
-#define BOOKTABS_BYTES (sizeof(BOOKTABS_HEAD) + (BOOKTABS_ROWS * (sizeof(TABLE_ROW) - 1u)) + sizeof(BOOKTABS_FOOT))
+#define BOOKTABS_BYTES                                                                                                 \
+    (EMBED_SIZEOF(BOOKTABS_HEAD) + (BOOKTABS_ROWS * (EMBED_SIZEOF(TABLE_ROW) - 1u)) + EMBED_SIZEOF(BOOKTABS_FOOT))
 
 void test_the_bottom_rule_of_a_long_table_stays_on_the_page_of_its_last_row(void)
 {
@@ -904,7 +905,7 @@ void test_the_bottom_rule_of_a_long_table_stays_on_the_page_of_its_last_row(void
             last_row =
                 (run_joined(&items, at, "Key", &row) && (baseline_of(&row) > last_row)) ? baseline_of(&row) : last_row;
         }
-        TEST_ASSERT_EQUAL_UINT(rows, runs_reading(&items, "Key", NULL));
+        TEST_ASSERT_EQUAL_UINT(rows, runs_reading(&items, "Key", EMBED_NULL));
         TEST_ASSERT_EQUAL_INT(last_row / PAGE_PITCH, last_rule / PAGE_PITCH);
         released(&items);
     }
@@ -1183,14 +1184,14 @@ void test_a_tall_delimiter_is_built_of_its_pieces_and_a_big_one_takes_a_larger_s
     CliPreviewItem bottom = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9b", &top));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9d", &bottom));
-    TEST_ASSERT_TRUE(runs_reading(&items, "\xe2\x8e\x9c", NULL) >= 1u);
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9e", NULL));
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\xa0", NULL));
+    TEST_ASSERT_TRUE(runs_reading(&items, "\xe2\x8e\x9c", EMBED_NULL) >= 1u);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9e", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\xa0", EMBED_NULL));
     TEST_ASSERT_INT_WITHIN(10, top.x, bottom.x);
     TEST_ASSERT_TRUE(baseline_of(&top) < baseline_of(&bottom));
     // a parenthesis of the text keeps its own glyph, and \Big takes a size of its own
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "(\xf0\x9d\x91\xa5)", NULL));
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "(\xf0\x9d\x91\xa6)", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "(\xf0\x9d\x91\xa5)", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "(\xf0\x9d\x91\xa6)", EMBED_NULL));
     released(&items);
 }
 
@@ -1320,7 +1321,7 @@ void test_the_plugin_names_the_faces_and_they_stay_while_it_names_the_same(void)
     const unsigned int changes = latex_faces_changes();
     const char *const math = latex_file_path(LATEX_FILE_MATH);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = math, .cap = PATH_MAX_LEN});
-    const unsigned long long ending = sizeof(LATEX_MATH_FACE_PATH) - 1ULL;
+    const unsigned long long ending = EMBED_SIZEOF(LATEX_MATH_FACE_PATH) - 1ULL;
     TEST_ASSERT_TRUE(length > ending);
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = math + (length - ending),
                                                      .other = LATEX_MATH_FACE_PATH,
@@ -1387,7 +1388,7 @@ void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(vo
 static void page_foot_measured(const char *options, const char *foot, int *text_out, int *note_out)
 {
     char text[8192];
-    VerbaLinea line = {.out = text, .capacity = sizeof(text)};
+    VerbaLinea line = {.out = text, .capacity = EMBED_SIZEOF(text)};
     mmgr_line_put(&line, "\\documentclass[");
     mmgr_line_put(&line, options);
     mmgr_line_put(&line, "]{article}\n\\setlength{\\textheight}{505pt}\n");
@@ -1486,7 +1487,7 @@ void test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration(vo
 static unsigned int lines_ending(const char *width, const char *text, const char *ending)
 {
     char whole[2048];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass{article}\n\\setlength{\\textwidth}{");
     mmgr_line_put(&line, width);
     mmgr_line_put(&line, "}\n\\begin{document}\n\\noindent ");
@@ -1526,7 +1527,7 @@ static unsigned int widths_ending(const char *text, const char *ending)
     static const char *const s_widths[] = {"54pt", "58pt", "62pt", "66pt", "70pt",  "74pt",  "78pt",  "82pt",
                                            "86pt", "90pt", "94pt", "98pt", "102pt", "106pt", "110pt", "114pt"};
     unsigned int count = 0u;
-    for (unsigned int at = 0u; at < sizeof(s_widths) / sizeof(s_widths[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_widths) / EMBED_SIZEOF(s_widths[0]); at += 1u)
     {
         count += (lines_ending(s_widths[at], text, ending) != 0u) ? 1u : 0u;
     }
@@ -1562,7 +1563,7 @@ static int list_rows_apart(const char *options, const char *upper, const char *l
         "Delta\n\\begin{itemize}\n\\item Echo\n\\item Foxtrot\n\\end{itemize}\n\\end{itemize}\n"
         "\\item Golf\n\\end{itemize}\n\nAfter\n\\end{document}\n";
     char whole[2048];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass");
     mmgr_line_put(&line, options);
     mmgr_line_put(&line, "\n");
@@ -1619,7 +1620,7 @@ void test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone(voi
 static int table_head_apart(const char *packages)
 {
     char whole[1024];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass{article}\n");
     mmgr_line_put(&line, packages);
     mmgr_line_put(&line, "\\begin{document}\n\\begin{tabular}{ll}\n\\toprule\nName & Meaning \\\\\n\\midrule\n"
@@ -1702,16 +1703,17 @@ void test_a_title_with_no_date_takes_the_date_of_the_clock(void)
     PlatformCalendar now = {0};
     TEST_ASSERT_TRUE(platform_calendar_read(&now) != 0);
     char year[8];
-    VerbaLinea line = {.out = year, .capacity = sizeof(year)};
+    VerbaLinea line = {.out = year, .capacity = EMBED_SIZEOF(year)};
     mmgr_line_decimal(&line, now.year, 1u);
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
     static const char *const s_dates[3] = {"", "\\date{\\today}\n", "\\date{}\n"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         char whole[256];
-        line = (VerbaLinea){.out = whole, .capacity = sizeof(whole)};
+        line = (VerbaLinea){.out = whole, .capacity = EMBED_SIZEOF(whole)};
         const unsigned long long before =
-            (unsigned long long)(cellul.chr(&(CatenaFinitaCfg){.src = s_text, .cap = sizeof(s_text), .byte = '%'}) -
+            (unsigned long long)(cellul.chr(
+                                     &(CatenaFinitaCfg){.src = s_text, .cap = EMBED_SIZEOF(s_text), .byte = '%'}) -
                                  s_text);
         (void)mmgr_line_put_n(&line, s_text, before);
         mmgr_line_put(&line, s_dates[at]);
@@ -1719,7 +1721,7 @@ void test_a_title_with_no_date_takes_the_date_of_the_clock(void)
         TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
         CliPreviewItems items;
         positioned(whole, &items);
-        TEST_ASSERT_EQUAL_UINT((at < 2u) ? 1u : 0u, runs_reading(&items, year, NULL));
+        TEST_ASSERT_EQUAL_UINT((at < 2u) ? 1u : 0u, runs_reading(&items, year, EMBED_NULL));
         released(&items);
     }
 }
@@ -1729,7 +1731,7 @@ void test_a_title_with_no_date_takes_the_date_of_the_clock(void)
 static int letters_apart(const char *command, unsigned int *advance_out)
 {
     char whole[512];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line,
                   "\\documentclass{article}\n\\usepackage{classicthesis}\n\\pagestyle{empty}\n\\begin{document}\n");
     mmgr_line_put(&line, command);
@@ -1792,7 +1794,7 @@ void test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_ow
 static int thesis_number_at(const char *name, int edge, unsigned int *ink_out)
 {
     char whole[512];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass{");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "}\n\\usepackage{classicthesis}\n\\areaset{300pt}{500pt}\n\\begin{document}\n"
@@ -1826,10 +1828,10 @@ void test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph(void)
     static const char *const s_widths[] = {"100pt", "106pt", "112pt", "118pt", "124pt", "130pt", "136pt", "142pt",
                                            "148pt", "154pt", "160pt", "166pt", "172pt", "178pt", "184pt", "190pt"};
     unsigned int lines = 0u;
-    for (unsigned int at = 0u; at < sizeof(s_widths) / sizeof(s_widths[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_widths) / EMBED_SIZEOF(s_widths[0]); at += 1u)
     {
         char whole[512];
-        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
         mmgr_line_put(&line, "\\documentclass{article}\n\\setlength{\\textwidth}{");
         mmgr_line_put(&line, s_widths[at]);
         mmgr_line_put(&line, "}\n\\begin{document}\n\\tableofcontents\n\\newpage\n"
@@ -1837,8 +1839,8 @@ void test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph(void)
         TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
         CliPreviewItems items;
         positioned(whole, &items);
-        TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "(R8)", NULL));
-        lines += (runs_reading(&items, ".", NULL) != 0u) ? 1u : 0u;
+        TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "(R8)", EMBED_NULL));
+        lines += (runs_reading(&items, ".", EMBED_NULL) != 0u) ? 1u : 0u;
         released(&items);
     }
     TEST_ASSERT_TRUE(lines > 0u);
@@ -1854,18 +1856,18 @@ void test_a_text_sets_its_monospace_in_the_family_that_it_names(void)
     released(&items);
     const char *const named = latex_file_path(LATEX_FILE_CODE);
     const int there =
-        cellul.find(&(CatenaFinitaCfg){.src = named, .cap = 1024u, .other = "DejaVuSansMono.ttf"}) != NULL;
+        cellul.find(&(CatenaFinitaCfg){.src = named, .cap = 1024u, .other = "DejaVuSansMono.ttf"}) != EMBED_NULL;
     char kept[1024];
-    memor.cpy(&(MemoriaCfg){.dst = kept, .src = named, .bytes = sizeof(kept)});
-    kept[sizeof(kept) - 1u] = '\0';
+    memor.cpy(&(MemoriaCfg){.dst = kept, .src = named, .bytes = EMBED_SIZEOF(kept)});
+    kept[EMBED_SIZEOF(kept) - 1u] = '\0';
     // a name that no file has leaves the family of the plugin, and a text that names none has it too
     positioned("\\documentclass{article}\n\\usepackage{fontspec}\n\\setmonofont{NoSuchFamily}[Extension=.ttf]\n"
                "\\begin{document}\n\\texttt{Mono}\n\\end{document}\n",
                &items);
     released(&items);
     char absent[1024];
-    memor.cpy(&(MemoriaCfg){.dst = absent, .src = latex_file_path(LATEX_FILE_CODE), .bytes = sizeof(absent)});
-    absent[sizeof(absent) - 1u] = '\0';
+    memor.cpy(&(MemoriaCfg){.dst = absent, .src = latex_file_path(LATEX_FILE_CODE), .bytes = EMBED_SIZEOF(absent)});
+    absent[EMBED_SIZEOF(absent) - 1u] = '\0';
     positioned("\\documentclass{article}\n\\begin{document}\n\\texttt{Mono}\n\\end{document}\n", &items);
     released(&items);
     TEST_ASSERT_EQUAL_STRING(absent, latex_file_path(LATEX_FILE_CODE));
@@ -1883,10 +1885,10 @@ void test_a_long_table_keeps_its_head_and_its_first_row_on_one_page(void)
     static const char *const s_spaces[] = {"464pt", "468pt", "472pt", "476pt", "480pt", "484pt",
                                            "488pt", "492pt", "496pt", "500pt", "504pt", "508pt"};
     unsigned int pages = 0u;
-    for (unsigned int at = 0u; at < sizeof(s_spaces) / sizeof(s_spaces[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_spaces) / EMBED_SIZEOF(s_spaces[0]); at += 1u)
     {
         char whole[512];
-        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
         mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{booktabs,longtable}\n\\begin{document}\nTop\n\n"
                              "\\vspace{");
         mmgr_line_put(&line, s_spaces[at]);
@@ -1921,7 +1923,7 @@ void test_a_length_keeps_the_decimals_of_its_number(void)
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         char whole[256];
-        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
         mmgr_line_put(&line, "\\documentclass{article}\n\\begin{document}\n\\noindent\\hspace*{");
         mmgr_line_put(&line, s_shares[at]);
         mmgr_line_put(&line, "\\linewidth}Word\n\\end{document}\n");
@@ -1944,7 +1946,7 @@ static unsigned int lines_kept(const char *space)
     for (unsigned int above = 480u; above < 550u; above += 2u)
     {
         char whole[512];
-        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
         mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{longtable}\n\\setlength{\\LTpre}{");
         mmgr_line_put(&line, space);
         mmgr_line_put(&line, "}\n\\setlength{\\LTpost}{");
@@ -1981,7 +1983,7 @@ static unsigned int paragraphs_parted(const char *penalty)
     for (unsigned int above = 480u; above < 550u; above += 2u)
     {
         char whole[1024];
-        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
         mmgr_line_put(&line, "\\documentclass{article}\n\\setlength{\\textwidth}{60pt}\n\\clubpenalty=0\n"
                              "\\widowpenalty=0\n\\brokenpenalty=");
         mmgr_line_put(&line, penalty);
@@ -2012,7 +2014,7 @@ void test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it(void)
 static long long cell_places(unsigned int width, const char *before)
 {
     char whole[1024];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass{article}\n\\begin{document}\n\\begin{tabular}{>{");
     mmgr_line_put(&line, before);
     mmgr_line_put(&line, "}p{");
@@ -2052,7 +2054,7 @@ void test_a_cell_of_a_fixed_width_breaks_its_lines_as_sloppy_does(void)
 static void line_ends(const char *package, int *capital, int *small, int *end)
 {
     char whole[2048];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass{article}\n");
     mmgr_line_put(&line, package);
     mmgr_line_put(&line, "\n\\begin{document}\n\\noindent Tall\n\n\\noindent hall\n\n\\noindent");
@@ -2172,7 +2174,7 @@ void test_a_line_end_under_centering_ends_its_paragraph(void)
 static unsigned int pictures_of(const char *folder, const char *name, const char *options, CliPreviewItem *picture)
 {
     char whole[512];
-    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    VerbaLinea line = {.out = whole, .capacity = EMBED_SIZEOF(whole)};
     mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics");
     mmgr_line_put(&line, options);
     mmgr_line_put(&line, "{");
@@ -2213,7 +2215,7 @@ void test_a_graphic_goes_into_its_line_as_one_box(void)
                                  "\\includegraphics[width=80pt,height=30pt]{absent}\n\\end{document}\n";
     CliPreviewItems items = {0};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = s_text,
-                                        .length = sizeof(s_text) - 1u,
+                                        .length = EMBED_SIZEOF(s_text) - 1u,
                                         .folder = "../../theory/theory/cryptography/twiddle_constants", .plugin = "tex",
                                         .items = &items));
     CliPreviewItem picture[3] = {0};
@@ -2348,7 +2350,7 @@ void test_a_colorbox_draws_its_ground_under_its_text(void)
         run_at = ((item.type == CLI_PREVIEW_ITEM_TEXT) && (item.x == run.x) && (item.y == run.y)) ? at : run_at;
     }
     TEST_ASSERT_TRUE(ground_at < run_at);
-    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "yellow", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "yellow", EMBED_NULL));
     released(&items);
 }
 
@@ -2387,6 +2389,6 @@ void test_a_tikz_arrow_has_one_tip_at_the_end_of_its_path(void)
     // one line, a line in two parts and the line back, then the three sides of the tip
     TEST_ASSERT_EQUAL_UINT(7u, items_of(&items, CLI_PREVIEW_ITEM_SEGMENT));
     TEST_ASSERT_INT_WITHIN(1, 5691, item_typed(&items, CLI_PREVIEW_ITEM_SEGMENT, 0u).width);
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "east", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "east", EMBED_NULL));
     released(&items);
 }

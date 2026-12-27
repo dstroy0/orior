@@ -94,7 +94,7 @@ static void check_verdict(const char *name, unsigned int instructions, unsigned 
     check_verdict_allot(name, instructions, 0u, wanted);
 }
 
-// the first form of the machine whose operation is `operation`, or NULL
+// the first form of the machine whose operation is `operation`, or EMBED_NULL
 static const SassForm *check_form(const char *operation)
 {
     for (unsigned int at = 0u; at < s_machine.forms; at += 1u)
@@ -105,10 +105,10 @@ static const SassForm *check_form(const char *operation)
             return &s_machine.form[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// the first form of the machine whose relation, as the part answered it, is `relation`, or NULL
+// the first form of the machine whose relation, as the part answered it, is `relation`, or EMBED_NULL
 static const SassForm *check_form_related(const char *relation)
 {
     for (unsigned int at = 0u; at < s_machine.forms; at += 1u)
@@ -119,10 +119,10 @@ static const SassForm *check_form_related(const char *relation)
             return &s_machine.form[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// the form of the machine seen as the instruction `text`, or NULL
+// the form of the machine seen as the instruction `text`, or EMBED_NULL
 static const SassForm *check_form_seen(const char *text)
 {
     for (unsigned int at = 0u; at < s_machine.forms; at += 1u)
@@ -133,7 +133,7 @@ static const SassForm *check_form_seen(const char *text)
             return &s_machine.form[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // `low` with its guard set to PT, the predicate always true: three bits of its number at 12 and the negation at 15
@@ -163,7 +163,7 @@ static int check_ungated(const SassForm *form, unsigned long long *low)
     for (unsigned int bit = 12u; bit < 64u; bit += 1u)
     {
         const unsigned long long turned = form->low ^ (1ULL << bit);
-        if (!sass_encoding_read(&s_machine, turned, check_safe_high(form->high), 0ULL, text, sizeof(text)))
+        if (!sass_encoding_read(&s_machine, turned, check_safe_high(form->high), 0ULL, text, EMBED_SIZEOF(text)))
         {
             *low = turned;
             return 1;
@@ -177,8 +177,8 @@ static int check_ungated(const SassForm *form, unsigned long long *low)
 static void check_branch(long long distance, unsigned long long *low, unsigned long long *high)
 {
     const SassForm *const learned = check_form_related(CUBIN_BRANCH_RELATION);
-    const unsigned long long form_low = (learned != NULL) ? learned->low : CUBIN_BRANCH_STICK_LOW;
-    const unsigned long long form_high = (learned != NULL) ? learned->high : CUBIN_BRANCH_STICK_HIGH;
+    const unsigned long long form_low = (learned != EMBED_NULL) ? learned->low : CUBIN_BRANCH_STICK_LOW;
+    const unsigned long long form_high = (learned != EMBED_NULL) ? learned->high : CUBIN_BRANCH_STICK_HIGH;
     // Explicit cast takes the signed count of steps as its bits, two's complement, kept to the width of the field
     const unsigned long long steps =
         (unsigned long long)(distance / SASS_BRANCH_STEP) & ((1ULL << SASS_BRANCH_BITS) - 1ULL);
@@ -234,7 +234,7 @@ static void check_cases(void)
     const SassForm *const exit = check_form("EXIT");
     // the add that the part answered, a result of fixed time
     const SassForm *const straight = check_form_related("ladder.add");
-    if ((exit == NULL) || (straight == NULL))
+    if ((exit == EMBED_NULL) || (straight == EMBED_NULL))
     {
         s_checks += 1u;
         s_failed += 1u;
@@ -257,7 +257,7 @@ static void check_cases(void)
     check_instruction(0u, exit_low & ~0xf000ULL, exit_high);
     check_verdict("an EXIT under @P0 and nothing after it", 1u, CUBIN_SAFE_EXIT);
     const SassForm *const never = check_form_seen("@P0 EXIT !PT");
-    if (never != NULL)
+    if (never != EMBED_NULL)
     {
         check_instruction(0u, check_unguarded(never->low), check_safe_high(never->high));
         check_verdict("EXIT !PT, which no thread takes", 1u, CUBIN_SAFE_EXIT);
@@ -313,11 +313,11 @@ static void check_cases(void)
 static void check_registers(void)
 {
     static const unsigned int fields[4] = {16u, 24u, 32u, 64u};
-    const SassForm *form = NULL;
+    const SassForm *form = EMBED_NULL;
     unsigned int field = 0u;
-    for (unsigned int at = 0u; (form == NULL) && (at < s_machine.forms); at += 1u)
+    for (unsigned int at = 0u; (form == EMBED_NULL) && (at < s_machine.forms); at += 1u)
     {
-        for (unsigned int run = 0u; (form == NULL) && (run < s_machine.form[at].runs); run += 1u)
+        for (unsigned int run = 0u; (form == EMBED_NULL) && (run < s_machine.form[at].runs); run += 1u)
         {
             const unsigned int operand = s_machine.form[at].run[run].operand;
             const unsigned int first = s_machine.form[at].run[run].first;
@@ -335,7 +335,7 @@ static void check_registers(void)
             }
         }
     }
-    if (form == NULL)
+    if (form == EMBED_NULL)
     {
         s_checks += 1u;
         {
@@ -368,7 +368,7 @@ static void check_lates(void)
 {
     const SassForm *const exit = check_form("EXIT");
     const SassForm *const load = check_form("LD.64");
-    if ((exit == NULL) || (load == NULL))
+    if ((exit == EMBED_NULL) || (load == EMBED_NULL))
     {
         return;
     }
@@ -379,7 +379,7 @@ static void check_lates(void)
     // The cases set the late answers of their own. The answers that the machine file gives go back after them
     const unsigned int lates = s_machine.lates;
     char first[SASS_MACHINE_TOKEN];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = s_machine.late[0], .bytes = sizeof(first));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = s_machine.late[0], .bytes = EMBED_SIZEOF(first));
     s_machine.lates = 0u;
     check_instruction(0u, load->low, unbarred);
     check_instruction(1u, exit_low, exit_high);
@@ -391,7 +391,7 @@ static void check_lates(void)
     check_verdict("an LD.64 with no write barrier, answered late", 2u, CUBIN_SAFE_LATE);
     check_instruction(0u, load->low, barred);
     check_verdict("an LD.64 setting write barrier 0, answered late", 2u, CUBIN_SAFE);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_machine.late[0], .src = first, .bytes = sizeof(first));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_machine.late[0], .src = first, .bytes = EMBED_SIZEOF(first));
     s_machine.lates = lates;
 }
 
@@ -421,8 +421,9 @@ int program_main(int count, char **words)
     for (int at = 2; at < count; at += 1)
     {
         PlatformFile *const file = platform_file_open(words[at], "rb");
-        const embed_word size = (file != NULL) ? platform_file_read_items(s_image, 1u, sizeof(s_image), file) : 0u;
-        if (file != NULL)
+        const embed_word size =
+            (file != EMBED_NULL) ? platform_file_read_items(s_image, 1u, EMBED_SIZEOF(s_image), file) : 0u;
+        if (file != EMBED_NULL)
         {
             platform_file_close(file);
         }

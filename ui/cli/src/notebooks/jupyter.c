@@ -151,7 +151,7 @@ void jupyter_free(const JupyterErrMsgKernelFileCfg *args)
     ((unsigned long long)KERNEL_CONTENT + (3ULL * KERNEL_REPLY_CAPACITY) + KERNEL_IOPUB_CAPACITY +                     \
      (2ULL * KERNEL_LINE * 8ULL))
 
-// a free kernel place taken, referenced once and made empty: the kernel, or NULL where every place is in use. The
+// a free kernel place taken, referenced once and made empty: the kernel, or EMBED_NULL where every place is in use. The
 // places and their wire buffers stay fixed, outside the pool, where they punch no hole in the persistent tier
 static JupyterKernel *jupyter_position_alloc_run(void)
 {
@@ -165,7 +165,7 @@ static JupyterKernel *jupyter_position_alloc_run(void)
     }
     if (place == KERNELS_MAX)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     JupyterKernel *const kernel = &s_kernels[place];
     kernel->content = s_kernel_bytes[place];
@@ -179,7 +179,7 @@ static JupyterKernel *jupyter_position_alloc_run(void)
     kernel->refs = 1u;
     kernel->ended = 0;
     kernel->code = 0LL;
-    memor.set(&(MemoriaCfg){.dst = &kernel->spawned, .val = 0, .bytes = sizeof(kernel->spawned)});
+    memor.set(&(MemoriaCfg){.dst = &kernel->spawned, .val = 0, .bytes = EMBED_SIZEOF(kernel->spawned)});
     kernel->shell.handle = 0ULL;
     kernel->control.handle = 0ULL;
     kernel->iopub.handle = 0ULL;
@@ -187,7 +187,7 @@ static JupyterKernel *jupyter_position_alloc_run(void)
     kernel->shell_queue = mmgr_line_over(s_shell_queue[place], KERNEL_QUEUE_CAPACITY);
     kernel->shell_queue_from = 0ULL;
     kernel->wake = (Wake)WAKE_INIT;
-    memor.set(&(MemoriaCfg){.dst = kernel->waiters, .val = 0, .bytes = sizeof(kernel->waiters)});
+    memor.set(&(MemoriaCfg){.dst = kernel->waiters, .val = 0, .bytes = EMBED_SIZEOF(kernel->waiters)});
     EMBED_ATOMIC_STORE(&kernel->read_state, 0u);
     kernel->listening = 0;
     kernel->debug_port = 0u;
@@ -212,7 +212,7 @@ static void jupyter_position_alloc_job(void *context)
 
 static JupyterKernel *jupyter_position_alloc(void)
 {
-    CliKernelsJobJupyterPositionAlloc call = {NULL};
+    CliKernelsJobJupyterPositionAlloc call = {EMBED_NULL};
     kernel_run(jupyter_position_alloc_job, &call);
     return call.result;
 }
@@ -234,7 +234,7 @@ static int jupyter_connected_while(const JupyterCtx *args)
     for (;;)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea refused = {why, sizeof(why), 0ULL};
+        VerbaLinea refused = {why, EMBED_SIZEOF(why), 0ULL};
         if (EMBED_CALL(zmtp_socket_host.connect, ZmtpSocketHostCfg, .socket_out = socket, .host = "127.0.0.1",
                        .port = port, .type = type, .err_msg = &refused))
         {
@@ -254,7 +254,7 @@ static int jupyter_connected_while(const JupyterCtx *args)
         if (ended)
         {
             char status[NAME_MAX_LEN];
-            VerbaLinea status_line = {status, sizeof(status), 0ULL};
+            VerbaLinea status_line = {status, EMBED_SIZEOF(status), 0ULL};
             EMBED_CALL(jupyter_status_write, JupyterCtx, .err_msg = &status_line, .code = code);
             (void)mmgr_line_finish(&status_line);
             command_line_message_put(&(MessageCfg){.id = "jupyter.kernel-exited-at-start",
@@ -298,7 +298,7 @@ EMBED_INLINE void jupyter_replace(const JupyterCtx *args)
 EMBED_INLINE void jupyter_program(const JupyterCtx *args)
 {
     const char *const given = args->text;
-    int python = cellul.starts(&(CatenaFinitaCfg){.src = given, .other = "python", .cap = sizeof("python")});
+    int python = cellul.starts(&(CatenaFinitaCfg){.src = given, .other = "python", .cap = EMBED_SIZEOF("python")});
     // every byte after the name a digit or a point
     python =
         python &&
@@ -346,7 +346,7 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     const KernelSpec *const spec = &kernel->spec;
     char temporary[PATH_MAX_LEN];
     char name[96];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, "orior-kernel-");
     mmgr_line_decimal(&name_line, process_own(), 1u);
     mmgr_line_ch(&name_line, '-');
@@ -356,7 +356,7 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = kernel->connection);
     char info[1024];
-    VerbaLinea line = {info, sizeof(info), 0ULL};
+    VerbaLinea line = {info, EMBED_SIZEOF(info), 0ULL};
     static const char *const keys[5] = {
         "{\"shell_port\":", ",\"iopub_port\":", ",\"stdin_port\":", ",\"control_port\":", ",\"hb_port\":"};
     for (unsigned int at = 0u; at < 5u; at += 1u)
@@ -392,17 +392,17 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
             jupyter_replace, JupyterCtx,
             .text = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->argv[at]),
             .name = "{connection_file}", .value = kernel->connection, .out = cell->named,
-            .capacity = sizeof(cell->named));
+            .capacity = EMBED_SIZEOF(cell->named));
         EMBED_CALL(jupyter_replace, JupyterCtx, .text = cell->named, .name = "{resource_dir}",
                    .value =
                        EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->folder),
-                   .out = cell->word, .capacity = sizeof(cell->word));
+                   .out = cell->word, .capacity = EMBED_SIZEOF(cell->word));
         if (at == 0u)
         {
             EMBED_CALL(jupyter_program, JupyterCtx, .text = cell->word,
                        .folder = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
                                             .at = spec->folder),
-                       .out = cell->program, .capacity = sizeof(cell->program));
+                       .out = cell->program, .capacity = EMBED_SIZEOF(cell->program));
         }
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &kernel->words,
                    .word_text = (at == 0u) ? cell->program : cell->word);
@@ -447,13 +447,14 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
 // step runs with. Its output and its errors read as the log channel: 1, or 0 with why given
 EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
 {
-    CliJupyterProcessStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_notebook_owner);
-    if (cell == NULL)
+    CliJupyterProcessStartCell *const cell =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_notebook_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = jupyter_process_start_with(args, cell);
     g_platform_guard->buf_release(cell, g_notebook_owner);
     return done;
@@ -467,7 +468,7 @@ EMBED_INLINE int jupyter_ports_read(const JupyterCtx *args)
     static const char *const s_keys[5] = {"shell_port", "iopub_port", "stdin_port", "control_port", "hb_port"};
     while (clock_milliseconds() < args->until)
     {
-        Reply file = {NULL, 0ULL};
+        Reply file = {EMBED_NULL, 0ULL};
         unsigned int read = 0u;
         if (EMBED_CALL(reply_path.read, ReplyPathCfg, .path = args->kernel->connection, .reply_out = &file))
         {
@@ -554,19 +555,19 @@ JupyterKernel *jupyter_start(const JupyterSpecCfg *args)
                                                .names = (const char *const[]){"kernel", "command"},
                                                .values = (const char *const[]){kernel, install},
                                                .count = 2u});
-        return NULL;
+        return EMBED_NULL;
     }
     // the kernel binds ports that it chooses itself, each written 0 in its connection file. Then it writes the file
     // again with the ports it bound, which the code reads back from it. Thus the code probes no port and lets none go
     // for another process to take
     unsigned int ports[5] = {0u, 0u, 0u, 0u, 0u};
     JupyterKernel *const kernel = jupyter_position_alloc();
-    if (kernel == NULL)
+    if (kernel == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("jupyter.no-more-kernels-run"));
-        return NULL;
+        return EMBED_NULL;
     }
-    memor.cpy(&(MemoriaCfg){.dst = &kernel->spec, .src = args->spec_read, .bytes = sizeof(kernel->spec)});
+    memor.cpy(&(MemoriaCfg){.dst = &kernel->spec, .src = args->spec_read, .bytes = EMBED_SIZEOF(kernel->spec)});
     kernel->recv = recv;
     kernel->context = context;
     EMBED_CALL(jupyter_key_internal.kernel_key_init, JupyterKeyCtx, .key = kernel->key);
@@ -575,7 +576,7 @@ JupyterKernel *jupyter_start(const JupyterSpecCfg *args)
     {
         EMBED_CALL(jupyter_at_internal.kernel_forgotten, JupyterAtCtx, .kernel = kernel);
         kernel->reserved = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long until = clock_milliseconds() + CLI_KERNEL_START;
     // The kernel is ready once it reports what it is; the subscription to what it publishes has had the time to reach
@@ -588,9 +589,9 @@ JupyterKernel *jupyter_start(const JupyterSpecCfg *args)
     while (ready && !requested && (clock_milliseconds() < until))
     {
         char answer[65536];
-        VerbaLinea reply = {answer, sizeof(answer), 0ULL};
+        VerbaLinea reply = {answer, EMBED_SIZEOF(answer), 0ULL};
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea unanswered = {why, sizeof(why), 0ULL};
+        VerbaLinea unanswered = {why, EMBED_SIZEOF(why), 0ULL};
         requested = EMBED_CALL(jupyter_err_msg.request, JupyterErrMsgCfg, .kernel = kernel, .channel = "shell",
                                .msg_type = "kernel_info_request", .content = "{}", .length = 2ULL,
                                .wait = CLI_KERNEL_READY, .reply = &reply, .err_msg = &unanswered);
@@ -604,7 +605,7 @@ JupyterKernel *jupyter_start(const JupyterSpecCfg *args)
     {
         // the code ends a kernel that did not start, and gives its place back once its readers end
         EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = kernel);
-        return NULL;
+        return EMBED_NULL;
     }
     return kernel;
 }

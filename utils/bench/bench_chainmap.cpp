@@ -140,7 +140,7 @@ bool load_chain(const char *path)
         }
     }
     g_chain_count = count;
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_chain, .bytes = sizeof(ChainBlock), .scratch = room,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_chain, .bytes = EMBED_SIZEOF(ChainBlock), .scratch = room,
                      .count = count, .order = height_order);
     return count != 0u;
 }
@@ -336,7 +336,7 @@ void measure_excess_zeros(const ChainBlock *blocks, embed_word count)
 
     char detail[96];
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_put(&text_line, "chi-square ");
         mmgr_line_fixed(&text_line, (double)(chi_square), 6u, 0u, EMBED_FALSE);
         mmgr_line_put(&text_line, " on ");
@@ -471,7 +471,7 @@ void measure_chain_period(const ChainBlock *blocks, embed_word count)
     mmgr_line_put(platform_line_out(), " under no structure\n");
     char detail[96];
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_put(&text_line, "peak/mean ");
         mmgr_line_fixed(&text_line, (double)(ratio), 6u, 0u, EMBED_FALSE);
         mmgr_line_put(&text_line, " against expected ");

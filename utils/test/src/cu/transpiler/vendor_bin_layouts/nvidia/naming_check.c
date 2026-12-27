@@ -89,9 +89,9 @@ typedef struct
 static void hand_form(KhwForm *form, const char *relation, unsigned long long low, unsigned long long high,
                       const HandRun *runs, unsigned int count)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
     {
-        VerbaLinea buffer_line = mmgr_line_over(form->relation, sizeof(form->relation));
+        VerbaLinea buffer_line = mmgr_line_over(form->relation, EMBED_SIZEOF(form->relation));
         mmgr_line_put(&buffer_line, relation);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -111,7 +111,7 @@ static void hand_form(KhwForm *form, const char *relation, unsigned long long lo
 static void check_text(const KhwForm *form, const char *expected, const char *what)
 {
     char text[SASS_MACHINE_TEXT];
-    khw_text_composed(form, text, sizeof(text));
+    khw_text_composed(form, text, EMBED_SIZEOF(text));
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = expected, .ci = EMBED_FALSE),
                what);
@@ -223,33 +223,34 @@ static void gate_checks(SassMachine *found)
                                                     {0x0000040704007986ULL, 0x000fe8000c101904ULL},
                                                     {0x000000000000794dULL, 0x000fea0003800000ULL}};
     KhwWide wide;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &wide, .bytes = sizeof(wide), .val = 0);
-    check_that(khw_machine_begun(found, (const unsigned char *)s_found, sizeof(s_found) - 1u, "sm_86") &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &wide, .bytes = EMBED_SIZEOF(wide), .val = 0);
+    check_that(khw_machine_begun(found, (const unsigned char *)s_found, EMBED_SIZEOF(s_found) - 1u, "sm_86") &&
                    khw_wide_runs_read(found, &wide) && (wide.load_low == 0x0000000402077981ULL) &&
                    (wide.load_first == 18u) && (wide.load_last == 18u) && (wide.store_first == 32u) &&
                    (wide.store_last == 34u),
                "gate: the runs are the destination of the frame.load form and the register of the frame.store form");
-    check_that(khw_machine_begun(found, (const unsigned char *)s_load_alone, sizeof(s_load_alone) - 1u, "sm_86") &&
-                   !khw_wide_runs_read(found, &wide),
-               "gate: a found machine with no frame.store form gives no runs");
+    check_that(
+        khw_machine_begun(found, (const unsigned char *)s_load_alone, EMBED_SIZEOF(s_load_alone) - 1u, "sm_86") &&
+            !khw_wide_runs_read(found, &wide),
+        "gate: a found machine with no frame.store form gives no runs");
     for (unsigned int place = 0u; place < 5u; place += 1u)
     {
         const unsigned long long low = s_text[place][0];
         const unsigned long long high = s_text[place][1];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION], .src = &low,
-                   .bytes = sizeof(low));
+                   .bytes = EMBED_SIZEOF(low));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_kernel_text[(place * KHW_INSTRUCTION) + 8u], .src = &high,
-                   .bytes = sizeof(high));
+                   .bytes = EMBED_SIZEOF(high));
     }
     s_kernel_places = 5u;
     const KhwWide fields = {0x0000000402077981ULL, 16u, 23u, 32u, 39u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = EMBED_SIZEOF(s_machine), .val = 0);
     check_that(
         (khw_kernel_wide_store(&fields, 0u, 2u) == 2u) && (s_machine.forms == 2u) &&
             (s_machine.form[0].low == 0x0000000402067981ULL) && (s_machine.form[0].high == 0x000ea8000c1e9900ULL) &&
             (s_machine.form[1].low == 0x0000040604007986ULL) && (s_machine.form[1].high == 0x000fe8000c101904ULL),
         "gate: the first load to R6 and the store of R6 go in whole");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = EMBED_SIZEOF(s_machine), .val = 0);
     check_that((khw_kernel_wide_store(&fields, 0u, 4u) == 0u) && (s_machine.forms == 0u) &&
                    (khw_kernel_wide_store(&fields, 0u, KHW_PROBE_PLACE_NONE) == 0u) && (s_machine.forms == 0u),
                "gate: with no place after the probe, no wide place goes in");
@@ -262,7 +263,7 @@ static void gate_checks(SassMachine *found)
 static void qualified_checks(void)
 {
     static TablesSet s_tables;
-    check_that(tables_set_read(&s_tables, (const unsigned char *)s_vendor, sizeof(s_vendor) - 1u) &&
+    check_that(tables_set_read(&s_tables, (const unsigned char *)s_vendor, EMBED_SIZEOF(s_vendor) - 1u) &&
                    (s_tables.count == 3u),
                "qualified: the vendor's loads and store are read");
     const HandRun load_runs[3] = {
@@ -270,7 +271,7 @@ static void qualified_checks(void)
     const unsigned long long load_low = 0x0000000002017981ULL;
     KhwForm constant;
     hand_form(&constant, "frame.load", load_low, NAMING_E | NAMING_SIZE(4u) | NAMING_MEMORY(4u), load_runs, 3u);
-    khw_tables_set(NULL);
+    khw_tables_set(EMBED_NULL);
     check_text(&constant, "LD R1, [R2.64], 0x0", "qualified: with no instruction set a load takes no qualifier");
     khw_tables_set(&s_tables);
     check_text(&constant, "LD.E.CONSTANT R1, [R2.64], 0x0",
@@ -308,7 +309,7 @@ static void qualified_checks(void)
     KhwForm add;
     hand_form(&add, "ladder.add", load_low, NAMING_E | NAMING_SIZE(4u) | NAMING_MEMORY(4u), add_runs, 3u);
     check_text(&add, "IADD R1, R2, 0x0", "qualified: a form of a ladder relation takes no qualifier of the table");
-    khw_tables_set(NULL);
+    khw_tables_set(EMBED_NULL);
     tables_set_freed(&s_tables);
 }
 
@@ -420,24 +421,24 @@ int program_main(int count, char **words)
     check_text(&guarded, "@P0 EXIT", "a predicate run prints before the operation");
 
     // The forms a machine stores: the flag past the operand count, the mark on its operand.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_test_machine, .bytes = sizeof(s_test_machine), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_test_machine, .bytes = EMBED_SIZEOF(s_test_machine), .val = 0);
     char text[SASS_MACHINE_TEXT];
-    khw_text_composed(&add, text, sizeof(text));
+    khw_text_composed(&add, text, EMBED_SIZEOF(text));
     check_that(khw_form_store(&s_test_machine, &add, text), "the add form is stored");
     const SassForm *const form_add = &s_test_machine.form[0];
     check_that((form_add->runs == 4u) && (form_add->run[3].operand == SASS_MACHINE_OPERANDS) &&
                    (form_add->run[0].operand == 0u) && (form_add->run[1].operand == 1u) &&
                    (form_add->run[2].operand == 2u),
                "its three registers are the operands 0 to 2 and the flag is past the operand count");
-    khw_text_composed(&take, text, sizeof(text));
+    khw_text_composed(&take, text, EMBED_SIZEOF(text));
     check_that(khw_form_store(&s_test_machine, &take, text), "the take form is stored");
     const SassForm *const form_take = &s_test_machine.form[1];
     check_that((form_take->operands == 3u) && (form_take->mark[2] == SASS_MARK_NEGATE) &&
                    (form_take->mark[1] == SASS_MARK_NONE),
                "its third operand carries the negate mark and its second none");
-    khw_text_composed(&dim, text, sizeof(text));
+    khw_text_composed(&dim, text, EMBED_SIZEOF(text));
     check_that(khw_form_store(&s_test_machine, &dim, text), "the dim form is stored");
-    khw_text_composed(&parameter, text, sizeof(text));
+    khw_text_composed(&parameter, text, EMBED_SIZEOF(text));
     check_that(khw_form_store(&s_test_machine, &parameter, text), "the parameter form is stored");
     check_that(
         (s_test_machine.forms == 4u) &&
@@ -450,18 +451,18 @@ int program_main(int count, char **words)
         "a form of the dim form's shape answering another relation is a form of its own, with its own text. Its "
         "base is the offset less the place of the count among the parameters");
     char placed[SASS_MACHINE_TEXT];
-    check_that(sass_text_placed(&s_test_machine.form[3], placed, sizeof(placed)) &&
+    check_that(sass_text_placed(&s_test_machine.form[3], placed, EMBED_SIZEOF(placed)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "MOV {1}, c[0x0][0x160+{0}]", .ci = EMBED_FALSE)),
                "and its placed text keeps the constant's bank and base, and names the parameter's place");
     // The disassembler writes a parameter's constant with its base, and the place takes the immediate alone.
     SassForm based = s_test_machine.form[3];
     {
-        VerbaLinea buffer_line = mmgr_line_over(based.text, sizeof(based.text));
+        VerbaLinea buffer_line = mmgr_line_over(based.text, EMBED_SIZEOF(based.text));
         mmgr_line_put(&buffer_line, "MOV R1, c[0x0][0x160+0x10]");
         (void)mmgr_line_finish(&buffer_line);
     }
-    check_that(sass_text_placed(&based, placed, sizeof(placed)) &&
+    check_that(sass_text_placed(&based, placed, EMBED_SIZEOF(placed)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "MOV {1}, c[0x0][0x160+{0}]", .ci = EMBED_FALSE)),
                "a constant with a base keeps the base and places the immediate after its +");
@@ -483,8 +484,8 @@ int program_main(int count, char **words)
     hand_form(&tied, "ladder.same", 0x000000070000720cULL, 0x0000000003f02200ULL, tied_runs, 6u);
     hand_form(&untied, "ladder.same", 0x000000070000720cULL, 0x0000000003f02200ULL, untied_runs, 6u);
     char untied_text[SASS_MACHINE_TEXT];
-    khw_text_composed(&untied, untied_text, sizeof(untied_text));
-    khw_text_composed(&tied, text, sizeof(text));
+    khw_text_composed(&untied, untied_text, EMBED_SIZEOF(untied_text));
+    khw_text_composed(&tied, text, EMBED_SIZEOF(text));
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = untied_text, .ci = EMBED_FALSE),
                "a tied run prints nothing");
@@ -507,9 +508,9 @@ int program_main(int count, char **words)
                                     {90u, 90u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED}};
     KhwForm joined;
     hand_form(&joined, "ladder.same", 0x000000070007720cULL, 0x000fda0007f02670ULL, joined_runs, 7u);
-    khw_text_composed(&joined, text, sizeof(text));
+    khw_text_composed(&joined, text, EMBED_SIZEOF(text));
     static SassMachine s_joined_machine;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_joined_machine, .bytes = sizeof(s_joined_machine), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_joined_machine, .bytes = EMBED_SIZEOF(s_joined_machine), .val = 0);
     check_that(khw_form_store(&s_joined_machine, &joined, text), "joined: the form is stored");
     const SassForm *const form_joined = &s_joined_machine.form[0];
     check_that((form_joined->runs == 7u) && form_joined->run[2].tied && form_joined->run[6].tied &&
@@ -525,8 +526,8 @@ int program_main(int count, char **words)
         "0x000fc80003f05100 8:12-14:-;8:15-15:-;0:27-27:0;1:32-32:1;2:75-76:-;8:78-78:-;3:81-83:2;4:87-89:-;8:90-90:- "
         "ladder.apart 0 ISETP.NE.AND R0, R1, R2, P0, PT\n";
     static SassMachine s_final_machine;
-    check_that(khw_machine_begun(&s_final_machine, (const unsigned char *)s_preverified, sizeof(s_preverified) - 1u,
-                                 "sm_86") &&
+    check_that(khw_machine_begun(&s_final_machine, (const unsigned char *)s_preverified,
+                                 EMBED_SIZEOF(s_preverified) - 1u, "sm_86") &&
                    (s_final_machine.forms == 1u) && (s_final_machine.form[0].low == 0x000000070007720cULL) &&
                    (s_final_machine.form[0].high == 0x000fc80003f05100ULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.form[0].relation,
@@ -547,7 +548,7 @@ int program_main(int count, char **words)
     KhwForm other;
     hand_form(&other, "ladder.same", 0x000000070007720cULL, 0x000fc80007f02670ULL, other_runs, 6u);
     char other_text[SASS_MACHINE_TEXT];
-    khw_text_composed(&other, other_text, sizeof(other_text));
+    khw_text_composed(&other, other_text, EMBED_SIZEOF(other_text));
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = other_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = text, .ci = EMBED_FALSE) &&
                    khw_form_store(&s_final_machine, &other, other_text) && (s_final_machine.forms == 2u) &&
@@ -575,10 +576,10 @@ int program_main(int count, char **words)
     KhwForm whole;
     hand_form(&whole, "wide.product_add", 0x0000000706067225ULL, 0x001fc800078e0006ULL, whole_runs, 4u);
     char whole_text[SASS_MACHINE_TEXT];
-    khw_text_composed(&whole, whole_text, sizeof(whole_text));
+    khw_text_composed(&whole, whole_text, EMBED_SIZEOF(whole_text));
     static SassMachine s_answered_machine;
     check_that(
-        khw_machine_begun(&s_answered_machine, (const unsigned char *)s_masked, sizeof(s_masked) - 1u, "sm_86") &&
+        khw_machine_begun(&s_answered_machine, (const unsigned char *)s_masked, EMBED_SIZEOF(s_masked) - 1u, "sm_86") &&
             (s_answered_machine.forms == 2u) && khw_form_store(&s_answered_machine, &whole, whole_text) &&
             (s_answered_machine.forms == 2u) && (s_answered_machine.form[0].runs == 4u) &&
             (s_answered_machine.form[0].run[0].first == 16u) && (s_answered_machine.form[0].run[3].last == 71u) &&
@@ -599,11 +600,11 @@ int program_main(int count, char **words)
     KhwForm load;
     hand_form(&load, "wide.load", 0x0000080402067981ULL, 0x000ea2000c1e1b00ULL, load_runs, 4u);
     char load_text[SASS_MACHINE_TEXT];
-    khw_text_composed(&load, load_text, sizeof(load_text));
+    khw_text_composed(&load, load_text, EMBED_SIZEOF(load_text));
     check_text(&load, "LD R6, [R2.64], 0x1", "final: the wide load prints the register of the field at 16 to 23");
     static SassMachine s_parted_machine;
     check_that(
-        khw_machine_begun(&s_parted_machine, (const unsigned char *)s_parted, sizeof(s_parted) - 1u, "sm_86") &&
+        khw_machine_begun(&s_parted_machine, (const unsigned char *)s_parted, EMBED_SIZEOF(s_parted) - 1u, "sm_86") &&
             khw_form_store(&s_parted_machine, &load, load_text) && (s_parted_machine.forms == 1u) &&
             (s_parted_machine.form[0].runs == 4u) && (s_parted_machine.form[0].run[1].first == 16u) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_parted_machine.form[0].text,
@@ -626,33 +627,34 @@ int program_main(int count, char **words)
     char first_add_text[SASS_MACHINE_TEXT];
     char stale_add_text[SASS_MACHINE_TEXT];
     char answered_add_text[SASS_MACHINE_TEXT];
-    khw_text_composed(&first_add, first_add_text, sizeof(first_add_text));
-    khw_text_composed(&stale_add, stale_add_text, sizeof(stale_add_text));
-    khw_text_composed(&answered_add, answered_add_text, sizeof(answered_add_text));
+    khw_text_composed(&first_add, first_add_text, EMBED_SIZEOF(first_add_text));
+    khw_text_composed(&stale_add, stale_add_text, EMBED_SIZEOF(stale_add_text));
+    khw_text_composed(&answered_add, answered_add_text, EMBED_SIZEOF(answered_add_text));
     static SassMachine s_stale_machine;
-    check_that(khw_machine_begun(&s_stale_machine, NULL, 0ULL, "sm_86") &&
+    check_that(khw_machine_begun(&s_stale_machine, EMBED_NULL, 0ULL, "sm_86") &&
                    khw_form_store(&s_stale_machine, &first_add, first_add_text) &&
                    khw_form_store(&s_stale_machine, &stale_add, stale_add_text) && (s_stale_machine.forms == 2u),
                "final: a form at another encoding that prints another text goes in beside the first");
-    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answered_add_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                          .other = first_add_text, .ci = EMBED_FALSE) &&
-                   khw_form_store(&s_stale_machine, &answered_add, answered_add_text) &&
-                   (s_stale_machine.forms == 1u) && (s_stale_machine.form[0].low == 0x0020800700077210ULL) &&
-                   (s_stale_machine.form[0].run[0].first == 16u),
-               "final: an answer at the encoding and relation of a stored form, with the text of an earlier form, stays, "
-               "and the earlier form leaves");
+    check_that(
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answered_add_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                   .other = first_add_text, .ci = EMBED_FALSE) &&
+            khw_form_store(&s_stale_machine, &answered_add, answered_add_text) && (s_stale_machine.forms == 1u) &&
+            (s_stale_machine.form[0].low == 0x0020800700077210ULL) && (s_stale_machine.form[0].run[0].first == 16u),
+        "final: an answer at the encoding and relation of a stored form, with the text of an earlier form, stays, "
+        "and the earlier form leaves");
     // the forms that the pass lets go: a line of the relation and the encoding of a found form takes that form out. A
     // line of another relation at that encoding takes nothing out
     static SassMachine s_left_machine;
     static const char s_left[] = "ladder.add 0020800700077210 004fca0007ffe2ff\n"
                                  "ladder.take 0000000700077210 004fca0007ffe0ff\n";
-    check_that(khw_machine_begun(&s_left_machine, NULL, 0ULL, "sm_86") &&
-                   khw_form_store(&s_left_machine, &first_add, first_add_text) &&
-                   khw_form_store(&s_left_machine, &stale_add, stale_add_text) && (s_left_machine.forms == 2u) &&
-                   (khw_machine_left(&s_left_machine, (const unsigned char *)s_left, sizeof(s_left) - 1u) == 1u) &&
-                   (s_left_machine.forms == 1u) && (s_left_machine.form[0].low == 0x0000000700077210ULL),
-               "final: a line of the forms let go takes out the found form of its relation and encoding, and no other");
-    check_that(khw_machine_begun(&s_final_machine, NULL, 0ULL, "sm_86") && (s_final_machine.forms == 0u) &&
+    check_that(
+        khw_machine_begun(&s_left_machine, EMBED_NULL, 0ULL, "sm_86") &&
+            khw_form_store(&s_left_machine, &first_add, first_add_text) &&
+            khw_form_store(&s_left_machine, &stale_add, stale_add_text) && (s_left_machine.forms == 2u) &&
+            (khw_machine_left(&s_left_machine, (const unsigned char *)s_left, EMBED_SIZEOF(s_left) - 1u) == 1u) &&
+            (s_left_machine.forms == 1u) && (s_left_machine.form[0].low == 0x0000000700077210ULL),
+        "final: a line of the forms let go takes out the found form of its relation and encoding, and no other");
+    check_that(khw_machine_begun(&s_final_machine, EMBED_NULL, 0ULL, "sm_86") && (s_final_machine.forms == 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),
                "final: where the pass found no machine file, the machine begins with no form, for the part");
@@ -671,8 +673,8 @@ int program_main(int count, char **words)
     hand_form(&forward, "frame.branch", 0x0000004000007947ULL, 0x000fc00003800000ULL, branch_runs, 1u);
     check_text(&forward, "BRA 0x40", "a branch forward prints its distance as a count of bytes, four to a step");
     static SassMachine s_branch_machine;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_machine, .bytes = sizeof(s_branch_machine), .val = 0);
-    khw_text_composed(&branch, text, sizeof(text));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_machine, .bytes = EMBED_SIZEOF(s_branch_machine), .val = 0);
+    khw_text_composed(&branch, text, EMBED_SIZEOF(text));
     check_that(khw_form_store(&s_branch_machine, &branch, text) && (s_branch_machine.forms == 1u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_branch_machine.form[0].relation,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "frame.branch", .ci = EMBED_FALSE)) &&

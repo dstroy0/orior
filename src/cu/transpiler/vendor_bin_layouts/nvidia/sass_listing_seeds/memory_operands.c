@@ -53,7 +53,7 @@ static int seed_register_read(const char *text, unsigned int *number, const char
 // and `*after` past the `]`. It is 0 for any other form
 static int seed_bracket_read(const char *text, SeedOperands *operands, const char **after)
 {
-    const char *at = NULL;
+    const char *at = EMBED_NULL;
     if ((text[0] != '[') || !seed_register_read(&text[1], &operands->address, &at))
     {
         return 0;
@@ -72,7 +72,7 @@ static int seed_bracket_read(const char *text, SeedOperands *operands, const cha
         {
             return 0;
         }
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long read =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex + 2, .end = &end, .base = 16u);
         if ((end == hex + 2) || (read > SEED_OFFSET_MAX))
@@ -133,7 +133,7 @@ int seed_operation_read(const char *text, char *operation)
 
 int seed_operands_read(const char *text, SeedOperands *operands)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = sizeof(*operands), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = EMBED_SIZEOF(*operands), .val = 0);
     embed_word operation = 0u;
     embed_word at = seed_operation_at(text, &operation);
     const int load = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &text[at], .cap = operation, .other = "LD",
@@ -156,7 +156,7 @@ int seed_operands_read(const char *text, SeedOperands *operands)
         {
             break;
         }
-        const char *after = NULL;
+        const char *after = EMBED_NULL;
         unsigned int number = 0u;
         if (text[at] == '[')
         {
@@ -179,7 +179,7 @@ int seed_operands_read(const char *text, SeedOperands *operands)
     }
     if (!read || !addressed)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = sizeof(*operands), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = EMBED_SIZEOF(*operands), .val = 0);
         return 0;
     }
     operands->access = load ? 'L' : 'S';
@@ -326,7 +326,7 @@ static void seed_run_named(SeedFields *fields, const SeedRun *run)
 void seed_fields_learned(Seed *seed, unsigned int count)
 {
     SeedFields fields;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fields, .bytes = sizeof(fields), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fields, .bytes = EMBED_SIZEOF(fields), .val = 0);
     fields.address = seed_run_found(seed, count, SEED_VALUE_ADDRESS);
     fields.offset = seed_run_found(seed, count, SEED_VALUE_OFFSET);
     seed_run_named(&fields, &fields.address);

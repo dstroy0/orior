@@ -70,7 +70,8 @@ void icons_end(const IconsCfg *args);
 // whether an icon has the name `name`
 int icon_exists(const IconsCfg *args);
 // the icon named `name`, drawn on a square of `size` pixels a side, its line `stroke` pixels wide, and kept. The result
-// is its mask, with its top left at that of the square. It is NULL where no icon has the name or the call got no cell
+// is its mask, with its top left at that of the square. It is EMBED_NULL where no icon has the name or the call got no
+// cell
 const RasterMask *icon_get(const IconsCfg *args);
 // the shape of `corners` corners, each an x and a y in pixels, filled on `cover`, `width` by `height` floats from 0 to
 // 1. Each pixel of it takes its share inside the shape where that is more than it has.

@@ -24,24 +24,24 @@
 #include "platform_windows.h"
 
 // the job that this process heads, open as long as the process lives. When the process ends, the job closes, and that
-// ends every member. It is NULL where the process made no job
+// ends every member. It is EMBED_NULL where the process made no job
 static HANDLE s_job;
 
 int container_init(void)
 {
-    if (s_job != NULL)
+    if (s_job != EMBED_NULL)
     {
         return 1;
     }
-    const HANDLE job = CreateJobObjectW(NULL, NULL);
-    if (job == NULL)
+    const HANDLE job = CreateJobObjectW(EMBED_NULL, EMBED_NULL);
+    if (job == EMBED_NULL)
     {
         return 0;
     }
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
-    memor.set(&(MemoriaCfg){.dst = &limits, .val = 0, .bytes = sizeof(limits)});
+    memor.set(&(MemoriaCfg){.dst = &limits, .val = 0, .bytes = EMBED_SIZEOF(limits)});
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
-    const BOOL set = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+    const BOOL set = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, EMBED_SIZEOF(limits));
     if (!set || !AssignProcessToJobObject(job, GetCurrentProcess()))
     {
         CloseHandle(job);
@@ -53,14 +53,14 @@ int container_init(void)
 
 unsigned int platform_container_members(const IdsCtx *args)
 {
-    if (s_job == NULL)
+    if (s_job == EMBED_NULL)
     {
         return 0u;
     }
     // capacity for 4096 ids after the list's two counts
     static ULONG_PTR s_list[4096u + 2u];
     JOBOBJECT_BASIC_PROCESS_ID_LIST *const list = (JOBOBJECT_BASIC_PROCESS_ID_LIST *)s_list;
-    if (!QueryInformationJobObject(s_job, JobObjectBasicProcessIdList, list, sizeof(s_list), NULL))
+    if (!QueryInformationJobObject(s_job, JobObjectBasicProcessIdList, list, EMBED_SIZEOF(s_list), EMBED_NULL))
     {
         return 0u;
     }
@@ -88,8 +88,8 @@ unsigned int platform_processes_list(const CapacityProcessesCtx *args)
         return 0u;
     }
     PROCESSENTRY32W entry;
-    memor.set(&(MemoriaCfg){.dst = &entry, .val = 0, .bytes = sizeof(entry)});
-    entry.dwSize = sizeof(entry);
+    memor.set(&(MemoriaCfg){.dst = &entry, .val = 0, .bytes = EMBED_SIZEOF(entry)});
+    entry.dwSize = EMBED_SIZEOF(entry);
     unsigned int count = 0u;
     BOOL more = Process32FirstW(snapshot, &entry);
     while (more && (count < args->capacity_u32))
@@ -110,7 +110,7 @@ void container_members_end(void)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, s_ids[at]);
-        if (process != NULL)
+        if (process != EMBED_NULL)
         {
             TerminateProcess(process, 1u);
             CloseHandle(process);
@@ -122,7 +122,7 @@ void container_members_end(void)
 int platform_program_own(const PathCapacityCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const DWORD length = GetModuleFileNameW(NULL, wide, PLATFORM_WIDE_PATH);
+    const DWORD length = GetModuleFileNameW(EMBED_NULL, wide, PLATFORM_WIDE_PATH);
     // Explicit cast takes the capacity, far below 2^32, as the count of the conversion
     return (length != 0u) && (length < PLATFORM_WIDE_PATH) &&
            platform_narrow(wide, args->path_out, (unsigned int)args->capacity_bytes);
@@ -142,7 +142,7 @@ int output_terminal(void)
 EMBED_INLINE unsigned long long windows_standard_handle(DWORD which)
 {
     const HANDLE handle = GetStdHandle(which);
-    if ((handle == INVALID_HANDLE_VALUE) || (handle == NULL))
+    if ((handle == INVALID_HANDLE_VALUE) || (handle == EMBED_NULL))
     {
         return 0ULL;
     }
@@ -162,7 +162,7 @@ int platform_machine_name(VerbaLinea *out)
     // each UTF-16 unit is at max three bytes of UTF-8
     char own[(3u * MAX_COMPUTERNAME_LENGTH) + 1u];
     DWORD size = MAX_COMPUTERNAME_LENGTH + 1u;
-    if (!GetComputerNameW(wide, &size) || (size == 0u) || !platform_narrow(wide, own, sizeof(own)))
+    if (!GetComputerNameW(wide, &size) || (size == 0u) || !platform_narrow(wide, own, EMBED_SIZEOF(own)))
     {
         return 0;
     }
@@ -180,7 +180,7 @@ unsigned int command_line_arguments(const CapacityCountCtx *args)
     static char s_text[1u << 16u];
     int wide_count = 0;
     LPWSTR *const pixel_width = CommandLineToArgvW(GetCommandLineW(), &wide_count);
-    if (pixel_width == NULL)
+    if (pixel_width == EMBED_NULL)
     {
         return 0u;
     }
@@ -188,8 +188,8 @@ unsigned int command_line_arguments(const CapacityCountCtx *args)
     int used = 0;
     for (int at = 1; (at < wide_count) && (reserved < args->capacity_u32); at += 1)
     {
-        const int size =
-            WideCharToMultiByte(CP_UTF8, 0, pixel_width[at], -1, s_text + used, (int)sizeof(s_text) - used, NULL, NULL);
+        const int size = WideCharToMultiByte(CP_UTF8, 0, pixel_width[at], -1, s_text + used,
+                                             (int)EMBED_SIZEOF(s_text) - used, EMBED_NULL, EMBED_NULL);
         if (size <= 0)
         {
             break;
@@ -247,28 +247,29 @@ int raised_run(const RaisedRunCtx *args)
 {
     // the program, then each word after it in quotes. No path of Windows holds a quote
     static char s_parameters_text[(RAISED_WORDS * (PATH_MAX_LEN + 3u)) + 1u];
-    VerbaLinea line = {s_parameters_text, sizeof(s_parameters_text), 0ULL};
+    VerbaLinea line = {s_parameters_text, EMBED_SIZEOF(s_parameters_text), 0ULL};
     unsigned int count = 1u;
-    while ((args->words[0] != NULL) && (count < RAISED_WORDS) && (args->words[count] != NULL))
+    while ((args->words[0] != EMBED_NULL) && (count < RAISED_WORDS) && (args->words[count] != EMBED_NULL))
     {
         mmgr_line_put(&line, (count == 1u) ? "\"" : " \"");
         mmgr_line_put(&line, args->words[count]);
         mmgr_line_ch(&line, '"');
         count += 1u;
     }
-    if ((args->words[0] == NULL) || (args->words[count] != NULL) || (mmgr_line_finish(&line) == 0ULL))
+    if ((args->words[0] == EMBED_NULL) || (args->words[count] != EMBED_NULL) || (mmgr_line_finish(&line) == 0ULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("elevate.command-too-long"));
         return 0;
     }
     static wchar_t s_program[PATH_MAX_LEN];
     static wchar_t s_parameters[(RAISED_WORDS * (PATH_MAX_LEN + 3u)) + 1u];
-    MultiByteToWideChar(CP_UTF8, 0u, args->words[0], -1, s_program, (int)(sizeof(s_program) / sizeof(s_program[0])));
+    MultiByteToWideChar(CP_UTF8, 0u, args->words[0], -1, s_program,
+                        (int)(EMBED_SIZEOF(s_program) / EMBED_SIZEOF(s_program[0])));
     MultiByteToWideChar(CP_UTF8, 0u, s_parameters_text, -1, s_parameters,
-                        (int)(sizeof(s_parameters) / sizeof(s_parameters[0])));
+                        (int)(EMBED_SIZEOF(s_parameters) / EMBED_SIZEOF(s_parameters[0])));
     SHELLEXECUTEINFOW info;
-    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
-    info.cbSize = sizeof(info);
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = EMBED_SIZEOF(info)});
+    info.cbSize = EMBED_SIZEOF(info);
     info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NO_CONSOLE;
     info.lpVerb = L"runas";
     info.lpFile = s_program;
@@ -302,15 +303,16 @@ int raised_run(const RaisedRunCtx *args)
 
 int raised_held(void)
 {
-    HANDLE token = NULL;
+    HANDLE token = EMBED_NULL;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
     {
         return 0;
     }
     TOKEN_ELEVATION elevation = {0};
     DWORD length = 0u;
-    const int raised = GetTokenInformation(token, TokenElevation, &elevation, (DWORD)sizeof(elevation), &length) &&
-                       (elevation.TokenIsElevated != 0u);
+    const int raised =
+        GetTokenInformation(token, TokenElevation, &elevation, (DWORD)EMBED_SIZEOF(elevation), &length) &&
+        (elevation.TokenIsElevated != 0u);
     CloseHandle(token);
     return raised;
 }
@@ -319,12 +321,12 @@ int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
     char program[PATH_MAX_LEN];
     if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)))
+                    .capacity_bytes = EMBED_SIZEOF(program)))
     {
         mmgr_line_put(args->err_msg, command_line_message("elevate.program-unknown"));
         return 0;
     }
-    const char *const words[5] = {program, "write-raised", args->from_text, args->to, NULL};
+    const char *const words[5] = {program, "write-raised", args->from_text, args->to, EMBED_NULL};
     long long code = 1LL;
     if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
     {
@@ -363,14 +365,14 @@ int platform_socket_connect(const ErrMsgCtx *args)
 {
     args->sock_out->handle = 0ULL;
     char service[16];
-    VerbaLinea service_line = {service, sizeof(service), 0ULL};
+    VerbaLinea service_line = {service, EMBED_SIZEOF(service), 0ULL};
     mmgr_line_decimal(&service_line, args->port, 0u);
     mmgr_line_finish(&service_line);
     ADDRINFOA hints;
-    memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = sizeof(hints)});
+    memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = EMBED_SIZEOF(hints)});
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    ADDRINFOA *found = NULL;
+    ADDRINFOA *found = EMBED_NULL;
     if (!sockets_start() || (getaddrinfo(args->host, service, &hints, &found) != 0))
     {
         const char *const where[2] = {args->host, service};
@@ -382,7 +384,7 @@ int platform_socket_connect(const ErrMsgCtx *args)
         return 0;
     }
     SOCKET made = INVALID_SOCKET;
-    for (ADDRINFOA *at = found; (at != NULL) && (made == INVALID_SOCKET); at = at->ai_next)
+    for (ADDRINFOA *at = found; (at != EMBED_NULL) && (made == INVALID_SOCKET); at = at->ai_next)
     {
         made = socket(at->ai_family, at->ai_socktype, at->ai_protocol);
         if ((made != INVALID_SOCKET) && (connect(made, at->ai_addr, (int)at->ai_addrlen) != 0))
@@ -403,7 +405,7 @@ int platform_socket_connect(const ErrMsgCtx *args)
         return 0;
     }
     const BOOL no_delay = TRUE;
-    setsockopt(made, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, sizeof(no_delay));
+    setsockopt(made, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, EMBED_SIZEOF(no_delay));
     // a socket is a pointer's width, which an unsigned long long stores; one past it so that 0 is for none
     args->sock_out->handle = (unsigned long long)made + 1ULL;
     return 1;
@@ -463,13 +465,13 @@ long long platform_socket_some(const CapacityCtx *args)
 void command_line_socket_wait(const SockCtx *args)
 {
     const DWORD wait = args->milliseconds;
-    setsockopt((SOCKET)(args->sock->handle - 1ULL), SOL_SOCKET, SO_RCVTIMEO, (const char *)&wait, sizeof(wait));
+    setsockopt((SOCKET)(args->sock->handle - 1ULL), SOL_SOCKET, SO_RCVTIMEO, (const char *)&wait, EMBED_SIZEOF(wait));
 }
 
 void command_line_socket_write_wait(const SockCtx *args)
 {
     const DWORD wait = args->milliseconds;
-    setsockopt((SOCKET)(args->sock->handle - 1ULL), SOL_SOCKET, SO_SNDTIMEO, (const char *)&wait, sizeof(wait));
+    setsockopt((SOCKET)(args->sock->handle - 1ULL), SOL_SOCKET, SO_SNDTIMEO, (const char *)&wait, EMBED_SIZEOF(wait));
 }
 
 void command_line_socket_end(const SockCtx *args)
@@ -494,10 +496,10 @@ int command_line_port_free(const ErrMsgPortCtx *args)
     unsigned int *port = args->port_pointer;
     SOCKET made = sockets_start() ? socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) : INVALID_SOCKET;
     struct sockaddr_in address;
-    memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
+    memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = EMBED_SIZEOF(address)});
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    int size = (int)sizeof(address);
+    int size = (int)EMBED_SIZEOF(address);
     const int bound = (made != INVALID_SOCKET) && (bind(made, (const struct sockaddr *)&address, size) == 0) &&
                       (getsockname(made, (struct sockaddr *)&address, &size) == 0);
     if (made != INVALID_SOCKET)

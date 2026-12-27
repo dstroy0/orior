@@ -24,10 +24,10 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 // A sheet as the make gives it: the skeleton and its cell, and the art. Then comes the atlas, with the cell of its
 // regions and its pages.
 //
-// Then come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Then come the bones of
-// each frame in a cell of their own, NULL where the caller asks for none (bake.h). The outlines of each frame and their
-// vertices come next, in one cell. The count of the outlines of a frame and the room of its vertices follow them. Then
-// comes the image of each attachment in a cell of its own, NULL where the sheet has no bones.
+// Then come the live limbs with their cell, EMBED_NULL where the skeleton does not play live (live.h). Then come the
+// bones of each frame in a cell of their own, EMBED_NULL where the caller asks for none (bake.h). The outlines of each
+// frame and their vertices come next, in one cell. The count of the outlines of a frame and the room of its vertices
+// follow them. Then comes the image of each attachment in a cell of its own, EMBED_NULL where the sheet has no bones.
 //
 // Last comes the pose bake of the bake, and then its view with its Smoothing. The view is a
 // pose bake of the same skeleton and art, whose frame has the size of a viewport
@@ -53,10 +53,10 @@ typedef struct
 } Reddo2dSheet;
 
 // The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. Where `skeleton_read`
-// is not NULL, the sheet takes a copy of that skeleton, and no text. The bake gives each page of `page_side` to
+// is not EMBED_NULL, the sheet takes a copy of that skeleton, and no text. The bake gives each page of `page_side` to
 // `page_put` with `context`, at the whole scale `scale` (bake.h). It refuses a bake past `budget` bytes, 0 for no
-// bound. Where `stopped` is not NULL, the bake asks it before each frame whether to stop. Where `companion_put` is not
-// NULL, it takes the normals and the masks of each page after the page (bake.h).
+// bound. Where `stopped` is not EMBED_NULL, the bake asks it before each frame whether to stop. Where `companion_put`
+// is not EMBED_NULL, it takes the normals and the masks of each page after the page (bake.h).
 //
 // Where `live` is 1 and the skeleton is of strokes alone, the bake fills the live limbs of the sheet in place of
 // pixels. Where `bones` is 1, the bake fills the bones, the outlines and the images of the sheet. Where `setup` is 1,
@@ -72,7 +72,7 @@ unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args);
 // refusal of the read at the line in `line_out`
 unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args);
 // The pose bake of the `length` bytes at `text`, the text of a skeleton in the folder `folder`, begun into `sheet` at
-// the whole scale `scale`. Where `skeleton_read` is not NULL, the sheet
+// the whole scale `scale`. Where `skeleton_read` is not EMBED_NULL, the sheet
 // takes a copy of that skeleton, and no text. The skeleton and its art read once, and the
 // pose bake of the bake begins (bake.h). The cells come from `owner` on the persistent tier, as the pose bake outlasts
 // the call. They last until reddo2d_sheet_pose_ended.

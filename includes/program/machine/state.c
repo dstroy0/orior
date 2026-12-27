@@ -21,7 +21,7 @@ unsigned int state_position(const MachineStateCtx *args)
         return STATE_THEMES;
     }
     if (EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->key, .other_pointer = s_backup,
-                   .size = sizeof(s_backup) - 1u))
+                   .size = EMBED_SIZEOF(s_backup) - 1u))
     {
         return STATE_BACKUP;
     }
@@ -41,7 +41,7 @@ void state_read_back(const StateJsonCfg *args)
     unsigned long long length = 0ULL;
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = args->value, .length_pointer = &length);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         mmgr_line_put_n(args->out, text, length);
     }
@@ -56,23 +56,23 @@ unsigned int state_map_read(const StateJsonCtx *args)
 {
     // the file mapped and made plain in a cell no larger than it. A file larger than STATE_BYTES, or one with no
     // cell left to read it in, reads as one that is not there
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_state_owner);
-    char *const plain_text = ((bytes != NULL) && (size <= STATE_BYTES))
+    char *const plain_text = ((bytes != EMBED_NULL) && (size <= STATE_BYTES))
                                  ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_state_owner)
-                                 : NULL;
+                                 : EMBED_NULL;
     unsigned int root = JSON_NONE;
-    if (plain_text != NULL)
+    if (plain_text != EMBED_NULL)
     {
         VerbaLinea plain = {plain_text, size + 1ULL, 0ULL};
         // the file's bytes are its text
         EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)bytes, .size = size,
                    .plain = &plain);
         char why[NAME_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         root = mmgr_line_ok(&plain)
                    ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json,
                                 .text = plain_text, .size = plain.at, .nodes_more = args->nodes_more + 1u,
@@ -88,8 +88,8 @@ unsigned int state_map_read(const StateJsonCtx *args)
     }
     // an empty object in a tree of its own, with the capacity over requested
     g_platform_guard->buf_release(args->json->node, mmgr_owner_of_buf(platform_pool_series(), args->json->node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json,
                       .nodes_max = args->nodes_more + 1u, .text_max = args->text_more, .owner = g_state_owner)
                ? EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT)
@@ -177,8 +177,8 @@ void state_json_files(const StateFolderCtx *args)
     args->files->name =
         (walk.capacity != 0u)
             ? g_platform_guard->temporary_buf_alloc((unsigned long long)walk.capacity * NAME_MAX_LEN, g_state_owner)
-            : NULL;
-    walk.capacity = (args->files->name != NULL) ? walk.capacity : 0u;
+            : EMBED_NULL;
+    walk.capacity = (args->files->name != EMBED_NULL) ? walk.capacity : 0u;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                .each = json_file_each, .context_bytess = &walk);
 }
@@ -239,8 +239,8 @@ int machine_state_read(const StateOutCfg *args)
     char backups[PATH_MAX_LEN];
     EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "themes", .out = themes_folder);
     EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "backups", .out = backups);
-    JsonFiles themes_files = {NULL, 0u};
-    JsonFiles backup_files = {NULL, 0u};
+    JsonFiles themes_files = {EMBED_NULL, 0u};
+    JsonFiles backup_files = {EMBED_NULL, 0u};
     EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = themes_folder, .files = &themes_files);
     EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = backups, .files = &backup_files);
     // every read entry is a key and a text of the read files. The entries' tree contains at max as many nodes as their
@@ -258,10 +258,10 @@ int machine_state_read(const StateOutCfg *args)
                     .nodes_max = (unsigned int)bytes + 16u, .text_max = (2ULL * bytes) + 64ULL, .owner = g_state_owner))
     {
         g_platform_guard->buf_release(backup_files.name, g_state_owner);
-        backup_files.name = NULL;
+        backup_files.name = EMBED_NULL;
         backup_files.count = 0u;
         g_platform_guard->buf_release(themes_files.name, g_state_owner);
-        themes_files.name = NULL;
+        themes_files.name = EMBED_NULL;
         themes_files.count = 0u;
         return 0;
     }
@@ -293,8 +293,8 @@ int machine_state_read(const StateOutCfg *args)
         }
         g_platform_guard->buf_release(value_text, g_state_owner);
         g_platform_guard->buf_release(map.node, mmgr_owner_of_buf(platform_pool_series(), map.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
     // the themes, each file's object, as one JSON array in a cell of the max that they write to. A tree written on one
     // line is at max the bytes of the file that it reads. Each goes with the array's mark before it
@@ -309,9 +309,9 @@ int machine_state_read(const StateOutCfg *args)
         Json map;
         EMBED_CALL(executables_in, StateCtx, .folder = themes_folder, .name = themes_files.name[at], .out = path);
         char why[NAME_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &map, .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &map,
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         const unsigned int theme =
             (EMBED_CALL(machine_state_size, StateCtx, .path = path) <= STATE_BYTES)
                 ? EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &map, .path = path,
@@ -325,8 +325,8 @@ int machine_state_read(const StateOutCfg *args)
             themed += 1u;
         }
         g_platform_guard->buf_release(map.node, mmgr_owner_of_buf(platform_pool_series(), map.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
     mmgr_line_ch(&themes, ']');
     if (themed != 0u)
@@ -346,33 +346,33 @@ int machine_state_read(const StateOutCfg *args)
         const char *const key = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &map,
                                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                               .json_read = &map, .object = backup, .name = "key"),
-                                           .length_pointer = NULL);
+                                           .length_pointer = EMBED_NULL);
         unsigned long long length = 0ULL;
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &map,
                                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = &map, .object = backup, .name = "text"),
                                             .length_pointer = &length);
-        if ((key != NULL) && (text != NULL))
+        if ((key != EMBED_NULL) && (text != EMBED_NULL))
         {
             EMBED_CALL(entry_append, StateCtx, .entries = &entries, .object = object, .key = key, .text = text,
                        .length = length);
         }
         g_platform_guard->buf_release(map.node, mmgr_owner_of_buf(platform_pool_series(), map.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
     g_platform_guard->buf_release(backup_files.name, g_state_owner);
-    backup_files.name = NULL;
+    backup_files.name = EMBED_NULL;
     backup_files.count = 0u;
     g_platform_guard->buf_release(themes_files.name, g_state_owner);
-    themes_files.name = NULL;
+    themes_files.name = EMBED_NULL;
     themes_files.count = 0u;
     EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = &entries, .object = object);
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &entries, .node = object,
                .out = args->out, .indent = 0u, .sorted = 1);
     g_platform_guard->buf_release(entries.node, mmgr_owner_of_buf(platform_pool_series(), entries.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&entries), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&entries),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return 1;
 }
 
@@ -381,10 +381,10 @@ int machine_state_read(const StateOutCfg *args)
 
 StateEntries state_entries_alloc(const StateEntriesCfg *args)
 {
-    StateEntries entries = {NULL, args->owner, 0u};
+    StateEntries entries = {EMBED_NULL, args->owner, 0u};
     PlatformText read;
     platform_text_begun(&read, STATE_ENTRIES_TEXT, platform_place_g_state_owner, PLATFORM_TIER_TEMPORARY);
-    if ((read.cell == NULL) ||
+    if ((read.cell == EMBED_NULL) ||
         !EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = args->folder, .out = &read.line) ||
         !mmgr_line_ok(&read.line))
     {
@@ -392,7 +392,7 @@ StateEntries state_entries_alloc(const StateEntriesCfg *args)
         return entries;
     }
     char why[256];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     Json json;
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = read.cell,
@@ -403,8 +403,8 @@ StateEntries state_entries_alloc(const StateEntriesCfg *args)
                     .type = CFG_JSON_OBJECT))
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         return entries;
     }
     // the entries and their texts counted, then written into one movable cell, the entries first and the texts after
@@ -420,7 +420,7 @@ StateEntries state_entries_alloc(const StateEntriesCfg *args)
         count += 1u;
     }
     entries.cell = g_platform_guard->movable_buf_alloc(STATE_ENTRY_AT(count) + bytes + 1ULL, args->owner);
-    if (entries.cell != NULL)
+    if (entries.cell != EMBED_NULL)
     {
         const char zero = '\0';
         unsigned long long place = STATE_ENTRY_AT(count);
@@ -435,45 +435,47 @@ StateEntries state_entries_alloc(const StateEntriesCfg *args)
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = entries.cell, .offset = place, .src = key, .bytes = key_size});
             place += key_size;
-            if ((value != NULL) && (length > 0ULL))
+            if ((value != EMBED_NULL) && (length > 0ULL))
             {
                 (void)g_platform_guard->movable_buf_write(
                     &(CarcerMovableCfg){.cell = entries.cell, .offset = place, .src = value, .bytes = length});
             }
-            place += (value != NULL) ? length : 0ULL;
+            place += (value != EMBED_NULL) ? length : 0ULL;
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = entries.cell, .offset = place, .src = &zero, .bytes = 1ULL});
             place += 1ULL;
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = entries.cell, .offset = STATE_ENTRY_AT(entries.count), .src = &entry, .bytes = sizeof(entry)});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = entries.cell,
+                                                                          .offset = STATE_ENTRY_AT(entries.count),
+                                                                          .src = &entry,
+                                                                          .bytes = EMBED_SIZEOF(entry)});
             entries.count += 1u;
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return entries;
 }
 
 void state_entries_release(const StateEntriesCfg *args)
 {
-    if (args->entries->cell != NULL)
+    if (args->entries->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->entries->cell, args->entries->owner);
     }
-    args->entries->cell = NULL;
+    args->entries->cell = EMBED_NULL;
     args->entries->count = 0u;
 }
 
-// the text at `text_at` of the entries' cell read into `out`, `capacity` bytes, a 0 after it: `out`, or NULL where
-// it does not fit
+// the text at `text_at` of the entries' cell read into `out`, `capacity` bytes, a 0 after it: `out`, or EMBED_NULL
+// where it does not fit
 static const char *state_text(const StateCtx *args)
 {
     const unsigned long long length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
         .cell = args->entries_read->cell, .offset = args->text_at, .bytes = (embed_word)args->capacity});
     if (length >= args->capacity)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = args->entries_read->cell, .offset = args->text_at, .dst = args->out, .bytes = (embed_word)length});
@@ -485,13 +487,15 @@ static const char *state_text(const StateCtx *args)
 static unsigned int state_entry_find(const StateCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
-    for (unsigned int at = 0u;
-         (args->entries_read != NULL) && (args->entries_read->cell != NULL) && (at < args->entries_read->count);
+    for (unsigned int at = 0u; (args->entries_read != EMBED_NULL) && (args->entries_read->cell != EMBED_NULL) &&
+                               (at < args->entries_read->count);
          at += 1u)
     {
         StateEntry entry = {0ULL, 0ULL};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->entries_read->cell, .offset = STATE_ENTRY_AT(at), .dst = &entry, .bytes = sizeof(entry)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->entries_read->cell,
+                                                                     .offset = STATE_ENTRY_AT(at),
+                                                                     .dst = &entry,
+                                                                     .bytes = EMBED_SIZEOF(entry)});
         if (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = args->entries_read->cell,
                                                                       .offset = entry.key_at,
                                                                       .src = args->key,
@@ -500,19 +504,19 @@ static unsigned int state_entry_find(const StateCtx *args)
             return at;
         }
     }
-    return (args->entries_read != NULL) ? args->entries_read->count : 0u;
+    return (args->entries_read != EMBED_NULL) ? args->entries_read->count : 0u;
 }
 
 const char *state_entry_value(const StateEntryCfg *args)
 {
     const unsigned int at = EMBED_CALL(state_entry_find, StateCtx, .entries_read = args->entries, .key = args->key);
-    if ((args->entries == NULL) || (at >= args->entries->count))
+    if ((args->entries == EMBED_NULL) || (at >= args->entries->count))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     StateEntry entry = {0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(at), .dst = &entry, .bytes = sizeof(entry)});
+        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(at), .dst = &entry, .bytes = EMBED_SIZEOF(entry)});
     return EMBED_CALL(state_text, StateCtx, .entries_read = args->entries, .text_at = entry.value_at, .out = args->out,
                       .capacity = args->capacity);
 }
@@ -520,39 +524,39 @@ const char *state_entry_value(const StateEntryCfg *args)
 unsigned long long state_entry_size(const StateEntryCfg *args)
 {
     const unsigned int at = EMBED_CALL(state_entry_find, StateCtx, .entries_read = args->entries, .key = args->key);
-    if ((args->entries == NULL) || (at >= args->entries->count))
+    if ((args->entries == EMBED_NULL) || (at >= args->entries->count))
     {
         return STATE_NONE;
     }
     StateEntry entry = {0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(at), .dst = &entry, .bytes = sizeof(entry)});
+        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(at), .dst = &entry, .bytes = EMBED_SIZEOF(entry)});
     return g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = args->entries->cell, .offset = entry.value_at, .bytes = STATE_ENTRIES_TEXT});
 }
 
 const char *state_entry_key(const StateEntryCfg *args)
 {
-    if ((args->entries == NULL) || (args->entries->cell == NULL) || (args->at >= args->entries->count))
+    if ((args->entries == EMBED_NULL) || (args->entries->cell == EMBED_NULL) || (args->at >= args->entries->count))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     StateEntry entry = {0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(args->at), .dst = &entry, .bytes = sizeof(entry)});
+        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(args->at), .dst = &entry, .bytes = EMBED_SIZEOF(entry)});
     return EMBED_CALL(state_text, StateCtx, .entries_read = args->entries, .text_at = entry.key_at, .out = args->out,
                       .capacity = args->capacity);
 }
 
 const char *state_entry_text(const StateEntryCfg *args)
 {
-    if ((args->entries == NULL) || (args->entries->cell == NULL) || (args->at >= args->entries->count))
+    if ((args->entries == EMBED_NULL) || (args->entries->cell == EMBED_NULL) || (args->at >= args->entries->count))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     StateEntry entry = {0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(args->at), .dst = &entry, .bytes = sizeof(entry)});
+        .cell = args->entries->cell, .offset = STATE_ENTRY_AT(args->at), .dst = &entry, .bytes = EMBED_SIZEOF(entry)});
     return EMBED_CALL(state_text, StateCtx, .entries_read = args->entries, .text_at = entry.value_at, .out = args->out,
                       .capacity = args->capacity);
 }
@@ -561,7 +565,7 @@ int state_value_save(const StateValueCfg *args)
 {
     const unsigned long long key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
     const unsigned long long value_size =
-        (args->value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = POOL_BYTES}) : 4ULL;
+        (args->value != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = POOL_BYTES}) : 4ULL;
     // each byte escaped to six at max, and the marks about them
     const unsigned long long capacity = ((key_size + value_size) * 6ULL) + 16ULL;
     char *const changes_cell = g_platform_guard->temporary_buf_alloc(capacity, g_state_owner);
@@ -571,7 +575,7 @@ int state_value_save(const StateValueCfg *args)
                .length = key_size);
     mmgr_line_ch(&changes, ':');
     // no value takes the entry out
-    if (args->value == NULL)
+    if (args->value == EMBED_NULL)
     {
         mmgr_line_put(&changes, "null");
     }

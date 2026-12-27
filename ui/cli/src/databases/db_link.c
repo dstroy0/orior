@@ -32,7 +32,7 @@ int cli_db_link_open(const CliDbLinkCtx *args)
     const int read_only =
         args->config->matters &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->config->guard, .other = "read-only", .cap = POOL_BYTES}));
-    memor.set(&(MemoriaCfg){.dst = args->link, .val = 0, .bytes = sizeof(*args->link)});
+    memor.set(&(MemoriaCfg){.dst = args->link, .val = 0, .bytes = EMBED_SIZEOF(*args->link)});
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "postgres", .cap = POOL_BYTES}))
     {
         static const char s_read_only[] = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY";
@@ -40,14 +40,14 @@ int cli_db_link_open(const CliDbLinkCtx *args)
         args->link->pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = args->host, .port = args->port,
                                     .user = args->config->user, .password = args->password, .database = database,
                                     .wait = CLI_DB_WAIT, .failure = args->failure);
-        if (args->link->pg == NULL)
+        if (args->link->pg == EMBED_NULL)
         {
             return 0;
         }
         args->link->type = CLI_DB_LINK_PG;
         if (args->runs && read_only &&
             !EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = args->link->pg, .sql = s_read_only,
-                        .size = sizeof(s_read_only) - 1u, .each_row = link_pass, .context = NULL,
+                        .size = EMBED_SIZEOF(s_read_only) - 1u, .each_row = link_pass, .context = EMBED_NULL,
                         .failure = args->failure))
         {
             cli_db_link_internal.link_close(args);
@@ -61,15 +61,15 @@ int cli_db_link_open(const CliDbLinkCtx *args)
         args->link->my = EMBED_CALL(cli_mysql_host.connect, CliMysqlHostCfg, .host = args->host, .port = args->port,
                                     .user = args->config->user, .password = args->password,
                                     .database = args->config->database, .wait = CLI_DB_WAIT, .failure = args->failure);
-        if (args->link->my == NULL)
+        if (args->link->my == EMBED_NULL)
         {
             return 0;
         }
         args->link->type = CLI_DB_LINK_MY;
         if (args->runs && read_only &&
             !EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = args->link->my,
-                        .sql = s_read_only, .size = sizeof(s_read_only) - 1u, .each_row = link_pass, .context = NULL,
-                        .failure = args->failure))
+                        .sql = s_read_only, .size = EMBED_SIZEOF(s_read_only) - 1u, .each_row = link_pass,
+                        .context = EMBED_NULL, .failure = args->failure))
         {
             cli_db_link_internal.link_close(args);
             return 0;
@@ -95,11 +95,11 @@ int cli_db_link_open(const CliDbLinkCtx *args)
         // says so
         args->link->lite = EMBED_CALL(cli_db_failure_file_internal.lite_open, CliDbFailureFileCtx, .file = file,
                                       .read_only = (args->runs && read_only) || !args->runs, .failure = args->failure);
-        args->link->type = (args->link->lite != NULL) ? CLI_DB_LINK_LITE : CLI_DB_LINK_NONE;
-        return args->link->lite != NULL;
+        args->link->type = (args->link->lite != EMBED_NULL) ? CLI_DB_LINK_LITE : CLI_DB_LINK_NONE;
+        return args->link->lite != EMBED_NULL;
     }
     char warned[NAME_MAX_LEN + 64u];
-    VerbaLinea line = {warned, sizeof(warned), 0ULL};
+    VerbaLinea line = {warned, EMBED_SIZEOF(warned), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "db-link.no-type-database-impero",
                                            .out = &line,
                                            .names = (const char *const[]){"type"},
@@ -202,7 +202,7 @@ const char *cli_db_link_transaction(const CliDbCtx *args)
 
 int cli_db_link_cancel_thread(const CliDbCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->stop, .val = 0, .bytes = sizeof(*args->stop)});
+    memor.set(&(MemoriaCfg){.dst = args->stop, .val = 0, .bytes = EMBED_SIZEOF(*args->stop)});
     args->stop->type = args->link_read->type;
     if (args->link_read->type == CLI_DB_LINK_PG)
     {
@@ -246,7 +246,7 @@ static int link_warning(const CliDbRowCfg *args)
 {
     CliDbLinkWarnings *const warnings = (CliDbLinkWarnings *)args->context;
     char notice[CLI_DB_FIELD];
-    VerbaLinea line = {notice, sizeof(notice), 0ULL};
+    VerbaLinea line = {notice, EMBED_SIZEOF(notice), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         if (!args->values[at].null)
@@ -268,7 +268,7 @@ void cli_db_link_notices(const CliDbLinkContextCtx *args)
     if (args->link->type == CLI_DB_LINK_PG)
     {
         for (unsigned int at = 0u;
-             EMBED_CALL(cli_pg_at.notice, CliPgAtCfg, .pg_read = args->link->pg, .at = at) != NULL; at += 1u)
+             EMBED_CALL(cli_pg_at.notice, CliPgAtCfg, .pg_read = args->link->pg, .at = at) != EMBED_NULL; at += 1u)
         {
             EMBED_CALL(args->each, EachNoticeCfg, .context = context,
                        .notice = EMBED_CALL(cli_pg_at.notice, CliPgAtCfg, .pg_read = args->link->pg, .at = at));
@@ -285,11 +285,12 @@ void cli_db_link_notices(const CliDbLinkContextCtx *args)
     CliDbLinkWarnings warnings = {args->each, context, 0u};
     CliDbFailure failure;
     (void)EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = args->link->my, .sql = s_show,
-                     .size = sizeof(s_show) - 1u, .each_row = link_warning, .context = &warnings, .failure = &failure);
+                     .size = EMBED_SIZEOF(s_show) - 1u, .each_row = link_warning, .context = &warnings,
+                     .failure = &failure);
     if (warnings.warned == 0u)
     {
         char notice[64];
-        VerbaLinea line = {notice, sizeof(notice), 0ULL};
+        VerbaLinea line = {notice, EMBED_SIZEOF(notice), 0ULL};
         mmgr_line_decimal(&line, count, 1u);
         mmgr_line_put(&line, (count == 1u) ? " warning" : " warnings");
         mmgr_line_finish(&line);
@@ -311,5 +312,5 @@ void cli_db_link_close(const CliDbLinkCtx *args)
     {
         EMBED_CALL(cli_db_err_msg_internal.lite_close, CliDbErrMsgCtx, .lite = args->link->lite);
     }
-    memor.set(&(MemoriaCfg){.dst = args->link, .val = 0, .bytes = sizeof(*args->link)});
+    memor.set(&(MemoriaCfg){.dst = args->link, .val = 0, .bytes = EMBED_SIZEOF(*args->link)});
 }

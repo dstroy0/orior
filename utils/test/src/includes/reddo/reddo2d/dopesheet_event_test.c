@@ -36,7 +36,7 @@ static unsigned int body_read(const char *head, const char *body, char *whole)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = whole, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0u;
     }
@@ -53,7 +53,7 @@ static int key_matches(const char *body_text, unsigned int event, const char *st
     static const double s_amounts[REDDO2D_EVENT_VALUES] = {16777217.0, -1.5, 0.25, 1.0};
     char whole[CHECK_TEXT];
     char ended[CHECK_TEXT];
-    VerbaLinea line = mmgr_line_over(ended, sizeof(ended));
+    VerbaLinea line = mmgr_line_over(ended, EMBED_SIZEOF(ended));
     (void)mmgr_line_put(&line, body_text);
     (void)mmgr_line_put(&line, "end\n");
     (void)mmgr_line_finish(&line);
@@ -77,10 +77,10 @@ static int key_matches(const char *body_text, unsigned int event, const char *st
         // a string of the check is far inside an unsigned int
         .string_length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = string, .cap = CHECK_TEXT),
         .frame = 4u, .entries = entries, .entries_count = count, .entries_room = CHECK_KEYS,
-        .entries_count_out = &count, .text_out = s_text, .length = bytes, .text_room = sizeof(s_text),
+        .entries_count_out = &count, .text_out = s_text, .length = bytes, .text_room = EMBED_SIZEOF(s_text),
         .length_out = &bytes);
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int lines = 0u;
     const int written =
         keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_text,
@@ -117,7 +117,7 @@ static int new_matches(const char *head, const char *body, const char *wanted, u
 {
     char whole[CHECK_TEXT];
     char text[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int at = 0xffffffffu;
     const int made =
         (body_read(head, body, whole) != 0u) && EMBED_CALL(reddo2d_edit_event.made, Reddo2dEditCfg,
@@ -142,7 +142,7 @@ int program_main(int word_count, char **words)
     cli_check(new_matches("skeleton o\n", "bone root\n", "event event\n", 0u),
               "with no event and no animation it goes at the end");
     char text[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int at = 0xffffffffu;
     char whole[CHECK_TEXT];
     const int made = (body_read("skeleton o\nbone animation\n", "animation go\nend\n", whole) != 0u) &&

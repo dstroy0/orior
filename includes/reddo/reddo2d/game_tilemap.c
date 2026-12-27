@@ -13,9 +13,9 @@ static const char *const s_orders[] = {"bottom_left", "bottom_right", "top_left"
 static const char *const s_materials[] = {"lit", "unlit"};
 static const char *const s_bounds[] = {"auto", "manual"};
 static const StatementWords s_tilemap_tables[3] = {
-    {s_orders, (unsigned int)(sizeof(s_orders) / sizeof(s_orders[0]))},
-    {s_materials, (unsigned int)(sizeof(s_materials) / sizeof(s_materials[0]))},
-    {s_bounds, (unsigned int)(sizeof(s_bounds) / sizeof(s_bounds[0]))}};
+    {s_orders, (unsigned int)(EMBED_SIZEOF(s_orders) / EMBED_SIZEOF(s_orders[0]))},
+    {s_materials, (unsigned int)(EMBED_SIZEOF(s_materials) / EMBED_SIZEOF(s_materials[0]))},
+    {s_bounds, (unsigned int)(EMBED_SIZEOF(s_bounds) / EMBED_SIZEOF(s_bounds[0]))}};
 
 // The keys of a tilemap. The rendering layers are a text, and each other key is a value of REDDO2D_TILEMAP_*
 static const StatementKey s_tilemap_keys[] = {
@@ -32,7 +32,7 @@ static const StatementKey s_tilemap_keys[] = {
 
 const StatementKey *game_tilemap_keys(unsigned int *count)
 {
-    *count = (unsigned int)(sizeof(s_tilemap_keys) / sizeof(s_tilemap_keys[0]));
+    *count = (unsigned int)(EMBED_SIZEOF(s_tilemap_keys) / EMBED_SIZEOF(s_tilemap_keys[0]));
     return s_tilemap_keys;
 }
 
@@ -55,10 +55,10 @@ unsigned int game_tilemap_read(GameRead *read, const StatementWord *words, unsig
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dTilemap *const tilemap = &game->tilemaps[game->count.tilemaps];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tilemap, .val = 0, .bytes = sizeof(*tilemap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tilemap, .val = 0, .bytes = EMBED_SIZEOF(*tilemap));
     unsigned int answer = statement_name_set(tilemap->layer, words[2]);
     double number[REDDO2D_TILEMAP_VALUES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_tilemap_defaults, .bytes = sizeof(number));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_tilemap_defaults, .bytes = EMBED_SIZEOF(number));
     unsigned int text[2] = {0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_tilemap_keys), number, &tilemap->given);
     record.text = text;

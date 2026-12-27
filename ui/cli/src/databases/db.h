@@ -84,7 +84,7 @@ int cli_db_remove(const CliDbRootNameCfg *args);
 int cli_db_list(const CliDbOutRootCfg *args);
 
 // the two links of `config` opened, signed in with `password`, or with the one that the keychain stores where it is
-// NULL. Returns the connection, or NULL with the failure into `failure` (db_open.c)
+// EMBED_NULL. Returns the connection, or EMBED_NULL with the failure into `failure` (db_open.c)
 CliDbOpen *cli_db_connect(const CliDbRootCfg *args);
 // the connection's links and its tunnel ended, and the connection let go (db_open.c)
 void cli_db_close(const CliDbErrMsgCfg *args);

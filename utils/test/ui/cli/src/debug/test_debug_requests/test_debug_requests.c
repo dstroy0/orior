@@ -11,7 +11,7 @@
 static CliDebugSession s_session;
 static int s_session_found;
 static unsigned int s_let_gos;
-// What the test's adapter answers, NULL for a request that fails. Also the command sent last and its arguments
+// What the test's adapter answers, EMBED_NULL for a request that fails. Also the command sent last and its arguments
 static const char *s_reply;
 static char s_command[64];
 static char s_args[512];
@@ -21,7 +21,7 @@ static CliDebugSession *take_given(const CliDebugErrMsgIdCtx *args)
     if (!s_session_found)
     {
         mmgr_line_put(args->err_msg, "no such session");
-        return NULL;
+        return EMBED_NULL;
     }
     return &s_session;
 }
@@ -36,20 +36,20 @@ static void let_go_given(const CliDebugSessionErrMsgCtx *args)
 static int request_given(const CliDebugSessionCommandCtx *args)
 {
     CliDebugAnswer *const answer = args->answer;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = sizeof(s_command)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = EMBED_SIZEOF(s_command)});
     const unsigned long long written = platform_text_size(&answer->args);
-    VerbaLinea sent = {s_args, sizeof(s_args), 0ULL};
+    VerbaLinea sent = {s_args, EMBED_SIZEOF(s_args), 0ULL};
     mmgr_line_put_n(&sent, (written > 0ULL) ? answer->args.cell : "{}", (written > 0ULL) ? written : 2ULL);
     (void)mmgr_line_finish(&sent);
     platform_text_reset(&answer->args);
-    if (s_reply == NULL)
+    if (s_reply == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "the adapter stopped");
         return 0;
     }
     g_platform_guard->buf_release(answer->json.node, mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&answer->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &answer->json,
                               .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply), .nodes_more = 0u, .text_more = 0ULL,
                               .err_msg = args->err_msg, .owner = g_debug_owner);
@@ -105,9 +105,9 @@ static void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
 
 // what a call wrote, and what it says of why it failed
 static char s_written[2048];
-static VerbaLinea s_out = {s_written, sizeof(s_written), 0ULL};
+static VerbaLinea s_out = {s_written, EMBED_SIZEOF(s_written), 0ULL};
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // the text of what `line` holds, ended
 static const char *text_of(VerbaLinea *line)
@@ -129,7 +129,7 @@ static void debug_requests_set_up(void)
 {
     s_tree_own = 0;
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = sizeof(s_session)});
+    memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = EMBED_SIZEOF(s_session)});
     s_session_found = 1;
     s_let_gos = 0u;
     s_reply = "{}";
@@ -193,7 +193,7 @@ void test_each_call_on_a_session_that_is_not_there_fails_with_why(void)
 
 void test_each_call_whose_request_fails_lets_the_session_go_with_why(void)
 {
-    s_reply = NULL;
+    s_reply = EMBED_NULL;
     int results[12];
     every_call_made(results);
     for (unsigned int at = 0u; at < 11u; at += 1u)
@@ -235,7 +235,7 @@ void test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off(void)
     s_session.info.filter_count = 2u;
     unsigned int root = 0u;
     const char on[] = "[\"uncaught\",3]";
-    const Json *const json = cli_unity_parsed(on, sizeof(on) - 1u, &root);
+    const Json *const json = cli_unity_parsed(on, EMBED_SIZEOF(on) - 1u, &root);
     TEST_ASSERT_TRUE(EMBED_CALL(debug_exceptions, DebugJsonCfg, .json = json, .on = root, .out = &s_out,
                                 .err_msg = &s_err, .id = 1ULL));
     TEST_ASSERT_EQUAL_STRING("setExceptionBreakpoints", s_command);
@@ -404,10 +404,10 @@ void test_a_frame_counts_its_line_from_zero(void)
     static const char s_frame[] = "{\"id\":7,\"name\":\"main\",\"source\":{\"path\":\"/t/a.c\"},\"line\":6,\"column\":"
                                   "13,\"instructionPointerReference\":\"0x1000\"}";
     unsigned int read = JSON_NONE;
-    const Json *const json = cli_unity_parsed(s_frame, sizeof(s_frame) - 1u, &read);
-    VerbaLinea out = {debug_s_out, sizeof(debug_s_out), 0ULL};
-    EMBED_CALL(cli_debug_out_internal.frame_write, CliDebugOutCtx, .json = json, .frame = read, .named = NULL,
-               .context = NULL, .out = &out);
+    const Json *const json = cli_unity_parsed(s_frame, EMBED_SIZEOF(s_frame) - 1u, &read);
+    VerbaLinea out = {debug_s_out, EMBED_SIZEOF(debug_s_out), 0ULL};
+    EMBED_CALL(cli_debug_out_internal.frame_write, CliDebugOutCtx, .json = json, .frame = read, .named = EMBED_NULL,
+               .context = EMBED_NULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("{\"id\":7,\"name\":\"main\",\"path\":\"/t/a.c\",\"line\":5,\"col\":12,\"ip\":\"0x1000\"}",
                          debug_s_out, out.at);
 }
@@ -432,13 +432,13 @@ static const char *const s_fixture_debug_requests[] = {
     "test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive",
     "test_the_threads_are_written_with_their_ids_and_names",
     "test_the_variables_are_written_with_a_result_where_they_have_no_value",
-    NULL};
-static const char *const s_fixture_debug[] = {"test_a_frame_counts_its_line_from_zero", NULL};
+    EMBED_NULL};
+static const char *const s_fixture_debug[] = {"test_a_frame_counts_its_line_from_zero", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

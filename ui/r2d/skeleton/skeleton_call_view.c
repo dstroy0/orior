@@ -74,7 +74,7 @@ int skeleton_call_clip_copied_called(const SkeletonCallCfg *args)
         .state = args->state,
         .owns = args->owns,
         .toast = &(R2dSkeletonToast){
-            .action = "Copy", .things = {"Keys", NULL}, .counts = {args->owns->clipboard->count, 0u}}});
+            .action = "Copy", .things = {"Keys", EMBED_NULL}, .counts = {args->owns->clipboard->count, 0u}}});
     return 1;
 }
 
@@ -199,18 +199,19 @@ const R2dSkeletonPosition *skeleton_call_positions(const SkeletonCallCfg *args)
                                                      args->state->skins->serial,
                                                      args->state->viewport->pose_serial,
                                                      args->state->play->span.frames};
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->position->marks, .bytes = sizeof(seen)) !=
-        0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->position->marks,
+                   .bytes = EMBED_SIZEOF(seen)) != 0)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->position->marks, .src = seen, .bytes = sizeof(seen));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->position->marks, .src = seen, .bytes = EMBED_SIZEOF(seen));
         args->owns->position->count = 0u;
         if (shows)
         {
             skeleton_text_used(&(SkeletonTextCfg){
                 .key = editor->key,
                 .use = skeleton_text_use,
-                .context = &(SkeletonTextUse){skeleton_call_position_handles_read_used,
-                                              &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
+                .context =
+                    &(SkeletonTextUse){skeleton_call_position_handles_read_used,
+                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, EMBED_NULL}});
         }
     }
     *args->count_out = args->owns->position->count;
@@ -220,7 +221,7 @@ const R2dSkeletonPosition *skeleton_call_positions(const SkeletonCallCfg *args)
 unsigned int skeleton_call_select_found_called(const SkeletonCallCfg *args)
 {
     SkeletonSelects *const selects = args->owns->selects;
-    selects->again = NULL;
+    selects->again = EMBED_NULL;
     if (args->args_read->at < R2D_SKELETON_SELECT_GROUPS)
     {
         selects->again = &selects->groups[args->args_read->at];

@@ -184,8 +184,7 @@ EMBED_INLINE int pointer_pixels(const PointerCtx *args)
 EMBED_INLINE int pointer_hot_pixel(const PointerCtx *args)
 {
     // a hot point at the most scale is a few dozen pixels, far inside an int
-    return (int)arith_floor(((args->value * (double)args->scale) / (double)SCALE_ONE) + 0.5) +
-           (int)POINTER_MARGIN;
+    return (int)arith_floor(((args->value * (double)args->scale) / (double)SCALE_ONE) + 0.5) + (int)POINTER_MARGIN;
 }
 
 Rect pointer_rect(const PointerReadCfg *args)
@@ -198,9 +197,9 @@ Rect pointer_rect(const PointerReadCfg *args)
     const PointerSprite *const sprite = &s_sprites[pointer->shape];
     const int scale = pointer_scale(args);
     return (Rect){pointer->x - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_x, .scale = scale),
-                     pointer->y - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_y, .scale = scale),
-                     EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = scale),
-                     EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = scale)};
+                  pointer->y - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_y, .scale = scale),
+                  EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = scale),
+                  EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = scale)};
 }
 
 // `rect` cut to the raster's pixels
@@ -280,7 +279,7 @@ EMBED_INLINE double pointer_sprite_distance(const PointerCtx *args)
         if (distance < least)
         {
             least = distance;
-            if (args->nearest != NULL)
+            if (args->nearest != EMBED_NULL)
             {
                 *args->nearest = at;
             }
@@ -484,24 +483,24 @@ void pointer_hand_bake(const PointerHandCfg *args)
     const unsigned int shape = (args->shape < POINTER_SHAPES) ? args->shape : POINTER_ARROW;
     EMBED_CALL(pointer_sprite_bake, PointerCtx, .sprite = &s_sprites[shape], .palette = &marked,
                .picture = args->picture,
-               .scale = pointer_scale(&(PointerReadCfg){.pointer_read = NULL, .scale = args->scale}));
+               .scale = pointer_scale(&(PointerReadCfg){.pointer_read = EMBED_NULL, .scale = args->scale}));
 }
 
 Rect pointer_hand_rect(const PointerHandCfg *args)
 {
     const unsigned int shape = (args->shape < POINTER_SHAPES) ? args->shape : POINTER_ARROW;
     const PointerSprite *const sprite = &s_sprites[shape];
-    const int scale = pointer_scale(&(PointerReadCfg){.pointer_read = NULL, .scale = args->scale});
+    const int scale = pointer_scale(&(PointerReadCfg){.pointer_read = EMBED_NULL, .scale = args->scale});
     return (Rect){args->x - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_x, .scale = scale),
-                     args->y - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_y, .scale = scale),
-                     EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = scale),
-                     EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = scale)};
+                  args->y - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_y, .scale = scale),
+                  EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = scale),
+                  EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = scale)};
 }
 
 Rect pointer_draw(const PointerRasterCfg *args)
 {
     const Pointer *const pointer = args->pointer;
-    if ((args->raster->pixels == NULL) || !pointer->shown)
+    if ((args->raster->pixels == EMBED_NULL) || !pointer->shown)
     {
         return (Rect){0, 0, 0, 0};
     }

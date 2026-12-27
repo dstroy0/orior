@@ -116,7 +116,7 @@ static unsigned int edit_write_stop(const Reddo2dEditCfg *args, unsigned int at)
     const char *const stop =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text + at, .val = '\n', .bytes = args->length - at);
     // the line end lies inside the text, which is below REDDO2D_FILE_BYTES
-    return (stop != NULL) ? (unsigned int)(stop - args->text) : args->length;
+    return (stop != EMBED_NULL) ? (unsigned int)(stop - args->text) : args->length;
 }
 
 // the first word of the line `line` matches `word`
@@ -158,7 +158,7 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
     }
     VerbaLinea *const out = args->out;
     const unsigned int first = edit_write_stop(args, at) - at;
-    if (args->key_word == NULL)
+    if (args->key_word == EMBED_NULL)
     {
         (void)mmgr_line_put_n(out, text + at, first);
     }
@@ -184,7 +184,7 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
     at = statement.next;
     unsigned int lines = 1u;
     int written = 0;
-    int triangled = args->mesh_read == NULL;
+    int triangled = args->mesh_read == EMBED_NULL;
     while (at < length)
     {
         const StatementLine line = statement_line(text, length, at);
@@ -198,7 +198,7 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
             edit_write_lengths(args, text + at, indent);
             written = 1;
         }
-        const int triangles = (args->mesh_read != NULL) && edit_write_begins(line, "triangles");
+        const int triangles = (args->mesh_read != EMBED_NULL) && edit_write_begins(line, "triangles");
         if (triangles && !triangled)
         {
             edit_mesh_triangles_put(out, args->mesh_read);

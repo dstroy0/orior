@@ -50,12 +50,12 @@ static int command_answered(const CommsRecvCfg *args)
     const char *const command = menu + CLI_UNITY_LENGTH(menu) + 1u;
     const char *const first = command + CLI_UNITY_LENGTH(command) + 1u;
     char answer_channel[NAME_MAX_LEN];
-    VerbaLinea channel_line = {answer_channel, sizeof(answer_channel), 0ULL};
+    VerbaLinea channel_line = {answer_channel, EMBED_SIZEOF(answer_channel), 0ULL};
     mmgr_line_put(&channel_line, "answer/");
     mmgr_line_put(&channel_line, id);
     (void)mmgr_line_finish(&channel_line);
     char reply[512];
-    VerbaLinea out = {reply, sizeof(reply), 0ULL};
+    VerbaLinea out = {reply, EMBED_SIZEOF(reply), 0ULL};
     mmgr_line_ch(&out, s_mark);
     mmgr_line_put(&out, menu);
     mmgr_line_ch(&out, ' ');
@@ -64,7 +64,7 @@ static int command_answered(const CommsRecvCfg *args)
     mmgr_line_put(&out, first);
     unsigned long long delivered = 0ULL;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_window, .channel = answer_channel,
                      .body = reply, .size = out.at, .delivered = &delivered, .err_msg = &err_msg);
     return 1;
@@ -114,7 +114,7 @@ static void window_answering(void)
     TEST_ASSERT_TRUE(EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 1u, .root = s_tree,
                                 .address = s_address, .key = s_persistent_key, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_window, .channel = "command",
-                                .queued = 0, .recv = command_answered, .context = NULL, .listener = &s_listener,
+                                .queued = 0, .recv = command_answered, .context = EMBED_NULL, .listener = &s_listener,
                                 .err_msg = &s_err_msg));
 }
 
@@ -124,7 +124,7 @@ static void window_closed(void)
     char closed[PATH_MAX_LEN];
 #if defined(_WIN32)
     static const char s_pipe[] = "\\\\.\\pipe\\orior-comms-gone-0";
-    memor.cpy(&(MemoriaCfg){.dst = closed, .src = s_pipe, .bytes = sizeof(s_pipe)});
+    memor.cpy(&(MemoriaCfg){.dst = closed, .src = s_pipe, .bytes = EMBED_SIZEOF(s_pipe)});
 #else
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "interface", .joined = closed);
 #endif
@@ -135,8 +135,8 @@ static void window_closed(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = sizeof(s_answer)});
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = EMBED_SIZEOF(s_answer)});
     ipc_opened();
     cli_unity_folder("reach", s_home);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "tree", .joined = s_tree);
@@ -186,7 +186,7 @@ void test_no_window_answers_on_another_tree(void)
     window_answering();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "other", .joined = other);
     TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = other,
-                                         .menu = "view", .command = "word-wrap", .request = NULL, .count = 0u,
+                                         .menu = "view", .command = "word-wrap", .request = EMBED_NULL, .count = 0u,
                                          .answer = &s_answer, .err_msg = &s_err_msg));
 }
 
@@ -194,7 +194,7 @@ void test_the_only_window_answers_with_no_tree_named(void)
 {
     window_answering();
     TEST_ASSERT_EQUAL_INT_MESSAGE(1,
-                                  EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = NULL,
+                                  EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = EMBED_NULL,
                                              .menu = "view", .command = "word-wrap", .request = s_off, .count = 1u,
                                              .answer = &s_answer, .err_msg = &s_err_msg),
                                   s_error);
@@ -210,7 +210,7 @@ void test_a_window_whose_ipc_is_closed_does_not_answer(void)
 {
     window_closed();
     TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree,
-                                         .menu = "file", .command = "save", .request = NULL, .count = 0u,
+                                         .menu = "file", .command = "save", .request = EMBED_NULL, .count = 0u,
                                          .answer = &s_answer, .err_msg = &s_err_msg));
 }
 
@@ -218,7 +218,7 @@ void test_a_window_whose_ipc_is_closed_is_forgotten(void)
 {
     window_closed();
     (void)EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree, .menu = "file",
-                     .command = "save", .request = NULL, .count = 0u, .answer = &s_answer, .err_msg = &s_err_msg);
+                     .command = "save", .request = EMBED_NULL, .count = 0u, .answer = &s_answer, .err_msg = &s_err_msg);
     TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
 }
 
@@ -229,8 +229,8 @@ void test_posix_the_stored_file_is_readable_only_by_its_owner(void)
 #else
     char path[PATH_MAX_LEN];
     KernelFacts file;
-    (void)EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 3u, .root = NULL, .address = "a",
-                     .key = "k", .err_msg = &s_err_msg);
+    (void)EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 3u, .root = EMBED_NULL,
+                     .address = "a", .key = "k", .err_msg = &s_err_msg);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "windows/3.window", .joined = path);
     TEST_ASSERT_EQUAL_INT(0, kernel_stat(path, &file));
     TEST_ASSERT_EQUAL_UINT(0600u, file.st_mode & 0777u);
@@ -244,8 +244,8 @@ void test_posix_the_stored_folder_is_readable_only_by_its_owner(void)
 #else
     char path[PATH_MAX_LEN];
     KernelFacts folder;
-    (void)EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 3u, .root = NULL, .address = "a",
-                     .key = "k", .err_msg = &s_err_msg);
+    (void)EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 3u, .root = EMBED_NULL,
+                     .address = "a", .key = "k", .err_msg = &s_err_msg);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "windows", .joined = path);
     TEST_ASSERT_EQUAL_INT(0, kernel_stat(path, &folder));
     TEST_ASSERT_EQUAL_UINT(0700u, folder.st_mode & 0777u);

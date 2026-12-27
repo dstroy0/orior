@@ -334,7 +334,7 @@ Peak spectrum_peak(const unsigned char *samples, embed_word count, double *real,
         length *= 2u;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = imaginary, .bytes = length * sizeof(double), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = imaginary, .bytes = length * EMBED_SIZEOF(double), .val = 0);
 
     double mean = 0.0;
     for (embed_word at = 0u; at < length; at += 1u)
@@ -540,15 +540,15 @@ int program_main(int argc, char **argv)
         (unsigned char *)platform_cell_taken(32ULL * length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const shaped_room =
         (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    double *const real =
-        (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    double *const imaginary =
-        (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    double *const real = (double *)platform_cell_taken(length * EMBED_SIZEOF(double), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
+    double *const imaginary = (double *)platform_cell_taken(length * EMBED_SIZEOF(double),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((tracks == nullptr) || (shaped_room == nullptr) || (real == nullptr) || (imaginary == nullptr))
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "bench_sound: the pool cannot meet the tracks of 2^");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length_bits), 1u);
             mmgr_line_put(&error_line, " samples\n");
@@ -625,7 +625,7 @@ int program_main(int argc, char **argv)
             (void)platform_folders_made("build/bench", 0777u);
             char path[64];
             {
-                VerbaLinea text_line = mmgr_line_over(path, sizeof(path));
+                VerbaLinea text_line = mmgr_line_over(path, EMBED_SIZEOF(path));
                 mmgr_line_put(&text_line, "build/bench/sound_");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(which), 1u);
                 mmgr_line_put(&text_line, ".wav");

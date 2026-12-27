@@ -74,28 +74,28 @@ static int parent_same(const char *one, const char *other)
            EMBED_FALSE;
 }
 
-// The change `change` put at the place `count` of `changes`, where `changes` is not NULL and `held` is 1. The answer is
-// the count after it
+// The change `change` put at the place `count` of `changes`, where `changes` is not EMBED_NULL and `held` is 1. The
+// answer is the count after it
 static unsigned int parent_change_put(ParentChange *changes, unsigned int count, int held, ParentChange change)
 {
-    if (held && (changes != NULL))
+    if (held && (changes != EMBED_NULL))
     {
         changes[count] = change;
     }
     return count + (unsigned int)(held != 0);
 }
 
-// The changes of the walk put at `changes` where it is not NULL. The answer is their count
+// The changes of the walk put at `changes` where it is not EMBED_NULL. The answer is their count
 static unsigned int parent_changes_put(const ParentWalk *walk, ParentChange *changes)
 {
     const Reddo2dEditCfg *const args = walk->args;
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
-    const Reddo2dAttachment *const old = (walk->old != REDDO2D_NONE) ? &skeleton->attachments[walk->old] : NULL;
+    const Reddo2dAttachment *const old = (walk->old != REDDO2D_NONE) ? &skeleton->attachments[walk->old] : EMBED_NULL;
     const Reddo2dSlot *const slot = &skeleton->slots[source->slot];
     unsigned int count = parent_change_put(changes, 0u, 1, (ParentChange){source->line, PARENT_CUT, 0u, 0u});
-    count = parent_change_put(changes, count, old != NULL,
-                              (ParentChange){(old != NULL) ? old->line : 0u, PARENT_CUT, 0u, 0u});
+    count = parent_change_put(changes, count, old != EMBED_NULL,
+                              (ParentChange){(old != EMBED_NULL) ? old->line : 0u, PARENT_CUT, 0u, 0u});
     count = parent_change_put(changes, count, walk->renames && parent_same(slot->attachment, source->name),
                               (ParentChange){slot->line, PARENT_SLOT, 0u, 0u});
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
@@ -112,7 +112,7 @@ static unsigned int parent_changes_put(const ParentWalk *walk, ParentChange *cha
         const int shown = walk->renames && (key->timeline == REDDO2D_TIMELINE_ATTACHMENT) &&
                           (REDDO2D_SKELETON_INDEX(key->target) == source->slot) && parent_same(key->name, source->name);
         const int moves = edit_key_attached(key, source);
-        const int goes = (old != NULL) && edit_key_attached(key, old);
+        const int goes = (old != EMBED_NULL) && edit_key_attached(key, old);
         const unsigned int kind = moves ? PARENT_DEFORM : (goes ? PARENT_GONE : PARENT_SHOWN);
         count = parent_change_put(changes, count, shown || moves || goes,
                                   (ParentChange){key->line, kind, at, args->attachment});
@@ -120,7 +120,7 @@ static unsigned int parent_changes_put(const ParentWalk *walk, ParentChange *cha
     return count;
 }
 
-// the change at the line `line`, from a binary search, or NULL where the line has none
+// the change at the line `line`, from a binary search, or EMBED_NULL where the line has none
 static const ParentChange *parent_change_found(const ParentWalk *walk, unsigned int line)
 {
     unsigned int low = 0u;
@@ -132,7 +132,7 @@ static const ParentChange *parent_change_found(const ParentWalk *walk, unsigned 
         low = below ? (middle + 1u) : low;
         high = below ? high : middle;
     }
-    return ((low < walk->count) && (walk->changes[low].line == line)) ? &walk->changes[low] : NULL;
+    return ((low < walk->count) && (walk->changes[low].line == line)) ? &walk->changes[low] : EMBED_NULL;
 }
 
 // The first walk of the text. It finds the bytes of the attachment, and the line of the `end` of the skin. 1, or 0
@@ -175,7 +175,8 @@ static void parent_piece_ended(ParentWalk *walk)
 {
     const Reddo2dEditCfg *const args = walk->args;
     walk->piece.bytes = statement_put_bytes(args->out) - walk->piece.from;
-    walk->fits = walk->fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &walk->piece));
+    walk->fits =
+        walk->fits && ((args->pieces_out == EMBED_NULL) || platform_array_appended(args->pieces_out, &walk->piece));
 }
 
 // The change of the text from the byte `at` to the byte `to`. The lines there are `line` and `next`. The first change
@@ -187,13 +188,13 @@ static void parent_opened(ParentWalk *walk, unsigned int at, unsigned int line, 
     if (walk->begun)
     {
         parent_piece_ended(walk);
-        edit_text_put(args, (args->lines != NULL) ? at : walk->put, at);
+        edit_text_put(args, (args->lines != EMBED_NULL) ? at : walk->put, at);
     }
     else
     {
         args->places_out[0] = line;
     }
-    args->places_out[1] = ((args->lines != NULL) || (to < args->length)) ? next : 0u;
+    args->places_out[1] = ((args->lines != EMBED_NULL) || (to < args->length)) ? next : 0u;
     walk->begun = 1;
     walk->put = to;
     walk->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = statement_put_bytes(args->out)};
@@ -307,8 +308,8 @@ static int parent_block_put(const ParentWalk *walk)
 }
 
 // The statement `line` with new values of the `count` keys `keys` at most PARENT_KEYS. Each takes the name of its place
-// in `names`, and a name of NULL leaves the key as it is. A statement without a key takes both at its end. The keys
-// start at the word `first`
+// in `names`, and a name of EMBED_NULL leaves the key as it is. A statement without a key takes both at its end. The
+// keys start at the word `first`
 #define PARENT_KEYS 3u
 static void parent_keys_put(const ParentWalk *walk, const StatementLine *line, unsigned int first,
                             const char *const *keys, const char *const *names, unsigned int count)
@@ -326,7 +327,7 @@ static void parent_keys_put(const ParentWalk *walk, const StatementLine *line, u
     {
         for (unsigned int key = 0u; key < count; key += 1u)
         {
-            if ((names[key] != NULL) && statement_word_is(words[at], keys[key]))
+            if ((names[key] != EMBED_NULL) && statement_word_is(words[at], keys[key]))
             {
                 (void)mmgr_line_put_n(out, from, (embed_word)(statement_word_from(line->text, words[at + 1u]) - from));
                 statement_name_put(out, names[key]);
@@ -338,7 +339,7 @@ static void parent_keys_put(const ParentWalk *walk, const StatementLine *line, u
     (void)mmgr_line_put_n(out, from, (embed_word)(end - from));
     for (unsigned int key = 0u; key < count; key += 1u)
     {
-        if ((names[key] != NULL) && !put[key])
+        if ((names[key] != EMBED_NULL) && !put[key])
         {
             mmgr_line_ch(out, ' ');
             mmgr_line_put(out, keys[key]);
@@ -359,7 +360,7 @@ static void parent_linked_put(const ParentWalk *walk, const StatementLine *line,
     const Reddo2dAttachment *const linked = &skeleton->attachments[at];
     const int apart = (linked->slot != args->slot) || (linked->text[(2u * REDDO2D_LINKED_SLOT) + 1u] != 0u);
     const char *const names[PARENT_KEYS] = {args->value_word, skeleton->skins[args->skin].name,
-                                            apart ? skeleton->slots[args->slot].name : NULL};
+                                            apart ? skeleton->slots[args->slot].name : EMBED_NULL};
     parent_keys_put(walk, line, 3u, s_keys, names, PARENT_KEYS);
 }
 
@@ -373,7 +374,7 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line->text, .cap = line->length, .byte = ')');
     const char *const open = skeleton_key_bracket(*line);
-    if ((open == NULL) || (close == NULL))
+    if ((open == EMBED_NULL) || (close == EMBED_NULL))
     {
         return 0;
     }
@@ -457,7 +458,7 @@ static int parent_walked(ParentWalk *walk)
         const StatementLine line = statement_line(args->text, args->length, at);
         unsigned int lines = 1u;
         unsigned int next = edit_text_next(args, &line);
-        fits = fits && ((change == NULL) || parent_change_written(walk, change, at, &next, &lines));
+        fits = fits && ((change == EMBED_NULL) || parent_change_written(walk, change, at, &next, &lines));
         at = next;
         number += lines;
     }
@@ -472,9 +473,9 @@ static int parent_spans_walked(ParentWalk *walk)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
     TreeSpans spans = {
-        .span = g_platform_guard->temporary_buf_alloc((embed_word)walk->count * sizeof(TreeSpan), args->owner),
+        .span = g_platform_guard->temporary_buf_alloc((embed_word)walk->count * EMBED_SIZEOF(TreeSpan), args->owner),
         .count = walk->count};
-    if (spans.span == NULL)
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
@@ -493,7 +494,7 @@ static int parent_spans_walked(ParentWalk *walk)
                    : last;
         spans.span[each] = (TreeSpan){.line = change->line, .last = last};
     }
-    tree_spans_cut(skeleton, &spans, NULL);
+    tree_spans_cut(skeleton, &spans, EMBED_NULL);
     const int read = tree_spans_read(args, &spans);
     Reddo2dEditCfg own = *args;
     own.text = spans.text;
@@ -570,23 +571,23 @@ int reddo2d_edit_attachment_parented(const Reddo2dEditCfg *args)
         const Reddo2dAttachment *const one = &skeleton->attachments[at];
         walk.renames = (at == args->attachment) || (one->slot != source->slot) || !parent_same(one->name, source->name);
     }
-    if (!parent_allowed(&walk) || ((args->lines == NULL) && !parent_places_found(&walk)))
+    if (!parent_allowed(&walk) || ((args->lines == EMBED_NULL) && !parent_places_found(&walk)))
     {
         return 0;
     }
-    walk.count = parent_changes_put(&walk, NULL);
+    walk.count = parent_changes_put(&walk, EMBED_NULL);
     // the attachment itself is one change, and so the count is 1 at least
     ParentChange *const changes = (ParentChange *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)walk.count * sizeof(ParentChange), args->owner);
-    if (changes == NULL)
+        (unsigned long long)walk.count * EMBED_SIZEOF(ParentChange), args->owner);
+    if (changes == EMBED_NULL)
     {
         return 0;
     }
     (void)parent_changes_put(&walk, changes);
     walk.changes = changes;
-    const int sorted =
-        statement_sorted(changes, walk.count, sizeof(ParentChange), parent_change_order, args->owner) != REDDO2D_NONE;
-    int made = sorted && ((args->lines != NULL) ? parent_spans_walked(&walk) : parent_walked(&walk));
+    const int sorted = statement_sorted(changes, walk.count, EMBED_SIZEOF(ParentChange), parent_change_order,
+                                        args->owner) != REDDO2D_NONE;
+    int made = sorted && ((args->lines != EMBED_NULL) ? parent_spans_walked(&walk) : parent_walked(&walk));
     if (made)
     {
         parent_piece_ended(&walk);

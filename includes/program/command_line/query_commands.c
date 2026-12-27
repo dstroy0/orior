@@ -22,7 +22,7 @@ void query_print(const QueryTextCtx *args)
                .size = length);
     // the line passed to the run that this process is a member of, as the caller gives it. Nothing where it is a member
     // of none
-    if ((s_console[0] != '\0') && (qry_member_run() != NULL))
+    if ((s_console[0] != '\0') && (qry_member_run() != EMBED_NULL))
     {
         static char s_line[QUERY_LINE_MAX_LEN + 1u];
         const unsigned long long copied_len = (length < QUERY_LINE_MAX_LEN) ? length : QUERY_LINE_MAX_LEN;
@@ -160,9 +160,9 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     // the output read to its end into a cell of the max that it holds. The call reads past that and lets it go, for the
     // program to run to its end, and refuses the output
     char *const output = g_platform_guard->temporary_buf_alloc(QUERY_OUTPUT_MAX, g_query_owner);
-    const unsigned long long capacity = (output != NULL) ? QUERY_OUTPUT_MAX - 1ULL : 0ULL;
+    const unsigned long long capacity = (output != EMBED_NULL) ? QUERY_OUTPUT_MAX - 1ULL : 0ULL;
     unsigned long long used = 0ULL;
-    int whole = (output != NULL);
+    int whole = (output != EMBED_NULL);
     for (;;)
     {
         char over[4096];
@@ -171,7 +171,7 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
             fits ? EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &process,
                               .piece = output + used, .capacity_u64 = capacity - used)
                  : EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &process,
-                              .piece = over, .capacity_u64 = sizeof(over));
+                              .piece = over, .capacity_u64 = EMBED_SIZEOF(over));
         if (got == 0ULL)
         {
             break;
@@ -248,7 +248,7 @@ int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args)
         }
         memor.move_down(&(MemoriaCfg){.dst = &args->words_read[at],
                                       .src = &args->words_read[at + 2u],
-                                      .bytes = (embed_word)(*count - at - 2u) * sizeof(args->words_read[0])});
+                                      .bytes = (embed_word)(*count - at - 2u) * EMBED_SIZEOF(args->words_read[0])});
         *count -= 2u;
         *supplied = 1;
         return 1;
@@ -267,10 +267,10 @@ int query_run(const QueryCfg *args)
     static char s_root[QUERY_PATH_MAX_LEN];
     static const char *s_words[QUERY_WORDS_MAX];
     char err_buf[QUERY_LINE_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     // a path as the compilers and the tools take it: forward slashes throughout
-    VerbaLinea root_line = {s_root, sizeof(s_root), 0ULL};
+    VerbaLinea root_line = {s_root, EMBED_SIZEOF(s_root), 0ULL};
     (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &root_line, .text = root, .from = '\\',
                      .to = '/');
     mmgr_line_finish(&root_line);
@@ -279,7 +279,7 @@ int query_run(const QueryCfg *args)
     s_context.sink = sink;
     s_context.prompter = query_terminal();
     unsigned int word_count = (count < QUERY_WORDS_MAX) ? count : QUERY_WORDS_MAX;
-    memor.cpy(&(MemoriaCfg){.dst = s_words, .src = words, .bytes = (embed_word)word_count * sizeof(words[0])});
+    memor.cpy(&(MemoriaCfg){.dst = s_words, .src = words, .bytes = (embed_word)word_count * EMBED_SIZEOF(words[0])});
     int supplied = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
     int code = -1;
@@ -308,7 +308,7 @@ int query_run(const QueryCfg *args)
             s_context.leave = QUERY_LEAVE_ALL;
         }
         // the loop's own lines go to its run as `<loop>.console`
-        VerbaLinea console = {s_console, sizeof(s_console), 0ULL};
+        VerbaLinea console = {s_console, EMBED_SIZEOF(s_console), 0ULL};
         mmgr_line_put(&console, s_words[0]);
         mmgr_line_put(&console, ".console");
         mmgr_line_finish(&console);
@@ -319,7 +319,7 @@ int query_run(const QueryCfg *args)
     // the reason printed whole, or as much of it as the line holds where it did not all fit
     const unsigned long long reason = mmgr_line_finish(&err_msg);
     const unsigned long long said =
-        (reason != 0ULL) ? reason : cellul.len(&(CatenaFinitaCfg){.src = err_buf, .cap = sizeof(err_buf)});
+        (reason != 0ULL) ? reason : cellul.len(&(CatenaFinitaCfg){.src = err_buf, .cap = EMBED_SIZEOF(err_buf)});
     if ((code < 0) && (said != 0ULL))
     {
         EMBED_CALL(sink.print, EachLineSizeCfg, .context = sink.context, .line = err_buf, .size = said);

@@ -136,7 +136,7 @@ static void pane_work_next(void);
 // is full or the cells cannot meet the text
 static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long long length, const char *root);
 // `length` bytes of `text` and a line end written as `type`: into `lines` on the thread, or to the console where it is
-// NULL
+// EMBED_NULL
 static void pane_said(PlatformText *lines, const char *text, unsigned long long length, unsigned int type);
 
 // the command whose keys the opening sentence names. Then the status line once the followed session ends, and the
@@ -170,7 +170,7 @@ static void debug_pane_status_set(const DebugDebugPaneCtx *args)
 {
     // the line is its first bytes where it passes the status' size
     const unsigned long long length =
-        (args->length < sizeof(s_debug_pane.status)) ? args->length : (sizeof(s_debug_pane.status) - 1ULL);
+        (args->length < EMBED_SIZEOF(s_debug_pane.status)) ? args->length : (EMBED_SIZEOF(s_debug_pane.status) - 1ULL);
     if (length != 0ULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_debug_pane.status, .src = args->text, .bytes = length});
@@ -187,7 +187,7 @@ EMBED_INLINE void pane_session_text(const DebugPaneCtx *args)
     char *const out = (char *)(embed_word)args->body;
     const unsigned long long copied =
         (args->session < PATH_MAX_LEN) ? args->session : (unsigned long long)(PATH_MAX_LEN - 1u);
-    if ((s_debug_pane.session_texts != NULL) && (copied != 0ULL))
+    if ((s_debug_pane.session_texts != EMBED_NULL) && (copied != 0ULL))
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_debug_pane.session_texts, .offset = args->size, .dst = out, .bytes = copied});
@@ -201,7 +201,7 @@ static void debug_pane_running_said(const DebugDebugPaneCtx *args)
 {
     (void)args;
     char sentence[(2u * PATH_MAX_LEN) + 32u];
-    VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
+    VerbaLinea line = {sentence, EMBED_SIZEOF(sentence), 0ULL};
     // the session's name and tool read out of their cell into this call's bytes, each cut to a path's
     char name[PATH_MAX_LEN];
     char tool[PATH_MAX_LEN];
@@ -226,24 +226,24 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
     s_debug_pane.paused = 0;
     s_debug_pane.has_thread = 0;
     s_debug_pane.step_back = 0;
-    if (s_debug_pane.session_texts != NULL)
+    if (s_debug_pane.session_texts != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_debug_pane.session_texts, g_debug_pane_owner);
     }
-    s_debug_pane.session_texts = NULL;
+    s_debug_pane.session_texts = EMBED_NULL;
     s_debug_pane.name_length = 0ULL;
     s_debug_pane.tool_at = 0ULL;
     s_debug_pane.tool_length = 0ULL;
     s_debug_pane.language_at = 0ULL;
     s_debug_pane.language_length = 0ULL;
     char *const scratch = g_platform_guard->temporary_buf_alloc(PANE_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return;
     }
     VerbaLinea out = {scratch, PANE_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_debug_pane.requests->sessions(&(DebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg});
     Json json = {0};
     const unsigned int root =
@@ -267,15 +267,15 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
             const char *const name = (one != JSON_NONE)
                                          ? EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = &json, .node = one,
                                                       .name = "name", .length_out = &name_length)
-                                         : NULL;
+                                         : EMBED_NULL;
             const char *const tool = (one != JSON_NONE)
                                          ? EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = &json, .node = one,
                                                       .name = "tool", .length_out = &tool_length)
-                                         : NULL;
+                                         : EMBED_NULL;
             const char *const language = (one != JSON_NONE)
                                              ? EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = &json, .node = one,
                                                           .name = "language", .length_out = &language_length)
-                                             : NULL;
+                                             : EMBED_NULL;
             s_debug_pane.step_back =
                 (one != JSON_NONE) &&
                 EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = &json,
@@ -285,18 +285,18 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
             // them whole into a movable cell of their size
             const unsigned long long bytes = name_length + tool_length + language_length + 3ULL;
             char *const texts =
-                (one != JSON_NONE) ? g_platform_guard->temporary_buf_alloc(bytes, g_debug_pane_owner) : NULL;
+                (one != JSON_NONE) ? g_platform_guard->temporary_buf_alloc(bytes, g_debug_pane_owner) : EMBED_NULL;
             const CarcerMovableEntry *const stored =
-                (texts != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_debug_pane_owner) : NULL;
-            if (stored != NULL)
+                (texts != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_debug_pane_owner) : EMBED_NULL;
+            if (stored != EMBED_NULL)
             {
-                memor.cpy(&(MemoriaCfg){.dst = texts, .src = (name != NULL) ? name : "", .bytes = name_length});
+                memor.cpy(&(MemoriaCfg){.dst = texts, .src = (name != EMBED_NULL) ? name : "", .bytes = name_length});
                 texts[name_length] = '\0';
                 memor.cpy(&(MemoriaCfg){
-                    .dst = texts + name_length + 1ULL, .src = (tool != NULL) ? tool : "", .bytes = tool_length});
+                    .dst = texts + name_length + 1ULL, .src = (tool != EMBED_NULL) ? tool : "", .bytes = tool_length});
                 texts[name_length + 1ULL + tool_length] = '\0';
                 memor.cpy(&(MemoriaCfg){.dst = texts + name_length + tool_length + 2ULL,
-                                        .src = (language != NULL) ? language : "",
+                                        .src = (language != EMBED_NULL) ? language : "",
                                         .bytes = language_length});
                 texts[bytes - 1ULL] = '\0';
                 (void)g_platform_guard->movable_buf_write(
@@ -319,22 +319,24 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
 static void pane_stopped_said(void)
 {
     char sentence[PATH_MAX_LEN + NAME_MAX_LEN + 32u];
-    VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
+    VerbaLinea line = {sentence, EMBED_SIZEOF(sentence), 0ULL};
     mmgr_line_put(&line, "Stopped ");
     mmgr_line_put(&line, s_pane_why);
     DebugPaneStore *const frames = &s_debug_pane.frames;
     if (frames->count != 0u)
     {
         DebugPaneEntry top;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = frames->entry, .offset = DEBUG_PANE_ENTRY_AT(0u), .dst = &top, .bytes = sizeof(DebugPaneEntry)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = frames->entry,
+                                                                     .offset = DEBUG_PANE_ENTRY_AT(0u),
+                                                                     .dst = &top,
+                                                                     .bytes = EMBED_SIZEOF(DebugPaneEntry)});
         mmgr_line_put(&line, ", ");
         // the code places a frame with no file by its function, with the text read into this call's bytes
         const int placed = top.second_length != 0ULL;
         char where[PATH_MAX_LEN + 16u];
         EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = frames,
                    .offset = placed ? top.second : top.text, .length = placed ? top.second_length : top.text_length,
-                   .text_out = where, .capacity = sizeof(where));
+                   .text_out = where, .capacity = EMBED_SIZEOF(where));
         mmgr_line_put(&line, where);
     }
     EMBED_CALL(debug_pane_internal.status_set, DebugDebugPaneCtx, .text = sentence,
@@ -366,17 +368,17 @@ EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
     unsigned long long reason_length = 0ULL;
     const char *const reason = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
                                           .name = "reason", .length_out = &reason_length);
-    const char *const why = EMBED_CALL(debug_pane_why, DebugPaneCtx, .name = (reason != NULL) ? reason : "pause");
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pane_why, .src = why, .cap = sizeof(s_pane_why)});
+    const char *const why = EMBED_CALL(debug_pane_why, DebugPaneCtx, .name = (reason != EMBED_NULL) ? reason : "pause");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pane_why, .src = why, .cap = EMBED_SIZEOF(s_pane_why)});
     pane_frames_wanted(args->root);
     pane_stopped_said();
     unsigned long long raised_length = 0ULL;
     const char *const raised = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
                                           .name = "text", .length_out = &raised_length);
-    if ((reason != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "exception", .cap = 16ULL}) &&
-        (raised != NULL))
+    if ((reason != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "exception", .cap = 16ULL}) &&
+        (raised != EMBED_NULL))
     {
-        pane_said(NULL, raised, raised_length, DEBUG_LINE_STDERR);
+        pane_said(EMBED_NULL, raised, raised_length, DEBUG_LINE_STDERR);
     }
 }
 
@@ -390,8 +392,8 @@ EMBED_INLINE void pane_output(const DebugPaneCtx *args)
                                             .name = "category", .length_out = &category_length);
     const char *const output = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = args->json, .node = args->node,
                                           .name = "output", .length_out = &output_length);
-    const char *const type = (category != NULL) ? category : "stdout";
-    if ((output == NULL) || cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "telemetry", .cap = 16ULL}))
+    const char *const type = (category != EMBED_NULL) ? category : "stdout";
+    if ((output == EMBED_NULL) || cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "telemetry", .cap = 16ULL}))
     {
         return;
     }
@@ -416,15 +418,15 @@ EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
     const int coded = EMBED_CALL(debug_pane_number, DebugPaneCtx, .json = args->json, .node = args->node,
                                  .name = "exitCode", .value = &code);
     char sentence[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
+    VerbaLinea line = {sentence, EMBED_SIZEOF(sentence), 0ULL};
     char name[PATH_MAX_LEN];
-    const int named = (s_debug_pane.session_texts != NULL) && (s_debug_pane.name_length != 0ULL);
+    const int named = (s_debug_pane.session_texts != EMBED_NULL) && (s_debug_pane.name_length != 0ULL);
     if (named)
     {
         EMBED_CALL(pane_session_text, DebugPaneCtx, .size = 0ULL, .session = s_debug_pane.name_length, .body = name);
     }
     char number[32];
-    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    VerbaLinea number_line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal_signed(&number_line, code);
     (void)mmgr_line_finish(&number_line);
     command_line_message_put(&(MessageCfg){
@@ -444,7 +446,7 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
 {
     Json json = {0};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int body =
         (args->size != 0ULL)
             ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
@@ -504,27 +506,29 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
 // the view's thread wakes. The code passes over an event that the cells cannot meet, whole
 static void pane_emitted(const DebugEventCfg *args)
 {
-    const char *const event = (args->event != NULL) ? args->event : "";
+    const char *const event = (args->event != EMBED_NULL) ? args->event : "";
     const PaneEventHead head = {args->session, cellul.len(&(CatenaFinitaCfg){.src = event, .cap = 64ULL}),
-                                (args->body != NULL) ? args->size : 0ULL};
-    const unsigned long long bytes = sizeof(head) + head.name_length + 1ULL + head.body_length + 1ULL;
+                                (args->body != EMBED_NULL) ? args->size : 0ULL};
+    const unsigned long long bytes = EMBED_SIZEOF(head) + head.name_length + 1ULL + head.body_length + 1ULL;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_debug_pane_owner);
     static const char s_end = '\0';
     const int written =
-        (cell != NULL) &&
+        (cell != EMBED_NULL) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) &&
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)}) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head), .src = event, .bytes = head.name_length}) &&
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = sizeof(head) + head.name_length, .src = &s_end, .bytes = sizeof(s_end)}) &&
+            &(CarcerMovableCfg){.cell = cell, .offset = EMBED_SIZEOF(head), .src = event, .bytes = head.name_length}) &&
+        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
+                                                                .offset = EMBED_SIZEOF(head) + head.name_length,
+                                                                .src = &s_end,
+                                                                .bytes = EMBED_SIZEOF(s_end)}) &&
         ((head.body_length == 0ULL) ||
          g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
-                                                                 .offset = sizeof(head) + head.name_length + 1ULL,
+                                                                 .offset = EMBED_SIZEOF(head) + head.name_length + 1ULL,
                                                                  .src = args->body,
                                                                  .bytes = head.body_length})) &&
         g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
+            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = EMBED_SIZEOF(s_end)});
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_debug_pane_owner);
@@ -548,24 +552,24 @@ static void pane_emitted(const DebugEventCfg *args)
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_event_turnstiles, address, &s_events,
                      stamp, (void *)(embed_word)cell, &found);
-    if (s_debug_pane.woken != NULL)
+    if (s_debug_pane.woken != EMBED_NULL)
     {
         s_debug_pane.woken();
     }
 }
 
-// The cell of the next event on the ring, which the step pops, and its place released. The cell, or NULL where no
+// The cell of the next event on the ring, which the step pops, and its place released. The cell, or EMBED_NULL where no
 // event waits. The caller gives the cell back
 static const CarcerMovableEntry *pane_event_taken(void)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&s_events, s_event_taken, &stamp))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_event_turnstiles, address, &s_events,
                      stamp, &popped, &found);
@@ -593,7 +597,7 @@ static void pane_work_reset(void)
     {
         DebugPaneAct *const act = &s_pane_acts.act[(s_pane_acts.first + at) % PANE_ACTS];
         (void)g_platform_guard->movable_buf_release(act->text, g_debug_pane_owner);
-        act->text = NULL;
+        act->text = EMBED_NULL;
     }
     s_pane_acts.first = 0u;
     s_pane_acts.count = 0u;
@@ -612,17 +616,17 @@ void debug_pane_begin(const DebugPaneViewCfg *args)
     }
     debug_pane_commands_reset();
     // the events of a session before this one go back unread
-    for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
+    for (const CarcerMovableEntry *cell = pane_event_taken(); cell != EMBED_NULL; cell = pane_event_taken())
     {
         (void)g_platform_guard->movable_buf_release(cell, g_debug_pane_owner);
     }
     EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_debug_pane.watch_typed, .owner = g_debug_pane_owner);
     EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_debug_pane.console_typed, .owner = g_debug_pane_owner);
-    if (s_debug_pane.session_texts != NULL)
+    if (s_debug_pane.session_texts != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_debug_pane.session_texts, g_debug_pane_owner);
     }
-    s_debug_pane.session_texts = NULL;
+    s_debug_pane.session_texts = EMBED_NULL;
     s_debug_pane.view = DEBUG_VIEW_FRAMES;
     s_debug_pane.has_session = 0;
     s_debug_pane.paused = 0;
@@ -630,17 +634,17 @@ void debug_pane_begin(const DebugPaneViewCfg *args)
     s_debug_pane.step_back = 0;
     s_debug_pane.frame_at = 0u;
     s_debug_pane.woken = args->woken;
-    s_debug_pane.requests = (args->requests != NULL) ? args->requests : &debug_pane_requests;
+    s_debug_pane.requests = (args->requests != EMBED_NULL) ? args->requests : &debug_pane_requests;
     // the opening sentence names the keys that the catalog gives Debug File
     CommandLineItem row;
     const int listed = menus_named(&(MenusCfg){.name = PANE_OPENING_COMMAND, .item = &row});
     char opening[ERR_MSG_MAX_LEN];
-    VerbaLinea opening_line = {opening, sizeof(opening), 0ULL};
+    VerbaLinea opening_line = {opening, EMBED_SIZEOF(opening), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = "debug-pane.opening",
                       .out = &opening_line,
                       .names = (const char *const[]){"keys"},
-                      .values = (const char *const[]){(listed && (row.keys != NULL)) ? row.keys : ""},
+                      .values = (const char *const[]){(listed && (row.keys != EMBED_NULL)) ? row.keys : ""},
                       .count = 1u});
     EMBED_CALL(debug_pane_internal.status_set, DebugDebugPaneCtx, .text = opening,
                .length = mmgr_line_finish(&opening_line));
@@ -675,20 +679,20 @@ int debug_pane_step(const DebugPaneViewCfg *args)
     {
         return changed;
     }
-    for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
+    for (const CarcerMovableEntry *cell = pane_event_taken(); cell != EMBED_NULL; cell = pane_event_taken())
     {
         // the event's head read first, then the cell whole into one cell of this call, its name and body with their
         // ends
         PaneEventHead head = {0ULL, 0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
-        const unsigned long long bytes = sizeof(head) + head.name_length + 1ULL + head.body_length + 1ULL;
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
+        const unsigned long long bytes = EMBED_SIZEOF(head) + head.name_length + 1ULL + head.body_length + 1ULL;
         char *const read = g_platform_guard->temporary_buf_alloc(bytes, g_debug_pane_owner);
-        if ((read != NULL) && g_platform_guard->movable_buf_read(
-                                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
+        if ((read != EMBED_NULL) && g_platform_guard->movable_buf_read(
+                                        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
         {
-            changed = EMBED_CALL(pane_event, DebugPaneCtx, .session = head.session, .event = read + sizeof(head),
-                                 .body = read + sizeof(head) + head.name_length + 1ULL, .size = head.body_length,
+            changed = EMBED_CALL(pane_event, DebugPaneCtx, .session = head.session, .event = read + EMBED_SIZEOF(head),
+                                 .body = read + EMBED_SIZEOF(head) + head.name_length + 1ULL, .size = head.body_length,
                                  .root = args->root) ||
                       changed;
         }
@@ -765,10 +769,10 @@ EMBED_INLINE int rows_key_order(const DebugPaneRowsCtx *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = flipped->entry,
                                                                  .offset = DEBUG_PANE_ENTRY_AT(args->at),
                                                                  .dst = &entry,
-                                                                 .bytes = sizeof(DebugPaneEntry)});
+                                                                 .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     char key[ROWS_KEY];
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = flipped, .offset = entry.text,
-               .length = entry.text_length, .text_out = key, .capacity = sizeof(key));
+               .length = entry.text_length, .text_out = key, .capacity = EMBED_SIZEOF(key));
     const unsigned long long shorter = (args->length < entry.text_length) ? args->length : entry.text_length;
     const unsigned long long differs = cellul.diff(&(CatenaFinitaCfg){
         .src = args->text, .cap = (embed_word)shorter, .other = key, .other_cap = (embed_word)shorter});
@@ -830,8 +834,10 @@ EMBED_INLINE unsigned int rows_entry(const DebugPaneRowsCtx *args)
                              .length = args->length);
     entry->text_length = (entry->text != DEBUG_PANE_NONE) ? args->length : 0ULL;
     entry->text = (entry->text != DEBUG_PANE_NONE) ? entry->text : 0ULL;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = args->store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = entry, .bytes = sizeof(DebugPaneEntry)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
+                                                                  .offset = DEBUG_PANE_ENTRY_AT(at),
+                                                                  .src = entry,
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     return at;
 }
 
@@ -856,10 +862,10 @@ EMBED_INLINE void rows_flip(const DebugPaneRowsCtx *args)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = flipped->entry,
                                                                          .offset = DEBUG_PANE_ENTRY_AT(at),
                                                                          .dst = &entry,
-                                                                         .bytes = sizeof(DebugPaneEntry)});
+                                                                         .bytes = EMBED_SIZEOF(DebugPaneEntry)});
             char key[ROWS_KEY];
             EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = flipped, .offset = entry.text,
-                       .length = entry.text_length, .text_out = key, .capacity = sizeof(key));
+                       .length = entry.text_length, .text_out = key, .capacity = EMBED_SIZEOF(key));
             DebugPaneEntry retained;
             if (EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = &left, .text = key, .length = entry.text_length,
                            .entry_out = &retained) == DEBUG_PANE_NO_ENTRY)
@@ -887,15 +893,19 @@ EMBED_INLINE void rows_flip(const DebugPaneRowsCtx *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = flipped->entry,
                                                                      .offset = DEBUG_PANE_ENTRY_AT(at - 1u),
                                                                      .dst = &moved,
-                                                                     .bytes = sizeof(DebugPaneEntry)});
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = flipped->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &moved, .bytes = sizeof(DebugPaneEntry)});
+                                                                     .bytes = EMBED_SIZEOF(DebugPaneEntry)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = flipped->entry,
+                                                                      .offset = DEBUG_PANE_ENTRY_AT(at),
+                                                                      .src = &moved,
+                                                                      .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     }
     DebugPaneEntry entry = {0};
     entry.text = text;
     entry.text_length = args->length;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = flipped->entry, .offset = DEBUG_PANE_ENTRY_AT(place), .src = &entry, .bytes = sizeof(DebugPaneEntry)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = flipped->entry,
+                                                                  .offset = DEBUG_PANE_ENTRY_AT(place),
+                                                                  .src = &entry,
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
 }
 
 // the variables of `reference` put after the store's rows at `depth`. Each key is `length` bytes of `text`, a slash and
@@ -903,13 +913,13 @@ EMBED_INLINE void rows_flip(const DebugPaneRowsCtx *args)
 EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return;
     }
     VerbaLinea out = {scratch, ROWS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int answered = s_debug_pane.requests->variables(
         &(DebugOutCfg){.out = &out, .err_msg = &err_msg, .id = args->read->session, .reference = args->reference});
     Json json = {0};
@@ -939,10 +949,10 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
         (void)EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "reference",
                          .value = &reference);
         char key[ROWS_KEY];
-        VerbaLinea key_line = {key, sizeof(key), 0ULL};
+        VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put_n(&key_line, args->text, args->length);
         mmgr_line_ch(&key_line, '/');
-        mmgr_line_put_n(&key_line, (name != NULL) ? name : "", name_length);
+        mmgr_line_put_n(&key_line, (name != EMBED_NULL) ? name : "", name_length);
         const int keyed = mmgr_line_ok(&key_line);
         const int opens = reference != 0LL;
         const int open = opens && keyed &&
@@ -950,7 +960,7 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
                                     .length = key_line.at);
         DebugPaneEntry entry;
         const unsigned int place =
-            EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = args->store, .text = (name != NULL) ? name : "",
+            EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = args->store, .text = (name != EMBED_NULL) ? name : "",
                        .length = name_length, .entry_out = &entry);
         if (place == DEBUG_PANE_NO_ENTRY)
         {
@@ -962,10 +972,10 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
         entry.open = open ? 1u : 0u;
         entry.reference = reference;
         entry.second = EMBED_CALL(debug_pane_internal.text_put, DebugDebugPaneCtx, .store = args->store,
-                                  .text = (value != NULL) ? value : "", .length = value_length);
+                                  .text = (value != EMBED_NULL) ? value : "", .length = value_length);
         entry.second_length = value_length;
         entry.third = EMBED_CALL(debug_pane_internal.text_put, DebugDebugPaneCtx, .store = args->store,
-                                 .text = (type != NULL) ? type : "", .length = type_length);
+                                 .text = (type != EMBED_NULL) ? type : "", .length = type_length);
         entry.third_length = type_length;
         entry.key = EMBED_CALL(debug_pane_internal.text_put, DebugDebugPaneCtx, .store = args->store, .text = key,
                                .length = keyed ? key_line.at : 0ULL);
@@ -973,7 +983,7 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
                                                                       .offset = DEBUG_PANE_ENTRY_AT(place),
                                                                       .src = &entry,
-                                                                      .bytes = sizeof(DebugPaneEntry)});
+                                                                      .bytes = EMBED_SIZEOF(DebugPaneEntry)});
         if (open && (args->depth < DEBUG_DEPTH))
         {
             EMBED_CALL(rows_variables_under, DebugPaneRowsCtx, .read = args->read, .store = args->store,
@@ -999,19 +1009,19 @@ EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
                                                                   .offset = DEBUG_PANE_ENTRY_AT(place),
                                                                   .src = &entry,
-                                                                  .bytes = sizeof(DebugPaneEntry)});
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     if (!args->framed)
     {
         return;
     }
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return;
     }
     VerbaLinea out = {scratch, ROWS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
                                                                                .err_msg = &err_msg,
                                                                                .id = args->read->session,
@@ -1029,23 +1039,23 @@ EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
     const char *const value = (root != JSON_NONE)
                                   ? EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = root,
                                                .name = "value", .length_out = &value_length)
-                                  : NULL;
+                                  : EMBED_NULL;
     const char *const type = (root != JSON_NONE) ? EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json,
                                                               .node = root, .name = "type", .length_out = &type_length)
-                                                 : NULL;
-    const int failed = value == NULL;
+                                                 : EMBED_NULL;
+    const int failed = value == EMBED_NULL;
     const unsigned long long refused = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL;
     entry.failed = failed ? 1u : 0u;
     entry.second = EMBED_CALL(debug_pane_internal.text_put, DebugDebugPaneCtx, .store = args->store,
                               .text = failed ? why : value, .length = failed ? refused : value_length);
     entry.second_length = failed ? refused : value_length;
     entry.third = EMBED_CALL(debug_pane_internal.text_put, DebugDebugPaneCtx, .store = args->store,
-                             .text = (type != NULL) ? type : "", .length = type_length);
+                             .text = (type != EMBED_NULL) ? type : "", .length = type_length);
     entry.third_length = type_length;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
                                                                   .offset = DEBUG_PANE_ENTRY_AT(place),
                                                                   .src = &entry,
-                                                                  .bytes = sizeof(DebugPaneEntry)});
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
 }
@@ -1054,13 +1064,13 @@ EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
 EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return;
     }
     VerbaLinea out = {scratch, ROWS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int answered = s_debug_pane.requests->scopes(&(DebugOutErrMsgCfg){
         .out = &out, .err_msg = &err_msg, .id = args->read->session, .frame = args->reference, .has_frame = 1});
     Json json = {0};
@@ -1087,9 +1097,9 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = &json, .object = one, .name = "expensive"));
         char key[ROWS_KEY];
-        VerbaLinea key_line = {key, sizeof(key), 0ULL};
+        VerbaLinea key_line = {key, EMBED_SIZEOF(key), 0ULL};
         mmgr_line_put(&key_line, "scope:");
-        mmgr_line_put_n(&key_line, (name != NULL) ? name : "", name_length);
+        mmgr_line_put_n(&key_line, (name != EMBED_NULL) ? name : "", name_length);
         const int keyed = mmgr_line_ok(&key_line);
         // the first scope, a frame's own variables, is open until a close. The rest, and one that the adapter reports
         // as slow to read, stay shut until an open
@@ -1100,7 +1110,7 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         const int open = opens && (first != flipped);
         DebugPaneEntry entry;
         const unsigned int place =
-            EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = args->store, .text = (name != NULL) ? name : "",
+            EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = args->store, .text = (name != EMBED_NULL) ? name : "",
                        .length = name_length, .entry_out = &entry);
         if (place == DEBUG_PANE_NO_ENTRY)
         {
@@ -1116,7 +1126,7 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
                                                                       .offset = DEBUG_PANE_ENTRY_AT(place),
                                                                       .src = &entry,
-                                                                      .bytes = sizeof(DebugPaneEntry)});
+                                                                      .bytes = EMBED_SIZEOF(DebugPaneEntry)});
         if (open)
         {
             EMBED_CALL(rows_variables_under, DebugPaneRowsCtx, .read = args->read, .store = args->store,
@@ -1135,13 +1145,15 @@ EMBED_INLINE void rows_variables_built(const DebugPaneRowsCtx *args)
     for (unsigned int at = 0u; at < watches->count; at += 1u)
     {
         DebugPaneEntry watch;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = watches->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .dst = &watch, .bytes = sizeof(DebugPaneEntry)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = watches->entry,
+                                                                     .offset = DEBUG_PANE_ENTRY_AT(at),
+                                                                     .dst = &watch,
+                                                                     .bytes = EMBED_SIZEOF(DebugPaneEntry)});
         char expression[DEBUG_FIELD_MAX];
         EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = watches, .offset = watch.text,
-                   .length = watch.text_length, .text_out = expression, .capacity = sizeof(expression));
+                   .length = watch.text_length, .text_out = expression, .capacity = EMBED_SIZEOF(expression));
         EMBED_CALL(rows_watch, DebugPaneRowsCtx, .read = read, .store = &read->variables, .text = expression,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = expression, .cap = sizeof(expression)}),
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = expression, .cap = EMBED_SIZEOF(expression)}),
                    .reference = read->frame, .framed = read->framed);
     }
     if (read->framed)
@@ -1158,7 +1170,7 @@ EMBED_INLINE int rows_entry_copied(const DebugPaneRowsCtx *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->flipped->entry,
                                                                  .offset = DEBUG_PANE_ENTRY_AT(args->at),
                                                                  .dst = &entry,
-                                                                 .bytes = sizeof(DebugPaneEntry)});
+                                                                 .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     unsigned long long *const offsets[4] = {&entry.text, &entry.second, &entry.third, &entry.key};
     const unsigned long long lengths[4] = {entry.text_length, entry.second_length, entry.third_length,
                                            entry.key_length};
@@ -1166,7 +1178,7 @@ EMBED_INLINE int rows_entry_copied(const DebugPaneRowsCtx *args)
     for (unsigned int each = 0u; copied && (each < 4u); each += 1u)
     {
         char *const bytes = g_platform_guard->temporary_buf_alloc(lengths[each] + 1ULL, g_debug_pane_owner);
-        copied = bytes != NULL;
+        copied = bytes != EMBED_NULL;
         if (copied)
         {
             EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = args->flipped,
@@ -1188,7 +1200,7 @@ EMBED_INLINE int rows_entry_copied(const DebugPaneRowsCtx *args)
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
                                                                   .offset = DEBUG_PANE_ENTRY_AT(place),
                                                                   .src = &entry,
-                                                                  .bytes = sizeof(DebugPaneEntry)});
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     return 1;
 }
 
@@ -1208,8 +1220,9 @@ static void debug_pane_variables_read(const DebugDebugPaneCtx *args)
     const int paused = s_debug_pane.has_session && s_debug_pane.paused;
     // the thread reads the values of a stop, and the rows of the store stay until they come
     s_pane_wanted.variables = paused;
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_pane_wanted.root, .src = (args->root != NULL) ? args->root : "", .cap = sizeof(s_pane_wanted.root)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pane_wanted.root,
+                                         .src = (args->root != EMBED_NULL) ? args->root : "",
+                                         .cap = EMBED_SIZEOF(s_pane_wanted.root)});
     if (!paused || (s_debug_pane.frames.count == 0u))
     {
         // the watches with no value, which need no request. The record borrows the store of the watches
@@ -1229,7 +1242,7 @@ static void debug_pane_variables_read(const DebugDebugPaneCtx *args)
 static int pane_thread_first(unsigned long long session, long long *thread, VerbaLinea *err_msg)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return 0;
     }
@@ -1256,13 +1269,13 @@ EMBED_INLINE void rows_frames_read(const DebugPaneRowsCtx *args)
 {
     DebugPaneRead *const read = args->read;
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return;
     }
     VerbaLinea out = {scratch, ROWS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // a stop that carries no thread stops the first the adapter lists
     if (!read->has_thread)
     {
@@ -1305,7 +1318,7 @@ EMBED_INLINE void rows_frames_read(const DebugPaneRowsCtx *args)
                          .value = &line);
         DebugPaneEntry entry;
         const unsigned int place =
-            EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = frames, .text = (name != NULL) ? name : "",
+            EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = frames, .text = (name != EMBED_NULL) ? name : "",
                        .length = name_length, .entry_out = &entry);
         if (place == DEBUG_PANE_NO_ENTRY)
         {
@@ -1315,7 +1328,7 @@ EMBED_INLINE void rows_frames_read(const DebugPaneRowsCtx *args)
         entry.reference = id;
         // the request writes a line counted from 0 in its low 32 bits
         entry.line = (unsigned int)(line & 0xffffffffLL);
-        if (path != NULL)
+        if (path != EMBED_NULL)
         {
             // the file's name, the last part of its path, and its line counted from 1
             unsigned long long base = 0ULL;
@@ -1324,7 +1337,7 @@ EMBED_INLINE void rows_frames_read(const DebugPaneRowsCtx *args)
                 base = ((path[each] == '/') || (path[each] == '\\')) ? each + 1ULL : base;
             }
             char where[PATH_MAX_LEN + 16u];
-            VerbaLinea where_line = {where, sizeof(where), 0ULL};
+            VerbaLinea where_line = {where, EMBED_SIZEOF(where), 0ULL};
             mmgr_line_put_n(&where_line, path + base, path_length - base);
             mmgr_line_ch(&where_line, ':');
             mmgr_line_decimal(&where_line, (unsigned long long)entry.line + 1ULL, 1u);
@@ -1339,7 +1352,7 @@ EMBED_INLINE void rows_frames_read(const DebugPaneRowsCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = frames->entry,
                                                                       .offset = DEBUG_PANE_ENTRY_AT(place),
                                                                       .src = &entry,
-                                                                      .bytes = sizeof(DebugPaneEntry)});
+                                                                      .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
 }
@@ -1349,11 +1362,11 @@ static void debug_pane_ended(const DebugDebugPaneCtx *args)
     s_pane_run += 1u;
     s_pane_wanted.frames = 0;
     EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
-    if (s_debug_pane.session_texts != NULL)
+    if (s_debug_pane.session_texts != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_debug_pane.session_texts, g_debug_pane_owner);
     }
-    s_debug_pane.session_texts = NULL;
+    s_debug_pane.session_texts = EMBED_NULL;
     s_debug_pane.has_session = 0;
     s_debug_pane.paused = 0;
     s_debug_pane.has_thread = 0;
@@ -1391,10 +1404,10 @@ EMBED_INLINE int rows_console_fit(const DebugPaneRowsCtx *args)
     const unsigned long long size = (wanted > ROWS_CONSOLE_TEXT) ? wanted : ROWS_CONSOLE_TEXT;
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(size, g_debug_pane_owner);
     char *const copied =
-        (grown != NULL) ? g_platform_guard->temporary_buf_alloc(live + 1ULL, g_debug_pane_owner) : NULL;
-    if (copied == NULL)
+        (grown != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(live + 1ULL, g_debug_pane_owner) : EMBED_NULL;
+    if (copied == EMBED_NULL)
     {
-        if (grown != NULL)
+        if (grown != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(grown, g_debug_pane_owner);
         }
@@ -1415,7 +1428,7 @@ EMBED_INLINE int rows_console_fit(const DebugPaneRowsCtx *args)
             &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = used});
     }
     g_platform_guard->buf_release(copied, g_debug_pane_owner);
-    if (console->text != NULL)
+    if (console->text != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(console->text, g_debug_pane_owner);
     }
@@ -1426,12 +1439,12 @@ EMBED_INLINE int rows_console_fit(const DebugPaneRowsCtx *args)
 }
 
 // a line put after the console's last. The ring sits over its segments at the first line. Past DEBUG_CONSOLE_LINES,
-// the call releases the oldest line. The line, NULL where the cells cannot meet it
+// the call releases the oldest line. The line, EMBED_NULL where the cells cannot meet it
 EMBED_INLINE DebugPaneEntry *rows_console_line(const DebugPaneRowsCtx *args)
 {
     (void)args;
     DebugPaneStore *const console = &s_debug_pane.console;
-    if (console->ring_entry == NULL)
+    if (console->ring_entry == EMBED_NULL)
     {
         // the ring borrows its bytes from the console's part of the rings block. Thus they stay fixed, outside the
         // pool, where they punch no hole in the persistent tier
@@ -1442,7 +1455,7 @@ EMBED_INLINE DebugPaneEntry *rows_console_line(const DebugPaneRowsCtx *args)
                                            .buf = (embed_u8 *)(void *)console->ring_entry,
                                            .capacity = DEBUG_CONSOLE_RING_BYTES,
                                            .segment_count = DEBUG_CONSOLE_RING,
-                                           .segment_bytes = sizeof(DebugPaneEntry)});
+                                           .segment_bytes = EMBED_SIZEOF(DebugPaneEntry)});
     }
     if (anularis.seg_inflight(&(AnularisCfg){.ring = &console->ring}) == DEBUG_CONSOLE_LINES)
     {
@@ -1471,8 +1484,9 @@ static void debug_pane_line_write(const DebugDebugPaneCtx *args)
         const int ended = stop < args->length;
         const unsigned long long piece = stop - from;
         const DebugPaneEntry *const last =
-            (console->count != 0u) ? EMBED_CALL(rows_console_at, DebugPaneRowsCtx, .at = console->count - 1u) : NULL;
-        const int runs_on = (last != NULL) && (last->line_type == args->type) && !last->ended;
+            (console->count != 0u) ? EMBED_CALL(rows_console_at, DebugPaneRowsCtx, .at = console->count - 1u)
+                                   : EMBED_NULL;
+        const int runs_on = (last != EMBED_NULL) && (last->line_type == args->type) && !last->ended;
         if (runs_on)
         {
             // the last line's text is at the end of the cell, its end the cell's last byte used
@@ -1499,7 +1513,7 @@ static void debug_pane_line_write(const DebugDebugPaneCtx *args)
                 return;
             }
             DebugPaneEntry *const line = EMBED_CALL(rows_console_line, DebugPaneRowsCtx, .extra = 0ULL);
-            if (line == NULL)
+            if (line == EMBED_NULL)
             {
                 return;
             }
@@ -1555,17 +1569,21 @@ EMBED_INLINE void rows_positioned(const DebugPaneRowsCtx *args)
     row->line_type = entry->line_type;
     row->line = entry->line;
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = args->store, .offset = entry->text,
-               .length = entry->text_length, .text_out = row->text_copied, .capacity = sizeof(row->text_copied));
+               .length = entry->text_length, .text_out = row->text_copied, .capacity = EMBED_SIZEOF(row->text_copied));
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = args->store, .offset = entry->second,
-               .length = entry->second_length, .text_out = row->second_copied, .capacity = sizeof(row->second_copied));
+               .length = entry->second_length, .text_out = row->second_copied,
+               .capacity = EMBED_SIZEOF(row->second_copied));
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = args->store, .offset = entry->third,
-               .length = entry->third_length, .text_out = row->third_copied, .capacity = sizeof(row->third_copied));
+               .length = entry->third_length, .text_out = row->third_copied,
+               .capacity = EMBED_SIZEOF(row->third_copied));
     row->text = row->text_copied;
-    row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text_copied, .cap = sizeof(row->text_copied)});
+    row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text_copied, .cap = EMBED_SIZEOF(row->text_copied)});
     row->second = row->second_copied;
-    row->second_length = cellul.len(&(CatenaFinitaCfg){.src = row->second_copied, .cap = sizeof(row->second_copied)});
+    row->second_length =
+        cellul.len(&(CatenaFinitaCfg){.src = row->second_copied, .cap = EMBED_SIZEOF(row->second_copied)});
     row->third = row->third_copied;
-    row->third_length = cellul.len(&(CatenaFinitaCfg){.src = row->third_copied, .cap = sizeof(row->third_copied)});
+    row->third_length =
+        cellul.len(&(CatenaFinitaCfg){.src = row->third_copied, .cap = EMBED_SIZEOF(row->third_copied)});
 }
 
 int debug_pane_row(const DebugPaneViewCfg *args)
@@ -1602,7 +1620,7 @@ int debug_pane_row(const DebugPaneViewCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = store->entry,
                                                                      .offset = DEBUG_PANE_ENTRY_AT(args->at),
                                                                      .dst = &entry,
-                                                                     .bytes = sizeof(DebugPaneEntry)});
+                                                                     .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     }
     EMBED_CALL(rows_positioned, DebugPaneRowsCtx, .store = store, .entry_out = &entry, .row = row);
     row->current = (args->view == DEBUG_VIEW_FRAMES) && (args->at == s_debug_pane.frame_at);
@@ -1620,7 +1638,7 @@ int debug_pane_toggle(const DebugPaneViewCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = variables->entry,
                                                                  .offset = DEBUG_PANE_ENTRY_AT(args->at),
                                                                  .dst = &entry,
-                                                                 .bytes = sizeof(DebugPaneEntry)});
+                                                                 .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     if (entry.type == DEBUG_ROW_WATCH)
     {
         // the watches are first, the row's place the watch's
@@ -1636,13 +1654,14 @@ int debug_pane_toggle(const DebugPaneViewCfg *args)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = watches->entry,
                                                                          .offset = DEBUG_PANE_ENTRY_AT(at),
                                                                          .dst = &watch,
-                                                                         .bytes = sizeof(DebugPaneEntry)});
+                                                                         .bytes = EMBED_SIZEOF(DebugPaneEntry)});
             char expression[DEBUG_FIELD_MAX];
             EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = watches, .offset = watch.text,
-                       .length = watch.text_length, .text_out = expression, .capacity = sizeof(expression));
+                       .length = watch.text_length, .text_out = expression, .capacity = EMBED_SIZEOF(expression));
             DebugPaneEntry retained;
             (void)EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = &left, .text = expression,
-                             .length = cellul.len(&(CatenaFinitaCfg){.src = expression, .cap = sizeof(expression)}),
+                             .length =
+                                 cellul.len(&(CatenaFinitaCfg){.src = expression, .cap = EMBED_SIZEOF(expression)}),
                              .entry_out = &retained);
         }
         EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = watches);
@@ -1657,9 +1676,9 @@ int debug_pane_toggle(const DebugPaneViewCfg *args)
     {
         char key[ROWS_KEY];
         EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = variables, .offset = entry.key,
-                   .length = entry.key_length, .text_out = key, .capacity = sizeof(key));
+                   .length = entry.key_length, .text_out = key, .capacity = EMBED_SIZEOF(key));
         EMBED_CALL(rows_flip, DebugPaneRowsCtx, .text = key,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = sizeof(key)}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = EMBED_SIZEOF(key)}));
     }
     else
     {
@@ -1682,11 +1701,11 @@ int debug_pane_press(const DebugPaneViewCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = frames->entry,
                                                                  .offset = DEBUG_PANE_ENTRY_AT(args->at),
                                                                  .dst = &entry,
-                                                                 .bytes = sizeof(DebugPaneEntry)});
+                                                                 .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     // the path outlives the call, read into the pane's own bytes
     static char s_pressed_path[PATH_MAX_LEN];
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = frames, .offset = entry.third,
-               .length = entry.third_length, .text_out = s_pressed_path, .capacity = sizeof(s_pressed_path));
+               .length = entry.third_length, .text_out = s_pressed_path, .capacity = EMBED_SIZEOF(s_pressed_path));
     if ((entry.third_length == 0ULL) ||
         EMBED_CALL(debug_pane_rows_absolute, DebugPaneRowsCtx, .text = s_pressed_path, .length = entry.third_length))
     {
@@ -1768,12 +1787,12 @@ int debug_pane_item(const DebugPaneBarCfg *args)
     // the label and the keys of the step's row in the catalog, which every way to the command shares
     CommandLineItem row;
     const int listed = menus_named(&(MenusCfg){.name = step->command, .item = &row});
-    const char *const label = (listed && (row.label != NULL)) ? command_line_message(row.label) : step->command;
+    const char *const label = (listed && (row.label != EMBED_NULL)) ? command_line_message(row.label) : step->command;
     *args->item = (DebugBarItem){step->command,
                                  label,
                                  cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}),
                                  step->command,
-                                 (listed && (row.keys != NULL)) ? row.keys : "",
+                                 (listed && (row.keys != EMBED_NULL)) ? row.keys : "",
                                  s_debug_pane.enabled[args->at],
                                  s_debug_pane.displayed[args->at]};
     return 1;
@@ -1792,7 +1811,7 @@ EMBED_INLINE void bar_refused(const DebugPaneBarCtx *args)
 EMBED_INLINE int bar_python(const DebugPaneBarCtx *args)
 {
     (void)args;
-    return (s_debug_pane.session_texts != NULL) && (s_debug_pane.language_length == 6ULL) &&
+    return (s_debug_pane.session_texts != EMBED_NULL) && (s_debug_pane.language_length == 6ULL) &&
            (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = s_debug_pane.session_texts,
                                                                       .offset = s_debug_pane.language_at,
                                                                       .src = "python",
@@ -1811,7 +1830,7 @@ static void pane_stop_run(void *context)
     s_debug_pane.requests->stop(&(DebugCfg){.id = stop->session});
     void (*const woken)(void) = s_debug_pane.woken;
     EMBED_ATOMIC_STORE(&stop->ended, 1u);
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }
@@ -1822,12 +1841,12 @@ static void pane_stop_run(void *context)
 // request of the pane, which the end of the adapter ends
 static void pane_stop_sent(unsigned long long session)
 {
-    PaneStop *stop = NULL;
-    for (unsigned int at = 0u; (stop == NULL) && (at < PANE_STOPS); at += 1u)
+    PaneStop *stop = EMBED_NULL;
+    for (unsigned int at = 0u; (stop == EMBED_NULL) && (at < PANE_STOPS); at += 1u)
     {
-        stop = s_pane_stops[at].going ? NULL : &s_pane_stops[at];
+        stop = s_pane_stops[at].going ? EMBED_NULL : &s_pane_stops[at];
     }
-    if (stop == NULL)
+    if (stop == EMBED_NULL)
     {
         s_debug_pane.requests->stop(&(DebugCfg){.id = session});
         return;
@@ -1890,7 +1909,7 @@ int debug_pane_run(const DebugPaneBarCfg *args)
         debug_pane_let_go(args);
         return 1;
     }
-    if (step->how == NULL)
+    if (step->how == EMBED_NULL)
     {
         return 0;
     }
@@ -1943,7 +1962,7 @@ int debug_pane_step_run(const DebugPaneBarCfg *args)
 
 void debug_pane_started(const DebugPaneBarCfg *args)
 {
-    VerbaLinea start = {s_debug_pane.start, sizeof(s_debug_pane.start), 0ULL};
+    VerbaLinea start = {s_debug_pane.start, EMBED_SIZEOF(s_debug_pane.start), 0ULL};
     mmgr_line_put(&start, args->start);
     // a start longer than the pane keeps is no start for Restart
     s_debug_pane.start[(mmgr_line_finish(&start) != 0ULL) ? start.at : 0ULL] = '\0';
@@ -1961,7 +1980,7 @@ void debug_pane_status(const DebugPaneBarCfg *args)
     *args->status_out = (DebugPaneStatus){s_debug_pane.status, s_debug_pane.status_length, s_debug_pane.status_failed};
 }
 
-// the field's text of the view displayed, NULL where the view has no field
+// the field's text of the view displayed, EMBED_NULL where the view has no field
 EMBED_INLINE Typed *bar_typed(const DebugPaneBarCtx *args)
 {
     (void)args;
@@ -1972,7 +1991,7 @@ EMBED_INLINE Typed *bar_typed(const DebugPaneBarCtx *args)
     case DEBUG_VIEW_CONSOLE:
         return &s_debug_pane.console_typed;
     default:
-        return NULL;
+        return EMBED_NULL;
     }
 }
 
@@ -1980,25 +1999,25 @@ void debug_pane_field(const DebugPaneInputCfg *args)
 {
     const Typed *const typed = EMBED_CALL(bar_typed, DebugPaneBarCtx, .root = args->root);
     const char *const placeholder = (s_debug_pane.view == DEBUG_VIEW_VARIABLES) ? BAR_WATCH
-                                    : (typed != NULL)                           ? BAR_EVALUATE
+                                    : (typed != EMBED_NULL)                     ? BAR_EVALUATE
                                                                                 : "";
     // the field's text copied out of the typed text's cell into the bar's own buffer, which the caller reads before the
     // next field read
     static char s_field_text[DEBUG_FIELD_MAX];
-    const unsigned long long length = (typed != NULL)
+    const unsigned long long length = (typed != EMBED_NULL)
                                           ? EMBED_CALL(text_typed.copy, TypedCfg, .typed_read = typed,
-                                                       .dst = s_field_text, .capacity = sizeof(s_field_text))
+                                                       .dst = s_field_text, .capacity = EMBED_SIZEOF(s_field_text))
                                           : 0ULL;
     s_field_text[length] = '\0';
     *args->field_out =
         (DebugPaneField){s_field_text, length, placeholder,
-                         cellul.len(&(CatenaFinitaCfg){.src = placeholder, .cap = 64ULL}), typed != NULL};
+                         cellul.len(&(CatenaFinitaCfg){.src = placeholder, .cap = 64ULL}), typed != EMBED_NULL};
 }
 
 void debug_pane_type(const DebugPaneInputCfg *args)
 {
     Typed *const typed = EMBED_CALL(bar_typed, DebugPaneBarCtx, .root = args->root);
-    if (typed == NULL)
+    if (typed == EMBED_NULL)
     {
         return;
     }
@@ -2051,15 +2070,17 @@ EMBED_INLINE void bar_watched(const DebugPaneBarCtx *args)
     entry.type = DEBUG_ROW_WATCH;
     entry.text = text;
     entry.text_length = args->length;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = watches->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &entry, .bytes = sizeof(DebugPaneEntry)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = watches->entry,
+                                                                  .offset = DEBUG_PANE_ENTRY_AT(at),
+                                                                  .src = &entry,
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);
 }
 
 int debug_pane_key(const DebugPaneInputCfg *args)
 {
     Typed *const typed = EMBED_CALL(bar_typed, DebugPaneBarCtx, .root = args->root);
-    if (typed == NULL)
+    if (typed == EMBED_NULL)
     {
         return 0;
     }
@@ -2076,7 +2097,7 @@ int debug_pane_key(const DebugPaneInputCfg *args)
     char bytes[DEBUG_FIELD_MAX];
     unsigned long long first = 0ULL;
     unsigned long long last =
-        EMBED_CALL(text_typed.copy, TypedCfg, .typed = typed, .dst = bytes, .capacity = sizeof(bytes));
+        EMBED_CALL(text_typed.copy, TypedCfg, .typed = typed, .dst = bytes, .capacity = EMBED_SIZEOF(bytes));
     if (first < last)
     {
         first += cellul.span(&(CatenaFinitaCfg){.src = &bytes[first], .cap = last - first, .other = " \t"});
@@ -2162,7 +2183,7 @@ EMBED_INLINE void commands_said(const CommandsCtx *args)
 EMBED_INLINE void commands_asked(const CommandsCtx *args)
 {
     char text[DEBUG_ROW_TEXT];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "> ");
     mmgr_line_put(&line, args->name);
     for (unsigned int at = 0u; at < args->at; at += 1u)
@@ -2215,22 +2236,22 @@ EMBED_INLINE int commands_frame(const CommandsCtx *args)
     return g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = frames->entry,
                                                                   .offset = DEBUG_PANE_ENTRY_AT(args->at),
                                                                   .dst = args->entry_out,
-                                                                  .bytes = sizeof(DebugPaneEntry)});
+                                                                  .bytes = EMBED_SIZEOF(DebugPaneEntry)});
 }
 
 // `name` evaluated in the frame of the act. Its value goes into `value_out`, and the address of its bytes into `path`
-// where that is not NULL, empty where it has none. 1, or 0 with the refusal on the console
+// where that is not EMBED_NULL, empty where it has none. 1, or 0 with the refusal on the console
 EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
                                                                                .err_msg = &err_msg,
                                                                                .id = args->act->session,
@@ -2246,7 +2267,7 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     const int valued =
         (root != JSON_NONE) && EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = root,
                                           .name = "value", .value_out = args->value_out, .capacity = args->capacity);
-    if (valued && (args->path != NULL) &&
+    if (valued && (args->path != EMBED_NULL) &&
         !EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
                     .value_out = args->path, .capacity = NAME_MAX_LEN))
     {
@@ -2266,14 +2287,14 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
 EMBED_INLINE int commands_memory(const CommandsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int read =
         s_debug_pane.requests->memory(&(DebugOutErrMsgIdReferenceOffsetCfg){.out = &out,
                                                                             .err_msg = &err_msg,
@@ -2290,13 +2311,13 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     char address[NAME_MAX_LEN];
     const int addressed = (root != JSON_NONE) &&
                           EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = root,
-                                     .name = "address", .value_out = address, .capacity = sizeof(address)) &&
+                                     .name = "address", .value_out = address, .capacity = EMBED_SIZEOF(address)) &&
                           EMBED_CALL(debug_pane_commands_number, CommandsCtx, .text = address, .reference_out = &base);
     const unsigned int bytes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = root, .name = "bytes");
     unsigned int at = 0u;
     char text[DEBUG_ROW_TEXT];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     for (; (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = &json, .array = bytes, .index = at) != JSON_NONE);
          at += 1u)
@@ -2359,7 +2380,7 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                           .array = root, .index = 0u),
                        .length_pointer = &length);
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put_n(&line, name, length);
         (void)mmgr_line_finish(&line);
         EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
@@ -2376,16 +2397,16 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
         char address[NAME_MAX_LEN];
         char instruction[NAME_MAX_LEN * 4u];
         if (!EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = one, .name = "address",
-                        .value_out = address, .capacity = sizeof(address)))
+                        .value_out = address, .capacity = EMBED_SIZEOF(address)))
         {
             address[0] = '\0';
         }
         if (!EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = one, .name = "text",
-                        .value_out = instruction, .capacity = sizeof(instruction)))
+                        .value_out = instruction, .capacity = EMBED_SIZEOF(instruction)))
         {
             instruction[0] = '\0';
         }
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line, address);
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, instruction);
@@ -2401,14 +2422,14 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
 EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the stack read again for the place each frame runs at, which the rows do not keep
     const int stacked = args->act->has_thread &&
                         s_debug_pane.requests->stack(&(DebugOutErrMsgIdThreadCfg){.out = &out,
@@ -2429,10 +2450,10 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     long long line = 0LL;
     const int pathed =
         (frame != JSON_NONE) && EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = frame,
-                                           .name = "path", .value_out = path, .capacity = sizeof(path));
+                                           .name = "path", .value_out = path, .capacity = EMBED_SIZEOF(path));
     const int placed =
         (frame != JSON_NONE) && EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = frame,
-                                           .name = "ip", .value_out = place, .capacity = sizeof(place));
+                                           .name = "ip", .value_out = place, .capacity = EMBED_SIZEOF(place));
     (void)EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                         .object = frame, .name = "line"),
@@ -2441,7 +2462,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     out.at = 0ULL;
     err_msg.at = 0ULL;
     const unsigned long long path_length =
-        pathed ? cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}) : 0ULL;
+        pathed ? cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}) : 0ULL;
     const int python = (path_length > 3ULL) &&
                        cellul.eq(&(CatenaFinitaCfg){.src = path + path_length - 3ULL, .other = ".py", .cap = 4ULL});
     int answered = 0;
@@ -2488,7 +2509,7 @@ EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
     {
         DebugPaneEntry entry;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .dst = &entry, .bytes = sizeof(entry)});
+            .cell = store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .dst = &entry, .bytes = EMBED_SIZEOF(entry)});
         // a row of depth 0 holds the variables at depth 1 under it, and so down: the last row above at each depth
         if (entry.type == DEBUG_ROW_SCOPE)
         {
@@ -2500,8 +2521,8 @@ EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
         }
         char text[NAME_MAX_LEN];
         EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = (DebugPaneStore *)store,
-                   .offset = entry.text, .length = entry.text_length, .text_out = text, .capacity = sizeof(text));
-        if (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->name, .cap = sizeof(text)}))
+                   .offset = entry.text, .length = entry.text_length, .text_out = text, .capacity = EMBED_SIZEOF(text));
+        if (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->name, .cap = EMBED_SIZEOF(text)}))
         {
             // the holder of a variable deeper than the first level is the nearest row above it one level up
             for (unsigned int up = at; (entry.depth > 1u) && (up > 0u); up -= 1u)
@@ -2510,7 +2531,7 @@ EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = store->entry,
                                                                              .offset = DEBUG_PANE_ENTRY_AT(up - 1u),
                                                                              .dst = &above,
-                                                                             .bytes = sizeof(above)});
+                                                                             .bytes = EMBED_SIZEOF(above)});
                 if (above.depth + 1u == entry.depth)
                 {
                     holder = above.reference;
@@ -2595,19 +2616,19 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
     }
     char text[DEBUG_ROW_TEXT];
     EMBED_CALL(commands_exception_said, CommandsCtx, .name = args->name, .on = args->on, .value_out = text,
-               .capacity = sizeof(text));
+               .capacity = EMBED_SIZEOF(text));
     if (!s_debug_pane.has_session)
     {
         EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
         return 1;
     }
     char listed[(CLI_DEBUG_FILTERS * (NAME_MAX_LEN + 3u)) + 2u];
-    VerbaLinea list = {listed, sizeof(listed), 0ULL};
+    VerbaLinea list = {listed, EMBED_SIZEOF(listed), 0ULL};
     EMBED_CALL(commands_exceptions_written, CommandsCtx, .out = &list);
     DebugPaneAct act = {0};
     act.type = DEBUG_ACT_EXCEPTIONS;
     act.on = args->on;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = act.second, .src = args->name, .cap = sizeof(act.second)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = act.second, .src = args->name, .cap = EMBED_SIZEOF(act.second)});
     return pane_act_put(&act, listed, mmgr_line_ok(&list) ? list.at : 0ULL, args->root);
 }
 
@@ -2619,9 +2640,9 @@ EMBED_INLINE int commands_exceptions_sent(const CommandsCtx *args)
     const unsigned int root = EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json,
                                          .text = args->text, .length = args->length);
     char answer[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {answer, sizeof(answer), 0ULL};
+    VerbaLinea out = {answer, EMBED_SIZEOF(answer), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int sent = (root != JSON_NONE) &&
                      s_debug_pane.requests->exceptions(&(DebugJsonCfg){
                          .json = &json, .out = &out, .err_msg = &err_msg, .id = args->act->session, .on = root});
@@ -2633,7 +2654,7 @@ EMBED_INLINE int commands_exceptions_sent(const CommandsCtx *args)
     }
     char text[DEBUG_ROW_TEXT];
     EMBED_CALL(commands_exception_said, CommandsCtx, .name = args->act->second, .on = args->act->on, .value_out = text,
-               .capacity = sizeof(text));
+               .capacity = EMBED_SIZEOF(text));
     EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
     return 1;
 }
@@ -2673,14 +2694,14 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
         s_commands.skips = args->at - 1u;
     }
     char text[DEBUG_ROW_TEXT];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
+    VerbaLinea said = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&said, (s_commands.others_too) ? command_line_message("debug-pane-commands.step-goes-into-all")
                                                  : command_line_message("debug-pane-commands.step-stays-your-own"));
     if (s_commands.skips != 0u)
     {
         // the skipped patterns as one list, then the sentence that names them
         char skips[DEBUG_ROW_TEXT];
-        VerbaLinea skips_line = {skips, sizeof(skips), 0ULL};
+        VerbaLinea skips_line = {skips, EMBED_SIZEOF(skips), 0ULL};
         for (unsigned int at = 0u; at < s_commands.skips; at += 1u)
         {
             mmgr_line_put(&skips_line, (at == 0u) ? "" : ", ");
@@ -2705,12 +2726,12 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
     const char *const name = args->name;
     char value[DEBUG_ROW_TEXT];
     if (!EMBED_CALL(commands_evaluated, CommandsCtx, .lines = args->lines, .act = args->act, .name = name,
-                    .value_out = value, .capacity = sizeof(value)))
+                    .value_out = value, .capacity = EMBED_SIZEOF(value)))
     {
         return 0;
     }
     char text[DEBUG_ROW_TEXT * 2u];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
+    VerbaLinea said = {text, EMBED_SIZEOF(text), 0ULL};
     if (args->on)
     {
         unsigned int at = EMBED_CALL(commands_retained_at, CommandsCtx, .name = name);
@@ -2722,7 +2743,7 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
                 s_commands.retained_count -= 1u;
                 memor.move_down(&(MemoriaCfg){.dst = &s_commands.retained[0],
                                               .src = &s_commands.retained[1],
-                                              .bytes = s_commands.retained_count * sizeof(CommandsRetained)});
+                                              .bytes = s_commands.retained_count * EMBED_SIZEOF(CommandsRetained)});
             }
             at = s_commands.retained_count;
             s_commands.retained_count += 1u;
@@ -2765,9 +2786,9 @@ EMBED_INLINE int commands_data_watched(const CommandsCtx *args)
     const DebugPaneAct *const act = args->act;
     const int variable = act->type == DEBUG_ACT_WATCH_VARIABLE;
     char answer[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {answer, sizeof(answer), 0ULL};
+    VerbaLinea out = {answer, EMBED_SIZEOF(answer), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!s_debug_pane.requests->watch_data(&(DebugOutCfg){.out = &out,
                                                           .err_msg = &err_msg,
                                                           .id = act->session,
@@ -2788,7 +2809,7 @@ EMBED_INLINE int commands_data_watched(const CommandsCtx *args)
         return 1;
     }
     char text[DEBUG_ROW_TEXT];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
+    VerbaLinea said = {text, EMBED_SIZEOF(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "debug-pane-commands.program-stops-where-changes",
                                            .out = &said,
                                            .names = (const char *const[]){"name"},
@@ -2804,14 +2825,14 @@ EMBED_INLINE int commands_data_watched(const CommandsCtx *args)
 EMBED_INLINE int commands_history(const CommandsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int answered = s_debug_pane.requests->history(&(DebugOutErrMsgIdCfg){.out = &out,
                                                                                .err_msg = &err_msg,
                                                                                .id = args->act->session,
@@ -2843,12 +2864,12 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
                          .value = &line);
         char value[DEBUG_ROW_TEXT];
         if (!EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = one, .name = "value",
-                        .value_out = value, .capacity = sizeof(value)))
+                        .value_out = value, .capacity = EMBED_SIZEOF(value)))
         {
             value[0] = '\0';
         }
         char text[DEBUG_ROW_TEXT * 2u];
-        VerbaLinea said = {text, sizeof(text), 0ULL};
+        VerbaLinea said = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&said, "step ");
         mmgr_line_decimal_signed(&said, step);
         mmgr_line_put(&said, ", line ");
@@ -2878,14 +2899,14 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
 EMBED_INLINE int commands_field_evaluated(const CommandsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
                                                                                .err_msg = &err_msg,
                                                                                .id = args->act->session,
@@ -2904,8 +2925,8 @@ EMBED_INLINE int commands_field_evaluated(const CommandsCtx *args)
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = &json, .object = root, .name = "value"),
                                          .length_pointer = &length)
-                            : NULL;
-    if (value != NULL)
+                            : EMBED_NULL;
+    if (value != EMBED_NULL)
     {
         pane_said(args->lines, value, length, DEBUG_LINE_RESULT);
     }
@@ -2915,21 +2936,21 @@ EMBED_INLINE int commands_field_evaluated(const CommandsCtx *args)
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
-    return value != NULL;
+    return value != EMBED_NULL;
 }
 
 // the bytecode of the line of the act in the Python file at `text`, with no session
 EMBED_INLINE int commands_line_code(const CommandsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int written =
         s_debug_pane.requests->bytecode(&(DebugRootOutCfg){
             .root = args->root, .out = &out, .err_msg = &err_msg, .path = args->text, .line = args->act->line}) &&
@@ -2947,7 +2968,7 @@ EMBED_INLINE int commands_variable_memory(const CommandsCtx *args)
     char value[DEBUG_ROW_TEXT];
     char address[NAME_MAX_LEN];
     if (!EMBED_CALL(commands_evaluated, CommandsCtx, .lines = args->lines, .act = args->act, .name = args->name,
-                    .value_out = value, .capacity = sizeof(value), .path = address))
+                    .value_out = value, .capacity = EMBED_SIZEOF(value), .path = address))
     {
         return 0;
     }
@@ -2970,11 +2991,11 @@ typedef struct
 
 static void pane_said(PlatformText *lines, const char *text, unsigned long long length, unsigned int type)
 {
-    if (lines != NULL)
+    if (lines != EMBED_NULL)
     {
         const PaneLineHead head = {type, length};
         // Explicit cast reads the head as its bytes, which pane_lines_landed reads back as a head
-        mmgr_line_put_n(&lines->line, (const char *)&head, sizeof(head));
+        mmgr_line_put_n(&lines->line, (const char *)&head, EMBED_SIZEOF(head));
         mmgr_line_put_n(&lines->line, text, length);
         return;
     }
@@ -2984,12 +3005,14 @@ static void pane_said(PlatformText *lines, const char *text, unsigned long long 
 
 static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long long length, const char *root)
 {
-    const CarcerMovableEntry *const cell =
-        (s_pane_acts.count < PANE_ACTS) ? g_platform_guard->movable_buf_alloc(length + 1ULL, g_debug_pane_owner) : NULL;
-    if (cell == NULL)
+    const CarcerMovableEntry *const cell = (s_pane_acts.count < PANE_ACTS)
+                                               ? g_platform_guard->movable_buf_alloc(length + 1ULL, g_debug_pane_owner)
+                                               : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         const char *const why = command_line_message("debug-pane-commands.pane-cannot-get-memory");
-        pane_said(NULL, why, cellul.len(&(CatenaFinitaCfg){.src = why, .cap = ERR_MSG_MAX_LEN}), DEBUG_LINE_STDERR);
+        pane_said(EMBED_NULL, why, cellul.len(&(CatenaFinitaCfg){.src = why, .cap = ERR_MSG_MAX_LEN}),
+                  DEBUG_LINE_STDERR);
         return 0;
     }
     static const char s_end = '\0';
@@ -2999,7 +3022,7 @@ static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = (embed_word)length});
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = length, .src = &s_end, .bytes = sizeof(s_end)});
+        &(CarcerMovableCfg){.cell = cell, .offset = length, .src = &s_end, .bytes = EMBED_SIZEOF(s_end)});
     DebugPaneAct *const put = &s_pane_acts.act[(s_pane_acts.first + s_pane_acts.count) % PANE_ACTS];
     *put = *act;
     put->text = cell;
@@ -3017,7 +3040,7 @@ static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long
         put->reference = put->framed ? chosen.reference : 0LL;
     }
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = put->root, .src = (root != NULL) ? root : "", .cap = sizeof(put->root)});
+        &(CatenaFinitaCfg){.dst = put->root, .src = (root != EMBED_NULL) ? root : "", .cap = EMBED_SIZEOF(put->root)});
     s_pane_acts.count += 1u;
     pane_work_next();
     return 1;
@@ -3028,9 +3051,9 @@ static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long
 static int pane_step_sent(DebugPaneAct *act, PlatformText *lines)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char answer[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {answer, sizeof(answer), 0ULL};
+    VerbaLinea out = {answer, EMBED_SIZEOF(answer), 0ULL};
     if (!act->has_thread && (act->at == DEBUG_STEP_PAUSE))
     {
         act->has_thread = pane_thread_first(act->session, &act->thread, &err_msg);
@@ -3114,8 +3137,10 @@ static void pane_work_run(void *context)
             read->framed = read->frames.count != 0u;
             if (read->framed)
             {
-                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                    .cell = read->frames.entry, .offset = DEBUG_PANE_ENTRY_AT(0u), .dst = &top, .bytes = sizeof(top)});
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = read->frames.entry,
+                                                                             .offset = DEBUG_PANE_ENTRY_AT(0u),
+                                                                             .dst = &top,
+                                                                             .bytes = EMBED_SIZEOF(top)});
             }
             read->frame = top.reference;
         }
@@ -3126,7 +3151,7 @@ static void pane_work_run(void *context)
         DebugPaneAct *const act = &s_pane_work.act;
         const embed_word bytes = (embed_word)act->length + 1u;
         char *const words = g_platform_guard->temporary_buf_alloc(bytes, g_debug_pane_owner);
-        if (words != NULL)
+        if (words != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = act->text, .offset = 0ULL, .dst = words, .bytes = bytes});
@@ -3136,7 +3161,7 @@ static void pane_work_run(void *context)
     }
     void (*const woken)(void) = s_debug_pane.woken;
     EMBED_ATOMIC_STORE(&s_pane_work.ended, 1u);
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }
@@ -3157,7 +3182,7 @@ static void pane_read_freed(DebugPaneRead *read)
 static int pane_read_begun(void)
 {
     DebugPaneRead *const read = &s_pane_work.read;
-    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = EMBED_SIZEOF(*read)});
     DebugPaneEntry chosen = {0};
     read->reads_frames = s_pane_wanted.frames;
     read->framed = !read->reads_frames && s_debug_pane.paused &&
@@ -3174,7 +3199,8 @@ static int pane_read_begun(void)
     read->thread = s_debug_pane.thread;
     read->has_thread = s_debug_pane.has_thread;
     read->run = s_pane_run;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = read->root, .src = s_pane_wanted.root, .cap = sizeof(read->root)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = read->root, .src = s_pane_wanted.root, .cap = EMBED_SIZEOF(read->root)});
     pane_store_copied(&s_debug_pane.flipped, &read->flipped, DEBUG_PANE_NO_ENTRY);
     pane_store_copied(&s_debug_pane.watches, &read->watches, DEBUG_PANE_NO_ENTRY);
     return 1;
@@ -3190,7 +3216,7 @@ static void pane_work_next(void)
     if (acts)
     {
         s_pane_work.act = s_pane_acts.act[s_pane_acts.first];
-        s_pane_acts.act[s_pane_acts.first].text = NULL;
+        s_pane_acts.act[s_pane_acts.first].text = EMBED_NULL;
         s_pane_acts.first = (s_pane_acts.first + 1u) % PANE_ACTS;
         s_pane_acts.count -= 1u;
         platform_text_begun(&s_pane_work.lines, PANE_LINES, platform_place_g_debug_pane_owner, PLATFORM_TIER_MOVABLE);
@@ -3203,10 +3229,10 @@ static void pane_work_next(void)
     s_pane_work.done = 0;
     s_pane_work.going = 1;
     EMBED_ATOMIC_STORE(&s_pane_work.ended, 0u);
-    s_pane_work.thread = (Thread){pane_work_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_pane_work.thread = (Thread){pane_work_run, EMBED_NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_pane_work.thread))
     {
-        pane_work_run(NULL);
+        pane_work_run(EMBED_NULL);
     }
 }
 
@@ -3217,18 +3243,18 @@ static void pane_lines_landed(void)
     const unsigned long long size = platform_text_size(lines);
     unsigned long long at = 0ULL;
     PaneLineHead head;
-    while (((at + sizeof(head)) <= size) && platform_text_read(lines, at, &head, sizeof(head)))
+    while (((at + EMBED_SIZEOF(head)) <= size) && platform_text_read(lines, at, &head, EMBED_SIZEOF(head)))
     {
-        at += sizeof(head);
+        at += EMBED_SIZEOF(head);
         char *const line = (head.length <= (size - at))
                                ? g_platform_guard->temporary_buf_alloc(head.length + 1ULL, g_debug_pane_owner)
-                               : NULL;
-        if ((line == NULL) || ((head.length != 0ULL) && !platform_text_read(lines, at, line, head.length)))
+                               : EMBED_NULL;
+        if ((line == EMBED_NULL) || ((head.length != 0ULL) && !platform_text_read(lines, at, line, head.length)))
         {
             g_platform_guard->buf_release(line, g_debug_pane_owner);
             break;
         }
-        pane_said(NULL, line, head.length, head.type);
+        pane_said(EMBED_NULL, line, head.length, head.type);
         g_platform_guard->buf_release(line, g_debug_pane_owner);
         at += head.length;
     }
@@ -3261,7 +3287,7 @@ static void pane_act_landed(void)
         EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = act->root);
     }
     (void)g_platform_guard->movable_buf_release(act->text, g_debug_pane_owner);
-    act->text = NULL;
+    act->text = EMBED_NULL;
 }
 
 // The read that ended taken: its frames with the place of the stop in the status line, and its variables. A read of an
@@ -3317,7 +3343,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
 {
     const char *const name = args->name;
     const unsigned int at = EMBED_CALL(debug_pane_commands_named_at, CommandsCtx, .name = name);
-    if (at >= (sizeof(s_named) / sizeof(s_named[0])))
+    if (at >= (EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0])))
     {
         return 0;
     }
@@ -3327,7 +3353,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
         return EMBED_CALL(commands_refused, CommandsCtx,
                           .text = command_line_message("debug-pane-commands.command-needs-word-act"));
     }
-    const char *const first = (args->count != 0u) ? args->words[0] : NULL;
+    const char *const first = (args->count != 0u) ? args->words[0] : EMBED_NULL;
     // the act of a command that sends a request, which its case fills
     DebugPaneAct act = {0};
     switch (at)
@@ -3360,7 +3386,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
     }
     case 6u:
     case 7u: {
-        if (!s_debug_pane.has_session && (args->path != NULL) && (at == 6u))
+        if (!s_debug_pane.has_session && (args->path != EMBED_NULL) && (at == 6u))
         {
             // with no session, the bytecode of the cursor's line of the Python file on display
             act.type = DEBUG_ACT_LINE_CODE;
@@ -3369,7 +3395,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
                                 cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}), args->root);
         }
         long long frame = (long long)s_debug_pane.frame_at;
-        if ((first != NULL) &&
+        if ((first != EMBED_NULL) &&
             !EMBED_CALL(debug_pane_commands_number, CommandsCtx, .text = first, .reference_out = &frame))
         {
             return EMBED_CALL(commands_refused, CommandsCtx,
@@ -3388,7 +3414,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
         }
         act.type = (at == 8u) ? DEBUG_ACT_RETAIN : DEBUG_ACT_COMPARE;
         (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = act.second, .src = (args->count > 1u) ? args->words[1] : "", .cap = sizeof(act.second)});
+            .dst = act.second, .src = (args->count > 1u) ? args->words[1] : "", .cap = EMBED_SIZEOF(act.second)});
         break;
     case 10u:
         act.type = DEBUG_ACT_WATCH_VARIABLE;
@@ -3411,7 +3437,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
         return EMBED_CALL(commands_refused, CommandsCtx,
                           .text = command_line_message("debug-pane-commands.no-variable-name-shows"));
     }
-    const char *const words = (first != NULL) ? first : "";
+    const char *const words = (first != EMBED_NULL) ? first : "";
     return pane_act_put(&act, words, cellul.len(&(CatenaFinitaCfg){.src = words, .cap = DEBUG_FIELD_MAX}), args->root);
 }
 
@@ -3433,5 +3459,5 @@ void debug_pane_options(const DebugPaneCommandCfg *args)
 
 void debug_pane_commands_reset(void)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_commands, .val = 0, .bytes = sizeof(s_commands)});
+    memor.set(&(MemoriaCfg){.dst = &s_commands, .val = 0, .bytes = EMBED_SIZEOF(s_commands)});
 }

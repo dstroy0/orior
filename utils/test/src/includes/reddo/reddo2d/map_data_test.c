@@ -59,7 +59,7 @@ static int encodes(const char *text, const char *expected)
     // Explicit cast reads the text as its bytes
     const EngineBytesRequest encode = {
         .in = (const unsigned char *)text, .in_bytes = bytes, .out = out, .out_capacity = length};
-    const EngineBytesRequest decode = {.in = out, .in_bytes = length, .out = back, .out_capacity = sizeof(back)};
+    const EngineBytesRequest decode = {.in = out, .in_bytes = length, .out = back, .out_capacity = EMBED_SIZEOF(back)};
     EngineBytesRequest small = encode;
     small.out_capacity = length - 1u;
     return (base64_encode_bound(bytes) == length) && (base64_encode(&encode) == (long long)length) &&
@@ -75,8 +75,8 @@ static void encode_checked(void)
     static const unsigned char high[3] = {0xfbu, 0xffu, 0xbfu};
     unsigned char out[4] = {0u};
     cli_check((base64_encode(&(EngineBytesRequest){
-                   .in = high, .in_bytes = sizeof(high), .out = out, .out_capacity = sizeof(out)}) == 4) &&
-                  same(out, "+/+/", sizeof(out)),
+                   .in = high, .in_bytes = EMBED_SIZEOF(high), .out = out, .out_capacity = EMBED_SIZEOF(out)}) == 4) &&
+                  same(out, "+/+/", EMBED_SIZEOF(out)),
               "the encode of base64 gives the digits + and / for high bytes");
     cli_check(
         (base64_encode_bound(0ULL) == 0ULL) && (base64_encode_bound(16ULL) == 24ULL) &&
@@ -95,7 +95,7 @@ static unsigned int found(const char *text, unsigned int layer)
 // the gids of s_data in `text` into s_gids: the answer
 static unsigned int read_back(const char *text)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_gids, .val = 0xa5, .bytes = sizeof(s_gids));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_gids, .val = 0xa5, .bytes = EMBED_SIZEOF(s_gids));
     return EMBED_CALL(reddo2d_map_data.read, Reddo2dMapDataCfg, .text = text, .data = &s_data, .gids_out = s_gids,
                       .owner = g_view_owner);
 }
@@ -113,7 +113,8 @@ static unsigned int put(const char *text, const embed_u32 *gids, unsigned long l
 static int holds(const char *text, unsigned int layer, const embed_u32 *gids, unsigned int places)
 {
     return (found(text, layer) == REDDO2D_READ) && (read_back(text) == REDDO2D_READ) &&
-           ((s_data.columns * s_data.rows) == places) && same(s_gids, gids, (embed_word)places * sizeof(embed_u32));
+           ((s_data.columns * s_data.rows) == places) &&
+           same(s_gids, gids, (embed_word)places * EMBED_SIZEOF(embed_u32));
 }
 
 // Whether the layer `layer` of `text` has the `places` gids `before`, and a put of the gids `after` gives a text inside
@@ -130,7 +131,7 @@ static int changed(const char *text, unsigned int layer, const embed_u32 *before
     right = right && (bytes <= TEXT_BYTES) && (put(text, after, bytes) == REDDO2D_READ) && (s_length <= bytes);
     if (right)
     {
-        VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+        VerbaLinea line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
         (void)mmgr_line_put_n(&line, text, data.from);
         (void)mmgr_line_put_n(&line, s_out, (embed_word)s_length);
         (void)mmgr_line_put_n(&line, text + data.to, length - data.to);
@@ -144,7 +145,7 @@ static int changed(const char *text, unsigned int layer, const embed_u32 *before
 // Whether the text s_text of the last change is the terminated `start`, `data` and `end` one after the other
 static int whole_is(const char *start, const char *data, const char *end)
 {
-    VerbaLinea line = mmgr_line_over(s_out, sizeof(s_out));
+    VerbaLinea line = mmgr_line_over(s_out, EMBED_SIZEOF(s_out));
     mmgr_line_put(&line, start);
     mmgr_line_put(&line, data);
     mmgr_line_put(&line, end);
@@ -186,12 +187,12 @@ static void base64_checked(void)
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         static char start[512];
-        VerbaLinea line = mmgr_line_over(start, sizeof(start));
+        VerbaLinea line = mmgr_line_over(start, EMBED_SIZEOF(start));
         mmgr_line_put(&line, TMX_LAYER "<data encoding=\"base64\"");
         mmgr_line_put(&line, compressions[at]);
         mmgr_line_put(&line, ">\n   ");
         static char text[512];
-        VerbaLinea whole = mmgr_line_over(text, sizeof(text));
+        VerbaLinea whole = mmgr_line_over(text, EMBED_SIZEOF(text));
         const embed_word written = mmgr_line_finish(&line);
         mmgr_line_put(&whole, start);
         mmgr_line_put(&whole, "AQAAAAIAAAADAAAABAAAAA==\n  </data>" TMX_END);
@@ -221,7 +222,7 @@ static void escapes_checked(void)
     cli_check(changed(slashes, 0u, before, s_four, 4u), "a base64 text of TMJ with an escape before each slash reads");
     cli_check((EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = slashes, .length = length_of(slashes), .map = &map,
                           .owner = g_view_owner, .line_out = &line_number) == REDDO2D_READ) &&
-                  same(map.gids, before, sizeof(before)),
+                  same(map.gids, before, EMBED_SIZEOF(before)),
               "a map with such a text reads");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &map, .owner = g_view_owner);
     cli_check(changed(lines, 0u, s_four, before, 4u), "a text of CSV of TMJ with an escape for its line end reads");
@@ -246,7 +247,7 @@ static void compressions_checked(void)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         static char text[1024];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, "<map width=\"4\" height=\"3\" tilewidth=\"8\" tileheight=\"8\"><layer name=\"l\">"
                              "<data encoding=\"base64\" compression=\"");
         mmgr_line_put(&line, forms[at][0]);
@@ -257,7 +258,7 @@ static void compressions_checked(void)
         const int right = (mmgr_line_finish(&line) != 0u) && changed(text, 0u, before, after, 12u) &&
                           (EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = s_text, .length = length_of(s_text),
                                       .map = &map, .owner = g_view_owner, .line_out = &line_number) == REDDO2D_READ) &&
-                          same(map.gids, after, sizeof(after));
+                          same(map.gids, after, EMBED_SIZEOF(after));
         cli_check(right, "a put into zlib, gzip and zstd gives a text that reads back to its gids");
         EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &map, .owner = g_view_owner);
     }
@@ -336,7 +337,7 @@ static void sizes_checked(void)
     }
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, "<map width=\"64\" height=\"64\" tilewidth=\"8\" tileheight=\"8\"><layer>"
                              "<data encoding=\"base64\" compression=\"");
         mmgr_line_put(&line, compressions[at]);
@@ -346,7 +347,7 @@ static void sizes_checked(void)
         int right = begun && (bytes <= TEXT_BYTES) && (put(text, gids, bytes) == REDDO2D_READ);
         if (right)
         {
-            line = mmgr_line_over(s_text, sizeof(s_text));
+            line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
             (void)mmgr_line_put_n(&line, text, s_data.from);
             (void)mmgr_line_put_n(&line, s_out, (embed_word)s_length);
             mmgr_line_put(&line, "</data></layer></map>");

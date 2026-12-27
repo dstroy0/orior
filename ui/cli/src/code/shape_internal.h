@@ -68,8 +68,8 @@ typedef struct
 } CliShapeHoles;
 
 // the tokens of `size` bytes of `src` in the language `language`, read by `languages` into `tokens`. Where `holes` is
-// not NULL, each placeholder goes as a name token whose place goes there. 1, or 0 where no language here is that one,
-// or the cells cannot meet its leaves (shape.c)
+// not EMBED_NULL, each placeholder goes as a name token whose place goes there. 1, or 0 where no language here is that
+// one, or the cells cannot meet its leaves (shape.c)
 int cli_shape_tokens(const CliShapeLanguagesCtx *args);
 
 // The match of a pattern against the code: the code and its tokens, and the pattern and its tokens. Each part is a word

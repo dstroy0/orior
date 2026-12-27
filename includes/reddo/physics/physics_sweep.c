@@ -26,13 +26,13 @@ static unsigned int sweep_overlaps(const PhysicsBox *box, const PhysicsBox *othe
 void physics_sweep_sorted(const PhysicsCfg *args)
 {
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = args->boxes, .scratch = args->scratch, .count = args->count,
-                     .bytes = sizeof(PhysicsBox), .order = sweep_order);
+                     .bytes = EMBED_SIZEOF(PhysicsBox), .order = sweep_order);
 }
 
 unsigned int physics_sweep_pairs(const PhysicsCfg *args)
 {
     PhysicsBox *const boxes = args->boxes;
-    const PhysicsSweepPlace from = (args->place != NULL) ? *args->place : (PhysicsSweepPlace){0};
+    const PhysicsSweepPlace from = (args->place != EMBED_NULL) ? *args->place : (PhysicsSweepPlace){0};
     if ((from.at | from.next) == 0u)
     {
         physics_sweep_sorted(args);
@@ -46,7 +46,7 @@ unsigned int physics_sweep_pairs(const PhysicsCfg *args)
         const unsigned int first = ((at == from.at) && (from.next != 0u)) ? from.next : (at + 1u);
         for (unsigned int next = first; (next < args->count) && (boxes[next].left < box->right); next += 1u)
         {
-            if ((args->place != NULL) && (found == args->room))
+            if ((args->place != EMBED_NULL) && (found == args->room))
             {
                 *args->place = (PhysicsSweepPlace){.at = at, .next = next};
                 *args->pairs_count_out = found;
@@ -68,7 +68,7 @@ unsigned int physics_sweep_crossed(const PhysicsCfg *args)
 {
     const PhysicsBox *const boxes = args->boxes;
     const PhysicsBox *const fixed = args->fixed;
-    const PhysicsSweepPlace from = (args->place != NULL) ? *args->place : (PhysicsSweepPlace){0};
+    const PhysicsSweepPlace from = (args->place != EMBED_NULL) ? *args->place : (PhysicsSweepPlace){0};
     unsigned int found = 0u;
     unsigned int at = from.at;
     unsigned int fixed_at = from.fixed_at;
@@ -87,7 +87,7 @@ unsigned int physics_sweep_crossed(const PhysicsCfg *args)
         resumed = 0u;
         for (unsigned int next = first; (next < others_count) && (others[next].left < box->right); next += 1u)
         {
-            if ((args->place != NULL) && (found == args->room))
+            if ((args->place != EMBED_NULL) && (found == args->room))
             {
                 *args->place = (PhysicsSweepPlace){.at = at, .fixed_at = fixed_at, .next = next};
                 *args->pairs_count_out = found;

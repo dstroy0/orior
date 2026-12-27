@@ -33,7 +33,7 @@ typedef struct
     unsigned int code;
 } StyleWord;
 
-#define STYLE_WORDS(words_) (words_), (unsigned int)(sizeof(words_) / sizeof((words_)[0]))
+#define STYLE_WORDS(words_) (words_), (unsigned int)(EMBED_SIZEOF(words_) / EMBED_SIZEOF((words_)[0]))
 static const StyleWord s_caps[] = {
     {"butt", VECTOR_CAP_BUTT}, {"round", VECTOR_CAP_ROUND}, {"square", VECTOR_CAP_SQUARE}};
 static const StyleWord s_joins[] = {
@@ -62,48 +62,48 @@ typedef struct
     unsigned int word_count;
 } StyleProperty;
 
-#define STYLE_FIELD(member_) offsetof(Reddo2dSvgStyle, member_), sizeof(((Reddo2dSvgStyle *)0)->member_)
+#define STYLE_FIELD(member_) EMBED_OFFSETOF(Reddo2dSvgStyle, member_), EMBED_SIZEOF(((Reddo2dSvgStyle *)0)->member_)
 #define STYLE_PROPERTIES 36u
 static const StyleProperty s_properties[STYLE_PROPERTIES] = {
-    {"clip-path", STYLE_URL, 0u, STYLE_FIELD(clip_path), NULL, 0u},
+    {"clip-path", STYLE_URL, 0u, STYLE_FIELD(clip_path), EMBED_NULL, 0u},
     {"clip-rule", STYLE_WORD, 1u, STYLE_FIELD(clip_rule), STYLE_WORDS(s_rules)},
-    {"color", STYLE_COLOR, 1u, STYLE_FIELD(color), NULL, 0u},
+    {"color", STYLE_COLOR, 1u, STYLE_FIELD(color), EMBED_NULL, 0u},
     {"color-interpolation-filters", STYLE_WORD, 1u, STYLE_FIELD(filters_srgb), STYLE_WORDS(s_filter_spaces)},
-    {"display", STYLE_DISPLAY, 0u, STYLE_FIELD(shown), NULL, 0u},
-    {"fill", STYLE_PAINT, 1u, STYLE_FIELD(fill), NULL, 0u},
-    {"fill-opacity", STYLE_OPACITY, 1u, STYLE_FIELD(fill_opacity), NULL, 0u},
+    {"display", STYLE_DISPLAY, 0u, STYLE_FIELD(shown), EMBED_NULL, 0u},
+    {"fill", STYLE_PAINT, 1u, STYLE_FIELD(fill), EMBED_NULL, 0u},
+    {"fill-opacity", STYLE_OPACITY, 1u, STYLE_FIELD(fill_opacity), EMBED_NULL, 0u},
     {"fill-rule", STYLE_WORD, 1u, STYLE_FIELD(fill_rule), STYLE_WORDS(s_rules)},
-    {"filter", STYLE_URL, 0u, STYLE_FIELD(filter), NULL, 0u},
-    {"flood-color", STYLE_STOP, 0u, STYLE_FIELD(flood_color), NULL, 0u},
-    {"flood-opacity", STYLE_OPACITY, 0u, STYLE_FIELD(flood_opacity), NULL, 0u},
-    {"font-family", STYLE_FAMILY, 1u, STYLE_FIELD(font_family), NULL, 0u},
-    {"font-size", STYLE_FONT_SIZE, 1u, STYLE_FIELD(font_size), NULL, 0u},
+    {"filter", STYLE_URL, 0u, STYLE_FIELD(filter), EMBED_NULL, 0u},
+    {"flood-color", STYLE_STOP, 0u, STYLE_FIELD(flood_color), EMBED_NULL, 0u},
+    {"flood-opacity", STYLE_OPACITY, 0u, STYLE_FIELD(flood_opacity), EMBED_NULL, 0u},
+    {"font-family", STYLE_FAMILY, 1u, STYLE_FIELD(font_family), EMBED_NULL, 0u},
+    {"font-size", STYLE_FONT_SIZE, 1u, STYLE_FIELD(font_size), EMBED_NULL, 0u},
     {"font-style", STYLE_WORD, 1u, STYLE_FIELD(font_italic), STYLE_WORDS(s_italic)},
-    {"font-weight", STYLE_WEIGHT, 1u, STYLE_FIELD(font_weight), NULL, 0u},
+    {"font-weight", STYLE_WEIGHT, 1u, STYLE_FIELD(font_weight), EMBED_NULL, 0u},
     {"image-rendering", STYLE_WORD, 1u, STYLE_FIELD(image_pixelated), STYLE_WORDS(s_renderings)},
-    {"marker", STYLE_MARKER, 1u, STYLE_FIELD(marker_start), NULL, 0u},
-    {"marker-end", STYLE_URL, 1u, STYLE_FIELD(marker_end), NULL, 0u},
-    {"marker-mid", STYLE_URL, 1u, STYLE_FIELD(marker_mid), NULL, 0u},
-    {"marker-start", STYLE_URL, 1u, STYLE_FIELD(marker_start), NULL, 0u},
-    {"mask", STYLE_URL, 0u, STYLE_FIELD(mask), NULL, 0u},
+    {"marker", STYLE_MARKER, 1u, STYLE_FIELD(marker_start), EMBED_NULL, 0u},
+    {"marker-end", STYLE_URL, 1u, STYLE_FIELD(marker_end), EMBED_NULL, 0u},
+    {"marker-mid", STYLE_URL, 1u, STYLE_FIELD(marker_mid), EMBED_NULL, 0u},
+    {"marker-start", STYLE_URL, 1u, STYLE_FIELD(marker_start), EMBED_NULL, 0u},
+    {"mask", STYLE_URL, 0u, STYLE_FIELD(mask), EMBED_NULL, 0u},
     {"mask-type", STYLE_WORD, 0u, STYLE_FIELD(mask_alpha), STYLE_WORDS(s_mask_types)},
-    {"opacity", STYLE_OPACITY, 0u, STYLE_FIELD(opacity), NULL, 0u},
+    {"opacity", STYLE_OPACITY, 0u, STYLE_FIELD(opacity), EMBED_NULL, 0u},
     {"overflow", STYLE_WORD, 0u, STYLE_FIELD(overflow_hidden), STYLE_WORDS(s_overflow)},
-    {"stop-color", STYLE_STOP, 0u, STYLE_FIELD(stop_color), NULL, 0u},
-    {"stop-opacity", STYLE_OPACITY, 0u, STYLE_FIELD(stop_opacity), NULL, 0u},
-    {"stroke", STYLE_PAINT, 1u, STYLE_FIELD(stroke), NULL, 0u},
-    {"stroke-dasharray", STYLE_DASHES, 1u, STYLE_FIELD(dashes), NULL, 0u},
-    {"stroke-dashoffset", STYLE_LENGTH, 1u, STYLE_FIELD(dash_offset), NULL, 0u},
+    {"stop-color", STYLE_STOP, 0u, STYLE_FIELD(stop_color), EMBED_NULL, 0u},
+    {"stop-opacity", STYLE_OPACITY, 0u, STYLE_FIELD(stop_opacity), EMBED_NULL, 0u},
+    {"stroke", STYLE_PAINT, 1u, STYLE_FIELD(stroke), EMBED_NULL, 0u},
+    {"stroke-dasharray", STYLE_DASHES, 1u, STYLE_FIELD(dashes), EMBED_NULL, 0u},
+    {"stroke-dashoffset", STYLE_LENGTH, 1u, STYLE_FIELD(dash_offset), EMBED_NULL, 0u},
     {"stroke-linecap", STYLE_WORD, 1u, STYLE_FIELD(cap), STYLE_WORDS(s_caps)},
     {"stroke-linejoin", STYLE_WORD, 1u, STYLE_FIELD(join), STYLE_WORDS(s_joins)},
-    {"stroke-miterlimit", STYLE_NUMBER, 1u, STYLE_FIELD(miter_limit), NULL, 0u},
-    {"stroke-opacity", STYLE_OPACITY, 1u, STYLE_FIELD(stroke_opacity), NULL, 0u},
-    {"stroke-width", STYLE_LENGTH, 1u, STYLE_FIELD(stroke_width), NULL, 0u},
+    {"stroke-miterlimit", STYLE_NUMBER, 1u, STYLE_FIELD(miter_limit), EMBED_NULL, 0u},
+    {"stroke-opacity", STYLE_OPACITY, 1u, STYLE_FIELD(stroke_opacity), EMBED_NULL, 0u},
+    {"stroke-width", STYLE_LENGTH, 1u, STYLE_FIELD(stroke_width), EMBED_NULL, 0u},
     {"text-anchor", STYLE_WORD, 1u, STYLE_FIELD(text_anchor), STYLE_WORDS(s_anchors)},
     {"visibility", STYLE_WORD, 1u, STYLE_FIELD(visible), STYLE_WORDS(s_visible)},
 };
 
-// the property whose name is the piece, by a binary search, NULL where none has it
+// the property whose name is the piece, by a binary search, EMBED_NULL where none has it
 static const StyleProperty *style_property_found(const char *text, Reddo2dXmlPiece name)
 {
     unsigned int low = 0u;
@@ -119,7 +119,7 @@ static const StyleProperty *style_property_found(const char *text, Reddo2dXmlPie
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the `size` bytes at `value` put in the field of the style at `offset`
@@ -144,7 +144,7 @@ static unsigned int style_paint_set(const SvgStyleCtx *set, const StyleProperty 
     {
         return REDDO2D_UNKNOWN;
     }
-    style_field_put(set->style, property->offset, &paint, sizeof(paint));
+    style_field_put(set->style, property->offset, &paint, EMBED_SIZEOF(paint));
     return REDDO2D_READ;
 }
 
@@ -158,7 +158,7 @@ static unsigned int style_number_set(const SvgStyleCtx *set, const StyleProperty
                                            .reference = opacity ? 1.0f : set->reference,
                                            .font_size = set->style->font_size, .length_out = &number);
     const float least = (property->kind == STYLE_NUMBER) ? 1.0f : 0.0f;
-    const int signed_length = property->offset == offsetof(Reddo2dSvgStyle, dash_offset);
+    const int signed_length = property->offset == EMBED_OFFSETOF(Reddo2dSvgStyle, dash_offset);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -168,7 +168,7 @@ static unsigned int style_number_set(const SvgStyleCtx *set, const StyleProperty
         return REDDO2D_RANGE;
     }
     number = opacity ? ((number < 0.0f) ? 0.0f : ((number > 1.0f) ? 1.0f : number)) : number;
-    style_field_put(set->style, property->offset, &number, sizeof(number));
+    style_field_put(set->style, property->offset, &number, EMBED_SIZEOF(number));
     return REDDO2D_READ;
 }
 
@@ -184,7 +184,7 @@ static unsigned int style_word_set(const SvgStyleCtx *set, const StyleProperty *
     {
         return REDDO2D_UNKNOWN;
     }
-    style_field_put(set->style, property->offset, &code, sizeof(code));
+    style_field_put(set->style, property->offset, &code, EMBED_SIZEOF(code));
     return REDDO2D_READ;
 }
 
@@ -197,7 +197,8 @@ static unsigned int style_property_set(const SvgStyleCtx *set, const StyleProper
     if (svg_is(text, value, "inherit"))
     {
         // the three markers lie one after another in the style
-        const embed_word bytes = (property->kind == STYLE_MARKER) ? (3u * sizeof(Reddo2dXmlPiece)) : property->size;
+        const embed_word bytes =
+            (property->kind == STYLE_MARKER) ? (3u * EMBED_SIZEOF(Reddo2dXmlPiece)) : property->size;
         style_field_put(style, property->offset, (const unsigned char *)set->parent + property->offset, bytes);
         style->dash_count = (property->kind == STYLE_DASHES) ? set->parent->dash_count : style->dash_count;
         return REDDO2D_READ;
@@ -250,7 +251,7 @@ static Reddo2dXmlPiece style_value_trimmed(const char *text, Reddo2dXmlPiece val
     const Reddo2dXmlPiece trimmed = svg_trimmed(text, value);
     const char *const mark =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text + trimmed.at, .cap = trimmed.length, .byte = '!');
-    if (mark == NULL)
+    if (mark == EMBED_NULL)
     {
         return trimmed;
     }
@@ -268,7 +269,7 @@ static Reddo2dXmlPiece style_value_trimmed(const char *text, Reddo2dXmlPiece val
 static unsigned int style_named_set(SvgStyleCtx *set, Reddo2dXmlPiece name, Reddo2dXmlPiece value)
 {
     const StyleProperty *const property = style_property_found(set->xml->text, svg_trimmed(set->xml->text, name));
-    if (property == NULL)
+    if (property == EMBED_NULL)
     {
         return REDDO2D_READ;
     }
@@ -287,16 +288,16 @@ static unsigned int style_declarations_set(SvgStyleCtx *set, Reddo2dXmlPiece dec
         const char *const semicolon =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = end - at, .byte = ';');
         // the `;` lies inside the declarations
-        const unsigned int stop = (semicolon != NULL) ? (unsigned int)(semicolon - text) : end;
+        const unsigned int stop = (semicolon != EMBED_NULL) ? (unsigned int)(semicolon - text) : end;
         const Reddo2dXmlPiece one = svg_trimmed(text, (Reddo2dXmlPiece){.at = at, .length = stop - at});
         const char *const colon =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + one.at, .cap = one.length, .byte = ':');
-        if ((one.length != 0u) && (colon == NULL))
+        if ((one.length != 0u) && (colon == EMBED_NULL))
         {
             set->refused_at = one.at;
             return REDDO2D_UNKNOWN;
         }
-        if (colon != NULL)
+        if (colon != EMBED_NULL)
         {
             // the colon lies inside the declaration
             const unsigned int colon_at = (unsigned int)(colon - text);
@@ -370,7 +371,7 @@ unsigned int reddo2d_svg_styled(const Reddo2dSvgStyleCfg *args)
         const unsigned int answer = svg_element_styled(&set);
         if (answer != REDDO2D_READ)
         {
-            if (args->line_out != NULL)
+            if (args->line_out != EMBED_NULL)
             {
                 *args->line_out = EMBED_CALL(reddo2d_xml_line, Reddo2dXmlCfg, .xml_read = xml, .at = set.refused_at);
             }

@@ -111,7 +111,7 @@ static void check_line(const char *name, const char *what, int passed)
 static int check_sunk(void *context, unsigned long long at, const unsigned char *bytes, unsigned long long count)
 {
     CheckSink *const sink = (CheckSink *)context;
-    if ((at > sizeof(sink->bytes)) || (count > (sizeof(sink->bytes) - at)))
+    if ((at > EMBED_SIZEOF(sink->bytes)) || (count > (EMBED_SIZEOF(sink->bytes) - at)))
     {
         return 0;
     }
@@ -154,7 +154,7 @@ static void check_side_release(EngineSideBytes *side)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
 }
 
 static void check_path(char *path, unsigned long long capacity, const char *folder, const char *name)
@@ -182,9 +182,9 @@ static unsigned long long check_word(const unsigned char *at, unsigned int bytes
 static int check_constant_written(const char *files, const char *out)
 {
     char path[512];
-    check_path(path, sizeof(path), files, "tiles16_edge");
+    check_path(path, EMBED_SIZEOF(path), files, "tiles16_edge");
     unsigned long long got = 0ULL;
-    if (!platform_file_read_at(path, 0ULL, s_file, sizeof(s_file), &got) || (got < 8ULL))
+    if (!platform_file_read_at(path, 0ULL, s_file, EMBED_SIZEOF(s_file), &got) || (got < 8ULL))
     {
         return 0;
     }
@@ -206,7 +206,7 @@ static int check_constant_written(const char *files, const char *out)
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_file[first], .bytes = (embed_word)bytes, .val = 0);
-    check_path(path, sizeof(path), out, "tiles16_constant");
+    check_path(path, EMBED_SIZEOF(path), out, "tiles16_constant");
     return platform_file_written(path, s_file, got);
 }
 
@@ -216,8 +216,8 @@ static long long check_written(const char *path, const EngineIngestTools *tools,
                                unsigned int flip, unsigned int stop, unsigned long long *crystals)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sink, .bytes = sizeof(s_sink), .val = 0xCC);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sink, .bytes = EMBED_SIZEOF(s_sink), .val = 0xCC);
     s_sink.end = 0ULL;
     *crystals = 0ULL;
     TiffShardWriter writer;
@@ -233,8 +233,8 @@ static long long check_written(const char *path, const EngineIngestTools *tools,
         EngineArrayExtent extent;
         unsigned long long bytes = 0ULL;
         tiff_grid_tile_extent(&writer.grid, tile, &extent, &bytes);
-        if (!constant &&
-            ((bytes > sizeof(s_tile)) || (tiff_grid_tile_read(&writer.grid, path, tools, tile, s_tile, &error) != 0L)))
+        if (!constant && ((bytes > EMBED_SIZEOF(s_tile)) ||
+                          (tiff_grid_tile_read(&writer.grid, path, tools, tile, s_tile, &error) != 0L)))
         {
             tiff_shard_released(&writer);
             return -1LL;
@@ -245,7 +245,7 @@ static long long check_written(const char *path, const EngineIngestTools *tools,
             flipped = 1u;
         }
         *crystals += constant ? 0ULL : 1ULL;
-        if (tiff_shard_tile(&writer, constant ? NULL : s_tile, constant ? 0ULL : bytes, &error) != 0L)
+        if (tiff_shard_tile(&writer, constant ? EMBED_NULL : s_tile, constant ? 0ULL : bytes, &error) != 0L)
         {
             tiff_shard_released(&writer);
             return -1LL;
@@ -258,9 +258,9 @@ static long long check_written(const char *path, const EngineIngestTools *tools,
 static int check_kind_refused(const EngineSideBytes *side)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TiffShardWriter writer;
-    if (tiff_shard_begun(&writer, side, check_sunk, &s_sink, NULL, &error) != 0L)
+    if (tiff_shard_begun(&writer, side, check_sunk, &s_sink, EMBED_NULL, &error) != 0L)
     {
         return 0;
     }
@@ -268,7 +268,7 @@ static int check_kind_refused(const EngineSideBytes *side)
     EngineArrayExtent extent;
     unsigned long long bytes = 0ULL;
     tiff_grid_tile_extent(&writer.grid, 0ULL, &extent, &bytes);
-    const long refused = tiff_shard_tile(&writer, constant ? s_tile : NULL, bytes, &error);
+    const long refused = tiff_shard_tile(&writer, constant ? s_tile : EMBED_NULL, bytes, &error);
     tiff_shard_released(&writer);
     return refused != 0L;
 }
@@ -276,7 +276,7 @@ static int check_kind_refused(const EngineSideBytes *side)
 static void check_grid(const CheckCase *one, const char *path, const EngineIngestTools *tools, EngineSideBytes *side)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     check_line(one->name, "the record names the grid leaf, and an uncut grid holds no crystal",
                (side->leaves == 1ULL) && ((side->pixel_stored[0] & TIFF_STORED_GRID) != 0ULL) &&
                    (tiff_leaf_crystals(side, 0ULL) == 0ULL) && (tiff_leaf_crystals(side, 1ULL) == 0ULL));
@@ -327,25 +327,25 @@ static void check_grid(const CheckCase *one, const char *path, const EngineInges
 static void check_case(const CheckCase *one, const char *files, const char *out)
 {
     char path[512];
-    check_path(path, sizeof(path), (one->made != 0u) ? out : files, one->name);
-    if (!platform_file_read_at(path, 0ULL, s_file, sizeof(s_file), &s_file_bytes))
+    check_path(path, EMBED_SIZEOF(path), (one->made != 0u) ? out : files, one->name);
+    if (!platform_file_read_at(path, 0ULL, s_file, EMBED_SIZEOF(s_file), &s_file_bytes))
     {
         check_line(one->name, "the file was not read", 0);
         return;
     }
     EngineIngestTools tools;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = EMBED_SIZEOF(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
     tools.decode[ENGINE_CODEC_ZLIB] = inflate_zlib_decode;
     tools.each = check_each;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     int gridded = -1;
-    const TiffShardRequest whole = {path, &tools, 64ULL, NULL, &gridded, &error, 1u};
+    const TiffShardRequest whole = {path, &tools, 64ULL, EMBED_NULL, &gridded, &error, 1u};
     check_line(one->name, "a budget that holds the whole file asks no grid",
                (tiff_shard_side(&whole) == 0L) && (gridded == 0));
-    const TiffShardRequest ask = {path, &tools, one->side, NULL, &gridded, &error, 1u};
+    const TiffShardRequest ask = {path, &tools, one->side, EMBED_NULL, &gridded, &error, 1u};
     check_line(one->name, (one->gridded != 0u) ? "the budget asks a grid" : "the file takes no grid",
                (tiff_shard_side(&ask) == 0L) && (gridded == (one->gridded != 0u)));
     if (one->gridded == 0u)
@@ -353,7 +353,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
         return;
     }
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     const TiffShardRequest fill = {path, &tools, one->side, &side, &gridded, &error, 1u};
     const long filled = tiff_shard_side(&fill);
     if (one->gridded == 2u)
@@ -386,7 +386,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     }
     // a budget that cannot hold the levels asks again without them, and the overviews keep their own bytes
     EngineSideBytes kept;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kept, .bytes = sizeof(kept), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kept, .bytes = EMBED_SIZEOF(kept), .val = 0);
     const TiffShardRequest underived = {path, &tools, one->side, &kept, &gridded, &error, 0u};
     const long kept_filled = tiff_shard_side(&underived);
     unsigned long long crystals = 0ULL;
@@ -411,7 +411,7 @@ int program_main(int count, char **words)
         return 2;
     }
     check_line("tiles16_constant", "the file is written", check_constant_written(words[1], words[2]));
-    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_cases) / EMBED_SIZEOF(s_cases[0])); at += 1u)
     {
         check_case(&s_cases[at], words[1], words[2]);
     }

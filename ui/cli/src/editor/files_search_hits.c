@@ -5,10 +5,10 @@
 // search reads it only after that worker ends
 #include "files_search_hits.h"
 
-EMBED_STATIC_ASSERT((sizeof(CliHitCell) + sizeof(CliSearchHit) + CLI_HIT_BYTES + _Alignof(CliSearchHit)) <=
-                        CLI_HIT_CELL_BYTES,
+EMBED_STATIC_ASSERT((EMBED_SIZEOF(CliHitCell) + EMBED_SIZEOF(CliSearchHit) + CLI_HIT_BYTES +
+                     EMBED_ALIGNOF(CliSearchHit)) <= CLI_HIT_CELL_BYTES,
                     "CLI_HIT_CELL_BYTES must fit the longest line a search stores");
-EMBED_STATIC_ASSERT((sizeof(CliHitCell) % _Alignof(CliSearchHit)) == 0u,
+EMBED_STATIC_ASSERT((EMBED_SIZEOF(CliHitCell) % EMBED_ALIGNOF(CliSearchHit)) == 0u,
                     "the first line in a cell must be on a line's alignment");
 
 typedef struct
@@ -17,23 +17,24 @@ typedef struct
     unsigned long long need;
 } FilesSearchHitsCtx;
 
-// the store's last cell where `need` bytes fit in it, or a new cell put after it: NULL where the cellblock refuses
+// the store's last cell where `need` bytes fit in it, or a new cell put after it: EMBED_NULL where the cellblock
+// refuses
 EMBED_INLINE CliHitCell *hits_cell(const FilesSearchHitsCtx *args)
 {
     CliSearchHits *const hits = args->hits;
     CliHitCell *const last = hits->cell_last;
-    if ((last != NULL) && ((CLI_HIT_CELL_BYTES - last->used) >= args->need))
+    if ((last != EMBED_NULL) && ((CLI_HIT_CELL_BYTES - last->used) >= args->need))
     {
         return last;
     }
     // a store lasts the search: its cells are the temporary tier's, given back as the call reads the lines out
     CliHitCell *const cell = g_platform_guard->temporary_buf_alloc(CLI_HIT_CELL_BYTES, g_search_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    *cell = (CliHitCell){NULL, sizeof(CliHitCell)};
-    if (last == NULL)
+    *cell = (CliHitCell){EMBED_NULL, EMBED_SIZEOF(CliHitCell)};
+    if (last == EMBED_NULL)
     {
         hits->cell_first = cell;
     }
@@ -55,10 +56,10 @@ void cli_hits_put(const CliFilesSearchHitsCfg *args)
     // a line's bytes are at max CLI_HIT_BYTES, which an unsigned int stores
     const unsigned int copied_len = (unsigned int)((args->size < CLI_HIT_BYTES) ? args->size : CLI_HIT_BYTES);
     // the next line starts on the boundary that the call aligns a line to
-    const unsigned long long aligned = (unsigned long long)_Alignof(CliSearchHit) - 1ULL;
-    const unsigned long long need = (sizeof(CliSearchHit) + copied_len + aligned) & ~aligned;
+    const unsigned long long aligned = (unsigned long long)EMBED_ALIGNOF(CliSearchHit) - 1ULL;
+    const unsigned long long need = (EMBED_SIZEOF(CliSearchHit) + copied_len + aligned) & ~aligned;
     CliHitCell *const cell = EMBED_CALL(hits_cell, FilesSearchHitsCtx, .hits = hits, .need = need);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -66,9 +67,9 @@ void cli_hits_put(const CliFilesSearchHitsCfg *args)
     CliSearchHit *const hit = (CliSearchHit *)(void *)((unsigned char *)cell + cell->used);
     unsigned char *const text = (unsigned char *)(hit + 1);
     cell->used += need;
-    *hit = (CliSearchHit){NULL, text, args->line, args->col, args->file, copied_len};
+    *hit = (CliSearchHit){EMBED_NULL, text, args->line, args->col, args->file, copied_len};
     memor.cpy(&(MemoriaCfg){.dst = text, .src = args->text, .bytes = copied_len});
-    if (hits->last == NULL)
+    if (hits->last == EMBED_NULL)
     {
         hits->first = hit;
     }
@@ -82,18 +83,18 @@ void cli_hits_put(const CliFilesSearchHitsCfg *args)
 
 const CliSearchHit *cli_hits_next(const CliFilesSearchHitsCfg *args)
 {
-    CliSearchHits *least = NULL;
+    CliSearchHits *least = EMBED_NULL;
     for (unsigned int store = 0u; store < args->stores; store += 1u)
     {
         CliSearchHits *const hits = &args->hits[store];
-        if ((hits->first != NULL) && ((least == NULL) || (hits->first->file < least->first->file)))
+        if ((hits->first != EMBED_NULL) && ((least == EMBED_NULL) || (hits->first->file < least->first->file)))
         {
             least = hits;
         }
     }
-    if (least == NULL)
+    if (least == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const CliSearchHit *const hit = least->first;
     least->first = hit->next;

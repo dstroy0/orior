@@ -25,7 +25,8 @@ static void velocity_step(EngineRecordStep *step, EngineRecordOperation operatio
 extern "C" long velocity_program(const VelocityRequest *request, EngineRecordStep program[VELOCITY_STEPS],
                                  unsigned int outputs[VELOCITY_OUTPUTS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = VELOCITY_STEPS * sizeof(EngineRecordStep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = VELOCITY_STEPS * EMBED_SIZEOF(EngineRecordStep),
+               .val = 0);
     velocity_step(&program[VELOCITY_EARLIER_MASS], ENGINE_RECORD_FIELD, request->mass_field, 0u, VELOCITY_EARLIER);
     velocity_step(&program[VELOCITY_LATER_MASS], ENGINE_RECORD_FIELD, request->mass_field, 0u, VELOCITY_LATER);
     velocity_step(&program[VELOCITY_ONE], ENGINE_RECORD_CONSTANT, 1u, 0u, 0u);

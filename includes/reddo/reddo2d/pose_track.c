@@ -27,7 +27,7 @@ void reddo2d_track_begun(const Reddo2dPoseCfg *args)
     track->last = track->start;
     track->loop = args->loop;
     track->steps = 0u;
-    if (args->physics == NULL)
+    if (args->physics == EMBED_NULL)
     {
         return;
     }
@@ -119,10 +119,10 @@ double reddo2d_track_stepped(const Reddo2dPoseCfg *args)
     const int wraps = (track->loop != 0u) && (animation->duration > 0.0);
     const double time = wraps ? arith_remainder(ahead, animation->duration)
                               : ((ahead < animation->duration) ? ahead : animation->duration);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose, .src = args->pose_read, .bytes = EMBED_SIZEOF(Reddo2dPose));
     EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = args->pose,
                .animation = track->animation, .time = time, .stepped = args->stepped);
-    if (args->physics != NULL)
+    if (args->physics != EMBED_NULL)
     {
         track_resets_passed(skeleton, animation, args->physics, track->last, time, track->track_time);
     }
@@ -148,11 +148,11 @@ static double track_rate(const Reddo2dSkeleton *skeleton)
 double reddo2d_track_forwarded(const Reddo2dPoseCfg *args)
 {
     Reddo2dTrackEntry *const track = args->track;
-    const double rate = (args->physics != NULL) ? track_rate(args->pose_read->skeleton) : 0.0;
+    const double rate = (args->physics != EMBED_NULL) ? track_rate(args->pose_read->skeleton) : 0.0;
     if (!(rate > 0.0))
     {
         const double plain = reddo2d_track_stepped(args);
-        if ((args->physics != NULL) && (args->physics_out != NULL))
+        if ((args->physics != EMBED_NULL) && (args->physics_out != EMBED_NULL))
         {
             *args->physics_out = *args->physics;
         }
@@ -179,7 +179,7 @@ double reddo2d_track_forwarded(const Reddo2dPoseCfg *args)
         step.time = args->time;
         time = reddo2d_track_stepped(&step);
     }
-    if (args->physics_out != NULL)
+    if (args->physics_out != EMBED_NULL)
     {
         *args->physics_out = physics;
     }

@@ -21,9 +21,9 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
 {
     unsigned int port = args->port;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int local = 0u;
-    memor.set(&(MemoriaCfg){.dst = args->tunnel, .val = 0, .bytes = sizeof(*args->tunnel)});
+    memor.set(&(MemoriaCfg){.dst = args->tunnel, .val = 0, .bytes = EMBED_SIZEOF(*args->tunnel)});
     if (!EMBED_CALL(err_msg_port_internal.port_free, ErrMsgPortCtx, .port_pointer = &local, .err_msg = &err_msg))
     {
         mmgr_line_finish(&err_msg);
@@ -31,7 +31,7 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
         return 0;
     }
     char forward[NAME_MAX_LEN * 2u];
-    VerbaLinea forward_line = {forward, sizeof(forward), 0ULL};
+    VerbaLinea forward_line = {forward, EMBED_SIZEOF(forward), 0ULL};
     mmgr_line_put(&forward_line, "127.0.0.1:");
     mmgr_line_decimal(&forward_line, local, 1u);
     mmgr_line_ch(&forward_line, ':');
@@ -65,15 +65,16 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
     }
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                .word_text = args->through);
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
+               .size = EMBED_SIZEOF(cell->path));
     const PlatformSetting settings[1] = {{"PATH", cell->path}};
     const int started = EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &args->tunnel->child,
-                                   .words = cell->words.word_text, .folder = NULL, .settings = settings, .count = 1u,
-                                   .detached = 1, .err_msg = &err_msg);
+                                   .words = cell->words.word_text, .folder = EMBED_NULL, .settings = settings,
+                                   .count = 1u, .detached = 1, .err_msg = &err_msg);
     if (!started)
     {
         char message[ERR_MSG_MAX_LEN + 64u];
-        VerbaLinea line = {message, sizeof(message), 0ULL};
+        VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "db-tunnel.ssh-failed",
                                                .out = &line,
                                                .names = (const char *const[]){"why"},
@@ -93,27 +94,29 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
             // what ssh printed to its errors as it ended, trimmed
             char errors[CLI_DB_FIELD];
             unsigned long long used = 0ULL;
-            for (unsigned long long got = 1ULL; (got > 0ULL) && (used < sizeof(errors));)
+            for (unsigned long long got = 1ULL; (got > 0ULL) && (used < EMBED_SIZEOF(errors));)
             {
                 got = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                                  .pipe_handle = args->tunnel->child.err, .piece = errors + used,
-                                 .capacity = sizeof(errors) - used);
+                                 .capacity = EMBED_SIZEOF(errors) - used);
                 used += got;
             }
-            while ((used > 0u) && (cellul.chr(&(CatenaFinitaCfg){
-                                       .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = errors[used - 1u]}) != NULL))
+            while ((used > 0u) &&
+                   (cellul.chr(&(CatenaFinitaCfg){
+                        .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = errors[used - 1u]}) != EMBED_NULL))
             {
                 used -= 1u;
             }
             EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &args->tunnel->child);
-            memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = sizeof(*args->failure)});
-            VerbaLinea message = {args->failure->message, sizeof(args->failure->message), 0ULL};
+            memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = EMBED_SIZEOF(*args->failure)});
+            VerbaLinea message = {args->failure->message, EMBED_SIZEOF(args->failure->message), 0ULL};
             mmgr_line_put(&message, "ssh ");
             mmgr_line_put(&message, args->through);
             mmgr_line_put(&message, " ended: ");
             unsigned long long start = 0ULL;
-            while ((start < used) && (cellul.chr(&(CatenaFinitaCfg){
-                                          .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = errors[start]}) != NULL))
+            while ((start < used) &&
+                   (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = errors[start]}) !=
+                    EMBED_NULL))
             {
                 start += 1u;
             }
@@ -122,7 +125,7 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
             mmgr_line_finish(&message);
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
                                                  .src = command_line_message("db-tunnel.key-hint"),
-                                                 .cap = sizeof(args->failure->hint)});
+                                                 .cap = EMBED_SIZEOF(args->failure->hint)});
             return 0;
         }
         Socket probe;
@@ -141,7 +144,7 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
             (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &args->tunnel->child);
             EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &args->tunnel->child);
             char message[CLI_DB_FIELD];
-            VerbaLinea line = {message, sizeof(message), 0ULL};
+            VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "db-tunnel.timed-out",
                                                    .out = &line,
                                                    .names = (const char *const[]){"host"},
@@ -161,13 +164,13 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
 
 int cli_db_tunnel_open(const CliDbHostCtx *args)
 {
-    CliDbTunnelOpenCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
-    if (cell == NULL)
+    CliDbTunnelOpenCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_db_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_db_tunnel_open_with(args, cell);
     g_platform_guard->buf_release(cell, g_db_owner);
     return done;
@@ -188,5 +191,5 @@ void cli_db_tunnel_close(const CliDbHostCtx *args)
         (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &args->tunnel->child);
         EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &args->tunnel->child);
     }
-    memor.set(&(MemoriaCfg){.dst = args->tunnel, .val = 0, .bytes = sizeof(*args->tunnel)});
+    memor.set(&(MemoriaCfg){.dst = args->tunnel, .val = 0, .bytes = EMBED_SIZEOF(*args->tunnel)});
 }

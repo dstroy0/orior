@@ -62,7 +62,7 @@ static unsigned int read_of(const char *text, unsigned int *line)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -259,7 +259,7 @@ static const char s_grown[] = "game g\n"
                               "draw_gui.a draw_healthbar(self.h px 4 4 104 12)\n"
                               "draw_gui draw_healthbar(50 4 20 104 28)\n";
 
-// the first rule whose action has the verb `verb`, NULL where none
+// the first rule whose action has the verb `verb`, EMBED_NULL where none
 static const Reddo2dRule *verb_of(unsigned int verb)
 {
     for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
@@ -269,7 +269,7 @@ static const Reddo2dRule *verb_of(unsigned int verb)
             return &s_game.rules[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static void grown_checked(void)
@@ -284,20 +284,20 @@ static void grown_checked(void)
     const unsigned int a = index_of("a");
     const unsigned int b = index_of("b");
     const Reddo2dRule *const set = verb_of(REDDO2D_VERB_SET);
-    cli_check((set != NULL) && (set->action.source == REDDO2D_SOURCE_SELF) && (set->action.source_object == a) &&
+    cli_check((set != EMBED_NULL) && (set->action.source == REDDO2D_SOURCE_SELF) && (set->action.source_object == a) &&
                   (set->action.source_variable == REDDO2D_VARIABLE_VSPEED),
               "a value of `self` names the variable of the object of the event");
     const Reddo2dRule *const multiply = verb_of(REDDO2D_VERB_MULTIPLY);
-    cli_check((multiply != NULL) && (multiply->action.source == REDDO2D_SOURCE_NUMBER) &&
+    cli_check((multiply != EMBED_NULL) && (multiply->action.source == REDDO2D_SOURCE_NUMBER) &&
                   (multiply->action.value[0] == -(REDDO2D_FIXED(1) / 2)),
               "a multiply takes a number with no unit");
     const Reddo2dRule *const bone = verb_of(REDDO2D_VERB_SKELETON_BONE_STATE_SET);
-    cli_check((bone != NULL) && (bone->action.place == REDDO2D_PLACE_RELATIVE) &&
+    cli_check((bone != EMBED_NULL) && (bone->action.place == REDDO2D_PLACE_RELATIVE) &&
                   (bone->action.value[0] == REDDO2D_FIXED(12)) && (bone->action.value[1] == REDDO2D_FIXED(-3)) &&
                   (bone->action.name[0] == 'a') && (bone->action.name[5] == 't') && (bone->action.name[6] == '\0'),
               "a bone state takes the chain of its bone and a relative place");
     const Reddo2dRule *const add = verb_of(REDDO2D_VERB_ADD);
-    cli_check((add != NULL) && (add->event == REDDO2D_EVENT_COLLISION) &&
+    cli_check((add != EMBED_NULL) && (add->event == REDDO2D_EVENT_COLLISION) &&
                   (add->action.source == REDDO2D_SOURCE_OTHER) && (add->action.source_object == b),
               "a value of `other` in a collision names the variable of the other object");
     const Reddo2dRule *const below = rule_of(REDDO2D_EVENT_STEP, a);
@@ -309,7 +309,7 @@ static void grown_checked(void)
                        (rule->condition[0].source_object == b) &&
                        (rule->condition[0].source_variable == REDDO2D_VARIABLE_X);
     }
-    cli_check((below != NULL) && conditioned, "a condition takes a value of the first instance of an object");
+    cli_check((below != EMBED_NULL) && conditioned, "a condition takes a value of the first instance of an object");
     unsigned int one = 0u;
     unsigned int any = 0u;
     for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
@@ -322,8 +322,9 @@ static void grown_checked(void)
     }
     cli_check((one == 1u) && (any == 1u), "a button takes one pad after its number, and any pad with no number");
     const Reddo2dRule *const create = verb_of(REDDO2D_VERB_INSTANCE_CREATE);
-    cli_check((create != NULL) && (create->action.place == REDDO2D_PLACE_RELATIVE) && (create->action.object == b) &&
-                  (create->action.value[0] == REDDO2D_FIXED(8)) && (create->action.value[1] == REDDO2D_FIXED(-4)),
+    cli_check((create != EMBED_NULL) && (create->action.place == REDDO2D_PLACE_RELATIVE) &&
+                  (create->action.object == b) && (create->action.value[0] == REDDO2D_FIXED(8)) &&
+                  (create->action.value[1] == REDDO2D_FIXED(-4)),
               "a relative make keeps its object and its offset");
     unsigned int bars = 0u;
     unsigned int sourced = 0u;
@@ -744,9 +745,9 @@ static void light_refusals_checked(void)
               "a freeform light of fewer than 3 points is a refusal at its line");
     cli_check(refused("game g\nlight_point b 0 0\n", REDDO2D_NAME_UNKNOWN, 2u), "a point of no light is a refusal");
     unsigned int line = 0u;
-    const Reddo2dLight *const many = (read_of(s_many_points, &line) == REDDO2D_READ) ? light_of("many") : NULL;
-    const Reddo2dLight *const second = (many != NULL) ? light_of("second") : NULL;
-    cli_check((many != NULL) && (many->points == 20u) && light_point_is(many, 0u, 0, 0) &&
+    const Reddo2dLight *const many = (read_of(s_many_points, &line) == REDDO2D_READ) ? light_of("many") : EMBED_NULL;
+    const Reddo2dLight *const second = (many != EMBED_NULL) ? light_of("second") : EMBED_NULL;
+    cli_check((many != EMBED_NULL) && (many->points == 20u) && light_point_is(many, 0u, 0, 0) &&
                   light_point_is(many, 19u, REDDO2D_FIXED(19), REDDO2D_FIXED(1)) && (second->points == 3u) &&
                   light_point_is(second, 1u, REDDO2D_FIXED(5), 0),
               "a freeform light takes each of its points, past 16, and the points of two lights stay apart");
@@ -757,8 +758,8 @@ static void light_refusals_checked(void)
                  "light_point m 8 8\nlight_point m 9 8\nlight_point m 8 9\n",
                  &line) == REDDO2D_READ)
             ? light_of("m")
-            : NULL;
-    cli_check((mesh != NULL) && (mesh->kind == REDDO2D_LIGHT_MESH) && (mesh->points == 6u) &&
+            : EMBED_NULL;
+    cli_check((mesh != EMBED_NULL) && (mesh->kind == REDDO2D_LIGHT_MESH) && (mesh->points == 6u) &&
                   light_point_is(mesh, 1u, REDDO2D_FIXED(4), 0) &&
                   light_point_is(mesh, 5u, REDDO2D_FIXED(8), REDDO2D_FIXED(9)),
               "a mesh light takes its points in the order of the file, three for each triangle");

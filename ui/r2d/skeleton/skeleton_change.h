@@ -22,7 +22,7 @@ typedef struct
 // A change of some bones: the line from 1 of the statement that keeps the cursor, and the count of the bones. Then come
 // the place of each bone in the table, its values at the press and its new values. The bits of the values that change
 // follow. Then come the changes of attachments with their count. Last comes the bone that each `slot` has at the press,
-// NULL where each one keeps its bone
+// EMBED_NULL where each one keeps its bone
 typedef struct
 {
     unsigned int line;
@@ -45,7 +45,7 @@ typedef struct
 
 // A new order of the constraints: its run, the constraint that moves, and the one that it goes before. The last one is
 // REDDO2D_NONE for the end of the list. Both are REDDO2D_NONE for Reset. `folder` is then the path of the folder that
-// Reset takes, with its last slash, and NULL for each constraint
+// Reset takes, with its last slash, and EMBED_NULL for each constraint
 typedef struct
 {
     R2dSkeletonRun run;
@@ -77,7 +77,7 @@ typedef struct
     R2dSkeletonRun run;
     unsigned int slot;
     int (*block_made)(const Reddo2dEditCfg *);
-    // the audio file of a new event, NULL for none
+    // the audio file of a new event, EMBED_NULL for none
     const char *word;
 } R2dSkeletonChangeBlock;
 
@@ -116,9 +116,9 @@ typedef struct
 } R2dSkeletonChangeTint;
 
 // A change of the statement of a `slot` in setup mode: the run of the text that it changes, and the `slot`. Then comes
-// the attachment to show, REDDO2D_NONE for none. Where `key_word` is not NULL, that key takes the value `word` in place
-// of the attachment, and NULL takes the key out. `line` is the line of another statement that takes the key, 0 for that
-// of the `slot`
+// the attachment to show, REDDO2D_NONE for none. Where `key_word` is not EMBED_NULL, that key takes the value `word` in
+// place of the attachment, and EMBED_NULL takes the key out. `line` is the line of another statement that takes the
+// key, 0 for that of the `slot`
 typedef struct
 {
     R2dSkeletonRun run;
@@ -157,7 +157,7 @@ void r2d_skeleton_change_word(const Reddo2dSkeleton *skeleton, void *context);
 
 // One key in the statement of each picked bone or each picked `slot`. First come the run, and the count of the bones or
 // of the slots at the last read. Then come the word of the key, the bits of the picked ones, and the word of each
-// value, NULL for the default. Last comes the line that the cursor takes, 0 for the first line that changes
+// value, EMBED_NULL for the default. Last comes the line that the cursor takes, 0 for the first line that changes
 typedef struct
 {
     R2dSkeletonRun run;

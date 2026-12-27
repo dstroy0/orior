@@ -37,7 +37,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -49,7 +49,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -103,10 +103,10 @@ void test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order(v
                                             .path = path, .bytes = "", .size = 0ULL),
                                  s_created[at]);
     }
-    VerbaLinea out = {list_entries, sizeof(list_entries), 0ULL};
+    VerbaLinea out = {list_entries, EMBED_SIZEOF(list_entries), 0ULL};
     EMBED_CALL(servers_root_out_internal.projects_in, ServersRootOutCtx, .root = root, .name = "Cargo.toml",
                .out = &out);
-    VerbaLinea want = {required, sizeof(required), 0ULL};
+    VerbaLinea want = {required, EMBED_SIZEOF(required), 0ULL};
     mmgr_line_ch(&want, '[');
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {

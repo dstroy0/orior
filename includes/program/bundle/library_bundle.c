@@ -113,18 +113,18 @@ EMBED_INLINE int bundle_rulesets(const LibraryBundleCtx *args)
         return 0;
     }
     char table[(BUNDLE_RULESETS + 4u) * (REDDO2D_RULE_BYTES + BUNDLE_ARRAY_MORE)];
-    VerbaLinea out = mmgr_line_over(table, sizeof(table));
+    VerbaLinea out = mmgr_line_over(table, EMBED_SIZEOF(table));
     mmgr_line_put(&out, "\nstatic const Reddo2dRulesetBundled s_rulesets[] = {\n");
     for (unsigned int at = 0u; at < s_rulesets.count; at += 1u)
     {
         char path[PATH_MAX_LEN];
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, args->folder);
         mmgr_line_ch(&path_line, '/');
         mmgr_line_put(&path_line, s_rulesets.name[at]);
         mmgr_line_put(&path_line, ".rrs");
         char name[NAME_MAX_LEN];
-        VerbaLinea name_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea name_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&name_line, "bundled_ruleset_");
         mmgr_line_decimal(&name_line, at, 1u);
         unsigned long long size = 0ULL;
@@ -132,9 +132,9 @@ EMBED_INLINE int bundle_rulesets(const LibraryBundleCtx *args)
             ((mmgr_line_finish(&path_line) != 0ULL) && (mmgr_line_finish(&name_line) != 0ULL))
                 ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path, .size_pointer = &size,
                              .owner = g_bundle_owner)
-                : NULL;
-        const int bundled = (bytes != NULL) && EMBED_CALL(bundle_bytes, BundleCfg, .bytes = bytes, .size = size,
-                                                          .name = name, .written = args->written);
+                : EMBED_NULL;
+        const int bundled = (bytes != EMBED_NULL) && EMBED_CALL(bundle_bytes, BundleCfg, .bytes = bytes, .size = size,
+                                                                .name = name, .written = args->written);
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_bundle_owner);
         if (!bundled)
         {
@@ -167,19 +167,19 @@ static int bundle_members_found(const unsigned char *bytes, unsigned long long s
     // Explicit cast reads the bytes of the catalog as its text
     const char *const text = (const char *)bytes;
     const char *const named = cellul.find(&(CatenaFinitaCfg){
-        .src = text, .cap = size, .other = "\"messages\"", .other_len = sizeof("\"messages\"") - 1u});
+        .src = text, .cap = size, .other = "\"messages\"", .other_len = EMBED_SIZEOF("\"messages\"") - 1u});
     // the name is inside the text, at or after its start
-    const char *const open = (named != NULL)
+    const char *const open = (named != EMBED_NULL)
                                  ? cellul.chr(&(CatenaFinitaCfg){
                                        .src = named, .cap = size - (unsigned long long)(named - text), .byte = '{'})
-                                 : NULL;
+                                 : EMBED_NULL;
     const char *const outer = cellul.chr_last(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '}'});
     // the brace of the object is before the brace that ends the catalog, as tested
     const char *const close =
-        ((open != NULL) && (outer != NULL) && (outer > open))
+        ((open != EMBED_NULL) && (outer != EMBED_NULL) && (outer > open))
             ? cellul.chr_last(&(CatenaFinitaCfg){.src = open, .cap = (unsigned long long)(outer - open), .byte = '}'})
-            : NULL;
-    if ((close == NULL) || (close <= open))
+            : EMBED_NULL;
+    if ((close == EMBED_NULL) || (close <= open))
     {
         return 0;
     }
@@ -195,7 +195,7 @@ static int bundle_members_found(const unsigned char *bytes, unsigned long long s
 // in the order of the folders. 1, or 0 where a catalog does not read or has no object "messages"
 EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
 {
-    const unsigned char *bytes[BUNDLE_FOLDERS] = {NULL};
+    const unsigned char *bytes[BUNDLE_FOLDERS] = {EMBED_NULL};
     unsigned long long sizes[BUNDLE_FOLDERS] = {0ULL};
     unsigned long long froms[BUNDLE_FOLDERS] = {0ULL};
     unsigned long long lengths[BUNDLE_FOLDERS] = {0ULL};
@@ -204,7 +204,7 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
     for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
     {
         char path[PATH_MAX_LEN];
-        VerbaLinea path_line = {path, sizeof(path), 0ULL};
+        VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&path_line, args->folders[folder]);
         mmgr_line_ch(&path_line, '/');
         mmgr_line_put(&path_line, args->id);
@@ -212,9 +212,9 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
         bytes[folder] = (mmgr_line_finish(&path_line) != 0ULL)
                             ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                          .size_pointer = &sizes[folder], .owner = g_bundle_owner)
-                            : NULL;
-        read = read && ((folder != 0u) || (bytes[0] != NULL)) &&
-               ((bytes[folder] == NULL) ||
+                            : EMBED_NULL;
+        read = read && ((folder != 0u) || (bytes[0] != EMBED_NULL)) &&
+               ((bytes[folder] == EMBED_NULL) ||
                 bundle_members_found(bytes[folder], sizes[folder], &froms[folder], &lengths[folder]));
         total += lengths[folder] + 1ULL;
     }
@@ -228,7 +228,7 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
     else if (read)
     {
         char *const joined = g_platform_guard->temporary_buf_alloc(total, g_bundle_owner);
-        VerbaLinea out = {joined, (joined != NULL) ? total : 0ULL, 0ULL};
+        VerbaLinea out = {joined, (joined != EMBED_NULL) ? total : 0ULL, 0ULL};
         mmgr_line_put(&out, "{\"messages\": {");
         int members = 0;
         for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
@@ -236,8 +236,8 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
             // Explicit cast reads the bytes of the catalog as its text
             const char *const inside = (const char *)bytes[folder] + froms[folder];
             // a catalog with no member holds no quote between its braces, and adds nothing
-            if ((bytes[folder] != NULL) &&
-                (cellul.chr(&(CatenaFinitaCfg){.src = inside, .cap = lengths[folder], .byte = '"'}) != NULL))
+            if ((bytes[folder] != EMBED_NULL) &&
+                (cellul.chr(&(CatenaFinitaCfg){.src = inside, .cap = lengths[folder], .byte = '"'}) != EMBED_NULL))
             {
                 mmgr_line_put(&out, members ? "," : "");
                 (void)mmgr_line_put_n(&out, inside, (embed_word)lengths[folder]);
@@ -247,7 +247,7 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
         mmgr_line_put(&out, "}}");
         *args->size_out = out.at;
         // Explicit cast reads the joined text as the bytes of the array
-        bundled = mmgr_line_ok(&out) && (joined != NULL) &&
+        bundled = mmgr_line_ok(&out) && (joined != EMBED_NULL) &&
                   EMBED_CALL(bundle_bytes, BundleCfg, .bytes = (const unsigned char *)joined, .size = out.at,
                              .name = args->name, .written = args->written);
         g_platform_guard->buf_release(joined, g_bundle_owner);
@@ -283,7 +283,7 @@ EMBED_INLINE int bundle_messages(const LibraryBundleCtx *args)
     unsigned long long sizes[BUNDLE_LOCALES] = {0ULL};
     for (unsigned int at = 0u; at < s_locales.count; at += 1u)
     {
-        VerbaLinea name_line = {name, sizeof(name), 0ULL};
+        VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&name_line, "messages_text_");
         mmgr_line_decimal(&name_line, at, 1u);
         if ((mmgr_line_finish(&name_line) == 0ULL) ||
@@ -297,7 +297,7 @@ EMBED_INLINE int bundle_messages(const LibraryBundleCtx *args)
         }
     }
     char table[(BUNDLE_LOCALES + 4u) * (MESSAGES_TAG + BUNDLE_ARRAY_MORE)];
-    VerbaLinea out = {table, sizeof(table), 0ULL};
+    VerbaLinea out = {table, EMBED_SIZEOF(table), 0ULL};
     mmgr_line_put(&out, "static const MessagesBundled s_messages[] = {\n");
     for (unsigned int at = 0u; at < s_locales.count; at += 1u)
     {
@@ -340,7 +340,7 @@ int program_main(int count, char **words)
     const unsigned int folders_count = (unsigned int)count - 6u;
     const char *const written = words[count - 1];
     const int done = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = s_head,
-                                .size = sizeof(s_head) - 1ULL, .fresh = 1) &&
+                                .size = EMBED_SIZEOF(s_head) - 1ULL, .fresh = 1) &&
                      EMBED_CALL(bundle_file, BundleCfg, .path_read = words[1], .name = "bundled_toolchains_json",
                                 .written = written) &&
                      EMBED_CALL(bundle_file, BundleCfg, .path_read = words[2], .name = "bundled_commands_json",

@@ -176,15 +176,15 @@ static unsigned int world_keys_merged(Reddo2dWorld *world)
 static void world_objects_worked(Reddo2dWorld *world)
 {
     const Reddo2dGame *const game = world->game;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->kin, .val = 0, .bytes = sizeof(world->kin));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->number, .val = 0, .bytes = sizeof(world->number));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->kin, .val = 0, .bytes = EMBED_SIZEOF(world->kin));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->number, .val = 0, .bytes = EMBED_SIZEOF(world->number));
     for (unsigned int object = 0u; object < game->count.objects; object += 1u)
     {
         const unsigned int parent = game->objects[object].parent;
         if (parent != REDDO2D_NONE)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->kin[object], .src = world->kin[parent],
-                       .bytes = sizeof(world->kin[object]));
+                       .bytes = EMBED_SIZEOF(world->kin[object]));
         }
         world->kin[object][object / 32u] |= 1u << (object % 32u);
         for (unsigned int kind = 0u; kind < REDDO2D_WORLD_KINDS; kind += 1u)
@@ -497,9 +497,9 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
         return answer;
     }
     unsigned int line = 0u;
-    const int rooms = (args->maps != NULL) && (game->count.maps != 0u);
+    const int rooms = (args->maps != EMBED_NULL) && (game->count.maps != 0u);
     const unsigned int checked = rooms ? world_rooms_checked(game, args->maps, &line) : REDDO2D_READ;
-    if (args->line_out != NULL)
+    if (args->line_out != EMBED_NULL)
     {
         *args->line_out = line;
     }
@@ -520,7 +520,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     {
         world_room_entered(world, 0u);
     }
-    world_game_run(world, REDDO2D_EVENT_CREATE, NULL);
+    world_game_run(world, REDDO2D_EVENT_CREATE, EMBED_NULL);
     world_tree_followed(world, 1u);
     // the first draw shows the size that a create event gave to the view
     world->view_wprevious = world->view_width;
@@ -572,33 +572,33 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     world_columns(world, columns);
     Blake3 hash;
     blake3_begun(&hash);
-    blake3_taken(&hash, &world->count, sizeof(world->count));
+    blake3_taken(&hash, &world->count, EMBED_SIZEOF(world->count));
     for (unsigned int column = 0u; column < WORLD_COLUMNS; column += 1u)
     {
-        blake3_taken(&hash, columns[column], (unsigned long long)world->count * sizeof(embed_u32));
+        blake3_taken(&hash, columns[column], (unsigned long long)world->count * EMBED_SIZEOF(embed_u32));
     }
     const embed_i32 view[2] = {world->view_x, world->view_y};
-    blake3_taken(&hash, view, sizeof(view));
-    blake3_taken(&hash, world->layer_x, sizeof(world->layer_x));
-    blake3_taken(&hash, world->layer_y, sizeof(world->layer_y));
-    blake3_taken(&hash, &world->room, sizeof(world->room));
-    blake3_taken(&hash, world->ragdolls, sizeof(world->ragdolls));
-    blake3_taken(&hash, &world->ragdolls_limp, sizeof(world->ragdolls_limp));
-    blake3_taken(&hash, &world->ragdolls_across, sizeof(world->ragdolls_across));
-    blake3_taken(&hash, &world->ragdolls_down, sizeof(world->ragdolls_down));
-    blake3_taken(&hash, world->plant_place, sizeof(world->plant_place));
-    blake3_taken(&hash, world->reaches_planted, sizeof(world->reaches_planted));
-    blake3_taken(&hash, world->sound_played, (unsigned long long)world->sounds_played * sizeof(unsigned int));
-    blake3_taken(&hash, &world->step, sizeof(world->step));
+    blake3_taken(&hash, view, EMBED_SIZEOF(view));
+    blake3_taken(&hash, world->layer_x, EMBED_SIZEOF(world->layer_x));
+    blake3_taken(&hash, world->layer_y, EMBED_SIZEOF(world->layer_y));
+    blake3_taken(&hash, &world->room, EMBED_SIZEOF(world->room));
+    blake3_taken(&hash, world->ragdolls, EMBED_SIZEOF(world->ragdolls));
+    blake3_taken(&hash, &world->ragdolls_limp, EMBED_SIZEOF(world->ragdolls_limp));
+    blake3_taken(&hash, &world->ragdolls_across, EMBED_SIZEOF(world->ragdolls_across));
+    blake3_taken(&hash, &world->ragdolls_down, EMBED_SIZEOF(world->ragdolls_down));
+    blake3_taken(&hash, world->plant_place, EMBED_SIZEOF(world->plant_place));
+    blake3_taken(&hash, world->reaches_planted, EMBED_SIZEOF(world->reaches_planted));
+    blake3_taken(&hash, world->sound_played, (unsigned long long)world->sounds_played * EMBED_SIZEOF(unsigned int));
+    blake3_taken(&hash, &world->step, EMBED_SIZEOF(world->step));
     embed_u32 *turned[WORLD_TURN_COLUMNS];
     world_turn_columns(world, turned);
     for (unsigned int column = 0u; (world->turns != 0u) && (column < WORLD_TURN_COLUMNS); column += 1u)
     {
-        blake3_taken(&hash, turned[column], (unsigned long long)world->count * sizeof(embed_u32));
+        blake3_taken(&hash, turned[column], (unsigned long long)world->count * EMBED_SIZEOF(embed_u32));
     }
     world_tree_digest(world, &hash);
     // the size of the view is a state of the world where a rule changes it. Each other game keeps its digest
     const embed_i32 size[2] = {world->view_width, world->view_height};
-    blake3_taken(&hash, size, (world->game->view_sized != 0u) ? sizeof(size) : 0u);
+    blake3_taken(&hash, size, (world->game->view_sized != 0u) ? EMBED_SIZEOF(size) : 0u);
     blake3_digest(&hash, args->digest_out);
 }

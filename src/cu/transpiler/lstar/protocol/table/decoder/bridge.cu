@@ -9,8 +9,9 @@
 static int set_line(CarrierPiece entry)
 {
     static const char s_suffix[] = "_coherence";
-    const embed_word suffix = sizeof(s_suffix) - 1u;
-    return (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = entry.text, .cap = entry.length, .byte = ' ') == NULL) &&
+    const embed_word suffix = EMBED_SIZEOF(s_suffix) - 1u;
+    return (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = entry.text, .cap = entry.length, .byte = ' ') ==
+            EMBED_NULL) &&
            (entry.length > suffix) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &entry.text[entry.length - suffix], .other = s_suffix,
                        .bytes = suffix) == 0);
@@ -27,7 +28,7 @@ static void bridge_said(const char *klq, const char *tail)
     platform_line_out_ended();
 }
 
-// the pair a `pair <first> <second>` line of the bridge names, or NULL where the decoding holds none
+// the pair a `pair <first> <second>` line of the bridge names, or EMBED_NULL where the decoding holds none
 static DecoderPair *bridge_pair(const Decoding *decoding, CarrierPiece entry)
 {
     DecoderWords words;
@@ -54,7 +55,7 @@ void Decoding::concepts_folded()
     // each pair's concept as the bridge writes it, its own product's where this log answered it and otherwise the one
     // the bridge recorded beneath it. The decoding folds a pair whose concept another pair shares: one query answers
     // both
-    DecoderPair *concept_pair = NULL;
+    DecoderPair *concept_pair = EMBED_NULL;
     for (unsigned long long line_at = 0ULL; line_at < bridge_count; line_at += 1ULL)
     {
         const CarrierPiece entry = bridge[line_at];
@@ -62,7 +63,8 @@ void Decoding::concepts_folded()
         {
             concept_pair = bridge_pair(this, entry);
         }
-        else if ((concept_pair != NULL) && decoder_begins(entry, "concept_coherence ") && !concept_pair->decoded_held)
+        else if ((concept_pair != EMBED_NULL) && decoder_begins(entry, "concept_coherence ") &&
+                 !concept_pair->decoded_held)
         {
             concept_pair->concept_text = carrier_after(entry, 18u);
             concept_pair->concept_held = 1;
@@ -79,8 +81,8 @@ void Decoding::concepts_folded()
         }
         held += pair->concept_held ? 1ULL : 0ULL;
     }
-    ConceptHeld *const concepts_held = (ConceptHeld *)decoder_cell(held, sizeof(ConceptHeld));
-    if (concepts_held == NULL)
+    ConceptHeld *const concepts_held = (ConceptHeld *)decoder_cell(held, EMBED_SIZEOF(ConceptHeld));
+    if (concepts_held == EMBED_NULL)
     {
         bridge_said("the concepts", ": the pool cannot meet their cell");
         return;
@@ -95,7 +97,7 @@ void Decoding::concepts_folded()
             filled += 1ULL;
         }
     }
-    (void)decoder_sorted(concepts_held, filled, sizeof(ConceptHeld), concept_order);
+    (void)decoder_sorted(concepts_held, filled, EMBED_SIZEOF(ConceptHeld), concept_order);
     const unsigned int folding = decoder_name_bit(carrier_piece_of("folding_coherence"));
     unsigned long long run = 0ULL;
     while (run < filled)
@@ -189,7 +191,7 @@ static void set_written(Decoding *decoding, CarrierPiece set, unsigned int at, i
 void Decoding::pair_closed()
 {
     DecoderPair *const pair = pair_beneath;
-    if (pair != NULL)
+    if (pair != EMBED_NULL)
     {
         // a pair the log read the texts or the answers of hangs from the metas read of it now. Any other hangs from
         // the metas the bridge recorded. The decoding reads the fold off every pair's concept, and always now
@@ -242,7 +244,7 @@ void Decoding::pair_closed()
         CarrierPiece identity = {"", 0u};
         if (pair->identity_held)
         {
-            VerbaLinea identity_line = mmgr_line_over(own, sizeof(own));
+            VerbaLinea identity_line = mmgr_line_over(own, EMBED_SIZEOF(own));
             mmgr_line_put(&identity_line, "concept_coherence ");
             mmgr_line_put(&identity_line, pair->identity);
             identity.text = own;
@@ -273,7 +275,7 @@ void Decoding::pair_closed()
             written_line(this, intent_beneath);
         }
     }
-    pair_beneath = NULL;
+    pair_beneath = EMBED_NULL;
     sets_beneath.bits = 0u;
     sets_beneath.foreign_count = 0u;
     metas_beneath = 0u;
@@ -292,7 +294,7 @@ void Decoding::bridge_folded()
         const int verdict = decoder_begins(entry, "open ") || decoder_begins(entry, "closed ");
         const unsigned int named = decoder_name_at(entry);
         const int meta = named < DECODER_METAS;
-        const int beneath = pair_beneath != NULL;
+        const int beneath = pair_beneath != EMBED_NULL;
         if (beneath && meta)
         {
             metas_beneath |= 1u << named;
@@ -340,7 +342,7 @@ int Decoding::bridge_passed(const char *klq)
     // the bridge passed to the run's writer, which writes it in the file's place (qry_member_filed)
     const unsigned long long size = platform_text_size(&written);
     const char *const bytes = platform_text_bytes(&written);
-    const int filed = (bytes != NULL) && qry_member_filed(klq, bytes, size);
+    const int filed = (bytes != EMBED_NULL) && qry_member_filed(klq, bytes, size);
     if (!filed)
     {
         bridge_said(klq, " could not be written through the run's writer");
@@ -402,7 +404,7 @@ static int concepts_counted(PlatformText *concepts, unsigned long long *count, u
     *shared = 0u;
     const char *const bytes = platform_text_bytes(concepts);
     // the text of the concepts is at max what an embed_word counts
-    const CarrierPiece text = {(bytes != NULL) ? bytes : "", (embed_word)platform_text_size(concepts)};
+    const CarrierPiece text = {(bytes != EMBED_NULL) ? bytes : "", (embed_word)platform_text_size(concepts)};
     unsigned long long lines = 0ULL;
     embed_word at = 0u;
     CarrierPiece line;
@@ -410,8 +412,8 @@ static int concepts_counted(PlatformText *concepts, unsigned long long *count, u
     {
         lines += 1ULL;
     }
-    CarrierPiece *const pieces = (CarrierPiece *)decoder_cell(lines, sizeof(CarrierPiece));
-    if (pieces == NULL)
+    CarrierPiece *const pieces = (CarrierPiece *)decoder_cell(lines, EMBED_SIZEOF(CarrierPiece));
+    if (pieces == EMBED_NULL)
     {
         return 0;
     }
@@ -422,7 +424,7 @@ static int concepts_counted(PlatformText *concepts, unsigned long long *count, u
         pieces[filled] = line;
         filled += 1ULL;
     }
-    (void)decoder_sorted(pieces, filled, sizeof(CarrierPiece), piece_order);
+    (void)decoder_sorted(pieces, filled, EMBED_SIZEOF(CarrierPiece), piece_order);
     unsigned long long run = 0ULL;
     while (run < filled)
     {

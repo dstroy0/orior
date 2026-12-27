@@ -27,7 +27,7 @@ static const char *file_text(const char *root, const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
     s_text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
     return s_text;
 }
@@ -49,8 +49,8 @@ static void settings_sent(char *base, char *there, char *between)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = here, .relative = "user.css", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "body { color: red; }\n", .size = 21ULL));
-    VerbaLinea out = {s_sent_out, sizeof(s_sent_out), 0ULL};
-    VerbaLinea err_msg = {s_sent_err, sizeof(s_sent_err), 0ULL};
+    VerbaLinea out = {s_sent_out, EMBED_SIZEOF(s_sent_out), 0ULL};
+    VerbaLinea err_msg = {s_sent_err, EMBED_SIZEOF(s_sent_err), 0ULL};
     (void)EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = here, .to = between, .out = &out,
                      .err_msg = &err_msg);
 }
@@ -58,10 +58,10 @@ static void settings_sent(char *base, char *there, char *between)
 // the sent settings read in on `there`: 1 with what it printed in s_out, or 0
 static int settings_read(const char *there, const char *between)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, EMBED_SIZEOF(s_err_buf), 0ULL};
     const int read = EMBED_CALL(cli_at_terminal_count.take, CliAtTerminalCountCfg, .home = there, .from = between,
-                                .chosen = NULL, .count = 0u, .out = &out, .err_msg = &err_msg);
+                                .chosen = EMBED_NULL, .count = 0u, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     (void)mmgr_line_finish(&err_msg);
     return read;
@@ -83,8 +83,7 @@ void test_settings_sent_are_read_in(void)
     char between[PATH_MAX_LEN];
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
-    TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "Imported 1 file", .cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "Imported 1 file", .cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_STRING("body { color: red; }\n", file_text(there, "user.css"));
 }
 
@@ -96,7 +95,7 @@ void test_settings_read_again_change_nothing(void)
     char required[PATH_MAX_LEN + 64u];
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
-    VerbaLinea line = {required, sizeof(required), 0ULL};
+    VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
     mmgr_line_put(&line, between);
     mmgr_line_put(&line, " contains the settings this machine has.");
     (void)mmgr_line_finish(&line);
@@ -114,17 +113,17 @@ void test_settings_read_in_are_undone(void)
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
     static const char s_undo[] = "preferences sync undo ";
-    const char *const undo = cellul.find(
-        &(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = s_undo, .other_cap = POOL_BYTES});
+    const char *const undo =
+        cellul.find(&(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = s_undo, .other_cap = POOL_BYTES});
     TEST_ASSERT_NOT_NULL(undo);
-    const char *const named = undo + sizeof(s_undo) - 1u;
-    for (unsigned int at = 0u; (at + 1u < sizeof(id)) && (named[at] > ' '); at += 1u)
+    const char *const named = undo + EMBED_SIZEOF(s_undo) - 1u;
+    for (unsigned int at = 0u; (at + 1u < EMBED_SIZEOF(id)) && (named[at] > ' '); at += 1u)
     {
         id[at] = named[at];
         id[at + 1u] = '\0';
     }
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, EMBED_SIZEOF(s_err_buf), 0ULL};
     (void)EMBED_CALL(cli_at_terminal.undo, CliAtTerminalCfg, .home = there, .id = id, .out = &out, .err_msg = &err_msg);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = there, .relative = "user.css", .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));

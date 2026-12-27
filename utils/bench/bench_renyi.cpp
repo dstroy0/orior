@@ -239,7 +239,7 @@ struct Counts
  */
 Counts *counts_taken(embed_word count)
 {
-    return (Counts *)platform_cell_cleared(count, sizeof(Counts), platform_place_g_program_owner,
+    return (Counts *)platform_cell_cleared(count, EMBED_SIZEOF(Counts), platform_place_g_program_owner,
                                            PLATFORM_TIER_TEMPORARY);
 }
 
@@ -725,7 +725,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
 
     // the values of the test, in a cell of the temporary tier that the test gives back before it returns
     embed_i32 *const values = (embed_i32 *)platform_cell_cleared(
-        span_total, sizeof(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        span_total, EMBED_SIZEOF(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (values == nullptr)
     {
         mmgr_line_put(platform_line_out(), "  [!] self test: the pool cannot meet 2^");
@@ -793,7 +793,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
 
 void report_full_spectrum(const unsigned char *wide_window, embed_word bins, embed_u64 hole_total, unsigned workers)
 {
-    const embed_u64 wanted = (embed_u64)bins * sizeof(embed_i32);
+    const embed_u64 wanted = (embed_u64)bins * EMBED_SIZEOF(embed_i32);
     const embed_u64 budget = bench_memory_budget();
 
     mmgr_line_put(platform_line_out(), "\n  Every direction, not only the ones inside two bytes\n");
@@ -843,7 +843,7 @@ void report_full_spectrum(const unsigned char *wide_window, embed_word bins, emb
 
     // the spectrum, in a cell of the temporary tier that the pass gives back before it returns
     embed_i32 *const spectrum = (embed_i32 *)platform_cell_taken(
-        (unsigned long long)bins * sizeof(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)bins * EMBED_SIZEOF(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (spectrum == nullptr)
     {
         mmgr_line_put(platform_line_out(), "\n  [!] the allocation failed, so this pass is skipped.\n");
@@ -1474,7 +1474,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
 
             // the counts of each pair of bytes, static for their size; one run reads them at a time
             static embed_i64 pair_counts[(embed_word)6u * 65536u];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = pair_counts, .bytes = sizeof(pair_counts), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = pair_counts, .bytes = EMBED_SIZEOF(pair_counts), .val = 0);
             embed_u64 hole_total = 0u;
 
             for (embed_word bin = 0u; bin < bins; bin += 1u)
@@ -1593,7 +1593,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
             {
                 const double rate = (double)hole_total / (double)bins;
                 embed_u64 gap_histogram[24];
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = gap_histogram, .bytes = sizeof(gap_histogram), .val = 0);
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = gap_histogram, .bytes = EMBED_SIZEOF(gap_histogram), .val = 0);
 
                 embed_u64 previous = 0u;
                 int seen_one = 0;
@@ -2021,7 +2021,7 @@ int program_main(int argc, char **argv)
 
 #if BENCH_RENYI_HAS_CUDA
     char device_text[256];
-    if ((on_device != 0) && (renyi_cuda_available(device_text, sizeof(device_text)) == 0))
+    if ((on_device != 0) && (renyi_cuda_available(device_text, EMBED_SIZEOF(device_text)) == 0))
     {
         mmgr_line_put(platform_line_out(), "\n  [!] no usable device, falling back to the host.\n");
         on_device = 0;
@@ -2145,7 +2145,7 @@ int program_main(int argc, char **argv)
     if ((with_holes != 0) && (domain_bits >= 24u))
     {
         // 2^30 words, four byte counters to each word, one counter to each 32-bit value
-        wide_window = (embed_atomic_u32 *)platform_cell_taken((unsigned long long)sizeof(embed_atomic_u32) << 30u,
+        wide_window = (embed_atomic_u32 *)platform_cell_taken((unsigned long long)EMBED_SIZEOF(embed_atomic_u32) << 30u,
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (wide_window == nullptr)
         {

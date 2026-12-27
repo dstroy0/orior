@@ -30,14 +30,14 @@ void tearDown(void)
 {
     g_platform_guard->buf_release(s_work->json.node, mmgr_owner_of_buf(platform_pool_series(), s_work->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->manifest.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_work->manifest.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->manifest),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->output, g_plugins_owner);
     g_platform_guard->buf_release(s_work, g_plugins_owner);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 void test_the_lean_tool_reads_its_toolchain(void)

@@ -80,28 +80,29 @@ static void tools_plugin_row(const EachPluginCfg *args)
     }
     CliPluginRow *const row = &listing->row[listing->count];
     listing->count += 1u;
-    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->id, .capacity = sizeof(row->id), .text = args->plugin->id,
+    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->id, .capacity = EMBED_SIZEOF(row->id),
+               .text = args->plugin->id,
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->plugin->id, .cap = POOL_BYTES}));
-    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->source, .capacity = sizeof(row->source),
+    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->source, .capacity = EMBED_SIZEOF(row->source),
                .text = args->plugin->source,
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->plugin->source, .cap = POOL_BYTES}));
     // the tree the plugins module keeps for the plugin. The record views the kept tree's cells, and this
     // reader gives none of them back
-    const Json json = (args->plugin->json != NULL) ? *args->plugin->json : (Json){0};
-    const unsigned int read = (args->plugin->json != NULL) ? args->plugin->root : JSON_NONE;
+    const Json json = (args->plugin->json != EMBED_NULL) ? *args->plugin->json : (Json){0};
+    const unsigned int read = (args->plugin->json != EMBED_NULL) ? args->plugin->root : JSON_NONE;
     if (read == JSON_NONE)
     {
         // the call reads a text that is no JSON once more, only to say why
         char why[512];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         Json unread;
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &unread, .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &unread,
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         (void)EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &unread,
                          .text = args->plugin->text, .size = args->plugin->size, .nodes_more = 0u, .text_more = 0ULL,
                          .err_msg = &err_msg, .owner = g_command_line_owner);
         g_platform_guard->buf_release(unread.node, mmgr_owner_of_buf(platform_pool_series(), unread.node));
-        VerbaLinea name = {row->name, sizeof(row->name), 0ULL};
+        VerbaLinea name = {row->name, EMBED_SIZEOF(row->name), 0ULL};
         mmgr_line_put(&name, command_line_message("command-line-tools.does-not-read"));
         mmgr_line_put_n(&name, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         (void)mmgr_line_finish(&name);
@@ -111,12 +112,12 @@ static void tools_plugin_row(const EachPluginCfg *args)
     const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = &json, .object = read, .name = "name"),
-                                        .length_pointer = NULL);
-    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->name, .capacity = sizeof(row->name),
-               .text = (name != NULL) ? name : args->plugin->id,
-               .size =
-                   cellul.len(&(CatenaFinitaCfg){.src = (name != NULL) ? name : args->plugin->id, .cap = POOL_BYTES}));
-    VerbaLinea opens = {row->opens, sizeof(row->opens), 0ULL};
+                                        .length_pointer = EMBED_NULL);
+    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->name, .capacity = EMBED_SIZEOF(row->name),
+               .text = (name != EMBED_NULL) ? name : args->plugin->id,
+               .size = cellul.len(
+                   &(CatenaFinitaCfg){.src = (name != EMBED_NULL) ? name : args->plugin->id, .cap = POOL_BYTES}));
+    VerbaLinea opens = {row->opens, EMBED_SIZEOF(row->opens), 0ULL};
     const unsigned int extensions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                                .object = read, .name = "extensions");
     const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
@@ -126,8 +127,8 @@ static void tools_plugin_row(const EachPluginCfg *args)
     for (unsigned int extension = first; extension != JSON_NONE; extension = json.node[extension].next)
     {
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = &json, .node = extension, .length_pointer = NULL);
-        if (text != NULL)
+                                            .json_read = &json, .node = extension, .length_pointer = EMBED_NULL);
+        if (text != EMBED_NULL)
         {
             mmgr_line_put(&opens, (opens.at > 0ULL) ? " ." : ".");
             mmgr_line_put(&opens, text);
@@ -155,9 +156,10 @@ EMBED_INLINE void tools_pad(const CommandLineToolsCtx *args)
 
 int plugins_list(void)
 {
-    CliPluginsListing *const listing = g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_command_line_owner);
+    CliPluginsListing *const listing =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*listing), g_command_line_owner);
     // where the cells cannot meet the listing, it ends as a step that could not start
-    if (listing == NULL)
+    if (listing == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("command-line-tools.not-enough-memory-list"));
@@ -188,7 +190,7 @@ int plugins_list(void)
                 (cellul.eq(
                     &(CatenaFinitaCfg){.src = listing->row[user].id, .other = listing->row[at].id, .cap = POOL_BYTES}));
         }
-        VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
+        VerbaLinea line = {listing->line, EMBED_SIZEOF(listing->line), 0ULL};
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].id, .width = pixel_width[0]);
         mmgr_line_put(&line, "  ");
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line,
@@ -206,7 +208,7 @@ int plugins_list(void)
     char folder[PATH_MAX_LEN];
     if (EMBED_CALL(folder_internal.home_plugins, FolderCtx, .folder_out = folder))
     {
-        VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
+        VerbaLinea line = {listing->line, EMBED_SIZEOF(listing->line), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-tools.reader-s-plugins",
                                                .out = &line,
                                                .names = (const char *const[]){"folder"},
@@ -231,7 +233,7 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
     g_platform_guard->buf_release(args->scratch->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), args->scratch->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->scratch->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &args->scratch->json,
                       .nodes_max = (unsigned int)bytes + (4u * args->count) + CLI_TOOLS_NODES_MORE,
                       .text_max = (2ULL * bytes) + CLI_TOOLS_TEXT_MORE, .owner = g_command_line_owner);
@@ -247,7 +249,7 @@ EMBED_INLINE unsigned int tools_list(const CommandLineToolsCtx *args)
     for (;;)
     {
         const char *const comma = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = ','});
-        const unsigned long long size = (comma != NULL)
+        const unsigned long long size = (comma != EMBED_NULL)
                                             ? (unsigned long long)(comma - part)
                                             : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         unsigned long long from = 0ULL;
@@ -260,7 +262,7 @@ EMBED_INLINE unsigned int tools_list(const CommandLineToolsCtx *args)
                        .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                            .json = &args->scratch->json, .text = part + from, .length = to - from));
         }
-        if (comma == NULL)
+        if (comma == EMBED_NULL)
         {
             return list;
         }
@@ -348,11 +350,11 @@ EMBED_INLINE unsigned int tools_valued_flag(const CommandLineToolsCtx *args)
 }
 
 // a flag `name` that new-plugin does not take, refused with why given. The flag needs a value where `text`, the next
-// word, is NULL. Else new-plugin does not take the flag
+// word, is EMBED_NULL. Else new-plugin does not take the flag
 EMBED_INLINE void tools_flag_refused(const CommandLineToolsCtx *args)
 {
-    VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-    const int no_value = (args->text == NULL);
+    VerbaLinea line = {args->scratch->line, EMBED_SIZEOF(args->scratch->line), 0ULL};
+    const int no_value = (args->text == EMBED_NULL);
     command_line_message_put(
         &(MessageCfg){.id = no_value ? "command-line-tools.needs-value" : "command-line-tools.new-plugin-takes-no",
                       .out = &line,
@@ -369,17 +371,17 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
     const unsigned int spec =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json, .type = CFG_JSON_OBJECT);
     char name_text[1u << 12u];
-    VerbaLinea name = {name_text, sizeof(name_text), 0ULL};
+    VerbaLinea name = {name_text, EMBED_SIZEOF(name_text), 0ULL};
     int replace = 0;
     unsigned int at = 0u;
     while (at < args->count)
     {
         const char *const word_text = args->words[at];
-        const char *const value = (at + 1u < args->count) ? args->words[at + 1u] : NULL;
+        const char *const value = (at + 1u < args->count) ? args->words[at + 1u] : EMBED_NULL;
         const int replacing = cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "--replace", .cap = POOL_BYTES});
         replace = replace || replacing;
         const unsigned int reserved =
-            (!replacing && (value != NULL))
+            (!replacing && (value != EMBED_NULL))
                 ? EMBED_CALL(tools_valued_flag, CommandLineToolsCtx, .scratch = args->scratch, .words = args->words,
                              .count = args->count, .at = at, .object = spec)
                 : 0u;
@@ -406,7 +408,7 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
                .text = name_text);
     char folder[PATH_MAX_LEN];
     char why[4096];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(plugins_err_msg.create, PluginsErrMsgCfg, .json = &args->scratch->json, .spec = spec,
                     .replace = replace, .folder = folder, .err_msg = &err_msg))
     {
@@ -432,19 +434,20 @@ static int cli_new_plugin_with(const CommandLineWordsCountCtx *args, CliToolsScr
                                    .count = args->count);
     g_platform_guard->buf_release(scratch->json.node, mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&scratch->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return written;
 }
 
 int command_line_new_plugin(const CommandLineWordsCountCtx *args)
 {
-    CliToolsScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
-    if (scratch == NULL)
+    CliToolsScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scratch), g_command_line_owner);
+    if (scratch == EMBED_NULL)
     {
         return NO_CODE;
     }
     // the cell starts zero, as the statics did
-    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = EMBED_SIZEOF(*scratch)});
     const int done = cli_new_plugin_with(args, scratch);
     g_platform_guard->buf_release(scratch, g_command_line_owner);
     return done;
@@ -550,7 +553,7 @@ static int cli_toolchain_add_with(const CommandLineOutErrMsgCtx *args, CliToolsS
                                           .tool = tool, .id_out = id, .err_msg = err_msg);
     g_platform_guard->buf_release(scratch->json.node, mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&scratch->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     if (!added)
     {
         return 0;
@@ -565,14 +568,15 @@ static int cli_toolchain_add_with(const CommandLineOutErrMsgCtx *args, CliToolsS
 
 int command_line_toolchain_add(const CommandLineOutErrMsgCtx *args)
 {
-    CliToolsScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
-    if (scratch == NULL)
+    CliToolsScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scratch), g_command_line_owner);
+    if (scratch == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("command-line-tools.cells-cannot-meet-addition"));
         return 0;
     }
     // the cell starts zero, as the statics did
-    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = EMBED_SIZEOF(*scratch)});
     const int done = cli_toolchain_add_with(args, scratch);
     g_platform_guard->buf_release(scratch, g_command_line_owner);
     return done;

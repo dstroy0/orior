@@ -6,7 +6,7 @@
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  *
  * @note The program defines the guard and the two owners, as it defines the hooks of embedded_types. The platform of
- *       the program places the pool at the process stage, and every take before that answers NULL.
+ *       the program places the pool at the process stage, and every take before that answers EMBED_NULL.
  * @note All work of exact_types is ephemeral. It is on the local stack or on the temporary tier. It goes back before
  *       the call or the build that took it ends.
  */
@@ -31,16 +31,17 @@ extern const CellOwner *const g_exact_record_owner;
  *
  * @param[in] count  Limbs of the work.
  * @param[in] zeroed 1 where the work starts at zero, 0 where the call writes it before it reads it.
- * @return           The work [RETURNS OWNERSHIP], or NULL where the pool cannot meet it.
+ * @return           The work [RETURNS OWNERSHIP], or EMBED_NULL where the pool cannot meet it.
  * @note A call gives the work back with exact_work_released before it returns.
  */
 static inline embed_u32 *exact_work_taken(embed_word count, int zeroed)
 {
     // Explicit cast takes the cell of the pool as the limbs that it holds
-    embed_u32 *const work = (embed_u32 *)g_exact_guard->temporary_buf_alloc(count * sizeof(embed_u32), g_exact_owner);
-    if ((work != NULL) && (zeroed != 0))
+    embed_u32 *const work =
+        (embed_u32 *)g_exact_guard->temporary_buf_alloc(count * EMBED_SIZEOF(embed_u32), g_exact_owner);
+    if ((work != EMBED_NULL) && (zeroed != 0))
     {
-        memor.set(&(MemoriaCfg){.dst = work, .bytes = count * sizeof(embed_u32), .val = 0u});
+        memor.set(&(MemoriaCfg){.dst = work, .bytes = count * EMBED_SIZEOF(embed_u32), .val = 0u});
     }
     return work;
 }
@@ -48,11 +49,11 @@ static inline embed_u32 *exact_work_taken(embed_word count, int zeroed)
 /**
  * @brief The ephemeral work of a call given back to the pool.
  *
- * @param[in] work The work that exact_work_taken gave, or NULL [TAKES OWNERSHIP].
+ * @param[in] work The work that exact_work_taken gave, or EMBED_NULL [TAKES OWNERSHIP].
  */
 static inline void exact_work_released(embed_u32 *work)
 {
-    if (work != NULL)
+    if (work != EMBED_NULL)
     {
         g_exact_guard->buf_release(work, g_exact_owner);
     }
@@ -63,13 +64,13 @@ static inline void exact_work_released(embed_u32 *work)
  *
  * @param[in] bytes  Bytes of the cell.
  * @param[in] zeroed 1 where the cell starts at zero, 0 where the build writes it before it reads it.
- * @return           The cell [RETURNS OWNERSHIP], or NULL where the pool cannot meet it.
+ * @return           The cell [RETURNS OWNERSHIP], or EMBED_NULL where the pool cannot meet it.
  * @note The build gives every cell back at exact_record_close or before.
  */
 static inline void *exact_record_cell_taken(embed_word bytes, int zeroed)
 {
     void *const cell = g_exact_guard->temporary_buf_alloc(bytes, g_exact_record_owner);
-    if ((cell != NULL) && (zeroed != 0))
+    if ((cell != EMBED_NULL) && (zeroed != 0))
     {
         memor.set(&(MemoriaCfg){.dst = cell, .bytes = bytes, .val = 0u});
     }
@@ -79,11 +80,11 @@ static inline void *exact_record_cell_taken(embed_word bytes, int zeroed)
 /**
  * @brief A cell of the build of a record program given back to the pool.
  *
- * @param[in] cell The cell that exact_record_cell_taken gave, or NULL [TAKES OWNERSHIP].
+ * @param[in] cell The cell that exact_record_cell_taken gave, or EMBED_NULL [TAKES OWNERSHIP].
  */
 static inline void exact_record_cell_released(void *cell)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_exact_guard->buf_release(cell, g_exact_record_owner);
     }

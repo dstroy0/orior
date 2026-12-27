@@ -27,7 +27,7 @@
 // the text that the signum of the job hashes. Each process of the carrier is the same job
 static const unsigned char s_job_name[] = "cubin_run";
 
-// the job of the process, NULL before its first question and after the release
+// the job of the process, EMBED_NULL before its first question and after the release
 static TesseraClient *s_job;
 
 // The note of a job that the daemon did not admit. A refusal gives the bytes that the job needs and the room that the
@@ -59,7 +59,7 @@ static void cubin_run_job_noted(const TesseraTicket *ticket, const EngineError *
         mmgr_line_put(&engine_note.line, " at line ");
         mmgr_line_decimal(&engine_note.line, (unsigned long long)error->site, 0u);
         mmgr_line_put(&engine_note.line, ", status ");
-        mmgr_line_decimal_signed(&engine_note.line, (int64_t)error->status);
+        mmgr_line_decimal_signed(&engine_note.line, (embed_i64)error->status);
         mmgr_line_put(&engine_note.line, ", after ");
         mmgr_line_decimal(&engine_note.line, ticket->waited, 1u);
         mmgr_line_put(&engine_note.line, " us");
@@ -70,19 +70,20 @@ static void cubin_run_job_noted(const TesseraTicket *ticket, const EngineError *
 
 int cubin_run_job_admitted(int standby)
 {
-    if (s_job != NULL)
+    if (s_job != EMBED_NULL)
     {
         return 1;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     TesseraTicket ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = EMBED_SIZEOF(ticket), .val = 0);
     PlatformDeviceIdentity identity;
-    const ObsignatioSignumRequest signum = {s_job_name,          sizeof(s_job_name) - 1u, NULL,  OBSIGNATIO_MODE_HASH,
-                                            submit.signum.bytes, ENGINE_SIGNUM_BYTES,     &error};
+    const ObsignatioSignumRequest signum = {
+        s_job_name,          EMBED_SIZEOF(s_job_name) - 1u, EMBED_NULL, OBSIGNATIO_MODE_HASH,
+        submit.signum.bytes, ENGINE_SIGNUM_BYTES,           &error};
     if (!platform_device_identity_read(&identity) || (obsignatio_signum(&signum) != 0L))
     {
         cubin_run_job_noted(&ticket, &error);
@@ -90,19 +91,19 @@ int cubin_run_job_admitted(int standby)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = identity.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = identity.luid, .bytes = sizeof(submit.luid));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = identity.luid, .bytes = EMBED_SIZEOF(submit.luid));
 #endif
     submit.declared = 0ULL;
     submit.grace_microseconds = CUBIN_RUN_JOB_GRACE_MICROSECONDS;
     submit.sweep_microseconds = CUBIN_RUN_JOB_SWEEP_MICROSECONDS;
     char override_text[PLATFORM_ENVIRONMENT_BYTES];
     submit.override_budget =
-        (platform_environment("TESSERA_OVERRIDE", override_text, sizeof(override_text)) != 0ULL) ? 1u : 0u;
+        (platform_environment("TESSERA_OVERRIDE", override_text, EMBED_SIZEOF(override_text)) != 0ULL) ? 1u : 0u;
     submit.error = &error;
     submit.waiting_microseconds = standby ? CUBIN_RUN_STANDBY_WAIT_MICROSECONDS : 0ULL;
     // the submit waits until the job fits the room of the part. A job over its recorded peak waits for the override. A
     // carrier on standby waits for neither: it holds no place that the carrier which follows the list waits behind
-    TesseraClient *client = NULL;
+    TesseraClient *client = EMBED_NULL;
     const int submitted = tessera_job_submit(&submit, &client, &ticket) == 0L;
     int admitted = submitted && (!standby || (ticket.over_budget == 0u));
     if (submitted && !standby && (ticket.over_budget != 0u))
@@ -125,14 +126,14 @@ int cubin_run_job_admitted(int standby)
 
 void cubin_run_job_released(void)
 {
-    if (s_job == NULL)
+    if (s_job == EMBED_NULL)
     {
         return;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TesseraTicket ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = EMBED_SIZEOF(ticket), .val = 0);
     (void)tessera_job_release(s_job, &ticket, &error);
-    s_job = NULL;
+    s_job = EMBED_NULL;
 }

@@ -19,7 +19,7 @@ static Names s_names;
 static void assert_names(int values, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     for (unsigned int at = 0u; at < s_names.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -38,7 +38,7 @@ static const char *program_in(const char *folder, const char *program)
 {
     static char s_requested[PATH_MAX_LEN];
     char file[NAME_MAX_LEN];
-    VerbaLinea line = {s_requested, sizeof(s_requested), 0ULL};
+    VerbaLinea line = {s_requested, EMBED_SIZEOF(s_requested), 0ULL};
     EMBED_CALL(executables_name_out_folder_internal.program_file, ExecutablesNameOutFolderCtx, .name = program,
                .out = file);
     mmgr_line_put(&line, folder);
@@ -156,9 +156,9 @@ void test_a_dotnet_exe_projects_program_has_the_assemblys_name(void)
 void test_an_assembly_name_of_properties_is_ignored(void)
 {
     char out[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(
-        executables_text_out_internal.dotnet_program, ExecutablesTextOutCtx, .project = s_dotnet_project,
-        .text = "<OutputType>Exe</OutputType><AssemblyName>$(Name)x</AssemblyName>", .out = out));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(executables_text_out_internal.dotnet_program, ExecutablesTextOutCtx, .project = s_dotnet_project,
+                   .text = "<OutputType>Exe</OutputType><AssemblyName>$(Name)x</AssemblyName>", .out = out));
     TEST_ASSERT_EQUAL_STRING("Hello", out);
 }
 

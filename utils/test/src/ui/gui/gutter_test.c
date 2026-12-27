@@ -39,14 +39,14 @@ static void head_stored_each(const EachHunkCfg *args)
 static void head_stored(const char *head, unsigned long long size)
 {
     (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key, .head_given = 1,
-                     .head = head, .head_size = size, .each = head_stored_each, .context = NULL);
+                     .head = head, .head_size = size, .each = head_stored_each, .context = EMBED_NULL);
 }
 
 // `text` written to the file `name` of the folder `folder`
 static void file_written(const char *folder, const char *name, const char *text)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -73,7 +73,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -85,20 +85,20 @@ int program_main(int word_count, char **words)
     // the second line changed, a line put in after the fourth, and the sixth taken out
     static const char s_now[] = "one\nTWO\nthree\nfour\nnew\nfive\n";
     EditorShape shape;
-    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_now, .size = sizeof(s_now) - 1u,
-                         .shape = &shape) &&
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_now,
+                         .size = EMBED_SIZEOF(s_now) - 1u, .shape = &shape) &&
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/gutter.txt"),
               "the text is stored with a view open on it");
     char view_why[ERR_MSG_MAX_LEN];
-    VerbaLinea view_err = {view_why, sizeof(view_why), 0ULL};
+    VerbaLinea view_err = {view_why, EMBED_SIZEOF(view_why), 0ULL};
     const ViewInput sized = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &view_err);
-    head_stored(s_head, sizeof(s_head) - 1u);
+    head_stored(s_head, EMBED_SIZEOF(s_head) - 1u);
     cli_check(changes_count() == 3u, "the text has three changes");
 
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_FIRST);
     EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = cli_check_frame(s_key));
-    cli_check(EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL, "the view's frame is taken");
+    cli_check(EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL, "the view's frame is taken");
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 800u, .height = 400u),
               "the raster is taken");
@@ -140,7 +140,7 @@ int program_main(int word_count, char **words)
     // a file with no problem in it has no span underlined
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .raster = &raster, .palette = palette,
                .place = place, .cell = cell, .scale = 100);
     int underlined = 0;
@@ -176,12 +176,12 @@ int program_main(int word_count, char **words)
               "a press on the numbers does not");
 
     // the text stored against itself: no change and no mark
-    head_stored(s_now, sizeof(s_now) - 1u);
+    head_stored(s_now, EMBED_SIZEOF(s_now) - 1u);
     cli_check(changes_count() == 0u, "a text the same as its last commit's has no change");
     // the editor's ground is see-through: a frame starts clear, as the window's frame starts from the ground
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .raster = &raster, .palette = palette,
                .place = place, .scale = 100, .key = s_key);
     cli_check(pixel_at(&raster, column, (1 * GUI_CODE_LINE) + (GUI_CODE_LINE / 2)) == plain,
@@ -191,7 +191,7 @@ int program_main(int word_count, char **words)
     const Rect row = {0, 0, 800, GUI_CODE_LINE};
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(gui_gutter.mark_draw, GuiGutterCfg, .raster = &raster, .palette = palette, .mark = CLI_CHANGE_MARK_NONE,
                .rect = row, .text_x = text_x, .scale = 100, .clip = place);
     cli_check(pixel_at(&raster, column, GUI_CODE_LINE / 2) == 0u, "the mark none draws nothing");
@@ -205,7 +205,7 @@ int program_main(int word_count, char **words)
     char home[PATH_MAX_LEN];
     cli_check_folder("gutter_fonts", home);
     char plugin[PATH_MAX_LEN];
-    VerbaLinea plugin_line = {plugin, sizeof(plugin), 0ULL};
+    VerbaLinea plugin_line = {plugin, EMBED_SIZEOF(plugin), 0ULL};
     mmgr_line_put(&plugin_line, home);
     mmgr_line_put(&plugin_line, "/plugins");
     (void)mmgr_line_finish(&plugin_line);
@@ -225,7 +225,7 @@ int program_main(int word_count, char **words)
     static const char s_west_key[] = "gutter_west";
     static const char s_west[] = "\xd7\x90\xd7\x91\xd7\x92\n";
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_west_key, .text = s_west,
-                         .size = sizeof(s_west) - 1u, .shape = &shape) &&
+                         .size = EMBED_SIZEOF(s_west) - 1u, .shape = &shape) &&
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_west_key, .path = "check/west.txt"),
               "the letters are stored with a view open on them");
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_west_key, .input = &sized, .err_msg = &view_err);
@@ -236,7 +236,7 @@ int program_main(int word_count, char **words)
     Rect before = {0, 0, 0, 0};
     Rect after = {0, 0, 0, 0};
     cli_check(
-        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg, .split = GUI_EDITOR_SECOND)->frame != NULL) &&
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg, .split = GUI_EDITOR_SECOND)->frame != EMBED_NULL) &&
             EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = GUI_EDITOR_SECOND,
                        .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 0ULL, .rect = &before) &&
             EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = GUI_EDITOR_SECOND,
@@ -291,7 +291,7 @@ int program_main(int word_count, char **words)
     const int list_y = GUI_CODE_LINE + (GUI_CODE_LINE / 2);
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .split = GUI_EDITOR_SECOND, .raster = &raster,
                .palette = palette, .place = place, .scale = 100, .key = s_west_key);
     cli_check(pixel_at(&raster, list_x, list_y) != 0u, "the candidate list shows under the caret's row");
@@ -302,7 +302,7 @@ int program_main(int word_count, char **words)
                      .body = "{}", .size = 2ULL, .delivered = &cancelled, .err_msg = &view_err);
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+                            .bytes = (unsigned long long)raster.width * raster.height * EMBED_SIZEOF(*raster.pixels)});
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .split = GUI_EDITOR_SECOND, .raster = &raster,
                .palette = palette, .place = place, .scale = 100, .key = s_west_key);
     cli_check(pixel_at(&raster, list_x, list_y) == 0u, "a cancel lets the list go");

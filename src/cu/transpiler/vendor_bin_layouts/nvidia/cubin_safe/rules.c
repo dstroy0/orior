@@ -71,7 +71,7 @@ static int cubin_register_out_of_range(const SassMachine *machine, const SassFor
 }
 
 // a form of `machine` under the operation key of `low`, for an instruction that no form matches whole. It is the first
-// that the call finds, whose register fields are the own fields of the key, or NULL where the key has none
+// that the call finds, whose register fields are the own fields of the key, or EMBED_NULL where the key has none
 static const SassForm *cubin_key_form(const SassMachine *machine, unsigned long long low)
 {
     const unsigned long long key = low & SASS_OPERATION_MASK;
@@ -82,7 +82,7 @@ static const SassForm *cubin_key_form(const SassMachine *machine, unsigned long 
             return &machine->form[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // 1 where `machine` has a form under the operation key of `low` and none of its forms there transfers control or
@@ -267,7 +267,7 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
             return CUBIN_SAFE_ILLEGAL;
         }
         char text[256];
-        if (!sass_encoding_read(machine, low, high, place, text, sizeof(text)))
+        if (!sass_encoding_read(machine, low, high, place, text, EMBED_SIZEOF(text)))
         {
             // an instruction that no form matches names no operation with a measured soonest read. It stalls the
             // longest that its class reads (cubin_safe_stall_longest)
@@ -290,7 +290,7 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
             // a form under its key defines the register fields the key's instructions share: its operands bound this
             // one's, which no form matches whole (rule 6)
             const SassForm *const key_form = cubin_key_form(machine, low);
-            if ((key_form != NULL) && cubin_register_out_of_range(machine, key_form, low, high, registers))
+            if ((key_form != EMBED_NULL) && cubin_register_out_of_range(machine, key_form, low, high, registers))
             {
                 return CUBIN_SAFE_REGISTER;
             }
@@ -305,8 +305,8 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
         // releases one where the encoding that the system wrote its form with sets one
         const SassForm *const form = sass_machine_form(machine, &parts);
         const int releases = (schedule != SASS_SCHEDULE_FIXED) ||
-                             ((form != NULL) && (sass_barrier_set(form->high, SASS_WRITE_BARRIER_FIRST) ||
-                                                 sass_barrier_set(form->high, SASS_READ_BARRIER_FIRST)));
+                             ((form != EMBED_NULL) && (sass_barrier_set(form->high, SASS_WRITE_BARRIER_FIRST) ||
+                                                       sass_barrier_set(form->high, SASS_READ_BARRIER_FIRST)));
         if (!releases &&
             (sass_barrier_set(high, SASS_WRITE_BARRIER_FIRST) || sass_barrier_set(high, SASS_READ_BARRIER_FIRST)))
         {
@@ -319,7 +319,7 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
             return CUBIN_SAFE_LATE;
         }
         // every register this instruction names is one the kernel allotted, RZ excepted (rule 6)
-        if ((form != NULL) && cubin_register_out_of_range(machine, form, low, high, registers))
+        if ((form != EMBED_NULL) && cubin_register_out_of_range(machine, form, low, high, registers))
         {
             return CUBIN_SAFE_REGISTER;
         }

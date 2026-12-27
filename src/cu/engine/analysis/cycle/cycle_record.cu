@@ -10,12 +10,12 @@
 // the owner that the cells of a loaded record count to
 #define CYCLE_RECORD_PLACE ((unsigned int)platform_place_g_engine_owner)
 
-// A resource of `bytes`, all zero, or NULL where the pool cannot meet it. The record lasts past this call until
+// A resource of `bytes`, all zero, or EMBED_NULL where the pool cannot meet it. The record lasts past this call until
 // cycle_record_release. No call below the caller holds that life: the persistent tier
 static void *cycle_record_cell(unsigned long long bytes)
 {
     void *const cell = platform_cell_taken(bytes, CYCLE_RECORD_PLACE, PLATFORM_TIER_PERSISTENT);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = (embed_word)bytes, .val = 0u);
     }
@@ -26,17 +26,17 @@ static void *cycle_record_cell(unsigned long long bytes)
 unsigned long long cycle_block_seal(const EngineProgramBlock *block)
 {
     // the block is 64-bit words throughout, asserted above. It reads as them
-    return crc_words(CRC_TABLE, (const unsigned long long *)block, offsetof(EngineProgramBlock, checksum) / 8u);
+    return crc_words(CRC_TABLE, (const unsigned long long *)block, EMBED_OFFSETOF(EngineProgramBlock, checksum) / 8u);
 }
 
 extern "C" int cycle_record_compiled(const CycleRecord *record)
 {
-    return ((record != NULL) && (record->compiled != 0u)) ? 1 : 0;
+    return ((record != EMBED_NULL) && (record->compiled != 0u)) ? 1 : 0;
 }
 
 extern "C" const EngineProgramBlock *cycle_record_block(const CycleRecord *record)
 {
-    return (record != NULL) ? record->block : NULL;
+    return (record != EMBED_NULL) ? record->block : EMBED_NULL;
 }
 
 // The registers of the compiled program arranged in shared memory. The places of a thread take a word each, and the
@@ -90,15 +90,16 @@ static int cycle_record_share(CycleRecord *record, embed_word kernel_bytes)
 
 extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord **record_out, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return CYCLE_ERROR;
     }
-    int valid = CYCLE_CHECK((layout != NULL) && (record_out != NULL), layout, error, ENGINE_ERROR_REQUEST) &&
-                CYCLE_CHECK((layout->step_table != NULL) && (layout->steps != 0u) &&
-                                (layout->file_limbs <= ENGINE_RECORD_LIMBS_MAX) && (layout->out_limbs != 0u) &&
-                                (layout->members != 0u) && (layout->members <= ENGINE_RECORD_MEMBERS_MAX),
-                            layout, error, ENGINE_ERROR_REQUEST);
+    int valid =
+        CYCLE_CHECK((layout != EMBED_NULL) && (record_out != EMBED_NULL), layout, error, ENGINE_ERROR_REQUEST) &&
+        CYCLE_CHECK((layout->step_table != EMBED_NULL) && (layout->steps != 0u) &&
+                        (layout->file_limbs <= ENGINE_RECORD_LIMBS_MAX) && (layout->out_limbs != 0u) &&
+                        (layout->members != 0u) && (layout->members <= ENGINE_RECORD_MEMBERS_MAX),
+                    layout, error, ENGINE_ERROR_REQUEST);
     for (unsigned int member = 0u; (valid != 0) && (member < layout->members); member += 1u)
     {
         valid = CYCLE_CHECK(layout->in_limbs[member] != 0u, &layout->in_limbs[member], error, ENGINE_ERROR_REQUEST);
@@ -107,39 +108,39 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     {
         return CYCLE_ERROR;
     }
-    *record_out = NULL;
-    CycleRecord *const record = (CycleRecord *)cycle_record_cell(sizeof(CycleRecord));
-    int ok = CYCLE_CHECK(record != NULL, record_out, error, ENGINE_ERROR_RESOURCE);
+    *record_out = EMBED_NULL;
+    CycleRecord *const record = (CycleRecord *)cycle_record_cell(EMBED_SIZEOF(CycleRecord));
+    int ok = CYCLE_CHECK(record != EMBED_NULL, record_out, error, ENGINE_ERROR_RESOURCE);
     // The steps, the tables, the error count, the block and the hot words of the record are persistent cells of the
     // pool of the device. The record holds them from its load to its release, across every run
-    void *cell = NULL;
-    const unsigned long long step_bytes = (unsigned long long)layout->steps * sizeof(DeviceRecordStep);
+    void *cell = EMBED_NULL;
+    const unsigned long long step_bytes = (unsigned long long)layout->steps * EMBED_SIZEOF(DeviceRecordStep);
     ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(step_bytes, CYCLE_RECORD_PLACE, &cell) &&
                                tessera_job_crossed_into(cell, layout->step_table, step_bytes),
                            layout, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
-    record->device_steps = (ok != 0) ? (DeviceRecordStep *)cell : NULL;
-    ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(sizeof(unsigned int), CYCLE_RECORD_PLACE, &cell), layout, error,
-                           ENGINE_ERROR_RESOURCE);
-    record->device_error = (ok != 0) ? (unsigned int *)cell : NULL;
-    const unsigned long long table_bytes = layout->table_word_count * sizeof(unsigned int);
+    record->device_steps = (ok != 0) ? (DeviceRecordStep *)cell : EMBED_NULL;
+    ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(EMBED_SIZEOF(unsigned int), CYCLE_RECORD_PLACE, &cell), layout,
+                           error, ENGINE_ERROR_RESOURCE);
+    record->device_error = (ok != 0) ? (unsigned int *)cell : EMBED_NULL;
+    const unsigned long long table_bytes = layout->table_word_count * EMBED_SIZEOF(unsigned int);
     if ((ok != 0) && (table_bytes != 0ULL))
     {
         ok = CYCLE_CHECK(tessera_job_persistent_taken(table_bytes, CYCLE_RECORD_PLACE, &cell) &&
                              tessera_job_crossed_into(cell, layout->table_values, table_bytes),
                          layout, error, ENGINE_ERROR_RESOURCE);
-        record->device_tables = (ok != 0) ? (unsigned int *)cell : NULL;
+        record->device_tables = (ok != 0) ? (unsigned int *)cell : EMBED_NULL;
     }
     // the block lies in device memory, where the thread blocks of the program check in and stay on the device. The host
     // retains its own copy, which it reads back once each launch ends
-    record->block = (EngineProgramBlock *)cycle_record_cell(sizeof(EngineProgramBlock));
-    ok = ok && CYCLE_CHECK(record->block != NULL, &record->block, error, ENGINE_ERROR_RESOURCE) &&
-         CYCLE_CHECK(tessera_job_persistent_taken(sizeof(EngineProgramBlock), CYCLE_RECORD_PLACE, &cell), layout, error,
-                     ENGINE_ERROR_RESOURCE);
-    record->device_block = (ok != 0) ? (EngineProgramBlock *)cell : NULL;
-    ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(sizeof(CycleHot), CYCLE_RECORD_PLACE, &cell), layout, error,
-                           ENGINE_ERROR_RESOURCE);
-    record->hot = (ok != 0) ? (CycleHot *)cell : NULL;
+    record->block = (EngineProgramBlock *)cycle_record_cell(EMBED_SIZEOF(EngineProgramBlock));
+    ok = ok && CYCLE_CHECK(record->block != EMBED_NULL, &record->block, error, ENGINE_ERROR_RESOURCE) &&
+         CYCLE_CHECK(tessera_job_persistent_taken(EMBED_SIZEOF(EngineProgramBlock), CYCLE_RECORD_PLACE, &cell), layout,
+                     error, ENGINE_ERROR_RESOURCE);
+    record->device_block = (ok != 0) ? (EngineProgramBlock *)cell : EMBED_NULL;
+    ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(EMBED_SIZEOF(CycleHot), CYCLE_RECORD_PLACE, &cell), layout,
+                           error, ENGINE_ERROR_RESOURCE);
+    record->hot = (ok != 0) ? (CycleHot *)cell : EMBED_NULL;
     if (ok == 0)
     {
         cycle_record_release(record);
@@ -149,25 +150,25 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     const unsigned int extent[6] = {layout->members,     layout->in_limbs[0], layout->in_limbs[1],
                                     layout->in_limbs[2], layout->out_bits,    layout->file_limbs};
     // the bytes that the signum reads, ephemeral work that goes back after it
-    const unsigned long long program_bytes = step_bytes + sizeof(extent) + table_bytes;
+    const unsigned long long program_bytes = step_bytes + EMBED_SIZEOF(extent) + table_bytes;
     // Explicit cast reads the cell as the bytes that it holds
     unsigned char *const program =
         (unsigned char *)platform_cell_taken(program_bytes, CYCLE_RECORD_PLACE, PLATFORM_TIER_TEMPORARY);
-    if (!CYCLE_CHECK(program != NULL, record, error, ENGINE_ERROR_RESOURCE))
+    if (!CYCLE_CHECK(program != EMBED_NULL, record, error, ENGINE_ERROR_RESOURCE))
     {
         cycle_record_release(record);
         return CYCLE_ERROR;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program, .src = layout->step_table, .bytes = (embed_word)step_bytes);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program + step_bytes, .src = extent, .bytes = sizeof(extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program + step_bytes, .src = extent, .bytes = EMBED_SIZEOF(extent));
     if (table_bytes != 0ULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program + step_bytes + sizeof(extent), .src = layout->table_values,
-                   .bytes = (embed_word)table_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program + step_bytes + EMBED_SIZEOF(extent),
+                   .src = layout->table_values, .bytes = (embed_word)table_bytes);
     }
     const ObsignatioSignumRequest signum = {program,
                                             (embed_word)program_bytes,
-                                            NULL,
+                                            EMBED_NULL,
                                             OBSIGNATIO_MODE_HASH,
                                             record->block->signature.bytes,
                                             ENGINE_SIGNUM_BYTES,
@@ -182,7 +183,7 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     record->block->span = layout->file_limbs;
     record->block->state = ENGINE_PROGRAM_PLACED;
     record->block->checksum = cycle_block_seal(record->block);
-    if (!CYCLE_CHECK(tessera_job_crossed_into(record->device_block, record->block, sizeof(EngineProgramBlock)),
+    if (!CYCLE_CHECK(tessera_job_crossed_into(record->device_block, record->block, EMBED_SIZEOF(EngineProgramBlock)),
                      record->device_block, error, ENGINE_ERROR_RESOURCE))
     {
         cycle_record_release(record);
@@ -192,7 +193,7 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     record->members = layout->members;
     record->file_limbs = layout->file_limbs;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record->in_limbs, .src = layout->in_limbs,
-               .bytes = sizeof(record->in_limbs));
+               .bytes = EMBED_SIZEOF(record->in_limbs));
     record->out_limbs = layout->out_limbs;
     record->table_words = layout->table_word_count;
     for (unsigned int step = 0u; step < layout->steps; step += 1u)
@@ -218,7 +219,7 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
         (void)platform_device_waited();
     }
     // a host program has no device grant: its thread blocks are the host's threads, of one thread each
-    const int host = (record->compiled != 0u) && (record->host_program != NULL);
+    const int host = (record->compiled != 0u) && (record->host_program != EMBED_NULL);
     record->threads = (host != 0) ? 1u : record->threads;
     PlatformDeviceKernelFacts attributes;
     const int attributed =
@@ -279,11 +280,11 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
 extern "C" unsigned long long cycle_record_bytes(const EngineRecordLayout *layout)
 {
     // the steps, the error count, the tables where the program has them, the block and the hot words
-    const unsigned long long table_bytes = layout->table_word_count * sizeof(unsigned int);
-    return platform_cell_bytes((unsigned long long)layout->steps * sizeof(DeviceRecordStep)) +
-           platform_cell_bytes(sizeof(unsigned int)) +
+    const unsigned long long table_bytes = layout->table_word_count * EMBED_SIZEOF(unsigned int);
+    return platform_cell_bytes((unsigned long long)layout->steps * EMBED_SIZEOF(DeviceRecordStep)) +
+           platform_cell_bytes(EMBED_SIZEOF(unsigned int)) +
            ((table_bytes != 0ULL) ? platform_cell_bytes(table_bytes) : 0ULL) +
-           platform_cell_bytes(sizeof(EngineProgramBlock)) + platform_cell_bytes(sizeof(CycleHot));
+           platform_cell_bytes(EMBED_SIZEOF(EngineProgramBlock)) + platform_cell_bytes(EMBED_SIZEOF(CycleHot));
 }
 
 extern "C" unsigned long long cycle_record_load_bytes(const EngineRecordLayout *layout)
@@ -294,11 +295,11 @@ extern "C" unsigned long long cycle_record_load_bytes(const EngineRecordLayout *
 
 extern "C" void cycle_record_release(CycleRecord *record)
 {
-    if (record == NULL)
+    if (record == EMBED_NULL)
     {
         return;
     }
-    // the persistent cells go back newest first, and tessera_job_given passes over a NULL cell
+    // the persistent cells go back newest first, and tessera_job_given passes over an EMBED_NULL cell
     tessera_job_given(record->hot, CYCLE_RECORD_PLACE);
     tessera_job_given(record->device_block, CYCLE_RECORD_PLACE);
     tessera_job_given(record->device_tables, CYCLE_RECORD_PLACE);
@@ -313,15 +314,15 @@ extern "C" void cycle_record_release(CycleRecord *record)
 
 extern "C" unsigned int cycle_record_out_limbs(const CycleRecord *record)
 {
-    return (record != NULL) ? record->out_limbs : 0u;
+    return (record != EMBED_NULL) ? record->out_limbs : 0u;
 }
 
 extern "C" unsigned int cycle_record_members(const CycleRecord *record)
 {
-    return (record != NULL) ? record->members : 0u;
+    return (record != EMBED_NULL) ? record->members : 0u;
 }
 
 extern "C" unsigned int cycle_record_in_limbs(const CycleRecord *record, unsigned int member)
 {
-    return ((record != NULL) && (member < record->members)) ? record->in_limbs[member] : 0u;
+    return ((record != EMBED_NULL) && (member < record->members)) ? record->in_limbs[member] : 0u;
 }

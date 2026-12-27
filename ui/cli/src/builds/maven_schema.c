@@ -5,7 +5,7 @@
 // call does not check it. Also the scopes that a dependency takes, and the phases of Maven's lifecycles
 #include "maven_internal.h"
 
-// the children each element may contain, its name first and a NULL after the last child
+// the children each element may contain, its name first and an EMBED_NULL after the last child
 static const char *const s_schema[][31] = {
     {"project",
      "modelVersion",
@@ -37,86 +37,88 @@ static const char *const s_schema[][31] = {
      "build",
      "reporting",
      "profiles",
-     NULL},
-    {"parent", "groupId", "artifactId", "version", "relativePath", NULL},
-    {"organization", "name", "url", NULL},
-    {"licenses", "license", NULL},
-    {"license", "name", "url", "distribution", "comments", NULL},
-    {"developers", "developer", NULL},
-    {"contributors", "contributor", NULL},
+     EMBED_NULL},
+    {"parent", "groupId", "artifactId", "version", "relativePath", EMBED_NULL},
+    {"organization", "name", "url", EMBED_NULL},
+    {"licenses", "license", EMBED_NULL},
+    {"license", "name", "url", "distribution", "comments", EMBED_NULL},
+    {"developers", "developer", EMBED_NULL},
+    {"contributors", "contributor", EMBED_NULL},
     {"developer", "id", "name", "email", "url", "organization", "organizationUrl", "roles", "timezone", "properties",
-     NULL},
-    {"contributor", "name", "email", "url", "organization", "organizationUrl", "roles", "timezone", "properties", NULL},
-    {"roles", "role", NULL},
-    {"mailingLists", "mailingList", NULL},
-    {"mailingList", "name", "subscribe", "unsubscribe", "post", "archive", "otherArchives", NULL},
-    {"otherArchives", "otherArchive", NULL},
-    {"prerequisites", "maven", NULL},
-    {"modules", "module", NULL},
-    {"scm", "connection", "developerConnection", "tag", "url", NULL},
-    {"issueManagement", "system", "url", NULL},
-    {"ciManagement", "system", "url", "notifiers", NULL},
-    {"notifiers", "notifier", NULL},
+     EMBED_NULL},
+    {"contributor", "name", "email", "url", "organization", "organizationUrl", "roles", "timezone", "properties",
+     EMBED_NULL},
+    {"roles", "role", EMBED_NULL},
+    {"mailingLists", "mailingList", EMBED_NULL},
+    {"mailingList", "name", "subscribe", "unsubscribe", "post", "archive", "otherArchives", EMBED_NULL},
+    {"otherArchives", "otherArchive", EMBED_NULL},
+    {"prerequisites", "maven", EMBED_NULL},
+    {"modules", "module", EMBED_NULL},
+    {"scm", "connection", "developerConnection", "tag", "url", EMBED_NULL},
+    {"issueManagement", "system", "url", EMBED_NULL},
+    {"ciManagement", "system", "url", "notifiers", EMBED_NULL},
+    {"notifiers", "notifier", EMBED_NULL},
     {"notifier", "type", "sendOnError", "sendOnFailure", "sendOnSuccess", "sendOnWarning", "address", "configuration",
-     NULL},
-    {"distributionManagement", "repository", "snapshotRepository", "site", "downloadUrl", "relocation", "status", NULL},
-    {"repository", "uniqueVersion", "releases", "snapshots", "id", "name", "url", "layout", NULL},
-    {"snapshotRepository", "uniqueVersion", "releases", "snapshots", "id", "name", "url", "layout", NULL},
-    {"site", "id", "name", "url", NULL},
-    {"relocation", "groupId", "artifactId", "version", "message", NULL},
-    {"dependencyManagement", "dependencies", NULL},
-    {"dependencies", "dependency", NULL},
+     EMBED_NULL},
+    {"distributionManagement", "repository", "snapshotRepository", "site", "downloadUrl", "relocation", "status",
+     EMBED_NULL},
+    {"repository", "uniqueVersion", "releases", "snapshots", "id", "name", "url", "layout", EMBED_NULL},
+    {"snapshotRepository", "uniqueVersion", "releases", "snapshots", "id", "name", "url", "layout", EMBED_NULL},
+    {"site", "id", "name", "url", EMBED_NULL},
+    {"relocation", "groupId", "artifactId", "version", "message", EMBED_NULL},
+    {"dependencyManagement", "dependencies", EMBED_NULL},
+    {"dependencies", "dependency", EMBED_NULL},
     {"dependency", "groupId", "artifactId", "version", "type", "classifier", "scope", "systemPath", "exclusions",
-     "optional", NULL},
-    {"exclusions", "exclusion", NULL},
-    {"exclusion", "groupId", "artifactId", NULL},
-    {"repositories", "repository", NULL},
-    {"pluginRepositories", "pluginRepository", NULL},
-    {"pluginRepository", "releases", "snapshots", "id", "name", "url", "layout", NULL},
-    {"releases", "enabled", "updatePolicy", "checksumPolicy", NULL},
-    {"snapshots", "enabled", "updatePolicy", "checksumPolicy", NULL},
+     "optional", EMBED_NULL},
+    {"exclusions", "exclusion", EMBED_NULL},
+    {"exclusion", "groupId", "artifactId", EMBED_NULL},
+    {"repositories", "repository", EMBED_NULL},
+    {"pluginRepositories", "pluginRepository", EMBED_NULL},
+    {"pluginRepository", "releases", "snapshots", "id", "name", "url", "layout", EMBED_NULL},
+    {"releases", "enabled", "updatePolicy", "checksumPolicy", EMBED_NULL},
+    {"snapshots", "enabled", "updatePolicy", "checksumPolicy", EMBED_NULL},
     {"build", "sourceDirectory", "scriptSourceDirectory", "testSourceDirectory", "outputDirectory",
      "testOutputDirectory", "extensions", "defaultGoal", "resources", "testResources", "directory", "finalName",
-     "filters", "pluginManagement", "plugins", NULL},
-    {"extensions", "extension", NULL},
-    {"extension", "groupId", "artifactId", "version", NULL},
-    {"resources", "resource", NULL},
-    {"testResources", "testResource", NULL},
-    {"resource", "targetPath", "filtering", "directory", "includes", "excludes", NULL},
-    {"testResource", "targetPath", "filtering", "directory", "includes", "excludes", NULL},
-    {"includes", "include", NULL},
-    {"excludes", "exclude", NULL},
-    {"filters", "filter", NULL},
-    {"pluginManagement", "plugins", NULL},
-    {"plugins", "plugin", NULL},
+     "filters", "pluginManagement", "plugins", EMBED_NULL},
+    {"extensions", "extension", EMBED_NULL},
+    {"extension", "groupId", "artifactId", "version", EMBED_NULL},
+    {"resources", "resource", EMBED_NULL},
+    {"testResources", "testResource", EMBED_NULL},
+    {"resource", "targetPath", "filtering", "directory", "includes", "excludes", EMBED_NULL},
+    {"testResource", "targetPath", "filtering", "directory", "includes", "excludes", EMBED_NULL},
+    {"includes", "include", EMBED_NULL},
+    {"excludes", "exclude", EMBED_NULL},
+    {"filters", "filter", EMBED_NULL},
+    {"pluginManagement", "plugins", EMBED_NULL},
+    {"plugins", "plugin", EMBED_NULL},
     {"plugin", "groupId", "artifactId", "version", "extensions", "executions", "dependencies", "inherited",
-     "configuration", "reportSets", NULL},
-    {"executions", "execution", NULL},
-    {"execution", "id", "phase", "goals", "inherited", "configuration", NULL},
-    {"goals", "goal", NULL},
-    {"reporting", "excludeDefaults", "outputDirectory", "plugins", NULL},
-    {"reportSets", "reportSet", NULL},
-    {"reportSet", "id", "reports", "inherited", "configuration", NULL},
-    {"reports", "report", NULL},
-    {"profiles", "profile", NULL},
+     "configuration", "reportSets", EMBED_NULL},
+    {"executions", "execution", EMBED_NULL},
+    {"execution", "id", "phase", "goals", "inherited", "configuration", EMBED_NULL},
+    {"goals", "goal", EMBED_NULL},
+    {"reporting", "excludeDefaults", "outputDirectory", "plugins", EMBED_NULL},
+    {"reportSets", "reportSet", EMBED_NULL},
+    {"reportSet", "id", "reports", "inherited", "configuration", EMBED_NULL},
+    {"reports", "report", EMBED_NULL},
+    {"profiles", "profile", EMBED_NULL},
     {"profile", "id", "activation", "build", "modules", "distributionManagement", "properties", "dependencyManagement",
-     "dependencies", "repositories", "pluginRepositories", "reporting", NULL},
-    {"activation", "activeByDefault", "jdk", "os", "property", "file", "packaging", NULL},
-    {"os", "name", "family", "arch", "version", NULL},
-    {"property", "name", "value", NULL},
-    {"file", "missing", "exists", NULL}};
+     "dependencies", "repositories", "pluginRepositories", "reporting", EMBED_NULL},
+    {"activation", "activeByDefault", "jdk", "os", "property", "file", "packaging", EMBED_NULL},
+    {"os", "name", "family", "arch", "version", EMBED_NULL},
+    {"property", "name", "value", EMBED_NULL},
+    {"file", "missing", "exists", EMBED_NULL}};
 
 const char *const *cli_maven_schema(const CliMavenSizeNameCtx *args)
 {
     unsigned int *count = args->count_pointer;
-    for (unsigned int at = 0u; at < sizeof(s_schema) / sizeof(s_schema[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_schema) / EMBED_SIZEOF(s_schema[0]); at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = s_schema[at][0], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_schema[at][0], .other = args->name, .bytes = (embed_word)args->size}) ==
              0))
         {
             unsigned int children = 0u;
-            while ((children < 30u) && (s_schema[at][children + 1u] != NULL))
+            while ((children < 30u) && (s_schema[at][children + 1u] != EMBED_NULL))
             {
                 children += 1u;
             }
@@ -125,5 +127,5 @@ const char *const *cli_maven_schema(const CliMavenSizeNameCtx *args)
         }
     }
     *count = 0u;
-    return NULL;
+    return EMBED_NULL;
 }

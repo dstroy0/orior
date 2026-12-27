@@ -28,7 +28,7 @@ template <unsigned int WIDE, unsigned int DIVIDES> static __device__ void cycle_
         int ok = 1;
         for (unsigned int member = 0u; member < launch.members; member += 1u)
         {
-            const unsigned long long body = (launch.index != NULL)
+            const unsigned long long body = (launch.index != EMBED_NULL)
                                                 ? (unsigned long long)launch.index[(lane * launch.members) + member]
                                                 : ((launch.bodies[member] == 1ULL) ? 0ULL : lane);
             ok = ok && (body < launch.bodies[member]);

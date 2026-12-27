@@ -52,7 +52,7 @@ static void cli_search_each(const EachNameIsFolderCfg *args)
     }
     char path[PATH_MAX_LEN];
     char git[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, search->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -61,7 +61,7 @@ static void cli_search_each(const EachNameIsFolderCfg *args)
     {
         return;
     }
-    VerbaLinea marked = {git, sizeof(git), 0ULL};
+    VerbaLinea marked = {git, EMBED_SIZEOF(git), 0ULL};
     mmgr_line_put(&marked, path);
     mmgr_line_put(&marked, "/.git");
     if (mmgr_line_finish(&marked) == 0ULL)
@@ -133,10 +133,10 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
     }
     CliSearch search_copy = {0};
     CliSearch *const search = &search_copy;
-    const unsigned long long pending_bytes = (unsigned long long)CLI_GIT_PENDING * sizeof(*search->pending);
+    const unsigned long long pending_bytes = (unsigned long long)CLI_GIT_PENDING * EMBED_SIZEOF(*search->pending);
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        pending_bytes + ((unsigned long long)CLI_GIT_REPOSITORIES * sizeof(*search->nested)), g_git_owner);
-    if (cell != NULL)
+        pending_bytes + ((unsigned long long)CLI_GIT_REPOSITORIES * EMBED_SIZEOF(*search->nested)), g_git_owner);
+    if (cell != EMBED_NULL)
     {
         search->pending = (CliSearchFolder *)(void *)cell;
         search->pending_capacity = CLI_GIT_PENDING;

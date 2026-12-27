@@ -47,7 +47,7 @@ unsigned int cli_validate_mathematics(const CliValidateAnswersCtx *args)
             0ULL,          0ULL};
         EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = args->work,
                    .finding = &finding, .message_text = last->text + message->text, .length = message->text_size,
-                   .lifted = NULL);
+                   .lifted = EMBED_NULL);
     }
     return answers;
 }
@@ -161,7 +161,7 @@ EMBED_INLINE void report_explained(const ValidateAxiomsCtx *args)
         {
             mmgr_line_put(args->out, ", ");
             mmgr_line_put(args->out, EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                .json_read = json, .node = member, .length_pointer = NULL));
+                                                .json_read = json, .node = member, .length_pointer = EMBED_NULL));
             return;
         }
     }
@@ -180,18 +180,18 @@ EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
     for (unsigned long long from = 0ULL; from <= list_size;)
     {
         const char *const comma = memor.chr(&(MemoriaCfg){.src = list + from, .val = ',', .bytes = list_size - from});
-        const unsigned long long end = (comma != NULL) ? (unsigned long long)(comma - list) : list_size;
+        const unsigned long long end = (comma != EMBED_NULL) ? (unsigned long long)(comma - list) : list_size;
         unsigned long long start = from;
         unsigned long long length = end - from;
-        while ((length > 0ULL) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = list[start]}) != NULL))
+        while ((length > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
+                                       .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = list[start]}) != EMBED_NULL))
         {
             start += 1ULL;
             length -= 1ULL;
         }
         while ((length > 0ULL) &&
                (cellul.chr(&(CatenaFinitaCfg){
-                    .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = list[start + length - 1ULL]}) != NULL))
+                    .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = list[start + length - 1ULL]}) != EMBED_NULL))
         {
             length -= 1ULL;
         }
@@ -241,9 +241,9 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
         return;
     }
     // the declarations in a cell of the call, one at most for each answer
-    Declared *const list =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)args->answers * sizeof(Declared), g_plugins_owner);
-    if (list == NULL)
+    Declared *const list = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)args->answers * EMBED_SIZEOF(Declared), g_plugins_owner);
+    if (list == EMBED_NULL)
     {
         return;
     }
@@ -257,7 +257,7 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
             EMBED_CALL(report_declared_at, ValidateAxiomsCtx, .work = args->work, .declared = declared, .name = name,
                        .size = size, .axioms = args->axioms, .list = list);
         char msg_buf[16384];
-        VerbaLinea msg = {msg_buf, sizeof(msg_buf), 0ULL};
+        VerbaLinea msg = {msg_buf, EMBED_SIZEOF(msg_buf), 0ULL};
         int all_gaps = 1;
         int any_gap = 0;
         const int others = EMBED_CALL(report_axioms_listed, ValidateAxiomsCtx, .work = args->work, .answer = answer,
@@ -283,7 +283,7 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
             characters += (((unsigned char)name[byte] & 0xc0u) != 0x80u) ? 1u : 0u;
         }
         char message[20480];
-        VerbaLinea message_line = {message, sizeof(message), 0ULL};
+        VerbaLinea message_line = {message, EMBED_SIZEOF(message), 0ULL};
         command_line_message_put(&(MessageCfg){
             .id = "validate-axioms.rests",
             .out = &message_line,
@@ -293,7 +293,7 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
             .count = 2u});
         const CliFinding finding = {line, col, line, col + characters, any_gap ? 1u : 2u, "axiom", -1, 0ULL, 0ULL};
         EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = args->work,
-                   .finding = &finding, .message_text = message, .length = message_line.at, .lifted = NULL);
+                   .finding = &finding, .message_text = message, .length = message_line.at, .lifted = EMBED_NULL);
     }
     g_platform_guard->buf_release(list, g_plugins_owner);
 }

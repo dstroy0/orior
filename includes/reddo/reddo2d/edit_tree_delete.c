@@ -136,7 +136,7 @@ static int tree_nodes_marked(TreeDelete *tree)
             return 0;
         }
         unsigned char *const marks[REDDO2D_NODE_PLACEHOLDER + 1u] = {
-            NULL,       gone->bone,      gone->slot,       gone->constraint, gone->event,
+            EMBED_NULL, gone->bone,      gone->slot,       gone->constraint, gone->event,
             gone->skin, gone->animation, gone->attachment, gone->attachment};
         marks[kind][at] = (kind == REDDO2D_NODE_ATTACHMENT) ? TREE_MARKED : TREE_LOST;
         for (unsigned int other = 0u; (kind == REDDO2D_NODE_PLACEHOLDER) && (other < count->attachments); other += 1u)
@@ -224,7 +224,7 @@ static void tree_spread(TreeDelete *tree)
     {
         gone->slot_lost[skeleton->attachments[at].slot] |= (gone->attachment[at] != 0u) ? 1u : 0u;
     }
-    if (tree->args->gone_out != NULL)
+    if (tree->args->gone_out != EMBED_NULL)
     {
         *tree->args->gone_out = other;
     }
@@ -284,7 +284,7 @@ static int tree_key_lost(const TreeDelete *tree, const Reddo2dKey *key)
 // the change `change` after the others, or its count alone where the changes have no cell yet
 static void tree_change_put(TreeDelete *tree, TreeChange change)
 {
-    if (tree->changes != NULL)
+    if (tree->changes != EMBED_NULL)
     {
         tree->changes[tree->count] = change;
     }
@@ -472,7 +472,7 @@ static void tree_animations_changed(TreeDelete *tree)
             const int foldered = key->timeline == REDDO2D_TIMELINE_FOLDER;
             const unsigned int parted = foldered ? tree_folder_lost(tree, key) : 0u;
             const int gone = foldered ? (parted == 2u) : tree_key_lost(tree, key);
-            const int lost = gone || ((tree->args->keys_read != NULL) && (tree->args->keys_read[at] != 0u));
+            const int lost = gone || ((tree->args->keys_read != EMBED_NULL) && (tree->args->keys_read[at] != 0u));
             if (!lost && (parted != 0u))
             {
                 tree_change_put(tree, (TreeChange){.line = key->line, .kind = TREE_FOLDER, .place = at});
@@ -507,7 +507,7 @@ static void tree_animations_changed(TreeDelete *tree)
             tree_change_put(tree, (TreeChange){.line = animation->line, .kind = TREE_PAIR, .pair = "start"});
         }
     }
-    if (tree->args->gone_out != NULL)
+    if (tree->args->gone_out != EMBED_NULL)
     {
         tree->args->gone_out->attachment_keys = shown;
     }
@@ -591,8 +591,8 @@ static int tree_weights_put(TreeDelete *tree, unsigned int count)
 {
     const Reddo2dSkeleton *const skeleton = tree->args->skeleton_read;
     Reddo2dEditWeights *const table = (Reddo2dEditWeights *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)sizeof(Reddo2dEditWeights), tree->args->owner);
-    if (table == NULL)
+        (unsigned long long)EMBED_SIZEOF(Reddo2dEditWeights), tree->args->owner);
+    if (table == EMBED_NULL)
     {
         return 0;
     }
@@ -619,7 +619,7 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     {
         tree->fits = tree_piece_ended(args, &tree->piece) && tree->fits;
         // the pieces of a run of lines alone have no text between them
-        edit_text_put(&tree->edit, (args->lines != NULL) ? at : tree->put, at);
+        edit_text_put(&tree->edit, (args->lines != EMBED_NULL) ? at : tree->put, at);
     }
     else
     {
@@ -655,7 +655,7 @@ static void tree_skin_kept(const TreeDelete *tree, const StatementWord *words, u
     for (unsigned int at = 2u; at < count; at += 1u)
     {
         int keys = 0;
-        for (unsigned int each = 0u; each < (unsigned int)(sizeof(s_keys) / sizeof(s_keys[0])); each += 1u)
+        for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(s_keys) / EMBED_SIZEOF(s_keys[0])); each += 1u)
         {
             keys = keys || statement_word_is(words[at], s_keys[each]);
         }
@@ -697,7 +697,7 @@ static void tree_words_put(TreeDelete *tree, const TreeChange *change, Statement
         tree->fits = 0;
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .val = 1, .bytes = sizeof(kept));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .val = 1, .bytes = EMBED_SIZEOF(kept));
     if (change->kind == TREE_SKIN_WORDS)
     {
         tree_skin_kept(tree, words, count, kept);
@@ -743,7 +743,7 @@ static void tree_placeholders_put(const TreeDelete *tree, unsigned int skin)
         if ((one->skin == skin) && tree_attachment_leaves(tree, at))
         {
             char chain[2u * REDDO2D_CHAIN_BYTES];
-            VerbaLinea made = mmgr_line_over(chain, sizeof(chain));
+            VerbaLinea made = mmgr_line_over(chain, EMBED_SIZEOF(chain));
             mmgr_line_put(&made, skeleton->slots[one->slot].name);
             mmgr_line_ch(&made, '.');
             mmgr_line_put(&made, one->name);
@@ -819,7 +819,7 @@ static void tree_folder_put(const TreeDelete *tree, const TreeChange *change)
     const char *names[REDDO2D_SLOTS];
     for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
     {
-        names[slot] = (tree->gone.slot[slot] == 0u) ? skeleton->slots[slot].name : NULL;
+        names[slot] = (tree->gone.slot[slot] == 0u) ? skeleton->slots[slot].name : EMBED_NULL;
     }
     draw_order_folder_written((const unsigned char *)key->name, (unsigned int)key->value[REDDO2D_FOLDER_COUNT], names,
                               tree->args->out);
@@ -839,7 +839,7 @@ static unsigned int tree_change_written(TreeDelete *tree, const TreeChange *chan
         const Reddo2dAnimation *const animation = &args->skeleton_read->animations[change->place];
         lines = animation->end_line - animation->line + 1u;
         // with no text, the span of an animation that goes is its statement alone
-        for (unsigned int passed = 1u; (args->lines == NULL) && (passed < lines); passed += 1u)
+        for (unsigned int passed = 1u; (args->lines == EMBED_NULL) && (passed < lines); passed += 1u)
         {
             const StatementLine next = statement_line(args->text, args->length, to);
             to = edit_text_next(&tree->edit, &next);
@@ -883,7 +883,7 @@ static unsigned int tree_change_written(TreeDelete *tree, const TreeChange *chan
         block.length = args->length - tree->span.at;
         block.line = change->line - tree->span.line + 1u;
         block.vertices_read = &entry->to.set;
-        block.mesh_read = mesh ? &entry->to : NULL;
+        block.mesh_read = mesh ? &entry->to : EMBED_NULL;
         block.lines_out = &written;
         tree->fits = reddo2d_edit_vertices_written(&block) && tree->fits;
         mmgr_line_ch(args->out, '\n');
@@ -1030,9 +1030,9 @@ static void tree_spans_found(const TreeDelete *tree, TreeSpans *spans)
 static int tree_spans_walked(TreeDelete *tree)
 {
     const CellOwner *const owner = tree->args->owner;
-    TreeSpans spans = {.span =
-                           g_platform_guard->temporary_buf_alloc((embed_word)tree->count * sizeof(TreeSpan), owner)};
-    if (spans.span == NULL)
+    TreeSpans spans = {
+        .span = g_platform_guard->temporary_buf_alloc((embed_word)tree->count * EMBED_SIZEOF(TreeSpan), owner)};
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
@@ -1064,16 +1064,16 @@ static int tree_changes_run(TreeDelete *tree)
         return 0;
     }
     tree->changes = (TreeChange *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tree->count * sizeof(TreeChange), owner);
-    if (tree->changes == NULL)
+        (unsigned long long)tree->count * EMBED_SIZEOF(TreeChange), owner);
+    if (tree->changes == EMBED_NULL)
     {
         return 0;
     }
     tree_changed(tree);
-    const int sorted =
-        statement_sorted(tree->changes, tree->count, sizeof(TreeChange), tree_change_order, owner) != REDDO2D_NONE;
+    const int sorted = statement_sorted(tree->changes, tree->count, EMBED_SIZEOF(TreeChange), tree_change_order,
+                                        owner) != REDDO2D_NONE;
     int written = sorted;
-    if (sorted && (tree->args->lines != NULL))
+    if (sorted && (tree->args->lines != EMBED_NULL))
     {
         written = tree_spans_walked(tree);
     }
@@ -1091,7 +1091,7 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     TreeDelete tree;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tree, .val = 0, .bytes = sizeof(tree));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tree, .val = 0, .bytes = EMBED_SIZEOF(tree));
     tree.own = *args;
     tree.args = &tree.own;
     tree.edit = (Reddo2dEditCfg){.skeleton_read = skeleton,
@@ -1104,7 +1104,7 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
                                  .owner = args->owner};
     tree.fits = 1;
     // the keys of Clean Up can go with no node
-    const int keyed = (args->keys_read != NULL) && (args->nodes == 0u);
+    const int keyed = (args->keys_read != EMBED_NULL) && (args->nodes == 0u);
     if (!keyed && !tree_nodes_marked(&tree))
     {
         return 0;
@@ -1119,9 +1119,9 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
     {
         return tree_changes_run(&tree);
     }
-    tree.weights = (TreeWeights *)g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(TreeWeights),
-                                                                        args->owner);
-    if (tree.weights == NULL)
+    tree.weights = (TreeWeights *)g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)count * EMBED_SIZEOF(TreeWeights), args->owner);
+    if (tree.weights == EMBED_NULL)
     {
         return 0;
     }
@@ -1134,7 +1134,7 @@ int reddo2d_edit_tree_cleaned(const Reddo2dEditTreeCfg *args)
 {
     unsigned char *const keys =
         g_platform_guard->temporary_buf_alloc((embed_word)args->skeleton_read->count.keys + 1u, args->owner);
-    if (keys == NULL)
+    if (keys == EMBED_NULL)
     {
         return 0;
     }

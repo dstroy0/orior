@@ -56,25 +56,24 @@ ExactCountsCtx *exact_counts_open(unsigned long long total_max)
         return 0;
     }
     // the command that opens the counts closes them before it returns: cells of the temporary tier
-    ExactCountsCtx *counts = (ExactCountsCtx *)platform_cell_cleared(1ULL, sizeof(ExactCountsCtx), EXACT_COUNTS_PLACE,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    ExactCountsCtx *counts = (ExactCountsCtx *)platform_cell_cleared(1ULL, EMBED_SIZEOF(ExactCountsCtx),
+                                                                     EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
     if (counts == 0)
     {
         return 0;
     }
-    const unsigned long long limb_bytes = EXACT_COUNTS_LIMBS_MAX * sizeof(embed_u32);
+    const unsigned long long limb_bytes = EXACT_COUNTS_LIMBS_MAX * EMBED_SIZEOF(embed_u32);
     counts->total_max = total_max;
-    counts->composite = (unsigned char *)platform_cell_cleared(total_max + 1ULL, 1ULL, EXACT_COUNTS_PLACE,
-                                                               PLATFORM_TIER_TEMPORARY);
-    counts->exponent = (unsigned int *)platform_cell_cleared(total_max + 1ULL, sizeof(unsigned int),
+    counts->composite =
+        (unsigned char *)platform_cell_cleared(total_max + 1ULL, 1ULL, EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
+    counts->exponent = (unsigned int *)platform_cell_cleared(total_max + 1ULL, EMBED_SIZEOF(unsigned int),
                                                              EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
     counts->arena = (embed_u32 *)platform_cell_taken(limb_bytes, EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
-    counts->product =
-        (embed_u32 *)platform_cell_taken(2ULL * limb_bytes, EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
+    counts->product = (embed_u32 *)platform_cell_taken(2ULL * limb_bytes, EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
     counts->power = (embed_u32 *)platform_cell_taken(limb_bytes, EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
-    counts->histogram = (unsigned int *)platform_cell_cleared(EXACT_COUNTS_SPAN_MAX, sizeof(unsigned int),
+    counts->histogram = (unsigned int *)platform_cell_cleared(EXACT_COUNTS_SPAN_MAX, EMBED_SIZEOF(unsigned int),
                                                               EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
-    counts->parts = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+    counts->parts = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long),
                                                               EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((counts->composite == 0) || (counts->exponent == 0) || (counts->arena == 0) || (counts->product == 0) ||
         (counts->power == 0) || (counts->histogram == 0) || (counts->parts == 0))
@@ -118,7 +117,7 @@ static int exact_counts_merge(ExactCountsCtx *counts)
                          &counts->arena[counts->offset[high]], counts->count[high]);
     const unsigned long long used = limbs_used(counts->product, limbs);
     memor.cpy(&(MemoriaCfg){
-        .dst = &counts->arena[counts->offset[low]], .src = counts->product, .bytes = used * sizeof(embed_u32)});
+        .dst = &counts->arena[counts->offset[low]], .src = counts->product, .bytes = used * EMBED_SIZEOF(embed_u32)});
     counts->count[low] = used;
     counts->level[low] += 1u;
     counts->arena_used = counts->offset[low] + used;
@@ -198,8 +197,8 @@ static int exact_counts_power_times(ExactCountsCtx *counts, const embed_u32 *fac
     }
     limbs_ladder_product(counts->product, counts->power, counts->power_count, factor, factor_count);
     counts->power_count = limbs_used(counts->product, limbs);
-    memor.cpy(
-        &(MemoriaCfg){.dst = counts->power, .src = counts->product, .bytes = counts->power_count * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){
+        .dst = counts->power, .src = counts->product, .bytes = counts->power_count * EMBED_SIZEOF(embed_u32)});
     return 1;
 }
 
@@ -295,7 +294,7 @@ int exact_counts_laplace_bits(ExactCountsCtx *counts, const unsigned long long *
     }
     if (counts->multiplicity == 0)
     {
-        counts->multiplicity = (long long *)platform_cell_taken((counts->total_max + 2ULL) * sizeof(long long),
+        counts->multiplicity = (long long *)platform_cell_taken((counts->total_max + 2ULL) * EMBED_SIZEOF(long long),
                                                                 EXACT_COUNTS_PLACE, PLATFORM_TIER_TEMPORARY);
         if (counts->multiplicity == 0)
         {

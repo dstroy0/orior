@@ -19,15 +19,18 @@ static void bitwise_prove(BitwiseResults *results, const BitwiseProgram *program
     }
     const unsigned int in_limbs = program->in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * in_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BitwiseOracle *const oracle = (BitwiseOracle *)platform_cell_taken(
-        sizeof(BitwiseOracle), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((atoms == NULL) || (host_out == NULL) || (device_out == NULL) || (oracle == NULL))
+        EMBED_SIZEOF(BitwiseOracle), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((atoms == EMBED_NULL) || (host_out == EMBED_NULL) || (device_out == EMBED_NULL) || (oracle == EMBED_NULL))
     {
         bitwise_check(results, 0, "the lanes are allocated");
         platform_cell_released(atoms, platform_place_g_program_owner);
@@ -71,7 +74,7 @@ static void bitwise_prove(BitwiseResults *results, const BitwiseProgram *program
     bitwise_check(results, (host_ran != 0) && (device_ran != 0), "the program runs on the host and the device");
     bitwise_check(results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                             .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0,
+                             .bytes = (embed_word)lanes * out_limbs * EMBED_SIZEOF(unsigned int)) == 0,
                   "the device records equal the host's word for word");
     bitwise_check(results, lanes_equal == lanes,
                   "every lane's record equals the oracle, and its sign extends past the width");
@@ -87,7 +90,7 @@ static void bitwise_prove(BitwiseResults *results, const BitwiseProgram *program
 void bitwise_narrow(BitwiseResults *results)
 {
     BitwiseProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     bitwise_field(&program, 100u);
     bitwise_field(&program, 37u);
     bitwise_field(&program, 64u);
@@ -122,7 +125,7 @@ void bitwise_narrow(BitwiseResults *results)
 void bitwise_wide(BitwiseResults *results)
 {
     BitwiseProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     bitwise_field(&program, 1024u);
     bitwise_field(&program, 700u);
     bitwise_step(&program, ENGINE_RECORD_FIELD_SIGNED, 0u, 0u);
@@ -149,7 +152,7 @@ void bitwise_wide(BitwiseResults *results)
 void bitwise_narrowed(BitwiseResults *results)
 {
     BitwiseProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     bitwise_field(&program, 32u);
     bitwise_field(&program, 20u);
     bitwise_field(&program, 40u);
@@ -192,7 +195,7 @@ void bitwise_narrowed(BitwiseResults *results)
 void bitwise_known(BitwiseResults *results)
 {
     BitwiseProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
     bitwise_field(&program, 16u);
     bitwise_field(&program, 16u);
     bitwise_step(&program, ENGINE_RECORD_FIELD_SIGNED, 0u, 0u);
@@ -222,11 +225,13 @@ void bitwise_known(BitwiseResults *results)
         atoms[lane] = ((unsigned int)cases[lane][0] & 0xFFFFu) | (((unsigned int)cases[lane][1] & 0xFFFFu) << 16u);
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int passed = (host_out != NULL) && (device_out != NULL);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)4u * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)4u * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int passed = (host_out != EMBED_NULL) && (device_out != EMBED_NULL);
     int host_ran = 0;
     int device_ran = 0;
     if (passed != 0)
@@ -234,7 +239,7 @@ void bitwise_known(BitwiseResults *results)
         bitwise_run(&loaded, atoms, 4u, host_out, device_out, &host_ran, &device_ran);
         passed = (host_ran != 0) && (device_ran != 0) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                             .bytes = (embed_word)4u * out_limbs * sizeof(unsigned int)) == 0);
+                             .bytes = (embed_word)4u * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     }
     for (unsigned int lane = 0u; (passed != 0) && (lane < 4u); lane += 1u)
     {
@@ -267,7 +272,7 @@ void bitwise_error(BitwiseResults *results)
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         BitwiseProgram program;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
         bitwise_field(&program, 16u);
         bitwise_step(&program, ENGINE_RECORD_FIELD_SIGNED, 0u, 0u);
         bitwise_step(&program, operations[at], lefts[at], rights[at]);
@@ -283,7 +288,7 @@ void bitwise_error(BitwiseResults *results)
         }
     }
     BitwiseProgram nibble;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &nibble, .bytes = sizeof(nibble), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &nibble, .bytes = EMBED_SIZEOF(nibble), .val = 0);
     bitwise_field(&nibble, 16u);
     bitwise_step(&nibble, ENGINE_RECORD_FIELD_SIGNED, 0u, 0u);
     bitwise_step(&nibble, ENGINE_RECORD_WRAP, 0u, ENGINE_RECORD_WRAP_BITS_LEAST);

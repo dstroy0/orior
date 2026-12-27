@@ -26,7 +26,7 @@ static void cursor_put(const char *key, unsigned long long line, unsigned long l
 {
     const ViewInput put = {.type = VIEW_POSITION, .row = line, .column = col};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg);
 }
 
@@ -54,16 +54,14 @@ int program_main(int word_count, char **words)
     static const char s_key[] = "check:suggest";
     static const char s_text[] = "int alpha(void);\nint beta(void);\nint alphabet;\nint albatross(void);\nalp";
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     char grammar[NAME_MAX_LEN];
-    cli_check(
-        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = grammar, .err_msg = &why),
-        "the C grammar is read");
+    cli_check(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = grammar, .err_msg = &why),
+              "the C grammar is read");
     EditorShape shape;
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
-                         .size = sizeof(s_text) - 1ULL, .shape = &shape) &&
-                  EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key,
-                             .grammar = grammar),
+                         .size = EMBED_SIZEOF(s_text) - 1ULL, .shape = &shape) &&
+                  EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key, .grammar = grammar),
               "the text is stored and colored by the C grammar");
     document_walk();
     cli_check(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "src/words.c"),
@@ -81,11 +79,11 @@ int program_main(int word_count, char **words)
     char file[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "src/words.c", .joined = file);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
-                         .bytes = s_text, .size = sizeof(s_text) - 1ULL),
+                         .bytes = s_text, .size = EMBED_SIZEOF(s_text) - 1ULL),
               "the file is written into its tree");
     // the tree lists the files its repository tracks
     char out_text[1024];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea out = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     const char *const init[2] = {"init", "-q"};
     const char *const add[2] = {"add", "-A"};
     cli_check(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = tree, .out = &out,
@@ -105,30 +103,26 @@ int program_main(int word_count, char **words)
     servers_panels_begin(&(ServersPanelsCfg){.root = tree});
     cursor_put(s_key, 4ULL, 3ULL);
     CompletionPanel panel;
-    cli_check(!servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}),
-              "no list is before one is asked for");
+    cli_check(!servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}), "no list is before one is asked for");
     servers_panels_completion_show();
-    cli_check(servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}),
-              "Trigger Suggest forces the list open");
+    cli_check(servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}), "Trigger Suggest forces the list open");
     cli_check(servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}) && (panel.count == 2u) &&
                   (panel.rows == 2u) && (panel.line == 4ULL) && (panel.from == 0ULL) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = panel.prefix, .other = "alp", .cap = 4ULL}),
               "the words that start with the prefix answer it, the word typed left out");
     cli_check(row_reads(0u, "alpha") && row_reads(1u, "alphabet"), "the rows read the shorter label first");
     CompletionRow read = {"", 0ULL, "", "", 0ULL, 0u};
-    cli_check(servers_panels_completion_row(&(ServersPanelsCfg){.row = 0u, .out = &read}) &&
-                  (read.marked == 3u) && cellul.eq(&(CatenaFinitaCfg){.src = read.type, .other = "word", .cap = 5ULL}),
+    cli_check(servers_panels_completion_row(&(ServersPanelsCfg){.row = 0u, .out = &read}) && (read.marked == 3u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = read.type, .other = "word", .cap = 5ULL}),
               "a row marks the prefix's bytes and names its type");
-    cli_check(!servers_panels_completion_row(&(ServersPanelsCfg){.row = 2u, .out = &read}),
-              "no row is past the list");
+    cli_check(!servers_panels_completion_row(&(ServersPanelsCfg){.row = 2u, .out = &read}), "no row is past the list");
     cli_check(servers_panels_key(&(ServersPanelsCfg){.name = "Down"}) &&
                   servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}) && (panel.chosen == 1u),
               "Down moves the row chosen");
     cli_check(servers_panels_key(&(ServersPanelsCfg){.name = "Up"}) &&
                   servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}) && (panel.chosen == 0u),
               "Up moves it back");
-    cli_check(!servers_panels_key(&(ServersPanelsCfg){.name = "F9"}),
-              "a key the list has no use for is not taken");
+    cli_check(!servers_panels_key(&(ServersPanelsCfg){.name = "F9"}), "a key the list has no use for is not taken");
     // the prefix typed on: the view's text grows by the characters and the list narrows to the words that still answer
     const ViewInput typed = {.type = VIEW_TEXT, .text = "hab", .length = 3ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &typed, .err_msg = &why);
@@ -138,11 +132,9 @@ int program_main(int word_count, char **words)
                   row_reads(0u, "alphabet"),
               "the list narrows to the word the longer prefix answers");
     cli_check(servers_panels_key(&(ServersPanelsCfg){.name = "Enter"}), "Enter accepts the row chosen");
-    cli_check(!servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}),
-              "the list closes as a row is accepted");
-    TextAccepted accepted = {sizeof(s_text) - 1ULL + 5ULL, 0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_key, .each = text_accepted,
-                     .context = &accepted);
+    cli_check(!servers_panels_completion(&(ServersPanelsCfg){.panel = &panel}), "the list closes as a row is accepted");
+    TextAccepted accepted = {EMBED_SIZEOF(s_text) - 1ULL + 5ULL, 0};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_key, .each = text_accepted, .context = &accepted);
     cli_check(accepted.accepted, "the accepted word is over the prefix in the text");
     // the list opened at a word's end lists the longer words that start with it, and Escape closes it
     cursor_put(s_key, 0ULL, 9ULL);

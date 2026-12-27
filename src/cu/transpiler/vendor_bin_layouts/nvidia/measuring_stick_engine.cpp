@@ -144,7 +144,7 @@ static const struct
     {"bool", "bool", STICK_PREDICATE_BITS, 0},
 };
 
-#define STICK_TYPES ((int)(sizeof(s_types) / sizeof(s_types[0])))
+#define STICK_TYPES ((int)(EMBED_SIZEOF(s_types) / EMBED_SIZEOF(s_types[0])))
 
 // ---- the texts ----
 
@@ -213,11 +213,11 @@ static void stick_add_decimal(char *to, embed_word room, unsigned long long numb
     stick_finished(&line);
 }
 
-#define STICK_ADD(to_, from_) stick_add((to_).text, sizeof((to_).text), from_)
-#define STICK_ADD_N(to_, from_, length_) stick_add_n((to_).text, sizeof((to_).text), from_, length_)
-#define STICK_SET(to_, from_) stick_set((to_).text, sizeof((to_).text), from_)
-#define STICK_SET_N(to_, from_, length_) stick_set_n((to_).text, sizeof((to_).text), from_, length_)
-#define STICK_ADD_DECIMAL(to_, number_) stick_add_decimal((to_).text, sizeof((to_).text), number_)
+#define STICK_ADD(to_, from_) stick_add((to_).text, EMBED_SIZEOF((to_).text), from_)
+#define STICK_ADD_N(to_, from_, length_) stick_add_n((to_).text, EMBED_SIZEOF((to_).text), from_, length_)
+#define STICK_SET(to_, from_) stick_set((to_).text, EMBED_SIZEOF((to_).text), from_)
+#define STICK_SET_N(to_, from_, length_) stick_set_n((to_).text, EMBED_SIZEOF((to_).text), from_, length_)
+#define STICK_ADD_DECIMAL(to_, number_) stick_add_decimal((to_).text, EMBED_SIZEOF((to_).text), number_)
 
 // the bytes the terminated `text` holds
 static embed_word stick_length(const char *text)
@@ -263,7 +263,7 @@ static embed_word stick_place(const char *text, const char *needle, embed_word f
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[from], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = needle, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     // a found needle lies at or past its search's start
-    return (found != NULL) ? (embed_word)(found - text) : none;
+    return (found != EMBED_NULL) ? (embed_word)(found - text) : none;
 }
 
 // 1 where the terminated `text` holds the terminated `needle`
@@ -279,7 +279,7 @@ static embed_word stick_place_of(const char *text, char character, embed_word fr
     const char *const found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[from],
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)character);
     // a found byte lies at or past its search's start
-    return (found != NULL) ? (embed_word)(found - text) : none;
+    return (found != EMBED_NULL) ? (embed_word)(found - text) : none;
 }
 
 // the bytes of white space, and the bytes a name holds past its first: a character, a digit, `_` or `.`
@@ -302,8 +302,9 @@ static embed_word stick_unspaced(const char *text, embed_word cap)
 static int stick_joins(char character)
 {
     // a byte of a text read as the unsigned byte the search takes
-    return (character != '\0') && (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_name_bytes,
-                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)character) != NULL);
+    return (character != '\0') &&
+           (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_name_bytes, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .byte = (embed_u8)character) != EMBED_NULL);
 }
 
 // 1 where `character` opens a name: a character or `_`
@@ -317,7 +318,7 @@ static int stick_opens_name(char character)
 // the `length` bytes at `text` with every space, tab and line's end taken out, into `bare`
 static void stick_bare_n(const char *text, embed_word length, StickExpr *bare)
 {
-    VerbaLinea line = mmgr_line_over(bare->text, sizeof(bare->text));
+    VerbaLinea line = mmgr_line_over(bare->text, EMBED_SIZEOF(bare->text));
     embed_word at = stick_spaces(text, length);
     while (at < length)
     {
@@ -358,7 +359,7 @@ static int stick_squeezed(const char *text, embed_word length, char *squeezed, e
 static StickExpr stick_squeeze(const char *text)
 {
     StickExpr squeezed;
-    s_stick_cut |= stick_squeezed(text, stick_length(text), squeezed.text, sizeof(squeezed.text)) ? 0 : 1;
+    s_stick_cut |= stick_squeezed(text, stick_length(text), squeezed.text, EMBED_SIZEOF(squeezed.text)) ? 0 : 1;
     return squeezed;
 }
 
@@ -458,11 +459,11 @@ static int stick_precedence(const char *token)
     static const char *const s_levels[][4] = {
         {"||"},       {"&&"},     {"|"},          {"^"}, {"&"}, {"==", "!="}, {"<", "<=", ">", ">="},
         {"<<", ">>"}, {"+", "-"}, {"*", "/", "%"}};
-    for (int level = 0; level < (int)(sizeof(s_levels) / sizeof(s_levels[0])); level += 1)
+    for (int level = 0; level < (int)(EMBED_SIZEOF(s_levels) / EMBED_SIZEOF(s_levels[0])); level += 1)
     {
         for (unsigned int one = 0u; one < 4u; one += 1u)
         {
-            if ((s_levels[level][one] != NULL) && stick_same(token, s_levels[level][one]))
+            if ((s_levels[level][one] != EMBED_NULL) && stick_same(token, s_levels[level][one]))
             {
                 return level + 1;
             }
@@ -525,7 +526,8 @@ static int stick_tokens(const char *expression, StickTokens *tokens)
             at = end + stick_spaces(&expression[end], length - end);
             continue;
         }
-        for (unsigned int pair = 0u; pair < (unsigned int)(sizeof(s_pairs) / sizeof(s_pairs[0])); pair += 1u)
+        for (unsigned int pair = 0u; pair < (unsigned int)(EMBED_SIZEOF(s_pairs) / EMBED_SIZEOF(s_pairs[0]));
+             pair += 1u)
         {
             end = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &expression[at], .cap = length - at,
                              .other = s_pairs[pair], .ci = EMBED_FALSE)
@@ -563,7 +565,7 @@ static VerbaLinea *stick_trace_begun(void)
 {
     if (s_tracing == 0)
     {
-        s_trace_sink_line = mmgr_line_over(s_trace_sink, sizeof(s_trace_sink));
+        s_trace_sink_line = mmgr_line_over(s_trace_sink, EMBED_SIZEOF(s_trace_sink));
         return &s_trace_sink_line;
     }
     for (unsigned int at = 0u; at < (2u * s_trace_depth); at += 1u)
@@ -614,18 +616,18 @@ static void stick_parameter_names_read(const Ruleset *rules)
     PlatformText read;
     ruleset_text_begun(&read);
     char why[RULESET_ERROR_BYTES];
-    VerbaLinea error = mmgr_line_over(why, sizeof(why));
+    VerbaLinea error = mmgr_line_over(why, EMBED_SIZEOF(why));
     (void)ruleset_text(rules->schema, rules->path, &read, &error);
     const char *const bytes = platform_text_bytes(&read);
     // the text is at max what an embed_word counts
-    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(&read) : 0u;
+    const embed_word size = (bytes != EMBED_NULL) ? (embed_word)platform_text_size(&read) : 0u;
     embed_word at = 0u;
     while (at < size)
     {
         // a line ends at its line's end, which lies past its start, or at the text's end
         const char *const ends =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = (embed_u8)'\n');
-        const embed_word end = (ends != NULL) ? (embed_word)(ends - bytes) : size;
+        const embed_word end = (ends != EMBED_NULL) ? (embed_word)(ends - bytes) : size;
         // the words of the line, each at its first byte and its length
         const char *word[STICK_PLACEHOLDERS_MAX + 3u];
         embed_word length[STICK_PLACEHOLDERS_MAX + 3u];
@@ -707,7 +709,7 @@ static int stick_written_into(const Ruleset *rules, const char *name, const char
                               int (*taken)(void *context, const char *bank, VerbaLinea *name), char *text,
                               embed_word room)
 {
-    const RulesetNamedScratch scratch = {taken, NULL};
+    const RulesetNamedScratch scratch = {taken, EMBED_NULL};
     VerbaLinea line = mmgr_line_over(text, room);
     const int written = stick_written(rules, name, arguments, count, &scratch, &line);
     (void)mmgr_line_finish(&line);
@@ -722,7 +724,7 @@ static int stick_written_into(const Ruleset *rules, const char *name, const char
 static StickWord stick_register(const Ruleset *rules, const char *bank, unsigned int number)
 {
     StickWord name;
-    VerbaLinea line = mmgr_line_over(name.text, sizeof(name.text));
+    VerbaLinea line = mmgr_line_over(name.text, EMBED_SIZEOF(name.text));
     const int named = ruleset_register_written(rules, bank, number, &line);
     stick_finished(&line);
     name.text[0] = named ? name.text[0] : '\0';
@@ -754,8 +756,9 @@ static void stick_parameter_bits(const Ruleset *sass, unsigned int form, unsigne
         bits[parameter] = STICK_REGISTER_BITS;
     }
     static StickExpr s_text;
-    if ((count > STICK_PLACEHOLDERS_MAX) || !stick_written_into(sass, s_form_names[form], arguments, count,
-                                                                stick_scratch_are_in, s_text.text, sizeof(s_text.text)))
+    if ((count > STICK_PLACEHOLDERS_MAX) ||
+        !stick_written_into(sass, s_form_names[form], arguments, count, stick_scratch_are_in, s_text.text,
+                            EMBED_SIZEOF(s_text.text)))
     {
         return;
     }
@@ -800,8 +803,9 @@ static StickWord stick_operation_of(const Ruleset *sass, unsigned int form)
         arguments[at] = "R2";
     }
     static StickExpr s_text;
-    if ((count > STICK_PLACEHOLDERS_MAX) || !stick_written_into(sass, s_form_names[form], arguments, count,
-                                                                stick_scratch_are_in, s_text.text, sizeof(s_text.text)))
+    if ((count > STICK_PLACEHOLDERS_MAX) ||
+        !stick_written_into(sass, s_form_names[form], arguments, count, stick_scratch_are_in, s_text.text,
+                            EMBED_SIZEOF(s_text.text)))
     {
         return operation;
     }
@@ -861,11 +865,11 @@ struct StickPattern
 // The text of every form's pieces, bare, in one cell of the persistent tier taken once at the count of their bytes.
 // Each form's pieces are ranges of it. Then the patterns and their pieces, each in one cell of the persistent tier
 // taken once at its count. The engine reads them once and keeps them for every round
-static char *s_pattern_text = NULL;
+static char *s_pattern_text = EMBED_NULL;
 static StickPiece s_form_pieces[OPCODE_COUNT][STICK_PLACEHOLDERS_MAX + 1u];
-static StickPattern *s_patterns = NULL;
+static StickPattern *s_patterns = EMBED_NULL;
 static unsigned int s_pattern_count = 0u;
-static StickPiece *s_pattern_pieces = NULL;
+static StickPiece *s_pattern_pieces = EMBED_NULL;
 static unsigned int s_pattern_piece_count = 0u;
 
 // the bytes of the piece `piece`
@@ -901,7 +905,7 @@ static int stick_pattern_text_read(const Ruleset *rules)
     }
     // The process reads the text once and keeps it to the end of the run: the persistent tier
     s_pattern_text = (char *)platform_cell_taken(raw + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (s_pattern_text == NULL)
+    if (s_pattern_text == EMBED_NULL)
     {
         return 0;
     }
@@ -1179,11 +1183,11 @@ static int stick_patterns_read(const Ruleset *rules, const Ruleset *sass)
     }
     stick_patterns_made(rules, sass, 0, &patterns, &pieces);
     // The process reads the patterns once and keeps them to the end of the run: the persistent tier
-    s_patterns = (StickPattern *)platform_cell_cleared((patterns != 0u) ? patterns : 1u, sizeof(StickPattern),
+    s_patterns = (StickPattern *)platform_cell_cleared((patterns != 0u) ? patterns : 1u, EMBED_SIZEOF(StickPattern),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    s_pattern_pieces = (StickPiece *)platform_cell_cleared((pieces != 0u) ? pieces : 1u, sizeof(StickPiece),
+    s_pattern_pieces = (StickPiece *)platform_cell_cleared((pieces != 0u) ? pieces : 1u, EMBED_SIZEOF(StickPiece),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((s_patterns == NULL) || (s_pattern_pieces == NULL))
+    if ((s_patterns == EMBED_NULL) || (s_pattern_pieces == EMBED_NULL))
     {
         return 0;
     }
@@ -1576,7 +1580,7 @@ static unsigned int stick_log2(unsigned int number)
 static StickWord stick_hex(unsigned long long number)
 {
     StickWord written;
-    VerbaLinea line = mmgr_line_over(written.text, sizeof(written.text));
+    VerbaLinea line = mmgr_line_over(written.text, EMBED_SIZEOF(written.text));
     mmgr_line_put(&line, "0x");
     mmgr_line_hex(&line, number, 1u);
     stick_finished(&line);
@@ -1622,12 +1626,13 @@ static StickWord stick_constant(const char *text)
         const embed_word plus = stick_place_of(terms.text, '+', at, length);
         StickExpr term;
         STICK_SET_N(term, &terms.text[at], plus - at);
-        offset += EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = term.text, .end = NULL, .base = 0);
+        offset += EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = term.text, .end = EMBED_NULL, .base = 0);
         at = plus + 1u;
     }
-    VerbaLinea line = mmgr_line_over(written.text, sizeof(written.text));
+    VerbaLinea line = mmgr_line_over(written.text, EMBED_SIZEOF(written.text));
     mmgr_line_put(&line, "c[0x");
-    mmgr_line_hex(&line, EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = bank.text, .end = NULL, .base = 0), 1u);
+    mmgr_line_hex(&line, EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = bank.text, .end = EMBED_NULL, .base = 0),
+                  1u);
     mmgr_line_put(&line, "][0x");
     mmgr_line_hex(&line, offset, 1u);
     mmgr_line_put(&line, "]");
@@ -1644,14 +1649,14 @@ static int stick_pipe_of(const char *operation)
     static const char *const s_integer[] = {"IADD3", "LOP3",  "SHF",  "SEL",  "MOV",   "ISETP", "FSETP",
                                             "PRMT",  "IMNMX", "LEA",  "FSEL", "PLOP3", "IABS",  "FMNMX",
                                             "P2R",   "R2P",   "CS2R", "SGXT", "BMSK",  "IADD"};
-    for (unsigned int one = 0u; one < (unsigned int)(sizeof(s_fma) / sizeof(s_fma[0])); one += 1u)
+    for (unsigned int one = 0u; one < (unsigned int)(EMBED_SIZEOF(s_fma) / EMBED_SIZEOF(s_fma[0])); one += 1u)
     {
         if (stick_begins(operation, s_fma[one]))
         {
             return 2;
         }
     }
-    for (unsigned int one = 0u; one < (unsigned int)(sizeof(s_integer) / sizeof(s_integer[0])); one += 1u)
+    for (unsigned int one = 0u; one < (unsigned int)(EMBED_SIZEOF(s_integer) / EMBED_SIZEOF(s_integer[0])); one += 1u)
     {
         if (stick_begins(operation, s_integer[one]))
         {
@@ -1722,8 +1727,9 @@ static StickWord stick_pipe_choice(const char *instruction, StickExpr *writing)
     }
     if (stick_matched(&s_shifted, "SHF\\.L\\.U32 (R[0-9]+), (R[0-9]+), (0x[0-9a-f]+|[0-9]+), RZ", text.text, &found))
     {
-        const unsigned long long bits = EMBED_CALL(
-            cellul.to_ulong_in, TransfiguroCfg, .src = stick_group(&found, 3u, text.text).text, .end = NULL, .base = 0);
+        const unsigned long long bits =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = stick_group(&found, 3u, text.text).text,
+                       .end = EMBED_NULL, .base = 0);
         STICK_SET(*writing, "IMAD.SHL.U32 ");
         STICK_ADD(*writing, stick_group(&found, 1u, text.text).text);
         STICK_ADD(*writing, ", ");
@@ -1779,7 +1785,7 @@ static StickLane stick_pipe_lane(const StickLine *lines, unsigned long long coun
 static int stick_line_pattern(const char *squeezed, TablePattern *pattern)
 {
     static char s_source[4u * STICK_EXPR_BYTES];
-    VerbaLinea line = mmgr_line_over(s_source, sizeof(s_source));
+    VerbaLinea line = mmgr_line_over(s_source, EMBED_SIZEOF(s_source));
     const embed_word length = stick_length(squeezed);
     embed_word at = 0u;
     while (at < length)
@@ -1939,13 +1945,13 @@ static unsigned int s_option_top = 0u;
 // the engine
 static int s_stick_room = 0;
 
-// `count` texts taken off the top of s_texts [BORROWS], NULL where they find no room
+// `count` texts taken off the top of s_texts [BORROWS], EMBED_NULL where they find no room
 static StickExpr *stick_texts_taken(unsigned int count)
 {
     if ((s_text_top + count) > STICK_TEXTS_MAX)
     {
         s_stick_room = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     StickExpr *const texts = &s_texts[s_text_top];
     s_text_top += count;
@@ -2030,7 +2036,7 @@ static int stick_pin_order(const void *left, const void *right)
     return (one == other) ? 0 : ((one < other) ? -1 : 1);
 }
 
-// the pin of `number` among the `count` pins at `pins` in the order of their numbers [BORROWS], NULL where none
+// the pin of `number` among the `count` pins at `pins` in the order of their numbers [BORROWS], EMBED_NULL where none
 static const StickPin *stick_pin_of(const StickPin *pins, unsigned int count, unsigned int number)
 {
     unsigned int low = 0u;
@@ -2047,7 +2053,7 @@ static const StickPin *stick_pin_of(const StickPin *pins, unsigned int count, un
             high = middle;
         }
     }
-    return ((low < count) && (pins[low].number == number)) ? &pins[low] : NULL;
+    return ((low < count) && (pins[low].number == number)) ? &pins[low] : EMBED_NULL;
 }
 
 // The `count` elements of `size` bytes at `elements` put in the order of `order`, stable. The sort goes through a spare
@@ -2060,7 +2066,7 @@ static int stick_sorted(void *elements, unsigned long long count, unsigned long 
         return 1;
     }
     void *const spare = platform_cell_taken(count * size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
@@ -2072,7 +2078,7 @@ static int stick_sorted(void *elements, unsigned long long count, unsigned long 
 }
 
 // 1 where the `length` bytes at `text` at `at` are a name of the kernel, `%r` or `%w` and its number. The number goes
-// into `number`, and the end of the name into `end` where it is not NULL
+// into `number`, and the end of the name into `end` where it is not EMBED_NULL
 static int stick_name_at(const char *text, embed_word length, embed_word at, unsigned int *number, embed_word *end)
 {
     if (((at + 2u) >= length) || (text[at] != '%') || ((text[at + 1u] != 'r') && (text[at + 1u] != 'w')))
@@ -2086,9 +2092,9 @@ static int stick_name_at(const char *text, embed_word length, embed_word at, uns
         return 0;
     }
     // a name's number is far below 2^32
-    *number =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &text[at + 2u], .end = NULL, .base = 10);
-    if (end != NULL)
+    *number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &text[at + 2u], .end = EMBED_NULL,
+                                       .base = 10);
+    if (end != EMBED_NULL)
     {
         *end = at + 2u + digits;
     }
@@ -2099,7 +2105,7 @@ static int stick_name_at(const char *text, embed_word length, embed_word at, uns
 static unsigned int stick_name_number(const char *name)
 {
     unsigned int number = 0u;
-    return stick_name_at(name, stick_length(name), 0u, &number, NULL) ? number : 0xFFFFFFFFu;
+    return stick_name_at(name, stick_length(name), 0u, &number, EMBED_NULL) ? number : 0xFFFFFFFFu;
 }
 
 // The register a name takes from the free registers `bits`. A word takes the lowest free one. A wide, or a word a
@@ -2183,7 +2189,7 @@ static int stick_fixed_named(const char *line, embed_word length, const char *bi
         const char *const found =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &line[at], .cap = length - at, .other = binding,
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             return 0;
         }
@@ -2258,7 +2264,7 @@ static int stick_lines_read_back(const SassMachine *machine, const char *lines, 
     {
         const embed_word end = stick_place_of(lines, '\n', at, length);
         StickExpr line;
-        const int fits = stick_squeezed(&lines[at], end - at, line.text, sizeof(line.text));
+        const int fits = stick_squeezed(&lines[at], end - at, line.text, EMBED_SIZEOF(line.text));
         at = end + 1u;
         if (fits && ((line.text[0] == '\0') || stick_ends(line.text, ":")))
         {
@@ -2271,7 +2277,7 @@ static int stick_lines_read_back(const SassMachine *machine, const char *lines, 
         const unsigned char *const encoding = &code[16u * instruction];
         char back[STICK_EXPR_BYTES];
         if (!sass_encoding_read(machine, stick_code_word(encoding), stick_code_word(&encoding[8]), 16ULL * instruction,
-                                back, sizeof(back)) ||
+                                back, EMBED_SIZEOF(back)) ||
             !stick_line_read_back(line.text, back))
         {
             return 0;
@@ -2333,7 +2339,7 @@ struct StickKernel // NOSONAR
 
     // ---- its tables ----
 
-    // the value stored by `key` [BORROWS], NULL where the kernel stores none
+    // the value stored by `key` [BORROWS], EMBED_NULL where the kernel stores none
     StickBound *bound_of(const char *key)
     {
         const embed_word length = stick_length(key);
@@ -2345,14 +2351,14 @@ struct StickKernel // NOSONAR
                 return &bound[at];
             }
         }
-        return NULL;
+        return EMBED_NULL;
     }
 
     // `value` stored by `key`, in place of what it had before
     void bound_put(const char *key, const StickValue &value)
     {
         StickBound *const held = bound_of(key);
-        if (held != NULL)
+        if (held != EMBED_NULL)
         {
             held->value = value;
             return;
@@ -2367,7 +2373,7 @@ struct StickKernel // NOSONAR
         bound_count += 1u;
     }
 
-    // the typed expression `named` holds of `name` [BORROWS], NULL where it holds none
+    // the typed expression `named` holds of `name` [BORROWS], EMBED_NULL where it holds none
     static StickNamed *named_of(StickNamed *named, unsigned int count, const char *name)
     {
         for (unsigned int at = 0u; at < count; at += 1u)
@@ -2377,14 +2383,14 @@ struct StickKernel // NOSONAR
                 return &named[at];
             }
         }
-        return NULL;
+        return EMBED_NULL;
     }
 
     // `typed` stored by `name` in `named`, in place of what it had before
     void named_put(StickNamed *named, unsigned int *count, const char *name, const StickTyped &typed) const
     {
         StickNamed *const held = named_of(named, *count, name);
-        if (held != NULL)
+        if (held != EMBED_NULL)
         {
             held->typed = typed;
             return;
@@ -2403,7 +2409,7 @@ struct StickKernel // NOSONAR
     static void named_dropped(StickNamed *named, unsigned int *count, const char *name)
     {
         StickNamed *const held = named_of(named, *count, name);
-        if (held != NULL)
+        if (held != EMBED_NULL)
         {
             *held = named[*count - 1u];
             *count -= 1u;
@@ -2466,7 +2472,7 @@ struct StickKernel // NOSONAR
         stored->parameter |= (unsigned int)type << 24u;
     }
 
-    // the parameter of the kernel named `name` [BORROWS], NULL where it has none
+    // the parameter of the kernel named `name` [BORROWS], EMBED_NULL where it has none
     const StickParameter *parameter_of(const char *name) const
     {
         for (unsigned int at = 0u; at < parameter_count; at += 1u)
@@ -2476,7 +2482,7 @@ struct StickKernel // NOSONAR
                 return &parameter[at];
             }
         }
-        return NULL;
+        return EMBED_NULL;
     }
 
     // ---- what it stores ----
@@ -2498,7 +2504,7 @@ struct StickKernel // NOSONAR
     {
         if (question[0] == '\0')
         {
-            VerbaLinea said = mmgr_line_over(question, sizeof(question));
+            VerbaLinea said = mmgr_line_over(question, EMBED_SIZEOF(question));
             mmgr_line_put(&said, why);
             mmgr_line_put(&said, more);
             mmgr_line_put(&said, tail);
@@ -2539,10 +2545,10 @@ struct StickKernel // NOSONAR
         }
         StickExpr digits;
         STICK_SET_N(digits, &bare[before_length], length - before_length - after_length);
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long value =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits.text, .end = &end, .base = 0);
-        if ((end == NULL) || (*end != '\0') || (value > 0xFFFFFFFFULL))
+        if ((end == EMBED_NULL) || (*end != '\0') || (value > 0xFFFFFFFFULL))
         {
             return 0;
         }
@@ -2568,7 +2574,7 @@ struct StickKernel // NOSONAR
     // 1 where the kernel stores `name`
     int binds(const char *name)
     {
-        return bound_of(name) != NULL;
+        return bound_of(name) != EMBED_NULL;
     }
 
     // A fresh register of `bits`. For a predicate, it is one of the predicates. For a word or a wide, it is one that
@@ -2766,12 +2772,12 @@ struct StickKernel // NOSONAR
     int type_of(const char *name)
     {
         const StickBound *const binding = bound_of(name);
-        if ((binding != NULL) && (binding->value.type >= 0))
+        if ((binding != EMBED_NULL) && (binding->value.type >= 0))
         {
             return binding->value.type;
         }
         const StickParameter *const given = parameter_of(name);
-        if (given != NULL)
+        if (given != EMBED_NULL)
         {
             return given->type;
         }
@@ -2942,11 +2948,11 @@ struct StickKernel // NOSONAR
     StickTyped stepped(const char *name, int operation, const char *step, StickTyped *before)
     {
         const StickNamed *const is = named_of(located, located_count, name);
-        const int located_here = is != NULL;
+        const int located_here = is != EMBED_NULL;
         const StickTyped located_typed = located_here ? is->typed : stick_typed("", -1, 0);
         const int type = located_here ? located_typed.type : type_of(name);
         // a byte of the name read as the unsigned byte the class takes
-        if ((type < 0) || (named_of(flags, flag_count, name) != NULL) || operation ||
+        if ((type < 0) || (named_of(flags, flag_count, name) != EMBED_NULL) || operation ||
             (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (unsigned char)name[0]) != 0))
         {
             return refuse("a step of what stores no value of C: ", name);
@@ -3097,12 +3103,12 @@ struct StickKernel // NOSONAR
             return refuse("a call or an element nothing here types: ", shown.text);
         }
         const StickNamed *const flag = named_of(flags, flag_count, shown.text);
-        if (flag != NULL)
+        if (flag != EMBED_NULL)
         {
             return flag->typed;
         }
         const StickNamed *const is = named_of(located, located_count, shown.text);
-        if (is != NULL)
+        if (is != EMBED_NULL)
         {
             return is->typed;
         }
@@ -3115,10 +3121,10 @@ struct StickKernel // NOSONAR
     // A suffix u gives unsigned, and ll gives long long. Else it is an int where it fits one
     StickTyped number_typed(const char *token)
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long number =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = token, .end = &end, .base = 0);
-        const char *const suffix = (end == NULL) ? "" : end;
+        const char *const suffix = (end == EMBED_NULL) ? "" : end;
         const int unsigned_one =
             EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = suffix, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "u",
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_TRUE);
@@ -3146,7 +3152,7 @@ struct StickKernel // NOSONAR
     {
         const StickExpr bare = stick_bare(expression);
         const StickBound *const binding = bound_of(bare.text);
-        if (binding != NULL)
+        if (binding != EMBED_NULL)
         {
             return binding->value;
         }
@@ -3168,7 +3174,7 @@ struct StickKernel // NOSONAR
         const unsigned int place = stick_form(name);
         StickReading best = stick_reading(STICK_FORM, 0u, "", 0u, 0xFFFFFFFFu, 32u);
         if ((place == OPCODE_COUNT) ||
-            (choose(place, outputs, output_count, spans, span_count, 32u, 0, NULL, -1, &best) == 0))
+            (choose(place, outputs, output_count, spans, span_count, 32u, 0, EMBED_NULL, -1, &best) == 0))
         {
             note_question("sass.krs's ", name, " assembles with no reading of its operands");
             return 0;
@@ -3213,12 +3219,13 @@ struct StickKernel // NOSONAR
             }
             const unsigned int text_mark = s_text_top;
             StickExpr *const texts = stick_texts_taken(spans);
-            for (unsigned int span = 0u; (texts != NULL) && (span < spans); span += 1u)
+            for (unsigned int span = 0u; (texts != EMBED_NULL) && (span < spans); span += 1u)
             {
                 texts[span] = stick_span_text(bare, s_spans[mark + span]);
             }
             s_span_top = mark;
-            const int written_here = (texts != NULL) && form(s_form_names[pattern->form], NULL, 0u, texts, spans);
+            const int written_here =
+                (texts != EMBED_NULL) && form(s_form_names[pattern->form], EMBED_NULL, 0u, texts, spans);
             s_text_top = text_mark;
             return written_here;
         }
@@ -3294,7 +3301,7 @@ struct StickKernel // NOSONAR
         }
         StickExpr lines;
         if (!stick_written_into(sass, s_form_names[form], given, count + 1u, stick_scratch_are_in, lines.text,
-                                sizeof(lines.text)))
+                                EMBED_SIZEOF(lines.text)))
         {
             return first;
         }
@@ -3333,7 +3340,7 @@ struct StickKernel // NOSONAR
         const char *const given[2] = {"\x01", "\x02"};
         if ((sass->schema->forms[form].parameters != 2u) ||
             !stick_written_into(sass, s_form_names[form], given, 2u, stick_scratch_are_in, lines.text,
-                                sizeof(lines.text)))
+                                EMBED_SIZEOF(lines.text)))
         {
             return 0;
         }
@@ -3401,7 +3408,7 @@ struct StickKernel // NOSONAR
         }
         StickExpr lines;
         if (!stick_written_into(sass, s_form_names[form], given, total, stick_scratch_are_in, lines.text,
-                                sizeof(lines.text)))
+                                EMBED_SIZEOF(lines.text)))
         {
             return 0;
         }
@@ -3423,7 +3430,7 @@ struct StickKernel // NOSONAR
         unsigned char *const code =
             (unsigned char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         // a trial assembles only where each of its encodings reads back as the line written
-        const int assembled = (code != NULL) &&
+        const int assembled = (code != EMBED_NULL) &&
                               (sass_assemble_lines(machine, lines.text, SASS_CONTROL_SAFE, code, room) == line_count) &&
                               stick_lines_read_back(machine, lines.text, code, line_count);
         platform_cell_released(code, platform_place_g_program_owner);
@@ -3523,9 +3530,10 @@ struct StickKernel // NOSONAR
             {
                 StickReading child = s_options[first[at] + (unsigned int)(rest % options[at])];
                 rest /= options[at];
-                const int count_bits = (placeholder_bits != NULL) && (placeholder_bits[at] == STICK_COUNT_BITS);
-                const int fits = !((placeholder_bits != NULL) && !count_bits && (child.bits != STICK_PREDICATE_BITS) &&
-                                   (stick_register_bits(child.bits) != placeholder_bits[at]));
+                const int count_bits = (placeholder_bits != EMBED_NULL) && (placeholder_bits[at] == STICK_COUNT_BITS);
+                const int fits =
+                    !((placeholder_bits != EMBED_NULL) && !count_bits && (child.bits != STICK_PREDICATE_BITS) &&
+                      (stick_register_bits(child.bits) != placeholder_bits[at]));
                 if (!fits && binding)
                 {
                     VerbaLinea *const line = stick_trace_begun();
@@ -3636,7 +3644,7 @@ struct StickKernel // NOSONAR
         // the code keeps no reading made during the read of a join of flags with its order exchanged. The join gets
         // no second order
         int read_given = 0;
-        const StickCached *before = NULL;
+        const StickCached *before = EMBED_NULL;
         for (unsigned int at = 0u; (s_exchanging_count == 0u) && (at < s_cached_count); at += 1u)
         {
             if ((s_cached[at].in_place == in_place) && stick_same(s_cached[at].key.text, bare))
@@ -3645,7 +3653,7 @@ struct StickKernel // NOSONAR
                 break;
             }
         }
-        if (before != NULL)
+        if (before != EMBED_NULL)
         {
             read_given = before->read_given;
             *best = before->reading;
@@ -3717,7 +3725,7 @@ struct StickKernel // NOSONAR
             StickExpr *const given = stick_texts_taken(spans);
             StickExpr *const ordered = stick_texts_taken(room);
             StickExpr *const complement = stick_texts_taken(room);
-            if ((given == NULL) || (ordered == NULL) || (complement == NULL))
+            if ((given == EMBED_NULL) || (ordered == EMBED_NULL) || (complement == EMBED_NULL))
             {
                 break;
             }
@@ -3756,25 +3764,26 @@ struct StickKernel // NOSONAR
                 }
                 if (tests && folded(test.form, "complement", 0u))
                 {
-                    choose(pattern->form, NULL, 0u, complement, spans, pattern->bits, 1, pattern->placeholder_bits, -1,
-                           best);
+                    choose(pattern->form, EMBED_NULL, 0u, complement, spans, pattern->bits, 1,
+                           pattern->placeholder_bits, -1, best);
                 }
                 complemented = tests;
             }
-            choose(pattern->form, NULL, 0u, ordered, spans, pattern->bits, 1, pattern->placeholder_bits, -1, best);
+            choose(pattern->form, EMBED_NULL, 0u, ordered, spans, pattern->bits, 1, pattern->placeholder_bits, -1,
+                   best);
             // a select over a flag is the select over the flag's complement with its arms exchanged
             if (pattern->select != 0)
             {
                 const StickExpr chosen_arm = ordered[pattern->order[1]];
                 ordered[pattern->order[1]] = ordered[pattern->order[2]];
                 ordered[pattern->order[2]] = chosen_arm;
-                choose(pattern->form, NULL, 0u, ordered, spans, pattern->bits, 1, pattern->placeholder_bits,
+                choose(pattern->form, EMBED_NULL, 0u, ordered, spans, pattern->bits, 1, pattern->placeholder_bits,
                        (int)pattern->order[0], best);
             }
             if (complemented)
             {
-                choose(pattern->form, NULL, 0u, complement, spans, pattern->bits, 1, pattern->placeholder_bits, -1,
-                       best);
+                choose(pattern->form, EMBED_NULL, 0u, complement, spans, pattern->bits, 1, pattern->placeholder_bits,
+                       -1, best);
             }
             // a power of two the system folds is the shift of the multiply's stem by its log2
             const unsigned int shift = stick_shift_of(pattern->form);
@@ -3787,7 +3796,7 @@ struct StickKernel // NOSONAR
                     StickExpr shifted[2];
                     shifted[0] = given[1u - at];
                     shifted[1] = number_text(stick_log2(power));
-                    choose(shift, NULL, 0u, shifted, 2u, pattern->bits, 1, NULL, -1, best);
+                    choose(shift, EMBED_NULL, 0u, shifted, 2u, pattern->bits, 1, EMBED_NULL, -1, best);
                 }
             }
             s_text_top = text_mark;
@@ -3801,7 +3810,7 @@ struct StickKernel // NOSONAR
         best->cost = 0xFFFFFFFFu;
         unsigned int number = 0u;
         const StickBound *const binding = bound_of(bare);
-        if (binding != NULL)
+        if (binding != EMBED_NULL)
         {
             *best = stick_reading(STICK_NAME, 0u, bare, 0u, 0u, binding->value.bits);
             return 1;
@@ -3811,13 +3820,13 @@ struct StickKernel // NOSONAR
             StickExpr set;
             STICK_SET(set, "=");
             STICK_ADD(set, bare);
-            *best = (in_place != 0)                ? stick_reading(STICK_NUMBER, 0u, bare, number, 0u, 32u)
-                    : (bound_of(set.text) != NULL) ? stick_reading(STICK_NAME, 0u, set.text, 0u, 0u, 32u)
-                                                   : stick_reading(STICK_NUMBER_SET, 0u, bare, number, 1u, 32u);
+            *best = (in_place != 0)                      ? stick_reading(STICK_NUMBER, 0u, bare, number, 0u, 32u)
+                    : (bound_of(set.text) != EMBED_NULL) ? stick_reading(STICK_NAME, 0u, set.text, 0u, 0u, 32u)
+                                                         : stick_reading(STICK_NUMBER_SET, 0u, bare, number, 1u, 32u);
             return 1;
         }
         const StickParameter *const given = parameter_of(bare);
-        if (given != NULL)
+        if (given != EMBED_NULL)
         {
             const unsigned int load = stick_form((given->bits == 64u) ? "parameter_load_wide" : "parameter_load_word");
             *best = stick_reading(STICK_PARAMETER, load, bare, 0u, 1u, given->bits);
@@ -3832,10 +3841,10 @@ struct StickKernel // NOSONAR
         for (unsigned int word = 0u; word < 2u; word += 1u)
         {
             const StickBound *const pair =
-                stick_begins(bare, s_words[word]) ? bound_of(&bare[stick_length(s_words[word])]) : NULL;
-            const int low =
-                (pair != NULL) && ((pair->value.bits == STICK_PAIR_BITS) ||
-                                   ((pair->value.type >= 0) && (s_types[pair->value.type].bits > STICK_REGISTER_BITS)));
+                stick_begins(bare, s_words[word]) ? bound_of(&bare[stick_length(s_words[word])]) : EMBED_NULL;
+            const int low = (pair != EMBED_NULL) &&
+                            ((pair->value.bits == STICK_PAIR_BITS) ||
+                             ((pair->value.type >= 0) && (s_types[pair->value.type].bits > STICK_REGISTER_BITS)));
             if (low)
             {
                 StickValue low_word = stick_value(pair->value.name.text, STICK_REGISTER_BITS, (word == 1u) ? 1 : 0);
@@ -3904,7 +3913,7 @@ struct StickKernel // NOSONAR
         if (reading.leaf == STICK_NAME)
         {
             const StickBound *const binding = bound_of(reading.text.text);
-            return (binding != NULL) ? binding->value : stick_value("", 0u, 0);
+            return (binding != EMBED_NULL) ? binding->value : stick_value("", 0u, 0);
         }
         if (reading.leaf == STICK_NUMBER)
         {
@@ -4017,8 +4026,8 @@ struct StickKernel // NOSONAR
     {
         const char *const bytes = platform_text_bytes(&text);
         // a kernel's text is at max what an embed_word counts
-        *size = (bytes != NULL) ? (embed_word)platform_text_size(&text) : 0u;
-        return (bytes != NULL) ? bytes : "";
+        *size = (bytes != EMBED_NULL) ? (embed_word)platform_text_size(&text) : 0u;
+        return (bytes != EMBED_NULL) ? bytes : "";
     }
 
     // the kernel's text written anew from the `size` bytes at `bytes` of a text of the call's own
@@ -4028,7 +4037,7 @@ struct StickKernel // NOSONAR
         const unsigned long long size = platform_text_size(from);
         platform_text_reset(&text);
         // a kernel's text is at max what an embed_word counts
-        (void)mmgr_line_put_n(&text.line, (bytes != NULL) ? bytes : "", (embed_word)size);
+        (void)mmgr_line_put_n(&text.line, (bytes != EMBED_NULL) ? bytes : "", (embed_word)size);
     }
 
     // each place of the kernel's text that names `name` with no digit after it written `by` in its place
@@ -4070,10 +4079,10 @@ struct StickKernel // NOSONAR
     {
         platform_text_reset(&register_lines);
         StickClaim *const claims =
-            (StickClaim *)platform_cell_taken(((root_count != 0u) ? root_count : 1u) * sizeof(StickClaim),
+            (StickClaim *)platform_cell_taken(((root_count != 0u) ? root_count : 1u) * EMBED_SIZEOF(StickClaim),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int claim_count = 0u;
-        for (unsigned int root = 0u; (claims != NULL) && (root < root_count); root += 1u)
+        for (unsigned int root = 0u; (claims != EMBED_NULL) && (root < root_count); root += 1u)
         {
             if (roots[root].named)
             {
@@ -4084,7 +4093,7 @@ struct StickKernel // NOSONAR
                 claim_count += 1u;
             }
         }
-        (void)stick_sorted(claims, claim_count, sizeof(StickClaim), stick_claim_order);
+        (void)stick_sorted(claims, claim_count, EMBED_SIZEOF(StickClaim), stick_claim_order);
         for (unsigned int at = 0u; at < claim_count; at += 1u)
         {
             const StickRoot *const root = &roots[claims[at].root];
@@ -4104,7 +4113,8 @@ struct StickKernel // NOSONAR
         for (unsigned int fixed = 0u; fixed < sass->schema->fixed_count; fixed += 1u)
         {
             const char *const binding = sass->fixed[fixed];
-            if ((binding == NULL) || (binding[0] == '\0') || stick_same(binding, "RZ") || stick_same(binding, "PT"))
+            if ((binding == EMBED_NULL) || (binding[0] == '\0') || stick_same(binding, "RZ") ||
+                stick_same(binding, "PT"))
             {
                 continue;
             }
@@ -4169,9 +4179,9 @@ struct StickKernel // NOSONAR
         // each name's root, its register, and its first and last line, by the number the name holds
         const unsigned int root_count = next;
         StickRoot *const roots =
-            (StickRoot *)platform_cell_cleared((root_count != 0u) ? root_count : 1u, sizeof(StickRoot),
+            (StickRoot *)platform_cell_cleared((root_count != 0u) ? root_count : 1u, EMBED_SIZEOF(StickRoot),
                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (roots == NULL)
+        if (roots == EMBED_NULL)
         {
             s_stick_room = 1;
             return;
@@ -4206,10 +4216,10 @@ struct StickKernel // NOSONAR
             line_count += 1u;
         }
         line_count += ((length != 0u) && (bytes[length - 1u] != '\n')) ? 1u : 0u;
-        StickOccurrence *const named =
-            (StickOccurrence *)platform_cell_taken(((named_count != 0u) ? named_count : 1u) * sizeof(StickOccurrence),
-                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (named == NULL)
+        StickOccurrence *const named = (StickOccurrence *)platform_cell_taken(
+            ((named_count != 0u) ? named_count : 1u) * EMBED_SIZEOF(StickOccurrence), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
+        if (named == EMBED_NULL)
         {
             platform_cell_released(roots, platform_place_g_program_owner);
             s_stick_room = 1;
@@ -4227,7 +4237,7 @@ struct StickKernel // NOSONAR
                 line_end = stick_place_of(bytes, '\n', line_end + 1u, length);
             }
             unsigned int number = 0u;
-            if (!stick_name_at(bytes, length, at, &number, NULL) || (number >= root_count))
+            if (!stick_name_at(bytes, length, at, &number, EMBED_NULL) || (number >= root_count))
             {
                 continue;
             }
@@ -4244,7 +4254,7 @@ struct StickKernel // NOSONAR
         // even pair, the lowest pair that is free. The high water mark starts at the first register of the write,
         // s_stick_first. It rises only where no register under it is free
         unsigned long long free_bits[STICK_FREE_WORDS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = free_bits, .bytes = sizeof(free_bits), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = free_bits, .bytes = EMBED_SIZEOF(free_bits), .val = 0);
         unsigned int high_water = s_stick_first;
         unsigned int first = 0u;
         while (first < occurrences)
@@ -4303,9 +4313,9 @@ struct StickKernel // NOSONAR
         }
         names_written(roots, root_count);
         unsigned int *const retained_at =
-            (unsigned int *)platform_cell_cleared((line_count != 0u) ? line_count : 1u, sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((line_count != 0u) ? line_count : 1u, EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (retained_at == NULL)
+        if (retained_at == EMBED_NULL)
         {
             platform_cell_released(roots, platform_place_g_program_owner);
             s_stick_room = 1;
@@ -4324,7 +4334,7 @@ struct StickKernel // NOSONAR
         const StickWord name = stick_register(sass, "temporary", number);
         for (unsigned int fixed = 0u; fixed < sass->schema->fixed_count; fixed += 1u)
         {
-            if ((sass->fixed[fixed] != NULL) && stick_same(sass->fixed[fixed], name.text))
+            if ((sass->fixed[fixed] != EMBED_NULL) && stick_same(sass->fixed[fixed], name.text))
             {
                 return 1;
             }
@@ -4346,9 +4356,9 @@ struct StickKernel // NOSONAR
         {
             count += 1u;
         }
-        StickPin *const pins = (StickPin *)platform_cell_taken(((count != 0u) ? count : 1u) * sizeof(StickPin),
+        StickPin *const pins = (StickPin *)platform_cell_taken(((count != 0u) ? count : 1u) * EMBED_SIZEOF(StickPin),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (pins == NULL)
+        if (pins == EMBED_NULL)
         {
             s_stick_room = 1;
             return;
@@ -4361,7 +4371,7 @@ struct StickKernel // NOSONAR
             const StickExpr digits = stick_group(&walk.match, 1u, bytes);
             // a register's number is far below 2^32
             const unsigned int number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits.text,
-                                                                 .end = NULL, .base = 10);
+                                                                 .end = EMBED_NULL, .base = 10);
             if ((number >= *high_water) && fixed_numbered(number))
             {
                 pins[pin_count].number = number;
@@ -4371,7 +4381,7 @@ struct StickKernel // NOSONAR
             }
         }
         table_walk_ended(&walk);
-        (void)stick_sorted(pins, pin_count, sizeof(StickPin), stick_pin_order);
+        (void)stick_sorted(pins, pin_count, EMBED_SIZEOF(StickPin), stick_pin_order);
         unsigned int stored = 0u;
         for (unsigned int at = 0u; at < pin_count; at += 1u)
         {
@@ -4400,11 +4410,11 @@ struct StickKernel // NOSONAR
             const StickExpr digits = stick_group(&walk.match, 1u, bytes);
             // a register's number is far below 2^32
             const unsigned int number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits.text,
-                                                                 .end = NULL, .base = 10);
+                                                                 .end = EMBED_NULL, .base = 10);
             const StickPin *const pin = stick_pin_of(pins, stored, number);
             // a match lies within the text, whose bytes an embed_word counts
             (void)mmgr_line_put_n(&out.line, &bytes[last], (embed_word)whole.from - last);
-            if (pin != NULL)
+            if (pin != EMBED_NULL)
             {
                 mmgr_line_put(&out.line, "R");
                 mmgr_line_decimal(&out.line, pin->to, 1u);
@@ -4496,7 +4506,7 @@ struct StickKernel // NOSONAR
         const char *const load_given[3] = {"\x01", "\x02", "\x03"};
         StickExpr load_text;
         if (!stick_written_into(sass, "global_load_word", load_given, 3u, stick_scratch_none, load_text.text,
-                                sizeof(load_text.text)))
+                                EMBED_SIZEOF(load_text.text)))
         {
             return;
         }
@@ -4518,9 +4528,9 @@ struct StickKernel // NOSONAR
             line_count += 1u;
         }
         StickLine *const lines =
-            (StickLine *)platform_cell_taken(((line_count != 0u) ? line_count : 1u) * sizeof(StickLine),
+            (StickLine *)platform_cell_taken(((line_count != 0u) ? line_count : 1u) * EMBED_SIZEOF(StickLine),
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (lines == NULL)
+        if (lines == EMBED_NULL)
         {
             platform_text_ended(&held);
             table_pattern_ended(&load);
@@ -4544,7 +4554,7 @@ struct StickKernel // NOSONAR
             StickExpr extension_text;
             TablePattern extension;
             if (!stick_written_into(sass, extension_name.text, extension_given, 2u, stick_scratch_none,
-                                    extension_text.text, sizeof(extension_text.text)) ||
+                                    extension_text.text, EMBED_SIZEOF(extension_text.text)) ||
                 !stick_line_pattern(stick_squeeze(extension_text.text).text, &extension))
             {
                 continue;
@@ -4577,7 +4587,7 @@ struct StickKernel // NOSONAR
                     const char *const given[3] = {into.text, address.text, offset.text};
                     StickExpr written_text;
                     if (stick_written_into(sass, loader.text, given, 3u, stick_scratch_none, written_text.text,
-                                           sizeof(written_text.text)))
+                                           EMBED_SIZEOF(written_text.text)))
                     {
                         STICK_SET_N(lines[before], written_text.text,
                                     stick_place_of(written_text.text, '\n', 0u, stick_length(written_text.text)));
@@ -4618,9 +4628,9 @@ struct StickKernel // NOSONAR
             line_count += 1u;
         }
         StickLine *const squeezed =
-            (StickLine *)platform_cell_taken(((line_count != 0u) ? line_count : 1u) * sizeof(StickLine),
+            (StickLine *)platform_cell_taken(((line_count != 0u) ? line_count : 1u) * EMBED_SIZEOF(StickLine),
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (squeezed == NULL)
+        if (squeezed == EMBED_NULL)
         {
             platform_text_ended(&held);
             s_stick_room = 1;
@@ -4631,7 +4641,8 @@ struct StickKernel // NOSONAR
         {
             const embed_word end = stick_place_of(whole, '\n', at, length);
             s_stick_cut |=
-                stick_squeezed(&whole[at], end - at, squeezed[filled].text, sizeof(squeezed[filled].text)) ? 0 : 1;
+                stick_squeezed(&whole[at], end - at, squeezed[filled].text, EMBED_SIZEOF(squeezed[filled].text)) ? 0
+                                                                                                                 : 1;
             filled += 1u;
             at = end + 1u;
         }
@@ -4687,7 +4698,7 @@ static int stick_scratch_fresh(void *context, const char *bank, VerbaLinea *name
 static int stick_kernel_begun(StickKernel *kernel, const Ruleset *cu, const Ruleset *sass, const SassMachine *machine,
                               int folding, unsigned int statements, unsigned int tokens)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = kernel, .bytes = sizeof(*kernel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = kernel, .bytes = EMBED_SIZEOF(*kernel), .val = 0);
     kernel->cu = cu;
     kernel->sass = sass;
     kernel->machine = machine;
@@ -4698,24 +4709,28 @@ static int stick_kernel_begun(StickKernel *kernel, const Ruleset *cu, const Rule
     kernel->bound_room = (2u * (tokens + statements)) + 64u;
     kernel->named_room = (2u * statements) + (2u * STICK_PARAMETERS_MAX) + 16u;
     kernel->written_room = kernel->bound_room;
-    kernel->bound = (StickBound *)platform_cell_taken((unsigned long long)kernel->bound_room * sizeof(StickBound),
+    kernel->bound = (StickBound *)platform_cell_taken((unsigned long long)kernel->bound_room * EMBED_SIZEOF(StickBound),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    kernel->flags = (StickNamed *)platform_cell_taken((unsigned long long)kernel->named_room * sizeof(StickNamed),
+    kernel->flags = (StickNamed *)platform_cell_taken((unsigned long long)kernel->named_room * EMBED_SIZEOF(StickNamed),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    kernel->located = (StickNamed *)platform_cell_taken((unsigned long long)kernel->named_room * sizeof(StickNamed),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    kernel->nonnegatives = (StickWord *)platform_cell_taken((unsigned long long)kernel->named_room * sizeof(StickWord),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    kernel->ties = (StickTie *)platform_cell_taken((unsigned long long)kernel->written_room * sizeof(StickTie),
+    kernel->located =
+        (StickNamed *)platform_cell_taken((unsigned long long)kernel->named_room * EMBED_SIZEOF(StickNamed),
+                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    kernel->nonnegatives =
+        (StickWord *)platform_cell_taken((unsigned long long)kernel->named_room * EMBED_SIZEOF(StickWord),
+                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    kernel->ties = (StickTie *)platform_cell_taken((unsigned long long)kernel->written_room * EMBED_SIZEOF(StickTie),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    kernel->copies = (StickCopy *)platform_cell_taken((unsigned long long)kernel->written_room * sizeof(StickCopy),
-                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    kernel->asked = (StickAsked *)platform_cell_taken((unsigned long long)kernel->written_room * sizeof(StickAsked),
-                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    kernel->copies =
+        (StickCopy *)platform_cell_taken((unsigned long long)kernel->written_room * EMBED_SIZEOF(StickCopy),
+                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    kernel->asked =
+        (StickAsked *)platform_cell_taken((unsigned long long)kernel->written_room * EMBED_SIZEOF(StickAsked),
+                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     s_cached_count = 0u;
-    return (kernel->bound != NULL) && (kernel->flags != NULL) && (kernel->located != NULL) &&
-           (kernel->nonnegatives != NULL) && (kernel->ties != NULL) && (kernel->copies != NULL) &&
-           (kernel->asked != NULL);
+    return (kernel->bound != EMBED_NULL) && (kernel->flags != EMBED_NULL) && (kernel->located != EMBED_NULL) &&
+           (kernel->nonnegatives != EMBED_NULL) && (kernel->ties != EMBED_NULL) && (kernel->copies != EMBED_NULL) &&
+           (kernel->asked != EMBED_NULL);
 }
 
 // the kernel's cells given back, in the order opposite to their take, and its texts ended
@@ -4753,29 +4768,29 @@ struct StickSource
 
 // The stick read once: its text, its kernels and their statements, each in one cell of the persistent tier taken
 // once at its count
-static char *s_stick_text = NULL;
+static char *s_stick_text = EMBED_NULL;
 static embed_word s_stick_size = 0u;
-static StickSource *s_sources = NULL;
+static StickSource *s_sources = EMBED_NULL;
 static unsigned int s_source_count = 0u;
-static StickRange *s_statements = NULL;
+static StickRange *s_statements = EMBED_NULL;
 static unsigned int s_statement_count = 0u;
-static char *s_statement_text = NULL;
+static char *s_statement_text = EMBED_NULL;
 
-// The file at `path` read whole into a cell of `tier`, terminated, its bytes into `size`. NULL where it does not read.
-// The persistent tier holds a text the engine keeps, and the temporary tier a text the call gives back before it
+// The file at `path` read whole into a cell of `tier`, terminated, its bytes into `size`. EMBED_NULL where it does not
+// read. The persistent tier holds a text the engine keeps, and the temporary tier a text the call gives back before it
 // returns
 static char *stick_file_read(const char *path, embed_word *size, int tier)
 {
     unsigned long long bytes = 0ULL;
     char *const text = (platform_file_size(path, &bytes) != 0)
                            ? (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, tier)
-                           : NULL;
+                           : EMBED_NULL;
     unsigned long long read = 0ULL;
-    if ((text == NULL) || !platform_file_read(path, text, bytes, &read))
+    if ((text == EMBED_NULL) || !platform_file_read(path, text, bytes, &read))
     {
         platform_cell_released(text, platform_place_g_program_owner);
         *size = 0u;
-        return NULL;
+        return EMBED_NULL;
     }
     text[read] = '\0';
     // a file read whole is at max what an embed_word counts
@@ -4811,7 +4826,7 @@ static void stick_sources_made(int filling, unsigned int *sources, unsigned int 
             at = end + 1u;
             continue;
         }
-        StickSource *const source = filling ? &s_sources[*sources] : NULL;
+        StickSource *const source = filling ? &s_sources[*sources] : EMBED_NULL;
         if (filling)
         {
             STICK_SET_N(source->number, &text[at + opening], digits);
@@ -4874,7 +4889,7 @@ static void stick_sources_made(int filling, unsigned int *sources, unsigned int 
 static int stick_sources_read(const char *path)
 {
     s_stick_text = stick_file_read(path, &s_stick_size, PLATFORM_TIER_PERSISTENT);
-    if (s_stick_text == NULL)
+    if (s_stick_text == EMBED_NULL)
     {
         return 0;
     }
@@ -4883,13 +4898,13 @@ static int stick_sources_read(const char *path)
     embed_word bytes = 0u;
     stick_sources_made(0, &sources, &statements, &bytes);
     // The process reads the stick once and keeps its cells to the end of the run: the persistent tier
-    s_sources = (StickSource *)platform_cell_cleared((sources != 0u) ? sources : 1u, sizeof(StickSource),
+    s_sources = (StickSource *)platform_cell_cleared((sources != 0u) ? sources : 1u, EMBED_SIZEOF(StickSource),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    s_statements = (StickRange *)platform_cell_cleared((statements != 0u) ? statements : 1u, sizeof(StickRange),
+    s_statements = (StickRange *)platform_cell_cleared((statements != 0u) ? statements : 1u, EMBED_SIZEOF(StickRange),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     s_statement_text =
         (char *)platform_cell_taken(bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((s_sources == NULL) || (s_statements == NULL) || (s_statement_text == NULL))
+    if ((s_sources == EMBED_NULL) || (s_statements == EMBED_NULL) || (s_statement_text == EMBED_NULL))
     {
         return 0;
     }
@@ -4913,9 +4928,9 @@ struct StickListed
 
 // nvcc's listing read once: its kernels in the order of their numbers, and their instructions. Each is in one cell of
 // the persistent tier taken once at its count. The listing's text goes back once the code reads it
-static StickListed *s_listed = NULL;
+static StickListed *s_listed = EMBED_NULL;
 static unsigned int s_listed_count = 0u;
-static StickLine *s_instructions = NULL;
+static StickLine *s_instructions = EMBED_NULL;
 static unsigned int s_instruction_count = 0u;
 
 static int stick_listed_order(const void *left, const void *right)
@@ -4945,7 +4960,7 @@ static int stick_listed_instruction(const char *line, embed_word length, embed_w
     const embed_word from = close + 2u + white;
     const char *const semicolon =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &line[from], .cap = length - from, .byte = (embed_u8)';');
-    if ((white == 0u) || (semicolon == NULL))
+    if ((white == 0u) || (semicolon == EMBED_NULL))
     {
         return 0;
     }
@@ -4961,8 +4976,8 @@ static int stick_listed_instruction(const char *line, embed_word length, embed_w
         walk += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[walk], .cap = stop - walk, .other = s_white);
     }
     const embed_word past = stop + 1u;
-    if ((EMBED_CALL(memor.chr, MemoriaCfg, .src = &line[from], .bytes = end - from, .val = '\r') != NULL) ||
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = &line[past], .bytes = length - past, .val = '\r') != NULL))
+    if ((EMBED_CALL(memor.chr, MemoriaCfg, .src = &line[from], .bytes = end - from, .val = '\r') != EMBED_NULL) ||
+        (EMBED_CALL(memor.chr, MemoriaCfg, .src = &line[past], .bytes = length - past, .val = '\r') != EMBED_NULL))
     {
         return 0;
     }
@@ -5052,7 +5067,7 @@ static int stick_listing_read(const char *path)
 {
     embed_word size = 0u;
     char *const text = stick_file_read(path, &size, PLATFORM_TIER_TEMPORARY);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -5060,21 +5075,22 @@ static int stick_listing_read(const char *path)
     unsigned int instructions = 0u;
     stick_listing_made(text, size, 0, &kernels, &instructions);
     // The process reads the listing once and keeps its cells to the end of the run: the persistent tier
-    s_listed = (StickListed *)platform_cell_cleared((kernels != 0u) ? kernels : 1u, sizeof(StickListed),
+    s_listed = (StickListed *)platform_cell_cleared((kernels != 0u) ? kernels : 1u, EMBED_SIZEOF(StickListed),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    s_instructions = (StickLine *)platform_cell_cleared((instructions != 0u) ? instructions : 1u, sizeof(StickLine),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((s_listed == NULL) || (s_instructions == NULL))
+    s_instructions =
+        (StickLine *)platform_cell_cleared((instructions != 0u) ? instructions : 1u, EMBED_SIZEOF(StickLine),
+                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if ((s_listed == EMBED_NULL) || (s_instructions == EMBED_NULL))
     {
         platform_cell_released(text, platform_place_g_program_owner);
         return 0;
     }
     stick_listing_made(text, size, 1, &s_listed_count, &s_instruction_count);
     platform_cell_released(text, platform_place_g_program_owner);
-    return (s_stick_cut == 0) && stick_sorted(s_listed, s_listed_count, sizeof(StickListed), stick_listed_order);
+    return (s_stick_cut == 0) && stick_sorted(s_listed, s_listed_count, EMBED_SIZEOF(StickListed), stick_listed_order);
 }
 
-// the kernel of nvcc's listing of the number `number` [BORROWS], NULL where the listing holds none
+// the kernel of nvcc's listing of the number `number` [BORROWS], EMBED_NULL where the listing holds none
 static const StickListed *stick_listed_of(const char *number)
 {
     unsigned int low = 0u;
@@ -5091,7 +5107,7 @@ static const StickListed *stick_listed_of(const char *number)
             high = middle;
         }
     }
-    return ((low < s_listed_count) && stick_same(s_listed[low].number.text, number)) ? &s_listed[low] : NULL;
+    return ((low < s_listed_count) && stick_same(s_listed[low].number.text, number)) ? &s_listed[low] : EMBED_NULL;
 }
 
 // the operands of an instruction of nvcc's listing, its operation cut, each bare, into `operands`: their count
@@ -5246,7 +5262,7 @@ static int stick_parameters_read(const StickSource *source, StickKernel *kernel)
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (embed_u8)',');
         // a found comma lies within the parameters
-        const embed_word end = (comma != NULL) ? (embed_word)(comma - text) : length;
+        const embed_word end = (comma != EMBED_NULL) ? (embed_word)(comma - text) : length;
         StickExpr one;
         STICK_SET_N(one, &text[at], end - at);
         TableMatch found;
@@ -5466,7 +5482,7 @@ static int stick_statement_read(const StickSource *source, unsigned int at, Stic
         store[0] = address_of;
         store[1] = kernel->number_text(0u);
         store[2] = value.text;
-        return kernel->form("global_store_wide", NULL, 0u, store, 3u);
+        return kernel->form("global_store_wide", EMBED_NULL, 0u, store, 3u);
     }
     if (stick_matched(&s_declared, "(?:const )?(.+) ([A-Za-z_][A-Za-z_0-9]*) = (.+);", text.text, &found))
     {
@@ -5526,13 +5542,13 @@ static int stick_kernel_read(const StickSource *source, StickKernel *kernel)
     {
         return 0;
     }
-    (void)kernel->write("kernel_open", NULL, 0u);
+    (void)kernel->write("kernel_open", EMBED_NULL, 0u);
     // the type of the declaration of each name, which an assignment to the name converts its value to
     const unsigned int declared_room = source->statement_count + 1u;
     StickDeclared *const declared =
-        (StickDeclared *)platform_cell_taken((unsigned long long)declared_room * sizeof(StickDeclared),
+        (StickDeclared *)platform_cell_taken((unsigned long long)declared_room * EMBED_SIZEOF(StickDeclared),
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (declared == NULL)
+    if (declared == EMBED_NULL)
     {
         kernel->note_question("the pool cannot meet the kernel's declarations");
         return 0;
@@ -5561,11 +5577,11 @@ static int stick_kernel_read(const StickSource *source, StickKernel *kernel)
     platform_cell_released(declared, platform_place_g_program_owner);
     // C ends a kernel at its closing brace as a return statement does. The kernel writes the return form of the
     // ruleset there, and a kernel without that form puts its question
-    if (!read_whole || !kernel->write("return", NULL, 0u))
+    if (!read_whole || !kernel->write("return", EMBED_NULL, 0u))
     {
         return 0;
     }
-    (void)kernel->write("kernel_close", NULL, 0u);
+    (void)kernel->write("kernel_close", EMBED_NULL, 0u);
     // a load folded into its extension writes the register lines of the extension sooner. The registers go over the
     // lines that the folded text holds
     kernel->fold_loads();
@@ -5625,7 +5641,7 @@ static int stick_fold_line_order(const void *left, const void *right)
 // the lines put in the order of their texts, each once
 static void stick_fold_lines_settled(StickFoldLines *lines)
 {
-    s_stick_room |= stick_sorted(lines->line, lines->count, sizeof(StickExpr), stick_fold_line_order) ? 0 : 1;
+    s_stick_room |= stick_sorted(lines->line, lines->count, EMBED_SIZEOF(StickExpr), stick_fold_line_order) ? 0 : 1;
     unsigned int stored = 0u;
     for (unsigned int at = 0u; at < lines->count; at += 1u)
     {
@@ -5669,7 +5685,7 @@ static void stick_round(const Ruleset *cu, const Ruleset *sass, const SassMachin
         const int begun =
             stick_kernel_begun(kernel, cu, sass, machine, folding, source->statement_count, stick_tokens_of(source));
         const StickListed *const nvcc = stick_listed_of(source->number.text);
-        if (!begun || !stick_kernel_read(source, kernel) || (nvcc == NULL))
+        if (!begun || !stick_kernel_read(source, kernel) || (nvcc == EMBED_NULL))
         {
             stick_kernel_ended(kernel);
             continue;
@@ -5759,15 +5775,15 @@ static void stick_folds_write(const Ruleset *sass)
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path, .cap = length, .byte = (embed_u8)'/');
     // the path's last slash lies within it
-    const embed_word folder_length = (slash != NULL) ? (embed_word)(slash - sass->path) : 0u;
+    const embed_word folder_length = (slash != EMBED_NULL) ? (embed_word)(slash - sass->path) : 0u;
     StickExpr folder;
     STICK_SET_N(folder, sass->path, folder_length);
     StickExpr stem;
-    const char *const file = &sass->path[(slash != NULL) ? (folder_length + 1u) : 0u];
+    const char *const file = &sass->path[(slash != EMBED_NULL) ? (folder_length + 1u) : 0u];
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = stick_length(file), .byte = (embed_u8)'.');
     // the stem's dot lies within the file's name
-    STICK_SET_N(stem, file, (dot != NULL) ? (embed_word)(dot - file) : stick_length(file));
+    STICK_SET_N(stem, file, (dot != EMBED_NULL) ? (embed_word)(dot - file) : stick_length(file));
     sass_class_read(folder.text, stem.text);
     sass_pipe_read(s_machines, s_part);
     stick_fold_lines_settled(&s_openings);
@@ -5809,7 +5825,7 @@ static int stick_count_order(const void *left, const void *right)
 // the `count` counts at `counts` in their order, each once: their count
 static unsigned int stick_counts_settled(unsigned int *counts, unsigned int count)
 {
-    (void)stick_sorted(counts, count, sizeof(unsigned int), stick_count_order);
+    (void)stick_sorted(counts, count, EMBED_SIZEOF(unsigned int), stick_count_order);
     unsigned int stored = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -5829,13 +5845,15 @@ static unsigned int stick_counts_settled(unsigned int *counts, unsigned int coun
 static void stick_pipes_write(void)
 {
     StickPipeSeen *const seen = (StickPipeSeen *)platform_cell_taken(
-        ((s_instruction_count != 0u) ? s_instruction_count : 1u) * sizeof(StickPipeSeen),
+        ((s_instruction_count != 0u) ? s_instruction_count : 1u) * EMBED_SIZEOF(StickPipeSeen),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const leasts = (unsigned int *)platform_cell_taken(
-        ((2u * s_listed_count) + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const overs = (unsigned int *)platform_cell_taken(
-        ((2u * s_listed_count) + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((seen == NULL) || (leasts == NULL) || (overs == NULL))
+    unsigned int *const leasts =
+        (unsigned int *)platform_cell_taken(((2u * s_listed_count) + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const overs =
+        (unsigned int *)platform_cell_taken(((2u * s_listed_count) + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((seen == EMBED_NULL) || (leasts == EMBED_NULL) || (overs == EMBED_NULL))
     {
         platform_cell_released(overs, platform_place_g_program_owner);
         platform_cell_released(leasts, platform_place_g_program_owner);
@@ -5893,7 +5911,7 @@ static void stick_pipes_write(void)
     }
     least_count = stick_counts_settled(leasts, least_count);
     over_count = stick_counts_settled(overs, over_count);
-    (void)stick_sorted(seen, seen_count, sizeof(StickPipeSeen), stick_seen_order);
+    (void)stick_sorted(seen, seen_count, EMBED_SIZEOF(StickPipeSeen), stick_seen_order);
     sass_pipe_read(s_machines, s_part);
     unsigned int run = 0u;
     while (run < seen_count)
@@ -6007,8 +6025,8 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
         STICK_SET(trace_name, source->number.text);
         STICK_ADD(trace_name, ".trace");
         const char *const trace_bytes = platform_text_bytes(&s_trace);
-        (void)qry_member_append(trace_name.text, (trace_bytes != NULL) ? trace_bytes : "", platform_text_size(&s_trace),
-                                QRY_ORDINARY);
+        (void)qry_member_append(trace_name.text, (trace_bytes != EMBED_NULL) ? trace_bytes : "",
+                                platform_text_size(&s_trace), QRY_ORDINARY);
         platform_text_ended(&s_trace);
         s_tracing = 0;
     }
@@ -6037,14 +6055,14 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     {
         const embed_word end = stick_place_of(bytes, '\n', at, length);
         StickExpr line;
-        s_stick_cut |= stick_squeezed(&bytes[at], end - at, line.text, sizeof(line.text)) ? 0 : 1;
+        s_stick_cut |= stick_squeezed(&bytes[at], end - at, line.text, EMBED_SIZEOF(line.text)) ? 0 : 1;
         count += ((line.text[0] != '\0') && !stick_ends(line.text, ":")) ? 1u : 0u;
         at = end + 1u;
     }
     const unsigned long long room = 16ULL * count;
     unsigned char *const code = (unsigned char *)platform_cell_taken(
         (room != 0ULL) ? room : 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((code == NULL) || (sass_assemble_lines(machine, bytes, SASS_CONTROL_SAFE, code, room) != count))
+    if ((code == EMBED_NULL) || (sass_assemble_lines(machine, bytes, SASS_CONTROL_SAFE, code, room) != count))
     {
         platform_cell_released(code, platform_place_g_program_owner);
         mmgr_line_put(&table->line, name.text);
@@ -6067,15 +6085,15 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     mmgr_line_ch(&registers.line, '\n');
     const char *const register_bytes = platform_text_bytes(&kernel->register_lines);
     // the register lines are at max what an embed_word counts
-    (void)mmgr_line_put_n(&registers.line, (register_bytes != NULL) ? register_bytes : "",
+    (void)mmgr_line_put_n(&registers.line, (register_bytes != EMBED_NULL) ? register_bytes : "",
                           (embed_word)platform_text_size(&kernel->register_lines));
     STICK_SET(path, chain.text);
     STICK_ADD(path, ".registers");
     const char *const registers_bytes = platform_text_bytes(&registers);
-    unfiled +=
-        !qry_member_filed(path.text, (registers_bytes != NULL) ? registers_bytes : "", platform_text_size(&registers))
-            ? 1u
-            : 0u;
+    unfiled += !qry_member_filed(path.text, (registers_bytes != EMBED_NULL) ? registers_bytes : "",
+                                 platform_text_size(&registers))
+                   ? 1u
+                   : 0u;
     platform_text_ended(&registers);
     mmgr_line_put(&table->line, name.text);
     mmgr_line_put(&table->line, "\tanswered\t");
@@ -6097,7 +6115,7 @@ int program_main(int argc, char **argv)
     }
     // the run that gets each file that the engine leaves, and the trace of each kernel
     const QryShared *const run = qry_member_run();
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         stick_noted("measuring_stick_engine: no query writer runs to take its files: ", QRY_ENVIRONMENT,
                     " names no .qry a writer has open");
@@ -6105,14 +6123,14 @@ int program_main(int argc, char **argv)
     }
     CodeGenerator *const cu_generator = cu_target();
     SassTarget *const sass_generator = sass_target();
-    const Ruleset *const cu = (cu_generator != NULL) ? cu_generator->ruleset(1) : NULL;
-    const Ruleset *const sass = (sass_generator != NULL) ? sass_generator->ruleset(1) : NULL;
-    if ((cu == NULL) || (sass == NULL))
+    const Ruleset *const cu = (cu_generator != EMBED_NULL) ? cu_generator->ruleset(1) : EMBED_NULL;
+    const Ruleset *const sass = (sass_generator != EMBED_NULL) ? sass_generator->ruleset(1) : EMBED_NULL;
+    if ((cu == EMBED_NULL) || (sass == EMBED_NULL))
     {
         return 1;
     }
     static SassMachine s_machine;
-    s_part = (sass->part != NULL) ? sass->part : "";
+    s_part = (sass->part != EMBED_NULL) ? sass->part : "";
     if (s_part[0] == '\0')
     {
         stick_noted("sass.krs names no part, and no machine file is read", "", "");
@@ -6121,7 +6139,8 @@ int program_main(int argc, char **argv)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path,
                                          .cap = stick_length(sass->path), .byte = (embed_u8)'/');
     // the path's last slash lies within it
-    stick_set_n(s_machines, sizeof(s_machines), sass->path, (slash != NULL) ? (embed_word)(slash - sass->path) : 0u);
+    stick_set_n(s_machines, EMBED_SIZEOF(s_machines), sass->path,
+                (slash != EMBED_NULL) ? (embed_word)(slash - sass->path) : 0u);
     StickExpr machine_path;
     STICK_SET(machine_path, s_machines);
     STICK_ADD(machine_path, "/");
@@ -6165,7 +6184,7 @@ int program_main(int argc, char **argv)
     unsigned int unfiled = 0u;
     unsigned char *const kernel_answered = (unsigned char *)platform_cell_cleared(
         (s_source_count != 0u) ? s_source_count : 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (kernel_answered == NULL)
+    if (kernel_answered == EMBED_NULL)
     {
         platform_text_ended(&table);
         stick_noted("measuring_stick_engine: the pool cannot meet a mark for each kernel", "", "");
@@ -6198,7 +6217,7 @@ int program_main(int argc, char **argv)
     STICK_SET(sets_path, out);
     STICK_ADD(sets_path, "/first.tsv");
     const char *const sets_bytes = platform_text_bytes(&sets);
-    unfiled += (mmgr_line_ok(&sets.line) && (sets_bytes != NULL) &&
+    unfiled += (mmgr_line_ok(&sets.line) && (sets_bytes != EMBED_NULL) &&
                 qry_member_filed(sets_path.text, sets_bytes, platform_text_size(&sets)))
                    ? 0u
                    : 1u;
@@ -6207,7 +6226,7 @@ int program_main(int argc, char **argv)
     STICK_SET(table_path, out);
     STICK_ADD(table_path, "/engine.tsv");
     const char *const table_bytes = platform_text_bytes(&table);
-    const int filed = mmgr_line_ok(&table.line) && (table_bytes != NULL) &&
+    const int filed = mmgr_line_ok(&table.line) && (table_bytes != EMBED_NULL) &&
                       qry_member_filed(table_path.text, table_bytes, platform_text_size(&table));
     platform_text_ended(&table);
     if (!filed || (unfiled != 0u))

@@ -13,7 +13,7 @@
 #define PAGE_GLYPH_STEPS (1u << 15u)
 
 // the name of an operator of up to three bytes as one number
-#define OPERATOR_OF(first_, second_, third_)                                                                          \
+#define OPERATOR_OF(first_, second_, third_)                                                                           \
     ((unsigned int)(first_) | ((unsigned int)(second_) << 8u) | ((unsigned int)(third_) << 16u))
 
 // One content: its resources and its path, with the path's point now and first point in the units of the user. Then
@@ -55,11 +55,10 @@ static PdfValue resource_found(const PageContent *content, const char *kind, Pdf
     PdfValue key;
     PdfValue value;
     const unsigned long long length = name.end - name.at;
-    while ((name.bytes != NULL) && pdf_pair_next(&cursor, &key, &value))
+    while ((name.bytes != EMBED_NULL) && pdf_pair_next(&cursor, &key, &value))
     {
         if (((key.end - key.at) == length) &&
-            (memor.cmp(&(MemoriaCfg){
-                 .src = key.bytes + key.at, .other = name.bytes + name.at, .bytes = length}) == 0))
+            (memor.cmp(&(MemoriaCfg){.src = key.bytes + key.at, .other = name.bytes + name.at, .bytes = length}) == 0))
         {
             return pdf_resolved(document, value);
         }
@@ -98,7 +97,7 @@ static void state_set(PageContent *content, PdfValue dictionary)
     state->pen.join = (unsigned int)pdf_whole(pdf_key(document, dictionary, "LJ"), (long long)state->pen.join) & 3u;
     const PdfValue blend = pdf_key(document, dictionary, "BM");
     const PdfValue mode = (pdf_kind(blend) == PDF_TOKEN_ARRAY) ? pdf_item(document, blend, 0u) : blend;
-    static const char *const s_blends[7] = {"Normal",  "Multiply", "Screen", "Darken",
+    static const char *const s_blends[7] = {"Normal",  "Multiply",  "Screen",    "Darken",
                                             "Lighten", "HardLight", "Difference"};
     // the light of HardLight is that of the ground in Overlay, which stands for both here
     static const unsigned int s_modes[7] = {0u, 1u, 2u, 3u, 4u, 5u, 6u};
@@ -133,7 +132,7 @@ static void ink_colored(PageContent *content, PageInk *ink)
     {
         PdfDocument *const document = content->run->document;
         ink->pattern = resource_found(content, "Pattern", last);
-        if (ink->space.function.bytes != NULL)
+        if (ink->space.function.bytes != EMBED_NULL)
         {
             // a pattern with no colors of its own takes the color before its name, in the space under its own
             const PdfSpace under = pdf_space(document, content->resources, ink->space.function);
@@ -199,7 +198,7 @@ static void path_curved(PageContent *content, const float *by)
 
 static void path_closed(PageContent *content)
 {
-    pdf_path_step(&content->path, PDF_CLOSE, NULL);
+    pdf_path_step(&content->path, PDF_CLOSE, EMBED_NULL);
     content->now[0] = content->first[0];
     content->now[1] = content->first[1];
 }
@@ -245,7 +244,7 @@ static void form_run(PageContent *content, PdfValue form)
 {
     PageRun *const run = content->run;
     PdfDocument *const document = run->document;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     const unsigned int cells = document->cells;
     if ((run->depth >= PDF_DEPTH) || (pdf_stream(document, form, &bytes, &size) != PDF_STREAM_BYTES))
@@ -270,7 +269,7 @@ static void form_run(PageContent *content, PdfValue form)
         pdf_path_clipped(&run->canvas, &path, 0, &state->clip);
     }
     const PdfValue resources = pdf_key(document, form, "Resources");
-    pdf_content_run(run, (resources.bytes != NULL) ? resources : content->resources, bytes, size, content->plain);
+    pdf_content_run(run, (resources.bytes != EMBED_NULL) ? resources : content->resources, bytes, size, content->plain);
     run->states = states;
     pdf_let(document, cells);
 }
@@ -291,7 +290,7 @@ static void object_drawn(PageContent *content)
         return;
     }
     const unsigned int cells = document->cells;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     PdfImage image;
     const unsigned int read = pdf_stream(document, object, &bytes, &size);
@@ -319,7 +318,7 @@ static void inline_drawn(PageContent *content, PdfValue *cursor)
     // the pairs stand with no brackets, thus the reader gives them a dictionary of their own
     const unsigned int cells = document->cells;
     unsigned char *const pairs = pdf_taken(document, (to - from) + 6ULL);
-    if ((pairs == NULL) || (cursor->at >= cursor->end))
+    if ((pairs == EMBED_NULL) || (cursor->at >= cursor->end))
     {
         return;
     }
@@ -336,12 +335,12 @@ static void inline_drawn(PageContent *content, PdfValue *cursor)
     } while ((end < cursor->end) && !((cursor->bytes[end - 1ULL] <= ' ') &&
                                       (((end + 2ULL) >= cursor->end) || (cursor->bytes[end + 2ULL] <= ' '))));
     cursor->at = ((end + 2ULL) < cursor->end) ? end + 2ULL : cursor->end;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     PdfImage image;
-    const unsigned int read =
-        (end > data) ? pdf_decoded(document, dictionary, cursor->bytes + data, end - data, &bytes, &size)
-                     : PDF_STREAM_NONE;
+    const unsigned int read = (end > data)
+                                  ? pdf_decoded(document, dictionary, cursor->bytes + data, end - data, &bytes, &size)
+                                  : PDF_STREAM_NONE;
     if (pdf_image(document, content->resources, dictionary, bytes, size, read, &image))
     {
         image_painted(content->run, &image);
@@ -359,7 +358,7 @@ static void glyph_drawn(PageContent *content, const PdfFont *font, unsigned int 
     const PageState *const state = page_state(run);
     if (font->kind == PDF_FONT_CONTENT)
     {
-        const unsigned char *bytes = NULL;
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         PdfDocument *const document = run->document;
         const unsigned int cells = document->cells;
@@ -372,8 +371,8 @@ static void glyph_drawn(PageContent *content, const PdfFont *font, unsigned int 
         const unsigned int states = run->states;
         state_saved(run);
         pdf_matrix_joined(font->matrix, matrix, page_state(run)->matrix);
-        pdf_content_run(run, (font->resources.bytes != NULL) ? font->resources : content->resources, bytes, size,
-                    content->plain);
+        pdf_content_run(run, (font->resources.bytes != EMBED_NULL) ? font->resources : content->resources, bytes, size,
+                        content->plain);
         run->states = states;
         pdf_let(document, cells);
         return;
@@ -407,8 +406,8 @@ static void text_shown(PageContent *content, PdfValue string)
     const PdfFont *const font = page_state(run)->font;
     const unsigned int cells = document->cells;
     const unsigned long long room = string.end - string.at;
-    unsigned char *const bytes = (font != NULL) ? pdf_taken(document, room) : NULL;
-    if (bytes == NULL)
+    unsigned char *const bytes = (font != EMBED_NULL) ? pdf_taken(document, room) : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -438,7 +437,7 @@ static void text_parts_shown(PageContent *content, PdfValue array)
 {
     PdfValue cursor = pdf_walk(array);
     PdfValue value;
-    while (cursor.bytes != NULL)
+    while (cursor.bytes != EMBED_NULL)
     {
         const unsigned int kind = pdf_value_next(&cursor, 0, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -462,7 +461,7 @@ static void text_lined(PageContent *content, float x, float y)
 {
     const float moved[6] = {1.0f, 0.0f, 0.0f, 1.0f, x, y};
     pdf_matrix_joined(moved, content->line, content->line);
-    memor.cpy(&(MemoriaCfg){.dst = content->text, .src = content->line, .bytes = sizeof(content->text)});
+    memor.cpy(&(MemoriaCfg){.dst = content->text, .src = content->line, .bytes = EMBED_SIZEOF(content->text)});
 }
 
 // ---- the operators ----
@@ -471,9 +470,9 @@ static void text_lined(PageContent *content, float x, float y)
 static void dashes_set(PageContent *content)
 {
     PdfPen *const pen = &page_state(content->run)->pen;
-    pen->dashes = (content->operands == 2u) ? pdf_numbers(content->run->document, content->operand[0], pen->dash,
-                                                          PDF_DASHES / 2u)
-                                            : 0u;
+    pen->dashes = (content->operands == 2u)
+                      ? pdf_numbers(content->run->document, content->operand[0], pen->dash, PDF_DASHES / 2u)
+                      : 0u;
     pen->phase = arith_max_f32(operand_number(content, 1u), 0.0f);
     float whole = 0.0f;
     for (unsigned int dash = 0u; dash < pen->dashes; dash += 1u)
@@ -485,7 +484,7 @@ static void dashes_set(PageContent *content)
     {
         // an odd count of lengths goes round twice, thus the pen draws and rests in turn
         memor.cpy(&(MemoriaCfg){
-            .dst = pen->dash + pen->dashes, .src = pen->dash, .bytes = pen->dashes * sizeof(float)});
+            .dst = pen->dash + pen->dashes, .src = pen->dash, .bytes = pen->dashes * EMBED_SIZEOF(float)});
         pen->dashes *= 2u;
         whole *= 2.0f;
     }
@@ -538,8 +537,8 @@ static int operator_state(PageContent *content, unsigned int name)
     case OPERATOR_OF('B', 'T', 0u):
         memor.cpy(&(MemoriaCfg){.dst = content->text,
                                 .src = (float[6]){1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f},
-                                .bytes = sizeof(content->text)});
-        memor.cpy(&(MemoriaCfg){.dst = content->line, .src = content->text, .bytes = sizeof(content->line)});
+                                .bytes = EMBED_SIZEOF(content->text)});
+        memor.cpy(&(MemoriaCfg){.dst = content->line, .src = content->text, .bytes = EMBED_SIZEOF(content->line)});
         return 1;
     case OPERATOR_OF('E', 'T', 0u):
         return 1;
@@ -565,7 +564,7 @@ static int operator_state(PageContent *content, unsigned int name)
     case OPERATOR_OF('T', 'f', 0u):
         state->font = (content->operands >= 2u)
                           ? pdf_font(document, &run->fonts, resource_found(content, "Font", content->operand[0]))
-                          : NULL;
+                          : EMBED_NULL;
         state->size = number[1];
         return 1;
     case OPERATOR_OF('T', 'd', 0u):
@@ -576,8 +575,8 @@ static int operator_state(PageContent *content, unsigned int name)
         text_lined(content, number[0], number[1]);
         return 1;
     case OPERATOR_OF('T', 'm', 0u):
-        memor.cpy(&(MemoriaCfg){.dst = content->text, .src = number, .bytes = sizeof(content->text)});
-        memor.cpy(&(MemoriaCfg){.dst = content->line, .src = number, .bytes = sizeof(content->line)});
+        memor.cpy(&(MemoriaCfg){.dst = content->text, .src = number, .bytes = EMBED_SIZEOF(content->text)});
+        memor.cpy(&(MemoriaCfg){.dst = content->line, .src = number, .bytes = EMBED_SIZEOF(content->line)});
         return 1;
     case OPERATOR_OF('T', '*', 0u):
         text_lined(content, 0.0f, -state->leading);
@@ -744,16 +743,15 @@ static void operator_color(PageContent *content, unsigned int name)
 }
 
 // the content of `size` bytes of `bytes` run in the state now
-void pdf_content_run(PageRun *run, PdfValue resources, const unsigned char *bytes, unsigned long long size,
-                        int plain)
+void pdf_content_run(PageRun *run, PdfValue resources, const unsigned char *bytes, unsigned long long size, int plain)
 {
     PdfDocument *const document = run->document;
-    PageContent *const content = pdf_taken(document, sizeof(PageContent));
-    if (content == NULL)
+    PageContent *const content = pdf_taken(document, EMBED_SIZEOF(PageContent));
+    if (content == EMBED_NULL)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = content, .val = 0, .bytes = sizeof(*content)});
+    memor.set(&(MemoriaCfg){.dst = content, .val = 0, .bytes = EMBED_SIZEOF(*content)});
     content->run = run;
     content->resources = resources;
     content->plain = plain;
@@ -766,8 +764,8 @@ void pdf_content_run(PageRun *run, PdfValue resources, const unsigned char *byte
     }
     run->depth += 1u;
     float base[6];
-    memor.cpy(&(MemoriaCfg){.dst = base, .src = run->base, .bytes = sizeof(base)});
-    memor.cpy(&(MemoriaCfg){.dst = run->base, .src = page_state(run)->matrix, .bytes = sizeof(base)});
+    memor.cpy(&(MemoriaCfg){.dst = base, .src = run->base, .bytes = EMBED_SIZEOF(base)});
+    memor.cpy(&(MemoriaCfg){.dst = run->base, .src = page_state(run)->matrix, .bytes = EMBED_SIZEOF(base)});
     PdfValue cursor = {bytes, 0ULL, size};
     PdfValue value;
     for (unsigned int kind = pdf_value_next(&cursor, 0, &value); kind != PDF_TOKEN_END;
@@ -797,7 +795,7 @@ void pdf_content_run(PageRun *run, PdfValue resources, const unsigned char *byte
         }
         content->operands = 0u;
     }
-    memor.cpy(&(MemoriaCfg){.dst = run->base, .src = base, .bytes = sizeof(base)});
+    memor.cpy(&(MemoriaCfg){.dst = run->base, .src = base, .bytes = EMBED_SIZEOF(base)});
     run->depth -= 1u;
     run->states = content->least;
 }
@@ -833,7 +831,7 @@ unsigned int pdf_head(const PdfCfg *args)
     PdfDocument document;
     PdfPage page;
     unsigned int answer = pdf_opened(&document, args);
-    if (document.cell == NULL)
+    if (document.cell == EMBED_NULL)
     {
         return answer;
     }
@@ -849,7 +847,8 @@ unsigned int pdf_head(const PdfCfg *args)
         args->head->width = size[0];
         args->head->height = size[1];
         // a page that does not read takes the size of the first one
-        for (unsigned int at = 0u; (args->sizes != NULL) && (at < args->head->pages) && (at < args->sizes_most); at += 1u)
+        for (unsigned int at = 0u; (args->sizes != EMBED_NULL) && (at < args->head->pages) && (at < args->sizes_most);
+             at += 1u)
         {
             PdfPage one;
             const unsigned int cells = document.cells;
@@ -867,27 +866,27 @@ unsigned int pdf_page(const PdfCfg *args)
     PdfPage page;
     Raster *const raster = args->raster;
     unsigned int answer = pdf_opened(&document, args);
-    if (document.cell == NULL)
+    if (document.cell == EMBED_NULL)
     {
         return answer;
     }
     answer = ((answer == PDF_READ) && !pdf_page_found(&document, args->page, &page)) ? PDF_NO_PAGE : answer;
-    PageRun *const run = (answer == PDF_READ) ? pdf_taken(&document, sizeof(PageRun)) : NULL;
-    if (run != NULL)
+    PageRun *const run = (answer == PDF_READ) ? pdf_taken(&document, EMBED_SIZEOF(PageRun)) : EMBED_NULL;
+    if (run != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = run, .val = 0, .bytes = sizeof(*run)});
+        memor.set(&(MemoriaCfg){.dst = run, .val = 0, .bytes = EMBED_SIZEOF(*run)});
         run->document = &document;
         run->canvas = (PdfCanvas){.document = &document, .raster = raster};
-        run->state = pdf_taken(&document, PAGE_STATES * sizeof(PageState));
+        run->state = pdf_taken(&document, PAGE_STATES * EMBED_SIZEOF(PageState));
         const unsigned long long pixels = (unsigned long long)raster->width * raster->height;
-        memor.set(&(MemoriaCfg){.dst = raster->pixels, .val = 0xff, .bytes = pixels * sizeof(Color)});
-        const unsigned char *bytes = NULL;
+        memor.set(&(MemoriaCfg){.dst = raster->pixels, .val = 0xff, .bytes = pixels * EMBED_SIZEOF(Color)});
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
-        if ((run->state != NULL) &&
+        if ((run->state != EMBED_NULL) &&
             pdf_path_taken(&document, &run->glyph, PAGE_GLYPH_STEPS, 3ULL * PAGE_GLYPH_STEPS))
         {
             PageState *const state = run->state;
-            memor.set(&(MemoriaCfg){.dst = state, .val = 0, .bytes = sizeof(*state)});
+            memor.set(&(MemoriaCfg){.dst = state, .val = 0, .bytes = EMBED_SIZEOF(*state)});
             run->states = 1u;
             // the sides of a raster are far inside what an int represents
             state->clip = (PdfClip){0, 0, (int)raster->width, (int)raster->height, 0u};

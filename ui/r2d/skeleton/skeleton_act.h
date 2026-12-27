@@ -99,8 +99,8 @@ void skeleton_act_picker_shown(const SkeletonActCfg *args);
 // The write put into the text of the view, with the cursor still on the statement of the bone on show. The rows of the
 // tree and the properties follow the text before the next bake. 1 where the text changed
 int skeleton_act_bone_keys_put(const SkeletonActCfg *args);
-// The value `word` for the key `key_word` of each selected bone, NULL to take the key out. `drag` is the step of undo,
-// one of VIEW_DRAG_*. 1 where the text changed
+// The value `word` for the key `key_word` of each selected bone, EMBED_NULL to take the key out. `drag` is the step of
+// undo, one of VIEW_DRAG_*. 1 where the text changed
 int skeleton_act_bone_key_put(const SkeletonActCfg *args);
 // The length of each selected bone after the act `act` with the number `operand` or the steps `math`. No length is
 // below 0
@@ -168,8 +168,8 @@ typedef unsigned int (*SkeletonMeshEach)(const SkeletonActCfg *args);
 // the text did not change
 unsigned int skeleton_act_meshes_changed(const SkeletonActCfg *args, SkeletonMeshEach each);
 // The change `change` of the mesh written into the text of the view on show. `args` has the values that the change
-// takes. The change works on `mesh_read` of `args`, or on the mesh of the text where that is NULL. `drag` is the step
-// of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses.
+// takes. The change works on `mesh_read` of `args`, or on the mesh of the text where that is EMBED_NULL. `drag` is the
+// step of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses.
 //
 // Outside of the edit mode, the change goes to each mesh of the selection
 //
@@ -269,7 +269,7 @@ int skeleton_act_highlight_drawn(const SkeletonActCfg *args);
 // the pose bake open for the ghosts, begun where it is not. 1 where it is open
 int skeleton_act_ghosts_sheet_begun(const SkeletonActCfg *args);
 // The pose at the frame `frame` in the pose bake, with no slots but those of the bones of the ghosts. The frame draws
-// where `drawn` is 1, and the outlines go into `shape` where it is not NULL. 1 where the pose bake is open
+// where `drawn` is 1, and the outlines go into `shape` where it is not EMBED_NULL. 1 where the pose bake is open
 int skeleton_act_ghosts_posed(const SkeletonActCfg *args);
 // the outlines at the frame `frame` into `shape`, from the bake or from a pose. 1 where they are there
 int skeleton_act_ghosts_shaped(const SkeletonActCfg *args);
@@ -306,8 +306,8 @@ void skeleton_act_sync_found(const SkeletonActCfg *args);
 // 1 where the Graph shows a curve of the timeline `timeline` of the record at `target`, or where Sync is off
 //
 int skeleton_act_sync_kept(const SkeletonActCfg *args);
-// The attachment `at` of the selection with its drag, NULL past the last. The attachment of the cursor is one also
-// where the selection has no other thing
+// The attachment `at` of the selection with its drag, EMBED_NULL past the last. The attachment of the cursor is one
+// also where the selection has no other thing
 const Reddo2dEditDrag *skeleton_act_transforms_item(const SkeletonActCfg *args);
 // the selected bones and attachments of `skeleton` in the pose `pose` copied. An empty selection keeps the last copy
 void skeleton_act_transforms_bones_copied(const SkeletonActCfg *args);

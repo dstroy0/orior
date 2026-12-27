@@ -55,16 +55,18 @@ int tessera_self_paravirtual(void)
     // a process only about itself
     char release[256];
     PlatformFile *const kernel = platform_file_open("/proc/sys/kernel/osrelease", "r");
-    const int read = (kernel != NULL) && (platform_file_text_read(release, sizeof(release), kernel) != NULL);
-    if (kernel != NULL)
+    const int read =
+        (kernel != EMBED_NULL) && (platform_file_text_read(release, EMBED_SIZEOF(release), kernel) != EMBED_NULL);
+    if (kernel != EMBED_NULL)
     {
         platform_file_close(kernel);
     }
     return read &&
            ((EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = release, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "microsoft", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL) ||
+                        .other = "microsoft", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .ci = EMBED_FALSE) != EMBED_NULL) ||
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = release, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "WSL", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL));
+                        .other = "WSL", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL));
 #endif
 }
 
@@ -78,20 +80,20 @@ int tessera_self_measure(unsigned long long luid, unsigned long long *used)
     // the dedicated bytes of this process on the adapter: the adapter whose LUID the caller gives, or the only adapter
     // there is
     void *library = platform_library_opened("libdxcore.so");
-    library = (library != NULL) ? library : platform_library_opened("/usr/lib/wsl/lib/libdxcore.so");
-    if (library == NULL)
+    library = (library != EMBED_NULL) ? library : platform_library_opened("/usr/lib/wsl/lib/libdxcore.so");
+    if (library == EMBED_NULL)
     {
         return 0;
     }
     // the address of each symbol is the function that the library exports under that name
-    TesseraKmtEnumerate enumerate = NULL;
-    TesseraKmtQuery query = NULL;
+    TesseraKmtEnumerate enumerate = EMBED_NULL;
+    TesseraKmtQuery query = EMBED_NULL;
     *(void **)&enumerate = platform_library_symbol(library, "D3DKMTEnumAdapters2");
     *(void **)&query = platform_library_symbol(library, "D3DKMTQueryVideoMemoryInfo");
     TesseraKmtAdapter adapters[TESSERA_SELF_ADAPTERS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = adapters, .bytes = sizeof(adapters), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = adapters, .bytes = EMBED_SIZEOF(adapters), .val = 0);
     TesseraKmtAdapters listed = {TESSERA_SELF_ADAPTERS, adapters};
-    int ok = (enumerate != NULL) && (query != NULL) && (enumerate(&listed) == 0) && (listed.count != 0u);
+    int ok = (enumerate != EMBED_NULL) && (query != EMBED_NULL) && (enumerate(&listed) == 0) && (listed.count != 0u);
     int chosen = -1;
     for (unsigned int at = 0u; ok && (at < listed.count); at += 1u)
     {
@@ -106,8 +108,8 @@ int tessera_self_measure(unsigned long long luid, unsigned long long *used)
     if (ok)
     {
         TesseraKmtVideoMemory memory;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &memory, .bytes = sizeof(memory), .val = 0);
-        memory.process = NULL;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &memory, .bytes = EMBED_SIZEOF(memory), .val = 0);
+        memory.process = EMBED_NULL;
         memory.adapter = adapters[chosen].adapter;
         memory.segment_group = TESSERA_SELF_LOCAL_SEGMENTS;
         ok = query(&memory) == 0;
@@ -135,11 +137,12 @@ unsigned long long tessera_self_host_mask(void)
     unsigned long long reserved = TESSERA_SELF_RESERVED_CORES;
     char named_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *const named =
-        (platform_environment("TESSERA_HOST_RESERVED_CORES", named_text, sizeof(named_text)) != 0ULL) ? named_text
-                                                                                                      : NULL;
-    if ((named != NULL) && (named[0] != '\0'))
+        (platform_environment("TESSERA_HOST_RESERVED_CORES", named_text, EMBED_SIZEOF(named_text)) != 0ULL)
+            ? named_text
+            : EMBED_NULL;
+    if ((named != EMBED_NULL) && (named[0] != '\0'))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long value =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10);
         reserved = (*end == '\0') ? value : reserved;

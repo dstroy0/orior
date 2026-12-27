@@ -17,7 +17,7 @@ void setUp(void)
 {
     cli_unity_begun();
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
 }
 
@@ -29,11 +29,10 @@ void tearDown(void)
 static unsigned int title_at(const char *name)
 {
     unsigned int at = 0u;
-    while ((at < menu_titles()) &&
-           !cellul.eq(&(CatenaFinitaCfg){
-               .src = menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = at})}),
-               .other = name,
-               .cap = LABEL_MAX_LEN}))
+    while ((at < menu_titles()) && !cellul.eq(&(CatenaFinitaCfg){.src = menu_title_text(&(MenusCfg){
+                                                                     .menu = menu_title_menu(&(MenusCfg){.at = at})}),
+                                                                 .other = name,
+                                                                 .cap = LABEL_MAX_LEN}))
     {
         at += 1u;
     }
@@ -103,8 +102,8 @@ void test_a_row_with_items_opens_them_beside_it(void)
     for (unsigned int title = 0u; (with_items < 0) && (title < menu_titles()); title += 1u)
     {
         menus_title_open(&(MenusCfg){.at = title, .marked = 0});
-        for (unsigned int at = 0u;
-             (with_items < 0) && menus_row(&(MenusCfg){.level = 0u, .at = at, .item = &row}); at += 1u)
+        for (unsigned int at = 0u; (with_items < 0) && menus_row(&(MenusCfg){.level = 0u, .at = at, .item = &row});
+             at += 1u)
         {
             // a row's place is far inside what an int represents
             with_items = (row.list != 0u) ? (int)at : -1;
@@ -128,16 +127,14 @@ void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(v
     unsigned int view = menu_titles();
     for (unsigned int at = 0u; at < menu_titles(); at += 1u)
     {
-        const char *const title =
-            menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = at})});
+        const char *const title = menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = at})});
         view = cellul.eq(&(CatenaFinitaCfg){.src = title, .other = "View", .cap = 16ULL}) ? at : view;
     }
     TEST_ASSERT_TRUE(view < menu_titles());
     menus_title_open(&(MenusCfg){.at = view, .marked = 0});
     int tools = -1;
     CommandLineItem row;
-    for (unsigned int at = 0u; (tools < 0) && menus_row(&(MenusCfg){.level = 0u, .at = at, .item = &row});
-         at += 1u)
+    for (unsigned int at = 0u; (tools < 0) && menus_row(&(MenusCfg){.level = 0u, .at = at, .item = &row}); at += 1u)
     {
         // a row's place is far inside what an int represents
         tools = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Tool Windows", .cap = 32ULL}) ? (int)at : -1;
@@ -145,7 +142,7 @@ void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(v
     TEST_ASSERT_TRUE(tools >= 0);
     menus_answers(&(MenusOpenCfg){.fill = tool_windows_filled});
     menus_row_open(&(MenusCfg){.level = 0u, .at = (unsigned int)tools, .marked = 1});
-    menus_answers(&(MenusOpenCfg){.fill = NULL});
+    menus_answers(&(MenusOpenCfg){.fill = EMBED_NULL});
     TEST_ASSERT_EQUAL_STRING("tool-windows", s_filled);
     TEST_ASSERT_EQUAL_UINT(2u, menus_level_rows(&(MenusCfg){.level = 1}));
     TEST_ASSERT_TRUE(menus_row(&(MenusCfg){.level = 1u, .at = 1u, .item = &row}));
@@ -221,7 +218,7 @@ void test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there(v
     TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "F7", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("next-change", item.command);
     TEST_ASSERT_EQUAL_STRING("compares", item.also_needs);
-    menus_answers(&(MenusOpenCfg){.disabled = NULL});
+    menus_answers(&(MenusOpenCfg){.disabled = EMBED_NULL});
 }
 
 void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(void)
@@ -229,8 +226,8 @@ void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(vo
     CommandLineItem item;
     TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "keys", .item = &item}));
     static char s_listed_keys[LABEL_MAX_LEN];
-    VerbaLinea listed = {s_listed_keys, sizeof(s_listed_keys), 0ULL};
-    mmgr_line_put(&listed, (item.keys != NULL) ? item.keys : "");
+    VerbaLinea listed = {s_listed_keys, EMBED_SIZEOF(s_listed_keys), 0ULL};
+    mmgr_line_put(&listed, (item.keys != EMBED_NULL) ? item.keys : "");
     (void)mmgr_line_finish(&listed);
     commands_keys_own(&(MenusCfg){.command = "keys", .keys = "Ctrl+Alt+K"});
     TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "keys", .item = &item}));

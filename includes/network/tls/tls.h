@@ -25,7 +25,7 @@ typedef struct TlsPlaceCfg TlsPlaceCfg;
 typedef struct Tls Tls;
 
 // TLS opened to `host` over `socket`, which the session uses until it closes. The system checks the peer's certificate
-// where `verify` is 1. The session, or NULL with why given
+// where `verify` is 1. The session, or EMBED_NULL with why given
 Tls *tls_connect(const TlsCfg *args);
 // what came, opened, at max `capacity` bytes into `out`. Its count, or 0 where the peer closed. SOCKET_WAITED where
 // the wait ran out, and SOCKET_FAILED with why given

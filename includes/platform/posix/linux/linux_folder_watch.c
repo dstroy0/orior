@@ -38,7 +38,7 @@ static int folder_watch_waited(const FolderWatch *watch, int timeout_ms)
         return 0;
     }
     char answer[4096];
-    while (kernel_read(inotify, answer, sizeof(answer)) > 0)
+    while (kernel_read(inotify, answer, EMBED_SIZEOF(answer)) > 0)
     {
         // each read drops the events that wait, and the loop ends at the first read that finds none
     }
@@ -94,7 +94,7 @@ int folder_watch_opened(FolderWatch *watch)
 void folder_watch_stop_sent(FolderWatch *watch) // NOSONAR
 {
     const unsigned long long one = 1ULL;
-    (void)kernel_write(folder_watch_descriptor(watch->stopped), &one, sizeof(one));
+    (void)kernel_write(folder_watch_descriptor(watch->stopped), &one, EMBED_SIZEOF(one));
 }
 
 // one signature serves the implementation of each platform, and so this one keeps the type the others take

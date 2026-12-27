@@ -33,10 +33,10 @@ static unsigned int outline_region(const Reddo2dBakeCfg *args, unsigned int at, 
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const region = &skeleton->attachments[at];
     const Reddo2dBakeImage *const image =
-        ((args->images_read != NULL) && (at < args->images)) ? &args->images_read[at] : NULL;
+        ((args->images_read != EMBED_NULL) && (at < args->images)) ? &args->images_read[at] : EMBED_NULL;
     // the images of an older text can stand at other places
-    const int own = (image != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = image->name, .other = region->path,
-                                                  .cap = REDDO2D_CHAIN_BYTES);
+    const int own = (image != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = image->name,
+                                                        .other = region->path, .cap = REDDO2D_CHAIN_BYTES);
     const int wide = (region->given & (1u << REDDO2D_ATTACHMENT_WIDTH)) != 0u;
     const int tall = (region->given & (1u << REDDO2D_ATTACHMENT_HEIGHT)) != 0u;
     const double *const value = region->value;
@@ -124,8 +124,8 @@ void reddo2d_bake_outlined(const Reddo2dBakeCfg *args)
             continue;
         }
         const unsigned int at = pose->slots[slot].attachment;
-        const Reddo2dAttachment *const attachment = (at != REDDO2D_NONE) ? &skeleton->attachments[at] : NULL;
-        const int shown = (attachment != NULL) && outline_typed(attachment->type);
+        const Reddo2dAttachment *const attachment = (at != REDDO2D_NONE) ? &skeleton->attachments[at] : EMBED_NULL;
+        const int shown = (attachment != EMBED_NULL) && outline_typed(attachment->type);
         // a linked mesh has the vertices of its parent, and its outline is that of a mesh
         const int linked = shown && (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
         float *const places = args->places_out + (2u * first);

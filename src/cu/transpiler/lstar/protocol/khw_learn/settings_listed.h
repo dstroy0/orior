@@ -17,7 +17,7 @@ typedef struct
 
 _Static_assert(KHW_SETTINGS >= 2u, "KhwSettingTable: a run goes to two registers, and each must have a place");
 
-// The encodings that the stage `stage` asks of `form`. `probed_form` is the form of the probe place, or NULL. The
+// The encodings that the stage `stage` asks of `form`. `probed_form` is the form of the probe place, or EMBED_NULL. The
 // first stage of a frame form reads the fields of it
 void khw_stage_listed(const KhwAnswered *form, unsigned int stage, const KhwAnswered *probed_form,
                       KhwSettingTable *listed);

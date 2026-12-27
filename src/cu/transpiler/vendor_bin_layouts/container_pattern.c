@@ -21,7 +21,7 @@ unsigned long long container_value_read(const unsigned char *bytes, unsigned int
 // row that it lacks
 int container_places_read(const ContainerLayout *layout, Places *places)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = places, .bytes = sizeof(*places), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = places, .bytes = EMBED_SIZEOF(*places), .val = 0);
     const int read_ok =
         layout_field(layout, "header.segment_table", &places->segment_table, &places->segment_table_width) &&
         layout_field(layout, "header.section_table", &places->section_table, &places->section_table_width) &&
@@ -182,7 +182,7 @@ int container_pattern_matches(const Places *places, const unsigned char *pattern
         const unsigned long long name =
             container_value_read(&pattern[at + places->section_name], places->section_name_width);
         if ((name >= names_size) || (EMBED_CALL(memor.chr, MemoriaCfg, .src = &pattern[names_at + name],
-                                                .bytes = names_size - name, .val = '\0') == NULL))
+                                                .bytes = names_size - name, .val = '\0') == EMBED_NULL))
         {
             return 0;
         }
@@ -209,7 +209,7 @@ unsigned int container_registers_read(const ContainerLayout *layout, const unsig
     Places places;
     char named[256];
     if (!container_places_read(layout, &places) || !container_pattern_matches(&places, pattern, pattern_size) ||
-        !layout_text(layout, "section.code", part, named, sizeof(named)))
+        !layout_text(layout, "section.code", part, named, EMBED_SIZEOF(named)))
     {
         return 0u;
     }
@@ -240,7 +240,7 @@ int container_part_code(const ContainerLayout *layout, const unsigned char *patt
     Places places;
     char named[256];
     if (!container_places_read(layout, &places) || !container_pattern_matches(&places, pattern, pattern_size) ||
-        !layout_text(layout, "section.code", part, named, sizeof(named)))
+        !layout_text(layout, "section.code", part, named, EMBED_SIZEOF(named)))
     {
         return 0;
     }
@@ -272,7 +272,7 @@ unsigned int container_exits_read(const ContainerLayout *layout, const unsigned 
     Places places;
     char named[256];
     if (!container_places_read(layout, &places) || !container_pattern_matches(&places, pattern, pattern_size) ||
-        !layout_text(layout, "section.part_info", part, named, sizeof(named)))
+        !layout_text(layout, "section.part_info", part, named, EMBED_SIZEOF(named)))
     {
         return 0u;
     }
@@ -298,7 +298,7 @@ unsigned int container_exits_read(const ContainerLayout *layout, const unsigned 
         unsigned long long value_size = 0ULL;
         const unsigned char *const attribute =
             container_attribute_of(&places, &pattern[offset], size, places.attribute_exits, &value_size);
-        for (unsigned long long number = 0ULL; (attribute != NULL) && (((number + 1ULL) * 4ULL) <= value_size);
+        for (unsigned long long number = 0ULL; (attribute != EMBED_NULL) && (((number + 1ULL) * 4ULL) <= value_size);
              number += 1ULL)
         {
             if (found == room)
@@ -327,7 +327,7 @@ unsigned int container_named_sections(const ContainerLayout *layout, const unsig
     Places places;
     char code[256];
     // the section's name with no part is what every such section's name begins with
-    if (!container_places_read(layout, &places) || !layout_text(layout, key, "", code, sizeof(code)) ||
+    if (!container_places_read(layout, &places) || !layout_text(layout, key, "", code, EMBED_SIZEOF(code)) ||
         (places.header_bytes > size) ||
         !place_inside(places.section_table, places.section_table_width, places.header_bytes) ||
         !place_inside(places.section_entry, places.section_entry_width, places.header_bytes) ||
@@ -405,7 +405,8 @@ unsigned int container_section_named(const Places *places, const unsigned char *
     return found;
 }
 
-// the attribute `attribute` of these bytes, or NULL where they contain none; its value's size through `value_size`
+// the attribute `attribute` of these bytes, or EMBED_NULL where they contain none; its value's size through
+// `value_size`
 const unsigned char *container_attribute_of(const Places *places, const unsigned char *bytes, unsigned long long size,
                                             unsigned long long attribute, unsigned long long *value_size)
 {
@@ -429,5 +430,5 @@ const unsigned char *container_attribute_of(const Places *places, const unsigned
         at += places->attribute_header + retained;
     }
     *value_size = 0ULL;
-    return NULL;
+    return EMBED_NULL;
 }

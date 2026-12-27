@@ -154,7 +154,7 @@ static void order_checked(void)
                    {"max(min(5,9),-(3))", 5.0f},
                    {"1,5*2", 3.0f}};
     int same = 1;
-    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_cases) / EMBED_SIZEOF(s_cases[0])); at += 1u)
     {
         same = gives(s_cases[at].text, s_cases[at].made) && same;
     }
@@ -229,13 +229,13 @@ static void breaks_checked(void)
                                           "2\n",
                                           "\xc3\xa9"};
     int same = 1;
-    for (unsigned int at = 0u; at < (sizeof(s_texts) / sizeof(s_texts[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_texts) / EMBED_SIZEOF(s_texts[0])); at += 1u)
     {
         same = breaks(s_texts[at]) && same;
     }
     char deep[(2u * R2D_SKELETON_MATH_BYTES) + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = deep, .val = '(', .bytes = sizeof(deep) - 1u);
-    deep[sizeof(deep) - 1u] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = deep, .val = '(', .bytes = EMBED_SIZEOF(deep) - 1u);
+    deep[EMBED_SIZEOF(deep) - 1u] = '\0';
     same = breaks(deep) && same;
     deep[R2D_SKELETON_MATH_BYTES - 1u] = '\0';
     same = breaks(deep) && same;

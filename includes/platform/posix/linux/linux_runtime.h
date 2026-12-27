@@ -15,15 +15,15 @@
 typedef struct
 {
     int count;                   // The count of the words of the command line.
-    char **words;                // The words, NULL after the last [BORROWS].
-    char **environment;          // The environment, each "name=value", NULL after the last [BORROWS].
+    char **words;                // The words, EMBED_NULL after the last [BORROWS].
+    char **environment;          // The environment, each "name=value", EMBED_NULL after the last [BORROWS].
     const void *segments;        // The headers of the program of the image [BORROWS].
     unsigned long segment_count; // Their count.
     unsigned long page_bytes;    // The bytes of a page.
     unsigned long hardware_caps; // The bits of the features of the processor that the kernel gave.
     const unsigned long *vector; // The vector of the kernel, a kind and a value in each entry [BORROWS].
     const unsigned char *random; // The 16 random bytes that the kernel gave [BORROWS].
-    const void *vdso;            // The image of the kernel in the process, or NULL [BORROWS].
+    const void *vdso;            // The image of the kernel in the process, or EMBED_NULL [BORROWS].
     const void *template_bytes;  // The template of thread storage [BORROWS].
     embed_word template_file;    // Its bytes in the image, which each storage copies.
     embed_word template_memory;  // The bytes of each storage, zero past those of the image.

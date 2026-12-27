@@ -15,7 +15,7 @@
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
 static const unsigned int s_sizes[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};
-#define ICON_SIZES (sizeof(s_sizes) / sizeof(s_sizes[0]))
+#define ICON_SIZES (EMBED_SIZEOF(s_sizes) / EMBED_SIZEOF(s_sizes[0]))
 // the file's head and one image's entry, and a bitmap's header, in bytes as the format positions them
 #define ICON_HEAD 6u
 #define ICON_ENTRY 16u
@@ -64,12 +64,13 @@ static unsigned int image_bytes(unsigned int size)
 static int eye_drawn(unsigned int size)
 {
     Raster icon;
-    memor.set(&(MemoriaCfg){.dst = &icon, .val = 0, .bytes = sizeof(icon)});
+    memor.set(&(MemoriaCfg){.dst = &icon, .val = 0, .bytes = EMBED_SIZEOF(icon)});
     if (!EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &s_window, .icon = &icon, .size = size))
     {
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_pixels, .src = icon.pixels, .bytes = (embed_word)size * size * sizeof(Color)});
+    memor.cpy(
+        &(MemoriaCfg){.dst = s_pixels, .src = icon.pixels, .bytes = (embed_word)size * size * EMBED_SIZEOF(Color)});
     return 1;
 }
 
@@ -122,7 +123,7 @@ static int file_written(const IconFile *icons)
     }
     char *const cell =
         (char *)platform_cell_taken(count + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         put_line(icons->name, " could not be written");
         return 0;
@@ -180,7 +181,7 @@ int program_main(int word_count, char **words)
     s_window.palette = &s_window.palette_own.colors;
     static const IconFile s_files[] = {{"orior.ico", eye_drawn}, {"reddo.ico", prism_drawn}};
     int written = 1;
-    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_files) / EMBED_SIZEOF(s_files[0])); at += 1u)
     {
         written = file_written(&s_files[at]) && written;
     }

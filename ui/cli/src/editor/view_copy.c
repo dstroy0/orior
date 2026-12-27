@@ -90,8 +90,8 @@ EMBED_INLINE unsigned long long view_copied_units(const CliStoredText *one, Posi
         {
             (void)clipboard_units_append(
                 &(CarcerMovableCfg){.cell = one->lines.units,
-                                    .offset = (start + first) * sizeof(unsigned short),
-                                    .bytes = ((end > first) ? (end - first) : 0ULL) * sizeof(unsigned short)});
+                                    .offset = (start + first) * EMBED_SIZEOF(unsigned short),
+                                    .bytes = ((end > first) ? (end - first) : 0ULL) * EMBED_SIZEOF(unsigned short)});
         }
         if (put && (line < to.line))
         {
@@ -105,7 +105,7 @@ EMBED_INLINE int view_copied_read(const ViewCtx *args)
 {
     const CliView *const view = args->view;
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
-    if ((one == NULL) || view->paged || (one->lines.lines == 0u))
+    if ((one == EMBED_NULL) || view->paged || (one->lines.lines == 0u))
     {
         return 0;
     }
@@ -113,9 +113,9 @@ EMBED_INLINE int view_copied_read(const ViewCtx *args)
     // each selection that is not empty goes, with a line end between them
     CliViewCursor own = {view->cursor, view->anchor, 0ULL, 0};
     CliViewCursor *const ordered =
-        (view->others_count != 0u) ? EMBED_CALL(view_cursors_ordered, ViewCtx, .view = args->view) : NULL;
-    const CliViewCursor *const cursors = (ordered != NULL) ? ordered : &own;
-    const unsigned int count = (ordered != NULL) ? view->others_count + 1u : 1u;
+        (view->others_count != 0u) ? EMBED_CALL(view_cursors_ordered, ViewCtx, .view = args->view) : EMBED_NULL;
+    const CliViewCursor *const cursors = (ordered != EMBED_NULL) ? ordered : &own;
+    const unsigned int count = (ordered != EMBED_NULL) ? view->others_count + 1u : 1u;
     int lines = 1;
     for (unsigned int at = 0u; at < count; at += 1u)
     {

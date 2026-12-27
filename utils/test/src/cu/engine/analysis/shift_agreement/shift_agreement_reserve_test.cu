@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// shift_agreement_reserve_bytes against sums worked by hand from the layout. The six cells of the words and the
-// volumes, and the cells of the root and negation tables, each hold their payload rounded up to the grain of 8 bytes
-// and 16 bytes of header and owner word. The test is host arithmetic and touches no device.
+// shift_agreement_reserve_bytes against sums worked by hand from the layout. They are the six cells of the
+// words and the volumes, and the cells of the root and negation tables. Each holds its payload rounded up to the grain
+// of 8 bytes, and 16 bytes of header and owner word. The test is host arithmetic and touches no device.
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 
@@ -58,7 +58,7 @@ int program_main(int word_count, char **words)
     const unsigned int nine[9] = {1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u};
     agreement_test_check(&results, shift_agreement_reserve_bytes(0u, frame) == 0ULL, "no axes errors");
     agreement_test_check(&results, shift_agreement_reserve_bytes(9u, nine) == 0ULL, "nine axes errors");
-    agreement_test_check(&results, shift_agreement_reserve_bytes(1u, NULL) == 0ULL, "no extents errors");
+    agreement_test_check(&results, shift_agreement_reserve_bytes(1u, EMBED_NULL) == 0ULL, "no extents errors");
     agreement_test_check(&results, shift_agreement_reserve_bytes(1u, empty) == 0ULL, "an extent of 0 errors");
     agreement_test_check(&results, shift_agreement_reserve_bytes(1u, over_limit) == 0ULL, "an extent past 2^22 errors");
     agreement_test_check(&results, shift_agreement_reserve_bytes(2u, at_prime) == 0ULL,

@@ -46,9 +46,9 @@ static unsigned int pressed(R2dSkeletonChooseRead *read)
 {
     R2dSkeletonRunUse used = {.use = choose_used, .context = read, .run = &read->run, .owner = g_view_owner};
     read->list = &s_list;
-    r2d_skeleton_run_used(&(EachTextLengthCfg){.text = s_text, .length = sizeof(s_text) - 1u, .context = &used});
+    r2d_skeleton_run_used(&(EachTextLengthCfg){.text = s_text, .length = EMBED_SIZEOF(s_text) - 1u, .context = &used});
     s_made[0] = '\0';
-    if (!used.read || (read->run.cell == NULL))
+    if (!used.read || (read->run.cell == EMBED_NULL))
     {
         return 0u;
     }

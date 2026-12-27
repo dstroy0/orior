@@ -198,7 +198,7 @@ double grip_bits(Machine machine, Language language, unsigned rounds, unsigned d
 {
     // the count of each bin. The table is static for its size, and each call clears it. One call runs at a time
     static embed_u32 counts[BINS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = sizeof(counts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = EMBED_SIZEOF(counts), .val = 0);
 
     // One fixed input difference for the whole run, placed on the word a round reads first.
     const embed_u32 difference = table_draw_next(generator) | 1u;

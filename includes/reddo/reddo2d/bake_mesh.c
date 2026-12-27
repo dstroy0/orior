@@ -39,7 +39,7 @@ unsigned int bake_mesh_vertices(const Reddo2dSkeleton *skeleton, unsigned int *t
 unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if (args->art_read == NULL)
+    if (args->art_read == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -58,7 +58,7 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
         ((meshes < groups) ? meshes : groups) + ((companions < groups) ? companions : groups);
     const unsigned long long area = (unsigned long long)arith_ceil_f32(args->art_read->width) *
                                     (unsigned long long)arith_ceil_f32(args->art_read->height);
-    return 2ULL * taken * area * sizeof(Color);
+    return 2ULL * taken * area * EMBED_SIZEOF(Color);
 }
 
 // The pictures of a mesh whose image no art has: squares of two reds, and black
@@ -114,7 +114,7 @@ unsigned int bake_mesh_kinds_found(Bake *bake)
 
 unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int *box, unsigned int *place_out)
 {
-    const unsigned long long before = platform_text_size(&bake->mesh_text) / sizeof(Color);
+    const unsigned long long before = platform_text_size(&bake->mesh_text) / EMBED_SIZEOF(Color);
     const unsigned long long after = before + ((unsigned long long)box[2] * box[3]);
     if (after > 0xffffffffULL)
     {
@@ -122,7 +122,7 @@ unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int
     }
     // the place is below 2 to the 32, as the test above holds
     *place_out = (unsigned int)before;
-    const embed_word row_bytes = (embed_word)box[2] * sizeof(Color);
+    const embed_word row_bytes = (embed_word)box[2] * EMBED_SIZEOF(Color);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
         const Color *const row = raster->pixels + ((embed_word)(box[1] + y) * raster->width) + box[0];
@@ -178,7 +178,8 @@ unsigned int bake_meshes_made(Bake *bake)
         return REDDO2D_READ;
     }
     bake->mesh_pixels = bake_cell_taken(bake->args, (embed_word)bytes);
-    if ((bake->mesh_pixels == NULL) || (platform_text_read(&bake->mesh_text, 0ULL, bake->mesh_pixels, bytes) == 0))
+    if ((bake->mesh_pixels == EMBED_NULL) ||
+        (platform_text_read(&bake->mesh_text, 0ULL, bake->mesh_pixels, bytes) == 0))
     {
         return REDDO2D_NO_CELL;
     }
@@ -196,7 +197,7 @@ void reddo2d_bake_image(const Reddo2dBakeCfg *args)
 {
     const Bake *const bake = (const Bake *)args->pose_bake->cell;
     *args->image_out = (Raster){0};
-    if ((bake != NULL) && (args->attachment < bake->skeleton->count.attachments) &&
+    if ((bake != EMBED_NULL) && (args->attachment < bake->skeleton->count.attachments) &&
         bake_mesh_is(&bake->skeleton->attachments[args->attachment]))
     {
         *args->image_out = bake->regions[args->attachment].image;
@@ -205,10 +206,10 @@ void reddo2d_bake_image(const Reddo2dBakeCfg *args)
 
 void bake_meshes_ended(Bake *bake)
 {
-    if (bake->mesh_pixels != NULL)
+    if (bake->mesh_pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(bake->mesh_pixels, bake->args->owner);
-        bake->mesh_pixels = NULL;
+        bake->mesh_pixels = EMBED_NULL;
     }
     platform_text_ended(&bake->mesh_text);
 }

@@ -45,7 +45,7 @@ typedef struct
     long long reference;
 } DebugPaneEntry;
 // the bytes the console ring's entries take, the console's part of the rings block
-#define DEBUG_CONSOLE_RING_BYTES ((unsigned long long)DEBUG_CONSOLE_RING * sizeof(DebugPaneEntry))
+#define DEBUG_CONSOLE_RING_BYTES ((unsigned long long)DEBUG_CONSOLE_RING * EMBED_SIZEOF(DebugPaneEntry))
 
 // A store: its entries in a movable cell, read and written one at a time, how many, and how many the cell carries. Or,
 // for the console, its entries in one fixed cell that MMgr's ring lies over, its count the ring's segments in flight.
@@ -63,7 +63,7 @@ typedef struct
 } DebugPaneStore;
 
 // the place of the entry `at` in a store's entries cell, and no entry: an entry that the code could not put
-#define DEBUG_PANE_ENTRY_AT(at_) ((unsigned long long)(at_) * sizeof(DebugPaneEntry))
+#define DEBUG_PANE_ENTRY_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(DebugPaneEntry))
 #define DEBUG_PANE_NO_ENTRY 0xffffffffu
 
 // The pane: the stores of the frames, the variables, the console's lines as a ring, and the watches' expressions. Also

@@ -32,14 +32,15 @@ static char s_root[PATH_MAX_LEN];
 
 static char s_text[64];
 
-// git run in s_root with its words, ended by NULL. The test asserts that it ended well
+// git run in s_root with its words, ended by EMBED_NULL. The test asserts that it ended well
 static void git_run_result(const char *const *words)
 {
     RunResult *const run_result = run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = s_root,
-                                        .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg),
+                                        .settings = EMBED_NULL, .count = 0u, .run_result = run_result,
+                                        .err_msg = &err_msg),
                              words[1]);
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, run_result->code, words[1]);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -48,12 +49,12 @@ static void git_run_result(const char *const *words)
 // a repository `name` at s_root with one commit of a.txt, a commit here not signed whatever the machine's configuration
 static void repository_created(const char *name)
 {
-    static const char *const s_setup[6][7] = {{"git", "init", "-q", "-b", "main", NULL},
-                                              {"git", "config", "user.name", "t", NULL},
-                                              {"git", "config", "user.email", "t@t", NULL},
-                                              {"git", "config", "commit.gpgsign", "false", NULL},
-                                              {"git", "add", ".", NULL},
-                                              {"git", "commit", "-q", "-m", "first", NULL}};
+    static const char *const s_setup[6][7] = {{"git", "init", "-q", "-b", "main", EMBED_NULL},
+                                              {"git", "config", "user.name", "t", EMBED_NULL},
+                                              {"git", "config", "user.email", "t@t", EMBED_NULL},
+                                              {"git", "config", "commit.gpgsign", "false", EMBED_NULL},
+                                              {"git", "add", ".", EMBED_NULL},
+                                              {"git", "commit", "-q", "-m", "first", EMBED_NULL}};
     cli_unity_folder(name, s_root);
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
@@ -68,8 +69,8 @@ static void repository_created(const char *name)
 // each ended by a 0
 static int command_run_result(const char *command, const char *const *args, unsigned int count)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, EMBED_SIZEOF(s_err_buf), 0ULL};
     const int run_result =
         EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = s_root, .command = command,
                    .request = args, .count = count, .out = &out, .err_msg = &err_msg);
@@ -83,7 +84,7 @@ static const char *file_text(const char *root, const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
     s_text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
     return s_text;
 }
@@ -91,9 +92,9 @@ static const char *file_text(const char *root, const char *name)
 // whether the listed branches name `text`
 static int branches_contain(const char *text)
 {
-    TEST_ASSERT_TRUE(command_run_result("branches", NULL, 0u));
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != NULL;
+    TEST_ASSERT_TRUE(command_run_result("branches", EMBED_NULL, 0u));
+    return cellul.find(&(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) !=
+           EMBED_NULL;
 }
 
 // a repository with the branch side one commit past main, on main. Its id goes in `commit`, which holds 64 bytes
@@ -101,15 +102,15 @@ static void side_created(char *commit)
 {
     static const char *const s_side[1] = {"side"};
     static const char *const s_main[1] = {"main"};
-    static const char *const s_add[4] = {"git", "add", ".", NULL};
-    static const char *const s_commit[6] = {"git", "commit", "-q", "-m", "on the side", NULL};
+    static const char *const s_add[4] = {"git", "add", ".", EMBED_NULL};
+    static const char *const s_commit[6] = {"git", "commit", "-q", "-m", "on the side", EMBED_NULL};
     repository_created("at_terminal_unmerged");
     (void)command_run_result("new-branch", s_side, 1u);
     cli_unity_file(s_root, "b.txt", "side\n");
     git_run_result(s_add);
     git_run_result(s_commit);
     (void)command_run_result("branch-checkout", s_main, 1u);
-    TEST_ASSERT_TRUE(command_run_result("cherry-pick", NULL, 0u));
+    TEST_ASSERT_TRUE(command_run_result("cherry-pick", EMBED_NULL, 0u));
     commit[0] = '\0';
     for (unsigned int at = 0u; (at + 1u < 64u) && (s_out[at] > ' '); at += 1u)
     {
@@ -142,7 +143,7 @@ void test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_wi
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "update-snapshots"));
     repository_created("at_terminal_no_build");
-    TEST_ASSERT_FALSE(command_run_result("update-snapshots", NULL, 0u));
+    TEST_ASSERT_FALSE(command_run_result("update-snapshots", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("No Maven or Gradle build here: a pom.xml, a build.gradle or a build.gradle.kts",
                              s_err_buf);
 }
@@ -157,14 +158,14 @@ void test_the_windows_own_commands_do_not_run_at_the_terminal(void)
 void test_word_wrap_reports_it_runs_in_a_window(void)
 {
     repository_created("at_terminal_refused");
-    TEST_ASSERT_FALSE(command_run_result("word-wrap", NULL, 0u));
+    TEST_ASSERT_FALSE(command_run_result("word-wrap", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("word-wrap runs in a window", s_err_buf);
 }
 
 void test_branch_checkout_reports_it_needs_a_branch(void)
 {
     repository_created("at_terminal_refused");
-    TEST_ASSERT_FALSE(command_run_result("branch-checkout", NULL, 0u));
+    TEST_ASSERT_FALSE(command_run_result("branch-checkout", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("branch-checkout takes a branch", s_err_buf);
 }
 
@@ -201,10 +202,10 @@ void test_a_branch_is_deleted(void)
 
 void test_a_git_command_with_no_tree_open_is_refused(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = NULL,
-                                 .command = "branches", .request = NULL, .count = 0u, .out = &out,
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, EMBED_SIZEOF(s_err_buf), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = EMBED_NULL,
+                                 .command = "branches", .request = EMBED_NULL, .count = 0u, .out = &out,
                                  .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), s_err_buf);
@@ -225,7 +226,7 @@ void test_a_stash_is_listing(void)
     repository_created("at_terminal_stash");
     cli_unity_file(s_root, "a.txt", "two\n");
     (void)command_run_result("stash", s_append, 2u);
-    TEST_ASSERT_TRUE(command_run_result("view-stash", NULL, 0u));
+    TEST_ASSERT_TRUE(command_run_result("view-stash", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "stash@{0}", .cap = POOL_BYTES}));
 }
 
@@ -238,7 +239,7 @@ void test_a_stash_popped_restores_the_change_and_leaves_the_list(void)
     (void)command_run_result("stash", s_append, 2u);
     (void)command_run_result("stash-pop", s_stash, 1u);
     TEST_ASSERT_EQUAL_STRING("two\n", file_text(s_root, "a.txt"));
-    TEST_ASSERT_TRUE(command_run_result("view-stash", NULL, 0u));
+    TEST_ASSERT_TRUE(command_run_result("view-stash", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_out);
 }
 
@@ -259,8 +260,7 @@ void test_a_test_run_with_none_failed_reports_its_counts(void)
     repository_created("at_terminal_tests");
     cli_unity_file(s_root, "test_good.py", s_test_good);
     TEST_ASSERT_TRUE(command_run_result("test-run", s_good, 1u));
-    TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "1 passed, 0 failed", .cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "1 passed, 0 failed", .cap = POOL_BYTES}));
 }
 
 void test_a_test_run_that_run_result_no_test_fails(void)

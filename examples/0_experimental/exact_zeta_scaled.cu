@@ -171,7 +171,7 @@ typedef struct ScaledStageTag
 static unsigned int scaled_step(ScaledProgram *program, EngineRecordOperation operation, unsigned int left,
                                 unsigned int right, unsigned int member)
 {
-    if (program->steps != NULL)
+    if (program->steps != EMBED_NULL)
     {
         if (program->count >= program->room)
         {
@@ -209,7 +209,7 @@ static unsigned int scaled_read(ScaledProgram *program, unsigned int field)
 // a field of member 1's record, `bits` wide at `offset`, an output of the stage before
 static unsigned int scaled_member_field(ScaledProgram *program, unsigned int bits, unsigned int offset)
 {
-    if (program->field_bits != NULL)
+    if (program->field_bits != EMBED_NULL)
     {
         if (program->field_count >= program->field_room)
         {
@@ -242,7 +242,7 @@ static unsigned int scaled_output_field(ScaledProgram *program, const ScaledStag
 
 static void scaled_output(ScaledStage *stage, const char *name, unsigned int step, long long exponent)
 {
-    if (stage->outputs != NULL)
+    if (stage->outputs != EMBED_NULL)
     {
         if (stage->output_count >= stage->output_room)
         {
@@ -256,8 +256,8 @@ static void scaled_output(ScaledStage *stage, const char *name, unsigned int ste
     stage->output_count += 1u;
 }
 
-// a cell of `count` elements of `size` bytes, cleared, on the temporary tier where `ephemeral` is 1. NULL where the
-// pool cannot meet it
+// a cell of `count` elements of `size` bytes, cleared, on the temporary tier where `ephemeral` is 1. EMBED_NULL where
+// the pool cannot meet it
 static void *scaled_cleared(unsigned long long count, unsigned long long size, int ephemeral)
 {
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, ephemeral);
@@ -266,7 +266,7 @@ static void *scaled_cleared(unsigned long long count, unsigned long long size, i
 // a cell given back, where there is one
 static void scaled_released(void *cell)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         platform_cell_released(cell, platform_place_g_program_owner);
     }
@@ -276,7 +276,7 @@ static void scaled_released(void *cell)
 static void scaled_check(SimResults *job, int passed, const char *front, const char *name, const char *back)
 {
     char text[SCALED_CHECK_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, front);
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, back);
@@ -293,10 +293,10 @@ static void scaled_program_released(ScaledStage *stage)
     scaled_released(stage->outputs);
     scaled_released((void *)stage->names);
     scaled_released(stage->exponents);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
-    stage->outputs = NULL;
-    stage->names = NULL;
-    stage->exponents = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
+    stage->outputs = EMBED_NULL;
+    stage->names = EMBED_NULL;
+    stage->exponents = EMBED_NULL;
     stage->output_count = 0u;
     stage->output_room = 0u;
 }
@@ -313,14 +313,15 @@ template <typename Build> static int scaled_built(ScaledStage *stage, Build buil
     program->room = program->count;
     program->field_room = program->field_count;
     stage->output_room = stage->output_count;
-    program->steps = (EngineRecordStep *)scaled_cleared(program->room, sizeof(EngineRecordStep), 0);
-    program->field_bits = (unsigned int *)scaled_cleared(program->field_room, sizeof(unsigned int), 0);
-    program->field_offset = (unsigned int *)scaled_cleared(program->field_room, sizeof(unsigned int), 0);
-    stage->outputs = (unsigned int *)scaled_cleared(stage->output_room, sizeof(unsigned int), 0);
-    stage->names = (const char **)scaled_cleared(stage->output_room, sizeof(const char *), 0);
-    stage->exponents = (long long *)scaled_cleared(stage->output_room, sizeof(long long), 0);
-    const int taken = (program->steps != NULL) && (program->field_bits != NULL) && (program->field_offset != NULL) &&
-                      (stage->outputs != NULL) && (stage->names != NULL) && (stage->exponents != NULL);
+    program->steps = (EngineRecordStep *)scaled_cleared(program->room, EMBED_SIZEOF(EngineRecordStep), 0);
+    program->field_bits = (unsigned int *)scaled_cleared(program->field_room, EMBED_SIZEOF(unsigned int), 0);
+    program->field_offset = (unsigned int *)scaled_cleared(program->field_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->outputs = (unsigned int *)scaled_cleared(stage->output_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->names = (const char **)scaled_cleared(stage->output_room, EMBED_SIZEOF(const char *), 0);
+    stage->exponents = (long long *)scaled_cleared(stage->output_room, EMBED_SIZEOF(long long), 0);
+    const int taken = (program->steps != EMBED_NULL) && (program->field_bits != EMBED_NULL) &&
+                      (program->field_offset != EMBED_NULL) && (stage->outputs != EMBED_NULL) &&
+                      (stage->names != EMBED_NULL) && (stage->exponents != EMBED_NULL);
     program->count = 0u;
     program->field_count = 0u;
     program->shared_bits = 0u;
@@ -1039,8 +1040,8 @@ static void scaled_put(unsigned int *record, unsigned int offset, unsigned int b
 static void scaled_words_taken(unsigned int **cell, unsigned long long *held, unsigned long long count)
 {
     scaled_released(*cell);
-    *cell = (count != 0ULL) ? (unsigned int *)scaled_cleared(count, sizeof(unsigned int), 1) : NULL;
-    *held = (*cell != NULL) ? count : 0ULL;
+    *cell = (count != 0ULL) ? (unsigned int *)scaled_cleared(count, EMBED_SIZEOF(unsigned int), 1) : EMBED_NULL;
+    *held = (*cell != EMBED_NULL) ? count : 0ULL;
 }
 
 // the shared record a copy of `count` words
@@ -1050,7 +1051,7 @@ static void scaled_shared_copied(ScaledStage *stage, const unsigned int *words, 
     if (stage->shared_count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stage->shared, .src = words,
-                   .bytes = stage->shared_count * sizeof(unsigned int));
+                   .bytes = stage->shared_count * EMBED_SIZEOF(unsigned int));
     }
 }
 
@@ -1062,7 +1063,7 @@ static void scaled_index_taken(ScaledStage *stage, unsigned long long count)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the index of ");
             mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
             mmgr_line_put(&error_line, " words of the ");
@@ -1136,35 +1137,35 @@ static void scaled_pole_records(ScaledStage *stage, const ScaledWide &first, con
 static void scaled_open_stage(ScaledStage *stage, const char *name)
 {
     stage->name = name;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->program, .bytes = sizeof(stage->program), .val = 0);
-    stage->outputs = NULL;
-    stage->names = NULL;
-    stage->exponents = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->program, .bytes = EMBED_SIZEOF(stage->program), .val = 0);
+    stage->outputs = EMBED_NULL;
+    stage->names = EMBED_NULL;
+    stage->exponents = EMBED_NULL;
     stage->output_count = 0u;
     stage->output_room = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->key, .bytes = sizeof(stage->key), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->layout, .bytes = sizeof(stage->layout), .val = 0);
-    stage->record = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->key, .bytes = EMBED_SIZEOF(stage->key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->layout, .bytes = EMBED_SIZEOF(stage->layout), .val = 0);
+    stage->record = EMBED_NULL;
     stage->same = 0;
-    stage->shared = NULL;
+    stage->shared = EMBED_NULL;
     stage->shared_count = 0ULL;
-    stage->records = NULL;
+    stage->records = EMBED_NULL;
     stage->record_count = 0ULL;
     stage->shared_limbs = 0u;
-    stage->before_stage = NULL;
-    stage->before_table = NULL;
+    stage->before_stage = EMBED_NULL;
+    stage->before_table = EMBED_NULL;
     stage->before_limbs = 0u;
-    stage->also_stage = NULL;
-    stage->also_table = NULL;
+    stage->also_stage = EMBED_NULL;
+    stage->also_table = EMBED_NULL;
     stage->also_limbs = 0u;
-    stage->index = NULL;
+    stage->index = EMBED_NULL;
     stage->index_count = 0ULL;
     stage->group = 0ULL;
     stage->summed_count = 0u;
     for (unsigned int at = 0u; at < SCALED_SUMMED; at += 1u)
     {
         stage->sum_limbs[at] = 0u;
-        stage->sums[at] = NULL;
+        stage->sums[at] = EMBED_NULL;
         stage->sum_count[at] = 0ULL;
     }
     stage->sums_same = 1;
@@ -1173,8 +1174,8 @@ static void scaled_open_stage(ScaledStage *stage, const char *name)
 // the members a stage's program reads
 static unsigned int scaled_members(const ScaledStage *stage)
 {
-    const int also = (stage->also_stage != NULL) || (stage->also_table != NULL);
-    const int before = (stage->before_stage != NULL) || (stage->before_table != NULL);
+    const int also = (stage->also_stage != EMBED_NULL) || (stage->also_table != EMBED_NULL);
+    const int before = (stage->before_stage != EMBED_NULL) || (stage->before_table != EMBED_NULL);
     return also ? 3u : before ? 2u : 1u;
 }
 
@@ -1187,12 +1188,12 @@ static const unsigned int *scaled_member_words(const ScaledStage *from, const st
                                                unsigned long long *count)
 {
     *count = 0ULL;
-    if (from != NULL)
+    if (from != EMBED_NULL)
     {
         *count = from->record_count;
         return from->records;
     }
-    return (table != NULL) ? scaled_table_words(table, count) : NULL;
+    return (table != EMBED_NULL) ? scaled_table_words(table, count) : EMBED_NULL;
 }
 
 // imprints and arranges a stage's program, and reports where the imprint stops when it does
@@ -1201,18 +1202,11 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
     ScaledProgram *const program = &stage->program;
     const unsigned int fields = program->field_count;
     // a program whose cells do not hold its steps, fields and outputs fails the imprint
-    const int built = (program->steps != NULL) && !program->full;
-    const KeymathRecordRequest encode = {program->steps,
-                                         program->count,
-                                         program->field_bits,
-                                         fields,
-                                         scaled_members(stage),
-                                         stage->outputs,
-                                         stage->output_count,
-                                         NULL,
-                                         0u,
-                                         &stage->key,
-                                         error};
+    const int built = (program->steps != EMBED_NULL) && !program->full;
+    const KeymathRecordRequest encode = {
+        program->steps, program->count,      program->field_bits, fields, scaled_members(stage),
+        stage->outputs, stage->output_count, EMBED_NULL,          0u,     &stage->key,
+        error};
     int ok = built && (keymath_record_encode(&encode) != KEYMATH_ERROR);
     if (built && !ok)
     {
@@ -1222,7 +1216,7 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
         const long long step = ((at >= first) && (at < last)) ? (long long)(at - first) : -1;
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " imprint errors, site ");
@@ -1256,7 +1250,7 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
             (end[0] == 'a') ? (long long)((const EngineRecordTerm *)error->evacaddr - stage->key.term) : -1;
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " layout ends at ");
@@ -1272,8 +1266,8 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
         const unsigned int steps = stage->key.steps;
         // the last reader of each step, in a cell of the temporary tier that the report gives back. A pool that
         // cannot meet it gives a report of the step alone
-        unsigned int *const last = (unsigned int *)scaled_cleared(steps, sizeof(unsigned int), 1);
-        for (unsigned int at = 0u; (last != NULL) && (at < steps); at += 1u)
+        unsigned int *const last = (unsigned int *)scaled_cleared(steps, EMBED_SIZEOF(unsigned int), 1);
+        for (unsigned int at = 0u; (last != EMBED_NULL) && (at < steps); at += 1u)
         {
             last[at] = at;
             const EngineRecordTerm *const term = &stage->key.term[at];
@@ -1286,13 +1280,13 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
                 last[term->right] = (term->operation == ENGINE_RECORD_ABSOLUTE) ? last[term->right] : at;
             }
         }
-        for (unsigned int at = 0u; (last != NULL) && (at < stage->key.outputs); at += 1u)
+        for (unsigned int at = 0u; (last != EMBED_NULL) && (at < stage->key.outputs); at += 1u)
         {
             last[stage->key.output[at]] = steps;
         }
         unsigned long long peak = 0ULL;
         unsigned int peak_at = 0u;
-        for (unsigned int at = 0u; (last != NULL) && (at < steps); at += 1u)
+        for (unsigned int at = 0u; (last != EMBED_NULL) && (at < steps); at += 1u)
         {
             unsigned long long live = 0ULL;
             for (unsigned int from = 0u; from <= at; from += 1u)
@@ -1304,7 +1298,7 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
         }
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: ");
             mmgr_line_decimal(&error_line, (embed_u64)(peak), 1u);
             mmgr_line_put(&error_line, " limbs live at step ");
@@ -1312,13 +1306,13 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
             mmgr_line_put(&error_line, ", the widest:");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
-        for (unsigned int from = 0u; (last != NULL) && (from <= peak_at); from += 1u)
+        for (unsigned int from = 0u; (last != EMBED_NULL) && (from <= peak_at); from += 1u)
         {
             if ((last[from] >= peak_at) && (stage->key.term[from].bits > 256u))
             {
                 {
                     char error_text[512];
-                    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                    VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                     mmgr_line_put(&error_line, " step ");
                     mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(from), 1u);
                     mmgr_line_put(&error_line, " op ");
@@ -1332,7 +1326,7 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
         }
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1351,12 +1345,12 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
         {
             unsigned int *held = stage->shared;
             const unsigned long long held_count = stage->shared_count;
-            stage->shared = NULL;
+            stage->shared = EMBED_NULL;
             scaled_words_taken(&stage->shared, &stage->shared_count, stage->shared_limbs);
             if ((stage->shared_count != 0ULL) && (held_count != 0ULL))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stage->shared, .src = held,
-                           .bytes = held_count * sizeof(unsigned int));
+                           .bytes = held_count * EMBED_SIZEOF(unsigned int));
             }
             scaled_released(held);
         }
@@ -1364,17 +1358,17 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
     return ok;
 }
 
-// a device copy of `count` words, or NULL where there are none or the copy fails
+// a device copy of `count` words, or EMBED_NULL where there are none or the copy fails
 static unsigned int *scaled_upload(const unsigned int *values, unsigned long long count, int *ok)
 {
-    unsigned int *out = NULL;
-    if ((values == NULL) || (count == 0ULL) || !*ok)
+    unsigned int *out = EMBED_NULL;
+    if ((values == EMBED_NULL) || (count == 0ULL) || !*ok)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    *ok =
-        (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&out)) &&
-        (platform_device_crossed_into(out, values, count * sizeof(unsigned int)));
+    *ok = (platform_device_room_taken(count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
+                                      (void **)&out)) &&
+          (platform_device_crossed_into(out, values, count * EMBED_SIZEOF(unsigned int)));
     return out;
 }
 
@@ -1394,19 +1388,19 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
                         EngineError *error)
 {
     const char *const name = stage->name;
-    int ok = (stage->record != NULL) || (cycle_record_load(&stage->layout, &stage->record, error) != CYCLE_ERROR);
+    int ok = (stage->record != EMBED_NULL) || (cycle_record_load(&stage->layout, &stage->record, error) != CYCLE_ERROR);
     scaled_check(job, ok, "the ", name, " program loads onto the device");
     const unsigned int out_limbs = stage->layout.out_limbs;
     // each member's words and their count as the sweep finds them: member 0 the shared record, members 1 and 2 what
     // the stage reads, where it reads them
-    const unsigned int *in[3] = {stage->shared, NULL, NULL};
+    const unsigned int *in[3] = {stage->shared, EMBED_NULL, EMBED_NULL};
     unsigned long long in_count[3] = {stage->shared_count, 0ULL, 0ULL};
     in[1] = scaled_member_words(stage->before_stage, stage->before_table, &in_count[1]);
     in[2] = scaled_member_words(stage->also_stage, stage->also_table, &in_count[2]);
-    const int present[3] = {1, (stage->before_stage != NULL) || (stage->before_table != NULL),
-                            (stage->also_stage != NULL) || (stage->also_table != NULL)};
+    const int present[3] = {1, (stage->before_stage != EMBED_NULL) || (stage->before_table != EMBED_NULL),
+                            (stage->also_stage != EMBED_NULL) || (stage->also_table != EMBED_NULL)};
     const unsigned int in_limbs[3] = {stage->shared_limbs, stage->before_limbs, stage->also_limbs};
-    unsigned int *device_in[3] = {NULL, NULL, NULL};
+    unsigned int *device_in[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     unsigned long long bodies[3] = {0ULL, 0ULL, 0ULL};
     for (unsigned int member = 0u; member < 3u; member += 1u)
     {
@@ -1414,9 +1408,9 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
         bodies[member] = (present[member] && (in_limbs[member] > 0u)) ? in_count[member] / in_limbs[member] : 0ULL;
     }
     unsigned int *const device_index = scaled_upload(stage->index, stage->index_count, &ok);
-    unsigned int *device_out = NULL;
-    ok = ok && (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                           (void **)&device_out));
+    unsigned int *device_out = EMBED_NULL;
+    ok = ok && (platform_device_room_taken(lanes * out_limbs * EMBED_SIZEOF(unsigned int),
+                                           platform_place_g_program_owner, 1, (void **)&device_out));
     const CycleRecordRunRequest run = {stage->record,
                                        {device_in[0], device_in[1], device_in[2]},
                                        {bodies[0], bodies[1], bodies[2]},
@@ -1431,7 +1425,7 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the ");
             mmgr_line_put(&error_line, name);
             mmgr_line_put(&error_line, " program over ");
@@ -1452,10 +1446,10 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
     const unsigned long long record_count = ok ? lanes * out_limbs : 0ULL;
     scaled_words_taken(&stage->records, &stage->record_count, record_count);
     ok = ok && (stage->record_count == record_count) &&
-         (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
+         (platform_device_crossed_out(stage->records, device_out, stage->record_count * EMBED_SIZEOF(unsigned int)));
     // the host's run of the first `checked` lanes, in a cell of the temporary tier that the sweep gives back
     const unsigned long long host_count = checked * out_limbs;
-    unsigned int *const host_out = (unsigned int *)scaled_cleared(host_count, sizeof(unsigned int), 1);
+    unsigned int *const host_out = (unsigned int *)scaled_cleared(host_count, EMBED_SIZEOF(unsigned int), 1);
     const CycleRecordHostRequest host = {&stage->layout,
                                          {in[0], in[1], in[2]},
                                          {bodies[0], bodies[1], bodies[2]},
@@ -1464,9 +1458,9 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
                                          host_out,
                                          error,
                                          0ULL};
-    stage->same = ok && (host_out != NULL) && (cycle_record_run_host(&host) == (long)checked) &&
+    stage->same = ok && (host_out != EMBED_NULL) && (cycle_record_run_host(&host) == (long)checked) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = stage->records,
-                              .bytes = host_count * sizeof(unsigned int)) == 0);
+                              .bytes = host_count * EMBED_SIZEOF(unsigned int)) == 0);
     scaled_released(host_out);
     scaled_check(job, stage->same, "the host's ", name, " records equal the device's word for word");
     // each summed output over each run of `group` lanes, on the device, and the same sums over the host's copy
@@ -1481,18 +1475,18 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
         stage->sum_limbs[at] = scaled_sum_limbs(stage, stage->summed[at]);
         const unsigned long long size = (lanes / stage->group) * stage->sum_limbs[at];
         scaled_words_taken(&stage->sums[at], &stage->sum_count[at], size);
-        unsigned int *const host_sums = (unsigned int *)scaled_cleared(size, sizeof(unsigned int), 1);
+        unsigned int *const host_sums = (unsigned int *)scaled_cleared(size, EMBED_SIZEOF(unsigned int), 1);
         const CycleRecordSumRequest device_sum = {
             device_out,           lanes,           stage->group, out_limbs, place->out_offset, place->out_bits,
             stage->sum_limbs[at], stage->sums[at], error};
         const CycleRecordSumRequest host_sum = {
             stage->records,       lanes,     stage->group, out_limbs, place->out_offset, place->out_bits,
             stage->sum_limbs[at], host_sums, error};
-        ok = (stage->sum_count[at] == size) && (host_sums != NULL) && (cycle_record_sum(&device_sum) != CYCLE_ERROR) &&
-             (cycle_record_sum_host(&host_sum) != CYCLE_ERROR);
+        ok = (stage->sum_count[at] == size) && (host_sums != EMBED_NULL) &&
+             (cycle_record_sum(&device_sum) != CYCLE_ERROR) && (cycle_record_sum_host(&host_sum) != CYCLE_ERROR);
         stage->sums_same = stage->sums_same && ok &&
                            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_sums, .other = stage->sums[at],
-                                       .bytes = size * sizeof(unsigned int)) == 0);
+                                       .bytes = size * EMBED_SIZEOF(unsigned int)) == 0);
         scaled_released(host_sums);
     }
     if (stage->summed_count != 0u)
@@ -1511,7 +1505,7 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
 
 static void scaled_release(ScaledStage *stage)
 {
-    if (stage->record != NULL)
+    if (stage->record != EMBED_NULL)
     {
         cycle_record_release(stage->record);
     }
@@ -1557,7 +1551,7 @@ static ScaledWide scaled_wide_at(const unsigned int *words, unsigned int offset,
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: a value of ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(bits), 1u);
             mmgr_line_put(&error_line, " bits passes the ");
@@ -1568,7 +1562,7 @@ static ScaledWide scaled_wide_at(const unsigned int *words, unsigned int offset,
         platform_process_ended(1);
     }
     unsigned int *const value = out.limbs;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = out.count * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = out.count * EMBED_SIZEOF(unsigned int), .val = 0);
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int from = offset + bit;
@@ -1646,20 +1640,20 @@ typedef struct ScaledTableTag
 } ScaledTable;
 
 // A table of `rows` rows of `columns` values, row after row, each column at least `floor_bits` wide, or 0 wide where
-// `floor_bits` is NULL. Its cells are on the temporary tier where `ephemeral` is 1. A pool that cannot meet them stops
-// the program
+// `floor_bits` is EMBED_NULL. Its cells are on the temporary tier where `ephemeral` is 1. A pool that cannot meet them
+// stops the program
 static ScaledTable scaled_table(const ScaledWide *values, unsigned long long rows, unsigned int columns,
                                 const unsigned int *floor_bits, int ephemeral)
 {
     ScaledTable table;
     table.columns = columns;
-    table.offset = (unsigned int *)scaled_cleared(columns, sizeof(unsigned int), ephemeral);
-    table.bits = (unsigned int *)scaled_cleared(columns, sizeof(unsigned int), ephemeral);
-    if ((table.offset == NULL) || (table.bits == NULL))
+    table.offset = (unsigned int *)scaled_cleared(columns, EMBED_SIZEOF(unsigned int), ephemeral);
+    table.bits = (unsigned int *)scaled_cleared(columns, EMBED_SIZEOF(unsigned int), ephemeral);
+    if ((table.offset == EMBED_NULL) || (table.bits == EMBED_NULL))
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet a table of ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(columns), 1u);
             mmgr_line_put(&error_line, " columns\n");
@@ -1670,7 +1664,7 @@ static ScaledTable scaled_table(const ScaledWide *values, unsigned long long row
     unsigned int at = 0u;
     for (unsigned int column = 0u; column < columns; column += 1u)
     {
-        unsigned int widest = (floor_bits != NULL) ? floor_bits[column] : 0u;
+        unsigned int widest = (floor_bits != EMBED_NULL) ? floor_bits[column] : 0u;
         for (unsigned long long row = 0ULL; row < rows; row += 1ULL)
         {
             const unsigned int width = scaled_wide_width(values[row * columns + column]);
@@ -1683,12 +1677,12 @@ static ScaledTable scaled_table(const ScaledWide *values, unsigned long long row
     table.limbs = (at + 31u) / 32u;
     table.limbs = (table.limbs == 0u) ? 1u : table.limbs;
     table.word_count = rows * table.limbs;
-    table.words = (unsigned int *)scaled_cleared(table.word_count, sizeof(unsigned int), ephemeral);
-    if (table.words == NULL)
+    table.words = (unsigned int *)scaled_cleared(table.word_count, EMBED_SIZEOF(unsigned int), ephemeral);
+    if (table.words == EMBED_NULL)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet a table of ");
             mmgr_line_decimal(&error_line, (embed_u64)(table.word_count), 1u);
             mmgr_line_put(&error_line, " words\n");
@@ -1715,10 +1709,10 @@ static void scaled_table_released(ScaledTable *table)
     scaled_released(table->words);
     scaled_released(table->offset);
     scaled_released(table->bits);
-    table->words = NULL;
+    table->words = EMBED_NULL;
     table->word_count = 0ULL;
-    table->offset = NULL;
-    table->bits = NULL;
+    table->offset = EMBED_NULL;
+    table->bits = EMBED_NULL;
     table->columns = 0u;
     table->limbs = 0u;
 }
@@ -1727,11 +1721,11 @@ static void scaled_table_released(ScaledTable *table)
 static ScaledTable scaled_table_none(void)
 {
     ScaledTable table;
-    table.words = NULL;
+    table.words = EMBED_NULL;
     table.word_count = 0ULL;
     table.limbs = 0u;
-    table.offset = NULL;
-    table.bits = NULL;
+    table.offset = EMBED_NULL;
+    table.bits = EMBED_NULL;
     table.columns = 0u;
     return table;
 }
@@ -3552,14 +3546,14 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     // back
     const unsigned int coefficients =
         (curves != 0u) ? cell.gamma_first[curves - 1u] + cell.gamma_count[curves - 1u] : 0u;
-    unsigned int *const gamma_bits = (unsigned int *)scaled_cleared(coefficients, sizeof(unsigned int), 1);
-    unsigned int *const c_bits = (unsigned int *)scaled_cleared(log_terms, sizeof(unsigned int), 1);
-    unsigned int *const k_widths = (unsigned int *)scaled_cleared(cos_terms, sizeof(unsigned int), 1);
-    if ((gamma_bits == NULL) || (c_bits == NULL) || (k_widths == NULL))
+    unsigned int *const gamma_bits = (unsigned int *)scaled_cleared(coefficients, EMBED_SIZEOF(unsigned int), 1);
+    unsigned int *const c_bits = (unsigned int *)scaled_cleared(log_terms, EMBED_SIZEOF(unsigned int), 1);
+    unsigned int *const k_widths = (unsigned int *)scaled_cleared(cos_terms, EMBED_SIZEOF(unsigned int), 1);
+    if ((gamma_bits == EMBED_NULL) || (c_bits == EMBED_NULL) || (k_widths == EMBED_NULL))
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line,
                           "  exact_zeta_scaled: the pool cannot meet the widths of the cell's constants\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
@@ -3815,7 +3809,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         ok = scaled_position(job, stage, error);
     }
     // the verdict's sums record, a cell of the temporary tier that the cell gives back after the verdict copies it
-    unsigned int *sum_records = NULL;
+    unsigned int *sum_records = EMBED_NULL;
     unsigned long long sum_record_count = 0ULL;
     ScaledStage verdict_stages[2];
     const char *const verdict_names[2] = {"above", "verdict"};
@@ -3833,7 +3827,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         });
         stage->before_stage = &tolerance_stages[side];
         stage->before_limbs = tolerance_stages[side].layout.out_limbs;
-        stage->also_stage = (side == 1u) ? &verdict_stages[0] : NULL;
+        stage->also_stage = (side == 1u) ? &verdict_stages[0] : EMBED_NULL;
         stage->also_limbs = (side == 1u) ? verdict_stages[0].layout.out_limbs : 0u;
         ok = scaled_position(job, stage, error);
     }
@@ -3894,7 +3888,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         ok = scaled_position(job, &turing_stage, error);
         scaled_index_taken(&turing_stage, change_stage.index_count);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = turing_stage.index, .src = change_stage.index,
-                   .bytes = change_stage.index_count * sizeof(unsigned int));
+                   .bytes = change_stage.index_count * EMBED_SIZEOF(unsigned int));
         for (unsigned long long lane = 0ULL; lane < steps_between; lane += 1ULL)
         {
             turing_stage.index[(embed_word)(3ULL * lane)] = (unsigned int)lane;
@@ -3997,7 +3991,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         row[10] = *cell.pi_low;
         row[11] = *cell.pi_high;
         row[12] = *cell.two_high;
-        ScaledTable record = scaled_table(row, 1ULL, 13u, NULL, 1);
+        ScaledTable record = scaled_table(row, 1ULL, 13u, EMBED_NULL, 1);
         (void)scaled_built(&count_stage, [&]() { scaled_count_build(&count_stage, record, b, w, cell.precision); });
         scaled_table_released(&record);
         ok = scaled_run(job, &count_stage, 1ULL, error);
@@ -4186,7 +4180,7 @@ static int scaled_pi(SimResults *job, unsigned int precision, ScaledWide *low, S
     }
     if (ok)
     {
-        ScaledTable sums = scaled_table(row, 1ULL, 4u, NULL, 1);
+        ScaledTable sums = scaled_table(row, 1ULL, 4u, EMBED_NULL, 1);
         (void)scaled_built(&pi, [&]() { scaled_pi_build(&pi, sums, precision); });
         scaled_table_released(&sums);
         ok = scaled_run(job, &pi, 1ULL, error);
@@ -4225,12 +4219,12 @@ static int scaled_lambda_row(SimResults *job, unsigned int terms, ScaledWide *ro
 // program
 static ScaledWide *scaled_wides(unsigned long long count, int ephemeral)
 {
-    ScaledWide *const out = (ScaledWide *)scaled_cleared(count, sizeof(ScaledWide), ephemeral);
-    if (out == NULL)
+    ScaledWide *const out = (ScaledWide *)scaled_cleared(count, EMBED_SIZEOF(ScaledWide), ephemeral);
+    if (out == EMBED_NULL)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet ");
             mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
             mmgr_line_put(&error_line, " whole numbers\n");
@@ -4252,7 +4246,7 @@ static int scaled_fixed(SimResults *job, const ScaledTable &table, const unsigne
                         const char *what)
 {
     const int fits = (table.columns == columns) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = table.bits, .other = bits,
-                                                               .bytes = columns * sizeof(unsigned int)) == 0);
+                                                               .bytes = columns * EMBED_SIZEOF(unsigned int)) == 0);
     sim_check(job, fits, what);
     return fits;
 }
@@ -4517,13 +4511,13 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         }
         // Row n of d holds 3n / 4 + 1 entries at max. The rows are flat, row n from place d_first[n], with d_count[n]
         // entries, in cells of the temporary tier that the round gives back
-        unsigned int *const d_first = (unsigned int *)scaled_cleared(top + 1u, sizeof(unsigned int), 1);
-        unsigned int *const d_count = (unsigned int *)scaled_cleared(top + 1u, sizeof(unsigned int), 1);
-        if ((d_first == NULL) || (d_count == NULL))
+        unsigned int *const d_first = (unsigned int *)scaled_cleared(top + 1u, EMBED_SIZEOF(unsigned int), 1);
+        unsigned int *const d_count = (unsigned int *)scaled_cleared(top + 1u, EMBED_SIZEOF(unsigned int), 1);
+        if ((d_first == EMBED_NULL) || (d_count == EMBED_NULL))
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the rows of d\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }
@@ -4582,7 +4576,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         if (ok)
         {
             const ScaledWide pi_values[2] = {pi_low, pi_high};
-            ScaledTable pi = scaled_table(pi_values, 1ULL, 2u, NULL, 1);
+            ScaledTable pi = scaled_table(pi_values, 1ULL, 2u, EMBED_NULL, 1);
             (void)scaled_built(&powers, [&]() { scaled_pi_power_build(&powers, pi, precision, 2u * top, 2u * jmax); });
             scaled_table_released(&pi);
             ok = scaled_run(job, &powers, 2u * top + 2u * jmax + 1u, error);
@@ -4603,7 +4597,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
             ok = ok && roots_valid;
             if (ok)
             {
-                eighth_table = scaled_table(ends, 1ULL, 4u, NULL, 1);
+                eighth_table = scaled_table(ends, 1ULL, 4u, EMBED_NULL, 1);
             }
         }
         const unsigned int eighths = 2u * (2u * jmax + 1u);
@@ -4635,7 +4629,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                 rows[2u * x] = e_rows[x];
                 rows[2u * x + 1u] = scaled_wide_out(&factorials, 2ULL * x, 0u);
             }
-            ScaledTable phi_rows = scaled_table(rows, jmax + 1u, 2u, NULL, 1);
+            ScaledTable phi_rows = scaled_table(rows, jmax + 1u, 2u, EMBED_NULL, 1);
             scaled_released(rows);
             phi.before_stage = &factorials;
             phi.before_limbs = factorials.layout.out_limbs;
@@ -4668,7 +4662,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                 rows[2u * j] = scaled_wide_sum(&phi, 0u, j);
                 rows[2u * j + 1u] = scaled_wide_sum(&phi, 1u, j);
             }
-            phi_table = scaled_table(rows, row, 2u, NULL, 1);
+            phi_table = scaled_table(rows, row, 2u, EMBED_NULL, 1);
             scaled_released(rows);
         }
         // gamma_(n,i) below and above, lane (n count + i) 8 + k
@@ -4689,7 +4683,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                     at += 3ULL;
                 }
             }
-            ScaledTable gamma_rows = scaled_table(rows, (top + 1ULL) * 8ULL, 3u, NULL, 1);
+            ScaledTable gamma_rows = scaled_table(rows, (top + 1ULL) * 8ULL, 3u, EMBED_NULL, 1);
             scaled_released(rows);
             gamma.before_stage = &binomials;
             gamma.before_limbs = binomials.layout.out_limbs;
@@ -4729,7 +4723,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                 ends[2ULL * at] = scaled_wide_sum(&gamma, 0u, at);
                 ends[2ULL * at + 1ULL] = scaled_wide_sum(&gamma, 1u, at);
             }
-            ScaledTable spread_rows = scaled_table(ends, (top + 1ULL) * count, 2u, NULL, 1);
+            ScaledTable spread_rows = scaled_table(ends, (top + 1ULL) * count, 2u, EMBED_NULL, 1);
             (void)scaled_built(&spread, [&]() { scaled_spread_build(&spread, spread_rows, count); });
             scaled_table_released(&spread_rows);
             ok = scaled_run(job, &spread, (unsigned long long)(top + 1u) * count, error);
@@ -4855,16 +4849,16 @@ static int scaled_constants(SimResults *job, ScaledConstants *k, EngineError *er
     scaled_open_stage(&theta, "theta_constants");
     if (ok)
     {
-        ScaledTable constants = scaled_table(row, 1ULL, columns, NULL, 1);
+        ScaledTable constants = scaled_table(row, 1ULL, columns, EMBED_NULL, 1);
         const ScaledWide third[3] = {scaled_wide_small(1), scaled_wide_small(3), scaled_wide_small(0)};
-        ScaledTable value = scaled_table(third, 1ULL, 3u, NULL, 1);
+        ScaledTable value = scaled_table(third, 1ULL, 3u, EMBED_NULL, 1);
         two.before_table = &constants;
         two.before_limbs = constants.limbs;
         (void)scaled_built(
             &two, [&]() { scaled_ln_build(&two, k->precision, value, constants, k->log_terms, k->precision); });
         scaled_table_released(&value);
         ok = scaled_run(job, &two, 1ULL, error);
-        two.before_table = NULL;
+        two.before_table = EMBED_NULL;
         scaled_table_released(&constants);
     }
     if (ok)
@@ -4873,11 +4867,11 @@ static int scaled_constants(SimResults *job, ScaledConstants *k, EngineError *er
         row[k->log_terms + 2u] = scaled_wide_out(&two, 0ULL, 1u);
         k->two_high = scaled_wide_out(&two, 0ULL, 1u);
         // the logs' constants, which each cell reads, in cells of the persistent tier for the run
-        k->logs = scaled_table(row, 1ULL, columns, NULL, 0);
+        k->logs = scaled_table(row, 1ULL, columns, EMBED_NULL, 0);
     }
     scaled_released(row);
     const ScaledWide pi_values[2] = {k->pi_low, k->pi_high};
-    ScaledTable pi = scaled_table(pi_values, 1ULL, 2u, NULL, 1);
+    ScaledTable pi = scaled_table(pi_values, 1ULL, 2u, EMBED_NULL, 1);
     const unsigned int cos_top = k->w / 4u + 8u;
     if (ok)
     {
@@ -5010,7 +5004,7 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
     ok = ok && roots_valid;
     if (ok)
     {
-        ScaledTable values = scaled_table(rows, count, 3u, NULL, 1);
+        ScaledTable values = scaled_table(rows, count, 3u, EMBED_NULL, 1);
         logs.before_table = &k.logs;
         logs.before_limbs = k.logs.limbs;
         (void)scaled_built(&logs, [&]() { scaled_ln_build(&logs, precision, values, k.logs, k.log_terms, w); });
@@ -5051,17 +5045,17 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
     {
         small_row[small_terms + 1u] = scaled_wide_small(0);
         small_row[small_terms + 2u] = scaled_wide_small(0);
-        ScaledTable constants = scaled_table(small_row, 1ULL, small_terms + 3u, NULL, 1);
+        ScaledTable constants = scaled_table(small_row, 1ULL, small_terms + 3u, EMBED_NULL, 1);
         const ScaledWide value_values[3] = {scaled_wide_out(&setup, 0ULL, 2u), scaled_wide_out(&setup, 0ULL, 3u),
                                             scaled_wide_small(0)};
-        ScaledTable value = scaled_table(value_values, 1ULL, 3u, NULL, 1);
+        ScaledTable value = scaled_table(value_values, 1ULL, 3u, EMBED_NULL, 1);
         small_log.before_table = &constants;
         small_log.before_limbs = constants.limbs;
         (void)scaled_built(&small_log,
                            [&]() { scaled_ln_build(&small_log, precision, value, constants, small_terms, w); });
         scaled_table_released(&value);
         ok = scaled_run(job, &small_log, 1ULL, error);
-        small_log.before_table = NULL;
+        small_log.before_table = EMBED_NULL;
         scaled_table_released(&constants);
     }
     scaled_released(small_row);
@@ -5070,7 +5064,7 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         const ScaledWide half_values[4] = {scaled_wide_out(&logs, nu - 1ULL, 0u), scaled_wide_out(&logs, nu - 1ULL, 1u),
                                            scaled_wide_out(&small_log, 0ULL, 0u),
                                            scaled_wide_out(&small_log, 0ULL, 1u)};
-        ScaledTable record = scaled_table(half_values, 1ULL, 4u, NULL, 1);
+        ScaledTable record = scaled_table(half_values, 1ULL, 4u, EMBED_NULL, 1);
         (void)scaled_built(&half, [&]() { scaled_half_build(&half, record, precision, w); });
         scaled_table_released(&record);
         ok = scaled_run(job, &half, 1ULL, error);
@@ -5100,9 +5094,9 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
     // Lambda and the c_k of the cell's series. The c_k stay in the cell, and the cell's caller gives them back
     ScaledWide *const row = scaled_wides(terms + 1u, 1);
     ok = ok && scaled_lambda_row(job, terms, row, error);
-    cell->c = NULL;
+    cell->c = EMBED_NULL;
     cell->c_count = 0u;
-    cell->poles = NULL;
+    cell->poles = EMBED_NULL;
     cell->pole_count = 0ULL;
     for (unsigned int at = 0u; at < SCALED_CELL_THETA; at += 1u)
     {
@@ -5155,12 +5149,12 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         // pi below, then s_0 to s_K, then nu, one row, in a cell of the temporary tier that the table copies
         const unsigned int columns = k.spread_count + 2u;
         ScaledWide *const record_values = scaled_wides(columns, 1);
-        unsigned int *const floors = (unsigned int *)scaled_cleared(columns, sizeof(unsigned int), 1);
-        if (floors == NULL)
+        unsigned int *const floors = (unsigned int *)scaled_cleared(columns, EMBED_SIZEOF(unsigned int), 1);
+        if (floors == EMBED_NULL)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line,
                               "  exact_zeta_scaled: the pool cannot meet the widths of the verdict's record\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
@@ -5217,9 +5211,9 @@ static void scaled_inputs_released(ScaledCell *cell)
 {
     scaled_released(cell->c);
     scaled_released(cell->poles);
-    cell->c = NULL;
+    cell->c = EMBED_NULL;
     cell->c_count = 0u;
-    cell->poles = NULL;
+    cell->poles = EMBED_NULL;
     cell->pole_count = 0ULL;
 }
 
@@ -5248,7 +5242,7 @@ int program_main(int count, char **arguments)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  usage: exact_zeta_scaled <first> <last> <E> <W> <rate>\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -5258,7 +5252,7 @@ int program_main(int count, char **arguments)
     int read = 1;
     for (int at = 0; at < 5; at += 1)
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         given[at] = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[1 + at], .end = &end, .base = 10u);
         read = read && (end != arguments[1 + at]) && (*end == '\0');
     }
@@ -5272,7 +5266,7 @@ int program_main(int count, char **arguments)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the cells run from 1 to 10 or past, or from 10 on, E and "
                                        "W from 16 to 1024, the rate from 1\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
@@ -5283,12 +5277,12 @@ int program_main(int count, char **arguments)
     const unsigned long long last_cell = given[1];
     const unsigned long long rate = given[4];
     // the constants, which every cell reads, in one cell of the persistent tier for the run, zeros at rest
-    ScaledConstants *const held = (ScaledConstants *)scaled_cleared(1ULL, sizeof(ScaledConstants), 0);
-    if (held == NULL)
+    ScaledConstants *const held = (ScaledConstants *)scaled_cleared(1ULL, EMBED_SIZEOF(ScaledConstants), 0);
+    if (held == EMBED_NULL)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the constants of the run\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -5300,19 +5294,19 @@ int program_main(int count, char **arguments)
     constants.precision = ((constants.w > constants.big_e) ? constants.w : constants.big_e) + 64u;
     constants.em = from_one;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     int ok = sim_job_submit(&job, "exact_zeta_scaled", count, arguments, SCALED_DECLARED);
     ok = ok && scaled_constants(&job, &constants, &error);
     // a cell whose count does not close runs again at four times the rate, to round 3 at max. The count and the round
     // of each cell, `cell_count` of them, are in cells of the persistent tier for the run
     const unsigned long long cell_room = last_cell - first_cell + 1ULL;
-    ScaledCount *const cells = (ScaledCount *)scaled_cleared(cell_room, sizeof(ScaledCount), 0);
-    unsigned int *const rounds = (unsigned int *)scaled_cleared(cell_room, sizeof(unsigned int), 0);
-    if ((cells == NULL) || (rounds == NULL))
+    ScaledCount *const cells = (ScaledCount *)scaled_cleared(cell_room, EMBED_SIZEOF(ScaledCount), 0);
+    unsigned int *const rounds = (unsigned int *)scaled_cleared(cell_room, EMBED_SIZEOF(unsigned int), 0);
+    if ((cells == EMBED_NULL) || (rounds == EMBED_NULL))
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the counts of ");
             mmgr_line_decimal(&error_line, (embed_u64)(cell_room), 1u);
             mmgr_line_put(&error_line, " cells\n");
@@ -5368,12 +5362,12 @@ int program_main(int count, char **arguments)
     // the cells to run again, both cells of each short seam, in a cell of the temporary tier that each pass gives back
     for (unsigned int pass = 0u; ok && (pass < SCALED_ROUNDS); pass += 1u)
     {
-        int *const again = (int *)scaled_cleared(cell_count, sizeof(int), 1);
-        if (again == NULL)
+        int *const again = (int *)scaled_cleared(cell_count, EMBED_SIZEOF(int), 1);
+        if (again == EMBED_NULL)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the marks of ");
                 mmgr_line_decimal(&error_line, (embed_u64)(cell_count), 1u);
                 mmgr_line_put(&error_line, " cells\n");

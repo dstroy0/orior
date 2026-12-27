@@ -189,7 +189,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
 {
     (void)engine;
     (void)answers;
-    const unsigned char *code = NULL;
+    const unsigned char *code = EMBED_NULL;
     unsigned int places = 0u;
     unsigned int registers = 0u;
     if (!frame_kernel_read(&code, &places, &registers))
@@ -202,7 +202,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
     const StallField *const rd_field = field_of(&fields, "rd");
     const StallField *const ra_field = field_of(&fields, "ra");
     const StallField *const rb_field = field_of(&fields, "rb");
-    if ((stall_field == NULL) || (rd_field == NULL) || (ra_field == NULL) || (rb_field == NULL))
+    if ((stall_field == EMBED_NULL) || (rd_field == EMBED_NULL) || (ra_field == EMBED_NULL) || (rb_field == EMBED_NULL))
     {
         fixed_said(ksc, " gives no stall field or not every register field");
         stall_fields_ended(&fields);
@@ -214,7 +214,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
     const StallField rb = *rb_field;
     const StallField *const yield_field = field_of(&fields, "yield");
     const StallField no_field = {0u, 0u};
-    s_yield = (yield_field != NULL) ? *yield_field : no_field;
+    s_yield = (yield_field != EMBED_NULL) ? *yield_field : no_field;
     stall_fields_ended(&fields);
     const unsigned long long longest = (1ULL << stall.bits) - 1ULL;
     const unsigned long long top = (1ULL << rd.bits) - 1ULL;
@@ -251,7 +251,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
     for (unsigned int at = 0u; at < s_question.cases; at += 1u)
     {
         const unsigned int place = query.places[at];
-        VerbaLinea buffer_line = mmgr_line_over(s_fixed_words[place], sizeof(s_fixed_words[place]));
+        VerbaLinea buffer_line = mmgr_line_over(s_fixed_words[place], EMBED_SIZEOF(s_fixed_words[place]));
         mmgr_line_hex(&buffer_line, s_question.word[at][1], 1u);
         (void)mmgr_line_finish(&buffer_line);
         s_second.answer[place] = s_fixed_words[place];
@@ -270,7 +270,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
             continue;
         }
         char what[32];
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, "probe place ");
         mmgr_line_decimal(&buffer_line, place, 1u);
         (void)mmgr_line_finish(&buffer_line);
@@ -292,7 +292,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
         return dry ? 0 : 1;
     }
     char row[64];
-    VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
+    VerbaLinea row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
     mmgr_line_put(&row_line, "run answers ");
     mmgr_line_hex(&row_line, probe_place, 8u);
     mmgr_line_put(&row_line, " probe place");
@@ -322,7 +322,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
     stall_bits_write(&variant, probe_place, rd, top);
     place_stalled_longest(&variant, probe_place, stall, longest);
     char what[32];
-    VerbaLinea what_line = mmgr_line_over(what, sizeof(what));
+    VerbaLinea what_line = mmgr_line_over(what, EMBED_SIZEOF(what));
     mmgr_line_put(&what_line, "zero ");
     mmgr_line_decimal(&what_line, top, 1u);
     (void)mmgr_line_finish(&what_line);
@@ -342,7 +342,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
         return 1;
     }
     const unsigned long long zero = top;
-    row_line = mmgr_line_over(row, sizeof(row));
+    row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
     mmgr_line_put(&row_line, "run answers ");
     mmgr_line_hex(&row_line, zero, 8u);
     mmgr_line_put(&row_line, " fixed zero");
@@ -415,7 +415,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
         }
         given[type] = 1;
         given_count += 1u;
-        row_line = mmgr_line_over(row, sizeof(row));
+        row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
         mmgr_line_put(&row_line, "run answers ");
         mmgr_line_hex(&row_line, number, 8u);
         mmgr_line_put(&row_line, " ");

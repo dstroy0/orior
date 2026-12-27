@@ -249,8 +249,8 @@ static unsigned int ase_items_laid(const AseDraw *draw, const AseFrame *frame)
             count += 1u;
         }
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = draw->items, .bytes = sizeof(AseItem), .scratch = draw->scratch,
-                     .count = count, .order = ase_item_order);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = draw->items, .bytes = EMBED_SIZEOF(AseItem),
+                     .scratch = draw->scratch, .count = count, .order = ase_item_order);
     return count;
 }
 
@@ -311,7 +311,7 @@ unsigned int aseprite_frame_drawn(void *context, unsigned int at, Raster *raster
             draw->open[depth] = (AseOpenGroup){.group = item->group, .next = first};
             target = ase_group_raster(draw, depth);
             EMBED_CALL(memor.set, MemoriaCfg, .dst = target.pixels, .val = 0u,
-                       .bytes = (embed_word)target.width * target.height * sizeof(Color));
+                       .bytes = (embed_word)target.width * target.height * EMBED_SIZEOF(Color));
         }
     }
 }
@@ -349,12 +349,13 @@ unsigned int aseprite_draw_begun(AseDraw *draw, Aseprite *ase, const CellOwner *
         depth = (open && (layer->depth >= depth)) ? (layer->depth + 1u) : depth;
     }
     // the counts widen before the products, and the pool refuses more bytes than it has
-    const unsigned long long item_bytes = (((unsigned long long)items * sizeof(AseItem)) + 7ULL) & ~7ULL;
-    const unsigned long long open_bytes = (((unsigned long long)depth + 1ULL) * sizeof(AseOpenGroup) + 7ULL) & ~7ULL;
-    const unsigned long long group_bytes = (unsigned long long)ase->width * ase->height * sizeof(Color) * depth;
+    const unsigned long long item_bytes = (((unsigned long long)items * EMBED_SIZEOF(AseItem)) + 7ULL) & ~7ULL;
+    const unsigned long long open_bytes =
+        (((unsigned long long)depth + 1ULL) * EMBED_SIZEOF(AseOpenGroup) + 7ULL) & ~7ULL;
+    const unsigned long long group_bytes = (unsigned long long)ase->width * ase->height * EMBED_SIZEOF(Color) * depth;
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
         (2ULL * item_bytes) + open_bytes + group_bytes + room + ASE_ROOM_LEAST, owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -369,9 +370,9 @@ unsigned int aseprite_draw_begun(AseDraw *draw, Aseprite *ase, const CellOwner *
 
 void aseprite_draw_ended(AseDraw *draw, const CellOwner *owner)
 {
-    if (draw->cell != NULL)
+    if (draw->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(draw->cell, owner);
-        draw->cell = NULL;
+        draw->cell = EMBED_NULL;
     }
 }

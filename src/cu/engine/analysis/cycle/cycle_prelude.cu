@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "cycle_shared.h"
 
-static_assert((sizeof(EngineProgramBlock) % 8u) == 0u, "cycle: the block is 64-bit words");
-static_assert(sizeof(EngineSignum) == 32u, "cycle: the block's signature is four words");
+static_assert((EMBED_SIZEOF(EngineProgramBlock) % 8u) == 0u, "cycle: the block is 64-bit words");
+static_assert(EMBED_SIZEOF(EngineSignum) == 32u, "cycle: the block's signature is four words");
 
 // every C lane opens with this: the launch that the kernel takes, and the lane that a program defines. The field
 // launch.places is the words that a thread stores in shared memory. They are the file of a program, where its language

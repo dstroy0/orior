@@ -52,9 +52,9 @@ static unsigned long long value_plain_end(const PdfValue *value, unsigned long l
         EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)(const void *)value->bytes,
                    .at = at, .size = value->end, .set = s_ends);
     const unsigned char *const zero =
-        (end > at) ? memor.chr(&(MemoriaCfg){.src = value->bytes + at, .val = 0, .bytes = end - at}) : NULL;
+        (end > at) ? memor.chr(&(MemoriaCfg){.src = value->bytes + at, .val = 0, .bytes = end - at}) : EMBED_NULL;
     // the zero byte is inside the text
-    return (zero != NULL) ? (unsigned long long)(zero - value->bytes) : end;
+    return (zero != EMBED_NULL) ? (unsigned long long)(zero - value->bytes) : end;
 }
 
 // the place past the string whose bracket is at `at`. Brackets inside it nest, and a backslash takes the next byte
@@ -83,16 +83,16 @@ static unsigned long long value_string_end(const PdfValue *value, unsigned long 
 // whether the bytes of `value` from `at` start a whole number of digits, whose end goes into `end_out`
 static int value_digits(const PdfValue *value, unsigned long long at, unsigned long long *end_out)
 {
-    const unsigned long long end = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                              .text = (const char *)(const void *)value->bytes, .at = at,
-                                              .size = value->end, .set = "0123456789");
+    const unsigned long long end =
+        EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)(const void *)value->bytes,
+                   .at = at, .size = value->end, .set = "0123456789");
     *end_out = end;
     return (end > at) && (value_plain_end(value, at) == end);
 }
 
 unsigned int pdf_token(PdfValue *cursor, int references, PdfValue *token)
 {
-    unsigned long long at = (cursor->bytes != NULL) ? value_blanks_end(cursor) : cursor->end;
+    unsigned long long at = (cursor->bytes != EMBED_NULL) ? value_blanks_end(cursor) : cursor->end;
     *token = (PdfValue){cursor->bytes, at, at};
     if (at >= cursor->end)
     {
@@ -195,7 +195,7 @@ unsigned int pdf_kind(PdfValue value)
 // whether `value` holds the bytes of `text` alone after its first `skip`
 static int value_reads(PdfValue value, unsigned long long skip, const char *text)
 {
-    if ((value.bytes == NULL) || ((value.end - value.at) < skip))
+    if ((value.bytes == EMBED_NULL) || ((value.end - value.at) < skip))
     {
         return 0;
     }
@@ -206,7 +206,7 @@ static int value_reads(PdfValue value, unsigned long long skip, const char *text
 
 int pdf_named(PdfValue value, const char *name)
 {
-    return (value.bytes != NULL) && (value.at < value.end) && (value.bytes[value.at] == '/') &&
+    return (value.bytes != EMBED_NULL) && (value.at < value.end) && (value.bytes[value.at] == '/') &&
            value_reads(value, 1ULL, name);
 }
 
@@ -217,7 +217,7 @@ int pdf_worded(PdfValue value, const char *word)
 
 float pdf_number(PdfValue value, float otherwise)
 {
-    if ((value.bytes == NULL) || (value.at >= value.end))
+    if ((value.bytes == EMBED_NULL) || (value.at >= value.end))
     {
         return otherwise;
     }
@@ -260,7 +260,7 @@ float pdf_number(PdfValue value, float otherwise)
 
 long long pdf_whole(PdfValue value, long long otherwise)
 {
-    if ((value.bytes == NULL) || (value.at >= value.end))
+    if ((value.bytes == EMBED_NULL) || (value.at >= value.end))
     {
         return otherwise;
     }
@@ -292,7 +292,7 @@ static unsigned int value_hex(unsigned int byte)
 unsigned long long pdf_string(PdfValue value, unsigned char *out, unsigned long long capacity)
 {
     unsigned long long count = 0ULL;
-    if ((value.bytes == NULL) || ((value.end - value.at) < 2ULL))
+    if ((value.bytes == EMBED_NULL) || ((value.end - value.at) < 2ULL))
     {
         return 0ULL;
     }
@@ -331,12 +331,12 @@ unsigned long long pdf_string(PdfValue value, unsigned char *out, unsigned long 
         const unsigned char *const mark =
             memor.chr(&(MemoriaCfg){.src = value.bytes + at, .val = '\\', .bytes = end - at});
         // the mark is inside the string
-        unsigned long long plain = (mark != NULL) ? (unsigned long long)(mark - (value.bytes + at)) : (end - at);
+        unsigned long long plain = (mark != EMBED_NULL) ? (unsigned long long)(mark - (value.bytes + at)) : (end - at);
         plain = (plain > (capacity - count)) ? capacity - count : plain;
         memor.cpy(&(MemoriaCfg){.dst = out + count, .src = value.bytes + at, .bytes = plain});
         count += plain;
         at += plain;
-        if ((mark == NULL) || (count >= capacity) || ((at + 1ULL) >= end))
+        if ((mark == EMBED_NULL) || (count >= capacity) || ((at + 1ULL) >= end))
         {
             break;
         }
@@ -364,8 +364,9 @@ unsigned long long pdf_string(PdfValue value, unsigned char *out, unsigned long 
         }
         static const char s_from[5] = {'n', 'r', 't', 'b', 'f'};
         static const char s_to[5] = {'\n', '\r', '\t', '\b', '\f'};
-        const char *const known = memor.chr(&(MemoriaCfg){.src = s_from, .val = (int)byte, .bytes = sizeof(s_from)});
-        out[count] = (known != NULL) ? (unsigned char)s_to[known - s_from] : (unsigned char)byte;
+        const char *const known =
+            memor.chr(&(MemoriaCfg){.src = s_from, .val = (int)byte, .bytes = EMBED_SIZEOF(s_from)});
+        out[count] = (known != EMBED_NULL) ? (unsigned char)s_to[known - s_from] : (unsigned char)byte;
         count += 1ULL;
     }
     return count;
@@ -379,7 +380,7 @@ unsigned long long pdf_found(const unsigned char *bytes, unsigned long long at, 
     {
         const unsigned char *const mark = memor.chr(
             &(MemoriaCfg){.src = bytes + at, .val = (unsigned char)text[0], .bytes = (size - at - length) + 1ULL});
-        if (mark == NULL)
+        if (mark == EMBED_NULL)
         {
             return size;
         }

@@ -52,10 +52,10 @@ static void edit_checked(const char *key)
     cli_check((s_shown.frame->width == 6u) && (s_shown.frame->height == 4u), "the whole image stays after the move");
     (void)mesh_word(key, R2D_SKELETON_MESH_CREATE);
     cli_check((mesh_put(key, 10.0f, 8.0f, 1u) == R2D_SKELETON_PATH_EDITED) && mesh_moved(key, 11.9f, 6.1f) &&
-                  (s_shown.mesh.vertices == 5u) && (s_shown.mesh.line != NULL) && (s_shown.mesh.edges == 0u),
+                  (s_shown.mesh.vertices == 5u) && (s_shown.mesh.line != EMBED_NULL) && (s_shown.mesh.edges == 0u),
               "Create puts an inner vertex at the press, and an edge follows the drag");
     mesh_let_go(key);
-    cli_check((s_shown.mesh.line == NULL) && (s_shown.mesh.edges == 1u) && view_holds(key, "edges 4 1\n"),
+    cli_check((s_shown.mesh.line == EMBED_NULL) && (s_shown.mesh.edges == 1u) && view_holds(key, "edges 4 1\n"),
               "the release writes the edge to the vertex under the pointer");
     cli_check((mesh_put(key, 10.0f, 8.0f, 1u) == R2D_SKELETON_PATH_PICKED) && mesh_moved(key, 8.5f, 9.0f),
               "a drag begins");
@@ -127,7 +127,7 @@ static void shape_dragged(const char *key, unsigned int tool, const float *from,
 // 1 where the crosshair of the origin stands at `x`, `y` of the frame
 static int origin_at(float x, float y)
 {
-    return (s_shown.origin != NULL) &&
+    return (s_shown.origin != EMBED_NULL) &&
            ((arith_abs_f32(s_shown.origin[0] - x) + arith_abs_f32(s_shown.origin[1] - y)) < 0.01f);
 }
 
@@ -165,7 +165,7 @@ static void origin_checked(const char *key)
     static const float s_moves[2][2] = {{9.0f, 14.0f}, {10.0f, 14.0f}};
     shape_dragged(key, REDDO2D_TOOL_TRANSLATE, s_moves[0], s_moves[1]);
     baked_again(key);
-    cli_check(s_shown.origin == NULL, "Translate has no origin");
+    cli_check(s_shown.origin == EMBED_NULL, "Translate has no origin");
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_SCALE,
                .axes = REDDO2D_AXES_LOCAL);
     stepped(key);
@@ -263,7 +263,7 @@ static void resize_checked(const char *key)
                    "triangles 0 1 2 0 2 3\nvertices -2 -2 4 -2 4 2 -2 2\nend\n" CHECK_TAIL;
     text_put(key, s_small);
     baked_again(key);
-    cli_check((s_shown.resize_name != NULL) &&
+    cli_check((s_shown.resize_name != EMBED_NULL) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_shown.resize_name, .other = "m", .cap = 8ULL),
               "a larger image asks the question of Spine for its mesh");
     cli_check((EMBED_CALL(r2d_skeleton_resize.answered, R2dSkeletonEditorCfg, .key = key, .at = 1u) == 10u) &&
@@ -271,20 +271,20 @@ static void resize_checked(const char *key)
                   view_holds(key, "\nvertices -2 -2 4 -2 4 2 -2 2\n"),
               "Yes scales the texture coordinates across, and the vertices stay");
     stepped(key);
-    cli_check(s_shown.resize_name == NULL, "the question goes with its answer");
+    cli_check(s_shown.resize_name == EMBED_NULL, "the question goes with its answer");
     baked_again(key);
-    cli_check((s_shown.resize_name == NULL) &&
+    cli_check((s_shown.resize_name == EMBED_NULL) &&
                   (EMBED_CALL(r2d_skeleton_resize.answered, R2dSkeletonEditorCfg, .key = key, .at = 1u) == 0u),
               "the next bake asks no question, and an answer without one changes nothing");
     text_put(key, s_small);
     baked_again(key);
-    cli_check((s_shown.resize_name != NULL) &&
+    cli_check((s_shown.resize_name != EMBED_NULL) &&
                   (EMBED_CALL(r2d_skeleton_resize.answered, R2dSkeletonEditorCfg, .key = key) == 10u) &&
                   view_holds(key, "mesh path face width 6 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"),
               "No leaves the mesh as it is, with the new size in its statement");
     text_put(key, s_mesh);
     baked_again(key);
-    cli_check(s_shown.resize_name == NULL, "a mesh with no size in its statement asks no question");
+    cli_check(s_shown.resize_name == EMBED_NULL, "a mesh with no size in its statement asks no question");
 }
 
 int program_main(int word_count, char **words)

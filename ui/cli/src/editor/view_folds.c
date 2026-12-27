@@ -43,10 +43,11 @@ int view_hide_timer(const ViewCtx *args)
     for (unsigned int at = 0u; at < args->view_read->folds; at += 1u)
     {
         CliViewFold fold = {0ULL, 0ULL};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->view_read->fold,
-                                                                     .offset = (unsigned long long)at * sizeof(fold),
-                                                                     .dst = &fold,
-                                                                     .bytes = sizeof(fold)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = args->view_read->fold,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(fold),
+                                .dst = &fold,
+                                .bytes = EMBED_SIZEOF(fold)});
         if ((fold.first < args->line) && (args->line <= fold.last))
         {
             *args->hide_timer = fold;

@@ -27,7 +27,7 @@ typedef struct R2dSkeletonVertexTextCfg R2dSkeletonVertexTextCfg;
 typedef struct
 {
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
-    // a use that takes the parameter `call` first stands here in place of `use`, NULL for none
+    // a use that takes the parameter `call` first stands here in place of `use`, EMBED_NULL for none
     void (*called)(const void *call, const Reddo2dSkeleton *skeleton, void *context);
     const void *call;
     float x;

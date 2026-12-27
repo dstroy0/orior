@@ -220,7 +220,7 @@ unsigned long long text_text_number(const TextAtSizeCfg *args)
     unsigned long long *end = args->end;
     const unsigned long long stop = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text,
                                                .at = args->at, .size = args->size, .classes = TEXT_DIGITS, .set = "");
-    if (end != NULL)
+    if (end != EMBED_NULL)
     {
         *end = stop;
     }
@@ -291,7 +291,7 @@ unsigned long long text_text_hex(const TextAtSizeCfg *args)
             break;
         }
     }
-    if (args->end != NULL)
+    if (args->end != EMBED_NULL)
     {
         *args->end = at;
     }
@@ -368,7 +368,7 @@ TextLine text_line_at(const TextAtCfg *args)
 {
     const char *const newline =
         memor.chr(&(MemoriaCfg){.src = args->text + args->at, .val = '\n', .bytes = args->size - args->at});
-    if (newline == NULL)
+    if (newline == EMBED_NULL)
     {
         return (TextLine){args->size, args->size, args->size};
     }
@@ -433,7 +433,7 @@ unsigned long long text_append_swap(const TextFromCfg *args)
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     const embed_word start = args->out->at;
     const embed_word reserved = mmgr_line_put_n(args->out, args->text, (embed_word)size);
-    if ((args->out->out != NULL) && (reserved != 0u))
+    if ((args->out->out != EMBED_NULL) && (reserved != 0u))
     {
         EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved,
                    .from = args->from, .to = args->to);
@@ -488,7 +488,7 @@ void text_append_lower(const TextOutNameCfg *args)
     const embed_word start = args->out->at;
     const embed_word reserved =
         mmgr_line_put_n(args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
-    if ((args->out->out != NULL) && (reserved != 0u))
+    if ((args->out->out != EMBED_NULL) && (reserved != 0u))
     {
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved);
     }
@@ -499,7 +499,7 @@ void text_append_save(const TextClassesCfg *args)
     const embed_word start = args->out->at;
     const embed_word reserved =
         mmgr_line_put_n(args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
-    if ((args->out->out != NULL) && (reserved != 0u))
+    if ((args->out->out != EMBED_NULL) && (reserved != 0u))
     {
         EMBED_CALL(text_text_size.save, TextSizeCfg, .text_out = args->out->out + start, .size = reserved,
                    .classes = args->classes, .set = args->set, .other = args->other);
@@ -558,10 +558,10 @@ void text_append_fill(const TextOutNameCfg *args)
     {
         const char *const found = cellul.find(&(CatenaFinitaCfg){
             .src = at, .cap = (embed_word)(end - at) + 1u, .other = args->name, .other_cap = name_size + 1u});
-        const char *const stop = (found != NULL) ? found : end;
+        const char *const stop = (found != EMBED_NULL) ? found : end;
         // a name found lies in the text, at or past `at`
         mmgr_line_put_n(args->out, at, (embed_word)(stop - at));
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             return;
         }
@@ -789,7 +789,7 @@ int text_find(const TextSizeAtCfg *args)
                                                                    .other = args->required,
                                                                    .other_cap = (embed_word)args->size,
                                                                    .other_len = (embed_word)args->size});
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         return 0;
     }
@@ -850,8 +850,8 @@ int text_find_last(const TextSizeAtCfg *args)
     unsigned long long positions = args->length_value - args->size + 1ULL;
     for (const char *start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text, .length_value = positions,
                                         .byte = args->required[0]);
-         start != NULL; start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text, .length_value = positions,
-                                           .byte = args->required[0]))
+         start != EMBED_NULL; start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text,
+                                                 .length_value = positions, .byte = args->required[0]))
     {
         if (cellul.diff(&(CatenaFinitaCfg){.src = start, .other = args->required, .cap = (embed_word)args->size}) ==
             (embed_word)args->size)
@@ -893,7 +893,7 @@ void text_paths_sort(const TextPathsCfg *args)
     }
     const unsigned long long bytes = (unsigned long long)args->count * PATH_MAX_LEN;
     char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_text_owner);
-    if (room == NULL)
+    if (room == EMBED_NULL)
     {
         return;
     }
@@ -1005,7 +1005,7 @@ const char *text_last(const TextByteCfg *args)
 {
     if (args->length_value == 0ULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit casts read the addresses as integers. The place of a word and the bounds of the text then compare as
     // numbers
@@ -1030,7 +1030,7 @@ const char *text_last(const TextByteCfg *args)
         }
         if (word_at <= first)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         word_at -= MMGR_SWAR_BYTES;
         below_mask = every;

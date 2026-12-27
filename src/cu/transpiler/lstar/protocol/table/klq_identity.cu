@@ -65,7 +65,7 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
     return 1ULL << 30u;
 }
 
-// The carrier's words: `words` from `first` on. The words end at a NULL, since `words` is the process's argv
+// The carrier's words: `words` from `first` on. The words end at an EMBED_NULL, since `words` is the process's argv
 static const char *const *carrier_words(char **words, int first)
 {
     return (const char *const *)(words + first);
@@ -89,18 +89,18 @@ static int marker_at(char **words, int first, int count)
     return at;
 }
 
-// The words from `first` to `last` as paths, in a cell of the temporary tier the caller gives back. NULL where the
-// pool cannot meet it
+// The words from `first` to `last` as paths, in a cell of the temporary tier the caller gives back. EMBED_NULL where
+// the pool cannot meet it
 static IdentityPath *words_as_paths(char **words, int first, int last)
 {
     // `last` is at least `first`, and the words of a command are far below 2^31
     const unsigned long long count = (unsigned long long)(last - first);
     IdentityPath *const paths =
-        (IdentityPath *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(IdentityPath),
+        (IdentityPath *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * EMBED_SIZEOF(IdentityPath),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long at = 0ULL; (paths != NULL) && (at < count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (paths != EMBED_NULL) && (at < count); at += 1ULL)
     {
-        (void)identity_name_set(paths[at].text, sizeof(paths[at].text), words[first + (int)at],
+        (void)identity_name_set(paths[at].text, EMBED_SIZEOF(paths[at].text), words[first + (int)at],
                                 PLATFORM_TEXT_TO_TERMINATOR);
     }
     return paths;
@@ -110,9 +110,9 @@ static IdentityPath *words_as_paths(char **words, int first, int last)
 // meet a cell
 static int candidates_given(char **words, int first, int last, PlatformArray *paths)
 {
-    platform_array_begun(paths, sizeof(IdentityPath), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(paths, EMBED_SIZEOF(IdentityPath), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     IdentityPath *const given = words_as_paths(words, first, last);
-    if (given == NULL)
+    if (given == EMBED_NULL)
     {
         return 0;
     }
@@ -122,15 +122,16 @@ static int candidates_given(char **words, int first, int last, PlatformArray *pa
     return 1;
 }
 
-// the words from `first` to `last` as task names, into a cell of the temporary tier the caller gives back, or NULL
+// the words from `first` to `last` as task names, into a cell of the temporary tier the caller gives back, or
+// EMBED_NULL
 static IdentityName *words_as_names(char **words, int first, int last)
 {
     // `last` is at least `first`
     const unsigned long long count = (unsigned long long)(last - first);
     IdentityName *const names =
-        (IdentityName *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(IdentityName),
+        (IdentityName *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * EMBED_SIZEOF(IdentityName),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long at = 0ULL; (names != NULL) && (at < count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (names != EMBED_NULL) && (at < count); at += 1ULL)
     {
         (void)IDENTITY_SET_TEXT(names[at], words[first + (int)at]);
     }
@@ -165,8 +166,8 @@ int program_main(int count, char **words)
     {
         // the machine file's forms placed by the vendor's writer, costed beside the arrangements where named
         const int with_forms = !word_is(words[8], "--");
-        return identity_cost(words[2], words[3], words[4], words[5], words[6], words[7], with_forms ? words[8] : NULL,
-                             carrier_words(words, with_forms ? 10 : 9));
+        return identity_cost(words[2], words[3], words[4], words[5], words[6], words[7],
+                             with_forms ? words[8] : EMBED_NULL, carrier_words(words, with_forms ? 10 : 9));
     }
     if ((count >= 11) && word_is(words[1], "writings") && word_is(words[9], "--"))
     {
@@ -208,7 +209,7 @@ int program_main(int count, char **words)
     {
         const int at = marker_at(words, 6, count);
         IdentityName *const tasks = words_as_names(words, 6, at);
-        if ((tasks != NULL) && (at > 6) && ((at + 1) < count))
+        if ((tasks != EMBED_NULL) && (at > 6) && ((at + 1) < count))
         {
             // the tasks lie between the mode's words and the --
             const int answer = identity_curve(words[2], words[3], words[4], words[5], tasks,

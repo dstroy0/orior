@@ -11,7 +11,7 @@
 
 // the lists of a skin for each kind of a constraint, in the order of REDDO2D_CONSTRAINT_*
 static const char *const s_link_keys[] = {"ik", "transform", "path", "physics", "slider"};
-_Static_assert((sizeof(s_link_keys) / sizeof(s_link_keys[0])) == REDDO2D_CONSTRAINT_KINDS,
+_Static_assert((EMBED_SIZEOF(s_link_keys) / EMBED_SIZEOF(s_link_keys[0])) == REDDO2D_CONSTRAINT_KINDS,
                "s_link_keys must hold a list for each kind of a constraint");
 
 // The new statements of a press: the run that they go to, their text, and a piece for each of them with their count.
@@ -34,8 +34,8 @@ static int link_line_put(LinkLines *lines, unsigned int line, int (*edit)(const 
     char *const from = (lines->count < R2D_SKELETON_SKIN_LINK_LINES)
                            ? EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = lines->run, .line = line,
                                         .last = line, .length_out = &length)
-                           : NULL;
-    if (from == NULL)
+                           : EMBED_NULL;
+    if (from == EMBED_NULL)
     {
         return 0;
     }
@@ -104,10 +104,10 @@ void r2d_skeleton_skin_link_made(const Reddo2dSkeleton *skeleton, void *context)
     const int keys = read->adds ? !skinned : (skinned && ((skins & ~writes) == 0ULL));
     if (written && keys)
     {
-        (void)link_line_put(&lines, line, reddo2d_edit.keyed, "skin", read->adds ? "true" : NULL);
+        (void)link_line_put(&lines, line, reddo2d_edit.keyed, "skin", read->adds ? "true" : EMBED_NULL);
     }
     // the record can stand before the skins or after them, and the pieces go in the order of the text
-    int made = written && (statement_sorted(lines.pieces, lines.count, sizeof(Reddo2dSkeletonPiece), link_order,
+    int made = written && (statement_sorted(lines.pieces, lines.count, EMBED_SIZEOF(Reddo2dSkeletonPiece), link_order,
                                             read->run.owner) == 0u);
     PlatformArray *const pieces =
         EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run, .way = REDDO2D_PIECES_COME);

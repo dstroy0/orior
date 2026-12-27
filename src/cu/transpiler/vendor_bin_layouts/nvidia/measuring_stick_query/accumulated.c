@@ -15,12 +15,12 @@
 // return is 1, or 0 where the vendor could not run or the system gave no memory
 int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, embed_word count, MsqListing *listing)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = EMBED_SIZEOF(*listing), .val = 0);
     // the runs end with this call: a cell of the temporary tier
     MsqBytes *const runs =
-        (MsqBytes *)platform_cell_taken((unsigned long long)((count + 1u) * sizeof(MsqBytes)),
+        (MsqBytes *)platform_cell_taken((unsigned long long)((count + 1u) * EMBED_SIZEOF(MsqBytes)),
                                         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (runs == NULL)
+    if (runs == EMBED_NULL)
     {
         return 0;
     }
@@ -106,14 +106,14 @@ void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, embed_word coun
             listing->lines[last].offset -= one->start;
             last += 1u;
         }
-        MsqListing view = {&listing->lines[line], last - line, 0u, NULL};
+        MsqListing view = {&listing->lines[line], last - line, 0u, EMBED_NULL};
         if (one->type == MSQ_PIECE_WORD)
         {
             readings[one->index] = msq_listing_at(&view, 0ULL);
         }
         else if (one->type == MSQ_PIECE_FRAME)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &frames[one->index], .bytes = sizeof(frames[one->index]),
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &frames[one->index], .bytes = EMBED_SIZEOF(frames[one->index]),
                        .val = 0);
             frames[one->index].listing = view;
             frames[one->index].readable = 1;

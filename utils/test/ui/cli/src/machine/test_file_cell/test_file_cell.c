@@ -49,7 +49,7 @@ static void pool_set_up(void)
 {
     cli_unity_begun();
     cli_unity_folder("pool", s_folder);
-    for (unsigned long long at = 0ULL; at < sizeof(s_bytes); at += 1ULL)
+    for (unsigned long long at = 0ULL; at < EMBED_SIZEOF(s_bytes); at += 1ULL)
     {
         // a character of the alphabet
         s_bytes[at] = (char)('a' + (at % 26ULL));
@@ -102,7 +102,7 @@ static void file_cell_set_up(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "missing.txt", .joined = s_missing);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "broken.txt", .joined = s_broken);
     TEST_ASSERT_TRUE(EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = s_path, .bytes = s_text,
-                                .size = sizeof(s_text) - 1u, .fresh = 1));
+                                .size = EMBED_SIZEOF(s_text) - 1u, .fresh = 1));
     TEST_ASSERT_TRUE(EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = s_empty, .bytes = "",
                                 .size = 0ULL, .fresh = 1));
     TEST_ASSERT_TRUE(EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = s_broken, .bytes = "a\xff",
@@ -117,12 +117,12 @@ static void file_cell_tear_down(void)
 void test_a_files_size_is_answered(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = s_path, .size_pointer = &s_size));
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u, s_size);
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_text) - 1u, s_size);
 }
 
 void test_a_file_reads_complete_into_a_cell_that_held_other_bytes(void)
 {
-    const unsigned long long dirty = sizeof(s_text) - 1ULL + FILE_SLACK;
+    const unsigned long long dirty = EMBED_SIZEOF(s_text) - 1ULL + FILE_SLACK;
     unsigned char *const used = g_platform_guard->temporary_buf_alloc(dirty, g_checks_owner);
     memor.set(&(MemoriaCfg){.dst = used, .val = 0xa5, .bytes = (embed_word)dirty});
     g_platform_guard->buf_release(used, g_checks_owner);
@@ -216,9 +216,9 @@ void test_a_piece_end_the_end_is_shorter_with_zero_slack(void)
         EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = s_path, .from = 4ULL, .count_u64 = 5ULL,
                    .size_pointer = &s_size, .owner = g_checks_owner);
     g_platform_guard->buf_release((void *)(embed_word)piece, (g_checks_owner));
-    unsigned char *const end =
-        EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = s_path, .from = sizeof(s_text) - 3u,
-                   .count_u64 = 64ULL, .size_pointer = &s_size, .owner = g_checks_owner);
+    unsigned char *const end = EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = s_path,
+                                          .from = EMBED_SIZEOF(s_text) - 3u, .count_u64 = 64ULL,
+                                          .size_pointer = &s_size, .owner = g_checks_owner);
     TEST_ASSERT_NOT_NULL(end);
     TEST_ASSERT_EQUAL_UINT64(2ULL, s_size);
     assert_zero(end + s_size, FILE_SLACK);
@@ -245,7 +245,7 @@ void test_a_missing_file_read_complete_is_null_with_size_zero(void)
 void test_releasing_null_changes_nothing(void)
 {
     const embed_word before = mmgr_owner_in_use(g_checks_owner);
-    g_platform_guard->buf_release((void *)(embed_word)NULL, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)EMBED_NULL, (g_checks_owner));
     TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_checks_owner));
 }
 
@@ -266,7 +266,7 @@ void test_bytes_that_are_utf8_are_read(void)
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_pool[] = {"test_a_file_of_one_page_ends_where_the_file_ends",
-                                             "test_a_file_of_two_pages_ends_where_the_file_ends", NULL};
+                                             "test_a_file_of_two_pages_ends_where_the_file_ends", EMBED_NULL};
 static const char *const s_fixture_file_cell[] = {"test_a_files_size_is_answered",
                                                   "test_a_file_reads_complete_into_a_cell_that_held_other_bytes",
                                                   "test_a_released_cell_comes_off_the_callers_owner",
@@ -283,12 +283,12 @@ static const char *const s_fixture_file_cell[] = {"test_a_files_size_is_answered
                                                   "test_releasing_null_changes_nothing",
                                                   "test_bytes_that_are_not_utf8_are_refused",
                                                   "test_bytes_that_are_utf8_are_read",
-                                                  NULL};
+                                                  EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

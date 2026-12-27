@@ -54,7 +54,7 @@ static int entry_zarr_v3_chain(const EntryJson *json, unsigned int codecs, ZarrL
         const unsigned int codec = entry_json_element(json, codecs, at);
         const unsigned int configuration = entry_json_at(json, codec, "configuration");
         char name[64];
-        if ((entry_json_text(json, entry_json_at(json, codec, "name"), name, sizeof(name)) == 0) ||
+        if ((entry_json_text(json, entry_json_at(json, codec, "name"), name, EMBED_SIZEOF(name)) == 0) ||
             (chain->crc32c != 0u))
         {
             {
@@ -71,7 +71,7 @@ static int entry_zarr_v3_chain(const EntryJson *json, unsigned int codecs, ZarrL
         {
             char endian[16] = "little";
             const unsigned int stated = entry_json_at(json, configuration, "endian");
-            if ((stated != 0u) && (entry_json_text(json, stated, endian, sizeof(endian)) == 0))
+            if ((stated != 0u) && (entry_json_text(json, stated, endian, EMBED_SIZEOF(endian)) == 0))
             {
                 return 0;
             }
@@ -133,14 +133,14 @@ static int entry_zarr_v3_chain(const EntryJson *json, unsigned int codecs, ZarrL
                 const unsigned int step = entry_json_element(json, index, element);
                 char step_name[64];
                 char endian[16] = "little";
-                if (entry_json_text(json, entry_json_at(json, step, "name"), step_name, sizeof(step_name)) == 0)
+                if (entry_json_text(json, entry_json_at(json, step, "name"), step_name, EMBED_SIZEOF(step_name)) == 0)
                 {
                     return 0;
                 }
                 const unsigned int stated = entry_json_at(json, entry_json_at(json, step, "configuration"), "endian");
                 if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = step_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = "bytes", .ci = EMBED_FALSE)) &&
-                    (stated != 0u) && entry_json_text(json, stated, endian, sizeof(endian)))
+                    (stated != 0u) && entry_json_text(json, stated, endian, EMBED_SIZEOF(endian)))
                 {
                     layout->index_big_endian =
                         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = endian, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -163,7 +163,7 @@ static int entry_zarr_v3_chain(const EntryJson *json, unsigned int codecs, ZarrL
             }
             char location[16] = "end";
             const unsigned int placed = entry_json_at(json, configuration, "index_location");
-            if ((placed != 0u) && (entry_json_text(json, placed, location, sizeof(location)) == 0))
+            if ((placed != 0u) && (entry_json_text(json, placed, location, EMBED_SIZEOF(location)) == 0))
             {
                 return 0;
             }
@@ -222,7 +222,7 @@ static int entry_zarr_v3(const EntryJson *json, ZarrLayout *layout)
     char type[32];
     if ((entry_json_list(json, entry_json_at(json, 0u, "shape"), layout->extent.sizes, &rank, ENGINE_ARRAY_RANK) ==
          0) ||
-        (rank == 0u) || (entry_json_text(json, entry_json_at(json, 0u, "data_type"), type, sizeof(type)) == 0) ||
+        (rank == 0u) || (entry_json_text(json, entry_json_at(json, 0u, "data_type"), type, EMBED_SIZEOF(type)) == 0) ||
         (entry_element_named(type, &layout->extent, &layout->big_endian) == 0))
     {
         {
@@ -253,10 +253,10 @@ static int entry_zarr_v3(const EntryJson *json, ZarrLayout *layout)
     const unsigned int encoding = entry_json_at(json, 0u, "chunk_key_encoding");
     char encoding_name[16] = "default";
     char separator[4] = "";
-    entry_json_text(json, entry_json_at(json, encoding, "name"), encoding_name, sizeof(encoding_name));
+    entry_json_text(json, entry_json_at(json, encoding, "name"), encoding_name, EMBED_SIZEOF(encoding_name));
     const int split =
         entry_json_text(json, entry_json_at(json, entry_json_at(json, encoding, "configuration"), "separator"),
-                        separator, sizeof(separator));
+                        separator, EMBED_SIZEOF(separator));
     layout->prefixed = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = encoding_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "v2", .ci = EMBED_FALSE))
                            ? 0u
@@ -293,7 +293,8 @@ static int entry_zarr_v2(const EntryJson *json, ZarrLayout *layout)
         (rank == 0u) ||
         (entry_json_list(json, entry_json_at(json, 0u, "chunks"), layout->chunk, &chunk_rank, ENGINE_ARRAY_RANK) ==
          0) ||
-        (chunk_rank != rank) || (entry_json_text(json, entry_json_at(json, 0u, "dtype"), type, sizeof(type)) == 0) ||
+        (chunk_rank != rank) ||
+        (entry_json_text(json, entry_json_at(json, 0u, "dtype"), type, EMBED_SIZEOF(type)) == 0) ||
         (entry_element_named(type, &layout->extent, &layout->big_endian) == 0))
     {
         {
@@ -324,7 +325,7 @@ static int entry_zarr_v2(const EntryJson *json, ZarrLayout *layout)
     {
         char name[32];
         EngineCodec codec = ENGINE_CODEC_RAW;
-        if ((entry_json_text(json, entry_json_at(json, compressor, "id"), name, sizeof(name)) == 0) ||
+        if ((entry_json_text(json, entry_json_at(json, compressor, "id"), name, EMBED_SIZEOF(name)) == 0) ||
             (entry_codec_named(name, &codec) == 0))
         {
             {
@@ -339,7 +340,7 @@ static int entry_zarr_v2(const EntryJson *json, ZarrLayout *layout)
         layout->chain.codec[0] = codec;
         layout->chain.count = 1u;
         char inner[16] = "";
-        (void)entry_json_text(json, entry_json_at(json, compressor, "cname"), inner, sizeof(inner));
+        (void)entry_json_text(json, entry_json_at(json, compressor, "cname"), inner, EMBED_SIZEOF(inner));
         // lz4hc writes the LZ4 block format, as lz4 does, and blosc names both one codec in a chunk's flags
         const int lz4 = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = inner, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "lz4", .ci = EMBED_FALSE) ||
@@ -359,9 +360,9 @@ static int entry_zarr_v2(const EntryJson *json, ZarrLayout *layout)
         }
     }
     char order[4] = "C";
-    entry_json_text(json, entry_json_at(json, 0u, "order"), order, sizeof(order));
+    entry_json_text(json, entry_json_at(json, 0u, "order"), order, EMBED_SIZEOF(order));
     char separator[4] = ".";
-    entry_json_text(json, entry_json_at(json, 0u, "dimension_separator"), separator, sizeof(separator));
+    entry_json_text(json, entry_json_at(json, 0u, "dimension_separator"), separator, EMBED_SIZEOF(separator));
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
         layout->order[axis] = (order[0] == 'F') ? (rank - 1u - axis) : axis;
@@ -384,7 +385,8 @@ static int entry_n5(const EntryJson *json, ZarrLayout *layout)
     if ((entry_json_list(json, entry_json_at(json, 0u, "dimensions"), dimensions, &rank, ENGINE_ARRAY_RANK) == 0) ||
         (rank == 0u) ||
         (entry_json_list(json, entry_json_at(json, 0u, "blockSize"), blocks, &block_rank, ENGINE_ARRAY_RANK) == 0) ||
-        (block_rank != rank) || (entry_json_text(json, entry_json_at(json, 0u, "dataType"), type, sizeof(type)) == 0) ||
+        (block_rank != rank) ||
+        (entry_json_text(json, entry_json_at(json, 0u, "dataType"), type, EMBED_SIZEOF(type)) == 0) ||
         (entry_element_named(type, &layout->extent, &ignored) == 0))
     {
         {
@@ -407,11 +409,11 @@ static int entry_n5(const EntryJson *json, ZarrLayout *layout)
     char codec_name[32] = "raw";
     if (compression != 0u)
     {
-        entry_json_text(json, entry_json_at(json, compression, "type"), codec_name, sizeof(codec_name));
+        entry_json_text(json, entry_json_at(json, compression, "type"), codec_name, EMBED_SIZEOF(codec_name));
     }
     else
     {
-        entry_json_text(json, entry_json_at(json, 0u, "compressionType"), codec_name, sizeof(codec_name));
+        entry_json_text(json, entry_json_at(json, 0u, "compressionType"), codec_name, EMBED_SIZEOF(codec_name));
     }
     const unsigned int zlib = entry_json_at(json, compression, "useZlib");
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = codec_name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "gzip",
@@ -452,31 +454,31 @@ static int entry_n5(const EntryJson *json, ZarrLayout *layout)
     {
         char name[32];
         layout->extent.axes[rank - 1u - at] =
-            entry_json_text(json, entry_json_element(json, axes, at), name, sizeof(name)) ? entry_axis_named(name)
-                                                                                          : '\0';
+            entry_json_text(json, entry_json_element(json, axes, at), name, EMBED_SIZEOF(name)) ? entry_axis_named(name)
+                                                                                                : '\0';
     }
     return 1;
 }
 
 int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout, char *array_root, embed_word capacity)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
     char path[ENTRY_PATH_CAPACITY];
     EntryJson json;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &json, .bytes = sizeof(json), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &json, .bytes = EMBED_SIZEOF(json), .val = 0);
     EntryOme ome;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ome, .bytes = sizeof(ome), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ome, .bytes = EMBED_SIZEOF(ome), .val = 0);
     int ok = 0;
-    if (entry_joined(path, sizeof(path), root, "zarr.json") && entry_json_load(path, &json))
+    if (entry_joined(path, EMBED_SIZEOF(path), root, "zarr.json") && entry_json_load(path, &json))
     {
         char node[16] = "";
-        entry_json_text(&json, entry_json_at(&json, 0u, "node_type"), node, sizeof(node));
+        entry_json_text(&json, entry_json_at(&json, 0u, "node_type"), node, EMBED_SIZEOF(node));
         const int group = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = node, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = "group", .ci = EMBED_FALSE));
         const int described = group ? entry_ome(&json, entry_json_at(&json, 0u, "attributes"), &ome) : 0;
-        const char *const leaf = (member != NULL) ? member : (described ? ome.path : NULL);
+        const char *const leaf = (member != EMBED_NULL) ? member : (described ? ome.path : EMBED_NULL);
         entry_json_release(&json);
-        if (group && (leaf == NULL))
+        if (group && (leaf == EMBED_NULL))
         {
             {
                 EngineNote engine_note;
@@ -490,14 +492,14 @@ int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout
             return 0;
         }
         ok = (group ? entry_joined(array_root, capacity, root, leaf) : entry_joined(array_root, capacity, root, ".")) &&
-             entry_joined(path, sizeof(path), array_root, "zarr.json") && entry_json_load(path, &json);
+             entry_joined(path, EMBED_SIZEOF(path), array_root, "zarr.json") && entry_json_load(path, &json);
         ok = ok && entry_zarr_v3(&json, layout);
         if (ok)
         {
             entry_json_release(&json);
         }
     }
-    else if (entry_joined(path, sizeof(path), root, ".zarray") && entry_exists(path))
+    else if (entry_joined(path, EMBED_SIZEOF(path), root, ".zarray") && entry_exists(path))
     {
         ok = entry_joined(array_root, capacity, root, ".") && entry_json_load(path, &json);
         ok = ok && entry_zarr_v2(&json, layout);
@@ -506,30 +508,30 @@ int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout
             entry_json_release(&json);
         }
     }
-    else if (entry_joined(path, sizeof(path), root, ".zgroup") && entry_exists(path))
+    else if (entry_joined(path, EMBED_SIZEOF(path), root, ".zgroup") && entry_exists(path))
     {
-        const int attributed = entry_joined(path, sizeof(path), root, ".zattrs") && entry_json_load(path, &json);
+        const int attributed = entry_joined(path, EMBED_SIZEOF(path), root, ".zattrs") && entry_json_load(path, &json);
         const int described = attributed && entry_ome(&json, 0u, &ome);
         if (attributed)
         {
             entry_json_release(&json);
         }
-        const char *const leaf = (member != NULL) ? member : (described ? ome.path : NULL);
-        ok = (leaf != NULL) && entry_joined(array_root, capacity, root, leaf) &&
-             entry_joined(path, sizeof(path), array_root, ".zarray") && entry_json_load(path, &json);
+        const char *const leaf = (member != EMBED_NULL) ? member : (described ? ome.path : EMBED_NULL);
+        ok = (leaf != EMBED_NULL) && entry_joined(array_root, capacity, root, leaf) &&
+             entry_joined(path, EMBED_SIZEOF(path), array_root, ".zarray") && entry_json_load(path, &json);
         ok = ok && entry_zarr_v2(&json, layout);
         if (ok)
         {
             entry_json_release(&json);
         }
     }
-    else if (entry_joined(path, sizeof(path), root, "attributes.json") && entry_json_load(path, &json))
+    else if (entry_joined(path, EMBED_SIZEOF(path), root, "attributes.json") && entry_json_load(path, &json))
     {
         const int dataset = (entry_json_at(&json, 0u, "dimensions") != 0u);
         entry_json_release(&json);
-        const char *const leaf = (member != NULL) ? member : (dataset ? "." : "s0");
+        const char *const leaf = (member != EMBED_NULL) ? member : (dataset ? "." : "s0");
         ok = entry_joined(array_root, capacity, root, leaf) &&
-             entry_joined(path, sizeof(path), array_root, "attributes.json") && entry_json_load(path, &json);
+             entry_joined(path, EMBED_SIZEOF(path), array_root, "attributes.json") && entry_json_load(path, &json);
         ok = ok && entry_n5(&json, layout);
         if (ok)
         {
@@ -611,13 +613,13 @@ static void entry_zarr_array(EntryZarrWalk *walk)
     ZarrLayout layout;
     char array_root[ENTRY_PATH_CAPACITY];
     int channel_axis = -1;
-    const char *const member = (walk->length != 0u) ? walk->relative : NULL;
-    const int described = entry_zarr_describe(walk->root, member, &layout, array_root, sizeof(array_root));
-    const embed_word stated = (walk->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->axes,
-                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                                   : 0u;
-    const char *const axes = (walk->axes != NULL) ? walk->axes : layout.extent.axes;
-    const int coded = described && ((walk->axes == NULL) || (stated == layout.extent.rank)) &&
+    const char *const member = (walk->length != 0u) ? walk->relative : EMBED_NULL;
+    const int described = entry_zarr_describe(walk->root, member, &layout, array_root, EMBED_SIZEOF(array_root));
+    const embed_word stated = (walk->axes != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->axes,
+                                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                                         : 0u;
+    const char *const axes = (walk->axes != EMBED_NULL) ? walk->axes : layout.extent.axes;
+    const int coded = described && ((walk->axes == EMBED_NULL) || (stated == layout.extent.rank)) &&
                       entry_zarr_coded(&layout, axes, &channel_axis);
     if (described && !coded)
     {
@@ -632,7 +634,7 @@ static void entry_zarr_array(EntryZarrWalk *walk)
     // an array the read cannot describe goes into no shard, and the store then goes as one array, as before
     walk->coded = walk->coded && coded;
     EntryZarrStore *const store = walk->store;
-    if (walk->ok && coded && (store->arrays != NULL))
+    if (walk->ok && coded && (store->arrays != EMBED_NULL))
     {
         const unsigned int at = walk->count;
         char *const path = &store->paths[(embed_word)at * ENTRY_PATH_CAPACITY];
@@ -662,7 +664,7 @@ static void entry_zarr_child(void *context, const char *name, int folder)
         return;
     }
     const embed_word length = walk->length;
-    VerbaLinea line = mmgr_line_over(&walk->relative[length], sizeof(walk->relative) - length);
+    VerbaLinea line = mmgr_line_over(&walk->relative[length], EMBED_SIZEOF(walk->relative) - length);
     if (length != 0u)
     {
         mmgr_line_ch(&line, '/');
@@ -689,25 +691,25 @@ static void entry_zarr_node(EntryZarrWalk *walk)
     char folder[ENTRY_PATH_CAPACITY];
     char path[ENTRY_PATH_CAPACITY];
     EntryJson json;
-    const int placed = (walk->length != 0u) ? entry_joined(folder, sizeof(folder), walk->root, walk->relative)
-                                            : entry_joined(folder, sizeof(folder), walk->root, ".");
-    if (placed && entry_joined(path, sizeof(path), folder, ".zarray") && entry_exists(path))
+    const int placed = (walk->length != 0u) ? entry_joined(folder, EMBED_SIZEOF(folder), walk->root, walk->relative)
+                                            : entry_joined(folder, EMBED_SIZEOF(folder), walk->root, ".");
+    if (placed && entry_joined(path, EMBED_SIZEOF(path), folder, ".zarray") && entry_exists(path))
     {
         entry_zarr_array(walk);
         return;
     }
-    if (placed && entry_joined(path, sizeof(path), folder, ".zgroup") && entry_exists(path))
+    if (placed && entry_joined(path, EMBED_SIZEOF(path), folder, ".zgroup") && entry_exists(path))
     {
         walk->ok = walk->ok && platform_folder_listed(folder, entry_zarr_child, walk);
         return;
     }
-    if (!placed || !entry_joined(path, sizeof(path), folder, "zarr.json") || !entry_json_load(path, &json))
+    if (!placed || !entry_joined(path, EMBED_SIZEOF(path), folder, "zarr.json") || !entry_json_load(path, &json))
     {
         walk->ok = walk->ok && placed;
         return;
     }
     char node[16] = "";
-    (void)entry_json_text(&json, entry_json_at(&json, 0u, "node_type"), node, sizeof(node));
+    (void)entry_json_text(&json, entry_json_at(&json, 0u, "node_type"), node, EMBED_SIZEOF(node));
     entry_json_release(&json);
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = node, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "array",
                    .ci = EMBED_FALSE))
@@ -740,10 +742,11 @@ static int entry_zarr_array_order(const void *left, const void *right)
 static int entry_zarr_store_ordered(EntryZarrStore *store)
 {
     ZarrShardArray *const merged = (ZarrShardArray *)platform_cell_cleared(
-        store->count, sizeof(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int sorted = (merged != NULL) && EMBED_CALL(memor.sort, MemoriaCfg, .dst = store->arrays, .scratch = merged,
-                                                      .count = store->count, .bytes = sizeof(ZarrShardArray),
-                                                      .order = entry_zarr_array_order);
+        store->count, EMBED_SIZEOF(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int sorted =
+        (merged != EMBED_NULL) &&
+        EMBED_CALL(memor.sort, MemoriaCfg, .dst = store->arrays, .scratch = merged, .count = store->count,
+                   .bytes = EMBED_SIZEOF(ZarrShardArray), .order = entry_zarr_array_order);
     platform_cell_released(merged, platform_place_g_program_owner);
     unsigned long long image = 0ULL;
     for (unsigned int at = 0u; sorted && (at < store->count); at += 1u)
@@ -760,15 +763,15 @@ void entry_zarr_store_release(EntryZarrStore *store)
     platform_cell_released(store->arrays, platform_place_g_program_owner);
     platform_cell_released(store->layouts, platform_place_g_program_owner);
     platform_cell_released(store->paths, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = store, .bytes = sizeof(*store), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = store, .bytes = EMBED_SIZEOF(*store), .val = 0);
 }
 
 int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = store, .bytes = sizeof(*store), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = store, .bytes = EMBED_SIZEOF(*store), .val = 0);
     EntryZarrWalk *const walk = (EntryZarrWalk *)platform_cell_cleared(
-        1u, sizeof(EntryZarrWalk), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK(walk != NULL, &walk, error, ENGINE_ERROR_RESOURCE);
+        1u, EMBED_SIZEOF(EntryZarrWalk), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK(walk != EMBED_NULL, &walk, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
         walk->root = root;
@@ -786,13 +789,14 @@ int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, 
         // The caller gives the store back before its call returns. It outlasts this call, and so it is on the
         // persistent tier
         store->arrays = (ZarrShardArray *)platform_cell_cleared(
-            count, sizeof(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        store->layouts = (ZarrLayout *)platform_cell_cleared(count, sizeof(ZarrLayout), platform_place_g_program_owner,
-                                                             PLATFORM_TIER_PERSISTENT);
-        store->paths = (char *)platform_cell_cleared((embed_word)count * ENTRY_PATH_CAPACITY, sizeof(char),
+            count, EMBED_SIZEOF(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        store->layouts = (ZarrLayout *)platform_cell_cleared(count, EMBED_SIZEOF(ZarrLayout),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        store->paths = (char *)platform_cell_cleared((embed_word)count * ENTRY_PATH_CAPACITY, EMBED_SIZEOF(char),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        ok = ENGINE_CHECK((store->arrays != NULL) && (store->layouts != NULL) && (store->paths != NULL), store, error,
-                          ENGINE_ERROR_RESOURCE);
+        ok = ENGINE_CHECK((store->arrays != EMBED_NULL) && (store->layouts != EMBED_NULL) &&
+                              (store->paths != EMBED_NULL),
+                          store, error, ENGINE_ERROR_RESOURCE);
         walk->count = 0u;
         walk->length = 0u;
         walk->relative[0] = '\0';

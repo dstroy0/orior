@@ -68,7 +68,7 @@ LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_said(const char *text)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = KERNEL_PATH_BYTES);
     const embed_word path_length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_gcc_gcov.path, .cap = sizeof(s_gcc_gcov.path));
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_gcc_gcov.path, .cap = EMBED_SIZEOF(s_gcc_gcov.path));
     (void)kernel_write(2, "coverage: ", 10u);
     (void)kernel_write(2, text, length);
     (void)kernel_write(2, s_gcc_gcov.path, path_length);
@@ -87,7 +87,7 @@ LINUX_GCC_GCOV_UNCOUNTED static embed_word linux_gcc_gcov_decimal(embed_word at,
         count += 1u;
         value /= 10u;
     } while (value != 0u);
-    if ((at + count) >= sizeof(s_gcc_gcov.path))
+    if ((at + count) >= EMBED_SIZEOF(s_gcc_gcov.path))
     {
         return 0u;
     }
@@ -103,12 +103,12 @@ LINUX_GCC_GCOV_UNCOUNTED static embed_word linux_gcc_gcov_decimal(embed_word at,
 LINUX_GCC_GCOV_UNCOUNTED static int linux_gcc_gcov_opened(void)
 {
     const char *const folder = kernel_getenv("ORIOR_GCOV_STREAMS");
-    if ((folder == NULL) || (folder[0] == '\0'))
+    if ((folder == EMBED_NULL) || (folder[0] == '\0'))
     {
         return 0;
     }
     const embed_word folder_length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_gcc_gcov.path, .src = folder,
-                                                .cap = sizeof(s_gcc_gcov.path) - LINUX_GCC_GCOV_NAME_BYTES);
+                                                .cap = EMBED_SIZEOF(s_gcc_gcov.path) - LINUX_GCC_GCOV_NAME_BYTES);
     (void)kernel_mkdir(s_gcc_gcov.path, 0755u);
     s_gcc_gcov.path[folder_length] = '/';
     // Explicit cast takes the pid, which the kernel gives as a positive number
@@ -121,12 +121,12 @@ LINUX_GCC_GCOV_UNCOUNTED static int linux_gcc_gcov_opened(void)
     for (unsigned int number = 0u; number < LINUX_GCC_GCOV_NAME_TRIES; number += 1u)
     {
         embed_word end = linux_gcc_gcov_decimal(after_pid + 1u, number);
-        if ((end == 0u) || ((end + 6u) > sizeof(s_gcc_gcov.path)))
+        if ((end == 0u) || ((end + 6u) > EMBED_SIZEOF(s_gcc_gcov.path)))
         {
             return 0;
         }
         const char suffix[] = ".gcfn";
-        for (embed_word step = 0u; step < sizeof(suffix); step += 1u)
+        for (embed_word step = 0u; step < EMBED_SIZEOF(suffix); step += 1u)
         {
             s_gcc_gcov.path[end + step] = suffix[step];
         }
@@ -167,14 +167,14 @@ LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_named(const char *name, void
     __gcov_filename_to_gcfn(name, linux_gcc_gcov_dumped, arg);
 }
 
-// The allocate call of __gcov_info_to_gcda: `length` bytes of the room, aligned to 16, or NULL past the room
+// The allocate call of __gcov_info_to_gcda: `length` bytes of the room, aligned to 16, or EMBED_NULL past the room
 LINUX_GCC_GCOV_UNCOUNTED static void *linux_gcc_gcov_allocated(unsigned int length, void *arg)
 {
     (void)arg;
     const embed_word rounded = (((embed_word)length) + 15u) & ~(embed_word)15u;
     if (rounded > (LINUX_GCC_GCOV_HEAP_BYTES - s_gcc_gcov.heap_used))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     void *const given = &s_gcc_gcov.heap[s_gcc_gcov.heap_used];
     s_gcc_gcov.heap_used += rounded;
@@ -199,7 +199,7 @@ LINUX_GCC_GCOV_UNCOUNTED __attribute__((destructor)) static void linux_gcc_gcov_
     }
     for (; info != end; info += 1)
     {
-        __gcov_info_to_gcda(*info, linux_gcc_gcov_named, linux_gcc_gcov_dumped, linux_gcc_gcov_allocated, NULL);
+        __gcov_info_to_gcda(*info, linux_gcc_gcov_named, linux_gcc_gcov_dumped, linux_gcc_gcov_allocated, EMBED_NULL);
     }
     (void)kernel_close(s_gcc_gcov.descriptor);
     s_gcc_gcov.descriptor = -1;

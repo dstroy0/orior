@@ -23,9 +23,9 @@
 // the bytes that are blanks in a text
 static const char s_blanks[] = " \t\r\n";
 
-// A run as it lays out: the fonts, the document and the run, and its place. `outline` takes the glyphs, NULL to measure
-// the run alone, at `pixels` pixels a unit. `spaced` is 1 where a blank draws no space, and the run leaves it as it
-// ends. The advance of the run goes in `advance`
+// A run as it lays out: the fonts, the document and the run, and its place. `outline` takes the glyphs, EMBED_NULL to
+// measure the run alone, at `pixels` pixels a unit. `spaced` is 1 where a blank draws no space, and the run leaves it
+// as it ends. The advance of the run goes in `advance`
 typedef struct
 {
     const SvgText *text;
@@ -39,7 +39,7 @@ typedef struct
 } TextLaid;
 
 // A run of glyphs as it fills: the programs that its family names and their count, and the pen across. Last, the cell
-// of the outline of the face, NULL until a glyph of the face needs it
+// of the outline of the face, EMBED_NULL until a glyph of the face needs it
 typedef struct
 {
     const FontProgram *programs[TEXT_FAMILIES];
@@ -48,7 +48,7 @@ typedef struct
     FontContours *contours;
 } TextGlyphs;
 
-// the program named `family` of the programs of the text, by a binary search, NULL where none has the name
+// the program named `family` of the programs of the text, by a binary search, EMBED_NULL where none has the name
 static const FontProgram *text_program_found(const SvgText *text, const char *source, Reddo2dXmlPiece family)
 {
     unsigned int low = 0u;
@@ -64,7 +64,7 @@ static const FontProgram *text_program_found(const SvgText *text, const char *so
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The programs that the families of `families` name, in the order of the list, into the glyphs. A family goes between
@@ -78,14 +78,14 @@ static void text_families_found(const SvgText *text, const char *source, Reddo2d
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = source + at, .cap = end - at, .byte = ',');
         // the comma lies inside the list
-        const unsigned int stop = (comma != NULL) ? (unsigned int)(comma - source) : end;
+        const unsigned int stop = (comma != EMBED_NULL) ? (unsigned int)(comma - source) : end;
         Reddo2dXmlPiece family = svg_trimmed(source, (Reddo2dXmlPiece){.at = at, .length = stop - at});
         const unsigned int quoted = (family.length >= 2u) &&
                                     ((source[family.at] == '"') || (source[family.at] == '\'')) &&
                                     (source[family.at + family.length - 1u] == source[family.at]);
         family = (quoted == 1u) ? (Reddo2dXmlPiece){.at = family.at + 1u, .length = family.length - 2u} : family;
         const FontProgram *const program = text_program_found(text, source, family);
-        if (program != NULL)
+        if (program != EMBED_NULL)
         {
             glyphs->programs[glyphs->programs_count] = program;
             glyphs->programs_count += 1u;
@@ -142,12 +142,13 @@ static unsigned int text_glyph_put(const TextLaid *laid, TextGlyphs *glyphs, uns
             continue;
         }
         const FontCategory *const category = font_program_category(program, code);
-        const unsigned int cells = ((category != NULL) && (category->width != FONT_WIDTH_NONE)) ? category->width : 1u;
+        const unsigned int cells =
+            ((category != EMBED_NULL) && (category->width != FONT_WIDTH_NONE)) ? category->width : 1u;
         // the em and the baseline are at most FONT_PROGRAM_EM_MAX, and a weight at most 1000, which floats hold whole
         map.scale = size / (float)program->em;
         map.baseline = (float)program->baseline;
         const float pen = (float)style->font_weight / TEXT_WEIGHT_PEN;
-        if ((laid->outline != NULL) && (svg_glyph_pen_put(program, glyph, &map, pen, laid->outline) == 0u))
+        if ((laid->outline != EMBED_NULL) && (svg_glyph_pen_put(program, glyph, &map, pen, laid->outline) == 0u))
         {
             return REDDO2D_TABLE_FULL;
         }
@@ -156,19 +157,20 @@ static unsigned int text_glyph_put(const TextLaid *laid, TextGlyphs *glyphs, uns
         return REDDO2D_READ;
     }
     const Font *const face = laid->text->face;
-    const unsigned int glyph = (face != NULL) ? EMBED_CALL(font_glyph, FontCfg, .font = face, .character = code) : 0u;
+    const unsigned int glyph =
+        (face != EMBED_NULL) ? EMBED_CALL(font_glyph, FontCfg, .font = face, .character = code) : 0u;
     if (glyph == 0u)
     {
         glyphs->pen_x += (code == 0x20u) ? (TEXT_CELL_EMS * size) : 0.0f;
         return (code == 0x20u) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
     }
     map.scale = size / face->units;
-    if (laid->outline != NULL)
+    if (laid->outline != EMBED_NULL)
     {
-        glyphs->contours = (glyphs->contours != NULL)
+        glyphs->contours = (glyphs->contours != EMBED_NULL)
                                ? glyphs->contours
-                               : g_platform_guard->temporary_buf_alloc(sizeof(FontContours), laid->text->owner);
-        if (glyphs->contours == NULL)
+                               : g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(FontContours), laid->text->owner);
+        if (glyphs->contours == EMBED_NULL)
         {
             return REDDO2D_NO_CELL;
         }
@@ -188,11 +190,11 @@ static unsigned int text_laid(TextLaid *laid)
 {
     const Reddo2dXml *const xml = laid->document->xml;
     const Reddo2dSvgShape *const shape = laid->shape;
-    TextGlyphs glyphs = {.programs_count = 0u, .pen_x = laid->place.x, .contours = NULL};
+    TextGlyphs glyphs = {.programs_count = 0u, .pen_x = laid->place.x, .contours = EMBED_NULL};
     text_families_found(laid->text, xml->text, shape->style.font_family, &glyphs);
     const unsigned int room = shape->data.length + 1u;
     char *const chars = g_platform_guard->temporary_buf_alloc(room, laid->text->owner);
-    if (chars == NULL)
+    if (chars == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -224,7 +226,7 @@ static unsigned int text_laid(TextLaid *laid)
         spaced = (code == 0x20u) ? 1u : 0u;
     }
     g_platform_guard->buf_release(chars, laid->text->owner);
-    if (glyphs.contours != NULL)
+    if (glyphs.contours != EMBED_NULL)
     {
         g_platform_guard->buf_release(glyphs.contours, laid->text->owner);
     }
@@ -236,7 +238,7 @@ static unsigned int text_laid(TextLaid *laid)
 unsigned int svg_text_outline(const SvgText *text, const Reddo2dSvgDocument *document, const Reddo2dSvgShape *shape,
                               VectorOutline *outline, float pixels)
 {
-    if ((text == NULL) || (text->places == NULL))
+    if ((text == EMBED_NULL) || (text->places == EMBED_NULL))
     {
         return REDDO2D_READ;
     }
@@ -284,7 +286,7 @@ static void text_anchored(const Reddo2dSvgDocument *document, SvgTextPlace *plac
 unsigned int svg_text_placed(SvgText *text, const Reddo2dSvgDocument *document, unsigned int *refused_out)
 {
     const unsigned int count = document->shapes_count;
-    text->places = NULL;
+    text->places = EMBED_NULL;
     unsigned int runs = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -294,8 +296,8 @@ unsigned int svg_text_placed(SvgText *text, const Reddo2dSvgDocument *document, 
     {
         return REDDO2D_READ;
     }
-    text->places = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(SvgTextPlace), text->owner);
-    if (text->places == NULL)
+    text->places = g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(SvgTextPlace), text->owner);
+    if (text->places == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -326,7 +328,7 @@ unsigned int svg_text_placed(SvgText *text, const Reddo2dSvgDocument *document, 
         {
             *refused_out = at;
             g_platform_guard->buf_release(text->places, text->owner);
-            text->places = NULL;
+            text->places = EMBED_NULL;
             return answer;
         }
         laid.place.advance = laid.advance;

@@ -34,17 +34,17 @@ static int equals(const char *one, const char *other)
 static int moves(R2dSkeletonFolderRead *read, const char *said)
 {
     read->run = (R2dSkeletonRun){.owner = g_view_owner, .key = s_text, .lines = text_lines};
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = r2d_skeleton_folder.moved, .context = read, .owner = g_view_owner);
     const int found =
-        (read->run.cell != NULL) && (read->run.line != 0u) &&
+        (read->run.cell != EMBED_NULL) && (read->run.line != 0u) &&
         (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read->run.cell, .cap = read->run.bytes, .other = said,
                     .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = REDDO2D_CHAIN_BYTES)) !=
-         NULL);
-    if (read->run.cell != NULL)
+         EMBED_NULL);
+    if (read->run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(read->run.cell, g_view_owner);
-        read->run.cell = NULL;
+        read->run.cell = EMBED_NULL;
     }
     return found;
 }

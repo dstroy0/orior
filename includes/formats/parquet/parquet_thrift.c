@@ -252,11 +252,11 @@ void parquet_value_skip(ParquetCursor *cursor, unsigned int type)
 // pass. 0 where the bytes pass the room of the cell, or pass the count of an unsigned long long
 int parquet_bytes_append(ParquetBytes *bytes, const unsigned char *from, unsigned long long count)
 {
-    if ((count > (~0ULL - bytes->count)) || ((bytes->bytes != NULL) && (count > (bytes->room - bytes->count))))
+    if ((count > (~0ULL - bytes->count)) || ((bytes->bytes != EMBED_NULL) && (count > (bytes->room - bytes->count))))
     {
         return 0;
     }
-    if ((bytes->bytes != NULL) && (count != 0ULL))
+    if ((bytes->bytes != EMBED_NULL) && (count != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes->bytes + bytes->count, .src = from, .bytes = (embed_word)count);
     }

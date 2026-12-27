@@ -25,12 +25,12 @@ static const WindowWindow *window_read_given(void)
     return s_test_window;
 }
 
-// the path of the file on display, NULL for none
+// the path of the file on display, EMBED_NULL for none
 static const char *s_displayed_path;
 
 static int displayed_place_given(const GuiWindowCtx *args)
 {
-    if (s_displayed_path == NULL)
+    if (s_displayed_path == EMBED_NULL)
     {
         return 0;
     }
@@ -54,17 +54,17 @@ static int language_given(const PluginsLanguagesPathCfg *args)
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     const char *const language = same_end(args->path, length, ".http")  ? "http"
                                  : same_end(args->path, length, ".sql") ? "sql"
-                                                                        : NULL;
-    if (language != NULL)
+                                                                        : EMBED_NULL;
+    if (language != EMBED_NULL)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = language, .cap = NAME_MAX_LEN});
     }
-    return language != NULL;
+    return language != EMBED_NULL;
 }
 
 static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
-// the key of the view on display, NULL for none, and the count of its changes against the last commit
+// the key of the view on display, EMBED_NULL for none, and the count of its changes against the last commit
 static const char *s_key_given;
 static unsigned int s_change_count;
 
@@ -131,10 +131,10 @@ static int window_displayed_place(const GuiWindowCtx *args)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
+    memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = EMBED_SIZEOF(s_window)});
     s_test_window = &s_window;
-    s_displayed_path = NULL;
-    s_key_given = NULL;
+    s_displayed_path = EMBED_NULL;
+    s_key_given = EMBED_NULL;
     s_change_count = 0u;
 }
 
@@ -146,7 +146,7 @@ void tearDown(void)
 static CommandLineItem item_needing(const char *needs)
 {
     CommandLineItem item;
-    memor.set(&(MemoriaCfg){.dst = &item, .val = 0, .bytes = sizeof(item)});
+    memor.set(&(MemoriaCfg){.dst = &item, .val = 0, .bytes = EMBED_SIZEOF(item)});
     item.label = "";
     item.command = "";
     item.keys = "";
@@ -183,7 +183,7 @@ void test_an_item_that_needs_a_language_is_off_where_no_file_or_no_window_shows(
     s_displayed_path = "notes.txt";
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_displayed_path = "api/a.http";
-    s_test_window = NULL;
+    s_test_window = EMBED_NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
@@ -193,7 +193,7 @@ void test_an_item_that_needs_a_file_is_on_where_a_file_shows(void)
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_displayed_path = "notes.txt";
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_test_window = NULL;
+    s_test_window = EMBED_NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
@@ -215,7 +215,7 @@ void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_th
     TEST_ASSERT_FALSE(window_item_disabled(&item));
     gui_work_view()->open = gui_mergeview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    gui_work_view()->open = NULL;
+    gui_work_view()->open = EMBED_NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
@@ -227,7 +227,7 @@ void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_
     TEST_ASSERT_FALSE(window_item_disabled(&item));
     gui_work_view()->open = gui_mergeview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    gui_work_view()->open = NULL;
+    gui_work_view()->open = EMBED_NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 

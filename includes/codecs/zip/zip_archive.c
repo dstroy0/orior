@@ -34,17 +34,17 @@ int zip_fetch(const EngineIngestTools *tools, const char *path, unsigned long lo
 
 int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchive *archive, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return 0;
     }
-    if (!ZIP_CHECK((tools != NULL) && (tools->read != NULL) && (tools->size != NULL) && (path != NULL) &&
-                       (archive != NULL),
+    if (!ZIP_CHECK((tools != EMBED_NULL) && (tools->read != EMBED_NULL) && (tools->size != EMBED_NULL) &&
+                       (path != EMBED_NULL) && (archive != EMBED_NULL),
                    &archive, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = archive, .bytes = sizeof(*archive), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = archive, .bytes = EMBED_SIZEOF(*archive), .val = 0);
     const long long size = tools->size(path);
     if (!ZIP_IO(size >= 0LL, path, error) || !ZIP_CHECK(size >= 22LL, path, error, ENGINE_ERROR_REQUEST))
     {
@@ -55,7 +55,7 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     const unsigned long long tail_bytes = (file_bytes < ZIP_TAIL_CAPACITY) ? file_bytes : ZIP_TAIL_CAPACITY;
     unsigned char *const tail =
         platform_cell_taken((embed_word)tail_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!ZIP_CHECK(tail != NULL, &tail_bytes, error, ENGINE_ERROR_RESOURCE))
+    if (!ZIP_CHECK(tail != EMBED_NULL, &tail_bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -69,8 +69,8 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     for (unsigned long long at = tail_bytes - 21ULL; (record == tail_bytes) && (at > 0ULL); at -= 1ULL)
     {
         const unsigned char *const candidate = tail + at - 1ULL;
-        const int signed_here =
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = candidate, .other = zip_end, .bytes = sizeof zip_end) == 0);
+        const int signed_here = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = candidate, .other = zip_end,
+                                            .bytes = EMBED_SIZEOF(zip_end)) == 0);
         record = (signed_here && ((at - 1ULL + 22ULL +
                                    EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = candidate + 20u,
                                               .width = MMGR_ENDIAN_16)) == tail_bytes))
@@ -98,7 +98,7 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     unsigned char locator[20u];
     const int located = (end_offset >= 20ULL) && zip_fetch(tools, path, end_offset - 20ULL, 20ULL, locator) &&
                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = locator, .other = zip_wide_locator,
-                                    .bytes = sizeof zip_wide_locator) == 0);
+                                    .bytes = EMBED_SIZEOF(zip_wide_locator)) == 0);
     if (located)
     {
         const unsigned long long record_offset =
@@ -112,7 +112,7 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
                 locator, error, ENGINE_ERROR_REQUEST) ||
             !ZIP_IO(zip_fetch(tools, path, record_offset, 56ULL, wide), wide, error) ||
             !ZIP_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = wide, .other = zip_wide_end,
-                                  .bytes = sizeof zip_wide_end) == 0,
+                                  .bytes = EMBED_SIZEOF(zip_wide_end)) == 0,
                        wide, error, ENGINE_ERROR_REQUEST))
         {
             return 0;
@@ -141,7 +141,7 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     // The directory thus goes on the persistent tier
     unsigned char *const directory =
         platform_cell_taken((embed_word)directory_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!ZIP_CHECK(directory != NULL, &directory_bytes, error, ENGINE_ERROR_RESOURCE))
+    if (!ZIP_CHECK(directory != EMBED_NULL, &directory_bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -161,7 +161,7 @@ void zip_archive_release(ZipArchive *archive)
 {
     platform_cell_released(archive->directory, platform_place_g_program_owner);
     platform_cell_released(archive->entry_at, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = archive, .bytes = sizeof(*archive), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = archive, .bytes = EMBED_SIZEOF(*archive), .val = 0);
 }
 
 int zip_entry_next(const ZipArchive *archive, unsigned long long *at, ZipEntry *entry, EngineError *error)
@@ -173,8 +173,8 @@ int zip_entry_next(const ZipArchive *archive, unsigned long long *at, ZipEntry *
         return 0;
     }
     const unsigned char *const fixed = archive->directory + start;
-    if (!ZIP_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = fixed, .other = zip_central, .bytes = sizeof zip_central) ==
-                       0,
+    if (!ZIP_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = fixed, .other = zip_central,
+                              .bytes = EMBED_SIZEOF(zip_central)) == 0,
                    fixed, error, ENGINE_ERROR_REQUEST))
     {
         return 0;

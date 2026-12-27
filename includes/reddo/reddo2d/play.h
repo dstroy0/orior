@@ -37,9 +37,9 @@ typedef struct
     Raster raster;
 } Reddo2dPlayCompanion;
 
-// A play. It holds the path of its game, and the open texts that an editor gives in place of its files, NULL for none.
-// It holds the game, and the cell of the tables of the game. It holds each atlas, and the cell of its regions and its
-// pages. It holds whether the atlas is a skeleton that the play baked, with the pages of the bake.
+// A play. It holds the path of its game, and the open texts that an editor gives in place of its files, EMBED_NULL for
+// none. It holds the game, and the cell of the tables of the game. It holds each atlas, and the cell of its regions and
+// its pages. It holds whether the atlas is a skeleton that the play baked, with the pages of the bake.
 //
 // It holds the normal maps and the masks of those pages in one list, with their count. A page with no companion is not
 // in the list. A scene names REDDO2D_SCENE_BASES pages at most, and each has two of them at most. A skeleton that two
@@ -90,10 +90,10 @@ typedef struct
 
 // The game at `path` made into `play`, with its cells from `owner`. Its drawn set comes at the whole scale `scale` as
 // reddo2d_play_scaled makes it. A scale of 0 makes no drawn set, and the caller makes it through reddo2d_play_scaled
-// when it knows the scale of its window. Where `text` is not NULL, its `length` bytes are the game in place of the
-// file at `path`. The other files of the game read from beside `path`.
+// when it knows the scale of its window. Where `text` is not EMBED_NULL, its `length` bytes are the game in place of
+// the file at `path`. The other files of the game read from beside `path`.
 //
-// Where `open_texts` is not NULL, each text file of the game reads through it first: the game, each atlas, each
+// Where `open_texts` is not EMBED_NULL, each text file of the game reads through it first: the game, each atlas, each
 // skeleton, each map and each tileset. Thus an editor gives the texts of its views before a save.
 //
 // The answer is REDDO2D_READ, or a refusal of a read of game_format.md, of atlas.h, of map.h, of sheet.h or of

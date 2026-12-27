@@ -87,7 +87,7 @@ static void overseer_accounts_read(OverseerTally *tally, const unsigned char *by
 #define OVERSEER_CONFERENCE_BYTES (QRY_WRITER_RING_BYTES / 2ULL)
 
 // The text of the conference `name` in s_conference, and its bytes in `*size`, where the round holds it (overseer.c).
-// NULL where the round does not hold it, and the caller then gathers it from the run into s_conference
+// EMBED_NULL where the round does not hold it, and the caller then gathers it from the run into s_conference
 static const unsigned char *overseer_round_conference(const char *name, unsigned long long *size);
 
 // the account `account` of `length` bytes, which the run took into the conference `name`, added to that conference
@@ -149,38 +149,38 @@ static void overseer_text_added(OverseerRuling *ruling, const char *text)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ruling->text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     (void)verba_finis.finish(&(VerbaFinisCfg){
         .out = ruling->text + length,
-        .cap = sizeof(ruling->text) - length,
+        .cap = EMBED_SIZEOF(ruling->text) - length,
         .at = verba_textus.put_clip(&(VerbaTextusCfg){
-            .out = ruling->text + length, .cap = sizeof(ruling->text) - length, .at = 0u, .text = text})});
+            .out = ruling->text + length, .cap = EMBED_SIZEOF(ruling->text) - length, .at = 0u, .text = text})});
 }
 
 static unsigned char s_call[OVERSEER_CONFERENCE_BYTES];
 
 int overseer_convened(const QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = EMBED_SIZEOF(*ruling), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = EMBED_SIZEOF(s_conference_tally), .val = 0);
     OverseerTally *const tally = &s_conference_tally;
     char name[OVERSEER_NAME_MAX_LEN];
     overseer_conference_named(identity, name);
     const unsigned char *const conference = s_conference;
     overseer_round_left();
-    const unsigned long long gathered = qry_member_gathered(name, s_conference, sizeof(s_conference));
+    const unsigned long long gathered = qry_member_gathered(name, s_conference, EMBED_SIZEOF(s_conference));
     const unsigned long long conference_size = (gathered == QRY_MEMBER_UNREAD) ? 0ULL : gathered;
     // a question that no party called a conference of, one answered as blocked or halted by the line, goes to no one
-    if ((run == NULL) || (conference_size == 0ULL))
+    if ((run == EMBED_NULL) || (conference_size == 0ULL))
     {
         return 0;
     }
     // the conference named in each row of it by the number of the question's identity
     const unsigned long long question = table_text(
         identity, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = identity, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, question);
+    overseer_accounts_read(tally, conference, conference_size, EMBED_NULL, 0ULL, question);
     // a panic on the line: every party's account of it received too, those the conference already contains received
     // once
     if (qry_member_panicked() != 0ULL)
     {
-        const unsigned long long call_size = qry_member_gathered(QRY_PANIC_CALL, s_call, sizeof(s_call));
+        const unsigned long long call_size = qry_member_gathered(QRY_PANIC_CALL, s_call, EMBED_SIZEOF(s_call));
         if (call_size != QRY_MEMBER_UNREAD)
         {
             overseer_accounts_read(tally, s_call, call_size, conference, conference_size, question);
@@ -225,7 +225,7 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
     ruling->own = own;
     ruling->code_own = code_own && code_read;
     char count[96];
-    VerbaLinea count_line = {count, sizeof(count), 0ULL};
+    VerbaLinea count_line = {count, EMBED_SIZEOF(count), 0ULL};
     mmgr_line_decimal(&count_line, tally->accounts, 0u);
     mmgr_line_put(&count_line, " accounts received, from");
     mmgr_line_finish(&count_line);
@@ -324,7 +324,7 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
                 table_text(tally->located, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tally->located,
                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR))};
             who_words(WHO_HERE, lesson);
-            qry_member_append(OVERSEER_LESSONS_TABLE, lesson, sizeof(lesson), QRY_ORDINARY);
+            qry_member_append(OVERSEER_LESSONS_TABLE, lesson, EMBED_SIZEOF(lesson), QRY_ORDINARY);
         }
         overseer_text_added(ruling, "; lesson: the stand-in ");
         overseer_text_added(ruling, tally->located);
@@ -352,7 +352,7 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
         table_text(ruling->text,
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ruling->text, .cap = PLATFORM_TEXT_TO_TERMINATOR))};
     who_words(WHO_HERE, ruled);
-    qry_member_append(OVERSEER_CONFERENCES_TABLE, ruled, sizeof(ruled), QRY_ORDINARY);
+    qry_member_append(OVERSEER_CONFERENCES_TABLE, ruled, EMBED_SIZEOF(ruled), QRY_ORDINARY);
     return 1;
 }
 
@@ -362,25 +362,25 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
 static int overseer_admitted(const QryShared *run, const char *identity, const char *located, unsigned int cause,
                              const char *what, const char *rule, OverseerRuling *ruling)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = EMBED_SIZEOF(*ruling), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = EMBED_SIZEOF(s_conference_tally), .val = 0);
     OverseerTally *const tally = &s_conference_tally;
     char name[OVERSEER_NAME_MAX_LEN];
     overseer_conference_named(identity, name);
     const unsigned char *const conference = s_conference;
     // the conference that the round holds, or else every record of it that the run contains
     unsigned long long kept_size = 0ULL;
-    const unsigned long long gathered = (overseer_round_conference(name, &kept_size) != NULL)
+    const unsigned long long gathered = (overseer_round_conference(name, &kept_size) != EMBED_NULL)
                                             ? kept_size
-                                            : qry_member_gathered(name, s_conference, sizeof(s_conference));
+                                            : qry_member_gathered(name, s_conference, EMBED_SIZEOF(s_conference));
     const unsigned long long conference_size = (gathered == QRY_MEMBER_UNREAD) ? 0ULL : gathered;
-    if ((run == NULL) || (conference_size == 0ULL))
+    if ((run == EMBED_NULL) || (conference_size == 0ULL))
     {
         return 0;
     }
     const unsigned long long question = table_text(
         identity, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = identity, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, question);
+    overseer_accounts_read(tally, conference, conference_size, EMBED_NULL, 0ULL, question);
     ruling->accounts = tally->accounts;
     if (tally->accounts == 0u)
     {
@@ -393,7 +393,7 @@ static int overseer_admitted(const QryShared *run, const char *identity, const c
     ruling->side = (unsigned int)OVERSEER_SIDE_UNKNOWN;
     ruling->guidance = admitted ? (unsigned int)OVERSEER_PUT : (unsigned int)OVERSEER_HANDS_OFF;
     char count[160];
-    VerbaLinea count_line = {count, sizeof(count), 0ULL};
+    VerbaLinea count_line = {count, EMBED_SIZEOF(count), 0ULL};
     mmgr_line_decimal(&count_line, tally->accounts, 0u);
     mmgr_line_put(&count_line, " accounts received, ");
     mmgr_line_decimal(&count_line, tally->admits, 0u);
@@ -422,7 +422,7 @@ static int overseer_admitted(const QryShared *run, const char *identity, const c
                 table_text(located, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = located,
                                                .cap = PLATFORM_TEXT_TO_TERMINATOR))};
             who_words(WHO_HERE, lesson);
-            qry_member_append(OVERSEER_LESSONS_TABLE, lesson, sizeof(lesson), QRY_ORDINARY);
+            qry_member_append(OVERSEER_LESSONS_TABLE, lesson, EMBED_SIZEOF(lesson), QRY_ORDINARY);
         }
         overseer_text_added(ruling, "; admitted: ");
         overseer_text_added(ruling, what);
@@ -448,7 +448,7 @@ static int overseer_admitted(const QryShared *run, const char *identity, const c
         table_text(ruling->text,
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ruling->text, .cap = PLATFORM_TEXT_TO_TERMINATOR))};
     who_words(WHO_HERE, ruled);
-    qry_member_append(OVERSEER_CONFERENCES_TABLE, ruled, sizeof(ruled), QRY_ORDINARY);
+    qry_member_append(OVERSEER_CONFERENCES_TABLE, ruled, EMBED_SIZEOF(ruled), QRY_ORDINARY);
     return admitted;
 }
 
@@ -468,7 +468,7 @@ int overseer_reach_admission(const QryShared *run, const char *identity, const c
 int overseer_admits(unsigned long long low, unsigned long long high)
 {
     char encoding[48];
-    VerbaLinea encoding_line = {encoding, sizeof(encoding), 0ULL};
+    VerbaLinea encoding_line = {encoding, EMBED_SIZEOF(encoding), 0ULL};
     mmgr_line_hex(&encoding_line, low, 16u);
     mmgr_line_ch(&encoding_line, ' ');
     mmgr_line_hex(&encoding_line, high, 16u);
@@ -517,9 +517,9 @@ int overseer_blocks(const char *located, const char *carrier, char *why, embed_w
 
 unsigned int overseer_lessons_read(const QryShared *run)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if ((run == NULL) || !qry_member_blob(OVERSEER_LESSONS, &bytes, &size, NULL))
+    if ((run == EMBED_NULL) || !qry_member_blob(OVERSEER_LESSONS, &bytes, &size, EMBED_NULL))
     {
         return 0u;
     }
@@ -530,15 +530,15 @@ unsigned int overseer_lessons_read(const QryShared *run)
         const unsigned char *const line = bytes + at;
         const unsigned char *const found = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(size - at), .val = '\n');
-        const embed_word length = (embed_word)(((found != NULL) ? found : (bytes + size)) - line);
+        const embed_word length = (embed_word)(((found != EMBED_NULL) ? found : (bytes + size)) - line);
         at += (unsigned long long)length + 1ULL;
         char text[OVERSEER_STANDING_MAX_LEN + 128u];
-        overseer_trimmed((const char *)line, (const char *)line + length, text, sizeof(text));
+        overseer_trimmed((const char *)line, (const char *)line + length, text, EMBED_SIZEOF(text));
         char cause[32];
         char carrier[OVERSEER_CARRIER_MAX_LEN];
         const char *located = text;
-        int lesson = line_characters(&located, "lesson ") && line_word(&located, cause, sizeof(cause)) &&
-                     line_word(&located, carrier, sizeof(carrier));
+        int lesson = line_characters(&located, "lesson ") && line_word(&located, cause, EMBED_SIZEOF(cause)) &&
+                     line_word(&located, carrier, EMBED_SIZEOF(carrier));
         while (lesson && ((*located == ' ') || (*located == '\t')))
         {
             located += 1;
@@ -554,7 +554,7 @@ unsigned int overseer_lessons_read(const QryShared *run)
 
 int overseer_lessons_passed(const QryShared *run)
 {
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         return 0;
     }
@@ -565,7 +565,7 @@ int overseer_lessons_passed(const QryShared *run)
     }
     // a line a lesson, each sized for its longest
     static char s_lessons_text[OVERSEER_LESSONS_MAX * (OVERSEER_STANDING_MAX_LEN + OVERSEER_CARRIER_MAX_LEN + 32u)];
-    VerbaLinea text = {s_lessons_text, sizeof(s_lessons_text), 0ULL};
+    VerbaLinea text = {s_lessons_text, EMBED_SIZEOF(s_lessons_text), 0ULL};
     for (unsigned int at = 0u; at < s_lesson_count; at += 1u)
     {
         const OverseerLesson *const lesson = &s_lessons[at];
@@ -600,7 +600,7 @@ void overseer_conference_named(const char *identity, char *name)
     VerbaLinea line = {name, OVERSEER_NAME_MAX_LEN, 0ULL};
     mmgr_line_put(&line, QRY_CONFERENCE_CALL);
     mmgr_line_ch(&line, '_');
-    mmgr_line_put_max(&line, identity, OVERSEER_NAME_MAX_LEN - sizeof(QRY_CONFERENCE_CALL) - 1u);
+    mmgr_line_put_max(&line, identity, OVERSEER_NAME_MAX_LEN - EMBED_SIZEOF(QRY_CONFERENCE_CALL) - 1u);
     // the name cut to its room; each space of it an underscore
     const embed_word written = (embed_word)mmgr_line_finish(&line);
     for (embed_word at = 0u; at < written; at += 1u)
@@ -614,18 +614,18 @@ int overseer_account(const QryShared *run, const char *identity, const char *exp
     char name[OVERSEER_NAME_MAX_LEN];
     char account[OVERSEER_ACCOUNT_MAX_LEN];
     overseer_conference_named(identity, name);
-    VerbaLinea line = {account, sizeof(account), 0ULL};
+    VerbaLinea line = {account, EMBED_SIZEOF(account), 0ULL};
     mmgr_line_put_max(&line, expert, OVERSEER_EXPERT_MAX_LEN);
     mmgr_line_put(&line, ": ");
     // the call cuts an account longer than its room, and ends its line
-    mmgr_line_put_max(&line, text, sizeof(account) - line.at - 2u);
+    mmgr_line_put_max(&line, text, EMBED_SIZEOF(account) - line.at - 2u);
     mmgr_line_ch(&line, '\n');
     const embed_word line_length = (embed_word)mmgr_line_finish(&line);
     if (line_length == 0u)
     {
         return 0;
     }
-    if ((run == NULL) || (qry_member_append(name, account, (unsigned long long)line_length, QRY_ORDINARY) == 0))
+    if ((run == EMBED_NULL) || (qry_member_append(name, account, (unsigned long long)line_length, QRY_ORDINARY) == 0))
     {
         return 0;
     }
@@ -655,7 +655,7 @@ void overseer_located_joined(const char *located, char *joined)
 // the cause `word` reads, OVERSEER_CAUSE_NONE where it reads none
 static unsigned int overseer_cause_read(const char *word)
 {
-    for (unsigned int at = 1u; at < (sizeof(s_cause_words) / sizeof(s_cause_words[0])); at += 1u)
+    for (unsigned int at = 1u; at < (EMBED_SIZEOF(s_cause_words) / EMBED_SIZEOF(s_cause_words[0])); at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = s_cause_words[at], .ci = EMBED_FALSE))
@@ -725,16 +725,16 @@ static void overseer_clause_read(OverseerTally *tally, const char *expert, const
     }
     const char *const space =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = clause, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-    if (space == NULL)
+    if (space == EMBED_NULL)
     {
         return;
     }
     char word[32];
     char rest[OVERSEER_CLAUSE_MAX_LEN];
-    overseer_trimmed(clause, space, word, sizeof(word));
+    overseer_trimmed(clause, space, word, EMBED_SIZEOF(word));
     overseer_trimmed(
         space + 1, clause + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = clause, .cap = PLATFORM_TEXT_TO_TERMINATOR),
-        rest, sizeof(rest));
+        rest, EMBED_SIZEOF(rest));
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cause",
                    .ci = EMBED_FALSE))
     {
@@ -774,27 +774,27 @@ static void overseer_clause_read(OverseerTally *tally, const char *expert, const
         // the name of a carrier is the number of its chain, far inside the room. The call cuts a longer one to it
         (void)verba_finis.finish(
             &(VerbaFinisCfg){.out = tally->carrier,
-                             .cap = sizeof(tally->carrier),
+                             .cap = EMBED_SIZEOF(tally->carrier),
                              .at = verba_textus.put_clip(&(VerbaTextusCfg){
-                                 .out = tally->carrier, .cap = sizeof(tally->carrier), .at = 0u, .text = rest})});
+                                 .out = tally->carrier, .cap = EMBED_SIZEOF(tally->carrier), .at = 0u, .text = rest})});
     }
     else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "learning", .ci = EMBED_FALSE))
     {
-        (void)verba_finis.finish(
-            &(VerbaFinisCfg){.out = tally->learning,
-                             .cap = sizeof(tally->learning),
-                             .at = verba_textus.put_clip(&(VerbaTextusCfg){
-                                 .out = tally->learning, .cap = sizeof(tally->learning), .at = 0u, .text = rest})});
+        (void)verba_finis.finish(&(VerbaFinisCfg){
+            .out = tally->learning,
+            .cap = EMBED_SIZEOF(tally->learning),
+            .at = verba_textus.put_clip(&(VerbaTextusCfg){
+                .out = tally->learning, .cap = EMBED_SIZEOF(tally->learning), .at = 0u, .text = rest})});
     }
     else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "counterexample", .ci = EMBED_FALSE))
     {
         (void)verba_finis.finish(&(VerbaFinisCfg){
             .out = tally->counterexample,
-            .cap = sizeof(tally->counterexample),
+            .cap = EMBED_SIZEOF(tally->counterexample),
             .at = verba_textus.put_clip(&(VerbaTextusCfg){
-                .out = tally->counterexample, .cap = sizeof(tally->counterexample), .at = 0u, .text = rest})});
+                .out = tally->counterexample, .cap = EMBED_SIZEOF(tally->counterexample), .at = 0u, .text = rest})});
     }
 }
 
@@ -807,17 +807,17 @@ static void overseer_account_read(OverseerTally *tally, const char *line, const 
 {
     const char *const colon =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(end - line), .val = ':');
-    if ((colon == NULL) || (colon == line) ||
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(colon - line), .val = ' ') != NULL))
+    if ((colon == EMBED_NULL) || (colon == line) ||
+        (EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(colon - line), .val = ' ') != EMBED_NULL))
     {
         return;
     }
     char expert[OVERSEER_EXPERT_MAX_LEN];
-    overseer_trimmed(line, colon, expert, sizeof(expert));
+    overseer_trimmed(line, colon, expert, EMBED_SIZEOF(expert));
     overseer_expert_named(tally, expert);
     tally->accounts += 1u;
     char text[OVERSEER_ACCOUNT_MAX_LEN];
-    overseer_trimmed(colon + 1, end, text, sizeof(text));
+    overseer_trimmed(colon + 1, end, text, EMBED_SIZEOF(text));
     const unsigned long long account[3] = {
         conference,
         table_text(expert, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expert, .cap = PLATFORM_TEXT_TO_TERMINATOR)),
@@ -827,29 +827,29 @@ static void overseer_account_read(OverseerTally *tally, const char *line, const 
     const char *const located_found =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "; located ",
                    .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    char *const located = (located_found != NULL) ? &text[located_found - text] : NULL;
-    if (located != NULL)
+    char *const located = (located_found != EMBED_NULL) ? &text[located_found - text] : EMBED_NULL;
+    if (located != EMBED_NULL)
     {
         char joined[OVERSEER_STANDING_MAX_LEN];
         overseer_trimmed(
             located + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "; located ", .cap = PLATFORM_TEXT_TO_TERMINATOR),
             text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR), joined,
-            sizeof(joined));
+            EMBED_SIZEOF(joined));
         overseer_located_joined(joined, tally->located);
         *located = '\0';
     }
     const char *clause =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';');
-    while (clause != NULL)
+    while (clause != EMBED_NULL)
     {
         const char *const next =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = clause + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';');
         char one[OVERSEER_CLAUSE_MAX_LEN];
         overseer_trimmed(clause + 1,
-                         (next != NULL) ? next
-                                        : (text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
-                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR)),
-                         one, sizeof(one));
+                         (next != EMBED_NULL) ? next
+                                              : (text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR)),
+                         one, EMBED_SIZEOF(one));
         overseer_clause_read(tally, expert, one);
         clause = next;
     }
@@ -859,7 +859,7 @@ static void overseer_account_read(OverseerTally *tally, const char *line, const 
         account[0], account[1],
         account[2], (tally->vote_count != votes_before) ? tally->votes[tally->vote_count - 1u].cause : 0ULL};
     who_words(WHO_HERE, row);
-    qry_member_append(OVERSEER_ACCOUNTS_TABLE, row, sizeof(row), QRY_ORDINARY);
+    qry_member_append(OVERSEER_ACCOUNTS_TABLE, row, EMBED_SIZEOF(row), QRY_ORDINARY);
 }
 
 // every line of `bytes`, `size` of them, read as an account once, each a row of the table of accounts of the run for
@@ -875,7 +875,7 @@ static void overseer_accounts_read(OverseerTally *tally, const unsigned char *by
         const unsigned char *const line = bytes + at;
         const unsigned char *const found = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(size - at), .val = '\n');
-        const unsigned char *const end = (found != NULL) ? found : (bytes + size);
+        const unsigned char *const end = (found != EMBED_NULL) ? found : (bytes + size);
         // the line's length, and where it ends, are within the bytes
         const embed_word length = (embed_word)(end - line);
         at += (unsigned long long)length + 1ULL;
@@ -887,7 +887,7 @@ static void overseer_accounts_read(OverseerTally *tally, const unsigned char *by
             const unsigned char *const other_found = (const unsigned char *)EMBED_CALL(
                 memor.chr, MemoriaCfg, .src = other, .bytes = (embed_word)(before_size - seen), .val = '\n');
             const embed_word other_length =
-                (embed_word)(((other_found != NULL) ? other_found : (before + before_size)) - other);
+                (embed_word)(((other_found != EMBED_NULL) ? other_found : (before + before_size)) - other);
             seen_before = (other_length == length) &&
                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = other, .other = line, .bytes = length) == 0);
             seen += (unsigned long long)other_length + 1ULL;
@@ -924,15 +924,15 @@ static unsigned int overseer_round_found(const char *name)
         return 0u;
     }
     QryGathered key;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key.name, .bytes = sizeof(key.name), .val = 0);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = name, .cap = sizeof(key.name), .dst = key.name);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key.name, .bytes = EMBED_SIZEOF(key.name), .val = 0);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = name, .cap = EMBED_SIZEOF(key.name), .dst = key.name);
     unsigned int low = 0u;
     unsigned int high = s_round_count;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_round_table[middle].name, .other = key.name,
-                       .bytes = sizeof(key.name)) < 0)
+                       .bytes = EMBED_SIZEOF(key.name)) < 0)
         {
             low = middle + 1u;
         }
@@ -943,7 +943,7 @@ static unsigned int overseer_round_found(const char *name)
     }
     const int found = (low < s_round_count) && (s_round_table[low].at != 0u) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_round_table[low].name, .other = key.name,
-                                  .bytes = sizeof(key.name)) == 0);
+                                  .bytes = EMBED_SIZEOF(key.name)) == 0);
     return found ? low : s_round_count;
 }
 
@@ -978,7 +978,7 @@ static const unsigned char *overseer_round_conference(const char *name, unsigned
     if (place == s_round_count)
     {
         overseer_round_left();
-        return NULL;
+        return EMBED_NULL;
     }
     overseer_round_loaded(place);
     *size = s_round_size;
@@ -1027,8 +1027,8 @@ int overseer_conferences_gathered(const char *identities, embed_word stride, uns
     // The table of the conferences and the room of its sort, both of the count of names. The round drops them before
     // it ends, and they go on the temporary tier
     QryGathered *const table = (QryGathered *)platform_cell_taken(
-        2ULL * named * sizeof(QryGathered), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (table == NULL)
+        2ULL * named * EMBED_SIZEOF(QryGathered), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (table == EMBED_NULL)
     {
         return 0;
     }
@@ -1040,7 +1040,7 @@ int overseer_conferences_gathered(const char *identities, embed_word stride, uns
         {
             continue;
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &table[filled], .bytes = sizeof(table[filled]), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &table[filled], .bytes = EMBED_SIZEOF(table[filled]), .val = 0);
         overseer_conference_named(identity, table[filled].name);
         filled += 1u;
     }
@@ -1050,7 +1050,7 @@ int overseer_conferences_gathered(const char *identities, embed_word stride, uns
     // ends, and it goes on the temporary tier
     unsigned char *const bytes = (unsigned char *)platform_cell_taken(
         (sum != 0ULL) ? sum : 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         platform_cell_released(table, platform_place_g_program_owner);
         return 0;
@@ -1069,9 +1069,9 @@ int overseer_conferences_gathered(const char *identities, embed_word stride, uns
         // Nor is a conference past the room of s_conference, which the run does not gather either
         const int twice =
             ((at > 0u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = table[at - 1u].name, .other = table[at].name,
-                                      .bytes = sizeof(table[at].name)) == 0)) ||
+                                      .bytes = EMBED_SIZEOF(table[at].name)) == 0)) ||
             (((at + 1u) < named) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = table[at + 1u].name,
-                                                .other = table[at].name, .bytes = sizeof(table[at].name)) == 0));
+                                                .other = table[at].name, .bytes = EMBED_SIZEOF(table[at].name)) == 0));
         table[at].at =
             (!twice && (table[at].filled == table[at].size) && (table[at].size <= OVERSEER_CONFERENCE_BYTES)) ? 1u : 0u;
     }
@@ -1085,14 +1085,14 @@ int overseer_conferences_gathered(const char *identities, embed_word stride, uns
 
 void overseer_conferences_dropped(void)
 {
-    if (s_round_table != NULL)
+    if (s_round_table != EMBED_NULL)
     {
         platform_cell_released(s_round_bytes, platform_place_g_program_owner);
         platform_cell_released(s_round_table, platform_place_g_program_owner);
     }
-    s_round_table = NULL;
+    s_round_table = EMBED_NULL;
     s_round_count = 0u;
-    s_round_bytes = NULL;
+    s_round_bytes = EMBED_NULL;
     s_round_current = 0u;
     s_round_size = 0ULL;
 }

@@ -36,11 +36,11 @@ typedef struct
 EMBED_INLINE int sign_field(const PgSignCtx *args)
 {
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    for (const char *part = args->server_first; part != NULL;)
+    for (const char *part = args->server_first; part != EMBED_NULL;)
     {
         const char *const comma = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = ','});
-        const embed_word size = (comma != NULL) ? (embed_word)(comma - part)
-                                                : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
+        const embed_word size = (comma != EMBED_NULL) ? (embed_word)(comma - part)
+                                                      : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         if ((size >= length) &&
             EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = part, .other_pointer = args->name, .size = length))
         {
@@ -49,7 +49,7 @@ EMBED_INLINE int sign_field(const PgSignCtx *args)
             mmgr_line_finish(&line);
             return mmgr_line_ok(&line);
         }
-        part = (comma != NULL) ? comma + 1 : NULL;
+        part = (comma != EMBED_NULL) ? comma + 1 : EMBED_NULL;
     }
     return 0;
 }
@@ -63,7 +63,7 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     unsigned char salt[CLI_PG_SIGN_TEXT];
     unsigned long long salt_size = 0ULL;
     if (!EMBED_CALL(sign_field, PgSignCtx, .server_first = args->server_first, .name = "r=", .out = server_nonce,
-                    .capacity = sizeof(server_nonce)))
+                    .capacity = EMBED_SIZEOF(server_nonce)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("pg-sign.server-gave-no-nonce"));
@@ -77,10 +77,10 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
         return 0;
     }
     if (!EMBED_CALL(sign_field, PgSignCtx, .server_first = args->server_first, .name = "s=", .out = salt_text,
-                    .capacity = sizeof(salt_text)) ||
+                    .capacity = EMBED_SIZEOF(salt_text)) ||
         !EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = salt_text,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = salt_text, .cap = POOL_BYTES}), .out_bytes = salt,
-                    .capacity = sizeof(salt), .size_pointer = &salt_size))
+                    .capacity = EMBED_SIZEOF(salt), .size_pointer = &salt_size))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("pg-sign.server-gave-no-salt"));
@@ -88,7 +88,7 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     }
     unsigned long long rounds = 0ULL;
     int counted = EMBED_CALL(sign_field, PgSignCtx, .server_first = args->server_first,
-                             .name = "i=", .out = rounds_text, .capacity = sizeof(rounds_text)) &&
+                             .name = "i=", .out = rounds_text, .capacity = EMBED_SIZEOF(rounds_text)) &&
                   (rounds_text[0] != '\0') &&
                   (cellul.len(&(CatenaFinitaCfg){.src = rounds_text, .cap = POOL_BYTES}) <= 10u);
     counted =
@@ -96,10 +96,10 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
                                .size = cellul.len(&(CatenaFinitaCfg){.src = rounds_text, .cap = POOL_BYTES}),
                                .classes = TEXT_DIGITS,
                                .set = "") == cellul.len(&(CatenaFinitaCfg){.src = rounds_text, .cap = POOL_BYTES}));
-    rounds =
-        counted ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = rounds_text, .at = 0ULL,
-                             .size = cellul.len(&(CatenaFinitaCfg){.src = rounds_text, .cap = POOL_BYTES}), .end = NULL)
-                : 0ULL;
+    rounds = counted ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = rounds_text, .at = 0ULL,
+                                  .size = cellul.len(&(CatenaFinitaCfg){.src = rounds_text, .cap = POOL_BYTES}),
+                                  .end = EMBED_NULL)
+                     : 0ULL;
     if (!counted || (rounds > 0xffffffffULL))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
@@ -118,38 +118,40 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     EMBED_CALL(cli_digest_password.pbkdf2_sha256, CliDigestPasswordCfg, .password = args->password,
                .password_size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}), .salt = salt,
                .salt_size = salt_size, .rounds = (unsigned int)rounds, .derived = salted);
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = salted, .key_size = sizeof(salted),
+    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = salted, .key_size = EMBED_SIZEOF(salted),
                .message = "Client Key", .message_size = 10ULL, .signed_digest = client_key);
     EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = client_key,
-               .size = sizeof(client_key), .digest = stored_key);
-    VerbaLinea without = {without_proof, sizeof(without_proof), 0ULL};
+               .size = EMBED_SIZEOF(client_key), .digest = stored_key);
+    VerbaLinea without = {without_proof, EMBED_SIZEOF(without_proof), 0ULL};
     mmgr_line_put(&without, "c=biws,r=");
     mmgr_line_put(&without, server_nonce);
     mmgr_line_finish(&without);
-    VerbaLinea auth_line = {auth, sizeof(auth), 0ULL};
+    VerbaLinea auth_line = {auth, EMBED_SIZEOF(auth), 0ULL};
     mmgr_line_put(&auth_line, args->first_bare);
     mmgr_line_ch(&auth_line, ',');
     mmgr_line_put(&auth_line, args->server_first);
     mmgr_line_ch(&auth_line, ',');
     mmgr_line_put(&auth_line, without_proof);
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = stored_key, .key_size = sizeof(stored_key),
-               .message = auth_line.out, .message_size = auth_line.at, .signed_digest = client_signature);
-    for (unsigned int at = 0u; at < sizeof(proof); at += 1u)
+    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = stored_key,
+               .key_size = EMBED_SIZEOF(stored_key), .message = auth_line.out, .message_size = auth_line.at,
+               .signed_digest = client_signature);
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(proof); at += 1u)
     {
         proof[at] = (unsigned char)(client_key[at] ^ client_signature[at]);
     }
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = salted, .key_size = sizeof(salted),
+    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = salted, .key_size = EMBED_SIZEOF(salted),
                .message = "Server Key", .message_size = 10ULL, .signed_digest = server_key);
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = server_key, .key_size = sizeof(server_key),
-               .message = auth_line.out, .message_size = auth_line.at, .signed_digest = server_signature);
+    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = server_key,
+               .key_size = EMBED_SIZEOF(server_key), .message = auth_line.out, .message_size = auth_line.at,
+               .signed_digest = server_signature);
     VerbaLinea final_line = {args->client_final, CLI_PG_SIGN_TEXT, 0ULL};
     mmgr_line_put(&final_line, without_proof);
     mmgr_line_put(&final_line, ",p=");
-    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &final_line, .bytes = proof, .size = sizeof(proof));
+    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &final_line, .bytes = proof, .size = EMBED_SIZEOF(proof));
     mmgr_line_finish(&final_line);
     VerbaLinea signature_line = {args->signature, CLI_PG_SIGN_TEXT, 0ULL};
     EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &signature_line, .bytes = server_signature,
-               .size = sizeof(server_signature));
+               .size = EMBED_SIZEOF(server_signature));
     mmgr_line_finish(&signature_line);
     return 1;
 }
@@ -170,7 +172,7 @@ EMBED_INLINE int sign_startup(const PgSignCtx *args)
 {
     CliDbFailure *failure = args->failure;
     unsigned char startup[CLI_PG_SIGN_TEXT * 2u];
-    VerbaLinea body = {(char *)startup, sizeof(startup), 4ULL};
+    VerbaLinea body = {(char *)startup, EMBED_SIZEOF(startup), 4ULL};
     const char *const pairs[10] = {"user",  args->user,        "database", args->database, "application_name",
                                    "orior", "client_encoding", "UTF8",     "DateStyle",    "ISO"};
     // the version, 3.0, as 196608 big-endian
@@ -208,9 +210,9 @@ EMBED_INLINE int sign_md5(const PgSignCtx *args)
     const unsigned char *const body = args->pg->message;
     const unsigned long long size = args->pg->size;
     char text[CLI_PG_SIGN_TEXT * 2u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     char inner[64];
-    VerbaLinea inner_line = {inner, sizeof(inner), 0ULL};
+    VerbaLinea inner_line = {inner, EMBED_SIZEOF(inner), 0ULL};
     mmgr_line_put(&line, args->password);
     mmgr_line_put(&line, args->user);
     EMBED_CALL(cli_digest_bytes.md5_text, CliDigestBytesCfg, .bytes = line.out, .size = line.at, .text = &inner_line);
@@ -235,7 +237,7 @@ EMBED_INLINE int sign_scram_offered(const PgSignCtx *args)
     {
         const unsigned char *const nul =
             memor.chr(&(MemoriaCfg){.src = body + at, .val = 0, .bytes = (embed_word)(size - at)});
-        const unsigned long long end = (nul != NULL) ? (unsigned long long)(nul - body) : size;
+        const unsigned long long end = (nul != EMBED_NULL) ? (unsigned long long)(nul - body) : size;
         if (end > at)
         {
             scram =
@@ -256,11 +258,11 @@ EMBED_INLINE int sign_scram_offered(const PgSignCtx *args)
 EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
 {
     char text[CLI_PG_SIGN_TEXT * 2u];
-    VerbaLinea offered = {text, sizeof(text), 0ULL};
+    VerbaLinea offered = {text, EMBED_SIZEOF(text), 0ULL};
     if (!EMBED_CALL(sign_scram_offered, PgSignCtx, .pg = args->pg, .offered = &offered))
     {
         char why[CLI_PG_SIGN_TEXT * 3u];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)mmgr_line_finish(&offered);
         command_line_message_put(&(MessageCfg){.id = "pg-sign.mechanism-unsupported",
                                                .out = &err_msg,
@@ -272,14 +274,15 @@ EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
         return 0;
     }
     unsigned char random[18];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = EMBED_SIZEOF(random)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
                    .message = command_line_message("comms.system-did-not-give"));
         return 0;
     }
     VerbaLinea nonce_line = {args->nonce, CLI_PG_SIGN_TEXT, 0ULL};
-    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &nonce_line, .bytes = random, .size = sizeof(random));
+    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &nonce_line, .bytes = random,
+               .size = EMBED_SIZEOF(random));
     mmgr_line_finish(&nonce_line);
     VerbaLinea bare = {args->first_bare, CLI_PG_SIGN_TEXT, 0ULL};
     mmgr_line_put(&bare, "n=,r=");
@@ -287,7 +290,7 @@ EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
     mmgr_line_finish(&bare);
     // the mechanism's name and a nul, then the first message's length, big-endian, then the message
     const unsigned long long first = 3ULL + cellul.len(&(CatenaFinitaCfg){.src = args->first_bare, .cap = POOL_BYTES});
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "SCRAM-SHA-256");
     mmgr_line_ch(&line, '\0');
     for (unsigned int byte = 0u; byte < 4u; byte += 1u)
@@ -315,7 +318,7 @@ EMBED_INLINE int sign_scram_final_sent(const PgSignCtx *args)
     }
     char server_first[CLI_PG_SIGN_TEXT];
     char client_final[CLI_PG_SIGN_TEXT];
-    VerbaLinea server_line = {server_first, sizeof(server_first), 0ULL};
+    VerbaLinea server_line = {server_first, EMBED_SIZEOF(server_first), 0ULL};
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &server_line, .text_bytes = body + 4u,
                .length = (size > 4u) ? size - 4u : 0ULL);
     mmgr_line_finish(&server_line);
@@ -338,18 +341,18 @@ EMBED_INLINE int sign_scram_proved(const PgSignCtx *args)
     const unsigned char *const body = args->pg->message;
     const unsigned long long size = args->pg->size;
     char text[CLI_PG_SIGN_TEXT * 2u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line, .text_bytes = body + 4u,
                .length = (size > 4u) ? size - 4u : 0ULL);
     unsigned long long start = 0ULL;
     unsigned long long end = line.at;
-    while ((start < end) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = line.out[start]}) != NULL))
+    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = line.out[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
     while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = line.out[end - 1u]}) != NULL))
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = line.out[end - 1u]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -403,7 +406,7 @@ EMBED_INLINE int sign_answer(const PgSignCtx *args)
         return sign_scram_proved(args);
     }
     char text[CLI_PG_SIGN_TEXT * 2u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "pg-sign.server-requests-sign-impero",
                                            .out = &line,
                                            .number_names = (const char *const[]){"code"},
@@ -454,7 +457,7 @@ int cli_pg_signed_in(const CliPgFailurePasswordCtx *args)
                        ((unsigned int)args->pg->message[2] << 8u) | (unsigned int)args->pg->message[3])
                     : 0u;
             const unsigned long long secret = (args->pg->size > 4u) ? args->pg->size - 4u : 0ULL;
-            args->pg->cancel.secret_size = (secret < sizeof(args->pg->cancel.secret)) ? (unsigned int)secret : 0u;
+            args->pg->cancel.secret_size = (secret < EMBED_SIZEOF(args->pg->cancel.secret)) ? (unsigned int)secret : 0u;
             memor.cpy(&(MemoriaCfg){
                 .dst = args->pg->cancel.secret, .src = args->pg->message + 4u, .bytes = args->pg->cancel.secret_size});
         }
@@ -474,14 +477,14 @@ int cli_pg_signed_in(const CliPgFailurePasswordCtx *args)
             if ((cellul.find(&(CatenaFinitaCfg){.src = args->failure->message,
                                                 .cap = POOL_BYTES,
                                                 .other = "no encryption",
-                                                .other_cap = POOL_BYTES}) != NULL) ||
+                                                .other_cap = POOL_BYTES}) != EMBED_NULL) ||
                 (cellul.find(&(CatenaFinitaCfg){
                      .src = args->failure->message, .cap = POOL_BYTES, .other = "SSL", .other_cap = POOL_BYTES}) !=
-                 NULL))
+                 EMBED_NULL))
             {
                 (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
                                                      .src = command_line_message("pg-sign.ssl-hint"),
-                                                     .cap = sizeof(args->failure->hint)});
+                                                     .cap = EMBED_SIZEOF(args->failure->hint)});
             }
             return 0;
         }

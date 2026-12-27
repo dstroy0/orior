@@ -159,12 +159,12 @@ static int group_meaning_order(const void *left, const void *right)
 static int group_meanings_settled(GroupInput *input, GroupLanguage *language)
 {
     GroupMeaning *const meanings = &input->meaning[language->first];
-    GroupMeaning *const room = (GroupMeaning *)stage_cell(language->count, sizeof(GroupMeaning));
-    if (room == NULL)
+    GroupMeaning *const room = (GroupMeaning *)stage_cell(language->count, EMBED_SIZEOF(GroupMeaning));
+    if (room == EMBED_NULL)
     {
         return 0;
     }
-    EMBED_CALL(memor.sort, MemoriaCfg, .dst = meanings, .bytes = sizeof(GroupMeaning), .scratch = room,
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = meanings, .bytes = EMBED_SIZEOF(GroupMeaning), .scratch = room,
                .count = language->count, .order = group_meaning_order);
     stage_cell_released(room);
     unsigned long long stored = 0ULL;
@@ -184,15 +184,15 @@ static int group_meanings_settled(GroupInput *input, GroupLanguage *language)
 
 static int group_read(const char *path, GroupSettings *settings, GroupInput *input)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .bytes = sizeof(*input), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .bytes = EMBED_SIZEOF(*input), .val = 0);
     if (!stage_lines(path, &input->lines) || (input->lines.count < 5u))
     {
         return 0;
     }
-    input->form = (GroupForm *)stage_cell(input->lines.size + 1ULL, sizeof(GroupForm));
-    input->meaning = (GroupMeaning *)stage_cell(input->lines.count, sizeof(GroupMeaning));
-    input->language = (GroupLanguage *)stage_cell(input->lines.count, sizeof(GroupLanguage));
-    if ((input->form == NULL) || (input->meaning == NULL) || (input->language == NULL))
+    input->form = (GroupForm *)stage_cell(input->lines.size + 1ULL, EMBED_SIZEOF(GroupForm));
+    input->meaning = (GroupMeaning *)stage_cell(input->lines.count, EMBED_SIZEOF(GroupMeaning));
+    input->language = (GroupLanguage *)stage_cell(input->lines.count, EMBED_SIZEOF(GroupLanguage));
+    if ((input->form == EMBED_NULL) || (input->meaning == EMBED_NULL) || (input->language == EMBED_NULL))
     {
         return 0;
     }
@@ -210,14 +210,14 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
         if (at < 4ULL)
         {
             *values[at] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[1],
-                                                         .end = NULL, .base = 10);
+                                                         .end = EMBED_NULL, .base = 10);
         }
         else if (fields.count == 3u)
         {
-            settings->p_below[0] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                  .src = fields.field[1], .end = NULL, .base = 10);
-            settings->p_below[1] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                  .src = fields.field[2], .end = NULL, .base = 10);
+            settings->p_below[0] = (unsigned long long)EMBED_CALL(
+                cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[1], .end = EMBED_NULL, .base = 10);
+            settings->p_below[1] = (unsigned long long)EMBED_CALL(
+                cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[2], .end = EMBED_NULL, .base = 10);
         }
         else
         {
@@ -238,7 +238,7 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
         language->name = fields.field[2];
         language->first = input->meanings;
         const unsigned long long count = (unsigned long long)EMBED_CALL(
-            cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = NULL, .base = 10);
+            cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = EMBED_NULL, .base = 10);
         at += 1ULL;
         for (unsigned long long one = 0ULL; one < count; one += 1ULL, at += 1ULL)
         {
@@ -268,7 +268,7 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
             {
                 char *const bar = (char *)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = fields.field[field],
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '|');
-                if (bar == NULL)
+                if (bar == EMBED_NULL)
                 {
                     return 0;
                 }
@@ -287,7 +287,7 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
     return (settings->permutations > 0ULL) && (settings->p_below[1] > 0ULL);
 }
 
-// a language's meaning of the name `wanted`, by a binary search of its sorted meanings; NULL where it has none
+// a language's meaning of the name `wanted`, by a binary search of its sorted meanings; EMBED_NULL where it has none
 static const GroupMeaning *group_meaning_of(const GroupInput *input, const GroupLanguage *language, const char *wanted)
 {
     const GroupMeaning *const meanings = &input->meaning[language->first];
@@ -304,7 +304,7 @@ static const GroupMeaning *group_meaning_of(const GroupInput *input, const Group
         low = (order < 0) ? (middle + 1ULL) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // two forms lists match where some form of each agrees on its two classes and the two come from different papers
@@ -352,7 +352,7 @@ static int group_language_order(const void *left, const void *right)
 // excess + 1 as (m P - S + n P) / (n P), and p as (a + 1) / (P + 1)
 static void group_value_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int matched = stage_field(program, bits);
     const unsigned int sum = stage_field(program, bits);
     const unsigned int shared = stage_field(program, bits);
@@ -371,7 +371,7 @@ static void group_value_program(unsigned int bits, StageProgram *program)
 // a / b + c / d as (a d + c b) / (b d)
 static void group_add_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int a = stage_field(program, bits);
     const unsigned int b = stage_field(program, bits);
     const unsigned int c = stage_field(program, bits);
@@ -385,7 +385,7 @@ static void group_add_program(unsigned int bits, StageProgram *program)
 // a / b over k as a / (b k)
 static void group_scale_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int a = stage_field(program, bits);
     const unsigned int b = stage_field(program, bits);
     const unsigned int k = stage_field(program, bits);
@@ -396,7 +396,7 @@ static void group_scale_program(unsigned int bits, StageProgram *program)
 // a / b less one, as its sign, whole part and first six digits after the point
 static void group_signed_program(unsigned int bits, StageProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const unsigned int a = stage_field(program, bits);
     const unsigned int b = stage_field(program, bits);
     const unsigned int less = stage_step(program, ENGINE_RECORD_DIFFERENCE, a, b);
@@ -429,18 +429,18 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
     int ok = 1;
     for (unsigned int group = 0u; group < GROUP_MEANS; group += 1u)
     {
-        copied[group] = (StageRational *)stage_cell(groups->count[group], sizeof(StageRational));
-        ok = ok && (copied[group] != NULL);
-        if (copied[group] != NULL)
+        copied[group] = (StageRational *)stage_cell(groups->count[group], EMBED_SIZEOF(StageRational));
+        ok = ok && (copied[group] != EMBED_NULL);
+        if (copied[group] != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copied[group], .src = groups->value[group],
-                       .bytes = (embed_word)(groups->count[group] * sizeof(StageRational)));
+                       .bytes = (embed_word)(groups->count[group] * EMBED_SIZEOF(StageRational)));
         }
         left[group] = groups->count[group];
         widths_room += groups->count[group];
     }
-    StageRational *const widths = (StageRational *)stage_cell(widths_room, sizeof(StageRational));
-    ok = ok && (widths != NULL);
+    StageRational *const widths = (StageRational *)stage_cell(widths_room, EMBED_SIZEOF(StageRational));
+    ok = ok && (widths != EMBED_NULL);
     while (ok && (*stage_count < (GROUP_MEAN_STAGES - 1u)))
     {
         unsigned long long row_count = 0ULL;
@@ -452,7 +452,7 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
         {
             break;
         }
-        StageTable rows = {NULL, 0ULL, 0u};
+        StageTable rows = {EMBED_NULL, 0ULL, 0u};
         ok = stage_table_taken(&rows, row_count, 4u);
         unsigned long long row = 0ULL;
         for (unsigned int group = 0u; ok && (group < GROUP_MEANS); group += 1u)
@@ -471,10 +471,10 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
         }
         Stage *stage = &stages[*stage_count];
         *stage_count += 1u;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = EMBED_SIZEOF(*stage), .val = 0);
         stage->name = "add";
         group_add_program(stage_widest(widths, 2ULL * row_count), &stage->program);
-        StageTable out = {NULL, 0ULL, 0u};
+        StageTable out = {EMBED_NULL, 0ULL, 0u};
         ok = ok && stage_rows(job, stage, &rows, &out, error);
         unsigned long long lane = 0ULL;
         for (unsigned int group = 0u; ok && (group < GROUP_MEANS); group += 1u)
@@ -498,7 +498,7 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
         stage_table_released(&out);
         stage_table_released(&rows);
     }
-    StageTable rows = {NULL, 0ULL, 0u};
+    StageTable rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&rows, GROUP_MEANS, 3u);
     for (unsigned int group = 0u; ok && (group < GROUP_MEANS); group += 1u)
     {
@@ -510,10 +510,10 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
     }
     Stage *stage = &stages[*stage_count];
     *stage_count += 1u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = EMBED_SIZEOF(*stage), .val = 0);
     stage->name = "scale";
     group_scale_program(stage_widest(widths, GROUP_MEANS), &stage->program);
-    StageTable out = {NULL, 0ULL, 0u};
+    StageTable out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(job, stage, &rows, &out, error);
     for (unsigned int group = 0u; ok && (group < GROUP_MEANS); group += 1u)
     {
@@ -546,7 +546,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     GroupSettings settings;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &settings, .bytes = sizeof(settings), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &settings, .bytes = EMBED_SIZEOF(settings), .val = 0);
     GroupInput input;
     if (!group_read(arguments[1], &settings, &input))
     {
@@ -563,11 +563,12 @@ int program_main(int count, char **arguments)
     }
 
     // the languages retained: enough meanings, not a reconstruction, ordered by branch and then name
-    unsigned long long *const retained = (unsigned long long *)stage_cell(input.languages, sizeof(unsigned long long));
+    unsigned long long *const retained =
+        (unsigned long long *)stage_cell(input.languages, EMBED_SIZEOF(unsigned long long));
     unsigned long long *const retained_room =
-        (unsigned long long *)stage_cell(input.languages, sizeof(unsigned long long));
-    GroupLanguage *const languages = (GroupLanguage *)stage_cell(input.languages, sizeof(GroupLanguage));
-    if ((retained == NULL) || (retained_room == NULL) || (languages == NULL))
+        (unsigned long long *)stage_cell(input.languages, EMBED_SIZEOF(unsigned long long));
+    GroupLanguage *const languages = (GroupLanguage *)stage_cell(input.languages, EMBED_SIZEOF(GroupLanguage));
+    if ((retained == EMBED_NULL) || (retained_room == EMBED_NULL) || (languages == EMBED_NULL))
     {
         return 2;
     }
@@ -581,8 +582,8 @@ int program_main(int count, char **arguments)
         }
     }
     s_group_languages = input.language;
-    EMBED_CALL(memor.sort, MemoriaCfg, .dst = retained, .bytes = sizeof(unsigned long long), .scratch = retained_room,
-               .count = language_count, .order = group_language_order);
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = retained, .bytes = EMBED_SIZEOF(unsigned long long),
+               .scratch = retained_room, .count = language_count, .order = group_language_order);
     for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
     {
         languages[at] = input.language[retained[at]];
@@ -591,21 +592,22 @@ int program_main(int count, char **arguments)
     // The pairs with enough shared meanings, and each pair's match bits over its shared meanings. The table of pairs
     // names each pair of languages, both ways, GROUP_ABSENT where the two share too few
     const unsigned long long pair_room = stage_order_pairs(language_count);
-    GroupPair *const pairs = (GroupPair *)stage_cell(pair_room, sizeof(GroupPair));
+    GroupPair *const pairs = (GroupPair *)stage_cell(pair_room, EMBED_SIZEOF(GroupPair));
     unsigned long long *const table =
-        (unsigned long long *)stage_cell(language_count * language_count, sizeof(unsigned long long));
+        (unsigned long long *)stage_cell(language_count * language_count, EMBED_SIZEOF(unsigned long long));
     unsigned long long meanings_max = 1ULL;
     for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
     {
         meanings_max = (languages[at].count > meanings_max) ? languages[at].count : meanings_max;
     }
-    const GroupMeaning **const shared = (const GroupMeaning **)stage_cell(2ULL * meanings_max, sizeof(GroupMeaning *));
-    if ((pairs == NULL) || (table == NULL) || (shared == NULL))
+    const GroupMeaning **const shared =
+        (const GroupMeaning **)stage_cell(2ULL * meanings_max, EMBED_SIZEOF(GroupMeaning *));
+    if ((pairs == EMBED_NULL) || (table == EMBED_NULL) || (shared == EMBED_NULL))
     {
         return 2;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = table,
-               .bytes = (embed_word)(language_count * language_count * sizeof(unsigned long long)), .val = 0xFF);
+               .bytes = (embed_word)(language_count * language_count * EMBED_SIZEOF(unsigned long long)), .val = 0xFF);
     unsigned long long pair_count = 0ULL;
     unsigned long long widest = 1ULL;
     for (unsigned long long left = 0ULL; left < language_count; left += 1ULL)
@@ -617,7 +619,7 @@ int program_main(int count, char **arguments)
             {
                 const GroupMeaning *const meaning = &input.meaning[languages[left].first + one];
                 const GroupMeaning *const other = group_meaning_of(&input, &languages[right], meaning->meaning);
-                if (other != NULL)
+                if (other != EMBED_NULL)
                 {
                     shared[2ULL * shared_count] = meaning;
                     shared[2ULL * shared_count + 1ULL] = other;
@@ -633,7 +635,7 @@ int program_main(int count, char **arguments)
             pair->right = right;
             pair->shared = shared_count;
             pair->matches = (unsigned char *)stage_cell(shared_count * shared_count, 1u);
-            if (pair->matches == NULL)
+            if (pair->matches == EMBED_NULL)
             {
                 return 2;
             }
@@ -670,15 +672,15 @@ int program_main(int count, char **arguments)
     const unsigned long long runs = shuffles + 1ULL;
     const unsigned int words = (unsigned int)((widest + 31u) / 32u);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     Stage count_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &count_stage, .bytes = sizeof(count_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &count_stage, .bytes = EMBED_SIZEOF(count_stage), .val = 0);
     count_stage.name = "count";
     stage_count_program(0, &count_stage.program);
     const unsigned long long count_lanes = pair_count * runs * words;
-    unsigned int *records = (unsigned int *)stage_cell(count_lanes, sizeof(unsigned int));
-    unsigned long long *const order = (unsigned long long *)stage_cell(widest, sizeof(unsigned long long));
-    int ok = (records != NULL) && (order != NULL);
+    unsigned int *records = (unsigned int *)stage_cell(count_lanes, EMBED_SIZEOF(unsigned int));
+    unsigned long long *const order = (unsigned long long *)stage_cell(widest, EMBED_SIZEOF(unsigned long long));
+    int ok = (records != EMBED_NULL) && (order != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < pair_count); at += 1ULL)
     {
         const unsigned long long n = pairs[at].shared;
@@ -712,26 +714,27 @@ int program_main(int count, char **arguments)
 
     ok = ok && stage_position(&job, &count_stage, &error);
     const unsigned long long declared =
-        count_lanes * (1ULL + (ok ? count_stage.layout.out_limbs : 1u)) * sizeof(unsigned int);
+        count_lanes * (1ULL + (ok ? count_stage.layout.out_limbs : 1u)) * EMBED_SIZEOF(unsigned int);
     ok = ok && sim_job_submit(&job, "subgrouping", count, arguments, declared);
-    StageTable counted = {NULL, 0ULL, 0u};
+    StageTable counted = {EMBED_NULL, 0ULL, 0u};
     const unsigned int first_output[1] = {0u};
     ok = ok &&
          stage_summed(&job, &count_stage, records, count_lanes, count_lanes, words, first_output, 1u, &counted, &error);
     stage_cell_released(records);
-    records = NULL;
+    records = EMBED_NULL;
 
     // the above program: each shuffle's count against the pair's own, summed over each pair's shuffles
     Stage above_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &above_stage, .bytes = sizeof(above_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &above_stage, .bytes = EMBED_SIZEOF(above_stage), .val = 0);
     above_stage.name = "above";
     const unsigned int count_bits = stage_bits(stage_whole(widest));
     stage_above_program(count_bits, &above_stage.program);
     ok = ok && stage_position(&job, &above_stage, &error);
     const unsigned int above_limbs = (above_stage.program.record_bits + 31u) / 32u;
     const unsigned long long above_lanes = pair_count * shuffles;
-    unsigned int *const above_records = (unsigned int *)stage_cell(above_lanes * above_limbs, sizeof(unsigned int));
-    ok = ok && (above_records != NULL);
+    unsigned int *const above_records =
+        (unsigned int *)stage_cell(above_lanes * above_limbs, EMBED_SIZEOF(unsigned int));
+    ok = ok && (above_records != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < pair_count); at += 1ULL)
     {
         pairs[at].matched = stage_row(&counted, 0ULL)[at * runs];
@@ -744,7 +747,7 @@ int program_main(int count, char **arguments)
                       pairs[at].matched);
         }
     }
-    StageTable aboves = {NULL, 0ULL, 0u};
+    StageTable aboves = {EMBED_NULL, 0ULL, 0u};
     const unsigned int both_outputs[2] = {0u, 1u};
     ok = ok && stage_summed(&job, &above_stage, above_records, above_lanes * above_limbs, above_lanes, shuffles,
                             both_outputs, 2u, &aboves, &error);
@@ -756,9 +759,9 @@ int program_main(int count, char **arguments)
 
     // the value program: each pair's excess + 1 and p
     Stage value_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value_stage, .bytes = sizeof(value_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &value_stage, .bytes = EMBED_SIZEOF(value_stage), .val = 0);
     value_stage.name = "value";
-    StageTable value_rows = {NULL, 0ULL, 0u};
+    StageTable value_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&value_rows, pair_count, 5u);
     unsigned int value_bits = 1u;
     for (unsigned long long at = 0ULL; ok && (at < pair_count); at += 1ULL)
@@ -776,7 +779,7 @@ int program_main(int count, char **arguments)
         }
     }
     group_value_program(value_bits + 1u, &value_stage.program);
-    StageTable values = {NULL, 0ULL, 0u};
+    StageTable values = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &value_stage, &value_rows, &values, &error);
     for (unsigned long long at = 0ULL; ok && (at < pair_count); at += 1ULL)
     {
@@ -786,13 +789,14 @@ int program_main(int count, char **arguments)
 
     // the first compare: each language's partners ordered by excess, and each outside pair's p against p_below
     static const char *const s_salish[6] = {"CS", "NIS", "SIS", "NUX", "TS", "TI"};
-    StageOrder *const partner_orders = (StageOrder *)stage_cell(language_count, sizeof(StageOrder));
+    StageOrder *const partner_orders = (StageOrder *)stage_cell(language_count, EMBED_SIZEOF(StageOrder));
     StageRational *const partner_values =
-        (StageRational *)stage_cell(language_count * language_count, sizeof(StageRational));
-    const char **const partner_names = (const char **)stage_cell(language_count * language_count, sizeof(char *));
+        (StageRational *)stage_cell(language_count * language_count, EMBED_SIZEOF(StageRational));
+    const char **const partner_names = (const char **)stage_cell(language_count * language_count, EMBED_SIZEOF(char *));
     unsigned long long *const partner_of =
-        (unsigned long long *)stage_cell(language_count * language_count, sizeof(unsigned long long));
-    ok = ok && (partner_orders != NULL) && (partner_values != NULL) && (partner_names != NULL) && (partner_of != NULL);
+        (unsigned long long *)stage_cell(language_count * language_count, EMBED_SIZEOF(unsigned long long));
+    ok = ok && (partner_orders != EMBED_NULL) && (partner_values != EMBED_NULL) && (partner_names != EMBED_NULL) &&
+         (partner_of != EMBED_NULL);
     unsigned long long lane_count = 0ULL;
     unsigned long long outside_count = 0ULL;
     for (unsigned long long left = 0ULL; ok && (left < language_count); left += 1ULL)
@@ -823,12 +827,14 @@ int program_main(int count, char **arguments)
                              ? 1ULL
                              : 0ULL;
     }
-    StageRational *const xs = (StageRational *)stage_cell(lane_count + outside_count, sizeof(StageRational));
-    StageRational *const ys = (StageRational *)stage_cell(lane_count + outside_count, sizeof(StageRational));
-    int *const unmargined = (int *)stage_cell(lane_count + outside_count, sizeof(int));
-    int *const first_signs = (int *)stage_cell(lane_count + outside_count, sizeof(int));
-    unsigned long long *const outside = (unsigned long long *)stage_cell(outside_count, sizeof(unsigned long long));
-    ok = ok && (xs != NULL) && (ys != NULL) && (unmargined != NULL) && (first_signs != NULL) && (outside != NULL);
+    StageRational *const xs = (StageRational *)stage_cell(lane_count + outside_count, EMBED_SIZEOF(StageRational));
+    StageRational *const ys = (StageRational *)stage_cell(lane_count + outside_count, EMBED_SIZEOF(StageRational));
+    int *const unmargined = (int *)stage_cell(lane_count + outside_count, EMBED_SIZEOF(int));
+    int *const first_signs = (int *)stage_cell(lane_count + outside_count, EMBED_SIZEOF(int));
+    unsigned long long *const outside =
+        (unsigned long long *)stage_cell(outside_count, EMBED_SIZEOF(unsigned long long));
+    ok = ok && (xs != EMBED_NULL) && (ys != EMBED_NULL) && (unmargined != EMBED_NULL) && (first_signs != EMBED_NULL) &&
+         (outside != EMBED_NULL);
     unsigned long long lanes = 0ULL;
     for (unsigned long long left = 0ULL; ok && (left < language_count); left += 1ULL)
     {
@@ -853,7 +859,7 @@ int program_main(int count, char **arguments)
     }
     const unsigned long long unit_margin[2] = {1ULL, 1ULL};
     Stage first_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first_stage, .bytes = sizeof(first_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first_stage, .bytes = EMBED_SIZEOF(first_stage), .val = 0);
     ok = ok && stage_compare(&job, &first_stage, "first compare", xs, ys, unmargined, lanes, unit_margin, first_signs,
                              &error);
     for (unsigned long long left = 0ULL; ok && (left < language_count); left += 1ULL)
@@ -870,11 +876,11 @@ int program_main(int count, char **arguments)
         return group_branch_in(languages[language].branch, branches, branch_count);
     };
     GroupGroups groups;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &groups, .bytes = sizeof(groups), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &groups, .bytes = EMBED_SIZEOF(groups), .val = 0);
     for (unsigned int group = 0u; group < GROUP_MEANS; group += 1u)
     {
-        groups.value[group] = (StageRational *)stage_cell(pair_count, sizeof(StageRational));
-        ok = ok && (groups.value[group] != NULL);
+        groups.value[group] = (StageRational *)stage_cell(pair_count, EMBED_SIZEOF(StageRational));
+        ok = ok && (groups.value[group] != EMBED_NULL);
     }
     for (unsigned long long at = 0ULL; ok && (at < pair_count); at += 1ULL)
     {
@@ -898,9 +904,9 @@ int program_main(int count, char **arguments)
         }
     }
     StageRational means[GROUP_MEANS];
-    Stage *const mean_stages = (Stage *)stage_cell(GROUP_MEAN_STAGES, sizeof(Stage));
+    Stage *const mean_stages = (Stage *)stage_cell(GROUP_MEAN_STAGES, EMBED_SIZEOF(Stage));
     unsigned int mean_stage_count = 0u;
-    ok = ok && (mean_stages != NULL) && group_means(&job, &groups, means, mean_stages, &mean_stage_count, &error);
+    ok = ok && (mean_stages != EMBED_NULL) && group_means(&job, &groups, means, mean_stages, &mean_stage_count, &error);
     StageRational mean_xs[2];
     StageRational mean_ys[2];
     unsigned long long mean_count = 0ULL;
@@ -915,15 +921,15 @@ int program_main(int count, char **arguments)
     const int mean_margined[2] = {0, 0};
     int second_signs[2] = {0, 0};
     Stage second_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &second_stage, .bytes = sizeof(second_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &second_stage, .bytes = EMBED_SIZEOF(second_stage), .val = 0);
     ok = ok && stage_compare(&job, &second_stage, "second compare", mean_xs, mean_ys, mean_margined, mean_count,
                              unit_margin, second_signs, &error);
 
     // every excess and mean printed with its sign, from excess + 1
     const unsigned long long printed_count = pair_count + GROUP_MEANS;
-    StageRational *const printed = (StageRational *)stage_cell(printed_count, sizeof(StageRational));
-    StageText *const displayed = (StageText *)stage_cell(printed_count, sizeof(StageText));
-    ok = ok && (printed != NULL) && (displayed != NULL);
+    StageRational *const printed = (StageRational *)stage_cell(printed_count, EMBED_SIZEOF(StageRational));
+    StageText *const displayed = (StageText *)stage_cell(printed_count, EMBED_SIZEOF(StageText));
+    ok = ok && (printed != EMBED_NULL) && (displayed != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < pair_count); at += 1ULL)
     {
         printed[at] = pairs[at].lifted;
@@ -934,24 +940,24 @@ int program_main(int count, char **arguments)
         printed[means_at + group] = means[group];
     }
     Stage signed_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signed_stage, .bytes = sizeof(signed_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signed_stage, .bytes = EMBED_SIZEOF(signed_stage), .val = 0);
     signed_stage.name = "signed";
     group_signed_program((ok ? stage_widest(printed, printed_count) : 1u) + 1u, &signed_stage.program);
-    StageTable signed_rows = {NULL, 0ULL, 0u};
+    StageTable signed_rows = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&signed_rows, printed_count, 2u);
     for (unsigned long long at = 0ULL; ok && (at < printed_count); at += 1ULL)
     {
         stage_row(&signed_rows, at)[0] = printed[at].num;
         stage_row(&signed_rows, at)[1] = printed[at].den;
     }
-    StageTable signed_out = {NULL, 0ULL, 0u};
+    StageTable signed_out = {EMBED_NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &signed_stage, &signed_rows, &signed_out, &error);
     for (unsigned long long at = 0ULL; ok && (at < printed_count); at += 1ULL)
     {
         const DeviceRecordStep *sign_step = &signed_stage.layout.step_table[signed_stage.program.outputs[0]];
         const StageWhole *const row = stage_row(&signed_out, at);
         const int sign = stage_sign(row[0], sign_step->out_bits);
-        VerbaLinea line = mmgr_line_over(displayed[at].bytes, sizeof(displayed[at].bytes));
+        VerbaLinea line = mmgr_line_over(displayed[at].bytes, EMBED_SIZEOF(displayed[at].bytes));
         mmgr_line_put(&line, (sign < 0) ? "-" : "+");
         mmgr_line_put(&line, stage_decimal_of(row[1], row[2]).bytes);
         (void)mmgr_line_finish(&line);
@@ -962,9 +968,9 @@ int program_main(int count, char **arguments)
     }
 
     // the verdicts, each a text of a fixed bound
-    StageText *const verdicts = (StageText *)stage_cell(2ULL * language_count, sizeof(StageText));
+    StageText *const verdicts = (StageText *)stage_cell(2ULL * language_count, EMBED_SIZEOF(StageText));
     unsigned long long verdict_count = 0ULL;
-    ok = ok && (verdicts != NULL);
+    ok = ok && (verdicts != EMBED_NULL);
     for (int pass = 0; ok && (pass < 2); pass += 1)
     {
         const char *const *group = (pass == 0) ? s_interior : s_central;
@@ -980,7 +986,7 @@ int program_main(int count, char **arguments)
             const int in_group = in(best, group, group_count);
             {
                 VerbaLinea buffer_line =
-                    mmgr_line_over(verdicts[verdict_count].bytes, sizeof(verdicts[verdict_count].bytes));
+                    mmgr_line_over(verdicts[verdict_count].bytes, EMBED_SIZEOF(verdicts[verdict_count].bytes));
                 mmgr_line_put(&buffer_line, "(");
                 mmgr_line_ch(&buffer_line, (char)((pass == 0) ? 'a' : 'b'));
                 mmgr_line_put(&buffer_line, ") ");
@@ -995,16 +1001,17 @@ int program_main(int count, char **arguments)
         }
     }
     const int means_agree = ok && (mean_count == 2ULL) && (second_signs[0] == 1) && (second_signs[1] == 1);
-    StageText *const failures = (StageText *)stage_cell(outside_count, sizeof(StageText));
+    StageText *const failures = (StageText *)stage_cell(outside_count, EMBED_SIZEOF(StageText));
     unsigned long long failure_count = 0ULL;
     int failures_fit = 1;
-    ok = ok && (failures != NULL);
+    ok = ok && (failures != EMBED_NULL);
     for (unsigned long long at = 0ULL; ok && (at < outside_count); at += 1ULL)
     {
         if (first_signs[chance_at + at] == 1)
         {
             const GroupPair &pair = pairs[outside[at]];
-            VerbaLinea line = mmgr_line_over(failures[failure_count].bytes, sizeof(failures[failure_count].bytes));
+            VerbaLinea line =
+                mmgr_line_over(failures[failure_count].bytes, EMBED_SIZEOF(failures[failure_count].bytes));
             mmgr_line_put(&line, languages[pair.left].name);
             mmgr_line_put(&line, "-");
             mmgr_line_put(&line, languages[pair.right].name);
@@ -1017,7 +1024,7 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&line, " [");
             mmgr_line_decimal(&line, pair.shared, 1u);
             mmgr_line_put(&line, "]");
-            failures_fit = failures_fit && (line.at < sizeof(failures[failure_count].bytes));
+            failures_fit = failures_fit && (line.at < EMBED_SIZEOF(failures[failure_count].bytes));
             (void)mmgr_line_finish(&line);
             failure_count += 1ULL;
         }
@@ -1036,8 +1043,8 @@ int program_main(int count, char **arguments)
         ok = 0;
     }
 
-    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
-    if (out != NULL)
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : EMBED_NULL;
+    if (out != EMBED_NULL)
     {
         {
             mmgr_line_put(platform_file_line(out), "permutations ");
@@ -1129,7 +1136,7 @@ int program_main(int count, char **arguments)
         }
         platform_file_close(out);
     }
-    sim_check(&job, out != NULL, "the records are written out");
+    sim_check(&job, out != EMBED_NULL, "the records are written out");
 
     if (ok)
     {
@@ -1290,7 +1297,7 @@ int program_main(int count, char **arguments)
     stage_table_released(&value_rows);
     stage_table_released(&aboves);
     stage_table_released(&counted);
-    for (unsigned long long left = 0ULL; partner_orders != NULL && (left < language_count); left += 1ULL)
+    for (unsigned long long left = 0ULL; partner_orders != EMBED_NULL && (left < language_count); left += 1ULL)
     {
         stage_order_released(&partner_orders[left]);
     }
@@ -1324,7 +1331,7 @@ int program_main(int count, char **arguments)
                            languages,
                            retained_room,
                            retained};
-    for (unsigned int each = 0u; each < (unsigned int)(sizeof(cells) / sizeof(cells[0])); each += 1u)
+    for (unsigned int each = 0u; each < (unsigned int)(EMBED_SIZEOF(cells) / EMBED_SIZEOF(cells[0])); each += 1u)
     {
         stage_cell_released(cells[each]);
     }

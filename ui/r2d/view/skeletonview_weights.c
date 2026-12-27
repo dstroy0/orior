@@ -240,7 +240,7 @@ unsigned int skeletonview_weights_press(const SkeletonviewCtx *args)
 
 void skeletonview_weights_line_shown(const SkeletonviewCtx *args)
 {
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = args->line);
     EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = args->shown, .line = args->line);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = args->line);
@@ -363,7 +363,7 @@ static void weights_row_draw(const SkeletonviewCtx *args)
     if (row->weighs != 0u)
     {
         char text[16];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         if (row->mixed != 0u)
         {
             mmgr_line_put(&line, "*");
@@ -393,7 +393,7 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
     const float value = weights->sliders[args->at];
     const float most = (float)(REDDO2D_VERTEX_BONES - 1u);
     char text[32];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, s_weights_sliders[args->at]);
     mmgr_line_put(&line, " ");
     const embed_word word = line.at;
@@ -501,7 +501,7 @@ void skeletonview_weights_draw(const SkeletonviewCtx *args)
     if (prunes)
     {
         char text[16];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_decimal(&line, weights->pruned, 1u);
         const embed_word length = mmgr_line_finish(&line);
         const Rect option = parts[R2D_SKELETONVIEW_WEIGHTS_OPTION];

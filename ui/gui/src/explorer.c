@@ -16,14 +16,14 @@ typedef struct
     unsigned int at;
 } ExplorerCtx;
 
-// the theme whose icons the marks consult first, NULL for none
+// the theme whose icons the marks consult first, EMBED_NULL for none
 static const CliTheme *s_theme;
 
 // the color an icon's text names: one of `palette` by name, else a hex value, else none: 1 with the color into
 // `color_out`, or 0
 EMBED_INLINE int explorer_icon_color(const FileMarkCfg *args)
 {
-    if ((args->name[0] == '\0') || (args->palette == NULL))
+    if ((args->name[0] == '\0') || (args->palette == EMBED_NULL))
     {
         return 0;
     }
@@ -32,8 +32,8 @@ EMBED_INLINE int explorer_icon_color(const FileMarkCfg *args)
     {
         char named[FILE_MARK_MAX];
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = args->palette, .at = at, .name = named,
-                   .size = sizeof(named));
-        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->name, .cap = sizeof(named)}))
+                   .size = EMBED_SIZEOF(named));
+        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->name, .cap = EMBED_SIZEOF(named)}))
         {
             *args->color_out =
                 EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = args->palette, .at = at);
@@ -50,15 +50,15 @@ static unsigned int explorer_theme_mark(const FileMarkCfg *args)
 {
     const CliThemeIcon *const icon = EMBED_CALL(cli_theme_name.icon_match, CliThemeNameCfg, .theme_read = s_theme,
                                                 .name = args->name, .length = args->length);
-    if (icon == NULL)
+    if (icon == EMBED_NULL)
     {
         return FILE_MARK_NONE;
     }
     VerbaLinea line = mmgr_line_over(args->text, FILE_MARK_MAX);
     mmgr_line_put(&line, icon->mark);
     (void)mmgr_line_finish(&line);
-    return ((args->color_out != NULL) && EMBED_CALL(explorer_icon_color, FileMarkCfg, .name = icon->color,
-                                                    .palette = args->palette, .color_out = args->color_out))
+    return ((args->color_out != EMBED_NULL) && EMBED_CALL(explorer_icon_color, FileMarkCfg, .name = icon->color,
+                                                          .palette = args->palette, .color_out = args->color_out))
                ? FILE_MARK_OWN
                : 0u;
 }
@@ -66,13 +66,13 @@ static unsigned int explorer_theme_mark(const FileMarkCfg *args)
 void gui_explorer_theme_set(const GuiExplorerThemeCfg *args)
 {
     s_theme = args->theme_read;
-    window_file_rows_marks_from((s_theme != NULL) ? explorer_theme_mark : NULL);
+    window_file_rows_marks_from((s_theme != EMBED_NULL) ? explorer_theme_mark : EMBED_NULL);
 }
 
 // the pane's head: the tree's name
 static const char *explorer_title(const GuiPaneCfg *args)
 {
-    return (args->tree != NULL) ? args->tree : "";
+    return (args->tree != EMBED_NULL) ? args->tree : "";
 }
 
 static unsigned int explorer_rows(const GuiPaneCfg *args)
@@ -157,14 +157,14 @@ static int explorer_menu(const GuiPaneCfg *args)
     return cli_files_explorer_menu(&(CliFilesExplorerCfg){.at = args->row});
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *explorer_row_text(const GuiPaneCfg *args)
 {
     static CliExplorerRow s_row_read;
     if (!cli_files_explorer_row(&(CliFilesExplorerCfg){.at = args->row, .row = &s_row_read}))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_row_read.name, .cap = PATH_MAX_LEN});
     return s_row_read.name;

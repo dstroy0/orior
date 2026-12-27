@@ -82,9 +82,9 @@ EMBED_INLINE int config_text(const DbConfigCtx *args)
     const unsigned int member =
         EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = node, .name = name);
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = member, .length_pointer = NULL);
+                                        .node = member, .length_pointer = EMBED_NULL);
     // a setting cut short would name another server, user or file
-    if ((text != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity}) == args->capacity))
+    if ((text != EMBED_NULL) && (cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity}) == args->capacity))
     {
         command_line_message_put(&(MessageCfg){.id = "db-config.connection-setting-too-long",
                                                .out = args->err_msg,
@@ -93,21 +93,21 @@ EMBED_INLINE int config_text(const DbConfigCtx *args)
                                                .count = 1u});
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = out, .src = (text != NULL) ? text : "", .cap = args->capacity});
-    return (member == JSON_NONE) || (text != NULL);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = out, .src = (text != EMBED_NULL) ? text : "", .cap = args->capacity});
+    return (member == JSON_NONE) || (text != EMBED_NULL);
 }
 
 int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->connection_out, .val = 0, .bytes = sizeof(*args->connection_out)});
+    memor.set(&(MemoriaCfg){.dst = args->connection_out, .val = 0, .bytes = EMBED_SIZEOF(*args->connection_out)});
     if ((EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                     .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                        .object = args->node, .name = "name"),
-                    .length_pointer = NULL) == NULL) ||
+                    .length_pointer = EMBED_NULL) == EMBED_NULL) ||
         (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                     .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                        .object = args->node, .name = "type"),
-                    .length_pointer = NULL) == NULL))
+                    .length_pointer = EMBED_NULL) == EMBED_NULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("db-config.connection-no-name-no"));
         return 0;
@@ -117,10 +117,11 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
     const char *const digits = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                           .node = port, .type = CFG_JSON_NUMBER)
                                    ? args->json->text + args->json->node[port].text
-                                   : NULL;
+                                   : EMBED_NULL;
     unsigned long long value = 0ULL;
-    int whole = (port == JSON_NONE) || ((digits != NULL) && (args->json->node[port].length <= 5ULL));
-    for (unsigned long long at = 0ULL; (digits != NULL) && whole && (at < args->json->node[port].length); at += 1ULL)
+    int whole = (port == JSON_NONE) || ((digits != EMBED_NULL) && (args->json->node[port].length <= 5ULL));
+    for (unsigned long long at = 0ULL; (digits != EMBED_NULL) && whole && (at < args->json->node[port].length);
+         at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
         whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digits[at]});
@@ -131,29 +132,29 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
     // the texts say why where one is too long, and the wrong type goes out where none of them did
     const unsigned long long said = args->err_msg->at;
     const int texts = EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "name",
-                                 .out = args->connection_out->name, .capacity = sizeof(args->connection_out->name),
-                                 .err_msg = args->err_msg) &&
+                                 .out = args->connection_out->name,
+                                 .capacity = EMBED_SIZEOF(args->connection_out->name), .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "type",
-                                 .out = args->connection_out->type, .capacity = sizeof(args->connection_out->type),
-                                 .err_msg = args->err_msg) &&
+                                 .out = args->connection_out->type,
+                                 .capacity = EMBED_SIZEOF(args->connection_out->type), .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "host",
-                                 .out = args->connection_out->host, .capacity = sizeof(args->connection_out->host),
-                                 .err_msg = args->err_msg) &&
+                                 .out = args->connection_out->host,
+                                 .capacity = EMBED_SIZEOF(args->connection_out->host), .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "user",
-                                 .out = args->connection_out->user, .capacity = sizeof(args->connection_out->user),
-                                 .err_msg = args->err_msg) &&
+                                 .out = args->connection_out->user,
+                                 .capacity = EMBED_SIZEOF(args->connection_out->user), .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "database",
                                  .out = args->connection_out->database,
-                                 .capacity = sizeof(args->connection_out->database), .err_msg = args->err_msg) &&
+                                 .capacity = EMBED_SIZEOF(args->connection_out->database), .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "file",
-                                 .out = args->connection_out->file, .capacity = sizeof(args->connection_out->file),
-                                 .err_msg = args->err_msg) &&
+                                 .out = args->connection_out->file,
+                                 .capacity = EMBED_SIZEOF(args->connection_out->file), .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "ssh",
-                                 .out = args->connection_out->ssh, .capacity = sizeof(args->connection_out->ssh),
+                                 .out = args->connection_out->ssh, .capacity = EMBED_SIZEOF(args->connection_out->ssh),
                                  .err_msg = args->err_msg) &&
                       EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "guard",
-                                 .out = args->connection_out->guard, .capacity = sizeof(args->connection_out->guard),
-                                 .err_msg = args->err_msg);
+                                 .out = args->connection_out->guard,
+                                 .capacity = EMBED_SIZEOF(args->connection_out->guard), .err_msg = args->err_msg);
     if (!texts || !whole || (value > 65535ULL) ||
         ((matters != JSON_NONE) &&
          !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = matters,
@@ -187,13 +188,13 @@ static int config_read(const DbConfigCtx *args)
                                                   .size_pointer = &size, .owner = g_db_owner);
     Json json = {0};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea read_err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea read_err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the file's bytes read as the text they are
     const unsigned int root_node =
-        (bytes != NULL) ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                                     .text = (const char *)bytes, .size = size, .nodes_more = 0u, .text_more = 0ULL,
-                                     .err_msg = &read_err_msg, .owner = g_db_owner)
-                        : JSON_NONE;
+        (bytes != EMBED_NULL) ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                           .json = &json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
+                                           .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_db_owner)
+                              : JSON_NONE;
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_db_owner);
     const unsigned int connections = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                                 .object = root_node, .name = "connections");
@@ -205,16 +206,16 @@ static int config_read(const DbConfigCtx *args)
         named += 1u;
     }
     *args->connections =
-        g_platform_guard->temporary_buf_alloc((named + 1ULL) * sizeof(*(*args->connections)), g_db_owner);
-    if ((*args->connections) == NULL)
+        g_platform_guard->temporary_buf_alloc((named + 1ULL) * EMBED_SIZEOF(*(*args->connections)), g_db_owner);
+    if ((*args->connections) == EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, command_line_message("db-config.databases-json-not-enough"));
         return -1;
     }
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }
@@ -241,8 +242,8 @@ static int config_read(const DbConfigCtx *args)
         ((connections == JSON_NONE) || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                                   .node = connections, .type = CFG_JSON_ARRAY));
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     if (!object || (read_err_msg.at > 0ULL))
     {
         mmgr_line_put(err_msg, command_line_message("db-config.databases-json"));
@@ -350,7 +351,7 @@ EMBED_INLINE int config_write(const DbConfigCtx *args)
 
 int cli_db_by_name(const CliDbRootNameCfg *args)
 {
-    CliDbConnection *connections = NULL;
+    CliDbConnection *connections = EMBED_NULL;
     CliDbConnection *connection = args->connection_out;
     const int count =
         EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
@@ -377,12 +378,12 @@ int cli_db_by_name(const CliDbRootNameCfg *args)
 
 int cli_db_save(const CliDbConnectionCfg *args)
 {
-    CliDbConnection *connections = NULL;
+    CliDbConnection *connections = EMBED_NULL;
     unsigned long long start = 0ULL;
     unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->connection->name, .cap = POOL_BYTES});
     while ((start < end) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->connection->name[start]}) != NULL))
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->connection->name[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
@@ -409,7 +410,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
         g_platform_guard->buf_release(connections, g_db_owner);
         return 0;
     }
-    const char *const old = (args->was != NULL) ? args->was : args->connection->name;
+    const char *const old = (args->was != EMBED_NULL) ? args->was : args->connection->name;
     int found = -1;
     for (int at = 0; at < count; at += 1)
     {
@@ -446,7 +447,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
 
 int cli_db_remove(const CliDbRootNameCfg *args)
 {
-    CliDbConnection *connections = NULL;
+    CliDbConnection *connections = EMBED_NULL;
     const int count =
         EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (count < 0)
@@ -461,8 +462,8 @@ int cli_db_remove(const CliDbRootNameCfg *args)
         {
             char account[PATH_MAX_LEN];
             char why[ERR_MSG_MAX_LEN];
-            VerbaLinea account_line = {account, sizeof(account), 0ULL};
-            VerbaLinea forgot = {why, sizeof(why), 0ULL};
+            VerbaLinea account_line = {account, EMBED_SIZEOF(account), 0ULL};
+            VerbaLinea forgot = {why, EMBED_SIZEOF(why), 0ULL};
             EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &connections[at],
                        .out = &account_line);
             mmgr_line_finish(&account_line);
@@ -481,7 +482,7 @@ int cli_db_remove(const CliDbRootNameCfg *args)
 
 int cli_db_list(const CliDbOutRootCfg *args)
 {
-    CliDbConnection *connections = NULL;
+    CliDbConnection *connections = EMBED_NULL;
     const int read =
         EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (read < 0)
@@ -493,31 +494,32 @@ int cli_db_list(const CliDbOutRootCfg *args)
     for (int at = 0; at < read; at += 1)
     {
         const CliDbConnection *const connection = &connections[at];
-        CliDbOpen *opened = NULL;
-        for (unsigned int one = 0u; (one < args->count) && (opened == NULL); one += 1u)
+        CliDbOpen *opened = EMBED_NULL;
+        for (unsigned int one = 0u; (one < args->count) && (opened == EMBED_NULL); one += 1u)
         {
             opened =
                 (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_db.name, CliDbCfg, .open_read = args->opens[one]),
                                               .other = connection->name,
                                               .cap = POOL_BYTES}))
                     ? args->opens[one]
-                    : NULL;
+                    : EMBED_NULL;
         }
         char account[PATH_MAX_LEN];
         char password[NAME_MAX_LEN];
-        VerbaLinea account_line = {account, sizeof(account), 0ULL};
+        VerbaLinea account_line = {account, EMBED_SIZEOF(account), 0ULL};
         EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = connection,
                    .out = &account_line);
         mmgr_line_finish(&account_line);
         const int list_entries =
             (!cellul.eq(&(CatenaFinitaCfg){.src = connection->type, .other = "sqlite", .cap = POOL_BYTES})) &&
             EMBED_CALL(service_internal.keychain_read, ServiceCtx, .service = "database", .account = account,
-                       .out = password, .capacity = sizeof(password));
+                       .out = password, .capacity = EMBED_SIZEOF(password));
         mmgr_line_put(args->out, (at > 0) ? ",{\"connection\":" : "{\"connection\":");
         EMBED_CALL(config_on_write, DbConfigCtx, .connection = connection, .pretty = 0, .indent = "",
                    .out_verba_linea_pointer = args->out);
-        mmgr_line_put(args->out, (opened != NULL) ? ",\"open\":true,\"version\":" : ",\"open\":false,\"version\":null");
-        if (opened != NULL)
+        mmgr_line_put(args->out,
+                      (opened != EMBED_NULL) ? ",\"open\":true,\"version\":" : ",\"open\":false,\"version\":null");
+        if (opened != EMBED_NULL)
         {
             const char *const version = EMBED_CALL(cli_db.version, CliDbCfg, .open_read = opened);
             const char *const transaction = EMBED_CALL(cli_db_err_msg.transaction, CliDbErrMsgCfg, .open = opened);
@@ -528,7 +530,7 @@ int cli_db_list(const CliDbOutRootCfg *args)
                        .length = cellul.len(&(CatenaFinitaCfg){.src = transaction, .cap = POOL_BYTES}));
             mmgr_line_put(args->out, ",\"zone\":");
             char zone[NAME_MAX_LEN];
-            VerbaLinea zone_line = {zone, sizeof(zone), 0ULL};
+            VerbaLinea zone_line = {zone, EMBED_SIZEOF(zone), 0ULL};
             EMBED_CALL(cli_db_out_count.zone, CliDbOutCountCfg, .open = opened, .out = &zone_line);
             EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = zone_line.out,
                        .length = zone_line.at);

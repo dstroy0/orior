@@ -91,7 +91,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         mmgr_line_finish(&why);
@@ -102,19 +102,19 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     char text[64];
     EMBED_CALL(window_statusbar_bytes.status_memory_text, WindowStatusbarBytesCfg, .bytes = 12897484ULL, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "12.3 MB"), "a reading under a hundred megabytes is written to a tenth");
     EMBED_CALL(window_statusbar_bytes.status_memory_text, WindowStatusbarBytesCfg, .bytes = 157286400ULL, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "150 MB"), "a reading past a hundred is written whole");
     WindowStatus status;
-    memor.set(&(MemoriaCfg){.dst = &status, .val = 0, .bytes = sizeof(status)});
+    memor.set(&(MemoriaCfg){.dst = &status, .val = 0, .bytes = EMBED_SIZEOF(status)});
     // the check's bar holds tab's items
     status.items = gui_status_items;
     status.items_count = gui_status_items_count;
     status.crumbs = gui_crumbs_status;
     status.path = "ui/gui/src/interface.c";
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = EMBED_NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 1;
     status.line = 11ULL;
     status.col = 2ULL;
@@ -122,31 +122,31 @@ int program_main(int word_count, char **words)
     status.anchor_col = 2ULL;
     status.indent_tabs = -1;
     EMBED_CALL(window_statusbar.status_cursor_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "12:3"), "the cursor is written as its line and column from one");
     EMBED_CALL(window_statusbar.status_selection_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, ""), "no selection is written as nothing");
     status.anchor_col = 7ULL;
     EMBED_CALL(window_statusbar.status_selection_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "5 selected"), "a selection within a line is written as its characters");
     status.anchor_line = 9ULL;
     EMBED_CALL(window_statusbar.status_selection_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "3 lines selected"), "a selection across lines is written as its lines");
     EMBED_CALL(window_statusbar.status_indent_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "4 spaces"), "an indentation nothing set is four spaces");
     status.indent_tabs = 1;
     status.indent_size = 4u;
     EMBED_CALL(window_statusbar.status_indent_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "Tab 4"), "an indentation of tabs is written as a tab and its step");
     status.indent_tabs = 0;
     status.indent_size = 2u;
     EMBED_CALL(window_statusbar.status_indent_text, WindowStatusbarCfg, .status = &status, .text = text,
-               .size = sizeof(text));
+               .size = EMBED_SIZEOF(text));
     cli_check(same(text, "2 spaces"), "an indentation of spaces is written as its step");
 
     WindowFrame frame = {0};
@@ -161,9 +161,9 @@ int program_main(int word_count, char **words)
               "a raster for the bar, one for the base alone and the base are made");
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     status.memory = 157286400ULL;
     status.anchor_line = 11ULL;
@@ -192,9 +192,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = &autohidden, .numbers = &numbers);
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &autohidden, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &autohidden, .status = &status);
@@ -202,13 +202,13 @@ int program_main(int word_count, char **words)
               "the crumbs are at the bar's left while the claim holds");
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
 
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     status.path = "";
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = EMBED_NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 0;
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status);
@@ -219,20 +219,20 @@ int program_main(int word_count, char **words)
     cli_check(bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "and the editor's line is away");
     status.badge = "SonarQube: Analyzing 3 files";
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status);
     cli_check(!bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "a plugin's badge is drawn before the memory reading");
-    status.badge = NULL;
+    status.badge = EMBED_NULL;
 
     // a notice a gap after the crumbs and Silence beside it, a press on each found where the bar draws it
     status.path = "ui/gui/src/interface.c";
-    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
+    EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = EMBED_NULL, .path = status.path, .line = 0ULL);
     status.notice = "Formatted 3 places.";
     WindowStatusPlaces places;
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status, .places = &places);
@@ -256,7 +256,7 @@ int program_main(int word_count, char **words)
               "a press on the crumbs is none of these");
     // a failure's notice in the fail color
     status.notice_failed = 1;
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status, .places = &places);
@@ -264,10 +264,10 @@ int program_main(int word_count, char **words)
     status.notice_failed = 0;
     // a notice longer than half the window cut short within it
     char longest[400];
-    memor.set(&(MemoriaCfg){.dst = longest, .val = 'w', .bytes = sizeof(longest) - 1u});
-    longest[sizeof(longest) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = longest, .val = 'w', .bytes = EMBED_SIZEOF(longest) - 1u});
+    longest[EMBED_SIZEOF(longest) - 1u] = '\0';
     status.notice = longest;
-    EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = NULL, .palette = palette,
+    EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = EMBED_NULL, .palette = palette,
                .frame = &frame, .status = &status, .places = &places);
     cli_check((places.notice.width > 100) && (places.notice.width <= 450),
               "a notice past half the window is cut short within it");
@@ -276,7 +276,7 @@ int program_main(int word_count, char **words)
     // Do Not Disturb with how many wait, in the signal, on the right
     status.focus = 1;
     status.focus_waiting = 2u;
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status, .places = &places);
@@ -292,7 +292,7 @@ int program_main(int word_count, char **words)
     status.items = s_host_items;
     status.items_count = 1u;
     status.item_text = host_text;
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status);
@@ -302,23 +302,23 @@ int program_main(int word_count, char **words)
     cli_check(bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "and the items of tab are away");
     // a bar with no items draws none at its right
-    status.items = NULL;
+    status.items = EMBED_NULL;
     status.items_count = 0u;
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = EMBED_NULL,
                .color = palette->background_fill);
     EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &frame, .status = &status);
     cli_check(bare(&raster, (Rect){900 - 16 - 200, frame.status.y + 6, 200, 16}, &bare_base),
               "a bar with no items is bare at its right");
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
-    bare_base.pixels = NULL;
+    bare_base.pixels = EMBED_NULL;
     bare_base.width = 0u;
     bare_base.height = 0u;
-    base.tile_red_blue = NULL;
-    base.tile_green = NULL;
-    base.tile_remainder = NULL;
+    base.tile_red_blue = EMBED_NULL;
+    base.tile_green = EMBED_NULL;
+    base.tile_remainder = EMBED_NULL;
     base.width = 0u;
     base.height = 0u;
     base.positioned = 0;

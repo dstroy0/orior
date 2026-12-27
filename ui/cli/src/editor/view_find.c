@@ -38,22 +38,22 @@
 static void view_match_save(const Found3Cfg *args);
 EMBED_INLINE void view_matches_read(const ViewCtx *args);
 
-// the field's units copied into a temporary cell, NULL where it is empty or no cell is there; the caller gives the
-// copy back
+// the field's units copied into a temporary cell, EMBED_NULL where it is empty or no cell is there; the caller gives
+// the copy back
 unsigned short *view_query_copy(const ViewCtx *args)
 {
     return EMBED_CALL(view_cell_copy, ViewCtx,
                       .entry = args->replace ? args->view_read->replace_text : args->view_read->find_query,
                       .count = args->replace ? args->view_read->replace_length : args->view_read->find_length,
-                      .size = sizeof(unsigned short));
+                      .size = EMBED_SIZEOF(unsigned short));
 }
 
-// the matches copied into a temporary cell, NULL where there are none or no cell is there; the caller gives the copy
-// back
+// the matches copied into a temporary cell, EMBED_NULL where there are none or no cell is there; the caller gives the
+// copy back
 unsigned long long (*view_matches_copy(const ViewCtx *args))[3]
 {
     return EMBED_CALL(view_cell_copy, ViewCtx, .entry = args->view_read->match, .count = args->view_read->matches,
-                      .size = 3ULL * sizeof(unsigned long long));
+                      .size = 3ULL * EMBED_SIZEOF(unsigned long long));
 }
 
 // a match found saved among those found, where they have room
@@ -99,12 +99,12 @@ int view_matches_find(const ViewCtx *args)
     // back into `found`
     const unsigned long long capacity = CLI_VIEW_MATCHES * 24ULL;
     char *const cell = g_platform_guard->temporary_buf_alloc(capacity, g_views_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     char error_text[256];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     VerbaLinea out = {cell, capacity, 0ULL};
     const int written =
         args->view_read->paged
@@ -148,7 +148,7 @@ void view_frame_find(const ViewCtx *args)
     ViewFrame *const frame = args->frame;
     VerbaLinea query_line = {frame->find.query, args->count, 0ULL};
     unsigned short *const units = EMBED_CALL(view_query_copy, ViewCtx, .view_read = view);
-    if (units != NULL)
+    if (units != EMBED_NULL)
     {
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &query_line, .units = units,
                    .count = view->find_length);
@@ -158,8 +158,8 @@ void view_frame_find(const ViewCtx *args)
     // the replace text as UTF-8, `replace_bytes` bytes at max, where its field shows
     VerbaLinea replace_line = {frame->find.replace, args->bytes, 0ULL};
     unsigned short *const replace_units =
-        view->replace_open ? EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1) : NULL;
-    if (replace_units != NULL)
+        view->replace_open ? EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1) : EMBED_NULL;
+    if (replace_units != EMBED_NULL)
     {
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &replace_line, .units = replace_units,
                    .count = view->replace_length);
@@ -176,7 +176,7 @@ void view_frame_find(const ViewCtx *args)
     frame->find.count = view->matches;
     frame->find.current = view->current;
     unsigned long long (*const match)[3] = EMBED_CALL(view_matches_copy, ViewCtx, .view_read = view);
-    for (unsigned long long at = 0ULL; (match != NULL) && (at < view->matches); at += 1ULL)
+    for (unsigned long long at = 0ULL; (match != EMBED_NULL) && (at < view->matches); at += 1ULL)
     {
         const unsigned long long low =
             EMBED_CALL(view_rows_find, ViewCtx, .displayed = args->displayed, .line = match[at][0]);
@@ -203,9 +203,9 @@ unsigned long long view_match_after(const ViewCtx *args)
         unsigned long long one[3];
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->view_read->match,
-                                .offset = middle * 3ULL * sizeof(unsigned long long),
+                                .offset = middle * 3ULL * EMBED_SIZEOF(unsigned long long),
                                 .dst = one,
-                                .bytes = 3ULL * sizeof(unsigned long long)});
+                                .bytes = 3ULL * EMBED_SIZEOF(unsigned long long)});
         const Position start = {one[0], one[1]};
         if (EMBED_CALL(view_before, ViewCtx, .one = start, .other = args->place) ||
             (args->exact && (start.line == args->place.line) && (start.col == args->place.col)))

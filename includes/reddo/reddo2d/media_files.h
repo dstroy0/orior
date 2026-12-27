@@ -46,8 +46,8 @@ void reddo2d_media_files_ended(const Reddo2dMediaFilesCfg *args);
 // as it is
 unsigned int reddo2d_media_files_found(const Reddo2dMediaFilesCfg *args);
 // A bit for each file of `files_read` that an event of `skeleton_read` plays, into the words at `used_out`. The words
-// hold a bit for each file. Where `missing_out` is not NULL, it takes a bit for each event whose sound is no file of
-// `files_read`, in REDDO2D_MEDIA_EVENT_WORDS words
+// hold a bit for each file. Where `missing_out` is not EMBED_NULL, it takes a bit for each event whose sound is no file
+// of `files_read`, in REDDO2D_MEDIA_EVENT_WORDS words
 void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args);
 
 struct Reddo2dMediaFilesCfg

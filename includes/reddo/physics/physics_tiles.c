@@ -261,7 +261,7 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args)
     const embed_i64 columns[2] = {tiles_index(box->left, tiles->width),
                                   tiles_index((embed_i64)box->right - 1, tiles->width)};
     tiles_box_moved(box, 0, tiles_axis(tiles, 0, down_edges, columns, args->dy, &hit), went);
-    for (unsigned int axis = 0u; (axis < 2u) && (args->went_out != NULL); axis += 1u)
+    for (unsigned int axis = 0u; (axis < 2u) && (args->went_out != EMBED_NULL); axis += 1u)
     {
         args->went_out[axis] = tiles_kept(went[axis]);
     }

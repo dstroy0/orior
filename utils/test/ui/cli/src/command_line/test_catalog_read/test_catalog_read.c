@@ -32,14 +32,14 @@ static char s_script[PATH_MAX_LEN];
 // the catalog emptied
 static Catalog *catalog_emptied(void)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = 2048u, .params = s_params, .params_max = 8192u, .steps = s_steps, .steps_max = 4096u,
-               .request = s_args, .args_max = 16384u, .lists = s_lists, .lists_max = 32768u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 2048u,
+               .params = s_params, .params_max = 8192u, .steps = s_steps, .steps_max = 4096u, .request = s_args,
+               .args_max = 16384u, .lists = s_lists, .lists_max = 32768u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_catalog;
 }
 
-// the param `key` of the job `job`, NULL where it has none
+// the param `key` of the job `job`, EMBED_NULL where it has none
 static const Param *param_of(unsigned int job, const char *key)
 {
     const CatalogJob *const one = &s_catalog.job[job];
@@ -54,7 +54,7 @@ static const Param *param_of(unsigned int job, const char *key)
             return param;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // a build script in a tree, read as the catalog's one job of the group `group`
@@ -85,14 +85,13 @@ void test_a_builds_trace_is_verbose_by_default_or_quiet(void)
     const Param *const trace = param_of(0u, TRACE);
     TEST_ASSERT_NOT_NULL(trace);
     TEST_ASSERT_EQUAL_STRING(TRACE_VERBOSE, EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                           .catalog_read = &s_catalog, .text_u32 = trace->fallback));
+                                                       .catalog_read = &s_catalog, .text_u32 = trace->fallback));
     TEST_ASSERT_EQUAL_UINT(2u, trace->choices);
     TEST_ASSERT_EQUAL_STRING(TRACE_VERBOSE,
                              EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
                                         .text_u32 = s_catalog.list[trace->first]));
-    TEST_ASSERT_EQUAL_STRING(TRACE_QUIET,
-                             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
-                                        .text_u32 = s_catalog.list[trace->first + 1u]));
+    TEST_ASSERT_EQUAL_STRING(TRACE_QUIET, EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
+                                                     .text_u32 = s_catalog.list[trace->first + 1u]));
 }
 
 void test_a_script_that_is_not_a_build_is_not_traced(void)
@@ -112,7 +111,7 @@ void test_a_short_name_stores_the_folder_and_the_name(void)
 void test_a_short_name_past_its_room_shows_cut_to_it(void)
 {
     static char s_file[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {s_file, sizeof(s_file), 0ULL};
+    VerbaLinea line = {s_file, EMBED_SIZEOF(s_file), 0ULL};
     mmgr_line_put(&line, "top/folder/");
     for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
@@ -121,8 +120,7 @@ void test_a_short_name_past_its_room_shows_cut_to_it(void)
     (void)mmgr_line_finish(&line);
     char shortened[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = s_file, .out = shortened);
-    TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u,
-                             cellul.len(&(CatenaFinitaCfg){.src = shortened, .cap = PATH_MAX_LEN}));
+    TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u, cellul.len(&(CatenaFinitaCfg){.src = shortened, .cap = PATH_MAX_LEN}));
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = shortened, .other = "folder/nnn", .bytes = 10u}));
 }
 
@@ -146,8 +144,7 @@ void test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_
     script_read("build");
     TEST_ASSERT_EQUAL_UINT(1u, s_catalog.jobs);
     CatalogExtent extent;
-    EMBED_CALL(catalog_from_index.job_extent, CatalogFromIndexCfg, .from = &s_catalog, .index = 0u,
-               .extent = &extent);
+    EMBED_CALL(catalog_from_index.job_extent, CatalogFromIndexCfg, .from = &s_catalog, .index = 0u, .extent = &extent);
     TEST_ASSERT_EQUAL_UINT(s_catalog.job[0].params, extent.params);
     TEST_ASSERT_EQUAL_UINT(s_catalog.job[0].steps, extent.steps);
     TEST_ASSERT_GREATER_THAN_UINT64(16ULL, extent.text);

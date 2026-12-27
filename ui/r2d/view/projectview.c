@@ -52,7 +52,7 @@ static unsigned int project_chosen(void)
 void r2d_projectview_begun(const WorkCfg *args)
 {
     EMBED_CALL(r2d_project.begun, R2dProjectCfg, .root = args->root);
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_chosen, .src = args->text, .cap = sizeof(s_chosen));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_chosen, .src = args->text, .cap = EMBED_SIZEOF(s_chosen));
     const unsigned long long length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_chosen, .cap = PATH_MAX_LEN);
     // each folder over the file opened in turn, from the top. The path ends at the slash of the folder for one call
     unsigned long long at = 0ULL;
@@ -124,7 +124,7 @@ void r2d_projectview_pressed(const WorkCfg *args)
     {
         return;
     }
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_chosen, .src = row.path, .cap = sizeof(s_chosen));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_chosen, .src = row.path, .cap = EMBED_SIZEOF(s_chosen));
     if (row.dir)
     {
         if (!EMBED_CALL(r2d_project.opened, R2dProjectCfg, .path = row.path, .open = !row.open))
@@ -148,7 +148,7 @@ void r2d_projectview_wheel(const WorkCfg *args)
 
 void r2d_projectview_ended(void)
 {
-    EMBED_CALL(r2d_project.ended, R2dProjectCfg, .root = NULL);
+    EMBED_CALL(r2d_project.ended, R2dProjectCfg, .root = EMBED_NULL);
     s_chosen[0] = '\0';
     s_top = 0u;
 }

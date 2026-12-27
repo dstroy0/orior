@@ -52,8 +52,8 @@ static void sheet_raster_written(SheetWrite *write, unsigned int page, unsigned 
         EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = raster->width, .height = raster->height);
     // the bound of a page is inside the bytes of a size, as the side of a page is
     unsigned char *const file =
-        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((embed_word)bound, args->owner) : NULL;
-    if (file == NULL)
+        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((embed_word)bound, args->owner) : EMBED_NULL;
+    if (file == EMBED_NULL)
     {
         write->answer = REDDO2D_NO_CELL;
         return;
@@ -86,8 +86,8 @@ static void sheet_companion_written(void *context, unsigned int kind, unsigned i
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
     // the dot is inside the name, at or past its start
-    sheet_raster_written(write, page, (dot != NULL) ? (unsigned long long)(dot - name) : 0ULL, s_companion_ends[kind],
-                         raster);
+    sheet_raster_written(write, page, (dot != EMBED_NULL) ? (unsigned long long)(dot - name) : 0ULL,
+                         s_companion_ends[kind], raster);
 }
 
 // The atlas of the sheet written into `<skeleton>.atlas`. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG for a path
@@ -106,7 +106,7 @@ static unsigned int sheet_atlas_written(const Reddo2dSheetCfg *args)
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &args->sheet->atlas, .text_out = &text);
     const unsigned long long size = platform_text_size(&text);
     const char *const bytes = platform_text_bytes(&text);
-    const unsigned int answer = (bytes == NULL)
+    const unsigned int answer = (bytes == EMBED_NULL)
                                     ? REDDO2D_NO_CELL
                                     : (platform_file_written(path, bytes, size) ? REDDO2D_READ : REDDO2D_UNWRITTEN);
     platform_text_ended(&text);
@@ -123,8 +123,8 @@ void reddo2d_sheet_refusal_put(const Reddo2dSheetCfg *args)
         const unsigned long long length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
         const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
         const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
-        const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-        if (last != NULL)
+        const char *const last = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+        if (last != EMBED_NULL)
         {
             // the slash is inside the path, at or past its start
             mmgr_line_put_n(text, path, (unsigned long long)(last - path) + 1ULL);

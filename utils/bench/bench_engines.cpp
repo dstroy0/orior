@@ -196,7 +196,7 @@ void probe_legacy_dependence(const embed_u32 *midstate, embed_u32 remaining_merk
     mmgr_line_put(platform_line_out(), "  Does the legacy output depend on the nonce?\n");
     mmgr_line_put(platform_line_out(), "----------------------------------------------------------------\n");
 
-    for (embed_word index = 0u; index < (sizeof(probes) / sizeof(probes[0])); index += 1u)
+    for (embed_word index = 0u; index < (EMBED_SIZEOF(probes) / EMBED_SIZEOF(probes[0])); index += 1u)
     {
         const embed_u32 distance = legacy_distance_for_nonce(midstate, remaining_merkle, timestamp, probes[index]);
         mmgr_line_put(platform_line_out(), "    nonce ");
@@ -343,7 +343,7 @@ struct ScanShares
 double measure_threaded_rate(const embed_u8 *header, unsigned thread_count)
 {
     Sha256ScanRequest shared;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &shared, .bytes = sizeof(shared), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &shared, .bytes = EMBED_SIZEOF(shared), .val = 0);
     sha256_header_midstate(&shared.midstate, header);
     shared.merkle_root_tail = schedule_word_from_header(header + 64u);
     shared.ntime = schedule_word_from_header(header + 68u);
@@ -356,7 +356,7 @@ double measure_threaded_rate(const embed_u8 *header, unsigned thread_count)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "bench_engines: ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)((unsigned)thread_count), 1u);
             mmgr_line_put(&error_line, " seats, past the ");
@@ -471,7 +471,7 @@ int program_main(int argc, char **argv)
     // --- SHA-256 arm ----------------------------------------------------------------------
     {
         Sha256ScanRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.midstate = midstate;
         request.merkle_root_tail = merkle_tail;
         request.ntime = ntime_word;

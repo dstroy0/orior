@@ -58,7 +58,7 @@ static void file_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_now, sizeof(s_now) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_now, EMBED_SIZEOF(s_now) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_now[size] = '\0';
 }
@@ -95,7 +95,7 @@ static void file_read_back(void)
 {
     first_home_packed();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_one, .to = s_file,
                                 .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = s_file,
@@ -106,7 +106,7 @@ static void file_read_back(void)
 static unsigned int differences_read(void)
 {
     file_read_back();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_settings_sync_home.differences, CliSettingsSyncHomeCfg, .home = s_two, .there = &s_there,
                .out = &out);
     unsigned int found = JSON_NONE;
@@ -121,7 +121,7 @@ static void settings_applied(void)
     static const char *const s_chosen_files[3] = {"settings.json", "themes/Night.json", "../outside.json"};
     static const char *const s_chosen_keys[2] = {"zoom", "sticky"};
     file_read_back();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = s_two,
                                 .from = "synced.json", .there = &s_there, .positions = s_chosen_files, .count = 3u,
                                 .keys = s_chosen_keys, .key_count = 2u, .out = &out, .err_msg = &s_err_msg));
@@ -136,7 +136,7 @@ static void settings_applied(void)
 // the count of applications recorded in the second home
 static unsigned int applications_recorded(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_settings_sync_home_to.allocations, CliSettingsSyncHomeToCfg, .home = s_two, .out = &out);
     unsigned int allocations = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &allocations);
@@ -148,7 +148,7 @@ static unsigned int applications_recorded(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -164,20 +164,20 @@ void test_an_import_from_a_path_past_the_room_of_a_path_is_refused(void)
         s_from[at] = 'f';
     }
     s_from[PATH_MAX_LEN] = '\0';
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = s_two, .from = s_from,
-                                 .there = &s_there, .positions = s_chosen_files, .count = 1u, .keys = NULL,
+                                 .there = &s_there, .positions = s_chosen_files, .count = 1u, .keys = EMBED_NULL,
                                  .key_count = 0u, .out = &out, .err_msg = &s_err_msg));
     (void)mmgr_line_finish(&s_err_msg);
     char expected[2u * PATH_MAX_LEN];
-    VerbaLinea named = {expected, sizeof(expected), 0ULL};
+    VerbaLinea named = {expected, EMBED_SIZEOF(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "settings-sync-import.source-path-too-long",
-                                     .out = &named,
-                                     .names = (const char *const[]){"from"},
-                                     .values = (const char *const[]){s_from},
-                                     .count = 1u});
+                                           .out = &named,
+                                           .names = (const char *const[]){"from"},
+                                           .values = (const char *const[]){s_from},
+                                           .count = 1u});
     (void)mmgr_line_finish(&named);
-    TEST_ASSERT_EQUAL_STRING_LEN(expected, s_error, sizeof(s_error) - 1u);
+    TEST_ASSERT_EQUAL_STRING_LEN(expected, s_error, EMBED_SIZEOF(s_error) - 1u);
 }
 
 void test_the_settings_that_differ_are_named_and_this_machines_own_are_not(void)
@@ -185,8 +185,8 @@ void test_the_settings_that_differ_are_named_and_this_machines_own_are_not(void)
     static const char *const s_keys[3] = {"sticky", "vim", "zoom"};
     const unsigned int found = differences_read();
     unsigned int settings = JSON_NONE;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = s_json, .array = found, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                          .array = found, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int place = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -197,8 +197,8 @@ void test_the_settings_that_differ_are_named_and_this_machines_own_are_not(void)
                                     .object = place, .name = "settings")
                        : settings;
     }
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = settings, .type = CFG_JSON_ARRAY));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = settings,
+                                .type = CFG_JSON_ARRAY));
     TEST_ASSERT_EQUAL_UINT(3u, s_json->node[settings].count);
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
@@ -213,8 +213,8 @@ void test_a_file_only_there_is_reported_to_be_there(void)
 {
     const unsigned int found = differences_read();
     const char *how = "";
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = s_json, .array = found, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                          .array = found, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int place = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -232,23 +232,23 @@ void test_a_chosen_setting_is_applied(void)
     settings_applied();
     const unsigned int zoom = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                          .object = s_settings, .name = "zoom");
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = zoom, .type = CFG_JSON_NUMBER));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = zoom,
+                                .type = CFG_JSON_NUMBER));
     CLI_TEST_ASSERT_TEXT("1.25", s_json->text + s_json->node[zoom].text, s_json->node[zoom].length);
 }
 
 void test_a_chosen_setting_the_file_does_not_set_is_removed(void)
 {
     settings_applied();
-    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                     .json_read = s_json, .object = s_settings, .name = "sticky"));
+    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                 .object = s_settings, .name = "sticky"));
 }
 
 void test_a_setting_not_chosen_is_not_applied(void)
 {
     settings_applied();
-    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                     .json_read = s_json, .object = s_settings, .name = "vim"));
+    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                 .object = s_settings, .name = "vim"));
 }
 
 void test_this_machines_own_setting_stays(void)
@@ -256,8 +256,8 @@ void test_this_machines_own_setting_stays(void)
     settings_applied();
     const unsigned int budget = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                            .object = s_settings, .name = "memory-budget");
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = budget, .type = CFG_JSON_NUMBER));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = budget,
+                                .type = CFG_JSON_NUMBER));
     CLI_TEST_ASSERT_TEXT("400", s_json->text + s_json->node[budget].text, s_json->node[budget].length);
 }
 
@@ -269,8 +269,8 @@ void test_the_part_for_this_machine_alone_stays(void)
                    .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                         .object = s_settings, .name = "machine"),
                    .name = "zoom");
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = zoom, .type = CFG_JSON_NUMBER));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = zoom,
+                                .type = CFG_JSON_NUMBER));
     TEST_ASSERT_EQUAL_CHAR('2', s_json->text[s_json->node[zoom].text]);
 }
 
@@ -290,7 +290,7 @@ void test_an_application_is_recorded(void)
 void test_an_undo_writes_a_file_back_as_it_was(void)
 {
     settings_applied();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id,
                                 .out = &out, .err_msg = &s_err_msg));
     file_read("two/settings.json");
@@ -300,7 +300,7 @@ void test_an_undo_writes_a_file_back_as_it_was(void)
 void test_an_undo_removes_a_file_the_application_created(void)
 {
     settings_applied();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id,
                                 .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_FALSE(file_is("two/themes/Night.json"));

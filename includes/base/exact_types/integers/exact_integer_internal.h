@@ -52,11 +52,11 @@
 #define EXACT_VALUE_RELEASE(name_) ((void)(name_))
 #else
 #define EXACT_SCRATCH(name_, count_) embed_u32 *const name_ = exact_work_taken((embed_word)(count_), 0)
-#define EXACT_SCRATCH_VALID(name_) ((name_) != NULL)
+#define EXACT_SCRATCH_VALID(name_) ((name_) != EMBED_NULL)
 #define EXACT_SCRATCH_RELEASE(name_) exact_work_released(name_)
 #define EXACT_VALUE(name_)                                                                                             \
     OriorExactInteger *const name_ =                                                                                   \
-        (OriorExactInteger *)g_exact_guard->temporary_buf_alloc(sizeof(OriorExactInteger), g_exact_owner)
+        (OriorExactInteger *)g_exact_guard->temporary_buf_alloc(EMBED_SIZEOF(OriorExactInteger), g_exact_owner)
 #define EXACT_VALUE_RELEASE(name_) g_exact_guard->buf_release((name_), g_exact_owner)
 #endif
 

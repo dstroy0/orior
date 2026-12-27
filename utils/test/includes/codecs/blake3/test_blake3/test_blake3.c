@@ -70,7 +70,7 @@ void test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pi
                                               "aae792484c8efe4f19e2ca7d371d8c467ffb10748d8a5a1ae579948f718a2a63",
                                               "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47",
                                               "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085"};
-    for (unsigned int at = 0u; at < sizeof(s_vector_input); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_vector_input); at += 1u)
     {
         // the input's byte, below 251
         s_vector_input[at] = (unsigned char)(at % 251u);

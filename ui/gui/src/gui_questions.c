@@ -66,7 +66,7 @@ void gui_questions_trust_answered(void)
         return;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_trust_folder.answer_set, CliTrustFolderCfg, .folder = command_line_root(),
                     .trusted_value = answer.button == 0u, .err_msg = &err_msg))
     {
@@ -90,8 +90,8 @@ void gui_questions_rights_ask(void)
     }
     char title[NAME_MAX_LEN + 64u];
     char body[512];
-    VerbaLinea titled = {title, sizeof(title), 0ULL};
-    VerbaLinea bodied = {body, sizeof(body), 0ULL};
+    VerbaLinea titled = {title, EMBED_SIZEOF(title), 0ULL};
+    VerbaLinea bodied = {body, EMBED_SIZEOF(body), 0ULL};
     if (!EMBED_CALL(cli_scripts_question_table.question, CliScriptsQuestionCfg, .title = &titled, .body = &bodied))
     {
         return;

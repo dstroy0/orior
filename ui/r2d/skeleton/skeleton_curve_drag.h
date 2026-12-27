@@ -75,7 +75,7 @@ double r2d_skeleton_curve_drag_length(const R2dSkeletonCurveDragCfg *args);
 void r2d_skeleton_curve_drag_begun(const R2dSkeletonCurveDragCfg *args);
 // The key of the press found among the curves of the drag `drag_out`, for its snaps. It is the key `at` of the
 // `key_count` keys, and a place past them is no key. In a copy, `twins_read` has the place of the twin of each key of
-// the take, and each curve of the drag goes to its twin. It is NULL for a move
+// the take, and each curve of the drag goes to its twin. It is EMBED_NULL for a move
 void r2d_skeleton_curve_drag_anchored(const R2dSkeletonCurveDragCfg *args);
 // The handle `side` of the key `at` taken into the drag `drag_out`, 0 for the handle out of its key. `row` is the row
 // of its curve, and `entry` the place of its key in the take. With `separates` at 1, Alt is down at the press

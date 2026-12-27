@@ -40,7 +40,7 @@ int path_absolute(const CommandLinePathCtx *args)
     const char *const path = args->path;
     const char letter = (char)(path[0] | 0x20);
     // Explicit cast reads the byte as its code point
-    const int drive = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)letter}) && (path[1] == ':') &&
+    const int drive = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)letter}) && (path[1] == ':') &&
                       ((path[2] == '\\') || (path[2] == '/'));
     const int shared = ((path[0] == '\\') || (path[0] == '/')) && ((path[1] == '\\') || (path[1] == '/'));
     return drive || shared;
@@ -67,8 +67,8 @@ void path_onto(const PathJoinCtx *args)
 void command_line_system_reason(const ErrorCtx *args)
 {
     char reason[512];
-    DWORD size = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, args->error, 0u,
-                                reason, sizeof(reason), NULL);
+    DWORD size = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, EMBED_NULL, args->error, 0u,
+                                reason, EMBED_SIZEOF(reason), EMBED_NULL);
     size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = reason, .at = size, .set = "\r\n ");
     const unsigned long long sizes[1] = {size};
     const char *const said = reason;
@@ -104,7 +104,7 @@ EMBED_INLINE void file_read_from(const WindowsFilesCtx *args)
     while (read_state && (*got < args->count))
     {
         OVERLAPPED at;
-        memor.set(&(MemoriaCfg){.dst = &at, .val = 0, .bytes = sizeof(at)});
+        memor.set(&(MemoriaCfg){.dst = &at, .val = 0, .bytes = EMBED_SIZEOF(at)});
         // the offset's low and high words, each what a DWORD stores
         at.Offset = (DWORD)((args->from + *got) & 0xffffffffULL);
         at.OffsetHigh = (DWORD)((args->from + *got) >> 32u);
@@ -162,7 +162,7 @@ int platform_resource_add(const PathErrMsgCtx *args)
         return 0;
     }
     const HANDLE update = BeginUpdateResourceW(pixel_width, FALSE);
-    if (update == NULL)
+    if (update == EMBED_NULL)
     {
         const unsigned long long code = GetLastError();
         command_line_message_put(&(MessageCfg){.id = "files.windows-error",
@@ -216,11 +216,11 @@ int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
     char path[PATH_MAX_LEN];
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = path);
     unsigned char random[TEMPORARY_NAME_BYTES];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = EMBED_SIZEOF(random)))
     {
         return 0;
     }
-    VerbaLinea named = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
     mmgr_line_put(&named, "\\orior-");
     mmgr_line_decimal(&named, platform_process_id(), 1u);
     mmgr_line_ch(&named, '-');
@@ -238,7 +238,7 @@ int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
     const HANDLE made =
         platform_wide(path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                          NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL)
+                          EMBED_NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
     // a handle is a pointer's width, which an unsigned long long stores
     args->file_temporary_file_pointer->handle =
@@ -256,7 +256,7 @@ int command_line_temporary_file_write(const BytesCtx *args)
     while (written && (done < args->size))
     {
         OVERLAPPED place;
-        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = sizeof(place)});
+        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = EMBED_SIZEOF(place)});
         // the offset's low and high words, each what a DWORD stores
         place.Offset = (DWORD)((args->at + done) & 0xffffffffULL);
         place.OffsetHigh = (DWORD)((args->at + done) >> 32u);

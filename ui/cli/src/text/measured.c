@@ -16,7 +16,7 @@ static int measured_append(void *context, const char *bytes, embed_word size)
 void cli_measure_begin(const CliMeasuredPieceCfg *args)
 {
     VerbaLinea *line = args->line;
-    *line = (VerbaLinea){args->piece, args->piece_size, 0ULL, measured_append, NULL, 0ULL};
+    *line = (VerbaLinea){args->piece, args->piece_size, 0ULL, measured_append, EMBED_NULL, 0ULL};
 }
 
 unsigned long long cli_measure(const CliMeasuredCfg *args)

@@ -35,18 +35,18 @@ void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *ke
     entry->said = ((key->owned | key->automatic | key->separate) != 0u) ? 1u : 0u;
     entry->curves = EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .key_read = key,
                                .values_out = entry->values);
-    if (next != NULL)
+    if (next != EMBED_NULL)
     {
         (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .key_read = next,
                          .values_out = ends, .end = 1);
     }
     // a key with no next key keeps its handles at a step of one second and no rise
-    const double span = ((next != NULL) && (next->time > key->time)) ? (next->time - key->time) : 1.0;
+    const double span = ((next != EMBED_NULL) && (next->time > key->time)) ? (next->time - key->time) : 1.0;
     entry->span = span;
     for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
     {
         const float *const handles = key->handles[curve];
-        const float end = (next != NULL) ? ends[curve] : entry->values[curve];
+        const float end = (next != EMBED_NULL) ? ends[curve] : entry->values[curve];
         entry->rise[curve] = end - entry->values[curve];
         // a part of a step and an offset of a value lie far inside the range of a float
         entry->handles[curve][0] = (float)(((double)handles[0] - key->time) / span);
@@ -168,8 +168,8 @@ void dopesheet_curve_split(Reddo2dDopesheetEntry *before, Reddo2dDopesheetEntry 
 int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
 {
     Reddo2dDopesheetEntry *const entry =
-        (args->entry < args->entries_count) ? &args->entries[args->entry] : (Reddo2dDopesheetEntry *)NULL;
-    if ((entry == NULL) || (args->value >= entry->curves) || (args->handle > 1u) ||
+        (args->entry < args->entries_count) ? &args->entries[args->entry] : (Reddo2dDopesheetEntry *)EMBED_NULL;
+    if ((entry == EMBED_NULL) || (args->value >= entry->curves) || (args->handle > 1u) ||
         (entry->timeline == REDDO2D_TIMELINE_DEFORM) || !(entry->span > 0.0))
     {
         return 0;
@@ -179,7 +179,7 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     // moves ends Automatic on its key
     Reddo2dDopesheetEntry *const partner = args->partner;
     Reddo2dDopesheetEntry *const pivot = (args->handle == 0u) ? entry : partner;
-    if (pivot != NULL)
+    if (pivot != EMBED_NULL)
     {
         pivot->automatic = 0u;
     }
@@ -197,7 +197,7 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     // A key that is not separate keeps its two handles in one line, and the other handle turns with the slope of this
     // one. The other handle keeps its place in its step. A handle at the time of its key has no slope, and turns none
     const float reach = (args->handle == 0u) ? (across * (float)entry->span) : ((across - 1.0f) * (float)entry->span);
-    const int linked = (pivot != NULL) && (partner != NULL) && (pivot->separate == 0u) && (reach != 0.0f) &&
+    const int linked = (pivot != EMBED_NULL) && (partner != EMBED_NULL) && (pivot->separate == 0u) && (reach != 0.0f) &&
                        (args->value < partner->curves) && dopesheet_curve_bezier(partner);
     if (!linked)
     {
@@ -227,8 +227,8 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
 int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args)
 {
     Reddo2dDopesheetEntry *const entry =
-        (args->entry < args->entries_count) ? &args->entries[args->entry] : (Reddo2dDopesheetEntry *)NULL;
-    if ((entry == NULL) || (entry->curves == 0u) || (args->curve > REDDO2D_CURVE_BEZIER))
+        (args->entry < args->entries_count) ? &args->entries[args->entry] : (Reddo2dDopesheetEntry *)EMBED_NULL;
+    if ((entry == EMBED_NULL) || (entry->curves == 0u) || (args->curve > REDDO2D_CURVE_BEZIER))
     {
         return 0;
     }
@@ -246,11 +246,11 @@ int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args)
 void dopesheet_curve_numbers(const Reddo2dDopesheetEntry *entry, unsigned int curve, double time,
                              const Reddo2dDopesheetEntry *next, double next_time, double *numbers)
 {
-    const double span = (next != NULL) ? (next_time - time) : entry->span;
+    const double span = (next != EMBED_NULL) ? (next_time - time) : entry->span;
     const float *const handles = entry->handles[curve];
     const float value = entry->values[curve];
     // a deform key ends its step at 1, and a key with no next key keeps the rise of its take
-    const float end = (next == NULL)                                 ? (value + entry->rise[curve])
+    const float end = (next == EMBED_NULL)                           ? (value + entry->rise[curve])
                       : (entry->timeline == REDDO2D_TIMELINE_DEFORM) ? 1.0f
                                                                      : next->values[curve];
     numbers[0] = time + ((double)handles[0] * span);
@@ -265,7 +265,7 @@ void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2d
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
     // the bracket, where found, lies inside the statement
-    const unsigned int kept = (close != NULL) ? (unsigned int)(close - statement.text) + 1u : statement.length;
+    const unsigned int kept = (close != EMBED_NULL) ? (unsigned int)(close - statement.text) + 1u : statement.length;
     (void)mmgr_line_put_n(out, statement.text, kept);
     const unsigned int own = (entry->own <= REDDO2D_CURVE_BEZIER) ? entry->own : REDDO2D_CURVE_LINEAR;
     if (entry->owned != 0u)

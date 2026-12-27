@@ -47,7 +47,7 @@ static void query_names_walk(const EachNameIsFolderCfg *args)
     for (unsigned int at = 0u; at < walk->type_count; at += 1u)
     {
         char path[QUERY_PATH_MAX_LEN];
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&line, walk->folder);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, stem);
@@ -74,7 +74,7 @@ static void query_names_walk(const EachNameIsFolderCfg *args)
 unsigned int query_names_of_types(const QueryLoopsRootTypesCfg *args)
 {
     char folder[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, QUERY_TABLE);
@@ -105,62 +105,65 @@ static const char *const s_pairs_modes[] = {"frame", "fixed", "pair",  "cost",  
                                             "past",  "queue", "curve", "text_identity", "stick", "writings"};
 static const char *const s_stick_what[] = {"vendor", "engine", "read"};
 
-#define QUERY_COUNT(list_) ((unsigned int)(sizeof(list_) / sizeof((list_)[0])))
+#define QUERY_COUNT(list_) ((unsigned int)(EMBED_SIZEOF(list_) / EMBED_SIZEOF((list_)[0])))
 
 static QueryParam s_course_params[2];
-static const QueryParam s_tables_params[] = {{"architectures", "words", NULL, 0u, 0},
+static const QueryParam s_tables_params[] = {{"architectures", "words", EMBED_NULL, 0u, 0},
                                              {"leave", "choice", s_leave_choices, 2u, 0}};
-static const QueryParam s_decode_params[] = {{"words", "words", NULL, 0u, 0}};
+static const QueryParam s_decode_params[] = {{"words", "words", EMBED_NULL, 0u, 0}};
 static QueryParam s_query_params[5];
 static const QueryParam s_learn_params[] = {{"step", "choice", s_learn_steps, QUERY_COUNT(s_learn_steps), 1},
-                                            {"word", "word", NULL, 0u, 0},
-                                            {"base", "word", NULL, 0u, 0},
+                                            {"word", "word", EMBED_NULL, 0u, 0},
+                                            {"base", "word", EMBED_NULL, 0u, 0},
                                             {"leave", "choice", s_leave_choices, 2u, 0}};
-static const QueryParam s_cross_params[] = {{"base", "word", NULL, 0u, 0}, {"leave", "choice", s_leave_choices, 2u, 0}};
+static const QueryParam s_cross_params[] = {{"base", "word", EMBED_NULL, 0u, 0},
+                                            {"leave", "choice", s_leave_choices, 2u, 0}};
 static const QueryParam s_write_params[] = {{"writer", "choice", s_writers, 3u, 1},
-                                            {"rulesets", "words", NULL, 0u, 0},
+                                            {"rulesets", "words", EMBED_NULL, 0u, 0},
                                             {"leave", "choice", s_leave_choices, 2u, 0}};
 static QueryParam s_pairs_params[9];
 static const QueryParam s_stick_params[] = {{"what", "choice", s_stick_what, 3u, 0},
-                                            {"words", "words", NULL, 0u, 0},
+                                            {"words", "words", EMBED_NULL, 0u, 0},
                                             {"leave", "choice", s_leave_choices, 2u, 0}};
 
-static const QueryWord s_course_words[] = {{QUERY_WORD_LITERAL, "course", NULL, NULL},
-                                           {QUERY_WORD_FLAG, "--from", "from", NULL},
-                                           {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_tables_words[] = {{QUERY_WORD_LITERAL, "tables", NULL, NULL},
-                                           {QUERY_WORD_WORDS, "architectures", NULL, NULL},
-                                           {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_decode_words[] = {{QUERY_WORD_LITERAL, "decode", NULL, NULL},
-                                           {QUERY_WORD_WORDS, "words", NULL, NULL}};
-static const QueryWord s_query_words[] = {
-    {QUERY_WORD_LITERAL, "query", NULL, NULL}, {QUERY_WORD_FLAG, "--from", "from", NULL},
-    {QUERY_WORD_FLAG, "--to", "to", NULL},     {QUERY_WORD_FLAG, "--part", "part", NULL},
-    {QUERY_WORD_WHEN, "dry", "dry", "--dry"},  {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_learn_words[] = {{QUERY_WORD_LITERAL, "learn", NULL, NULL},
-                                          {QUERY_WORD_VALUE, "step", NULL, NULL},
-                                          {QUERY_WORD_VALUE, "word", NULL, NULL},
-                                          {QUERY_WORD_FLAG, "--base", "base", NULL},
-                                          {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_cross_words[] = {{QUERY_WORD_LITERAL, "cross", NULL, NULL},
-                                          {QUERY_WORD_FLAG, "--base", "base", NULL},
-                                          {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_write_words[] = {{QUERY_WORD_LITERAL, "write", NULL, NULL},
-                                          {QUERY_WORD_VALUE, "writer", NULL, NULL},
-                                          {QUERY_WORD_WORDS, "rulesets", NULL, NULL},
-                                          {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
+static const QueryWord s_course_words[] = {{QUERY_WORD_LITERAL, "course", EMBED_NULL, EMBED_NULL},
+                                           {QUERY_WORD_FLAG, "--from", "from", EMBED_NULL},
+                                           {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_tables_words[] = {{QUERY_WORD_LITERAL, "tables", EMBED_NULL, EMBED_NULL},
+                                           {QUERY_WORD_WORDS, "architectures", EMBED_NULL, EMBED_NULL},
+                                           {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_decode_words[] = {{QUERY_WORD_LITERAL, "decode", EMBED_NULL, EMBED_NULL},
+                                           {QUERY_WORD_WORDS, "words", EMBED_NULL, EMBED_NULL}};
+static const QueryWord s_query_words[] = {{QUERY_WORD_LITERAL, "query", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--from", "from", EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--to", "to", EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--part", "part", EMBED_NULL},
+                                          {QUERY_WORD_WHEN, "dry", "dry", "--dry"},
+                                          {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_learn_words[] = {{QUERY_WORD_LITERAL, "learn", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_VALUE, "step", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_VALUE, "word", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--base", "base", EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_cross_words[] = {{QUERY_WORD_LITERAL, "cross", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--base", "base", EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_write_words[] = {{QUERY_WORD_LITERAL, "write", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_VALUE, "writer", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_WORDS, "rulesets", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
 static const QueryWord s_pairs_words[] = {
-    {QUERY_WORD_LITERAL, "pairs", NULL, NULL},  {QUERY_WORD_VALUE, "mode", NULL, NULL},
-    {QUERY_WORD_WORDS, "words", NULL, NULL},    {QUERY_WORD_FLAG, "--part", "part", NULL},
-    {QUERY_WORD_FLAG, "--to", "to", NULL},      {QUERY_WORD_WHEN, "dry", "dry", "--dry"},
-    {QUERY_WORD_FLAG, "--seed", "seed", NULL},  {QUERY_WORD_FLAG, "--trace", "trace", NULL},
-    {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_stick_words[] = {{QUERY_WORD_LITERAL, "stick", NULL, NULL},
-                                          {QUERY_WORD_VALUE, "what", NULL, NULL},
-                                          {QUERY_WORD_WORDS, "words", NULL, NULL},
-                                          {QUERY_WORD_FLAG, "--leave", "leave", NULL}};
-static const QueryWord s_retention_words[] = {{QUERY_WORD_LITERAL, "retention", NULL, NULL}};
-static const QueryWord s_sweep_words[] = {{QUERY_WORD_LITERAL, "sweep", NULL, NULL}};
+    {QUERY_WORD_LITERAL, "pairs", EMBED_NULL, EMBED_NULL}, {QUERY_WORD_VALUE, "mode", EMBED_NULL, EMBED_NULL},
+    {QUERY_WORD_WORDS, "words", EMBED_NULL, EMBED_NULL},   {QUERY_WORD_FLAG, "--part", "part", EMBED_NULL},
+    {QUERY_WORD_FLAG, "--to", "to", EMBED_NULL},           {QUERY_WORD_WHEN, "dry", "dry", "--dry"},
+    {QUERY_WORD_FLAG, "--seed", "seed", EMBED_NULL},       {QUERY_WORD_FLAG, "--trace", "trace", EMBED_NULL},
+    {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_stick_words[] = {{QUERY_WORD_LITERAL, "stick", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_VALUE, "what", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_WORDS, "words", EMBED_NULL, EMBED_NULL},
+                                          {QUERY_WORD_FLAG, "--leave", "leave", EMBED_NULL}};
+static const QueryWord s_retention_words[] = {{QUERY_WORD_LITERAL, "retention", EMBED_NULL, EMBED_NULL}};
+static const QueryWord s_sweep_words[] = {{QUERY_WORD_LITERAL, "sweep", EMBED_NULL, EMBED_NULL}};
 
 static QueryCommand s_commands[11];
 
@@ -182,12 +185,12 @@ unsigned int query_commands(const QueryCfg *args)
     s_query_params[3] = (QueryParam){"dry", "choice", s_dry_choices, 1u, 0};
     s_query_params[4] = (QueryParam){"leave", "choice", s_leave_choices, 2u, 0};
     s_pairs_params[0] = (QueryParam){"mode", "choice", s_pairs_modes, QUERY_COUNT(s_pairs_modes), 1};
-    s_pairs_params[1] = (QueryParam){"words", "words", NULL, 0u, 0};
+    s_pairs_params[1] = (QueryParam){"words", "words", EMBED_NULL, 0u, 0};
     s_pairs_params[2] = (QueryParam){"part", "choice", s_part, parts, 0};
     s_pairs_params[3] = (QueryParam){"to", "choice", s_language, languages, 0};
     s_pairs_params[4] = (QueryParam){"dry", "choice", s_dry_choices, 1u, 0};
-    s_pairs_params[5] = (QueryParam){"seed", "word", NULL, 0u, 0};
-    s_pairs_params[6] = (QueryParam){"trace", "word", NULL, 0u, 0};
+    s_pairs_params[5] = (QueryParam){"seed", "word", EMBED_NULL, 0u, 0};
+    s_pairs_params[6] = (QueryParam){"trace", "word", EMBED_NULL, 0u, 0};
     s_pairs_params[7] = (QueryParam){"leave", "choice", s_leave_choices, 2u, 0};
     s_commands[0] = (QueryCommand){"course",
                                    "protocol",
@@ -266,7 +269,7 @@ unsigned int query_commands(const QueryCfg *args)
     s_commands[9] = (QueryCommand){"retention",
                                    "retention",
                                    "the runs of the tree retained while the host is idle",
-                                   NULL,
+                                   EMBED_NULL,
                                    0u,
                                    s_retention_words,
                                    QUERY_COUNT(s_retention_words)};
@@ -275,7 +278,7 @@ unsigned int query_commands(const QueryCfg *args)
                        "sweep",
                        "the host swept: the writer's and the file window's sizes timed, and platform_host.h and "
                        "files_host.js written from the sweeps' median",
-                       NULL,
+                       EMBED_NULL,
                        0u,
                        s_sweep_words,
                        QUERY_COUNT(s_sweep_words)};

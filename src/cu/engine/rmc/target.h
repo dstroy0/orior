@@ -94,7 +94,7 @@ class Target
     static void operator delete(void *cell, void *place);
     static void operator delete(void *cell);
 
-    // the language's ruleset, read once a process; NULL where it errors, `report` reporting which on stderr
+    // the language's ruleset, read once a process; EMBED_NULL where it errors, `report` reporting which on stderr
     const Ruleset *ruleset(int report);
 
     // the schema the language reads its ruleset against, read or not
@@ -106,7 +106,7 @@ class Target
   protected:
     explicit Target(const RulesetSchema *schema);
 
-    // the ruleset once ruleset() read it, else NULL
+    // the ruleset once ruleset() read it, else EMBED_NULL
     const Ruleset *ready(void) const;
 
   private:
@@ -115,7 +115,7 @@ class Target
 
 // The language that `word` holds, for a language that a process keeps one of. At the first call `made_in` makes it
 // in a cell of the pool of `bytes`. Two first calls each make one: the first to publish its language in the word wins,
-// and the other gives its own back through `given`. NULL where the pool holds no cell
+// and the other gives its own back through `given`. EMBED_NULL where the pool holds no cell
 void *target_language_once(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
                            void (*given)(void *made));
 
@@ -136,7 +136,7 @@ struct RulesetNamedScratch
 //
 // The ruleset can give the form as a construct: a line `construct <name> <parameter>...`, with its lines to `end`.
 // Then each scratch register `{bank:n}` that it names comes from `scratch` by the name of the bank, once for each
-// write. The answer is 0 where `scratch` gives none. A `scratch` of NULL gives none
+// write. The answer is 0 where `scratch` gives none. A `scratch` of EMBED_NULL gives none
 int ruleset_form_written(const Ruleset *rules, const char *name, const char *const *arguments, unsigned int count,
                          const RulesetNamedScratch *scratch, VerbaLinea *text);
 
@@ -144,8 +144,8 @@ int ruleset_form_written(const Ruleset *rules, const char *name, const char *con
 // that name
 int ruleset_register_written(const Ruleset *rules, const char *bank, unsigned int number, VerbaLinea *text);
 
-// the register every lane uses throughout named `name`, terminated. NULL where the ruleset contains none of that name
-// [BORROWS]
+// the register every lane uses throughout named `name`, terminated. EMBED_NULL where the ruleset contains none of that
+// name [BORROWS]
 const char *ruleset_fixed_named(const Ruleset *rules, const char *name);
 
 #endif

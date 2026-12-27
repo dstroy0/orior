@@ -129,7 +129,7 @@ unsigned int window_words_split(const GuiWindowCtx *args)
         // offset from the word, which the call may write
         const char *const found = cellul.chr(&(CatenaFinitaCfg){
             .src = word, .cap = (unsigned long long)(end - word), .byte = (unsigned char)args->byte});
-        char *const stop = (found != NULL) ? (word + (found - word)) : end;
+        char *const stop = (found != EMBED_NULL) ? (word + (found - word)) : end;
         *stop = '\0';
         if (stop != word)
         {
@@ -145,7 +145,7 @@ unsigned int window_words_split(const GuiWindowCtx *args)
 static void window_joined_notice(const GuiWindowCtx *args)
 {
     char said[ERR_MSG_MAX_LEN + 256u];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = args->key,
                                            .out = &line,
                                            .names = (const char *const[]){"name"},

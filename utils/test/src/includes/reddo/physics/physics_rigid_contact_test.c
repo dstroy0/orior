@@ -45,7 +45,7 @@ static int near_to(embed_i64 value, embed_i64 expected, embed_i64 reach)
 static void check_measured(int passed, const char *what, embed_i64 value)
 {
     char text[CHECK_LINE];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, what);
     mmgr_line_put(&line, ", measured ");
     mmgr_line_decimal_signed(&line, value);

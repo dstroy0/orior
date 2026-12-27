@@ -125,9 +125,11 @@ EMBED_INLINE unsigned long long svg_work_bytes(const Reddo2dSvgDocument *documen
     const unsigned long long points = document->points_most;
     const unsigned long long contours = svg_stroke_contours(document);
     const unsigned long long bytes =
-        sizeof(SvgPaintWork) + (points * (sizeof(VectorPoint) + (2ULL * sizeof(unsigned int)) + 1ULL)) +
-        (document->stroke_points_most * (unsigned long long)sizeof(VectorPoint)) +
-        (contours * (sizeof(unsigned int) + 1ULL)) + (2ULL * svg_lines_most(document) * sizeof(VectorFillWork));
+        EMBED_SIZEOF(SvgPaintWork) +
+        (points * (EMBED_SIZEOF(VectorPoint) + (2ULL * EMBED_SIZEOF(unsigned int)) + 1ULL)) +
+        (document->stroke_points_most * (unsigned long long)EMBED_SIZEOF(VectorPoint)) +
+        (contours * (EMBED_SIZEOF(unsigned int) + 1ULL)) +
+        (2ULL * svg_lines_most(document) * EMBED_SIZEOF(VectorFillWork));
     return (bytes + 7ULL) & ~7ULL;
 }
 
@@ -176,8 +178,8 @@ EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int str
 // it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records.
 //
 // Then come the shape of a refusal, the rasters of the images and the word of their mix. Then come the fonts and the
-// places of the text. Last is the box that the paint reached: its left, top, right and bottom, NULL where no caller
-// asks for it
+// places of the text. Last is the box that the paint reached: its left, top, right and bottom, EMBED_NULL where no
+// caller asks for it
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -228,7 +230,7 @@ void svg_paint_nested(const SvgPaint *outer, SvgPaint *inner);
 // into `box`, left, top, width and height, inside the part that the paint writes. The answer is 0 for an empty box
 unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsigned int rule, int *box);
 
-// a clear cell of the pixels of a layer of the paint, NULL where the pool has none (svg_layer.c)
+// a clear cell of the pixels of a layer of the paint, EMBED_NULL where the pool has none (svg_layer.c)
 embed_u32 *svg_layer_cell(const SvgPaint *paint);
 // The layer `layer` opened over the stack of the paint. The answer is REDDO2D_READ, REDDO2D_RANGE past
 // REDDO2D_SVG_LAYERS, or REDDO2D_NO_CELL
@@ -249,10 +251,10 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
 // The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a value or of a paint inside
 unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels);
 
-// A pattern ready to paint. Its tile of pixels, multiplied by their alpha, is in a cell of the temporary tier, NULL
-// where the pattern paints nothing. Then come the size of the tile, and the transform from the pixels of the paint to
-// the tile. `smooth` is 1 for an image, which mixes the pixels round each place and does not repeat. `smoothing` is the
-// word of its mix (raster_smooth.h), 0 for the four nearest pixels
+// A pattern ready to paint. Its tile of pixels, multiplied by their alpha, is in a cell of the temporary tier,
+// EMBED_NULL where the pattern paints nothing. Then come the size of the tile, and the transform from the pixels of the
+// paint to the tile. `smooth` is 1 for an image, which mixes the pixels round each place and does not repeat.
+// `smoothing` is the word of its mix (raster_smooth.h), 0 for the four nearest pixels
 typedef struct
 {
     embed_u32 *tile;
@@ -327,7 +329,7 @@ typedef struct
 } SvgPatternCtx;
 
 // The image of the shape as a smooth pattern through `to_pixels`, and the box that it fills in the units of the shape
-// (svg_image.c). The caller gives the cell of the tile back, and a tile of NULL draws nothing. The answer is
+// (svg_image.c). The caller gives the cell of the tile back, and a tile of EMBED_NULL draws nothing. The answer is
 // REDDO2D_READ, or a refusal of the image as reddo2d_svg_painted gives it
 unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
                             SvgPattern *pattern, float *box);

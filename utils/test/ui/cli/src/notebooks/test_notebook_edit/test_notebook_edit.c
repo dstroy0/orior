@@ -35,7 +35,7 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
 }
 
 void tearDown(void)
@@ -194,7 +194,7 @@ void test_the_cell_menu_refuses_a_move_past_either_end(void)
     CommandLineItem row;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!menus_own_read(&(MenusCfg){.at = at, .item = &row}) || row.line || (row.label == NULL))
+        if (!menus_own_read(&(MenusCfg){.at = at, .item = &row}) || row.line || (row.label == EMBED_NULL))
         {
             continue;
         }
@@ -213,7 +213,7 @@ void test_the_cell_menu_refuses_a_move_past_either_end(void)
     count = menus_own_count();
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!menus_own_read(&(MenusCfg){.at = at, .item = &row}) || row.line || (row.label == NULL))
+        if (!menus_own_read(&(MenusCfg){.at = at, .item = &row}) || row.line || (row.label == EMBED_NULL))
         {
             continue;
         }

@@ -33,8 +33,8 @@ extern "C"
     long tower_lift_job(const TowerLiftJobRequest *request);
 
     // A lower as one job of the device. The crystal `coefficients` of the lanes of the extent and the tables of the
-    // edges cross in, and `lanes` too where it is not NULL. The job inverts each table and lowers the crystal. The
-    // samples that it rebuilds cross out into `rebuilt`, and the count of those that differ from `lanes` into
+    // edges cross in, and `lanes` too where it is not EMBED_NULL. The job inverts each table and lowers the crystal.
+    // The samples that it rebuilds cross out into `rebuilt`, and the count of those that differ from `lanes` into
     // `mismatches`. A rebuilt value outside 16 bits errors, as the host's lower errors on it
     typedef struct
     {

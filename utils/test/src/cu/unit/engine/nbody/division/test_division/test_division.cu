@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_division.cu: the division program's writer, a static helper of division.cu reached through its wrapper, and the program it writes:
-// a voxel size of zero refused, every step written, the scale constants divided by the common unit and the outputs at their steps
+// test_division.cu: the division program's writer, a static helper of division.cu reached through its wrapper, and the
+// program it writes: a voxel size of zero refused, every step written, the scale constants divided by the common unit
+// and the outputs at their steps
 #include "engine/nbody/division/division_wrap.cu"
 #include "memoria_operor/memoria_operor.h"
 #include "unity.h"
@@ -13,7 +14,7 @@ static unsigned int s_outputs[DIVISION_OUTPUTS];
 static long program_written(unsigned long long across, unsigned long long along, unsigned long long deep)
 {
     DivisionRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.mass_field = 1u;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
@@ -31,8 +32,8 @@ static long program_written(unsigned long long across, unsigned long long along,
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_program, .bytes = sizeof(s_program), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_outputs, .bytes = sizeof(s_outputs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_program, .bytes = EMBED_SIZEOF(s_program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_outputs, .bytes = EMBED_SIZEOF(s_outputs), .val = 0);
 }
 
 void tearDown(void)
@@ -53,7 +54,7 @@ void test_a_step_is_written_at_the_next_place_and_its_place_returned(void)
 void test_a_step_past_the_program_is_counted_and_not_written(void)
 {
     EngineRecordStep untouched[DIVISION_STEPS + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = untouched, .bytes = sizeof(untouched), .val = 0x5a);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = untouched, .bytes = EMBED_SIZEOF(untouched), .val = 0x5a);
     DivisionWriter writer = {untouched, DIVISION_STEPS};
     TEST_ASSERT_EQUAL_UINT(DIVISION_STEPS, division_put(&writer, ENGINE_RECORD_SUM, 1u, 2u, 3u));
     TEST_ASSERT_EQUAL_UINT(DIVISION_STEPS + 1u, writer.written);
@@ -84,7 +85,8 @@ void test_the_program_fills_every_step(void)
 void test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit(void)
 {
     (void)program_written(100ULL, 100ULL, 200ULL);
-    // the first axis's constant follows the eleven steps of the mass test, and each axis takes a constant and three sums
+    // the first axis's constant follows the eleven steps of the mass test, and each axis takes a constant and three
+    // sums
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_CONSTANT, (int)s_program[11].operation);
     TEST_ASSERT_EQUAL_UINT(1u, s_program[11].left);
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_CONSTANT, (int)s_program[15].operation);

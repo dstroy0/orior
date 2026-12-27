@@ -26,7 +26,7 @@ static int dopesheet_order_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey
 // the statements of the draw order of the put
 static int dopesheet_order_statement(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
-    draw_order_put(args->skeleton_read, args->order_read, NULL, args->skeleton_read->count.slots, out, lines);
+    draw_order_put(args->skeleton_read, args->order_read, EMBED_NULL, args->skeleton_read->count.slots, out, lines);
     return mmgr_line_ok(out) ? 1 : 0;
 }
 
@@ -40,7 +40,7 @@ int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_order_hit, dopesheet_order_statement, REDDO2D_TIMELINE_DRAWORDER);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }
@@ -99,7 +99,7 @@ int reddo2d_dopesheet_foldered(const Reddo2dDopesheetCfg *args)
     own.from_read = &made;
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(&own, dopesheet_folder_hit, dopesheet_folder_statement, REDDO2D_TIMELINE_FOLDER);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }
@@ -220,7 +220,7 @@ static int order_slots_put(const Reddo2dEditCfg *args, unsigned int first, unsig
     {
         return 0;
     }
-    StatementLine statements[REDDO2D_SLOTS] = {{NULL, 0u, 0u, 0u}};
+    StatementLine statements[REDDO2D_SLOTS] = {{EMBED_NULL, 0u, 0u, 0u}};
     // the first walk finds the statement of each `slot`, and the second one writes the lines
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
     {
@@ -286,8 +286,8 @@ int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args)
         count += (skeleton->keys[at].timeline == REDDO2D_TIMELINE_DRAWORDER) ? 1u : 0u;
     }
     Reddo2dSkeletonPiece *const pieces =
-        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dSkeletonPiece), args->owner);
-    if (pieces == NULL)
+        g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(Reddo2dSkeletonPiece), args->owner);
+    if (pieces == EMBED_NULL)
     {
         return 0;
     }
@@ -311,7 +311,7 @@ int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args)
             put += 1u;
         }
     }
-    made = made && (statement_sorted(pieces, put, sizeof(Reddo2dSkeletonPiece), order_piece_order, args->owner) !=
+    made = made && (statement_sorted(pieces, put, EMBED_SIZEOF(Reddo2dSkeletonPiece), order_piece_order, args->owner) !=
                     REDDO2D_NONE);
     for (unsigned int at = 0u; made && (at < put); at += 1u)
     {

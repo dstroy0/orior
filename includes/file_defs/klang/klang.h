@@ -37,9 +37,9 @@ static inline embed_word klang_token_next(const char *text, embed_word length, e
     const char *const found = (at < length)
                                   ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[at], .cap = length - at,
                                                .other = token, .other_cap = token_length, .ci = EMBED_FALSE)
-                                  : NULL;
+                                  : EMBED_NULL;
     // a found token lies within the text, at or past `at`
-    return (found != NULL) ? (embed_word)(found - text) : length;
+    return (found != EMBED_NULL) ? (embed_word)(found - text) : length;
 }
 
 // The first block of `lang` in the `length` characters at `text` from `from` on into `block`: 1, or 0 where none opens

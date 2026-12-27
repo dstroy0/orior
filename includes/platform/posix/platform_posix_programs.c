@@ -47,7 +47,8 @@ static char **platform_settings_made(const PlatformStart *start)
     static char *s_entries[PLATFORM_ENVIRONMENT_ENTRIES + 1u];
     static char s_pairs[PLATFORM_SETTING_PAIRS];
     unsigned int entries = 0u;
-    for (char **entry = kernel_environment(); (*entry != NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); entry += 1)
+    for (char **entry = kernel_environment(); (*entry != EMBED_NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES);
+         entry += 1)
     {
         if (!platform_entry_named(start, *entry))
         {
@@ -55,10 +56,10 @@ static char **platform_settings_made(const PlatformStart *start)
             entries += 1u;
         }
     }
-    VerbaLinea pairs = mmgr_line_over(s_pairs, sizeof(s_pairs));
+    VerbaLinea pairs = mmgr_line_over(s_pairs, EMBED_SIZEOF(s_pairs));
     for (unsigned int at = 0u; (at < start->setting_count) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); at += 1u)
     {
-        if (start->settings[at].value == NULL)
+        if (start->settings[at].value == EMBED_NULL)
         {
             continue;
         }
@@ -74,7 +75,7 @@ static char **platform_settings_made(const PlatformStart *start)
         s_entries[entries] = s_pairs + begun;
         entries += 1u;
     }
-    s_entries[entries] = NULL;
+    s_entries[entries] = EMBED_NULL;
     return s_entries;
 }
 
@@ -100,12 +101,12 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     if (child == 0)
     {
         char **const environment = platform_settings_made(start);
-        if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
+        if ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0))
         {
             kernel_exit(127);
         }
         // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
+        kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
         kernel_exit(127);
     }
     int status = 0;
@@ -161,7 +162,7 @@ static int platform_end_of(unsigned long long retained)
 // the stage and the code of a failed start put in the refusal of `start`, where it gives one
 static void platform_refusal_given(const PlatformStart *start, unsigned int stage, unsigned long long code)
 {
-    if (start->refusal != NULL)
+    if (start->refusal != EMBED_NULL)
     {
         start->refusal->stage = stage;
         start->refusal->code = code;
@@ -202,10 +203,10 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends, in
     whole = whole && ((output != PLATFORM_OUTPUT_APART) || platform_pipe_made(ends->err));
     whole = whole && (!start->input_piped || platform_pipe_made(ends->in));
     whole = whole && (!start->suspended || platform_pipe_made(ends->go));
-    whole = whole && ((start->refusal == NULL) || start->suspended || platform_pipe_made(ends->report));
+    whole = whole && ((start->refusal == EMBED_NULL) || start->suspended || platform_pipe_made(ends->report));
     if (whole && (output == PLATFORM_OUTPUT_FILE))
     {
-        ends->file = (start->output_path != NULL)
+        ends->file = (start->output_path != EMBED_NULL)
                          ? kernel_open(start->output_path,
                                        KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC | KERNEL_O_CLOEXEC, 0644)
                          : -1;
@@ -265,7 +266,7 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     platform_child_placed(start);
     platform_process_priority(start->priority);
     char **const environment = platform_settings_made(start);
-    if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
+    if ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0))
     {
         kernel_exit(127);
     }
@@ -274,12 +275,12 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     if (confined)
     {
         // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
+        kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
     }
     if (ends->report[1] >= 0)
     {
         const int failed = kernel_error_last();
-        const kernel_ssize written = kernel_write(ends->report[1], &failed, sizeof(failed));
+        const kernel_ssize written = kernel_write(ends->report[1], &failed, EMBED_SIZEOF(failed));
         (void)written;
     }
     kernel_exit(127);
@@ -291,12 +292,12 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
 static int platform_exec_reported(kernel_pid child, int report, int *code)
 {
     int failed = 0;
-    kernel_ssize received = kernel_read(report, &failed, sizeof(failed));
+    kernel_ssize received = kernel_read(report, &failed, EMBED_SIZEOF(failed));
     while ((received < 0) && (kernel_error_last() == KERNEL_EINTR))
     {
-        received = kernel_read(report, &failed, sizeof(failed));
+        received = kernel_read(report, &failed, EMBED_SIZEOF(failed));
     }
-    if (received != (kernel_ssize)sizeof(failed))
+    if (received != (kernel_ssize)EMBED_SIZEOF(failed))
     {
         return 1;
     }
@@ -311,7 +312,7 @@ static int platform_exec_reported(kernel_pid child, int report, int *code)
 
 int platform_program_started(const PlatformStart *start, PlatformProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
     if (!platform_programs_open() && !start->link)
     {
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
@@ -396,7 +397,7 @@ static unsigned short platform_terminal_extent(unsigned int count)
 int platform_program_terminal(const PlatformStart *start, unsigned int cols, unsigned int rows,
                               PlatformProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
     if (!platform_programs_open())
     {
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
@@ -437,12 +438,12 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
             kernel_exit(127);
         }
         char **const environment = platform_settings_made(start);
-        if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
+        if ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0))
         {
             kernel_exit(127);
         }
         // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
+        kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
         kernel_exit(127);
     }
     // the follower is the child's alone: a read of the leader meets its end once every holder of the follower ends
@@ -609,7 +610,7 @@ void platform_program_closed(PlatformProgram *program)
                       (kernel_waitpid((kernel_pid)program->process, &status, KERNEL_WNOHANG) == 0);
     // the process number kept is the child's
     platform_children_let_go(going ? (kernel_pid)program->process : 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
 }
 
 void platform_program_killed(const PlatformProgram *program)
@@ -656,7 +657,7 @@ void platform_program_tree_ended(unsigned long long id)
 static int platform_child_has_ended(kernel_pid child)
 {
     KernelChild ended;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ended, .val = 0, .bytes = sizeof(ended));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ended, .val = 0, .bytes = EMBED_SIZEOF(ended));
     // a process number that fork gave is positive, which an kernel_id holds
     const int result =
         kernel_waitid(KERNEL_P_PID, (kernel_id)child, &ended, KERNEL_WEXITED | KERNEL_WNOHANG | KERNEL_WNOWAIT);

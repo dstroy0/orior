@@ -49,10 +49,10 @@ static unsigned int length_of(const char *text)
 // the cell of the last text given back
 static void ended(void)
 {
-    if (s_cell != NULL)
+    if (s_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(s_cell, g_view_owner);
-        s_cell = NULL;
+        s_cell = EMBED_NULL;
     }
 }
 
@@ -65,8 +65,9 @@ static unsigned int read_of(const char *text, unsigned int length)
         EMBED_CALL(unity_yaml.counted, UnityYamlCfg, .text = text, .length = length, .counts_out = &counts);
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(unity_yaml.bytes, UnityYamlCfg, .counts = &counts) : 0ULL;
-    s_cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, g_view_owner) : NULL;
-    answer = ((answer == REDDO2D_READ) && (s_cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    s_cell =
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, g_view_owner) : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (s_cell == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         EMBED_CALL(unity_yaml.laid, UnityYamlCfg, .yaml = &s_yaml, .counts = &counts, .cell = s_cell);
@@ -107,7 +108,7 @@ static int number_is(unsigned int node, double number)
 static unsigned int text_of(unsigned int node)
 {
     return EMBED_CALL(unity_yaml.text, UnityYamlCfg, .yaml_read = &s_yaml, .node = node, .out = s_text,
-                      .room = sizeof(s_text));
+                      .room = EMBED_SIZEOF(s_text));
 }
 
 // whether the scalar `node` is the terminated `text`
@@ -129,7 +130,7 @@ static int field_is(const char *text, const char *key, const char *value)
 static unsigned int number_of(const char *word, double *value)
 {
     char text[128];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "v: ");
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -144,7 +145,7 @@ static unsigned int number_of(const char *word, double *value)
 static unsigned int whole_of(const char *word, embed_i64 *value)
 {
     char text[128];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "v: ");
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -195,7 +196,7 @@ static void scene_checked(void)
               "a file ID, a key and an item that are not there give no node");
     char small[4];
     cli_check((EMBED_CALL(unity_yaml.text, UnityYamlCfg, .yaml_read = &s_yaml, .node = member(fields(5), "m_Name"),
-                          .out = small, .room = sizeof(small)) == REDDO2D_TEXT_LONG),
+                          .out = small, .room = EMBED_SIZEOF(small)) == REDDO2D_TEXT_LONG),
               "a scalar past the room of its text is a refusal");
     ended();
 }
@@ -320,7 +321,7 @@ static void numbers_checked(void)
     static const char *const s_words[] = {
         "Infinity", "-Infinity", "NaN", "0x7f800000(Infinity)", "0x3f80", "0x",   "", "-", "1.5x", "0x3f800000(1",
         "1 2",      "e5",        "a",   "0x3f8000zz",           ".",      "1e999"};
-    const unsigned int count = (unsigned int)(sizeof(s_words) / sizeof(s_words[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_words) / EMBED_SIZEOF(s_words[0]));
     unsigned int refused = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -328,8 +329,9 @@ static void numbers_checked(void)
     }
     cli_check(refused == count, "a word that is no finite number is a refusal");
     embed_i64 whole = 0;
-    cli_check((whole_of("9223372036854775807", &whole) == REDDO2D_READ) && (whole == INT64_MAX) &&
-                  (whole_of("-9223372036854775808", &whole) == REDDO2D_READ) && (whole == INT64_MIN) &&
+    cli_check((whole_of("9223372036854775807", &whole) == REDDO2D_READ) && (whole == 0x7fffffffffffffffLL) &&
+                  (whole_of("-9223372036854775808", &whole) == REDDO2D_READ) &&
+                  (whole == (-0x7fffffffffffffffLL - 1LL)) &&
                   (whole_of("-0000000000000000000000012", &whole) == REDDO2D_READ) && (whole == -12) &&
                   (whole_of("0", &whole) == REDDO2D_READ) && (whole == 0) &&
                   (whole_of("3756855275", &whole) == REDDO2D_READ) && (whole == 3756855275LL),
@@ -343,7 +345,7 @@ static void numbers_checked(void)
                                            "",
                                            "1a",
                                            "+1"};
-    const unsigned int wholes = (unsigned int)(sizeof(s_wholes) / sizeof(s_wholes[0]));
+    const unsigned int wholes = (unsigned int)(EMBED_SIZEOF(s_wholes) / EMBED_SIZEOF(s_wholes[0]));
     refused = 0u;
     for (unsigned int at = 0u; at < wholes; at += 1u)
     {
@@ -392,7 +394,7 @@ static const CheckDamage s_damages[] = {
 
 static void damage_checked(void)
 {
-    const unsigned int count = (unsigned int)(sizeof(s_damages) / sizeof(s_damages[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_damages) / EMBED_SIZEOF(s_damages[0]));
     unsigned int refused = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -418,7 +420,8 @@ static void documents_checked(void)
     cli_check((read_of(s_twice, length_of(s_twice)) == REDDO2D_READ) && (s_yaml.documents_count == 4u) &&
                   number_is(member(fields(5), "a"), 1.0) && (fields(3) != REDDO2D_NONE) &&
                   (s_yaml.nodes[fields(3)].type == UNITY_YAML_MAP) && (s_yaml.nodes[fields(3)].count == 0u) &&
-                  (fields(INT64_MIN) != REDDO2D_NONE) && (s_yaml.nodes[fields(INT64_MIN)].count == 0u),
+                  (fields((-0x7fffffffffffffffLL - 1LL)) != REDDO2D_NONE) &&
+                  (s_yaml.nodes[fields((-0x7fffffffffffffffLL - 1LL))].count == 0u),
               "the first of two documents with one file ID is the one that a find gives");
     ended();
 }
@@ -426,7 +429,7 @@ static void documents_checked(void)
 // A list in a list and a flow in a flow, each 1000 deep, with a second value at the end
 static void depth_checked(void)
 {
-    VerbaLinea line = mmgr_line_over(s_file, sizeof(s_file));
+    VerbaLinea line = mmgr_line_over(s_file, EMBED_SIZEOF(s_file));
     mmgr_line_put(&line, "a:\n");
     for (unsigned int at = 0u; at < 1000u; at += 1u)
     {
@@ -464,7 +467,7 @@ static unsigned int read_summed(const char *text, unsigned int length)
 {
     unsigned int sum = read_of(text, length);
     sum = (sum * 31u) + s_line;
-    if (s_cell != NULL)
+    if (s_cell != EMBED_NULL)
     {
         for (unsigned int at = 0u; at < s_yaml.nodes_count; at += 1u)
         {
@@ -540,7 +543,7 @@ static int ends_in(const char *name, const char *end)
 static void sample_checked(void)
 {
     unsigned long long size = 0ULL;
-    int read = platform_file_read(s_path, s_file, sizeof(s_file), &size) &&
+    int read = platform_file_read(s_path, s_file, EMBED_SIZEOF(s_file), &size) &&
                (read_of(s_file, (unsigned int)size) == REDDO2D_READ);
     for (unsigned int at = 0u; read && (at < s_yaml.nodes_count); at += 1u)
     {
@@ -564,7 +567,7 @@ static void sample_entry(void *context, const char *name, int folder)
     static const char *const s_ends[] = {".unity", ".prefab",     ".asset", ".meta",
                                          ".anim",  ".controller", ".mat",   ".physicsMaterial2D"};
     const unsigned int length = length_of(s_path);
-    VerbaLinea line = mmgr_line_over(s_path + length, sizeof(s_path) - length);
+    VerbaLinea line = mmgr_line_over(s_path + length, EMBED_SIZEOF(s_path) - length);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
@@ -586,10 +589,10 @@ static void sample_entry(void *context, const char *name, int folder)
 
 static void samples_checked(void)
 {
-    VerbaLinea line = mmgr_line_over(s_path, sizeof(s_path));
+    VerbaLinea line = mmgr_line_over(s_path, EMBED_SIZEOF(s_path));
     mmgr_line_put(&line, "../unity_samples");
     (void)mmgr_line_finish(&line);
-    if (platform_folder_listed(s_path, sample_entry, NULL))
+    if (platform_folder_listed(s_path, sample_entry, EMBED_NULL))
     {
         // The three projects have 2490 documents that begin with `---`, and 532 files with no such line. One more file
         // has no byte

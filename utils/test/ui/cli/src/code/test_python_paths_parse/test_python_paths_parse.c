@@ -31,7 +31,7 @@ static void assert_paths(const char *const *required, unsigned int count, const 
         if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
                         .path = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = &s_py,
                                            .at = s_py.found[at]),
-                        .full = full, .capacity = sizeof(full)) ||
+                        .full = full, .capacity = EMBED_SIZEOF(full)) ||
             (folders && !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full)))
         {
             continue;
@@ -41,7 +41,7 @@ static void assert_paths(const char *const *required, unsigned int count, const 
         char expected[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = required[matched], .joined = joined);
         TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = joined,
-                                    .full = expected, .capacity = sizeof(expected)));
+                                    .full = expected, .capacity = EMBED_SIZEOF(expected)));
         TEST_ASSERT_EQUAL_STRING(expected, full);
         matched += 1u;
     }
@@ -106,7 +106,7 @@ void test_the_folders_a_folder_scan_finds_are_read(void)
     static char s_scanned[PATH_MAX_LEN * 2u];
     char plugins[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "tools/plugins", .joined = plugins);
-    VerbaLinea scanned = {s_scanned, sizeof(s_scanned), 0ULL};
+    VerbaLinea scanned = {s_scanned, EMBED_SIZEOF(s_scanned), 0ULL};
     mmgr_line_put(&scanned, "for _category in os.scandir(");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &scanned, .text = plugins,
                .length = CLI_UNITY_LENGTH(plugins));

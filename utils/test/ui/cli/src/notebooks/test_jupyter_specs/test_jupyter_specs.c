@@ -39,7 +39,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static unsigned int pythons_given(const JupyterPythonsCtx *args)
@@ -97,7 +97,7 @@ static int folder_each_given(const QueryFolderEachCtx *args)
         for (unsigned int at = 0u; at < 1100u; at += 1u)
         {
             char name[16];
-            VerbaLinea line = {name, sizeof(name), 0ULL};
+            VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
             mmgr_line_put(&line, "z");
             mmgr_line_decimal(&line, at, 4u);
             (void)mmgr_line_finish(&line);
@@ -185,7 +185,7 @@ static unsigned int s_debug_port_again;
 // a message a kernel sent recorded, a line each
 static void message_recorded(const KernelRecvCfg *args)
 {
-    if (s_messages_at + args->size + 1ULL < sizeof(s_messages))
+    if (s_messages_at + args->size + 1ULL < EMBED_SIZEOF(s_messages))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_messages + s_messages_at, .src = args->message, .bytes = args->size});
         s_messages[s_messages_at + args->size] = '\n';
@@ -195,8 +195,8 @@ static void message_recorded(const KernelRecvCfg *args)
 }
 
 // The first message that came in with the parent `id` and the type `type` or `other`: its node in the shared tree, or
-// JSON_NONE where there is none. Where `member` is not NULL, that member of its content must be `required`. Where
-// `inner` is not NULL too, that member of `member` must be
+// JSON_NONE where there is none. Where `member` is not EMBED_NULL, that member of its content must be `required`. Where
+// `inner` is not EMBED_NULL too, that member of `member` must be
 static unsigned int message_found(const char *id, const char *type, const char *other, const char *member,
                                   const char *inner, const char *required)
 {
@@ -214,20 +214,21 @@ static unsigned int message_found(const char *id, const char *type, const char *
         const char *const msg_type = cli_unity_member_text(one, "msg_type");
         const int parent_matches =
             cellul.eq(&(CatenaFinitaCfg){.src = cli_unity_member_text(one, "parent"), .other = id, .cap = POOL_BYTES});
-        const int type_matches =
-            cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = type, .cap = POOL_BYTES}) ||
-            ((other != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = other, .cap = POOL_BYTES}));
+        const int type_matches = cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = type, .cap = POOL_BYTES}) ||
+                                 ((other != EMBED_NULL) &&
+                                  cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = other, .cap = POOL_BYTES}));
         if (!parent_matches || !type_matches)
         {
             continue;
         }
         const unsigned int content = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                                 .object = one, .name = "content");
-        const unsigned int holder = (inner != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                                 .json_read = json, .object = content, .name = member)
-                                                    : content;
-        if ((member == NULL) ||
-            cellul.eq(&(CatenaFinitaCfg){.src = cli_unity_member_text(holder, (inner != NULL) ? inner : member),
+        const unsigned int holder = (inner != EMBED_NULL)
+                                        ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                     .object = content, .name = member)
+                                        : content;
+        if ((member == EMBED_NULL) ||
+            cellul.eq(&(CatenaFinitaCfg){.src = cli_unity_member_text(holder, (inner != EMBED_NULL) ? inner : member),
                                          .other = required,
                                          .cap = POOL_BYTES}))
         {
@@ -241,7 +242,7 @@ static unsigned int message_found(const char *id, const char *type, const char *
 static void idle_waited(const char *id)
 {
     const unsigned long long until = clock_milliseconds() + JUPYTER_PATIENCE;
-    while ((message_found(id, "status", NULL, "execution_state", NULL, "idle") == JSON_NONE) &&
+    while ((message_found(id, "status", EMBED_NULL, "execution_state", EMBED_NULL, "idle") == JSON_NONE) &&
            (clock_milliseconds() < until))
     {
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
@@ -257,7 +258,7 @@ static int python_found(void)
         return s_python_found;
     }
     s_python_known = 1;
-    VerbaLinea out = {s_specs, sizeof(s_specs), 0ULL};
+    VerbaLinea out = {s_specs, EMBED_SIZEOF(s_specs), 0ULL};
     EMBED_CALL(jupyter_out.specs_write, JupyterOutCfg, .out = &out);
     unsigned int specs = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_specs, out.at, &specs);
@@ -286,7 +287,7 @@ static int python_found(void)
 static void code_run(JupyterKernel *kernel, const char *code, char *id)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     id[0] = '\0';
     (void)EMBED_CALL(jupyter_err_msg_kernel_length.execute, JupyterErrMsgKernelLengthCfg, .kernel = kernel,
                      .code = code, .length = CLI_UNITY_LENGTH(code), .id = id, .err_msg = &err_msg);
@@ -302,31 +303,33 @@ static void cells_run_result(void)
     s_cells_run_result = 1;
     char folder[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("jupyter_cells", folder);
     JupyterKernel *const kernel = EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = &s_spec, .folder = folder,
-                                             .recv = message_recorded, .context = NULL, .err_msg = &err_msg);
-    s_cells_started = kernel != NULL;
-    if (kernel == NULL)
+                                             .recv = message_recorded, .context = EMBED_NULL, .err_msg = &err_msg);
+    s_cells_started = kernel != EMBED_NULL;
+    if (kernel == EMBED_NULL)
     {
         return;
     }
     char first[KERNEL_ID];
     code_run(kernel, "print('hi')\n1 + 1", first);
     idle_waited(first);
-    s_print_received = message_found(first, "stream", NULL, "text", NULL, "hi\n") != JSON_NONE;
-    s_value_received = message_found(first, "execute_result", NULL, "data", "text/plain", "2") != JSON_NONE;
+    s_print_received = message_found(first, "stream", EMBED_NULL, "text", EMBED_NULL, "hi\n") != JSON_NONE;
+    s_value_received = message_found(first, "execute_result", EMBED_NULL, "data", "text/plain", "2") != JSON_NONE;
     char failing[KERNEL_ID];
     code_run(kernel, "1 / 0", failing);
     idle_waited(failing);
-    s_error_received = message_found(failing, "error", NULL, "ename", NULL, "ZeroDivisionError") != JSON_NONE;
+    s_error_received =
+        message_found(failing, "error", EMBED_NULL, "ename", EMBED_NULL, "ZeroDivisionError") != JSON_NONE;
     char looping[KERNEL_ID];
     code_run(kernel, "import time\nwhile True:\n    time.sleep(0.05)", looping);
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 800u);
     s_interrupted = EMBED_CALL(jupyter_err_msg_kernel_file.interrupt, JupyterErrMsgKernelFileCfg, .kernel = kernel,
                                .err_msg = &err_msg);
     idle_waited(looping);
-    s_interrupt_stopped = message_found(looping, "error", NULL, "ename", NULL, "KeyboardInterrupt") != JSON_NONE;
+    s_interrupt_stopped =
+        message_found(looping, "error", EMBED_NULL, "ename", EMBED_NULL, "KeyboardInterrupt") != JSON_NONE;
     s_kernel_stopped = !EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
     EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = kernel);
 }
@@ -336,13 +339,13 @@ static void cells_run_result(void)
 static const char *run_result(const char *id)
 {
     const unsigned long long until = clock_milliseconds() + JUPYTER_PATIENCE;
-    unsigned int found = message_found(id, "execute_result", "error", NULL, NULL, NULL);
+    unsigned int found = message_found(id, "execute_result", "error", EMBED_NULL, EMBED_NULL, EMBED_NULL);
     while ((found == JSON_NONE) && (clock_milliseconds() < until))
     {
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
-        found = message_found(id, "execute_result", "error", NULL, NULL, NULL);
+        found = message_found(id, "execute_result", "error", EMBED_NULL, EMBED_NULL, EMBED_NULL);
     }
-    VerbaLinea result = {s_result, sizeof(s_result), 0ULL};
+    VerbaLinea result = {s_result, EMBED_SIZEOF(s_result), 0ULL};
     if (found != JSON_NONE)
     {
         const unsigned int content = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
@@ -353,8 +356,8 @@ static const char *run_result(const char *id)
                                           .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = s_json, .object = content, .name = "data"),
                                           .name = "text/plain"),
-                       .length_pointer = NULL);
-        if (plain != NULL)
+                       .length_pointer = EMBED_NULL);
+        if (plain != EMBED_NULL)
         {
             mmgr_line_put(&result, plain);
         }
@@ -379,15 +382,15 @@ static void debug_run_result(void)
     s_debug_run_result = 1;
     char folder[PATH_MAX_LEN];
     char file[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_debug_error, sizeof(s_debug_error), 0ULL};
+    VerbaLinea err_msg = {s_debug_error, EMBED_SIZEOF(s_debug_error), 0ULL};
     cli_unity_folder("jupyter_debug_cell", folder);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "cell.py", .joined = file);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
-                     .bytes = s_file_code, .size = sizeof(s_file_code) - 1u);
+                     .bytes = s_file_code, .size = EMBED_SIZEOF(s_file_code) - 1u);
     JupyterKernel *const kernel = EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = &s_spec, .folder = folder,
-                                             .recv = message_recorded, .context = NULL, .err_msg = &err_msg);
-    s_debug_started = kernel != NULL;
-    if (kernel == NULL)
+                                             .recv = message_recorded, .context = EMBED_NULL, .err_msg = &err_msg);
+    s_debug_started = kernel != EMBED_NULL;
+    if (kernel == EMBED_NULL)
     {
         return;
     }
@@ -405,15 +408,15 @@ static void debug_run_result(void)
     code_run(kernel, "import sys\nsys._getframe().f_code.co_filename + ''", id);
     s_other_code_named_by_file =
         cellul.find(&(CatenaFinitaCfg){
-            .src = run_result(id), .cap = POOL_BYTES, .other = "cell.py", .other_cap = POOL_BYTES}) != NULL;
+            .src = run_result(id), .cap = POOL_BYTES, .other = "cell.py", .other_cap = POOL_BYTES}) != EMBED_NULL;
     code_run(kernel, s_file_code, id);
-    VerbaLinea named = {s_debug_named, sizeof(s_debug_named), 0ULL};
+    VerbaLinea named = {s_debug_named, EMBED_SIZEOF(s_debug_named), 0ULL};
     mmgr_line_put(&named, run_result(id));
     (void)mmgr_line_finish(&named);
     code_run(kernel, s_file_code, id);
     s_later_run_named_by_file =
         cellul.find(&(CatenaFinitaCfg){
-            .src = run_result(id), .cap = POOL_BYTES, .other = "cell.py", .other_cap = POOL_BYTES}) != NULL;
+            .src = run_result(id), .cap = POOL_BYTES, .other = "cell.py", .other_cap = POOL_BYTES}) != EMBED_NULL;
     err_msg.at = 0ULL;
     s_debug_prepared_again =
         EMBED_CALL(jupyter_err_msg_kernel_file.debug_next, JupyterErrMsgKernelFileCfg, .kernel = kernel, .file = file,
@@ -558,13 +561,13 @@ static void spec_sized(const char *data, const char *name, const char *text, uns
     char folder[PATH_MAX_LEN];
     char relative[PATH_MAX_LEN];
     char file[PATH_MAX_LEN];
-    VerbaLinea line = {relative, sizeof(relative), 0ULL};
+    VerbaLinea line = {relative, EMBED_SIZEOF(relative), 0ULL};
     mmgr_line_put(&line, "kernels/");
     mmgr_line_put(&line, name);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = data, .relative = relative, .joined = folder);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "kernel.json", .joined = file);
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
@@ -574,7 +577,7 @@ static void spec_sized(const char *data, const char *name, const char *text, uns
 
 static void spec_written(const char *data, const char *name, const char *text)
 {
-    spec_sized(data, name, text, (text != NULL) ? CLI_UNITY_LENGTH(text) : 0ULL);
+    spec_sized(data, name, text, (text != EMBED_NULL) ? CLI_UNITY_LENGTH(text) : 0ULL);
 }
 
 // a spec whose member `member` holds `count` items made of `item`, each with its place written in
@@ -582,7 +585,7 @@ static void spec_of_many(const char *data, const char *name, const char *head, u
                          const char *tail)
 {
     static char s_text[1u << 14u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, head);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -627,10 +630,10 @@ static void machine_made(void)
     spec_written(one, "l", "{\"display_name\":\"L\",\"language\":\"x\",\"argv\":[],\"install\":5}");
     spec_written(one, "m", "{\"display_name\":\"M\",\"language\":\"x\",\"argv\":[],\"install\":null}");
     spec_written(one, "n", "{\"display_name\":\"a\\u0000b\",\"language\":\"x\",\"argv\":[]}");
-    spec_written(one, "o", NULL);
+    spec_written(one, "o", EMBED_NULL);
     // a display name past the room of a spec's texts
     static char s_large[KERNEL_TEXT + 128u];
-    VerbaLinea line = {s_large, sizeof(s_large), 0ULL};
+    VerbaLinea line = {s_large, EMBED_SIZEOF(s_large), 0ULL};
     mmgr_line_put(&line, "{\"display_name\":\"");
     for (unsigned int at = 0u; at < KERNEL_TEXT; at += 1u)
     {
@@ -647,7 +650,7 @@ static char s_listed[1u << 16u];
 
 static void specs_listed(void)
 {
-    VerbaLinea out = {s_listed, sizeof(s_listed), 0ULL};
+    VerbaLinea out = {s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     EMBED_CALL(jupyter_out.specs_write, JupyterOutCfg, .out = &out);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&out));
 }
@@ -668,7 +671,7 @@ void test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_ru
     unsigned int names = 0u;
     for (const char *at = s_listed;
          (at = cellul.find(&(CatenaFinitaCfg){
-              .src = at, .cap = POOL_BYTES, .other = "{\"name\":", .other_cap = POOL_BYTES})) != NULL;
+              .src = at, .cap = POOL_BYTES, .other = "{\"name\":", .other_cap = POOL_BYTES})) != EMBED_NULL;
          at += 1)
     {
         names += 1u;
@@ -710,7 +713,7 @@ static int spec_reads(const char *text)
                .node_json_node_pointer = s_listing.nodes, .nodes_max = CLI_KERNEL_SPEC_NODES,
                .text_out = s_listing.text, .text_max = CLI_KERNEL_SPEC_TEXT);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_listing.json,
                    .text = text, .size = CLI_UNITY_LENGTH(text), .tokens = s_listing.tokens,
@@ -729,7 +732,7 @@ void test_specs_past_the_listings_room_are_passed_on_and_not_recorded(void)
     for (unsigned int at = 0u; at <= CLI_KERNEL_LISTING; at += 1u)
     {
         char name[16];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "s");
         mmgr_line_decimal(&line, at, 3u);
         (void)mmgr_line_finish(&line);

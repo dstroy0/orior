@@ -69,7 +69,7 @@ static int again(void)
     int whole = EMBED_CALL(reddo2d_export_settings.written, Reddo2dExportSettingsCfg, .settings_read = &s_settings,
                            .text_out = &text) == REDDO2D_READ;
     const char *const bytes = platform_text_bytes(&text);
-    whole = whole && (bytes != NULL) && (settings_read(bytes, &s_again) == REDDO2D_READ);
+    whole = whole && (bytes != EMBED_NULL) && (settings_read(bytes, &s_again) == REDDO2D_READ);
     platform_text_ended(&text);
     return whole;
 }

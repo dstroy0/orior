@@ -119,7 +119,7 @@ int adversarial_case_differential_net(void)
     embed_u8 needle[ADVERSARIAL_NEEDLE];
     int failed = 0;
 
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -154,7 +154,7 @@ int adversarial_case_differential_net(void)
 
         char label[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "seed ");
             mmgr_line_decimal(&buffer_line, seed, 1u);
             mmgr_line_put(&buffer_line, " alphabet ");
@@ -200,7 +200,7 @@ int adversarial_case_overlapping(void)
     };
     int failed = 0;
 
-    for (embed_word row = 0u; row < (sizeof(rows) / sizeof(rows[0])); row += 1u)
+    for (embed_word row = 0u; row < (EMBED_SIZEOF(rows) / EMBED_SIZEOF(rows[0])); row += 1u)
     {
         const embed_u8 *const corpus = (const embed_u8 *)rows[row].corpus;
         const embed_u8 *const needle = (const embed_u8 *)rows[row].needle;
@@ -252,12 +252,12 @@ int adversarial_case_overlapping(void)
 int adversarial_case_boundaries(void)
 {
     static const embed_u8 field[] = {'x', 'y', 'z', 'q', 'x', 'y'};
-    const embed_word field_len = sizeof(field);
+    const embed_word field_len = EMBED_SIZEOF(field);
     int failed = 0;
 
     // A match at alignment zero, and a match at the final alignment, in one field.
     static const embed_u8 leading[] = {'x', 'y'};
-    const embed_word first_count = orior_steer_count(field, field_len, leading, sizeof(leading), 1);
+    const embed_word first_count = orior_steer_count(field, field_len, leading, EMBED_SIZEOF(leading), 1);
     if (first_count != 2u)
     {
         {
@@ -288,7 +288,7 @@ int adversarial_case_boundaries(void)
 
     // A needle longer than the corpus has no alignment to sit at.
     static const embed_u8 overlong[] = {'x', 'y', 'z', 'q', 'x', 'y', 'z'};
-    const embed_word none = orior_steer_count(field, field_len, overlong, sizeof(overlong), 1);
+    const embed_word none = orior_steer_count(field, field_len, overlong, EMBED_SIZEOF(overlong), 1);
     if (none != 0u)
     {
         {
@@ -304,7 +304,7 @@ int adversarial_case_boundaries(void)
 
     // A single byte needle counts its symbol, the shortest probe the engine can place.
     static const embed_u8 single[] = {'x'};
-    const embed_word singles = orior_steer_count(field, field_len, single, sizeof(single), 1);
+    const embed_word singles = orior_steer_count(field, field_len, single, EMBED_SIZEOF(single), 1);
     if (singles != 2u)
     {
         {
@@ -356,7 +356,7 @@ int adversarial_case_absent_symbol(void)
     static const embed_u8 needle[] = {'a', 'b', 'c', 0xFFu};
     int failed = 0;
 
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -374,14 +374,14 @@ int adversarial_case_absent_symbol(void)
         corpus[at] = (embed_u8)('a' + (adversarial_next(&state) % 3u));
     }
 
-    const embed_word alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
+    const embed_word alignments = ADVERSARIAL_CORPUS - EMBED_SIZEOF(needle) + 1u;
 
     orior_steer_probes_reset();
-    const embed_word plain_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
+    const embed_word plain_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, EMBED_SIZEOF(needle), 0);
     const embed_u64 plain_reads = orior_steer_probe_count();
 
     orior_steer_probes_reset();
-    const embed_word steered_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
+    const embed_word steered_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, EMBED_SIZEOF(needle), 1);
     const embed_u64 steered_reads = orior_steer_probe_count();
 
     if ((plain_count != 0u) || (steered_count != 0u))
@@ -458,7 +458,7 @@ int adversarial_case_all_survivors_false(void)
     embed_u8 needle[32];
     int failed = 0;
 
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -470,14 +470,14 @@ int adversarial_case_all_survivors_false(void)
     }
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = corpus, .bytes = ADVERSARIAL_CORPUS, .val = 'k');
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = sizeof(needle), .val = 'k');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = EMBED_SIZEOF(needle), .val = 'k');
     needle[5] = 'z';
 
-    const embed_word alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
-    const embed_word reference = orior_naive(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle));
+    const embed_word alignments = ADVERSARIAL_CORPUS - EMBED_SIZEOF(needle) + 1u;
+    const embed_word reference = orior_naive(corpus, ADVERSARIAL_CORPUS, needle, EMBED_SIZEOF(needle));
 
     orior_steer_probes_reset();
-    const embed_word plain = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
+    const embed_word plain = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, EMBED_SIZEOF(needle), 0);
     const embed_u64 reads = orior_steer_probe_count();
     const embed_u64 every_probe = (embed_u64)alignments * (embed_u64)ORIOR_STEER_ANCHORS;
 

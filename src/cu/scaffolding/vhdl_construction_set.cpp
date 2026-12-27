@@ -69,7 +69,8 @@ static int construction_line(const char *line, embed_word length, ConstructionFo
 {
     const char *const found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = length, .byte = '=');
     // the equals sign lies inside the line, at or past its start
-    const embed_word equals = ((found != NULL) && (found < (line + length))) ? (embed_word)(found - line) : length;
+    const embed_word equals =
+        ((found != EMBED_NULL) && (found < (line + length))) ? (embed_word)(found - line) : length;
     // the program resident is an entity of its own around the lane, not a form a state contains
     const int resident = (length >= 18u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line,
                                                         .other = "form program_unit ", .bytes = 18u) == 0);
@@ -78,7 +79,7 @@ static int construction_line(const char *line, embed_word length, ConstructionFo
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
     int named = 0;
     int fits = 1;
     embed_word word = 5u;
@@ -91,7 +92,7 @@ static int construction_line(const char *line, embed_word length, ConstructionFo
                                     : word;
         if ((stop > word) && (named == 0))
         {
-            fits = fits && construction_copied(&line[word], stop - word, form->name, sizeof(form->name));
+            fits = fits && construction_copied(&line[word], stop - word, form->name, EMBED_SIZEOF(form->name));
             named = 1;
         }
         else if (stop > word)
@@ -110,18 +111,19 @@ static int construction_line(const char *line, embed_word length, ConstructionFo
 // last past this call until the caller ends them. No call below the caller holds that life: the persistent tier
 static void construction_forms(const char *path, PlatformArray *forms)
 {
-    platform_array_begun(forms, sizeof(ConstructionForm), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_array_begun(forms, EMBED_SIZEOF(ConstructionForm), platform_place_g_program_owner,
+                         PLATFORM_TIER_PERSISTENT);
     PlatformText text;
     platform_text_begun(&text, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file != NULL)
+    if (file != EMBED_NULL)
     {
         char block[4096];
-        embed_word read = platform_file_read_items(block, 1u, sizeof(block), file);
+        embed_word read = platform_file_read_items(block, 1u, EMBED_SIZEOF(block), file);
         while (read != 0u)
         {
             (void)mmgr_line_put_n(&text.line, block, read);
-            read = platform_file_read_items(block, 1u, sizeof(block), file);
+            read = platform_file_read_items(block, 1u, EMBED_SIZEOF(block), file);
         }
         platform_file_close(file);
     }
@@ -135,7 +137,7 @@ static void construction_forms(const char *path, PlatformArray *forms)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[count_at], .cap = size - count_at, .byte = '\n');
         // a line ends at or past its start
-        count_at = ((newline != NULL) ? (embed_word)(newline - bytes) : size) + 1u;
+        count_at = ((newline != EMBED_NULL) ? (embed_word)(newline - bytes) : size) + 1u;
         lines += 1ULL;
     }
     (void)platform_array_counted(forms, lines);
@@ -146,7 +148,7 @@ static void construction_forms(const char *path, PlatformArray *forms)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
+        const embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - bytes) : size;
         ConstructionForm form;
         if (construction_line(&bytes[at], end - at, &form) != 0)
         {
@@ -210,21 +212,21 @@ static const char *construction_path(const char *work, const char *name, char *p
 static int construction_after(const char *path, const char *label, unsigned long long *number)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
     char line[1024];
     int found = 0;
-    while ((found == 0) && (platform_file_text_read(line, sizeof(line), file) != NULL))
+    while ((found == 0) && (platform_file_text_read(line, EMBED_SIZEOF(line), file) != EMBED_NULL))
     {
         const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                           .other = label, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        found = at != NULL;
+        found = at != EMBED_NULL;
         *number = found ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                      .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label,
                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR),
-                                     .end = NULL, .base = 10)
+                                     .end = EMBED_NULL, .base = 10)
                         : *number;
     }
     platform_file_close(file);
@@ -324,7 +326,7 @@ static int construction_bound(const Ruleset *rules, const ConstructionForm *form
         const int wide = ((binding >> at) & 1u) != 0u;
         // a binding that makes a predicate or an integer wide is the binding before it
         skipped = skipped || (wide && (type != CONSTRUCTION_REGISTER));
-        VerbaLinea argument = mmgr_line_over(written[at], sizeof(written[at]));
+        VerbaLinea argument = mmgr_line_over(written[at], EMBED_SIZEOF(written[at]));
         if (type == CONSTRUCTION_INTEGER)
         {
             mmgr_line_ch(&argument, '7');
@@ -340,7 +342,7 @@ static int construction_bound(const Ruleset *rules, const ConstructionForm *form
     }
     platform_text_reset(text);
     return (skipped == 0) &&
-           ruleset_form_written(rules, form->name, arguments, form->parameter_count, NULL, &text->line);
+           ruleset_form_written(rules, form->name, arguments, form->parameter_count, EMBED_NULL, &text->line);
 }
 
 // the cost of the form, measured in `work`. The call tries each binding of its registers to words and wide words,
@@ -356,13 +358,13 @@ static int construction_measure(const Ruleset *rules, const char *package, const
     char synthesis_log[PLATFORM_PATH_BYTES];
     char script_path[PLATFORM_PATH_BYTES];
     char yosys_log[PLATFORM_PATH_BYTES];
-    (void)construction_path(work, "alone.vhd", alone_path, sizeof(alone_path));
-    (void)construction_path(work, "work-obj08.cf", library_path, sizeof(library_path));
-    (void)construction_path(work, "analyze.log", analysis_log, sizeof(analysis_log));
-    (void)construction_path(work, "alone.v", verilog_path, sizeof(verilog_path));
-    (void)construction_path(work, "synth.log", synthesis_log, sizeof(synthesis_log));
-    (void)construction_path(work, "alone.ys", script_path, sizeof(script_path));
-    (void)construction_path(work, "yosys.log", yosys_log, sizeof(yosys_log));
+    (void)construction_path(work, "alone.vhd", alone_path, EMBED_SIZEOF(alone_path));
+    (void)construction_path(work, "work-obj08.cf", library_path, EMBED_SIZEOF(library_path));
+    (void)construction_path(work, "analyze.log", analysis_log, EMBED_SIZEOF(analysis_log));
+    (void)construction_path(work, "alone.v", verilog_path, EMBED_SIZEOF(verilog_path));
+    (void)construction_path(work, "synth.log", synthesis_log, EMBED_SIZEOF(synthesis_log));
+    (void)construction_path(work, "alone.ys", script_path, EMBED_SIZEOF(script_path));
+    (void)construction_path(work, "yosys.log", yosys_log, EMBED_SIZEOF(yosys_log));
     PlatformText text;
     PlatformText entity;
     PlatformText script;
@@ -390,23 +392,23 @@ static int construction_measure(const Ruleset *rules, const char *package, const
         }
         // the library of the last analysis goes, and GHDL reads the form alone into analyze.log, in the work folder
         (void)platform_file_removed(library_path);
-        const char *const analysis[] = {"ghdl", "-a", "--std=08", "alone.vhd", NULL};
-        if (platform_program_run_in(analysis, work, analysis_log, NULL, 0) != 0L)
+        const char *const analysis[] = {"ghdl", "-a", "--std=08", "alone.vhd", EMBED_NULL};
+        if (platform_program_run_in(analysis, work, analysis_log, EMBED_NULL, 0) != 0L)
         {
             continue;
         }
         platform_text_reset(&script);
         YosysScript *const writer = yosys_script();
-        const int scripted = (writer != NULL) && writer->synthesis("alone.v", "form_alone", "", &script);
+        const int scripted = (writer != EMBED_NULL) && writer->synthesis("alone.v", "form_alone", "", &script);
         // GHDL writes the Verilog of the form to alone.v and its errors to synth.log, and then Yosys reads alone.ys
         const char *const synthesis[] = {"ghdl",      "--synth", "--std=08",   "--out=verilog",
-                                         "alone.vhd", "-e",      "form_alone", NULL};
-        const char *const yosys[] = {"yosys", "-s", "alone.ys", NULL};
+                                         "alone.vhd", "-e",      "form_alone", EMBED_NULL};
+        const char *const yosys[] = {"yosys", "-s", "alone.ys", EMBED_NULL};
         *cost = 0ULL;
         measured = scripted &&
                    construction_write(script_path, platform_text_bytes(&script), platform_text_size(&script)) &&
                    (platform_program_run_in(synthesis, work, verilog_path, synthesis_log, 0) == 0L) &&
-                   (platform_program_run_in(yosys, work, yosys_log, NULL, 0) == 0L) &&
+                   (platform_program_run_in(yosys, work, yosys_log, EMBED_NULL, 0) == 0L) &&
                    construction_after(yosys_log, "(length=", cost);
         failed = (measured == 0) ? 1 : 0;
     }
@@ -439,9 +441,9 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
     const unsigned long long name_words = (name_bytes + 7ULL) / 8ULL;
     const unsigned long long word_count = costs->count + name_words;
     unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
-        (word_count != 0ULL) ? word_count : 1ULL, sizeof(unsigned long long), platform_place_g_program_owner,
+        (word_count != 0ULL) ? word_count : 1ULL, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
         PLATFORM_TIER_TEMPORARY);
-    if ((words == NULL) || (names == NULL))
+    if ((words == EMBED_NULL) || (names == EMBED_NULL))
     {
         platform_cell_released(words, platform_place_g_program_owner);
         return 0;
@@ -449,7 +451,7 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
     if (costs->count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words, .src = costs->cell,
-                   .bytes = (embed_word)(costs->count * sizeof(unsigned long long)));
+                   .bytes = (embed_word)(costs->count * EMBED_SIZEOF(unsigned long long)));
     }
     for (unsigned long long at = 0ULL; at < name_bytes; at += 1ULL)
     {
@@ -457,14 +459,14 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
     }
     const KrepFormTable table = {costs->count, name_words, crc_words(CRC_TABLE, words, (embed_word)word_count), words};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     KrepFormTable back;
     const int written = krep_forms_write(path, &table, &error);
     const int read = written && krep_forms_read(path, &back, &error);
     const int same = read && (back.forms == table.forms) && (back.name_words == table.name_words) &&
                      (back.crc == table.crc) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.words, .other = table.words,
-                                 .bytes = (embed_word)(word_count * sizeof(unsigned long long))) == 0);
+                                 .bytes = (embed_word)(word_count * EMBED_SIZEOF(unsigned long long))) == 0);
     if (read)
     {
         krep_forms_release(&back);
@@ -482,7 +484,7 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
 static int construction_package(const Ruleset *rules, PlatformText *package)
 {
     static const char s_package_end[] = "end package body cycle_program;\n";
-    if (!ruleset_form_written(rules, "lane_open", NULL, 0u, NULL, &package->line))
+    if (!ruleset_form_written(rules, "lane_open", EMBED_NULL, 0u, EMBED_NULL, &package->line))
     {
         construction_noted("the ruleset wrote no lane_open", "", "");
         return 0;
@@ -491,13 +493,13 @@ static int construction_package(const Ruleset *rules, PlatformText *package)
     const char *const end =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = written, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = s_package_end, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (end == NULL)
+    if (end == EMBED_NULL)
     {
         construction_noted("lane_open contains no package body", "", "");
         return 0;
     }
     // the package body ends inside the text, past its start
-    platform_text_cut(package, (unsigned long long)(end - written) + (sizeof(s_package_end) - 1u));
+    platform_text_cut(package, (unsigned long long)(end - written) + (EMBED_SIZEOF(s_package_end) - 1u));
     return 1;
 }
 
@@ -519,10 +521,10 @@ int program_main(int argc, char **argv)
     }
     const char *const work = argv[1];
     VhdlTarget *const generator = vhdl_target();
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
+    const Ruleset *const rules = (generator != EMBED_NULL) ? generator->ruleset(1) : EMBED_NULL;
     PlatformArray forms;
     construction_forms(argv[2], &forms);
-    if (rules == NULL)
+    if (rules == EMBED_NULL)
     {
         construction_noted("the ruleset could not be read", "", "");
         platform_array_ended(&forms);
@@ -543,7 +545,8 @@ int program_main(int argc, char **argv)
         return 1;
     }
     PlatformArray costs;
-    platform_array_begun(&costs, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&costs, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     // a cost for each form at most, the room taken once before the measures
     (void)platform_array_counted(&costs, forms.count);
     (void)platform_array_counted(&costs, 0ULL);

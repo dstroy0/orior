@@ -40,8 +40,8 @@ typedef struct
 // the user's answer for `tree`: the answer of the nearest folder that is the tree or holds it. 1 with the trust in
 // `trusted`, or 0 where the file keeps no answer
 int cli_trust_answer(const CliTrustTreeCfg *args);
-// the answer `trusted_value` for `folder` in the file at `path`, the file of the home where `path` is NULL. Any answer
-// of the folder goes out first. 1, or 0 with why
+// the answer `trusted_value` for `folder` in the file at `path`, the file of the home where `path` is EMBED_NULL. Any
+// answer of the folder goes out first. 1, or 0 with why
 int cli_trust_answer_set(const CliTrustFolderCfg *args);
 // the files of `tree` that its tools run as code as they read it, in `code`. The call keeps them for ten seconds before
 // it looks through the tree again. 1, or 0 with none in `code` where the cellblock has no room. Also their cell given

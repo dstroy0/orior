@@ -37,12 +37,12 @@ static void menus_chosen_run(R2d *r2d, const CommandLineItem *chosen)
 {
     // the texts of a row stand until the next read of a row, and the command can read one
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, chosen->args);
     (void)mmgr_line_finish(&line);
     const char *const words[1u] = {path};
     const int given = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) != 0ULL;
-    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = chosen->command, .words = given ? words : NULL,
+    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = chosen->command, .words = given ? words : EMBED_NULL,
                      .count = given ? 1u : 0u, .asking = 1);
 }
 
@@ -108,7 +108,7 @@ void r2d_menus_popped(const R2dCfg *args)
                    .x = input->x, .y = input->y))
     {
         menus_own_open(&(MenusCfg){
-            .rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = input->x, .y = input->y});
+            .rows = EMBED_NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = input->x, .y = input->y});
         menus_placed(r2d);
     }
 }

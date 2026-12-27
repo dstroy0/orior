@@ -41,17 +41,17 @@ void window_margin_step(const GuiWindowCtx *args)
 {
     static char s_margin_path[PATH_MAX_LEN];
     const GuiEditor *const editor = EMBED_CALL(gui_editor_table.state, GuiEditorCfg);
-    const char *const path = (editor->path != NULL) ? editor->path : "";
+    const char *const path = (editor->path != EMBED_NULL) ? editor->path : "";
     if (cellul.eq(&(CatenaFinitaCfg){.src = s_margin_path, .other = path, .cap = PATH_MAX_LEN}))
     {
         return;
     }
-    VerbaLinea retained = {s_margin_path, sizeof(s_margin_path), 0ULL};
+    VerbaLinea retained = {s_margin_path, EMBED_SIZEOF(s_margin_path), 0ULL};
     mmgr_line_put(&retained, path);
     (void)mmgr_line_finish(&retained);
     EMBED_CALL(gui_editor_set.margin, GuiEditorSetCfg, .value = 0u);
     const char *const root = command_line_root();
-    if ((path[0] == '\0') || (root == NULL))
+    if ((path[0] == '\0') || (root == EMBED_NULL))
     {
         return;
     }
@@ -96,7 +96,7 @@ void window_frame_telemetry(const GuiWindowCtx *args)
 {
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     const char *const view = gui_frames.displayed_key();
-    if (!cli_door_commands_telemetry() || (frame == NULL) || (view == NULL))
+    if (!cli_door_commands_telemetry() || (frame == EMBED_NULL) || (view == EMBED_NULL))
     {
         return;
     }
@@ -109,7 +109,7 @@ void window_frame_telemetry(const GuiWindowCtx *args)
                                                     .key = frame->key, .line = row_line, .mirrored = 1)
                                        : 0u;
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "frame ");
     mmgr_line_put(&line, args->key);
     mmgr_line_ch(&line, ' ');
@@ -239,7 +239,7 @@ void window_tools_step(const GuiWindowCtx *args)
                .path = EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
                                   .value_out = s_editor_path, .row_out = &editor_row)
                            ? s_editor_path
-                           : NULL);
+                           : EMBED_NULL);
     EMBED_CALL(window_margin_step, GuiWindowCtx, .window_read = window);
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
                .on = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = command_line_root(), .now_ms = now_ms,
@@ -272,7 +272,7 @@ void window_reports_step(const GuiWindowCtx *args)
     // the edits that a server asked the window to write, taken and written into the tree's views
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const int written = servers_edits_take(&(ServersEditsCfg){.root = command_line_root(),
                                                                   .rows = gui_given.state()->rows,
                                                                   .columns = gui_given.state()->columns,
@@ -289,7 +289,7 @@ void window_reports_step(const GuiWindowCtx *args)
     }
     // what the jobs' runs reported on their threads, taken into the Run pane's rows, and the pane in the foot goes with
     // its last row
-    if (EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL))
+    if (EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL))
     {
         if (EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window) == gui_run_pane_table())
         {
@@ -345,7 +345,7 @@ void window_ink_step(const GuiWindowCtx *args)
                                        .other = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect));
     const int alone = !gui_redraw.state()->pending && !args->on && !crossed;
     // the carets of the other cursors blink with the view's own, and the frame draws them whole
-    const int others = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+    const int others = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL) &&
                        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->others != 0u);
     EMBED_CALL(gui_redraw.alone, GuiRedrawCfg, .caret = caret_changed && alone && !others,
                .busy = busy_stepped && alone);

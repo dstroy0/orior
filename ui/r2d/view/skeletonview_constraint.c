@@ -87,7 +87,7 @@ static int constraint_words_laid(const SkeletonviewCtx *args)
     for (unsigned int word = 0u; word < count; word += 1u)
     {
         const char *const text = chooses ? row->words[word] : row->label;
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             const int width = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = args->work, .text = text);
             parts[chooses ? (R2D_SKELETONVIEW_CONSTRAINT_CHOICE + word) : CONSTRAINT_MAIN] =
@@ -344,7 +344,7 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
         }
         for (unsigned int word = 0u; chooses && (word < R2D_SKELETON_CONSTRAINT_CHOICES); word += 1u)
         {
-            if (row->words[word] != NULL)
+            if (row->words[word] != EMBED_NULL)
             {
                 // the word of the mode on show is lit
                 EMBED_CALL(constraint_word_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .at = at,

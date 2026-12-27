@@ -42,14 +42,14 @@ static char s_script[PATH_MAX_LEN];
 // the catalog emptied
 static Catalog *catalog_emptied(void)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = 2048u, .params = s_params, .params_max = 8192u, .steps = s_steps, .steps_max = 4096u,
-               .request = s_args, .args_max = 16384u, .lists = s_lists, .lists_max = 32768u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 2048u,
+               .params = s_params, .params_max = 8192u, .steps = s_steps, .steps_max = 4096u, .request = s_args,
+               .args_max = 16384u, .lists = s_lists, .lists_max = 32768u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_catalog;
 }
 
-// the param `key` of the job `job`, NULL where it has none
+// the param `key` of the job `job`, EMBED_NULL where it has none
 static const Param *param_of(unsigned int job, const char *key)
 {
     const CatalogJob *const one = &s_catalog.job[job];
@@ -64,7 +64,7 @@ static const Param *param_of(unsigned int job, const char *key)
             return param;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the line the job's step shows recorded
@@ -82,9 +82,9 @@ static void line_displayed(const char *trace)
                .value = trace);
     s_displayed[0] = '\0';
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog,
-                    .job = 0u, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg))
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    if (!EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog, .job = 0u,
+                    .values = &s_values, .each = line_recorded, .context = EMBED_NULL, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("the job shows no line, the machine having no bash");
     }
@@ -153,13 +153,13 @@ void test_a_catalog_that_grows_reads_the_tree_as_one_of_fixed_size(void)
     TEST_ASSERT_EQUAL_MEMORY(s_catalog.text, grown.text, grown.used);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, mmgr_owner_in_use(g_checks_grown_owner));
     const CellOwner *const cells = grown.cells;
-    if (cells != NULL)
+    if (cells != EMBED_NULL)
     {
         g_platform_guard->buf_release(grown.job, cells);
     }
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = (&grown), .jobs = NULL, .jobs_max = 0u,
-               .params = NULL, .params_max = 0u, .steps = NULL, .steps_max = 0u, .request = NULL, .args_max = 0u,
-               .lists = NULL, .lists_max = 0u, .text_out = NULL, .text_max = 0u);
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = (&grown), .jobs = EMBED_NULL, .jobs_max = 0u,
+               .params = EMBED_NULL, .params_max = 0u, .steps = EMBED_NULL, .steps_max = 0u, .request = EMBED_NULL,
+               .args_max = 0u, .lists = EMBED_NULL, .lists_max = 0u, .text_out = EMBED_NULL, .text_max = 0u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_grown_owner));
 }
 
@@ -174,11 +174,11 @@ void test_a_drivers_parts_are_read_from_its_usage(void)
     int track = 0;
     for (unsigned int at = 0u; at < parts->choices; at += 1u)
     {
-        track |= cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                                .catalog_read = &s_catalog,
-                                                                .text_u32 = s_catalog.list[parts->first + at]),
-                                              .other = "track",
-                                              .cap = POOL_BYTES});
+        track |= cellul.eq(
+            &(CatenaFinitaCfg){.src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
+                                                 .text_u32 = s_catalog.list[parts->first + at]),
+                               .other = "track",
+                               .cap = POOL_BYTES});
     }
     TEST_ASSERT_TRUE(track);
 }
@@ -228,18 +228,18 @@ static unsigned int lines_displayed(unsigned int job, const char *const *pairs, 
         char key[NAME_MAX_LEN];
         const char *const equals = cellul.chr(&(CatenaFinitaCfg){.src = pairs[at], .cap = POOL_BYTES, .byte = '='});
         // the `=` lies in the pair, past its start
-        const unsigned long long length = (equals != NULL) ? (unsigned long long)(equals - pairs[at]) : 0ULL;
+        const unsigned long long length = (equals != EMBED_NULL) ? (unsigned long long)(equals - pairs[at]) : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = key, .src = pairs[at], .bytes = length});
         key[length] = '\0';
         EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &query_jobs_s_values,
-                   .key = key, .value = (equals != NULL) ? equals + 1 : "");
+                   .key = key, .value = (equals != EMBED_NULL) ? equals + 1 : "");
     }
     s_displayed_count = 0u;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = query_jobs_s_root,
                      .catalog = &query_jobs_s_catalog, .job = job, .values = &query_jobs_s_values,
-                     .each = query_jobs_line_recorded, .context = NULL, .err_msg = &err_msg);
+                     .each = query_jobs_line_recorded, .context = EMBED_NULL, .err_msg = &err_msg);
     return s_displayed_count;
 }
 
@@ -278,13 +278,11 @@ static void query_jobs_set_up(void)
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                     .bytes = "", .size = 0ULL));
     }
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &query_jobs_s_catalog,
-               .jobs = query_jobs_s_jobs, .jobs_max = 64u, .params = query_jobs_s_params, .params_max = 512u,
-               .steps = query_jobs_s_steps, .steps_max = 64u, .request = query_jobs_s_args, .args_max = 1024u,
-               .lists = query_jobs_s_lists, .lists_max = 2048u, .text_out = query_jobs_s_text,
-               .text_max = sizeof(query_jobs_s_text));
-    EMBED_CALL(catalog_root.query_jobs, CatalogRootCfg, .root = query_jobs_s_root,
-               .catalog = &query_jobs_s_catalog);
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &query_jobs_s_catalog, .jobs = query_jobs_s_jobs,
+               .jobs_max = 64u, .params = query_jobs_s_params, .params_max = 512u, .steps = query_jobs_s_steps,
+               .steps_max = 64u, .request = query_jobs_s_args, .args_max = 1024u, .lists = query_jobs_s_lists,
+               .lists_max = 2048u, .text_out = query_jobs_s_text, .text_max = EMBED_SIZEOF(query_jobs_s_text));
+    EMBED_CALL(catalog_root.query_jobs, CatalogRootCfg, .root = query_jobs_s_root, .catalog = &query_jobs_s_catalog);
 }
 
 static void query_jobs_tear_down(void)
@@ -310,9 +308,9 @@ void test_every_command_of_the_query_is_a_protocol_job_run_by_orior(void)
 
 void test_the_course_is_titled_protocol(void)
 {
-    TEST_ASSERT_EQUAL_STRING("protocol", EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                    .catalog_read = &query_jobs_s_catalog,
-                                                    .text_u32 = query_jobs_s_catalog.job[0].title));
+    TEST_ASSERT_EQUAL_STRING("protocol",
+                             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &query_jobs_s_catalog,
+                                        .text_u32 = query_jobs_s_catalog.job[0].title));
 }
 
 void test_the_course_starts_from_the_vendors_tables(void)
@@ -357,7 +355,7 @@ void test_a_learn_jobs_command_is_its_values(void)
 
 static const char *const s_fixture_catalog[] = {
     "test_a_catalog_that_grows_reads_the_tree_as_one_of_fixed_size", "test_a_drivers_parts_are_read_from_its_usage",
-    "test_a_quiet_build_runs_bash_without_xtrace", "test_a_traced_build_runs_bash_with_xtrace", NULL};
+    "test_a_quiet_build_runs_bash_without_xtrace", "test_a_traced_build_runs_bash_with_xtrace", EMBED_NULL};
 static const char *const s_fixture_query_jobs[] = {"test_every_command_of_the_query_is_a_protocol_job_run_by_orior",
                                                    "test_the_course_is_titled_protocol",
                                                    "test_the_course_starts_from_the_vendors_tables",
@@ -365,12 +363,12 @@ static const char *const s_fixture_query_jobs[] = {"test_every_command_of_the_qu
                                                    "test_a_part_is_a_choice_and_not_required",
                                                    "test_a_querys_command_is_its_values",
                                                    "test_a_learn_jobs_command_is_its_values",
-                                                   NULL};
+                                                   EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

@@ -22,7 +22,7 @@ static char s_calls[512];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -32,7 +32,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -43,12 +43,12 @@ static void session_given(const ViewAtCfg *args)
     called("session");
 }
 
-// the key of the one view with changes not saved, NULL for none
+// the key of the one view with changes not saved, EMBED_NULL for none
 static const char *s_changed;
 
 static int modified_given(const ViewCfg *args)
 {
-    return (s_changed != NULL) &&
+    return (s_changed != EMBED_NULL) &&
            cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = s_changed, .cap = NAME_MAX_LEN});
 }
 
@@ -65,7 +65,8 @@ static int marks_toggle_given(const CliMarksCfg *args)
         mmgr_line_put(args->err_msg, s_mark_why);
         return -1;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_marked[s_marks], .src = args->path, .cap = sizeof(s_marked[0])});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_marked[s_marks], .src = args->path, .cap = EMBED_SIZEOF(s_marked[0])});
     s_marks += 1u;
     return 1;
 }
@@ -137,7 +138,7 @@ void setUp(void)
     s_marks = 0u;
     s_mark_refused = 0;
     s_mark_why = "";
-    s_changed = NULL;
+    s_changed = EMBED_NULL;
     tabs_ended();
     (void)cli_tab_commands_wish_taken();
     (void)cli_view_opens_taken();
@@ -155,9 +156,9 @@ void tearDown(void)
 static void tab_opened(const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, name, "one\n");
-    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, NULL, &err_msg) >= 0, name);
+    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, EMBED_NULL, &err_msg) >= 0, name);
 }
 
 static void tabs_opened(void)
@@ -190,7 +191,7 @@ static const char *key_of(const char *name, unsigned int slot)
 static void tabs_are(const char *wanted)
 {
     char text[256];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
         char path[PATH_MAX_LEN];
@@ -218,11 +219,11 @@ static int marks_ran(const char *name, const char *const *words, unsigned int co
     return answer;
 }
 
-// the same with the words `first` and `second`, each NULL for none
+// the same with the words `first` and `second`, each EMBED_NULL for none
 static int ran(const char *name, const char *first, const char *second)
 {
     const char *const words[2] = {first, second};
-    return marks_ran(name, words, ((first != NULL) ? 1u : 0u) + ((second != NULL) ? 1u : 0u));
+    return marks_ran(name, words, ((first != EMBED_NULL) ? 1u : 0u) + ((second != EMBED_NULL) ? 1u : 0u));
 }
 
 // ---- the tabs ----
@@ -230,16 +231,16 @@ static int ran(const char *name, const char *first, const char *second)
 void test_a_tab_closes_by_its_key_or_on_display_and_the_window_draws_the_next(void)
 {
     tabs_opened();
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-close", key_of("a.txt", 0u), NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-close", key_of("a.txt", 0u), EMBED_NULL));
     tabs_are("bc");
     TEST_ASSERT_EQUAL_UINT(CLI_TAB_WISH_SHOWN, cli_tab_commands_wish_taken());
     TEST_ASSERT_EQUAL_UINT(0u, cli_tab_commands_wish_taken());
     // the file opened last is on display
-    TEST_ASSERT_EQUAL_INT(1, ran("close-editor", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("close-editor", EMBED_NULL, EMBED_NULL));
     tabs_are("b");
     // a file that no tab has closes nothing, and the command asks for its word
     (void)cli_tab_commands_wish_taken();
-    TEST_ASSERT_EQUAL_INT(ran("group-fold", NULL, NULL), ran("tab-close", "none", NULL));
+    TEST_ASSERT_EQUAL_INT(ran("group-fold", EMBED_NULL, EMBED_NULL), ran("tab-close", "none", EMBED_NULL));
     tabs_are("b");
     TEST_ASSERT_EQUAL_UINT(0u, cli_tab_commands_wish_taken());
 }
@@ -248,23 +249,22 @@ void test_a_tab_with_changes_not_saved_closes_at_the_second_close(void)
 {
     tabs_opened();
     s_changed = key_of("b.txt", 0u);
-    TEST_ASSERT_EQUAL_INT(1, ran("close-all", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("close-all", EMBED_NULL, EMBED_NULL));
     tabs_are("b");
     TEST_ASSERT_TRUE(view_closing(&(ViewAtCfg){.at = 0u}));
-    TEST_ASSERT_EQUAL_INT(1, ran("close-all", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("close-all", EMBED_NULL, EMBED_NULL));
     tabs_are("");
 }
 
 void test_each_other_tab_closes_and_the_view_before_shows_again(void)
 {
     tabs_opened();
-    TEST_ASSERT_EQUAL_INT(1, ran("previous-used-editor", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("previous-used-editor", EMBED_NULL, EMBED_NULL));
     char path[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(
-        view_path_at(&(ViewAtCfg){.at = (unsigned int)editor_view_displayed(), .path_out = path}));
+    TEST_ASSERT_TRUE(view_path_at(&(ViewAtCfg){.at = (unsigned int)editor_view_displayed(), .path_out = path}));
     TEST_ASSERT_EQUAL_STRING("b.txt", path);
     TEST_ASSERT_EQUAL_UINT(CLI_TAB_WISH_SHOWN, cli_tab_commands_wish_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-close-others", key_of("a.txt", 0u), NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-close-others", key_of("a.txt", 0u), EMBED_NULL));
     tabs_are("a");
 }
 
@@ -273,16 +273,16 @@ void test_a_tab_is_known_by_the_path_of_its_file_too(void)
     tabs_opened();
     TEST_ASSERT_EQUAL_INT(1, ran("tab-group", "a.txt", "g"));
     tabs_are("a(g)bc");
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-ungroup", "a.txt", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-close", "c.txt", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-ungroup", "a.txt", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-close", "c.txt", EMBED_NULL));
     tabs_are("ab");
     // no tab has the file: every tab stays
-    (void)ran("tab-close-others", "none.txt", NULL);
-    (void)ran("tab-close-others", NULL, NULL);
+    (void)ran("tab-close-others", "none.txt", EMBED_NULL);
+    (void)ran("tab-close-others", EMBED_NULL, EMBED_NULL);
     (void)ran("tab-group", "none.txt", "g");
-    (void)ran("tab-ungroup", "none.txt", NULL);
+    (void)ran("tab-ungroup", "none.txt", EMBED_NULL);
     tabs_are("ab");
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-close-others", "b.txt", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-close-others", "b.txt", EMBED_NULL));
     tabs_are("b");
 }
 
@@ -294,13 +294,13 @@ void test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others(
     TEST_ASSERT_EQUAL_INT(1, ran("tab-group", key_of("a.txt", 0u), "g"));
     TEST_ASSERT_EQUAL_INT(1, ran("tab-group", key_of("c.txt", 0u), "g"));
     tabs_are("a(g)c(g)b");
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-ungroup", key_of("a.txt", 0u), NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-ungroup", key_of("a.txt", 0u), EMBED_NULL));
     tabs_are("c(g)ab");
     TEST_ASSERT_EQUAL_STRING(" session session session", s_calls);
     // a group needs its name, and a notice refuses one past its room
-    (void)ran("tab-group", key_of("a.txt", 0u), NULL);
+    (void)ran("tab-group", key_of("a.txt", 0u), EMBED_NULL);
     static char s_name[VIEW_GROUP + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = EMBED_SIZEOF(s_name) - 1u});
     TEST_ASSERT_EQUAL_INT(0, ran("tab-group", key_of("a.txt", 0u), s_name));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     tabs_are("c(g)ab");
@@ -311,9 +311,9 @@ void test_a_group_folds_by_its_word_or_to_the_other_state(void)
     tabs_opened();
     (void)ran("tab-group", key_of("a.txt", 0u), "g");
     (void)ran("tab-group", key_of("b.txt", 0u), "g");
-    TEST_ASSERT_EQUAL_INT(1, ran("group-fold", "g", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("group-fold", "g", EMBED_NULL));
     tabs_are("a(-g)b(-g)c");
-    TEST_ASSERT_EQUAL_INT(1, ran("group-fold", "g", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("group-fold", "g", EMBED_NULL));
     tabs_are("a(g)b(g)c");
     TEST_ASSERT_EQUAL_INT(1, ran("group-fold", "g", "on"));
     TEST_ASSERT_EQUAL_INT(1, ran("group-fold", "g", "on"));
@@ -332,7 +332,7 @@ void test_a_group_takes_a_name_or_joins_the_group_that_has_it(void)
     (void)ran("tab-group", key_of("c.txt", 0u), "k");
     TEST_ASSERT_EQUAL_INT(1, ran("group-rename", "k", "h"));
     tabs_are("a(h)c(h)b");
-    TEST_ASSERT_EQUAL_INT(1, ran("group-ungroup", "h", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("group-ungroup", "h", EMBED_NULL));
     tabs_are("acb");
 }
 
@@ -341,7 +341,7 @@ void test_the_tabs_of_a_group_close_together(void)
     tabs_opened();
     (void)ran("tab-group", key_of("a.txt", 0u), "g");
     (void)ran("tab-group", key_of("c.txt", 0u), "g");
-    TEST_ASSERT_EQUAL_INT(1, ran("group-close", "g", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("group-close", "g", EMBED_NULL));
     tabs_are("b");
 }
 
@@ -352,10 +352,10 @@ void test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why(void
     const char *const named[1] = {"x.c"};
     TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-file", named, 1u));
     // no word and no file on display marks nothing; the call marks the file on display
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("tab-mark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("tab-mark", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(1u, s_marks);
     tab_opened("y.txt");
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("tab-mark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("tab-mark", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("y.txt", s_marked[1]);
     s_mark_refused = 1;
     s_mark_why = "no more marks";
@@ -371,31 +371,31 @@ void test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place(void)
     const char *const named[1] = {"x.c"};
     TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-up", named, 1u));
     TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-let-go", named, 1u));
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-up", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-up", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" up let-go", s_calls);
     TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-file", named, 1u));
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-1", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-1", EMBED_NULL, 0u));
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
     TEST_ASSERT_EQUAL_STRING("x.c", open->path);
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-9", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-9", EMBED_NULL, 0u));
     TEST_ASSERT_NULL(cli_view_opens_taken());
     // no place 0 or 10, and a name that is no command of the marks
-    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark-0", NULL, 0u));
-    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark-10", NULL, 0u));
-    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark-a", NULL, 0u));
-    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark-0", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark-10", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark-a", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, marks_ran("mark", EMBED_NULL, 0u));
 }
 
 void test_the_marked_files_list_in_a_menu_and_none_says_so(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("marked-files", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("marked-files", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("marks.none"), s_notice);
     const char *const one[1] = {"x.c"};
     const char *const two[1] = {"y.c"};
     TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-file", one, 1u));
     TEST_ASSERT_EQUAL_INT(1, marks_ran("mark-file", two, 1u));
-    TEST_ASSERT_EQUAL_INT(1, marks_ran("marked-files", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, marks_ran("marked-files", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(CLI_TAB_WISH_MENU, cli_tab_commands_wish_taken());
     TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     menus_close(&(MenusCfg){.level = 0u});

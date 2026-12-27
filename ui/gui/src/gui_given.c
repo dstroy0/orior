@@ -58,8 +58,8 @@ int gui_given_map(const GuiGivenCfg *args)
 
 int gui_given_colors(const GuiGivenCfg *args)
 {
-    const char *const key = (args->key != NULL) ? args->key : "";
-    s_given.recolored = (args->key == NULL) || (args->serial != s_given.colors_serial) ||
+    const char *const key = (args->key != EMBED_NULL) ? args->key : "";
+    s_given.recolored = (args->key == EMBED_NULL) || (args->serial != s_given.colors_serial) ||
                         !cellul.eq(&(CatenaFinitaCfg){.src = s_given.colors_key, .other = key, .cap = NAME_MAX_LEN});
     s_given.colors_serial = args->serial;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_given.colors_key, .src = key, .cap = NAME_MAX_LEN});

@@ -145,7 +145,7 @@ static void outlines_origin(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const R2dSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
-    if ((shown->origin == NULL) || (!EMBED_CALL(window_icons.ready, IconsCfg)))
+    if ((shown->origin == EMBED_NULL) || (!EMBED_CALL(window_icons.ready, IconsCfg)))
     {
         return;
     }
@@ -154,7 +154,7 @@ static void outlines_origin(const SkeletonviewCtx *args)
         EMBED_CALL(window_icons.icon, IconsCfg, .name = shown->origin_circled ? "origin_held" : "origin",
                    // the side of the crosshair is far inside an int and stays positive at any scale
                    .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
-    if (icon != NULL)
+    if (icon != EMBED_NULL)
     {
         const int x = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = shown->origin[0],
                                  .start = laid->box.x);
@@ -168,7 +168,7 @@ static void outlines_origin(const SkeletonviewCtx *args)
 int skeletonview_slot_picked(const SkeletonviewCtx *args)
 {
     const unsigned long long *const picks = args->shown->slot_picks;
-    return (picks != NULL) && (args->at < REDDO2D_SLOTS) &&
+    return (picks != EMBED_NULL) && (args->at < REDDO2D_SLOTS) &&
            (((picks[args->at / 64u] >> (args->at % 64u)) & 1ULL) != 0ULL);
 }
 
@@ -208,7 +208,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     const R2dSkeletonEditorShown *const shown = args->shown;
     outlines_highlight(args);
     // the places that the editor holds take the place of the outline of the selection
-    const int renewed = shown->shape_places != NULL;
+    const int renewed = shown->shape_places != EMBED_NULL;
     const unsigned int option = (R2D_SKELETON_OPTION_OTHERS * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;
     const int hidden = ((shown->options >> option) & 1u) == 0u;
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
@@ -239,7 +239,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
         }
         outlines_one(args, outline, shown->outline_places, 0u);
     }
-    for (unsigned int at = 0u; (shown->vertex_picks != NULL) && !renewed && (at < shown->outline_count); at += 1u)
+    for (unsigned int at = 0u; (shown->vertex_picks != EMBED_NULL) && !renewed && (at < shown->outline_count); at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
         if ((outline->slot == shown->shape_slot) && (outline->attachment != REDDO2D_NONE) &&
@@ -251,7 +251,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     skeletonview_mesh_edges_draw(args);
     skeletonview_soft_rings_draw(args);
     outlines_origin(args);
-    if (shown->bone_tip != NULL)
+    if (shown->bone_tip != EMBED_NULL)
     {
         const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
         skeletonview_frame_mark(args, shown->bone_tip, 0u, half, args->work->palette->signal);
@@ -268,8 +268,8 @@ void skeletonview_clip_draw(const SkeletonviewCtx *args)
         (EMBED_CALL(window_icons.ready, IconsCfg))
             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "paperclip", .size = (unsigned int)args->rect.width,
                          .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
-            : NULL;
-    if (icon != NULL)
+            : EMBED_NULL;
+    if (icon != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
                    .x = args->rect.x, .y = args->rect.y,
@@ -289,10 +289,10 @@ void skeletonview_dot_draw(const SkeletonviewCtx *args)
         ((args->at == R2D_SKELETON_TREE_DOT_SKIN) && (EMBED_CALL(window_icons.ready, IconsCfg)))
             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "skin", .size = (unsigned int)args->rect.width,
                          .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
-            : NULL;
+            : EMBED_NULL;
     if (args->at == R2D_SKELETON_TREE_DOT_SKIN)
     {
-        if (icon != NULL)
+        if (icon != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
                        .x = args->rect.x, .y = args->rect.y, .color = palette->text_2, .clip = work->rect);
@@ -464,7 +464,7 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     if ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_PLACEHOLDER))
     {
         // a placeholder shares its line with its first attachment, which gives up the selection
-        EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     // the mode of Add to Skin takes each press on a row
     if (shown->skin_adding != 0u)
@@ -496,7 +496,7 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         ((shown->tree[row].kind == REDDO2D_TREE_ATTACHMENT) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON)))
     {
         // a press alone selects the bone or the attachment alone
-        EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line);
         EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }

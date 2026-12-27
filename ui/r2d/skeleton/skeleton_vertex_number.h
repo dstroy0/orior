@@ -23,9 +23,9 @@ typedef struct
 // no attachment, a region, or an attachment with no vertex
 int r2d_skeleton_vertex_number_taken(const R2dSkeletonVertexNumberCfg *args);
 // The numbers of the attachment whose vertices `vertices_read` has in the pose `pose_read`, into `drag_out`. Its place
-// is the centroid of the vertices with a bit in `picks_read`. With NULL or no bit, it is that of the hull of a mesh, or
-// of all the vertices of another attachment. A whole mesh has the turn and the scale of its statement with `setup`
-// at 1. 1, or 0 where the bone of its `slot` has no scale
+// is the centroid of the vertices with a bit in `picks_read`. With EMBED_NULL or no bit, it is that of the hull of a
+// mesh, or of all the vertices of another attachment. A whole mesh has the turn and the scale of its statement with
+// `setup` at 1. 1, or 0 where the bone of its `slot` has no scale
 int r2d_skeleton_vertex_number_read(const R2dSkeletonVertexNumberCfg *args);
 // The drag of the tool `tool` that takes the numbers `from_read` to `to_read` under the bone `parent_read`, from the
 // origin of the tool. The press goes into `press_out`, and the last place into `place_out`. 1, or 0 for a scale of 0

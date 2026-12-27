@@ -144,7 +144,7 @@ static void jupyter_log_read(void *context)
     while ((count != 0ULL) && open)
     {
         count = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = reader->pipe,
-                           .piece = piece, .capacity = sizeof(piece));
+                           .piece = piece, .capacity = EMBED_SIZEOF(piece));
         // a piece read takes a pass of the pool, and a pass refused ends the read
         open = (count == 0ULL) || platform_pool_pass_entered(&pass);
         if ((count == 0ULL) || !open)

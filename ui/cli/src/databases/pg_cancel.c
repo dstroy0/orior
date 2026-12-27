@@ -27,12 +27,12 @@ const char *cli_pg_parameter(const CliPgNameCfg *args)
             return args->pg_read->values[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const char *cli_pg_notice(const CliPgAtCfg *args)
 {
-    return (args->at < args->pg_read->notice_count) ? args->pg_read->notices[args->at] : NULL;
+    return (args->at < args->pg_read->notice_count) ? args->pg_read->notices[args->at] : EMBED_NULL;
 }
 
 int cli_pg_canceller(const CliPgCancelCfg *args)
@@ -48,7 +48,7 @@ int cli_pg_canceller(const CliPgCancelCfg *args)
 int cli_pg_cancel_send(const CliPgCfg *args)
 {
     char address[NAME_MAX_LEN + 16u];
-    VerbaLinea named = {address, sizeof(address), 0ULL};
+    VerbaLinea named = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&named, args->cancel_read->host);
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, args->cancel_read->port, 1u);
@@ -62,7 +62,7 @@ int cli_pg_cancel_send(const CliPgCfg *args)
         return 0;
     }
     // the request is its length, the cancel code 80877102, the backend's number and its secret, each big-endian
-    unsigned char request[16u + sizeof(args->cancel_read->secret)];
+    unsigned char request[16u + EMBED_SIZEOF(args->cancel_read->secret)];
     const unsigned long long length = 12ULL + args->cancel_read->secret_size;
     const unsigned long long words[3] = {length, 80877102ULL, args->cancel_read->pid};
     for (unsigned int word_text = 0u; word_text < 3u; word_text += 1u)
@@ -83,7 +83,7 @@ int cli_pg_cancel_send(const CliPgCfg *args)
     // the server closes the connection once it has the request
     unsigned char rest[1];
     (void)EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &socket, .bytes_out = rest,
-                     .capacity = sizeof(rest));
+                     .capacity = EMBED_SIZEOF(rest));
     EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
     return 1;
 }

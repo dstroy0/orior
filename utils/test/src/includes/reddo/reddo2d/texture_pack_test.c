@@ -65,7 +65,7 @@ static unsigned int check_page_put(void *context, unsigned int page, const Raste
         return REDDO2D_TOO_LARGE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-               .bytes = (embed_word)raster->width * raster->height * sizeof(Color));
+               .bytes = (embed_word)raster->width * raster->height * EMBED_SIZEOF(Color));
     s_raster = (Raster){.width = raster->width, .height = raster->height, .pixels = s_page};
     return REDDO2D_READ;
 }
@@ -124,7 +124,7 @@ static void kept_checked(void)
     const Reddo2dPackSettings settings = settings_of();
     images_begun();
     const unsigned int kept[4] = {2u, 0u, 7u, 3u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_images[0].kept, .src = kept, .bytes = sizeof(kept));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_images[0].kept, .src = kept, .bytes = EMBED_SIZEOF(kept));
     s_images[1] = s_images[0];
     s_images[1].covered = 0u;
     cli_check((packed(&settings, 2u) == REDDO2D_READ) && (s_images[0].left == 1u) && (s_images[0].top == 0u) &&

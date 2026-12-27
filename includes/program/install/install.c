@@ -32,7 +32,7 @@ typedef struct
 // install_said, working in `cell`
 EMBED_INLINE void install_said_with(const InstallCtx *args, InstallSaidCell *cell)
 {
-    VerbaLinea line = {cell->said, sizeof(cell->said), 0ULL};
+    VerbaLinea line = {cell->said, EMBED_SIZEOF(cell->said), 0ULL};
     command_line_message_put(&(MessageCfg){
         .id = args->message, .out = &line, .names = args->names, .values = args->values, .count = args->count});
     (void)mmgr_line_finish(&line);
@@ -42,13 +42,13 @@ EMBED_INLINE void install_said_with(const InstallCtx *args, InstallSaidCell *cel
 // a line of the account passed to the caller, the message `message` with its values in their places
 EMBED_INLINE void install_said(const InstallCtx *args)
 {
-    InstallSaidCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_machine_owner);
-    if (cell == NULL)
+    InstallSaidCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_machine_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     install_said_with(args, cell);
     g_platform_guard->buf_release(cell, g_machine_owner);
 }
@@ -119,7 +119,7 @@ EMBED_INLINE unsigned int install_left_out(const InstallCtx *args)
     {
         return cfg->program_count;
     }
-    const char *const name = args->text + (sizeof(s_no) - 1u);
+    const char *const name = args->text + (EMBED_SIZEOF(s_no) - 1u);
     unsigned int at = 0u;
     while ((at < cfg->program_count) &&
            ((cfg->programs[at].on_path == 0) ||
@@ -133,7 +133,7 @@ EMBED_INLINE unsigned int install_left_out(const InstallCtx *args)
 int install_options(const InstallCfg *args)
 {
     InstallOptions *const options = args->options;
-    memor.set(&(MemoriaCfg){.dst = options, .val = 0, .bytes = sizeof(*options)});
+    memor.set(&(MemoriaCfg){.dst = options, .val = 0, .bytes = EMBED_SIZEOF(*options)});
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const char *const given = args->words[at];
@@ -161,7 +161,7 @@ int install_options(const InstallCfg *args)
         else if (cellul.eq(&(CatenaFinitaCfg){.src = given, .other = "--checks-host", .cap = POOL_BYTES}))
         {
             // the Linux host the window's checks run on takes the next word, as user@host
-            VerbaLinea host = {options->checks_host, sizeof(options->checks_host), 0ULL};
+            VerbaLinea host = {options->checks_host, EMBED_SIZEOF(options->checks_host), 0ULL};
             if (at + 1u < args->count)
             {
                 at += 1u;
@@ -184,7 +184,7 @@ int install_options(const InstallCfg *args)
         }
         else
         {
-            VerbaLinea folder = {options->folder, sizeof(options->folder), 0ULL};
+            VerbaLinea folder = {options->folder, EMBED_SIZEOF(options->folder), 0ULL};
             mmgr_line_put(&folder, given);
             if (mmgr_line_finish(&folder) == 0ULL)
             {
@@ -205,17 +205,17 @@ unsigned int install_collision(const InstallCfg *args)
     {
         const char *const folder = args->folders[at];
         if ((folder[0] == '\0') ||
-            ((args->own != NULL) &&
+            ((args->own != EMBED_NULL) &&
              EMBED_CALL(install_same_folder, InstallCtx, .folder = folder, .other = args->own)) ||
-            ((args->into != NULL) &&
+            ((args->into != EMBED_NULL) &&
              EMBED_CALL(install_same_folder, InstallCtx, .folder = folder, .other = args->into)))
         {
             continue;
         }
-        for (unsigned int end = 0u; end < sizeof(s_program_ends) / sizeof(s_program_ends[0]); end += 1u)
+        for (unsigned int end = 0u; end < EMBED_SIZEOF(s_program_ends) / EMBED_SIZEOF(s_program_ends[0]); end += 1u)
         {
             char path[PATH_MAX_LEN];
-            VerbaLinea line = {path, sizeof(path), 0ULL};
+            VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
             mmgr_line_put(&line, folder);
             mmgr_line_ch(&line, '/');
             mmgr_line_put(&line, args->name);
@@ -243,12 +243,14 @@ EMBED_INLINE int install_own_folder(const InstallCtx *args)
 EMBED_INLINE int install_license(const InstallCtx *args)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &line, .folder = args->folder, .name = "LICENSE");
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_license, sizeof(s_license) - 1u);
+    const unsigned long long size =
+        qry_member_file_read(path, (unsigned char *)s_license, EMBED_SIZEOF(s_license) - 1u);
     // A read gives at most its room, one byte below the text's, or QRY_MEMBER_UNREAD (qry_member_file_read). The test
     // of the room never fails, and the coverage report drops it
-    if ((size != QRY_MEMBER_UNREAD) && (size != 0ULL) && (size < sizeof(s_license))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
+    if ((size != QRY_MEMBER_UNREAD) && (size != 0ULL) &&
+        (size < EMBED_SIZEOF(s_license))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         s_license[size] = '\0';
         args->cfg->say(args->cfg->context, s_license);
@@ -281,8 +283,8 @@ static void install_license_copied(const EachNameIsFolderCfg *args)
     }
     char from[PATH_MAX_LEN];
     char to[PATH_MAX_LEN];
-    VerbaLinea from_line = {from, sizeof(from), 0ULL};
-    VerbaLinea to_line = {to, sizeof(to), 0ULL};
+    VerbaLinea from_line = {from, EMBED_SIZEOF(from), 0ULL};
+    VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = ctx->folder, .name = args->name);
     EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = ctx->into, .name = args->name);
     (void)EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to);
@@ -308,9 +310,9 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         char file[64];
         char from[PATH_MAX_LEN];
         char to[PATH_MAX_LEN];
-        VerbaLinea file_line = {file, sizeof(file), 0ULL};
-        VerbaLinea from_line = {from, sizeof(from), 0ULL};
-        VerbaLinea to_line = {to, sizeof(to), 0ULL};
+        VerbaLinea file_line = {file, EMBED_SIZEOF(file), 0ULL};
+        VerbaLinea from_line = {from, EMBED_SIZEOF(from), 0ULL};
+        VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
         EMBED_CALL(install_program_file, InstallCtx, .cfg = args->cfg, .line = &file_line, .at = at);
         EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = file);
         EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = args->into, .name = file);
@@ -326,7 +328,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
                                                        .count = 1u});
                 return 0;
             }
-            if (program->absent != NULL)
+            if (program->absent != EMBED_NULL)
             {
                 EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = program->absent);
             }
@@ -358,16 +360,16 @@ EMBED_INLINE int install_copied(InstallCtx *args)
     }
     char from[PATH_MAX_LEN];
     char to[PATH_MAX_LEN];
-    VerbaLinea from_line = {from, sizeof(from), 0ULL};
-    VerbaLinea to_line = {to, sizeof(to), 0ULL};
+    VerbaLinea from_line = {from, EMBED_SIZEOF(from), 0ULL};
+    VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = "LICENSE");
     EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = args->into, .name = "LICENSE");
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
     {
         (void)EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to);
     }
-    VerbaLinea texts_from = {from, sizeof(from), 0ULL};
-    VerbaLinea texts_to = {to, sizeof(to), 0ULL};
+    VerbaLinea texts_from = {from, EMBED_SIZEOF(from), 0ULL};
+    VerbaLinea texts_to = {to, EMBED_SIZEOF(to), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &texts_from, .folder = args->folder, .name = "LICENSES");
     EMBED_CALL(install_joined, InstallCtx, .line = &texts_to, .folder = args->into, .name = "LICENSES");
     if (EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = from) &&
@@ -384,7 +386,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
 // the folder that they answer from goes on the PATH where it is not on it
 EMBED_INLINE int install_placed(InstallCtx *args)
 {
-    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const char (*folders)[PATH_MAX_LEN] = EMBED_NULL;
     const unsigned int count = toolchains_find_path(&folders);
     int whole = 1;
     for (unsigned int at = 0u; whole && (at < args->cfg->program_count); at += 1u)
@@ -411,7 +413,7 @@ EMBED_INLINE int install_placed(InstallCtx *args)
     if (whole && args->placed)
     {
         char answers[PATH_MAX_LEN];
-        VerbaLinea answers_line = {answers, sizeof(answers), 0ULL};
+        VerbaLinea answers_line = {answers, EMBED_SIZEOF(answers), 0ULL};
         EMBED_CALL(install_system.answers, InstallCtx, .line = &answers_line, .folder = args->folder,
                    .into = args->into);
         int on_path = 0;
@@ -422,7 +424,7 @@ EMBED_INLINE int install_placed(InstallCtx *args)
         if (!on_path)
         {
             char folder[PATH_MAX_LEN];
-            memor.cpy(&(MemoriaCfg){.dst = folder, .src = answers, .bytes = sizeof(folder)});
+            memor.cpy(&(MemoriaCfg){.dst = folder, .src = answers, .bytes = EMBED_SIZEOF(folder)});
             whole = EMBED_CALL(toolchains_err_msg_folder.path_folder_add, ToolchainsErrMsgFolderCfg, .folder = folder,
                                .err_msg = args->cfg->err_msg);
             if (whole)
@@ -434,7 +436,7 @@ EMBED_INLINE int install_placed(InstallCtx *args)
             }
         }
     }
-    EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = NULL);
+    EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = EMBED_NULL);
     return whole;
 }
 
@@ -492,7 +494,7 @@ int install_install_run(const InstallCfg *args)
     }
     if (args->options->folder[0] != '\0')
     {
-        memor.cpy(&(MemoriaCfg){.dst = into, .src = args->options->folder, .bytes = sizeof(into)});
+        memor.cpy(&(MemoriaCfg){.dst = into, .src = args->options->folder, .bytes = EMBED_SIZEOF(into)});
     }
     else if (!EMBED_CALL(install_system.default_found, InstallCfg, .folder_out = into))
     {
@@ -500,7 +502,7 @@ int install_install_run(const InstallCfg *args)
         return 0;
     }
     char home[PATH_MAX_LEN];
-    VerbaLinea home_line = {home, sizeof(home), 0ULL};
+    VerbaLinea home_line = {home, EMBED_SIZEOF(home), 0ULL};
     EMBED_CALL(install_system.home, InstallCtx, .line = &home_line);
     EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.installed-into",
                .names = (const char *const[]){"folder"}, .values = (const char *const[]){into}, .count = 1u);
@@ -508,7 +510,7 @@ int install_install_run(const InstallCfg *args)
     {
         return 0;
     }
-    VerbaLinea record = {s_record, sizeof(s_record), 0ULL};
+    VerbaLinea record = {s_record, EMBED_SIZEOF(s_record), 0ULL};
     EMBED_CALL(install_recorded, InstallCtx, .record = &record, .text = "into", .other = into);
     ctx.record = &record;
     // the links are under the reader's home; the shims under the install folder, which `into` names
@@ -523,7 +525,7 @@ int install_install_run(const InstallCfg *args)
         return 0;
     }
     char path[PATH_MAX_LEN];
-    VerbaLinea path_line = {path, sizeof(path), 0ULL};
+    VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &path_line, .folder = into, .name = INSTALL_RECORD);
     const unsigned long long size = mmgr_line_finish(&record);
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = s_record,
@@ -543,10 +545,12 @@ int install_install_run(const InstallCfg *args)
 // the record read from `path` into s_record: its size, or 0 where there is none
 EMBED_INLINE unsigned long long install_record_read(const InstallCtx *args)
 {
-    const unsigned long long size = qry_member_file_read(args->path, (unsigned char *)s_record, sizeof(s_record) - 1u);
+    const unsigned long long size =
+        qry_member_file_read(args->path, (unsigned char *)s_record, EMBED_SIZEOF(s_record) - 1u);
     // A read gives at most its room, one byte below the record's, or QRY_MEMBER_UNREAD (qry_member_file_read). The test
     // of the room never passes, and the coverage report drops it
-    if ((size == QRY_MEMBER_UNREAD) || (size == 0ULL) || (size >= sizeof(s_record))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
+    if ((size == QRY_MEMBER_UNREAD) || (size == 0ULL) ||
+        (size >= EMBED_SIZEOF(s_record))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         return 0ULL;
     }
@@ -565,13 +569,13 @@ int uninstall_run(const InstallCfg *args)
     {
         return 0;
     }
-    VerbaLinea path_line = {path, sizeof(path), 0ULL};
+    VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &path_line, .folder = own, .name = INSTALL_RECORD);
     unsigned long long size = EMBED_CALL(install_record_read, InstallCtx, .path = path);
     if (size == 0ULL)
     {
         (void)EMBED_CALL(install_system.default_found, InstallCfg, .folder_out = into);
-        VerbaLinea again = {path, sizeof(path), 0ULL};
+        VerbaLinea again = {path, EMBED_SIZEOF(path), 0ULL};
         EMBED_CALL(install_joined, InstallCtx, .line = &again, .folder = into, .name = INSTALL_RECORD);
         size = EMBED_CALL(install_record_read, InstallCtx, .path = path);
     }
@@ -598,7 +602,7 @@ int uninstall_run(const InstallCfg *args)
             const char *const value = s_record + tab + 1ULL;
             if (cellul.eq(&(CatenaFinitaCfg){.src = from, .other = "into", .cap = POOL_BYTES}))
             {
-                VerbaLinea into_line = {into, sizeof(into), 0ULL};
+                VerbaLinea into_line = {into, EMBED_SIZEOF(into), 0ULL};
                 mmgr_line_put(&into_line, value);
                 (void)mmgr_line_finish(&into_line);
             }
@@ -619,7 +623,7 @@ int uninstall_run(const InstallCfg *args)
             else if (cellul.eq(&(CatenaFinitaCfg){.src = from, .other = "path", .cap = POOL_BYTES}))
             {
                 char folder[PATH_MAX_LEN];
-                VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+                VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
                 mmgr_line_put(&folder_line, value);
                 (void)mmgr_line_finish(&folder_line);
                 (void)EMBED_CALL(toolchains_err_msg_folder.path_folder_remove, ToolchainsErrMsgFolderCfg,
@@ -636,7 +640,7 @@ int uninstall_run(const InstallCfg *args)
         return 0;
     }
     char question[PATH_MAX_LEN + 64u];
-    VerbaLinea question_line = {question, sizeof(question), 0ULL};
+    VerbaLinea question_line = {question, EMBED_SIZEOF(question), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "install.ask-remove-folder",
                                            .out = &question_line,
                                            .names = (const char *const[]){"folder"},
@@ -676,7 +680,7 @@ int uninstall_run(const InstallCfg *args)
     {
         return 1;
     }
-    VerbaLinea files_line = {question, sizeof(question), 0ULL};
+    VerbaLinea files_line = {question, EMBED_SIZEOF(question), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "install.remove-folder-question",
                                            .out = &files_line,
                                            .names = (const char *const[]){"folder"},

@@ -40,11 +40,11 @@ PLATFORM_DEVICE_JOB_KERNEL(JOB_TEST_THREADS, job_test_kernel, const unsigned int
     {
         // Explicit cast takes the address of the cell as its words
         s_squares = (unsigned long long *)platform_device_cell_taken(
-            (unsigned long long)JOB_TEST_VALUES * sizeof(unsigned long long), platform_place_g_engine_owner, 1);
-        answer->taken = (unsigned int)(s_squares != NULL);
+            (unsigned long long)JOB_TEST_VALUES * EMBED_SIZEOF(unsigned long long), platform_place_g_engine_owner, 1);
+        answer->taken = (unsigned int)(s_squares != EMBED_NULL);
     }
     grid.sync();
-    if (s_squares == NULL)
+    if (s_squares == EMBED_NULL)
     {
         return;
     }
@@ -70,7 +70,7 @@ PLATFORM_DEVICE_JOB_KERNEL(JOB_TEST_THREADS, job_test_kernel, const unsigned int
         {
             void *const second = platform_device_cell_taken(64ULL, platform_place_g_engine_owner, 1);
             answer->decided = 1u;
-            answer->taken = answer->taken & (unsigned int)(second != NULL);
+            answer->taken = answer->taken & (unsigned int)(second != EMBED_NULL);
             platform_device_cell_released(second, platform_place_g_engine_owner);
         }
         platform_device_cell_released(s_squares, platform_place_g_engine_owner);
@@ -97,10 +97,10 @@ int program_main(int argc, char **argv)
         return 1;
     }
     // the values on the host, and the answer the host expects of them
-    unsigned int *const values = (unsigned int *)platform_cell_taken(
-        (unsigned long long)JOB_TEST_VALUES * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    if (values == NULL)
+    unsigned int *const values =
+        (unsigned int *)platform_cell_taken((unsigned long long)JOB_TEST_VALUES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (values == EMBED_NULL)
     {
         return 1;
     }
@@ -112,11 +112,12 @@ int program_main(int argc, char **argv)
         sum += (unsigned long long)values[at] * (unsigned long long)values[at];
         odd += ((unsigned long long)values[at] * (unsigned long long)values[at]) & 1ULL;
     }
-    void *device_values = NULL;
-    void *device_answer = NULL;
-    const int crossed = tessera_job_crossed_in(values, (unsigned long long)JOB_TEST_VALUES * sizeof(unsigned int),
-                                               platform_place_g_engine_owner, &device_values) &&
-                        tessera_job_cell_taken(sizeof(JobTestAnswer), platform_place_g_engine_owner, &device_answer);
+    void *device_values = EMBED_NULL;
+    void *device_answer = EMBED_NULL;
+    const int crossed =
+        tessera_job_crossed_in(values, (unsigned long long)JOB_TEST_VALUES * EMBED_SIZEOF(unsigned int),
+                               platform_place_g_engine_owner, &device_values) &&
+        tessera_job_cell_taken(EMBED_SIZEOF(JobTestAnswer), platform_place_g_engine_owner, &device_answer);
     unsigned int failed = job_test_check(crossed, "the values and the empty answer cross in");
     const int ran = crossed && platform_device_job_ran(JOB_TEST_THREADS, [&](unsigned int blocks) {
                         PLATFORM_DEVICE_LAUNCH(job_test_kernel, blocks, JOB_TEST_THREADS, 0u,
@@ -124,7 +125,7 @@ int program_main(int argc, char **argv)
                     });
     failed += job_test_check(ran, "the job runs as one cooperative launch");
     JobTestAnswer answer = {0ULL, 0ULL, 0u, 0u};
-    failed += job_test_check(ran && tessera_job_crossed_out(&answer, device_answer, sizeof(answer)),
+    failed += job_test_check(ran && tessera_job_crossed_out(&answer, device_answer, EMBED_SIZEOF(answer)),
                              "the answer crosses out");
     tessera_job_given(device_answer, platform_place_g_engine_owner);
     tessera_job_given(device_values, platform_place_g_engine_owner);

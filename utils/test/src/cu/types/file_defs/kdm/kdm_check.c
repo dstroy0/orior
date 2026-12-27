@@ -41,7 +41,7 @@ static const char *line_of(KfileLines *file, unsigned int at)
     static KfileLinesWalk s_walk;
     const char *const line = kfile_lines_line(file, &s_walk, at);
     kfile_lines_walk_end(&s_walk);
-    return (line != NULL) ? line : "";
+    return (line != EMBED_NULL) ? line : "";
 }
 
 static void check_that(int passed, const char *what)
@@ -64,8 +64,8 @@ static void check_that(int passed, const char *what)
 static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 static char s_before_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 
-// `file`'s lines from `from` joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where
-// they did not fit
+// `file`'s lines from `from` joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or EMBED_NULL
+// where they did not fit
 static const char *joined(KdmFile *file, unsigned int from, char *bytes, embed_word room)
 {
     embed_word written = 0u;
@@ -77,7 +77,7 @@ static const char *joined(KdmFile *file, unsigned int from, char *bytes, embed_w
     }
     if (!verba_finis.ok(&(VerbaFinisCfg){.cap = room, .at = written}))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     verba_finis.finish(&(VerbaFinisCfg){.out = bytes, .cap = room, .at = written});
     return bytes;
@@ -132,7 +132,7 @@ int program_main(int count, char **words)
     }
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/kdm_check.kdm");
         (void)mmgr_line_finish(&buffer_line);
@@ -193,10 +193,10 @@ int program_main(int count, char **words)
     const Who wrote = WHO_HERE;
     check_that(kdm_section_written_by(&s_file, "part", section, 4u, wrote), "the section is written again");
     char code[WHO_CODE_CHARACTERS + 1u];
-    who_code(wrote, code, sizeof(code));
+    who_code(wrote, code, EMBED_SIZEOF(code));
     char expected[2048];
     {
-        VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea expected_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&expected_line, "kdm part\nwho ");
         mmgr_line_put(&expected_line, code);
         mmgr_line_put(&expected_line, "\n"
@@ -207,9 +207,10 @@ int program_main(int count, char **words)
                                       "who -\n" KDM_CHECK_TAIL);
         (void)mmgr_line_finish(&expected_line);
     }
-    const char *text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    const char *text = joined(&s_file, 0u, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "the section goes after a who line of the code that wrote it, and the tail is as it was, the who in "
                "force over it, none, written again before it");
     Who there;
@@ -219,9 +220,9 @@ int program_main(int count, char **words)
 
     const Who again = WHO_HERE;
     check_that(kdm_section_written_by(&s_file, "part", section, 4u, again), "the section is written again once more");
-    who_code(again, code, sizeof(code));
+    who_code(again, code, EMBED_SIZEOF(code));
     {
-        VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea expected_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&expected_line, "kdm part\nwho ");
         mmgr_line_put(&expected_line, code);
         mmgr_line_put(&expected_line, "\n"
@@ -232,25 +233,26 @@ int program_main(int count, char **words)
                                       "who -\n" KDM_CHECK_TAIL);
         (void)mmgr_line_finish(&expected_line);
     }
-    text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    text = joined(&s_file, 0u, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "and the who line before the tail is retained as the tail's own, not written twice");
 
     const char *const comment[1] = {"# the pipes"};
     const char *const pipes[1] = {"pipe IADD3 IADD3 8 1"};
     const Who piped = WHO_HERE;
     check_that(kdm_pipes_replaced_by(&s_file, comment, 1u, pipes, 1u, piped), "the pipes are replaced");
-    who_code(piped, code, sizeof(code));
+    who_code(piped, code, EMBED_SIZEOF(code));
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, ")__krs__\nwho ");
         mmgr_line_put(&buffer_line, code);
         mmgr_line_put(&buffer_line, "\n\n# the pipes\npipe IADD3 IADD3 8 1\n");
         (void)mmgr_line_finish(&buffer_line);
     }
-    text = joined(&s_file, s_file.lines - 5u, s_text_bytes, sizeof(s_text_bytes));
-    check_that((text != NULL) &&
+    text = joined(&s_file, s_file.lines - 5u, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
+    check_that((text != EMBED_NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = expected, .ci = EMBED_FALSE)) &&
                    (s_file.lines == 18u),
@@ -282,23 +284,25 @@ int program_main(int count, char **words)
     const char *const changed[4] = {"kdm part", "# a comment", "add\t1\tadd(w0, w1)\t2/1\t3",
                                     "sub\t1\tsub(w0, w1)\t-\t0"};
     check_that(kfile_lines_written_by(&s_file, 1u, changed, 4u, whole), "a file is written again with a line changed");
-    who_code(whole, code, sizeof(code));
+    who_code(whole, code, EMBED_SIZEOF(code));
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, "kdm part\n# a comment\nwho ");
         mmgr_line_put(&buffer_line, code);
         mmgr_line_put(&buffer_line, "\nadd\t1\tadd(w0, w1)\t2/1\t3\nwho -\nsub\t1\tsub(w0, w1)\t-\t0\n");
         (void)mmgr_line_finish(&buffer_line);
     }
-    text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    text = joined(&s_file, 0u, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "the changed line goes under a who line of the writer's, and the line after it retains none, as before");
     const Who later_whole = WHO_HERE;
     check_that(kfile_lines_written_by(&s_file, 1u, changed, 4u, later_whole), "and is written again by another");
-    text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    text = joined(&s_file, 0u, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "the line it contained retains the who that wrote it, not the later writer's");
     kdm_free(&s_file);
 
@@ -307,14 +311,14 @@ int program_main(int count, char **words)
     // file names
     char put_path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(put_path, sizeof(put_path));
+        VerbaLinea buffer_line = mmgr_line_over(put_path, EMBED_SIZEOF(put_path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/kdm_check_put.kdm");
         (void)mmgr_line_finish(&buffer_line);
     }
     char put_text[1200];
     {
-        VerbaLinea buffer_line = mmgr_line_over(put_text, sizeof(put_text));
+        VerbaLinea buffer_line = mmgr_line_over(put_text, EMBED_SIZEOF(put_text));
         mmgr_line_put(&buffer_line, "kdm put\n# ");
         mmgr_line_put(&buffer_line, qry_member_path());
         mmgr_line_put(&buffer_line, "\n");
@@ -324,7 +328,7 @@ int program_main(int count, char **words)
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a file is passed to the run");
-    const unsigned char *put_bytes = NULL;
+    const unsigned char *put_bytes = EMBED_NULL;
     unsigned long long put_size = 0ULL;
     check_that(qry_member_file_blob(put_path, &put_bytes, &put_size) &&
                    (put_size ==
@@ -335,10 +339,10 @@ int program_main(int count, char **words)
     unsigned long long disk_size = 0ULL;
     const unsigned char *const disk_bytes = platform_file_mapped(put_path, &disk_size);
     const int on_disk =
-        (disk_bytes != NULL) &&
+        (disk_bytes != EMBED_NULL) &&
         (disk_size == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = disk_bytes, .other = put_text, .bytes = (embed_word)disk_size) == 0);
-    if (disk_bytes != NULL)
+    if (disk_bytes != EMBED_NULL)
     {
         platform_file_unmapped(disk_bytes, disk_size);
     }
@@ -348,7 +352,7 @@ int program_main(int count, char **words)
     // stream, and no record of the plain name holds a blob of the file
     char paged_path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(paged_path, sizeof(paged_path));
+        VerbaLinea buffer_line = mmgr_line_over(paged_path, EMBED_SIZEOF(paged_path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/kdm_check_paged.kdm");
         (void)mmgr_line_finish(&buffer_line);
@@ -359,17 +363,17 @@ int program_main(int count, char **words)
     kdm_free(&s_file);
     char paged_name[QRY_NAME_MAX_LEN + 1u];
     char paged_marked[QRY_NAME_MAX_LEN + 2u];
-    const int paged_named = qry_member_file_name(paged_path, paged_name, sizeof(paged_name));
+    const int paged_named = qry_member_file_name(paged_path, paged_name, EMBED_SIZEOF(paged_name));
     {
-        VerbaLinea buffer_line = mmgr_line_over(paged_marked, sizeof(paged_marked));
+        VerbaLinea buffer_line = mmgr_line_over(paged_marked, EMBED_SIZEOF(paged_marked));
         mmgr_line_ch(&buffer_line, '@');
         mmgr_line_put(&buffer_line, paged_name);
         (void)mmgr_line_finish(&buffer_line);
     }
-    const QryRecord *paged_record = NULL;
-    check_that(paged_named && qry_member_latest(paged_marked, &paged_record, NULL),
+    const QryRecord *paged_record = EMBED_NULL;
+    check_that(paged_named && qry_member_latest(paged_marked, &paged_record, EMBED_NULL),
                "and the run holds a record `@<name>` that names its stream");
-    check_that(paged_named && !qry_member_latest(paged_name, &paged_record, NULL),
+    check_that(paged_named && !qry_member_latest(paged_name, &paged_record, EMBED_NULL),
                "and no record of the plain name holds a blob of it");
     check_that(kdm_read(&s_file, paged_path) && (s_file.lines == 2u) &&
                    EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line_of(&s_file, 1u),
@@ -383,10 +387,10 @@ int program_main(int count, char **words)
         check_that(kdm_read(&s_file, words[2]) && (s_file.lines != 0u), "a part's .kdm reads");
         // read once from the disk, the file is the run's: every read of it after is from memory
         char part_name[QRY_NAME_MAX_LEN + 1u];
-        const unsigned char *part_bytes = NULL;
+        const unsigned char *part_bytes = EMBED_NULL;
         unsigned long long part_size = 0ULL;
-        check_that(qry_member_file_name(words[2], part_name, sizeof(part_name)) &&
-                       qry_member_blob(part_name, &part_bytes, &part_size, NULL) && (part_size != 0ULL),
+        check_that(qry_member_file_name(words[2], part_name, EMBED_SIZEOF(part_name)) &&
+                       qry_member_blob(part_name, &part_bytes, &part_size, EMBED_NULL) && (part_size != 0ULL),
                    "and once read from the disk, the run stores it, and reads it from memory after");
 #if defined(_WIN32)
         // On Windows, a path parts at `\` as it does at `/`. The part's path with `\` in place of each `/` names the
@@ -397,7 +401,7 @@ int program_main(int count, char **words)
         {
             const embed_word part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/");
-            if ((back_at + part + 1u) >= sizeof(back))
+            if ((back_at + part + 1u) >= EMBED_SIZEOF(back))
             {
                 back_at = 0u;
                 break;
@@ -414,12 +418,12 @@ int program_main(int count, char **words)
             walk += 1;
         }
         char back_name[QRY_NAME_MAX_LEN + 1u];
-        check_that((back_at != 0u) && qry_member_file_name(back, back_name, sizeof(back_name)) &&
+        check_that((back_at != 0u) && qry_member_file_name(back, back_name, EMBED_SIZEOF(back_name)) &&
                        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = back_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = part_name, .ci = EMBED_FALSE),
                    "and its path with `\\` in place of each `/` names the same file in the run");
 #endif
-        const char *const before = joined(&s_file, 0u, s_before_bytes, sizeof(s_before_bytes));
+        const char *const before = joined(&s_file, 0u, s_before_bytes, EMBED_SIZEOF(s_before_bytes));
         const unsigned int lines = s_file.lines;
         const unsigned int tail = kdm_tail_at(&s_file);
         // the section's lines, each after the first to the tail, copied out of the file before the write
@@ -428,35 +432,37 @@ int program_main(int count, char **words)
         unsigned int section_lines = 0u;
         for (unsigned int at = 1u; at < tail; at += 1u)
         {
-            copied = verba_textus.put(&(VerbaTextusCfg){
-                .out = s_copied_bytes, .cap = sizeof(s_copied_bytes), .at = copied, .text = line_of(&s_file, at)});
-            copied = verba_littera.ch(
-                &(VerbaLitteraCfg){.out = s_copied_bytes, .cap = sizeof(s_copied_bytes), .at = copied, .ch = '\n'});
+            copied = verba_textus.put(&(VerbaTextusCfg){.out = s_copied_bytes,
+                                                        .cap = EMBED_SIZEOF(s_copied_bytes),
+                                                        .at = copied,
+                                                        .text = line_of(&s_file, at)});
+            copied = verba_littera.ch(&(VerbaLitteraCfg){
+                .out = s_copied_bytes, .cap = EMBED_SIZEOF(s_copied_bytes), .at = copied, .ch = '\n'});
             section_lines += 1u;
         }
-        const char **cut = NULL;
+        const char **cut = EMBED_NULL;
         unsigned int cuts = 0u;
         const Who part = WHO_HERE;
-        const int written = verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_copied_bytes), .at = copied}) &&
+        const int written = verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_copied_bytes), .at = copied}) &&
                             kfile_lines_cut(s_copied_bytes, copied, &cut, &cuts) && (cuts == section_lines) &&
                             kdm_section_written_by(&s_file, "", cut, cuts, part);
-        who_code(part, code, sizeof(code));
-        const char *const after = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
+        who_code(part, code, EMBED_SIZEOF(code));
+        const char *const after = joined(&s_file, 0u, s_text_bytes, EMBED_SIZEOF(s_text_bytes));
         char head[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(head, sizeof(head));
+            VerbaLinea buffer_line = mmgr_line_over(head, EMBED_SIZEOF(head));
             mmgr_line_put(&buffer_line, "who ");
             mmgr_line_put(&buffer_line, code);
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
-        const embed_word first_line = (before != NULL)
+        const embed_word first_line = (before != EMBED_NULL)
                                           ? (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = before,
                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n") +
                                              1u)
                                           : 0u;
         const int same =
-            written && (after != NULL) && (before != NULL) &&
+            written && (after != EMBED_NULL) && (before != EMBED_NULL) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = after, .other = before, .bytes = first_line) == 0) &&
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = after + first_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = head, .ci = EMBED_FALSE)) &&

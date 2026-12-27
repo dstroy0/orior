@@ -186,7 +186,7 @@ static void inotify_walk_each(const EachNameIsFolderCfg *args)
     const char *name = args->name;
     InotifyWalk *const walk = (InotifyWalk *)args->context;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, walk->path);
     mmgr_line_put(&line, (walk->path[0] != '\0') ? "/" : "");
     mmgr_line_put(&line, name);
@@ -215,9 +215,9 @@ static void inotify_walk_each(const EachNameIsFolderCfg *args)
 EMBED_INLINE void inotify_walk(const PosixWatchCtx *args)
 {
     InotifyWalk walk = {g_platform_guard->temporary_buf_alloc(
-                            (unsigned long long)INOTIFY_FOLDERS * sizeof(unsigned int), g_watch_folders_owner),
-                        0u, 0u, NULL, args->reported};
-    if (walk.pending == NULL)
+                            (unsigned long long)INOTIFY_FOLDERS * EMBED_SIZEOF(unsigned int), g_watch_folders_owner),
+                        0u, 0u, EMBED_NULL, args->reported};
+    if (walk.pending == EMBED_NULL)
     {
         return;
     }
@@ -254,7 +254,7 @@ static int inotify_open(void)
         return 0;
     }
     memor.set(&(MemoriaCfg){
-        .dst = s_watch.folder, .val = 0, .bytes = (embed_word)s_watch.folder_max * sizeof(InotifyFolder)});
+        .dst = s_watch.folder, .val = 0, .bytes = (embed_word)s_watch.folder_max * EMBED_SIZEOF(InotifyFolder)});
     s_watch.names_used = 1u;
     s_watch.names[0] = '\0';
     s_watch.refused = 0;
@@ -279,12 +279,13 @@ static void inotify_alloc_off(const PosixWatchCtx *args)
     {
         const InotifyFolder *const one = &s_watch.folder[at];
         if (!one->used || (one->parent != args->parent) ||
-            ((args->name != NULL) && !cellul.eq(&(CatenaFinitaCfg){
-                                         .src = s_watch.names + one->name, .other = args->name, .cap = NAME_MAX_LEN})))
+            ((args->name != EMBED_NULL) &&
+             !cellul.eq(
+                 &(CatenaFinitaCfg){.src = s_watch.names + one->name, .other = args->name, .cap = NAME_MAX_LEN})))
         {
             continue;
         }
-        EMBED_CALL(inotify_alloc_off, PosixWatchCtx, .parent = at, .name = NULL);
+        EMBED_CALL(inotify_alloc_off, PosixWatchCtx, .parent = at, .name = EMBED_NULL);
         // a number in the table came from the system, and it is an int there
         (void)kernel_inotify_rm_watch(s_watch.inotify, (int)at);
         s_watch.folder[at].used = 0;
@@ -313,7 +314,7 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
     char folder[PATH_MAX_LEN];
     EMBED_CALL(inotify_path, PosixWatchCtx, .at = at, .path_out = folder);
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, (folder[0] != '\0') ? "/" : "");
     mmgr_line_put(&line, args->record->name);
@@ -362,14 +363,14 @@ static void inotify_read(void *context)
         going = (kernel_poll(waits, 2u, -1) >= 0) || (kernel_error_last() == KERNEL_EINTR);
         going = going && ((waits[1].revents & KERNEL_POLLIN) == 0);
         const long written = (going && ((waits[0].revents & KERNEL_POLLIN) != 0))
-                                 ? kernel_read(s_watch.inotify, s_answer, sizeof(s_answer))
+                                 ? kernel_read(s_watch.inotify, s_answer, EMBED_SIZEOF(s_answer))
                                  : 0;
         for (long at = 0; at < written;)
         {
             // the system positions each record on its own alignment, which the answer's capacity starts on
             const KernelNotice *const record = (const KernelNotice *)(const void *)(s_answer + at);
             EMBED_CALL(inotify_record_emit, PosixWatchCtx, .record = record);
-            at += (long)(sizeof(*record) + record->len);
+            at += (long)(EMBED_SIZEOF(*record) + record->len);
         }
         if (going && s_watch.refused)
         {
@@ -417,30 +418,30 @@ int command_line_watch_system_start(const RootContextCtx *args)
     s_watch.folder_max = INOTIFY_FOLDERS;
     s_watch.folder = s_folders;
     s_watch.names = s_names;
-    memor.set(&(MemoriaCfg){.dst = s_folders, .val = 0, .bytes = sizeof(s_folders)});
+    memor.set(&(MemoriaCfg){.dst = s_folders, .val = 0, .bytes = EMBED_SIZEOF(s_folders)});
     s_watch.emit = emit;
     s_watch.context = context;
     s_watch.inotify = -1;
     s_watch.stopped = kernel_eventfd(0u, KERNEL_EFD_CLOEXEC);
-    if ((s_watch.folder == NULL) || (s_watch.names == NULL) || (s_watch.stopped < 0) || !inotify_open())
+    if ((s_watch.folder == EMBED_NULL) || (s_watch.names == EMBED_NULL) || (s_watch.stopped < 0) || !inotify_open())
     {
         if (s_watch.stopped >= 0)
         {
             (void)kernel_close(s_watch.stopped);
         }
-        s_watch.folder = NULL;
-        s_watch.names = NULL;
+        s_watch.folder = EMBED_NULL;
+        s_watch.names = EMBED_NULL;
         return 0;
     }
     InotifyJobFlag ended = {0};
     job_ring_run(&s_watch_jobs, inotify_ended_set_job, &ended);
-    s_watch.thread = (Thread){inotify_read, NULL};
+    s_watch.thread = (Thread){inotify_read, EMBED_NULL};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_watch.thread))
     {
         (void)kernel_close(s_watch.inotify);
         (void)kernel_close(s_watch.stopped);
-        s_watch.folder = NULL;
-        s_watch.names = NULL;
+        s_watch.folder = EMBED_NULL;
+        s_watch.names = EMBED_NULL;
         return 0;
     }
     s_watch.running = 1;
@@ -454,7 +455,7 @@ void watch_system_stop(void)
         return;
     }
     const unsigned long long one = 1ULL;
-    (void)kernel_write(s_watch.stopped, &one, sizeof(one));
+    (void)kernel_write(s_watch.stopped, &one, EMBED_SIZEOF(one));
     // the call reads the wake before the test. Thus an end that comes between the two ends the wait at once
     InotifyJobFlag ended = {0};
     for (;;)
@@ -467,8 +468,8 @@ void watch_system_stop(void)
         }
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_watch.wake, .seen = wake_seen);
     }
-    s_watch.folder = NULL;
-    s_watch.names = NULL;
+    s_watch.folder = EMBED_NULL;
+    s_watch.names = EMBED_NULL;
     s_watch.running = 0;
 }
 #endif

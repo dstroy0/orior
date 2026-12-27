@@ -17,15 +17,15 @@ static int hdf5_chunk_grid(Hdf5Gather *gather)
         down[axis - 1u] = down[axis] * gather->range[axis];
     }
     Hdf5Fixed fixed;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fixed, .bytes = sizeof(fixed), .val = 0);
-    fixed.prefix = NULL;
-    fixed.page = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &fixed, .bytes = EMBED_SIZEOF(fixed), .val = 0);
+    fixed.prefix = EMBED_NULL;
+    fixed.page = EMBED_NULL;
     int ok = (object->chunk_index != HDF5_INDEX_FIXED) || hdf5_fixed_open(file, object, gather, &fixed);
     const unsigned long long start = gather->first / object->chunk[0u];
     const unsigned long long stop =
         (gather->end / object->chunk[0u]) + (((gather->end % object->chunk[0u]) != 0ULL) ? 1ULL : 0ULL);
     unsigned long long scaled[ENGINE_ARRAY_RANK];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scaled, .bytes = sizeof(scaled), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scaled, .bytes = EMBED_SIZEOF(scaled), .val = 0);
     scaled[0u] = start;
     int more = ok && (start < stop);
     for (unsigned int axis = 1u; axis < rank; axis += 1u)
@@ -97,9 +97,9 @@ static int hdf5_request_check(Hdf5File *file, const Hdf5Object *object, const En
 {
     const EngineArrayExtent *const extent = request->extent;
     int matches =
-        (extent == NULL) || ((extent->rank == object->rank) && (extent->element_bytes == object->element_bytes) &&
-                             (extent->element_type == object->element_type));
-    for (unsigned int axis = 0u; matches && (extent != NULL) && (axis < object->rank); axis += 1u)
+        (extent == EMBED_NULL) || ((extent->rank == object->rank) && (extent->element_bytes == object->element_bytes) &&
+                                   (extent->element_type == object->element_type));
+    for (unsigned int axis = 0u; matches && (extent != EMBED_NULL) && (axis < object->rank); axis += 1u)
     {
         matches = (extent->sizes[axis] == object->extent[axis]);
     }
@@ -120,7 +120,7 @@ static int hdf5_request_check(Hdf5File *file, const Hdf5Object *object, const En
     }
     const unsigned long long total = rows * row;
     if (((unsigned long long)(embed_word)total != total) || (total > request->out_capacity) ||
-        ((total > 0ULL) && (request->out == NULL)))
+        ((total > 0ULL) && (request->out == EMBED_NULL)))
     {
         return hdf5_error(file, "an output buffer too small for the rows requested");
     }
@@ -164,7 +164,7 @@ static long long hdf5_gather(Hdf5File *file, const Hdf5Object *object, const Eng
         return 0LL;
     }
     Hdf5Gather gather;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &gather, .bytes = sizeof(gather), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &gather, .bytes = EMBED_SIZEOF(gather), .val = 0);
     gather.file = file;
     gather.object = object;
     gather.first = request->first;
@@ -219,7 +219,7 @@ static long long hdf5_gather(Hdf5File *file, const Hdf5Object *object, const Eng
 
 long hdf5_describe(const EngineDescribeRequest *request)
 {
-    if ((request == NULL) || (request->extent == NULL))
+    if ((request == EMBED_NULL) || (request->extent == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -232,8 +232,8 @@ long hdf5_describe(const EngineDescribeRequest *request)
     }
     Hdf5File file;
     Hdf5Object object;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &object, .bytes = sizeof(object), .val = 0);
-    object.compact = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &object, .bytes = EMBED_SIZEOF(object), .val = 0);
+    object.compact = EMBED_NULL;
     unsigned long long address = 0ULL;
     int ok = hdf5_open(&file, request->path, request->tools);
     ok = ok && hdf5_locate(&file, request->member, &address);
@@ -242,7 +242,7 @@ long hdf5_describe(const EngineDescribeRequest *request)
     if (ok)
     {
         EngineArrayExtent *const extent = request->extent;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = sizeof(*extent), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = EMBED_SIZEOF(*extent), .val = 0);
         extent->rank = object.rank;
         for (unsigned int axis = 0u; axis < object.rank; axis += 1u)
         {
@@ -263,7 +263,7 @@ long hdf5_describe(const EngineDescribeRequest *request)
 
 long long hdf5_read(const EngineArrayRead *request)
 {
-    if (request == NULL)
+    if (request == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -276,8 +276,8 @@ long long hdf5_read(const EngineArrayRead *request)
     }
     Hdf5File file;
     Hdf5Object object;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &object, .bytes = sizeof(object), .val = 0);
-    object.compact = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &object, .bytes = EMBED_SIZEOF(object), .val = 0);
+    object.compact = EMBED_NULL;
     unsigned long long address = 0ULL;
     unsigned long long bytes = 0ULL;
     int ok = hdf5_open(&file, request->path, request->tools);

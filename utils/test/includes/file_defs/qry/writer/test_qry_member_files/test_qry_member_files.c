@@ -30,7 +30,7 @@ static int leaf_passed(void *context, const unsigned char *leaf, unsigned long l
 static void root_of(const char *text, unsigned char *root)
 {
     unsigned char trailer[KSG_TRAILER_BYTES];
-    TEST_ASSERT_TRUE(ksg_seal_begun(&s_seal, leaf_passed, NULL));
+    TEST_ASSERT_TRUE(ksg_seal_begun(&s_seal, leaf_passed, EMBED_NULL));
     TEST_ASSERT_TRUE(ksg_seal_bytes(&s_seal, text, CLI_UNITY_LENGTH(text)));
     TEST_ASSERT_TRUE(ksg_seal_ended(&s_seal, root, trailer));
 }
@@ -38,7 +38,7 @@ static void root_of(const char *text, unsigned char *root)
 // the file at `path` holds exactly `text`
 static void assert_file(const char *path, const char *text)
 {
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_read, sizeof(s_read));
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     CLI_TEST_ASSERT_TEXT(text, s_read, size);
 }
@@ -47,11 +47,11 @@ static void assert_file(const char *path, const char *text)
 static int seal_holds_root_of(const char *path, const char *text)
 {
     char sealed[PATH_MAX_LEN];
-    VerbaLinea line = {sealed, sizeof(sealed), 0ULL};
+    VerbaLinea line = {sealed, EMBED_SIZEOF(sealed), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, KSG_SUFFIX);
     (void)mmgr_line_finish(&line);
-    const unsigned long long size = qry_member_file_read(sealed, (unsigned char *)s_read, sizeof(s_read));
+    const unsigned long long size = qry_member_file_read(sealed, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(KSG_SIGNUM_BYTES, size);
     unsigned char root[KSG_SIGNUM_BYTES];
@@ -66,8 +66,8 @@ void setUp(void)
     cli_unity_folder("file_writing", s_root);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "rel.gsm", .joined = s_gsm);
     const FilePiece first[2] = {{"1,1->2\n", 7ULL}, {"3,5->8\n", 7ULL}};
-    TEST_ASSERT_TRUE(EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = s_gsm,
-                                .pieces = first, .count = 2u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = s_gsm, .pieces = first, .count = 2u));
 }
 
 void tearDown(void)

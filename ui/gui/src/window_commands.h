@@ -8,8 +8,8 @@
 #include "window_internal.h"
 
 // The command `name` run by the CLI with its `count` `words`, whoever asked for it. The window then draws what the
-// command left. The catalog's `item` comes where a person chose a row or pressed the keys of one, and NULL where the
-// command comes by its name alone. 1, or 0 where the CLI refused it or has no such command
+// command left. The catalog's `item` comes where a person chose a row or pressed the keys of one, and EMBED_NULL where
+// the command comes by its name alone. 1, or 0 where the CLI refused it or has no such command
 int window_command_run(const GuiWindowCtx *args);
 
 // A command the command line asks for, through the interface or as the window started. A path's file opens, or a

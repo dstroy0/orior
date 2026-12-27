@@ -5,6 +5,8 @@
 #ifndef QRY_H
 #define QRY_H
 
+#include "embed_types.h"
+
 // the longest name a record takes
 #define QRY_NAME_MAX_LEN 255u
 
@@ -32,9 +34,9 @@ typedef struct
 } QryRecord;
 
 #ifdef __cplusplus
-static_assert(sizeof(QryRecord) == 24u, "QryRecord must be the 24 bytes a record opens with");
+static_assert(EMBED_SIZEOF(QryRecord) == 24u, "QryRecord must be the 24 bytes a record opens with");
 #else
-_Static_assert(sizeof(QryRecord) == 24u, "QryRecord must be the 24 bytes a record opens with");
+_Static_assert(EMBED_SIZEOF(QryRecord) == 24u, "QryRecord must be the 24 bytes a record opens with");
 #endif
 
 // a record's name and its blob, where the record is
@@ -44,7 +46,7 @@ _Static_assert(sizeof(QryRecord) == 24u, "QryRecord must be the 24 bytes a recor
 // the bytes that a record takes with a name of `name_length_` bytes and a blob of `blob_length_`. That is its head,
 // the name and the blob to a whole word, and the CRC
 #define QRY_RECORD_BYTES(name_length_, blob_length_)                                                                   \
-    ((((unsigned long long)sizeof(QryRecord) + (unsigned long long)(name_length_) +                                    \
+    ((((unsigned long long)EMBED_SIZEOF(QryRecord) + (unsigned long long)(name_length_) +                              \
        (unsigned long long)(blob_length_) + 7ULL) &                                                                    \
       ~7ULL) +                                                                                                         \
      8ULL)

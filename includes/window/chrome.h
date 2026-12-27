@@ -25,8 +25,8 @@ typedef struct WindowChromeCfg WindowChromeCfg;
 // It also keeps the base that the last whole frame put down.
 //
 // Then the claim, and whether its slides or the beads ran at the last tick. Then the stages of the movement, the stage
-// on show, NULL at rest, and whether the next layout sets out the stages again. Then the strip, the side pane and the
-// terminal panel's arrival. Then the bar's tool under the pointer. chrome.c keeps the beads of the bar and the
+// on show, EMBED_NULL at rest, and whether the next layout sets out the stages again. Then the strip, the side pane and
+// the terminal panel's arrival. Then the bar's tool under the pointer. chrome.c keeps the beads of the bar and the
 // controls.
 //
 // Then less motion as the system and the settings ask it, with the two together. Then whether the window is off the
@@ -90,7 +90,7 @@ int window_chrome_taken(const WindowChromeCfg *args);
 // side, then the claim's layout. 1 where the ground took its place at the size
 int window_chrome_resized(const WindowChromeCfg *args);
 // The frame laid out for the claim, the side's slide and the panel's arrival at `time_ms`. A movement reads its stage,
-// and a rest takes the place the numbers give. The titles of `menubar` go with the frame, and NULL is no titles
+// and a rest takes the place the numbers give. The titles of `menubar` go with the frame, and EMBED_NULL is no titles
 void window_chrome_layout(const WindowChromeCfg *args);
 // The claim made where `on` and its switch ask, or let go. The strip's switch makes a claim of the strip alone. 1 where
 // the claim changed and the frame took its layout again

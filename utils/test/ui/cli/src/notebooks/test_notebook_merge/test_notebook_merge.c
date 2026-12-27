@@ -57,9 +57,9 @@ static char s_error[256];
 // the tree emptied
 static Json *tree_emptied(void)
 {
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
-               .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = s_node,
+               .nodes_max = EMBED_SIZEOF(s_node) / EMBED_SIZEOF(s_node[0]), .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_json;
 }
 
@@ -67,7 +67,7 @@ static Json *tree_emptied(void)
 static unsigned int notebook_of(const char *const (*cells)[2], unsigned int count)
 {
     char text[2048];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "{\"cells\":[");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -80,10 +80,10 @@ static unsigned int notebook_of(const char *const (*cells)[2], unsigned int coun
         mmgr_line_put(&line, ",\"metadata\":{}}");
     }
     mmgr_line_put(&line, "]}");
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
-                      .text = text, .size = line.at, .tokens = s_token,
-                      .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .err_msg = &err_msg);
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json, .text = text,
+                      .size = line.at, .tokens = s_token,
+                      .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]), .err_msg = &err_msg);
 }
 
 // a cell's source as one string into `line`, a list of lines joined
@@ -99,19 +99,18 @@ static void source_written(unsigned int cell, VerbaLinea *line)
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json, .node = source,
                    .type = CFG_JSON_STRING))
     {
-        mmgr_line_put(line, EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                       .json_read = &s_json, .node = source, .length_pointer = NULL));
+        mmgr_line_put(line, EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                       .node = source, .length_pointer = EMBED_NULL));
         return;
     }
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = source, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = source, .index = at) != JSON_NONE;
          at += 1u)
     {
-        mmgr_line_put(line,
-                      EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                                 .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                    .json_read = &s_json, .array = source, .index = at),
-                                 .length_pointer = NULL));
+        mmgr_line_put(line, EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                          .json_read = &s_json, .array = source, .index = at),
+                                       .length_pointer = EMBED_NULL));
     }
 }
 
@@ -119,25 +118,25 @@ static void source_written(unsigned int cell, VerbaLinea *line)
 static void assert_merged(const char *required, unsigned int merged)
 {
     char text[1024];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
-    const unsigned int entries = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = &s_json, .object = merged, .name = "entries");
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = entries, .index = at) != JSON_NONE;
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
+    const unsigned int entries = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                            .object = merged, .name = "entries");
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = entries, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int entry = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = &s_json, .array = entries, .index = at);
-        const unsigned int take = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = &s_json, .object = entry, .name = "take");
+        const unsigned int take = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                             .object = entry, .name = "take");
         mmgr_line_put(&line, (at > 0u) ? ";" : "");
         if (take != JSON_NONE)
         {
             source_written(take, &line);
             continue;
         }
-        const unsigned int conflict = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = &s_json, .object = entry, .name = "conflict");
+        const unsigned int conflict = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                                 .object = entry, .name = "conflict");
         mmgr_line_ch(&line, '<');
         source_written(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                   .object = conflict, .name = "ours"),
@@ -207,11 +206,11 @@ void test_a_merges_memory_is_sized_to_its_notebooks_and_released(void)
 
 void test_a_diff_reads_sources_and_outputs(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     (void)EMBED_CALL(cli_notebook_text.for_diff, CliNotebookTextCfg, .json = tree_emptied(), .text = s_notebook,
-                     .size = sizeof(s_notebook) - 1u, .tokens = s_token,
-                     .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .out = &out, .err_msg = &err_msg);
+                     .size = EMBED_SIZEOF(s_notebook) - 1u, .tokens = s_token,
+                     .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]), .out = &out, .err_msg = &err_msg);
     CLI_TEST_ASSERT_TEXT("# cell 1 (code)\nprint('hi')\nx = 1\n## stream\nhi\n# cell 2 (markdown)\n# Title\n", s_out,
                          out.at);
 }
@@ -225,11 +224,11 @@ void test_a_diff_reads_a_result_errors_and_the_types_of_an_outputs_data(void)
         "{\"output_type\": \"error\", \"evalue\": \"worse\"}, "
         "{\"output_type\": \"display_data\", \"data\": {\"image/png\": \"AAA\", \"text/html\": \"<b>\"}}]}], "
         "\"metadata\": {}, \"nbformat\": 4, \"nbformat_minor\": 5}\n";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     (void)EMBED_CALL(cli_notebook_text.for_diff, CliNotebookTextCfg, .json = tree_emptied(), .text = outputs,
-                     .size = sizeof(outputs) - 1u, .tokens = s_token,
-                     .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .out = &out, .err_msg = &err_msg);
+                     .size = EMBED_SIZEOF(outputs) - 1u, .tokens = s_token,
+                     .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]), .out = &out, .err_msg = &err_msg);
     CLI_TEST_ASSERT_TEXT("# cell 1 (code)\nx\n## execute_result\n1\n## error\nValueError: bad\n## error\nerror: "
                          "worse\n## display_data: image/png, text/html\n",
                          s_out, out.at);

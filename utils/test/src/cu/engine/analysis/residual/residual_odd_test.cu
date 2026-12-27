@@ -124,8 +124,8 @@ static unsigned long long s_odd_counted = 0ULL;
 static unsigned long long odd_test_held(void)
 {
     const unsigned long long lane_words = (unsigned long long)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
-    return platform_cell_bytes((unsigned long long)ODD_TEST_VOXELS_MAX * sizeof(unsigned short)) +
-           (2ULL * platform_cell_bytes(lane_words * sizeof(unsigned int)));
+    return platform_cell_bytes((unsigned long long)ODD_TEST_VOXELS_MAX * EMBED_SIZEOF(unsigned short)) +
+           (2ULL * platform_cell_bytes(lane_words * EMBED_SIZEOF(unsigned int)));
 }
 
 static void odd_test_count(unsigned long long bytes)
@@ -137,7 +137,7 @@ static void odd_test_count(unsigned long long bytes)
 static int odd_test_placed(const OddTestDevice *device, const unsigned short *volume, unsigned int voxels)
 {
     return (s_odd_counting != 0) ||
-           platform_device_crossed_into(device->volume, volume, (embed_word)voxels * sizeof(unsigned short));
+           platform_device_crossed_into(device->volume, volume, (embed_word)voxels * EMBED_SIZEOF(unsigned short));
 }
 
 typedef struct
@@ -208,7 +208,7 @@ static unsigned int odd_test_row(unsigned int order, unsigned int comb, const un
                     (((tap >= (2u * apart)) && ((tap - (2u * apart)) < taps)) ? row[tap - (2u * apart)] : 0ULL);
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = paired,
-                       .bytes = (embed_word)wider * sizeof(unsigned long long));
+                       .bytes = (embed_word)wider * EMBED_SIZEOF(unsigned long long));
             taps = wider;
         }
     }
@@ -254,7 +254,7 @@ static void odd_test_term(const unsigned int *extent, const unsigned int *orders
     {
         odd_test_axis(extent, axis, orders[axis], comb[axis], spaced[axis], host->along, host->across);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host->along, .src = host->across,
-                   .bytes = (embed_word)voxels * sizeof(unsigned long long));
+                   .bytes = (embed_word)voxels * EMBED_SIZEOF(unsigned long long));
     }
 }
 
@@ -316,19 +316,19 @@ static int odd_test_read(const unsigned int *device_lanes, unsigned int voxels, 
 {
     return (platform_device_waited()) &&
            (platform_device_crossed_out(host->lanes, device_lanes,
-                                        (embed_word)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)));
+                                        (embed_word)voxels * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int)));
 }
 
 // a set's spaced pairs into a request's, which fits ENGINE_SPACINGS spacings to the set's ODD_TEST_SPACINGS
 static void odd_test_spaced(const unsigned int (*from)[ODD_TEST_SPACINGS],
                             unsigned int to[ENGINE_AXES][ENGINE_SPACINGS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = to, .bytes = ENGINE_AXES * ENGINE_SPACINGS * sizeof(unsigned int),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = to, .bytes = ENGINE_AXES * ENGINE_SPACINGS * EMBED_SIZEOF(unsigned int),
                .val = 0);
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to[axis], .src = from[axis],
-                   .bytes = ODD_TEST_SPACINGS * sizeof(unsigned int));
+                   .bytes = ODD_TEST_SPACINGS * EMBED_SIZEOF(unsigned int));
     }
 }
 
@@ -337,29 +337,29 @@ static int odd_test_key(const unsigned int *extent, const OddTestOrders *orders,
                         OddTestHost *host)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineResidualRequest residual;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &residual, .bytes = sizeof(residual), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &residual, .bytes = EMBED_SIZEOF(residual), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.smooth_orders, .src = orders->smooth,
-               .bytes = sizeof(residual.smooth_orders));
+               .bytes = EMBED_SIZEOF(residual.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.background_orders, .src = orders->background,
-               .bytes = sizeof(residual.background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.comb, .src = orders->comb, .bytes = sizeof(residual.comb));
+               .bytes = EMBED_SIZEOF(residual.background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.comb, .src = orders->comb, .bytes = EMBED_SIZEOF(residual.comb));
     odd_test_spaced(orders->smooth_spaced, residual.smooth_spaced);
     odd_test_spaced(orders->background_spaced, residual.background_spaced);
     residual.error = &error;
     EngineStep program[RESIDUAL_STEPS];
     EngineKey math;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &math, .bytes = sizeof(math), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &math, .bytes = EMBED_SIZEOF(math), .val = 0);
     const KeymathEncodeRequest encode_request = {program, RESIDUAL_STEPS, &math, &error};
     int ok = (residual_program(&residual, program) == (long)RESIDUAL_STEPS) &&
              (keymath_encode(&encode_request) != KEYMATH_ERROR);
     EngineKeyLayout layout;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = EMBED_SIZEOF(layout), .val = 0);
     ok = ok && (key_schedule_layout(&math, &layout, &error) != KEY_SCHEDULE_ERROR);
     keymath_key_release(&math);
     Atom atom;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &atom, .bytes = sizeof(atom), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &atom, .bytes = EMBED_SIZEOF(atom), .val = 0);
     atom.lanes = device->volume;
     atom.depth = extent[0];
     atom.height = extent[1];
@@ -374,7 +374,7 @@ static int odd_test_key(const unsigned int *extent, const OddTestOrders *orders,
         key_schedule_release(&layout);
         return 0;
     }
-    CycleKey *key = NULL;
+    CycleKey *key = EMBED_NULL;
     ok = ok && (cycle_key_load(&layout, &key, &error) != CYCLE_ERROR);
     key_schedule_release(&layout);
     const CycleRunRequest run = {key, &atom, 1ULL, ENGINE_RESIDUAL_LIMBS, device->key_out, &error};
@@ -387,18 +387,18 @@ static int odd_test_sweep(const unsigned int *extent, const OddTestOrders *order
                           OddTestHost *host)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     UnitSweepRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.device_volume = device->volume;
     request.depth = extent[0];
     request.height = extent[1];
     request.width = extent[2];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.smooth_orders, .src = orders->smooth,
-               .bytes = sizeof(request.smooth_orders));
+               .bytes = EMBED_SIZEOF(request.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.background_orders, .src = orders->background,
-               .bytes = sizeof(request.background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.comb, .src = orders->comb, .bytes = sizeof(request.comb));
+               .bytes = EMBED_SIZEOF(request.background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.comb, .src = orders->comb, .bytes = EMBED_SIZEOF(request.comb));
     odd_test_spaced(orders->smooth_spaced, request.smooth_spaced);
     odd_test_spaced(orders->background_spaced, request.background_spaced);
     request.limbs = ENGINE_RESIDUAL_LIMBS;
@@ -570,51 +570,53 @@ static void odd_test_errors(SimResults *results, const OddTestDevice *device)
     const unsigned int background[ENGINE_AXES] = {2u, 3u, 2u};
     const unsigned int comb[ENGINE_AXES] = {0u, 4u, 0u};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineResidualRequest residual;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &residual, .bytes = sizeof(residual), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &residual, .bytes = EMBED_SIZEOF(residual), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.smooth_orders, .src = smooth,
-               .bytes = sizeof(residual.smooth_orders));
+               .bytes = EMBED_SIZEOF(residual.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.background_orders, .src = background,
-               .bytes = sizeof(residual.background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.comb, .src = comb, .bytes = sizeof(residual.comb));
+               .bytes = EMBED_SIZEOF(residual.background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.comb, .src = comb, .bytes = EMBED_SIZEOF(residual.comb));
     residual.error = &error;
     EngineStep program[RESIDUAL_STEPS];
     sim_check(results,
               (residual_program(&residual, program) == RESIDUAL_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
                   (error.module == ENGINE_MODULE_RESIDUAL),
               "an odd background order errors on the residual's program, a request error from residual");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(program), .val = 0);
     program[0].operation = ENGINE_COMB;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[0].orders, .src = comb, .bytes = sizeof(program[0].orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[0].orders, .src = comb, .bytes = EMBED_SIZEOF(program[0].orders));
     program[1].operation = ENGINE_SMOOTH;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[1].orders, .src = smooth, .bytes = sizeof(program[1].orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[1].orders, .src = smooth,
+               .bytes = EMBED_SIZEOF(program[1].orders));
     program[2].operation = ENGINE_SAVE;
     program[3].operation = ENGINE_SMOOTH;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[3].orders, .src = background, .bytes = sizeof(program[3].orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program[3].orders, .src = background,
+               .bytes = EMBED_SIZEOF(program[3].orders));
     program[4].operation = ENGINE_SCALE_SUBTRACT;
     program[4].shift = background[0] + background[1] + background[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineKey math;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &math, .bytes = sizeof(math), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &math, .bytes = EMBED_SIZEOF(math), .val = 0);
     // the five steps written here: the comb, the smooth, the retention, the background's smooth and the subtraction
     const KeymathEncodeRequest encode_request = {program, 5u, &math, &error};
     sim_check(results,
               (keymath_encode(&encode_request) == KEYMATH_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
                   (error.module == ENGINE_MODULE_KEYMATH),
               "a subtraction of terms half a voxel apart errors on the encoding, a request error from keymath");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     UnitSweepRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.device_volume = device->volume;
     request.depth = ODD_TEST_EXTENT[3][0];
     request.height = ODD_TEST_EXTENT[3][1];
     request.width = ODD_TEST_EXTENT[3][2];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.smooth_orders, .src = smooth,
-               .bytes = sizeof(request.smooth_orders));
+               .bytes = EMBED_SIZEOF(request.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.background_orders, .src = background,
-               .bytes = sizeof(request.background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.comb, .src = comb, .bytes = sizeof(request.comb));
+               .bytes = EMBED_SIZEOF(request.background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.comb, .src = comb, .bytes = EMBED_SIZEOF(request.comb));
     request.limbs = ENGINE_RESIDUAL_LIMBS;
     request.device_out = device->sweep_out;
     request.error = &error;
@@ -630,7 +632,7 @@ static void odd_test_cases(SimResults *results, const OddTestDevice *device, Odd
     for (unsigned int orders = 0u; orders < ODD_TEST_ORDER_SETS; orders += 1u)
     {
         OddTestResults counts;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = EMBED_SIZEOF(counts), .val = 0);
         for (unsigned int extent = 0u; extent < ODD_TEST_EXTENTS; extent += 1u)
         {
             const unsigned long long key = 0x0DD5ULL + ((unsigned long long)orders * ODD_TEST_EXTENTS) + extent;
@@ -647,29 +649,29 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    OddTestHost *const host = (OddTestHost *)platform_cell_taken(sizeof(OddTestHost), platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    OddTestHost *const host = (OddTestHost *)platform_cell_taken(
+        EMBED_SIZEOF(OddTestHost), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OddTestDevice device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
     // The count pass runs the orders and the period on the host first, and the job declares the most that the device
     // holds at once. Its line has no buffer and writes nothing. Its checks stay apart from the run's
     SimResults counting = results;
-    counting.line = mmgr_line_over(NULL, 0u);
+    counting.line = mmgr_line_over(EMBED_NULL, 0u);
     s_odd_counting = 1;
-    if (host != NULL)
+    if (host != EMBED_NULL)
     {
         odd_test_cases(&counting, &device, host);
     }
     s_odd_counting = 0;
     const int admitted = sim_job_submit(&results, "residual_odd_test", count, arguments, s_odd_counted);
     const embed_word lane_words = (embed_word)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
-    const int passed = (admitted != 0) && (host != NULL) &&
-                       (platform_device_room_taken((embed_word)ODD_TEST_VOXELS_MAX * sizeof(unsigned short),
+    const int passed = (admitted != 0) && (host != EMBED_NULL) &&
+                       (platform_device_room_taken((embed_word)ODD_TEST_VOXELS_MAX * EMBED_SIZEOF(unsigned short),
                                                    platform_place_g_program_owner, 1, (void **)&device.volume)) &&
-                       (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                                   (void **)&device.key_out)) &&
-                       (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                                   (void **)&device.sweep_out));
+                       (platform_device_room_taken(lane_words * EMBED_SIZEOF(unsigned int),
+                                                   platform_place_g_program_owner, 1, (void **)&device.key_out)) &&
+                       (platform_device_room_taken(lane_words * EMBED_SIZEOF(unsigned int),
+                                                   platform_place_g_program_owner, 1, (void **)&device.sweep_out));
     if (admitted != 0)
     {
         sim_check(&results, passed, "the test's buffers are allocated on the host and the device");

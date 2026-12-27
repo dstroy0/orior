@@ -50,7 +50,7 @@ static int key_sent(const char *name, unsigned int mods, int application_cursor)
 {
     // Explicit cast takes the length of a key's name, which an unsigned int counts
     const unsigned int size = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
-    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea out = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     const int sends = EMBED_CALL(cli_terminal_key.bytes, CliTerminalKeyCfg, .name = name, .name_size = size,
                                  .mods = mods, .application_cursor = application_cursor, .out = &out);
     (void)mmgr_line_finish(&out);

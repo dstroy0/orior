@@ -34,7 +34,7 @@ static Color pixel(const Raster *raster, int x, int y)
 // whether the first row of the frame holds `text`
 static int first_row_is(const char *text)
 {
-    CliNotebookFrame *frame = NULL;
+    CliNotebookFrame *frame = EMBED_NULL;
     if (!EMBED_CALL(cli_notebook_cells_frame.alloc, CliNotebookCellsFrameCfg, .key = s_key, .count = 1u,
                     .frame_out = &frame))
     {
@@ -54,7 +54,7 @@ static int command_ran(void *context, const char *name, const char *const *words
     (void)context;
     int ran = 0;
     (void)EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words, .count = count,
-                     .root = NULL, .ran_out = &ran);
+                     .root = EMBED_NULL, .ran_out = &ran);
     return ran;
 }
 
@@ -67,7 +67,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -83,10 +83,10 @@ int program_main(int word_count, char **words)
               "the raster is taken");
 
     cli_check(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = s_key, .path = "nb.ipynb",
-                         .text = s_notebook, .size = sizeof(s_notebook) - 1u, .err_msg = &why),
+                         .text = s_notebook, .size = EMBED_SIZEOF(s_notebook) - 1u, .err_msg = &why),
               "the notebook opens as a model");
     gui_notebook_show(s_key);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = s_key, .cap = sizeof(s_key)}),
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = s_key, .cap = EMBED_SIZEOF(s_key)}),
               "the view shows the model's key");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
@@ -171,7 +171,7 @@ int program_main(int word_count, char **words)
     // a notebook with no cells: an add row alone, and a press on it adds the first cell
     static const char s_empty[] = "{\"cells\":[],\"metadata\":{},\"nbformat\":4,\"nbformat_minor\":5}\n";
     cli_check(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = s_key, .path = "nb.ipynb",
-                         .text = s_empty, .size = sizeof(s_empty) - 1u, .err_msg = &why) &&
+                         .text = s_empty, .size = EMBED_SIZEOF(s_empty) - 1u, .err_msg = &why) &&
                   (EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 0u),
               "a notebook with no cells opens with no rows");
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame);
@@ -191,7 +191,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.close, WorkCfg, .work = &work, .frame = &frame);
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = s_key);
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

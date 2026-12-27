@@ -24,16 +24,16 @@ typedef struct
 } TowerStage;
 
 // The lift crossed in as a stage. The lattice and the tables of the edges cross in, and the cells of the coefficients
-// and the flag are rooms. Where `request->coefficients` is NULL, the coefficients stay on the device for a later stage.
-// 1, or 0 with the error set
+// and the flag are rooms. Where `request->coefficients` is EMBED_NULL, the coefficients stay on the device for a later
+// stage. 1, or 0 with the error set
 int tower_lift_stage_crossed(const TowerLiftJobRequest *request, TesseraJobCells *cells, TowerStage *stage);
 
 // The host agrees with the flag of the lift, as tower_lift does. The coefficients cross out where
-// `request->coefficients` is not NULL, and the floors go in `*request->floors`. 1, or 0 with the error set
+// `request->coefficients` is not EMBED_NULL, and the floors go in `*request->floors`. 1, or 0 with the error set
 int tower_lift_stage_agreed(const TowerLiftJobRequest *request, const TowerStage *stage);
 
 // The lower crossed in as a stage. The tables of the edges and the lanes cross in. Where `request->coefficients` is
-// NULL, the crystal is a room that an earlier stage writes. 1, or 0 with the error set
+// EMBED_NULL, the crystal is a room that an earlier stage writes. 1, or 0 with the error set
 int tower_lower_stage_crossed(const TowerLowerJobRequest *request, TesseraJobCells *cells, TowerStage *stage);
 
 // The host agrees with the flags of the lower, as tower_lower does. The rebuilt samples cross out into

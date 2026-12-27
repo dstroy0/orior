@@ -26,7 +26,7 @@ static char s_calls[256];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -36,12 +36,12 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
 
-// the top of the tree, NULL for none
+// the top of the tree, EMBED_NULL for none
 static const char *s_root;
 
 static const char *root_given(void)
@@ -49,13 +49,13 @@ static const char *root_given(void)
     return s_root;
 }
 
-// the language of each file of the case, NULL for none, and whether its formatter takes the text
+// the language of each file of the case, EMBED_NULL for none, and whether its formatter takes the text
 static const char *s_language;
 static int s_formats;
 
 static int language_given(const CliFormatCfg *args)
 {
-    if (s_language == NULL)
+    if (s_language == EMBED_NULL)
     {
         return 0;
     }
@@ -76,14 +76,15 @@ static int format_given(const CliViewFormatCfg *args)
     return s_formats;
 }
 
-// the text of the notebook of the case that its view does not hold yet, NULL for none, and whether the model gives it
+// the text of the notebook of the case that its view does not hold yet, EMBED_NULL for none, and whether the model
+// gives it
 static const char *s_notebook;
 static int s_notebook_gives;
 
 static int dirty_given(const CliNotebookCellsSaveCfg *args)
 {
     (void)args;
-    return s_notebook != NULL;
+    return s_notebook != EMBED_NULL;
 }
 
 static int notebook_given(const CliNotebookCellsSaveCfg *args)
@@ -136,7 +137,7 @@ static char s_history[128];
 
 static int history_given(const CliHistoryBeforeCfg *args)
 {
-    VerbaLinea line = {s_history, sizeof(s_history), 0ULL};
+    VerbaLinea line = {s_history, EMBED_SIZEOF(s_history), 0ULL};
     mmgr_line_put_n(&line, args->before, args->before_size);
     mmgr_line_ch(&line, '|');
     mmgr_line_put_n(&line, args->text, args->size);
@@ -209,9 +210,9 @@ void setUp(void)
     cli_save_commands_edited(0ULL);
     cli_save_commands_begin();
     (void)cli_save_commands_saved_taken();
-    s_language = NULL;
+    s_language = EMBED_NULL;
     s_formats = 1;
-    s_notebook = NULL;
+    s_notebook = EMBED_NULL;
     s_notebook_gives = 1;
     s_write_refused = 0;
     s_begins = VIEW_SAVE_NONE;
@@ -236,9 +237,9 @@ static void edited(const char *name, const char *text)
 {
     char why[ERR_MSG_MAX_LEN];
     char key[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, name, text);
-    const int at = view_file_open(s_tree, name, 20u, 80u, NULL, &err_msg);
+    const int at = view_file_open(s_tree, name, 20u, 80u, EMBED_NULL, &err_msg);
     TEST_ASSERT_TRUE_MESSAGE(at >= 0, name);
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = key}));
     TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
@@ -275,7 +276,7 @@ static char s_large[2u << 20u];
 // the text of the large file: a line for each number, with `added` before the line 10 and `typed` before the line 500
 static unsigned long long large_text(const char *added, const char *typed)
 {
-    VerbaLinea line = {s_large, sizeof(s_large), 0ULL};
+    VerbaLinea line = {s_large, EMBED_SIZEOF(s_large), 0ULL};
     for (unsigned int at = 0u; at < DISK_LINES; at += 1u)
     {
         mmgr_line_put(&line, (at == 10u) ? added : ((at == 500u) ? typed : ""));
@@ -290,7 +291,7 @@ static void typed_at(unsigned long long row, const char *text)
 {
     char why[ERR_MSG_MAX_LEN];
     char key[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                                 .input = &(ViewInput){.type = VIEW_REPLACE,
@@ -304,9 +305,9 @@ static void typed_at(unsigned long long row, const char *text)
 static void opened(const char *name, const char *text)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, name, text);
-    TEST_ASSERT_TRUE(view_file_open(s_tree, name, 20u, 80u, NULL, &err_msg) >= 0);
+    TEST_ASSERT_TRUE(view_file_open(s_tree, name, 20u, 80u, EMBED_NULL, &err_msg) >= 0);
 }
 
 // another program writes `text` to the file `name`, past the tick of the clock that files have
@@ -346,7 +347,7 @@ static void key_given(const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
     char key[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                                 .input = &(ViewInput){.type = EDITOR_VIEW_KEY, .name = name}, .err_msg = &err_msg));
@@ -582,7 +583,7 @@ void test_save_all_writes_each_changed_view_and_a_refused_write_says_so(void)
     TEST_ASSERT_EQUAL_INT(1, ran("save-all"));
     TEST_ASSERT_FALSE(cli_save_commands_saved_taken());
     // no tree, no file to write
-    s_root = NULL;
+    s_root = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(1, ran("save"));
     TEST_ASSERT_FALSE(cli_save_commands_saved_taken());
 }
@@ -632,7 +633,7 @@ void test_a_setting_applies_by_its_key_and_the_rest_reads_whole_seconds(void)
     TEST_ASSERT_EQUAL_UINT64(CLI_SAVE_REST_MS, settings->autosave_ms);
     TEST_ASSERT_TRUE(cli_save_commands_setting("auto-save-delay", "3"));
     TEST_ASSERT_EQUAL_UINT64(3000ULL, settings->autosave_ms);
-    static const char *const s_rests[5] = {"", "0", "3x", "4294967296", NULL};
+    static const char *const s_rests[5] = {"", "0", "3x", "4294967296", EMBED_NULL};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         TEST_ASSERT_TRUE(cli_save_commands_setting("auto-save-delay", "3"));
@@ -641,7 +642,7 @@ void test_a_setting_applies_by_its_key_and_the_rest_reads_whole_seconds(void)
     }
     TEST_ASSERT_TRUE(cli_save_commands_setting("autosave", "true"));
     TEST_ASSERT_TRUE(settings->autosave);
-    TEST_ASSERT_TRUE(cli_save_commands_setting("autosave", NULL));
+    TEST_ASSERT_TRUE(cli_save_commands_setting("autosave", EMBED_NULL));
     TEST_ASSERT_FALSE(settings->autosave);
     TEST_ASSERT_FALSE(cli_save_commands_setting("sticky", "true"));
 }

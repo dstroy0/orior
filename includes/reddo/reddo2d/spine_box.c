@@ -98,7 +98,7 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args)
 {
     *args->line_out = 0u;
     const char *const text = platform_text_bytes(args->text_out);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -114,9 +114,10 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args)
     const unsigned long long tables = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     // The counts are inside their bounds, as the count checks, and the bytes of the cell fit a size. Each vertex of a
     // mesh has two numbers of the table at least. Thus the places of one mesh fit the count of the numbers
-    char *const cell = g_platform_guard->temporary_buf_alloc(
-        (embed_word)tables + sizeof(Reddo2dPose) + ((embed_word)counts.numbers * sizeof(float)), args->owner);
-    if (cell == NULL)
+    char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)tables + EMBED_SIZEOF(Reddo2dPose) +
+                                                                 ((embed_word)counts.numbers * EMBED_SIZEOF(float)),
+                                                             args->owner);
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -128,7 +129,7 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args)
     {
         // the tables end at the alignment of a double, which is that of a pose, and a pose ends at that of a float
         Reddo2dPose *const pose = (Reddo2dPose *)(void *)(cell + tables);
-        float *const places = (float *)(void *)(cell + tables + sizeof(Reddo2dPose));
+        float *const places = (float *)(void *)(cell + tables + EMBED_SIZEOF(Reddo2dPose));
         answer = spine_box_put(&skeleton, pose, places, counts.numbers, &args->text_out->line);
     }
     g_platform_guard->buf_release(cell, args->owner);

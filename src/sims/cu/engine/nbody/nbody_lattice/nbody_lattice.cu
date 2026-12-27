@@ -33,7 +33,7 @@
 
 static void lattice_scene(SimScene *scene, SimBody *body)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene, .bytes = sizeof(*scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene, .bytes = EMBED_SIZEOF(*scene), .val = 0);
     scene->frames = LATTICE_FRAMES;
     scene->extent[0] = LATTICE_DEPTH;
     scene->extent[1] = LATTICE_ROWS;
@@ -72,7 +72,7 @@ static void lattice_scene(SimScene *scene, SimBody *body)
 
 static void lattice_camera(SimCamera *camera)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = sizeof(*camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = EMBED_SIZEOF(*camera), .val = 0);
     camera->key = LATTICE_KEY;
     camera->offset = 100ULL;
     camera->gain = 1ULL;
@@ -148,7 +148,7 @@ static int lattice_write_npy(const char *path, const SimScene *scene, const unsi
     char head[128];
     VerbaLinea line;
     line.out = head;
-    line.capacity = sizeof(head);
+    line.capacity = EMBED_SIZEOF(head);
     line.at = 0ULL;
     mmgr_line_put(&line, "{'descr': '<u2', 'fortran_order': False, 'shape': (");
     mmgr_line_decimal(&line, scene->frames, 1u);
@@ -166,20 +166,20 @@ static int lattice_write_npy(const char *path, const SimScene *scene, const unsi
     const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u,
                                      // the header length is below 128, one byte, stored little endian
                                      (unsigned char)(line.at & 0xFFULL), (unsigned char)(line.at >> 8u)};
-    const unsigned long long lanes_bytes = scene->frames * sim_scene_voxels(scene) * sizeof(unsigned short);
+    const unsigned long long lanes_bytes = scene->frames * sim_scene_voxels(scene) * EMBED_SIZEOF(unsigned short);
     // The file goes in one cell of the temporary tier, at the count of its bytes, as krep_file_begun takes a k-file.
     // It holds the magic, the header, then the lanes. The cell has one more byte for the terminator of the line. The
     // run's writer then takes the file whole
-    const unsigned long long bytes = sizeof(magic) + line.at + lanes_bytes;
+    const unsigned long long bytes = EMBED_SIZEOF(magic) + line.at + lanes_bytes;
     char *const file = (char *)platform_cell_taken(bytes + 1ULL, (unsigned int)platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
     // a cell that the process holds has a size that an embed_word counts
     VerbaLinea whole = mmgr_line_over(file, (embed_word)(bytes + 1ULL));
-    (void)mmgr_line_put_n(&whole, (const char *)magic, sizeof(magic));
+    (void)mmgr_line_put_n(&whole, (const char *)magic, EMBED_SIZEOF(magic));
     (void)mmgr_line_put_n(&whole, head, (embed_word)line.at);
     (void)mmgr_line_put_n(&whole, (const char *)lanes, (embed_word)lanes_bytes);
     const int written =
@@ -196,7 +196,7 @@ static int lattice_write_truth(const char *path, const SimScene *scene, const un
     const unsigned long long room = (((scene->frames * scene->bodies) + 1ULL) * LATTICE_TRUTH_ROW_BYTES) + 1ULL;
     char *const table =
         (char *)platform_cell_taken(room, (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (table == NULL)
+    if (table == EMBED_NULL)
     {
         return 0;
     }
@@ -292,7 +292,7 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    const char *out = NULL;
+    const char *out = EMBED_NULL;
     for (int argument = 1; argument + 1 < count; argument += 1)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[argument], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -303,7 +303,7 @@ int program_main(int count, char **arguments)
     }
 
     SimBody body[LATTICE_BODIES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = sizeof(body), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = EMBED_SIZEOF(body), .val = 0);
     SimScene scene;
     lattice_scene(&scene, body);
     SimCamera camera;
@@ -312,54 +312,57 @@ int program_main(int count, char **arguments)
     const unsigned long long lanes_count = scene.frames * voxels;
     const unsigned long long truth_words = scene.frames * scene.bodies * SIM_TRUTH_FIELDS;
 
-    unsigned short *lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *again =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *lanes = (unsigned short *)platform_cell_taken(
+        (unsigned long long)((embed_word)lanes_count * EMBED_SIZEOF(unsigned short)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *again = (unsigned short *)platform_cell_taken(
+        (unsigned long long)((embed_word)lanes_count * EMBED_SIZEOF(unsigned short)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *signal =
-        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *truth = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)truth_words * sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)truth_words * EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *reference = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)truth_words * sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)truth_words * EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    unsigned int *device_signal = NULL;
-    int ok = (lanes != NULL) && (again != NULL) && (signal != NULL) && (truth != NULL) && (reference != NULL);
+    unsigned short *device_lanes = EMBED_NULL;
+    unsigned int *device_signal = EMBED_NULL;
+    int ok = (lanes != EMBED_NULL) && (again != EMBED_NULL) && (signal != EMBED_NULL) && (truth != EMBED_NULL) &&
+             (reference != EMBED_NULL);
     sim_check(&results, ok, "host buffers");
     // the lanes and the signal, beside a render. The first render takes the truth and so the most cells
-    ok =
-        ok && sim_job_submit(&results, "nbody_lattice", count, arguments,
-                             platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
-                                 platform_cell_bytes(lanes_count * sizeof(unsigned int)) + sim_render_bytes(&scene, 1));
+    ok = ok && sim_job_submit(&results, "nbody_lattice", count, arguments,
+                              platform_cell_bytes(lanes_count * EMBED_SIZEOF(unsigned short)) +
+                                  platform_cell_bytes(lanes_count * EMBED_SIZEOF(unsigned int)) +
+                                  sim_render_bytes(&scene, 1));
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken(lanes_count * sizeof(unsigned short),
+                                !platform_device_room_taken(lanes_count * EMBED_SIZEOF(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),
                                 "lanes");
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken(lanes_count * sizeof(unsigned int),
+                                !platform_device_room_taken(lanes_count * EMBED_SIZEOF(unsigned int),
                                                             platform_place_g_program_owner, 1, (void **)&device_signal),
                                 "signal");
 
     unsigned long long clipped = 0ULL;
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, device_signal, truth, &clipped);
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
-                                "lanes read");
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(signal, device_signal, lanes_count * sizeof(unsigned int)),
-                                "signal read");
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(lanes, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                          "lanes read");
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(signal, device_signal, lanes_count * EMBED_SIZEOF(unsigned int)),
+                          "signal read");
     if (ok)
     {
         sim_truth_host(&scene, reference);
         lattice_print_scene(&results, &scene, truth);
         sim_check(&results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = truth, .other = reference,
-                             .bytes = (embed_word)truth_words * sizeof(unsigned long long)) == 0,
+                             .bytes = (embed_word)truth_words * EMBED_SIZEOF(unsigned long long)) == 0,
                   "every body's device truth equals the host walk of its box");
         unsigned long long signal_differ = 0ULL;
         for (unsigned long long index = 0ULL; index < lanes_count; index += 1ULL)
@@ -387,12 +390,13 @@ int program_main(int count, char **arguments)
     }
 
     SimCamera quiet;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &quiet, .bytes = sizeof(quiet), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &quiet, .bytes = EMBED_SIZEOF(quiet), .val = 0);
     quiet.gain = 1ULL;
-    ok = ok && sim_render(&results, &scene, &quiet, device_lanes, NULL, NULL, &clipped);
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(again, device_lanes, lanes_count * sizeof(unsigned short)),
-                                "quiet lanes read");
+    ok = ok && sim_render(&results, &scene, &quiet, device_lanes, EMBED_NULL, EMBED_NULL, &clipped);
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(again, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                          "quiet lanes read");
     if (ok)
     {
         unsigned long long quiet_differ = 0ULL;
@@ -402,23 +406,24 @@ int program_main(int count, char **arguments)
         }
         sim_check(&results, quiet_differ == 0ULL, "a noiseless camera renders the signal exactly");
     }
-    ok = ok && sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(again, device_lanes, lanes_count * sizeof(unsigned short)),
-                                "second render read");
+    ok = ok && sim_render(&results, &scene, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped);
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(again, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                          "second render read");
     if (ok)
     {
         sim_check(&results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = lanes, .other = again,
-                             .bytes = (embed_word)lanes_count * sizeof(unsigned short)) == 0,
+                             .bytes = (embed_word)lanes_count * EMBED_SIZEOF(unsigned short)) == 0,
                   "a second render of the same key is identical");
     }
-    if (ok && (out != NULL))
+    if (ok && (out != EMBED_NULL))
     {
         char path[1024];
         VerbaLinea name;
         name.out = path;
-        name.capacity = sizeof(path);
+        name.capacity = EMBED_SIZEOF(path);
         name.at = 0ULL;
         mmgr_line_put(&name, out);
         mmgr_line_put(&name, "/lattice.npy");

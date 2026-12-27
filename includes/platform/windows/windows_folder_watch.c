@@ -15,13 +15,13 @@
 static unsigned long long folder_watch_handle_word(HANDLE handle)
 {
     // Explicit cast carries the handle as the integer that the record holds
-    return (unsigned long long)(uintptr_t)handle;
+    return (unsigned long long)(embed_address)handle;
 }
 
 static HANDLE folder_watch_handle(unsigned long long retained)
 {
     // Explicit cast reads the integer of the record back as the handle
-    return (HANDLE)(uintptr_t)retained;
+    return (HANDLE)(embed_address)retained;
 }
 
 void folder_watch_folder_put(FolderWatch *watch, const char *path)
@@ -69,8 +69,8 @@ int folder_watch_opened(FolderWatch *watch)
     {
         return 0;
     }
-    const HANDLE stopped = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if (stopped == NULL)
+    const HANDLE stopped = CreateEventW(EMBED_NULL, TRUE, FALSE, EMBED_NULL);
+    if (stopped == EMBED_NULL)
     {
         FindCloseChangeNotification(notified);
         return 0;

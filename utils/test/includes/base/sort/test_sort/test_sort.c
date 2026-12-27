@@ -82,9 +82,9 @@ void tearDown(void)
 void test_no_records_and_one_record_are(void)
 {
     s_values[0] = 7u;
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 0ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 0ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_EQUAL_UINT(7u, s_values[0]);
 }
@@ -93,7 +93,7 @@ void test_two_records_swap(void)
 {
     s_values[0] = 9u;
     s_values[1] = 3u;
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 2ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 2ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_EQUAL_UINT(3u, s_values[0]);
     TEST_ASSERT_EQUAL_UINT(9u, s_values[1]);
@@ -102,7 +102,7 @@ void test_two_records_swap(void)
 void test_a_short_run_is_put_in_order(void)
 {
     values_drawn(15u, 11u);
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 15ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 15ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(15u));
 }
@@ -115,7 +115,7 @@ void test_a_long_run_is_put_in_order_and_retains_every_record(void)
     {
         before += s_values[at];
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = SORT_MANY, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = SORT_MANY, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(SORT_MANY));
     unsigned long long after = 0ULL;
@@ -132,16 +132,16 @@ void test_a_run_already_in_order_and_one_reversed_are_put_in_order(void)
     {
         s_values[at] = at;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(1000u));
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_down);
     for (unsigned int at = 0u; at < 1000u; at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(999u - at, s_values[at]);
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(1000u));
 }
@@ -152,14 +152,14 @@ void test_a_run_of_one_value_and_of_few_values_is_put_in_order(void)
     {
         s_values[at] = 5u;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 3000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 3000ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(3000u));
     for (unsigned int at = 0u; at < 3000u; at += 1u)
     {
         s_values[at] = at % 3u;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 3000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 3000ULL, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(3000u));
     TEST_ASSERT_EQUAL_UINT(0u, s_values[0]);
@@ -177,7 +177,7 @@ void test_records_of_an_odd_size_move_whole(void)
             s_odd[at].tail[byte] = (unsigned char)((s_odd[at].key + byte) & 0xFFu);
         }
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_odd, .count = 257ULL, .size = sizeof(s_odd[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_odd, .count = 257ULL, .size = EMBED_SIZEOF(s_odd[0]),
                .order = order_odd);
     for (unsigned int at = 0u; at < 257u; at += 1u)
     {
@@ -196,7 +196,7 @@ void test_every_record_is_present_once_after_a_sort(void)
         s_values[at] = (at * 2654435761u) % SORT_MANY;
         s_seen[at] = 0u;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = SORT_MANY, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = SORT_MANY, .size = EMBED_SIZEOF(s_values[0]),
                .order = order_up);
     for (unsigned int at = 0u; at < SORT_MANY; at += 1u)
     {

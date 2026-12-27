@@ -27,7 +27,7 @@ unsigned long long debug_pane_text_put(const DebugDebugPaneCtx *args)
         const unsigned long long size = (needed * 2ULL > 256ULL) ? needed * 2ULL : 256ULL;
         const CarcerMovableEntry *const grown = EMBED_CALL(debug_pane_cell_grown, DebugPaneCtx, .size = size,
                                                            .body = (const char *)store->text, .session = store->used);
-        if (grown == NULL)
+        if (grown == EMBED_NULL)
         {
             return DEBUG_PANE_NONE;
         }
@@ -56,7 +56,7 @@ unsigned int debug_pane_entry_put(const DebugDebugPaneCtx *args)
         const CarcerMovableEntry *const grown =
             EMBED_CALL(debug_pane_cell_grown, DebugPaneCtx, .size = DEBUG_PANE_ENTRY_AT(capacity),
                        .body = (const char *)store->entry, .session = DEBUG_PANE_ENTRY_AT(store->count));
-        if (grown == NULL)
+        if (grown == EMBED_NULL)
         {
             return DEBUG_PANE_NO_ENTRY;
         }
@@ -66,7 +66,7 @@ unsigned int debug_pane_entry_put(const DebugDebugPaneCtx *args)
     const DebugPaneEntry empty = {0};
     const unsigned int at = store->count;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &empty, .bytes = sizeof(DebugPaneEntry)});
+        .cell = store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &empty, .bytes = EMBED_SIZEOF(DebugPaneEntry)});
     store->count += 1u;
     return at;
 }
@@ -85,11 +85,11 @@ void debug_pane_text_read(const DebugDebugPaneCtx *args)
 void debug_pane_store_empty(const DebugDebugPaneCtx *args)
 {
     DebugPaneStore *const store = args->store;
-    if (store->entry != NULL)
+    if (store->entry != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(store->entry, g_debug_pane_owner);
     }
-    if (store->text != NULL)
+    if (store->text != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(store->text, g_debug_pane_owner);
     }
@@ -108,7 +108,7 @@ void debug_pane_path_written(const DebugPathWrittenCfg *args)
     const char *const root = (const char *)args->context;
     const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     const unsigned long long root_length =
-        (root != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}) : 0ULL;
+        (root != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}) : 0ULL;
     int under = (root_length != 0ULL) && (path_length > root_length + 1ULL);
     for (unsigned long long at = 0ULL; under && (at < root_length); at += 1ULL)
     {
@@ -136,11 +136,11 @@ unsigned int debug_pane_named(const DebugPaneBarCfg *args)
 int debug_pane_command_is(const DebugPaneCommandCfg *args)
 {
     return EMBED_CALL(debug_pane_commands_named_at, CommandsCtx, .name = args->name) <
-           (sizeof(s_named) / sizeof(s_named[0]));
+           (EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]));
 }
 
 unsigned int debug_pane_command_least(const DebugPaneCommandCfg *args)
 {
     const unsigned int at = EMBED_CALL(debug_pane_commands_named_at, CommandsCtx, .name = args->name);
-    return (at < (sizeof(s_named) / sizeof(s_named[0]))) ? s_named[at].least : 0u;
+    return (at < (EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]))) ? s_named[at].least : 0u;
 }

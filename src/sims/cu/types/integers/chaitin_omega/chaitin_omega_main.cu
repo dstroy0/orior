@@ -91,7 +91,7 @@ static void omega_cross_worker(void *context)
 static int omega_cross(const OmegaCounts *counts, const OmegaCrossed *crossed, unsigned int workers)
 {
     const unsigned int used = (crossed->count < 4096u) ? 1u : workers;
-    OmegaCrossWorker *const states = (OmegaCrossWorker *)omega_taken(used, sizeof(OmegaCrossWorker), 1);
+    OmegaCrossWorker *const states = (OmegaCrossWorker *)omega_taken(used, EMBED_SIZEOF(OmegaCrossWorker), 1);
     static PlatformWorker s_threads[OMEGA_WORKERS_MAX];
     const embed_word room = omega_rewrite_room(0xFFFFFFFFu);
     for (unsigned int worker = 0u; worker < used; worker += 1u)
@@ -172,20 +172,20 @@ int program_main(int argc, char **argv)
     // L alone runs on the engine, which nothing bounds. L, steps and tokens run the budgeted kernel on the device. With
     // "cpu" after them they run on the host, kept as the cross-check. "--ledger <path>" plans either run as jobs.
     counts.length = (argc > 1) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[1],
-                                                          .end = NULL, .base = 10)
+                                                          .end = EMBED_NULL, .base = 10)
                                : OMEGA_LENGTH_DEFAULT;
     // Explicit cast reads the byte as its code point
     const int budgeted =
         (argc > 2) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)argv[2][0]);
-    counts.steps =
-        budgeted ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = NULL, .base = 10)
-                 : OMEGA_STEPS_DEFAULT;
+    counts.steps = budgeted ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2],
+                                                       .end = EMBED_NULL, .base = 10)
+                            : OMEGA_STEPS_DEFAULT;
     counts.tokens = (budgeted && (argc > 3)) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                        .src = argv[3], .end = NULL, .base = 10)
+                                                                        .src = argv[3], .end = EMBED_NULL, .base = 10)
                                              : OMEGA_TOKENS_DEFAULT;
     const int on_engine = !budgeted;
     int on_device = budgeted;
-    const char *ledger = NULL;
+    const char *ledger = EMBED_NULL;
     for (int at = 2; at < argc; at += 1)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cpu",
@@ -276,16 +276,16 @@ int program_main(int argc, char **argv)
     unsigned long long jobs_retained = 0ULL;
     const unsigned long long start = platform_clock_ns();
     OmegaEngineReport engine_report;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_report, .bytes = sizeof(engine_report), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_report, .bytes = EMBED_SIZEOF(engine_report), .val = 0);
     // the terms that the engine settles through OMEGA_ENGINE_CROSS_MAX bits, at most every closed term to that length
-    OmegaCrossed crossed = {NULL, 0u, 0u, 0ULL};
+    OmegaCrossed crossed = {EMBED_NULL, 0u, 0u, 0ULL};
     if (on_engine != 0)
     {
         for (unsigned int length = 2u; (length <= OMEGA_ENGINE_CROSS_MAX) && (length <= counts.length); length += 1u)
         {
             crossed.room += (embed_word)omega_count(&counts, length, 0u);
         }
-        crossed.settled = (OmegaSettled *)omega_taken(crossed.room, sizeof(OmegaSettled), 0);
+        crossed.settled = (OmegaSettled *)omega_taken(crossed.room, EMBED_SIZEOF(OmegaSettled), 0);
     }
     if (on_engine != 0)
     {

@@ -109,20 +109,20 @@ static unsigned int faces_crossed(unsigned int axis, long long place, long long 
 static int faces_frame_taken(FacesFrame *frame, unsigned int count)
 {
     const embed_word capacity = (embed_word)count + 1u;
-    frame->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                                        PLATFORM_TIER_TEMPORARY);
-    frame->places = (int *)platform_cell_taken(ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner,
-                                               PLATFORM_TIER_TEMPORARY);
-    frame->hessian = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+    frame->voxels = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->places = (int *)platform_cell_taken(ENGINE_AXES * capacity * EMBED_SIZEOF(int),
+                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->hessian = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    frame->in = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                                    PLATFORM_TIER_TEMPORARY);
-    frame->out = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY);
-    frame->ahead = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY);
-    const int ok = (frame->voxels != NULL) && (frame->places != NULL) && (frame->hessian != NULL) &&
-                   (frame->in != NULL) && (frame->out != NULL) && (frame->ahead != NULL);
+    frame->in = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->out = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->ahead = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ok = (frame->voxels != EMBED_NULL) && (frame->places != EMBED_NULL) && (frame->hessian != EMBED_NULL) &&
+                   (frame->in != EMBED_NULL) && (frame->out != EMBED_NULL) && (frame->ahead != EMBED_NULL);
     frame->capacity = ok ? count : 0u;
     return ok;
 }
@@ -136,7 +136,7 @@ static void faces_frame_free(FacesFrame *frame)
     platform_cell_released(frame->hessian, platform_place_g_program_owner);
     platform_cell_released(frame->places, platform_place_g_program_owner);
     platform_cell_released(frame->voxels, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = EMBED_SIZEOF(*frame), .val = 0);
 }
 
 // The most points of any frame of the sample's .points, counted with no array filled. 1, or 0 where the .points does
@@ -144,23 +144,24 @@ static void faces_frame_free(FacesFrame *frame)
 static int faces_sample_counted(const FacesRequest *request, const char *sample, unsigned int *most)
 {
     char points_path[ENGINE_PATH_CAPACITY];
-    PlatformFile *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
-                                     ? platform_file_open(points_path, "rb")
-                                     : NULL;
+    PlatformFile *const points =
+        engine_sample_path(points_path, EMBED_SIZEOF(points_path), request->set, sample, ".points")
+            ? platform_file_open(points_path, "rb")
+            : EMBED_NULL;
     unsigned int head[FACES_SCAN_HEADER_WORDS];
     *most = 0u;
-    int ok = (points != NULL) && faces_read(points, head, sizeof(head)) &&
-             faces_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long));
+    int ok = (points != EMBED_NULL) && faces_read(points, head, EMBED_SIZEOF(head)) &&
+             faces_skip(points, (1ULL + SCAN_READINGS) * EMBED_SIZEOF(unsigned long long));
     const int headed = ok;
     for (unsigned int frame = 0u; ok && (frame < head[0]); frame += 1u)
     {
         unsigned int count = 0u;
-        ok = faces_read(points, &count, sizeof(count)) &&
-             faces_skip(points, (unsigned long long)count * sizeof(unsigned int)) &&
+        ok = faces_read(points, &count, EMBED_SIZEOF(count)) &&
+             faces_skip(points, (unsigned long long)count * EMBED_SIZEOF(unsigned int)) &&
              faces_skip(points, faces_frame_bytes(count, head[4]));
         *most = (ok && (count > *most)) ? count : *most;
     }
-    if (points != NULL)
+    if (points != EMBED_NULL)
     {
         (void)platform_file_close(points);
     }
@@ -173,19 +174,19 @@ static int faces_file_crc(const char *path, unsigned int *chunk, unsigned long l
 {
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char *const bytes = (unsigned char *)chunk;
-    const embed_word capacity = (embed_word)FACES_CHUNK * sizeof(unsigned int);
+    const embed_word capacity = (embed_word)FACES_CHUNK * EMBED_SIZEOF(unsigned int);
     unsigned long long running = ~0ULL;
     embed_word read = 0u;
     do
     {
-        read = (file != NULL) ? platform_file_read_items(bytes, 1u, capacity, file) : 0u;
+        read = (file != EMBED_NULL) ? platform_file_read_items(bytes, 1u, capacity, file) : 0u;
         for (embed_word at = 0u; at < read; at += 1u)
         {
             running = crc_step(CRC_TABLE, running, bytes[at]);
         }
     } while (read == capacity);
-    const int complete = (file != NULL) && (platform_file_failed(file) == 0) && (platform_file_ended(file) != 0);
-    if (file != NULL)
+    const int complete = (file != EMBED_NULL) && (platform_file_failed(file) == 0) && (platform_file_ended(file) != 0);
+    if (file != EMBED_NULL)
     {
         platform_file_close(file);
     }
@@ -207,13 +208,14 @@ static int faces_frame_read(const char *sample, PlatformFile *points, PlatformFi
     unsigned int positives = 0u;
     unsigned int agreement = 0u;
     int lag[ENGINE_AXES] = {0, 0, 0};
-    int ok = faces_read(points, &count, sizeof(count)) && (count <= voxels) && (count <= read->capacity) &&
-             faces_read(points, read->voxels, (embed_word)count * sizeof(unsigned int)) &&
+    int ok = faces_read(points, &count, EMBED_SIZEOF(count)) && (count <= voxels) && (count <= read->capacity) &&
+             faces_read(points, read->voxels, (embed_word)count * EMBED_SIZEOF(unsigned int)) &&
              faces_skip(points, faces_frame_bytes(count, head[4]));
-    ok = ok && faces_read(drift, &positives, sizeof(positives)) &&
-         ((frame == 0u) || (faces_read(drift, lag, sizeof(lag)) && faces_read(drift, &agreement, sizeof(agreement))));
-    ok = ok && faces_read(hessian, &shaped, sizeof(shaped)) && (shaped == count) &&
-         faces_read(hessian, read->hessian, (embed_word)count * sizeof(unsigned int)) &&
+    ok = ok && faces_read(drift, &positives, EMBED_SIZEOF(positives)) &&
+         ((frame == 0u) ||
+          (faces_read(drift, lag, EMBED_SIZEOF(lag)) && faces_read(drift, &agreement, EMBED_SIZEOF(agreement))));
+    ok = ok && faces_read(hessian, &shaped, EMBED_SIZEOF(shaped)) && (shaped == count) &&
+         faces_read(hessian, read->hessian, (embed_word)count * EMBED_SIZEOF(unsigned int)) &&
          faces_skip(hessian, faces_frame_bytes(count, (unsigned long long)HESSIAN_ENTRIES * hessian_limbs));
     for (unsigned int point = 0u; ok && (point < count); point += 1u)
     {
@@ -242,7 +244,7 @@ static int faces_frame_read(const char *sample, PlatformFile *points, PlatformFi
         engine_note_written(&engine_note);
     }
     read->count = ok ? count : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->lag, .src = lag, .bytes = sizeof(lag));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->lag, .src = lag, .bytes = EMBED_SIZEOF(lag));
     return ok;
 }
 
@@ -254,7 +256,7 @@ static int faces_pair_read(const char *sample, PlatformFile *links, const unsign
 {
     const long long extent[ENGINE_AXES] = {head[1], head[2], head[3]};
     unsigned int record[SORT_PAIR_WORDS];
-    if (faces_read(links, record, sizeof(record)) == 0)
+    if (faces_read(links, record, EMBED_SIZEOF(record)) == 0)
     {
         {
             EngineNote engine_note;
@@ -299,7 +301,7 @@ static int faces_pair_read(const char *sample, PlatformFile *links, const unsign
     for (unsigned int done = 0u; done < record[0];)
     {
         const unsigned int batch = ((record[0] - done) < batch_max) ? (record[0] - done) : batch_max;
-        if (faces_read(links, chunk, (embed_word)batch * SORT_SOURCE_WORDS * sizeof(unsigned int)) == 0)
+        if (faces_read(links, chunk, (embed_word)batch * SORT_SOURCE_WORDS * EMBED_SIZEOF(unsigned int)) == 0)
         {
             {
                 EngineNote engine_note;
@@ -362,7 +364,7 @@ static int faces_pair_read(const char *sample, PlatformFile *links, const unsign
     for (unsigned int done = 0u; done < record[2];)
     {
         const unsigned int batch = ((record[2] - done) < batch_max) ? (record[2] - done) : batch_max;
-        if (faces_read(links, chunk, (embed_word)batch * SORT_GATE_WORDS * sizeof(unsigned int)) == 0)
+        if (faces_read(links, chunk, (embed_word)batch * SORT_GATE_WORDS * EMBED_SIZEOF(unsigned int)) == 0)
         {
             {
                 EngineNote engine_note;
@@ -459,8 +461,8 @@ static int faces_pair_read(const char *sample, PlatformFile *links, const unsign
     return 1;
 }
 
-// frame `frame`'s words: its count, then each point's back-prediction and flags. `next` is frame + 1, or NULL at the
-// last frame
+// frame `frame`'s words: its count, then each point's back-prediction and flags. `next` is frame + 1, or EMBED_NULL at
+// the last frame
 static int faces_frame_write(const char *sample, PlatformFile *faces, const unsigned int head[FACES_SCAN_HEADER_WORDS],
                              unsigned int frame, const FacesFrame *now, const FacesFrame *next, FacesWalk *walk,
                              FacesResults *results)
@@ -487,7 +489,7 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
     {
         unsigned int *const word = &walk->words[1u + (FACES_POINT_WORDS * (embed_word)point)];
         const unsigned int onto = now->out[point];
-        const int carried = (frame != 0u) && (next != NULL) && (onto != FACES_NONE);
+        const int carried = (frame != 0u) && (next != EMBED_NULL) && (onto != FACES_NONE);
         unsigned int back = 0u;
         for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
         {
@@ -525,11 +527,11 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
             back |= faces_crossed(axis, backward, extent[axis]);
         }
         const int start = (frame != 0u) && (now->in[point] == FACES_NONE);
-        const int end = (next != NULL) && (onto == FACES_NONE);
+        const int end = (next != EMBED_NULL) && (onto == FACES_NONE);
         unsigned int flags = (back << FACES_BACK_SHIFT) | (now->ahead[point] << FACES_AHEAD_SHIFT) |
                              (now->hessian[point] << FACES_HESSIAN_SHIFT);
         flags |= (frame == 0u) ? FACES_FIRST : 0u;
-        flags |= (next == NULL) ? FACES_LAST : 0u;
+        flags |= (next == EMBED_NULL) ? FACES_LAST : 0u;
         flags |= carried ? FACES_CARRIED : 0u;
         flags |= (start && (back != 0u)) ? FACES_ENTERING : 0u;
         flags |= (end && (now->ahead[point] != 0u)) ? FACES_LEAVING : 0u;
@@ -543,8 +545,8 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
     results->frames += 1ULL;
     results->points += now->count;
     results->first += (frame == 0u) ? now->count : 0ULL;
-    results->last += (next == NULL) ? now->count : 0ULL;
-    if (faces_write(faces, walk->words, words * sizeof(unsigned int)) == 0)
+    results->last += (next == EMBED_NULL) ? now->count : 0ULL;
+    if (faces_write(faces, walk->words, words * EMBED_SIZEOF(unsigned int)) == 0)
     {
         {
             EngineNote engine_note;
@@ -570,11 +572,11 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
     unsigned int drift_head[FACES_DRIFT_HEADER_WORDS];
     unsigned int hessian_head[FACES_SCAN_HEADER_WORDS];
     unsigned int links_head[SORT_HEADER_WORDS];
-    int ok = faces_read(points, head, sizeof(head)) &&
-             faces_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
-             faces_read(drift, drift_head, sizeof(drift_head)) &&
-             faces_read(hessian, hessian_head, sizeof(hessian_head)) &&
-             faces_read(links, links_head, sizeof(links_head));
+    int ok = faces_read(points, head, EMBED_SIZEOF(head)) &&
+             faces_skip(points, (1ULL + SCAN_READINGS) * EMBED_SIZEOF(unsigned long long)) &&
+             faces_read(drift, drift_head, EMBED_SIZEOF(drift_head)) &&
+             faces_read(hessian, hessian_head, EMBED_SIZEOF(hessian_head)) &&
+             faces_read(links, links_head, EMBED_SIZEOF(links_head));
     if (ok == 0)
     {
         {
@@ -588,12 +590,12 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
         }
         return 0;
     }
-    const int agree =
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = drift_head, .bytes = 4u * sizeof(unsigned int)) ==
-         0) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = hessian_head, .bytes = 4u * sizeof(unsigned int)) ==
-         0) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = links_head, .bytes = 4u * sizeof(unsigned int)) == 0);
+    const int agree = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = drift_head,
+                                  .bytes = 4u * EMBED_SIZEOF(unsigned int)) == 0) &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = hessian_head,
+                                  .bytes = 4u * EMBED_SIZEOF(unsigned int)) == 0) &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = links_head,
+                                  .bytes = 4u * EMBED_SIZEOF(unsigned int)) == 0);
     // the residual's limbs are below 2^30 for any orders of 32 bits. One more does not wrap
     const int limbed = (hessian_head[4] == head[4]) && (hessian_head[5] == (head[4] + 1u));
     const unsigned long long plane = (unsigned long long)head[2] * head[3];
@@ -681,7 +683,7 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
     }
     const unsigned int header[FACES_HEADER_WORDS] = {
         head[0], head[1], head[2], head[3], (unsigned int)(crc & 0xFFFFFFFFULL), (unsigned int)(crc >> 32u)};
-    if (faces_write(faces, header, sizeof(header)) == 0)
+    if (faces_write(faces, header, EMBED_SIZEOF(header)) == 0)
     {
         {
             EngineNote engine_note;
@@ -703,7 +705,7 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
         ok = (later == 0) ||
              (faces_frame_read(sample, points, drift, hessian, head, hessian_head[5], frame + 1u, next) &&
               faces_pair_read(sample, links, head, frame, now, next, walk->chunk));
-        ok = ok && faces_frame_write(sample, faces, head, frame, now, later ? next : NULL, walk, results);
+        ok = ok && faces_frame_write(sample, faces, head, frame, now, later ? next : EMBED_NULL, walk, results);
         FacesFrame *const passed = now;
         now = next;
         next = passed;
@@ -724,28 +726,31 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
 
 static int faces_sample(const FacesRequest *request, const char *sample, FacesWalk *walk, FacesResults *results)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = EMBED_SIZEOF(*results), .val = 0);
     char points_path[ENGINE_PATH_CAPACITY];
     char drift_path[ENGINE_PATH_CAPACITY];
     char hessian_path[ENGINE_PATH_CAPACITY];
     char links_path[ENGINE_PATH_CAPACITY];
     char faces_path[ENGINE_PATH_CAPACITY];
-    PlatformFile *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
-                                     ? platform_file_open(points_path, "rb")
-                                     : NULL;
-    PlatformFile *const drift = engine_sample_path(drift_path, sizeof(drift_path), request->set, sample, ".drift")
+    PlatformFile *const points =
+        engine_sample_path(points_path, EMBED_SIZEOF(points_path), request->set, sample, ".points")
+            ? platform_file_open(points_path, "rb")
+            : EMBED_NULL;
+    PlatformFile *const drift = engine_sample_path(drift_path, EMBED_SIZEOF(drift_path), request->set, sample, ".drift")
                                     ? platform_file_open(drift_path, "rb")
-                                    : NULL;
-    PlatformFile *const hessian = engine_sample_path(hessian_path, sizeof(hessian_path), request->set, sample, ".shape")
-                                      ? platform_file_open(hessian_path, "rb")
-                                      : NULL;
-    const int linked = engine_sample_path(links_path, sizeof(links_path), request->set, sample, ".links");
-    PlatformFile *const links = linked ? platform_file_open(links_path, "rb") : NULL;
-    const int named = engine_sample_path(faces_path, sizeof(faces_path), request->set, sample, ".faces");
-    const int opened = (points != NULL) && (drift != NULL) && (hessian != NULL) && (links != NULL) && named;
+                                    : EMBED_NULL;
+    PlatformFile *const hessian =
+        engine_sample_path(hessian_path, EMBED_SIZEOF(hessian_path), request->set, sample, ".shape")
+            ? platform_file_open(hessian_path, "rb")
+            : EMBED_NULL;
+    const int linked = engine_sample_path(links_path, EMBED_SIZEOF(links_path), request->set, sample, ".links");
+    PlatformFile *const links = linked ? platform_file_open(links_path, "rb") : EMBED_NULL;
+    const int named = engine_sample_path(faces_path, EMBED_SIZEOF(faces_path), request->set, sample, ".faces");
+    const int opened =
+        (points != EMBED_NULL) && (drift != EMBED_NULL) && (hessian != EMBED_NULL) && (links != EMBED_NULL) && named;
     unsigned long long crc = 0ULL;
     const int summed = opened && faces_file_crc(links_path, walk->chunk, &crc);
-    PlatformFile *const faces = summed ? platform_file_open(faces_path, "wb") : NULL;
+    PlatformFile *const faces = summed ? platform_file_open(faces_path, "wb") : EMBED_NULL;
     if (opened == 0)
     {
         EngineNote engine_note;
@@ -768,7 +773,7 @@ static int faces_sample(const FacesRequest *request, const char *sample, FacesWa
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    else if (faces == NULL)
+    else if (faces == EMBED_NULL)
     {
         EngineNote engine_note;
         engine_note_begun(&engine_note);
@@ -778,12 +783,13 @@ static int faces_sample(const FacesRequest *request, const char *sample, FacesWa
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    const int ok = (faces != NULL) && faces_frames(sample, points, drift, hessian, links, crc, faces, walk, results);
-    const int closed = (faces != NULL) && (platform_file_close(faces) == 0);
+    const int ok =
+        (faces != EMBED_NULL) && faces_frames(sample, points, drift, hessian, links, crc, faces, walk, results);
+    const int closed = (faces != EMBED_NULL) && (platform_file_close(faces) == 0);
     PlatformFile *const opens[4] = {points, drift, hessian, links};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if (opens[at] != NULL)
+        if (opens[at] != EMBED_NULL)
         {
             platform_file_close(opens[at]);
         }
@@ -798,17 +804,17 @@ static int faces_sample(const FacesRequest *request, const char *sample, FacesWa
 
 extern "C" long faces_find_set(const FacesRequest *request)
 {
-    if ((request == NULL) || (request->set == NULL) || (request->samples == NULL) || (request->count == 0u) ||
-        (request->report == NULL))
+    if ((request == EMBED_NULL) || (request->set == EMBED_NULL) || (request->samples == EMBED_NULL) ||
+        (request->count == 0u) || (request->report == EMBED_NULL))
     {
         return FACES_ERROR;
     }
     PlatformFile *const report = request->report;
     FacesWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
-    walk.chunk = (unsigned int *)platform_cell_taken((embed_word)FACES_CHUNK * sizeof(unsigned int),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = EMBED_SIZEOF(walk), .val = 0);
+    walk.chunk = (unsigned int *)platform_cell_taken((embed_word)FACES_CHUNK * EMBED_SIZEOF(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (walk.chunk == NULL)
+    if (walk.chunk == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -830,10 +836,10 @@ extern "C" long faces_find_set(const FacesRequest *request)
         }
     }
     const embed_word word_capacity = 1u + (FACES_POINT_WORDS * (embed_word)most);
-    walk.words = (unsigned int *)platform_cell_taken((word_capacity + 1u) * sizeof(unsigned int),
+    walk.words = (unsigned int *)platform_cell_taken((word_capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    walk.word_capacity = (walk.words != NULL) ? word_capacity : 0u;
-    if ((walk.words == NULL) || (faces_frame_taken(&walk.frames[0], most) == 0) ||
+    walk.word_capacity = (walk.words != EMBED_NULL) ? word_capacity : 0u;
+    if ((walk.words == EMBED_NULL) || (faces_frame_taken(&walk.frames[0], most) == 0) ||
         (faces_frame_taken(&walk.frames[1], most) == 0))
     {
         {
@@ -862,7 +868,7 @@ extern "C" long faces_find_set(const FacesRequest *request)
         mmgr_line_put(platform_file_line(report), "\n");
     }
     FacesResults totals;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &totals, .bytes = sizeof(totals), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &totals, .bytes = EMBED_SIZEOF(totals), .val = 0);
     unsigned int failed = 0u;
     for (unsigned int at = 0u; at < request->count; at += 1u)
     {

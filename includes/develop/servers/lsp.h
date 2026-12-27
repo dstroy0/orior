@@ -101,7 +101,7 @@ typedef struct
 } LspPart;
 
 // a piece of a message written as the literal `text_` is, its size counted from the literal
-#define LSP_RAW(text_) {(text_), sizeof(text_) - 1ULL, 0, NULL, 0ULL}
+#define LSP_RAW(text_) {(text_), EMBED_SIZEOF(text_) - 1ULL, 0, EMBED_NULL, 0ULL}
 
 // `size` bytes of a JSON body, framed and written whole by `writer`, as one job of its ring. 1, or 0 with why
 // (lsp_wire.c)
@@ -115,7 +115,7 @@ int lsp_send_parts(const LspWriterLockCfg *args);
 int lsp_read_message(const LspReaderCfg *args);
 // one message read into a cell of its length with a 0 after it, counted to `owner`, with its size into `size`. The call
 // reads and lets go a body that the cells cannot meet or that is no JSON, and reads the next one. The cell, which the
-// caller gives back, or NULL where the source ended
+// caller gives back, or EMBED_NULL where the source ended
 char *lsp_message_alloc(const LspReaderSizeCfg *args);
 // the member `name` of a message's top object, as its start and length in the body. 1, or 0 where it has none
 int lsp_member(const LspBodyCfg *args);
@@ -135,7 +135,7 @@ void lsp_key_get(const LspLengthCfg *args);
 
 // the server `program` started with `args`, `count` of them, at `root`. It reads the tree there with its own `options`,
 // `length` bytes of JSON, with the settings `settings`, `setting_count` of them. `recv` takes what it sends unprompted.
-// The server, referenced once for its starter, or NULL with why (lsp_start.c).
+// The server, referenced once for its starter, or EMBED_NULL with why (lsp_start.c).
 //
 // Where `overseen` names it, the server reports to the overseer under that name. It reports its start, its readiness,
 // its stop, and an end it did not ask for. `overseen_role` is its `role` there. `methods`, `method_count` of them, are
@@ -143,7 +143,7 @@ void lsp_key_get(const LspLengthCfg *args);
 // before the server starts.
 //
 // The server starts confined in its box (box_made), and each child of it runs in the same box (platform.h). The box
-// also holds the folders of `more`, or none where it is NULL
+// also holds the folders of `more`, or none where it is EMBED_NULL
 Lsp *lsp_start(const LspErrMsgCfg *args);
 // the server referenced once more
 void lsp_ref(const LspContextCfg *args);
@@ -168,7 +168,7 @@ void lsp_stop(const LspContextCfg *args);
 void lsp_kill(const LspContextCfg *args);
 
 // a request of `method` with `length` bytes of JSON params. The call waits up to `wait` milliseconds for its answer,
-// and passes it over in `answer`. The caller gives its message back to g_servers_owner, NULL where the request
+// and passes it over in `answer`. The caller gives its message back to g_servers_owner, EMBED_NULL where the request
 // failed. 1, or 0 with why (lsp.c)
 int lsp_request(const LspErrMsgLengthCfg *args);
 // a notification sent. It answers as lsp_request does
@@ -209,7 +209,7 @@ int lsp_text_size(const LspSizePathCfg *args);
 // that text into `out`. It answers as lsp_text_size does
 int lsp_text(const LspPathOutCfg *args);
 // the URIs of the files that the server has open, each with a 0 at its end, in a cell of their size counted to `owner`.
-// Their size goes into `size`. NULL where it has none
+// Their size goes into `size`. EMBED_NULL where it has none
 char *lsp_open_uris_alloc(const LspSizeCfg *args);
 // each file that the server has open, with the text it last got, passed to `each`
 void lsp_open_each(const LspContextCfg *args);
@@ -327,7 +327,7 @@ struct LspLengthCfg
 };
 
 // A read of one message into a cell of its length: the reader, its length, the cell's owner, and where a refusal's
-// reason goes. A NULL with no reason is the source's end
+// reason goes. An EMBED_NULL with no reason is the source's end
 struct LspReaderSizeCfg
 {
     LspReader *reader;

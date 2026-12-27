@@ -59,10 +59,10 @@ static const KhwComposedForm s_branch_forms[] = {
     {KHW_BRANCH_TAIL, "word_set", {"R4", "0x10"}, 2u},
     {KHW_BRANCH_TAIL, "wide_mul_word_add", {"R10", "R3", "R4", "R8"}, 4u},
     {KHW_BRANCH_TAIL, "global_store_wide", {"R10", "0x0", "R6"}, 3u},
-    {KHW_BRANCH_TAIL, "return", {NULL}, 0u},
+    {KHW_BRANCH_TAIL, "return", {EMBED_NULL}, 0u},
 };
 
-#define KHW_BRANCH_FORMS (sizeof(s_branch_forms) / sizeof(s_branch_forms[0]))
+#define KHW_BRANCH_FORMS (EMBED_SIZEOF(s_branch_forms) / EMBED_SIZEOF(s_branch_forms[0]))
 
 // the code of each text as the vendor's writer assembled it, and its count of places
 static unsigned char s_branch_piece[KHW_BRANCH_TEXTS][KHW_COMPOSED_PLACES * KHW_INSTRUCTION];
@@ -91,14 +91,15 @@ static int khw_branch_asked(const KhwPassCfg *args, unsigned long long distance,
         if (text == KHW_BRANCH_HEAD)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_branch_code[place * KHW_INSTRUCTION], .src = &low,
-                       .bytes = sizeof(low));
+                       .bytes = EMBED_SIZEOF(low));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_branch_code[(place * KHW_INSTRUCTION) + 8u], .src = &high,
-                       .bytes = sizeof(high));
+                       .bytes = EMBED_SIZEOF(high));
             place += 1u;
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_question, .bytes = sizeof(s_branch_question), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_BRANCH_CASES, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_question, .bytes = EMBED_SIZEOF(s_branch_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = EMBED_SIZEOF(s_rows.word[0]) * KHW_BRANCH_CASES,
+               .val = 0);
     s_branch_question.word = s_rows.word;
     s_branch_question.answered = s_rows.answered;
     s_branch_question.code = s_branch_code;
@@ -170,9 +171,9 @@ static int khw_branch_composed(const KhwPassCfg *args, const char *ruleset, embe
 unsigned int khw_branch_queried(const KhwPassCfg *args)
 {
     *args->agreed = 0;
-    const unsigned char *ruleset = NULL;
+    const unsigned char *ruleset = EMBED_NULL;
     unsigned long long ruleset_size = 0ULL;
-    const unsigned char *schema = NULL;
+    const unsigned char *schema = EMBED_NULL;
     unsigned long long schema_size = 0ULL;
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
         !qry_member_file_blob(args->schema_path, &schema, &schema_size))
@@ -220,12 +221,12 @@ unsigned int khw_branch_queried(const KhwPassCfg *args)
             platform_line_out_ended();
         }
         char question[64];
-        VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
+        VerbaLinea question_line = mmgr_line_over(question, EMBED_SIZEOF(question));
         mmgr_line_put(&question_line, "branch ");
         mmgr_line_hex(&question_line, distances[at], 8u);
         (void)mmgr_line_finish(&question_line);
         char row[128];
-        VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
+        VerbaLinea row_line = mmgr_line_over(row, EMBED_SIZEOF(row));
         mmgr_line_put(&row_line, "run answers ");
         mmgr_line_hex(&row_line, taken, 8u);
         mmgr_line_ch(&row_line, ' ');
@@ -245,7 +246,7 @@ void khw_branch_form(KhwAnswered *form)
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
     khw_branch_word(0ULL, &low, &high);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
     form->low = low;
     form->high = high;
     form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;

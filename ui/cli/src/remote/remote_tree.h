@@ -25,7 +25,8 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size);
 int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *context);
 // the near end's tree let go, as the mode ends
 void cli_remote_tree_ended(void);
-// The far end's answer on `link` to an ask of `size` bytes at `bytes`: the tree at `root`, none where `root` is NULL
+// The far end's answer on `link` to an ask of `size` bytes at `bytes`: the tree at `root`, none where `root` is
+// EMBED_NULL
 void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsigned char *bytes,
                                unsigned long long size);
 

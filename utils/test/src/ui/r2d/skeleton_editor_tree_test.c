@@ -48,8 +48,9 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   part_found(work, frame, R2D_SKELETONVIEW_ROW_ARROWS + root, &x, &y) &&
                   !part_found(work, frame, R2D_SKELETONVIEW_ROW_ARROWS + hand, &x, &y),
               "each row is on show at first, and a row has an arrow where it has rows under it");
-    memor.set(&(MemoriaCfg){
-        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = raster->pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color)});
     drawn(raster, work, frame, palette);
     // the line of the arrow of the root goes down through the rows under it, and not through the row of the tail
     const Rect tree = tree_body(frame);
@@ -84,7 +85,7 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     baked("skel/fold.skeleton", s_longer, 2ULL);
     static const char s_base[] = "bone base\n";
     const R2dTextCfg typed = {
-        .key = key, .text = s_base, .length = sizeof(s_base) - 1u, .from = {5ULL, 0ULL}, .to = {5ULL, 0ULL}};
+        .key = key, .text = s_base, .length = EMBED_SIZEOF(s_base) - 1u, .from = {5ULL, 0ULL}, .to = {5ULL, 0ULL}};
     text_replaced(&typed);
     (void)editor_stepped(key, "skel/fold.skeleton");
     const unsigned int moved = tree_row_found(REDDO2D_TREE_BONE, "arm");
@@ -544,8 +545,8 @@ static void tree_new_checked(Work *work, const WindowFrame *frame, const char *k
     cli_check(offered && made && view_holds(key, "end\nanimation animation\nend\n") &&
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_ANIMATION),
               "New Animation puts an animation at the end, and it is the selection");
-    char text[sizeof(s_tidy) + 64u];
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    char text[EMBED_SIZEOF(s_tidy) + 64u];
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&out, s_tidy);
     mmgr_line_put(&out, "animation animation\nend\n");
     (void)mmgr_line_finish(&out);
@@ -688,7 +689,7 @@ static void tree_edit_checked(Work *work, const WindowFrame *frame)
     (void)field_typed(work, frame, "swing");
     cli_check(
         (key_typed(work, frame, "Enter") == (int)WORK_EDITED) && view_holds(key, "animation swing\n") &&
-            (shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown_read().span != NULL) &&
+            (shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown_read().span != EMBED_NULL) &&
             cellul.eq(&(CatenaFinitaCfg){.src = shown_read().span->name, .other = "swing", .cap = REDDO2D_CHAIN_BYTES}),
         "the active animation stays active under its new name");
     (void)key_typed(work, frame, "Delete");
@@ -730,8 +731,8 @@ static void files_dropped_checked(Work *work, const WindowFrame *frame)
     file_written("pics/head.png", "x");
     file_written("pics/red/hand.png", "x");
     file_written("pics/clap.wav", "x");
-    char text[(2u * PATH_MAX_LEN) + sizeof(s_rest) + 32u];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    char text[(2u * PATH_MAX_LEN) + EMBED_SIZEOF(s_rest) + 32u];
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "skeleton drops\naudio ");
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/pics\nimages ");
@@ -828,8 +829,8 @@ static void files_node_checked(Raster *raster, Work *work, const WindowFrame *fr
     cli_check(platform_folders_made(folder, 0755u), "media/gun");
     file_written("media/step.wav", "x");
     file_written("media/gun/shot.mp3", "x");
-    char sounding[PATH_MAX_LEN + sizeof(s_rest) + 32u];
-    VerbaLinea line = mmgr_line_over(sounding, sizeof(sounding));
+    char sounding[PATH_MAX_LEN + EMBED_SIZEOF(s_rest) + 32u];
+    VerbaLinea line = mmgr_line_over(sounding, EMBED_SIZEOF(sounding));
     mmgr_line_put(&line, "skeleton files\naudio ");
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, s_rest);
@@ -886,7 +887,7 @@ static unsigned int s_syncs;
 
 static int psd_synced(const char *path, const Reddo2dPsdSettings *settings)
 {
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_synced_path, .src = path, .cap = sizeof(s_synced_path));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_synced_path, .src = path, .cap = EMBED_SIZEOF(s_synced_path));
     s_synced = *settings;
     s_syncs += 1u;
     return 0;
@@ -898,13 +899,13 @@ static void files_psds_checked(Raster *raster, Work *work, const WindowFrame *fr
 {
     static const char s_rest[] =
         "/skel/gone.psd\nbone root length 4\nanimation walk\ntime 0\nroot.rotate(deg 0)\nend\n";
-    char text[(2u * PATH_MAX_LEN) + sizeof(s_rest) + 96u];
+    char text[(2u * PATH_MAX_LEN) + EMBED_SIZEOF(s_rest) + 96u];
     char hero[PATH_MAX_LEN + 32u];
-    VerbaLinea line = mmgr_line_over(hero, sizeof(hero));
+    VerbaLinea line = mmgr_line_over(hero, EMBED_SIZEOF(hero));
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/media/hero.psd");
     cli_check(mmgr_line_finish(&line) != 0u, "the path of the PSD file is whole");
-    line = mmgr_line_over(text, sizeof(text));
+    line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "skeleton layers\nsize 16 16\nfps 10\npsd ");
     mmgr_line_put(&line, hero);
     mmgr_line_put(&line, " scale 0.5 delete true\npsd ");
@@ -1554,7 +1555,7 @@ static int related_pressed(Work *work, const WindowFrame *frame, unsigned int ty
 {
     const int answer = pressed(work, frame, R2D_SKELETONVIEW_RELATED_BUTTONS + type);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     return answer == (int)WORK_CURSOR;
 }
 
@@ -1798,7 +1799,7 @@ static int sheet_bones_shown(const char *names)
 {
     const R2dSkeletonEditorShown shown = shown_read();
     char said[CHECK_COPY];
-    VerbaLinea line = mmgr_line_over(said, sizeof(said));
+    VerbaLinea line = mmgr_line_over(said, EMBED_SIZEOF(said));
     for (unsigned int row = 0u; row < shown.sheet_rows; row += 1u)
     {
         if (shown.sheet[row].kind == REDDO2D_DOPESHEET_RECORD)
@@ -1808,7 +1809,7 @@ static int sheet_bones_shown(const char *names)
         }
     }
     return (mmgr_line_finish(&line) != 0ULL) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = said, .other = names, .cap = sizeof(said));
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = said, .other = names, .cap = EMBED_SIZEOF(said));
 }
 
 // The rows of several selected bones. With none selected, each bone with keys has its row. Ctrl adds the row of a bone

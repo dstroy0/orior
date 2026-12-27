@@ -49,7 +49,7 @@ int cli_git_init(const CliGitOutCfg *args)
 {
     static const char *const s_init[1] = {"init"};
     char git[PATH_MAX_LEN];
-    VerbaLinea line = {git, sizeof(git), 0ULL};
+    VerbaLinea line = {git, EMBED_SIZEOF(git), 0ULL};
     mmgr_line_put(&line, args->folder_read);
     mmgr_line_put(&line, "/.git");
     if ((mmgr_line_finish(&line) != 0ULL) &&
@@ -159,7 +159,7 @@ EMBED_INLINE void cli_progress_emit(const GitCloneCtx *args)
         return;
     }
     char text[CLI_GIT_PROGRESS];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
     mmgr_line_finish(&line);
     EMBED_CALL(args->progress->progress_line, EachLineEndedCfg, .context = args->progress->context, .line = text,
@@ -204,7 +204,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         return 0;
     }
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->run_path,
-               .size = sizeof(cell->run_path));
+               .size = EMBED_SIZEOF(cell->run_path));
     char program[PATH_MAX_LEN];
     if (!EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "git", .path = program) &&
         !EMBED_CALL(cli_git_on, GitCloneCtx, .path = cell->run_path, .program = program))
@@ -212,14 +212,14 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         mmgr_line_put(err_msg, command_line_message("git-clone.git-not-installed-not"));
         return 0;
     }
-    const char *const words[7] = {program, "clone", "--progress", "--", args->url, args->target, NULL};
+    const char *const words[7] = {program, "clone", "--progress", "--", args->url, args->target, EMBED_NULL};
     // git prompts for no password at a terminal no one can type into; a credential helper still may
     const PlatformSetting settings[2] = {{"PATH", cell->run_path}, {"GIT_TERMINAL_PROMPT", "0"}};
     PlatformProgram spawned;
     char why[PATH_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
-                    .spawned = &spawned, .words = words, .folder = NULL, .settings = settings, .count = 2u,
+                    .spawned = &spawned, .words = words, .folder = EMBED_NULL, .settings = settings, .count = 2u,
                     .detached = 1, .err_msg = &unstarted))
     {
         mmgr_line_put(err_msg, command_line_message("git-clone.git-did-not-start"));
@@ -236,7 +236,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         char chunk[4096];
         const unsigned long long read =
             EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned.err,
-                       .piece = chunk, .capacity = sizeof(chunk));
+                       .piece = chunk, .capacity = EMBED_SIZEOF(chunk));
         if (read == 0ULL)
         {
             break;
@@ -260,7 +260,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
     {
         char chunk[4096];
         if (EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned.out,
-                       .piece = chunk, .capacity = sizeof(chunk)) == 0ULL)
+                       .piece = chunk, .capacity = EMBED_SIZEOF(chunk)) == 0ULL)
         {
             break;
         }
@@ -287,13 +287,13 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
 
 int cli_git_clone(const CliGitErrMsgCfg *args)
 {
-    CliGitCloneCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
-    if (cell == NULL)
+    CliGitCloneCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_git_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_git_clone_with(args, cell);
     g_platform_guard->buf_release(cell, g_git_owner);
     return done;

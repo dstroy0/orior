@@ -35,7 +35,7 @@ EMBED_INLINE void transfer_fail(const WindowsTransferCtx *args)
 int platform_region_with(const TransferRegionBytesCfg *args)
 {
     const void *bytes = args->bytes;
-    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
+    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = EMBED_SIZEOF(*args->region)});
     if (args->size > TRANSFER_MAX)
     {
         command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
@@ -47,16 +47,16 @@ int platform_region_with(const TransferRegionBytesCfg *args)
     }
     const unsigned long long capacity = (args->size > 0ULL) ? args->size : 1ULL;
     // the section's size given as its two halves, as Windows takes it
-    const HANDLE section = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, (DWORD)(capacity >> 32u),
-                                              (DWORD)(capacity & 0xffffffffULL), NULL);
-    if (section == NULL)
+    const HANDLE section = CreateFileMappingW(INVALID_HANDLE_VALUE, EMBED_NULL, PAGE_READWRITE,
+                                              (DWORD)(capacity >> 32u), (DWORD)(capacity & 0xffffffffULL), EMBED_NULL);
+    if (section == EMBED_NULL)
     {
         EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = args->err_msg, .what = "transfer.region-not-made");
         return 0;
     }
     unsigned char *const view =
         (unsigned char *)MapViewOfFile(section, FILE_MAP_READ | FILE_MAP_WRITE, 0u, 0u, (SIZE_T)capacity);
-    if (view == NULL)
+    if (view == EMBED_NULL)
     {
         EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = args->err_msg, .what = "transfer.region-not-mapped");
         CloseHandle(section);
@@ -76,7 +76,7 @@ int region_free(const TransferCfg *args)
     unsigned long long *theirs = args->theirs;
     VerbaLinea *err_msg = args->err_msg;
     const HANDLE target = OpenProcess(PROCESS_DUP_HANDLE, FALSE, args->process);
-    if (target == NULL)
+    if (target == EMBED_NULL)
     {
         const unsigned long long numbers[2] = {args->process, GetLastError()};
         command_line_message_put(&(MessageCfg){.id = "transfer.process-not-opened",
@@ -86,7 +86,7 @@ int region_free(const TransferCfg *args)
                                                .number_count = 2u});
         return 0;
     }
-    HANDLE made = NULL;
+    HANDLE made = EMBED_NULL;
     const BOOL supplied = DuplicateHandle(GetCurrentProcess(), (HANDLE)(embed_word)args->region_read->section, target,
                                           &made, FILE_MAP_READ, FALSE, 0u);
     const DWORD error = GetLastError();
@@ -111,7 +111,7 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
 {
     HANDLE section = args->section;
     unsigned long long length = args->length;
-    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
+    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = EMBED_SIZEOF(*args->region)});
     if (length > TRANSFER_MAX)
     {
         CloseHandle(section);
@@ -125,7 +125,7 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
     // the system refuses a view longer than the section
     const unsigned char *const view =
         (const unsigned char *)MapViewOfFile(section, FILE_MAP_READ, 0u, 0u, (SIZE_T)((length > 0ULL) ? length : 1ULL));
-    if (view == NULL)
+    if (view == EMBED_NULL)
     {
         const DWORD error = GetLastError();
         CloseHandle(section);
@@ -149,9 +149,9 @@ int region_alloc(const TransferRegionCfg *args)
     Region *region = args->region;
     unsigned long long length = args->length;
     VerbaLinea *err_msg = args->err_msg;
-    memor.set(&(MemoriaCfg){.dst = region, .val = 0, .bytes = sizeof(*region)});
+    memor.set(&(MemoriaCfg){.dst = region, .val = 0, .bytes = EMBED_SIZEOF(*region)});
     const HANDLE source = OpenProcess(PROCESS_DUP_HANDLE, FALSE, args->process);
-    if (source == NULL)
+    if (source == EMBED_NULL)
     {
         const unsigned long long numbers[2] = {args->process, GetLastError()};
         command_line_message_put(&(MessageCfg){.id = "transfer.process-not-opened",
@@ -161,7 +161,7 @@ int region_alloc(const TransferRegionCfg *args)
                                                .number_count = 2u});
         return 0;
     }
-    HANDLE own = NULL;
+    HANDLE own = EMBED_NULL;
     const BOOL reserved =
         DuplicateHandle(source, (HANDLE)(embed_word)args->handle, GetCurrentProcess(), &own, FILE_MAP_READ, FALSE, 0u);
     const DWORD error = GetLastError();
@@ -193,6 +193,6 @@ void platform_region_close(const TransferRegionBytesCfg *args)
         UnmapViewOfFile(args->region->view);
         CloseHandle((HANDLE)(embed_word)args->region->section);
     }
-    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
+    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = EMBED_SIZEOF(*args->region)});
 }
 #endif

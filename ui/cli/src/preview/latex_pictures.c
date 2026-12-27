@@ -67,14 +67,14 @@ int latex_picture_jpeg(const char *path, JpegHead *head)
     unsigned char mark[2] = {0u};
     unsigned long long got = 0ULL;
     unsigned long long size = 0ULL;
-    if (!platform_file_size(path, &size) || !platform_file_read_at(path, 0ULL, mark, sizeof(mark), &got) ||
-        (got < sizeof(mark)) || (mark[0] != 0xffu) || (mark[1] != 0xd8u))
+    if (!platform_file_size(path, &size) || !platform_file_read_at(path, 0ULL, mark, EMBED_SIZEOF(mark), &got) ||
+        (got < EMBED_SIZEOF(mark)) || (mark[0] != 0xffu) || (mark[1] != 0xd8u))
     {
         return 0;
     }
     // the size of the image can stand after any other marker, thus the call reads the whole file
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
-    const int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
+    const int read = (bytes != EMBED_NULL) && platform_file_read(path, bytes, size, &got) &&
                      (EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = bytes, .size = got, .head = head) == JPEG_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     return read;
@@ -86,16 +86,16 @@ unsigned char *latex_picture_pdf(const char *path, unsigned long long *size)
     unsigned long long got = 0ULL;
     unsigned long long whole = 0ULL;
     if (!platform_file_size(path, &whole) || (whole > PICTURE_PDF_BYTES) ||
-        !platform_file_read_at(path, 0ULL, mark, sizeof(mark), &got) || (got < sizeof(mark)) ||
-        (memor.cmp(&(MemoriaCfg){.src = mark, .other = "%PDF-", .bytes = sizeof(mark)}) != 0))
+        !platform_file_read_at(path, 0ULL, mark, EMBED_SIZEOF(mark), &got) || (got < EMBED_SIZEOF(mark)) ||
+        (memor.cmp(&(MemoriaCfg){.src = mark, .other = "%PDF-", .bytes = EMBED_SIZEOF(mark)}) != 0))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(whole, g_preview_owner);
-    if ((bytes == NULL) || !platform_file_read(path, bytes, whole, size))
+    if ((bytes == EMBED_NULL) || !platform_file_read(path, bytes, whole, size))
     {
         g_platform_guard->buf_release(bytes, g_preview_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return bytes;
 }
@@ -104,8 +104,9 @@ int latex_picture_page(const char *path, unsigned int page, PdfHead *head)
 {
     unsigned long long size = 0ULL;
     unsigned char *const bytes = latex_picture_pdf(path, &size);
-    const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size,
-                                                    .page = page, .head = head, .owner = g_preview_owner) == PDF_READ);
+    const int read =
+        (bytes != EMBED_NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .page = page,
+                                             .head = head, .owner = g_preview_owner) == PDF_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     return read;
 }
@@ -135,12 +136,12 @@ static int picture_page_drawn(const char *path, unsigned int page, Raster *pictu
         picture->height = (picture->height + 1u) / 2u;
     }
     picture->pixels = g_platform_guard->persistent_buf_alloc(
-        (unsigned long long)picture->width * picture->height * sizeof(Color), g_preview_owner);
+        (unsigned long long)picture->width * picture->height * EMBED_SIZEOF(Color), g_preview_owner);
     unsigned long long size = 0ULL;
-    unsigned char *const bytes = (picture->pixels != NULL) ? latex_picture_pdf(path, &size) : NULL;
-    const int read =
-        (bytes != NULL) && (EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page,
-                                       .raster = picture, .face = picture_face, .owner = g_preview_owner) == PDF_READ);
+    unsigned char *const bytes = (picture->pixels != EMBED_NULL) ? latex_picture_pdf(path, &size) : EMBED_NULL;
+    const int read = (bytes != EMBED_NULL) &&
+                     (EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page,
+                                 .raster = picture, .face = picture_face, .owner = g_preview_owner) == PDF_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     if (!read)
     {
@@ -163,7 +164,7 @@ static int picture_sized(const char *path, unsigned int *across, unsigned int *d
     }
     unsigned char bytes[PICTURE_HEAD];
     unsigned long long got = 0ULL;
-    if (!platform_file_read_at(path, 0ULL, bytes, sizeof(bytes), &got) || (got < sizeof(bytes)) ||
+    if (!platform_file_read_at(path, 0ULL, bytes, EMBED_SIZEOF(bytes), &got) || (got < EMBED_SIZEOF(bytes)) ||
         (memor.cmp(&(MemoriaCfg){.src = bytes, .other = "\x89PNG\r\n\x1a\n", .bytes = 8u}) != 0))
     {
         return 0;
@@ -190,14 +191,14 @@ static int picture_read_at(const char *path, Raster *picture, unsigned int width
     const unsigned int width = (width_max < across) ? width_max : across;
     const unsigned int height = (height_max < down) ? height_max : down;
     const unsigned long long capacity = (unsigned long long)width * height;
-    const unsigned long long pixel_bytes = capacity * sizeof(Color);
+    const unsigned long long pixel_bytes = capacity * EMBED_SIZEOF(Color);
     // the pixels' cell comes before the file's, thus the file's goes back first
     picture->pixels = kept ? g_platform_guard->persistent_buf_alloc(pixel_bytes, g_preview_owner)
                            : g_platform_guard->temporary_buf_alloc(pixel_bytes, g_preview_owner);
     unsigned char *const bytes =
-        (picture->pixels != NULL) ? g_platform_guard->temporary_buf_alloc(size, g_preview_owner) : NULL;
+        (picture->pixels != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(size, g_preview_owner) : EMBED_NULL;
     unsigned long long got = 0ULL;
-    int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got);
+    int read = (bytes != EMBED_NULL) && platform_file_read(path, bytes, size, &got);
     if (read && jpeg)
     {
         read =
@@ -244,7 +245,7 @@ const Raster *latex_picture_shown(const char *path, unsigned int page, unsigned 
 {
     if ((width == 0u) || (height == 0u))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned int at = 0u;
     while ((at < s_picture_count) &&
@@ -275,11 +276,11 @@ const Raster *latex_picture_shown(const char *path, unsigned int page, unsigned 
     if (!held)
     {
         *picture = (LatexPicture){.page = page};
-        VerbaLinea line = {picture->path, sizeof(picture->path), 0ULL};
+        VerbaLinea line = {picture->path, EMBED_SIZEOF(picture->path), 0ULL};
         mmgr_line_put(&line, path);
         if (mmgr_line_finish(&line) == 0ULL)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_picture_count += 1u;
     }
@@ -296,7 +297,7 @@ const Raster *latex_picture_shown(const char *path, unsigned int page, unsigned 
                picture_read_at(path, &picture->raster, across, down, 1));
     }
     picture->drawn = 1;
-    return (picture->raster.pixels != NULL) ? &picture->raster : NULL;
+    return (picture->raster.pixels != EMBED_NULL) ? &picture->raster : EMBED_NULL;
 }
 
 void latex_pictures_followed(void)

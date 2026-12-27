@@ -253,7 +253,7 @@ extern "C"
      *                        gives here. The parameter is the integration point for a rarity source from
      *                        the caller: a reference distribution, or a census over a sampled slice.
      *                        The header keeps it for that reason, and every caller in this tree
-     *                        passes NULL, which is correct. The call silently
+     *                        passes EMBED_NULL, which is correct. The call silently
      *                        ignores a census built over something else, and that has no symptom. The
      *                        render succeeds, and carries rarity computed from the corpus in front of
      *                        it.

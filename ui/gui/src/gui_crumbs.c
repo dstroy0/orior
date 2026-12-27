@@ -32,7 +32,7 @@ typedef struct
 EMBED_INLINE float crumbs_text(const CrumbsCtx *args)
 {
     const GuiCrumbsCfg *const crumbs = args->crumbs;
-    if (crumbs->raster == NULL)
+    if (crumbs->raster == EMBED_NULL)
     {
         return args->x + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                                     .size = crumbs->size, .text = args->text, .length = args->length);
@@ -49,7 +49,7 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args)
     const float gap =
         (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CRUMBS_GAP, .scale = args->scale);
     const float mark = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = args->size,
-                                  .text = s_crumb_mark, .length = sizeof(s_crumb_mark) - 1u);
+                                  .text = s_crumb_mark, .length = EMBED_SIZEOF(s_crumb_mark) - 1u);
     const float right = (float)(args->clip.x + args->clip.width);
     const unsigned int rows = EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u);
     float x = args->x_f32;
@@ -71,7 +71,7 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args)
         if (at != 0u)
         {
             (void)EMBED_CALL(crumbs_text, CrumbsCtx, .crumbs = args, .x = x + gap, .text = s_crumb_mark,
-                             .length = sizeof(s_crumb_mark) - 1u, .color = palette->top_menu_path);
+                             .length = EMBED_SIZEOF(s_crumb_mark) - 1u, .color = palette->top_menu_path);
         }
         const float start = x + before;
         Color color = palette->status_text;

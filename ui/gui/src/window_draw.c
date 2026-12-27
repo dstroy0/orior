@@ -25,7 +25,7 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
     Rect anchor;
     const HoverPanel *const hover = EMBED_CALL(gui_hover.shown, GuiHoverCfg);
     EMBED_CALL(gui_hover.box_clear, GuiHoverCfg);
-    if ((hover != NULL) &&
+    if ((hover != EMBED_NULL) &&
         EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = frame->editor,
                    .cell = cell, .scale = frame->scale, .line = hover->line, .col = hover->from, .rect = &anchor))
     {
@@ -35,17 +35,17 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
     }
     const CompletionPanel *const completions = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg);
     EMBED_CALL(gui_suggest.box_clear, GuiSuggestCfg);
-    if ((completions != NULL) && EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
-                                            .place = frame->editor, .cell = cell, .scale = frame->scale,
-                                            .line = completions->line, .col = completions->from, .rect = &anchor))
+    if ((completions != EMBED_NULL) && EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
+                                                  .place = frame->editor, .cell = cell, .scale = frame->scale,
+                                                  .line = completions->line, .col = completions->from, .rect = &anchor))
     {
         EMBED_CALL(gui_suggest_raster.draw, GuiSuggestRasterCfg, .raster = args->window_read->raster,
                    .palette = args->window_read->palette, .anchor = anchor, .bounds = frame->inside,
                    .scale = frame->scale);
     }
     EMBED_CALL(gui_signature.box_clear, GuiSignatureCfg);
-    if ((EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL) &&
-        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+    if ((EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != EMBED_NULL) &&
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL) &&
         EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = frame->editor,
                    .cell = cell, .scale = frame->scale,
                    .line = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line,
@@ -113,7 +113,7 @@ void window_view_draw(const GuiWindowCtx *args)
                    .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (Rect){0, 0, 0, 0},
                    .radius = frame->radius, .scale = frame->scale, .key = args->key);
         // the second split's view in its half, with no caret and no scrollbars
-        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg, .split = GUI_EDITOR_SECOND)->frame != NULL)
+        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg, .split = GUI_EDITOR_SECOND)->frame != EMBED_NULL)
         {
             EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .split = GUI_EDITOR_SECOND,
                        .palette = palette);
@@ -176,26 +176,26 @@ void window_view_draw(const GuiWindowCtx *args)
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window_read),
                    .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = args->window_read),
                    .frame = &slid, .raster = raster, .palette = palette, .title = command_line_message(tool->label),
-                   .tree = (args->window_read->title != NULL) ? args->window_read->title : "",
-                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                   .tree = (args->window_read->title != EMBED_NULL) ? args->window_read->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL)
                                       ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
                                       : 0ULL);
     }
     // the Definitions pane in its column at the right, where the column shows
     const GuiPaneTable *const definitions =
         EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window_read);
-    if (definitions != NULL)
+    if (definitions != EMBED_NULL)
     {
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS, .frame = frame,
                    .raster = raster, .palette = palette, .title = command_line_message("tool.definitions"),
-                   .tree = (args->window_read->title != NULL) ? args->window_read->title : "",
-                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                   .tree = (args->window_read->title != EMBED_NULL) ? args->window_read->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL)
                                       ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
                                       : 0ULL);
     }
     // the pane of the tool docked at the right, in the side at the right
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window_read);
-    if (right != NULL)
+    if (right != EMBED_NULL)
     {
         // the tool at the right is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
@@ -203,8 +203,8 @@ void window_view_draw(const GuiWindowCtx *args)
                    .frame = frame, .raster = raster, .palette = palette,
                    .title =
                        command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->right].label),
-                   .tree = (args->window_read->title != NULL) ? args->window_read->title : "",
-                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                   .tree = (args->window_read->title != EMBED_NULL) ? args->window_read->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL)
                                       ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
                                       : 0ULL);
     }
@@ -214,7 +214,7 @@ void window_view_draw(const GuiWindowCtx *args)
     arriving.terminal = frame->terminal_drawn;
     arriving.terminal_views = frame->terminal_views_drawn;
     const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window_read);
-    if (foot != NULL)
+    if (foot != EMBED_NULL)
     {
         // the footer tool is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
@@ -222,8 +222,8 @@ void window_view_draw(const GuiWindowCtx *args)
                    .frame = &arriving, .raster = raster, .palette = palette,
                    .title =
                        command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->foot].label),
-                   .tree = (args->window_read->title != NULL) ? args->window_read->title : "",
-                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                   .tree = (args->window_read->title != EMBED_NULL) ? args->window_read->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != EMBED_NULL)
                                       ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
                                       : 0ULL);
     }
@@ -287,7 +287,7 @@ int window_parts_draw(const GuiWindowCtx *args)
     const WindowStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window_read);
     EMBED_CALL(gui_chrome.parts, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
                .title = args->window_read->title, .top_tools = args->top_tools,
-               .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
+               .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}))
                              ? TOP_MENU_TOOL_NOTIFICATIONS
                              : TOP_MENU_TOOL_NONE,
                .focused = !(gui_preferences_record.state()->preferences.displayed &&

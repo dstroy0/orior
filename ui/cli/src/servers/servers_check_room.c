@@ -35,11 +35,11 @@ int servers_check_work_state_init(const ServersQueueFilesCtx *args)
                    slots + (1u << SERVERS_CHECK_RING_SHIFT), SERVERS_CHECK_FIRST_SHIFT);
         queue->positioned = 1;
     }
-    if ((queue->files_cell != NULL) && (queue->files_max >= bytes) && (queue->file_at_max >= positions))
+    if ((queue->files_cell != EMBED_NULL) && (queue->files_max >= bytes) && (queue->file_at_max >= positions))
     {
         return 1;
     }
-    if (queue->files_cell != NULL)
+    if (queue->files_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(queue->files_cell, g_servers_check_work_state_owner);
     }
@@ -48,7 +48,7 @@ int servers_check_work_state_init(const ServersQueueFilesCtx *args)
         SERVERS_FILE_AT(positions) + (unsigned long long)positions + bytes, g_servers_check_work_state_owner);
     queue->files_max = bytes;
     queue->file_at_max = positions;
-    if (queue->files_cell == NULL)
+    if (queue->files_cell == EMBED_NULL)
     {
         return 0;
     }
@@ -60,14 +60,15 @@ void servers_check_queued_cleared(const ServersQueueFilesCtx *args)
 {
     static const unsigned char s_zeros[256];
     const ServersQueue *const queue = args->queue;
-    for (unsigned int at = 0u; (queue->files_cell != NULL) && (at < queue->file_at_max); at += sizeof(s_zeros))
+    for (unsigned int at = 0u; (queue->files_cell != EMBED_NULL) && (at < queue->file_at_max);
+         at += EMBED_SIZEOF(s_zeros))
     {
         const unsigned int left = queue->file_at_max - at;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = queue->files_cell,
                                 .offset = SERVERS_QUEUED_AT(queue, at),
                                 .src = s_zeros,
-                                .bytes = (left < sizeof(s_zeros)) ? left : sizeof(s_zeros)});
+                                .bytes = (left < EMBED_SIZEOF(s_zeros)) ? left : EMBED_SIZEOF(s_zeros)});
     }
 }
 
@@ -90,9 +91,9 @@ int servers_check_queue_append(const ServersQueueCtx *args)
     const unsigned int size = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     const unsigned int named =
         (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->waiting->id, .cap = NAME_MAX_LEN}) + 1u;
-    const CarcerMovableEntry *const job = g_platform_guard->movable_buf_alloc(sizeof(ServersQueued) + size + 1u + named,
-                                                                              g_servers_check_work_state_owner);
-    if (job == NULL)
+    const CarcerMovableEntry *const job = g_platform_guard->movable_buf_alloc(
+        EMBED_SIZEOF(ServersQueued) + size + 1u + named, g_servers_check_work_state_owner);
+    if (job == EMBED_NULL)
     {
         return 0;
     }
@@ -100,11 +101,11 @@ int servers_check_queue_append(const ServersQueueCtx *args)
         args->waiting->server,
         EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &queue->generation), args->file, size};
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = job, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = job, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = job, .offset = sizeof(head), .src = args->path, .bytes = size + 1u});
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = job, .offset = sizeof(head) + size + 1u, .src = args->waiting->id, .bytes = named});
+        &(CarcerMovableCfg){.cell = job, .offset = EMBED_SIZEOF(head), .src = args->path, .bytes = size + 1u});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = job, .offset = EMBED_SIZEOF(head) + size + 1u, .src = args->waiting->id, .bytes = named});
     (void)EMBED_ATOMIC_ADD_32(&ring->ticket, 1u);
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's token as the pass's entry, and as the word in its place of the ring
@@ -143,7 +144,7 @@ void servers_check_files_append(const ServersQueueFilesCtx *args)
 {
     static const unsigned char s_idle = 0u;
     ServersQueue *const queue = args->queue;
-    for (unsigned int at = 0u; (queue->files_cell != NULL) && (at < args->count); at += 1u)
+    for (unsigned int at = 0u; (queue->files_cell != EMBED_NULL) && (at < args->count); at += 1u)
     {
         const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->files[at], .cap = POOL_BYTES}) + 1u;
         if ((queue->file_count == queue->file_at_max) || (queue->files_used + size > queue->files_max))
@@ -158,7 +159,7 @@ void servers_check_files_append(const ServersQueueFilesCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = queue->files_cell,
                                                                       .offset = SERVERS_FILE_AT(queue->file_count),
                                                                       .src = &queue->files_used,
-                                                                      .bytes = sizeof(queue->files_used)});
+                                                                      .bytes = EMBED_SIZEOF(queue->files_used)});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = queue->files_cell,
                                 .offset = SERVERS_QUEUED_AT(queue, queue->file_count),

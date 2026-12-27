@@ -58,7 +58,8 @@ extern "C"
 #define SORT_WHY_MATCHING 6u
 
     // one frame pair: the places (z, y, x) of frame t's points (the sources) and frame t + 1's (the targets), and each
-    // source's prediction. `stills`, when not NULL, is each source's still place, which the gate also reads forward
+    // source's prediction. `stills`, when not EMBED_NULL, is each source's still place, which the gate also reads
+    // forward
     typedef struct
     {
         unsigned int weights[ENGINE_AXES];

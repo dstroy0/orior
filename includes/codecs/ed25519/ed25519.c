@@ -37,7 +37,7 @@ static const long long s_order[32] = {0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 
 
 static void ed25519_set(Ed25519Field out, const Ed25519Field in)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = in, .bytes = sizeof(Ed25519Field));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = in, .bytes = EMBED_SIZEOF(Ed25519Field));
 }
 
 // each limb carried into the next, and the carry of the last folded back as 38 times it, because 2^256 is 38 mod
@@ -109,8 +109,8 @@ static int ed25519_differ(const Ed25519Field one, const Ed25519Field other)
     unsigned char packed_other[32];
     ed25519_packed(packed_one, one);
     ed25519_packed(packed_other, other);
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = packed_one, .other = packed_other, .bytes = sizeof(packed_one)) !=
-           0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = packed_one, .other = packed_other,
+                      .bytes = EMBED_SIZEOF(packed_one)) != 0;
 }
 
 // the low bit of a field element reduced

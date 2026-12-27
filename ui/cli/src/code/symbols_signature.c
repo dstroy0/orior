@@ -52,7 +52,7 @@ unsigned long long cli_signature_cursor(const SymbolsSignatureCtx *args)
     for (unsigned int at = 0u; at < line; at += 1u)
     {
         const char *const newline = memor.chr(&(MemoriaCfg){.src = text + start, .val = '\n', .bytes = size - start});
-        if ((newline == NULL) || (start >= size))
+        if ((newline == EMBED_NULL) || (start >= size))
         {
             return size;
         }
@@ -226,12 +226,13 @@ int cli_signature_store_written(const SymbolsSignatureCtx *args)
     }
     const CliSymbolHead *const head = &args->signature_read->head[args->signature_read->order[0]];
     SignatureStore *const store = args->store;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = head->label, .cap = sizeof(head->label)});
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = head->label, .cap = EMBED_SIZEOF(head->label)});
     const unsigned long long retained = (length < SIGNATURE_LABEL) ? length : SIGNATURE_LABEL - 1ULL;
     const unsigned int params = (head->params <= SIGNATURE_PARAMETERS) ? head->params : SIGNATURE_PARAMETERS;
     const unsigned int differing = (head->differing <= SIGNATURE_PARAMETERS) ? head->differing : SIGNATURE_PARAMETERS;
     SignaturePanel *const panel = &store->panel;
-    memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = sizeof(*panel)});
+    memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = EMBED_SIZEOF(*panel)});
     if (retained != 0ULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = store->label, .src = head->label, .bytes = retained});

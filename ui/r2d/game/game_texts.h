@@ -37,7 +37,7 @@ typedef struct
 } GameTextsSerials;
 
 // The key of the view of the file at the whole path `path` under the top `root` into `key_out`, sized for
-// GAME_TEXTS_KEY_BYTES. 1, or 0 where the tree holds no such path or `root` is NULL
+// GAME_TEXTS_KEY_BYTES. 1, or 0 where the tree holds no such path or `root` is EMBED_NULL
 int game_texts_key(const GameTextsCfg *args);
 
 // The view of the file at the whole path `path` opened where none is open, and its key into `key_out`, sized for

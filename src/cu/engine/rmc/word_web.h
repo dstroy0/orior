@@ -65,9 +65,9 @@ static const Word s_word_web[] = {
     {"error_if", 2u, 1u, {{PRECEPT_JCC, PRECEPT_ARG_AT(0u), PRECEPT_ARG_AT(1u)}}},
 };
 
-#define WORD_WEB_COUNT (sizeof(s_word_web) / sizeof(s_word_web[0]))
+#define WORD_WEB_COUNT (EMBED_SIZEOF(s_word_web) / EMBED_SIZEOF(s_word_web[0]))
 
-// the word of the web whose tree is the precept `precept` alone over its operands in order, or NULL where none is
+// the word of the web whose tree is the precept `precept` alone over its operands in order, or EMBED_NULL where none is
 static inline const Word *word_web_word_for(unsigned int precept)
 {
     for (unsigned int at = 0u; at < WORD_WEB_COUNT; at += 1u)
@@ -78,7 +78,7 @@ static inline const Word *word_web_word_for(unsigned int precept)
             return word;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 #endif

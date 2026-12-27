@@ -70,16 +70,16 @@ static int row_text_is(unsigned int row, const char *required)
 {
     unsigned long long length = 0ULL;
     const char *const text = gui_comments_pane_table()->row_text(&(GuiPaneCfg){.row = row, .length_out = &length});
-    return (text != NULL) && text_is(text, length, required);
+    return (text != EMBED_NULL) && text_is(text, length, required);
 }
 
 // the CLI's half of the check: ids, resolve, the anchors, the save and the delete
 static void table_checked(void)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    VerbaLinea why = {why_text, EMBED_SIZEOF(why_text), 0ULL};
     const unsigned long long before = EMBED_CALL(cli_comments.changes, CliCommentsCfg, .at = 0u);
-    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = NULL);
+    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = EMBED_NULL);
     cli_check((EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == 0u) &&
                   (EMBED_CALL(cli_comments.changes, CliCommentsCfg, .at = 0u) != before),
               "a tree begins with no comments, and the begin is a change");
@@ -151,7 +151,7 @@ static void pane_checked(Raster *raster, const Palette *palette, const WindowFra
                   row_text_is(2u, "fifth"),
               "a resolved comment goes after the file's open ones as the table changes");
 
-    GuiPaneOpen opened = {NULL, {0ULL, 0ULL}, 0, 0};
+    GuiPaneOpen opened = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
     cli_check(table->press(&(GuiPaneCfg){.table = table, .row = 1u, .root = s_root, .open_out = &opened}) &&
                   same(opened.path, "a.txt") && opened.placed && (opened.place.line == 3ULL),
               "a press on a comment's row opens its file at the line where it sits on disk");
@@ -180,7 +180,7 @@ static void pane_checked(Raster *raster, const Palette *palette, const WindowFra
 static void draft_checked(void)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    VerbaLinea why = {why_text, EMBED_SIZEOF(why_text), 0ULL};
     CliComment comment;
     unsigned long long length = 0ULL;
     EMBED_CALL(cli_comments.draft_begin, CliCommentsCfg, .path = "a.txt", .line = 1u, .text = "one", .length = 3ULL);
@@ -257,7 +257,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -277,7 +277,7 @@ int program_main(int word_count, char **words)
     pane_checked(&raster, palette, &frame);
     draft_checked();
 
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);

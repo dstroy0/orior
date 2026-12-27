@@ -82,8 +82,8 @@ int program_main(int argc, char **argv)
         (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *device_pixels =
         (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    embed_u8 *survivors = NULL;
-    if ((corpus == NULL) || (host_pixels == NULL) || (device_pixels == NULL))
+    embed_u8 *survivors = EMBED_NULL;
+    if ((corpus == EMBED_NULL) || (host_pixels == EMBED_NULL) || (device_pixels == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -99,11 +99,12 @@ int program_main(int argc, char **argv)
     build_field(corpus, RASTER_CORPUS);
 
     embed_u8 needle[RASTER_NEEDLE];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (RASTER_CORPUS / 3u), .bytes = sizeof(needle));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (RASTER_CORPUS / 3u),
+               .bytes = EMBED_SIZEOF(needle));
 
     const embed_word alignments = (RASTER_CORPUS - RASTER_NEEDLE) + 1u;
     survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (survivors == NULL)
+    if (survivors == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -271,7 +272,7 @@ int program_main(int argc, char **argv)
 
             char path[128];
             {
-                VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+                VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
                 mmgr_line_put(&buffer_line, "raster_");
                 mmgr_line_put(&buffer_line, orior_raster_layout_name(config.layout));
                 mmgr_line_put(&buffer_line, "_");
@@ -388,10 +389,10 @@ int program_main(int argc, char **argv)
         (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const device_voxels =
         (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    embed_word *const seen = (embed_word *)platform_cell_taken(volume_cells * sizeof(embed_word),
+    embed_word *const seen = (embed_word *)platform_cell_taken(volume_cells * EMBED_SIZEOF(embed_word),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
-    if ((voxels == NULL) || (device_voxels == NULL) || (seen == NULL))
+    if ((voxels == EMBED_NULL) || (device_voxels == EMBED_NULL) || (seen == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -412,7 +413,7 @@ int program_main(int argc, char **argv)
                     ORIOR_REDUCE_MAX, 1u};
 
                 const int rendered = orior_volume_render_host(voxels, &config, corpus, RASTER_CORPUS, needle,
-                                                              RASTER_NEEDLE, steered, coarms, NULL);
+                                                              RASTER_NEEDLE, steered, coarms, EMBED_NULL);
                 if (rendered == 0)
                 {
                     {
@@ -472,7 +473,7 @@ int program_main(int argc, char **argv)
                 if (have_device_volume != 0)
                 {
                     if (orior_volume_device(device_voxels, &config, corpus, RASTER_CORPUS, needle, RASTER_NEEDLE,
-                                            steered, coarms, NULL) == 0)
+                                            steered, coarms, EMBED_NULL) == 0)
                     {
                         agreement = "device errored";
                         device_failed = 1;
@@ -514,7 +515,7 @@ int program_main(int argc, char **argv)
             volume_edge,      volume_edge, volume_edge, ORIOR_VOLUME_MORTON, ORIOR_CHANNEL_DEATH_LEVEL,
             ORIOR_REDUCE_MAX, 1u};
         if (orior_volume_render_host(voxels, &sample, corpus, RASTER_CORPUS, needle, RASTER_NEEDLE, steered, coarms,
-                                     NULL) != 0)
+                                     EMBED_NULL) != 0)
         {
             if (orior_volume_write_raw("orior_volume_morton_death.raw", voxels, &sample) == 0)
             {

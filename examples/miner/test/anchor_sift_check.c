@@ -142,7 +142,7 @@ static void check_agreement(const char *label, const embed_u8 *corpus, embed_u64
     unsigned disagreements = 0u;
     embed_u64 state = seed;
 
-    for (embed_word which = 0u; which < (sizeof(lengths) / sizeof(lengths[0])); which += 1u)
+    for (embed_word which = 0u; which < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); which += 1u)
     {
         const embed_word needle_len = lengths[which];
         for (unsigned draw = 0u; draw < NEEDLE_DRAWS; draw += 1u)
@@ -150,7 +150,7 @@ static void check_agreement(const char *label, const embed_u8 *corpus, embed_u64
             const embed_word start = next_random(&state) % (CORPUS_BYTES - needle_len);
             const embed_u8 *needle = corpus + start;
             const embed_word expected = anchor_sift_naive(corpus, CORPUS_BYTES, needle, needle_len);
-            for (embed_word arm = 0u; arm < (sizeof(arms) / sizeof(arms[0])); arm += 1u)
+            for (embed_word arm = 0u; arm < (EMBED_SIZEOF(arms) / EMBED_SIZEOF(arms[0])); arm += 1u)
             {
                 const embed_word count = arms[arm](corpus, CORPUS_BYTES, needle, needle_len);
                 if ((count != expected) || (expected == 0u))
@@ -162,7 +162,7 @@ static void check_agreement(const char *label, const embed_u8 *corpus, embed_u64
     }
     char name[96];
     {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&buffer_line, label);
         mmgr_line_put(&buffer_line, ": the in order and free arms match the naive arm on every needle");
         (void)mmgr_line_finish(&buffer_line);
@@ -232,7 +232,7 @@ int program_main(int argc, char **argv)
     report("skewed corpus, needle 8: the free arm", anchor_sift_choose(&skewed_short) == anchor_sift_free);
     report("skewed corpus, needle 32: the in order arm", anchor_sift_choose(&skewed_long) == anchor_sift_inorder);
     report("empty needle: the naive arm", anchor_sift_choose(&empty_needle) == anchor_sift_naive);
-    report("no plan: the naive arm", anchor_sift_choose(NULL) == anchor_sift_naive);
+    report("no plan: the naive arm", anchor_sift_choose(EMBED_NULL) == anchor_sift_naive);
 
     const double uniform_ratio = time_arm(anchor_sift_free, uniform, uniform + 1000u, 8u) /
                                  time_arm(anchor_sift_inorder, uniform, uniform + 1000u, 8u);

@@ -30,19 +30,19 @@
 // Each stand-in hands its call to the tree's own part, as the four cases of the first suite need. A case gives it a
 // part of its own
 
-// the manifest of the case, NULL for the tree's own
+// the manifest of the case, EMBED_NULL for the tree's own
 static const char *s_manifest;
 
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (s_manifest == NULL)
+    if (s_manifest == EMBED_NULL)
     {
         return toolchains_json_nodes_more.manifest(args);
     }
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json_out,
                       .text = s_manifest, .size = CLI_UNITY_LENGTH(s_manifest), .nodes_more = args->nodes_more,
                       .text_more = args->text_more, .err_msg = &err_msg, .owner = g_toolchains_owner);
@@ -76,7 +76,7 @@ static void shell_needed(void)
 #endif
 }
 
-// the tree's own Python, NULL for none, where the case gives the tree's environment
+// the tree's own Python, EMBED_NULL for none, where the case gives the tree's environment
 static int s_tree_own;
 static const char *s_tree_python;
 
@@ -86,13 +86,13 @@ static int environment_given(const ToolchainsCfg *args)
     {
         return toolchains_table.environment(args);
     }
-    memor.set(&(MemoriaCfg){.dst = args->environment_out, .val = 0, .bytes = sizeof(*args->environment_out)});
-    if (s_tree_python != NULL)
+    memor.set(&(MemoriaCfg){.dst = args->environment_out, .val = 0, .bytes = EMBED_SIZEOF(*args->environment_out)});
+    if (s_tree_python != EMBED_NULL)
     {
         (void)cellul.copy(
             &(CatenaFinitaCfg){.dst = args->environment_out->python, .src = s_tree_python, .cap = PATH_MAX_LEN});
     }
-    args->environment_out->has_python = s_tree_python != NULL;
+    args->environment_out->has_python = s_tree_python != EMBED_NULL;
     return 1;
 }
 
@@ -111,7 +111,7 @@ static int found_cache_given(const ToolchainsIdCtx *args)
     return s_cache == CACHE_ALL;
 }
 
-// The reader's chosen folder, where the case gives one, NULL for none. Then whether the reader added a tool
+// The reader's chosen folder, where the case gives one, EMBED_NULL for none. Then whether the reader added a tool
 static int s_chosen_own;
 static const char *s_chosen;
 static int s_added;
@@ -122,11 +122,11 @@ static int choose_given(const ToolchainsIdFolderCfg *args)
     {
         return toolchains_id_folder.choose(args);
     }
-    if (s_chosen != NULL)
+    if (s_chosen != EMBED_NULL)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder, .src = s_chosen, .cap = PATH_MAX_LEN});
     }
-    return s_chosen != NULL;
+    return s_chosen != EMBED_NULL;
 }
 
 static int add_given(const ToolchainsIdFolderCfg *args)
@@ -143,8 +143,8 @@ static char (*path_allocated_given(unsigned int *count, const CellOwner *owner))
     {
         return toolchains_path_allocated(count, owner);
     }
-    char (*const folders)[PATH_MAX_LEN] = g_platform_guard->temporary_buf_alloc(sizeof(s_path), owner);
-    memor.cpy(&(MemoriaCfg){.dst = folders, .src = s_path, .bytes = sizeof(s_path)});
+    char (*const folders)[PATH_MAX_LEN] = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(s_path), owner);
+    memor.cpy(&(MemoriaCfg){.dst = folders, .src = s_path, .bytes = EMBED_SIZEOF(s_path)});
     *count = s_path_count;
     return folders;
 }
@@ -174,7 +174,7 @@ static char s_opened[PATH_MAX_LEN];
 
 static int open_url_given(const ReportErrMsgCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_opened, .src = args->url, .cap = sizeof(s_opened)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_opened, .src = args->url, .cap = EMBED_SIZEOF(s_opened)});
     if (!s_page_opens)
     {
         mmgr_line_put(args->err_msg, "no browser");
@@ -189,7 +189,7 @@ static const ToolchainsIdNsTable s_test_cache = {.found_cache = found_cache_give
 static const ToolchainsIdFolderNs s_test_chosen = {.choose = choose_given, .add = add_given};
 static const ReportErrMsgNs s_test_report = {.open_url = open_url_given};
 static const WordsNs s_test_words = {.run_result_within = run_result_within_given,
-                                        .run_result_free = runner_run_result_free};
+                                     .run_result_free = runner_run_result_free};
 
 // the source compiled here, with the case's manifest, environment, tree, cache, choices, PATH, version runs and pages
 #define toolchains_json_nodes_more s_test_manifest
@@ -229,12 +229,12 @@ static int tool_used(const Json *json, unsigned int tools, const char *id)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = tool, .name = "id"),
-                       .length_pointer = NULL);
-        if ((named != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = named, .other = id, .cap = POOL_BYTES}))
+                       .length_pointer = EMBED_NULL);
+        if ((named != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = named, .other = id, .cap = POOL_BYTES}))
         {
             return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                              .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = json, .object = tool, .name = "used"),
+                              .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                 .object = tool, .name = "used"),
                               .type = CFG_JSON_TRUE);
         }
     }
@@ -245,13 +245,13 @@ void setUp(void)
 {
     char home[PATH_MAX_LEN];
     cli_unity_begun();
-    s_manifest = NULL;
+    s_manifest = EMBED_NULL;
     s_environment_own = 0;
     s_tree_own = 0;
-    s_tree_python = NULL;
+    s_tree_python = EMBED_NULL;
     s_cache = CACHE_TREE;
     s_chosen_own = 0;
-    s_chosen = NULL;
+    s_chosen = EMBED_NULL;
     s_added = 0;
     s_path_count = ~0u;
     s_patience_short = 0;
@@ -273,12 +273,12 @@ void tearDown(void)
 void test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need(void)
 {
     unsigned int tools = JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = python_tree_contains,
-               .context_read = NULL, .out = &out);
+               .context_read = EMBED_NULL, .out = &out);
     const Json *const json = cli_unity_parsed(s_out, out.at, &tools);
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                .node = tools, .type = CFG_JSON_ARRAY));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = tools,
+                                .type = CFG_JSON_ARRAY));
     TEST_ASSERT_TRUE(tool_used(json, tools, "black"));
     TEST_ASSERT_TRUE(tool_used(json, tools, "ruff"));
     TEST_ASSERT_TRUE(tool_used(json, tools, "git"));
@@ -287,9 +287,9 @@ void test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need(
 void test_a_tree_uses_no_tool_whose_files_it_does_not_contain(void)
 {
     unsigned int tools = JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = python_tree_contains,
-               .context_read = NULL, .out = &out);
+               .context_read = EMBED_NULL, .out = &out);
     const Json *const json = cli_unity_parsed(s_out, out.at, &tools);
     TEST_ASSERT_FALSE(tool_used(json, tools, "lean"));
     TEST_ASSERT_FALSE(tool_used(json, tools, "rust"));
@@ -299,9 +299,9 @@ void test_a_tree_uses_no_tool_whose_files_it_does_not_contain(void)
 void test_with_no_tree_open_only_the_tools_the_jobs_need_are_used(void)
 {
     unsigned int tools = JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL,
-               .context_read = NULL, .out = &out);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &out);
     const Json *const json = cli_unity_parsed(s_out, out.at, &tools);
     TEST_ASSERT_FALSE(tool_used(json, tools, "black"));
     TEST_ASSERT_TRUE(tool_used(json, tools, "python"));
@@ -311,9 +311,9 @@ void test_a_changed_path_searches_again(void)
 {
     static const char s_other[1][PATH_MAX_LEN] = {"/a/folder/put/on/the/path"};
     Found found;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL,
-               .context_read = NULL, .out = &out);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &out);
     TEST_ASSERT_FALSE(EMBED_CALL(toolchains_id_internal.found_cache, ToolchainsIdCtx, .id = "git",
                                  .path_callback = s_other, .count = 1u, .found = &found));
 }
@@ -348,7 +348,7 @@ static char s_folder[PATH_MAX_LEN];
 static void program_written(const char *folder, const char *name)
 {
     char file[NAME_MAX_LEN];
-    VerbaLinea line = {file, sizeof(file), 0ULL};
+    VerbaLinea line = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
@@ -399,10 +399,10 @@ static const char *found_of(const char *text, const char *id, Found *found)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = tool, .name = "id"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         // the tool with no id has no name to match
-        if ((named != NULL) && cellul.eq(&(CatenaFinitaCfg){
-                                   .src = named, .cap = NAME_MAX_LEN, .other = id, .other_cap = NAME_MAX_LEN}))
+        if ((named != EMBED_NULL) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = named, .cap = NAME_MAX_LEN, .other = id, .other_cap = NAME_MAX_LEN}))
         {
             break;
         }
@@ -423,7 +423,7 @@ void test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_
     TEST_ASSERT_EQUAL_STRING("tree", found_of(s_tools, "python", &found));
     TEST_ASSERT_EQUAL_STRING("/tree/.venv/bin/python", found.program);
     // a tree with no Python of its own, and a cache that holds the tool
-    s_tree_python = NULL;
+    s_tree_python = EMBED_NULL;
     TEST_ASSERT_EQUAL_STRING("missing", found_of(s_tools, "python", &found));
     s_cache = CACHE_ALL;
     TEST_ASSERT_EQUAL_STRING("missing", found_of(s_tools, "bare", &found));
@@ -431,11 +431,11 @@ void test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_
     // pathy in the PATH: past the folder that notIn names and the one that lacks inner
     TEST_ASSERT_EQUAL_STRING("path", found_of(s_tools, "pathy", &found));
     // the folder good, then a separator of this system, then pathy
-    const char *const named = cellul.find(&(CatenaFinitaCfg){
-        .src = found.program, .cap = PATH_MAX_LEN, .other = "good", .other_cap = PATH_MAX_LEN});
+    const char *const named = cellul.find(
+        &(CatenaFinitaCfg){.src = found.program, .cap = PATH_MAX_LEN, .other = "good", .other_cap = PATH_MAX_LEN});
     TEST_ASSERT_NOT_NULL(named);
-    TEST_ASSERT_NOT_NULL(cellul.chr(
-        &(CatenaFinitaCfg){.src = system_facts()->path_separators, .cap = POOL_BYTES, .byte = named[4]}));
+    TEST_ASSERT_NOT_NULL(
+        cellul.chr(&(CatenaFinitaCfg){.src = system_facts()->path_separators, .cap = POOL_BYTES, .byte = named[4]}));
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = named + 5, .other = "pathy", .bytes = 5u}));
     // a chosen folder that holds the program, and one that does not
     s_chosen = s_folder;
@@ -452,9 +452,9 @@ void test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool
     own(s_tools);
     s_added = 1;
     s_chosen = s_folder;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 1, .seen = python_tree_contains,
-               .context_read = NULL, .out = &out);
+               .context_read = EMBED_NULL, .out = &out);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&out));
     CLI_TEST_ASSERT_CONTAINS("\"id\":\"fake\",\"name\":\"Fake\",\"group\":\"g\",\"for\":\"f\",\"programs\":[\"fake\"]",
                              s_out);
@@ -470,22 +470,22 @@ void test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool
     // with no tool added and no tree, the check uses the needed tools alone
     s_added = 0;
     out.at = 0ULL;
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL,
-               .context_read = NULL, .out = &out);
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &out);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&out));
     CLI_TEST_ASSERT_CONTAINS("\"setup\":false,\"versioned\":false,\"needed\":false,\"added\":false,\"used\":false}",
                              s_out);
     // with no tool added, a tree of Python files uses Python by its *.py, and Fake by none of its uses
     out.at = 0ULL;
     EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = python_tree_contains,
-               .context_read = NULL, .out = &out);
+               .context_read = EMBED_NULL, .out = &out);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&out));
     CLI_TEST_ASSERT_CONTAINS("\"id\":\"python\"", s_out);
     // a manifest that is no list checks no tool
     own("{}");
     out.at = 0ULL;
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL,
-               .context_read = NULL, .out = &out);
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &out);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&out));
     TEST_ASSERT_EQUAL_STRING("[]", s_out);
 }
@@ -495,7 +495,7 @@ static char s_why[PATH_MAX_LEN];
 
 static int version_of(const char *id)
 {
-    VerbaLinea out = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea out = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done = toolchains_version(&(ToolchainsIdErrMsgCfg){.id = id, .err_msg = &out, .out = &out});
     (void)mmgr_line_finish(&out);
     return done;
@@ -505,7 +505,7 @@ static int version_of(const char *id)
 // a pipe holds at its default size, 256 KiB on the Pi 5. It thus ends only where the run reads it as it comes
 static void versions_own(void)
 {
-    VerbaLinea line = {s_versions, sizeof(s_versions), 0ULL};
+    VerbaLinea line = {s_versions, EMBED_SIZEOF(s_versions), 0ULL};
     mmgr_line_put(
         &line, "[{\"id\":\"dotted\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"echo Fake tool; echo version 1.2.3\"]},"
                "{\"id\":\"first\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"echo; echo '  first line  '; echo 'ab12 "
@@ -578,24 +578,21 @@ void test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it(v
     TEST_ASSERT_FALSE(toolchains_found_folder(&(ToolchainsIdFolderCfg){.id = "bare", .folder = folder}));
     TEST_ASSERT_FALSE(toolchains_found_folder(&(ToolchainsIdFolderCfg){.id = "nowhere", .folder = folder}));
     char where[PATH_MAX_LEN];
-    VerbaLinea out = {where, sizeof(where), 0ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea out = {where, EMBED_SIZEOF(where), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+    TEST_ASSERT_TRUE(toolchains_where(&(ToolchainsIdProgramCfg){.id = "fake", .out = &out, .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(
-        toolchains_where(&(ToolchainsIdProgramCfg){.id = "fake", .out = &out, .err_msg = &err_msg}));
-    TEST_ASSERT_TRUE(toolchains_where(
-        &(ToolchainsIdProgramCfg){.id = "fake", .program = "sh", .out = &out, .err_msg = &err_msg}));
+        toolchains_where(&(ToolchainsIdProgramCfg){.id = "fake", .program = "sh", .out = &out, .err_msg = &err_msg}));
     TEST_ASSERT_FALSE(toolchains_where(
         &(ToolchainsIdProgramCfg){.id = "fake", .program = "no-such-program", .out = &out, .err_msg = &err_msg}));
-    TEST_ASSERT_FALSE(
-        toolchains_where(&(ToolchainsIdProgramCfg){.id = "bare", .out = &out, .err_msg = &err_msg}));
-    TEST_ASSERT_FALSE(
-        toolchains_where(&(ToolchainsIdProgramCfg){.id = "nowhere", .out = &out, .err_msg = &err_msg}));
+    TEST_ASSERT_FALSE(toolchains_where(&(ToolchainsIdProgramCfg){.id = "bare", .out = &out, .err_msg = &err_msg}));
+    TEST_ASSERT_FALSE(toolchains_where(&(ToolchainsIdProgramCfg){.id = "nowhere", .out = &out, .err_msg = &err_msg}));
 }
 
 // a tool's setup line or install page asked for with `call`: what it returns, with its text or why in s_why
 static int asked(int (*call)(const ToolchainsIdErrMsgCfg *), const char *id)
 {
-    VerbaLinea out = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea out = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done = call(&(ToolchainsIdErrMsgCfg){.id = id, .err_msg = &out, .out = &out});
     (void)mmgr_line_finish(&out);
     return done;
@@ -631,7 +628,7 @@ void test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_open
     for (unsigned int extra = 0u; extra < 2u; extra += 1u)
     {
         // a page of PATH_MAX_LEN bytes, then one byte shorter
-        VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+        VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
         mmgr_line_put(&line, "[{\"id\":\"long\",\"install\":{\"any\":\"https://");
         for (unsigned int at = 8u + extra; at < PATH_MAX_LEN; at += 1u)
         {
@@ -658,8 +655,8 @@ void test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_open
 
 void test_a_release_with_no_tree_lets_the_paths_folders_go(void)
 {
-    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const char (*folders)[PATH_MAX_LEN] = EMBED_NULL;
     (void)toolchains_find_path(&folders);
-    toolchains_find_release(&(ToolchainsJsonCtx){.json = NULL});
+    toolchains_find_release(&(ToolchainsJsonCtx){.json = EMBED_NULL});
     TEST_ASSERT_NULL(s_toolchains_path);
 }

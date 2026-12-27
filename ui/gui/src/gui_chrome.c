@@ -14,8 +14,8 @@ const WindowChrome *gui_chrome_state(void)
 
 void gui_chrome_clear(void)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_chrome, .val = 0, .bytes = sizeof(s_chrome)});
-    memor.set(&(MemoriaCfg){.dst = &s_menubar, .val = 0, .bytes = sizeof(s_menubar)});
+    memor.set(&(MemoriaCfg){.dst = &s_chrome, .val = 0, .bytes = EMBED_SIZEOF(s_chrome)});
+    memor.set(&(MemoriaCfg){.dst = &s_menubar, .val = 0, .bytes = EMBED_SIZEOF(s_menubar)});
     EMBED_CALL(window_menubar.init, WindowMenubarCfg, .menubar = &s_menubar);
 }
 

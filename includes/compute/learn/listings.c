@@ -36,13 +36,13 @@ EMBED_INLINE int query_codes_answered(const ListingsCtx *args)
     while (at < length)
     {
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = &text[at], .cap = length - at, .byte = '\n'});
-        const embed_word line_end = (end != NULL) ? (embed_word)(end - text) : length;
+        const embed_word line_end = (end != EMBED_NULL) ? (embed_word)(end - text) : length;
         const char *const tab = cellul.chr(&(CatenaFinitaCfg){.src = &text[at], .cap = line_end - at, .byte = '\t'});
-        if ((tab != NULL) &&
+        if ((tab != EMBED_NULL) &&
             cellul.starts(&(CatenaFinitaCfg){
                 .src = tab + 1, .other = "answered\t", .cap = (embed_word)(&text[line_end] - (tab + 1))}))
         {
-            if (codes->path != NULL)
+            if (codes->path != EMBED_NULL)
             {
                 VerbaLinea code = {codes->path[codes->count], QUERY_PATH_MAX_LEN, 0ULL};
                 mmgr_line_put(&code, args->folder);
@@ -72,7 +72,7 @@ EMBED_INLINE int query_codes_dispatch(const ListingsCtx *args)
         size += cellul.len(&(CatenaFinitaCfg){.src = args->codes->path[at], .cap = QUERY_PATH_MAX_LEN}) + 1u;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_query_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("stick.codes-vendor-reads-could"));
         return 0;
@@ -111,7 +111,7 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
         return 0;
     }
     const char *const words[7] = {
-        s_listing, args->pattern, args->prefix, args->architecture, s_nvdisasm, "cubin_listing_codes.txt", NULL};
+        s_listing, args->pattern, args->prefix, args->architecture, s_nvdisasm, "cubin_listing_codes.txt", EMBED_NULL};
     long long code = -1LL;
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "orior_cubin_listing", .words = words, .code = &code,
@@ -133,18 +133,18 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
         // arm of a path with no slash
         const char *name =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = inner_code, .length_value = code_length, .byte = '/');
-        name = (name != NULL) ? (name + 1) : inner_code; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+        name = (name != EMBED_NULL) ? (name + 1) : inner_code; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         char blob[QUERY_PATH_MAX_LEN];
         char dis[QUERY_PATH_MAX_LEN];
-        VerbaLinea blob_line = {blob, sizeof(blob), 0ULL};
+        VerbaLinea blob_line = {blob, EMBED_SIZEOF(blob), 0ULL};
         mmgr_line_put_max(&blob_line, name, code_length - (embed_word)(name - inner_code) - 4u);
         mmgr_line_put(&blob_line, ".dis");
         mmgr_line_finish(&blob_line);
-        VerbaLinea dis_line = {dis, sizeof(dis), 0ULL};
+        VerbaLinea dis_line = {dis, EMBED_SIZEOF(dis), 0ULL};
         mmgr_line_put_max(&dis_line, inner_code, code_length - 4u);
         mmgr_line_put(&dis_line, ".dis");
         mmgr_line_finish(&dis_line);
-        const unsigned char *bytes = NULL;
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                         .name = blob, .bytes_u8s = &bytes, .size_pointer = &size))
@@ -168,10 +168,10 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
 int query_listings_read(const QueryLoopsContextFolderCfg *args)
 {
     char table[QUERY_PATH_MAX_LEN];
-    VerbaLinea table_line = {table, sizeof(table), 0ULL};
+    VerbaLinea table_line = {table, EMBED_SIZEOF(table), 0ULL};
     mmgr_line_put(&table_line, args->folder);
     mmgr_line_put(&table_line, "/engine.tsv");
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     // A run with no table of the engine holds no answered kernel, and the call lists nothing
     if ((mmgr_line_finish(&table_line) == 0ULL) ||
@@ -182,7 +182,7 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args)
     }
     // The run's blob of a file is at most the buffer's bytes, which an embed_word counts. The call counts the rows
     // first. It then takes the cell of their codes at that count and fills it
-    QueryPaths codes = {NULL, 0u, 0u};
+    QueryPaths codes = {EMBED_NULL, 0u, 0u};
     const ListingsCtx rows = {
         .folder = args->folder, .text = (const char *)bytes, .length = (embed_word)size, .codes = &codes};
     (void)query_codes_answered(&rows);
@@ -194,7 +194,7 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args)
     codes.path = g_platform_guard->temporary_buf_alloc((unsigned long long)count * QUERY_PATH_MAX_LEN, g_query_owner);
     codes.count = 0u;
     codes.capacity = count;
-    if (codes.path == NULL)
+    if (codes.path == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("stick.codes-vendor-reads-could"));
         return 0;

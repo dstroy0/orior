@@ -22,13 +22,13 @@ static char s_said[4096];
 
 static void said(const char *text)
 {
-    VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
+    VerbaLinea line = {s_said, EMBED_SIZEOF(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
 }
 
-// the server of the file, none where `s_served` is 0, and its answer, none where `s_answer` is NULL
+// the server of the file, none where `s_served` is 0, and its answer, none where `s_answer` is EMBED_NULL
 static int s_served;
 static int s_sliced;
 static const char *s_answer;
@@ -37,7 +37,7 @@ static Lsp *const s_server = (Lsp *)(void *)&s_served;
 static Lsp *owner_answering_given(const ServersPathLspCtx *args)
 {
     (void)args;
-    return s_served ? s_server : NULL;
+    return s_served ? s_server : EMBED_NULL;
 }
 
 static int slice_given(const ServersPathLspCtx *args)
@@ -50,12 +50,12 @@ static int request_at_given(const ServersPathCtx *args)
 {
     TEST_ASSERT_EQUAL_PTR(s_server, args->server);
     said(args->method);
-    if (args->added != NULL)
+    if (args->added != EMBED_NULL)
     {
         said(args->added);
     }
-    args->answer->message = NULL;
-    if (s_answer == NULL)
+    args->answer->message = EMBED_NULL;
+    if (s_answer == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "no answer");
         return 0;
@@ -71,14 +71,14 @@ static void unref_given(const LspContextCfg *args)
     said("unref");
 }
 
-// the tree, its path of the file, and the editor's text of the file, none where it is NULL
+// the tree, its path of the file, and the editor's text of the file, none where it is EMBED_NULL
 static const char *s_tree;
 static const char *s_tree_path;
 static const char *s_text;
 
 static void tree_read_given(ServersTree *tree)
 {
-    memor.set(&(MemoriaCfg){.dst = tree, .val = 0, .bytes = sizeof(*tree)});
+    memor.set(&(MemoriaCfg){.dst = tree, .val = 0, .bytes = EMBED_SIZEOF(*tree)});
     memor.cpy(&(MemoriaCfg){.dst = tree->checked_root, .src = s_tree, .bytes = CLI_UNITY_LENGTH(s_tree) + 1ULL});
 }
 
@@ -90,9 +90,9 @@ static void tree_path_given(const ServersPathErrMsgCtx *args)
 static char *text_alloc_given(const ServersPathSizeTypeCtx *args)
 {
     (void)args;
-    if (s_text == NULL)
+    if (s_text == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_text);
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_servers_owner);
@@ -158,7 +158,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const ServersPathLspNs s_test_lsp = {.owner_answering = owner_answering_given, .slice = slice_given};
@@ -213,7 +213,7 @@ static int hovered(void)
     return answered;
 }
 
-// the completions at line 3, col 4 of `/tree/a.py`, a cell of the servers' owner or NULL
+// the completions at line 3, col 4 of `/tree/a.py`, a cell of the servers' owner or EMBED_NULL
 static ServerItems *completed(void)
 {
     ServerItems *const items = servers_items_alloc(
@@ -243,7 +243,7 @@ void setUp(void)
     s_said[0] = '\0';
     s_served = 1;
     s_sliced = 0;
-    s_answer = NULL;
+    s_answer = EMBED_NULL;
     s_tree = "/tree";
     s_tree_path = "a.py";
     s_text = "import os\n";
@@ -253,8 +253,8 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_given;
     s_refused = 0u;
     s_taken = 0u;
-    s_out = (VerbaLinea){s_out_buf, sizeof(s_out_buf), 0ULL};
-    s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
+    s_out = (VerbaLinea){s_out_buf, EMBED_SIZEOF(s_out_buf), 0ULL};
+    s_why = (VerbaLinea){s_why_buf, EMBED_SIZEOF(s_why_buf), 0ULL};
 }
 
 void tearDown(void)
@@ -343,13 +343,13 @@ void test_a_sliced_file_with_no_tree_path_or_no_text_has_no_names(void)
 {
     s_sliced = 1;
     s_served = 0;
-    s_text = NULL;
+    s_text = EMBED_NULL;
     ServerItems *items = completed();
     TEST_ASSERT_EQUAL_UINT(0u, items->count);
     g_platform_guard->buf_release(items, g_servers_owner);
     static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     s_tree_path = s_long;
     s_text = "import os\n";
     items = completed();
@@ -387,7 +387,7 @@ void test_a_file_orior_reads_with_no_tree_or_no_text_is_not_completed_by_orior(v
     TEST_ASSERT_EQUAL_UINT(0u, items->count);
     g_platform_guard->buf_release(items, g_servers_owner);
     s_tree = "/tree";
-    s_text = NULL;
+    s_text = EMBED_NULL;
     items = completed();
     TEST_ASSERT_EQUAL_UINT(0u, items->count);
     TEST_ASSERT_EQUAL_STRING("", s_said);

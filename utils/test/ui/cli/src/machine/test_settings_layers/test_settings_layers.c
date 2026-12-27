@@ -23,7 +23,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 // whether the start of the texts refuses its cell, and the bytes that its cell grows to, the usual where 0
@@ -34,7 +34,7 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
 {
     if (s_text_refused)
     {
-        memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(*text)});
+        memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(*text)});
         return;
     }
     platform_text_begun(text, (s_text_max != 0ULL) ? s_text_max : max, place, tier);
@@ -57,7 +57,7 @@ static void chain_let_go(MachineChain *chain)
 {
     g_platform_guard->buf_release(chain->json.node, mmgr_owner_of_buf(platform_pool_series(), chain->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &chain->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     chain->files = 0u;
     chain->problems = 0u;
 }
@@ -103,7 +103,7 @@ static int problem_found(const char *part)
     {
         if (cellul.find(&(CatenaFinitaCfg){
                 .src = text_at(s_layers.problem[at]), .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) !=
-            NULL)
+            EMBED_NULL)
         {
             return 1;
         }
@@ -116,23 +116,23 @@ static const char *filled(const char *text)
 {
     // the folder as a JSON string writes it, its backslashes escaped, without its quotes
     char quoted[PATH_MAX_LEN * 2u];
-    VerbaLinea json = {quoted, sizeof(quoted), 0ULL};
+    VerbaLinea json = {quoted, EMBED_SIZEOF(quoted), 0ULL};
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json, .text = s_root,
                .length = CLI_UNITY_LENGTH(s_root));
     TEST_ASSERT_TRUE(mmgr_line_finish(&json));
     quoted[json.at - 1u] = '\0';
     static char s_json_filled[PATH_MAX_LEN * 2u];
-    VerbaLinea json_line = {s_json_filled, sizeof(s_json_filled), 0ULL};
+    VerbaLinea json_line = {s_json_filled, EMBED_SIZEOF(s_json_filled), 0ULL};
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &json_line, .text = text, .name = "{json_root}",
                .value = quoted + 1);
     (void)mmgr_line_finish(&json_line);
     static char s_filled[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {s_filled, sizeof(s_filled), 0ULL};
+    VerbaLinea line = {s_filled, EMBED_SIZEOF(s_filled), 0ULL};
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = s_json_filled, .name = "{root}",
                .value = s_root);
     (void)mmgr_line_finish(&line);
     static char s_again[PATH_MAX_LEN * 2u];
-    VerbaLinea again = {s_again, sizeof(s_again), 0ULL};
+    VerbaLinea again = {s_again, EMBED_SIZEOF(s_again), 0ULL};
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &again, .text = s_filled, .name = "{system}",
                .value = settings_system());
     (void)mmgr_line_finish(&again);
@@ -259,7 +259,7 @@ static char s_big[1u << 20u];
 static void keys_file(const char *name, const char *prefix, unsigned int count, const char *value, int wrap,
                       int numbered)
 {
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_ch(&line, '{');
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -289,7 +289,7 @@ void test_the_problems_stop_at_their_max(void)
 void test_the_missing_names_of_one_value_stop_at_their_max(void)
 {
     keys_file("reader/settings.json", "${a}", 1u, "\"\"", 0, 0);
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_put(&line, "{\"v\": \"");
     for (unsigned int at = 0u; at < SETTINGS_PROBLEMS + 2u; at += 1u)
     {
@@ -305,7 +305,7 @@ void test_the_missing_names_of_one_value_stop_at_their_max(void)
 
 void test_a_value_too_long_to_read_stores_the_empty_text(void)
 {
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_put(&line, "{\"big\": \"");
     for (unsigned int at = 0u; at < (16u * 1024u); at += 1u)
     {
@@ -377,7 +377,7 @@ void test_a_list_or_an_object_reads_the_names_in_its_texts(void)
 void test_a_text_in_a_list_too_long_to_read_reads_empty(void)
 {
     static char s_text[(LAYER_VALUE / 2u) + 256u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "{\"big\": \"");
     for (unsigned int at = 0u; at < (LAYER_VALUE / 4u); at += 1u)
     {
@@ -443,7 +443,7 @@ void test_texts_past_their_max_read_empty(void)
 {
     // 48 values of 48 KiB each pass the 2 MiB of the layers' texts
     static char s_text[(16u * 1024u) + 4096u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "{\"big\": \"");
     for (unsigned int at = 0u; at < (16u * 1024u); at += 1u)
     {

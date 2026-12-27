@@ -64,7 +64,7 @@ static void file_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_now, sizeof(s_now) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_now, EMBED_SIZEOF(s_now) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_now[size] = '\0';
 }
@@ -93,7 +93,7 @@ static void file_read_back(void)
 {
     first_home_packed();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_one, .to = s_file,
                                 .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = s_file,
@@ -107,7 +107,7 @@ static void settings_applied(void)
     static const char *const s_chosen_files[3] = {"settings.json", "themes/Night.json", "../outside.json"};
     static const char *const s_chosen_keys[2] = {"zoom", "sticky"};
     file_read_back();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = s_two,
                                 .from = "synced.json", .there = &s_there, .positions = s_chosen_files, .count = 3u,
                                 .keys = s_chosen_keys, .key_count = 2u, .out = &out, .err_msg = &s_err_msg));
@@ -122,7 +122,7 @@ static void settings_applied(void)
 // the count of applications recorded in the second home
 static unsigned int applications_recorded(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_settings_sync_home_to.allocations, CliSettingsSyncHomeToCfg, .home = s_two, .out = &out);
     unsigned int allocations = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &allocations);
@@ -134,7 +134,7 @@ static unsigned int applications_recorded(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -144,7 +144,7 @@ void tearDown(void)
 void test_an_undo_removes_the_record(void)
 {
     settings_applied();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id,
                                 .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_UINT(0u, applications_recorded());
@@ -171,7 +171,7 @@ static int saved_read(const char *text)
 static const char *saved_of(unsigned int id_size, unsigned int from_size, unsigned int place_size)
 {
     static char s_text[PATH_MAX_LEN * 4u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "{\"id\":\"");
     for (unsigned int at = 0u; at < id_size; at += 1u)
     {

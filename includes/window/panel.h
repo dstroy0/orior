@@ -33,8 +33,8 @@ typedef struct PanelCfg PanelCfg;
 // corners rounded
 void panel_box_draw(const PanelCfg *args);
 // `length` bytes of Markdown `text`, arranged `pixel_width` pixels wide at `scale` from the top left x, y. The call
-// draws them on `raster`, no further than `clip`, or measures them alone where `raster` is NULL. The return is the
-// height of the text in pixels.
+// draws them on `raster`, no further than `clip`, or measures them alone where `raster` is EMBED_NULL. The return is
+// the height of the text in pixels.
 //
 // A line of three backticks opens and closes a fenced block. The call draws each line of it in the code face in the
 // text color of the editor. It breaks a line by characters where the line is wider than the width. A line of three

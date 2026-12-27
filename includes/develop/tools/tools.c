@@ -26,28 +26,28 @@ typedef struct QueryToolsCtx QueryToolsCtx;
 #define QUERY_SOURCES_MAX 2048u
 
 // the cellblock through the platform's unit, which a device link takes after MMgr's line (query_internal.h)
-static const char *const s_query_device_cellblock[] = {"includes/platform/platform_carcer.c", NULL};
+static const char *const s_query_device_cellblock[] = {"includes/platform/platform_carcer.c", EMBED_NULL};
 
 // The words that the link of each program ends with, after the words of the tool. Then the link words of a static
 // program with threads, which the tool's own words hold
 #if defined(_WIN32)
 // the library that the address wait is in. The system gives the threads and has no POSIX threads library
-static const char *const s_mmgr_link[] = {"-lsynchronization", NULL};
-static const char *const s_threads_link[] = {NULL};
+static const char *const s_mmgr_link[] = {"-lsynchronization", EMBED_NULL};
+static const char *const s_threads_link[] = {EMBED_NULL};
 #elif defined(__linux__)
 // a static image with no C library, as the build of the library links it
-static const char *const s_mmgr_link[] = {"-nostdlib", "-static", NULL};
-static const char *const s_threads_link[] = {"-static", "-lpthread", NULL};
+static const char *const s_mmgr_link[] = {"-nostdlib", "-static", EMBED_NULL};
+static const char *const s_threads_link[] = {"-static", "-lpthread", EMBED_NULL};
 #else
 // the threads and the loader, which the platform calls
-static const char *const s_mmgr_link[] = {"-lpthread", "-ldl", NULL};
-static const char *const s_threads_link[] = {"-static", "-lpthread", NULL};
+static const char *const s_mmgr_link[] = {"-lpthread", "-ldl", EMBED_NULL};
+static const char *const s_threads_link[] = {"-static", "-lpthread", EMBED_NULL};
 #endif
 
 // Every C program that a loop runs, a row each. That is its sources, its includes, its language and
 // flags, how it links, and the folders whose headers make it stale. Also the file definitions that every program of a
 // run links. A pattern names one file, or the files of one folder by their extension with a star before it, from the
-// top of the tree. A list of them ends at NULL
+// top of the tree. A list of them ends at EMBED_NULL
 
 // the sources of the file definitions, which every program of a run links (includes/file_defs)
 static const char *const s_query_file_defs[] = {"includes/file_defs/qry/writer/*.c",
@@ -68,7 +68,7 @@ static const char *const s_query_file_defs[] = {"includes/file_defs/qry/writer/*
                                                 "includes/file_defs/ksc/ksc.c",
                                                 "includes/file_defs/kdm/kdm.c",
                                                 "includes/file_defs/krf/krf.c",
-                                                NULL};
+                                                EMBED_NULL};
 
 // MMgr, which every program of the tree writes, copies, compares and scans its text through. Its modules' sources,
 // each folder's, and of impensa_ancorae_acus's profiles, each a source of its own. Of those profiles, MMgr's build
@@ -103,11 +103,11 @@ static const char *const s_query_mmgr[] = {
     // the four calls of memory that the compiler emits, from MMgr, since a program of Linux links no C library
     "deps/mmgr/src/config/mmgr_string_shim.c",
 #endif
-    NULL};
+    EMBED_NULL};
 
 // the folders the file definitions' headers are in beyond their sources' own
 static const char *const s_query_file_defs_headers[] = {"includes/file_defs", "includes/text/parsers",
-                                                        "src/cu/transpiler/lstar/protocol", NULL};
+                                                        "src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 // the interface every program that starts a probe links
 static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/lstar_interface.c",
@@ -118,38 +118,40 @@ static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/lst
                                           "includes/platform/posix/linux/platform_linux_programs.c",
                                           "includes/platform/posix/macos/platform_macos_programs.c",
                                           "src/cu/transpiler/lstar/interface/interface_names.c",
-                                          NULL};
+                                          EMBED_NULL};
 
 // the code generator, compiled as C++, and the sources every reader of it skips
-static const char *const s_codegen[] = {"src/cu/engine/rmc/*.cu", "includes/file_defs/krs/ruleset_flat/*.cu", NULL};
+static const char *const s_codegen[] = {"src/cu/engine/rmc/*.cu", "includes/file_defs/krs/ruleset_flat/*.cu",
+                                        EMBED_NULL};
 
-static const char *const s_codegen_skipped[] = {"asm_printer_", "codegen", NULL};
+static const char *const s_codegen_skipped[] = {"asm_printer_", "codegen", EMBED_NULL};
 
-static const char *const s_c11[] = {"-std=c11", "-O2", "-Wall", "-Wextra", NULL};
+static const char *const s_c11[] = {"-std=c11", "-O2", "-Wall", "-Wextra", EMBED_NULL};
 
-static const char *const s_c11_plain[] = {"-std=c11", "-O2", "-Wall", NULL};
+static const char *const s_c11_plain[] = {"-std=c11", "-O2", "-Wall", EMBED_NULL};
 
 // A C++ unit calls MMgr through designated initializers, and the members it does not name are 0 by the contract of
 // each Cfg. The g++ compiler warns on each such member where C does not, and the C++ flags turn that warning off
-static const char *const s_cxx17[] = {"-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-missing-field-initializers", NULL};
+static const char *const s_cxx17[] = {"-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-missing-field-initializers",
+                                      EMBED_NULL};
 
-static const char *const s_cxx17_plain[] = {"-std=c++17", "-O2", "-Wall", NULL};
+static const char *const s_cxx17_plain[] = {"-std=c++17", "-O2", "-Wall", EMBED_NULL};
 
 // the seal of the tessera daemon, which builds as C++20 on the host
-static const char *const s_cxx20[] = {"-std=c++20", "-O2", "-Wall", "-Wno-missing-field-initializers", NULL};
+static const char *const s_cxx20[] = {"-std=c++20", "-O2", "-Wall", "-Wno-missing-field-initializers", EMBED_NULL};
 
-static const char *const s_none[] = {NULL};
+static const char *const s_none[] = {EMBED_NULL};
 
-static const char *const s_engine[] = {"src/cu/engine", NULL};
+static const char *const s_engine[] = {"src/cu/engine", EMBED_NULL};
 
-static const char *const s_static[] = {"-static", NULL};
+static const char *const s_static[] = {"-static", EMBED_NULL};
 
 static const char *const s_bus_clock[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/bus_clock.c",
                                           "includes/platform/windows/windows_mmio_read.c",
-                                          "src/cu/transpiler/lstar/protocol/query/query_put.c", NULL};
+                                          "src/cu/transpiler/lstar/protocol/query/query_put.c", EMBED_NULL};
 
 static const char *const s_bus_clock_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding",
-                                                  "src/cu/transpiler/lstar/protocol/query", NULL};
+                                                  "src/cu/transpiler/lstar/protocol/query", EMBED_NULL};
 
 static const char *const s_qry_writer[] = {"includes/file_defs/qry/qry_writer.c",
                                            "includes/file_defs/qry/qry_writer_files.c",
@@ -159,9 +161,9 @@ static const char *const s_qry_writer[] = {"includes/file_defs/qry/qry_writer.c"
                                            "includes/file_defs/qry/qry_read.c",
                                            "includes/file_defs/ksg/ksg_seal.c",
                                            "includes/file_defs/ksg/ksg_writing.c",
-                                           NULL};
+                                           EMBED_NULL};
 
-static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", NULL};
+static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 // The client of the tessera daemon that a program of the part links, and its seal that hashes the signum of a job.
 // Then the link of the platform that joins the daemon, and the programs of the platform that start the daemon where
@@ -177,17 +179,17 @@ static const char *const s_tessera_client[] = {"includes/compute/tessera/tessera
                                                "includes/platform/posix/platform_posix_programs.c",
                                                "includes/platform/posix/linux/platform_linux_programs.c",
                                                "includes/platform/posix/macos/platform_macos_programs.c",
-                                               NULL};
+                                               EMBED_NULL};
 
 static const char *const s_tessera_seal[] = {"includes/codecs/obsignatio/obsignatio_hash.cu",
-                                             "includes/codecs/obsignatio/obsignatio_seal.cu", NULL};
+                                             "includes/codecs/obsignatio/obsignatio_seal.cu", EMBED_NULL};
 
 // The platform of the device and the job interface of tessera, which nvcc compiles in two passes. Then the defaults of
 // the settings of the device, a unit of C on the host alone (exact_types_device_line)
 static const char *const s_device_platform[] = {"includes/platform/platform_device.cu",
-                                                "includes/compute/tessera/tessera_job.cu", NULL};
+                                                "includes/compute/tessera/tessera_job.cu", EMBED_NULL};
 
-static const char *const s_device_defaults[] = {"includes/platform/platform_device_defaults.c", NULL};
+static const char *const s_device_defaults[] = {"includes/platform/platform_device_defaults.c", EMBED_NULL};
 
 static const char *const s_cubin_run[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/*.c",
@@ -203,7 +205,7 @@ static const char *const s_cubin_run[] = {"src/cu/transpiler/vendor_bin_layouts/
                                           "src/cu/transpiler/vendor_bin_layouts/container_layout.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c",
-                                          NULL};
+                                          EMBED_NULL};
 
 static const char *const s_cubin_listing[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing.c",
                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing/*.c",
@@ -211,18 +213,18 @@ static const char *const s_cubin_listing[] = {"src/cu/transpiler/vendor_bin_layo
                                               "src/cu/transpiler/vendor_bin_layouts/container_write.c",
                                               "src/cu/transpiler/vendor_bin_layouts/container_pattern.c",
                                               "src/cu/transpiler/vendor_bin_layouts/container_layout.c",
-                                              NULL};
+                                              EMBED_NULL};
 
 static const char *const s_stick_query[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/*.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
-                                            NULL};
+                                            EMBED_NULL};
 
-static const char *const s_pthread_c[] = {"-std=c11", "-O2", "-Wall", "-Wextra", "-pthread", NULL};
+static const char *const s_pthread_c[] = {"-std=c11", "-O2", "-Wall", "-Wextra", "-pthread", EMBED_NULL};
 
-static const char *const s_pthread[] = {"-pthread", NULL};
+static const char *const s_pthread[] = {"-pthread", EMBED_NULL};
 
 static const char *const s_khw_learn[] = {"src/cu/transpiler/lstar/protocol/khw_learn/*.c",
                                           "includes/file_defs/khw/khw_write/*.c",
@@ -238,11 +240,11 @@ static const char *const s_khw_learn[] = {"src/cu/transpiler/lstar/protocol/khw_
                                           "src/cu/transpiler/lstar/protocol/gate/survivors.c",
                                           "src/cu/transpiler/lstar/protocol/order/scheduler.c",
                                           "src/cu/transpiler/vendor_bin_layouts/container_layout.c",
-                                          NULL};
+                                          EMBED_NULL};
 
 static const char *const s_khw_learn_headers[] = {
     "src/cu/transpiler/lstar/protocol/teacher", "src/cu/transpiler/lstar/protocol/query",
-    "src/cu/transpiler/lstar/protocol/gate", "src/cu/transpiler/lstar/protocol/order", NULL};
+    "src/cu/transpiler/lstar/protocol/gate", "src/cu/transpiler/lstar/protocol/order", EMBED_NULL};
 
 static const char *const s_khw_machine_write[] = {"includes/file_defs/khw/khw_machine_write.c",
                                                   "includes/file_defs/khw/khw_machine_write/*.c",
@@ -254,7 +256,7 @@ static const char *const s_khw_machine_write[] = {"includes/file_defs/khw/khw_ma
                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c",
                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
-                                                  NULL};
+                                                  EMBED_NULL};
 
 static const char *const s_sass_listing_seeds[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds/*.c",
@@ -262,16 +264,16 @@ static const char *const s_sass_listing_seeds[] = {"src/cu/transpiler/vendor_bin
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/seed.c",
                                                    "includes/text/parsers/line_read.c",
-                                                   NULL};
+                                                   EMBED_NULL};
 
 static const char *const s_krs_write[] = {"includes/file_defs/krs/krs_write.c", "includes/file_defs/krs/krs_write/*.c",
-                                          "includes/file_defs/vendor_writer_run.c", NULL};
+                                          "includes/file_defs/vendor_writer_run.c", EMBED_NULL};
 
 // the word web and the precepts the words go over
-static const char *const s_rmc[] = {"src/cu/engine/rmc", NULL};
+static const char *const s_rmc[] = {"src/cu/engine/rmc", EMBED_NULL};
 
 static const char *const s_gsm_write[] = {"includes/file_defs/gsm/gsm_write.c",
-                                          "includes/file_defs/vendor_writer_run.c", NULL};
+                                          "includes/file_defs/vendor_writer_run.c", EMBED_NULL};
 
 static const char *const s_member_c[] = {"includes/file_defs/qry/writer/*.c",
                                          "includes/platform/windows/windows_qry_run.c",
@@ -279,7 +281,7 @@ static const char *const s_member_c[] = {"includes/file_defs/qry/writer/*.c",
                                          "includes/file_defs/qry/qry_read.c",
                                          "includes/file_defs/ksg/ksg_seal.c",
                                          "includes/file_defs/ksg/ksg_writing.c",
-                                         NULL};
+                                         EMBED_NULL};
 
 // The regular expressions that the table's tools read their texts by (table_regexp.h). The tools take their cells from
 // table_regexp_cells.c. The CLI has regexp_cells.c for its own pool, and that file is not in this list
@@ -290,15 +292,15 @@ static const char *const s_regexp_c[] = {"includes/text/regexp/regexp_atoms.c",
                                          "includes/text/regexp/regexp_read.c",
                                          "includes/text/regexp/regexp_walk.c",
                                          "src/cu/transpiler/lstar/protocol/table/table_regexp_cells.c",
-                                         NULL};
+                                         EMBED_NULL};
 
-static const char *const s_klq_write[] = {"includes/file_defs/klq/klq_write/klq_write.cu", NULL};
+static const char *const s_klq_write[] = {"includes/file_defs/klq/klq_write/klq_write.cu", EMBED_NULL};
 
 static const char *const s_klq_includes[] = {"src/cu/engine", "src/cu/engine/rmc", "includes/text/parsers",
-                                             "src/cu/transpiler/lstar/protocol", NULL};
+                                             "src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 static const char *const s_klq_write_headers[] = {"src/cu/transpiler/lstar/protocol",
-                                                  "src/cu/transpiler/lstar/protocol/table", NULL};
+                                                  "src/cu/transpiler/lstar/protocol/table", EMBED_NULL};
 
 static const char *const s_klq_identity_c[] = {"src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
                                                "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
@@ -322,11 +324,11 @@ static const char *const s_klq_identity_c[] = {"src/cu/transpiler/lstar/protocol
                                                "includes/base/exact_types/integers/exact_integer_gcd.c",
                                                "includes/base/exact_types/integers/exact_integer_decimal.c",
                                                "includes/base/exact_types/integers/exact_integer_hash.c",
-                                               NULL};
+                                               EMBED_NULL};
 
 static const char *const s_klq_identity_cxx[] = {"src/cu/transpiler/lstar/protocol/table/klq_identity.cu",
                                                  "src/cu/transpiler/lstar/protocol/table/identity/*.cu",
-                                                 "includes/file_defs/klq/query_trace.cu", NULL};
+                                                 "includes/file_defs/klq/query_trace.cu", EMBED_NULL};
 
 static const char *const s_klq_identity_includes[] = {"src/cu/engine",
                                                       "src/cu/engine/rmc",
@@ -335,21 +337,21 @@ static const char *const s_klq_identity_includes[] = {"src/cu/engine",
                                                       "src/cu/transpiler/lstar/protocol/table",
                                                       "includes/compute/instrument/orior",
                                                       "includes/base/exact_types/integers",
-                                                      NULL};
+                                                      EMBED_NULL};
 
 static const char *const s_klq_identity_headers[] = {"src/cu/transpiler/lstar/protocol",
-                                                     "src/cu/transpiler/lstar/protocol/teacher", NULL};
+                                                     "src/cu/transpiler/lstar/protocol/teacher", EMBED_NULL};
 
 static const char *const s_klq_decoder_cxx[] = {"src/cu/transpiler/lstar/protocol/table/klq_decoder.cu",
                                                 "src/cu/transpiler/lstar/protocol/table/decoder/*.cu",
-                                                "includes/file_defs/klq/query_trace.cu", NULL};
+                                                "includes/file_defs/klq/query_trace.cu", EMBED_NULL};
 
 static const char *const s_klq_decoder_includes[] = {"src/cu/transpiler/lstar/protocol/table", "includes/text/parsers",
-                                                     "src/cu/transpiler/lstar/protocol", NULL};
+                                                     "src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 static const char *const s_tables_funnel[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_funnel.c",
                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.c",
-                                              "includes/text/parsers/line_read.c", NULL};
+                                              "includes/text/parsers/line_read.c", EMBED_NULL};
 
 static const char *const s_tables_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_read.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
@@ -357,17 +359,20 @@ static const char *const s_tables_read[] = {"src/cu/transpiler/vendor_bin_layout
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
                                             "includes/text/parsers/line_read.c",
-                                            NULL};
+                                            EMBED_NULL};
 
 static const char *const s_tables_read_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables",
-                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe", NULL};
+                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe",
+                                                    EMBED_NULL};
 
-static const char *const s_kdecode[] = {"src/cu/transpiler/lstar/protocol/kdecode/kdecode.c", NULL};
+static const char *const s_kdecode[] = {"src/cu/transpiler/lstar/protocol/kdecode/kdecode.c", EMBED_NULL};
 
 static const char *const s_kdecode_headers[] = {"src/cu/transpiler/lstar/protocol/kdecode/orior_kdecode",
-                                                "src/cu/transpiler/lstar/protocol", "includes/file_defs/kqr", NULL};
+                                                "src/cu/transpiler/lstar/protocol", "includes/file_defs/kqr",
+                                                EMBED_NULL};
 
-static const char *const s_stick_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read.c", NULL};
+static const char *const s_stick_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read.c",
+                                           EMBED_NULL};
 
 static const char *const s_stick_engine_c[] = {
     "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c",
@@ -380,17 +385,17 @@ static const char *const s_stick_engine_c[] = {
     "includes/base/exact_types/integers/exact_integer_gcd.c",
     "includes/base/exact_types/integers/exact_integer_decimal.c",
     "includes/base/exact_types/integers/exact_integer_hash.c",
-    NULL};
+    EMBED_NULL};
 
 static const char *const s_stick_engine_keys[] = {"src/cu/engine/analysis/keymath/keymath.cu",
-                                                  "src/cu/engine/analysis/key_schedule/key_schedule.cu", NULL};
+                                                  "src/cu/engine/analysis/key_schedule/key_schedule.cu", EMBED_NULL};
 
 static const char *const s_stick_engine_targets[] = {
     "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cu_target.cu",
-    "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_target.cu", NULL};
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_target.cu", EMBED_NULL};
 
 static const char *const s_stick_engine_tool[] = {
-    "src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_engine.cpp", NULL};
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_engine.cpp", EMBED_NULL};
 
 static const char *const s_stick_engine_includes[] = {"src/cu/engine",
                                                       "src/cu/engine/includes/codecs/crc",
@@ -403,193 +408,222 @@ static const char *const s_stick_engine_includes[] = {"src/cu/engine",
                                                       "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding",
                                                       "utils/test/src/cu/engine/analysis/cycle",
                                                       "src/cu/transpiler/lstar/interface",
-                                                      NULL};
+                                                      EMBED_NULL};
 
 static const char *const s_stick_engine_headers[] = {"utils/test/src/cu/transpiler/lstar/interface",
-                                                     "src/cu/transpiler/lstar/interface", NULL};
+                                                     "src/cu/transpiler/lstar/interface", EMBED_NULL};
 
-// every tool, the last one's name NULL
-static const QueryTool s_query_tools[] = {
-    {"orior_bus_clock",
-     {s_bus_clock, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_none,
-     s_c11,
-     s_none,
-     s_none,
-     s_bus_clock_headers},
-    {"orior_qry_writer", {s_qry_writer, NULL}, {NULL}, s_none, 0, s_none, s_none, s_c11, s_none, s_none, s_protocol},
-    {"orior_cubin_run",
-     {s_cubin_run, s_tessera_client, s_device_defaults, NULL},
-     {s_tessera_seal, NULL},
-     s_none,
-     1,
-     s_none,
-     s_none,
-     s_c11_plain,
-     s_cxx20,
-     s_none,
-     s_none,
-     s_device_platform},
-    {"orior_cubin_listing",
-     {s_cubin_listing, s_interface, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_engine,
-     s_c11,
-     s_none,
-     s_none,
-     s_none},
-    {"orior_measuring_stick_query",
-     {s_stick_query, s_interface, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_engine,
-     s_pthread_c,
-     s_none,
-     s_pthread,
-     s_none},
-    {"orior_khw_learn",
-     {s_khw_learn, s_interface, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_engine,
-     s_c11,
-     s_none,
-     s_none,
-     s_khw_learn_headers},
-    {"orior_khw_machine_write",
-     {s_khw_machine_write, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_none,
-     s_c11_plain,
-     s_none,
-     s_none,
-     s_none},
-    {"orior_sass_listing_seeds",
-     {s_sass_listing_seeds, s_member_c, NULL},
-     {NULL},
-     s_none,
-     0,
-     s_none,
-     s_none,
-     s_c11,
-     s_none,
-     s_none,
-     s_none},
-    {"orior_krs_write",
-     {s_krs_write, s_interface, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_engine,
-     s_c11,
-     s_none,
-     s_none,
-     s_rmc},
-    {"orior_gsm_write",
-     {s_gsm_write, s_interface, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_engine,
-     s_c11,
-     s_none,
-     s_none,
-     s_none},
-    {"orior_klq_write",
-     {s_member_c, NULL},
-     {s_codegen, s_klq_write, NULL},
-     s_none,
-     0,
-     s_codegen_skipped,
-     s_klq_includes,
-     s_c11,
-     s_cxx17,
-     s_static,
-     s_klq_write_headers},
-    {"orior_klq_identity",
-     {s_klq_identity_c, s_interface, s_regexp_c, NULL},
-     {s_codegen, s_klq_identity_cxx, NULL},
-     s_none,
-     1,
-     s_codegen_skipped,
-     s_klq_identity_includes,
-     s_c11,
-     s_cxx17,
-     s_static,
-     s_klq_identity_headers},
-    {"orior_klq_decoder",
-     {s_member_c, s_regexp_c, NULL},
-     {s_klq_decoder_cxx, NULL},
-     s_none,
-     0,
-     s_none,
-     s_klq_decoder_includes,
-     s_c11,
-     s_cxx17,
-     s_static,
-     s_protocol},
-    {"orior_tables_funnel",
-     {s_tables_funnel, s_member_c, NULL},
-     {NULL},
-     s_none,
-     0,
-     s_none,
-     s_none,
-     s_c11,
-     s_none,
-     s_none,
-     s_none},
-    {"orior_tables_read",
-     {s_tables_read, s_member_c, NULL},
-     {NULL},
-     s_none,
-     0,
-     s_none,
-     s_none,
-     s_c11,
-     s_none,
-     s_none,
-     s_tables_read_headers},
-    {"orior_kdecode", {s_kdecode, NULL}, {NULL}, s_none, 1, s_none, s_none, s_c11, s_none, s_none, s_kdecode_headers},
-    {"orior_measuring_stick_read",
-     {s_stick_read, NULL},
-     {NULL},
-     s_none,
-     1,
-     s_none,
-     s_none,
-     s_c11,
-     s_none,
-     s_none,
-     s_none},
-    {"orior_measuring_stick_engine",
-     {s_stick_engine_c, s_regexp_c, NULL},
-     {s_stick_engine_keys, s_codegen, s_stick_engine_targets, NULL},
-     s_stick_engine_tool,
-     1,
-     s_codegen_skipped,
-     s_stick_engine_includes,
-     s_c11,
-     s_cxx17_plain,
-     s_threads_link,
-     s_stick_engine_headers},
-    {NULL, {NULL}, {NULL}, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL}};
+// every tool, the last one's name EMBED_NULL
+static const QueryTool s_query_tools[] = {{"orior_bus_clock",
+                                           {s_bus_clock, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_bus_clock_headers},
+                                          {"orior_qry_writer",
+                                           {s_qry_writer, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           0,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_protocol},
+                                          {"orior_cubin_run",
+                                           {s_cubin_run, s_tessera_client, s_device_defaults, EMBED_NULL},
+                                           {s_tessera_seal, EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_none,
+                                           s_c11_plain,
+                                           s_cxx20,
+                                           s_none,
+                                           s_none,
+                                           s_device_platform},
+                                          {"orior_cubin_listing",
+                                           {s_cubin_listing, s_interface, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_engine,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_none},
+                                          {"orior_measuring_stick_query",
+                                           {s_stick_query, s_interface, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_engine,
+                                           s_pthread_c,
+                                           s_none,
+                                           s_pthread,
+                                           s_none},
+                                          {"orior_khw_learn",
+                                           {s_khw_learn, s_interface, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_engine,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_khw_learn_headers},
+                                          {"orior_khw_machine_write",
+                                           {s_khw_machine_write, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_none,
+                                           s_c11_plain,
+                                           s_none,
+                                           s_none,
+                                           s_none},
+                                          {"orior_sass_listing_seeds",
+                                           {s_sass_listing_seeds, s_member_c, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           0,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_none},
+                                          {"orior_krs_write",
+                                           {s_krs_write, s_interface, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_engine,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_rmc},
+                                          {"orior_gsm_write",
+                                           {s_gsm_write, s_interface, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_engine,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_none},
+                                          {"orior_klq_write",
+                                           {s_member_c, EMBED_NULL},
+                                           {s_codegen, s_klq_write, EMBED_NULL},
+                                           s_none,
+                                           0,
+                                           s_codegen_skipped,
+                                           s_klq_includes,
+                                           s_c11,
+                                           s_cxx17,
+                                           s_static,
+                                           s_klq_write_headers},
+                                          {"orior_klq_identity",
+                                           {s_klq_identity_c, s_interface, s_regexp_c, EMBED_NULL},
+                                           {s_codegen, s_klq_identity_cxx, EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_codegen_skipped,
+                                           s_klq_identity_includes,
+                                           s_c11,
+                                           s_cxx17,
+                                           s_static,
+                                           s_klq_identity_headers},
+                                          {"orior_klq_decoder",
+                                           {s_member_c, s_regexp_c, EMBED_NULL},
+                                           {s_klq_decoder_cxx, EMBED_NULL},
+                                           s_none,
+                                           0,
+                                           s_none,
+                                           s_klq_decoder_includes,
+                                           s_c11,
+                                           s_cxx17,
+                                           s_static,
+                                           s_protocol},
+                                          {"orior_tables_funnel",
+                                           {s_tables_funnel, s_member_c, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           0,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_none},
+                                          {"orior_tables_read",
+                                           {s_tables_read, s_member_c, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           0,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_tables_read_headers},
+                                          {"orior_kdecode",
+                                           {s_kdecode, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_kdecode_headers},
+                                          {"orior_measuring_stick_read",
+                                           {s_stick_read, EMBED_NULL},
+                                           {EMBED_NULL},
+                                           s_none,
+                                           1,
+                                           s_none,
+                                           s_none,
+                                           s_c11,
+                                           s_none,
+                                           s_none,
+                                           s_none},
+                                          {"orior_measuring_stick_engine",
+                                           {s_stick_engine_c, s_regexp_c, EMBED_NULL},
+                                           {s_stick_engine_keys, s_codegen, s_stick_engine_targets, EMBED_NULL},
+                                           s_stick_engine_tool,
+                                           1,
+                                           s_codegen_skipped,
+                                           s_stick_engine_includes,
+                                           s_c11,
+                                           s_cxx17_plain,
+                                           s_threads_link,
+                                           s_stick_engine_headers},
+                                          {EMBED_NULL,
+                                           {EMBED_NULL},
+                                           {EMBED_NULL},
+                                           EMBED_NULL,
+                                           0,
+                                           EMBED_NULL,
+                                           EMBED_NULL,
+                                           EMBED_NULL,
+                                           EMBED_NULL,
+                                           EMBED_NULL,
+                                           EMBED_NULL}};
 
 static const QueryTool *query_tool_by_name(const QueryToolsCtx *args);
 // the files `patterns` name under `root` put after those `found` contains, in the order of the patterns and sorted
@@ -750,12 +784,12 @@ static QueryPaths s_query_objects;
 int query_paths_alloc(const QueryPathsCtx *args)
 {
     g_platform_guard->buf_release(args->paths->path, g_query_owner);
-    *args->paths = (QueryPaths){NULL, 0u, 0u};
+    *args->paths = (QueryPaths){EMBED_NULL, 0u, 0u};
     // The process keeps the list until the next read of it: the persistent tier
     args->paths->path =
         g_platform_guard->persistent_buf_alloc((unsigned long long)args->count * QUERY_PATH_MAX_LEN, g_query_owner);
-    args->paths->capacity = (args->paths->path != NULL) ? args->count : 0u;
-    return args->paths->path != NULL;
+    args->paths->capacity = (args->paths->path != EMBED_NULL) ? args->count : 0u;
+    return args->paths->path != EMBED_NULL;
 }
 
 // What a folder's walk for one pattern records: the folder, the wanted extension, and the list that it adds to. Also
@@ -840,16 +874,16 @@ static void query_source_walk(const EachNameIsFolderCfg *args)
 
 static unsigned int query_sources(const QueryToolsRootCtx *args)
 {
-    for (unsigned int at = 0u; args->patterns[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->patterns[at] != EMBED_NULL; at += 1u)
     {
         const char *const pattern = args->patterns[at];
         const char *const slash =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = pattern,
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = POOL_BYTES}), .byte = '/');
-        if ((slash != NULL) && (slash[1] == '*') && (slash[2] == '.'))
+        if ((slash != EMBED_NULL) && (slash[1] == '*') && (slash[2] == '.'))
         {
             char folder[QUERY_PATH_MAX_LEN];
-            VerbaLinea line = {folder, sizeof(folder), 0ULL};
+            VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
             mmgr_line_put(&line, args->root);
             mmgr_line_ch(&line, '/');
             mmgr_line_put_n(&line, pattern, (unsigned long long)(slash - pattern));
@@ -878,17 +912,17 @@ static unsigned int query_sources(const QueryToolsRootCtx *args)
     return args->found->count;
 }
 
-// the tool named, or NULL
+// the tool named, or EMBED_NULL
 static const QueryTool *query_tool_by_name(const QueryToolsCtx *args)
 {
-    for (const QueryTool *tool = s_query_tools; tool->name != NULL; tool += 1)
+    for (const QueryTool *tool = s_query_tools; tool->name != EMBED_NULL; tool += 1)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = tool->name, .other = args->name, .cap = POOL_BYTES}))
         {
             return tool;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void query_binary_name(const QueryNameCapacityCtx *args)
@@ -905,8 +939,8 @@ EMBED_INLINE int query_source_include(const ToolsCtx *args)
     const char *const slash = EMBED_CALL(
         text_byte.last, TextByteCfg, .text = args->path,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = QUERY_PATH_MAX_LEN}), .byte = '/');
-    const char *const name = (slash != NULL) ? (slash + 1) : args->path;
-    for (unsigned int at = 0u; args->skip[at] != NULL; at += 1u)
+    const char *const name = (slash != EMBED_NULL) ? (slash + 1) : args->path;
+    for (unsigned int at = 0u; args->skip[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = args->skip[at], .cap = QUERY_PATH_MAX_LEN}))
         {
@@ -924,20 +958,20 @@ static void query_every_source(const QueryToolsRootToolCCtx *args)
     unsigned int *cxx = args->cxx;
     unsigned int *tools = args->tools;
     g_platform_guard->buf_release(s_query_c_sources.path, g_query_owner);
-    s_query_c_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_c_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_cxx_sources.path, g_query_owner);
-    s_query_cxx_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_cxx_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_tool_sources.path, g_query_owner);
-    s_query_tool_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_tool_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_objects.path, g_query_owner);
-    s_query_objects = (QueryPaths){NULL, 0u, 0u};
+    s_query_objects = (QueryPaths){EMBED_NULL, 0u, 0u};
     (void)EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &s_query_c_sources,
                      .count = QUERY_SOURCES_MAX);
     (void)EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &s_query_cxx_sources,
                      .count = QUERY_SOURCES_MAX);
     (void)EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &s_query_tool_sources,
                      .count = QUERY_SOURCES_MAX);
-    for (unsigned int group = 0u; (group < QUERY_TOOL_GROUPS) && (args->tool->c[group] != NULL); group += 1u)
+    for (unsigned int group = 0u; (group < QUERY_TOOL_GROUPS) && (args->tool->c[group] != EMBED_NULL); group += 1u)
     {
         (void)EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root,
                          .patterns = args->tool->c[group], .found = &s_query_c_sources);
@@ -950,7 +984,7 @@ static void query_every_source(const QueryToolsRootToolCCtx *args)
     *c = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root, .patterns = s_query_mmgr,
                     .found = &s_query_c_sources);
     unsigned int found = 0u;
-    for (unsigned int group = 0u; (group < QUERY_TOOL_GROUPS) && (args->tool->cxx[group] != NULL); group += 1u)
+    for (unsigned int group = 0u; (group < QUERY_TOOL_GROUPS) && (args->tool->cxx[group] != EMBED_NULL); group += 1u)
     {
         found = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root,
                            .patterns = args->tool->cxx[group], .found = &s_query_cxx_sources);
@@ -986,7 +1020,7 @@ static void query_header_walk(const EachNameIsFolderCfg *args)
         return;
     }
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, walk->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -1015,7 +1049,7 @@ EMBED_INLINE void query_folder_get(const ToolsCtx *args)
         text_byte.last, TextByteCfg, .text = args->path,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = QUERY_PATH_MAX_LEN}), .byte = '/');
     VerbaLinea line = {args->folder_out, QUERY_PATH_MAX_LEN, 0ULL};
-    mmgr_line_put_n(&line, args->path, (slash != NULL) ? (unsigned long long)(slash - args->path) : 0ULL);
+    mmgr_line_put_n(&line, args->path, (slash != EMBED_NULL) ? (unsigned long long)(slash - args->path) : 0ULL);
     mmgr_line_finish(&line);
 }
 
@@ -1031,13 +1065,13 @@ static unsigned long long query_newest_header_get(const QueryToolsRootToolSource
         const unsigned long long seconds = EMBED_CALL(query_newest_header, ToolsCtx, .folder = folder);
         newest = (seconds > newest) ? seconds : newest;
     }
-    const char *const *const named[3] = {args->tool->headers, args->tool->file_defs ? s_query_file_defs_headers : NULL,
-                                         args->tool->includes};
+    const char *const *const named[3] = {
+        args->tool->headers, args->tool->file_defs ? s_query_file_defs_headers : EMBED_NULL, args->tool->includes};
     for (unsigned int list = 0u; list < 3u; list += 1u)
     {
-        for (unsigned int at = 0u; (named[list] != NULL) && (named[list][at] != NULL); at += 1u)
+        for (unsigned int at = 0u; (named[list] != EMBED_NULL) && (named[list][at] != EMBED_NULL); at += 1u)
         {
-            VerbaLinea line = {folder, sizeof(folder), 0ULL};
+            VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
             mmgr_line_put(&line, args->root);
             mmgr_line_ch(&line, '/');
             mmgr_line_put(&line, named[list][at]);
@@ -1075,7 +1109,7 @@ EMBED_INLINE unsigned long long query_depends_target_end(const ToolsCtx *args)
     {
         const char *const colon =
             (const char *)memor.chr(&(MemoriaCfg){.src = text + at, .val = ':', .bytes = (embed_word)(size - at)});
-        if (colon == NULL)
+        if (colon == EMBED_NULL)
         {
             return size;
         }
@@ -1103,7 +1137,7 @@ static int query_depends_newest(const QueryToolsObjectNewestCtx *args)
     // the file whole in one cell of its size, which the call gives back before it returns
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_query_owner);
     unsigned long long held = 0ULL;
-    if ((text == NULL) || !platform_file_read(path, text, size, &held) || (held != size))
+    if ((text == EMBED_NULL) || !platform_file_read(path, text, size, &held) || (held != size))
     {
         g_platform_guard->buf_release(text, g_query_owner);
         return 0;
@@ -1120,7 +1154,7 @@ static int query_depends_newest(const QueryToolsObjectNewestCtx *args)
         at +=
             cellul.span(&(CatenaFinitaCfg){.src = text + at, .cap = (embed_word)(size - at), .other = s_depends_space});
         // one word of the file put whole into `path`: its pieces, with each escaped space and separator between them
-        VerbaLinea word = {path, sizeof(path), 0ULL};
+        VerbaLinea word = {path, EMBED_SIZEOF(path), 0ULL};
         int ended = 0;
         while (!ended && (at < size))
         {
@@ -1212,20 +1246,20 @@ static int query_stale(const QueryToolsRootToolCtx *args)
         list += 1u;
     }
     g_platform_guard->buf_release(s_query_c_sources.path, g_query_owner);
-    s_query_c_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_c_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_cxx_sources.path, g_query_owner);
-    s_query_cxx_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_cxx_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_tool_sources.path, g_query_owner);
-    s_query_tool_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_tool_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_objects.path, g_query_owner);
-    s_query_objects = (QueryPaths){NULL, 0u, 0u};
+    s_query_objects = (QueryPaths){EMBED_NULL, 0u, 0u};
     return stale || (newest > built);
 }
 
 int query_tool_build(const QueryNameCapacityCtx *args)
 {
     char out[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/build/engine");
     mmgr_line_finish(&line);
@@ -1273,8 +1307,8 @@ static void query_object_get(const QueryToolsRootObjectsCtx *args)
 #define QUERY_INCLUDES_MAX 32u
 #define QUERY_DEPENDS_WORDS 3u
 #define QUERY_COMPILE_WORDS (8u + 4u + QUERY_INCLUDES_MAX + 8u + QUERY_DEPENDS_WORDS)
-// One compile: the compiler, its words, the program first and NULL after the last, and the source they compile. Then
-// the path of the dependency file that it writes beside its object
+// One compile: the compiler, its words, the program first and EMBED_NULL after the last, and the source they compile.
+// Then the path of the dependency file that it writes beside its object
 typedef struct
 {
     const char *words[QUERY_COMPILE_WORDS];
@@ -1312,12 +1346,12 @@ static char s_arch_word[16];
 // the words of a host pass of a .cu file, and those of a device pass, after nvcc and its host compiler's words
 #if defined(_WIN32)
 static const char *const s_device_host_pass[] = {
-    "-Xcompiler", "/Zc:preprocessor", "-x", "c++", "-Xcompiler", "/std:c++20 /Zc:__cplusplus /EHsc /O2", NULL};
-static const char *const s_device_pass[] = {"-Xcompiler", "/Zc:preprocessor", "-x",  "cu", "-rdc=true",
-                                            "-dlto",      "-std=c++20",       "-O2", NULL};
+    "-Xcompiler", "/Zc:preprocessor", "-x", "c++", "-Xcompiler", "/std:c++20 /Zc:__cplusplus /EHsc /O2", EMBED_NULL};
+static const char *const s_device_pass[] = {"-Xcompiler", "/Zc:preprocessor", "-x",  "cu",      "-rdc=true",
+                                            "-dlto",      "-std=c++20",       "-O2", EMBED_NULL};
 #else
-static const char *const s_device_host_pass[] = {"-x", "c++", "-std=c++20", "-O2", "-Xcompiler", "-fPIC", NULL};
-static const char *const s_device_pass[] = {"-x", "cu", "-rdc=true", "-dlto", "-std=c++20", "-O2", NULL};
+static const char *const s_device_host_pass[] = {"-x", "c++", "-std=c++20", "-O2", "-Xcompiler", "-fPIC", EMBED_NULL};
+static const char *const s_device_pass[] = {"-x", "cu", "-rdc=true", "-dlto", "-std=c++20", "-O2", EMBED_NULL};
 #endif
 
 typedef struct
@@ -1358,20 +1392,21 @@ typedef struct
     unsigned int word_at;
 } ToolsBuildCtx;
 
-// The dependency words of `compile` from its word `word_at`, and the NULL after them. The words are `depends_word`,
+// The dependency words of `compile` from its word `word_at`, and the EMBED_NULL after them. The words are
+// `depends_word`,
 // `-MF` and the path `<object>.d`. The C compilers take -MMD, which lists the tree's own headers. The CUDA compiler
 // takes -MD, which lists the system's headers too
 EMBED_INLINE void query_depends_words(const ToolsBuildCtx *args)
 {
     QueryCompile *const compile = args->compile;
-    VerbaLinea line = {compile->depends, sizeof(compile->depends), 0ULL};
+    VerbaLinea line = {compile->depends, EMBED_SIZEOF(compile->depends), 0ULL};
     mmgr_line_put(&line, args->object);
     mmgr_line_put(&line, ".d");
     (void)mmgr_line_finish(&line);
     compile->words[args->word_at] = args->depends_word;
     compile->words[args->word_at + 1u] = "-MF";
     compile->words[args->word_at + 2u] = compile->depends;
-    compile->words[args->word_at + 3u] = NULL;
+    compile->words[args->word_at + 3u] = EMBED_NULL;
 }
 
 // 1 where an object `object` is fresh against its source `source`, as query_fresh judges it
@@ -1409,10 +1444,10 @@ EMBED_INLINE int query_link_needed(const ToolsBuildCtx *args)
     return needed;
 }
 
-// each of the NULL-ended `words` put on `line`, one a line
+// each of the EMBED_NULL-ended `words` put on `line`, one a line
 EMBED_INLINE void query_stamp_words(const ToolsBuildCtx *args)
 {
-    for (unsigned int at = 0u; (args->words != NULL) && (args->words[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (args->words != EMBED_NULL) && (args->words[at] != EMBED_NULL); at += 1u)
     {
         mmgr_line_put(args->line, args->words[at]);
         mmgr_line_ch(args->line, '\n');
@@ -1429,8 +1464,9 @@ EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
     for (;;)
     {
         char piece[4096];
-        const unsigned long long got = EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx,
-                                                  .process = process, .piece = piece, .capacity_u64 = sizeof(piece));
+        const unsigned long long got =
+            EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = process,
+                       .piece = piece, .capacity_u64 = EMBED_SIZEOF(piece));
         if (got == 0ULL)
         {
             break;
@@ -1473,8 +1509,8 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
     }
     // the programs of the compiles, which last as long as this call
     PlatformProgram *const running = (PlatformProgram *)g_platform_guard->temporary_buf_alloc(
-        (embed_word)args->count * (embed_word)sizeof(PlatformProgram), g_query_owner);
-    if (running == NULL)
+        (embed_word)args->count * (embed_word)EMBED_SIZEOF(PlatformProgram), g_query_owner);
+    if (running == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("tools-build.build-failed-no-memory"));
         return 0;
@@ -1484,7 +1520,7 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
     while (started < args->count)
     {
         if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &running[started],
-                        .words = args->compiles[started].words, .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+                        .words = args->compiles[started].words, .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED))
         {
             command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                                    .out = args->err_msg,
@@ -1507,7 +1543,7 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
                 .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->compiles[at].source, .cap = POOL_BYTES}),
                 .byte = '/');
             EMBED_CALL(query_build_fail, ToolsBuildCtx,
-                       .name = (slash != NULL) ? (slash + 1) : args->compiles[at].source,
+                       .name = (slash != EMBED_NULL) ? (slash + 1) : args->compiles[at].source,
                        .what = "tools-build.compile-failed", .output = &output, .err_msg = args->err_msg);
             whole = 0;
             continue;
@@ -1525,11 +1561,11 @@ EMBED_INLINE void query_compile_add(const ToolsBuildCtx *args)
     const char *source = args->source;
     unsigned int word_text = 0u;
     args->compile->words[word_text++] = args->compiler;
-    for (unsigned int flag = 0u; (args->flags[flag] != NULL) && (word_text < 8u); flag += 1u)
+    for (unsigned int flag = 0u; (args->flags[flag] != EMBED_NULL) && (word_text < 8u); flag += 1u)
     {
         args->compile->words[word_text++] = args->flags[flag];
     }
-    for (unsigned int setting = 0u; query_mmgr_settings[setting] != NULL; setting += 1u)
+    for (unsigned int setting = 0u; query_mmgr_settings[setting] != EMBED_NULL; setting += 1u)
     {
         args->compile->words[word_text++] = query_mmgr_settings[setting];
     }
@@ -1562,7 +1598,7 @@ EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
     {
         args->compile->words[word_text++] = s_nvcc_host.word_text[at];
     }
-    for (unsigned int at = 0u; args->pass[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->pass[at] != EMBED_NULL; at += 1u)
     {
         args->compile->words[word_text++] = args->pass[at];
     }
@@ -1570,11 +1606,11 @@ EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
     {
         args->compile->words[word_text++] = s_arch_word;
     }
-    for (unsigned int setting = 0u; query_mmgr_settings[setting] != NULL; setting += 1u)
+    for (unsigned int setting = 0u; query_mmgr_settings[setting] != EMBED_NULL; setting += 1u)
     {
         args->compile->words[word_text++] = query_mmgr_settings[setting];
     }
-    // the includes leave room for the phase, the source, `-o`, the object, the dependency words and the NULL
+    // the includes leave room for the phase, the source, `-o`, the object, the dependency words and the EMBED_NULL
     for (unsigned int include = 0u;
          (include < args->includes) && (word_text < (QUERY_COMPILE_WORDS - 5u - QUERY_DEPENDS_WORDS)); include += 1u)
     {
@@ -1594,17 +1630,17 @@ EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
 // exact_types_split_arches reads it
 EMBED_INLINE void query_device_arch(const ToolsBuildCtx *args)
 {
-    VerbaLinea arch = mmgr_line_over(s_arch, sizeof(s_arch));
+    VerbaLinea arch = mmgr_line_over(s_arch, EMBED_SIZEOF(s_arch));
     char smi[QUERY_PATH_MAX_LEN];
     char unused[256];
-    VerbaLinea no_reason = {unused, sizeof(unused), 0ULL};
+    VerbaLinea no_reason = {unused, EMBED_SIZEOF(unused), 0ULL};
     PlatformProgram asked;
-    const char *const words[4] = {smi, "--query-gpu=compute_cap", "--format=csv,noheader", NULL};
+    const char *const words[4] = {smi, "--query-gpu=compute_cap", "--format=csv,noheader", EMBED_NULL};
     int known =
         EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                   .role = QUERY_ROLE_NVIDIA_SMI, .path = smi, .capacity = sizeof(smi), .err_msg = &no_reason) &&
+                   .role = QUERY_ROLE_NVIDIA_SMI, .path = smi, .capacity = EMBED_SIZEOF(smi), .err_msg = &no_reason) &&
         EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &asked, .words = words,
-                   .folder = NULL, .output = QUERY_OUTPUT_PIPED);
+                   .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED);
     if (known)
     {
         // the first line of the answer, as `8.6`: the major before the dot and the minor after it
@@ -1612,8 +1648,8 @@ EMBED_INLINE void query_device_arch(const ToolsBuildCtx *args)
         const long long code = EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &asked, .output = &output);
         const char *const dot = ((code == 0LL) && mmgr_line_ok(&output))
                                     ? cellul.chr(&(CatenaFinitaCfg){.src = output.out, .cap = output.at, .byte = '.'})
-                                    : NULL;
-        known = (dot != NULL) && (dot != output.out) && (dot[1] != '\0');
+                                    : EMBED_NULL;
+        known = (dot != EMBED_NULL) && (dot != output.out) && (dot[1] != '\0');
         if (known)
         {
             // Explicit cast takes the length of the major, a few digits before the dot
@@ -1627,7 +1663,7 @@ EMBED_INLINE void query_device_arch(const ToolsBuildCtx *args)
         mmgr_line_put(&arch, QUERY_DEVICE_ARCH_DEFAULT);
     }
     (void)mmgr_line_finish(&arch);
-    VerbaLinea arch_word = mmgr_line_over(s_arch_word, sizeof(s_arch_word));
+    VerbaLinea arch_word = mmgr_line_over(s_arch_word, EMBED_SIZEOF(s_arch_word));
     mmgr_line_put(&arch_word, "-arch=sm_");
     mmgr_line_put(&arch_word, s_arch);
     (void)mmgr_line_finish(&arch_word);
@@ -1644,7 +1680,7 @@ EMBED_INLINE void query_device_cubin(const ToolsBuildCtx *args)
     const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '.'});
     // Explicit cast takes the place of the extension, past the folder, as the end of the stem
     const embed_word stem =
-        ((dot != NULL) && ((folder == NULL) || (dot > folder))) ? (embed_word)(dot - args->binary) : length;
+        ((dot != EMBED_NULL) && ((folder == EMBED_NULL) || (dot > folder))) ? (embed_word)(dot - args->binary) : length;
     VerbaLinea line = mmgr_line_over(args->cubin, QUERY_PATH_MAX_LEN);
     mmgr_line_put_max(&line, args->binary, stem);
     mmgr_line_put(&line, ".sm_");
@@ -1658,18 +1694,19 @@ EMBED_INLINE void query_device_cubin(const ToolsBuildCtx *args)
 EMBED_INLINE int query_device_listed(const ToolsBuildCtx *args)
 {
     QueryPaths *const lists[2] = {&s_device_sources, &s_device_line};
-    const char *const *const patterns[2][2] = {{args->tool->device, NULL}, {query_mmgr_line, s_query_device_cellblock}};
+    const char *const *const patterns[2][2] = {{args->tool->device, EMBED_NULL},
+                                               {query_mmgr_line, s_query_device_cellblock}};
     for (unsigned int list = 0u; list < 2u; list += 1u)
     {
         g_platform_guard->buf_release(lists[list]->path, g_query_owner);
-        *lists[list] = (QueryPaths){NULL, 0u, 0u};
+        *lists[list] = (QueryPaths){EMBED_NULL, 0u, 0u};
         if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = lists[list],
                         .count = QUERY_SOURCES_MAX))
         {
             return 0;
         }
         // each walk adds to the list, and gives the count of the whole list
-        for (unsigned int part = 0u; (part < 2u) && (patterns[list][part] != NULL); part += 1u)
+        for (unsigned int part = 0u; (part < 2u) && (patterns[list][part] != EMBED_NULL); part += 1u)
         {
             lists[list]->count = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root,
                                             .patterns = patterns[list][part], .found = lists[list]);
@@ -1685,7 +1722,7 @@ EMBED_INLINE void query_device_released(void)
     for (unsigned int list = 0u; list < 3u; list += 1u)
     {
         g_platform_guard->buf_release(lists[list]->path, g_query_owner);
-        *lists[list] = (QueryPaths){NULL, 0u, 0u};
+        *lists[list] = (QueryPaths){EMBED_NULL, 0u, 0u};
     }
 }
 
@@ -1693,7 +1730,7 @@ EMBED_INLINE void query_device_released(void)
 // the tool is newer than the cubin. It is 0 where the tool names no .cu file
 EMBED_INLINE int query_device_stale(const ToolsBuildCtx *args)
 {
-    if (args->tool->device == NULL)
+    if (args->tool->device == EMBED_NULL)
     {
         return 0;
     }
@@ -1727,11 +1764,12 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
     const unsigned int line = s_device_line.count;
     const unsigned int objects = sources + sources + line;
     if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                    .role = QUERY_ROLE_NVCC, .path = s_nvcc, .capacity = sizeof(s_nvcc), .err_msg = args->err_msg))
+                    .role = QUERY_ROLE_NVCC, .path = s_nvcc, .capacity = EMBED_SIZEOF(s_nvcc),
+                    .err_msg = args->err_msg))
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = &s_nvcc_host, .val = 0, .bytes = sizeof(s_nvcc_host)});
+    memor.set(&(MemoriaCfg){.dst = &s_nvcc_host, .val = 0, .bytes = EMBED_SIZEOF(s_nvcc_host)});
     EMBED_CALL(query_nvcc_host, QueryNvccCtx, .words = &s_nvcc_host, .programs = args->programs);
     EMBED_CALL(query_device_arch, ToolsBuildCtx, .programs = args->programs);
     if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &s_device_objects, .count = objects))
@@ -1739,12 +1777,13 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
         return 0;
     }
     // The compiles on the temporary tier, which the call gives back before it returns. The device link's words come
-    // after them: nvcc, its host words, five of the link, the architecture, the cubin, each device object, and NULL
-    const unsigned long long compile_bytes = (objects + 1ULL) * sizeof(QueryCompile);
+    // after them: nvcc, its host words, five of the link, the architecture, the cubin, each device object, and
+    // EMBED_NULL
+    const unsigned long long compile_bytes = (objects + 1ULL) * EMBED_SIZEOF(QueryCompile);
     const unsigned long long link_words = s_nvcc_host.count + sources + line + 10ULL;
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(compile_bytes + (link_words * sizeof(const char *)), g_query_owner);
-    if (cell == NULL)
+        g_platform_guard->temporary_buf_alloc(compile_bytes + (link_words * EMBED_SIZEOF(const char *)), g_query_owner);
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("tools-build.build-failed-no-memory"));
         return 0;
@@ -1814,10 +1853,10 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
     {
         link[word_text++] = s_device_objects.path[at];
     }
-    link[word_text] = NULL;
+    link[word_text] = EMBED_NULL;
     PlatformProgram linked;
     int built = EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &linked, .words = link,
-                           .folder = NULL, .output = QUERY_OUTPUT_PIPED);
+                           .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED);
     if (!built)
     {
         command_line_message_put(&(MessageCfg){.id = "tools-build.could-not-started",
@@ -1849,7 +1888,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args);
 int query_tool_built_into(const QueryNameCapacityCtx *args)
 {
     const QueryTool *const tool = EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = args->name);
-    if (tool == NULL)
+    if (tool == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "tools-build.no-tool",
                                                .out = args->err_msg,
@@ -1860,7 +1899,7 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     }
     char base[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = args->name, .binary = base,
-               .capacity = sizeof(base));
+               .capacity = EMBED_SIZEOF(base));
     VerbaLinea binary_line = {args->binary, args->capacity, 0ULL};
     mmgr_line_put(&binary_line, args->out_text);
     mmgr_line_ch(&binary_line, '/');
@@ -1877,27 +1916,27 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     static char s_c[QUERY_PATH_MAX_LEN];
     static char s_cxx[QUERY_PATH_MAX_LEN];
     char unused[256];
-    VerbaLinea no_reason = {unused, sizeof(unused), 0ULL};
+    VerbaLinea no_reason = {unused, EMBED_SIZEOF(unused), 0ULL};
     s_c[0] = '\0';
     s_cxx[0] = '\0';
     const int has_c =
         EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                   .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c), .err_msg = &no_reason);
+                   .role = QUERY_ROLE_C, .path = s_c, .capacity = EMBED_SIZEOF(s_c), .err_msg = &no_reason);
     if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                    .role = QUERY_ROLE_CXX, .path = s_cxx, .capacity = sizeof(s_cxx), .err_msg = &no_reason))
+                    .role = QUERY_ROLE_CXX, .path = s_cxx, .capacity = EMBED_SIZEOF(s_cxx), .err_msg = &no_reason))
     {
         s_cxx[0] = '\0';
     }
     // the stamp of now: the compilers, then every word that the compiles and the link of the tool take
-    VerbaLinea stamp = {s_stamp_now, sizeof(s_stamp_now), 0ULL};
+    VerbaLinea stamp = {s_stamp_now, EMBED_SIZEOF(s_stamp_now), 0ULL};
     mmgr_line_put(&stamp, has_c ? s_c : "");
     mmgr_line_ch(&stamp, '\n');
     mmgr_line_put(&stamp, s_cxx);
     mmgr_line_ch(&stamp, '\n');
     const char *const *const lists[9] = {tool->c_flags,       tool->cxx_flags, query_mmgr_settings,
                                          query_mmgr_includes, tool->includes,  tool->link,
-                                         s_mmgr_link,         tool->device,    NULL};
-    for (unsigned int list = 0u; lists[list] != NULL; list += 1u)
+                                         s_mmgr_link,         tool->device,    EMBED_NULL};
+    for (unsigned int list = 0u; lists[list] != EMBED_NULL; list += 1u)
     {
         EMBED_CALL(query_stamp_words, ToolsBuildCtx, .words = lists[list], .line = &stamp);
         mmgr_line_ch(&stamp, '\n');
@@ -1905,7 +1944,7 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     const unsigned long long stamp_bytes = mmgr_line_finish(&stamp);
     // the stamp that the folder of the objects holds, and whether the words of now differ from it
     char stamp_path[QUERY_PATH_MAX_LEN];
-    VerbaLinea stamp_path_line = {stamp_path, sizeof(stamp_path), 0ULL};
+    VerbaLinea stamp_path_line = {stamp_path, EMBED_SIZEOF(stamp_path), 0ULL};
     mmgr_line_put(&stamp_path_line, args->out_text);
     mmgr_line_put(&stamp_path_line, "/objects/");
     mmgr_line_put(&stamp_path_line, args->name);
@@ -1913,7 +1952,8 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     // the build keeps no stamp whose words or path do not fit, and every build then compiles every object
     const int stamp_known = (stamp_bytes != 0ULL) && (mmgr_line_finish(&stamp_path_line) != 0ULL);
     unsigned long long held = 0ULL;
-    const int stamped = stamp_known && platform_file_read(stamp_path, s_stamp_held, sizeof(s_stamp_held), &held) &&
+    const int stamped = stamp_known &&
+                        platform_file_read(stamp_path, s_stamp_held, EMBED_SIZEOF(s_stamp_held), &held) &&
                         (held == stamp_bytes) &&
                         (memor.cmp(&(MemoriaCfg){.src = s_stamp_held, .other = s_stamp_now, .bytes = held}) == 0);
     if (!timed_stale && stamped)
@@ -1924,23 +1964,23 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     {
         // the reason that the machine has no C compiler, said through the caller's own line
         (void)EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg,
-                         .context = args->programs->context, .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c),
-                         .err_msg = args->err_msg);
+                         .context = args->programs->context, .role = QUERY_ROLE_C, .path = s_c,
+                         .capacity = EMBED_SIZEOF(s_c), .err_msg = args->err_msg);
         return 0;
     }
     const int built =
         EMBED_CALL(query_tool_compile, ToolsBuildCtx, .root = args->root, .programs = args->programs,
                    .name = args->name, .tool = tool, .out = args->out_text, .binary = args->binary, .c_compiler = s_c,
-                   .cxx_compiler = s_cxx, .every = !stamped, .stamp = stamp_known ? stamp_path : NULL,
+                   .cxx_compiler = s_cxx, .every = !stamped, .stamp = stamp_known ? stamp_path : EMBED_NULL,
                    .stamp_bytes = stamp_bytes, .err_msg = args->err_msg);
     g_platform_guard->buf_release(s_query_c_sources.path, g_query_owner);
-    s_query_c_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_c_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_cxx_sources.path, g_query_owner);
-    s_query_cxx_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_cxx_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_tool_sources.path, g_query_owner);
-    s_query_tool_sources = (QueryPaths){NULL, 0u, 0u};
+    s_query_tool_sources = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(s_query_objects.path, g_query_owner);
-    s_query_objects = (QueryPaths){NULL, 0u, 0u};
+    s_query_objects = (QueryPaths){EMBED_NULL, 0u, 0u};
     return built;
 }
 
@@ -1962,7 +2002,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         return 0;
     }
     char objects[QUERY_PATH_MAX_LEN];
-    VerbaLinea objects_line = {objects, sizeof(objects), 0ULL};
+    VerbaLinea objects_line = {objects, EMBED_SIZEOF(objects), 0ULL};
     mmgr_line_put(&objects_line, args->out);
     mmgr_line_put(&objects_line, "/objects/");
     mmgr_line_put(&objects_line, name);
@@ -1982,9 +2022,9 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     for (unsigned int list = 0u; list < 2u; list += 1u)
     {
         unsigned int at = 0u;
-        while ((folders[list][at] != NULL) && (includes < QUERY_INCLUDES_MAX))
+        while ((folders[list][at] != EMBED_NULL) && (includes < QUERY_INCLUDES_MAX))
         {
-            VerbaLinea line = {s_includes[includes], sizeof(s_includes[includes]), 0ULL};
+            VerbaLinea line = {s_includes[includes], EMBED_SIZEOF(s_includes[includes]), 0ULL};
             mmgr_line_put(&line, "-I");
             mmgr_line_put(&line, root);
             mmgr_line_ch(&line, '/');
@@ -2009,21 +2049,21 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         return 0;
     }
     // a compile for each source, and the link's words: the compiler, its output, each object, the tool's own words, and
-    // the NULL after them. They are in one cell of their count
+    // the EMBED_NULL after them. They are in one cell of their count
     unsigned int tool_link_words = 0u;
-    while (tool->link[tool_link_words] != NULL)
+    while (tool->link[tool_link_words] != EMBED_NULL)
     {
         tool_link_words += 1u;
     }
     unsigned int link_words = tool_link_words;
     unsigned int shared_link_words = 0u;
-    while (s_mmgr_link[shared_link_words] != NULL)
+    while (s_mmgr_link[shared_link_words] != EMBED_NULL)
     {
         shared_link_words += 1u;
     }
     link_words += shared_link_words;
     // the .cu files of a device build, whose host objects the link takes too
-    if ((tool->device != NULL) && !EMBED_CALL(query_device_listed, ToolsBuildCtx, .root = root, .tool = tool))
+    if ((tool->device != EMBED_NULL) && !EMBED_CALL(query_device_listed, ToolsBuildCtx, .root = root, .tool = tool))
     {
         query_device_released();
         command_line_message_put(&(MessageCfg){.id = "tools-build.objects-could-not-given",
@@ -2034,10 +2074,10 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         return 0;
     }
     link_words += s_device_sources.count;
-    const unsigned long long compile_bytes = (c + cxx + tools + 1ULL) * sizeof(QueryCompile);
+    const unsigned long long compile_bytes = (c + cxx + tools + 1ULL) * EMBED_SIZEOF(QueryCompile);
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        compile_bytes + ((c + cxx + tools + link_words + 4ULL) * sizeof(const char *)), g_query_owner);
-    if (cell == NULL)
+        compile_bytes + ((c + cxx + tools + link_words + 4ULL) * EMBED_SIZEOF(const char *)), g_query_owner);
+    if (cell == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "tools-build.compiles-could-not-given",
                                                .out = args->err_msg,
@@ -2075,7 +2115,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                .value = args->programs->run_path(args->programs->context));
     if (!EMBED_CALL(query_compiled_at_once, ToolsBuildCtx, .compiles = compile_list, .count = compiles,
                     .err_msg = args->err_msg) ||
-        ((tool->device != NULL) &&
+        ((tool->device != EMBED_NULL) &&
          !EMBED_CALL(query_device_built, ToolsBuildCtx, .root = root, .programs = args->programs, .tool = tool,
                      .binary = args->binary, .objects = objects, .includes = includes, .every = args->every,
                      .err_msg = args->err_msg)))
@@ -2117,10 +2157,10 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     {
         link[word_text++] = s_mmgr_link[at];
     }
-    link[word_text] = NULL;
+    link[word_text] = EMBED_NULL;
     PlatformProgram linked;
     int built = EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &linked, .words = link,
-                           .folder = NULL, .output = QUERY_OUTPUT_PIPED);
+                           .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED);
     if (!built)
     {
         command_line_message_put(&(MessageCfg){.id = "tools-build.could-not-started",
@@ -2140,7 +2180,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     {
         g_platform_guard->buf_release(output.out, g_query_owner);
         // the stamp of this build, written once its link took: a build that stops before writes none
-        if (args->stamp != NULL)
+        if (args->stamp != EMBED_NULL)
         {
             (void)platform_file_written(args->stamp, s_stamp_now, args->stamp_bytes);
         }

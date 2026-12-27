@@ -39,7 +39,7 @@ const char *skeleton_read_files_text(const SkeletonReadCfg *args)
 {
     R2dSkeletonMediaShown media;
     EMBED_CALL(r2d_skeleton_media.shown, R2dSkeletonMediaCfg, .shown_out = &media);
-    return (args->at == FILES_PATH) ? media.paths[skeleton_read_files_kind(args)] : NULL;
+    return (args->at == FILES_PATH) ? media.paths[skeleton_read_files_kind(args)] : EMBED_NULL;
 }
 
 void skeleton_read_files_shown(const SkeletonReadCfg *args)
@@ -121,7 +121,7 @@ unsigned int skeleton_read_folder_nodes(const SkeletonReadCfg *args)
 
 const char *skeleton_read_tree_name_text(const SkeletonReadCfg *args)
 {
-    return (args->state->tree_edit->action == R2D_SKELETON_TREE_RENAME) ? args->state->tree_edit->typed : NULL;
+    return (args->state->tree_edit->action == R2D_SKELETON_TREE_RENAME) ? args->state->tree_edit->typed : EMBED_NULL;
 }
 
 void skeleton_read_folder_path(const SkeletonReadCfg *args)
@@ -295,7 +295,7 @@ const char *skeleton_read_replace_text(const SkeletonReadCfg *args)
 {
     return args->state->replace->open ? ((args->field == R2D_SKELETON_FIELD_FIND) ? args->state->replace->settings.find
                                                                                   : args->state->replace->settings.with)
-                                      : NULL;
+                                      : EMBED_NULL;
 }
 
 int skeleton_read_replace_fielded(const SkeletonReadCfg *args)
@@ -339,7 +339,7 @@ const char *skeleton_read_resize_shown(const SkeletonReadCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     const int open = (args->state->picked->resize_line != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP) &&
                      !args->state->picked->duplicate_open && (skeleton_read_mesh_editing(args) == 0u);
-    return open ? args->state->picked->resize_name : NULL;
+    return open ? args->state->picked->resize_name : EMBED_NULL;
 }
 
 void skeleton_read_selects_moved(const SkeletonReadCfg *args)
@@ -358,8 +358,8 @@ unsigned int skeleton_read_selects_row(const SkeletonReadCfg *args)
 
 int skeleton_read_selects_same(const SkeletonReadCfg *args)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->left, .other = args->right, .bytes = sizeof(*args->left)) ==
-           0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->left, .other = args->right,
+                      .bytes = EMBED_SIZEOF(*args->left)) == 0;
 }
 
 unsigned int skeleton_read_skin_of(const SkeletonReadCfg *args)
@@ -411,16 +411,17 @@ R2dSkeletonListsShown skeleton_read_lists_shown(const SkeletonReadCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonListsShown shown = {.held = args->state->skins->held};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.first, .src = args->state->skins->first,
-               .bytes = sizeof(shown.first));
+               .bytes = EMBED_SIZEOF(shown.first));
     // the Export pane has the names in its fields Animation and Skin
     const int open = args->state->panes->pane[R2D_SKELETON_PANE_ANIMATIONS].open ||
                      args->state->panes->pane[R2D_SKELETON_PANE_SKINS].open ||
                      args->state->panes->pane[R2D_SKELETON_PANE_EXPORT].open;
-    EMBED_CALL(
-        r2d_skeleton_list.read, R2dSkeletonListCfg, .rows_read = args->state->tree->tree,
-        .places_read = args->state->tree->tree_places, .count = open ? args->state->tree->rows : 0u,
-        .skin = editor->skin, .animation = (args->state->play->span.frames != 0u) ? args->state->play->span.name : NULL,
-        .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count, .shown_out = &shown);
+    EMBED_CALL(r2d_skeleton_list.read, R2dSkeletonListCfg, .rows_read = args->state->tree->tree,
+               .places_read = args->state->tree->tree_places, .count = open ? args->state->tree->rows : 0u,
+               .skin = editor->skin,
+               .animation = (args->state->play->span.frames != 0u) ? args->state->play->span.name : EMBED_NULL,
+               .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count,
+               .shown_out = &shown);
     return shown;
 }
 

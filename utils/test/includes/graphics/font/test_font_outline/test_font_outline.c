@@ -50,8 +50,8 @@ static void square_rasterized(float left, float bottom, float right, float top, 
     s_contours.x[3] = left;
     s_contours.y[3] = top;
     EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = &s_contours, .mask_bits = mask, .cover = s_cover,
-               .capacity = sizeof(s_cover) / sizeof(s_cover[0]), .scratch = s_scratch,
-               .scratch_bytes = sizeof(s_scratch));
+               .capacity = EMBED_SIZEOF(s_cover) / EMBED_SIZEOF(s_cover[0]), .scratch = s_scratch,
+               .scratch_bytes = EMBED_SIZEOF(s_scratch));
 }
 
 // the system's monospace font read into s_font, the test ignored where the system has none
@@ -62,7 +62,7 @@ static void system_font_read(void)
     {
         TEST_IGNORE_MESSAGE("the system has no monospace font");
     }
-    const unsigned long long size = qry_member_file_read(s_paths[0], s_bytes, sizeof(s_bytes));
+    const unsigned long long size = qry_member_file_read(s_paths[0], s_bytes, EMBED_SIZEOF(s_bytes));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
                                 .ranges = s_ranges));
@@ -110,8 +110,8 @@ static void triangle_rasterized(FontMask *mask)
     s_contours.x[2] = 0.0f;
     s_contours.y[2] = 2.0f;
     EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = &s_contours, .mask_bits = mask, .cover = s_cover,
-               .capacity = sizeof(s_cover) / sizeof(s_cover[0]), .scratch = s_scratch,
-               .scratch_bytes = sizeof(s_scratch));
+               .capacity = EMBED_SIZEOF(s_cover) / EMBED_SIZEOF(s_cover[0]), .scratch = s_scratch,
+               .scratch_bytes = EMBED_SIZEOF(s_scratch));
 }
 
 void test_a_square_of_four_draws_five_by_four(void)
@@ -170,8 +170,8 @@ void test_h_draws_ink_and_not_everywhere(void)
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, s_contours.contours);
     FontMask mask;
     EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = &s_contours, .mask_bits = &mask, .cover = s_cover,
-               .capacity = sizeof(s_cover) / sizeof(s_cover[0]), .scratch = s_scratch,
-               .scratch_bytes = sizeof(s_scratch));
+               .capacity = EMBED_SIZEOF(s_cover) / EMBED_SIZEOF(s_cover[0]), .scratch = s_scratch,
+               .scratch_bytes = EMBED_SIZEOF(s_scratch));
     unsigned long long painted = 0ULL;
     for (unsigned long long at = 0ULL; at < mask.width * mask.height; at += 1ULL)
     {

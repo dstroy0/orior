@@ -40,7 +40,7 @@ typedef struct
 EMBED_INLINE void notice_posted(const NotebookKernelCtx *args)
 {
     char sentence[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
+    VerbaLinea line = {sentence, EMBED_SIZEOF(sentence), 0ULL};
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
     notice_post(&(NoticesCfg){.text = sentence, .failed = args->at == 1u});
@@ -57,12 +57,12 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
     }
     s_kernels_read = 1;
     unsigned long long bytes = KERNEL_SPECS_BYTES;
-    char *specs = NULL;
-    VerbaLinea out = {NULL, 0ULL, 0ULL};
+    char *specs = EMBED_NULL;
+    VerbaLinea out = {EMBED_NULL, 0ULL, 0ULL};
     for (unsigned int tried = 0u; tried < KERNEL_SPECS_TRIES; tried += 1u)
     {
         specs = g_platform_guard->temporary_buf_alloc(bytes, g_notebook_open_owner);
-        if (specs == NULL)
+        if (specs == EMBED_NULL)
         {
             return;
         }
@@ -73,16 +73,16 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
             break;
         }
         g_platform_guard->buf_release(specs, g_notebook_open_owner);
-        specs = NULL;
+        specs = EMBED_NULL;
         bytes *= 2ULL;
     }
-    if (specs == NULL)
+    if (specs == EMBED_NULL)
     {
         return;
     }
     Json json = {0};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = specs, .size = out.at, .err_msg = &err_msg,
                                          .owner = g_notebook_open_owner, .nodes_more = 0u, .text_more = 0ULL);
@@ -91,18 +91,18 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
     static const char *const s_fields[4] = {"name", "display_name", "language", "install"};
     // the rows positioned in a cell of this call, each text cut to its field, then written once into the kernels' cell
     CliNotebookKernelRow *const positioned =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliNotebookKernelRow),
-                                                              g_notebook_open_owner)
-                      : NULL;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(
+                            (unsigned long long)count * EMBED_SIZEOF(CliNotebookKernelRow), g_notebook_open_owner)
+                      : EMBED_NULL;
     unsigned int at = 0u;
-    for (unsigned int spec = (positioned != NULL) ? json.node[root].first : JSON_NONE; spec != JSON_NONE;
+    for (unsigned int spec = (positioned != EMBED_NULL) ? json.node[root].first : JSON_NONE; spec != JSON_NONE;
          spec = json.node[spec].next)
     {
         CliNotebookKernelRow *const row = &positioned[at];
-        memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
+        memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = EMBED_SIZEOF(*row)});
         char *const field_text[4] = {row->name, row->display, row->language, row->install};
-        const unsigned long long field_max[4] = {sizeof(row->name), sizeof(row->display), sizeof(row->language),
-                                                 sizeof(row->install)};
+        const unsigned long long field_max[4] = {EMBED_SIZEOF(row->name), EMBED_SIZEOF(row->display),
+                                                 EMBED_SIZEOF(row->language), EMBED_SIZEOF(row->install)};
         for (unsigned int field = 0u; field < 4u; field += 1u)
         {
             unsigned long long length = 0ULL;
@@ -111,7 +111,7 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                               .object = spec, .name = s_fields[field]),
                            .length_pointer = &length);
-            if (value == NULL)
+            if (value == EMBED_NULL)
             {
                 continue;
             }
@@ -123,16 +123,16 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
         at += 1u;
     }
     s_kernel_cell = (at != 0u) ? g_platform_guard->movable_buf_alloc(
-                                     (unsigned long long)at * sizeof(CliNotebookKernelRow), g_notebook_open_owner)
-                               : NULL;
-    s_kernels = (s_kernel_cell != NULL) ? at : 0u;
-    if (s_kernel_cell != NULL)
+                                     (unsigned long long)at * EMBED_SIZEOF(CliNotebookKernelRow), g_notebook_open_owner)
+                               : EMBED_NULL;
+    s_kernels = (s_kernel_cell != EMBED_NULL) ? at : 0u;
+    if (s_kernel_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_kernel_cell,
                                 .offset = 0u,
                                 .src = positioned,
-                                .bytes = (unsigned long long)at * sizeof(*positioned)});
+                                .bytes = (unsigned long long)at * EMBED_SIZEOF(*positioned)});
     }
     g_platform_guard->buf_release(positioned, g_notebook_open_owner);
     g_platform_guard->buf_release(json.node, g_notebook_open_owner);
@@ -146,8 +146,11 @@ EMBED_INLINE unsigned int kernel_found(const NotebookKernelCtx *args)
     for (unsigned int at = 0u; (args->name[0] != '\0') && (at < s_kernels); at += 1u)
     {
         CliNotebookKernelRow row = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_kernel_cell, .offset = (unsigned long long)at * sizeof(row), .dst = &row, .bytes = sizeof(row)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_kernel_cell,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(row),
+                                .dst = &row,
+                                .bytes = EMBED_SIZEOF(row)});
         if (cellul.eq(&(CatenaFinitaCfg){.src = row.name, .other = args->name, .cap = NAME_MAX_LEN}))
         {
             return at;
@@ -156,8 +159,11 @@ EMBED_INLINE unsigned int kernel_found(const NotebookKernelCtx *args)
     for (unsigned int at = 0u; at < s_kernels; at += 1u)
     {
         CliNotebookKernelRow row = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_kernel_cell, .offset = (unsigned long long)at * sizeof(row), .dst = &row, .bytes = sizeof(row)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_kernel_cell,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(row),
+                                .dst = &row,
+                                .bytes = EMBED_SIZEOF(row)});
         if (!row.lacks && cellul.eq(&(CatenaFinitaCfg){
                               .src = row.language, .other = args->model->kernel_language, .cap = NAME_MAX_LEN}))
         {
@@ -178,7 +184,7 @@ EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                      .offset = CLI_NOTEBOOK_CELL_AT(at),
                                                                      .dst = &cell,
-                                                                     .bytes = sizeof(CliNotebookCell)});
+                                                                     .bytes = EMBED_SIZEOF(CliNotebookCell)});
         if ((cell.queued != 0u) && (args->at == 0u))
         {
             continue;
@@ -189,7 +195,7 @@ EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                       .offset = CLI_NOTEBOOK_CELL_AT(at),
                                                                       .src = &cell,
-                                                                      .bytes = sizeof(CliNotebookCell)});
+                                                                      .bytes = EMBED_SIZEOF(CliNotebookCell)});
     }
     EMBED_CALL(cli_notebook_model_internal.ring_cleared, CliNotebookModelCtx, .model = model);
 }
@@ -200,8 +206,8 @@ EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
 #define KERNEL_JOBS (2u * KERNELS_MAX)
 
 // One job of a kernel, which a thread of the jobs' ring runs for `model`. It stops `old` and lets it go, where that is
-// not NULL. Then, with `starts`, it starts the kernel of `row` in `folder` into `kernel`, with why not in `why`. The
-// spec of the kernel is in the movable cell `spec`. The thread alone has the record until `ended` is 1.
+// not EMBED_NULL. Then, with `starts`, it starts the kernel of `row` in `folder` into `kernel`, with why not in `why`.
+// The spec of the kernel is in the movable cell `spec`. The thread alone has the record until `ended` is 1.
 //
 // `forced` tells that the code had to end the process of the old kernel, and `posts` that the step gives a notice of
 // that. `chosen` tells that the reader chose the kernel, and the notebook then records it
@@ -233,8 +239,8 @@ static void kernel_job_run(void *context)
     {
         return;
     }
-    VerbaLinea err_msg = {job->why, sizeof(job->why), 0ULL};
-    if (job->old != NULL)
+    VerbaLinea err_msg = {job->why, EMBED_SIZEOF(job->why), 0ULL};
+    if (job->old != EMBED_NULL)
     {
         job->forced = EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = job->old, .wait = KERNEL_STOP_MS,
                                  .err_msg = &err_msg);
@@ -244,11 +250,11 @@ static void kernel_job_run(void *context)
     }
     if (job->starts)
     {
-        KernelSpec *const spec = g_platform_guard->temporary_buf_alloc(sizeof(KernelSpec), g_notebook_open_owner);
-        if (spec != NULL)
+        KernelSpec *const spec = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(KernelSpec), g_notebook_open_owner);
+        if (spec != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = job->spec, .offset = 0ULL, .dst = spec, .bytes = sizeof(*spec)});
+                &(CarcerMovableCfg){.cell = job->spec, .offset = 0ULL, .dst = spec, .bytes = EMBED_SIZEOF(*spec)});
             job->kernel = EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = spec, .folder = job->folder,
                                      .recv = cli_notebook_model_received, .context = job->model, .err_msg = &err_msg);
         }
@@ -260,17 +266,17 @@ static void kernel_job_run(void *context)
     platform_pool_pass_left(&pass);
 }
 
-// a record of a job that is not out, all zero, NULL where each is out
+// a record of a job that is not out, all zero, EMBED_NULL where each is out
 static KernelJob *kernel_job_free(void)
 {
-    KernelJob *found = NULL;
-    for (unsigned int at = 0u; (found == NULL) && (at < KERNEL_JOBS); at += 1u)
+    KernelJob *found = EMBED_NULL;
+    for (unsigned int at = 0u; (found == EMBED_NULL) && (at < KERNEL_JOBS); at += 1u)
     {
-        found = (s_kernel_jobs[at].model == NULL) ? &s_kernel_jobs[at] : NULL;
+        found = (s_kernel_jobs[at].model == EMBED_NULL) ? &s_kernel_jobs[at] : EMBED_NULL;
     }
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = found, .val = 0, .bytes = sizeof(*found)});
+        memor.set(&(MemoriaCfg){.dst = found, .val = 0, .bytes = EMBED_SIZEOF(*found)});
     }
     return found;
 }
@@ -281,12 +287,12 @@ static void kernel_job_begun(KernelJob *job, CliNotebookModel *model)
 {
     job->model = model;
     job->old = model->kernel;
-    model->kernel = NULL;
+    model->kernel = EMBED_NULL;
     model->job = 1;
     model->cancelled = 0;
     model->wanted = 0u;
     model->state = job->starts ? CLI_NOTEBOOK_KERNEL_STARTING : CLI_NOTEBOOK_KERNEL_NONE;
-    model->starting = NULL;
+    model->starting = EMBED_NULL;
     if (job->starts)
     {
         model->starting = (job->row.display[0] != '\0') ? job->row.display : job->row.name;
@@ -304,7 +310,7 @@ static void kernel_job_begun(KernelJob *job, CliNotebookModel *model)
 EMBED_INLINE int kernel_stopped(const NotebookKernelCtx *args)
 {
     KernelJob *const job = kernel_job_free();
-    if (job == NULL)
+    if (job == EMBED_NULL)
     {
         return 0;
     }
@@ -320,23 +326,24 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
     CliNotebookKernelRow row = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_kernel_cell,
-                                                                 .offset = (unsigned long long)(args->at) * sizeof(row),
-                                                                 .dst = &row,
-                                                                 .bytes = sizeof(row)});
-    KernelSpec *const spec = g_platform_guard->temporary_buf_alloc(sizeof(KernelSpec), g_notebook_open_owner);
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_kernel_cell,
+                            .offset = (unsigned long long)(args->at) * EMBED_SIZEOF(row),
+                            .dst = &row,
+                            .bytes = EMBED_SIZEOF(row)});
+    KernelSpec *const spec = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(KernelSpec), g_notebook_open_owner);
     // the thread reads the spec out of a cell that the step gives back
     const CarcerMovableEntry *const spec_cell =
-        ((spec != NULL) && EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = row.name, .spec = spec))
-            ? g_platform_guard->movable_buf_alloc(sizeof(*spec), g_notebook_open_owner)
-            : NULL;
-    if (spec_cell != NULL)
+        ((spec != EMBED_NULL) && EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = row.name, .spec = spec))
+            ? g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(*spec), g_notebook_open_owner)
+            : EMBED_NULL;
+    if (spec_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = spec_cell, .offset = 0ULL, .src = spec, .bytes = sizeof(*spec)});
+            &(CarcerMovableCfg){.cell = spec_cell, .offset = 0ULL, .src = spec, .bytes = EMBED_SIZEOF(*spec)});
     }
     g_platform_guard->buf_release(spec, g_notebook_open_owner);
-    if (spec_cell == NULL)
+    if (spec_cell == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.no-kernel-s-spec",
                                                .out = args->err_msg,
@@ -346,14 +353,14 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
         return 0;
     }
     KernelJob *const job = kernel_job_free();
-    if (job == NULL)
+    if (job == EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(spec_cell, g_notebook_open_owner);
         mmgr_line_put(args->err_msg, command_line_message("jupyter.no-more-kernels-run"));
         return 0;
     }
     // the folder: the path up to its last part, the working folder where it has none
-    VerbaLinea folder_line = {job->folder, sizeof(job->folder), 0ULL};
+    VerbaLinea folder_line = {job->folder, EMBED_SIZEOF(job->folder), 0ULL};
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = model->path, .cap = PATH_MAX_LEN});
     unsigned long long cut = 0ULL;
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
@@ -401,7 +408,7 @@ EMBED_INLINE unsigned int kernel_known(const NotebookKernelCtx *args)
 EMBED_INLINE int kernel_coming(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
-    if ((model->starting != NULL) || (model->wanted != 0u))
+    if ((model->starting != EMBED_NULL) || (model->wanted != 0u))
     {
         return 1;
     }
@@ -436,8 +443,10 @@ EMBED_INLINE void runs_begun(const NotebookKernelCtx *args)
         for (unsigned int at = 0u; at < model->cells; at += 1u)
         {
             CliNotebookCell cell = {0};
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(at), .dst = &cell, .bytes = sizeof(cell)});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = model->cells_cell,
+                                                                         .offset = CLI_NOTEBOOK_CELL_AT(at),
+                                                                         .dst = &cell,
+                                                                         .bytes = EMBED_SIZEOF(cell)});
             if ((cell.queued != 0u) && ((next == CLI_NOTEBOOK_NONE) || (cell.queued < first.queued)))
             {
                 next = at;
@@ -450,10 +459,12 @@ EMBED_INLINE void runs_begun(const NotebookKernelCtx *args)
         }
         first.queued = 0u;
         first.running = 0;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(next), .src = &first, .bytes = sizeof(first)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
+                                                                      .offset = CLI_NOTEBOOK_CELL_AT(next),
+                                                                      .src = &first,
+                                                                      .bytes = EMBED_SIZEOF(first)});
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (!EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = model->key, .cell = next,
                         .err_msg = &err_msg))
         {
@@ -476,24 +487,24 @@ static void kernel_job_landed(KernelJob *job)
     model->job = 0;
     model->cancelled = 0;
     model->wanted = 0u;
-    model->starting = NULL;
+    model->starting = EMBED_NULL;
     model->kernel = job->kernel;
-    model->state = (job->kernel != NULL) ? CLI_NOTEBOOK_KERNEL_IDLE : CLI_NOTEBOOK_KERNEL_NONE;
+    model->state = (job->kernel != EMBED_NULL) ? CLI_NOTEBOOK_KERNEL_IDLE : CLI_NOTEBOOK_KERNEL_NONE;
     EMBED_CALL(cli_notebook_model_internal.ring_cleared, CliNotebookModelCtx, .model = model);
-    if (job->spec != NULL)
+    if (job->spec != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(job->spec, g_notebook_open_owner);
-        job->spec = NULL;
+        job->spec = EMBED_NULL;
     }
     if (job->forced && job->posts)
     {
         EMBED_CALL(notice_posted, NotebookKernelCtx,
                    .name = command_line_message("notebook-kernel.kernel-did-not-stop"), .at = 1u);
     }
-    if (job->starts && (job->kernel != NULL) && !cancelled && !model->closing)
+    if (job->starts && (job->kernel != EMBED_NULL) && !cancelled && !model->closing)
     {
         char text[3u * NAME_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put_max(&line, job->row.name, NAME_MAX_LEN - 1u);
         mmgr_line_ch(&line, '\0');
         mmgr_line_put_max(&line, job->row.display, NAME_MAX_LEN - 1u);
@@ -503,27 +514,27 @@ static void kernel_job_landed(KernelJob *job)
         (void)EMBED_CALL(cli_notebook_model_internal.kernel_positioned, CliNotebookModelCtx, .model = model,
                          .text = text, .size = line.at);
         model->dirty = model->dirty || job->chosen;
-        job->model = NULL;
+        job->model = EMBED_NULL;
         EMBED_CALL(runs_begun, NotebookKernelCtx, .model = model);
         EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
         return;
     }
-    if (job->starts && (job->kernel == NULL) && !cancelled && !model->closing)
+    if (job->starts && (job->kernel == EMBED_NULL) && !cancelled && !model->closing)
     {
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = job->why, .at = 1u);
     }
     // the record is free from here on, for the job that follows
-    job->model = NULL;
+    job->model = EMBED_NULL;
     if (model->closing)
     {
-        if ((model->kernel == NULL) || !EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u))
+        if ((model->kernel == EMBED_NULL) || !EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u))
         {
             cli_notebook_model_forgotten(&(CliNotebookModelCtx){.model = model});
         }
         return;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int follows = 0;
     if (wanted != 0u)
     {
@@ -539,7 +550,7 @@ static void kernel_job_landed(KernelJob *job)
     {
         // no kernel comes for the cells that wait
         EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 1u);
-        if (model->kernel != NULL)
+        if (model->kernel != EMBED_NULL)
         {
             (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u);
         }
@@ -553,7 +564,7 @@ int cli_notebook_kernel_landed(void)
     for (unsigned int at = 0u; at < KERNEL_JOBS; at += 1u)
     {
         KernelJob *const job = &s_kernel_jobs[at];
-        if ((job->model != NULL) && (EMBED_ATOMIC_LOAD(&job->ended) != 0u))
+        if ((job->model != EMBED_NULL) && (EMBED_ATOMIC_LOAD(&job->ended) != 0u))
         {
             kernel_job_landed(job);
             landed = 1;
@@ -566,7 +577,7 @@ int cli_notebook_kernel_closes(const CliNotebookModelCtx *args)
 {
     CliNotebookModel *const model = args->model;
     if (!model->job &&
-        ((model->kernel == NULL) || !EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u)))
+        ((model->kernel == EMBED_NULL) || !EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u)))
     {
         return 0;
     }
@@ -582,23 +593,24 @@ EMBED_INLINE int kernel_let_go(const NotebookKernelCtx *args)
     EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 1u);
     if (model->job)
     {
-        const int came = (model->starting != NULL) || (model->wanted != 0u);
+        const int came = (model->starting != EMBED_NULL) || (model->wanted != 0u);
         model->cancelled = 1;
         model->wanted = 0u;
-        model->starting = NULL;
+        model->starting = EMBED_NULL;
         model->state = CLI_NOTEBOOK_KERNEL_NONE;
         return came;
     }
-    return model->kernel != NULL;
+    return model->kernel != EMBED_NULL;
 }
 
 const char *cli_notebook_kernel_label(const CliNotebookKernelStateCfg *args)
 {
     const CliNotebookModel *const model =
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    const char *const starting = (model != NULL) ? model->starting : NULL;
-    const char *const none = (starting != NULL) ? starting : command_line_message("notebook-cells-rows.no-kernel");
-    const char *const label = ((model != NULL) && (model->kernel != NULL))
+    const char *const starting = (model != EMBED_NULL) ? model->starting : EMBED_NULL;
+    const char *const none =
+        (starting != EMBED_NULL) ? starting : command_line_message("notebook-cells-rows.no-kernel");
+    const char *const label = ((model != EMBED_NULL) && (model->kernel != EMBED_NULL))
                                   ? EMBED_CALL(jupyter.display_name, JupyterCfg, .kernel_read = model->kernel)
                                   : none;
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN});
@@ -609,7 +621,7 @@ unsigned int cli_notebook_kernel_tools(const CliNotebookKernelStateCfg *args)
 {
     const CliNotebookModel *const model =
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if (model == NULL)
+    if (model == EMBED_NULL)
     {
         return 0u;
     }
@@ -621,12 +633,13 @@ unsigned int cli_notebook_kernel_tools(const CliNotebookKernelStateCfg *args)
             &(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->cells_cell,
                                 .offset = CLI_NOTEBOOK_CELL_AT(at),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         code = one.type == CLI_NOTEBOOK_CODE;
     }
     const unsigned int running =
-        (model->kernel != NULL) ? (CLI_NOTEBOOK_TOOL_INTERRUPT | CLI_NOTEBOOK_TOOL_RESTART | CLI_NOTEBOOK_TOOL_STOP)
-                                : ((model->starting != NULL) ? CLI_NOTEBOOK_TOOL_STOP : 0u);
+        (model->kernel != EMBED_NULL)
+            ? (CLI_NOTEBOOK_TOOL_INTERRUPT | CLI_NOTEBOOK_TOOL_RESTART | CLI_NOTEBOOK_TOOL_STOP)
+            : ((model->starting != EMBED_NULL) ? CLI_NOTEBOOK_TOOL_STOP : 0u);
     return (code ? (CLI_NOTEBOOK_TOOL_RUN_ALL | CLI_NOTEBOOK_TOOL_RESTART_RUN_ALL) : 0u) | running;
 }
 
@@ -634,7 +647,7 @@ const char *cli_notebook_kernel_language(const CliNotebookKernelStateCfg *args)
 {
     const CliNotebookModel *const model =
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    return (model != NULL) ? model->kernel_language : "";
+    return (model != EMBED_NULL) ? model->kernel_language : "";
 }
 
 unsigned int cli_notebook_kernels(const CliNotebookKernelPickCfg *args)
@@ -653,9 +666,9 @@ int cli_notebook_kernel_at(const CliNotebookKernelPickCfg *args)
     *args->row = (CliNotebookKernelRow){0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_kernel_cell,
-                            .offset = (unsigned long long)(args->at) * sizeof(*args->row),
+                            .offset = (unsigned long long)(args->at) * EMBED_SIZEOF(*args->row),
                             .dst = args->row,
-                            .bytes = sizeof(*args->row)});
+                            .bytes = EMBED_SIZEOF(*args->row)});
     return 1;
 }
 
@@ -671,8 +684,11 @@ int cli_notebook_kernels_menu(const CliNotebookKernelPickCfg *args)
     for (unsigned int at = 0u; at < s_kernels; at += 1u)
     {
         CliNotebookKernelRow row = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_kernel_cell, .offset = (unsigned long long)at * sizeof(row), .dst = &row, .bytes = sizeof(row)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_kernel_cell,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(row),
+                                .dst = &row,
+                                .bytes = EMBED_SIZEOF(row)});
         const char *const label = (row.display[0] != '\0') ? row.display : row.name;
         menus_own_row(
             &(MenusCfg){.item = &(CommandLineItem){label, "notebook-kernel", "", row.name, "", "", 0, 0, 0, 0, 0u}});
@@ -683,7 +699,7 @@ int cli_notebook_kernels_menu(const CliNotebookKernelPickCfg *args)
 int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
 {
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if (model == NULL)
+    if (model == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.no-notebook-open-under",
                                                .out = args->err_msg,
@@ -694,13 +710,14 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
     }
     EMBED_CALL(kernels_read, NotebookKernelCtx, .model = model);
     unsigned int at = args->at;
-    for (unsigned int place = 0u; (args->name != NULL) && (place < s_kernels); place += 1u)
+    for (unsigned int place = 0u; (args->name != EMBED_NULL) && (place < s_kernels); place += 1u)
     {
         CliNotebookKernelRow row = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_kernel_cell,
-                                                                     .offset = (unsigned long long)place * sizeof(row),
-                                                                     .dst = &row,
-                                                                     .bytes = sizeof(row)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_kernel_cell,
+                                .offset = (unsigned long long)place * EMBED_SIZEOF(row),
+                                .dst = &row,
+                                .bytes = EMBED_SIZEOF(row)});
         at = cellul.eq(&(CatenaFinitaCfg){.src = row.name, .other = args->name, .cap = NAME_MAX_LEN}) ? place : at;
     }
     if (at >= s_kernels)
@@ -709,10 +726,11 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
         return 0;
     }
     CliNotebookKernelRow chosen = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_kernel_cell,
-                                                                 .offset = (unsigned long long)at * sizeof(chosen),
-                                                                 .dst = &chosen,
-                                                                 .bytes = sizeof(chosen)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_kernel_cell,
+                            .offset = (unsigned long long)at * EMBED_SIZEOF(chosen),
+                            .dst = &chosen,
+                            .bytes = EMBED_SIZEOF(chosen)});
     if (chosen.lacks)
     {
         const unsigned long long said = args->err_msg->at;
@@ -762,7 +780,7 @@ static void kernel_code_sent(const EachTextLengthCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                  .offset = CLI_NOTEBOOK_CELL_AT(send->ask->cell),
                                                                  .dst = cell,
-                                                                 .bytes = sizeof(CliNotebookCell)});
+                                                                 .bytes = EMBED_SIZEOF(CliNotebookCell)});
     model->clock += 1u;
     cell->first_run = (cell->first_run != 0u) ? cell->first_run : model->clock;
     cell->last_run = model->clock;
@@ -770,7 +788,7 @@ static void kernel_code_sent(const EachTextLengthCfg *args)
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                   .offset = CLI_NOTEBOOK_CELL_AT(send->ask->cell),
                                                                   .src = cell,
-                                                                  .bytes = sizeof(CliNotebookCell)});
+                                                                  .bytes = EMBED_SIZEOF(CliNotebookCell)});
     send->sent =
         EMBED_CALL(jupyter_err_msg_kernel_length.execute, JupyterErrMsgKernelLengthCfg, .kernel = model->kernel,
                    .code = args->text, .length = args->length, .id = send->id, .err_msg = send->ask->err_msg);
@@ -779,7 +797,7 @@ static void kernel_code_sent(const EachTextLengthCfg *args)
 int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
 {
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if ((model == NULL) || (args->cell >= model->cells))
+    if ((model == EMBED_NULL) || (args->cell >= model->cells))
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-edit.no-such-cell-open",
                                                .out = args->err_msg,
@@ -792,7 +810,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                  .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
                                                                  .dst = &cell_read,
-                                                                 .bytes = sizeof(cell_read)});
+                                                                 .bytes = EMBED_SIZEOF(cell_read)});
     CliNotebookCell *const cell = &cell_read;
     if (cell->type != CLI_NOTEBOOK_CODE)
     {
@@ -803,7 +821,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
         }
         return 1;
     }
-    if (model->kernel == NULL)
+    if (model->kernel == EMBED_NULL)
     {
         if (!EMBED_CALL(kernel_coming, NotebookKernelCtx, .model = model, .err_msg = args->err_msg))
         {
@@ -816,7 +834,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                       .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
                                                                       .src = cell,
-                                                                      .bytes = sizeof(CliNotebookCell)});
+                                                                      .bytes = EMBED_SIZEOF(CliNotebookCell)});
         EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = args->cell);
         return 1;
     }
@@ -844,7 +862,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                       .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
                                                                       .src = cell,
-                                                                      .bytes = sizeof(CliNotebookCell)});
+                                                                      .bytes = EMBED_SIZEOF(CliNotebookCell)});
         (void)mmgr_line_finish(args->err_msg);
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
     }
@@ -857,7 +875,7 @@ int cli_notebook_kernel_execute_all(const CliNotebookKernelRunCfg *args)
 {
     const CliNotebookModel *const model =
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    int ran = model != NULL;
+    int ran = model != EMBED_NULL;
     for (unsigned int at = 0u; ran && (at < model->cells); at += 1u)
     {
         CliNotebookCell one = {0};
@@ -865,7 +883,7 @@ int cli_notebook_kernel_execute_all(const CliNotebookKernelRunCfg *args)
             &(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->cells_cell,
                                 .offset = CLI_NOTEBOOK_CELL_AT(at),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         if (one.type == CLI_NOTEBOOK_CODE)
         {
             ran = EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = args->key, .cell = at,
@@ -887,7 +905,7 @@ int cli_notebook_kernel_interrupt(const CliNotebookKernelStopCfg *args)
 {
     const CliNotebookModel *const model =
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if ((model == NULL) || (model->kernel == NULL))
+    if ((model == EMBED_NULL) || (model->kernel == EMBED_NULL))
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.no-kernel-runs",
                                                .out = args->err_msg,
@@ -903,7 +921,7 @@ int cli_notebook_kernel_interrupt(const CliNotebookKernelStopCfg *args)
 int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
 {
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if (model == NULL)
+    if (model == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.no-notebook-open-under",
                                                .out = args->err_msg,
@@ -919,29 +937,30 @@ int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
     {
         CliNotebookCell cell = {0};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(at), .dst = &cell, .bytes = sizeof(cell)});
+            .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(at), .dst = &cell, .bytes = EMBED_SIZEOF(cell)});
         cell.first_run = 0u;
         cell.last_run = 0u;
         cell.edited = 0u;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                       .offset = CLI_NOTEBOOK_CELL_AT(at),
                                                                       .src = &cell,
-                                                                      .bytes = sizeof(CliNotebookCell)});
+                                                                      .bytes = EMBED_SIZEOF(CliNotebookCell)});
     }
-    if (model->gone_cell != NULL)
+    if (model->gone_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(model->gone_cell, g_notebook_open_owner);
     }
-    model->gone_cell = NULL;
+    model->gone_cell = EMBED_NULL;
     model->gone_count = 0u;
     EMBED_CALL(cli_notebook_model_internal.stale_settled, CliNotebookModelCtx, .model = model);
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
-    if ((starting != NULL) || EMBED_CALL(kernel_coming, NotebookKernelCtx, .model = model, .err_msg = args->err_msg))
+    if ((starting != EMBED_NULL) ||
+        EMBED_CALL(kernel_coming, NotebookKernelCtx, .model = model, .err_msg = args->err_msg))
     {
         return 1;
     }
     // no kernel starts, and the one that ran the forgotten cells stops
-    if (model->kernel != NULL)
+    if (model->kernel != EMBED_NULL)
     {
         (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 1u);
     }
@@ -951,11 +970,11 @@ int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
 int cli_notebook_kernel_end(const CliNotebookKernelStopCfg *args)
 {
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if ((model == NULL) || !EMBED_CALL(kernel_let_go, NotebookKernelCtx, .model = model))
+    if ((model == EMBED_NULL) || !EMBED_CALL(kernel_let_go, NotebookKernelCtx, .model = model))
     {
         return 0;
     }
-    if (model->kernel != NULL)
+    if (model->kernel != EMBED_NULL)
     {
         (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 1u);
     }

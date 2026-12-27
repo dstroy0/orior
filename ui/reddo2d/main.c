@@ -48,9 +48,10 @@ static int game_refused(const char *path, unsigned int line, unsigned int answer
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '.');
     const unsigned int game =
-        ((dot != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot, .other = ".game", .cap = 6u)) ? 1u : 0u;
+        ((dot != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot, .other = ".game", .cap = 6u)) ? 1u
+                                                                                                                 : 0u;
     char text[REDDO2D_MAP_PATH_BYTES + 256u];
-    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    VerbaLinea said = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&said, path);
     if (line != 0u)
     {
@@ -81,7 +82,7 @@ static int game_speed_read(GameCompositor *game, const char *word)
 // the words do not read
 static int game_words_read(GameCompositor *game, int word_count, char **words, const char **path_out)
 {
-    *path_out = (word_count > 1) ? words[1] : NULL;
+    *path_out = (word_count > 1) ? words[1] : EMBED_NULL;
     int read = word_count > 1;
     for (int at = 2; read && (at < word_count); at += 2)
     {
@@ -176,11 +177,11 @@ static int game_window_opened(GameCompositor *game)
     const WindowPosition place = {(int)((monitor_width - (width * scale)) / 2u),
                                   (int)((monitor_height - (height * scale)) / 2u), width * scale, height * scale, 0};
     char reason[256];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     game->system =
         EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place,
                    .title = game->runner.play.game.name, .events = game_events(), .context = game, .err_msg = &why);
-    if (game->system == NULL)
+    if (game->system == EMBED_NULL)
     {
         mmgr_line_ch(&why, '\n');
         (void)mmgr_line_finish(&why);
@@ -255,7 +256,7 @@ void game_restarted(GameCompositor *game)
     {
         game_run_given(game);
     }
-    const char *path = NULL;
+    const char *path = EMBED_NULL;
     unsigned int line = 0u;
     const unsigned int answer = game_begun(game, &path, &line);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(path, line, answer) : 0u;
@@ -299,7 +300,7 @@ static int game_replay_ended(GameCompositor *game)
     if (game->replay_mode == GAME_REPLAY_PLAY)
     {
         char text[128];
-        VerbaLinea said = mmgr_line_over(text, sizeof(text));
+        VerbaLinea said = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&said, (game->differs != 0u)          ? "the digest differs at step "
                              : (game->replay.digests == 0u) ? "the record has no digest, steps "
                                                             : "each digest is the same, steps ");
@@ -319,7 +320,7 @@ static int game_played(GameCompositor *game)
 {
     EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &game->monitor_width,
                .height = &game->monitor_height);
-    const char *path = NULL;
+    const char *path = EMBED_NULL;
     unsigned int line = 0u;
     const unsigned int answer = game_begun(game, &path, &line);
     if (answer != REDDO2D_READ)
@@ -330,9 +331,9 @@ static int game_played(GameCompositor *game)
     game->frame = (Raster){.width = 0u, .height = 0u};
     // The frame lasts as long as the game, through each step: the persistent tier
     game->frame.pixels =
-        (Color *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * sizeof(Color), g_game_owner);
+        (Color *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * EMBED_SIZEOF(Color), g_game_owner);
     int exit = 1;
-    if (game->frame.pixels == NULL)
+    if (game->frame.pixels == EMBED_NULL)
     {
         exit = game_refused(game->runner.play.game_path, 0u, REDDO2D_NO_CELL);
     }
@@ -341,7 +342,7 @@ static int game_played(GameCompositor *game)
         game_run(game);
         exit = game_replay_ended(game);
     }
-    if (game->frame.pixels != NULL)
+    if (game->frame.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(game->frame.pixels, g_game_owner);
     }

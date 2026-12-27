@@ -44,12 +44,12 @@ EMBED_INLINE unsigned long long block_positioned(unsigned long long bytes)
 
 int block_init(const BlockSizeCfg *args)
 {
-    if (s_block.pages != NULL)
+    if (s_block.pages != EMBED_NULL)
     {
         return 1;
     }
     const unsigned long long pitch = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = args->width);
-    const unsigned long long segment = block_positioned(pitch * args->height * sizeof(Color));
+    const unsigned long long segment = block_positioned(pitch * args->height * EMBED_SIZEOF(Color));
     if ((args->height == 0u) || (segment == 0ULL))
     {
         return 0;
@@ -61,25 +61,25 @@ int block_init(const BlockSizeCfg *args)
         bytes += segment * s_segments[part];
     }
     s_block.system = args->pages;
-    s_block.pages = (args->pages != NULL) ? args->pages->reserve(bytes) : NULL;
-    if (s_block.pages == NULL)
+    s_block.pages = (args->pages != EMBED_NULL) ? args->pages->reserve(bytes) : EMBED_NULL;
+    if (s_block.pages == EMBED_NULL)
     {
         return 0;
     }
     s_block.bytes = bytes;
     s_block.segment = segment;
-    memor.set(&(MemoriaCfg){.dst = s_block.committed, .val = 0, .bytes = sizeof(s_block.committed)});
+    memor.set(&(MemoriaCfg){.dst = s_block.committed, .val = 0, .bytes = EMBED_SIZEOF(s_block.committed)});
     return 1;
 }
 
 void block_free(const BlockSizeCfg *args)
 {
     (void)args;
-    if (s_block.pages != NULL)
+    if (s_block.pages != EMBED_NULL)
     {
         s_block.system->free(s_block.pages, s_block.bytes);
     }
-    memor.set(&(MemoriaCfg){.dst = &s_block, .val = 0, .bytes = sizeof(s_block)});
+    memor.set(&(MemoriaCfg){.dst = &s_block, .val = 0, .bytes = EMBED_SIZEOF(s_block)});
 }
 
 unsigned long long block_raster_bytes(const BlockSizeCfg *args)
@@ -100,7 +100,7 @@ typedef struct
 // The result is 1, or 0 where the block has no pages, the part is none, or the range passes the part
 EMBED_INLINE int block_range_committed(const BlockRange *args)
 {
-    if ((s_block.pages == NULL) || (args->part >= BLOCK_COUNT))
+    if ((s_block.pages == EMBED_NULL) || (args->part >= BLOCK_COUNT))
     {
         return 0;
     }
@@ -149,7 +149,7 @@ unsigned char *block_take(const BlockPartCfg *args)
     if (!EMBED_CALL(block_range_committed, BlockRange, .part = args->part, .offset = *args->cursor,
                     .bytes = args->bytes))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned char *const span = s_block.pages + s_block.at[args->part] + *args->cursor;
     *args->cursor += (args->bytes + 7ULL) & ~7ULL;
@@ -158,15 +158,15 @@ unsigned char *block_take(const BlockPartCfg *args)
 
 mmgr_ring *block_ring(const BlockPartCfg *args)
 {
-    if ((args->part >= BLOCK_COUNT) || (s_block.pages == NULL))
+    if ((args->part >= BLOCK_COUNT) || (s_block.pages == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned int segment = 0u; segment < s_segments[args->part]; segment += 1u)
     {
         if (!EMBED_CALL(block_committed, BlockPartCfg, .part = args->part, .segment = segment, .bytes = args->bytes))
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
     // the sizes of the segments are those of the block, each a whole number of boundaries. No size thus needs to be a
@@ -177,26 +177,26 @@ mmgr_ring *block_ring(const BlockPartCfg *args)
                                         .segment_count = s_segments[args->part],
                                         .segment_bytes = (embed_word)s_block.segment})
                ? s_rings[args->part]
-               : NULL;
+               : EMBED_NULL;
 }
 
 mmgr_ring *block_ring_read(const BlockPartCfg *args)
 {
-    return ((args->part < BLOCK_COUNT) && (s_block.pages != NULL)) ? s_rings[args->part] : NULL;
+    return ((args->part < BLOCK_COUNT) && (s_block.pages != EMBED_NULL)) ? s_rings[args->part] : EMBED_NULL;
 }
 
 unsigned char *window_block_span(const BlockPartCfg *args)
 {
     if (!block_committed(args))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return s_block.pages + s_block.at[args->part] + ((unsigned long long)args->segment * s_block.segment);
 }
 
 int block_raster_init(const BlockRasterCfg *args)
 {
-    const unsigned long long bytes = (unsigned long long)args->width * args->height * sizeof(Color);
+    const unsigned long long bytes = (unsigned long long)args->width * args->height * EMBED_SIZEOF(Color);
     unsigned char *const span =
         EMBED_CALL(block_part.span, BlockPartCfg, .part = args->part, .segment = args->segment, .bytes = bytes);
     return EMBED_CALL(raster_width_x.init, RasterWidthXCfg, .raster = args->raster, .width = args->width,
@@ -205,7 +205,7 @@ int block_raster_init(const BlockRasterCfg *args)
 
 void block_part_given(const BlockPartCfg *args)
 {
-    if ((s_block.pages == NULL) || (args->part >= BLOCK_COUNT) || (args->segment >= s_segments[args->part]))
+    if ((s_block.pages == EMBED_NULL) || (args->part >= BLOCK_COUNT) || (args->segment >= s_segments[args->part]))
     {
         return;
     }
@@ -224,12 +224,14 @@ EMBED_INLINE int block_framebuffer_committed(const BlockFramebufferCfg *args)
 {
     const unsigned long long window =
         EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height);
-    return (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 0u, .bytes = window) != NULL) &&
-           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 1u, .bytes = window) != NULL) &&
+    return (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 0u, .bytes = window) !=
+            EMBED_NULL) &&
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 1u, .bytes = window) !=
+            EMBED_NULL) &&
            (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 0u, .bytes = window) !=
-            NULL) &&
+            EMBED_NULL) &&
            (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 1u, .bytes = window) !=
-            NULL);
+            EMBED_NULL);
 }
 
 int block_framebuffer_init(const BlockFramebufferCfg *args)

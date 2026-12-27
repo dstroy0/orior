@@ -8,8 +8,8 @@
 //
 // test_testing.c: tests are found as pytest and unittest find them, a tree's configuration sets pytest's rules, and a
 // tree is searched for its tests
-#include "ui/cli/src/tests/testing.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/tests/testing.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_text[] =
@@ -23,7 +23,7 @@ static CliTestRules s_rules;
 
 static char s_ids[4096];
 
-static VerbaLinea s_found = {s_ids, sizeof(s_ids), 0ULL};
+static VerbaLinea s_found = {s_ids, EMBED_SIZEOF(s_ids), 0ULL};
 
 static unsigned int s_count;
 
@@ -50,9 +50,9 @@ static void tree_file(const char *dir, const char *name, const char *text)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = name, .joined = path);
-    char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
-                                   .length_value = CLI_UNITY_LENGTH(path), .byte = '/');
-    if (slash != NULL)
+    char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = CLI_UNITY_LENGTH(path), .byte = '/');
+    if (slash != EMBED_NULL)
     {
         slash[0] = '\0';
         TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
@@ -86,7 +86,8 @@ void tearDown(void)
 void test_tests_are_found_as_pytest_and_unittest_find_them(void)
 {
     EMBED_CALL(cli_testing_rules_text.tests_in, CliTestingRulesTextCfg, .file = "tests/test_a.py", .text = s_text,
-               .size = sizeof(s_text) - 1u, .rules_read = &s_rules, .each = found_recorded, .context = NULL);
+               .size = EMBED_SIZEOF(s_text) - 1u, .rules_read = &s_rules, .each = found_recorded,
+               .context = EMBED_NULL);
     CLI_TEST_ASSERT_TEXT(
         "tests/test_a.py::test_one|tests/test_a.py::TestThing::test_two|tests/test_a.py::Checks::test_three", s_ids,
         s_found.at);
@@ -95,7 +96,8 @@ void test_tests_are_found_as_pytest_and_unittest_find_them(void)
 void test_a_found_test_reports_the_line_of_its_name(void)
 {
     EMBED_CALL(cli_testing_rules_text.tests_in, CliTestingRulesTextCfg, .file = "tests/test_a.py", .text = s_text,
-               .size = sizeof(s_text) - 1u, .rules_read = &s_rules, .each = found_recorded, .context = NULL);
+               .size = EMBED_SIZEOF(s_text) - 1u, .rules_read = &s_rules, .each = found_recorded,
+               .context = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(13u, s_second_line);
 }
 
@@ -103,7 +105,8 @@ void test_a_trees_tests_are_found_and_its_environment_is_skipped(void)
 {
     char dir[PATH_MAX_LEN];
     tree_written(dir);
-    EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = dir, .each = found_recorded, .context = NULL);
+    EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = dir, .each = found_recorded,
+               .context = EMBED_NULL);
     CLI_TEST_ASSERT_TEXT("pkg/b_test.py::test_b|tests/test_a.py::test_a", s_ids, s_found.at);
 }
 
@@ -112,6 +115,7 @@ void test_only_the_folders_a_trees_rules_name_are_searched(void)
     char dir[PATH_MAX_LEN];
     tree_written(dir);
     tree_file(dir, "pytest.ini", "[pytest]\ntestpaths = tests\n");
-    EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = dir, .each = found_recorded, .context = NULL);
+    EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = dir, .each = found_recorded,
+               .context = EMBED_NULL);
     CLI_TEST_ASSERT_TEXT("tests/test_a.py::test_a", s_ids, s_found.at);
 }

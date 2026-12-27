@@ -149,7 +149,7 @@ typedef struct
 
 // The soft selection of the Mesh Tools of Spine. Its size is a radius in the world, 0 for none. Its feather is the
 // share of the size, from 0 to 1, where the share of a vertex goes down to 0. The first `hull` vertices stay, 0 for
-// none. Each vertex of the bits `out` stays too, NULL for none
+// none. Each vertex of the bits `out` stays too, EMBED_NULL for none
 typedef struct
 {
     float size;
@@ -242,8 +242,8 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args);
 // (edit_vertex.c)
 unsigned int reddo2d_edit_vertex_found(const Reddo2dEditCfg *args);
 // The drag of the vertices of the `slot` `slot` of `pose_read` begun into `vertex_drag`, at the place `x`, `y`. The
-// bits of `vertex_picks` name the selected vertices. Where `places_read` is not NULL, it is the origin of Rotate and
-// Scale. `soft_read` is the soft selection, NULL for none. 1, or 0 where the take refuses (edit_vertex.c)
+// bits of `vertex_picks` name the selected vertices. Where `places_read` is not EMBED_NULL, it is the origin of Rotate
+// and Scale. `soft_read` is the soft selection, EMBED_NULL for none. 1, or 0 where the take refuses (edit_vertex.c)
 int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
 // The move of `vertex_drag_read` to the place `x`, `y`, with the new vertices into `vertices_out`. The bones of
 // `pose_read` take the move back into the numbers of each vertex, and the bits of `keep` name the keys of the move.
@@ -277,9 +277,9 @@ void reddo2d_edit_vertices_deformed(const Reddo2dEditCfg *args);
 // A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
 // splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
 // its curve. A polygon takes one new vertex on its nearest edge in the same way.
-// Where `sources_out` is not NULL, it takes the place in `vertices_read` of each vertex of `vertices_out`, REDDO2D_NONE
-// for a new one. 1, or 0 where no curve or edge
-// is inside `grip` of the place, or the vertices are at their bound (edit_knot.c)
+// Where `sources_out` is not EMBED_NULL, it takes the place in `vertices_read` of each vertex of `vertices_out`,
+// REDDO2D_NONE for a new one. 1, or 0 where no curve or edge is inside `grip` of the place, or the vertices are at
+// their bound (edit_knot.c)
 int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args);
 // The vertex `vertex` of `vertices_read` deleted into `vertices_out`. A vertex of a path takes its knot and both its
 // handles with it. `sources_out` is that of a new knot. 1, or 0 where a path has two knots or a polygon
@@ -298,13 +298,13 @@ int reddo2d_edit_knot_pulled(const Reddo2dEditCfg *args);
 //
 // The lines of `vertices` give way to new lines at the place of the first of them, with the bones of `skeleton_read`.
 // An attachment with no body takes one with an `end`. A path gives its `lengths` where its block gave them or its speed
-// is not constant. The statement takes the value `value_word` for the key `key_word` where that is not NULL. 1, or 0
-// where the block has no `end` or `out` is full (edit_vertex_write.c)
+// is not constant. The statement takes the value `value_word` for the key `key_word` where that is not EMBED_NULL. 1,
+// or 0 where the block has no `end` or `out` is full (edit_vertex_write.c)
 int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args);
 // The block of the path, the `boundingbox` or the clip `attachment` of `skeleton_read` with its vertices
 // `vertices_read`, and its deform keys. The vertices before the edit are `vertices_from_read`. Each vertex keeps its
 // offsets in a key, and `sources_read` gives its place before the edit. A new vertex has no offset, as in Spine. Where
-// `sources_read` is NULL, all the vertices are new and the keys go. `pose_read` is the setup pose.
+// `sources_read` is EMBED_NULL, all the vertices are new and the keys go. `pose_read` is the setup pose.
 //
 // The change goes onto `out` as one run of the text, with its lines into `places_out` as skin_duplicated gives them.
 // The line of the attachment in the new text goes into `lines_out`. `key_word` and `value_word` are those of
@@ -315,8 +315,8 @@ int reddo2d_edit_vertices_carried(const Reddo2dEditCfg *args);
 // attachment or `out` is full (edit_keyed.c)
 int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args);
 // The statement of a bone, a `slot` or a constraint, the `length` bytes at `text`, onto `out` with the value
-// `value_word` for the key `key_word`. A key that the statement leaves out goes at its end. A `value_word` of NULL
-// takes the key and its value out. 1, or 0 where the text has no chain or `out` is full (edit_keyed.c)
+// `value_word` for the key `key_word`. A key that the statement leaves out goes at its end. A `value_word` of
+// EMBED_NULL takes the key and its value out. 1, or 0 where the text has no chain or `out` is full (edit_keyed.c)
 int reddo2d_edit_keyed(const Reddo2dEditCfg *args);
 // Add to Skin of Spine. The skin statement, the `length` bytes at `text`, goes onto `out` with the chain `value_word`
 // at the end of its list `key_word`: `bones`, `ik`, `transform`, `path` or `physics`. 1, or 0 where the text is no
@@ -422,7 +422,7 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
 // The `count` attachments of `items_read` take their own change first, in the order of the table. An attachment with
 // vertices moves them, and a mesh takes the rotation and the scale in its statement too.
 //
-// Where `bones` is not NULL, it has the bone that each `slot` has in the first pose. An attachment then goes from
+// Where `bones` is not EMBED_NULL, it has the bone that each `slot` has in the first pose. An attachment then goes from
 // that bone to the bone of its `slot` in the second pose. An attachment that stays on a bone with no change keeps its
 // statement then.
 //
@@ -501,16 +501,16 @@ unsigned int reddo2d_edit_bone_followed(const Reddo2dEditCfg *args);
 // `transform_out`. 1, or 0 where an axis has no length (edit_bone.c)
 int reddo2d_edit_bone_axed(const Reddo2dEditCfg *args);
 // The statements of the bones of `skeleton_read` whose bits are in `vertex_picks` onto `out`, each with a new value for
-// the key `key_word`. The value of the bone at the place `n` is the word `n` of `words_read`, NULL to take the key
-// out. The run and `places_out` are those of `reddo2d_edit_bone_written`. 1, or 0 with no bone named or a full `out`
-// (edit_bone.c)
+// the key `key_word`. The value of the bone at the place `n` is the word `n` of `words_read`, EMBED_NULL to take the
+// key out. The run and `places_out` are those of `reddo2d_edit_bone_written`. 1, or 0 with no bone named or a full
+// `out` (edit_bone.c)
 int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args);
 // The checks of Inherit of Spine, bits of REDDO2D_EDIT_*, for the code `options` of `inherit` (edit_bone.c)
 unsigned int reddo2d_edit_bone_checks(const Reddo2dEditCfg *args);
 // The code of `inherit` for the checks `options`. Reflection can be off only while Rotation is on and Scale is off
 // (edit_bone.c)
 unsigned int reddo2d_edit_bone_coded(const Reddo2dEditCfg *args);
-// the word of `inherit` for the checks `options`, NULL for its default (edit_bone.c)
+// the word of `inherit` for the checks `options`, EMBED_NULL for its default (edit_bone.c)
 const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args);
 // The statements of the bones of `pose_read` that `changed_read` names onto `out`, each with its values of the pose. It
 // is one run of the `length` bytes at `text`, from the first of them to the last. The first line goes into
@@ -726,8 +726,8 @@ EMBED_TABLE_STORAGE Reddo2dEditAnimationNs reddo2d_edit_animation EMBED_UNUSED =
 
 // The sequence `sequence_read` given to the attachment `attachment` of `skeleton_read`, a region with no shapes, a
 // mesh or a linked mesh. A count of 0 takes the sequence out, and each of its keys goes too. `value_word` is the new
-// path, and NULL keeps the path. The `length` bytes at `text` are the text of the skeleton, and the cells come from
-// `owner`.
+// path, and EMBED_NULL keeps the path. The `length` bytes at `text` are the text of the skeleton, and the cells come
+// from `owner`.
 //
 // The change goes onto `out` as one run of the text. The first line goes into `places_out`, and then the line after
 // the last, 0 for the end of the text. 1, or 0 where the attachment takes no such sequence or a room is full

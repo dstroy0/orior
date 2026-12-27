@@ -14,7 +14,7 @@
 
 int tables_text_taken(TablesText *text, embed_word room)
 {
-    if (text->bytes != NULL)
+    if (text->bytes != EMBED_NULL)
     {
         return 0;
     }
@@ -24,8 +24,8 @@ int tables_text_taken(TablesText *text, embed_word room)
     }
     // the caller reads the text after the call that fills it returns, and frees it: a cell of the persistent tier
     text->bytes = (unsigned char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    text->room = (text->bytes != NULL) ? room : 0u;
-    return text->bytes != NULL;
+    text->room = (text->bytes != EMBED_NULL) ? room : 0u;
+    return text->bytes != EMBED_NULL;
 }
 
 int tables_text_added(TablesText *text, const void *bytes, embed_word count)
@@ -45,7 +45,7 @@ int tables_text_added(TablesText *text, const void *bytes, embed_word count)
 void tables_text_freed(TablesText *text)
 {
     platform_cell_released(text->bytes, platform_place_g_program_owner);
-    text->bytes = NULL;
+    text->bytes = EMBED_NULL;
     text->length = 0u;
     text->room = 0u;
 }
@@ -61,10 +61,10 @@ int tables_record_read(const unsigned char *bytes, embed_word size, embed_word *
     }
     // the line up to its end, or up to the room of the copy
     const embed_word left = size - (place + 1u);
-    const embed_word reach = (left < (sizeof(line) - 1u)) ? left : (sizeof(line) - 1u);
+    const embed_word reach = (left < (EMBED_SIZEOF(line) - 1u)) ? left : (EMBED_SIZEOF(line) - 1u);
     const unsigned char *const newline = (const unsigned char *)EMBED_CALL(
         memor.chr, MemoriaCfg, .src = bytes + place + 1u, .bytes = reach, .val = '\n');
-    const embed_word length = (newline != NULL) ? (embed_word)(newline - (bytes + place + 1u)) : reach;
+    const embed_word length = (newline != EMBED_NULL) ? (embed_word)(newline - (bytes + place + 1u)) : reach;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + place + 1u, .bytes = length);
     line[length] = '\0';
     unsigned long long to = 0ULL;
@@ -237,9 +237,9 @@ static int tables_latencies_head(const TablesRecord *record)
     // Explicit cast reads the copied bytes as text
     const embed_word lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)record->bytes,
                                        .cap = record->size, .other = "\n ");
-    return (record->from != record->to) && (record->size - lead >= sizeof(s_latencies_head) - 1u) &&
+    return (record->from != record->to) && (record->size - lead >= EMBED_SIZEOF(s_latencies_head) - 1u) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record->bytes + lead, .other = s_latencies_head,
-                       .bytes = sizeof(s_latencies_head) - 1u) == 0);
+                       .bytes = EMBED_SIZEOF(s_latencies_head) - 1u) == 0);
 }
 
 // the bytes of the copies out of the latencies' buffer in the capture, from the first that begins with its head

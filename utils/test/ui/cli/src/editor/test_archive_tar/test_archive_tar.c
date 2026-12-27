@@ -29,7 +29,7 @@ static unsigned char s_back[1u << 20u];
 static void text_of_words(void)
 {
     static const char s_words[] = "impero reads archives ";
-    for (unsigned int at = 0u; at < sizeof(s_text); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_text); at += 1u)
     {
         // a character of the words, its low bit turned at every 251st
         s_text[at] = (unsigned char)(s_words[(at * 7u) % 21u] ^ (((at % 251u) == 0u) ? 1 : 0));
@@ -48,13 +48,15 @@ void tearDown(void)
 void test_gzip_and_gunzip_restore_every_byte(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long back = 0ULL;
     text_of_words();
-    const unsigned long long zipped = EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = s_text,
-                                                 .size = sizeof(s_text), .out = s_packed, .capacity = sizeof(s_packed));
+    const unsigned long long zipped =
+        EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = s_text, .size = EMBED_SIZEOF(s_text),
+                   .out = s_packed, .capacity = EMBED_SIZEOF(s_packed));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_archive_bytes.gunzip, CliArchiveBytesCfg, .bytes = s_packed, .size = zipped,
-                                .out = s_back, .capacity = sizeof(s_back), .out_size = &back, .err_msg = &err_msg));
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_text), back);
-    TEST_ASSERT_EQUAL_MEMORY(s_text, s_back, sizeof(s_text));
+                                .out = s_back, .capacity = EMBED_SIZEOF(s_back), .out_size = &back,
+                                .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_text), back);
+    TEST_ASSERT_EQUAL_MEMORY(s_text, s_back, EMBED_SIZEOF(s_text));
 }

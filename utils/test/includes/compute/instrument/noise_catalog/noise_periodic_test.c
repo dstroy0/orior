@@ -83,7 +83,7 @@ int program_main(int count, char **arguments)
                         .rows = NOISE_PERIODIC_TEST_ROWS,
                         .columns = NOISE_PERIODIC_TEST_COLUMNS};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0u);
 
     noise_periodic_filled(samples, 1000u, 0);
     noise_periodic_check(noise_profile_read(&field, NOISE_AXIS_COLUMN, NOISE_PERIODIC_TEST_PERIOD, profile,
@@ -92,7 +92,7 @@ int program_main(int count, char **arguments)
                          "the profile of the field with no draw is the level plus the planted profile");
 
     noise_periodic_filled(samples, 1000u, 1);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = source, .src = samples, .bytes = sizeof(samples));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = source, .src = samples, .bytes = EMBED_SIZEOF(samples));
     unsigned long long periods[2] = {0ULL, 0ULL};
     noise_periodic_check(noise_periods_read(&field, periods, &error) && (periods[1] == NOISE_PERIODIC_TEST_PERIOD),
                          "the period of the columns is 12");
@@ -120,7 +120,7 @@ int program_main(int count, char **arguments)
                          "the strip of the shifted term leaves the draws, from 0, with no wrap");
     ok = ok && noise_term_restored(&field, &term);
     noise_periodic_check(
-        ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = samples, .other = source, .bytes = sizeof(samples)) == 0),
+        ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = samples, .other = source, .bytes = EMBED_SIZEOF(samples)) == 0),
         "the restore gives every sample back");
 
     noise_periodic_check(!noise_profile_read(&field, NOISE_AXIS_FRAME, 4ULL, profile, platform_place_g_program_owner),

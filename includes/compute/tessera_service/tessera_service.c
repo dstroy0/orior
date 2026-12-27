@@ -77,20 +77,20 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
 {
     // the words said first, as a shell would read them
     char said[PATH_MAX_LEN];
-    VerbaLinea words = {said, sizeof(said), 0ULL};
+    VerbaLinea words = {said, EMBED_SIZEOF(said), 0ULL};
     mmgr_line_put(&words, "  $");
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_ch(&words, ' ');
         mmgr_line_put(&words, args->words[at]);
     }
-    if ((args->out == NULL) && (mmgr_line_finish(&words) != 0ULL))
+    if ((args->out == EMBED_NULL) && (mmgr_line_finish(&words) != 0ULL))
     {
         args->job->say(args->job->context, said);
     }
     PlatformProgram child;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = args->words,
-                    .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                                .out = args->job->err_msg,
@@ -107,13 +107,14 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
     char piece[4096];
     for (;;)
     {
-        const unsigned long long got = EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx,
-                                                  .process = &child, .piece = piece, .capacity_u64 = sizeof(piece));
+        const unsigned long long got =
+            EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &child,
+                       .piece = piece, .capacity_u64 = EMBED_SIZEOF(piece));
         if (got == 0ULL)
         {
             break;
         }
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             // the output keeps what fits before its terminator, and drops the rest
             const unsigned long long room = (written < args->capacity) ? (args->capacity - written - 1ULL) : 0ULL;
@@ -124,25 +125,25 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
         }
         for (unsigned long long at = 0ULL; at < got;)
         {
-            const char *const newline = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &piece[at],
-                                                                 .bytes = (embed_word)(got - at), .val = (uint8_t)'\n');
+            const char *const newline = (const char *)EMBED_CALL(
+                memor.chr, MemoriaCfg, .src = &piece[at], .bytes = (embed_word)(got - at), .val = (embed_u8)'\n');
             // the cast measures a newline that the piece holds at or after `at`
-            const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - piece) : got;
+            const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - piece) : got;
             // a full line goes to the account before it takes the next byte
             while (at < end)
             {
-                if (held == (sizeof(line) - 1u))
+                if (held == (EMBED_SIZEOF(line) - 1u))
                 {
                     tessera_service_printed(args->job, line, held);
                     held = 0ULL;
                 }
-                const unsigned long long room = (sizeof(line) - 1u) - held;
+                const unsigned long long room = (EMBED_SIZEOF(line) - 1u) - held;
                 const unsigned long long taken = ((end - at) < room) ? (end - at) : room;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line[held], .src = &piece[at], .bytes = (embed_word)taken);
                 held += taken;
                 at += taken;
             }
-            if (newline != NULL)
+            if (newline != EMBED_NULL)
             {
                 tessera_service_printed(args->job, line, held);
                 held = 0ULL;
@@ -154,7 +155,7 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
     {
         tessera_service_printed(args->job, line, held);
     }
-    if (args->out != NULL)
+    if (args->out != EMBED_NULL)
     {
         args->out[written] = '\0';
     }
@@ -175,7 +176,7 @@ static int tessera_service_built(const TesseraServiceCfg *args)
         return 0;
     }
     args->say(args->context, command_line_message("tessera-service.building"));
-    const char *const words[3] = {bash, script, NULL};
+    const char *const words[3] = {bash, script, EMBED_NULL};
     if (EMBED_CALL(tessera_service_ran, TesseraServiceRunCfg, .job = args, .words = words) != 0LL)
     {
         mmgr_line_put(args->err_msg, command_line_message("tessera-service.daemon-s-build-failed"));
@@ -189,15 +190,15 @@ static void tessera_service_account_said(const TesseraServiceCfg *args, const ch
 {
     // Explicit cast reads the account's bytes as its text
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_tessera_service_account.text,
-                                                         sizeof(s_tessera_service_account.text) - 1u);
-    if (size >= sizeof(s_tessera_service_account.text))
+                                                         EMBED_SIZEOF(s_tessera_service_account.text) - 1u);
+    if (size >= EMBED_SIZEOF(s_tessera_service_account.text))
     {
         return;
     }
     char *const text = s_tessera_service_account.text;
     unsigned long long start = 0ULL;
     const char *end = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '\n'});
-    while (end != NULL)
+    while (end != EMBED_NULL)
     {
         // a line end that chr finds lies inside the account
         const unsigned long long at = (unsigned long long)(end - text);
@@ -218,17 +219,17 @@ static int tessera_service_raised_run(const TesseraServiceCfg *args)
     char folder[PATH_MAX_LEN];
     char account[PATH_MAX_LEN];
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = base);
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&folder_line, base);
     mmgr_line_put(&folder_line, "/orior-raised");
-    VerbaLinea account_line = {account, sizeof(account), 0ULL};
+    VerbaLinea account_line = {account, EMBED_SIZEOF(account), 0ULL};
     mmgr_line_put(&account_line, (mmgr_line_finish(&folder_line) != 0ULL) ? folder : "");
     mmgr_line_put(&account_line, "/tessera-");
     mmgr_line_decimal(&account_line, process_own(), 0u);
     mmgr_line_put(&account_line, ".txt");
     if ((mmgr_line_finish(&account_line) == 0ULL) ||
         !EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)) ||
+                    .capacity_bytes = EMBED_SIZEOF(program)) ||
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) ||
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = account, .bytes = "",
                     .size = 0ULL))
@@ -241,7 +242,7 @@ static int tessera_service_raised_run(const TesseraServiceCfg *args)
     {
         args->say(args->context, command_line_message("tessera-service.draining"));
     }
-    const char *const words[6] = {program, "tessera-raised", args->job, args->root, account, NULL};
+    const char *const words[6] = {program, "tessera-raised", args->job, args->root, account, EMBED_NULL};
     long long code = 1LL;
     const int ran = raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg});
     if (ran)
@@ -301,7 +302,7 @@ int tessera_service_asked(const TesseraServiceCfg *args)
 static void tessera_service_account_line(void *context, const char *text)
 {
     (void)context;
-    VerbaLinea line = {s_tessera_service_account.text, sizeof(s_tessera_service_account.text),
+    VerbaLinea line = {s_tessera_service_account.text, EMBED_SIZEOF(s_tessera_service_account.text),
                        s_tessera_service_account.used};
     mmgr_line_put(&line, text);
     mmgr_line_ch(&line, '\n');
@@ -319,11 +320,14 @@ int tessera_service_program(const char *const *words, unsigned int count)
 {
     (void)count;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_tessera_service_account.path = words[3];
     s_tessera_service_account.used = 0ULL;
-    const TesseraServiceCfg job = {
-        .job = words[1], .root = words[2], .say = tessera_service_account_line, .context = NULL, .err_msg = &err_msg};
+    const TesseraServiceCfg job = {.job = words[1],
+                                   .root = words[2],
+                                   .say = tessera_service_account_line,
+                                   .context = EMBED_NULL,
+                                   .err_msg = &err_msg};
     const int done = tessera_service_known(words[1]) && tessera_service_raised(&job);
     if (!done)
     {
@@ -345,7 +349,7 @@ int tessera_service_program(const char *const *words, unsigned int count)
                                                    .count = 1u});
             (void)mmgr_line_finish(&err_msg);
         }
-        tessera_service_account_line(NULL, why);
+        tessera_service_account_line(EMBED_NULL, why);
     }
     return done ? 0 : 1;
 }

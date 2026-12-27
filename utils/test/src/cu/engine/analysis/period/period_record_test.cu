@@ -46,9 +46,10 @@ static const RecordShape s_record_timed = {{RECORD_TEST_TIMED_Z, RECORD_TEST_TIM
 // the request of a shape for a count, which names its extent alone
 static void record_shape_request(const RecordShape *shape, PeriodRequest *request)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     request->rank = 3u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->extent, .src = shape->extent, .bytes = sizeof(shape->extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->extent, .src = shape->extent,
+               .bytes = EMBED_SIZEOF(shape->extent));
 }
 
 // The most voxels and agreement entries of the shapes and the timed lattice, which the test reserves once after its
@@ -88,7 +89,7 @@ static unsigned long long record_declared(void)
         const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
         record_shape_request(shape, &request);
         const unsigned long long record = period_record_bytes(&request, voxels_most);
-        const unsigned long long held = platform_cell_bytes(voxels * sizeof(unsigned short)) + kernel + record;
+        const unsigned long long held = platform_cell_bytes(voxels * EMBED_SIZEOF(unsigned short)) + kernel + record;
         counted = record != 0ULL;
         most = (held > most) ? held : most;
     }
@@ -165,13 +166,13 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
     const unsigned long long stride = lattice->stride[axis];
     const unsigned long long lines = voxels / extent;
     unsigned short *const shuffled = (unsigned short *)platform_cell_taken(
-        (embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    RefKeyed *const keyed = (RefKeyed *)platform_cell_taken((embed_word)extent * sizeof(RefKeyed),
+        (embed_word)voxels * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    RefKeyed *const keyed = (RefKeyed *)platform_cell_taken((embed_word)extent * EMBED_SIZEOF(RefKeyed),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const same =
-        (unsigned long long *)platform_cell_cleared((embed_word)(extent / 2ULL) + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)(extent / 2ULL) + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((shuffled == NULL) || (keyed == NULL) || (same == NULL))
+    if ((shuffled == EMBED_NULL) || (keyed == EMBED_NULL) || (same == EMBED_NULL))
     {
         platform_cell_released(shuffled, platform_place_g_program_owner);
         platform_cell_released(keyed, platform_place_g_program_owner);
@@ -193,15 +194,15 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
         {
             // the sort of MMgr, a merge through a temporary cell of every element
             void *const sort_scratch =
-                platform_cell_taken((unsigned long long)((embed_word)extent) * (sizeof(RefKeyed)),
+                platform_cell_taken((unsigned long long)((embed_word)extent) * (EMBED_SIZEOF(RefKeyed)),
                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keyed, .bytes = sizeof(RefKeyed), .scratch = sort_scratch,
-                             .count = (embed_word)extent, .order = ref_keyed_order);
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keyed, .bytes = EMBED_SIZEOF(RefKeyed),
+                             .scratch = sort_scratch, .count = (embed_word)extent, .order = ref_keyed_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
         for (unsigned long long at = 0ULL; at < extent; at += 1ULL)
@@ -242,7 +243,7 @@ static void record_fill(const RecordShape *shape, unsigned short *lanes)
 static void record_request(PeriodRequest *request, const unsigned short *device_lanes, const RecordShape *shape,
                            const EngineSignum *content, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     request->lanes = device_lanes;
     request->rank = 3u;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
@@ -264,18 +265,18 @@ static void record_shape(SimResults *results, const RecordShape *shape)
 {
     const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    int ok = (lanes != NULL) &&
+        (embed_word)voxels * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *device_lanes = EMBED_NULL;
+    int ok = (lanes != EMBED_NULL) &&
              sim_status_check(results,
-                              !platform_device_room_taken(voxels * sizeof(unsigned short),
+                              !platform_device_room_taken(voxels * EMBED_SIZEOF(unsigned short),
                                                           platform_place_g_program_owner, 1, (void **)&device_lanes),
                               "the shape's lanes are allocated on the device");
     if (ok != 0)
     {
         record_fill(shape, lanes);
         ok = sim_status_check(results,
-                              !platform_device_crossed_into(device_lanes, lanes, voxels * sizeof(unsigned short)),
+                              !platform_device_crossed_into(device_lanes, lanes, voxels * EMBED_SIZEOF(unsigned short)),
                               "the shape's lanes are copied to the device");
     }
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
@@ -285,15 +286,15 @@ static void record_shape(SimResults *results, const RecordShape *shape)
     unsigned long long *const record_agreement = (unsigned long long *)platform_cell_cleared(
         (embed_word)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin record_band[RECORD_TEST_DRAWS * 3ULL];
-    ok = ok && (kernel_agreement != NULL) && (record_agreement != NULL);
+    ok = ok && (kernel_agreement != EMBED_NULL) && (record_agreement != EMBED_NULL);
     char what[256];
     const PeriodMargin top[3] = {{0ULL, 1ULL}, {0ULL, 1ULL}, {0ULL, 1ULL}};
     if (ok != 0)
     {
         EngineError kernel_error;
         EngineError record_error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel_error, .bytes = sizeof(kernel_error), .val = 0);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &record_error, .bytes = sizeof(record_error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel_error, .bytes = EMBED_SIZEOF(kernel_error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &record_error, .bytes = EMBED_SIZEOF(record_error), .val = 0);
         PeriodMeasurement kernel_measurement;
         PeriodMeasurement record_measurement;
         PeriodRequest request;
@@ -310,7 +311,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         request.measurement = &record_measurement;
         const int record_read = period_record_read(&request) == 0L;
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
             mmgr_line_put(&buffer_line, " x ");
             mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -321,7 +322,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         }
         sim_check(results, kernel_read && record_read, what);
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
             mmgr_line_put(&buffer_line, " x ");
             mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -333,10 +334,10 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         sim_check(results,
                   kernel_read && record_read &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kernel_agreement, .other = record_agreement,
-                                  .bytes = (embed_word)entries * sizeof(unsigned long long)) == 0),
+                                  .bytes = (embed_word)entries * EMBED_SIZEOF(unsigned long long)) == 0),
                   what);
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
             mmgr_line_put(&buffer_line, " x ");
             mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -348,12 +349,12 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         sim_check(results,
                   kernel_read && record_read &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &kernel_measurement, .other = &record_measurement,
-                                  .bytes = sizeof(PeriodMeasurement)) == 0),
+                                  .bytes = EMBED_SIZEOF(PeriodMeasurement)) == 0),
                   what);
         if ((kernel_read != 0) && (record_read != 0) && (shape->planted_period != 0ULL))
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
                 mmgr_line_put(&buffer_line, " x ");
                 mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -372,7 +373,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
     if (ok != 0)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         PeriodMeasurement measurement;
         PeriodRequest request;
         record_request(&request, device_lanes, shape, &content, &error);
@@ -382,7 +383,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         request.measurement = &measurement;
         const int read = period_record_read(&request) == 0L;
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
             mmgr_line_put(&buffer_line, " x ");
             mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -426,15 +427,15 @@ static void record_shape(SimResults *results, const RecordShape *shape)
             PeriodMargin *const drawn_axis = &drawn_band[axis * RECORD_TEST_DRAWS];
             {
                 // the sort of MMgr, a merge through a temporary cell of every element
-                void *const sort_scratch =
-                    platform_cell_taken((unsigned long long)((embed_word)drawn_counts[axis]) * (sizeof(PeriodMargin)),
-                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-                if (sort_scratch == NULL)
+                void *const sort_scratch = platform_cell_taken((unsigned long long)((embed_word)drawn_counts[axis]) *
+                                                                   (EMBED_SIZEOF(PeriodMargin)),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                if (sort_scratch == EMBED_NULL)
                 {
                     platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                     platform_process_ended(1);
                 }
-                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = drawn_axis, .bytes = sizeof(PeriodMargin),
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = drawn_axis, .bytes = EMBED_SIZEOF(PeriodMargin),
                                  .scratch = sort_scratch, .count = (embed_word)drawn_counts[axis],
                                  .order = period_margin_compare);
                 platform_cell_released(sort_scratch, platform_place_g_program_owner);
@@ -442,10 +443,10 @@ static void record_shape(SimResults *results, const RecordShape *shape)
             band_same =
                 (measurement.axis[axis].band_count == drawn_counts[axis]) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = drawn_axis, .other = &record_band[axis * RECORD_TEST_DRAWS],
-                            .bytes = (embed_word)drawn_counts[axis] * sizeof(PeriodMargin)) == 0);
+                            .bytes = (embed_word)drawn_counts[axis] * EMBED_SIZEOF(PeriodMargin)) == 0);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
             mmgr_line_put(&buffer_line, " x ");
             mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -456,7 +457,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         }
         sim_check(results, drawn_same, what);
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
             mmgr_line_put(&buffer_line, " x ");
             mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
@@ -479,18 +480,18 @@ static void record_timed(SimResults *results)
     const RecordShape shape = s_record_timed;
     const unsigned long long voxels = shape.extent[0] * shape.extent[1] * shape.extent[2];
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    int ok = (lanes != NULL) &&
+        (embed_word)voxels * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *device_lanes = EMBED_NULL;
+    int ok = (lanes != EMBED_NULL) &&
              sim_status_check(results,
-                              !platform_device_room_taken(voxels * sizeof(unsigned short),
+                              !platform_device_room_taken(voxels * EMBED_SIZEOF(unsigned short),
                                                           platform_place_g_program_owner, 1, (void **)&device_lanes),
                               "the timed lattice is allocated on the device");
     if (ok != 0)
     {
         record_fill(&shape, lanes);
         ok = sim_status_check(results,
-                              !platform_device_crossed_into(device_lanes, lanes, voxels * sizeof(unsigned short)),
+                              !platform_device_crossed_into(device_lanes, lanes, voxels * EMBED_SIZEOF(unsigned short)),
                               "the timed lattice is copied to the device");
     }
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
@@ -500,7 +501,7 @@ static void record_timed(SimResults *results)
     for (unsigned int route = 0u; (ok != 0) && (route < 4u); route += 1u)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         PeriodMeasurement measurement;
         PeriodMargin heights[3];
         PeriodRequest request;
@@ -546,7 +547,7 @@ int program_main(int count, char **arguments)
         unsigned long long entries_most = 0ULL;
         record_most(&voxels_most, &entries_most);
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         ok = period_reserve(voxels_most, entries_most, &error) && period_record_reserve(voxels_most, &error);
         sim_check(&results, ok, "the test reserves the cells of both periods once, at its most voxels");
     }
@@ -559,10 +560,10 @@ int program_main(int count, char **arguments)
     if (ok != 0)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         PeriodMeasurement measurement;
         PeriodRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.lanes = (const unsigned short *)&error;
         request.rank = 2u;
         request.extent[0] = 2ULL;

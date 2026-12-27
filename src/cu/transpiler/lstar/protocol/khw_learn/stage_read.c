@@ -37,7 +37,7 @@ int khw_turns_read(const KhwStaged *stage, const RunQuestion *questions, int rea
         return 0;
     }
     int turned[KHW_TURN_LAST + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = EMBED_SIZEOF(turned), .val = 0);
     for (unsigned int run = 0u; (stage->turning != 0u) && (form->phase == KHW_PHASE_TURNED) && (run < form->runs);
          run += 1u)
     {
@@ -121,7 +121,7 @@ int khw_guarded_settled(const RunQuestion *question, unsigned long long low, uns
                         unsigned int *found)
 {
     KhwAnswered guarded;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &guarded, .bytes = sizeof(guarded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &guarded, .bytes = EMBED_SIZEOF(guarded), .val = 0);
     guarded.low = low;
     guarded.high = high;
     const int guarded_answered = khw_relation_of(question, &guarded, 1);
@@ -144,7 +144,6 @@ int khw_free_apart(const RunQuestion *question, const KhwAnswered *form)
         return 0;
     }
     KhwAnswered loaded;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &loaded, .bytes = sizeof(loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &loaded, .bytes = EMBED_SIZEOF(loaded), .val = 0);
     return !khw_relation_of(question, &loaded, 1) || !khw_answers_alike(form, &loaded);
 }
-

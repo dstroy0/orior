@@ -135,18 +135,18 @@ int raster_init(const RasterWidthXCfg *args)
 {
     unsigned int width = args->width;
     unsigned int height = args->height;
-    const unsigned long long bytes = (unsigned long long)width * height * sizeof(Color);
+    const unsigned long long bytes = (unsigned long long)width * height * EMBED_SIZEOF(Color);
     args->raster->width = width;
     args->raster->height = height;
-    args->raster->pages = NULL;
+    args->raster->pages = EMBED_NULL;
     args->raster->pages_bytes = 0ULL;
     args->raster->positioned = 0ULL;
     // an empty clip lets every write reach the whole raster
     args->raster->clip = (Rect){0, 0, 0, 0};
     args->raster->pixels = args->pixels;
-    if ((bytes == 0ULL) || (args->raster->pixels == NULL))
+    if ((bytes == 0ULL) || (args->raster->pixels == EMBED_NULL))
     {
-        args->raster->pixels = NULL;
+        args->raster->pixels = EMBED_NULL;
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = args->raster->pixels, .val = 0, .bytes = bytes});
@@ -467,7 +467,7 @@ EMBED_INLINE Color raster_under_at(const RasterRasterCtx *args)
 {
     int x = args->x;
     int y = args->y;
-    if ((args->background_fill.raster == NULL) || (args->background_fill.raster->pixels == NULL) ||
+    if ((args->background_fill.raster == EMBED_NULL) || (args->background_fill.raster->pixels == EMBED_NULL) ||
         !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                     .rect = EMBED_CALL(raster_rect, RasterRasterCtx, .raster_read = args->background_fill.raster),
                     .x = x, .y = y))
@@ -484,7 +484,7 @@ EMBED_INLINE Color raster_under_at(const RasterRasterCtx *args)
 // color. It is a rounded share of a byte
 EMBED_INLINE unsigned int raster_grain_at(const RasterRasterCtx *args)
 {
-    if ((args->background_fill.grain == NULL) || (args->background_fill.tile == 0u))
+    if ((args->background_fill.grain == EMBED_NULL) || (args->background_fill.tile == 0u))
     {
         return 0u;
     }
@@ -1296,7 +1296,7 @@ unsigned int raster_row_cover(const RasterWidthCfg *args)
     *x = first;
     // the count of pixels is not negative, because past is past first
     const unsigned int count = (unsigned int)(end - first);
-    if (args->out == NULL)
+    if (args->out == EMBED_NULL)
     {
         return count;
     }

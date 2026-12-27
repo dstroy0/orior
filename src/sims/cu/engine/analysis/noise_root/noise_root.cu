@@ -67,38 +67,38 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
                       EngineError *error)
 {
     const unsigned long long lanes = extent[0] * extent[1] * extent[2] * extent[3];
-    int *device_values = NULL;
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    int *device_values = EMBED_NULL;
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     unsigned int floors = 0u;
-    int *const host_coefficients = (int *)platform_cell_taken((embed_word)lanes * sizeof(int),
+    int *const host_coefficients = (int *)platform_cell_taken((embed_word)lanes * EMBED_SIZEOF(int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (host_coefficients != NULL) &&
-             (platform_device_room_taken((embed_word)lanes * sizeof(int), platform_place_g_program_owner, 1,
+    int ok = (host_coefficients != EMBED_NULL) &&
+             (platform_device_room_taken((embed_word)lanes * EMBED_SIZEOF(int), platform_place_g_program_owner, 1,
                                          (void **)&device_values)) &&
-             (platform_device_crossed_into(device_values, values, (embed_word)lanes * sizeof(int)));
+             (platform_device_crossed_into(device_values, values, (embed_word)lanes * EMBED_SIZEOF(int)));
     if (ok)
     {
         TowerLiftRequest lift;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
         lift.device_values = device_values;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = EMBED_SIZEOF(lift.extent));
         lift.coefficients = &coefficients;
         lift.scratch = &scratch;
         lift.floors = &floors;
         lift.error = error;
         ok = tower_lift(&lift) == 0L;
     }
-    ok = ok && platform_device_crossed_out(host_coefficients, coefficients, (embed_word)lanes * sizeof(int));
+    ok = ok && platform_device_crossed_out(host_coefficients, coefficients, (embed_word)lanes * EMBED_SIZEOF(int));
     if (ok)
     {
         unsigned long long chunks = 0ULL;
-        const unsigned long long *offsets = NULL;
-        const unsigned int *stream = NULL;
+        const unsigned long long *offsets = EMBED_NULL;
+        const unsigned int *stream = EMBED_NULL;
         CompressionContextEncodeRequest code;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
         code.coefficients = host_coefficients;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = EMBED_SIZEOF(code.extent));
         code.chunks = &chunks;
         code.bits = bits;
         code.offsets = &offsets;
@@ -107,7 +107,7 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         code.planes = 1u;
         // the sim keeps the bits alone, and so the stream's cells go back at once
         CompressionCells cells;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
         code.cells = &cells;
         ok = compression_context_encode(&code) == 0L;
         compression_cells_release(&cells);
@@ -119,7 +119,7 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
 
 static void root_camera(SimCamera *camera, unsigned int planted, unsigned long long square)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = sizeof(*camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = EMBED_SIZEOF(*camera), .val = 0);
     camera->key = ROOT_KEY;
     camera->offset = ROOT_OFFSET;
     camera->gain = 1ULL;
@@ -208,7 +208,7 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     const unsigned long long count = ROOT_FRAMES * ROOT_DEPTH * ROOT_HEIGHT * ROOT_WIDTH;
-    const unsigned long long lane_bytes = count * sizeof(unsigned short);
+    const unsigned long long lane_bytes = count * EMBED_SIZEOF(unsigned short);
     unsigned long long box[4];
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
@@ -216,7 +216,7 @@ int program_main(int argc, char **argv)
     }
     const unsigned long long voxels = box[0] * box[1] * box[2] * box[3];
     SimBody body;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &body, .bytes = sizeof(body), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &body, .bytes = EMBED_SIZEOF(body), .val = 0);
     body.center[0] = 8LL;
     body.center[1] = 32LL;
     body.center[2] = 32LL;
@@ -227,7 +227,7 @@ int program_main(int argc, char **argv)
     body.ended = ROOT_FRAMES;
     body.parent = -1LL;
     SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = EMBED_SIZEOF(scene), .val = 0);
     scene.frames = ROOT_FRAMES;
     scene.extent[0] = ROOT_DEPTH;
     scene.extent[1] = ROOT_HEIGHT;
@@ -238,30 +238,31 @@ int program_main(int argc, char **argv)
     // The scene's lanes and the tower's pool for the box, the largest lattice that the tower lifts. Beside them goes a
     // render, or a priced lattice's copy. The crystal's code takes no room of the device
     const unsigned long long render = sim_render_bytes(&scene, 0);
-    const unsigned long long priced = platform_cell_bytes(voxels * sizeof(int));
+    const unsigned long long priced = platform_cell_bytes(voxels * EMBED_SIZEOF(int));
     const unsigned long long declared =
         platform_cell_bytes(lane_bytes) + tower_reserve_bytes(voxels) + ((render > priced) ? render : priced);
-    int ok = sim_job_submit(&results, "noise_root", 0, NULL, declared);
+    int ok = sim_job_submit(&results, "noise_root", 0, EMBED_NULL, declared);
     if (ok != 0)
     {
         EngineError reserve_error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
         ok = tower_reserve(voxels, 0u, &reserve_error);
         sim_check(&results, ok, "the tower's pool is reserved once, for the box");
     }
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
         (embed_word)lane_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int *const values =
-        (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)),
+        (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * EMBED_SIZEOF(int)),
                                    (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int *const residual = (int *)platform_cell_taken((embed_word)voxels * sizeof(int), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY);
-    int *const pattern = (int *)platform_cell_taken((embed_word)voxels * sizeof(int), platform_place_g_program_owner,
-                                                    PLATFORM_TIER_TEMPORARY);
-    int *const returned = (int *)platform_cell_taken((embed_word)voxels * sizeof(int), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    ok = ok && (lanes != NULL) && (values != NULL) && (residual != NULL) && (pattern != NULL) && (returned != NULL) &&
+    int *const residual = (int *)platform_cell_taken((embed_word)voxels * EMBED_SIZEOF(int),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const pattern = (int *)platform_cell_taken((embed_word)voxels * EMBED_SIZEOF(int),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const returned = (int *)platform_cell_taken((embed_word)voxels * EMBED_SIZEOF(int),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *device_lanes = EMBED_NULL;
+    ok = ok && (lanes != EMBED_NULL) && (values != EMBED_NULL) && (residual != EMBED_NULL) && (pattern != EMBED_NULL) &&
+         (returned != EMBED_NULL) &&
          sim_status_check(&results,
                           !platform_device_room_taken((embed_word)lane_bytes, platform_place_g_program_owner, 1,
                                                       (void **)&device_lanes),
@@ -287,7 +288,7 @@ int program_main(int argc, char **argv)
         SimCamera camera;
         root_camera(&camera, planted, square);
         unsigned long long clipped = 0ULL;
-        ok = sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped) &&
+        ok = sim_render(&results, &scene, &camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped) &&
              sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (embed_word)lane_bytes),
                               "lanes read");
         if (ok && ((planted == NOISE_ROOT_PIXELS) || (planted == NOISE_ROOT_STACKS)))
@@ -301,15 +302,16 @@ int program_main(int argc, char **argv)
         }
         root_box_take(lanes, values);
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         NoiseRootMeasurement measurement;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = EMBED_SIZEOF(measurement), .val = 0);
         NoiseRootRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.volume = lanes;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = ROOT_EXTENT, .bytes = sizeof(request.extent));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.low, .src = ROOT_LOW, .bytes = sizeof(request.low));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.high, .src = ROOT_HIGH, .bytes = sizeof(request.high));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = ROOT_EXTENT,
+                   .bytes = EMBED_SIZEOF(request.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.low, .src = ROOT_LOW, .bytes = EMBED_SIZEOF(request.low));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.high, .src = ROOT_HIGH, .bytes = EMBED_SIZEOF(request.high));
         request.cost = root_cost;
         request.measurement = &measurement;
         request.residual = residual;
@@ -326,21 +328,21 @@ int program_main(int argc, char **argv)
         if (measurement.root < NOISE_ROOT_TERMS)
         {
             NoiseReturnRequest back;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = sizeof(back), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = EMBED_SIZEOF(back), .val = 0);
             back.residual = residual;
             back.pattern = pattern;
             back.term = measurement.root;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = back.box, .src = box, .bytes = sizeof(back.box));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = back.box, .src = box, .bytes = EMBED_SIZEOF(back.box));
             back.values = returned;
             back.error = &error;
             exact =
                 (noise_root_return(&back) == 0L) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = returned, .other = values,
-                                                                .bytes = (embed_word)voxels * sizeof(int)) == 0);
+                                                                .bytes = (embed_word)voxels * EMBED_SIZEOF(int)) == 0);
         }
         else
         {
             exact = EMBED_CALL(memor.cmp, MemoriaCfg, .src = residual, .other = values,
-                               .bytes = (embed_word)voxels * sizeof(int)) == 0;
+                               .bytes = (embed_word)voxels * EMBED_SIZEOF(int)) == 0;
         }
         mmgr_line_put(line, "  ");
         mmgr_line_put_columns(line, ROOT_NAMES[planted], 7u);

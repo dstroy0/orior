@@ -293,7 +293,7 @@ static unsigned int read_of(const char *text)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -314,7 +314,7 @@ static void page_kept(void *context, unsigned int page, const Raster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-                   .bytes = (embed_word)pixels * sizeof(Color));
+                   .bytes = (embed_word)pixels * EMBED_SIZEOF(Color));
     }
 }
 
@@ -394,7 +394,7 @@ static void between_checked(void)
     unsigned int line = 0u;
     s_atlas = (Reddo2dAtlas){
         .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
-    cli_check((bytes != NULL) &&
+    cli_check((bytes != EMBED_NULL) &&
                   (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes,
                               .length = (unsigned int)platform_text_size(&text), .atlas = &s_atlas, .line_out = &line,
                               .owner = g_view_owner) == REDDO2D_READ) &&

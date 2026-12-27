@@ -20,8 +20,8 @@
 #define TEST_COUNT_COLUMNS 20u
 
 #define TEST_REPORT_ROW                                                                                                \
-    (2ULL + TEST_NAME_COLUMNS + TEST_COUNT_COLUMNS + sizeof(" cases, ") + TEST_COUNT_COLUMNS + sizeof(" failed") +     \
-     sizeof(", first at case ") + TEST_COUNT_COLUMNS + 1ULL)
+    (2ULL + TEST_NAME_COLUMNS + TEST_COUNT_COLUMNS + EMBED_SIZEOF(" cases, ") + TEST_COUNT_COLUMNS +                   \
+     EMBED_SIZEOF(" failed") + EMBED_SIZEOF(", first at case ") + TEST_COUNT_COLUMNS + 1ULL)
 
 typedef struct
 {

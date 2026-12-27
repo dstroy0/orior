@@ -23,7 +23,7 @@
 #define OPTIONS_WORD_BYTES 48u
 
 // A control: its switch in game_editor.h, R2D_OPTIONS for the eyes and for the end of an isolation. Then its icon, and
-// the message of its word, NULL for none
+// the message of its word, EMBED_NULL for none
 typedef struct
 {
     unsigned int option;
@@ -32,10 +32,10 @@ typedef struct
 } OptionsControl;
 
 static const OptionsControl s_controls[R2D_GAMEVIEW_OPTIONS_CONTROLS] = {
-    {R2D_OPTION_LIT, "light", NULL},
-    {R2D_OPTIONS, "view", NULL},
-    {R2D_OPTION_GIZMOS, "gizmos", NULL},
-    {R2D_OPTION_OPEN, "down", NULL},
+    {R2D_OPTION_LIT, "light", EMBED_NULL},
+    {R2D_OPTIONS, "view", EMBED_NULL},
+    {R2D_OPTION_GIZMOS, "gizmos", EMBED_NULL},
+    {R2D_OPTION_OPEN, "down", EMBED_NULL},
     {R2D_OPTION_INSTANCES, "check", "r2d.options-instances"},
     {R2D_OPTION_LIGHTS, "check", "r2d.options-lights"},
     {R2D_OPTION_COLLIDERS, "check", "r2d.options-colliders"},
@@ -105,8 +105,8 @@ static void options_icon_draw(const WorkCfg *work, Rect rect, const char *icon, 
         (EMBED_CALL(window_icons.ready, IconsCfg))
             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = icon, .size = (unsigned int)side,
                          .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-            : NULL;
-    if (mask_bits != NULL)
+            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
                    .x = rect.x + ((rect.height - side) / 2), .y = rect.y + ((rect.height - side) / 2), .color = color,
@@ -137,7 +137,7 @@ static void options_control_draw(const WorkCfg *work, const R2dGameTreeEyes *eye
     {
         mmgr_line_decimal(&line, eyes->hidden, 1u);
     }
-    else if (control->word != NULL)
+    else if (control->word != EMBED_NULL)
     {
         mmgr_line_put(&line, command_line_message(control->word));
     }
@@ -194,11 +194,11 @@ int gameview_options_pressed(const GameviewOptionsCfg *args)
     const unsigned int at = index - R2D_GAMEVIEW_OPTIONS;
     if (at == R2D_GAMEVIEW_OPTIONS_EXIT)
     {
-        EMBED_CALL(r2d_scene_visibility.isolated, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_scene_visibility.isolated, R2dGameEditorCfg, .key = EMBED_NULL);
     }
     else if (at == R2D_GAMEVIEW_OPTIONS_EYES)
     {
-        EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = EMBED_NULL);
     }
     else
     {

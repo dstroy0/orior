@@ -80,7 +80,8 @@ int skeleton_read_graph_row_dotted(const SkeletonReadCfg *args)
 int skeleton_read_key_selected(const SkeletonReadCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->state->key_picks->selection,
-                      .count = args->state->key_picks->selections, .bytes = sizeof(unsigned int), .name = args->line);
+                      .count = args->state->key_picks->selections, .bytes = EMBED_SIZEOF(unsigned int),
+                      .name = args->line);
 }
 
 R2dSkeletonSheetPickCfg skeleton_read_keys_pick_read(const SkeletonReadCfg *args)
@@ -133,7 +134,7 @@ unsigned int skeleton_read_foot(const SkeletonReadCfg *args)
 R2dSkeletonFootRowCfg skeleton_read_foot_rows(const SkeletonReadCfg *args)
 {
     const int graph = skeleton_read_foot(args) == R2D_SKELETON_EDITOR_GRAPH;
-    return (R2dSkeletonFootRowCfg){.graph_read = graph ? args->state->graph->graph : NULL,
+    return (R2dSkeletonFootRowCfg){.graph_read = graph ? args->state->graph->graph : EMBED_NULL,
                                    .sheet_read = args->state->dopesheet->sheet,
                                    .count = graph ? args->state->graph->graph_rows : args->state->dopesheet->sheet_rows,
                                    .first =
@@ -151,8 +152,8 @@ unsigned int skeleton_read_animation_found(const SkeletonReadCfg *args)
 int skeleton_read_mark_held(const SkeletonReadCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->state->dopesheet->marks,
-                      .count = args->state->dopesheet->mark_count, .bytes = sizeof(args->state->dopesheet->marks[0]),
-                      .name = args->mark, .wide = 1);
+                      .count = args->state->dopesheet->mark_count,
+                      .bytes = EMBED_SIZEOF(args->state->dopesheet->marks[0]), .name = args->mark, .wide = 1);
 }
 
 unsigned int skeleton_read_sheet_record_found(const SkeletonReadCfg *args)

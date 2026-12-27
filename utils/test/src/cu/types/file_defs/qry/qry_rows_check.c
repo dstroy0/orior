@@ -52,7 +52,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    if (qry_member_run() == NULL)
+    if (qry_member_run() == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -79,34 +79,34 @@ int program_main(int argc, char **argv)
     static unsigned char s_texts[QRY_WRITER_RING_BYTES / 2ULL];
     const unsigned char *const bytes = s_texts;
     qry_member_settled();
-    const unsigned long long size = qry_member_gathered(TABLE_TEXTS, s_texts, sizeof(s_texts));
+    const unsigned long long size = qry_member_gathered(TABLE_TEXTS, s_texts, EMBED_SIZEOF(s_texts));
     const int joined = (size != QRY_MEMBER_UNREAD);
     for (unsigned long long at = 0ULL; joined && whole && (at < size);)
     {
         unsigned long long opening[4];
-        whole = ((size - at) >= sizeof(opening));
+        whole = ((size - at) >= EMBED_SIZEOF(opening));
         if (!whole)
         {
             break;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes + at, .bytes = sizeof(opening));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes + at, .bytes = EMBED_SIZEOF(opening));
         const unsigned long long padded = ((opening[3] + 7ULL) / 8ULL) * 8ULL;
-        whole = ((size - at - sizeof(opening)) >= padded);
+        whole = ((size - at - EMBED_SIZEOF(opening)) >= padded);
         if (whole && (opening[2] == number))
         {
             rows += 1u;
             whole = (opening[0] == 0ULL) && (opening[1] == 0ULL) &&
                     (opening[3] ==
                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
-                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + at + sizeof(opening), .other = text,
+                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + at + EMBED_SIZEOF(opening), .other = text,
                                 .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0);
             for (unsigned long long place = opening[3]; whole && (place < padded); place += 1ULL)
             {
-                filled = filled && (bytes[at + sizeof(opening) + place] == 0u);
+                filled = filled && (bytes[at + EMBED_SIZEOF(opening) + place] == 0u);
             }
         }
-        at += sizeof(opening) + padded;
+        at += EMBED_SIZEOF(opening) + padded;
     }
     check_that(joined && whole && (rows == 1u),
                "texts: the table contains its row once, of no who, its number, its length and its bytes");
@@ -114,7 +114,7 @@ int program_main(int argc, char **argv)
 
     // bare
     const unsigned long long row[3] = {1ULL, 2ULL, 3ULL};
-    check_that(qry_member_append("check_rows", row, sizeof(row), QRY_ORDINARY) != 0ULL,
+    check_that(qry_member_append("check_rows", row, EMBED_SIZEOF(row), QRY_ORDINARY) != 0ULL,
                "bare: a row of a table with no oracle and no head is passed to the run");
 
     {

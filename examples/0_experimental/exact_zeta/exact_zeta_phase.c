@@ -304,7 +304,7 @@ static void print_turns(embed_i64 index, embed_i64 jitters, PlatformFile *out, i
     DecimalPair pair;
     pair_make(&value, 6, &pair);
     char text[64];
-    pair_text(&pair, 6, text, sizeof(text));
+    pair_text(&pair, 6, text, EMBED_SIZEOF(text));
     // Explicit cast takes the width of the column, which is not negative, as unsigned
     mmgr_line_put_columns(platform_file_line(out), text, (unsigned int)width);
 }
@@ -372,42 +372,42 @@ static int report_control(PlatformFile *out, embed_i64 top)
         blind = blind && (same == narrow) && (narrow == jitters);
         char cells[6][64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(cells[0], sizeof(cells[0]));
+            VerbaLinea buffer_line = mmgr_line_over(cells[0], EMBED_SIZEOF(cells[0]));
             mmgr_line_decimal_signed(&buffer_line, (long long)index);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(cells[1], sizeof(cells[1]));
+            VerbaLinea buffer_line = mmgr_line_over(cells[1], EMBED_SIZEOF(cells[1]));
             mmgr_line_decimal_signed(&buffer_line, (long long)((4 * jitters) / 3));
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(cells[2], sizeof(cells[2]));
+            VerbaLinea buffer_line = mmgr_line_over(cells[2], EMBED_SIZEOF(cells[2]));
             mmgr_line_decimal_signed(&buffer_line, (long long)swept);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(cells[3], sizeof(cells[3]));
+            VerbaLinea buffer_line = mmgr_line_over(cells[3], EMBED_SIZEOF(cells[3]));
             mmgr_line_decimal_signed(&buffer_line, (long long)bisect.readings);
             mmgr_line_put(&buffer_line, " against ");
             mmgr_line_decimal_signed(&buffer_line, (long long)every.readings);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(cells[4], sizeof(cells[4]));
+            VerbaLinea buffer_line = mmgr_line_over(cells[4], EMBED_SIZEOF(cells[4]));
             mmgr_line_decimal_signed(&buffer_line, (long long)same);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(cells[5], sizeof(cells[5]));
+            VerbaLinea buffer_line = mmgr_line_over(cells[5], EMBED_SIZEOF(cells[5]));
             mmgr_line_decimal_signed(&buffer_line, (long long)narrow);
             mmgr_line_put(&buffer_line, "/");
             mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
@@ -417,7 +417,7 @@ static int report_control(PlatformFile *out, embed_i64 top)
             mmgr_line_put(platform_file_line(out), "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)jitters);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -480,7 +480,7 @@ static int report_line(PlatformFile *out, embed_i64 top)
     {
         char label[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "J=");
             mmgr_line_decimal_signed(&buffer_line, (long long)columns[at]);
             (void)mmgr_line_finish(&buffer_line);
@@ -519,7 +519,7 @@ static int report_line(PlatformFile *out, embed_i64 top)
         agree = agree && held;
         platform_file_text_put("  ", out);
         char t_text[32];
-        pair_text(&point.t, 1, t_text, sizeof(t_text));
+        pair_text(&point.t, 1, t_text, EMBED_SIZEOF(t_text));
         {
             mmgr_line_put_columns(platform_file_line(out), t_text, 6u);
             mmgr_line_put(platform_file_line(out), " ");
@@ -676,9 +676,9 @@ int program_main(int argument_count, char **arguments)
 {
     phase_constants_stated();
     PlatformFile *const out = platform_file_output();
-    const embed_i64 top = (argument_count > 1)
-                              ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[1], .end = NULL)
-                              : 64;
+    const embed_i64 top = (argument_count > 1) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg,
+                                                                       .src = arguments[1], .end = EMBED_NULL)
+                                               : 64;
     platform_file_text_put(
         "  the phase of zeta read finer than its reader, by evenly spaced jitter and Hermite's identity\n", out);
     platform_file_text_put("  it claims nothing about the Riemann hypothesis\n\n", out);

@@ -38,19 +38,20 @@ PaletteOwn *gui_palette_own(void)
 
 void gui_palette_tokens_load(const GuiPaletteCfg *args)
 {
-    const char *const key = (args->key != NULL) ? args->key : "";
+    const char *const key = (args->key != EMBED_NULL) ? args->key : "";
     // a tab can turn from the text of a file into its notebook under one key, and back
     const char *const notebook = EMBED_CALL(cli_notebook_kernel_state.language, CliNotebookKernelStateCfg, .key = key);
-    if (cellul.eq(&(CatenaFinitaCfg){.src = s_palette.tokens_key, .other = key, .cap = sizeof(s_palette.tokens_key)}) &&
+    if (cellul.eq(
+            &(CatenaFinitaCfg){.src = s_palette.tokens_key, .other = key, .cap = EMBED_SIZEOF(s_palette.tokens_key)}) &&
         cellul.eq(&(CatenaFinitaCfg){.src = s_palette.tokens_notebook, .other = notebook, .cap = NAME_MAX_LEN}))
     {
         return;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_palette.tokens_notebook, .src = notebook, .cap = NAME_MAX_LEN});
-    memor.cpy(
-        &(MemoriaCfg){.dst = s_palette.tokens_key,
-                      .src = key,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = sizeof(s_palette.tokens_key)}) + 1ULL});
+    memor.cpy(&(MemoriaCfg){
+        .dst = s_palette.tokens_key,
+        .src = key,
+        .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = EMBED_SIZEOF(s_palette.tokens_key)}) + 1ULL});
     EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = &s_palette.own);
     s_palette.tokens_id[0] = '\0';
     char path[PATH_MAX_LEN];
@@ -79,12 +80,12 @@ void gui_palette_tokens_load(const GuiPaletteCfg *args)
 void gui_palette_rebuild(const GuiPaletteCfg *args)
 {
     char tokens_key[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = tokens_key, .src = s_palette.tokens_key, .bytes = sizeof(tokens_key)});
+    memor.cpy(&(MemoriaCfg){.dst = tokens_key, .src = s_palette.tokens_key, .bytes = EMBED_SIZEOF(tokens_key)});
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_palette.own, .scheme = cli_theme_commands_scheme());
     s_palette.tokens_key[0] = '\0';
     EMBED_CALL(gui_palette_tokens_load, GuiPaletteCfg, .key = tokens_key);
     // the color settings read out of orior's folder for this call, and given back before it returns
-    StateEntries entries = {NULL, g_view_owner, 0u};
+    StateEntries entries = {EMBED_NULL, g_view_owner, 0u};
     char folder[PATH_MAX_LEN];
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
@@ -94,18 +95,18 @@ void gui_palette_rebuild(const GuiPaletteCfg *args)
     {
         char key[NAME_MAX_LEN];
         char value[WINDOW_PREFERENCES_TEXT];
-        if ((state_entry_key(&(StateEntryCfg){.entries = &entries, .at = each, .out = key, .capacity = sizeof(key)}) !=
-             NULL) &&
+        if ((state_entry_key(&(StateEntryCfg){
+                 .entries = &entries, .at = each, .out = key, .capacity = EMBED_SIZEOF(key)}) != EMBED_NULL) &&
             cellul.starts(&(CatenaFinitaCfg){.src = key, .other = WINDOW_PREFERENCES_COLOR_KEY, .cap = 64ULL}) &&
-            (state_entry_text(
-                 &(StateEntryCfg){.entries = &entries, .at = each, .out = value, .capacity = sizeof(value)}) != NULL))
+            (state_entry_text(&(StateEntryCfg){
+                 .entries = &entries, .at = each, .out = value, .capacity = EMBED_SIZEOF(value)}) != EMBED_NULL))
         {
             (void)EMBED_CALL(gui_preferences.setting_apply, WindowPreferencesViewCfg, .key = key, .value = value);
         }
     }
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     const CliTheme *const theme = cli_theme_commands_displayed();
-    for (unsigned int at = 0u; (theme != NULL) && (at < theme->colors); at += 1u)
+    for (unsigned int at = 0u; (theme != EMBED_NULL) && (at < theme->colors); at += 1u)
     {
         const unsigned int place = cli_theme_commands_place(theme->color[at].name);
         if (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &s_palette.own.colors))
@@ -141,8 +142,8 @@ void gui_palette_color_set(const GuiPaletteCfg *args)
 
 int gui_palette_token_set(const GuiPaletteCfg *args)
 {
-    if (!cellul.eq(
-            &(CatenaFinitaCfg){.src = s_palette.tokens_id, .other = args->id, .cap = sizeof(s_palette.tokens_id)}))
+    if (!cellul.eq(&(CatenaFinitaCfg){
+            .src = s_palette.tokens_id, .other = args->id, .cap = EMBED_SIZEOF(s_palette.tokens_id)}))
     {
         return 0;
     }
@@ -163,7 +164,7 @@ int gui_palette_accent_set(const GuiPaletteCfg *args)
     {
         return 0;
     }
-    VerbaLinea accent = {s_palette.accent, sizeof(s_palette.accent), 0ULL};
+    VerbaLinea accent = {s_palette.accent, EMBED_SIZEOF(s_palette.accent), 0ULL};
     mmgr_line_put(&accent, args->accent);
     (void)mmgr_line_finish(&accent);
     return 1;

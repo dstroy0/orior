@@ -54,7 +54,7 @@ static char s_branch_entered[64];
 // the branch's text written into s_branch: its bytes
 static unsigned long long branch_text_written(void)
 {
-    VerbaLinea text = {s_branch, sizeof(s_branch), 0ULL};
+    VerbaLinea text = {s_branch, EMBED_SIZEOF(s_branch), 0ULL};
     mmgr_line_put(&text, "/*\n");
     for (unsigned int line = 1u; line < (DOCUMENT_BRANCH_LINES - 2u); line += 1u)
     {
@@ -90,22 +90,22 @@ static void branch_run_result(void)
     // the second line enters in the comment's state, which the states' index answers by its number
     s_branch_step[7] =
         EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = "branch", .first = 1ULL, .last = 1ULL,
-                   .state = s_branch_entered, .capacity = sizeof(s_branch_entered), .each = lines_given);
+                   .state = s_branch_entered, .capacity = EMBED_SIZEOF(s_branch_entered), .each = lines_given);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = "branch");
 }
 
 static void document_set_up(void)
 {
     unsigned int root = JSON_NONE;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_begun();
     if (!s_begun)
     {
         s_begun = 1;
-        const Json *const json = cli_unity_parsed(s_branch_grammar, sizeof(s_branch_grammar) - 1u, &root);
+        const Json *const json = cli_unity_parsed(s_branch_grammar, EMBED_SIZEOF(s_branch_grammar) - 1u, &root);
         TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "branch", .json = json,
                                     .def = root, .err_msg = &err_msg));
-        EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = NULL, .threaded = 0);
+        EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = EMBED_NULL, .threaded = 0);
     }
 }
 
@@ -148,7 +148,7 @@ static int pool_taken_until_refused(unsigned long long bytes, int temporary)
     {
         cells[*count] = temporary ? g_platform_guard->temporary_buf_alloc(bytes, g_checks_owner)
                                   : g_platform_guard->persistent_buf_alloc(bytes, g_checks_owner);
-        if (cells[*count] == NULL)
+        if (cells[*count] == EMBED_NULL)
         {
             return 1;
         }
@@ -217,8 +217,7 @@ static unsigned int runs_of(const char *key, unsigned long long line)
     const unsigned long long number[1] = {line};
     (void)EMBED_CALL(document_runs.runs_walk, DocumentRunsCfg, .key = key, .number = number, .count = 1ULL,
                      .mirrored = 0);
-    return EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = key, .line = line,
-                      .mirrored = 0);
+    return EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = key, .line = line, .mirrored = 0);
 }
 
 // the line `line` of the text under `key` replaced with `text`
@@ -228,7 +227,7 @@ static void line_rewritten(const char *key, unsigned int line, unsigned int leng
     const Edit *const changes[1] = {edit};
     const unsigned int counts[1] = {1u};
     EditorShape shape;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(document_err_msg.edit, DocumentErrMsgCfg, .key = key, .changes = changes,
                                 .edits = counts, .count_u32 = 1u, .shape = &shape, .err_msg = &err_msg));
 }
@@ -256,8 +255,8 @@ static const char s_nest_grammar[] =
 // the state that the line `line` of the text `key` enters in, written into `state`, which has room for `room`
 static void nest_entered(unsigned long long line, char *state, unsigned long long room)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = "nest", .first = line,
-                                .last = line, .state = state, .capacity = room, .each = lines_given));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = "nest", .first = line, .last = line,
+                                .state = state, .capacity = room, .each = lines_given));
 }
 
 void test_a_branch_is_colored_by_a_grammar(void)
@@ -277,7 +276,7 @@ void test_a_lines_entered_state_reads_back_by_its_number_after_the_walk(void)
     branch_run_result();
     TEST_ASSERT_TRUE(s_branch_step[7]);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_branch_entered, .cap = sizeof(s_branch_entered), .other = "comment", .other_cap = 8ULL}));
+        .src = s_branch_entered, .cap = EMBED_SIZEOF(s_branch_entered), .other = "comment", .other_cap = 8ULL}));
 }
 
 void test_a_runs_compaction_the_cells_refuse_leaves_every_lines_runs_as_they_were(void)
@@ -289,15 +288,15 @@ void test_a_runs_compaction_the_cells_refuse_leaves_every_lines_runs_as_they_wer
     // line has none. With the pool given back, the next edit colors the text again
     static char s_compact[4u * DOCUMENT_COMPACT_LINES];
     static char s_wide[DOCUMENT_COMPACT_WIDE];
-    VerbaLinea text = {s_compact, sizeof(s_compact), 0ULL};
+    VerbaLinea text = {s_compact, EMBED_SIZEOF(s_compact), 0ULL};
     mmgr_line_put(&text, "x y\nb\nx y z\n");
     for (unsigned int line = 3u; line < DOCUMENT_COMPACT_LINES; line += 1u)
     {
         mmgr_line_put(&text, "b\n");
     }
-    VerbaLinea wide = {s_wide, sizeof(s_wide), 0ULL};
+    VerbaLinea wide = {s_wide, EMBED_SIZEOF(s_wide), 0ULL};
     mmgr_line_ch(&wide, 'a');
-    while (mmgr_line_ok(&wide) && (wide.at + 2ULL < sizeof(s_wide)))
+    while (mmgr_line_ok(&wide) && (wide.at + 2ULL < EMBED_SIZEOF(s_wide)))
     {
         mmgr_line_put(&wide, " a");
     }
@@ -305,8 +304,8 @@ void test_a_runs_compaction_the_cells_refuse_leaves_every_lines_runs_as_they_wer
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = "compact", .text = s_compact,
                                 .size = text.at, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = "compact",
-                                .grammar = "branch"));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = "compact", .grammar = "branch"));
     TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = "compact", .from = 0ULL,
                                 .to = DOCUMENT_COMPACT_LINES));
     document_walk();
@@ -339,8 +338,7 @@ void test_a_runs_roles_say_whether_a_col_is_inside_a_comment(void)
                                 .size = 12ULL, .shape = &shape));
     TEST_ASSERT_TRUE(
         EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = "roles", .grammar = "branch"));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = "roles", .from = 0ULL, .to = 1ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = "roles", .from = 0ULL, .to = 1ULL));
     document_walk();
     const unsigned int outside =
         EMBED_CALL(document_key_line.run_roles, DocumentKeyLineCfg, .key = "roles", .line = 0u, .col = 0ULL);
@@ -369,11 +367,11 @@ void test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index(void)
     static char s_opened[8192];
     static char s_closed[8192];
     unsigned int root = JSON_NONE;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    const Json *const json = cli_unity_parsed(s_nest_grammar, sizeof(s_nest_grammar) - 1u, &root);
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    const Json *const json = cli_unity_parsed(s_nest_grammar, EMBED_SIZEOF(s_nest_grammar) - 1u, &root);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "nest", .json = json,
                                 .def = root, .err_msg = &err_msg));
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     for (unsigned int line = 0u; line < (4u * DEPTH); line += 1u)
     {
         mmgr_line_ch(&text, s_signs[line / DEPTH]);
@@ -381,29 +379,28 @@ void test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index(void)
     }
     const unsigned long long size = mmgr_line_finish(&text);
     EditorShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = "nest", .text = s_text,
-                                .size = size, .shape = &shape));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_text.store, DocumentTextCfg, .key = "nest", .text = s_text, .size = size, .shape = &shape));
     TEST_ASSERT_TRUE(
         EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = "nest", .grammar = "nest"));
     document_walk();
-    (void)EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = "nest", .from = 0ULL,
-                     .to = 4ULL * DEPTH);
+    (void)EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = "nest", .from = 0ULL, .to = 4ULL * DEPTH);
     for (unsigned int depth = 0u; depth < DEPTH; depth += 7u)
     {
-        nest_entered(depth, s_opened, sizeof(s_opened));
-        nest_entered((2u * DEPTH) - depth, s_closed, sizeof(s_closed));
+        nest_entered(depth, s_opened, EMBED_SIZEOF(s_opened));
+        nest_entered((2u * DEPTH) - depth, s_closed, EMBED_SIZEOF(s_closed));
         TEST_ASSERT_EQUAL_STRING(s_opened, s_closed);
-        nest_entered((2u * DEPTH) + depth, s_opened, sizeof(s_opened));
-        nest_entered((4u * DEPTH) - depth, s_closed, sizeof(s_closed));
+        nest_entered((2u * DEPTH) + depth, s_opened, EMBED_SIZEOF(s_opened));
+        nest_entered((4u * DEPTH) - depth, s_closed, EMBED_SIZEOF(s_closed));
         TEST_ASSERT_EQUAL_STRING(s_opened, s_closed);
     }
-    nest_entered(DEPTH, s_opened, sizeof(s_opened));
-    nest_entered(3u * DEPTH, s_closed, sizeof(s_closed));
+    nest_entered(DEPTH, s_opened, EMBED_SIZEOF(s_opened));
+    nest_entered(3u * DEPTH, s_closed, EMBED_SIZEOF(s_closed));
     // root and a `/brace` for each depth, at the deepest
     TEST_ASSERT_EQUAL_UINT64(4ULL + (6ULL * DEPTH),
-                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_opened, .cap = sizeof(s_opened)));
-    TEST_ASSERT_TRUE(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_opened, .cap = sizeof(s_opened),
-                                 .other = s_closed, .other_cap = sizeof(s_closed)));
+                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_opened, .cap = EMBED_SIZEOF(s_opened)));
+    TEST_ASSERT_TRUE(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_opened, .cap = EMBED_SIZEOF(s_opened),
+                                 .other = s_closed, .other_cap = EMBED_SIZEOF(s_closed)));
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = "nest");
     TEST_ASSERT_NOT_NULL(one);
     TEST_ASSERT_EQUAL_UINT((2u * DEPTH) + 1u, one->state_count);
@@ -416,19 +413,19 @@ void test_the_names_on_a_texts_lines_come_once_each_the_cursors_own_left_out(voi
     EditorShape shape;
     char grammar[NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = "words", .text = s_names,
-                                .size = sizeof(s_names) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = grammar,
-                                .err_msg = &err_msg));
+                                .size = EMBED_SIZEOF(s_names) - 1u, .shape = &shape));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = grammar, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
         EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = "words", .grammar = grammar));
     document_walk();
     const unsigned long long held = mmgr_owner_in_use(g_editor_owner);
     s_words_count = 0u;
-    s_words_line = (VerbaLinea){s_words, sizeof(s_words), 0ULL};
+    s_words_line = (VerbaLinea){s_words, EMBED_SIZEOF(s_words), 0ULL};
     EMBED_CALL(document_words.words_each, DocumentWordsCfg, .key = "words", .first = 0ULL, .last = 2ULL,
-               .cursor = {1ULL, 3ULL}, .each = word_noted, .context = NULL);
+               .cursor = {1ULL, 3ULL}, .each = word_noted, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_words_line);
     TEST_ASSERT_EQUAL_UINT(3u, s_words_count);
     CLI_TEST_ASSERT_CONTAINS("beta", s_words);
@@ -448,7 +445,7 @@ static char view_s_error[256];
 static ViewInput view_key(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
@@ -457,7 +454,7 @@ static ViewInput view_key(const char *name)
 static ViewInput view_text(const char *text)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_TEXT;
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
@@ -476,7 +473,7 @@ static ViewInput view_size(unsigned int rows)
 // the input sent to the view `key`, asserted accepted
 static void input_sent_to(const char *key, const ViewInput *input)
 {
-    VerbaLinea err_msg = {view_s_error, sizeof(view_s_error), 0ULL};
+    VerbaLinea err_msg = {view_s_error, EMBED_SIZEOF(view_s_error), 0ULL};
     const int accepted =
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -558,10 +555,10 @@ static void colored_view(const char *text, unsigned int rows)
     char id[NAME_MAX_LEN];
     char grammar[NAME_MAX_LEN];
     const ViewInput size = view_size(rows);
-    VerbaLinea why = {view_s_error, sizeof(view_s_error), 0ULL};
+    VerbaLinea why = {view_s_error, EMBED_SIZEOF(view_s_error), 0ULL};
     fresh_named(text, "check/view.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
-                                .path = "check/view.c", .id_out = id));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "check/view.c", .id_out = id));
     TEST_ASSERT_TRUE(
         EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar, .err_msg = &why));
     TEST_ASSERT_TRUE(
@@ -703,17 +700,17 @@ void test_the_openers_above_a_line_and_the_texts_folds_come_off_the_coloring(voi
 {
     main_view();
     unsigned int opener[4];
-    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(document_key_line.openers, DocumentKeyLineCfg, .key = s_key,
-                                          .line = 2u, .opener = opener, .max_u32 = 4u));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(document_key_line.openers, DocumentKeyLineCfg, .key = s_key, .line = 2u,
+                                          .opener = opener, .max_u32 = 4u));
     TEST_ASSERT_EQUAL_UINT(1u, opener[0]);
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(document_key_line.openers, DocumentKeyLineCfg, .key = "check:none",
                                           .line = 2u, .opener = opener, .max_u32 = 4u));
     char folds[64];
-    VerbaLinea line = mmgr_line_over(folds, sizeof(folds));
+    VerbaLinea line = mmgr_line_over(folds, EMBED_SIZEOF(folds));
     TEST_ASSERT_TRUE(EMBED_CALL(document_context.folds_each, DocumentContextCfg, .key = s_key,
                                 .each_fold_each = fold_recorded, .context = &line));
     (void)mmgr_line_finish(&line);
-    TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = folds, .other = "1-", .cap = sizeof(folds)}),
+    TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = folds, .other = "1-", .cap = EMBED_SIZEOF(folds)}),
                              folds);
     TEST_ASSERT_FALSE(EMBED_CALL(document_context.folds_each, DocumentContextCfg, .key = "check:none",
                                  .each_fold_each = fold_recorded, .context = &line));
@@ -732,7 +729,8 @@ static void view_edits_set_up(void)
     cli_unity_begun();
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = view_edits_s_key,
-                                .text = view_edits_s_text, .size = sizeof(view_edits_s_text) - 1u, .shape = &shape));
+                                .text = view_edits_s_text, .size = EMBED_SIZEOF(view_edits_s_text) - 1u,
+                                .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
 }
 
@@ -751,18 +749,18 @@ static void text_matches(const EachTextLengthCfg *args)
 // the whole text asserted to read as `required`
 static void text_is(const char *required)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key,
-                                .each = text_matches, .context = (void *)required));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key, .each = text_matches,
+                                .context = (void *)required));
 }
 
 // the key `name` sent to the view
 static void keyed(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = view_edits_s_key, .input = &input,
                                 .err_msg = &err_msg));
 }
@@ -771,7 +769,7 @@ static void keyed(const char *name)
 static void two_written(void)
 {
     const Edit edits[2] = {{{0ULL, 0ULL}, {0ULL, 5ULL}, "ALPHA", 5ULL}, {{2ULL, 0ULL}, {2ULL, 5ULL}, "G", 1ULL}};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = view_edits_s_key, .edit = edits,
                                 .count = 2u, .err_msg = &err_msg));
 }
@@ -779,7 +777,7 @@ static void two_written(void)
 // the view tidied as the two switches ask
 static void tidied(int trim, int final_newline)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_tidy_table.tidy, CliViewTidyCfg, .key = view_edits_s_key, .trim = trim,
                                 .final_newline = final_newline, .err_msg = &err_msg));
 }
@@ -787,7 +785,7 @@ static void tidied(int trim, int final_newline)
 // the view's text replaced by `text`, `size` bytes
 static void replaced(const char *text, unsigned long long size)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_replace_table.replace, CliViewReplaceCfg, .key = view_edits_s_key,
                                 .text = text, .length = size, .err_msg = &err_msg));
 }
@@ -798,8 +796,8 @@ void test_two_edits_are_written_with_the_cursor_at_the_first(void)
     text_is("ALPHA\nbeta\nG\n");
     Position cursor;
     Position anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = view_edits_s_key,
-                                .cursor = &cursor, .anchor = &anchor));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = view_edits_s_key, .cursor = &cursor,
+                                .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.col);
 }
@@ -817,7 +815,7 @@ void test_an_edit_after_them_is_a_step_of_its_own(void)
 {
     two_written();
     const Edit edit = {{1ULL, 0ULL}, {1ULL, 4ULL}, "B", 1ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = view_edits_s_key, .edit = &edit,
                                 .count = 1u, .err_msg = &err_msg));
     text_is("ALPHA\nB\nG\n");
@@ -838,13 +836,13 @@ void test_a_tidy_with_nothing_to_change_leaves_the_text_and_its_steps(void)
 void test_a_replace_reaches_the_texts_end_where_the_last_lines_differ(void)
 {
     static const char s_other[] = "alpha\nbeta\nGAMMA";
-    replaced(s_other, sizeof(s_other) - 1u);
+    replaced(s_other, EMBED_SIZEOF(s_other) - 1u);
     text_is(s_other);
 }
 
 void test_a_replace_with_the_same_text_changes_nothing(void)
 {
-    replaced(view_edits_s_text, sizeof(view_edits_s_text) - 1u);
+    replaced(view_edits_s_text, EMBED_SIZEOF(view_edits_s_text) - 1u);
     text_is(view_edits_s_text);
     keyed("undo");
     text_is(view_edits_s_text);
@@ -860,7 +858,7 @@ static const char *const s_fixture_document[] = {
     "test_a_text_read_complete_names_the_lines_the_page_stores",
     "test_the_names_on_a_texts_lines_come_once_each_the_cursors_own_left_out",
     "test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_view[] = {
     "test_redo_restores_the_typing",
     "test_undo_parts_the_joined_lines",
@@ -870,19 +868,19 @@ static const char *const s_fixture_view[] = {
     "test_undo_removes_the_wrap",
     "test_a_replace_writes_its_text_over_the_span_as_one_step",
     "test_the_openers_above_a_line_and_the_texts_folds_come_off_the_coloring",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_view_edits[] = {"test_two_edits_are_written_with_the_cursor_at_the_first",
                                                    "test_one_undo_takes_both_back_and_one_redo_brings_both_again",
                                                    "test_an_edit_after_them_is_a_step_of_its_own",
                                                    "test_a_tidy_with_nothing_to_change_leaves_the_text_and_its_steps",
                                                    "test_a_replace_reaches_the_texts_end_where_the_last_lines_differ",
                                                    "test_a_replace_with_the_same_text_changes_nothing",
-                                                   NULL};
+                                                   EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

@@ -37,24 +37,24 @@
 static int adversarial_case_joint_projection(void)
 {
     const embed_word buffer_positions = ADVERSARIAL_PROJECTED + ADVERSARIAL_PROJECTED_NEEDLE;
-    embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(ADVERSARIAL_PROJECTED * sizeof(embed_u32),
+    embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(ADVERSARIAL_PROJECTED * EMBED_SIZEOF(embed_u32),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const corpus_ranks =
         (embed_u8 *)platform_cell_taken(ADVERSARIAL_PROJECTED, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const AdversarialClassBuffers buffers = {
-        .class_of_position = (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32),
+        .class_of_position = (embed_u32 *)platform_cell_taken(buffer_positions * EMBED_SIZEOF(embed_u32),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
-        .members_in_class = (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32),
+        .members_in_class = (embed_u32 *)platform_cell_taken(buffer_positions * EMBED_SIZEOF(embed_u32),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
         .rarity_place_of_class = (embed_u32 *)platform_cell_taken(
-            buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+            buffer_positions * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
         .classes_length = buffer_positions};
     embed_u32 needle[ADVERSARIAL_PROJECTED_NEEDLE];
     embed_u8 needle_ranks[ADVERSARIAL_PROJECTED_NEEDLE];
     int failed = 0;
 
-    if ((corpus == NULL) || (corpus_ranks == NULL) || (buffers.class_of_position == NULL) ||
-        (buffers.members_in_class == NULL) || (buffers.rarity_place_of_class == NULL))
+    if ((corpus == EMBED_NULL) || (corpus_ranks == EMBED_NULL) || (buffers.class_of_position == EMBED_NULL) ||
+        (buffers.members_in_class == EMBED_NULL) || (buffers.rarity_place_of_class == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();

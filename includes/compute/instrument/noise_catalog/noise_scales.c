@@ -331,7 +331,7 @@ static int noise_split_stripped(NoiseField *field, const NoiseSplit *split, cons
         }
     }
     unsigned int *const rank = (unsigned int *)platform_cell_taken(
-        (unsigned long long)NOISE_LANE_VALUES * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)NOISE_LANE_VALUES * EMBED_SIZEOF(unsigned int), place, PLATFORM_TIER_TEMPORARY);
     if (rank == (unsigned int *)0)
     {
         return 0;

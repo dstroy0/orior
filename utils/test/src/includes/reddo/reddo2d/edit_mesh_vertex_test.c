@@ -36,7 +36,7 @@ static int taken(void)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = s_length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -55,7 +55,7 @@ static int taken(void)
 // the terminated `text` as the text of the check, taken
 static int begun(const char *text)
 {
-    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    VerbaLinea line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
     // a text of the check is under CHECK_TEXT
@@ -72,7 +72,7 @@ static unsigned int line_byte(unsigned int line)
         const char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = s_text + at, .val = '\n', .bytes = s_length - at);
         // the line end lies inside the text of the check
-        at = (next != NULL) ? (unsigned int)(next - s_text) + 1u : s_length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - s_text) + 1u : s_length;
     }
     return (line != 0u) ? at : s_length;
 }
@@ -84,7 +84,7 @@ static int written(void)
     static char s_whole[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    VerbaLinea out = mmgr_line_over(s_change, EMBED_SIZEOF(s_change));
     if (!EMBED_CALL(reddo2d_edit_mesh.written, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose,
                     .text = s_text, .length = s_length, .attachment = 0u, .mesh_read = &s_to, .mesh_from_read = &s_from,
                     .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner))
@@ -92,7 +92,7 @@ static int written(void)
         return 0;
     }
     const unsigned int to = line_byte(places[1]);
-    VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea all = mmgr_line_over(s_whole, EMBED_SIZEOF(s_whole));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
@@ -122,7 +122,7 @@ static int said(const char *part)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_TEXT);
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = s_length, .other = part,
-                      .other_len = length) != NULL;
+                      .other_len = length) != EMBED_NULL;
 }
 
 // a new vertex at the place `x`, `y` on the image, inside a tenth of an edge: its place, or REDDO2D_NONE
@@ -270,9 +270,9 @@ static void hull_checked(void)
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         char line[256];
-        VerbaLinea out = mmgr_line_over(line, sizeof(line));
+        VerbaLinea out = mmgr_line_over(line, EMBED_SIZEOF(line));
         // the statement of the check is under 256 bytes
-        const unsigned int length = (unsigned int)(sizeof(s_keys) - 1u);
+        const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_keys) - 1u);
         const int put = EMBED_CALL(reddo2d_edit_mesh.transformed, Reddo2dEditCfg, .text = s_keys, .length = length,
                                    .transform_read = s_transforms[at], .out = &out);
         (void)mmgr_line_finish(&out);

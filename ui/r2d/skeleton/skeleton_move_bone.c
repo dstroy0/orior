@@ -14,9 +14,10 @@ unsigned long long skeleton_move_bone_hovered(const SkeletonMoveCfg *args)
     const int hidden = !skeleton_read_option_on(&(SkeletonReadCfg){
         .state = args->state, .kind = R2D_SKELETON_OPTION_BONES, .column = R2D_SKELETON_OPTION_SHOW});
     const R2dSkeletonEditorCfg *const pointer =
-        hidden ? skeleton_read_bone_pointer(&(SkeletonReadCfg){.state = args->state}) : NULL;
-    return (pointer != NULL) ? skeleton_move_press_called(&(SkeletonMoveCfg){.state = args->state, .args = pointer})
-                             : 0ULL;
+        hidden ? skeleton_read_bone_pointer(&(SkeletonReadCfg){.state = args->state}) : EMBED_NULL;
+    return (pointer != EMBED_NULL)
+               ? skeleton_move_press_called(&(SkeletonMoveCfg){.state = args->state, .args = pointer})
+               : 0ULL;
 }
 
 void skeleton_move_bones_cleared_called(const SkeletonMoveCfg *args)
@@ -40,8 +41,8 @@ int skeleton_move_value_dragged_called(const SkeletonMoveCfg *args)
         return 0;
     }
     // the drag shows its value in place of the open field
-    skeleton_move_field_closed_called(
-        &(SkeletonMoveCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_move_field_closed_called(&(SkeletonMoveCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     args->owns->values->steps = steps;
     const int changed = skeleton_step_values_put(&(SkeletonStepCfg){
         .state = args->state,
@@ -59,8 +60,8 @@ int skeleton_move_value_dragged_called(const SkeletonMoveCfg *args)
 
 int skeleton_move_value_turned_called(const SkeletonMoveCfg *args)
 {
-    skeleton_move_field_closed_called(
-        &(SkeletonMoveCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_move_field_closed_called(&(SkeletonMoveCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     // the wheel up turns a count of rows below 0, and it makes the value greater
     const float steps = (args->args->rows < 0) ? 1.0f : -1.0f;
     return (args->args->rows != 0) &&

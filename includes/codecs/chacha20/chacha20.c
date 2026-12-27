@@ -52,7 +52,7 @@ void chacha20_block(const unsigned char key[CHACHA20_KEY_BYTES], unsigned int co
             (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &nonce[4u * at], .width = MMGR_ENDIAN_32);
     }
     unsigned int state[CHACHA20_WORDS];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state, .src = start, .bytes = sizeof(state));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state, .src = start, .bytes = EMBED_SIZEOF(state));
     for (unsigned int round = 0u; round < CHACHA20_DOUBLE_ROUNDS; round += 1u)
     {
         chacha20_quarter(state, 0u, 4u, 8u, 12u);

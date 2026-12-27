@@ -43,14 +43,14 @@ typedef struct
 
 static void avi_word(AviLine *line, unsigned int value)
 {
-    line->at += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value,
-                           .width = MMGR_ENDIAN_32);
+    line->at +=
+        EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_32);
 }
 
 static void avi_half(AviLine *line, unsigned int value)
 {
-    line->at += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value,
-                           .width = MMGR_ENDIAN_16);
+    line->at +=
+        EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_16);
 }
 
 // the four letters of a name
@@ -80,7 +80,7 @@ static unsigned long long avi_frames_bytes(const AviCfg *args)
     for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
     {
         bytes += avi_chunk_bytes(args->sizes[frame]);
-        bytes += (args->sounds != NULL) ? avi_chunk_bytes(args->sounds[frame]) : 0ULL;
+        bytes += (args->sounds != EMBED_NULL) ? avi_chunk_bytes(args->sounds[frame]) : 0ULL;
     }
     return bytes;
 }
@@ -88,7 +88,7 @@ static unsigned long long avi_frames_bytes(const AviCfg *args)
 // the bytes of the index of all frames of `args`, with its chunk
 static unsigned long long avi_index_bytes(const AviCfg *args)
 {
-    const unsigned long long streams = (args->sounds != NULL) ? 2ULL : 1ULL;
+    const unsigned long long streams = (args->sounds != EMBED_NULL) ? 2ULL : 1ULL;
     return AVI_CHUNK_BYTES + (AVI_INDEX_BYTES * streams * args->frames);
 }
 
@@ -138,7 +138,7 @@ unsigned int avi_head(const AviCfg *args)
     {
         return AVI_RANGE;
     }
-    const int sounds = args->sounds != NULL;
+    const int sounds = args->sounds != EMBED_NULL;
     if (sounds && ((args->sound_rate == 0u) || (args->sound_rate > AVI_SOUND_RATE_MAX)))
     {
         return AVI_RANGE;
@@ -182,9 +182,9 @@ unsigned int avi_head(const AviCfg *args)
     }
     avi_chunk(&line, "LIST", stream_bytes);
     avi_name(&line, "strl");
-    // The head of the stream: its kind, its encoding, its flags, and its place among others. Then the frames in a second
-    // as a quotient, its start, its frames, its largest frame, its quality, and the bytes of a sample. Last, its place
-    // in the image
+    // The head of the stream: its kind, its encoding, its flags, and its place among others. Then the frames in a
+    // second as a quotient, its start, its frames, its largest frame, its quality, and the bytes of a sample. Last, its
+    // place in the image
     avi_chunk(&line, "strh", AVI_STREAM_HEAD);
     avi_name(&line, "vids");
     avi_name(&line, s_stream_codes[args->encoding]);
@@ -298,7 +298,7 @@ unsigned int avi_end(const AviCfg *args)
         avi_word(&line, (unsigned int)place);
         avi_word(&line, args->sizes[frame]);
         place += avi_chunk_bytes(args->sizes[frame]);
-        if (args->sounds != NULL)
+        if (args->sounds != EMBED_NULL)
         {
             avi_name(&line, "01wb");
             avi_word(&line, AVI_WHOLE_FRAME);

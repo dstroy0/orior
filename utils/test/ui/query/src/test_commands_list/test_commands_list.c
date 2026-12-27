@@ -14,8 +14,8 @@
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/compute/learn/tables_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -46,7 +46,7 @@ static const char *joined_names(const char *root, const char *const *types, unsi
     static char s_joined[512];
     const unsigned int named = EMBED_CALL(query_loops_root_types.whole, QueryLoopsRootTypesCfg, .root = root,
                                           .types = types, .type_count = count, .names = s_names, .named = s_named);
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
+    VerbaLinea line = {s_joined, EMBED_SIZEOF(s_joined), 0ULL};
     for (unsigned int at = 0u; at < named; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "," : "");
@@ -82,9 +82,9 @@ void tearDown(void)
 
 void test_the_list_names_every_loop_once(void)
 {
-    const QueryCommand *commands = NULL;
+    const QueryCommand *commands = EMBED_NULL;
     char ids[256];
-    VerbaLinea line = {ids, sizeof(ids), 0ULL};
+    VerbaLinea line = {ids, EMBED_SIZEOF(ids), 0ULL};
     const unsigned int count = EMBED_CALL(query_table.commands, QueryCfg, .root = ".", .commands = &commands);
     for (unsigned int at = 0u; at < count; at += 1u)
     {

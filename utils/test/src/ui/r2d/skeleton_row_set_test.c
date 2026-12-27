@@ -69,7 +69,7 @@ static void sets_used(const Reddo2dSkeleton *skeleton, void *context)
         s_rows[row].kind = s_kinds[row];
         s_rows[row].id = 100ULL + row;
     }
-    set_chosen(skeleton, NULL, 0u);
+    set_chosen(skeleton, EMBED_NULL, 0u);
     cli_check((s_placed.each != 0u) && (keys_shown(skeleton) == 63u), "a set of no record shows each key");
     const unsigned int leg = CHECK_BONE(2u);
     set_chosen(skeleton, &leg, 1u);
@@ -149,7 +149,7 @@ static void moved_used(const Reddo2dSkeleton *skeleton, void *context)
     cli_check((s_placed.each != 0u) && (s_placed.count == 0u) && (s_placed.ranks[1] < s_placed.ranks[2]) &&
                   (s_placed.ranks[2] < s_placed.ranks[0]) && (keys_shown(skeleton) == 63u),
               "with no selection, a drag orders the bones, and each key still shows");
-    set_chosen(skeleton, NULL, 0u);
+    set_chosen(skeleton, EMBED_NULL, 0u);
     cli_check((s_set.ordered == 1u) && (s_placed.ranks[2] < s_placed.ranks[0]),
               "a selection with no record keeps the order of the drag");
     set_chosen(skeleton, bones, 2u);
@@ -168,15 +168,15 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     int used = 0;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = sets_used, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text of the check reads");
     static const char s_sprung[] = "skeleton r\nfps 10\nbone root\nphysics sway bone root windGlobal true\n"
                                    "animation walk\ntime 0\nroot.rotate(deg 0)\nphysics wind(2)\nend\n";
     landed_checked();
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_sprung, .length = sizeof(s_sprung) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_sprung, .length = EMBED_SIZEOF(s_sprung) - 1u,
                      .use = sprung_used, .context = &used, .owner = g_view_owner);
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = moved_used, .context = &used, .owner = g_view_owner);
     return cli_on_check();
 }

@@ -56,7 +56,7 @@ static int stalls_register_named(const SassInstructionParts *next, unsigned long
         {
             const char *const open = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = operand,
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[');
-            named = (open == NULL) || (open[1] != 'R') ||
+            named = (open == EMBED_NULL) || (open[1] != 'R') ||
                     stalls_registers_share(number, sass_register_value(open + 1));
         }
         else

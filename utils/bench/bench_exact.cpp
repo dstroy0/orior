@@ -196,13 +196,13 @@ int program_main(int argc, char **argv)
         char name[64];
         char detail[64];
         {
-            VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+            VerbaLinea text_line = mmgr_line_over(name, EMBED_SIZEOF(name));
             mmgr_line_put(&text_line, "closed form equals enumeration at width ");
             mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(width), 1u);
             (void)mmgr_line_finish(&text_line);
         }
         {
-            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
             mmgr_line_put(&text_line, "worst difference ");
             mmgr_line_fixed(&text_line, (double)(worst), 6u, 0u, EMBED_FALSE);
             (void)mmgr_line_finish(&text_line);
@@ -466,7 +466,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "\n");
         char detail[96];
         {
-            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
             mmgr_line_put(&text_line, "ratio ranged ");
             mmgr_line_fixed(&text_line, (double)(worst_ratio_low), 6u, 0u, EMBED_FALSE);
             mmgr_line_put(&text_line, " to ");

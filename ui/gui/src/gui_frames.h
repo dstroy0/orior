@@ -16,9 +16,9 @@ struct GuiFramesCfg
     int split;
 };
 
-// the key of the view on display, NULL for none. The text is good until the next call
+// the key of the view on display, EMBED_NULL for none. The text is good until the next call
 const char *gui_frames_displayed_key(void);
-// the key of the view of the second split, NULL for none. The text is good until the next call
+// the key of the view of the second split, EMBED_NULL for none. The text is good until the next call
 const char *gui_frames_beside_key(void);
 // The frame of the editor read anew, in place of the frame that the call read before
 void gui_frames_editor(void);

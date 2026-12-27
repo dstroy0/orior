@@ -58,8 +58,9 @@ static void magnitude_low_product(const embed_u32 *left, const embed_u32 *right,
                                   embed_u32 *work)
 {
     limbs_ladder_product(work, left, limbs, right, limbs);
-    memor.cpy(&(MemoriaCfg){.dst = result, .src = work, .bytes = limbs * sizeof(embed_u32)});
-    memor.set(&(MemoriaCfg){.dst = &result[limbs], .bytes = (EXACT_LIMBS - limbs) * sizeof(embed_u32), .val = 0u});
+    memor.cpy(&(MemoriaCfg){.dst = result, .src = work, .bytes = limbs * EMBED_SIZEOF(embed_u32)});
+    memor.set(
+        &(MemoriaCfg){.dst = &result[limbs], .bytes = (EXACT_LIMBS - limbs) * EMBED_SIZEOF(embed_u32), .val = 0u});
 }
 
 // the inverse of an odd magnitude modulo 2^(32 limbs) by Newton's step x (2 - d x), which doubles the bits that are
@@ -70,7 +71,7 @@ static void magnitude_odd_inverse(const embed_u32 *odd, embed_word limbs, embed_
     embed_u32 *const guess = work;
     embed_u32 *const step = &work[EXACT_LIMBS];
     embed_u32 *const product = &work[2u * EXACT_LIMBS];
-    memor.set(&(MemoriaCfg){.dst = guess, .bytes = EXACT_LIMBS * sizeof(embed_u32), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = guess, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32), .val = 0u});
     guess[0] = odd[0];
     // d . d = 1 modulo 8 for every odd d
     embed_word right_bits = 3u;
@@ -90,7 +91,7 @@ static void magnitude_odd_inverse(const embed_u32 *odd, embed_word limbs, embed_
         magnitude_low_product(guess, step, range, guess, product);
         right_bits = doubled;
     }
-    memor.cpy(&(MemoriaCfg){.dst = inverse, .src = guess, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = inverse, .src = guess, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
 }
 
 OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, const OriorExactInteger *divisor,
@@ -117,12 +118,12 @@ OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, co
     embed_u32 *const inverse_work = &work[5u * EXACT_LIMBS];
     embed_u32 *const inverse = &work[9u * EXACT_LIMBS];
     const embed_word twos = magnitude_trailing_zeros(divisor->limb);
-    memor.cpy(&(MemoriaCfg){.dst = odd, .src = divisor->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
-    memor.cpy(&(MemoriaCfg){.dst = top, .src = numerator->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = odd, .src = divisor->limb, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = top, .src = numerator->limb, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
     magnitude_shift_down(odd, twos);
     magnitude_shift_down(top, twos);
     const embed_word limbs = magnitude_used(top);
-    memor.set(&(MemoriaCfg){.dst = low_product, .bytes = EXACT_LIMBS * sizeof(embed_u32), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = low_product, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32), .val = 0u});
     if (limbs != 0u)
     {
         magnitude_odd_inverse(odd, limbs, inverse, inverse_work);
@@ -135,14 +136,15 @@ OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, co
     if ((low_product_used != 0u) && ((low_product_used + divisor_used) <= (2u * EXACT_LIMBS)))
     {
         limbs_ladder_product(back, low_product, low_product_used, divisor->limb, divisor_used);
-        memor.set(&(MemoriaCfg){.dst = &back[low_product_used + divisor_used],
-                                .bytes = ((2u * EXACT_LIMBS) - low_product_used - divisor_used) * sizeof(embed_u32),
-                                .val = 0u});
+        memor.set(
+            &(MemoriaCfg){.dst = &back[low_product_used + divisor_used],
+                          .bytes = ((2u * EXACT_LIMBS) - low_product_used - divisor_used) * EMBED_SIZEOF(embed_u32),
+                          .val = 0u});
         if ((magnitude_compare(back, numerator->limb) == 0) && (magnitude_is_zero(&back[EXACT_LIMBS]) != 0))
         {
             const embed_i32 sign = numerator->sign * divisor->sign;
-            memor.cpy(
-                &(MemoriaCfg){.dst = quotient->limb, .src = low_product, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+            memor.cpy(&(MemoriaCfg){
+                .dst = quotient->limb, .src = low_product, .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
             settle_sign(quotient, sign);
             status = ORIOR_EXACT_OK;
         }
@@ -226,12 +228,14 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
     embed_u32 *const other = &work[4u * width];
     embed_u32 *const quotient = &work[5u * width];
     embed_u32 *const divide_work = &work[(5u * width) + EXACT_LIMBS];
-    memor.set(&(MemoriaCfg){.dst = work, .bytes = 4u * width * sizeof(embed_u32), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = work, .bytes = 4u * width * EMBED_SIZEOF(embed_u32), .val = 0u});
     const int left_larger = (magnitude_compare(left->limb, right->limb) >= 0);
-    memor.cpy(&(MemoriaCfg){
-        .dst = buffer[0], .src = left_larger ? left->limb : right->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
-    memor.cpy(&(MemoriaCfg){
-        .dst = buffer[1], .src = left_larger ? right->limb : left->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = buffer[0],
+                            .src = left_larger ? left->limb : right->limb,
+                            .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = buffer[1],
+                            .src = left_larger ? right->limb : left->limb,
+                            .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
     // u in buffer[current], v in buffer[current + 1], the next pair in the other two
     unsigned int current = 0u;
     embed_word larger_used = limbs_used(buffer[0], width);
@@ -270,7 +274,7 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
         {
             // no word step was certain: one long division, u, v -> v, u mod v
             magnitude_divide(larger, smaller, quotient, buffer[into + 1u], divide_work);
-            memor.cpy(&(MemoriaCfg){.dst = buffer[into], .src = smaller, .bytes = width * sizeof(embed_u32)});
+            memor.cpy(&(MemoriaCfg){.dst = buffer[into], .src = smaller, .bytes = width * EMBED_SIZEOF(embed_u32)});
             range[into] = width;
             range[into + 1u] = width;
         }
@@ -284,7 +288,7 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
                 if (range[into + side] > (count + 1u))
                 {
                     memor.set(&(MemoriaCfg){.dst = &buffer[into + side][count + 1u],
-                                            .bytes = (range[into + side] - count - 1u) * sizeof(embed_u32),
+                                            .bytes = (range[into + side] - count - 1u) * EMBED_SIZEOF(embed_u32),
                                             .val = 0u});
                 }
                 range[into + side] = count + 1u;
@@ -300,7 +304,7 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
     if (smaller_word != 0u)
     {
         embed_u32 *const rest = buffer[(current == 0u) ? 2u : 0u];
-        memor.set(&(MemoriaCfg){.dst = rest, .bytes = width * sizeof(embed_u32), .val = 0u});
+        memor.set(&(MemoriaCfg){.dst = rest, .bytes = width * EMBED_SIZEOF(embed_u32), .val = 0u});
         magnitude_divide(buffer[current], buffer[current + 1u], quotient, rest, divide_work);
         larger_word = smaller_word;
         smaller_word = ((embed_u64)rest[1] << LIMB_BITS) | (embed_u64)rest[0];
@@ -319,7 +323,8 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
     }
     else
     {
-        memor.cpy(&(MemoriaCfg){.dst = result->limb, .src = buffer[current], .bytes = EXACT_LIMBS * sizeof(embed_u32)});
+        memor.cpy(
+            &(MemoriaCfg){.dst = result->limb, .src = buffer[current], .bytes = EXACT_LIMBS * EMBED_SIZEOF(embed_u32)});
     }
     settle_sign(result, 1);
     EXACT_SCRATCH_RELEASE(work);

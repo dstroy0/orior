@@ -24,7 +24,7 @@ static GuiEditor s_editors[GUI_EDITOR_SPLITS];
 void gui_editor_init(const GuiEditorCfg *args)
 {
     GuiEditor *const editor = &s_editors[args->split];
-    memor.set(&(MemoriaCfg){.dst = editor, .val = 0, .bytes = sizeof(*editor)});
+    memor.set(&(MemoriaCfg){.dst = editor, .val = 0, .bytes = EMBED_SIZEOF(*editor)});
     editor->caret_color = 255u;
 }
 
@@ -94,10 +94,10 @@ void gui_editor_set_names(const GuiEditorSetCfg *args)
     GuiEditor *const editor = &s_editors[args->split];
     editor->names_key[0] = '\0';
     editor->names_count = 0u;
-    if (args->key != NULL)
+    if (args->key != EMBED_NULL)
     {
         (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = editor->names_key, .src = args->key, .cap = sizeof(editor->names_key)});
+            &(CatenaFinitaCfg){.dst = editor->names_key, .src = args->key, .cap = EMBED_SIZEOF(editor->names_key)});
         editor->names_count =
             EMBED_CALL(document_names.count, DocumentNamesCfg, .key = args->key, .serial = &editor->names_serial);
     }
@@ -117,8 +117,8 @@ void gui_editor_set_shown_as(const GuiEditorSetCfg *args)
 void gui_editor_set_colors_stale(const GuiEditorSetCfg *args)
 {
     (void)args;
-    s_editors[GUI_EDITOR_FIRST].colored_palette = NULL;
-    s_editors[GUI_EDITOR_SECOND].colored_palette = NULL;
+    s_editors[GUI_EDITOR_FIRST].colored_palette = EMBED_NULL;
+    s_editors[GUI_EDITOR_SECOND].colored_palette = EMBED_NULL;
 }
 
 void gui_editor_set_caret_dropped(const GuiEditorSetCfg *args)
@@ -218,13 +218,13 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 {
     int scale = args->scale;
     // Git Blame's column goes before the numbers while it is on
-    const unsigned int history = (s_editors[args->split].history != NULL) ? GUI_EDITOR_HISTORY_CELLS : 0u;
-    const float numbers =
-        (float)(EMBED_CALL(editor_digits, EditorCtx,
-                           .lines_u64 =
-                               (s_editors[args->split].frame != NULL) ? s_editors[args->split].frame->lines : 0ULL) +
-                history) *
-        args->cell;
+    const unsigned int history = (s_editors[args->split].history != EMBED_NULL) ? GUI_EDITOR_HISTORY_CELLS : 0u;
+    const float numbers = (float)(EMBED_CALL(editor_digits, EditorCtx,
+                                             .lines_u64 = (s_editors[args->split].frame != EMBED_NULL)
+                                                              ? s_editors[args->split].frame->lines
+                                                              : 0ULL) +
+                                  history) *
+                          args->cell;
     return (int)(numbers + 0.5f) + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                               .pixels = GUI_GUTTER_BEFORE + GUI_GUTTER_AFTER, .scale = scale);
 }
@@ -293,8 +293,8 @@ EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
 EMBED_INLINE EditorHints editor_hints_on(const EditorCtx *args)
 {
     const HintsShown *const shown = s_editors[args->split].hints;
-    const EditorHints none = {NULL, 0u};
-    if ((shown == NULL) || (shown->count == 0u) || (s_editors[args->split].frame == NULL) ||
+    const EditorHints none = {EMBED_NULL, 0u};
+    if ((shown == EMBED_NULL) || (shown->count == 0u) || (s_editors[args->split].frame == EMBED_NULL) ||
         !cellul.eq(
             &(CatenaFinitaCfg){.src = shown->key, .other = s_editors[args->split].frame->key, .cap = NAME_MAX_LEN}))
     {
@@ -509,7 +509,7 @@ EMBED_INLINE void editor_cells_drawn(const EditorCtx *args)
 EMBED_INLINE float editor_text_x(const EditorCtx *args)
 {
     const ViewFrame *const frame = s_editors[args->split].frame;
-    const unsigned long long left = (frame != NULL) ? frame->left : 0ULL;
+    const unsigned long long left = (frame != EMBED_NULL) ? frame->left : 0ULL;
     return (float)args->x_i32 - ((float)left * args->cell) - s_editors[args->split].scroll_x;
 }
 
@@ -543,7 +543,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     // The row's line among the frame's rows from the view's top. Its steps give the cell of the text at the pixel. Its
     // hints' cells come out of the column, as the view counts the text's cells alone
     const ViewFrame *const frame = s_editors[args->split].frame;
-    if (frame == NULL)
+    if (frame == EMBED_NULL)
     {
         return 1;
     }
@@ -573,7 +573,7 @@ unsigned int gui_editor_column_edge(const GuiEditorPositionCellScaleCfg *args)
     const ViewFrame *const frame = s_editors[args->split].frame;
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                                   .split = args->split, .cell = args->cell, .scale = scale);
-    if ((frame == NULL) || (frame->table == 0u) || (args->cell <= 0.0f) || (args->y < args->place.y) ||
+    if ((frame == EMBED_NULL) || (frame->table == 0u) || (args->cell <= 0.0f) || (args->y < args->place.y) ||
         (args->y >= args->place.y + args->place.height) || (args->x < text_x) ||
         (args->x >= args->place.x + args->place.width))
     {
@@ -617,7 +617,7 @@ Rect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
 {
     int scale = args->scale;
     const Rect none = {0, 0, 0, 0};
-    if ((s_editors[args->split].frame == NULL) ||
+    if ((s_editors[args->split].frame == EMBED_NULL) ||
         (s_editors[args->split].frame->find.open && s_editors[args->split].frame->find.focus) ||
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
     {
@@ -671,7 +671,7 @@ Rect gui_editor_caret_draw(const GuiEditorRasterCfg *args)
                 &(MemoriaCfg){.dst = &s_editors[args->split].caret_under[row * pixel_width],
                               .src = &args->raster->pixels[(((unsigned int)args->caret.y + row) * args->raster->width) +
                                                            (unsigned int)args->caret.x],
-                              .bytes = pixel_width * sizeof(Color)});
+                              .bytes = pixel_width * EMBED_SIZEOF(Color)});
         }
         s_editors[args->split].caret_rect = args->caret;
         s_editors[args->split].caret_saved = 1;
@@ -697,7 +697,7 @@ Rect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
         memor.cpy(&(MemoriaCfg){
             .dst = &args->raster->pixels[(((unsigned int)caret.y + row) * args->raster->width) + (unsigned int)caret.x],
             .src = &s_editors[args->split].caret_under[row * pixel_width],
-            .bytes = pixel_width * sizeof(Color)});
+            .bytes = pixel_width * EMBED_SIZEOF(Color)});
     }
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = caret,
                .color = EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette,
@@ -710,7 +710,7 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
     int scale = args->scale;
     Rect *rect = args->rect;
     const ViewFrame *const frame = s_editors[args->split].frame;
-    if (frame == NULL)
+    if (frame == EMBED_NULL)
     {
         return 0;
     }
@@ -773,7 +773,7 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
     return 0;
 }
 
-// the fold that opens on `line`, or NULL
+// the fold that opens on `line`, or EMBED_NULL
 EMBED_INLINE const ViewFrameFold *editor_fold_on(const EditorCtx *args)
 {
     const ViewFrame *const frame = s_editors[args->split].frame;
@@ -784,7 +784,7 @@ EMBED_INLINE const ViewFrameFold *editor_fold_on(const EditorCtx *args)
             return &frame->fold[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The gutter's mark of a fold closed: a triangle `pixel_height` pixels tall, its point at the right. Its left side is
@@ -918,7 +918,7 @@ Color gui_editor_color(const GuiEditorPaletteCfg *args)
     }
     // the name read from the grammar store into this call's own bytes
     char text[NAME_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     (void)EMBED_CALL(document_names.read, DocumentNamesCfg, .key = editor->names_key, .name = args->name, .out = &line);
     const unsigned long long length = mmgr_line_finish(&line);
     // A name of a pair's depth is the name of the pair, a dot and the depth. With the pairs on, its bracket takes the
@@ -939,7 +939,8 @@ Color gui_editor_color(const GuiEditorPaletteCfg *args)
                 // each byte of the depth is a decimal digit, and the depth is less than CLI_HIGHLIGHT_DEPTHS
                 depth = (depth * 10u) + (unsigned int)(text[at] - '0');
             }
-            return palette->terminal[s_pair_colors[depth % (sizeof(s_pair_colors) / sizeof(s_pair_colors[0]))]];
+            return palette
+                ->terminal[s_pair_colors[depth % (EMBED_SIZEOF(s_pair_colors) / EMBED_SIZEOF(s_pair_colors[0]))]];
         }
         text[head - 1ULL] = '.';
     }
@@ -956,7 +957,7 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args)
         return;
     }
     // the cache stays invalid while the colors change, and thus a read in that time goes to the palette
-    editor->colored_palette = NULL;
+    editor->colored_palette = EMBED_NULL;
     const unsigned int retained =
         (editor->names_count < GUI_EDITOR_NAME_COLORS) ? editor->names_count : GUI_EDITOR_NAME_COLORS;
     for (unsigned int name = 0u; name < retained; name++)
@@ -1000,7 +1001,7 @@ EMBED_INLINE void editor_hint_draw(const EditorCtx *args)
         const GlyphCell *const glyph =
             EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .face = FACE_CODE, .character = character,
                        .size = args->size, .color = args->palette->text_2, .advance = &advance);
-        if (glyph != NULL)
+        if (glyph != EMBED_NULL)
         {
             EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = args->raster, .cell = glyph,
                        .x = (int)arith_round_f32(x), .y = args->y, .clip = args->clip);
@@ -1141,7 +1142,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
             const GlyphCell *const arrow = EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg,
                                                       .face = FACE_CODE, .character = GUI_EDITOR_TAB_MARK, .size = size,
                                                       .color = palette->text_3, .advance = &advance);
-            if (arrow != NULL)
+            if (arrow != EMBED_NULL)
             {
                 EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = raster, .cell = arrow,
                            .x = (int)arith_round_f32(here), .y = y, .clip = clip);
@@ -1160,7 +1161,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                                  ? EMBED_CALL(glyphs_pen.kern, GlyphsPenCfg, .face = FACE_CODE, .size = size,
                                               .left = previous, .right = character)
                                  : 0;
-            if (glyph != NULL)
+            if (glyph != EMBED_NULL)
             {
                 // a pixel's position, rounded, is far inside what an int represents
                 EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = raster, .cell = glyph,
@@ -1354,7 +1355,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
         x += toggle_width + gap;
     }
     char count_text[64];
-    VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
+    VerbaLinea count = {count_text, EMBED_SIZEOF(count_text), 0ULL};
     if (s_editors[args->split].frame->find.count == 0ULL)
     {
         mmgr_line_put(&count, command_line_message("editor.no-results"));
@@ -1500,7 +1501,7 @@ EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
 EMBED_INLINE void editor_history_draw(const EditorCtx *args)
 {
     const CliLineHistory *const history = s_editors[args->split].history;
-    if ((history == NULL) || (args->line >= history->lines) || (history->line[args->line] < 0))
+    if ((history == EMBED_NULL) || (args->line >= history->lines) || (history->line[args->line] < 0))
     {
         return;
     }
@@ -1511,11 +1512,11 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
     Civil civil = {1970u, 1u, 1u, 0u, 0u};
     EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = commit->when, .civil_out = &civil);
     char said[GUI_EDITOR_HISTORY_AUTHOR + 16u];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     // the author's name ends where a second name in brackets starts after it
     const char *const bracket =
         cellul.find(&(CatenaFinitaCfg){.src = author, .cap = POOL_BYTES, .other = " (", .other_cap = 3ULL});
-    const unsigned long long length = (bracket != NULL)
+    const unsigned long long length = (bracket != EMBED_NULL)
                                           ? (unsigned long long)(bracket - author)
                                           : cellul.len(&(CatenaFinitaCfg){.src = author, .cap = POOL_BYTES});
     mmgr_line_put_n(&line, author, (length < GUI_EDITOR_HISTORY_AUTHOR) ? length : GUI_EDITOR_HISTORY_AUTHOR);
@@ -1546,7 +1547,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     const ViewFrameRow *const stored_line = args->stored_line;
     const int find_open = s_editors[args->split].frame->find.open;
     const ViewFrameFold *const fold = EMBED_CALL(editor_fold_on, EditorCtx, .split = args->split, .line = line);
-    const int folded = (fold != NULL) && fold->closed;
+    const int folded = (fold != EMBED_NULL) && fold->closed;
     EMBED_CALL(editor_steps_laid, EditorCtx, .split = args->split, .line_line_pointer = stored_line,
                .steps_out = &s_row_steps);
     const FontLine *const steps = &s_row_steps;
@@ -1572,7 +1573,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     // line goes on to have none
     const int first = stored_line->from == 0ULL;
     char digits[24];
-    VerbaLinea number = {digits, sizeof(digits), 0ULL};
+    VerbaLinea number = {digits, EMBED_SIZEOF(digits), 0ULL};
     mmgr_line_decimal(&number, line + 1ULL, 1u);
     const float number_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
                                           .size = args->size, .text = digits, .length = number.at);
@@ -1586,7 +1587,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                    .place = args->place);
     }
     // a breakpoint's dot before the number, in the error's color
-    if (first && (s_editors[args->split].path != NULL) &&
+    if (first && (s_editors[args->split].path != EMBED_NULL) &&
         EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = s_editors[args->split].path,
                    .line = (unsigned int)line))
     {
@@ -1602,7 +1603,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     }
     // A bookmark's ribbon in the gutter's space before the numbers, in the signal's color. It takes the middle half of
     // that space, and the row's height less a quarter
-    if (first && (s_editors[args->split].path != NULL) &&
+    if (first && (s_editors[args->split].path != EMBED_NULL) &&
         EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = s_editors[args->split].path, .line = (unsigned int)line))
     {
         const int before =
@@ -1628,7 +1629,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     // The text's left is a whole pixel, the gutter's width rounded. The row's mark is the mark that the frame read for
     // its line among the lines in view
     const int marked =
-        (args->marks != NULL) && (line >= args->marks_from) && (line < args->marks_from + args->marks_count);
+        (args->marks != EMBED_NULL) && (line >= args->marks_from) && (line < args->marks_from + args->marks_count);
     EMBED_CALL(gui_gutter.mark_draw, GuiGutterCfg, .raster = raster, .palette = args->palette,
                .mark = marked ? args->marks[line - args->marks_from] : CLI_CHANGE_MARK_NONE, .rect = args->row_rect,
                .text_x = (int)args->text_x, .scale = args->scale, .clip = args->place);
@@ -1786,7 +1787,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
 {
     Raster *raster = args->raster;
     int scale = args->scale;
-    if ((s_editors[args->split].frame == NULL) ||
+    if ((s_editors[args->split].frame == EMBED_NULL) ||
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
     {
         return;
@@ -1847,29 +1848,29 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     const unsigned long long marks_count = (start < s_editors[args->split].frame->count)
                                                ? (s_editors[args->split].frame->row[last].number + 1ULL - marks_from)
                                                : 0ULL;
-    unsigned char *const marks = ((args->key != NULL) && (marks_count != 0ULL))
+    unsigned char *const marks = ((args->key != EMBED_NULL) && (marks_count != 0ULL))
                                      ? g_platform_guard->temporary_buf_alloc(marks_count, g_views_owner)
-                                     : NULL;
-    if (marks != NULL)
+                                     : EMBED_NULL;
+    if (marks != EMBED_NULL)
     {
         EMBED_CALL(cli_document_change.marks, CliChangeCfg, .key = args->key, .line = marks_from,
                    .count = (unsigned int)marks_count, .marks_out = marks);
     }
     // The plugins' marks of the lines in view, in the order of their lines. The code counts them, takes a temporary
     // cell of their count, then reads them once for the frame. The key's path from the tree's top comes after its head
-    const int keyed = (args->key != NULL) &&
+    const int keyed = (args->key != EMBED_NULL) &&
                       cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = VIEW_KEY_HEAD, .cap = PATH_MAX_LEN});
-    const char *const marked_path = keyed ? args->key + (sizeof(VIEW_KEY_HEAD) - 1u) : NULL;
-    const unsigned int plugin_count = ((marked_path != NULL) && (marks_count != 0ULL))
+    const char *const marked_path = keyed ? args->key + (EMBED_SIZEOF(VIEW_KEY_HEAD) - 1u) : EMBED_NULL;
+    const unsigned int plugin_count = ((marked_path != EMBED_NULL) && (marks_count != 0ULL))
                                           ? EMBED_CALL(cli_scripts_marks.counted, CliScriptsMarksCfg,
                                                        .path = marked_path, .line = marks_from, .lines = marks_count)
                                           : 0u;
     CliScriptsMark *const plugin_marks =
         (plugin_count != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                   (unsigned long long)plugin_count * sizeof(CliScriptsMark), g_views_owner)
-                             : NULL;
+                                   (unsigned long long)plugin_count * EMBED_SIZEOF(CliScriptsMark), g_views_owner)
+                             : EMBED_NULL;
     const unsigned int plugin_marked =
-        (plugin_marks != NULL)
+        (plugin_marks != EMBED_NULL)
             ? EMBED_CALL(cli_scripts_marks.read, CliScriptsMarksCfg, .path = marked_path, .line = marks_from,
                          .lines = marks_count, .marks_out = plugin_marks, .capacity = plugin_count)
             : 0u;
@@ -1976,7 +1977,7 @@ int gui_editor_sticky_at(const GuiEditorPositionCellScaleCfg *args)
     const ViewFrame *const frame = s_editors[args->split].frame;
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = args->scale);
-    if ((frame == NULL) || (frame->stickies == 0u) || (line_height <= 0) || (args->y < args->place.y) ||
+    if ((frame == EMBED_NULL) || (frame->stickies == 0u) || (line_height <= 0) || (args->y < args->place.y) ||
         (args->x < args->place.x) || (args->x >= args->place.x + args->place.width))
     {
         return 0;

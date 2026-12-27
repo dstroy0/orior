@@ -19,7 +19,7 @@ typedef struct
 
 static const RulersStep s_steps[] = {{1.0f, 1},   {2.0f, 2},   {5.0f, 5},   {10.0f, 5},   {20.0f, 4},   {50.0f, 5},
                                      {100.0f, 5}, {200.0f, 4}, {500.0f, 5}, {1000.0f, 5}, {2000.0f, 4}, {5000.0f, 5}};
-#define RULERS_STEPS ((unsigned int)(sizeof(s_steps) / sizeof(s_steps[0])))
+#define RULERS_STEPS ((unsigned int)(EMBED_SIZEOF(s_steps) / EMBED_SIZEOF(s_steps[0])))
 
 // the bytes of a number of a ruler
 #define RULERS_NUMBER 24
@@ -41,13 +41,13 @@ void skeletonview_rulers_laid(const SkeletonviewCtx *args)
 // the whole number nearest to `value` as a text into `number`
 static void rulers_number(float value, char number[RULERS_NUMBER])
 {
-    VerbaLinea line = {number, RULERS_NUMBER, 0u, NULL, NULL, 0u};
+    VerbaLinea line = {number, RULERS_NUMBER, 0u, EMBED_NULL, EMBED_NULL, 0u};
     // a place of the world is far inside a long long
     mmgr_line_decimal_signed(&line, (long long)arith_round_f32(value));
 }
 
-// The mark of the ruler `axis` at the pixel `place`, `length` pixels long, with the text `number` where it is not NULL.
-// The mark stands at the edge of the ruler on the viewport
+// The mark of the ruler `axis` at the pixel `place`, `length` pixels long, with the text `number` where it is not
+// EMBED_NULL. The mark stands at the edge of the ruler on the viewport
 static void rulers_mark(const SkeletonviewCtx *args, unsigned int axis, int place, int length, const char *number)
 {
     const WorkCfg *const work = args->work;
@@ -57,7 +57,7 @@ static void rulers_mark(const SkeletonviewCtx *args, unsigned int axis, int plac
     const Rect down = {ruler.x + ruler.width - length, place, length, 1};
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (axis == 0u) ? across : down,
                .color = args->color);
-    if (number == NULL)
+    if (number == EMBED_NULL)
     {
         return;
     }
@@ -103,7 +103,7 @@ static void rulers_marks(const SkeletonviewCtx *args, unsigned int axis, float w
         const int numbered = (mark % step.parts) == 0;
         char number[RULERS_NUMBER] = {0};
         rulers_number(place, number);
-        rulers_mark(args, axis, pixel, numbered ? thick : (thick / 4), numbered ? number : NULL);
+        rulers_mark(args, axis, pixel, numbered ? thick : (thick / 4), numbered ? number : EMBED_NULL);
     }
 }
 

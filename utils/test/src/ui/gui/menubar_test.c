@@ -22,13 +22,13 @@ static int own_row(unsigned int at, CommandLineItem *item, char *text)
     char *const command = text + LABEL_MAX_LEN;
     char *const args = command + LABEL_MAX_LEN;
     VerbaLinea label_line = {label, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&label_line, (item->label != NULL) ? item->label : "");
+    mmgr_line_put(&label_line, (item->label != EMBED_NULL) ? item->label : "");
     (void)mmgr_line_finish(&label_line);
     VerbaLinea command_line = {command, LABEL_MAX_LEN, 0ULL};
-    mmgr_line_put(&command_line, (item->command != NULL) ? item->command : "");
+    mmgr_line_put(&command_line, (item->command != EMBED_NULL) ? item->command : "");
     (void)mmgr_line_finish(&command_line);
     VerbaLinea args_line = {args, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&args_line, (item->args != NULL) ? item->args : "");
+    mmgr_line_put(&args_line, (item->args != EMBED_NULL) ? item->args : "");
     (void)mmgr_line_finish(&args_line);
     item->label = label;
     item->command = command;
@@ -62,7 +62,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         mmgr_line_finish(&why);
@@ -161,7 +161,7 @@ int program_main(int word_count, char **words)
     // the catalog's titles positioned across the bar, each wide and in a row, and drawn on it. And titles given as a
     // stage of the claim positioned them, taken as they are
     char catalog_text[ERR_MSG_MAX_LEN];
-    VerbaLinea catalog_err_msg = {catalog_text, sizeof(catalog_text), 0ULL};
+    VerbaLinea catalog_err_msg = {catalog_text, EMBED_SIZEOF(catalog_text), 0ULL};
     cli_check(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &catalog_err_msg), "the catalog is read");
     EMBED_CALL(window_menubar_bar.titles_layout, WindowMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     int titles_in_row = menubar.titles != 0u;
@@ -194,7 +194,7 @@ int program_main(int word_count, char **words)
 
     // a part's own rows built as a press asks for its menu: a row with its words, a line and the catalog's item
     char read_text[ERR_MSG_MAX_LEN];
-    VerbaLinea read_err_msg = {read_text, sizeof(read_text), 0ULL};
+    VerbaLinea read_err_msg = {read_text, EMBED_SIZEOF(read_text), 0ULL};
     cli_check(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &read_err_msg), "the catalog is read");
     menus_own_begin();
     menus_own_row(&(MenusCfg){.item = &(CommandLineItem){"Open", "file-open", "", "a b.txt", "", "", 0, 0, 0, 0, 0u}});
@@ -217,20 +217,20 @@ int program_main(int word_count, char **words)
                       .src = own_third.command, .cap = POOL_BYTES, .other = "close-all", .other_cap = 10u}) &&
                   (own_third.label[0] != '\0'),
               "the rows are as built, the catalog's with its label");
-    cli_check((menus_own_word(&(MenusCfg){.item_args = own_first.args}) != NULL) &&
+    cli_check((menus_own_word(&(MenusCfg){.item_args = own_first.args}) != EMBED_NULL) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = menus_own_word(&(MenusCfg){.item_args = own_first.args}),
                                                .cap = POOL_BYTES,
                                                .other = "a b.txt",
                                                .other_cap = 8u}),
               "a row's word is its args as the part passed them, a path with a space one word");
-    cli_check(menus_own_word(&(MenusCfg){.item_args = own_third.args}) == NULL,
+    cli_check(menus_own_word(&(MenusCfg){.item_args = own_third.args}) == EMBED_NULL,
               "a catalog item's pattern reads as no word");
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = menus_own_word(&(MenusCfg){.item_args = "[on|off]"}),
                                            .cap = POOL_BYTES,
                                            .other = "[on|off]",
                                            .other_cap = 9u}),
               "a word located outside the catalog is the row's, whatever it reads as");
-    menus_own_open(&(MenusCfg){.rows = NULL, .count = built, .place = MENU_PLACE_POINT, .x = 300, .y = 100});
+    menus_own_open(&(MenusCfg){.rows = EMBED_NULL, .count = built, .place = MENU_PLACE_POINT, .x = 300, .y = 100});
     CommandLineItem read;
     cli_check(menus_row(&(MenusCfg){.level = 0u, .at = 0u, .item = &read}) &&
                   cellul.eq(&(CatenaFinitaCfg){

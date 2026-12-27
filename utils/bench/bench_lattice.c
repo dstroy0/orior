@@ -78,9 +78,9 @@ static void draw_bytes(embed_u8 *into, embed_word length, embed_u64 salt)
         const embed_u64 held = next_random(&state);
         embed_word taking = length - written;
 
-        if (taking > sizeof held)
+        if (taking > EMBED_SIZEOF(held))
         {
-            taking = sizeof held;
+            taking = EMBED_SIZEOF(held);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + written, .src = &held, .bytes = taking);
         written += taking;
@@ -173,7 +173,7 @@ static unsigned pick_lattice_anchors(LatticeRule rule, unsigned point_count, uns
         unsigned order[PATTERN_POINTS_MAX];
         embed_u8 noise[PATTERN_POINTS_MAX];
 
-        draw_bytes(noise, sizeof noise, salt);
+        draw_bytes(noise, EMBED_SIZEOF(noise), salt);
 
         for (unsigned index = 0u; index < point_count; index++)
         {
@@ -211,7 +211,7 @@ static void report_lattice(const LatticeCase *shape)
 
     const embed_word step = (shape->base_count > PATTERN_SAMPLES) ? (shape->base_count / PATTERN_SAMPLES) : 1u;
 
-    for (embed_word which = 0u; which < (sizeof rules / sizeof rules[0]); which++)
+    for (embed_word which = 0u; which < (EMBED_SIZEOF(rules) / EMBED_SIZEOF(rules[0])); which++)
     {
         const LatticeRule rule = rules[which];
 
@@ -345,7 +345,7 @@ static embed_bool same_field(const void *domain, embed_word left, embed_word rig
     const double _Complex *const values = (const double _Complex *)domain;
 
     return (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &values[left], .other = &values[right],
-                       .bytes = sizeof values[0]) == 0)
+                       .bytes = EMBED_SIZEOF(values[0])) == 0)
                ? EMBED_TRUE
                : EMBED_FALSE;
 }
@@ -376,7 +376,7 @@ static void fill_field(void)
         alphabet[level] = __builtin_complex(real, imaginary);
     }
 
-    draw_bytes(picks, sizeof picks, 0x5EEDu);
+    draw_bytes(picks, EMBED_SIZEOF(picks), 0x5EEDu);
 
     for (embed_word index = 0u; index < FIELD_LENGTH; index++)
     {
@@ -551,7 +551,7 @@ static void report_swept(const LatticeCase *shape, unsigned levels, unsigned pla
 {
     static const LatticeRule rules[] = {ANCHOR_LEADING, ANCHOR_SPREAD, ANCHOR_SHUFFLED};
 
-    for (embed_word which = 0u; which < (sizeof rules / sizeof rules[0]); which++)
+    for (embed_word which = 0u; which < (EMBED_SIZEOF(rules) / EMBED_SIZEOF(rules[0])); which++)
     {
         const LatticeRule rule = rules[which];
 
@@ -604,9 +604,9 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    fill_levels(s_line, sizeof s_line, 0x11u, SYMBOL_LEVELS);
-    fill_levels(s_grid, sizeof s_grid, 0x22u, SYMBOL_LEVELS);
-    fill_levels(s_cube, sizeof s_cube, 0x33u, SYMBOL_LEVELS);
+    fill_levels(s_line, EMBED_SIZEOF(s_line), 0x11u, SYMBOL_LEVELS);
+    fill_levels(s_grid, EMBED_SIZEOF(s_grid), 0x22u, SYMBOL_LEVELS);
+    fill_levels(s_cube, EMBED_SIZEOF(s_cube), 0x33u, SYMBOL_LEVELS);
     fill_field();
 
     const embed_word line_bases = build_line(PATTERN_POINTS);
@@ -634,7 +634,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (embed_word index = 0u; index < (sizeof cases / sizeof cases[0]); index++)
+    for (embed_word index = 0u; index < (EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0])); index++)
     {
         report_lattice(&cases[index]);
     }
@@ -702,7 +702,7 @@ int program_main(int argc, char **argv)
         }
         fill_levels(s_hypercube, cells, 0x400u + dimension, SYMBOL_LEVELS);
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "cube");
             mmgr_line_decimal(&buffer_line, dimension, 1u);
             mmgr_line_put(&buffer_line, "d");
@@ -723,16 +723,17 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (embed_word which_level = 0u; which_level < (sizeof ALPHABET_SIZES / sizeof ALPHABET_SIZES[0]); which_level++)
+    for (embed_word which_level = 0u; which_level < (EMBED_SIZEOF(ALPHABET_SIZES) / EMBED_SIZEOF(ALPHABET_SIZES[0]));
+         which_level++)
     {
         const unsigned levels = ALPHABET_SIZES[which_level];
 
-        for (embed_word which_points = 0u; which_points < (sizeof POINT_COUNTS / sizeof POINT_COUNTS[0]);
+        for (embed_word which_points = 0u; which_points < (EMBED_SIZEOF(POINT_COUNTS) / EMBED_SIZEOF(POINT_COUNTS[0]));
              which_points++)
         {
             const unsigned points = POINT_COUNTS[which_points];
 
-            fill_levels(s_line, sizeof s_line, 0x11u, levels);
+            fill_levels(s_line, EMBED_SIZEOF(s_line), 0x11u, levels);
 
             const embed_word swept_bases = build_line(points);
             const embed_word seat = s_line_bases[0];

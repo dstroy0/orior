@@ -81,7 +81,7 @@ const unsigned char *zip_write_made(const ZipWriteCfg *args)
     ZipMember *const member = args->member;
     if (args->length > ZIP_WRITE_BYTES)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned int adler = 0u;
     // Explicit cast takes the const off the bytes, as a context has none, and the call alone reads them

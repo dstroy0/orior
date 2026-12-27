@@ -12,40 +12,40 @@
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
-    if (sheet->images != NULL)
+    if (sheet->images != EMBED_NULL)
     {
         g_platform_guard->buf_release(sheet->images, args->owner);
     }
-    if (sheet->outlines_cell != NULL)
+    if (sheet->outlines_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(sheet->outlines_cell, args->owner);
     }
-    if (sheet->bones != NULL)
+    if (sheet->bones != EMBED_NULL)
     {
         g_platform_guard->buf_release(sheet->bones, args->owner);
     }
-    if (sheet->live_cell != NULL)
+    if (sheet->live_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(sheet->live_cell, args->owner);
     }
-    if (sheet->atlas_cell != NULL)
+    if (sheet->atlas_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(sheet->atlas_cell, args->owner);
     }
     EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &sheet->art, .owner = args->owner);
-    if (sheet->skeleton_cell != NULL)
+    if (sheet->skeleton_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(sheet->skeleton_cell, args->owner);
     }
-    sheet->bones = NULL;
-    sheet->images = NULL;
-    sheet->outlines_cell = NULL;
-    sheet->outlines = NULL;
-    sheet->places = NULL;
-    sheet->live_cell = NULL;
+    sheet->bones = EMBED_NULL;
+    sheet->images = EMBED_NULL;
+    sheet->outlines_cell = EMBED_NULL;
+    sheet->outlines = EMBED_NULL;
+    sheet->places = EMBED_NULL;
+    sheet->live_cell = EMBED_NULL;
     sheet->live = (Reddo2dLive){0};
-    sheet->atlas_cell = NULL;
-    sheet->skeleton_cell = NULL;
+    sheet->atlas_cell = EMBED_NULL;
+    sheet->skeleton_cell = EMBED_NULL;
     sheet->skeleton.count = (Reddo2dSkeletonCounts){0};
     sheet->atlas = (Reddo2dAtlas){0};
 }
@@ -57,7 +57,7 @@ static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args, int persist
 {
     Reddo2dSheet *const sheet = args->sheet;
     Reddo2dSkeletonCounts counts = {0};
-    const int copies = args->skeleton_read != NULL;
+    const int copies = args->skeleton_read != EMBED_NULL;
     if (copies)
     {
         counts = args->skeleton_read->count;
@@ -73,7 +73,7 @@ static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args, int persist
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
     sheet->skeleton_cell = persistent ? g_platform_guard->persistent_buf_alloc((embed_word)bytes, args->owner)
                                       : g_platform_guard->temporary_buf_alloc((embed_word)bytes, args->owner);
-    if (sheet->skeleton_cell == NULL)
+    if (sheet->skeleton_cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -103,7 +103,7 @@ static unsigned int sheet_art_read(const Reddo2dSheetCfg *args, unsigned int per
         return answer;
     }
     // the refusal gave back each cell of the art
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sheet->art, .val = 0u, .bytes = sizeof(Reddo2dArt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sheet->art, .val = 0u, .bytes = EMBED_SIZEOF(Reddo2dArt));
     *args->line_out = 0u;
     return REDDO2D_READ;
 }
@@ -124,7 +124,7 @@ static unsigned int sheet_live_laid(const Reddo2dSheetCfg *args, unsigned int fr
         EMBED_CALL(reddo2d_live.bytes, Reddo2dLiveCfg, .capsules = capsules, .frames = frames, .slots = slots);
     // the tables of a skeleton inside its bounds fit a size
     sheet->live_cell = g_platform_guard->temporary_buf_alloc((embed_word)bytes + 8u, args->owner);
-    if (sheet->live_cell == NULL)
+    if (sheet->live_cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -144,10 +144,10 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
         EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = skeleton, .setup = args->setup);
     const unsigned int pages = (frames < REDDO2D_PAGES) ? (frames + 1u) : REDDO2D_PAGES;
     // the frames of a skeleton inside its bounds, and REDDO2D_PAGES pages at most, fit a size
-    const embed_word regions_bytes = (embed_word)frames * sizeof(Reddo2dAtlasRegion);
+    const embed_word regions_bytes = (embed_word)frames * EMBED_SIZEOF(Reddo2dAtlasRegion);
     sheet->atlas_cell = g_platform_guard->temporary_buf_alloc(
-        regions_bytes + ((embed_word)pages * sizeof(Reddo2dAtlasPage)), args->owner);
-    if (sheet->atlas_cell == NULL)
+        regions_bytes + ((embed_word)pages * EMBED_SIZEOF(Reddo2dAtlasPage)), args->owner);
+    if (sheet->atlas_cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -157,31 +157,32 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
         return laid;
     }
     // the frames and the bones of a skeleton inside its bounds fit a size
-    const embed_word bones = (embed_word)frames * skeleton->count.bones * sizeof(Reddo2dBakeBone);
+    const embed_word bones = (embed_word)frames * skeleton->count.bones * EMBED_SIZEOF(Reddo2dBakeBone);
     sheet->bones =
-        ((args->bones != 0u) && (bones != 0u)) ? g_platform_guard->temporary_buf_alloc(bones, args->owner) : NULL;
-    if ((args->bones != 0u) && (bones != 0u) && (sheet->bones == NULL))
+        ((args->bones != 0u) && (bones != 0u)) ? g_platform_guard->temporary_buf_alloc(bones, args->owner) : EMBED_NULL;
+    if ((args->bones != 0u) && (bones != 0u) && (sheet->bones == EMBED_NULL))
     {
         return REDDO2D_NO_CELL;
     }
     // the outlines of a frame are a record for each `slot` and the vertices of its attachments, and fit a size
     sheet->outline_room = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = skeleton,
                                      .count_out = &sheet->outline_count);
-    const embed_word records = (embed_word)frames * sheet->outline_count * sizeof(Reddo2dBakeOutline);
-    const embed_word places = (embed_word)frames * 2u * sheet->outline_room * sizeof(float);
+    const embed_word records = (embed_word)frames * sheet->outline_count * EMBED_SIZEOF(Reddo2dBakeOutline);
+    const embed_word places = (embed_word)frames * 2u * sheet->outline_room * EMBED_SIZEOF(float);
     const int outlined = (args->bones != 0u) && (sheet->outline_count != 0u);
-    sheet->outlines_cell = outlined ? g_platform_guard->temporary_buf_alloc(records + places + 8u, args->owner) : NULL;
-    if (outlined && (sheet->outlines_cell == NULL))
+    sheet->outlines_cell =
+        outlined ? g_platform_guard->temporary_buf_alloc(records + places + 8u, args->owner) : EMBED_NULL;
+    if (outlined && (sheet->outlines_cell == EMBED_NULL))
     {
         return REDDO2D_NO_CELL;
     }
     sheet->outlines = (Reddo2dBakeOutline *)sheet->outlines_cell;
     // the records are whole words, and the vertices after them keep the alignment of a float
-    sheet->places = outlined ? (float *)(void *)((unsigned char *)sheet->outlines_cell + records) : NULL;
-    const embed_word images = (embed_word)skeleton->count.attachments * sizeof(Reddo2dBakeImage);
+    sheet->places = outlined ? (float *)(void *)((unsigned char *)sheet->outlines_cell + records) : EMBED_NULL;
+    const embed_word images = (embed_word)skeleton->count.attachments * EMBED_SIZEOF(Reddo2dBakeImage);
     const int imaged = (args->bones != 0u) && (images != 0u);
-    sheet->images = imaged ? g_platform_guard->temporary_buf_alloc(images, args->owner) : NULL;
-    if (imaged && (sheet->images == NULL))
+    sheet->images = imaged ? g_platform_guard->temporary_buf_alloc(images, args->owner) : EMBED_NULL;
+    if (imaged && (sheet->images == EMBED_NULL))
     {
         return REDDO2D_NO_CELL;
     }
@@ -193,20 +194,20 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                        .regions_room = frames};
     const Reddo2dArt *const art = &sheet->art;
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
-                      .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
-                      .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-                      .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
+                      .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : EMBED_NULL,
+                      .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
+                      .skin = REDDO2D_NONE, .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
                       .atlas = &sheet->atlas, .page_put = args->page_put, .companion_put = args->companion_put,
                       .stopped = args->stopped, .context = args->context, .owner = args->owner,
-                      .refused_out = args->line_out, .live = (sheet->live_cell != NULL) ? &sheet->live : NULL,
-                      .bones_out = sheet->bones, .outlines_out = sheet->outlines, .places_out = sheet->places,
-                      .images_out = sheet->images, .setup = args->setup, .missing = args->missing,
-                      .culled = args->culled);
+                      .refused_out = args->line_out,
+                      .live = (sheet->live_cell != EMBED_NULL) ? &sheet->live : EMBED_NULL, .bones_out = sheet->bones,
+                      .outlines_out = sheet->outlines, .places_out = sheet->places, .images_out = sheet->images,
+                      .setup = args->setup, .missing = args->missing, .culled = args->culled);
 }
 
 unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->sheet, .val = 0u, .bytes = EMBED_SIZEOF(Reddo2dSheet));
     *args->line_out = 0u;
     *args->step_out = REDDO2D_SHEET_SKELETON;
     const unsigned int answer = sheet_skeleton_read(args, 0);
@@ -247,7 +248,7 @@ void reddo2d_sheet_pose_ended(const Reddo2dSheetCfg *args)
 unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0u, .bytes = EMBED_SIZEOF(Reddo2dSheet));
     *args->line_out = 0u;
     *args->step_out = REDDO2D_SHEET_SKELETON;
     unsigned int answer = sheet_skeleton_read(args, 1);
@@ -261,9 +262,9 @@ unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
         const Reddo2dArt *const art = &sheet->art;
         answer =
             EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &sheet->skeleton,
-                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
-                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-                       .scale = args->scale, .owner = args->owner, .refused_out = args->line_out,
+                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : EMBED_NULL,
+                       .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
+                       .skin = REDDO2D_NONE, .scale = args->scale, .owner = args->owner, .refused_out = args->line_out,
                        .pose_bake = &sheet->pose_bake, .missing = args->missing, .culled = args->culled);
     }
     if (answer != REDDO2D_READ)
@@ -285,11 +286,11 @@ unsigned int reddo2d_sheet_viewed(const Reddo2dSheetCfg *args)
     Reddo2dPoseBake *const view_bake = &sheet->view_bake;
     const Reddo2dArt *const art = &sheet->art;
     *args->line_out = 0u;
-    if (sheet->pose_bake.cell == NULL)
+    if (sheet->pose_bake.cell == EMBED_NULL)
     {
         return REDDO2D_RANGE;
     }
-    const int sized = (view_bake->cell != NULL) && (view_bake->frame.width == args->view_read->width) &&
+    const int sized = (view_bake->cell != EMBED_NULL) && (view_bake->frame.width == args->view_read->width) &&
                       (view_bake->frame.height == args->view_read->height) &&
                       (sheet->view_smoothing == args->smoothing);
     unsigned int answer = REDDO2D_READ;
@@ -299,7 +300,7 @@ unsigned int reddo2d_sheet_viewed(const Reddo2dSheetCfg *args)
         EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = view_bake, .owner = args->owner);
         sheet->view_smoothing = args->smoothing;
         answer = EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &sheet->skeleton,
-                            .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL,
+                            .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : EMBED_NULL,
                             .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
                             .skin = REDDO2D_NONE, .owner = args->owner, .refused_out = args->line_out,
                             .pose_bake = view_bake, .missing = args->missing, .culled = args->culled,

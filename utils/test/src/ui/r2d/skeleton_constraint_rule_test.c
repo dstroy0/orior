@@ -59,12 +59,12 @@ static const char s_text[] = "skeleton limb\n"
 // 1 where the text of the check reads into the skeleton, with its setup pose
 static int skeleton_read(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -87,17 +87,18 @@ static R2dSkeletonConstraintRead constraint_at(unsigned int constraint, int anim
                       .animation = animates ? 0u : REDDO2D_NONE, .place = frame * REDDO2D_DOPESHEET_PARTS);
 }
 
-// The rule of the constraint `read` whose key in the statement is `word`, with the rules of its kind in the table. NULL
-// for none
+// The rule of the constraint `read` whose key in the statement is `word`, with the rules of its kind in the table.
+// EMBED_NULL for none
 static const R2dSkeletonConstraintRule *rule_found(const R2dSkeletonConstraintRead *read, const char *word)
 {
-    const R2dSkeletonConstraintRule *found = NULL;
+    const R2dSkeletonConstraintRule *found = EMBED_NULL;
     const unsigned int count = EMBED_CALL(r2d_skeleton_constraint_rule.ruled, R2dSkeletonConstraintRuleCfg,
                                           .read_from = read, .rules_out = s_rules);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const int own = (s_rules[at]->word != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_rules[at]->word,
-                                                                  .other = word, .cap = REDDO2D_CHAIN_BYTES);
+        const int own =
+            (s_rules[at]->word != EMBED_NULL) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_rules[at]->word, .other = word, .cap = REDDO2D_CHAIN_BYTES);
         found = own ? s_rules[at] : found;
     }
     return found;
@@ -116,7 +117,7 @@ static void read_checked(void)
               "the read has the kind of the constraint, its bone and its target");
     cli_check((ik.bone_lines[0] == s_skeleton.bones[1].line) && (ik.target_line == s_skeleton.bones[2].line),
               "the read has the lines of the bone and of the target");
-    cli_check((rule_found(&ik, "compress") != NULL) && (rule_found(&ik, "softness") == NULL),
+    cli_check((rule_found(&ik, "compress") != EMBED_NULL) && (rule_found(&ik, "softness") == EMBED_NULL),
               "an ik of one bone has Compress and no Softness");
     const unsigned int mix = R2D_CONSTRAINT_BIT(REDDO2D_TIMELINE_MIX);
     cli_check(((ik.keyed & mix) != 0u) && ((constraint_at(CHECK_IK, 1, 5u).keyed & mix) == 0u) &&
@@ -133,8 +134,8 @@ static void states_checked(void)
     const R2dSkeletonConstraintRead keyed = constraint_at(CHECK_IK, 1, 0u);
     const R2dSkeletonConstraintRead plain = constraint_at(CHECK_IK, 1, 5u);
     const R2dSkeletonConstraintRule *const rule = rule_found(&keyed, "mix");
-    cli_check(rule != NULL, "an ik has a mix");
-    if (rule == NULL)
+    cli_check(rule != EMBED_NULL, "an ik has a mix");
+    if (rule == EMBED_NULL)
     {
         return;
     }
@@ -246,20 +247,20 @@ static void slider_checked(void)
 {
     const R2dSkeletonConstraintRead free = constraint_at(CHECK_SLIDER, 0, 0u);
     const R2dSkeletonConstraintRule *const time = rule_found(&free, "time");
-    cli_check(word_is(free.names[R2D_CONSTRAINT_TARGET], "sway") && (rule_found(&free, "from") == NULL) &&
-                  (free.target_line == s_skeleton.animations[0].line) && (time != NULL),
+    cli_check(word_is(free.names[R2D_CONSTRAINT_TARGET], "sway") && (rule_found(&free, "from") == EMBED_NULL) &&
+                  (free.target_line == s_skeleton.animations[0].line) && (time != EMBED_NULL),
               "a slider with no bone has its animation and its frame, and no range");
-    cli_check((time != NULL) && (arith_abs(number_shown(time, &free) - 3.0) < 0.001) &&
+    cli_check((time != EMBED_NULL) && (arith_abs(number_shown(time, &free) - 3.0) < 0.001) &&
                   (arith_abs(value_typed(time, &free, 5.0) - 0.5) < 0.001),
               "the time of the text shows as a count of frames");
-    if (time == NULL)
+    if (time == EMBED_NULL)
     {
         return;
     }
     const R2dSkeletonConstraintRead lean = constraint_at(CHECK_REACHED, 0, 0u);
     const R2dSkeletonConstraintRule *const reach = rule_found(&lean, "scale");
     const R2dSkeletonConstraintRule *const from = rule_found(&lean, "from");
-    const int ranged = (reach != NULL) && (from != NULL) && (rule_found(&lean, "time") == NULL) &&
+    const int ranged = (reach != EMBED_NULL) && (from != EMBED_NULL) && (rule_found(&lean, "time") == EMBED_NULL) &&
                        word_is(lean.names[R2D_CONSTRAINT_BONES], "hand");
     cli_check(ranged, "a slider with a bone has its bone and its range, and no frame");
     if (!ranged)

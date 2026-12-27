@@ -31,7 +31,7 @@ static int append_given(const CliQryPathCfg *args)
     {
         platform_thread_yield();
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_last_name, .src = args->name, .cap = sizeof(s_last_name)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_last_name, .src = args->name, .cap = EMBED_SIZEOF(s_last_name)});
     s_last_priority = args->priority;
     (void)EMBED_ATOMIC_ADD_64(&s_appended_bytes, args->size);
     (void)EMBED_ATOMIC_ADD_32(&s_appends, 1u);
@@ -72,10 +72,10 @@ static void wait_given(const WakeCtx *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the source compiled here, with the test's appends, threads, passes and wake
 #define cli_qry_path s_test_append
@@ -140,9 +140,9 @@ void test_records_reach_their_channels_in_order_and_the_ring_wraps_and_waits_for
     TEST_ASSERT_EQUAL_UINT(0u, s_last_priority);
     // the first large record's append holds, the second fills the ring, and the third waits for room past its end
     s_hold = 1;
-    queued("large one", s_large, sizeof(s_large), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
-    queued("large two", s_large, sizeof(s_large), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
-    queued("large three", s_large, sizeof(s_large), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
+    queued("large one", s_large, EMBED_SIZEOF(s_large), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
+    queued("large two", s_large, EMBED_SIZEOF(s_large), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
+    queued("large three", s_large, EMBED_SIZEOF(s_large), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
     TEST_ASSERT_TRUE(appended_by_now(before + 6u));
     TEST_ASSERT_EQUAL_STRING("large three", s_last_name);
     s_hold = 0;
@@ -155,7 +155,7 @@ static unsigned char s_whole[(4u << 20u) + 64u];
 void test_a_record_past_half_a_ring_appends_as_it_enters_and_a_refused_pass_appends_nothing(void)
 {
     const unsigned int before = EMBED_ATOMIC_LOAD(&s_appends);
-    queued("whole", s_whole, sizeof(s_whole), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
+    queued("whole", s_whole, EMBED_SIZEOF(s_whole), QRY_ORDINARY, CLI_CHANNEL_PRIMARY);
     TEST_ASSERT_EQUAL_UINT(before + 1u, EMBED_ATOMIC_LOAD(&s_appends));
     // the pool refuses the channel's pass: the record goes, appended nowhere, and the next one follows it
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_pass_refused, 1u);

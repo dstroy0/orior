@@ -68,7 +68,7 @@ void r2d_skeleton_event_field_read(const R2dSkeletonEventFieldCfg *args)
         string = (own && (key->text[0] != 0u)) ? key->text : string;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->values.amounts, .src = amounts,
-               .bytes = sizeof(read->values.amounts));
+               .bytes = EMBED_SIZEOF(read->values.amounts));
     read->values.whole = event_text_taken(skeleton->strings, string, read->values.string);
     const int audio = event_text_taken(skeleton->strings, &event->text[2u * REDDO2D_EVENT_AUDIO], read->audio);
     read->values.whole = read->values.whole && audio;
@@ -143,7 +143,7 @@ const char *r2d_skeleton_event_field_word(const R2dSkeletonEventFieldCfg *args)
         mmgr_line_ch(&line, '"');
     }
     (void)mmgr_line_finish(&line);
-    return none ? NULL : args->word_out;
+    return none ? EMBED_NULL : args->word_out;
 }
 
 const char *r2d_skeleton_event_field_key(const R2dSkeletonEventFieldCfg *args)

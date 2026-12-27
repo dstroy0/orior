@@ -39,10 +39,10 @@ static void window_change_peek_pressed(const GuiWindowCtx *args)
 {
     const char *const key = gui_frames.displayed_key();
     gui_redraw.owe();
-    if ((args->at == GUI_CHANGE_PEEK_REVERT) && (key != NULL))
+    if ((args->at == GUI_CHANGE_PEEK_REVERT) && (key != EMBED_NULL))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (!cli_change_shown_revert(key, &err_msg) && (mmgr_line_finish(&err_msg) != 0ULL))
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
@@ -75,7 +75,7 @@ static int window_change_mark_pressed(const GuiWindowCtx *args)
                                                            .cell = cell, .scale = window->frame.scale);
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
-    return (key != NULL) &&
+    return (key != EMBED_NULL) &&
            EMBED_CALL(gui_gutter.mark_hit, GuiGutterCfg, .x = args->hit->x, .text_x = text_x,
                       .scale = window->frame.scale) &&
            EMBED_CALL(view_row.position_at, ViewRowCfg, .key = key, .row = args->hit->row, .column = 0ULL,
@@ -148,7 +148,7 @@ static void window_pressed(const GuiWindowCtx *args)
         return;
     case GUI_HIT_REFERENCE_PEEK: {
         // the chosen result opened in the editor where the press opens it
-        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_reference_peek.press, GuiReferencePeekCfg, .action = hit->level, .row = hit->index,
                        .open_out = &open) == GUI_REFERENCE_PEEK_OPEN)
         {
@@ -164,7 +164,7 @@ static void window_pressed(const GuiWindowCtx *args)
         {
             const Rect crumb = EMBED_CALL(gui_crumbs.place, GuiCrumbsCfg, .index = hit->index);
             menus_own_open(&(MenusCfg){
-                .rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = crumb.x, .y = crumb.y});
+                .rows = EMBED_NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = crumb.x, .y = crumb.y});
             EMBED_CALL(window_own_menus_positioned, GuiWindowCtx);
         }
         return;
@@ -189,7 +189,7 @@ static void window_pressed(const GuiWindowCtx *args)
     {
     case GUI_HIT_WORDMARK: {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(report_err_msg.open_page, ReportErrMsgCfg, .url = GUI_WINDOW_REPOSITORY, .err_msg = &err_msg);
         break;
     }
@@ -204,7 +204,7 @@ static void window_pressed(const GuiWindowCtx *args)
     case GUI_HIT_READER_TOOL: {
         // the reader's button runs its item as a menu's row does, where the reader can choose it now
         CommandLineItem item;
-        const char *icon = NULL;
+        const char *icon = EMBED_NULL;
         if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item, .icon_out = &icon) &&
             !item.line && !window_item_disabled(&item))
         {
@@ -246,7 +246,7 @@ static void window_pressed(const GuiWindowCtx *args)
         const GuiPaneTable *const table = EMBED_CALL(window_hit_pane, GuiWindowCtx, .window_read = window,
                                                      .hit = (GuiWindowHit *)hit, .pane_number_out = &pane_number);
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 0);
-        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = hit->index, .frame = &window->frame,
                        .pane_number = pane_number, .x = hit->x, .y = hit->y, .root = command_line_root(),
                        .open_out = &open))
@@ -259,14 +259,14 @@ static void window_pressed(const GuiWindowCtx *args)
     case GUI_HIT_DEFINITIONS_ROW: {
         // the Definitions pane's row pressed: the file and the line it opens
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 0);
-        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        GuiPaneOpen open = {EMBED_NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg,
                        .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                        .row = hit->index, .frame = &window->frame, .pane_number = GUI_PANE_DEFINITIONS, .x = hit->x,
                        .y = hit->y, .root = command_line_root(), .open_out = &open))
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
-                       .place = open.placed ? &open.place : NULL);
+                       .place = open.placed ? &open.place : EMBED_NULL);
         }
         gui_redraw.owe();
         break;
@@ -322,7 +322,7 @@ static void window_pressed(const GuiWindowCtx *args)
         {
             const Position place = {open.line, 0ULL};
             EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
-                       .place = open.placed ? &place : NULL);
+                       .place = open.placed ? &place : EMBED_NULL);
         }
         else if (target == CLI_PREVIEW_OPEN_PLACE)
         {
@@ -369,7 +369,7 @@ static void window_pressed(const GuiWindowCtx *args)
                                    .clicks = gui_press.state()->clicks,
                                    .shift = args->on,
                                    .gutter = hit->hit == GUI_HIT_GUTTER,
-                                   .alt = (args->input != NULL) && ((args->input->mods & MOD_ALT) != 0u)};
+                                   .alt = (args->input != EMBED_NULL) && ((args->input->mods & MOD_ALT) != 0u)};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window_read = window, .view_input = &pointed, .edited = 0);
         break;
     }

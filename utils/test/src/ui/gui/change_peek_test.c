@@ -60,11 +60,12 @@ static void opened(const char *now)
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/peek.txt"),
               "the text is stored with a view open on it");
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewInput sized = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &err_msg);
     (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key, .head_given = 1,
-                     .head = s_head, .head_size = sizeof(s_head) - 1u, .each = head_stored_each, .context = NULL);
+                     .head = s_head, .head_size = EMBED_SIZEOF(s_head) - 1u, .each = head_stored_each,
+                     .context = EMBED_NULL);
     EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = cli_check_frame(s_key));
 }
 
@@ -108,7 +109,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -165,7 +166,7 @@ int program_main(int word_count, char **words)
 
     // the revert puts the last commit's text back as one step
     char edit_why[ERR_MSG_MAX_LEN];
-    VerbaLinea edit_err = {edit_why, sizeof(edit_why), 0ULL};
+    VerbaLinea edit_err = {edit_why, EMBED_SIZEOF(edit_why), 0ULL};
     cli_check(cli_change_shown_revert(s_key, &edit_err), "the revert's edit is written into the view");
     cli_check(text_is(s_head), "the view's text is the last commit's again");
     const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};

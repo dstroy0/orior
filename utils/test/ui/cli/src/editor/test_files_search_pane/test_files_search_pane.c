@@ -27,13 +27,13 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_temporary_taken += 1u;
-    return (s_temporary_taken == s_temporary_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_temporary_taken == s_temporary_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     s_movable_taken += 1u;
-    return (s_movable_taken == s_movable_refused) ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return (s_movable_taken == s_movable_refused) ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -50,11 +50,11 @@ static void woken_counted(void)
     s_woken_count += 1u;
 }
 
-// the pane begun on the state saved in the home: the sets `sets` and the set chosen `chosen`, each NULL for none
+// the pane begun on the state saved in the home: the sets `sets` and the set chosen `chosen`, each EMBED_NULL for none
 static void begun(const char *sets, const char *chosen)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         state_value_save(&(StateValueCfg){.folder = s_home, .key = "search.sets", .value = sets, .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(state_value_save(
@@ -99,11 +99,11 @@ static const char *reported(void)
     return s_report;
 }
 
-// the row `at`, in a static row: NULL where there is none
+// the row `at`, in a static row: EMBED_NULL where there is none
 static const CliSearchRow *row_at(unsigned int at)
 {
     static CliSearchRow s_row;
-    return cli_search_pane_row(&(CliSearchPaneCfg){.at = at, .row = &s_row}) ? &s_row : NULL;
+    return cli_search_pane_row(&(CliSearchPaneCfg){.at = at, .row = &s_row}) ? &s_row : EMBED_NULL;
 }
 
 void setUp(void)
@@ -120,11 +120,11 @@ void setUp(void)
     // the pane as new: its search's cell and its sets given back
     (void)g_platform_guard->movable_buf_release(s_search.cell, g_search_pane_owner);
     (void)g_platform_guard->movable_buf_release(s_search.query.cell, g_search_pane_owner);
-    memor.set(&(MemoriaCfg){.dst = &s_search, .val = 0, .bytes = sizeof(s_search)});
+    memor.set(&(MemoriaCfg){.dst = &s_search, .val = 0, .bytes = EMBED_SIZEOF(s_search)});
     (void)g_platform_guard->movable_buf_release(s_sets, g_search_pane_owner);
-    s_sets = NULL;
+    s_sets = EMBED_NULL;
     s_sets_bytes = 0ULL;
-    s_woken = NULL;
+    s_woken = EMBED_NULL;
     EMBED_ATOMIC_STORE(&s_stale, 0u);
     cli_unity_folder("search_pane_home", s_home);
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_HOME", s_home));
@@ -163,7 +163,7 @@ static const char s_sets_text[] = "  \nsrc:\n*.c\n\n:\n*.c\n  docs :\n*.md\n"
 
 void test_with_no_sets_the_search_covers_the_whole_tree(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, set_named());
     TEST_ASSERT_EQUAL_STRING(command_line_message("search-pane.whole-project"), s_set_name);
 }
@@ -183,7 +183,7 @@ void test_the_set_saved_is_chosen_by_its_name_and_the_choice_moves_on_through_ea
     // the pane saves the choice, and a begin after finds it again
     cli_search_pane_option(&(CliSearchPaneCfg){.which = CLI_SEARCH_SET, .now_ms = 1000ULL});
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
-    cli_search_pane_begin(&(CliSearchPaneCfg){.woken = NULL, .entries = &entries});
+    cli_search_pane_begin(&(CliSearchPaneCfg){.woken = EMBED_NULL, .entries = &entries});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     (void)set_named();
     TEST_ASSERT_EQUAL_STRING("src", s_set_name);
@@ -221,7 +221,7 @@ void test_a_saved_set_that_is_not_listed_or_sets_with_no_cell_cover_the_whole_tr
 
 void test_the_query_types_and_each_key_and_choice_starts_the_rest(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT64(0ULL, cli_search_pane_deadline_ms(&(CliSearchPaneCfg){.now_ms = 0ULL}));
     cli_search_pane_type(&(CliSearchPaneCfg){.text = "fo", .size = 2ULL, .now_ms = 500ULL});
     TEST_ASSERT_EQUAL_UINT64(500ULL + CLI_SEARCH_REST_MS, cli_search_pane_deadline_ms(&(CliSearchPaneCfg){0}));
@@ -258,7 +258,7 @@ void test_the_query_types_and_each_key_and_choice_starts_the_rest(void)
 
 void test_a_search_finds_lines_in_files_and_lays_out_a_row_for_each(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     searched("foo");
     // two files, a.c with two lines and doc/b.md with one, in the order the search found them
     TEST_ASSERT_EQUAL_UINT(5u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
@@ -297,7 +297,7 @@ void test_a_search_finds_lines_in_files_and_lays_out_a_row_for_each(void)
 
 void test_a_search_reports_one_result_none_or_more_than_it_shows(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     searched("caf");
     TEST_ASSERT_EQUAL_UINT(2u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
     const char *const one = reported();
@@ -311,7 +311,7 @@ void test_a_search_reports_one_result_none_or_more_than_it_shows(void)
 
 void test_a_regular_expression_matches_its_own_bytes_in_each_line(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     // git searches for a regular expression, in a repository of the tree's own
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
@@ -335,7 +335,7 @@ void test_a_regular_expression_matches_its_own_bytes_in_each_line(void)
 
 void test_a_code_pattern_matches_to_its_lines_end(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     cli_search_pane_option(&(CliSearchPaneCfg){.which = CLI_SEARCH_SHAPE, .now_ms = 0ULL});
     searched("int $x$;");
     const CliSearchRow *const line = row_at(1u);
@@ -345,11 +345,11 @@ void test_a_code_pattern_matches_to_its_lines_end(void)
 
 void test_a_query_of_blanks_no_tree_or_no_cell_searches_nothing(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     searched("  ");
     TEST_ASSERT_EQUAL_UINT(0u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
     cli_search_pane_type(&(CliSearchPaneCfg){.text = "foo", .size = 3ULL, .now_ms = 0ULL});
-    TEST_ASSERT_TRUE(cli_search_pane_step(&(CliSearchPaneCfg){.root = NULL, .now_ms = CLI_SEARCH_REST_MS}));
+    TEST_ASSERT_TRUE(cli_search_pane_step(&(CliSearchPaneCfg){.root = EMBED_NULL, .now_ms = CLI_SEARCH_REST_MS}));
     TEST_ASSERT_EQUAL_UINT(0u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
     // the run's scratch refused, and then the cell of its results
     s_temporary_taken = 0u;
@@ -365,7 +365,7 @@ void test_a_query_of_blanks_no_tree_or_no_cell_searches_nothing(void)
 
 void test_a_stale_search_runs_again_at_the_next_step_and_wakes_the_pane(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     // a mark before any search wakes the pane and runs nothing
     cli_search_pane_stale(&(CliSearchPaneCfg){0});
     TEST_ASSERT_EQUAL_UINT(1u, s_woken_count);
@@ -376,7 +376,7 @@ void test_a_stale_search_runs_again_at_the_next_step_and_wakes_the_pane(void)
     TEST_ASSERT_TRUE(cli_search_pane_step(&(CliSearchPaneCfg){.root = s_tree, .now_ms = 0ULL}));
     TEST_ASSERT_EQUAL_UINT(6u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
     // with no wake, the call sets the mark alone
-    s_woken = NULL;
+    s_woken = EMBED_NULL;
     cli_search_pane_stale(&(CliSearchPaneCfg){0});
     TEST_ASSERT_EQUAL_UINT(2u, s_woken_count);
 }
@@ -385,7 +385,7 @@ void test_a_stale_search_runs_again_at_the_next_step_and_wakes_the_pane(void)
 
 void test_a_match_in_a_line_of_white_or_past_the_text_kept_shows_one_byte(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     searched("\xc2\xa0");
     const CliSearchRow *const white = row_at(1u);
     TEST_ASSERT_NOT_NULL(white);
@@ -408,7 +408,7 @@ void test_a_regular_expression_git_refuses_reports_why_up_to_the_room_of_a_repor
 {
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     cli_search_pane_option(&(CliSearchPaneCfg){.which = CLI_SEARCH_REGEX, .now_ms = 0ULL});
     // the regular expressions of each system refuse a bracket with no end. The words after the expression are the
     // system's
@@ -417,7 +417,7 @@ void test_a_regular_expression_git_refuses_reports_why_up_to_the_room_of_a_repor
     CLI_TEST_ASSERT_CONTAINS("'[a'", reported());
     // why past the room of a report leaves it empty
     static char s_long[CLI_SEARCH_REPORT + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = EMBED_SIZEOF(s_long) - 1u});
     s_long[0] = '[';
     searched(s_long);
     TEST_ASSERT_EQUAL_STRING("", reported());
@@ -425,7 +425,7 @@ void test_a_regular_expression_git_refuses_reports_why_up_to_the_room_of_a_repor
 
 void test_a_later_files_lines_close_by_its_own_row(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     searched("foo");
     cli_search_pane_toggle(&(CliSearchPaneCfg){.at = 3u});
     TEST_ASSERT_EQUAL_UINT(4u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
@@ -447,7 +447,7 @@ void test_an_empty_set_or_a_saved_set_of_no_name_searches_the_whole_tree(void)
 
 void test_a_choice_of_set_with_no_home_is_not_saved(void)
 {
-    begun(s_sets_text, NULL);
+    begun(s_sets_text, EMBED_NULL);
     // every variable that names a home taken away for the call, and given back
     static char s_kept[8][PATH_MAX_LEN];
     int had[8] = {0};
@@ -455,8 +455,8 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const variable = system_facts()->config_folders[at].variable;
-        had[at] = (variable != NULL) && (platform_environment(variable, s_kept[at], PATH_MAX_LEN) != 0ULL);
-        if (variable != NULL)
+        had[at] = (variable != EMBED_NULL) && (platform_environment(variable, s_kept[at], PATH_MAX_LEN) != 0ULL);
+        if (variable != EMBED_NULL)
         {
             (void)platform_environment_set(variable, "");
         }
@@ -467,7 +467,7 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const variable = system_facts()->config_folders[at].variable;
-        if (variable != NULL)
+        if (variable != EMBED_NULL)
         {
             (void)platform_environment_set(variable, had[at] ? s_kept[at] : "");
         }
@@ -478,7 +478,7 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
 
 void test_a_lines_row_read_after_its_lines_went_is_none(void)
 {
-    begun(NULL, NULL);
+    begun(EMBED_NULL, EMBED_NULL);
     searched("foo");
     cli_search_located_free();
     TEST_ASSERT_NULL(row_at(1u));

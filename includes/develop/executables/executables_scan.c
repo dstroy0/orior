@@ -13,7 +13,7 @@ char *executables_uncommented_alloc(const ExecutablesTextCtx *args)
     // the code with its comments taken out is no longer than the text
     const unsigned long long capacity = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
     char *const code = g_platform_guard->temporary_buf_alloc(capacity, g_executables_owner);
-    if (code != NULL)
+    if (code != EMBED_NULL)
     {
         EMBED_CALL(executables_text_internal.uncommented, ExecutablesTextCtx, .text = args->text, .quote = args->quote,
                    .out = code, .capacity = capacity);
@@ -24,16 +24,16 @@ char *executables_uncommented_alloc(const ExecutablesTextCtx *args)
 unsigned int executables_calls_alloc(const ExecutablesCodeCommandCtx *args)
 {
     Call **calls = args->calls_pointer;
-    const unsigned int count = (args->code != NULL)
+    const unsigned int count = (args->code != EMBED_NULL)
                                    ? EMBED_CALL(executables_code_internal.calls, ExecutablesCodeCtx, .code = args->code,
-                                                .command = args->command, .calls = NULL, .capacity_u32 = 0u)
+                                                .command = args->command, .calls = EMBED_NULL, .capacity_u32 = 0u)
                                    : 0u;
-    *calls = (count != 0u)
-                 ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(Call), g_executables_owner)
-                 : NULL;
-    return (*calls != NULL) ? EMBED_CALL(executables_code_internal.calls, ExecutablesCodeCtx, .code = args->code,
-                                         .command = args->command, .calls = *calls, .capacity_u32 = count)
-                            : 0u;
+    *calls = (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(Call),
+                                                                   g_executables_owner)
+                           : EMBED_NULL;
+    return (*calls != EMBED_NULL) ? EMBED_CALL(executables_code_internal.calls, ExecutablesCodeCtx, .code = args->code,
+                                               .command = args->command, .calls = *calls, .capacity_u32 = count)
+                                  : 0u;
 }
 
 typedef struct
@@ -86,14 +86,14 @@ void executables_names_append(const ExecutablesNameNamesCtx *args)
         }
     }
     // a value is the path of the program's entry, and one cut short would run another file. Such a name goes unlisted
-    const int fits = (args->value == NULL) ||
+    const int fits = (args->value == EMBED_NULL) ||
                      (cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = PATH_MAX_LEN}) < PATH_MAX_LEN);
     if (fits && (args->names->count < EXECUTABLES_NAMES))
     {
         EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = args->name,
                    .length = args->length, .out = args->names->name[args->names->count], .capacity = NAME_MAX_LEN);
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->names->value[args->names->count],
-                                             .src = (args->value != NULL) ? args->value : "",
+                                             .src = (args->value != EMBED_NULL) ? args->value : "",
                                              .cap = PATH_MAX_LEN});
         args->names->count += 1u;
     }
@@ -159,8 +159,8 @@ unsigned int executables_calls(const ExecutablesCodeCtx *args)
                                                                .other_cap = (embed_word)length + 1u,
                                                                .ci = 1});
         const unsigned long long at =
-            (hit != NULL) ? (unsigned long long)(hit - args->code)
-                          : (from + cellul.len(&(CatenaFinitaCfg){.src = args->code + from, .cap = POOL_BYTES}));
+            (hit != EMBED_NULL) ? (unsigned long long)(hit - args->code)
+                                : (from + cellul.len(&(CatenaFinitaCfg){.src = args->code + from, .cap = POOL_BYTES}));
         if (args->code[at] == '\0')
         {
             break;
@@ -177,7 +177,7 @@ unsigned int executables_calls(const ExecutablesCodeCtx *args)
         }
         const unsigned long long size =
             EMBED_CALL(inside_length, ExecutablesScanCtx, .code = args->code, .open = from + gap);
-        if (args->calls == NULL)
+        if (args->calls == EMBED_NULL)
         {
             found += 1u;
         }
@@ -232,7 +232,7 @@ void executables_cmake_targets(const ExecutablesNamesTextCtx *args)
     args->names->count = 0u;
     char *const code =
         EMBED_CALL(executables_text_internal.uncommented_alloc, ExecutablesTextCtx, .text = args->text, .quote = '"');
-    Call *calls = NULL;
+    Call *calls = EMBED_NULL;
     const unsigned int count = EMBED_CALL(executables_code_command_internal.calls_alloc, ExecutablesCodeCommandCtx,
                                           .code = code, .command = "add_executable", .calls_pointer = &calls);
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -250,15 +250,16 @@ void executables_cmake_targets(const ExecutablesNamesTextCtx *args)
             continue;
         }
         char name[NAME_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = first, .name = "${PROJECT_NAME}",
                    .value = args->project);
         const unsigned long long length = mmgr_line_finish(&line);
-        if ((length != 0ULL) && (cellul.find(&(CatenaFinitaCfg){
-                                     .src = name, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) == NULL))
+        if ((length != 0ULL) &&
+            (cellul.find(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) ==
+             EMBED_NULL))
         {
             EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = args->names,
-                       .name = name, .length = length, .value = NULL);
+                       .name = name, .length = length, .value = EMBED_NULL);
         }
     }
     g_platform_guard->buf_release(calls, g_executables_owner);
@@ -269,7 +270,7 @@ int executables_cmake_project(const ExecutablesTextOutCtx *args)
 {
     char *const code =
         EMBED_CALL(executables_text_internal.uncommented_alloc, ExecutablesTextCtx, .text = args->text, .quote = '"');
-    Call *calls = NULL;
+    Call *calls = EMBED_NULL;
     const unsigned int count = EMBED_CALL(executables_code_command_internal.calls_alloc, ExecutablesCodeCommandCtx,
                                           .code = code, .command = "project", .calls_pointer = &calls);
     int found = 0;
@@ -308,7 +309,7 @@ void executables_meson_targets(const ExecutablesNamesCtx *args)
     args->names->count = 0u;
     char *const code =
         EMBED_CALL(executables_text_internal.uncommented_alloc, ExecutablesTextCtx, .text = args->text, .quote = '\'');
-    Call *calls = NULL;
+    Call *calls = EMBED_NULL;
     const unsigned int count = EMBED_CALL(executables_code_command_internal.calls_alloc, ExecutablesCodeCommandCtx,
                                           .code = code, .command = "executable", .calls_pointer = &calls);
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -318,7 +319,7 @@ void executables_meson_targets(const ExecutablesNamesCtx *args)
         {
             EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = args->names,
                        .name = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
-                       .value = NULL);
+                       .value = EMBED_NULL);
         }
     }
     g_platform_guard->buf_release(calls, g_executables_owner);
@@ -329,7 +330,7 @@ int executables_meson_project(const ExecutablesTextOutCtx *args)
 {
     char *const code =
         EMBED_CALL(executables_text_internal.uncommented_alloc, ExecutablesTextCtx, .text = args->text, .quote = '\'');
-    Call *calls = NULL;
+    Call *calls = EMBED_NULL;
     const unsigned int count = EMBED_CALL(executables_code_command_internal.calls_alloc, ExecutablesCodeCommandCtx,
                                           .code = code, .command = "project", .calls_pointer = &calls);
     int found = 0;

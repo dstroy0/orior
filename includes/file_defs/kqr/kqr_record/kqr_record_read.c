@@ -57,24 +57,24 @@ static int kqr_line_identity(const char *line, KqrIdentity *identity, unsigned i
 {
     const char *at =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0;
     }
     at += 1;
     const char *end = at;
-    for (unsigned int word = 0u; (word < 7u) && (end != NULL); word += 1u)
+    for (unsigned int word = 0u; (word < 7u) && (end != EMBED_NULL); word += 1u)
     {
         end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = end, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-        end += ((end != NULL) && (word < 6u)) ? 1 : 0;
+        end += ((end != EMBED_NULL) && (word < 6u)) ? 1 : 0;
     }
     char text[256];
     // the identity is before its end, which an int counts
-    if ((end == NULL) || ((embed_word)(end - at) >= sizeof(text)))
+    if ((end == EMBED_NULL) || ((embed_word)(end - at) >= EMBED_SIZEOF(text)))
     {
         return 0;
     }
-    kqr_text_cut(text, sizeof(text), at, (embed_word)(end - at));
+    kqr_text_cut(text, EMBED_SIZEOF(text), at, (embed_word)(end - at));
     if (!kqr_identity_read(text, identity))
     {
         return 0;
@@ -83,7 +83,7 @@ static int kqr_line_identity(const char *line, KqrIdentity *identity, unsigned i
     const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name_start,
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     char name[16];
-    if (length >= sizeof(name))
+    if (length >= EMBED_SIZEOF(name))
     {
         return 0;
     }
@@ -106,11 +106,11 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
     static KqrSample s_sample;
     // the pairs, stored apart and put after every other record
     KrepFile pairs;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pairs, .bytes = sizeof(pairs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pairs, .bytes = EMBED_SIZEOF(pairs), .val = 0);
     unsigned long long at = 0ULL;
     unsigned int number = 0u;
-    const char *stopped = NULL;
-    while ((stopped == NULL) && line_read(bytes, size, &at, s_line, sizeof(s_line)))
+    const char *stopped = EMBED_NULL;
+    while ((stopped == EMBED_NULL) && line_read(bytes, size, &at, s_line, EMBED_SIZEOF(s_line)))
     {
         number += 1u;
         s_line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -120,7 +120,7 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
         {
             continue;
         }
-        const char *rest = NULL;
+        const char *rest = EMBED_NULL;
         unsigned long long words[5] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
         if ((number == 1u) && kqr_line_type(s_line, "kqr"))
         {
@@ -140,7 +140,7 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
             const char *const after = s_line + 6;
             const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = after,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-            stopped = kqr_number_read(after, length, 10, &words[0]) ? NULL : "a cycle with no number";
+            stopped = kqr_number_read(after, length, 10, &words[0]) ? EMBED_NULL : "a cycle with no number";
             words[1] = kqr_text_number(record, after + length + ((after[length] == ' ') ? 1u : 0u));
             krep_record_add(&record->file, KQR_CYCLE_RECORD, words, 2u);
         }
@@ -152,7 +152,7 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
                 kqr_number_read(
                     after, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = after, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                     10, &words[0])
-                    ? NULL
+                    ? EMBED_NULL
                     : "a seed or a round of no number";
             krep_record_add(&record->file, seed ? KQR_SEED_RECORD : KQR_ROUND_RECORD, words, 1u);
         }
@@ -164,13 +164,13 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
             const embed_word first = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             char text[KQR_VERDICT];
-            kqr_text_cut(text, sizeof(text), field, first);
+            kqr_text_cut(text, EMBED_SIZEOF(text), field, first);
             words[0] = kqr_text_number(record, text);
             field += first + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field + first,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             const embed_word second = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-            kqr_text_cut(text, sizeof(text), field, second);
+            kqr_text_cut(text, EMBED_SIZEOF(text), field, second);
             words[1] = kqr_text_number(record, text);
             field += second + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field + second,
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
@@ -182,40 +182,41 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
                                     .other = "0123456789abcdef") >= 16u))
                            ? 1ULL
                            : 0ULL;
-            words[3] =
-                words[2] ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = NULL, .base = 16) : 0ULL;
+            words[3] = words[2]
+                           ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = EMBED_NULL, .base = 16)
+                           : 0ULL;
             field += words[2] ? 17 : 0;
             words[4] = kqr_text_number(record, field);
-            stopped = (field[0] != '\0') ? NULL : "a pair with no verdict";
+            stopped = (field[0] != '\0') ? EMBED_NULL : "a pair with no verdict";
             krep_record_add(&pairs, KQR_PAIR_RECORD, words, 5u);
         }
         else if (kqr_line_type(s_line, "sample"))
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = EMBED_SIZEOF(s_sample), .val = 0);
             stopped = kqr_line_identity(s_line, &s_sample.identity, &s_sample.answer, &rest)
-                          ? NULL
+                          ? EMBED_NULL
                           : "a sample with no identity or no answer";
-            if ((stopped == NULL) && (s_sample.answer == KQR_ANSWERS))
+            if ((stopped == EMBED_NULL) && (s_sample.answer == KQR_ANSWERS))
             {
-                const char *after = NULL;
+                const char *after = EMBED_NULL;
                 s_sample.nanoseconds =
                     EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = rest, .end = &after, .base = 10);
-                const char *least_after = NULL;
+                const char *least_after = EMBED_NULL;
                 const unsigned long long least =
                     EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = after, .end = &least_after, .base = 10);
-                const char *max_after = NULL;
+                const char *max_after = EMBED_NULL;
                 const unsigned long long max =
                     EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = least_after, .end = &max_after, .base = 10);
                 s_sample.launched = ((least_after != after) && (max_after != least_after)) ? 1 : 0;
                 s_sample.least = s_sample.launched ? least : 0ULL;
                 s_sample.max = s_sample.launched ? max : 0ULL;
             }
-            else if (stopped == NULL)
+            else if (stopped == EMBED_NULL)
             {
-                kqr_text_cut(s_sample.refusal, sizeof(s_sample.refusal), rest,
+                kqr_text_cut(s_sample.refusal, EMBED_SIZEOF(s_sample.refusal), rest,
                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = PLATFORM_TEXT_TO_TERMINATOR));
             }
-            if (stopped == NULL)
+            if (stopped == EMBED_NULL)
             {
                 krep_record_add(&record->file, KQR_SAMPLE_RECORD, s_words,
                                 kqr_sample_words(record, &s_sample, s_words));
@@ -227,11 +228,11 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
             s_query.cases_address = 0ULL;
             s_query.refusal[0] = '\0';
             stopped = kqr_line_identity(s_line, &s_query.identity, &s_query.answer, &rest)
-                          ? NULL
+                          ? EMBED_NULL
                           : "a query with no identity or no answer";
-            if ((stopped == NULL) && (s_query.answer == KQR_ANSWERS))
+            if ((stopped == EMBED_NULL) && (s_query.answer == KQR_ANSWERS))
             {
-                const char *after = NULL;
+                const char *after = EMBED_NULL;
                 while ((*rest != '\0') && (s_query.words < KQR_WORDS))
                 {
                     s_query.word[s_query.words] =
@@ -250,12 +251,12 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
                     s_query.words = s_query.identity.cases;
                 }
             }
-            else if (stopped == NULL)
+            else if (stopped == EMBED_NULL)
             {
-                kqr_text_cut(s_query.refusal, sizeof(s_query.refusal), rest,
+                kqr_text_cut(s_query.refusal, EMBED_SIZEOF(s_query.refusal), rest,
                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = PLATFORM_TEXT_TO_TERMINATOR));
             }
-            if (stopped == NULL)
+            if (stopped == EMBED_NULL)
             {
                 krep_record_add(&record->file, KQR_QUERY_RECORD, s_words, kqr_query_words(record, &s_query, s_words));
             }
@@ -276,11 +277,11 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
         krep_record_add(&record->file, KQR_PAIR_RECORD, pair_words, (pair.count < 5u) ? pair.count : 5u);
     }
     krep_free(&pairs);
-    if (stopped != NULL)
+    if (stopped != EMBED_NULL)
     {
         char digits[24];
         const embed_word digits_at =
-            verba_numerus.u64(&(VerbaNumerusCfg){.out = digits, .cap = sizeof(digits), .at = 0u, .val = number});
+            verba_numerus.u64(&(VerbaNumerusCfg){.out = digits, .cap = EMBED_SIZEOF(digits), .at = 0u, .val = number});
         embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -343,7 +344,7 @@ static void kqr_queries_once(KqrRecord *record)
 static unsigned int kqr_first_code(const KqrRecord *record)
 {
     KrepRecord entry;
-    return krep_record_read(&record->file, 0u, &entry, NULL, 0u) ? entry.code : KREP_RECORD_NONE;
+    return krep_record_read(&record->file, 0u, &entry, EMBED_NULL, 0u) ? entry.code : KREP_RECORD_NONE;
 }
 
 int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, embed_word room)
@@ -354,8 +355,10 @@ int kqr_read(KqrRecord *record, const char *path, const char *member, char *erro
         const embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-        verba_finis.finish(&(VerbaFinisCfg){
-            .out = error, .cap = room, .at = kqr_error_put(error, room, error_at, s_no_room, sizeof(s_no_room) - 1u)});
+        verba_finis.finish(
+            &(VerbaFinisCfg){.out = error,
+                             .cap = room,
+                             .at = kqr_error_put(error, room, error_at, s_no_room, EMBED_SIZEOF(s_no_room) - 1u)});
         return 0;
     }
     const int read = krep_read(&record->file, path, KQR_TYPE, error, room);
@@ -363,7 +366,7 @@ int kqr_read(KqrRecord *record, const char *path, const char *member, char *erro
     if (read == 2)
     {
         // the text form: its bytes read again, as the run stores them, and taken as records
-        const unsigned char *bytes = NULL;
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         krep_open(&record->file, KQR_TYPE);
         const unsigned long long named = krep_text_number(
@@ -401,8 +404,10 @@ int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const c
         const embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-        verba_finis.finish(&(VerbaFinisCfg){
-            .out = error, .cap = room, .at = kqr_error_put(error, room, error_at, s_no_room, sizeof(s_no_room) - 1u)});
+        verba_finis.finish(
+            &(VerbaFinisCfg){.out = error,
+                             .cap = room,
+                             .at = kqr_error_put(error, room, error_at, s_no_room, EMBED_SIZEOF(s_no_room) - 1u)});
         return 0;
     }
     int ok = krep_viewed_at(path, KQR_TABLE, name, &record->file, error, room);
@@ -412,8 +417,10 @@ int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const c
         const embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-        verba_finis.finish(&(VerbaFinisCfg){
-            .out = error, .cap = room, .at = kqr_error_put(error, room, error_at, s_no_kqr, sizeof(s_no_kqr) - 1u)});
+        verba_finis.finish(
+            &(VerbaFinisCfg){.out = error,
+                             .cap = room,
+                             .at = kqr_error_put(error, room, error_at, s_no_kqr, EMBED_SIZEOF(s_no_kqr) - 1u)});
         ok = 0;
     }
     if (ok && (kqr_first_code(record) != KQR_MEMBER_RECORD))

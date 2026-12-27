@@ -96,7 +96,7 @@ unsigned int reddo2d_dopesheet_row_found(const Reddo2dDopesheetRowCfg *args)
     const unsigned int found = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
                                           .skeleton_read = args->skeleton_read, .name = args->name);
     const int every = (found == REDDO2D_NONE) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name,
-                                                            .other = s_every, .cap = sizeof(s_every));
+                                                            .other = s_every, .cap = EMBED_SIZEOF(s_every));
     return every ? REDDO2D_DOPESHEET_EVERY : found;
 }
 
@@ -133,12 +133,12 @@ unsigned int reddo2d_dopesheet_row_attachment(const Reddo2dDopesheetRowCfg *args
                : REDDO2D_NONE;
 }
 
-// the attachment of the row `row`, NULL for a row that is of none
+// the attachment of the row `row`, EMBED_NULL for a row that is of none
 static const Reddo2dAttachment *row_attachment(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *row)
 {
     const int attached = (row->kind == REDDO2D_DOPESHEET_TIMELINE) && REDDO2D_TIMELINE_ATTACHED(row->timeline) &&
                          (row->attachment < skeleton->count.attachments);
-    return attached ? &skeleton->attachments[row->attachment] : NULL;
+    return attached ? &skeleton->attachments[row->attachment] : EMBED_NULL;
 }
 
 // The path of the folder at the item `target` onto `out`, after the word of the draw order and with no slash at its
@@ -214,7 +214,7 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
         return;
     }
     (void)mmgr_line_put(args->out, row_word(skeleton, row));
-    if ((args->part != NULL) && (args->part[0] != '\0'))
+    if ((args->part != EMBED_NULL) && (args->part[0] != '\0'))
     {
         (void)mmgr_line_put(args->out, " ");
         (void)mmgr_line_put(args->out, args->part);
@@ -225,7 +225,7 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
         row_item_put(skeleton, row->target, args->out);
     }
     const Reddo2dAttachment *const attachment = row_attachment(skeleton, row);
-    if (attachment != NULL)
+    if (attachment != EMBED_NULL)
     {
         (void)mmgr_line_put(args->out, ": ");
         (void)mmgr_line_put(args->out, attachment->name);
@@ -260,7 +260,7 @@ void reddo2d_dopesheet_row_whole(const Reddo2dDopesheetRowCfg *args)
         break;
     }
     const Reddo2dAttachment *const attachment = row_attachment(skeleton, row);
-    if (attachment != NULL)
+    if (attachment != EMBED_NULL)
     {
         (void)mmgr_line_put(args->out, " ");
         (void)mmgr_line_put(args->out, attachment->name);
@@ -275,7 +275,7 @@ unsigned int reddo2d_dopesheet_row_line(const Reddo2dDopesheetRowCfg *args)
     const Reddo2dDopesheetRow *const row = args->row;
     const unsigned int index = REDDO2D_SKELETON_INDEX(row->target);
     const Reddo2dAttachment *const attachment = row_attachment(skeleton, row);
-    if (attachment != NULL)
+    if (attachment != EMBED_NULL)
     {
         return attachment->line;
     }

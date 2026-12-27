@@ -36,7 +36,7 @@
 #define SNAP_ORIGIN_ALPHA 400.0
 
 // A control: what it does, and the switch, the value or the command that it has. Then its row, 0 for the overlay and
-// from 1 for the panel. Last its icon, and the message of its word, NULL for none
+// from 1 for the panel. Last its icon, and the message of its word, EMBED_NULL for none
 typedef struct
 {
     unsigned int does;
@@ -47,43 +47,36 @@ typedef struct
 } SnapControl;
 
 static const SnapControl s_controls[R2D_GAMEVIEW_SNAP_CONTROLS] = {
-    {SNAP_SWITCH, R2D_SNAP_SHOWN, 0u, "grid", NULL},
-    {SNAP_NUMBER, R2D_SNAP_GRID_X, 0u, NULL, NULL},
-    {SNAP_SWITCH, R2D_SNAP_OPEN, 0u, "gear", NULL},
-    {SNAP_SWITCH, R2D_SNAP_GRIDDED, 0u, "magnet", NULL},
-    {SNAP_SWITCH, R2D_SNAP_STEPPED, 0u, "increment", NULL},
-    {SNAP_NUMBER, R2D_SNAP_STEP_X, 0u, NULL, NULL},
-    {SNAP_SWITCH, R2D_SNAP_TURNED, 0u, "angle", NULL},
-    {SNAP_NUMBER, R2D_SNAP_ANGLE, 0u, NULL, NULL},
-    {SNAP_SWITCH, R2D_SNAP_SCALED, 0u, "multiplier", NULL},
-    {SNAP_NUMBER, R2D_SNAP_SCALE, 0u, NULL, NULL},
-    {SNAP_SWITCH, R2D_SNAP_SHOWN, 1u, "check", NULL},
-    {SNAP_NUMBER, R2D_SNAP_OPACITY, 2u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_GRID_X, 3u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_GRID_Y, 3u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_STEP_X, 4u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_STEP_Y, 4u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_PLACE_X, 5u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_PLACE_Y, 5u, NULL, NULL},
-    {SNAP_NUMBER, R2D_SNAP_TURN, 6u, NULL, NULL},
-    {SNAP_RUN, R2D_SNAP_PUSH, 7u, NULL, "r2d.snap-x"},
-    {SNAP_RUN, R2D_SNAP_PUSH, 7u, NULL, "r2d.snap-y"},
-    {SNAP_RUN, R2D_SNAP_PUSH, 7u, NULL, "r2d.snap-all-axes"},
-    {SNAP_RUN, R2D_SNAP_TO_OBJECT, 8u, NULL, "r2d.snap-copy"},
-    {SNAP_RUN, R2D_SNAP_CUSTOM, 9u, NULL, "r2d.snap-custom"},
-    {SNAP_RUN, R2D_SNAP_WORLD, 10u, NULL, "r2d.snap-world"}};
+    {SNAP_SWITCH, R2D_SNAP_SHOWN, 0u, "grid", EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_GRID_X, 0u, EMBED_NULL, EMBED_NULL},
+    {SNAP_SWITCH, R2D_SNAP_OPEN, 0u, "gear", EMBED_NULL},
+    {SNAP_SWITCH, R2D_SNAP_GRIDDED, 0u, "magnet", EMBED_NULL},
+    {SNAP_SWITCH, R2D_SNAP_STEPPED, 0u, "increment", EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_STEP_X, 0u, EMBED_NULL, EMBED_NULL},
+    {SNAP_SWITCH, R2D_SNAP_TURNED, 0u, "angle", EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_ANGLE, 0u, EMBED_NULL, EMBED_NULL},
+    {SNAP_SWITCH, R2D_SNAP_SCALED, 0u, "multiplier", EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_SCALE, 0u, EMBED_NULL, EMBED_NULL},
+    {SNAP_SWITCH, R2D_SNAP_SHOWN, 1u, "check", EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_OPACITY, 2u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_GRID_X, 3u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_GRID_Y, 3u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_STEP_X, 4u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_STEP_Y, 4u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_PLACE_X, 5u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_PLACE_Y, 5u, EMBED_NULL, EMBED_NULL},
+    {SNAP_NUMBER, R2D_SNAP_TURN, 6u, EMBED_NULL, EMBED_NULL},
+    {SNAP_RUN, R2D_SNAP_PUSH, 7u, EMBED_NULL, "r2d.snap-x"},
+    {SNAP_RUN, R2D_SNAP_PUSH, 7u, EMBED_NULL, "r2d.snap-y"},
+    {SNAP_RUN, R2D_SNAP_PUSH, 7u, EMBED_NULL, "r2d.snap-all-axes"},
+    {SNAP_RUN, R2D_SNAP_TO_OBJECT, 8u, EMBED_NULL, "r2d.snap-copy"},
+    {SNAP_RUN, R2D_SNAP_CUSTOM, 9u, EMBED_NULL, "r2d.snap-custom"},
+    {SNAP_RUN, R2D_SNAP_WORLD, 10u, EMBED_NULL, "r2d.snap-world"}};
 
-// the messages of the names of the rows of the panel, NULL for a row whose control covers it
-static const char *const s_names[SNAP_ROWS] = {"r2d.snap-display",
-                                               "r2d.snap-opacity",
-                                               "r2d.snap-grid-size",
-                                               "r2d.snap-increment",
-                                               "r2d.snap-position",
-                                               "r2d.snap-rotation",
-                                               "r2d.snap-align",
-                                               NULL,
-                                               NULL,
-                                               NULL};
+// the messages of the names of the rows of the panel, EMBED_NULL for a row whose control covers it
+static const char *const s_names[SNAP_ROWS] = {
+    "r2d.snap-display",  "r2d.snap-opacity", "r2d.snap-grid-size", "r2d.snap-increment", "r2d.snap-position",
+    "r2d.snap-rotation", "r2d.snap-align",   EMBED_NULL,           EMBED_NULL,           EMBED_NULL};
 
 // the open field: its control, its text and the bytes of that. R2D_GAMEVIEW_SNAP_CONTROLS is no field
 typedef struct
@@ -116,7 +109,7 @@ static unsigned long long snap_word(const R2dSceneSnap *snap, unsigned int at, c
     {
         statement_value_put(&line, snap->value[control->at]);
     }
-    else if (control->word != NULL)
+    else if (control->word != EMBED_NULL)
     {
         mmgr_line_put(&line, command_line_message(control->word));
     }
@@ -144,13 +137,13 @@ void gameview_snap_laid(const GameviewSnapCfg *args)
         if (control->row != row)
         {
             row = control->row;
-            x = left + pad + ((s_names[row - 1u] != NULL) ? name : 0);
+            x = left + pad + ((s_names[row - 1u] != EMBED_NULL) ? name : 0);
         }
         // X and Y of Align Selected are square, All Axes takes the rest, and a button alone covers its row
         const int all = at == (R2D_GAMEVIEW_SNAP_ALIGN_X + 2u);
         const int named = all ? ((2 * number) - (2 * side)) : side;
-        const int run = (s_names[(row != 0u) ? (row - 1u) : 0u] != NULL) ? named : (name + (2 * number));
-        const int width = (control->icon != NULL) ? side : ((control->does == SNAP_RUN) ? run : number);
+        const int run = (s_names[(row != 0u) ? (row - 1u) : 0u] != EMBED_NULL) ? named : (name + (2 * number));
+        const int width = (control->icon != EMBED_NULL) ? side : ((control->does == SNAP_RUN) ? run : number);
         // a row is one of eleven, far inside an int
         const Rect rect = {x, last.y + ((int)row * side) + ((row != 0u) ? pad : 0), width, side};
         const int fits = (last.width != 0) && ((row == 0u) || open) &&
@@ -274,15 +267,15 @@ static void snap_control_draw(const WorkCfg *work, const R2dSceneSnap *snap, uns
     const int off = (control->does == SNAP_RUN) && (control->at == R2D_SNAP_CUSTOM) && !snap->custom;
     const Color color = lit ? palette->well : (off ? palette->text_2 : palette->text);
     snap_fill(work, rect, lit ? palette->signal : ((control->does == SNAP_NUMBER) ? palette->well : palette->surface));
-    if (control->icon != NULL)
+    if (control->icon != EMBED_NULL)
     {
         // the side of an icon is far inside an int and stays positive at any scale
         const RasterMask *const mask_bits =
             (EMBED_CALL(window_icons.ready, IconsCfg))
                 ? EMBED_CALL(window_icons.icon, IconsCfg, .name = control->icon, .size = (unsigned int)side,
                              .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-                : NULL;
-        if (mask_bits != NULL)
+                : EMBED_NULL;
+        if (mask_bits != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
                        .x = rect.x + ((rect.width - side) / 2), .y = rect.y + ((rect.height - side) / 2),
@@ -318,7 +311,7 @@ void gameview_snap_draw(const GameviewSnapCfg *args)
     }
     for (unsigned int row = 0u; (ground.width != 0) && (row < SNAP_ROWS); row += 1u)
     {
-        if (s_names[row] != NULL)
+        if (s_names[row] != EMBED_NULL)
         {
             const char *const name = command_line_message(s_names[row]);
             // a row is one of ten, far inside an int

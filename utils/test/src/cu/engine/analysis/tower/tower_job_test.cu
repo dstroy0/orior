@@ -60,25 +60,26 @@ static long job_test_lifted(const unsigned short *lanes, const int *values, cons
                             const TowerEdge *edges, unsigned int edge_count, int *out, unsigned int *floors)
 {
     unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
-    const unsigned long long bytes = count * ((values != NULL) ? sizeof(int) : sizeof(unsigned short));
-    void *device = NULL;
+    const unsigned long long bytes =
+        count * ((values != EMBED_NULL) ? EMBED_SIZEOF(int) : EMBED_SIZEOF(unsigned short));
+    void *device = EMBED_NULL;
     if ((!platform_device_room_taken((embed_word)bytes, platform_place_g_program_owner, 1, (void **)&device)) ||
-        (!platform_device_crossed_into(device, (values != NULL) ? (const void *)values : (const void *)lanes,
+        (!platform_device_crossed_into(device, (values != EMBED_NULL) ? (const void *)values : (const void *)lanes,
                                        (embed_word)bytes)))
     {
         platform_device_given(device, platform_place_g_program_owner);
         return -1L;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int *coefficients = NULL;
-    unsigned int *scratch = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int *coefficients = EMBED_NULL;
+    unsigned int *scratch = EMBED_NULL;
     TowerLiftRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = EMBED_SIZEOF(lift), .val = 0);
     // Explicit casts read the memory of the device as the lattice that crossed into it
-    lift.device_lanes = (values != NULL) ? NULL : (const unsigned short *)device;
-    lift.device_values = (values != NULL) ? (const int *)device : NULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
+    lift.device_lanes = (values != EMBED_NULL) ? EMBED_NULL : (const unsigned short *)device;
+    lift.device_values = (values != EMBED_NULL) ? (const int *)device : EMBED_NULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = EMBED_SIZEOF(lift.extent));
     lift.coefficients = &coefficients;
     lift.scratch = &scratch;
     lift.floors = floors;
@@ -88,7 +89,7 @@ static long job_test_lifted(const unsigned short *lanes, const int *values, cons
     const long lifted = tower_lift(&lift);
     if (lifted == 0L)
     {
-        (void)platform_device_crossed_out(out, coefficients, (embed_word)count * sizeof(int));
+        (void)platform_device_crossed_out(out, coefficients, (embed_word)count * EMBED_SIZEOF(int));
     }
     platform_device_given(device, platform_place_g_program_owner);
     return lifted;
@@ -99,12 +100,12 @@ static long job_test_job(const unsigned short *lanes, const int *values, const u
                          const TowerEdge *edges, unsigned int edge_count, int *out, unsigned int *floors)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TowerLiftJobRequest job;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
     job.lanes = lanes;
     job.values = values;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = job.extent, .src = extent, .bytes = sizeof(job.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = job.extent, .src = extent, .bytes = EMBED_SIZEOF(job.extent));
     job.edges = edges;
     job.edge_count = edge_count;
     job.coefficients = out;
@@ -139,28 +140,28 @@ static long job_test_lowered(const unsigned short *lanes, const unsigned long lo
                              unsigned long long *mismatches, int *room)
 {
     unsigned int floors = 0u;
-    if (job_test_lifted(lanes, NULL, extent, edges, edge_count, room, &floors) != 0L)
+    if (job_test_lifted(lanes, EMBED_NULL, extent, edges, edge_count, room, &floors) != 0L)
     {
         return -1L;
     }
     const unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
-    int *coefficients = NULL;
-    void *device = NULL;
+    int *coefficients = EMBED_NULL;
+    void *device = EMBED_NULL;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long answer = -1L;
     if ((tower_capacity(extent, &coefficients, &error) == 0L) &&
-        (platform_device_crossed_into(coefficients, crystal, (embed_word)count * sizeof(int))) &&
-        (platform_device_room_taken((embed_word)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+        (platform_device_crossed_into(coefficients, crystal, (embed_word)count * EMBED_SIZEOF(int))) &&
+        (platform_device_room_taken((embed_word)count * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device)) &&
-        (platform_device_crossed_into(device, lanes, (embed_word)count * sizeof(unsigned short))))
+        (platform_device_crossed_into(device, lanes, (embed_word)count * EMBED_SIZEOF(unsigned short))))
     {
-        const unsigned short *device_rebuilt = NULL;
+        const unsigned short *device_rebuilt = EMBED_NULL;
         TowerLowerRequest lower;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
         // Explicit cast reads the memory of the device as the lanes that crossed into it
         lower.device_lanes = (const unsigned short *)device;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = sizeof(lower.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = EMBED_SIZEOF(lower.extent));
         lower.mismatches = mismatches;
         lower.device_rebuilt = &device_rebuilt;
         lower.rebuilt = rebuilt;
@@ -179,12 +180,12 @@ static long job_test_lowered_job(const unsigned short *lanes, const unsigned lon
                                  unsigned short *rebuilt, unsigned long long *mismatches)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TowerLowerJobRequest lower;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = EMBED_SIZEOF(lower), .val = 0);
     lower.coefficients = crystal;
     lower.lanes = lanes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = sizeof(lower.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = extent, .bytes = EMBED_SIZEOF(lower.extent));
     lower.edges = edges;
     lower.edge_count = edge_count;
     lower.mismatches = mismatches;
@@ -203,7 +204,7 @@ static unsigned int job_test_trip(const char *what, const unsigned short *lanes,
     unsigned int floors = 0u;
     unsigned long long miss = 1ULL;
     unsigned long long miss_job = 1ULL;
-    int agree = (job_test_job(lanes, NULL, extent, edges, edge_count, crystal, &floors) == 0L) &&
+    int agree = (job_test_job(lanes, EMBED_NULL, extent, edges, edge_count, crystal, &floors) == 0L) &&
                 (job_test_lowered_job(lanes, extent, edges, edge_count, crystal, rebuilt_job, &miss_job) == 0L) &&
                 (miss_job == 0ULL);
     for (unsigned long long at = 0ULL; (agree != 0) && (at < count); at++)
@@ -228,21 +229,21 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int *const values = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner,
-                                                   PLATFORM_TIER_TEMPORARY);
-    int *const lifted = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner,
-                                                   PLATFORM_TIER_TEMPORARY);
-    int *const job = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner,
+        JOB_TEST_LANES_MAX * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const values = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * EMBED_SIZEOF(int),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const lifted = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * EMBED_SIZEOF(int),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const job = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * EMBED_SIZEOF(int), platform_place_g_program_owner,
                                                 PLATFORM_TIER_TEMPORARY);
     unsigned int *const tables = (unsigned int *)platform_cell_taken(
-        2u * JOB_TEST_EDGE_SIZE * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        2u * JOB_TEST_EDGE_SIZE * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const rebuilt = (unsigned short *)platform_cell_taken(
-        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        JOB_TEST_LANES_MAX * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const rebuilt_job = (unsigned short *)platform_cell_taken(
-        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((lanes == NULL) || (values == NULL) || (lifted == NULL) || (job == NULL) || (tables == NULL) ||
-        (rebuilt == NULL) || (rebuilt_job == NULL))
+        JOB_TEST_LANES_MAX * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((lanes == EMBED_NULL) || (values == EMBED_NULL) || (lifted == EMBED_NULL) || (job == EMBED_NULL) ||
+        (tables == EMBED_NULL) || (rebuilt == EMBED_NULL) || (rebuilt_job == EMBED_NULL))
     {
         return 1;
     }
@@ -256,7 +257,7 @@ int program_main(int argc, char **argv)
     job_test_permutation(tables + JOB_TEST_EDGE_SIZE);
     // the tower's pool and edge table, taken once for the widest lattice and the widest edge before the cases run
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     if (tower_reserve(JOB_TEST_LANES_MAX, JOB_TEST_EDGE_SIZE, &reserve_error) == 0)
     {
         return 1;
@@ -277,18 +278,18 @@ int program_main(int argc, char **argv)
     two[1].forward = tables + JOB_TEST_EDGE_SIZE;
 
     unsigned int failed = 0u;
-    failed += job_test_case("16-bit samples with no edge lift as tower_lift lifts them", lanes, NULL, cube, NULL, 0u,
-                            lifted, job);
-    failed += job_test_case("16-bit samples with an edge on floor 1 lift as tower_lift lifts them", lanes, NULL, cube,
-                            one, 1u, lifted, job);
-    failed += job_test_case("a wider lattice with edges on floors 0 and 2 lifts as tower_lift lifts it", lanes, NULL,
-                            wide, two, 2u, lifted, job);
-    failed += job_test_case("a lattice of ints of either sign lifts as tower_lift lifts it", NULL, values, wide, NULL,
-                            0u, lifted, job);
+    failed += job_test_case("16-bit samples with no edge lift as tower_lift lifts them", lanes, EMBED_NULL, cube,
+                            EMBED_NULL, 0u, lifted, job);
+    failed += job_test_case("16-bit samples with an edge on floor 1 lift as tower_lift lifts them", lanes, EMBED_NULL,
+                            cube, one, 1u, lifted, job);
+    failed += job_test_case("a wider lattice with edges on floors 0 and 2 lifts as tower_lift lifts it", lanes,
+                            EMBED_NULL, wide, two, 2u, lifted, job);
+    failed += job_test_case("a lattice of ints of either sign lifts as tower_lift lifts it", EMBED_NULL, values, wide,
+                            EMBED_NULL, 0u, lifted, job);
     values[17] = ENGINE_COEFFICIENT_LIMIT;
     unsigned int floors = 0u;
-    failed += job_test_check((job_test_lifted(NULL, values, wide, NULL, 0u, lifted, &floors) != 0L) &&
-                                 (job_test_job(NULL, values, wide, NULL, 0u, job, &floors) != 0L),
+    failed += job_test_check((job_test_lifted(EMBED_NULL, values, wide, EMBED_NULL, 0u, lifted, &floors) != 0L) &&
+                                 (job_test_job(EMBED_NULL, values, wide, EMBED_NULL, 0u, job, &floors) != 0L),
                              "a value at the limit errors both ways");
     failed += job_test_trip("the lift job and the lower job give back the samples of the cube with one edge", lanes,
                             cube, one, 1u, job, lifted, rebuilt, rebuilt_job);

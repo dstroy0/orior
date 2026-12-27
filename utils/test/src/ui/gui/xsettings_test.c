@@ -85,16 +85,14 @@ int program_main(int word_count, char **words)
               "animations on are read");
     enabled = -1;
     const unsigned long long high = list_written(s_list, 1, "Gtk/EnableAnimations", 20u, 0u);
-    cli_check(
-        EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_list, .size = high, .enabled = &enabled) &&
-            (enabled == 0),
-        "and high byte first");
+    cli_check(EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_list, .size = high, .enabled = &enabled) &&
+                  (enabled == 0),
+              "and high byte first");
     enabled = -1;
     const unsigned long long other = list_written(s_list, 0, "Gtk/EnableAnimationZ", 20u, 0u);
-    cli_check(
-        !EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_list, .size = other, .enabled = &enabled) &&
-            (enabled == -1),
-        "a list without the setting does not answer");
+    cli_check(!EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_list, .size = other, .enabled = &enabled) &&
+                  (enabled == -1),
+              "a list without the setting does not answer");
     const unsigned long long whole = list_written(s_list, 0, "Gtk/EnableAnimations", 20u, 0u);
     int cut_answered = 0;
     for (unsigned long long size = 0ULL; size < whole; size += 1ULL)
@@ -103,7 +101,7 @@ int program_main(int word_count, char **words)
             EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_list, .size = size, .enabled = &enabled);
     }
     cli_check(cut_answered == 0, "a list cut short anywhere does not answer");
-    cli_check(!EMBED_CALL(xsettings.animations, XsettingsCfg, .data = NULL, .size = 0ULL, .enabled = &enabled),
+    cli_check(!EMBED_CALL(xsettings.animations, XsettingsCfg, .data = EMBED_NULL, .size = 0ULL, .enabled = &enabled),
               "and nor does no list");
     return cli_on_check();
 }

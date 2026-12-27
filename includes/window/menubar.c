@@ -20,7 +20,7 @@ static const WindowTitlesAt s_titles_at[] = {{1600, MENUBAR_TITLES}, {1440, 13u}
 
 void window_menubar_init(const WindowMenubarCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->menubar, .val = 0, .bytes = sizeof(*args->menubar)});
+    memor.set(&(MemoriaCfg){.dst = args->menubar, .val = 0, .bytes = EMBED_SIZEOF(*args->menubar)});
     args->menubar->pointed = -1;
 }
 
@@ -163,7 +163,7 @@ static void menubar_menu_position(const MenubarCtx *args)
     const int window_width = (int)args->frame->width;
     const int window_height = (int)args->frame->height;
     int left = args->x;
-    if ((args->adjacent != NULL) && (left + pixel_width > window_width - edge))
+    if ((args->adjacent != EMBED_NULL) && (left + pixel_width > window_width - edge))
     {
         left = args->adjacent->x - pixel_width +
                EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MENU_ADJACENT, .scale = scale);
@@ -177,7 +177,7 @@ static void menubar_menu_position(const MenubarCtx *args)
     int top = args->y;
     if (top + pixel_height > window_height - edge)
     {
-        top = (args->adjacent != NULL) ? window_height - edge - pixel_height : args->y - pixel_height;
+        top = (args->adjacent != EMBED_NULL) ? window_height - edge - pixel_height : args->y - pixel_height;
     }
     top = (top < edge) ? edge : top;
     menubar->menu_rect[args->level] = (Rect){left, top, pixel_width, pixel_height};
@@ -249,7 +249,8 @@ void window_menubar_menus_layout(const WindowMenubarBarCfg *args)
         const int keys = menus_place() == MENU_PLACE_TERMINAL_KEYS;
         EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .frame = args->frame, .level = 0u,
                    .x = keys ? args->frame->terminal.x : menus_x(),
-                   .y = keys ? (args->frame->terminal.y + args->frame->terminal.height) : menus_y(), .adjacent = NULL);
+                   .y = keys ? (args->frame->terminal.y + args->frame->terminal.height) : menus_y(),
+                   .adjacent = EMBED_NULL);
     }
     else
     {
@@ -263,7 +264,7 @@ void window_menubar_menus_layout(const WindowMenubarBarCfg *args)
                    .y = args->frame->top_menu.y + args->frame->top_menu.height +
                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MENU_BELOW,
                                    .scale = args->frame->scale),
-                   .adjacent = NULL);
+                   .adjacent = EMBED_NULL);
     }
     EMBED_CALL(menubar_scroll_layout, MenubarCtx, .menubar_out = menubar, .level = 0u, .scale = args->frame->scale);
     for (unsigned int level = 1u; (level < menus_levels()) && (level < MENUBAR_MENU_LEVELS); level += 1u)
@@ -290,7 +291,7 @@ void window_menubar_titles_alloc(const WindowMenubarFrameCfg *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->menubar->title,
                             .src = args->title,
-                            .bytes = (unsigned long long)args->count * sizeof(WindowTitle)});
+                            .bytes = (unsigned long long)args->count * EMBED_SIZEOF(WindowTitle)});
     args->menubar->titles = args->count;
     args->menubar->folded_from = args->folded_from;
     EMBED_CALL(window_menubar_bar.menus_layout, WindowMenubarBarCfg, .menubar = args->menubar, .frame = args->frame);
@@ -314,7 +315,7 @@ void window_menubar_titles_layout(const WindowMenubarBarCfg *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)HEAD_SIZE, .scale = args->frame->scale);
     unsigned int max = MENUBAR_TITLES;
-    for (unsigned int at = 0u; at < sizeof(s_titles_at) / sizeof(s_titles_at[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_titles_at) / EMBED_SIZEOF(s_titles_at[0]); at += 1u)
     {
         if ((int)args->frame->width >= EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                   .pixels = s_titles_at[at].width, .scale = args->frame->scale))
@@ -406,17 +407,17 @@ static int menubar_list_holds(unsigned int list, const char *command, unsigned i
 {
     const unsigned int count = command_line_rows_count(&(MenusCfg){.list = list});
     CommandLineItem *const rows =
-        ((depth < MENU_LEVELS) && (count != 0u)) ? command_line_items_alloc(&(MenusCfg){.count = count}) : NULL;
+        ((depth < MENU_LEVELS) && (count != 0u)) ? command_line_items_alloc(&(MenusCfg){.count = count}) : EMBED_NULL;
     const unsigned int read =
-        (rows != NULL) ? command_line_menu_rows(&(MenusCfg){.list = list, .items = rows, .capacity = count}) : 0u;
+        (rows != EMBED_NULL) ? command_line_menu_rows(&(MenusCfg){.list = list, .items = rows, .capacity = count}) : 0u;
     int holds = 0;
     for (unsigned int at = 0u; !holds && (at < read); at += 1u)
     {
-        holds = ((rows[at].command != NULL) &&
+        holds = ((rows[at].command != EMBED_NULL) &&
                  cellul.eq(&(CatenaFinitaCfg){.src = rows[at].command, .other = command, .cap = LABEL_MAX_LEN})) ||
                 ((rows[at].list != 0u) && menubar_list_holds(rows[at].list, command, depth + 1u));
     }
-    if (rows != NULL)
+    if (rows != EMBED_NULL)
     {
         items_release(&(MenusCfg){.items = rows});
     }
@@ -434,10 +435,10 @@ int window_menubar_item_rect(const WindowMenubarItemCfg *args)
             {
                 const CommandLineItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = level - 1u, .index = at);
                 const int found = (pass == 0u)
-                                      ? (!row.line && (row.command != NULL) &&
+                                      ? (!row.line && (row.command != EMBED_NULL) &&
                                          cellul.eq(&(CatenaFinitaCfg){
                                              .src = row.command, .other = args->command, .cap = LABEL_MAX_LEN}))
-                                      : ((row.list != 0u) && (row.command == NULL || row.command[0] == '\0') &&
+                                      : ((row.list != 0u) && (row.command == EMBED_NULL || row.command[0] == '\0') &&
                                          menubar_list_holds(row.list, args->command, 0u));
                 if (found)
                 {

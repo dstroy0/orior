@@ -15,14 +15,16 @@
 static KrepPiece krep_piece_at(const KrepFile *file, unsigned int index)
 {
     KrepPiece piece = {0u, 0u};
-    (void)platform_movable_read(file->piece, (unsigned long long)index * sizeof(piece), &piece, sizeof(piece));
+    (void)platform_movable_read(file->piece, (unsigned long long)index * EMBED_SIZEOF(piece), &piece,
+                                EMBED_SIZEOF(piece));
     return piece;
 }
 
 // the piece at `index` written into the movable cell of the pieces
 static void krep_piece_put(const KrepFile *file, unsigned int index, KrepPiece piece)
 {
-    (void)platform_movable_written(file->piece, (unsigned long long)index * sizeof(piece), &piece, sizeof(piece));
+    (void)platform_movable_written(file->piece, (unsigned long long)index * EMBED_SIZEOF(piece), &piece,
+                                   EMBED_SIZEOF(piece));
 }
 
 // The index of the piece that holds the record at `at` of the order, and the place of the first record of that piece
@@ -36,8 +38,8 @@ static unsigned int krep_piece_found(const KrepFile *file, unsigned int at, unsi
     {
         const unsigned int count =
             ((file->pieces - first) < KREP_PIECES_READ) ? (file->pieces - first) : KREP_PIECES_READ;
-        (void)platform_movable_read(file->piece, (unsigned long long)first * sizeof(KrepPiece), batch,
-                                    (unsigned long long)count * sizeof(KrepPiece));
+        (void)platform_movable_read(file->piece, (unsigned long long)first * EMBED_SIZEOF(KrepPiece), batch,
+                                    (unsigned long long)count * EMBED_SIZEOF(KrepPiece));
         for (unsigned int each = 0u; each < count; each += 1u)
         {
             const unsigned int length = batch[each].to - batch[each].from;
@@ -61,8 +63,8 @@ static KrepPlace krep_place_of(const KrepFile *file, unsigned int id)
         return file->base_place[id];
     }
     KrepPlace place = {0ULL, 0u, 0u};
-    (void)platform_text_read(&file->written_place, (unsigned long long)(id - file->base_records) * sizeof(place),
-                             &place, sizeof(place));
+    (void)platform_text_read(&file->written_place, (unsigned long long)(id - file->base_records) * EMBED_SIZEOF(place),
+                             &place, EMBED_SIZEOF(place));
     return place;
 }
 
@@ -78,7 +80,7 @@ static int krep_place_words_read(const KrepFile *file, KrepPlace place, unsigned
     if ((place.at & KREP_PLACE_WRITTEN) != 0ULL)
     {
         return platform_text_read(&file->written, place.at & ~KREP_PLACE_WRITTEN, words,
-                                  (unsigned long long)count * sizeof(unsigned long long));
+                                  (unsigned long long)count * EMBED_SIZEOF(unsigned long long));
     }
     unsigned long long at = place.at;
     int read = 1;
@@ -175,9 +177,9 @@ int krep_walk_read(const KrepFile *file, KrepWalk *walk, KrepRecord *record, uns
 static int krep_pieces_replaced(KrepFile *file, unsigned int from, unsigned int to, KrepPiece put)
 {
     const unsigned int max = file->pieces + 2u;
-    KrepPiece *const built = (KrepPiece *)platform_cell_taken((unsigned long long)max * sizeof(KrepPiece),
+    KrepPiece *const built = (KrepPiece *)platform_cell_taken((unsigned long long)max * EMBED_SIZEOF(KrepPiece),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (built == NULL)
+    if (built == EMBED_NULL)
     {
         return 0;
     }
@@ -218,17 +220,17 @@ static int krep_pieces_replaced(KrepFile *file, unsigned int from, unsigned int 
         built[count] = put;
         count += 1u;
     }
-    const void *const kept = (count == 0u) ? NULL
-                                           : platform_movable_taken((unsigned long long)count * sizeof(KrepPiece),
+    const void *const kept = (count == 0u) ? EMBED_NULL
+                                           : platform_movable_taken((unsigned long long)count * EMBED_SIZEOF(KrepPiece),
                                                                     platform_place_g_program_owner);
-    if ((count != 0u) && (kept == NULL))
+    if ((count != 0u) && (kept == EMBED_NULL))
     {
         platform_cell_released(built, platform_place_g_program_owner);
         return 0;
     }
     if (count != 0u)
     {
-        (void)platform_movable_written(kept, 0ULL, built, (unsigned long long)count * sizeof(KrepPiece));
+        (void)platform_movable_written(kept, 0ULL, built, (unsigned long long)count * EMBED_SIZEOF(KrepPiece));
     }
     platform_movable_released(file->piece, platform_place_g_program_owner);
     file->piece = kept;
@@ -248,7 +250,7 @@ static KrepPlace krep_words_written(KrepFile *file, unsigned int code, const uns
         return refused;
     }
     const unsigned long long at = platform_text_size(&file->written);
-    const embed_word bytes = (embed_word)count * sizeof(unsigned long long);
+    const embed_word bytes = (embed_word)count * EMBED_SIZEOF(unsigned long long);
     const int written = (count == 0u) || (mmgr_line_put_n(&file->written.line, (const char *)words, bytes) == bytes);
     file->word_most = (count > file->word_most) ? count : file->word_most;
     return written ? (KrepPlace){at | KREP_PLACE_WRITTEN, code, count} : refused;
@@ -262,7 +264,7 @@ int krep_record_put(KrepFile *file, unsigned int at, unsigned int code, const un
         return 0;
     }
     const KrepPlace place = krep_words_written(file, code, words, count);
-    const embed_word placed = sizeof(place);
+    const embed_word placed = EMBED_SIZEOF(place);
     if (((place.at & KREP_PLACE_WRITTEN) == 0ULL) ||
         (mmgr_line_put_n(&file->written_place.line, (const char *)&place, placed) != placed))
     {
@@ -312,7 +314,7 @@ void krep_record_drop(KrepFile *file, unsigned int at)
         unsigned long long who[2];
         krep_who_words_at(file, at, who);
         const unsigned long long numbers[1] = {at};
-        krep_row_passed(file, file->key, who, KREP_ROW_DROP, numbers, 1u, NULL, 0ULL, QRY_ORDINARY);
+        krep_row_passed(file, file->key, who, KREP_ROW_DROP, numbers, 1u, EMBED_NULL, 0ULL, QRY_ORDINARY);
     }
     // a record at an end of its piece moves that end, and any other record cuts its piece in two
     unsigned int start = 0u;
@@ -352,8 +354,8 @@ int krep_record_set(KrepFile *file, unsigned int at, const unsigned long long *w
         file->base_place[id] = place;
     }
     else if (!platform_text_rewritten(&file->written_place,
-                                      (unsigned long long)(id - file->base_records) * sizeof(place), &place,
-                                      sizeof(place)))
+                                      (unsigned long long)(id - file->base_records) * EMBED_SIZEOF(place), &place,
+                                      EMBED_SIZEOF(place)))
     {
         return 0;
     }
@@ -364,7 +366,7 @@ int krep_record_set(KrepFile *file, unsigned int at, const unsigned long long *w
         krep_who_words_at(file, at, who);
         const unsigned long long numbers[2] = {at, count};
         krep_row_passed(file, file->key, who, KREP_ROW_SET, numbers, 2u, words,
-                        (unsigned long long)count * sizeof(unsigned long long), QRY_ORDINARY);
+                        (unsigned long long)count * EMBED_SIZEOF(unsigned long long), QRY_ORDINARY);
     }
     return 1;
 }

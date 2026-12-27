@@ -102,7 +102,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -152,7 +152,7 @@ static int boned(const char *text, embed_word length, const char *parent, const 
     unsigned int given = 0u;
     PiecesLines lines = {.text = text, .length = length, .given = &given};
     VerbaLinea out;
-    pieces_out_begun(&out, s_put, sizeof(s_put));
+    pieces_out_begun(&out, s_put, EMBED_SIZEOF(s_put));
     PlatformArray *pieces = pieces_begun();
     // a text of the check is a few hundred bytes
     if (!text_read(text, (unsigned int)length) ||
@@ -165,9 +165,9 @@ static int boned(const char *text, embed_word length, const char *parent, const 
         return 0;
     }
     lines.text = s_named;
-    lines.length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_named, .cap = sizeof(s_named));
+    lines.length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_named, .cap = EMBED_SIZEOF(s_named));
     given = 0u;
-    pieces_out_begun(&out, s_put, sizeof(s_put));
+    pieces_out_begun(&out, s_put, EMBED_SIZEOF(s_put));
     pieces = pieces_begun();
     if (!text_read(s_named, (unsigned int)lines.length) ||
         !EMBED_CALL(reddo2d_edit_bone.named, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .bone = place_of(parent),
@@ -178,9 +178,9 @@ static int boned(const char *text, embed_word length, const char *parent, const 
         return 0;
     }
     const int same =
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) != EMBED_FALSE;
-    const int reads =
-        text_read(s_new, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_new, .cap = sizeof(s_new)));
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = EMBED_SIZEOF(s_new)) != EMBED_FALSE;
+    const int reads = text_read(
+        s_new, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_new, .cap = EMBED_SIZEOF(s_new)));
     const unsigned int made = reads ? place_of(bone) : REDDO2D_NONE;
     return same && (made != REDDO2D_NONE) && (s_skeleton.bones[made].line == line);
 }
@@ -195,13 +195,14 @@ static void keyed_checked(void)
                                     "slot root.arm.rope attachment rope\n"
                                     "slot root.palm color 11223344\n";
     static char s_out[CHECK_TEXT];
-    static const char *const s_words[4] = {NULL, NULL, NULL, "11223344"};
+    static const char *const s_words[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, "11223344"};
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
-    const unsigned int length = (unsigned int)sizeof(s_text) - 1u;
-    const int read = (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
-                                 .counts_out = &counts) == REDDO2D_READ) &&
-                     (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= sizeof(s_cell));
+    const unsigned int length = (unsigned int)EMBED_SIZEOF(s_text) - 1u;
+    const int read =
+        (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
+                    .counts_out = &counts) == REDDO2D_READ) &&
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= EMBED_SIZEOF(s_cell));
     if (read)
     {
         EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell,
@@ -212,7 +213,7 @@ static void keyed_checked(void)
                             .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ);
     const unsigned long long picks[REDDO2D_POSE_BONE_WORDS] = {(1ULL << 0u) | (1ULL << 3u)};
     unsigned int places[2] = {0u, 0u};
-    VerbaLinea out = mmgr_line_over(s_out, sizeof(s_out));
+    VerbaLinea out = mmgr_line_over(s_out, EMBED_SIZEOF(s_out));
     const int made = filled && EMBED_CALL(reddo2d_edit_slots.keyed, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
                                           .text = s_text, .length = length, .vertex_picks = picks, .key_word = "color",
                                           .words_read = s_words, .out = &out, .places_out = places);
@@ -227,13 +228,14 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(boned(s_text, sizeof(s_text) - 1u, "root.arm", "root.arm.sleeve", 7ULL, s_sleeve, "root.arm.sleeve"),
-              "the slots go to a new bone with the name of the first, and what names them follows");
-    cli_check(boned(s_last, sizeof(s_last) - 1u, "root.arm", "root.palm", 1ULL, s_numbered, "root.arm.palm2"),
+    cli_check(
+        boned(s_text, EMBED_SIZEOF(s_text) - 1u, "root.arm", "root.arm.sleeve", 7ULL, s_sleeve, "root.arm.sleeve"),
+        "the slots go to a new bone with the name of the first, and what names them follows");
+    cli_check(boned(s_last, EMBED_SIZEOF(s_last) - 1u, "root.arm", "root.palm", 1ULL, s_numbered, "root.arm.palm2"),
               "a name that another bone has takes a number, and the bone goes after the end of the text");
-    cli_check(boned(s_nested, sizeof(s_nested) - 1u, "root", "root.cuff", 1ULL, s_nested_moved, "root.cuff2"),
+    cli_check(boned(s_nested, EMBED_SIZEOF(s_nested) - 1u, "root", "root.cuff", 1ULL, s_nested_moved, "root.cuff2"),
               "a `slot` that stays keeps its own bone");
-    cli_check(!boned(s_nested, sizeof(s_nested) - 1u, "root", "root.cuff", 2ULL, s_nested_moved, "root.cuff2"),
+    cli_check(!boned(s_nested, EMBED_SIZEOF(s_nested) - 1u, "root", "root.cuff", 2ULL, s_nested_moved, "root.cuff2"),
               "a first `slot` that is not among the slots is a refusal");
     keyed_checked();
     return cli_on_check();

@@ -629,7 +629,7 @@ static int report_horizon(PlatformFile *out)
         mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)((long long)reaches[step]);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -642,7 +642,7 @@ static int report_horizon(PlatformFile *out)
         mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)((long long)radii[step]);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -729,7 +729,7 @@ static int report_scaling(PlatformFile *out)
     TorusVector datum;
     generic_field(&datum);
     TorusVector velocities[DEPTH + 1];
-    taylor_velocity(&datum, VISCOSITY, DEPTH, velocities, NULL);
+    taylor_velocity(&datum, VISCOSITY, DEPTH, velocities, EMBED_NULL);
 
     // v(x,t) = mu u(x, mu t) solves (1)-(3) with viscosity mu nu: coefficients v_m = mu^(m+1) u_m.
     const embed_i64 mu = 3;
@@ -737,7 +737,7 @@ static int report_scaling(PlatformFile *out)
     TorusVector scaled_datum;
     vec_scale(&datum, mu, 1, &scaled_datum);
     TorusVector scaled[DEPTH + 1];
-    taylor_velocity(&scaled_datum, scaled_viscosity, DEPTH, scaled, NULL);
+    taylor_velocity(&scaled_datum, scaled_viscosity, DEPTH, scaled, EMBED_NULL);
     embed_i64 time_factors[DEPTH + 1];
     embed_i64 wrong_factors[DEPTH + 1];
     embed_i64 power = 1;
@@ -754,7 +754,7 @@ static int report_scaling(PlatformFile *out)
     TorusVector stretched_datum;
     vec_stretched(&datum, lam, &stretched_datum);
     TorusVector space_scaled[DEPTH + 1];
-    taylor_velocity(&stretched_datum, VISCOSITY, DEPTH, space_scaled, NULL);
+    taylor_velocity(&stretched_datum, VISCOSITY, DEPTH, space_scaled, EMBED_NULL);
     TorusVector stretched[DEPTH + 1];
     embed_i64 space_factors[DEPTH + 1];
     embed_i64 lam_power = 1;

@@ -12,7 +12,7 @@ void skeleton_call_choose_skeleton_read(const SkeletonCallCfg *args)
 {
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -65,7 +65,8 @@ unsigned int skeleton_call_tree_row_one(const SkeletonCallCfg *args)
 
 void skeleton_call_row_sets_emptied(const SkeletonCallCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->row_sets, .val = 0, .bytes = sizeof((*args->owns->row_sets)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->row_sets, .val = 0,
+               .bytes = EMBED_SIZEOF((*args->owns->row_sets)));
     args->owns->row_sets->node = REDDO2D_NONE;
     args->owns->row_sets->cursor = REDDO2D_NONE;
     args->owns->row_sets->held = REDDO2D_NONE;
@@ -227,8 +228,8 @@ void skeleton_call_files_images_made(const SkeletonCallCfg *args)
         Reddo2dPose *const pose = (args->skeleton->count.bones != 0u)
                                       ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                                             .state = args->state, .owns = args->owns, .skeleton = args->skeleton})
-                                      : NULL;
-        if (pose != NULL)
+                                      : EMBED_NULL;
+        if (pose != EMBED_NULL)
         {
             change->bone = 0u;
             change->pose_read = pose;
@@ -354,14 +355,14 @@ void skeleton_call_selects_read(const SkeletonCallCfg *args)
         args->select->bones = args->state->picks->pick_bones;
         args->select->first = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state});
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->bone_picks, .src = args->state->picks->bone_picks,
-                   .bytes = sizeof(args->select->bone_picks));
+                   .bytes = EMBED_SIZEOF(args->select->bone_picks));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->slot_picks, .src = args->state->picks->slot_picks,
-                   .bytes = sizeof(args->select->slot_picks));
+                   .bytes = EMBED_SIZEOF(args->select->slot_picks));
     }
     if (args->state->shape->shape != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->vertex_picks, .src = args->state->shape->vertex_picks,
-                   .bytes = sizeof(args->select->vertex_picks));
+                   .bytes = EMBED_SIZEOF(args->select->vertex_picks));
     }
 }
 
@@ -384,7 +385,7 @@ void skeleton_call_selects_followed(const SkeletonCallCfg *args)
     if (selects->at == SELECTS_KEPT)
     {
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &selects->history[0], .src = &selects->history[1],
-                   .bytes = (SELECTS_KEPT - 1u) * sizeof(selects->history[0]));
+                   .bytes = (SELECTS_KEPT - 1u) * EMBED_SIZEOF(selects->history[0]));
         selects->at -= 1u;
     }
     selects->history[selects->at] = now;
@@ -394,7 +395,8 @@ void skeleton_call_selects_followed(const SkeletonCallCfg *args)
 
 void skeleton_call_selects_cleared(const SkeletonCallCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->selects, .val = 0, .bytes = sizeof((*args->owns->selects)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->selects, .val = 0,
+               .bytes = EMBED_SIZEOF((*args->owns->selects)));
 }
 
 void skeleton_call_lists_scrolled_called(const SkeletonCallCfg *args)

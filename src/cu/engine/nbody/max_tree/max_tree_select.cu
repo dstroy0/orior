@@ -97,7 +97,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_scatter_kernel, const unsigned int *residual, co
 extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int depth, unsigned int height,
                                      unsigned int width, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return 0;
     }
@@ -112,22 +112,22 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     const unsigned int blocks = (unsigned int)((selected_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK);
     const unsigned int spread = (unsigned int)((voxels + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK);
     const unsigned long long lanes = (unsigned long long)voxels;
-    const unsigned long long bucket_bytes = (unsigned long long)blocks * MAX_TREE_BUCKETS * sizeof(unsigned int);
+    const unsigned long long bucket_bytes = (unsigned long long)blocks * MAX_TREE_BUCKETS * EMBED_SIZEOF(unsigned int);
     // The residual crosses in, and the scratch of the check is temporary cells of the pool of the device, every byte 0
     // at the take. The call gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     int ok = MAX_TREE_CHECK(
-        tessera_job_cells_in(&cells, residual, lanes * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int), &cell), residual,
-        error, ENGINE_ERROR_RESOURCE);
+        tessera_job_cells_in(&cells, residual, lanes * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int), &cell),
+        residual, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
     const unsigned int *const device_residual = (const unsigned int *)cell;
-    void *room[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
-    const unsigned long long bytes[6] = {lanes * sizeof(unsigned int),
-                                         lanes * sizeof(unsigned int),
-                                         ((unsigned long long)selected_count + 1ULL) * sizeof(unsigned int),
-                                         ((unsigned long long)selected_count + 1ULL) * sizeof(unsigned int),
+    void *room[6] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    const unsigned long long bytes[6] = {lanes * EMBED_SIZEOF(unsigned int),
+                                         lanes * EMBED_SIZEOF(unsigned int),
+                                         ((unsigned long long)selected_count + 1ULL) * EMBED_SIZEOF(unsigned int),
+                                         ((unsigned long long)selected_count + 1ULL) * EMBED_SIZEOF(unsigned int),
                                          bucket_bytes,
                                          bucket_bytes};
     for (unsigned int at = 0u; (ok != 0) && (at < 6u); at += 1u)
@@ -148,15 +148,15 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_admits, error);
     }
     unsigned int *const admits =
-        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const offsets =
-        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && MAX_TREE_CHECK(admits != NULL, &admits, error, ENGINE_ERROR_RESOURCE) &&
-         MAX_TREE_CHECK(offsets != NULL, &offsets, error, ENGINE_ERROR_RESOURCE);
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(admits, device_admits, lanes * sizeof(unsigned int)), admits,
-                              error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(admits != EMBED_NULL, &admits, error, ENGINE_ERROR_RESOURCE) &&
+         MAX_TREE_CHECK(offsets != EMBED_NULL, &offsets, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(admits, device_admits, lanes * EMBED_SIZEOF(unsigned int)),
+                              admits, error, ENGINE_ERROR_RESOURCE);
     unsigned int running = 0u;
     for (embed_word voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
     {
@@ -164,7 +164,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         running += admits[voxel];
     }
     ok = ok && MAX_TREE_CHECK(running == selected_count, admits, error, ENGINE_ERROR_LOGIC);
-    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(device_offsets, offsets, lanes * sizeof(unsigned int)),
+    ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(device_offsets, offsets, lanes * EMBED_SIZEOF(unsigned int)),
                               device_offsets, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -173,9 +173,9 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_order, error);
     }
     unsigned int *const counts = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((embed_word)blocks * MAX_TREE_BUCKETS * sizeof(unsigned int)),
+        (unsigned long long)((embed_word)blocks * MAX_TREE_BUCKETS * EMBED_SIZEOF(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && MAX_TREE_CHECK(counts != NULL, &counts, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(counts != EMBED_NULL, &counts, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int at = 0u; (ok != 0) && (at < MAX_TREE_KEY_BYTES); at += 1u)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_count_kernel, blocks, MAX_TREE_BLOCK, 0u, device_residual, device_order,
@@ -209,11 +209,11 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         device_sorted = swap;
     }
     unsigned int *const theirs = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(((embed_word)selected_count + 1u) * sizeof(unsigned int)),
+        (unsigned long long)(((embed_word)selected_count + 1u) * EMBED_SIZEOF(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && MAX_TREE_CHECK(theirs != NULL, &theirs, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && MAX_TREE_CHECK(theirs != EMBED_NULL, &theirs, error, ENGINE_ERROR_RESOURCE);
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(theirs, device_order,
-                                                      (unsigned long long)selected_count * sizeof(unsigned int)),
+                                                      (unsigned long long)selected_count * EMBED_SIZEOF(unsigned int)),
                               theirs, error, ENGINE_ERROR_RESOURCE);
     int agrees = ok;
     for (unsigned int at = 0u; (agrees != 0) && (at < selected_count); at += 1u)

@@ -39,17 +39,17 @@ void tearDown(void)
 // `size` bytes of `text` stored as a.txt's newest snapshot, `before` ahead of the first: whether it was
 static int snapshot_saved(const char *before, const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = s_root, .path = "a.txt", .before = before,
-                      .before_size = (before != NULL) ? CLI_UNITY_LENGTH(before) : 0ULL, .text = text,
+                      .before_size = (before != EMBED_NULL) ? CLI_UNITY_LENGTH(before) : 0ULL, .text = text,
                       .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg);
 }
 
 // the snapshot at `stamp` read into s_out
 static const char *snapshot_read(unsigned long long stamp)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = s_root, .path = "a.txt", .at = stamp,
                                 .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
@@ -69,11 +69,11 @@ void test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_b
     TEST_ASSERT_EQUAL_STRING("one\n", snapshot_read(stamps[0]));
     TEST_ASSERT_EQUAL_STRING("two\n", snapshot_read(stamps[1]));
     // a text the same as the newest is not stored again; a changed one is, after the clock moves
-    TEST_ASSERT_TRUE(snapshot_saved(NULL, "two\n"));
+    TEST_ASSERT_TRUE(snapshot_saved(EMBED_NULL, "two\n"));
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_history_stamps_table.stamps, CliHistoryStampsCfg, .root = s_root,
                                           .path = "a.txt", .stamps_out = stamps, .capacity = 8u));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 3u);
-    TEST_ASSERT_TRUE(snapshot_saved(NULL, "three\n"));
+    TEST_ASSERT_TRUE(snapshot_saved(EMBED_NULL, "three\n"));
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cli_history_stamps_table.stamps, CliHistoryStampsCfg, .root = s_root,
                                           .path = "a.txt", .stamps_out = stamps, .capacity = 8u));
     TEST_ASSERT_EQUAL_STRING("three\n", snapshot_read(stamps[2]));
@@ -83,21 +83,22 @@ void test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_b
 
 void test_a_file_of_no_tree_has_no_history(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     unsigned long long stamps[4];
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = NULL, .path = "a.txt", .at = 1ULL,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = EMBED_NULL, .path = "a.txt", .at = 1ULL,
                                  .out = &out, .err_msg = &err_msg));
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_history_stamps_table.stamps, CliHistoryStampsCfg, .root = NULL,
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_history_stamps_table.stamps, CliHistoryStampsCfg, .root = EMBED_NULL,
                                           .path = "a.txt", .stamps_out = stamps, .capacity = 4u));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = NULL, .path = "a.txt",
-                                 .before = NULL, .before_size = 0ULL, .text = "one", .size = 3ULL, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = EMBED_NULL, .path = "a.txt",
+                                 .before = EMBED_NULL, .before_size = 0ULL, .text = "one", .size = 3ULL,
+                                 .err_msg = &err_msg));
 }
 
 void test_a_snapshot_no_file_has_is_refused_with_why(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("history_none", s_root);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = s_root, .path = "b.txt", .at = 1ULL,
                                  .out = &out, .err_msg = &err_msg));

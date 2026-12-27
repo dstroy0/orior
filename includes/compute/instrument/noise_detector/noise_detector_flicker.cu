@@ -100,12 +100,12 @@ long noise_flicker_sample(const unsigned short *volume, const unsigned long long
     {
         return NOISE_DETECTOR_ERROR;
     }
-    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
-    const unsigned long long sum_bytes = (unsigned long long)NOISE_FLICKER_CELLS * sizeof(unsigned long long);
+    const unsigned long long lane_bytes = frames * voxels * EMBED_SIZEOF(unsigned short);
+    const unsigned long long sum_bytes = (unsigned long long)NOISE_FLICKER_CELLS * EMBED_SIZEOF(unsigned long long);
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
-    unsigned short *device_lanes = NULL;
-    unsigned long long *device_sums = NULL;
+    unsigned short *device_lanes = EMBED_NULL;
+    unsigned long long *device_sums = EMBED_NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
     if (ok != 0)
     {
@@ -125,8 +125,8 @@ int noise_lanes_crossed(TesseraJobCells *cells, const unsigned short *volume, un
                         unsigned long long sum_bytes, unsigned short **lanes, unsigned long long **sums,
                         EngineError *error)
 {
-    void *lane_cell = NULL;
-    void *sum_cell = NULL;
+    void *lane_cell = EMBED_NULL;
+    void *sum_cell = EMBED_NULL;
     const int ok = NOISE_DETECTOR_CHECK(tessera_job_cells_in(cells, volume, lane_bytes, &lane_cell) &&
                                             tessera_job_cells_room(cells, sum_bytes, &sum_cell),
                                         volume, error, ENGINE_ERROR_RESOURCE);
@@ -181,7 +181,8 @@ void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS],
                           unsigned long long pooled[NOISE_FLICKER_LAGS][NOISE_FLICKER_SUMS])
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled,
-               .bytes = (embed_word)NOISE_FLICKER_LAGS * NOISE_FLICKER_SUMS * sizeof(unsigned long long), .val = 0);
+               .bytes = (embed_word)NOISE_FLICKER_LAGS * NOISE_FLICKER_SUMS * EMBED_SIZEOF(unsigned long long),
+               .val = 0);
     for (unsigned int lag = 0u; lag < NOISE_FLICKER_LAGS; lag += 1u)
     {
         for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
@@ -291,7 +292,7 @@ static int noise_flicker_rows(PlatformText *table, const char *name, const unsig
 extern "C" long noise_flicker_set(const NoiseSetRequest *request)
 {
     const unsigned int place = request->place;
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -300,7 +301,8 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
     path[0] = '\0';
     // the table zero until it begins, which a text ends as it is
     PlatformText table = {};
-    int ok = NOISE_DETECTOR_CHECK((request->set != NULL) && (request->samples != NULL) && (request->load != NULL),
+    int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
+                                      (request->load != EMBED_NULL),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(request->set, "noise_flicker.tsv",
                               "sample\tlag\tlowest_mean\tpairs\tsquares\tneighbor_pairs\tneighbor_squares\n", path,
@@ -338,14 +340,14 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (embed_word)NOISE_FLICKER_CELLS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
-    ok = ok && NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE);
+        (embed_word)NOISE_FLICKER_CELLS * EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+    ok = ok && NOISE_DETECTOR_CHECK(sums != EMBED_NULL, &sums, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
     {
         const char *const name = request->samples[sample];
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-        unsigned short *volume = NULL;
+        unsigned short *volume = EMBED_NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
              (noise_flicker_sample(volume, extent, sums, place, error) == 0L);

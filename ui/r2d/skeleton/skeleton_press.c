@@ -38,7 +38,7 @@ void skeleton_press_begun(void)
     skeleton_press_ended();
     const unsigned int place = platform_owner_place(g_skeleton_owner);
     platform_text_begun(&s_press.text, REDDO2D_FILE_BYTES, place, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&s_press.parts, sizeof(PressLines), place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&s_press.parts, EMBED_SIZEOF(PressLines), place, PLATFORM_TIER_MOVABLE);
     s_press.next = 0ULL;
     s_press.held = 1;
 }
@@ -106,9 +106,9 @@ static int press_taken(const char *key, unsigned int first, unsigned int last, P
 static int press_put(embed_word from, embed_word bytes, VerbaLinea *out)
 {
     char *const cell = g_platform_guard->temporary_buf_alloc(bytes + 1u, g_skeleton_owner);
-    const int read = (cell != NULL) && platform_text_read(&s_press.text, from, cell, bytes);
+    const int read = (cell != EMBED_NULL) && platform_text_read(&s_press.text, from, cell, bytes);
     (void)mmgr_line_put_n(out, cell, read ? bytes : 0u);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_skeleton_owner);
     }
@@ -181,18 +181,18 @@ int skeleton_press_turned(R2dSkeletonRun *run)
     PlatformText text;
     PlatformArray pieces;
     platform_text_begun(&text, REDDO2D_FILE_BYTES, platform_owner_place(run->owner), PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&pieces, sizeof(Reddo2dSkeletonPiece), platform_owner_place(run->owner),
+    platform_array_begun(&pieces, EMBED_SIZEOF(Reddo2dSkeletonPiece), platform_owner_place(run->owner),
                          PLATFORM_TIER_MOVABLE);
     // the parts of a press are below the lines of its text
-    const int made = (own != NULL) && (parts != NULL) &&
-                     (statement_sorted(parts, (unsigned int)s_press.parts.count, sizeof(PressLines), press_order,
+    const int made = (own != EMBED_NULL) && (parts != EMBED_NULL) &&
+                     (statement_sorted(parts, (unsigned int)s_press.parts.count, EMBED_SIZEOF(PressLines), press_order,
                                        run->owner) == 0u) &&
                      press_pieces_put(run, own, parts, &text, &pieces);
-    if (parts != NULL)
+    if (parts != EMBED_NULL)
     {
         g_platform_guard->buf_release(parts, run->owner);
     }
-    if (own != NULL)
+    if (own != EMBED_NULL)
     {
         g_platform_guard->buf_release(own, run->owner);
     }

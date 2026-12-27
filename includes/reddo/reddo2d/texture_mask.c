@@ -72,7 +72,7 @@ void texture_mask_drawn(const Reddo2dTextureImage *image, const Reddo2dTextureTr
 {
     const unsigned int words = PACK_GROUND_WORDS(image->trim_width);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bits, .val = 0u,
-               .bytes = (embed_word)words * image->trim_height * sizeof(embed_u64));
+               .bytes = (embed_word)words * image->trim_height * EMBED_SIZEOF(embed_u64));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         float points[6];
@@ -110,7 +110,7 @@ void texture_mask_turned(const PackMask *mask, embed_u64 *bits)
     const unsigned int from_words = PACK_GROUND_WORDS(mask->width);
     const unsigned int words = PACK_GROUND_WORDS(mask->height);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bits, .val = 0u,
-               .bytes = (embed_word)words * mask->width * sizeof(embed_u64));
+               .bytes = (embed_word)words * mask->width * EMBED_SIZEOF(embed_u64));
     for (unsigned int row = 0u; row < mask->height; row += 1u)
     {
         for (unsigned int word = 0u; word < from_words; word += 1u)

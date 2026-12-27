@@ -35,7 +35,7 @@ static const WordWebEdge *test_edge(const WordWeb *web, unsigned int first, unsi
             return one;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Two forms share the keys 7 and 9, and a third shares 9. The bytes "abcdXabcd" lead and trail with "abcd". The form
@@ -65,14 +65,16 @@ static void test_keys_and_shapes(void)
     // the forms in byte order: Qabcd, abcd, abcdQ, abcdXabcd
     test_check(web.form_count == 4u, "a form given twice is one form");
     const WordWebEdge *const two = test_edge(&web, 2u, 3u, WORD_WEB_CONCEPT);
-    test_check((two != NULL) && (two->seen == 2u), "two shared keys make an edge of 2");
+    test_check((two != EMBED_NULL) && (two->seen == 2u), "two shared keys make an edge of 2");
     const WordWebEdge *const one = test_edge(&web, 0u, 3u, WORD_WEB_CONCEPT);
-    test_check((one != NULL) && (one->seen == 1u), "one shared key makes an edge of 1");
-    test_check(test_edge(&web, 2u, 3u, WORD_WEB_SHAPE) != NULL, "a shared leading run joins");
-    test_check(test_edge(&web, 0u, 3u, WORD_WEB_SHAPE) != NULL, "a shared trailing run joins");
-    test_check(test_edge(&web, 0u, 2u, WORD_WEB_SHAPE) == NULL, "a leading run equal to a trailing run does not join");
-    test_check(test_edge(&web, 1u, 3u, WORD_WEB_SHAPE) == NULL, "a form of WORD_WEB_SHAPE_RUN units has no shape");
-    test_check(test_edge(&web, 2u, 2u, WORD_WEB_CONTEXT) == NULL, "a form never joins itself");
+    test_check((one != EMBED_NULL) && (one->seen == 1u), "one shared key makes an edge of 1");
+    test_check(test_edge(&web, 2u, 3u, WORD_WEB_SHAPE) != EMBED_NULL, "a shared leading run joins");
+    test_check(test_edge(&web, 0u, 3u, WORD_WEB_SHAPE) != EMBED_NULL, "a shared trailing run joins");
+    test_check(test_edge(&web, 0u, 2u, WORD_WEB_SHAPE) == EMBED_NULL,
+               "a leading run equal to a trailing run does not join");
+    test_check(test_edge(&web, 1u, 3u, WORD_WEB_SHAPE) == EMBED_NULL,
+               "a form of WORD_WEB_SHAPE_RUN units has no shape");
+    test_check(test_edge(&web, 2u, 2u, WORD_WEB_CONTEXT) == EMBED_NULL, "a form never joins itself");
     test_check((web.seen[WORD_WEB_CONTEXT] == 0u) && (web.seen[WORD_WEB_CONCEPT] == 4u) &&
                    (web.seen[WORD_WEB_SHAPE] == 2u),
                "the counts of each type: 4 concept, 0 context, 2 shape");
@@ -94,7 +96,7 @@ static unsigned long long test_context_group(unsigned int count)
     WordWeb web;
     if (!word_web_joined(&(WordWebCfg){.rows = rows,
                                        .row_count = count,
-                                       .concepts = NULL,
+                                       .concepts = EMBED_NULL,
                                        .unit = WORD_WEB_UNIT_BYTE,
                                        .place = TEST_PLACE,
                                        .web = &web}))
@@ -118,9 +120,9 @@ int program_main(int argc, char **argv)
     test_check(test_context_group(WORD_WEB_CONTEXT_MOST) == 276ULL, "a group of context of 24 forms makes 276 edges");
     test_check(test_context_group(WORD_WEB_CONTEXT_MOST + 1u) == 0ULL, "a group of context of 25 forms makes none");
     WordWeb web;
-    test_check(word_web_joined(&(WordWebCfg){.rows = NULL,
+    test_check(word_web_joined(&(WordWebCfg){.rows = EMBED_NULL,
                                              .row_count = 0u,
-                                             .concepts = NULL,
+                                             .concepts = EMBED_NULL,
                                              .unit = WORD_WEB_UNIT_BYTE,
                                              .place = TEST_PLACE,
                                              .web = &web}) == 0,
@@ -128,14 +130,15 @@ int program_main(int argc, char **argv)
     const WordWebRow empty = {.form = (const unsigned char *)"", .length = 0u};
     test_check(word_web_joined(&(WordWebCfg){.rows = &empty,
                                              .row_count = 1u,
-                                             .concepts = NULL,
+                                             .concepts = EMBED_NULL,
                                              .unit = WORD_WEB_UNIT_BYTE,
                                              .place = TEST_PLACE,
                                              .web = &web}) == 0,
                "the web refuses an empty form");
-    test_check(word_web_joined(&(WordWebCfg){
-                   .rows = &empty, .row_count = 0u, .concepts = NULL, .unit = 7u, .place = TEST_PLACE, .web = &web}) ==
-                   0,
-               "the web refuses a unit of no kind");
+    test_check(
+        word_web_joined(&(WordWebCfg){
+            .rows = &empty, .row_count = 0u, .concepts = EMBED_NULL, .unit = 7u, .place = TEST_PLACE, .web = &web}) ==
+            0,
+        "the web refuses a unit of no kind");
     return (s_test.failed == 0u) ? 0 : 1;
 }

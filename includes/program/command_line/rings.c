@@ -56,7 +56,7 @@ unsigned char *rings_part(const RingsPartCfg *args)
 {
     if (args->part >= RINGS_COUNT)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long at = 0ULL;
     for (unsigned int part = 0u; part < args->part; part += 1u)

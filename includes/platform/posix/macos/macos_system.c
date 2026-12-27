@@ -18,9 +18,10 @@
 unsigned long long booted_seconds(void)
 {
     struct timeval booted;
-    embed_word size = sizeof(booted);
+    embed_word size = EMBED_SIZEOF(booted);
     // a start the system gives is after 1970, never below 0
-    return (sysctlbyname("kern.boottime", &booted, &size, NULL, 0u) == 0) ? (unsigned long long)booted.tv_sec : 0ULL;
+    return (sysctlbyname("kern.boottime", &booted, &size, EMBED_NULL, 0u) == 0) ? (unsigned long long)booted.tv_sec
+                                                                                : 0ULL;
 }
 
 // macOS names no log in of the reader; the machine's start alone marks a session there
@@ -32,7 +33,7 @@ void command_line_logon_by_name(const CapacityLogonCtx *args)
 
 // the folders the system saves its fonts in, for every reader and for the reader alone
 static const SystemFolder s_font_folders[3] = {
-    {NULL, "/System/Library/Fonts"}, {NULL, "/Library/Fonts"}, {"HOME", "/Library/Fonts"}};
+    {EMBED_NULL, "/System/Library/Fonts"}, {EMBED_NULL, "/Library/Fonts"}, {"HOME", "/Library/Fonts"}};
 
 // macOS's facts, its .NET name by the processor that the build targets
 #if defined(__aarch64__) || defined(_M_ARM64)

@@ -31,9 +31,9 @@ typedef struct
 } ImageEnd;
 
 static const ImageEnd s_ends[] = {{".png", 4u, 0}, {".jpg", 4u, 1}, {".jpeg", 5u, 1}};
-#define IMAGE_ENDS (sizeof(s_ends) / sizeof(s_ends[0]))
+#define IMAGE_ENDS (EMBED_SIZEOF(s_ends) / EMBED_SIZEOF(s_ends[0]))
 
-// the end of the name `path` in the table, in any case, NULL for a name of no image file
+// the end of the name `path` in the table, in any case, EMBED_NULL for a name of no image file
 static const ImageEnd *image_end(const char *path)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
@@ -46,16 +46,16 @@ static const ImageEnd *image_end(const char *path)
             return end;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 unsigned int reddo2d_image_file_end(const Reddo2dImageFileCfg *args)
 {
     const ImageEnd *const end = image_end(args->path);
-    return (end != NULL) ? end->length : 0u;
+    return (end != EMBED_NULL) ? end->length : 0u;
 }
 
-// the file at `path` read into a cell from `owner`, with its bytes in `size`: the cell, NULL with the refusal in
+// the file at `path` read into a cell from `owner`, with its bytes in `size`: the cell, EMBED_NULL with the refusal in
 // `answer`
 static unsigned char *image_bytes(const char *path, const CellOwner *owner, unsigned long long *size,
                                   unsigned int *answer)
@@ -64,19 +64,19 @@ static unsigned char *image_bytes(const char *path, const CellOwner *owner, unsi
     *answer = REDDO2D_NAME_UNKNOWN;
     if (!platform_file_size(path, &whole) || (whole > IMAGE_FILE_BYTES))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the file is under IMAGE_FILE_BYTES, which a size holds
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)whole + 1u, owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         *answer = REDDO2D_NO_CELL;
-        return NULL;
+        return EMBED_NULL;
     }
     if (!platform_file_read(path, cell, whole, size))
     {
         g_platform_guard->buf_release(cell, owner);
-        return NULL;
+        return EMBED_NULL;
     }
     *answer = REDDO2D_READ;
     return cell;
@@ -96,7 +96,7 @@ unsigned int reddo2d_image_file_sized(const Reddo2dImageFileCfg *args)
     unsigned int answer = REDDO2D_READ;
     *args->width_out = 0u;
     *args->height_out = 0u;
-    if (end == NULL)
+    if (end == EMBED_NULL)
     {
         return REDDO2D_UNREAD;
     }
@@ -105,7 +105,7 @@ unsigned int reddo2d_image_file_sized(const Reddo2dImageFileCfg *args)
         unsigned long long size = 0ULL;
         JpegHead head = {0};
         unsigned char *const cell = image_bytes(args->path, args->owner, &size, &answer);
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             return answer;
         }
@@ -146,12 +146,12 @@ unsigned int reddo2d_image_file_read(const Reddo2dImageFileCfg *args)
     const ImageEnd *const end = image_end(args->path);
     unsigned int answer = REDDO2D_READ;
     unsigned long long size = 0ULL;
-    if (end == NULL)
+    if (end == EMBED_NULL)
     {
         return REDDO2D_UNREAD;
     }
     unsigned char *const cell = image_bytes(args->path, args->owner, &size, &answer);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return answer;
     }

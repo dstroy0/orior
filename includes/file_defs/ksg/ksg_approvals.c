@@ -44,7 +44,7 @@ static int ksg_random(unsigned char *bytes, unsigned long long size)
 {
 #if defined(_WIN32)
     // a seed is a few dozen bytes, which a ULONG counts
-    return BCryptGenRandom(NULL, bytes, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+    return BCryptGenRandom(EMBED_NULL, bytes, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
 #else
     const int source = kernel_open("/dev/urandom", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (source < 0)
@@ -100,7 +100,7 @@ static int ksg_written(const char *path, const unsigned char *const *pieces, con
     return whole;
 }
 
-// a key k-file of `type` read into its scheme and its bytes, `bytes` of them max: the scheme, or NULL with why
+// a key k-file of `type` read into its scheme and its bytes, `bytes` of them max: the scheme, or EMBED_NULL with why
 // reported
 static const KsaScheme *ksg_key_read(const char *path, const char *type, int secret, unsigned char *bytes)
 {
@@ -110,14 +110,14 @@ static const KsaScheme *ksg_key_read(const char *path, const char *type, int sec
     ksg_head_of(type, head);
     PlatformFile *const file = platform_file_open(path, "rb");
     const int opened =
-        (file != NULL) &&
-        (platform_file_read_items(stored_head, 1u, sizeof(stored_head), file) == sizeof(stored_head)) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = sizeof(head)) == 0) &&
-        (platform_file_read_items(tag, 1u, sizeof(tag), file) == sizeof(tag));
-    const KsaScheme *const scheme = opened ? ksa_scheme_tagged(tag) : NULL;
-    const unsigned int count = (scheme == NULL) ? 0u : (secret ? scheme->secret_bytes : scheme->key_bytes);
-    const int read = (scheme != NULL) && (platform_file_read_items(bytes, 1u, count, file) == count);
-    if (file != NULL)
+        (file != EMBED_NULL) &&
+        (platform_file_read_items(stored_head, 1u, EMBED_SIZEOF(stored_head), file) == EMBED_SIZEOF(stored_head)) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = EMBED_SIZEOF(head)) == 0) &&
+        (platform_file_read_items(tag, 1u, EMBED_SIZEOF(tag), file) == EMBED_SIZEOF(tag));
+    const KsaScheme *const scheme = opened ? ksa_scheme_tagged(tag) : EMBED_NULL;
+    const unsigned int count = (scheme == EMBED_NULL) ? 0u : (secret ? scheme->secret_bytes : scheme->key_bytes);
+    const int read = (scheme != EMBED_NULL) && (platform_file_read_items(bytes, 1u, count, file) == count);
+    if (file != EMBED_NULL)
     {
         (void)platform_file_close(file);
     }
@@ -125,7 +125,7 @@ static const KsaScheme *ksg_key_read(const char *path, const char *type, int sec
     {
         ksg_print(path);
         ksg_print(secret ? ": no secret key of a known scheme\n" : ": no public key of a known scheme\n");
-        return NULL;
+        return EMBED_NULL;
     }
     return scheme;
 }
@@ -133,7 +133,7 @@ static const KsaScheme *ksg_key_read(const char *path, const char *type, int sec
 int ksg_keys_made(const char *name, const char *secret_path, const char *public_path)
 {
     const KsaScheme *const scheme = ksa_scheme_named(name);
-    if (scheme == NULL)
+    if (scheme == EMBED_NULL)
     {
         ksg_print(name);
         ksg_print(" is no scheme; the schemes are: ");
@@ -159,7 +159,7 @@ int ksg_keys_made(const char *name, const char *secret_path, const char *public_
     const unsigned long long public_sizes[3] = {KREP_HEAD_BYTES, KSA_TAG_BYTES, scheme->key_bytes};
     const int made = ksg_written(secret_path, secret_pieces, secret_sizes, 3u, 1) &&
                      ksg_written(public_path, public_pieces, public_sizes, 3u, 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = secret, .bytes = sizeof(secret), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = secret, .bytes = EMBED_SIZEOF(secret), .val = 0);
     if (!made)
     {
         ksg_print("the keys could not be written\n");
@@ -174,9 +174,9 @@ int ksg_keys_made(const char *name, const char *secret_path, const char *public_
 
 int ksg_public_read(const char *public_path, KsaApproval *key)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = sizeof(*key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = EMBED_SIZEOF(*key), .val = 0);
     const KsaScheme *const scheme = ksg_key_read(public_path, KSA_PUBLIC_TYPE, 0, key->key);
-    if (scheme == NULL)
+    if (scheme == EMBED_NULL)
     {
         return 0;
     }
@@ -190,8 +190,9 @@ static int ksg_list_read(const char *path)
 {
     static char s_listed[KSG_PATH_MAX_LEN];
     s_list.count = 0ULL;
-    PlatformFile *const file = ksg_path_with(path, KSA_SUFFIX, s_listed) ? platform_file_open(s_listed, "rb") : NULL;
-    if (file == NULL)
+    PlatformFile *const file =
+        ksg_path_with(path, KSA_SUFFIX, s_listed) ? platform_file_open(s_listed, "rb") : EMBED_NULL;
+    if (file == EMBED_NULL)
     {
         return 1;
     }
@@ -199,9 +200,10 @@ static int ksg_list_read(const char *path)
     unsigned char stored_head[KREP_HEAD_BYTES];
     unsigned char word[8];
     ksg_head_of(KSA_TYPE, head);
-    int whole = (platform_file_read_items(stored_head, 1u, sizeof(stored_head), file) == sizeof(stored_head)) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = sizeof(head)) == 0) &&
-                (platform_file_read_items(word, 1u, sizeof(word), file) == sizeof(word));
+    int whole =
+        (platform_file_read_items(stored_head, 1u, EMBED_SIZEOF(stored_head), file) == EMBED_SIZEOF(stored_head)) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = EMBED_SIZEOF(head)) == 0) &&
+        (platform_file_read_items(word, 1u, EMBED_SIZEOF(word), file) == EMBED_SIZEOF(word));
     const unsigned long long count =
         whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = word, .width = MMGR_ENDIAN_64) : 0ULL;
     whole = whole && (count <= KSA_APPROVALS_MAX);
@@ -210,7 +212,7 @@ static int ksg_list_read(const char *path)
         KsaApproval *const approval = &s_list.approval[at];
         unsigned char sizes[16];
         whole = (platform_file_read_items(approval->tag, 1u, KSA_TAG_BYTES, file) == KSA_TAG_BYTES) &&
-                (platform_file_read_items(sizes, 1u, sizeof(sizes), file) == sizeof(sizes));
+                (platform_file_read_items(sizes, 1u, EMBED_SIZEOF(sizes), file) == EMBED_SIZEOF(sizes));
         const unsigned long long key_bytes =
             whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = sizes, .width = MMGR_ENDIAN_64) : 0ULL;
         const unsigned long long signature_bytes =
@@ -276,13 +278,13 @@ int ksg_approval_added(const char *secret_path, const char *path, const unsigned
 {
     unsigned char secret[KSA_SECRET_MAX];
     const KsaScheme *const scheme = ksg_key_read(secret_path, KSA_SECRET_TYPE, 1, secret);
-    if (scheme == NULL)
+    if (scheme == EMBED_NULL)
     {
         return 0;
     }
     KsaApproval approval;
     ksa_approved(scheme, secret, trailer, &approval);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = secret, .bytes = sizeof(secret), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = secret, .bytes = EMBED_SIZEOF(secret), .val = 0);
     if (!ksg_list_read(path))
     {
         ksg_print(path);
@@ -332,13 +334,13 @@ int ksg_approvals_checked(const char *path, const unsigned char *trailer, const 
     {
         const KsaApproval *const approval = &s_list.approval[at];
         const KsaScheme *const scheme = ksa_scheme_tagged(approval->tag);
-        s_verified[at] = (scheme != NULL) && ksa_verify(approval, trailer);
-        whole = whole && ((scheme == NULL) || s_verified[at]);
+        s_verified[at] = (scheme != EMBED_NULL) && ksa_verify(approval, trailer);
+        whole = whole && ((scheme == EMBED_NULL) || s_verified[at]);
         ksg_print("  approved by ");
-        ksg_print((scheme != NULL) ? scheme->name : "a scheme not known");
+        ksg_print((scheme != EMBED_NULL) ? scheme->name : "a scheme not known");
         ksg_print(" ");
         ksg_print_hex(approval->key, approval->key_bytes);
-        ksg_print((scheme == NULL) ? ": not verified\n" : (s_verified[at] ? ": valid\n" : ": not valid\n"));
+        ksg_print((scheme == EMBED_NULL) ? ": not verified\n" : (s_verified[at] ? ": valid\n" : ": not valid\n"));
         ksg_print_flush();
     }
     for (unsigned int one = 0u; one < count; one += 1u)

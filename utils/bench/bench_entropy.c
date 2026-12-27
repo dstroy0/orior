@@ -92,7 +92,7 @@ static void draw_from(const Source *source, embed_u8 *into, embed_word length, e
                 seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
                 seed[8u + index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
             }
-            sha256(seed, sizeof seed, digest);
+            sha256(seed, EMBED_SIZEOF(seed), digest);
             spent = 0u;
             block++;
         }
@@ -423,7 +423,7 @@ int program_main(int word_count, char **words)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
         {
             score(&sources[which], lengths[index]);
         }
@@ -439,7 +439,7 @@ int program_main(int word_count, char **words)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
         {
             score_ladder(&sources[which], lengths[index]);
         }

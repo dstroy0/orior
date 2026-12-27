@@ -42,8 +42,8 @@ EMBED_INLINE const char *bridge_text(const CommandLineBridgeCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &args->work_state->json, .object = node, .name = name),
-                   .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+                   .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }
 
 // `{path}:{line}` written, the line counted from 1, of a node's `line`, counted from 0
@@ -133,7 +133,7 @@ EMBED_INLINE void bridge_pair_counts(const CommandLineBridgeCtx *args)
 EMBED_INLINE void bridge_pairs(const CommandLineBridgeCtx *args)
 {
     const char *name = args->name;
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+    VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "  ");
     EMBED_CALL(bridge_at, CommandLineBridgeCtx, .work_state = args->work_state, .out = &line, .path = args->path,
@@ -167,7 +167,7 @@ EMBED_INLINE void bridge_pairs(const CommandLineBridgeCtx *args)
                        .node = verdict, .type = CFG_JSON_OBJECT))
         {
             char verdict_text[1u << 12u];
-            VerbaLinea verdict_line = {verdict_text, sizeof(verdict_text), 0ULL};
+            VerbaLinea verdict_line = {verdict_text, EMBED_SIZEOF(verdict_text), 0ULL};
             mmgr_line_put(&verdict_line, EMBED_CALL(bridge_text, CommandLineBridgeCtx, .work_state = args->work_state,
                                                     .node = verdict, .name = "word"));
             mmgr_line_ch(&verdict_line, ' ');
@@ -240,7 +240,7 @@ EMBED_INLINE void bridge_maps(const CommandLineBridgeCtx *args)
                 EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = "maps");
                 any = 1;
             }
-            VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+            VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
             mmgr_line_put(&line, "  ");
             mmgr_line_put(&line, EMBED_CALL(bridge_text, CommandLineBridgeCtx, .work_state = args->work_state,
                                             .node = map, .name = "language"));
@@ -306,7 +306,7 @@ EMBED_INLINE void bridge_rulesets(const CommandLineBridgeCtx *args)
         const char *const slash =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}), .byte = '/');
-        const char *const file = (slash != NULL) ? slash + 1 : path;
+        const char *const file = (slash != EMBED_NULL) ? slash + 1 : path;
         const unsigned int entries =
             EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->work_state->json,
                        .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -324,7 +324,7 @@ EMBED_INLINE void bridge_rulesets(const CommandLineBridgeCtx *args)
                 EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = "rulesets");
                 any = 1;
             }
-            VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+            VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
             mmgr_line_put(&line, "  ");
             mmgr_line_put(&line, file);
             mmgr_line_put(&line, "  ");
@@ -351,7 +351,7 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
                     .type = CFG_JSON_OBJECT))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea why_line = {why, sizeof(why), 0ULL};
+        VerbaLinea why_line = {why, EMBED_SIZEOF(why), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-bridge.no-klq",
                                                .out = &why_line,
                                                .names = (const char *const[]){"folder"},
@@ -363,7 +363,7 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
     }
     const unsigned int keys = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                          .json_read = &args->work_state->json, .object = klq, .name = "keys");
-    if (word_text != NULL)
+    if (word_text != EMBED_NULL)
     {
         const unsigned int key = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = &args->work_state->json, .object = keys, .name = word_text);
@@ -389,8 +389,8 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
     for (unsigned int key = first; key != JSON_NONE; key = args->work_state->json.node[key].next)
     {
         const char *const name = args->work_state->json.text + args->work_state->json.node[key].key;
-        if ((word_text == NULL) || EMBED_CALL(command_line_internal.contains_word, CommandLineCommandLineCtx,
-                                              .text = name, .word_text = word_text))
+        if ((word_text == EMBED_NULL) || EMBED_CALL(command_line_internal.contains_word, CommandLineCommandLineCtx,
+                                                    .text = name, .word_text = word_text))
         {
             const unsigned long long characters =
                 EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = name,
@@ -408,12 +408,12 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
     for (unsigned int key = first; key != JSON_NONE; key = args->work_state->json.node[key].next)
     {
         const char *const name = args->work_state->json.text + args->work_state->json.node[key].key;
-        if ((word_text != NULL) && !EMBED_CALL(command_line_internal.contains_word, CommandLineCommandLineCtx,
-                                               .text = name, .word_text = word_text))
+        if ((word_text != EMBED_NULL) && !EMBED_CALL(command_line_internal.contains_word, CommandLineCommandLineCtx,
+                                                     .text = name, .word_text = word_text))
         {
             continue;
         }
-        VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+        VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
         mmgr_line_put(&line, name);
         for (unsigned long long characters =
                  EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = name,
@@ -432,8 +432,8 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
 int command_line_bridge_words(const CommandLineWordCtx *args)
 {
     CliBridgeWorkState *const work_state =
-        g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_command_line_owner);
-    if (work_state == NULL)
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work_state), g_command_line_owner);
+    if (work_state == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("command-line-bridge.not-enough-memory-show"));
@@ -444,7 +444,7 @@ int command_line_bridge_words(const CommandLineWordCtx *args)
     g_platform_guard->buf_release(work_state->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), work_state->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work_state->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work_state, g_command_line_owner);
     return code;
 }

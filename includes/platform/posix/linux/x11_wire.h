@@ -267,7 +267,7 @@ typedef struct
 } X11Property;
 
 // A connection opened to the display that DISPLAY names, with the authorization of the file of XAUTHORITY, else of
-// $HOME/.Xauthority. Returns the connection, or NULL where there is no DISPLAY, no server answered, or the server
+// $HOME/.Xauthority. Returns the connection, or EMBED_NULL where there is no DISPLAY, no server answered, or the server
 // refused
 X11Wire *x11_wire_open(void);
 

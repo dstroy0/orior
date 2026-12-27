@@ -46,8 +46,8 @@ static void problems_tear_down(void)
 
 // a report of `count` diagnostics for `path`, each with `message`, its severity 2 then 1 by turns and its line its
 // place, the path and the message positioned in the report's cell after its diagnostics, as the servers position a
-// report: NULL where the cell could not be taken, which the counts then fail on, since a writer's thread cannot fail a
-// test itself
+// report: EMBED_NULL where the cell could not be taken, which the counts then fail on, since a writer's thread cannot
+// fail a test itself
 static const CarcerMovableEntry *report_positioned(const char *path, unsigned int count, const char *message)
 {
     const embed_word path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
@@ -56,13 +56,13 @@ static const CarcerMovableEntry *report_positioned(const char *path, unsigned in
     const unsigned long long message_at = path_at + path_bytes;
     const CarcerMovableEntry *const report =
         g_platform_guard->movable_buf_alloc(message_at + message_bytes, g_servers_owner);
-    if (report == NULL)
+    if (report == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const ServerReportHead head = {count, path_at};
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = report, .offset = path_at, .src = path, .bytes = path_bytes});
     (void)g_platform_guard->movable_buf_write(
@@ -72,7 +72,7 @@ static const CarcerMovableEntry *report_positioned(const char *path, unsigned in
         const ServerStoredDiagnostic item = {
             at, 0ULL, at, 4ULL, ((at % 2u) == 0u) ? 2u : 1u, message_at, message_bytes - 1u};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = sizeof(item)});
+            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = EMBED_SIZEOF(item)});
     }
     return report;
 }
@@ -82,13 +82,13 @@ static void reported(const char *path, unsigned int count, const char *message)
 {
     const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = ""});
     const CarcerMovableEntry *const report = report_positioned(path, count, message);
-    if (report == NULL)
+    if (report == EMBED_NULL)
     {
         return;
     }
     int taken = 0;
     sink.diagnostics(
-        &(ServerDiagnosticsCfg){.path = path, .item = NULL, .count = count, .report = report, .taken = &taken});
+        &(ServerDiagnosticsCfg){.path = path, .item = EMBED_NULL, .count = count, .report = report, .taken = &taken});
     if (!taken)
     {
         servers_report_release(&(ServersReportCfg){.report = report});
@@ -232,11 +232,11 @@ static void ssh_tear_down(void)
 static int far_host_named(char *user, char *host)
 {
     char named[512];
-    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ULL)
+    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, EMBED_SIZEOF(named)) == 0ULL)
     {
         return 0;
     }
-    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named), .byte = '@'});
+    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(named), .byte = '@'});
     TEST_ASSERT_NOT_NULL_MESSAGE(at, "ORIOR_REMOTE_TEST_HOST names user@host");
     // the user lies before the @, within the name
     const unsigned long long user_size = (unsigned long long)(at - named);
@@ -268,9 +268,9 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
 // What a shell line run on the far host wrote, into `out`, sized for `capacity`, with its exit code
 static long long far_line_run(const char *line, char *out, unsigned long long capacity)
 {
-    const char *const shell[4] = {"sh", "-c", line, NULL};
+    const char *const shell[4] = {"sh", "-c", line, EMBED_NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const PlatformStart start = {.words = shell, .err_msg = &err_msg};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &start, .program = &spawned,
@@ -296,33 +296,34 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
     char host[256];
     char imp[PATH_MAX_LEN];
     char tree[PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
-        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
+    if (!far_host_named(user, host) ||
+        (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, EMBED_SIZEOF(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, EMBED_SIZEOF(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE(
             "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
-    servers_problems_begin(NULL);
+    servers_problems_begin(EMBED_NULL);
     char command[(PATH_MAX_LEN * 2u) + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ULL};
+    VerbaLinea line = {command, EMBED_SIZEOF(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
     mmgr_line_put(&line, tree);
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                         .command = command, .err_msg = &err_msg),
                              why);
     // a C file of the far tree with a name that nothing declares, which clangd on the far host reports
     char shell_line[PATH_MAX_LEN + 128u];
-    VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
+    VerbaLinea made = {shell_line, EMBED_SIZEOF(shell_line), 0ULL};
     mmgr_line_put(&made, "printf 'int main(void) { return undeclared_name; }\\n' > ");
     mmgr_line_put(&made, tree);
     mmgr_line_put(&made, "/remote_views_case.c");
     (void)mmgr_line_finish(&made);
     static char s_out[4096];
-    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, EMBED_SIZEOF(s_out)));
     char text[256];
     int answer = CLI_REMOTE_VIEW_WAITS;
     for (unsigned int wait = 0u; (answer == CLI_REMOTE_VIEW_WAITS) && (wait < 400u); wait += 1u)
@@ -347,12 +348,12 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
         }
     }
-    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ULL};
+    VerbaLinea gone = {shell_line, EMBED_SIZEOF(shell_line), 0ULL};
     mmgr_line_put(&gone, "rm -f ");
     mmgr_line_put(&gone, tree);
     mmgr_line_put(&gone, "/remote_views_case.c");
     (void)mmgr_line_finish(&gone);
-    (void)far_line_run(shell_line, s_out, sizeof(s_out));
+    (void)far_line_run(shell_line, s_out, EMBED_SIZEOF(s_out));
     cli_remote_mode_ended();
     servers_problems_end();
     TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(0u, errors, "no error of the far server came to the near problems");
@@ -364,14 +365,14 @@ static const char *const s_fixture_problems[] = {
     "test_a_files_next_report_replaces_it_at_the_end_and_one_with_none_takes_it_out",
     "test_a_press_on_a_files_row_closes_its_rows_and_one_on_a_diagnostic_names_its_place",
     "test_a_report_shows_at_the_next_step_worst_first_with_each_message_cut_to_its_first_line",
-    "test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each_files_last_report", NULL};
+    "test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each_files_last_report", EMBED_NULL};
 static const char *const s_fixture_ssh[] = {
-    "test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_the_near_problems", NULL};
+    "test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_the_near_problems", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

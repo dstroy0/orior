@@ -78,7 +78,7 @@ int executables_sign_steps(const ExecutablesErrMsgCfg *args)
                    .displayed_word = certificate);
         char password[PATH_MAX_LEN];
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_SIGN_PASSWORD",
-                       .value_out = password, .capacity = sizeof(password)))
+                       .value_out = password, .capacity = EMBED_SIZEOF(password)))
         {
             EMBED_CALL(sign_both, WindowsSignCtx, .command = command, .displayed = &line, .word = "/p",
                        .displayed_word = "/p");
@@ -89,7 +89,7 @@ int executables_sign_steps(const ExecutablesErrMsgCfg *args)
     else
     {
         char thumbprint[PATH_MAX_LEN];
-        VerbaLinea printed = {thumbprint, sizeof(thumbprint), 0ULL};
+        VerbaLinea printed = {thumbprint, EMBED_SIZEOF(thumbprint), 0ULL};
         const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = certificate, .cap = POOL_BYTES});
         for (unsigned long long at = 0ULL; at < whole;)
         {
@@ -127,18 +127,18 @@ void executables_signature_print(const ExecutablesCfg *args)
 {
     char signtool[PATH_MAX_LEN];
     char why[NAME_MAX_LEN];
-    VerbaLinea unfound = {why, sizeof(why), 0ULL};
+    VerbaLinea unfound = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "signtool", .name = "signtool",
                     .path = signtool, .err_msg = &unfound))
     {
         return;
     }
-    const char *const words[5] = {signtool, "verify", "/pa", args->file, NULL};
+    const char *const words[5] = {signtool, "verify", "/pa", args->file, EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea unstarted = {err_buf, sizeof(err_buf), 0ULL};
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                    .run_result = run_result, .err_msg = &unstarted))
+    VerbaLinea unstarted = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return;
@@ -175,7 +175,7 @@ void executables_signature_print(const ExecutablesCfg *args)
         }
     }
     char print_buf[PATH_MAX_LEN * 2u];
-    VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
+    VerbaLinea print_line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
     const char *const said = reason;
     const unsigned long long sizes[1] = {reason_length};
     command_line_message_put(&(MessageCfg){.id = "sign.windows-untrusted",

@@ -16,9 +16,9 @@ typedef struct GameNestLineCfg GameNestLineCfg;
 // The bytes that a line gets at most past its own: two names in quotes, five values, and their keys
 #define GAME_NEST_LINE_ADDED ((2u * REDDO2D_CHAIN_BYTES) + 512u)
 
-// The changes of a line. `parented` is 1 where the line gets the parent `parent`, and a parent of NULL takes that key
-// out of the line. `name` is the new name of the line, or NULL where its name stays. `value` has the values of
-// GAME_TOOL_*, and `written` has the bit of each one that goes in
+// The changes of a line. `parented` is 1 where the line gets the parent `parent`, and a parent of EMBED_NULL takes that
+// key out of the line. `name` is the new name of the line, or EMBED_NULL where its name stays. `value` has the values
+// of GAME_TOOL_*, and `written` has the bit of each one that goes in
 typedef struct
 {
     unsigned int parented;
@@ -48,7 +48,7 @@ struct GameNestLineCfg
 unsigned int game_nest_line_end(const GameNestLineCfg *args);
 
 // The line of the instance `index` of `game` in the `length` bytes at `text` put onto `out` with the changes `edit`,
-// with no line end. With a `game` of NULL, the line begins at `at`. 1, or 0 where the text has another line there
+// with no line end. With a `game` of EMBED_NULL, the line begins at `at`. 1, or 0 where the text has another line there
 int game_nest_line_put(const GameNestLineCfg *args);
 
 // The values of the Transform `now` put into the changes `edit_out`, each one that is not that of `before`

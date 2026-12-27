@@ -68,7 +68,7 @@ void servers_recv_edit(const ServersRecvCtx *args)
 {
     // what the call receives, read into a tree of this call
     ServersReadState read_state_record;
-    memor.set(&(MemoriaCfg){.dst = &read_state_record, .val = 0, .bytes = sizeof(read_state_record)});
+    memor.set(&(MemoriaCfg){.dst = &read_state_record, .val = 0, .bytes = EMBED_SIZEOF(read_state_record)});
     ServersReadState *const read_state_read = &read_state_record;
     unsigned long long size = args->size;
     EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
@@ -81,7 +81,7 @@ void servers_recv_edit(const ServersRecvCtx *args)
                .edit = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &read_state_read->json,
                                   .object = root, .name = "edit"),
                .tree = args->sink->tree, .out = &edits.line);
-    if (mmgr_line_ok(&edits.line) && (args->sink->emit != NULL))
+    if (mmgr_line_ok(&edits.line) && (args->sink->emit != EMBED_NULL))
     {
         EMBED_CALL(args->sink->emit, EachEventJsonSizeCfg, .context = args->sink->context, .event = "lsp-edits",
                    .json = edits.cell, .size = platform_text_size(&edits));
@@ -90,7 +90,7 @@ void servers_recv_edit(const ServersRecvCtx *args)
     g_platform_guard->buf_release(read_state_read->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&read_state_read->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // a folder the tree's scripts put on `sys.path` written as a JSON string after those written
@@ -117,7 +117,7 @@ EMBED_INLINE void recv_analysis(const ServersRecvCtx *args)
     char root[PATH_MAX_LEN];
     mmgr_line_put(args->answer, "{\"autoImportCompletions\":true,\"autoSearchPaths\":true,\"extraPaths\":[");
     CliRecvPaths paths = {args->answer, 0};
-    if ((scope != NULL) &&
+    if ((scope != EMBED_NULL) &&
         EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = scope, .length = length, .path_out = root))
     {
         (void)EMBED_CALL(cli_python_paths_table.python_paths, CliPythonPathsCfg, .root = root,
@@ -131,7 +131,7 @@ void servers_recv_configuration(const ServersRecvCtx *args)
 {
     // what the call receives, read into a tree of this call
     ServersReadState read_state_record;
-    memor.set(&(MemoriaCfg){.dst = &read_state_record, .val = 0, .bytes = sizeof(read_state_record)});
+    memor.set(&(MemoriaCfg){.dst = &read_state_record, .val = 0, .bytes = EMBED_SIZEOF(read_state_record)});
     ServersReadState *const read_state_read = &read_state_record;
     unsigned long long size = args->size;
     EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
@@ -161,7 +161,7 @@ void servers_recv_configuration(const ServersRecvCtx *args)
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = item, .name = "section"),
                        .length_pointer = &length);
-        if ((section != NULL) && (length == 6ULL) &&
+        if ((section != EMBED_NULL) && (length == 6ULL) &&
             (memor.cmp(&(MemoriaCfg){.src = section, .other = "python", .bytes = 6u}) == 0))
         {
             mmgr_line_put(args->answer, "{\"analysis\":");
@@ -179,7 +179,7 @@ void servers_recv_configuration(const ServersRecvCtx *args)
             }
             mmgr_line_ch(args->answer, '}');
         }
-        else if ((section != NULL) && (length == 15ULL) &&
+        else if ((section != EMBED_NULL) && (length == 15ULL) &&
                  (memor.cmp(&(MemoriaCfg){.src = section, .other = "python.analysis", .bytes = 15u}) == 0))
         {
             EMBED_CALL(recv_analysis, ServersRecvCtx, .json = json, .item = item, .answer = args->answer);
@@ -193,10 +193,10 @@ void servers_recv_configuration(const ServersRecvCtx *args)
     g_platform_guard->buf_release(read_state_read->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&read_state_read->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
-// the message of a server's report, NULL where it has none
+// the message of a server's report, EMBED_NULL where it has none
 const char *servers_emit_message_get(const ServersEmitCtx *args)
 {
     const Json *json = args->json;
@@ -204,11 +204,12 @@ const char *servers_emit_message_get(const ServersEmitCtx *args)
                                             .object = args->item, .name = "message");
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = message, .length_pointer = args->size_pointer);
-    return (text != NULL) ? text
-                          : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                          .json_read = json, .object = message, .name = "value"),
-                                       .length_pointer = args->size_pointer);
+    return (text != EMBED_NULL)
+               ? text
+               : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = message, .name = "value"),
+                            .length_pointer = args->size_pointer);
 }
 
 // the end of the line from `at` of the text stored as `entry`: where its break is, or the text's end
@@ -219,14 +220,14 @@ EMBED_INLINE unsigned long long emit_line_end(const ServersEmitCtx *args)
     {
         char window[SERVERS_EMIT_WINDOW];
         const unsigned long long left = args->entry.text_size - at;
-        const unsigned long long bytes = (left < sizeof(window)) ? left : sizeof(window);
+        const unsigned long long bytes = (left < EMBED_SIZEOF(window)) ? left : EMBED_SIZEOF(window);
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->entry.cell,
                                                                      .offset = (embed_word)(args->entry.text_at + at),
                                                                      .dst = window,
                                                                      .bytes = (embed_word)bytes});
         const char *const found =
             memor.chr(&(MemoriaCfg){.src = window, .bytes = (embed_word)bytes, .val = (unsigned char)'\n'});
-        if (found != NULL)
+        if (found != EMBED_NULL)
         {
             return at + (unsigned long long)(found - window);
         }
@@ -270,13 +271,13 @@ int servers_attribute_get(const ServersLengthCtx *args)
     unsigned long long *class_size = args->class_size;
     static const char s_head[] = "Cannot access attribute \"";
     static const char s_middle[] = "\" for class \"";
-    if ((args->message == NULL) || !EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->message,
-                                               .size = args->length, .prefix = s_head))
+    if ((args->message == EMBED_NULL) || !EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->message,
+                                                     .size = args->length, .prefix = s_head))
     {
         return 0;
     }
-    *name = args->message + sizeof(s_head) - 1u;
-    const unsigned long long rest = args->length - (sizeof(s_head) - 1u);
+    *name = args->message + EMBED_SIZEOF(s_head) - 1u;
+    const unsigned long long rest = args->length - (EMBED_SIZEOF(s_head) - 1u);
     *name_size = 0ULL;
     *name_size = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (*name), .at = *name_size,
                             .size = rest, .set = "\"");
@@ -285,8 +286,8 @@ int servers_attribute_get(const ServersLengthCtx *args)
     {
         return 0;
     }
-    *class_name = *name + *name_size + sizeof(s_middle) - 1u;
-    const unsigned long long class_remainder = rest - *name_size - (sizeof(s_middle) - 1u);
+    *class_name = *name + *name_size + EMBED_SIZEOF(s_middle) - 1u;
+    const unsigned long long class_remainder = rest - *name_size - (EMBED_SIZEOF(s_middle) - 1u);
     *class_size = 0ULL;
     *class_size = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (*class_name),
                              .at = *class_size, .size = class_remainder, .set = "\"");
@@ -313,13 +314,13 @@ int servers_emit_free(const ServersEmitCtx *args)
     const char *const message = EMBED_CALL(servers_emit_message_get, ServersEmitCtx, .json = args->json,
                                            .item = args->item, .size_pointer = &length);
     static const char s_tail[] = "\" is not defined";
-    if ((message == NULL) || (length < sizeof(s_tail)) || (message[0] != '"') ||
+    if ((message == EMBED_NULL) || (length < EMBED_SIZEOF(s_tail)) || (message[0] != '"') ||
         !EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = message, .size = length, .suffix = s_tail))
     {
         return 0;
     }
     return EMBED_CALL(servers_emit_has_line, ServersEmitCtx, .entry = args->entry, .required = message + 1u,
-                      .length = length - sizeof(s_tail), .also = "", .also_length = 0ULL);
+                      .length = length - EMBED_SIZEOF(s_tail), .also = "", .also_length = 0ULL);
 }
 
 // a name a build tool gives a file counted with the break after it
@@ -352,7 +353,7 @@ void servers_emit_reporting(const EachKeyedEntryCfg *args)
 {
     VerbaLinea *const reporting = args->context;
     static const char s_report[] = "Cannot access attribute \\\"";
-    const unsigned long long needle = sizeof(s_report) - 1u;
+    const unsigned long long needle = EMBED_SIZEOF(s_report) - 1u;
     // the report looked for at each place of the text, in its cell
     int found = 0;
     for (unsigned long long at = 0ULL; !found && (at + needle <= args->entry.text_size); at += 1ULL)
@@ -369,9 +370,9 @@ void servers_emit_reporting(const EachKeyedEntryCfg *args)
         char key[PATH_MAX_LEN];
         char uri[PATH_MAX_LEN];
         const unsigned long long key_bytes =
-            (args->entry.key_size < sizeof(key)) ? (args->entry.key_size + 1ULL) : sizeof(key);
+            (args->entry.key_size < EMBED_SIZEOF(key)) ? (args->entry.key_size + 1ULL) : EMBED_SIZEOF(key);
         const unsigned long long uri_bytes =
-            (args->entry.adjacent_size < sizeof(uri)) ? (args->entry.adjacent_size + 1ULL) : sizeof(uri);
+            (args->entry.adjacent_size < EMBED_SIZEOF(uri)) ? (args->entry.adjacent_size + 1ULL) : EMBED_SIZEOF(uri);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->entry.cell, .offset = 0u, .dst = key, .bytes = (embed_word)key_bytes});
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->entry.cell,

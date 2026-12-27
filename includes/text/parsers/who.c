@@ -80,17 +80,17 @@ static int who_hex(const char *text, unsigned int characters, unsigned long long
 static int who_table(const unsigned char **table, unsigned long long *size)
 {
     const char *const run_top = qry_member_top();
-    char path[WHO_PATH_MAX_LEN + sizeof(WHO_TABLE) + 1u];
-    const embed_word top =
-        (run_top != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run_top, .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                          : 0u;
+    char path[WHO_PATH_MAX_LEN + EMBED_SIZEOF(WHO_TABLE) + 1u];
+    const embed_word top = (run_top != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run_top,
+                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                                   : 0u;
     if ((top == 0u) || (top >= WHO_PATH_MAX_LEN))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = run_top, .bytes = top);
     path[top] = '/';
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + top + 1u, .src = WHO_TABLE, .bytes = sizeof(WHO_TABLE));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + top + 1u, .src = WHO_TABLE, .bytes = EMBED_SIZEOF(WHO_TABLE));
     return qry_member_file_blob(path, table, size);
 }
 
@@ -100,7 +100,7 @@ static int who_row(const unsigned char *table, unsigned long long size, unsigned
                    char *source)
 {
     char line[WHO_PATH_MAX_LEN + 16u];
-    if (!line_read(table, size, at, line, sizeof(line)))
+    if (!line_read(table, size, at, line, EMBED_SIZEOF(line)))
     {
         return 0;
     }
@@ -109,7 +109,8 @@ static int who_row(const unsigned char *table, unsigned long long size, unsigned
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
     *number = 0u;
     source[0] = '\0';
-    if ((line[0] != '0') || (line[1] != 'x') || (tab == NULL) || ((tab - line) != 6) || !who_hex(line + 2, 4u, &value))
+    if ((line[0] != '0') || (line[1] != 'x') || (tab == EMBED_NULL) || ((tab - line) != 6) ||
+        !who_hex(line + 2, 4u, &value))
     {
         return 1;
     }
@@ -142,7 +143,7 @@ static unsigned int who_source_number(const char *file)
     char plain[WHO_PATH_MAX_LEN];
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const run_top = qry_member_top();
-    if ((run_top == NULL) || (length >= WHO_PATH_MAX_LEN))
+    if ((run_top == EMBED_NULL) || (length >= WHO_PATH_MAX_LEN))
     {
         return 0u;
     }
@@ -160,7 +161,7 @@ static unsigned int who_source_number(const char *file)
     {
         return 0u;
     }
-    const unsigned char *table = NULL;
+    const unsigned char *table = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long at = 0ULL;
     unsigned int number = 0u;
@@ -186,7 +187,7 @@ static unsigned int who_source_number(const char *file)
 static unsigned int who_program_number(void)
 {
     char path[WHO_PATH_MAX_LEN];
-    if (!qry_member_program(path, sizeof(path)))
+    if (!qry_member_program(path, EMBED_SIZEOF(path)))
     {
         return 0u;
     }
@@ -194,10 +195,10 @@ static unsigned int who_program_number(void)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const base = (back > slash) ? (back + 1) : ((slash != NULL) ? (slash + 1) : path);
+    const char *const base = (back > slash) ? (back + 1) : ((slash != EMBED_NULL) ? (slash + 1) : path);
     const embed_word stem =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
-    const unsigned char *table = NULL;
+    const unsigned char *table = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long at = 0ULL;
     unsigned int number = 0u;
@@ -211,7 +212,7 @@ static unsigned int who_program_number(void)
     while (who_row(table, size, &at, &number, source))
     {
         const char *const own = (EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = source,
-                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') != NULL)
+                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') != EMBED_NULL)
                                     ? (EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = source,
                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') +
                                        1)
@@ -313,7 +314,7 @@ int who_read(const char *code, Who *who)
 // none
 static void who_source_path(unsigned int number, char *source)
 {
-    const unsigned char *table = NULL;
+    const unsigned char *table = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long at = 0ULL;
     unsigned int row_number = 0u;

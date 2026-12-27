@@ -55,20 +55,20 @@ static int kcr_growth_flat(const unsigned short *lanes, const unsigned long long
 {
     const unsigned long long count = entry_lanes(extent);
     int *const values =
-        (int *)platform_cell_taken((embed_word)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long at = 0ULL; (values != NULL) && (at < count); at += 1ULL)
+        (int *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
+    for (unsigned long long at = 0ULL; (values != EMBED_NULL) && (at < count); at += 1ULL)
     {
         values[at] = (int)lanes[at];
     }
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     EngineStream stream;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = EMBED_SIZEOF(stream), .val = 0);
     CompressionContextEncodeRequest code;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
     code.coefficients = values;
     code.planes = 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = EMBED_SIZEOF(code.extent));
     code.chunks = &stream.chunks;
     code.bits = &stream.bits;
     code.offsets = &stream.offsets;
@@ -76,7 +76,7 @@ static int kcr_growth_flat(const unsigned short *lanes, const unsigned long long
     code.error = error;
     code.cells = &cells;
     code.flat = 1u;
-    const int ok = (values != NULL) && (compression_context_encode(&code) == 0L);
+    const int ok = (values != EMBED_NULL) && (compression_context_encode(&code) == 0L);
     *bytes = stream.bits / 8ULL;
     compression_cells_release(&cells);
     platform_cell_released(values, KCR_GROWTH_PLACE);
@@ -92,8 +92,8 @@ static unsigned long long kcr_growth_matched(const unsigned short *lanes, unsign
         (unsigned char *)platform_cell_taken((embed_word)bound, KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     // Explicit cast reads the lanes as the bytes that a raw file of them holds
     const unsigned long long length =
-        (code != NULL) ? compression_bytes_encode((const unsigned char *)lanes, count * 2ULL, code, bound, error)
-                       : ~0ULL;
+        (code != EMBED_NULL) ? compression_bytes_encode((const unsigned char *)lanes, count * 2ULL, code, bound, error)
+                             : ~0ULL;
     platform_cell_released(code, KCR_GROWTH_PLACE);
     return length;
 }
@@ -105,9 +105,9 @@ static int kcr_growth_lifted(const unsigned short *lanes, const unsigned long lo
 {
     const unsigned long long count = entry_lanes(extent);
     int *const coefficients =
-        (int *)platform_cell_taken((embed_word)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
+        (int *)platform_cell_taken((embed_word)count * EMBED_SIZEOF(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int floors = 0u;
-    const int ok = (coefficients != NULL) && entry_iapx_lifted(lanes, extent, 1u, coefficients, &floors, error);
+    const int ok = (coefficients != EMBED_NULL) && entry_iapx_lifted(lanes, extent, 1u, coefficients, &floors, error);
     range[0] = 0LL;
     range[1] = 0LL;
     past[0] = 0ULL;
@@ -127,16 +127,16 @@ static int kcr_growth_lifted(const unsigned short *lanes, const unsigned long lo
 static int kcr_growth_source(const char *path)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSideBytes side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
     EngineParent parent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = sizeof(parent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = EMBED_SIZEOF(parent), .val = 0);
     unsigned long long lane_offset = 0ULL;
     const EngineSourceRequest request = {
         .path = path, .side = &side, .lane_offset = &lane_offset, .parent = &parent, .error = &error};
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    unsigned short *lanes = NULL;
+    unsigned short *lanes = EMBED_NULL;
     if (engine_source_read(&request, extent, &lanes) != 0L)
     {
         krep_side_release(&side);
@@ -144,7 +144,7 @@ static int kcr_growth_source(const char *path)
     }
     const unsigned long long count = entry_lanes(extent);
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     EngineStream stream;
     unsigned int floors = 0u;
     // the milliseconds of the crystal's code, the flat code and the byte coder
@@ -153,7 +153,7 @@ static int kcr_growth_source(const char *path)
     int ok = (entry_parent_planes(parent.element) == 1u) &&
              entry_iapx_encode(lanes, extent, 1u, &cells, &stream, &floors, &error);
     spent[0] = (platform_clock_ns() - begun) / 1000000ULL;
-    const unsigned long long crystal = ok ? krep_crystal_bytes(&stream, NULL) : 0ULL;
+    const unsigned long long crystal = ok ? krep_crystal_bytes(&stream, EMBED_NULL) : 0ULL;
     const unsigned long long coded = ok ? (stream.bits / 8ULL) : 0ULL;
     compression_cells_release(&cells);
     unsigned long long flat = 0ULL;
@@ -168,7 +168,7 @@ static int kcr_growth_source(const char *path)
     spent[2] = (platform_clock_ns() - begun) / 1000000ULL;
     ok = ok && (matched != ~0ULL);
     char text[KCR_GROWTH_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, ": ");
     mmgr_line_decimal(&line, count * 2ULL, 1u);

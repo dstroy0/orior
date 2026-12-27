@@ -121,7 +121,7 @@ static Palette s_dark = {
      FORMATS_RGB(0xb5u, 0xd1u, 0xffu), FORMATS_RGB(0xd2u, 0xc4u, 0xffu), FORMATS_RGB(0xa8u, 0xecu, 0xf5u),
      FORMATS_RGB(0xffu, 0xffu, 0xffu)},
     {0u},
-    NULL,
+    EMBED_NULL,
     0u,
 };
 
@@ -148,13 +148,15 @@ const Palette *window_palette(const PaletteCfg *args)
 // The colors of light and shade, which each scheme has as the dark one has them. A shade stays dark and a glint stays
 // light on any ground. The fuse gives off light
 static const unsigned long long s_palette_kept[] = {
-    offsetof(Palette, lifted),         offsetof(Palette, fuse_ash),    offsetof(Palette, fuse_burn),
-    offsetof(Palette, fuse_fire),      offsetof(Palette, fuse_core),   offsetof(Palette, tab_line),
-    offsetof(Palette, grain),          offsetof(Palette, bead_glint),  offsetof(Palette, bead_caustic),
-    offsetof(Palette, bead_rim),       offsetof(Palette, bead_shadow), offsetof(Palette, pointer_glint),
-    offsetof(Palette, pointer_shadow),
+    EMBED_OFFSETOF(Palette, lifted),         EMBED_OFFSETOF(Palette, fuse_ash),
+    EMBED_OFFSETOF(Palette, fuse_burn),      EMBED_OFFSETOF(Palette, fuse_fire),
+    EMBED_OFFSETOF(Palette, fuse_core),      EMBED_OFFSETOF(Palette, tab_line),
+    EMBED_OFFSETOF(Palette, grain),          EMBED_OFFSETOF(Palette, bead_glint),
+    EMBED_OFFSETOF(Palette, bead_caustic),   EMBED_OFFSETOF(Palette, bead_rim),
+    EMBED_OFFSETOF(Palette, bead_shadow),    EMBED_OFFSETOF(Palette, pointer_glint),
+    EMBED_OFFSETOF(Palette, pointer_shadow),
 };
-#define PALETTE_KEPT (sizeof(s_palette_kept) / sizeof(s_palette_kept[0]))
+#define PALETTE_KEPT (EMBED_SIZEOF(s_palette_kept) / EMBED_SIZEOF(s_palette_kept[0]))
 
 // whether the color at `offset` of a palette stays as the dark scheme has it
 static int palette_kept(unsigned long long offset)
@@ -170,8 +172,8 @@ static int palette_kept(unsigned long long offset)
 }
 
 // the colors of a palette, which lie one after another before its tokens
-#define PALETTE_COLORS (offsetof(Palette, token) / sizeof(Color))
-_Static_assert((offsetof(Palette, token) % sizeof(Color)) == 0u, "Palette: the colors fill whole words");
+#define PALETTE_COLORS (EMBED_OFFSETOF(Palette, token) / EMBED_SIZEOF(Color))
+_Static_assert((EMBED_OFFSETOF(Palette, token) % EMBED_SIZEOF(Color)) == 0u, "Palette: the colors fill whole words");
 
 void palette_own_init(const PaletteCfg *args)
 {
@@ -185,7 +187,7 @@ void palette_own_init(const PaletteCfg *args)
     Color *const colors = (Color *)(void *)&own->colors;
     for (unsigned int at = 0u; (own->scheme == SCHEME_LIGHT) && (at < PALETTE_COLORS); at += 1u)
     {
-        const unsigned long long offset = (unsigned long long)at * sizeof(Color);
+        const unsigned long long offset = (unsigned long long)at * EMBED_SIZEOF(Color);
         colors[at] = palette_kept(offset) ? colors[at] : window_palette_light(colors[at]);
     }
 }
@@ -230,8 +232,9 @@ typedef struct
 
 // each color named for what it colors, in the form that the theme of an editor names a color. The fire of the fuse also
 // lines the displayed tab. The color of a file icon goes by its hue, as the color of a terminal does
-#define PALETTE_NAMED(name_, field_) {name_, offsetof(Palette, field_), 0ULL}
-#define PALETTE_NAMED_AT(name_, field_, at_) {name_, offsetof(Palette, field_) + ((at_) * sizeof(Color)), 0ULL}
+#define PALETTE_NAMED(name_, field_) {name_, EMBED_OFFSETOF(Palette, field_), 0ULL}
+#define PALETTE_NAMED_AT(name_, field_, at_)                                                                           \
+    {name_, EMBED_OFFSETOF(Palette, field_) + ((at_) * EMBED_SIZEOF(Color)), 0ULL}
 static const PaletteNamed s_named[] = {
     PALETTE_NAMED("window.background", background_fill),
     PALETTE_NAMED("widget.background", surface),
@@ -277,7 +280,7 @@ static const PaletteNamed s_named[] = {
     PALETTE_NAMED("diagnostic.information", note),
     PALETTE_NAMED("fuse.ash", fuse_ash),
     PALETTE_NAMED("fuse.burn", fuse_burn),
-    {"fuse.fire", offsetof(Palette, fuse_fire), offsetof(Palette, tab_line)},
+    {"fuse.fire", EMBED_OFFSETOF(Palette, fuse_fire), EMBED_OFFSETOF(Palette, tab_line)},
     PALETTE_NAMED("lattice.background", deep),
     PALETTE_NAMED_AT("lattice.inPlace", lattice, 0ULL),
     PALETTE_NAMED_AT("lattice.moving", lattice, 1ULL),
@@ -328,7 +331,7 @@ static const PaletteNamed s_named[] = {
     PALETTE_NAMED_AT("terminal.ansiBrightCyan", terminal, 14ULL),
     PALETTE_NAMED_AT("terminal.ansiBrightWhite", terminal, 15ULL),
 };
-#define PALETTE_NAMED_COUNT ((unsigned int)(sizeof(s_named) / sizeof(s_named[0])))
+#define PALETTE_NAMED_COUNT ((unsigned int)(EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0])))
 
 // the colors with a name before the tokens: those of the window, then those of the program
 EMBED_INLINE unsigned int palette_fixed(void)
@@ -339,9 +342,9 @@ EMBED_INLINE unsigned int palette_fixed(void)
 // where the named color `at` lies in the palette, `at` under palette_fixed
 EMBED_INLINE unsigned long long palette_offset(unsigned int at)
 {
-    return (at < PALETTE_NAMED_COUNT)
-               ? s_named[at].offset
-               : (offsetof(Palette, program) + ((unsigned long long)(at - PALETTE_NAMED_COUNT) * sizeof(Color)));
+    return (at < PALETTE_NAMED_COUNT) ? s_named[at].offset
+                                      : (EMBED_OFFSETOF(Palette, program) +
+                                         ((unsigned long long)(at - PALETTE_NAMED_COUNT) * EMBED_SIZEOF(Color)));
 }
 
 unsigned int palette_color_count(const PaletteLengthCfg *args)
@@ -414,7 +417,7 @@ void palette_color_set(const PaletteOwnCfg *args)
         *(Color *)(void *)((unsigned char *)&args->own->colors + s_named[args->at].also) = color;
     }
     // the ink's tint is the ink at the bar's opacity
-    if (s_named[args->at].offset == offsetof(Palette, text_color))
+    if (s_named[args->at].offset == EMBED_OFFSETOF(Palette, text_color))
     {
         args->own->colors.glass = (color & 0x00ffffffu) | (args->own->colors.glass & 0xff000000u);
     }
@@ -1688,7 +1691,7 @@ void palette_tokens_place(const PaletteOwnCfg *args)
 Color palette_scheme_color(const PaletteCfg *args)
 {
     const unsigned long long offset =
-        (args->at < palette_fixed()) ? palette_offset(args->at) : offsetof(Palette, editor_text);
+        (args->at < palette_fixed()) ? palette_offset(args->at) : EMBED_OFFSETOF(Palette, editor_text);
     const Color dark = EMBED_CALL(palette_at, PaletteCtx, .palette = &s_dark, .offset = offset);
     return ((args->scheme == SCHEME_LIGHT) && !palette_kept(offset)) ? window_palette_light(dark) : dark;
 }
@@ -1724,12 +1727,12 @@ typedef struct
 } PaletteContrast;
 
 static const PaletteContrast s_contrasts[] = {
-    {offsetof(Palette, editor_text), offsetof(Palette, editor_background)},
-    {offsetof(Palette, number), offsetof(Palette, editor_background)},
-    {offsetof(Palette, text), offsetof(Palette, background_fill)},
-    {offsetof(Palette, text_2), offsetof(Palette, background_fill)},
-    {offsetof(Palette, text), offsetof(Palette, surface)},
-    {offsetof(Palette, link), offsetof(Palette, background_fill)},
+    {EMBED_OFFSETOF(Palette, editor_text), EMBED_OFFSETOF(Palette, editor_background)},
+    {EMBED_OFFSETOF(Palette, number), EMBED_OFFSETOF(Palette, editor_background)},
+    {EMBED_OFFSETOF(Palette, text), EMBED_OFFSETOF(Palette, background_fill)},
+    {EMBED_OFFSETOF(Palette, text_2), EMBED_OFFSETOF(Palette, background_fill)},
+    {EMBED_OFFSETOF(Palette, text), EMBED_OFFSETOF(Palette, surface)},
+    {EMBED_OFFSETOF(Palette, link), EMBED_OFFSETOF(Palette, background_fill)},
 };
 
 // whether `foreground_color` is under the least contrast over the color at `back`. The result is 1, with its contrast
@@ -1766,10 +1769,11 @@ int palette_color_low(const PaletteAtSizeCfg *args)
     {
         return EMBED_CALL(palette_low, PaletteCtx, .palette = args->palette,
                           .foreground_color = args->palette->token[args->at - palette_fixed()].color,
-                          .back = offsetof(Palette, editor_background), .tenths = args->tenths, .under = args->under,
-                          .size = args->size);
+                          .back = EMBED_OFFSETOF(Palette, editor_background), .tenths = args->tenths,
+                          .under = args->under, .size = args->size);
     }
-    for (unsigned int pair = 0u; pair < (unsigned int)(sizeof(s_contrasts) / sizeof(s_contrasts[0])); pair += 1u)
+    for (unsigned int pair = 0u; pair < (unsigned int)(EMBED_SIZEOF(s_contrasts) / EMBED_SIZEOF(s_contrasts[0]));
+         pair += 1u)
     {
         if ((s_contrasts[pair].foreground_color == palette_offset(args->at)) &&
             EMBED_CALL(palette_low, PaletteCtx, .palette = args->palette,

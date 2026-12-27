@@ -43,12 +43,12 @@ static void entropy_host_check(int held, const char *what)
 static long entropy_host_projected(EntropyTestCase *one, EngineHistory *history, EngineError *error,
                                    unsigned long long *broken)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = sizeof(*error), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = history, .bytes = sizeof(*history), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = EMBED_SIZEOF(*error), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = history, .bytes = EMBED_SIZEOF(*history), .val = 0u);
     history->history = one->history[0];
     history->cloud = one->cloud[0];
     EntropyHistoryProjectRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0u);
     request.volume = one->volume;
     request.extent[0] = ENTROPY_TEST_FRAMES;
     request.extent[1] = ENTROPY_TEST_DEPTH;
@@ -70,8 +70,8 @@ int program_main(int argc, char **argv)
     }
     const unsigned int place = platform_place_g_program_owner;
     EntropyTestCase *const one =
-        (EntropyTestCase *)platform_cell_cleared(1ULL, sizeof(EntropyTestCase), place, PLATFORM_TIER_TEMPORARY);
-    if (one == NULL)
+        (EntropyTestCase *)platform_cell_cleared(1ULL, EMBED_SIZEOF(EntropyTestCase), place, PLATFORM_TIER_TEMPORARY);
+    if (one == EMBED_NULL)
     {
         return 2;
     }
@@ -85,10 +85,10 @@ int program_main(int argc, char **argv)
     entropy_host_check((broken == 0ULL) && (history.windows == ENTROPY_TEST_WINDOWS),
                        "the parity of each voxel holds over its windows");
     entropy_host_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->history[0], .other = one->history[1],
-                                  .bytes = sizeof(one->history[0])) == 0,
+                                  .bytes = EMBED_SIZEOF(one->history[0])) == 0,
                        "the history of the host body is the count of the host");
     entropy_host_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->cloud[0], .other = one->cloud[1],
-                                  .bytes = sizeof(one->cloud[0])) == 0,
+                                  .bytes = EMBED_SIZEOF(one->cloud[0])) == 0,
                        "the cloud of the host body is the count of the host");
     entropy_host_check((history.extent[0] == ENTROPY_TEST_FRAMES) && (history.extent[3] == ENTROPY_TEST_WIDTH) &&
                            (history.payload_crc != 0ULL) && (history.cloud_crc != 0ULL),
@@ -106,7 +106,7 @@ int program_main(int argc, char **argv)
     // The body counts every flip, and so no volume breaks the parity of a voxel. The close takes the count of the
     // breaks, and a count of 1 reaches its check
     EntropyHistoryProjectRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0u);
     request.history = &history;
     request.place = (unsigned int)platform_place_g_program_owner;
     request.error = &error;

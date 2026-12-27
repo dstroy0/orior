@@ -365,7 +365,7 @@ void skeletonview_replace_draw(const SkeletonviewCtx *args)
     }
     // the count of the matches with a check, and of all of them, stands over the matches
     char counted[48];
-    VerbaLinea line = mmgr_line_over(counted, sizeof(counted));
+    VerbaLinea line = mmgr_line_over(counted, EMBED_SIZEOF(counted));
     mmgr_line_decimal(&line, pane->checked, 1u);
     mmgr_line_put(&line, " / ");
     mmgr_line_decimal(&line, pane->count, 1u);

@@ -61,9 +61,9 @@ typedef struct
 // - the pointer surface `pointer` moved. The picture's top left goes to x, y of `part` in the client of `surface`, and
 //   the picture is `part`'s width by its height.
 //
-// A raster's pixels that are not NULL are a new picture. The system copies it, and tells the view that it took it. A
-// `shown` of 0 takes the surface off the screen. A raster shown carries the theme's colors of the window's border, its
-// accent with the focus and its divider without it
+// A raster's pixels that are not EMBED_NULL are a new picture. The system copies it, and tells the view that it took
+// it. A `shown` of 0 takes the surface off the screen. A raster shown carries the theme's colors of the window's
+// border, its accent with the focus and its divider without it
 #define CLI_VIEW_ORDER_PRESENT 0u
 #define CLI_VIEW_ORDER_PRESENT_PART 1u
 #define CLI_VIEW_ORDER_ACT 2u
@@ -155,7 +155,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args);
 // first, into `place`. 1, or 0 where the file holds none, where it is below the least size, or where there is no
 // monitor
 int cli_view_place_saved(const CliViewThreadCfg *args);
-// `place` saved for `root`, beside the places of the other trees. The call saves nothing where `root` is NULL
+// `place` saved for `root`, beside the places of the other trees. The call saves nothing where `root` is EMBED_NULL
 void cli_view_place_store(const CliViewThreadCfg *args);
 
 #endif

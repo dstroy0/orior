@@ -40,9 +40,9 @@ typedef struct R2dSkeletonNumberCfg R2dSkeletonNumberCfg;
 // where the text starts with one, else `=`. A number is a sign, digits, and a point with digits. 1, or 0 for another
 // text and for a division by 0. A `=` can follow the act, and `-=` takes the number away.
 //
-// Where `math_out` is not NULL, the text can also have several numbers with `+`, `-`, `*`, `/` and brackets. `value` or
-// `v` is the number of the field. `boneLength` and `boneRotation` are those of the bone, where `names` has their bits.
-// The functions are `random`, `clamp`, `min`, `max`, `abs`, `round`, `floor` and `ceil`.
+// Where `math_out` is not EMBED_NULL, the text can also have several numbers with `+`, `-`, `*`, `/` and brackets.
+// `value` or `v` is the number of the field. `boneLength` and `boneRotation` are those of the bone, where `names` has
+// their bits. The functions are `random`, `clamp`, `min`, `max`, `abs`, `round`, `floor` and `ceil`.
 //
 // The act is then R2D_SKELETON_NUMBER_MATH, and `math_out` has the steps. An act and a `=` at the start work with the
 // value of all the rest. An act alone goes on from the value of the field

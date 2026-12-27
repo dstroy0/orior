@@ -12,7 +12,7 @@
 typedef struct FilePagingWindowCfg FilePagingWindowCfg;
 
 // `count` bytes of the file at `path` from its byte `from`, read into a cell of the temporary tier that `owner` holds.
-// Their count goes into `size`, fewer where the file ends. The caller gives the cell back before it returns. NULL
+// Their count goes into `size`, fewer where the file ends. The caller gives the cell back before it returns. EMBED_NULL
 // where the pool does not meet the cell or the file does not open (file_paging_index.c)
 unsigned char *file_paging_window_alloc(const FilePagingWindowCfg *args);
 

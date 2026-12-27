@@ -30,13 +30,13 @@ typedef struct
 
 void *cli_deploy_on_position(const CliDeployPoolCtx *args)
 {
-    // a place of `size` bytes on a word's alignment in the pool's fixed bytes, NULL with the pool marked refused where
-    // it does not fit
+    // a place of `size` bytes on a word's alignment in the pool's fixed bytes, EMBED_NULL with the pool marked refused
+    // where it does not fit
     const unsigned long long at = (args->pool->used + 7u) & ~7ULL;
     if ((at > CLI_DEPLOY_POOL_BYTES) || (args->size > CLI_DEPLOY_POOL_BYTES - at))
     {
         args->pool->refused = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     args->pool->used = at + args->size;
     return args->pool->bytes + at;
@@ -46,7 +46,7 @@ const char *cli_deploy_text_store(const CliDeployPoolCtx *args)
 {
     char *const stored = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work,
                                     .run = args->run, .pool = args->pool, .size = args->size + 1u);
-    if (stored == NULL)
+    if (stored == EMBED_NULL)
     {
         return "";
     }
@@ -104,7 +104,7 @@ static int read_texts(const DeployReadCtx *args)
     unsigned int *count = args->count;
     const unsigned int list = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                          .object = args->entry, .name = args->field);
-    *texts = NULL;
+    *texts = EMBED_NULL;
     *count = 0u;
     if (list == JSON_NONE)
     {
@@ -136,8 +136,8 @@ static int read_texts(const DeployReadCtx *args)
     }
     const char **const stored =
         EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run, .pool = pool,
-                   .size = (unsigned long long)items * sizeof(stored[0]));
-    if (stored == NULL)
+                   .size = (unsigned long long)items * EMBED_SIZEOF(stored[0]));
+    if (stored == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-read.deploy-json-more-items",
                                                .out = args->err_msg,
@@ -151,7 +151,7 @@ static int read_texts(const DeployReadCtx *args)
         stored[at] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                 .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = json, .array = list, .index = at),
-                                .length_pointer = NULL);
+                                .length_pointer = EMBED_NULL);
     }
     *texts = stored;
     *count = items;
@@ -200,10 +200,11 @@ EMBED_INLINE int read_deployment(const DeployReadCtx *args)
                           .required = "a string", .err_msg = args->err_msg);
     }
     args->deployment->name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = name, .length_pointer = NULL);
-    args->deployment->from = (from != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                              .json_read = json, .node = from, .length_pointer = NULL)
-                                                 : ".";
+                                        .node = name, .length_pointer = EMBED_NULL);
+    args->deployment->from = (from != JSON_NONE)
+                                 ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
+                                              .json_read = json, .node = from, .length_pointer = EMBED_NULL)
+                                 : ".";
     args->deployment->retain = 5ULL;
     if (retain_node != JSON_NONE)
     {
@@ -261,22 +262,22 @@ int cli_deploy_read(const CliDeployRootCtx *args)
     g_platform_guard->buf_release(args->tree->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), args->tree->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->tree->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     args->tree->pool.used = 0ULL;
     args->tree->pool.refused = 0;
-    *deployments = NULL;
+    *deployments = EMBED_NULL;
     *count = 0u;
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_deploy_owner);
-    if ((bytes == NULL) ||
+    if ((bytes == EMBED_NULL) ||
         !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);
         return 1;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea read_err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea read_err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int top =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->tree->json,
                    .text = (const char *)bytes, .size = size, .nodes_more = 0u, .text_more = 0ULL,
@@ -320,8 +321,8 @@ int cli_deploy_read(const CliDeployRootCtx *args)
     }
     CliDeployment *const read =
         EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                   .pool = &args->tree->pool, .size = (unsigned long long)items * sizeof(read[0]));
-    if (read == NULL)
+                   .pool = &args->tree->pool, .size = (unsigned long long)items * EMBED_SIZEOF(read[0]));
+    if (read == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("deploy-read.deploy-json-more-deployments"));
         return 0;
@@ -372,7 +373,8 @@ int cli_deploy_position(const CliDeployTextCtx *args)
     }
     end = (end < start) ? start : end;
     char trimmed[PATH_MAX_LEN];
-    const unsigned long long size = (end - start < sizeof(trimmed)) ? (end - start) : (sizeof(trimmed) - 1u);
+    const unsigned long long size =
+        (end - start < EMBED_SIZEOF(trimmed)) ? (end - start) : (EMBED_SIZEOF(trimmed) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = trimmed, .src = args->text + start, .bytes = (embed_word)size});
     trimmed[size] = '\0';
     // The text is a path where it has a top, or starts at `.`. A drive with no separator after it is a path only where
@@ -388,7 +390,7 @@ int cli_deploy_position(const CliDeployTextCtx *args)
                           .address_out = &args->position_out->address, .err_msg = args->err_msg);
     }
     args->position_out->here = 1;
-    VerbaLinea path = {args->position_out->path, sizeof(args->position_out->path), 0ULL};
+    VerbaLinea path = {args->position_out->path, EMBED_SIZEOF(args->position_out->path), 0ULL};
     EMBED_CALL(path_join_internal.onto, PathJoinCtx, .root = args->root, .path = trimmed, .out = &path);
     if (mmgr_line_finish(&path) == 0ULL)
     {
@@ -427,7 +429,7 @@ int cli_deploy_remote_run(const CliDeploySizeCtx *args)
         return 0;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea error_line = {why, sizeof(why) - 1u, 0ULL};
+    VerbaLinea error_line = {why, EMBED_SIZEOF(why) - 1u, 0ULL};
     if (EMBED_CALL(cli_link_size.remote_run, CliLinkSizeCfg, .address = &args->place->address, .line = args->line_text,
                    .input = args->input, .size = args->size, .out = args->out, .err_msg = &error_line))
     {
@@ -437,13 +439,13 @@ int cli_deploy_remote_run(const CliDeploySizeCtx *args)
     mmgr_line_put_n(args->err_msg, why, error_line.at);
     static const char s_denied[] = "Permission denied";
     static const char s_password[] = "password";
-    if (cellul.has(
-            &(CatenaFinitaCfg){.src = why, .cap = error_line.at, .other = s_denied, .other_cap = sizeof(s_denied)}) ||
-        cellul.has(
-            &(CatenaFinitaCfg){.src = why, .cap = error_line.at, .other = s_password, .other_cap = sizeof(s_password)}))
+    if (cellul.has(&(CatenaFinitaCfg){
+            .src = why, .cap = error_line.at, .other = s_denied, .other_cap = EMBED_SIZEOF(s_denied)}) ||
+        cellul.has(&(CatenaFinitaCfg){
+            .src = why, .cap = error_line.at, .other = s_password, .other_cap = EMBED_SIZEOF(s_password)}))
     {
         char machine[PATH_MAX_LEN];
-        VerbaLinea machine_line = {machine, sizeof(machine), 0ULL};
+        VerbaLinea machine_line = {machine, EMBED_SIZEOF(machine), 0ULL};
         EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = &args->place->address, .out = &machine_line);
         (void)mmgr_line_finish(&machine_line);
         mmgr_line_put(args->err_msg, "; ");

@@ -61,7 +61,7 @@ static void target_written(VerbaLinea *out, const CliCargoTarget *target)
 {
     static const char *const s_types[3] = {"lib", "bin", "test"};
     mmgr_line_put(out, s_types[(target->type < 3u) ? target->type : 0u]);
-    if (target->name != NULL)
+    if (target->name != EMBED_NULL)
     {
         mmgr_line_ch(out, ':');
         mmgr_line_put(out, target->name);
@@ -72,7 +72,7 @@ static void target_written(VerbaLinea *out, const CliCargoTarget *target)
 // bytes written
 static unsigned long long found_written(void)
 {
-    VerbaLinea line = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea line = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     for (unsigned int at = 0u; at < s_tests.count; at += 1u)
     {
         const CliCargoFound *const one = &s_tests.found[at];
@@ -83,17 +83,17 @@ static unsigned long long found_written(void)
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, one->full);
         mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, (one->test.class_name != NULL) ? one->test.class_name : "-");
+        mmgr_line_put(&line, (one->test.class_name != EMBED_NULL) ? one->test.class_name : "-");
     }
     CliCargoPiece *piece = s_tests.pieces;
-    while (piece != NULL)
+    while (piece != EMBED_NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
     g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
-    *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    *(&s_tests) = (CliCargoTests){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     return line.at;
 }
 
@@ -102,8 +102,8 @@ static const char *result_of(const char *line)
 {
     unsigned long long name = 0ULL;
     unsigned long long size = 0ULL;
-    const char *outcome = NULL;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    const char *outcome = EMBED_NULL;
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     if (EMBED_CALL(cli_cargo_report_line.cargo_result_line, CliCargoReportLineCfg, .line_text = line,
                    .size = CLI_UNITY_LENGTH(line), .name = &name, .name_size = &size, .outcome = &outcome))
     {
@@ -128,7 +128,7 @@ static void failure_recorded(const EachNameMessagePathLineCfg *args)
     mmgr_line_put(out, ": ");
     mmgr_line_put_n(out, args->message, args->message_size);
     mmgr_line_put(out, " @ ");
-    mmgr_line_put(out, (args->path != NULL) ? args->path : "-");
+    mmgr_line_put(out, (args->path != EMBED_NULL) ? args->path : "-");
     mmgr_line_ch(out, ':');
     mmgr_line_decimal(out, (args->line > 0LL) ? (unsigned long long)args->line : 0ULL, 1u);
 }
@@ -176,14 +176,14 @@ void test_a_found_test_reports_its_line(void)
     TEST_ASSERT_GREATER_THAN_UINT(1u, s_tests.count);
     const unsigned int line = s_tests.found[1].test.line;
     CliCargoPiece *piece = s_tests.pieces;
-    while (piece != NULL)
+    while (piece != EMBED_NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
     g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
-    *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    *(&s_tests) = (CliCargoTests){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     TEST_ASSERT_EQUAL_UINT(3u, line);
 }
 
@@ -194,28 +194,28 @@ void test_the_tests_are_stored_in_grown_capacity_with_their_texts_in_one_piece(v
     TEST_ASSERT_NOT_NULL(s_tests.pieces);
     TEST_ASSERT_NULL(s_tests.pieces->next);
     CliCargoPiece *piece = s_tests.pieces;
-    while (piece != NULL)
+    while (piece != EMBED_NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
     g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
-    *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    *(&s_tests) = (CliCargoTests){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
 }
 
 void test_the_searchs_cells_are_released_as_it_ends(void)
 {
     package_found();
     CliCargoPiece *piece = s_tests.pieces;
-    while (piece != NULL)
+    while (piece != EMBED_NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
     g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
-    *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    *(&s_tests) = (CliCargoTests){EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cargo_owner));
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cargo_owner));
 }
@@ -247,9 +247,9 @@ void test_each_failures_message_and_panic_location_are_read(void)
         "----\n\nthread 'a::one' panicked at src\\a.rs:12:9:\nassertion `left == right` failed\n  left: 1\n right: "
         "2\nnote: run with `RUST_BACKTRACE=1`\n\n---- a::two stdout ----\nthread 'a::two' panicked at 'old words', "
         "src/a.rs:20:5\n\nfailures:\n    a::one\n    a::two\n";
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_cargo_report_size_out.cargo_failures_each, CliCargoReportSizeOutCfg, .out = s_report,
-               .size = sizeof(s_report) - 1u, .each = failure_recorded, .context = &out);
+               .size = EMBED_SIZEOF(s_report) - 1u, .each = failure_recorded, .context = &out);
     CLI_TEST_ASSERT_TEXT(
         "a::one: assertion `left == right` failed\n  left: 1\n right: 2 @ src/a.rs:12\na::two: old words @ src/a.rs:20",
         s_out, out.at);
@@ -264,8 +264,8 @@ void test_a_builds_first_error_and_its_location_are_read(void)
     unsigned long long length = 0ULL;
     long long line = 0LL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_cargo_report_size.cargo_build_error, CliCargoReportSizeCfg,
-                                .output = s_build_output, .size = sizeof(s_build_output) - 1u, .error = error,
-                                .capacity = sizeof(error), .length = &length, .path = path, .line = &line));
+                                .output = s_build_output, .size = EMBED_SIZEOF(s_build_output) - 1u, .error = error,
+                                .capacity = EMBED_SIZEOF(error), .length = &length, .path = path, .line = &line));
     CLI_TEST_ASSERT_TEXT("error[E0308]: mismatched types", error, length);
     TEST_ASSERT_EQUAL_STRING("src/lib.rs", path);
     TEST_ASSERT_EQUAL_INT64(3LL, line);
@@ -280,17 +280,17 @@ void test_a_place_is_read_from_path_line_column_and_the_last_line_that_is_not_bl
     long long line = 0LL;
     unsigned long long length = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_cargo_report_size_text_path.cargo_position_get, CliCargoReportSizeTextPathCfg,
-                                .text = s_place, .size = sizeof(s_place) - 1u, .path = path, .line = &line));
+                                .text = s_place, .size = EMBED_SIZEOF(s_place) - 1u, .path = path, .line = &line));
     TEST_ASSERT_EQUAL_STRING("src/a.rs", path);
     TEST_ASSERT_EQUAL_INT64(3LL, line);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_cargo_report_size_text_path.cargo_position_get, CliCargoReportSizeTextPathCfg,
                                  .text = "nothing", .size = 7ULL, .path = path, .line = &line));
     EMBED_CALL(cli_cargo_report_size_text.cargo_last_line, CliCargoReportSizeTextCfg, .text = s_lines,
-               .size = sizeof(s_lines) - 1u, .out_out = out, .capacity = sizeof(out), .length = &length,
+               .size = EMBED_SIZEOF(s_lines) - 1u, .out_out = out, .capacity = EMBED_SIZEOF(out), .length = &length,
                .none = "none");
     CLI_TEST_ASSERT_TEXT("last one", out, length);
     EMBED_CALL(cli_cargo_report_size_text.cargo_last_line, CliCargoReportSizeTextCfg, .text = "\n  \n", .size = 4ULL,
-               .out_out = out, .capacity = sizeof(out), .length = &length, .none = "none");
+               .out_out = out, .capacity = EMBED_SIZEOF(out), .length = &length, .none = "none");
     CLI_TEST_ASSERT_TEXT("none", out, length);
 }
 

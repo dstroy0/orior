@@ -56,10 +56,10 @@ static unsigned long long zip_made(void)
                    .member = member);
         const unsigned char *const packed =
             EMBED_CALL(zip_write.made, ZipWriteCfg, .bytes = s_bytes[each], .length = s_lengths[each], .out = s_packed,
-                       .room = sizeof(s_packed), .member = member);
-        cli_check(packed != NULL, "a member packs");
+                       .room = EMBED_SIZEOF(s_packed), .member = member);
+        cli_check(packed != EMBED_NULL, "a member packs");
         at += EMBED_CALL(zip_write.head, ZipWriteCfg, .member_read = member, .name = s_names[each],
-                         .length = name_length(each), .out = s_zip + at, .room = sizeof(s_zip) - at);
+                         .length = name_length(each), .out = s_zip + at, .room = EMBED_SIZEOF(s_zip) - at);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at, .src = packed, .bytes = (embed_word)member->packed);
         at += member->packed;
     }
@@ -67,10 +67,10 @@ static unsigned long long zip_made(void)
     for (unsigned int each = 0u; each < CHECK_MEMBERS; each += 1u)
     {
         at += EMBED_CALL(zip_write.record, ZipWriteCfg, .member_read = &s_members[each], .name = s_names[each],
-                         .length = name_length(each), .out = s_zip + at, .room = sizeof(s_zip) - at);
+                         .length = name_length(each), .out = s_zip + at, .room = EMBED_SIZEOF(s_zip) - at);
     }
     return at + EMBED_CALL(zip_write.end, ZipWriteCfg, .count = CHECK_MEMBERS, .at = from, .length = at - from,
-                           .out = s_zip + at, .room = sizeof(s_zip) - at);
+                           .out = s_zip + at, .room = EMBED_SIZEOF(s_zip) - at);
 }
 
 // The archive of `size` bytes read from its end, as a reader of a ZIP does: the records, then each head and its bytes
@@ -99,7 +99,7 @@ static void zip_read(unsigned long long size)
                       (half_at(head + 12u) == ((46u << 9u) | (12u << 5u) | 27u)),
                   "a member has its date and its time");
         const unsigned char *const packed = s_zip + head + ZIP_WRITE_HEAD + named;
-        const EngineBytesRequest request = {packed, word_at(head + 18u), s_back, sizeof(s_back)};
+        const EngineBytesRequest request = {packed, word_at(head + 18u), s_back, EMBED_SIZEOF(s_back)};
         const int deflated = half_at(head + 8u) == ZIP_WRITE_DEFLATED;
         const long long got = deflated ? inflate_raw_decode(&request) : (long long)word_at(head + 18u);
         const unsigned char *const back = deflated ? s_back : packed;
@@ -121,14 +121,14 @@ static void refusals_checked(void)
                          .room = ZIP_WRITE_HEAD) == 0u,
               "a head past its room puts nothing");
     cli_check(EMBED_CALL(zip_write.head, ZipWriteCfg, .member_read = &member, .name = "", .length = 0u, .out = s_back,
-                         .room = sizeof(s_back)) == 0u,
+                         .room = EMBED_SIZEOF(s_back)) == 0u,
               "a member has a name");
     member.at = ZIP_WRITE_BYTES + 1ULL;
     cli_check(EMBED_CALL(zip_write.record, ZipWriteCfg, .member_read = &member, .name = "a", .length = 1u,
-                         .out = s_back, .room = sizeof(s_back)) == 0u,
+                         .out = s_back, .room = EMBED_SIZEOF(s_back)) == 0u,
               "a member past 4 GiB has no record");
     cli_check(EMBED_CALL(zip_write.end, ZipWriteCfg, .count = ZIP_WRITE_MEMBERS + 1u, .out = s_back,
-                         .room = sizeof(s_back)) == 0u,
+                         .room = EMBED_SIZEOF(s_back)) == 0u,
               "an archive with too many members has no end");
     EMBED_CALL(zip_write.dated, ZipWriteCfg, .year = 1979u, .month = 5u, .day = 5u, .member = &member);
     cli_check((member.date == 33u) && (member.clock == 0u), "a year before 1980 is the first day of 1980");
@@ -143,7 +143,7 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < CHECK_TEXT; at += 1u)
     {
         // Explicit cast keeps the byte of the line
-        s_text[at] = (unsigned char)s_line[at % (sizeof(s_line) - 1u)];
+        s_text[at] = (unsigned char)s_line[at % (EMBED_SIZEOF(s_line) - 1u)];
     }
     for (unsigned int at = 0u; at < CHECK_NOISE; at += 1u)
     {

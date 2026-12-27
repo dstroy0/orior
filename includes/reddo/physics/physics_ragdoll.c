@@ -371,7 +371,7 @@ static void ragdoll_substep(const PhysicsCfg *args, RagdollStep *step, unsigned 
     {
         step->block_x[point] = 0;
         step->block_y[point] = 0;
-        if (args->tiles != NULL)
+        if (args->tiles != EMBED_NULL)
         {
             ragdoll_tiled(ragdoll, step, point, args->tiles);
         }
@@ -387,11 +387,11 @@ static void ragdoll_substep(const PhysicsCfg *args, RagdollStep *step, unsigned 
     {
         ragdoll_floored(ragdoll, step, at, args->floor);
     }
-    const embed_word bytes = (embed_word)count * sizeof(embed_i32);
+    const embed_word bytes = (embed_word)count * EMBED_SIZEOF(embed_i32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = step->contact_x, .src = ragdoll->x, .bytes = bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = step->contact_y, .src = ragdoll->y, .bytes = bytes);
     ragdoll_pass(ragdoll, step, batches, vector, RAGDOLL_LINKED);
-    for (unsigned int point = 0u; (args->tiles != NULL) && (point < count); point += 1u)
+    for (unsigned int point = 0u; (args->tiles != EMBED_NULL) && (point < count); point += 1u)
     {
         ragdoll_relinked(ragdoll, step, point, args->tiles);
     }

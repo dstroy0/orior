@@ -51,7 +51,7 @@ static inline void concept_reads_ended(ConceptReads *reads)
     for (unsigned int at = 0u; at < reads->count; at += 1u)
     {
         platform_cell_released(reads->read[at].values, platform_place_g_program_owner);
-        reads->read[at].values = NULL;
+        reads->read[at].values = EMBED_NULL;
         reads->read[at].count = 0ULL;
     }
     reads->count = 0u;
@@ -86,7 +86,8 @@ struct ConceptProduct
 static inline void concept_product_begun(ConceptProduct *product)
 {
     product->type_count = 0u;
-    platform_array_begun(&product->rows, sizeof(ConceptRow), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&product->rows, EMBED_SIZEOF(ConceptRow), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
     product->mixed = 0;
 }
 
@@ -232,12 +233,12 @@ static inline int concept_qualified(const ConceptProduct *product, const Carrier
         {
             const char *const comma =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = value, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ',');
-            if (comma == NULL)
+            if (comma == EMBED_NULL)
             {
                 break;
             }
             reads_qualifier |= carrier_number_held(qualifiers, EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                          .src = value, .end = NULL, .base = 16))
+                                                                          .src = value, .end = EMBED_NULL, .base = 16))
                                    ? 1
                                    : 0;
             value = comma + 1;
@@ -297,7 +298,8 @@ static inline int concept_rows_settled(ConceptProduct *product, ConceptRow *work
     }
     ConceptRow *const rows = &work[2ULL * count];
     ConceptRow *const merged = &rows[sorted];
-    if ((sorted != 0ULL) && !platform_movable_read(product->rows.movable, 0ULL, rows, sorted * sizeof(ConceptRow)))
+    if ((sorted != 0ULL) &&
+        !platform_movable_read(product->rows.movable, 0ULL, rows, sorted * EMBED_SIZEOF(ConceptRow)))
     {
         return 0;
     }
@@ -322,7 +324,7 @@ static inline int concept_rows_settled(ConceptProduct *product, ConceptRow *work
         one += take_other ? 0ULL : 1ULL;
     }
     return platform_array_counted(&product->rows, retained) &&
-           platform_movable_written(product->rows.movable, 0ULL, merged, retained * sizeof(ConceptRow));
+           platform_movable_written(product->rows.movable, 0ULL, merged, retained * EMBED_SIZEOF(ConceptRow));
 }
 
 // A put's product, recorded into `product`. What came back of each case, the `count` values of `writes_from` and of
@@ -401,9 +403,9 @@ static inline void concept_product_made(const ConceptReads *reads, const unsigne
     }
     // the rows of the put, their spare and their merge in one cell, which ends with this call: the temporary tier
     ConceptRow *const work =
-        (ConceptRow *)platform_cell_taken(((3ULL * count) + (2ULL * product->rows.count)) * sizeof(ConceptRow),
+        (ConceptRow *)platform_cell_taken(((3ULL * count) + (2ULL * product->rows.count)) * EMBED_SIZEOF(ConceptRow),
                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         product->mixed = 1;
         return;
@@ -422,7 +424,7 @@ static inline void concept_product_made(const ConceptReads *reads, const unsigne
         }
         ConceptRow row;
         row.value = (writes_from[place] == writes_to[place]) ? CONCEPT_ALIKE : CONCEPT_APART;
-        VerbaLinea values_line = mmgr_line_over(row.key, sizeof(row.key));
+        VerbaLinea values_line = mmgr_line_over(row.key, EMBED_SIZEOF(row.key));
         int cased_all = 1;
         for (unsigned int value = 0u; value < base_count; value += 1u)
         {

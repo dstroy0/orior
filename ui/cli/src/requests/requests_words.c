@@ -45,7 +45,7 @@ EMBED_INLINE unsigned long long words_character(const RequestsWordsCtx *args)
 EMBED_INLINE int words_append(const RequestsWordsCtx *args)
 {
     const char *bytes = args->bytes;
-    if (args->words->used + args->size + 1u > sizeof(args->words->text))
+    if (args->words->used + args->size + 1u > EMBED_SIZEOF(args->words->text))
     {
         return 0;
     }
@@ -59,7 +59,7 @@ EMBED_INLINE int words_append(const RequestsWordsCtx *args)
 EMBED_INLINE int words_end(const RequestsWordsCtx *args)
 {
     unsigned long long *start = args->start;
-    if ((args->words->count == CLI_REQUESTS_CURL_WORDS) || (args->words->used + 1u > sizeof(args->words->text)))
+    if ((args->words->count == CLI_REQUESTS_CURL_WORDS) || (args->words->used + 1u > EMBED_SIZEOF(args->words->text)))
     {
         return 0;
     }
@@ -143,7 +143,7 @@ EMBED_INLINE int words_double(const RequestsWordsCtx *args)
     {
         if ((args->line[*at] == '\\') && (*at + 1u < args->size) &&
             (cellul.chr(&(CatenaFinitaCfg){.src = "\"\\$`", .cap = POOL_BYTES, .byte = args->line[*at + 1u]}) !=
-             NULL) &&
+             EMBED_NULL) &&
             (args->line[*at + 1u] != '\0'))
         {
             *at += 1u;
@@ -199,7 +199,7 @@ int cli_requests_words(const CliRequestsSizeCtx *args)
         {
             const char *const close = memor.chr(
                 &(MemoriaCfg){.src = args->line + at + 1u, .val = '\'', .bytes = (embed_word)(args->size - at - 1u)});
-            if (close == NULL)
+            if (close == EMBED_NULL)
             {
                 read = -1;
                 break;

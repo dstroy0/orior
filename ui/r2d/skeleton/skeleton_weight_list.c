@@ -102,7 +102,7 @@ R2dSkeletonWeightsRow r2d_skeleton_weight_list_row(const R2dSkeletonWeightListCf
     const char *const name = args->names[bone];
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    return (R2dSkeletonWeightsRow){.name = (dot != NULL) ? (dot + 1) : name,
+    return (R2dSkeletonWeightsRow){.name = (dot != EMBED_NULL) ? (dot + 1) : name,
                                    .line = args->lines_read[bone],
                                    .bone = bone,
                                    // a bit is 1 or 0

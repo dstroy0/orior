@@ -100,7 +100,7 @@ int cli_pages_whole(const CliPagesCfg *args);
 // the lines of the text from `from` to before `to` as far as the index read, as the walk of its colors reads them. The
 // code writes each as UTF-8, ended by a NUL, into a cell taken for `owner`, and puts its start into `line`. The cell
 // has capacity for `to` - `from` of them, and how many it read goes into `count`. Returns the cell, which
-// buf_release gives back, or NULL where the key holds no text or the code could not read them (cli_pages.c)
+// buf_release gives back, or EMBED_NULL where the key holds no text or the code could not read them (cli_pages.c)
 char *cli_pages_lines_alloc(const CliPagesFromCfg *args);
 
 // the page's changes written, each as its document writes it, `edits[at]` edits of `changes[at]`, `count` changes.
@@ -143,9 +143,9 @@ typedef struct
     CliPagesDifference *difference;
     const CellOwner *owner;
 } CliPagesDifferenceCfg;
-// The difference read into `difference`, with a NULL `text` where the two are the same. An edit of the text keeps the
-// file as it was beside it, and thus the text stays as it was while the file changes. 1, or 0 where no such file is
-// there yet, a read fails, or the run is past the bytes of one put (cli_pages.c)
+// The difference read into `difference`, with an EMBED_NULL `text` where the two are the same. An edit of the text
+// keeps the file as it was beside it, and thus the text stays as it was while the file changes. 1, or 0 where no such
+// file is there yet, a read fails, or the run is past the bytes of one put (cli_pages.c)
 int cli_pages_difference(const CliPagesDifferenceCfg *args);
 
 struct CliPagesOutCfg

@@ -162,7 +162,7 @@ EMBED_INLINE int cli_build(const EditorconfigNamesCtx *args)
         return 0;
     }
     memor.cpy(&(MemoriaCfg){
-        .dst = args->spreading->built + *built, .src = args->at, .bytes = args->length * sizeof(args->at[0])});
+        .dst = args->spreading->built + *built, .src = args->at, .bytes = args->length * EMBED_SIZEOF(args->at[0])});
     *built += args->length;
     return 1;
 }
@@ -204,7 +204,7 @@ static int cli_spread_match(const EditorconfigNamesCtx *args);
 // what remains after a piece spread: the next piece, or the text matched where nothing remains
 static int cli_spread_on(const EditorconfigNamesCtx *args)
 {
-    if (args->pending != NULL)
+    if (args->pending != EMBED_NULL)
     {
         return EMBED_CALL(cli_spread_match, EditorconfigNamesCtx, .spreading = args->spreading, .built = args->built,
                           .at = args->pending->at, .length = args->pending->length, .pending = args->pending->next);
@@ -237,7 +237,7 @@ EMBED_INLINE int cli_brace_numbers(const EditorconfigNamesCtx *args)
         // the count stays below the span from low to high. Thus the sum stays inside a long long
         const long long number = args->low + (long long)count;
         char digits[24];
-        VerbaLinea line = {digits, sizeof(digits), 0ULL};
+        VerbaLinea line = {digits, EMBED_SIZEOF(digits), 0ULL};
         mmgr_line_decimal_signed(&line, number);
         unsigned int characters[24];
         for (unsigned long long step = 0ULL; step < line.at; step += 1ULL)
@@ -403,20 +403,20 @@ static int cli_editorconfig_names_with(const CliEditorconfigPatternCfg *args, Cl
                                                .characters = cell->target, .capacity_u64 = PATH_MAX_LEN);
     cell->spreading.tried = 0u;
     return EMBED_CALL(cli_spread_match, EditorconfigNamesCtx, .spreading = &cell->spreading, .built = 0ULL,
-                      .at = cell->pattern + from, .length = length - from, .pending = NULL);
+                      .at = cell->pattern + from, .length = length - from, .pending = EMBED_NULL);
 }
 
 // By its name alone where the pattern has no `/`, and by its path from the `.editorconfig`'s folder where it has
 // one
 int cli_editorconfig_names(const CliEditorconfigPatternCfg *args)
 {
-    CliEditorconfigNamesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_editor_owner);
-    if (cell == NULL)
+    CliEditorconfigNamesCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_editor_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_editorconfig_names_with(args, cell);
     g_platform_guard->buf_release(cell, g_editor_owner);
     return done;

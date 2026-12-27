@@ -29,7 +29,7 @@ static const char *line_of(KfileLines *file, unsigned int at)
     static KfileLinesWalk s_walk;
     const char *const line = kfile_lines_line(file, &s_walk, at);
     kfile_lines_walk_end(&s_walk);
-    return (line != NULL) ? line : "";
+    return (line != EMBED_NULL) ? line : "";
 }
 
 static void check_that(int passed, const char *what)
@@ -51,22 +51,22 @@ static void check_that(int passed, const char *what)
 // the file joined as a check reads it
 static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 
-// `file`'s lines joined, each ended by a newline, into s_text_bytes: s_text_bytes, or NULL where they did not fit
+// `file`'s lines joined, each ended by a newline, into s_text_bytes: s_text_bytes, or EMBED_NULL where they did not fit
 static const char *joined(KrfFile *file)
 {
     embed_word written = 0u;
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
         written = verba_textus.put(&(VerbaTextusCfg){
-            .out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = written, .text = line_of(file, at)});
+            .out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = written, .text = line_of(file, at)});
         written = verba_littera.ch(
-            &(VerbaLitteraCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = written, .ch = '\n'});
+            &(VerbaLitteraCfg){.out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = written, .ch = '\n'});
     }
-    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_text_bytes), .at = written}))
+    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_text_bytes), .at = written}))
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    verba_finis.finish(&(VerbaFinisCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = written});
+    verba_finis.finish(&(VerbaFinisCfg){.out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = written});
     return s_text_bytes;
 }
 
@@ -85,23 +85,24 @@ int program_main(int count, char **words)
         return 2;
     }
     char query[KRF_QUERY];
-    check_that(krf_query_named(query, sizeof(query)) &&
-                   (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "query", .ci = EMBED_FALSE)) &&
-                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".qry", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL),
-               "the run's name is read from its .qry, query<n>-<datetime>, without the extension");
+    check_that(
+        krf_query_named(query, EMBED_SIZEOF(query)) &&
+            (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "query", .ci = EMBED_FALSE)) &&
+            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".qry",
+                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == EMBED_NULL),
+        "the run's name is read from its .qry, query<n>-<datetime>, without the extension");
 
     char beside[1024];
-    krf_path_beside("a/b/sm_86.ksc", beside, sizeof(beside));
+    krf_path_beside("a/b/sm_86.ksc", beside, EMBED_SIZEOF(beside));
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = beside, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "a/b/sm_86.krf", .ci = EMBED_FALSE),
                "the .krf beside a k-file is its path with the extension .krf");
-    krf_path_beside("a.b\\c\\sass.krs", beside, sizeof(beside));
+    krf_path_beside("a.b\\c\\sass.krs", beside, EMBED_SIZEOF(beside));
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = beside, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "a.b\\c\\sass.krf", .ci = EMBED_FALSE),
                "whichever way the path is written, the last extension alone");
-    krf_path_beside("sm_86", beside, sizeof(beside));
+    krf_path_beside("sm_86", beside, EMBED_SIZEOF(beside));
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = beside, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "sm_86.krf", .ci = EMBED_FALSE),
                "and added where the path has none");
@@ -109,7 +110,7 @@ int program_main(int count, char **words)
     // a file of this run's own, named by the run, fresh where the folder contains the files of earlier runs
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/krf_check_");
         mmgr_line_put(&buffer_line, query);
@@ -122,10 +123,10 @@ int program_main(int count, char **words)
     check_that(krf_read(&s_file, path) && (s_file.lines == 3u),
                "the file starts with its head, a who line and the row");
     char code[WHO_CODE_CHARACTERS + 1u];
-    who_code(put, code, sizeof(code));
+    who_code(put, code, EMBED_SIZEOF(code));
     char expected[2048];
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, "krf krf_check_");
         mmgr_line_put(&buffer_line, query);
         mmgr_line_put(&buffer_line, "\nwho ");
@@ -136,8 +137,9 @@ int program_main(int count, char **words)
         (void)mmgr_line_finish(&buffer_line);
     }
     const char *text = joined(&s_file);
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "the head names the part from the path, and the row its type, the run, the reason and the text");
     static KrfRow s_row;
     check_that(krf_row_read(line_of(&s_file, 2), &s_row) &&
@@ -160,9 +162,9 @@ int program_main(int count, char **words)
     check_that(krf_removed_by(path, "krs", "refused", later_rows, 2u, later), "a later removal is stored after it");
     check_that(krf_read(&s_file, path) && (s_file.lines == 6u), "under a who line of its own");
     char later_code[WHO_CODE_CHARACTERS + 1u];
-    who_code(later, later_code, sizeof(later_code));
+    who_code(later, later_code, EMBED_SIZEOF(later_code));
     {
-        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea buffer_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&buffer_line, "krf krf_check_");
         mmgr_line_put(&buffer_line, query);
         mmgr_line_put(&buffer_line, "\nwho ");
@@ -179,8 +181,9 @@ int program_main(int count, char **words)
         (void)mmgr_line_finish(&buffer_line);
     }
     text = joined(&s_file);
-    check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = expected, .ci = EMBED_FALSE)),
                "the earlier rows located as they were");
     check_that(krf_row_read(line_of(&s_file, 5), &s_row) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.type, .cap = PLATFORM_TEXT_TO_TERMINATOR,

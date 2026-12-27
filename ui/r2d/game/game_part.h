@@ -135,7 +135,7 @@ typedef struct
 #define BATCH_ONE 65536.0f
 // The batches of the last read. First whether they are open, and the bits of the layers of each batch with their count.
 // Then the rows and their count. Then the selected row, R2D_GAME_EDITOR_NONE for none, and the count of its edges at
-// the last show. Then the lens of that show. Last the runner of the read, NULL for none
+// the last show. Then the lens of that show. Last the runner of the read, EMBED_NULL for none
 typedef struct
 {
     unsigned int open;
@@ -270,8 +270,8 @@ typedef struct
     char path[REDDO2D_MAP_PATH_BYTES];
 } GameLayerRows;
 
-// The runner of the editor, NULL for none. Then the share of the way from the last step to the next that the frame
-// shows, and the row of each placement
+// The runner of the editor, EMBED_NULL for none. Then the share of the way from the last step to the next that the
+// frame shows, and the row of each placement
 typedef struct
 {
     Reddo2dRunner *runner;
@@ -297,7 +297,8 @@ typedef struct
     unsigned char changes;
 } OrderGroup;
 
-// the game of the last read, NULL for none, with the Transform of each instance in the room and 1 for an active one
+// the game of the last read, EMBED_NULL for none, with the Transform of each instance in the room and 1 for an active
+// one
 typedef struct
 {
     const Reddo2dGame *game;
@@ -633,7 +634,8 @@ int game_editor_isolates(const char *name);
 GameAlignCfg game_editor_align(const GamePart *part, const char *name);
 // 1 where `name` is the key `key`
 int game_editor_key_is(const char *name, const char *key);
-// 1 where the command `name` has a use for the instance `index` of the game of `runner`. A runner of NULL has none
+// 1 where the command `name` has a use for the instance `index` of the game of `runner`. A runner of EMBED_NULL has
+// none
 int game_align_offered(const GamePart *part, const GameAlignCfg *args);
 // the batches opened, or closed where they are open. No row stays, and no lamp stays selected
 void game_batch_turned(const GamePart *part, const GameBatchCfg *args);
@@ -687,7 +689,7 @@ int game_camera_named(const GameCameraCfg *args);
 // again. An instance that does not live has no part in the box. 1, or 0 where `name` is no command of the camera
 int game_camera_commanded(const GamePart *part, const GameCameraCfg *args);
 // 1 where the command `name` has a use for `game` and its active instance `index`, REDDO2D_NONE for none. A paste
-// needs a copy, and a paste as a child needs a selection too. 0 where `game` is NULL.
+// needs a copy, and a paste as a child needs a selection too. 0 where `game` is EMBED_NULL.
 //
 // Each command but the pastes takes each top of the selection (r2d_game_picks_tops)
 int game_copy_offered(const GamePart *part, const GameCopyCfg *args);
@@ -697,7 +699,7 @@ int game_copy_put(const GamePart *part, const GameCopyCfg *args, const GameCopyB
 // each top and the instances below it out of the text. The room is the selection after it
 int game_copy_deleted(const GamePart *part, const GameCopyCfg *args);
 // 1 where the command `name` has a use for `game` and its selected instance `selected`. A command of the menu
-// Component adds to the object of that instance. 0 where `game` is NULL
+// Component adds to the object of that instance. 0 where `game` is EMBED_NULL
 int game_create_offered(const GamePart *part, const GameCreateCfg *args);
 // The command `name` written into the text of the view `key`. A new instance goes to `place_x`, `place_y`, in whole
 // pixels of the room. Below the default parent `adopter` it has the same place in the room. An `adopter` of
@@ -713,7 +715,7 @@ void game_frame_cleared(const GamePart *part, const GameFrameCfg *args);
 // The world of `runner` drawn into its view. The box of the tiles that it made then goes into the frame, with the texts
 // of the game over it. A view of another size takes a new cell for the frame where its cell has no room for it. Each
 // `shrink` by `shrink` pixels of the view then give one pixel of the frame. The view of an editor draws without what
-// `hidden` hides, NULL for nothing. 1, or 0 where the pool has no cell
+// `hidden` hides, EMBED_NULL for nothing. 1, or 0 where the pool has no cell
 int game_frame_drawn(const GamePart *part, const GameFrameCfg *args);
 // the edit ended, and the field emptied
 void game_inspector_edit_ended(const GamePart *part);
@@ -773,7 +775,7 @@ int game_layer_rows_row(const GamePart *part, const GameLayerRowsCfg *args);
 // opens the view where none is open. An empty field takes out a key that the file gives, and the layer takes its
 // default. 1 where the view took the write, else 0
 int game_layer_rows_entered(const GamePart *part, const GameLayerRowsCfg *args);
-// the game of `runner` read as the editor begins it, NULL where no game runs
+// the game of `runner` read as the editor begins it, EMBED_NULL where no game runs
 void game_live_begun(const GamePart *part, const GameLiveCfg *args);
 // the rows of the instances read again at their next use, as a step or a draw needs it
 void game_live_owed(const GamePart *part, const GameLiveCfg *args);
@@ -813,8 +815,8 @@ int game_nest_commanded(const GamePart *part, const GameNestCfg *args);
 // `nest`. For a selected row, the instance of `nest` stays the active one. 1, or 0 where the row is not that of an
 // instance or `nest` has no game
 int game_nest_rowed(const GamePart *part, GameNestCfg *nest, const R2dGameNestCfg *drag);
-// The Transforms and the states of the instances of `game` worked out, after each read of the game. A game of NULL
-// leaves none
+// The Transforms and the states of the instances of `game` worked out, after each read of the game. A game of
+// EMBED_NULL leaves none
 void game_nested_read(const GamePart *part, const GameNestedCfg *args);
 // the frames of the instances, from the world while the game plays
 GameFrames game_frames_view(const GamePart *part);
@@ -913,10 +915,10 @@ void game_state_read(const GamePart *part, const R2dSceneStateCfg *args);
 // The top of the tree found from the view `key` of the game and the whole path `path` of the game. The serials kept
 // before go. Where the key does not end the path, no file reads from a view
 void game_texts_begun(const GamePart *part, const GameTextsCfg *args);
-// the top of the tree of the texts, or NULL where the editor did not find it
+// the top of the tree of the texts, or EMBED_NULL where the editor did not find it
 const char *game_texts_root(const GamePart *part);
-// The serial of the view of each text file that `play_read` read kept. Where `path` is not NULL, the play refused the
-// file at `path`. Then the call keeps that path and the serial of its view alone
+// The serial of the view of each text file that `play_read` read kept. Where `path` is not EMBED_NULL, the play refused
+// the file at `path`. Then the call keeps that path and the serial of its view alone
 void game_texts_kept(const GamePart *part, const GameTextsCfg *args);
 // 1 where the view of a file of the kept read is open with another serial, or closed since. Else 0. The call reads the
 // files of `play_read`, or the file of the kept refusal
@@ -931,7 +933,7 @@ void game_tool_released(const GamePart *part, const GameToolCfg *args);
 // drag wrote. 1, or 0 where a parent with no area gives no way back
 int game_group_edited(const void *given, unsigned int at, GameNestEdit *edit_out);
 // The states of each instance kept for the read of a text with `count` instances. The instance `at` goes to the place
-// `places[at]`, and to its own place where `places` is NULL
+// `places[at]`, and to its own place where `places` is EMBED_NULL
 void game_tree_states_moved(const GamePart *part, const unsigned int *places, unsigned int count);
 // The rows on show listed again. A row under a closed row is not on show
 void game_tree_seen_listed(const GamePart *part);
@@ -959,14 +961,14 @@ embed_word game_tree_bytes(const GamePart *part, embed_word room);
 void game_tree_cell_put(const GamePart *part, void *cell, embed_word room);
 // The cell of the tree copied into `cell` and given back. The tree then reads `cell`
 void game_tree_cell_moved(const GamePart *part, void *cell);
-// the row of the instance `index`, or NULL for none
+// the row of the instance `index`, or EMBED_NULL for none
 const R2dGameTreeRow *game_tree_instance(const GamePart *part, unsigned int index);
 // the arrow of each row over the active one opened
 void game_tree_revealed(const GamePart *part);
 // the rows of the tree and their count
 GameTreeRows game_tree_rows(const GamePart *part);
-// The row `row` of all rows, those of a closed arrow among them, or NULL past the last one. It stays until the next
-// read of the tree
+// The row `row` of all rows, those of a closed arrow among them, or EMBED_NULL past the last one. It stays until the
+// next read of the tree
 const R2dGameTreeRow *game_tree_at(const GamePart *part, unsigned int row);
 // The row `row` of all rows put into the selection where `chosen` is 1, or taken out of it where `chosen` is 0
 void game_tree_chosen_put(const GamePart *part, unsigned int row, unsigned int chosen);

@@ -13,11 +13,13 @@ unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args)
     const unsigned long long count =
         1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text, .size = args->size, .byte = '\n');
     unsigned int *const starts =
-        (count <= 0xffffffffULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_build_owner)
-                                 : NULL;
+        (count <= 0xffffffffULL)
+            ? g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(unsigned int), g_build_owner)
+            : EMBED_NULL;
     // a count no more than 0xffffffff where the call takes the cell, which an unsigned int stores
     EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = args->text, .size = args->size,
-               .starts = starts, .max = (starts != NULL) ? (unsigned int)count : 0u, .lines_out = args->lines_out);
+               .starts = starts, .max = (starts != EMBED_NULL) ? (unsigned int)count : 0u,
+               .lines_out = args->lines_out);
     return starts;
 }
 
@@ -39,7 +41,7 @@ void cli_build_lines_get(const CliBuildsTextSizeCfg *args)
     {
         const char *const newline =
             memor.chr(&(MemoriaCfg){.src = text + at, .val = '\n', .bytes = (embed_word)(size - at)});
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             break;
         }
@@ -95,8 +97,8 @@ unsigned long long cli_build_line_start(const CliBuildsLineCfg *args)
             (at < args->lines->size)
                 ? memor.chr(&(MemoriaCfg){
                       .src = args->lines->text + at, .val = '\n', .bytes = (embed_word)(args->lines->size - at)})
-                : NULL;
-        if (newline == NULL)
+                : EMBED_NULL;
+        if (newline == EMBED_NULL)
         {
             return args->lines->size;
         }
@@ -108,11 +110,11 @@ unsigned long long cli_build_line_start(const CliBuildsLineCfg *args)
 void cli_build_findings_begin(const CliBuildsLinesCfg *args)
 {
     g_platform_guard->buf_release(args->found->finding, g_build_owner);
-    *args->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
-    const unsigned long long finding_bytes = (unsigned long long)CLI_BUILD_FINDINGS * sizeof(CliBuildFinding);
-    const unsigned long long fix_bytes = (unsigned long long)CLI_BUILD_FIXES * sizeof(CliBuildFix);
+    *args->found = (CliBuildFindings){EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, 0};
+    const unsigned long long finding_bytes = (unsigned long long)CLI_BUILD_FINDINGS * EMBED_SIZEOF(CliBuildFinding);
+    const unsigned long long fix_bytes = (unsigned long long)CLI_BUILD_FIXES * EMBED_SIZEOF(CliBuildFix);
     char *const cell = g_platform_guard->temporary_buf_alloc(finding_bytes + fix_bytes + CLI_BUILD_TEXT, g_build_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         args->found->full = 1;
         return;
@@ -127,9 +129,9 @@ void cli_build_findings_begin(const CliBuildsLinesCfg *args)
 
 VerbaLinea cli_build_msg_line(const CliBuildsLinesCfg *args)
 {
-    return (args->found->text != NULL) ? (VerbaLinea){args->found->text + args->found->used,
-                                                      args->found->text_capacity - args->found->used, 0ULL}
-                                       : (VerbaLinea){NULL, 0ULL, 0ULL};
+    return (args->found->text != EMBED_NULL) ? (VerbaLinea){args->found->text + args->found->used,
+                                                            args->found->text_capacity - args->found->used, 0ULL}
+                                             : (VerbaLinea){EMBED_NULL, 0ULL, 0ULL};
 }
 
 typedef struct
@@ -151,8 +153,8 @@ EMBED_INLINE unsigned int help_text_store(const BuildsHelpCtx *args)
 {
     const char *bytes = args->bytes;
     // a line that the call wrote in place already has its capacity, and the call copies in any other
-    const int in_position = (args->found->text != NULL) && (bytes == args->found->text + args->found->used);
-    if ((args->found->text == NULL) || ((args->found->used + args->size + 1ULL) > args->found->text_capacity))
+    const int in_position = (args->found->text != EMBED_NULL) && (bytes == args->found->text + args->found->used);
+    if ((args->found->text == EMBED_NULL) || ((args->found->used + args->size + 1ULL) > args->found->text_capacity))
     {
         args->found->full = 1;
         return CLI_BUILD_TEXT;
@@ -217,7 +219,7 @@ EMBED_INLINE unsigned int help_fix(const BuildsHelpCtx *args)
         return CLI_BUILD_FIXES;
     }
     CliBuildFix *const fix = &args->found->fix[args->found->fixes];
-    memor.set(&(MemoriaCfg){.dst = fix, .val = 0, .bytes = sizeof(*fix)});
+    memor.set(&(MemoriaCfg){.dst = fix, .val = 0, .bytes = EMBED_SIZEOF(*fix)});
     fix->finding = finding;
     fix->title_at = at;
     fix->title_size = (unsigned int)args->title->at;
@@ -372,8 +374,8 @@ unsigned long long cli_build_byte_at(const CliBuildsPathCfg *args)
             (start < args->size)
                 ? memor.chr(
                       &(MemoriaCfg){.src = args->text + start, .val = '\n', .bytes = (embed_word)(args->size - start)})
-                : NULL;
-        if (newline == NULL)
+                : EMBED_NULL;
+        if (newline == EMBED_NULL)
         {
             return args->size;
         }
@@ -382,8 +384,8 @@ unsigned long long cli_build_byte_at(const CliBuildsPathCfg *args)
     const char *const newline =
         (start < args->size) ? memor.chr(&(MemoriaCfg){
                                    .src = args->text + start, .val = '\n', .bytes = (embed_word)(args->size - start)})
-                             : NULL;
-    const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
+                             : EMBED_NULL;
+    const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - args->text) : args->size;
     return start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start, .size = end - start,
                               .col = args->col);
 }

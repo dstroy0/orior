@@ -59,7 +59,7 @@ static void checkers_named_put(CliServersCheckersRead *read, const char *name, u
 {
     char named[NAME_MAX_LEN];
     char id[NAME_MAX_LEN];
-    if ((length == 0ULL) || (length >= sizeof(named)) || (read->count == SERVERS_CHECKERS))
+    if ((length == 0ULL) || (length >= EMBED_SIZEOF(named)) || (read->count == SERVERS_CHECKERS))
     {
         return;
     }
@@ -114,7 +114,7 @@ void servers_checkers_own_put(CliServersCheckersRead *read)
         unsigned long long length = 0ULL;
         const char *const named = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                              .json_read = json, .node = item, .length_pointer = &length);
-        if (named != NULL)
+        if (named != EMBED_NULL)
         {
             servers_checkers_names_put(read, named, length);
         }
@@ -127,10 +127,10 @@ void servers_check_one_window_save(const ServersCheckOneCtx *args)
 {
     unsigned long long size = args->size;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char quiet[256];
-    VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const unsigned int array = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                           .json = &json, .text = args->gathered, .size = size, .nodes_more = 0u,
                                           .text_more = 0ULL, .err_msg = &ignored, .owner = g_servers_owner);
@@ -156,6 +156,6 @@ void servers_check_one_window_save(const ServersCheckOneCtx *args)
         args->sliced->written = 1;
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }

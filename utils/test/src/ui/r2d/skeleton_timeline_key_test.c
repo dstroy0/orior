@@ -27,7 +27,7 @@ static unsigned int value_at(unsigned int target, unsigned int frame)
     const R2dSkeletonTimelineKey *const key =
         EMBED_CALL(r2d_skeleton_timeline_key.last, R2dSkeletonTimelineKeyCfg, .keys_read = s_keys, .count = 5u,
                    .target = target, .frame = frame);
-    return (key != NULL) ? key->value : 0u;
+    return (key != EMBED_NULL) ? key->value : 0u;
 }
 
 // 1 where `target` has a key in the `parts` parts from `frame`

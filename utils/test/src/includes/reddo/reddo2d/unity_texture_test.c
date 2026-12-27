@@ -79,8 +79,8 @@ static void noted(void *context, unsigned int reason, const char *path, const ch
     (void)path;
     s_noted += 1u;
     s_reason = reason;
-    VerbaLinea line = mmgr_line_over(s_name, sizeof(s_name));
-    mmgr_line_put(&line, (other != NULL) ? other : "");
+    VerbaLinea line = mmgr_line_over(s_name, EMBED_SIZEOF(s_name));
+    mmgr_line_put(&line, (other != EMBED_NULL) ? other : "");
     (void)mmgr_line_finish(&line);
 }
 
@@ -100,10 +100,10 @@ static unsigned int length_of(const char *text)
 // the cell of the last `.meta` given back
 static void meta_ended(void)
 {
-    if (s_cell != NULL)
+    if (s_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(s_cell, g_view_owner);
-        s_cell = NULL;
+        s_cell = EMBED_NULL;
     }
 }
 
@@ -116,14 +116,14 @@ static int meta_read(const char *text, unsigned int length)
                REDDO2D_READ;
     s_cell = read ? g_platform_guard->temporary_buf_alloc(
                         (embed_word)EMBED_CALL(unity_yaml.bytes, UnityYamlCfg, .counts = &counts), g_view_owner)
-                  : NULL;
-    if (s_cell != NULL)
+                  : EMBED_NULL;
+    if (s_cell != EMBED_NULL)
     {
         EMBED_CALL(unity_yaml.laid, UnityYamlCfg, .yaml = &s_meta, .counts = &counts, .cell = s_cell);
         read = EMBED_CALL(unity_yaml.read, UnityYamlCfg, .text = text, .length = length, .yaml = &s_meta,
                           .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
     }
-    return read && (s_cell != NULL);
+    return read && (s_cell != EMBED_NULL);
 }
 
 // the tables of the check made empty
@@ -168,10 +168,10 @@ static const char *meta_with(const char *text, const char *from, const char *to)
 {
     const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = length_of(text), .other = from,
                                       .other_cap = length_of(from) + 1u, .other_len = length_of(from));
-    VerbaLinea line = mmgr_line_over(s_file, sizeof(s_file));
-    (void)mmgr_line_put_n(&line, text, (at != NULL) ? (embed_word)(at - text) : 0u);
+    VerbaLinea line = mmgr_line_over(s_file, EMBED_SIZEOF(s_file));
+    (void)mmgr_line_put_n(&line, text, (at != EMBED_NULL) ? (embed_word)(at - text) : 0u);
     mmgr_line_put(&line, to);
-    mmgr_line_put(&line, (at != NULL) ? (at + length_of(from)) : "");
+    mmgr_line_put(&line, (at != EMBED_NULL) ? (at + length_of(from)) : "");
     (void)mmgr_line_finish(&line);
     return s_file;
 }
@@ -208,7 +208,7 @@ static void cut_checked(void)
     s_again.pages_room = CHECK_ATLAS_PAGES;
     s_again.regions = s_again_regions;
     s_again.regions_room = CHECK_REGIONS;
-    cli_check((bytes != NULL) &&
+    cli_check((bytes != EMBED_NULL) &&
                   same(bytes, "Assets/hero.png\nsize: 32, 48\nfilter: Linear, Linear\nrepeat: y\nx/hero/run\n"
                               "  bounds: 16, 16, 16, 24\n  split: 1, 3, 4, 2\n  pivot: 4, 12\n") &&
                   (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes,
@@ -216,7 +216,7 @@ static void cut_checked(void)
                               .owner = g_view_owner) == REDDO2D_READ) &&
                   (s_again.regions_count == 1u) && (s_again_regions[0].line == 5u) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_again_regions[0], .other = &s_regions[0],
-                              .bytes = offsetof(Reddo2dAtlasRegion, line)) == 0),
+                              .bytes = EMBED_OFFSETOF(Reddo2dAtlasRegion, line)) == 0),
               "the atlas of the texture reads back");
     platform_text_ended(&text);
 }
@@ -230,7 +230,7 @@ static void whole_checked(void)
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
         char text[CHECK_TEXT];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, CHECK_HEAD "  spriteMode: 1\n  spritePivot: {x: 0.1, y: 0.1}\n  alignment: ");
         mmgr_line_decimal(&line, at, 1u);
         mmgr_line_ch(&line, '\n');
@@ -346,7 +346,7 @@ static void out_checked(void)
                      {"x: 0.25", "x: Infinity", REDDO2D_NUMBER},
                      {"      name: run", "      other: run", REDDO2D_NAME_UNKNOWN},
                      {"      name: run", "      name: \"\\q\"", REDDO2D_MARKUP}};
-    const unsigned int count = (unsigned int)(sizeof(s_changes) / sizeof(s_changes[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_changes) / EMBED_SIZEOF(s_changes[0]));
     unsigned int out = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -391,7 +391,7 @@ static void names_checked(void)
                   same(s_regions[0].name, ".hero/a_b_c: d"),
               "a quote and a line end in a name are `_`");
     char path[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, "Assets/");
     for (unsigned int at = 0u; at < 251u; at += 1u)
     {
@@ -404,7 +404,7 @@ static void names_checked(void)
               "a name of 255 bytes is whole");
     char other[REDDO2D_CHAIN_BYTES];
     const int long_one = texture_of(meta_with(s_cut, "      name: run", "      name: runs"), path) == REDDO2D_READ;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_regions[0].name, .bytes = sizeof(other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_regions[0].name, .bytes = EMBED_SIZEOF(other));
     const int long_two = texture_of(meta_with(s_cut, "      name: run", "      name: runt"), path) == REDDO2D_READ;
     cli_check(long_one && long_two && (length_of(other) == 237u) && (other[220] == '_') && (other[219] == 'a') &&
                   (length_of(s_regions[0].name) == 237u) && !same(s_regions[0].name, other),
@@ -430,11 +430,11 @@ static const unsigned char s_png[] = {0x89u, 'P',   'N',   'G',   0x0du, 0x0au, 
 static unsigned int measured(unsigned int size, unsigned int at, unsigned char byte, unsigned int *width,
                              unsigned int *height)
 {
-    unsigned char bytes[sizeof(s_png)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = s_png, .bytes = sizeof(bytes));
+    unsigned char bytes[EMBED_SIZEOF(s_png)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = s_png, .bytes = EMBED_SIZEOF(bytes));
     bytes[at] = byte;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/a.png");
     (void)mmgr_line_finish(&line);
@@ -479,7 +479,7 @@ static void samples_checked(void)
     {
         const char *const asset = project.paths + project.assets[at].path_at;
         char path[REDDO2D_ART_PATH];
-        VerbaLinea line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&line, project.top);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, asset);
@@ -494,7 +494,8 @@ static void samples_checked(void)
         read = unity_image_measured(path, &width, &height) == REDDO2D_READ;
         mmgr_line_put(&line, ".meta");
         (void)mmgr_line_finish(&line);
-        read = read && platform_file_read(path, s_file, sizeof(s_file), &size) && meta_read(s_file, (unsigned int)size);
+        read = read && platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &size) &&
+               meta_read(s_file, (unsigned int)size);
         const unsigned int first = s_sprites_count;
         const int last = same(asset, "Assets/Tilemap/Destructible/Sprites/dungeon2border.png");
         read = read && (texture_put(asset, width, height) == REDDO2D_READ) &&

@@ -36,8 +36,9 @@ unsigned long long omega_device_bytes(const OmegaCounts *counts)
     const unsigned int tokens = (counts->tokens < OMEGA_DEVICE_TOKENS) ? counts->tokens : OMEGA_DEVICE_TOKENS;
     const unsigned long long scratch =
         (unsigned long long)omega_device_blocks(&facts) * OMEGA_BLOCK * omega_buffers_bytes(tokens, 2u * tokens);
-    return platform_cell_bytes(sizeof(counts->count)) + platform_cell_bytes(scratch) +
-           platform_cell_bytes(OMEGA_BATCH_MAX * sizeof(unsigned long long)) + platform_cell_bytes(sizeof(OmegaBatch));
+    return platform_cell_bytes(EMBED_SIZEOF(counts->count)) + platform_cell_bytes(scratch) +
+           platform_cell_bytes(OMEGA_BATCH_MAX * EMBED_SIZEOF(unsigned long long)) +
+           platform_cell_bytes(EMBED_SIZEOF(OmegaBatch));
 }
 
 PLATFORM_DEVICE_KERNEL(omega_kernel, OmegaBatch *batch, const unsigned long long *PLATFORM_DEVICE_RESTRICT counts,
@@ -187,19 +188,19 @@ static void omega_hand_settle(const OmegaCounts *counts, unsigned int length, un
 // their count [RETURNS OWNERSHIP]
 static embed_word omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
 {
-    *jobs = NULL;
+    *jobs = EMBED_NULL;
     embed_word length = 0u;
     const char *const text = omega_text_read(path, &length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0u;
     }
     OmegaLedgerJob *const read_jobs =
-        (OmegaLedgerJob *)omega_taken(omega_text_lines(text, length) + 1u, sizeof(OmegaLedgerJob), 0);
+        (OmegaLedgerJob *)omega_taken(omega_text_lines(text, length) + 1u, EMBED_SIZEOF(OmegaLedgerJob), 0);
     embed_word count = 0u;
     char line[1024];
     embed_word at = 0u;
-    while (omega_text_line(text, length, &at, line, sizeof(line)) != 0)
+    while (omega_text_line(text, length, &at, line, EMBED_SIZEOF(line)) != 0)
     {
         OmegaLedgerJob job;
         omega_results_open(&job.results);
@@ -272,7 +273,7 @@ static int omega_ledger_write(const char *path, const OmegaCounts *counts, unsig
     // the job's line in an array at a fixed bound, then added to the ledger as one record. The ledger's read ends a
     // line that a stop cut short (omega_text_read), thus this line starts a line of its own
     char text[OMEGA_LEDGER_LINE_BYTES];
-    VerbaLinea ledger_line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea ledger_line = mmgr_line_over(text, EMBED_SIZEOF(text));
     {
         mmgr_line_decimal(&ledger_line, counts->steps, 1u);
         mmgr_line_put(&ledger_line, " ");
@@ -311,15 +312,16 @@ static int omega_ledger_write(const char *path, const OmegaCounts *counts, unsig
 }
 
 // Every closed term through L bits run on the device as jobs. The host settles each launch's passed back terms while
-// the device runs the next. The run sizes the launches toward a quarter second of device time. `ledger` may be NULL.
+// the device runs the next. The run sizes the launches toward a quarter second of device time. `ledger` may be
+// EMBED_NULL.
 int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int workers, const char *ledger,
                  unsigned int *threads_used, unsigned long long *host_runs, unsigned long long *jobs_run,
                  unsigned long long *jobs_retained, OmegaResults *fates)
 {
     omega_results_open(fates);
-    OmegaLedgerJob *done = NULL;
+    OmegaLedgerJob *done = EMBED_NULL;
     embed_word done_count = 0u;
-    if (ledger != NULL)
+    if (ledger != EMBED_NULL)
     {
         done_count = omega_ledger_read(ledger, &done);
     }
@@ -335,41 +337,41 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
     const embed_word buffers_bytes = omega_buffers_bytes(tokens, token_capacity);
     const embed_word blocks = omega_device_blocks(&facts);
     *threads_used = (unsigned int)(blocks * OMEGA_BLOCK);
-    unsigned char *scratch = NULL;
-    unsigned long long *hand = NULL;
-    unsigned long long *device_counts = NULL;
-    OmegaBatch *batch = NULL;
+    unsigned char *scratch = EMBED_NULL;
+    unsigned long long *hand = EMBED_NULL;
+    unsigned long long *device_counts = EMBED_NULL;
+    OmegaBatch *batch = EMBED_NULL;
     // the clock of the platform at the launch of a batch and at its end
     unsigned long long launched_ns = 0ULL;
     unsigned long long finished_ns = 0ULL;
-    ok = sim_status_check(
-        results,
-        !platform_device_room_taken(sizeof(counts->count), platform_place_g_program_owner, 1, (void **)&device_counts),
-        "device: counts");
-    ok = ok &&
-         sim_status_check(results, !platform_device_crossed_into(device_counts, counts->count, sizeof(counts->count)),
+    ok = sim_status_check(results,
+                          !platform_device_room_taken(EMBED_SIZEOF(counts->count), platform_place_g_program_owner, 1,
+                                                      (void **)&device_counts),
                           "device: counts");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_into(device_counts, counts->count, EMBED_SIZEOF(counts->count)),
+                   "device: counts");
     ok = ok && sim_status_check(results,
                                 !platform_device_room_taken(blocks * OMEGA_BLOCK * buffers_bytes,
                                                             platform_place_g_program_owner, 1, (void **)&scratch),
                                 "device: buffers");
     ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(OMEGA_BATCH_MAX * sizeof(unsigned long long),
+                                !platform_device_room_taken(OMEGA_BATCH_MAX * EMBED_SIZEOF(unsigned long long),
                                                             platform_place_g_program_owner, 1, (void **)&hand),
                                 "device: hand");
-    ok = ok && sim_status_check(
-                   results,
-                   !platform_device_room_taken(sizeof(OmegaBatch), platform_place_g_program_owner, 1, (void **)&batch),
-                   "device: batch");
+    ok = ok && sim_status_check(results,
+                                !platform_device_room_taken(EMBED_SIZEOF(OmegaBatch), platform_place_g_program_owner, 1,
+                                                            (void **)&batch),
+                                "device: batch");
     // the state of each worker that settles the passed back terms, its tables at the room of the token budget
-    OmegaHandWorker *const states = (OmegaHandWorker *)omega_taken(workers, sizeof(OmegaHandWorker), 1);
+    OmegaHandWorker *const states = (OmegaHandWorker *)omega_taken(workers, EMBED_SIZEOF(OmegaHandWorker), 1);
     const embed_word room = omega_rewrite_room(counts->tokens);
     for (unsigned int worker = 0u; worker < workers; worker += 1u)
     {
         omega_rewrite_taken(&states[worker].rewrite, room, 1);
     }
     // the launch before this one, whose passed back terms the host settles while this one runs
-    unsigned long long *stored_hand = NULL;
+    unsigned long long *stored_hand = EMBED_NULL;
     unsigned long long stored_passed = 0ULL;
     unsigned int stored_length = 0u;
     unsigned long long stored_from = 0ULL;
@@ -382,7 +384,7 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
         {
             const unsigned long long job_count =
                 ((total - job_from) < OMEGA_JOB_TERMS) ? (total - job_from) : OMEGA_JOB_TERMS;
-            const OmegaLedgerJob *ledger_job = NULL;
+            const OmegaLedgerJob *ledger_job = EMBED_NULL;
             for (embed_word at = 0u; at < done_count; at += 1u)
             {
                 if ((done[at].steps == counts->steps) && (done[at].tokens == counts->tokens) &&
@@ -392,7 +394,7 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                     break;
                 }
             }
-            if (ledger_job != NULL)
+            if (ledger_job != EMBED_NULL)
             {
                 omega_merge(fates, &ledger_job->results);
                 *jobs_retained += 1ULL;
@@ -404,7 +406,8 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
             while ((ok != 0) && (from < job_end))
             {
                 const unsigned long long take = ((job_end - from) < size) ? (job_end - from) : size;
-                ok = sim_status_check(results, !platform_device_filled(batch, (unsigned char)(0), sizeof(OmegaBatch)),
+                ok = sim_status_check(results,
+                                      !platform_device_filled(batch, (unsigned char)(0), EMBED_SIZEOF(OmegaBatch)),
                                       "device: open");
                 launched_ns = platform_clock_ns();
                 PLATFORM_DEVICE_LAUNCH(omega_kernel, (unsigned int)blocks, OMEGA_BLOCK, 0u, batch, device_counts,
@@ -415,11 +418,11 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                 omega_hand_settle(counts, stored_length, stored_from, stored_hand, stored_passed, workers, states,
                                   &job);
                 omega_given(stored_hand);
-                stored_hand = NULL;
+                stored_hand = EMBED_NULL;
                 stored_passed = 0ULL;
                 ok = ok && sim_status_check(results, !platform_device_waited(), "device: run");
                 OmegaBatch result;
-                ok = ok && sim_status_check(results, !platform_device_crossed_out(&result, batch, sizeof(result)),
+                ok = ok && sim_status_check(results, !platform_device_crossed_out(&result, batch, EMBED_SIZEOF(result)),
                                             "device: batch read");
                 const float milliseconds = (float)((double)(finished_ns - launched_ns) / 1.0e6);
                 if (ok == 0)
@@ -427,12 +430,12 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                     break;
                 }
                 stored_passed = result.passed;
-                stored_hand = (unsigned long long *)omega_taken(stored_passed, sizeof(unsigned long long), 1);
+                stored_hand = (unsigned long long *)omega_taken(stored_passed, EMBED_SIZEOF(unsigned long long), 1);
                 ok = (result.passed == 0ULL) ||
-                     sim_status_check(
-                         results,
-                         !platform_device_crossed_out(stored_hand, hand, result.passed * sizeof(unsigned long long)),
-                         "device: hand read");
+                     sim_status_check(results,
+                                      !platform_device_crossed_out(stored_hand, hand,
+                                                                   result.passed * EMBED_SIZEOF(unsigned long long)),
+                                      "device: hand read");
                 stored_length = length;
                 stored_from = from;
                 job.fate[OMEGA_HALTS][length] += result.halts;
@@ -460,13 +463,13 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
             // the job is whole only once the host settles its last launch's passed back terms
             omega_hand_settle(counts, stored_length, stored_from, stored_hand, stored_passed, workers, states, &job);
             omega_given(stored_hand);
-            stored_hand = NULL;
+            stored_hand = EMBED_NULL;
             stored_passed = 0ULL;
             if (ok == 0)
             {
                 break;
             }
-            if ((ledger != NULL) && (omega_ledger_write(ledger, counts, length, job_from, job_count, &job) == 0))
+            if ((ledger != EMBED_NULL) && (omega_ledger_write(ledger, counts, length, job_from, job_count, &job) == 0))
             {
                 sim_check(results, 0, "device: the ledger takes each finished job");
                 ok = 0;

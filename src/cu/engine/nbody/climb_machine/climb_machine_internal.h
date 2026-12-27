@@ -22,8 +22,8 @@
 
 #define CLIMB_MACHINE_OUTSIDE 0xFFFFFFFFu
 
-static_assert(sizeof(unsigned int) == 4u, "climb_machine: unsigned int must be 32 bits, a label");
-static_assert(sizeof(unsigned long long) == 8u, "climb_machine: unsigned long long must be 64 bits, a sign word");
+static_assert(EMBED_SIZEOF(unsigned int) == 4u, "climb_machine: unsigned int must be 32 bits, a label");
+static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "climb_machine: unsigned long long must be 64 bits, a sign word");
 
 struct MachineGeometry
 {
@@ -281,7 +281,8 @@ unsigned int machine_resident_of(const ClimbMachine *machine, unsigned int frame
 // calls. 1, or 0 where the pool cannot meet the bytes
 int machine_cell_taken(void **cell, unsigned long long bytes);
 
-// the cell given back to the pool of the device and the address set to NULL. The call passes over a NULL cell
+// the cell given back to the pool of the device and the address set to EMBED_NULL. The call passes over an EMBED_NULL
+// cell
 void machine_cell_given(void **cell);
 
 // every word of the first `words` words of a cell of the device set to `value`: 1, or 0 where the kernel errors

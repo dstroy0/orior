@@ -75,7 +75,7 @@ typedef void (*CliRemoteRecvFn)(void *context, unsigned int channel, const unsig
                                 unsigned long long size);
 
 // A payload that goes out in pieces. It holds its packed bytes in a movable cell, their count and the count sent. Then
-// come its size, its name and its channel. `cell` is NULL where none goes
+// come its size, its name and its channel. `cell` is EMBED_NULL where none goes
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -87,7 +87,7 @@ typedef struct
 } CliRemoteOutgoing;
 
 // A payload that comes in pieces: its packed bytes in a movable cell, their count and the count come, its size and its
-// name. `cell` is NULL where none comes
+// name. `cell` is EMBED_NULL where none comes
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -192,8 +192,8 @@ int cli_remote_host_step(const CliRemoteCfg *args);
 unsigned int cli_remote_host_sessions(void);
 // the host ended: each connection closed, each session ended
 void cli_remote_host_ended(void);
-// The host of `tree`, or of no tree where it is NULL, run on its socket in orior's own folder. It runs until it holds
-// no session for CLI_REMOTE_HOST_IDLE_MS. 1, or 0 with why given
+// The host of `tree`, or of no tree where it is EMBED_NULL, run on its socket in orior's own folder. It runs until it
+// holds no session for CLI_REMOTE_HOST_IDLE_MS. 1, or 0 with why given
 int cli_remote_host(const CliRemoteCfg *args);
 // The serve of `tree` run. It joins the host, or this process is the host where none listens. It then passes the
 // standard streams through to the host until either end ends. 1, or 0 with why given
@@ -201,7 +201,7 @@ int cli_remote_serve(const CliRemoteCfg *args);
 // The path of the socket of the host of `tree` in orior's own folder into `path`, sized for PATH_MAX_LEN, its
 // folder made. 1, or 0 with why given
 int cli_remote_host_path(const CliRemoteCfg *args);
-// the tree that the host keeps open, or NULL where it keeps none
+// the tree that the host keeps open, or EMBED_NULL where it keeps none
 const char *cli_remote_host_tree(void);
 
 struct CliRemoteCfg

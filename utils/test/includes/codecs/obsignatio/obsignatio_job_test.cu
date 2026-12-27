@@ -63,17 +63,17 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
 {
     const unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
     const unsigned long long bytes = obsignatio_lanes_nodes(extent) * OBSIGNATIO_SIGNUM_BYTES;
-    void *device_lanes = NULL;
-    void *device_nodes = NULL;
+    void *device_lanes = EMBED_NULL;
+    void *device_nodes = EMBED_NULL;
     long answer = -1L;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const int roomed =
-        (platform_device_room_taken((embed_word)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+        (platform_device_room_taken((embed_word)count * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device_lanes)) &&
         (platform_device_room_taken((embed_word)bytes, platform_place_g_program_owner, 1, (void **)&device_nodes));
     const int crossed =
-        roomed && platform_device_crossed_into(device_lanes, lanes, (embed_word)count * sizeof(unsigned short));
+        roomed && platform_device_crossed_into(device_lanes, lanes, (embed_word)count * EMBED_SIZEOF(unsigned short));
     if (crossed)
     {
         // Explicit casts read the memory of the device as the lanes and the room of the nodes
@@ -104,7 +104,7 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
 static long job_test_lanes_job(const unsigned short *lanes, const unsigned long long extent[4], unsigned char *nodes)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioLanesJobRequest request = {lanes, extent, nodes, &error};
     return obsignatio_lanes_job(&request);
 }
@@ -113,7 +113,7 @@ static long job_test_lanes_job(const unsigned short *lanes, const unsigned long 
 static long job_test_lanes_host(const unsigned short *lanes, const unsigned long long extent[4], unsigned char *nodes)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioLanesJobRequest request = {lanes, extent, nodes, &error};
     return obsignatio_lanes_host(&request);
 }
@@ -150,13 +150,14 @@ static unsigned int job_test_device_errored(void)
     unsigned char bytes[OBSIGNATIO_SIGNUM_BYTES] = {0};
     unsigned char signa[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioManyRequest many = {bytes, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioManyRequest many = {bytes, 1ULL, 1ULL, 1ULL, EMBED_NULL, OBSIGNATIO_MODE_HASH, signa, &error};
     const int many_errored = (obsignatio_many(&many) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
                              (error.module == ENGINE_MODULE_OBSIGNATIO);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long offsets[2] = {0ULL, 0ULL};
-    const ObsignatioBitsRequest bits = {NULL, offsets, 1ULL, 0ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    const ObsignatioBitsRequest bits = {EMBED_NULL,           offsets, 1ULL,  0ULL, EMBED_NULL,
+                                        OBSIGNATIO_MODE_HASH, signa,   &error};
     const int bits_errored = (obsignatio_bits(&bits) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
                              (error.module == ENGINE_MODULE_OBSIGNATIO);
     return job_test_check(many_errored && bits_errored,
@@ -168,23 +169,24 @@ static unsigned int job_test_device_errored(void)
 static long job_test_bits(const unsigned int *limbs, const unsigned long long *offsets, unsigned long long bits,
                           const unsigned char *key, unsigned char *signa)
 {
-    void *device_limbs = NULL;
-    void *device_offsets = NULL;
-    void *device_signa = NULL;
+    void *device_limbs = EMBED_NULL;
+    void *device_offsets = EMBED_NULL;
+    void *device_signa = EMBED_NULL;
     long answer = -1L;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int roomed = (platform_device_room_taken((JOB_TEST_LIMBS + 1u) * sizeof(unsigned int),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int roomed = (platform_device_room_taken((JOB_TEST_LIMBS + 1u) * EMBED_SIZEOF(unsigned int),
                                                    platform_place_g_program_owner, 1, (void **)&device_limbs)) &&
-                       (platform_device_room_taken(JOB_TEST_MESSAGES * sizeof(unsigned long long),
+                       (platform_device_room_taken(JOB_TEST_MESSAGES * EMBED_SIZEOF(unsigned long long),
                                                    platform_place_g_program_owner, 1, (void **)&device_offsets)) &&
                        (platform_device_room_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
                                                    platform_place_g_program_owner, 1, (void **)&device_signa));
     const int crossed =
         roomed &&
-        (platform_device_filled(device_limbs, (unsigned char)(0), (JOB_TEST_LIMBS + 1u) * sizeof(unsigned int))) &&
-        (platform_device_crossed_into(device_limbs, limbs, JOB_TEST_LIMBS * sizeof(unsigned int))) &&
-        (platform_device_crossed_into(device_offsets, offsets, JOB_TEST_MESSAGES * sizeof(unsigned long long)));
+        (platform_device_filled(device_limbs, (unsigned char)(0),
+                                (JOB_TEST_LIMBS + 1u) * EMBED_SIZEOF(unsigned int))) &&
+        (platform_device_crossed_into(device_limbs, limbs, JOB_TEST_LIMBS * EMBED_SIZEOF(unsigned int))) &&
+        (platform_device_crossed_into(device_offsets, offsets, JOB_TEST_MESSAGES * EMBED_SIZEOF(unsigned long long)));
     if (crossed == 0)
     {
         job_test_step_failed(roomed ? "the crossing into the stream and the offsets"
@@ -221,7 +223,7 @@ static long job_test_bits_job(const unsigned int *limbs, const unsigned long lon
                               const unsigned char *key, unsigned char *signa)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioBitsJobRequest request = {limbs, offsets, JOB_TEST_MESSAGES, bits, key, OBSIGNATIO_MODE_KEYED,
                                               signa, &error};
     return obsignatio_bits_job(&request);
@@ -232,7 +234,7 @@ static long job_test_bits_host(const unsigned int *limbs, const unsigned long lo
                                const unsigned char *key, unsigned char *signa)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioBitsJobRequest request = {limbs, offsets, JOB_TEST_MESSAGES, bits, key, OBSIGNATIO_MODE_KEYED,
                                               signa, &error};
     return obsignatio_bits_host(&request);
@@ -243,20 +245,20 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const unsigned int place = platform_place_g_program_owner;
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(unsigned short),
-                                                                        place, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        JOB_TEST_LANES_MAX * EMBED_SIZEOF(unsigned short), place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const nodes = (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES,
                                                                       place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const nodes_job = (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES,
                                                                           place, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const limbs =
-        (unsigned int *)platform_cell_taken(JOB_TEST_LIMBS * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const limbs = (unsigned int *)platform_cell_taken(JOB_TEST_LIMBS * EMBED_SIZEOF(unsigned int), place,
+                                                                    PLATFORM_TIER_TEMPORARY);
     unsigned char *const signa = (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
                                                                       place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const signa_job = (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
                                                                           place, PLATFORM_TIER_TEMPORARY);
-    if ((lanes == NULL) || (nodes == NULL) || (nodes_job == NULL) || (limbs == NULL) || (signa == NULL) ||
-        (signa_job == NULL))
+    if ((lanes == EMBED_NULL) || (nodes == EMBED_NULL) || (nodes_job == EMBED_NULL) || (limbs == EMBED_NULL) ||
+        (signa == EMBED_NULL) || (signa_job == EMBED_NULL))
     {
         return 1;
     }
@@ -280,7 +282,7 @@ int program_main(int argc, char **argv)
     const unsigned long long bits = at_bit;
     unsigned char key[OBSIGNATIO_KEY_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     if (obsignatio_level_key(OBSIGNATIO_LEVEL_CHUNK, key, &error) != 0L)
     {
         return 1;

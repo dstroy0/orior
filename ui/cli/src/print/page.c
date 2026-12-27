@@ -23,28 +23,29 @@ typedef struct
     unsigned int characters_capacity;
 } CliPrintWorkState;
 
-// the work state, NULL outside a job of the print ring
+// the work state, EMBED_NULL outside a job of the print ring
 static CliPrintWorkState *s_work_state;
 
 void cli_print_alloc(void)
 {
-    const unsigned long long line_bytes = (unsigned long long)CLI_PRINT_LINES * sizeof(CliPrintLine);
-    const unsigned long long run_bytes = (unsigned long long)CLI_PRINT_RUNS * sizeof(CliPrintRun);
-    const unsigned long long row_bytes = (unsigned long long)CLI_PRINT_ROWS * sizeof(CliPrintRow);
-    const unsigned long long piece_bytes = (unsigned long long)CLI_PRINT_PIECES * sizeof(CliPrintPiece);
-    const unsigned long long character_bytes = (unsigned long long)CLI_PRINT_CHARACTERS * sizeof(unsigned int);
+    const unsigned long long line_bytes = (unsigned long long)CLI_PRINT_LINES * EMBED_SIZEOF(CliPrintLine);
+    const unsigned long long run_bytes = (unsigned long long)CLI_PRINT_RUNS * EMBED_SIZEOF(CliPrintRun);
+    const unsigned long long row_bytes = (unsigned long long)CLI_PRINT_ROWS * EMBED_SIZEOF(CliPrintRow);
+    const unsigned long long piece_bytes = (unsigned long long)CLI_PRINT_PIECES * EMBED_SIZEOF(CliPrintPiece);
+    const unsigned long long character_bytes = (unsigned long long)CLI_PRINT_CHARACTERS * EMBED_SIZEOF(unsigned int);
     const unsigned long long list_bytes = line_bytes + run_bytes + row_bytes + piece_bytes + character_bytes;
     // the work state and its lists belong to the printer for the whole print, at their max. They lie outside the pool
     // because there they punch no hole in the persistent tier
     static CliPrintWorkState s_state;
-    static char s_lists[((unsigned long long)CLI_PRINT_LINES * sizeof(CliPrintLine)) +
-                        ((unsigned long long)CLI_PRINT_RUNS * sizeof(CliPrintRun)) +
-                        ((unsigned long long)CLI_PRINT_ROWS * sizeof(CliPrintRow)) +
-                        ((unsigned long long)CLI_PRINT_PIECES * sizeof(CliPrintPiece)) +
-                        ((unsigned long long)CLI_PRINT_CHARACTERS * sizeof(unsigned int)) + (2ULL * CLI_PRINT_TEXT)];
+    static char s_lists[((unsigned long long)CLI_PRINT_LINES * EMBED_SIZEOF(CliPrintLine)) +
+                        ((unsigned long long)CLI_PRINT_RUNS * EMBED_SIZEOF(CliPrintRun)) +
+                        ((unsigned long long)CLI_PRINT_ROWS * EMBED_SIZEOF(CliPrintRow)) +
+                        ((unsigned long long)CLI_PRINT_PIECES * EMBED_SIZEOF(CliPrintPiece)) +
+                        ((unsigned long long)CLI_PRINT_CHARACTERS * EMBED_SIZEOF(unsigned int)) +
+                        (2ULL * CLI_PRINT_TEXT)];
     s_work_state = &s_state;
     char *const cell = s_lists;
-    memor.set(&(MemoriaCfg){.dst = s_work_state, .val = 0, .bytes = sizeof(*s_work_state)});
+    memor.set(&(MemoriaCfg){.dst = s_work_state, .val = 0, .bytes = EMBED_SIZEOF(*s_work_state)});
     s_work_state->listing.line = (CliPrintLine *)(void *)cell;
     s_work_state->listing.lines_capacity = CLI_PRINT_LINES;
     s_work_state->listing.run = (CliPrintRun *)(void *)(cell + line_bytes);
@@ -63,7 +64,7 @@ void cli_print_alloc(void)
 
 void cli_print_release(void)
 {
-    s_work_state = NULL;
+    s_work_state = EMBED_NULL;
 }
 
 typedef struct
@@ -113,7 +114,7 @@ EMBED_INLINE unsigned int json_tree_text_store(const PageCtx *args)
 int cli_print_listing_read(const CliPrintJsonCfg *args)
 {
     CliPrintListing **listing = args->listing_pointer;
-    if (s_work_state == NULL)
+    if (s_work_state == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("page.not-enough-memory-read"));
         return 0;
@@ -129,10 +130,10 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "title"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     // the title is for display alone, and a title past its room shows cut to it
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = listing_at->title, .src = (title != NULL) ? title : "", .cap = sizeof(listing_at->title)});
+        .dst = listing_at->title, .src = (title != EMBED_NULL) ? title : "", .cap = EMBED_SIZEOF(listing_at->title)});
     const unsigned int tab = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                         .object = args->node, .name = "tab");
     unsigned long long tab_value = 0ULL;
@@ -198,11 +199,12 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
                                               .object = run, .name = "color"),
                            .length_pointer = &color_length);
             run_at->text = EMBED_CALL(json_tree_text_store, PageCtx, .listing = listing_at,
-                                      .text = (text != NULL) ? text : "", .length = length, .full = &full);
+                                      .text = (text != EMBED_NULL) ? text : "", .length = length, .full = &full);
             run_at->length = (unsigned int)length;
             longest = (run_at->length > longest) ? run_at->length : longest;
-            run_at->color = EMBED_CALL(json_tree_text_store, PageCtx, .listing = listing_at,
-                                       .text = (color != NULL) ? color : "", .length = color_length, .full = &full);
+            run_at->color =
+                EMBED_CALL(json_tree_text_store, PageCtx, .listing = listing_at,
+                           .text = (color != EMBED_NULL) ? color : "", .length = color_length, .full = &full);
             run_at->color_length = (unsigned int)color_length;
             run_at->bold = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -234,9 +236,10 @@ int cli_print_layout_read(const CliPrintJsonNodeCfg *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "paper"),
-                   .length_pointer = NULL);
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = args->layout_out->paper, .src = (paper != NULL) ? paper : "a4", .cap = sizeof(args->layout_out->paper)});
+                   .length_pointer = EMBED_NULL);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->layout_out->paper,
+                                         .src = (paper != EMBED_NULL) ? paper : "a4",
+                                         .cap = EMBED_SIZEOF(args->layout_out->paper)});
     args->layout_out->landscape =
         EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
@@ -251,17 +254,19 @@ int cli_print_layout_read(const CliPrintJsonNodeCfg *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "pages"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     // a list of pages cut short would print other pages
-    if ((pages != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = pages, .cap = sizeof(args->layout_out->pages)}) ==
-                            sizeof(args->layout_out->pages)))
+    if ((pages != EMBED_NULL) &&
+        (cellul.len(&(CatenaFinitaCfg){.src = pages, .cap = EMBED_SIZEOF(args->layout_out->pages)}) ==
+         EMBED_SIZEOF(args->layout_out->pages)))
     {
         mmgr_line_put(args->err_msg, command_line_message("page.pages-too-long"));
         return 0;
     }
-    args->layout_out->has_pages = pages != NULL;
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = args->layout_out->pages, .src = (pages != NULL) ? pages : "", .cap = sizeof(args->layout_out->pages)});
+    args->layout_out->has_pages = pages != EMBED_NULL;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->layout_out->pages,
+                                         .src = (pages != EMBED_NULL) ? pages : "",
+                                         .cap = EMBED_SIZEOF(args->layout_out->pages)});
     const unsigned int copies = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                            .object = args->node, .name = "copies");
     unsigned long long value = 1ULL;
@@ -339,7 +344,8 @@ EMBED_INLINE int cli_parse(const PageCtx *args)
     return 1;
 }
 
-// each part of the pages named, between commas, passed its two ends and the place of its `-`, NULL where it has none
+// each part of the pages named, between commas, passed its two ends and the place of its `-`, EMBED_NULL where it has
+// none
 EMBED_INLINE int executables_parts(const PageCtx *args)
 {
     const char *from = args->layout->pages;
@@ -362,7 +368,7 @@ EMBED_INLINE int executables_parts(const PageCtx *args)
         dash += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = dash, .at = 0ULL,
                            .size = (unsigned long long)(stop - dash), .set = "-");
         if (EMBED_CALL(args->each, EachFromDashToCfg, .context = args->context, .from = start,
-                       .dash = (dash < stop) ? dash : NULL, .to = stop))
+                       .dash = (dash < stop) ? dash : EMBED_NULL, .to = stop))
         {
             return 1;
         }
@@ -376,7 +382,7 @@ static int cli_prints_part(const EachFromDashToCfg *args)
     const char *from = args->from;
     const char *to = args->to;
     const unsigned long long page = *(const unsigned long long *)args->context;
-    if (args->dash == NULL)
+    if (args->dash == EMBED_NULL)
     {
         unsigned long long value = 0ULL;
         return EMBED_CALL(cli_parse, PageCtx, .from_value = from, .to_value = to, .max = ~0ULL, .value = &value) &&
@@ -422,7 +428,7 @@ static int cli_range_part(const EachFromDashToCfg *args)
     CliRanges *const ranges = (CliRanges *)args->context;
     unsigned long long low = 0ULL;
     unsigned long long high = 0x7fffffffULL;
-    if (args->dash == NULL)
+    if (args->dash == EMBED_NULL)
     {
         if (!EMBED_CALL(cli_parse, PageCtx, .from_value = from, .to_value = to, .max = 0x7fffffffULL, .value = &low))
         {
@@ -611,7 +617,7 @@ EMBED_INLINE void cli_run_positioned(const PageCtx *args)
 {
     const CliPrintRun *const run = args->run;
     CliPrintPiece piece;
-    memor.set(&(MemoriaCfg){.dst = &piece, .val = 0, .bytes = sizeof(piece)});
+    memor.set(&(MemoriaCfg){.dst = &piece, .val = 0, .bytes = EMBED_SIZEOF(piece)});
     EMBED_CALL(cli_print_text.color, CliPrintTextCfg, .text = args->listing_read->text + run->color,
                .length = run->color_length, .gray = args->layout->gray, .rgb = piece.color);
     piece.bold = run->bold;

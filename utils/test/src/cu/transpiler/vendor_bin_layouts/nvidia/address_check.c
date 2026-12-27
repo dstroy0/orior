@@ -98,7 +98,7 @@ static unsigned int check_count(const MsqRegisters *set)
 // what msq_addresses_added returns
 static int check_read(const char *raw, MsqRegisters *set)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
     return msq_addresses_added(raw, set);
 }
 
@@ -129,7 +129,7 @@ static const char *const s_kernel_text[] = {"S2R R4, SR_CTAID.X ;",
                                             "STG.E [R4.64+0xc], RZ ;"};
 
 // the places of the kernel that the check reads
-#define CHECK_KERNEL_PLACES (sizeof(s_kernel_text) / sizeof(s_kernel_text[0]))
+#define CHECK_KERNEL_PLACES (EMBED_SIZEOF(s_kernel_text) / EMBED_SIZEOF(s_kernel_text[0]))
 
 // 1 where the cross reads the probe `body`, encoded `low` and `high`, inside its bound at the place `place` of the
 // kernel. The question gives `case_bytes` and `record_bytes`, and the listing is the kernel's places before `place`
@@ -143,11 +143,11 @@ static int check_bounded(const char *body, unsigned long long low, unsigned long
         s_lines[at].raw = (at == 4u) ? "@P0 EXIT ;" : s_kernel_text[at];
         s_lines[at].body = s_kernel_text[at];
     }
-    const MsqListing listing = {s_lines, CHECK_KERNEL_PLACES, CHECK_KERNEL_PLACES, NULL};
+    const MsqListing listing = {s_lines, CHECK_KERNEL_PLACES, CHECK_KERNEL_PLACES, EMBED_NULL};
     MsqQuestion question;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &question, .bytes = sizeof(question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &question, .bytes = EMBED_SIZEOF(question), .val = 0);
     question.code.bytes = (const unsigned char *)s_kernel_words;
-    question.code.size = sizeof(s_kernel_words);
+    question.code.size = EMBED_SIZEOF(s_kernel_words);
     question.place = place;
     question.placed = 1;
     question.case_bytes = case_bytes;
@@ -206,7 +206,7 @@ static void check_composed_question(const unsigned long long *words, const char 
 {
     static MsqLine s_lines[CHECK_KERNEL_PLACES + CHECK_COMPOSED_MOST];
     static unsigned long long s_code[(CHECK_KERNEL_PLACES + CHECK_COMPOSED_MOST) * 2u];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_code, .src = s_kernel_words, .bytes = sizeof(s_kernel_words));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_code, .src = s_kernel_words, .bytes = EMBED_SIZEOF(s_kernel_words));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_code[CHECK_KERNEL_PLACES * 2u], .src = words,
                .bytes = (embed_word)places * 16u);
     for (embed_word at = 0u; at < (CHECK_KERNEL_PLACES + places); at += 1u)
@@ -218,8 +218,8 @@ static void check_composed_question(const unsigned long long *words, const char 
         s_lines[at].raw = (at == 4u) ? "@P0 EXIT ;" : line;
         s_lines[at].body = line;
     }
-    *listing = (MsqListing){s_lines, CHECK_KERNEL_PLACES + places, CHECK_KERNEL_PLACES + places, NULL};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = sizeof(*question), .val = 0);
+    *listing = (MsqListing){s_lines, CHECK_KERNEL_PLACES + places, CHECK_KERNEL_PLACES + places, EMBED_NULL};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = EMBED_SIZEOF(*question), .val = 0);
     question->code.bytes = (const unsigned char *)s_code;
     question->code.size = (CHECK_KERNEL_PLACES + places) * 16ULL;
     question->place = CHECK_KERNEL_PLACES;
@@ -336,7 +336,7 @@ int program_main(int argc, char **argv)
         // clear. The words are in the order that the part reads them
         const unsigned long long tail[] = {0x0000000004047a24ULL, 0x03ffca00078e0203ULL, 0x0000000704007986ULL,
                                            0x03ffe2000c101904ULL};
-        const MsqBytes piece = {(const unsigned char *)tail, sizeof(tail)};
+        const MsqBytes piece = {(const unsigned char *)tail, EMBED_SIZEOF(tail)};
         (void)check_read("STG.E [R4.64], R7 ;", &set);
         msq_descriptors_encoded(cubin_safe_tables(), &piece, &set);
         check_that(check_holds(&written, MSQ_UNIFORM_FIRST + 4u) && check_holds(&set, 4u) && check_holds(&set, 5u) &&
@@ -413,17 +413,18 @@ int program_main(int argc, char **argv)
                    "shared: an IMAD.WIDE.U32 that adds R4 and R5, the record's address, is no address of the region");
         s_composed_text[3] = "IMAD.WIDE.U32 R6, R8, R9, R6.reuse ;";
         char why[256] = "";
-        check_that((check_composed(2u, CHECK_COMPOSED_PLACES, why, sizeof(why)) == 0ULL) && (why[0] == '\0'),
+        check_that((check_composed(2u, CHECK_COMPOSED_PLACES, why, EMBED_SIZEOF(why)) == 0ULL) && (why[0] == '\0'),
                    "composed: with 2 blocks every composed place passes");
         check_that(
-            (check_composed(3u, CHECK_COMPOSED_PLACES, why, sizeof(why)) == (CHECK_KERNEL_PLACES + 4u) * 16ULL) &&
+            (check_composed(3u, CHECK_COMPOSED_PLACES, why, EMBED_SIZEOF(why)) == (CHECK_KERNEL_PLACES + 4u) * 16ULL) &&
                 (why[0] != '\0'),
             "composed: with 3 blocks the cross refuses the store, the first access past the region");
         s_composed_text[2] = "BRA 0x0 ;";
-        check_that(check_composed(2u, CHECK_COMPOSED_PLACES, why, sizeof(why)) == (CHECK_KERNEL_PLACES + 2u) * 16ULL,
+        check_that(check_composed(2u, CHECK_COMPOSED_PLACES, why, EMBED_SIZEOF(why)) ==
+                       (CHECK_KERNEL_PLACES + 2u) * 16ULL,
                    "composed: the cross refuses a control transfer among the composed places");
         s_composed_text[2] = "MOV R9, 0x8 ;";
-        check_that(check_composed(2u, CHECK_COMPOSED_PLACES - 1u, why, sizeof(why)) ==
+        check_that(check_composed(2u, CHECK_COMPOSED_PLACES - 1u, why, EMBED_SIZEOF(why)) ==
                        (CHECK_KERNEL_PLACES + 3u) * 16ULL,
                    "composed: with the load after the composed places, the IMAD that writes R6 and R7 refuses");
         check_that(check_other(6u, 2u) == 1,

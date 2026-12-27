@@ -326,24 +326,24 @@ extern "C" embed_word orior_exact_agreement_cuda(const OriorExactInteger *positi
         return (embed_word)-1;
     }
 
-    OriorExactInteger *device_positions = NULL;
-    unsigned long long *device_values = NULL;
-    OriorExactInteger *device_lag = NULL;
-    OriorExactInteger *device_displaced = NULL;
-    unsigned long long *device_agreed = NULL;
+    OriorExactInteger *device_positions = EMBED_NULL;
+    unsigned long long *device_values = EMBED_NULL;
+    OriorExactInteger *device_lag = EMBED_NULL;
+    OriorExactInteger *device_displaced = EMBED_NULL;
+    unsigned long long *device_agreed = EMBED_NULL;
     embed_word answer = (embed_word)-1;
 
-    const embed_word position_bytes = count * sizeof(OriorExactInteger);
-    const embed_word value_bytes = count * sizeof(unsigned long long);
+    const embed_word position_bytes = count * EMBED_SIZEOF(OriorExactInteger);
+    const embed_word value_bytes = count * EMBED_SIZEOF(unsigned long long);
 
     // The displaced positions take as much device memory as the positions do. The kernel writes
     // them and nothing reads them back. They are never copied in either direction.
     if ((!platform_device_room_taken(position_bytes, platform_place_g_program_owner, 1, (void **)&device_positions)) ||
         (!platform_device_room_taken(value_bytes, platform_place_g_program_owner, 1, (void **)&device_values)) ||
-        (!platform_device_room_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, 1,
+        (!platform_device_room_taken(EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, 1,
                                      (void **)&device_lag)) ||
         (!platform_device_room_taken(position_bytes, platform_place_g_program_owner, 1, (void **)&device_displaced)) ||
-        (!platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (!platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_agreed)))
     {
         goto done;
@@ -351,8 +351,8 @@ extern "C" embed_word orior_exact_agreement_cuda(const OriorExactInteger *positi
 
     if ((!platform_device_crossed_into(device_positions, positions, position_bytes)) ||
         (!platform_device_crossed_into(device_values, values, value_bytes)) ||
-        (!platform_device_crossed_into(device_lag, lag, sizeof(OriorExactInteger))) ||
-        (!platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long))))
+        (!platform_device_crossed_into(device_lag, lag, EMBED_SIZEOF(OriorExactInteger))) ||
+        (!platform_device_filled(device_agreed, (unsigned char)(0), EMBED_SIZEOF(unsigned long long))))
     {
         goto done;
     }
@@ -371,7 +371,7 @@ extern "C" embed_word orior_exact_agreement_cuda(const OriorExactInteger *positi
 
     {
         unsigned long long agreed = 0ULL;
-        if (!platform_device_crossed_out(&agreed, device_agreed, sizeof(unsigned long long)))
+        if (!platform_device_crossed_out(&agreed, device_agreed, EMBED_SIZEOF(unsigned long long)))
         {
             goto done;
         }
@@ -435,5 +435,5 @@ static const OriorExactArm CUDA_ARM = {
 
 extern "C" const OriorExactArm *orior_exact_cuda_arm(void)
 {
-    return orior_exact_cuda_available() ? &CUDA_ARM : NULL;
+    return orior_exact_cuda_available() ? &CUDA_ARM : EMBED_NULL;
 }

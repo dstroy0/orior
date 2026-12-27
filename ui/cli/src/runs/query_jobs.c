@@ -78,7 +78,7 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     }
     const QueryPrograms on_path = query_on_path();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea none = {why, sizeof(why), 0ULL};
+    VerbaLinea none = {why, EMBED_SIZEOF(why), 0ULL};
     if (EMBED_CALL(on_path.program, QueryEachRolePathCapacityErrMsgCfg, .context = on_path.context, .role = role,
                    .path = path, .capacity = args->capacity, .err_msg = &none))
     {
@@ -110,13 +110,14 @@ static const char *jobs_run_path(void *context)
 {
     // the PATH every program the query starts runs with
     (void)context;
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path, .size = sizeof(s_run_path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path,
+               .size = EMBED_SIZEOF(s_run_path));
     return s_run_path;
 }
 
 QueryPrograms cli_protocol_programs(void)
 {
-    return (QueryPrograms){jobs_program, jobs_run_path, NULL};
+    return (QueryPrograms){jobs_program, jobs_run_path, EMBED_NULL};
 }
 
 // a command's word put on the last step as the argument that makes it
@@ -128,27 +129,27 @@ EMBED_INLINE void jobs_word(const QueryJobsCtx *args)
     {
     case QUERY_WORD_LITERAL:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT,
-                   .a = word_text->first, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = word_text->first, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     case QUERY_WORD_VALUE:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE,
-                   .a = word_text->first, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = word_text->first, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     case QUERY_WORD_FLAG:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG,
-                   .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
+                   .a = word_text->first, .b = word_text->second, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     case QUERY_WORD_EACH:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_EACH,
-                   .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
+                   .a = word_text->first, .b = word_text->second, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     case QUERY_WORD_WORDS:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
-                   .a = word_text->first, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = word_text->first, .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         break;
     default:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WHEN,
-                   .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
+                   .a = word_text->first, .b = word_text->second, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(catalog_word_table.word_text, CatalogWordCfg, .catalog = catalog, .word_text = word_text->third);
         break;
     }
@@ -156,13 +157,13 @@ EMBED_INLINE void jobs_word(const QueryJobsCtx *args)
 
 void command_line_query_jobs(const CatalogRootCfg *args)
 {
-    const QueryCommand *commands = NULL;
+    const QueryCommand *commands = EMBED_NULL;
     const unsigned int count = EMBED_CALL(query_table.commands, QueryCfg, .root = args->root, .commands = &commands);
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         const QueryCommand *const command = &commands[index];
         char id[NAME_MAX_LEN];
-        VerbaLinea id_line = {id, sizeof(id), 0ULL};
+        VerbaLinea id_line = {id, EMBED_SIZEOF(id), 0ULL};
         mmgr_line_put(&id_line, "protocol/");
         mmgr_line_put(&id_line, command->id);
         if ((mmgr_line_finish(&id_line) == 0ULL) ||
@@ -189,9 +190,9 @@ void command_line_query_jobs(const CatalogRootCfg *args)
             }
         }
         EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog, .program = PROGRAM_ORIOR,
-                   .text = NULL, .tool_program = NULL, .system = 0);
+                   .text = EMBED_NULL, .tool_program = EMBED_NULL, .system = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
-                   .a = "protocol", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .a = "protocol", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         for (unsigned int at = 0u; at < command->word_count; at += 1u)
         {
             EMBED_CALL(jobs_word, QueryJobsCtx, .catalog = args->catalog, .word_text = &command->words[at]);

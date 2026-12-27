@@ -73,7 +73,7 @@ static void platform_box_subpaths(VerbaLinea *profile, const char *const *paths,
         platform_box_quoted(profile, paths[at]);
         mmgr_line_ch(profile, ')');
         char real[PLATFORM_PATH_BYTES];
-        if ((realpath(paths[at], real) != NULL) &&
+        if ((realpath(paths[at], real) != EMBED_NULL) &&
             !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = real, .other = paths[at], .cap = PLATFORM_PATH_BYTES))
         {
             mmgr_line_put(profile, "(subpath ");
@@ -90,13 +90,14 @@ static void platform_box_subpaths(VerbaLinea *profile, const char *const *paths,
 // profile has no room
 static int platform_box_profiled(const PlatformBox *box)
 {
-    VerbaLinea profile = mmgr_line_over(s_platform_box_profile, sizeof(s_platform_box_profile));
+    VerbaLinea profile = mmgr_line_over(s_platform_box_profile, EMBED_SIZEOF(s_platform_box_profile));
     mmgr_line_put(&profile, "(version 1)(allow default)(deny file-write* (require-not (require-any ");
     platform_box_subpaths(&profile, s_platform_box_writes,
-                          sizeof(s_platform_box_writes) / sizeof(s_platform_box_writes[0]));
+                          EMBED_SIZEOF(s_platform_box_writes) / EMBED_SIZEOF(s_platform_box_writes[0]));
     platform_box_subpaths(&profile, box->writes, box->write_count);
     mmgr_line_put(&profile, ")))(deny process-exec (require-not (require-any ");
-    platform_box_subpaths(&profile, s_platform_box_runs, sizeof(s_platform_box_runs) / sizeof(s_platform_box_runs[0]));
+    platform_box_subpaths(&profile, s_platform_box_runs,
+                          EMBED_SIZEOF(s_platform_box_runs) / EMBED_SIZEOF(s_platform_box_runs[0]));
     platform_box_subpaths(&profile, box->runs, box->run_count);
     mmgr_line_put(&profile, ")))(deny network-bind network-inbound (local ip \"*:*\"))"
                             "(deny network-outbound (remote ip \"*:*\"))");
@@ -113,17 +114,17 @@ int platform_child_confined(const PlatformStart *start)
 {
     // a start with a box takes the sandbox of its folders, and a start with none takes the sandbox that denies each
     // fork
-    if ((start->box != NULL) && !platform_box_profiled(start->box))
+    if ((start->box != EMBED_NULL) && !platform_box_profiled(start->box))
     {
         return 0;
     }
-    const char *const profile = (start->box != NULL) ? s_platform_box_profile : s_platform_unforked;
-    char *why = NULL;
+    const char *const profile = (start->box != EMBED_NULL) ? s_platform_box_profile : s_platform_unforked;
+    char *why = EMBED_NULL;
     // sandbox_init is the system's one call that takes a profile's text, and Apple marks it as deprecated
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     const int entered = sandbox_init(profile, 0u, &why) == 0;
-    if (why != NULL)
+    if (why != EMBED_NULL)
     {
         sandbox_free_error(why);
     }

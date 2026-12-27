@@ -451,7 +451,7 @@ void measure_weight_profile()
         for (unsigned bit = 0u; bit < 32u; bit += 1u)
         {
             embed_u32 block[16];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = sizeof(block), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = EMBED_SIZEOF(block), .val = 0);
             block[word] = (1u << bit);
 
             embed_u32 schedule[64];
@@ -573,7 +573,7 @@ void measure_mining_schedule()
             block_one[slot] = 0u;
         }
         block_one[15] = 0x00000280u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block_two, .src = block_one, .bytes = sizeof(block_one));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block_two, .src = block_one, .bytes = EMBED_SIZEOF(block_one));
         block_two[3] = table_draw_next(&generator);
 
         embed_u32 schedule_one[64];
@@ -638,13 +638,13 @@ void measure_engine_value()
     block[3] = 0u;
     expand_real(block, schedule);
     embed_u32 cached[64];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cached, .src = schedule, .bytes = sizeof(cached));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cached, .src = schedule, .bytes = EMBED_SIZEOF(cached));
 
     started = embed_clock_ns();
     for (unsigned trial = 0u; trial < trials; trial += 1u)
     {
         embed_u32 working[64];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = working, .src = cached, .bytes = 18u * sizeof(embed_u32));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = working, .src = cached, .bytes = 18u * EMBED_SIZEOF(embed_u32));
         working[3] = trial;
         // Words 16 and 17 are already correct; recompute from 18 onward.
         for (unsigned slot = 18u; slot < 64u; slot += 1u)

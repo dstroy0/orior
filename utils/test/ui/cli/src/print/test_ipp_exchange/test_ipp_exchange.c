@@ -56,7 +56,7 @@ static int write_given(const BytesSizeCtx *args)
     {
         return 0;
     }
-    if (s_sent_size + args->size < sizeof(s_sent))
+    if (s_sent_size + args->size < EMBED_SIZEOF(s_sent))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_sent + s_sent_size, .src = args->bytes, .bytes = args->size});
         s_sent_size += args->size;
@@ -96,7 +96,7 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
 {
     if (s_text_refused)
     {
-        text->cell = NULL;
+        text->cell = EMBED_NULL;
         return;
     }
     platform_text_begun(text, (s_text_max != 0ULL) ? s_text_max : max, place, tier);
@@ -114,7 +114,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static ErrMsgNs s_test_connect;
@@ -152,7 +153,7 @@ static unsigned long long s_body_size;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_error[0] = '\0';
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
@@ -170,11 +171,11 @@ void setUp(void)
     s_write_refused = 0u;
     s_reply_size = 0ULL;
     s_reply_at = 0ULL;
-    s_piece = sizeof(s_reply);
+    s_piece = EMBED_SIZEOF(s_reply);
     s_flood = 0;
     s_text_refused = 0;
     s_text_max = 0ULL;
-    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = sizeof(s_answer)});
+    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = EMBED_SIZEOF(s_answer)});
     EMBED_CALL(cli_ipp_message_code.begin, CliIppMessageCodeCfg, .message = &s_request, .code = 0x000bu,
                .request_id = 3u);
     EMBED_CALL(cli_ipp_message_tag.group, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_OPERATION);
@@ -183,13 +184,13 @@ void setUp(void)
                .text = "utf-8");
     // begin gives back the cell that a message holds. Thus each message starts empty
     CliIppMessage answer;
-    memor.set(&(MemoriaCfg){.dst = &answer, .val = 0, .bytes = sizeof(answer)});
+    memor.set(&(MemoriaCfg){.dst = &answer, .val = 0, .bytes = EMBED_SIZEOF(answer)});
     EMBED_CALL(cli_ipp_message_code.begin, CliIppMessageCodeCfg, .message = &answer, .code = 0x0000u, .request_id = 3u);
     EMBED_CALL(cli_ipp_message_tag.group, CliIppMessageTagCfg, .message = &answer, .tag = CLI_IPP_OPERATION);
     EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &answer, .name = "attributes-charset");
     EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &answer, .tag = CLI_IPP_CHARSET,
                .text = "utf-8");
-    VerbaLinea body = {(char *)s_body, sizeof(s_body), 0ULL};
+    VerbaLinea body = {(char *)s_body, EMBED_SIZEOF(s_body), 0ULL};
     EMBED_CALL(cli_ipp_message_out_verba_linea.encode, CliIppMessageOutVerbaLineaCfg, .message_read = &answer,
                .out_verba_linea_pointer = &body);
     s_body_size = body.at;
@@ -199,12 +200,12 @@ void setUp(void)
 void tearDown(void)
 {
     g_platform_guard->buf_release(s_request.group, g_ipp_owner);
-    memor.set(&(MemoriaCfg){.dst = &s_request, .val = 0, .bytes = sizeof(s_request)});
-    if (s_answer.group != NULL)
+    memor.set(&(MemoriaCfg){.dst = &s_request, .val = 0, .bytes = EMBED_SIZEOF(s_request)});
+    if (s_answer.group != EMBED_NULL)
     {
         g_platform_guard->buf_release(s_answer.group, g_ipp_owner);
     }
-    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = sizeof(s_answer)});
+    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = EMBED_SIZEOF(s_answer)});
 }
 
 // `uri` reaches `host`, `port` and `path`
@@ -232,7 +233,7 @@ static void assert_refused(const char *uri, const char *id)
                               uri);
     (void)mmgr_line_finish(&s_err_msg);
     char expected[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){"uri"},
@@ -245,7 +246,7 @@ static void assert_refused(const char *uri, const char *id)
 // the printer's answer: `head`, then `size` bytes of `body`
 static void replies(const char *head, const void *body, unsigned long long size)
 {
-    VerbaLinea line = {s_reply, sizeof(s_reply), 0ULL};
+    VerbaLinea line = {s_reply, EMBED_SIZEOF(s_reply), 0ULL};
     mmgr_line_put(&line, head);
     mmgr_line_put_n(&line, (const char *)body, size);
     s_reply_size = line.at;
@@ -277,7 +278,7 @@ static int exchanged(const char *uri, const char *document, unsigned long long s
 static int holds(const char *text, const char *needle)
 {
     return cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) !=
-           NULL;
+           EMBED_NULL;
 }
 
 // ---- an address ----
@@ -331,7 +332,7 @@ void test_an_address_with_a_host_or_a_path_past_its_room_is_refused(void)
 {
     static char s_uri[PATH_MAX_LEN * 2u];
     // a path of PATH_MAX_LEN bytes has no room for its end
-    VerbaLinea line = {s_uri, sizeof(s_uri), 0ULL};
+    VerbaLinea line = {s_uri, EMBED_SIZEOF(s_uri), 0ULL};
     mmgr_line_put(&line, "ipp://p/");
     for (unsigned int at = 1u; at < PATH_MAX_LEN; at += 1u)
     {
@@ -373,7 +374,7 @@ void test_an_address_with_a_host_or_a_path_past_its_room_is_refused(void)
 void test_an_exchange_posts_the_request_and_its_document_and_reads_the_answer_by_its_length(void)
 {
     char head[256];
-    VerbaLinea line = {head, sizeof(head), 0ULL};
+    VerbaLinea line = {head, EMBED_SIZEOF(head), 0ULL};
     mmgr_line_put(&line, "HTTP/1.1 200 OK\r\nServer: cups\r\nContent-Length: ");
     mmgr_line_decimal(&line, s_body_size, 1u);
     mmgr_line_put(&line, "\r\n\r\n");
@@ -393,7 +394,7 @@ void test_an_exchange_posts_the_request_and_its_document_and_reads_the_answer_by
     tearDown();
     setUp();
     replies_ok("HTTP/1.1 200\r\n\r\n");
-    TEST_ASSERT_TRUE_MESSAGE(exchanged("ipp://[fe80::1]:8631/p", NULL, 0ULL), s_error);
+    TEST_ASSERT_TRUE_MESSAGE(exchanged("ipp://[fe80::1]:8631/p", EMBED_NULL, 0ULL), s_error);
     TEST_ASSERT_EQUAL_UINT(2u, s_writes);
     CLI_TEST_ASSERT_CONTAINS("Host: [fe80::1]:8631\r\n", s_sent);
 }
@@ -414,7 +415,7 @@ void test_an_answer_with_no_length_reads_to_its_end_and_a_header_it_cannot_read_
         tearDown();
         setUp();
         replies_ok(s_heads[at]);
-        TEST_ASSERT_TRUE_MESSAGE(exchanged(PRINTER, NULL, 0ULL), s_heads[at]);
+        TEST_ASSERT_TRUE_MESSAGE(exchanged(PRINTER, EMBED_NULL, 0ULL), s_heads[at]);
         TEST_ASSERT_EQUAL_UINT(3u, s_answer.request_id);
     }
 }
@@ -423,14 +424,14 @@ void test_a_chunked_answer_is_put_together_from_its_chunks(void)
 {
     // the answer cut in three: lower and upper hex, a space ahead of a size, and an extension after one
     char reply[1024];
-    VerbaLinea line = {reply, sizeof(reply), 0ULL};
+    VerbaLinea line = {reply, EMBED_SIZEOF(reply), 0ULL};
     mmgr_line_put(&line, "HTTP/1.1 200 OK\r\nTRANSFER-ENCODING: Chunked\r\n\r\n");
     const unsigned long long parts[3] = {10ULL, 11ULL, s_body_size - 21ULL};
-    const char *const sizes[3] = {"a\r\n", " B;name=x\r\n", NULL};
+    const char *const sizes[3] = {"a\r\n", " B;name=x\r\n", EMBED_NULL};
     unsigned long long put = 0ULL;
     for (unsigned int part = 0u; part < 3u; part += 1u)
     {
-        if (sizes[part] != NULL)
+        if (sizes[part] != EMBED_NULL)
         {
             mmgr_line_put(&line, sizes[part]);
         }
@@ -447,7 +448,7 @@ void test_a_chunked_answer_is_put_together_from_its_chunks(void)
     }
     mmgr_line_put(&line, "0\r\n\r\n");
     replies("", reply, line.at);
-    TEST_ASSERT_TRUE_MESSAGE(exchanged(PRINTER, NULL, 0ULL), s_error);
+    TEST_ASSERT_TRUE_MESSAGE(exchanged(PRINTER, EMBED_NULL, 0ULL), s_error);
     TEST_ASSERT_EQUAL_UINT(3u, s_answer.request_id);
 }
 
@@ -470,9 +471,9 @@ void test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange(void)
         tearDown();
         setUp();
         replies(s_kinds[at].reply, "", 0ULL);
-        TEST_ASSERT_FALSE_MESSAGE(exchanged(PRINTER, NULL, 0ULL), s_kinds[at].reply);
+        TEST_ASSERT_FALSE_MESSAGE(exchanged(PRINTER, EMBED_NULL, 0ULL), s_kinds[at].reply);
         char expected[256];
-        VerbaLinea line = {expected, sizeof(expected), 0ULL};
+        VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
         command_line_message_put(&(MessageCfg){.id = s_kinds[at].id,
                                                .out = &line,
                                                .names = (const char *const[]){"host"},
@@ -485,7 +486,7 @@ void test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange(void)
     tearDown();
     setUp();
     replies_ok("HTTP/1.1 200 OK\r\nContent-Length: 9999\r\n\r\n");
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("ipp.printer-response-ends-too"), s_error);
 }
 
@@ -498,24 +499,24 @@ void test_a_status_that_is_no_http_a_401_and_another_code_each_say_why(void)
         tearDown();
         setUp();
         replies_ok(s_heads[at]);
-        TEST_ASSERT_FALSE_MESSAGE(exchanged(PRINTER, NULL, 0ULL), s_heads[at]);
+        TEST_ASSERT_FALSE_MESSAGE(exchanged(PRINTER, EMBED_NULL, 0ULL), s_heads[at]);
         TEST_ASSERT_TRUE_MESSAGE(holds(s_error, "printer.local"), s_error);
     }
     tearDown();
     setUp();
     replies_ok("HTTP/1.1 401 Unauthorized\r\n\r\n");
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     CLI_TEST_ASSERT_CONTAINS("user name", s_error);
     tearDown();
     setUp();
     replies_ok("HTTP/1.1 404 Not Found\r\n\r\n");
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     CLI_TEST_ASSERT_CONTAINS("HTTP 404", s_error);
     // an answer that is no IPP message
     tearDown();
     setUp();
     replies("HTTP/1.1 200 OK\r\n\r\n", "\x01", 1ULL);
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     TEST_ASSERT_TRUE(s_err_msg.at > 0ULL);
 }
 
@@ -524,7 +525,7 @@ void test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why(void)
     s_connect_refused = 1;
     TEST_ASSERT_FALSE(exchanged(PRINTER, "%PDF", 4ULL));
     TEST_ASSERT_EQUAL_STRING("no route", s_error);
-    TEST_ASSERT_FALSE(exchanged("ftp://printer.local/", NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged("ftp://printer.local/", EMBED_NULL, 0ULL));
     // each write that refuses, and a request with no cell or no room
     for (unsigned int refused = 1u; refused <= 3u; refused += 1u)
     {
@@ -538,12 +539,12 @@ void test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why(void)
     tearDown();
     setUp();
     s_text_refused = 1;
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     CLI_TEST_ASSERT_CONTAINS("the job did not go", s_error);
     tearDown();
     setUp();
     s_text_max = 8ULL;
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     CLI_TEST_ASSERT_CONTAINS("the job did not go", s_error);
     TEST_ASSERT_EQUAL_UINT(0u, s_writes);
     // an answer that the pool has no room for
@@ -551,12 +552,12 @@ void test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why(void)
     setUp();
     replies_ok("HTTP/1.1 200 OK\r\n\r\n");
     s_refused_size = CLI_IPP_ANSWER;
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("ipp-exchange.not-enough-memory-response"), s_error);
     // an answer past the most that the exchange reads stops at it
     tearDown();
     setUp();
     s_flood = 1;
-    TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
+    TEST_ASSERT_FALSE(exchanged(PRINTER, EMBED_NULL, 0ULL));
     TEST_ASSERT_TRUE(holds(s_error, "printer.local"));
 }

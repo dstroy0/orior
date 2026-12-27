@@ -25,7 +25,7 @@ static int git_work_ran(void *job)
     work->run(work->context);
     platform_pool_pass_left(&pass);
     EMBED_ATOMIC_STORE(&work->ran, 1u);
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }

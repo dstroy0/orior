@@ -15,7 +15,7 @@ static GuiMinimap s_map;
 void gui_minimap_init(const GuiMinimapCfg *args)
 {
     (void)args;
-    memor.set(&(MemoriaCfg){.dst = &s_map, .val = 0, .bytes = sizeof(s_map)});
+    memor.set(&(MemoriaCfg){.dst = &s_map, .val = 0, .bytes = EMBED_SIZEOF(s_map)});
 }
 
 const GuiMinimap *gui_minimap_state(const GuiMinimapCfg *args)
@@ -98,14 +98,14 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
     const int row_height = EMBED_CALL(map_row_height, MinimapCtx, .scale = scale);
     const int rows = args->place.height / row_height;
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    const unsigned long long lines = (frame != NULL) ? frame->lines : 0ULL;
+    const unsigned long long lines = (frame != EMBED_NULL) ? frame->lines : 0ULL;
     // the call counts the rows where there is capacity for them
     at->fit = (rows > 0) ? (unsigned int)rows : 1u;
     at->lines = lines;
     at->on_screen = on_screen;
     const float scrolled = (float)lines - on_screen;
     at->range = (scrolled > 1.0f) ? scrolled : 1.0f;
-    const unsigned long long top = (frame != NULL) ? frame->top : 0ULL;
+    const unsigned long long top = (frame != EMBED_NULL) ? frame->top : 0ULL;
     unsigned long long start = 0ULL;
     if (lines > (unsigned long long)at->fit)
     {
@@ -218,7 +218,7 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
                                EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                                args->place.height},
                .color = palette->line);
-    if ((editor == NULL) || (editor->lines == 0ULL))
+    if ((editor == EMBED_NULL) || (editor->lines == 0ULL))
     {
         return;
     }
@@ -308,7 +308,7 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args)
     unsigned long long *top = args->top;
     const Rect displayed = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip);
     if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = displayed, .x = args->x, .y = args->y) ||
-        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) ||
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL) ||
         (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->lines == 0ULL))
     {
         return 0;

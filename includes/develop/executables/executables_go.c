@@ -42,7 +42,7 @@ static void go_each(const EachNameIsFolderCfg *args)
         char package[NAME_MAX_LEN];
         char *const text = EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = path);
         walk->main =
-            (text != NULL) &&
+            (text != EMBED_NULL) &&
             EMBED_CALL(executables_text_out_internal.go_package, ExecutablesTextOutCtx, .text = text, .out = package) &&
             (cellul.eq(&(CatenaFinitaCfg){.src = package, .other = "main", .cap = POOL_BYTES}));
         g_platform_guard->buf_release(text, g_executables_owner);
@@ -67,7 +67,7 @@ void executables_go_mains(const ExecutablesTextModuleCtx *args)
         if ((length >= 7ULL) && (memor.cmp(&(MemoriaCfg){.src = from, .other = "module ", .bytes = 7u}) == 0))
         {
             EMBED_CALL(executables_length_value_internal.toml_value, ExecutablesLengthValueCtx, .value = from + 7,
-                       .length = length - 7ULL, .out = path, .capacity = sizeof(path));
+                       .length = length - 7ULL, .out = path, .capacity = EMBED_SIZEOF(path));
             break;
         }
         line = (stop[0] != '\0') ? (stop + 1) : stop;
@@ -97,14 +97,14 @@ void executables_go_mains(const ExecutablesTextModuleCtx *args)
         const char *const name =
             (EMBED_CALL(text_byte.last, TextByteCfg, .text = named,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}),
-                        .byte = '/') != NULL)
+                        .byte = '/') != EMBED_NULL)
                 ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = named,
                               .length_value = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}),
                               .byte = '/') +
                    1)
                 : named;
         char displayed[PATH_MAX_LEN];
-        VerbaLinea line = {displayed, sizeof(displayed), 0ULL};
+        VerbaLinea line = {displayed, EMBED_SIZEOF(displayed), 0ULL};
         mmgr_line_put(&line, (package[0] == '\0') ? "." : "./");
         mmgr_line_put(&line, package);
         mmgr_line_finish(&line);
@@ -120,7 +120,7 @@ void executables_go_mains(const ExecutablesTextModuleCtx *args)
         }
     }
     g_platform_guard->buf_release(walk->pending, g_executables_owner);
-    *walk = (Walk){NULL, NULL, 0u, 0u, NULL, 0u, NULL, 0u, 0u, 0};
+    *walk = (Walk){EMBED_NULL, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, EMBED_NULL, 0u, 0u, 0};
     // the mains in the order of their names, then their folders
     for (unsigned int at = 1u; at < args->mains->count; at += 1u)
     {
@@ -170,7 +170,7 @@ static void npm_builders_with(const ExecutablesFolderCtx *args, NpmBuildersCell 
     static const char *const s_bun[3] = {"bun", "deno", "node"};
     static const char *const s_deno[3] = {"deno", "bun", "node"};
     static const char *const s_node[3] = {"node", "bun", "deno"};
-    const char *const *order = NULL;
+    const char *const *order = EMBED_NULL;
     char path[PATH_MAX_LEN];
     if ((EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = args->folder,
                     .name = "bun.lock", .out = path) &&
@@ -194,7 +194,7 @@ static void npm_builders_with(const ExecutablesFolderCtx *args, NpmBuildersCell 
     {
         order = s_node;
     }
-    if (order != NULL)
+    if (order != EMBED_NULL)
     {
         args->one->with[0] = order[0];
         args->one->with[1] = order[1];
@@ -204,7 +204,7 @@ static void npm_builders_with(const ExecutablesFolderCtx *args, NpmBuildersCell 
     }
     char found[PATH_MAX_LEN];
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int has_bun = EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "bun", .name = "bun",
                                    .path = found, .err_msg = &err_msg);
     err_msg.at = 0ULL;
@@ -223,13 +223,13 @@ static void npm_builders_with(const ExecutablesFolderCtx *args, NpmBuildersCell 
 // those that the machine has before those it lacks
 void executables_npm_builders(const ExecutablesFolderCtx *args)
 {
-    NpmBuildersCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_executables_owner);
-    if (cell == NULL)
+    NpmBuildersCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_executables_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     npm_builders_with(args, cell);
     g_platform_guard->buf_release(cell, g_executables_owner);
 }

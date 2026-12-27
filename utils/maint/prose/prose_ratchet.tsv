@@ -874,7 +874,6 @@ utils/test/src/cu/unit/engine/nbody/division/test_division/test_division.cu	1
 utils/test/src/ui/cli/bench/bench.h	3
 utils/test/src/ui/cli/bench/cli_bench_rules.c	5
 utils/test/src/ui/cli/cli_check.c	1
-utils/test/src/ui/cli/cli_check.h	2
 utils/test/src/ui/cli/unit/checkers/test_checkers/test_checkers.c	4
 utils/test/src/ui/cli/unit/disasm_verify/test_disasm_verify/test_disasm_verify.c	2
 utils/test/src/ui/cli/unit/executables/test_executables/test_executables.c	5
@@ -884,14 +883,8 @@ utils/test/src/ui/cli/unit/support/notebook_model_unity.h	1
 utils/test/src/ui/cli/unit/support/unity_runner.yml	1
 utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c	1
 utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c	3
-utils/test/src/ui/gui/base_test.c	5
-utils/test/src/ui/gui/crumbs_test.c	4
-utils/test/src/ui/gui/dialog_test.c	2
 utils/test/src/ui/gui/docks_test.c	2
-utils/test/src/ui/gui/glass_test.c	5
-utils/test/src/ui/gui/panel_test.c	1
 utils/test/src/ui/gui/pointer_test.c	4
-utils/test/src/ui/gui/preview_test.c	8
 utils/test/src/ui/gui/scrollbar_test.c	5
 utils/test/src/ui/gui/suggest_test.c	1
 utils/test/src/ui/gui/xsettings_test.c	1

@@ -76,24 +76,24 @@ static void reach_entry_add(const ReachCtx *args)
     if (args->read->count == args->read->capacity)
     {
         const unsigned int capacity = (args->read->capacity != 0u) ? args->read->capacity * 2u : 4u;
-        const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(ReachEntry), g_machine_owner);
-        if (grown == NULL)
+        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
+            (unsigned long long)capacity * EMBED_SIZEOF(ReachEntry), g_machine_owner);
+        if (grown == EMBED_NULL)
         {
             return;
         }
         for (unsigned int at = 0u; at < args->read->count; at += 1u)
         {
             ReachEntry one;
-            memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = sizeof(one)});
+            memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = EMBED_SIZEOF(one)});
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->read->entries,
-                                                                         .offset = (embed_word)at * sizeof(one),
+                                                                         .offset = (embed_word)at * EMBED_SIZEOF(one),
                                                                          .dst = &one,
-                                                                         .bytes = sizeof(one)});
+                                                                         .bytes = EMBED_SIZEOF(one)});
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = grown, .offset = (embed_word)at * sizeof(one), .src = &one, .bytes = sizeof(one)});
+                .cell = grown, .offset = (embed_word)at * EMBED_SIZEOF(one), .src = &one, .bytes = EMBED_SIZEOF(one)});
         }
-        if (args->read->entries != NULL)
+        if (args->read->entries != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(args->read->entries, g_machine_owner);
         }
@@ -102,9 +102,9 @@ static void reach_entry_add(const ReachCtx *args)
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->read->entries,
-                            .offset = (embed_word)args->read->count * sizeof(*args->entry),
+                            .offset = (embed_word)args->read->count * EMBED_SIZEOF(*args->entry),
                             .src = args->entry,
-                            .bytes = sizeof(*args->entry)});
+                            .bytes = EMBED_SIZEOF(*args->entry)});
     args->read->count += 1u;
 }
 
@@ -118,7 +118,7 @@ EMBED_INLINE void reach_folder(const ReachCtx *args)
 EMBED_INLINE void reach_file(const ReachCtx *args)
 {
     char name[64];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, args->before);
     mmgr_line_decimal(&named, args->process, 1u);
     mmgr_line_put(&named, ".window");
@@ -144,10 +144,10 @@ int reach_store_in(const ReachCfg *args)
     }
     EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = args->process, .path = path);
     EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = ".", .process = args->process, .path = adjacent);
-    VerbaLinea out = {text, sizeof(text), 0ULL};
+    VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_decimal(&out, args->process, 1u);
     mmgr_line_ch(&out, '\0');
-    mmgr_line_put(&out, (args->root != NULL) ? args->root : "");
+    mmgr_line_put(&out, (args->root != EMBED_NULL) ? args->root : "");
     mmgr_line_ch(&out, '\0');
     mmgr_line_put(&out, args->address);
     mmgr_line_ch(&out, '\0');
@@ -209,7 +209,7 @@ static void reach_entry(const EachNameIsFolderCfg *args)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = read->folder, .relative = name, .joined = path);
     const char *const bytes = (const char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                        .size_pointer = &size, .owner = g_machine_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -224,19 +224,19 @@ static void reach_entry(const EachNameIsFolderCfg *args)
     }
     ReachEntry entry;
     ReachEntry *const one = &entry;
-    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(entry)});
+    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = EMBED_SIZEOF(entry)});
     if ((fields == 4u) && (at <= size) && (bytes[size - 1ULL] == '\0'))
     {
         const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = field[0], .cap = size});
         // a process's id is no more than an unsigned int stores
         one->process = (unsigned int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = field[0], .at = 0ULL,
-                                                .size = digits, .end = NULL);
+                                                .size = digits, .end = EMBED_NULL);
         one->has_root = field[1][0] != '\0';
-        VerbaLinea root = {one->root, sizeof(one->root), 0ULL};
+        VerbaLinea root = {one->root, EMBED_SIZEOF(one->root), 0ULL};
         mmgr_line_put(&root, field[1]);
-        VerbaLinea address = {one->address, sizeof(one->address), 0ULL};
+        VerbaLinea address = {one->address, EMBED_SIZEOF(one->address), 0ULL};
         mmgr_line_put(&address, field[2]);
-        VerbaLinea key = {one->key, sizeof(one->key), 0ULL};
+        VerbaLinea key = {one->key, EMBED_SIZEOF(one->key), 0ULL};
         mmgr_line_put(&key, field[3]);
         if (((mmgr_line_finish(&root) != 0ULL) || !one->has_root) && (mmgr_line_finish(&address) != 0ULL) &&
             (mmgr_line_finish(&key) != 0ULL))
@@ -272,19 +272,19 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     unsigned char secret[8];
     char id[24];
     char channel[64];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = EMBED_SIZEOF(secret)))
     {
         mmgr_line_put(err_msg, command_line_message("comms.system-did-not-give"));
         return 0;
     }
-    VerbaLinea id_line = {id, sizeof(id), 0ULL};
-    for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
+    VerbaLinea id_line = {id, EMBED_SIZEOF(id), 0ULL};
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(secret); at += 1u)
     {
         mmgr_line_ch(&id_line, "0123456789abcdef"[secret[at] >> 4u]);
         mmgr_line_ch(&id_line, "0123456789abcdef"[secret[at] & 15u]);
     }
     mmgr_line_finish(&id_line);
-    VerbaLinea channel_line = {channel, sizeof(channel), 0ULL};
+    VerbaLinea channel_line = {channel, EMBED_SIZEOF(channel), 0ULL};
     mmgr_line_put(&channel_line, "answer/");
     mmgr_line_put(&channel_line, id);
     mmgr_line_finish(&channel_line);
@@ -292,7 +292,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     {
         return 0;
     }
-    VerbaLinea request_line = {request_buf, sizeof(request_buf), 0ULL};
+    VerbaLinea request_line = {request_buf, EMBED_SIZEOF(request_buf), 0ULL};
     mmgr_line_put(&request_line, id);
     mmgr_line_ch(&request_line, '\0');
     mmgr_line_put(&request_line, args->menu);
@@ -319,7 +319,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     // the window received and did not answer
     char from[NAME_MAX_LEN];
     char reply_channel[NAME_MAX_LEN];
-    VerbaLinea body = {body_text, sizeof(body_text), 0ULL};
+    VerbaLinea body = {body_text, EMBED_SIZEOF(body_text), 0ULL};
     if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = REACH_WAIT, .channel_out = reply_channel,
                     .from = from, .body_verba_linea_pointer = &body))
     {
@@ -343,7 +343,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     }
     args->answer->done = (body.at != 0ULL) && (body.out[0] == REACH_DONE);
     args->answer->other = (body.at != 0ULL) && (body.out[0] == REACH_OTHER);
-    VerbaLinea answer = {args->answer->text, sizeof(args->answer->text), 0ULL};
+    VerbaLinea answer = {args->answer->text, EMBED_SIZEOF(args->answer->text), 0ULL};
     if (body.at > 1ULL)
     {
         mmgr_line_put_n(&answer, body.out + 1, body.at - 1ULL);
@@ -361,7 +361,7 @@ int reach_request_in(const ReachMenuCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     char folder[PATH_MAX_LEN];
     EMBED_CALL(reach_folder, ReachCtx, .home = args->home, .folder = folder);
-    ReachRead read = {folder, NULL, 0u, 0u};
+    ReachRead read = {folder, EMBED_NULL, 0u, 0u};
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = reach_entry,
                      .context_bytess = &read);
     int answered = -1;
@@ -370,16 +370,17 @@ int reach_request_in(const ReachMenuCfg *args)
     for (unsigned int at = 0u; (at < read.count) && (answered < 0); at += 1u)
     {
         ReachEntry read_entry;
-        memor.set(&(MemoriaCfg){.dst = &read_entry, .val = 0, .bytes = sizeof(read_entry)});
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = read.entries,
-                                                                     .offset = (embed_word)at * sizeof(read_entry),
-                                                                     .dst = &read_entry,
-                                                                     .bytes = sizeof(read_entry)});
+        memor.set(&(MemoriaCfg){.dst = &read_entry, .val = 0, .bytes = EMBED_SIZEOF(read_entry)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = read.entries,
+                                .offset = (embed_word)at * EMBED_SIZEOF(read_entry),
+                                .dst = &read_entry,
+                                .bytes = EMBED_SIZEOF(read_entry)});
         const ReachEntry *const entry = &read_entry;
         // a command for a tree goes to the windows open on it; with no tree named, to the one window where there is
         // only one
         const int goes =
-            (args->root != NULL)
+            (args->root != EMBED_NULL)
                 ? (entry->has_root && EMBED_CALL(reach_same, ReachCtx, .one = entry->root, .other = args->root))
                 : (read.count == 1u);
         const int own = args->others && (entry->process == process_own());
@@ -388,10 +389,10 @@ int reach_request_in(const ReachMenuCfg *args)
             continue;
         }
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea refused = {why, sizeof(why), 0ULL};
+        VerbaLinea refused = {why, EMBED_SIZEOF(why), 0ULL};
         IpcClient *const client = EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg,
                                              .address_read = entry->address, .key = entry->key, .err_msg = &refused);
-        if (client == NULL)
+        if (client == EMBED_NULL)
         {
             char path[PATH_MAX_LEN];
             EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = entry->process,
@@ -406,7 +407,7 @@ int reach_request_in(const ReachMenuCfg *args)
         EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
     }
     answered = ((answered < 0) && other) ? 1 : answered;
-    if (read.entries != NULL)
+    if (read.entries != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(read.entries, g_machine_owner);
     }
@@ -491,7 +492,7 @@ static int reach_popped(ReachCommand **command_out, embed_word *stamp_out)
     {
         return 0;
     }
-    void *job = NULL;
+    void *job = EMBED_NULL;
     embed_word seen = 0u;
     // Explicit cast carries the interface's address as the pass's entry
     if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_interface.turnstiles,
@@ -520,7 +521,7 @@ static void reach_released(const ReachCtx *args)
 // as it closes. An interface's thread does the same where it finds the interface closed after its push
 static void reach_refused_all(void)
 {
-    ReachCommand *command = NULL;
+    ReachCommand *command = EMBED_NULL;
     embed_word stamp = 0u;
     while (reach_popped(&command, &stamp))
     {
@@ -593,7 +594,7 @@ static int reach_received(const CommsRecvCfg *args)
     }
     void (*const woken)(void) =
         reach_woken(EMBED_CALL(embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg, .word = &s_interface.woken));
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }
@@ -609,7 +610,7 @@ int reach_open(const ReachCfg *args)
 {
     char address[PATH_MAX_LEN];
     char line_key[COMMS_KEY];
-    memor.set(&(MemoriaCfg){.dst = &s_interface.turnstiles, .val = 0, .bytes = sizeof(s_interface.turnstiles)});
+    memor.set(&(MemoriaCfg){.dst = &s_interface.turnstiles, .val = 0, .bytes = EMBED_SIZEOF(s_interface.turnstiles)});
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_REACH);
     memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = REACH_RING_BYTES});
@@ -633,7 +634,7 @@ int reach_open(const ReachCfg *args)
                       .listen = s_listen, .listens = 1u, .send_grant = s_send, .send_grants = 1u,
                       .key_out = s_interface.key, .err_msg = args->err_msg) &&
            EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_interface.key, .channel = "command", .queued = 0,
-                      .recv = reach_received, .context = NULL, .listener = &listener, .err_msg = args->err_msg) &&
+                      .recv = reach_received, .context = EMBED_NULL, .listener = &listener, .err_msg = args->err_msg) &&
            EMBED_CALL(comms_name.register_persistent, CommsNameCfg, .name = "command line", .listen = s_send,
                       .listens = 1u, .send_grant = s_listen, .send_grants = 1u, .key_out = line_key,
                       .err_msg = args->err_msg) &&
@@ -641,23 +642,23 @@ int reach_open(const ReachCfg *args)
                       .err_msg = args->err_msg);
 }
 
-// an answer sent on a command's own channel: the byte `mark`, then `text` where it is not NULL
+// an answer sent on a command's own channel: the byte `mark`, then `text` where it is not EMBED_NULL
 static void reach_answer_text(const ReachCtx *args)
 {
     char channel[NAME_MAX_LEN];
-    VerbaLinea channel_line = {channel, sizeof(channel), 0ULL};
+    VerbaLinea channel_line = {channel, EMBED_SIZEOF(channel), 0ULL};
     mmgr_line_put(&channel_line, "answer/");
     mmgr_line_put(&channel_line, args->id);
     (void)mmgr_line_finish(&channel_line);
     char sent[ERR_MSG_MAX_LEN];
-    VerbaLinea body = {sent, sizeof(sent), 0ULL};
+    VerbaLinea body = {sent, EMBED_SIZEOF(sent), 0ULL};
     mmgr_line_ch(&body, args->mark);
-    if (args->text != NULL)
+    if (args->text != EMBED_NULL)
     {
         mmgr_line_put(&body, args->text);
     }
     char quiet[256];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     unsigned long long delivered = 0ULL;
     (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_interface.key, .channel = channel,
                      .body = sent, .size = mmgr_line_ok(&body) ? body.at : 1ULL, .delivered = &delivered,
@@ -670,11 +671,11 @@ static void reach_answer(const ReachCtx *args)
 {
     if (args->message_read->ran == 1)
     {
-        EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = REACH_DONE, .text = NULL);
+        EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = REACH_DONE, .text = EMBED_NULL);
         return;
     }
     char why[NAME_MAX_LEN + 64u];
-    VerbaLinea line = {why, sizeof(why), 0ULL};
+    VerbaLinea line = {why, EMBED_SIZEOF(why), 0ULL};
     if (args->message_read->ran == REACH_NONE)
     {
         command_line_message_put(&(MessageCfg){.id = "reach.not-command-window-s",
@@ -699,7 +700,7 @@ static void reach_answer(const ReachCtx *args)
 int reach_take(const ReachCfg *args)
 {
     int taken = 0;
-    ReachCommand *command = NULL;
+    ReachCommand *command = EMBED_NULL;
     embed_word stamp = 0u;
     // each command runs in the order of its ticket, and its entry goes back before its thread wakes. That is because
     // the command's stack frame ends when its thread wakes
@@ -718,12 +719,12 @@ int reach_take(const ReachCfg *args)
         // at a time, and thus it refuses a second hold
         if ((command->ran == REACH_HOLD) && !s_interface.held)
         {
-            VerbaLinea id_line = {s_interface.held_id, sizeof(s_interface.held_id), 0ULL};
+            VerbaLinea id_line = {s_interface.held_id, EMBED_SIZEOF(s_interface.held_id), 0ULL};
             mmgr_line_put(&id_line, command->id);
             s_interface.held = mmgr_line_finish(&id_line) != 0ULL;
             EMBED_CALL(reach_answer_text, ReachCtx, .id = command->id,
                        .mark = s_interface.held ? REACH_HELD : REACH_REFUSED,
-                       .text = s_interface.held ? NULL : command_line_message("reach.command-id-too-long"));
+                       .text = s_interface.held ? EMBED_NULL : command_line_message("reach.command-id-too-long"));
         }
         else
         {

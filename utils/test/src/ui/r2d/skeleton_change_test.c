@@ -54,7 +54,7 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
     r2d_skeleton_run_used(&(EachTextLengthCfg){.text = text, .length = text_length(text), .context = &used});
     if (used.read && (run->line != 0u) && (run->pieces.count != 0ULL))
     {
-        VerbaLinea out = mmgr_line_over(s_made, sizeof(s_made));
+        VerbaLinea out = mmgr_line_over(s_made, EMBED_SIZEOF(s_made));
         lines_pieces_put(run, text, &out);
         (void)mmgr_line_finish(&out);
     }
@@ -73,7 +73,7 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
             // each character of these texts has one byte, and a column is thus a count of bytes
             ends[at] = walk + run->ends[at].col;
         }
-        VerbaLinea out = mmgr_line_over(s_made, sizeof(s_made));
+        VerbaLinea out = mmgr_line_over(s_made, EMBED_SIZEOF(s_made));
         // the ends of a run are in the text, the first one before the last
         (void)mmgr_line_put_n(&out, text, (embed_word)(ends[0] - text));
         (void)mmgr_line_put_n(&out, run->cell, run->bytes);
@@ -81,10 +81,10 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
         (void)mmgr_line_finish(&out);
     }
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = run);
-    if (run->cell != NULL)
+    if (run->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(run->cell, g_view_owner);
-        run->cell = NULL;
+        run->cell = EMBED_NULL;
     }
     return run->line;
 }
@@ -92,7 +92,7 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
 // 1 where the text after the last change holds `part`
 static int made_has(const char *part)
 {
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_made, .cap = sizeof(s_made), .other = part,
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_made, .cap = EMBED_SIZEOF(s_made), .other = part,
                       .other_len = text_length(part)) != EMBED_FALSE;
 }
 
@@ -214,11 +214,11 @@ static void numbers_checked(void)
 static void keys_checked(void)
 {
     R2dSkeletonChangeKeys keys = {
-        .count = 2u, .key_word = "color", .picks = {2ULL}, .words = {NULL, "112233ff"}, .line = 4u};
+        .count = 2u, .key_word = "color", .picks = {2ULL}, .words = {EMBED_NULL, "112233ff"}, .line = 4u};
     cli_check((changed(s_bones, r2d_skeleton_change.boned, &keys, &keys.run) == 4u) &&
                   made_has("bone root.arm x 4 color 112233ff\n"),
               "a picked bone takes the key");
-    R2dSkeletonChangeKeys aged = {.count = 3u, .key_word = "color", .picks = {2ULL}, .words = {NULL, "112233ff"}};
+    R2dSkeletonChangeKeys aged = {.count = 3u, .key_word = "color", .picks = {2ULL}, .words = {EMBED_NULL, "112233ff"}};
     cli_check(changed(s_bones, r2d_skeleton_change.boned, &aged, &aged.run) == 0u,
               "a text with another count of bones takes no key");
     R2dSkeletonChangeKeys tint = {.count = 1u, .key_word = "color", .picks = {1ULL}, .words = {"112233ff"}};

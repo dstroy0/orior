@@ -32,5 +32,6 @@ int khw_stale_texts(const char *ruleset, embed_word size, const char *fixed, emb
                     char texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES])
 {
     return khw_forms_composed(ruleset, size, fixed, fixed_size, s_stale_forms,
-                              (unsigned int)(sizeof(s_stale_forms) / sizeof(s_stale_forms[0])), texts, KHW_STALE_TEXTS);
+                              (unsigned int)(EMBED_SIZEOF(s_stale_forms) / EMBED_SIZEOF(s_stale_forms[0])), texts,
+                              KHW_STALE_TEXTS);
 }

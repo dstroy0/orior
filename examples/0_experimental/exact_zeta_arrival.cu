@@ -70,12 +70,12 @@ static int arrival_program_taken(ArrivalProgram *program, unsigned int floors)
     // The program lasts past this call until arrival_program_released. No call below the caller holds that life: the
     // persistent tier
     program->steps =
-        (EngineRecordStep *)platform_cell_taken((unsigned long long)program->room * sizeof(EngineRecordStep),
+        (EngineRecordStep *)platform_cell_taken((unsigned long long)program->room * EMBED_SIZEOF(EngineRecordStep),
                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     program->outputs =
-        (unsigned int *)platform_cell_taken((unsigned long long)program->output_room * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((unsigned long long)program->output_room * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    return (program->steps != NULL) && (program->outputs != NULL);
+    return (program->steps != EMBED_NULL) && (program->outputs != EMBED_NULL);
 }
 
 static void arrival_program_released(ArrivalProgram *program)
@@ -109,7 +109,7 @@ static void arrival_output(ArrivalProgram *program, unsigned int step)
     program->output_count += 1u;
 }
 
-// a cell of `count` elements of `size` bytes, cleared, on the temporary tier, NULL where the pool cannot meet it
+// a cell of `count` elements of `size` bytes, cleared, on the temporary tier, EMBED_NULL where the pool cannot meet it
 static void *arrival_cleared(unsigned long long count, unsigned long long size)
 {
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner,
@@ -195,7 +195,7 @@ static int arrival_position(ArrivalProgram *program, const unsigned int state_bi
                             const unsigned int state_offset[4], unsigned int state_limbs, ArrivalLaid *positioned,
                             EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = positioned, .bytes = sizeof(*positioned), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = positioned, .bytes = EMBED_SIZEOF(*positioned), .val = 0);
     unsigned int field_bits[9];
     unsigned int field_offset[9];
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -211,7 +211,7 @@ static int arrival_position(ArrivalProgram *program, const unsigned int state_bi
     field_bits[8] = 64u;
     field_offset[8] = 0u;
     const KeymathRecordRequest encode = {
-        program->steps,   program->count, field_bits, 9u, 3u, program->outputs, program->output_count, NULL, 0u,
+        program->steps,   program->count, field_bits, 9u, 3u, program->outputs, program->output_count, EMBED_NULL, 0u,
         &positioned->key, error};
     if (keymath_record_encode(&encode) == KEYMATH_ERROR)
     {
@@ -252,9 +252,9 @@ int program_main(int count, char **arguments)
     }
     PlatformFile *in = platform_file_open(arguments[1], "rb");
     long long header[6] = {0, 0, 0, 0, 0, 0};
-    int read = (in != NULL) && (platform_file_read_items(header, sizeof(long long), 6u, in) == 6u) && (header[0] > 0) &&
-               (header[2] > 0) && (header[3] > 0) && (header[4] > 0) && (header[4] <= header[0]) && (header[5] > 0) &&
-               (header[0] % header[5] == 0);
+    int read = (in != EMBED_NULL) && (platform_file_read_items(header, EMBED_SIZEOF(long long), 6u, in) == 6u) &&
+               (header[0] > 0) && (header[2] > 0) && (header[3] > 0) && (header[4] > 0) && (header[4] <= header[0]) &&
+               (header[5] > 0) && (header[0] % header[5] == 0);
     const unsigned long long lanes = read ? (unsigned long long)header[0] : 0ULL;
     const unsigned long long first = read ? (unsigned long long)header[1] : 0ULL;
     const unsigned int sweeps = read ? (unsigned int)header[2] : 0u;
@@ -264,11 +264,11 @@ int program_main(int count, char **arguments)
     // the seeds, a cell of the persistent tier: the program reads its input once and keeps it to its end
     const unsigned long long seed_count = read ? (lanes * 7ULL) : 0ULL;
     long long *const seeds =
-        (long long *)platform_cell_taken(((seed_count != 0ULL) ? seed_count : 1ULL) * sizeof(long long),
+        (long long *)platform_cell_taken(((seed_count != 0ULL) ? seed_count : 1ULL) * EMBED_SIZEOF(long long),
                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    read = read && (seeds != NULL) &&
-           (platform_file_read_items(seeds, sizeof(long long), (embed_word)seed_count, in) == seed_count);
-    if (in != NULL)
+    read = read && (seeds != EMBED_NULL) &&
+           (platform_file_read_items(seeds, EMBED_SIZEOF(long long), (embed_word)seed_count, in) == seed_count);
+    if (in != EMBED_NULL)
     {
         platform_file_close(in);
     }
@@ -295,12 +295,12 @@ int program_main(int count, char **arguments)
     }
     const unsigned int *const outputs = program.outputs;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned int guess_bits[4] = {65u, 65u, 65u, 65u};
     const unsigned int guess_offset[4] = {0u, 65u, 130u, 195u};
     ArrivalLaid probe;
     ArrivalLaid positioned;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &positioned, .bytes = sizeof(positioned), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &positioned, .bytes = EMBED_SIZEOF(positioned), .val = 0);
     int ok = built && !program.full && arrival_position(&program, guess_bits, guess_offset, 9u, &probe, &error);
     sim_check(&job, ok, "keymath imprints the arrival program and the scheduler positions it out");
     unsigned int state_bits[4] = {0u, 0u, 0u, 0u};
@@ -327,9 +327,9 @@ int program_main(int count, char **arguments)
     sim_check(&job, ok, "the state lands where the next sweep reads it");
 
     const unsigned long long declared =
-        (2ULL * lanes * out_limbs + lanes * ARRIVAL_CONSTANT_LIMBS) * sizeof(unsigned int) + (64ULL << 20u);
+        (2ULL * lanes * out_limbs + lanes * ARRIVAL_CONSTANT_LIMBS) * EMBED_SIZEOF(unsigned int) + (64ULL << 20u);
     ok = ok && sim_job_submit(&job, "exact_zeta_arrival", count, arguments, declared);
-    CycleRecord *record = NULL;
+    CycleRecord *record = EMBED_NULL;
     ok = ok && (cycle_record_load(&positioned.layout, &record, &error) != CYCLE_ERROR);
     sim_check(&job, ok, "the arrival program loads onto the device");
 
@@ -339,14 +339,14 @@ int program_main(int count, char **arguments)
     const unsigned long long state_count = ok ? (lanes * out_limbs) : 0ULL;
     const unsigned long long constant_count = ok ? (lanes * ARRIVAL_CONSTANT_LIMBS) : 0ULL;
     const unsigned long long sum_count = (lanes / group) * ARRIVAL_SUM_LIMBS;
-    unsigned int *const state = (unsigned int *)arrival_cleared(state_count, sizeof(unsigned int));
-    unsigned int *const constants = (unsigned int *)arrival_cleared(constant_count, sizeof(unsigned int));
-    unsigned int *const sums = (unsigned int *)arrival_cleared(sum_count, sizeof(unsigned int));
-    unsigned int *const parts = (unsigned int *)arrival_cleared(2ULL * sum_count, sizeof(unsigned int));
-    unsigned int *const host_out = (unsigned int *)arrival_cleared(checked * out_limbs, sizeof(unsigned int));
-    unsigned int *const device_out = (unsigned int *)arrival_cleared(checked * out_limbs, sizeof(unsigned int));
-    ok = ok && (state != NULL) && (constants != NULL) && (sums != NULL) && (parts != NULL) && (host_out != NULL) &&
-         (device_out != NULL);
+    unsigned int *const state = (unsigned int *)arrival_cleared(state_count, EMBED_SIZEOF(unsigned int));
+    unsigned int *const constants = (unsigned int *)arrival_cleared(constant_count, EMBED_SIZEOF(unsigned int));
+    unsigned int *const sums = (unsigned int *)arrival_cleared(sum_count, EMBED_SIZEOF(unsigned int));
+    unsigned int *const parts = (unsigned int *)arrival_cleared(2ULL * sum_count, EMBED_SIZEOF(unsigned int));
+    unsigned int *const host_out = (unsigned int *)arrival_cleared(checked * out_limbs, EMBED_SIZEOF(unsigned int));
+    unsigned int *const device_out = (unsigned int *)arrival_cleared(checked * out_limbs, EMBED_SIZEOF(unsigned int));
+    ok = ok && (state != EMBED_NULL) && (constants != EMBED_NULL) && (sums != EMBED_NULL) && (parts != EMBED_NULL) &&
+         (host_out != EMBED_NULL) && (device_out != EMBED_NULL);
     for (unsigned long long lane = 0ULL; ok && (lane < lanes); lane += 1ULL)
     {
         const long long *const seed = &seeds[(embed_word)(lane * 7ULL)];
@@ -361,23 +361,23 @@ int program_main(int count, char **arguments)
         arrival_put(fixed, 128u, 64u, seed[6]);
         arrival_put(fixed, 192u, 64u, (long long)(lane % group + 1ULL));
     }
-    unsigned int *device_state[2] = {NULL, NULL};
-    unsigned int *device_constants = NULL;
-    unsigned int *device_shared = NULL;
-    const embed_word state_bytes = (embed_word)state_count * sizeof(unsigned int);
+    unsigned int *device_state[2] = {EMBED_NULL, EMBED_NULL};
+    unsigned int *device_constants = EMBED_NULL;
+    unsigned int *device_shared = EMBED_NULL;
+    const embed_word state_bytes = (embed_word)state_count * EMBED_SIZEOF(unsigned int);
     ok = ok &&
          (platform_device_room_taken(state_bytes, platform_place_g_program_owner, 1, (void **)&device_state[0])) &&
          (platform_device_room_taken(state_bytes, platform_place_g_program_owner, 1, (void **)&device_state[1])) &&
-         (platform_device_room_taken(constant_count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(constant_count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_constants)) &&
-         (platform_device_room_taken(ARRIVAL_SHARED_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&device_shared)) &&
+         (platform_device_room_taken(ARRIVAL_SHARED_LIMBS * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                     1, (void **)&device_shared)) &&
          (platform_device_crossed_into(device_state[0], state, state_bytes)) &&
-         (platform_device_crossed_into(device_constants, constants, constant_count * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_constants, constants, constant_count * EMBED_SIZEOF(unsigned int)));
     sim_check(&job, ok, "the seeds and the constants are stored on the device");
 
-    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
-    ok = ok && (out != NULL);
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : EMBED_NULL;
+    ok = ok && (out != EMBED_NULL);
     if (ok)
     {
         mmgr_line_put(platform_file_line(out), "sum_limbs ");
@@ -390,11 +390,11 @@ int program_main(int count, char **arguments)
         unsigned int shared[ARRIVAL_SHARED_LIMBS] = {0u, 0u};
         const unsigned long long n0 = first + (unsigned long long)sweep * floors;
         arrival_put(shared, 0u, 64u, (long long)n0);
-        ok = platform_device_crossed_into(device_shared, shared, sizeof(shared));
+        ok = platform_device_crossed_into(device_shared, shared, EMBED_SIZEOF(shared));
         unsigned int *const from = device_state[sweep % 2u];
         unsigned int *const to = device_state[(sweep + 1u) % 2u];
         const CycleRecordRunRequest run = {
-            record, {from, device_constants, device_shared}, {lanes, lanes, 1ULL}, NULL, lanes, to, &error};
+            record, {from, device_constants, device_shared}, {lanes, lanes, 1ULL}, EMBED_NULL, lanes, to, &error};
         ok = ok && (cycle_record_run(&run) == (long)lanes);
         if (ok && (sweep == 0u))
         {
@@ -402,14 +402,14 @@ int program_main(int count, char **arguments)
             const CycleRecordHostRequest host = {&positioned.layout,
                                                  {state, constants, shared},
                                                  {checked, checked, 1ULL},
-                                                 NULL,
+                                                 EMBED_NULL,
                                                  checked,
                                                  host_out,
                                                  &error};
             same = (cycle_record_run_host(&host) == (long)checked) &&
-                   (platform_device_crossed_out(device_out, to, checked * out_limbs * sizeof(unsigned int))) &&
+                   (platform_device_crossed_out(device_out, to, checked * out_limbs * EMBED_SIZEOF(unsigned int))) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                               .bytes = checked * out_limbs * sizeof(unsigned int)) == 0);
+                               .bytes = checked * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
         }
         for (unsigned int j = 0u; ok && (j < floors); j += 1u)
         {
@@ -417,7 +417,7 @@ int program_main(int count, char **arguments)
                 mmgr_line_decimal(platform_file_line(out), n0 + j, 1u);
             }
             EMBED_CALL(memor.set, MemoriaCfg, .dst = parts,
-                       .bytes = (embed_word)(2ULL * sum_count * sizeof(unsigned int)), .val = 0);
+                       .bytes = (embed_word)(2ULL * sum_count * EMBED_SIZEOF(unsigned int)), .val = 0);
             for (unsigned int part = 0u; ok && (part < 2u); part += 1u)
             {
                 const DeviceRecordStep *const step = &positioned.layout.step_table[outputs[2u * j + part]];
@@ -425,7 +425,7 @@ int program_main(int count, char **arguments)
                     to, lanes, group, out_limbs, step->out_offset, step->out_bits, ARRIVAL_SUM_LIMBS, sums, &error};
                 ok = cycle_record_sum(&sum) != CYCLE_ERROR;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &parts[part * sum_count], .src = sums,
-                           .bytes = (embed_word)(sum_count * sizeof(unsigned int)));
+                           .bytes = (embed_word)(sum_count * EMBED_SIZEOF(unsigned int)));
             }
             for (unsigned long long run = 0ULL; ok && (run < lanes / group); run += 1ULL)
             {
@@ -446,7 +446,7 @@ int program_main(int count, char **arguments)
     }
     sim_check(&job, ok, "every sweep runs on the device and every boundary is summed across its lanes");
     sim_check(&job, same, "the host's records of the first sweep equal the device's word for word");
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         {
             mmgr_line_put(platform_file_line(out), "host ");
@@ -456,7 +456,8 @@ int program_main(int count, char **arguments)
             mmgr_line_put(platform_file_line(out), " out_limbs ");
             mmgr_line_decimal(platform_file_line(out), out_limbs, 1u);
             mmgr_line_put(platform_file_line(out), " compiled ");
-            mmgr_line_decimal_signed(platform_file_line(out), (record != NULL) ? cycle_record_compiled(record) : 0);
+            mmgr_line_decimal_signed(platform_file_line(out),
+                                     (record != EMBED_NULL) ? cycle_record_compiled(record) : 0);
             mmgr_line_put(platform_file_line(out), "\n");
         }
         platform_file_close(out);
@@ -465,7 +466,7 @@ int program_main(int count, char **arguments)
     platform_device_given(device_state[1], platform_place_g_program_owner);
     platform_device_given(device_constants, platform_place_g_program_owner);
     platform_device_given(device_shared, platform_place_g_program_owner);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         cycle_record_release(record);
     }

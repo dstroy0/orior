@@ -54,14 +54,15 @@ EMBED_INLINE unsigned long long system_read(const PosixSystemCtx *args)
 unsigned long long booted_seconds(void)
 {
     static char s_stat[SYSTEM_STAT_MAX];
-    (void)EMBED_CALL(system_read, PosixSystemCtx, .path = "/proc/stat", .out = s_stat, .capacity = sizeof(s_stat));
+    (void)EMBED_CALL(system_read, PosixSystemCtx, .path = "/proc/stat", .out = s_stat,
+                     .capacity = EMBED_SIZEOF(s_stat));
     const char *at = cellul.find(
-        &(CatenaFinitaCfg){.src = s_stat, .cap = sizeof(s_stat), .other = "\nbtime ", .other_cap = POOL_BYTES});
+        &(CatenaFinitaCfg){.src = s_stat, .cap = EMBED_SIZEOF(s_stat), .other = "\nbtime ", .other_cap = POOL_BYTES});
     unsigned long long seconds = 0ULL;
-    seconds = (at != NULL)
-                  ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 7, .at = 0ULL,
-                               .size = cellul.len(&(CatenaFinitaCfg){.src = at + 7, .cap = POOL_BYTES}), .end = NULL)
-                  : 0ULL;
+    seconds = (at != EMBED_NULL) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 7, .at = 0ULL,
+                                              .size = cellul.len(&(CatenaFinitaCfg){.src = at + 7, .cap = POOL_BYTES}),
+                                              .end = EMBED_NULL)
+                                 : 0ULL;
     return seconds;
 }
 
@@ -70,7 +71,7 @@ void command_line_logon_by_name(const CapacityLogonCtx *args)
 {
     char session[64];
     unsigned long long length = EMBED_CALL(system_read, PosixSystemCtx, .path = "/proc/self/sessionid", .out = session,
-                                           .capacity = sizeof(session));
+                                           .capacity = EMBED_SIZEOF(session));
     length =
         EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = session, .at = length, .set = "\n ");
     session[length] = '\0';
@@ -91,7 +92,7 @@ void command_line_logon_by_name(const CapacityLogonCtx *args)
 
 // the folders the system saves its fonts in, for every reader and for the reader alone
 static const SystemFolder s_font_folders[3] = {
-    {NULL, "/usr/share/fonts"}, {NULL, "/usr/local/share/fonts"}, {"HOME", "/.local/share/fonts"}};
+    {EMBED_NULL, "/usr/share/fonts"}, {EMBED_NULL, "/usr/local/share/fonts"}, {"HOME", "/.local/share/fonts"}};
 
 // Linux's facts, its .NET name by the processor that the build targets
 #if defined(__aarch64__)

@@ -9,7 +9,7 @@ void skeleton_edit_store_matched(const SkeletonEditCfg *args)
     const int same = store->held && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->animation,
                                                .other = args->state->play->span.name, .cap = REDDO2D_CHAIN_BYTES);
     EMBED_CALL(r2d_skeleton_graph_store.matched, R2dSkeletonGraphStoreCfg, .rows = args->owns->graph->graph,
-               .rows_count = args->owns->graph->graph_rows, .curves_read = same ? &store->curves : NULL);
+               .rows_count = args->owns->graph->graph_rows, .curves_read = same ? &store->curves : EMBED_NULL);
 }
 
 void skeleton_edit_field_closed_called(const SkeletonEditCfg *args)

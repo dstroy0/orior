@@ -154,8 +154,8 @@ int cli_notebook_model_row(const CliNotebookCellsRowCfg *args);
 int cli_notebook_model_block(const CliNotebookCellsRowCfg *args);
 int cli_notebook_model_text_key(const CliNotebookCellsRowCfg *args);
 // `count` rows of the notebook under `key` laid out from its top row into a frame in one cell, through `frame_out`.
-// The rows the work shows go on record for the scroll. Returns 1, or 0 with NULL where no notebook is open under the
-// key or the cells cannot meet it. Then the frame through `frame_out` released, NULL after
+// The rows the work shows go on record for the scroll. Returns 1, or 0 with EMBED_NULL where no notebook is open under
+// the key or the cells cannot meet it. Then the frame through `frame_out` released, EMBED_NULL after
 int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args);
 void cli_notebook_model_frame_release(const CliNotebookCellsFrameCfg *args);
 // The top row moved by a wheel's `rows`, down positive. Then the top moved to the row at `permille` of the notebook's

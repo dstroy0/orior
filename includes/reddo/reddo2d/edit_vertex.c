@@ -39,15 +39,16 @@ void edit_vertices_emptied(Reddo2dEditVertices *to, const Reddo2dEditVertices *f
     to->numbers = 0u;
     to->weights = 0u;
     to->binds = from->binds;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind_bone, .src = from->bind_bone, .bytes = sizeof(to->bind_bone));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind, .src = from->bind, .bytes = sizeof(to->bind));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind_bone, .src = from->bind_bone,
+               .bytes = EMBED_SIZEOF(to->bind_bone));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind, .src = from->bind, .bytes = EMBED_SIZEOF(to->bind));
 }
 
 void edit_binds_taken(Reddo2dEditVertices *set, const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
 {
     set->binds = attachment->binds;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->bind, .src = &skeleton->numbers[attachment->first_bind],
-               .bytes = (embed_word)attachment->binds * REDDO2D_BIND_NUMBERS * sizeof(float));
+               .bytes = (embed_word)attachment->binds * REDDO2D_BIND_NUMBERS * EMBED_SIZEOF(float));
     for (unsigned int at = 0u; at < attachment->binds; at += 1u)
     {
         set->bind_bone[at] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_bind_link + at]);
@@ -65,9 +66,9 @@ int edit_vertex_put(Reddo2dEditVertices *to, const Reddo2dEditVertices *from, un
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &to->number[to->numbers], .src = &from->number[number],
-               .bytes = size * sizeof(float));
+               .bytes = size * EMBED_SIZEOF(float));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &to->bone[to->weights], .src = &from->bone[weight],
-               .bytes = bones * sizeof(unsigned int));
+               .bytes = bones * EMBED_SIZEOF(unsigned int));
     to->world[2u * to->vertices] = from->world[2u * vertex];
     to->world[(2u * to->vertices) + 1u] = from->world[(2u * vertex) + 1u];
     to->vertices += 1u;
@@ -134,7 +135,7 @@ int edit_vertices_read(const Reddo2dSkeleton *skeleton, unsigned int at, Reddo2d
     set->constant = (attachment->value[REDDO2D_ATTACHMENT_CONSTANT_SPEED] != 0.0) ? 1u : 0u;
     set->lengths = (attachment->lengths != 0u) ? 1u : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->number, .src = &skeleton->numbers[attachment->first_number],
-               .bytes = attachment->numbers * sizeof(float));
+               .bytes = attachment->numbers * EMBED_SIZEOF(float));
     for (unsigned int weight = 0u; weight < attachment->links; weight += 1u)
     {
         set->bone[weight] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_link + weight]);
@@ -176,7 +177,7 @@ void reddo2d_edit_vertices_deformed(const Reddo2dEditCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const float *const setup = &skeleton->numbers[skeleton->attachments[set->attachment].first_number];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->picks_out, .val = 0,
-               .bytes = REDDO2D_EDIT_VERTEX_WORDS * sizeof(unsigned long long));
+               .bytes = REDDO2D_EDIT_VERTEX_WORDS * EMBED_SIZEOF(unsigned long long));
     unsigned int number = 0u;
     for (unsigned int vertex = 0u; vertex < set->vertices; vertex += 1u)
     {
@@ -217,10 +218,11 @@ unsigned int reddo2d_edit_vertex_found(const Reddo2dEditCfg *args)
 int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args)
 {
     Reddo2dEditVertexDrag *const drag = args->vertex_drag;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drag->picks, .src = args->vertex_picks, .bytes = sizeof(drag->picks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drag->picks, .src = args->vertex_picks,
+               .bytes = EMBED_SIZEOF(drag->picks));
     drag->from_x = args->x;
     drag->from_y = args->y;
-    const int given = args->places_read != NULL;
+    const int given = args->places_read != EMBED_NULL;
     drag->origin_given = given ? 1u : 0u;
     drag->origin[0] = given ? args->places_read[0] : 0.0f;
     drag->origin[1] = given ? args->places_read[1] : 0.0f;
@@ -311,7 +313,7 @@ void edit_vertices_placed(const Reddo2dEditCfg *args, const float *places)
 {
     Reddo2dEditVertices *const set = args->vertices_out;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set, .src = &args->vertex_drag_read->press,
-               .bytes = sizeof(Reddo2dEditVertices));
+               .bytes = EMBED_SIZEOF(Reddo2dEditVertices));
     edit_vertices_put_at(set, args->pose_read, places);
 }
 
@@ -337,7 +339,7 @@ void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args)
     const float move_y = args->y - drag->from_y;
     float places[2u * REDDO2D_EDIT_VERTICES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = press->world,
-               .bytes = 2u * press->vertices * sizeof(float));
+               .bytes = 2u * press->vertices * EMBED_SIZEOF(float));
     if (press->type == REDDO2D_ATTACHMENT_PATH)
     {
         edit_vertex_path_moved(drag, move_x, move_y, args->keep, places);

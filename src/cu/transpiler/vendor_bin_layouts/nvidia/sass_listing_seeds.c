@@ -64,29 +64,29 @@ unsigned long long program_pool_bytes(int count, char **words)
 // operand
 static int seed_text_read(const char *line_from, const char *word, char *operation, SeedOperands *operands)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = sizeof(*operands), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = EMBED_SIZEOF(*operands), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = SEED_OPERATION, .val = 0);
     const embed_word region = (embed_word)(word - line_from);
     const char *const newline =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line_from, .cap = region, .byte = '\n');
-    const char *const line = (newline != NULL) ? (newline + 1) : line_from;
+    const char *const line = (newline != EMBED_NULL) ? (newline + 1) : line_from;
     const char *const address_end =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = (embed_word)(word - line), .other = "*/",
                    .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (address_end == NULL)
+    if (address_end == EMBED_NULL)
     {
         return 1;
     }
     const char *const from = address_end + 2;
     const char *const to =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = from, .cap = (embed_word)(word - from), .byte = ';');
-    if (to == NULL)
+    if (to == EMBED_NULL)
     {
         return 1;
     }
     char text[SEED_TEXT];
     const embed_word length = (embed_word)(to - from);
-    if (length >= sizeof(text))
+    if (length >= EMBED_SIZEOF(text))
     {
         return 0;
     }
@@ -99,8 +99,8 @@ static int seed_text_read(const char *line_from, const char *word, char *operati
 
 // The instructions of the listing `text`, `size` bytes, each a pair of words, the low word first. A word is 0x and 16
 // hex digits in a block comment, and the call steps over any other mark. The return is their count. Where `seed` is not
-// NULL, the call also writes each into `seed`. A seed holds its key, its modifiers where `modifiers` is 1, its place,
-// and the memory operand of its text. `*long_texts` counts the texts past SEED_TEXT bytes, which give no operand
+// EMBED_NULL, the call also writes each into `seed`. A seed holds its key, its modifiers where `modifiers` is 1, its
+// place, and the memory operand of its text. `*long_texts` counts the texts past SEED_TEXT bytes, which give no operand
 static unsigned int seed_instructions_walked(const unsigned char *text, unsigned long long size, int modifiers,
                                              Seed *seed, unsigned int *long_texts)
 {
@@ -111,9 +111,9 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
     unsigned int held = 0u;
     unsigned int count = 0u;
     SeedOperands operands;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &operands, .bytes = sizeof(operands), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &operands, .bytes = EMBED_SIZEOF(operands), .val = 0);
     char operation[SEED_OPERATION];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = sizeof(operation), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = EMBED_SIZEOF(operation), .val = 0);
     *long_texts = 0u;
     while (at < end)
     {
@@ -122,23 +122,23 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (embed_word)(end - at), .other = SEED_WORD_MARK,
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         // a mark with no room after it for its digits and its end holds no word
-        if ((found == NULL) ||
+        if ((found == EMBED_NULL) ||
             ((embed_word)(end - found) < (SEED_WORD_MARK_BYTES + SEED_WORD_DIGITS + SEED_WORD_END_BYTES)))
         {
             break;
         }
         at = found + SEED_WORD_MARK_BYTES;
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const unsigned long long value =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &stop, .base = 16);
-        if ((stop == NULL) || ((embed_word)(stop - at) != SEED_WORD_DIGITS) ||
+        if ((stop == EMBED_NULL) || ((embed_word)(stop - at) != SEED_WORD_DIGITS) ||
             !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = stop, .cap = SEED_WORD_END_BYTES, .other = SEED_WORD_END,
                         .ci = EMBED_FALSE))
         {
             continue;
         }
         // the text of an instruction is on the line of its low word
-        if ((seed != NULL) && (held == 0u) && !seed_text_read(line_from, found, operation, &operands))
+        if ((seed != EMBED_NULL) && (held == 0u) && !seed_text_read(line_from, found, operation, &operands))
         {
             *long_texts += 1u;
         }
@@ -146,10 +146,10 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
         held += 1u;
         if (held == 2u)
         {
-            if (seed != NULL)
+            if (seed != EMBED_NULL)
             {
                 const unsigned long long width = SEED_MODIFIER_LAST - SEED_MODIFIER_FIRST + 1u;
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = &seed[count], .bytes = sizeof(seed[count]), .val = 0);
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &seed[count], .bytes = EMBED_SIZEOF(seed[count]), .val = 0);
                 seed[count].key = words[0] & ((1ULL << SEED_KEY_BITS) - 1ULL);
                 seed[count].modifiers =
                     modifiers ? ((words[1] >> SEED_MODIFIER_FIRST) & ((1ULL << width) - 1ULL)) : 0ULL;
@@ -199,13 +199,13 @@ static int seed_sorted(Seed *seed, unsigned int count, int (*order)(const void *
     {
         return 1;
     }
-    Seed *const spare =
-        (Seed *)platform_cell_cleared(count, sizeof(Seed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+    Seed *const spare = (Seed *)platform_cell_cleared(count, EMBED_SIZEOF(Seed), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY);
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = seed, .bytes = sizeof(Seed), .scratch = spare, .count = count,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = seed, .bytes = EMBED_SIZEOF(Seed), .scratch = spare, .count = count,
                      .order = order);
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;
@@ -276,7 +276,7 @@ static void seed_listing_line_written(const Seed *one)
 // return is 1, or 0 where the listing did not read or the pool cannot meet the seeds
 static int seed_listing_written(const char *path, int modifiers)
 {
-    const unsigned char *text = NULL;
+    const unsigned char *text = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!qry_member_file_blob(path, &text, &size))
     {
@@ -284,10 +284,10 @@ static int seed_listing_written(const char *path, int modifiers)
         return 0;
     }
     unsigned int long_texts = 0u;
-    const unsigned int count = seed_instructions_walked(text, size, modifiers, NULL, &long_texts);
-    Seed *const seed = (Seed *)platform_cell_cleared((count != 0u) ? count : 1u, sizeof(Seed),
+    const unsigned int count = seed_instructions_walked(text, size, modifiers, EMBED_NULL, &long_texts);
+    Seed *const seed = (Seed *)platform_cell_cleared((count != 0u) ? count : 1u, EMBED_SIZEOF(Seed),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (seed == NULL)
+    if (seed == EMBED_NULL)
     {
         seed_said("no memory for the seeds", "", "");
         return 0;
@@ -343,9 +343,10 @@ static int seed_listing_written(const char *path, int modifiers)
 // is 1, or 0 where the set did not read or gives no seed
 static int seed_table_written(const char *path)
 {
-    const unsigned char *text = NULL;
+    const unsigned char *text = EMBED_NULL;
     unsigned long long size = 0ULL;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet set = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                     EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
     // a file that the process holds in one cell has a size that an embed_word counts
     if (!qry_member_file_blob(path, &text, &size) || !tables_set_read(&set, text, (embed_word)size) ||
         (set.count == 0u))
@@ -383,7 +384,7 @@ static int seed_table_written(const char *path)
 int program_main(int count, char **word)
 {
     int modifiers = 0;
-    const char *table = NULL;
+    const char *table = EMBED_NULL;
     int known = (count >= 2);
     // the words after the listing: `--modifiers`, and `--table` with the path after it
     int at = 2;
@@ -420,5 +421,5 @@ int program_main(int count, char **word)
     {
         return 1;
     }
-    return ((table == NULL) || seed_table_written(table)) ? 0 : 1;
+    return ((table == EMBED_NULL) || seed_table_written(table)) ? 0 : 1;
 }

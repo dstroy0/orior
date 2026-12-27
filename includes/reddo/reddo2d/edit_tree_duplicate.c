@@ -78,11 +78,11 @@ static int copy_vacant(const TreeCopies *copies, const char *name)
     }
     for (unsigned int at = 0u; vacant && (at < skeleton->count.events); at += 1u)
     {
-        vacant = (names->event[at] == NULL) || !tree_names_same(names->event[at], name);
+        vacant = (names->event[at] == EMBED_NULL) || !tree_names_same(names->event[at], name);
     }
     for (unsigned int at = 0u; vacant && (at < skeleton->count.animations); at += 1u)
     {
-        vacant = (names->animation[at] == NULL) || !tree_names_same(names->animation[at], name);
+        vacant = (names->animation[at] == EMBED_NULL) || !tree_names_same(names->animation[at], name);
     }
     return vacant;
 }
@@ -97,7 +97,7 @@ static int copy_attachment_vacant(const TreeNames *names, unsigned int slot, con
         const int here = skeleton->attachments[at].slot == slot;
         const char *const given = names->attachment[at];
         vacant = !here || (!tree_names_same(skeleton->attachments[at].name, name) &&
-                           ((given == NULL) || !tree_names_same(given, name)));
+                           ((given == EMBED_NULL) || !tree_names_same(given, name)));
     }
     return vacant;
 }
@@ -109,12 +109,12 @@ static int copy_named(const TreeCopies *copies, const char *source, embed_word f
 {
     const Reddo2dSkeletonCounts *const count = &copies->names->args->skeleton_read->count;
     const char *const folder = copies->names->args->folder_read;
-    if ((slot == REDDO2D_NONE) && (folder != NULL) &&
+    if ((slot == REDDO2D_NONE) && (folder != EMBED_NULL) &&
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = source + front, .other = folder, .cap = REDDO2D_CHAIN_BYTES))
     {
         // The copy keeps its name in the new folder. `made` can be a row of the names that the look for the name reads
         char whole[REDDO2D_CHAIN_BYTES];
-        VerbaLinea line = mmgr_line_over(whole, sizeof(whole));
+        VerbaLinea line = mmgr_line_over(whole, EMBED_SIZEOF(whole));
         mmgr_line_put_n(&line, source, front);
         mmgr_line_put(&line, copies->names->args->folder_made);
         mmgr_line_put(&line, source + front + tree_names_length(folder));
@@ -123,7 +123,7 @@ static int copy_named(const TreeCopies *copies, const char *source, embed_word f
         return free;
     }
     char stem[REDDO2D_CHAIN_BYTES];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = stem, .src = source, .cap = sizeof(stem));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = stem, .src = source, .cap = EMBED_SIZEOF(stem));
     copy_stem(stem, front);
     // each name of the file and each copy takes at most one of the names that the walk tries
     const unsigned int things =
@@ -135,7 +135,7 @@ static int copy_named(const TreeCopies *copies, const char *source, embed_word f
     int fits = 1;
     for (unsigned int number = 2u; fits && !vacant && (number <= ((2u * things) + 2u)); number += 1u)
     {
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&line, stem);
         mmgr_line_decimal(&line, number, 1u);
         fits = mmgr_line_finish(&line) != EMBED_FALSE;
@@ -319,14 +319,14 @@ static int copy_attachment_named(TreeCopies *copies, unsigned int at, int whole,
     {
         return 1;
     }
-    const char *given = NULL;
+    const char *given = EMBED_NULL;
     for (unsigned int other = 0u; other < skeleton->count.attachments; other += 1u)
     {
         const Reddo2dAttachment *const has = &skeleton->attachments[other];
         const int same = (has->slot == one->slot) && tree_names_same(has->name, one->name);
-        given = (same && (names->attachment[other] != NULL)) ? names->attachment[other] : given;
+        given = (same && (names->attachment[other] != EMBED_NULL)) ? names->attachment[other] : given;
     }
-    if (given != NULL)
+    if (given != EMBED_NULL)
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made, .src = given, .cap = REDDO2D_CHAIN_BYTES);
     }
@@ -372,13 +372,14 @@ static int copy_nodes_named(TreeCopies *copies)
             break;
         case REDDO2D_SKELETON_EVENT:
             // a node that comes twice takes one copy
-            fits = (names->event[at] != NULL) || copy_named(copies, skeleton->events[at].name, 0u, REDDO2D_NONE, made);
-            names->event[at] = (names->event[at] != NULL) ? names->event[at] : made;
+            fits = (names->event[at] != EMBED_NULL) ||
+                   copy_named(copies, skeleton->events[at].name, 0u, REDDO2D_NONE, made);
+            names->event[at] = (names->event[at] != EMBED_NULL) ? names->event[at] : made;
             continue;
         case REDDO2D_SKELETON_ANIMATION:
-            fits = (names->animation[at] != NULL) ||
+            fits = (names->animation[at] != EMBED_NULL) ||
                    copy_named(copies, skeleton->animations[at].name, 0u, REDDO2D_NONE, made);
-            names->animation[at] = (names->animation[at] != NULL) ? names->animation[at] : made;
+            names->animation[at] = (names->animation[at] != EMBED_NULL) ? names->animation[at] : made;
             continue;
         default:
             fits = copy_attachment_named(copies, at, kind == REDDO2D_NODE_PLACEHOLDER, made);
@@ -396,8 +397,8 @@ static int copy_order_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-// The statements of the draw order of each animation into `order`, or their count alone where `order` is NULL. The keys
-// of an animation go by their timeline and then by their time, and thus those of one time stand together
+// The statements of the draw order of each animation into `order`, or their count alone where `order` is EMBED_NULL.
+// The keys of an animation go by their timeline and then by their time, and thus those of one time stand together
 static unsigned int copy_orders_put(const Reddo2dSkeleton *skeleton, CopyOrder *order)
 {
     unsigned int count = 0u;
@@ -419,7 +420,7 @@ static unsigned int copy_orders_put(const Reddo2dSkeleton *skeleton, CopyOrder *
             }
             for (unsigned int one = at; ordered && (one < next); one += 1u)
             {
-                if (order != NULL)
+                if (order != EMBED_NULL)
                 {
                     const unsigned int line = skeleton->keys[one].line;
                     order[count] = (CopyOrder){line, at, next, (line == first) ? 1u : 0u};
@@ -432,7 +433,7 @@ static unsigned int copy_orders_put(const Reddo2dSkeleton *skeleton, CopyOrder *
     return count;
 }
 
-// the statement of the draw order at the line `line`, from a binary search, or NULL where the line has none
+// the statement of the draw order at the line `line`, from a binary search, or EMBED_NULL where the line has none
 static const CopyOrder *copy_order_found(const TreeCopies *copies, unsigned int line)
 {
     unsigned int low = 0u;
@@ -444,7 +445,7 @@ static const CopyOrder *copy_order_found(const TreeCopies *copies, unsigned int 
         low = below ? (middle + 1u) : low;
         high = below ? high : middle;
     }
-    return ((low < copies->orders) && (copies->order[low].line == line)) ? &copies->order[low] : NULL;
+    return ((low < copies->orders) && (copies->order[low].line == line)) ? &copies->order[low] : EMBED_NULL;
 }
 
 // The key of the draw order of `entry` onto `out`, with the copy of each `slot` right over its source. The slots and
@@ -590,7 +591,7 @@ static void copy_folder_put(TreeCopies *copies, StatementLine line, unsigned int
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
     const int split = statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ;
-    const int apart = names->args->folder_read != NULL;
+    const int apart = names->args->folder_read != EMBED_NULL;
     // the first word is that of the key
     if (!split || (names->line.count == 0u) || (apart && ((names->line.count + 1u) != count)))
     {
@@ -643,9 +644,9 @@ static void copy_walked(TreeCopies *copies, unsigned int at, unsigned int to, un
         const StatementLine line = statement_line(args->text, args->length, at);
         const unsigned int next = edit_text_next(&names->edit, &line);
         const int said = (line.length != 0u) && (line.text[0] != ';');
-        const CopyOrder *const order = animated ? copy_order_found(copies, number) : NULL;
+        const CopyOrder *const order = animated ? copy_order_found(copies, number) : EMBED_NULL;
         tree_names_taken(names, line, number, animated);
-        if (order != NULL)
+        if (order != EMBED_NULL)
         {
             tree_names_opened(names, at, number, next, number + 1u);
             if (order->first != 0u)
@@ -695,19 +696,20 @@ static int copy_orders_taken(TreeCopies *copies)
     {
         slots += copies->slot[at];
     }
-    const unsigned int count = (slots != 0u) ? copy_orders_put(skeleton, NULL) : 0u;
+    const unsigned int count = (slots != 0u) ? copy_orders_put(skeleton, EMBED_NULL) : 0u;
     if (((skeleton->count.slots + slots) > REDDO2D_SLOTS) || (count == 0u))
     {
         return (skeleton->count.slots + slots) <= REDDO2D_SLOTS;
     }
-    copies->order =
-        (CopyOrder *)g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CopyOrder), args->owner);
-    if (copies->order == NULL)
+    copies->order = (CopyOrder *)g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)count * EMBED_SIZEOF(CopyOrder), args->owner);
+    if (copies->order == EMBED_NULL)
     {
         return 0;
     }
     copies->orders = copy_orders_put(skeleton, copies->order);
-    return statement_sorted(copies->order, count, sizeof(CopyOrder), copy_order_order, args->owner) != REDDO2D_NONE;
+    return statement_sorted(copies->order, count, EMBED_SIZEOF(CopyOrder), copy_order_order, args->owner) !=
+           REDDO2D_NONE;
 }
 
 // 1 where the key `key` can take a copy, or where it is of the draw order and a `slot` takes one
@@ -747,19 +749,19 @@ static void copy_span_walked(void *context, TreeSpan span, int animated)
 int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         return 0;
     }
     names->keeps = 1;
     TreeCopies copies;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &copies, .val = 0, .bytes = sizeof(copies));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &copies, .val = 0, .bytes = EMBED_SIZEOF(copies));
     copies.names = names;
     int made =
         copy_marked(&copies) && copy_nodes_named(&copies) && copy_orders_taken(&copies) && tree_names_read(names, 1) &&
         tree_names_walked(&(TreeNamesWalk){
             .names = names, .context = &copies, .keyed = copy_key_taken, .walked = copy_span_walked, .copies = 1});
-    if (copies.order != NULL)
+    if (copies.order != EMBED_NULL)
     {
         g_platform_guard->buf_release(copies.order, args->owner);
     }

@@ -16,7 +16,7 @@ static void split_most_found(const void *call, const Reddo2dSkeleton *skeleton, 
 
 void skeleton_make_split_most(const SkeletonMakeCfg *own)
 {
-    BoneSplitRead read = {.use = NULL};
+    BoneSplitRead read = {.use = EMBED_NULL};
     own->owns->split->most = 0u;
     skeleton_text_used(&(SkeletonTextCfg){.key = own->state->editor->key,
                                           .use = skeleton_text_use,
@@ -38,7 +38,7 @@ static void split_made(const void *call, const Reddo2dSkeleton *skeleton, void *
     }
     Reddo2dPose *const pose =
         skeleton_work_pose_made(&(SkeletonWorkCfg){.state = own->state, .owns = own->owns, .skeleton = skeleton});
-    if (pose != NULL)
+    if (pose != EMBED_NULL)
     {
         EMBED_CALL(r2d_skeleton_bone_change.split, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton,
                    .run = &read->run, .pose = pose,
@@ -56,7 +56,7 @@ unsigned int skeleton_make_split_put(const SkeletonMakeCfg *own, const R2dSkelet
     {
         return 0u;
     }
-    BoneSplitRead read = {.use = NULL};
+    BoneSplitRead read = {.use = EMBED_NULL};
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = skeleton_text_use,
                                           .context = &(SkeletonTextUse){split_made, own, &read},
@@ -99,7 +99,7 @@ static int mesh_edge_drawn(const void *call, const Reddo2dEditCfg *args)
     }
     // two vertices that follow each other on the hull have their edge already, and the vertex stays
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = own->owns->mesh_step,
-               .bytes = sizeof(Reddo2dEditMesh));
+               .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     return 1;
 }
 
@@ -125,8 +125,8 @@ void skeleton_make_mesh_released(const SkeletonMakeCfg *own)
         const int made =
             skeleton_act_mesh_changed(&(SkeletonActCfg){.state = own->state,
                                                         .owns = own->owns,
-                                                        .change_out = joins ? reddo2d_edit_mesh.edge_made : NULL,
-                                                        .changed_out = joins ? NULL : mesh_edge_drawn,
+                                                        .change_out = joins ? reddo2d_edit_mesh.edge_made : EMBED_NULL,
+                                                        .changed_out = joins ? EMBED_NULL : mesh_edge_drawn,
                                                         .call = own,
                                                         .args_read = &edits,
                                                         .drag = written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
@@ -137,6 +137,6 @@ void skeleton_make_mesh_released(const SkeletonMakeCfg *own)
     if (written)
     {
         // the rows after the mesh take their new lines
-        job_ring_run(own->state->jobs->ring, own->state->jobs->tree_read, NULL);
+        job_ring_run(own->state->jobs->ring, own->state->jobs->tree_read, EMBED_NULL);
     }
 }

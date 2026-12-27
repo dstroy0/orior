@@ -37,9 +37,9 @@ extern "C"
         unsigned long long record_capacity;
     } BloscParseRequest;
 
-    // The record of the chunk into `record`, or its count of bytes alone where `record` is NULL. The blocks of a coded
-    // chunk must lie over the chunk past their starts with no gap. The record's bytes, or ENGINE_BYTES_ERROR for a
-    // chunk of another codec or one that does not decode
+    // The record of the chunk into `record`, or its count of bytes alone where `record` is EMBED_NULL. The blocks of a
+    // coded chunk must lie over the chunk past their starts with no gap. The record's bytes, or ENGINE_BYTES_ERROR for
+    // a chunk of another codec or one that does not decode
     long long blosc_parse(const BloscParseRequest *request);
 
     typedef struct

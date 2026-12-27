@@ -59,7 +59,7 @@ void rank_error_line(SimResults *results, const char *what, const EngineError *e
 // first
 static int rank_leaf_read(const char *path, unsigned int group, long long leaf, CasmiParquetColumn *column)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = sizeof(*column), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = EMBED_SIZEOF(*column), .val = 0);
     // the leaf is below CASMI_PARQUET_LEAVES_MAX
     const CasmiParquetColumnRead read = {path, &s_footer, group, (unsigned int)leaf, column};
     int ok = casmi_parquet_column_bound(&read) >= 0LL;
@@ -68,24 +68,25 @@ static int rank_leaf_read(const char *path, unsigned int group, long long leaf, 
     column->row_start =
         ok ? (unsigned long long *)platform_cell_taken((embed_word)(column->row_start_room * 8ULL) + 8u,
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     column->value_bytes =
         ok ? (unsigned char *)platform_cell_taken((embed_word)column->value_bytes_room + 8u,
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     column->value_offset =
         ok ? (unsigned long long *)platform_cell_taken((embed_word)(column->value_offset_room * 8ULL) + 8u,
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     column->value_length =
         ok ? (unsigned long long *)platform_cell_taken((embed_word)(column->value_offset_room * 8ULL) + 8u,
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-           : NULL;
+           : EMBED_NULL;
     column->scratch = ok ? (unsigned char *)platform_cell_taken((embed_word)column->scratch_room + 8u,
                                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                         : NULL;
-    const int taken = ok && (column->row_start != NULL) && (column->value_bytes != NULL) &&
-                      (column->value_offset != NULL) && (column->value_length != NULL) && (column->scratch != NULL);
+                         : EMBED_NULL;
+    const int taken = ok && (column->row_start != EMBED_NULL) && (column->value_bytes != EMBED_NULL) &&
+                      (column->value_offset != EMBED_NULL) && (column->value_length != EMBED_NULL) &&
+                      (column->scratch != EMBED_NULL);
     s_load_reason = (ok && !taken) ? "the pool refused a cell of the leaf" : s_load_reason;
     ok = taken && (casmi_parquet_column_read(&read) >= 0LL);
     s_load_reason = (taken && !ok) ? "the leaf did not decode" : s_load_reason;
@@ -103,7 +104,7 @@ static void rank_leaf_release(CasmiParquetColumn *column)
     platform_cell_released(column->value_offset, platform_place_g_program_owner);
     platform_cell_released(column->value_bytes, platform_place_g_program_owner);
     platform_cell_released(column->row_start, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = sizeof(*column), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = EMBED_SIZEOF(*column), .val = 0);
 }
 
 // ---- the ranker's cells ----
@@ -115,7 +116,7 @@ void *rank_cell(unsigned long long count, unsigned long long size, int ephemeral
 {
     void *const cell =
         platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, ephemeral);
-    s_rank_refused += (cell == NULL) ? 1u : 0u;
+    s_rank_refused += (cell == EMBED_NULL) ? 1u : 0u;
     return cell;
 }
 
@@ -217,12 +218,12 @@ static long long rank_leaf_of(const char *leaf_path, CasmiParquetPhysical physic
 static CasmiParquetColumn rank_leaf_bound(const char *path, unsigned int group, long long leaf)
 {
     CasmiParquetColumn column;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = sizeof(column), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = EMBED_SIZEOF(column), .val = 0);
     // the leaf is below CASMI_PARQUET_LEAVES_MAX
     const CasmiParquetColumnRead read = {path, &s_footer, group, (unsigned int)leaf, &column};
     if (casmi_parquet_column_bound(&read) < 0LL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = sizeof(column), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = EMBED_SIZEOF(column), .val = 0);
     }
     return column;
 }
@@ -245,7 +246,7 @@ static int rank_set_bounded(SimResults *results, const char *const *paths, unsig
 {
     static const char *const s_double_path[RANK_DOUBLES] = {RANK_PRECURSOR_PATH, RANK_MZ_PATH, RANK_INTENSITY_PATH,
                                                             RANK_ENERGY_PATH, RANK_ERROR_PATH};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bounds, .bytes = sizeof(*bounds), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bounds, .bytes = EMBED_SIZEOF(*bounds), .val = 0);
     for (unsigned int file = 0u; file < files; file += 1u)
     {
         if (!rank_footer_read(results, paths[file]))
@@ -329,7 +330,7 @@ static int rank_text_load(const char *path, unsigned int group, unsigned int tex
     if (leaf < 0LL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &out->text[text][first],
-                   .bytes = (embed_word)(rows * sizeof(unsigned int)), .val = 0xFF);
+                   .bytes = (embed_word)(rows * EMBED_SIZEOF(unsigned int)), .val = 0xFF);
         return 1;
     }
     CasmiParquetColumn column;
@@ -380,13 +381,13 @@ static int rank_strings_settled(RankLoad *load, unsigned int text, RankSet *out)
     RankEntry *const entries = load->entries[text];
     const unsigned long long count = load->entry_count[text];
     RankStrings *const strings = &out->strings[text];
-    RankEntry *const entry_room = (RankEntry *)rank_cell(count, sizeof(RankEntry), 1);
-    if (entry_room == NULL)
+    RankEntry *const entry_room = (RankEntry *)rank_cell(count, EMBED_SIZEOF(RankEntry), 1);
+    if (entry_room == EMBED_NULL)
     {
         return 0;
     }
     s_settled_bytes = load->bytes[text];
-    EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = sizeof(RankEntry), .scratch = entry_room,
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = EMBED_SIZEOF(RankEntry), .scratch = entry_room,
                .count = count, .order = rank_entry_order);
     rank_cell_released(entry_room);
     unsigned long long runs = 0ULL;
@@ -394,9 +395,9 @@ static int rank_strings_settled(RankLoad *load, unsigned int text, RankSet *out)
     {
         runs += ((at == 0ULL) || (rank_entry_order(&entries[at - 1ULL], &entries[at]) != 0)) ? 1ULL : 0ULL;
     }
-    RankRun *const run = (RankRun *)rank_cell(runs, sizeof(RankRun), 1);
-    RankRun *const run_room = (RankRun *)rank_cell(runs, sizeof(RankRun), 1);
-    if ((run == NULL) || (run_room == NULL))
+    RankRun *const run = (RankRun *)rank_cell(runs, EMBED_SIZEOF(RankRun), 1);
+    RankRun *const run_room = (RankRun *)rank_cell(runs, EMBED_SIZEOF(RankRun), 1);
+    if ((run == EMBED_NULL) || (run_room == EMBED_NULL))
     {
         rank_cell_released(run_room);
         rank_cell_released(run);
@@ -416,13 +417,14 @@ static int rank_strings_settled(RankLoad *load, unsigned int text, RankSet *out)
         }
         run[made - 1ULL].count += 1ULL;
     }
-    EMBED_CALL(memor.sort, MemoriaCfg, .dst = run, .bytes = sizeof(RankRun), .scratch = run_room, .count = runs,
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = run, .bytes = EMBED_SIZEOF(RankRun), .scratch = run_room, .count = runs,
                .order = rank_run_order);
     rank_cell_released(run_room);
     strings->bytes = (char *)rank_cell(bytes, 1u, 0);
-    strings->offset = (unsigned long long *)rank_cell(runs + 1ULL, sizeof(unsigned long long), 0);
-    strings->order = (unsigned int *)rank_cell(runs, sizeof(unsigned int), 0);
-    const int taken = (strings->bytes != NULL) && (strings->offset != NULL) && (strings->order != NULL);
+    strings->offset = (unsigned long long *)rank_cell(runs + 1ULL, EMBED_SIZEOF(unsigned long long), 0);
+    strings->order = (unsigned int *)rank_cell(runs, EMBED_SIZEOF(unsigned int), 0);
+    const int taken =
+        (strings->bytes != EMBED_NULL) && (strings->offset != EMBED_NULL) && (strings->order != EMBED_NULL);
     unsigned long long at_byte = 0ULL;
     for (unsigned long long id = 0ULL; taken && (id < runs); id += 1ULL)
     {
@@ -553,18 +555,19 @@ int rank_set_load(SimResults *results, const char *const *paths, unsigned int fi
         {
             const unsigned long long left = bounds.values[each] - (block << RANK_BLOCK_SHIFT);
             column[each]->block[block] = (unsigned long long *)rank_cell(
-                (left < RANK_BLOCK_VALUES) ? left : RANK_BLOCK_VALUES, sizeof(unsigned long long), 0);
+                (left < RANK_BLOCK_VALUES) ? left : RANK_BLOCK_VALUES, EMBED_SIZEOF(unsigned long long), 0);
         }
-        column[each]->row_start = (unsigned long long *)rank_cell(bounds.rows + 1ULL, sizeof(unsigned long long), 0);
+        column[each]->row_start =
+            (unsigned long long *)rank_cell(bounds.rows + 1ULL, EMBED_SIZEOF(unsigned long long), 0);
     }
     RankLoad load;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &load, .bytes = sizeof(load), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &load, .bytes = EMBED_SIZEOF(load), .val = 0);
     for (unsigned int text = 0u; text < RANK_TEXTS; text += 1u)
     {
-        out->text[text] = (unsigned int *)rank_cell(bounds.rows, sizeof(unsigned int), 0);
+        out->text[text] = (unsigned int *)rank_cell(bounds.rows, EMBED_SIZEOF(unsigned int), 0);
         load.bytes_room[text] = bounds.bytes[text];
         load.bytes[text] = (unsigned char *)rank_cell(bounds.bytes[text], 1u, 1);
-        load.entries[text] = (RankEntry *)rank_cell(bounds.rows, sizeof(RankEntry), 1);
+        load.entries[text] = (RankEntry *)rank_cell(bounds.rows, EMBED_SIZEOF(RankEntry), 1);
     }
     if (rank_cells_refused(results))
     {

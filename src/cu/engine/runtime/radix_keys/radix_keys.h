@@ -19,8 +19,8 @@ extern "C"
         }
         // the sort's room ends with the sort: a cell of the temporary tier
         unsigned long long *const scratch = (unsigned long long *)platform_cell_taken(
-            count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (scratch == NULL)
+            count * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (scratch == EMBED_NULL)
         {
             return 0;
         }
@@ -29,7 +29,7 @@ extern "C"
         embed_word histogram[256];
         for (unsigned int shift = 0u; shift < 64u; shift += 8u)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = histogram, .bytes = sizeof(histogram), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = histogram, .bytes = EMBED_SIZEOF(histogram), .val = 0);
             for (embed_word at = 0u; at < count; at += 1u)
             {
                 histogram[(source[at] >> shift) & 0xFFULL] += 1u;
@@ -57,7 +57,8 @@ extern "C"
         }
         if (source != keys)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = source, .bytes = count * sizeof(unsigned long long));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = source,
+                       .bytes = count * EMBED_SIZEOF(unsigned long long));
         }
         platform_cell_released(scratch, platform_place_g_program_owner);
         return 1;
@@ -71,10 +72,10 @@ extern "C"
         }
         // the sort's room ends with the sort: cells of the temporary tier
         unsigned long long *const scratch_keys = (unsigned long long *)platform_cell_taken(
-            count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            count * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const scratch_values = (unsigned int *)platform_cell_taken(
-            count * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((scratch_keys == NULL) || (scratch_values == NULL))
+            count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if ((scratch_keys == EMBED_NULL) || (scratch_values == EMBED_NULL))
         {
             platform_cell_released(scratch_keys, platform_place_g_program_owner);
             platform_cell_released(scratch_values, platform_place_g_program_owner);
@@ -87,7 +88,7 @@ extern "C"
         embed_word histogram[256];
         for (unsigned int shift = 0u; shift < 64u; shift += 8u)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = histogram, .bytes = sizeof(histogram), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = histogram, .bytes = EMBED_SIZEOF(histogram), .val = 0);
             for (embed_word at = 0u; at < count; at += 1u)
             {
                 histogram[(source_keys[at] >> shift) & 0xFFULL] += 1u;
@@ -120,9 +121,9 @@ extern "C"
         if (source_keys != keys)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = source_keys,
-                       .bytes = count * sizeof(unsigned long long));
+                       .bytes = count * EMBED_SIZEOF(unsigned long long));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = source_values,
-                       .bytes = count * sizeof(unsigned int));
+                       .bytes = count * EMBED_SIZEOF(unsigned int));
         }
         platform_cell_released(scratch_keys, platform_place_g_program_owner);
         platform_cell_released(scratch_values, platform_place_g_program_owner);

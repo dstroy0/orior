@@ -61,7 +61,7 @@ static int qry_writer_record_put(QryShared *shared, const unsigned char *record,
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->tail, tail + bytes);
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->scheduled, scheduled + 1ULL);
     QryRecord head;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = record, .bytes = sizeof(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = record, .bytes = EMBED_SIZEOF(head));
     // the line that the first panic opens, and the first panic after a decision shut it
     const unsigned long long panicked = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->panicked);
     s_account[4] += (head.priority == QRY_PANIC) ? 1ULL : 0ULL;
@@ -72,14 +72,14 @@ static int qry_writer_record_put(QryShared *shared, const unsigned char *record,
     }
     // a panic or a critical record is on the disk before its member's ring moves past it, and so is its stream
     const int put = platform_file_put(file, record, bytes);
-    const char *const name = (const char *)(record + sizeof(head));
+    const char *const name = (const char *)(record + EMBED_SIZEOF(head));
     const int streamed = (head.name_length < 2u) || (name[0] != ':') ||
                          qry_writer_stream_put(s_qry, name + 1, head.name_length - 1u,
-                                               record + sizeof(head) + head.name_length, head.blob_length);
+                                               record + EMBED_SIZEOF(head) + head.name_length, head.blob_length);
     return put && streamed && ((head.priority == QRY_ORDINARY) || platform_file_durable(file));
 }
 
-// the record at the head of `ring`, past a wrap mark, its head into `head`: where it is, or NULL where the ring
+// the record at the head of `ring`, past a wrap mark, its head into `head`: where it is, or EMBED_NULL where the ring
 // contains none
 static const unsigned char *qry_writer_ring_head(QryRing *ring, QryRecord *head)
 {
@@ -87,11 +87,11 @@ static const unsigned char *qry_writer_ring_head(QryRing *ring, QryRecord *head)
     unsigned long long at = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head);
     if (at >= tail)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned long long place = at & (QRY_WRITER_RING_BYTES - 1ULL);
     unsigned long long time = 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &time, .src = ring->bytes + place, .bytes = sizeof(time));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &time, .src = ring->bytes + place, .bytes = EMBED_SIZEOF(time));
     if (time == QRY_WRITER_WRAP)
     {
         at += QRY_WRITER_RING_BYTES - place;
@@ -99,10 +99,10 @@ static const unsigned char *qry_writer_ring_head(QryRing *ring, QryRecord *head)
         place = 0ULL;
         if (at >= tail)
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = ring->bytes + place, .bytes = sizeof(*head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = ring->bytes + place, .bytes = EMBED_SIZEOF(*head));
     return ring->bytes + place;
 }
 
@@ -132,8 +132,8 @@ static void qry_writer_rings_reclaimed(QryShared *shared)
 // `*taken` is 0 where no ring holds one. The result is 1, or 0 where the write was not whole
 static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
 {
-    QryRing *chosen = NULL;
-    const unsigned char *at = NULL;
+    QryRing *chosen = EMBED_NULL;
+    const unsigned char *at = EMBED_NULL;
     QryRecord first;
     for (unsigned long long place = 0ULL; place < shared->members; place += 1ULL)
     {
@@ -142,17 +142,17 @@ static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
         const unsigned char *const record_at =
             (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->owner) != 0ULL)
                 ? qry_writer_ring_head(ring, &head)
-                : NULL;
-        if ((record_at != NULL) && ((chosen == NULL) || (head.priority < first.priority) ||
-                                    ((head.priority == first.priority) && (head.time < first.time))))
+                : EMBED_NULL;
+        if ((record_at != EMBED_NULL) && ((chosen == EMBED_NULL) || (head.priority < first.priority) ||
+                                          ((head.priority == first.priority) && (head.time < first.time))))
         {
             chosen = ring;
             at = record_at;
             first = head;
         }
     }
-    *taken = (chosen != NULL);
-    if (chosen == NULL)
+    *taken = (chosen != EMBED_NULL);
+    if (chosen == EMBED_NULL)
     {
         return 1;
     }
@@ -167,7 +167,7 @@ static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
         return 1;
     }
     unsigned long long crc = 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &crc, .src = at + bytes - 8ULL, .bytes = sizeof(crc));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &crc, .src = at + bytes - 8ULL, .bytes = EMBED_SIZEOF(crc));
     int whole = 1;
     if (qry_record_crc(at, bytes - 8ULL) == crc)
     {
@@ -184,22 +184,22 @@ static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
 // the standard input, which the --filed word appends as a file: at max what a record contains
 static unsigned char s_input[QRY_WRITER_RING_BYTES / 2ULL];
 
-// the member words. They ask the writer of the run of `qry` to stop. Where `path` is not NULL, they append the standard
-// input as the file at `path`. The result is 0 where the task succeeded, 1 where not
+// the member words. They ask the writer of the run of `qry` to stop. Where `path` is not EMBED_NULL, they append the
+// standard input as the file at `path`. The result is 0 where the task succeeded, 1 where not
 static int qry_writer_member(const char *qry, const char *path)
 {
-    if (qry_member_joined(qry) == NULL)
+    if (qry_member_joined(qry) == EMBED_NULL)
     {
         return 1;
     }
     int done = 1;
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         qry_member_stopped();
     }
     else
     {
-        const unsigned long long size = qry_writer_input_read(s_input, sizeof(s_input));
+        const unsigned long long size = qry_writer_input_read(s_input, EMBED_SIZEOF(s_input));
         done = (size != QRY_MEMBER_UNREAD) && (qry_member_filed(path, s_input, size) != 0ULL);
     }
     qry_member_parted();
@@ -211,7 +211,7 @@ int program_main(int count, char **words)
     if ((count == 3) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "--stop", .ci = EMBED_FALSE)))
     {
-        return qry_writer_member(words[2], NULL);
+        return qry_writer_member(words[2], EMBED_NULL);
     }
     if ((count == 4) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "--filed", .ci = EMBED_FALSE)))
@@ -226,7 +226,7 @@ int program_main(int count, char **words)
     }
     // the region positioned from the request, the fourth word, and made whole
     const unsigned long long requested_bytes =
-        (count == 4) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = NULL, .base = 10)
+        (count == 4) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = EMBED_NULL, .base = 10)
                      : QRY_WRITER_RUN_DEFAULT;
     unsigned long long members = 0ULL;
     unsigned long long places = 0ULL;
@@ -235,7 +235,7 @@ int program_main(int count, char **words)
         (requested_bytes != 0ULL) ? requested_bytes : QRY_WRITER_RUN_DEFAULT, &members, &places, &run_bytes);
     QryShared *const shared = qry_writer_shared_made(words[1], region_bytes);
     const long long file = platform_file_made(words[1]);
-    if ((shared == NULL) || (file < 0))
+    if ((shared == EMBED_NULL) || (file < 0))
     {
         return 1;
     }
@@ -245,8 +245,8 @@ int program_main(int count, char **words)
     shared->members = members;
     shared->places = places;
     shared->run_bytes = run_bytes;
-    shared->rings_at = (sizeof(QryShared) + 63ULL) & ~63ULL;
-    shared->schedule_at = shared->rings_at + (members * sizeof(QryRing));
+    shared->rings_at = (EMBED_SIZEOF(QryShared) + 63ULL) & ~63ULL;
+    shared->schedule_at = shared->rings_at + (members * EMBED_SIZEOF(QryRing));
     shared->records_at = shared->schedule_at + ((places * 8ULL + 63ULL) & ~63ULL);
     // the whole last, which a member reads to know that the run is in place
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->whole, region_bytes);
@@ -274,20 +274,21 @@ int program_main(int count, char **words)
         }
     }
     // the account, put as the run's last record
-    static unsigned char s_record[QRY_RECORD_BYTES(sizeof(QRY_WRITER_ACCOUNT) - 1u, sizeof(s_account))];
+    static unsigned char s_record[QRY_RECORD_BYTES(EMBED_SIZEOF(QRY_WRITER_ACCOUNT) - 1u, EMBED_SIZEOF(s_account))];
     const unsigned long long now = qry_member_clock();
-    const QryRecord head = {now, sizeof(s_account), sizeof(QRY_WRITER_ACCOUNT) - 1u, QRY_ORDINARY};
+    const QryRecord head = {now, EMBED_SIZEOF(s_account), EMBED_SIZEOF(QRY_WRITER_ACCOUNT) - 1u, QRY_ORDINARY};
     s_account[2] = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->corrupt);
     s_account[3] = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->unplaced);
     s_account[5] = now - started;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record, .src = &head, .bytes = sizeof(head));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + sizeof(head), .src = QRY_WRITER_ACCOUNT,
-               .bytes = sizeof(QRY_WRITER_ACCOUNT) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + sizeof(head) + sizeof(QRY_WRITER_ACCOUNT) - 1u,
-               .src = s_account, .bytes = sizeof(s_account));
-    const unsigned long long crc = qry_record_crc(s_record, sizeof(s_record) - 8u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + sizeof(s_record) - 8u, .src = &crc, .bytes = sizeof(crc));
-    whole &= qry_writer_record_put(shared, s_record, sizeof(s_record), file);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record, .src = &head, .bytes = EMBED_SIZEOF(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + EMBED_SIZEOF(head), .src = QRY_WRITER_ACCOUNT,
+               .bytes = EMBED_SIZEOF(QRY_WRITER_ACCOUNT) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + EMBED_SIZEOF(head) + EMBED_SIZEOF(QRY_WRITER_ACCOUNT) - 1u,
+               .src = s_account, .bytes = EMBED_SIZEOF(s_account));
+    const unsigned long long crc = qry_record_crc(s_record, EMBED_SIZEOF(s_record) - 8u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + EMBED_SIZEOF(s_record) - 8u, .src = &crc,
+               .bytes = EMBED_SIZEOF(crc));
+    whole &= qry_writer_record_put(shared, s_record, EMBED_SIZEOF(s_record), file);
     whole &= platform_file_closed(file);
     // A run that dropped a record places no file. The latest write of a file can be the record that it dropped
     whole &= (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->unplaced) == 0ULL) &&

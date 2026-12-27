@@ -20,10 +20,10 @@
 #define POINTER_DRIVE_WHEEL 6u
 #define POINTER_DRIVE_OFF 7u
 
-// What the words of the `pointer` command ask. `hand` is the name of the hand, or NULL for the pointer of the window.
-// A MOVE has one place and a DRAG has `places` of them. A TO has the type and the name of its control, and a speed in
-// pixels a second. `rows` is the notches of the wheel, less than 0 toward the top. The texts stay until the command
-// returns
+// What the words of the `pointer` command ask. `hand` is the name of the hand, or EMBED_NULL for the pointer of the
+// window. A MOVE has one place and a DRAG has `places` of them. A TO has the type and the name of its control, and a
+// speed in pixels a second. `rows` is the notches of the wheel, less than 0 toward the top. The texts stay until the
+// command returns
 typedef struct
 {
     unsigned int verb;

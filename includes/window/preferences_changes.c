@@ -7,7 +7,7 @@
 EMBED_INLINE void preferences_percent_save(const WindowPreferencesViewCfg *args)
 {
     char text[8];
-    VerbaLinea value = {text, sizeof(text), 0ULL};
+    VerbaLinea value = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_decimal(&value, args->percent, 1u);
     (void)mmgr_line_finish(&value);
     EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = args->key, .value = text);
@@ -84,7 +84,7 @@ EMBED_INLINE void preferences_range_set(const WindowPreferencesViewCfg *args)
 {
     WindowPreferencesView *const view = args->view;
     WindowPreferenceRow *const row = &view->values.row[args->at];
-    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+    VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
     mmgr_line_decimal(&value, args->percent, 1u);
     (void)mmgr_line_finish(&value);
     EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = row->key, .value = row->value);
@@ -141,20 +141,20 @@ EMBED_INLINE void preferences_slid(const WindowPreferencesViewCfg *args)
 // WINDOW_PREFERENCES_RIGHTS_KEY and the key's last `.`, and the right's name follows it. 1, or 0 with a notice of why
 EMBED_INLINE int preferences_right_set(const WindowPreferencesViewCfg *args)
 {
-    if (args->view->program->rights == NULL)
+    if (args->view->program->rights == EMBED_NULL)
     {
         return 0;
     }
     const char *const key = args->view->values.row[args->row].key;
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = WINDOW_PREFERENCES_TEXT});
     const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = key, .cap = size, .byte = '.'});
-    const unsigned long long from = sizeof(WINDOW_PREFERENCES_RIGHTS_KEY) - 1u;
+    const unsigned long long from = EMBED_SIZEOF(WINDOW_PREFERENCES_RIGHTS_KEY) - 1u;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the id ends at the key's last dot, after one byte of it at the least
-    const unsigned long long end = (dot != NULL) ? (unsigned long long)(dot - key) : 0ULL;
+    const unsigned long long end = (dot != EMBED_NULL) ? (unsigned long long)(dot - key) : 0ULL;
     char id[WINDOW_PREFERENCES_TEXT];
-    VerbaLinea plugin = {id, sizeof(id), 0ULL};
+    VerbaLinea plugin = {id, EMBED_SIZEOF(id), 0ULL};
     mmgr_line_put_n(&plugin, key + from, (end > from) ? (end - from) : 0ULL);
     (void)mmgr_line_finish(&plugin);
     unsigned int right = 0u;
@@ -185,7 +185,7 @@ EMBED_INLINE int preferences_right_set(const WindowPreferencesViewCfg *args)
 EMBED_INLINE void preferences_choice_step(const WindowPreferencesViewCfg *args)
 {
     WindowPreferenceRow *const row = &args->view->values.row[args->change->at];
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = row->note, .cap = sizeof(row->note)});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = row->note, .cap = EMBED_SIZEOF(row->note)});
     unsigned long long start[WINDOW_PREFERENCES_CHOICES];
     unsigned long long length[WINDOW_PREFERENCES_CHOICES];
     unsigned int count = 0u;
@@ -194,9 +194,9 @@ EMBED_INLINE void preferences_choice_step(const WindowPreferencesViewCfg *args)
     while ((at < size) && (count < WINDOW_PREFERENCES_CHOICES))
     {
         const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = row->note + at, .cap = size - at, .byte = '|'});
-        const unsigned long long stop = (bar != NULL) ? (unsigned long long)(bar - row->note) : size;
+        const unsigned long long stop = (bar != EMBED_NULL) ? (unsigned long long)(bar - row->note) : size;
         char choice[WINDOW_PREFERENCES_TEXT];
-        VerbaLinea said = {choice, sizeof(choice), 0ULL};
+        VerbaLinea said = {choice, EMBED_SIZEOF(choice), 0ULL};
         mmgr_line_put_n(&said, row->note + at, stop - at);
         (void)mmgr_line_finish(&said);
         located = cellul.eq(&(CatenaFinitaCfg){.src = choice, .other = row->value, .cap = WINDOW_PREFERENCES_TEXT})
@@ -225,7 +225,7 @@ EMBED_INLINE void preferences_choice_step(const WindowPreferencesViewCfg *args)
     {
         return;
     }
-    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+    VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
     mmgr_line_put_n(&value, row->note + start[chosen], length[chosen]);
     (void)mmgr_line_finish(&value);
     if (!cellul.starts(&(CatenaFinitaCfg){
@@ -261,7 +261,7 @@ EMBED_INLINE void preferences_step(const WindowPreferencesViewCfg *args)
         view->chrome->motion_saved = !view->chrome->motion_still;
         EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = WINDOW_PREFERENCES_REDUCE_KEY,
                    .value = view->chrome->motion_saved ? "true" : "false");
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
         mmgr_line_put(&value, view->chrome->motion_saved ? "on" : "off");
         (void)mmgr_line_finish(&value);
         EMBED_CALL(view->program->layout, WindowPreferencesViewCfg, .view = view, .on = 0);
@@ -273,7 +273,7 @@ EMBED_INLINE void preferences_step(const WindowPreferencesViewCfg *args)
         const int on = !EMBED_CALL(preferences_is, WindowPreferencesViewCfg, .name = row->value, .key = "on");
         EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = row->key,
                    .value = on ? "true" : "false");
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
         mmgr_line_put(&value, on ? "on" : "off");
         (void)mmgr_line_finish(&value);
         EMBED_CALL(view->program->applied, WindowPreferencesViewCfg, .view = view, .key = row->key,
@@ -304,11 +304,12 @@ EMBED_INLINE void preferences_step(const WindowPreferencesViewCfg *args)
     {
         // a count moved one at a time, never below 0
         unsigned long long end = 0ULL;
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = row->value, .cap = sizeof(row->value)});
+        const unsigned long long size =
+            cellul.len(&(CatenaFinitaCfg){.src = row->value, .cap = EMBED_SIZEOF(row->value)});
         unsigned long long count =
             EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = row->value, .at = 0ULL, .size = size, .end = &end);
         count = (args->change->by < 0) ? ((count == 0ULL) ? 0ULL : count - 1ULL) : count + 1ULL;
-        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
         mmgr_line_decimal(&value, count, 1u);
         (void)mmgr_line_finish(&value);
         EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = row->key,
@@ -323,7 +324,7 @@ EMBED_INLINE void preferences_step(const WindowPreferencesViewCfg *args)
         // a row of text takes typed keys in place, from the value it holds
         WindowPreferences *const preferences = &view->preferences;
         const unsigned long long size =
-            cellul.len(&(CatenaFinitaCfg){.src = row->value, .cap = sizeof(preferences->entered) - 1u});
+            cellul.len(&(CatenaFinitaCfg){.src = row->value, .cap = EMBED_SIZEOF(preferences->entered) - 1u});
         memor.cpy(&(MemoriaCfg){.dst = preferences->entered, .src = row->value, .bytes = size});
         // a value's bytes are fewer than its field holds, far inside what an unsigned int counts
         preferences->entered_length = (unsigned int)size;
@@ -341,7 +342,7 @@ EMBED_INLINE void preferences_typed(const WindowPreferencesViewCfg *args)
         return;
     }
     WindowPreferenceRow *const row = &values->row[args->change->at];
-    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+    VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
     mmgr_line_put_n(&value, view->preferences.entered, view->preferences.entered_length);
     (void)mmgr_line_finish(&value);
     EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = row->key, .value = row->value);
@@ -392,7 +393,7 @@ EMBED_INLINE void preferences_acted(const WindowPreferencesViewCfg *args)
                     .words = words, .count = count))
     {
         char said[WINDOW_PREFERENCES_TEXT * 2u];
-        VerbaLinea line = {said, sizeof(said), 0ULL};
+        VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "window-preferences.window-no-part-yet",
                                                .out = &line,
                                                .names = (const char *const[]){"label"},
@@ -418,14 +419,15 @@ EMBED_INLINE void preferences_keyed(const WindowPreferencesViewCfg *args)
         return;
     }
     WindowPreferenceRow *const row = &values->row[args->change->at];
-    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+    VerbaLinea value = {row->value, EMBED_SIZEOF(row->value), 0ULL};
     if (args->on)
     {
         mmgr_line_put_n(&value, args->view->preferences.entered, args->view->preferences.entered_length);
     }
     (void)mmgr_line_finish(&value);
     EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = row->key, .value = row->value);
-    commands_keys_own(&(MenusCfg){.command = row->key + sizeof(WINDOW_PREFERENCES_KEYS_KEY) - 1u, .keys = row->value});
+    commands_keys_own(
+        &(MenusCfg){.command = row->key + EMBED_SIZEOF(WINDOW_PREFERENCES_KEYS_KEY) - 1u, .keys = row->value});
 }
 
 // The palette `at` of Preferences' list chosen. The window's palette shows its own colors from the first. A plugin's
@@ -444,7 +446,7 @@ void window_preferences_view_palette_choose(const WindowPreferencesViewCfg *args
     choice->colors.token = choice->token;
     EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = choice);
     // a program with no palettes of plugins lists its own alone, and thus no other is there to choose
-    if (view->program->palettes != NULL)
+    if (view->program->palettes != EMBED_NULL)
     {
         (void)EMBED_CALL(view->program->palettes->colors, PluginsIdEachCfg,
                          .id = preferences->palette_name[args->change->at], .each = window_preferences_view_token_each,
@@ -477,12 +479,12 @@ EMBED_INLINE void preferences_plugin_color_set(const WindowPreferencesViewCfg *a
     EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = choice, .at = args->change->at,
                .color = args->change->color);
     EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = args->change->color, .text = value,
-               .size = sizeof(value), .alpha_always = 1);
-    if (view->program->palettes != NULL)
+               .size = EMBED_SIZEOF(value), .alpha_always = 1);
+    if (view->program->palettes != EMBED_NULL)
     {
         (void)EMBED_CALL(view->program->palettes->set, PluginsIdNameValueCfg, .id = id, .name = name, .value = value);
     }
-    if (view->program->tokened != NULL)
+    if (view->program->tokened != EMBED_NULL)
     {
         EMBED_CALL(view->program->tokened, WindowPreferencesViewCfg, .view = view, .key = id, .name = name,
                    .color = args->change->color);
@@ -495,7 +497,7 @@ EMBED_INLINE void preferences_plugin_color_set(const WindowPreferencesViewCfg *a
 static void preferences_colored(const WindowPreferencesViewCfg *args)
 {
     const WindowPreferencesProgram *const program = args->view->program;
-    if ((program->colored != NULL) && (program->colored(args) != 0))
+    if ((program->colored != EMBED_NULL) && (program->colored(args) != 0))
     {
         return;
     }
@@ -503,13 +505,13 @@ static void preferences_colored(const WindowPreferencesViewCfg *args)
     char key[WINDOW_PREFERENCES_TEXT + 16u];
     char value[WINDOW_PREFERENCES_TEXT];
     EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &args->view->palette_own->colors,
-               .at = args->change->at, .name = name, .size = sizeof(name));
-    VerbaLinea line = {key, sizeof(key), 0ULL};
+               .at = args->change->at, .name = name, .size = EMBED_SIZEOF(name));
+    VerbaLinea line = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&line, WINDOW_PREFERENCES_COLOR_KEY);
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
     EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = args->change->color, .text = value,
-               .size = sizeof(value));
+               .size = EMBED_SIZEOF(value));
     EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = args->view->palette_own, .at = args->change->at,
                .color = args->change->color);
     EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = key, .value = value);

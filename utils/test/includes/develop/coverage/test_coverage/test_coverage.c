@@ -52,7 +52,7 @@ void setUp(void)
     cli_unity_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(coverage_scene.init, CoverageSceneCfg, .scene = &s_scene, .width = TEST_WIDTH,
                                 .height = TEST_HEIGHT, .capacity = 1u << 14u, .block = s_block,
-                                .block_bytes = sizeof(s_block)));
+                                .block_bytes = EMBED_SIZEOF(s_block)));
     for (unsigned int at = 0u; at < TEST_WIDTH * TEST_HEIGHT; at += 1u)
     {
         s_target[at] = 0xff000000u;

@@ -160,7 +160,7 @@ typedef struct
 // `expanded`, in their order, expands. The counts go to `rows_count_out` and `keys_count_out`. The sort takes a cell
 // from `owner`, and gives it back.
 //
-// Where `key_kept` is not NULL, a key shows only where it gives 1 for the key. It gets `kept_context` first. The
+// Where `key_kept` is not EMBED_NULL, a key shows only where it gives 1 for the key. It gets `kept_context` first. The
 // overview then shows the keys that show, and a record with no key that shows has no row.
 //
 // The answer is REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_TABLE_FULL where the rows or the keys pass their room. A
@@ -171,7 +171,7 @@ typedef struct
 // REDDO2D_DOPESHEET_FOLDER, with the path of the folder after the name.
 //
 // `ranks_read` has a number for each of the REDDO2D_BONES bones, each number once, and the bones go in the order of
-// their numbers. NULL gives the order of the bones
+// their numbers. EMBED_NULL gives the order of the bones
 unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args);
 
 // The body of the animation `animation` of `skeleton_read` found in the `length` bytes of its `text`, into
@@ -285,9 +285,9 @@ int reddo2d_dopesheet_valued(const Reddo2dDopesheetCfg *args);
 // cx2 and cy2. The time stays inside the step. The key takes a bezier of its own, and its other curves keep the shapes
 // that its time gave them. The next write puts the curve into its statement.
 //
-// `partner` is the key of the other handle of the same key, NULL where none is. For the handle 0 it is the key before,
-// and for the handle 1 the next key. The key of the handle loses Automatic. Where that key is not separate, the other
-// handle turns into one line with this handle, as Spine links them. It keeps its place in its step, and its key
+// `partner` is the key of the other handle of the same key, EMBED_NULL where none is. For the handle 0 it is the key
+// before, and for the handle 1 the next key. The key of the handle loses Automatic. Where that key is not separate, the
+// other handle turns into one line with this handle, as Spine links them. It keeps its place in its step, and its key
 // takes a bezier of its own where its curve is a bezier.
 //
 // The answer is 1, or 0 for no such curve or a deform
@@ -319,9 +319,9 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
 // The selection holds it. Where the first key that stays at the time has another curve, the new key keeps its curve as
 // a curve of its own.
 //
-// Where `record` is not NULL, the key goes onto the record of that whole name. Its statement then takes that name in
-// place of its own record. A deform key or a sequence key goes onto the attachment `attachment` of `skeleton_read`, and
-// onto its own with NULL there or REDDO2D_NONE.
+// Where `record` is not EMBED_NULL, the key goes onto the record of that whole name. Its statement then takes that name
+// in place of its own record. A deform key or a sequence key goes onto the attachment `attachment` of `skeleton_read`,
+// and onto its own with EMBED_NULL there or REDDO2D_NONE.
 //
 // The count of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room.
 // It is REDDO2D_DOPESHEET_LEFT where the record cannot take the key, and nothing changes then. An attachment needs a

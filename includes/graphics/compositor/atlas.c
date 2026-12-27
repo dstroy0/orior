@@ -51,10 +51,10 @@ embed_u64 compositor_atlas_bytes(const CompositorLimitsCfg *limits)
         return 0ULL;
     }
     const embed_u64 pages = limits->atlas_pages;
-    return ATLAS_ALIGNED(pages * side * side) + ATLAS_ALIGNED(pages * sizeof(CompositorPage)) +
-           ATLAS_ALIGNED(pages * 3ULL * SKYLINE_SLOTS(side) * sizeof(embed_u16)) +
-           ATLAS_ALIGNED((embed_u64)limits->glyphs_max * sizeof(CompositorGlyphEntry)) +
-           ATLAS_ALIGNED((embed_u64)atlas_hash_size(limits->glyphs_max) * sizeof(embed_u32));
+    return ATLAS_ALIGNED(pages * side * side) + ATLAS_ALIGNED(pages * EMBED_SIZEOF(CompositorPage)) +
+           ATLAS_ALIGNED(pages * 3ULL * SKYLINE_SLOTS(side) * EMBED_SIZEOF(embed_u16)) +
+           ATLAS_ALIGNED((embed_u64)limits->glyphs_max * EMBED_SIZEOF(CompositorGlyphEntry)) +
+           ATLAS_ALIGNED((embed_u64)atlas_hash_size(limits->glyphs_max) * EMBED_SIZEOF(embed_u32));
 }
 
 unsigned char *compositor_atlas_place(Compositor *compositor, unsigned char *place)
@@ -64,10 +64,10 @@ unsigned char *compositor_atlas_place(Compositor *compositor, unsigned char *pla
     compositor->coverage = place;
     place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * side * side);
     compositor->page = (CompositorPage *)(void *)place;
-    place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * sizeof(CompositorPage));
+    place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * EMBED_SIZEOF(CompositorPage));
     embed_u16 *const segments = (embed_u16 *)(void *)place;
     const embed_u64 slots = SKYLINE_SLOTS(side);
-    place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * 3ULL * slots * sizeof(embed_u16));
+    place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * 3ULL * slots * EMBED_SIZEOF(embed_u16));
     for (embed_u32 at = 0u; at < limits->atlas_pages; at += 1u)
     {
         CompositorPage *const page = &compositor->page[at];
@@ -83,12 +83,12 @@ unsigned char *compositor_atlas_place(Compositor *compositor, unsigned char *pla
         EMBED_CALL(compositor_skyline.cleared, SkylineCfg, .skyline = skyline);
     }
     compositor->entry = (CompositorGlyphEntry *)(void *)place;
-    place += ATLAS_ALIGNED((embed_u64)limits->glyphs_max * sizeof(CompositorGlyphEntry));
-    __builtin_memset(compositor->entry, 0, (embed_u64)limits->glyphs_max * sizeof(CompositorGlyphEntry));
+    place += ATLAS_ALIGNED((embed_u64)limits->glyphs_max * EMBED_SIZEOF(CompositorGlyphEntry));
+    __builtin_memset(compositor->entry, 0, (embed_u64)limits->glyphs_max * EMBED_SIZEOF(CompositorGlyphEntry));
     const embed_u32 hash_size = atlas_hash_size(limits->glyphs_max);
     compositor->hash = (embed_u32 *)(void *)place;
-    place += ATLAS_ALIGNED((embed_u64)hash_size * sizeof(embed_u32));
-    __builtin_memset(compositor->hash, 0, (embed_u64)hash_size * sizeof(embed_u32));
+    place += ATLAS_ALIGNED((embed_u64)hash_size * EMBED_SIZEOF(embed_u32));
+    __builtin_memset(compositor->hash, 0, (embed_u64)hash_size * EMBED_SIZEOF(embed_u32));
     compositor->hash_mask = hash_size - 1u;
     compositor->ranges = 0u;
     compositor->reserved = 0u;
@@ -218,7 +218,7 @@ EMBED_INLINE void atlas_page_evict(const AtlasCtx *args)
             compositor->entry[entry].baked = 0u;
         }
     }
-    __builtin_memset(compositor->hash, 0, ((embed_u64)compositor->hash_mask + 1ULL) * sizeof(embed_u32));
+    __builtin_memset(compositor->hash, 0, ((embed_u64)compositor->hash_mask + 1ULL) * EMBED_SIZEOF(embed_u32));
     for (embed_u32 entry = compositor->reserved; entry < compositor->limits.glyphs_max; entry += 1u)
     {
         if (compositor->entry[entry].baked)
@@ -280,7 +280,7 @@ embed_u32 compositor_glyph_bake(const CompositorGlyphBakeCfg *args)
 {
     Compositor *const compositor = args->compositor;
     const embed_u32 side = compositor->limits.atlas_side;
-    if (((args->width != 0u) && (args->height != 0u) && (args->coverage == NULL)) ||
+    if (((args->width != 0u) && (args->height != 0u) && (args->coverage == EMBED_NULL)) ||
         ((args->width + ATLAS_GUTTER) > side) || ((args->height + ATLAS_GUTTER) > side))
     {
         return COMPOSITOR_NO_GLYPH;

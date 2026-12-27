@@ -6,7 +6,7 @@
 #include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/window/frame.h"
 
-// The hover of the program. It keeps the panel that the panels gave last, and the panel shown (NULL for none). It
+// The hover of the program. It keeps the panel that the panels gave last, and the panel shown (EMBED_NULL for none). It
 // also keeps the rectangle of the box that the call drew last
 typedef struct
 {
@@ -20,20 +20,20 @@ static GuiHover s_hover;
 void gui_hover_init(const GuiHoverCfg *args)
 {
     (void)args;
-    memor.set(&(MemoriaCfg){.dst = &s_hover, .val = 0, .bytes = sizeof(s_hover)});
+    memor.set(&(MemoriaCfg){.dst = &s_hover, .val = 0, .bytes = EMBED_SIZEOF(s_hover)});
 }
 
 int gui_hover_take(const GuiHoverCfg *args)
 {
     (void)args;
-    s_hover.panel = servers_panels_hover(&(ServersPanelsCfg){.hover_out = &s_hover.held}) ? &s_hover.held : NULL;
-    return s_hover.panel != NULL;
+    s_hover.panel = servers_panels_hover(&(ServersPanelsCfg){.hover_out = &s_hover.held}) ? &s_hover.held : EMBED_NULL;
+    return s_hover.panel != EMBED_NULL;
 }
 
 void gui_hover_end(const GuiHoverCfg *args)
 {
     (void)args;
-    s_hover.panel = NULL;
+    s_hover.panel = EMBED_NULL;
 }
 
 const HoverPanel *gui_hover_shown(const GuiHoverCfg *args)
@@ -56,22 +56,22 @@ void gui_hover_box_clear(const GuiHoverCfg *args)
 
 int gui_hover_holds(const GuiHoverCfg *args)
 {
-    return (s_hover.panel != NULL) &&
+    return (s_hover.panel != EMBED_NULL) &&
            EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_hover.rect, .x = args->x, .y = args->y);
 }
 
 int gui_hover_meets(const GuiHoverCfg *args)
 {
-    return (s_hover.panel != NULL) && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                                                  .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                                                     .one = s_hover.rect, .other = args->rect));
+    return (s_hover.panel != EMBED_NULL) && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                                                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                                                           .one = s_hover.rect, .other = args->rect));
 }
 
 void gui_hover_draw(const GuiHoverRasterCfg *args)
 {
     int scale = args->scale;
     const HoverPanel *const panel = s_hover.panel;
-    if (panel == NULL)
+    if (panel == EMBED_NULL)
     {
         return;
     }
@@ -80,9 +80,9 @@ void gui_hover_draw(const GuiHoverRasterCfg *args)
     int pixel_width = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_HOVER_WIDTH, .scale = scale);
     pixel_width = (pixel_width > args->bounds.width) ? args->bounds.width : pixel_width;
     const int inner = pixel_width - (2 * pad_x);
-    const int measured =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .palette = args->palette, .text = panel->text,
-                   .length = panel->length, .x = 0, .y = 0, .pixel_width = inner, .scale = scale, .clip = args->bounds);
+    const int measured = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = EMBED_NULL,
+                                    .palette = args->palette, .text = panel->text, .length = panel->length, .x = 0,
+                                    .y = 0, .pixel_width = inner, .scale = scale, .clip = args->bounds);
     int pixel_height = measured + (2 * pad_y);
     const int max = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_HOVER_HEIGHT, .scale = scale);
     pixel_height = (pixel_height > max) ? max : pixel_height;

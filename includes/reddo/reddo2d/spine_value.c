@@ -40,7 +40,7 @@ unsigned int spine_count(const SpineImport *import, unsigned int node)
 
 unsigned int spine_number(SpineImport *import, unsigned int node, const char *name, double *value)
 {
-    const unsigned int found = (name == NULL) ? node : spine_member(import, node, name);
+    const unsigned int found = (name == EMBED_NULL) ? node : spine_member(import, node, name);
     if (found == 0u)
     {
         return REDDO2D_READ;
@@ -56,7 +56,7 @@ unsigned int spine_number(SpineImport *import, unsigned int node, const char *na
     {
         return REDDO2D_NUMBER;
     }
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     // The node stands inside the object of the file. Thus a quote, a comma, a blank or a bracket comes after it, and
     // the read of the digits stops there
     const double read_value = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = first, .end = &end);
@@ -70,7 +70,7 @@ unsigned int spine_number(SpineImport *import, unsigned int node, const char *na
 
 unsigned int spine_truth(SpineImport *import, unsigned int node, const char *name, embed_bool *value)
 {
-    const unsigned int found = (name == NULL) ? node : spine_member(import, node, name);
+    const unsigned int found = (name == EMBED_NULL) ? node : spine_member(import, node, name);
     if (found == 0u)
     {
         return REDDO2D_READ;
@@ -91,7 +91,7 @@ unsigned int spine_text(SpineImport *import, unsigned int node, const char *name
                         unsigned int room)
 {
     static const char *const s_refused[SPINE_LINK + 1u] = {"\"\r\n", "\"\t\r\n", "\"\t\r\n."};
-    const unsigned int found = (name == NULL) ? node : spine_member(import, node, name);
+    const unsigned int found = (name == EMBED_NULL) ? node : spine_member(import, node, name);
     out[0] = '\0';
     if ((found == 0u) || (import->tokens[found].type == CFG_JSON_NULL))
     {
@@ -189,7 +189,7 @@ unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int 
     {
         mmgr_line_put(import->out, ((at % SPINE_LINE_NUMBERS) == 0u) ? word : "");
         double number = 0.0;
-        answer = spine_number(import, element, NULL, &number);
+        answer = spine_number(import, element, EMBED_NULL, &number);
         number /= scale;
         spine_number_put(import->out, ((at & 1u) == flip) ? -number : number);
         const embed_bool ended = (((at + 1u) % SPINE_LINE_NUMBERS) == 0u) || ((at + 1u) == count);

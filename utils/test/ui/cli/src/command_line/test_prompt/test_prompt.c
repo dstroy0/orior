@@ -50,7 +50,7 @@ static void answered(const CliPromptCfg *args)
     s_answers += 1u;
     s_answered_at = args->at;
     s_answered_size = args->size;
-    const unsigned long long length = (args->size < sizeof(s_answered_text) - 1u) ? args->size : 0ULL;
+    const unsigned long long length = (args->size < EMBED_SIZEOF(s_answered_text) - 1u) ? args->size : 0ULL;
     if (length != 0ULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_answered_text, .src = args->text, .bytes = length});
@@ -213,8 +213,8 @@ void test_a_continuation_may_open_the_next_ask(void)
 void test_a_statement_is_cut_to_its_max(void)
 {
     static char s_long[1000];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     TEST_ASSERT_TRUE(EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_CONFIRM, .sentence = "Run it?",
                                 .statement = s_long, .choices = s_run_choices, .count = 2u, .then = answered));
     CliPromptRow row;

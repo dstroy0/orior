@@ -86,7 +86,7 @@ static const ExportRow s_pack_rows[] = {
     PACK_ROW_CHECK("Pretty print", pretty),
     {.label = "Current project", .formats = 1u, .place = EXPORT_AT(packer.current_project)},
 };
-#define PACK_TABLE_ROWS ((unsigned int)(sizeof(s_pack_rows) / sizeof(s_pack_rows[0])))
+#define PACK_TABLE_ROWS ((unsigned int)(EMBED_SIZEOF(s_pack_rows) / EMBED_SIZEOF(s_pack_rows[0])))
 _Static_assert((R2D_SKELETON_EXPORT_SHOWN + PACK_TABLE_ROWS) <= R2D_SKELETON_EXPORT_ROWS,
                "skeleton_export_pack.c: the rows pass R2D_SKELETON_EXPORT_ROWS");
 

@@ -45,12 +45,12 @@ static int alloc_refused(void)
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
-    return alloc_refused() ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return alloc_refused() ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
-    return alloc_refused() ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return alloc_refused() ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 // whether the document's store fails, whether its walk of a text fails, and whether a tree's reserve fails
@@ -143,7 +143,7 @@ void tearDown(void)
 static CliNotebookModel *opened(const char *key, const char *path, const char *text)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = key, .path = path,
                                         .text = text, .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg));
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = key);
@@ -197,7 +197,7 @@ void test_a_row_is_found_among_the_sorted_starts_of_the_cells(void)
 void test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row(void)
 {
     const CliNotebookModel *const model = opened("nb:a", "one.ipynb", s_notebook);
-    CliNotebookFrame *frame = NULL;
+    CliNotebookFrame *frame = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_frame.alloc, CliNotebookCellsFrameCfg, .key = "nb:a",
                                         .count = 5u, .frame_out = &frame));
     EMBED_CALL(cli_notebook_cells_frame.release, CliNotebookCellsFrameCfg, .frame_out = &frame);
@@ -224,7 +224,7 @@ void test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row(vo
 static void received(CliNotebookModel *model, const char *msg_type, const char *parent, const char *content)
 {
     static char message[1u << 16u];
-    VerbaLinea line = {message, sizeof(message), 0ULL};
+    VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
     mmgr_line_put(&line, "{\"channel\":\"iopub\",\"msg_type\":\"");
     mmgr_line_put(&line, msg_type);
     mmgr_line_put(&line, "\",\"msg_id\":\"m\",\"parent\":\"");
@@ -241,7 +241,7 @@ static char s_kept_large[(1u << 15u)];
 
 static void kept_large_made(void)
 {
-    VerbaLinea line = {s_kept_large, sizeof(s_kept_large), 0ULL};
+    VerbaLinea line = {s_kept_large, EMBED_SIZEOF(s_kept_large), 0ULL};
     mmgr_line_put(&line, "{\"name\":\"stdout\",\"text\":\"");
     for (unsigned int at = 0u; at < 20000u; at += 1u)
     {
@@ -256,11 +256,11 @@ static void kept_large_made(void)
 static int lived(const char *full)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int done = EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "nb:s", .path = full,
                           .text = s_notebook, .size = CLI_UNITY_LENGTH(s_notebook), .err_msg = &err_msg);
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:s");
-    if (done && (model != NULL))
+    if (done && (model != EMBED_NULL))
     {
         CliNotebookCell first = notebook_cell_at(model, 0u);
         first.running = 1;
@@ -278,14 +278,14 @@ static int lived(const char *full)
         // growth carries the first
         received(model, "stream", "r7", "{\"name\":\"stdout\",\"text\":\"kept\"}");
         received(model, "stream", "r7", s_kept_large);
-        done = EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL) && done;
+        done = EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL) && done;
         (void)EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = "nb:s",
                          .full = "/no/such/folder/of/the/run/s.ipynb", .err_msg = &err_msg);
         err_msg.at = 0ULL;
         done = EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = "nb:s", .full = full,
                           .err_msg = &err_msg) &&
                done;
-        CliNotebookFrame *frame = NULL;
+        CliNotebookFrame *frame = EMBED_NULL;
         if (EMBED_CALL(cli_notebook_cells_frame.alloc, CliNotebookCellsFrameCfg, .key = "nb:s", .count = 5u,
                        .frame_out = &frame))
         {
@@ -306,7 +306,7 @@ void test_each_allocation_refused_in_turn_fails_its_part_and_leaves_the_rest_who
     char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_sweep", folder);
     char full[PATH_MAX_LEN];
-    VerbaLinea full_line = {full, sizeof(full), 0ULL};
+    VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/swept.ipynb");
     (void)mmgr_line_finish(&full_line);
@@ -343,9 +343,9 @@ void test_the_edges_of_an_open_notebook_its_messages_and_its_save(void)
         "\"output_type\":\"weird\"}],\"source\":[\"x\"]}],\"metadata\":{\"kernelspec\":{\"display_name\":\"N\","
         "\"language\":\"no-such-language\",\"name\":\"n\"}},\"nbformat\":4,\"nbformat_minor\":5}\n";
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "nb:a", .path = "o.ipynb",
-                                .text = s_odd, .size = sizeof(s_odd) - 1u, .err_msg = &err_msg));
+                                .text = s_odd, .size = EMBED_SIZEOF(s_odd) - 1u, .err_msg = &err_msg));
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
     TEST_ASSERT_NOT_NULL(model);
     TEST_ASSERT_EQUAL_UINT(0u, notebook_cell_at(model, 0u).outputs);
@@ -357,24 +357,24 @@ void test_the_edges_of_an_open_notebook_its_messages_and_its_save(void)
     cli_notebook_model_begin(&(CliNotebookCellsStepCfg){.woken = woken_counted});
     received(model, "status", "r0", "{\"execution_state\":\"dead\"}");
     TEST_ASSERT_EQUAL_UINT(1u, s_woken_count);
-    cli_notebook_model_begin(&(CliNotebookCellsStepCfg){.woken = NULL});
+    cli_notebook_model_begin(&(CliNotebookCellsStepCfg){.woken = EMBED_NULL});
     // a state that the kernel never names leaves the model's
     const unsigned int state = model->state;
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(state, model->state);
     // messages of a run not yet bound stay for a later step, and stay again where it is still not bound
     received(model, "stream", "r9", "{\"name\":\"stdout\",\"text\":\"late\\n\"}");
     received(model, "execute_input", "r9", "{\"code\":\"x\",\"execution_count\":3e1}");
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, model->ring_used);
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, model->ring_used);
     // the run bound, the kept messages reach its cell, and the count reads its digits up to the first other byte
     CliNotebookCell first = notebook_cell_at(model, 0u);
     first.running = 1;
     notebook_cell_set(model, 0u, &first);
     EMBED_CALL(cli_notebook_model_internal.bound, CliNotebookModelCtx, .model = model, .cell = 0u, .id = "r9");
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT64(0ULL, model->ring_used);
     TEST_ASSERT_EQUAL_UINT(3u, notebook_cell_at(model, 0u).count);
     // a message left on the ring goes as the notebook closes
@@ -394,16 +394,16 @@ void test_past_the_max_of_notebooks_open_the_next_is_refused(void)
     char why[512];
     for (unsigned int at = 0u; at < CLI_NOTEBOOK_MODELS_MAX; at += 1u)
     {
-        VerbaLinea key = {keys[at], sizeof(keys[at]), 0ULL};
+        VerbaLinea key = {keys[at], EMBED_SIZEOF(keys[at]), 0ULL};
         mmgr_line_put(&key, "nb:m");
         mmgr_line_decimal(&key, at, 1u);
         (void)mmgr_line_finish(&key);
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = keys[at],
                                     .path = "m.ipynb", .text = s_notebook, .size = CLI_UNITY_LENGTH(s_notebook),
                                     .err_msg = &err_msg));
     }
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "nb:over",
                                  .path = "over.ipynb", .text = s_notebook, .size = CLI_UNITY_LENGTH(s_notebook),
                                  .err_msg = &err_msg));
@@ -420,14 +420,14 @@ static char s_cells[1u << 15u];
 
 void test_a_script_whose_tree_passes_its_first_size_reads_again_larger(void)
 {
-    VerbaLinea line = {s_cells, sizeof(s_cells), 0ULL};
+    VerbaLinea line = {s_cells, EMBED_SIZEOF(s_cells), 0ULL};
     for (unsigned int at = 0u; at < 600u; at += 1u)
     {
         mmgr_line_put(&line, "# %%\nx\n");
     }
     const embed_word size = mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "nb:a", .path = "s.py",
                                 .text = s_cells, .size = size, .err_msg = &err_msg));
     const CliNotebookModel *const model =
@@ -449,14 +449,14 @@ void test_a_notebook_that_does_not_read_or_store_is_not_open(void)
 {
     char why[512];
     // a text that is no JSON, a tree that the pool cannot reserve, and a store of the document that fails
-    TEST_ASSERT_FALSE(opened_as("{not json", why, sizeof(why)));
+    TEST_ASSERT_FALSE(opened_as("{not json", why, EMBED_SIZEOF(why)));
     s_reserve_refused = 1;
-    TEST_ASSERT_FALSE(opened_as(s_notebook, why, sizeof(why)));
+    TEST_ASSERT_FALSE(opened_as(s_notebook, why, EMBED_SIZEOF(why)));
     s_reserve_refused = 0;
     s_store_refused = 1;
-    TEST_ASSERT_FALSE(opened_as(s_notebook, why, sizeof(why)));
+    TEST_ASSERT_FALSE(opened_as(s_notebook, why, EMBED_SIZEOF(why)));
     s_store_refused = 0;
-    TEST_ASSERT_TRUE(opened_as(s_notebook, why, sizeof(why)));
+    TEST_ASSERT_TRUE(opened_as(s_notebook, why, EMBED_SIZEOF(why)));
     // an output that the store refuses fails its put
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
     CliNotebookCell first = notebook_cell_at(model, 0u);
@@ -465,7 +465,7 @@ void test_a_notebook_that_does_not_read_or_store_is_not_open(void)
     EMBED_CALL(cli_notebook_model_internal.bound, CliNotebookModelCtx, .model = model, .cell = 0u, .id = "r1");
     received(model, "stream", "r1", "{\"name\":\"stdout\",\"text\":\"refused\\n\"}");
     s_store_refused = 1;
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     s_store_refused = 0;
 }
 
@@ -489,20 +489,20 @@ void test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_
     static const char s_plain[] = "{\"cells\":[{\"cell_type\":\"code\",\"execution_count\":null,\"metadata\":{},"
                                   "\"outputs\":[],\"source\":[\"x\"]}],\"nbformat\":4,\"nbformat_minor\":5}\n";
     char why[512];
-    TEST_ASSERT_TRUE(opened_as(s_plain, why, sizeof(why)));
+    TEST_ASSERT_TRUE(opened_as(s_plain, why, EMBED_SIZEOF(why)));
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = model->kernel_name, .src = "python3", .cap = NAME_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = model->kernel_language, .src = "python", .cap = NAME_MAX_LEN});
     char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_kernel", folder);
     char full[PATH_MAX_LEN];
-    VerbaLinea full_line = {full, sizeof(full), 0ULL};
+    VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/k.ipynb");
     (void)mmgr_line_finish(&full_line);
     // the walk of the cell's text fails, and the cell saves with an empty source
     s_walk_refused = 1;
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = "nb:a", .full = full,
                                 .err_msg = &err_msg));
     s_walk_refused = 0;
@@ -532,12 +532,12 @@ static void flooded(void *context)
 void test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages(void)
 {
     char why[512];
-    TEST_ASSERT_TRUE(opened_as(s_notebook, why, sizeof(why)));
+    TEST_ASSERT_TRUE(opened_as(s_notebook, why, EMBED_SIZEOF(why)));
     s_flooded = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_sent_all, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_receiver_waits, 0u);
     static Thread s_receiver;
-    s_receiver = (Thread){flooded, NULL, PLATFORM_PRIORITY_WORK};
+    s_receiver = (Thread){flooded, EMBED_NULL, PLATFORM_PRIORITY_WORK};
     TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_receiver));
     // the receiver fills the ring and waits before the first step
     for (unsigned long long tries = 0ULL; (EMBED_ATOMIC_ADD_32(&s_receiver_waits, 0u) == 0u) && (tries < 50000000ULL);
@@ -550,10 +550,10 @@ void test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages(
     for (unsigned long long tries = 0ULL; (EMBED_ATOMIC_ADD_32(&s_sent_all, 0u) == 0u) && (tries < 50000000ULL);
          tries += 1ULL)
     {
-        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
         platform_thread_yield();
     }
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_ADD_32(&s_sent_all, 0u));
-    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+    (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_KERNEL_BUSY, s_flooded->state);
 }

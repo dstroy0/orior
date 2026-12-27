@@ -70,11 +70,11 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(1u << 26u);
-    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_before, .length = sizeof(s_before) - 1u,
-                         .use = kept_checked, .owner = g_view_owner),
+    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_before,
+                         .length = EMBED_SIZEOF(s_before) - 1u, .use = kept_checked, .owner = g_view_owner),
               "the first text of the check reads as a skeleton");
-    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_after, .length = sizeof(s_after) - 1u,
-                         .use = found_checked, .owner = g_view_owner),
+    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_after,
+                         .length = EMBED_SIZEOF(s_after) - 1u, .use = found_checked, .owner = g_view_owner),
               "the second text of the check reads as a skeleton");
     return cli_on_check();
 }

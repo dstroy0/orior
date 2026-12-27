@@ -78,15 +78,15 @@ extern "C"
 // which follows the list waits for
 #define QRY_CARRIER_OPENED "carrier_opened"
 
-    // the shared memory of the run that QRY in the environment names, mapped once a process. The result is NULL where
-    // QRY names none, or where its writer made none
+    // the shared memory of the run that QRY in the environment names, mapped once a process. The result is EMBED_NULL
+    // where QRY names none, or where its writer made none
     QryShared *qry_member_run(void);
 
-    // the path of the run's .qry: NULL where there is no run
+    // the path of the run's .qry: EMBED_NULL where there is no run
     const char *qry_member_path(void);
 
-    // the top of the tree that the writer of the run got, with each file of the run named under it. The result is NULL
-    // where there is no run
+    // the top of the tree that the writer of the run got, with each file of the run named under it. The result is
+    // EMBED_NULL where there is no run
     const char *qry_member_top(void);
 
     // The path of the file whose name from the top of the tree is `name`, into `path`, which has room for `room`. In a
@@ -95,7 +95,7 @@ extern "C"
     int qry_member_top_path(const char *name, char *path, embed_word room);
 
     // this process made a member of the run of the .qry at `path`, in place of its old run. The result is its shared
-    // memory, or NULL where no writer made it
+    // memory, or EMBED_NULL where no writer made it
     QryShared *qry_member_joined(const char *path);
 
     // this process a member of no run: its ring waited on until the writer took it all and given back, the run's
@@ -107,7 +107,7 @@ extern "C"
     int qry_member_writer_runs(const char *path);
 
     // the ring of this thread in the run, one module of the run for each thread. The thread takes it and gives it
-    // memory the first time it appends to the run. The result is NULL where there is no run or no ring is free
+    // memory the first time it appends to the run. The result is EMBED_NULL where there is no run or no ring is free
     QryRing *qry_member_ring(void);
 
     // The record of `name` that holds the `blob_length` bytes at `blob`, at `priority`. The call writes it once into
@@ -152,13 +152,13 @@ extern "C"
     unsigned long long qry_member_gathered(const char *name, unsigned char *gathered, unsigned long long room);
 
     // the latest record of `name`, the schedule read from its end back, and its place in `*place` where `place` is
-    // not NULL: 1, or 0 where the run contains none
+    // not EMBED_NULL: 1, or 0 where the run contains none
     int qry_member_latest(const char *name, const QryRecord **record, unsigned long long *place);
 
     // The latest record of each of the `count` names of `named`, at the place `from` of the schedule or past it. Each
-    // goes into `records` at the `at` of its name, and its place into `places` there, where `places` is not NULL. A
-    // name that the run does not hold so gets NULL. The call sorts `named` once, with `scratch` as the room of the
-    // sort, which holds `count` names. It then reads the schedule once, from its end back to `from`, with a binary
+    // goes into `records` at the `at` of its name, and its place into `places` there, where `places` is not EMBED_NULL.
+    // A name that the run does not hold so gets EMBED_NULL. The call sorts `named` once, with `scratch` as the room of
+    // the sort, which holds `count` names. It then reads the schedule once, from its end back to `from`, with a binary
     // search for each record. The result is the count of names that it found
     unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigned int count,
                                          unsigned long long from, const QryRecord **records,
@@ -179,7 +179,7 @@ extern "C"
     void qry_member_named_filled(QryGathered *named, unsigned int count, unsigned long long to,
                                  unsigned char *gathered);
 
-    // the blob of the latest record of `name` where it is, its bytes, and its place where `place` is not NULL: 1,
+    // the blob of the latest record of `name` where it is, its bytes, and its place where `place` is not EMBED_NULL: 1,
     // or 0 where the run contains none
     int qry_member_blob(const char *name, const unsigned char **blob, unsigned long long *size,
                         unsigned long long *place);
@@ -302,7 +302,7 @@ extern "C"
     // the one clock every process of the run reads, in nanoseconds
     unsigned long long qry_member_clock(void);
 
-    // the shared memory of the run at `path`, which its writer made: NULL where it made none
+    // the shared memory of the run at `path`, which its writer made: EMBED_NULL where it made none
     QryShared *qry_member_shared(const char *path);
 
     // the shared memory qry_member_shared mapped let go

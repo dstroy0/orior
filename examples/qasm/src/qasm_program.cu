@@ -17,10 +17,10 @@ static void qasm_step(EngineRecordStep *steps, unsigned int *count, EngineRecord
 
 void qasm_program_release(QasmProgram *program)
 {
-    if (program->record != NULL)
+    if (program->record != EMBED_NULL)
     {
         cycle_record_release(program->record);
-        program->record = NULL;
+        program->record = EMBED_NULL;
     }
     if (program->layout_built != 0u)
     {
@@ -38,7 +38,7 @@ static void qasm_step_scale(EngineRecordStep *steps, unsigned int *count)
 
 int qasm_program_load(QasmProgram *program, unsigned int which, int on_host, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     EngineRecordStep steps[32];
     unsigned int count = 0u;
     unsigned int field_bits[6] = {QASM_FIELD_BITS, QASM_FIELD_BITS, QASM_FIELD_BITS,
@@ -139,8 +139,8 @@ int qasm_program_load(QasmProgram *program, unsigned int which, int on_host, Eng
         outputs[0] = 4u;
         output_count = 1u;
     }
-    const KeymathRecordRequest encode_request = {steps,        count, field_bits, fields,        members, outputs,
-                                                 output_count, NULL,  0u,         &program->key, error};
+    const KeymathRecordRequest encode_request = {steps,        count,      field_bits, fields,        members, outputs,
+                                                 output_count, EMBED_NULL, 0u,         &program->key, error};
     if (keymath_record_encode(&encode_request) == KEYMATH_ERROR)
     {
         engine_error_frame(error);

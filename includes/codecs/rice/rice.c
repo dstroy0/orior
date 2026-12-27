@@ -37,8 +37,7 @@ static unsigned int rice_fs_max(unsigned int width)
 
 static unsigned int rice_taken(unsigned int width, unsigned int block)
 {
-    return (((width == 1u) || (width == 2u) || (width == 4u)) && (block >= 1u) && (block <= RICE_BLOCK_MAX)) ? 1u
-                                                                                                             : 0u;
+    return (((width == 1u) || (width == 2u) || (width == 4u)) && (block >= 1u) && (block <= RICE_BLOCK_MAX)) ? 1u : 0u;
 }
 
 static void rice_byte_out(RiceWriter *writer, unsigned char byte)
@@ -93,7 +92,8 @@ static unsigned long long rice_mapped(int next, int last, unsigned int width)
 {
     const unsigned long long mask = (width == 1u) ? 0xFFULL : ((width == 2u) ? 0xFFFFULL : 0xFFFFFFFFULL);
     const unsigned long long top = (width == 1u) ? 0x80ULL : ((width == 2u) ? 0x8000ULL : 0x80000000ULL);
-    const unsigned long long difference = ((unsigned long long)(unsigned int)next - (unsigned long long)(unsigned int)last) & mask;
+    const unsigned long long difference =
+        ((unsigned long long)(unsigned int)next - (unsigned long long)(unsigned int)last) & mask;
     // the shifted difference stays within the width's bits for the int case, since cfitsio takes ~(x << 1) in 32 bits
     const unsigned long long doubled = (difference << 1u) & mask;
     return ((difference & top) != 0ULL) ? (~doubled & mask) : doubled;
@@ -102,7 +102,7 @@ static unsigned long long rice_mapped(int next, int last, unsigned int width)
 long long rice_encode(const int *values, unsigned long long count, unsigned int width, unsigned int block,
                       unsigned char *out, unsigned long long capacity)
 {
-    if (!rice_taken(width, block) || (count == 0ULL) || (values == NULL) || (out == NULL))
+    if (!rice_taken(width, block) || (count == 0ULL) || (values == EMBED_NULL) || (out == EMBED_NULL))
     {
         return -1LL;
     }
@@ -205,7 +205,8 @@ static int rice_signed(unsigned long long word, unsigned int width)
 int rice_decode(const unsigned char *in, unsigned long long in_bytes, unsigned int width, unsigned int block,
                 int *values, unsigned long long count)
 {
-    if (!rice_taken(width, block) || (count == 0ULL) || (in == NULL) || (values == NULL) || (in_bytes < width))
+    if (!rice_taken(width, block) || (count == 0ULL) || (in == EMBED_NULL) || (values == EMBED_NULL) ||
+        (in_bytes < width))
     {
         return 0;
     }
@@ -259,7 +260,8 @@ int rice_decode(const unsigned char *in, unsigned long long in_bytes, unsigned i
                 held_count -= direct_bits;
                 const unsigned long long whole = (held >> held_count) & ((1ULL << direct_bits) - 1ULL);
                 held &= (held_count == 0u) ? 0ULL : ((1ULL << held_count) - 1ULL);
-                const unsigned long long difference = ((whole & 1ULL) == 0ULL) ? (whole >> 1u) : (~(whole >> 1u) & mask);
+                const unsigned long long difference =
+                    ((whole & 1ULL) == 0ULL) ? (whole >> 1u) : (~(whole >> 1u) & mask);
                 last = (difference + last) & mask;
                 values[at] = rice_signed(last, width);
             }
@@ -295,7 +297,8 @@ int rice_decode(const unsigned char *in, unsigned long long in_bytes, unsigned i
                 const unsigned long long low = (fs == 0u) ? 0ULL : ((held >> held_count) & ((1ULL << fs) - 1ULL));
                 held &= (held_count == 0u) ? 0ULL : ((1ULL << held_count) - 1ULL);
                 const unsigned long long whole = (zeros << fs) | low;
-                const unsigned long long difference = ((whole & 1ULL) == 0ULL) ? (whole >> 1u) : (~(whole >> 1u) & mask);
+                const unsigned long long difference =
+                    ((whole & 1ULL) == 0ULL) ? (whole >> 1u) : (~(whole >> 1u) & mask);
                 last = (difference + last) & mask;
                 values[at] = rice_signed(last, width);
             }

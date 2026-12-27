@@ -75,8 +75,8 @@ unsigned int sea_outside(const SeaCfg *args)
         const char *rest = text;
         for (const char *at = cellul.find(
                  &(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = s_marks[mark], .other_cap = POOL_BYTES});
-             at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                             .src = rest, .cap = POOL_BYTES, .other = s_marks[mark], .other_cap = POOL_BYTES}))
+             at != EMBED_NULL; at = cellul.find(&(CatenaFinitaCfg){
+                                   .src = rest, .cap = POOL_BYTES, .other = s_marks[mark], .other_cap = POOL_BYTES}))
         {
             rest = at + cellul.len(&(CatenaFinitaCfg){.src = s_marks[mark], .cap = POOL_BYTES});
             const char *trimmed = rest;
@@ -125,7 +125,7 @@ unsigned int sea_outside(const SeaCfg *args)
 int sea_fuse_at(const SeaErrMsgProgramSizeCfg *args)
 {
     unsigned long long *at = args->at;
-    const unsigned long long length = sizeof(s_fuse) - 1u;
+    const unsigned long long length = EMBED_SIZEOF(s_fuse) - 1u;
     for (unsigned long long place = 0ULL; (place + length) <= args->size; place += 1ULL)
     {
         if ((args->program[place] == (unsigned char)s_fuse[0]) &&
@@ -312,13 +312,13 @@ int sea_note(const SeaErrMsgCfg *args)
     args->note->table_size = (count + 2ULL) * 56ULL;
     args->note->note_at = args->note->region + (((args->note->table_size + 3ULL) / 4ULL) * 4ULL);
     // the note: its name's size and the blob's, its type 0, its name ended by a 0 and padded to four bytes
-    const unsigned long long name_size = sizeof(s_resource);
+    const unsigned long long name_size = EMBED_SIZEOF(s_resource);
     if (args->data_size > 0xffffffffULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("sea.blob-past-4-gb"));
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = args->note->head, .val = 0, .bytes = sizeof(args->note->head)});
+    memor.set(&(MemoriaCfg){.dst = args->note->head, .val = 0, .bytes = EMBED_SIZEOF(args->note->head)});
     EMBED_CALL(sea_append, SeaCtx, .bytes_out = args->note->head, .at = 0ULL, .value_value = name_size, .width = 4u);
     EMBED_CALL(sea_append, SeaCtx, .bytes_out = args->note->head, .at = 4ULL, .value_value = args->data_size,
                .width = 4u);

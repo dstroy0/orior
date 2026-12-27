@@ -23,7 +23,7 @@ typedef struct
     Wake wake;
 } BenchReaders;
 
-static BenchReaders s_readers = {NULL, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u), 0, WAKE_INIT};
+static BenchReaders s_readers = {EMBED_NULL, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u), 0, WAKE_INIT};
 
 // each file read in turn: through the cells, or through the system's allocator alone where the readers are plain
 static void readers_run(void *context)
@@ -45,8 +45,8 @@ static void readers_run(void *context)
                                                  .path = corpus->paths[index], .size_pointer = &size)
                                           ? platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner,
                                                                 PLATFORM_TIER_TEMPORARY)
-                                          : NULL;
-            if (capacity != NULL)
+                                          : EMBED_NULL;
+            if (capacity != EMBED_NULL)
             {
                 (void)EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = corpus->paths[index],
                                  .from = 0ULL, .bytes_bytes = capacity, .count_u64 = size, .got = &size);
@@ -78,10 +78,10 @@ BenchMeasure bench_files_read_by(const BenchCorpus *corpus, unsigned int threads
         const unsigned long long began = clock_microseconds();
         for (unsigned int at = 0u; at < threads; at += 1u)
         {
-            s_thread[at] = (Thread){readers_run, NULL, PLATFORM_PRIORITY_WORK};
+            s_thread[at] = (Thread){readers_run, EMBED_NULL, PLATFORM_PRIORITY_WORK};
             if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread[at]))
             {
-                readers_run(NULL);
+                readers_run(EMBED_NULL);
             }
         }
         // the read of the wake comes before the test, and a reader that ends between the two wakes the wait
@@ -116,10 +116,10 @@ BenchMeasure bench_picked(const BenchCorpus *corpus)
         {
             tree_forgotten();
         }
-        Picked picked = {NULL, 0u, 0ULL};
+        Picked picked = {EMBED_NULL, 0u, 0ULL};
         const unsigned long long began = clock_microseconds();
         (void)EMBED_CALL(cli_files_picked_internal.pick, CliFilesPickedCtx, .picked = &picked, .root = under,
-                         .filter = picked_include, .context = NULL);
+                         .filter = picked_include, .context = EMBED_NULL);
         const unsigned long long consumed = clock_microseconds() - began;
         EMBED_CALL(cli_files_picked_internal.picked_let, CliFilesPickedCtx, .picked = &picked);
         measure.bytes = corpus->whole;
@@ -139,7 +139,7 @@ BenchMeasure bench_search(const BenchCorpus *corpus, const char *needle)
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const CliPatterns none = {0};
         out.at = 0ULL;
         if (round == 0u)

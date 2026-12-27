@@ -134,11 +134,11 @@ unsigned int skeleton_call_constraint_name_chosen(const SkeletonCallCfg *args);
 void skeleton_call_constraint_shown(const SkeletonCallCfg *args);
 // what the pencil of the row `at` gives the constraint, one of R2D_SKELETON_CHOOSE_*, NONE for a row with no pencil
 unsigned int skeleton_call_constraint_choice(const SkeletonCallCfg *args);
-// The text of the number in the row `at`, NULL where it takes no change. The two calls after it put the text of the
-// open field, and step the number. Each gives 1 where the text of the view changed
+// The text of the number in the row `at`, EMBED_NULL where it takes no change. The two calls after it put the text of
+// the open field, and step the number. Each gives 1 where the text of the view changed
 const char *skeleton_call_constraint_text(const SkeletonCallCfg *args);
-// The text of the number `at` of the grid of the picked transform constraint. NULL in animate mode, and for a number
-// with no wire (skeleton_call_slot.c)
+// The text of the number `at` of the grid of the picked transform constraint. EMBED_NULL in animate mode, and for a
+// number with no wire (skeleton_call_slot.c)
 const char *skeleton_call_grid_text(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_constraint_copied` (skeleton_editor.h)
 int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args);
@@ -192,8 +192,8 @@ int skeleton_call_event_taken(const SkeletonCallCfg *args);
 void skeleton_call_event_followed(const SkeletonCallCfg *args);
 // The properties of the picked event into `shown_out`. The next calls are in that file too
 void skeleton_call_event_shown(const SkeletonCallCfg *args);
-// The text of the field `field` of the picked event, NULL where it takes no change. The two calls after it put the text
-// of the open field, and step its number. Each gives 1 where the text of the view changed
+// The text of the field `field` of the picked event, EMBED_NULL where it takes no change. The two calls after it put
+// the text of the open field, and step its number. Each gives 1 where the text of the view changed
 const char *skeleton_call_event_text(const SkeletonCallCfg *args);
 // the sounds of the event keys of `skeleton` read for the active animation
 void skeleton_call_event_audio_read(const SkeletonCallCfg *args);
@@ -246,7 +246,7 @@ void skeleton_call_offset_restored(const SkeletonCallCfg *args);
 int skeleton_call_offset_wrapped(const SkeletonCallCfg *args);
 // the shares made again for the `count` places at `places`, where something of the last read changed
 void skeleton_call_soft_read(const SkeletonCallCfg *args);
-// the share of each vertex of the selection in the soft selection, NULL where it is off
+// the share of each vertex of the selection in the soft selection, EMBED_NULL where it is off
 const float *skeleton_call_soft_shares(const SkeletonCallCfg *args);
 // Mesh Tools as the view shows it
 R2dSkeletonSoftShown skeleton_call_soft_shown(const SkeletonCallCfg *args);

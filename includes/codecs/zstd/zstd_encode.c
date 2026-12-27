@@ -380,26 +380,26 @@ unsigned long long zstd_encode_bound(unsigned long long in_bytes)
 
 long long zstd_encode(const EngineBytesRequest *request)
 {
-    if ((request == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) || (request->out == NULL) ||
-        (request->in_bytes >= 0xFFFFFFFFULL))
+    if ((request == EMBED_NULL) || ((request->in == EMBED_NULL) && (request->in_bytes != 0ULL)) ||
+        (request->out == EMBED_NULL) || (request->in_bytes >= 0xFFFFFFFFULL))
     {
         return ENGINE_BYTES_ERROR;
     }
     const unsigned long long in_bytes = request->in_bytes;
-    ZstdEncodeWork *const work =
-        (ZstdEncodeWork *)platform_cell_taken(sizeof(ZstdEncodeWork), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    unsigned int *const heads = (unsigned int *)platform_cell_cleared(
-        1ULL << ZSTD_ENCODE_KEY_BITS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ZstdEncodeWork *const work = (ZstdEncodeWork *)platform_cell_taken(
+        EMBED_SIZEOF(ZstdEncodeWork), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const heads =
+        (unsigned int *)platform_cell_cleared(1ULL << ZSTD_ENCODE_KEY_BITS, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const previous = (unsigned int *)platform_cell_taken(
-        ZSTD_ENCODE_WINDOW * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ZSTD_ENCODE_WINDOW * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     static const ZstdTableType s_literal_lengths = {zstd_literal_length_predefined, ZSTD_LITERAL_LENGTH_SYMBOLS, 6u,
                                                     ZSTD_LITERAL_LENGTH_SYMBOLS, 9u};
     static const ZstdTableType s_match_lengths = {zstd_match_length_predefined, ZSTD_MATCH_LENGTH_SYMBOLS, 6u,
                                                   ZSTD_MATCH_LENGTH_SYMBOLS, 9u};
     static const ZstdTableType s_offsets = {zstd_offset_predefined, ZSTD_OFFSET_PREDEFINED_SYMBOLS, 5u,
                                             ZSTD_OFFSET_SYMBOLS, 8u};
-    int ok = (work != NULL) && (heads != NULL) && (previous != NULL);
+    int ok = (work != EMBED_NULL) && (heads != EMBED_NULL) && (previous != EMBED_NULL);
     ok = ok && zstd_encode_table_built(&work->literal_lengths, &s_literal_lengths) &&
          zstd_encode_table_built(&work->match_lengths, &s_match_lengths) &&
          zstd_encode_table_built(&work->offsets, &s_offsets);

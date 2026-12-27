@@ -41,7 +41,8 @@ static void png_written(const char *relative, unsigned int width, Color color)
     unsigned char file[1024];
     unsigned long long size = 0ULL;
     cli_check(EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = width, .height = 1u, .raster = &raster,
-                         .out = file, .room = sizeof(file), .size_out = &size, .owner = g_view_owner) == REDDO2D_READ,
+                         .out = file, .room = EMBED_SIZEOF(file), .size_out = &size,
+                         .owner = g_view_owner) == REDDO2D_READ,
               "the writer gives a PNG of the check");
     file_written(relative, file, size);
 }
@@ -74,8 +75,8 @@ static void svg_checked(void)
     const char svg[] = "<svg viewBox=\"0 0 8 8\">\n<g id=\"arm\"><rect width=\"2\" height=\"2\"/></g>\n"
                        "<g id=\"leg\"><rect width=\"4\" height=\"2\"/></g>\n</svg>\n";
     const char broken[] = "<svg>\n<g id=\"arm\">\n</svg>\n";
-    file_written("hero.svg", svg, sizeof(svg) - 1u);
-    file_written("broken.svg", broken, sizeof(broken) - 1u);
+    file_written("hero.svg", svg, EMBED_SIZEOF(svg) - 1u);
+    file_written("broken.svg", broken, EMBED_SIZEOF(broken) - 1u);
     Reddo2dArt art;
     unsigned int line = 0u;
     cli_check((art_read("", &art, &line) == REDDO2D_READ) && (art.kind == REDDO2D_ART_NONE), "no images reads no art");
@@ -150,7 +151,7 @@ static void sequence_checked(void)
     cli_check(platform_folder_made(path), "the folder of the sequences is made");
     path_of("run/arm", path);
     cli_check(platform_folder_made(path), "the folder of the arm is made");
-    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_files) / EMBED_SIZEOF(s_files[0])); at += 1u)
     {
         png_written(s_files[at], 1u, 0xffff0000u);
     }
@@ -165,7 +166,7 @@ static void sequence_checked(void)
               "a name with no numbered image has no sequence");
     static const char s_svg[] = "<svg width='8' height='8'><g id='eye2'><rect width='1' height='1'/></g>"
                                 "<g id='eye1'><rect width='2' height='2'/></g></svg>";
-    file_written("eyes.svg", s_svg, sizeof(s_svg) - 1u);
+    file_written("eyes.svg", s_svg, EMBED_SIZEOF(s_svg) - 1u);
     cli_check(sequence_is("eyes.svg", "eye", 2u, 1u, 0u), "the groups of an SVG file give a sequence too");
 }
 
@@ -183,7 +184,7 @@ static unsigned long long missing_of(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_missing_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_missing_cell)))
     {
         return ~0ULL;
     }

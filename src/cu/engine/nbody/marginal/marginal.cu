@@ -10,7 +10,7 @@
 
 static_assert(MARGINAL_TARGETS_MAX <= 64u, "marginal: the targets taken must fit one 64 bit mask");
 
-static_assert(sizeof(unsigned int) == 4u, "marginal: unsigned int must be 32 bits, a limb");
+static_assert(EMBED_SIZEOF(unsigned int) == 4u, "marginal: unsigned int must be 32 bits, a limb");
 
 static_assert(MARGINAL_ARRANGEMENTS_MAX <= (1ULL << 32u),
               "marginal: a sum of arrangements must grow by one limb at max");
@@ -135,8 +135,9 @@ PLATFORM_DEVICE_KERNEL(marginal_kernel, MarginalLaunch launch)
 
 extern "C" long marginal_run(const MarginalRequest *request)
 {
-    if ((request == NULL) || (request->questions == NULL) || (request->sources == NULL) || (request->options == NULL) ||
-        (request->question_sums == NULL) || (request->option_sums == NULL))
+    if ((request == EMBED_NULL) || (request->questions == EMBED_NULL) || (request->sources == EMBED_NULL) ||
+        (request->options == EMBED_NULL) || (request->question_sums == EMBED_NULL) ||
+        (request->option_sums == EMBED_NULL))
     {
         return MARGINAL_ERROR;
     }
@@ -153,16 +154,18 @@ extern "C" long marginal_run(const MarginalRequest *request)
     // every byte 0 at the take. The call gives them back last first before it returns
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, (unsigned int)platform_place_g_engine_owner);
-    void *cell[5] = {NULL, NULL, NULL, NULL, NULL};
+    void *cell[5] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int ok =
         tessera_job_cells_in(&cells, request->questions,
-                             (unsigned long long)request->question_count * sizeof(MarginalQuestion), &cell[0]) &&
+                             (unsigned long long)request->question_count * EMBED_SIZEOF(MarginalQuestion), &cell[0]) &&
         tessera_job_cells_in(&cells, request->sources,
-                             (unsigned long long)request->source_count * sizeof(MarginalSource), &cell[1]) &&
+                             (unsigned long long)request->source_count * EMBED_SIZEOF(MarginalSource), &cell[1]) &&
         tessera_job_cells_in(&cells, request->options,
-                             (unsigned long long)request->option_count * sizeof(MarginalOption), &cell[2]) &&
-        tessera_job_cells_room(&cells, ((unsigned long long)question_words + 1ULL) * sizeof(unsigned int), &cell[3]) &&
-        tessera_job_cells_room(&cells, ((unsigned long long)option_words + 1ULL) * sizeof(unsigned int), &cell[4]);
+                             (unsigned long long)request->option_count * EMBED_SIZEOF(MarginalOption), &cell[2]) &&
+        tessera_job_cells_room(&cells, ((unsigned long long)question_words + 1ULL) * EMBED_SIZEOF(unsigned int),
+                               &cell[3]) &&
+        tessera_job_cells_room(&cells, ((unsigned long long)option_words + 1ULL) * EMBED_SIZEOF(unsigned int),
+                               &cell[4]);
     // Explicit casts read each cell as the records and the limbs that it holds
     const MarginalQuestion *const questions = (const MarginalQuestion *)cell[0];
     const MarginalSource *const sources = (const MarginalSource *)cell[1];
@@ -172,7 +175,7 @@ extern "C" long marginal_run(const MarginalRequest *request)
     if (ok && (request->question_count != 0u))
     {
         MarginalLaunch launch;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &launch, .bytes = sizeof(launch), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &launch, .bytes = EMBED_SIZEOF(launch), .val = 0);
         launch.questions = questions;
         launch.question_count = request->question_count;
         launch.sources = sources;
@@ -185,9 +188,9 @@ extern "C" long marginal_run(const MarginalRequest *request)
     }
     ok = ok &&
          tessera_job_crossed_out(request->question_sums, question_sums,
-                                 (unsigned long long)question_words * sizeof(unsigned int)) &&
+                                 (unsigned long long)question_words * EMBED_SIZEOF(unsigned int)) &&
          tessera_job_crossed_out(request->option_sums, option_sums,
-                                 (unsigned long long)option_words * sizeof(unsigned int));
+                                 (unsigned long long)option_words * EMBED_SIZEOF(unsigned int));
     tessera_job_cells_given(&cells);
     return ok ? (long)request->question_count : MARGINAL_ERROR;
 }

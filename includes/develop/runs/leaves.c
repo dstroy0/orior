@@ -33,21 +33,22 @@ static QueryAnswer query_terminal_prompt(const EachPathCfg *args)
     for (;;)
     {
         char question[QUERY_PATH_MAX_LEN + 64u];
-        VerbaLinea line = {question, sizeof(question), 0ULL};
+        VerbaLinea line = {question, EMBED_SIZEOF(question), 0ULL};
         mmgr_line_put(&line, "leave ");
         mmgr_line_put(&line, args->path);
         mmgr_line_put(&line, " as the run leaves it? [y/n/all/none] ");
         EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = question,
                    .length = line.at);
         char answer[64];
-        const unsigned long long read = EMBED_CALL(query_capacity_line_internal.terminal_line_read,
-                                                   QueryCapacityLineCtx, .line = answer, .capacity = sizeof(answer));
+        const unsigned long long read =
+            EMBED_CALL(query_capacity_line_internal.terminal_line_read, QueryCapacityLineCtx, .line = answer,
+                       .capacity = EMBED_SIZEOF(answer));
         if ((read == QRY_MEMBER_UNREAD) || (read == 0ULL))
         {
             return QUERY_ANSWER_NONE;
         }
         // an answer longer than any of the four is no answer, and the call asks the question again
-        if (read >= sizeof(answer))
+        if (read >= EMBED_SIZEOF(answer))
         {
             continue;
         }
@@ -78,7 +79,7 @@ static QueryAnswer query_terminal_prompt(const EachPathCfg *args)
 
 QueryPrompter query_terminal(void)
 {
-    const QueryPrompter prompter = {query_terminal_prompt, NULL};
+    const QueryPrompter prompter = {query_terminal_prompt, EMBED_NULL};
     return prompter;
 }
 
@@ -106,8 +107,8 @@ typedef struct
     VerbaLinea *displayed;
     unsigned int changes;
 } LeavesCtx;
-// the lines of `size` bytes at `bytes` cut at their ends into `line` and `length`, or counted where `line` is NULL:
-// their count
+// the lines of `size` bytes at `bytes` cut at their ends into `line` and `length`, or counted where `line` is
+// EMBED_NULL: their count
 EMBED_INLINE unsigned int query_lines_cut(const LeavesCtx *args)
 {
     const unsigned char *bytes = args->bytes;
@@ -117,11 +118,11 @@ EMBED_INLINE unsigned int query_lines_cut(const LeavesCtx *args)
     {
         const unsigned char *const newline = (const unsigned char *)memor.chr(
             &(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = (embed_word)(args->size - at)});
-        const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - bytes) : args->size;
+        const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - bytes) : args->size;
         unsigned long long cut = end - at;
         // a line read as Rust's `lines` reads it: its `\r` before the `\n` left off
         cut -= ((cut != 0ULL) && (bytes[at + cut - 1ULL] == '\r')) ? 1ULL : 0ULL;
-        if (args->line != NULL)
+        if (args->line != EMBED_NULL)
         {
             args->line[count] = (const char *)(bytes + at);
             // a line is far shorter than an unsigned int counts
@@ -148,12 +149,12 @@ EMBED_INLINE int query_line_same(const LeavesCtx *args)
 // the reach on diagonal `k` before step `d`, as the band of that step records it
 #define QUERY_TRACED(diff_, d_, k_) (diff_)->band[((d_) * (d_)) + ((k_) + (d_))]
 
-// `count` items of `size` bytes each in a cell of their own, NULL where none are or the cells cannot meet them. The
-// cell ends with the show of its file: the temporary tier
+// `count` items of `size` bytes each in a cell of their own, EMBED_NULL where none are or the cells cannot meet them.
+// The cell ends with the show of its file: the temporary tier
 EMBED_INLINE void *query_diff_part(const LeavesCtx *args)
 {
     embed_word size = args->size_size;
-    return (args->count > 0ULL) ? g_platform_guard->temporary_buf_alloc(args->count * size, g_query_owner) : NULL;
+    return (args->count > 0ULL) ? g_platform_guard->temporary_buf_alloc(args->count * size, g_query_owner) : EMBED_NULL;
 }
 
 // the lines of `before` and `after` counted, then cut into cells of their counts, with the reach over every diagonal
@@ -162,28 +163,28 @@ EMBED_INLINE int query_diff_alloc(const LeavesCtx *args)
 {
     const unsigned char *before = args->before;
     const unsigned char *after = args->after;
-    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = sizeof(*args->diff)});
-    args->diff->n = EMBED_CALL(query_lines_cut, LeavesCtx, .bytes = before, .size = args->before_size, .line = NULL,
-                               .length = NULL);
-    args->diff->m =
-        EMBED_CALL(query_lines_cut, LeavesCtx, .bytes = after, .size = args->after_size, .line = NULL, .length = NULL);
+    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = EMBED_SIZEOF(*args->diff)});
+    args->diff->n = EMBED_CALL(query_lines_cut, LeavesCtx, .bytes = before, .size = args->before_size,
+                               .line = EMBED_NULL, .length = EMBED_NULL);
+    args->diff->m = EMBED_CALL(query_lines_cut, LeavesCtx, .bytes = after, .size = args->after_size, .line = EMBED_NULL,
+                               .length = EMBED_NULL);
     // the counts of two texts' lines, which an int represents
     args->diff->reach_middle = (int)(args->diff->n + args->diff->m) + 1;
-    args->diff->before = EMBED_CALL(query_diff_part, LeavesCtx, .count = args->diff->n, .size_size = sizeof(char *),
-                                    .what = "a diff's lines before");
+    args->diff->before = EMBED_CALL(query_diff_part, LeavesCtx, .count = args->diff->n,
+                                    .size_size = EMBED_SIZEOF(char *), .what = "a diff's lines before");
     args->diff->before_length = EMBED_CALL(query_diff_part, LeavesCtx, .count = args->diff->n,
-                                           .size_size = sizeof(unsigned int), .what = "a diff's lines before");
-    args->diff->after = EMBED_CALL(query_diff_part, LeavesCtx, .count = args->diff->m, .size_size = sizeof(char *),
-                                   .what = "a diff's lines after");
+                                           .size_size = EMBED_SIZEOF(unsigned int), .what = "a diff's lines before");
+    args->diff->after = EMBED_CALL(query_diff_part, LeavesCtx, .count = args->diff->m,
+                                   .size_size = EMBED_SIZEOF(char *), .what = "a diff's lines after");
     args->diff->after_length = EMBED_CALL(query_diff_part, LeavesCtx, .count = args->diff->m,
-                                          .size_size = sizeof(unsigned int), .what = "a diff's lines after");
+                                          .size_size = EMBED_SIZEOF(unsigned int), .what = "a diff's lines after");
     args->diff->reach =
         EMBED_CALL(query_diff_part, LeavesCtx, .count = 2ULL * (unsigned long long)args->diff->reach_middle + 1ULL,
-                   .size_size = sizeof(int), .what = "a diff's reach");
+                   .size_size = EMBED_SIZEOF(int), .what = "a diff's reach");
     const int reserved =
-        ((args->diff->n == 0u) || ((args->diff->before != NULL) && (args->diff->before_length != NULL))) &&
-        ((args->diff->m == 0u) || ((args->diff->after != NULL) && (args->diff->after_length != NULL))) &&
-        (args->diff->reach != NULL);
+        ((args->diff->n == 0u) || ((args->diff->before != EMBED_NULL) && (args->diff->before_length != EMBED_NULL))) &&
+        ((args->diff->m == 0u) || ((args->diff->after != EMBED_NULL) && (args->diff->after_length != EMBED_NULL))) &&
+        (args->diff->reach != EMBED_NULL);
     if (reserved)
     {
         (void)EMBED_CALL(query_lines_cut, LeavesCtx, .bytes = before, .size = args->before_size,
@@ -202,11 +203,12 @@ EMBED_INLINE int query_diff_steps(const LeavesCtx *args)
     const int lines_before = (int)args->diff->n;
     const int lines_after = (int)args->diff->m;
     const int max = lines_before + lines_after;
-    memor.set(&(MemoriaCfg){
-        .dst = args->diff->reach, .val = 0, .bytes = ((2u * (embed_word)args->diff->reach_middle) + 1u) * sizeof(int)});
+    memor.set(&(MemoriaCfg){.dst = args->diff->reach,
+                            .val = 0,
+                            .bytes = ((2u * (embed_word)args->diff->reach_middle) + 1u) * EMBED_SIZEOF(int)});
     for (int d = 0; (d <= max) && (d <= (int)QUERY_DIFF_EDITS); d += 1)
     {
-        for (int k = -d; (args->diff->band != NULL) && (k <= d); k += 1)
+        for (int k = -d; (args->diff->band != EMBED_NULL) && (k <= d); k += 1)
         {
             QUERY_TRACED(args->diff, d, k) = QUERY_REACH(args->diff, k);
         }
@@ -247,18 +249,18 @@ EMBED_INLINE unsigned int query_diff(const LeavesCtx *args)
     }
     // a step bounded by QUERY_DIFF_EDITS, whose square is far inside what an embed_word counts
     const unsigned long long traced = ((unsigned long long)steps + 1ULL) * ((unsigned long long)steps + 1ULL);
-    args->diff->band =
-        EMBED_CALL(query_diff_part, LeavesCtx, .count = traced, .size_size = sizeof(int), .what = "a diff's trace");
+    args->diff->band = EMBED_CALL(query_diff_part, LeavesCtx, .count = traced, .size_size = EMBED_SIZEOF(int),
+                                  .what = "a diff's trace");
     // the lines of the script: each the same once, and each step a line added or removed
     const unsigned int lines = (args->diff->n + args->diff->m + (unsigned int)steps) / 2u;
-    args->diff->change = EMBED_CALL(query_diff_part, LeavesCtx, .count = lines, .size_size = sizeof(unsigned char),
-                                    .what = "a diff's changes");
-    args->diff->change_line =
-        EMBED_CALL(query_diff_part, LeavesCtx, .count = lines, .size_size = sizeof(char *), .what = "a diff's changes");
+    args->diff->change = EMBED_CALL(query_diff_part, LeavesCtx, .count = lines,
+                                    .size_size = EMBED_SIZEOF(unsigned char), .what = "a diff's changes");
+    args->diff->change_line = EMBED_CALL(query_diff_part, LeavesCtx, .count = lines, .size_size = EMBED_SIZEOF(char *),
+                                         .what = "a diff's changes");
     args->diff->change_length = EMBED_CALL(query_diff_part, LeavesCtx, .count = lines,
-                                           .size_size = sizeof(unsigned int), .what = "a diff's changes");
-    if ((lines == 0u) || (args->diff->band == NULL) || (args->diff->change == NULL) ||
-        (args->diff->change_line == NULL) || (args->diff->change_length == NULL))
+                                           .size_size = EMBED_SIZEOF(unsigned int), .what = "a diff's changes");
+    if ((lines == 0u) || (args->diff->band == EMBED_NULL) || (args->diff->change == EMBED_NULL) ||
+        (args->diff->change_line == EMBED_NULL) || (args->diff->change_length == EMBED_NULL))
     {
         return 0u;
     }
@@ -364,12 +366,12 @@ EMBED_INLINE void query_diff_released(const LeavesCtx *args)
     g_platform_guard->buf_release((void *)args->diff->after, g_query_owner);
     g_platform_guard->buf_release(args->diff->before_length, g_query_owner);
     g_platform_guard->buf_release((void *)args->diff->before, g_query_owner);
-    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = sizeof(*args->diff)});
+    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = EMBED_SIZEOF(*args->diff)});
 }
 
 void query_leaf_show(const QueryPathTreeCtx *args)
 {
-    static const char *const s_text[] = {"khw", "krs", "klq", "klm", "md", "tsv", "txt", "h", "gsm", NULL};
+    static const char *const s_text[] = {"khw", "krs", "klq", "klm", "md", "tsv", "txt", "h", "gsm", EMBED_NULL};
     const char *name = args->path;
     const unsigned long long name_end =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
@@ -379,7 +381,7 @@ void query_leaf_show(const QueryPathTreeCtx *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
     int is_text = 0;
-    for (unsigned int at = 0u; (dot != NULL) && (s_text[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (dot != EMBED_NULL) && (s_text[at] != EMBED_NULL); at += 1u)
     {
         is_text = is_text || (cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = s_text[at], .cap = POOL_BYTES}));
     }

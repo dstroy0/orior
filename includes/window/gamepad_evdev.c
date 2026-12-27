@@ -48,8 +48,7 @@ static unsigned int evdev_bit(const unsigned char *bits, unsigned int code)
 }
 
 // each key from `first` up to `last` that the device has: it takes the next raw button
-static void evdev_keys_laid(const GamepadEvdevCfg *args, unsigned int first, unsigned int last,
-                            unsigned int *buttons)
+static void evdev_keys_laid(const GamepadEvdevCfg *args, unsigned int first, unsigned int last, unsigned int *buttons)
 {
     for (unsigned int code = first; code < last; code += 1u)
     {
@@ -88,41 +87,40 @@ static void evdev_mapping_made(const GamepadEvdevCfg *args)
     GamepadSource *const buttons = mapping->buttons;
     const unsigned int sony = args->vendor == EVDEV_VENDOR_SONY;
     const unsigned int codes[GAMEPAD_BUTTONS] = {EVDEV_BTN_SOUTH,
-                                                     EVDEV_BTN_EAST,
-                                                     sony ? EVDEV_BTN_WEST : EVDEV_BTN_NORTH,
-                                                     sony ? EVDEV_BTN_NORTH : EVDEV_BTN_WEST,
-                                                     EVDEV_BTN_TL,
-                                                     EVDEV_BTN_TR,
-                                                     EVDEV_BTN_TL2,
-                                                     EVDEV_BTN_TR2,
-                                                     EVDEV_BTN_SELECT,
-                                                     EVDEV_BTN_START,
-                                                     EVDEV_BTN_THUMBL,
-                                                     EVDEV_BTN_THUMBR,
-                                                     EVDEV_BTN_DPAD_UP,
-                                                     EVDEV_BTN_DPAD_DOWN,
-                                                     EVDEV_BTN_DPAD_LEFT,
-                                                     EVDEV_BTN_DPAD_RIGHT,
-                                                     EVDEV_BTN_MODE};
+                                                 EVDEV_BTN_EAST,
+                                                 sony ? EVDEV_BTN_WEST : EVDEV_BTN_NORTH,
+                                                 sony ? EVDEV_BTN_NORTH : EVDEV_BTN_WEST,
+                                                 EVDEV_BTN_TL,
+                                                 EVDEV_BTN_TR,
+                                                 EVDEV_BTN_TL2,
+                                                 EVDEV_BTN_TR2,
+                                                 EVDEV_BTN_SELECT,
+                                                 EVDEV_BTN_START,
+                                                 EVDEV_BTN_THUMBL,
+                                                 EVDEV_BTN_THUMBR,
+                                                 EVDEV_BTN_DPAD_UP,
+                                                 EVDEV_BTN_DPAD_DOWN,
+                                                 EVDEV_BTN_DPAD_LEFT,
+                                                 EVDEV_BTN_DPAD_RIGHT,
+                                                 EVDEV_BTN_MODE};
     for (unsigned int button = 0u; button < GAMEPAD_BUTTONS; button += 1u)
     {
         evdev_button_mapped(evdev, codes[button], &buttons[button]);
     }
-    const unsigned char hat_bits[4] = {GAMEPAD_HAT_UP, GAMEPAD_HAT_DOWN, GAMEPAD_HAT_LEFT,
-                                       GAMEPAD_HAT_RIGHT};
+    const unsigned char hat_bits[4] = {GAMEPAD_HAT_UP, GAMEPAD_HAT_DOWN, GAMEPAD_HAT_LEFT, GAMEPAD_HAT_RIGHT};
     for (unsigned int side = 0u; side < 4u; side += 1u)
     {
         const unsigned int has_hat = (evdev->absolute_kinds[EVDEV_ABS_HAT0X] == GAMEPAD_HAT) &&
                                      (buttons[GAMEPAD_UP + side].kind == GAMEPAD_NONE);
-        buttons[GAMEPAD_UP + side] =
-            (has_hat == 1u) ? (GamepadSource){.kind = GAMEPAD_HAT, .index = 0u, .part = hat_bits[side]}
-                            : buttons[GAMEPAD_UP + side];
+        buttons[GAMEPAD_UP + side] = (has_hat == 1u)
+                                         ? (GamepadSource){.kind = GAMEPAD_HAT, .index = 0u, .part = hat_bits[side]}
+                                         : buttons[GAMEPAD_UP + side];
     }
     evdev_axis_mapped(evdev, EVDEV_ABS_X, &mapping->axes[GAMEPAD_LEFT_X][0]);
     evdev_axis_mapped(evdev, EVDEV_ABS_Y, &mapping->axes[GAMEPAD_LEFT_Y][0]);
     // A pad with RX and RY has its right stick there, and its triggers on Z and RZ. A pad with no RX has its stick on Z
-    const unsigned int right = (evdev->absolute_kinds[EVDEV_ABS_RX] == GAMEPAD_AXIS) &&
-                               (evdev->absolute_kinds[EVDEV_ABS_RY] == GAMEPAD_AXIS);
+    const unsigned int right =
+        (evdev->absolute_kinds[EVDEV_ABS_RX] == GAMEPAD_AXIS) && (evdev->absolute_kinds[EVDEV_ABS_RY] == GAMEPAD_AXIS);
     evdev_axis_mapped(evdev, (right == 1u) ? EVDEV_ABS_RX : EVDEV_ABS_Z, &mapping->axes[GAMEPAD_RIGHT_X][0]);
     evdev_axis_mapped(evdev, (right == 1u) ? EVDEV_ABS_RY : EVDEV_ABS_RZ, &mapping->axes[GAMEPAD_RIGHT_Y][0]);
     if (right == 1u)
@@ -135,7 +133,7 @@ static void evdev_mapping_made(const GamepadEvdevCfg *args)
 unsigned int gamepad_evdev_laid(const GamepadEvdevCfg *args)
 {
     GamepadEvdev *const evdev = args->evdev;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = evdev, .val = 0, .bytes = sizeof(*evdev));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = evdev, .val = 0, .bytes = EMBED_SIZEOF(*evdev));
     unsigned int buttons = 0u;
     evdev_keys_laid(args, EVDEV_BTN_JOYSTICK, GAMEPAD_EVDEV_KEYS, &buttons);
     evdev_keys_laid(args, 0u, EVDEV_BTN_JOYSTICK, &buttons);
@@ -168,7 +166,7 @@ unsigned int gamepad_evdev_laid(const GamepadEvdevCfg *args)
             axes += 1u;
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->mapping_out, .val = 0, .bytes = sizeof(*args->mapping_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->mapping_out, .val = 0, .bytes = EMBED_SIZEOF(*args->mapping_out));
     const unsigned int pad = evdev->keys[EVDEV_BTN_SOUTH] != 0u;
     if (pad == 1u)
     {
@@ -205,7 +203,7 @@ unsigned int gamepad_evdev_read(const GamepadEvdevCfg *args)
 {
     const GamepadEvdev *const evdev = args->evdev_read;
     GamepadRaw *const raw = args->raw;
-    const unsigned int time_bytes = (unsigned int)(2u * sizeof(void *));
+    const unsigned int time_bytes = (unsigned int)(2u * EMBED_SIZEOF(void *));
     unsigned int answer = GAMEPAD_EVDEV_NOTHING;
     for (unsigned int at = 0u; (at + GAMEPAD_EVDEV_EVENT_BYTES) <= args->size; at += GAMEPAD_EVDEV_EVENT_BYTES)
     {

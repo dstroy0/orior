@@ -52,10 +52,10 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
     unsigned long long size = args->size;
     CliCodeMains *mains = args->mains;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = text,
                    .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_plugins_owner);
@@ -70,27 +70,28 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
          item != JSON_NONE; item = json.node[item].next)
     {
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = &json, .node = item, .length_pointer = NULL);
+                                            .json_read = &json, .node = item, .length_pointer = EMBED_NULL);
         // the call records a name that is no string as empty, and refuses it as no file of the folder's
-        EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (name != NULL) ? name : "");
+        EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (name != EMBED_NULL) ? name : "");
     }
     const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                                       .node = main, .length_pointer = NULL);
+                                       .node = main, .length_pointer = EMBED_NULL);
     const char *const type =
         (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = &json, .object = root, .name = "type"),
-                                         .length_pointer = NULL)
-                            : NULL;
-    const int font = (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN});
+                                         .length_pointer = EMBED_NULL)
+                            : EMBED_NULL;
+    const int font =
+        (type != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN});
     if (mains->mains == 0u)
     {
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains,
-                   .name = (one != NULL) ? one : (font ? "font.pen" : "plugin.js"));
+                   .name = (one != EMBED_NULL) ? one : (font ? "font.pen" : "plugin.js"));
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return root != JSON_NONE;
 }
 
@@ -98,7 +99,7 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
 EMBED_INLINE int code_own(const PluginsCodeCtx *args)
 {
     int own = (args->name[0] != '/') && (args->name[0] != '\\') &&
-              (cellul.chr(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES, .byte = ':'}) == NULL);
+              (cellul.chr(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES, .byte = ':'}) == EMBED_NULL);
     const char *part = args->name;
     while (own && (part[0] != '\0'))
     {
@@ -118,20 +119,20 @@ EMBED_INLINE int code_own(const PluginsCodeCtx *args)
 EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
 {
     char file[PATH_MAX_LEN];
-    VerbaLinea line = {file, sizeof(file), 0ULL};
+    VerbaLinea line = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     unsigned long long file_size = 0ULL;
     const int sized = (mmgr_line_finish(&line) != 0ULL) &&
                       EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = file, .size_pointer = &file_size);
-    if ((args->out == NULL) && sized)
+    if ((args->out == EMBED_NULL) && sized)
     {
         *args->bytes_out += file_size;
         return 1;
     }
     const unsigned long long capacity =
-        ((args->out != NULL) && mmgr_line_ok(args->out)) ? (args->out->capacity - args->out->at) : 0ULL;
+        ((args->out != EMBED_NULL) && mmgr_line_ok(args->out)) ? (args->out->capacity - args->out->at) : 0ULL;
     const int found = sized && (capacity > file_size);
     const unsigned long long size =
         found ? qry_member_file_read(file, (unsigned char *)(args->out->out + args->out->at), capacity)
@@ -182,7 +183,7 @@ static int cli_plugins_code_in_with(const PluginsIdCfg *args, CliPluginsCodeInCe
     }
     for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)
     {
-        if (args->out != NULL)
+        if (args->out != EMBED_NULL)
         {
             mmgr_line_put(args->out, (at > 0u) ? "\n" : "");
         }
@@ -198,17 +199,17 @@ static int cli_plugins_code_in_with(const PluginsIdCfg *args, CliPluginsCodeInCe
 
 int plugins_code_in(const PluginsIdCfg *args)
 {
-    if (args->out == NULL)
+    if (args->out == EMBED_NULL)
     {
         *args->bytes_out = 0ULL;
     }
-    CliPluginsCodeInCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_plugins_owner);
-    if (cell == NULL)
+    CliPluginsCodeInCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_plugins_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_plugins_code_in_with(args, cell);
     g_platform_guard->buf_release(cell, g_plugins_owner);
     return done;

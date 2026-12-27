@@ -337,7 +337,7 @@ static unsigned int frame_drawn(unsigned int code, const char *tag, unsigned int
 }
 static unsigned int frame_of(unsigned int code, const char *tag, unsigned int stroke, unsigned int share)
 {
-    return frame_drawn(code, tag, stroke, share, 100u, sizeof(s_room));
+    return frame_drawn(code, tag, stroke, share, 100u, EMBED_SIZEOF(s_room));
 }
 
 void test_a_bake_keeps_a_record_for_each_character(void)
@@ -416,7 +416,7 @@ void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
     TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(14u * 32u) + 8u]);
     TEST_ASSERT_EQUAL_UINT(FONT_NAME_UNKNOWN, frame_of(0x41u, "", 0u, 0u));
     TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_of(0x5341u, "", 0u, 1001u));
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x5341u, "", 0u, 0u, 0u, sizeof(s_room)));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x5341u, "", 0u, 0u, 0u, EMBED_SIZEOF(s_room)));
     const unsigned long long needed =
         EMBED_CALL(font_bake_table.frame_bytes, FontBakeCfg, .program = &s_program, .pixels = 32u);
     TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed - 1ULL));
@@ -427,7 +427,7 @@ void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
 static unsigned int frame_covered(unsigned char least)
 {
     unsigned int count = 0u;
-    for (unsigned int at = 0u; at < sizeof(s_frame); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_frame); at += 1u)
     {
         count += (s_frame[at] >= least) ? 1u : 0u;
     }
@@ -444,11 +444,11 @@ void test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_
                                      "edge line 750 250 750 750\nedge line 750 750 250 750\n"
                                      "edge line 250 750 250 250\nend\n",
                                      &line));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = sizeof(s_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = EMBED_SIZEOF(s_frame));
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x53e3u, "", FONT_PROGRAM_STROKES, 0u));
     TEST_ASSERT_UINT_WITHIN(16u, 256u, frame_covered(128u));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(196u, frame_covered(255u));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = sizeof(s_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = EMBED_SIZEOF(s_frame));
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x53e3u, "", 0u, 500u));
     TEST_ASSERT_LESS_THAN_UINT(16u, frame_covered(128u));
 }
@@ -465,7 +465,7 @@ void test_the_edge_of_one_outline_inside_another_leaves_no_seam(void)
                                      "edge line 516 375 875 375\nedge line 875 375 875 625\n"
                                      "edge line 875 625 516 625\nedge line 516 625 516 375\nend\n",
                                      &line));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = sizeof(s_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = EMBED_SIZEOF(s_frame));
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x53e3u, "", FONT_PROGRAM_STROKES, 0u));
     for (unsigned int row = 9u; row < 23u; row += 1u)
     {
@@ -482,11 +482,11 @@ void test_a_frame_past_the_last_stroke_draws_the_whole_glyph(void)
 {
     unsigned int line = 0u;
     TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
-    static unsigned char s_last[sizeof(s_frame)];
+    static unsigned char s_last[EMBED_SIZEOF(s_frame)];
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", 1u, 1000u));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_last, .src = s_frame, .bytes = sizeof(s_frame));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_last, .src = s_frame, .bytes = EMBED_SIZEOF(s_frame));
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", FONT_PROGRAM_STROKES, 0u));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_last, s_frame, sizeof(s_frame));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_last, s_frame, EMBED_SIZEOF(s_frame));
     // the cross of ten, two columns wide: its bar at row 14, its stem at column 16, and nothing at the corner
     TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(14u * 32u) + 8u]);
     TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(24u * 32u) + 16u]);
@@ -559,7 +559,7 @@ void test_a_bake_past_its_budget_or_its_size_is_refused(void)
 void test_strokes_past_the_bound_of_a_glyph_are_refused(void)
 {
     static char s_many[4096];
-    VerbaLinea text = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea text = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     mmgr_line_put(&text, "font a\nglyph x\n");
     for (unsigned int stroke = 0u; stroke <= FONT_PROGRAM_STROKES; stroke += 1u)
     {

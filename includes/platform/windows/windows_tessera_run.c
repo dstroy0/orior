@@ -43,8 +43,8 @@ int run_names_wsl(const char *program)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = program, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = program, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const separator = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const char *const base = (separator != NULL) ? (separator + 1) : program;
+    const char *const separator = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+    const char *const base = (separator != EMBED_NULL) ? (separator + 1) : program;
     return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = base, .other = "wsl.exe", .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .ci = EMBED_TRUE)) ||
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = base, .other = "wsl", .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -55,9 +55,9 @@ int run_names_wsl(const char *program)
 int run_mounted_path(const char *path, char *mounted, embed_word capacity)
 {
     // Explicit cast reads the byte as its code point
-    const int upper = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (uint8_t)path[0]);
+    const int upper = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (embed_u8)path[0]);
     // Explicit cast reads the byte as its code point
-    const int lower = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (uint8_t)path[0]);
+    const int lower = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (embed_u8)path[0]);
     if ((!upper && !lower) || (path[1] != ':') || ((path[2] != '\\') && (path[2] != '/')))
     {
         return 0;
@@ -91,9 +91,10 @@ int run_mounted_path(const char *path, char *mounted, embed_word capacity)
 int run_wsl_program(char *mounted, embed_word capacity)
 {
     char named_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const named =
-        (platform_environment("TESSERA_RUN_WSL", named_text, sizeof(named_text)) != 0ULL) ? named_text : NULL;
-    if ((named != NULL) && (named[0] != '\0'))
+    const char *const named = (platform_environment("TESSERA_RUN_WSL", named_text, EMBED_SIZEOF(named_text)) != 0ULL)
+                                  ? named_text
+                                  : EMBED_NULL;
+    if ((named != EMBED_NULL) && (named[0] != '\0'))
     {
         VerbaLinea formed_line_2 = mmgr_line_over(mounted, capacity);
         mmgr_line_put(&formed_line_2, named);
@@ -103,7 +104,7 @@ int run_wsl_program(char *mounted, embed_word capacity)
         return (written > 0) && ((embed_word)written < capacity);
     }
     char path[ENGINE_PATH_CAPACITY];
-    const embed_word length = run_own_path(path, sizeof(path));
+    const embed_word length = run_own_path(path, EMBED_SIZEOF(path));
     // the Linux program is this one's name without its extension
     if ((length < 4u) || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + length - 4u, .other = ".exe",
                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_TRUE)))
@@ -119,7 +120,7 @@ int run_wsl_program(char *mounted, embed_word capacity)
 int run_processors_named(unsigned long long processors)
 {
     char text[24];
-    VerbaLinea formed_line_3 = mmgr_line_over(text, sizeof(text));
+    VerbaLinea formed_line_3 = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&formed_line_3, processors, 1u);
     (void)mmgr_line_finish(&formed_line_3);
     const int written = (int)formed_line_3.at;
@@ -131,19 +132,19 @@ int run_processors_named(unsigned long long processors)
 int run_record_make(RunChannel *channel, const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    channel->record =
-        platform_wide(path, wide, PLATFORM_WIDE_PATH)
-            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
-            : INVALID_HANDLE_VALUE;
+    channel->record = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+                          ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, EMBED_NULL, CREATE_ALWAYS,
+                                        FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+                          : INVALID_HANDLE_VALUE;
     return channel->record != INVALID_HANDLE_VALUE;
 }
 
 void run_record_put(RunChannel *channel, const char *line, embed_word length)
 {
     DWORD moved = 0u;
-    SetFilePointer(channel->record, 0, NULL, FILE_BEGIN);
+    SetFilePointer(channel->record, 0, EMBED_NULL, FILE_BEGIN);
     // a record's line is under its capacity of a hundred and sixty bytes
-    WriteFile(channel->record, line, (DWORD)length, &moved, NULL);
+    WriteFile(channel->record, line, (DWORD)length, &moved, EMBED_NULL);
 }
 
 void run_record_close(RunChannel *channel)
@@ -159,8 +160,8 @@ int run_parent_alive(const char *parent)
     {
         return 0;
     }
-    const HANDLE opened = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
-                                      FILE_ATTRIBUTE_NORMAL, NULL);
+    const HANDLE opened = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
+                                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
     if (opened == INVALID_HANDLE_VALUE)
     {
         return GetLastError() == ERROR_SHARING_VIOLATION;

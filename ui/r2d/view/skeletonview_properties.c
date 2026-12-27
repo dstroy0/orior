@@ -261,7 +261,7 @@ static void properties_name_draw(const SkeletonviewCtx *args)
                                            .cap = REDDO2D_CHAIN_BYTES);
     const char *const file = (row->kind == REDDO2D_TREE_IMAGE) ? "Image File: " : "Audio File: ";
     char title[REDDO2D_CHAIN_BYTES + 16u];
-    VerbaLinea line = mmgr_line_over(title, sizeof(title));
+    VerbaLinea line = mmgr_line_over(title, EMBED_SIZEOF(title));
     mmgr_line_put(&line, (row->media != 0u) ? file : "");
     mmgr_line_put(&line, files ? (images ? "Image Files" : "Audio Files") : row->name);
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = (Rect){room.x, room.y, room.width, bar},
@@ -405,7 +405,7 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     if ((args->shown->attachment_parents != 0u) &&
         (index == (R2D_SKELETONVIEW_PROPERTIES + properties_own(args->shown))))
     {
-        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (index == (R2D_SKELETONVIEW_PROPERTIES + properties_export(args->shown)))
@@ -415,7 +415,7 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     }
     if ((set == R2D_SKELETON_PROPERTIES_SLOT) && (index == (R2D_SKELETONVIEW_PROPERTIES + PROPERTIES_SLOT_PARENT)))
     {
-        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     const int second = (index != R2D_SKELETONVIEW_PROPERTIES) &&
@@ -425,12 +425,12 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
         const unsigned int word = index - R2D_SKELETONVIEW_PROPERTIES - (second ? 1u : 0u);
         if (word >= (PROPERTIES_BONE_WORDS + args->shown->bone_parents))
         {
-            EMBED_CALL(r2d_skeleton_split.opened, R2dSkeletonEditorCfg, .key = NULL);
+            EMBED_CALL(r2d_skeleton_split.opened, R2dSkeletonEditorCfg, .key = EMBED_NULL);
             return WORK_TAKEN;
         }
         if (word == PROPERTIES_BONE_WORDS)
         {
-            EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+            EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
             return WORK_TAKEN;
         }
         const unsigned int made =
@@ -479,7 +479,7 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     }
     if (parents && (index == parent))
     {
-        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if ((set == R2D_SKELETON_PROPERTIES_ANIMATION) &&
@@ -507,7 +507,7 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     }
     if (set == R2D_SKELETON_PROPERTIES_IMAGE)
     {
-        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (set == R2D_SKELETON_PROPERTIES_FILES)
@@ -542,7 +542,7 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     }
     if (index == R2D_SKELETONVIEW_PROPERTIES)
     {
-        EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     return EMBED_CALL(r2d_skeleton_vertices.keyed, R2dSkeletonEditorCfg, .key = args->shown->key,

@@ -60,7 +60,7 @@ typedef struct
 static void trust_found_let(const TrustCodeCtx *args)
 {
     (void)g_platform_guard->movable_buf_release(args->one->paths, g_trust_owner);
-    args->one->paths = NULL;
+    args->one->paths = EMBED_NULL;
     args->one->size = 0ULL;
     args->one->count = 0u;
 }
@@ -83,13 +83,13 @@ EMBED_INLINE int cli_code_copy(const TrustCodeCtx *args)
     unsigned long long size = args->size;
     unsigned int count = args->count;
     CliTrustCode *code = args->code;
-    *code = (CliTrustCode){NULL, 0ULL, 0u};
+    *code = (CliTrustCode){EMBED_NULL, 0ULL, 0u};
     if (count == 0u)
     {
         return 1;
     }
     code->paths = g_platform_guard->temporary_buf_alloc(size, g_trust_owner);
-    if (code->paths == NULL)
+    if (code->paths == EMBED_NULL)
     {
         return 0;
     }
@@ -198,12 +198,12 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
 }
 
 // The file `name` under `folder` read whole, a zero after it, into a cell of its size. The caller gives it back with
-// g_platform_guard->buf_release. Returns the cell, or NULL where the read fails or the cellblock cannot meet
+// g_platform_guard->buf_release. Returns the cell, or EMBED_NULL where the read fails or the cellblock cannot meet
 // it
 EMBED_INLINE char *cli_read_in(const TrustCodeCtx *args)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -211,9 +211,10 @@ EMBED_INLINE char *cli_read_in(const TrustCodeCtx *args)
     const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL)
                                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                         .size_pointer = &size, .owner = g_trust_owner)
-                                           : NULL;
-    char *const text = (bytes != NULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_trust_owner) : NULL;
-    if (text != NULL)
+                                           : EMBED_NULL;
+    char *const text =
+        (bytes != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_trust_owner) : EMBED_NULL;
+    if (text != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = text, .src = bytes, .bytes = (embed_word)size});
         text[size] = '\0';
@@ -242,7 +243,7 @@ EMBED_INLINE int cli_proc_macro(const TrustCodeCtx *args)
         {
             const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = at,
                                                       .at = piece, .size = stop, .set = " ");
-            const unsigned long long fits = sizeof(name_buf) - 1u - count;
+            const unsigned long long fits = EMBED_SIZEOF(name_buf) - 1u - count;
             const unsigned long long take = ((end - piece) < fits) ? (end - piece) : fits;
             memor.cpy(&(MemoriaCfg){.dst = name_buf + count, .src = at + piece, .bytes = (embed_word)take});
             // no more than fit in the name's capacity, which an unsigned int stores
@@ -300,12 +301,12 @@ static void trust_files_looked(const FilesEachCfg *view)
         const char *const slash =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}), .byte = '/');
-        const char *const name = (slash != NULL) ? (slash + 1) : file;
+        const char *const name = (slash != EMBED_NULL) ? (slash + 1) : file;
         int is_code = 0;
         if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "build.rs", .cap = POOL_BYTES}))
         {
             char adjacent[PATH_MAX_LEN];
-            VerbaLinea line = {adjacent, sizeof(adjacent), 0ULL};
+            VerbaLinea line = {adjacent, EMBED_SIZEOF(adjacent), 0ULL};
             mmgr_line_put_n(&line, file, (unsigned long long)(name - file));
             mmgr_line_put(&line, "Cargo.toml");
             is_code = (mmgr_line_finish(&line) != 0ULL) &&
@@ -314,7 +315,7 @@ static void trust_files_looked(const FilesEachCfg *view)
         else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Cargo.toml", .cap = POOL_BYTES}))
         {
             char *const text = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = looked->tree, .name = file);
-            is_code = (text != NULL) && EMBED_CALL(cli_proc_macro, TrustCodeCtx, .text = text);
+            is_code = (text != EMBED_NULL) && EMBED_CALL(cli_proc_macro, TrustCodeCtx, .text = text);
             g_platform_guard->buf_release(text, g_trust_owner);
         }
         else
@@ -340,9 +341,9 @@ int cli_trust_looked_for(const CliTrustTreeCodeCfg *args)
                      .context = &looked);
     unsigned int found = looked.found;
     char *const config = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = args->tree, .name = ".git/config");
-    if ((config != NULL) && EMBED_CALL(cli_trust_table.names_a_hook, CliTrustCfg, .config = config))
+    if ((config != EMBED_NULL) && EMBED_CALL(cli_trust_table.names_a_hook, CliTrustCfg, .config = config))
     {
-        mmgr_line_put_n(&paths.line, ".git/config", sizeof(".git/config"));
+        mmgr_line_put_n(&paths.line, ".git/config", EMBED_SIZEOF(".git/config"));
         found += 1u;
     }
     g_platform_guard->buf_release(config, g_trust_owner);
@@ -364,13 +365,13 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
             ((now - one->when) < CLI_TRUST_FOUND_FOR))
         {
             // the cached paths read off their movable cell into a cell of the caller's call
-            *code = (CliTrustCode){NULL, 0ULL, 0u};
+            *code = (CliTrustCode){EMBED_NULL, 0ULL, 0u};
             if (one->count == 0u)
             {
                 return 1;
             }
             code->paths = g_platform_guard->temporary_buf_alloc(one->size, g_trust_owner);
-            if (code->paths == NULL)
+            if (code->paths == EMBED_NULL)
             {
                 return 0;
             }
@@ -382,10 +383,10 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
         }
     }
     // the cache keeps no tree whose code the cellblock cannot meet, and the next ask looks through it again
-    CliTrustCode looked = {NULL, 0ULL, 0u};
+    CliTrustCode looked = {EMBED_NULL, 0ULL, 0u};
     if (!EMBED_CALL(cli_trust_tree_code.looked_for, CliTrustTreeCodeCfg, .tree = args->tree, .code = &looked))
     {
-        *code = (CliTrustCode){NULL, 0ULL, 0u};
+        *code = (CliTrustCode){EMBED_NULL, 0ULL, 0u};
         return 0;
     }
     // the tree's place, else a free one, else the oldest
@@ -426,9 +427,9 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
     EMBED_CALL(trust_found_let, TrustCodeCtx, .one = one);
     // the paths go in the cache's movable cell of their bytes; the next ask looks again through a tree the cells cannot
     // keep
-    one->paths = (looked.count != 0u) ? g_platform_guard->movable_buf_alloc(looked.size, g_trust_owner) : NULL;
-    one->has = (one->paths != NULL) || (looked.count == 0u);
-    if (one->paths != NULL)
+    one->paths = (looked.count != 0u) ? g_platform_guard->movable_buf_alloc(looked.size, g_trust_owner) : EMBED_NULL;
+    one->has = (one->paths != EMBED_NULL) || (looked.count == 0u);
+    if (one->paths != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = one->paths, .src = looked.paths, .bytes = (embed_word)looked.size});
@@ -448,12 +449,12 @@ int cli_trust_block(const CliTrustTreeWordsCfg *args)
         return 0;
     }
     // the trust blocks a tree whose code the cellblock cannot meet, as it blocks one that contains code
-    CliTrustCode code = {NULL, 0ULL, 0u};
+    CliTrustCode code = {EMBED_NULL, 0ULL, 0u};
     const int blocked =
         !EMBED_CALL(cli_trust_tree_code.own_code, CliTrustTreeCodeCfg, .tree = args->tree, .code = &code) ||
         (code.count != 0u);
     g_platform_guard->buf_release(code.paths, g_trust_owner);
-    code = (CliTrustCode){NULL, 0ULL, 0u};
+    code = (CliTrustCode){EMBED_NULL, 0ULL, 0u};
     return blocked;
 }
 
@@ -463,7 +464,7 @@ int cli_trust_prettier_block(const CliTrustTreeWordsCfg *args)
     {
         return 0;
     }
-    CliTrustCode code = {NULL, 0ULL, 0u};
+    CliTrustCode code = {EMBED_NULL, 0ULL, 0u};
     int blocked = !EMBED_CALL(cli_trust_tree_code.own_code, CliTrustTreeCodeCfg, .tree = args->tree, .code = &code);
     const char *path = code.paths;
     for (unsigned int at = 0u; !blocked && (at < code.count); at += 1u)
@@ -471,12 +472,12 @@ int cli_trust_prettier_block(const CliTrustTreeWordsCfg *args)
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
         const char *const slash =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = length, .byte = '/');
-        blocked = EMBED_CALL(cli_by_name, TrustCodeCtx, .name = (slash != NULL) ? (slash + 1) : path,
+        blocked = EMBED_CALL(cli_by_name, TrustCodeCtx, .name = (slash != EMBED_NULL) ? (slash + 1) : path,
                              .names = s_prettier, .count = 6u);
         path += length + 1u;
     }
     g_platform_guard->buf_release(code.paths, g_trust_owner);
-    code = (CliTrustCode){NULL, 0ULL, 0u};
+    code = (CliTrustCode){EMBED_NULL, 0ULL, 0u};
     return blocked;
 }
 
@@ -491,7 +492,7 @@ unsigned int cli_trust_git_words(const CliTrustTreeWordsCfg *args)
     while (going)
     {
         char git[PATH_MAX_LEN];
-        VerbaLinea line = {git, sizeof(git), 0ULL};
+        VerbaLinea line = {git, EMBED_SIZEOF(git), 0ULL};
         mmgr_line_put(&line, folder);
         mmgr_line_put(&line, "/.git");
         if ((mmgr_line_finish(&line) != 0ULL) &&
@@ -499,7 +500,7 @@ unsigned int cli_trust_git_words(const CliTrustTreeWordsCfg *args)
              EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git)))
         {
             char *const config = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = folder, .name = ".git/config");
-            hook = (config != NULL) && EMBED_CALL(cli_trust_table.names_a_hook, CliTrustCfg, .config = config);
+            hook = (config != EMBED_NULL) && EMBED_CALL(cli_trust_table.names_a_hook, CliTrustCfg, .config = config);
             g_platform_guard->buf_release(config, g_trust_owner);
             going = 0;
             continue;

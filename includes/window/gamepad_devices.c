@@ -59,18 +59,18 @@ static const unsigned char s_hat_bits[8] = {
 unsigned int gamepads_begun(const GamepadsCfg *args)
 {
     Gamepads *const pads = args->pads;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pads, .val = 0, .bytes = sizeof(*pads));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pads, .val = 0, .bytes = EMBED_SIZEOF(*pads));
     pads->mappings = args->mappings;
     pads->mappings_count = args->mappings_count;
     pads->each = args->each;
     pads->context = args->context;
     (void)EMBED_CALL(gamepad.mapping_read, GamepadCfg, .text = s_fallback,
-                     .length = (unsigned int)(sizeof(s_fallback) - 1u), .mapping_out = &pads->fallback);
+                     .length = (unsigned int)(EMBED_SIZEOF(s_fallback) - 1u), .mapping_out = &pads->fallback);
     unsigned int line = 0u;
-    const unsigned int answer =
-        EMBED_CALL(gamepad.read, GamepadCfg, .text = s_built_in, .length = (unsigned int)(sizeof(s_built_in) - 1u),
-                   .platform = args->platform, .mappings = pads->built_in, .room = GAMEPAD_BUILT_IN,
-                   .count_out = &pads->built_in_count, .line_out = &line, .owner = args->owner);
+    const unsigned int answer = EMBED_CALL(
+        gamepad.read, GamepadCfg, .text = s_built_in, .length = (unsigned int)(EMBED_SIZEOF(s_built_in) - 1u),
+        .platform = args->platform, .mappings = pads->built_in, .room = GAMEPAD_BUILT_IN,
+        .count_out = &pads->built_in_count, .line_out = &line, .owner = args->owner);
     // the system's own lines always read, and only a pool with no cell refuses them
     return (answer == GAMEPAD_READ) ? GAMEPAD_READ : GAMEPAD_NO_CELL;
 }
@@ -101,23 +101,23 @@ unsigned int gamepads_joined(const GamepadsCfg *args)
         return GAMEPADS;
     }
     GamepadSlot *const slot = &pads->slots[pad];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = slot, .val = 0, .bytes = sizeof(*slot));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = slot, .val = 0, .bytes = EMBED_SIZEOF(*slot));
     const GamepadMapping *const program =
         EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = pads->mappings, .count = pads->mappings_count,
                    .vendor = args->vendor, .product = args->product, .version = args->version);
     const GamepadMapping *const system =
         EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = pads->built_in, .count = pads->built_in_count,
                    .vendor = args->vendor, .product = args->product, .version = args->version);
-    const GamepadMapping *const own = (args->mapping != NULL) ? args->mapping : &pads->fallback;
-    slot->mapping = (program != NULL) ? *program : ((system != NULL) ? *system : *own);
+    const GamepadMapping *const own = (args->mapping != EMBED_NULL) ? args->mapping : &pads->fallback;
+    slot->mapping = (program != EMBED_NULL) ? *program : ((system != EMBED_NULL) ? *system : *own);
     slot->joined = 1u;
     slot->handle = args->handle;
     slot->vendor = args->vendor;
     slot->product = args->product;
     slot->version = args->version;
-    const embed_word name = (args->name == NULL) ? 0u
-                                                 : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
-                                                              .cap = GAMEPAD_NAME_BYTES - 1u);
+    const embed_word name = (args->name == EMBED_NULL) ? 0u
+                                                       : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
+                                                                    .cap = GAMEPAD_NAME_BYTES - 1u);
     if (name != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slot->name, .src = args->name, .bytes = name);
@@ -204,8 +204,8 @@ unsigned int gamepad_elements_laid(const GamepadsCfg *args)
     GamepadElement spare[GAMEPAD_ELEMENTS];
     if (count >= 2u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = sizeof(GamepadElement), .scratch = spare,
-                         .count = count, .order = gamepad_element_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = EMBED_SIZEOF(GamepadElement),
+                         .scratch = spare, .count = count, .order = gamepad_element_order);
     }
     const unsigned int limits[4] = {0u, GAMEPAD_RAW_BUTTONS, GAMEPAD_RAW_AXES, GAMEPAD_RAW_HATS};
     unsigned int places[4] = {0u, 0u, 0u, 0u};
@@ -238,7 +238,7 @@ const GamepadElement *gamepad_element_found(const GamepadsCfg *args)
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void gamepad_element_put(const GamepadsCfg *args)

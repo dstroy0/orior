@@ -110,7 +110,7 @@ static void reads_checked(void)
     unsigned long long size = 0u;
     const unsigned int written =
         EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 2u, .height = 2u, .raster = &raster, .out = file,
-                   .room = sizeof(file), .size_out = &size, .owner = g_view_owner);
+                   .room = EMBED_SIZEOF(file), .size_out = &size, .owner = g_view_owner);
     Raster read = {0};
     const unsigned int answer = EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = file, .size = size,
                                            .raster_out = &read, .owner = g_view_owner);
@@ -120,7 +120,7 @@ static void reads_checked(void)
         same = read.pixels[at] == pixels[at];
     }
     cli_check(same, "a PNG reads at its own size to the pixels that the writer gave");
-    if (read.pixels != NULL)
+    if (read.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(read.pixels, g_view_owner);
     }

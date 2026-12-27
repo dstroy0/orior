@@ -506,7 +506,7 @@ void measure_injection_floor()
 
     const unsigned pairs = 200000u;
     const double ladder[] = {1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0};
-    const unsigned rungs = (unsigned)(sizeof(ladder) / sizeof(ladder[0]));
+    const unsigned rungs = (unsigned)(EMBED_SIZEOF(ladder) / EMBED_SIZEOF(ladder[0]));
 
     mmgr_line_put(platform_line_out(),
                   "\n  alpha is the injected gradient in leading-zero bits per single-bit step.\n");
@@ -801,7 +801,7 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const BenchHexBytes header = bench_hex_bytes(WALK_HEADER_HEX);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = sizeof(g_base), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = EMBED_SIZEOF(g_base), .val = 0);
     sha256_header_midstate(&g_base.midstate, header.at);
     g_base.merkle_root_tail = schedule_word_from_header(header.at + 64u);
     g_base.ntime = schedule_word_from_header(header.at + 68u);

@@ -43,7 +43,7 @@ static const unsigned int s_filters[] = {REDDO2D_ATLAS_NEAREST,
 static const unsigned int s_formats[] = {REDDO2D_ATLAS_RGBA8888, REDDO2D_ATLAS_RGBA4444, REDDO2D_ATLAS_RGB888,
                                          REDDO2D_ATLAS_RGB565,   REDDO2D_ATLAS_ALPHA,    REDDO2D_ATLAS_LUMINANCE_ALPHA,
                                          REDDO2D_ATLAS_INTENSITY};
-#define ATLAS_PACK_WORDS(table_) (sizeof(table_) / sizeof((table_)[0]))
+#define ATLAS_PACK_WORDS(table_) (EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0]))
 // the wrap of the settings that repeats a page: `Repeat`
 #define ATLAS_PACK_REPEAT 1u
 
@@ -98,7 +98,7 @@ static unsigned int atlas_pack_file(const AtlasPack *pack, const char *name, con
                                     unsigned long long size)
 {
     char path[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, pack->args->out);
     mmgr_line_ch(&line, '/');
     (void)mmgr_line_put_n(&line, pack->job->path, pack->job->name_at);
@@ -120,7 +120,7 @@ static int atlas_pack_recorded(AtlasPack *pack, unsigned int page, const Raster 
     const int across = settings->wraps[0] == ATLAS_PACK_REPEAT;
     const int down = settings->wraps[1] == ATLAS_PACK_REPEAT;
     Reddo2dAtlasPage *const record = &pack->atlas.pages[page];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = sizeof(Reddo2dAtlasPage));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = EMBED_SIZEOF(Reddo2dAtlasPage));
     *record =
         (Reddo2dAtlasPage){.width = raster->width,
                            .height = raster->height,
@@ -172,7 +172,7 @@ static unsigned int atlas_pack_page(void *context, unsigned int own, const Raste
     }
     // the bound of a page is inside the bytes of a size, as the side of a page is
     unsigned char *const file = g_platform_guard->temporary_buf_alloc((embed_word)bound, args->owner);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -209,7 +209,7 @@ static void atlas_pack_regions(AtlasPack *pack)
             continue;
         }
         Reddo2dAtlasRegion *const region = &atlas->regions[atlas->regions_count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0u, .bytes = sizeof(Reddo2dAtlasRegion));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0u, .bytes = EMBED_SIZEOF(Reddo2dAtlasRegion));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->name, .src = image->name, .bytes = REDDO2D_CHAIN_BYTES);
         region->page = pack->base + place->page;
         region->index = image->index;
@@ -246,7 +246,7 @@ static unsigned int atlas_pack_written(const AtlasPack *pack)
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &pack->atlas, .text_out = &text,
                .form = (settings->legacy != 0u) ? REDDO2D_ATLAS_LEGACY : plain);
     const char *const bytes = platform_text_bytes(&text);
-    const unsigned int answer = (bytes != NULL)
+    const unsigned int answer = (bytes != EMBED_NULL)
                                     ? atlas_pack_file(pack, pack->job->path + pack->job->name_at,
                                                       settings->atlas_extension, bytes, platform_text_size(&text))
                                     : REDDO2D_NO_CELL;
@@ -260,7 +260,7 @@ static int atlas_pack_named(const Reddo2dAtlasPackCfg *args, AtlasJob *job)
 {
     const Reddo2dPackSettings *const settings = args->groups_read[job->group].settings_read;
     const char *const suffix = (job->scale < settings->suffixes_count) ? settings->suffixes[job->scale] : "";
-    VerbaLinea line = mmgr_line_over(job->path, sizeof(job->path));
+    VerbaLinea line = mmgr_line_over(job->path, EMBED_SIZEOF(job->path));
     if ((settings->scales_count > 1u) && (suffix[0] == '\0'))
     {
         mmgr_line_general(&line, settings->scales[job->scale], 6u, 0u, EMBED_FALSE);
@@ -300,7 +300,7 @@ static unsigned int atlas_pack_folder(const AtlasPack *pack)
     {
         return REDDO2D_READ;
     }
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, pack->args->out);
     mmgr_line_ch(&line, '/');
     (void)mmgr_line_put_n(&line, pack->job->path, pack->job->name_at - 1u);
@@ -339,9 +339,9 @@ static void atlas_pack_sized(const AtlasPack *pack)
     }
 }
 
-// The images of the job packed at the scale of the pack, with each page to `page_put`, NULL for no page. With Auto
-// scale, more than one page is REDDO2D_TOO_LARGE. The answer is REDDO2D_READ or a refusal, with the place of its image
-// in `refused_out` of the call
+// The images of the job packed at the scale of the pack, with each page to `page_put`, EMBED_NULL for no page. With
+// Auto scale, more than one page is REDDO2D_TOO_LARGE. The answer is REDDO2D_READ or a refusal, with the place of its
+// image in `refused_out` of the call
 static unsigned int atlas_pack_put(AtlasPack *pack, Reddo2dTexturePagePut page_put)
 {
     const Reddo2dAtlasPackCfg *const args = pack->args;
@@ -371,7 +371,7 @@ static unsigned int atlas_pack_reduced(AtlasPack *pack, double scale)
         const unsigned int middle = (fits + past) / 2u;
         // a scale is in its range, which a float holds to a millionth
         pack->scale = (float)((scale * middle) / ATLAS_PACK_PARTS);
-        const unsigned int answer = atlas_pack_put(pack, NULL);
+        const unsigned int answer = atlas_pack_put(pack, EMBED_NULL);
         if ((answer != REDDO2D_READ) && (answer != REDDO2D_TOO_LARGE))
         {
             return answer;
@@ -442,7 +442,7 @@ static unsigned int atlas_pack_jobs(const Reddo2dAtlasPackCfg *args, AtlasJob *j
     *count_out = count;
     // no two jobs have the same group and the same scale, and thus none comes twice
     return ((count < 2u) ||
-            (statement_sorted(jobs, count, sizeof(AtlasJob), atlas_pack_order, args->owner) != REDDO2D_NONE))
+            (statement_sorted(jobs, count, EMBED_SIZEOF(AtlasJob), atlas_pack_order, args->owner) != REDDO2D_NONE))
                ? REDDO2D_READ
                : REDDO2D_NO_CELL;
 }
@@ -463,12 +463,12 @@ unsigned int reddo2d_atlas_packed(const Reddo2dAtlasPackCfg *args)
         scales = (own > scales) ? own : scales;
     }
     const embed_word most = (embed_word)args->count * scales;
-    const embed_word regions = most * sizeof(Reddo2dAtlasRegion);
-    const embed_word pages = most * sizeof(Reddo2dAtlasPage);
-    const embed_word jobs = (embed_word)args->groups * REDDO2D_PACK_SCALES * sizeof(AtlasJob);
+    const embed_word regions = most * EMBED_SIZEOF(Reddo2dAtlasRegion);
+    const embed_word pages = most * EMBED_SIZEOF(Reddo2dAtlasPage);
+    const embed_word jobs = (embed_word)args->groups * REDDO2D_PACK_SCALES * EMBED_SIZEOF(AtlasJob);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        regions + pages + jobs + (args->count * sizeof(Reddo2dTextureImage)), args->owner);
-    if (cell == NULL)
+        regions + pages + jobs + (args->count * EMBED_SIZEOF(Reddo2dTextureImage)), args->owner);
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

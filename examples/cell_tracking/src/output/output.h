@@ -27,8 +27,8 @@ extern "C"
     // of its parent, moved from the point daughter two leaves. A sample's .faces (src/faces/faces.h), when it has one,
     // gives each point's state and splits its ends and starts into those the view's faces explain and the rest. `nodes`
     // takes the nodes, one row a point under the nodes header; `submission` takes the submission, each sample's node
-    // rows and then its edge rows. Either may be NULL, and then it is not written. `report` takes the counts, a line a
-    // sample and the set's; an error's reason goes to stderr
+    // rows and then its edge rows. Either may be EMBED_NULL, and then it is not written. `report` takes the counts, a
+    // line a sample and the set's; an error's reason goes to stderr
     typedef struct
     {
         const char *set;
@@ -47,14 +47,15 @@ extern "C"
     // sample that breaks writes no sample's rows, and the set errors
     long output_graph_set(const OutputRequest *request);
 
-    // closes a file the output wrote, checked: a write that failed on it, or a close that fails, has lost rows. NULL is
-    // no file, which is valid. When the file did not close whole its name goes to stderr and 0 is returned; 1 when it
-    // did
+    // closes a file the output wrote, checked: a write that failed on it, or a close that fails, has lost rows.
+    // EMBED_NULL is no file, which is valid. When the file did not close whole its name goes to stderr and 0 is
+    // returned; 1 when it did
     int output_close(PlatformFile *file, const char *name);
 
 #ifdef OUTPUT_TEST_FAULTS
-    // The faults of the test, which output_test alone compiles. The output adds `skew` to the ends of each pair of frames
-    // before it checks H4. It calls `between`, where that is not NULL, with the request between the two passes
+    // The faults of the test, which output_test alone compiles. The output adds `skew` to the ends of each pair of
+    // frames before it checks H4. It calls `between`, where that is not EMBED_NULL, with the request between the two
+    // passes
     void output_test_skew_set(unsigned long long skew);
     void output_test_between_set(void (*between)(const OutputRequest *request));
 #endif

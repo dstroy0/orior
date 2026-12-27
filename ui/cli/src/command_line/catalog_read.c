@@ -69,7 +69,7 @@ void cli_catalog_short(const CliCatalogOutCtx *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
     const char *folder = args->file;
-    if (last != NULL)
+    if (last != EMBED_NULL)
     {
         folder = last;
         folder = args->file + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->file,
@@ -89,14 +89,14 @@ void cli_catalog_script_job(const CliCatalogPathCtx *args)
     char file[PATH_MAX_LEN];
     char id[PATH_MAX_LEN];
     EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
-    VerbaLinea line = mmgr_line_over(id, sizeof(id));
+    VerbaLinea line = mmgr_line_over(id, EMBED_SIZEOF(id));
     mmgr_line_put(&line, group);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, file);
     mmgr_line_finish(&line);
     char *const about = cli_catalog_path_internal.about_alloc(args);
     EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = id, .group = group,
-               .title = (title != NULL) ? title : file, .file = file, .about = (about != NULL) ? about : "",
+               .title = (title != EMBED_NULL) ? title : file, .file = file, .about = (about != EMBED_NULL) ? about : "",
                .opens = opens);
     g_platform_guard->buf_release(about, g_catalog_owner);
 }
@@ -119,9 +119,9 @@ void cli_catalog_bash_alone(const CliCatalogPathCtx *args)
         EMBED_CALL(catalog_choice_table.trace, CatalogChoiceCfg, .catalog = catalog);
     }
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_BASH,
-               .text = file, .tool_program = NULL, .system = 0);
+               .text = file, .tool_program = EMBED_NULL, .system = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
-               .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .a = "arguments", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     if (build)
     {
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_SET_WHEN,
@@ -136,13 +136,13 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
     static const char *const s_positions[3] = {"/src", "/utils/maint/engine", "/utils/maint/texbuild"};
     char place[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    CliEntries examples = {NULL, 0u, 0u};
-    CliEntries builds = {NULL, 0u, 0u};
-    CliPaths list_entries = {NULL, 0u};
+    CliEntries examples = {EMBED_NULL, 0u, 0u};
+    CliEntries builds = {EMBED_NULL, 0u, 0u};
+    CliPaths list_entries = {EMBED_NULL, 0u};
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = args->root, .name = "examples",
                .path_out = place);
-    EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = place, .folders = 1, .filter = NULL,
-               .entries = &examples);
+    EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = place, .folders = 1,
+               .filter = EMBED_NULL, .entries = &examples);
     (void)EMBED_CALL(cli_catalog_max_internal.paths_capacity, CliCatalogMaxCtx, .paths = &list_entries,
                      .max = 3u + examples.count);
     unsigned int positions = 0u;
@@ -160,7 +160,7 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
         positions += 1u;
     }
     g_platform_guard->buf_release(examples.name, g_catalog_owner);
-    examples.name = NULL;
+    examples.name = EMBED_NULL;
     examples.count = 0u;
     examples.capacity = 0u;
     for (unsigned int at = 0u; at < positions; at += 1u)
@@ -176,11 +176,11 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
         }
     }
     g_platform_guard->buf_release(builds.name, g_catalog_owner);
-    builds.name = NULL;
+    builds.name = EMBED_NULL;
     builds.count = 0u;
     builds.capacity = 0u;
     g_platform_guard->buf_release(list_entries.path, g_catalog_owner);
-    list_entries.path = NULL;
+    list_entries.path = EMBED_NULL;
     list_entries.capacity = 0u;
 }
 
@@ -199,9 +199,9 @@ static int cli_find_dir(const CatalogReadCtx *args)
     {
         return 0;
     }
-    CliEntries dirs = {NULL, 0u, 0u};
+    CliEntries dirs = {EMBED_NULL, 0u, 0u};
     EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = args->under, .folders = 1,
-               .filter = NULL, .entries = &dirs);
+               .filter = EMBED_NULL, .entries = &dirs);
     int found_one = 0;
     for (unsigned int at = 0u; !found_one && (at < dirs.count); at += 1u)
     {
@@ -222,7 +222,7 @@ static int cli_find_dir(const CatalogReadCtx *args)
         }
     }
     g_platform_guard->buf_release(dirs.name, g_catalog_owner);
-    dirs.name = NULL;
+    dirs.name = EMBED_NULL;
     dirs.count = 0u;
     dirs.capacity = 0u;
     return found_one;
@@ -242,9 +242,9 @@ static int cli_find_file(const CatalogReadCtx *args)
     {
         return 0;
     }
-    CliEntries dirs = {NULL, 0u, 0u};
+    CliEntries dirs = {EMBED_NULL, 0u, 0u};
     EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = args->under, .folders = 1,
-               .filter = NULL, .entries = &dirs);
+               .filter = EMBED_NULL, .entries = &dirs);
     int found_one = 0;
     for (unsigned int at = 0u; !found_one && (at < dirs.count); at += 1u)
     {
@@ -255,7 +255,7 @@ static int cli_find_file(const CatalogReadCtx *args)
                                .found = args->found);
     }
     g_platform_guard->buf_release(dirs.name, g_catalog_owner);
-    dirs.name = NULL;
+    dirs.name = EMBED_NULL;
     dirs.count = 0u;
     dirs.capacity = 0u;
     return found_one;
@@ -266,12 +266,12 @@ char *cli_catalog_script_alloc(const CliCatalogPathOutCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_catalog_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_catalog_owner);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = text, .src = bytes, .bytes = (embed_word)size});
         text[size] = '\0';
@@ -291,17 +291,18 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = args->root,
                .name = "src/sims/cu", .path_out = sims_cu);
     char *const text = EMBED_CALL(cli_catalog_path_out_internal.script_alloc, CliCatalogPathOutCtx, .path = script);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
-    CliEntries names = {NULL, 0u, 0u};
-    CliEntries sources = {NULL, 0u, 0u};
+    CliEntries names = {EMBED_NULL, 0u, 0u};
+    CliEntries sources = {EMBED_NULL, 0u, 0u};
     (void)EMBED_CALL(cli_catalog_names_internal.names_capacity, CliCatalogNamesCtx, .names = &names,
                      .max = EMBED_CALL(cli_catalog_text_variable_internal.case_names, CliCatalogTextVariableCtx,
-                                       .text_read = text, .variable = "SIM", .names_callback = NULL, .capacity = 0u));
+                                       .text_read = text, .variable = "SIM", .names_callback = EMBED_NULL,
+                                       .capacity = 0u));
     const unsigned int count =
-        (names.name != NULL)
+        (names.name != EMBED_NULL)
             ? EMBED_CALL(cli_catalog_text_variable_internal.case_names, CliCatalogTextVariableCtx, .text_read = text,
                          .variable = "SIM", .names_callback = names.name, .capacity = names.capacity)
             : 0u;
@@ -326,7 +327,7 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
         if (!found)
         {
             char named[NAME_MAX_LEN];
-            VerbaLinea line = mmgr_line_over(named, sizeof(named));
+            VerbaLinea line = mmgr_line_over(named, EMBED_SIZEOF(named));
             mmgr_line_put(&line, sim);
             mmgr_line_put(&line, ".cu");
             mmgr_line_finish(&line);
@@ -335,11 +336,11 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
         }
         char id[PATH_MAX_LEN];
         char file[PATH_MAX_LEN];
-        VerbaLinea line = mmgr_line_over(id, sizeof(id));
+        VerbaLinea line = mmgr_line_over(id, EMBED_SIZEOF(id));
         mmgr_line_put(&line, "sim/");
         mmgr_line_put(&line, sim);
         mmgr_line_finish(&line);
-        char *about = NULL;
+        char *about = EMBED_NULL;
         if (found)
         {
             EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = source,
@@ -354,22 +355,22 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = "src/sims/run.sh", .cap = POOL_BYTES}) + 1u});
         }
         EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = id, .group = "sim", .title = sim,
-                   .file = file, .about = (about != NULL) ? about : "", .opens = "");
+                   .file = file, .about = (about != EMBED_NULL) ? about : "", .opens = "");
         g_platform_guard->buf_release(about, g_catalog_owner);
         EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
         EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_BASH,
-                   .text = "src/sims/run.sh", .tool_program = NULL, .system = 0);
+                   .text = "src/sims/run.sh", .tool_program = EMBED_NULL, .system = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = sim,
-                   .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+                   .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
-                   .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 1);
+                   .a = "arguments", .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 1);
     }
     g_platform_guard->buf_release(sources.name, g_catalog_owner);
-    sources.name = NULL;
+    sources.name = EMBED_NULL;
     sources.count = 0u;
     sources.capacity = 0u;
     g_platform_guard->buf_release(names.name, g_catalog_owner);
-    names.name = NULL;
+    names.name = EMBED_NULL;
     names.count = 0u;
     names.capacity = 0u;
 }
@@ -378,7 +379,7 @@ unsigned int cli_catalog_paths(const CliCatalogFilterCtx *args)
 {
     const char *root = args->root;
     unsigned int at = args->at;
-    CliEntries files = {NULL, 0u, 0u};
+    CliEntries files = {EMBED_NULL, 0u, 0u};
     EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = args->dir, .folders = 0,
                .filter = args->filter, .entries = &files);
     (void)EMBED_CALL(cli_catalog_max_internal.paths_capacity, CliCatalogMaxCtx, .paths = args->list,
@@ -393,7 +394,7 @@ unsigned int cli_catalog_paths(const CliCatalogFilterCtx *args)
         at += 1u;
     }
     g_platform_guard->buf_release(files.name, g_catalog_owner);
-    files.name = NULL;
+    files.name = EMBED_NULL;
     files.count = 0u;
     files.capacity = 0u;
     return at;

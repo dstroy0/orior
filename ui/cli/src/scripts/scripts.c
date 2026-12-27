@@ -41,16 +41,16 @@ static const ScriptsNodeRelease s_scripts_node_fixed[] = {
     {24ULL, 22ULL, 1ULL},
     {26ULL, 12ULL, 1ULL},
 };
-#define CLI_SCRIPTS_NODE_LINES (sizeof(s_scripts_node_fixed) / sizeof(s_scripts_node_fixed[0]))
+#define CLI_SCRIPTS_NODE_LINES (EMBED_SIZEOF(s_scripts_node_fixed) / EMBED_SIZEOF(s_scripts_node_fixed[0]))
 #define CLI_SCRIPTS_NODE_NEWEST 26ULL
 
 // the variables of the environment that the host runs without: each one adds to Node's flags or to where it loads from
-static const PlatformSetting s_scripts_host_unset[] = {{"NODE_OPTIONS", NULL}, {"NODE_PATH", NULL}};
-#define CLI_SCRIPTS_HOST_UNSET (sizeof(s_scripts_host_unset) / sizeof(s_scripts_host_unset[0]))
+static const PlatformSetting s_scripts_host_unset[] = {{"NODE_OPTIONS", EMBED_NULL}, {"NODE_PATH", EMBED_NULL}};
+#define CLI_SCRIPTS_HOST_UNSET (EMBED_SIZEOF(s_scripts_host_unset) / EMBED_SIZEOF(s_scripts_host_unset[0]))
 
 // the methods that the host sends and scripts_recv takes: a call of the plugin's, and a line that the plugin logs
 static const char *const s_scripts_host_methods[] = {"orior/call", "window/logMessage"};
-#define CLI_SCRIPTS_HOST_METHODS (sizeof(s_scripts_host_methods) / sizeof(s_scripts_host_methods[0]))
+#define CLI_SCRIPTS_HOST_METHODS (EMBED_SIZEOF(s_scripts_host_methods) / EMBED_SIZEOF(s_scripts_host_methods[0]))
 
 // the states of a host's place: free, named for a plugin whose host starts, and running
 #define SCRIPTS_HOST_FREE 0u
@@ -159,7 +159,7 @@ static void hosts_timed_read_job(void *context)
     ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
     memor.cpy(&(MemoriaCfg){.dst = call->timed_out,
                             .src = s_timed,
-                            .bytes = (embed_word)s_timed_count * (embed_word)sizeof(CliScriptsTimed)});
+                            .bytes = (embed_word)s_timed_count * (embed_word)EMBED_SIZEOF(CliScriptsTimed)});
     call->result = s_timed_count;
     call->untimed = s_untimed;
 }
@@ -197,7 +197,7 @@ static void hosts_looked_job(void *context)
         }
         else
         {
-            s_hosts[at].lsp = NULL;
+            s_hosts[at].lsp = EMBED_NULL;
             s_hosts[at].state = SCRIPTS_HOST_FREE;
         }
         return;
@@ -212,7 +212,7 @@ static void hosts_looked_job(void *context)
     if (at < CLI_SCRIPTS_HOSTS)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_hosts[at].id, .src = call->id, .cap = NAME_MAX_LEN});
-        s_hosts[at].lsp = NULL;
+        s_hosts[at].lsp = EMBED_NULL;
         s_hosts[at].asks = 0u;
         s_hosts[at].quiet_from = 0ULL;
         s_hosts[at].state = SCRIPTS_HOST_STARTING;
@@ -224,7 +224,7 @@ static void hosts_freed_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
     const ScriptsHostsJob *const call = (const ScriptsHostsJob *)context;
-    s_hosts[call->at].lsp = NULL;
+    s_hosts[call->at].lsp = EMBED_NULL;
     s_hosts[call->at].state = SCRIPTS_HOST_FREE;
 }
 
@@ -271,7 +271,7 @@ static void hosts_ended_job(void *context)
         ((s_hosts[call->at].state == SCRIPTS_HOST_RUNNING) && (s_hosts[call->at].lsp == call->lsp)) ? 1u : 0u;
     if (call->result != 0u)
     {
-        s_hosts[call->at].lsp = NULL;
+        s_hosts[call->at].lsp = EMBED_NULL;
         s_hosts[call->at].state = SCRIPTS_HOST_FREE;
     }
 }
@@ -295,7 +295,7 @@ static void hosts_running_job(void *context)
     if ((call->result != 0u) && call->take)
     {
         call->lsp = s_hosts[call->at].lsp;
-        s_hosts[call->at].lsp = NULL;
+        s_hosts[call->at].lsp = EMBED_NULL;
         s_hosts[call->at].state = SCRIPTS_HOST_FREE;
     }
 }
@@ -322,25 +322,25 @@ static void hosts_listed_job(void *context)
 }
 
 // The job of a read of one host. Its plugin's id goes into `id_out`, sized for NAME_MAX_LEN. Its server goes into
-// `lsp`, NULL where the place is free. Where `keep` is 1, the server goes to the caller only where the host runs, and
-// the job keeps it for the caller
+// `lsp`, EMBED_NULL where the place is free. Where `keep` is 1, the server goes to the caller only where the host runs,
+// and the job keeps it for the caller
 static void hosts_read_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
     ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
     const int running = call->host->state == SCRIPTS_HOST_RUNNING;
-    call->lsp = (call->host->state != SCRIPTS_HOST_FREE) ? call->host->lsp : NULL;
-    if (call->id_out != NULL)
+    call->lsp = (call->host->state != SCRIPTS_HOST_FREE) ? call->host->lsp : EMBED_NULL;
+    if (call->id_out != EMBED_NULL)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = call->id_out, .src = call->host->id, .cap = NAME_MAX_LEN});
     }
-    if (call->keep && running && (call->lsp != NULL))
+    if (call->keep && running && (call->lsp != EMBED_NULL))
     {
         EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = call->lsp);
     }
     else if (call->keep)
     {
-        call->lsp = NULL;
+        call->lsp = EMBED_NULL;
     }
 }
 
@@ -460,7 +460,7 @@ static void scripts_overseen_end(void *context)
     ScriptsHostsJob read = {.host = (ScriptsHost *)context, .keep = 1};
     job_ring_run(&s_hosts_jobs, hosts_read_job, &read);
     Lsp *const lsp = read.lsp;
-    if (lsp != NULL)
+    if (lsp != EMBED_NULL)
     {
         cli_scripts_processes_end(lsp);
         EMBED_CALL(lsp_context.kill, LspContextCfg, .lsp = lsp);
@@ -474,7 +474,7 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
 {
     VerbaLinea *const out = args->out;
     char *const code_text = g_platform_guard->temporary_buf_alloc(CLI_SCRIPTS_CODE_MAX, g_scripts_owner);
-    if (code_text == NULL)
+    if (code_text == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("scripts.no-room-plugin-s"));
         return 0;
@@ -484,7 +484,7 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
         EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = args->id, .err_msg = args->err_msg, .out = &code);
     char state_path[PATH_MAX_LEN];
     char state_name[NAME_MAX_LEN + 8u];
-    VerbaLinea named = {state_name, sizeof(state_name), 0ULL};
+    VerbaLinea named = {state_name, EMBED_SIZEOF(state_name), 0ULL};
     mmgr_line_put(&named, args->id);
     mmgr_line_put(&named, ".json");
     unsigned long long state_size = 0ULL;
@@ -494,7 +494,7 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
                     .path_out = state_path, .err_msg = args->err_msg))
             ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = state_path, .size_pointer = &state_size,
                          .owner = g_scripts_owner)
-            : NULL;
+            : EMBED_NULL;
     if (read)
     {
         mmgr_line_put(out, "{\"id\":");
@@ -505,8 +505,8 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
         EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)code_text, .length = code.at);
         mmgr_line_put(out, ",\"state\":");
-        mmgr_line_put_n(out, ((state != NULL) && (state_size > 0ULL)) ? (const char *)state : "null",
-                        ((state != NULL) && (state_size > 0ULL)) ? state_size : 4ULL);
+        mmgr_line_put_n(out, ((state != EMBED_NULL) && (state_size > 0ULL)) ? (const char *)state : "null",
+                        ((state != EMBED_NULL) && (state_size > 0ULL)) ? state_size : 4ULL);
         mmgr_line_put(out, "}");
     }
     g_platform_guard->buf_release((void *)(embed_word)state, g_scripts_owner);
@@ -553,14 +553,14 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     unsigned long long patch = 0ULL;
     ready = ready && EMBED_CALL(executables_version.read, ExecutablesVersionCfg, .program = node, .major = &major,
                                 .minor = &minor, .patch = &patch, .err_msg = args->err_msg);
-    const ScriptsNodeRelease *fixed = NULL;
+    const ScriptsNodeRelease *fixed = EMBED_NULL;
     for (unsigned int line = 0u; line < CLI_SCRIPTS_NODE_LINES; line += 1u)
     {
         fixed = (s_scripts_node_fixed[line].major == major) ? &s_scripts_node_fixed[line] : fixed;
     }
     const int newer = major > CLI_SCRIPTS_NODE_NEWEST;
     const int patched =
-        (fixed != NULL) && ((minor > fixed->minor) || ((minor == fixed->minor) && (patch >= fixed->patch)));
+        (fixed != EMBED_NULL) && ((minor > fixed->minor) || ((minor == fixed->minor) && (patch >= fixed->patch)));
     if (ready && !newer && !patched)
     {
         command_line_message_put(&(MessageCfg){.id = "scripts.node-refused-permission-model",
@@ -588,16 +588,17 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = scripts_resources_read,
                      .context = &resources);
     const unsigned long long options_capacity = (CLI_SCRIPTS_CODE_MAX * 6ULL) + CLI_SCRIPTS_STATE_MAX + 512ULL;
-    char *const options_text = ready ? g_platform_guard->temporary_buf_alloc(options_capacity, g_scripts_owner) : NULL;
-    VerbaLinea options = mmgr_line_over(options_text, (options_text != NULL) ? options_capacity : 0ULL);
-    ready = ready && (options_text != NULL) &&
+    char *const options_text =
+        ready ? g_platform_guard->temporary_buf_alloc(options_capacity, g_scripts_owner) : EMBED_NULL;
+    VerbaLinea options = mmgr_line_over(options_text, (options_text != EMBED_NULL) ? options_capacity : 0ULL);
+    ready = ready && (options_text != EMBED_NULL) &&
             EMBED_CALL(scripts_options, ScriptsCtx, .id = args->id, .err_msg = args->err_msg, .out = &options);
     char allow[PATH_MAX_LEN + 32u];
     char heap[48];
-    VerbaLinea allowed = {allow, sizeof(allow), 0ULL};
+    VerbaLinea allowed = {allow, EMBED_SIZEOF(allow), 0ULL};
     mmgr_line_put(&allowed, "--allow-fs-read=");
     mmgr_line_put(&allowed, host_path);
-    VerbaLinea heaped = {heap, sizeof(heap), 0ULL};
+    VerbaLinea heaped = {heap, EMBED_SIZEOF(heap), 0ULL};
     mmgr_line_put(&heaped, "--max-old-space-size=");
     mmgr_line_decimal(&heaped, resources.memory_bytes >> 20u, 1u);
     ready = ready && (mmgr_line_finish(&allowed) != 0ULL) && (mmgr_line_finish(&heaped) != 0ULL);
@@ -611,9 +612,9 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
                            .root = host_folder, .options = options.out, .length = options.at, .recv = scripts_recv,
                            .context = &s_hosts[args->at], .overseen = args->id, .overseen_role = CLI_OVERSEER_PLUGIN,
                            .methods = s_scripts_host_methods, .method_count = CLI_SCRIPTS_HOST_METHODS)
-              : NULL;
+              : EMBED_NULL;
     g_platform_guard->buf_release(options_text, g_scripts_owner);
-    if (lsp == NULL)
+    if (lsp == EMBED_NULL)
     {
         hosts_freed(args->at);
         return 0;
@@ -627,10 +628,10 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     // the first start claims the watcher, and a start that the system refused gives the claim back
     if (started.result != 0u)
     {
-        s_watcher = (Thread){scripts_watch, NULL, 0u};
+        s_watcher = (Thread){scripts_watch, EMBED_NULL, 0u};
         if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_watcher))
         {
-            job_ring_run(&s_hosts_jobs, hosts_unwatched_job, NULL);
+            job_ring_run(&s_hosts_jobs, hosts_unwatched_job, EMBED_NULL);
         }
     }
     return 1;
@@ -641,8 +642,8 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
 EMBED_INLINE void scripts_state_stop(const ScriptsCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    LspAnswer answer = {NULL, NULL, 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    LspAnswer answer = {EMBED_NULL, EMBED_NULL, 0ULL};
     if (EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = args->lsp, .method = "orior/saveState",
                    .params = "null", .length = 4ULL, .wait = CLI_SCRIPTS_ASK_SECONDS * 1000ULL, .answer = &answer,
                    .err_msg = &err_msg) &&
@@ -650,7 +651,7 @@ EMBED_INLINE void scripts_state_stop(const ScriptsCtx *args)
     {
         char state_path[PATH_MAX_LEN];
         char state_name[NAME_MAX_LEN + 8u];
-        VerbaLinea named = {state_name, sizeof(state_name), 0ULL};
+        VerbaLinea named = {state_name, EMBED_SIZEOF(state_name), 0ULL};
         mmgr_line_put(&named, args->id);
         mmgr_line_put(&named, ".json");
         if ((mmgr_line_finish(&named) != 0ULL) &&
@@ -706,7 +707,7 @@ static unsigned int hosts_asked(const CliScriptsCfg *args, Lsp **lsp_out)
 
 int cli_scripts_ask(const CliScriptsCfg *args)
 {
-    Lsp *lsp = NULL;
+    Lsp *lsp = EMBED_NULL;
     const unsigned int at = hosts_asked(args, &lsp);
     if (at == CLI_SCRIPTS_HOSTS)
     {
@@ -715,7 +716,7 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     static const char *const s_sources[3] = {"command", "event", "server"};
     const unsigned long long params_capacity = args->length + args->fields_length + (PATH_MAX_LEN * 2ULL);
     char *const asked_text = g_platform_guard->temporary_buf_alloc(params_capacity, g_scripts_owner);
-    VerbaLinea params = mmgr_line_over(asked_text, (asked_text != NULL) ? params_capacity : 0ULL);
+    VerbaLinea params = mmgr_line_over(asked_text, (asked_text != EMBED_NULL) ? params_capacity : 0ULL);
     mmgr_line_put(&params, "{\"source\":\"");
     mmgr_line_put(&params, s_sources[(args->source < 3u) ? args->source : 0u]);
     mmgr_line_put(&params, "\",\"name\":");
@@ -734,7 +735,7 @@ int cli_scripts_ask(const CliScriptsCfg *args)
                                   CLI_SCRIPTS_ASK_SECONDS * 1000ULL};
     (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = scripts_resources_read,
                      .context = &resources);
-    LspAnswer answer = {NULL, NULL, 0ULL};
+    LspAnswer answer = {EMBED_NULL, EMBED_NULL, 0ULL};
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_ASKED);
     const unsigned long long asked_ms = clock_milliseconds();
@@ -765,7 +766,7 @@ int cli_scripts_ask(const CliScriptsCfg *args)
         }
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .event = CLI_OVERSEER_ENDED);
         char text[NAME_MAX_LEN + ERR_MSG_MAX_LEN + 16u];
-        VerbaLinea notice = {text, sizeof(text), 0ULL};
+        VerbaLinea notice = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&notice, args->id);
         mmgr_line_put(&notice, " ended: ");
         mmgr_line_put_n(&notice, args->err_msg->out, mmgr_line_ok(args->err_msg) ? args->err_msg->at : 0ULL);
@@ -774,7 +775,7 @@ int cli_scripts_ask(const CliScriptsCfg *args)
         // the notice tells why, and the caller posts no second notice
         args->err_msg->at = 0ULL;
     }
-    if (answered && (args->answer != NULL))
+    if (answered && (args->answer != EMBED_NULL))
     {
         mmgr_line_put_n(args->answer, answer.text, answer.size);
     }
@@ -804,11 +805,12 @@ unsigned int cli_scripts_timed(const CliScriptsCfg *args)
     job_ring_run(&s_hosts_jobs, hosts_timed_read_job, &read);
     *args->untimed_out = read.untimed;
     // the merges of the sort write a temporary cell of the records' count, given back before the call returns
-    const unsigned long long bytes = (unsigned long long)read.result * sizeof(CliScriptsTimed);
-    void *const scratch = (read.result > 1u) ? g_platform_guard->temporary_buf_alloc(bytes, g_scripts_owner) : NULL;
+    const unsigned long long bytes = (unsigned long long)read.result * EMBED_SIZEOF(CliScriptsTimed);
+    void *const scratch =
+        (read.result > 1u) ? g_platform_guard->temporary_buf_alloc(bytes, g_scripts_owner) : EMBED_NULL;
     const int sorted = (read.result < 2u) || memor.sort(&(MemoriaCfg){.dst = args->timed_out,
                                                                       .scratch = scratch,
-                                                                      .bytes = sizeof(CliScriptsTimed),
+                                                                      .bytes = EMBED_SIZEOF(CliScriptsTimed),
                                                                       .count = read.result,
                                                                       .order = scripts_slower});
     g_platform_guard->buf_release(scratch, g_scripts_owner);

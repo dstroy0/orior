@@ -60,8 +60,8 @@ static int macos_tessera_asked(const TesseraServiceCfg *args, const char *const 
 static int macos_tessera_loaded(const TesseraServiceCfg *args)
 {
     static char s_printed[MACOS_TESSERA_LISTING];
-    const char *const words[4] = {"launchctl", "print", MACOS_TESSERA_TARGET, NULL};
-    return macos_tessera_asked(args, words, s_printed, sizeof(s_printed));
+    const char *const words[4] = {"launchctl", "print", MACOS_TESSERA_TARGET, EMBED_NULL};
+    return macos_tessera_asked(args, words, s_printed, EMBED_SIZEOF(s_printed));
 }
 
 // whether the plist is in place
@@ -79,7 +79,7 @@ static int macos_tessera_stopped(const TesseraServiceCfg *args)
         return 1;
     }
     tessera_service_said(args, command_line_message("tessera-service.stopping"));
-    const char *const words[4] = {"launchctl", "bootout", MACOS_TESSERA_TARGET, NULL};
+    const char *const words[4] = {"launchctl", "bootout", MACOS_TESSERA_TARGET, EMBED_NULL};
     (void)EMBED_CALL(tessera_service_ran, TesseraServiceRunCfg, .job = args, .words = words);
     while (macos_tessera_loaded(args))
     {
@@ -91,23 +91,23 @@ static int macos_tessera_stopped(const TesseraServiceCfg *args)
 // whether the listing `listed` holds `id` as the last word of one of its lines
 static int macos_tessera_id_listed(const char *listed, unsigned int id)
 {
-    for (const char *line = listed; line != NULL;)
+    for (const char *line = listed; line != EMBED_NULL;)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
         // the cast measures a newline that the line holds, which sits after the line's first byte
-        const embed_word length =
-            (end != NULL) ? (embed_word)(end - line)
-                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line)
+                                                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR);
         // the last word is the digits at the end of the line
         const embed_word digits =
             EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = length, .other = "0123456789");
         if ((digits != 0u) && (EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + (length - digits),
-                                          .end = NULL, .base = 10u) == (unsigned long long)id))
+                                          .end = EMBED_NULL, .base = 10u) == (unsigned long long)id))
         {
             return 1;
         }
-        line = (end != NULL) ? (end + 1) : NULL;
+        line = (end != EMBED_NULL) ? (end + 1) : EMBED_NULL;
     }
     return 0;
 }
@@ -118,15 +118,15 @@ static int macos_tessera_user_made(const TesseraServiceCfg *args)
 {
     static char s_users[MACOS_TESSERA_LISTING];
     static char s_groups[MACOS_TESSERA_LISTING];
-    const char *const read[5] = {"dscl", ".", "-read", "/Users/" MACOS_TESSERA_USER, NULL};
-    if (macos_tessera_asked(args, read, s_users, sizeof(s_users)))
+    const char *const read[5] = {"dscl", ".", "-read", "/Users/" MACOS_TESSERA_USER, EMBED_NULL};
+    if (macos_tessera_asked(args, read, s_users, EMBED_SIZEOF(s_users)))
     {
         return 1;
     }
-    const char *const users_words[6] = {"dscl", ".", "-list", "/Users", "UniqueID", NULL};
-    const char *const groups_words[6] = {"dscl", ".", "-list", "/Groups", "PrimaryGroupID", NULL};
-    if (!macos_tessera_asked(args, users_words, s_users, sizeof(s_users)) ||
-        !macos_tessera_asked(args, groups_words, s_groups, sizeof(s_groups)))
+    const char *const users_words[6] = {"dscl", ".", "-list", "/Users", "UniqueID", EMBED_NULL};
+    const char *const groups_words[6] = {"dscl", ".", "-list", "/Groups", "PrimaryGroupID", EMBED_NULL};
+    if (!macos_tessera_asked(args, users_words, s_users, EMBED_SIZEOF(s_users)) ||
+        !macos_tessera_asked(args, groups_words, s_groups, EMBED_SIZEOF(s_groups)))
     {
         mmgr_line_put(args->err_msg, command_line_message("tessera-service.users-not-listed"));
         return 0;
@@ -143,11 +143,11 @@ static int macos_tessera_user_made(const TesseraServiceCfg *args)
         return 0;
     }
     char number[24];
-    VerbaLinea line = {number, sizeof(number), 0ULL};
+    VerbaLinea line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&line, id, 0u);
     (void)mmgr_line_finish(&line);
     char made[PATH_MAX_LEN];
-    VerbaLinea made_line = {made, sizeof(made), 0ULL};
+    VerbaLinea made_line = {made, EMBED_SIZEOF(made), 0ULL};
     const char *const account = MACOS_TESSERA_USER;
     command_line_message_put(&(MessageCfg){.id = "tessera-service.user-created",
                                            .out = &made_line,
@@ -155,23 +155,26 @@ static int macos_tessera_user_made(const TesseraServiceCfg *args)
                                            .values = &account,
                                            .count = 1u});
     tessera_service_said(args, (mmgr_line_finish(&made_line) != 0ULL) ? made : account);
-    const char *const group[5] = {"dscl", ".", "-create", "/Groups/" MACOS_TESSERA_USER, NULL};
+    const char *const group[5] = {"dscl", ".", "-create", "/Groups/" MACOS_TESSERA_USER, EMBED_NULL};
     const char *const group_id[7] = {"dscl",           ".",    "-create", "/Groups/" MACOS_TESSERA_USER,
-                                     "PrimaryGroupID", number, NULL};
+                                     "PrimaryGroupID", number, EMBED_NULL};
     const char *const group_password[7] = {"dscl",     ".", "-create", "/Groups/" MACOS_TESSERA_USER,
-                                           "Password", "*", NULL};
-    const char *const user[5] = {"dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, NULL};
-    const char *const user_id[7] = {"dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, "UniqueID", number, NULL};
+                                           "Password", "*", EMBED_NULL};
+    const char *const user[5] = {"dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, EMBED_NULL};
+    const char *const user_id[7] = {"dscl",     ".",    "-create", "/Users/" MACOS_TESSERA_USER,
+                                    "UniqueID", number, EMBED_NULL};
     const char *const user_group[7] = {"dscl",           ".",    "-create", "/Users/" MACOS_TESSERA_USER,
-                                       "PrimaryGroupID", number, NULL};
-    const char *const user_shell[7] = {"dscl",           ".", "-create", "/Users/" MACOS_TESSERA_USER, "UserShell",
-                                       "/usr/bin/false", NULL};
-    const char *const user_home[7] = {"dscl",       ".", "-create", "/Users/" MACOS_TESSERA_USER, "NFSHomeDirectory",
-                                      "/var/empty", NULL};
-    const char *const user_password[7] = {"dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, "Password", "*", NULL};
-    const char *const user_name[7] = {"dscl",           ".", "-create", "/Users/" MACOS_TESSERA_USER, "RealName",
-                                      "tessera daemon", NULL};
-    const char *const user_hidden[7] = {"dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, "IsHidden", "1", NULL};
+                                       "PrimaryGroupID", number, EMBED_NULL};
+    const char *const user_shell[7] = {
+        "dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, "UserShell", "/usr/bin/false", EMBED_NULL};
+    const char *const user_home[7] = {
+        "dscl", ".", "-create", "/Users/" MACOS_TESSERA_USER, "NFSHomeDirectory", "/var/empty", EMBED_NULL};
+    const char *const user_password[7] = {"dscl",     ".", "-create", "/Users/" MACOS_TESSERA_USER,
+                                          "Password", "*", EMBED_NULL};
+    const char *const user_name[7] = {"dscl",           ".",       "-create", "/Users/" MACOS_TESSERA_USER, "RealName",
+                                      "tessera daemon", EMBED_NULL};
+    const char *const user_hidden[7] = {"dscl",     ".", "-create", "/Users/" MACOS_TESSERA_USER,
+                                        "IsHidden", "1", EMBED_NULL};
     return macos_tessera_ran(args, group) && macos_tessera_ran(args, group_id) &&
            macos_tessera_ran(args, group_password) && macos_tessera_ran(args, user) &&
            macos_tessera_ran(args, user_id) && macos_tessera_ran(args, user_group) &&
@@ -203,16 +206,17 @@ static int macos_tessera_placed(const TesseraServiceCfg *args)
         return 0;
     }
     const char *const sockets[10] = {"install", "-d", "-m", "0755", "-o", "root", "-g", "wheel", MACOS_TESSERA_SOCKETS,
-                                     NULL};
+                                     EMBED_NULL};
     const char *const state[10] = {
-        "install", "-d", "-m", "0700", "-o", MACOS_TESSERA_USER, "-g", MACOS_TESSERA_USER, MACOS_TESSERA_STATE, NULL};
+        "install",           "-d",      "-m", "0700", "-o", MACOS_TESSERA_USER, "-g", MACOS_TESSERA_USER,
+        MACOS_TESSERA_STATE, EMBED_NULL};
     const char *const programs[10] = {
-        "install", "-d", "-m", "0755", "-o", "root", "-g", "wheel", MACOS_TESSERA_PROGRAMS, NULL};
+        "install", "-d", "-m", "0755", "-o", "root", "-g", "wheel", MACOS_TESSERA_PROGRAMS, EMBED_NULL};
     const char *const program[10] = {"install", "-m", "0755", "-o", "root", "-g", "wheel", daemon, MACOS_TESSERA_DAEMON,
-                                     NULL};
-    const char *const placed[10] = {"install",           "-m", "0644", "-o", "root", "-g", "wheel", plist,
-                                    MACOS_TESSERA_PLIST, NULL};
-    const char *const started[5] = {"launchctl", "bootstrap", "system", MACOS_TESSERA_PLIST, NULL};
+                                     EMBED_NULL};
+    const char *const placed[10] = {"install",           "-m",      "0644", "-o", "root", "-g", "wheel", plist,
+                                    MACOS_TESSERA_PLIST, EMBED_NULL};
+    const char *const started[5] = {"launchctl", "bootstrap", "system", MACOS_TESSERA_PLIST, EMBED_NULL};
     return macos_tessera_user_made(args) && macos_tessera_ran(args, sockets) && macos_tessera_ran(args, state) &&
            macos_tessera_ran(args, programs) && macos_tessera_ran(args, program) && macos_tessera_ran(args, placed) &&
            macos_tessera_ran(args, started);
@@ -228,7 +232,7 @@ static void macos_tessera_removed(const TesseraServiceCfg *args, const char *pat
     }
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
     char said[PATH_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     mmgr_line_put(&line, "  removed ");
     mmgr_line_put(&line, path);
     if (mmgr_line_finish(&line) != 0ULL)
@@ -250,12 +254,14 @@ static int macos_tessera_cleaned(const TesseraServiceCfg *args)
     macos_tessera_removed(args, MACOS_TESSERA_DAEMON);
     macos_tessera_removed(args, MACOS_TESSERA_STATE);
     macos_tessera_removed(args, MACOS_TESSERA_SOCKETS);
-    const char *const user[5] = {"dscl", ".", "-read", "/Users/" MACOS_TESSERA_USER, NULL};
-    const char *const group[5] = {"dscl", ".", "-read", "/Groups/" MACOS_TESSERA_USER, NULL};
-    const char *const user_gone[5] = {"dscl", ".", "-delete", "/Users/" MACOS_TESSERA_USER, NULL};
-    const char *const group_gone[5] = {"dscl", ".", "-delete", "/Groups/" MACOS_TESSERA_USER, NULL};
-    return (!macos_tessera_asked(args, user, s_printed, sizeof(s_printed)) || macos_tessera_ran(args, user_gone)) &&
-           (!macos_tessera_asked(args, group, s_printed, sizeof(s_printed)) || macos_tessera_ran(args, group_gone));
+    const char *const user[5] = {"dscl", ".", "-read", "/Users/" MACOS_TESSERA_USER, EMBED_NULL};
+    const char *const group[5] = {"dscl", ".", "-read", "/Groups/" MACOS_TESSERA_USER, EMBED_NULL};
+    const char *const user_gone[5] = {"dscl", ".", "-delete", "/Users/" MACOS_TESSERA_USER, EMBED_NULL};
+    const char *const group_gone[5] = {"dscl", ".", "-delete", "/Groups/" MACOS_TESSERA_USER, EMBED_NULL};
+    return (!macos_tessera_asked(args, user, s_printed, EMBED_SIZEOF(s_printed)) ||
+            macos_tessera_ran(args, user_gone)) &&
+           (!macos_tessera_asked(args, group, s_printed, EMBED_SIZEOF(s_printed)) ||
+            macos_tessera_ran(args, group_gone));
 }
 
 int tessera_service_raised(const TesseraServiceCfg *args)
@@ -290,7 +296,7 @@ int tessera_service_raised(const TesseraServiceCfg *args)
             tessera_service_said(args, command_line_message("tessera-service.already-running"));
             return 1;
         }
-        const char *const started[5] = {"launchctl", "bootstrap", "system", MACOS_TESSERA_PLIST, NULL};
+        const char *const started[5] = {"launchctl", "bootstrap", "system", MACOS_TESSERA_PLIST, EMBED_NULL};
         return macos_tessera_ran(args, started);
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = POOL_BYTES}))

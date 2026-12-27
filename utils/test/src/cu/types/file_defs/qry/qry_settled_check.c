@@ -44,7 +44,7 @@ int program_main(int count, char **words)
 {
     (void)count;
     (void)words;
-    if (qry_member_run() == NULL)
+    if (qry_member_run() == EMBED_NULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "qry_settled_check: no run's writer runs\n");
@@ -60,19 +60,20 @@ int program_main(int count, char **words)
     for (unsigned int at = 0u; at < QRY_SETTLED_CHECK_APPENDS; at += 1u)
     {
         const unsigned long long scheduled = qry_member_settled();
-        const unsigned long long appended = qry_member_append("settled_record", &at, sizeof(at), QRY_ORDINARY);
+        const unsigned long long appended = qry_member_append("settled_record", &at, EMBED_SIZEOF(at), QRY_ORDINARY);
         const unsigned long long began = qry_member_clock();
         const unsigned long long after = qry_member_settled();
         const unsigned long long wait = qry_member_clock() - began;
         waited += wait;
         slowest = (wait > slowest) ? wait : slowest;
-        const QryRecord *record = NULL;
-        taken += ((appended != 0ULL) && (after > scheduled) && qry_member_latest("settled_record", &record, NULL) &&
-                  (record->blob_length == sizeof(at)) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_BLOB(record), .other = &at,
-                              .bytes = sizeof(at)) == 0))
-                     ? 1u
-                     : 0u;
+        const QryRecord *record = EMBED_NULL;
+        taken +=
+            ((appended != 0ULL) && (after > scheduled) && qry_member_latest("settled_record", &record, EMBED_NULL) &&
+             (record->blob_length == EMBED_SIZEOF(at)) &&
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_BLOB(record), .other = &at,
+                         .bytes = EMBED_SIZEOF(at)) == 0))
+                ? 1u
+                : 0u;
     }
     const unsigned long long mean = waited / QRY_SETTLED_CHECK_APPENDS;
     check_that(taken == QRY_SETTLED_CHECK_APPENDS, "taken: each record that the member waited for is in the run");

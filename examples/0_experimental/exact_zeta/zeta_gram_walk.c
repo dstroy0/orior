@@ -20,7 +20,7 @@
  */
 static void *walk_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -54,13 +54,15 @@ static int gram_asked_order(const void *left, const void *right)
 
 void gram_search_begun(GramSearch *search, GramPhase phase, const DecimalPair *start, const DecimalPair *step)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = search, .bytes = sizeof(*search), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = search, .bytes = EMBED_SIZEOF(*search), .val = 0);
     search->phase = phase;
     search->start = *start;
     search->step = *step;
     // The points and their order grow across the rounds and last until gram_search_ended: the movable tier
-    platform_array_begun(&search->points, sizeof(GramPoint), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&search->order, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&search->points, EMBED_SIZEOF(GramPoint), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&search->order, EMBED_SIZEOF(embed_word), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
 }
 
 void gram_search_ended(GramSearch *search)
@@ -163,7 +165,7 @@ static void gram_order_merged(GramSearch *search, const GramFresh *fresh, embed_
     // The order holds the points of the search, which fit the memory of the machine.
     const embed_word old_count = (embed_word)search->order.count;
     PlatformArray merged;
-    platform_array_begun(&merged, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&merged, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     if (platform_array_counted(&merged, (unsigned long long)(old_count + fresh_count)) == 0)
     {
         zeta_stop("out of memory");
@@ -201,19 +203,19 @@ void gram_interned(GramSearch *search, const DecimalPair *asked, embed_word coun
     }
     // The points of the round, their sort and the new points last for this call alone: the temporary tier
     GramAsked *const entries = (GramAsked *)walk_memory(
-        platform_cell_taken(count * sizeof(GramAsked), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(count * EMBED_SIZEOF(GramAsked), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         entries[at].t = &asked[at];
         entries[at].at = at;
     }
     void *const sort_room = walk_memory(
-        platform_cell_taken(count * sizeof(GramAsked), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = sizeof(GramAsked), .scratch = sort_room,
+        platform_cell_taken(count * EMBED_SIZEOF(GramAsked), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = EMBED_SIZEOF(GramAsked), .scratch = sort_room,
                      .count = count, .order = gram_asked_order);
     platform_cell_released(sort_room, platform_place_g_program_owner);
     GramFresh *const fresh = (GramFresh *)walk_memory(
-        platform_cell_taken(count * sizeof(GramFresh), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(count * EMBED_SIZEOF(GramFresh), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word fresh_count = 0u;
     embed_word run = 0u;
     while (run < count)
@@ -228,7 +230,7 @@ void gram_interned(GramSearch *search, const DecimalPair *asked, embed_word coun
         if (index == GRAM_NONE)
         {
             GramPoint point;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &point, .bytes = sizeof(point), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &point, .bytes = EMBED_SIZEOF(point), .val = 0);
             point.t = *entries[run].t;
             if (platform_array_appended(&search->points, &point) == 0)
             {
@@ -271,8 +273,8 @@ void gram_sweep(GramSearch *search, const embed_word *points, embed_word count)
     // The points of the search fit the memory of the machine.
     unsigned char *const seen = (unsigned char *)walk_memory(platform_cell_cleared(
         (embed_word)search->points.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    GramOpen *const open = (GramOpen *)walk_memory(
-        platform_cell_taken((count + 1u) * sizeof(GramOpen), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    GramOpen *const open = (GramOpen *)walk_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(GramOpen), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word open_count = 0u;
     GramPoint point;
     for (embed_word at = 0u; at < count; at += 1u)
@@ -356,10 +358,10 @@ embed_word gram_walk(GramSearch *search, const DecimalPair *height, GramBracket 
 {
     // The brackets grow across the passes of the walk, and their count comes only at its end: the movable tier
     PlatformArray brackets;
-    platform_array_begun(&brackets, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&brackets, EMBED_SIZEOF(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     GramPoint first;
     GramPoint second;
-    DecimalPair *cells = NULL;
+    DecimalPair *cells = EMBED_NULL;
     embed_word cell_count = 0u;
     DecimalPair low;
     DecimalPair step;
@@ -372,23 +374,27 @@ embed_word gram_walk(GramSearch *search, const DecimalPair *height, GramBracket 
         pair_plus(&low, &step, &reach);
         const DecimalPair high = pair_below(&reach, height) ? reach : *height;
         const embed_word asked_count = cell_count + (top ? 1u : 0u);
-        DecimalPair *const asked = (DecimalPair *)walk_memory(platform_cell_taken(
-            (2u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = asked, .src = cells, .bytes = 2u * cell_count * sizeof(DecimalPair));
+        DecimalPair *const asked =
+            (DecimalPair *)walk_memory(platform_cell_taken((2u * asked_count + 2u) * EMBED_SIZEOF(DecimalPair),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = asked, .src = cells,
+                   .bytes = 2u * cell_count * EMBED_SIZEOF(DecimalPair));
         if (top)
         {
             asked[2u * cell_count] = low;
             asked[(2u * cell_count) + 1u] = high;
         }
         platform_cell_released(cells, platform_place_g_program_owner);
-        cells = NULL;
-        embed_word *const indices = (embed_word *)walk_memory(platform_cell_taken(
-            (2u * asked_count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        cells = EMBED_NULL;
+        embed_word *const indices =
+            (embed_word *)walk_memory(platform_cell_taken((2u * asked_count + 1u) * EMBED_SIZEOF(embed_word),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         gram_interned(search, asked, 2u * asked_count, indices);
         gram_sweep(search, indices, 2u * asked_count);
         embed_word next_cells = 0u;
-        cells = (DecimalPair *)walk_memory(platform_cell_taken(
-            (4u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        cells =
+            (DecimalPair *)walk_memory(platform_cell_taken((4u * asked_count + 2u) * EMBED_SIZEOF(DecimalPair),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         embed_i64 last = 0;
         for (embed_word cell = 0u; cell < asked_count; cell += 1u)
         {
@@ -447,7 +453,7 @@ embed_word gram_walk(GramSearch *search, const DecimalPair *height, GramBracket 
     // The brackets fit the memory of the machine. They last past this call until the caller gives them back. No call
     // below the caller holds that life: the persistent tier
     const embed_word found_count = (embed_word)brackets.count;
-    *found = (GramBracket *)walk_memory(platform_cell_taken((found_count + 1u) * sizeof(GramBracket),
+    *found = (GramBracket *)walk_memory(platform_cell_taken((found_count + 1u) * EMBED_SIZEOF(GramBracket),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_word at = 0u; at < found_count; at += 1u)
     {
@@ -461,9 +467,9 @@ embed_word gram_walk(GramSearch *search, const DecimalPair *height, GramBracket 
     {
         // The sort keeps two brackets of one index in the order that the walk found them
         void *const sort_room = walk_memory(platform_cell_taken(
-            found_count * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = *found, .bytes = sizeof(GramBracket), .scratch = sort_room,
-                         .count = found_count, .order = gram_bracket_order);
+            found_count * EMBED_SIZEOF(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = *found, .bytes = EMBED_SIZEOF(GramBracket),
+                         .scratch = sort_room, .count = found_count, .order = gram_bracket_order);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     return found_count;
@@ -479,10 +485,10 @@ embed_word gram_walk(GramSearch *search, const DecimalPair *height, GramBracket 
 void gram_cut(GramSearch *search, GramBracket *brackets, embed_word count)
 {
     // The middles and their indices last for this call alone: the temporary tier
-    embed_word *const mids = (embed_word *)walk_memory(
-        platform_cell_cleared(count + 1u, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_word *const mids = (embed_word *)walk_memory(platform_cell_cleared(
+        count + 1u, EMBED_SIZEOF(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     DecimalPair *const centres = (DecimalPair *)walk_memory(platform_cell_taken(
-        (count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (count + 1u) * EMBED_SIZEOF(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < count; at += 1u)
     {
         pair_middle(&brackets[at].low, &brackets[at].high, &centres[at]);

@@ -51,13 +51,13 @@ static void thread_job_released(embed_u32 ticket, void (*run)(Thread *thread))
     (void)ticket_order_pushed(&s_jobs, ticket, &stamp);
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_job_turnstiles, address, &s_jobs, stamp,
                      &popped, &found);
     // Explicit cast reads the job of the place as the thread record that its starter pushed
     Thread *const thread = (Thread *)popped;
-    if ((thread != NULL) && (run != NULL))
+    if ((thread != EMBED_NULL) && (run != EMBED_NULL))
     {
         run(thread);
     }
@@ -112,7 +112,7 @@ int thread_job_start(const ThreadCtx *args)
         return 1;
     }
     // a thread that the system refused leaves the place pushed. The caller frees it here, and runs the job itself
-    thread_job_released(ticket, NULL);
+    thread_job_released(ticket, EMBED_NULL);
     return 0;
 }
 

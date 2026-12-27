@@ -130,8 +130,8 @@ typedef struct
 // R2D_SKELETON_EDITOR_KEY_*.
 //
 // `global` is 0 for a row with no check Global, 1 for the check off, and 2 for it on. `locked` is 1 where the row takes
-// no change, and `beside` where it shares the line of the row before it. `words` are those of a choice, NULL past the
-// last
+// no change, and `beside` where it shares the line of the row before it. `words` are those of a choice, EMBED_NULL past
+// the last
 typedef struct
 {
     const char *label;
@@ -151,7 +151,7 @@ typedef struct
 
 // The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there
 // (skeleton_editor.c). There are 0 rows for each other selection. `grid` has the wires of a transform, and `grid_texts`
-// the text of each of its numbers, empty for one with no wire. Both are NULL for another constraint
+// the text of each of its numbers, empty for one with no wire. Both are EMBED_NULL for another constraint
 typedef struct
 {
     unsigned int rows;

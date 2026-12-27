@@ -34,19 +34,19 @@ void cli_git_branches(const CliGitRootFoundBranchesCfg *args)
         stop -= ((stop > line) && (stop[-1] == '\r')) ? 1 : 0;
         const char *at = line;
         unsigned long long lengths[6] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
-        const char *fields[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
+        const char *fields[6] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
         for (unsigned int field = 0u; field < 6u; field += 1u)
         {
             fields[field] = EMBED_CALL(cli_git_at_internal.field, CliGitAtCtx, .at = &at, .end = stop, .stop = '\0',
                                        .length_pointer = &lengths[field]);
         }
         line = next;
-        const int remote = (fields[0] != NULL) && (lengths[0] >= 13ULL) &&
+        const int remote = (fields[0] != EMBED_NULL) && (lengths[0] >= 13ULL) &&
                            (memor.cmp(&(MemoriaCfg){.src = fields[0], .other = "refs/remotes/", .bytes = 13u}) == 0);
         const int remote_head =
             remote && (lengths[0] >= 5ULL) &&
             (memor.cmp(&(MemoriaCfg){.src = fields[0] + lengths[0] - 5ULL, .other = "/HEAD", .bytes = 5u}) == 0);
-        if ((fields[4] == NULL) || remote_head)
+        if ((fields[4] == EMBED_NULL) || remote_head)
         {
             continue;
         }
@@ -61,10 +61,10 @@ void cli_git_branches(const CliGitRootFoundBranchesCfg *args)
         one->when = 0LL;
         EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx, .text = fields[4], .length = lengths[4],
                    .value = &one->when);
-        one->subject = (fields[5] != NULL) ? EMBED_CALL(cli_git_text.text_append, CliGitTextCfg,
-                                                        .text = &args->found_branches_pointer->text, .from = fields[5],
-                                                        .length = lengths[5])
-                                           : 0u;
+        one->subject = (fields[5] != EMBED_NULL) ? EMBED_CALL(cli_git_text.text_append, CliGitTextCfg,
+                                                              .text = &args->found_branches_pointer->text,
+                                                              .from = fields[5], .length = lengths[5])
+                                                 : 0u;
     }
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
 }
@@ -90,7 +90,7 @@ EMBED_INLINE int cli_run_quiet_with(const GitBranchesCtx *args, CliRunQuietCell 
     const char *const *arguments = args->request;
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    VerbaLinea out = {cell->output_buf, sizeof(cell->output_buf), 0ULL};
+    VerbaLinea out = {cell->output_buf, EMBED_SIZEOF(cell->output_buf), 0ULL};
     const int ok = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
                               .request = arguments, .count = count, .out = &out, .err_msg = err_msg);
     return ok;
@@ -99,13 +99,13 @@ EMBED_INLINE int cli_run_quiet_with(const GitBranchesCtx *args, CliRunQuietCell 
 // git run with `args` at `root`, what it wrote and reported let go: 1, or 0 with what it reported went wrong
 EMBED_INLINE int cli_run_quiet(const GitBranchesCtx *args)
 {
-    CliRunQuietCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
-    if (cell == NULL)
+    CliRunQuietCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_git_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_run_quiet_with(args, cell);
     g_platform_guard->buf_release(cell, g_git_owner);
     return done;
@@ -134,13 +134,13 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "switch", .cap = POOL_BYTES}))
     {
         char remote_ref[PATH_MAX_LEN];
-        VerbaLinea line = {remote_ref, sizeof(remote_ref), 0ULL};
+        VerbaLinea line = {remote_ref, EMBED_SIZEOF(remote_ref), 0ULL};
         mmgr_line_put(&line, "refs/remotes/");
         mmgr_line_put(&line, args->name_read);
         mmgr_line_finish(&line);
         const char *const displayed[4] = {"show-ref", "--verify", "--quiet", remote_ref};
         char err_buf[PATH_MAX_LEN];
-        VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
+        VerbaLinea ignored = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
         const int remote = EMBED_CALL(cli_run_quiet, GitBranchesCtx, .root = args->root, .request = displayed,
                                       .count = 4u, .err_msg = &ignored);
         const char *const track[3] = {"switch", "--track", args->name_read};
@@ -161,15 +161,15 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
     }
     static const char *const s_acts[4] = {"delete", "delete-unmerged", "merge", "rebase"};
     static const char *const s_words[4][2] = {
-        {"branch", "-d"}, {"branch", "-D"}, {"merge", "--no-edit"}, {"rebase", NULL}};
+        {"branch", "-d"}, {"branch", "-D"}, {"merge", "--no-edit"}, {"rebase", EMBED_NULL}};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = s_acts[at], .cap = POOL_BYTES}))
         {
             const char *const arguments[3] = {
-                s_words[at][0], (s_words[at][1] != NULL) ? s_words[at][1] : args->name_read, args->name_read};
+                s_words[at][0], (s_words[at][1] != EMBED_NULL) ? s_words[at][1] : args->name_read, args->name_read};
             return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->root,
-                              .request = arguments, .count = (s_words[at][1] != NULL) ? 3u : 2u, .out = args->out,
+                              .request = arguments, .count = (s_words[at][1] != EMBED_NULL) ? 3u : 2u, .out = args->out,
                               .err_msg = args->err_msg);
         }
     }
@@ -206,9 +206,9 @@ void cli_git_stashes(const CliGitRootFoundStashesCfg *args)
         const char *const when = EMBED_CALL(cli_git_at_internal.field, CliGitAtCtx, .at = &at, .end = stop,
                                             .stop = '\x1f', .length_pointer = &when_length);
         // the subject is the rest of the line, whatever it contains
-        const char *const subject = (at <= stop) ? at : NULL;
+        const char *const subject = (at <= stop) ? at : EMBED_NULL;
         line = next;
-        if (when == NULL)
+        if (when == EMBED_NULL)
         {
             continue;
         }
@@ -219,10 +219,10 @@ void cli_git_stashes(const CliGitRootFoundStashesCfg *args)
         one->when = 0LL;
         EMBED_CALL(cli_git_length_text_internal.seconds, CliGitLengthTextCtx, .text = when, .length = when_length,
                    .value = &one->when);
-        one->subject = (subject != NULL) ? EMBED_CALL(cli_git_text.text_append, CliGitTextCfg,
-                                                      .text = &args->found_stashes_pointer->text, .from = subject,
-                                                      .length = (unsigned long long)(stop - subject))
-                                         : 0u;
+        one->subject = (subject != EMBED_NULL) ? EMBED_CALL(cli_git_text.text_append, CliGitTextCfg,
+                                                            .text = &args->found_stashes_pointer->text, .from = subject,
+                                                            .length = (unsigned long long)(stop - subject))
+                                               : 0u;
     }
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
 }
@@ -254,7 +254,7 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
         const char *to = args->message + cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = POOL_BYTES});
         EMBED_CALL(cli_git_from_internal.trim, CliGitFromCtx, .from = &from, .to = &to);
         char trimmed[CLI_GIT_OUTPUT_MAX_LEN];
-        VerbaLinea line = {trimmed, sizeof(trimmed), 0ULL};
+        VerbaLinea line = {trimmed, EMBED_SIZEOF(trimmed), 0ULL};
         mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
         mmgr_line_finish(&line);
         const char *const arguments[5] = {"stash", "push", "--include-untracked", "-m", trimmed};
@@ -301,7 +301,7 @@ EMBED_INLINE void cli_remote_address(const GitBranchesCtx *args)
     const char *root = args->root;
     static const char *const s_args[2] = {"ls-remote", "--get-url"};
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea ignored = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     VerbaLinea line = {args->address, PATH_MAX_LEN, 0ULL};
     if (!EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root, .request = s_args,
                     .count = 2u, .out = &line, .err_msg = &ignored))
@@ -324,7 +324,7 @@ int cli_git_push(const CliGitRootOutCountErrMsgCfg *args)
         return 0;
     }
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea ignored = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     return EMBED_CALL(cli_run_quiet, GitBranchesCtx, .root = args->root, .request = s_follows, .count = 4u,
                       .err_msg = &ignored)
                ? EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->root,

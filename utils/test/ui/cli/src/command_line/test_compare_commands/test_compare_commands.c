@@ -35,13 +35,13 @@ static void kept(char *out, unsigned long long capacity, const char *text)
 
 static void notice_given(const NoticesCfg *args)
 {
-    kept(s_notice, sizeof(s_notice), args->text);
+    kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
     s_notice_failed = args->failed;
 }
 
 static int ask_given(const CliViewCommandsCfg *args)
 {
-    kept(s_asked, sizeof(s_asked), args->name);
+    kept(s_asked, EMBED_SIZEOF(s_asked), args->name);
     return 0;
 }
 
@@ -156,8 +156,8 @@ static int ran(const char *name, const char *word)
 {
     const char *const words[1] = {word};
     int answer = -1;
-    (void)cli_compare_commands_command(
-        &(CliViewCommandsCfg){.name = name, .words = words, .count = (word != NULL) ? 1u : 0u, .ran_out = &answer});
+    (void)cli_compare_commands_command(&(CliViewCommandsCfg){
+        .name = name, .words = words, .count = (word != EMBED_NULL) ? 1u : 0u, .ran_out = &answer});
     return answer;
 }
 
@@ -166,11 +166,11 @@ static int ran(const char *name, const char *word)
 void test_the_white_space_turns_and_the_top_row_stays(void)
 {
     unsigned int row = 0u;
-    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", EMBED_NULL));
     cli_compare_commands_row(3u);
     TEST_ASSERT_EQUAL_INT(1, ran("diff-space", "off"));
     TEST_ASSERT_FALSE(cli_compare_commands_laid());
-    TEST_ASSERT_EQUAL_INT(1, ran("diff-space", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("diff-space", EMBED_NULL));
     TEST_ASSERT_TRUE(s_space);
     TEST_ASSERT_EQUAL_UINT(3u, s_from);
     TEST_ASSERT_TRUE(cli_compare_commands_laid());
@@ -200,13 +200,13 @@ void test_a_conflict_takes_the_side_that_the_command_names(void)
         TEST_ASSERT_EQUAL_UINT(1u, s_conflict);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(s_sides[at].choice, s_choice, s_sides[at].name);
     }
-    TEST_ASSERT_EQUAL_INT(1, ran("conflict-done", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("conflict-done", EMBED_NULL));
     TEST_ASSERT_TRUE(s_ended);
 }
 
 void test_a_word_that_names_no_conflict_is_refused(void)
 {
-    static const char *const s_unfit[5] = {NULL, "", "0", "3", "1x"};
+    static const char *const s_unfit[5] = {EMBED_NULL, "", "0", "3", "1x"};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         s_asked[0] = '\0';
@@ -221,16 +221,16 @@ void test_the_file_that_is_resolved_is_named_once(void)
     char path[PATH_MAX_LEN];
     s_writes = 0;
     s_why = "one conflict stays open";
-    TEST_ASSERT_EQUAL_INT(0, ran("conflict-resolve", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("conflict-resolve", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("one conflict stays open", s_notice);
     s_why = "";
-    TEST_ASSERT_EQUAL_INT(0, ran("conflict-resolve", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("conflict-resolve", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("merge-view.cannot-resolve"), s_notice);
     TEST_ASSERT_TRUE(s_notice_failed);
     TEST_ASSERT_FALSE(cli_compare_commands_resolved_taken(path));
     // the command writes the file, and the window hears of it once git staged it
     s_writes = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("conflict-resolve", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("conflict-resolve", EMBED_NULL));
     TEST_ASSERT_FALSE(cli_compare_commands_step("root"));
     TEST_ASSERT_FALSE(cli_compare_commands_resolved_taken(path));
     // git refuses the stage, and the window reads no file again

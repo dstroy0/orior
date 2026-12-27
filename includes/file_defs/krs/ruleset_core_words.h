@@ -208,7 +208,7 @@ CODEGEN_CORE unsigned int ruleset_core_find_character(const RulesetCoreRead *rea
     const unsigned char *const start = &read->text[within.first + from];
     const void *const found =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = start, .bytes = within.length - from, .val = character);
-    return (found != NULL) ? (from + (unsigned int)((const unsigned char *)found - start)) : within.length;
+    return (found != EMBED_NULL) ? (from + (unsigned int)((const unsigned char *)found - start)) : within.length;
 }
 
 // the file's span `word` from `at`, `length` characters long, cut at the end of `word`

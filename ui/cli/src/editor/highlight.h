@@ -114,7 +114,7 @@ typedef struct
     VerbaLinea *out;
     unsigned int *serial;
 } CliHighlightNamesCfg;
-// how many names the table holds, its serial written into `serial` where that is not NULL (highlight_store.c)
+// how many names the table holds, its serial written into `serial` where that is not EMBED_NULL (highlight_store.c)
 unsigned int cli_highlight_names_count(const CliHighlightNamesCfg *args);
 // the name at `name` put after `out`: 1, or 0 where the table holds no name at `name` (highlight_store.c)
 int cli_highlight_name_read(const CliHighlightNamesCfg *args);

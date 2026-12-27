@@ -62,10 +62,10 @@ typedef struct
 {
     const char *path;
     const EngineIngestTools *tools;
-    // the whole file in memory, where it is not NULL, in place of `path` and `tools`. The bridge parses the file it
-    // writes again from it, and writes the strips and tiles into it
+    // the whole file in memory, where it is not EMBED_NULL, in place of `path` and `tools`. The bridge parses the file
+    // it writes again from it, and writes the strips and tiles into it
     unsigned char *image;
-    // The file less its chunks, where it is not NULL, in place of the others. The bridge of a grid parses the
+    // The file less its chunks, where it is not EMBED_NULL, in place of the others. The bridge of a grid parses the
     // file's tags from the side bytes and holds no whole file. The holes lie in the order of their offsets, and
     // a fetch inside one fails
     const unsigned char *kept;
@@ -198,7 +198,8 @@ typedef struct
     const unsigned char *parts_in;
     unsigned long long parts_in_at;
     unsigned long long parts_in_bytes;
-    // The pages the read rebuilds from the array, where not NULL. The side bytes hold their head ahead of the parts
+    // The pages the read rebuilds from the array, where not EMBED_NULL. The side bytes hold their head ahead of the
+    // parts
     TiffDerived *derived;
 } TiffScratch;
 
@@ -255,8 +256,8 @@ int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **
 int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows);
 
-// The decoder of a chunk's stream under `compression`: LZW, PackBits, zstd or Deflate. NULL where the file's tools
-// give none. Each decoder holds no state between calls, and so many threads can run one at once
+// The decoder of a chunk's stream under `compression`: LZW, PackBits, zstd or Deflate. EMBED_NULL where the file's
+// tools give none. Each decoder holds no state between calls, and so many threads can run one at once
 EngineBytesDecode tiff_chunk_decoder(const TiffFile *file, unsigned long long compression);
 
 // The decoded samples of a chunk's first `rows` rows turned to the read's order. The call swaps their bytes where the
@@ -268,8 +269,8 @@ unsigned long long tiff_packed_row_bytes(const TiffPage *page);
 
 // `rows` packed rows of `width` samples of `bits` bits, high bit first and each row from a new byte, unpacked to
 // samples of 2 bytes, low byte first
-void tiff_unpack_rows(const unsigned char *packed, unsigned long long rows, unsigned long long width,
-                      unsigned int bits, unsigned char *out);
+void tiff_unpack_rows(const unsigned char *packed, unsigned long long rows, unsigned long long width, unsigned int bits,
+                      unsigned char *out);
 
 // The rows from `row_first` to `row_end` of the page, decoded into `out`. Where the scratch writes, `in` gives the
 // rows instead, and the walk writes the page's chunks into the file's image
@@ -326,7 +327,7 @@ void tiff_report(const TiffFile *file);
 // The side bytes of the file from the holes and parts that a read recorded. One leaf named `name`: the file less its
 // chunks. Chunks that share bytes leave the side bytes empty, and the crystal without a bridge. A grid's `record`
 // of `record_bytes` leads the leaf, and its leaf's stored word names it (TIFF_STORED_GRID). A whole read gives
-// NULL and 0
+// EMBED_NULL and 0
 int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const unsigned char *record,
                    unsigned long long record_bytes, EngineSideBytes *side);
 

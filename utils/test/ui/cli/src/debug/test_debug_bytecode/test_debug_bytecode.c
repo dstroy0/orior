@@ -32,23 +32,24 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
     char file[PATH_MAX_LEN];
     char python[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("debug_bytecode", dir);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "a.py", .joined = file);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
-                                .bytes = s_area, .size = sizeof(s_area) - 1u));
+                                .bytes = s_area, .size = EMBED_SIZEOF(s_area) - 1u));
     EMBED_CALL(runner_name.python, RunnerNameCfg, .path = python);
-    const char *const version[3] = {python, "--version", NULL};
+    const char *const version[3] = {python, "--version", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
-    const int has_python = EMBED_CALL(words_internal.run, WordsCtx, .words = version, .folder = NULL, .settings = NULL,
-                                      .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
-                           (run_result->code == 0LL);
+    const int has_python =
+        EMBED_CALL(words_internal.run, WordsCtx, .words = version, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                   .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+        (run_result->code == 0LL);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     if (!has_python)
     {
         TEST_IGNORE_MESSAGE("no Python to compile the function with");
     }
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(debug_root_out.bytecode, DebugRootOutCfg, .root = dir, .path = file, .line = 4u,
                                 .out = &out, .err_msg = &err_msg));
@@ -58,7 +59,7 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
                              EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                            .json_read = json, .array = read, .index = 0u),
-                                        .length_pointer = NULL));
+                                        .length_pointer = EMBED_NULL));
     const unsigned int instructions = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = read, .index = 1u);
     int found = 0;

@@ -94,20 +94,21 @@ unsigned int skeletonview_paste_key(const SkeletonviewCtx *args)
     {
         // over the Dopesheet the keys go first, and over the viewport or in setup mode the transforms do
         const int keys = (shown.mode == R2D_SKELETON_EDITOR_ANIMATE) && !shown.pointed;
-        const int keyed = keys && EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);
+        const int keyed = keys && EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         // a picked constraint gives its settings
         const int constrained =
-            EMBED_CALL(r2d_skeleton_constraint.copied, R2dSkeletonEditorCfg, .key = NULL, .on = !keyed);
+            EMBED_CALL(r2d_skeleton_constraint.copied, R2dSkeletonEditorCfg, .key = EMBED_NULL, .on = !keyed);
         if (!keyed && !constrained &&
             !EMBED_CALL(r2d_skeleton_transform.copied, R2dSkeletonEditorCfg, .key = shown.key))
         {
-            (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);
+            (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         }
         return WORK_TAKEN;
     }
     const int pastes = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->work->name, .other = "Mod+V", .cap = 16ULL);
-    const unsigned int settings = pastes ? EMBED_CALL(r2d_skeleton_constraint.pasted, R2dSkeletonEditorCfg, .key = NULL)
-                                         : R2D_SKELETON_PASTE_NONE;
+    const unsigned int settings =
+        pastes ? EMBED_CALL(r2d_skeleton_constraint.pasted, R2dSkeletonEditorCfg, .key = EMBED_NULL)
+               : R2D_SKELETON_PASTE_NONE;
     if (settings != R2D_SKELETON_PASTE_NONE)
     {
         return (settings == R2D_SKELETON_PASTE_WRITTEN) ? WORK_EDITED : WORK_TAKEN;
@@ -130,7 +131,7 @@ void skeletonview_paste_draw(const SkeletonviewCtx *args)
     const int high = laid->paste_parts[R2D_SKELETONVIEW_PASTE_WORLD].height;
     const Rect title = {pane.x + pad, pane.y + pad, pane.width - (2 * pad), high};
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x, .text = s_paste_title,
-               .length = sizeof(s_paste_title) - 1u, .color = work->palette->text);
+               .length = EMBED_SIZEOF(s_paste_title) - 1u, .color = work->palette->text);
     for (unsigned int at = R2D_SKELETONVIEW_PASTE_WORLD; at < R2D_SKELETONVIEW_PASTE_PARTS; at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->paste_parts[at],

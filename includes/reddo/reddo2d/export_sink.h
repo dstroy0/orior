@@ -54,7 +54,8 @@ const char *reddo2d_export_sink_extension(const Reddo2dExportSinkCfg *args);
 // is REDDO2D_READ, or a refusal.
 //
 // A video with sound takes the samples of each frame from `track`, whose room is the REDDO2D_EXPORT_SOUND_BYTES bytes
-// at `sound_room`. It keeps the bytes of the sound of each frame at `sounds`. `track` is NULL for a file with none.
+// at `sound_room`. It keeps the bytes of the sound of each frame at `sounds`. `track` is EMBED_NULL for a file with
+// none.
 unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args);
 // The raster `raster` put as the next frame of `sink`. The colors of its pixels carry their alpha, and the call can
 // change them. The frame stays for `times` frames, 1 at least. `out` has the `room` bytes of reddo2d_export_sink_room.

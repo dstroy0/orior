@@ -45,12 +45,12 @@ static void comms_run(void (*run)(void *context), void *context)
 // job of the comms
 static void comms_tables_init(void)
 {
-    if (s_comms.tables != NULL)
+    if (s_comms.tables != EMBED_NULL)
     {
         return;
     }
     const CarcerMovableEntry *const tables = g_platform_guard->movable_buf_alloc(COMMS_TABLES_BYTES, g_comms_owner);
-    if (tables == NULL)
+    if (tables == EMBED_NULL)
     {
         return;
     }
@@ -59,12 +59,12 @@ static void comms_tables_init(void)
     static CommsStored s_stored[COMMS_CHANNELS];
     // every place empty: the whole cell written as zeroes in one write from a temporary cell
     unsigned char *const zeroes = g_platform_guard->temporary_buf_alloc(COMMS_TABLES_BYTES, g_comms_owner);
-    if (zeroes == NULL)
+    if (zeroes == EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(tables, g_comms_owner);
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = s_stored, .val = 0, .bytes = sizeof(s_stored)});
+    memor.set(&(MemoriaCfg){.dst = s_stored, .val = 0, .bytes = EMBED_SIZEOF(s_stored)});
     // each channel's messages lie in the channel's span of the comms part of the rings block
     unsigned char *const messages = EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_COMMS);
     for (unsigned int at = 0u; at < COMMS_CHANNELS; at += 1u)
@@ -84,7 +84,7 @@ static void comms_tables_init(void)
 
 static void comms_end_run(void)
 {
-    if (s_comms.tables == NULL)
+    if (s_comms.tables == EMBED_NULL)
     {
         return;
     }
@@ -94,10 +94,10 @@ static void comms_end_run(void)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
-        if (part.reserved && (part.grants != NULL))
+                                .bytes = EMBED_SIZEOF(part)});
+        if (part.reserved && (part.grants != EMBED_NULL))
         {
             (void)g_platform_guard->movable_buf_release(part.grants, g_comms_owner);
         }
@@ -148,9 +148,9 @@ EMBED_INLINE unsigned int comms_part_get(const CommsCtx *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         if (part.reserved && (cellul.eq(&(CatenaFinitaCfg){.src = part.key, .other = args->key, .cap = POOL_BYTES})))
         {
             return at;
@@ -168,7 +168,7 @@ static int comms_register_run(const CommsNameCfg *args)
     const char *const *send_grant = args->send_grant;
     unsigned int send_grants = args->send_grants;
     unsigned char secret[32];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = EMBED_SIZEOF(secret)))
     {
         mmgr_line_put(args->err_msg, command_line_message("comms.system-did-not-give"));
         return 0;
@@ -179,7 +179,7 @@ static int comms_register_run(const CommsNameCfg *args)
         return 0;
     }
     VerbaLinea written = {args->key_out, COMMS_KEY, 0ULL};
-    for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(secret); at += 1u)
     {
         mmgr_line_ch(&written, "0123456789abcdef"[secret[at] >> 4u]);
         mmgr_line_ch(&written, "0123456789abcdef"[secret[at] & 15u]);
@@ -192,9 +192,9 @@ static int comms_register_run(const CommsNameCfg *args)
         CommsPart part_1 = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part_1)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part_1)),
                                 .dst = &part_1,
-                                .bytes = sizeof(part_1)});
+                                .bytes = EMBED_SIZEOF(part_1)});
 
         place = part_1.reserved ? place : at;
     }
@@ -202,14 +202,14 @@ static int comms_register_run(const CommsNameCfg *args)
     const CarcerMovableEntry *const granted =
         ((place != COMMS_PARTS) && (grants != 0u))
             ? g_platform_guard->movable_buf_alloc((unsigned long long)grants * NAME_MAX_LEN, g_comms_owner)
-            : NULL;
-    if ((place == COMMS_PARTS) || ((grants != 0u) && (granted == NULL)))
+            : EMBED_NULL;
+    if ((place == COMMS_PARTS) || ((grants != 0u) && (granted == EMBED_NULL)))
     {
         mmgr_line_put(args->err_msg, command_line_message("comms.comms-layer-maximum-number"));
         return 0;
     }
     CommsPart part;
-    memor.set(&(MemoriaCfg){.dst = &part, .val = 0, .bytes = sizeof(part)});
+    memor.set(&(MemoriaCfg){.dst = &part, .val = 0, .bytes = EMBED_SIZEOF(part)});
     part.reserved = 1;
     part.grants = granted;
     memor.cpy(&(MemoriaCfg){.dst = part.key,
@@ -223,20 +223,22 @@ static int comms_register_run(const CommsNameCfg *args)
     for (unsigned int at = 0u; at < grants; at += 1u)
     {
         char name[NAME_MAX_LEN];
-        memor.set(&(MemoriaCfg){.dst = name, .val = 0, .bytes = sizeof(name)});
+        memor.set(&(MemoriaCfg){.dst = name, .val = 0, .bytes = EMBED_SIZEOF(name)});
         const char *const grant = (at < listens) ? listen[at] : send_grant[at - listens];
         memor.cpy(&(MemoriaCfg){
             .dst = name, .src = grant, .bytes = cellul.len(&(CatenaFinitaCfg){.src = grant, .cap = POOL_BYTES}) + 1u});
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = granted, .offset = (unsigned long long)at * NAME_MAX_LEN, .src = name, .bytes = sizeof(name)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = granted,
+                                                                      .offset = (unsigned long long)at * NAME_MAX_LEN,
+                                                                      .src = name,
+                                                                      .bytes = EMBED_SIZEOF(name)});
     }
     part.listens = listens;
     part.send_grants = send_grants;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)place * sizeof(CommsPart)),
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)place * EMBED_SIZEOF(CommsPart)),
                             .src = &part,
-                            .bytes = sizeof(CommsPart)});
+                            .bytes = EMBED_SIZEOF(CommsPart)});
     (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
     return 1;
 }
@@ -277,15 +279,15 @@ static int comms_register_persistent_run(const CommsNameCfg *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         part.persistent = 1;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(CommsPart)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(CommsPart)),
                                 .src = &part,
-                                .bytes = sizeof(CommsPart)});
+                                .bytes = EMBED_SIZEOF(CommsPart)});
     }
     return 1;
 }
@@ -323,16 +325,16 @@ static int comms_register_under_run(const CommsNameCfg *args)
     CommsPart granter = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(granter)),
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(granter)),
                             .dst = &granter,
-                            .bytes = sizeof(granter)});
+                            .bytes = EMBED_SIZEOF(granter)});
     const char *beyond = EMBED_CALL(comms_beyond, CommsCtx, .required = args->listen, .count = args->listens,
                                     .part = &granter, .from = 0u, .granted_count = granter.listens);
-    beyond = (beyond != NULL)
+    beyond = (beyond != EMBED_NULL)
                  ? beyond
                  : EMBED_CALL(comms_beyond, CommsCtx, .required = args->send_grant, .count = args->send_grants,
                               .part = &granter, .from = granter.listens, .granted_count = granter.send_grants);
-    if (beyond != NULL)
+    if (beyond != EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "comms.cannot-grant-which-not",
                                                .out = args->err_msg,
@@ -372,9 +374,9 @@ static int comms_is_persistent_run(const CommsProcessCfg *args)
     CommsPart part_2 = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part_2)),
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part_2)),
                             .dst = &part_2,
-                            .bytes = sizeof(part_2)});
+                            .bytes = EMBED_SIZEOF(part_2)});
 
     const int persistent = (at < COMMS_PARTS) && part_2.persistent;
     return persistent;
@@ -411,16 +413,16 @@ static void comms_bind_run(const CommsProcessCfg *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         part.has_process = 1;
         part.process = process;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(CommsPart)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(CommsPart)),
                                 .src = &part,
-                                .bytes = sizeof(CommsPart)});
+                                .bytes = EMBED_SIZEOF(CommsPart)});
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
     }
 }
@@ -453,35 +455,35 @@ static void comms_leave_run(const CommsProcessCfg *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         part.reserved = 0;
         (void)g_platform_guard->movable_buf_release(part.grants, g_comms_owner);
-        part.grants = NULL;
+        part.grants = EMBED_NULL;
         part.listens = 0u;
         part.send_grants = 0u;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(CommsPart)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(CommsPart)),
                                 .src = &part,
-                                .bytes = sizeof(CommsPart)});
+                                .bytes = EMBED_SIZEOF(CommsPart)});
         for (unsigned int one = 0u; one < s_comms.listeners_capacity; one += 1u)
         {
             CommsListener listener = {0};
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_comms.tables,
-                                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(listener)),
+                                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(listener)),
                                     .dst = &listener,
-                                    .bytes = sizeof(listener)});
+                                    .bytes = EMBED_SIZEOF(listener)});
             if (listener.reserved && (listener.part == at))
             {
                 listener.reserved = 0;
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                     .cell = s_comms.tables,
-                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(CommsListener)),
+                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(CommsListener)),
                     .src = &listener,
-                    .bytes = sizeof(CommsListener)});
+                    .bytes = EMBED_SIZEOF(CommsListener)});
             }
         }
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
@@ -517,9 +519,9 @@ static int comms_process_get_run(const CommsKeyProcessCfg *args)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
     }
     const int has = (at < COMMS_PARTS) && part.has_process;
     *process = has ? part.process : 0u;
@@ -556,9 +558,9 @@ static int comms_name_get_run(const CommsKeyCfg *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         memor.cpy(&(MemoriaCfg){.dst = args->name_out,
                                 .src = part.name,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = part.name, .cap = POOL_BYTES}) + 1u});
@@ -605,9 +607,9 @@ static int comms_listen_run(const CommsChannelCfg *args)
     CommsPart part = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                             .dst = &part,
-                            .bytes = sizeof(part)});
+                            .bytes = EMBED_SIZEOF(part)});
     if (!EMBED_CALL(comms_granted, CommsCtx, .part = &part, .from = 0u, .granted_count = part.listens,
                     .channel = args->channel))
     {
@@ -625,9 +627,9 @@ static int comms_listen_run(const CommsChannelCfg *args)
         CommsListener listener_3 = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(listener_3)),
+                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(listener_3)),
                                 .dst = &listener_3,
-                                .bytes = sizeof(listener_3)});
+                                .bytes = EMBED_SIZEOF(listener_3)});
 
         vacant = listener_3.reserved ? vacant : one;
     }
@@ -637,11 +639,11 @@ static int comms_listen_run(const CommsChannelCfg *args)
         memor.cpy(&(MemoriaCfg){.dst = place.pattern,
                                 .src = args->channel,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->channel, .cap = POOL_BYTES}) + 1u});
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)vacant * sizeof(CommsListener)),
-                                .src = &place,
-                                .bytes = sizeof(CommsListener)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = s_comms.tables,
+            .offset = COMMS_LISTENERS_AT + ((unsigned long long)vacant * EMBED_SIZEOF(CommsListener)),
+            .src = &place,
+            .bytes = EMBED_SIZEOF(CommsListener)});
         *listener = vacant;
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
         return 1;
@@ -679,15 +681,15 @@ static void comms_unlisten_run(const CommsListenerCfg *args)
         CommsListener listener = {0};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_comms.tables,
-            .offset = COMMS_LISTENERS_AT + ((unsigned long long)args->listener_value * sizeof(listener)),
+            .offset = COMMS_LISTENERS_AT + ((unsigned long long)args->listener_value * EMBED_SIZEOF(listener)),
             .dst = &listener,
-            .bytes = sizeof(listener)});
+            .bytes = EMBED_SIZEOF(listener)});
         listener.reserved = 0;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_comms.tables,
-            .offset = COMMS_LISTENERS_AT + ((unsigned long long)args->listener_value * sizeof(CommsListener)),
+            .offset = COMMS_LISTENERS_AT + ((unsigned long long)args->listener_value * EMBED_SIZEOF(CommsListener)),
             .src = &listener,
-            .bytes = sizeof(CommsListener)});
+            .bytes = EMBED_SIZEOF(CommsListener)});
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
     }
 }
@@ -721,16 +723,16 @@ EMBED_INLINE unsigned int comms_traffic_get(const CommsCtx *args)
         CommsTraffic traffic = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)at * sizeof(traffic)),
+                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)at * EMBED_SIZEOF(traffic)),
                                 .dst = &traffic,
-                                .bytes = sizeof(traffic)});
+                                .bytes = EMBED_SIZEOF(traffic)});
         if (cellul.eq(&(CatenaFinitaCfg){.src = traffic.name, .other = args->channel, .cap = POOL_BYTES}))
         {
             return at;
         }
     }
     comms_tables_init();
-    if ((s_comms.tables == NULL) || (s_comms.channels >= s_comms.channels_capacity))
+    if ((s_comms.tables == EMBED_NULL) || (s_comms.channels >= s_comms.channels_capacity))
     {
         return COMMS_CHANNELS;
     }
@@ -741,17 +743,17 @@ EMBED_INLINE unsigned int comms_traffic_get(const CommsCtx *args)
                                        .buf = (embed_u8 *)(void *)stored->last,
                                        .capacity = COMMS_STORED_BYTES,
                                        .segment_count = COMMS_STORED_RING,
-                                       .segment_bytes = sizeof(CommsStoredMsg)});
+                                       .segment_bytes = EMBED_SIZEOF(CommsStoredMsg)});
     CommsTraffic made;
-    memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
+    memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = EMBED_SIZEOF(made)});
     memor.cpy(&(MemoriaCfg){.dst = made.name,
                             .src = args->channel,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->channel, .cap = POOL_BYTES}) + 1u});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)at * sizeof(CommsTraffic)),
+                            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)at * EMBED_SIZEOF(CommsTraffic)),
                             .src = &made,
-                            .bytes = sizeof(CommsTraffic)});
+                            .bytes = EMBED_SIZEOF(CommsTraffic)});
     return at;
 }
 
@@ -766,17 +768,17 @@ EMBED_INLINE void comms_traffic_counted(const CommsCtx *args)
     CommsTraffic traffic = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->traffic_at * sizeof(traffic)),
+                            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->traffic_at * EMBED_SIZEOF(traffic)),
                             .dst = &traffic,
-                            .bytes = sizeof(traffic)});
+                            .bytes = EMBED_SIZEOF(traffic)});
     traffic.refused += args->refused ? 1ULL : 0ULL;
     traffic.messages += args->refused ? 0ULL : 1ULL;
     traffic.bytes += args->refused ? 0ULL : args->size;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->traffic_at * sizeof(traffic)),
+                            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->traffic_at * EMBED_SIZEOF(traffic)),
                             .src = &traffic,
-                            .bytes = sizeof(traffic)});
+                            .bytes = EMBED_SIZEOF(traffic)});
 }
 
 // a message stored among the traffic at `traffic_at`'s last. Past the max stored, it goes over the oldest. It goes in
@@ -789,14 +791,14 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     unsigned long long size = args->size;
     // in place of a body past the bound, its size from the catalog as a JSON text
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea said_line = {said, sizeof(said), 0ULL};
+    VerbaLinea said_line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "comms.body-bytes",
                                            .out = &said_line,
                                            .number_names = (const char *const[]){"count"},
                                            .numbers = (const unsigned long long[]){size},
                                            .number_count = 1u});
     char sized[ERR_MSG_MAX_LEN];
-    VerbaLinea sized_line = {sized, sizeof(sized), 0ULL};
+    VerbaLinea sized_line = {sized, EMBED_SIZEOF(sized), 0ULL};
     mmgr_line_ch(&sized_line, '"');
     // Explicit cast reads the text as its bytes, the same width and sign as the escape reads
     EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = &sized_line,
@@ -819,7 +821,7 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     const int fits = full && (need <= oldest.capacity);
     const CarcerMovableEntry *const cell =
         fits ? oldest.cell : g_platform_guard->movable_buf_alloc(need, g_comms_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -874,9 +876,9 @@ static void comms_send_job(void *context)
     CommsPart part = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
                             .dst = &part,
-                            .bytes = sizeof(part)});
+                            .bytes = EMBED_SIZEOF(part)});
     memor.cpy(&(MemoriaCfg){.dst = sending->name,
                             .src = part.name,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = part.name, .cap = POOL_BYTES}) + 1u});
@@ -888,9 +890,9 @@ static void comms_send_job(void *context)
         part.refused += 1ULL;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)(at) * sizeof(CommsPart)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)(at)*EMBED_SIZEOF(CommsPart)),
                                 .src = &part,
-                                .bytes = sizeof(CommsPart)});
+                                .bytes = EMBED_SIZEOF(CommsPart)});
         EMBED_CALL(comms_traffic_counted, CommsCtx, .traffic_at = traffic_at, .refused = 1);
         command_line_message_put(&(MessageCfg){.id = "comms.cannot-send",
                                                .out = args->err_msg,
@@ -903,9 +905,9 @@ static void comms_send_job(void *context)
     part.sent_count += 1ULL;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)(at) * sizeof(CommsPart)),
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)(at)*EMBED_SIZEOF(CommsPart)),
                             .src = &part,
-                            .bytes = sizeof(CommsPart)});
+                            .bytes = EMBED_SIZEOF(CommsPart)});
     if (traffic_at != COMMS_CHANNELS)
     {
         EMBED_CALL(comms_traffic_counted, CommsCtx, .traffic_at = traffic_at, .size = args->size);
@@ -918,9 +920,9 @@ static void comms_send_job(void *context)
         CommsListener listener = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(listener)),
+                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(listener)),
                                 .dst = &listener,
-                                .bytes = sizeof(listener)});
+                                .bytes = EMBED_SIZEOF(listener)});
         if (!listener.reserved ||
             !EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = listener.pattern, .channel = args->channel))
         {
@@ -945,9 +947,9 @@ static void comms_send_job(void *context)
                 listener.reserved = 0;
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                     .cell = s_comms.tables,
-                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(CommsListener)),
+                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(CommsListener)),
                     .src = &listener,
-                    .bytes = sizeof(CommsListener)});
+                    .bytes = EMBED_SIZEOF(CommsListener)});
             }
         }
     }
@@ -987,15 +989,15 @@ static void comms_transfer_run(const CommsChannelBytesCfg *args)
         CommsTraffic traffic = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)traffic_at * sizeof(traffic)),
+                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)traffic_at * EMBED_SIZEOF(traffic)),
                                 .dst = &traffic,
-                                .bytes = sizeof(traffic)});
+                                .bytes = EMBED_SIZEOF(traffic)});
         traffic.transferred += args->bytes;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)traffic_at * sizeof(CommsTraffic)),
-                                .src = &traffic,
-                                .bytes = sizeof(CommsTraffic)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = s_comms.tables,
+            .offset = COMMS_TRAFFIC_AT + ((unsigned long long)traffic_at * EMBED_SIZEOF(CommsTraffic)),
+            .src = &traffic,
+            .bytes = EMBED_SIZEOF(CommsTraffic)});
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
     }
 }
@@ -1081,9 +1083,9 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
         CommsListener listener = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(listener)),
+                                .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(listener)),
                                 .dst = &listener,
-                                .bytes = sizeof(listener)});
+                                .bytes = EMBED_SIZEOF(listener)});
         if (!listener.reserved || (listener.part >= s_comms.parts_capacity) ||
             !EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = listener.pattern, .channel = args->channel))
         {
@@ -1095,9 +1097,9 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
             CommsListener other = {0};
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_comms.tables,
-                                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)earlier * sizeof(other)),
+                                    .offset = COMMS_LISTENERS_AT + ((unsigned long long)earlier * EMBED_SIZEOF(other)),
                                     .dst = &other,
-                                    .bytes = sizeof(other)});
+                                    .bytes = EMBED_SIZEOF(other)});
             before = other.reserved && (other.part == listener.part) &&
                      EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = other.pattern, .channel = args->channel);
         }
@@ -1108,9 +1110,9 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)listener.part * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)listener.part * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         mmgr_line_put(args->line, (written != 0u) ? ", " : "");
         mmgr_line_put(args->line, part.name);
         written += 1u;
@@ -1130,9 +1132,9 @@ EMBED_INLINE void comms_name_of(const CommsViewCtx *args)
         CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)args->at * sizeof(part)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)args->at * EMBED_SIZEOF(part)),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
         memor.cpy(&(MemoriaCfg){.dst = args->name_out, .src = part.name, .bytes = NAME_MAX_LEN});
     }
     else
@@ -1140,9 +1142,9 @@ EMBED_INLINE void comms_name_of(const CommsViewCtx *args)
         CommsTraffic traffic = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->at * sizeof(traffic)),
+                                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->at * EMBED_SIZEOF(traffic)),
                                 .dst = &traffic,
-                                .bytes = sizeof(traffic)});
+                                .bytes = EMBED_SIZEOF(traffic)});
         memor.cpy(&(MemoriaCfg){.dst = args->name_out, .src = traffic.name, .bytes = NAME_MAX_LEN});
     }
 }
@@ -1175,7 +1177,7 @@ EMBED_INLINE void comms_order_sorted(const CommsViewCtx *args)
     }
 }
 
-// every text of the view written into `line`. Where `item` is not NULL, the call puts each item in place with its
+// every text of the view written into `line`. Where `item` is not EMBED_NULL, the call puts each item in place with its
 // texts' places. It also puts in `message` the messages under the open channels, `messages_max` of them at max. It
 // writes how many messages into `messages_out`, and sets the summary's place
 EMBED_INLINE void comms_written(const CommsViewCtx *args)
@@ -1207,11 +1209,11 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
         else if (positioned.type == COMMS_ROW_PART)
         {
             CommsPart part = {0};
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = s_comms.tables,
-                                    .offset = COMMS_PARTS_AT + ((unsigned long long)positioned.index * sizeof(part)),
-                                    .dst = &part,
-                                    .bytes = sizeof(part)});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = s_comms.tables,
+                .offset = COMMS_PARTS_AT + ((unsigned long long)positioned.index * EMBED_SIZEOF(part)),
+                .dst = &part,
+                .bytes = EMBED_SIZEOF(part)});
             mmgr_line_put(line, part.name);
             positioned.name_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.name;
             positioned.status = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
@@ -1225,8 +1227,8 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             positioned.detail = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
             char listens[COMMS_SEGMENT];
             char speaks[COMMS_SEGMENT];
-            VerbaLinea listens_line = {listens, sizeof(listens), 0ULL};
-            VerbaLinea speaks_line = {speaks, sizeof(speaks), 0ULL};
+            VerbaLinea listens_line = {listens, EMBED_SIZEOF(listens), 0ULL};
+            VerbaLinea speaks_line = {speaks, EMBED_SIZEOF(speaks), 0ULL};
             EMBED_CALL(comms_grants_put, CommsViewCtx, .line = &listens_line, .part = &part, .grants_from = 0u,
                        .grants_count = part.listens);
             EMBED_CALL(comms_grants_put, CommsViewCtx, .line = &speaks_line, .part = &part, .grants_from = part.listens,
@@ -1250,18 +1252,18 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             CommsTraffic traffic = {0};
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_comms.tables,
-                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)positioned.index * sizeof(traffic)),
+                .offset = COMMS_TRAFFIC_AT + ((unsigned long long)positioned.index * EMBED_SIZEOF(traffic)),
                 .dst = &traffic,
-                .bytes = sizeof(traffic)});
+                .bytes = EMBED_SIZEOF(traffic)});
             mmgr_line_put(line, traffic.name);
             positioned.name_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.name;
             positioned.status = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
             char messages_said[COMMS_SEGMENT];
             char bytes[COMMS_SEGMENT];
             char listeners[COMMS_SEGMENT];
-            VerbaLinea messages_line = {messages_said, sizeof(messages_said), 0ULL};
-            VerbaLinea bytes_line = {bytes, sizeof(bytes), 0ULL};
-            VerbaLinea listeners_line = {listeners, sizeof(listeners), 0ULL};
+            VerbaLinea messages_line = {messages_said, EMBED_SIZEOF(messages_said), 0ULL};
+            VerbaLinea bytes_line = {bytes, EMBED_SIZEOF(bytes), 0ULL};
+            VerbaLinea listeners_line = {listeners, EMBED_SIZEOF(listeners), 0ULL};
             EMBED_CALL(comms_plural, CommsViewCtx, .line = &messages_line, .count = traffic.messages,
                        .word = "comms-view.message", .words = "comms-view.messages");
             EMBED_CALL(comms_plural, CommsViewCtx, .line = &bytes_line, .count = traffic.bytes,
@@ -1303,16 +1305,17 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                                             : 0u;
             for (unsigned int one = 0u; one < stored; one += 1u)
             {
-                if ((args->item != NULL) && (messages >= args->messages_max))
+                if ((args->item != EMBED_NULL) && (messages >= args->messages_max))
                 {
                     break;
                 }
                 const CommsStoredMsg *const stored_msg = &ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)];
                 const unsigned long long stored_bytes = stored_msg->from_size + stored_msg->size;
-                char *const text =
-                    (stored_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner) : NULL;
+                char *const text = (stored_bytes != 0ULL)
+                                       ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner)
+                                       : EMBED_NULL;
                 unsigned long long read = 0ULL;
-                if ((text != NULL) && (stored_msg->cell != NULL))
+                if ((text != EMBED_NULL) && (stored_msg->cell != EMBED_NULL))
                 {
                     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                         .cell = stored_msg->cell, .offset = 0ULL, .dst = text, .bytes = stored_bytes});
@@ -1332,7 +1335,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 }
                 g_platform_guard->buf_release(text, g_comms_owner);
                 written.body_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - written.body;
-                if (args->message != NULL)
+                if (args->message != EMBED_NULL)
                 {
                     args->message[messages] = written;
                 }
@@ -1340,7 +1343,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 positioned.messages += 1u;
             }
         }
-        if (args->item != NULL)
+        if (args->item != EMBED_NULL)
         {
             args->item[at] = positioned;
         }
@@ -1362,34 +1365,35 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     (void)args;
     const unsigned int stamp = EMBED_ATOMIC_LOAD(&s_comms.stamp);
     unsigned int parts = 0u;
-    for (unsigned int at = 0u; (s_comms.tables != NULL) && (at < s_comms.parts_capacity); at += 1u)
+    for (unsigned int at = 0u; (s_comms.tables != EMBED_NULL) && (at < s_comms.parts_capacity); at += 1u)
     {
         CommsPart part_1 = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part_1)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part_1)),
                                 .dst = &part_1,
-                                .bytes = sizeof(part_1)});
+                                .bytes = EMBED_SIZEOF(part_1)});
 
         parts += part_1.reserved ? 1u : 0u;
     }
-    const unsigned int channels = (s_comms.tables != NULL) ? s_comms.channels : 0u;
+    const unsigned int channels = (s_comms.tables != EMBED_NULL) ? s_comms.channels : 0u;
     // the parts' places then the channels', each put in order of their names, for this listing alone
     unsigned int *const order =
-        g_platform_guard->temporary_buf_alloc((parts + channels + 1ULL) * sizeof(unsigned int), g_comms_owner);
-    if (order == NULL)
+        g_platform_guard->temporary_buf_alloc((parts + channels + 1ULL) * EMBED_SIZEOF(unsigned int), g_comms_owner);
+    if (order == EMBED_NULL)
     {
         return;
     }
     unsigned int put = 0u;
-    for (unsigned int at = 0u; (s_comms.tables != NULL) && (at < s_comms.parts_capacity) && (put < parts); at += 1u)
+    for (unsigned int at = 0u; (s_comms.tables != EMBED_NULL) && (at < s_comms.parts_capacity) && (put < parts);
+         at += 1u)
     {
         CommsPart part_2 = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part_2)),
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part_2)),
                                 .dst = &part_2,
-                                .bytes = sizeof(part_2)});
+                                .bytes = EMBED_SIZEOF(part_2)});
 
         if (part_2.reserved)
         {
@@ -1406,21 +1410,21 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     EMBED_CALL(comms_order_sorted, CommsViewCtx, .order = order, .at = parts, .count = parts + channels, .key = 0u);
     // the texts counted, then the cell taken for the items, their rows, the messages and the texts, and positioned
     char counting_bytes[COMMS_COUNTING];
-    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, comms_counted, NULL, 0ULL};
+    VerbaLinea counting = {counting_bytes, EMBED_SIZEOF(counting_bytes), 0ULL, comms_counted, EMBED_NULL, 0ULL};
     unsigned int messages = 0u;
     EMBED_CALL(comms_written, CommsViewCtx, .line = &counting, .order = order, .parts = parts, .channels = channels,
                .messages_out = &messages);
     const unsigned long long text_bytes = counting.flushed + counting.at;
     const unsigned int items = COMMS_GROUPS + parts + channels;
-    const unsigned long long item_bytes = (unsigned long long)items * sizeof(CommsItem);
-    const unsigned long long row_bytes = (((items + 1ULL) * sizeof(unsigned int)) + 7ULL) & ~7ULL;
-    const unsigned long long message_bytes = (unsigned long long)messages * sizeof(CommsMessage);
+    const unsigned long long item_bytes = (unsigned long long)items * EMBED_SIZEOF(CommsItem);
+    const unsigned long long row_bytes = (((items + 1ULL) * EMBED_SIZEOF(unsigned int)) + 7ULL) & ~7ULL;
+    const unsigned long long message_bytes = (unsigned long long)messages * EMBED_SIZEOF(CommsMessage);
     // the whole positioned in a cell of this call, then written once into a movable cell of its size
     const unsigned long long bytes = item_bytes + row_bytes + message_bytes + text_bytes + 1ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_comms_owner);
     const CarcerMovableEntry *const stored =
-        (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_comms_owner) : NULL;
-    if (stored == NULL)
+        (cell != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_comms_owner) : EMBED_NULL;
+    if (stored == EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_comms_owner);
         g_platform_guard->buf_release(order, g_comms_owner);
@@ -1447,9 +1451,9 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
                                  : s_pane.current_row;
     }
     // the summary, cut to the pane's bytes, read off the positioned text
-    const unsigned long long summary_length = (s_pane.summary_length < sizeof(s_pane.summary_text))
+    const unsigned long long summary_length = (s_pane.summary_length < EMBED_SIZEOF(s_pane.summary_text))
                                                   ? s_pane.summary_length
-                                                  : (sizeof(s_pane.summary_text) - 1ULL);
+                                                  : (EMBED_SIZEOF(s_pane.summary_text) - 1ULL);
     if (summary_length != 0ULL)
     {
         memor.cpy(&(MemoriaCfg){
@@ -1460,7 +1464,7 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = stored, .offset = 0ULL, .src = cell, .bytes = bytes});
     g_platform_guard->buf_release(cell, g_comms_owner);
-    if (s_pane.cell != NULL)
+    if (s_pane.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pane.cell, g_comms_owner);
     }
@@ -1501,9 +1505,9 @@ EMBED_INLINE unsigned int comms_item_under(const CommsViewCtx *args)
         unsigned int first_row = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_pane.cell,
-                                .offset = s_pane.first_row_at + ((unsigned long long)(middle) * sizeof(first_row)),
+                                .offset = s_pane.first_row_at + ((unsigned long long)(middle)*EMBED_SIZEOF(first_row)),
                                 .dst = &first_row,
-                                .bytes = sizeof(first_row)});
+                                .bytes = EMBED_SIZEOF(first_row)});
         if (first_row <= args->at)
         {
             low = middle;
@@ -1583,11 +1587,11 @@ static unsigned int comms_pane_rows_run(const CommsPaneCfg *args)
 {
     (void)args;
     unsigned int first_row = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * sizeof(first_row)),
-                            .dst = &first_row,
-                            .bytes = sizeof(first_row)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_pane.cell,
+        .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * EMBED_SIZEOF(first_row)),
+        .dst = &first_row,
+        .bytes = EMBED_SIZEOF(first_row)});
     return first_row;
 }
 
@@ -1614,12 +1618,12 @@ unsigned int comms_pane_rows(const CommsPaneCfg *args)
 static int comms_pane_row_run(const CommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * sizeof(first_row)),
-                            .dst = &first_row,
-                            .bytes = sizeof(first_row)});
-    if ((s_pane.cell == NULL) || (args->at >= first_row))
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_pane.cell,
+        .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * EMBED_SIZEOF(first_row)),
+        .dst = &first_row,
+        .bytes = EMBED_SIZEOF(first_row)});
+    if ((s_pane.cell == EMBED_NULL) || (args->at >= first_row))
     {
         return 0;
     }
@@ -1627,15 +1631,15 @@ static int comms_pane_row_run(const CommsPaneCfg *args)
     CommsItem item;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.item_at + ((unsigned long long)(place) * sizeof(CommsItem)),
+                            .offset = s_pane.item_at + ((unsigned long long)(place)*EMBED_SIZEOF(CommsItem)),
                             .dst = &item,
-                            .bytes = sizeof(CommsItem)});
+                            .bytes = EMBED_SIZEOF(CommsItem)});
     unsigned int item_first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(place) * sizeof(item_first_row)),
+                            .offset = s_pane.first_row_at + ((unsigned long long)(place)*EMBED_SIZEOF(item_first_row)),
                             .dst = &item_first_row,
-                            .bytes = sizeof(item_first_row)});
+                            .bytes = EMBED_SIZEOF(item_first_row)});
     const unsigned int inner = args->at - item_first_row;
     CommsRow *const row = args->row;
     *row = (CommsRow){0};
@@ -1647,10 +1651,10 @@ static int comms_pane_row_run(const CommsPaneCfg *args)
         CommsMessage message;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_pane.cell,
-            .offset =
-                s_pane.message_at + ((unsigned long long)(item.message_first + inner - 1u) * sizeof(CommsMessage)),
+            .offset = s_pane.message_at +
+                      ((unsigned long long)(item.message_first + inner - 1u) * EMBED_SIZEOF(CommsMessage)),
             .dst = &message,
-            .bytes = sizeof(CommsMessage)});
+            .bytes = EMBED_SIZEOF(CommsMessage)});
         row->type = COMMS_ROW_MESSAGE;
         row->name_length = EMBED_CALL(comms_text_read, CommsViewCtx, .offset = message.from,
                                       .count = message.from_length, .name_out = row->name_copied);
@@ -1694,12 +1698,12 @@ int comms_pane_row(const CommsPaneCfg *args)
 static void comms_pane_toggle_run(const CommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * sizeof(first_row)),
-                            .dst = &first_row,
-                            .bytes = sizeof(first_row)});
-    if ((s_pane.cell == NULL) || (args->at >= first_row))
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_pane.cell,
+        .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * EMBED_SIZEOF(first_row)),
+        .dst = &first_row,
+        .bytes = EMBED_SIZEOF(first_row)});
+    if ((s_pane.cell == EMBED_NULL) || (args->at >= first_row))
     {
         return;
     }
@@ -1707,15 +1711,15 @@ static void comms_pane_toggle_run(const CommsPaneCfg *args)
     CommsItem item;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.item_at + ((unsigned long long)(place) * sizeof(CommsItem)),
+                            .offset = s_pane.item_at + ((unsigned long long)(place)*EMBED_SIZEOF(CommsItem)),
                             .dst = &item,
-                            .bytes = sizeof(CommsItem)});
+                            .bytes = EMBED_SIZEOF(CommsItem)});
     unsigned int item_first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(place) * sizeof(item_first_row)),
+                            .offset = s_pane.first_row_at + ((unsigned long long)(place)*EMBED_SIZEOF(item_first_row)),
                             .dst = &item_first_row,
-                            .bytes = sizeof(item_first_row)});
+                            .bytes = EMBED_SIZEOF(item_first_row)});
     if ((item.type != COMMS_ROW_CHANNEL) || (args->at != item_first_row))
     {
         return;
@@ -1748,7 +1752,7 @@ void comms_pane_toggle(const CommsPaneCfg *args)
 static int comms_pane_current_run(const CommsPaneCfg *args)
 {
     (void)args;
-    return (s_pane.cell != NULL) ? s_pane.current_row : -1;
+    return (s_pane.cell != EMBED_NULL) ? s_pane.current_row : -1;
 }
 
 // One comms_pane_current as a job: what the caller asks, and what the job gives back
@@ -1825,7 +1829,7 @@ void comms_pane_choose(const CommsPaneCfg *args)
 
 static void comms_pane_end_run(void)
 {
-    if (s_pane.cell != NULL)
+    if (s_pane.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pane.cell, g_comms_owner);
     }
@@ -1841,13 +1845,13 @@ static void comms_pane_end_job(void *context)
 
 void comms_pane_end(void)
 {
-    comms_run(comms_pane_end_job, NULL);
+    comms_run(comms_pane_end_job, EMBED_NULL);
 }
 
 static const char *comms_pane_summary_run(const CommsPaneCfg *args)
 {
-    *args->length_out = (s_pane.cell != NULL) ? s_pane.summary_length : 0ULL;
-    return (s_pane.cell != NULL) ? s_pane.summary_text : "";
+    *args->length_out = (s_pane.cell != EMBED_NULL) ? s_pane.summary_length : 0ULL;
+    return (s_pane.cell != EMBED_NULL) ? s_pane.summary_text : "";
 }
 
 // One comms_pane_summary as a job: what the caller asks, and what the job gives back
@@ -1865,7 +1869,7 @@ static void comms_pane_summary_job(void *context)
 
 const char *comms_pane_summary(const CommsPaneCfg *args)
 {
-    CommsPaneSummaryJob job = {args, NULL};
+    CommsPaneSummaryJob job = {args, EMBED_NULL};
     comms_run(comms_pane_summary_job, &job);
     return job.out;
 }
@@ -1946,7 +1950,7 @@ static void serve_drain(void *context)
         {
             if ((EMBED_ATOMIC_LOAD(&joined->sending) != 0u) &&
                 !EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &joined->end, .bytes = joined->answer,
-                            .size = joined->answer_size, .region = NULL))
+                            .size = joined->answer_size, .region = EMBED_NULL))
             {
                 EMBED_CALL(comms_serve_end_broken, InterfaceServeCtx, .joined = joined);
             }
@@ -1956,7 +1960,7 @@ static void serve_drain(void *context)
         }
         // The code pops the next entry in the order of the tickets and sends it. Then it releases the position
         embed_word stamp = 0u;
-        void *job = NULL;
+        void *job = EMBED_NULL;
         embed_word found = 0u;
         if (ticket_order_pushed(&joined->ring, joined->taken, &stamp) &&
             // Explicit cast carries the place's address as the pass's entry
@@ -1999,7 +2003,7 @@ static void serve_read(void *context)
 {
     IpcJoined *const joined = (IpcJoined *)context;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long size = 0ULL;
     PlatformPoolPass pass;
     int held = 0;
@@ -2012,7 +2016,7 @@ static void serve_read(void *context)
         if ((size != 0ULL) && (joined->frame[0] == IPC_TYPE_JOIN) &&
             (ipc_field_end(&(IpcFrameCfg){.frame = joined->frame, .size = size, .at = 1ULL}) != 0ULL))
         {
-            VerbaLinea key = {joined->key, sizeof(joined->key), 0ULL};
+            VerbaLinea key = {joined->key, EMBED_SIZEOF(joined->key), 0ULL};
             mmgr_line_put(&key, joined->frame + 1);
             (void)mmgr_line_finish(&key);
         }
@@ -2027,7 +2031,7 @@ static void serve_read(void *context)
                             .name = name))
         {
             char answer[NAME_MAX_LEN + 8u];
-            VerbaLinea out = {answer, sizeof(answer), 0ULL};
+            VerbaLinea out = {answer, EMBED_SIZEOF(answer), 0ULL};
             mmgr_line_ch(&out, IPC_TYPE_ANSWER);
             mmgr_line_put(&out, name);
             if (EMBED_CALL(comms_serve_answer, InterfaceServeCtx, .joined = joined, .bytes = out.out, .size = out.at))
@@ -2067,7 +2071,7 @@ static void serve_accept(void *context)
         int has_peer = 0;
         unsigned int peer = 0u;
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (!EMBED_CALL(ipc_listener_internal.accept, IpcListenerCtx, .listener = &s_listener, .end = &end,
                         .has_peer = &has_peer, .peer = &peer, .err_msg = &err_msg))
         {
@@ -2081,42 +2085,42 @@ static void serve_accept(void *context)
         static char s_bytes[IPC_JOINED][IPC_FRAME + (IPC_ENTRIES * IPC_ENTRY_BODY) + IPC_SERVE_ANSWER];
         embed_word stamp = 0u;
         const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
-        IpcJoined *const joined = (place < IPC_JOINED) ? &s_places[place] : NULL;
-        if (joined != NULL)
+                                                      (unsigned char *)s_places, EMBED_SIZEOF(s_places[0]), &stamp);
+        IpcJoined *const joined = (place < IPC_JOINED) ? &s_places[place] : EMBED_NULL;
+        if (joined != EMBED_NULL)
         {
             s_stamps[place] = stamp;
         }
-        if (joined != NULL)
+        if (joined != EMBED_NULL)
         {
-            memor.set(&(MemoriaCfg){.dst = joined, .val = 0, .bytes = sizeof(*joined)});
+            memor.set(&(MemoriaCfg){.dst = joined, .val = 0, .bytes = EMBED_SIZEOF(*joined)});
             joined->frame = s_bytes[place];
             for (unsigned int at = 0u; at < IPC_ENTRIES; at += 1u)
             {
                 joined->entries[at].body = joined->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
             }
-            memor.set(&(MemoriaCfg){.dst = &joined->turnstiles, .val = 0, .bytes = sizeof(joined->turnstiles)});
+            memor.set(&(MemoriaCfg){.dst = &joined->turnstiles, .val = 0, .bytes = EMBED_SIZEOF(joined->turnstiles)});
             // the positions of the ring: the run of this place in the joined part of the rings block
             EmbedTicketRingSlot *const slots =
                 (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
                                                            .part = RINGS_INTERFACE_JOINED) +
                                                 ((unsigned long long)place * IPC_ENTRIES *
-                                                 sizeof(EmbedTicketRingSlot)));
+                                                 EMBED_SIZEOF(EmbedTicketRingSlot)));
             memor.set(&(MemoriaCfg){
-                .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_ENTRIES * sizeof(EmbedTicketRingSlot)});
+                .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_ENTRIES * EMBED_SIZEOF(EmbedTicketRingSlot)});
             EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &joined->ring, slots, IPC_ENTRIES_SHIFT);
             joined->answer = joined->frame + IPC_FRAME + ((unsigned long long)IPC_ENTRIES * IPC_ENTRY_BODY);
             joined->place = place;
             EMBED_ATOMIC_STORE(&joined->going, 2u);
         }
-        if (joined == NULL)
+        if (joined == EMBED_NULL)
         {
             char full[ERR_MSG_MAX_LEN + 8u];
-            VerbaLinea full_line = {full, sizeof(full), 0ULL};
+            VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
             mmgr_line_ch(&full_line, IPC_TYPE_REFUSED);
             mmgr_line_put(&full_line, command_line_message("interface-serve.process-limit"));
             (void)EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &end, .bytes = full, .size = full_line.at,
-                             .region = NULL);
+                             .region = EMBED_NULL);
             EMBED_CALL(ipc_internal.close, IpcCtx, .end = &end);
             continue;
         }
@@ -2159,7 +2163,7 @@ static int ipc_open_run(const IpcAddressCfg *args)
     {
         return 0;
     }
-    s_ipc_served.accepter = (Thread){serve_accept, NULL};
+    s_ipc_served.accepter = (Thread){serve_accept, EMBED_NULL};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_ipc_served.accepter))
     {
         mmgr_line_put(args->err_msg, command_line_message("interface-serve.interface-s-thread-did"));
@@ -2202,7 +2206,7 @@ static void comms_ipc_requests_serve(const IpcServeCfg *args)
     for (;;)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         unsigned long long size = 0ULL;
         const int read = EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &args->joined->end,
                                     .frame = frame, .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = &err_msg);
@@ -2230,7 +2234,7 @@ static void comms_ipc_requests_serve(const IpcServeCfg *args)
         const char type = (size != 0ULL) ? frame[0] : '\0';
         const unsigned long long channel_end = ipc_field_end(&(IpcFrameCfg){.frame = frame, .size = size, .at = 1ULL});
         char answer[32];
-        VerbaLinea out = {answer, sizeof(answer), 0ULL};
+        VerbaLinea out = {answer, EMBED_SIZEOF(answer), 0ULL};
         mmgr_line_ch(&out, IPC_TYPE_ANSWER);
         int done = 0;
         if ((type == IPC_TYPE_LISTEN) && (channel_end != 0ULL))

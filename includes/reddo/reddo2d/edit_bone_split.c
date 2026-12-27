@@ -90,7 +90,7 @@ static int split_bone_named(BoneSplit *split, unsigned int bone, unsigned int co
     const char *const name = skeleton->bones[bone].name;
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    const char *const link = (dot != NULL) ? (dot + 1) : name;
+    const char *const link = (dot != EMBED_NULL) ? (dot + 1) : name;
     const int nests = split_nests(split->args, bone);
     unsigned int number = 0u;
     const embed_word stem = split_stem(link, &number);
@@ -157,7 +157,7 @@ unsigned int reddo2d_edit_bone_splits(const Reddo2dEditCfg *args)
     }
     const embed_word room = (embed_word)REDDO2D_BONES * REDDO2D_CHAIN_BYTES;
     BoneSplit split = {.args = args, .names = g_platform_guard->temporary_buf_alloc(room, args->owner)};
-    if (split.names == NULL)
+    if (split.names == EMBED_NULL)
     {
         return 0u;
     }
@@ -202,7 +202,7 @@ static void split_keys_put(StatementLine line, int nests, VerbaLinea *out)
 {
     static const char *const s_keys[] = {"color",  "icon",   "visible", "name",   "select",  "rotation",
                                          "scaleX", "scaleY", "shearX",  "shearY", "inherit", "transform"};
-    const unsigned int kinds = nests ? 5u : (unsigned int)(sizeof(s_keys) / sizeof(s_keys[0]));
+    const unsigned int kinds = nests ? 5u : (unsigned int)(EMBED_SIZEOF(s_keys) / EMBED_SIZEOF(s_keys[0]));
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
     const int reads = statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ;
@@ -321,7 +321,7 @@ int reddo2d_edit_bone_split(const Reddo2dEditCfg *args)
     }
     const embed_word room = (embed_word)REDDO2D_BONES * REDDO2D_CHAIN_BYTES;
     BoneSplit split = {.args = args, .names = g_platform_guard->temporary_buf_alloc(room, args->owner)};
-    if (split.names == NULL)
+    if (split.names == EMBED_NULL)
     {
         return 0;
     }

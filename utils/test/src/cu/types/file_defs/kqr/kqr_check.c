@@ -93,20 +93,20 @@ static void room_refused(unsigned int room, const char *what)
 }
 
 // The whole file at `path` into the room `room`, ended, and its length in `size`. The call reads it as the run stores
-// it, or from the disk where the run stores none (qry_member_file_blob). The room, or NULL where it did not read or
-// does not fit the room
+// it, or from the disk where the run stores none (qry_member_file_blob). The room, or EMBED_NULL where it did not read
+// or does not fit the room
 static char *file_read(const char *path, embed_word *size, unsigned int room)
 {
-    const unsigned char *blob = NULL;
+    const unsigned char *blob = EMBED_NULL;
     unsigned long long length = 0ULL;
     if (!qry_member_file_blob(path, &blob, &length))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (length >= (unsigned long long)s_room_bytes[room])
     {
         room_refused(room, "a file");
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_room[room], .src = blob, .bytes = (embed_word)length);
     s_room[room][length] = '\0';
@@ -115,7 +115,7 @@ static char *file_read(const char *path, embed_word *size, unsigned int room)
 }
 
 // `record` written as its text form into the room `room`, and its length in `size`. Each who is its code. The room,
-// or NULL where the text does not fit the room
+// or EMBED_NULL where the text does not fit the room
 static char *rendered(const KqrRecord *record, embed_word *size, unsigned int room)
 {
     const embed_word at = kqr_text_rendered(record, s_room[room], s_room_bytes[room], 0u, 0);
@@ -125,7 +125,7 @@ static char *rendered(const KqrRecord *record, embed_word *size, unsigned int ro
         return s_room[room];
     }
     room_refused(room, "a text form");
-    return NULL;
+    return EMBED_NULL;
 }
 
 static const char *const s_written =
@@ -158,8 +158,9 @@ static int files_same(const KrepFile *one, const KrepFile *other)
                (one->texts == other->texts) && (one->records == other->records);
     for (unsigned int number = 1u; same && (number <= one->texts); number += 1u)
     {
-        const unsigned long long left = krep_text_copied(one, number, 0ULL, s_left_text, sizeof(s_left_text));
-        const unsigned long long right = krep_text_copied(other, number, 0ULL, s_right_text, sizeof(s_right_text));
+        const unsigned long long left = krep_text_copied(one, number, 0ULL, s_left_text, EMBED_SIZEOF(s_left_text));
+        const unsigned long long right =
+            krep_text_copied(other, number, 0ULL, s_right_text, EMBED_SIZEOF(s_right_text));
         // the bytes compared are at max CHECK_TEXT, which an embed_word counts
         const embed_word compared = (embed_word)((left < CHECK_TEXT) ? left : CHECK_TEXT);
         same = (left != KREP_TEXT_NONE) && (left == right) &&
@@ -179,7 +180,7 @@ static int files_same(const KrepFile *one, const KrepFile *other)
                ((left.count == 0u) ||
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left.word, .other = right.word,
                             .bytes = (embed_word)((left.count < CHECK_WORDS) ? left.count : CHECK_WORDS) *
-                                     sizeof(unsigned long long)) == 0));
+                                     EMBED_SIZEOF(unsigned long long)) == 0));
     }
     return same;
 }
@@ -192,11 +193,11 @@ static unsigned char s_links[QRY_WRITER_RING_BYTES / 2ULL];
 static int written_from(const char *path, unsigned long long key)
 {
     char name[QRY_NAME_MAX_LEN + 1u];
-    const int named = qry_member_file_name(path, name, sizeof(name));
-    const QryRecord *record = NULL;
-    const unsigned long long size = qry_member_gathered(TABLE_LINKS, s_links, sizeof(s_links));
+    const int named = qry_member_file_name(path, name, EMBED_SIZEOF(name));
+    const QryRecord *record = EMBED_NULL;
+    const unsigned long long size = qry_member_gathered(TABLE_LINKS, s_links, EMBED_SIZEOF(s_links));
     const unsigned char *const bytes = s_links;
-    if (!named || !qry_member_latest(name, &record, NULL) || (size == QRY_MEMBER_UNREAD))
+    if (!named || !qry_member_latest(name, &record, EMBED_NULL) || (size == QRY_MEMBER_UNREAD))
     {
         return 0;
     }
@@ -204,9 +205,9 @@ static int written_from(const char *path, unsigned long long key)
     // a link's row: the who's two words, the key it is from, the key it is to and its code
     unsigned long long row[5];
     int found = 0;
-    for (unsigned long long at = 0ULL; !found && ((at + sizeof(row)) <= size); at += sizeof(row))
+    for (unsigned long long at = 0ULL; !found && ((at + EMBED_SIZEOF(row)) <= size); at += EMBED_SIZEOF(row))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = bytes + at, .bytes = sizeof(row));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = bytes + at, .bytes = EMBED_SIZEOF(row));
         found = (row[2] == sequence) && (row[3] == key) && (row[4] == TABLE_LINK_WRITTEN_FROM);
     }
     return found;
@@ -216,7 +217,7 @@ static int written_from(const char *path, unsigned long long key)
 static int view_same(const KqrRecord *record)
 {
     KrepFile view;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &view, .bytes = sizeof(view), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &view, .bytes = EMBED_SIZEOF(view), .val = 0);
     const int same = krep_viewed(&record->file, &view) && files_same(&view, &record->file);
     krep_free(&view);
     return same;
@@ -226,14 +227,14 @@ static int view_same(const KqrRecord *record)
 // where they pass the room
 static unsigned long long queries_rows(void)
 {
-    return qry_member_gathered(KQR_TABLE, s_links, sizeof(s_links));
+    return qry_member_gathered(KQR_TABLE, s_links, EMBED_SIZEOF(s_links));
 }
 
 // the identity `text` writes, read
 static KqrIdentity identity_of(const char *text)
 {
     KqrIdentity identity;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &identity, .bytes = sizeof(identity), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &identity, .bytes = EMBED_SIZEOF(identity), .val = 0);
     kqr_identity_read(text, &identity);
     return identity;
 }
@@ -245,10 +246,10 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
     char error[1280];
     embed_word records_size = 0u;
     char *const records = file_read(part, &records_size, 0u);
-    check_that(records != NULL, "a part's record reads");
+    check_that(records != EMBED_NULL, "a part's record reads");
     error[0] = '\0';
     const embed_word held_before = mmgr_owner_in_use(g_program_owner);
-    const int opened = kqr_read(&s_record, part, "part", error, sizeof(error)) == 1;
+    const int opened = kqr_read(&s_record, part, "part", error, EMBED_SIZEOF(error)) == 1;
     check_that(opened, "a part's record opens");
     const embed_word held_after = mmgr_owner_in_use(g_program_owner);
     check_that((held_after > held_before) && ((held_after - held_before) < records_size),
@@ -264,10 +265,10 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
     }
     embed_word size = 0u;
     char *const text = rendered(&s_record, &size, 1u);
-    check_that(text != NULL, "a part's record renders its text form");
+    check_that(text != EMBED_NULL, "a part's record renders its text form");
     char again[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(again, sizeof(again));
+        VerbaLinea buffer_line = mmgr_line_over(again, EMBED_SIZEOF(again));
         mmgr_line_put(&buffer_line, folder);
         mmgr_line_put(&buffer_line, "/kqr_check_part_");
         mmgr_line_decimal(&buffer_line, number, 1u);
@@ -285,7 +286,7 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
     unsigned int queries = 0u;
     unsigned int found = 0u;
     static KqrQuery s_found;
-    for (const char *line = text; (line != NULL) && (*line != '\0');)
+    for (const char *line = text; (line != EMBED_NULL) && (*line != '\0');)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
@@ -295,13 +296,13 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
             char identity[160];
             const char *at = line + 6;
             const char *cut = at;
-            for (unsigned int word = 0u; (word < 7u) && (cut != NULL); word += 1u)
+            for (unsigned int word = 0u; (word < 7u) && (cut != EMBED_NULL); word += 1u)
             {
                 cut = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cut, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                  .byte = ' ');
-                cut += ((cut != NULL) && (word < 6u)) ? 1 : 0;
+                cut += ((cut != EMBED_NULL) && (word < 6u)) ? 1 : 0;
             }
-            if ((cut != NULL) && ((embed_word)(cut - at) < sizeof(identity)))
+            if ((cut != EMBED_NULL) && ((embed_word)(cut - at) < EMBED_SIZEOF(identity)))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = identity, .src = at, .bytes = (embed_word)(cut - at));
                 identity[cut - at] = '\0';
@@ -315,18 +316,18 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
                         : 0u;
             }
         }
-        line = (end != NULL) ? (end + 1) : NULL;
+        line = (end != EMBED_NULL) ? (end + 1) : EMBED_NULL;
     }
     check_that(kqr_write(&s_record, again) == 1, "a part's record is written as records");
     embed_word numbered_size = 0u;
     const char *const numbered = file_read(again, &numbered_size, 2u);
-    check_that((records != NULL) && (numbered != NULL) && (numbered_size == records_size) &&
+    check_that((records != EMBED_NULL) && (numbered != EMBED_NULL) && (numbered_size == records_size) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = numbered, .other = records, .bytes = records_size) == 0),
                "a part's record written again is its file byte for byte");
-    check_that(kqr_read(&s_record, again, "part", error, sizeof(error)) == 1, "and read back");
+    check_that(kqr_read(&s_record, again, "part", error, EMBED_SIZEOF(error)) == 1, "and read back");
     embed_word again_size = 0u;
     char *const again_text = rendered(&s_record, &again_size, 3u);
-    const int same = (again_text != NULL) && (text != NULL) && (again_size == size) &&
+    const int same = (again_text != EMBED_NULL) && (text != EMBED_NULL) && (again_size == size) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = again_text, .other = text, .bytes = size) == 0);
     check_that(same, "a part's record read back from its records is its text form byte for byte");
     {
@@ -369,7 +370,7 @@ int program_main(int count, char **words)
     char path[1024];
     char error[1280];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/kqr_check.kqr");
         (void)mmgr_line_finish(&buffer_line);
@@ -390,27 +391,27 @@ int program_main(int count, char **words)
     }
 
     static KqrQuery s_found;
-    check_that(kqr_read(&s_record, path, "part", error, sizeof(error)) == 1, "the record of the text form opens");
+    check_that(kqr_read(&s_record, path, "part", error, EMBED_SIZEOF(error)) == 1, "the record of the text form opens");
     check_that((s_record.cycles == 2u) && (s_record.query_count == 3u) && (s_record.samples == 1u),
                "its cycles, its queries and its samples counted");
     embed_word size = 0u;
     char *text = rendered(&s_record, &size, 1u);
-    check_that((text != NULL) &&
+    check_that((text != EMBED_NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = s_written, .ci = EMBED_FALSE)),
                "it is written as its text form byte for byte");
     check_that(kqr_write(&s_record, path) == 1, "it is written as records");
     char *bytes = file_read(path, &size, 0u);
-    check_that((bytes != NULL) && (size > 16u) &&
+    check_that((bytes != EMBED_NULL) && (size > 16u) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = "KREP\0\0\0\0KQR\0", .bytes = 12u) == 0),
                "which open with the k-file head and the .kqr's type");
-    check_that(kqr_read(&s_record, path, "part", error, sizeof(error)) == 1, "the records are read back");
+    check_that(kqr_read(&s_record, path, "part", error, EMBED_SIZEOF(error)) == 1, "the records are read back");
     text = rendered(&s_record, &size, 1u);
-    check_that((text != NULL) &&
+    check_that((text != EMBED_NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = s_written, .ci = EMBED_FALSE)),
                "as the text form byte for byte");
-    check_that(kqr_tabled(&s_record, NULL, path) == 0, "with no run, a record is no table's");
+    check_that(kqr_tabled(&s_record, EMBED_NULL, path) == 0, "with no run, a record is no table's");
     check_that(kqr_tabled(&s_record, qry_member_run(), path) == 1,
                "a record is made a view of the run's table of queries");
     check_that(view_same(&s_record), "and its rows put together every text and every record it contains");
@@ -446,7 +447,7 @@ int program_main(int count, char **words)
     kqr_mark(&s_record, KQR_CYCLE_RECORD, "check");
     check_that(!s_record.changed, "a record nothing was put to is unchanged");
     text = rendered(&s_record, &size, 1u);
-    check_that((text != NULL) &&
+    check_that((text != EMBED_NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = s_written, .ci = EMBED_FALSE)),
                "and a cycle marked with nothing put after it adds nothing");
@@ -455,7 +456,7 @@ int program_main(int count, char **words)
     kqr_mark(&s_record, KQR_ROUND_RECORD, "1");
     kqr_mark(&s_record, KQR_ROUND_RECORD, "2");
     static KqrQuery s_resolved;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_resolved, .bytes = sizeof(s_resolved), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_resolved, .bytes = EMBED_SIZEOF(s_resolved), .val = 0);
     s_resolved.answer = KQR_ANSWERS;
     s_resolved.word[0] = 7ULL;
     s_resolved.word[1] = 9ULL;
@@ -468,7 +469,7 @@ int program_main(int count, char **words)
     s_resolved.cases_address = 0x00007f0012345600ULL;
     const Who put = WHO_HERE;
     kqr_store_by(&s_record, &s_resolved, put);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = EMBED_SIZEOF(s_sample), .val = 0);
     s_sample.identity = identity_of("00000000000000f1 12 256 4096 100 648 00000000000000bb");
     s_sample.answer = KQR_ANSWERS;
     s_sample.nanoseconds = 42ULL;
@@ -479,11 +480,11 @@ int program_main(int count, char **words)
     s_sample.least = 2ULL;
     s_sample.max = 5ULL;
     kqr_sample_by(&s_record, &s_sample, put);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = EMBED_SIZEOF(s_sample), .val = 0);
     s_sample.identity = identity_of("00000000000000f3 12 256 4096 100 648 00000000000000bb");
     s_sample.answer = KQR_CENSORED;
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_sample.refusal, sizeof(s_sample.refusal));
+        VerbaLinea buffer_line = mmgr_line_over(s_sample.refusal, EMBED_SIZEOF(s_sample.refusal));
         mmgr_line_put(&buffer_line, "the gate blocked it");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -509,19 +510,19 @@ int program_main(int count, char **words)
                                .other = "the gate blocked it", .ci = EMBED_FALSE)),
                "and a sample refused with its refusal");
     kqr_paths_clear(&s_record);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_path, .bytes = sizeof(s_path), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_path, .bytes = EMBED_SIZEOF(s_path), .val = 0);
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_path.first, sizeof(s_path.first));
+        VerbaLinea buffer_line = mmgr_line_over(s_path.first, EMBED_SIZEOF(s_path.first));
         mmgr_line_put(&buffer_line, "word_add");
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_path.second, sizeof(s_path.second));
+        VerbaLinea buffer_line = mmgr_line_over(s_path.second, EMBED_SIZEOF(s_path.second));
         mmgr_line_put(&buffer_line, "word_xor");
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_path.verdict, sizeof(s_path.verdict));
+        VerbaLinea buffer_line = mmgr_line_over(s_path.verdict, EMBED_SIZEOF(s_path.verdict));
         mmgr_line_put(&buffer_line, "open 3");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -533,33 +534,33 @@ int program_main(int count, char **words)
     const unsigned long long key = s_record.file.key;
     check_that(kqr_write(&s_record, path) == 1, "the record is written as records");
     check_that(written_from(path, key), "its bytes are linked to the rows they were written from");
-    check_that(kqr_read(&s_record, path, "part", error, sizeof(error)) == 1, "and read back");
+    check_that(kqr_read(&s_record, path, "part", error, EMBED_SIZEOF(error)) == 1, "and read back");
     identity = identity_of("00000000000000f0 12 0 0 0 2 00000000000000bb");
     check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.words == 2u) &&
                    (s_found.cases_address == 0x00007f0012345600ULL),
                "the address of the cases of a query is read back with it");
     text = rendered(&s_record, &size, 1u);
     char put_code[WHO_CODE_CHARACTERS + 1u];
-    who_code(put, put_code, sizeof(put_code));
+    who_code(put, put_code, EMBED_SIZEOF(put_code));
     // a who line is `who`, a space, the code's characters and the line's end
     const embed_word who_line = 4u + WHO_CODE_CHARACTERS + 1u;
     const char *const resolved_at =
-        (text != NULL)
+        (text != EMBED_NULL)
             ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other =
                              "query 00000000000000ad 12 0 0 0 2 00000000000000bb answers 7 9\nwho -\ncycle 2 pair\n",
                          .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
-            : NULL;
-    check_that((resolved_at != NULL) && ((embed_word)(resolved_at - text) > who_line) &&
+            : EMBED_NULL;
+    check_that((resolved_at != EMBED_NULL) && ((embed_word)(resolved_at - text) > who_line) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = resolved_at - who_line,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "who ", .ci = EMBED_FALSE)),
                "the resolved query is where the timed out one was, between its who and the who before, none");
     const char *const cycle_at =
-        (text != NULL)
+        (text != EMBED_NULL)
             ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "answers 1800000\n", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
-            : NULL;
-    check_that((cycle_at != NULL) &&
+            : EMBED_NULL;
+    check_that((cycle_at != EMBED_NULL) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = cycle_at + 16, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "who ", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = cycle_at + 16 + who_line,
@@ -569,45 +570,46 @@ int program_main(int count, char **words)
                "own, its seed and its last round");
     char put_line[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(put_line, sizeof(put_line));
+        VerbaLinea buffer_line = mmgr_line_over(put_line, EMBED_SIZEOF(put_line));
         mmgr_line_put(&buffer_line, "\nwho ");
         mmgr_line_put(&buffer_line, put_code);
         mmgr_line_put(&buffer_line, "\ncycle 3 check\n");
         (void)mmgr_line_finish(&buffer_line);
     }
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = put_line, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .ci = EMBED_FALSE) != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "answers 7 9 7f0012345600\nsample 00000000000000f1",
+                               .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
+               "that who's code the who the run's records were put by, one who over them all");
     check_that(
-        (text != NULL) &&
-            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = put_line, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL) &&
-            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "answers 7 9 7f0012345600\nsample 00000000000000f1",
-                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
-        "that who's code the who the run's records were put by, one who over them all");
-    check_that(
-        (text != NULL) &&
+        (text != EMBED_NULL) &&
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other =
                             "sample 00000000000000f2 12 256 4096 100 648 00000000000000bb answers 300 2 5\n"
                             "sample 00000000000000f3 12 256 4096 100 648 00000000000000bb censored the gate blocked "
                             "it\npair word_add word_xor open 3\n",
-                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
+                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
         "the samples stored as put, and the pairs read off the queries after them, a pair with no hash of its reads");
-    check_that((text != NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "word_sub",
-                                             .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL),
+    check_that((text != EMBED_NULL) &&
+                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "word_sub", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .ci = EMBED_FALSE) == EMBED_NULL),
                "the pairs before them gone");
     static char s_named_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    const embed_word named = kqr_text_rendered(&s_record, s_named_bytes, sizeof(s_named_bytes), 0u, 1);
-    check_that(verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_named_bytes), .at = named}) &&
-                   (verba_finis.finish(
-                        &(VerbaFinisCfg){.out = s_named_bytes, .cap = sizeof(s_named_bytes), .at = named}) != 0u) &&
+    const embed_word named = kqr_text_rendered(&s_record, s_named_bytes, EMBED_SIZEOF(s_named_bytes), 0u, 1);
+    check_that(verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_named_bytes), .at = named}) &&
+                   (verba_finis.finish(&(VerbaFinisCfg){
+                        .out = s_named_bytes, .cap = EMBED_SIZEOF(s_named_bytes), .at = named}) != 0u) &&
                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_named_bytes, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "utils/test/src/cu/types/file_defs/kqr/kqr_check.c:",
-                               .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
+                               .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
                "a who record named through the who table gives this file and the line of the put");
     {
         VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, (text != NULL) ? text : "");
+        mmgr_line_put(output_line, (text != EMBED_NULL) ? text : "");
         platform_line_out_ended();
     }
     kqr_free(&s_record);
@@ -617,10 +619,10 @@ int program_main(int count, char **words)
                    path, unknown,
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = unknown, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a record with a line of no type is written");
-    check_that(kqr_read(&s_record, path, "part", error, sizeof(error)) == 0, "a line of no type is refused");
+    check_that(kqr_read(&s_record, path, "part", error, EMBED_SIZEOF(error)) == 0, "a line of no type is refused");
     check_that(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = error, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = ":3: what is no line of a query record", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                          .ci = EMBED_FALSE) != NULL,
+                          .ci = EMBED_FALSE) != EMBED_NULL,
                "with its line");
     check_that(s_record.open && (s_record.query_count == 0u), "and the record is open and empty");
     kqr_free(&s_record);

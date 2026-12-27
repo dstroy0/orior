@@ -38,7 +38,7 @@ EMBED_INLINE void cli_words_join(const DevcontainerUpCtx *args)
 {
     Words *words = args->words_out;
     char word_text[CLI_STRING_JOINED];
-    VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
+    VerbaLinea line = {word_text, EMBED_SIZEOF(word_text), 0ULL};
     mmgr_line_put(&line, args->first);
     mmgr_line_put(&line, args->second);
     words->full = words->full || !mmgr_line_ok(&line);
@@ -82,7 +82,7 @@ int deploy_plan_build_words(const DevcontainerPlanWordsCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "--build-arg");
         char pair[CLI_STRING_JOINED];
-        VerbaLinea joined = {pair, sizeof(pair), 0ULL};
+        VerbaLinea joined = {pair, EMBED_SIZEOF(pair), 0ULL};
         mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
                                           .at = args->plan->args.at[at]));
         mmgr_line_ch(&joined, '=');
@@ -125,7 +125,7 @@ void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args)
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "--mount");
     char mount[CLI_STRING_JOINED];
-    VerbaLinea line = {mount, sizeof(mount), 0ULL};
+    VerbaLinea line = {mount, EMBED_SIZEOF(mount), 0ULL};
     mmgr_line_put(&line, "type=bind,source=");
     mmgr_line_put(&line, root);
     mmgr_line_put(&line, ",target=");
@@ -140,7 +140,7 @@ void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "-e");
         char pair[CLI_STRING_JOINED];
-        VerbaLinea joined = {pair, sizeof(pair), 0ULL};
+        VerbaLinea joined = {pair, EMBED_SIZEOF(pair), 0ULL};
         mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
                                           .at = args->plan->env.at[at]));
         mmgr_line_ch(&joined, '=');
@@ -240,7 +240,7 @@ void deploy_plan_exec_words(const DevcontainerPlanCfg *args)
     }
 }
 
-// the words that docker runs with, `docker` before them, into `line` with a NULL after the last
+// the words that docker runs with, `docker` before them, into `line` with an EMBED_NULL after the last
 EMBED_INLINE int cli_docker_line(const DevcontainerUpCtx *args)
 {
     if (args->words->full)
@@ -261,14 +261,14 @@ EMBED_INLINE int cli_docker_line(const DevcontainerUpCtx *args)
 static int cli_docker(const DevcontainerUpCtx *args)
 {
     const Words *words = args->words;
-    const char *line[WORDS_MAX + 2u] = {NULL};
+    const char *line[WORDS_MAX + 2u] = {EMBED_NULL};
     if (!EMBED_CALL(cli_docker_line, DevcontainerUpCtx, .words = words, .line = line, .err_msg = args->err_msg))
     {
         return 0;
     }
     char displayed[WORDS_TEXT + WORDS_MAX];
-    VerbaLinea displayed_line = {displayed, sizeof(displayed), 0ULL};
-    for (unsigned int at = 0u; line[at] != NULL; at += 1u)
+    VerbaLinea displayed_line = {displayed, EMBED_SIZEOF(displayed), 0ULL};
+    for (unsigned int at = 0u; line[at] != EMBED_NULL; at += 1u)
     {
         if (at != 0u)
         {
@@ -280,7 +280,7 @@ static int cli_docker(const DevcontainerUpCtx *args)
     EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = displayed, .size = length);
     PlatformProgram process;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = line,
-                    .folder = NULL, .output = QUERY_OUTPUT_OWN))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_OWN))
     {
         mmgr_line_put(args->err_msg, command_line_message("devcontainer-up.docker-cannot-start"));
         return 0;
@@ -291,7 +291,7 @@ static int cli_docker(const DevcontainerUpCtx *args)
         return 1;
     }
     char code_text[24];
-    VerbaLinea code_line = {code_text, sizeof(code_text), 0ULL};
+    VerbaLinea code_line = {code_text, EMBED_SIZEOF(code_text), 0ULL};
     mmgr_line_decimal_signed(&code_line, code);
     (void)mmgr_line_finish(&code_line);
     command_line_message_put(
@@ -310,18 +310,18 @@ static int cli_docker_read(const DevcontainerUpCtx *args)
     const Words *words = args->words;
     const char *line[WORDS_MAX + 2u];
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     PlatformProgram process;
     if (!EMBED_CALL(cli_docker_line, DevcontainerUpCtx, .words = words, .line = line, .err_msg = &err_msg) ||
         !EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = line,
-                    .folder = NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
     {
         return 0;
     }
     unsigned long long out_len = 0ULL;
     char piece[4096];
     unsigned long long got = EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx,
-                                        .process = &process, .piece = piece, .capacity_u64 = sizeof(piece));
+                                        .process = &process, .piece = piece, .capacity_u64 = EMBED_SIZEOF(piece));
     while (got != 0ULL)
     {
         const unsigned long long capacity = (CLI_DOCKER_OUTPUT - 1u) - out_len;
@@ -329,7 +329,7 @@ static int cli_docker_read(const DevcontainerUpCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = args->out + out_len, .src = piece, .bytes = reserved});
         out_len += reserved;
         got = EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &process,
-                         .piece = piece, .capacity_u64 = sizeof(piece));
+                         .piece = piece, .capacity_u64 = EMBED_SIZEOF(piece));
     }
     args->out[out_len] = '\0';
     if (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process) != 0LL)
@@ -355,7 +355,7 @@ EMBED_INLINE int cli_commands_run(const DevcontainerUpCtx *args)
     Words words_read;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+        memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
         EMBED_CALL(devcontainer_plan_table.plan_exec_words, DevcontainerPlanCfg, .plan = plan, .container = container,
                    .command = &args->commands[at], .words = &words_read);
         if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,
@@ -378,7 +378,7 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     char output[CLI_DOCKER_OUTPUT];
     const char *const service =
         EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = plan, .at = plan->service);
-    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
     EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = plan,
                .words = &words_read);
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "ps");
@@ -388,7 +388,7 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
                .word_text = service);
     const int made =
         EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output) && (output[0] != '\0');
-    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
     EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = plan,
                .words = &words_read);
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "up");
@@ -411,7 +411,7 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
     EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = plan,
                .words = &words_read);
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "ps");
@@ -432,7 +432,7 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     unsigned long long length = 0ULL;
     length = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = output, .at = 0ULL,
                         .size = cellul.len(&(CatenaFinitaCfg){.src = output, .cap = POOL_BYTES}), .set = "\n");
-    length = (length < sizeof(container)) ? length : (sizeof(container) - 1u);
+    length = (length < EMBED_SIZEOF(container)) ? length : (EMBED_SIZEOF(container) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = container, .src = output, .bytes = (embed_word)length});
     // the read trims the output, and the output has a byte. Thus its first line has one too
     length -= ((length != 0ULL) && (container[length - 1u] == '\r')) ? 1ULL : 0ULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
@@ -465,7 +465,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     }
     const char *const name =
         EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = plan, .at = plan->name);
-    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "inspect");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "-f");
@@ -476,7 +476,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     {
         if (!cellul.eq(&(CatenaFinitaCfg){.src = output, .other = "true", .cap = POOL_BYTES}))
         {
-            memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+            memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                        .word_text = "start");
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
@@ -500,8 +500,8 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
         const char *const named =
             EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = plan, .at = plan->image);
         // an image cut short would name another
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(image)});
-        if (length == sizeof(image))
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(image)});
+        if (length == EMBED_SIZEOF(image))
         {
             mmgr_line_put(args->err_msg, command_line_message("devcontainer-up.image-too-long"));
             return 0;
@@ -510,7 +510,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     }
     else
     {
-        memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+        memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
         if (!EMBED_CALL(devcontainer_plan_words.plan_build_words, DevcontainerPlanWordsCfg, .plan = plan,
                         .words = &words_read, .image = image))
         {
@@ -523,7 +523,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
             return 0;
         }
     }
-    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = EMBED_SIZEOF(words_read)});
     EMBED_CALL(devcontainer_plan_words_image.plan_run_words, DevcontainerPlanWordsImageCfg, .plan = plan,
                .image_read = image, .words = &words_read);
     if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,

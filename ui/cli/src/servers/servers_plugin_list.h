@@ -76,7 +76,7 @@ typedef struct
 } ServersPluginsCtx;
 
 // the protocol's name of `language` for the plugin's server. It is its own where the server serves `*`, every language,
-// and `ids` names no other for it. NULL where it does not serve it
+// and `ids` names no other for it. EMBED_NULL where it does not serve it
 const char *servers_plugins_by_name(const ServersPluginsCtx *args);
 
 // the languages of the plugin's `server` read into its place: each name, and its name in the protocol from `ids`

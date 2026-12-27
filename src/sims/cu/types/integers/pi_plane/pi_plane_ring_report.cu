@@ -93,8 +93,9 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
         return 0;
     }
     const PlaneRingMeasurement measurement = plane_ring_read(&rings, ring_bits);
-    unsigned long long *const agree_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
-    unsigned long long *const run_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
+    unsigned long long *const agree_band =
+        (unsigned long long *)plane_taken(draws, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const run_band = (unsigned long long *)plane_taken(draws, EMBED_SIZEOF(unsigned long long), 1);
     for (unsigned int draw = 0u; draw < draws; draw += 1u)
     {
         plane_shuffle(ring_bits, (embed_word)total, draw, drawn);
@@ -162,7 +163,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
 // the count of its lines, which `under` names. The answer is the count of the cells [RETURNS OWNERSHIP]
 embed_word plane_path_cells(const PlaneExtent &extent, const char *path, long long **under)
 {
-    *under = NULL;
+    *under = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (platform_file_size(path, &size) == 0)
     {
@@ -180,14 +181,14 @@ embed_word plane_path_cells(const PlaneExtent &extent, const char *path, long lo
     embed_word lines = 1u;
     const char *newline_at =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = (embed_word)read, .byte = '\n');
-    while (newline_at != NULL)
+    while (newline_at != EMBED_NULL)
     {
         lines += 1u;
         const embed_word past = (embed_word)(newline_at - text) + 1u;
         newline_at =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[past], .cap = (embed_word)read - past, .byte = '\n');
     }
-    long long *const cells = (long long *)plane_taken(lines, sizeof(long long), 0);
+    long long *const cells = (long long *)plane_taken(lines, EMBED_SIZEOF(long long), 0);
     embed_word count = 0u;
     // A line a cell, its row and its column, each signed. The read ends at the first line that holds no two numbers,
     // and a line of white space alone is no line
@@ -197,7 +198,7 @@ embed_word plane_path_cells(const PlaneExtent &extent, const char *path, long lo
     {
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (embed_word)(end_of_text - at), .byte = '\n');
-        const char *const line_end = (newline != NULL) ? newline : end_of_text;
+        const char *const line_end = (newline != EMBED_NULL) ? newline : end_of_text;
         const char *walk = at;
         long long pair[2] = {0LL, 0LL};
         int numbers = 0;
@@ -236,7 +237,7 @@ embed_word plane_path_cells(const PlaneExtent &extent, const char *path, long lo
                 count += 1u;
             }
         }
-        at = (newline != NULL) ? (newline + 1) : end_of_text;
+        at = (newline != EMBED_NULL) ? (newline + 1) : end_of_text;
     }
     plane_given(text);
     *under = cells;
@@ -253,7 +254,7 @@ unsigned long long plane_ones_under(const long long *under, embed_word count, co
     return ones;
 }
 
-// a named text argument, or NULL where the request names none
+// a named text argument, or EMBED_NULL where the request names none
 const char *plane_text(int count, char **arguments, const char *name)
 {
     for (int argument = 1; argument + 1 < count; argument += 1)
@@ -264,7 +265,7 @@ const char *plane_text(int count, char **arguments, const char *name)
             return arguments[argument + 1];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The directory of the pictures: the --out argument, or the program's own directory, or "." where its path names
@@ -272,7 +273,7 @@ const char *plane_text(int count, char **arguments, const char *name)
 const char *plane_directory(int count, char **arguments)
 {
     const char *const out = plane_text(count, arguments, "--out");
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         return out;
     }
@@ -283,13 +284,14 @@ const char *plane_directory(int count, char **arguments)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = program, .cap = length, .byte = '/');
     const char *const backslash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = program, .cap = length, .byte = '\\');
-    const char *const last = ((slash != NULL) && ((backslash == NULL) || (slash > backslash))) ? slash : backslash;
-    if (last == NULL)
+    const char *const last =
+        ((slash != EMBED_NULL) && ((backslash == EMBED_NULL) || (slash > backslash))) ? slash : backslash;
+    if (last == EMBED_NULL)
     {
         return ".";
     }
     const embed_word retained = (embed_word)(last - program);
-    if (retained >= sizeof(s_directory))
+    if (retained >= EMBED_SIZEOF(s_directory))
     {
         plane_refused("the program's directory passes its room");
     }
@@ -318,12 +320,12 @@ void plane_path(char *path, const char *directory, const char *stem, const char 
 unsigned int plane_number(int count, char **arguments, const char *name, unsigned int fallback)
 {
     const char *const text = plane_text(count, arguments, name);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return fallback;
     }
     // a request past its max errors in its reader. The conversion's range does not matter here
-    return (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = NULL, .base = 10);
+    return (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text, .end = EMBED_NULL, .base = 10);
 }
 
 void plane_line_print(VerbaLinea *line, const PlaneLine &found)
@@ -350,10 +352,10 @@ static int plane_word_order(const void *left, const void *right)
 void plane_band_print(VerbaLinea *line, const unsigned long long *band, embed_word count,
                       unsigned long long measurement)
 {
-    unsigned long long *const sorted = (unsigned long long *)plane_taken(count, sizeof(unsigned long long), 1);
-    unsigned long long *const room = (unsigned long long *)plane_taken(count, sizeof(unsigned long long), 1);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = band, .bytes = count * sizeof(unsigned long long));
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = sizeof(unsigned long long), .scratch = room,
+    unsigned long long *const sorted = (unsigned long long *)plane_taken(count, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const room = (unsigned long long *)plane_taken(count, EMBED_SIZEOF(unsigned long long), 1);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = band, .bytes = count * EMBED_SIZEOF(unsigned long long));
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = EMBED_SIZEOF(unsigned long long), .scratch = room,
                      .count = count, .order = plane_word_order);
     unsigned long long reached = 0ULL;
     for (embed_word at = 0u; at < count; at += 1u)

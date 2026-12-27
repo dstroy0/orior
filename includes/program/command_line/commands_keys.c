@@ -30,7 +30,7 @@ unsigned long long commands_cell_claim(const CommandsCtx *args)
             capacity *= 2ULL;
         }
         const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(capacity, g_command_line_owner);
-        if (grown == NULL)
+        if (grown == EMBED_NULL)
         {
             return TEXT_NONE;
         }
@@ -38,13 +38,13 @@ unsigned long long commands_cell_claim(const CommandsCtx *args)
         {
             char piece[LABEL_MAX_LEN];
             const unsigned long long left = args->held->used - at;
-            const unsigned long long size = (left < sizeof(piece)) ? left : sizeof(piece);
+            const unsigned long long size = (left < EMBED_SIZEOF(piece)) ? left : EMBED_SIZEOF(piece);
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = args->held->cell, .offset = (embed_word)at, .dst = piece, .bytes = (embed_word)size});
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = grown, .offset = (embed_word)at, .src = piece, .bytes = (embed_word)size});
         }
-        if (args->held->cell != NULL)
+        if (args->held->cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(args->held->cell, g_command_line_owner);
         }
@@ -132,7 +132,7 @@ static const char *commands_mods_read(const CommandsCtx *args)
         unsigned int bit;
     } s_marks[] = {{"Ctrl+", 5ULL, 1u}, {"Mod+", 4ULL, 1u}, {"Alt+", 4ULL, 2u}, {"Shift+", 6ULL, 4u}};
     *args->mods = 0u;
-    for (unsigned int at = 0u; at < (sizeof(s_marks) / sizeof(s_marks[0]));)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_marks) / EMBED_SIZEOF(s_marks[0]));)
     {
         if ((length >= s_marks[at].bytes) &&
             (memor.cmp(&(MemoriaCfg){.src = name, .other = s_marks[at].mark, .bytes = s_marks[at].bytes}) == 0))
@@ -172,7 +172,7 @@ unsigned long long commands_stroke_bytes(const char *text, unsigned long long le
 {
     const char *const space = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = (embed_word)left, .byte = ' '});
     // a space found lies inside the text
-    return (space != NULL) ? (unsigned long long)(space - text) : left;
+    return (space != EMBED_NULL) ? (unsigned long long)(space - text) : left;
 }
 
 // Whether the keys `keys` are a chord whose first stroke names the one stroke `name`

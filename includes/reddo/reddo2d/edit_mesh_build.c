@@ -26,7 +26,7 @@ static unsigned int mesh_bones_listed(const Reddo2dEditVertices *set, unsigned i
 {
     unsigned int bones[REDDO2D_BOUND_BONES];
     unsigned int count = set->binds;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones, .src = set->bind_bone, .bytes = count * sizeof(unsigned int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones, .src = set->bind_bone, .bytes = count * EMBED_SIZEOF(unsigned int));
     for (unsigned int weight = 0u; weight < set->weights; weight += 1u)
     {
         unsigned int at = 0u;
@@ -86,11 +86,11 @@ void edit_mesh_ordered(Reddo2dEditMesh *mesh)
     }
     unsigned int from[3u * REDDO2D_MESH_TRIANGLES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = mesh->triangle,
-               .bytes = 3u * (embed_word)mesh->triangles * sizeof(unsigned int));
+               .bytes = 3u * (embed_word)mesh->triangles * EMBED_SIZEOF(unsigned int));
     for (unsigned int at = 0u; at < mesh->triangles; at += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &mesh->triangle[3u * start[key[at]]], .src = &from[3u * at],
-                   .bytes = 3u * sizeof(unsigned int));
+                   .bytes = 3u * EMBED_SIZEOF(unsigned int));
         start[key[at]] += 1u;
     }
 }
@@ -285,7 +285,7 @@ int edit_mesh_built(const Reddo2dEditCfg *args, const EditMeshList *list, unsign
     unsigned int weights[REDDO2D_EDIT_VERTICES];
     unsigned int now[REDDO2D_EDIT_VERTICES];
     edit_vertices_walked(&from->set, numbers, weights);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = now, .val = 0xff, .bytes = sizeof(now));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = now, .val = 0xff, .bytes = EMBED_SIZEOF(now));
     edit_vertices_emptied(&to->set, &from->set);
     to->width = from->width;
     to->height = from->height;

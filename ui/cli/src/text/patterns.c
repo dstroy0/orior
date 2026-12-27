@@ -175,7 +175,7 @@ EMBED_INLINE void cli_pattern_read(const PatternsCtx *args)
     if (!slashed && (capacity >= 3ULL))
     {
         memor.cpy(&(MemoriaCfg){
-            .dst = args->patterns_out->characters + first, .src = s_anywhere, .bytes = sizeof(s_anywhere)});
+            .dst = args->patterns_out->characters + first, .src = s_anywhere, .bytes = EMBED_SIZEOF(s_anywhere)});
         length = 3ULL;
     }
     length +=
@@ -241,7 +241,7 @@ EMBED_INLINE void cli_set_line_read(const PatternsCtx *args)
         return;
     }
     char flipped[PATH_MAX_LEN];
-    VerbaLinea line = {flipped, sizeof(flipped), 0ULL};
+    VerbaLinea line = {flipped, EMBED_SIZEOF(flipped), 0ULL};
     if (from[0] != '!')
     {
         mmgr_line_ch(&line, '!');
@@ -360,7 +360,7 @@ EMBED_INLINE void cli_pattern_specs(const PatternsCtx *args)
     char spec[PATH_MAX_LEN];
     for (int inside = args->pattern->folders ? 1 : 0; inside < 2; inside += 1)
     {
-        VerbaLinea line = {spec, sizeof(spec), 0ULL};
+        VerbaLinea line = {spec, EMBED_SIZEOF(spec), 0ULL};
         mmgr_line_put(&line, ":(");
         mmgr_line_put(&line, args->magic);
         mmgr_line_put(&line, "glob");
@@ -420,7 +420,7 @@ EMBED_INLINE int cli_same_list(const PatternsCtx *args)
             (args->list[at].length != args->other_list[at].length) ||
             (memor.cmp(&(MemoriaCfg){.src = args->one->characters + args->list[at].first,
                                      .other = other->characters + args->other_list[at].first,
-                                     .bytes = args->list[at].length * sizeof(unsigned int)}) != 0))
+                                     .bytes = args->list[at].length * EMBED_SIZEOF(unsigned int)}) != 0))
         {
             return 0;
         }
@@ -431,8 +431,8 @@ EMBED_INLINE int cli_same_list(const PatternsCtx *args)
 static int cli_patterns_set_run(const CliPatternsLinesCountCfg *args)
 {
     // the patterns read, in a cell of the temporary tier of the set. A set that the cells cannot meet changes nothing
-    CliPatterns *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_text_owner);
-    if (read == NULL)
+    CliPatterns *const read = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*read), g_text_owner);
+    if (read == EMBED_NULL)
     {
         return 0;
     }
@@ -444,7 +444,7 @@ static int cli_patterns_set_run(const CliPatternsLinesCountCfg *args)
                                 .other_list = read->hide, .count = read->hides) &&
                      EMBED_CALL(cli_same_list, PatternsCtx, .one = set_at, .list = set_at->include, .other = read,
                                 .other_list = read->include, .count = read->includes);
-    memor.cpy(&(MemoriaCfg){.dst = set_at, .src = read, .bytes = sizeof(*read)});
+    memor.cpy(&(MemoriaCfg){.dst = set_at, .src = read, .bytes = EMBED_SIZEOF(*read)});
     s_created[args->part] = 1;
     g_platform_guard->buf_release(read, g_text_owner);
     return !same;
@@ -476,8 +476,8 @@ static void cli_patterns_get_run(const CliPatternsPartCfg *args)
 {
     if (s_created[args->part])
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->patterns_out, .src = &s_set[args->part], .bytes = sizeof(*args->patterns_out)});
+        memor.cpy(&(MemoriaCfg){
+            .dst = args->patterns_out, .src = &s_set[args->part], .bytes = EMBED_SIZEOF(*args->patterns_out)});
     }
     else
     {

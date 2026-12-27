@@ -29,7 +29,7 @@ static char s_error[256];
 static ViewInput view_key(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
@@ -38,7 +38,7 @@ static ViewInput view_key(const char *name)
 // the input sent to the view `key`, asserted accepted
 static void input_sent_to(const char *key, const ViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int accepted =
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -76,7 +76,7 @@ void test_the_view_knows_each_command_that_it_runs_by_name_and_no_other(void)
         "expand-selection", "fill-paragraph",   "join-lines",     "lower-case",      "move-line-down",
         "move-line-up",     "shrink-selection", "sort-ascending", "sort-descending", "title-case",
         "unique-lines",     "upper-case"};
-    for (unsigned int at = 0u; at < (sizeof(s_known) / sizeof(s_known[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_known) / EMBED_SIZEOF(s_known[0])); at += 1u)
     {
         TEST_ASSERT_TRUE_MESSAGE(view_command_known(&(ViewAtCfg){.key = s_known[at]}), s_known[at]);
     }

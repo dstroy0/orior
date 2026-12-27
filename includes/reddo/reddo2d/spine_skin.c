@@ -30,7 +30,7 @@ static unsigned int spine_weights_put(SpineImport *import, unsigned int array)
     while ((answer == REDDO2D_READ) && (at < count))
     {
         double bone_count = 0.0;
-        answer = spine_number(import, element, NULL, &bone_count);
+        answer = spine_number(import, element, EMBED_NULL, &bone_count);
         // The bounds come first, and so each cast to unsigned int holds the count. REDDO2D_VERTEX_BONES is a whole
         // number that a double holds exactly
         const embed_bool whole = (bone_count >= 1.0) && (bone_count <= (double)REDDO2D_VERTEX_BONES) &&
@@ -47,7 +47,7 @@ static unsigned int spine_weights_put(SpineImport *import, unsigned int array)
             double values[4] = {0.0, 0.0, 0.0, 0.0};
             for (unsigned int value = 0u; (answer == REDDO2D_READ) && (value < SPINE_ROWS(values)); value += 1u)
             {
-                answer = spine_number(import, element, NULL, &values[value]);
+                answer = spine_number(import, element, EMBED_NULL, &values[value]);
                 element = import->tokens[element].next;
             }
             // The bounds come first, and so the cast to unsigned int holds the place. A count of the bones below
@@ -91,13 +91,13 @@ static unsigned int spine_vertices_put(SpineImport *import, unsigned int node, c
 static unsigned int spine_body_put(SpineImport *import, unsigned int node, SpineRules rules)
 {
     const Reddo2dRule *const vertices = spine_rule_found(rules, "vertices");
-    if (vertices == NULL)
+    if (vertices == EMBED_NULL)
     {
         return REDDO2D_READ;
     }
     const Reddo2dRule *const counted = spine_rule_found(rules, "count");
     double count = 0.0;
-    unsigned int answer = spine_number(import, spine_ruled_member(import, node, counted), NULL, &count);
+    unsigned int answer = spine_number(import, spine_ruled_member(import, node, counted), EMBED_NULL, &count);
     // A list of vertices holds two numbers for each vertex at least. The count of a list is an unsigned int, and a
     // double holds it exactly
     const double held = (double)spine_count(import, spine_ruled_member(import, node, vertices));
@@ -105,7 +105,7 @@ static unsigned int spine_body_put(SpineImport *import, unsigned int node, Spine
     // the count of the vertices is far inside an unsigned int where the answer is REDDO2D_READ
     const unsigned int numbers = (answer == REDDO2D_READ) ? (2u * (unsigned int)count) : 0u;
     const unsigned int values =
-        (counted != NULL) ? numbers : spine_count(import, spine_key_member(import, node, rules, "uvs"));
+        (counted != EMBED_NULL) ? numbers : spine_count(import, spine_key_member(import, node, rules, "uvs"));
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < rules.count); at += 1u)
     {
         const Reddo2dRule *const list = &rules.rows[at];
@@ -128,11 +128,11 @@ static unsigned int spine_body_put(SpineImport *import, unsigned int node, Spine
 static unsigned int spine_type_read(SpineImport *import, unsigned int node, unsigned int *record)
 {
     char word[REDDO2D_CHAIN_BYTES];
-    const SpineRules first = spine_record_rules(import, spine_ruled(import, "attachment", NULL));
+    const SpineRules first = spine_record_rules(import, spine_ruled(import, "attachment", EMBED_NULL));
     const Reddo2dRule *const type = spine_rule_found(first, "type");
     unsigned int answer =
-        spine_text(import, spine_ruled_member(import, node, type), NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
-    const char *const bare = (type != NULL) ? type->fallback_word : "";
+        spine_text(import, spine_ruled_member(import, node, type), EMBED_NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
+    const char *const bare = (type != EMBED_NULL) ? type->fallback_word : "";
     *record = spine_ruled(import, "attachment", (word[0] != '\0') ? word : bare);
     answer = ((answer == REDDO2D_READ) && (*record == REDDO2D_NONE)) ? REDDO2D_UNKNOWN : answer;
     return (answer == REDDO2D_READ) ? spine_refused(import, node, spine_record_rules(import, *record)) : answer;
@@ -151,29 +151,29 @@ static unsigned int spine_image_part(const char *name, Reddo2dPngPart *part)
 static unsigned int spine_images_put(SpineImport *import, unsigned int sequence, const char *name)
 {
     static const char *const s_numbers[3] = {"count", "start", "digits"};
-    const SpineRules rules = spine_record_rules(import, spine_ruled(import, "sequence", NULL));
+    const SpineRules rules = spine_record_rules(import, spine_ruled(import, "sequence", EMBED_NULL));
     double numbers[3] = {0.0, 0.0, 0.0};
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < SPINE_ROWS(s_numbers)); at += 1u)
     {
         const Reddo2dRule *const rule = spine_rule_found(rules, s_numbers[at]);
-        numbers[at] = (rule != NULL) ? rule->fallback : 0.0;
-        answer = spine_number(import, spine_ruled_member(import, sequence, rule), NULL, &numbers[at]);
+        numbers[at] = (rule != EMBED_NULL) ? rule->fallback : 0.0;
+        answer = spine_number(import, spine_ruled_member(import, sequence, rule), EMBED_NULL, &numbers[at]);
         // the read of the text holds each of the three to its own bound
         answer = ((answer == REDDO2D_READ) && ((numbers[at] < 0.0) || (numbers[at] > SPINE_SEQUENCE_MOST)))
                      ? REDDO2D_RANGE
                      : answer;
     }
-    answer = (answer == REDDO2D_READ) ? spine_rules_put(import, sequence, rules, NULL, 0u) : answer;
+    answer = (answer == REDDO2D_READ) ? spine_rules_put(import, sequence, rules, EMBED_NULL, 0u) : answer;
     // the bound above holds each number inside an unsigned int
     const unsigned int count = (answer == REDDO2D_READ) ? (unsigned int)numbers[0] : 0u;
     const unsigned int digits = (answer == REDDO2D_READ) ? (unsigned int)numbers[2] : 0u;
     for (unsigned int at = 0u;
-         (answer == REDDO2D_READ) && (import->parts != NULL) && (at < count) && (at < REDDO2D_SEQUENCE_IMAGES);
+         (answer == REDDO2D_READ) && (import->parts != EMBED_NULL) && (at < count) && (at < REDDO2D_SEQUENCE_IMAGES);
          at += 1u)
     {
         char image[REDDO2D_CHAIN_BYTES];
-        VerbaLinea line = mmgr_line_over(image, sizeof(image));
+        VerbaLinea line = mmgr_line_over(image, EMBED_SIZEOF(image));
         mmgr_line_put(&line, name);
         mmgr_line_decimal(&line, (unsigned int)numbers[1] + at, (digits != 0u) ? digits : 1u);
         Reddo2dPngPart part;
@@ -198,7 +198,7 @@ static unsigned int spine_image_put(SpineImport *import, unsigned int node, cons
 {
     char image[REDDO2D_CHAIN_BYTES];
     unsigned int answer =
-        spine_text(import, spine_ruled_member(import, node, path), NULL, SPINE_NAME, image, REDDO2D_CHAIN_BYTES);
+        spine_text(import, spine_ruled_member(import, node, path), EMBED_NULL, SPINE_NAME, image, REDDO2D_CHAIN_BYTES);
     const char *const own = (image[0] != '\0') ? image : name;
     Reddo2dPngPart part;
     answer = (answer == REDDO2D_READ) ? spine_image_part(own, &part) : answer;
@@ -212,7 +212,7 @@ static unsigned int spine_image_put(SpineImport *import, unsigned int node, cons
     {
         return spine_images_put(import, sequence, own);
     }
-    if ((answer == REDDO2D_READ) && (import->parts != NULL))
+    if ((answer == REDDO2D_READ) && (import->parts != EMBED_NULL))
     {
         mmgr_line_put(&import->parts->line, part.name);
         mmgr_line_ch(&import->parts->line, '\n');
@@ -223,7 +223,7 @@ static unsigned int spine_image_put(SpineImport *import, unsigned int node, cons
 // The node of the sequence of images of the attachment `node`, 0 for none. A sequence can be there as `false` or `null`
 static unsigned int spine_sequence_found(const SpineImport *import, unsigned int node)
 {
-    const unsigned int sequence = spine_record_member(import, node, spine_ruled(import, "sequence", NULL));
+    const unsigned int sequence = spine_record_member(import, node, spine_ruled(import, "sequence", EMBED_NULL));
     const CfgJsonType kind = import->tokens[sequence].type;
     return ((kind == CFG_JSON_FALSE) || (kind == CFG_JSON_NULL)) ? 0u : sequence;
 }
@@ -235,7 +235,7 @@ static unsigned int spine_attachment_written(SpineImport *import, const SpineRec
     const unsigned int node = key + 1u;
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int record = REDDO2D_NONE;
-    unsigned int answer = spine_text(import, key, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+    unsigned int answer = spine_text(import, key, EMBED_NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
     answer = (answer == REDDO2D_READ) ? spine_type_read(import, node, &record) : answer;
     if (answer != REDDO2D_READ)
     {
@@ -245,7 +245,7 @@ static unsigned int spine_attachment_written(SpineImport *import, const SpineRec
     const unsigned int sequence = spine_sequence_found(import, node);
     const unsigned int across = spine_key_member(import, node, rules, "slot");
     unsigned int other = REDDO2D_NONE;
-    answer = (across != 0u) ? spine_record_named(import, across, NULL, SPINE_SLOTS, &other) : answer;
+    answer = (across != 0u) ? spine_record_named(import, across, EMBED_NULL, SPINE_SLOTS, &other) : answer;
     // a chain and a name are below REDDO2D_CHAIN_BYTES bytes
     const unsigned int length =
         (unsigned int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = slot->chain, .cap = REDDO2D_CHAIN_BYTES) +
@@ -267,8 +267,8 @@ static unsigned int spine_attachment_written(SpineImport *import, const SpineRec
         spine_word_put(import->out, import->records[SPINE_SLOTS][other].chain);
     }
     const Reddo2dRule *const path = spine_rule_found(rules, "path");
-    answer =
-        ((answer == REDDO2D_READ) && (path != NULL)) ? spine_image_put(import, node, path, name, sequence) : answer;
+    answer = ((answer == REDDO2D_READ) && (path != EMBED_NULL)) ? spine_image_put(import, node, path, name, sequence)
+                                                                : answer;
     mmgr_line_ch(import->out, '\n');
     return (answer == REDDO2D_READ) ? spine_body_put(import, node, rules) : answer;
 }
@@ -279,8 +279,8 @@ static unsigned int spine_skin_written(SpineImport *import, unsigned int key, un
                                        unsigned int attachments)
 {
     char name[REDDO2D_CHAIN_BYTES];
-    const SpineRules rules = spine_record_rules(import, spine_ruled(import, "skin", NULL));
-    unsigned int answer = spine_text(import, key, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+    const SpineRules rules = spine_record_rules(import, spine_ruled(import, "skin", EMBED_NULL));
+    unsigned int answer = spine_text(import, key, EMBED_NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
     answer = ((answer == REDDO2D_READ) && (skin != 0u)) ? spine_refused(import, skin, rules) : answer;
     mmgr_line_put(import->out, "skin");
     spine_word_put(import->out, name);
@@ -297,7 +297,7 @@ static unsigned int spine_skin_written(SpineImport *import, unsigned int key, un
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, attachments)); at += 1u)
     {
         unsigned int place = 0u;
-        answer = spine_record_named(import, slot_key, NULL, SPINE_SLOTS, &place);
+        answer = spine_record_named(import, slot_key, EMBED_NULL, SPINE_SLOTS, &place);
         const unsigned int entries = slot_key + 1u;
         unsigned int entry = entries + 1u;
         for (unsigned int entry_at = 0u; (answer == REDDO2D_READ) && (entry_at < spine_count(import, entries));
@@ -324,8 +324,8 @@ typedef struct
 // the skins of the import, as above
 static SpineSkins spine_skins_found(const SpineImport *import)
 {
-    const unsigned int record = spine_ruled(import, "skin", NULL);
-    const SpineSkins skins = {spine_record_member(import, 0u, record), spine_ruled(import, "attachment", NULL),
+    const unsigned int record = spine_ruled(import, "skin", EMBED_NULL);
+    const SpineSkins skins = {spine_record_member(import, 0u, record), spine_ruled(import, "attachment", EMBED_NULL),
                               spine_rule_found(spine_record_rules(import, record), "chain")};
     return skins;
 }
@@ -334,7 +334,7 @@ unsigned int spine_skins_written(SpineImport *import)
 {
     const SpineSkins found = spine_skins_found(import);
     const unsigned int skins = found.node;
-    const embed_bool listed = found.name != NULL;
+    const embed_bool listed = found.name != EMBED_NULL;
     unsigned int element = skins + 1u;
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, skins)); at += 1u)
@@ -358,8 +358,8 @@ unsigned int spine_skins_written(SpineImport *import)
 static void spine_attachments_members(SpineImport *import, unsigned int attachments)
 {
     static const char *const s_sequence[] = {"sequence"};
-    const unsigned int first = spine_ruled(import, "attachment", NULL);
-    SpineMembers known = {{NULL, 0u}, {NULL}, 0u};
+    const unsigned int first = spine_ruled(import, "attachment", EMBED_NULL);
+    SpineMembers known = {{EMBED_NULL, 0u}, {EMBED_NULL}, 0u};
     spine_members_gathered(import, s_sequence, SPINE_ROWS(s_sequence), &known);
     unsigned int slot_key = attachments + 1u;
     for (unsigned int at = 0u; at < spine_count(import, attachments); at += 1u)
@@ -384,11 +384,11 @@ static void spine_attachments_members(SpineImport *import, unsigned int attachme
 void spine_skins_members(SpineImport *import)
 {
     static const char *const s_attachment[] = {"attachment"};
-    SpineMembers known = {spine_record_rules(import, spine_ruled(import, "skin", NULL)), {NULL}, 0u};
+    SpineMembers known = {spine_record_rules(import, spine_ruled(import, "skin", EMBED_NULL)), {EMBED_NULL}, 0u};
     spine_members_gathered(import, s_attachment, SPINE_ROWS(s_attachment), &known);
     const SpineSkins found = spine_skins_found(import);
     const unsigned int skins = found.node;
-    const embed_bool listed = found.name != NULL;
+    const embed_bool listed = found.name != EMBED_NULL;
     unsigned int element = skins + 1u;
     for (unsigned int at = 0u; at < spine_count(import, skins); at += 1u)
     {

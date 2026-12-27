@@ -137,7 +137,7 @@ static void pages_shown(const char *name, unsigned int page, int half, const Col
     const unsigned long long row = 2ULL * SHEET_WIDTH * 3ULL;
     const unsigned long long size = 54ULL + (row * side[1]);
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -168,7 +168,7 @@ static void pages_shown(const char *name, unsigned int page, int half, const Col
         }
     }
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -244,7 +244,7 @@ static unsigned int page_differs(const char *name, unsigned int page, int half, 
     if (count != 0u)
     {
         char text[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
+        VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, name);
         const unsigned int numbers[6] = {page + 1u, count, from[0], from[1], to[0], to[1]};
@@ -267,8 +267,8 @@ static unsigned int page_differs(const char *name, unsigned int page, int half, 
 static void file_compared(const char *root, const char *path, const char *name, int sample)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int place = view_file_open(root, path, 40u, 120u, NULL, &err_msg);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int place = view_file_open(root, path, 40u, 120u, EMBED_NULL, &err_msg);
     char key[NAME_MAX_LEN];
     if ((place < 0) || !editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}))
     {
@@ -289,13 +289,13 @@ static void file_compared(const char *root, const char *path, const char *name, 
     else
     {
         char folder[PATH_MAX_LEN];
-        VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+        VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
         mmgr_line_put(&folder_line, root);
         mmgr_line_ch(&folder_line, '/');
         (void)mmgr_line_put_n(&folder_line, path,
-                              cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) - sizeof("/main.tex") +
-                                  1u);
-        VerbaLinea pdf_line = {pdf, sizeof(pdf), 0ULL};
+                              cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) -
+                                  EMBED_SIZEOF("/main.tex") + 1u);
+        VerbaLinea pdf_line = {pdf, EMBED_SIZEOF(pdf), 0ULL};
         mmgr_line_put(&pdf_line, s_root);
         mmgr_line_ch(&pdf_line, '/');
         mmgr_line_put(&pdf_line, name);
@@ -308,12 +308,12 @@ static void file_compared(const char *root, const char *path, const char *name, 
     unsigned long long size = 0ULL;
     unsigned char *const bytes = (written && platform_file_size(pdf, &size))
                                      ? g_platform_guard->temporary_buf_alloc(size, g_preview_owner)
-                                     : NULL;
+                                     : EMBED_NULL;
     unsigned long long got = 0ULL;
     PdfHead head = {0};
     CliPreviewPages pages = {0};
     EMBED_CALL(cli_preview_item.pages, CliPreviewItemCfg, .pages_out = &pages);
-    const int read = (bytes != NULL) && platform_file_read(pdf, bytes, size, &got) &&
+    const int read = (bytes != EMBED_NULL) && platform_file_read(pdf, bytes, size, &got) &&
                      (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = got, .page = 0u, .head = &head,
                                  .owner = g_preview_owner) == PDF_READ);
     cli_check(read && (pages.pages != 0u) && (head.pages == pages.pages), written ? path : why);
@@ -339,7 +339,7 @@ static void paper_folder_heard(void *context, const char *name, int folder)
 {
     PaperFolders *const folders = (PaperFolders *)context;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 256ULL});
-    if (folder && (folders->count < PAPER_FOLDERS) && (length < sizeof(folders->name[0])))
+    if (folder && (folders->count < PAPER_FOLDERS) && (length < EMBED_SIZEOF(folders->name[0])))
     {
         memor.cpy(&(MemoriaCfg){.dst = folders->name[folders->count], .src = name, .bytes = length + 1ULL});
         folders->count += 1u;
@@ -353,7 +353,7 @@ static void papers_compared(const char *root, const char *under, const char *nam
     static PaperFolders s_folders[PAPER_DEPTHS];
     char path[PATH_MAX_LEN];
     char full[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, under);
     mmgr_line_put(&line, (depth > 0u) ? "/main.tex" : "main.tex");
     (void)mmgr_line_finish(&line);
@@ -376,8 +376,8 @@ static void papers_compared(const char *root, const char *under, const char *nam
     {
         char below[PATH_MAX_LEN];
         char joined[PATH_MAX_LEN];
-        VerbaLinea below_line = {below, sizeof(below), 0ULL};
-        VerbaLinea joined_line = {joined, sizeof(joined), 0ULL};
+        VerbaLinea below_line = {below, EMBED_SIZEOF(below), 0ULL};
+        VerbaLinea joined_line = {joined, EMBED_SIZEOF(joined), 0ULL};
         mmgr_line_put(&below_line, under);
         mmgr_line_put(&below_line, (depth > 0u) ? "/" : "");
         mmgr_line_put(&below_line, folders->name[at]);
@@ -400,7 +400,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     window_glyph_faces_pages(gui_page_face_path);
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
@@ -418,19 +418,19 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
 
     cli_check_folder("preview_pdf_tree", s_root);
-    bytes_written("halves.png", (const char *)(const void *)s_picture, sizeof(s_picture));
+    bytes_written("halves.png", (const char *)(const void *)s_picture, EMBED_SIZEOF(s_picture));
     // the head of the picture with no pixels after it: its size reads, and its pixels do not
     bytes_written("broken.png", (const char *)(const void *)s_picture, 45ULL);
-    bytes_written("sample.tex", s_sample, sizeof(s_sample) - 1u);
+    bytes_written("sample.tex", s_sample, EMBED_SIZEOF(s_sample) - 1u);
     file_compared(s_root, "sample.tex", "sample", 1);
 
     char theory[PATH_MAX_LEN];
     cli_check(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = "../../theory",
-                         .full = theory, .capacity = sizeof(theory)),
+                         .full = theory, .capacity = EMBED_SIZEOF(theory)),
               "the papers of the tree are there");
     papers_compared(theory, "", "", 0u);
 
-    s_raster.pixels = NULL;
+    s_raster.pixels = EMBED_NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

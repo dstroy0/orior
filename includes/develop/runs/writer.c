@@ -28,10 +28,10 @@ int query_writer_start(const QueryWriterCtx *args)
 {
     unsigned long long *process = args->process_u64s;
     EMBED_CALL(query_writer_environment, WriterCtx, .writer = args->writer);
-    const char *const words[4] = {args->writer->binary, args->writer->qry, args->writer->top, NULL};
+    const char *const words[4] = {args->writer->binary, args->writer->qry, args->writer->top, EMBED_NULL};
     PlatformProgram started;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &started, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_NONE))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_NONE))
     {
         command_line_message_put(&(MessageCfg){.id = "writer.run-s-writer-did",
                                                .out = args->err_msg,
@@ -58,7 +58,7 @@ int query_writer_init(const QueryWriterCtx *args)
             // the line naming the run's database, printed on the console of whatever started the run, for a reader of
             // the run to find it by
             char line[QUERY_PATH_MAX_LEN + 64u];
-            VerbaLinea made = {line, sizeof(line), 0ULL};
+            VerbaLinea made = {line, EMBED_SIZEOF(line), 0ULL};
             mmgr_line_put(&made, "  orior_qry_writer: the run of ");
             mmgr_line_put(&made, args->writer->qry);
             mmgr_line_put(&made, " is made\n");
@@ -77,7 +77,7 @@ int query_writer_init(const QueryWriterCtx *args)
 
 int query_writer_join(const QueryErrMsgWriterCtx *args)
 {
-    args->writer_out->member = qry_member_joined(args->writer_out->qry) != NULL;
+    args->writer_out->member = qry_member_joined(args->writer_out->qry) != EMBED_NULL;
     return args->writer_out->member;
 }
 
@@ -85,7 +85,7 @@ int query_writer_join(const QueryErrMsgWriterCtx *args)
 EMBED_INLINE int query_writer_member_now(const WriterCtx *args)
 {
     const char *const path = qry_member_path();
-    return (path != NULL) &&
+    return (path != EMBED_NULL) &&
            (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = args->writer->qry, .cap = POOL_BYTES}));
 }
 
@@ -94,7 +94,7 @@ int query_writer_is_member(const QueryCountNameCtx *args)
     // a process is a member of one run at a time. A writer that joined its run joins it again where another run took
     // its place since
     return args->writer->member && (EMBED_CALL(query_writer_member_now, WriterCtx, .writer = args->writer) ||
-                                    (qry_member_joined(args->writer->qry) != NULL));
+                                    (qry_member_joined(args->writer->qry) != EMBED_NULL));
 }
 
 void query_writer_part(const QueryErrMsgWriterCtx *args)
@@ -113,7 +113,7 @@ int query_writer_stop(const QueryErrMsgWriterCtx *args)
         qry_member_stopped();
         return 1;
     }
-    if (qry_member_joined(args->writer_out->qry) == NULL)
+    if (qry_member_joined(args->writer_out->qry) == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "run.no-writer-runs",
                                                .out = args->err_msg,
@@ -216,7 +216,7 @@ int query_writer_leave(const QueryPathBytesSizeCtx *args)
     }
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = platform_file_mapped(args->path, &size);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "writer.could-not-read",
                                                .out = args->err_msg,
@@ -236,7 +236,7 @@ int query_writer_tee(const QueryWordsNameCtx *args)
 {
     long long *code = args->code;
     char console[QRY_NAME_MAX_LEN + 1u];
-    VerbaLinea console_line = {console, sizeof(console), 0ULL};
+    VerbaLinea console_line = {console, EMBED_SIZEOF(console), 0ULL};
     mmgr_line_put(&console_line, args->name);
     mmgr_line_put(&console_line, ".console");
     if ((mmgr_line_finish(&console_line) == 0ULL) || !EMBED_CALL(query_writer_member, WriterCtx, .writer = args->writer,
@@ -259,8 +259,9 @@ int query_writer_tee(const QueryWordsNameCtx *args)
     static char s_piece[65536];
     for (;;)
     {
-        const unsigned long long got = EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx,
-                                                  .process = &child, .piece = s_piece, .capacity_u64 = sizeof(s_piece));
+        const unsigned long long got =
+            EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &child,
+                       .piece = s_piece, .capacity_u64 = EMBED_SIZEOF(s_piece));
         if (got == 0ULL)
         {
             break;

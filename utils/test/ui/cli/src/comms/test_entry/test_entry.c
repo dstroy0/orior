@@ -20,7 +20,7 @@ void setUp(void)
 {
     cli_unity_begun();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_entry.open, CliEntryCfg, .err_msg = &err_msg));
     static const char *const s_send[1] = {CLI_ENTRY_GRANT};
     if (!s_sender_made)
@@ -40,7 +40,7 @@ void tearDown(void)
 static unsigned long long sent(const char *channel, const char *body)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long delivered = 0ULL;
     (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_sender, .channel = channel,
                      .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
@@ -76,7 +76,7 @@ void test_a_body_that_is_no_object_or_passes_its_bound_is_refused_and_changes_no
     (void)sent("input/compose", "not json");
     TEST_ASSERT_EQUAL_UINT(CLI_ENTRY_NOT_BODY, cli_entry_state()->reason);
     char longer[CLI_ENTRY_TEXT + 32u];
-    VerbaLinea body = {longer, sizeof(longer), 0ULL};
+    VerbaLinea body = {longer, EMBED_SIZEOF(longer), 0ULL};
     mmgr_line_put(&body, "{\"text\": \"");
     for (unsigned int at = 0u; at < CLI_ENTRY_TEXT; at += 1u)
     {
@@ -107,14 +107,14 @@ static void text_matches(const EachTextLengthCfg *args)
 void test_a_commit_types_its_text_into_the_view_on_display(void)
 {
     EditorShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_view_key, .text = "",
-                                .size = 0ULL, .shape = &shape));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_view_key, .text = "", .size = 0ULL, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_view_key, .path = "check/entry.txt"));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewInput size = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
-    TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_view_key, .input = &size,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_view_key, .input = &size, .err_msg = &err_msg));
     for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
         char named[NAME_MAX_LEN];
@@ -129,8 +129,8 @@ void test_a_commit_types_its_text_into_the_view_on_display(void)
     TEST_ASSERT_EQUAL_UINT(CLI_ENTRY_TAKEN, cli_entry_state()->reason);
     TEST_ASSERT_EQUAL_UINT64(1ULL, cli_entry_state()->commits);
     TEST_ASSERT_EQUAL_UINT64_MESSAGE(0ULL, cli_entry_state()->length, "a commit lets the composition go");
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_view_key,
-                                .each = text_matches, .context = (void *)"\xe4\xbd\xa0"));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_view_key, .each = text_matches,
+                                .context = (void *)"\xe4\xbd\xa0"));
     EMBED_CALL(view_table.close, ViewCfg, .key = s_view_key);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_view_key);
 }
@@ -138,7 +138,7 @@ void test_a_commit_types_its_text_into_the_view_on_display(void)
 void test_a_part_whose_key_does_not_name_input_sends_nothing_there(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char key[COMMS_KEY];
     static const char *const s_other[1] = {"lsp/*"};
     TEST_ASSERT_TRUE(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "entry-check-other",

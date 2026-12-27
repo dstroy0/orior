@@ -17,7 +17,7 @@
  * structured relation to each other. Then the difference between a near-win and a win is a thing
  * to permute, and not to search. The engine here exists to carry that difference.
  *
- * THE BENCH DRAWS THE NULL, AND IT IS EXACT. If the winners have no structure, then for any two of
+ * THE BENCH DRAWS THE EMBED_NULL, AND IT IS EXACT. If the winners have no structure, then for any two of
  * them the XOR is a uniform 32-bit word. Thus:
  *
  *   - Every bit of the XOR is one half the time.
@@ -334,8 +334,8 @@ int program_main(int argc, char **argv)
     }
 
     embed_u32 *const winners = (embed_u32 *)platform_cell_taken(
-        sizeof(embed_u32) * WANTED_WINNERS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (winners == NULL)
+        EMBED_SIZEOF(embed_u32) * WANTED_WINNERS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (winners == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -407,15 +407,15 @@ int program_main(int argc, char **argv)
 
     const double measured = difference_examine("MEASURED, the real winners", winners, sample_count);
 
-    /* THE POSITIVE CONTROL, WITHOUT WHICH THE NULL ABOVE SAYS NOTHING.
+    /* THE POSITIVE CONTROL, WITHOUT WHICH THE EMBED_NULL ABOVE SAYS NOTHING.
      *
      * The file claims that a one percent departure would show at about seven sigma. That is
      * arithmetic. Here the same routine gets the same winners, with a one percent departure PLANTED
      * on one bit. Its report is the actual sensitivity of this bench. A null is only worth its
      * positive control. */
     embed_u32 *const planted = (embed_u32 *)platform_cell_taken(
-        sizeof(embed_u32) * sample_count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (planted == NULL)
+        EMBED_SIZEOF(embed_u32) * sample_count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (planted == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -427,7 +427,8 @@ int program_main(int argc, char **argv)
         platform_cell_released(winners, platform_place_g_program_owner);
         return 1;
     }
-    (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = planted, .src = winners, .bytes = sizeof(embed_u32) * sample_count);
+    (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = planted, .src = winners,
+                     .bytes = EMBED_SIZEOF(embed_u32) * sample_count);
     difference_plant(planted, sample_count, PLANTED_BIT);
 
     {

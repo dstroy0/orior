@@ -200,9 +200,9 @@ unsigned int skeletonview_tree_edit_begun(const SkeletonviewCtx *args)
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
     const char *const name = args->work->name;
-    const int asked =
-        ((args->work->mods & MOD_SHIFT) != 0u) ||
-        ((name != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = TREE_EDIT_ASKED, .cap = 16ULL));
+    const int asked = ((args->work->mods & MOD_SHIFT) != 0u) ||
+                      ((name != EMBED_NULL) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = TREE_EDIT_ASKED, .cap = 16ULL));
     const int confirms = asked || shown.view_settings[R2D_SKELETON_SETTING_CONFIRM];
     const int asks = (shown.tree_edit.action == R2D_SKELETON_TREE_DUPLICATE)
                          ? (shown.tree_edit.offers != 0u)
@@ -255,7 +255,7 @@ unsigned int skeletonview_tree_edit_press(const SkeletonviewCtx *args)
     }
     if (part > R2D_SKELETONVIEW_TREE_EDIT_OK)
     {
-        EMBED_CALL(r2d_skeleton_tree.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_tree.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     else if (part >= R2D_SKELETONVIEW_TREE_EDIT_OPTION)
     {
@@ -303,7 +303,7 @@ unsigned int skeletonview_tree_edit_key(const SkeletonviewCtx *args)
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->work->name, .other = "Escape", .cap = 16ULL))
     {
-        EMBED_CALL(r2d_skeleton_tree.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_tree.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     return WORK_PASSED;
@@ -343,7 +343,7 @@ static void tree_buttons_draw(const SkeletonviewCtx *args)
         const RasterMask *const icon =
             EMBED_CALL(window_icons.icon, IconsCfg, .name = s_tree_icons[at], .size = (unsigned int)button.width,
                        .stroke = ICON_STROKE * (float)button.width / ICON_UNITS);
-        if (icon != NULL)
+        if (icon != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
                        .x = button.x, .y = button.y, .color = work->palette->text_2, .clip = args->laid->inspector);

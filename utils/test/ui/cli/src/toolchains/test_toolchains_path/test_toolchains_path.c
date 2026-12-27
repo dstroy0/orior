@@ -68,10 +68,10 @@ void test_posix_a_login_shells_path_is_read(void)
     cli_unity_folder("toolchains_shell", dir);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "shell", .joined = shell);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = shell,
-                                .bytes = s_shell, .size = sizeof(s_shell) - 1u));
+                                .bytes = s_shell, .size = EMBED_SIZEOF(s_shell) - 1u));
     TEST_ASSERT_TRUE(EMBED_CALL(path_file_internal.file_runnable, PathFileCtx, .path = shell));
     TEST_ASSERT_TRUE(EMBED_CALL(toolchains_shell_internal.path_of_shell, ToolchainsShellCtx, .shell = shell,
-                                .path = path, .size = sizeof(path)));
+                                .path = path, .size = EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/opt/from/profile:/usr/bin", path);
 #endif
 }
@@ -88,10 +88,10 @@ void test_posix_a_shell_that_prints_nothing_has_no_path(void)
     cli_unity_folder("toolchains_shell", dir);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "quiet", .joined = quiet);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = quiet,
-                                .bytes = s_quiet, .size = sizeof(s_quiet) - 1u));
+                                .bytes = s_quiet, .size = EMBED_SIZEOF(s_quiet) - 1u));
     TEST_ASSERT_TRUE(EMBED_CALL(path_file_internal.file_runnable, PathFileCtx, .path = quiet));
     TEST_ASSERT_FALSE(EMBED_CALL(toolchains_shell_internal.path_of_shell, ToolchainsShellCtx, .shell = quiet,
-                                 .path = path, .size = sizeof(path)));
+                                 .path = path, .size = EMBED_SIZEOF(path)));
 #endif
 }
 
@@ -99,10 +99,10 @@ void test_the_next_search_reads_what_was_stored(void)
 {
     unsigned int count = 0u;
     Found found;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     shell_path_read();
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL, .context_read = NULL,
-               .out = &out);
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &out);
     char (*const path)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_checks_owner);
     const int cached = EMBED_CALL(toolchains_id_internal.found_cache, ToolchainsIdCtx, .id = "git",
                                   .path_callback = (const char (*)[PATH_MAX_LEN])path, .count = count, .found = &found);
@@ -115,7 +115,7 @@ void test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https
     static char s_ids[512][NAME_MAX_LEN];
     Json json;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the program's own bytes are toolchains.json's text
     const unsigned int read =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
@@ -136,9 +136,9 @@ void test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https
         const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = &json, .object = tool, .name = "id"),
-                                          .length_pointer = NULL);
-        const char *const id_text = (id != NULL) ? id : "";
-        once = once && (id != NULL);
+                                          .length_pointer = EMBED_NULL);
+        const char *const id_text = (id != EMBED_NULL) ? id : "";
+        once = once && (id != EMBED_NULL);
         for (unsigned int at = 0u; once && (at < count); at += 1u)
         {
             once = !cellul.eq(&(CatenaFinitaCfg){.src = s_ids[at], .other = id_text, .cap = POOL_BYTES});
@@ -164,14 +164,14 @@ void test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https
              page != JSON_NONE; page = json.node[page].next)
         {
             const char *const address = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                   .json_read = &json, .node = page, .length_pointer = NULL);
-            paged = paged && (address != NULL) &&
+                                                   .json_read = &json, .node = page, .length_pointer = EMBED_NULL);
+            paged = paged && (address != EMBED_NULL) &&
                     cellul.starts(&(CatenaFinitaCfg){.src = address, .other = "https://", .cap = POOL_BYTES});
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     TEST_ASSERT_GREATER_THAN_UINT(0u, count);
     TEST_ASSERT_TRUE(once);
     TEST_ASSERT_TRUE(named);
@@ -182,7 +182,7 @@ void test_the_run_paths_folders_fill_the_processs_cell_at_their_count(void)
 {
     // the folders are as many as the PATH's entries that are no empty text, each at its place in the cell
     static char s_path[1u << 17u];
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_path, .size = sizeof(s_path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_path, .size = EMBED_SIZEOF(s_path));
     unsigned int expected = 0u;
     char first[PATH_MAX_LEN] = {0};
     const char *from = s_path;
@@ -207,7 +207,7 @@ void test_the_run_paths_folders_fill_the_processs_cell_at_their_count(void)
     }
     const ToolchainsFolders folders = toolchains_run_folders();
     TEST_ASSERT_EQUAL_UINT(expected, folders.count);
-    TEST_ASSERT_TRUE((expected == 0u) || (folders.cell != NULL));
+    TEST_ASSERT_TRUE((expected == 0u) || (folders.cell != EMBED_NULL));
     if (expected != 0u)
     {
         char read[PATH_MAX_LEN];
@@ -224,7 +224,7 @@ void test_the_run_paths_folders_fill_the_processs_cell_at_their_count(void)
 void test_the_systems_folders_fill_the_processs_cell(void)
 {
     const ToolchainsFolders folders = toolchains_system_folders();
-    TEST_ASSERT_TRUE((folders.count == 0u) || (folders.cell != NULL));
+    TEST_ASSERT_TRUE((folders.count == 0u) || (folders.cell != EMBED_NULL));
     for (unsigned int at = 0u; at < folders.count; at += 1u)
     {
         char read[PATH_MAX_LEN];
@@ -239,7 +239,7 @@ void test_a_folder_is_added_at_the_paths_end(void)
     char out[256];
     TEST_ASSERT_TRUE(EMBED_CALL(toolchains_folder.join, ToolchainsFolderCfg,
                                 .path_read = "a" TOOLCHAINS_SEPARATOR "b" TOOLCHAINS_SEPARATOR, .folder_read = "c",
-                                .out_capacity = out, .size = sizeof(out)));
+                                .out_capacity = out, .size = EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("a" TOOLCHAINS_SEPARATOR "b" TOOLCHAINS_SEPARATOR "c", out);
 }
 
@@ -247,14 +247,14 @@ void test_a_folder_already_on_the_path_is_not_added_twice(void)
 {
     char out[256];
     TEST_ASSERT_FALSE(EMBED_CALL(toolchains_folder.join, ToolchainsFolderCfg, .path_read = "a" TOOLCHAINS_SEPARATOR "c",
-                                 .folder_read = "c", .out_capacity = out, .size = sizeof(out)));
+                                 .folder_read = "c", .out_capacity = out, .size = EMBED_SIZEOF(out)));
 }
 
 void test_an_empty_path_contains_the_folder_added(void)
 {
     char out[256];
     TEST_ASSERT_TRUE(EMBED_CALL(toolchains_folder.join, ToolchainsFolderCfg, .path_read = "", .folder_read = "c",
-                                .out_capacity = out, .size = sizeof(out)));
+                                .out_capacity = out, .size = EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("c", out);
 }
 
@@ -263,7 +263,7 @@ void test_windows_a_path_folder_matches_regardless_of_case_and_trailing_separato
 #if defined(_WIN32)
     char out[256];
     TEST_ASSERT_FALSE(EMBED_CALL(toolchains_folder.join, ToolchainsFolderCfg, .path_read = "C:\\Tools\\",
-                                 .folder_read = "c:\\tools", .out_capacity = out, .size = sizeof(out)));
+                                 .folder_read = "c:\\tools", .out_capacity = out, .size = EMBED_SIZEOF(out)));
 #else
     TEST_IGNORE_MESSAGE("a path's case is ignored on Windows");
 #endif
@@ -273,7 +273,7 @@ void test_the_path_a_step_runs_with_begins_with_the_folders_append_ahead_each_on
 {
     char ahead[2][PATH_MAX_LEN];
     cli_unity_folder("toolchains_ahead", ahead[0]);
-    memor.cpy(&(MemoriaCfg){.dst = ahead[1], .src = ahead[0], .bytes = sizeof(ahead[0])});
+    memor.cpy(&(MemoriaCfg){.dst = ahead[1], .src = ahead[0], .bytes = EMBED_SIZEOF(ahead[0])});
     char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_checks_owner);
     TEST_ASSERT_NOT_NULL(path);
     EMBED_CALL(toolchains_count_path.run_path_with, ToolchainsCountPathCfg,
@@ -281,8 +281,9 @@ void test_the_path_a_step_runs_with_begins_with_the_folders_append_ahead_each_on
     const unsigned long long length = CLI_UNITY_LENGTH(ahead[0]);
     const int first = cellul.starts(&(CatenaFinitaCfg){.src = path, .other = ahead[0], .cap = POOL_BYTES}) &&
                       (path[length] == TOOLCHAINS_SEPARATOR[0]);
-    const int once = cellul.find(&(CatenaFinitaCfg){
-                         .src = path + length, .cap = POOL_BYTES, .other = ahead[0], .other_cap = POOL_BYTES}) == NULL;
+    const int once =
+        cellul.find(&(CatenaFinitaCfg){
+            .src = path + length, .cap = POOL_BYTES, .other = ahead[0], .other_cap = POOL_BYTES}) == EMBED_NULL;
     const int goes_on = path[length + 1u] != '\0';
     g_platform_guard->buf_release(path, g_checks_owner);
     TEST_ASSERT_TRUE(first);
@@ -296,7 +297,7 @@ void test_a_path_list_grows_in_its_cell_and_is_given_back_and_the_paths_folders_
     char read[PATH_MAX_LEN];
     char dir[PATH_MAX_LEN];
     char pattern[PATH_MAX_LEN];
-    ToolchainsPaths paths = {NULL, 0u, 0u};
+    ToolchainsPaths paths = {EMBED_NULL, 0u, 0u};
     TEST_ASSERT_TRUE(toolchains_paths_add(&(ToolchainsPathsCfg){.paths = &paths, .path = "/first"}));
     TEST_ASSERT_TRUE(toolchains_paths_add(&(ToolchainsPathsCfg){.paths = &paths, .path = "/second"}));
     TEST_ASSERT_EQUAL_UINT(2u, paths.count);
@@ -326,5 +327,5 @@ void test_a_path_list_grows_in_its_cell_and_is_given_back_and_the_paths_folders_
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(
         1u, EMBED_CALL(toolchains_count.system_path, ToolchainsCountCfg, .folders = s_folders, .capacity = 256u));
     (void)EMBED_CALL(toolchains_count.tree_tools, ToolchainsCountCfg, .folders = s_folders, .capacity = 256u);
-    EMBED_CALL(toolchains_environment_table.set_environment, ToolchainsEnvironmentCfg, .environment = NULL);
+    EMBED_CALL(toolchains_environment_table.set_environment, ToolchainsEnvironmentCfg, .environment = EMBED_NULL);
 }

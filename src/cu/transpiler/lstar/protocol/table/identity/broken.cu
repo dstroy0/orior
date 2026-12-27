@@ -78,28 +78,29 @@ static void broken_cells_ended(BrokenCells *cells)
     {
         platform_cell_released(each[at], platform_place_g_program_owner);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = sizeof(*cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = EMBED_SIZEOF(*cells), .val = 0);
 }
 
 // the cells of a read of `rows` links of ours against `columns` of nvcc's: 1, or 0 where the pool cannot meet one
 static int broken_cells_taken(BrokenCells *cells, unsigned long long rows, unsigned long long columns)
 {
     const unsigned long long stretches = rows + columns + 1ULL;
-    cells->common = (unsigned int *)broken_cell((rows + 1ULL) * (columns + 1ULL), sizeof(unsigned int));
-    cells->mine_only = (unsigned long long *)broken_cell(rows, sizeof(unsigned long long));
-    cells->answer_only = (unsigned long long *)broken_cell(columns, sizeof(unsigned long long));
-    cells->mine_stretch = (unsigned long long *)broken_cell(rows, sizeof(unsigned long long));
-    cells->answer_stretch = (unsigned long long *)broken_cell(columns, sizeof(unsigned long long));
-    cells->mine_own = (unsigned long long *)broken_cell(stretches, sizeof(unsigned long long));
-    cells->answer_own = (unsigned long long *)broken_cell(stretches, sizeof(unsigned long long));
-    cells->answer_by_type = (unsigned long long *)broken_cell(columns, sizeof(unsigned long long));
-    cells->moved = (int *)broken_cell(rows, sizeof(int));
-    cells->paired = (int *)broken_cell(columns, sizeof(int));
-    cells->folding = (int *)broken_cell(rows, sizeof(int));
-    return (cells->common != NULL) && (cells->mine_only != NULL) && (cells->answer_only != NULL) &&
-           (cells->mine_stretch != NULL) && (cells->answer_stretch != NULL) && (cells->mine_own != NULL) &&
-           (cells->answer_own != NULL) && (cells->answer_by_type != NULL) && (cells->moved != NULL) &&
-           (cells->paired != NULL) && (cells->folding != NULL);
+    cells->common = (unsigned int *)broken_cell((rows + 1ULL) * (columns + 1ULL), EMBED_SIZEOF(unsigned int));
+    cells->mine_only = (unsigned long long *)broken_cell(rows, EMBED_SIZEOF(unsigned long long));
+    cells->answer_only = (unsigned long long *)broken_cell(columns, EMBED_SIZEOF(unsigned long long));
+    cells->mine_stretch = (unsigned long long *)broken_cell(rows, EMBED_SIZEOF(unsigned long long));
+    cells->answer_stretch = (unsigned long long *)broken_cell(columns, EMBED_SIZEOF(unsigned long long));
+    cells->mine_own = (unsigned long long *)broken_cell(stretches, EMBED_SIZEOF(unsigned long long));
+    cells->answer_own = (unsigned long long *)broken_cell(stretches, EMBED_SIZEOF(unsigned long long));
+    cells->answer_by_type = (unsigned long long *)broken_cell(columns, EMBED_SIZEOF(unsigned long long));
+    cells->moved = (int *)broken_cell(rows, EMBED_SIZEOF(int));
+    cells->paired = (int *)broken_cell(columns, EMBED_SIZEOF(int));
+    cells->folding = (int *)broken_cell(rows, EMBED_SIZEOF(int));
+    return (cells->common != EMBED_NULL) && (cells->mine_only != EMBED_NULL) && (cells->answer_only != EMBED_NULL) &&
+           (cells->mine_stretch != EMBED_NULL) && (cells->answer_stretch != EMBED_NULL) &&
+           (cells->mine_own != EMBED_NULL) && (cells->answer_own != EMBED_NULL) &&
+           (cells->answer_by_type != EMBED_NULL) && (cells->moved != EMBED_NULL) && (cells->paired != EMBED_NULL) &&
+           (cells->folding != EMBED_NULL);
 }
 
 // One question of ours read against the answer onto `file`, each step a fold takes away onto `steps`, a PlatformArray
@@ -112,7 +113,7 @@ static int question_broken(const Question *mine, const Question *answer, const I
     const unsigned long long columns = answer->links;
     const unsigned long long width = columns + 1ULL;
     BrokenCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     if (!broken_cells_taken(&cells, rows, columns))
     {
         broken_cells_ended(&cells);
@@ -254,7 +255,7 @@ static int question_broken(const Question *mine, const Question *answer, const I
         platform_text_reset(&names);
         forms_writing(forms, link->type.text, &names);
         const char *const written = platform_text_bytes(&names);
-        const char *const name_text = (written != NULL) ? written : "";
+        const char *const name_text = (written != EMBED_NULL) ? written : "";
         const int is_folding = cells.folding[row];
         mmgr_line_put(line, cells.moved[row] ? "moved" : "ours");
         mmgr_line_put(line, " ");
@@ -277,7 +278,7 @@ static int question_broken(const Question *mine, const Question *answer, const I
         while (identity_word_next(split, &word_at, &name))
         {
             FoldStep step;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &step, .bytes = sizeof(step), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &step, .bytes = EMBED_SIZEOF(step), .val = 0);
             (void)IDENTITY_SET(step.form, name.text, name.length);
             step.question = mine->number;
             (void)platform_array_appended(steps, &step);
@@ -311,7 +312,7 @@ static void forms_folded(PlatformArray *steps, PlatformArray *folded)
     for (unsigned long long at = 0ULL; at < steps->count;)
     {
         FormFolded form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = EMBED_SIZEOF(form), .val = 0);
         form.form = step[at].form;
         unsigned long long end = at;
         while ((end < steps->count) && identity_same(step[end].form.text, step[at].form.text))
@@ -355,7 +356,7 @@ int identity_broken(const char *listing, const char *manifest, const char *folde
         return 1;
     }
     IdentityForms forms;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &forms, .bytes = sizeof(forms), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &forms, .bytes = EMBED_SIZEOF(forms), .val = 0);
     if (!forms_read(count, files, &forms))
     {
         forms_ended(&forms);
@@ -365,9 +366,9 @@ int identity_broken(const char *listing, const char *manifest, const char *folde
     RunWritten file;
     run_written_begun(&file, identity_path_joined(folder, "/broken.txt").text, 0);
     PlatformArray steps;
-    platform_array_begun(&steps, sizeof(FoldStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&steps, EMBED_SIZEOF(FoldStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BrokenCounts counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = EMBED_SIZEOF(counts), .val = 0);
     int whole = 1;
     // ours file by file, each file's chains in the order it writes them
     for (unsigned long long path_at = 0ULL; whole && (path_at < ours_count); path_at += 1ULL)
@@ -396,7 +397,8 @@ int identity_broken(const char *listing, const char *manifest, const char *folde
     questions_ended(&questions);
     VerbaLinea *const line = &file.text.line;
     PlatformArray folded_forms;
-    platform_array_begun(&folded_forms, sizeof(FormFolded), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&folded_forms, EMBED_SIZEOF(FormFolded), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     forms_folded(&steps, &folded_forms);
     platform_array_ended(&steps);
     const unsigned long long folded = folded_forms.count;

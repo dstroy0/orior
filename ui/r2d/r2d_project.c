@@ -80,17 +80,17 @@ static void project_entry_each(const EachNameIsFolderCfg *args)
     if ((length >= R2D_PROJECT_NAME) ||
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = ".git", .cap = R2D_PROJECT_NAME) ||
         EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = args->name, .cap = R2D_PROJECT_NAME, .other = R2D_TEXT_BESIDE,
-                   .other_cap = sizeof(R2D_TEXT_BESIDE), .other_len = sizeof(R2D_TEXT_BESIDE) - 1u))
+                   .other_cap = EMBED_SIZEOF(R2D_TEXT_BESIDE), .other_len = EMBED_SIZEOF(R2D_TEXT_BESIDE) - 1u))
     {
         return;
     }
-    if ((listing->entry != NULL) && (listing->count < listing->capacity))
+    if ((listing->entry != EMBED_NULL) && (listing->count < listing->capacity))
     {
         ProjectEntry *const entry = &listing->entry[listing->count];
         (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->name, .src = args->name, .bytes = length + 1ULL);
         entry->dir = args->is_folder;
     }
-    listing->count += ((listing->entry == NULL) || (listing->count < listing->capacity)) ? 1u : 0u;
+    listing->count += ((listing->entry == EMBED_NULL) || (listing->count < listing->capacity)) ? 1u : 0u;
 }
 
 // each entry of the folder at `path` from the top folder given to `listing`
@@ -99,7 +99,7 @@ static void project_folder_each(const char *path, ProjectListing *listing)
     char full[PATH_MAX_LEN];
     if (path[0] == '\0')
     {
-        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = full, .src = s_root, .cap = sizeof(full));
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = full, .src = s_root, .cap = EMBED_SIZEOF(full));
     }
     else if (!project_path_put(s_root, path, full))
     {
@@ -113,7 +113,7 @@ static void project_folder_each(const char *path, ProjectListing *listing)
 // the count of the entries of the folder at `path`
 static unsigned int project_folder_count(const char *path)
 {
-    ProjectListing listing = {NULL, 0u, 0u};
+    ProjectListing listing = {EMBED_NULL, 0u, 0u};
     project_folder_each(path, &listing);
     return listing.count;
 }
@@ -141,17 +141,17 @@ static void project_folder_put(const ProjectFolder *args)
     const unsigned int count = project_folder_count(args->path);
     // the entries and the space of the sort last for this call alone
     ProjectEntry *const entry =
-        (count != 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * 2ULL * sizeof(*entry), g_r2d_owner)
-            : NULL;
-    if (entry == NULL)
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * 2ULL * EMBED_SIZEOF(*entry),
+                                                              g_r2d_owner)
+                      : EMBED_NULL;
+    if (entry == EMBED_NULL)
     {
         return;
     }
     ProjectListing listing = {entry, 0u, count};
     project_folder_each(args->path, &listing);
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entry, .scratch = entry + count, .count = listing.count,
-                     .bytes = sizeof(*entry), .order = project_entry_order);
+                     .bytes = EMBED_SIZEOF(*entry), .order = project_entry_order);
     for (unsigned int at = 0u; (at < listing.count) && (s_count < s_capacity); at += 1u)
     {
         R2dProjectRow row = {.depth = args->depth, .dir = entry[at].dir};
@@ -166,7 +166,7 @@ static void project_folder_put(const ProjectFolder *args)
                 : (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = PATH_MAX_LEN) + 1u;
         row.open = row.dir && (project_open_at(row.path) < s_open_count);
         (void)EMBED_CALL(g_platform_guard->movable_buf_write, CarcerMovableCfg, .cell = s_rows,
-                         .offset = (embed_word)s_count * sizeof(row), .src = &row, .bytes = sizeof(row));
+                         .offset = (embed_word)s_count * EMBED_SIZEOF(row), .src = &row, .bytes = EMBED_SIZEOF(row));
         s_count += 1u;
         if (row.open)
         {
@@ -179,11 +179,11 @@ static void project_folder_put(const ProjectFolder *args)
 // the cell of the rows given back
 static void project_rows_release(void)
 {
-    if (s_rows != NULL)
+    if (s_rows != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_rows, g_r2d_owner);
     }
-    s_rows = NULL;
+    s_rows = EMBED_NULL;
     s_capacity = 0u;
     s_count = 0u;
 }
@@ -206,8 +206,8 @@ static void project_listed(void)
     {
         return;
     }
-    s_rows = g_platform_guard->movable_buf_alloc((unsigned long long)count * sizeof(R2dProjectRow), g_r2d_owner);
-    if (s_rows == NULL)
+    s_rows = g_platform_guard->movable_buf_alloc((unsigned long long)count * EMBED_SIZEOF(R2dProjectRow), g_r2d_owner);
+    if (s_rows == EMBED_NULL)
     {
         // the next read tries again
         s_stale = 1;
@@ -222,7 +222,7 @@ void r2d_project_begun(const R2dProjectCfg *args)
     project_rows_release();
     s_open_count = 0u;
     s_stale = 1;
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_root, .src = args->root, .cap = sizeof(s_root));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_root, .src = args->root, .cap = EMBED_SIZEOF(s_root));
 }
 
 unsigned int r2d_project_rows(const R2dProjectCfg *args)
@@ -240,8 +240,8 @@ int r2d_project_row(const R2dProjectCfg *args)
         return 0;
     }
     return EMBED_CALL(g_platform_guard->movable_buf_read, CarcerMovableCfg, .cell = s_rows,
-                      .offset = (embed_word)args->at * sizeof(*args->row_out), .dst = args->row_out,
-                      .bytes = sizeof(*args->row_out)) != 0;
+                      .offset = (embed_word)args->at * EMBED_SIZEOF(*args->row_out), .dst = args->row_out,
+                      .bytes = EMBED_SIZEOF(*args->row_out)) != 0;
 }
 
 int r2d_project_opened(const R2dProjectCfg *args)
@@ -257,7 +257,7 @@ int r2d_project_opened(const R2dProjectCfg *args)
         // the last open folder takes the place of the closed one
         s_open_count -= 1u;
         (void)EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s_open[at], .src = s_open[s_open_count],
-                         .bytes = sizeof(s_open[at]));
+                         .bytes = EMBED_SIZEOF(s_open[at]));
         s_stale = 1;
         return 1;
     }

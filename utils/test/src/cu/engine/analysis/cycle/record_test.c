@@ -45,7 +45,7 @@ static void host_check(HostResults *results, int passed, const char *what)
 static int host_run(HostResults *results, const HostProgram *program, int reuse, unsigned int *const *atoms,
                     const unsigned long long *bodies, const unsigned int *index, unsigned int **records)
 {
-    *records = NULL;
+    *records = EMBED_NULL;
     HostLoaded loaded;
     if (host_load(program, reuse, &loaded) == 0)
     {
@@ -67,10 +67,10 @@ static int host_run(HostResults *results, const HostProgram *program, int reuse,
     // The records last past this call, and program_main gives them back. No call below the caller holds that life:
     // the persistent tier
     unsigned int *const out =
-        (unsigned int *)platform_cell_cleared((embed_word)HOST_TEST_LANES * out_limbs, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)HOST_TEST_LANES * out_limbs, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     CycleRecordHostRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.layout = &loaded.layout;
     for (unsigned int member = 0u; member < program->members; member += 1u)
     {
@@ -81,7 +81,7 @@ static int host_run(HostResults *results, const HostProgram *program, int reuse,
     request.count = HOST_TEST_LANES;
     request.out = out;
     request.error = &loaded.error;
-    const long ran = (out != NULL) ? cycle_record_run_host(&request) : CYCLE_ERROR;
+    const long ran = (out != EMBED_NULL) ? cycle_record_run_host(&request) : CYCLE_ERROR;
     unsigned long long inputs = HOST_TEST_FNV_BASIS;
     for (unsigned int member = 0u; member < program->members; member += 1u)
     {
@@ -108,7 +108,7 @@ static int host_run(HostResults *results, const HostProgram *program, int reuse,
     }
     char what[160];
     {
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, program->name);
         mmgr_line_put(&buffer_line, reuse ? " (registers reused)" : "");
         mmgr_line_put(&buffer_line, " runs its ");
@@ -127,21 +127,22 @@ static void host_error(HostResults *results, const HostProgram *program, const u
 {
     HostLoaded loaded;
     int ok = host_load(program, 0, &loaded);
-    unsigned int *const out = ok ? (unsigned int *)platform_cell_cleared(
-                                       (embed_word)HOST_TEST_LANES * loaded.layout.out_limbs, sizeof(unsigned int),
-                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                 : NULL;
+    unsigned int *const out =
+        ok ? (unsigned int *)platform_cell_cleared((embed_word)HOST_TEST_LANES * loaded.layout.out_limbs,
+                                                   EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+           : EMBED_NULL;
     if (ok)
     {
         CycleRecordHostRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.layout = &loaded.layout;
         request.in[0] = atoms;
         request.bodies[0] = HOST_TEST_LANES;
         request.count = HOST_TEST_LANES;
         request.out = out;
         request.error = &loaded.error;
-        ok = (out != NULL) && (cycle_record_run_host(&request) == CYCLE_ERROR) &&
+        ok = (out != EMBED_NULL) && (cycle_record_run_host(&request) == CYCLE_ERROR) &&
              (loaded.error.type == ENGINE_ERROR_REQUEST) && (loaded.error.module == ENGINE_MODULE_CYCLE);
         host_free(&loaded);
     }
@@ -165,18 +166,18 @@ int program_main(int argc, char **argv)
     }
     HostProgram program;
     const unsigned long long one_body[1] = {HOST_TEST_LANES};
-    unsigned int *records = NULL;
+    unsigned int *records = EMBED_NULL;
 
     host_arithmetic(&program);
-    unsigned int *atoms[2] = {host_atoms(program.in_limbs[0], HOST_TEST_LANES), NULL};
-    int ran = host_run(&results, &program, 0, atoms, one_body, NULL, &records);
-    unsigned int *reused = NULL;
-    const int reran = host_run(&results, &program, 1, atoms, one_body, NULL, &reused);
+    unsigned int *atoms[2] = {host_atoms(program.in_limbs[0], HOST_TEST_LANES), EMBED_NULL};
+    int ran = host_run(&results, &program, 0, atoms, one_body, EMBED_NULL, &records);
+    unsigned int *reused = EMBED_NULL;
+    const int reran = host_run(&results, &program, 1, atoms, one_body, EMBED_NULL, &reused);
     // both layouts write the same record width, the outputs being the same steps
     host_check(&results,
                ran && reran &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = records, .other = reused,
-                               .bytes = (embed_word)HOST_TEST_LANES * sizeof(unsigned int)) == 0),
+                               .bytes = (embed_word)HOST_TEST_LANES * EMBED_SIZEOF(unsigned int)) == 0),
                "the reused registers write the records the unreused ones do");
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(reused, platform_place_g_program_owner);
@@ -184,7 +185,7 @@ int program_main(int argc, char **argv)
 
     host_division(&program);
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_LANES);
-    ran = host_run(&results, &program, 0, atoms, one_body, NULL, &records);
+    ran = host_run(&results, &program, 0, atoms, one_body, EMBED_NULL, &records);
     platform_cell_released(records, platform_place_g_program_owner);
     // the divisor taken bare errors once a lane's is zero. The numerator divided exactly by the divisor plus one
     // errors once a lane's does not divide
@@ -199,17 +200,17 @@ int program_main(int argc, char **argv)
 
     host_bitwise(&program);
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_LANES);
-    ran = host_run(&results, &program, 0, atoms, one_body, NULL, &records);
+    ran = host_run(&results, &program, 0, atoms, one_body, EMBED_NULL, &records);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(atoms[0], platform_place_g_program_owner);
 
     unsigned int *const wide = (unsigned int *)platform_cell_taken(
-        512u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        512u * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const narrow = (unsigned int *)platform_cell_taken(
-        4096u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        4096u * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host_tables(&program, wide, narrow);
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_LANES);
-    ran = host_run(&results, &program, 0, atoms, one_body, NULL, &records);
+    ran = host_run(&results, &program, 0, atoms, one_body, EMBED_NULL, &records);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(atoms[0], platform_place_g_program_owner);
     platform_cell_released(wide, platform_place_g_program_owner);
@@ -220,19 +221,19 @@ int program_main(int argc, char **argv)
     atoms[1] = host_atoms(program.in_limbs[1], HOST_TEST_SECOND_BODIES);
     const unsigned long long bodies[2] = {HOST_TEST_FIRST_BODIES, HOST_TEST_SECOND_BODIES};
     unsigned int *const index =
-        (unsigned int *)platform_cell_taken((embed_word)HOST_TEST_LANES * 2u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)HOST_TEST_LANES * 2u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned int lane = 0u; (index != NULL) && (lane < HOST_TEST_LANES); lane += 1u)
+    for (unsigned int lane = 0u; (index != EMBED_NULL) && (lane < HOST_TEST_LANES); lane += 1u)
     {
         index[2u * lane] = host_random() % HOST_TEST_FIRST_BODIES;
         index[(2u * lane) + 1u] = host_random() % HOST_TEST_SECOND_BODIES;
     }
-    ran = (index != NULL) && host_run(&results, &program, 0, atoms, bodies, index, &records);
+    ran = (index != EMBED_NULL) && host_run(&results, &program, 0, atoms, bodies, index, &records);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  index ");
         mmgr_line_hex(output_line,
-                      (index != NULL) ? host_digest(index, (unsigned long long)HOST_TEST_LANES * 2u) : 0ULL, 16u);
+                      (index != EMBED_NULL) ? host_digest(index, (unsigned long long)HOST_TEST_LANES * 2u) : 0ULL, 16u);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -263,9 +264,9 @@ int program_main(int argc, char **argv)
     }
     host_check(&results, (doubled_bits >= 65u) && (tripled_bits >= 66u),
                "a sum past the linear forms' limit takes the bits its value needs");
-    atoms[0] = (unsigned int *)platform_cell_cleared(HOST_TEST_LANES, sizeof(unsigned int),
+    atoms[0] = (unsigned int *)platform_cell_cleared(HOST_TEST_LANES, EMBED_SIZEOF(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ran = (atoms[0] != NULL) && host_run(&results, &program, 0, atoms, one_body, NULL, &records);
+    ran = (atoms[0] != EMBED_NULL) && host_run(&results, &program, 0, atoms, one_body, EMBED_NULL, &records);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(atoms[0], platform_place_g_program_owner);
 

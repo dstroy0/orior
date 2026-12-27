@@ -52,7 +52,7 @@ static EmbedTurnstiles s_grammars_turnstiles;
 // the serial of the last names table's build, 0 before the first. Each build takes the next by one fetch-add
 static embed_atomic_u32 s_name_serial;
 
-// the table of the stored grammars as the word holds it now, NULL before the first store. The caller is in a pass
+// the table of the stored grammars as the word holds it now, EMBED_NULL before the first store. The caller is in a pass
 static const CarcerMovableEntry *cli_grammars_table(void)
 {
     // the atomic word holds the integer of the token's address
@@ -60,21 +60,22 @@ static const CarcerMovableEntry *cli_grammars_table(void)
                                                               .word = &s_grammars);
 }
 
-// the entry at `at` of `table` read into `entry_out`, an empty entry where `table` is NULL
+// the entry at `at` of `table` read into `entry_out`, an empty entry where `table` is EMBED_NULL
 static void cli_grammars_entry_read(const CarcerMovableEntry *table, unsigned int at, CliGrammarEntry *entry_out)
 {
-    memor.set(&(MemoriaCfg){.dst = entry_out, .val = 0, .bytes = sizeof(*entry_out)});
-    if (table != NULL)
+    memor.set(&(MemoriaCfg){.dst = entry_out, .val = 0, .bytes = EMBED_SIZEOF(*entry_out)});
+    if (table != EMBED_NULL)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = table,
-                                                                     .offset = (embed_word)at * sizeof(*entry_out),
-                                                                     .dst = entry_out,
-                                                                     .bytes = sizeof(*entry_out)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = table,
+                                .offset = (embed_word)at * EMBED_SIZEOF(*entry_out),
+                                .dst = entry_out,
+                                .bytes = EMBED_SIZEOF(*entry_out)});
     }
 }
 
 // The names that a grammar's tokens take, as the call counts and lays them out. They are how many and their bytes so
-// far, and the table that holds them, NULL in the count. Last, the offset in it where the names' bytes start
+// far, and the table that holds them, EMBED_NULL in the count. Last, the offset in it where the names' bytes start
 typedef struct
 {
     unsigned int count;
@@ -119,7 +120,7 @@ typedef struct
     unsigned int depth;
 } HighlightStoreCtx;
 // a stored grammar's cell copied into a temporary cell, with its parts set out over the copy into `grammar`. The copy,
-// for the caller to give back. NULL where the call could not take it, or could not read the cell
+// for the caller to give back. EMBED_NULL where the call could not take it, or could not read the cell
 static unsigned char *cli_grammar_copied(const HighlightStoreCtx *args);
 
 // a part's bytes rounded up to a whole word
@@ -131,7 +132,7 @@ EMBED_INLINE unsigned long long cli_words_get(const HighlightStoreCtx *args)
 // the place `at` bytes into a region, none where the region is none and the call only counts its size
 EMBED_INLINE void *cli_position(const HighlightStoreCtx *args)
 {
-    return (args->region != NULL) ? (void *)(args->region + args->at) : NULL;
+    return (args->region != EMBED_NULL) ? (void *)(args->region + args->at) : EMBED_NULL;
 }
 
 // each part of a grammar arranged at `region` by its counts, in order, each on a word: the bytes they take
@@ -139,37 +140,41 @@ EMBED_INLINE unsigned long long cli_layout(const HighlightStoreCtx *args)
 {
     unsigned long long at = 0ULL;
     args->grammar->node = (RegexpNode *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->nodes * sizeof(RegexpNode));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->nodes * EMBED_SIZEOF(RegexpNode));
     args->grammar->item = (RegexpItem *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->items * sizeof(RegexpItem));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->items * EMBED_SIZEOF(RegexpItem));
     args->grammar->part = (unsigned int *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->parts * sizeof(unsigned int));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->parts * EMBED_SIZEOF(unsigned int));
     args->grammar->part_first =
         (RegexpFirst *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->parts * sizeof(RegexpFirst));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->parts * EMBED_SIZEOF(RegexpFirst));
     args->grammar->rule =
         (CliHighlightRule *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->rules * sizeof(CliHighlightRule));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->rules * EMBED_SIZEOF(CliHighlightRule));
     args->grammar->token =
         (CliHighlightToken *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->tokens * sizeof(CliHighlightToken));
+    at +=
+        EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->tokens * EMBED_SIZEOF(CliHighlightToken));
     args->grammar->cases =
         (CliHighlightCase *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->case_count * sizeof(CliHighlightCase));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx,
+                     .bytes = args->grammar->case_count * EMBED_SIZEOF(CliHighlightCase));
     args->grammar->list_entries =
         (unsigned int *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->listing_count * sizeof(unsigned int));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx,
+                     .bytes = args->grammar->listing_count * EMBED_SIZEOF(unsigned int));
     args->grammar->state =
         (CliHighlightList *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->states * sizeof(CliHighlightList));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->states * EMBED_SIZEOF(CliHighlightList));
     args->grammar->word_text =
         (unsigned int *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->word_count * sizeof(unsigned int));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->word_count * EMBED_SIZEOF(unsigned int));
     args->grammar->words =
         (CliHighlightList *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->word_lists * sizeof(CliHighlightList));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx,
+                     .bytes = args->grammar->word_lists * EMBED_SIZEOF(CliHighlightList));
     args->grammar->name = (unsigned int *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
-    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->names * sizeof(unsigned int));
+    at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->names * EMBED_SIZEOF(unsigned int));
     args->grammar->text = (char *)EMBED_CALL(cli_position, HighlightStoreCtx, .region = args->region, .at = at);
     at += EMBED_CALL(cli_words_get, HighlightStoreCtx, .bytes = args->grammar->text_size);
     return at;
@@ -181,31 +186,35 @@ EMBED_INLINE void cli_copy(const HighlightStoreCtx *args)
     CliGrammar *copy = args->copy;
     *copy = *args->read;
     EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = copy, .region = args->region);
-    memor.cpy(
-        &(MemoriaCfg){.dst = copy->node, .src = args->read->node, .bytes = args->read->nodes * sizeof(RegexpNode)});
-    memor.cpy(
-        &(MemoriaCfg){.dst = copy->item, .src = args->read->item, .bytes = args->read->items * sizeof(RegexpItem)});
-    memor.cpy(
-        &(MemoriaCfg){.dst = copy->part, .src = args->read->part, .bytes = args->read->parts * sizeof(unsigned int)});
     memor.cpy(&(MemoriaCfg){
-        .dst = copy->part_first, .src = args->read->part_first, .bytes = args->read->parts * sizeof(RegexpFirst)});
+        .dst = copy->node, .src = args->read->node, .bytes = args->read->nodes * EMBED_SIZEOF(RegexpNode)});
     memor.cpy(&(MemoriaCfg){
-        .dst = copy->rule, .src = args->read->rule, .bytes = args->read->rules * sizeof(CliHighlightRule)});
+        .dst = copy->item, .src = args->read->item, .bytes = args->read->items * EMBED_SIZEOF(RegexpItem)});
     memor.cpy(&(MemoriaCfg){
-        .dst = copy->token, .src = args->read->token, .bytes = args->read->tokens * sizeof(CliHighlightToken)});
+        .dst = copy->part, .src = args->read->part, .bytes = args->read->parts * EMBED_SIZEOF(unsigned int)});
+    memor.cpy(&(MemoriaCfg){.dst = copy->part_first,
+                            .src = args->read->part_first,
+                            .bytes = args->read->parts * EMBED_SIZEOF(RegexpFirst)});
     memor.cpy(&(MemoriaCfg){
-        .dst = copy->cases, .src = args->read->cases, .bytes = args->read->case_count * sizeof(CliHighlightCase)});
+        .dst = copy->rule, .src = args->read->rule, .bytes = args->read->rules * EMBED_SIZEOF(CliHighlightRule)});
+    memor.cpy(&(MemoriaCfg){
+        .dst = copy->token, .src = args->read->token, .bytes = args->read->tokens * EMBED_SIZEOF(CliHighlightToken)});
+    memor.cpy(&(MemoriaCfg){.dst = copy->cases,
+                            .src = args->read->cases,
+                            .bytes = args->read->case_count * EMBED_SIZEOF(CliHighlightCase)});
     memor.cpy(&(MemoriaCfg){.dst = copy->list_entries,
                             .src = args->read->list_entries,
-                            .bytes = args->read->listing_count * sizeof(unsigned int)});
+                            .bytes = args->read->listing_count * EMBED_SIZEOF(unsigned int)});
     memor.cpy(&(MemoriaCfg){
-        .dst = copy->state, .src = args->read->state, .bytes = args->read->states * sizeof(CliHighlightList)});
+        .dst = copy->state, .src = args->read->state, .bytes = args->read->states * EMBED_SIZEOF(CliHighlightList)});
+    memor.cpy(&(MemoriaCfg){.dst = copy->word_text,
+                            .src = args->read->word_text,
+                            .bytes = args->read->word_count * EMBED_SIZEOF(unsigned int)});
+    memor.cpy(&(MemoriaCfg){.dst = copy->words,
+                            .src = args->read->words,
+                            .bytes = args->read->word_lists * EMBED_SIZEOF(CliHighlightList)});
     memor.cpy(&(MemoriaCfg){
-        .dst = copy->word_text, .src = args->read->word_text, .bytes = args->read->word_count * sizeof(unsigned int)});
-    memor.cpy(&(MemoriaCfg){
-        .dst = copy->words, .src = args->read->words, .bytes = args->read->word_lists * sizeof(CliHighlightList)});
-    memor.cpy(
-        &(MemoriaCfg){.dst = copy->name, .src = args->read->name, .bytes = args->read->names * sizeof(unsigned int)});
+        .dst = copy->name, .src = args->read->name, .bytes = args->read->names * EMBED_SIZEOF(unsigned int)});
     memor.cpy(&(MemoriaCfg){.dst = copy->text, .src = args->read->text, .bytes = args->read->text_size});
 }
 
@@ -213,7 +222,7 @@ EMBED_INLINE void cli_copy(const HighlightStoreCtx *args)
 EMBED_INLINE void cli_grammar_name_lay(const HighlightStoreCtx *args)
 {
     char suffix[16];
-    VerbaLinea line = {suffix, sizeof(suffix), 0ULL};
+    VerbaLinea line = {suffix, EMBED_SIZEOF(suffix), 0ULL};
     if (args->deep)
     {
         mmgr_line_ch(&line, '.');
@@ -221,7 +230,7 @@ EMBED_INLINE void cli_grammar_name_lay(const HighlightStoreCtx *args)
     }
     const unsigned long long suffix_size = mmgr_line_finish(&line);
     CliGrammarNamesLaid *const laid = args->laid;
-    if (laid->table != NULL)
+    if (laid->table != EMBED_NULL)
     {
         const unsigned long long place = laid->text_at + laid->bytes;
         memor.cpy(&(MemoriaCfg){.dst = laid->table + place, .src = args->text, .bytes = args->size});
@@ -229,9 +238,9 @@ EMBED_INLINE void cli_grammar_name_lay(const HighlightStoreCtx *args)
         laid->table[place + args->size + suffix_size] = 0u;
         // the names' bytes are inside the table, whose size an unsigned int counts
         const unsigned int offset = (unsigned int)place;
-        memor.cpy(&(MemoriaCfg){.dst = laid->table + ((unsigned long long)laid->count * sizeof(offset)),
+        memor.cpy(&(MemoriaCfg){.dst = laid->table + ((unsigned long long)laid->count * EMBED_SIZEOF(offset)),
                                 .src = &offset,
-                                .bytes = sizeof(offset)});
+                                .bytes = EMBED_SIZEOF(offset)});
     }
     laid->bytes += args->size + suffix_size + 1ULL;
     laid->count += 1u;
@@ -274,14 +283,14 @@ EMBED_INLINE void cli_grammar_names_lay(const HighlightStoreCtx *args)
 // where the cellblock cannot meet it
 EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
 {
-    CliGrammarNamesLaid counted = {0u, 0ULL, NULL, 0ULL};
+    CliGrammarNamesLaid counted = {0u, 0ULL, EMBED_NULL, 0ULL};
     EMBED_CALL(cli_grammar_names_lay, HighlightStoreCtx, .read = args->read, .laid = &counted);
-    const unsigned long long text_at = (unsigned long long)counted.count * sizeof(unsigned int);
+    const unsigned long long text_at = (unsigned long long)counted.count * EMBED_SIZEOF(unsigned int);
     const unsigned long long bytes = text_at + counted.bytes;
     unsigned char *const table = g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
     const CarcerMovableEntry *const cell =
-        (table != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_grammars_owner) : NULL;
-    if (cell != NULL)
+        (table != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_grammars_owner) : EMBED_NULL;
+    if (cell != EMBED_NULL)
     {
         CliGrammarNamesLaid laid = {0u, 0ULL, table, text_at};
         EMBED_CALL(cli_grammar_names_lay, HighlightStoreCtx, .read = args->read, .laid = &laid);
@@ -293,7 +302,7 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
                                        1u;
     }
     g_platform_guard->buf_release(table, g_grammars_owner);
-    return cell != NULL;
+    return cell != EMBED_NULL;
 }
 
 // The grammar `grammar` put into the published table, in the place of one under its key or in a free place. One pass
@@ -305,10 +314,10 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
 // cannot meet it
 static int cli_grammar_published(const CliGrammarEntry *grammar)
 {
-    const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * sizeof(CliGrammarEntry);
+    const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * EMBED_SIZEOF(CliGrammarEntry);
     // Explicit cast reads the temporary cell as the entries of the table that the store makes
     CliGrammarEntry *const entries = (CliGrammarEntry *)g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
-    if (entries == NULL)
+    if (entries == EMBED_NULL)
     {
         return 0;
     }
@@ -320,7 +329,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
                                               (embed_atomic_uptr_value)(embed_word)&published);
         const CarcerMovableEntry *const old = cli_grammars_table();
-        if (old != NULL)
+        if (old != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = old, .dst = entries, .bytes = bytes});
         }
@@ -342,13 +351,13 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         const unsigned int to = (entry_at != CLI_GRAMMARS_MAX) ? entry_at : free_at;
         full = to == CLI_GRAMMARS_MAX;
         const CliGrammarEntry replaced = full ? (CliGrammarEntry){0} : entries[to];
-        const CarcerMovableEntry *table = NULL;
+        const CarcerMovableEntry *table = EMBED_NULL;
         if (!full)
         {
             entries[to] = *grammar;
             table = g_platform_guard->movable_buf_alloc(bytes, g_grammars_owner);
-            full = (table == NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                                          .cell = table, .offset = 0ULL, .src = entries, .bytes = bytes});
+            full = (table == EMBED_NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                                                .cell = table, .offset = 0ULL, .src = entries, .bytes = bytes});
         }
         // the atomic word holds the integer of the token's address
         embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
@@ -388,7 +397,8 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
         return 0;
     }
     CliGrammar positioned = read;
-    const unsigned long long size = EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = &positioned, .region = NULL);
+    const unsigned long long size =
+        EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = &positioned, .region = EMBED_NULL);
     if (cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}) >= NAME_MAX_LEN)
     {
         mmgr_line_put(err_msg, command_line_message("highlight-store.grammar-s-key-longer"));
@@ -397,15 +407,15 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     // the parts arranged in a temporary cell, then written whole into a movable cell sized to them
     unsigned char *const arranged = g_platform_guard->temporary_buf_alloc(size, g_grammars_owner);
     const CarcerMovableEntry *const region =
-        (arranged != NULL) ? g_platform_guard->movable_buf_alloc(size, g_grammars_owner) : NULL;
-    if (region == NULL)
+        (arranged != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(size, g_grammars_owner) : EMBED_NULL;
+    if (region == EMBED_NULL)
     {
         g_platform_guard->buf_release(arranged, g_grammars_owner);
         mmgr_line_put(err_msg, command_line_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     CliGrammarEntry grammar;
-    memor.set(&(MemoriaCfg){.dst = &grammar, .val = 0, .bytes = sizeof(grammar)});
+    memor.set(&(MemoriaCfg){.dst = &grammar, .val = 0, .bytes = EMBED_SIZEOF(grammar)});
     memor.cpy(&(MemoriaCfg){.dst = grammar.key,
                             .src = args->key,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}) + 1u});
@@ -437,15 +447,15 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
 static unsigned char *cli_grammar_copied(const HighlightStoreCtx *args)
 {
     unsigned char *const copy = g_platform_guard->temporary_buf_alloc(args->listed->size, g_grammars_owner);
-    if (copy == NULL)
+    if (copy == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (!g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->listed->region, .dst = copy, .bytes = args->listed->size}))
     {
         g_platform_guard->buf_release(copy, g_grammars_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     *args->grammar = args->listed->grammar;
     (void)EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = args->grammar, .region = copy);
@@ -475,41 +485,41 @@ EMBED_INLINE unsigned long long cli_grammar_parts(const HighlightStoreCtx *args)
 {
     unsigned long long at = 0ULL;
     args->work_state->node = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                        .bytes = args->work_state->nodes_max * sizeof(RegexpNode));
+                                        .bytes = args->work_state->nodes_max * EMBED_SIZEOF(RegexpNode));
     args->work_state->item = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                        .bytes = args->work_state->items_max * sizeof(RegexpItem));
+                                        .bytes = args->work_state->items_max * EMBED_SIZEOF(RegexpItem));
     args->work_state->part = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                        .bytes = args->work_state->parts_max * sizeof(unsigned int));
+                                        .bytes = args->work_state->parts_max * EMBED_SIZEOF(unsigned int));
     args->work_state->part_first =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = args->work_state->parts_max * sizeof(RegexpFirst));
+                   .bytes = args->work_state->parts_max * EMBED_SIZEOF(RegexpFirst));
     args->work_state->rule = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                        .bytes = args->work_state->rules_max * sizeof(CliHighlightRule));
+                                        .bytes = args->work_state->rules_max * EMBED_SIZEOF(CliHighlightRule));
     args->work_state->token = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                         .bytes = args->work_state->tokens_max * sizeof(CliHighlightToken));
+                                         .bytes = args->work_state->tokens_max * EMBED_SIZEOF(CliHighlightToken));
     args->work_state->cases = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                         .bytes = args->work_state->tokens_max * sizeof(CliHighlightCase));
+                                         .bytes = args->work_state->tokens_max * EMBED_SIZEOF(CliHighlightCase));
     args->work_state->list_entries =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = args->work_state->listing_max * sizeof(unsigned int));
+                   .bytes = args->work_state->listing_max * EMBED_SIZEOF(unsigned int));
     args->work_state->state = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                         .bytes = args->work_state->states_max * sizeof(CliHighlightList));
+                                         .bytes = args->work_state->states_max * EMBED_SIZEOF(CliHighlightList));
     args->work_state->word_text =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = args->work_state->words_max * sizeof(unsigned int));
+                   .bytes = args->work_state->words_max * EMBED_SIZEOF(unsigned int));
     args->work_state->words = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                         .bytes = args->work_state->word_lists_max * sizeof(CliHighlightList));
+                                         .bytes = args->work_state->word_lists_max * EMBED_SIZEOF(CliHighlightList));
     args->work_state->name = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                        .bytes = args->work_state->names_max * sizeof(unsigned int));
+                                        .bytes = args->work_state->names_max * EMBED_SIZEOF(unsigned int));
     args->work_state->text = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
                                         .bytes = args->work_state->text_max);
     args->work_state->own = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                                       .bytes = args->work_state->own_max * sizeof(unsigned int));
+                                       .bytes = args->work_state->own_max * EMBED_SIZEOF(unsigned int));
     args->work_state->own_state =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = args->work_state->states_max * sizeof(CliHighlightList));
+                   .bytes = args->work_state->states_max * EMBED_SIZEOF(CliHighlightList));
     args->work_state->pattern = EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell,
-                                           .at_pointer = &at, .bytes = sizeof(RegexpWorkState));
+                                           .at_pointer = &at, .bytes = EMBED_SIZEOF(RegexpWorkState));
     return at;
 }
 
@@ -524,7 +534,7 @@ EMBED_INLINE unsigned long long cli_grammar_parts(const HighlightStoreCtx *args)
 // - the listed rules, which a state's includes repeat, at their limit.
 //
 // The work state is one cell. A first pass over its parts gives its size, and a second places them in it. The cell, for
-// the caller to give back, or NULL where the cellblock cannot meet it
+// the caller to give back, or EMBED_NULL where the cellblock cannot meet it
 EMBED_INLINE unsigned char *cli_grammar_capacity(const HighlightStoreCtx *args)
 {
     const unsigned long long nodes = args->json->nodes;
@@ -549,9 +559,9 @@ EMBED_INLINE unsigned char *cli_grammar_capacity(const HighlightStoreCtx *args)
     args->work_state->text_max =
         EMBED_CALL(cli_bound, HighlightStoreCtx, .bound = (4ULL * bytes) + nodes + 1ULL, .limit = CLI_GRAMMAR_TEXT);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        EMBED_CALL(cli_grammar_parts, HighlightStoreCtx, .work_state = args->work_state, .cell = NULL),
+        EMBED_CALL(cli_grammar_parts, HighlightStoreCtx, .work_state = args->work_state, .cell = EMBED_NULL),
         g_grammars_owner);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)EMBED_CALL(cli_grammar_parts, HighlightStoreCtx, .work_state = args->work_state, .cell = cell);
     }
@@ -565,18 +575,18 @@ EMBED_INLINE unsigned long long cli_coloring_parts(const HighlightStoreCtx *args
     unsigned long long at = 0ULL;
     args->highlight_work_state_pointer->characters =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = args->highlight_work_state_pointer->max * sizeof(unsigned int));
+                   .bytes = args->highlight_work_state_pointer->max * EMBED_SIZEOF(unsigned int));
     args->highlight_work_state_pointer->cols =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = (args->highlight_work_state_pointer->max + 1ULL) * sizeof(unsigned int));
+                   .bytes = (args->highlight_work_state_pointer->max + 1ULL) * EMBED_SIZEOF(unsigned int));
     // a run for each character, one past the colored part, and one for an empty line. Also a mark for each stacked
     // state, and one more
     args->highlight_work_state_pointer->run_col = EMBED_CALL(
         cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-        .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * sizeof(unsigned int));
+        .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * EMBED_SIZEOF(unsigned int));
     args->highlight_work_state_pointer->run_name = EMBED_CALL(
         cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-        .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * sizeof(unsigned int));
+        .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * EMBED_SIZEOF(unsigned int));
     args->highlight_work_state_pointer->stack =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
                    .bytes = (unsigned long long)CLI_HIGHLIGHT_STACK * NAME_MAX_LEN);
@@ -595,7 +605,7 @@ EMBED_INLINE unsigned long long cli_coloring_parts(const HighlightStoreCtx *args
 // the work state of a coloring of `count` lines, taken in one cell as the coloring begins. It is as wide as the longest
 // line's characters. A line's characters are no more than its bytes, nor than the limit of a line's read. A first pass
 // over its parts gives its size, and a second places them in it. The work state, with its cell into `*cell` for the
-// coloring to give back as it ends. NULL where the cellblock cannot meet it
+// coloring to give back as it ends. EMBED_NULL where the cellblock cannot meet it
 EMBED_INLINE CliHighlightWorkState *cli_coloring_capacity(const HighlightStoreCtx *args)
 {
     unsigned char **cell = args->cell_pointer;
@@ -613,11 +623,11 @@ EMBED_INLINE CliHighlightWorkState *cli_coloring_capacity(const HighlightStoreCt
         (args->highlight_work_state_pointer->count * CLI_HIGHLIGHT_ENDING) + 1ULL;
     *cell = g_platform_guard->temporary_buf_alloc(
         EMBED_CALL(cli_coloring_parts, HighlightStoreCtx,
-                   .highlight_work_state_pointer = args->highlight_work_state_pointer, .cell = NULL),
+                   .highlight_work_state_pointer = args->highlight_work_state_pointer, .cell = EMBED_NULL),
         g_grammars_owner);
-    if (*cell == NULL)
+    if (*cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     (void)EMBED_CALL(cli_coloring_parts, HighlightStoreCtx,
                      .highlight_work_state_pointer = args->highlight_work_state_pointer, .cell = *cell);
@@ -630,10 +640,10 @@ int cli_highlight_store(const CliHighlightKeyJsonCfg *args)
     unsigned char *const cell =
         EMBED_CALL(cli_grammar_capacity, HighlightStoreCtx, .work_state = &work_state, .json = args->json);
     const int stored =
-        (cell != NULL) && EMBED_CALL(cli_grammar_store, HighlightStoreCtx, .key = args->key, .json = args->json,
-                                     .def = args->def, .work_state = &work_state, .err_msg = args->err_msg);
+        (cell != EMBED_NULL) && EMBED_CALL(cli_grammar_store, HighlightStoreCtx, .key = args->key, .json = args->json,
+                                           .def = args->def, .work_state = &work_state, .err_msg = args->err_msg);
     g_platform_guard->buf_release(cell, g_grammars_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("highlight-store.no-capacity-read-grammar"));
     }
@@ -645,7 +655,7 @@ int cli_highlight_store(const CliHighlightKeyJsonCfg *args)
 EMBED_INLINE int cli_grammar_entry_get(const HighlightStoreCtx *args)
 {
     const CarcerMovableEntry *const table = cli_grammars_table();
-    for (unsigned int at = 0u; (table != NULL) && (at < CLI_GRAMMARS_MAX); at += 1u)
+    for (unsigned int at = 0u; (table != EMBED_NULL) && (at < CLI_GRAMMARS_MAX); at += 1u)
     {
         cli_grammars_entry_read(table, at, args->entry_out);
         if (args->entry_out->used &&
@@ -667,7 +677,7 @@ static int cli_color(const HighlightStoreCtx *args)
     const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
                                           (embed_atomic_uptr_value)(embed_word)&listed);
     const int has_entry = EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key, .entry_out = &listed);
-    unsigned char *region = NULL;
+    unsigned char *region = EMBED_NULL;
     CliGrammar grammar;
     if (has_entry)
     {
@@ -683,24 +693,24 @@ static int cli_color(const HighlightStoreCtx *args)
                                                .count = 1u});
         return 0;
     }
-    if (region == NULL)
+    if (region == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("highlight-store.not-enough-memory-grammar"));
         return 0;
     }
     CliHighlightWorkState reserved;
-    unsigned char *cell = NULL;
+    unsigned char *cell = EMBED_NULL;
     CliHighlightWorkState *const work_state =
         EMBED_CALL(cli_coloring_capacity, HighlightStoreCtx, .highlight_work_state_pointer = &reserved,
                    .cell_pointer = &cell, .lines = args->colored->lines, .count = args->colored->count);
-    if ((work_state != NULL) && (args->colored->each != NULL))
+    if ((work_state != EMBED_NULL) && (args->colored->each != EMBED_NULL))
     {
         EMBED_CALL(cli_highlight_capacity_state_internal.leaves_get, CliHighlightWorkStateStateCtx, .grammar = &grammar,
                    .work_state = work_state, .state = args->colored->state, .lines = args->colored->lines,
                    .count = args->colored->count, .ends = args->colored->ends, .each = args->colored->each,
                    .context = args->colored->context, .ended = args->colored->ended);
     }
-    else if (work_state != NULL)
+    else if (work_state != EMBED_NULL)
     {
         EMBED_CALL(cli_highlight_capacity_internal.lines, CliHighlightWorkStateCtx, .grammar = &grammar,
                    .work_state = work_state, .state = args->colored->state, .lines = args->colored->lines,
@@ -708,7 +718,7 @@ static int cli_color(const HighlightStoreCtx *args)
     }
     g_platform_guard->buf_release(cell, g_grammars_owner);
     g_platform_guard->buf_release(region, g_grammars_owner);
-    if (work_state == NULL)
+    if (work_state == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("highlight-store.not-enough-memory-syntax"));
         return 0;
@@ -718,14 +728,15 @@ static int cli_color(const HighlightStoreCtx *args)
 
 int cli_highlight_color(const CliHighlightKeyErrMsgCfg *args)
 {
-    const CliColored colored = {args->state, args->lines, args->count, 0, args->out, NULL, NULL, NULL};
+    const CliColored colored = {args->state, args->lines, args->count, 0,
+                                args->out,   EMBED_NULL,  EMBED_NULL,  EMBED_NULL};
     return EMBED_CALL(cli_color, HighlightStoreCtx, .key = args->key, .colored = &colored, .err_msg = args->err_msg);
 }
 
 int cli_highlight_leaves(const CliHighlightKeyCfg *args)
 {
     const CliColored colored = {args->state, args->lines, args->count,   args->ends,
-                                NULL,        args->each,  args->context, args->ended};
+                                EMBED_NULL,  args->each,  args->context, args->ended};
     return EMBED_CALL(cli_color, HighlightStoreCtx, .key = args->key, .colored = &colored, .err_msg = args->err_msg);
 }
 
@@ -739,9 +750,9 @@ unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
     unsigned char *const region =
         EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key, .entry_out = &listed)
             ? EMBED_CALL(cli_grammar_copied, HighlightStoreCtx, .listed = &listed, .grammar = &grammar)
-            : NULL;
+            : EMBED_NULL;
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
-    if (region == NULL)
+    if (region == EMBED_NULL)
     {
         return 0u;
     }
@@ -759,7 +770,7 @@ unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
 EMBED_INLINE int cli_grammar_listed(const HighlightStoreCtx *args)
 {
     return EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key, .entry_out = args->entry_out) &&
-           (args->entry_out->name_table != NULL);
+           (args->entry_out->name_table != EMBED_NULL);
 }
 
 unsigned int cli_highlight_names_count(const CliHighlightNamesCfg *args)
@@ -770,7 +781,7 @@ unsigned int cli_highlight_names_count(const CliHighlightNamesCfg *args)
                                           (embed_atomic_uptr_value)(embed_word)&listed);
     const int stored = EMBED_CALL(cli_grammar_listed, HighlightStoreCtx, .key = args->key, .entry_out = &listed);
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
-    if (args->serial != NULL)
+    if (args->serial != EMBED_NULL)
     {
         *args->serial = stored ? listed.name_serial : 0u;
     }
@@ -788,9 +799,9 @@ static int cli_grammar_name_put(const CliHighlightNamesCfg *args, const CliGramm
     unsigned int place = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = listed->name_table,
-                            .offset = (unsigned long long)args->name * sizeof(place),
+                            .offset = (unsigned long long)args->name * EMBED_SIZEOF(place),
                             .dst = &place,
-                            .bytes = sizeof(place)});
+                            .bytes = EMBED_SIZEOF(place)});
     const unsigned long long length =
         g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = listed->name_table, .offset = place});
     // the name put after `out` a part at a time through this call's own bytes
@@ -798,7 +809,7 @@ static int cli_grammar_name_put(const CliHighlightNamesCfg *args, const CliGramm
     unsigned long long done = 0ULL;
     while (done < length)
     {
-        const unsigned long long taken = ((length - done) < sizeof(part)) ? (length - done) : sizeof(part);
+        const unsigned long long taken = ((length - done) < EMBED_SIZEOF(part)) ? (length - done) : EMBED_SIZEOF(part);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = listed->name_table, .offset = place + done, .dst = part, .bytes = taken});
         mmgr_line_put_n(args->out, part, taken);
@@ -828,10 +839,11 @@ static unsigned int cli_grammar_name_found(const CliHighlightNamesCfg *args, con
     for (unsigned int at = 0u; at < listed->name_count; at += 1u)
     {
         unsigned int place = 0u;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = listed->name_table,
-                                                                     .offset = (unsigned long long)at * sizeof(place),
-                                                                     .dst = &place,
-                                                                     .bytes = sizeof(place)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = listed->name_table,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(place),
+                                .dst = &place,
+                                .bytes = EMBED_SIZEOF(place)});
         if (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
                 .cell = listed->name_table, .offset = place, .src = args->text, .bytes = bytes}) == 0)
         {

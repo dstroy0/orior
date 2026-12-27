@@ -83,14 +83,14 @@ static void reader_groups_read(char *out, unsigned long long capacity)
          item != JSON_NONE; item = json.node[item].next)
     {
         const char *const group = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                             .json_read = &json, .node = item, .length_pointer = NULL);
+                                             .json_read = &json, .node = item, .length_pointer = EMBED_NULL);
         mmgr_line_put(&line, (line.at > 0ULL) ? "|" : "");
-        mmgr_line_put(&line, (group != NULL) ? group : "");
+        mmgr_line_put(&line, (group != EMBED_NULL) ? group : "");
     }
     (void)mmgr_line_finish(&line);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // a group written after the others, joined by `|`
@@ -115,30 +115,29 @@ static void reader_run_result(void)
         return;
     }
     s_reader_run_result = 1;
-    s_zig_added = toolchain_added(s_zig, s_zig_id, why, sizeof(why));
-    s_zig_added_again = toolchain_added(s_zig, id, s_zig_again_error, sizeof(s_zig_again_error));
-    s_named_git_added = toolchain_added(s_git, id, why, sizeof(why));
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_zig_added = toolchain_added(s_zig, s_zig_id, why, EMBED_SIZEOF(why));
+    s_zig_added_again = toolchain_added(s_zig, id, s_zig_again_error, EMBED_SIZEOF(s_zig_again_error));
+    s_named_git_added = toolchain_added(s_git, id, why, EMBED_SIZEOF(why));
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_empty_group_added = EMBED_CALL(toolchains_err_msg_name.add_group, ToolchainsErrMsgNameCfg,
                                      .name = "Proof assistants", .err_msg = &err_msg);
-    reader_groups_read(s_groups_stored, sizeof(s_groups_stored));
-    VerbaLinea every = {s_groups_every, sizeof(s_groups_every), 0ULL};
+    reader_groups_read(s_groups_stored, EMBED_SIZEOF(s_groups_stored));
+    VerbaLinea every = {s_groups_every, EMBED_SIZEOF(s_groups_every), 0ULL};
     EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = group_recorded, .context = &every);
     s_groups_every_size = mmgr_line_finish(&every);
     err_msg.at = 0ULL;
-    s_used_group_removed = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg,
-                                      .name = "Systems", .err_msg = &err_msg);
-    VerbaLinea git_error = {s_git_removed_error, sizeof(s_git_removed_error), 0ULL};
-    s_git_removed =
-        EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = "git", .err_msg = &git_error);
+    s_used_group_removed = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg, .name = "Systems",
+                                      .err_msg = &err_msg);
+    VerbaLinea git_error = {s_git_removed_error, EMBED_SIZEOF(s_git_removed_error), 0ULL};
+    s_git_removed = EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = "git", .err_msg = &git_error);
     (void)mmgr_line_finish(&git_error);
     err_msg.at = 0ULL;
     s_zig_removed =
         EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = "zig-0-13", .err_msg = &err_msg);
     err_msg.at = 0ULL;
-    s_empty_group_removed = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg,
-                                       .name = "Systems", .err_msg = &err_msg);
-    reader_groups_read(s_groups_after, sizeof(s_groups_after));
+    s_empty_group_removed = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg, .name = "Systems",
+                                       .err_msg = &err_msg);
+    reader_groups_read(s_groups_after, EMBED_SIZEOF(s_groups_after));
 }
 
 void setUp(void)
@@ -160,9 +159,9 @@ void tearDown(void)
 void test_a_check_stores_what_each_search_found_in_oriors_folder(void)
 {
     char found_file[PATH_MAX_LEN];
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL,
-               .context_read = NULL, .out = &out);
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = EMBED_NULL,
+               .context_read = EMBED_NULL, .out = &out);
     TEST_ASSERT_TRUE(EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "toolchains_found.json",
                                 .path = found_file));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = found_file));
@@ -199,8 +198,8 @@ void test_the_readers_groups_come_after_oriors_own(void)
 {
     static const char s_last[] = "|Systems|Proof assistants";
     reader_run_result();
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(sizeof(s_last) - 1u, s_groups_every_size);
-    TEST_ASSERT_EQUAL_STRING(s_last, s_groups_every + s_groups_every_size - (sizeof(s_last) - 1u));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(EMBED_SIZEOF(s_last) - 1u, s_groups_every_size);
+    TEST_ASSERT_EQUAL_STRING(s_last, s_groups_every + s_groups_every_size - (EMBED_SIZEOF(s_last) - 1u));
 }
 
 void test_a_group_containing_a_tool_stays(void)
@@ -231,13 +230,12 @@ void test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted(void)
     char folder[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
         EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "user_toolchains.json", .path = path));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     unsigned long long kept_size = 0ULL;
     unsigned char *const kept = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                            .size_pointer = &kept_size, .owner = g_toolchains_owner);
     static char s_file[NAME_MAX_LEN * 4u];
-    VerbaLinea text = {s_file, sizeof(s_file), 0ULL};
+    VerbaLinea text = {s_file, EMBED_SIZEOF(s_file), 0ULL};
     mmgr_line_put(&text, "{\"toolchains\":[],\"groups\":[\"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
@@ -248,10 +246,10 @@ void test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     cli_unity_file(folder, "user_toolchains.json", s_file);
     static char s_listed[1u << 14u];
-    VerbaLinea listed = {s_listed, sizeof(s_listed), 0ULL};
+    VerbaLinea listed = {s_listed, EMBED_SIZEOF(s_listed), 0ULL};
     EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = group_recorded, .context = &listed);
     (void)mmgr_line_finish(&listed);
-    if (kept != NULL)
+    if (kept != EMBED_NULL)
     {
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                     .bytes = kept, .size = kept_size));

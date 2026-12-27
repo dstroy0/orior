@@ -22,7 +22,7 @@ static unsigned long long owner_bytes(void)
 static unsigned long long window_bytes(unsigned int width, unsigned int height)
 {
     return (unsigned long long)EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = width) * height *
-           sizeof(Color);
+           EMBED_SIZEOF(Color);
 }
 
 int program_main(int word_count, char **words)
@@ -90,7 +90,8 @@ int program_main(int word_count, char **words)
     cli_check(framebuffer->raster[0].height == MONITOR_HEIGHT, "with nothing changed");
 
     EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg);
-    cli_check((framebuffer->pages == NULL) && (framebuffer->background_pages == NULL), "the pages are given back");
+    cli_check((framebuffer->pages == EMBED_NULL) && (framebuffer->background_pages == EMBED_NULL),
+              "the pages are given back");
     cli_check(owner_bytes() == 0ULL, "and come off the owner");
     cli_check(!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .width = 8u, .height = 8u),
               "with no pages nothing fits");
@@ -111,7 +112,7 @@ int program_main(int word_count, char **words)
 
     cli_check(!EMBED_CALL(block_framebuffer.init, BlockFramebufferCfg, .width = 0u, .height = 0u),
               "no size at all makes nothing");
-    cli_check((framebuffer->pages == NULL) && (owner_bytes() == 0ULL), "and nothing is retained or counted");
+    cli_check((framebuffer->pages == EMBED_NULL) && (owner_bytes() == 0ULL), "and nothing is retained or counted");
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

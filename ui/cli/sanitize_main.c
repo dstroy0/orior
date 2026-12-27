@@ -30,7 +30,7 @@ struct KernelThread
 // the pages of a thread's record given back
 static void sanitize_record_released(KernelThread *thread)
 {
-    (void)kernel_munmap(thread, sizeof(*thread));
+    (void)kernel_munmap(thread, EMBED_SIZEOF(*thread));
 }
 
 static void *sanitize_thread_began(void *record)
@@ -41,13 +41,13 @@ static void *sanitize_thread_began(void *record)
     {
         sanitize_record_released(thread);
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,
                           int detached)
 {
-    void *const area = kernel_mmap(NULL, sizeof(KernelThread), KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+    void *const area = kernel_mmap(EMBED_NULL, EMBED_SIZEOF(KernelThread), KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                                    KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
     if (area == KERNEL_MAP_FAILED)
     {
@@ -77,7 +77,7 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
 
 void kernel_thread_joined(KernelThread *thread)
 {
-    pthread_join(thread->thread, NULL);
+    pthread_join(thread->thread, EMBED_NULL);
     sanitize_record_released(thread);
 }
 
@@ -89,7 +89,7 @@ int main(int count, char **words, char **environment)
     start.environment = environment;
     // the vector of the kernel follows the environment, as the platform's _start reads it
     char **after = environment;
-    while (*after != NULL)
+    while (*after != EMBED_NULL)
     {
         after += 1;
     }

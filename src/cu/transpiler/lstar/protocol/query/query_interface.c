@@ -32,14 +32,14 @@ static void query_interface_hex(char *text, unsigned long long value)
 static void query_interface_lines_gathered(unsigned long long began)
 {
     qry_member_rings_settled();
-    VerbaLinea lines = {s_query_interface_lines, sizeof(s_query_interface_lines), 0ULL};
+    VerbaLinea lines = {s_query_interface_lines, EMBED_SIZEOF(s_query_interface_lines), 0ULL};
     unsigned long long at = began;
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     while (qry_member_read(&at, &record))
     {
-        if ((record->name_length == (sizeof(QUERY_WALK_RECORD) - 1u)) &&
+        if ((record->name_length == (EMBED_SIZEOF(QUERY_WALK_RECORD) - 1u)) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = QUERY_WALK_RECORD,
-                        .bytes = sizeof(QUERY_WALK_RECORD) - 1u) == 0))
+                        .bytes = EMBED_SIZEOF(QUERY_WALK_RECORD) - 1u) == 0))
         {
             mmgr_line_put_n(&lines, (const char *)QRY_RECORD_BLOB(record), record->blob_length);
         }
@@ -69,9 +69,9 @@ int query_interface_run(const QueryWalk *walk, const QueryInterfaceDriver *drive
         query_interface_hex(turns, walk->turns);
         query_interface_hex(word, walk->word);
         // the interface's command is a list of words it does not write to; the cast only meets its declared type
-        const char *const qualified[] = {walk->program, qualifier, from, count, stride, turns, word, NULL};
-        const char *const spanned[] = {walk->program, from, count, stride, NULL};
-        const InterfaceProbe probe = {(driver->takes_qualifier != 0) ? qualified : spanned, NULL,
+        const char *const qualified[] = {walk->program, qualifier, from, count, stride, turns, word, EMBED_NULL};
+        const char *const spanned[] = {walk->program, from, count, stride, EMBED_NULL};
+        const InterfaceProbe probe = {(driver->takes_qualifier != 0) ? qualified : spanned, EMBED_NULL,
                                       walk->limit_microseconds};
         InterfaceAnswer answer = {0};
         // the place the run's schedule records before the probe starts: every line it passes is past it
@@ -123,7 +123,7 @@ static unsigned long long query_interface_read(const QueryWalk *walk, const char
     int going = 1;
     while (going && (read < given))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long address =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 16);
         if (end == at)

@@ -45,7 +45,7 @@ typedef struct
 
 // The grid: the head's movable cell, its columns from its start, and its lines from `line_at`, with whether they are a
 // failure's. Also its texts from `text_at`. Also the head as the code lays it out in a cell of the call, with its
-// columns, lines and texts, NULL between layouts. Also the title in its own bytes, and its place and bytes in the
+// columns, lines and texts, EMBED_NULL between layouts. Also the title in its own bytes, and its place and bytes in the
 // head's texts, as for the tag and the zone. Also the run's connection.
 //
 // Then the stretch's movable cell, its first row, and how many rows it stores. Also its cells' starts from its start,
@@ -101,9 +101,9 @@ static Grid s_grid;
 static unsigned long long s_grid_result;
 
 // One page of a result that a thread reads: `count` rows from `from` of the connection `open`, for the result `result`.
-// `answer` is its JSON of `size` bytes in a movable cell, NULL where the read failed, after `took_ms`. The thread alone
-// has the record from the begin until `ended` is 1, except for `located` and `lets_go`. They tell whether the page is
-// out, and whether the pane let the connection go. The view was at `view_first` to `view_last` at the begin
+// `answer` is its JSON of `size` bytes in a movable cell, EMBED_NULL where the read failed, after `took_ms`. The thread
+// alone has the record from the begin until `ended` is 1, except for `located` and `lets_go`. They tell whether the
+// page is out, and whether the pane let the connection go. The view was at `view_first` to `view_last` at the begin
 typedef struct
 {
     Thread thread;
@@ -130,8 +130,8 @@ static void (*s_page_woken)(void);
 static JobRing s_grid_jobs = JOB_RING_INIT(s_grid_jobs);
 
 // the place of the column `at_`'s numbers in the head cell, and of the line `at_`'s place in it
-#define GRID_COLUMN_AT(at_) ((unsigned long long)(at_) * sizeof(GridColumn))
-#define GRID_LINE_AT(at_) (s_grid.line_at + ((unsigned long long)(at_) * sizeof(GridLine)))
+#define GRID_COLUMN_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(GridColumn))
+#define GRID_LINE_AT(at_) (s_grid.line_at + ((unsigned long long)(at_) * EMBED_SIZEOF(GridLine)))
 
 typedef struct
 {
@@ -156,7 +156,7 @@ EMBED_INLINE unsigned long long string_length(const GridCtx *args)
     unsigned long long length = 0ULL;
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = args->node, .length_pointer = &length);
-    return (text != NULL) ? length : 0ULL;
+    return (text != EMBED_NULL) ? length : 0ULL;
 }
 
 // the characters of `size` bytes of `text`, each a lead byte of UTF-8
@@ -175,7 +175,7 @@ EMBED_INLINE unsigned long long characters_of(const GridCtx *args)
 EMBED_INLINE unsigned long long head_text_read(const GridCtx *args)
 {
     const unsigned long long copied = (args->size < args->capacity) ? args->size : args->capacity - 1ULL;
-    if ((copied != 0ULL) && (s_grid.head_cell != NULL))
+    if ((copied != 0ULL) && (s_grid.head_cell != EMBED_NULL))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_grid.head_cell, .offset = s_grid.text_at + args->from, .dst = args->dst, .bytes = copied});
@@ -188,15 +188,16 @@ EMBED_INLINE unsigned long long head_text_read(const GridCtx *args)
 // null into `null_out`
 EMBED_INLINE void cell_numbers_read(const GridCtx *args)
 {
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grid.stretch_cell,
-                                                                 .offset = args->count * sizeof(unsigned long long),
-                                                                 .dst = args->start_out,
-                                                                 .bytes = sizeof(unsigned long long)});
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_grid.stretch_cell,
-                            .offset = s_grid.length_at + (args->count * sizeof(unsigned long long)),
+                            .offset = args->count * EMBED_SIZEOF(unsigned long long),
+                            .dst = args->start_out,
+                            .bytes = EMBED_SIZEOF(unsigned long long)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_grid.stretch_cell,
+                            .offset = s_grid.length_at + (args->count * EMBED_SIZEOF(unsigned long long)),
                             .dst = args->length_pointer,
-                            .bytes = sizeof(unsigned long long)});
+                            .bytes = EMBED_SIZEOF(unsigned long long)});
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = s_grid.stretch_cell, .offset = s_grid.null_at + args->count, .dst = args->null_out, .bytes = 1ULL});
 }
@@ -221,11 +222,11 @@ EMBED_INLINE unsigned long long cell_text_read(const GridCtx *args)
 EMBED_INLINE void stretch_released(const GridCtx *args)
 {
     (void)args;
-    if (s_grid.stretch_cell != NULL)
+    if (s_grid.stretch_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_grid.stretch_cell, g_db_pane_owner);
     }
-    s_grid.stretch_cell = NULL;
+    s_grid.stretch_cell = EMBED_NULL;
     s_grid.stored = 0ULL;
     s_grid.first = 0ULL;
     s_grid.length_at = 0ULL;
@@ -252,11 +253,11 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
                           1ULL;
         }
     }
-    const unsigned long long numbers = cells * 2ULL * sizeof(unsigned long long);
+    const unsigned long long numbers = cells * 2ULL * EMBED_SIZEOF(unsigned long long);
     const unsigned long long flags = (cells + 7ULL) & ~7ULL;
     const unsigned long long bytes = numbers + flags + text_bytes + 1ULL;
     unsigned char *const stretch = g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner);
-    if (stretch == NULL)
+    if (stretch == EMBED_NULL)
     {
         return 0;
     }
@@ -278,9 +279,9 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
                                                 .json_read = args->json, .node = value, .length_pointer = &length);
             const unsigned long long at = ((unsigned long long)row * s_grid.columns) + column;
             cell_at[at] = used;
-            cell_length[at] = (text != NULL) ? length : 0ULL;
-            cell_null[at] = (text == NULL) ? 1u : 0u;
-            if ((text != NULL) && (length != 0ULL))
+            cell_length[at] = (text != EMBED_NULL) ? length : 0ULL;
+            cell_null[at] = (text == EMBED_NULL) ? 1u : 0u;
+            if ((text != EMBED_NULL) && (length != 0ULL))
             {
                 memor.cpy(&(MemoriaCfg){.dst = cell_text + used, .src = text, .bytes = length});
             }
@@ -289,20 +290,20 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
         }
     }
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_db_pane_owner);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = stretch, .bytes = bytes});
         EMBED_CALL(stretch_released, GridCtx, .rows = 0u);
         s_grid.stretch_cell = cell;
-        s_grid.length_at = cells * sizeof(unsigned long long);
+        s_grid.length_at = cells * EMBED_SIZEOF(unsigned long long);
         s_grid.null_at = numbers;
         s_grid.cell_text_at = numbers + flags;
         s_grid.first = args->from;
         s_grid.stored = args->rows;
     }
     g_platform_guard->buf_release(stretch, g_db_pane_owner);
-    return cell != NULL;
+    return cell != EMBED_NULL;
 }
 
 // the result's sentence laid out again in its bytes. That is the title, the rows read, with a plus while the server has
@@ -310,7 +311,7 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
 EMBED_INLINE void sentence_positioned(const GridCtx *args)
 {
     (void)args;
-    VerbaLinea line = {s_grid.sentence, sizeof(s_grid.sentence), 0ULL};
+    VerbaLinea line = {s_grid.sentence, EMBED_SIZEOF(s_grid.sentence), 0ULL};
     (void)mmgr_line_put_n(&line, s_grid.title_text, s_grid.title_length);
     if (s_grid.failed)
     {
@@ -328,7 +329,7 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
         {
             const unsigned long long zone =
                 EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length, .dst = text,
-                           .capacity = sizeof(text));
+                           .capacity = EMBED_SIZEOF(text));
             command_line_message_put(&(MessageCfg){.id = "db-grid.time-zone",
                                                    .out = &line,
                                                    .names = (const char *const[]){"zone"},
@@ -341,7 +342,7 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
             (void)mmgr_line_put(&line, " \xC2\xB7 ");
             (void)mmgr_line_put_n(&line, text,
                                   EMBED_CALL(head_text_read, GridCtx, .from = s_grid.tag, .size = s_grid.tag_length,
-                                             .dst = text, .capacity = sizeof(text)));
+                                             .dst = text, .capacity = EMBED_SIZEOF(text)));
         }
     }
     s_grid.sentence_length = mmgr_line_finish(&line);
@@ -362,11 +363,11 @@ EMBED_INLINE unsigned long long head_put(const GridCtx *args)
 // lines and texts point into it until the code stores it: 1, or 0 where the cell cannot meet it
 EMBED_INLINE int head_taken(const GridCtx *args)
 {
-    const unsigned long long columns = (args->count * sizeof(GridColumn) + 7ULL) & ~7ULL;
-    const unsigned long long lines = (unsigned long long)args->rows * sizeof(GridLine);
+    const unsigned long long columns = (args->count * EMBED_SIZEOF(GridColumn) + 7ULL) & ~7ULL;
+    const unsigned long long lines = (unsigned long long)args->rows * EMBED_SIZEOF(GridLine);
     const unsigned long long bytes = columns + lines + args->size + 1ULL;
     unsigned char *const head = g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner);
-    if (head == NULL)
+    if (head == EMBED_NULL)
     {
         return 0;
     }
@@ -389,23 +390,23 @@ EMBED_INLINE int head_stored(const GridCtx *args)
 {
     (void)args;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(s_grid.head_bytes, g_db_pane_owner);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = cell, .offset = 0ULL, .src = s_grid.head_positioned, .bytes = s_grid.head_bytes});
     }
-    if (s_grid.head_cell != NULL)
+    if (s_grid.head_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_db_pane_owner);
     }
     s_grid.head_cell = cell;
     g_platform_guard->buf_release(s_grid.head_positioned, g_db_pane_owner);
-    s_grid.head_positioned = NULL;
+    s_grid.head_positioned = EMBED_NULL;
     s_grid.head_bytes = 0ULL;
-    s_grid.column = NULL;
-    s_grid.line = NULL;
-    s_grid.head_text = NULL;
-    return cell != NULL;
+    s_grid.column = EMBED_NULL;
+    s_grid.line = EMBED_NULL;
+    s_grid.head_text = EMBED_NULL;
+    return cell != EMBED_NULL;
 }
 
 // the title `text` of `size` bytes retained in the grid's own bytes
@@ -421,19 +422,19 @@ EMBED_INLINE void title_retained(const GridCtx *args)
 
 static void cli_db_grid_clear_run(const CliDbGridCfg *args)
 {
-    if ((args->open != NULL) && (args->open != s_grid.open))
+    if ((args->open != EMBED_NULL) && (args->open != s_grid.open))
     {
         return;
     }
     EMBED_CALL(stretch_released, GridCtx, .rows = 0u);
-    if (s_grid.head_cell != NULL)
+    if (s_grid.head_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_db_pane_owner);
     }
     g_platform_guard->buf_release(s_grid.head_positioned, g_db_pane_owner);
-    memor.set(&(MemoriaCfg){.dst = &s_grid, .val = 0, .bytes = sizeof(s_grid)});
+    memor.set(&(MemoriaCfg){.dst = &s_grid, .val = 0, .bytes = EMBED_SIZEOF(s_grid)});
     s_grid_result += 1ULL;
-    if (args->title == NULL)
+    if (args->title == EMBED_NULL)
     {
         return;
     }
@@ -446,7 +447,7 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     s_grid.title = EMBED_CALL(head_put, GridCtx, .text = args->title, .size = title_length, .count = 0ULL);
     EMBED_CALL(title_retained, GridCtx, .text = args->title, .size = title_length);
     (void)EMBED_CALL(head_stored, GridCtx, .rows = 0u);
-    VerbaLinea line = {s_grid.sentence, sizeof(s_grid.sentence), 0ULL};
+    VerbaLinea line = {s_grid.sentence, EMBED_SIZEOF(s_grid.sentence), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "db-grid.running-on",
                                            .out = &line,
                                            .names = (const char *const[]){"title"},
@@ -478,7 +479,7 @@ void cli_db_grid_clear(const CliDbGridCfg *args)
 EMBED_INLINE int failure_adopted(const CliDbGridCfg *args)
 {
     char written[3u * CLI_DB_FIELD + 128u];
-    VerbaLinea out = {written, sizeof(written), 0ULL};
+    VerbaLinea out = {written, EMBED_SIZEOF(written), 0ULL};
     EMBED_CALL(cli_db_wire_out.db_failure_write, CliDbWireOutCfg, .failure_read = args->failure, .out = &out);
     const unsigned long long length = mmgr_line_finish(&out);
     // Explicit cast narrows the newline count to the rows' width, which a grid's text stays below
@@ -539,10 +540,10 @@ EMBED_INLINE void widths_positioned(const GridCtx *args)
             // the code cuts the width to the max characters, which the cell's first bytes that it copied out hold
             const unsigned long long characters =
                 (null != 0u)
-                    ? sizeof(GRID_NULL) - 1ULL
+                    ? EMBED_SIZEOF(GRID_NULL) - 1ULL
                     : EMBED_CALL(characters_of, GridCtx, .text = text,
                                  .size = EMBED_CALL(cell_text_read, GridCtx, .from = cell_start, .size = cell_length,
-                                                    .dst = text, .capacity = sizeof(text)));
+                                                    .dst = text, .capacity = EMBED_SIZEOF(text)));
             widest = (characters > widest) ? characters : widest;
         }
         // the code cuts the width to the max, far inside an unsigned int
@@ -555,17 +556,17 @@ EMBED_INLINE void widths_positioned(const GridCtx *args)
 
 static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
 {
-    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = NULL);
-    if (args->answer == NULL)
+    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = EMBED_NULL);
+    if (args->answer == EMBED_NULL)
     {
-        return (args->failure != NULL) && EMBED_CALL(failure_adopted, CliDbGridCfg, .failure = args->failure,
-                                                     .title = (args->title != NULL) ? args->title : "");
+        return (args->failure != EMBED_NULL) && EMBED_CALL(failure_adopted, CliDbGridCfg, .failure = args->failure,
+                                                           .title = (args->title != EMBED_NULL) ? args->title : "");
     }
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->answer, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner);
@@ -646,7 +647,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                               .object = column, .name = "name"),
                            .length_pointer = &length);
-            positioned->label_length = (label != NULL) ? length : 0ULL;
+            positioned->label_length = (label != EMBED_NULL) ? length : 0ULL;
             positioned->label =
                 EMBED_CALL(head_put, GridCtx, .text = label, .size = positioned->label_length, .count = used);
             used += positioned->label_length + 1ULL;
@@ -655,7 +656,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                               .object = column, .name = "type"),
                            .length_pointer = &length);
-            positioned->type_length = (type != NULL) ? length : 0ULL;
+            positioned->type_length = (type != EMBED_NULL) ? length : 0ULL;
             positioned->type =
                 EMBED_CALL(head_put, GridCtx, .text = type, .size = positioned->type_length, .count = used);
             used += positioned->type_length + 1ULL;
@@ -672,7 +673,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = &json, .array = notices, .index = at),
                            .length_pointer = &length);
-            const unsigned long long notice_length = (notice != NULL) ? length : 0ULL;
+            const unsigned long long notice_length = (notice != EMBED_NULL) ? length : 0ULL;
             s_grid.line[at] = (GridLine){
                 EMBED_CALL(head_put, GridCtx, .text = notice, .size = notice_length, .count = used), notice_length};
             used += notice_length + 1ULL;
@@ -693,7 +694,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         unsigned long long ms_length = 0ULL;
         const char *const ms_text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                .json_read = &json, .node = ms, .length_pointer = &ms_length);
-        for (unsigned long long at = 0ULL; (ms_text == NULL) && (ms != JSON_NONE) && (at < json.node[ms].length);
+        for (unsigned long long at = 0ULL; (ms_text == EMBED_NULL) && (ms != JSON_NONE) && (at < json.node[ms].length);
              at += 1ULL)
         {
             // a digit's value, 0 to 9
@@ -708,7 +709,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
     }
     if (!adopted)
     {
-        EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = NULL);
+        EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = EMBED_NULL);
         return 0;
     }
     s_grid.open = args->open;
@@ -761,7 +762,7 @@ static void cli_db_grid_title_job(void *context)
 
 const char *cli_db_grid_title(const CliDbGridCfg *args)
 {
-    CliDbGridTitleJob job = {args, NULL};
+    CliDbGridTitleJob job = {args, EMBED_NULL};
     job_ring_run(&s_grid_jobs, cli_db_grid_title_job, &job);
     return job.out;
 }
@@ -787,7 +788,7 @@ static void cli_db_grid_head_text_job(void *context)
 
 const char *cli_db_grid_head_text(const CliDbGridCfg *args)
 {
-    CliDbGridHeadTextJob job = {args, NULL};
+    CliDbGridHeadTextJob job = {args, EMBED_NULL};
     job_ring_run(&s_grid_jobs, cli_db_grid_head_text_job, &job);
     return job.out;
 }
@@ -820,7 +821,7 @@ unsigned int cli_db_grid_columns(const CliDbGridCfg *args)
 
 static int cli_db_grid_column_run(const CliDbGridCfg *args)
 {
-    if ((args->column_at >= s_grid.columns) || (s_grid.head_cell == NULL))
+    if ((args->column_at >= s_grid.columns) || (s_grid.head_cell == EMBED_NULL))
     {
         return 0;
     }
@@ -829,19 +830,19 @@ static int cli_db_grid_column_run(const CliDbGridCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grid.head_cell,
                                                                  .offset = GRID_COLUMN_AT(args->column_at),
                                                                  .dst = &positioned,
-                                                                 .bytes = sizeof(GridColumn)});
+                                                                 .bytes = EMBED_SIZEOF(GridColumn)});
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grid.head_cell,
                                                                  .offset = GRID_COLUMN_AT(s_grid.offset),
                                                                  .dst = &panned,
-                                                                 .bytes = sizeof(GridColumn)});
+                                                                 .bytes = EMBED_SIZEOF(GridColumn)});
     CliDbGridColumn *const column = args->column;
     *column = (CliDbGridColumn){0};
     column->label_length =
         EMBED_CALL(head_text_read, GridCtx, .from = positioned.label, .size = positioned.label_length,
-                   .dst = column->label_copied, .capacity = sizeof(column->label_copied));
+                   .dst = column->label_copied, .capacity = EMBED_SIZEOF(column->label_copied));
     column->label = column->label_copied;
     column->type_length = EMBED_CALL(head_text_read, GridCtx, .from = positioned.type, .size = positioned.type_length,
-                                     .dst = column->type_copied, .capacity = sizeof(column->type_copied));
+                                     .dst = column->type_copied, .capacity = EMBED_SIZEOF(column->type_copied));
     column->type = column->type_copied;
     column->numeric = positioned.numeric;
     column->width = positioned.width;
@@ -915,17 +916,17 @@ static int cli_db_grid_row_run(const CliDbGridCfg *args)
     CliDbGridRow *const row = args->row;
     if (s_grid.columns == 0u)
     {
-        if ((args->at >= s_grid.lines) || (s_grid.head_cell == NULL))
+        if ((args->at >= s_grid.lines) || (s_grid.head_cell == EMBED_NULL))
         {
             return 0;
         }
         GridLine line;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_grid.head_cell, .offset = GRID_LINE_AT(args->at), .dst = &line, .bytes = sizeof(line)});
+            .cell = s_grid.head_cell, .offset = GRID_LINE_AT(args->at), .dst = &line, .bytes = EMBED_SIZEOF(line)});
         *row = (CliDbGridRow){0};
         row->type = s_grid.failed ? CLI_DB_GRID_ROW_FAILURE : CLI_DB_GRID_ROW_NOTICE;
         row->length = EMBED_CALL(head_text_read, GridCtx, .from = line.text, .size = line.length,
-                                 .dst = row->text_copied, .capacity = sizeof(row->text_copied));
+                                 .dst = row->text_copied, .capacity = EMBED_SIZEOF(row->text_copied));
         row->text = row->text_copied;
         return 1;
     }
@@ -950,7 +951,7 @@ static int cli_db_grid_row_run(const CliDbGridCfg *args)
     else
     {
         EMBED_CALL(row_worded, GridCtx, .dst = (char *)(void *)row, .count = CLI_DB_GRID_ROW_WAIT, .text = GRID_WAIT,
-                   .size = sizeof(GRID_WAIT) - 1ULL);
+                   .size = EMBED_SIZEOF(GRID_WAIT) - 1ULL);
     }
     return 1;
 }
@@ -978,7 +979,8 @@ int cli_db_grid_row(const CliDbGridCfg *args)
 static int cli_db_grid_cell_run(const CliDbGridCfg *args)
 {
     if ((args->column_at >= s_grid.columns) || (args->at < s_grid.first) ||
-        (args->at >= s_grid.first + s_grid.stored) || (s_grid.stretch_cell == NULL) || (s_grid.head_cell == NULL))
+        (args->at >= s_grid.first + s_grid.stored) || (s_grid.stretch_cell == EMBED_NULL) ||
+        (s_grid.head_cell == EMBED_NULL))
     {
         return 0;
     }
@@ -992,7 +994,7 @@ static int cli_db_grid_cell_run(const CliDbGridCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grid.head_cell,
                                                                  .offset = GRID_COLUMN_AT(args->column_at),
                                                                  .dst = &column,
-                                                                 .bytes = sizeof(GridColumn)});
+                                                                 .bytes = EMBED_SIZEOF(GridColumn)});
     CliDbGridCell *const cell = args->cell;
     *cell = (CliDbGridCell){0};
     cell->null = null != 0u;
@@ -1000,11 +1002,11 @@ static int cli_db_grid_cell_run(const CliDbGridCfg *args)
     if (cell->null)
     {
         cell->text = GRID_NULL;
-        cell->length = sizeof(GRID_NULL) - 1ULL;
+        cell->length = EMBED_SIZEOF(GRID_NULL) - 1ULL;
         return 1;
     }
     cell->length = EMBED_CALL(cell_text_read, GridCtx, .from = start, .size = length, .dst = cell->text_copied,
-                              .capacity = sizeof(cell->text_copied));
+                              .capacity = EMBED_SIZEOF(cell->text_copied));
     cell->text = cell->text_copied;
     return 1;
 }
@@ -1067,7 +1069,7 @@ EMBED_INLINE int view_covered(const GridCtx *args)
 
 static unsigned long long cli_db_grid_deadline_ms_run(const CliDbGridStepCfg *args)
 {
-    const int wanting = !s_page.located && (s_grid.open != NULL) && (s_grid.columns != 0u) && !s_grid.refused &&
+    const int wanting = !s_page.located && (s_grid.open != EMBED_NULL) && (s_grid.columns != 0u) && !s_grid.refused &&
                         !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
     return wanting ? args->now_ms : 0ULL;
 }
@@ -1139,7 +1141,7 @@ static void cli_db_grid_open_job(void *context)
 
 CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args)
 {
-    CliDbGridOpenJob job = {args, NULL};
+    CliDbGridOpenJob job = {args, EMBED_NULL};
     job_ring_run(&s_grid_jobs, cli_db_grid_open_job, &job);
     return job.out;
 }
@@ -1156,16 +1158,16 @@ static void page_read_run(void *context)
         return;
     }
     char *const answer = g_platform_guard->temporary_buf_alloc(GRID_ANSWER, g_db_pane_owner);
-    VerbaLinea out = {answer, (answer != NULL) ? GRID_ANSWER : 0ULL, 0ULL};
+    VerbaLinea out = {answer, (answer != EMBED_NULL) ? GRID_ANSWER : 0ULL, 0ULL};
     CliDbFailure failure;
     const unsigned long long started = clock_milliseconds();
-    const int read = (answer != NULL) &&
+    const int read = (answer != EMBED_NULL) &&
                      EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = page->open,
                                 .from = page->from, .count_u64 = page->count, .out = &out, .failure = &failure) &&
                      mmgr_line_ok(&out);
     page->took_ms = clock_milliseconds() - started;
-    page->answer = read ? g_platform_guard->movable_buf_alloc(out.at + 1ULL, g_db_pane_owner) : NULL;
-    if (page->answer != NULL)
+    page->answer = read ? g_platform_guard->movable_buf_alloc(out.at + 1ULL, g_db_pane_owner) : EMBED_NULL;
+    if (page->answer != EMBED_NULL)
     {
         page->size = out.at;
         (void)g_platform_guard->movable_buf_write(
@@ -1174,7 +1176,7 @@ static void page_read_run(void *context)
     g_platform_guard->buf_release(answer, g_db_pane_owner);
     void (*const woken)(void) = s_page_woken;
     EMBED_ATOMIC_STORE(&page->ended, 1u);
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }
@@ -1187,7 +1189,7 @@ static void page_closed(void)
     if (s_page.located)
     {
         char why[NAME_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .err_msg = &err_msg, .open = s_page.open);
     }
 }
@@ -1200,7 +1202,7 @@ static void page_begun(unsigned long long from, unsigned long long count)
     {
         s_close_hooked = platform_at_close(page_closed);
     }
-    memor.set(&(MemoriaCfg){.dst = &s_page, .val = 0, .bytes = sizeof(s_page)});
+    memor.set(&(MemoriaCfg){.dst = &s_page, .val = 0, .bytes = EMBED_SIZEOF(s_page)});
     s_page.open = s_grid.open;
     s_page.result = s_grid_result;
     s_page.from = from;
@@ -1220,10 +1222,10 @@ static int page_stored(const char *answer, unsigned long long size, unsigned lon
 {
     int changed = 0;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = (size != 0ULL)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = answer, .size = size, .nodes_more = 0u,
@@ -1271,10 +1273,10 @@ static int page_ended(void)
     s_page.located = 0;
     int changed = 0;
     const int shown = s_page.result == s_grid_result;
-    char *const answer = (shown && (s_page.answer != NULL))
+    char *const answer = (shown && (s_page.answer != EMBED_NULL))
                              ? g_platform_guard->temporary_buf_alloc(s_page.size + 1ULL, g_db_pane_owner)
-                             : NULL;
-    if (answer != NULL)
+                             : EMBED_NULL;
+    if (answer != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_page.answer, .offset = 0ULL, .dst = answer, .bytes = (embed_word)s_page.size});
@@ -1282,10 +1284,10 @@ static int page_ended(void)
         changed = page_stored(answer, s_page.size, s_page.from);
     }
     g_platform_guard->buf_release(answer, g_db_pane_owner);
-    if (s_page.answer != NULL)
+    if (s_page.answer != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_page.answer, g_db_pane_owner);
-        s_page.answer = NULL;
+        s_page.answer = EMBED_NULL;
     }
     if (shown)
     {
@@ -1301,7 +1303,7 @@ static int page_ended(void)
         EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = s_page.open);
     }
     // a statement of the pane can wait for the connection
-    if (s_page_woken != NULL)
+    if (s_page_woken != EMBED_NULL)
     {
         s_page_woken();
     }
@@ -1311,7 +1313,7 @@ static int page_ended(void)
 static int cli_db_grid_read_ahead_run(const CliDbGridStepCfg *args)
 {
     const int changed = s_page.located && (EMBED_ATOMIC_LOAD(&s_page.ended) != 0u) && page_ended();
-    if ((s_grid.open == NULL) || (s_grid.columns == 0u))
+    if ((s_grid.open == EMBED_NULL) || (s_grid.columns == 0u))
     {
         return changed;
     }
@@ -1397,7 +1399,7 @@ typedef struct
 static void cli_db_grid_paging_job(void *context)
 {
     CliDbGridPagingJob *const job = context;
-    job->out = s_page.located && (job->open != NULL) && (s_page.open == job->open);
+    job->out = s_page.located && (job->open != EMBED_NULL) && (s_page.open == job->open);
     s_page.lets_go = s_page.lets_go || (job->out && job->lets_go);
 }
 

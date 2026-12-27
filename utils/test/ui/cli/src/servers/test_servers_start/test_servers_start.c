@@ -26,7 +26,7 @@ static const char *s_manifest;
 static int s_alive;
 static int s_refreshed;
 static const char *s_complaint;
-// the server that a launch gives, NULL where it fails
+// the server that a launch gives, EMBED_NULL where it fails
 static Lsp *s_launched;
 // a server put in a place as the next look at its life reads it, or the place freed, where the case asks
 static Lsp *s_swapped_in;
@@ -86,10 +86,10 @@ static int alive_given(const LspContextCfg *args)
     {
         return lsp_alive(args);
     }
-    if (s_swapped_in != NULL)
+    if (s_swapped_in != EMBED_NULL)
     {
         s_servers.running[0].lsp = s_swapped_in;
-        s_swapped_in = NULL;
+        s_swapped_in = EMBED_NULL;
         s_alive = 1;
         return 0;
     }
@@ -154,7 +154,7 @@ static void complaint_given(const LspPathOutCfg *args)
         lsp_complaint(args);
         return;
     }
-    mmgr_line_put(args->out, (s_complaint != NULL) ? s_complaint : "");
+    mmgr_line_put(args->out, (s_complaint != EMBED_NULL) ? s_complaint : "");
 }
 
 static const LspPathOutNs s_test_path_out = {
@@ -167,8 +167,9 @@ static int open_given(const LspErrMsgTextCfg *args)
         return lsp_open(args);
     }
     s_opens += 1u;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_opened, .src = args->path, .cap = sizeof(s_opened)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_opened_id, .src = args->language_id, .cap = sizeof(s_opened_id)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_opened, .src = args->path, .cap = EMBED_SIZEOF(s_opened)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_opened_id, .src = args->language_id, .cap = EMBED_SIZEOF(s_opened_id)});
     return 1;
 }
 
@@ -181,7 +182,7 @@ static Lsp *launch_given(const ServersRootCtx *args)
     {
         return servers_launch(args);
     }
-    if (s_launched == NULL)
+    if (s_launched == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "it did not start");
     }
@@ -243,22 +244,22 @@ static const CliOverseerNs s_test_overseer = {.report = report_given,
 // the manifest: the case's text read as the tree reads toolchains.json, its "tools" given back
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (!s_stand || (s_manifest == NULL))
+    if (!s_stand || (s_manifest == EMBED_NULL))
     {
         return toolchains_manifest(args);
     }
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned long long size = CLI_UNITY_LENGTH(s_manifest);
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
+        (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
                                 .nodes_max = tokens_max + 1u, .text_max = size + 1ULL, .owner = g_toolchains_owner));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
@@ -340,7 +341,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -352,7 +353,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -388,12 +389,12 @@ void tearDown(void)
     // a case of the stand-ins leaves no server of its own in the servers' places
     if (s_stand)
     {
-        memor.set(&(MemoriaCfg){.dst = s_servers.running, .val = 0, .bytes = sizeof(s_servers.running)});
+        memor.set(&(MemoriaCfg){.dst = s_servers.running, .val = 0, .bytes = EMBED_SIZEOF(s_servers.running)});
         s_servers.failed = 0u;
         s_servers.restarted = 0u;
         s_servers.root[0] = '\0';
         s_stand = 0;
-        s_manifest = NULL;
+        s_manifest = EMBED_NULL;
     }
 }
 
@@ -407,7 +408,7 @@ static void box_diagnosed(const ServerDiagnosticsCfg *args)
 {
     const unsigned long long at = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                                  .word = &s_box_messages_size);
-    VerbaLinea line = {s_box_messages, sizeof(s_box_messages), at};
+    VerbaLinea line = {s_box_messages, EMBED_SIZEOF(s_box_messages), at};
     for (unsigned int item = 0u; item < args->count; item += 1u)
     {
         mmgr_line_put_n(&line, args->item[item].message, args->item[item].message_length);
@@ -429,7 +430,7 @@ static int box_server_found(const char *language, const char *name, const char *
 {
     char root[PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = language, .spec = &s_spec));
     cli_unity_folder(name, root);
@@ -439,7 +440,7 @@ static int box_server_found(const char *language, const char *name, const char *
         char path[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = paths[at], .joined = path);
         char *const slash = (char *)cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '/'});
-        if ((slash != NULL) && (slash > path + CLI_UNITY_LENGTH(root)))
+        if ((slash != EMBED_NULL) && (slash > path + CLI_UNITY_LENGTH(root)))
         {
             slash[0] = '\0';
             (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
@@ -471,11 +472,11 @@ static int box_server_found(const char *language, const char *name, const char *
         const unsigned long long size = (unsigned long long)EMBED_CALL(
             embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size);
         found = cellul.find(&(CatenaFinitaCfg){
-                    .src = s_box_messages, .cap = size, .other = wanted, .other_cap = POOL_BYTES}) != NULL;
+                    .src = s_box_messages, .cap = size, .other = wanted, .other_cap = POOL_BYTES}) != EMBED_NULL;
     }
     // the failure names whether the server still ran, the messages that it sent, and the last line of its errors
-    static char s_failure[sizeof(s_box_messages) + LSP_COMPLAINT + 64u];
-    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ULL};
+    static char s_failure[EMBED_SIZEOF(s_box_messages) + LSP_COMPLAINT + 64u];
+    VerbaLinea failure = {s_failure, EMBED_SIZEOF(s_failure), 0ULL};
     mmgr_line_put(&failure, EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server) ? "still ran; messages: "
                                                                                         : "ended; messages: ");
     mmgr_line_put_n(&failure, s_box_messages,
@@ -510,7 +511,7 @@ static unsigned int s_jobs_first[JOBS_THREADS];
 // a job that counts its value, or counts the run as empty where the job has no bytes
 static void jobs_counted(const ServersJobCfg *args)
 {
-    if ((args->job == NULL) || (args->size != sizeof(unsigned int)))
+    if ((args->job == EMBED_NULL) || (args->size != EMBED_SIZEOF(unsigned int)))
     {
         (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_jobs_empty, 1u);
         return;
@@ -534,7 +535,7 @@ static void jobs_passed(void *context)
         while (!passed && (clock_milliseconds() < until))
         {
             passed = EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = jobs_counted, .job = &value,
-                                .size = sizeof(value));
+                                .size = EMBED_SIZEOF(value));
             if (!passed)
             {
                 platform_thread_yield();
@@ -582,11 +583,13 @@ void test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder(
     TEST_ASSERT_TRUE(
         (s_spec.box_reads == 0u) ||
         (cellul.find(&(CatenaFinitaCfg){
-             .src = s_spec.box_read[0], .cap = PATH_MAX_LEN, .other = ".cargo", .other_cap = POOL_BYTES}) != NULL));
+             .src = s_spec.box_read[0], .cap = PATH_MAX_LEN, .other = ".cargo", .other_cap = POOL_BYTES}) !=
+         EMBED_NULL));
     TEST_ASSERT_TRUE(
         (s_spec.box_runs == 0u) ||
         (cellul.find(&(CatenaFinitaCfg){
-             .src = s_spec.box_run[0], .cap = PATH_MAX_LEN, .other = ".rustup", .other_cap = POOL_BYTES}) != NULL));
+             .src = s_spec.box_run[0], .cap = PATH_MAX_LEN, .other = ".rustup", .other_cap = POOL_BYTES}) !=
+         EMBED_NULL));
     TEST_ASSERT_TRUE(
         EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = "c", .spec = &s_spec));
     TEST_ASSERT_TRUE(s_spec.box_whole);
@@ -685,7 +688,7 @@ static void numbered(VerbaLinea *line, const char *head, unsigned int count, con
         mmgr_line_put(line, head);
         mmgr_line_decimal(line, at, 1u);
         mmgr_line_put(line, "\"");
-        if (value != NULL)
+        if (value != EMBED_NULL)
         {
             mmgr_line_put(line, value);
         }
@@ -717,17 +720,17 @@ static void box_folders(VerbaLinea *line, unsigned int count)
 
 static void manifest_built(void)
 {
-    VerbaLinea line = {s_manifest_text, sizeof(s_manifest_text), 0ULL};
+    VerbaLinea line = {s_manifest_text, EMBED_SIZEOF(s_manifest_text), 0ULL};
     mmgr_line_put(&line,
                   "{\"tools\":[{\"id\":\"bare\"},{\"id\":\"big\",\"name\":\"Big\",\"server\":{\"program\":\"big\","
                   "\"languages\":[5,\"zzz\",\"zz\",\"");
     repeated(&line, 'L', 300u);
     mmgr_line_put(&line, "\"");
-    numbered(&line, "l", 70u, NULL);
+    numbered(&line, "l", 70u, EMBED_NULL);
     mmgr_line_put(&line, "],\"args\":[\"a\",7,\"");
     repeated(&line, 'A', 300u);
     mmgr_line_put(&line, "\"");
-    numbered(&line, "b", 40u, NULL);
+    numbered(&line, "b", 40u, EMBED_NULL);
     mmgr_line_put(&line, "],\"ids\":{\"zz\":\"zed\",\"y\":5,\"");
     repeated(&line, 'k', 40u);
     mmgr_line_put(&line, "\":\"k\",\"n\":\"");
@@ -766,13 +769,13 @@ static void start_given(void)
     s_manifest = s_manifest_text;
     s_alive = 1;
     s_refreshed = 0;
-    s_complaint = NULL;
+    s_complaint = EMBED_NULL;
     s_launched = s_one;
-    s_swapped_in = NULL;
+    s_swapped_in = EMBED_NULL;
     s_freed = 0;
     s_has = 0;
     s_shared = 0;
-    memor.set(&(MemoriaCfg){.dst = s_long_path, .val = 'p', .bytes = sizeof(s_long_path) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long_path, .val = 'p', .bytes = EMBED_SIZEOF(s_long_path) - 1u});
     s_unstarted = 0u;
     s_refs = 0u;
     s_unrefs = 0u;
@@ -783,19 +786,19 @@ static void start_given(void)
     s_waits = 0u;
     s_opened[0] = '\0';
     s_opened_id[0] = '\0';
-    memor.set(&(MemoriaCfg){.dst = s_servers.running, .val = 0, .bytes = sizeof(s_servers.running)});
+    memor.set(&(MemoriaCfg){.dst = s_servers.running, .val = 0, .bytes = EMBED_SIZEOF(s_servers.running)});
     s_servers.failed = 0u;
     s_servers.restarted = 0u;
     // the servers serve the case's tree already. Thus a first start takes no place out and keeps the counts
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_servers.root, .src = "tree", .cap = PATH_MAX_LEN});
-    memor.set(&(MemoriaCfg){.dst = s_servers.failed_tool, .val = 0, .bytes = sizeof(s_servers.failed_tool)});
-    memor.set(&(MemoriaCfg){.dst = s_servers.restart_tool, .val = 0, .bytes = sizeof(s_servers.restart_tool)});
+    memor.set(&(MemoriaCfg){.dst = s_servers.failed_tool, .val = 0, .bytes = EMBED_SIZEOF(s_servers.failed_tool)});
+    memor.set(&(MemoriaCfg){.dst = s_servers.restart_tool, .val = 0, .bytes = EMBED_SIZEOF(s_servers.restart_tool)});
 }
 
 // the server of `language` for the tree `root`, why it has none in s_why
 static Lsp *served(const char *language, const char *root)
 {
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     Lsp *const server = servers_server(&(ServersLanguageCtx){
         .language = language, .spec = &s_start_spec, .root = root, .sink = &s_sink, .err_msg = &why});
     (void)mmgr_line_finish(&why);
@@ -893,7 +896,7 @@ void test_a_server_that_a_caller_has_is_not_let_go(void)
     // the server is quiet for longer than any asks earn, and a caller still cuts the slice of a file for it
     s_servers.running[0].quiet_from = clock_milliseconds() - (2ULL * SERVERS_QUIET_MAX);
     s_shared = 1;
-    SaveGoing going = {{NULL}, 0u};
+    SaveGoing going = {{EMBED_NULL}, 0u};
     servers_table_run(save_going_job, &going);
     TEST_ASSERT_EQUAL_UINT(0u, going.goes);
     TEST_ASSERT_TRUE(s_servers.running[0].used);
@@ -938,7 +941,7 @@ static unsigned int started_until_stopped(const char *language)
     TEST_ASSERT_EQUAL_PTR(s_one, served(language, "tree"));
     s_alive = 0;
     unsigned int again = 0u;
-    while ((again < 16u) && (served(language, "tree") != NULL))
+    while ((again < 16u) && (served(language, "tree") != EMBED_NULL))
     {
         again += 1u;
     }
@@ -951,24 +954,24 @@ void test_a_server_that_ends_too_often_stays_stopped_and_says_why(void)
     s_complaint = "it broke";
     TEST_ASSERT_EQUAL_UINT(SERVERS_RESTARTS, started_until_stopped("zz"));
     TEST_ASSERT_NOT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_why, .cap = sizeof(s_why), .other = ": it broke", .other_cap = POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_why, .cap = EMBED_SIZEOF(s_why), .other = ": it broke", .other_cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_UINT(1u, s_reports);
     // the next start finds the failure and launches nothing
     s_why[0] = '\0';
     TEST_ASSERT_NULL(served("zz", "tree"));
     TEST_ASSERT_NOT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_why, .cap = sizeof(s_why), .other = ": it broke", .other_cap = POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_why, .cap = EMBED_SIZEOF(s_why), .other = ": it broke", .other_cap = POOL_BYTES}));
     // a server that ended without a complaint says why with none after it
-    s_complaint = NULL;
+    s_complaint = EMBED_NULL;
     TEST_ASSERT_EQUAL_UINT(SERVERS_RESTARTS, started_until_stopped("cc"));
-    TEST_ASSERT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = s_why, .cap = sizeof(s_why), .other = ": ", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = s_why, .cap = EMBED_SIZEOF(s_why), .other = ": ", .other_cap = POOL_BYTES}));
 }
 
 void test_a_launch_that_fails_is_not_tried_again(void)
 {
     start_given();
-    s_launched = NULL;
+    s_launched = EMBED_NULL;
     TEST_ASSERT_NULL(served("zz", "tree"));
     TEST_ASSERT_EQUAL_STRING("it did not start", s_why);
     s_launched = s_one;
@@ -1037,7 +1040,7 @@ void test_with_every_place_in_use_a_server_starts_with_no_place(void)
         s_servers.running[at].lsp = s_two;
     }
     TEST_ASSERT_EQUAL_PTR(s_one, served("zz", "tree"));
-    s_launched = NULL;
+    s_launched = EMBED_NULL;
     TEST_ASSERT_NULL(served("zz", "tree"));
 }
 
@@ -1046,7 +1049,7 @@ void test_failures_and_ends_past_their_room_go_uncounted(void)
     start_given();
     // with every failure's place taken, the start tries again a launch that failed
     s_servers.failed = SERVERS_FAILED;
-    s_launched = NULL;
+    s_launched = EMBED_NULL;
     TEST_ASSERT_NULL(served("zz", "tree"));
     s_launched = s_one;
     TEST_ASSERT_EQUAL_PTR(s_one, served("zz", "tree"));

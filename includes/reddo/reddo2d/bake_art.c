@@ -252,8 +252,8 @@ unsigned long long bake_art_bytes(const Reddo2dSkeleton *skeleton)
 unsigned int bake_covered(const Raster *raster, const unsigned int *within, unsigned int *box)
 {
     const unsigned int whole[4] = {0u, 0u, raster->width, raster->height};
-    const unsigned int *const bounds = (within != NULL) ? within : whole;
-    const embed_word row_bytes = (embed_word)bounds[2] * sizeof(Color);
+    const unsigned int *const bounds = (within != EMBED_NULL) ? within : whole;
+    const embed_word row_bytes = (embed_word)bounds[2] * EMBED_SIZEOF(Color);
     unsigned int top = raster->height;
     unsigned int bottom = 0u;
     unsigned int left = raster->width;
@@ -268,8 +268,8 @@ unsigned int bake_covered(const Raster *raster, const unsigned int *within, unsi
         }
         const embed_word clear_end = EMBED_CALL(memor.run_last, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         // a row holds fewer pixels than an unsigned int counts
-        const unsigned int first = bounds[0] + (unsigned int)(clear / sizeof(Color));
-        const unsigned int last = bounds[0] + bounds[2] - (unsigned int)(clear_end / sizeof(Color));
+        const unsigned int first = bounds[0] + (unsigned int)(clear / EMBED_SIZEOF(Color));
+        const unsigned int last = bounds[0] + bounds[2] - (unsigned int)(clear_end / EMBED_SIZEOF(Color));
         top = (y < top) ? y : top;
         bottom = y + 1u;
         left = (first < left) ? first : left;
@@ -287,7 +287,7 @@ void bake_cleared(const Raster *raster, const unsigned int *box)
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels + ((embed_word)(box[1] + y) * raster->width) + box[0],
-                   .val = 0u, .bytes = (embed_word)box[2] * sizeof(Color));
+                   .val = 0u, .bytes = (embed_word)box[2] * EMBED_SIZEOF(Color));
     }
 }
 
@@ -316,7 +316,7 @@ static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachmen
         *args->refused_out = attachment->line;
         return answer;
     }
-    (void)bake_covered(raster, NULL, box);
+    (void)bake_covered(raster, EMBED_NULL, box);
     unsigned int answer_kept = ((kept[BAKE_GROUP_MESH] & BAKE_KEPT_COLOR) != 0u)
                                    ? bake_mesh_kept(bake, raster, box, &kept[BAKE_GROUP_KEPT])
                                    : REDDO2D_READ;
@@ -399,7 +399,7 @@ static unsigned int art_companions_placed(Bake *bake, unsigned int at, Raster *r
     {
         BakeCompanion *const companion = bake_companion_of(bake, kind, at);
         float box[4];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = box, .src = s_part_box, .bytes = sizeof(box));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = box, .src = s_part_box, .bytes = EMBED_SIZEOF(box));
         if (companion->kind == BAKE_GROUP)
         {
             const unsigned int *const kept = &boxes[BAKE_GROUP_INTS * companion->source];
@@ -447,12 +447,12 @@ static unsigned int art_groups_placed(Bake *bake)
     const Reddo2dBakeCfg *const args = bake->args;
     const Reddo2dSvgDocument *const art = args->art_read;
     const unsigned int records = bake->records;
-    if (art == NULL)
+    if (art == EMBED_NULL)
     {
         // each companion is a part, and a part takes no paint
         for (unsigned int at = 0u; (bake->companions != 0u) && (at < records); at += 1u)
         {
-            (void)art_companions_placed(bake, at, NULL, NULL);
+            (void)art_companions_placed(bake, at, EMBED_NULL, EMBED_NULL);
         }
         return REDDO2D_READ;
     }
@@ -461,10 +461,10 @@ static unsigned int art_groups_placed(Bake *bake)
                      .height = (unsigned int)arith_ceil_f32(art->height)};
     raster.width = (raster.width == 0u) ? 1u : raster.width;
     raster.height = (raster.height == 0u) ? 1u : raster.height;
-    const embed_word pixels = (embed_word)raster.width * raster.height * sizeof(Color);
-    const embed_word boxes = (embed_word)art->groups_count * BAKE_GROUP_INTS * sizeof(unsigned int);
+    const embed_word pixels = (embed_word)raster.width * raster.height * EMBED_SIZEOF(Color);
+    const embed_word boxes = (embed_word)art->groups_count * BAKE_GROUP_INTS * EMBED_SIZEOF(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(pixels + boxes + 8u, args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -552,8 +552,8 @@ void bake_images_put(const Bake *bake)
                    .bytes = REDDO2D_CHAIN_BYTES);
         image->width = region->image.width;
         image->height = region->image.height;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = image->box, .val = 0u, .bytes = sizeof(image->box));
-        if ((region->kind == BAKE_SHAPES) && (region->document != NULL))
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = image->box, .val = 0u, .bytes = EMBED_SIZEOF(image->box));
+        if ((region->kind == BAKE_SHAPES) && (region->document != EMBED_NULL))
         {
             // shapes with no box here have no outline, and the bake draws them as it does each other one
             (void)EMBED_CALL(reddo2d_svg_boxed, Reddo2dSvgPaintCfg, .document_read = region->document,
@@ -568,7 +568,7 @@ unsigned int bake_art_made(Bake *bake)
     const Reddo2dBakeCfg *const args = bake->args;
     const unsigned long long bytes = bake->measure->text;
     bake->shapes_text = bake_cell_taken(args, (embed_word)bytes);
-    if (bake->shapes_text == NULL)
+    if (bake->shapes_text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -576,18 +576,18 @@ unsigned int bake_art_made(Bake *bake)
     art_text_put(bake, &line);
     // the text of the document is far shorter than an unsigned int counts
     const unsigned int length = (unsigned int)mmgr_line_finish(&line);
-    unsigned int answer = EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = bake->shapes_text,
-                                     .length = length, .file = &bake->shapes, .owner = args->owner,
-                                     .persistent = (args->pose_bake != NULL) ? 1u : 0u, .line_out = args->refused_out);
+    unsigned int answer = EMBED_CALL(
+        reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = bake->shapes_text, .length = length, .file = &bake->shapes,
+        .owner = args->owner, .persistent = (args->pose_bake != EMBED_NULL) ? 1u : 0u, .line_out = args->refused_out);
     const unsigned int shapes = bake->shapes.document.shapes_count;
     bake->images = (answer == REDDO2D_READ)
-                       ? bake_cell_taken(args, (embed_word)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *))
-                       : NULL;
-    answer = ((answer == REDDO2D_READ) && (bake->images == NULL)) ? REDDO2D_NO_CELL : answer;
+                       ? bake_cell_taken(args, (embed_word)((shapes == 0u) ? 1u : shapes) * EMBED_SIZEOF(Raster *))
+                       : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (bake->images == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->images, .val = 0u,
-                   .bytes = (embed_word)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *));
+                   .bytes = (embed_word)((shapes == 0u) ? 1u : shapes) * EMBED_SIZEOF(Raster *));
     }
     if (answer != REDDO2D_READ)
     {
@@ -600,15 +600,15 @@ unsigned int bake_art_made(Bake *bake)
 void bake_art_ended(Bake *bake)
 {
     const CellOwner *const owner = bake->args->owner;
-    if (bake->images != NULL)
+    if (bake->images != EMBED_NULL)
     {
         g_platform_guard->buf_release(bake->images, owner);
-        bake->images = NULL;
+        bake->images = EMBED_NULL;
     }
     EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &bake->shapes, .owner = owner);
-    if (bake->shapes_text != NULL)
+    if (bake->shapes_text != EMBED_NULL)
     {
         g_platform_guard->buf_release(bake->shapes_text, owner);
-        bake->shapes_text = NULL;
+        bake->shapes_text = EMBED_NULL;
     }
 }

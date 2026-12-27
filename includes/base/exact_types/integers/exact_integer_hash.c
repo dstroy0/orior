@@ -153,7 +153,7 @@ embed_word orior_exact_agreement_using(int (*equal)(const OriorExactInteger *lef
 
     // The order and the room its sort writes are two places an entry. Past this bound their size in
     // bytes wraps embed_word, and the scan below needs no allocation to answer.
-    const embed_word widest = (~(embed_word)0) / (2u * sizeof(ExactPlace));
+    const embed_word widest = (~(embed_word)0) / (2u * EMBED_SIZEOF(ExactPlace));
     if (count > widest)
     {
         return agreement_without_order(equal, positions, values, count, lag);
@@ -161,8 +161,8 @@ embed_word orior_exact_agreement_using(int (*equal)(const OriorExactInteger *lef
 
     // Explicit cast takes the cell of the pool as the places that it holds, the order first and the room after it
     ExactPlace *const order =
-        (ExactPlace *)g_exact_guard->temporary_buf_alloc(2u * count * sizeof(ExactPlace), g_exact_owner);
-    if (order == NULL)
+        (ExactPlace *)g_exact_guard->temporary_buf_alloc(2u * count * EMBED_SIZEOF(ExactPlace), g_exact_owner);
+    if (order == EMBED_NULL)
     {
         // No order. The scan answers instead. Slower and correct beats absent.
         return agreement_without_order(equal, positions, values, count, lag);
@@ -179,7 +179,7 @@ embed_word orior_exact_agreement_using(int (*equal)(const OriorExactInteger *lef
     (void)memor.sort(&(MemoriaCfg){.dst = order,
                                    .scratch = order + count,
                                    .count = count,
-                                   .bytes = sizeof(ExactPlace),
+                                   .bytes = EMBED_SIZEOF(ExactPlace),
                                    .order = exact_place_order});
     embed_word first = 0u;
     while (first < count)

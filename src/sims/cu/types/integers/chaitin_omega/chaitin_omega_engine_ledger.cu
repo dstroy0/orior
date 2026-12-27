@@ -13,19 +13,19 @@
 // after it. The answer is their count [RETURNS OWNERSHIP]
 embed_word omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
 {
-    *jobs = NULL;
+    *jobs = EMBED_NULL;
     embed_word length = 0u;
     const char *const text = omega_text_read(path, &length);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0u;
     }
     OmegaEngineJob *const read_jobs =
-        (OmegaEngineJob *)omega_taken(omega_text_lines(text, length) + 1u, sizeof(OmegaEngineJob), 1);
+        (OmegaEngineJob *)omega_taken(omega_text_lines(text, length) + 1u, EMBED_SIZEOF(OmegaEngineJob), 1);
     embed_word count = 0u;
     char line[1024];
     embed_word line_at = 0u;
-    while (omega_text_line(text, length, &line_at, line, sizeof(line)) != 0)
+    while (omega_text_line(text, length, &line_at, line, EMBED_SIZEOF(line)) != 0)
     {
         OmegaEngineJob job;
         omega_results_open(&job.results);
@@ -112,7 +112,7 @@ int omega_engine_ledger_write(const char *path, const OmegaEngineJob *job)
     // the job's line in an array at a fixed bound, then added to the ledger as one record. The ledger's read ends a
     // line that a stop cut short (omega_text_read), thus this line starts a line of its own
     char text[OMEGA_LEDGER_LINE_BYTES];
-    VerbaLinea ledger_line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea ledger_line = mmgr_line_over(text, EMBED_SIZEOF(text));
     const unsigned int length = job->length;
     const OmegaResults *const results = &job->results;
     {
@@ -183,7 +183,7 @@ void omega_engine_settle(const OmegaCounts *counts, OmegaEngineJob *job, const O
 // failed take
 int omega_buffer_room(OmegaBuffer *buffers, TesseraJobCells *cells, OmegaBufferName name, embed_word bytes)
 {
-    buffers[name].data = NULL;
+    buffers[name].data = EMBED_NULL;
     buffers[name].bytes = 0u;
     if (!tessera_job_cells_room(cells, bytes, &buffers[name].data))
     {
@@ -204,10 +204,10 @@ static const OmegaBufferName s_retained_buffers[OMEGA_LIVE_PARTS] = {
 // the bytes of each of the four parts of the live terms at `extent`
 void omega_extent_bytes(const OmegaPoolExtent *extent, embed_word bytes[OMEGA_LIVE_PARTS])
 {
-    bytes[0] = (embed_word)extent->live * sizeof(OmegaTerm);
-    bytes[1] = (embed_word)extent->tokens * sizeof(OmegaToken);
-    bytes[2] = (embed_word)extent->stored * sizeof(OmegaToken);
-    bytes[3] = (embed_word)extent->ends * sizeof(unsigned long long);
+    bytes[0] = (embed_word)extent->live * EMBED_SIZEOF(OmegaTerm);
+    bytes[1] = (embed_word)extent->tokens * EMBED_SIZEOF(OmegaToken);
+    bytes[2] = (embed_word)extent->stored * EMBED_SIZEOF(OmegaToken);
+    bytes[3] = (embed_word)extent->ends * EMBED_SIZEOF(unsigned long long);
 }
 
 // Each movable cell of the live terms grown to hold `bytes` of its part. A round calls it after it copied the cells
@@ -222,9 +222,9 @@ int omega_live_room(OmegaLive *live, const embed_word bytes[OMEGA_LIVE_PARTS])
             continue;
         }
         platform_device_movable_given(live->cell[part], platform_place_g_program_owner);
-        live->cell[part] = NULL;
+        live->cell[part] = EMBED_NULL;
         live->capacity[part] = 0ULL;
-        const void *cell = NULL;
+        const void *cell = EMBED_NULL;
         if (!platform_device_movable_room_taken(bytes[part], platform_place_g_program_owner, &cell))
         {
             platform_device_movable_given(cell, platform_place_g_program_owner);
@@ -279,7 +279,7 @@ void omega_live_given(OmegaLive *live)
     for (unsigned int part = OMEGA_LIVE_PARTS; part > 0u; part -= 1u)
     {
         platform_device_movable_given(live->cell[part - 1u], platform_place_g_program_owner);
-        live->cell[part - 1u] = NULL;
+        live->cell[part - 1u] = EMBED_NULL;
         live->capacity[part - 1u] = 0ULL;
     }
 }
@@ -291,9 +291,9 @@ int omega_buffer_scan(SimResults *results, const unsigned long long *values, uns
     int ok = sim_status_check(results, !platform_device_scanned(values, sums, count, 0), "engine: scan");
     unsigned long long last[2] = {0ULL, 0ULL};
     ok = ok &&
-         sim_status_check(results, !platform_device_crossed_out(&last[0], &sums[count - 1ULL], sizeof(last[0])),
+         sim_status_check(results, !platform_device_crossed_out(&last[0], &sums[count - 1ULL], EMBED_SIZEOF(last[0])),
                           "engine: scan read") &&
-         sim_status_check(results, !platform_device_crossed_out(&last[1], &values[count - 1ULL], sizeof(last[1])),
+         sim_status_check(results, !platform_device_crossed_out(&last[1], &values[count - 1ULL], EMBED_SIZEOF(last[1])),
                           "engine: scan read");
     *total = last[0] + last[1];
     return ok;
@@ -315,7 +315,7 @@ static int omega_pool_job_sized(SimResults *results, OmegaBuffer *buffers, Tesse
                                 const OmegaEngineJob *job, unsigned long long *total)
 {
     const unsigned long long count = job->count;
-    const embed_word word = sizeof(unsigned long long);
+    const embed_word word = EMBED_SIZEOF(unsigned long long);
     *total = 0ULL;
     if (!omega_buffer_room(buffers, cells, OMEGA_BUFFER_OUT_SIZES, (embed_word)count * word) ||
         !omega_buffer_room(buffers, cells, OMEGA_BUFFER_OUT_BASES, (embed_word)count * word))
@@ -379,7 +379,8 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
 
 // A term's bytes across a round's buffers: itself three times, in its movable cell, in the copy of the round and as
 // retained. Also its settled record and its twelve sizes and bases
-#define OMEGA_ENGINE_TERM_BYTES ((3u * sizeof(OmegaTerm)) + sizeof(OmegaSettled) + (12u * sizeof(unsigned long long)))
+#define OMEGA_ENGINE_TERM_BYTES                                                                                        \
+    ((3u * EMBED_SIZEOF(OmegaTerm)) + EMBED_SIZEOF(OmegaSettled) + (12u * EMBED_SIZEOF(unsigned long long)))
 
 // A token's bytes across a round's buffers. Its token, its watcher's copy and a spine end take 24 each. They are in
 // their movable cells, in the copy of the round and as retained. Also its two frames (2), its record and its plan (8
@@ -407,6 +408,6 @@ unsigned long long omega_engine_declared(const OmegaCounts *counts)
         }
     }
     // each cell adds its header and owner word, and its rounding to the grain of a cell at max
-    return (terms * OMEGA_ENGINE_TERM_BYTES) + (tokens * OMEGA_ENGINE_TOKEN_BYTES) + sizeof(counts->count) +
-           sizeof(OmegaRoundTotals) + (OMEGA_ENGINE_CELLS * platform_cell_bytes(0ULL));
+    return (terms * OMEGA_ENGINE_TERM_BYTES) + (tokens * OMEGA_ENGINE_TOKEN_BYTES) + EMBED_SIZEOF(counts->count) +
+           EMBED_SIZEOF(OmegaRoundTotals) + (OMEGA_ENGINE_CELLS * platform_cell_bytes(0ULL));
 }

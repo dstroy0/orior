@@ -36,11 +36,11 @@
 
 // the place among the launch's parameters the count is at, in bytes: past the cases' address and the records',
 // the kernel's (in, out, count)
-#define CUBIN_RUN_COUNT_PLACE (2u * (unsigned int)sizeof(void *))
+#define CUBIN_RUN_COUNT_PLACE (2u * (unsigned int)EMBED_SIZEOF(void *))
 
 // the place of the shared region's address among the launch's parameters, in bytes. It is the fourth parameter, past
 // the count. The container declares it at eight bytes (container_check)
-#define CUBIN_RUN_SHARED_PLACE (3u * (unsigned int)sizeof(void *))
+#define CUBIN_RUN_SHARED_PLACE (3u * (unsigned int)EMBED_SIZEOF(void *))
 
 // the max threads one launch gives a case each, and the max cases a question gives: every case is a thread's
 #define CUBIN_RUN_THREADS_MAX (1u << 20u)

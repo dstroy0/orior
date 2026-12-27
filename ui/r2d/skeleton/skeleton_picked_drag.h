@@ -61,9 +61,9 @@ typedef struct
 } R2dSkeletonPickedDrag;
 
 // The drags `kept` of the press `press`: its bone, and each selected bone and attachment. A selected bone or `slot` has
-// a bit in `bone_picks` or in `slot_picks`, each NULL for no selection. In the axes World, Translate leaves out each
-// one that a selected bone carries. `options` are the REDDO2D_COMPENSATE_* that act. `setup` is 1 in setup mode, and
-// `vertices_out` is room for the work
+// a bit in `bone_picks` or in `slot_picks`, each EMBED_NULL for no selection. In the axes World, Translate leaves out
+// each one that a selected bone carries. `options` are the REDDO2D_COMPENSATE_* that act. `setup` is 1 in setup mode,
+// and `vertices_out` is room for the work
 void r2d_skeleton_picked_drag_begun(const R2dSkeletonPickedDragCfg *args);
 // The drag of the attachment that the `slot` `slot` shows, begun at the place of `press` into `drag_out`. The answer is
 // the attachment that takes the change, or REDDO2D_NONE where the tools take none

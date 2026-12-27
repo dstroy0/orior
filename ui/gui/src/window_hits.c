@@ -223,7 +223,7 @@ void window_hit_read(const GuiWindowCtx *args)
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.terminal, .x = x, .y = y))
     {
         const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
-        if (foot == NULL)
+        if (foot == EMBED_NULL)
         {
             input->hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->frame, .x = x, .y = y,
                                     .index = &input->index, .row = &input->row, .column = &input->column);
@@ -247,7 +247,7 @@ void window_hit_read(const GuiWindowCtx *args)
     {
         // the pane's head's action where the pixel is on one, else its row
         const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
-        if (table == NULL)
+        if (table == EMBED_NULL)
         {
             return;
         }
@@ -268,7 +268,7 @@ void window_hit_read(const GuiWindowCtx *args)
     // the Definitions pane's column takes every press on it. A press on its head is the head's action, and a press on
     // a row is the row's
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
-    if ((definitions != NULL) &&
+    if ((definitions != EMBED_NULL) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.column, .x = x, .y = y))
     {
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions,
@@ -287,7 +287,7 @@ void window_hit_read(const GuiWindowCtx *args)
     // the side at the right takes every press on it while a tool's pane is in it. A press on its head is the head's
     // action, and a press on a row is the row's
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
-    if ((right != NULL) &&
+    if ((right != EMBED_NULL) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right, .x = x, .y = y))
     {
         const unsigned int pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window);
@@ -326,7 +326,7 @@ void window_hit_read(const GuiWindowCtx *args)
         input->hit = GUI_HIT_PREVIEW;
         return;
     }
-    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
+    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL)
     {
         return;
     }

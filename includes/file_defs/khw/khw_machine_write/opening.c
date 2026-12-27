@@ -37,7 +37,7 @@ static unsigned int opening_row_read(const char *ksc_path, const char *question,
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
         const char *const line = kfile_lines_line(&s_file, &walk, at);
-        if ((line != NULL) && ksc_row_read(line, "run", &s_row) &&
+        if ((line != EMBED_NULL) && ksc_row_read(line, "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (opening_text_order(s_row.question, question,
@@ -76,7 +76,7 @@ int khw_field_covering_read(const char *ksc_path, unsigned int first, unsigned i
         unsigned int from = 0u;
         unsigned int width = 0u;
         const char *const line = kfile_lines_line(&s_file, &walk, at);
-        if ((line != NULL) && ksc_field_read(line, name, sizeof(name), &from, &width) && (width != 0u) &&
+        if ((line != EMBED_NULL) && ksc_field_read(line, name, EMBED_SIZEOF(name), &from, &width) && (width != 0u) &&
             (from <= first) && (last < (from + width)) && (!found || (width < narrowest)))
         {
             *field_first = from;
@@ -102,7 +102,7 @@ int khw_guard_field_read(const char *ksc_path, unsigned int *first, unsigned int
         unsigned int from = 0u;
         unsigned int width = 0u;
         const char *const line = kfile_lines_line(&s_file, &walk, at);
-        if ((line != NULL) && ksc_field_read(line, name, sizeof(name), &from, &width) &&
+        if ((line != EMBED_NULL) && ksc_field_read(line, name, EMBED_SIZEOF(name), &from, &width) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "guard",
                         .ci = EMBED_FALSE)))
         {

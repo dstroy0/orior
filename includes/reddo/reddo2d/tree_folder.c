@@ -19,7 +19,7 @@ unsigned int reddo2d_tree_folder_next(const Reddo2dTreeFolderCfg *args)
     {
         const char *const slash =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = args->name + at, .cap = length - at, .byte = '/');
-        if (slash == NULL)
+        if (slash == EMBED_NULL)
         {
             return 0u;
         }
@@ -130,7 +130,7 @@ static int folder_depth_grouped(FolderGroups *groups)
             }
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = groups->order, .src = order, .bytes = put * sizeof(*order));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = groups->order, .src = order, .bytes = put * EMBED_SIZEOF(*order));
     return deeper;
 }
 
@@ -149,5 +149,5 @@ void reddo2d_tree_folder_grouped(const Reddo2dTreeFolderCfg *args)
     {
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->order_out, .src = groups.order,
-               .bytes = groups.count * sizeof(*groups.order));
+               .bytes = groups.count * EMBED_SIZEOF(*groups.order));
 }

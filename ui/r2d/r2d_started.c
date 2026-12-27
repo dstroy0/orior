@@ -48,7 +48,7 @@
 void r2d_message_said(const char *id)
 {
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    VerbaLinea said = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&said, command_line_message(id));
     mmgr_line_ch(&said, '\n');
     (void)mmgr_line_finish(&said);
@@ -86,7 +86,7 @@ int r2d_import_started(const char *root, const char *relative)
 {
     char program[PATH_MAX_LEN];
     const PlatformSetting settings[1u] = {{R2D_SETTING_ROOT, root}};
-    const char *const words[3u] = {program, relative, NULL};
+    const char *const words[3u] = {program, relative, EMBED_NULL};
     unsigned int id = 0u;
     // the new r2d starts outside the job of this r2d, which ends each process in it, and so it runs on alone
     return EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
@@ -105,15 +105,17 @@ int r2d_tab_started(const char *root, const char *command, const char *path)
     {
         return 0;
     }
-    VerbaLinea line = mmgr_line_over(program, sizeof(program));
-    line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
-                         .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
+    VerbaLinea line = mmgr_line_over(program, EMBED_SIZEOF(program));
+    line.at =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = EMBED_SIZEOF(program)}), .set = "/\\");
     mmgr_line_put(&line, "tab");
     mmgr_line_put(&line, system_facts()->program_end);
     // the start takes out a setting with no value, and thus tab does not get a file or a workspace that r2d started
     // with
-    const PlatformSetting settings[3u] = {{R2D_SETTING_ROOT, root}, {"ORIOR_FILE", NULL}, {"ORIOR_WORKSPACE", NULL}};
-    const char *const words[5u] = {program, "file", command, path, NULL};
+    const PlatformSetting settings[3u] = {
+        {R2D_SETTING_ROOT, root}, {"ORIOR_FILE", EMBED_NULL}, {"ORIOR_WORKSPACE", EMBED_NULL}};
+    const char *const words[5u] = {program, "file", command, path, EMBED_NULL};
     unsigned int id = 0u;
     // tab starts outside the job of this r2d, which ends each process in it, and so it runs on alone
     return (mmgr_line_finish(&line) != 0ULL) &&

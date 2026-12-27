@@ -125,8 +125,8 @@ int skeleton_move_animation_dotted_called(const SkeletonMoveCfg *args)
     args->owns->play->span = (R2dSheetSpan){0};
     args->owns->play->loop_ends[0] = REDDO2D_NONE;
     args->owns->play->loop_ends[1] = REDDO2D_NONE;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
     skeleton_move_position_put(&(SkeletonMoveCfg){.state = args->state, .owns = args->owns, .at = 0u, .part = 0u});
     return 1;
 }

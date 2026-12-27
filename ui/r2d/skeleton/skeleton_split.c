@@ -13,7 +13,8 @@ int r2d_skeleton_split_picked(const R2dSkeletonSplitCfg *args)
     int long_enough = 0;
     for (unsigned int at = 0u; (args->lead != REDDO2D_NONE) && (at < args->facts); at += 1u)
     {
-        const int picked = (args->picks_read != NULL) && (((args->picks_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
+        const int picked =
+            (args->picks_read != EMBED_NULL) && (((args->picks_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
         const int takes = (at == args->lead) || picked;
         // a truth is 1 or 0
         args->picks_out[at / 64u] |= (unsigned long long)takes << (at % 64u);

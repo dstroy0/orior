@@ -80,7 +80,7 @@ EMBED_INLINE unsigned int cli_leaf_type(const SqlCtx *args)
 int cli_sql_tokens(const CliSqlTextLengthDialectCfg *args)
 {
     CliSqlTokens *const tokens = args->tokens;
-    *tokens = (CliSqlTokens){NULL, 0u};
+    *tokens = (CliSqlTokens){EMBED_NULL, 0u};
     CliLeafRead read;
     const int leaved =
         EMBED_CALL(cli_symbols_text_internal.language_leaves_save, CliSymbolsTextCtx, .id = "sql",
@@ -88,9 +88,9 @@ int cli_sql_tokens(const CliSqlTextLengthDialectCfg *args)
     int taken = leaved;
     if (leaved && (read.count != 0u))
     {
-        tokens->at =
-            g_platform_guard->temporary_buf_alloc((unsigned long long)read.count * sizeof(CliSqlToken), g_db_owner);
-        taken = tokens->at != NULL;
+        tokens->at = g_platform_guard->temporary_buf_alloc((unsigned long long)read.count * EMBED_SIZEOF(CliSqlToken),
+                                                           g_db_owner);
+        taken = tokens->at != EMBED_NULL;
         for (unsigned int at = 0u; taken && (at < read.count); at += 1u)
         {
             const CliLeaf *const leaf = &read.leaf[at];
@@ -109,7 +109,7 @@ int cli_sql_tokens(const CliSqlTextLengthDialectCfg *args)
 void cli_sql_tokens_free(const CliSqlTextLengthDialectCfg *args)
 {
     g_platform_guard->buf_release(args->tokens->at, g_db_owner);
-    *args->tokens = (CliSqlTokens){NULL, 0u};
+    *args->tokens = (CliSqlTokens){EMBED_NULL, 0u};
 }
 
 // whether `length` bytes of `text` are `word` in either case
@@ -254,7 +254,7 @@ int cli_sql_statement_at(const CliSqlTextCfg *args)
     unsigned long long at = args->at_value;
     CliSqlSpan *span = args->span;
     CliSqlFinding finding;
-    memor.set(&(MemoriaCfg){.dst = &finding, .val = 0, .bytes = sizeof(finding)});
+    memor.set(&(MemoriaCfg){.dst = &finding, .val = 0, .bytes = EMBED_SIZEOF(finding)});
     finding.at = at;
     EMBED_CALL(cli_sql_text_length.statements, CliSqlTextLengthCfg, .text = args->text, .length = args->length,
                .dialect = args->dialect, .each = cli_finding_each, .context = &finding);
@@ -273,7 +273,7 @@ int cli_sql_statement_at(const CliSqlTextCfg *args)
     from += ((from < to) && (from[0] == ';')) ? 1 : 0;
     // the place lies at or past the statement's end
     const embed_word between = (from < to) ? (embed_word)(to - from) : 0u;
-    if (memor.chr(&(MemoriaCfg){.src = from, .bytes = between, .val = '\n'}) != NULL)
+    if (memor.chr(&(MemoriaCfg){.src = from, .bytes = between, .val = '\n'}) != EMBED_NULL)
     {
         return 0;
     }

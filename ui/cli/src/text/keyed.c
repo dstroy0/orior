@@ -63,8 +63,10 @@ static int keyed_order_of(const void *left, const void *right)
 static KeyedOrder keyed_order_at(const Keyed *keyed, unsigned int at)
 {
     KeyedOrder record = {0u, 0u, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = keyed->order, .offset = (embed_word)at * sizeof(record), .dst = &record, .bytes = sizeof(record)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = keyed->order,
+                                                                 .offset = (embed_word)at * EMBED_SIZEOF(record),
+                                                                 .dst = &record,
+                                                                 .bytes = EMBED_SIZEOF(record)});
     return record;
 }
 
@@ -74,11 +76,11 @@ static KeyedOrder keyed_order_at(const Keyed *keyed, unsigned int at)
 EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
 {
     Keyed *const keyed = args->keyed_out;
-    if (keyed->order != NULL)
+    if (keyed->order != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(keyed->order, g_text_owner);
     }
-    keyed->order = NULL;
+    keyed->order = EMBED_NULL;
     keyed->ordered = 0u;
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < keyed->entries; at += 1u)
@@ -86,17 +88,18 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         count += one.used ? 1u : 0u;
     }
     if (count == 0u)
     {
         return;
     }
-    KeyedOrder *const records = g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_text_owner);
-    if (records == NULL)
+    KeyedOrder *const records =
+        g_platform_guard->temporary_buf_alloc(2ULL * count * EMBED_SIZEOF(KeyedOrder), g_text_owner);
+    if (records == EMBED_NULL)
     {
         return;
     }
@@ -106,9 +109,9 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         if (one.used)
         {
             records[filled] = (KeyedOrder){one.hash, one.key_size, at};
@@ -118,15 +121,15 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
     const int sorted = memor.sort(&(MemoriaCfg){.dst = records,
                                                 .scratch = records + count,
                                                 .count = count,
-                                                .bytes = sizeof(KeyedOrder),
+                                                .bytes = EMBED_SIZEOF(KeyedOrder),
                                                 .order = keyed_order_of});
     keyed->order =
-        sorted ? g_platform_guard->movable_buf_alloc((unsigned long long)count * sizeof(KeyedOrder), g_text_owner)
-               : NULL;
-    if (keyed->order != NULL)
+        sorted ? g_platform_guard->movable_buf_alloc((unsigned long long)count * EMBED_SIZEOF(KeyedOrder), g_text_owner)
+               : EMBED_NULL;
+    if (keyed->order != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = keyed->order, .offset = 0u, .src = records, .bytes = (embed_word)count * sizeof(KeyedOrder)});
+            .cell = keyed->order, .offset = 0u, .src = records, .bytes = (embed_word)count * EMBED_SIZEOF(KeyedOrder)});
         keyed->ordered = count;
     }
     g_platform_guard->buf_release(records, g_text_owner);
@@ -166,9 +169,9 @@ EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = keyed->page[record.place / KEYED_PAGE],
-                                .offset = (embed_word)(record.place % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(record.place % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         if (one.used && (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
                              .cell = one.cell, .offset = 0u, .src = args->key, .bytes = wanted.key_size + 1u}) == 0))
         {
@@ -182,7 +185,7 @@ EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
 EMBED_INLINE void keyed_reject(const KeyedCtx *args)
 {
     char msg_buf[PATH_MAX_LEN + 256u];
-    VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
+    VerbaLinea line = {msg_buf, EMBED_SIZEOF(msg_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "keyed.not-stored",
                                            .out = &line,
                                            .names = (const char *const[]){"store", "key", "reason"},
@@ -196,7 +199,7 @@ void keyed_begin(const KeyedNameCfg *args)
 {
     const char *name = args->name;
     unsigned int entries_max = args->entries_max;
-    memor.set(&(MemoriaCfg){.dst = args->keyed_out, .val = 0, .bytes = sizeof(*args->keyed_out)});
+    memor.set(&(MemoriaCfg){.dst = args->keyed_out, .val = 0, .bytes = EMBED_SIZEOF(*args->keyed_out)});
     args->keyed_out->name = name;
     args->keyed_out->entries_max =
         (entries_max < (KEYED_PAGE * KEYED_PAGES)) ? entries_max : (KEYED_PAGE * KEYED_PAGES);
@@ -207,11 +210,11 @@ EMBED_INLINE void keyed_pages_release(const KeyedCtx *args)
 {
     for (unsigned int page = args->at; page < KEYED_PAGES; page += 1u)
     {
-        if (args->keyed_out->page[page] != NULL)
+        if (args->keyed_out->page[page] != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(args->keyed_out->page[page], g_text_owner);
         }
-        args->keyed_out->page[page] = NULL;
+        args->keyed_out->page[page] = EMBED_NULL;
     }
 }
 
@@ -225,16 +228,16 @@ EMBED_INLINE void keyed_compact(const KeyedCtx *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         if (one.used)
         {
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = keyed->page[count / KEYED_PAGE],
-                                    .offset = (embed_word)(count % KEYED_PAGE) * sizeof(KeyedEntry),
+                                    .offset = (embed_word)(count % KEYED_PAGE) * EMBED_SIZEOF(KeyedEntry),
                                     .src = &one,
-                                    .bytes = sizeof(KeyedEntry)});
+                                    .bytes = EMBED_SIZEOF(KeyedEntry)});
             count += 1u;
         }
     }
@@ -244,33 +247,35 @@ EMBED_INLINE void keyed_compact(const KeyedCtx *args)
 }
 
 // The cell of the key's entry before, where that cell holds `needed` bytes. The entry's place goes empty and the cell
-// stays for the new entry. Else the entry before goes, and its cell goes back. Returns the cell kept, or NULL for none
+// stays for the new entry. Else the entry before goes, and its cell goes back. Returns the cell kept, or EMBED_NULL for
+// none
 EMBED_INLINE const CarcerMovableEntry *keyed_cell_reused(const KeyedCtx *args)
 {
     Keyed *const keyed = args->keyed_out;
     const unsigned int at = EMBED_CALL(keyed_find, KeyedCtx, .keyed = keyed, .key = args->key, .hash = args->hash);
     if (at >= keyed->entries)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     KeyedEntry one = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                                                                 .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
-                                                                 .dst = &one,
-                                                                 .bytes = sizeof(one)});
-    if (!one.used || (one.cell == NULL) || (one.size < args->needed))
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                            .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
+                            .dst = &one,
+                            .bytes = EMBED_SIZEOF(one)});
+    if (!one.used || (one.cell == EMBED_NULL) || (one.size < args->needed))
     {
         EMBED_CALL(keyed_table.remove_at, KeyedCfg, .keyed_out = keyed, .at = at);
-        return NULL;
+        return EMBED_NULL;
     }
     const CarcerMovableEntry *const retained = one.cell;
     one.used = 0;
-    one.cell = NULL;
+    one.cell = EMBED_NULL;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                            .offset = (embed_word)(at % KEYED_PAGE) * sizeof(KeyedEntry),
+                            .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(KeyedEntry),
                             .src = &one,
-                            .bytes = sizeof(KeyedEntry)});
+                            .bytes = EMBED_SIZEOF(KeyedEntry)});
     *args->capacity_out = one.size;
     return retained;
 }
@@ -292,12 +297,12 @@ int keyed_append(const KeyedKeyAdjacentCfg *args)
         EMBED_CALL(keyed_compact, KeyedCtx, .keyed_out = args->keyed_out);
     }
     const unsigned int page = args->keyed_out->entries / KEYED_PAGE;
-    if ((args->keyed_out->entries < args->keyed_out->entries_max) && (args->keyed_out->page[page] == NULL))
+    if ((args->keyed_out->entries < args->keyed_out->entries_max) && (args->keyed_out->page[page] == EMBED_NULL))
     {
         args->keyed_out->page[page] =
-            g_platform_guard->movable_buf_alloc(KEYED_PAGE * sizeof(KeyedEntry), g_text_owner);
+            g_platform_guard->movable_buf_alloc(KEYED_PAGE * EMBED_SIZEOF(KeyedEntry), g_text_owner);
     }
-    if ((args->keyed_out->entries == args->keyed_out->entries_max) || (args->keyed_out->page[page] == NULL))
+    if ((args->keyed_out->entries == args->keyed_out->entries_max) || (args->keyed_out->page[page] == EMBED_NULL))
     {
         (void)g_platform_guard->movable_buf_release(retained, g_text_owner);
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
@@ -306,8 +311,8 @@ int keyed_append(const KeyedKeyAdjacentCfg *args)
         return 0;
     }
     const CarcerMovableEntry *const place =
-        (retained != NULL) ? retained : g_platform_guard->movable_buf_alloc(capacity, g_text_owner);
-    if (place == NULL)
+        (retained != EMBED_NULL) ? retained : g_platform_guard->movable_buf_alloc(capacity, g_text_owner);
+    if (place == EMBED_NULL)
     {
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
                    .why = command_line_message("keyed.not-enough-memory"));
@@ -320,16 +325,16 @@ int keyed_append(const KeyedKeyAdjacentCfg *args)
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = place, .offset = key_size + 1u, .src = args->adjacent_value, .bytes = adjacent_size + 1u});
     // a size the cell allocated fits an embed_word; a text out of a cell crosses in windows
-    if (args->text_cell == NULL)
+    if (args->text_cell == EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = place, .offset = (embed_word)text_at, .src = args->text, .bytes = (embed_word)args->size_value});
     }
-    for (unsigned long long at = 0ULL; (args->text_cell != NULL) && (at < args->size_value);)
+    for (unsigned long long at = 0ULL; (args->text_cell != EMBED_NULL) && (at < args->size_value);)
     {
         char window[KEYED_WINDOW];
         const unsigned long long left = args->size_value - at;
-        const unsigned long long bytes = (left < sizeof(window)) ? left : sizeof(window);
+        const unsigned long long bytes = (left < EMBED_SIZEOF(window)) ? left : EMBED_SIZEOF(window);
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->text_cell,
                                                                      .offset = (embed_word)(args->text_at + at),
                                                                      .dst = window,
@@ -351,9 +356,9 @@ int keyed_append(const KeyedKeyAdjacentCfg *args)
                               args->size_value};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->keyed_out->entries) / KEYED_PAGE],
-                            .offset = (embed_word)((args->keyed_out->entries) % KEYED_PAGE) * sizeof(KeyedEntry),
+                            .offset = (embed_word)((args->keyed_out->entries) % KEYED_PAGE) * EMBED_SIZEOF(KeyedEntry),
                             .src = &entry,
-                            .bytes = sizeof(KeyedEntry)});
+                            .bytes = EMBED_SIZEOF(KeyedEntry)});
     args->keyed_out->entries += 1u;
     EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
     return 1;
@@ -377,20 +382,20 @@ void keyed_remove_at(const KeyedCfg *args)
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->at) / KEYED_PAGE],
-                            .offset = (embed_word)((args->at) % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)((args->at) % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
-    if (one.used && (one.cell != NULL))
+                            .bytes = EMBED_SIZEOF(one)});
+    if (one.used && (one.cell != EMBED_NULL))
     {
         (void)g_platform_guard->movable_buf_release(one.cell, g_text_owner);
     }
     one.used = 0;
-    one.cell = NULL;
+    one.cell = EMBED_NULL;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->at) / KEYED_PAGE],
-                            .offset = (embed_word)((args->at) % KEYED_PAGE) * sizeof(KeyedEntry),
+                            .offset = (embed_word)((args->at) % KEYED_PAGE) * EMBED_SIZEOF(KeyedEntry),
                             .src = &one,
-                            .bytes = sizeof(KeyedEntry)});
+                            .bytes = EMBED_SIZEOF(KeyedEntry)});
     EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
 }
 
@@ -411,10 +416,10 @@ void keyed_clear(const KeyedNameCfg *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->keyed_out->page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
-        if (one.used && (one.cell != NULL))
+                                .bytes = EMBED_SIZEOF(one)});
+        if (one.used && (one.cell != EMBED_NULL))
         {
             (void)g_platform_guard->movable_buf_release(one.cell, g_text_owner);
         }
@@ -432,9 +437,9 @@ void keyed_each(const KeyedEachCfg *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         if (one.used)
         {
             EMBED_CALL(args->each, EachKeyedEntryCfg, .context = args->context, .entry = one);
@@ -450,9 +455,9 @@ unsigned long long keyed_listing_size(const KeyedCfg *args)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->keyed->page[at / KEYED_PAGE],
-                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(at % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
+                                .bytes = EMBED_SIZEOF(one)});
         size += one.used ? ((unsigned long long)one.key_size + one.adjacent_size + 2ULL) : 0ULL;
     }
     return size;

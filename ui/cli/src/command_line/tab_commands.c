@@ -227,7 +227,7 @@ static int group_fits(const char *name)
         return 1;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
                                            .out = &err_msg,
                                            .names = (const char *const[]){"path"},
@@ -340,7 +340,7 @@ static int tab_mark(const CliViewCommandsCfg *args)
 {
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int displayed = editor_view_displayed();
     const int named = args->count != 0u;
     // the view on display is among the views where it is not negative
@@ -363,7 +363,7 @@ static int tab_mark_moved(const CliViewCommandsCfg *args)
     if (args->count != 0u)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         (void)(tab_is(args->name, "mark-up")
                    ? EMBED_CALL(cli_marks.up, CliMarksCfg, .path = args->words[0], .err_msg = &err_msg)
                    : EMBED_CALL(cli_marks.let_go, CliMarksCfg, .path = args->words[0], .err_msg = &err_msg));
@@ -385,7 +385,7 @@ static int tab_marks(const CliViewCommandsCfg *args)
     for (unsigned int at = 0u; EMBED_CALL(cli_marks.at, CliMarksCfg, .at = at, .path_out = path); at += 1u)
     {
         char label[PATH_MAX_LEN + 8u];
-        VerbaLinea line = {label, sizeof(label), 0ULL};
+        VerbaLinea line = {label, EMBED_SIZEOF(label), 0ULL};
         mmgr_line_decimal(&line, at + 1u, 1u);
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, path);
@@ -448,7 +448,7 @@ int cli_tab_commands_command(const CliViewCommandsCfg *args)
         {"tab-mark", 0u, 0, tab_mark},
         {"tab-ungroup", 1u, 1, tab_ungroup},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (!tab_is(args->name, s_commands[at].name))
         {
@@ -458,7 +458,7 @@ int cli_tab_commands_command(const CliViewCommandsCfg *args)
         if (args->count < s_commands[at].least)
         {
             *args->ran_out = EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
-                                        .given = (args->count != 0u) ? args->words[0] : NULL);
+                                        .given = (args->count != 0u) ? args->words[0] : EMBED_NULL);
             return 1;
         }
         *args->ran_out = s_commands[at].run(args);

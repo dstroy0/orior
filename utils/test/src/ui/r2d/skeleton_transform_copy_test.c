@@ -35,7 +35,7 @@ static float given(unsigned int at, const char *name, int by_name)
     const Reddo2dEditTransform *const copy =
         EMBED_CALL(r2d_skeleton_transform_copy.given, R2dSkeletonTransformCopyCfg, .copied = &s_copied, .at = at,
                    .name = name, .by_name = by_name);
-    return (copy != NULL) ? copy->local.rotation : -1.0f;
+    return (copy != EMBED_NULL) ? copy->local.rotation : -1.0f;
 }
 
 static int named(const char *name)

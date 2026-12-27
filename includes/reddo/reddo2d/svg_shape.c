@@ -74,10 +74,10 @@ static unsigned int element_rect(const SvgStep *step, float *numbers, unsigned i
     const float down = step->top->viewport_height;
     unsigned int rx_found = 0u;
     unsigned int ry_found = 0u;
-    unsigned int answer = svg_step_length(step, "x", across, &numbers[0], NULL);
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], NULL) : answer;
+    unsigned int answer = svg_step_length(step, "x", across, &numbers[0], EMBED_NULL);
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], EMBED_NULL) : answer;
     answer = (answer == REDDO2D_READ) ? svg_step_length(step, "rx", across, &numbers[4], &rx_found) : answer;
     answer = (answer == REDDO2D_READ) ? svg_step_length(step, "ry", down, &numbers[5], &ry_found) : answer;
     if (answer != REDDO2D_READ)
@@ -104,9 +104,10 @@ static unsigned int element_round(const SvgStep *step, unsigned int kind, float 
     const unsigned int circle = kind == REDDO2D_SVG_CIRCLE;
     unsigned int rx_found = 0u;
     unsigned int ry_found = 0u;
-    unsigned int answer = svg_step_length(step, "cx", across, &numbers[0], NULL);
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "cy", down, &numbers[1], NULL) : answer;
-    answer = ((answer == REDDO2D_READ) && circle) ? svg_step_length(step, "r", diagonal, &numbers[2], NULL) : answer;
+    unsigned int answer = svg_step_length(step, "cx", across, &numbers[0], EMBED_NULL);
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "cy", down, &numbers[1], EMBED_NULL) : answer;
+    answer =
+        ((answer == REDDO2D_READ) && circle) ? svg_step_length(step, "r", diagonal, &numbers[2], EMBED_NULL) : answer;
     answer =
         ((answer == REDDO2D_READ) && !circle) ? svg_step_length(step, "rx", across, &numbers[2], &rx_found) : answer;
     answer = ((answer == REDDO2D_READ) && !circle) ? svg_step_length(step, "ry", down, &numbers[3], &ry_found) : answer;
@@ -146,16 +147,16 @@ unsigned int svg_shape_put(const SvgStep *step, unsigned int kind)
         answer = element_round(step, kind, numbers, &drawn);
         break;
     case REDDO2D_SVG_LINE:
-        answer = svg_step_length(step, "x1", across, &numbers[0], NULL);
-        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y1", down, &numbers[1], NULL) : answer;
-        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "x2", across, &numbers[2], NULL) : answer;
-        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y2", down, &numbers[3], NULL) : answer;
+        answer = svg_step_length(step, "x1", across, &numbers[0], EMBED_NULL);
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y1", down, &numbers[1], EMBED_NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "x2", across, &numbers[2], EMBED_NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y2", down, &numbers[3], EMBED_NULL) : answer;
         break;
     case REDDO2D_SVG_IMAGE: {
         // whether the file gives the width and the height, as auto takes the size of the image
         unsigned int given[2] = {0u, 0u};
-        answer = svg_step_length(step, "x", across, &numbers[0], NULL);
-        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], NULL) : answer;
+        answer = svg_step_length(step, "x", across, &numbers[0], EMBED_NULL);
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], EMBED_NULL) : answer;
         answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], &given[0]) : answer;
         answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], &given[1]) : answer;
         numbers[4] = (float)given[0];
@@ -186,7 +187,7 @@ unsigned int svg_shape_put(const SvgStep *step, unsigned int kind)
         shape->node = walk->node;
         shape->group = step->open->group;
         shape->transform = step->open->transform;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = sizeof(numbers));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = EMBED_SIZEOF(numbers));
         shape->data = svg_trimmed(walk->xml->text, data.value);
         shape->viewport_width = across;
         shape->viewport_height = down;
@@ -206,8 +207,8 @@ unsigned int svg_text_opened(const SvgStep *step)
     unsigned int given[2] = {0u, 0u};
     unsigned int answer = svg_step_length(step, "x", across, &open->text_place[0], &given[0]);
     answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &open->text_place[1], &given[1]) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "dx", across, &open->text_place[2], NULL) : answer;
-    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "dy", down, &open->text_place[3], NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "dx", across, &open->text_place[2], EMBED_NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "dy", down, &open->text_place[3], EMBED_NULL) : answer;
     open->text_given[0] = (text == 1u) ? 2u : given[0];
     open->text_given[1] = (text == 1u) ? 2u : given[1];
     return answer;
@@ -250,7 +251,7 @@ unsigned int svg_text_run_put(SvgWalk *walk)
         shape->node = walk->node;
         shape->group = top->group;
         shape->transform = top->transform;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = sizeof(numbers));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = EMBED_SIZEOF(numbers));
         shape->data = node->text;
         shape->viewport_width = top->viewport_width;
         shape->viewport_height = top->viewport_height;

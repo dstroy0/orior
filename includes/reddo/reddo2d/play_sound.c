@@ -36,7 +36,7 @@ void play_sounds_ended(Reddo2dPlay *play, const CellOwner *owner)
     for (unsigned int file = 0u; file < play->sounds_read; file += 1u)
     {
         g_platform_guard->buf_release(play->sound_cells[file], owner);
-        play->sound_cells[file] = NULL;
+        play->sound_cells[file] = EMBED_NULL;
         play->sounds[file] = (AudioSound){0};
     }
     play->sounds_read = 0u;

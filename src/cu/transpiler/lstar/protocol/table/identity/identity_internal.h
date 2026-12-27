@@ -54,7 +54,7 @@ static const unsigned long long s_values[] = {0x0ULL,
                                               0x8000000000000000ULL,
                                               0xffffffffffffffffULL};
 
-#define IDENTITY_VALUES (sizeof(s_values) / sizeof(s_values[0]))
+#define IDENTITY_VALUES (EMBED_SIZEOF(s_values) / EMBED_SIZEOF(s_values[0]))
 
 // the third operand, a test's other predicate where a question reads one
 #define IDENTITY_THIRDS 2u
@@ -107,11 +107,11 @@ static inline int identity_name_set(char *to, embed_word room, const char *from,
     return 1;
 }
 
-#define IDENTITY_SET(to_, from_, length_) identity_name_set((to_).text, sizeof((to_).text), (from_), (length_))
+#define IDENTITY_SET(to_, from_, length_) identity_name_set((to_).text, EMBED_SIZEOF((to_).text), (from_), (length_))
 
 // the terminated `from` as the whole of `to`, as identity_name_set sets it
 #define IDENTITY_SET_TEXT(to_, from_)                                                                                  \
-    identity_name_set((to_).text, sizeof((to_).text), (from_), PLATFORM_TEXT_TO_TERMINATOR)
+    identity_name_set((to_).text, EMBED_SIZEOF((to_).text), (from_), PLATFORM_TEXT_TO_TERMINATOR)
 
 // The order of two terminated texts as their bytes order: below 0 where `left` comes first, 0 where they are the same,
 // above 0 where `right` does. A text that the other begins with comes first
@@ -147,8 +147,8 @@ static inline int identity_sorted(T *elements, unsigned long long count, const B
         return 1;
     }
     T *const spare =
-        (T *)platform_cell_taken(count * sizeof(T), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+        (T *)platform_cell_taken(count * EMBED_SIZEOF(T), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
@@ -184,7 +184,7 @@ static inline int identity_sorted(T *elements, unsigned long long count, const B
     if (from != elements)
     {
         // the elements are at max the pool's bytes, which an embed_word counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = elements, .src = from, .bytes = (embed_word)(count * sizeof(T)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = elements, .src = from, .bytes = (embed_word)(count * EMBED_SIZEOF(T)));
     }
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;
@@ -310,7 +310,7 @@ static inline void identity_text_put(PlatformText *to, PlatformText *from)
 {
     const unsigned long long size = platform_text_size(from);
     const char *const bytes = platform_text_bytes(from);
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         (void)mmgr_line_put_n(&to->line, bytes, (embed_word)size);
     }
@@ -323,13 +323,13 @@ static inline int identity_text_copy_out(PlatformText *text, char *to, embed_wor
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
     // a text that fits a record's name is far below what an embed_word counts
-    const int retained = (bytes != NULL) && identity_name_set(to, room, bytes, (embed_word)size);
+    const int retained = (bytes != EMBED_NULL) && identity_name_set(to, room, bytes, (embed_word)size);
     to[0] = retained ? to[0] : '\0';
     platform_text_ended(text);
     return retained;
 }
 
-#define IDENTITY_TEXT_COPY_OUT(text_, to_) identity_text_copy_out((text_), (to_).text, sizeof((to_).text))
+#define IDENTITY_TEXT_COPY_OUT(text_, to_) identity_text_copy_out((text_), (to_).text, EMBED_SIZEOF((to_).text))
 
 // `text` with each match of `pattern` replaced by `replacement`, in place
 static inline void identity_replaced(PlatformText *text, const TablePattern *pattern, const char *replacement)
@@ -338,7 +338,7 @@ static inline void identity_replaced(PlatformText *text, const TablePattern *pat
     identity_text_begun(&replaced);
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
-    table_replaced(pattern, (bytes != NULL) ? bytes : "", (embed_word)size, replacement, &replaced);
+    table_replaced(pattern, (bytes != EMBED_NULL) ? bytes : "", (embed_word)size, replacement, &replaced);
     platform_text_reset(text);
     identity_text_put(text, &replaced);
     platform_text_ended(&replaced);
@@ -371,7 +371,7 @@ static inline int identity_piece_same(CarrierPiece left, CarrierPiece right)
 static inline int identity_has(const char *text, const char *needle)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = needle,
-                      .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL;
+                      .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL;
 }
 
 // The next line of the text of a file from `*at` into `line`, and `*at` past its end: 0 where the text holds
@@ -457,7 +457,7 @@ struct IdentityPath
 static inline IdentityPath identity_path_joined(const char *folder, const char *tail)
 {
     IdentityPath path;
-    VerbaLinea path_line = mmgr_line_over(path.text, sizeof(path.text));
+    VerbaLinea path_line = mmgr_line_over(path.text, EMBED_SIZEOF(path.text));
     mmgr_line_put(&path_line, folder);
     mmgr_line_put(&path_line, tail);
     (void)mmgr_line_finish(&path_line);
@@ -502,33 +502,34 @@ static inline void run_written_ended(RunWritten *written)
 struct Ruleset;
 
 // The ruleset the identity writes forms in: the latest IDENTITY_RULESET of the run, as its code generator reads
-// it. NULL where the run names none or the code generator reads none
+// it. EMBED_NULL where the run names none or the code generator reads none
 static inline const Ruleset *identity_ruleset(void)
 {
     static char s_path[IDENTITY_PATH_MAX_LEN];
-    const unsigned char *named = NULL;
+    const unsigned char *named = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(IDENTITY_RULESET, &named, &size, NULL) || (size == 0ULL) || (size >= sizeof(s_path)))
+    if (!qry_member_blob(IDENTITY_RULESET, &named, &size, EMBED_NULL) || (size == 0ULL) ||
+        (size >= EMBED_SIZEOF(s_path)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // a path below IDENTITY_PATH_MAX_LEN bytes, which an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_path, .src = named, .bytes = (embed_word)size);
     s_path[size] = '\0';
     CodeGenerator *const generator = code_generator(s_path);
-    return (generator != NULL) ? generator->ruleset(1) : NULL;
+    return (generator != EMBED_NULL) ? generator->ruleset(1) : EMBED_NULL;
 }
 
 // the seed that the order of a magnitude's links comes from: the latest IDENTITY_SEED of the run, and 1 where it
 // names none
 static inline unsigned long identity_seed(void)
 {
-    const unsigned char *seed_bytes = NULL;
+    const unsigned char *seed_bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long seed = 1ULL;
-    if (qry_member_blob(IDENTITY_SEED, &seed_bytes, &size, NULL) && (size == sizeof(seed)))
+    if (qry_member_blob(IDENTITY_SEED, &seed_bytes, &size, EMBED_NULL) && (size == EMBED_SIZEOF(seed)))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &seed, .src = seed_bytes, .bytes = sizeof(seed));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &seed, .src = seed_bytes, .bytes = EMBED_SIZEOF(seed));
     }
     // a seed the crate gives fits the generator's word
     return (unsigned long)seed;
@@ -622,7 +623,7 @@ static inline void questions_ended(Questions *questions)
     platform_cell_released(questions->question, platform_place_g_program_owner);
     platform_cell_released(questions->links, platform_place_g_program_owner);
     platform_cell_released(questions->places, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = questions, .bytes = sizeof(*questions), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = questions, .bytes = EMBED_SIZEOF(*questions), .val = 0);
 }
 
 // The run of `exact` in the places of `question` ordered by exact text: its first entry into `first`, and its length.
@@ -672,7 +673,7 @@ struct Windows
 static inline void windows_ended(Windows *windows)
 {
     platform_cell_released(windows->window, platform_place_g_program_owner);
-    windows->window = NULL;
+    windows->window = EMBED_NULL;
     windows->count = 0ULL;
 }
 
@@ -730,15 +731,15 @@ static inline void host_answers_ended(HostAnswers *host)
 {
     platform_cell_released(host->chain, platform_place_g_program_owner);
     platform_cell_released(host->text, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(*host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = EMBED_SIZEOF(*host), .val = 0);
 }
 
-// the answers of the chain whose number is the `length` bytes of `number`, or NULL where the host gives none
+// the answers of the chain whose number is the `length` bytes of `number`, or EMBED_NULL where the host gives none
 static inline const HostCases *host_cases_of_bytes(const HostAnswers *host, const char *number, embed_word length)
 {
     const unsigned long long at = identity_lower(host->chain, host->count, [number, length](const HostCases &one) {
         const embed_word own =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.number.text, .cap = sizeof(one.number.text));
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.number.text, .cap = EMBED_SIZEOF(one.number.text));
         const embed_word shorter = (own < length) ? own : length;
         const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.number.text, .other = number, .bytes = shorter);
         return (bytes < 0) || ((bytes == 0) && (own < length));
@@ -746,12 +747,12 @@ static inline const HostCases *host_cases_of_bytes(const HostAnswers *host, cons
     const int found =
         (at < host->count) &&
         (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host->chain[at].number.text,
-                    .cap = sizeof(host->chain[at].number.text)) == length) &&
+                    .cap = EMBED_SIZEOF(host->chain[at].number.text)) == length) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host->chain[at].number.text, .other = number, .bytes = length) == 0);
-    return found ? &host->chain[at] : NULL;
+    return found ? &host->chain[at] : EMBED_NULL;
 }
 
-// the answers of the chain whose number is the terminated `number`, or NULL where the host gives none
+// the answers of the chain whose number is the terminated `number`, or EMBED_NULL where the host gives none
 static inline const HostCases *host_cases_of(const HostAnswers *host, const char *number)
 {
     return host_cases_of_bytes(
@@ -806,13 +807,14 @@ static inline int query_recorded(const QueryRecords *record, const char *key, em
 {
     const QueryRecorded *const records = record->records;
     const unsigned long long at = identity_lower(records, record->sorted, [key, length](const QueryRecorded &one) {
-        const embed_word own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.key, .cap = sizeof(one.key));
+        const embed_word own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.key, .cap = EMBED_SIZEOF(one.key));
         const embed_word shorter = (own < length) ? own : length;
         const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.key, .other = key, .bytes = shorter);
         return (bytes < 0) || ((bytes == 0) && (own < length));
     });
     if ((at < record->sorted) &&
-        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = records[at].key, .cap = sizeof(records[at].key)) == length) &&
+        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = records[at].key, .cap = EMBED_SIZEOF(records[at].key)) ==
+         length) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = records[at].key, .other = key, .bytes = length) == 0))
     {
         *into = records[at];
@@ -820,9 +822,11 @@ static inline int query_recorded(const QueryRecords *record, const char *key, em
         return 1;
     }
     // the key is the first member of a row, and the call compares its terminator with it
-    for (unsigned long long each = record->stored.count; (length < sizeof(into->key)) && (each > 0ULL); each -= 1ULL)
+    for (unsigned long long each = record->stored.count; (length < EMBED_SIZEOF(into->key)) && (each > 0ULL);
+         each -= 1ULL)
     {
-        if (platform_movable_same(record->stored.movable, (each - 1ULL) * sizeof(QueryRecorded), key, length + 1ULL))
+        if (platform_movable_same(record->stored.movable, (each - 1ULL) * EMBED_SIZEOF(QueryRecorded), key,
+                                  length + 1ULL))
         {
             *place = record->sorted + (each - 1ULL);
             return platform_array_read(&record->stored, each - 1ULL, into);
@@ -888,11 +892,11 @@ static inline int identity_order(const KqrIdentity &one, const KqrIdentity &othe
 // ---- questions.cu ----
 
 // The latest blob of `name` in the run (qry_member.h), copied into a cell of the temporary tier, terminated, with its
-// bytes into `size`. NULL where no run's writer runs or the run contains none. The caller gives the cell back
+// bytes into `size`. EMBED_NULL where no run's writer runs or the run contains none. The caller gives the cell back
 // [RETURNS OWNERSHIP]
 char *run_blob_read(const char *name, embed_word *size);
 // The file at `path` as the run stores it (qry_member_file): its latest blob, or the file where the run stores none,
-// copied as run_blob_read copies it. NULL where neither is there [RETURNS OWNERSHIP]
+// copied as run_blob_read copies it. EMBED_NULL where neither is there [RETURNS OWNERSHIP]
 char *run_file_read(const char *path, embed_word *size);
 // `written` passed to the run's writer whole: as the current file at its path, or as a blob named by the path's
 // own name. 1, or 0 where no run's writer runs or the pass failed
@@ -937,8 +941,8 @@ unsigned long long window_identities(const Question *question, unsigned long lon
 int windows_same(const Question *one, unsigned long long first, const Question *other, unsigned long long other_first,
                  unsigned long long length);
 // The identity of each window from `first` of the question's chain, the hash of the window rendered. Each goes into
-// `identities` where it is not NULL, at most `most` of them, and the walk stops after `most` windows. The answer is
-// the last identity
+// `identities` where it is not EMBED_NULL, at most `most` of them, and the walk stops after `most` windows. The answer
+// is the last identity
 unsigned long long windows_walked(const Question *question, unsigned long long first, unsigned long long most,
                                   unsigned long long *identities);
 // the address of link `link` of question `question`, its number and its position, onto `line`
@@ -1007,7 +1011,7 @@ struct StallFields
 static inline void stall_fields_ended(StallFields *fields)
 {
     platform_cell_released(fields->field, platform_place_g_program_owner);
-    fields->field = NULL;
+    fields->field = EMBED_NULL;
     fields->count = 0ULL;
 }
 
@@ -1188,7 +1192,7 @@ static inline void cost_rows_ended(CostRows *rows)
     platform_cell_released(rows->by_operator, platform_place_g_program_owner);
     platform_cell_released(rows->row, platform_place_g_program_owner);
     platform_cell_released(rows->line, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .bytes = sizeof(*rows), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .bytes = EMBED_SIZEOF(*rows), .val = 0);
 }
 
 // register `number` of the bank `bank` as a name, empty where the ruleset has no bank of that name
@@ -1201,7 +1205,7 @@ IdentityName ruleset_fixed_name(const Ruleset *rules, const char *name);
 int ruleset_form_put(const Ruleset *rules, const char *name, const char *const *arguments, unsigned int count,
                      const RulesetNamedScratch *scratch, PlatformText *out);
 // The word of the web of two reads whose tree answers as `tree` does: the word an operator's arrangements
-// produce. The two trees agree on every pair of the low words of the values a question goes with. NULL where no
+// produce. The two trees agree on every pair of the low words of the values a question goes with. EMBED_NULL where no
 // word is such
 const Word *word_produced(const PreceptTree *tree);
 // The arrangement `tree` written through `sass` node by node onto `out`, each node in the form of the web's word that
@@ -1257,7 +1261,7 @@ static inline void forms_ended(IdentityForms *forms)
         identity_form_ended(identity_form(forms, at));
     }
     platform_cell_released(forms->form, platform_place_g_program_owner);
-    forms->form = NULL;
+    forms->form = EMBED_NULL;
     forms->count = 0ULL;
 }
 
@@ -1381,7 +1385,7 @@ void read_shape(const CarrierLinks *links, CarrierPiece chain_text, long cases_d
 // pieces of a text, a PlatformArray of CarrierPiece, begun empty on the temporary tier
 static inline void identity_pieces_begun(PlatformArray *pieces)
 {
-    platform_array_begun(pieces, sizeof(CarrierPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(pieces, EMBED_SIZEOF(CarrierPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 // the piece at `at` of `pieces`
@@ -1410,7 +1414,7 @@ struct FormBinding
 // the binding emptied
 static inline void form_binding_cleared(FormBinding *binding)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = binding->held, .bytes = sizeof(binding->held), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = binding->held, .bytes = EMBED_SIZEOF(binding->held), .val = 0);
     binding->count = 0u;
 }
 // The form `to_text` read against the form `from_text`, token by token, each parameter a marker. Each parameter of `to`
@@ -1495,18 +1499,18 @@ static inline void carriers_ended(Carriers *carriers)
         platform_array_ended(&carriers->chain[at].links);
     }
     platform_cell_released(carriers->chain, platform_place_g_program_owner);
-    carriers->chain = NULL;
+    carriers->chain = EMBED_NULL;
     carriers->count = 0ULL;
 }
 
-// the carrier of the question `number`, or NULL where ours holds none the host computes
+// the carrier of the question `number`, or EMBED_NULL where ours holds none the host computes
 static inline const CarrierChain *carrier_chain_of(const Carriers *carriers, const char *number)
 {
     const unsigned long long at = identity_lower(carriers->chain, carriers->count, [number](const CarrierChain &one) {
         return identity_order_text(one.number.text, number) < 0;
     });
     return ((at < carriers->count) && identity_same(carriers->chain[at].number.text, number)) ? &carriers->chain[at]
-                                                                                              : NULL;
+                                                                                              : EMBED_NULL;
 }
 
 // the groups of a match a found link keeps, the whole match first
@@ -1583,10 +1587,10 @@ struct PairVerdict
 };
 
 // The cuts `codes`, `count` of them, put together over the cases `question` contains. Each is dangerous where
-// `dangerous` specifies, and each has its place from `places`, RUN_PLACE_NONE where it contains none; NULL gives 0 and
-// RUN_PLACE_NONE to every cut. Each container declares `mark` registers, and every register its file uses where the
-// part refuses that, those put together in the round after. Each cut's question goes into `questions`, in the
-// order of `codes`, its outcome, answers and refusal its own. A cut with no code goes unqueried.
+// `dangerous` specifies, and each has its place from `places`, RUN_PLACE_NONE where it contains none; EMBED_NULL gives
+// 0 and RUN_PLACE_NONE to every cut. Each container declares `mark` registers, and every register its file uses where
+// the part refuses that, those put together in the round after. Each cut's question goes into `questions`, in the order
+// of `codes`, its outcome, answers and refusal its own. A cut with no code goes unqueried.
 //
 // The call replaces what `questions` holds. `queries` counts each query. The answers are values the host does not
 // compute, stored in the log alone and never in R
@@ -1683,13 +1687,14 @@ static inline long long walk_halved(const Predicate &predicate, long long truthy
     return truthy;
 }
 
-// the field `name` of `fields`, or NULL where the .ksc gives none
+// the field `name` of `fields`, or EMBED_NULL where the .ksc gives none
 static inline const StallField *field_of(const StallFields *fields, const char *name)
 {
     const unsigned long long at = identity_lower(fields->field, fields->count, [name](const StallFieldNamed &one) {
         return identity_order_text(one.name.text, name) < 0;
     });
-    return ((at < fields->count) && identity_same(fields->field[at].name.text, name)) ? &fields->field[at].field : NULL;
+    return ((at < fields->count) && identity_same(fields->field[at].name.text, name)) ? &fields->field[at].field
+                                                                                      : EMBED_NULL;
 }
 
 // The threads every point of a curve launches in all, and the launches its time comes from. Then the queries in a

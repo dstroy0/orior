@@ -28,9 +28,9 @@ static void menu_put(const char *const *items, unsigned int count)
 #define MENU_PUT(items_)                                                                                               \
     do                                                                                                                 \
     {                                                                                                                  \
-        _Static_assert((sizeof(items_) / sizeof((items_)[0])) <= MENU_OWN_ROWS,                                        \
+        _Static_assert((EMBED_SIZEOF(items_) / EMBED_SIZEOF((items_)[0])) <= MENU_OWN_ROWS,                            \
                        "the rows pass the room of the menus");                                                         \
-        menu_put((items_), (unsigned int)(sizeof(items_) / sizeof((items_)[0])));                                      \
+        menu_put((items_), (unsigned int)(EMBED_SIZEOF(items_) / EMBED_SIZEOF((items_)[0])));                          \
     } while (0)
 
 void gameview_menu_tree(void)

@@ -155,7 +155,7 @@ static unsigned int pattern_tile_painted(const SvgPatternCtx *args, const Reddo2
     inner.end_shape = resource->first_shape + resource->shapes;
     inner.first_layer = resource->first_layer;
     inner.stack[0] = svg_layer_cell(&inner);
-    if (inner.stack[0] == NULL)
+    if (inner.stack[0] == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -176,7 +176,7 @@ unsigned int svg_pattern_made(const SvgPatternCtx *args)
     SvgPattern *const pattern = args->pattern;
     const Reddo2dSvgDocument *const document = args->paint->document;
     const Reddo2dXml *const xml = document->xml;
-    pattern->tile = NULL;
+    pattern->tile = EMBED_NULL;
     pattern->smooth = 0u;
     PatternChain chain;
     unsigned int in_box = 1u;
@@ -227,7 +227,7 @@ unsigned int svg_pattern_made(const SvgPatternCtx *args)
     if ((answer == REDDO2D_READ) && (svg_inverted(&outward, &pattern->inverse) == 0u))
     {
         g_platform_guard->buf_release(pattern->tile, args->paint->owner);
-        pattern->tile = NULL;
+        pattern->tile = EMBED_NULL;
     }
     return answer;
 }

@@ -134,7 +134,7 @@ static void stretch_copied(const RasterStretchedCfg *args, Rect cut)
     {
         memor.cpy(&(MemoriaCfg){.dst = first + ((embed_word)line * args->target->width),
                                 .src = source->pixels + ((embed_word)(from_y + line) * source->width) + from_x,
-                                .bytes = (embed_word)(unsigned int)cut.width * sizeof(Color)});
+                                .bytes = (embed_word)(unsigned int)cut.width * EMBED_SIZEOF(Color)});
     }
 }
 
@@ -143,8 +143,9 @@ unsigned int raster_stretched(const RasterStretchedCfg *args)
     const Raster *const target = args->target;
     const Raster *const source = args->source;
     const Rect place = args->place;
-    if ((target->pixels == NULL) || (source->pixels == NULL) || (source->width == 0u) || (source->height == 0u) ||
-        (args->from_width < 1) || (args->from_height < 1) || (place.width < 1) || (place.height < 1))
+    if ((target->pixels == EMBED_NULL) || (source->pixels == EMBED_NULL) || (source->width == 0u) ||
+        (source->height == 0u) || (args->from_width < 1) || (args->from_height < 1) || (place.width < 1) ||
+        (place.height < 1))
     {
         return 0u;
     }
@@ -155,7 +156,7 @@ unsigned int raster_stretched(const RasterStretchedCfg *args)
         return 0u;
     }
     Rect cut = place;
-    if (args->part != NULL)
+    if (args->part != EMBED_NULL)
     {
         cut = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = cut, .other = *args->part);
     }

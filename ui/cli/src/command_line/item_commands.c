@@ -17,7 +17,7 @@ static int s_terminal;
 static int item_started(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .item = args->item,
                     .words = args->words, .count = args->count, .root = args->root, .err_msg = &err_msg))
     {
@@ -34,7 +34,7 @@ static int item_started(const CliViewCommandsCfg *args)
 static int item_edits(const char *name)
 {
     CommandLineItem item;
-    return menus_named(&(MenusCfg){.name = name, .item = &item}) && (item.needs != NULL) &&
+    return menus_named(&(MenusCfg){.name = name, .item = &item}) && (item.needs != EMBED_NULL) &&
            cellul.eq(&(CatenaFinitaCfg){.src = item.needs, .other = "editor", .cap = LABEL_MAX_LEN}) &&
            view_command_known(&(ViewAtCfg){.key = name});
 }
@@ -43,7 +43,7 @@ const char *cli_item_commands_key_taken(void)
 {
     const int keyed = s_keyed;
     s_keyed = 0;
-    return keyed ? s_key : NULL;
+    return keyed ? s_key : EMBED_NULL;
 }
 
 int cli_item_commands_terminal_taken(void)
@@ -65,7 +65,7 @@ int cli_item_commands_command(const CliViewCommandsCfg *args)
         return 0;
     }
     // a command that the view knows is far inside the bytes of a label
-    VerbaLinea line = {s_key, sizeof(s_key), 0ULL};
+    VerbaLinea line = {s_key, EMBED_SIZEOF(s_key), 0ULL};
     mmgr_line_put(&line, args->name);
     s_keyed = mmgr_line_finish(&line) != 0ULL;
     *args->ran_out = s_keyed;

@@ -53,8 +53,8 @@ void r2d_skeleton_export_preview_shown(const R2dSkeletonExportPreviewCfg *args);
 // pose, the serial `poses` counts too. The panel takes the facts as drawn
 int r2d_skeleton_export_preview_due(const R2dSkeletonExportPreviewCfg *args);
 // The frame of the panel drawn from the skeleton `skeleton_read`, by the settings `settings_read`. A `pose_read` that
-// is not NULL draws inside this call. Else a worker draws it from a copy of the skeleton, and `woken` runs at its end.
-// 1, or 0 where a draw runs or no worker starts
+// is not EMBED_NULL draws inside this call. Else a worker draws it from a copy of the skeleton, and `woken` runs at its
+// end. 1, or 0 where a draw runs or no worker starts
 int r2d_skeleton_export_preview_started(const R2dSkeletonExportPreviewCfg *args);
 // the end of a draw taken: 1 where one ended, and the panel then shows its frame or its refusal
 int r2d_skeleton_export_preview_ticked(const R2dSkeletonExportPreviewCfg *args);

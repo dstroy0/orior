@@ -145,7 +145,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -161,7 +161,7 @@ static embed_word line_byte(const char *text, embed_word length, unsigned int li
     for (unsigned int step = 1u; step < line; step += 1u)
     {
         const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
-        at = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
+        at = (end != EMBED_NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return at;
 }
@@ -180,7 +180,7 @@ static int parented_in(const char *text, embed_word length, unsigned int options
 {
     static char s_put[CHECK_TEXT];
     static char s_new[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
     unsigned int line = 0u;
     // a text of the check is a few hundred bytes
@@ -193,7 +193,7 @@ static int parented_in(const char *text, embed_word length, unsigned int options
     {
         return 0;
     }
-    VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
+    VerbaLinea joined = mmgr_line_over(s_new, EMBED_SIZEOF(s_new));
     const embed_word after = line_byte(text, length, places[1]);
     (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
@@ -213,7 +213,7 @@ static int parented_in(const char *text, embed_word length, unsigned int options
                                         .owner = g_view_owner},
                       s_new, goes ? REDDO2D_PIECES_GO : REDDO2D_PIECES_COME);
     const int same =
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) != EMBED_FALSE;
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = EMBED_SIZEOF(s_new)) != EMBED_FALSE;
     const int reads = text_read(s_new, (unsigned int)joined.at);
     const unsigned int found = reads ? attachment_found(skin, slot, to) : REDDO2D_NONE;
     return same && (found != REDDO2D_NONE) && (s_skeleton.attachments[found].line == line);
@@ -224,7 +224,7 @@ static int refused_in(const char *text, embed_word length, unsigned int owner, c
                       unsigned int slot, const char *to)
 {
     static char s_put[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
     unsigned int line = 0u;
     // a text of the check is a few hundred bytes
@@ -238,14 +238,14 @@ static int refused_in(const char *text, embed_word length, unsigned int owner, c
 // the refusal of `refused_in` in the text of the check
 static int refused(unsigned int owner, const char *from, unsigned int skin, unsigned int slot, const char *to)
 {
-    return refused_in(s_text, sizeof(s_text) - 1u, owner, from, skin, slot, to);
+    return refused_in(s_text, EMBED_SIZEOF(s_text) - 1u, owner, from, skin, slot, to);
 }
 
 // the move of `parented_in` in the text of the check, with no options
 static int parented(unsigned int owner, const char *from, unsigned int skin, unsigned int slot, const char *to,
                     const char *whole)
 {
-    return parented_in(s_text, sizeof(s_text) - 1u, 0u, owner, from, skin, slot, to, whole);
+    return parented_in(s_text, EMBED_SIZEOF(s_text) - 1u, 0u, owner, from, skin, slot, to, whole);
 }
 
 // A region with a transform for the placeholder of girl, and a region of `default` with a transform of its own
@@ -394,18 +394,19 @@ int program_main(int word_count, char **words)
               "a region with no body goes on an empty placeholder and keeps its image");
     cli_check(parented(0u, "dot", 2u, 1u, "glove", s_dot),
               "a region of shapes goes to another slot with its body and no `path`");
-    cli_check(parented_in(s_place, sizeof(s_place) - 1u, REDDO2D_PARENT_TRANSFORM, 0u, "cap", 1u, 0u, "hat", s_taken),
-              "a region takes the transform of the region that goes, and keeps its other keys");
-    cli_check(parented_in(s_place, sizeof(s_place) - 1u, 0u, 0u, "cap", 1u, 0u, "hat", s_own),
+    cli_check(
+        parented_in(s_place, EMBED_SIZEOF(s_place) - 1u, REDDO2D_PARENT_TRANSFORM, 0u, "cap", 1u, 0u, "hat", s_taken),
+        "a region takes the transform of the region that goes, and keeps its other keys");
+    cli_check(parented_in(s_place, EMBED_SIZEOF(s_place) - 1u, 0u, 0u, "cap", 1u, 0u, "hat", s_own),
               "with no option a region keeps its own transform");
     cli_check(refused(1u, "hair", 1u, 0u, "hair"), "an attachment at its new place is a refusal");
     cli_check(refused(0u, "plain", 0u, 0u, "head"), "the parent of a linked mesh does not go for another");
     cli_check(refused(0u, "none", 1u, 0u, "hair"), "a place past the attachments is a refusal");
-    cli_check(parented_in(s_full, sizeof(s_full) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_full_moved),
+    cli_check(parented_in(s_full, EMBED_SIZEOF(s_full) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_full_moved),
               "a mesh goes to a slot that has the name of its linked mesh");
-    cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_family_moved),
+    cli_check(parented_in(s_family, EMBED_SIZEOF(s_family) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_family_moved),
               "a linked mesh stays where its mesh goes to another slot, and names that slot");
-    cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 1u, "n", 1u, 1u, "n", s_family_linked),
+    cli_check(parented_in(s_family, EMBED_SIZEOF(s_family) - 1u, 0u, 1u, "n", 1u, 1u, "n", s_family_linked),
               "a linked mesh goes to another slot alone, and names the slot of its mesh");
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no move needs a read of the whole text");
     return cli_on_check();

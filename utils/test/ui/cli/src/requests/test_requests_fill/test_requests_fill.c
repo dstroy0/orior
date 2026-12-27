@@ -42,9 +42,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;
@@ -57,10 +57,10 @@ void test_a_uuid_is_of_version_4_adjacent_a_timestamp(void)
 {
     static CliRequestsValues s_none;
     static const char s_dynamic[] = "{{$uuid}} {{$timestamp}}";
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_size_internal.fill, CliRequestsTextSizeCtx, .text = s_dynamic,
-                                .size = sizeof(s_dynamic) - 1u, .values_read = &s_none, .out = &out,
+                                .size = EMBED_SIZEOF(s_dynamic) - 1u, .values_read = &s_none, .out = &out,
                                 .err_msg = &err_msg));
     TEST_ASSERT_GREATER_THAN_UINT64(40ULL, out.at);
     TEST_ASSERT_EQUAL_CHAR('4', s_out[14]);
@@ -68,14 +68,14 @@ void test_a_uuid_is_of_version_4_adjacent_a_timestamp(void)
 
 void test_time_zero_is_written_in_iso_form(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_requests_out_seconds_internal.iso, CliRequestsOutSecondsCtx, .seconds = 0ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("1970-01-01T00:00:00Z", s_out, out.at);
 }
 
 void test_a_later_time_is_written_in_iso_form(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_requests_out_seconds_internal.iso, CliRequestsOutSecondsCtx, .seconds = 1760000000ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("2025-10-09T08:53:20Z", s_out, out.at);
 }

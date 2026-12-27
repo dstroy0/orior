@@ -7,9 +7,9 @@ int tables_wide_parameter_seeded(const TablesSet *set, unsigned long long *low, 
                                  const char **failed)
 {
     const TablesClass *const class_ = tables_class_named(set, TABLES_SEED_PARAMETER_CLASS);
-    if (class_ == NULL)
+    if (class_ == EMBED_NULL)
     {
-        if (failed != NULL)
+        if (failed != EMBED_NULL)
         {
             *failed = TABLES_SEED_PARAMETER_CLASS;
         }
@@ -23,7 +23,7 @@ int tables_wide_parameter_seeded(const TablesSet *set, unsigned long long *low, 
     }
     if (size == class_->sizes)
     {
-        if (failed != NULL)
+        if (failed != EMBED_NULL)
         {
             *failed = TABLES_SEED_PARAMETER_CLASS;
         }

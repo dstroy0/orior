@@ -12,7 +12,7 @@
 
 // ---- the keychain (posix_keychain.c; linux/linux_keychain.c, macos/macos_keychain.c) ----
 
-// the max words of a command of the keychain, its NULL among them
+// the max words of a command of the keychain, its EMBED_NULL among them
 #define KEYCHAIN_WORDS 10u
 
 // the program that keeps the secrets, as a report names it
@@ -70,7 +70,7 @@ void keychain_clear_words(const char **words, const char *named, const char *acc
      .rust_processor = POSIX_RUST_PROCESSOR,                                                                           \
      .env_bin = "bin",                                                                                                 \
      .opener = (opener_),                                                                                              \
-     .opener_word = NULL,                                                                                              \
+     .opener_word = EMBED_NULL,                                                                                        \
      .font_folders = (font_folders_),                                                                                  \
      .font_folder_count = 3u,                                                                                          \
      .fonts_nested = 1,                                                                                                \
@@ -95,8 +95,8 @@ unsigned int arguments_own_read(const char **words, unsigned int capacity);
 
 // ---- the clipboard (posix_clipboard.c; linux/linux_clipboard.c, macos/macos_clipboard.c) ----
 
-// The text as UTF-8 after the units in the pages of units_take, NULL until clipboard_units_text_made makes it. Its
-// bytes go into `size_out`, or nowhere where that is NULL
+// The text as UTF-8 after the units in the pages of units_take, EMBED_NULL until clipboard_units_text_made makes it.
+// Its bytes go into `size_out`, or nowhere where that is EMBED_NULL
 const char *clipboard_units_text(unsigned long long *size_out);
 
 // the text of the pages dropped, as the clipboard takes another content
@@ -125,12 +125,12 @@ int transfer_region_made(unsigned long long size, VerbaLinea *err_msg);
 int transfer_memory_opened(VerbaLinea *err_msg);
 
 // The region `fd`, written through `view` of `capacity` bytes, made fast against change as far as the system can. The
-// view that the region keeps, or NULL with why given and the view let go
+// view that the region keeps, or EMBED_NULL with why given and the view let go
 void *transfer_region_sealed(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg);
 
 // The region `fd` from another process, `length` bytes of it in a view of `capacity`, made safe to read as far as the
-// system can. The view, with the descriptor that the region keeps in `section`, or NULL with why given. A NULL leaves
-// `fd` for the caller to close
+// system can. The view, with the descriptor that the region keeps in `section`, or EMBED_NULL with why given. A
+// EMBED_NULL leaves `fd` for the caller to close
 const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity, VerbaLinea *err_msg,
                                   int *section);
 

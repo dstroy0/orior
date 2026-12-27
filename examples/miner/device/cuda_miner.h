@@ -44,7 +44,7 @@ struct CudaMinerContext;
  * @brief Allocates the device buffers one miner needs.
  *
  * @param[in] found_limit How many nonces that win one launch may report.
- * @return                A context, or NULL where the device refused. [OWNS]
+ * @return                A context, or EMBED_NULL where the device refused. [OWNS]
  */
 CudaMinerContext *cuda_miner_create(embed_u32 found_limit);
 

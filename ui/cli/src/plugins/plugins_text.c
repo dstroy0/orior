@@ -29,7 +29,7 @@ EMBED_INLINE unsigned long long cli_quoted_length(const PluginsTextCtx *args)
     const char *text = args->text;
     unsigned long long length = args->length;
     char buf[4096];
-    VerbaLinea line = {buf, sizeof(buf), 0ULL};
+    VerbaLinea line = {buf, EMBED_SIZEOF(buf), 0ULL};
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = text, .length = length);
     if (mmgr_line_ok(&line))
     {
@@ -125,7 +125,7 @@ void plugins_text_get(const PluginsJsonOutCfg *args)
     mmgr_line_ch(args->out, '\n');
 }
 
-// the first word of the grammar's list `name`, NULL where it has none
+// the first word of the grammar's list `name`, EMBED_NULL where it has none
 EMBED_INLINE const char *executables_first(const PluginsTextCtx *args)
 {
     const Json *json = args->json;
@@ -139,7 +139,7 @@ EMBED_INLINE const char *executables_first(const PluginsTextCtx *args)
                                                      .object = args->plugin, .name = "grammar"),
                                 .name = name),
             .index = 0u),
-        .length_pointer = NULL);
+        .length_pointer = EMBED_NULL);
 }
 
 // A few lines in the new language to open and try: a comment, a keyword, a type, a constant, a string and a number.
@@ -152,21 +152,21 @@ void plugins_sample_get(const PluginsJsonOutCfg *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = comments, .name = "line"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     const char *const name =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->plugin, .name = "name"),
-                   .length_pointer = NULL);
-    if (line != NULL)
+                   .length_pointer = EMBED_NULL);
+    if (line != EMBED_NULL)
     {
         mmgr_line_put(args->out, line);
         mmgr_line_ch(args->out, ' ');
         command_line_message_put(
-            &(MessageCfg){.id = (name != NULL) ? "plugins-text.sample-opens-named" : "plugins-text.sample-opens",
+            &(MessageCfg){.id = (name != EMBED_NULL) ? "plugins-text.sample-opens-named" : "plugins-text.sample-opens",
                           .out = args->out,
                           .names = (const char *const[]){"name"},
-                          .values = (const char *const[]){(name != NULL) ? name : ""},
+                          .values = (const char *const[]){(name != EMBED_NULL) ? name : ""},
                           .count = 1u});
         mmgr_line_ch(args->out, '\n');
     }
@@ -176,13 +176,13 @@ void plugins_sample_get(const PluginsJsonOutCfg *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
                                       .array = block, .index = 0u),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     const char *const close =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                    .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
                                       .array = block, .index = 1u),
-                   .length_pointer = NULL);
-    if ((open != NULL) && (close != NULL))
+                   .length_pointer = EMBED_NULL);
+    if ((open != EMBED_NULL) && (close != EMBED_NULL))
     {
         mmgr_line_put(args->out, open);
         mmgr_line_ch(args->out, ' ');
@@ -193,17 +193,17 @@ void plugins_sample_get(const PluginsJsonOutCfg *args)
     }
     const char *keyword =
         EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json, .plugin = args->plugin, .name = "keywords");
-    keyword = (keyword != NULL) ? keyword
-                                : EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json,
-                                             .plugin = args->plugin, .name = "words");
-    keyword = (keyword != NULL) ? keyword : "word";
+    keyword = (keyword != EMBED_NULL) ? keyword
+                                      : EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json,
+                                                   .plugin = args->plugin, .name = "words");
+    keyword = (keyword != EMBED_NULL) ? keyword : "word";
     const char *const type =
         (EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json, .plugin = args->plugin, .name = "types") !=
-         NULL)
+         EMBED_NULL)
             ? EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json, .plugin = args->plugin, .name = "types")
             : "Type";
     const char *const constant = (EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json,
-                                             .plugin = args->plugin, .name = "constants") != NULL)
+                                             .plugin = args->plugin, .name = "constants") != EMBED_NULL)
                                      ? EMBED_CALL(executables_first, PluginsTextCtx, .json = args->json,
                                                   .plugin = args->plugin, .name = "constants")
                                      : "42";
@@ -213,8 +213,8 @@ void plugins_sample_get(const PluginsJsonOutCfg *args)
                            .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                                .object = args->plugin, .name = "quotes"),
                            .index = 0u),
-        .length_pointer = NULL);
-    const char *const quote = (quoted != NULL) ? quoted : "\"";
+        .length_pointer = EMBED_NULL);
+    const char *const quote = (quoted != EMBED_NULL) ? quoted : "\"";
     mmgr_line_put(args->out, keyword);
     mmgr_line_ch(args->out, ' ');
     mmgr_line_put(args->out, type);
@@ -237,14 +237,14 @@ int plugins_json_write(const PluginsJsonWriteCfg *args)
     const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                          .json_read = json, .object = plugin, .name = "id"),
-                                      .length_pointer = NULL);
+                                      .length_pointer = EMBED_NULL);
     char file[PATH_MAX_LEN];
     VerbaLinea line = {folder, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->dir);
     mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, (id != NULL) ? id : "");
+    mmgr_line_put(&line, (id != EMBED_NULL) ? id : "");
     const int folder_fits = mmgr_line_finish(&line) != 0ULL;
-    VerbaLinea named = {file, sizeof(file), 0ULL};
+    VerbaLinea named = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put(&named, folder);
     mmgr_line_put(&named, "/plugin.json");
     if (!folder_fits || (mmgr_line_finish(&named) == 0ULL))
@@ -306,12 +306,12 @@ EMBED_INLINE int plugins_write(const PluginsTextCtx *args)
                                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                           .json_read = json, .object = plugin, .name = "extensions"),
                                       .index = 0u),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     char sample[PATH_MAX_LEN];
-    VerbaLinea sample_name = {sample, sizeof(sample), 0ULL};
+    VerbaLinea sample_name = {sample, EMBED_SIZEOF(sample), 0ULL};
     mmgr_line_put(&sample_name, folder);
     mmgr_line_put(&sample_name, "/sample.");
-    mmgr_line_put(&sample_name, (extension != NULL) ? extension : "txt");
+    mmgr_line_put(&sample_name, (extension != EMBED_NULL) ? extension : "txt");
     PlatformText sample_text;
     platform_text_begun(&sample_text, PLUGIN_TEXT_CAPACITY, platform_place_g_plugins_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(plugins_json_out.sample_get, PluginsJsonOutCfg, .json = json, .plugin = plugin,
@@ -346,8 +346,8 @@ int plugins_create_in(const PluginsErrMsgCfg *args)
                         EMBED_CALL(plugins_write, PluginsTextCtx, .dir = args->dir, .json = &draft, .plugin = plugin,
                                    .replace = args->replace, .folder = args->folder, .err_msg = args->err_msg);
     g_platform_guard->buf_release(draft.node, mmgr_owner_of_buf(platform_pool_series(), draft.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&draft), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&draft),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return written;
 }
 

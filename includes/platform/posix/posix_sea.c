@@ -43,7 +43,7 @@ EMBED_INLINE int sea_fail(const PosixSeaCtx *args)
 
 const char *sea_program_extension(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the copy of node with the blob added, as Linux takes it: a note in a segment of its own, the fuse turned
@@ -63,7 +63,7 @@ int sea_copy(const SeaSystemCfg *args)
         return 0;
     }
     char print_line[NAME_MAX_LEN];
-    VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
+    VerbaLinea line = {print_line, EMBED_SIZEOF(print_line), 0ULL};
     const unsigned long long added = data_size;
     command_line_message_put(&(MessageCfg){.id = "sea.blob-note-added",
                                            .out = &line,
@@ -89,15 +89,15 @@ int sea_copy(const SeaSystemCfg *args)
                                  {program + 64, fuse - 64ULL},
                                  {&s_turned, 1ULL},
                                  {program + fuse + 1, size - fuse - 1ULL},
-                                 {NULL, s_note.region - size},
+                                 {EMBED_NULL, s_note.region - size},
                                  {s_note.table, s_note.table_size},
-                                 {NULL, s_note.note_at - s_note.region - s_note.table_size},
+                                 {EMBED_NULL, s_note.note_at - s_note.region - s_note.table_size},
                                  {s_note.head, s_note.head_size},
                                  {args->data, data_size}};
     static const unsigned char s_pad[4] = {0u, 0u, 0u, 0u};
     const FilePiece padding = {s_pad, (4ULL - (data_size % 4ULL)) % 4ULL};
     FilePiece all[10];
-    memor.cpy(&(MemoriaCfg){.dst = all, .src = pieces, .bytes = sizeof(pieces)});
+    memor.cpy(&(MemoriaCfg){.dst = all, .src = pieces, .bytes = EMBED_SIZEOF(pieces)});
     all[9] = padding;
     if ((fuse < 64ULL) || !EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = args->output,
                                       .pieces = all, .count = 10u))

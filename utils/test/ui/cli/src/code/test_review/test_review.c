@@ -18,22 +18,22 @@ static PlatformText s_files;
 // two functions, the second of which calls the first
 static const char s_two[] = "def one():\n    return 1\n\n\ndef two():\n    return one()\n";
 
-// a file that the change touched at `path`, with its text before and now, NULL for a side that it has not
+// a file that the change touched at `path`, with its text before and now, EMBED_NULL for a side that it has not
 static void file_touched(const char *path, const char *was, const char *now)
 {
     CliReviewFile *const file =
         EMBED_CALL(file_begun, ReviewCtx, .work = &s_work, .files = &s_files, .at = "", .path = path, .was_path = path);
     TEST_ASSERT_NOT_NULL(file);
-    file->has_was = was != NULL;
-    file->was = (was != NULL)
+    file->has_was = was != EMBED_NULL;
+    file->was = (was != EMBED_NULL)
                     ? EMBED_CALL(files_put, ReviewCtx, .files = &s_files, .text = was, .size = CLI_UNITY_LENGTH(was))
                     : 0u;
-    file->was_size = (was != NULL) ? CLI_UNITY_LENGTH(was) : 0ULL;
-    file->has_now = now != NULL;
-    file->now = (now != NULL)
+    file->was_size = (was != EMBED_NULL) ? CLI_UNITY_LENGTH(was) : 0ULL;
+    file->has_now = now != EMBED_NULL;
+    file->now = (now != EMBED_NULL)
                     ? EMBED_CALL(files_put, ReviewCtx, .files = &s_files, .text = now, .size = CLI_UNITY_LENGTH(now))
                     : 0u;
-    file->now_size = (now != NULL) ? CLI_UNITY_LENGTH(now) : 0ULL;
+    file->now_size = (now != EMBED_NULL) ? CLI_UNITY_LENGTH(now) : 0ULL;
 }
 
 // The files' texts given to the review in one cell of their size. Then the review compared and its rows laid, as the
@@ -44,7 +44,7 @@ static void rows_made(void)
     s_work.review.text = s_files.view;
     s_work.review.used = (unsigned int)platform_text_size(&s_files);
     s_work.review.text_capacity = (unsigned long long)s_work.review.used + 1ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(review_compared, ReviewCtx, .open = &s_open, .work = &s_work, .id = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(review_compared, ReviewCtx, .open = &s_open, .work = &s_work, .id = EMBED_NULL));
     s_open.open = 1;
 }
 
@@ -60,7 +60,7 @@ static const CliReviewRow *row_at(unsigned int at)
 static void assert_types(const char *required)
 {
     char out[256];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     const unsigned int rows = EMBED_CALL(cli_review_row_table.rows, CliReviewRowCfg, .at = 0u);
     for (unsigned int at = 0u; at < rows; at += 1u)
     {
@@ -75,7 +75,7 @@ static void assert_types(const char *required)
 static void assert_head(unsigned int at, const char *how, const char *name, const char *path, unsigned int line)
 {
     char ends[512];
-    VerbaLinea line_out = {ends, sizeof(ends), 0ULL};
+    VerbaLinea line_out = {ends, EMBED_SIZEOF(ends), 0ULL};
     mmgr_line_ch(&line_out, ' ');
     mmgr_line_put(&line_out, name);
     mmgr_line_put(&line_out, " \xc2\xb7 ");
@@ -98,7 +98,7 @@ void setUp(void)
 {
     cli_unity_begun();
     review_released(&s_open);
-    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
+    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = EMBED_SIZEOF(s_work)});
     platform_text_begun(&s_files, CLI_REVIEW_TEXT, platform_place_g_review_owner, PLATFORM_TIER_MOVABLE);
 }
 
@@ -137,7 +137,7 @@ void test_the_pieces_that_call_one_another_come_together_the_caller_first_and_a_
 
 void test_an_added_function_puts_in_each_line_at_its_line_in_the_file(void)
 {
-    file_touched("c.py", NULL, "\n\ndef three():\n    return 3\n");
+    file_touched("c.py", EMBED_NULL, "\n\ndef three():\n    return 3\n");
     rows_made();
     assert_types("PAA");
     assert_head(0u, "added", "three", "c.py", 3u);
@@ -181,7 +181,7 @@ void test_a_file_named_apart_is_a_row_of_its_own_after_a_gap(void)
 // the cells of the bound's case: the pieces' texts at more than any of its files need, the calls and the comparison
 static char s_texts[1u << 20u];
 static unsigned int s_calls[CLI_REVIEW_CALLS];
-static unsigned long long s_compared[(1u << 21u) / sizeof(unsigned long long)];
+static unsigned long long s_compared[(1u << 21u) / EMBED_SIZEOF(unsigned long long)];
 
 void test_the_count_bounds_every_byte_that_the_comparison_puts_in_the_pieces_texts(void)
 {
@@ -189,17 +189,17 @@ void test_the_count_bounds_every_byte_that_the_comparison_puts_in_the_pieces_tex
                  "class Box:\r\n    def put(self):\r\n        return 1\r\n\r\n    def take(self):\r\n        pass\r\n",
                  "class Box:\r\n    def put(self):\r\n        return 2\r\n\r\n\r\ndef a_name_of_some_length():\r\n"
                  "    return Box()\r\n");
-    file_touched("b.py", s_two, NULL);
-    file_touched("c.py", NULL, s_two);
+    file_touched("b.py", s_two, EMBED_NULL);
+    file_touched("c.py", EMBED_NULL, s_two);
     TEST_ASSERT_NOT_NULL(platform_text_bytes(&s_files));
     CliReview *const review = &s_work.review;
     review->text = s_files.view;
     review->used = (unsigned int)platform_text_size(&s_files);
     review->text_capacity = (unsigned long long)review->used + 1ULL;
     const unsigned long long bound = cli_review_texts_bytes(review);
-    TEST_ASSERT_TRUE(cli_review_compared_bytes() <= sizeof(s_compared));
+    TEST_ASSERT_TRUE(cli_review_compared_bytes() <= EMBED_SIZEOF(s_compared));
     review->texts = s_texts;
-    review->texts_capacity = sizeof(s_texts);
+    review->texts_capacity = EMBED_SIZEOF(s_texts);
     review->call = s_calls;
     review->compared = s_compared;
     cli_review_compare(review);
@@ -213,15 +213,15 @@ void test_the_bar_names_the_sides_and_the_close_leaves_no_rows(void)
     rows_made();
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_review_row_table.rows, CliReviewRowCfg, .at = 0u));
     char out[256];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_SIDES, .out = &line);
     CLI_TEST_ASSERT_TEXT(command_line_message("diff-view-open.last-commit-then-working"), out, line.at);
     line.at = 0ULL;
     EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_EMPTY, .out = &line);
     CLI_TEST_ASSERT_TEXT(command_line_message("diff-view-open.no-changes-since-commit"), out, line.at);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));
-    EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = NULL);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = EMBED_NULL));
+    EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = EMBED_NULL);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = EMBED_NULL));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_review_row_table.row, CliReviewRowCfg, .at = 0u, .row_out = &s_row));
 }
 
@@ -230,7 +230,7 @@ static int read_ended(const char *root, char *why_out, int *open_out)
 {
     const unsigned long long until = clock_milliseconds() + 20000ULL;
     int ended = 0;
-    while (!ended && EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL) &&
+    while (!ended && EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = EMBED_NULL) &&
            (clock_milliseconds() < until))
     {
         VerbaLinea why = {why_out, ERR_MSG_MAX_LEN, 0ULL};
@@ -260,15 +260,15 @@ void test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens(vo
     cli_unity_git(s_repo, add, 2u);
     cli_unity_git(s_repo, first, 4u);
     cli_unity_file(s_repo, "a.py", "def one():\n    return 2\n\n\ndef two():\n    return one()\n");
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL));
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = EMBED_NULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.begin, CliReviewOpenCfg, .root = s_repo, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = EMBED_NULL));
     // no review is open before the end of the read
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = EMBED_NULL));
     TEST_ASSERT_TRUE_MESSAGE(read_ended(s_repo, why, &open), why);
     TEST_ASSERT_TRUE_MESSAGE(open, why);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = EMBED_NULL));
     assert_types("PSRA");
     // a commit that the repository does not have gives a reason, and the open review stays
     TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.begin, CliReviewOpenCfg, .root = s_repo,
@@ -278,7 +278,7 @@ void test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens(vo
     CLI_TEST_ASSERT_CONTAINS("0123456789abcdef", why);
     assert_types("PSRA");
     char id[64];
-    VerbaLinea id_line = {id, sizeof(id), 0ULL};
+    VerbaLinea id_line = {id, EMBED_SIZEOF(id), 0ULL};
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_repo,
                                 .request = (const char *const[]){"rev-parse", "HEAD"}, .count = 2u, .out = &id_line,
@@ -298,8 +298,8 @@ void test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens(vo
     // the read of a tree that the window left opens nothing
     TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.begin, CliReviewOpenCfg, .root = s_repo, .err_msg = &err_msg));
     TEST_ASSERT_FALSE(read_ended("elsewhere", why, &open));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_REVIEW_HOW_ADDED, row_at(0u)->how);
-    EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = NULL);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));
+    EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = EMBED_NULL);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = EMBED_NULL));
 }

@@ -37,19 +37,19 @@ static void text_kept(char *out, unsigned long long capacity, const char *text)
 
 static void notice_given(const NoticesCfg *args)
 {
-    text_kept(s_notice, sizeof(s_notice), args->text);
+    text_kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
 }
 
 static int ask_given(const CliViewCommandsCfg *args)
 {
-    text_kept(s_asked, sizeof(s_asked), args->name);
+    text_kept(s_asked, EMBED_SIZEOF(s_asked), args->name);
     return 0;
 }
 
 static void setting_given(const SavedSettingCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(state_value_save(&(StateValueCfg){
                                  .folder = s_home, .key = args->key, .value = args->value, .err_msg = &err_msg}),
                              args->key);
@@ -63,7 +63,7 @@ static int home_given(const FolderCtx *args)
 
 static int clipboard_written(const SizeTextCtx *args)
 {
-    text_kept(s_clipboard, sizeof(s_clipboard), args->text);
+    text_kept(s_clipboard, EMBED_SIZEOF(s_clipboard), args->text);
     return 1;
 }
 
@@ -79,17 +79,17 @@ static char s_opened[PATH_MAX_LEN];
 
 static int own_opened(const char *path)
 {
-    text_kept(s_opened, sizeof(s_opened), path);
+    text_kept(s_opened, EMBED_SIZEOF(s_opened), path);
     return 1;
 }
 
 static int file_given(const ReplyPathCfg *args)
 {
     if (cellul.has(&(CatenaFinitaCfg){
-            .src = args->path, .other = "/user.css", .cap = PATH_MAX_LEN, .other_cap = sizeof("/user.css")}))
+            .src = args->path, .other = "/user.css", .cap = PATH_MAX_LEN, .other_cap = EMBED_SIZEOF("/user.css")}))
     {
         args->reply_out->text = s_css;
-        return platform_file_read(args->path, s_css, sizeof(s_css), &args->reply_out->size);
+        return platform_file_read(args->path, s_css, EMBED_SIZEOF(s_css), &args->reply_out->size);
     }
     args->reply_out->text = "png";
     args->reply_out->size = 3ULL;
@@ -98,7 +98,7 @@ static int file_given(const ReplyPathCfg *args)
 
 static void file_ended(const ReplyPathCfg *args)
 {
-    args->reply_out->text = NULL;
+    args->reply_out->text = EMBED_NULL;
 }
 
 static unsigned int png_given(const PngCfg *args)
@@ -169,13 +169,13 @@ void tearDown(void)
     cli_theme_commands_close();
 }
 
-// the command `name` run with the words `first` and `second`, each NULL for none. What the command gave, -1 where the
-// module has no command of the name
+// the command `name` run with the words `first` and `second`, each EMBED_NULL for none. What the command gave, -1 where
+// the module has no command of the name
 static int ran(const char *name, const char *first, const char *second)
 {
     const char *const words[2] = {first, second};
     int answer = -1;
-    const unsigned int count = ((first != NULL) ? 1u : 0u) + ((second != NULL) ? 1u : 0u);
+    const unsigned int count = ((first != EMBED_NULL) ? 1u : 0u) + ((second != EMBED_NULL) ? 1u : 0u);
     (void)cli_theme_commands_command(
         &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = s_home, .ran_out = &answer});
     return answer;
@@ -186,8 +186,8 @@ static void saved(const char *key, const char *wanted)
 {
     char text[NAME_MAX_LEN];
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_view_owner});
-    const char *const value =
-        state_entry_value(&(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = sizeof(text)});
+    const char *const value = state_entry_value(
+        &(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = EMBED_SIZEOF(text)});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     TEST_ASSERT_NOT_NULL_MESSAGE(value, key);
     TEST_ASSERT_EQUAL_STRING(wanted, text);
@@ -206,23 +206,23 @@ static void shows(const char *name)
 void test_a_new_theme_shows_and_its_name_is_in_the_setting(void)
 {
     TEST_ASSERT_NULL(cli_theme_commands_displayed());
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", EMBED_NULL, EMBED_NULL));
     shows("Dark 2");
     saved("theme.dark", "Dark 2");
     TEST_ASSERT_TRUE(cli_theme_commands_wish_taken().palette);
     TEST_ASSERT_FALSE(cli_theme_commands_wish_taken().palette);
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", EMBED_NULL));
     shows("Night");
     saved("theme.dark", "Night");
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-choose", "Dark", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-choose", "Dark", EMBED_NULL));
     TEST_ASSERT_NULL(cli_theme_commands_displayed());
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-choose", "Night", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-choose", "Night", EMBED_NULL));
     shows("Night");
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-choose", "Nowhere", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-choose", "Nowhere", EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-choose", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-choose", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("theme-choose", s_asked);
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-delete", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-delete", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_NULL(cli_theme_commands_displayed());
     TEST_ASSERT_EQUAL_UINT(0u, cli_theme_commands_state()->themes.count);
     saved("theme.dark", "Dark");
@@ -230,19 +230,19 @@ void test_a_new_theme_shows_and_its_name_is_in_the_setting(void)
 
 void test_a_change_of_the_scheme_alone_is_a_refusal(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-delete", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-delete", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-rename", "Night", NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-share", "40", NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-remove", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-icon-remove", "*.c", NULL));
-    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-rename", "Night", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-share", "40", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-remove", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-icon-remove", "*.c", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", EMBED_NULL, EMBED_NULL));
 }
 
 void test_the_themes_read_back_from_the_settings(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", EMBED_NULL));
     cli_theme_commands_close();
     cli_theme_commands_open();
     TEST_ASSERT_NULL(cli_theme_commands_displayed());
@@ -256,9 +256,9 @@ void test_the_themes_are_full_at_their_bound(void)
 {
     for (unsigned int at = 0u; at < CLI_THEMES_MAX; at += 1u)
     {
-        TEST_ASSERT_EQUAL_INT(1, ran("theme-new", NULL, NULL));
+        TEST_ASSERT_EQUAL_INT(1, ran("theme-new", EMBED_NULL, EMBED_NULL));
     }
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-new", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-new", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("themes.full"), s_notice);
 }
 
@@ -271,7 +271,7 @@ void test_a_color_goes_into_the_theme_or_into_its_setting(void)
     TEST_ASSERT_EQUAL_INT(1, ran("theme-color", "accent", "#102030"));
     saved("color.accent", "#102030");
     TEST_ASSERT_EQUAL_INT(0, cli_theme_commands_colored("accent", FORMATS_RGB(1u, 2u, 3u)));
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(1, ran("theme-color", "accent", "#112233"));
     TEST_ASSERT_EQUAL_UINT(1u, cli_theme_commands_displayed()->colors);
     TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(0x11u, 0x22u, 0x33u), cli_theme_commands_displayed()->color[0].color);
@@ -279,62 +279,62 @@ void test_a_color_goes_into_the_theme_or_into_its_setting(void)
     TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(1u, 2u, 3u), cli_theme_commands_displayed()->color[0].color);
     (void)cli_theme_commands_wish_taken();
     // no value gives the color of the scheme back
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-color", "accent", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-color", "accent", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, cli_theme_commands_displayed()->colors);
     TEST_ASSERT_EQUAL_STRING("accent", cli_theme_commands_wish_taken().color);
 }
 
 void test_an_icon_goes_into_a_theme_and_out(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-icon", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-icon", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("themes.icon-pattern-needed"), s_notice);
     // the scheme alone takes no icon, and a theme of the reader comes for it
     TEST_ASSERT_EQUAL_INT(1, ran("theme-icon", "*.txt", "Tx"));
     shows("Dark 2");
     TEST_ASSERT_EQUAL_UINT(1u, cli_theme_commands_displayed()->icons);
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-icon-remove", "*.txt", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-icon-remove", "*.txt", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, cli_theme_commands_displayed()->icons);
 }
 
 void test_an_image_reads_before_the_theme_takes_it(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("theme-image", s_asked);
     s_png = PNG_UNREAD;
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image", "not.png", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image", "not.png", EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     s_png = PNG_READ;
     s_file = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image", "gone.png", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image", "gone.png", EMBED_NULL));
     // a file that does not read leaves no theme
     TEST_ASSERT_EQUAL_UINT(0u, cli_theme_commands_state()->themes.count);
     s_file = 1;
     TEST_ASSERT_EQUAL_INT(1, ran("theme-image", "my", "red.png"));
     CLI_TEST_ASSERT_CONTAINS("my red.png", cli_theme_commands_displayed()->image);
     TEST_ASSERT_EQUAL_UINT(CLI_THEME_IMAGE_SHARE, cli_theme_commands_displayed()->image_share);
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-image-share", "40%", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-image-share", "40%", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(40u, cli_theme_commands_displayed()->image_share);
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-share", "101", NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-share", "most", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-share", "101", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-image-share", "most", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("theme-image-share", s_asked);
     // another image keeps the share
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-image", "blue.png", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-image", "blue.png", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(40u, cli_theme_commands_displayed()->image_share);
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-image-remove", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-image-remove", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", cli_theme_commands_displayed()->image);
 }
 
 void test_a_theme_goes_to_the_clipboard_and_comes_back(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("theme-import", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("theme-import", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("themes.clipboard-no-theme"), s_notice);
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-export", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-export", EMBED_NULL, EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS("\"Dark\"", s_clipboard);
     TEST_ASSERT_EQUAL_INT(1, ran("theme-icon", "*.txt", "Tx"));
     TEST_ASSERT_EQUAL_INT(1, ran("theme-color", "accent", "#112233"));
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-export", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-import", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-export", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-import", EMBED_NULL, EMBED_NULL));
     shows("Night 2");
     TEST_ASSERT_EQUAL_UINT(1u, cli_theme_commands_displayed()->icons);
     TEST_ASSERT_EQUAL_UINT(1u, cli_theme_commands_displayed()->colors);
@@ -345,14 +345,14 @@ void test_the_window_colors_go_to_user_css_and_come_back(void)
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "user.css", .joined = path);
     // no file is there yet
-    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     TEST_ASSERT_EQUAL_INT(1, ran("theme-icon", "*.txt", "Tx"));
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", EMBED_NULL));
     s_own.colors.signal = FORMATS_RGB(0x11u, 0x22u, 0x33u);
-    TEST_ASSERT_EQUAL_INT(1, ran("user-css-export", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("user-css-export", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(path, s_opened);
-    TEST_ASSERT_EQUAL_INT(1, ran("user-css-import", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("user-css-import", EMBED_NULL, EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS("--accent: #112233;", s_css);
     shows("Night 2");
     saved("theme.dark", "Night 2");
@@ -370,10 +370,10 @@ void test_the_window_colors_go_to_user_css_and_come_back(void)
 void test_a_user_css_that_does_not_read_adds_no_theme(void)
 {
     cli_unity_file(s_home, "user.css", ":root { --accent: papaya; }");
-    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", EMBED_NULL, EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS("papaya", s_notice);
     cli_unity_file(s_home, "user.css", "body { color: red; }");
-    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", EMBED_NULL, EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS("user.css", s_notice);
     TEST_ASSERT_EQUAL_UINT(0u, cli_theme_commands_state()->themes.count);
 }
@@ -382,19 +382,19 @@ void test_a_user_css_that_does_not_read_adds_no_theme(void)
 
 void test_the_scheme_turns_and_each_scheme_has_its_theme(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-new", EMBED_NULL, EMBED_NULL));
     (void)cli_theme_commands_wish_taken();
-    TEST_ASSERT_EQUAL_INT(1, ran("toggle-light-dark-themes", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("toggle-light-dark-themes", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(SCHEME_LIGHT, cli_theme_commands_scheme());
     TEST_ASSERT_EQUAL_STRING("theme.light", cli_theme_commands_key());
     TEST_ASSERT_TRUE(cli_theme_commands_wish_taken().scheme);
     TEST_ASSERT_NULL(cli_theme_commands_displayed());
     saved("toggle-light-dark-themes", "light");
     saved("auto-detect-color-scheme", "false");
-    TEST_ASSERT_EQUAL_INT(1, ran("toggle-light-dark-themes", "dark", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("toggle-light-dark-themes", "dark", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(SCHEME_DARK, cli_theme_commands_scheme());
     shows("Dark 2");
-    TEST_ASSERT_EQUAL_INT(0, ran("toggle-light-dark-themes", "grey", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("toggle-light-dark-themes", "grey", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("toggle-light-dark-themes", s_asked);
     TEST_ASSERT_EQUAL_UINT(SCHEME_DARK, cli_theme_commands_scheme());
 }
@@ -415,6 +415,6 @@ void test_the_scheme_of_the_system_shows_only_while_the_window_follows_it(void)
     TEST_ASSERT_EQUAL_UINT(SCHEME_DARK, cli_theme_commands_scheme());
     // a scheme that the reader names takes the place of the one of the system
     TEST_ASSERT_EQUAL_INT(1, cli_theme_commands_setting("auto-detect-color-scheme", "true"));
-    TEST_ASSERT_EQUAL_INT(1, ran("toggle-light-dark-themes", "dark", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("toggle-light-dark-themes", "dark", EMBED_NULL));
     TEST_ASSERT_FALSE(cli_theme_commands_state()->follows);
 }

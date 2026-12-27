@@ -31,7 +31,7 @@ static int error_contains(const char *part)
                                                              .at = s_read.error[at].message_at),
                                            .cap = POOL_BYTES,
                                            .other = part,
-                                           .other_cap = POOL_BYTES}) != NULL)
+                                           .other_cap = POOL_BYTES}) != EMBED_NULL)
         {
             return 1;
         }
@@ -50,21 +50,21 @@ void setUp(void)
 void tearDown(void)
 {
     cli_schema_free(s_work);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 void test_json_reads_with_its_faults(void)
 {
     EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = s_work, .text = s_faulty_text,
-               .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
+               .size = EMBED_SIZEOF(s_faulty_text) - 1u, .read_out = &s_read);
     TEST_ASSERT_EQUAL_UINT(3u, s_read.errors);
     TEST_ASSERT_TRUE(error_contains("Trailing comma"));
     TEST_ASSERT_TRUE(error_contains("`tru` is not a valid value"));
     TEST_ASSERT_TRUE(error_contains("Duplicate key \"a\""));
     g_platform_guard->buf_release(s_read.node, g_schema_owner);
-    s_read.node = NULL;
-    s_read.member = NULL;
-    s_read.pool = NULL;
+    s_read.node = EMBED_NULL;
+    s_read.member = EMBED_NULL;
+    s_read.pool = EMBED_NULL;
     s_read.nodes_max = 0u;
     s_read.members_max = 0u;
     s_read.pool_max = 0u;
@@ -73,16 +73,16 @@ void test_json_reads_with_its_faults(void)
 void test_json_reads_with_its_positions(void)
 {
     EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = s_work, .text = s_faulty_text,
-               .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
+               .size = EMBED_SIZEOF(s_faulty_text) - 1u, .read_out = &s_read);
     TEST_ASSERT_NOT_EQUAL(CLI_SCHEMA_NONE, s_read.root);
     const CliSchemaNode *const root = &s_read.node[s_read.root];
     TEST_ASSERT_EQUAL_INT(CLI_SCHEMA_OBJECT, root->type);
     TEST_ASSERT_EQUAL_UINT(3u, root->count);
     TEST_ASSERT_EQUAL_UINT64(4ULL, s_read.member[root->first].from);
     g_platform_guard->buf_release(s_read.node, g_schema_owner);
-    s_read.node = NULL;
-    s_read.member = NULL;
-    s_read.pool = NULL;
+    s_read.node = EMBED_NULL;
+    s_read.member = EMBED_NULL;
+    s_read.pool = EMBED_NULL;
     s_read.nodes_max = 0u;
     s_read.members_max = 0u;
     s_read.pool_max = 0u;
@@ -91,7 +91,7 @@ void test_json_reads_with_its_positions(void)
 void test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell(void)
 {
     static char s_many[1u << 15u];
-    VerbaLinea many = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea many = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     mmgr_line_ch(&many, '[');
     for (unsigned int item = 0u; item < 3000u; item += 1u)
     {
@@ -106,9 +106,9 @@ void test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell(void)
     TEST_ASSERT_EQUAL_UINT(3000u, s_read.members);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(s_read.nodes, s_read.nodes_max);
     g_platform_guard->buf_release(s_read.node, g_schema_owner);
-    s_read.node = NULL;
-    s_read.member = NULL;
-    s_read.pool = NULL;
+    s_read.node = EMBED_NULL;
+    s_read.member = EMBED_NULL;
+    s_read.pool = EMBED_NULL;
     s_read.nodes_max = 0u;
     s_read.members_max = 0u;
     s_read.pool_max = 0u;

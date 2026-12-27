@@ -37,7 +37,7 @@ int query_decode_run(const QueryLoopCfg *args)
     {
         s_words[at + 1u] = words[at];
     }
-    s_words[((args->count < QUERY_WORDS_MAX) ? args->count : QUERY_WORDS_MAX) + 1u] = NULL;
+    s_words[((args->count < QUERY_WORDS_MAX) ? args->count : QUERY_WORDS_MAX) + 1u] = EMBED_NULL;
     long long code = -1LL;
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_run, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = &s_run, .words = s_words, .code = &code, .err_msg = err_msg))
@@ -50,7 +50,7 @@ int query_decode_run(const QueryLoopCfg *args)
     char *const displayed =
         EMBED_CALL(query_count_name_internal.writer_read_alloc, QueryCountNameCtx, .writer = &s_run.writer,
                    .name = QUERY_DECODE_DISPLAYED, .size_pointer = &displayed_size);
-    if (displayed != NULL)
+    if (displayed != EMBED_NULL)
     {
         // each line printed as it is
         unsigned long long at = 0ULL;
@@ -59,9 +59,10 @@ int query_decode_run(const QueryLoopCfg *args)
             const char *const line = displayed + at;
             const char *const end = (const char *)memor.chr(
                 &(MemoriaCfg){.src = line, .val = '\n', .bytes = (embed_word)(displayed_size - at)});
-            const unsigned long long length = (end != NULL) ? (unsigned long long)(end - line) : (displayed_size - at);
+            const unsigned long long length =
+                (end != EMBED_NULL) ? (unsigned long long)(end - line) : (displayed_size - at);
             char text[QUERY_LINE_MAX_LEN];
-            VerbaLinea text_line = {text, sizeof(text), 0ULL};
+            VerbaLinea text_line = {text, EMBED_SIZEOF(text), 0ULL};
             mmgr_line_put_max(&text_line, line, length - (((length != 0ULL) && (line[length - 1u] == '\r')) ? 1u : 0u));
             if (mmgr_line_finish(&text_line) != 0ULL)
             {

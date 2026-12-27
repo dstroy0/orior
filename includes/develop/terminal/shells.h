@@ -58,10 +58,10 @@ typedef struct
     unsigned char waiting[TERMINAL_WAITING_MAX];
 } TerminalShell;
 
-// the shell started in `folder`, or in the folder of this process where it is NULL, with its pseudo-terminal the size
-// of `xterm`. It runs `words`, the program first and NULL after the last. Where `words` is NULL, it runs the reader's
-// shell: ORIOR_SHELL, else on Windows Git's bash as a login shell, and cmd where there is none. Else it runs SHELL as a
-// login shell, and bash where SHELL names none.
+// the shell started in `folder`, or in the folder of this process where it is EMBED_NULL, with its pseudo-terminal the
+// size of `xterm`. It runs `words`, the program first and EMBED_NULL after the last. Where `words` is EMBED_NULL, it
+// runs the reader's shell: ORIOR_SHELL, else on Windows Git's bash as a login shell, and cmd where there is none. Else
+// it runs SHELL as a login shell, and bash where SHELL names none.
 //
 // Its environment is this process's, with TERM xterm-256color and COLORTERM truecolor. Also the PATH that a run takes,
 // with orior's folder after it, and PROMPT_COMMAND, which reports bash's folder. 1, or 0 with why put after `err_msg`
@@ -73,10 +73,10 @@ void terminal_shell_write(const TerminalShellCfg *args);
 void terminal_shell_resize(const TerminalShellCfg *args);
 // the shell hung up on at `now_ms`. After that it ends, and its owner drains it until it exited
 void terminal_shell_end(const TerminalShellCfg *args);
-// at `now_ms`, the call reads onto `xterm` what waits in the shell's pipe, and reads past it where `xterm` is NULL. It
-// sends back the xterm's answers, and sends the text that waited once the shell settles. It kills a shell hung up on
-// that goes on too long. It prints an ended shell's end, and lets its process go. 1 where the xterm changed or the
-// shell ended, else 0
+// at `now_ms`, the call reads onto `xterm` what waits in the shell's pipe, and reads past it where `xterm` is
+// EMBED_NULL. It sends back the xterm's answers, and sends the text that waited once the shell settles. It kills a
+// shell hung up on that goes on too long. It prints an ended shell's end, and lets its process go. 1 where the xterm
+// changed or the shell ended, else 0
 int terminal_shell_drain(const TerminalShellCfg *args);
 // the clock's reading for the next drain of the shell: `now_ms` and TERMINAL_LOOK_MS on, while it runs. 0 for none
 unsigned long long terminal_shell_next_ms(const TerminalShellCfg *args);

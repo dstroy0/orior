@@ -42,7 +42,7 @@ void cli_door_commands_went(void);
 // The answers that wait, each given once it is whole. An answer goes through the door where its command came through
 // it, and else it is a notice. 1 where the window steps again at once for an answer
 int cli_door_commands_step(void);
-// what the last command asked of the pointer, or of the dialog, or NULL. The next call gives NULL
+// what the last command asked of the pointer, or of the dialog, or EMBED_NULL. The next call gives EMBED_NULL
 const PointerDrive *cli_door_commands_pointer_taken(void);
 const CliDoorAsk *cli_door_commands_ask_taken(void);
 // the raw input and the lock as the last command left them, and a motion of the mouse added to the counts

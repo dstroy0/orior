@@ -115,7 +115,7 @@ EMBED_INLINE int cli_is_root(const EditorconfigCtx *args)
 
 EMBED_INLINE void cli_value_store(const EditorconfigCtx *args)
 {
-    VerbaLinea line = {args->value->text, sizeof(args->value->text), 0ULL};
+    VerbaLinea line = {args->value->text, EMBED_SIZEOF(args->value->text), 0ULL};
     for (const char *at = args->from; at < args->to; at += 1)
     {
         // Explicit cast reads the byte as its code point
@@ -183,9 +183,9 @@ EMBED_INLINE void cli_sections_read(const EditorconfigCtx *args)
         }
         else
         {
-            target = NULL;
+            target = EMBED_NULL;
         }
-        if (target != NULL)
+        if (target != EMBED_NULL)
         {
             EMBED_CALL(cli_value_store, EditorconfigCtx, .value = target, .from = value, .to = value_end);
         }
@@ -213,7 +213,7 @@ EMBED_INLINE int cli_value_number(const EditorconfigCtx *args)
     {
         return 0;
     }
-    size = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at, .at = 0ULL, .size = digits, .end = NULL);
+    size = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at, .at = 0ULL, .size = digits, .end = EMBED_NULL);
     if (size > 0xffffffffULL)
     {
         return 0;
@@ -230,16 +230,16 @@ EMBED_INLINE int cli_is_separator(const EditorconfigCtx *args)
 
 // the `.editorconfig` of the folder `folder` characters of `path` long, `leaf` its name after them. The call reads it
 // into a cell of the temporary tier sized to it, with its size into `size_pointer`. The bytes, which the caller gives
-// back, or NULL where the call did not read it
+// back, or EMBED_NULL where the call did not read it
 EMBED_INLINE const unsigned char *cli_editorconfig_read(const EditorconfigCtx *args)
 {
     char file[PATH_MAX_LEN];
-    VerbaLinea line = {file, sizeof(file), 0ULL};
+    VerbaLinea line = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put_n(&line, args->path, args->folder);
     mmgr_line_put(&line, args->leaf);
     return (mmgr_line_finish(&line) != 0ULL) ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = file,
                                                           .size_pointer = args->size_pointer, .owner = g_editor_owner)
-                                             : NULL;
+                                             : EMBED_NULL;
 }
 
 // each folder from the file's up with an `.editorconfig` read, the length of `path` that it is, into `ends`. That goes
@@ -269,7 +269,7 @@ EMBED_INLINE unsigned int cli_folders_found(const EditorconfigCtx *args)
         const unsigned char *const bytes =
             EMBED_CALL(cli_editorconfig_read, EditorconfigCtx, .path = args->path, .folder = folder,
                        .leaf = top ? ".editorconfig" : "/.editorconfig", .size_pointer = &size);
-        if (bytes != NULL)
+        if (bytes != EMBED_NULL)
         {
             args->ends[folders] = folder;
             folders += 1u;
@@ -305,7 +305,7 @@ EMBED_INLINE void cli_folders_read(const EditorconfigCtx *args)
         const unsigned char *const bytes =
             EMBED_CALL(cli_editorconfig_read, EditorconfigCtx, .path = args->path, .folder = folder,
                        .leaf = separated ? ".editorconfig" : "/.editorconfig", .size_pointer = &size);
-        if (bytes != NULL)
+        if (bytes != EMBED_NULL)
         {
             EMBED_CALL(cli_sections_read, EditorconfigCtx, .text = (const char *)bytes, .size = size,
                        .relative = relative, .name = args->name, .style = args->style, .size_value = args->size_value,

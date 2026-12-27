@@ -60,7 +60,7 @@ int settings_type_get(const SettingsKeyCtx *args)
 
 int settings_is_file_key(const SettingsKeyCfg *args)
 {
-    const char *type = NULL;
+    const char *type = EMBED_NULL;
     unsigned long long length = 0ULL;
     int found = (cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = s_allocs, .cap = POOL_BYTES})) ||
                 (cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = s_machine, .cap = POOL_BYTES})) ||
@@ -196,7 +196,7 @@ static int alloc_look(const EachNameLengthOutCfg *args)
     if ((args->length > 4ULL) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "env:", .bytes = 4u}) == 0))
     {
         char variable[NAME_MAX_LEN];
-        VerbaLinea line = {variable, sizeof(variable), 0ULL};
+        VerbaLinea line = {variable, EMBED_SIZEOF(variable), 0ULL};
         mmgr_line_put_n(&line, name + 4, args->length - 4ULL);
         mmgr_line_finish(&line);
         if (EMBED_CALL(query_name_out_internal.environment_write, QueryNameOutCtx, .name = variable, .out = out))
@@ -218,7 +218,7 @@ EMBED_INLINE void machine_problem(const SettingsCtx *args)
             &(MessageCfg){.id = args->detail,
                           .out = &line,
                           .names = (const char *const[]){"file", "reason"},
-                          .values = (const char *const[]){args->named, (args->text != NULL) ? args->text : ""},
+                          .values = (const char *const[]){args->named, (args->text != EMBED_NULL) ? args->text : ""},
                           .count = 2u});
         mmgr_line_finish(&line);
         args->chain->problems += 1u;
@@ -230,8 +230,8 @@ EMBED_INLINE void machine_show(const SettingsCtx *args)
 {
     char *out = args->out;
     const unsigned long long length =
-        (args->root != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) : 0ULL;
-    const int under = (args->root != NULL) &&
+        (args->root != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) : 0ULL;
+    const int under = (args->root != EMBED_NULL) &&
                       EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path, .other_pointer = args->root,
                                  .size = length) &&
                       ((args->path[length] == '/') || (args->path[length] == '\\') || (args->path[length] == '\0'));
@@ -268,8 +268,8 @@ EMBED_INLINE void machine_chain_read(const SettingsCtx *args)
         return;
     }
     CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)max * sizeof(CfgJsonToken), g_settings_owner);
-    if ((tokens == NULL) ||
+        g_platform_guard->temporary_buf_alloc((unsigned long long)max * EMBED_SIZEOF(CfgJsonToken), g_settings_owner);
+    if ((tokens == EMBED_NULL) ||
         !EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &args->chain->json,
                     .nodes_max = nodes, .text_max = text, .owner = g_settings_owner))
     {
@@ -282,7 +282,7 @@ EMBED_INLINE void machine_chain_read(const SettingsCtx *args)
     {
         const ChainFile *const file = &args->walk->file[at];
         char why[PATH_MAX_LEN];
-        VerbaLinea reason = {why, sizeof(why), 0ULL};
+        VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
         const unsigned int values = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
                                                .json = &args->chain->json, .text = file->plain, .size = file->size,
                                                .tokens = tokens, .tokens_max = max, .err_msg = &reason);
@@ -315,14 +315,14 @@ EMBED_INLINE int walked_twice(const SettingsCtx *args)
 EMBED_INLINE void takes_followed(const SettingsCtx *args)
 {
     char expanded[PATH_MAX_LEN];
-    VerbaLinea line = {expanded, sizeof(expanded), 0ULL};
+    VerbaLinea line = {expanded, EMBED_SIZEOF(expanded), 0ULL};
     EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = args->text, .length = args->length,
-               .look = alloc_look, .context = NULL, .out_verba_linea_pointer = &line);
+               .look = alloc_look, .context = EMBED_NULL, .out_verba_linea_pointer = &line);
     mmgr_line_finish(&line);
     const int absolute = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = expanded) != 0ULL;
     char folder[PATH_MAX_LEN];
     char joined[PATH_MAX_LEN];
-    VerbaLinea join = {joined, sizeof(joined), 0ULL};
+    VerbaLinea join = {joined, EMBED_SIZEOF(joined), 0ULL};
     if (!absolute && EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = folder))
     {
         mmgr_line_put(&join, folder);
@@ -350,7 +350,7 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     }
     char full[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = next, .full = full,
-                    .capacity = sizeof(full)))
+                    .capacity = EMBED_SIZEOF(full)))
     {
         memor.cpy(&(MemoriaCfg){
             .dst = full, .src = next, .bytes = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = POOL_BYTES}) + 1u});
@@ -367,7 +367,7 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = next,
                                                   .size_pointer = &size, .owner = g_settings_owner);
-    if ((bytes == NULL) || (size > SETTINGS_FILE))
+    if ((bytes == EMBED_NULL) || (size > SETTINGS_FILE))
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_settings_owner);
         const int is_file = EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = next);
@@ -388,10 +388,10 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
                .plain = &plain);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_settings_owner);
     char why[PATH_MAX_LEN];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     Json own;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &own, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &own, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int values = mmgr_line_ok(&plain)
                                     ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                  .json = &own, .text = plain_text, .size = plain.at, .nodes_more = 0u,
@@ -405,8 +405,8 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
                    .detail = (values == JSON_NONE) ? "settings.file-invalid-json" : "settings.file-not-object",
                    .text = why);
         g_platform_guard->buf_release(own.node, mmgr_owner_of_buf(platform_pool_series(), own.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(plain_text, g_settings_owner);
         return 0;
     }
@@ -425,29 +425,29 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     unsigned long long length = 0ULL;
     const char *const reserved = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &own,
                                             .node = allocs, .length_pointer = &length);
-    if ((allocs != JSON_NONE) && (reserved == NULL))
+    if ((allocs != JSON_NONE) && (reserved == EMBED_NULL))
     {
         EMBED_CALL(machine_problem, SettingsCtx, .chain = args->chain, .named = named,
                    .detail = "settings.takes-not-string");
     }
-    if (reserved != NULL)
+    if (reserved != EMBED_NULL)
     {
         EMBED_CALL(takes_followed, SettingsCtx, .text = reserved, .length = length, .path = next, .out = next);
     }
     g_platform_guard->buf_release(own.node, mmgr_owner_of_buf(platform_pool_series(), own.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return reserved != NULL;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    return reserved != EMBED_NULL;
 }
 
 void settings_chain(const SettingsPathCfg *args)
 {
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &args->chain->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     args->chain->files = 0u;
     args->chain->problems = 0u;
-    ChainWalk *const walk = g_platform_guard->temporary_buf_alloc(sizeof(*walk), g_settings_owner);
-    if (walk == NULL)
+    ChainWalk *const walk = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*walk), g_settings_owner);
+    if (walk == EMBED_NULL)
     {
         return;
     }
@@ -494,7 +494,7 @@ void settings_tree(const SettingsPathCfg *args)
     char tidy[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     EMBED_CALL(machine_tidy, SettingsCtx, .path = args->root, .out = tidy);
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, tidy);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, SETTINGS_TREE);
@@ -509,14 +509,14 @@ void settings_reader(const SettingsPathCfg *args)
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &args->chain->json,
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         args->chain->files = 0u;
         args->chain->problems = 0u;
         return;
     }
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, home);
     mmgr_line_put(&line, "/settings.json");
     mmgr_line_finish(&line);
-    EMBED_CALL(settings_path_table.chain, SettingsPathCfg, .path = path, .root = NULL, .chain = args->chain);
+    EMBED_CALL(settings_path_table.chain, SettingsPathCfg, .path = path, .root = EMBED_NULL, .chain = args->chain);
 }

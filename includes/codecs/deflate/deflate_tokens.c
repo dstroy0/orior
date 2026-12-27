@@ -338,7 +338,7 @@ void deflate_lengths(const unsigned long long *frequency, unsigned int count, un
         made += 1u;
     }
     unsigned int listed = used;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list, .src = leaves, .bytes = sizeof(unsigned int) * used);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list, .src = leaves, .bytes = EMBED_SIZEOF(unsigned int) * used);
     for (unsigned int level = 1u; level < limit; level += 1u)
     {
         const unsigned int packages = listed / 2u;
@@ -364,7 +364,7 @@ void deflate_lengths(const unsigned long long *frequency, unsigned int count, un
             package_at += take_leaf ? 0u : 1u;
             listed += 1u;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list, .src = next, .bytes = sizeof(unsigned int) * listed);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list, .src = next, .bytes = EMBED_SIZEOF(unsigned int) * listed);
     }
     for (unsigned int item = 0u; item < ((2u * used) - 2u); item += 1u)
     {
@@ -376,7 +376,7 @@ void deflate_codes(const unsigned char *lengths, unsigned int count, unsigned in
 {
     unsigned int per_length[DEFLATE_CODE_BITS + 1u];
     unsigned int next_code[DEFLATE_CODE_BITS + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = per_length, .bytes = sizeof(per_length), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = per_length, .bytes = EMBED_SIZEOF(per_length), .val = 0);
     for (unsigned int symbol = 0u; symbol < count; symbol += 1u)
     {
         per_length[lengths[symbol]] += 1u;

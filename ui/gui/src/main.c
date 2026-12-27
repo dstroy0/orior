@@ -41,7 +41,7 @@ static const unsigned int s_floated_surface = VIEW_FLOATED;
 static void main_woken_elsewhere(void *context)
 {
     (void)context;
-    if (s_system != NULL)
+    if (s_system != EMBED_NULL)
     {
         EMBED_CALL(system_table.wake, SystemCfg, .system = s_system);
     }
@@ -76,33 +76,33 @@ static unsigned int main_hit(const EachInputCfg *args)
 // Preferences' window closed where it is open. A window that another owns goes before its owner does
 static void main_preferences_close(void)
 {
-    if (s_preferences != NULL)
+    if (s_preferences != EMBED_NULL)
     {
         EMBED_CALL(system_table.close, SystemCfg, .system = s_preferences);
         EMBED_CALL(system_table.free, SystemCfg, .system = s_preferences);
-        s_preferences = NULL;
+        s_preferences = EMBED_NULL;
     }
 }
 
 // the dialog's window closed where it is open. Its owner takes input again as it goes
 static void main_dialog_close(void)
 {
-    if (s_dialog != NULL)
+    if (s_dialog != EMBED_NULL)
     {
         EMBED_CALL(system_table.close, SystemCfg, .system = s_dialog);
         EMBED_CALL(system_table.free, SystemCfg, .system = s_dialog);
-        s_dialog = NULL;
+        s_dialog = EMBED_NULL;
     }
 }
 
 // the floated tool's window closed where it is open
 static void main_floated_close(void)
 {
-    if (s_floated != NULL)
+    if (s_floated != EMBED_NULL)
     {
         EMBED_CALL(system_table.close, SystemCfg, .system = s_floated);
         EMBED_CALL(system_table.free, SystemCfg, .system = s_floated);
-        s_floated = NULL;
+        s_floated = EMBED_NULL;
     }
 }
 
@@ -117,7 +117,7 @@ static void main_closing(void *context)
     cli_view_place_store(&(CliViewThreadCfg){.root = command_line_root(), .place = &place});
     EMBED_CALL(window_system_pointer.close, SystemPointerCfg, .shown = 0);
     EMBED_CALL(system_table.close, SystemCfg, .system = s_system);
-    s_system = NULL;
+    s_system = EMBED_NULL;
 }
 
 static void main_preferences_nothing(void *context)
@@ -192,11 +192,11 @@ static void main_preferences_open(const MainCtx *args)
     const WindowPosition place = {over.x + (((int)over.width - (int)args->order->width) / 2),
                                   over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     s_preferences = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = s_system,
                                .place = &place, .title = command_line_message("menu.preferences"), .events = &s_events,
                                .context = (void *)&s_preferences_surface, .err_msg = &why);
-    if (s_preferences == NULL)
+    if (s_preferences == EMBED_NULL)
     {
         const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_PREFERENCES};
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
@@ -221,7 +221,7 @@ static void main_dialog_open(const MainCtx *args)
                                           main_preferences_displayed,
                                           main_preferences_nothing};
     System *const owner =
-        ((args->order->owner == VIEW_PREFERENCES) && (s_preferences != NULL)) ? s_preferences : s_system;
+        ((args->order->owner == VIEW_PREFERENCES) && (s_preferences != EMBED_NULL)) ? s_preferences : s_system;
     WindowPosition over;
     EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = owner, .position_out = &over);
     const unsigned int width = (args->order->width < over.width) ? args->order->width : over.width;
@@ -230,11 +230,11 @@ static void main_dialog_open(const MainCtx *args)
     const WindowPosition place = {over.x + (((int)over.width - (int)width) / 2),
                                   over.y + (((int)over.height - (int)height) / 2), width, height, 0};
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     s_dialog = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = owner, .place = &place,
                           .title = "orior", .events = &s_events, .context = (void *)&s_dialog_surface, .err_msg = &why,
                           .modal = 1);
-    if (s_dialog == NULL)
+    if (s_dialog == EMBED_NULL)
     {
         const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_DIALOG};
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
@@ -266,11 +266,11 @@ static void main_floated_open(const MainCtx *args)
     const WindowPosition place = {over.x + (int)over.width - (int)args->order->width,
                                   over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     s_floated =
         EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = s_system, .place = &place,
                    .title = "orior", .events = &s_events, .context = (void *)&s_floated_surface, .err_msg = &why);
-    if (s_floated == NULL)
+    if (s_floated == EMBED_NULL)
     {
         const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_FLOATED};
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
@@ -283,7 +283,7 @@ static void main_floated_open(const MainCtx *args)
         .scale = EMBED_CALL(window_system_position.scale, SystemPositionCfg, .system_read = s_floated)});
 }
 
-// the system that shows `surface`, NULL where its window no longer is
+// the system that shows `surface`, EMBED_NULL where its window no longer is
 static System *main_system_of(const MainCtx *args)
 {
     if (args->surface == VIEW_PREFERENCES)
@@ -302,12 +302,12 @@ static System *main_system_of(const MainCtx *args)
 static void main_present(const MainCtx *args)
 {
     const System *const system = EMBED_CALL(main_system_of, MainCtx, .surface = args->order->surface);
-    if ((system != NULL) && (args->order->type == CLI_VIEW_ORDER_PRESENT))
+    if ((system != EMBED_NULL) && (args->order->type == CLI_VIEW_ORDER_PRESENT))
     {
         EMBED_CALL(system_raster.present, SystemRasterCfg, .system = system, .raster = &args->order->raster,
                    .border_active = args->order->border_active, .border_inactive = args->order->border_inactive);
     }
-    else if (system != NULL)
+    else if (system != EMBED_NULL)
     {
         EMBED_CALL(system_raster.present_part, SystemRasterCfg, .system = system, .raster = &args->order->raster,
                    .part = args->order->part, .border_active = args->order->border_active,
@@ -328,8 +328,8 @@ static void main_pointer_put(const MainCtx *args)
     EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = order->pointer, .system_read = system,
                .picture = order->raster.pixels, .width = (unsigned int)order->part.width,
                .height = (unsigned int)order->part.height, .x = order->part.x, .y = order->part.y,
-               .shown = order->shown && (system != NULL));
-    if (order->raster.pixels != NULL)
+               .shown = order->shown && (system != EMBED_NULL));
+    if (order->raster.pixels != EMBED_NULL)
     {
         const CliViewEvent taken = {
             .type = CLI_VIEW_EVENT_POINTER_TAKEN, .surface = order->surface, .pointer = order->pointer};
@@ -342,7 +342,7 @@ static void main_woken(void *context)
 {
     (void)context;
     CliViewOrder order;
-    while ((s_system != NULL) && cli_view_order(&(CliViewThreadCfg){.order = &order}))
+    while ((s_system != EMBED_NULL) && cli_view_order(&(CliViewThreadCfg){.order = &order}))
     {
         switch (order.type)
         {
@@ -394,7 +394,7 @@ static void main_woken(void *context)
 static void main_err(const MainCtx *args)
 {
     char text[ERR_MSG_MAX_LEN + 8u];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "orior: ");
     mmgr_line_put_n(&line, args->err_msg->out, mmgr_line_ok(args->err_msg) ? args->err_msg->at : 0ULL);
     mmgr_line_ch(&line, '\n');
@@ -421,11 +421,11 @@ int program_main(int word_count, char **words)
         return code;
     }
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     unsigned int display_width = 0u;
     unsigned int display_height = 0u;
     EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &display_width, .height = &display_height);
-    const CliViewBeginCfg begin = {main_woken_elsewhere, NULL, display_width, display_height, &why};
+    const CliViewBeginCfg begin = {main_woken_elsewhere, EMBED_NULL, display_width, display_height, &why};
     if (!cli_view_begin(&begin))
     {
         EMBED_CALL(main_err, MainCtx, .err_msg = &why);
@@ -450,7 +450,7 @@ int program_main(int word_count, char **words)
                                           main_hit,   main_displayed, main_motion};
     s_system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior",
                           .events = &s_events, .context = (void *)&s_main_surface, .err_msg = &why);
-    if (s_system == NULL)
+    if (s_system == EMBED_NULL)
     {
         EMBED_CALL(main_err, MainCtx, .err_msg = &why);
         cli_scripts_end();
@@ -458,12 +458,12 @@ int program_main(int word_count, char **words)
         cli_overseer_end();
         return 1;
     }
-    main_motion(NULL);
+    main_motion(EMBED_NULL);
     // the pads read for the game of the preview, which takes them while it has the focus. A system with no pads gives
     // none, and the editor goes on
     (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = s_system, .on = 1, .owner = g_pads_owner);
     // the orders written before the window was, whose wakes went nowhere
-    main_woken(NULL);
+    main_woken(EMBED_NULL);
     // the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of
     // s_system, and leaves the record for the loop to read until it returns
     System *const system = s_system;

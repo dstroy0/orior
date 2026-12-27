@@ -11,7 +11,7 @@
 int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args)
 {
     unsigned long long size = args->size;
-    if (args->answer_out->head_used + size + 1u > sizeof(args->answer_out->head))
+    if (args->answer_out->head_used + size + 1u > EMBED_SIZEOF(args->answer_out->head))
     {
         return 0;
     }
@@ -27,7 +27,7 @@ int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args)
 int cli_requests_head_line(const CliRequestsSizeAnswerCtx *args)
 {
     const char *const colon = memor.chr(&(MemoriaCfg){.src = args->line, .val = ':', .bytes = (embed_word)args->size});
-    if (colon == NULL)
+    if (colon == EMBED_NULL)
     {
         return 1;
     }
@@ -105,9 +105,9 @@ void cli_requests_head_write(const CliRequestsOutHopCtx *args)
     mmgr_line_put(args->out, args->address_read->target);
     mmgr_line_put(args->out, " HTTP/1.1\r\n");
     char host[CLI_REQUESTS_ADDRESS + 16u];
-    VerbaLinea host_line = {host, sizeof(host), 0ULL};
+    VerbaLinea host_line = {host, EMBED_SIZEOF(host), 0ULL};
     const int bracketed =
-        (cellul.chr(&(CatenaFinitaCfg){.src = args->address_read->host, .cap = POOL_BYTES, .byte = ':'}) != NULL);
+        (cellul.chr(&(CatenaFinitaCfg){.src = args->address_read->host, .cap = POOL_BYTES, .byte = ':'}) != EMBED_NULL);
     mmgr_line_put(&host_line, bracketed ? "[" : "");
     mmgr_line_put(&host_line, args->address_read->host);
     mmgr_line_put(&host_line, bracketed ? "]" : "");
@@ -139,7 +139,7 @@ void cli_requests_head_write(const CliRequestsOutHopCtx *args)
         !EMBED_CALL(head_has, RequestsHeadCtx, .hop = args->hop, .name = "transfer-encoding"))
     {
         char length[24];
-        VerbaLinea length_line = {length, sizeof(length), 0ULL};
+        VerbaLinea length_line = {length, EMBED_SIZEOF(length), 0ULL};
         mmgr_line_decimal(&length_line, args->hop->body_size, 1u);
         mmgr_line_finish(&length_line);
         EMBED_CALL(head_free, RequestsHeadCtx, .hop = args->hop, .name = "Content-Length", .lower = "content-length",
@@ -153,7 +153,7 @@ void cli_requests_head_write(const CliRequestsOutHopCtx *args)
 // whether a header's value, ASCII case aside, is `lower`
 EMBED_INLINE int head_is(const RequestsHeadCtx *args)
 {
-    return (args->value_requests_text_pointer != NULL) &&
+    return (args->value_requests_text_pointer != EMBED_NULL) &&
            (args->value_requests_text_pointer->size ==
             cellul.len(&(CatenaFinitaCfg){.src = args->lower, .cap = POOL_BYTES})) &&
            EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
@@ -215,7 +215,7 @@ int cli_requests_is_text(const CliRequestsNameAnswerCtx *args)
                    .name = "Content-Type");
     const char *type = "";
     unsigned long long size = 0ULL;
-    if (content_type != NULL)
+    if (content_type != EMBED_NULL)
     {
         type = args->answer->head + content_type->at;
         size = content_type->size;
@@ -258,5 +258,5 @@ int cli_requests_is_text(const CliRequestsNameAnswerCtx *args)
     return EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)args->answer->body,
                       .size = args->answer->size) &&
            (memor.chr(&(MemoriaCfg){.src = args->answer->body, .val = 0, .bytes = (embed_word)args->answer->size}) ==
-            NULL);
+            EMBED_NULL);
 }

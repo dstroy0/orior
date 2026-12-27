@@ -24,7 +24,7 @@ unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
 int platform_socket_peer(int fd, unsigned int *peer)
 {
     KernelCredentials credentials;
-    kernel_socklen length = sizeof(credentials);
+    kernel_socklen length = EMBED_SIZEOF(credentials);
     const int read_well = (kernel_getsockopt(fd, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED, &credentials, &length) == 0);
     // a process number that the system reports is positive, which an unsigned int holds
     *peer = read_well ? (unsigned int)credentials.pid : 0u;
@@ -34,7 +34,7 @@ int platform_socket_peer(int fd, unsigned int *peer)
 int platform_socket_peer_user(int fd, unsigned int *user)
 {
     KernelCredentials credentials;
-    kernel_socklen length = sizeof(credentials);
+    kernel_socklen length = EMBED_SIZEOF(credentials);
     const int read_well = (kernel_getsockopt(fd, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED, &credentials, &length) == 0);
     *user = read_well ? (unsigned int)credentials.uid : 0u;
     return read_well;
@@ -58,8 +58,8 @@ int platform_socket_handed(int *listening)
     // their count in LISTEN_FDS. A child inherits both variables, and the pid keeps the socket from the child
     char pid_text[PLATFORM_ENVIRONMENT_BYTES];
     char count_text[PLATFORM_ENVIRONMENT_BYTES];
-    const int handed = (platform_environment("LISTEN_PID", pid_text, sizeof(pid_text)) != 0ULL) &&
-                       (platform_environment("LISTEN_FDS", count_text, sizeof(count_text)) != 0ULL) &&
+    const int handed = (platform_environment("LISTEN_PID", pid_text, EMBED_SIZEOF(pid_text)) != 0ULL) &&
+                       (platform_environment("LISTEN_FDS", count_text, EMBED_SIZEOF(count_text)) != 0ULL) &&
                        (platform_decimal_read(pid_text) == platform_process_id()) &&
                        (platform_decimal_read(count_text) == 1ULL);
     *listening = handed ? 3 : -1;
@@ -76,14 +76,14 @@ void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_va
     // watches lie. The sleeper tests the whole word again after the wake. Explicit casts take the low half of the
     // word and of its old value, and the nanoseconds of the limit as signed, below 2^63
     (void)span;
-    (void)kernel_word_wait((volatile embed_u32 *)(uintptr_t)&word->value, (embed_u32)old_value,
+    (void)kernel_word_wait((volatile embed_u32 *)(embed_address)&word->value, (embed_u32)old_value,
                            (nanoseconds == EMBED_WAIT_INFINITE) ? -1LL : (long long)nanoseconds);
 }
 
 void platform_word_woken(embed_atomic_word *word)
 {
     // Explicit cast takes the low half of the word, where the futex lies, and every sleeper wakes
-    kernel_word_wake((volatile embed_u32 *)(uintptr_t)&word->value, 0x7FFFFFFFu);
+    kernel_word_wake((volatile embed_u32 *)(embed_address)&word->value, 0x7FFFFFFFu);
 }
 
 embed_word platform_thread_id(void)

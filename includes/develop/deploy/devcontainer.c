@@ -91,7 +91,7 @@ static void description_each(const EachNameIsFolderCfg *args)
 {
     DescriptionFound *const found = (DescriptionFound *)args->context;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, found->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -167,7 +167,7 @@ void devcontainer_name(const DevcontainerRootNameCfg *args)
     unsigned long long length = 0ULL;
     {
         const char *at = base;
-        while ((at < end) && (length + 1ULL < sizeof(docker_name)))
+        while ((at < end) && (length + 1ULL < EMBED_SIZEOF(docker_name)))
         {
             const unsigned char byte = (unsigned char)at[0];
             if ((byte >= 0x80u) && (byte < 0xc0u))

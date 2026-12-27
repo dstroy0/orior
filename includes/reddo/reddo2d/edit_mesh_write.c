@@ -187,11 +187,11 @@ static void mesh_block_put(const Reddo2dEditCfg *args, unsigned int at)
     mmgr_line_put(out, "\nend\n");
 }
 
-// the mesh, or the region of the transform at `context` where it is not NULL, onto `out` for the statement at the byte
-// `at`
+// the mesh, or the region of the transform at `context` where it is not EMBED_NULL, onto `out` for the statement at the
+// byte `at`
 static void mesh_run_block(const Reddo2dEditCfg *args, const void *context, unsigned int at)
 {
-    if (context != NULL)
+    if (context != EMBED_NULL)
     {
         mesh_region_put(args, at, (const double *)context);
         return;
@@ -203,10 +203,10 @@ int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value)
 {
     const Reddo2dEditMesh *const mesh = args->mesh_read;
     const Reddo2dEditMesh *const from = args->mesh_from_read;
-    const int follows = (value == NULL) && (mesh->renewed == 0u);
-    const EditKeysRun run = {.from = follows ? &from->set : NULL,
-                             .to = follows ? &mesh->set : NULL,
-                             .sources = follows ? mesh->source : NULL,
+    const int follows = (value == EMBED_NULL) && (mesh->renewed == 0u);
+    const EditKeysRun run = {.from = follows ? &from->set : EMBED_NULL,
+                             .to = follows ? &mesh->set : EMBED_NULL,
+                             .sources = follows ? mesh->source : EMBED_NULL,
                              .block = mesh_run_block,
                              .context = value};
     return edit_keys_run_put(args, &run);
@@ -214,5 +214,5 @@ int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value)
 
 int reddo2d_edit_mesh_written(const Reddo2dEditCfg *args)
 {
-    return edit_mesh_run_put(args, NULL);
+    return edit_mesh_run_put(args, EMBED_NULL);
 }

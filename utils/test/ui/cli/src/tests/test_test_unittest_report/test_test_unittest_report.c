@@ -36,7 +36,7 @@ static void event_recorded_job(void *context)
 {
     // Explicit cast reads the context as the line that the job records
     const EachJsonSizeCfg *const args = (const EachJsonSizeCfg *)context;
-    if (s_events_at + args->size + 1ULL < sizeof(s_events))
+    if (s_events_at + args->size + 1ULL < EMBED_SIZEOF(s_events))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_events + s_events_at, .src = args->json, .bytes = args->size});
         s_events[s_events_at + args->size] = '\n';
@@ -68,8 +68,8 @@ static void events_seen_job(void *context)
     memor.cpy(&(MemoriaCfg){.dst = s_seen, .src = s_events, .bytes = s_events_at});
 }
 
-// the first line reported of `type` after the `from`th line, and of the result `id` where it is not NULL. The result is
-// its node in the shared tree, JSON_NONE where none is. The count of lines goes into `lines`
+// the first line reported of `type` after the `from`th line, and of the result `id` where it is not EMBED_NULL. The
+// result is its node in the shared tree, JSON_NONE where none is. The count of lines goes into `lines`
 static unsigned int line_found(const char *type, const char *id, unsigned int from, unsigned int *lines)
 {
     unsigned long long size = 0ULL;
@@ -85,13 +85,13 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
         {
             unsigned int one = JSON_NONE;
             const Json *const read = cli_unity_parsed(s_seen + at, length, &one);
-            const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = read, .object = one, .name = "outcome");
+            const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = read,
+                                                    .object = one, .name = "outcome");
             const int type_matches = cellul.eq(
                 &(CatenaFinitaCfg){.src = cli_unity_member_text(one, "type"), .other = type, .cap = POOL_BYTES});
             const int id_matches =
-                (id == NULL) || cellul.eq(&(CatenaFinitaCfg){
-                                    .src = cli_unity_member_text(outcome, "id"), .other = id, .cap = POOL_BYTES});
+                (id == EMBED_NULL) || cellul.eq(&(CatenaFinitaCfg){
+                                          .src = cli_unity_member_text(outcome, "id"), .other = id, .cap = POOL_BYTES});
             if (type_matches && id_matches)
             {
                 s_json = read;
@@ -107,8 +107,8 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
 // a whole number member of a node of the shared tree, -1 where it is none
 static long long integer_member(unsigned int node, const char *name)
 {
-    const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                                           .object = node, .name = name);
+    const unsigned int number =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json, .object = node, .name = name);
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = number,
                     .type = CFG_JSON_NUMBER))
     {
@@ -126,10 +126,10 @@ static long long integer_member(unsigned int node, const char *name)
 // a worker of the run set up to report into the recorded events, empty
 static void report_ready(void)
 {
-    s_run.sink = (CliJsonSink){event_recorded, NULL};
+    s_run.sink = (CliJsonSink){event_recorded, EMBED_NULL};
     memor.cpy(&(MemoriaCfg){.dst = s_run.root, .src = "D:/t", .bytes = 5ULL});
     s_run.workers[0].run = &s_run;
-    job_ring_run(&s_events_jobs, events_cleared_job, NULL);
+    job_ring_run(&s_events_jobs, events_cleared_job, EMBED_NULL);
 }
 
 void setUp(void)
@@ -154,7 +154,7 @@ void test_unittests_failures_are_read(void)
     unsigned int lines = 0u;
     report_ready();
     EMBED_CALL(cli_test_runs_text_worker_internal.test_unittest_failures_emit, CliTestRunsTextWorkerCtx,
-               .worker = &s_run.workers[0], .text = s_failures, .size = sizeof(s_failures) - 1u);
+               .worker = &s_run.workers[0], .text = s_failures, .size = EMBED_SIZEOF(s_failures) - 1u);
     const unsigned int one = line_found("result", "tests/test_a.py::Checks::test_two", 0u, &lines);
     TEST_ASSERT_EQUAL_UINT(1u, lines);
     TEST_ASSERT_EQUAL_INT64(6LL, integer_member(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -169,12 +169,12 @@ void test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place(void)
     static char s_id[PATH_MAX_LEN * 2u];
     static char s_module[PATH_MAX_LEN + 64u];
     memor.set(&(MemoriaCfg){.dst = s_module, .val = 'm', .bytes = PATH_MAX_LEN + 32u});
-    VerbaLinea id = {s_id, sizeof(s_id), 0ULL};
+    VerbaLinea id = {s_id, EMBED_SIZEOF(s_id), 0ULL};
     mmgr_line_put(&id, "tests/");
     mmgr_line_put(&id, s_module);
     mmgr_line_put(&id, ".py::Checks::test_two");
     (void)mmgr_line_finish(&id);
-    VerbaLinea text = {s_failures, sizeof(s_failures), 0ULL};
+    VerbaLinea text = {s_failures, EMBED_SIZEOF(s_failures), 0ULL};
     mmgr_line_put(&text,
                   "\n======================================================================\nFAIL: test_two (tests.");
     mmgr_line_put(&text, s_module);
@@ -193,7 +193,7 @@ void test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place(void)
                                             .object = one, .name = "outcome");
     TEST_ASSERT_EQUAL_INT64(-1LL, integer_member(outcome, "line"));
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = s_json, .object = outcome, .name = "file"),
+                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                   .object = outcome, .name = "file"),
                                 .type = CFG_JSON_NULL));
 }

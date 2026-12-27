@@ -48,7 +48,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -60,7 +60,7 @@ static int text_read(const char *text, unsigned int length)
 // the text of the check read into the skeleton of the check: 1 where it reads whole
 static int skeleton_read(void)
 {
-    return text_read(s_text, (unsigned int)(sizeof(s_text) - 1u));
+    return text_read(s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u));
 }
 
 // each of the `count` rows of `rows` against the rows that the Dopesheet must give
@@ -70,7 +70,7 @@ static int rows_match(const Reddo2dDopesheetRow *rows, const DopesheetRequired *
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char name[REDDO2D_CHAIN_BYTES];
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
         EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                    .row = &rows[at], .out = &line);
         (void)mmgr_line_finish(&line);
@@ -113,7 +113,7 @@ static void dopesheet_checked(void)
                                                      {REDDO2D_DOPESHEET_RECORD, "hero", 3u, 3u},
                                                      {REDDO2D_DOPESHEET_RECORD, "arm", 1u, 4u},
                                                      {REDDO2D_DOPESHEET_RECORD, "step", 1u, 6u}};
-    cli_check((made(rows, 8u, keys, NULL, 0u, &rows_count, &keys_count) == REDDO2D_READ) && (rows_count == 4u) &&
+    cli_check((made(rows, 8u, keys, EMBED_NULL, 0u, &rows_count, &keys_count) == REDDO2D_READ) && (rows_count == 4u) &&
                   (keys_count == 10u) && rows_match(rows, s_collapsed, 4u),
               "the overview holds each key, and the row of each record follows it in the order of the tables");
     const Reddo2dDopesheetKey *const hero = &keys[rows[1].first];
@@ -131,8 +131,8 @@ static void dopesheet_checked(void)
                   (rows[4].expanded == 0u),
               "an expanded bone has a row of each of its timelines, and it keeps the keys that two of them have at one "
               "frame");
-    cli_check((made(rows, 2u, keys, NULL, 0u, &rows_count, &keys_count) == REDDO2D_TABLE_FULL) && (rows_count == 2u) &&
-                  rows_match(rows, s_collapsed, 2u),
+    cli_check((made(rows, 2u, keys, EMBED_NULL, 0u, &rows_count, &keys_count) == REDDO2D_TABLE_FULL) &&
+                  (rows_count == 2u) && rows_match(rows, s_collapsed, 2u),
               "a table with too little room holds the rows that fit, and says so");
     static const DopesheetRequired s_kept[2] = {{REDDO2D_DOPESHEET_OVERVIEW, "walk", 2u, 7u},
                                                 {REDDO2D_DOPESHEET_RECORD, "hero", 2u, 3u}};
@@ -179,7 +179,7 @@ static int write_matches(Reddo2dDopesheetEntry *entries, unsigned int count, con
 {
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         entries[at].selected = (at == one) || (at == other);
@@ -188,7 +188,7 @@ static int write_matches(Reddo2dDopesheetEntry *entries, unsigned int count, con
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = body, .text = s_text + body->from,
                    .entries = entries, .entries_count = count, .write = write, .shift = shift, .out = &out,
                    .lines_out = &lines, .owner = g_view_owner);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = EMBED_SIZEOF(put)});
     return written && (out.at == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (embed_word)length) == 0) &&
            (entries[one].line == line) && (lines == wanted_lines);
@@ -202,7 +202,7 @@ static void write_checked(void)
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
     cli_check((EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
-                          .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .body_out = &body,
+                          .text = s_text, .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u), .body_out = &body,
                           .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
                           .owner = g_view_owner) == REDDO2D_READ) &&
                   (count == 5u) && (body.line == 8u) && (body.lines == 8u) && (body.head == 0u) &&
@@ -216,7 +216,7 @@ static void write_checked(void)
     cli_check(write_matches(entries, count, &body, REDDO2D_DOPESHEET_DELETED, 1u, 3u, 0.0, s_deleted, REDDO2D_NONE, 6u),
               "a delete leaves the keys out");
     char whole[1024];
-    VerbaLinea out = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea out = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&out, s_text, body.from);
     (void)mmgr_line_put(&out, s_moved);
     (void)mmgr_line_put(&out, "end\n");
@@ -244,11 +244,11 @@ static void paste_checked(void)
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
-    int pasted =
-        skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                       .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
-                                       .body_out = &body, .entries_out = entries, .entries_room = 8u,
-                                       .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    int pasted = skeleton_read() &&
+                 (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                             .animation = 0u, .text = s_text, .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u),
+                             .body_out = &body, .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
+                             .owner = g_view_owner) == REDDO2D_READ);
     const Reddo2dDopesheetEntry clipboard[2] = {entries[2], entries[1]};
     const double times[2] = {0.0, 0.5};
     char text[1024];
@@ -263,23 +263,23 @@ static void paste_checked(void)
         pasted = pasted &&
                  EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
                             .entries_room = 8u, .entries_count_out = &count, .text = s_text + body.from,
-                            .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length,
+                            .text_out = text, .length = length, .text_room = EMBED_SIZEOF(text), .length_out = &length,
                             .pasted = &clipboard[at], .entry = at, .seconds = times[at]);
     }
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     pasted = pasted && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                   .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    const unsigned long long wanted = sizeof(s_pasted) - 1u;
+    const unsigned long long wanted = EMBED_SIZEOF(s_pasted) - 1u;
     cli_check(
         pasted && (count == 6u) && (lines == 9u) && (out.at == wanted) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_pasted, .bytes = (embed_word)wanted) == 0) &&
             (entries[4].selected == 1u) && (entries[5].selected == 1u),
         "a paste replaces the key of its timeline at its time, and keeps its curve");
     char whole[1024];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);
     (void)mmgr_line_put(&joined, s_pasted);
     (void)mmgr_line_put(&joined, "end\n");
@@ -295,11 +295,11 @@ static void paste_onto_checked(void)
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
-    int pasted =
-        skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                       .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
-                                       .body_out = &body, .entries_out = entries, .entries_room = 8u,
-                                       .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    int pasted = skeleton_read() &&
+                 (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                             .animation = 0u, .text = s_text, .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u),
+                             .body_out = &body, .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
+                             .owner = g_view_owner) == REDDO2D_READ);
     const Reddo2dDopesheetEntry clipboard = entries[2];
     char text[1024];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
@@ -307,21 +307,21 @@ static void paste_onto_checked(void)
     pasted =
         pasted && EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
                              .entries_room = 8u, .entries_count_out = &count, .text = s_text + body.from,
-                             .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length,
+                             .text_out = text, .length = length, .text_room = EMBED_SIZEOF(text), .length_out = &length,
                              .pasted = &clipboard, .entry = 0u, .seconds = 0.2, .record = "hero.arm");
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     pasted = pasted && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                   .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     static const char s_onto[] = "hero.arm.rotate(deg 10)\n";
     cli_check(pasted && (count == 6u) &&
                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = put, .cap = out.at, .other = s_onto,
-                              .other_len = sizeof(s_onto) - 1u) != NULL),
+                              .other_len = EMBED_SIZEOF(s_onto) - 1u) != EMBED_NULL),
               "a paste onto another bone puts the name of that bone in place of the record of the key");
     char whole[1024];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);
     (void)mmgr_line_put_n(&joined, put, out.at);
     (void)mmgr_line_put(&joined, "end\n");
@@ -432,17 +432,17 @@ static int offset_matches(const OffsetCase *offset_case, const char *wanted, uns
     offset = offset &&
              EMBED_CALL(reddo2d_dopesheet.offset, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
                         .entries_room = 8u, .entries_count_out = &count, .text_out = text, .length = length,
-                        .text_room = sizeof(text), .length_out = &length, .shift = offset_case->shift,
+                        .text_room = EMBED_SIZEOF(text), .length_out = &length, .shift = offset_case->shift,
                         .owner = g_view_owner, .loop_from = offset_case->loop_from, .loop_to = offset_case->loop_to);
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     offset = offset && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                   .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
+    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = EMBED_SIZEOF(put)});
     char whole[1024];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, source, body.from);
     (void)mmgr_line_put_n(&joined, put, out.at);
     (void)mmgr_line_put(&joined, "end\n");
@@ -485,7 +485,7 @@ static int adjust_matches(unsigned int tool, unsigned int selected_from, int ans
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
     // the text of the check is far inside an unsigned int
-    const unsigned int adjust_length = (unsigned int)(sizeof(s_adjust) - 1u);
+    const unsigned int adjust_length = (unsigned int)(EMBED_SIZEOF(s_adjust) - 1u);
     int adjust =
         text_read(s_adjust, adjust_length) &&
         (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
@@ -503,7 +503,7 @@ static int adjust_matches(unsigned int tool, unsigned int selected_from, int ans
     const int adjusted = EMBED_CALL(
         reddo2d_dopesheet.adjusted, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u, .bone = 0u,
         .tool = tool, .values_read = &after, .values_before = &before, .entries = entries, .entries_count = count,
-        .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+        .text_out = text, .length = length, .text_room = EMBED_SIZEOF(text), .length_out = &length);
     if (!adjust || (adjusted != answer))
     {
         return 0;
@@ -514,11 +514,11 @@ static int adjust_matches(unsigned int tool, unsigned int selected_from, int ans
     }
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     adjust = EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text, .entries = entries,
                         .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0, .out = &out,
                         .lines_out = &lines, .owner = g_view_owner);
-    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
+    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = EMBED_SIZEOF(put)});
     return adjust && (out.at == wanted_length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (embed_word)wanted_length) == 0);
 }
@@ -530,7 +530,7 @@ static void adjust_checked(void)
     cli_check(adjust_matches(REDDO2D_TOOL_ROTATE, 0u, 1, s_adjusted),
               "Adjust adds a turn of 15 to keys of 0, 50 and 85, which become 15, 65 and 100");
     cli_check(adjust_matches(REDDO2D_TOOL_ROTATE, 1u, 1, s_adjusted_two), "Adjust leaves a key not selected as it is");
-    cli_check(adjust_matches(REDDO2D_TOOL_TRANSLATE, 0u, 0, NULL),
+    cli_check(adjust_matches(REDDO2D_TOOL_TRANSLATE, 0u, 0, EMBED_NULL),
               "Adjust with Translate changes no key of rotate, and answers 0");
 }
 
@@ -589,11 +589,11 @@ static void key_checked(void)
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
-    int keyed =
-        skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                       .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
-                                       .body_out = &body, .entries_out = entries, .entries_room = 8u,
-                                       .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    int keyed = skeleton_read() &&
+                (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                            .text = s_text, .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u), .body_out = &body,
+                            .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
+                            .owner = g_view_owner) == REDDO2D_READ);
     char text[1024];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
     unsigned int length = body.bytes;
@@ -608,20 +608,20 @@ static void key_checked(void)
                                 .animation = 0u, .bone = keys[at].bone, .tool = keys[at].tool, .frame = keys[at].frame,
                                 .values_read = &keys[at].values, .entries = entries, .entries_count = count,
                                 .entries_room = 8u, .entries_count_out = &count, .text_out = text, .length = length,
-                                .text_room = sizeof(text), .length_out = &length);
+                                .text_room = EMBED_SIZEOF(text), .length_out = &length);
     }
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    const unsigned long long wanted = sizeof(s_keyed) - 1u;
+    const unsigned long long wanted = EMBED_SIZEOF(s_keyed) - 1u;
     cli_check(keyed && (count == 7u) && (lines == 11u) && (out.at == wanted) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = (embed_word)wanted) == 0),
               "each key goes at its time, and a key of the frame takes the place of the key before it");
     char whole[1024];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);
     (void)mmgr_line_put(&joined, s_keyed);
     (void)mmgr_line_put(&joined, "end\n");
@@ -655,7 +655,7 @@ static const char s_raised[] = "time 0\n"
 // the take of the walk of the skeleton of the curve into `entries`, with its body. 1 where it reads and takes
 static int curved_taken(Reddo2dDopesheetEntry *entries, Reddo2dDopesheetBody *body, unsigned int *count)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_curved) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_curved) - 1u);
     return text_read(s_curved, length) &&
            (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                        .text = s_curved, .length = length, .body_out = body, .entries_out = entries, .entries_room = 4u,
@@ -683,7 +683,7 @@ static void own_curve_checked(void)
               "the take keeps the curve of its own of a key, and the keys of one timeline share a group");
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     entries[1].selected = 1u;
     const int moved =
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_curved + body.from,
@@ -700,8 +700,8 @@ static void own_curve_checked(void)
         keyed && EMBED_CALL(reddo2d_dopesheet.keyed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                             .bone = 0u, .tool = REDDO2D_TOOL_ROTATE, .frame = 0u, .values_read = &values,
                             .entries = entries, .entries_count = count, .entries_room = 4u, .entries_count_out = &count,
-                            .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
-    out = mmgr_line_over(put, sizeof(put));
+                            .text_out = text, .length = length, .text_room = EMBED_SIZEOF(text), .length_out = &length);
+    out = mmgr_line_over(put, EMBED_SIZEOF(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
@@ -738,7 +738,7 @@ static const char s_valued[] = "time 0\n"
 // such curve keeps its text
 static void value_checked(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_values) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_values) - 1u);
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -763,14 +763,14 @@ static void value_checked(void)
         valued = valued && EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = entries,
                                       .entries_count = count, .entry = s_news[at].entry, .value = s_news[at].value,
                                       .number = s_news[at].number, .text_out = text, .length = put_length,
-                                      .text_room = sizeof(text), .length_out = &put_length);
+                                      .text_room = EMBED_SIZEOF(text), .length_out = &put_length);
     }
     const int refused = !EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = entries,
                                     .entries_count = count, .entry = 3u, .value = 1u, .number = 0.0, .text_out = text,
-                                    .length = put_length, .text_room = sizeof(text), .length_out = &put_length);
+                                    .length = put_length, .text_room = EMBED_SIZEOF(text), .length_out = &put_length);
     char put[1024];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     valued = valued && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                   .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
@@ -805,7 +805,7 @@ static const char s_handled[] = "time 0 curve bezier 0.25 0 0.75 1\n"
 // The handles of a bezier set one at a time. Each key takes a bezier of its own, and a curve that the key lacks refuses
 static void handle_checked(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_handles) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_handles) - 1u);
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -836,7 +836,7 @@ static void handle_checked(void)
                     .entry = 0u, .value = 1u, .handle = 0u, .seconds = 0.5, .number = 0.0);
     char put[1024];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     handled = handled &&
               EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_handles + body.from,
                          .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
@@ -860,7 +860,7 @@ static const char s_buttoned[] = "time 0 curve bezier 0.25 0 0.75 1\n"
 // The curve buttons on each key of a take, and a curve past bezier refuses
 static void curve_checked(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_handles) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_handles) - 1u);
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -881,7 +881,7 @@ static void curve_checked(void)
                                     .entries_count = count, .entry = 0u, .curve = REDDO2D_CURVE_BEZIER + 1u);
     char put[1024];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     curved = curved &&
              EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_handles + body.from,
                         .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
@@ -917,7 +917,7 @@ static const char s_stated[] = "time 0\n"
 // goes after its brackets
 static void state_checked(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_states) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_states) - 1u);
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -931,7 +931,7 @@ static void state_checked(void)
     entries[3].separate = 1u;
     char put[1024];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     stated = stated &&
              EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_states + body.from,
                         .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
@@ -1010,7 +1010,7 @@ static int preset_written(const char *text, unsigned int length, unsigned int ch
                                                       .entries_count = count, .preset = preset, .owner = g_view_owner));
     char put[1024];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     written =
         written && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text + body.from,
                               .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
@@ -1022,8 +1022,8 @@ static int preset_written(const char *text, unsigned int length, unsigned int ch
 // handle into the key in the curve before it
 static void preset_checked(void)
 {
-    const unsigned int shapes = (unsigned int)(sizeof(s_shapes) - 1u);
-    const unsigned int automatic = (unsigned int)(sizeof(s_automatic) - 1u);
+    const unsigned int shapes = (unsigned int)(EMBED_SIZEOF(s_shapes) - 1u);
+    const unsigned int automatic = (unsigned int)(EMBED_SIZEOF(s_automatic) - 1u);
     cli_check(preset_written(s_shapes, shapes, 1u, REDDO2D_DOPESHEET_FLAT, 0.0, s_flat),
               "Flat sets the handle out of a key and the handle into it level with the key");
     cli_check(preset_written(s_shapes, shapes, 1u, REDDO2D_DOPESHEET_AUTOMATIC, 0.0, s_sloped),
@@ -1064,7 +1064,7 @@ static const char s_unlinked[] = "time 0\n"
 static int handle_linked(unsigned int handle, unsigned int chosen, unsigned int partner, double seconds, double number,
                          unsigned int separate, const char *expected)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_shapes) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_shapes) - 1u);
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -1080,7 +1080,7 @@ static int handle_linked(unsigned int handle, unsigned int chosen, unsigned int 
                                     .seconds = seconds, .number = number, .partner = &entries[partner]);
     char put[1024];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     written = written &&
               EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_shapes + body.from,
                          .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
@@ -1129,7 +1129,7 @@ static const char s_reversed_head[] = "time 2\n"
 static unsigned long long scale_written(unsigned int selected, double pivot, double factor, unsigned int shape,
                                         char *put)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_shapes) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_shapes) - 1u);
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -1162,7 +1162,7 @@ static void scale_checked(void)
     const unsigned long long kept = scale_written(6u, 1.0, 2.0, 1u, put);
     cli_check(body_is(put, kept, s_shape_kept), "in the mode Shape, each handle keeps its seconds from its key");
     const unsigned long long reversed = scale_written(7u, 2.0, -1.0, 0u, put);
-    const unsigned long long head = sizeof(s_reversed_head) - 1u;
+    const unsigned long long head = EMBED_SIZEOF(s_reversed_head) - 1u;
     cli_check((reversed > head) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_reversed_head,
                                                .bytes = (embed_word)head) == 0),
               "a scale below 0 puts the selected keys in the other order");

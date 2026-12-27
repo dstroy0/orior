@@ -121,10 +121,11 @@ static unsigned int r2d_hit_at(R2d *r2d, int x, int y)
 // as r2d reads it before it draws
 static void r2d_viewed(R2d *r2d)
 {
-    EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
+    EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = EMBED_NULL,
+               .path = r2d->path);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
                      .now_ms = clock_milliseconds());
-    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = EMBED_NULL, .shown_out = &r2d->shown);
 }
 
 // the base and the chrome's parts drawn, as r2d draws a frame
@@ -163,11 +164,12 @@ static int r2d_status_same(const R2d *r2d, int keep)
         Color *const kept = &s_status[row * R2D_TEST_WIDTH];
         if (keep)
         {
-            memor.cpy(&(MemoriaCfg){.dst = kept, .src = from, .bytes = half * sizeof(Color)});
+            memor.cpy(&(MemoriaCfg){.dst = kept, .src = from, .bytes = half * EMBED_SIZEOF(Color)});
         }
         else
         {
-            same = same && (memor.cmp(&(MemoriaCfg){.src = kept, .other = from, .bytes = half * sizeof(Color)}) == 0);
+            same = same &&
+                   (memor.cmp(&(MemoriaCfg){.src = kept, .other = from, .bytes = half * EMBED_SIZEOF(Color)}) == 0);
         }
     }
     return same;
@@ -180,15 +182,15 @@ static int r2d_skeleton_opened(R2d *r2d)
     char skel[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel", .joined = skel);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = skel);
-    memor.cpy(&(MemoriaCfg){.dst = r2d->root, .src = s_root, .bytes = sizeof(s_root)});
+    memor.cpy(&(MemoriaCfg){.dst = r2d->root, .src = s_root, .bytes = EMBED_SIZEOF(s_root)});
     r2d->relative = "skel/dot.skeleton";
     r2d->title = "dot.skeleton";
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = r2d->path,
-                         .bytes = s_square, .size = sizeof(s_square) - 1u),
+                         .bytes = s_square, .size = EMBED_SIZEOF(s_square) - 1u),
               "the skeleton is written");
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     r2d->viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = r2d->root, .path = r2d->relative,
                              .key_out = r2d->view_key, .err_msg = &why);
     if (!r2d->viewed || !EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = r2d->view_key))
@@ -197,7 +199,7 @@ static int r2d_skeleton_opened(R2d *r2d)
         return 0;
     }
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = s_square,
-               .size = sizeof(s_square) - 1u, .run = 1ULL);
+               .size = EMBED_SIZEOF(s_square) - 1u, .run = 1ULL);
     return 1;
 }
 
@@ -256,7 +258,7 @@ static void r2d_pointer_checked(R2d *r2d)
     const Input play = r2d_middle(tool);
     cli_check((tool.width > 0) && r2d_pointer_at(r2d, play.x, play.y, POINTER_HAND),
               "on a tool of the strip the pointer is the hand");
-    (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = NULL);
+    (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = EMBED_NULL);
     cli_check(!r2d->pointer.shown, "the pointer goes off the window as it leaves");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
 }
@@ -268,7 +270,7 @@ static int r2d_tip_shows(R2d *r2d, const char *label, Rect anchor)
     const Input middle = r2d_middle(anchor);
     EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(middle.x, middle.y));
     r2d_waited(r2d, TIP_REST_MS + 1ULL);
-    return tip->displayed && (tip->label != NULL) &&
+    return tip->displayed && (tip->label != EMBED_NULL) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = tip->label, .other = label, .cap = LABEL_MAX_LEN) &&
            (tip->anchor.x == anchor.x) && (tip->anchor.y == anchor.y) && (tip->anchor.width == anchor.width) &&
            (tip->anchor.height == anchor.height);
@@ -305,7 +307,8 @@ static void r2d_console_checked(R2d *r2d)
     for (unsigned int filled = 0u; filled < 2u; filled += 1u)
     {
         EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
-        EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_row, .length = (filled != 0u) ? sizeof(s_row) - 1u : 0u);
+        EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_row,
+                   .length = (filled != 0u) ? EMBED_SIZEOF(s_row) - 1u : 0u);
         r2d_drawn_here(r2d);
         for (int x = bar.x; (x < bar.x + bar.width) && (found[filled] == 0); x += 8)
         {
@@ -332,12 +335,12 @@ static void r2d_console_checked(R2d *r2d)
 static void r2d_help_checked(R2d *r2d)
 {
     static const char *const s_names[] = {"r2d-keys", "report-issue", "show-release-notes", "about"};
-    for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_names) / EMBED_SIZEOF(s_names[0])); at += 1u)
     {
         cli_check(EMBED_CALL(r2d_command_named, R2dReadCfg, .text = s_names[at]), s_names[at]);
     }
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     const int shown = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "about");
     cli_check((shown == 1) && EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
                   (row->type == R2D_CONSOLE_LOG) &&
@@ -361,14 +364,14 @@ static void r2d_tab_checked(R2d *r2d)
     char reason[ERR_MSG_MAX_LEN];
     char home[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     const int stored = EMBED_CALL(machine_reach.store, ReachCfg, .root = r2d->root, .address = "none", .key = "none",
                                   .err_msg = &why) &&
                        EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home);
     s_refuses = 1;
     const int opened = EMBED_CALL(r2d_file_opened, R2dCfg, .r2d = r2d, .text = "notes.txt");
     s_refuses = 0;
-    VerbaLinea file = mmgr_line_over(path, sizeof(path));
+    VerbaLinea file = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&file, home);
     mmgr_line_put(&file, "/windows/");
     mmgr_line_decimal(&file, process_own(), 1u);
@@ -403,15 +406,15 @@ static int r2d_tab_ran(void)
     char text[PATH_MAX_LEN];
     const char *words[8u];
     (void)EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = own,
-                     .capacity_bytes = sizeof(own));
+                     .capacity_bytes = EMBED_SIZEOF(own));
     r2d_tab_path(path, "");
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = path, .cap = PATH_MAX_LEN))
     {
         return 0;
     }
     const unsigned int count = EMBED_CALL(capacity_count_internal.arguments, CapacityCountCtx, .count_i32 = 0,
-                                          .supplied = NULL, .words_read = words, .capacity_u32 = 8u);
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+                                          .supplied = EMBED_NULL, .words_read = words, .capacity_u32 = 8u);
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&line, words[at]);
@@ -449,7 +452,7 @@ static void r2d_tab_start_checked(R2d *r2d)
     char path[PATH_MAX_LEN];
     char words[PATH_MAX_LEN];
     (void)EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = own,
-                     .capacity_bytes = sizeof(own));
+                     .capacity_bytes = EMBED_SIZEOF(own));
     r2d_tab_path(path, ".words");
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
     r2d_tab_path(path, "");
@@ -533,8 +536,8 @@ static void r2d_status_checked(R2d *r2d)
     (void)r2d_status_same(r2d, 1);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
     r2d_drawn_here(r2d);
-    cli_check((r2d->shown.span != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->shown.span->name,
-                                                      .other = "turn", .cap = REDDO2D_CHAIN_BYTES),
+    cli_check((r2d->shown.span != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->shown.span->name,
+                                                            .other = "turn", .cap = REDDO2D_CHAIN_BYTES),
               "animate mode shows the animation turn");
     cli_check(!r2d_status_same(r2d, 0),
               "animate mode writes the animation and its frame at the right of the status bar");
@@ -607,9 +610,9 @@ static void r2d_recent_checked(const R2d *r2d)
     char full[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = "skel/second.skeleton",
                .joined = other);
-    cli_check(platform_file_written(other, s_square, sizeof(s_square) - 1u) &&
+    cli_check(platform_file_written(other, s_square, EMBED_SIZEOF(s_square) - 1u) &&
                   EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = other, .full = full,
-                             .capacity = sizeof(full)),
+                             .capacity = EMBED_SIZEOF(full)),
               "a second project is there");
     r2d_recent_put(r2d->path);
     r2d_recent_put(other);
@@ -633,7 +636,7 @@ static void r2d_menus_checked(R2d *r2d)
     cli_check(command_line_menu_by_name(&(CommandsWordCfg){.word_text = "r2d", .menu_pointer = &menu}),
               "the menu r2d takes each command of the command line, and the bar does not show it");
     static const char *const s_titles[] = {"File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"};
-    const unsigned int count = (unsigned int)(sizeof(s_titles) / sizeof(s_titles[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_titles) / EMBED_SIZEOF(s_titles[0]));
     int named = (menu_titles() == count) && (r2d->menubar.titles == count);
     for (unsigned int at = 0u; named && (at < count); at += 1u)
     {
@@ -682,7 +685,7 @@ static int r2d_button_found(R2d *r2d, const char *command, Input *place)
         const char *found = "";
         *place = (Input){.type = INPUT_DOWN, .x = x, .y = row.y + (row.height / 2)};
         if ((EMBED_CALL(r2d_toolbar_tip, R2dReadCfg, .r2d = r2d, .input = place, .rects_out = &button,
-                        .command_out = &found) != NULL) &&
+                        .command_out = &found) != EMBED_NULL) &&
             r2d_words_same(found, command))
         {
             *place = r2d_middle(button);
@@ -790,7 +793,7 @@ static const char s_line[] = "; a line\n";
 // then the text of the check. That copy then goes
 static int r2d_backup_alone(embed_word front)
 {
-    static char s_text[sizeof(s_square) + sizeof(s_line) + 8u];
+    static char s_text[EMBED_SIZEOF(s_square) + EMBED_SIZEOF(s_line) + 8u];
     TestBackups backups = {0};
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
@@ -804,9 +807,11 @@ static int r2d_backup_alone(embed_word front)
     return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = backups.name, .other = "dot-20", .cap = PATH_MAX_LEN) &&
            EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = backups.name, .cap = PATH_MAX_LEN, .other = ".skeleton",
                       .other_len = 9u) &&
-           platform_file_read(path, s_text, sizeof(s_text), &got) && (got == (front + sizeof(s_square) - 1u)) &&
+           platform_file_read(path, s_text, EMBED_SIZEOF(s_text), &got) &&
+           (got == (front + EMBED_SIZEOF(s_square) - 1u)) &&
            (memor.cmp(&(MemoriaCfg){.src = s_text, .other = s_line, .bytes = front}) == 0) &&
-           (memor.cmp(&(MemoriaCfg){.src = s_text + front, .other = s_square, .bytes = sizeof(s_square) - 1u}) == 0) &&
+           (memor.cmp(&(MemoriaCfg){.src = s_text + front, .other = s_square, .bytes = EMBED_SIZEOF(s_square) - 1u}) ==
+            0) &&
            platform_file_removed(path);
 }
 
@@ -823,7 +828,7 @@ static void r2d_backup_checked(R2d *r2d)
     cli_check(EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path) && r2d_backup_alone(0u),
               "a copy of the file goes into the folder of the backups before a save");
     cli_check(r2d_backup_at(r2d, 1000ULL, 15u) && (r2d->backup.due_ms == 0ULL), "a text with no change has no backup");
-    const embed_word front = sizeof(s_line) - 1u;
+    const embed_word front = EMBED_SIZEOF(s_line) - 1u;
     cli_check(EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = r2d->view_key, .text = s_line, .length = front),
               "the text takes a line");
     cli_check(r2d_backup_at(r2d, 1000ULL, 0u) && (r2d->backup.due_ms == 0ULL), "0 minutes turn Automatic backup off");
@@ -835,7 +840,7 @@ static void r2d_backup_checked(R2d *r2d)
     cli_check(r2d_backup_at(r2d, 901001ULL, 15u) && (r2d->backup.due_ms == 0ULL),
               "a text that has its backup waits for its next change");
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why) &&
                   !EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
               "one undo gives the text of the file again");
@@ -978,7 +983,7 @@ static void r2d_bone_hotkeys_checked(R2d *r2d)
     (void)r2d_hotkey_pressed(r2d, "L");
     const unsigned long long one = r2d_text_bytes(r2d);
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     const int undone = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why);
     cli_check((keys != 0u) && (one > bare) && undone && (r2d_text_bytes(r2d) == bare),
               "L keys the picked tool of the selected bone, and one undo takes the key back");
@@ -1016,15 +1021,15 @@ static void r2d_rate_checked(R2d *r2d)
     cli_check(rate.shown == 125u, "a play with a frame each 8 milliseconds has 125 frames a second");
     char text[PATH_MAX_LEN];
     r2d->rate = rate;
-    cli_check(r2d_titled(r2d, text, sizeof(text)) == r2d->title,
+    cli_check(r2d_titled(r2d, text, EMBED_SIZEOF(text)) == r2d->title,
               "with Show FPS off, the title is the name of the file");
     EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SHOW_FPS, .on = 1);
-    const char *const title = r2d_titled(r2d, text, sizeof(text));
-    cli_check((title == text) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = sizeof(text),
+    const char *const title = r2d_titled(r2d, text, EMBED_SIZEOF(text));
+    cli_check((title == text) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(text),
                                             .other = " - 125 FPS", .other_len = 10u),
               "with Show FPS on, the title of a play has its frames a second");
     r2d_rate_drawn(&r2d->rate, 0, begun + (600ULL * ms));
-    cli_check(r2d_titled(r2d, text, sizeof(text)) == r2d->title, "with no play the title has no frames a second");
+    cli_check(r2d_titled(r2d, text, EMBED_SIZEOF(text)) == r2d->title, "with no play the title has no frames a second");
     EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SHOW_FPS, .on = 0);
     r2d->rate = (R2dRate){0};
 }
@@ -1034,9 +1039,9 @@ static void r2d_rate_checked(R2d *r2d)
 // folder gives the same settings, for a game too
 static int r2d_file_is(const R2d *r2d, const char *text, embed_word length)
 {
-    static char s_read[sizeof(s_square) + sizeof(s_line) + 8u];
+    static char s_read[EMBED_SIZEOF(s_square) + EMBED_SIZEOF(s_line) + 8u];
     unsigned long long got = 0ULL;
-    return platform_file_read(r2d->path, s_read, sizeof(s_read), &got) && (got >= length) &&
+    return platform_file_read(r2d->path, s_read, EMBED_SIZEOF(s_read), &got) && (got >= length) &&
            (memor.cmp(&(MemoriaCfg){.src = s_read, .other = text, .bytes = length}) == 0);
 }
 
@@ -1046,26 +1051,28 @@ static void r2d_unsaved_checked(R2d *r2d)
     cli_check(!EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d) && !r2d_unsaved_displayed(),
               "a file with no change closes with no question");
     cli_check(EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = r2d->view_key, .text = s_line,
-                         .length = sizeof(s_line) - 1u) &&
+                         .length = EMBED_SIZEOF(s_line) - 1u) &&
                   EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d) && r2d_unsaved_displayed(),
               "a file with a change asks before the window closes");
     EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Escape");
     cli_check(!r2d_unsaved_displayed() && !EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) &&
-                  r2d_file_is(r2d, s_square, sizeof(s_square) - 1u) &&
+                  r2d_file_is(r2d, s_square, EMBED_SIZEOF(s_square) - 1u) &&
                   EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
               "Escape leaves the window open, with the change as it was");
     (void)EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Shift+Tab");
     EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Enter");
-    cli_check(EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) && r2d_file_is(r2d, s_square, sizeof(s_square) - 1u),
+    cli_check(EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) &&
+                  r2d_file_is(r2d, s_square, EMBED_SIZEOF(s_square) - 1u),
               "Continue without saving closes the window and leaves the file");
     (void)EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Enter");
-    cli_check(EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) && r2d_file_is(r2d, s_line, sizeof(s_line) - 1u) &&
+    cli_check(EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) &&
+                  r2d_file_is(r2d, s_line, EMBED_SIZEOF(s_line) - 1u) &&
                   !EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
               "Enter saves the file and closes the window");
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why) &&
                   EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = r2d->view_key, .err_msg = &why),
               "the text goes back");
@@ -1075,7 +1082,7 @@ static void r2d_preferences_checked(R2d *r2d)
 {
     char home_before[PATH_MAX_LEN] = {0};
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_HOME",
-                     .value_out = home_before, .capacity = sizeof(home_before));
+                     .value_out = home_before, .capacity = EMBED_SIZEOF(home_before));
     char home[PATH_MAX_LEN];
     cli_check_folder("r2d_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
@@ -1174,9 +1181,9 @@ static void r2d_preferences_checked(R2d *r2d)
     EMBED_CALL(gameview_play.shortcuts, GameviewPlayCfg, .on = 0);
     EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 0);
     EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
-    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_MAXIMIZED) &&
-                  EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = NULL) &&
-                  EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL),
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = EMBED_NULL) == R2D_GAMEVIEW_PLAY_MAXIMIZED) &&
+                  EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = EMBED_NULL) &&
+                  EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = EMBED_NULL),
               "the folder gives the mode of Play, Unity Shortcuts and Mute Audio back");
     EMBED_CALL(gameview_play.moded, GameviewPlayCfg, .at = R2D_GAMEVIEW_PLAY_FOCUSED);
     EMBED_CALL(gameview_play.shortcuts, GameviewPlayCfg, .on = 0);
@@ -1204,10 +1211,10 @@ static void r2d_top_checked(void)
     char name[] = "a.skeleton";
     char program[] = "r2d";
     char *words[2] = {program, name};
-    const int had = r2d_setting_read(R2D_SETTING_ROOT, before, sizeof(before));
+    const int had = r2d_setting_read(R2D_SETTING_ROOT, before, EMBED_SIZEOF(before));
     const int whole = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = ".",
-                                 .full = full, .capacity = sizeof(full));
-    VerbaLinea line = mmgr_line_over(slashed, sizeof(slashed));
+                                 .full = full, .capacity = EMBED_SIZEOF(full));
+    VerbaLinea line = mmgr_line_over(slashed, EMBED_SIZEOF(slashed));
     EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = &line, .text = full, .set = "\\", .with = "/");
     (void)mmgr_line_finish(&line);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = R2D_SETTING_ROOT, .value = slashed);
@@ -1215,7 +1222,7 @@ static void r2d_top_checked(void)
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read.root, .other = full, .cap = PATH_MAX_LEN),
               "the top of the tree with other slashes is the whole path that the programs use");
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = R2D_SETTING_ROOT,
-                     .value = had ? before : NULL);
+                     .value = had ? before : EMBED_NULL);
 }
 
 // the command `name` of the door with its `count` words
@@ -1274,7 +1281,7 @@ static void r2d_driven_checked(R2d *r2d)
               "the lines of a macro give a key and a text");
     static const char *const s_other[] = {"key F", "word F"};
     cli_check((r2d_door_asked(r2d, R2D_COMMAND_INPUT, s_other, 2u) == 0) &&
-                  (r2d_door_asked(r2d, R2D_COMMAND_INPUT, NULL, 0u) == 0) && !r2d_drive_next(&next),
+                  (r2d_door_asked(r2d, R2D_COMMAND_INPUT, EMBED_NULL, 0u) == 0) && !r2d_drive_next(&next),
               "a line of another type refuses each line of its command");
 }
 
@@ -1297,7 +1304,7 @@ int program_main(int word_count, char **words)
                          .width = r2d->monitor_width, .height = r2d->monitor_height),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it: each tool of the strip runs only a command of the catalog
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -1340,7 +1347,8 @@ int program_main(int word_count, char **words)
     r2d->owed = 0;
     const Input focus = {.type = INPUT_FOCUS};
     s_r2d_events.input(&(EachInputCfg){.context = r2d, .input = &focus});
-    cli_check((r2d->system == NULL) && !r2d->owed, "a focus that comes before the window is there changes nothing");
+    cli_check((r2d->system == EMBED_NULL) && !r2d->owed,
+              "a focus that comes before the window is there changes nothing");
     r2d_top_checked();
     r2d_hits_checked(r2d);
     r2d_pointer_checked(r2d);

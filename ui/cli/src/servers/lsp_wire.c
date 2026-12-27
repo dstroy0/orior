@@ -60,7 +60,7 @@ EMBED_INLINE unsigned long long wire_piece_end(const LspWireCtx *args)
 EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
 {
     int *failed = args->failed;
-    if (args->part->cell != NULL)
+    if (args->part->cell != EMBED_NULL)
     {
         // a part in a movable cell goes on the wire a window at a time, read out of the cell as it goes. The call never
         // cuts a character between windows
@@ -70,7 +70,7 @@ EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
         while (at < args->part->size)
         {
             const unsigned long long left = args->part->size - at;
-            const unsigned long long bytes = (left < sizeof(window)) ? left : sizeof(window);
+            const unsigned long long bytes = (left < EMBED_SIZEOF(window)) ? left : EMBED_SIZEOF(window);
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = args->part->cell,
                                     .offset = (embed_word)(args->part->offset + at),
@@ -78,7 +78,7 @@ EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
                                     .bytes = (embed_word)bytes});
             const unsigned long long end =
                 EMBED_CALL(wire_piece_end, LspWireCtx, .text = window, .size = bytes, .at = 0ULL);
-            const LspPart piece = {window, end, args->part->quoted, NULL, 0ULL};
+            const LspPart piece = {window, end, args->part->quoted, EMBED_NULL, 0ULL};
             count += EMBED_CALL(wire_part, LspWireCtx, .writer = args->writer, .part = &piece, .failed = failed);
             at += end;
         }
@@ -86,7 +86,7 @@ EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
     }
     if (!args->part->quoted)
     {
-        *failed = *failed || ((args->writer != NULL) &&
+        *failed = *failed || ((args->writer != EMBED_NULL) &&
                               !EMBED_CALL(args->writer->write, SinkBytesSizeCfg, .sink = args->writer->sink,
                                           .bytes = args->part->bytes, .size = args->part->size));
         return args->part->size;
@@ -98,10 +98,10 @@ EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
     {
         const unsigned long long end =
             EMBED_CALL(wire_piece_end, LspWireCtx, .text = args->part->bytes, .size = args->part->size, .at = at);
-        VerbaLinea line = {escaped, sizeof(escaped), 0ULL};
+        VerbaLinea line = {escaped, EMBED_SIZEOF(escaped), 0ULL};
         EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = &line,
                    .text_bytes = (const unsigned char *)args->part->bytes + at, .length = end - at);
-        *failed = *failed || ((args->writer != NULL) &&
+        *failed = *failed || ((args->writer != EMBED_NULL) &&
                               !EMBED_CALL(args->writer->write, SinkBytesSizeCfg, .sink = args->writer->sink,
                                           .bytes = escaped, .size = line.at));
         count += line.at;
@@ -117,10 +117,10 @@ static int wire_parts_sent(const LspWriterLockCfg *args)
     unsigned long long length = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        length += EMBED_CALL(wire_part, LspWireCtx, .writer = NULL, .part = &args->parts[at], .failed = &failed);
+        length += EMBED_CALL(wire_part, LspWireCtx, .writer = EMBED_NULL, .part = &args->parts[at], .failed = &failed);
     }
     char head[64];
-    VerbaLinea line = {head, sizeof(head), 0ULL};
+    VerbaLinea line = {head, EMBED_SIZEOF(head), 0ULL};
     mmgr_line_put(&line, "Content-Length: ");
     mmgr_line_decimal(&line, length, 1u);
     mmgr_line_put(&line, "\r\n\r\n");
@@ -167,7 +167,7 @@ EMBED_INLINE int wire_buffered(const LspWireCtx *args)
     {
         args->reader->start = 0ULL;
         args->reader->end = EMBED_CALL(args->reader->read, SourcePieceCapacityCfg, .source = args->reader->source,
-                                       .piece = args->reader->buf, .capacity = sizeof(args->reader->buf));
+                                       .piece = args->reader->buf, .capacity = EMBED_SIZEOF(args->reader->buf));
     }
     return args->reader->end != 0ULL;
 }
@@ -187,7 +187,7 @@ EMBED_INLINE int wire_head_line(const LspWireCtx *args)
         const unsigned long long count = args->reader->end - args->reader->start;
         const char *const newline = memor.chr(&(MemoriaCfg){.src = buffered, .val = '\n', .bytes = (embed_word)count});
         // the newline lies in the bytes buffered, at or past their start
-        const unsigned long long taken = (newline != NULL) ? (unsigned long long)(newline - buffered) : count;
+        const unsigned long long taken = (newline != EMBED_NULL) ? (unsigned long long)(newline - buffered) : count;
         if ((used + taken) > CLI_LSP_HEAD_LINE)
         {
             command_line_message_put(
@@ -200,8 +200,8 @@ EMBED_INLINE int wire_head_line(const LspWireCtx *args)
         }
         memor.cpy(&(MemoriaCfg){.dst = args->into + used, .src = buffered, .bytes = (embed_word)taken});
         used += taken;
-        args->reader->start += taken + ((newline != NULL) ? 1ULL : 0ULL);
-        if (newline != NULL)
+        args->reader->start += taken + ((newline != EMBED_NULL) ? 1ULL : 0ULL);
+        if (newline != EMBED_NULL)
         {
             *args->length = used;
             return 1;
@@ -209,7 +209,7 @@ EMBED_INLINE int wire_head_line(const LspWireCtx *args)
     }
 }
 
-// `size` bytes read from the reader into `into`, or passed over where it is NULL: 1, or 0 at the source's end
+// `size` bytes read from the reader into `into`, or passed over where it is EMBED_NULL: 1, or 0 at the source's end
 EMBED_INLINE int wire_bytes(const LspWireCtx *args)
 {
     unsigned long long done = 0ULL;
@@ -219,7 +219,7 @@ EMBED_INLINE int wire_bytes(const LspWireCtx *args)
         {
             args->reader->start = 0ULL;
             args->reader->end = EMBED_CALL(args->reader->read, SourcePieceCapacityCfg, .source = args->reader->source,
-                                           .piece = args->reader->buf, .capacity = sizeof(args->reader->buf));
+                                           .piece = args->reader->buf, .capacity = EMBED_SIZEOF(args->reader->buf));
             if (args->reader->end == 0ULL)
             {
                 return 0;
@@ -227,7 +227,7 @@ EMBED_INLINE int wire_bytes(const LspWireCtx *args)
         }
         const unsigned long long buffered = args->reader->end - args->reader->start;
         const unsigned long long reserved = (buffered < args->size - done) ? buffered : args->size - done;
-        if (args->into != NULL)
+        if (args->into != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = args->into + done, .src = args->reader->buf + args->reader->start, .bytes = reserved});
@@ -255,8 +255,8 @@ static int wire_head_read(const LspWireCtx *args)
         {
             return read;
         }
-        while ((used > 0ULL) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r", .cap = POOL_BYTES, .byte = line[used - 1ULL]}) != NULL))
+        while ((used > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
+                                     .src = " \t\r", .cap = POOL_BYTES, .byte = line[used - 1ULL]}) != EMBED_NULL))
         {
             used -= 1ULL;
         }
@@ -281,12 +281,12 @@ static int wire_head_read(const LspWireCtx *args)
             return 1;
         }
         static const char s_head[] = "Content-Length:";
-        if ((used >= sizeof(s_head) - 1ULL) &&
-            (memor.cmp(&(MemoriaCfg){.src = line, .other = s_head, .bytes = sizeof(s_head) - 1ULL}) == 0))
+        if ((used >= EMBED_SIZEOF(s_head) - 1ULL) &&
+            (memor.cmp(&(MemoriaCfg){.src = line, .other = s_head, .bytes = EMBED_SIZEOF(s_head) - 1ULL}) == 0))
         {
-            unsigned long long at = sizeof(s_head) - 1ULL;
+            unsigned long long at = EMBED_SIZEOF(s_head) - 1ULL;
             while ((at < used) &&
-                   (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = line[at]}) != NULL))
+                   (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = line[at]}) != EMBED_NULL))
             {
                 at += 1ULL;
             }
@@ -310,7 +310,7 @@ static int wire_head_read(const LspWireCtx *args)
 EMBED_INLINE int wire_body_valid(const LspWireCtx *args)
 {
     char tiny[1];
-    VerbaLinea checked = {tiny, sizeof(tiny), 0ULL};
+    VerbaLinea checked = {tiny, EMBED_SIZEOF(tiny), 0ULL};
     return EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = args->body, .size = args->length_value) &&
            EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = args->body, .size = args->length_value,
                       .out = &checked);
@@ -333,11 +333,11 @@ char *lsp_message_alloc(const LspReaderSizeCfg *args)
     if (EMBED_CALL(wire_head_read, LspWireCtx, .reader = args->reader, .length = &length, .err_msg = args->err_msg) !=
         1)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the ask granted: one byte past the body, and an empty body is a cell too
     char *const body = g_platform_guard->temporary_buf_alloc(length + 1ULL, args->owner);
-    if (body == NULL)
+    if (body == EMBED_NULL)
     {
         command_line_message_put(
             &(MessageCfg){.id = "lsp-wire.not-enough-memory-server",
@@ -345,18 +345,18 @@ char *lsp_message_alloc(const LspReaderSizeCfg *args)
                           .number_names = (const char *const[]){"ull"},
                           .numbers = (const unsigned long long[]){(unsigned long long)(length + 1ULL)},
                           .number_count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(wire_bytes, LspWireCtx, .reader = args->reader, .into = body, .size = length))
     {
         g_platform_guard->buf_release(body, args->owner);
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(wire_body_valid, LspWireCtx, .body = body, .length_value = length))
     {
         g_platform_guard->buf_release(body, args->owner);
         EMBED_CALL(wire_body_refused, LspWireCtx, .length_value = length, .err_msg = args->err_msg);
-        return NULL;
+        return EMBED_NULL;
     }
     body[length] = '\0';
     *args->size = length;
@@ -434,8 +434,8 @@ static unsigned long long wire_value_end(const LspWireCtx *args)
                 return at + 1ULL;
             }
         }
-        else if ((depth == 0ULL) &&
-                 (cellul.chr(&(CatenaFinitaCfg){.src = ", \t\r\n", .cap = POOL_BYTES, .byte = character}) != NULL))
+        else if ((depth == 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
+                                         .src = ", \t\r\n", .cap = POOL_BYTES, .byte = character}) != EMBED_NULL))
         {
             return at;
         }
@@ -449,7 +449,7 @@ EMBED_INLINE unsigned long long wire_white(const LspWireCtx *args)
 {
     unsigned long long at = args->at;
     while ((at < args->size) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[at]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[at]}) != EMBED_NULL))
     {
         at += 1ULL;
     }
@@ -602,14 +602,14 @@ int lsp_string(const LspCapacityCfg *args)
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = node,
                .nodes_max = 1u, .text_out = args->out_capacity, .text_max = args->capacity);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json, .text = args->text,
                    .size = args->length, .tokens = token, .tokens_max = 1u, .err_msg = &unread);
     unsigned long long size = 0ULL;
     const char *const characters = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                               .json_read = &json, .node = root, .length_pointer = &size);
-    if ((characters == NULL) || (size >= args->capacity))
+    if ((characters == EMBED_NULL) || (size >= args->capacity))
     {
         return 0;
     }
@@ -622,7 +622,7 @@ void lsp_at(const LspPathCfg *args)
 {
     char uri[PATH_MAX_LEN * 3u];
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
-               .capacity = sizeof(uri));
+               .capacity = EMBED_SIZEOF(uri));
     mmgr_line_put(args->params_verba_linea_pointer, "{\"textDocument\":{\"uri\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->params_verba_linea_pointer,
                .text = uri, .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}));
@@ -631,7 +631,7 @@ void lsp_at(const LspPathCfg *args)
     mmgr_line_put(args->params_verba_linea_pointer, ",\"character\":");
     mmgr_line_decimal(args->params_verba_linea_pointer, args->col, 1u);
     mmgr_line_ch(args->params_verba_linea_pointer, '}');
-    if (args->added != NULL)
+    if (args->added != EMBED_NULL)
     {
         mmgr_line_ch(args->params_verba_linea_pointer, ',');
         mmgr_line_put(args->params_verba_linea_pointer, args->added);

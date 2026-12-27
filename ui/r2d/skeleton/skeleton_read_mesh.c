@@ -127,12 +127,13 @@ int skeleton_read_origin_kept(const SkeletonReadCfg *args)
 {
     return args->state->origin->moved && (args->state->origin->shape == args->state->shape->shape) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->origin->picks,
-                       .other = args->state->shape->vertex_picks, .bytes = sizeof(args->state->origin->picks)) == 0);
+                       .other = args->state->shape->vertex_picks,
+                       .bytes = EMBED_SIZEOF(args->state->origin->picks)) == 0);
 }
 
 const float *skeleton_read_origin_vertices(const SkeletonReadCfg *args)
 {
-    const float *places = NULL;
+    const float *places = EMBED_NULL;
     for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
@@ -147,7 +148,7 @@ const float *skeleton_read_origin_vertices(const SkeletonReadCfg *args)
 
 const float *skeleton_read_origin_given(const SkeletonReadCfg *args)
 {
-    return skeleton_read_origin_kept(args) ? args->state->origin->place : NULL;
+    return skeleton_read_origin_kept(args) ? args->state->origin->place : EMBED_NULL;
 }
 
 int skeleton_read_origin_circled(const SkeletonReadCfg *args)
@@ -275,12 +276,12 @@ static int vertices_held(const unsigned long long *picks)
 const unsigned long long *skeleton_read_weights_other_vertices(const SkeletonReadCfg *args)
 {
     const SkeletonWeightsOthers *const others = args->state->weights_others;
-    const unsigned long long *found = NULL;
+    const unsigned long long *found = EMBED_NULL;
     for (unsigned int at = 0u; at < others->vertex_count; at += 1u)
     {
         found = (others->vertex_slot[at] == others->slot[args->other]) ? others->vertex_picks[at] : found;
     }
-    return ((found != NULL) && skeleton_read_weighing(args) && vertices_held(found)) ? found : NULL;
+    return ((found != EMBED_NULL) && skeleton_read_weighing(args) && vertices_held(found)) ? found : EMBED_NULL;
 }
 
 int skeleton_read_weights_vertexed(const SkeletonReadCfg *args)
@@ -288,7 +289,8 @@ int skeleton_read_weights_vertexed(const SkeletonReadCfg *args)
     int picked = vertices_held(args->state->shape->vertex_picks);
     for (unsigned int other = 0u; !picked && (other < args->state->weights_others->count); other += 1u)
     {
-        picked = skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other}) != NULL;
+        picked = skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other}) !=
+                 EMBED_NULL;
     }
     return picked;
 }
@@ -297,13 +299,13 @@ int skeleton_read_weights_waits(const SkeletonReadCfg *args)
 {
     const unsigned long long *const own = (args->other == REDDO2D_NONE) ? skeleton_read_weights_vertices(args)
                                                                         : skeleton_read_weights_other_vertices(args);
-    return (own == NULL) && skeleton_read_weights_vertexed(args);
+    return (own == EMBED_NULL) && skeleton_read_weights_vertexed(args);
 }
 
 const unsigned long long *skeleton_read_weights_vertices(const SkeletonReadCfg *args)
 {
     const unsigned long long *const picks = args->state->shape->vertex_picks;
-    return vertices_held(picks) ? picks : NULL;
+    return vertices_held(picks) ? picks : EMBED_NULL;
 }
 
 unsigned long long skeleton_read_weights_other_picks(const SkeletonReadCfg *args)
@@ -348,7 +350,7 @@ void skeleton_read_weights_places_put(const SkeletonReadCfg *args)
                         (outline->count == args->table->vertices);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->table->world,
                    .src = &args->state->viewport->outline_places[own ? (2u * outline->first) : 0u],
-                   .bytes = own ? (2u * (embed_word)outline->count * sizeof(float)) : 0u);
+                   .bytes = own ? (2u * (embed_word)outline->count * EMBED_SIZEOF(float)) : 0u);
     }
 }
 
@@ -379,5 +381,5 @@ unsigned int skeleton_read_weights_listed(const SkeletonReadCfg *args)
 
 const unsigned long long *skeleton_read_weights_bound(const SkeletonReadCfg *args)
 {
-    return (args->state->weights->mode == R2D_SKELETON_WEIGHTS_BONES) ? args->state->weights->bound : NULL;
+    return (args->state->weights->mode == R2D_SKELETON_WEIGHTS_BONES) ? args->state->weights->bound : EMBED_NULL;
 }

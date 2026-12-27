@@ -13,7 +13,7 @@ static Reddo2dSkin s_skins[3];
 static unsigned int s_links[3];
 static Reddo2dSkeleton s_skeleton;
 static const char s_text[] = "one\n\nthree\nlast";
-#define TEXT_END (s_text + sizeof(s_text) - 1u)
+#define TEXT_END (s_text + EMBED_SIZEOF(s_text) - 1u)
 
 // the record of the kind `kind` at the line `line`
 static unsigned int found_at(unsigned int kind, unsigned long long line)
@@ -28,7 +28,7 @@ static unsigned int passed_to(unsigned long long lines)
     const char *const at = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = s_text,
                                       .end = TEXT_END, .lines = lines);
     // the text of the check is a few bytes
-    return (at != NULL) ? (unsigned int)(at - s_text) : REDDO2D_NONE;
+    return (at != EMBED_NULL) ? (unsigned int)(at - s_text) : REDDO2D_NONE;
 }
 
 // the place in the text of the end of the line at `from`
@@ -108,7 +108,8 @@ int program_main(int word_count, char **words)
     cli_check(passed_to(4ULL) == REDDO2D_NONE, "a line past the last one has no start");
     cli_check((stops_at(0u) == 3u) && (stops_at(4u) == 4u) && (stops_at(11u) == 15u),
               "a line stops at its line end, and the last one at the end of the text");
-    cli_check(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = NULL, .end = TEXT_END) == TEXT_END,
+    cli_check(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = EMBED_NULL, .end = TEXT_END) ==
+                  TEXT_END,
               "no line stops at the end of the text");
     cli_check((EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = &s_skeleton,
                           .kind = REDDO2D_SKELETON_BONE, .place = 1u) == 5ULL) &&
@@ -140,9 +141,10 @@ static void names_checked(void)
     Reddo2dSkeleton skeleton;
     unsigned int line = 0u;
     (void)pool_made(1u << 24u);
-    (void)EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_named, .length = sizeof(s_named) - 1u,
-                     .counts_out = &counts);
-    const int fits = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= sizeof(s_named_cell);
+    (void)EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_named,
+                     .length = EMBED_SIZEOF(s_named) - 1u, .counts_out = &counts);
+    const int fits =
+        EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= EMBED_SIZEOF(s_named_cell);
     cli_check(fits, "the cell of the check has room for the tables");
     if (!fits)
     {
@@ -150,8 +152,9 @@ static void names_checked(void)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_named_cell,
                .skeleton = &skeleton);
-    cli_check(EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_named, .length = sizeof(s_named) - 1u,
-                         .skeleton = &skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ,
+    cli_check(EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_named,
+                         .length = EMBED_SIZEOF(s_named) - 1u, .skeleton = &skeleton, .owner = g_view_owner,
+                         .line_out = &line) == REDDO2D_READ,
               "the text of the names reads as a skeleton");
     cli_check((named_at(&skeleton, REDDO2D_SKELETON_BONE, "root.arm") == 1u) &&
                   (named_at(&skeleton, REDDO2D_SKELETON_SLOT, "root.hand") == 0u),

@@ -69,8 +69,8 @@ static unsigned int spine_cut_pairs_noted(const SpineCut *cut, const char *text)
     }
     // each pair is a line of a text below REDDO2D_FILE_BYTES, and so the bytes of the table fit a size
     SpineCutPair *const pairs =
-        (SpineCutPair *)g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(SpineCutPair), owner);
-    if (pairs == NULL)
+        (SpineCutPair *)g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(SpineCutPair), owner);
+    if (pairs == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -80,7 +80,7 @@ static unsigned int spine_cut_pairs_noted(const SpineCut *cut, const char *text)
         pairs[at] = (SpineCutPair){.word = text + pair->name[0], .length = pair->name[1], .line = pair->line};
     }
     unsigned int answer =
-        (statement_sorted(pairs, count, sizeof(SpineCutPair), spine_pair_order, owner) == REDDO2D_NONE)
+        (statement_sorted(pairs, count, EMBED_SIZEOF(SpineCutPair), spine_pair_order, owner) == REDDO2D_NONE)
             ? REDDO2D_NO_CELL
             : REDDO2D_READ;
     unsigned int kept = 0u;
@@ -96,7 +96,7 @@ static unsigned int spine_cut_pairs_noted(const SpineCut *cut, const char *text)
         }
     }
     answer = ((answer == REDDO2D_READ) &&
-              (statement_sorted(pairs, kept, sizeof(SpineCutPair), spine_pair_line_order, owner) == REDDO2D_NONE))
+              (statement_sorted(pairs, kept, EMBED_SIZEOF(SpineCutPair), spine_pair_line_order, owner) == REDDO2D_NONE))
                  ? REDDO2D_NO_CELL
                  : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < kept); at += 1u)
@@ -110,7 +110,7 @@ static unsigned int spine_cut_pairs_noted(const SpineCut *cut, const char *text)
 
 unsigned int spine_cut_noted(const SpineCut *cut, const char *text)
 {
-    if (cut->args->notes_out == NULL)
+    if (cut->args->notes_out == EMBED_NULL)
     {
         return REDDO2D_READ;
     }

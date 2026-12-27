@@ -50,7 +50,7 @@ static unsigned int findings_of(const char *root, const char *name, const char *
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_schema.check, CliSchemaCfg, .root = root, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text),
                .out = &out);
     unsigned int found = JSON_NONE;
@@ -95,7 +95,7 @@ static const Completions *completed(const char *text)
     return &s_items;
 }
 
-// whether an item shows `label` and, where `insert` is not NULL, inserts it
+// whether an item shows `label` and, where `insert` is not EMBED_NULL, inserts it
 static int offers(const Completions *items, const char *label, const char *insert)
 {
     for (unsigned int at = 0u; at < items->count; at += 1u)
@@ -105,10 +105,10 @@ static int offers(const Completions *items, const char *label, const char *inser
             (item->label_size == CLI_UNITY_LENGTH(label)) &&
             (memor.cmp(&(MemoriaCfg){.src = items->text + item->label_at, .other = label, .bytes = item->label_size}) ==
              0);
-        if (labeled && ((insert == NULL) || ((item->insert_size == CLI_UNITY_LENGTH(insert)) &&
-                                             (memor.cmp(&(MemoriaCfg){.src = items->text + item->insert_at,
-                                                                      .other = insert,
-                                                                      .bytes = item->insert_size}) == 0))))
+        if (labeled && ((insert == EMBED_NULL) || ((item->insert_size == CLI_UNITY_LENGTH(insert)) &&
+                                                   (memor.cmp(&(MemoriaCfg){.src = items->text + item->insert_at,
+                                                                            .other = insert,
+                                                                            .bytes = item->insert_size}) == 0))))
         {
             return 1;
         }
@@ -120,7 +120,7 @@ static int offers(const Completions *items, const char *label, const char *inser
 static void assert_labels(const char *required, const Completions *items)
 {
     char text[256];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     for (unsigned int at = 0u; at < items->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -140,7 +140,7 @@ void setUp(void)
 void tearDown(void)
 {
     cli_schema_free(s_work);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 void test_a_file_is_checked_against_the_schema_it_names(void)
@@ -153,7 +153,7 @@ void test_a_file_is_checked_against_the_schema_it_names(void)
                                                {"schema-deprecated", "\"old\" is deprecated"},
                                                {"schema-required", "`port`"},
                                                {"schema-property", "\"nmae\" is no property"},
-                                               {"schema-type", NULL}};
+                                               {"schema-type", EMBED_NULL}};
     const unsigned int found = file_findings();
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
@@ -164,19 +164,19 @@ void test_a_file_is_checked_against_the_schema_it_names(void)
 
 void test_a_property_adjacent_a_known_one_is_offered_it(void)
 {
-    const unsigned int fix = first_fix(cli_unity_finding(file_findings(), "schema-property", NULL));
+    const unsigned int fix = first_fix(cli_unity_finding(file_findings(), "schema-property", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(
-        "\"name\"", cli_unity_member_text(
-                        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
-                                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                       .json_read = s_json, .object = fix, .name = "edits"),
-                                   .index = 0u),
-                        "text"));
+        "\"name\"",
+        cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                         .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = s_json, .object = fix, .name = "edits"),
+                                         .index = 0u),
+                              "text"));
 }
 
 void test_a_value_not_allowed_is_offered_the_nearest(void)
 {
-    const unsigned int fix = first_fix(cli_unity_finding(file_findings(), "schema-enum", NULL));
+    const unsigned int fix = first_fix(cli_unity_finding(file_findings(), "schema-enum", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("Change to \"low\"", cli_unity_member_text(fix, "title"));
 }
 
@@ -194,7 +194,8 @@ void test_a_key_the_schema_defines_completes(void)
 
 void test_a_key_the_object_has_is_not_offered(void)
 {
-    TEST_ASSERT_FALSE(offers(completed("{\n  \"$schema\": \"./schema.json\",\n  \"name\": \"x\",\n  "), "name", NULL));
+    TEST_ASSERT_FALSE(
+        offers(completed("{\n  \"$schema\": \"./schema.json\",\n  \"name\": \"x\",\n  "), "name", EMBED_NULL));
 }
 
 void test_a_key_begun_in_its_quotes_completes_inside_them(void)
@@ -236,8 +237,8 @@ void test_a_boolean_completes(void)
 
 void test_a_schema_completes_from_its_own_schema(void)
 {
-    TEST_ASSERT_TRUE(
-        offers(completed("{\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"type\": \""), "object", NULL));
+    TEST_ASSERT_TRUE(offers(completed("{\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"type\": \""),
+                            "object", EMBED_NULL));
 }
 
 void test_every_schemas_text_and_tokens_are_released(void)

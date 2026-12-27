@@ -24,7 +24,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's guard
@@ -86,7 +87,7 @@ static void xterm_tear_down(void)
 // `history` lines above its screen, and s_reported takes the folder an OSC 7 names
 static void open_over(unsigned int columns, unsigned int rows, unsigned long long history, unsigned int lines)
 {
-    TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(s_lines), lines);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(EMBED_SIZEOF(s_lines), lines);
     memor.set(&(MemoriaCfg){.dst = s_lines, .val = '\n', .bytes = lines - 1u});
     EditorShape shape = {0ULL, 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_lines, .size = lines - 1u,
@@ -94,7 +95,7 @@ static void open_over(unsigned int columns, unsigned int rows, unsigned long lon
     s_stored = 1;
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = columns,
                                 .rows = rows, .key = s_key, .paged = 0, .history = history, .folder = s_reported,
-                                .folder_size = sizeof(s_reported)));
+                                .folder_size = EMBED_SIZEOF(s_reported)));
 }
 
 // the xterm opened `columns` wide and `rows` tall on a stored text of `rows` empty lines
@@ -112,9 +113,9 @@ static void open_paged(const char *bytes, unsigned long long size, unsigned int 
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = bytes, .size = size));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char shape_text[128];
-    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea shape = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &shape,
                                 .err_msg = &err_msg));
     s_paged = 1;
@@ -149,7 +150,7 @@ static const char *line_raw(unsigned long long line)
     unsigned long long count = 0ULL;
     unsigned short *const units = EMBED_CALL(terminal_xterm_line_units_alloc, TerminalXtermLineCfg,
                                              .xterm_read = &s_xterm, .line = line, .count = &count);
-    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_text), count);
+    TEST_ASSERT_LESS_THAN_UINT64(EMBED_SIZEOF(s_text), count);
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         const unsigned short unit = units[at];
@@ -901,11 +902,11 @@ void test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed(void)
     s_stored = 1;
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = 10u,
                                 .rows = 2u, .key = s_key, .paged = 0, .history = 0ULL, .folder = small,
-                                .folder_size = sizeof(small)));
+                                .folder_size = EMBED_SIZEOF(small)));
     put("\x1b]7;/long/path\x07");
     TEST_ASSERT_EQUAL_STRING("", small);
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = 10u,
-                                .rows = 2u, .key = s_key, .paged = 0, .history = 0ULL, .folder = NULL,
+                                .rows = 2u, .key = s_key, .paged = 0, .history = 0ULL, .folder = EMBED_NULL,
                                 .folder_size = 0ULL));
     put("\x1b]7;/x\x07");
     TEST_ASSERT_FALSE(s_xterm.folder_reported);
@@ -948,7 +949,7 @@ void test_a_text_that_refuses_an_edit_takes_no_more(void)
 void test_an_xterm_with_no_text_writes_nowhere(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = 10u,
-                                .rows = 2u, .key = NULL, .paged = 0, .history = 0ULL));
+                                .rows = 2u, .key = EMBED_NULL, .paged = 0, .history = 0ULL));
     put("a");
     TEST_ASSERT_FALSE(s_xterm.refused);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_xterm.edits);
@@ -959,7 +960,7 @@ void test_a_refused_cell_reads_as_no_units(void)
 {
     open_screen(10u, 2u);
     put("abc");
-    s_refused_size = 3u * sizeof(unsigned short);
+    s_refused_size = 3u * EMBED_SIZEOF(unsigned short);
     TEST_ASSERT_EQUAL_STRING("", row(0u));
 }
 
@@ -968,7 +969,7 @@ void test_a_refused_cell_reads_as_no_units(void)
 void test_a_paged_text_reads_its_lines_as_units(void)
 {
     static const char s_file[] = "\xf0\x9f\x98\x80x\xffy\n\n";
-    open_paged(s_file, sizeof(s_file) - 1u, 10u, 3u);
+    open_paged(s_file, EMBED_SIZEOF(s_file) - 1u, 10u, 3u);
     TEST_ASSERT_EQUAL_UINT64(3ULL, text_lines());
     TEST_ASSERT_EQUAL_STRING("{}x?y", line_raw(0ULL));
     TEST_ASSERT_EQUAL_HEX16(0xd83du, s_units[0]);
@@ -983,7 +984,7 @@ void test_a_paged_text_reads_its_lines_as_units(void)
 void test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd(void)
 {
     static const char s_file[] = "\n";
-    open_paged(s_file, sizeof(s_file) - 1u, 20u, 2u);
+    open_paged(s_file, EMBED_SIZEOF(s_file) - 1u, 20u, 2u);
     // an overlong NUL, a surrogate, a code point past U+10FFFF and an overlong of four bytes, then a surrogate cut
     put("\xe0\x80\x80|\xed\xa0\x80|\xf4\x90\x80\x80|\xf0\x80\x80\x80|\xed");
     put("\xa0\x80|\xf0\x9f\x98\x80");
@@ -993,8 +994,8 @@ void test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd(void)
 void test_a_paged_text_whose_cell_is_refused_reads_as_no_units(void)
 {
     static const char s_file[] = "abc\n";
-    open_paged(s_file, sizeof(s_file) - 1u, 10u, 2u);
-    s_refused_size = 3u * sizeof(unsigned short);
+    open_paged(s_file, EMBED_SIZEOF(s_file) - 1u, 10u, 2u);
+    s_refused_size = 3u * EMBED_SIZEOF(unsigned short);
     TEST_ASSERT_EQUAL_STRING("", line_raw(0ULL));
 }
 
@@ -1034,7 +1035,7 @@ void test_a_sequence_takes_its_units_or_the_rest_of_them(void)
 void test_a_character_takes_one_unit_or_a_surrogate_pair(void)
 {
     static const unsigned short s_units_read[] = {0xd83du, 0xde00u, 0xd83du, 'a', 0xd83du, 0xe000u, 'b', 0xd83du};
-    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(xterm_character_units, XtermCtx, .units = NULL, .at = 0ULL));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(xterm_character_units, XtermCtx, .units = EMBED_NULL, .at = 0ULL));
     TEST_ASSERT_EQUAL_UINT64(
         2ULL, EMBED_CALL(xterm_character_units, XtermCtx, .units = s_units_read, .units_count = 8ULL, .at = 0ULL));
     TEST_ASSERT_EQUAL_UINT64(
@@ -1127,7 +1128,7 @@ static unsigned int spans_cut(const char *text, unsigned long long plain_capacit
 // the line `text` read into the plain bytes and at max `capacity` spans: the spans' count
 static unsigned int spans_of(const char *text, unsigned int capacity)
 {
-    return spans_cut(text, sizeof(s_plain), capacity);
+    return spans_cut(text, EMBED_SIZEOF(s_plain), capacity);
 }
 
 // the span at `at` asserted to start at `offset`, run `length` bytes, and carry `color` and `bold`
@@ -1218,9 +1219,9 @@ static void piece_put(const EachTextLengthCfg *args)
 // the plain pieces of the C string `text`, each followed by a '|'
 static const char *pieces_of(const char *text)
 {
-    s_pieces_line = (VerbaLinea){s_pieces, sizeof(s_pieces), 0ULL};
+    s_pieces_line = (VerbaLinea){s_pieces, EMBED_SIZEOF(s_pieces), 0ULL};
     EMBED_CALL(terminal_xterm_plain_each, TerminalXtermPlainEachCfg, .text = text, .size = CLI_UNITY_LENGTH(text),
-               .each = piece_put, .context = NULL);
+               .each = piece_put, .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_pieces_line);
     return s_pieces;
 }
@@ -1265,7 +1266,7 @@ static unsigned long long terminal_text_lines(void)
 static void xterm_open(unsigned int columns, unsigned int rows)
 {
     char lines[64];
-    TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(lines), rows);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(EMBED_SIZEOF(lines), rows);
     for (unsigned int at = 0u; (at + 1u) < rows; at += 1u)
     {
         lines[at] = '\n';
@@ -1275,9 +1276,9 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_path,
                                 .bytes = lines, .size = rows - 1u));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char shape_text[128];
-    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea shape = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = terminal_s_key, .path = s_path,
                                 .out = &shape, .err_msg = &err_msg));
     terminal_s_stored = 1;
@@ -1303,13 +1304,15 @@ static void xterm_open(unsigned int columns, unsigned int rows)
 // ended by a 0: their count
 static unsigned long long terminal_line_raw(const char *key, unsigned long long line)
 {
-    const char *start = NULL;
+    const char *start = EMBED_NULL;
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size =
-        ((cell != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
-    const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
+    const unsigned long long size = ((cell != EMBED_NULL) && (count != 0ULL))
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
+                                        : 0ULL;
+    const unsigned long long fits =
+        (size < (EMBED_SIZEOF(terminal_s_text) - 1u)) ? size : (EMBED_SIZEOF(terminal_s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = start, .bytes = fits});
     terminal_s_text[fits] = '\0';
     g_platform_guard->buf_release(cell, g_checks_owner);
@@ -1336,7 +1339,8 @@ static unsigned long long file_text(void)
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = s_path,
                                                   .size_pointer = &size, .owner = g_checks_owner);
     TEST_ASSERT_NOT_NULL(bytes);
-    const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
+    const unsigned long long fits =
+        (size < (EMBED_SIZEOF(terminal_s_text) - 1u)) ? size : (EMBED_SIZEOF(terminal_s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = bytes, .bytes = fits});
     terminal_s_text[fits] = '\0';
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
@@ -1347,9 +1351,9 @@ static unsigned long long file_text(void)
 static void text_written_through(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char shape_text[128];
-    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    VerbaLinea shape = {shape_text, EMBED_SIZEOF(shape_text), 0ULL};
     const int saved =
         EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = terminal_s_key, .out = &shape, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -1562,7 +1566,7 @@ void test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_be
     char folder[16];
     xterm_open(10u, 2u);
     terminal_s_xterm.folder = folder;
-    terminal_s_xterm.folder_size = sizeof(folder);
+    terminal_s_xterm.folder_size = EMBED_SIZEOF(folder);
     TEST_ASSERT_FALSE(terminal_s_xterm.folder_known);
     xterm_put("\x1b]7;file://host/d/x%20y\x07");
     TEST_ASSERT_TRUE(terminal_s_xterm.folder_reported);
@@ -1683,7 +1687,7 @@ static const char *const s_fixture_xterm[] = {
     "test_the_region_reads_its_bounds_and_falls_back_to_the_screen",
     "test_the_region_scrolls_up_and_down_alone",
     "test_the_second_screen_comes_and_goes",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_terminal[] = {
     "test_what_the_xterm_writes_is_in_the_texts_file_once_written_through",
     "test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head",
@@ -1701,12 +1705,12 @@ static const char *const s_fixture_terminal[] = {
     "test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line",
     "test_lines_inserted_and_deleted_stay_inside_the_region",
     "test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

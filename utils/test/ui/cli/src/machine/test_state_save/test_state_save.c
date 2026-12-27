@@ -46,7 +46,7 @@ static int file_exists(const char *name)
 // the entries saved
 static void entries_saved(void)
 {
-    VerbaLinea changes = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea changes = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_ch(&changes, '{');
     for (unsigned int at = 0u; at < STATE_ENTRIES; at += 1u)
     {
@@ -58,7 +58,7 @@ static void entries_saved(void)
                    .length = CLI_UNITY_LENGTH(s_entries[at][1]));
     }
     mmgr_line_ch(&changes, '}');
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_text,
                                 .length = changes.at, .err_msg = &err_msg));
 }
@@ -66,7 +66,7 @@ static void entries_saved(void)
 // what the folder's state reads, parsed: the root's node, the text NUL-terminated in s_read
 static unsigned int state_read(void)
 {
-    VerbaLinea read = {s_read, sizeof(s_read), 0ULL};
+    VerbaLinea read = {s_read, EMBED_SIZEOF(s_read), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = s_folder, .out = &read));
     unsigned int root = JSON_NONE;
     (void)cli_unity_parsed(s_read, read.at, &root);
@@ -80,9 +80,9 @@ static void entries_removed(void)
     static const char s_removed[] =
         "{\"zoom\":null,\"themes\":\"[{\\\"name\\\":\\\"Night\\\",\\\"base\\\":\\\"dark\\\","
         "\\\"colors\\\":{}}]\",\"backup.D:/tree\\nsrc/a.rs\":null}";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_removed,
-                                .length = sizeof(s_removed) - 1u, .err_msg = &err_msg));
+                                .length = EMBED_SIZEOF(s_removed) - 1u, .err_msg = &err_msg));
 }
 
 void setUp(void)
@@ -118,7 +118,7 @@ void test_settings_are_written_to_settings_json(void)
     entries_saved();
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_text[size] = '\0';
     CLI_TEST_ASSERT_CONTAINS("\"zoom\": 1.1", s_text);
@@ -130,7 +130,7 @@ void test_the_windows_own_state_is_not_written_to_settings_json(void)
     entries_saved();
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_text[size] = '\0';
     CLI_TEST_ASSERT_NOT_CONTAINS("panes", s_text);
@@ -163,9 +163,9 @@ void test_a_save_over_a_file_that_is_not_an_object_is_refused_with_a_reason(void
 {
     static const char s_late[] = "{\"late\":\"x\"}";
     cli_unity_file(s_folder, "state.json", "not an object of entries");
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
-                                 .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
+                                 .length = EMBED_SIZEOF(s_late) - 1u, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }
 
@@ -177,9 +177,9 @@ void test_a_save_over_a_file_of_only_zero_bytes_goes(void)
     memor.set(&(MemoriaCfg){.dst = s_text, .val = 0, .bytes = 4067u});
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_text, .size = 4067u));
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
-                                .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
+                                .length = EMBED_SIZEOF(s_late) - 1u, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("x", cli_unity_member_text(state_read(), "panes"));
 }
 
@@ -192,20 +192,20 @@ void test_a_save_over_zero_bytes_with_text_after_them_is_refused(void)
     s_text[4066] = '}';
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_text, .size = 4067u));
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
-                                 .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
+                                 .length = EMBED_SIZEOF(s_late) - 1u, .err_msg = &err_msg));
 }
 
 void test_a_refused_save_leaves_the_stored_file_unchanged(void)
 {
     static const char s_late[] = "{\"late\":\"x\"}";
     cli_unity_file(s_folder, "state.json", "not an object of entries");
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     (void)EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
-                     .length = sizeof(s_late) - 1u, .err_msg = &err_msg);
+                     .length = EMBED_SIZEOF(s_late) - 1u, .err_msg = &err_msg);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
     CLI_TEST_ASSERT_TEXT("not an object of entries", s_text, size);
 }

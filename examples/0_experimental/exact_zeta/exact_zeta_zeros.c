@@ -79,8 +79,9 @@ int program_main(int argument_count, char **arguments)
     PlatformFile *const out = platform_file_output();
     DecimalPair height;
     pair_units((argument_count > 1) ? arguments[1] : "50", &height);
-    const int bits =
-        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 16;
+    const int bits = (argument_count > 2)
+                         ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL)
+                         : 16;
     platform_file_text_put("  zeros of zeta counted and placed by truthy and falsy verdicts, in exact integers\n", out);
     platform_file_text_put("  this counts the zeros it reaches and claims nothing about the Riemann hypothesis\n\n",
                            out);
@@ -129,19 +130,19 @@ int program_main(int argument_count, char **arguments)
     platform_file_text_put(", each alone in a box symmetric about Re(s) = 1/2\n", out);
 
     DecimalPair *const lows = (DecimalPair *)platform_cell_taken(
-        (found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (found.count + 1u) * EMBED_SIZEOF(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DecimalPair *const highs = (DecimalPair *)platform_cell_taken(
-        (found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    char **const paths = (char **)platform_cell_taken((found.count + 1u) * sizeof(char *),
+        (found.count + 1u) * EMBED_SIZEOF(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    char **const paths = (char **)platform_cell_taken((found.count + 1u) * EMBED_SIZEOF(char *),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((lows == NULL) || (highs == NULL) || (paths == NULL))
+    if ((lows == EMBED_NULL) || (highs == EMBED_NULL) || (paths == EMBED_NULL))
     {
         zeta_stop("out of memory");
     }
     steering_place(&steering, &found, bits, lows, highs, paths);
     char label[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+        VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
         mmgr_line_put(&buffer_line, "placed by ");
         mmgr_line_decimal_signed(&buffer_line, bits);
         mmgr_line_put(&buffer_line, " bits");

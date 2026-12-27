@@ -35,7 +35,7 @@ static const GuiPaneTable *(*const s_tables[])(void) = {
     gui_plugin_panels_pane_table,
 };
 
-// the side_menu whose tools and docks give each pane its part, NULL where the window gave none
+// the side_menu whose tools and docks give each pane its part, EMBED_NULL where the window gave none
 static const SideMenu *s_pane_side_menu;
 
 void gui_pane_side_menu_set(const GuiPaneCfg *args)
@@ -74,7 +74,7 @@ void gui_pane_init(const GuiPaneCfg *args)
 
 const GuiPane *gui_pane_state(const GuiPaneCfg *args)
 {
-    return pane_numbered(args) ? &s_panes[args->pane_number] : NULL;
+    return pane_numbered(args) ? &s_panes[args->pane_number] : EMBED_NULL;
 }
 
 void gui_pane_keys_set(const GuiPaneCfg *args)
@@ -111,14 +111,14 @@ void gui_pane_action_set(const GuiPaneCfg *args)
 
 const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args)
 {
-    for (unsigned int at = 0u; at < sizeof(s_tables) / sizeof(s_tables[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_tables) / EMBED_SIZEOF(s_tables[0]); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = s_tables[at]()->tool, .other = args->tool, .cap = 32ULL}))
         {
             return s_tables[at]();
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 typedef struct
@@ -147,7 +147,7 @@ EMBED_INLINE int pane_scaled(const PaneCtx *args)
 EMBED_INLINE unsigned int pane_part(const PaneCtx *args)
 {
     const GuiPaneTable *const table = args->table;
-    if (table == NULL)
+    if (table == EMBED_NULL)
     {
         return PANE_PART_SIDE;
     }
@@ -156,7 +156,7 @@ EMBED_INLINE unsigned int pane_part(const PaneCtx *args)
         return PANE_PART_DEFINITIONS;
     }
     const SideMenu *const side_menu = s_pane_side_menu;
-    const unsigned int count = (side_menu != NULL) ? side_menu->tools_count : 0u;
+    const unsigned int count = (side_menu != EMBED_NULL) ? side_menu->tools_count : 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = side_menu->tools[at].name, .other = table->tool, .cap = 32ULL}))
@@ -221,10 +221,11 @@ EMBED_INLINE Rect pane_head_rect(const GuiPaneCfg *args)
     const Rect region = EMBED_CALL(pane_region, PaneCtx, .table = table, .frame = frame);
     const int top =
         EMBED_CALL(pane_head_top, PaneCtx, .table = table, .frame = frame) +
-        EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (table->title != NULL) ? GUI_PANE_HEAD : 0);
+        EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (table->title != EMBED_NULL) ? GUI_PANE_HEAD : 0);
     return (Rect){region.x, top, region.width - EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1),
-                  (table->head != NULL) ? EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = table->head(args))
-                                        : 0};
+                  (table->head != EMBED_NULL)
+                      ? EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = table->head(args))
+                      : 0};
 }
 
 int gui_pane_rows_top(const GuiPaneCfg *args)
@@ -236,14 +237,15 @@ int gui_pane_rows_top(const GuiPaneCfg *args)
 int gui_pane_row_height(const GuiPaneCfg *args)
 {
     return EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame,
-                      .pixels = (args->table->row_height != NULL) ? args->table->row_height(args) : TREE_ROW_HEIGHT);
+                      .pixels =
+                          (args->table->row_height != EMBED_NULL) ? args->table->row_height(args) : TREE_ROW_HEIGHT);
 }
 
 Rect gui_pane_row_rect(const GuiPaneCfg *args)
 {
     const unsigned int scroll = pane_record(args)->scroll;
     int y = gui_pane.rows_top(args);
-    if (args->table->row_height == NULL)
+    if (args->table->row_height == EMBED_NULL)
     {
         // rows of one height: the rows scrolled off are no more than the row, and the rows are far fewer than an int
         // counts
@@ -273,7 +275,7 @@ int gui_pane_hit(const GuiPaneCfg *args)
         return 0;
     }
     const unsigned int count = args->table->rows(args);
-    if (args->table->row_height == NULL)
+    if (args->table->row_height == EMBED_NULL)
     {
         // the pointer is below the top, and the rows it is down are far fewer than an unsigned int counts
         const unsigned int row =
@@ -302,7 +304,7 @@ int gui_pane_hit(const GuiPaneCfg *args)
 
 unsigned int gui_pane_head_hit(const GuiPaneCfg *args)
 {
-    if ((args->table->head == NULL) || (args->table->head_hit == NULL))
+    if ((args->table->head == EMBED_NULL) || (args->table->head_hit == EMBED_NULL))
     {
         return 0u;
     }
@@ -318,17 +320,18 @@ unsigned int gui_pane_head_hit(const GuiPaneCfg *args)
 
 const char *gui_pane_row_text(const GuiPaneCfg *args)
 {
-    if ((args->table == NULL) || (args->table->row_text == NULL))
+    if ((args->table == EMBED_NULL) || (args->table->row_text == EMBED_NULL))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     return args->table->row_text(args);
 }
 
 unsigned int gui_pane_action_named(const GuiPaneCfg *args)
 {
-    return ((args->table != NULL) && (args->table->action_named != NULL)) ? args->table->action_named(args) : 0u;
+    return ((args->table != EMBED_NULL) && (args->table->action_named != EMBED_NULL)) ? args->table->action_named(args)
+                                                                                      : 0u;
 }
 
 // Ask the head which action each pixel is on, one pixel in GUI_PANE_ACTION_STEP across and down. Return the bounds of
@@ -337,7 +340,7 @@ unsigned int gui_pane_action_named(const GuiPaneCfg *args)
 Rect gui_pane_action_rect(const GuiPaneCfg *args)
 {
     Rect found = {0, 0, 0, 0};
-    if ((args->table == NULL) || (args->table->head == NULL) || (args->table->head_hit == NULL))
+    if ((args->table == EMBED_NULL) || (args->table->head == EMBED_NULL) || (args->table->head_hit == EMBED_NULL))
     {
         return found;
     }
@@ -490,7 +493,7 @@ void gui_pane_draw(const GuiPaneCfg *args)
         (void)EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = raster, .palette = args->palette, .clip = inside,
                          .right = servers_left - gap, .top = side.y, .height = side_head, .scale = frame->scale,
                          .role = CLI_OVERSEER_PLUGIN, .now_ms = now_ms);
-        if ((table != NULL) && table->remote_dot)
+        if ((table != EMBED_NULL) && table->remote_dot)
         {
             const int dot = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_DOTS_SIDE + GUI_DOTS_GAP);
             // the title's end lies inside the side, far inside an int
@@ -499,7 +502,7 @@ void gui_pane_draw(const GuiPaneCfg *args)
                              .role = CLI_OVERSEER_REMOTE, .worst = 1, .now_ms = now_ms);
         }
     }
-    if (table == NULL)
+    if (table == EMBED_NULL)
     {
         return;
     }
@@ -510,8 +513,8 @@ void gui_pane_draw(const GuiPaneCfg *args)
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                   .one = (Rect){side.x, line_y, inside.width, one}, .other = inside),
                .color = line_color);
-    const char *const title = (table->title != NULL) ? table->title(args) : NULL;
-    if (title != NULL)
+    const char *const title = (table->title != EMBED_NULL) ? table->title(args) : EMBED_NULL;
+    if (title != EMBED_NULL)
     {
         const int pane_y = EMBED_CALL(pane_head_top, PaneCtx, .table = table, .frame = frame);
         const int pane_height = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_HEAD);
@@ -533,7 +536,7 @@ void gui_pane_draw(const GuiPaneCfg *args)
                          .color = head_color, .clip = inside);
     }
     const Rect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = table, .frame = frame);
-    if ((head.height > 0) && (table->head_draw != NULL))
+    if ((head.height > 0) && (table->head_draw != EMBED_NULL))
     {
         GuiPaneCfg under = *args;
         under.rect = head;
@@ -553,7 +556,7 @@ void gui_pane_draw(const GuiPaneCfg *args)
                                     EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame)));
     // the rows from the one scrolled to, each on its ground where pointed or current, drawn by the table
     const unsigned int count = table->rows(args);
-    const int current = (table->current != NULL) ? table->current(args) : GUI_PANE_NONE;
+    const int current = (table->current != EMBED_NULL) ? table->current(args) : GUI_PANE_NONE;
     GuiPaneCfg each = *args;
     for (each.row = pane_record(args)->scroll; each.row < count; each.row += 1u)
     {
@@ -581,12 +584,12 @@ void gui_pane_draw(const GuiPaneCfg *args)
 
 int gui_pane_press(const GuiPaneCfg *args)
 {
-    return (args->table->press != NULL) && args->table->press(args);
+    return (args->table->press != EMBED_NULL) && args->table->press(args);
 }
 
 void gui_pane_action(const GuiPaneCfg *args)
 {
-    if (args->table->action != NULL)
+    if (args->table->action != EMBED_NULL)
     {
         args->table->action(args);
     }
@@ -594,7 +597,7 @@ void gui_pane_action(const GuiPaneCfg *args)
 
 void gui_pane_read(const GuiPaneCfg *args)
 {
-    if (args->table->read != NULL)
+    if (args->table->read != EMBED_NULL)
     {
         args->table->read(args);
     }
@@ -602,7 +605,8 @@ void gui_pane_read(const GuiPaneCfg *args)
 
 int gui_pane_text(const GuiPaneCfg *args)
 {
-    return (args->table != NULL) && (args->table->text != NULL) && pane_record(args)->keys && args->table->text(args);
+    return (args->table != EMBED_NULL) && (args->table->text != EMBED_NULL) && pane_record(args)->keys &&
+           args->table->text(args);
 }
 
 int gui_pane_part_scaled(const GuiPanePartCfg *args)
@@ -645,7 +649,7 @@ int gui_pane_part_count_draw(const GuiPanePartCfg *args)
     const GuiPaneCfg *const pane = args->pane;
     const Rect row = args->clip;
     char digits[24];
-    VerbaLinea count = {digits, sizeof(digits), 0ULL};
+    VerbaLinea count = {digits, EMBED_SIZEOF(digits), 0ULL};
     mmgr_line_decimal(&count, args->count, 1u);
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = args->x);
     const int count_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_COUNT_PAD);
@@ -761,10 +765,11 @@ void gui_pane_choice_draw(const GuiPaneFieldCfg *args)
 
 int gui_pane_key(const GuiPaneCfg *args)
 {
-    return (args->table != NULL) && (args->table->key != NULL) && pane_record(args)->keys && args->table->key(args);
+    return (args->table != EMBED_NULL) && (args->table->key != EMBED_NULL) && pane_record(args)->keys &&
+           args->table->key(args);
 }
 
 int gui_pane_menu(const GuiPaneCfg *args)
 {
-    return (args->table != NULL) && (args->table->menu != NULL) && args->table->menu(args);
+    return (args->table != EMBED_NULL) && (args->table->menu != EMBED_NULL) && args->table->menu(args);
 }

@@ -105,13 +105,13 @@ EMBED_INLINE void cli_string_with(const PdfCtx *args, CliStringCell *cell)
 // `length` bytes of `text` as a PDF string of WinAnsi bytes, its brackets and backslashes escaped
 EMBED_INLINE void cli_string(const PdfCtx *args)
 {
-    CliStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_print_owner);
-    if (cell == NULL)
+    CliStringCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_print_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_string_with(args, cell);
     g_platform_guard->buf_release(cell, g_print_owner);
 }
@@ -162,13 +162,13 @@ EMBED_INLINE void cli_text_string_with(const PdfCtx *args, CliTextStringCell *ce
 // `text` as a PDF text string in UTF-16, for the document's title
 EMBED_INLINE void cli_text_string(const PdfCtx *args)
 {
-    CliTextStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_print_owner);
-    if (cell == NULL)
+    CliTextStringCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_print_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_text_string_with(args, cell);
     g_platform_guard->buf_release(cell, g_print_owner);
 }
@@ -245,14 +245,14 @@ EMBED_INLINE void cli_content(const PdfCtx *args)
         if (row->numbered)
         {
             char number[32];
-            VerbaLinea line = {number, sizeof(number), 0ULL};
+            VerbaLinea line = {number, EMBED_SIZEOF(number), 0ULL};
             const unsigned long long width =
                 (args->positioned->number_columns > 2ULL) ? (args->positioned->number_columns - 2ULL) : 0ULL;
             mmgr_line_decimal_columns(&line, row->number, (unsigned int)width);
             const unsigned long long length = mmgr_line_finish(&line);
             EMBED_CALL(machine_show, PdfCtx, .out = args->out, .face = "F1", .x = CLI_PRINT_MARGIN,
                        .baseline = baseline, .rgb = number_tint, .text = number,
-                       .length = (length < sizeof(number)) ? length : 0ULL);
+                       .length = (length < EMBED_SIZEOF(number)) ? length : 0ULL);
         }
         for (unsigned int at = 0u; at < row->pieces; at += 1u)
         {
@@ -288,15 +288,15 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
                .height = &height);
     // the pages printed, the objects' offsets and a page's contents, in cells sized to the pages arranged
     const unsigned int max = (positioned->pages < CLI_PRINT_PAGES) ? positioned->pages : CLI_PRINT_PAGES;
-    unsigned int *const printed =
-        g_platform_guard->temporary_buf_alloc(((unsigned long long)max + 1ULL) * sizeof(unsigned int), g_print_owner);
+    unsigned int *const printed = g_platform_guard->temporary_buf_alloc(
+        ((unsigned long long)max + 1ULL) * EMBED_SIZEOF(unsigned int), g_print_owner);
     unsigned long long *const offsets =
-        g_platform_guard->temporary_buf_alloc((7ULL + (2ULL * max)) * sizeof(unsigned long long), g_print_owner);
+        g_platform_guard->temporary_buf_alloc((7ULL + (2ULL * max)) * EMBED_SIZEOF(unsigned long long), g_print_owner);
     PlatformText content;
     platform_text_begun(&content, CLI_PDF_CONTENT_CAPACITY, platform_place_g_print_owner, PLATFORM_TIER_TEMPORARY);
-    const int begun = content.cell != NULL;
+    const int begun = content.cell != EMBED_NULL;
     *pages = 0ULL;
-    if ((printed == NULL) || (offsets == NULL) || !begun)
+    if ((printed == EMBED_NULL) || (offsets == EMBED_NULL) || !begun)
     {
         // with no capacity to write it in, the call writes nothing
         g_platform_guard->buf_release(printed, g_print_owner);

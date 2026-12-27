@@ -13,7 +13,7 @@ static unsigned int qasm_lens_row_bit(const QasmLensRow *row, unsigned int colum
 static QasmLensRow qasm_lens_generator_row(const QasmLensState *table, unsigned int image, int lifted)
 {
     QasmLensRow row;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &row, .bytes = sizeof(row), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &row, .bytes = EMBED_SIZEOF(row), .val = 0);
     for (unsigned int word = 0u; word < QASM_LENS_STATE_WORDS; word += 1u)
     {
         row.word[word] = table[image].word[word] ^ table[0].word[word];
@@ -62,7 +62,7 @@ static void qasm_lens_basis_insert(QasmLensBasis *basis, QasmLensRow row, unsign
 static unsigned int qasm_lens_rank(const QasmLensState *forward_table, const QasmLensState *backward_table,
                                    unsigned int size, int lifted, QasmLensBasis *basis)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = basis, .bytes = sizeof(*basis), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = basis, .bytes = EMBED_SIZEOF(*basis), .val = 0);
     const unsigned int columns = (lifted != 0) ? QASM_LENS_LIFT_BITS : QASM_LENS_RAW_BITS;
     const QasmLensState *const tables[2u] = {forward_table, backward_table};
     for (unsigned int strand = 0u; strand < 2u; strand += 1u)
@@ -81,7 +81,8 @@ static int qasm_lens_clock_closes(const QasmLensRequest *request, const QasmLens
     qasm_lens_schedule_expand(base, request->rounds, schedule);
     const QasmLensState chaining_input = qasm_lens_invert_from_state(anchor, schedule, request->middle, 0u);
     const QasmLensState returned = qasm_lens_forward_from_state(&chaining_input, schedule, 0u, request->middle);
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &returned, .other = anchor, .bytes = sizeof(QasmLensState)) == 0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &returned, .other = anchor, .bytes = EMBED_SIZEOF(QasmLensState)) ==
+           0;
 }
 
 static unsigned int qasm_lens_curvature_vanish(const QasmLensState *table, unsigned int bits, QasmLensSplitMix *draws)
@@ -115,7 +116,7 @@ static unsigned int qasm_lens_curvature_vanish(const QasmLensState *table, unsig
 static int qasm_lens_state_order(const void *left, const void *right)
 {
     const embed_iword order =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = sizeof(QasmLensState));
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = EMBED_SIZEOF(QasmLensState));
     // the sign of the order, which an int holds whatever the width of the difference
     return (order > 0) - (order < 0);
 }
@@ -125,22 +126,22 @@ static unsigned long long qasm_lens_fiber_count(QasmLensState *table, unsigned i
     // sorts the table in place: the caller reads it no further
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(size) * (sizeof(QasmLensState)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(size) * (EMBED_SIZEOF(QasmLensState)),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = table, .bytes = sizeof(QasmLensState), .scratch = sort_scratch,
-                         .count = size, .order = qasm_lens_state_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = table, .bytes = EMBED_SIZEOF(QasmLensState),
+                         .scratch = sort_scratch, .count = size, .order = qasm_lens_state_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     unsigned long long distinct = 1ULL;
     for (unsigned int image = 1u; image < size; image += 1u)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &table[image], .other = &table[image - 1u],
-                       .bytes = sizeof(QasmLensState)) != 0)
+                       .bytes = EMBED_SIZEOF(QasmLensState)) != 0)
         {
             distinct += 1ULL;
         }
@@ -184,11 +185,11 @@ static int qasm_lens_request_valid(const QasmLensRequest *request, EngineError *
 
 long qasm_lens_read(const QasmLensRequest *request, QasmLensMeasurement *measurement, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (!QASM_CHECK((request != NULL) && (measurement != NULL), request, error) ||
+    if (!QASM_CHECK((request != EMBED_NULL) && (measurement != EMBED_NULL), request, error) ||
         !qasm_lens_request_valid(request, error))
     {
         return QASM_ERROR;
@@ -196,18 +197,18 @@ long qasm_lens_read(const QasmLensRequest *request, QasmLensMeasurement *measure
     const unsigned int size = 1u << request->bits;
     const unsigned int generators = 2u * (size - 1u);
     QasmLensState *const forward_table = (QasmLensState *)platform_cell_cleared(
-        size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        size, EMBED_SIZEOF(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmLensState *const backward_table = (QasmLensState *)platform_cell_cleared(
-        size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        size, EMBED_SIZEOF(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const generator_bytes =
         (generators != 0u)
             ? (unsigned char *)platform_cell_cleared(generators, QASM_LENS_GENERATOR_BYTES,
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+            : EMBED_NULL;
     QasmLensBasis *const basis = (QasmLensBasis *)platform_cell_cleared(
-        1u, sizeof(QasmLensBasis), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!QASM_HAD((forward_table != NULL) && (backward_table != NULL) &&
-                      ((generators == 0u) || (generator_bytes != NULL)) && (basis != NULL),
+        1u, EMBED_SIZEOF(QasmLensBasis), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!QASM_HAD((forward_table != EMBED_NULL) && (backward_table != EMBED_NULL) &&
+                      ((generators == 0u) || (generator_bytes != EMBED_NULL)) && (basis != EMBED_NULL),
                   request, error))
     {
         platform_cell_released(forward_table, platform_place_g_program_owner);
@@ -266,12 +267,12 @@ long qasm_lens_read(const QasmLensRequest *request, QasmLensMeasurement *measure
 long qasm_lens_seal_check(const QasmLensRequest *request, unsigned char *clean, unsigned char *flipped,
                           EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
     // the Python flips a bit of the first generator, which an empty aperture does not have
-    if (!QASM_CHECK((request != NULL) && (clean != NULL) && (flipped != NULL), request, error) ||
+    if (!QASM_CHECK((request != EMBED_NULL) && (clean != EMBED_NULL) && (flipped != EMBED_NULL), request, error) ||
         !qasm_lens_request_valid(request, error) || !QASM_CHECK(request->bits != 0u, request, error))
     {
         return QASM_ERROR;
@@ -279,10 +280,10 @@ long qasm_lens_seal_check(const QasmLensRequest *request, unsigned char *clean, 
     const unsigned int size = 1u << request->bits;
     const unsigned int generators = size - 1u;
     QasmLensState *const table = (QasmLensState *)platform_cell_cleared(
-        size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        size, EMBED_SIZEOF(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const generator_bytes = (unsigned char *)platform_cell_cleared(
         generators, QASM_LENS_GENERATOR_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!QASM_HAD((table != NULL) && (generator_bytes != NULL), request, error))
+    if (!QASM_HAD((table != EMBED_NULL) && (generator_bytes != EMBED_NULL), request, error))
     {
         platform_cell_released(table, platform_place_g_program_owner);
         platform_cell_released(generator_bytes, platform_place_g_program_owner);

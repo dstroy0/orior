@@ -25,22 +25,24 @@
 void terms_structure(SimResults *results, const unsigned short *lanes, const SimScene *scene, const SimCamera *camera)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // the sim stores the 28 exact integers of the measurement off the stack
     NoiseStructureMeasurement *const measurement = (NoiseStructureMeasurement *)platform_cell_taken(
-        (unsigned long long)(sizeof(NoiseStructureMeasurement)), (unsigned int)platform_place_g_program_owner,
+        (unsigned long long)(EMBED_SIZEOF(NoiseStructureMeasurement)), (unsigned int)platform_place_g_program_owner,
         PLATFORM_TIER_TEMPORARY);
-    const int ok = (measurement != NULL) && (noise_structure_volume(lanes, TERMS_EXTENT, measurement, platform_place_g_program_owner, &error) == 0L);
+    const int ok =
+        (measurement != EMBED_NULL) &&
+        (noise_structure_volume(lanes, TERMS_EXTENT, measurement, platform_place_g_program_owner, &error) == 0L);
     sim_check(results, ok, "the structure pass read the volume");
     unsigned long long *const light = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(TERMS_WIDTH * TERMS_FRAMES * sizeof(unsigned long long)),
+        (unsigned long long)(TERMS_WIDTH * TERMS_FRAMES * EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    sim_check(results, light != NULL, "the lights' table");
+    sim_check(results, light != EMBED_NULL, "the lights' table");
     long long *const rounding =
-        (long long *)platform_cell_taken((unsigned long long)(TERMS_WIDTH * TERMS_FRAMES * sizeof(long long)),
+        (long long *)platform_cell_taken((unsigned long long)(TERMS_WIDTH * TERMS_FRAMES * EMBED_SIZEOF(long long)),
                                          (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    sim_check(results, rounding != NULL, "the roundings' table");
-    if ((ok == 0) || (light == NULL) || (rounding == NULL))
+    sim_check(results, rounding != EMBED_NULL, "the roundings' table");
+    if ((ok == 0) || (light == EMBED_NULL) || (rounding == EMBED_NULL))
     {
         platform_cell_released(measurement, (unsigned int)platform_place_g_program_owner);
         platform_cell_released(light, (unsigned int)platform_place_g_program_owner);
@@ -196,7 +198,7 @@ int terms_halves(SimResults *results, const unsigned short *lanes, const SimCame
                  NoiseHalvesMeasurement *measurement)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const int ok = noise_halves_volume(lanes, TERMS_EXTENT, measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the halves pass read the volume");
     if (ok == 0)
@@ -297,11 +299,12 @@ void terms_spikes(SimResults *results, const unsigned short *lanes, unsigned lon
                   unsigned long long law)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long counts[NOISE_CLIPS_COUNTS];
     unsigned int box[NOISE_CLIPS_BOX];
     unsigned long long spikes[NOISE_SPIKE_SUMS];
-    const int ok = noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, platform_place_g_program_owner, &error) == 0L;
+    const int ok =
+        noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the clip pass read the volume");
     if (ok == 0)
     {
@@ -383,11 +386,12 @@ void terms_boxes(unsigned short *lanes)
 void terms_clips(SimResults *results, const unsigned short *lanes)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long counts[NOISE_CLIPS_COUNTS];
     unsigned int box[NOISE_CLIPS_BOX];
     unsigned long long spikes[NOISE_SPIKE_SUMS];
-    const int ok = noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, platform_place_g_program_owner, &error) == 0L;
+    const int ok =
+        noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the clip pass read the volume");
     if (ok == 0)
     {

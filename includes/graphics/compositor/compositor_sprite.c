@@ -27,7 +27,7 @@
 static int sprite_companion(const Compositor *compositor, const CompositorImage *image, int used, embed_u32 handle)
 {
     return !used ||
-           ((handle < COMPOSITOR_IMAGES) && (compositor->image[handle].pixels != NULL) &&
+           ((handle < COMPOSITOR_IMAGES) && (compositor->image[handle].pixels != EMBED_NULL) &&
             (compositor->image[handle].width == image->width) && (compositor->image[handle].height == image->height));
 }
 
@@ -40,7 +40,7 @@ static embed_i32 sprite_place(double value)
 
 int compositor_sprite(const CompositorSpriteCfg *args)
 {
-    if ((args->image >= COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL) ||
+    if ((args->image >= COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == EMBED_NULL) ||
         (args->mode >= COMPOSITOR_MODES) || (args->filter > COMPOSITOR_FILTER_LINEAR) || (args->source_x > 0xffffu) ||
         (args->source_y > 0xffffu) || (args->width == 0u) || (args->width > 0xffffu) || (args->height == 0u) ||
         (args->height > 0xffffu) || (args->reach_x > SPRITE_TEXELS) || (args->reach_y > SPRITE_TEXELS) ||
@@ -318,7 +318,7 @@ void compositor_sprite_draw(const CompositorDrawCfg *args)
 {
     const CompositorCommand *const command = args->command;
     const CompositorImage *const image = &args->compositor_read->image[command->image];
-    if (image->pixels == NULL)
+    if (image->pixels == EMBED_NULL)
     {
         return;
     }

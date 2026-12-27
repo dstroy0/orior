@@ -56,7 +56,7 @@ static void noise_lines_summary(const char *name, const NoiseLineCell cells[NOIS
     for (unsigned int type = 0u; type < NOISE_LINE_TYPES; type += 1u)
     {
         NoiseLineCell pooled;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &pooled, .bytes = sizeof(pooled), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &pooled, .bytes = EMBED_SIZEOF(pooled), .val = 0);
         for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
         {
             const NoiseLineCell *const cell = &cells[(type * NOISE_LEVEL_BINS) + level_bin];
@@ -353,7 +353,7 @@ static int noise_lines_rows(PlatformText *table, const char *name, const NoiseLi
 extern "C" long noise_lines_set(const NoiseSetRequest *request)
 {
     const unsigned int place = request->place;
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -365,7 +365,8 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
     // each table zero until it begins, which a text ends as it is
     PlatformText table = {};
     PlatformText plane_table = {};
-    int ok = NOISE_DETECTOR_CHECK((request->set != NULL) && (request->samples != NULL) && (request->load != NULL),
+    int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
+                                      (request->load != EMBED_NULL),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(
                  request->set, "noise_lines.tsv",
@@ -423,20 +424,20 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     NoiseLineCell *const cells = (NoiseLineCell *)platform_cell_taken(
-        (embed_word)NOISE_LINE_CELLS * sizeof(NoiseLineCell), place, PLATFORM_TIER_TEMPORARY);
-    ok = ok && NOISE_DETECTOR_CHECK(cells != NULL, &cells, error, ENGINE_ERROR_RESOURCE);
+        (embed_word)NOISE_LINE_CELLS * EMBED_SIZEOF(NoiseLineCell), place, PLATFORM_TIER_TEMPORARY);
+    ok = ok && NOISE_DETECTOR_CHECK(cells != EMBED_NULL, &cells, error, ENGINE_ERROR_RESOURCE);
     // four exact integers, stored apart from the stack
     NoisePlanePool *const pool =
-        (NoisePlanePool *)platform_cell_taken(sizeof(NoisePlanePool), place, PLATFORM_TIER_TEMPORARY);
-    ok = ok && NOISE_DETECTOR_CHECK(pool != NULL, &pool, error, ENGINE_ERROR_RESOURCE);
+        (NoisePlanePool *)platform_cell_taken(EMBED_SIZEOF(NoisePlanePool), place, PLATFORM_TIER_TEMPORARY);
+    ok = ok && NOISE_DETECTOR_CHECK(pool != EMBED_NULL, &pool, error, ENGINE_ERROR_RESOURCE);
     NoiseStaticPool still;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &still, .bytes = sizeof(still), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &still, .bytes = EMBED_SIZEOF(still), .val = 0);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
     {
         const char *const name = request->samples[sample];
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-        unsigned short *volume = NULL;
+        unsigned short *volume = EMBED_NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
              (noise_lines_sample(volume, extent, cells, pool, &still, &plane_table, name, place, error) == 0L);

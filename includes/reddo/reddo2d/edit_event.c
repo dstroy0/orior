@@ -19,13 +19,13 @@ int reddo2d_edit_event_made(const Reddo2dEditCfg *args)
     char name[REDDO2D_CHAIN_BYTES];
     char stem[REDDO2D_CHAIN_BYTES] = EVENT_STEM;
     const char *const audio = args->value_word;
-    if (audio != NULL)
+    if (audio != EMBED_NULL)
     {
         // the end of a file begins at its last dot
         const char *const dot =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = audio, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
         // the dot lies inside the name, and so its place is positive
-        const embed_word bytes = (dot != NULL) ? ((embed_word)(dot - audio) + 1u) : REDDO2D_CHAIN_BYTES;
+        const embed_word bytes = (dot != EMBED_NULL) ? ((embed_word)(dot - audio) + 1u) : REDDO2D_CHAIN_BYTES;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = stem, .src = audio, .cap = bytes);
     }
     if (!edit_name_free(skeleton, stem, 1u, name))
@@ -34,7 +34,7 @@ int reddo2d_edit_event_made(const Reddo2dEditCfg *args)
     }
     mmgr_line_put(args->out, "event ");
     statement_name_put(args->out, name);
-    if (audio != NULL)
+    if (audio != EMBED_NULL)
     {
         mmgr_line_put(args->out, " audio ");
         statement_name_put(args->out, audio);

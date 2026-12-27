@@ -119,7 +119,7 @@ static unsigned long long zip_written(const ArchiveEntry *entries, unsigned int 
         const unsigned long long body =
             entry->deflated
                 ? EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = (const unsigned char *)entry->data,
-                             .size = data_size, .out = s_packed, .capacity = sizeof(s_packed))
+                             .size = data_size, .out = s_packed, .capacity = EMBED_SIZEOF(s_packed))
                 : data_size;
         const unsigned long long offset = at;
         head_written(s_zip, &at, entry, body, offset, 0);
@@ -221,8 +221,8 @@ static void bytes_written(const char *name, const void *bytes, unsigned long lon
 static int folder_listing(const char *path)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea line = {s_list_result, sizeof(s_list_result), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea line = {s_list_result, EMBED_SIZEOF(s_list_result), 0ULL};
     const int list_entries = EMBED_CALL(cli_archive_err_msg_root.list, CliArchiveErrMsgRootCfg, .root = s_dir,
                                         .path = path, .found = &s_children, .err_msg = &err_msg);
     for (unsigned int at = 0u; list_entries && (at < s_children.count); at += 1u)
@@ -254,7 +254,7 @@ static void archive_read_held(const CliArchiveEachCfg *args)
     ArchiveRead *const read = args->context;
     read->calls += 1u;
     char bytes[4096];
-    const int fits = (args->size + 1ULL) <= sizeof(bytes);
+    const int fits = (args->size + 1ULL) <= EMBED_SIZEOF(bytes);
     const int got = fits && g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                                 .cell = args->cell, .offset = 0ULL, .dst = bytes, .bytes = args->size + 1ULL});
     read->matched = got && (CLI_UNITY_LENGTH(read->required) == args->size) &&
@@ -266,7 +266,7 @@ static void archive_read_held(const CliArchiveEachCfg *args)
 static void assert_file_reads(const char *path, const char *required)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     ArchiveRead read = {required, 0u, 0, 0};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_archive_err_msg.each, CliArchiveErrMsgCfg, .root = s_dir, .path = path,
                                         .each = archive_read_held, .context = &read, .err_msg = &err_msg),
@@ -279,7 +279,7 @@ static void assert_file_reads(const char *path, const char *required)
 // `text` saved as the file `path` of s_dir: 1, or 0 with why in s_error
 static int text_saved(const char *path, const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int saved =
         EMBED_CALL(cli_archive_size_data.write, CliArchiveSizeDataCfg, .root = s_dir, .path = path,
                    .data = (const unsigned char *)text, .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg);
@@ -337,22 +337,22 @@ static void gzipped_written(void)
     const unsigned long long tar = tar_written(s_entries, 2u);
     bytes_written("src.tgz", s_back,
                   EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = s_tar, .size = tar, .out = s_back,
-                             .capacity = sizeof(s_back)));
+                             .capacity = EMBED_SIZEOF(s_back)));
     bytes_written("big.log.gz", s_back,
                   EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = (const unsigned char *)"line\n",
-                             .size = 5ULL, .out = s_back, .capacity = sizeof(s_back)));
+                             .size = 5ULL, .out = s_back, .capacity = EMBED_SIZEOF(s_back)));
 }
 
 // what Python wrote out, its lines joined by `|`, into `out`, which has capacity for `capacity` bytes: 1, or 0 where it
 // did not run whole
 static int python_run_result(const char *code, char *out, unsigned long long capacity)
 {
-    const char *const words[5] = {s_python, "-c", code, s_dir, NULL};
+    const char *const words[5] = {s_python, "-c", code, s_dir, EMBED_NULL};
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
-    const int whole = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                                 .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+    const int whole = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL,
+                                 .settings = EMBED_NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                       (run_result->code == 0LL);
     VerbaLinea line = {out, capacity, 0ULL};
     for (unsigned long long at = 0ULL; whole && (at < run_result->out_size); at += 1ULL)
@@ -383,7 +383,7 @@ static void python_archives_created(void)
     char out[1024];
     cli_unity_folder("archive_python", s_dir);
     EMBED_CALL(runner_name.python, RunnerNameCfg, .path = s_python);
-    if (!python_run_result(s_make, out, sizeof(out)))
+    if (!python_run_result(s_make, out, EMBED_SIZEOF(out)))
     {
         TEST_IGNORE_MESSAGE("no Python to write the archives with");
     }
@@ -612,7 +612,7 @@ static void pages_written(void)
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_CODE_PAGES", pages));
     const unsigned long long packed =
         EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = (const unsigned char *)s_charmap,
-                   .size = sizeof(s_charmap) - 1ULL, .out = s_packed, .capacity = sizeof(s_packed));
+                   .size = EMBED_SIZEOF(s_charmap) - 1ULL, .out = s_packed, .capacity = EMBED_SIZEOF(s_packed));
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, packed);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = pages, .relative = "TESTMAP.gz", .joined = path);
@@ -622,7 +622,7 @@ static void pages_written(void)
     // is and U+30FB past it. Then no glyphs and one lead byte range. The lead byte 0x82 leads to the 256 words after
     // the offsets, where 0xA0 gives U+3042
     static unsigned short s_nls[13u + 1u + 256u + 1u + 1u + 256u + 256u];
-    memor.set(&(MemoriaCfg){.dst = s_nls, .val = 0, .bytes = sizeof(s_nls)});
+    memor.set(&(MemoriaCfg){.dst = s_nls, .val = 0, .bytes = EMBED_SIZEOF(s_nls)});
     s_nls[0] = 13u;
     s_nls[1] = 999u;
     s_nls[2] = 2u;
@@ -637,7 +637,7 @@ static void pages_written(void)
     s_nls[14u + 256u + 2u + 256u + 0xa0u] = 0x3042u;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = pages, .relative = "C_999.NLS", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                                .bytes = s_nls, .size = sizeof(s_nls)));
+                                .bytes = s_nls, .size = EMBED_SIZEOF(s_nls)));
     cli_unity_folder("archive_names", s_dir);
     bytes_written("names.zip", s_zip, zip_written(s_page_entries, 2u));
 }
@@ -645,7 +645,7 @@ static void pages_written(void)
 // the zip names.zip set to read its names in the page `word`: 1, or 0 with why in s_error
 static int names_set(const char *word)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int set = cli_archive_names_set(
         &(CliArchiveNamesCfg){.root = s_dir, .path = "names.zip", .word = word, .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
@@ -679,7 +679,7 @@ void test_no_page_gives_the_zip_its_own_reading_back(void)
 {
     pages_written();
     TEST_ASSERT_TRUE_MESSAGE(names_set("testmap"), s_error);
-    TEST_ASSERT_TRUE_MESSAGE(names_set(NULL), s_error);
+    TEST_ASSERT_TRUE_MESSAGE(names_set(EMBED_NULL), s_error);
     TEST_ASSERT_TRUE(folder_listing("names.zip"));
     TEST_ASSERT_EQUAL_STRING("\xC3\x85\xC3\xB3\xC2\xBB.txt 0 0|\xC3\xA9\xC3\xA1.txt 0 0", s_list_result);
 }
@@ -694,7 +694,7 @@ void test_a_page_the_system_does_not_have_is_refused(void)
 void test_a_file_an_archive_does_not_contain_does_not_read(void)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     ArchiveRead read = {"", 0u, 0, 0};
     split_tree_written();
     TEST_ASSERT_FALSE(EMBED_CALL(cli_archive_err_msg.each, CliArchiveErrMsgCfg, .root = s_dir,

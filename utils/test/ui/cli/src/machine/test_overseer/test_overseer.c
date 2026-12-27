@@ -62,7 +62,7 @@ void test_each_event_gives_its_state(void)
                                             CLI_OVERSEER_ENDED,      CLI_OVERSEER_FAILED,   CLI_OVERSEER_LINK_LOST};
     static const unsigned int s_states[] = {CLI_OVERSEER_STARTING, CLI_OVERSEER_STOPPING, CLI_OVERSEER_STOPPING,
                                             CLI_OVERSEER_ERROR,    CLI_OVERSEER_CRITICAL, CLI_OVERSEER_CRITICAL};
-    for (unsigned int at = 0u; at < (sizeof(s_events) / sizeof(s_events[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_events) / EMBED_SIZEOF(s_events[0])); at += 1u)
     {
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "remote", .role = CLI_OVERSEER_REMOTE,
                    .event = s_events[at]);
@@ -94,7 +94,7 @@ void test_stopped_removes_the_record(void)
 void test_the_records_list_by_name_and_by_type(void)
 {
     static const char *const s_names[] = {"pyright", "clangd", "rust-analyzer", "gopls", "bash"};
-    for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_names) / EMBED_SIZEOF(s_names[0])); at += 1u)
     {
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = s_names[at], .role = CLI_OVERSEER_SERVER,
                    .event = CLI_OVERSEER_READY);
@@ -156,7 +156,7 @@ void test_a_process_past_its_memory_is_ended_and_its_record_shows_the_error(void
                .event = CLI_OVERSEER_SPAWNED, .pid = (unsigned long long)process_own());
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "greedy", .event = CLI_OVERSEER_READY);
     EMBED_CALL(cli_overseer.limits, CliOverseerCfg, .name = "greedy", .memory_bytes = 1ULL, .end = overseer_fake_end,
-               .context = NULL);
+               .context = EMBED_NULL);
     (void)EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = clock_milliseconds());
     TEST_ASSERT_EQUAL_UINT(1u, s_ended);
     TEST_ASSERT_EQUAL_UINT(CLI_OVERSEER_ERROR, overseer_state_of("greedy", CLI_OVERSEER_PLUGIN));
@@ -167,7 +167,7 @@ void test_a_process_within_its_limits_is_not_ended_and_reads_its_working_set(voi
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "modest", .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_SPAWNED, .pid = (unsigned long long)process_own());
     EMBED_CALL(cli_overseer.limits, CliOverseerCfg, .name = "modest", .memory_bytes = 1ULL << 40u,
-               .end = overseer_fake_end, .context = NULL);
+               .end = overseer_fake_end, .context = EMBED_NULL);
     (void)EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = clock_milliseconds());
     TEST_ASSERT_EQUAL_UINT(0u, s_ended);
     CliOverseerSeen seen[1];
@@ -181,7 +181,7 @@ void test_an_ask_past_its_time_is_ended(void)
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "slow", .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_SPAWNED, .pid = (unsigned long long)process_own());
     EMBED_CALL(cli_overseer.limits, CliOverseerCfg, .name = "slow", .ask_ms = 50ULL, .end = overseer_fake_end,
-               .context = NULL);
+               .context = EMBED_NULL);
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "slow", .event = CLI_OVERSEER_ASKED);
     (void)EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = clock_milliseconds() + 1000ULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_ended);

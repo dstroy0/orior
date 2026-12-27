@@ -98,7 +98,8 @@ unsigned int cli_git_text_append(const CliGitTextCfg *args);
 // nothing
 void cli_git_text_end(const CliGitTextCfg *args);
 // the text at a place. Where the texts are in the work cell, the return points there. Else the call copies the text
-// into `dst`, `capacity` bytes with its end. The return is the empty text where the list has none or `dst` is NULL
+// into `dst`, `capacity` bytes with its end. The return is the empty text where the list has none or `dst` is
+// EMBED_NULL
 const char *cli_git_text_get(const CliGitTextAtCfg *args);
 // the cells of the texts released, and the list then holds none
 void cli_git_text_release(const CliGitTextCfg *args);
@@ -313,7 +314,7 @@ int cli_changes_reading(const CliGitChangesCfg *args);
 int cli_changes_step(const CliGitChangesCfg *args);
 // the changes of the tree at `root` read again, for every repository of it, with how far the branch is from the remote
 // that it follows. The next commit takes each file, unless the reader left it out before. The call reads none where
-// `root` is NULL
+// `root` is EMBED_NULL
 void cli_changes_read(const CliGitChangesCfg *args);
 // how many rows the changes have, with the rows that are open under the files
 unsigned int cli_changes_rows(const CliGitChangesCfg *args);
@@ -363,8 +364,8 @@ int cli_changes_acted(const CliGitChangesCfg *args);
 // return is 1, or 0 where there is none
 int cli_changes_acted_file(const CliGitChangesCfg *args);
 // the refusal of git to the last commit, pull, push or roll back, or why there was nothing to commit. The call copies
-// it with its end into `text_out` where that is not NULL, sized for CLI_CHANGES_REFUSAL_MAX. The return is its bytes,
-// 0 where git took the last
+// it with its end into `text_out` where that is not EMBED_NULL, sized for CLI_CHANGES_REFUSAL_MAX. The return is its
+// bytes, 0 where git took the last
 unsigned long long cli_changes_refusal(const CliGitChangesCfg *args);
 // how many commits the branch has that the remote it follows does not, into `ahead`, and the other way, into `behind`.
 // They are as the last read found them. The return is 1, or 0 where it follows no remote

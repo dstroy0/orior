@@ -51,14 +51,14 @@ void tearDown(void)
 {
     g_platform_guard->buf_release(s_work->json.node, mmgr_owner_of_buf(platform_pool_series(), s_work->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->manifest.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_work->manifest.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->manifest),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->output, g_plugins_owner);
     g_platform_guard->buf_release(s_work, g_plugins_owner);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 void test_comments_and_strings_are_not_code(void)
@@ -88,7 +88,7 @@ void test_comments_and_strings_are_not_code(void)
 void test_flags_find_their_words(void)
 {
     flags_found();
-    VerbaLinea line = {s_words, sizeof(s_words), 0ULL};
+    VerbaLinea line = {s_words, EMBED_SIZEOF(s_words), 0ULL};
     for (unsigned int at = 0u; at < s_work->finding_count; at += 1u)
     {
         const char *const message = s_work->finding_text + s_work->findings[at].message;
@@ -96,7 +96,7 @@ void test_flags_find_their_words(void)
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
         // the colon lies in the message, at or past its start
         mmgr_line_put_n(&line, message,
-                        (colon != NULL) ? (unsigned long long)(colon - message) : CLI_UNITY_LENGTH(message));
+                        (colon != EMBED_NULL) ? (unsigned long long)(colon - message) : CLI_UNITY_LENGTH(message));
     }
     CLI_TEST_ASSERT_TEXT("Float|UInt64|native_decide|#eval", s_words, line.at);
 }
@@ -115,7 +115,7 @@ void test_theorems_alloc_their_namespaces(void)
     code_read("namespace A\ntheorem one : True := trivial\nnamespace B\nlemma two : True := trivial\nend "
               "B\nsection\ntheorem three : True := trivial\nend\nend A\ntheorem four : True := trivial");
     cli_validate_theorems_in(s_work);
-    VerbaLinea line = {s_words, sizeof(s_words), 0ULL};
+    VerbaLinea line = {s_words, EMBED_SIZEOF(s_words), 0ULL};
     for (unsigned int at = 0u; at < s_work->theorem_count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");

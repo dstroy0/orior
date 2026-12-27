@@ -113,7 +113,7 @@ EMBED_INLINE int cli_probe_zero(const FilesReadCtx *args)
 {
     const unsigned char *bytes = args->bytes;
     const unsigned long long look = (args->size < CLI_PROBE_BYTES) ? args->size : CLI_PROBE_BYTES;
-    return (look != 0ULL) && (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) != NULL);
+    return (look != 0ULL) && (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) != EMBED_NULL);
 }
 
 // that the call could not read a file, reported
@@ -126,7 +126,7 @@ EMBED_INLINE void cli_unread(const FilesReadCtx *args)
                                            .count = 1u});
 }
 
-// the file at `file` inside the tree mapped whole, its full path into `path`: its bytes, or NULL with why given
+// the file at `file` inside the tree mapped whole, its full path into `path`: its bytes, or EMBED_NULL with why given
 EMBED_INLINE const unsigned char *cli_map(const FilesReadCtx *args)
 {
     const char *root = args->root;
@@ -136,11 +136,11 @@ EMBED_INLINE const unsigned char *cli_map(const FilesReadCtx *args)
     if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = args->file, .joined = path,
                     .err_msg = err_msg))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = size, .owner = g_editor_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = err_msg);
     }
@@ -148,8 +148,8 @@ EMBED_INLINE const unsigned char *cli_map(const FilesReadCtx *args)
 }
 
 // `count` bytes of the file `file` of `root` from `from`, stored in a cell, with the file's whole size into `whole`.
-// The bytes, `got` of them, or NULL with why given. The call never stores whole a file larger than the window pages. It
-// reads its shape off its first bytes, and a slice off the bytes about it, each at its offset
+// The bytes, `got` of them, or EMBED_NULL with why given. The call never stores whole a file larger than the window
+// pages. It reads its shape off its first bytes, and a slice off the bytes about it, each at its offset
 EMBED_INLINE const unsigned char *cli_piece(const FilesReadCtx *args)
 {
     const char *root = args->root;
@@ -160,18 +160,18 @@ EMBED_INLINE const unsigned char *cli_piece(const FilesReadCtx *args)
     if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = args->file, .joined = path,
                     .err_msg = err_msg))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = args->whole))
     {
         EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = err_msg);
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long capacity = (from < *args->whole) ? *args->whole - from : 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = path,
                                                   .from = from, .count_u64 = (count < capacity) ? count : capacity,
                                                   .size_pointer = args->got, .owner = g_editor_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = err_msg);
     }
@@ -204,8 +204,8 @@ static void files_bytes_stored(const EachBytesSizeCfg *args)
 static void files_archived_stored(const CliArchiveEachCfg *args)
 {
     char *const bytes = g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_editor_owner);
-    if ((bytes == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                               .cell = args->cell, .offset = 0ULL, .dst = bytes, .bytes = args->size + 1ULL}))
+    if ((bytes == EMBED_NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                                     .cell = args->cell, .offset = 0ULL, .dst = bytes, .bytes = args->size + 1ULL}))
     {
         g_platform_guard->buf_release(bytes, g_editor_owner);
         return;
@@ -268,7 +268,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
             const unsigned char *const first =
                 EMBED_CALL(cli_piece, FilesReadCtx, .root = args->root, .file = args->file, .path = path, .from = 0ULL,
                            .count = CLI_DISPLAYED_BYTES, .got = &got, .whole = &size, .err_msg = args->err_msg);
-            if (first == NULL)
+            if (first == EMBED_NULL)
             {
                 return CLI_FILES_OPEN_REFUSED;
             }
@@ -281,7 +281,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
                 return CLI_FILES_OPEN_NOT_TEXT;
             }
             return EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = args->key, .path = path, .shared = 1,
-                              .out = NULL, .err_msg = args->err_msg)
+                              .out = EMBED_NULL, .err_msg = args->err_msg)
                        ? CLI_FILES_OPEN_PAGED
                        : CLI_FILES_OPEN_REFUSED;
         }
@@ -300,7 +300,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
     {
         const unsigned char *const bytes = EMBED_CALL(cli_map, FilesReadCtx, .root = args->root, .file = args->file,
                                                       .path = path, .size_pointer = &size, .err_msg = args->err_msg);
-        if (bytes == NULL)
+        if (bytes == EMBED_NULL)
         {
             return CLI_FILES_OPEN_REFUSED;
         }

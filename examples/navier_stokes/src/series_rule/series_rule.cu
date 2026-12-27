@@ -15,7 +15,7 @@ static int s_series_rule_unmet;
 void series_rule_polynomial_released(SeriesRulePolynomial *polynomial)
 {
     platform_cell_released(polynomial->term, platform_place_g_program_owner);
-    polynomial->term = NULL;
+    polynomial->term = EMBED_NULL;
     polynomial->count = 0u;
     polynomial->room = 0u;
 }
@@ -24,13 +24,12 @@ void series_rule_polynomial_released(SeriesRulePolynomial *polynomial)
 static void series_rule_polynomial_taken(SeriesRulePolynomial *polynomial, unsigned int room)
 {
     polynomial->count = 0u;
-    polynomial->term = (room != 0u)
-                           ? (SeriesRuleTerm *)platform_cell_taken((unsigned long long)room * sizeof(SeriesRuleTerm),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY)
-                           : NULL;
-    s_series_rule_unmet |= ((room != 0u) && (polynomial->term == NULL)) ? 1 : 0;
-    polynomial->room = (polynomial->term != NULL) ? room : 0u;
+    polynomial->term =
+        (room != 0u) ? (SeriesRuleTerm *)platform_cell_taken((unsigned long long)room * EMBED_SIZEOF(SeriesRuleTerm),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                     : EMBED_NULL;
+    s_series_rule_unmet |= ((room != 0u) && (polynomial->term == EMBED_NULL)) ? 1 : 0;
+    polynomial->room = (polynomial->term != EMBED_NULL) ? room : 0u;
 }
 
 // the term of `power` and `value` put at the end of `polynomial`, which has room for it
@@ -67,13 +66,13 @@ static void series_rule_polynomial_settled(SeriesRulePolynomial *made, SeriesRul
 {
     if (made->count > 1u)
     {
-        SeriesRuleTerm *const room = (SeriesRuleTerm *)platform_cell_taken(
-            (unsigned long long)made->count * sizeof(SeriesRuleTerm), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        s_series_rule_unmet |= (room == NULL) ? 1 : 0;
-        if (room != NULL)
+        SeriesRuleTerm *const room =
+            (SeriesRuleTerm *)platform_cell_taken((unsigned long long)made->count * EMBED_SIZEOF(SeriesRuleTerm),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        s_series_rule_unmet |= (room == EMBED_NULL) ? 1 : 0;
+        if (room != EMBED_NULL)
         {
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = made->term, .bytes = sizeof(SeriesRuleTerm),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = made->term, .bytes = EMBED_SIZEOF(SeriesRuleTerm),
                              .scratch = room, .count = made->count, .order = series_rule_term_order);
         }
         platform_cell_released(room, platform_place_g_program_owner);
@@ -294,7 +293,7 @@ void series_rule_released(SeriesRule *rule)
         series_rule_polynomial_released(&rule->part[at].factor.numerator);
     }
     platform_cell_released(rule->part, platform_place_g_program_owner);
-    rule->part = NULL;
+    rule->part = EMBED_NULL;
     rule->count = 0u;
     rule->room = 0u;
 }
@@ -303,12 +302,12 @@ void series_rule_released(SeriesRule *rule)
 static void series_rule_taken(SeriesRule *rule, unsigned int room)
 {
     rule->count = 0u;
-    rule->part = (room != 0u) ? (SeriesRulePart *)platform_cell_cleared(room, sizeof(SeriesRulePart),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY)
-                              : NULL;
-    s_series_rule_unmet |= ((room != 0u) && (rule->part == NULL)) ? 1 : 0;
-    rule->room = (rule->part != NULL) ? room : 0u;
+    rule->part = (room != 0u)
+                     ? (SeriesRulePart *)platform_cell_cleared(room, EMBED_SIZEOF(SeriesRulePart),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                     : EMBED_NULL;
+    s_series_rule_unmet |= ((room != 0u) && (rule->part == EMBED_NULL)) ? 1 : 0;
+    rule->room = (rule->part != EMBED_NULL) ? room : 0u;
 }
 
 static int series_rule_key_order(const SeriesRuleKey *left, const SeriesRuleKey *right)
@@ -391,13 +390,13 @@ static void series_rule_settled(SeriesRule *made, SeriesRule *out)
 {
     if (made->count > 1u)
     {
-        SeriesRulePart *const room = (SeriesRulePart *)platform_cell_taken(
-            (unsigned long long)made->count * sizeof(SeriesRulePart), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        s_series_rule_unmet |= (room == NULL) ? 1 : 0;
-        if (room != NULL)
+        SeriesRulePart *const room =
+            (SeriesRulePart *)platform_cell_taken((unsigned long long)made->count * EMBED_SIZEOF(SeriesRulePart),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        s_series_rule_unmet |= (room == EMBED_NULL) ? 1 : 0;
+        if (room != EMBED_NULL)
         {
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = made->part, .bytes = sizeof(SeriesRulePart),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = made->part, .bytes = EMBED_SIZEOF(SeriesRulePart),
                              .scratch = room, .count = made->count, .order = series_rule_part_order);
         }
         platform_cell_released(room, platform_place_g_program_owner);
@@ -608,7 +607,8 @@ void series_rule_product(const SeriesRule *left, const SeriesRule *right, Series
             series_rule_polynomial_difference(&moved_k, &alone_i, &at_rest);
             series_rule_substitute(&second->factor.numerator, SERIES_RULE_K, &at_rest, &at_second);
             series_rule_polynomial_product(&at_first, &at_second, &both);
-            const SeriesRuleKey key = {1, {one.field, 0, one.slope}, {other.field, one.shift + other.shift, other.slope}};
+            const SeriesRuleKey key = {
+                1, {one.field, 0, one.slope}, {other.field, one.shift + other.shift, other.slope}};
             series_rule_part_pushed(&made, key, &both, first->factor.power + second->factor.power, 1);
         }
     }

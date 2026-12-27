@@ -14,20 +14,20 @@ void query_words_add(const QueryLoopsWordsWordsCfg *args)
         args->words_words_pointer->word_text[args->words_words_pointer->count] = args->word_text;
         args->words_words_pointer->count += 1u;
     }
-    args->words_words_pointer->word_text[args->words_words_pointer->count] = NULL;
+    args->words_words_pointer->word_text[args->words_words_pointer->count] = EMBED_NULL;
 }
 
 void query_words_text(const QueryLoopsWordsWordsTextCfg *args)
 {
     static char (*s_texts)[QUERY_WORD_TEXT_MAX];
     static unsigned int s_next;
-    if (s_texts == NULL)
+    if (s_texts == EMBED_NULL)
     {
         // The process takes the texts once and keeps them to its end: the persistent tier
         s_texts = g_platform_guard->persistent_buf_alloc((unsigned long long)QUERY_WORD_TEXTS * QUERY_WORD_TEXT_MAX,
                                                          g_query_owner);
     }
-    if (s_texts == NULL)
+    if (s_texts == EMBED_NULL)
     {
         return;
     }
@@ -57,7 +57,7 @@ EMBED_INLINE void query_join(const LearnFilesCtx *args)
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->stem);
-    if (args->extension != NULL)
+    if (args->extension != EMBED_NULL)
     {
         mmgr_line_ch(&line, '.');
         mmgr_line_put(&line, args->extension);
@@ -76,11 +76,11 @@ void query_files_get(const QueryLoopsRootCfg *args)
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_TABLE, .stem = args->part,
                .extension = "faulted.txt", .path = args->files->faulted);
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_NVIDIA, .stem = "elf64_nvidia.tsv",
-               .extension = NULL, .path = args->files->layout);
+               .extension = EMBED_NULL, .path = args->files->layout);
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_NVIDIA, .stem = "mnemonic_nvidia.tsv",
-               .extension = NULL, .path = args->files->mnemonics);
+               .extension = EMBED_NULL, .path = args->files->mnemonics);
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_NVIDIA, .stem = "sass_nvidia.tsv",
-               .extension = NULL, .path = args->files->fields);
+               .extension = EMBED_NULL, .path = args->files->fields);
 }
 
 void query_transport_words(const QueryLoopsWordsWordsTransportCfg *args)
@@ -155,17 +155,17 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
     static char s_cuobjdump[QUERY_PATH_MAX_LEN];
     if (!EMBED_CALL(context->programs->program, QueryEachRolePathCapacityErrMsgCfg,
                     .context = context->programs->context, .role = QUERY_ROLE_NVCC, .path = s_nvcc,
-                    .capacity = sizeof(s_nvcc), .err_msg = err_msg) ||
+                    .capacity = EMBED_SIZEOF(s_nvcc), .err_msg = err_msg) ||
         !EMBED_CALL(context->programs->program, QueryEachRolePathCapacityErrMsgCfg,
                     .context = context->programs->context, .role = QUERY_ROLE_CUOBJDUMP, .path = s_cuobjdump,
-                    .capacity = sizeof(s_cuobjdump), .err_msg = err_msg))
+                    .capacity = EMBED_SIZEOF(s_cuobjdump), .err_msg = err_msg))
     {
         return 0;
     }
     char cubin[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_join, LearnFilesCtx, .root = context->root, .folder = QUERY_LEARN_WORK, .stem = "base_nvcc.cubin",
-               .extension = NULL, .path = cubin);
-    const char *const compile[8] = {s_nvcc, "-cubin", "-arch=sm_86", "-O3", "-o", cubin, args->base, NULL};
+               .extension = EMBED_NULL, .path = cubin);
+    const char *const compile[8] = {s_nvcc, "-cubin", "-arch=sm_86", "-O3", "-o", cubin, args->base, EMBED_NULL};
     long long code = -1LL;
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = args->run, .name = "nvcc.txt", .words = compile, .code = &code,
@@ -178,7 +178,7 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
     {
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = platform_file_mapped(cubin, &size);
-        if (bytes != NULL)
+        if (bytes != EMBED_NULL)
         {
             const int appended = EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,
                                             .writer = &args->run->writer, .name = "base_nvcc.cubin", .bytes = bytes,
@@ -189,7 +189,7 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
                 return 0;
             }
         }
-        const char *const listing[4] = {s_cuobjdump, "-sass", cubin, NULL};
+        const char *const listing[4] = {s_cuobjdump, "-sass", cubin, EMBED_NULL};
         long long listing_code = -1LL;
         if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                         .context = context, .run = args->run, .name = "base_nvcc.sass", .words = listing,
@@ -205,7 +205,7 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->base + name_end) : name;
     char line[QUERY_LINE_MAX_LEN];
-    VerbaLinea print_line = {line, sizeof(line), 0ULL};
+    VerbaLinea print_line = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&print_line,
                   list_entries ? "  the vendor's compiler read " : "  the vendor's compiler did not read ");
     mmgr_line_put(&print_line, name);
@@ -222,7 +222,7 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
 int query_nvdisasm(const QueryLoopsErrMsgCfg *args)
 {
     char why[QUERY_LINE_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(args->context_read->programs->program, QueryEachRolePathCapacityErrMsgCfg,
                     .context = args->context_read->programs->context, .role = QUERY_ROLE_NVDISASM, .path = args->path,
                     .capacity = QUERY_PATH_MAX_LEN, .err_msg = &ignored))

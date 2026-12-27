@@ -48,7 +48,7 @@ static const Tool cli_view_tools[] = {
     {"git", "git", "tool.git", "", TOOL_FOOTER, 0, 1},
     {"runs", "runs", "tool.runs", "", TOOL_FOOTER, 0, 1},
 };
-static const unsigned int cli_view_tools_count = sizeof(cli_view_tools) / sizeof(cli_view_tools[0]);
+static const unsigned int cli_view_tools_count = EMBED_SIZEOF(cli_view_tools) / EMBED_SIZEOF(cli_view_tools[0]);
 
 // a command of this module run as cli_view_commands_command runs one. 1 where `name` is one of them
 int cli_view_layout_command(const CliViewCommandsCfg *args);

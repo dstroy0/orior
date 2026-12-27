@@ -34,14 +34,14 @@ static int compression_context_room(CompressionCells *cells, unsigned long long 
         // The cells last past this call until compression_cells_release. No call below the caller holds that life:
         // the persistent tier
         cells->offsets =
-            (unsigned long long *)platform_cell_taken((embed_word)(chunks + 1ULL) * sizeof(unsigned long long),
+            (unsigned long long *)platform_cell_taken((embed_word)(chunks + 1ULL) * EMBED_SIZEOF(unsigned long long),
                                                       COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
         cells->offsets_room = (cells->offsets != 0) ? (chunks + 1ULL) : 0ULL;
     }
     if ((limbs + 1ULL) > cells->stream_room)
     {
         platform_cell_released(cells->stream, COMPRESSION_CONTEXT_PLACE);
-        cells->stream = (unsigned int *)platform_cell_taken((embed_word)(limbs + 1ULL) * sizeof(unsigned int),
+        cells->stream = (unsigned int *)platform_cell_taken((embed_word)(limbs + 1ULL) * EMBED_SIZEOF(unsigned int),
                                                             COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
         cells->stream_room = (cells->stream != 0) ? (limbs + 1ULL) : 0ULL;
     }
@@ -155,13 +155,13 @@ typedef struct
 static int compression_plan_made(CompressionPlan *plan, const unsigned long long plane[4], unsigned int planes,
                                  unsigned int floors, int tier, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = plan, .bytes = sizeof(*plan), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plan->plane, .src = plane, .bytes = sizeof(plan->plane));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = plan, .bytes = EMBED_SIZEOF(*plan), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plan->plane, .src = plane, .bytes = EMBED_SIZEOF(plan->plane));
     plan->plane_lanes = compression_context_lanes(plane);
     plan->planes = planes;
     plan->band_count = kcr_context_bands(plane, floors, 0, 0u);
-    plan->bands =
-        (KcrBand *)platform_cell_taken((embed_word)plan->band_count * sizeof(KcrBand), COMPRESSION_CONTEXT_PLACE, tier);
+    plan->bands = (KcrBand *)platform_cell_taken((embed_word)plan->band_count * EMBED_SIZEOF(KcrBand),
+                                                 COMPRESSION_CONTEXT_PLACE, tier);
     if (!COMPRESSION_CHECK(plan->bands != 0, &plan->bands, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -187,17 +187,17 @@ static int compression_plan_made(CompressionPlan *plan, const unsigned long long
         plan->strips_most =
             (plan->level_count[level] > plan->strips_most) ? plan->level_count[level] : plan->strips_most;
     }
-    plan->strips = (KcrStrip *)platform_cell_taken((embed_word)(plan->strip_count + 1u) * sizeof(KcrStrip),
+    plan->strips = (KcrStrip *)platform_cell_taken((embed_word)(plan->strip_count + 1u) * EMBED_SIZEOF(KcrStrip),
                                                    COMPRESSION_CONTEXT_PLACE, tier);
     plan->segment_count = planes * (1u + plan->strip_count);
     plan->segments = (CompressionSegment *)platform_cell_taken(
-        (embed_word)plan->segment_count * sizeof(CompressionSegment), COMPRESSION_CONTEXT_PLACE, tier);
+        (embed_word)plan->segment_count * EMBED_SIZEOF(CompressionSegment), COMPRESSION_CONTEXT_PLACE, tier);
     if (!COMPRESSION_CHECK((plan->strips != 0) && (plan->segments != 0), &plan->segments, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = plan->segments,
-               .bytes = (embed_word)plan->segment_count * sizeof(CompressionSegment), .val = 0);
+               .bytes = (embed_word)plan->segment_count * EMBED_SIZEOF(CompressionSegment), .val = 0);
     for (unsigned int level = 1u; level <= plan->cut; level += 1u)
     {
         unsigned long long steps = 0ULL;
@@ -468,18 +468,18 @@ static int compression_ring_one(CompressionRing *ring, embed_u32 ticket, embed_a
 {
     embed_word stamp = 0u;
     (void)ticket_order_pushed(&ring->ring, ticket, &stamp);
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_word found = 0u;
     const embed_bool landed = EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &ring->turnstiles,
                                          address, &ring->ring, stamp, &popped, &found);
     // Explicit cast reads the job of the place as the job that the grantor pushed
     const CompressionJob *const job = (const CompressionJob *)popped;
-    const int end = landed && (job != NULL) && (job->run == 0);
-    if (landed && (job != NULL) && (job->run != 0))
+    const int end = landed && (job != EMBED_NULL) && (job->run == 0);
+    if (landed && (job != EMBED_NULL) && (job->run != 0))
     {
         job->run(job->batch, job->item);
     }
-    else if (!landed || (job == NULL))
+    else if (!landed || (job == EMBED_NULL))
     {
         (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &ring->refused, 1u);
     }
@@ -574,7 +574,7 @@ static void compression_ring_drained(CompressionRing *ring, embed_u32 first)
 // system refused leaves the jobs to the others and the grantor
 static void compression_ring_begun(CompressionRing *ring, unsigned int threads)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ring, .bytes = sizeof(*ring), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ring, .bytes = EMBED_SIZEOF(*ring), .val = 0);
     EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &ring->ring, ring->places, COMPRESSION_RING_SHIFT);
     ring->epoch = ticket_order_epoch();
     const unsigned int asked = (threads < COMPRESSION_WORKERS_MAX) ? threads : COMPRESSION_WORKERS_MAX;
@@ -827,7 +827,7 @@ static unsigned long long compression_processors(void)
     char named[PLATFORM_ENVIRONMENT_BYTES];
     const char *end = 0;
     const unsigned long long asked =
-        ((platform_environment("TESSERA_RUN_PROCESSORS", named, sizeof(named)) != 0ULL) && (named[0] >= '1') &&
+        ((platform_environment("TESSERA_RUN_PROCESSORS", named, EMBED_SIZEOF(named)) != 0ULL) && (named[0] >= '1') &&
          (named[0] <= '9'))
             ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10)
             : 0ULL;
@@ -862,7 +862,7 @@ typedef struct
 // the bytes of the lists of `count` strips: three lists of words, then the list of the overflows
 static unsigned long long compression_lists_bytes(unsigned long long count)
 {
-    return (3ULL * count * sizeof(unsigned long long)) + (count * sizeof(int));
+    return (3ULL * count * EMBED_SIZEOF(unsigned long long)) + (count * EMBED_SIZEOF(int));
 }
 
 // The four lists of `count` strips at the start of `words`, a cell of compression_lists_bytes(count) bytes at least
@@ -993,13 +993,13 @@ static int compression_plan_run(CompressionBatch *batch, unsigned int threads, C
 {
     // the ring's turnstiles take lines of 64 bytes, and a cell starts on a boundary of 16
     unsigned char *const cell = (unsigned char *)platform_cell_taken(
-        sizeof(CompressionRing) + 64ULL, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+        EMBED_SIZEOF(CompressionRing) + 64ULL, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
     if (!COMPRESSION_CHECK(cell != 0, &cell, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
     // Explicit cast takes the first boundary of 64 bytes in the cell as the ring
-    CompressionRing *const ring = (CompressionRing *)(void *)(cell + ((64u - ((uintptr_t)cell & 63u)) & 63u));
+    CompressionRing *const ring = (CompressionRing *)(void *)(cell + ((64u - ((embed_address)cell & 63u)) & 63u));
     compression_ring_begun(ring, threads);
     batch->parts = 1u;
     while (((batch->parts * 2u) <= (ring->workers + 1u)) && (batch->parts < COMPRESSION_MERGE_PARTS))
@@ -1036,18 +1036,18 @@ typedef struct
 
 static int compression_work_taken(CompressionWork *work, const CompressionPlan *plan, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .bytes = sizeof(*work), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .bytes = EMBED_SIZEOF(*work), .val = 0);
     const unsigned long long most = (unsigned long long)plan->strips_most + 1ULL;
     const unsigned long long values = most * KCR_STRIP_COLUMNS;
     // the 8-byte parts first
-    const unsigned long long room_bytes = (most * (sizeof(KcrRange) + sizeof(KcrStripModel))) +
-                                          (values * (sizeof(unsigned long long) + sizeof(KcrContexts))) +
-                                          (2ULL * KCR_CELLS * sizeof(unsigned int)) +
-                                          ((unsigned long long)COMPRESSION_MERGE_ROOM * sizeof(unsigned int)) +
-                                          (most * (COMPRESSION_ROW_DECISIONS + 1ULL) * sizeof(unsigned int));
-    work->models = (KcrModel *)platform_cell_taken((embed_word)plan->planes * sizeof(KcrModel),
+    const unsigned long long room_bytes = (most * (EMBED_SIZEOF(KcrRange) + EMBED_SIZEOF(KcrStripModel))) +
+                                          (values * (EMBED_SIZEOF(unsigned long long) + EMBED_SIZEOF(KcrContexts))) +
+                                          (2ULL * KCR_CELLS * EMBED_SIZEOF(unsigned int)) +
+                                          ((unsigned long long)COMPRESSION_MERGE_ROOM * EMBED_SIZEOF(unsigned int)) +
+                                          (most * (COMPRESSION_ROW_DECISIONS + 1ULL) * EMBED_SIZEOF(unsigned int));
+    work->models = (KcrModel *)platform_cell_taken((embed_word)plan->planes * EMBED_SIZEOF(KcrModel),
                                                    COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
-    work->apms = (work->models != 0) ? (KcrApm *)platform_cell_taken((embed_word)plan->planes * sizeof(KcrApm),
+    work->apms = (work->models != 0) ? (KcrApm *)platform_cell_taken((embed_word)plan->planes * EMBED_SIZEOF(KcrApm),
                                                                      COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY)
                                      : 0;
     work->room = (work->apms != 0) ? (unsigned char *)platform_cell_taken(
@@ -1061,19 +1061,20 @@ static int compression_work_taken(CompressionWork *work, const CompressionPlan *
     unsigned char *at = work->room;
     // Explicit casts take the parts of the room, each at a multiple of its own alignment
     floor->ranges = (KcrRange *)at;
-    at += most * sizeof(KcrRange);
+    at += most * EMBED_SIZEOF(KcrRange);
     floor->at = (unsigned long long *)at;
-    at += values * sizeof(unsigned long long);
+    at += values * EMBED_SIZEOF(unsigned long long);
     floor->own = (KcrStripModel *)at;
-    at += most * sizeof(KcrStripModel);
+    at += most * EMBED_SIZEOF(KcrStripModel);
     floor->contexts = (KcrContexts *)at;
-    at += values * sizeof(KcrContexts);
+    at += values * EMBED_SIZEOF(KcrContexts);
     floor->zeros = (unsigned int *)at;
     floor->ones = floor->zeros + KCR_CELLS;
     floor->touched = floor->ones + KCR_CELLS;
     floor->decided = floor->touched + COMPRESSION_MERGE_ROOM;
     floor->decided_count = floor->decided + (most * COMPRESSION_ROW_DECISIONS);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = floor->zeros, .bytes = 2ULL * KCR_CELLS * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = floor->zeros, .bytes = 2ULL * KCR_CELLS * EMBED_SIZEOF(unsigned int),
+               .val = 0);
     return 1;
 }
 
@@ -1260,8 +1261,8 @@ typedef struct
 #define COMPRESSION_LINE_ROUNDED(bytes_) (((bytes_) + 63ULL) & ~63ULL)
 
 // The state of `blocks` blocks of `role`, each `most` bytes at most, in one cell of the temporary tier. The call counts
-// among the calls that run (compression_threads_begun) until its release. The caller fills the table. NULL with the
-// error set
+// among the calls that run (compression_threads_begun) until its release. The caller fills the table. EMBED_NULL with
+// the error set
 static CompressionBlocksState *compression_blocks_taken(unsigned int role, unsigned long long blocks,
                                                         unsigned long long most, EngineError *error)
 {
@@ -1270,9 +1271,9 @@ static CompressionBlocksState *compression_blocks_taken(unsigned int role, unsig
     // Explicit cast: the jobs are at most COMPRESSION_BYTES_WORKS on this side, an unsigned int
     const unsigned int jobs = (blocks < works) ? (unsigned int)blocks : works;
     const unsigned long long work_bytes = kcr_bytes_work_bytes(most);
-    const unsigned long long ring_bytes = COMPRESSION_LINE_ROUNDED(sizeof(CompressionRing));
-    const unsigned long long state_bytes = COMPRESSION_LINE_ROUNDED(sizeof(CompressionBlocksState));
-    const unsigned long long table_bytes = COMPRESSION_LINE_ROUNDED(blocks * sizeof(CompressionBlock));
+    const unsigned long long ring_bytes = COMPRESSION_LINE_ROUNDED(EMBED_SIZEOF(CompressionRing));
+    const unsigned long long state_bytes = COMPRESSION_LINE_ROUNDED(EMBED_SIZEOF(CompressionBlocksState));
+    const unsigned long long table_bytes = COMPRESSION_LINE_ROUNDED(blocks * EMBED_SIZEOF(CompressionBlock));
     unsigned char *const cell = (unsigned char *)platform_cell_taken(
         (embed_word)(64ULL + ring_bytes + state_bytes + table_bytes + (jobs * work_bytes)), COMPRESSION_CONTEXT_PLACE,
         PLATFORM_TIER_TEMPORARY);
@@ -1282,9 +1283,9 @@ static CompressionBlocksState *compression_blocks_taken(unsigned int role, unsig
         return 0;
     }
     // Explicit casts take the first boundary of 64 bytes in the cell as the ring, and each part after it as its array
-    unsigned char *const lined = cell + ((64u - ((uintptr_t)cell & 63u)) & 63u);
+    unsigned char *const lined = cell + ((64u - ((embed_address)cell & 63u)) & 63u);
     CompressionBlocksState *const state = (CompressionBlocksState *)(void *)(lined + ring_bytes);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .bytes = sizeof(*state), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .bytes = EMBED_SIZEOF(*state), .val = 0);
     state->ring = (CompressionRing *)(void *)lined;
     state->cell = cell;
     state->run.role = role;
@@ -1611,7 +1612,7 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
     if (ok != 0)
     {
         compression_stream_taken(request->stream, length, bytes);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->coefficients, .bytes = (embed_word)lanes * sizeof(int),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->coefficients, .bytes = (embed_word)lanes * EMBED_SIZEOF(int),
                    .val = 0);
         // each segment's bytes from the lengths at the head; the last takes the bytes that remain
         unsigned long long at = 0ULL;
@@ -1680,11 +1681,11 @@ static CompressionPendingState *compression_pending_made(const CompressionPlan *
                                                          const CompressionFloorsSlots *slots, unsigned int role,
                                                          EngineError *error)
 {
-    const unsigned long long head = COMPRESSION_PENDING_ROUND(sizeof(CompressionPendingState));
+    const unsigned long long head = COMPRESSION_PENDING_ROUND(EMBED_SIZEOF(CompressionPendingState));
     const unsigned long long record_bytes = COMPRESSION_PENDING_ROUND(slots->slot_bytes);
     const unsigned long long list_words = (compression_lists_bytes(plan->strip_count) + 7ULL) / 8ULL;
     const unsigned long long bytes =
-        head + ((unsigned long long)plan->planes * (record_bytes + (list_words * sizeof(unsigned long long))));
+        head + ((unsigned long long)plan->planes * (record_bytes + (list_words * EMBED_SIZEOF(unsigned long long))));
     // Explicit cast reads the new cell as the state at its start
     CompressionPendingState *const state = (CompressionPendingState *)platform_cell_taken(
         (embed_word)bytes, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
@@ -1891,8 +1892,8 @@ long compression_context_encode_ended(const CompressionContextEncodeRequest *req
     // A floor past its room: the code again from the values in the slots, as compression_context_encode codes them
     const CompressionPlan *const plan = &state->plan;
     const unsigned long long lanes = (unsigned long long)plan->planes * plan->plane_lanes;
-    int *const values =
-        (int *)platform_cell_taken((embed_word)lanes * sizeof(int), COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *const values = (int *)platform_cell_taken((embed_word)lanes * EMBED_SIZEOF(int), COMPRESSION_CONTEXT_PLACE,
+                                                   PLATFORM_TIER_TEMPORARY);
     int ok = COMPRESSION_CHECK(values != 0, &values, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int plane = 0u; ok && (plane < plan->planes); plane += 1u)
     {
@@ -1959,7 +1960,7 @@ long compression_context_decode_begun(const CompressionContextDecodeRequest *req
     if (ok != 0)
     {
         compression_stream_taken(request->stream, length, bytes);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->coefficients, .bytes = (embed_word)lanes * sizeof(int),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->coefficients, .bytes = (embed_word)lanes * EMBED_SIZEOF(int),
                    .val = 0);
         // each segment's bytes from the lengths at the head; the last takes the bytes that remain
         unsigned long long at = 0ULL;

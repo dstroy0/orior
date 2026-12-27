@@ -30,8 +30,8 @@ const char *gui_tab_name(const GuiTabsCfg *args)
     // the tab's path copied into the tabs' own buffer, its name inside it, which the caller reads before the next tab
     static char s_tab_path[PATH_MAX_LEN];
     const char *const name = view_name_at(&(ViewAtCfg){.at = args->at, .path_out = s_tab_path});
-    *args->length = (name != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = name, .cap = PATH_MAX_LEN}) : 0ULL;
-    return (name != NULL) ? name : "";
+    *args->length = (name != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = name, .cap = PATH_MAX_LEN}) : 0ULL;
+    return (name != EMBED_NULL) ? name : "";
 }
 
 typedef struct
@@ -109,7 +109,7 @@ EMBED_INLINE void tabs_tint_draw(const TabsCtx *args)
 EMBED_INLINE const char *tabs_close_text(const TabsCtx *args)
 {
     const int closing = view_closing(&(ViewAtCfg){.at = args->tab});
-    *args->length = closing ? (sizeof(s_close_waiting) - 1u) : (sizeof(s_close) - 1u);
+    *args->length = closing ? (EMBED_SIZEOF(s_close_waiting) - 1u) : (EMBED_SIZEOF(s_close) - 1u);
     return closing ? s_close_waiting : s_close;
 }
 
@@ -482,10 +482,10 @@ int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args)
     const unsigned int count = editor_view_count();
     for (unsigned int each = 0u; each < count; each += 1u)
     {
-        if ((args->grouped != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                                                  .rect = EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg,
-                                                                     .frame = args->frame, .at = each),
-                                                  .x = args->x, .y = args->y))
+        if ((args->grouped != EMBED_NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                                        .rect = EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg,
+                                                                           .frame = args->frame, .at = each),
+                                                        .x = args->x, .y = args->y))
         {
             *at = each;
             *closing = 0;
@@ -518,7 +518,7 @@ EMBED_INLINE unsigned int tabs_beads_draw(const TabsCtx *args)
     const WindowFrame *const frame = drawn->frame;
     const int scale = frame->scale;
     const unsigned int tools = (args->count < GUI_TABS_BEADS) ? args->count : GUI_TABS_BEADS;
-    if ((drawn->buttons == NULL) || (tools == 0u))
+    if ((drawn->buttons == EMBED_NULL) || (tools == 0u))
     {
         return 0u;
     }
@@ -626,7 +626,7 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
     if (drawn->frame->tabs_down)
     {
         char counted[16];
-        VerbaLinea count_line = {counted, sizeof(counted), 0ULL};
+        VerbaLinea count_line = {counted, EMBED_SIZEOF(counted), 0ULL};
         mmgr_line_decimal(&count_line, EMBED_CALL(tabs_column_count, TabsCtx, .tab = args->tab), 1u);
         const unsigned long long count_length = mmgr_line_finish(&count_line);
         const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,

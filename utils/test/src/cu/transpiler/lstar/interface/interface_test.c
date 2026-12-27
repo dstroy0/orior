@@ -80,19 +80,19 @@ static int interface_test_probe(InterfaceTest *test, const char *name, const cha
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, test->folder);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, ".out");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const InterfaceProbe probe = {command, test->piped ? NULL : path, limit};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = sizeof(*answer), .val = 0);
+    const InterfaceProbe probe = {command, test->piped ? EMBED_NULL : path, limit};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = EMBED_SIZEOF(*answer), .val = 0);
     answer->output = output;
     answer->output_capacity = capacity;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const long result = interface_probe_run(&probe, answer, &error);
     if (result != 0L)
     {
@@ -140,16 +140,16 @@ static int interface_test_probe(InterfaceTest *test, const char *name, const cha
 static void interface_test_fault(InterfaceTest *test, const char *question, unsigned long long windows_code,
                                  int posix_signal, InterfaceFault fault)
 {
-    const char *const command[] = {test->probe, question, NULL};
+    const char *const command[] = {test->probe, question, EMBED_NULL};
     InterfaceAnswer answer;
     char output[INTERFACE_TEST_CAPACITY];
     char what[256];
     const int result =
-        interface_test_probe(test, question, command, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+        interface_test_probe(test, question, command, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
 #if INTERFACE_TEST_WINDOWS
     (void)posix_signal;
     {
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, question);
         mmgr_line_put(&buffer_line, " faults with 0x");
         mmgr_line_hex(&buffer_line, windows_code, 1u);
@@ -164,7 +164,7 @@ static void interface_test_fault(InterfaceTest *test, const char *question, unsi
 #else
     (void)windows_code;
     {
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, question);
         mmgr_line_put(&buffer_line, " is ended by signal ");
         mmgr_line_decimal_signed(&buffer_line, posix_signal);
@@ -183,14 +183,14 @@ static void interface_test_fault(InterfaceTest *test, const char *question, unsi
 // a question the part answers where another faults: the probe exits 0, having printed exactly `printed`
 static void interface_test_answered(InterfaceTest *test, const char *question, const char *printed)
 {
-    const char *const command[] = {test->probe, question, NULL};
+    const char *const command[] = {test->probe, question, EMBED_NULL};
     InterfaceAnswer answer;
     char output[INTERFACE_TEST_CAPACITY];
     char what[256];
     const int result =
-        interface_test_probe(test, question, command, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+        interface_test_probe(test, question, command, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
     {
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, question);
         mmgr_line_put(&buffer_line, " is answered, not faulted: the quotient ");
         mmgr_line_put_max(&buffer_line, printed,
@@ -209,12 +209,12 @@ static void interface_test_answered(InterfaceTest *test, const char *question, c
 // the interface retries from a fresh process, and the answer is the plain exit
 static void interface_test_fresh(InterfaceTest *test, const char *after)
 {
-    const char *const command[] = {test->probe, "exit", "0", NULL};
+    const char *const command[] = {test->probe, "exit", "0", EMBED_NULL};
     InterfaceAnswer answer;
     char what[256];
-    const int result = interface_test_probe(test, "fresh", command, INTERFACE_TEST_LIMIT, &answer, NULL, 0ULL);
+    const int result = interface_test_probe(test, "fresh", command, INTERFACE_TEST_LIMIT, &answer, EMBED_NULL, 0ULL);
     {
-        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
         mmgr_line_put(&buffer_line, "a fresh probe after ");
         mmgr_line_put(&buffer_line, after);
         mmgr_line_put(&buffer_line, " exits 0");
@@ -240,23 +240,25 @@ int program_main(int count, char **arguments)
     InterfaceAnswer answer;
     char output[INTERFACE_TEST_CAPACITY];
 
-    const char *const exit_zero[] = {test.probe, "exit", "0", NULL};
+    const char *const exit_zero[] = {test.probe, "exit", "0", EMBED_NULL};
     int result =
-        interface_test_probe(&test, "exit_0", exit_zero, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+        interface_test_probe(&test, "exit_0", exit_zero, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
     interface_test_check(&test,
                          result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
                              (answer.fault == INTERFACE_FAULT_NONE) && (answer.output_bytes == 0ULL),
                          "exit 0 exits 0 with no output");
 
-    const char *const exit_three[] = {test.probe, "exit", "3", NULL};
-    result = interface_test_probe(&test, "exit_3", exit_three, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+    const char *const exit_three[] = {test.probe, "exit", "3", EMBED_NULL};
+    result =
+        interface_test_probe(&test, "exit_3", exit_three, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
     interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 3ULL),
                          "exit 3 exits 3");
 
     // the output and the errors land in one file, in the order written
-    const char *const write_words[] = {test.probe, "write", "a word with spaces", NULL};
+    const char *const write_words[] = {test.probe, "write", "a word with spaces", EMBED_NULL};
     const char written[] = "out: a word with spaces\nerr: a word with spaces\n";
-    result = interface_test_probe(&test, "write", write_words, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+    result =
+        interface_test_probe(&test, "write", write_words, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
     const embed_word written_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = written, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // on Windows the C runtime writes a line's end as two bytes
@@ -268,15 +270,15 @@ int program_main(int count, char **arguments)
                                     .ci = EMBED_FALSE) == output) &&
                         (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "err: a word with spaces", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                    .ci = EMBED_FALSE) != NULL);
+                                    .ci = EMBED_FALSE) != EMBED_NULL);
     interface_test_check(
         &test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) && length_ok && text_ok,
         "write gives its output then its errors, one word with spaces preserved whole");
 
     // a capacity smaller than the output retains what fits and counts it all
     char small[8];
-    result =
-        interface_test_probe(&test, "write_small", write_words, INTERFACE_TEST_LIMIT, &answer, small, sizeof(small));
+    result = interface_test_probe(&test, "write_small", write_words, INTERFACE_TEST_LIMIT, &answer, small,
+                                  EMBED_SIZEOF(small));
     interface_test_check(&test,
                          result &&
                              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = small, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -309,8 +311,9 @@ int program_main(int count, char **arguments)
                          INTERFACE_FAULT_ABORT);
     interface_test_fresh(&test, "an abort");
 
-    const char *const hang[] = {test.probe, "hang", NULL};
-    result = interface_test_probe(&test, "hang", hang, INTERFACE_TEST_HANG_LIMIT, &answer, output, sizeof(output));
+    const char *const hang[] = {test.probe, "hang", EMBED_NULL};
+    result =
+        interface_test_probe(&test, "hang", hang, INTERFACE_TEST_HANG_LIMIT, &answer, output, EMBED_SIZEOF(output));
     interface_test_check(&test,
                          result && (answer.ending == INTERFACE_ENDING_OUT_OF_TIME) &&
                              (answer.microseconds >= INTERFACE_TEST_HANG_LIMIT) &&
@@ -318,16 +321,16 @@ int program_main(int count, char **arguments)
                          "a probe that hangs is ended once its 0.5 s limit runs out, and reaped within 5 s of it");
     interface_test_fresh(&test, "a probe ended for its time");
 
-    const char *const absent[] = {"interface_probe_no_such_program", NULL};
-    result = interface_test_probe(&test, "absent", absent, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+    const char *const absent[] = {"interface_probe_no_such_program", EMBED_NULL};
+    result = interface_test_probe(&test, "absent", absent, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
     interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_NOT_STARTED),
                          "a program that is not there is not started");
 
     // the same questions with the output coming back through a pipe and no file made: stored and counted as a file's
     // is, and read as it is written; a probe that writes more than a pipe buffers is never blocked by it
     test.piped = 1;
-    result =
-        interface_test_probe(&test, "write_piped", write_words, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+    result = interface_test_probe(&test, "write_piped", write_words, INTERFACE_TEST_LIMIT, &answer, output,
+                                  EMBED_SIZEOF(output));
     const int piped_length_ok =
         (answer.output_bytes == written_length) || (INTERFACE_TEST_WINDOWS && (answer.output_bytes == written_windows));
     const int piped_text_ok = (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output,
@@ -335,7 +338,7 @@ int program_main(int count, char **arguments)
                                           .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == output) &&
                               (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output,
                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "err: a word with spaces",
-                                          .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL);
+                                          .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL);
     interface_test_check(
         &test,
         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) && piped_length_ok &&
@@ -343,7 +346,7 @@ int program_main(int count, char **arguments)
         "through a pipe, write gives its output then its errors, one word with spaces preserved whole");
 
     result = interface_test_probe(&test, "write_small_piped", write_words, INTERFACE_TEST_LIMIT, &answer, small,
-                                  sizeof(small));
+                                  EMBED_SIZEOF(small));
     interface_test_check(&test,
                          result &&
                              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = small, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -353,20 +356,21 @@ int program_main(int count, char **arguments)
 
     char flood_bytes[32];
     {
-        VerbaLinea buffer_line = mmgr_line_over(flood_bytes, sizeof(flood_bytes));
+        VerbaLinea buffer_line = mmgr_line_over(flood_bytes, EMBED_SIZEOF(flood_bytes));
         mmgr_line_decimal(&buffer_line, INTERFACE_TEST_FLOOD, 1u);
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *const flood[] = {test.probe, "flood", flood_bytes, NULL};
-    result = interface_test_probe(&test, "flood_piped", flood, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+    const char *const flood[] = {test.probe, "flood", flood_bytes, EMBED_NULL};
+    result =
+        interface_test_probe(&test, "flood_piped", flood, INTERFACE_TEST_LIMIT, &answer, output, EMBED_SIZEOF(output));
     interface_test_check(
         &test,
         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
             (answer.output_bytes == INTERFACE_TEST_FLOOD) && (output[0] == 'x'),
         "through a pipe, 1 MiB of output, more than a pipe buffers, is read whole and the probe exits 0");
 
-    result =
-        interface_test_probe(&test, "hang_piped", hang, INTERFACE_TEST_HANG_LIMIT, &answer, output, sizeof(output));
+    result = interface_test_probe(&test, "hang_piped", hang, INTERFACE_TEST_HANG_LIMIT, &answer, output,
+                                  EMBED_SIZEOF(output));
     interface_test_check(
         &test,
         result && (answer.ending == INTERFACE_ENDING_OUT_OF_TIME) &&
@@ -374,7 +378,8 @@ int program_main(int count, char **arguments)
             (answer.microseconds < (INTERFACE_TEST_HANG_LIMIT + INTERFACE_TEST_HANG_SLACK)),
         "through a pipe, a probe that hangs is ended once its limit runs out, and reaped within 5 s of it");
 
-    result = interface_test_probe(&test, "absent_piped", absent, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
+    result = interface_test_probe(&test, "absent_piped", absent, INTERFACE_TEST_LIMIT, &answer, output,
+                                  EMBED_SIZEOF(output));
     interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_NOT_STARTED),
                          "through a pipe, a program that is not there is not started");
 

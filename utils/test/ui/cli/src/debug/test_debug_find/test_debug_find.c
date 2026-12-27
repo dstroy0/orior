@@ -52,13 +52,13 @@ static SystemFacts s_facts;
 static int listed(const char *list, const char *word)
 {
     char between[NAME_MAX_LEN];
-    VerbaLinea line = {between, sizeof(between), 0ULL};
+    VerbaLinea line = {between, EMBED_SIZEOF(between), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
     return cellul.find(&(CatenaFinitaCfg){.src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) !=
-           NULL;
+           EMBED_NULL;
 }
 
 // the test's manifest read into `json_out`, as the tree reads its own: its array of toolchains
@@ -68,13 +68,13 @@ static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
+        (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
                                 .nodes_max = tokens_max + 1u + args->nodes_more,
                                 .text_max = size + 1ULL + args->text_more, .owner = g_toolchains_owner));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
@@ -154,8 +154,8 @@ static char *ran_text(const char *text, unsigned long long *size)
 // a run as the test gives it, its words kept
 static int run_given(const WordsCtx *args)
 {
-    VerbaLinea words = {s_words, sizeof(s_words), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea words = {s_words, EMBED_SIZEOF(s_words), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_ch(&words, ' ');
         mmgr_line_put(&words, args->words[at]);
@@ -215,7 +215,7 @@ static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
 // the spec that a search copies, and what a call says of why it failed
 static Json s_spec;
 static char s_why[2048];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 // the folder of a case's files
 static char s_dir[PATH_MAX_LEN];
 
@@ -348,7 +348,7 @@ void test_a_toolchain_whose_name_or_id_passes_its_place_gives_way_to_the_next(vo
     static char s_ids[NAME_MAX_LEN * 2u];
     memor.set(&(MemoriaCfg){.dst = s_wide, .val = 'w', .bytes = NAME_MAX_LEN});
     static const char s_debugger[] = "\"debugger\": {\"languages\": [\"c\"], \"systems\": [], \"program\": \"gdb\"}}";
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&text, "{\"tools\": [{\"id\": \"long\", \"name\": \"");
     mmgr_line_put(&text, s_wide);
     mmgr_line_put(&text, "\", ");
@@ -361,7 +361,7 @@ void test_a_toolchain_whose_name_or_id_passes_its_place_gives_way_to_the_next(vo
     mmgr_line_put(&text, s_debugger);
     mmgr_line_put(&text, "]}");
     (void)mmgr_line_finish(&text);
-    VerbaLinea ids = {s_ids, sizeof(s_ids), 0ULL};
+    VerbaLinea ids = {s_ids, EMBED_SIZEOF(s_ids), 0ULL};
     mmgr_line_put(&ids, " long ");
     mmgr_line_put(&ids, s_wide);
     mmgr_line_put(&ids, " gcc ");
@@ -497,7 +497,7 @@ void test_a_build_by_the_files_extension_runs_its_words_into_build_debug(void)
     s_found = " gcc ";
     TEST_ASSERT_TRUE(built("c", "src/main.c", program, &made));
     TEST_ASSERT_TRUE(made);
-    VerbaLinea line = {required, sizeof(required), 0ULL};
+    VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
     mmgr_line_put(&line, " /t/gcc/gcc -g src/main.c -o ");
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "/build/debug/main");
@@ -599,7 +599,7 @@ void test_a_build_in_a_tree_whose_build_folder_cannot_be_made_says_so(void)
     int made = 1;
     s_found = " gcc ";
     cli_unity_file(s_dir, "file", "x");
-    VerbaLinea line = {root, sizeof(root), 0ULL};
+    VerbaLinea line = {root, EMBED_SIZEOF(root), 0ULL};
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "/file");
     (void)mmgr_line_finish(&line);
@@ -645,7 +645,7 @@ void test_a_failed_build_reports_its_errors_then_its_output_trimmed(void)
     s_errors = " \n\terror: x\n";
     s_output = "note: y \r\n";
     TEST_ASSERT_FALSE(built("c", "main.c", program, &made));
-    VerbaLinea line = {required, sizeof(required), 0ULL};
+    VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
     mmgr_line_put(&line, command_line_message("debug-find.build-debugging-failed"));
     mmgr_line_put(&line, "error: x\nnote: y");
     (void)mmgr_line_finish(&line);

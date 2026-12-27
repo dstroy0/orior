@@ -14,7 +14,7 @@ _Static_assert(ED25519_PUBLIC_BYTES <= KSA_KEY_MAX, "an Ed25519 public key fits 
 _Static_assert(ED25519_SIGNATURE_BYTES <= KSA_SIGNATURE_MAX, "an Ed25519 signature fits a ksa signature");
 
 // the bytes a scheme signs: KSA_CONTEXT, then the seal's trailer
-#define KSA_MESSAGE_BYTES ((sizeof(KSA_CONTEXT) - 1u) + KSG_TRAILER_BYTES)
+#define KSA_MESSAGE_BYTES ((EMBED_SIZEOF(KSA_CONTEXT) - 1u) + KSG_TRAILER_BYTES)
 
 static void ksa_ed25519_public_of(const unsigned char *secret, unsigned char *key)
 {
@@ -45,13 +45,13 @@ static const KsaScheme s_schemes[] = {
      ksa_ed25519_verify},
 };
 
-#define KSA_SCHEMES (sizeof(s_schemes) / sizeof(s_schemes[0]))
+#define KSA_SCHEMES (EMBED_SIZEOF(s_schemes) / EMBED_SIZEOF(s_schemes[0]))
 
 // the message a scheme signs for the seal whose trailer is `trailer`, into `message`
 static void ksa_message(const unsigned char *trailer, unsigned char *message)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = KSA_CONTEXT, .bytes = sizeof(KSA_CONTEXT) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + (sizeof(KSA_CONTEXT) - 1u), .src = trailer,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = KSA_CONTEXT, .bytes = EMBED_SIZEOF(KSA_CONTEXT) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + (EMBED_SIZEOF(KSA_CONTEXT) - 1u), .src = trailer,
                .bytes = KSG_TRAILER_BYTES);
 }
 
@@ -65,7 +65,7 @@ const KsaScheme *ksa_scheme_named(const char *name)
             return &s_schemes[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const KsaScheme *ksa_scheme_tagged(const char *tag)
@@ -77,7 +77,7 @@ const KsaScheme *ksa_scheme_tagged(const char *tag)
             return &s_schemes[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const char *ksa_scheme_names(void)
@@ -88,7 +88,7 @@ const char *ksa_scheme_names(void)
     {
         const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_schemes[at].name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        if ((used + length + 2u) > sizeof(s_names))
+        if ((used + length + 2u) > EMBED_SIZEOF(s_names))
         {
             break;
         }
@@ -108,24 +108,24 @@ void ksa_approved(const KsaScheme *scheme, const unsigned char *secret, const un
                   KsaApproval *approval)
 {
     unsigned char message[KSA_MESSAGE_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = approval, .bytes = sizeof(*approval), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = approval, .bytes = EMBED_SIZEOF(*approval), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = approval->tag, .src = scheme->tag, .bytes = KSA_TAG_BYTES);
     approval->key_bytes = scheme->key_bytes;
     approval->signature_bytes = scheme->signature_bytes;
     scheme->public_of(secret, approval->key);
     ksa_message(trailer, message);
-    scheme->signed_with(secret, approval->key, message, sizeof(message), approval->signature);
+    scheme->signed_with(secret, approval->key, message, EMBED_SIZEOF(message), approval->signature);
 }
 
 int ksa_verify(const KsaApproval *approval, const unsigned char *trailer)
 {
     const KsaScheme *const scheme = ksa_scheme_tagged(approval->tag);
-    if ((scheme == NULL) || (approval->key_bytes != scheme->key_bytes) ||
+    if ((scheme == EMBED_NULL) || (approval->key_bytes != scheme->key_bytes) ||
         (approval->signature_bytes != scheme->signature_bytes))
     {
         return 0;
     }
     unsigned char message[KSA_MESSAGE_BYTES];
     ksa_message(trailer, message);
-    return scheme->verify(approval->key, message, sizeof(message), approval->signature);
+    return scheme->verify(approval->key, message, EMBED_SIZEOF(message), approval->signature);
 }

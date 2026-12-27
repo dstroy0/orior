@@ -46,12 +46,12 @@ static void silence_written(const char *relative)
     // the tenth sample is half of the most, and the mute of the check keeps it from the speakers
     s_wave[CHECK_WAVE_HEAD + 21u] = 0x40u;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, relative);
     (void)mmgr_line_finish(&line);
-    cli_check(platform_file_written(path, s_wave, sizeof(s_wave)), relative);
+    cli_check(platform_file_written(path, s_wave, EMBED_SIZEOF(s_wave)), relative);
 }
 
 // the sounds that the event `event` starts in the frame `frame`
@@ -112,7 +112,7 @@ int program_main(int argument_count, char **argument_values)
     unsigned int line = 0u;
     unsigned int step = 0u;
     const unsigned int read =
-        EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+        EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                    .sheet = &s_sheet, .owner = g_r2d_owner, .line_out = &line, .step_out = &step);
     cli_check(read == REDDO2D_READ, "the skeleton of the check reads");
     if (read == REDDO2D_READ)

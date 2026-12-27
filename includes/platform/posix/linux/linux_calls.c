@@ -73,7 +73,7 @@ int linux_answered_int(long answer)
 void linux_written(long answer, const void *at, embed_word bytes)
 {
 #if LINUX_MEMORY_SANITIZED
-    if (!linux_failed(answer) && (at != NULL))
+    if (!linux_failed(answer) && (at != EMBED_NULL))
     {
         __msan_unpoison(at, bytes);
     }
@@ -190,7 +190,7 @@ int kernel_pipe2(int ends[2], int flags)
 {
     // Explicit cast carries the address of the two ends as a word of the instruction
     const long answer = linux_call2(LINUX_CALL_PIPE2, (long)ends, (long)flags);
-    linux_written(answer, ends, 2u * sizeof(ends[0]));
+    linux_written(answer, ends, 2u * EMBED_SIZEOF(ends[0]));
     return linux_answered_int(answer);
 }
 
@@ -244,7 +244,7 @@ typedef struct
     embed_u32 dev_minor;
     embed_u64 rest[14];
 } LinuxFacts;
-EMBED_STATIC_ASSERT(sizeof(LinuxFacts) == 256u, "LinuxFacts must be the 256 bytes of struct statx");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(LinuxFacts) == 256u, "LinuxFacts must be the 256 bytes of struct statx");
 
 // the facts of the file at `path` in `folder`, with `flags` of statx, into `facts`: 0, or -1
 static int linux_facts_read(int folder, const char *path, int flags, KernelFacts *facts)
@@ -252,7 +252,7 @@ static int linux_facts_read(int folder, const char *path, int flags, KernelFacts
     LinuxFacts read;
     // the mask of the basic facts of statx
     const long answer = linux_call5(LINUX_CALL_STATX, (long)folder, (long)path, (long)flags, 0x7FFL, (long)&read);
-    linux_written(answer, &read, sizeof(read));
+    linux_written(answer, &read, EMBED_SIZEOF(read));
     if (linux_answered(answer) < 0L)
     {
         return -1;
@@ -411,7 +411,7 @@ char *kernel_getcwd(char *bytes, embed_word capacity)
     // Explicit cast takes the length of the path with its terminator, which linux_written reads only where the answer
     // is no error
     linux_written(answer, bytes, (embed_word)answer);
-    return (linux_answered(answer) < 0L) ? NULL : bytes;
+    return (linux_answered(answer) < 0L) ? EMBED_NULL : bytes;
 }
 
 int kernel_chdir(const char *path)
@@ -443,13 +443,13 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
     if (folder->at >= folder->held)
     {
         const long answer = linux_call3(LINUX_CALL_GETDENTS64, (long)folder->descriptor, (long)folder->bytes,
-                                        (long)sizeof(folder->bytes));
+                                        (long)EMBED_SIZEOF(folder->bytes));
         // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
         linux_written(answer, folder->bytes, (embed_word)answer);
         const long read = linux_answered(answer);
         if (read <= 0L)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         folder->at = 0u;
         // Explicit cast takes the count of the bytes read, which the size of the bytes bounds
@@ -458,11 +458,11 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
     // The call copies the head out of the bytes, which hold no type and keep no alignment of their own. Every entry
     // is at least as long as the head, with its name and the name's terminator
     LinuxEntryHead head;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = folder->bytes + folder->at, .bytes = sizeof(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = folder->bytes + folder->at, .bytes = EMBED_SIZEOF(head));
     const char *const name = (const char *)(folder->bytes + folder->at + 19u);
     folder->entry.d_type = head.kind;
     const embed_word length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof(folder->entry.d_name) - 1u);
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = EMBED_SIZEOF(folder->entry.d_name) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = name, .bytes = length);
     folder->entry.d_name[length] = '\0';
     folder->at += head.length;
@@ -513,7 +513,7 @@ int kernel_memfd_create(const char *name, unsigned int flags)
 int kernel_clock_gettime(int clock, KernelTime *now)
 {
     const long answer = linux_call2(LINUX_CALL_CLOCK_GETTIME, (long)clock, (long)now);
-    linux_written(answer, now, sizeof(*now));
+    linux_written(answer, now, EMBED_SIZEOF(*now));
     return linux_answered_int(answer);
 }
 

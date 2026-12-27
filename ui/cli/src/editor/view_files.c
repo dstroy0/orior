@@ -50,7 +50,7 @@ EMBED_INLINE unsigned long long view_files_place(const ViewFilesCtx *args)
         if (reading)
         {
             numbers[found] = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->path, .at = after,
-                                        .size = length, .end = NULL);
+                                        .size = length, .end = EMBED_NULL);
             found += 1u;
             length = after - 1ULL;
         }
@@ -69,9 +69,9 @@ EMBED_INLINE unsigned long long view_files_relative(const ViewFilesCtx *args)
     const char *const path = args->path;
     const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) != 0ULL;
     char full[PATH_MAX_LEN];
-    if (whole && (args->root != NULL) &&
+    if (whole && (args->root != EMBED_NULL) &&
         EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = path, .full = full,
-                   .capacity = sizeof(full)))
+                   .capacity = EMBED_SIZEOF(full)))
     {
         EMBED_CALL(path_root_internal.relative, PathRootCtx, .path = full, .root = args->root,
                    .relative_out = args->relative);
@@ -108,7 +108,7 @@ EMBED_INLINE int view_files_by_path(const ViewFilesCtx *args)
 EMBED_INLINE void view_files_uncolored(const ViewFilesCtx *args)
 {
     char text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "view-files.grammar-not-stored",
                                            .out = &line,
                                            .names = (const char *const[]){"id", "path"},
@@ -126,7 +126,7 @@ EMBED_INLINE void view_files_colored(const ViewFilesCtx *args)
     char id[NAME_MAX_LEN];
     char grammar[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int known =
         EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->path, .id_out = id);
     grammar[0] = '\0';
@@ -154,7 +154,7 @@ int view_file_reread(const ViewAtCfg *args)
     char key[NAME_MAX_LEN];
     char relative[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!editor_view_key(&(ViewAtCfg){.at = args->at, .key_out = key}) ||
         !view_path_at(&(ViewAtCfg){.at = args->at, .path_out = relative}))
     {
@@ -178,25 +178,25 @@ int view_file_open(const char *root, const char *path, unsigned int rows, unsign
 {
     // the path less the line and the column that it ends in, which put the cursor where the call gets no place
     char path_read[PATH_MAX_LEN];
-    VerbaLinea copied = {path_read, sizeof(path_read), 0ULL};
+    VerbaLinea copied = {path_read, EMBED_SIZEOF(path_read), 0ULL};
     mmgr_line_put(&copied, path);
     if (mmgr_line_finish(&copied) == 0ULL)
     {
         mmgr_line_put(err_msg, command_line_message("view-files.path-longer-than-path"));
         return -1;
     }
-    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = path_read, .cap = sizeof(path_read)});
+    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = path_read, .cap = EMBED_SIZEOF(path_read)});
     Position read = {0ULL, 0ULL};
     const unsigned long long before =
         EMBED_CALL(view_files_place, ViewFilesCtx, .path = path_read, .length = whole, .place = &read);
     path_read[before] = '\0';
-    const Position *const placed_at = (place != NULL) ? place : ((before != whole) ? &read : NULL);
+    const Position *const placed_at = (place != EMBED_NULL) ? place : ((before != whole) ? &read : EMBED_NULL);
     char relative[PATH_MAX_LEN];
     const unsigned long long length =
         EMBED_CALL(view_files_relative, ViewFilesCtx, .root = root, .path = path_read, .relative = relative);
     int at = EMBED_CALL(view_files_by_path, ViewFilesCtx, .path = relative, .length = length);
-    char key[PATH_MAX_LEN + sizeof(VIEW_KEY_HEAD)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(VIEW_KEY_HEAD)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, VIEW_KEY_HEAD);
     mmgr_line_put(&keyed, relative);
     if ((at < 0) && (mmgr_line_finish(&keyed) != 0ULL))
@@ -243,7 +243,7 @@ int view_file_open(const char *root, const char *path, unsigned int rows, unsign
     // the view is among the views
     view_show(&(ViewAtCfg){.at = (unsigned int)at});
     char opened_key[NAME_MAX_LEN];
-    if ((placed_at != NULL) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = opened_key}))
+    if ((placed_at != EMBED_NULL) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = opened_key}))
     {
         const ViewInput placed = {.type = VIEW_POSITION, .row = placed_at->line, .column = placed_at->col};
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = opened_key, .input = &placed, .err_msg = err_msg);
@@ -265,7 +265,7 @@ void view_file_close(const ViewAtCfg *args)
 void view_session_save(const ViewAtCfg *args)
 {
     char folder[PATH_MAX_LEN];
-    if ((args->root == NULL) || !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
+    if ((args->root == EMBED_NULL) || !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return;
     }
@@ -289,7 +289,7 @@ void view_session_save(const ViewAtCfg *args)
     }
     bytes += cellul.len(&(CatenaFinitaCfg){.src = displayed_path, .cap = PATH_MAX_LEN});
     char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_views_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -313,12 +313,12 @@ void view_session_save(const ViewAtCfg *args)
         mmgr_line_ch(&text, '\n');
     }
     (void)mmgr_line_finish(&text);
-    char key[PATH_MAX_LEN + sizeof(CLI_VIEW_SESSION_KEY)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(CLI_VIEW_SESSION_KEY)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, CLI_VIEW_SESSION_KEY);
     mmgr_line_put(&keyed, args->root);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (mmgr_line_finish(&keyed) != 0ULL)
     {
         (void)state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = cell, .err_msg = &err_msg});
@@ -328,18 +328,19 @@ void view_session_save(const ViewAtCfg *args)
 
 void view_session_restore(const char *root, const StateEntries *entries, unsigned int rows, unsigned int columns)
 {
-    char key[PATH_MAX_LEN + sizeof(CLI_VIEW_SESSION_KEY)];
-    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(CLI_VIEW_SESSION_KEY)];
+    VerbaLinea keyed = {key, EMBED_SIZEOF(key), 0ULL};
     mmgr_line_put(&keyed, CLI_VIEW_SESSION_KEY);
-    mmgr_line_put(&keyed, (root != NULL) ? root : "");
+    mmgr_line_put(&keyed, (root != EMBED_NULL) ? root : "");
     // the session's text read out of the entries' cell into a cell of this call
     const unsigned long long size = (mmgr_line_finish(&keyed) != 0ULL)
                                         ? state_entry_size(&(StateEntryCfg){.entries = entries, .key = key})
                                         : STATE_NONE;
     char *const session =
-        (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_editor_owner) : NULL;
-    if ((session == NULL) || (state_entry_value(&(StateEntryCfg){
-                                  .entries = entries, .key = key, .out = session, .capacity = size + 1ULL}) == NULL))
+        (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_editor_owner) : EMBED_NULL;
+    if ((session == EMBED_NULL) ||
+        (state_entry_value(&(StateEntryCfg){.entries = entries, .key = key, .out = session, .capacity = size + 1ULL}) ==
+         EMBED_NULL))
     {
         g_platform_guard->buf_release(session, g_editor_owner);
         return;
@@ -359,17 +360,17 @@ void view_session_restore(const char *root, const StateEntries *entries, unsigne
                                           .at = path_end + 1ULL, .size = end, .set = "\t")
                              : end;
         char path[PATH_MAX_LEN];
-        VerbaLinea line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put_n(&line, session + at, path_end - at);
         char group[VIEW_GROUP];
-        VerbaLinea grouped = {group, sizeof(group), 0ULL};
+        VerbaLinea grouped = {group, EMBED_SIZEOF(group), 0ULL};
         mmgr_line_put_n(&grouped, session + path_end + ((path_end < end) ? 1ULL : 0ULL),
                         (path_end < end) ? (group_end - path_end - 1ULL) : 0ULL);
         const int folded = (group_end + 1ULL < end) && (session[group_end + 1ULL] == '1');
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if ((path_end > at) && (mmgr_line_finish(&line) != 0ULL))
         {
-            const int opened = view_file_open(root, path, rows, columns, NULL, &err_msg);
+            const int opened = view_file_open(root, path, rows, columns, EMBED_NULL, &err_msg);
             // a group past its bound reads as none
             if ((opened >= 0) && (mmgr_line_finish(&grouped) != 0ULL))
             {
@@ -379,12 +380,12 @@ void view_session_restore(const char *root, const StateEntries *entries, unsigne
         at = end + 1ULL;
     }
     char displayed[PATH_MAX_LEN];
-    VerbaLinea line = {displayed, sizeof(displayed), 0ULL};
+    VerbaLinea line = {displayed, EMBED_SIZEOF(displayed), 0ULL};
     mmgr_line_put_n(&line, session, displayed_end);
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if ((displayed_end != 0ULL) && (mmgr_line_finish(&line) != 0ULL))
     {
-        (void)view_file_open(root, displayed, rows, columns, NULL, &err_msg);
+        (void)view_file_open(root, displayed, rows, columns, EMBED_NULL, &err_msg);
     }
     g_platform_guard->buf_release(session, g_editor_owner);
 }

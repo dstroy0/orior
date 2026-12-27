@@ -33,14 +33,14 @@ static void logged(char *log, unsigned long long cap, const char *word)
 
 static void called(const char *word)
 {
-    logged(s_calls, sizeof(s_calls), word);
+    logged(s_calls, EMBED_SIZEOF(s_calls), word);
 }
 
 // the number `kind` put after a space at the end of `log`
 static void kind_logged(char *log, unsigned long long cap, unsigned int kind)
 {
     char text[8];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_decimal(&line, kind, 1u);
     (void)mmgr_line_finish(&line);
     logged(log, cap, text);
@@ -55,8 +55,8 @@ static unsigned long long s_sent_size;
 static unsigned int link_sent_given(const CliRemoteCfg *args)
 {
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_VIEWS, args->channel);
-    kind_logged(s_sent_kinds, sizeof(s_sent_kinds), args->bytes[0]);
-    const unsigned long long kept = (args->size < sizeof(s_sent)) ? args->size : sizeof(s_sent);
+    kind_logged(s_sent_kinds, EMBED_SIZEOF(s_sent_kinds), args->bytes[0]);
+    const unsigned long long kept = (args->size < EMBED_SIZEOF(s_sent)) ? args->size : EMBED_SIZEOF(s_sent);
     memor.cpy(&(MemoriaCfg){.dst = s_sent, .src = args->bytes, .bytes = kept});
     s_sent_size = args->size;
     return s_send_answer;
@@ -74,10 +74,10 @@ static unsigned int mode_sent_given(unsigned int channel, const unsigned char *b
                                     VerbaLinea *err_msg)
 {
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_VIEWS, channel);
-    kind_logged(s_given_kinds, sizeof(s_given_kinds), bytes[0]);
+    kind_logged(s_given_kinds, EMBED_SIZEOF(s_given_kinds), bytes[0]);
     memor.cpy(&(MemoriaCfg){.dst = s_given, .src = bytes, .bytes = size});
     s_given_size = size;
-    if (s_mode_before != NULL)
+    if (s_mode_before != EMBED_NULL)
     {
         s_mode_before();
     }
@@ -94,7 +94,7 @@ static void (*s_at_wait)(void);
 
 static void wake_all_given(const WakeCtx *args)
 {
-    if (s_at_wake != NULL)
+    if (s_at_wake != EMBED_NULL)
     {
         s_at_wake();
     }
@@ -122,10 +122,11 @@ static int s_problem_reported;
 
 static void problems_given(const ServerDiagnosticsCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_problem_path, .src = args->path, .cap = sizeof(s_problem_path)});
-    s_problem_reported = (args->report != NULL);
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_problem_path, .src = args->path, .cap = EMBED_SIZEOF(s_problem_path)});
+    s_problem_reported = (args->report != EMBED_NULL);
     *args->taken = s_problems_keep;
-    if (s_problems_keep && (args->report != NULL))
+    if (s_problems_keep && (args->report != EMBED_NULL))
     {
         servers_report_release(&(ServersReportCfg){.report = args->report});
     }
@@ -135,7 +136,7 @@ static ServersSink problems_sink_given(const ServersProblemsCfg *args)
 {
     (void)args;
     ServersSink sink;
-    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = sizeof(sink)});
+    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = EMBED_SIZEOF(sink)});
     sink.diagnostics = problems_given;
     return sink;
 }
@@ -151,7 +152,7 @@ static int language_given(const PluginsLanguagesPathCfg *args)
 
 static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
-// The report that a server's open gives its sink, NULL for none. The language and the text that the server took
+// The report that a server's open gives its sink, EMBED_NULL for none. The language and the text that the server took
 static const CarcerMovableEntry *s_report;
 static char s_served_language[NAME_MAX_LEN];
 static char s_served_text[256];
@@ -160,7 +161,7 @@ static int servers_open_given(const ServersRootCfg *args)
 {
     called("open");
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_served_language, .src = args->language, .cap = sizeof(s_served_language)});
+        &(CatenaFinitaCfg){.dst = s_served_language, .src = args->language, .cap = EMBED_SIZEOF(s_served_language)});
     *args->served = 1;
     int taken = 0;
     args->sink->diagnostics(&(ServerDiagnosticsCfg){
@@ -213,12 +214,13 @@ static embed_word s_movable_refused;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
+    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? EMBED_NULL
                                                                       : pool_guard()->movable_buf_alloc(size, owner);
 }
 
@@ -254,7 +256,7 @@ static int s_tree_own;
 
 // what a call says of why it failed
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -312,22 +314,22 @@ static void far_given(void)
 static const CarcerMovableEntry *report_made(int path_last)
 {
     unsigned char bytes[512];
-    memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = sizeof(bytes)});
+    memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = EMBED_SIZEOF(bytes)});
     static const char path[] = "/far/a.c";
     const unsigned long long items_end = SERVER_REPORT_ITEM_AT(2u);
     const unsigned long long path_at = path_last ? (items_end + 6ULL) : items_end;
-    const unsigned long long messages_at = path_last ? items_end : (items_end + sizeof(path));
+    const unsigned long long messages_at = path_last ? items_end : (items_end + EMBED_SIZEOF(path));
     const ServerReportHead head = {2u, path_at};
-    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &head, .bytes = sizeof(head)});
+    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &head, .bytes = EMBED_SIZEOF(head)});
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         const ServerStoredDiagnostic item = {at, 0ULL, at, 1ULL, 1u, messages_at + (3ULL * at), 2ULL};
-        memor.cpy(&(MemoriaCfg){.dst = &bytes[SERVER_REPORT_ITEM_AT(at)], .src = &item, .bytes = sizeof(item)});
+        memor.cpy(&(MemoriaCfg){.dst = &bytes[SERVER_REPORT_ITEM_AT(at)], .src = &item, .bytes = EMBED_SIZEOF(item)});
         memor.cpy(
             &(MemoriaCfg){.dst = &bytes[messages_at + (3ULL * at)], .src = (at == 0u) ? "m0" : "m1", .bytes = 2u});
     }
-    memor.cpy(&(MemoriaCfg){.dst = &bytes[path_at], .src = path, .bytes = sizeof(path)});
-    const unsigned long long size = path_last ? (path_at + sizeof(path)) : (messages_at + 6ULL);
+    memor.cpy(&(MemoriaCfg){.dst = &bytes[path_at], .src = path, .bytes = EMBED_SIZEOF(path)});
+    const unsigned long long size = path_last ? (path_at + EMBED_SIZEOF(path)) : (messages_at + 6ULL);
     const CarcerMovableEntry *const report = pool_guard()->movable_buf_alloc(size, g_servers_owner);
     TEST_ASSERT_NOT_NULL(report);
     (void)pool_guard()->movable_buf_write(
@@ -350,14 +352,14 @@ static void remote_views_set_up(void)
     s_send_answer = CLI_REMOTE_QUEUED;
     s_sent_size = 0ULL;
     s_mode_answer = CLI_REMOTE_QUEUED;
-    s_mode_before = NULL;
+    s_mode_before = EMBED_NULL;
     s_given_size = 0ULL;
-    s_at_wake = NULL;
-    s_at_wait = NULL;
+    s_at_wake = EMBED_NULL;
+    s_at_wait = EMBED_NULL;
     s_problems_keep = 0;
     s_problem_path[0] = '\0';
     s_problem_reported = 0;
-    s_report = NULL;
+    s_report = EMBED_NULL;
     s_served_language[0] = '\0';
     s_served_text[0] = '\0';
     s_view_refused = 0;
@@ -391,7 +393,7 @@ static void remote_views_tear_down(void)
     {
         view_file_close(&(ViewAtCfg){.at = 0u});
     }
-    if (s_report != NULL)
+    if (s_report != EMBED_NULL)
     {
         servers_report_release(&(ServersReportCfg){.report = s_report});
     }
@@ -492,14 +494,14 @@ static const char *s_lower_path;
 
 static void lower_naming(void)
 {
-    s_at_wake = NULL;
+    s_at_wake = EMBED_NULL;
     EMBED_ATOMIC_STORE(&s_views.waits[0].state, VIEW_NAMING);
 }
 
 static void lower_named(void)
 {
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_views.waits[0].path, .src = s_lower_path, .cap = sizeof(s_views.waits[0].path)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_views.waits[0].path, .src = s_lower_path, .cap = EMBED_SIZEOF(s_views.waits[0].path)});
     EMBED_ATOMIC_STORE(&s_views.waits[0].state, VIEW_ASKED);
 }
 
@@ -529,7 +531,7 @@ void test_a_lower_caller_that_names_another_path_leaves_the_open_to_the_call(voi
 // the mode's thread takes the call's wait 1 as its text comes, before the call takes the wait back
 static void own_filled(void)
 {
-    s_mode_before = NULL;
+    s_mode_before = EMBED_NULL;
     lower_named();
     EMBED_ATOMIC_STORE(&s_views.waits[1].state, VIEW_FILLING);
 }
@@ -547,13 +549,13 @@ void test_a_wait_that_the_text_took_first_stays_with_the_text(void)
 // the mode's thread fills the call's wait 0 as the refused open comes back, or a new ask takes its place
 static void filled_first(void)
 {
-    s_mode_before = NULL;
+    s_mode_before = EMBED_NULL;
     EMBED_ATOMIC_STORE(&s_views.waits[0].state, VIEW_FILLING);
 }
 
 static void path_taken_first(void)
 {
-    s_mode_before = NULL;
+    s_mode_before = EMBED_NULL;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_views.waits[0].path, .src = "z.c", .cap = PATH_MAX_LEN});
 }
 
@@ -613,7 +615,7 @@ void test_a_refused_save_leaves_its_reason_for_one_read(void)
 static void reason_read(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    s_at_wait = NULL;
+    s_at_wait = EMBED_NULL;
     EMBED_ATOMIC_STORE(&s_views.refusal_state, VIEW_REFUSAL_THERE);
     TEST_ASSERT_TRUE(cli_remote_views_refused(why));
 }
@@ -633,7 +635,7 @@ void test_a_body_too_short_or_of_another_kind_changes_no_wait(void)
     cli_remote_views_taken(one, 1ULL);
     // a path with no 0 before the end of the body
     static const unsigned char open_path[4] = {VIEWS_TEXT, 'a', '.', 'c'};
-    cli_remote_views_taken(open_path, sizeof(open_path));
+    cli_remote_views_taken(open_path, EMBED_SIZEOF(open_path));
     TEST_ASSERT_FALSE(cli_remote_views_changed());
     (void)text_of("a.c");
     taken(VIEWS_SAVED, "a.c", "", 0ULL);
@@ -698,7 +700,7 @@ void test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies(void)
         // either way the last byte is 15 past the diagnostics: the path's 9 and the messages' 6
         TEST_ASSERT_EQUAL_UINT64(SERVER_REPORT_ITEM_AT(2u) + 15ULL, views_report_size(s_report));
         servers_report_release(&(ServersReportCfg){.report = s_report});
-        s_report = NULL;
+        s_report = EMBED_NULL;
     }
 }
 
@@ -746,9 +748,9 @@ void test_a_far_body_too_short_or_with_no_tree_is_dropped(void)
     static const unsigned char one[1] = {VIEWS_OPEN};
     cli_remote_views_far_taken(&s_link, s_root, one, 1ULL);
     static const unsigned char open_path[4] = {VIEWS_OPEN, 'a', '.', 'c'};
-    cli_remote_views_far_taken(&s_link, s_root, open_path, sizeof(open_path));
+    cli_remote_views_far_taken(&s_link, s_root, open_path, EMBED_SIZEOF(open_path));
     static const unsigned char whole[5] = {VIEWS_OPEN, 'a', '.', 'c', 0u};
-    cli_remote_views_far_taken(&s_link, NULL, whole, sizeof(whole));
+    cli_remote_views_far_taken(&s_link, EMBED_NULL, whole, EMBED_SIZEOF(whole));
     // a kind that the far end does not take
     far_taken(VIEWS_SAVED, "a.c");
     TEST_ASSERT_EQUAL_STRING("", s_sent_kinds);
@@ -757,7 +759,7 @@ void test_a_far_body_too_short_or_with_no_tree_is_dropped(void)
 void test_a_refusal_with_no_link_or_no_cell_goes_nowhere(void)
 {
     static const unsigned char outside[8] = {VIEWS_OPEN, '.', '.', '/', 'a', '.', 'c', 0u};
-    cli_remote_views_far_taken(NULL, s_root, outside, sizeof(outside));
+    cli_remote_views_far_taken(EMBED_NULL, s_root, outside, EMBED_SIZEOF(outside));
     TEST_ASSERT_EQUAL_STRING("", s_sent_kinds);
     // the open of a file that the disk lacks, whose refusal finds no cell
     s_refused_size = 1u + 7u +
@@ -814,7 +816,7 @@ void test_a_far_save_writes_the_file_and_says_so(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "a.c", .joined = full);
     char text[32];
     unsigned long long size = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(full, text, sizeof(text) - 1u, &size));
+    TEST_ASSERT_TRUE(platform_file_read(full, text, EMBED_SIZEOF(text) - 1u, &size));
     text[size] = '\0';
     TEST_ASSERT_EQUAL_STRING("xint a;\n", text);
 }
@@ -871,7 +873,7 @@ void test_the_far_list_drops_the_reports_past_its_room(void)
 
 void test_a_far_report_with_no_cell_goes_nowhere(void)
 {
-    s_movable_refused = sizeof(RemoteViewFarHead) + 3u;
+    s_movable_refused = EMBED_SIZEOF(RemoteViewFarHead) + 3u;
     reports_queued(&s_link, 1u, 3ULL);
     views_far_moved();
     TEST_ASSERT_EQUAL_UINT(0u, s_far.count);
@@ -888,7 +890,7 @@ void test_a_far_report_with_no_cell_goes_nowhere(void)
 // the far host's loop pops the ring as the server waits for room
 static void ring_popped(void)
 {
-    s_at_wait = NULL;
+    s_at_wait = EMBED_NULL;
     views_far_moved();
 }
 
@@ -917,11 +919,11 @@ static void ssh_tear_down(void)
 static int far_host_named(char *user, char *host)
 {
     char named[512];
-    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ULL)
+    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, EMBED_SIZEOF(named)) == 0ULL)
     {
         return 0;
     }
-    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named), .byte = '@'});
+    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(named), .byte = '@'});
     TEST_ASSERT_NOT_NULL_MESSAGE(at, "ORIOR_REMOTE_TEST_HOST names user@host");
     // the user lies before the @, within the name
     const unsigned long long user_size = (unsigned long long)(at - named);
@@ -953,9 +955,9 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
 // What a shell line run on the far host wrote, into `out`, sized for `capacity`, with its exit code
 static long long far_line_run(const char *line, char *out, unsigned long long capacity)
 {
-    const char *const shell[4] = {"sh", "-c", line, NULL};
+    const char *const shell[4] = {"sh", "-c", line, EMBED_NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const PlatformStart start = {.words = shell, .err_msg = &err_msg};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &start, .program = &spawned,
@@ -981,32 +983,33 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     char host[256];
     char imp[PATH_MAX_LEN];
     char tree[PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
-        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
+    if (!far_host_named(user, host) ||
+        (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, EMBED_SIZEOF(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, EMBED_SIZEOF(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE(
             "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
     char command[(PATH_MAX_LEN * 2u) + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ULL};
+    VerbaLinea line = {command, EMBED_SIZEOF(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
     mmgr_line_put(&line, tree);
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                         .command = command, .err_msg = &err_msg),
                              why);
     // a file of the far tree that the case makes, and takes away at its end
     char shell_line[PATH_MAX_LEN + 96u];
-    VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
+    VerbaLinea made = {shell_line, EMBED_SIZEOF(shell_line), 0ULL};
     mmgr_line_put(&made, "printf 'one\\n' > ");
     mmgr_line_put(&made, tree);
     mmgr_line_put(&made, "/remote_views_case.txt");
     (void)mmgr_line_finish(&made);
     static char s_out[4096];
-    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, EMBED_SIZEOF(s_out)));
     // the far file's text comes to the near end
     char text[256];
     text[0] = '\0';
@@ -1028,7 +1031,7 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     cli_remote_view_input(VIEW_KEY_HEAD "remote_views_case.txt", &typed);
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(cli_remote_view_save(VIEW_KEY_HEAD "remote_views_case.txt", &err_msg));
-    VerbaLinea read = {shell_line, sizeof(shell_line), 0ULL};
+    VerbaLinea read = {shell_line, EMBED_SIZEOF(shell_line), 0ULL};
     mmgr_line_put(&read, "cat ");
     mmgr_line_put(&read, tree);
     mmgr_line_put(&read, "/remote_views_case.txt");
@@ -1036,20 +1039,20 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     int edited = 0;
     for (unsigned int wait = 0u; !edited && (wait < 100u); wait += 1u)
     {
-        (void)far_line_run(shell_line, s_out, sizeof(s_out));
-        edited = cellul.eq(&(CatenaFinitaCfg){.src = s_out, .other = "xone\n", .cap = sizeof(s_out)});
+        (void)far_line_run(shell_line, s_out, EMBED_SIZEOF(s_out));
+        edited = cellul.eq(&(CatenaFinitaCfg){.src = s_out, .other = "xone\n", .cap = EMBED_SIZEOF(s_out)});
         if (!edited)
         {
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
         }
     }
     TEST_ASSERT_EQUAL_STRING("xone\n", s_out);
-    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ULL};
+    VerbaLinea gone = {shell_line, EMBED_SIZEOF(shell_line), 0ULL};
     mmgr_line_put(&gone, "rm -f ");
     mmgr_line_put(&gone, tree);
     mmgr_line_put(&gone, "/remote_views_case.txt");
     (void)mmgr_line_finish(&gone);
-    (void)far_line_run(shell_line, s_out, sizeof(s_out));
+    (void)far_line_run(shell_line, s_out, EMBED_SIZEOF(s_out));
     cli_remote_mode_ended();
 }
 
@@ -1092,14 +1095,14 @@ static const char *const s_fixture_remote_views[] = {
     "test_the_far_list_drops_the_reports_past_its_room",
     "test_the_far_step_drops_a_report_with_no_link_or_no_cell",
     "test_the_far_step_sends_the_reports_until_the_link_is_busy",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_ssh[] = {
-    "test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there", NULL};
+    "test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

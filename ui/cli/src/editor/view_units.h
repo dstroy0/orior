@@ -42,7 +42,7 @@ unsigned int view_character_get(const ViewCtx *args);
 int view_units_blank(const ViewCtx *args);
 
 // The units of the line `line` into a temporary cell, and their count into `capacity_pointer`. A paged text reads
-// the line through the pages. The caller gives the cell back. The call gives NULL where no cell is there
+// the line through the pages. The caller gives the cell back. The call gives EMBED_NULL where no cell is there
 unsigned short *view_units_alloc(const ViewCtx *args);
 
 unsigned long long view_units_get(const ViewCtx *args);

@@ -9,13 +9,13 @@
 
 void orior_field_census(const embed_u8 *corpus, embed_word corpus_len, OriorFieldCensus *census)
 {
-    if (census == NULL)
+    if (census == EMBED_NULL)
     {
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = census, .bytes = sizeof(*census), .val = 0);
-    if ((corpus == NULL) || (corpus_len == 0u))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = census, .bytes = EMBED_SIZEOF(*census), .val = 0);
+    if ((corpus == EMBED_NULL) || (corpus_len == 0u))
     {
         return;
     }
@@ -37,7 +37,7 @@ void orior_field_census(const embed_u8 *corpus, embed_word corpus_len, OriorFiel
 
 embed_u64 orior_steer_magnitude(const OriorFieldCensus *census, embed_u8 symbol)
 {
-    if (census == NULL)
+    if (census == EMBED_NULL)
     {
         return 0u;
     }
@@ -47,8 +47,8 @@ embed_u64 orior_steer_magnitude(const OriorFieldCensus *census, embed_u8 symbol)
 void orior_steer_probe_order(embed_word *offsets, embed_word count, const OriorFieldCensus *census,
                              const embed_u8 *needle, embed_word needle_len)
 {
-    if ((offsets == NULL) || (census == NULL) || (needle == NULL) || (count == 0u) || (needle_len == 0u) ||
-        (census->total == 0u))
+    if ((offsets == EMBED_NULL) || (census == EMBED_NULL) || (needle == EMBED_NULL) || (count == 0u) ||
+        (needle_len == 0u) || (census->total == 0u))
     {
         return;
     }
@@ -117,7 +117,7 @@ static void steer_exact_from_u64(OriorExactInteger *value, embed_u64 from)
 
 int orior_steer_prefers_free(const OriorFieldCensus *census)
 {
-    if ((census == NULL) || (census->total == 0u) || (census->distinct == 0u))
+    if ((census == EMBED_NULL) || (census->total == 0u) || (census->distinct == 0u))
     {
         // An empty field distinguishes nothing. It takes the short circuiting engine, the
         // cheaper of the two on a field with no structure to exploit.
@@ -184,7 +184,7 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
 /* ------------------------------------------------------------------------------------------------
  * The truthy and falsy steer. The signal is the survivor vector. The symbol histogram is not the signal.
  *
- * EACH PERMUTATION OF THE ANCHORS IS A NULL, AND EACH NULL IS A STEER. An alignment survives only
+ * EACH PERMUTATION OF THE ANCHORS IS An EMBED_NULL, AND EACH EMBED_NULL IS A STEER. An alignment survives only
  * when every anchor agrees, and a conjunction does not depend on the order of its terms. Every
  * order of a given anchor set returns the same count. Thus the orders form a group of moves that
  * CANNOT change the answer, and this tree calls such a group a null. A steer is the choice of the
@@ -215,7 +215,7 @@ embed_word steer_truthy_after(const embed_u8 *corpus, embed_word corpus_len, con
     // a statement about equality, and the engine never learns what it compares. There is nothing
     // to broadcast. This path is slower, and the theory describes it. The byte path below is the
     // special case that can go wide.
-    if (any != NULL)
+    if (any != EMBED_NULL)
     {
         embed_word located_any = 0u;
 
@@ -250,14 +250,14 @@ embed_word steer_truthy_after(const embed_u8 *corpus, embed_word corpus_len, con
         // into. A copy of the #if ladder here would be a second copy that a new arm could miss. A
         // scan can run the old widest arm while a wider one reports itself present. That is the
         // defect of an unused implementation, which the scan counters exist to catch.
-        static const OriorSteerEngine *chosen = NULL;
+        static const OriorSteerEngine *chosen = EMBED_NULL;
         static int resolved = 0;
         if (resolved == 0)
         {
             chosen = orior_steer_best_engine();
             resolved = 1;
         }
-        if (chosen != NULL)
+        if (chosen != EMBED_NULL)
         {
             return chosen->count(corpus, alignments, alive, wanted, offset, place);
         }
@@ -310,7 +310,7 @@ embed_word steer_truthy_total(const embed_u8 *alive, embed_word alignments, embe
 void steer_make_falsy(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
                       embed_u8 *alive, embed_word offset, const OriorField *any)
 {
-    if (any != NULL)
+    if (any != EMBED_NULL)
     {
         for (embed_word at = 0u; at < any->alignments; at += 1u)
         {

@@ -185,7 +185,7 @@ static unsigned int data_placed(const MapParse *parse, const Reddo2dMapDataCfg *
     // the counts give the root of the map in TMX, and the root of TMJ is its first token
     MapCounts counts = {0u, 0u, 0u, 0u, 0u, {0u, 0u, 0u}};
     Reddo2dMap map;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &map, .val = 0, .bytes = sizeof(map));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &map, .val = 0, .bytes = EMBED_SIZEOF(map));
     unsigned int answer = tmx ? map_tmx_counted(&parse->xml, &counts) : REDDO2D_READ;
     MapRead read = {source, &map, args->owner, counts.root};
     answer = (answer == REDDO2D_READ) ? map_head_filled(&read, counts.root) : answer;
@@ -270,7 +270,7 @@ static unsigned int data_list_read(StatementWord list, embed_u32 *gids, unsigned
 static unsigned int data_elements_parsed(StatementWord inside, MapParse *parse, const CellOwner *owner)
 {
     unsigned int line = 0u;
-    *parse = (MapParse){.cell = NULL};
+    *parse = (MapParse){.cell = EMBED_NULL};
     const embed_word blank =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = inside.text, .cap = inside.length, .other = s_blanks);
     return (blank == inside.length) ? REDDO2D_READ : map_parsed(inside.text, inside.length, parse, owner, &line);
@@ -283,7 +283,7 @@ static unsigned int data_elements_read(StatementWord inside, embed_u32 *gids, un
 {
     MapParse parse;
     unsigned int count = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = gids, .val = 0, .bytes = (embed_word)places * sizeof(embed_u32));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = gids, .val = 0, .bytes = (embed_word)places * EMBED_SIZEOF(embed_u32));
     unsigned int answer = data_elements_parsed(inside, &parse, owner);
     for (unsigned int node = 0u; (answer == REDDO2D_READ) && (node < parse.xml.nodes_count);
          node = parse.xml.nodes[node].end)
@@ -362,7 +362,7 @@ static long long data_packed(unsigned int compression, const unsigned char *raw,
     {
         return gzip ? ENGINE_BYTES_ERROR : made;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_gzip_head, .bytes = sizeof(s_gzip_head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_gzip_head, .bytes = EMBED_SIZEOF(s_gzip_head));
     // a count that is not an error is not negative
     unsigned char *const end = out + front + (unsigned long long)made - DATA_ZLIB_END;
     (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = end, .val = zip_crc32(raw, raw_bytes),
@@ -379,7 +379,7 @@ static unsigned int data_base64_put(const Reddo2dMapDataCfg *args, unsigned int 
     const unsigned long long raw = (unsigned long long)places * 4ULL;
     const unsigned long long packed = data_packed_bound(compression, raw);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)(raw + packed), args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -506,9 +506,9 @@ static unsigned int data_elements_put(StatementWord inside, const embed_u32 *gid
     }
     (void)mmgr_line_put_n(line, inside.text + at, end - at);
     // the places with no gid at the end of the layer, from the bytes of 0 there
-    const embed_word empty =
-        EMBED_CALL(memor.run_last, MemoriaCfg, .src = gids, .bytes = (embed_word)places * sizeof(*gids), .val = 0) /
-        sizeof(*gids);
+    const embed_word empty = EMBED_CALL(memor.run_last, MemoriaCfg, .src = gids,
+                                        .bytes = (embed_word)places * EMBED_SIZEOF(*gids), .val = 0) /
+                             EMBED_SIZEOF(*gids);
     // the empty places are `places` at most
     for (const unsigned int last = places - (unsigned int)empty; place < last; place += 1u)
     {

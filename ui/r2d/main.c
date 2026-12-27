@@ -28,12 +28,12 @@ int r2d_refused(const R2dCfg *args)
 {
     const R2d *const r2d = args->r2d;
     char text[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
-    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    VerbaLinea said = mmgr_line_over(text, EMBED_SIZEOF(text));
     command_line_message_put(
         &(MessageCfg){.id = "r2d.refused",
                       .out = &said,
                       .names = (const char *const[]){"path", "reason"},
-                      .values = (const char *const[]){(r2d->relative != NULL) ? r2d->relative : "", args->text},
+                      .values = (const char *const[]){(r2d->relative != EMBED_NULL) ? r2d->relative : "", args->text},
                       .count = 2u});
     mmgr_line_ch(&said, '\n');
     const embed_word length = mmgr_line_finish(&said);
@@ -48,22 +48,22 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     const R2dWordsCfg given = {word_count, words};
     if ((word_count >= 2) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "bake", .cap = sizeof("bake")))
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "bake", .cap = EMBED_SIZEOF("bake")))
     {
         return r2d_baked(&given);
     }
     if ((word_count >= 2) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "export", .cap = sizeof("export")))
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "export", .cap = EMBED_SIZEOF("export")))
     {
         return r2d_exported(&given);
     }
     if ((word_count >= 2) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "pack", .cap = sizeof("pack")))
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "pack", .cap = EMBED_SIZEOF("pack")))
     {
         return r2d_packed(&given);
     }
     if ((word_count >= 2) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "unpack", .cap = sizeof("unpack")))
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "unpack", .cap = EMBED_SIZEOF("unpack")))
     {
         return r2d_unpacked(&given);
     }

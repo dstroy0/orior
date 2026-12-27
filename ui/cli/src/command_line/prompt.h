@@ -36,7 +36,7 @@ typedef struct CliPromptInputCfg CliPromptInputCfg;
 #define CLI_PROMPT_FIELD_MAX 4096ULL
 #define CLI_PROMPT_NONE 0xFFFFFFFFu
 
-// A row of the ask: its type, and its text and bytes, NULL for a password's field. Also whether the field is a
+// A row of the ask: its type, and its text and bytes, EMBED_NULL for a password's field. Also whether the field is a
 // password's, and how many characters it carries. Last, a buttons row's labels with their bytes, and how many
 typedef struct
 {
@@ -50,16 +50,17 @@ typedef struct
     unsigned int choices;
 } CliPromptRow;
 
-// the ask opened of `mode` with `sentence`, and `statement` cut to CLI_PROMPT_STATEMENT_MAX bytes where it is not NULL.
-// The field begins with `preset` where it is not NULL, with `count` buttons `choices`. A press of a button calls `then`
-// with `context`. The call closes an ask that was open before, with no answer. 1, or 0 where the cells cannot meet it
+// the ask opened of `mode` with `sentence`, and `statement` cut to CLI_PROMPT_STATEMENT_MAX bytes where it is not
+// EMBED_NULL. The field begins with `preset` where it is not EMBED_NULL, with `count` buttons `choices`. A press of a
+// button calls `then` with `context`. The call closes an ask that was open before, with no answer. 1, or 0 where the
+// cells cannot meet it
 int cli_prompt_open(const CliPromptCfg *args);
 // the ask closed with no answer, with its cells released
 void cli_prompt_close(const CliPromptCfg *args);
 // the button `at` pressed. The call passes `then` the value `at`, the field's `text` and its `size` bytes, and
 // `context`, then closes the ask. 1, or 0 where no ask is or `at` is past its buttons
 int cli_prompt_answer(const CliPromptCfg *args);
-// whether an ask is, with its continuation's `context` where `context` is not NULL
+// whether an ask is, with its continuation's `context` where `context` is not EMBED_NULL
 int cli_prompt_asked(const CliPromptCfg *args);
 struct CliPromptCfg
 {

@@ -12,27 +12,30 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
     const unsigned long long entries = period_agreement_entries(rank, extent);
     const embed_word entry_count = (embed_word)((entries != 0ULL) ? entries : 1ULL);
     unsigned long long *const counts = (unsigned long long *)platform_cell_cleared(
-        entry_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        entry_count, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const reference = (unsigned long long *)platform_cell_cleared(
-        entry_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    PeriodMargin *const band = (PeriodMargin *)platform_cell_cleared(
-        (embed_word)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    PeriodMargin *const band_again = (PeriodMargin *)platform_cell_cleared(
-        (embed_word)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        entry_count, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    PeriodMargin *const band =
+        (PeriodMargin *)platform_cell_cleared((embed_word)(TEST_DRAWS * rank), EMBED_SIZEOF(PeriodMargin),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    PeriodMargin *const band_again =
+        (PeriodMargin *)platform_cell_cleared((embed_word)(TEST_DRAWS * rank), EMBED_SIZEOF(PeriodMargin),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMeasurement measurement;
     PeriodMeasurement measurement_again;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int read = (counts != NULL) && (reference != NULL) && (band != NULL) && (band_again != NULL) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const int read = (counts != EMBED_NULL) && (reference != EMBED_NULL) && (band != EMBED_NULL) &&
+                     (band_again != EMBED_NULL) &&
                      test_read(volume, rank, extent, &measurement, counts, entries, band, &error) &&
-                     test_read(volume, rank, extent, &measurement_again, NULL, 0ULL, band_again, &error);
+                     test_read(volume, rank, extent, &measurement_again, EMBED_NULL, 0ULL, band_again, &error);
     sim_check(results, read, name);
     sim_check(results,
               read &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &measurement, .other = &measurement_again,
-                              .bytes = sizeof(measurement)) == 0) &&
+                              .bytes = EMBED_SIZEOF(measurement)) == 0) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = band, .other = band_again,
-                              .bytes = (embed_word)(TEST_DRAWS * rank) * sizeof(PeriodMargin)) == 0),
+                              .bytes = (embed_word)(TEST_DRAWS * rank) * EMBED_SIZEOF(PeriodMargin)) == 0),
               name);
     sim_check(results, read && test_draws_and_given_top(volume, rank, extent, &measurement, band), name);
     if (read != 0)
@@ -51,12 +54,12 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
             voxels *= extent[axis];
         }
         unsigned int *const histogram = (unsigned int *)platform_cell_cleared(
-            65536u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        for (unsigned long long voxel = 0ULL; (histogram != NULL) && (voxel < voxels); voxel += 1ULL)
+            65536u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        for (unsigned long long voxel = 0ULL; (histogram != EMBED_NULL) && (voxel < voxels); voxel += 1ULL)
         {
             histogram[volume[voxel]] += 1u;
         }
-        for (unsigned int value = 0u; (histogram != NULL) && (value < 65536u); value += 1u)
+        for (unsigned int value = 0u; (histogram != EMBED_NULL) && (value < 65536u); value += 1u)
         {
             histogram_check += (unsigned long long)histogram[value] * histogram[value];
         }
@@ -86,10 +89,10 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
                           (measurement.axis[axis].candidate == candidate) &&
                           (measurement.axis[axis].period == period) &&
                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &measurement.axis[axis].margin, .other = &margin,
-                                      .bytes = sizeof(margin)) == 0) &&
+                                      .bytes = EMBED_SIZEOF(margin)) == 0) &&
                           test_band_valid(&measurement.axis[axis], &band[axis * TEST_DRAWS]),
                       name);
-            if (expected != NULL)
+            if (expected != EMBED_NULL)
             {
                 sim_check(results, measurement.axis[axis].period == expected[axis], name);
             }
@@ -117,9 +120,9 @@ static void test_error(SimResults *results, const char *name, const unsigned sho
 {
     PeriodMeasurement measurement;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     PeriodRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.lanes = device_lanes;
     request.rank = rank;
     for (unsigned int axis = 0u; (axis < rank) && (axis < ENGINE_ARRAY_RANK); axis += 1u)
@@ -147,7 +150,7 @@ int program_main(int count, char **arguments)
     sim_open(&results, line_buffer);
     // The max the test places on the device at once: the period pool, taken once for the largest volume and the max
     // agreement entries, and beside it the lanes of the largest volume. The lanes of the error cases are fewer
-    const unsigned long long declared = platform_cell_bytes(TEST_VOXELS_MAX * sizeof(unsigned short)) +
+    const unsigned long long declared = platform_cell_bytes(TEST_VOXELS_MAX * EMBED_SIZEOF(unsigned short)) +
                                         period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX);
     const int admitted = sim_job_submit(&results, "period_test", count, arguments, declared);
     if (admitted == 0)
@@ -155,7 +158,7 @@ int program_main(int count, char **arguments)
         return sim_close(&results, "period test");
     }
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     sim_check(&results, period_reserve(TEST_VOXELS_MAX, TEST_ENTRIES_MAX, &reserve_error),
               "the test reserves the period pool once, at its largest volume");
 
@@ -206,11 +209,11 @@ int program_main(int count, char **arguments)
         const unsigned long long before = results.failures;
         PeriodMeasurement measurement;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        test_volume(&results, "a smooth ramp and noise", smooth_volume, 3u, smooth_extent, NULL,
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+        test_volume(&results, "a smooth ramp and noise", smooth_volume, 3u, smooth_extent, EMBED_NULL,
                     (volume == 0u) ? 1 : 0);
         if ((results.failures == before) &&
-            test_read(smooth_volume, 3u, smooth_extent, &measurement, NULL, 0ULL, NULL, &error))
+            test_read(smooth_volume, 3u, smooth_extent, &measurement, EMBED_NULL, 0ULL, EMBED_NULL, &error))
         {
             for (unsigned int axis = 0u; axis < 3u; axis += 1u)
             {
@@ -242,7 +245,7 @@ int program_main(int count, char **arguments)
         odd_volume[at] = (unsigned short)(test_next() % 5ULL);
     }
     const unsigned long long odd_extent[3] = {1ULL, 7ULL, 33ULL};
-    test_volume(&results, "extents 1, 7 and 33", odd_volume, 3u, odd_extent, NULL, 0);
+    test_volume(&results, "extents 1, 7 and 33", odd_volume, 3u, odd_extent, EMBED_NULL, 0);
 
     static unsigned short rank_volume[2u * 3u * 2u * 3u * 2u * 3u * 4u * 5u];
     for (unsigned int at = 0u; at < (2u * 3u * 2u * 3u * 2u * 3u * 4u * 5u); at += 1u)
@@ -251,7 +254,7 @@ int program_main(int count, char **arguments)
         rank_volume[at] = (unsigned short)(test_next() % 3ULL);
     }
     const unsigned long long rank_extent[8] = {2ULL, 3ULL, 2ULL, 3ULL, 2ULL, 3ULL, 4ULL, 5ULL};
-    test_volume(&results, "rank 8", rank_volume, 8u, rank_extent, NULL, 0);
+    test_volume(&results, "rank 8", rank_volume, 8u, rank_extent, EMBED_NULL, 0);
 
     static unsigned short random_volume[32u * 64u * 64u];
     const unsigned long long random_extent[3] = {32ULL, 64ULL, 64ULL};
@@ -265,13 +268,13 @@ int program_main(int count, char **arguments)
             random_volume[at] = (unsigned short)(test_next() & 0xFFFFULL);
         }
         const unsigned long long before = results.failures;
-        test_volume(&results, "uniform random", random_volume, 3u, random_extent, NULL, 0);
+        test_volume(&results, "uniform random", random_volume, 3u, random_extent, EMBED_NULL, 0);
         if (results.failures == before)
         {
             PeriodMeasurement measurement;
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            if (test_read(random_volume, 3u, random_extent, &measurement, NULL, 0ULL, NULL, &error))
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+            if (test_read(random_volume, 3u, random_extent, &measurement, EMBED_NULL, 0ULL, EMBED_NULL, &error))
             {
                 for (unsigned int axis = 0u; axis < 3u; axis += 1u)
                 {
@@ -288,9 +291,9 @@ int program_main(int count, char **arguments)
     mmgr_line_decimal(&results.line, random_axes, 1u);
     mmgr_line_put(&results.line, " axes\n");
 
-    unsigned short *device_lanes = NULL;
-    const int allocated = platform_device_room_taken(64u * sizeof(unsigned short), platform_place_g_program_owner, 1,
-                                                     (void **)&device_lanes);
+    unsigned short *device_lanes = EMBED_NULL;
+    const int allocated = platform_device_room_taken(64u * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner,
+                                                     1, (void **)&device_lanes);
     sim_check(&results, allocated, "device allocation for the errors");
     if (allocated != 0)
     {
@@ -300,21 +303,22 @@ int program_main(int count, char **arguments)
         const unsigned long long nine[9] = {1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL};
         unsigned long long counts[8];
         PeriodMargin band[16];
-        test_error(&results, "no lanes", NULL, 2u, small, 8ULL, NULL, 0ULL, NULL, 0ULL);
-        test_error(&results, "rank 0", device_lanes, 0u, small, 8ULL, NULL, 0ULL, NULL, 0ULL);
-        test_error(&results, "rank 9", device_lanes, 9u, nine, 8ULL, NULL, 0ULL, NULL, 0ULL);
-        test_error(&results, "an extent of 0", device_lanes, 2u, empty, 8ULL, NULL, 0ULL, NULL, 0ULL);
-        test_error(&results, "2^32 voxels", device_lanes, 2u, huge, 8ULL, NULL, 0ULL, NULL, 0ULL);
-        test_error(&results, "agreement capacity short by one", device_lanes, 2u, small, 8ULL, counts, 7ULL, NULL,
+        test_error(&results, "no lanes", EMBED_NULL, 2u, small, 8ULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL);
+        test_error(&results, "rank 0", device_lanes, 0u, small, 8ULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL);
+        test_error(&results, "rank 9", device_lanes, 9u, nine, 8ULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL);
+        test_error(&results, "an extent of 0", device_lanes, 2u, empty, 8ULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL);
+        test_error(&results, "2^32 voxels", device_lanes, 2u, huge, 8ULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL);
+        test_error(&results, "agreement capacity short by one", device_lanes, 2u, small, 8ULL, counts, 7ULL, EMBED_NULL,
                    0ULL);
-        test_error(&results, "no draws", device_lanes, 2u, small, 0ULL, NULL, 0ULL, NULL, 0ULL);
-        test_error(&results, "band capacity short by one", device_lanes, 2u, small, 8ULL, NULL, 0ULL, band, 15ULL);
+        test_error(&results, "no draws", device_lanes, 2u, small, 0ULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL);
+        test_error(&results, "band capacity short by one", device_lanes, 2u, small, 8ULL, EMBED_NULL, 0ULL, band,
+                   15ULL);
         PeriodMargin tops[2] = {{1ULL, 32ULL}, {1ULL, 32ULL}};
         PeriodMeasurement measurement;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         PeriodRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.lanes = device_lanes;
         request.rank = 2u;
         request.extent[0] = 8ULL;

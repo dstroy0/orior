@@ -73,7 +73,7 @@ int program_main(int argc, char **argv)
                          ladder_answer(anchor, second_twice, 2u, &second_answer);
         char what[160];
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_put(&buffer_line, "relation ");
             mmgr_line_decimal(&buffer_line, anchor, 1u);
             mmgr_line_put(&buffer_line, ": the words (");
@@ -87,7 +87,7 @@ int program_main(int argc, char **argv)
         }
         check_that((word[0] != word[1]) && (expected != word[0]) && (expected != word[1]), what);
         {
-            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
             mmgr_line_put(&buffer_line, "relation ");
             mmgr_line_decimal(&buffer_line, anchor, 1u);
             mmgr_line_put(&buffer_line, ": each word twice answers ");
@@ -184,7 +184,7 @@ int program_main(int argc, char **argv)
     // runs are at 74 and 76. It writes a predicate at 81 to 83, and it combines the predicate at 87 to 89. The bit
     // past that predicate is at 90
     KhwAnswered test;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &test, .bytes = sizeof(test), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &test, .bytes = EMBED_SIZEOF(test), .val = 0);
     const unsigned int test_first[9] = {12u, 15u, 24u, 32u, 74u, 76u, 81u, 87u, 90u};
     const unsigned int test_last[9] = {14u, 15u, 31u, 39u, 74u, 76u, 83u, 89u, 90u};
     const unsigned int test_place[9] = {KHW_PLACE_NONE, KHW_PLACE_NONE, 0u, 1u, KHW_PLACE_NONE, KHW_PLACE_NONE, 2u,
@@ -211,7 +211,7 @@ int program_main(int argc, char **argv)
     static RunQuestion s_tie_answers[6];
     static unsigned int s_tie_word[6][RUN_IN_WORDS];
     static unsigned long long s_tie_answered[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tie_answers, .bytes = sizeof(s_tie_answers), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tie_answers, .bytes = EMBED_SIZEOF(s_tie_answers), .val = 0);
     const unsigned long long tie_answer[6] = {RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD, 7ULL,
                                               RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD};
     for (unsigned int at = 0u; at < 6u; at += 1u)
@@ -238,7 +238,7 @@ int program_main(int argc, char **argv)
     // The form of the part, `ISETP.EQ.AND P1, P0, R0, R1, P0`. A predicate run with no place is at 77 and 78, and no
     // one-bit run follows it. The combined predicate is at 87 to 89, and the bit past it is at 90
     KhwAnswered joined;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &joined, .bytes = sizeof(joined), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &joined, .bytes = EMBED_SIZEOF(joined), .val = 0);
     const unsigned int joined_first[10] = {12u, 15u, 24u, 32u, 74u, 76u, 77u, 81u, 87u, 90u};
     const unsigned int joined_last[10] = {14u, 15u, 27u, 34u, 74u, 76u, 78u, 83u, 89u, 90u};
     const unsigned int joined_place[10] = {
@@ -272,7 +272,7 @@ int program_main(int argc, char **argv)
     // The runs are the bits of the guard and the bit that no field contains. Then come the one bit of the destination
     // and the run of the second field
     int turned[KHW_TURN_LAST + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = EMBED_SIZEOF(turned), .val = 0);
     for (unsigned int bit = 12u; bit <= 16u; bit += 1u)
     {
         turned[bit] = 1;
@@ -284,7 +284,7 @@ int program_main(int argc, char **argv)
     const unsigned int field_first[2] = {12u, 16u};
     const unsigned int field_bits[2] = {3u, 8u};
     KhwAnswered cut;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cut, .bytes = sizeof(cut), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cut, .bytes = EMBED_SIZEOF(cut), .val = 0);
     check_that((khw_runs_gathered(turned, 2u, field_first, field_bits, &cut) == 4u) && (cut.runs == 4u) &&
                    (cut.first[0] == 12u) && (cut.last[0] == 14u) && (cut.first[1] == 15u) && (cut.last[1] == 15u) &&
                    (cut.first[2] == 16u) && (cut.last[2] == 16u) && (cut.first[3] == 24u) && (cut.last[3] == 27u),
@@ -293,13 +293,13 @@ int program_main(int argc, char **argv)
                    (cut.place[2] == KHW_PLACE_NONE) && (cut.type[2] == KHW_TYPE_REGISTER),
                "cut: each run gathered has no place yet and a register's type");
     KhwAnswered uncut;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &uncut, .bytes = sizeof(uncut), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &uncut, .bytes = EMBED_SIZEOF(uncut), .val = 0);
     check_that((khw_runs_gathered(turned, 0u, field_first, field_bits, &uncut) == 2u) && (uncut.first[0] == 12u) &&
                    (uncut.last[0] == 16u) && (uncut.first[1] == 24u) && (uncut.last[1] == 27u),
                "cut: with no fields named, adjacent turned bits are one run");
     // The field of the second word at 32 of 8 bits is inside the field of the immediate at 32 of 32. The narrowest
     // contains the bit. The turned bits 36 to 42 are 36 to 39 of the second word and 40 to 42 of the immediate
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = EMBED_SIZEOF(turned), .val = 0);
     for (unsigned int bit = 36u; bit <= 42u; bit += 1u)
     {
         turned[bit] = 1;
@@ -307,7 +307,7 @@ int program_main(int argc, char **argv)
     const unsigned int nested_first[2] = {32u, 32u};
     const unsigned int nested_bits[2] = {32u, 8u};
     KhwAnswered nested;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &nested, .bytes = sizeof(nested), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &nested, .bytes = EMBED_SIZEOF(nested), .val = 0);
     check_that((khw_runs_gathered(turned, 2u, nested_first, nested_bits, &nested) == 2u) && (nested.first[0] == 36u) &&
                    (nested.last[0] == 39u) && (nested.first[1] == 40u) && (nested.last[1] == 42u),
                "cut: where fields nest, the narrowest containing a bit is the bit's field");

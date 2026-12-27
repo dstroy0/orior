@@ -318,21 +318,21 @@ static int zstd_stream_fetched(ZstdStream *stream, unsigned long long want)
 
 long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
 {
-    if ((stream == NULL) || (fetch == NULL))
+    if ((stream == EMBED_NULL) || (fetch == EMBED_NULL))
     {
         return -1L;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = EMBED_SIZEOF(*stream), .val = 0);
     stream->fetch = fetch;
     stream->context = context;
     // The stream's room and decoder last past this call until zstd_stream_released. No call below the caller holds
     // that life: the persistent tier
     stream->coded = (unsigned char *)platform_cell_taken(ZSTD_STREAM_CODED_ROOM, platform_place_g_program_owner,
                                                          PLATFORM_TIER_PERSISTENT);
-    ZstdDecoder *const decoder = (ZstdDecoder *)platform_cell_taken(sizeof(ZstdDecoder), platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_PERSISTENT);
+    ZstdDecoder *const decoder = (ZstdDecoder *)platform_cell_taken(
+        EMBED_SIZEOF(ZstdDecoder), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     stream->state = decoder;
-    if ((stream->coded == NULL) || (decoder == NULL) || !zstd_stream_fetched(stream, 6ULL) ||
+    if ((stream->coded == EMBED_NULL) || (decoder == EMBED_NULL) || !zstd_stream_fetched(stream, 6ULL) ||
         (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stream->coded, .width = MMGR_ENDIAN_32) != ZSTD_FRAME_MAGIC))
     {
         zstd_stream_released(stream);
@@ -366,7 +366,7 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
     // the window lasts past this call until zstd_stream_released, with the room and the decoder: the persistent tier
     stream->window = (unsigned char *)platform_cell_taken((embed_word)stream->capacity + 1u,
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (stream->window == NULL)
+    if (stream->window == EMBED_NULL)
     {
         zstd_stream_released(stream);
         return -1L;
@@ -430,7 +430,7 @@ static int zstd_stream_block(ZstdStream *stream)
 
 long long zstd_stream_read(ZstdStream *stream, unsigned char *out, unsigned long long count)
 {
-    if ((stream == NULL) || (stream->state == NULL))
+    if ((stream == EMBED_NULL) || (stream->state == EMBED_NULL))
     {
         return -1LL;
     }
@@ -448,7 +448,7 @@ long long zstd_stream_read(ZstdStream *stream, unsigned char *out, unsigned long
             continue;
         }
         const unsigned long long taken = ((count - done) < held) ? (count - done) : held;
-        if (out != NULL)
+        if (out != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[done], .src = &stream->window[stream->given - stream->shift],
                        .bytes = (embed_word)taken);
@@ -463,21 +463,21 @@ unsigned long long zstd_stream_held(unsigned long long window_bytes)
 {
     // the cells of zstd_stream_begun: its coded bytes, its decoder, and the window with one block more
     const unsigned long long block = (window_bytes < ZSTD_BLOCK_MAXIMUM) ? window_bytes : ZSTD_BLOCK_MAXIMUM;
-    return ZSTD_STREAM_CODED_ROOM + sizeof(ZstdDecoder) + window_bytes + block + 1ULL;
+    return ZSTD_STREAM_CODED_ROOM + EMBED_SIZEOF(ZstdDecoder) + window_bytes + block + 1ULL;
 }
 
 void zstd_stream_released(ZstdStream *stream)
 {
-    if (stream == NULL)
+    if (stream == EMBED_NULL)
     {
         return;
     }
     platform_cell_released(stream->window, platform_place_g_program_owner);
     platform_cell_released(stream->state, platform_place_g_program_owner);
     platform_cell_released(stream->coded, platform_place_g_program_owner);
-    stream->window = NULL;
-    stream->state = NULL;
-    stream->coded = NULL;
+    stream->window = EMBED_NULL;
+    stream->state = EMBED_NULL;
+    stream->coded = EMBED_NULL;
 }
 
 long long zstd_decode(const EngineBytesRequest *request)
@@ -488,9 +488,9 @@ long long zstd_decode(const EngineBytesRequest *request)
     }
     // the decoder ends with this call: a cell of the temporary tier
     ZstdDecoder *const decoder =
-        (ZstdDecoder *)platform_cell_taken((unsigned long long)(sizeof(ZstdDecoder)),
+        (ZstdDecoder *)platform_cell_taken((unsigned long long)(EMBED_SIZEOF(ZstdDecoder)),
                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (decoder == NULL)
+    if (decoder == EMBED_NULL)
     {
         return ENGINE_BYTES_ERROR;
     }

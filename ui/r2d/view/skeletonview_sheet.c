@@ -338,8 +338,8 @@ EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
             (EMBED_CALL(window_icons.ready, IconsCfg))
                 ? EMBED_CALL(window_icons.icon, IconsCfg, .name = (row->expanded != 0u) ? "down" : "chevron",
                              .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                : NULL;
-        if (mask_bits != NULL)
+                : EMBED_NULL;
+        if (mask_bits != EMBED_NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
                        .x = args->rect.x + (pad / 2), .y = args->rect.y + ((args->rect.height - indent) / 2),

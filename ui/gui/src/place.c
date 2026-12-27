@@ -121,7 +121,7 @@ EMBED_INLINE int place_fit(const CliPlaceCtx *args)
 EMBED_INLINE int place_paths(const CliPlaceCtx *args)
 {
     char home[PATH_MAX_LEN];
-    if ((args->root == NULL) || !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
+    if ((args->root == EMBED_NULL) || !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return 0;
     }
@@ -147,11 +147,11 @@ int cli_view_place_saved(const CliViewThreadCfg *args)
                                                   .size_pointer = &size, .owner = g_view_owner);
     int found = 0;
     unsigned long long at = 0ULL;
-    while ((bytes != NULL) && !found && ((at + sizeof(CliPlaceRecord)) <= size))
+    while ((bytes != EMBED_NULL) && !found && ((at + EMBED_SIZEOF(CliPlaceRecord)) <= size))
     {
         CliPlaceRecord record;
-        memor.cpy(&(MemoriaCfg){.dst = &record, .src = bytes + at, .bytes = sizeof(record)});
-        at += sizeof(record);
+        memor.cpy(&(MemoriaCfg){.dst = &record, .src = bytes + at, .bytes = EMBED_SIZEOF(record)});
+        at += EMBED_SIZEOF(record);
         if ((at + record.tree_length) > size)
         {
             break;
@@ -181,28 +181,28 @@ void cli_view_place_store(const CliViewThreadCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_view_owner);
-    const unsigned long long max = ((bytes != NULL) ? size : 0ULL) + sizeof(CliPlaceRecord) + key_length;
+    const unsigned long long max = ((bytes != EMBED_NULL) ? size : 0ULL) + EMBED_SIZEOF(CliPlaceRecord) + key_length;
     unsigned char *const written = g_platform_guard->temporary_buf_alloc(max, g_view_owner);
-    if (written != NULL)
+    if (written != EMBED_NULL)
     {
         // a key's bytes are below what a record's length counts
         const CliPlaceRecord own = {*args->place, (unsigned int)key_length};
-        memor.cpy(&(MemoriaCfg){.dst = written, .src = &own, .bytes = sizeof(own)});
-        memor.cpy(&(MemoriaCfg){.dst = written + sizeof(own), .src = key, .bytes = key_length});
-        unsigned long long used = sizeof(own) + key_length;
+        memor.cpy(&(MemoriaCfg){.dst = written, .src = &own, .bytes = EMBED_SIZEOF(own)});
+        memor.cpy(&(MemoriaCfg){.dst = written + EMBED_SIZEOF(own), .src = key, .bytes = key_length});
+        unsigned long long used = EMBED_SIZEOF(own) + key_length;
         unsigned long long at = 0ULL;
-        while ((bytes != NULL) && ((at + sizeof(CliPlaceRecord)) <= size))
+        while ((bytes != EMBED_NULL) && ((at + EMBED_SIZEOF(CliPlaceRecord)) <= size))
         {
             CliPlaceRecord record;
-            memor.cpy(&(MemoriaCfg){.dst = &record, .src = bytes + at, .bytes = sizeof(record)});
-            const unsigned long long whole = sizeof(record) + record.tree_length;
+            memor.cpy(&(MemoriaCfg){.dst = &record, .src = bytes + at, .bytes = EMBED_SIZEOF(record)});
+            const unsigned long long whole = EMBED_SIZEOF(record) + record.tree_length;
             if ((at + whole) > size)
             {
                 break;
             }
-            const int same =
-                (record.tree_length == key_length) &&
-                (memor.cmp(&(MemoriaCfg){.src = bytes + at + sizeof(record), .other = key, .bytes = key_length}) == 0);
+            const int same = (record.tree_length == key_length) &&
+                             (memor.cmp(&(MemoriaCfg){
+                                  .src = bytes + at + EMBED_SIZEOF(record), .other = key, .bytes = key_length}) == 0);
             if (!same)
             {
                 memor.cpy(&(MemoriaCfg){.dst = written + used, .src = bytes + at, .bytes = whole});

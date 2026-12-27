@@ -86,8 +86,8 @@ static unsigned int check_drawn(void *context, unsigned int at, Raster *raster)
     CheckPack *const pack = (CheckPack *)context;
     if ((raster->width != pack->width) || (raster->height != pack->height) ||
         (EMBED_CALL(memor.run, MemoriaCfg, .src = raster->pixels,
-                    .bytes = (embed_word)raster->width * raster->height * sizeof(Color),
-                    .val = 0u) != ((embed_word)raster->width * raster->height * sizeof(Color))))
+                    .bytes = (embed_word)raster->width * raster->height * EMBED_SIZEOF(Color),
+                    .val = 0u) != ((embed_word)raster->width * raster->height * EMBED_SIZEOF(Color))))
     {
         pack->wrong += 1u;
     }
@@ -121,14 +121,14 @@ static unsigned int check_page_put(void *context, unsigned int page, const Raste
             continue;
         }
         Raster canvas = {.width = pack->width, .height = pack->height, .pixels = s_canvas};
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_canvas, .val = 0u, .bytes = sizeof(s_canvas));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_canvas, .val = 0u, .bytes = EMBED_SIZEOF(s_canvas));
         pack->painted(at, &canvas);
         for (unsigned int y = 0u; y < image->height; y += 1u)
         {
             const Color *const from = s_canvas + ((embed_word)(image->top + y) * pack->width) + image->left;
             const Color *const on = raster->pixels + ((embed_word)(image->y + y) * raster->width) + image->x;
             pack->wrong += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = from, .other = on,
-                                       .bytes = image->width * sizeof(Color)) != 0)
+                                       .bytes = image->width * EMBED_SIZEOF(Color)) != 0)
                                ? 1u
                                : 0u;
             for (unsigned int x = 0u; (image->same == at) && (x < image->width); x += 1u)
@@ -146,8 +146,8 @@ static unsigned int packed(unsigned int width, unsigned int height, unsigned int
                            void (*painted)(unsigned int at, Raster *raster), unsigned int draw_refused,
                            unsigned int page_refused)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_images, .val = 0u, .bytes = sizeof(s_images));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_pack, .val = 0u, .bytes = sizeof(s_pack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_images, .val = 0u, .bytes = EMBED_SIZEOF(s_images));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_pack, .val = 0u, .bytes = EMBED_SIZEOF(s_pack));
     s_pack.width = width;
     s_pack.height = height;
     s_pack.painted = painted;

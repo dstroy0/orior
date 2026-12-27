@@ -129,9 +129,9 @@ void cli_ipp_text(const CliIppMessageTagCfg *args);
 // `message`: 1, or 0 with why given
 void cli_ipp_encode(const CliIppMessageOutVerbaLineaCfg *args);
 int cli_ipp_decode(const CliIppMessageCfg *args);
-// the first group of `tag`, NULL where none
+// the first group of `tag`, EMBED_NULL where none
 const CliIppGroup *cli_ipp_group_get(const CliIppTagCfg *args);
-// the attribute `name` of a group, NULL where none
+// the attribute `name` of a group, EMBED_NULL where none
 const CliIppAttribute *cli_ipp_get(const CliIppNameCfg *args);
 // whether a value is a text, written into `out`, sized for `capacity`
 int cli_ipp_value_text(const CliIppMessageValueCfg *args);

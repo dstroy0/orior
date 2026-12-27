@@ -129,7 +129,7 @@ void reddo2d_ninepatch_stripped(const Reddo2dNinepatchCfg *args)
     {
         // each row goes to a place before its own, and the rows go from the first to the last
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = raster->pixels + ((embed_word)line * width),
-                   .src = raster->pixels + ((line + 1u) * stride) + 1u, .bytes = width * sizeof(Color));
+                   .src = raster->pixels + ((line + 1u) * stride) + 1u, .bytes = width * EMBED_SIZEOF(Color));
     }
     raster->width = width;
     raster->height = height;

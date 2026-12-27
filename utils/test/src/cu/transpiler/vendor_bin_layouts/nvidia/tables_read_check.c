@@ -437,47 +437,50 @@ static const char s_opcode_layouts[] = "CLASS \"high__R\"\n"
 // the class of an encoding where the classes lay out their opcodes in two ways, and where two classes have one opcode
 static void opcodes_checked(void)
 {
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    const int read = tables_set_read(&set, (const unsigned char *)s_opcode_layouts, sizeof(s_opcode_layouts) - 1u);
+    TablesSet set = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                     EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
+    const int read =
+        tables_set_read(&set, (const unsigned char *)s_opcode_layouts, EMBED_SIZEOF(s_opcode_layouts) - 1u);
     check_that(read && (set.count == 4u) && (set.opcodes == 3u),
                "opcodes: the set keeps the opcode of each class with an opcode field, three of four");
     const TablesClass *const high = tables_class_named(&set, "high__R");
     const TablesClass *const first = tables_class_named(&set, "first__R");
     unsigned long long low = 0x5ULL;
     unsigned long long high_word = 0ULL;
-    check_that((first != NULL) && (tables_class_of(&set, low, high_word) == first),
+    check_that((first != EMBED_NULL) && (tables_class_of(&set, low, high_word) == first),
                "opcodes: of two classes with one opcode, an encoding is the first's in the order of the text");
     low = 0x5ULL | (0x3ULL << 20u);
-    check_that((high != NULL) && (tables_class_of(&set, low, high_word) == high),
+    check_that((high != EMBED_NULL) && (tables_class_of(&set, low, high_word) == high),
                "opcodes: an encoding that two layouts read as opcodes is the class first in the order of the text");
     low = 0x3ULL << 20u;
     check_that(tables_class_of(&set, low, high_word) == high,
                "opcodes: a class that lays out its opcode in other bits is found by its own layout");
     low = 0x6ULL;
-    check_that(tables_class_of(&set, low, high_word) == NULL,
+    check_that(tables_class_of(&set, low, high_word) == EMBED_NULL,
                "opcodes: an encoding that no layout reads as an opcode of a class is no class's");
     tables_set_freed(&set);
-    check_that((set.opcode == NULL) && (set.opcodes == 0u), "opcodes: the set freed keeps no opcode");
+    check_that((set.opcode == EMBED_NULL) && (set.opcodes == 0u), "opcodes: the set freed keeps no opcode");
 }
 
 // 1 where `text` is the text `other`
 static int text_is(const char *text, const char *other)
 {
-    return (text != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                        .other = other, .ci = EMBED_FALSE);
+    return (text != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
+                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = other, .ci = EMBED_FALSE);
 }
 
 // the encodings that the reader builds of the vendor's LDC, and the encodings it refuses
 static void encoded_checked(void)
 {
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    const int read = tables_set_read(&set, (const unsigned char *)s_encoded_text, sizeof(s_encoded_text) - 1u);
+    TablesSet set = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                     EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
+    const int read = tables_set_read(&set, (const unsigned char *)s_encoded_text, EMBED_SIZEOF(s_encoded_text) - 1u);
     check_that(read, "encoded: the text reads, a line of more than 1024 bytes and a list name of 97 bytes too");
     const TablesClass *const ldc = tables_class_named(&set, "ldc__RaRZ");
-    check_that((ldc != NULL) && (tables_class_named(&set, "ldc__RaNonRZ") == NULL),
+    check_that((ldc != EMBED_NULL) && (tables_class_named(&set, "ldc__RaNonRZ") == EMBED_NULL),
                "encoded: the class is found by its name, and a name no class has is NULL");
     // a refused read leaves the class without the parts after the refused line, and the checks below need them all
-    if (!read || (ldc == NULL))
+    if (!read || (ldc == EMBED_NULL))
     {
         tables_set_freed(&set);
         return;
@@ -492,7 +495,7 @@ static void encoded_checked(void)
     // nvdisasm reads these two words as LDC.64 R6, c[0x0][0x160]
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
-    const char *failed = NULL;
+    const char *failed = EMBED_NULL;
     const TablesGiven s_load[3] = {{"Rd", 6ULL}, {"sz", 5ULL}, {"Ra_offset", 0x160ULL}};
     check_that(tables_class_encoded(&set, ldc, s_load, 3u, &low, &high, &failed) && (low == 0x00005800ff067b82ULL) &&
                    (high == 0x000fc00000000a00ULL),
@@ -513,10 +516,11 @@ static void encoded_checked(void)
     check_that(!tables_class_encoded(&set, ldc, s_unnamed, 1u, &low, &high, &failed) && text_is(failed, "Rd"),
                "encoded: an operand with no value and no default refuses the encoding, named by its field");
     const TablesGiven s_odd[2] = {{"Rd", 7ULL}, {"sz", 5ULL}};
-    check_that(!tables_class_encoded(&set, ldc, s_odd, 2u, &low, &high, &failed) && (failed != NULL) &&
-                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "% 2", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
-               "encoded: a 64-bit load into R7 refuses the encoding, named by the condition");
+    check_that(
+        !tables_class_encoded(&set, ldc, s_odd, 2u, &low, &high, &failed) && (failed != EMBED_NULL) &&
+            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "% 2",
+                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
+        "encoded: a 64-bit load into R7 refuses the encoding, named by the condition");
     const TablesGiven s_past[2] = {{"Rd", 6ULL}, {"Ra_offset", 0x10000ULL}};
     check_that(!tables_class_encoded(&set, ldc, s_past, 2u, &low, &high, &failed) && text_is(failed, "Ra_offset"),
                "encoded: a value past the bits of its field refuses the encoding");
@@ -528,7 +532,8 @@ static void encoded_checked(void)
     check_that(tables_wide_parameter_seeded(&set, &low, &high, &failed) && (low == 0x00005800ff067b82ULL) &&
                    (high == 0x000fc00000000a00ULL),
                "encoded: the seed of a wide parameter is LDC.64 R6, c[0x0][0x160], its size the choice of 8 bytes");
-    const TablesSet empty = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
+    const TablesSet empty = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                             EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
     check_that(!tables_wide_parameter_seeded(&empty, &low, &high, &failed) && text_is(failed, "ldc__RaRZ") &&
                    (low == 0x00005800ff067b82ULL),
                "encoded: a set with no class of the seed gives no seed, named by the class, the words as they were");
@@ -539,8 +544,10 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u), "classes: the text reads");
+    TablesSet set = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                     EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
+    check_that(tables_set_read(&set, (const unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u),
+               "classes: the text reads");
     check_that(set.count == 4u, "classes: four classes read, the alternate one of them");
     const TablesClass *const mov = &set.class_[0];
     const TablesClass *const ldc = &set.class_[1];
@@ -555,16 +562,18 @@ int program_main(int argc, char **argv)
 
     check_that(mov->fields == 6u, "fields: the move's six encoding lines are its fields");
     const TablesField *const rd = tables_field_named(mov, "Rd");
-    check_that((rd != NULL) && (rd->runs == 1u) && (rd->run[0].first == 16u) && (rd->run[0].last == 23u) &&
+    check_that((rd != EMBED_NULL) && (rd->runs == 1u) && (rd->run[0].first == 16u) && (rd->run[0].last == 23u) &&
                    (rd->width == 8u) && !rd->fixed &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rd->operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "Rd", .ci = EMBED_FALSE)),
                "fields: Rd is bits 16 to 23, written from the operand Rd");
     const TablesField *const fixed = tables_field_named(mov, "src_rel_sb");
-    check_that((fixed != NULL) && fixed->fixed && (fixed->value == 7ULL), "fields: a field written *7 is fixed at 7");
+    check_that((fixed != EMBED_NULL) && fixed->fixed && (fixed->value == 7ULL),
+               "fields: a field written *7 is fixed at 7");
     const TablesField *const opex = tables_field_named(mov, "opex");
-    check_that((opex != NULL) && (opex->runs == 2u) && (opex->run[0].first == 122u) && (opex->run[0].last == 124u) &&
-                   (opex->run[1].first == 105u) && (opex->run[1].last == 109u) && (opex->width == 8u),
+    check_that((opex != EMBED_NULL) && (opex->runs == 2u) && (opex->run[0].first == 122u) &&
+                   (opex->run[0].last == 124u) && (opex->run[1].first == 105u) && (opex->run[1].last == 109u) &&
+                   (opex->width == 8u),
                "fields: opex is two runs, bits 122 to 124 over bits 105 to 109");
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
@@ -572,7 +581,7 @@ int program_main(int argc, char **argv)
     check_that((tables_field_read(opex, low, high) == 0xa5ULL) && (((high >> (122u - 64u)) & 7ULL) == 5ULL) &&
                    (((high >> (105u - 64u)) & 31ULL) == 5ULL),
                "fields: a value written across two runs reads back, its high bits in the high run");
-    check_that(tables_field_named(mov, "Sa_bank") == NULL, "fields: a name the class has no field of is NULL");
+    check_that(tables_field_named(mov, "Sa_bank") == EMBED_NULL, "fields: a name the class has no field of is NULL");
 
     check_that((mov->bank[0] == '\0') && (mov->offset[0] == '\0'), "constant: the move has no constant operand");
     check_that((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ldc->bank, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -583,17 +592,17 @@ int program_main(int argc, char **argv)
     // the two fields joined on one encoding line each take the operand's argument in their place
     const TablesField *const bank = tables_field_by_operand(ldc, ldc->bank);
     const TablesField *const offset = tables_field_by_operand(ldc, ldc->offset);
-    check_that((bank != NULL) &&
+    check_that((bank != EMBED_NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bank->name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "Sc_bank", .ci = EMBED_FALSE)) &&
                    (bank->run[0].first == 54u) && (bank->run[0].last == 58u),
                "constant: the bank's field is the first of the joined line, bits 54 to 58");
-    check_that((offset != NULL) &&
+    check_that((offset != EMBED_NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = offset->name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "Sc_addr", .ci = EMBED_FALSE)) &&
                    (offset->run[0].first == 40u) && (offset->run[0].last == 53u) && (offset->width == 14u),
                "constant: the offset's field is the second, bits 40 to 53");
-    check_that(tables_field_by_operand(mov, "Sa_bank") == NULL, "constant: an operand no field takes is NULL");
+    check_that(tables_field_by_operand(mov, "Sa_bank") == EMBED_NULL, "constant: an operand no field takes is NULL");
     check_that((ldc->offset_bits == 17u) && (mov->offset_bits == 0u),
                "constant: the offset operand's width is read off the FORMAT, SImm(17), and a class with none reads 0");
     // the bytes a read takes: the size operand's choices as the FORMAT lists them, U8 S8 U16 S16 32 64. The value of
@@ -618,15 +627,16 @@ int program_main(int argc, char **argv)
     check_that(tables_class_offset(ldc, read_low, read_high) == 0x118ULL,
                "described: a fourteen-bit offset field of 0x46 under a seventeen-bit operand is byte 0x118");
     char line[256];
-    check_that(tables_class_described(&set, read_low, read_high, line, sizeof(line)) &&
+    check_that(tables_class_described(&set, read_low, read_high, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "ldc__RaRZ bank 0 offset 0x118 reads 8",
-                               .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
+                               .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
                "described: the load's line names its class, bank 0, offset 0x118 and eight bytes read");
-    check_that(!tables_class_described(&set, 0ULL, 0ULL, line, sizeof(line)) &&
-                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = " -", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
-               "described: an encoding no class reads is named -");
+    check_that(
+        !tables_class_described(&set, 0ULL, 0ULL, line, EMBED_SIZEOF(line)) &&
+            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " -",
+                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
+        "described: an encoding no class reads is named -");
 
     // the conditions: the move's one on its register's range, and the load's three. The load's first two are on its
     // registers. Its third, under ILLEGAL_INSTR_ENCODING_ERROR, is on the encoding, and the reader marks it so
@@ -636,29 +646,32 @@ int program_main(int argc, char **argv)
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ldc->size_list, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "SZ_U8_S8_U16_S16_32_64", .ci = EMBED_FALSE)),
                "conditions: the conditions of each class are stored, the encoding's marked, under their list's name");
-    const char *failed = NULL;
+    const char *failed = EMBED_NULL;
     unsigned long long odd_low = read_low;
     unsigned long long odd_high = read_high;
     tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 7ULL);
-    check_that(!tables_class_legal(&set, ldc, odd_low, odd_high, &failed) && (failed != NULL) &&
-                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "% 2", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
-               "conditions: a 64-bit load into R7 fails the misaligned condition");
+    check_that(
+        !tables_class_legal(&set, ldc, odd_low, odd_high, &failed) && (failed != EMBED_NULL) &&
+            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "% 2",
+                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
+        "conditions: a 64-bit load into R7 fails the misaligned condition");
     tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 6ULL);
-    check_that(tables_class_legal(&set, ldc, odd_low, odd_high, NULL),
+    check_that(tables_class_legal(&set, ldc, odd_low, odd_high, EMBED_NULL),
                "conditions: the same load into R6 satisfies every condition");
     tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 254ULL);
-    check_that(!tables_class_legal(&set, ldc, odd_low, odd_high, &failed) &&
-                   (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "R254", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
-               "conditions: a 64-bit load into R254 fails the range condition");
+    check_that(
+        !tables_class_legal(&set, ldc, odd_low, odd_high, &failed) &&
+            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "R254", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL),
+        "conditions: a 64-bit load into R254 fails the range condition");
     tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 255ULL);
-    check_that(tables_class_legal(&set, ldc, odd_low, odd_high, NULL), "conditions: a 64-bit load into RZ is legal");
+    check_that(tables_class_legal(&set, ldc, odd_low, odd_high, EMBED_NULL),
+               "conditions: a 64-bit load into RZ is legal");
     tables_field_write(tables_field_named(ldc, "sz"), &odd_low, &odd_high, 4ULL);
     tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 7ULL);
-    check_that(tables_class_legal(&set, ldc, odd_low, odd_high, NULL),
+    check_that(tables_class_legal(&set, ldc, odd_low, odd_high, EMBED_NULL),
                "conditions: a 32-bit load into R7 is legal, the width's guard not met");
-    check_that(tables_class_legal(&set, mov, low, high, NULL),
+    check_that(tables_class_legal(&set, mov, low, high, EMBED_NULL),
                "conditions: the move's eight-bit register is always in range");
 
     low = 0ULL;
@@ -671,7 +684,7 @@ int program_main(int argc, char **argv)
     tables_field_write(tables_field_named(ldc, "opcode"), &low, &high, 0xb82ULL);
     check_that(tables_class_of(&set, low, high) == ldc, "class of: one with the load's opcode is the load's");
     tables_field_write(tables_field_named(ldc, "opcode"), &low, &high, 0x1b82ULL);
-    check_that(tables_class_of(&set, low, high) == NULL, "class of: one with bit 91 set is no class's");
+    check_that(tables_class_of(&set, low, high) == EMBED_NULL, "class of: one with bit 91 set is no class's");
 
     // the qualifiers: the slash operands of a FORMAT line, each with its list, its default where it has one and its
     // operand. Then the choices of each list that a class names, and the qualifiers that an encoding writes
@@ -705,102 +718,113 @@ int program_main(int argc, char **argv)
     tables_field_write(tables_field_named(ldg, "sz"), &qualified_low, &qualified_high, 4ULL);
     tables_field_write(tables_field_named(ldg, "mem"), &qualified_low, &qualified_high, 0ULL);
     char qualified[64];
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 1u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E", .ci = EMBED_FALSE)),
-               "qualifiers: a load with e set and every other choice its default writes .E");
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 1u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".E",
+                        .ci = EMBED_FALSE)),
+        "qualifiers: a load with e set and every other choice its default writes .E");
     tables_field_write(tables_field_named(ldg, "sz"), &qualified_low, &qualified_high, 5ULL);
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 2u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E.64", .ci = EMBED_FALSE)),
-               "qualifiers: sz of 5 writes the last name of its value, .E.64");
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 2u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = ".E.64", .ci = EMBED_FALSE)),
+        "qualifiers: sz of 5 writes the last name of its value, .E.64");
     tables_field_write(tables_field_named(ldg, "sz"), &qualified_low, &qualified_high, 4ULL);
     tables_field_write(tables_field_named(ldg, "mem"), &qualified_low, &qualified_high, 4ULL);
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 2u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E.CONSTANT", .ci = EMBED_FALSE)),
-               "qualifiers: mem of 4 reads the first row of the table that gives 4, and writes .E.CONSTANT");
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 2u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = ".E.CONSTANT", .ci = EMBED_FALSE)),
+        "qualifiers: mem of 4 reads the first row of the table that gives 4, and writes .E.CONSTANT");
     tables_field_write(tables_field_named(ldg, "mem"), &qualified_low, &qualified_high, 5ULL);
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 3u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E.STRONG.SM", .ci = EMBED_FALSE)),
-               "qualifiers: mem of 5 writes .E.STRONG.SM, in the order of the FORMAT");
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 3u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = ".E.STRONG.SM", .ci = EMBED_FALSE)),
+        "qualifiers: mem of 5 writes .E.STRONG.SM, in the order of the FORMAT");
     tables_field_write(tables_field_named(ldg, "wide"), &qualified_low, &qualified_high, 1ULL);
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 4u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E.STRONG.SM.WIDE", .ci = EMBED_FALSE)),
-               "qualifiers: a slash operand with no default writes the name of its value where it has one");
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 4u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = ".E.STRONG.SM.WIDE", .ci = EMBED_FALSE)),
+        "qualifiers: a slash operand with no default writes the name of its value where it has one");
     tables_field_write(tables_field_named(ldg, "wide"), &qualified_low, &qualified_high, 0ULL);
     tables_field_write(tables_field_named(ldg, "mem"), &qualified_low, &qualified_high, 9ULL);
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 1u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E", .ci = EMBED_FALSE)),
-               "qualifiers: a value of mem that no row gives writes none of the three qualifiers in it");
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 1u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".E",
+                        .ci = EMBED_FALSE)),
+        "qualifiers: a value of mem that no row gives writes none of the three qualifiers in it");
     tables_field_write(tables_field_named(ldg, "mem"), &qualified_low, &qualified_high, 6ULL);
-    check_that((tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, sizeof(qualified)) == 3u) &&
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = ".E.CONSTANT.PRIVATE", .ci = EMBED_FALSE)),
-               "qualifiers: a choice with no value takes the value after the choice before it, PRIVATE 1");
-    check_that((tables_class_qualified(&set, ldc, read_low, read_high, qualified, sizeof(qualified)) == 1u) &&
+    check_that(
+        (tables_class_qualified(&set, ldg, qualified_low, qualified_high, qualified, EMBED_SIZEOF(qualified)) == 3u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = ".E.CONSTANT.PRIVATE", .ci = EMBED_FALSE)),
+        "qualifiers: a choice with no value takes the value after the choice before it, PRIVATE 1");
+    check_that((tables_class_qualified(&set, ldc, read_low, read_high, qualified, EMBED_SIZEOF(qualified)) == 1u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = ".64", .ci = EMBED_FALSE)) &&
-                   (tables_class_qualified(&set, mov, low, high, qualified, sizeof(qualified)) == 0u) &&
+                   (tables_class_qualified(&set, mov, low, high, qualified, EMBED_SIZEOF(qualified)) == 0u) &&
                    (qualified[0] == '\0'),
                "qualifiers: the constant load of 64 bits writes .64, and the move writes nothing");
     unsigned long long alternate_low = 0ULL;
     unsigned long long alternate_high = 0ULL;
     tables_field_write(tables_field_named(alternate, "opcode"), &alternate_low, &alternate_high, alternate->opcode);
-    check_that(
-        (tables_class_qualified(&set, alternate, alternate_low, alternate_high, qualified, sizeof(qualified)) == 1u) &&
-            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = ".WIDE", .ci = EMBED_FALSE)),
-        "qualifiers: a slash operand with no field and no default writes the one choice of its list");
+    check_that((tables_class_qualified(&set, alternate, alternate_low, alternate_high, qualified,
+                                       EMBED_SIZEOF(qualified)) == 1u) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qualified, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = ".WIDE", .ci = EMBED_FALSE)),
+               "qualifiers: a slash operand with no field and no default writes the one choice of its list");
     check_that(set.refused[0] == '\0', "qualifiers: a text with every name inside its bound is not refused");
     tables_set_freed(&set);
-    check_that((set.class_ == NULL) && (set.count == 0u) && (set.choice == NULL) && (set.choices == 0u) &&
-                   (set.row == NULL) && (set.rows == 0u),
+    check_that((set.class_ == EMBED_NULL) && (set.count == 0u) && (set.choice == EMBED_NULL) && (set.choices == 0u) &&
+                   (set.row == EMBED_NULL) && (set.rows == 0u),
                "classes: the set freed contains nothing");
 
-    TablesSet past = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    check_that(!tables_set_read(&past, (const unsigned char *)s_past_bound, sizeof(s_past_bound) - 1u) &&
+    TablesSet past = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                      EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
+    check_that(!tables_set_read(&past, (const unsigned char *)s_past_bound, EMBED_SIZEOF(s_past_bound) - 1u) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = past.refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "FORMAT PREDICATE", .ci = EMBED_FALSE)),
                "refused: a default past the bound of a name refuses the text, with the line that holds it");
     tables_set_freed(&past);
-    check_that(!tables_set_read(&past, (const unsigned char *)s_list_past_bound, sizeof(s_list_past_bound) - 1u) &&
-                   (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = past.refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "SEM ", .ci = EMBED_FALSE)) &&
-                   (past.count == 1u) && (past.choice == NULL) && (past.choices == 0u) && (past.row == NULL) &&
-                   (past.rows == 0u),
-               "refused: a choice past the bound of a name refuses the text, and the set keeps no choice and no row");
+    check_that(
+        !tables_set_read(&past, (const unsigned char *)s_list_past_bound, EMBED_SIZEOF(s_list_past_bound) - 1u) &&
+            (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = past.refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "SEM ", .ci = EMBED_FALSE)) &&
+            (past.count == 1u) && (past.choice == EMBED_NULL) && (past.choices == 0u) && (past.row == EMBED_NULL) &&
+            (past.rows == 0u),
+        "refused: a choice past the bound of a name refuses the text, and the set keeps no choice and no row");
     tables_set_freed(&past);
     {
-        TablesSet many = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
+        TablesSet many = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                          EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
         const int read =
-            tables_set_read(&many, (const unsigned char *)s_conditions_many, sizeof(s_conditions_many) - 1u);
-        const TablesClass *const moved = read ? tables_class_named(&many, "mov__R") : NULL;
-        const char *failed_many = NULL;
+            tables_set_read(&many, (const unsigned char *)s_conditions_many, EMBED_SIZEOF(s_conditions_many) - 1u);
+        const TablesClass *const moved = read ? tables_class_named(&many, "mov__R") : EMBED_NULL;
+        const char *failed_many = EMBED_NULL;
         unsigned long long many_low = 0ULL;
         unsigned long long many_high = 0ULL;
-        if (moved != NULL)
+        if (moved != EMBED_NULL)
         {
             tables_field_write(tables_field_named(moved, "Rd"), &many_low, &many_high, 17ULL);
         }
-        check_that((moved != NULL) && (moved->conditions == 17u) &&
-                       !tables_class_legal(&many, moved, many_low, many_high, &failed_many) && (failed_many != NULL) &&
+        check_that((moved != EMBED_NULL) && (moved->conditions == 17u) &&
+                       !tables_class_legal(&many, moved, many_low, many_high, &failed_many) &&
+                       (failed_many != EMBED_NULL) &&
                        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = failed_many, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "((Rd)!=17)", .ci = EMBED_FALSE)),
                    "conditions: a class keeps all 17 of its conditions, and the seventeenth judges an encoding");
         tables_set_freed(&many);
     }
     check_that(!tables_set_read(&past, (const unsigned char *)s_condition_text_past_bound,
-                                sizeof(s_condition_text_past_bound) - 1u) &&
+                                EMBED_SIZEOF(s_condition_text_past_bound) - 1u) &&
                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = past.refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = " ((Rd)!=1)&&((Rd)!=2)", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .ci = EMBED_FALSE) != NULL),
+                               .ci = EMBED_FALSE) != EMBED_NULL),
                "refused: a condition past the bound of its text refuses the text, with its line");
     tables_set_freed(&past);
-    for (embed_word each = 0u; each < sizeof(s_refused) / sizeof(s_refused[0]); each += 1u)
+    for (embed_word each = 0u; each < EMBED_SIZEOF(s_refused) / EMBED_SIZEOF(s_refused[0]); each += 1u)
     {
         const embed_word size =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[each].text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -812,11 +836,12 @@ int program_main(int argc, char **argv)
         tables_set_freed(&past);
     }
     {
-        TablesSet wide = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-        const int read = tables_set_read(&wide, (const unsigned char *)s_wide_class, sizeof(s_wide_class) - 1u);
-        const TablesClass *const atom = read ? tables_class_named(&wide, "atom__R") : NULL;
-        const TablesField *const sb = (atom != NULL) ? tables_field_named(atom, "Sb") : NULL;
-        check_that((sb != NULL) && (atom->fields == 3u) &&
+        TablesSet wide = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                          EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
+        const int read = tables_set_read(&wide, (const unsigned char *)s_wide_class, EMBED_SIZEOF(s_wide_class) - 1u);
+        const TablesClass *const atom = read ? tables_class_named(&wide, "atom__R") : EMBED_NULL;
+        const TablesField *const sb = (atom != EMBED_NULL) ? tables_field_named(atom, "Sb") : EMBED_NULL;
+        check_that((sb != EMBED_NULL) && (atom->fields == 3u) &&
                        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = sb->operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "Sb1 convertFloatType(ofmt == `OFMT@E8M7_V2 || ofmt == `OFMT@BF16_V2, "
                                             "E8M7Imm, ofmt == `OFMT@E6M9_V2, E6M9Imm, F16Imm)",
@@ -826,14 +851,14 @@ int program_main(int argc, char **argv)
         unsigned long long sized_high = 0ULL;
         unsigned int nine = 0u;
         unsigned int halves = 0u;
-        if (atom != NULL)
+        if (atom != EMBED_NULL)
         {
             tables_field_write(tables_field_named(atom, "sz"), &sized_low, &sized_high, 8ULL);
             nine = tables_class_bytes(atom, sized_low, sized_high);
             tables_field_write(tables_field_named(atom, "sz"), &sized_low, &sized_high, 7ULL);
             halves = tables_class_bytes(atom, sized_low, sized_high);
         }
-        check_that((atom != NULL) && (atom->sizes == 9u) && (nine == 8u),
+        check_that((atom != EMBED_NULL) && (atom->sizes == 9u) && (nine == 8u),
                    "size: the ninth choice of a size list, F64RN, reads eight bytes");
         check_that(halves == 4u, "size: F16x2RN, two halves of 16 bits, reads four bytes");
         tables_set_freed(&wide);

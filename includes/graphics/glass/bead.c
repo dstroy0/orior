@@ -555,12 +555,12 @@ void bead_init(const BeadBakeCfg *args)
 {
     BeadAtlas *const atlas = args->atlas;
     atlas->made = 0u;
-    memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
+    memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = EMBED_SIZEOF(atlas->baked)});
     atlas->tools = 0u;
     atlas->lights = 0u;
     atlas->shape = BEAD_SHAPE_DOME;
     atlas->radius = 0u;
-    atlas->cells.pixels = NULL;
+    atlas->cells.pixels = EMBED_NULL;
     atlas->cells.width = 0u;
     atlas->cells.height = 0u;
 }
@@ -590,7 +590,7 @@ unsigned long long bead_bytes(const BeadBakeCfg *args)
         return 0ULL;
     }
     const unsigned long long stride = args->width + (2ULL * args->pad) + (2ULL * args->reach);
-    return stride * bead_rows(args) * sizeof(Color);
+    return stride * bead_rows(args) * EMBED_SIZEOF(Color);
 }
 
 int bead_bake(const BeadBakeCfg *args)
@@ -599,10 +599,10 @@ int bead_bake(const BeadBakeCfg *args)
     const unsigned int cell_width = args->width + (2u * args->pad);
     const unsigned int cell_height = args->height + (2u * args->pad);
     const unsigned int lights = (args->light_count > LIGHTS_MAX) ? LIGHTS_MAX : args->light_count;
-    if (bead_sizes_refused(args) || (args->pixels == NULL))
+    if (bead_sizes_refused(args) || (args->pixels == EMBED_NULL))
     {
         atlas->made = 0u;
-        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
+        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = EMBED_SIZEOF(atlas->baked)});
         return 0;
     }
     // the raster arranged again for new sizes, every button's frames unbaked
@@ -610,7 +610,7 @@ int bead_bake(const BeadBakeCfg *args)
         (atlas->reach != args->reach) || (atlas->tools != args->tools))
     {
         atlas->made = 0u;
-        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
+        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = EMBED_SIZEOF(atlas->baked)});
         atlas->width = args->width;
         atlas->height = args->height;
         atlas->pad = args->pad;
@@ -646,7 +646,7 @@ int bead_bake(const BeadBakeCfg *args)
     }
     if (relit)
     {
-        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
+        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = EMBED_SIZEOF(atlas->baked)});
     }
     // A button sized anew unbakes its own frames. A button moved alone keeps them and the place that they baked at. A
     // button with no frame baked takes its new place
@@ -779,7 +779,7 @@ void bead_blit(const BeadBlitCfg *args)
         {
             memor.cpy(&(MemoriaCfg){.dst = to + first,
                                     .src = from + (left + first),
-                                    .bytes = (unsigned long long)(past - first) * sizeof(Color)});
+                                    .bytes = (unsigned long long)(past - first) * EMBED_SIZEOF(Color)});
         }
         for (int column = 0; column < first; column += 1)
         {

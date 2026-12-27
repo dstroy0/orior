@@ -278,7 +278,7 @@ PLATFORM_DEVICE_KERNEL(which_nonces_win, const embed_u32 *midstate, const embed_
                        unsigned long long *by_bit, unsigned long long *by_weight, unsigned long long *winners)
 #if defined(__CUDACC__)
 {
-    // Sixty-four bits of counter. The whole nonce space is 2^32, and a embed_u32 loop cannot express
+    // Sixty-four bits of counter. The whole nonce space is 2^32, and an embed_u32 loop cannot express
     // its own bound. A sweep of 2^31 leaves bit thirty-one zero in every sample. That reads as a
     // 180 sigma bias against an expectation over the full space: an artifact of the range, and not a
     // property of SHA-256.
@@ -410,16 +410,17 @@ int program_main(int argc, char **argv)
     unsigned long long *device_win = nullptr;
     unsigned long long *device_winners = nullptr;
     unsigned long long *device_walked = nullptr;
-    (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(8u * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                      (void **)&device_midstate);
-    (void)platform_device_room_taken(3u * sizeof(embed_u32), platform_place_g_program_owner, 1, (void **)&device_tail);
-    (void)platform_device_room_taken(256u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(3u * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
+                                     (void **)&device_tail);
+    (void)platform_device_room_taken(256u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_all);
-    (void)platform_device_room_taken(256u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(256u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_win);
-    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_winners);
-    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                      (void **)&device_walked);
 
     // Room for the photographs themselves. Thus the host can score pairs. A counter update per pair
@@ -430,20 +431,20 @@ int program_main(int argc, char **argv)
     embed_u32 *device_control_photos = nullptr;
     unsigned *device_winner_count = nullptr;
     unsigned *device_control_count = nullptr;
-    (void)platform_device_room_taken((embed_word)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner,
-                                     1, (void **)&device_winner_photos);
-    (void)platform_device_room_taken((embed_word)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner,
-                                     1, (void **)&device_control_photos);
-    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken((embed_word)PHOTO_LIMIT * 8u * EMBED_SIZEOF(embed_u32),
+                                     platform_place_g_program_owner, 1, (void **)&device_winner_photos);
+    (void)platform_device_room_taken((embed_word)PHOTO_LIMIT * 8u * EMBED_SIZEOF(embed_u32),
+                                     platform_place_g_program_owner, 1, (void **)&device_control_photos);
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
                                      (void **)&device_winner_count);
-    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken(EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
                                      (void **)&device_control_count);
 
     // the photographs that come back, static for their size: PHOTO_LIMIT a kind, eight words each
     static embed_u32 winner_photos[(embed_word)PHOTO_LIMIT * 8u];
     static embed_u32 control_photos[(embed_word)PHOTO_LIMIT * 8u];
-    (void)platform_device_crossed_into(device_midstate, midstate, sizeof(midstate));
-    (void)platform_device_crossed_into(device_tail, tail, sizeof(tail));
+    (void)platform_device_crossed_into(device_midstate, midstate, EMBED_SIZEOF(midstate));
+    (void)platform_device_crossed_into(device_tail, tail, EMBED_SIZEOF(tail));
 
     mmgr_line_put(platform_line_out(), "\n  ");
     mmgr_line_put_right(platform_line_out(), "round", 8u);
@@ -473,13 +474,13 @@ int program_main(int argc, char **argv)
 
     for (unsigned which = 0u; which < WATCHED; which += 1u)
     {
-        (void)platform_device_filled(device_all, (unsigned char)(0), 256u * sizeof(unsigned long long));
-        (void)platform_device_filled(device_win, (unsigned char)(0), 256u * sizeof(unsigned long long));
-        (void)platform_device_filled(device_winners, (unsigned char)(0), sizeof(unsigned long long));
-        (void)platform_device_filled(device_walked, (unsigned char)(0), sizeof(unsigned long long));
+        (void)platform_device_filled(device_all, (unsigned char)(0), 256u * EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_win, (unsigned char)(0), 256u * EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_winners, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_walked, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
 
-        (void)platform_device_filled(device_winner_count, (unsigned char)(0), sizeof(unsigned));
-        (void)platform_device_filled(device_control_count, (unsigned char)(0), sizeof(unsigned));
+        (void)platform_device_filled(device_winner_count, (unsigned char)(0), EMBED_SIZEOF(unsigned));
+        (void)platform_device_filled(device_control_count, (unsigned char)(0), EMBED_SIZEOF(unsigned));
 
         PLATFORM_DEVICE_LAUNCH(look_for_the_trap, 2048, 128, 0u, device_midstate, device_tail, nonces, watch_at[which],
                                device_all, device_win, device_winners, device_walked, device_winner_photos,
@@ -490,10 +491,10 @@ int program_main(int argc, char **argv)
         unsigned long long ones_win[256];
         unsigned long long winners = 0u;
         unsigned long long walked = 0u;
-        (void)platform_device_crossed_out(ones_all, device_all, sizeof(ones_all));
-        (void)platform_device_crossed_out(ones_win, device_win, sizeof(ones_win));
-        (void)platform_device_crossed_out(&winners, device_winners, sizeof(winners));
-        (void)platform_device_crossed_out(&walked, device_walked, sizeof(walked));
+        (void)platform_device_crossed_out(ones_all, device_all, EMBED_SIZEOF(ones_all));
+        (void)platform_device_crossed_out(ones_win, device_win, EMBED_SIZEOF(ones_win));
+        (void)platform_device_crossed_out(&winners, device_winners, EMBED_SIZEOF(winners));
+        (void)platform_device_crossed_out(&walked, device_walked, EMBED_SIZEOF(walked));
 
         // Each bit is a two-proportion test: how often it was one among winners, against how often
         // among everything. A rule that rejects early needs at least one bit where those differ.
@@ -543,17 +544,17 @@ int program_main(int argc, char **argv)
         // test is blind to exactly that.
         unsigned winners_found = 0u;
         unsigned control_found = 0u;
-        (void)platform_device_crossed_out(&winners_found, device_winner_count, sizeof(winners_found));
-        (void)platform_device_crossed_out(&control_found, device_control_count, sizeof(control_found));
+        (void)platform_device_crossed_out(&winners_found, device_winner_count, EMBED_SIZEOF(winners_found));
+        (void)platform_device_crossed_out(&control_found, device_control_count, EMBED_SIZEOF(control_found));
         winners_found = (winners_found < PHOTO_LIMIT) ? winners_found : PHOTO_LIMIT;
         control_found = (control_found < PHOTO_LIMIT) ? control_found : PHOTO_LIMIT;
 
         if ((winners_found > 200u) && (control_found > 200u))
         {
             (void)platform_device_crossed_out(winner_photos, device_winner_photos,
-                                              (embed_word)winners_found * 8u * sizeof(embed_u32));
+                                              (embed_word)winners_found * 8u * EMBED_SIZEOF(embed_u32));
             (void)platform_device_crossed_out(control_photos, device_control_photos,
-                                              (embed_word)control_found * 8u * sizeof(embed_u32));
+                                              (embed_word)control_found * 8u * EMBED_SIZEOF(embed_u32));
 
             double loudest_pair = 0.0;
             unsigned loud_left = 0u;
@@ -609,7 +610,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "/");
             {
                 char piece_1[64];
-                VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                VerbaLinea piece_1_line = mmgr_line_over(piece_1, EMBED_SIZEOF(piece_1));
                 mmgr_line_decimal(&piece_1_line, (embed_u64)(unsigned)(control_found), 1u);
                 (void)mmgr_line_finish(&piece_1_line);
                 mmgr_line_put_columns(platform_line_out(), piece_1, 6u);
@@ -652,15 +653,15 @@ int program_main(int argc, char **argv)
         unsigned long long *device_by_bit = nullptr;
         unsigned long long *device_by_weight = nullptr;
         unsigned long long *device_won = nullptr;
-        (void)platform_device_room_taken(32u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(32u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_by_bit);
-        (void)platform_device_room_taken(33u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(33u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_by_weight);
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_won);
-        (void)platform_device_filled(device_by_bit, (unsigned char)(0), 32u * sizeof(unsigned long long));
-        (void)platform_device_filled(device_by_weight, (unsigned char)(0), 33u * sizeof(unsigned long long));
-        (void)platform_device_filled(device_won, (unsigned char)(0), sizeof(unsigned long long));
+        (void)platform_device_filled(device_by_bit, (unsigned char)(0), 32u * EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_by_weight, (unsigned char)(0), 33u * EMBED_SIZEOF(unsigned long long));
+        (void)platform_device_filled(device_won, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
 
         // The whole space, always, whatever the sample size above. A partial sweep leaves the high
         // bits unrepresented, and every expectation here covers the full 2^32.
@@ -672,9 +673,9 @@ int program_main(int argc, char **argv)
         unsigned long long by_bit[32];
         unsigned long long by_weight[33];
         unsigned long long won = 0u;
-        (void)platform_device_crossed_out(by_bit, device_by_bit, sizeof(by_bit));
-        (void)platform_device_crossed_out(by_weight, device_by_weight, sizeof(by_weight));
-        (void)platform_device_crossed_out(&won, device_won, sizeof(won));
+        (void)platform_device_crossed_out(by_bit, device_by_bit, EMBED_SIZEOF(by_bit));
+        (void)platform_device_crossed_out(by_weight, device_by_weight, EMBED_SIZEOF(by_weight));
+        (void)platform_device_crossed_out(&won, device_won, EMBED_SIZEOF(won));
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(won), 1u);

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "qasm.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -47,20 +47,20 @@ int program_main(int count, char **arguments)
     {
         return QASM_EXIT_USAGE;
     }
-    const char *path = NULL;
+    const char *path = EMBED_NULL;
     for (int at = 1; at < count; at += 1)
     {
-        if ((path == NULL) && (arguments[at][0] != '-'))
+        if ((path == EMBED_NULL) && (arguments[at][0] != '-'))
         {
             path = arguments[at];
         }
         else
         {
-            path = NULL;
+            path = EMBED_NULL;
             break;
         }
     }
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -72,11 +72,11 @@ int program_main(int count, char **arguments)
         return QASM_EXIT_USAGE;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     char reason[QASM_REASON_CAPACITY];
     reason[0] = '\0';
     QasmCircuit circuit;
-    const QasmReadRequest read = {path, NULL, 0u, reason, sizeof(reason), &error};
+    const QasmReadRequest read = {path, EMBED_NULL, 0u, reason, EMBED_SIZEOF(reason), &error};
     if (qasm_read(&read, &circuit) == QASM_ERROR)
     {
         if (reason[0] != '\0')
@@ -93,12 +93,12 @@ int program_main(int count, char **arguments)
         }
         return QASM_EXIT_ERROR;
     }
-    QasmJob *job = NULL;
+    QasmJob *job = EMBED_NULL;
     if (on_host == 0)
     {
         // the job is named by the run's path and the circuit's size
         char named[QASM_REASON_CAPACITY];
-        VerbaLinea formed_line_1 = mmgr_line_over(named, sizeof(named));
+        VerbaLinea formed_line_1 = mmgr_line_over(named, EMBED_SIZEOF(named));
         mmgr_line_put(&formed_line_1, "qasm_bitstring ");
         mmgr_line_put(&formed_line_1, path);
         mmgr_line_put(&formed_line_1, " ");
@@ -117,12 +117,12 @@ int program_main(int count, char **arguments)
         }
     }
     QasmOutcome outcome;
-    const QasmRunRequest run = {&circuit, on_host, NULL, &error};
+    const QasmRunRequest run = {&circuit, on_host, EMBED_NULL, &error};
     const long ran = qasm_run(&run, &outcome);
-    if (job != NULL)
+    if (job != EMBED_NULL)
     {
         EngineError released;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &released, .bytes = sizeof(released), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &released, .bytes = EMBED_SIZEOF(released), .val = 0);
         qasm_job_release(job, &released);
     }
     if (ran == QASM_ERROR)
@@ -139,12 +139,12 @@ int program_main(int count, char **arguments)
     char peak[96];
     char second[96];
     char slack[96];
-    qasm_bitstring(&circuit, outcome.peak, bitstring, sizeof(bitstring));
-    qasm_bitstring(&circuit, outcome.runner_up, runner_up, sizeof(runner_up));
-    qasm_units_decimal(circuit.bound, QASM_PLACES, bound, sizeof(bound));
-    qasm_units_decimal(outcome.peak_units, QASM_PLACES, peak, sizeof(peak));
-    qasm_units_decimal(outcome.runner_up_units, QASM_PLACES, second, sizeof(second));
-    qasm_units_decimal(outcome.slack_units, QASM_PLACES, slack, sizeof(slack));
+    qasm_bitstring(&circuit, outcome.peak, bitstring, EMBED_SIZEOF(bitstring));
+    qasm_bitstring(&circuit, outcome.runner_up, runner_up, EMBED_SIZEOF(runner_up));
+    qasm_units_decimal(circuit.bound, QASM_PLACES, bound, EMBED_SIZEOF(bound));
+    qasm_units_decimal(outcome.peak_units, QASM_PLACES, peak, EMBED_SIZEOF(peak));
+    qasm_units_decimal(outcome.runner_up_units, QASM_PLACES, second, EMBED_SIZEOF(second));
+    qasm_units_decimal(outcome.slack_units, QASM_PLACES, slack, EMBED_SIZEOF(slack));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "qubits     ");

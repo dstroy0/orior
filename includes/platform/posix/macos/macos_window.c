@@ -329,7 +329,7 @@ static double system_window_scale(const SystemMacCtx *args)
     return (scale > 0.0) ? scale : 1.0;
 }
 
-// the record of the window whose view or delegate is `object`, NULL where none is
+// the record of the window whose view or delegate is `object`, EMBED_NULL where none is
 static System *system_of(const SystemMacCtx *args)
 {
     for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
@@ -340,22 +340,22 @@ static System *system_of(const SystemMacCtx *args)
             return &s_systems[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// the first record no window is on, cleared and taken: NULL where every one is
+// the first record no window is on, cleared and taken: EMBED_NULL where every one is
 static System *system_record_take(void)
 {
     for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
     {
         if (!s_systems[at].taken)
         {
-            memor.set(&(MemoriaCfg){.dst = &s_systems[at], .val = 0, .bytes = sizeof(s_systems[at])});
+            memor.set(&(MemoriaCfg){.dst = &s_systems[at], .val = 0, .bytes = EMBED_SIZEOF(s_systems[at])});
             s_systems[at].taken = 1;
             return &s_systems[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // an event of the application's own put first in the queue. The loop then takes it and reads whether its window closed
@@ -366,7 +366,7 @@ static void system_loop_poke(void)
             system_class("NSEvent"),
             system_selector("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:"
                             "data2:"),
-            SYSTEM_EVENT_APPLICATION_DEFINED, CGPointZero, 0UL, 0.0, 0L, (id)NULL, (short)0, 0L, 0L);
+            SYSTEM_EVENT_APPLICATION_DEFINED, CGPointZero, 0UL, 0.0, 0L, (id)EMBED_NULL, (short)0, 0L, 0L);
     ((void (*)(id, SEL, id, BOOL))objc_msgSend)(system_application(), system_selector("postEvent:atStart:"), event,
                                                 YES);
 }
@@ -385,7 +385,7 @@ EMBED_INLINE Input system_at(const SystemMacCtx *args)
 {
     const CGPoint in_window = system_point(args->event, "locationInWindow");
     const CGPoint in_view = ((CGPoint (*)(id, SEL, CGPoint, id))objc_msgSend)(
-        args->system->view, system_selector("convertPoint:fromView:"), in_window, (id)NULL);
+        args->system->view, system_selector("convertPoint:fromView:"), in_window, (id)EMBED_NULL);
     const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system);
     // a client's pixels are far inside what an int counts
     return (Input){.x = (int)(in_view.x * scale), .y = (int)(in_view.y * scale)};
@@ -415,7 +415,7 @@ EMBED_INLINE void system_border_set(const SystemMacCtx *args)
     const Color color = plain ? 0u : (system->focused ? system->border_active : system->border_inactive);
     const id layer = system_send(system->view, "layer");
     system_send_double(layer, "setCornerRadius:", plain ? 0.0 : SYSTEM_CORNER_RADIUS);
-    if ((color == system->border_shown) || (layer == NULL))
+    if ((color == system->border_shown) || (layer == EMBED_NULL))
     {
         return;
     }
@@ -454,8 +454,8 @@ EMBED_INLINE void system_sized(const SystemMacCtx *args)
     // the refreshes of the screen in a second, where the screen says; macOS 12 and later say
     long rate = SYSTEM_RATE;
     const id screen = system_send(system->window, "screen");
-    if ((screen != NULL) && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(screen, system_selector("respondsToSelector:"),
-                                                                   system_selector("maximumFramesPerSecond")))
+    if ((screen != EMBED_NULL) && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(screen, system_selector("respondsToSelector:"),
+                                                                         system_selector("maximumFramesPerSecond")))
     {
         const long said = system_long(screen, "maximumFramesPerSecond");
         rate = (said > 0L) ? said : SYSTEM_RATE;
@@ -471,7 +471,7 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     const id graphics = system_send(system_class("NSGraphicsContext"), "currentContext");
-    if ((system == NULL) || (graphics == NULL))
+    if ((system == EMBED_NULL) || (graphics == EMBED_NULL))
     {
         return;
     }
@@ -481,17 +481,17 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
                              (double)BLUE_OF(SYSTEM_GROUND) / 255.0, 1.0);
     CGContextFillRect(context, dirty);
     const Raster *const raster = &system->displayed;
-    if ((raster->pixels == NULL) || (raster->width == 0u) || (raster->height == 0u))
+    if ((raster->pixels == EMBED_NULL) || (raster->width == 0u) || (raster->height == 0u))
     {
         return;
     }
-    const embed_word row_bytes = (embed_word)raster->width * sizeof(Color);
+    const embed_word row_bytes = (embed_word)raster->width * EMBED_SIZEOF(Color);
     const CGDataProviderRef provider =
-        CGDataProviderCreateWithData(NULL, raster->pixels, row_bytes * raster->height, NULL);
+        CGDataProviderCreateWithData(EMBED_NULL, raster->pixels, row_bytes * raster->height, EMBED_NULL);
     const CGImageRef image = CGImageCreate(raster->width, raster->height, 8u, 32u, row_bytes, s_color_space,
                                            kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst,
-                                           provider, NULL, false, kCGRenderingIntentDefault);
-    if (image != NULL)
+                                           provider, EMBED_NULL, false, kCGRenderingIntentDefault);
+    if (image != EMBED_NULL)
     {
         // The view counts down from its top, and an image draws up from its rectangle's bottom. The call turns the
         // context over for the image, and the image's first row goes at the top of the client
@@ -581,7 +581,7 @@ EMBED_INLINE int system_key_named(const SystemMacCtx *args)
     static const unsigned short s_functions[12] = {0x7au, 0x78u, 0x63u, 0x76u, 0x60u, 0x61u,
                                                    0x62u, 0x64u, 0x65u, 0x6du, 0x67u, 0x6fu};
     const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(args->event, system_selector("keyCode"));
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_named) / EMBED_SIZEOF(s_named[0]); at += 1u)
     {
         if (s_named[at].code == code)
         {
@@ -599,7 +599,7 @@ EMBED_INLINE int system_key_named(const SystemMacCtx *args)
         }
     }
     const id plain = args->object;
-    const unsigned short first = ((plain != NULL) && (system_unsigned(plain, "length") > 0UL))
+    const unsigned short first = ((plain != EMBED_NULL) && (system_unsigned(plain, "length") > 0UL))
                                      ? ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(
                                            plain, system_selector("characterAtIndex:"), 0UL)
                                      : 0u;
@@ -619,7 +619,7 @@ EMBED_INLINE int system_key_named(const SystemMacCtx *args)
 EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
 {
     const id event = args->event;
-    id plain = NULL;
+    id plain = EMBED_NULL;
     if (((BOOL (*)(id, SEL, SEL))objc_msgSend)(event, system_selector("respondsToSelector:"),
                                                system_selector("charactersByApplyingModifiers:")))
     {
@@ -631,7 +631,7 @@ EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
         plain = system_send(event, "charactersIgnoringModifiers");
     }
     char own[32];
-    VerbaLinea named = {own, sizeof(own), 0ULL};
+    VerbaLinea named = {own, EMBED_SIZEOF(own), 0ULL};
     if (!EMBED_CALL(system_key_named, SystemMacCtx, .event = event, .object = plain, .line = &named) ||
         (mmgr_line_finish(&named) == 0ULL))
     {
@@ -650,7 +650,7 @@ static void system_view_key(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -658,14 +658,14 @@ static void system_view_key(id self, SEL command, id event)
                .repeat = system_bool(event, "isARepeat") ? 1 : 0);
     const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     char own[32];
-    VerbaLinea named = {own, sizeof(own), 0ULL};
+    VerbaLinea named = {own, EMBED_SIZEOF(own), 0ULL};
     // The key's own character, with no modifier but the shift key, as X11 reads a key's symbol
     const int has_name = EMBED_CALL(system_key_named, SystemMacCtx, .event = event,
                                     .object = system_send(event, "charactersIgnoringModifiers"), .line = &named);
     if (has_name && (mmgr_line_finish(&named) != 0ULL))
     {
         char whole[48];
-        VerbaLinea line = {whole, sizeof(whole), 0ULL};
+        VerbaLinea line = {whole, EMBED_SIZEOF(whole), 0ULL};
         mmgr_line_put(&line, (mods & MOD_CONTROL) ? "Mod+" : "");
         mmgr_line_put(&line, (mods & MOD_ALT) ? "Alt+" : "");
         mmgr_line_put(&line, (mods & MOD_SHIFT) ? "Shift+" : "");
@@ -678,14 +678,14 @@ static void system_view_key(id self, SEL command, id event)
                    .system = system);
     }
     const id typed = system_send(event, "characters");
-    if ((mods & MOD_CONTROL) || (typed == NULL) || (system_unsigned(typed, "length") == 0UL))
+    if ((mods & MOD_CONTROL) || (typed == EMBED_NULL) || (system_unsigned(typed, "length") == 0UL))
     {
         return;
     }
     const unsigned short character =
         ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(typed, system_selector("characterAtIndex:"), 0UL);
     const char *const text = system_pointer(typed, "UTF8String");
-    if ((text != NULL) && (character >= 0x20u) && (character != 0x7fu) &&
+    if ((text != EMBED_NULL) && (character >= 0x20u) && (character != 0x7fu) &&
         ((character < SYSTEM_FUNCTION_FIRST) || (character > SYSTEM_FUNCTION_LAST)))
     {
         EMBED_CALL(system_input, SystemMacCtx,
@@ -699,7 +699,7 @@ static void system_view_key_up(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system != NULL)
+    if (system != EMBED_NULL)
     {
         EMBED_CALL(system_key_moved, SystemMacCtx, .system = system, .event = event, .down = 0);
     }
@@ -711,7 +711,7 @@ static void system_view_key_up(id self, SEL command, id event)
 static void system_modifier_moved(System *system, id event)
 {
     const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(event, system_selector("keyCode"));
-    const char *name = NULL;
+    const char *name = EMBED_NULL;
     unsigned long flag = 0UL;
     if ((code == SYSTEM_KEY_SHIFT) || (code == SYSTEM_KEY_SHIFT_RIGHT))
     {
@@ -759,7 +759,7 @@ static void system_view_flags(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -846,12 +846,12 @@ static void system_view_left_down(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if ((system == NULL) || system->blocked)
+    if ((system == EMBED_NULL) || system->blocked)
     {
-        if ((system != NULL) && (system->owned != NULL))
+        if ((system != EMBED_NULL) && (system->owned != EMBED_NULL))
         {
             // a window under a modal one gives the modal one the focus
-            (void)system_send_id(system->owned->window, "makeKeyAndOrderFront:", (id)NULL);
+            (void)system_send_id(system->owned->window, "makeKeyAndOrderFront:", (id)EMBED_NULL);
         }
         return;
     }
@@ -880,7 +880,7 @@ static void system_view_left_dragged(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -897,7 +897,7 @@ static void system_view_left_up(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -918,7 +918,7 @@ static void system_view_moved(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system != NULL)
+    if (system != EMBED_NULL)
     {
         EMBED_CALL(system_moved, SystemMacCtx, .system = system, .event = event);
     }
@@ -929,7 +929,7 @@ static void system_view_right_down(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -947,7 +947,7 @@ static void system_view_right_up(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -962,7 +962,7 @@ static void system_view_right_up(id self, SEL command, id event)
 EMBED_INLINE void system_middle(const SystemMacCtx *args)
 {
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
-    if ((system == NULL) || (system_long(args->event, "buttonNumber") != 2L))
+    if ((system == EMBED_NULL) || (system_long(args->event, "buttonNumber") != 2L))
     {
         return;
     }
@@ -992,7 +992,7 @@ static void system_view_wheel(id self, SEL command, id event)
 {
     (void)command;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -1018,7 +1018,7 @@ static void system_view_exited(id self, SEL command, id event)
     (void)command;
     (void)event;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system != NULL)
+    if (system != EMBED_NULL)
     {
         EMBED_CALL(system_input, SystemMacCtx, .input = LEFT_INPUT(), .system = system);
     }
@@ -1030,7 +1030,7 @@ static BOOL system_delegate_should_close(id self, SEL command, id sender)
     (void)command;
     (void)sender;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system != NULL)
+    if (system != EMBED_NULL)
     {
         system->events->closing(system->context);
     }
@@ -1043,7 +1043,7 @@ static void system_delegate_sized(id self, SEL command, id note)
     (void)command;
     (void)note;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system != NULL)
+    if (system != EMBED_NULL)
     {
         EMBED_CALL(system_sized, SystemMacCtx, .system = system);
         EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
@@ -1054,7 +1054,7 @@ static void system_delegate_sized(id self, SEL command, id note)
 EMBED_INLINE void system_focus(const SystemMacCtx *args)
 {
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -1085,7 +1085,7 @@ static void system_delegate_shown(id self, SEL command, id note)
     (void)command;
     (void)note;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         return;
     }
@@ -1104,7 +1104,7 @@ static void system_delegate_motion(id self, SEL command, id note)
     (void)command;
     (void)note;
     System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
-    if (system != NULL)
+    if (system != EMBED_NULL)
     {
         system->events->motion(system->context);
     }
@@ -1232,7 +1232,7 @@ static void system_window_make(System *system, const WindowPosition *place, cons
         system_send(system_class("NSTrackingArea"), "alloc"), system_selector("initWithRect:options:owner:userInfo:"),
         CGRectZero,
         SYSTEM_TRACK_ENTERED_EXITED | SYSTEM_TRACK_MOVED | SYSTEM_TRACK_ACTIVE_ALWAYS | SYSTEM_TRACK_VISIBLE_RECT,
-        system->view, (id)NULL);
+        system->view, (id)EMBED_NULL);
     (void)system_send_id(system->view, "addTrackingArea:", area);
     (void)system_send(area, "release");
 
@@ -1246,7 +1246,7 @@ static void system_window_make(System *system, const WindowPosition *place, cons
 // the window put on the screen with the focus, its sides told to the view, and the view told it shows
 static void system_window_shown(System *system)
 {
-    (void)system_send_id(system->window, "makeKeyAndOrderFront:", (id)NULL);
+    (void)system_send_id(system->window, "makeKeyAndOrderFront:", (id)EMBED_NULL);
     EMBED_CALL(system_sized, SystemMacCtx, .system = system);
     EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
     EMBED_CALL(system->events->displayed, CallbackCfgEachDisplayedCfg, .context = system->context, .displayed = 1);
@@ -1308,10 +1308,10 @@ unsigned int platform_system_areas(const SystemAreasCfg *args)
 System *system_open(const SystemPositionTitleCfg *args)
 {
     System *const system = system_record_take();
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
-        return NULL;
+        return EMBED_NULL;
     }
     system->events = args->events;
     system->context = args->context;
@@ -1319,19 +1319,19 @@ System *system_open(const SystemPositionTitleCfg *args)
     system_window_make(system, args->place, args->title);
     // the wake of the view's thread: a source on the main run loop in every mode, a move and a resize among them
     CFRunLoopSourceContext source = {.version = 0, .info = system, .perform = system_woken};
-    system->source = CFRunLoopSourceCreate(NULL, 0, &source);
+    system->source = CFRunLoopSourceCreate(EMBED_NULL, 0, &source);
     CFRunLoopAddSource(CFRunLoopGetMain(), system->source, kCFRunLoopCommonModes);
     // the change of the wish for less motion comes to the delegate from the workspace's own center of notes
     const id workspace = system_send(system_class("NSWorkspace"), "sharedWorkspace");
     ((void (*)(id, SEL, id, SEL, id, id))objc_msgSend)(
         system_send(workspace, "notificationCenter"), system_selector("addObserver:selector:name:object:"),
         system->delegate, system_selector("motionChanged:"),
-        NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, (id)NULL);
+        NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, (id)EMBED_NULL);
     // the change of the light or dark scheme comes to the same delegate from the center of notes of every program
     ((void (*)(id, SEL, id, SEL, id, id))objc_msgSend)(
         system_send(system_class("NSDistributedNotificationCenter"), "defaultCenter"),
         system_selector("addObserver:selector:name:object:"), system->delegate, system_selector("motionChanged:"),
-        system_string("AppleInterfaceThemeChangedNotification"), (id)NULL);
+        system_string("AppleInterfaceThemeChangedNotification"), (id)EMBED_NULL);
     system_send_bool(system_application(), "activateIgnoringOtherApps:", YES);
     system_window_shown(system);
     if (args->place->maximized)
@@ -1346,10 +1346,10 @@ System *system_owner_open(const SystemPositionTitleCfg *args)
 {
     System *const owner = args->owner;
     System *const system = system_record_take();
-    if (system == NULL)
+    if (system == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
-        return NULL;
+        return EMBED_NULL;
     }
     system->events = args->events;
     system->context = args->context;
@@ -1376,7 +1376,7 @@ void system_run(const SystemCfg *args)
         const id event = ((id (*)(id, SEL, unsigned long, id, id, BOOL))objc_msgSend)(
             application, system_selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), SYSTEM_EVENT_MASK_ANY,
             future, (id)kCFRunLoopDefaultMode, YES);
-        if (event != NULL)
+        if (event != EMBED_NULL)
         {
             (void)system_send_id(application, "sendEvent:", event);
         }
@@ -1389,17 +1389,17 @@ void system_pumped(const SystemCfg *args)
     const id application = system_application();
     const id pool = system_pool_open();
     const id past = system_send(system_class("NSDate"), "distantPast");
-    id event = (id)NULL;
+    id event = (id)EMBED_NULL;
     do
     {
         event = ((id (*)(id, SEL, unsigned long, id, id, BOOL))objc_msgSend)(
             application, system_selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), SYSTEM_EVENT_MASK_ANY,
             past, (id)kCFRunLoopDefaultMode, YES);
-        if (event != NULL)
+        if (event != EMBED_NULL)
         {
             (void)system_send_id(application, "sendEvent:", event);
         }
-    } while ((event != NULL) && !args->system->closed);
+    } while ((event != EMBED_NULL) && !args->system->closed);
     system_pool_close(pool);
 }
 
@@ -1440,11 +1440,11 @@ void system_close(const SystemCfg *args)
         (void)CGAssociateMouseAndMouseCursorPosition(1);
         system->locked = 0;
     }
-    (void)system_send_id(system->window, "setDelegate:", (id)NULL);
-    if (system->owner != NULL)
+    (void)system_send_id(system->window, "setDelegate:", (id)EMBED_NULL);
+    if (system->owner != EMBED_NULL)
     {
         (void)system_send_id(system->owner->window, "removeChildWindow:", system->window);
-        system->owner->owned = NULL;
+        system->owner->owned = EMBED_NULL;
         system->owner->blocked = 0;
     }
     else
@@ -1453,7 +1453,7 @@ void system_close(const SystemCfg *args)
             system_send(system_send(system_class("NSWorkspace"), "sharedWorkspace"), "notificationCenter"),
             "removeObserver:", system->delegate);
     }
-    (void)system_send_id(system->window, "orderOut:", (id)NULL);
+    (void)system_send_id(system->window, "orderOut:", (id)EMBED_NULL);
     (void)system_send(system->window, "close");
     system_pool_close(pool);
     // the loop waits for an event, and this one wakes it to read that the window closed
@@ -1463,11 +1463,11 @@ void system_close(const SystemCfg *args)
 void system_free(const SystemCfg *args)
 {
     System *const system = args->system;
-    if (system->source != NULL)
+    if (system->source != EMBED_NULL)
     {
         CFRunLoopSourceInvalidate(system->source);
         CFRelease(system->source);
-        system->source = NULL;
+        system->source = EMBED_NULL;
     }
     // the objects go with the next pool that drains, after the event that may still read them
     (void)system_send(system->view, "autorelease");
@@ -1519,21 +1519,21 @@ void system_icon(const SystemTitleIconCfg *args)
 {
     const Raster *const icon = args->taskbar_icon;
     const unsigned long long pixels = (unsigned long long)icon->width * icon->height;
-    if ((pixels == 0ULL) || (pixels > (sizeof(s_icon_pixels) / sizeof(s_icon_pixels[0]))))
+    if ((pixels == 0ULL) || (pixels > (EMBED_SIZEOF(s_icon_pixels) / EMBED_SIZEOF(s_icon_pixels[0]))))
     {
         return;
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * sizeof(Color)});
+    memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * EMBED_SIZEOF(Color)});
     const id pool = system_pool_open();
-    const embed_word row_bytes = (embed_word)icon->width * sizeof(Color);
+    const embed_word row_bytes = (embed_word)icon->width * EMBED_SIZEOF(Color);
     const CGDataProviderRef provider =
-        CGDataProviderCreateWithData(NULL, s_icon_pixels, row_bytes * icon->height, NULL);
+        CGDataProviderCreateWithData(EMBED_NULL, s_icon_pixels, row_bytes * icon->height, EMBED_NULL);
     // the icon's alpha is straight, not multiplied into its colors
     const CGImageRef image = CGImageCreate(icon->width, icon->height, 8u, 32u, row_bytes, s_color_space,
                                            kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaFirst, provider,
-                                           NULL, false, kCGRenderingIntentDefault);
+                                           EMBED_NULL, false, kCGRenderingIntentDefault);
     CGDataProviderRelease(provider);
-    if (image != NULL)
+    if (image != EMBED_NULL)
     {
         const id picture = ((id (*)(id, SEL, CGImageRef, CGSize))objc_msgSend)(
             system_send(system_class("NSImage"), "alloc"), system_selector("initWithCGImage:size:"), image,
@@ -1571,13 +1571,13 @@ static void system_display_next(const SystemMacCtx *args)
     const unsigned long count = system_unsigned(screens, "count");
     const id own = system_send(system->window, "screen");
     unsigned long at = 0UL;
-    id screen = NULL;
+    id screen = EMBED_NULL;
     while ((at < count) && (screen != own))
     {
         screen = ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
         at += 1UL;
     }
-    if ((count < 2UL) || (own == NULL) || (screen != own))
+    if ((count < 2UL) || (own == EMBED_NULL) || (screen != own))
     {
         return;
     }
@@ -1607,7 +1607,7 @@ void system_act(const SystemCfg *args)
     }
     else if (args->act == ACT_MINIMIZE)
     {
-        (void)system_send_id(system->window, "miniaturize:", (id)NULL);
+        (void)system_send_id(system->window, "miniaturize:", (id)EMBED_NULL);
     }
     else if (args->act == ACT_MAXIMIZE)
     {
@@ -1621,7 +1621,7 @@ void system_act(const SystemCfg *args)
         else
         {
             const id screen = system_send(system->window, "screen");
-            if (screen != NULL)
+            if (screen != EMBED_NULL)
             {
                 system->restored = system_rect(system->window, "frame");
                 system->maximized = 1;
@@ -1708,7 +1708,7 @@ int system_scheme_light(const SystemPositionCfg *args)
     const id defaults = system_send(system_class("NSUserDefaults"), "standardUserDefaults");
     const id style = system_send_id(defaults, "stringForKey:", system_string("AppleInterfaceStyle"));
     system_pool_close(pool);
-    return style == (id)NULL;
+    return style == (id)EMBED_NULL;
 }
 
 // The own surface of a pointer on macOS: a window of no border at the cursor's level over every window. It is clear
@@ -1748,16 +1748,16 @@ void system_pointer_put(const SystemPointerCfg *args)
     }
     SystemPointer *const pointer = &s_pointers[args->at];
     const id pool = system_pool_open();
-    if (pointer->window == NULL)
+    if (pointer->window == EMBED_NULL)
     {
         system_pointer_open(pointer);
     }
     // a surface whose window closed goes off the screen
-    if (!args->shown || (args->system_read == NULL) || args->system_read->closed)
+    if (!args->shown || (args->system_read == EMBED_NULL) || args->system_read->closed)
     {
         if (pointer->shown)
         {
-            (void)system_send_id(pointer->window, "orderOut:", (id)NULL);
+            (void)system_send_id(pointer->window, "orderOut:", (id)EMBED_NULL);
             pointer->shown = 0;
         }
         system_pool_close(pool);
@@ -1765,19 +1765,20 @@ void system_pointer_put(const SystemPointerCfg *args)
     }
     const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system_read);
     CGRect frame = system_rect(pointer->window, "frame");
-    const int pictured = (args->picture != NULL) && (args->width > 0u) && (args->height > 0u) &&
+    const int pictured = (args->picture != EMBED_NULL) && (args->width > 0u) && (args->height > 0u) &&
                          (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
     if (pictured)
     {
         // the picture's pixels, each its color multiplied by its alpha, kept for the layer
         Color *const retained = s_pointer_pixels[args->at];
-        const embed_word row_bytes = (embed_word)args->width * sizeof(Color);
+        const embed_word row_bytes = (embed_word)args->width * EMBED_SIZEOF(Color);
         memor.cpy(&(MemoriaCfg){.dst = retained, .src = args->picture, .bytes = row_bytes * args->height});
-        const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, retained, row_bytes * args->height, NULL);
+        const CGDataProviderRef provider =
+            CGDataProviderCreateWithData(EMBED_NULL, retained, row_bytes * args->height, EMBED_NULL);
         const CGImageRef image =
             CGImageCreate(args->width, args->height, 8u, 32u, row_bytes, s_color_space,
-                          kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaPremultipliedFirst, provider, NULL,
-                          false, kCGRenderingIntentDefault);
+                          kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaPremultipliedFirst, provider,
+                          EMBED_NULL, false, kCGRenderingIntentDefault);
         CGDataProviderRelease(provider);
         const id layer = system_send(system_send(pointer->window, "contentView"), "layer");
         system_send_double(layer, "setContentsScale:", scale);
@@ -1805,13 +1806,13 @@ void system_pointer_close(const SystemPointerCfg *args)
     const id pool = system_pool_open();
     for (unsigned int at = 0u; at < SYSTEM_POINTERS; at += 1u)
     {
-        if (s_pointers[at].window != NULL)
+        if (s_pointers[at].window != EMBED_NULL)
         {
-            (void)system_send_id(s_pointers[at].window, "orderOut:", (id)NULL);
+            (void)system_send_id(s_pointers[at].window, "orderOut:", (id)EMBED_NULL);
             (void)system_send(s_pointers[at].window, "close");
             (void)system_send(s_pointers[at].window, "autorelease");
         }
-        s_pointers[at] = (SystemPointer){NULL, 0};
+        s_pointers[at] = (SystemPointer){EMBED_NULL, 0};
     }
     system_pool_close(pool);
 }

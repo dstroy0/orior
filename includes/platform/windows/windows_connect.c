@@ -42,7 +42,7 @@ EMBED_INLINE SOCKET connect_one(const WindowsConnectCtx *args)
         FD_SET(made, &writable);
         FD_SET(made, &failed);
         struct timeval wait = {(long)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
-        connected = (select(0, NULL, &writable, &failed, &wait) == 1) && FD_ISSET(made, &writable);
+        connected = (select(0, EMBED_NULL, &writable, &failed, &wait) == 1) && FD_ISSET(made, &writable);
     }
     waiting = 0UL;
     (void)ioctlsocket(made, FIONBIO, &waiting);
@@ -74,10 +74,10 @@ int command_line_socket_listening(const ErrMsgPortCtx *args)
     args->listener->handle = 0ULL;
     SOCKET made = connect_start() ? socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) : INVALID_SOCKET;
     struct sockaddr_in address;
-    memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
+    memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = EMBED_SIZEOF(address)});
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    int size = (int)sizeof(address);
+    int size = (int)EMBED_SIZEOF(address);
     const int bound = (made != INVALID_SOCKET) && (bind(made, (const struct sockaddr *)&address, size) == 0) &&
                       (getsockname(made, (struct sockaddr *)&address, &size) == 0) && (listen(made, 16) == 0);
     if (!bound)
@@ -99,7 +99,7 @@ int command_line_socket_accept(const ListenerCtx *args)
 {
     args->peer->handle = 0ULL;
     const SOCKET made = (args->listener_read->handle != 0ULL)
-                            ? accept((SOCKET)(args->listener_read->handle - 1ULL), NULL, NULL)
+                            ? accept((SOCKET)(args->listener_read->handle - 1ULL), EMBED_NULL, EMBED_NULL)
                             : INVALID_SOCKET;
     if (made == INVALID_SOCKET)
     {
@@ -115,18 +115,18 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
     unsigned long long *resolved = args->resolved;
     args->sock_out->handle = 0ULL;
     char service[16];
-    VerbaLinea service_line = {service, sizeof(service), 0ULL};
+    VerbaLinea service_line = {service, EMBED_SIZEOF(service), 0ULL};
     mmgr_line_decimal(&service_line, args->port, 0u);
     mmgr_line_finish(&service_line);
     (void)connect_start();
     ADDRINFOA hints;
-    memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = sizeof(hints)});
+    memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = EMBED_SIZEOF(hints)});
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    ADDRINFOA *found = NULL;
+    ADDRINFOA *found = EMBED_NULL;
     const unsigned long long began = clock_microseconds();
-    const int named = (getaddrinfo(args->host, service, &hints, &found) == 0) && (found != NULL);
-    if (resolved != NULL)
+    const int named = (getaddrinfo(args->host, service, &hints, &found) == 0) && (found != EMBED_NULL);
+    if (resolved != EMBED_NULL)
     {
         *resolved = clock_microseconds() - began;
     }
@@ -141,7 +141,8 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
         return 0;
     }
     SOCKET made = INVALID_SOCKET;
-    for (const ADDRINFOA *address = found; (made == INVALID_SOCKET) && (address != NULL); address = address->ai_next)
+    for (const ADDRINFOA *address = found; (made == INVALID_SOCKET) && (address != EMBED_NULL);
+         address = address->ai_next)
     {
         made = EMBED_CALL(connect_one, WindowsConnectCtx, .address = address, .milliseconds = args->milliseconds);
     }
@@ -157,7 +158,7 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
         return 0;
     }
     const BOOL no_delay = TRUE;
-    setsockopt(made, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, sizeof(no_delay));
+    setsockopt(made, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, EMBED_SIZEOF(no_delay));
     // a socket is a pointer's width, which an unsigned long long stores; one past it so that 0 is for none
     args->sock_out->handle = (unsigned long long)made + 1ULL;
     return 1;
@@ -166,7 +167,7 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
 int platform_socket_connected_within(const ErrMsgCtx *args)
 {
     return EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = args->sock_out, .host = args->host,
-                      .port = args->port, .milliseconds = args->milliseconds, .resolved = NULL,
+                      .port = args->port, .milliseconds = args->milliseconds, .resolved = EMBED_NULL,
                       .err_msg = args->err_msg);
 }
 

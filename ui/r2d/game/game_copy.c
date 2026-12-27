@@ -83,7 +83,7 @@ int game_copy_objects_found(const Reddo2dGame *game, const GameCopyBlock *block)
             return 0;
         }
         char object[REDDO2D_CHAIN_BYTES];
-        VerbaLinea name = mmgr_line_over(object, sizeof(object));
+        VerbaLinea name = mmgr_line_over(object, EMBED_SIZEOF(object));
         mmgr_line_put_n(&name, block->text + keys[0].at, keys[0].length);
         found = (mmgr_line_finish(&name) != 0ULL) && copy_object_found(game, object);
     }
@@ -143,7 +143,7 @@ int game_copy_parent_named(GameCopyEntry *entry)
     }
     const Reddo2dPlacement *const parent = &game->placements[entry->parent];
     entry->named = (parent->name[0] == '\0') ? 1u : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->over, .src = parent->name, .bytes = sizeof(entry->over));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->over, .src = parent->name, .bytes = EMBED_SIZEOF(entry->over));
     return (entry->named == 0u) || EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = game,
                                               .base = game->objects[parent->object].name, .name_out = entry->over);
 }
@@ -157,9 +157,9 @@ static void copy_line_edited(const GameCopyEntry *entry, unsigned int line, Game
 {
     const GameCopyLine *const from = &entry->block->lines[line];
     const int top = from->up == REDDO2D_NONE;
-    edit->name = (entry->names[line][0] != '\0') ? entry->names[line] : NULL;
+    edit->name = (entry->names[line][0] != '\0') ? entry->names[line] : EMBED_NULL;
     edit->parented = (top && (entry->keeps == COPY_LINE)) ? 0u : 1u;
-    edit->parent = top ? ((entry->parent != REDDO2D_NONE) ? entry->over : NULL) : entry->names[from->up];
+    edit->parent = top ? ((entry->parent != REDDO2D_NONE) ? entry->over : EMBED_NULL) : entry->names[from->up];
     Reddo2dTransform inside = {0};
     if (top && (entry->keeps == COPY_WORLD) && game_frames_inside(&entry->frames, entry->parent, &from->frame, &inside))
     {
@@ -177,8 +177,8 @@ static void copy_built(const EachTextLengthCfg *args)
     const GameCopyBlock *const block = entry->block;
     const Reddo2dHeadPlace *const head = &game->head[REDDO2D_HEAD_GAME];
     const Reddo2dPlacement *const last =
-        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : NULL;
-    const unsigned int at = (last != NULL) ? last->at : head->at;
+        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : EMBED_NULL;
+    const unsigned int at = (last != EMBED_NULL) ? last->at : head->at;
     if ((args->length > REDDO2D_FILE_BYTES) || (at >= args->length))
     {
         return;
@@ -197,7 +197,7 @@ static void copy_built(const EachTextLengthCfg *args)
     // the length is REDDO2D_FILE_BYTES at most, as tested
     const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
                                         .length = (unsigned int)args->length, .at = at);
-    const unsigned long long line = (unsigned long long)((last != NULL) ? last->line : head->line) - 1ULL;
+    const unsigned long long line = (unsigned long long)((last != EMBED_NULL) ? last->line : head->line) - 1ULL;
     const unsigned long long column = game_inspector_units(args->text + at, end - at);
     entry->replace = (GameReplace){.put = entry->put,
                                    .length = bytes,
@@ -254,7 +254,7 @@ void game_copy_deleted_built(const EachTextLengthCfg *args)
             continue;
         }
         const unsigned int between = placement->at - from;
-        if (entry->put != NULL)
+        if (entry->put != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->put + bytes, .src = args->text + from, .bytes = between);
         }
@@ -268,7 +268,7 @@ void game_copy_deleted_built(const EachTextLengthCfg *args)
     entry->room = bytes;
     const int ends = (from > 0u) && (args->text[from - 1u] == '\n');
     entry->replace =
-        (GameReplace){.put = (entry->put != NULL) ? entry->put : "",
+        (GameReplace){.put = (entry->put != EMBED_NULL) ? entry->put : "",
                       .length = bytes,
                       .from_line = (unsigned long long)first->line - 1ULL,
                       .to_line = (unsigned long long)last->line - (ends ? 0ULL : 1ULL),

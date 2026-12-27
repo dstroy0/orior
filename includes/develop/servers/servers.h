@@ -89,12 +89,12 @@ typedef struct
 
 // where the diagnostic `at_` of a report is in its cell
 #define SERVER_REPORT_ITEM_AT(at_)                                                                                     \
-    (sizeof(ServerReportHead) + ((unsigned long long)(at_) * sizeof(ServerStoredDiagnostic)))
+    (EMBED_SIZEOF(ServerReportHead) + ((unsigned long long)(at_) * EMBED_SIZEOF(ServerStoredDiagnostic)))
 
 // A file's diagnostics passed to the sink's function, in place of its last, on the thread that found them. The call
-// gives its path, its diagnostics for the call alone, and the token of their report cell, NULL with none. A sink that
-// reads the report after the call returns sets `*taken` to 1 and releases the report itself. For any other sink, the
-// report goes as the call returns
+// gives its path, its diagnostics for the call alone, and the token of their report cell, EMBED_NULL with none. A sink
+// that reads the report after the call returns sets `*taken` to 1 and releases the report itself. For any other sink,
+// the report goes as the call returns
 typedef struct
 {
     void *context;
@@ -233,8 +233,8 @@ typedef struct
 // The calls after: every panel hidden, the pointer moved, and text typed, `length` bytes. A key's effect on the
 // panels, 1 where the key was theirs. The completion's row `at` accepted, and the completion's rows turned by the
 // wheel. Their timers taken, 1 where any came, and the clock's reading of the next, 0 for none. Then what they show:
-// the hover, the completion and its row `row` displayed, each 1 where it shows, else 0. Last, the signature, NULL for
-// none.
+// the hover, the completion and its row `row` displayed, each 1 where it shows, else 0. Last, the signature, EMBED_NULL
+// for none.
 //
 // The arguments: the tree `root` they begin for, and `length` bytes of `text` typed. The key `name`, the row `at`
 // accepted, and the wheel's `rows`. The hover panel into `hover_out`, the completion `panel`, and its row `row` into
@@ -271,8 +271,8 @@ unsigned long long servers_panels_due_ms(void);
 int servers_panels_hover(const ServersPanelsCfg *args);
 // The quick fixes and refactorings of the file at `path` over the span `from` to `to` (servers_actions.c). The call
 // asks the file's server, with the diagnostics that it last published as their context. `only` narrows them to one
-// kind, as refactor.extract.function does, NULL for every kind. The title of each action that can run goes on `out`,
-// a line each, and the call keeps the answer. The count of titles, or -1 with why given.
+// kind, as refactor.extract.function does, EMBED_NULL for every kind. The title of each action that can run goes on
+// `out`, a line each, and the call keeps the answer. The count of titles, or -1 with why given.
 //
 // Then the action titled `title` of the last ask carried out. Its edits go on `out` as servers_edits_write takes
 // them, the paths from the tree `root`. An action that runs a command runs it on its server, and the server asks for
@@ -293,7 +293,7 @@ int servers_act(const ServersActionsCfg *args);
 // The edits of a workspace edit, `size` bytes of `text` as servers_workspace_edit_get writes them, written into the
 // views of the tree `root` (servers_act.c). A file that no view holds opens as one at `rows` and `columns`. It takes
 // its edits, and then saves and closes. Each file's edits go in as one step that one undo takes back. The count of
-// files goes into `files_out` where it is not NULL. The edits written, or -1 with why given
+// files goes into `files_out` where it is not EMBED_NULL. The edits written, or -1 with why given
 typedef struct
 {
     const char *root;
@@ -452,7 +452,7 @@ typedef struct
 } ServerItems;
 // the completion items at `line`, `col` of the file at `path`, in a cell of `owner`. The tree gives items where the
 // file is a slice's, and a build or a schema gives items where the file is one. The file's server gives the rest. The
-// cell, or NULL with why where no ask goes or the cells cannot meet it. Then the server's signature at the place,
+// cell, or EMBED_NULL with why where no ask goes or the cells cannot meet it. Then the server's signature at the place,
 // written into `store`: 1, or 0 where it gives none
 typedef struct
 {
@@ -470,9 +470,9 @@ int servers_signature_read(const ServersAskCfg *args);
 // folds, `{"whole", "from", "lines", "folds"}` or `null`. Then the spans that contain `from` to `to` and are more than
 // it, the least first.
 //
-// Those come from the parse where it reads the file whole. Else they come from the branch under `key`, NULL for none,
-// or from the text the servers got. Then the hints its server writes on the lines `from` to `to`. Last, the parses from
-// servers forgotten, for a new ask of each. Each 1, or 0 with why (servers_start.c)
+// Those come from the parse where it reads the file whole. Else they come from the branch under `key`, EMBED_NULL for
+// none, or from the text the servers got. Then the hints its server writes on the lines `from` to `to`. Last, the
+// parses from servers forgotten, for a new ask of each. Each 1, or 0 with why (servers_start.c)
 void servers_forget_tokens(void);
 
 // A server running: its toolchain's id, its program's name, and its process

@@ -168,19 +168,19 @@ static void written_checked(void)
     s_again.regions = s_again_regions;
     s_again.regions_room = CHECK_REGIONS;
     // the text of the check is a few hundred bytes
-    const unsigned int answer =
-        (bytes != NULL) ? EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes, .length = (unsigned int)size,
-                                     .atlas = &s_again, .line_out = &line, .owner = g_view_owner)
-                        : REDDO2D_NO_CELL;
+    const unsigned int answer = (bytes != EMBED_NULL) ? EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes,
+                                                                   .length = (unsigned int)size, .atlas = &s_again,
+                                                                   .line_out = &line, .owner = g_view_owner)
+                                                      : REDDO2D_NO_CELL;
     platform_text_ended(&text);
     lines_dropped(s_again_regions, CHECK_REGIONS);
     lines_dropped(s_regions, CHECK_REGIONS);
     cli_check((answer == REDDO2D_READ) && (s_again.pages_count == s_atlas.pages_count) &&
                   (s_again.regions_count == s_atlas.regions_count) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again.pages, .other = s_atlas.pages,
-                              .bytes = sizeof(Reddo2dAtlasPage) * s_atlas.pages_count) == 0) &&
+                              .bytes = EMBED_SIZEOF(Reddo2dAtlasPage) * s_atlas.pages_count) == 0) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again_regions, .other = s_regions,
-                              .bytes = sizeof(Reddo2dAtlasRegion) * s_atlas.regions_count) == 0),
+                              .bytes = EMBED_SIZEOF(Reddo2dAtlasRegion) * s_atlas.regions_count) == 0),
               "the text of the write reads back to the same tables");
 }
 
@@ -191,7 +191,7 @@ static int formed(const Reddo2dAtlas *atlas, unsigned int form, const char *text
     platform_text_begun(&made, 1ULL << 16u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = atlas, .text_out = &made, .form = form);
     const char *const bytes = platform_text_bytes(&made);
-    const int right = (bytes != NULL) && (platform_text_size(&made) == length_of(text)) &&
+    const int right = (bytes != EMBED_NULL) && (platform_text_size(&made) == length_of(text)) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = text, .bytes = length_of(text)) == 0);
     platform_text_ended(&made);
     return right;
@@ -252,13 +252,13 @@ static void decimal_checked(void)
     platform_text_begun(&text, 1ULL << 20u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &atlas, .text_out = &text);
     const char *const bytes = platform_text_bytes(&text);
-    const unsigned int answer = (bytes != NULL) ? read_of(bytes, &again, regions, &line) : REDDO2D_NO_CELL;
+    const unsigned int answer = (bytes != EMBED_NULL) ? read_of(bytes, &again, regions, &line) : REDDO2D_NO_CELL;
     platform_text_ended(&text);
     lines_dropped(regions, again.regions_count);
     lines_dropped(s_again_regions, atlas.regions_count);
     cli_check((answer == REDDO2D_READ) && (again.regions_count == atlas.regions_count) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = regions, .other = s_again_regions,
-                              .bytes = sizeof(Reddo2dAtlasRegion) * atlas.regions_count) == 0),
+                              .bytes = EMBED_SIZEOF(Reddo2dAtlasRegion) * atlas.regions_count) == 0),
               "each quoted name and each fraction of a pivot reads back from the write");
     cli_check((read_of("a.png\nr\npivot: 1.5, x\n", &atlas, regions, &line) == REDDO2D_NUMBER) && (line == 3u) &&
                   (read_of("a.png\nr\npivot: 40000.5, 1\n", &atlas, regions, &line) == REDDO2D_RANGE) &&
@@ -320,7 +320,7 @@ static void pairs_checked(void)
     atlas.pairs_room = CHECK_PAIRS - 1u;
     cli_check((read_of(s_pairs, &atlas, regions, &line) == REDDO2D_TABLE_FULL) && (line == 13u),
               "a pair with no room is a refusal at its line");
-    atlas.pairs = NULL;
+    atlas.pairs = EMBED_NULL;
     atlas.pairs_room = 0u;
     cli_check((read_of(s_pairs, &atlas, regions, &line) == REDDO2D_READ) && (atlas.pairs_count == 0u),
               "a caller with no table takes no pair");
@@ -328,7 +328,7 @@ static void pairs_checked(void)
     platform_text_begun(&text, 1ULL << 20u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &atlas, .text_out = &text);
     const char *const bytes = platform_text_bytes(&text);
-    const unsigned int answer = (bytes != NULL) ? read_of(bytes, &again, again_regions, &line) : REDDO2D_NO_CELL;
+    const unsigned int answer = (bytes != EMBED_NULL) ? read_of(bytes, &again, again_regions, &line) : REDDO2D_NO_CELL;
     platform_text_ended(&text);
     cli_check((answer == REDDO2D_READ) && (again_regions[0].rotate == 45.5f),
               "a turn with a part of a degree reads back from the write");
@@ -352,14 +352,14 @@ static void pages_checked(void)
     const unsigned int length = (unsigned int)platform_text_size(&text);
     unsigned int pages = 0u;
     unsigned int regions = 0u;
-    cli_check((bytes != NULL) &&
+    cli_check((bytes != EMBED_NULL) &&
                   (EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = bytes, .length = length,
                               .pages_out = &pages, .regions_out = &regions) == REDDO2D_READ) &&
                   (pages == CHECK_MANY) && (regions == CHECK_MANY),
               "the first pass counts more pages than a bake packs");
-    const embed_word pages_bytes = (embed_word)CHECK_MANY * sizeof(Reddo2dAtlasPage);
+    const embed_word pages_bytes = (embed_word)CHECK_MANY * EMBED_SIZEOF(Reddo2dAtlasPage);
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
-        pages_bytes + ((embed_word)CHECK_MANY * sizeof(Reddo2dAtlasRegion)), g_view_owner);
+        pages_bytes + ((embed_word)CHECK_MANY * EMBED_SIZEOF(Reddo2dAtlasRegion)), g_view_owner);
     Reddo2dAtlas atlas = {.pages = (Reddo2dAtlasPage *)(void *)cell,
                           .pages_room = CHECK_MANY,
                           .regions = (Reddo2dAtlasRegion *)(void *)(cell + pages_bytes),

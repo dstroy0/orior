@@ -33,8 +33,8 @@
 #define R2D_PACK_ARGUMENTS 6u
 
 // The words of a pack: the images, the folder, the name or the settings, and the name. Those of an unpack are the
-// atlas, the folder and the pages. A word that is not there is NULL. Then come the skeletons and their count, and 1 in
-// `straight` for the option of an unpack
+// atlas, the folder and the pages. A word that is not there is EMBED_NULL. Then come the skeletons and their count, and
+// 1 in `straight` for the option of an unpack
 typedef struct
 {
     const char *words[R2D_PACK_ARGUMENTS];
@@ -55,7 +55,7 @@ static unsigned int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words
     for (int at = 0; at < args->count; at += 1)
     {
         const char *const word = args->words[at];
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = "--project", .cap = sizeof("--project")))
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = "--project", .cap = EMBED_SIZEOF("--project")))
         {
             at += 1;
             if ((at >= args->count) || (words->projects_count >= R2D_PACK_PROJECTS))
@@ -66,7 +66,7 @@ static unsigned int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words
             words->projects_count += 1u;
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = R2D_UNPACK_STRAIGHT,
-                            .cap = sizeof(R2D_UNPACK_STRAIGHT)))
+                            .cap = EMBED_SIZEOF(R2D_UNPACK_STRAIGHT)))
         {
             words->straight = 1u;
         }
@@ -87,7 +87,7 @@ static unsigned int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words
 static int pack_refused(const char *path, unsigned int answer, unsigned int line)
 {
     char said[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
-    VerbaLinea refusal = mmgr_line_over(said, sizeof(said));
+    VerbaLinea refusal = mmgr_line_over(said, EMBED_SIZEOF(said));
     mmgr_line_put(&refusal, path);
     if (line != 0u)
     {
@@ -153,7 +153,7 @@ int r2d_packed(const R2dWordsCfg *args)
     {
         return pack_refused(given, REDDO2D_TEXT_LONG, 0u);
     }
-    const char *const named = (s_words.words[5] != NULL) ? s_words.words[5] : (filed ? name : given);
+    const char *const named = (s_words.words[5] != EMBED_NULL) ? s_words.words[5] : (filed ? name : given);
     char refused[REDDO2D_ART_PATH] = {0};
     const unsigned int answer = EMBED_CALL(
         r2d_skeleton_packer.packed, R2dSkeletonPackerCfg, .path = images, .out = out, .name = named,

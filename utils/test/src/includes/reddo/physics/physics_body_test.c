@@ -83,16 +83,16 @@ static void impulse_checked(void)
     s_impulses[0][CHECK_BODIES - 1u] = CHECK_PIXELS(16383);
     s_impulses[3][CHECK_BODIES - 1u] = CHECK_PIXELS(32767);
     s_values[0][10][CHECK_BODIES - 1u] = 1;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values[1], .src = s_values[0], .bytes = sizeof(s_values[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values[1], .src = s_values[0], .bytes = EMBED_SIZEOF(s_values[0]));
     PhysicsBodies vector = bodies_of(0u);
     PhysicsBodies scalar = bodies_of(1u);
     const PhysicsImpulses impulses = {
         .rx = s_impulses[0], .ry = s_impulses[1], .jx = s_impulses[2], .jy = s_impulses[3]};
     EMBED_CALL(physics_body.impulsed, PhysicsCfg, .bodies = &vector, .impulses = &impulses);
     EMBED_CALL(physics_body.impulsed_scalar, PhysicsCfg, .bodies = &scalar, .impulses = &impulses);
-    cli_check(
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_values[0], .other = s_values[1], .bytes = sizeof(s_values[0])) == 0,
-        "the vector impulses give the speeds and the spins of the scalar impulses, at the edges of the contract");
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_values[0], .other = s_values[1],
+                         .bytes = EMBED_SIZEOF(s_values[0])) == 0,
+              "the vector impulses give the speeds and the spins of the scalar impulses, at the edges of the contract");
     // a mass of 2 and an inertia of 4. An impulse of 4 across, 2 pixels above the center, adds 2 to the speed. Its turn
     // is 0 * 0 - (-2) * 4 = 8, and a quarter of it, 2 radians, adds to the spin
     embed_i32 one[CHECK_TABLES] = {0, 0, 0, 0, 0, 0, 0, 0, 0, CHECK_INVERSE_ONE / 2, CHECK_INVERSE_ONE / 4};
@@ -136,7 +136,7 @@ static void point_put(unsigned int at, embed_i32 x, embed_i32 y, unsigned int pa
 
 static void mass_checked(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_ragdoll, .val = 0u, .bytes = sizeof(s_ragdoll));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_ragdoll, .val = 0u, .bytes = EMBED_SIZEOF(s_ragdoll));
     // a rod of mass 2 from 0 to 10 pixels: its center is at 5, and its inertia 2 * 100 / 12 = 16.67
     point_put(0u, 0, 0, PHYSICS_NO_PARENT, 0);
     point_put(1u, 10, 0, 0u, 2);
@@ -156,7 +156,7 @@ static void mass_checked(void)
     // the targets are the pose: the same mass from them
     PhysicsMass posed = {0};
     EMBED_CALL(physics_body.massed, PhysicsCfg, .ragdoll = &s_ragdoll, .posed = 1, .mass_out = &posed);
-    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = &posed, .other = &mass, .bytes = sizeof(mass)) == 0,
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = &posed, .other = &mass, .bytes = EMBED_SIZEOF(mass)) == 0,
               "the mass of the pose comes from the targets");
     s_ragdoll.mass[0] = 0;
     s_ragdoll.mass[1] = 0;
@@ -206,7 +206,7 @@ static void turn_checked(void)
 
 static void share_checked(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_ragdoll, .val = 0u, .bytes = sizeof(s_ragdoll));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_ragdoll, .val = 0u, .bytes = EMBED_SIZEOF(s_ragdoll));
     point_put(0u, 0, 0, PHYSICS_NO_PARENT, 0);
     point_put(1u, 0, 10, 0u, 2);
     point_put(2u, 0, 20, 1u, 2);

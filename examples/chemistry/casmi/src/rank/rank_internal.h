@@ -166,7 +166,7 @@ unsigned long long rank_string_length(const RankSet *set, unsigned int text, uns
 unsigned int rank_string_find(const RankSet *set, unsigned int text, const char *wanted);
 
 // A cell of `count` elements of `size` bytes, each byte 0, on the temporary tier where `ephemeral` is 1 and else on the
-// persistent tier. NULL where the pool cannot meet it, and rank_cells_refused then answers 1
+// persistent tier. EMBED_NULL where the pool cannot meet it, and rank_cells_refused then answers 1
 void *rank_cell(unsigned long long count, unsigned long long size, int ephemeral);
 
 // The max bytes of a list that grows by the device's verdicts and outlasts its stage. Each such list is a text of the
@@ -176,7 +176,7 @@ void *rank_cell(unsigned long long count, unsigned long long size, int ephemeral
 // 1 where the pool refused a cell of the ranker, the reason printed, and 0 where it refused none
 int rank_cells_refused(SimResults *results);
 
-// a cell of the ranker given back. Nothing goes back where the cell is NULL
+// a cell of the ranker given back. Nothing goes back where the cell is EMBED_NULL
 void rank_cell_released(void *cell);
 
 // a built program loaded with `members` members of the limbs given; 0 where it errored, the error printed
@@ -187,13 +187,14 @@ void rank_machine_release(RankMachine *machine);
 
 RankField rank_output(const RankMachine *machine, unsigned int output);
 
-// A device cell of `bytes` on the temporary tier where *buffer is NULL, its bytes in *room. A cell that is there
+// A device cell of `bytes` on the temporary tier where *buffer is EMBED_NULL, its bytes in *room. A cell that is there
 // already does not grow: 1 where it holds `bytes`, and 0 where it holds fewer. 0 also where the pool cannot meet the
 // take. The caller takes each cell at its bound once and gives its cells back newest first
 int rank_device_taken(void **buffer, embed_word *room, embed_word bytes);
 
 // The program run on the device over `lanes` lanes, a piece of lanes at a time. Each member's `bodies` records go from
-// host memory, the index where it is not NULL, and the records come back to `out`. 0 where a copy or the run errored
+// host memory, the index where it is not EMBED_NULL, and the records come back to `out`. 0 where a copy or the run
+// errored
 int rank_sweep(SimResults *results, const char *name, const RankMachine *machine, const unsigned int *const *members,
                const unsigned long long *bodies, const unsigned int *index, unsigned long long lanes, unsigned int *out,
                unsigned long long *microseconds);
@@ -364,10 +365,10 @@ typedef struct
 // the most candidates of one query from all of its neighbors, and the most entries of one molecule's pool
 #define RANK_GRAPH_POOL_MAX 4096u
 
-// What the graph stage gives back to the ranker. It is NULL in RankSiftRun where the run does not take it. It holds
-// each query's candidates of at most one edit, each of its list. Their SMILES go into `smiles`, each ended by '\0', on
-// the movable tier. Candidate c of query q starts at byte offset[(q * RANK_GRAPH_POOL_MAX) + c], and query q has
-// count[q]. The caller takes the two cells at the run's count of queries and begins the text
+// What the graph stage gives back to the ranker. It is EMBED_NULL in RankSiftRun where the run does not take it. It
+// holds each query's candidates of at most one edit, each of its list. Their SMILES go into `smiles`, each ended by
+// '\0', on the movable tier. Candidate c of query q starts at byte offset[(q * RANK_GRAPH_POOL_MAX) + c], and query q
+// has count[q]. The caller takes the two cells at the run's count of queries and begins the text
 typedef struct RankGraphLists
 {
     PlatformText *smiles;
@@ -522,7 +523,7 @@ void rank_graph_opened(void);
 int rank_graph_candidates(const RankGraphNeighbor *neighbor, const RankGraphVoted *voted, RankGraphFound *found);
 
 // The query's list closed: its candidates in order and each graph once. The place of the answer where `answer` is
-// not NULL. The answer is the count of candidates. They stay until the next open
+// not EMBED_NULL. The answer is the count of candidates. They stay until the next open
 unsigned int rank_graph_closed(const RankGraphNeighbor *query, const char *answer, unsigned int answer_length,
                                RankGraphFound *found);
 

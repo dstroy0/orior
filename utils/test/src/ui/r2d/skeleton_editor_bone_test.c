@@ -30,7 +30,7 @@ static void values_checked(Work *work, const WindowFrame *frame)
     const unsigned int part = R2D_SKELETONVIEW_VALUES;
     int x = 0;
     int y = 0;
-    cli_check((shown_read().values[0] == NULL) && !part_found(work, frame, part, &x, &y),
+    cli_check((shown_read().values[0] == EMBED_NULL) && !part_found(work, frame, part, &x, &y),
               "with no bone as the selection, the toolbar has no number");
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
     (void)editor_stepped(key, "skel/lever.skeleton");
@@ -325,10 +325,10 @@ static void bone_checked(Raster *raster, Work *work, const WindowFrame *frame, c
                .y = arm_row(box, 0.0f));
     const float *const tip = shown_read().bone_tip;
     const int marked =
-        (tip != NULL) && near(tip[0], shown_read().bones[0].x1) && near(tip[1], shown_read().bones[0].y1);
+        (tip != EMBED_NULL) && near(tip[0], shown_read().bones[0].x1) && near(tip[1], shown_read().bones[0].y1);
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = R2D_SKELETON_TOOL_CREATE,
                .axes = REDDO2D_AXES_LOCAL);
-    cli_check(marked && (shown_read().bone_tip == NULL),
+    cli_check(marked && (shown_read().bone_tip == EMBED_NULL),
               "a mark shows on the tip under the pointer, and goes out with the tool");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
@@ -424,7 +424,7 @@ static void bones_checked(Work *work, const WindowFrame *frame)
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = R2D_SKELETONVIEW_ROWS + left,
                      .mods = MOD_CONTROL);
     (void)editor_stepped(key, "skel/arms.skeleton");
-    cli_check((arm_picks() == 0ULL) && (shown_read().values[0] == NULL),
+    cli_check((arm_picks() == 0ULL) && (shown_read().values[0] == EMBED_NULL),
               "a Ctrl press on the last selected bone ends the selection");
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
                .axes = REDDO2D_AXES_WORLD);
@@ -575,19 +575,19 @@ static void options_checked(Work *work, const WindowFrame *frame)
     cli_check(arm_picks() == 0ULL, "with the selection of bones off, a press passes over a bone");
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
     cli_check(arm_picks() == 1ULL, "with the selection of bones off, the tree still selects a bone");
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, bones + R2D_SKELETON_OPTION_SELECT);
     (void)arm_pressed(work, frame, -4.0f, -6.0f, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     cli_check(arm_picks() == 1ULL, "with the selection of bones on, a press selects a bone");
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, images + R2D_SKELETON_OPTION_SELECT);
     (void)arm_pressed(work, frame, 2.0f, 2.0f, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     cli_check(shown_read().shape_slot == REDDO2D_NONE,
               "with the selection of images off, a press passes over a region");
     (void)pressed(work, frame, images + R2D_SKELETON_OPTION_SELECT);
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, others + R2D_SKELETON_OPTION_SELECT);
     (void)arm_pressed(work, frame, -3.0f, 6.0f, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
@@ -606,7 +606,7 @@ static void options_checked(Work *work, const WindowFrame *frame)
     }
     cli_check(regions == 0u, "with the visibility of images off, the viewport shows no region");
     // the frame has no image now, and the viewport still shows the bone and the outline
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check(bare.framed && (bare.frame->width == 0u) && (bare.outline_count != 0u),
               "a frame with no image is on show with its outlines");
     (void)arm_pressed(work, frame, -4.0f, -6.0f, 0u);
@@ -614,7 +614,7 @@ static void options_checked(Work *work, const WindowFrame *frame)
     cli_check(arm_picks() == 1ULL, "a press selects a bone in a frame with no image");
     cli_check(part_found(work, frame, R2D_SKELETONVIEW_VIEWPORT, &x, &y),
               "the pointer finds the viewport of a frame with no image");
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)pressed(work, frame, images + R2D_SKELETON_OPTION_SHOW);
     (void)editor_stepped(key, "skel/stand.skeleton");
     (void)pressed(work, frame, bones + R2D_SKELETON_OPTION_SHOW);
@@ -625,7 +625,7 @@ static void options_checked(Work *work, const WindowFrame *frame)
     (void)pressed(work, frame, bones + R2D_SKELETON_OPTION_SHOW);
     cli_check(shown_read().bone_hovered == 0ULL, "with the bones on show, no bone counts as hidden");
     // the name tags of each kind
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check(shown_read().tag_count == 0u, "the viewport shows no name tag at the start");
     (void)pressed(work, frame, bones + R2D_SKELETON_OPTION_NAME);
     cli_check(shown_read().tag_count == 1u, "the name tag of the bone shows");
@@ -648,7 +648,7 @@ static void options_checked(Work *work, const WindowFrame *frame)
 static void handle_dragged(Work *work, const WindowFrame *frame, unsigned int at, float x, float y)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    if (shown.handles == NULL)
+    if (shown.handles == EMBED_NULL)
     {
         cli_check(0, "the viewport shows the handles");
         return;
@@ -687,7 +687,7 @@ static void handles_checked(Work *work, const WindowFrame *frame)
                .axes = REDDO2D_AXES_PARENT);
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
     (void)editor_stepped(key, "skel/grip.skeleton");
-    cli_check(shown_read().handles == NULL, "Rotate shows no handles");
+    cli_check(shown_read().handles == EMBED_NULL, "Rotate shows no handles");
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
                .axes = REDDO2D_AXES_PARENT);
     handle_dragged(work, frame, 1u, 2.0f, 1.0f);
@@ -751,7 +751,7 @@ static void unimaged_checked(Work *work, const WindowFrame *frame)
     baked("skel/frail.skeleton", s_frail, 1ULL);
     (void)editor_stepped(key, "skel/frail.skeleton");
     cli_check(shown_read().framed, "a skeleton with no image has a frame on show");
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)arm_pressed(work, frame, 2.0f, 0.0f, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     cli_check(arm_picks() == 1ULL, "a press selects a bone of a skeleton with no image");
@@ -815,28 +815,28 @@ static void paste_checked(Work *work, const WindowFrame *frame)
               "Local gives the two bones the values of the two others, in the order of the hierarchy");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, s_limbs), "one undo takes back the paste onto both");
-    rows_picked(work, frame, REDDO2D_TREE_BONE, "tip", NULL);
+    rows_picked(work, frame, REDDO2D_TREE_BONE, "tip", EMBED_NULL);
     (void)key_typed(work, frame, "Mod+C");
-    rows_picked(work, frame, REDDO2D_TREE_BONE, "hand", NULL);
+    rows_picked(work, frame, REDDO2D_TREE_BONE, "hand", EMBED_NULL);
     (void)key_typed(work, frame, "Mod+V");
     (void)pressed(work, frame, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD);
     cli_check(view_holds(key, "bone root.right.hand x 8 y -2 rotation -90 scaleX 2\n"),
               "World puts the bone at the copied place in the world");
     arm_undone(work, frame, key);
-    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "body", NULL);
+    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "body", EMBED_NULL);
     (void)key_typed(work, frame, "Mod+C");
-    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "plate", NULL);
+    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "plate", EMBED_NULL);
     (void)key_typed(work, frame, "Mod+V");
     (void)pressed(work, frame, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD + 1u);
     cli_check(view_holds(key, "plate.plate region x 1 y 2 width 2 height 2 rotation 30 scaleX 2\n"),
               "a region takes the transform of another region");
     arm_undone(work, frame, key);
-    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "zone", NULL);
+    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "zone", EMBED_NULL);
     (void)arm_pressed(work, frame, -4.0f, 3.0f, MOD_CONTROL);
     (void)arm_pressed(work, frame, -4.0f, 0.0f, MOD_CONTROL);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)key_typed(work, frame, "Mod+C");
-    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "gate", NULL);
+    rows_picked(work, frame, REDDO2D_TREE_ATTACHMENT, "gate", EMBED_NULL);
     (void)arm_pressed(work, frame, 4.0f, 0.0f, MOD_CONTROL);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)key_typed(work, frame, "Mod+V");
@@ -862,7 +862,7 @@ static int tree_shows(const char *wanted)
 {
     const R2dSkeletonEditorShown shown = shown_read();
     char text[CHECK_COPY];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     for (unsigned int at = 0u; (at < shown.seen) && (shown.tree[shown.tree_seen[at]].kind != REDDO2D_TREE_GROUP);
          at += 1u)
     {
@@ -956,7 +956,7 @@ static int tree_matches(const char *wanted)
 {
     const R2dSkeletonEditorShown shown = shown_read();
     char text[CHECK_COPY];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     for (unsigned int at = 0u; at < shown.rows; at += 1u)
     {
         const int matches = shown.tree[at].matched != 0u;
@@ -1015,8 +1015,8 @@ static void tree_search_checked(Work *work, const WindowFrame *frame)
     cli_check(!shown_read().field_open && (shown_read().search_length == 0ULL) &&
                   tidy_seen(REDDO2D_TREE_BONE, "root") && tidy_seen(REDDO2D_TREE_GROUP, "Skins"),
               "Escape clears the search, and each node shows again");
-    EMBED_CALL(r2d_skeleton_tree_filter.reset, R2dSkeletonEditorCfg, .key = NULL);
-    EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_tree_filter.reset, R2dSkeletonEditorCfg, .key = EMBED_NULL);
+    EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     EMBED_CALL(r2d_skeleton_fold.put, R2dSkeletonEditorCfg, .on = 0, .every = 1);
 }
 
@@ -1459,7 +1459,7 @@ static void selects_checked(Work *work, const WindowFrame *frame)
     (void)key_typed(work, frame, "Mod+1");
     (void)key_typed(work, frame, "Escape");
     (void)editor_stepped(key, "skel/pair.skeleton");
-    cli_check(shown_read().values[0] == NULL, "Escape ends the selection");
+    cli_check(shown_read().values[0] == EMBED_NULL, "Escape ends the selection");
     (void)key_typed(work, frame, "PageUp");
     (void)editor_stepped(key, "skel/pair.skeleton");
     cli_check((arm_picks() == 2ULL) && value_is(1u, "4"), "Page Up selects the last selection again");
@@ -1523,24 +1523,25 @@ static void resize_checked(Work *work, const WindowFrame *frame)
     const unsigned int yes = R2D_SKELETONVIEW_RESIZE + R2D_SKELETONVIEW_RESIZE_YES;
     int x = 0;
     int y = 0;
-    cli_check((shown_read().resize_name != NULL) && part_found(work, frame, yes, &x, &y) &&
+    cli_check((shown_read().resize_name != EMBED_NULL) && part_found(work, frame, yes, &x, &y) &&
                   part_found(work, frame, yes + 1u, &x, &y),
               "a larger image opens the pane with Yes and No");
-    cli_check((pressed(work, frame, R2D_SKELETONVIEW_RESIZE) == (int)WORK_TAKEN) && (shown_read().resize_name != NULL),
+    cli_check((pressed(work, frame, R2D_SKELETONVIEW_RESIZE) == (int)WORK_TAKEN) &&
+                  (shown_read().resize_name != EMBED_NULL),
               "a press on the ground of the pane leaves it open");
-    cli_check((pressed(work, frame, yes) == (int)WORK_EDITED) && (shown_read().resize_name == NULL) &&
+    cli_check((pressed(work, frame, yes) == (int)WORK_EDITED) && (shown_read().resize_name == EMBED_NULL) &&
                   view_holds(key, "face width 6 height 4 hull 4\nuvs 0.25 0 0.75 0 0.75 1 0.25 1\n"),
               "Yes scales the texture coordinates, and the pane closes");
     baked(path, s_kept, 2ULL);
     (void)editor_stepped(key, path);
-    cli_check(shown_read().resize_name == NULL, "the bake of the new text asks no question");
+    cli_check(shown_read().resize_name == EMBED_NULL, "the bake of the new text asks no question");
     arm_undone(work, frame, key);
     baked(path, s_grown, 3ULL);
     (void)editor_stepped(key, path);
     cli_check(view_holds(key, "face width 3 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n") &&
-                  (shown_read().resize_name != NULL),
+                  (shown_read().resize_name != EMBED_NULL),
               "one undo takes the answer back, and the pane asks again");
-    cli_check((key_typed(work, frame, "Escape") == (int)WORK_EDITED) && (shown_read().resize_name == NULL) &&
+    cli_check((key_typed(work, frame, "Escape") == (int)WORK_EDITED) && (shown_read().resize_name == EMBED_NULL) &&
                   view_holds(key, "face width 6 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"),
               "Escape is No, and the texture coordinates stay");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);

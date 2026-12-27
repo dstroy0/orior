@@ -33,10 +33,10 @@ void skeleton_step_problems_read(const SkeletonStepCfg *args, const Reddo2dSkele
 {
     SkeletonProblems *const problems = args->owns->problems;
     Reddo2dProblem *const list =
-        g_platform_guard->temporary_buf_alloc(REDDO2D_PROBLEMS * sizeof(Reddo2dProblem), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(REDDO2D_PROBLEMS * EMBED_SIZEOF(Reddo2dProblem), g_skeleton_owner);
     problems->rows = 0u;
     problems->past = 0u;
-    if (list == NULL)
+    if (list == EMBED_NULL)
     {
         return;
     }
@@ -136,7 +136,8 @@ static int problem_mesh_pruned(const void *call, const Reddo2dEditCfg *edits)
 {
     // Explicit cast reads the parameter as the records that the fix gave
     const SkeletonStepCfg *const args = (const SkeletonStepCfg *)call;
-    return problem_pruned(args, edits->pose_read, &edits->mesh_read->set, edits->mesh_read, NULL, edits->mesh_out);
+    return problem_pruned(args, edits->pose_read, &edits->mesh_read->set, edits->mesh_read, EMBED_NULL,
+                          edits->mesh_out);
 }
 
 // the line of the statement of a mesh into the ProblemPrune at `context`
@@ -157,8 +158,8 @@ static void problem_vertices_pruned(const void *call, const Reddo2dSkeleton *ske
     Reddo2dPose *const pose = (args->at < skeleton->count.attachments)
                                   ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                                         .state = args->state, .owns = args->owns, .skeleton = skeleton})
-                                  : NULL;
-    if (pose == NULL)
+                                  : EMBED_NULL;
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -167,7 +168,7 @@ static void problem_vertices_pruned(const void *call, const Reddo2dSkeleton *ske
     pose->slots[slot].attachment = args->at;
     if (EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose, .slot = slot,
                    .vertices_out = args->owns->weights_set) &&
-        problem_pruned(args, pose, args->owns->weights_set, NULL, args->owns->weights_set_made, NULL))
+        problem_pruned(args, pose, args->owns->weights_set, EMBED_NULL, args->owns->weights_set_made, EMBED_NULL))
     {
         // each vertex keeps its place
         for (unsigned int vertex = 0u; vertex < args->owns->weights_set->vertices; vertex += 1u)
@@ -242,7 +243,7 @@ static int problem_fixed(const SkeletonStepCfg *args, const Reddo2dProblem *prob
             // with no key, the inherit of a bone is normal
             written |=
                 problem_worded(args, problem, at / PROBLEM_INHERIT_KEYS, s_problem_inherit[at % PROBLEM_INHERIT_KEYS],
-                               NULL, written ? R2D_TEXT_JOINED : drag);
+                               EMBED_NULL, written ? R2D_TEXT_JOINED : drag);
         }
         return written;
     }
@@ -285,7 +286,7 @@ static void problems_settled(const SkeletonStepCfg *args, const ProblemsBegun *b
     {
         (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->args->key, .from = {cursor.line, 0ULL});
     }
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
 }
 
 int skeleton_step_problem_fixed_called(const SkeletonStepCfg *args)
@@ -311,8 +312,8 @@ int skeleton_step_problems_mended_called(const SkeletonStepCfg *args)
     const ProblemsBegun begun = problems_begun(args);
     // each fix reads the tree again, and the read makes a new list
     Reddo2dProblem *const list =
-        g_platform_guard->temporary_buf_alloc(REDDO2D_PROBLEMS * sizeof(Reddo2dProblem), g_skeleton_owner);
-    if (list == NULL)
+        g_platform_guard->temporary_buf_alloc(REDDO2D_PROBLEMS * EMBED_SIZEOF(Reddo2dProblem), g_skeleton_owner);
+    if (list == EMBED_NULL)
     {
         return 0;
     }

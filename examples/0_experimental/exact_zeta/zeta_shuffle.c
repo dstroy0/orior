@@ -20,7 +20,7 @@ static void twister_init(ZetaTwister *twister, embed_u32 word)
     for (int at = 1; at < ZETA_TWISTER_WORDS; at += 1)
     {
         const embed_u32 previous = twister->state[at - 1];
-        // The index is below 624, and fits a uint32_t.
+        // The index is below 624, and fits an embed_u32.
         twister->state[at] = (1812433253u * (previous ^ (previous >> 30u))) + (embed_u32)at;
     }
     twister->index = ZETA_TWISTER_WORDS;
@@ -37,7 +37,7 @@ void twister_seed(ZetaTwister *twister, embed_u32 seed)
     for (int count = (ZETA_TWISTER_WORDS > key_length) ? ZETA_TWISTER_WORDS : key_length; count > 0; count -= 1)
     {
         const embed_u32 previous = twister->state[at - 1];
-        // The key index is below the key length, and fits a uint32_t.
+        // The key index is below the key length, and fits an embed_u32.
         twister->state[at] =
             (twister->state[at] ^ ((previous ^ (previous >> 30u)) * 1664525u)) + key[key_at] + (embed_u32)key_at;
         at += 1;
@@ -55,7 +55,7 @@ void twister_seed(ZetaTwister *twister, embed_u32 seed)
     for (int count = ZETA_TWISTER_WORDS - 1; count > 0; count -= 1)
     {
         const embed_u32 previous = twister->state[at - 1];
-        // The index is below 624, and fits a uint32_t.
+        // The index is below 624, and fits an embed_u32.
         twister->state[at] = (twister->state[at] ^ ((previous ^ (previous >> 30u)) * 1566083941u)) - (embed_u32)at;
         at += 1;
         if (at >= ZETA_TWISTER_WORDS)
@@ -141,7 +141,7 @@ void twister_shuffle(ZetaTwister *twister, unsigned char *symbols, embed_word co
 {
     for (embed_word at = count - 1u; (count > 1u) && (at > 0u); at -= 1u)
     {
-        // The count of symbols here is small, and the index fits a uint32_t.
+        // The count of symbols here is small, and the index fits an embed_u32.
         const embed_word other = twister_below(twister, (embed_u32)(at + 1u));
         const unsigned char held = symbols[at];
         symbols[at] = symbols[other];

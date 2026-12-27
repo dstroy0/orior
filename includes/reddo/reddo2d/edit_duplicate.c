@@ -71,7 +71,7 @@ static int duplicate_mesh_key(StatementWord word)
 {
     static const char *const s_keys[] = {"hull", "rotation", "scaleX", "scaleY", "wireframe"};
     int own = 0;
-    for (unsigned int at = 0u; at < (sizeof(s_keys) / sizeof(s_keys[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_keys) / EMBED_SIZEOF(s_keys[0])); at += 1u)
     {
         own = own || statement_word_is(word, s_keys[at]);
     }
@@ -105,8 +105,8 @@ static int duplicate_key_copied(const Reddo2dEditCfg *args, unsigned int into, c
            !(inherits && duplicate_links(args, &skeleton->attachments[found]));
 }
 
-// The attachments of the source and the keys that take a copy, put at `lines` where it is not NULL. The answer is their
-// count
+// The attachments of the source and the keys that take a copy, put at `lines` where it is not EMBED_NULL. The answer is
+// their count
 static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, unsigned int into, DuplicateLine *lines)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -114,7 +114,7 @@ static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, unsigned int
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         const int held = skeleton->attachments[at].skin == args->skin;
-        if (held && (lines != NULL))
+        if (held && (lines != EMBED_NULL))
         {
             lines[count] = (DuplicateLine){skeleton->attachments[at].line, 0u, at};
         }
@@ -124,7 +124,7 @@ static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, unsigned int
     for (unsigned int at = 0u; at < keys; at += 1u)
     {
         const int held = duplicate_key_copied(args, into, &skeleton->keys[at]);
-        if (held && (lines != NULL))
+        if (held && (lines != EMBED_NULL))
         {
             lines[count] = (DuplicateLine){skeleton->keys[at].line, 1u, at};
         }
@@ -133,7 +133,7 @@ static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, unsigned int
     return count;
 }
 
-// the record at the line `line`, from a binary search, or NULL where the line has none
+// the record at the line `line`, from a binary search, or EMBED_NULL where the line has none
 static const DuplicateLine *duplicate_line_found(const DuplicateWalk *walk, unsigned int line)
 {
     unsigned int low = 0u;
@@ -145,7 +145,7 @@ static const DuplicateLine *duplicate_line_found(const DuplicateWalk *walk, unsi
         low = below ? (middle + 1u) : low;
         high = below ? high : middle;
     }
-    return ((low < walk->count) && (walk->lines[low].line == line)) ? &walk->lines[low] : NULL;
+    return ((low < walk->count) && (walk->lines[low].line == line)) ? &walk->lines[low] : EMBED_NULL;
 }
 
 // The name of the new skin into the walk: the name of the source with no digits at its end, and a number. 1, or 0 where
@@ -155,8 +155,8 @@ static int duplicate_named(DuplicateWalk *walk)
     const Reddo2dSkeleton *const skeleton = walk->args->skeleton_read;
     char stem[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stem, .src = skeleton->skins[walk->args->skin].name,
-               .bytes = sizeof(stem));
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = sizeof(stem));
+               .bytes = EMBED_SIZEOF(stem));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = EMBED_SIZEOF(stem));
     embed_word at = 0u;
     // the walk jumps over each run of other bytes, then over each run of digits. The run that ends the name goes
     while (at < length)
@@ -179,7 +179,8 @@ static void duplicate_piece_ended(DuplicateWalk *walk)
 {
     const Reddo2dEditCfg *const args = walk->args;
     walk->piece.bytes = statement_put_bytes(args->out) - walk->piece.from;
-    walk->fits = walk->fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &walk->piece));
+    walk->fits =
+        walk->fits && ((args->pieces_out == EMBED_NULL) || platform_array_appended(args->pieces_out, &walk->piece));
 }
 
 // The change of the text from the byte `at` of the line `line` to the byte `to` of the line `next`. The first change
@@ -192,13 +193,13 @@ static void duplicate_opened(DuplicateWalk *walk, unsigned int at, unsigned int 
     if (walk->begun)
     {
         duplicate_piece_ended(walk);
-        edit_text_put(args, (args->lines != NULL) ? at : walk->put, at);
+        edit_text_put(args, (args->lines != EMBED_NULL) ? at : walk->put, at);
     }
     else
     {
         args->places_out[0] = line;
     }
-    args->places_out[1] = ((args->lines != NULL) || (to < args->length)) ? next : 0u;
+    args->places_out[1] = ((args->lines != EMBED_NULL) || (to < args->length)) ? next : 0u;
     walk->begun = 1;
     walk->put = to;
     walk->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = statement_put_bytes(args->out)};
@@ -220,7 +221,7 @@ static int duplicate_attachment_put(const DuplicateWalk *walk, const StatementLi
     // a region of shapes has no image
     const int renames = ((args->options & REDDO2D_DUPLICATE_RENAME) != 0u) && imaged && (attachment->shapes == 0u);
     char path[REDDO2D_CHAIN_BYTES];
-    VerbaLinea named = mmgr_line_over(path, sizeof(path));
+    VerbaLinea named = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&named, walk->name);
     mmgr_line_put(&named, "/");
     mmgr_line_put(&named, attachment->path);
@@ -294,7 +295,7 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
             whole = 0;
             walk->added += 1u;
         }
-        else if (held != NULL)
+        else if (held != EMBED_NULL)
         {
             const Reddo2dAttachment *const attachment = &skeleton->attachments[held->place];
             const int goes = duplicate_goes(args, walk->into, held->place);
@@ -369,7 +370,7 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
     const char *const open = skeleton_key_bracket(statement);
-    if ((open != NULL) && (close != NULL))
+    if ((open != EMBED_NULL) && (close != EMBED_NULL))
     {
         const char *const from = args->text + statement.at;
         (void)mmgr_line_put_n(out, from, (embed_word)(open - from) + 1u);
@@ -457,7 +458,7 @@ static int duplicate_walked(DuplicateWalk *walk)
             placed = 1;
         }
         const DuplicateLine *const held = duplicate_line_found(walk, number);
-        if ((held != NULL) && (held->keyed != 0u))
+        if ((held != EMBED_NULL) && (held->keyed != 0u))
         {
             duplicate_key_put(walk, &skeleton->keys[held->place], &at, &number);
             continue;
@@ -478,9 +479,9 @@ static int duplicate_spans_walked(DuplicateWalk *walk)
     unsigned int last = 0u;
     const unsigned int before = duplicate_line(skeleton, walk->into, &last);
     const unsigned int place = (last != 0u) ? last : before;
-    TreeSpans spans = {
-        .span = g_platform_guard->temporary_buf_alloc(((embed_word)walk->count + 2u) * sizeof(TreeSpan), args->owner)};
-    if (spans.span == NULL)
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc(
+                           ((embed_word)walk->count + 2u) * EMBED_SIZEOF(TreeSpan), args->owner)};
+    if (spans.span == EMBED_NULL)
     {
         return 0;
     }
@@ -502,7 +503,7 @@ static int duplicate_spans_walked(DuplicateWalk *walk)
         }
     }
     TreeSpans keys = {.span = &spans.span[2], .count = spans.count - 2u};
-    tree_spans_cut(skeleton, &keys, NULL);
+    tree_spans_cut(skeleton, &keys, EMBED_NULL);
     const int read = tree_spans_read(args, &spans);
     Reddo2dEditCfg own = *args;
     own.text = spans.text;
@@ -545,30 +546,30 @@ static int duplicate_made(DuplicateWalk *made_walk)
 {
     DuplicateWalk walk = *made_walk;
     const Reddo2dEditCfg *const args = walk.args;
-    walk.count = duplicate_lines_put(args, walk.into, NULL);
+    walk.count = duplicate_lines_put(args, walk.into, EMBED_NULL);
     DuplicateLine *const lines = (walk.count != 0u)
                                      ? (DuplicateLine *)g_platform_guard->temporary_buf_alloc(
-                                           (unsigned long long)walk.count * sizeof(DuplicateLine), args->owner)
-                                     : NULL;
-    if ((walk.count != 0u) && (lines == NULL))
+                                           (unsigned long long)walk.count * EMBED_SIZEOF(DuplicateLine), args->owner)
+                                     : EMBED_NULL;
+    if ((walk.count != 0u) && (lines == EMBED_NULL))
     {
         return 0;
     }
     int made = 1;
-    if (lines != NULL)
+    if (lines != EMBED_NULL)
     {
         (void)duplicate_lines_put(args, walk.into, lines);
         walk.lines = lines;
-        made = statement_sorted(lines, walk.count, sizeof(DuplicateLine), duplicate_line_order, args->owner) !=
+        made = statement_sorted(lines, walk.count, EMBED_SIZEOF(DuplicateLine), duplicate_line_order, args->owner) !=
                REDDO2D_NONE;
     }
-    made = made && ((args->lines != NULL) ? duplicate_spans_walked(&walk) : duplicate_walked(&walk));
+    made = made && ((args->lines != EMBED_NULL) ? duplicate_spans_walked(&walk) : duplicate_walked(&walk));
     if (made)
     {
         duplicate_piece_ended(&walk);
         made = walk.fits && (mmgr_line_ok(args->out) != EMBED_FALSE);
     }
-    if (lines != NULL)
+    if (lines != EMBED_NULL)
     {
         g_platform_guard->buf_release(lines, args->owner);
     }
@@ -587,7 +588,7 @@ int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->name_out, .src = walk.name, .bytes = sizeof(walk.name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->name_out, .src = walk.name, .bytes = EMBED_SIZEOF(walk.name));
     return duplicate_made(&walk);
 }
 
@@ -601,7 +602,7 @@ int reddo2d_edit_skin_merged(const Reddo2dEditCfg *args)
     }
     DuplicateWalk walk = {.args = args, .into = args->skin_to, .fits = 1};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk.name, .src = skeleton->skins[args->skin_to].name,
-               .bytes = sizeof(walk.name));
+               .bytes = EMBED_SIZEOF(walk.name));
     int goes = 0;
     for (unsigned int at = 0u; !goes && (at < skeleton->count.attachments); at += 1u)
     {

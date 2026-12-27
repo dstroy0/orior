@@ -35,7 +35,7 @@ void skeleton_step_play_stepped(const SkeletonStepCfg *args)
     args->owns->playback->played = 0;
     args->owns->playback->frames += 1.0;
     skeleton_edit_sheet_current_kept(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
 }
 
 void skeleton_step_play_started(const SkeletonStepCfg *args)
@@ -55,7 +55,7 @@ void skeleton_step_play_started(const SkeletonStepCfg *args)
     EMBED_CALL(r2d_skeleton_physics.begun, R2dSkeletonPhysicsCfg, .state = args->owns->physics,
                .moment = (args->owns->playback->own > 0.0) ? ((double)args->owns->play->at / args->owns->playback->own)
                                                            : 0.0);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
     skeleton_call_event_sounded(&(SkeletonCallCfg){.state = args->state});
     skeleton_work_event_passed(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .now_ms = args->now_ms});
     args->owns->play->due_ms = args->now_ms + skeleton_read_play_duration(&(SkeletonReadCfg){.state = args->state});
@@ -71,7 +71,7 @@ void skeleton_step_ghosts_followed(const SkeletonStepCfg *args)
     }
     GhostKey key;
     // the compare reads each byte, and so the bytes between the parts are clear too
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = EMBED_SIZEOF(key));
     key.wanted = skeleton_read_ghosts_wanted(&(SkeletonReadCfg){.state = args->state}) ? 1u : 0u;
     if (key.wanted != 0u)
     {
@@ -79,7 +79,7 @@ void skeleton_step_ghosts_followed(const SkeletonStepCfg *args)
         key.serial = args->owns->ghosts->serial;
         key.skins = args->state->skins->serial;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &key.hidden, .src = args->state->hidden,
-                   .bytes = sizeof((*args->state->hidden)));
+                   .bytes = EMBED_SIZEOF((*args->state->hidden)));
         key.at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
         key.first = args->state->play->span.first;
         key.frames = args->state->play->span.frames;
@@ -91,11 +91,12 @@ void skeleton_step_ghosts_followed(const SkeletonStepCfg *args)
         key.imaged = (unsigned int)skeleton_read_option_on(&(SkeletonReadCfg){
             .state = args->state, .kind = R2D_SKELETON_OPTION_IMAGES, .column = R2D_SKELETON_OPTION_SHOW});
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->ghosts->key, .bytes = sizeof(key)) == 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->ghosts->key, .bytes = EMBED_SIZEOF(key)) ==
+        0)
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->owns->ghosts->key, .src = &key, .bytes = sizeof(key));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->owns->ghosts->key, .src = &key, .bytes = EMBED_SIZEOF(key));
     args->owns->ghosts->layer.width = 0u;
     args->owns->ghosts->layer.height = 0u;
     args->owns->ghosts->line_count = 0u;
@@ -153,6 +154,6 @@ void skeleton_step_physics_rested(const SkeletonStepCfg *args)
                .physics = &args->owns->physics->physics, .constraint = args->constraint);
     EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .physics = &args->owns->preview->physics,
                .constraint = args->constraint);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
 }

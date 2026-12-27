@@ -56,7 +56,7 @@ static int taken(unsigned int slot)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = s_length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -75,7 +75,7 @@ static int taken(unsigned int slot)
 // the terminated `text` as the text of the check, with the vertices of `slot` taken
 static int begun(const char *text, unsigned int slot)
 {
-    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    VerbaLinea line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
     // a text of the check is under CHECK_TEXT
@@ -92,13 +92,13 @@ static unsigned int line_byte(unsigned int line)
         const char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = s_text + at, .val = '\n', .bytes = s_length - at);
         // the line end lies inside the text of the check
-        at = (next != NULL) ? (unsigned int)(next - s_text) + 1u : s_length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - s_text) + 1u : s_length;
     }
     return (line != 0u) ? at : s_length;
 }
 
-// The vertices of the edit written into the text of the check, with `sources` NULL where they are all new. The key
-// `key` of the statement takes `true` where it is not NULL. 1 where the text reads again
+// The vertices of the edit written into the text of the check, with `sources` EMBED_NULL where they are all new. The
+// key `key` of the statement takes `true` where it is not EMBED_NULL. 1 where the text reads again
 static int written(const unsigned int *sources, const char *key)
 {
     static char s_change[CHECK_TEXT];
@@ -107,7 +107,7 @@ static int written(const unsigned int *sources, const char *key)
     const unsigned int attachment = s_from.attachment;
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    VerbaLinea out = mmgr_line_over(s_change, EMBED_SIZEOF(s_change));
     if (!EMBED_CALL(reddo2d_edit_vertices.carried, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose,
                     .text = s_text, .length = s_length, .attachment = attachment, .vertices_read = &s_to,
                     .vertices_from_read = &s_from, .sources_read = sources, .key_word = key, .value_word = "true",
@@ -116,7 +116,7 @@ static int written(const unsigned int *sources, const char *key)
         return 0;
     }
     const unsigned int to = line_byte(places[1]);
-    VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea all = mmgr_line_over(s_whole, EMBED_SIZEOF(s_whole));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
@@ -155,42 +155,42 @@ static int said(const char *part)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_TEXT);
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = s_length, .other = part,
-                      .other_len = length) != NULL;
+                      .other_len = length) != EMBED_NULL;
 }
 
 // Create in the middle of the curve. Each vertex of the text keeps its offset, and the new knot has none, as in Spine.
 // Delete of the knot before the last takes its offsets out of the key
 static void knot_checked(const char *text, const char *name)
 {
-    cli_check(begun(text, CHECK_LINE) && inserted(10.0f, 25.0f) && written(s_sources, NULL) &&
+    cli_check(begun(text, CHECK_LINE) && inserted(10.0f, 25.0f) && written(s_sources, EMBED_NULL) &&
                   (s_from.vertices == 9u) && said("deform(line offset 3)\nvertices 8 0 0 0 0 0 0 0\nvertices 0 0 3\n"),
               name);
     cli_check(said("deform(hit offset 2)\nvertices 2 0 4\n") && said("root.rotate(deg 5)\n") &&
                   said("deform(cut offset 6)\nvertices 1 1\n"),
               "the keys of the other attachments stay");
-    cli_check(deleted(3u) && written(s_sources, NULL) && (s_from.vertices == 6u) &&
+    cli_check(deleted(3u) && written(s_sources, EMBED_NULL) && (s_from.vertices == 6u) &&
                   said("deform(line offset 3)\nvertices 8 0 0 0 3\n"),
               "Delete of a knot takes its offsets out of the key");
 }
 
 static void polygon_checked(void)
 {
-    cli_check(begun(s_after, CHECK_HIT) && inserted(14.0f, 22.0f) && written(s_sources, NULL) &&
+    cli_check(begun(s_after, CHECK_HIT) && inserted(14.0f, 22.0f) && written(s_sources, EMBED_NULL) &&
                   (s_from.vertices == 5u) && said("deform(hit offset 2)\nvertices 2 0 0 0 4\n"),
               "a new vertex on an edge has no offset, and the vertices after it keep theirs");
-    cli_check(deleted(1u) && written(s_sources, NULL) && said("deform(hit offset 4)\nvertices 4\n"),
+    cli_check(deleted(1u) && written(s_sources, EMBED_NULL) && said("deform(hit offset 4)\nvertices 4\n"),
               "Delete of a vertex moves the offsets after it down");
-    cli_check(begun(s_after, CHECK_CUT) && deleted(0u) && written(s_sources, NULL) && (s_from.vertices == 3u) &&
+    cli_check(begun(s_after, CHECK_CUT) && deleted(0u) && written(s_sources, EMBED_NULL) && (s_from.vertices == 3u) &&
                   said("deform(cut offset 4)\nvertices 1 1\n"),
               "the key of a clip follows its vertices");
-    cli_check(begun(s_after, CHECK_CUT) && deleted(3u) && written(s_sources, NULL) &&
+    cli_check(begun(s_after, CHECK_CUT) && deleted(3u) && written(s_sources, EMBED_NULL) &&
                   said("root.cut.deform(cut)\nroot.soft.deform(soft offset 4)\n"),
               "a key whose offsets all go keeps its statement");
 }
 
 static void weights_checked(void)
 {
-    cli_check(begun(s_after, CHECK_SOFT) && inserted(12.5f, 20.0f) && written(s_sources, NULL) &&
+    cli_check(begun(s_after, CHECK_SOFT) && inserted(12.5f, 20.0f) && written(s_sources, EMBED_NULL) &&
                   (s_from.vertices == 9u) && (s_from.weighted != 0u) &&
                   said("deform(soft offset 4)\nvertices 2 0 2 0 0 0 0 0\nvertices 0 0 0 0 0 0 0 0\n"
                        "vertices 0 0 0 0 0 0 0 0\nvertices 5\n"),
@@ -201,9 +201,9 @@ static void weights_checked(void)
 static void renewed_checked(void)
 {
     const int ready = begun(s_after, CHECK_LINE);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_to, .src = &s_from, .bytes = sizeof(s_to));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_to, .src = &s_from, .bytes = EMBED_SIZEOF(s_to));
     s_to.closed = 1u;
-    cli_check(ready && written(NULL, "closed") && !said("deform(line") && said("deform(hit offset 2)\n") &&
+    cli_check(ready && written(EMBED_NULL, "closed") && !said("deform(line") && said("deform(hit offset 2)\n") &&
                   said("line.line path closed true\nvertices -1 0 0 0 1 0"),
               "the keys go with vertices that are all new, and the statement takes its key");
 }

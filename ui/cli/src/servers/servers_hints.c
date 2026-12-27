@@ -36,14 +36,14 @@ EMBED_INLINE unsigned int hints_capability(const ServersHintsCtx *args)
     unsigned long long length = 0ULL;
     (void)EMBED_CALL(lsp_size_type.capabilities, LspSizeTypeCfg, .lsp_read = args->server, .size = &length);
     char *const capabilities = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_servers_owner);
-    if (capabilities == NULL)
+    if (capabilities == EMBED_NULL)
     {
         return JSON_NONE;
     }
     (void)EMBED_CALL(lsp_size_type.capabilities, LspSizeTypeCfg, .lsp_read = args->server, .size = &length,
                      .out = capabilities, .capacity = length + 1ULL);
     char quiet[256];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->capabilities_tree,
                    .text = capabilities, .size = length, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
@@ -57,7 +57,7 @@ int servers_capable(const ServersServerCtx *args)
 {
     // the server's capabilities read into a tree of this call, taken to their size
     Json capabilities_record;
-    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = sizeof(capabilities_record)});
+    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = EMBED_SIZEOF(capabilities_record)});
     Json *const capabilities_tree = &capabilities_record;
     const unsigned int member = EMBED_CALL(hints_capability, ServersHintsCtx, .capabilities_tree = capabilities_tree,
                                            .server = args->server, .name = args->name);
@@ -69,7 +69,7 @@ int servers_capable(const ServersServerCtx *args)
     g_platform_guard->buf_release(capabilities_tree->node,
                                   mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = capabilities_tree,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return capable;
 }
 
@@ -77,7 +77,7 @@ int servers_capable_true(const ServersServerCtx *args)
 {
     // the server's capabilities read into a tree of this call, taken to their size
     Json capabilities_record;
-    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = sizeof(capabilities_record)});
+    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = EMBED_SIZEOF(capabilities_record)});
     Json *const capabilities_tree = &capabilities_record;
     const unsigned int member = EMBED_CALL(hints_capability, ServersHintsCtx, .capabilities_tree = capabilities_tree,
                                            .server = args->server, .name = args->name);
@@ -89,7 +89,7 @@ int servers_capable_true(const ServersServerCtx *args)
     g_platform_guard->buf_release(capabilities_tree->node,
                                   mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = capabilities_tree,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return capable;
 }
 
@@ -97,7 +97,7 @@ int servers_capable_command(const ServersServerCommandCtx *args)
 {
     // the server's capabilities read into a tree of this call, taken to their size
     Json capabilities_record;
-    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = sizeof(capabilities_record)});
+    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = EMBED_SIZEOF(capabilities_record)});
     Json *const capabilities_tree = &capabilities_record;
     const unsigned int member = EMBED_CALL(hints_capability, ServersHintsCtx, .capabilities_tree = capabilities_tree,
                                            .server = args->server, .name = "executeCommandProvider");
@@ -111,14 +111,14 @@ int servers_capable_command(const ServersServerCommandCtx *args)
          !list_entries && (one != JSON_NONE); one = capabilities_tree->node[one].next)
     {
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = capabilities_tree, .node = one, .length_pointer = NULL);
-        list_entries =
-            (name != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = args->command, .cap = POOL_BYTES});
+                                            .json_read = capabilities_tree, .node = one, .length_pointer = EMBED_NULL);
+        list_entries = (name != EMBED_NULL) &&
+                       cellul.eq(&(CatenaFinitaCfg){.src = name, .other = args->command, .cap = POOL_BYTES});
     }
     g_platform_guard->buf_release(capabilities_tree->node,
                                   mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = capabilities_tree,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return list_entries;
 }
 
@@ -168,13 +168,13 @@ int servers_selection(const ServersPathErrMsgOutCtx *args)
 {
     HintsSelection selection = {args, {args->out, 0}, 1};
     mmgr_line_ch(args->out, '[');
-    if ((args->key == NULL) || !EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
-                                           .each = hints_selection_spans, .context = &selection))
+    if ((args->key == EMBED_NULL) || !EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
+                                                 .each = hints_selection_spans, .context = &selection))
     {
         unsigned long long size = 0ULL;
         char *const text = EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
                                       .path = args->path, .size_pointer = &size);
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             EMBED_CALL(hints_selection_spans, EachTextLengthCfg, .context = &selection, .text = text, .length = size);
         }
@@ -191,7 +191,7 @@ EMBED_INLINE void hints_label_put(const ServersHintsCtx *args)
     unsigned long long length = 0ULL;
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = args->label, .length_pointer = &length);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         mmgr_line_put_n(args->out, text, length);
         return;
@@ -210,7 +210,7 @@ EMBED_INLINE void hints_label_put(const ServersHintsCtx *args)
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                           .object = part, .name = "value"),
                        .length_pointer = &length);
-        if (value != NULL)
+        if (value != EMBED_NULL)
         {
             mmgr_line_put_n(args->out, value, length);
         }
@@ -246,7 +246,7 @@ int servers_hints(const ServersHintsCfg *args)
         return 0;
     }
     Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
-    if (server == NULL)
+    if (server == EMBED_NULL)
     {
         return 0;
     }
@@ -257,13 +257,13 @@ int servers_hints(const ServersHintsCfg *args)
     }
     char uri[PATH_MAX_LEN * 3u];
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
-               .capacity = sizeof(uri));
+               .capacity = EMBED_SIZEOF(uri));
     PlatformText params;
     platform_text_begun(&params, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(hints_params_put, ServersHintsCtx, .params = &params.line, .uri = uri, .from = args->from,
                .to = args->to);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     LspAnswer answer;
     EMBED_CALL(servers_internal.request_begin, ServersCtx, .server_read = server);
     const int requested = mmgr_line_ok(&params.line) &&
@@ -279,7 +279,7 @@ int servers_hints(const ServersHintsCfg *args)
     }
     // the answer read into a tree of this call, and each hint in it given with its text
     ServersReadState read_state;
-    memor.set(&(MemoriaCfg){.dst = &read_state, .val = 0, .bytes = sizeof(read_state)});
+    memor.set(&(MemoriaCfg){.dst = &read_state, .val = 0, .bytes = EMBED_SIZEOF(read_state)});
     EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
                .read_state = &read_state);
     const Json *const json = &read_state.json;
@@ -292,7 +292,7 @@ int servers_hints(const ServersHintsCfg *args)
         const unsigned int hint = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                              .array = array, .index = at);
         char text[HINT_TEXT];
-        VerbaLinea label = {text, sizeof(text), 0ULL};
+        VerbaLinea label = {text, EMBED_SIZEOF(text), 0ULL};
         EMBED_CALL(hints_label_put, ServersHintsCtx, .json = json, .out = &label,
                    .label = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                        .object = hint, .name = "label"));

@@ -36,8 +36,8 @@ typedef struct BackgroundPaintCfg BackgroundPaintCfg;
 // of pixels. A dot of any shade draws from them. `stamped` is 1 where the layout made them.
 //
 // `next` is the raster that a paint off the window's thread draws into, while the window draws from `raster`. Its
-// pixels are NULL where the ground has none, and then the ground draws on the window's thread. `painting` is 1 while a
-// paint is out. The window's thread alone reads and writes it
+// pixels are EMBED_NULL where the ground has none, and then the ground draws on the window's thread. `painting` is 1
+// while a paint is out. The window's thread alone reads and writes it
 typedef struct
 {
     Raster raster;
@@ -68,7 +68,8 @@ void background_given(const BackgroundCfg *args);
 void background_pause(const BackgroundCfg *args);
 // Lays the lattice over a `width` by `height` window at `scale` and draws into `raster`, which the caller owns. Returns
 // 0 when the call could not position the lattice. The raster then holds the deep color alone. `raster_next` is the
-// ground's next raster at the same size, or NULL for none. The caller owns it too. No paint is out during the call.
+// ground's next raster at the same size, or EMBED_NULL for none. The caller owns it too. No paint is out during the
+// call.
 int background_layout(const BackgroundRasterCfg *args);
 // Draws the deep color and every dot at the clock's time.
 void background_draw(const BackgroundRasterCfg *args);

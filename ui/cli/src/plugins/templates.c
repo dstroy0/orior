@@ -22,8 +22,8 @@ int cli_templates_folder(const CliTemplatesCfg *args)
     return 1;
 }
 
-// The names a folder read lists. Where `name` is NULL, the read counts them with their bytes. Else it puts them in
-// the cell a count took, at max `max` names and `text_max` bytes of them
+// The names a folder read lists. Where `name` is EMBED_NULL, the read counts them with their bytes. Else it puts them
+// in the cell a count took, at max `max` names and `text_max` bytes of them
 typedef struct
 {
     const char **name;
@@ -113,7 +113,7 @@ EMBED_INLINE int cli_file_copy(const TemplatesCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->from,
                                                   .size_pointer = &size, .owner = g_templates_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->from, .err_msg = args->err_msg);
     }
@@ -136,8 +136,8 @@ EMBED_INLINE int cli_file_copy(const TemplatesCtx *args)
         at += names ? 8ULL : 1ULL;
     }
     FilePiece *const piece =
-        g_platform_guard->temporary_buf_alloc(((2ULL * named) + 1ULL) * sizeof(*piece), g_templates_owner);
-    if (piece == NULL)
+        g_platform_guard->temporary_buf_alloc(((2ULL * named) + 1ULL) * EMBED_SIZEOF(*piece), g_templates_owner);
+    if (piece == EMBED_NULL)
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_templates_owner);
         return EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->from, .err_msg = args->err_msg);
@@ -179,7 +179,7 @@ static void cli_copy_each(const EachNameIsFolderCfg *args)
     char from[PATH_MAX_LEN];
     char to[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_by_name, TemplatesCtx, .text = args->name, .name = copy->name, .out = named,
-                    .capacity = sizeof(named)))
+                    .capacity = EMBED_SIZEOF(named)))
     {
         copy->failed = !EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->name, .err_msg = copy->err_msg);
         return;

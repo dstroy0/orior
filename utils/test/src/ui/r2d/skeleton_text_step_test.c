@@ -85,7 +85,7 @@ static int skeleton_whole(void)
 {
     skeleton_text_used(&(SkeletonTextCfg){.key = s_key, .use = only_used});
     CheckSame check = {.kept = skeleton_text_kept(s_key)};
-    if (check.kept != NULL)
+    if (check.kept != EMBED_NULL)
     {
         (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_key, .each = whole_read, .context = &check);
     }
@@ -96,12 +96,12 @@ static int skeleton_whole(void)
 static int stepped(const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     if (!EMBED_CALL(skeleton_text_stepped, R2dTextCfg, .key = s_key, .name = name, .err_msg = &err_msg))
     {
         return -1;
     }
-    return skeleton_text_kept(s_key) != NULL;
+    return skeleton_text_kept(s_key) != EMBED_NULL;
 }
 
 static void edits_checked(void)
@@ -123,7 +123,7 @@ static void edits_checked(void)
         {17ULL, 17ULL, "time 0.25\n", 0, "a time with no key"},
         {11ULL, 12ULL, "event hit int 4 string left\ntime 2\n", 1, "a key of an event with a string"},
         {0ULL, 0ULL, "; a line\n\n", 0, "lines with no statement"}};
-    for (unsigned int at = 0u; at < (sizeof(s_edits) / sizeof(s_edits[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_edits) / EMBED_SIZEOF(s_edits[0])); at += 1u)
     {
         const CheckEdit *const edit = &s_edits[at];
         cli_check(skeleton_whole(), "the skeleton before the edit is whole");
@@ -145,7 +145,7 @@ static int dragged(unsigned int moves)
     for (unsigned int move = 0u; move < moves; move += 1u)
     {
         char text[64];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, "b.rotate(deg ");
         mmgr_line_decimal(&line, move, 1u);
         mmgr_line_put(&line, ")\n");

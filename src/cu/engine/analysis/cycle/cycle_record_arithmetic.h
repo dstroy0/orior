@@ -289,7 +289,7 @@ __device__ static inline void cycle_record_shift_down(const unsigned int *value,
 #endif
 
 // Algorithm D of Knuth on the magnitudes: `top = quotient * bottom + rest`, with each output limited to its own limbs,
-// and either one left out when NULL. The return is 0 for a zero divisor. The scratch holds `2 * WIDE + 2` limbs.
+// and either one left out when EMBED_NULL. The return is 0 for a zero divisor. The scratch holds `2 * WIDE + 2` limbs.
 #if defined(__CUDACC__)
 template <unsigned int WIDE>
 __device__ static int cycle_record_divide(const unsigned int *top, unsigned int top_limbs, const unsigned int *bottom,
@@ -303,13 +303,13 @@ __device__ static int cycle_record_divide(const unsigned int *top, unsigned int 
         return 0;
     }
     const unsigned int numerator_used = cycle_record_used(top, top_limbs);
-    for (unsigned int at = 0u; (quotient != NULL) && (at < quotient_limbs); at += 1u)
+    for (unsigned int at = 0u; (quotient != EMBED_NULL) && (at < quotient_limbs); at += 1u)
     {
         quotient[at] = 0u;
     }
     if (numerator_used < divisor_used)
     {
-        for (unsigned int at = 0u; (rest != NULL) && (at < rest_limbs); at += 1u)
+        for (unsigned int at = 0u; (rest != EMBED_NULL) && (at < rest_limbs); at += 1u)
         {
             rest[at] = cycle_record_limb(top, numerator_used, at);
         }
@@ -322,13 +322,13 @@ __device__ static int cycle_record_divide(const unsigned int *top, unsigned int 
         for (unsigned int at = numerator_used; at > 0u; at -= 1u)
         {
             const unsigned long long part = (carried << 32u) | (unsigned long long)top[at - 1u];
-            if ((quotient != NULL) && ((at - 1u) < quotient_limbs))
+            if ((quotient != EMBED_NULL) && ((at - 1u) < quotient_limbs))
             {
                 quotient[at - 1u] = (unsigned int)(part / divisor);
             }
             carried = part % divisor;
         }
-        for (unsigned int at = 0u; (rest != NULL) && (at < rest_limbs); at += 1u)
+        for (unsigned int at = 0u; (rest != EMBED_NULL) && (at < rest_limbs); at += 1u)
         {
             rest[at] = (at == 0u) ? (unsigned int)carried : 0u;
         }
@@ -391,12 +391,12 @@ __device__ static int cycle_record_divide(const unsigned int *top, unsigned int 
             }
             numerator[at + divisor_used] = (unsigned int)((numerator[at + divisor_used] + carry) & 0xFFFFFFFFULL);
         }
-        if ((quotient != NULL) && (at < quotient_limbs))
+        if ((quotient != EMBED_NULL) && (at < quotient_limbs))
         {
             quotient[at] = (unsigned int)guess;
         }
     }
-    if (rest != NULL)
+    if (rest != EMBED_NULL)
     {
         cycle_record_shift_down(numerator, divisor_used + 1u, shift, rest, rest_limbs);
         for (unsigned int at = divisor_used; at < rest_limbs; at += 1u)

@@ -13,7 +13,8 @@
 static unsigned int s_refs;
 static unsigned int s_unrefs;
 static unsigned int s_stops;
-// What the adapter answers a request, NULL for one that fails. Also the command and arguments that the call sent last
+// What the adapter answers a request, EMBED_NULL for one that fails. Also the command and arguments that the call sent
+// last
 static const char *s_reply;
 static char s_command[64];
 static char s_arguments[256];
@@ -41,11 +42,11 @@ static void stop_given(const DapCfg *args)
 
 static int request_given(const DapErrMsgCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = sizeof(s_command)});
-    VerbaLinea sent = {s_arguments, sizeof(s_arguments), 0ULL};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = EMBED_SIZEOF(s_command)});
+    VerbaLinea sent = {s_arguments, EMBED_SIZEOF(s_arguments), 0ULL};
     mmgr_line_put_n(&sent, args->arguments, args->length);
     (void)mmgr_line_finish(&sent);
-    if (s_reply == NULL)
+    if (s_reply == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "the adapter stopped");
         return 0;
@@ -127,14 +128,15 @@ static int cli_debug_allocs(const CliDebugFileCtx *args)
     {
         s_cli_debug.sessions[at].list_entries = 0;
     }
-    return (dot != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = POOL_BYTES});
+    return (dot != EMBED_NULL) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = POOL_BYTES});
 }
 
 // what a call wrote, and what it says of why it failed
 static char s_written[2048];
-static VerbaLinea s_out = {s_written, sizeof(s_written), 0ULL};
+static VerbaLinea s_out = {s_written, EMBED_SIZEOF(s_written), 0ULL};
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // the text of what `line` holds, ended
 static const char *text_of(VerbaLinea *line)
@@ -158,7 +160,7 @@ static void debug_session_set_up(void)
 {
     s_tree_own = 0;
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = s_cli_debug.sessions, .val = 0, .bytes = sizeof(s_cli_debug.sessions)});
+    memor.set(&(MemoriaCfg){.dst = s_cli_debug.sessions, .val = 0, .bytes = EMBED_SIZEOF(s_cli_debug.sessions)});
     s_refs = 0u;
     s_unrefs = 0u;
     s_stops = 0u;
@@ -305,7 +307,7 @@ void test_a_request_with_no_arguments_sends_an_empty_object(void)
 void test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails(void)
 {
     unsigned int root = JSON_NONE;
-    s_reply = NULL;
+    s_reply = EMBED_NULL;
     TEST_ASSERT_FALSE(requested("threads", "", &root));
     TEST_ASSERT_EQUAL_STRING("the adapter stopped", text_of(&s_err));
     s_reply = "{nope";
@@ -332,11 +334,11 @@ void test_a_request_whose_arguments_pass_their_line_is_not_sent(void)
 void test_what_a_session_is_is_written_with_its_filters_and_capabilities(void)
 {
     CliDebugInfo info;
-    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = EMBED_SIZEOF(info)});
     info.id = 3ULL;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.name, .src = "a.py", .cap = sizeof(info.name)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.tool, .src = "Python", .cap = sizeof(info.tool)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.language, .src = "python", .cap = sizeof(info.language)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.name, .src = "a.py", .cap = EMBED_SIZEOF(info.name)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.tool, .src = "Python", .cap = EMBED_SIZEOF(info.tool)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.language, .src = "python", .cap = EMBED_SIZEOF(info.language)});
     info.has_parent = 1;
     info.parent = 1ULL;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.filters[0].filter, .src = "raised", .cap = 64u});
@@ -362,15 +364,16 @@ void test_what_a_session_is_is_written_with_its_filters_and_capabilities(void)
 void test_a_session_with_no_parent_or_process_writes_null_for_each(void)
 {
     CliDebugInfo info;
-    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = EMBED_SIZEOF(info)});
     EMBED_CALL(cli_debug_info_write, CliDebugInfoCtx, .info = &info, .out = &s_out);
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "\"parent\":null", .other_cap = POOL_BYTES}) != NULL);
+            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "\"parent\":null", .other_cap = POOL_BYTES}) !=
+        EMBED_NULL);
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_written,
                                                     .cap = POOL_BYTES,
                                                     .other = "\"process\":null,\"step_back\":false,\"recorded\":false}",
-                                                    .other_cap = POOL_BYTES}) != NULL);
+                                                    .other_cap = POOL_BYTES}) != EMBED_NULL);
 }
 
 void test_the_listed_sessions_are_written_in_the_order_they_started(void)
@@ -403,7 +406,7 @@ void test_the_listed_sessions_are_written_in_the_order_they_started(void)
 static const Json *asked(unsigned int *breakpoints)
 {
     const char text[] = "[{\"line\":10},{\"line\":11},{\"line\":12}]";
-    return cli_unity_parsed(text, sizeof(text) - 1u, breakpoints);
+    return cli_unity_parsed(text, EMBED_SIZEOF(text) - 1u, breakpoints);
 }
 
 void test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request(void)
@@ -437,7 +440,7 @@ void test_breakpoints_past_a_sessions_list_are_not_kept(void)
 void test_breakpoints_the_adapter_does_not_set_fail(void)
 {
     CliDebugSession *const session = listed(1ULL, "c");
-    s_reply = NULL;
+    s_reply = EMBED_NULL;
     unsigned int breakpoints = 0u;
     const Json *const json = asked(&breakpoints);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_debug_set, CliDebugSessionCtx, .session = session, .file = "/r/a.c", .json = json,
@@ -471,7 +474,7 @@ void test_a_file_that_no_session_sets_writes_null(void)
     EMBED_CALL(debug_breakpoints, DebugRootJsonCfg, .root = "/r", .path = "a.py", .json = json,
                .breakpoints = breakpoints, .out = &s_out);
     TEST_ASSERT_EQUAL_STRING("null", text_of(&s_out));
-    s_reply = NULL;
+    s_reply = EMBED_NULL;
     s_out.at = 0ULL;
     EMBED_CALL(debug_breakpoints, DebugRootJsonCfg, .root = "/r", .path = "a.c", .json = json,
                .breakpoints = breakpoints, .out = &s_out);
@@ -581,7 +584,7 @@ void test_an_answer_past_every_place_waits_until_one_is_given_back(void)
         held[at] = cli_debug_answer_alloc();
     }
     s_held = held[0];
-    Thread helper = {helper_frees, NULL};
+    Thread helper = {helper_frees, EMBED_NULL};
     TEST_ASSERT_TRUE(thread_job_start(&(ThreadCtx){.thread = &helper}));
     CliDebugAnswer *const next = cli_debug_answer_alloc();
     thread_job_waited(&(ThreadCtx){.thread = &helper});
@@ -606,7 +609,7 @@ void test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max(vo
 {
     CliDebugSession *const session = listed(1ULL, "c");
     static char reply[1u << 17u];
-    VerbaLinea line = {reply, sizeof(reply), 0ULL};
+    VerbaLinea line = {reply, EMBED_SIZEOF(reply), 0ULL};
     mmgr_line_put(&line, "{\"breakpoints\":[");
     for (unsigned int at = 0u; at < CLI_DEBUG_POSITIONED + 4u; at += 1u)
     {
@@ -626,10 +629,10 @@ void test_a_place_whose_lists_find_no_cells_is_taken_with_none(void)
 {
     // the movable cells taken until none stays, then one of the first list's size given back
     static const CarcerMovableEntry *taken[1u << 16u];
-    const unsigned long long positioned = (unsigned long long)CLI_DEBUG_POSITIONED * sizeof(long long);
+    const unsigned long long positioned = (unsigned long long)CLI_DEBUG_POSITIONED * EMBED_SIZEOF(long long);
     unsigned int count = 0u;
     while ((count < (1u << 16u)) &&
-           ((taken[count] = g_platform_guard->movable_buf_alloc(positioned, g_debug_owner)) != NULL))
+           ((taken[count] = g_platform_guard->movable_buf_alloc(positioned, g_debug_owner)) != EMBED_NULL))
     {
         count += 1u;
     }
@@ -674,15 +677,15 @@ static CliDebugSession *position_planned(void)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = place->positioned_cell,
-                                .offset = (unsigned long long)place->positioned_count * sizeof(number),
+                                .offset = (unsigned long long)place->positioned_count * EMBED_SIZEOF(number),
                                 .src = &number,
-                                .bytes = sizeof(number)});
+                                .bytes = EMBED_SIZEOF(number)});
         place->positioned_count += 1u;
     }
     unsigned int read = JSON_NONE;
-    const Json *const json = cli_unity_parsed(s_start, sizeof(s_start) - 1u, &read);
+    const Json *const json = cli_unity_parsed(s_start, EMBED_SIZEOF(s_start) - 1u, &read);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(cli_debug_start_table.debug_plan, CliDebugStartCfg, .place = place, .root = ".", .json = json,
                      .start = read, .options = JSON_NONE, .plan = &s_plan, .err_msg = &err_msg);
     return place;
@@ -712,8 +715,10 @@ void test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts(void)
     TEST_ASSERT_EQUAL_UINT(100u, place->positioned_count);
     TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_POSITIONED, place->positioned_capacity);
     long long placed = 0LL;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = place->positioned_cell, .offset = 99ULL * sizeof(placed), .dst = &placed, .bytes = sizeof(placed)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->positioned_cell,
+                                                                 .offset = 99ULL * EMBED_SIZEOF(placed),
+                                                                 .dst = &placed,
+                                                                 .bytes = EMBED_SIZEOF(placed)});
     TEST_ASSERT_EQUAL_INT64(99LL, placed);
     position_freed(place);
 }
@@ -778,16 +783,16 @@ static const char *const s_fixture_debug_session[] = {
     "test_the_process_a_session_reports_is_kept_with_it",
     "test_the_use_of_a_place_that_was_freed_frees_nothing_more",
     "test_what_a_session_is_is_written_with_its_filters_and_capabilities",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_debug[] = {
     "test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts", "test_a_positions_start_is_a_tree_of_its_own",
     "test_all_of_a_position_is_released_as_it_is_freed",
-    "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", NULL};
+    "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

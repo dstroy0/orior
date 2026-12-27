@@ -85,7 +85,7 @@ static const char *zone_name_skipped(const char *at)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>');
-        return (end != NULL) ? (end + 1) : at;
+        return (end != EMBED_NULL) ? (end + 1) : at;
     }
     return at + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
@@ -142,7 +142,7 @@ static const char *zone_change_read(const char *at, ZoneRule *rule, unsigned int
 // keeps them east
 static int zone_rule_read(const char *footer, ZoneRule *rule)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rule, .bytes = sizeof(*rule), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rule, .bytes = EMBED_SIZEOF(*rule), .val = 0);
     const char *at = zone_name_skipped(footer);
     if ((at == footer) || (*at == '\0'))
     {
@@ -287,7 +287,7 @@ static int zone_file_offset(const unsigned char *bytes, embed_word count, embed_
             const embed_word footer_length =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = (const char *)bytes + end + 1u,
                            .cap = count - end - 1u, .other = "\n");
-            if (footer_length < sizeof(footer))
+            if (footer_length < EMBED_SIZEOF(footer))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = footer, .src = bytes + end + 1u, .bytes = footer_length);
                 footer[footer_length] = '\0';
@@ -318,9 +318,9 @@ int kernel_local_time(embed_i64 seconds, unsigned int calendar[6])
     {
         embed_word held = 0u;
         kernel_ssize read = 1;
-        while ((read > 0) && (held < sizeof(s_zone)))
+        while ((read > 0) && (held < EMBED_SIZEOF(s_zone)))
         {
-            read = kernel_read(descriptor, s_zone + held, sizeof(s_zone) - held);
+            read = kernel_read(descriptor, s_zone + held, EMBED_SIZEOF(s_zone) - held);
             // Explicit cast takes the count of the bytes read, which the room bounds
             held += (read > 0) ? (embed_word)read : 0u;
         }

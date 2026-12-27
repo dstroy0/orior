@@ -51,8 +51,8 @@ PlaneRingMeasurement plane_ring_read(const PlaneRings *rings, const unsigned cha
     PlaneRingMeasurement measurement = {0ULL, 0ULL, 1ULL, 0ULL, 0ULL};
     // the chains that end on one ring and on the ring before it, in two cells of the temporary tier at the largest
     const unsigned long long largest = plane_ring_largest(rings);
-    unsigned long long *previous_run = (unsigned long long *)plane_taken(largest, sizeof(unsigned long long), 1);
-    unsigned long long *run = (unsigned long long *)plane_taken(largest, sizeof(unsigned long long), 1);
+    unsigned long long *previous_run = (unsigned long long *)plane_taken(largest, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *run = (unsigned long long *)plane_taken(largest, EMBED_SIZEOF(unsigned long long), 1);
     unsigned long long start = 0ULL;
     unsigned long long previous_start = 0ULL;
     for (embed_word ring = 0u; ring < rings->count; ring += 1u)
@@ -94,15 +94,15 @@ int plane_ring_unrolled(const PlaneRings *rings, const unsigned char *bits, cons
     const unsigned long long height = rings->count * PLANE_RING_ROW;
     unsigned char *const pixels = (unsigned char *)plane_taken(width * height, 1u, 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = (embed_word)(width * height), .val = PLANE_EMPTY_SHADE);
-    unsigned long long *const ones = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
-    unsigned long long *const counted = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
+    unsigned long long *const ones = (unsigned long long *)plane_taken(width, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const counted = (unsigned long long *)plane_taken(width, EMBED_SIZEOF(unsigned long long), 1);
     unsigned long long start = 0ULL;
     for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         const unsigned long long size = rings->size[ring];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (embed_word)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (embed_word)width * EMBED_SIZEOF(unsigned long long),
                    .val = 0u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (embed_word)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (embed_word)width * EMBED_SIZEOF(unsigned long long),
                    .val = 0u);
         for (unsigned long long place = 0ULL; place < size; place += 1ULL)
         {
@@ -228,10 +228,10 @@ int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const 
     const long long range = ((1LL << (ring_count - 2u)) * scale) + 4LL;
     const unsigned long long side = (unsigned long long)((2LL * range) + 1LL);
     const embed_word area = (embed_word)(side * side);
-    unsigned long long *const ones = (unsigned long long *)plane_taken(area, sizeof(unsigned long long), 1);
-    unsigned long long *const counted = (unsigned long long *)plane_taken(area, sizeof(unsigned long long), 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = area * sizeof(unsigned long long), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = area * sizeof(unsigned long long), .val = 0u);
+    unsigned long long *const ones = (unsigned long long *)plane_taken(area, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const counted = (unsigned long long *)plane_taken(area, EMBED_SIZEOF(unsigned long long), 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = area * EMBED_SIZEOF(unsigned long long), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = area * EMBED_SIZEOF(unsigned long long), .val = 0u);
     unsigned long long start = 0ULL;
     for (embed_word ring = 0u; ring < ring_count; ring += 1u)
     {
@@ -355,8 +355,10 @@ void plane_ring_spiral_read(SimResults *results, const PlaneRings *rings, const 
     long long slope = 0LL;
     unsigned long long agree = 0ULL;
     const unsigned long long excess = plane_ring_spirals(rings, block, &slope, &agree);
-    unsigned long long *const excess_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
-    unsigned long long *const agree_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
+    unsigned long long *const excess_band =
+        (unsigned long long *)plane_taken(draws, EMBED_SIZEOF(unsigned long long), 1);
+    unsigned long long *const agree_band =
+        (unsigned long long *)plane_taken(draws, EMBED_SIZEOF(unsigned long long), 1);
     unsigned char *const drawn = (unsigned char *)plane_taken(count, 1u, 1);
     for (unsigned int draw = 0u; draw < draws; draw += 1u)
     {

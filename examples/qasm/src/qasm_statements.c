@@ -18,7 +18,7 @@ const QasmDefinition *qasm_definition(const QasmParser *parser, const char *name
             return &parser->definitions[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const QasmRegister *qasm_register(const QasmRegister *registers, unsigned int count, const char *name)
@@ -31,7 +31,7 @@ const QasmRegister *qasm_register(const QasmRegister *registers, unsigned int co
             return &registers[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // one gate on resolved qubits: a definition's body, or a built-in
@@ -44,7 +44,7 @@ static int qasm_apply(QasmParser *parser, const char *name, const QasmToken *tok
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "a gate follows the measure of qubit ");
                 mmgr_line_decimal(&formed_line, qubits[one], 1u);
                 mmgr_line_put(&formed_line, ": only a final measure is read");
@@ -59,7 +59,7 @@ static int qasm_apply(QasmParser *parser, const char *name, const QasmToken *tok
             {
                 {
                     char formed[QASM_REASON_CAPACITY];
-                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                     mmgr_line_put(&formed_line, "the gate '");
                     mmgr_line_put(&formed_line, name);
                     mmgr_line_put(&formed_line, "' names qubit ");
@@ -73,13 +73,13 @@ static int qasm_apply(QasmParser *parser, const char *name, const QasmToken *tok
         }
     }
     const QasmDefinition *const definition = qasm_definition(parser, name);
-    if (definition != NULL)
+    if (definition != EMBED_NULL)
     {
         if ((angle_count != definition->params) || (qubit_count != definition->args))
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "the gate '");
                 mmgr_line_put(&formed_line, name);
                 mmgr_line_put(&formed_line, "' takes ");
@@ -96,7 +96,7 @@ static int qasm_apply(QasmParser *parser, const char *name, const QasmToken *tok
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "gate definitions nest past ");
                 mmgr_line_decimal(&formed_line, QASM_EXPAND_DEPTH_MAX, 1u);
                 (void)mmgr_line_finish(&formed_line);
@@ -114,11 +114,11 @@ static int qasm_apply(QasmParser *parser, const char *name, const QasmToken *tok
         return ok;
     }
     const QasmBuiltin *const builtin = qasm_builtin(name);
-    if (builtin == NULL)
+    if (builtin == EMBED_NULL)
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "the gate '");
             mmgr_line_put(&formed_line, name);
             mmgr_line_put(&formed_line, "' is not defined");
@@ -131,7 +131,7 @@ static int qasm_apply(QasmParser *parser, const char *name, const QasmToken *tok
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "the gate '");
             mmgr_line_put(&formed_line, name);
             mmgr_line_put(&formed_line, "' takes ");
@@ -151,16 +151,16 @@ static int qasm_argument(QasmParser *parser, const QasmRegister *registers, unsi
 {
     char name[QASM_NAME_CAPACITY];
     const QasmToken *const token = qasm_peek(parser);
-    if (!qasm_expect_ident(parser, name, NULL))
+    if (!qasm_expect_ident(parser, name, EMBED_NULL))
     {
         return 0;
     }
     argument->reg = qasm_register(registers, count, name);
-    if (argument->reg == NULL)
+    if (argument->reg == EMBED_NULL)
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "'");
             mmgr_line_put(&formed_line, name);
             mmgr_line_put(&formed_line, "' is not a register of this type");
@@ -182,7 +182,7 @@ static int qasm_argument(QasmParser *parser, const QasmRegister *registers, unsi
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, name);
                 mmgr_line_put(&formed_line, "[");
                 mmgr_line_decimal(&formed_line, index, 1u);
@@ -202,14 +202,13 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
 {
     const QasmToken *const token = qasm_peek(parser);
     char name[QASM_NAME_CAPACITY];
-    if (!qasm_expect_ident(parser, name, NULL))
+    if (!qasm_expect_ident(parser, name, EMBED_NULL))
     {
         return 0;
     }
-    QasmAngle *const angles =
-        (QasmAngle *)platform_cell_taken(QASM_GATE_PARAMS_MAX * sizeof(QasmAngle), platform_place_g_program_owner,
-                                         PLATFORM_TIER_TEMPORARY);
-    if (!QASM_CHECK(angles != NULL, parser, parser->error))
+    QasmAngle *const angles = (QasmAngle *)platform_cell_taken(QASM_GATE_PARAMS_MAX * EMBED_SIZEOF(QasmAngle),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!QASM_CHECK(angles != EMBED_NULL, parser, parser->error))
     {
         parser->failed = 1;
         return 0;
@@ -224,7 +223,7 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
             {
                 {
                     char formed[QASM_REASON_CAPACITY];
-                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                     mmgr_line_put(&formed_line, "a gate takes at max ");
                     mmgr_line_decimal(&formed_line, QASM_GATE_PARAMS_MAX, 1u);
                     mmgr_line_put(&formed_line, " parameters");
@@ -241,14 +240,14 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
     }
     unsigned int qubits[QASM_GATE_ARGS_MAX];
     unsigned int qubit_count = 0u;
-    if (ok && (scope != NULL) && (scope->definition != NULL))
+    if (ok && (scope != EMBED_NULL) && (scope->definition != EMBED_NULL))
     {
         // inside a definition: plain argument names
         do
         {
             unsigned int at = 0u;
             const QasmToken *const argument = qasm_peek(parser);
-            if (!qasm_expect_ident(parser, NULL, &at))
+            if (!qasm_expect_ident(parser, EMBED_NULL, &at))
             {
                 ok = 0;
                 continue;
@@ -287,7 +286,7 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
             {
                 {
                     char formed[QASM_REASON_CAPACITY];
-                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                     mmgr_line_put(&formed_line, "a gate takes at max ");
                     mmgr_line_decimal(&formed_line, QASM_GATE_ARGS_MAX, 1u);
                     mmgr_line_put(&formed_line, " qubits");
@@ -360,7 +359,7 @@ int qasm_measure(QasmParser *parser)
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "qubit ");
                 mmgr_line_decimal(&formed_line, qubit, 1u);
                 mmgr_line_put(&formed_line, " is measured twice");
@@ -373,7 +372,7 @@ int qasm_measure(QasmParser *parser)
         {
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "clbit ");
                 mmgr_line_decimal(&formed_line, clbit, 1u);
                 mmgr_line_put(&formed_line, " is written twice");

@@ -61,7 +61,7 @@ typedef struct
 // - REDDO2D_UNREAD where the last record is there and does not read, and REDDO2D_NO_CELL.
 unsigned int reddo2d_import_record_begun(const Reddo2dImportRecordCfg *args);
 // 1 where the file `path` does not take the `size` bytes at `bytes`: a person changed it, or it does not read. Else 0.
-// The call writes nothing. With `bytes` of NULL, the digest of its line alone decides
+// The call writes nothing. With `bytes` of EMBED_NULL, the digest of its line alone decides
 unsigned int reddo2d_import_record_changed(const Reddo2dImportRecordCfg *args);
 // 1 where the last record has a line of the file `path`, thus where the last import wrote that file. Else 0
 unsigned int reddo2d_import_record_lined(const Reddo2dImportRecordCfg *args);
@@ -80,9 +80,9 @@ unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args);
 // Each file of the last record whose path begins with `path`, and that the new import did not put, deleted with its
 // line. A file that a person changed stays, and so does its line
 void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args);
-// The new record written to the whole path `path`, and each cell of the record given back. A `path` of NULL writes
-// nothing, for an import that stopped. The answer is REDDO2D_READ, REDDO2D_UNWRITTEN, or REDDO2D_NO_CELL where the pool
-// had no room for the text
+// The new record written to the whole path `path`, and each cell of the record given back. A `path` of EMBED_NULL
+// writes nothing, for an import that stopped. The answer is REDDO2D_READ, REDDO2D_UNWRITTEN, or REDDO2D_NO_CELL where
+// the pool had no room for the text
 unsigned int reddo2d_import_record_ended(const Reddo2dImportRecordCfg *args);
 
 struct Reddo2dImportRecordCfg

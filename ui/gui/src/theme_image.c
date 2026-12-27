@@ -23,18 +23,18 @@ static ThemeImage s_theme_image;
 EMBED_INLINE int theme_image_read(const ThemeImageCfg *args, const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int read = 1;
-    if (s_theme_image.raster.pixels == NULL)
+    if (s_theme_image.raster.pixels == EMBED_NULL)
     {
         read = EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_theme_image.raster, .width = args->width_max,
                           .height = args->height_max, .part = BLOCK_THEME_IMAGE) &&
-               (s_theme_image.raster.pixels != NULL);
+               (s_theme_image.raster.pixels != EMBED_NULL);
         s_theme_image.raster.width = 0u;
         s_theme_image.raster.height = 0u;
         if (!read)
         {
-            s_theme_image.raster.pixels = NULL;
+            s_theme_image.raster.pixels = EMBED_NULL;
             command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                                    .out = &err_msg,
                                                    .names = (const char *const[]){"what"},
@@ -54,7 +54,7 @@ EMBED_INLINE int theme_image_read(const ThemeImageCfg *args, const char *name)
     {
         return 0;
     }
-    VerbaLinea path = {s_theme_image.path, sizeof(s_theme_image.path), 0ULL};
+    VerbaLinea path = {s_theme_image.path, EMBED_SIZEOF(s_theme_image.path), 0ULL};
     mmgr_line_put(&path, name);
     (void)mmgr_line_finish(&path);
     return 1;
@@ -63,7 +63,7 @@ EMBED_INLINE int theme_image_read(const ThemeImageCfg *args, const char *name)
 void theme_image_follow(const ThemeImageCfg *args)
 {
     const CliTheme *const theme = cli_theme_commands_displayed();
-    const char *const image = (theme != NULL) ? theme->image : "";
+    const char *const image = (theme != EMBED_NULL) ? theme->image : "";
     if (cellul.eq(&(CatenaFinitaCfg){.src = image, .other = s_theme_image.path, .cap = CLI_THEME_IMAGE}))
     {
         return;
@@ -73,11 +73,11 @@ void theme_image_follow(const ThemeImageCfg *args)
         if (image[0] == '\0')
         {
             EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_THEME_IMAGE, .segment = 0u);
-            s_theme_image.raster.pixels = NULL;
+            s_theme_image.raster.pixels = EMBED_NULL;
         }
         s_theme_image.raster.width = 0u;
         s_theme_image.raster.height = 0u;
-        VerbaLinea path = {s_theme_image.path, sizeof(s_theme_image.path), 0ULL};
+        VerbaLinea path = {s_theme_image.path, EMBED_SIZEOF(s_theme_image.path), 0ULL};
         mmgr_line_put(&path, image);
         (void)mmgr_line_finish(&path);
     }

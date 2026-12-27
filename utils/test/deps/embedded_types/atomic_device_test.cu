@@ -94,10 +94,10 @@ static bool atomic_global(void)
 {
     embed_atomic_u32 *count = nullptr;
     embed_atomic_u64 *wide = nullptr;
-    bool ran = (platform_device_room_taken(sizeof(*count), platform_place_g_program_owner, 1, (void **)&count)) &&
-               (platform_device_room_taken(sizeof(*wide), platform_place_g_program_owner, 1, (void **)&wide)) &&
-               (platform_device_filled(count, (unsigned char)(0), sizeof(*count))) &&
-               (platform_device_filled(wide, (unsigned char)(0), sizeof(*wide)));
+    bool ran = (platform_device_room_taken(EMBED_SIZEOF(*count), platform_place_g_program_owner, 1, (void **)&count)) &&
+               (platform_device_room_taken(EMBED_SIZEOF(*wide), platform_place_g_program_owner, 1, (void **)&wide)) &&
+               (platform_device_filled(count, (unsigned char)(0), EMBED_SIZEOF(*count))) &&
+               (platform_device_filled(wide, (unsigned char)(0), EMBED_SIZEOF(*wide)));
     if (ran)
     {
         PLATFORM_DEVICE_LAUNCH(atomic_global_kernel, ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS, 0u, count, wide);
@@ -105,8 +105,8 @@ static bool atomic_global(void)
     }
     embed_atomic_u32 counted = EMBED_ATOMIC_INIT(0u);
     embed_atomic_u64 counted_wide = EMBED_ATOMIC_INIT(0u);
-    ran = ran && (platform_device_crossed_out(&counted, count, sizeof(counted))) &&
-          (platform_device_crossed_out(&counted_wide, wide, sizeof(counted_wide)));
+    ran = ran && (platform_device_crossed_out(&counted, count, EMBED_SIZEOF(counted))) &&
+          (platform_device_crossed_out(&counted_wide, wide, EMBED_SIZEOF(counted_wide)));
     atomic_check(ran, "the grid adding to two counters in global memory runs to its end");
     atomic_check(EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &counted) ==
                      (ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS * ATOMIC_ROUNDS),
@@ -123,7 +123,7 @@ static bool atomic_global(void)
 static bool atomic_shared(void)
 {
     unsigned int *counts = nullptr;
-    bool ran = platform_device_room_taken(ATOMIC_BLOCKS * sizeof(*counts), platform_place_g_program_owner, 1,
+    bool ran = platform_device_room_taken(ATOMIC_BLOCKS * EMBED_SIZEOF(*counts), platform_place_g_program_owner, 1,
                                           (void **)&counts);
     if (ran)
     {
@@ -131,7 +131,7 @@ static bool atomic_shared(void)
         ran = platform_device_waited();
     }
     unsigned int counted[ATOMIC_BLOCKS] = {0u};
-    ran = ran && (platform_device_crossed_out(counted, counts, sizeof(counted)));
+    ran = ran && (platform_device_crossed_out(counted, counts, EMBED_SIZEOF(counted)));
     atomic_check(ran, "each block adding to its counter in shared memory runs to its end");
     unsigned int whole = 0u;
     for (unsigned int block = 0u; block < ATOMIC_BLOCKS; block += 1u)
@@ -149,10 +149,11 @@ static bool atomic_claim(void)
     const unsigned int threads = ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS;
     embed_atomic_u32 *slots = nullptr;
     unsigned int *won = nullptr;
-    bool ran = (platform_device_room_taken(ATOMIC_SLOTS * sizeof(*slots), platform_place_g_program_owner, 1,
-                                           (void **)&slots)) &&
-               (platform_device_room_taken(threads * sizeof(*won), platform_place_g_program_owner, 1, (void **)&won)) &&
-               (platform_device_filled(slots, (unsigned char)(0), ATOMIC_SLOTS * sizeof(*slots)));
+    bool ran =
+        (platform_device_room_taken(ATOMIC_SLOTS * EMBED_SIZEOF(*slots), platform_place_g_program_owner, 1,
+                                    (void **)&slots)) &&
+        (platform_device_room_taken(threads * EMBED_SIZEOF(*won), platform_place_g_program_owner, 1, (void **)&won)) &&
+        (platform_device_filled(slots, (unsigned char)(0), ATOMIC_SLOTS * EMBED_SIZEOF(*slots)));
     if (ran)
     {
         PLATFORM_DEVICE_LAUNCH(atomic_claim_kernel, ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS, 0u, slots, won);
@@ -160,8 +161,8 @@ static bool atomic_claim(void)
     }
     static unsigned int taken[ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS];
     static embed_atomic_u32 holders[ATOMIC_SLOTS];
-    ran = ran && (platform_device_crossed_out(taken, won, sizeof(taken))) &&
-          (platform_device_crossed_out(holders, slots, sizeof(holders)));
+    ran = ran && (platform_device_crossed_out(taken, won, EMBED_SIZEOF(taken))) &&
+          (platform_device_crossed_out(holders, slots, EMBED_SIZEOF(holders)));
     atomic_check(ran, "the grid claiming slots by compare-and-swap runs to its end");
     unsigned int whole = 0u;
     for (unsigned int thread = 0u; thread < threads; thread += 1u)
@@ -192,7 +193,7 @@ int program_main(int argc, char **argv)
     const embed_u32 before = EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &host, 1u);
     atomic_check(swapped && (before == 7u) && (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &host) == 8u),
                  "the host arm swaps, adds and reads a word in a C++ unit");
-    atomic_check((sizeof(embed_atomic_u32) == 4u) && (sizeof(embed_atomic_u64) == 8u),
+    atomic_check((EMBED_SIZEOF(embed_atomic_u32) == 4u) && (EMBED_SIZEOF(embed_atomic_u64) == 8u),
                  "the words are 32 and 64 bits on the host");
     (void)atomic_global();
     (void)atomic_shared();

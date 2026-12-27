@@ -133,7 +133,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
     {
         // the kernel the system accepted, passed to the run by the vendor's writer for the frame's queries
         static QueryWords s_kernel;
-        memor.set(&(MemoriaCfg){.dst = &s_kernel, .val = 0, .bytes = sizeof(s_kernel)});
+        memor.set(&(MemoriaCfg){.dst = &s_kernel, .val = 0, .bytes = EMBED_SIZEOF(s_kernel)});
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_kernel,
                    .word_text = s_writer);
         EMBED_CALL(query_pairs_part_internal.kernel_words, QueryPairsPartCtx, .words = &s_kernel,
@@ -158,12 +158,12 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                .path_out = run_folder);
     char crystal[QUERY_PATH_MAX_LEN];
     const int has_crystal = EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx,
-                                       .root = context->root, .program = crystal, .capacity = sizeof(crystal));
+                                       .root = context->root, .program = crystal, .capacity = EMBED_SIZEOF(crystal));
     const char *const carried[2] = {host_answers, overseer};
     whole = whole && EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = &s_run,
                                 .folder = run_folder, .files = carried, .count = 2u,
-                                .crystal = has_crystal ? crystal : NULL, .err_msg = err_msg);
-    const unsigned char *bytes = NULL;
+                                .crystal = has_crystal ? crystal : EMBED_NULL, .err_msg = err_msg);
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (whole && (!cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "frame", .cap = POOL_BYTES})) &&
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "fixed", .cap = POOL_BYTES})) &&
@@ -187,7 +187,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                            .paths_characters = read, .count = 1u, .err_msg = err_msg);
     }
     static QueryWords s_words;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     char ksc[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_pairs_part_path_internal.part_file, QueryPairsPartPathCtx, .context_read = context,
                .part = args->mode->part, .extension = ".ksc", .path = ksc);
@@ -215,7 +215,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                                            s_files.mnemonics,
                                            blob,
                                            costed ? "krs" : "writings",
-                                           NULL};
+                                           EMBED_NULL};
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "orior_khw_machine_write", .words = positioned,
                            .code = &code, .err_msg = err_msg);
@@ -251,7 +251,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
         char klq[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                    .under = QUERY_TABLE "/Lstar.klq", .path_out = klq);
-        const char *const decoded[5] = {s_decoder, s_run.writer.qry, engine, klq, NULL};
+        const char *const decoded[5] = {s_decoder, s_run.writer.qry, engine, klq, EMBED_NULL};
         whole =
             EMBED_CALL(query_loops_err_msg_context.context_tool, QueryLoopsErrMsgContextCfg, .context_read = context,
                        .name = "orior_klq_decoder", .binary = s_decoder, .err_msg = err_msg) &&
@@ -277,7 +277,7 @@ static void query_dis_find(const EachNameIsFolderCfg *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
     *(int *)context =
-        *(int *)context || (!args->is_folder && (dot != NULL) &&
+        *(int *)context || (!args->is_folder && (dot != EMBED_NULL) &&
                             (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = ".dis", .cap = POOL_BYTES})));
 }
 
@@ -326,7 +326,7 @@ int query_stick_slice(const QueryPairsContextErrMsgCtx *args)
     whole = whole && (stopped || EMBED_CALL(query_pairs_context_internal.host_answer, QueryPairsContextCtx,
                                             .context = context, .run = &s_run, .out = work, .err_msg = err_msg));
     static QueryWords s_read;
-    memor.set(&(MemoriaCfg){.dst = &s_read, .val = 0, .bytes = sizeof(s_read)});
+    memor.set(&(MemoriaCfg){.dst = &s_read, .val = 0, .bytes = EMBED_SIZEOF(s_read)});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_read,
                .word_text = "read");
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_read,
@@ -365,8 +365,8 @@ int query_stick_slice(const QueryPairsContextErrMsgCtx *args)
                            .count = 5u, .code = &code, .err_msg = err_msg);
         stopped = whole && (code != 0LL);
         static QueryWords s_broken;
-        memor.set(&(MemoriaCfg){.dst = &s_broken, .val = 0, .bytes = sizeof(s_broken)});
-        static const char *const s_head[2] = {"broken", NULL};
+        memor.set(&(MemoriaCfg){.dst = &s_broken, .val = 0, .bytes = EMBED_SIZEOF(s_broken)});
+        static const char *const s_head[2] = {"broken", EMBED_NULL};
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_broken,
                    .word_text = s_head[0]);
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_broken,

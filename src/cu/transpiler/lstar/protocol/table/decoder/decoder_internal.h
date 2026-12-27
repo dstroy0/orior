@@ -26,7 +26,7 @@ static const char *const s_categories[] = {
     "comparison_coherence", "equality_coherence", "order_coherence",  "operation_coherence", "commutative_coherence",
     "verb_coherence",       "range_coherence",    "vector_coherence", "control_coherence",   "switch_coherence"};
 
-#define DECODER_COUNT(names_) (sizeof(names_) / sizeof((names_)[0]))
+#define DECODER_COUNT(names_) (EMBED_SIZEOF(names_) / EMBED_SIZEOF((names_)[0]))
 
 // The names the decoder reads a pair into, each a bit of a mask: the metas first, then the sets. A name the log or the
 // bridge gives is one of them, and every category is a set
@@ -126,7 +126,7 @@ static inline DecoderKey decoder_key(CarrierPiece first, CarrierPiece second)
     const CarrierPiece lesser = first_less ? first : second;
     const CarrierPiece greater = first_less ? second : first;
     DecoderKey key;
-    VerbaLinea line = mmgr_line_over(key.text, sizeof(key.text));
+    VerbaLinea line = mmgr_line_over(key.text, EMBED_SIZEOF(key.text));
     (void)mmgr_line_put_n(&line, lesser.text, lesser.length);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_put_n(&line, greater.text, greater.length);
@@ -204,7 +204,7 @@ static inline void put_view_ended(PutView *view)
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
         platform_cell_released(view->writes[side], platform_place_g_program_owner);
-        view->writes[side] = NULL;
+        view->writes[side] = EMBED_NULL;
         view->write_count[side] = 0ULL;
     }
 }
@@ -262,7 +262,7 @@ struct Decoding
     // The log of the run at `qry` and the bridge at `klq` read into the pairs, puts, metas, categories and choices
     // (decoder/log.cu). 0, or 1 where the log, the trace or the bridge does not read, or the pool cannot meet a cell
     int log_read(const char *qry, const char *klq);
-    // the pair of the key `key`, or NULL where the decoding holds none
+    // the pair of the key `key`, or EMBED_NULL where the decoding holds none
     DecoderPair *pair_of(const DecoderKey &key) const;
     // each pair's set, product and identity decoded off its puts, the carriers at `engine`
     void products_decoded(const char *engine);
@@ -314,15 +314,16 @@ static inline void decoder_words(CarrierPiece line, DecoderWords *words)
 static inline unsigned long long decoder_hex(CarrierPiece piece)
 {
     char text[32];
-    const embed_word length = (piece.length < (sizeof(text) - 1u)) ? piece.length : (sizeof(text) - 1u);
+    const embed_word length = (piece.length < (EMBED_SIZEOF(text) - 1u)) ? piece.length : (EMBED_SIZEOF(text) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = piece.text, .bytes = length);
     text[length] = '\0';
     const int prefixed = (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'));
-    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = prefixed ? &text[2] : text, .end = NULL, .base = 16);
+    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = prefixed ? &text[2] : text, .end = EMBED_NULL,
+                      .base = 16);
 }
 
-// a cell of the temporary tier of `count` elements of `size` bytes, at least one [RETURNS OWNERSHIP]; NULL where the
-// pool cannot meet it
+// a cell of the temporary tier of `count` elements of `size` bytes, at least one [RETURNS OWNERSHIP]; EMBED_NULL where
+// the pool cannot meet it
 static inline void *decoder_cell(unsigned long long count, unsigned long long size)
 {
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner,
@@ -339,7 +340,7 @@ static inline int decoder_sorted(void *elements, unsigned long long count, unsig
         return 1;
     }
     void *const spare = decoder_cell(count, size);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return 0;
     }

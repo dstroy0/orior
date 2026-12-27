@@ -19,22 +19,22 @@ const char *keychain_program(void)
 int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf)
 {
     char label[PATH_MAX_LEN];
-    VerbaLinea label_line = {label, sizeof(label), 0ULL};
+    VerbaLinea label_line = {label, EMBED_SIZEOF(label), 0ULL};
     mmgr_line_put(&label_line, named);
     mmgr_line_ch(&label_line, ' ');
     mmgr_line_put(&label_line, args->account);
     mmgr_line_finish(&label_line);
-    const char *const words[9] = {"secret-tool", "store",   "--label",     label, "service",
-                                  named,         "account", args->account, NULL};
-    return EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                      .count = 0u, .input = args->secret,
+    const char *const words[9] = {"secret-tool", "store",   "--label",     label,     "service",
+                                  named,         "account", args->account, EMBED_NULL};
+    return EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = EMBED_NULL,
+                      .settings = EMBED_NULL, .count = 0u, .input = args->secret,
                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->secret, .cap = POOL_BYTES}),
                       .run_result = run_result, .err_msg = err_buf);
 }
 
 void keychain_lookup_words(const char **words, const char *named, const char *account)
 {
-    const char *const lookup[7] = {"secret-tool", "lookup", "service", named, "account", account, NULL};
+    const char *const lookup[7] = {"secret-tool", "lookup", "service", named, "account", account, EMBED_NULL};
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         words[at] = lookup[at];
@@ -43,7 +43,7 @@ void keychain_lookup_words(const char **words, const char *named, const char *ac
 
 void keychain_clear_words(const char **words, const char *named, const char *account)
 {
-    const char *const clear[7] = {"secret-tool", "clear", "service", named, "account", account, NULL};
+    const char *const clear[7] = {"secret-tool", "clear", "service", named, "account", account, EMBED_NULL};
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         words[at] = clear[at];

@@ -27,10 +27,10 @@ void reddo2d_svg_file_ended(const Reddo2dSvgFileCfg *args)
     Reddo2dSvgFile *const file = args->file;
     for (unsigned int at = REDDO2D_SVG_FILE_CELLS; at > 0u; at -= 1u)
     {
-        if (file->cells[at - 1u] != NULL)
+        if (file->cells[at - 1u] != EMBED_NULL)
         {
             g_platform_guard->buf_release(file->cells[at - 1u], args->owner);
-            file->cells[at - 1u] = NULL;
+            file->cells[at - 1u] = EMBED_NULL;
         }
     }
 }
@@ -47,10 +47,10 @@ static unsigned int file_xml_read(const Reddo2dSvgFileCfg *args)
     {
         return counted;
     }
-    const unsigned long long node_bytes = file_table_bytes(nodes, sizeof(Reddo2dXmlNode));
+    const unsigned long long node_bytes = file_table_bytes(nodes, EMBED_SIZEOF(Reddo2dXmlNode));
     unsigned char *const cell =
-        file_cell(file, 0u, node_bytes + file_table_bytes(attributes, sizeof(Reddo2dXmlAttribute)), args->owner);
-    if (cell == NULL)
+        file_cell(file, 0u, node_bytes + file_table_bytes(attributes, EMBED_SIZEOF(Reddo2dXmlAttribute)), args->owner);
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -68,8 +68,8 @@ static unsigned int file_rules_read(const Reddo2dSvgFileCfg *args)
     Reddo2dSvgFile *const file = args->file;
     unsigned int rules = 0u;
     EMBED_CALL(reddo2d_svg_style.rules_counted, Reddo2dSvgStyleCfg, .xml_read = &file->xml, .count_out = &rules);
-    file->rules = file_cell(file, 1u, file_table_bytes(rules, sizeof(Reddo2dSvgRule)), args->owner);
-    if (file->rules == NULL)
+    file->rules = file_cell(file, 1u, file_table_bytes(rules, EMBED_SIZEOF(Reddo2dSvgRule)), args->owner);
+    if (file->rules == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -96,13 +96,15 @@ static unsigned int file_document_read(const Reddo2dSvgFileCfg *args)
     {
         return counted;
     }
-    const unsigned long long bytes[6] = {
-        file_table_bytes(shapes, sizeof(Reddo2dSvgShape)),       file_table_bytes(layers, sizeof(Reddo2dSvgLayer)),
-        file_table_bytes(resources, sizeof(Reddo2dSvgResource)), file_table_bytes(groups, sizeof(Reddo2dSvgGroup)),
-        file_table_bytes(groups, sizeof(Reddo2dNameKey)),        file_table_bytes(ids, sizeof(Reddo2dSvgId))};
+    const unsigned long long bytes[6] = {file_table_bytes(shapes, EMBED_SIZEOF(Reddo2dSvgShape)),
+                                         file_table_bytes(layers, EMBED_SIZEOF(Reddo2dSvgLayer)),
+                                         file_table_bytes(resources, EMBED_SIZEOF(Reddo2dSvgResource)),
+                                         file_table_bytes(groups, EMBED_SIZEOF(Reddo2dSvgGroup)),
+                                         file_table_bytes(groups, EMBED_SIZEOF(Reddo2dNameKey)),
+                                         file_table_bytes(ids, EMBED_SIZEOF(Reddo2dSvgId))};
     unsigned char *const cell =
         file_cell(file, 2u, bytes[0] + bytes[1] + bytes[2] + bytes[3] + bytes[4] + bytes[5], args->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -132,7 +134,7 @@ static unsigned int file_document_read(const Reddo2dSvgFileCfg *args)
 unsigned int reddo2d_svg_file_read(const Reddo2dSvgFileCfg *args)
 {
     Reddo2dSvgFile *const file = args->file;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = sizeof(Reddo2dSvgFile));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = EMBED_SIZEOF(Reddo2dSvgFile));
     file->persistent = args->persistent;
     *args->line_out = 0u;
     unsigned int answer = file_xml_read(args);

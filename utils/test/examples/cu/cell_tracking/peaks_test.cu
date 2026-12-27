@@ -28,7 +28,7 @@
 
 // the max the test puts on the device at once: the residual, the peaks' flags, ranks and scratch, and the points
 #define PEAKS_TEST_DECLARED                                                                                            \
-    ((unsigned long long)PEAKS_TEST_VOXELS_MAX * ((2ULL * PEAKS_TEST_LIMBS_MAX) + 4ULL) * sizeof(unsigned int))
+    ((unsigned long long)PEAKS_TEST_VOXELS_MAX * ((2ULL * PEAKS_TEST_LIMBS_MAX) + 4ULL) * EMBED_SIZEOF(unsigned int))
 
 static_assert(ORIOR_EXACT_LIMBS >= PEAKS_TEST_LIMBS_MAX, "peaks_test: the exact integer must fit the widest residual");
 
@@ -59,7 +59,7 @@ static void peaks_test_value(unsigned long long key, unsigned long long voxel, u
     // a remainder below 3, plus one, fits unsigned int
     const unsigned int small = 1u + (unsigned int)((draw >> 8u) % 3ULL);
     const unsigned int middle = limbs / 2u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = residual, .bytes = limbs * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = residual, .bytes = limbs * EMBED_SIZEOF(unsigned int), .val = 0);
     if (type == 1u)
     {
         residual[0] = small;
@@ -154,7 +154,7 @@ static int peaks_test_counted(long found, unsigned int expected)
 static int peaks_test_reserve(PeaksTestField *field, unsigned int depth, unsigned int height, unsigned int width,
                               unsigned int limbs)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(*field), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(*field), .val = 0);
     field->depth = depth;
     field->height = height;
     field->width = width;
@@ -163,14 +163,14 @@ static int peaks_test_reserve(PeaksTestField *field, unsigned int depth, unsigne
     // The field's cells last past this call until peaks_test_release. No call below the caller holds that life: the
     // persistent tier
     field->residual =
-        (unsigned int *)platform_cell_taken(((embed_word)field->voxels * limbs + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)field->voxels * limbs + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     field->values =
-        (OriorExactInteger *)platform_cell_taken(((embed_word)field->voxels + 1u) * sizeof(OriorExactInteger),
+        (OriorExactInteger *)platform_cell_taken(((embed_word)field->voxels + 1u) * EMBED_SIZEOF(OriorExactInteger),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    field->expected = (unsigned int *)platform_cell_taken(((embed_word)field->voxels + 1u) * sizeof(unsigned int),
+    field->expected = (unsigned int *)platform_cell_taken(((embed_word)field->voxels + 1u) * EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    return (field->residual != NULL) && (field->values != NULL) && (field->expected != NULL);
+    return (field->residual != EMBED_NULL) && (field->values != EMBED_NULL) && (field->expected != EMBED_NULL);
 }
 
 static void peaks_test_release(PeaksTestField *field)
@@ -178,7 +178,7 @@ static void peaks_test_release(PeaksTestField *field)
     platform_cell_released(field->residual, platform_place_g_program_owner);
     platform_cell_released(field->values, platform_place_g_program_owner);
     platform_cell_released(field->expected, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(*field), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(*field), .val = 0);
 }
 
 static void peaks_test_prove(SimResults *results, PeaksTestField *field, const char *name)
@@ -189,21 +189,21 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
         peaks_test_exact(&field->residual[(embed_word)voxel * limbs], limbs, &field->values[voxel]);
     }
     field->expected_count = peaks_test_expected(field, field->expected);
-    const embed_word bytes = (embed_word)field->voxels * limbs * sizeof(unsigned int);
-    unsigned int *device = NULL;
+    const embed_word bytes = (embed_word)field->voxels * limbs * EMBED_SIZEOF(unsigned int);
+    unsigned int *device = EMBED_NULL;
     int ok = sim_status_check(results,
                               !platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device),
                               "the residual is allocated on the device") &&
              sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
                               "the residual reaches the device");
     unsigned int *const voxels =
-        (unsigned int *)platform_cell_taken(((embed_word)field->expected_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)field->expected_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const levels =
-        (unsigned int *)platform_cell_taken(((embed_word)field->expected_count * limbs + 1u) * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (voxels != NULL) && (levels != NULL);
-    PeaksRequest request = {device, field->depth, field->height, field->width, limbs, 0u, NULL, NULL};
+    unsigned int *const levels = (unsigned int *)platform_cell_taken(
+        ((embed_word)field->expected_count * limbs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    ok = ok && (voxels != EMBED_NULL) && (levels != EMBED_NULL);
+    PeaksRequest request = {device, field->depth, field->height, field->width, limbs, 0u, EMBED_NULL, EMBED_NULL};
     const long counted = ok ? peaks_find(&request) : PEAKS_ERROR;
     sim_check(results, peaks_test_counted(counted, field->expected_count),
               "a capacity of none returns the count and writes nothing");
@@ -222,7 +222,7 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
         agree =
             (voxels[point] == voxel) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &levels[(embed_word)point * limbs],
                                                     .other = &field->residual[(embed_word)voxel * limbs],
-                                                    .bytes = limbs * sizeof(unsigned int)) == 0);
+                                                    .bytes = limbs * EMBED_SIZEOF(unsigned int)) == 0);
     }
     sim_check(results, agree, name);
     mmgr_line_put(&results->line, "  ");
@@ -294,16 +294,16 @@ static void peaks_test_uniform(SimResults *results, unsigned int limbs, unsigned
 
 static void peaks_test_errors(SimResults *results)
 {
-    unsigned int *device = NULL;
+    unsigned int *device = EMBED_NULL;
     const int ok = sim_status_check(results,
-                                    !platform_device_room_taken(PEAKS_TEST_LIMBS_MAX * sizeof(unsigned int),
+                                    !platform_device_room_taken(PEAKS_TEST_LIMBS_MAX * EMBED_SIZEOF(unsigned int),
                                                                 platform_place_g_program_owner, 1, (void **)&device),
                                     "one voxel is allocated on the device");
-    const PeaksRequest none = {NULL, 1u, 1u, 1u, 1u, 0u, NULL, NULL};
-    const PeaksRequest flat = {device, 0u, 1u, 1u, 1u, 0u, NULL, NULL};
-    const PeaksRequest narrow = {device, 1u, 1u, 1u, 0u, 0u, NULL, NULL};
-    const PeaksRequest unplaced = {device, 1u, 1u, 1u, 1u, 1u, NULL, NULL};
-    sim_check(results, peaks_find(NULL) == PEAKS_ERROR, "no request errors");
+    const PeaksRequest none = {EMBED_NULL, 1u, 1u, 1u, 1u, 0u, EMBED_NULL, EMBED_NULL};
+    const PeaksRequest flat = {device, 0u, 1u, 1u, 1u, 0u, EMBED_NULL, EMBED_NULL};
+    const PeaksRequest narrow = {device, 1u, 1u, 1u, 0u, 0u, EMBED_NULL, EMBED_NULL};
+    const PeaksRequest unplaced = {device, 1u, 1u, 1u, 1u, 1u, EMBED_NULL, EMBED_NULL};
+    sim_check(results, peaks_find(EMBED_NULL) == PEAKS_ERROR, "no request errors");
     sim_check(results, peaks_find(&none) == PEAKS_ERROR, "no residual errors");
     sim_check(results, ok && (peaks_find(&flat) == PEAKS_ERROR), "an empty extent errors");
     sim_check(results, ok && (peaks_find(&narrow) == PEAKS_ERROR), "a width of no limbs errors");

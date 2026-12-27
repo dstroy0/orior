@@ -132,13 +132,13 @@ static void exporter_worked(void *context);
 static void exporter_woken(void *context)
 {
     (void)context;
-    if (s_exporter.woken != NULL)
+    if (s_exporter.woken != EMBED_NULL)
     {
         s_exporter.woken();
     }
 }
-static RingJob s_exporter_work = {exporter_worked, NULL};
-static RingJob s_exporter_wakes = {exporter_woken, NULL};
+static RingJob s_exporter_work = {exporter_worked, EMBED_NULL};
+static RingJob s_exporter_wakes = {exporter_woken, EMBED_NULL};
 
 static int exporter_job_ran(void *job)
 {
@@ -205,11 +205,11 @@ static void exporter_output_put(Reddo2dExportSettings *settings)
     {
         const int images = settings->format > REDDO2D_FORMAT_BINARY;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = images ? "export/" : "export",
-                   .cap = sizeof(settings->output));
+                   .cap = EMBED_SIZEOF(settings->output));
         return;
     }
     char path[REDDO2D_ART_PATH];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = settings->output, .cap = sizeof(path));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = settings->output, .cap = EMBED_SIZEOF(path));
     r2d_path_slashed(path);
     EMBED_CALL(r2d_path_related, R2dPathCfg, .path = path, .folder = s_exporter.folder, .name_out = settings->output);
 }
@@ -218,7 +218,7 @@ static void exporter_output_put(Reddo2dExportSettings *settings)
 static int exporter_output_whole(void)
 {
     char path[REDDO2D_ART_PATH];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = s_exporter.run.output, .cap = sizeof(path));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = s_exporter.run.output, .cap = EMBED_SIZEOF(path));
     return EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = path, .folder = s_exporter.folder,
                       .name_out = s_exporter.run.output);
 }
@@ -227,10 +227,11 @@ static int exporter_output_whole(void)
 static void exporter_defaults_put(unsigned int format, const char *output)
 {
     char kept[REDDO2D_ART_PATH];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = kept, .src = output, .cap = sizeof(kept));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = kept, .src = output, .cap = EMBED_SIZEOF(kept));
     Reddo2dExportSettings *const settings = &s_exporter.settings[format];
     EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = settings, .format = format);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = kept, .cap = sizeof(settings->output));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = kept,
+               .cap = EMBED_SIZEOF(settings->output));
     exporter_output_put(settings);
 }
 
@@ -330,7 +331,7 @@ void r2d_skeleton_exporter_cropped(const R2dSkeletonExporterCfg *args)
 
 void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args)
 {
-    const int named = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = args->at) != NULL;
+    const int named = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = args->at) != EMBED_NULL;
     s_exporter.format = named ? args->at : s_exporter.format;
 }
 
@@ -356,16 +357,16 @@ const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
 {
     if (args->at >= R2D_SKELETON_EXPORTER_OUTPUT)
     {
-        return (args->at < R2D_SKELETON_EXPORTER_FIELDS) ? exporter_text(args->at) : NULL;
+        return (args->at < R2D_SKELETON_EXPORTER_FIELDS) ? exporter_text(args->at) : EMBED_NULL;
     }
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = args->at);
     if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE) ||
         (form == R2D_SKELETON_EXPORT_BUTTON) || (form == R2D_SKELETON_EXPORT_OUTPUT))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = exporter_record(args->at),
-               .at = args->at, .text_out = s_exporter.text, .room = sizeof(s_exporter.text));
+               .at = args->at, .text_out = s_exporter.text, .room = EMBED_SIZEOF(s_exporter.text));
     return s_exporter.text;
 }
 
@@ -431,7 +432,7 @@ void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args)
 static void exporter_warnings_kept(PlatformText *notes)
 {
     const char *const bytes = platform_text_bytes(notes);
-    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(notes) : 0u;
+    const embed_word size = (bytes != EMBED_NULL) ? (embed_word)platform_text_size(notes) : 0u;
     embed_word kept = 0u;
     s_exporter.warnings_count = 0u;
     while ((kept < size) && (s_exporter.warnings_count < EXPORTER_WARNINGS))
@@ -439,8 +440,8 @@ static void exporter_warnings_kept(PlatformText *notes)
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + kept, .cap = size - kept, .byte = '\n');
         // the end lies after the bytes that are kept
-        const embed_word next = (end != NULL) ? ((embed_word)(end - bytes) + 1u) : size;
-        if (next >= sizeof(s_exporter.warnings))
+        const embed_word next = (end != EMBED_NULL) ? ((embed_word)(end - bytes) + 1u) : size;
+        if (next >= EMBED_SIZEOF(s_exporter.warnings))
         {
             break;
         }
@@ -454,7 +455,7 @@ static void exporter_warnings_kept(PlatformText *notes)
     s_exporter.warnings[kept] = '\0';
 }
 
-// The export of the task over the skeleton `skeleton`, with the current pose `pose` or NULL. Its answer goes into
+// The export of the task over the skeleton `skeleton`, with the current pose `pose` or EMBED_NULL. Its answer goes into
 // the state
 static void exporter_exported(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
@@ -475,7 +476,7 @@ static void exporter_exported(const Reddo2dSkeleton *skeleton, const Reddo2dPose
     platform_text_begun(&notes, EXPORTER_NOTES, platform_owner_place(EXPORTER_OWNER), PLATFORM_TIER_MOVABLE);
     exporter->answer =
         EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .skeleton_read = skeleton, .folder = exporter->folder,
-                   .out = exporter->run.output, .settings_read = &exporter->run, .project = named ? name : NULL,
+                   .out = exporter->run.output, .settings_read = &exporter->run, .project = named ? name : EMBED_NULL,
                    .animation = exporter->animation, .skin = exporter->skin, .pins_read = exporter->pins,
                    .pins = exporter->pins_count, .pose_read = pose, .sheet = &exporter->sheet, .owner = EXPORTER_OWNER,
                    .line_out = &exporter->line, .step_out = &exporter->step, .notes_out = &notes);
@@ -516,12 +517,13 @@ static void exporter_worked(void *context)
         exporter->warnings_count = 0u;
         exporter->line = 0u;
         exporter->step = REDDO2D_SHEET_SKELETON;
-        exporter_exported(&exporter->copy.skeleton, NULL);
+        exporter_exported(&exporter->copy.skeleton, EMBED_NULL);
     }
     else if (s_tasks[exporter->task].picks != 0u)
     {
-        exporter->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = exporter->picked,
-                                      .capacity_bytes = sizeof(exporter->picked), .type = s_tasks[exporter->task].pick);
+        exporter->chosen =
+            EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = exporter->picked,
+                       .capacity_bytes = EMBED_SIZEOF(exporter->picked), .type = s_tasks[exporter->task].pick);
     }
     else
     {
@@ -554,7 +556,7 @@ int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
     if (args->at == R2D_SKELETON_EXPORTER_PSD)
     {
         const char *const path = exporter_text(R2D_SKELETON_EXPORTER_PSD_PATH);
-        return (path[0] != '\0') && (s_exporter.imported != NULL) && s_exporter.imported(path, &s_exporter.psd);
+        return (path[0] != '\0') && (s_exporter.imported != EMBED_NULL) && s_exporter.imported(path, &s_exporter.psd);
     }
     const int packs = args->at == R2D_SKELETON_EXPORTER_PACK;
     const int unpacks = args->at == R2D_SKELETON_EXPORTER_UNPACK;
@@ -570,7 +572,7 @@ int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
     s_exporter.run_packer = s_exporter.packer.packer;
     s_exporter.run_straight = s_exporter.straight;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_exporter.run_texts, .src = s_exporter.texts,
-               .bytes = sizeof(s_exporter.run_texts));
+               .bytes = EMBED_SIZEOF(s_exporter.run_texts));
     return exporter_begun(args->at);
 }
 
@@ -579,7 +581,7 @@ int r2d_skeleton_exporter_synced(const R2dSkeletonExporterCfg *args)
     char path[REDDO2D_ART_PATH];
     Reddo2dPsdSettings settings;
     EMBED_CALL(reddo2d_psd_import.kept, Reddo2dPsdImportCfg, .file_read = args->psd_read, .settings = &settings);
-    return (exporter_state() == EXPORTER_IDLE) && (s_exporter.imported != NULL) &&
+    return (exporter_state() == EXPORTER_IDLE) && (s_exporter.imported != EMBED_NULL) &&
            EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = args->psd_read->path, .folder = s_exporter.folder,
                       .name_out = path) &&
            s_exporter.imported(path, &settings);
@@ -599,9 +601,9 @@ static void exporter_refused(const char *path, unsigned int answer, unsigned int
 {
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .byte = '/');
-    VerbaLinea said = mmgr_line_over(s_exporter.refusal, sizeof(s_exporter.refusal));
+    VerbaLinea said = mmgr_line_over(s_exporter.refusal, EMBED_SIZEOF(s_exporter.refusal));
     EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &s_exporter.sheet,
-               .path = (slash != NULL) ? (slash + 1) : path, .answer = answer, .line = line, .step = step,
+               .path = (slash != EMBED_NULL) ? (slash + 1) : path, .answer = answer, .line = line, .step = step,
                .text_out = &said);
     (void)mmgr_line_finish(&said);
 }
@@ -615,9 +617,9 @@ static void exporter_export_taken(void)
         exporter_refused(s_exporter.path, s_exporter.answer, s_exporter.line, s_exporter.step);
         return;
     }
-    if ((s_exporter.run.opens != 0u) && (s_exporter.opened != NULL))
+    if ((s_exporter.run.opens != 0u) && (s_exporter.opened != EMBED_NULL))
     {
-        VerbaLinea said = mmgr_line_over(s_exporter.refusal, sizeof(s_exporter.refusal));
+        VerbaLinea said = mmgr_line_over(s_exporter.refusal, EMBED_SIZEOF(s_exporter.refusal));
         char folder[REDDO2D_ART_PATH];
         EMBED_CALL(r2d_path_foldered, R2dPathCfg, .path = s_exporter.run.output, .format = s_exporter.run.format,
                    .name_out = folder);
@@ -657,10 +659,10 @@ int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
     if (exporter->pins_count != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = exporter->pins, .src = args->pins_read,
-                   .bytes = exporter->pins_count * sizeof(unsigned int));
+                   .bytes = exporter->pins_count * EMBED_SIZEOF(unsigned int));
     }
     const int posed = (exporter->run.format >= REDDO2D_FORMAT_GIF) &&
-                      (exporter->run.export_type == REDDO2D_EXPORT_POSE) && (args->pose_read != NULL);
+                      (exporter->run.export_type == REDDO2D_EXPORT_POSE) && (args->pose_read != EMBED_NULL);
     if (!posed)
     {
         const int begins = skeleton_text_copy_made(args->skeleton_read, &exporter->copy) &&
@@ -683,7 +685,7 @@ static void exporter_loaded(void)
 {
     // one read at a time, on the window thread
     static Reddo2dExportSettings s_loaded;
-    char *text = NULL;
+    char *text = EMBED_NULL;
     unsigned long long got = 0ULL;
     unsigned int line = 0u;
     unsigned int answer =
@@ -693,12 +695,12 @@ static void exporter_loaded(void)
                                                    .length = (unsigned int)got, .settings = &s_loaded,
                                                    .owner = EXPORTER_OWNER, .line_out = &line)
                                       : answer;
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         g_platform_guard->buf_release(text, EXPORTER_OWNER);
     }
-    const int named = (answer == REDDO2D_READ) &&
-                      (EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = s_loaded.format) != NULL);
+    const int named = (answer == REDDO2D_READ) && (EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg,
+                                                              .format = s_loaded.format) != EMBED_NULL);
     if (!named)
     {
         exporter_refused(s_exporter.picked, (answer == REDDO2D_READ) ? REDDO2D_UNKNOWN : answer, line,
@@ -731,12 +733,12 @@ static void exporter_packer_loaded(void)
 static void exporter_saved(int packs)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_exporter.picked);
-    const embed_word end = sizeof(s_settings_end) - 1u;
+    const embed_word end = EMBED_SIZEOF(s_settings_end) - 1u;
     const int ends =
         (line.at > end) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_exporter.picked + (line.at - end),
-                                      .other = s_settings_end, .cap = sizeof(s_settings_end));
+                                      .other = s_settings_end, .cap = EMBED_SIZEOF(s_settings_end));
     mmgr_line_put(&line, ends ? "" : (packs ? s_settings_end : s_settings_name));
     // the command line exports the skeleton again by the file alone
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_exporter.settings[s_exporter.format].input,
@@ -751,8 +753,9 @@ static void exporter_saved(int packs)
                        : EMBED_CALL(reddo2d_export_settings.written, Reddo2dExportSettingsCfg,
                                     .settings_read = &s_exporter.settings[s_exporter.format], .text_out = &text);
     }
-    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&text) : NULL;
-    if ((answer == REDDO2D_READ) && ((bytes == NULL) || !platform_file_written(path, bytes, platform_text_size(&text))))
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&text) : EMBED_NULL;
+    if ((answer == REDDO2D_READ) &&
+        ((bytes == EMBED_NULL) || !platform_file_written(path, bytes, platform_text_size(&text))))
     {
         answer = REDDO2D_UNWRITTEN;
     }

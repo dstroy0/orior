@@ -151,26 +151,26 @@ static int platform_stat_fields(const char *at, PlatformTreeProcess *process, un
 static int platform_tree_process_read(unsigned long long pid, PlatformTreeProcess *process)
 {
     char path[64];
-    VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&path_line, "/proc/");
     mmgr_line_decimal(&path_line, pid, 1u);
     mmgr_line_put(&path_line, "/stat");
     (void)mmgr_line_finish(&path_line);
     PlatformFile *const stat = platform_file_open(path, "r");
-    if (stat == NULL)
+    if (stat == EMBED_NULL)
     {
         return 0;
     }
     char line[1024];
-    const int read = platform_file_text_read(line, sizeof(line), stat) != NULL;
+    const int read = platform_file_text_read(line, EMBED_SIZEOF(line), stat) != EMBED_NULL;
     platform_file_close(stat);
     // The name may hold spaces and parentheses. The fields come after its last ')'. They are the state, the parent and
     // nine skipped. Then come the user and system ticks of the process and those of the children that it waited for
     const char *const after_name = read ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line,
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')')
-                                        : NULL;
+                                        : EMBED_NULL;
     unsigned long long ticks[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    if ((after_name == NULL) || (platform_stat_fields(after_name + 1, process, ticks) != 6))
+    if ((after_name == EMBED_NULL) || (platform_stat_fields(after_name + 1, process, ticks) != 6))
     {
         return 0;
     }
@@ -196,7 +196,7 @@ typedef struct
 // the process number that an entry of /proc names, or 0 where its name is not a process number
 static unsigned long long platform_tree_number(const char *name)
 {
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const unsigned long long pid = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = name, .end = &end, .base = 10);
     return ((end != name) && (*end == '\0')) ? pid : 0ULL;
 }
@@ -232,10 +232,10 @@ static void platform_tree_entry(void *context, const char *name, int folder)
 }
 
 // Every process that /proc lists, the tree of `root` marked: the root itself, then each whose parent is in the tree,
-// until a pass adds none. The records and their count, or NULL where a read of /proc fails [RETURNS OWNERSHIP]
+// until a pass adds none. The records and their count, or EMBED_NULL where a read of /proc fails [RETURNS OWNERSHIP]
 static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long long *count)
 {
-    PlatformTreeListing listing = {NULL, 0ULL, 0ULL, 0};
+    PlatformTreeListing listing = {EMBED_NULL, 0ULL, 0ULL, 0};
     *count = 0ULL;
     int listed = 1;
     // The read counts the processes, takes one cell at the count, and then fills it. A process can start between the
@@ -252,16 +252,16 @@ static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long lo
         // caller holds that life: the persistent tier.
         // Explicit cast takes the cell as the records that it holds
         listing.processes = listed ? (PlatformTreeProcess *)platform_cell_cleared(
-                                         counted, sizeof(PlatformTreeProcess),
+                                         counted, EMBED_SIZEOF(PlatformTreeProcess),
                                          (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                                   : NULL;
-        listed =
-            listed && (listing.processes != NULL) && platform_folder_listed("/proc", platform_tree_entry, &listing);
+                                   : EMBED_NULL;
+        listed = listed && (listing.processes != EMBED_NULL) &&
+                 platform_folder_listed("/proc", platform_tree_entry, &listing);
     }
-    if (!listed || !listing.whole || (listing.processes == NULL))
+    if (!listed || !listing.whole || (listing.processes == EMBED_NULL))
     {
         platform_cell_released(listing.processes, (unsigned int)platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     PlatformTreeProcess *const processes = listing.processes;
     for (unsigned long long at = 0ULL; at < listing.count; at += 1ULL)
@@ -319,7 +319,7 @@ unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsig
     const kernel_pid child = (kernel_pid)program->process;
     unsigned long long count = 0ULL;
     PlatformTreeProcess *const processes = platform_tree_read(child, &count);
-    if (processes == NULL)
+    if (processes == EMBED_NULL)
     {
         kernel_kill(child, KERNEL_SIGKILL);
         return 1ULL;
@@ -341,7 +341,7 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
     unsigned long long count = 0ULL;
     // the process number kept is the child's
     PlatformTreeProcess *const processes = platform_tree_read((kernel_pid)program->process, &count);
-    if (processes == NULL)
+    if (processes == EMBED_NULL)
     {
         return 0;
     }
@@ -574,7 +574,7 @@ static int platform_box_mounts_cloned(PlatformBoxMounts *mounts)
                 linux_call6(LINUX_CALL_OPEN_TREE, (long)(KERNEL_AT_FDCWD), (long)(mount->path),
                             (long)((unsigned int)(OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_RECURSIVE)), 0L, 0L, 0L));
             struct mount_attr flags;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = sizeof(flags));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = EMBED_SIZEOF(flags));
             flags.attr_set = MOUNT_ATTR_NOSUID |
                              (((mount->rights & PLATFORM_BOX_MOUNT_WRITES) != 0u) ? 0u : MOUNT_ATTR_RDONLY) |
                              (((mount->rights & PLATFORM_BOX_MOUNT_RUNS) != 0u) ? 0u : MOUNT_ATTR_NOEXEC) |
@@ -582,7 +582,7 @@ static int platform_box_mounts_cloned(PlatformBoxMounts *mounts)
             cloned = (mount->tree >= 0) &&
                      (linux_answered(linux_call6(LINUX_CALL_MOUNT_SETATTR, (long)(mount->tree), (long)(""),
                                                  (long)(KERNEL_AT_EMPTY_PATH | AT_RECURSIVE), (long)(&flags),
-                                                 (long)(sizeof(flags)), 0L)) == 0L);
+                                                 (long)(EMBED_SIZEOF(flags)), 0L)) == 0L);
         }
     }
     return cloned;
@@ -603,14 +603,14 @@ static int platform_box_mount_target(const PlatformBoxMount *mount, char *target
         return 0;
     }
     // The walk starts past the root and its '/', and it stops at each '/' after a folder above the target
-    embed_word at = sizeof(PLATFORM_BOX_MOUNT_ROOT);
+    embed_word at = EMBED_SIZEOF(PLATFORM_BOX_MOUNT_ROOT);
     int made = 1;
     while (made && (at < length))
     {
         const char *const slash =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = target + at, .cap = length - at, .byte = (uint8_t)'/');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = target + at, .cap = length - at, .byte = (embed_u8)'/');
         // A '/' that chr finds is inside the target, past its start
-        const embed_word end = (slash == NULL) ? length : (embed_word)(slash - target);
+        const embed_word end = (slash == EMBED_NULL) ? length : (embed_word)(slash - target);
         const int last = end == length;
         target[end] = '\0';
         int result = 0;
@@ -634,21 +634,21 @@ static int platform_box_mount_target(const PlatformBoxMount *mount, char *target
 // 1, or 0 with the number of the error kept where a move fails
 static int platform_box_mounts_placed(PlatformBoxMounts *mounts)
 {
-    char target[KERNEL_PATH_BYTES + sizeof(PLATFORM_BOX_MOUNT_ROOT)];
+    char target[KERNEL_PATH_BYTES + EMBED_SIZEOF(PLATFORM_BOX_MOUNT_ROOT)];
     int placed = 1;
     for (unsigned int round = 0u; placed && (round < mounts->count); round += 1u)
     {
-        PlatformBoxMount *next = NULL;
+        PlatformBoxMount *next = EMBED_NULL;
         for (unsigned int at = 0u; at < mounts->count; at += 1u)
         {
             PlatformBoxMount *const mount = &mounts->mounts[at];
             const int waits = !mount->repeated && !mount->placed;
-            next = (waits && ((next == NULL) || (mount->length < next->length))) ? mount : next;
+            next = (waits && ((next == EMBED_NULL) || (mount->length < next->length))) ? mount : next;
         }
-        if (next != NULL)
+        if (next != EMBED_NULL)
         {
             next->placed = 1;
-            placed = platform_box_mount_target(next, target, sizeof(target)) &&
+            placed = platform_box_mount_target(next, target, EMBED_SIZEOF(target)) &&
                      (linux_answered(linux_call6(LINUX_CALL_MOVE_MOUNT, (long)(next->tree), (long)(""),
                                                  (long)(KERNEL_AT_FDCWD), (long)(target),
                                                  (long)(MOVE_MOUNT_F_EMPTY_PATH), 0L)) == 0L);
@@ -676,7 +676,7 @@ static int platform_box_mapped(const char *path, const char *text, embed_word le
 static int platform_box_id_mapped(const char *path, unsigned long long id)
 {
     char text[64];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_decimal(&line, id, 1u);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, id, 1u);
@@ -690,7 +690,7 @@ static int platform_box_id_mapped(const char *path, unsigned long long id)
 static int platform_box_rooted(void)
 {
     struct mount_attr flags;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = sizeof(flags));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = EMBED_SIZEOF(flags));
     flags.attr_set = MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV | MOUNT_ATTR_NOEXEC;
     return (kernel_chdir(PLATFORM_BOX_MOUNT_ROOT) == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_PIVOT_ROOT, (long)("."), (long)("."), 0L, 0L, 0L, 0L)) == 0L) &&
@@ -698,7 +698,7 @@ static int platform_box_rooted(void)
             0) &&
            (kernel_chdir("/") == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_MOUNT_SETATTR, (long)(KERNEL_AT_FDCWD), (long)("/"), (long)(0u),
-                                       (long)(&flags), (long)(sizeof(flags)), 0L)) == 0L);
+                                       (long)(&flags), (long)(EMBED_SIZEOF(flags)), 0L)) == 0L);
 }
 
 // The child kept in the box `box` through namespaces of its own, for a kernel with no Landlock. Its new root holds the
@@ -707,23 +707,24 @@ static int platform_box_rooted(void)
 static int platform_child_mounted(const PlatformBox *box)
 {
     char folder[KERNEL_PATH_BYTES];
-    if (kernel_getcwd(folder, sizeof(folder)) == NULL)
+    if (kernel_getcwd(folder, EMBED_SIZEOF(folder)) == EMBED_NULL)
     {
         return 0;
     }
     PlatformBoxMounts mounts;
     mounts.count = 0u;
-    const int listed = platform_box_mounts_listed(&mounts, s_platform_box_runs,
-                                                  sizeof(s_platform_box_runs) / sizeof(s_platform_box_runs[0]),
-                                                  PLATFORM_BOX_MOUNT_RUNS) &&
-                       platform_box_mounts_listed(&mounts, s_platform_box_reads,
-                                                  sizeof(s_platform_box_reads) / sizeof(s_platform_box_reads[0]), 0u) &&
-                       platform_box_mounts_listed(&mounts, s_platform_box_writes,
-                                                  sizeof(s_platform_box_writes) / sizeof(s_platform_box_writes[0]),
-                                                  PLATFORM_BOX_MOUNT_WRITES | PLATFORM_BOX_MOUNT_DEVICES) &&
-                       platform_box_mounts_listed(&mounts, box->reads, box->read_count, 0u) &&
-                       platform_box_mounts_listed(&mounts, box->writes, box->write_count, PLATFORM_BOX_MOUNT_WRITES) &&
-                       platform_box_mounts_listed(&mounts, box->runs, box->run_count, PLATFORM_BOX_MOUNT_RUNS);
+    const int listed =
+        platform_box_mounts_listed(&mounts, s_platform_box_runs,
+                                   EMBED_SIZEOF(s_platform_box_runs) / EMBED_SIZEOF(s_platform_box_runs[0]),
+                                   PLATFORM_BOX_MOUNT_RUNS) &&
+        platform_box_mounts_listed(&mounts, s_platform_box_reads,
+                                   EMBED_SIZEOF(s_platform_box_reads) / EMBED_SIZEOF(s_platform_box_reads[0]), 0u) &&
+        platform_box_mounts_listed(&mounts, s_platform_box_writes,
+                                   EMBED_SIZEOF(s_platform_box_writes) / EMBED_SIZEOF(s_platform_box_writes[0]),
+                                   PLATFORM_BOX_MOUNT_WRITES | PLATFORM_BOX_MOUNT_DEVICES) &&
+        platform_box_mounts_listed(&mounts, box->reads, box->read_count, 0u) &&
+        platform_box_mounts_listed(&mounts, box->writes, box->write_count, PLATFORM_BOX_MOUNT_WRITES) &&
+        platform_box_mounts_listed(&mounts, box->runs, box->run_count, PLATFORM_BOX_MOUNT_RUNS);
     if (!listed)
     {
         return 0;
@@ -737,8 +738,8 @@ static int platform_child_mounted(const PlatformBox *box)
                                        0L, 0L, 0L)) == 0) &&
            platform_box_mapped("/proc/self/setgroups", "deny", 4u) &&
            platform_box_id_mapped("/proc/self/uid_map", user) && platform_box_id_mapped("/proc/self/gid_map", group) &&
-           (linux_answered(linux_call6(LINUX_CALL_MOUNT, (long)(NULL), (long)("/"), (long)(NULL),
-                                       (long)(MS_REC | MS_PRIVATE), (long)(NULL), 0L)) == 0) &&
+           (linux_answered(linux_call6(LINUX_CALL_MOUNT, (long)(EMBED_NULL), (long)("/"), (long)(EMBED_NULL),
+                                       (long)(MS_REC | MS_PRIVATE), (long)(EMBED_NULL), 0L)) == 0) &&
            platform_box_mounts_cloned(&mounts) &&
            (linux_answered(linux_call6(LINUX_CALL_MOUNT, (long)("tmpfs"), (long)(PLATFORM_BOX_MOUNT_ROOT),
                                        (long)("tmpfs"), (long)(MS_NOSUID | MS_NODEV), (long)("mode=0755"), 0L)) == 0) &&
@@ -751,7 +752,7 @@ static int platform_child_mounted(const PlatformBox *box)
 // where neither holds it or the kernel refuses a rule
 static int platform_child_boxed(const PlatformBox *box)
 {
-    const long abi = linux_answered(linux_call6(LINUX_CALL_LANDLOCK_CREATE_RULESET, (long)(NULL), (long)(0u),
+    const long abi = linux_answered(linux_call6(LINUX_CALL_LANDLOCK_CREATE_RULESET, (long)(EMBED_NULL), (long)(0u),
                                                 (long)(LANDLOCK_CREATE_RULESET_VERSION), 0L, 0L, 0L));
     if (abi < 1L)
     {
@@ -763,29 +764,30 @@ static int platform_child_boxed(const PlatformBox *box)
     }
     const unsigned long long handled = platform_box_handled(abi);
     struct landlock_ruleset_attr ruled;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruled, .val = 0, .bytes = sizeof(ruled));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruled, .val = 0, .bytes = EMBED_SIZEOF(ruled));
     ruled.handled_access_fs = handled;
     // a descriptor number fits an int
-    const int ruleset = (int)linux_answered(
-        linux_call6(LINUX_CALL_LANDLOCK_CREATE_RULESET, (long)(&ruled), (long)(sizeof(ruled)), (long)(0u), 0L, 0L, 0L));
+    const int ruleset = (int)linux_answered(linux_call6(LINUX_CALL_LANDLOCK_CREATE_RULESET, (long)(&ruled),
+                                                        (long)(EMBED_SIZEOF(ruled)), (long)(0u), 0L, 0L, 0L));
     if (ruleset < 0)
     {
         return 0;
     }
     const unsigned long long writes = handled & ~(unsigned long long)LANDLOCK_ACCESS_FS_EXECUTE;
-    const int whole =
-        platform_box_listed(ruleset, s_platform_box_runs, sizeof(s_platform_box_runs) / sizeof(s_platform_box_runs[0]),
-                            PLATFORM_BOX_RUN, handled) &&
-        platform_box_listed(ruleset, s_platform_box_reads,
-                            sizeof(s_platform_box_reads) / sizeof(s_platform_box_reads[0]), PLATFORM_BOX_READ,
-                            handled) &&
-        platform_box_listed(ruleset, s_platform_box_writes,
-                            sizeof(s_platform_box_writes) / sizeof(s_platform_box_writes[0]), writes, handled) &&
-        platform_box_listed(ruleset, box->reads, box->read_count, PLATFORM_BOX_READ, handled) &&
-        platform_box_listed(ruleset, box->writes, box->write_count, writes, handled) &&
-        platform_box_listed(ruleset, box->runs, box->run_count, PLATFORM_BOX_RUN, handled) &&
-        (linux_answered(linux_call6(LINUX_CALL_LANDLOCK_RESTRICT_SELF, (long)(ruleset), (long)(0u), 0L, 0L, 0L, 0L)) ==
-         0L);
+    const int whole = platform_box_listed(ruleset, s_platform_box_runs,
+                                          EMBED_SIZEOF(s_platform_box_runs) / EMBED_SIZEOF(s_platform_box_runs[0]),
+                                          PLATFORM_BOX_RUN, handled) &&
+                      platform_box_listed(ruleset, s_platform_box_reads,
+                                          EMBED_SIZEOF(s_platform_box_reads) / EMBED_SIZEOF(s_platform_box_reads[0]),
+                                          PLATFORM_BOX_READ, handled) &&
+                      platform_box_listed(ruleset, s_platform_box_writes,
+                                          EMBED_SIZEOF(s_platform_box_writes) / EMBED_SIZEOF(s_platform_box_writes[0]),
+                                          writes, handled) &&
+                      platform_box_listed(ruleset, box->reads, box->read_count, PLATFORM_BOX_READ, handled) &&
+                      platform_box_listed(ruleset, box->writes, box->write_count, writes, handled) &&
+                      platform_box_listed(ruleset, box->runs, box->run_count, PLATFORM_BOX_RUN, handled) &&
+                      (linux_answered(linux_call6(LINUX_CALL_LANDLOCK_RESTRICT_SELF, (long)(ruleset), (long)(0u), 0L,
+                                                  0L, 0L, 0L)) == 0L);
     kernel_close(ruleset);
     return whole;
 }
@@ -794,10 +796,10 @@ static int platform_child_boxed(const PlatformBox *box)
 // io_uring_setup with ENOSYS, and a socket of IPv4, IPv6 or packets with EACCES. Each other call runs. The jumps go
 // forward only, and each counts the instructions that it passes over
 static const struct sock_filter s_platform_boxed_filter[15] = {
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, arch)),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PLATFORM_FILTER_ARCH, 1u, 0u),
     BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, nr)),
 #if PLATFORM_FILTER_FORKS
     BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 9u, 0u),
 #else
@@ -806,7 +808,7 @@ static const struct sock_filter s_platform_boxed_filter[15] = {
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_IO_URING_SETUP, 6u, 0u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_SOCKET, 0u, 4u),
     // the family of a socket is its first argument
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, args[0])),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET, 4u, 0u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET6, 3u, 0u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_PACKET, 2u, 0u),
@@ -819,10 +821,10 @@ static const struct sock_filter s_platform_boxed_filter[15] = {
 // The filter of a child with no box. It refuses what the filter of a box refuses. It also refuses fork and vfork, and a
 // clone with no CLONE_THREAD, with EPERM, and clone3 with ENOSYS. The C library then makes its threads with clone
 static const struct sock_filter s_platform_unforked_filter[22] = {
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, arch)),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PLATFORM_FILTER_ARCH, 1u, 0u),
     BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, nr)),
 #if PLATFORM_FILTER_FORKS
     BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 16u, 0u),
 #else
@@ -839,11 +841,11 @@ static const struct sock_filter s_platform_unforked_filter[22] = {
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_CLONE3, 10u, 0u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_CLONE, 0u, 2u),
     // the flags of clone are its first argument, and CLONE_THREAD is in their low word
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, args[0])),
     BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, CLONE_THREAD, 5u, 6u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_SOCKET, 0u, 4u),
     // the family of a socket is its first argument
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, args[0])),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET, 5u, 0u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET6, 4u, 0u),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_PACKET, 3u, 0u),
@@ -863,15 +865,15 @@ int platform_child_confined(const PlatformStart *start)
     {
         return 0;
     }
-    if ((start->box != NULL) && !platform_child_boxed(start->box))
+    if ((start->box != EMBED_NULL) && !platform_child_boxed(start->box))
     {
         return 0;
     }
     // the kernel reads the filter and writes none of it
     struct sock_fprog program;
-    program.len = (start->box != NULL) ? 15u : 22u;
-    program.filter =
-        (struct sock_filter *)(uintptr_t)((start->box != NULL) ? s_platform_boxed_filter : s_platform_unforked_filter);
+    program.len = (start->box != EMBED_NULL) ? 15u : 22u;
+    program.filter = (struct sock_filter *)(embed_address)((start->box != EMBED_NULL) ? s_platform_boxed_filter
+                                                                                      : s_platform_unforked_filter);
     return linux_answered(linux_call6(LINUX_CALL_SECCOMP, (long)(SECCOMP_SET_MODE_FILTER), (long)(0u), (long)(&program),
                                       0L, 0L, 0L)) == 0L;
 #else

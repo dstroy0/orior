@@ -41,7 +41,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -53,7 +53,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -104,7 +104,7 @@ void test_the_check_slices_a_file_a_viewports_height_at_a_time(void)
 {
     // a C file of 150 lines: a function whose body runs past two windows
     static char text[8192];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "int body(int n)\n{\n");
     for (unsigned int at = 0u; at < 147u; at += 1u)
     {
@@ -117,10 +117,10 @@ void test_the_check_slices_a_file_a_viewports_height_at_a_time(void)
     cli_unity_file(tree, "long.c", text);
     s_windows = 0u;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int cut = EMBED_CALL(servers_path_size_root_err_msg_internal.slices_cut, ServersPathSizeRootErrMsgCtx,
                                .path = "long.c", .size = size, .root = tree, .err_msg = &err_msg, .text = text,
-                               .window = window_recorded, .context = NULL);
+                               .window = window_recorded, .context = EMBED_NULL);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(cut, why);
     // a window is a view's height, 64 lines, the last one whole past the file's end

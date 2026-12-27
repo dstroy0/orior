@@ -15,18 +15,18 @@ static char s_calls[2048];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
 }
 
-// a cell of the servers that holds `text` and its 0, with its size into `size`, NULL for no text
+// a cell of the servers that holds `text` and its 0, with its size into `size`, EMBED_NULL for no text
 static char *cell_of(const char *text, unsigned long long *size)
 {
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long length = CLI_UNITY_LENGTH(text);
     char *const cell = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_servers_owner);
@@ -82,15 +82,15 @@ static unsigned long long pid_given(const LspSizeTypeCfg *args)
     return s_pid;
 }
 
-// the URIs that the server has open, each with its 0, NULL for none
+// the URIs that the server has open, each with its 0, EMBED_NULL for none
 static const char *s_open_uris;
 static unsigned long long s_open_uris_size;
 
 static char *open_uris_given(const LspSizeCfg *args)
 {
-    if (s_open_uris == NULL)
+    if (s_open_uris == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const cell = g_platform_guard->temporary_buf_alloc(s_open_uris_size, g_servers_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_open_uris, .bytes = s_open_uris_size});
@@ -109,8 +109,8 @@ static int path_get_given(const LspLengthUriCfg *args)
     return 1;
 }
 
-// What a request for the diagnostics answers, NULL for a refusal, whether a refusal timed out, and what another thread
-// does as the server answers
+// What a request for the diagnostics answers, EMBED_NULL for a refusal, whether a refusal timed out, and what another
+// thread does as the server answers
 static const char *s_answer;
 static int s_timed_out;
 static void (*s_at_request)(void);
@@ -118,17 +118,17 @@ static void (*s_at_request)(void);
 static int request_given(const ServersErrMsgCtx *args)
 {
     called("request");
-    if (s_at_request != NULL)
+    if (s_at_request != EMBED_NULL)
     {
         s_at_request();
     }
     args->answer->timed_out = s_timed_out;
     args->answer->message = cell_of(s_answer, &args->answer->size);
     args->answer->text = args->answer->message;
-    return s_answer != NULL;
+    return s_answer != EMBED_NULL;
 }
 
-// whether the server gets the file in slices, the diagnostics that it moves to the file's lines, NULL for none
+// whether the server gets the file in slices, the diagnostics that it moves to the file's lines, EMBED_NULL for none
 static int s_slicing;
 static const char *s_mapped;
 
@@ -150,7 +150,7 @@ static unsigned int s_mapped_turn;
 
 static char *slice_diagnostics_given(const ServersPathSizeCtx *args)
 {
-    const char *const mapped = (s_mapped_each[0] != NULL) ? s_mapped_each[(s_mapped_turn++) % 2u] : s_mapped;
+    const char *const mapped = (s_mapped_each[0] != EMBED_NULL) ? s_mapped_each[(s_mapped_turn++) % 2u] : s_mapped;
     return cell_of(mapped, args->mapped_size);
 }
 
@@ -190,7 +190,7 @@ static int slices_cut_given(const ServersPathSizeRootErrMsgCtx *args)
 
 static int cut_send_given(const ServersErrMsgServerCtx *args)
 {
-    called((args->id != NULL) ? "cut-open" : "cut-change");
+    called((args->id != EMBED_NULL) ? "cut-open" : "cut-change");
     return s_sends;
 }
 
@@ -218,7 +218,7 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
 {
     if (s_text_refused)
     {
-        memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(*text)});
+        memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = EMBED_SIZEOF(*text)});
         return;
     }
     platform_text_begun(text, max, place, tier);
@@ -236,8 +236,8 @@ static unsigned long long clock_given(void)
 static int wait_seen_for_given(const WakeCtx *args)
 {
     void (*const at_wait)(void) = s_at_wait;
-    s_at_wait = NULL;
-    if (at_wait != NULL)
+    s_at_wait = EMBED_NULL;
+    if (at_wait != EMBED_NULL)
     {
         at_wait();
         return 1;
@@ -277,7 +277,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // whether each stand-in below reads the tree's own part, for the cases of the first suite test_servers. A macro's own
@@ -354,7 +355,7 @@ static void servers_emit_file(const ServersSinkKeyCtx *args)
 // the checker `checker` set to wait on the file of `key`, as a check of a file it does not gather sets it
 static void waiting_set(const char *key, unsigned int checker)
 {
-    ReceivedWait waited = {checker, key, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait waited = {checker, key, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_waited_job, &waited);
 }
 
@@ -405,28 +406,28 @@ static void servers_check_one_set_up(void)
     s_pid = 41ULL;
     s_editor_has = 0;
     s_sends = 1;
-    s_open_uris = NULL;
+    s_open_uris = EMBED_NULL;
     s_open_uris_size = 0ULL;
     s_answer = "{\"kind\":\"full\",\"type\":\"full\",\"items\":[{\"message\":\"m\"}]}";
     s_timed_out = 0;
-    s_at_request = NULL;
+    s_at_request = EMBED_NULL;
     s_slicing = 0;
-    s_mapped = NULL;
-    s_mapped_each[0] = NULL;
-    s_mapped_each[1] = NULL;
+    s_mapped = EMBED_NULL;
+    s_mapped_each[0] = EMBED_NULL;
+    s_mapped_each[1] = EMBED_NULL;
     s_mapped_turn = 0u;
     s_windows = 0u;
     s_cut_works = 1;
     s_stored[0] = '\0';
     s_text_refused = 0;
     s_now = 1000ULL;
-    s_at_wait = NULL;
-    memor.set(&(MemoriaCfg){.dst = &s_one, .val = 0, .bytes = sizeof(s_one)});
+    s_at_wait = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = &s_one, .val = 0, .bytes = EMBED_SIZEOF(s_one)});
     s_one.server = s_server;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_one.id, .src = "c", .cap = sizeof(s_one.id)});
-    memor.set(&(MemoriaCfg){.dst = &s_sink, .val = 0, .bytes = sizeof(s_sink)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_one.id, .src = "c", .cap = EMBED_SIZEOF(s_one.id)});
+    memor.set(&(MemoriaCfg){.dst = &s_sink, .val = 0, .bytes = EMBED_SIZEOF(s_sink)});
     cli_unity_folder("servers_check_one", s_root);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sink.tree, .src = s_root, .cap = sizeof(s_sink.tree)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sink.tree, .src = s_root, .cap = EMBED_SIZEOF(s_sink.tree)});
     file_made("a.c", "int a;\n");
 }
 
@@ -487,7 +488,7 @@ void test_a_wake_reaches_the_checker_that_waits_on_its_file(void)
 void test_a_gather_reaches_the_checker_that_gathers_its_file(void)
 {
     static char line[64];
-    ReceivedWait lined = {1u, s_key, 1, {line, sizeof(line), 0ULL}, NULL, 0ULL, 0};
+    ReceivedWait lined = {1u, s_key, 1, {line, EMBED_SIZEOF(line), 0ULL}, EMBED_NULL, 0ULL, 0};
     received_run(received_line_job, &lined);
     received_run(received_waited_job, &lined);
     TEST_ASSERT_FALSE(servers_gather(&(ServersSizeKeyCtx){.key = "other", .all = "[1]", .size = 3ULL}));
@@ -496,7 +497,7 @@ void test_a_gather_reaches_the_checker_that_gathers_its_file(void)
     servers_gathering_end(&(ServersKeyCheckerCtx){.key = "other"});
     servers_gathering_end(&(ServersKeyCheckerCtx){.key = s_key});
     TEST_ASSERT_FALSE(servers_gather(&(ServersSizeKeyCtx){.key = s_key, .all = "[2]", .size = 3ULL}));
-    ReceivedWait unlined = {1u, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    ReceivedWait unlined = {1u, EMBED_NULL, 0, {EMBED_NULL, 0u, 0u}, EMBED_NULL, 0ULL, 0};
     received_run(received_line_job, &unlined);
 }
 
@@ -507,7 +508,7 @@ void test_a_reread_asks_again_for_each_file_that_the_editor_opens(void)
     // the editor's file, the check's own, and one whose URI names no path
     static const char uris[] = "file:///e\0file:///c\0file:///p.x";
     s_open_uris = uris;
-    s_open_uris_size = sizeof(uris);
+    s_open_uris_size = EMBED_SIZEOF(uris);
     servers_check_open_set(&(ServersUriCtx){.uri = "file:///c", .open = 1});
     servers_reread_open(&(ServersServerCommandCtx){.server = s_server});
     TEST_ASSERT_EQUAL_STRING(" file:///e", s_calls);
@@ -604,14 +605,14 @@ void test_an_answer_with_no_list_of_items_passes_an_empty_list(void)
 
 void test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics(void)
 {
-    s_answer = NULL;
+    s_answer = EMBED_NULL;
     s_at_wait = woken_in;
     checked();
     TEST_ASSERT_EQUAL_STRING(" open request close", s_calls);
     TEST_ASSERT_EQUAL_UINT(1u, s_refusing);
     // the next check of the server waits with no request, and a wake before the wait ends it at once
     s_calls[0] = '\0';
-    s_at_wait = NULL;
+    s_at_wait = EMBED_NULL;
     const unsigned long long before = s_now;
     checked();
     TEST_ASSERT_EQUAL_STRING(" open close", s_calls);
@@ -620,7 +621,7 @@ void test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics(void)
 
 void test_a_server_that_did_not_answer_in_time_is_not_refused(void)
 {
-    s_answer = NULL;
+    s_answer = EMBED_NULL;
     s_timed_out = 1;
     checked();
     TEST_ASSERT_EQUAL_UINT(0u, s_refusing);
@@ -628,7 +629,7 @@ void test_a_server_that_did_not_answer_in_time_is_not_refused(void)
 
 void test_the_servers_that_refuse_keep_their_room(void)
 {
-    s_answer = NULL;
+    s_answer = EMBED_NULL;
     for (unsigned int at = 0u; at <= CLI_SERVERS_REFUSED; at += 1u)
     {
         s_pid = 100ULL + at;
@@ -709,7 +710,7 @@ void test_a_sliced_file_that_the_editor_took_during_the_cut_keeps_its_diagnostic
     TEST_ASSERT_EQUAL_STRING(" cut-open request", s_calls);
     // the editor now has the file, and the check passes its diagnostics on no more
     s_calls[0] = '\0';
-    s_at_request = NULL;
+    s_at_request = EMBED_NULL;
     s_editor_has = 1;
     servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
     s_at_request = editor_opened;
@@ -732,7 +733,7 @@ void test_a_sliced_window_whose_copy_finds_no_cell_saves_nothing(void)
 static const char *big_report(unsigned int which, unsigned int line, unsigned long long size)
 {
     static char cells[2][(5u << 20u) + 128u];
-    VerbaLinea text = {cells[which], sizeof(cells[which]), 0ULL};
+    VerbaLinea text = {cells[which], EMBED_SIZEOF(cells[which]), 0ULL};
     mmgr_line_put(&text, "[{\"range\":{\"start\":{\"line\":");
     mmgr_line_decimal(&text, line, 1u);
     mmgr_line_put(&text, ",\"character\":0}},\"message\":\"");
@@ -773,7 +774,7 @@ static void woken_twice(void)
 
 void test_a_wake_inside_the_quiet_starts_the_quiet_again(void)
 {
-    s_answer = NULL;
+    s_answer = EMBED_NULL;
     s_at_wait = woken_twice;
     const unsigned long long before = s_now;
     checked();
@@ -789,7 +790,7 @@ static void refused_elsewhere(void)
 
 void test_a_refusal_that_another_checker_recorded_counts_once(void)
 {
-    s_answer = NULL;
+    s_answer = EMBED_NULL;
     s_at_request = refused_elsewhere;
     checked();
     TEST_ASSERT_EQUAL_UINT(1u, s_refusing);
@@ -830,7 +831,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
+        VerbaLinea line = {s_events[s_event_count], EMBED_SIZEOF(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -842,7 +843,7 @@ static void event_recorded(const EachEventJsonSizeCfg *args)
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
 static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
+    VerbaLinea line = {s_passed_on, EMBED_SIZEOF(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
@@ -860,7 +861,7 @@ static void check_counted(const ServerCheckCfg *args)
 // what a server sends on its own received, its answer in s_out
 static const char *server_requested(const char *method, const char *params)
 {
-    VerbaLinea answer = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea answer = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(lsp_recv.recv, LspRecvCfg, .context = (void *)&servers_s_sink, .method = method, .params = params,
                .size = CLI_UNITY_LENGTH(params), .answer = &answer);
     (void)mmgr_line_finish(&answer);
@@ -871,7 +872,7 @@ static const char *server_requested(const char *method, const char *params)
 static void diagnostics_published(const char *uri, unsigned int items)
 {
     static char s_params[1024];
-    VerbaLinea line = {s_params, sizeof(s_params), 0ULL};
+    VerbaLinea line = {s_params, EMBED_SIZEOF(s_params), 0ULL};
     mmgr_line_put(&line, "{\"uri\":\"");
     mmgr_line_put(&line, uri);
     mmgr_line_put(&line, "\",\"diagnostics\":[");
@@ -903,7 +904,7 @@ static void release_run_result(void)
         return;
     }
     s_release_run_result = 1;
-    EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = s_uri, .length = sizeof(s_uri) - 1u, .key = key);
+    EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = s_uri, .length = EMBED_SIZEOF(s_uri) - 1u, .key = key);
     s_passed_on_at = 0ULL;
     s_passed_on[0] = '\0';
     waiting_set(key, 0u);
@@ -912,7 +913,7 @@ static void release_run_result(void)
     EMBED_CALL(servers_key_checker_internal.let_go_get, ServersKeyCheckerCtx, .key = key);
     diagnostics_published(s_uri, 1u);
     diagnostics_published(s_written, 0u);
-    memor.cpy(&(MemoriaCfg){.dst = s_passed_on_after_clear, .src = s_passed_on, .bytes = sizeof(s_passed_on)});
+    memor.cpy(&(MemoriaCfg){.dst = s_passed_on_after_clear, .src = s_passed_on, .bytes = EMBED_SIZEOF(s_passed_on)});
     const unsigned int place =
         EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_servers_published, .key = key);
     if (place != KEYED_NONE)
@@ -922,10 +923,10 @@ static void release_run_result(void)
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_servers_published.page[place / KEYED_PAGE],
-                                .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                                .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                                 .dst = &one,
-                                .bytes = sizeof(one)});
-        TEST_ASSERT_TRUE(one.text_size < sizeof(s_published));
+                                .bytes = EMBED_SIZEOF(one)});
+        TEST_ASSERT_TRUE(one.text_size < EMBED_SIZEOF(s_published));
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
                                                                      .offset = (embed_word)one.text_at,
                                                                      .dst = s_published,
@@ -935,7 +936,7 @@ static void release_run_result(void)
         s_release_items = json->node[read].count;
     }
     diagnostics_published(s_uri, 0u);
-    memor.cpy(&(MemoriaCfg){.dst = s_passed_on_final, .src = s_passed_on, .bytes = sizeof(s_passed_on)});
+    memor.cpy(&(MemoriaCfg){.dst = s_passed_on_final, .src = s_passed_on, .bytes = EMBED_SIZEOF(s_passed_on)});
 }
 
 static void servers_set_up(void)
@@ -1004,16 +1005,16 @@ static const char *const s_fixture_servers_check_one[] = {
     "test_an_answer_with_no_list_of_items_passes_an_empty_list",
     "test_the_check_keeps_the_files_that_it_opens_until_it_clears_them",
     "test_the_servers_that_refuse_keep_their_room",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_servers[] = {
     "test_a_files_diagnostics_wake_the_checker_waiting_on_it",
     "test_diagnostics_after_a_release_pass_on_and_its_clearing_does_not_however_its_uri_is_written",
-    "test_a_released_files_diagnostics_are_stored", "test_a_clearing_after_the_release_ends_passes_on", NULL};
+    "test_a_released_files_diagnostics_are_stored", "test_a_clearing_after_the_release_ends_passes_on", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

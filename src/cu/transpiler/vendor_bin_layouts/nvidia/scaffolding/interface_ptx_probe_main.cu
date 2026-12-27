@@ -21,10 +21,11 @@ int program_main(int count, char **arguments)
     const int major = (int)facts.major;
     const int minor = (int)facts.minor;
     char header[PROBE_HEADER_BYTES];
-    const embed_word header_length = probe_header(major, minor, header, sizeof(header));
+    const embed_word header_length = probe_header(major, minor, header, EMBED_SIZEOF(header));
     CodeGenerator *const ptx = ptx_target();
-    ProbeWriter writer = {(ptx != NULL) ? ptx->ruleset(1) : NULL, 0, PROBE_TEMPORARIES, PROBE_WIDES, PROBE_PREDICATES};
-    if ((writer.rules == NULL) || (header_length == 0u))
+    ProbeWriter writer = {(ptx != EMBED_NULL) ? ptx->ruleset(1) : EMBED_NULL, 0, PROBE_TEMPORARIES, PROBE_WIDES,
+                          PROBE_PREDICATES};
+    if ((writer.rules == EMBED_NULL) || (header_length == 0u))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -67,7 +68,7 @@ int program_main(int count, char **arguments)
     {
         const ProbeName t1 = probe_temporary(&writer, 1u);
         char body[PROBE_HEADER_BYTES];
-        VerbaLinea body_line = mmgr_line_over(body, sizeof(body));
+        VerbaLinea body_line = mmgr_line_over(body, EMBED_SIZEOF(body));
         PROBE_FORM(&writer, &body_line, "word_add", t8.text, t0.text, t1.text);
         (void)mmgr_line_finish(&body_line);
         return probe_single(&writer, header, body, major, minor);
@@ -77,7 +78,7 @@ int program_main(int count, char **arguments)
     {
         // the load reads the sixteenth byte of the device's address space
         char body[PROBE_HEADER_BYTES];
-        VerbaLinea body_line = mmgr_line_over(body, sizeof(body));
+        VerbaLinea body_line = mmgr_line_over(body, EMBED_SIZEOF(body));
         PROBE_FORM(&writer, &body_line, "word_set", t0.text, "16");
         PROBE_FORM(&writer, &body_line, "wide_from_word", w0.text, t0.text);
         PROBE_FORM(&writer, &body_line, "global_load_constant_word", t8.text, w0.text, "0");
@@ -89,7 +90,7 @@ int program_main(int count, char **arguments)
     {
         // the case's own input, one byte in: a 32-bit load from an address that is not a multiple of 4
         char body[PROBE_HEADER_BYTES];
-        VerbaLinea body_line = mmgr_line_over(body, sizeof(body));
+        VerbaLinea body_line = mmgr_line_over(body, EMBED_SIZEOF(body));
         mmgr_line_put(&body_line, "\tadd.s64 \t%interface_wide2, %interface_wide2, 1;\n");
         PROBE_FORM(&writer, &body_line, "global_load_constant_word", t8.text, "%interface_wide2", "0");
         (void)mmgr_line_finish(&body_line);

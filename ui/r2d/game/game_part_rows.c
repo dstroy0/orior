@@ -13,7 +13,7 @@ static void tree_state_turned(const GamePart *part, const R2dGameTreeCfg *args, 
 void game_part_tree_moved(const GamePart *part, const R2dGameTreeCfg *args)
 {
     game_tree_states_moved(part, args->places, args->count);
-    for (unsigned int place = 0u; (args->picks != NULL) && (place < args->count); place += 1u)
+    for (unsigned int place = 0u; (args->picks != EMBED_NULL) && (place < args->count); place += 1u)
     {
         const unsigned int bits = (unsigned int)part->owns->moved[place] & ~(1u << GAME_TREE_CHOSEN);
         // the bits are those of a short
@@ -25,10 +25,10 @@ void game_part_tree_lifted(const GamePart *part, const R2dGameTreeCfg *args)
 {
     (void)args;
     void *const cell =
-        ((part->owns->tree->rows != NULL) && (part->owns->tree->lifted == 0u))
+        ((part->owns->tree->rows != EMBED_NULL) && (part->owns->tree->lifted == 0u))
             ? g_platform_guard->temporary_buf_alloc(game_tree_bytes(part, part->owns->tree->room), g_game_editor_owner)
-            : NULL;
-    if (cell != NULL)
+            : EMBED_NULL;
+    if (cell != EMBED_NULL)
     {
         game_tree_cell_moved(part, cell);
         part->owns->tree->lifted = 1u;
@@ -44,7 +44,7 @@ void game_part_tree_placed(const GamePart *part, const R2dGameTreeCfg *args)
     // The rows last until the next read of the tree, past this call: the persistent tier
     void *const cell =
         g_platform_guard->persistent_buf_alloc(game_tree_bytes(part, part->owns->tree->room), g_game_editor_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         game_part_tree_cleared(part, args);
         return;
@@ -59,7 +59,7 @@ void game_part_tree_read(const GamePart *part, const R2dGameTreeCfg *args)
     const int written = (*part->owns->moved_count) != 0u;
     if (!written)
     {
-        game_tree_states_moved(part, NULL, part->owns->tree->instances);
+        game_tree_states_moved(part, EMBED_NULL, part->owns->tree->instances);
     }
     const unsigned int active =
         (part->owns->tree->count != 0u) ? part->owns->tree->rows[part->owns->tree->pick.row].index : 0u;
@@ -81,10 +81,10 @@ void game_part_tree_read(const GamePart *part, const R2dGameTreeCfg *args)
     void *const cell = g_platform_guard->persistent_buf_alloc(game_tree_bytes(part, count), g_game_editor_owner);
     // a game with no instance and no object still takes one number, as a cell of no byte is no cell
     const embed_word numbers =
-        ((2u * (embed_word)play->game.count.placements) + play->game.count.objects + 1u) * sizeof(unsigned int);
+        ((2u * (embed_word)play->game.count.placements) + play->game.count.objects + 1u) * EMBED_SIZEOF(unsigned int);
     unsigned int *const links =
-        (cell != NULL) ? g_platform_guard->temporary_buf_alloc(numbers, g_game_editor_owner) : NULL;
-    if (links != NULL)
+        (cell != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(numbers, g_game_editor_owner) : EMBED_NULL;
+    if (links != EMBED_NULL)
     {
         game_tree_cell_put(part, cell, count);
         part->owns->tree->shows = 1u;
@@ -109,14 +109,14 @@ void game_part_tree_read(const GamePart *part, const R2dGameTreeCfg *args)
             game_tree_chosen_kept(part, folds[GAME_TREE_CHOSEN].count > 1u);
         }
     }
-    else if (cell != NULL)
+    else if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_game_editor_owner);
     }
     // the last cell goes back first
     for (unsigned int left = GAME_TREE_STATES; left > 0u; left -= 1u)
     {
-        if (folds[left - 1u].ids != NULL)
+        if (folds[left - 1u].ids != EMBED_NULL)
         {
             g_platform_guard->buf_release(folds[left - 1u].ids, g_game_editor_owner);
         }
@@ -132,11 +132,11 @@ void game_part_tree_hidden(const GamePart *part, const R2dGameTreeCfg *args)
 void game_part_tree_cleared(const GamePart *part, const R2dGameTreeCfg *args)
 {
     (void)args;
-    if (part->owns->tree->rows != NULL)
+    if (part->owns->tree->rows != EMBED_NULL)
     {
         g_platform_guard->buf_release(part->owns->tree->rows, g_game_editor_owner);
     }
-    (*part->owns->tree) = (GameTree){.rows = NULL};
+    (*part->owns->tree) = (GameTree){.rows = EMBED_NULL};
 }
 
 unsigned int game_part_tree_seen(const GamePart *part, const R2dGameTreeCfg *args)
@@ -287,7 +287,7 @@ int game_part_tree_state(const GamePart *part, const R2dGameTreeCfg *args)
 
 void game_part_tree_stated(const GamePart *part, const R2dGameTreeCfg *args)
 {
-    if (statement_sorted(args->states, args->count, sizeof(R2dGameTreeState), game_tree_state_order,
+    if (statement_sorted(args->states, args->count, EMBED_SIZEOF(R2dGameTreeState), game_tree_state_order,
                          g_game_editor_owner) == REDDO2D_NONE)
     {
         return;
@@ -337,22 +337,23 @@ int game_part_tree_hides(const GamePart *part, const R2dGameTreeCfg *args)
         count[row->kind] += 1u;
     }
     const unsigned int instances = count[R2D_GAME_TREE_INSTANCE] + count[R2D_GAME_TREE_CARRIED];
-    args->hidden_out->layers = (count[R2D_GAME_TREE_LAYER] != 0u) ? part->owns->tree->hides : NULL;
-    args->hidden_out->lights = (count[R2D_GAME_TREE_LIGHT] != 0u) ? lights : NULL;
-    args->hidden_out->placements = (instances != 0u) ? placements : NULL;
+    args->hidden_out->layers = (count[R2D_GAME_TREE_LAYER] != 0u) ? part->owns->tree->hides : EMBED_NULL;
+    args->hidden_out->lights = (count[R2D_GAME_TREE_LIGHT] != 0u) ? lights : EMBED_NULL;
+    args->hidden_out->placements = (instances != 0u) ? placements : EMBED_NULL;
     return (count[R2D_GAME_TREE_LAYER] + count[R2D_GAME_TREE_LIGHT] + instances) != 0u;
 }
 
 int game_part_tree_barred(const GamePart *part, const R2dGameTreeCfg *args)
 {
     const R2dGameTreeRow *const row = game_tree_instance(part, args->index);
-    return (row != NULL) && (row->off != 0u);
+    return (row != EMBED_NULL) && (row->off != 0u);
 }
 
 int game_part_tree_unseen(const GamePart *part, const R2dGameTreeCfg *args)
 {
-    const R2dGameTreeRow *const row = (part->state->tree->opened == 0u) ? game_tree_instance(part, args->index) : NULL;
-    return (row != NULL) && (row->hidden != 0u);
+    const R2dGameTreeRow *const row =
+        (part->state->tree->opened == 0u) ? game_tree_instance(part, args->index) : EMBED_NULL;
+    return (row != EMBED_NULL) && (row->hidden != 0u);
 }
 
 void game_part_tree_adopted(const GamePart *part, const R2dGameTreeCfg *args)

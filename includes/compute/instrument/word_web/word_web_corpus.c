@@ -139,7 +139,7 @@ static int word_web_sorted(void *records, unsigned long long count, unsigned lon
         return 1;
     }
     void *const spare = platform_cell_taken(count * size, place, PLATFORM_TIER_TEMPORARY);
-    if (spare == NULL)
+    if (spare == EMBED_NULL)
     {
         return 0;
     }
@@ -153,9 +153,9 @@ static int word_web_sorted(void *records, unsigned long long count, unsigned lon
 static int word_web_forms(const WordWebCfg *args, unsigned int *row_form)
 {
     WordWeb *const web = args->web;
-    WordWebRef *const refs = (WordWebRef *)platform_cell_taken((unsigned long long)args->row_count * sizeof(WordWebRef),
-                                                               args->place, PLATFORM_TIER_TEMPORARY);
-    if (refs == NULL)
+    WordWebRef *const refs = (WordWebRef *)platform_cell_taken(
+        (unsigned long long)args->row_count * EMBED_SIZEOF(WordWebRef), args->place, PLATFORM_TIER_TEMPORARY);
+    if (refs == EMBED_NULL)
     {
         return 0;
     }
@@ -163,17 +163,17 @@ static int word_web_forms(const WordWebCfg *args, unsigned int *row_form)
     {
         refs[row] = (WordWebRef){.text = args->rows[row].form, .length = args->rows[row].length, .row = row};
     }
-    int ok = word_web_sorted(refs, args->row_count, sizeof(WordWebRef), args->place, word_web_ref_order);
+    int ok = word_web_sorted(refs, args->row_count, EMBED_SIZEOF(WordWebRef), args->place, word_web_ref_order);
     unsigned int distinct = 0u;
     for (unsigned int at = 0u; ok && (at < args->row_count); at += 1u)
     {
         distinct += ((at == 0u) || (word_web_ref_order(&refs[at - 1u], &refs[at]) != 0)) ? 1u : 0u;
     }
     // The forms last as long as the web, past this call: the persistent tier
-    web->forms =
-        ok ? (WordWebForm *)platform_cell_cleared(distinct, sizeof(WordWebForm), args->place, PLATFORM_TIER_PERSISTENT)
-           : NULL;
-    ok = ok && (web->forms != NULL);
+    web->forms = ok ? (WordWebForm *)platform_cell_cleared(distinct, EMBED_SIZEOF(WordWebForm), args->place,
+                                                           PLATFORM_TIER_PERSISTENT)
+                    : EMBED_NULL;
+    ok = ok && (web->forms != EMBED_NULL);
     unsigned int named = 0u;
     for (unsigned int at = 0u; ok && (at < args->row_count); at += 1u)
     {
@@ -199,15 +199,15 @@ static unsigned long long word_web_members(const WordWebCfg *args, const unsigne
         const unsigned int form = row_form[row];
         for (unsigned int concept = 0u; concept < one->concept_count; concept += 1u)
         {
-            members[put] = (WordWebMember){.run = NULL,
+            members[put] = (WordWebMember){.run = EMBED_NULL,
                                            .run_length = 0u,
                                            .type = WORD_WEB_CONCEPT,
                                            .key = args->concepts[one->concept_at + concept],
                                            .form = form};
             put += 1ULL;
         }
-        members[put] =
-            (WordWebMember){.run = NULL, .run_length = 0u, .type = WORD_WEB_CONTEXT, .key = one->context, .form = form};
+        members[put] = (WordWebMember){
+            .run = EMBED_NULL, .run_length = 0u, .type = WORD_WEB_CONTEXT, .key = one->context, .form = form};
         put += 1ULL;
         unsigned int lead = 0u;
         unsigned int trail = 0u;
@@ -256,8 +256,8 @@ static int word_web_edges(const WordWebCfg *args, const WordWebMember *members, 
     }
     // The edges last as long as the web, past this call: the persistent tier
     web->edges =
-        (WordWebEdge *)platform_cell_cleared(pairs, sizeof(WordWebEdge), args->place, PLATFORM_TIER_PERSISTENT);
-    if (web->edges == NULL)
+        (WordWebEdge *)platform_cell_cleared(pairs, EMBED_SIZEOF(WordWebEdge), args->place, PLATFORM_TIER_PERSISTENT);
+    if (web->edges == EMBED_NULL)
     {
         return 0;
     }
@@ -284,7 +284,7 @@ static int word_web_edges(const WordWebCfg *args, const WordWebMember *members, 
             }
         }
     }
-    if (!word_web_sorted(web->edges, pairs, sizeof(WordWebEdge), args->place, word_web_edge_order))
+    if (!word_web_sorted(web->edges, pairs, EMBED_SIZEOF(WordWebEdge), args->place, word_web_edge_order))
     {
         return 0;
     }
@@ -306,32 +306,32 @@ static int word_web_edges(const WordWebCfg *args, const WordWebMember *members, 
 
 void word_web_released(WordWeb *web)
 {
-    if (web == NULL)
+    if (web == EMBED_NULL)
     {
         return;
     }
     platform_cell_released(web->edges, web->place);
     platform_cell_released(web->forms, web->place);
     const unsigned int place = web->place;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = web, .bytes = sizeof(*web), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = web, .bytes = EMBED_SIZEOF(*web), .val = 0u);
     web->place = place;
 }
 
 int word_web_joined(const WordWebCfg *args)
 {
-    if ((args == NULL) || (args->web == NULL) || (args->rows == NULL) ||
+    if ((args == EMBED_NULL) || (args->web == EMBED_NULL) || (args->rows == EMBED_NULL) ||
         ((args->unit != WORD_WEB_UNIT_BYTE) && (args->unit != WORD_WEB_UNIT_UTF8)))
     {
         return 0;
     }
     WordWeb *const web = args->web;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = web, .bytes = sizeof(*web), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = web, .bytes = EMBED_SIZEOF(*web), .val = 0u);
     web->place = args->place;
     unsigned long long members_most = 0ULL;
     for (unsigned int row = 0u; row < args->row_count; row += 1u)
     {
-        if ((args->rows[row].form == NULL) || (args->rows[row].length == 0u) ||
-            ((args->rows[row].concept_count != 0u) && (args->concepts == NULL)))
+        if ((args->rows[row].form == EMBED_NULL) || (args->rows[row].length == 0u) ||
+            ((args->rows[row].concept_count != 0u) && (args->concepts == EMBED_NULL)))
         {
             return 0;
         }
@@ -343,17 +343,17 @@ int word_web_joined(const WordWebCfg *args)
         return 1;
     }
     unsigned int *const row_form = (unsigned int *)platform_cell_taken(
-        (unsigned long long)args->row_count * sizeof(unsigned int), args->place, PLATFORM_TIER_TEMPORARY);
-    int ok = (row_form != NULL) && word_web_forms(args, row_form);
-    WordWebMember *const members = ok ? (WordWebMember *)platform_cell_taken(members_most * sizeof(WordWebMember),
+        (unsigned long long)args->row_count * EMBED_SIZEOF(unsigned int), args->place, PLATFORM_TIER_TEMPORARY);
+    int ok = (row_form != EMBED_NULL) && word_web_forms(args, row_form);
+    WordWebMember *const members = ok ? (WordWebMember *)platform_cell_taken(members_most * EMBED_SIZEOF(WordWebMember),
                                                                              args->place, PLATFORM_TIER_TEMPORARY)
-                                      : NULL;
-    ok = ok && (members != NULL);
+                                      : EMBED_NULL;
+    ok = ok && (members != EMBED_NULL);
     unsigned long long kept = 0ULL;
     if (ok)
     {
         const unsigned long long put = word_web_members(args, row_form, members);
-        ok = word_web_sorted(members, put, sizeof(WordWebMember), args->place, word_web_member_order);
+        ok = word_web_sorted(members, put, EMBED_SIZEOF(WordWebMember), args->place, word_web_member_order);
         for (unsigned long long at = 0ULL; ok && (at < put); at += 1ULL)
         {
             if ((kept == 0ULL) || (word_web_member_order(&members[kept - 1ULL], &members[at]) != 0))

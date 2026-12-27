@@ -127,14 +127,14 @@ static void zstd_libzstd_emitted(ZstdLibzstdFrame *f, const unsigned char *bytes
     {
         return;
     }
-    if ((f->against != NULL) &&
+    if ((f->against != EMBED_NULL) &&
         ((f->written > f->against_bytes) || ((f->against_bytes - f->written) < count) ||
          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &f->against[f->written], .other = bytes, .bytes = count) != 0)))
     {
         f->differs = 1u;
         return;
     }
-    if (f->out != NULL)
+    if (f->out != EMBED_NULL)
     {
         if ((f->written > f->out_capacity) || ((f->out_capacity - f->written) < count))
         {
@@ -630,11 +630,11 @@ static int zstd_libzstd_begun(ZstdLibzstdFrame *f)
 {
     f->sequence_room = (f->block_size / 4ULL) + 1ULL;
     // the frame's tables end with the encode that begins them: cells of the temporary tier
-    f->hash_long = (unsigned int *)platform_cell_cleared(1ULL << f->hash_log, sizeof(unsigned int),
+    f->hash_long = (unsigned int *)platform_cell_cleared(1ULL << f->hash_log, EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    f->hash_small = (unsigned int *)platform_cell_cleared(1ULL << f->chain_log, sizeof(unsigned int),
+    f->hash_small = (unsigned int *)platform_cell_cleared(1ULL << f->chain_log, EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    f->sequences = (ZstdLibzstdSequence *)platform_cell_taken(f->sequence_room * sizeof(ZstdLibzstdSequence),
+    f->sequences = (ZstdLibzstdSequence *)platform_cell_taken(f->sequence_room * EMBED_SIZEOF(ZstdLibzstdSequence),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     f->literals =
         (unsigned char *)platform_cell_taken(f->block_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -643,11 +643,12 @@ static int zstd_libzstd_begun(ZstdLibzstdFrame *f)
     f->block = (unsigned char *)platform_cell_taken(ZSTD_LIBZSTD_BLOCK_ROOM, platform_place_g_program_owner,
                                                     PLATFORM_TIER_TEMPORARY);
     f->previous = (ZstdLibzstdBlockState *)platform_cell_cleared(
-        1u, sizeof(ZstdLibzstdBlockState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    f->next = (ZstdLibzstdBlockState *)platform_cell_cleared(1u, sizeof(ZstdLibzstdBlockState),
+        1u, EMBED_SIZEOF(ZstdLibzstdBlockState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    f->next = (ZstdLibzstdBlockState *)platform_cell_cleared(1u, EMBED_SIZEOF(ZstdLibzstdBlockState),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((f->hash_long == NULL) || (f->hash_small == NULL) || (f->sequences == NULL) || (f->literals == NULL) ||
-        (f->codes == NULL) || (f->block == NULL) || (f->previous == NULL) || (f->next == NULL))
+    if ((f->hash_long == EMBED_NULL) || (f->hash_small == EMBED_NULL) || (f->sequences == EMBED_NULL) ||
+        (f->literals == EMBED_NULL) || (f->codes == EMBED_NULL) || (f->block == EMBED_NULL) ||
+        (f->previous == EMBED_NULL) || (f->next == EMBED_NULL))
     {
         return 0;
     }
@@ -661,14 +662,15 @@ static int zstd_libzstd_begun(ZstdLibzstdFrame *f)
 
 long long zstd_libzstd_encode(const ZstdLibzstdRequest *request)
 {
-    if ((request == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) ||
-        ((request->out == NULL) && (request->against == NULL)) || (request->in_bytes > ZSTD_LIBZSTD_INPUT_MAX) ||
-        (request->recipe.level < ZSTD_LIBZSTD_LEVEL_MIN) || (request->recipe.checksum > 1u))
+    if ((request == EMBED_NULL) || ((request->in == EMBED_NULL) && (request->in_bytes != 0ULL)) ||
+        ((request->out == EMBED_NULL) && (request->against == EMBED_NULL)) ||
+        (request->in_bytes > ZSTD_LIBZSTD_INPUT_MAX) || (request->recipe.level < ZSTD_LIBZSTD_LEVEL_MIN) ||
+        (request->recipe.checksum > 1u))
     {
         return ENGINE_BYTES_ERROR;
     }
     ZstdLibzstdFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = sizeof(f), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = EMBED_SIZEOF(f), .val = 0);
     f.in = request->in;
     f.in_bytes = request->in_bytes;
     f.out = request->out;
@@ -798,17 +800,17 @@ static void zstd_libzstd_stream_slid(ZstdLibzstdStreamState *s)
 long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_bytes, ZstdLibzstdRecipe recipe,
                                unsigned char *out, unsigned long long out_capacity)
 {
-    if ((stream == NULL) || (out == NULL) || (in_bytes > ZSTD_LIBZSTD_INPUT_MAX) ||
+    if ((stream == EMBED_NULL) || (out == EMBED_NULL) || (in_bytes > ZSTD_LIBZSTD_INPUT_MAX) ||
         (recipe.level < ZSTD_LIBZSTD_LEVEL_MIN) || (recipe.checksum != 0u))
     {
         return -1L;
     }
-    stream->state = NULL;
+    stream->state = EMBED_NULL;
     // The state lasts past this call until zstd_libzstd_stream_released. No call below the caller holds that life: the
     // persistent tier
     ZstdLibzstdStreamState *const s = (ZstdLibzstdStreamState *)platform_cell_cleared(
-        1u, sizeof(ZstdLibzstdStreamState), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (s == NULL)
+        1u, EMBED_SIZEOF(ZstdLibzstdStreamState), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (s == EMBED_NULL)
     {
         return -1L;
     }
@@ -825,9 +827,9 @@ long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_
     s->held = (f->strategy == ZSTD_LIBZSTD_DFAST)
                   ? (unsigned char *)platform_cell_taken((embed_word)s->capacity, platform_place_g_program_owner,
                                                          PLATFORM_TIER_PERSISTENT)
-                  : NULL;
+                  : EMBED_NULL;
     f->in = s->held;
-    if ((s->held == NULL) || !zstd_libzstd_begun(f))
+    if ((s->held == EMBED_NULL) || !zstd_libzstd_begun(f))
     {
         zstd_libzstd_stream_released(stream);
         return -1L;
@@ -838,8 +840,8 @@ long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_
 
 long zstd_libzstd_stream_put(ZstdLibzstdStream *stream, const unsigned char *bytes, unsigned long long count)
 {
-    ZstdLibzstdStreamState *const s = (stream != NULL) ? (ZstdLibzstdStreamState *)stream->state : NULL;
-    if ((s == NULL) || (s->failed != 0) || ((bytes == NULL) && (count != 0ULL)) ||
+    ZstdLibzstdStreamState *const s = (stream != EMBED_NULL) ? (ZstdLibzstdStreamState *)stream->state : EMBED_NULL;
+    if ((s == EMBED_NULL) || (s->failed != 0) || ((bytes == EMBED_NULL) && (count != 0ULL)) ||
         (count > (s->total - (s->base + s->kept))))
     {
         return -1L;
@@ -868,8 +870,8 @@ long zstd_libzstd_stream_put(ZstdLibzstdStream *stream, const unsigned char *byt
 
 long long zstd_libzstd_stream_ended(ZstdLibzstdStream *stream)
 {
-    ZstdLibzstdStreamState *const s = (stream != NULL) ? (ZstdLibzstdStreamState *)stream->state : NULL;
-    if (s == NULL)
+    ZstdLibzstdStreamState *const s = (stream != EMBED_NULL) ? (ZstdLibzstdStreamState *)stream->state : EMBED_NULL;
+    if (s == EMBED_NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -888,7 +890,7 @@ long long zstd_libzstd_stream_ended(ZstdLibzstdStream *stream)
 unsigned long long zstd_libzstd_window(unsigned long long in_bytes, int level)
 {
     ZstdLibzstdFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = sizeof(f), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = EMBED_SIZEOF(f), .val = 0);
     f.in_bytes = in_bytes;
     zstd_libzstd_parameters(&f, level);
     return 1ULL << f.window_log;
@@ -898,25 +900,25 @@ unsigned long long zstd_libzstd_stream_held(unsigned long long in_bytes, int lev
 {
     // the cells of zstd_libzstd_stream_begun and zstd_libzstd_begun, each at the size that they take
     ZstdLibzstdFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = sizeof(f), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = EMBED_SIZEOF(f), .val = 0);
     f.in_bytes = in_bytes;
     zstd_libzstd_parameters(&f, level);
     const unsigned long long room = (f.block_size / 4ULL) + 1ULL;
-    return sizeof(ZstdLibzstdStreamState) + (1ULL << f.window_log) + (8ULL * f.block_size) +
-           ((1ULL << f.hash_log) * sizeof(unsigned int)) + ((1ULL << f.chain_log) * sizeof(unsigned int)) +
-           (room * sizeof(ZstdLibzstdSequence)) + f.block_size + (3ULL * room) + ZSTD_LIBZSTD_BLOCK_ROOM +
-           (2ULL * sizeof(ZstdLibzstdBlockState));
+    return EMBED_SIZEOF(ZstdLibzstdStreamState) + (1ULL << f.window_log) + (8ULL * f.block_size) +
+           ((1ULL << f.hash_log) * EMBED_SIZEOF(unsigned int)) + ((1ULL << f.chain_log) * EMBED_SIZEOF(unsigned int)) +
+           (room * EMBED_SIZEOF(ZstdLibzstdSequence)) + f.block_size + (3ULL * room) + ZSTD_LIBZSTD_BLOCK_ROOM +
+           (2ULL * EMBED_SIZEOF(ZstdLibzstdBlockState));
 }
 
 void zstd_libzstd_stream_released(ZstdLibzstdStream *stream)
 {
-    ZstdLibzstdStreamState *const s = (stream != NULL) ? (ZstdLibzstdStreamState *)stream->state : NULL;
-    if (s == NULL)
+    ZstdLibzstdStreamState *const s = (stream != EMBED_NULL) ? (ZstdLibzstdStreamState *)stream->state : EMBED_NULL;
+    if (s == EMBED_NULL)
     {
         return;
     }
     zstd_libzstd_released(&s->f);
     platform_cell_released(s->held, platform_place_g_program_owner);
     platform_cell_released(s, platform_place_g_program_owner);
-    stream->state = NULL;
+    stream->state = EMBED_NULL;
 }

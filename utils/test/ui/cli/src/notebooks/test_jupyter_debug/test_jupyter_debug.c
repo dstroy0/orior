@@ -20,7 +20,7 @@ static char s_sent[1u << 16u];
 
 static int request_given(const JupyterErrMsgCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sent, .src = args->content, .cap = sizeof(s_sent)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sent, .src = args->content, .cap = EMBED_SIZEOF(s_sent)});
     TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH(args->content), args->length);
     TEST_ASSERT_EQUAL_STRING("shell", args->channel);
     TEST_ASSERT_EQUAL_STRING("execute_request", args->msg_type);
@@ -82,7 +82,7 @@ static const char *said(void)
 static void replies(const char *content)
 {
     static char s_text[4096];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "{\"header\": {}, \"content\": ");
     mmgr_line_put(&line, content);
     mmgr_line_ch(&line, '}');
@@ -95,7 +95,7 @@ static void replies(const char *content)
 static void replies_port(const char *port)
 {
     static char s_content[2048];
-    VerbaLinea line = {s_content, sizeof(s_content), 0ULL};
+    VerbaLinea line = {s_content, EMBED_SIZEOF(s_content), 0ULL};
     mmgr_line_put(&line, "{\"status\": \"ok\", \"user_expressions\": {\"port\": ");
     mmgr_line_put(&line, port);
     mmgr_line_put(&line, "}}");
@@ -113,7 +113,7 @@ void setUp(void)
     s_reached = 0;
     s_sent[0] = '\0';
     s_port = 0u;
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_why[0] = '\0';
 }
 
@@ -206,7 +206,7 @@ void test_a_port_that_is_no_port_says_debugpy_gave_none(void)
     };
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+        s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
         replies_port(s_ports[at]);
         TEST_ASSERT_FALSE(readied("/w/a.py"));
         TEST_ASSERT_EQUAL_STRING("debugpy did not give its port", said());
@@ -223,11 +223,11 @@ void test_a_kernel_that_does_not_answer_says_why(void)
 void test_a_path_too_long_for_the_code_is_refused(void)
 {
     static char s_long[20000];
-    for (unsigned int at = 0u; at < sizeof(s_long) - 1u; at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_long) - 1u; at += 1u)
     {
         s_long[at] = 'p';
     }
-    s_long[sizeof(s_long) - 1u] = '\0';
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     TEST_ASSERT_FALSE(readied(s_long));
     CLI_TEST_ASSERT_CONTAINS("is a path that is too long", said());
     TEST_ASSERT_EQUAL_STRING("", s_sent);

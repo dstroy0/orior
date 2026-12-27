@@ -55,7 +55,7 @@ static const LatticeStage s_lattice_stages[] = {
     {LATTICE_REST, 16.0}, {LATTICE_SPREADS, 40.0}, {LATTICE_INVERT, 20.0}, {LATTICE_GATHERS, 28.0},
     {LATTICE_TURN, 32.0}, {LATTICE_TURN, 32.0},    {LATTICE_TURN, 32.0},
 };
-#define LATTICE_STAGE_COUNT (sizeof(s_lattice_stages) / sizeof(s_lattice_stages[0]))
+#define LATTICE_STAGE_COUNT (EMBED_SIZEOF(s_lattice_stages) / EMBED_SIZEOF(s_lattice_stages[0]))
 #define LATTICE_LOOP 200.0
 
 // The lattices, one an instance. Each call of the loop keeps its own probes on its own stack. Thus a thread that draws
@@ -79,8 +79,7 @@ static void *lattice_taken(const LatticeSlot *lattice, embed_word bytes)
 {
     // the place of `slot` among the LATTICE_SLOTS lattices is its segment
     const unsigned int segment = (unsigned int)(lattice - s_lattice_slots);
-    return EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_LATTICE, .segment = segment,
-                      .bytes = bytes);
+    return EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_LATTICE, .segment = segment, .bytes = bytes);
 }
 
 void lattice_given(embed_u32 slot)
@@ -343,7 +342,8 @@ embed_u32 lattice_dots_moved(LatticeSlot *lattice, double width, double height, 
     if (lattice->dots_capacity < lattice->capacity)
     {
         const embed_word dots_at = lattice_dots_at(lattice->capacity);
-        embed_u8 *const span = lattice_taken(lattice, dots_at + ((embed_word)lattice->capacity * sizeof(LatticeDot)));
+        embed_u8 *const span =
+            lattice_taken(lattice, dots_at + ((embed_word)lattice->capacity * EMBED_SIZEOF(LatticeDot)));
         if (span == 0)
         {
             return 0u;

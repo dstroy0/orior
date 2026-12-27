@@ -76,28 +76,28 @@ static void processes_entry(const EachNameIsFolderCfg *args)
     number = number && (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->name, .at = 0ULL,
                                    .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
     pid = number ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL, .size = digits,
-                              .end = NULL)
+                              .end = EMBED_NULL)
                  : 0ULL;
     if (!number || (pid > 0xffffffffULL))
     {
         return;
     }
     char path[64];
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&named, "/proc/");
     mmgr_line_put(&named, args->name);
     mmgr_line_put(&named, "/comm");
     mmgr_line_finish(&named);
-    const long long name_size =
-        EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = s_name, .capacity = sizeof(s_name) - 1u);
+    const long long name_size = EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = s_name,
+                                           .capacity = EMBED_SIZEOF(s_name) - 1u);
     // a size that is not negative fits an unsigned long long
-    if ((name_size < 0LL) || ((unsigned long long)name_size >= sizeof(s_name)))
+    if ((name_size < 0LL) || ((unsigned long long)name_size >= EMBED_SIZEOF(s_name)))
     {
         return;
     }
     unsigned long long end = (unsigned long long)name_size;
     while ((end > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = s_name[end - 1ULL]}) != NULL))
+                                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = s_name[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -108,8 +108,8 @@ static void processes_entry(const EachNameIsFolderCfg *args)
     mmgr_line_put(&named, "/cmdline");
     mmgr_line_finish(&named);
     const long long line_size =
-        EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = s_line, .capacity = sizeof(s_line));
-    VerbaLinea command = {s_command, sizeof(s_command), 0ULL};
+        EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = s_line, .capacity = EMBED_SIZEOF(s_line));
+    VerbaLinea command = {s_command, EMBED_SIZEOF(s_command), 0ULL};
     unsigned long long word_text = 0ULL;
     for (unsigned long long at = 0ULL; at <= (unsigned long long)((line_size > 0LL) ? line_size : 0LL); at += 1ULL)
     {
@@ -139,7 +139,7 @@ EMBED_INLINE unsigned long long processes_kilobytes(const PosixProcessesCtx *arg
     const char *text = args->text;
     const char *at = cellul.find(
         &(CatenaFinitaCfg){.src = text, .cap = PROCESS_TEXT, .other = args->field, .other_cap = POOL_BYTES});
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -148,7 +148,7 @@ EMBED_INLINE unsigned long long processes_kilobytes(const PosixProcessesCtx *arg
                      .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .set = " \t");
     unsigned long long kilobytes = 0ULL;
     kilobytes = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .end = NULL);
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .end = EMBED_NULL);
     return kilobytes * 1024ULL;
 }
 
@@ -157,7 +157,7 @@ EMBED_INLINE unsigned long long processes_kilobytes(const PosixProcessesCtx *arg
 EMBED_INLINE int processes_proc_read(const PosixProcessesCtx *args)
 {
     char path[64];
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&named, "/proc/");
     mmgr_line_decimal(&named, args->pid, 1u);
     mmgr_line_put(&named, args->file);
@@ -176,7 +176,7 @@ EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
     const char *at =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = stat,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = stat, .cap = PROCESS_TEXT}), .byte = ')');
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -191,9 +191,9 @@ EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
             field += 1u;
             if ((field == 14u) || (field == 15u))
             {
-                ticks +=
-                    EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 1, .at = 0ULL,
-                               .size = cellul.len(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES}), .end = NULL);
+                ticks += EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 1, .at = 0ULL,
+                                    .size = cellul.len(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES}),
+                                    .end = EMBED_NULL);
             }
         }
     }
@@ -230,7 +230,7 @@ int command_line_process_by_name(const CapacityPidCtx *args)
         EMBED_CALL(processes_proc_read, PosixProcessesCtx, .pid = args->pid, .file = "/comm", .out = s_name);
     unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = s_name, .cap = PROCESS_TEXT});
     while ((end > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = s_name[end - 1ULL]}) != NULL))
+                                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = s_name[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }

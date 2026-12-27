@@ -65,7 +65,7 @@ void cli_theme_css_write(const CliThemeCssWriteCfg *args)
         css_variable(name);
         EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg,
                    .color = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = args->palette, .at = at),
-                   .text = value, .size = sizeof(value));
+                   .text = value, .size = EMBED_SIZEOF(value));
         mmgr_line_put(args->out, "    --");
         mmgr_line_put(args->out, name);
         mmgr_line_put(args->out, ": ");
@@ -93,7 +93,7 @@ static unsigned long long css_white_end(const CssCtx *args)
 // after it stays
 static void css_theme_named(const CssCtx *args)
 {
-    VerbaLinea line = {args->theme->name, sizeof(args->theme->name), 0ULL};
+    VerbaLinea line = {args->theme->name, EMBED_SIZEOF(args->theme->name), 0ULL};
     const unsigned long long end = args->size - 1ULL;
     for (unsigned long long at = args->at + 1ULL; at < end;)
     {
@@ -142,9 +142,9 @@ static int css_value_taken(const CssCtx *args, const char *variable, unsigned lo
         char name[CLI_THEME_NAME];
         char named[CLI_THEME_NAME];
         css_color_name(args->palette, at, name);
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = named, .src = name, .cap = sizeof(named)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = named, .src = name, .cap = EMBED_SIZEOF(named)});
         css_variable(named);
-        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named)}) != length) ||
+        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(named)}) != length) ||
             (memor.cmp(&(MemoriaCfg){.src = named, .other = variable, .bytes = length}) != 0))
         {
             continue;
@@ -190,7 +190,7 @@ static unsigned long long css_declared(const CssCtx *args)
                           .size = args->size, .set = TEXT_WHITE);
         stop = (stop > value) ? stop : value;
     }
-    const int theme = ((end - name) == (sizeof(CSS_THEME) - 1u)) &&
+    const int theme = ((end - name) == (EMBED_SIZEOF(CSS_THEME) - 1u)) &&
                       (memor.cmp(&(MemoriaCfg){.src = CSS_THEME, .other = text + name, .bytes = end - name}) == 0);
     const CssCtx taken = {.palette = args->palette,
                           .text = text,
@@ -211,7 +211,7 @@ int cli_theme_css_read(const CliThemeCssReadCfg *args)
     static const char s_opens[] = "/\"'-";
     const char *const text = args->text;
     const unsigned long long size = args->size;
-    memor.set(&(MemoriaCfg){.dst = args->theme_out, .val = 0, .bytes = sizeof(*args->theme_out)});
+    memor.set(&(MemoriaCfg){.dst = args->theme_out, .val = 0, .bytes = EMBED_SIZEOF(*args->theme_out)});
     CssCtx walk = {
         .palette = args->palette, .text = text, .size = size, .theme = args->theme_out, .unread = args->unread_out};
     unsigned long long at = 0ULL;

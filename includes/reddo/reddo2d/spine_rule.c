@@ -14,7 +14,7 @@ embed_bool spine_same(const char *one, const char *other)
 unsigned int spine_rules_begun(SpineImport *import, Reddo2dRules *rules, void **cell)
 {
     char name[REDDO2D_RULE_BYTES];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&line, "spine");
     mmgr_line_decimal(&line, import->version / 100u, 1u);
     mmgr_line_ch(&line, '_');
@@ -35,7 +35,7 @@ unsigned int spine_ruled(const SpineImport *import, const char *name, const char
 
 SpineRules spine_record_rules(const SpineImport *import, unsigned int record)
 {
-    SpineRules rules = {NULL, 0u};
+    SpineRules rules = {EMBED_NULL, 0u};
     if (record == REDDO2D_NONE)
     {
         return rules;
@@ -59,7 +59,7 @@ const Reddo2dRule *spine_rule_found(SpineRules rules, const char *key)
             return &rules.rows[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The member `name` of the object `node`, or its member `other` where it has none of the first name. 0 is none
@@ -72,7 +72,7 @@ static unsigned int spine_member_either(const SpineImport *import, unsigned int 
 
 unsigned int spine_ruled_member(const SpineImport *import, unsigned int node, const Reddo2dRule *rule)
 {
-    return (rule == NULL) ? 0u : spine_member_either(import, node, rule->member, rule->other);
+    return (rule == EMBED_NULL) ? 0u : spine_member_either(import, node, rule->member, rule->other);
 }
 
 unsigned int spine_key_member(const SpineImport *import, unsigned int node, SpineRules rules, const char *key)
@@ -121,8 +121,8 @@ static unsigned int spine_names_put(SpineImport *import, unsigned int array, emb
     {
         char name[REDDO2D_CHAIN_BYTES];
         unsigned int place = 0u;
-        answer = bones ? spine_record_named(import, element, NULL, SPINE_BONES, &place)
-                       : spine_text(import, element, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+        answer = bones ? spine_record_named(import, element, EMBED_NULL, SPINE_BONES, &place)
+                       : spine_text(import, element, EMBED_NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
         const char *const named = bones ? import->records[SPINE_BONES][place].chain : name;
         spine_word_put(import->out, (answer == REDDO2D_READ) ? named : "");
         element = import->tokens[element].next;
@@ -147,21 +147,21 @@ unsigned int spine_rule_put(SpineImport *import, unsigned int node, const Reddo2
     switch (rule->kind)
     {
     case REDDO2D_RULE_NUMBER:
-        answer = spine_number(import, found, NULL, &number);
+        answer = spine_number(import, found, EMBED_NULL, &number);
         break;
     case REDDO2D_RULE_TRUTH:
-        answer = spine_truth(import, found, NULL, &truth);
+        answer = spine_truth(import, found, EMBED_NULL, &truth);
         break;
     case REDDO2D_RULE_BONE:
     case REDDO2D_RULE_SLOT:
-        answer = spine_record_named(import, found, NULL, table, &place);
+        answer = spine_record_named(import, found, EMBED_NULL, table, &place);
         break;
     case REDDO2D_RULE_BONES:
     case REDDO2D_RULE_NAMES:
         break;
     default:
-        answer = spine_text(import, found, NULL, (rule->kind == REDDO2D_RULE_TEXT) ? SPINE_TEXT : SPINE_NAME, text,
-                            REDDO2D_CHAIN_BYTES);
+        answer = spine_text(import, found, EMBED_NULL, (rule->kind == REDDO2D_RULE_TEXT) ? SPINE_TEXT : SPINE_NAME,
+                            text, REDDO2D_CHAIN_BYTES);
         break;
     }
     if (answer != REDDO2D_READ)

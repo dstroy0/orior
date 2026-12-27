@@ -139,7 +139,7 @@ static const QryRecord *cubin_run_latest(const char *name, unsigned long long *p
 // or 0 where the list does not read, holds more than CUBIN_RUN_LIST_MAX lines, or names a blob past QRY_NAMED_MAX_LEN
 static int cubin_run_list_read(const char *name);
 // the code of the line `line` of the list, the key of its query and its cases, as cubin_run_list_read found them.
-// Each record is NULL where the run holds none
+// Each record is EMBED_NULL where the run holds none
 static void cubin_run_list_inputs(unsigned int line, const QryRecord **code, unsigned long long *query_key,
                                   const QryRecord **cases);
 // the line `line` of a list parsed into `parsed`: 1, or 0 where it is not a line of a question
@@ -200,8 +200,8 @@ static unsigned int s_answers[CUBIN_RUN_THREADS_MAX][CUBIN_RUN_OUT_WORDS];
 
 // The buffer of the run (qry_member.h). Every channel input that the carrier gets by name is a blob of it, the latest
 // of that name. The carrier passes every answer, dry line and container that it gives to it. Only the writer of the
-// run writes a file of the channel. The carrier carries nothing where it is NULL (main)
-static QryShared *s_run = NULL;
+// run writes a file of the channel. The carrier carries nothing where it is EMBED_NULL (main)
+static QryShared *s_run = EMBED_NULL;
 
 // What the carrier reports, gathered in a line of its own and given whole after the call writes it
 // (cubin_run_member_written). The answer of a question, its dry record and its call each have one
@@ -285,9 +285,9 @@ static unsigned long long s_standby_place;
 // return is 1, or 0 where the blob did not read
 static int cubin_run_lessons_load(const char *name)
 {
-    const unsigned char *lessons = NULL;
+    const unsigned char *lessons = EMBED_NULL;
     unsigned long long lessons_size = 0ULL;
-    return !qry_member_blob(name, &lessons, &lessons_size, NULL) ||
+    return !qry_member_blob(name, &lessons, &lessons_size, EMBED_NULL) ||
            cubin_safe_admitted_read((const char *)lessons, lessons_size);
 }
 
@@ -362,15 +362,15 @@ static int cubin_run_list_carried(const char *kernel, unsigned long long pattern
     unsigned int line_at = 0u;
     // a launch that faulted the part or hung ends the round: nothing launches after it in this process. No one answers
     // the questions left, and the teacher puts them again once the conference rules
-    while ((carried == 0) && !s_launch_timed_out && cubin_run_line(&list, line, sizeof(line)))
+    while ((carried == 0) && !s_launch_timed_out && cubin_run_line(&list, line, EMBED_SIZEOF(line)))
     {
         static CubinRunListLine s_parsed;
         if (!cubin_run_list_line(line, &s_parsed))
         {
             continue;
         }
-        const QryRecord *code = NULL;
-        const QryRecord *cases = NULL;
+        const QryRecord *code = EMBED_NULL;
+        const QryRecord *cases = EMBED_NULL;
         unsigned long long query_key = 0ULL;
         cubin_run_list_inputs(line_at, &code, &query_key, &cases);
         carried = cubin_run_question(kernel, pattern_size, s_parsed.code_path, code, query_key, s_parsed.registers,
@@ -416,7 +416,7 @@ static unsigned long long cubin_run_clocks_written(unsigned int questions, char 
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, text);
     platform_line_out_ended();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_clocks, .bytes = sizeof(s_clocks), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_clocks, .bytes = EMBED_SIZEOF(s_clocks), .val = 0);
     return length;
 }
 
@@ -435,7 +435,7 @@ static int cubin_run_round_followed(const char *list_name, unsigned long long at
 {
     for (;;)
     {
-        const QryRecord *record = NULL;
+        const QryRecord *record = EMBED_NULL;
         while (qry_member_read(&at, &record))
         {
             if (cubin_run_record_named(record, list_name))
@@ -465,7 +465,7 @@ static int cubin_run_standby_called(void)
     unsigned long long at = s_standby_place;
     for (;;)
     {
-        const QryRecord *record = NULL;
+        const QryRecord *record = EMBED_NULL;
         while (qry_member_read(&at, &record))
         {
             if (cubin_run_record_named(record, QRY_STANDBY_CALLED) && (record->blob_length == length) &&
@@ -514,7 +514,7 @@ int program_main(int count, char **words)
     // and of any fault that it gives back is critical, and no setting turns it off. With no writer it has nowhere to
     // go, and the carrier carries nothing
     s_run = qry_member_run();
-    if (s_run == NULL)
+    if (s_run == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -582,7 +582,8 @@ int program_main(int count, char **words)
                 }
                 return 2;
             }
-            s_standby_place = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = NULL, .base = 10);
+            s_standby_place =
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = EMBED_NULL, .base = 10);
             words[3] = words[0];
             words += 3;
             count -= 3;
@@ -725,7 +726,7 @@ int program_main(int count, char **words)
     }
     char kernel[256];
     const unsigned long long pattern_size =
-        cubin_pattern_read(words[2], s_pattern, sizeof(s_pattern), kernel, sizeof(kernel));
+        cubin_pattern_read(words[2], s_pattern, EMBED_SIZEOF(s_pattern), kernel, EMBED_SIZEOF(kernel));
     if (!sass_machine_read(&s_machine, words[1]))
     {
         {
@@ -762,30 +763,32 @@ int program_main(int count, char **words)
     const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u, 0u};
     if (!listed)
     {
-        const unsigned int place =
-            (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[7], .end = NULL, .base = 10);
-        const unsigned int launches = (count >= 9) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                              .src = words[8], .end = NULL, .base = 10)
-                                                   : 0u;
+        const unsigned int place = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[7],
+                                                            .end = EMBED_NULL, .base = 10);
+        const unsigned int launches = (count >= 9)
+                                          ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                     .src = words[8], .end = EMBED_NULL, .base = 10)
+                                          : 0u;
         // a shape is its threads and its blocks, and the bytes of its shared region where a twelfth word names them
         const int shaped = (count >= 11);
         const CubinRunShape shape = {shaped ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                       .src = words[9], .end = NULL, .base = 10)
+                                                                       .src = words[9], .end = EMBED_NULL, .base = 10)
                                             : CUBIN_RUN_THREADS,
                                      shaped ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                       .src = words[10], .end = NULL, .base = 10)
+                                                                       .src = words[10], .end = EMBED_NULL, .base = 10)
                                             : 1u,
-                                     (count == 12) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                              .src = words[11], .end = NULL, .base = 10)
-                                                   : 0u};
+                                     (count == 12)
+                                         ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                    .src = words[11], .end = EMBED_NULL, .base = 10)
+                                         : 0u};
         unsigned long long query_key = 0ULL;
         unsigned long long cases_place = 0ULL;
         const QryRecord *const code = cubin_run_latest(words[3], &query_key);
         const QryRecord *const cases = cubin_run_latest(words[5], &cases_place);
-        const int carried = cubin_run_question(
-            kernel, pattern_size, words[3], code, query_key,
-            (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = NULL, .base = 10),
-            cases, words[6], place, launches, shaped ? shape : unshaped, shaped);
+        const int carried = cubin_run_question(kernel, pattern_size, words[3], code, query_key,
+                                               (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                        .src = words[4], .end = EMBED_NULL, .base = 10),
+                                               cases, words[6], place, launches, shaped ? shape : unshaped, shaped);
         cubin_run_job_released();
         return (carried == 2) ? 2 : 0;
     }
@@ -829,9 +832,9 @@ int program_main(int count, char **words)
 // return is the bytes read, or 0 where the read failed or it does not fit
 static unsigned long long cubin_run_input(const char *name, unsigned char *bytes, unsigned long long room)
 {
-    const unsigned char *blob = NULL;
+    const unsigned char *blob = EMBED_NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(name, &blob, &size, NULL) || (size >= room))
+    if (!qry_member_blob(name, &blob, &size, EMBED_NULL) || (size >= room))
     {
         return 0ULL;
     }
@@ -844,7 +847,7 @@ static unsigned long long cubin_run_input(const char *name, unsigned char *bytes
 // is no record or the blob does not fit
 static unsigned long long cubin_run_code_read(const QryRecord *code)
 {
-    if ((code == NULL) || (code->blob_length >= sizeof(s_code)))
+    if ((code == EMBED_NULL) || (code->blob_length >= EMBED_SIZEOF(s_code)))
     {
         return 0ULL;
     }
@@ -855,12 +858,12 @@ static unsigned long long cubin_run_code_read(const QryRecord *code)
 }
 
 // The latest record of `name` in the run, the code or the cases of a question carried alone. Its place goes into
-// `place`. The place of a code is the key of its query. The return is NULL where the run holds none
+// `place`. The place of a code is the key of its query. The return is EMBED_NULL where the run holds none
 static const QryRecord *cubin_run_latest(const char *name, unsigned long long *place)
 {
-    const QryRecord *record = NULL;
+    const QryRecord *record = EMBED_NULL;
     *place = 0ULL;
-    return qry_member_latest(name, &record, place) ? record : NULL;
+    return qry_member_latest(name, &record, place) ? record : EMBED_NULL;
 }
 
 // The names of the code and the cases of each line of the list, at max CUBIN_RUN_LIST_MAX lines. Then the room of
@@ -879,7 +882,7 @@ static int cubin_run_list_named(unsigned int at, const char *name)
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_list_named[at], .bytes = sizeof(s_list_named[at]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_list_named[at], .bytes = EMBED_SIZEOF(s_list_named[at]), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_list_named[at].name, .src = name, .bytes = length);
     s_list_named[at].at = at;
     return 1;
@@ -895,7 +898,7 @@ static int cubin_run_list_read(const char *name)
     }
     char line[4u * CUBIN_RUN_LINE];
     int read = 1;
-    while (read && cubin_run_line(&list, line, sizeof(line)))
+    while (read && cubin_run_line(&list, line, EMBED_SIZEOF(line)))
     {
         CubinRunListLine parsed;
         if (!cubin_run_list_line(line, &parsed))
@@ -919,18 +922,20 @@ static void cubin_run_list_inputs(unsigned int line, const QryRecord **code, uns
                                   const QryRecord **cases)
 {
     const int listed = (line < s_list_lines);
-    *code = listed ? s_list_records[2u * line] : NULL;
+    *code = listed ? s_list_records[2u * line] : EMBED_NULL;
     *query_key = listed ? s_list_places[2u * line] : 0ULL;
-    *cases = listed ? s_list_records[(2u * line) + 1u] : NULL;
+    *cases = listed ? s_list_records[(2u * line) + 1u] : EMBED_NULL;
 }
 
 static int cubin_run_list_line(const char *line, CubinRunListLine *parsed)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = parsed, .bytes = sizeof(*parsed), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = parsed, .bytes = EMBED_SIZEOF(*parsed), .val = 0);
     const char *at = line;
-    if (!line_word(&at, parsed->code_path, sizeof(parsed->code_path)) || !line_unsigned(&at, &parsed->registers) ||
-        !line_word(&at, parsed->cases_path, sizeof(parsed->cases_path)) ||
-        !line_word(&at, parsed->answers_path, sizeof(parsed->answers_path)) || !line_unsigned(&at, &parsed->place))
+    if (!line_word(&at, parsed->code_path, EMBED_SIZEOF(parsed->code_path)) ||
+        !line_unsigned(&at, &parsed->registers) ||
+        !line_word(&at, parsed->cases_path, EMBED_SIZEOF(parsed->cases_path)) ||
+        !line_word(&at, parsed->answers_path, EMBED_SIZEOF(parsed->answers_path)) ||
+        !line_unsigned(&at, &parsed->place))
     {
         return 0;
     }
@@ -955,7 +960,7 @@ static void cubin_run_verdict_row(unsigned long long query_key, unsigned int ver
         table_text(reason, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR)),
         dry ? 0ULL : 1ULL};
     who_words(WHO_HERE, row);
-    qry_member_append(CUBIN_RUN_VERDICTS, row, sizeof(row), QRY_ORDINARY);
+    qry_member_append(CUBIN_RUN_VERDICTS, row, EMBED_SIZEOF(row), QRY_ORDINARY);
 }
 
 // a launch of the query `query_key`, its outcome `outcome`, and what the carrier reported of it, `message`, empty where
@@ -975,14 +980,14 @@ static void cubin_run_launch_row(unsigned long long query_key, unsigned int outc
                                       table_text(message, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = message,
                                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR))};
     who_words(WHO_HERE, row);
-    qry_member_append(CUBIN_RUN_LAUNCHES, row, sizeof(row), QRY_ORDINARY);
+    qry_member_append(CUBIN_RUN_LAUNCHES, row, EMBED_SIZEOF(row), QRY_ORDINARY);
 }
 
 // the lines of the input `name` opened: 1, or 0 where it is not there
 static int cubin_run_lines_open(CubinRunLines *lines, const char *name)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = sizeof(*lines), .val = 0);
-    return qry_member_blob(name, &lines->bytes, &lines->size, NULL);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = EMBED_SIZEOF(*lines), .val = 0);
+    return qry_member_blob(name, &lines->bytes, &lines->size, EMBED_NULL);
 }
 
 // the next line into `line`, which has room for `room`, as much of it as fits and its end retained: 1, or 0 past the
@@ -996,7 +1001,8 @@ static int cubin_run_line(CubinRunLines *lines, char *line, embed_word room)
     const unsigned char *const start = lines->bytes + lines->at;
     const unsigned char *const end = (const unsigned char *)EMBED_CALL(
         memor.chr, MemoriaCfg, .src = start, .bytes = (embed_word)(lines->size - lines->at), .val = '\n');
-    const embed_word length = (end != NULL) ? ((embed_word)(end - start) + 1u) : (embed_word)(lines->size - lines->at);
+    const embed_word length =
+        (end != EMBED_NULL) ? ((embed_word)(end - start) + 1u) : (embed_word)(lines->size - lines->at);
     const embed_word copied = (length < (room - 1u)) ? length : (room - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = start, .bytes = copied);
     line[copied] = '\0';
@@ -1006,14 +1012,14 @@ static int cubin_run_line(CubinRunLines *lines, char *line, embed_word room)
 
 static void cubin_run_lines_close(CubinRunLines *lines)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = sizeof(*lines), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = EMBED_SIZEOF(*lines), .val = 0);
 }
 
 // the cases of a question, the blob of the record `cases`, read into s_cases. The return is 1, or 0 where there is no
 // record, or it contains no case or more than a launch's threads
 static int cubin_run_cases_read(const QryRecord *cases)
 {
-    if (cases == NULL)
+    if (cases == EMBED_NULL)
     {
         return 0;
     }
@@ -1021,7 +1027,7 @@ static int cubin_run_cases_read(const QryRecord *cases)
     char line[CUBIN_RUN_LINE];
     unsigned int count = 0u;
     int fits = 1;
-    while (fits && cubin_run_line(&lines, line, sizeof(line)))
+    while (fits && cubin_run_line(&lines, line, EMBED_SIZEOF(line)))
     {
         unsigned int words[CUBIN_RUN_IN_WORDS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
         const char *at = line;
@@ -1040,7 +1046,7 @@ static int cubin_run_cases_read(const QryRecord *cases)
         fits = (count < CUBIN_RUN_THREADS_MAX);
         if (fits)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_cases[count], .src = words, .bytes = sizeof(words));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_cases[count], .src = words, .bytes = EMBED_SIZEOF(words));
             count += 1u;
         }
     }
@@ -1053,9 +1059,9 @@ static int cubin_run_cases_read(const QryRecord *cases)
 static char s_answer_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 static char s_dry_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 static char s_call_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static VerbaLinea s_answers_line = {.out = s_answer_bytes, .capacity = sizeof(s_answer_bytes)};
-static VerbaLinea s_dry_line = {.out = s_dry_bytes, .capacity = sizeof(s_dry_bytes)};
-static VerbaLinea s_call_line = {.out = s_call_bytes, .capacity = sizeof(s_call_bytes)};
+static VerbaLinea s_answers_line = {.out = s_answer_bytes, .capacity = EMBED_SIZEOF(s_answer_bytes)};
+static VerbaLinea s_dry_line = {.out = s_dry_bytes, .capacity = EMBED_SIZEOF(s_dry_bytes)};
+static VerbaLinea s_call_line = {.out = s_call_bytes, .capacity = EMBED_SIZEOF(s_call_bytes)};
 
 // What `line` holds, given whole as `name`: passed to the run at `priority`, a blob of its own after any of the name
 // before it. The return is `carried` where the call gave it, and 2 where it did not. Either way, the call lets go what
@@ -1116,8 +1122,9 @@ static void cubin_run_safe_word(unsigned char *code, unsigned long long code_siz
         {
             const char *const operation = cubin_safe_mnemonic(low, high);
             unsigned int soonest = SASS_STALL_MAX_LEN;
-            const unsigned int schedule =
-                (operation != NULL) ? sass_operation_schedule(&s_machine, operation, &soonest) : SASS_SCHEDULE_FIXED;
+            const unsigned int schedule = (operation != EMBED_NULL)
+                                              ? sass_operation_schedule(&s_machine, operation, &soonest)
+                                              : SASS_SCHEDULE_FIXED;
             cubin_run_bits_set(&low, &high, SASS_WRITE_BARRIER_FIRST, SASS_WRITE_BARRIER_FIRST + 2u,
                                (schedule == SASS_SCHEDULE_LATE) ? 0ULL : SASS_BARRIER_NONE);
             cubin_run_bits_set(&low, &high, SASS_READ_BARRIER_FIRST, SASS_READ_BARRIER_FIRST + 2u,
@@ -1148,19 +1155,20 @@ static const CubinRunCauseName s_cause_names[] = {{"ILLEGAL_INSTRUCTION", "instr
                                                   {"HARDWARE_STACK_ERROR", "exception"},
                                                   {"ASSERT", "exception"}};
 
-// the cause the driver's error `name` reads as, NULL where it reads none
+// the cause the driver's error `name` reads as, EMBED_NULL where it reads none
 static const char *cubin_run_cause_named(const char *name)
 {
-    for (embed_word at = 0u; (name != NULL) && (at < (sizeof(s_cause_names) / sizeof(s_cause_names[0]))); at += 1u)
+    for (embed_word at = 0u;
+         (name != EMBED_NULL) && (at < (EMBED_SIZEOF(s_cause_names) / EMBED_SIZEOF(s_cause_names[0]))); at += 1u)
     {
         if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = s_cause_names[at].part, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .ci = EMBED_FALSE) != NULL)
+                       .ci = EMBED_FALSE) != EMBED_NULL)
         {
             return s_cause_names[at].cause;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The cause that the Xid critical errors that the part stamped read as. First comes the own text of the driver for
@@ -1170,19 +1178,20 @@ static const char *cubin_run_cause_named(const char *name)
 // Then comes its number. A fault of the memory map of the part (31) reads as an address. A channel that stopped (8),
 // or a context switch past its time (109), reads as a launch that did not return. An exception of the graphics engine
 // (13) or of its class (69) reads as an exception. The return is the first of those, in that order, that the errors
-// carry, or NULL where they carry none
+// carry, or EMBED_NULL where they carry none
 static const char *cubin_run_listener_cause(void)
 {
     static const char *const s_driver_messages[] = {"Out Of Range Register", "Illegal Instruction",
                                                     "Out Of Range Address", "MMU Fault"};
     static const char *const s_driver_causes[] = {"register", "instruction", "address", "address"};
-    for (embed_word message = 0u; message < (sizeof(s_driver_messages) / sizeof(s_driver_messages[0])); message += 1u)
+    for (embed_word message = 0u; message < (EMBED_SIZEOF(s_driver_messages) / EMBED_SIZEOF(s_driver_messages[0]));
+         message += 1u)
     {
         for (unsigned int place = 0u; (place < s_xid_count) && (place < CUBIN_RUN_XID_MAX); place += 1u)
         {
             if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_xid_text[place], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = s_driver_messages[message], .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                           .ci = EMBED_FALSE) != NULL)
+                           .ci = EMBED_FALSE) != EMBED_NULL)
             {
                 return s_driver_causes[message];
             }
@@ -1190,7 +1199,8 @@ static const char *cubin_run_listener_cause(void)
     }
     static const unsigned long long s_listener_events[] = {31ULL, 8ULL, 109ULL, 13ULL, 69ULL};
     static const char *const s_listener_causes[] = {"address", "time", "time", "exception", "exception"};
-    for (embed_word event = 0u; event < (sizeof(s_listener_events) / sizeof(s_listener_events[0])); event += 1u)
+    for (embed_word event = 0u; event < (EMBED_SIZEOF(s_listener_events) / EMBED_SIZEOF(s_listener_events[0]));
+         event += 1u)
     {
         for (unsigned int place = 0u; (place < s_xid_count) && (place < CUBIN_RUN_XID_MAX); place += 1u)
         {
@@ -1200,7 +1210,7 @@ static const char *cubin_run_listener_cause(void)
             }
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The probe instruction `low` `high` of a launch that faulted the part goes into the faulted table as a line. The line
@@ -1210,12 +1220,12 @@ static void cubin_run_faulted_stored(unsigned long long low, unsigned long long 
 {
     // two words of 16 digits, two spaces, the longest cause and the newline
     char added_bytes[64];
-    VerbaLinea added = mmgr_line_over(added_bytes, sizeof(added_bytes));
+    VerbaLinea added = mmgr_line_over(added_bytes, EMBED_SIZEOF(added_bytes));
     mmgr_line_hex(&added, low, 16u);
     mmgr_line_put(&added, " ");
     mmgr_line_hex(&added, high, 16u);
     mmgr_line_put(&added, " ");
-    mmgr_line_put(&added, (cause != NULL) ? cause : "-");
+    mmgr_line_put(&added, (cause != EMBED_NULL) ? cause : "-");
     mmgr_line_put(&added, "\n");
     if ((s_faulted_path[0] != '\0') && mmgr_line_ok(&added))
     {
@@ -1223,7 +1233,7 @@ static void cubin_run_faulted_stored(unsigned long long low, unsigned long long 
     }
     char line[48];
     {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
         mmgr_line_hex(&buffer_line, low, 16u);
         mmgr_line_put(&buffer_line, " ");
         mmgr_line_hex(&buffer_line, high, 16u);
@@ -1287,12 +1297,12 @@ static void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const c
                         : s_launch_timed_out ? "hung past its bound"
                                              : "was refused, the part left whole");
     mmgr_line_put(call, ": the driver's status ");
-    mmgr_line_put(call, (status_name != NULL) ? status_name : "with no name");
+    mmgr_line_put(call, (status_name != EMBED_NULL) ? status_name : "with no name");
     mmgr_line_put(call, " (");
     mmgr_line_decimal_signed(call, (long long)(status));
     mmgr_line_put(call, ")");
-    mmgr_line_put(call, (proctor_cause != NULL) ? "; cause " : "");
-    mmgr_line_put(call, (proctor_cause != NULL) ? proctor_cause : "");
+    mmgr_line_put(call, (proctor_cause != EMBED_NULL) ? "; cause " : "");
+    mmgr_line_put(call, (proctor_cause != EMBED_NULL) ? proctor_cause : "");
     mmgr_line_put(call, "\n");
     cubin_run_account_given(answers, call, panicked);
     const char *const listener_cause = cubin_run_listener_cause();
@@ -1321,8 +1331,8 @@ static void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const c
             }
         }
         mmgr_line_put(call, (s_xid_count > CUBIN_RUN_XID_MAX) ? " ..." : "");
-        mmgr_line_put(call, (listener_cause != NULL) ? "; cause " : "");
-        mmgr_line_put(call, (listener_cause != NULL) ? listener_cause : "");
+        mmgr_line_put(call, (listener_cause != EMBED_NULL) ? "; cause " : "");
+        mmgr_line_put(call, (listener_cause != EMBED_NULL) ? listener_cause : "");
         mmgr_line_put(call, "\n");
     }
     cubin_run_account_given(answers, call, panicked);
@@ -1420,7 +1430,7 @@ static int cubin_run_question(const char *kernel, unsigned long long pattern_siz
     const unsigned long long gate_began = cubin_run_host_now();
     cubin_run_safe_word(s_code, code_size, probe_place);
     CubinWrite written;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = EMBED_SIZEOF(written), .val = 0);
     written.pattern = s_pattern;
     written.pattern_size = pattern_size;
     written.kernel = kernel;
@@ -1432,7 +1442,7 @@ static int cubin_run_question(const char *kernel, unsigned long long pattern_siz
     const unsigned long long write_began = cubin_run_host_now();
     s_clocks.gate_word += write_began - gate_began;
     unsigned long long size = 0ULL;
-    if (!cubin_write(&written, s_container, sizeof(s_container), &size))
+    if (!cubin_write(&written, s_container, EMBED_SIZEOF(s_container), &size))
     {
         mmgr_line_put(answers, "skipped not written\n");
         return cubin_run_member_written(answers, answers_path, QRY_ORDINARY, 0);
@@ -1496,13 +1506,13 @@ static int cubin_run_question(const char *kernel, unsigned long long pattern_siz
     const CubinRunStatus status = cubin_run_launch(kernel, &shape, launches, &nanoseconds);
     if (status != 0)
     {
-        const char *name = NULL;
+        const char *name = EMBED_NULL;
         (void)platform_device_status_named(status, &name);
         char refused[160];
         {
-            VerbaLinea buffer_line = mmgr_line_over(refused, sizeof(refused));
+            VerbaLinea buffer_line = mmgr_line_over(refused, EMBED_SIZEOF(refused));
             mmgr_line_put(&buffer_line, "refused ");
-            mmgr_line_put(&buffer_line, (name != NULL) ? name : "CUDA_ERROR_LAUNCH_FAILED");
+            mmgr_line_put(&buffer_line, (name != EMBED_NULL) ? name : "CUDA_ERROR_LAUNCH_FAILED");
             mmgr_line_put(&buffer_line, s_launch_faulted ? " the part faulted" : "");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -1574,13 +1584,13 @@ static int cubin_run_question(const char *kernel, unsigned long long pattern_siz
 // time, and holds every addition after that. The return is 1, or 0 where either did not read
 static int cubin_run_verdict_load(const char *name)
 {
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
-    const unsigned char *faulted = NULL;
+    const unsigned char *faulted = EMBED_NULL;
     unsigned long long faulted_size = 0ULL;
     // the faulted table first: its first read can write it into the run, and the call reads the gated blob after that
     if (((s_faulted_path[0] != '\0') && !qry_member_file_blob(s_faulted_path, &faulted, &faulted_size)) ||
-        !qry_member_blob(name, &bytes, &size, NULL))
+        !qry_member_blob(name, &bytes, &size, EMBED_NULL))
     {
         return 0;
     }
@@ -1626,8 +1636,8 @@ typedef struct
 // The program subscribes to the log once, as the carrier opens. Each launch pulls from the subscription what the
 // driver wrote since. Only an error written past the last pull counts against the next launch
 static CubinRunTelemetry s_telemetry;
-static void *s_telemetry_device = NULL;
-static void *s_telemetry_set = NULL;
+static void *s_telemetry_device = EMBED_NULL;
+static void *s_telemetry_set = EMBED_NULL;
 
 // an Xid and the text that the driver wrote of it, recorded against the last launch. The call writes a `;` of the text
 // as `,`, because the account of the listener ends in clauses after one
@@ -1637,15 +1647,15 @@ static void cubin_run_xid_stored(unsigned long long xid, const char *text)
     {
         s_xid_data[s_xid_count] = xid;
         {
-            VerbaLinea buffer_line = mmgr_line_over(s_xid_text[s_xid_count], sizeof(s_xid_text[s_xid_count]));
+            VerbaLinea buffer_line = mmgr_line_over(s_xid_text[s_xid_count], EMBED_SIZEOF(s_xid_text[s_xid_count]));
             mmgr_line_put(&buffer_line, text);
             (void)mmgr_line_finish(&buffer_line);
         }
         char *const stored = s_xid_text[s_xid_count];
         for (const char *semicolon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = stored,
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';');
-             semicolon != NULL; semicolon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = semicolon,
-                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';'))
+             semicolon != EMBED_NULL; semicolon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = semicolon,
+                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';'))
         {
             // the search gives a place in the stored text, which the call writes at the same offset
             stored[semicolon - stored] = ',';
@@ -1659,11 +1669,12 @@ static unsigned long long cubin_run_event_number(const char *xml, const char *ta
 {
     const char *const opened = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = xml, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                           .other = tag, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const char *const closed = (opened != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opened,
-                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>')
-                                                : NULL;
-    return (closed != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = closed + 1, .end = NULL, .base = 10)
-                            : 0ULL;
+    const char *const closed = (opened != EMBED_NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opened,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>')
+                                                      : EMBED_NULL;
+    return (closed != EMBED_NULL)
+               ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = closed + 1, .end = EMBED_NULL, .base = 10)
+               : 0ULL;
 }
 
 // the text of the error of the driver in `xml`, into `text`, which has room for `room`. It is its second datum, as the
@@ -1673,19 +1684,21 @@ static void cubin_run_event_text(const char *xml, char *text, embed_word room)
     const char *datum = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = xml, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "<Data>", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     const char *const second =
-        (datum != NULL) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = datum + 6, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = "<Data>", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
-                        : NULL;
-    datum = (second != NULL) ? second : datum;
+        (datum != EMBED_NULL)
+            ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = datum + 6, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                         .other = "<Data>", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
+            : EMBED_NULL;
+    datum = (second != EMBED_NULL) ? second : datum;
     const char *const end =
-        (datum != NULL) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = datum, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = "</Data>", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
-                        : NULL;
+        (datum != EMBED_NULL)
+            ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = datum, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                         .other = "</Data>", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
+            : EMBED_NULL;
     // a datum is far below what an int counts
     {
         VerbaLinea buffer_line = mmgr_line_over(text, room);
-        mmgr_line_put_max(&buffer_line, (datum != NULL) ? datum + 6 : "",
-                          (embed_word)((end != NULL) ? (int)(end - datum - 6) : 0));
+        mmgr_line_put_max(&buffer_line, (datum != EMBED_NULL) ? datum + 6 : "",
+                          (embed_word)((end != EMBED_NULL) ? (int)(end - datum - 6) : 0));
         (void)mmgr_line_finish(&buffer_line);
     }
 }
@@ -1696,7 +1709,7 @@ static void cubin_run_event_heard(const char *xml, void *context)
 {
     (void)context;
     char text[CUBIN_RUN_XID_TEXT];
-    cubin_run_event_text(xml, text, sizeof(text));
+    cubin_run_event_text(xml, text, EMBED_SIZEOF(text));
     cubin_run_xid_stored(cubin_run_event_number(xml, "<EventID"), text);
 }
 
@@ -1710,7 +1723,7 @@ static int cubin_run_management_open(void)
 #else
     void *const library = platform_library_opened("libnvidia-ml.so.1");
 #endif
-    if (library == NULL)
+    if (library == EMBED_NULL)
     {
         return 0;
     }
@@ -1721,8 +1734,9 @@ static int cubin_run_management_open(void)
     *(void **)&s_telemetry.register_events = platform_library_symbol(library, "nvmlDeviceRegisterEvents");
     *(void **)&s_telemetry.set_wait = platform_library_symbol(library, "nvmlEventSetWait_v2");
     *(void **)&s_telemetry.set_free = platform_library_symbol(library, "nvmlEventSetFree");
-    if ((s_telemetry.init == NULL) || (s_telemetry.device_get == NULL) || (s_telemetry.set_create == NULL) ||
-        (s_telemetry.register_events == NULL) || (s_telemetry.set_wait == NULL))
+    if ((s_telemetry.init == EMBED_NULL) || (s_telemetry.device_get == EMBED_NULL) ||
+        (s_telemetry.set_create == EMBED_NULL) || (s_telemetry.register_events == EMBED_NULL) ||
+        (s_telemetry.set_wait == EMBED_NULL))
     {
         return 0;
     }
@@ -1766,7 +1780,7 @@ static void cubin_run_telemetry_drain(void)
     s_xid_count = 0u;
     while (s_telemetry_ready)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &event, .bytes = sizeof(event), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &event, .bytes = EMBED_SIZEOF(event), .val = 0);
         if (s_telemetry.set_wait(s_telemetry_set, &event, 0u) != 0)
         {
             break;
@@ -1774,7 +1788,7 @@ static void cubin_run_telemetry_drain(void)
     }
     if (s_events_ready)
     {
-        (void)driver_events_read(NULL, NULL);
+        (void)driver_events_read(EMBED_NULL, EMBED_NULL);
     }
 }
 
@@ -1789,7 +1803,7 @@ static int cubin_run_telemetry_faulted(CubinRunStatus status)
     CubinRunXidEvent event;
     while (s_telemetry_ready)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &event, .bytes = sizeof(event), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &event, .bytes = EMBED_SIZEOF(event), .val = 0);
         if (s_telemetry.set_wait(s_telemetry_set, &event, 0u) != 0)
         {
             break;
@@ -1802,7 +1816,7 @@ static int cubin_run_telemetry_faulted(CubinRunStatus status)
     const unsigned int stamped = s_xid_count;
     for (unsigned int waited = 0u; s_events_ready; waited += 25u)
     {
-        (void)driver_events_read(cubin_run_event_heard, NULL);
+        (void)driver_events_read(cubin_run_event_heard, EMBED_NULL);
         if ((s_xid_count != stamped) || (status == 0) || (waited >= CUBIN_RUN_EVENTS_WAIT_MILLISECONDS))
         {
             break;
@@ -1829,24 +1843,24 @@ static void cubin_run_host_yield(void)
 
 // the memory of the part that a launch takes, allotted once and kept at the largest size that a question of the
 // process needs. It holds the cases, a word for each thread, and the room where each thread writes its answer
-static void *s_in = NULL;
+static void *s_in = EMBED_NULL;
 
 static embed_word s_in_room = 0u;
 
-static void *s_out = NULL;
+static void *s_out = EMBED_NULL;
 
 static embed_word s_out_room = 0u;
 
 // the shared region of a question that names one, which every thread of its launch can reach. The carrier takes it and
 // keeps it as it does the cases, and fills it with CUBIN_RUN_FILL before each answered launch
-static void *s_shared = NULL;
+static void *s_shared = EMBED_NULL;
 
 static embed_word s_shared_room = 0u;
 
 static unsigned long long cubin_run_cases_address(void)
 {
-    // the device pointer is the address that the kernel reads as its first parameter, and a uintptr_t holds it
-    return (unsigned long long)(uintptr_t)s_in;
+    // the device pointer is the address that the kernel reads as its first parameter, and an embed_address holds it
+    return (unsigned long long)(embed_address)s_in;
 }
 
 // The memory of the part at `*address`, `*room` bytes of it, grown to `needed`. The call gives it back and takes it
@@ -1860,7 +1874,7 @@ static CubinRunStatus cubin_run_room(void **address, embed_word *room, embed_wor
         return 0;
     }
     platform_device_given(*address, platform_place_g_program_owner);
-    *address = NULL;
+    *address = EMBED_NULL;
     *room = 0u;
     const int taken = platform_device_room_taken(needed, platform_place_g_program_owner, 0, address);
     *room = taken ? needed : 0u;
@@ -2008,17 +2022,17 @@ static void cubin_run_answers_read(const unsigned int *written, unsigned int cou
 static CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
                                        unsigned long long *nanoseconds)
 {
-    void *module = NULL;
-    void *function = NULL;
+    void *module = EMBED_NULL;
+    void *function = EMBED_NULL;
     unsigned int count = shape->threads * shape->blocks;
-    const embed_word in_bytes = (embed_word)count * sizeof(s_cases[0]);
-    const embed_word out_bytes = (embed_word)count * CUBIN_RUN_OUT_ROOM * sizeof(unsigned int);
+    const embed_word in_bytes = (embed_word)count * EMBED_SIZEOF(s_cases[0]);
+    const embed_word out_bytes = (embed_word)count * CUBIN_RUN_OUT_ROOM * EMBED_SIZEOF(unsigned int);
     // the cases given and the words written end with this call: cells of the temporary tier
     unsigned int (*const given)[CUBIN_RUN_IN_WORDS] =
         platform_cell_taken(in_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const written =
         platform_cell_taken(out_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((given == NULL) || (written == NULL))
+    if ((given == EMBED_NULL) || (written == EMBED_NULL))
     {
         platform_cell_released(given, platform_place_g_program_owner);
         platform_cell_released(written, platform_place_g_program_owner);
@@ -2027,7 +2041,7 @@ static CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *
     for (unsigned int thread = 0u; thread < count; thread += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = given[thread], .src = s_cases[thread % s_case_count],
-                   .bytes = sizeof(s_cases[0]));
+                   .bytes = EMBED_SIZEOF(s_cases[0]));
     }
     const unsigned long long load_began = cubin_run_host_now();
     // the platform reaches the driver and the primary context of the part once for the process
@@ -2061,7 +2075,7 @@ static CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *
     status = ((status == 0) && (shared_bytes != 0u) && !platform_device_filled(s_shared, CUBIN_RUN_FILL, shared_bytes))
                  ? CUBIN_RUN_STATUS_UNKNOWN
                  : status;
-    void *shared = (shared_bytes != 0u) ? s_shared : NULL;
+    void *shared = (shared_bytes != 0u) ? s_shared : EMBED_NULL;
     s_clocks.memory += cubin_run_host_now() - memory_began;
     void *arguments[] = {&s_in, &s_out, &count, &shared};
     unsigned long long answered_latency = 0ULL;
@@ -2139,11 +2153,11 @@ static void cubin_run_code_out(const char *answers_path, const unsigned char *co
     char path[CUBIN_RUN_LINE];
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = answers_path,
                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const int stem = (dot != NULL) ? (int)(dot - answers_path)
-                                   : (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = answers_path,
-                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const int stem = (dot != EMBED_NULL) ? (int)(dot - answers_path)
+                                         : (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = answers_path,
+                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR);
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put_max(&buffer_line, answers_path, (embed_word)(stem));
         mmgr_line_put(&buffer_line, ".code");
         (void)mmgr_line_finish(&buffer_line);
@@ -2200,12 +2214,12 @@ static void cubin_run_dry_written(unsigned long long code_size, unsigned int reg
     static int s_base_read = 0;
     if (!s_base_read)
     {
-        s_base_size = cubin_run_input(base_path, s_base, sizeof(s_base));
+        s_base_size = cubin_run_input(base_path, s_base, EMBED_SIZEOF(s_base));
         s_base_read = 1;
     }
     // the question that makes the base writes every place, and each later question differs from it
     const unsigned long long base_size = s_base_size;
-    if ((s_base_size == 0ULL) && (code_size != 0ULL) && (code_size <= sizeof(s_base)))
+    if ((s_base_size == 0ULL) && (code_size != 0ULL) && (code_size <= EMBED_SIZEOF(s_base)))
     {
         qry_member_append(base_path, s_code, code_size, QRY_ORDINARY);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_base, .src = s_code, .bytes = (embed_word)code_size);
@@ -2225,9 +2239,9 @@ static void cubin_run_dry_written(unsigned long long code_size, unsigned int reg
         const unsigned long long high =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_code[place + 8u], .width = MMGR_ENDIAN_64);
         char text[256];
-        if (!sass_encoding_read(&s_machine, low, high, place, text, sizeof(text)))
+        if (!sass_encoding_read(&s_machine, low, high, place, text, EMBED_SIZEOF(text)))
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "no form");
             (void)mmgr_line_finish(&buffer_line);
         }

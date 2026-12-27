@@ -163,18 +163,18 @@ void document_branch_folds_each(const DocumentBranchCtx *args)
         unsigned int word_4 = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = lines->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * sizeof(word_4),
+            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * EMBED_SIZEOF(word_4),
             .dst = &word_4,
-            .bytes = sizeof(word_4)});
+            .bytes = EMBED_SIZEOF(word_4)});
 
         opening += word_4 & CLI_DOC_REGION_COUNT;
     }
-    const unsigned long long widest_bytes = (unsigned long long)saved * sizeof(unsigned int);
+    const unsigned long long widest_bytes = (unsigned long long)saved * EMBED_SIZEOF(unsigned int);
     unsigned int *const widest =
-        (saved != 0u)
-            ? g_platform_guard->temporary_buf_alloc(widest_bytes + (opening * sizeof(unsigned int)), g_editor_owner)
-            : NULL;
-    if (widest == NULL)
+        (saved != 0u) ? g_platform_guard->temporary_buf_alloc(widest_bytes + (opening * EMBED_SIZEOF(unsigned int)),
+                                                              g_editor_owner)
+                      : EMBED_NULL;
+    if (widest == EMBED_NULL)
     {
         return;
     }
@@ -187,9 +187,9 @@ void document_branch_folds_each(const DocumentBranchCtx *args)
         unsigned int regions = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = lines->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * sizeof(regions),
+            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * EMBED_SIZEOF(regions),
             .dst = &regions,
-            .bytes = sizeof(regions)});
+            .bytes = EMBED_SIZEOF(regions)});
         const unsigned int closes = (regions >> CLI_DOC_REGION_CLOSES_AT) & CLI_DOC_REGION_COUNT;
         unsigned int close = 0u;
         while ((close < closes) && (open != 0u))
@@ -545,7 +545,7 @@ void document_branch_find(const CliLeavesEachCfg *args)
     const unsigned int regions =
         EMBED_CALL(branch_regions_get, DocumentBranchCtx, .finding = finding, .leaves = leaves);
     char scoped[CLI_DOC_STATE];
-    VerbaLinea scope = {scoped, sizeof(scoped), 0ULL};
+    VerbaLinea scope = {scoped, EMBED_SIZEOF(scoped), 0ULL};
     const unsigned int scope_size =
         EMBED_CALL(branch_scope_find, DocumentBranchCtx, .finding_out = finding, .out = &scope);
     const unsigned int scope_bytes =
@@ -568,8 +568,8 @@ void document_branch_find(const CliLeavesEachCfg *args)
     record[3] = scope_size;
     record[4] = leaves->end;
     unsigned int *const cols = record + CLI_DOC_FOUND_HEAD;
-    memor.cpy(&(MemoriaCfg){.dst = cols, .src = named.col, .bytes = named.runs * sizeof(*cols)});
-    memor.cpy(&(MemoriaCfg){.dst = cols + named.runs, .src = named.name, .bytes = named.runs * sizeof(*cols)});
+    memor.cpy(&(MemoriaCfg){.dst = cols, .src = named.col, .bytes = named.runs * EMBED_SIZEOF(*cols)});
+    memor.cpy(&(MemoriaCfg){.dst = cols + named.runs, .src = named.name, .bytes = named.runs * EMBED_SIZEOF(*cols)});
     char *const text = (char *)(cols + (2u * named.runs));
     memor.cpy(&(MemoriaCfg){.dst = text, .src = leaves->ended, .bytes = ended});
     memor.cpy(&(MemoriaCfg){.dst = text + (4ULL * ended_words), .src = scoped, .bytes = scope_bytes});
@@ -620,9 +620,9 @@ unsigned int document_branch_found_append(const DocumentBranchCtx *args)
         unsigned int begun_word = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = lines->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_BEGUN * lines->lines) + line) * sizeof(begun_word),
+            .offset = (((unsigned long long)CLI_DOC_WORD_BEGUN * lines->lines) + line) * EMBED_SIZEOF(begun_word),
             .dst = &begun_word,
-            .bytes = sizeof(begun_word)});
+            .bytes = EMBED_SIZEOF(begun_word)});
         if (args->stopping && (begun_word == *entering))
         {
             *stopped = 1;
@@ -638,9 +638,9 @@ unsigned int document_branch_found_append(const DocumentBranchCtx *args)
             const unsigned int stored_value = *entering;
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = lines->words,
-                .offset = (((unsigned long long)CLI_DOC_WORD_BEGUN * lines->lines) + line) * sizeof(stored_value),
+                .offset = (((unsigned long long)CLI_DOC_WORD_BEGUN * lines->lines) + line) * EMBED_SIZEOF(stored_value),
                 .src = &stored_value,
-                .bytes = sizeof(stored_value)});
+                .bytes = EMBED_SIZEOF(stored_value)});
         }
         const unsigned int ends = EMBED_CALL(document_branch_state_ended, DocumentBranchCtx, .one = args->one,
                                              .record = record, .text = ended, .read = &scoped);
@@ -648,26 +648,28 @@ unsigned int document_branch_found_append(const DocumentBranchCtx *args)
             const unsigned int stored_value = ends;
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = lines->words,
-                .offset = (((unsigned long long)CLI_DOC_WORD_ENDED * lines->lines) + line) * sizeof(stored_value),
+                .offset = (((unsigned long long)CLI_DOC_WORD_ENDED * lines->lines) + line) * EMBED_SIZEOF(stored_value),
                 .src = &stored_value,
-                .bytes = sizeof(stored_value)});
+                .bytes = EMBED_SIZEOF(stored_value)});
         }
         unsigned int regions_word = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = lines->words,
-            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * sizeof(regions_word),
+            .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * EMBED_SIZEOF(regions_word),
             .dst = &regions_word,
-            .bytes = sizeof(regions_word)});
+            .bytes = EMBED_SIZEOF(regions_word)});
         args->one->regions_moved = args->one->regions_moved || (regions_word != record[1]);
         {
             const unsigned int stored_value = record[1];
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = lines->words,
-                .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) * sizeof(stored_value),
-                .src = &stored_value,
-                .bytes = sizeof(stored_value)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = lines->words,
+                                    .offset = (((unsigned long long)CLI_DOC_WORD_REGIONS * lines->lines) + line) *
+                                              EMBED_SIZEOF(stored_value),
+                                    .src = &stored_value,
+                                    .bytes = EMBED_SIZEOF(stored_value)});
         }
-        const CliLeaves saved = {NULL, runs, found_col, found_col + runs, NULL, NULL, NULL, record[4]};
+        const CliLeaves saved = {EMBED_NULL, runs,       found_col,  found_col + runs,
+                                 EMBED_NULL, EMBED_NULL, EMBED_NULL, record[4]};
         const int transferred = (line >= hand_from) && (line < hand_to);
         const int cached = (line >= args->one->cached_from) && (line < args->one->cached_to);
         if (!args->one->paged || cached || transferred)
@@ -678,11 +680,12 @@ unsigned int document_branch_found_append(const DocumentBranchCtx *args)
         {
             {
                 const unsigned int stored_value = DOC_NO_RUNS;
-                (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                    .cell = lines->words,
-                    .offset = (((unsigned long long)CLI_DOC_WORD_RUNS * lines->lines) + line) * sizeof(stored_value),
-                    .src = &stored_value,
-                    .bytes = sizeof(stored_value)});
+                (void)g_platform_guard->movable_buf_write(
+                    &(CarcerMovableCfg){.cell = lines->words,
+                                        .offset = (((unsigned long long)CLI_DOC_WORD_RUNS * lines->lines) + line) *
+                                                  EMBED_SIZEOF(stored_value),
+                                        .src = &stored_value,
+                                        .bytes = EMBED_SIZEOF(stored_value)});
             }
         }
         if (transferred)

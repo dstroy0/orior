@@ -34,7 +34,7 @@ unsigned int yaml_whole_read(StatementWord word, embed_i64 *value)
     decimal[count - zeros] = '\0';
     // 19 digits are below 2 to the power 64
     const unsigned long long size = (unsigned long long)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = decimal);
-    if (size > ((unsigned long long)INT64_MAX + sign))
+    if (size > ((unsigned long long)0x7fffffffffffffffLL + sign))
     {
         return REDDO2D_NUMBER;
     }
@@ -65,8 +65,8 @@ static double yaml_bits_read(const char *text, unsigned int digits)
     const embed_u32 narrow = (embed_u32)wide;
     float single = 0.0f;
     double whole = 0.0;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &single, .src = &narrow, .bytes = sizeof(single));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &whole, .src = &wide, .bytes = sizeof(whole));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &single, .src = &narrow, .bytes = EMBED_SIZEOF(single));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &whole, .src = &wide, .bytes = EMBED_SIZEOF(whole));
     return (digits == 8u) ? (double)single : whole;
 }
 
@@ -93,7 +93,7 @@ unsigned int unity_yaml_number(const UnityYamlCfg *args)
         char decimal[YAML_NUMBER_BYTES];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decimal, .src = word.text, .bytes = word.length);
         decimal[word.length] = '\0';
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         value = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = decimal, .end = &end);
         read = (end == (decimal + word.length));
     }
@@ -160,8 +160,8 @@ static unsigned int yaml_escape_put(VerbaLinea *line, StatementWord word, unsign
     if (digits == 0u)
     {
         const char *const escape = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_escapes,
-                                              .cap = sizeof(s_escapes) - 1u, .byte = (uint8_t)byte);
-        if (escape == NULL)
+                                              .cap = EMBED_SIZEOF(s_escapes) - 1u, .byte = (embed_u8)byte);
+        if (escape == EMBED_NULL)
         {
             return REDDO2D_MARKUP;
         }

@@ -40,8 +40,9 @@ static void r2d_text_baked(const EachTextLengthCfg *args)
     const R2dBake *const bake = (const R2dBake *)args->context;
     const R2d *const r2d = r2d_state();
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
-               .size = args->length, .skeleton_read = (bake->copy.cell != NULL) ? &bake->copy.skeleton : NULL,
-               .run = bake->run, .stopped = r2d_bake_stopped, .put = r2d_bake_put,
+               .size = args->length,
+               .skeleton_read = (bake->copy.cell != EMBED_NULL) ? &bake->copy.skeleton : EMBED_NULL, .run = bake->run,
+               .stopped = r2d_bake_stopped, .put = r2d_bake_put,
                // the word holds a REDDO2D_MISSING_* under R2D_LOOK_CULLED, and each fits an unsigned int
                .missing = (unsigned int)(bake->looks & (R2D_LOOK_CULLED - 1u)),
                .culled = ((bake->looks & R2D_LOOK_CULLED) != 0u) ? 1u : 0u);
@@ -51,7 +52,7 @@ static void r2d_bake_ran(void *context)
 {
     // Explicit cast reads the context as the bake that the job gave
     const R2dBake *const bake = (const R2dBake *)context;
-    if (bake->copy.cell != NULL)
+    if (bake->copy.cell != EMBED_NULL)
     {
         EMBED_CALL(r2d_text_baked, EachTextLengthCfg, .context = context, .text = (const char *)bake->copy.cell,
                    .length = bake->copy.bytes);
@@ -80,7 +81,7 @@ static EmbedTicketRingSlot s_bake_jobs[1u << R2D_JOBS_SHIFT];
 static JobWorkers s_bake_workers = JOB_WORKERS_INIT(r2d_job_ran, s_bake_jobs, R2D_JOBS_SHIFT);
 static R2dBake s_bake;
 static RingJob s_bake_work = {r2d_bake_ran, &s_bake};
-static RingJob s_bake_wakes = {r2d_bake_woken, NULL};
+static RingJob s_bake_wakes = {r2d_bake_woken, EMBED_NULL};
 // the tickets of the last bake and of its wake, and whether the window pushed one
 static embed_u32 s_bake_tickets[2];
 static int s_bake_pushed;

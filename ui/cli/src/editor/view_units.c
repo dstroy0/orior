@@ -33,16 +33,16 @@ EMBED_INLINE int view_unit_capital(const ViewCtx *args);
 EMBED_INLINE unsigned int view_unit_case_paired(const ViewCtx *args);
 
 // A view's lists live in movable cells, which the mover sorts down. A read copies a record by value, and a write puts
-// it back. `count` records of `size` bytes copied from `cell` into a temporary cell, NULL where there are none or no
-// cell is there. The caller gives the copy back
+// it back. `count` records of `size` bytes copied from `cell` into a temporary cell, EMBED_NULL where there are none or
+// no cell is there. The caller gives the copy back
 void *view_cell_copy(const ViewCtx *args)
 {
-    if ((args->entry == NULL) || (args->count == 0ULL))
+    if ((args->entry == EMBED_NULL) || (args->count == 0ULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     void *const copy = g_platform_guard->temporary_buf_alloc(args->count * args->size, g_views_owner);
-    if (copy != NULL)
+    if (copy != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->entry, .dst = copy, .bytes = args->count * args->size});
@@ -50,20 +50,22 @@ void *view_cell_copy(const ViewCtx *args)
     return copy;
 }
 
-// The units of the line read last copied into a temporary cell with a zero unit after them, NULL where no cell is
+// The units of the line read last copied into a temporary cell with a zero unit after them, EMBED_NULL where no cell is
 // there. The caller gives the copy back
 unsigned short *view_units_copy(const ViewCtx *args)
 {
-    unsigned short *const copy =
-        g_platform_guard->temporary_buf_alloc((args->view_read->line_length + 1ULL) * sizeof(*copy), g_views_owner);
-    if (copy == NULL)
+    unsigned short *const copy = g_platform_guard->temporary_buf_alloc(
+        (args->view_read->line_length + 1ULL) * EMBED_SIZEOF(*copy), g_views_owner);
+    if (copy == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (args->view_read->line_length != 0ULL)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->view_read->line_units, .dst = copy, .bytes = args->view_read->line_length * sizeof(*copy)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = args->view_read->line_units,
+                                .dst = copy,
+                                .bytes = args->view_read->line_length * EMBED_SIZEOF(*copy)});
     }
     copy[args->view_read->line_length] = 0u;
     return copy;
@@ -78,9 +80,9 @@ unsigned int view_character_get(const ViewCtx *args)
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = node, .length_pointer = &length);
     unsigned long long consumed = 0ULL;
-    return ((text != NULL) && (length != 0ULL)) ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
-                                                             .size = length, .at = 0ULL, .length = &consumed)
-                                                : 0u;
+    return ((text != EMBED_NULL) && (length != 0ULL)) ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
+                                                                   .size = length, .at = 0ULL, .length = &consumed)
+                                                      : 0u;
 }
 
 // 1 where the units from `from_u64` to before `to_u64` of `units_read` are spaces and tabs alone. They go into a
@@ -95,7 +97,7 @@ int view_units_blank(const ViewCtx *args)
     // a unit is three bytes of UTF-8 at max
     const unsigned long long bytes = (3ULL * count) + 1ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_views_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -108,23 +110,23 @@ int view_units_blank(const ViewCtx *args)
 }
 
 // The units of the line `line` into a temporary cell, and their count into `capacity_pointer`. A paged text reads
-// the line through the pages. The caller gives the cell back. The call gives NULL where no cell is there
+// the line through the pages. The caller gives the cell back. The call gives EMBED_NULL where no cell is there
 unsigned short *view_units_alloc(const ViewCtx *args)
 {
     const CliView *const view = args->view_read;
     *args->capacity_pointer = 0ULL;
     if (view->paged)
     {
-        const char *text = NULL;
+        const char *text = EMBED_NULL;
         unsigned long long count = 0ULL;
         char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = view->key, .from = args->line,
                                       .to = args->line + 1ULL, .line = &text, .count = &count, .owner = g_views_owner);
-        unsigned short *units = NULL;
-        if ((cell != NULL) && (count != 0ULL))
+        unsigned short *units = EMBED_NULL;
+        if ((cell != EMBED_NULL) && (count != 0ULL))
         {
             const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
-            units = g_platform_guard->temporary_buf_alloc((size + 1ULL) * sizeof(*units), g_views_owner);
-            if (units != NULL)
+            units = g_platform_guard->temporary_buf_alloc((size + 1ULL) * EMBED_SIZEOF(*units), g_views_owner);
+            if (units != EMBED_NULL)
             {
                 *args->capacity_pointer = EMBED_CALL(view_units_get, ViewCtx, .text = text, .size = size,
                                                      .units = units, .capacity = size + 1ULL);
@@ -136,13 +138,13 @@ unsigned short *view_units_alloc(const ViewCtx *args)
     // the line's count first, then its units, each read as a job of the store
     unsigned long long length = 0ULL;
     if (EMBED_CALL(document_line_units, DocumentLineUnitsCfg, .key = view->key, .line = args->line, .count = &length,
-                   .dst = NULL, .capacity = 0ULL, .from = 0ULL) == 0ULL)
+                   .dst = EMBED_NULL, .capacity = 0ULL, .from = 0ULL) == 0ULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned short *const units =
-        g_platform_guard->temporary_buf_alloc((length + 1ULL) * sizeof(*units), g_views_owner);
-    if (units != NULL)
+        g_platform_guard->temporary_buf_alloc((length + 1ULL) * EMBED_SIZEOF(*units), g_views_owner);
+    if (units != EMBED_NULL)
     {
         unsigned long long count = 0ULL;
         (void)EMBED_CALL(document_line_units, DocumentLineUnitsCfg, .key = view->key, .line = args->line,

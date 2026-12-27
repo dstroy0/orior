@@ -125,24 +125,24 @@ static int record_line_split(StatementLine line, const char *begin, unsigned int
     return 1;
 }
 
-// The files of the record in the `length` bytes at `text`, their count into `count`. They go into `files`, and NULL
-// counts them alone. 1, or 0 for a text that is no record
+// The files of the record in the `length` bytes at `text`, their count into `count`. They go into `files`, and
+// EMBED_NULL counts them alone. 1, or 0 for a text that is no record
 static int record_files_read(const char *text, unsigned int length, Reddo2dImportFile *files, unsigned int *count)
 {
     *count = 0u;
     unsigned char digest[BLAKE3_BYTES];
     StatementWord word = {0};
     StatementLine line = statement_line(text, length, 0u);
-    int whole = record_line_split(line, s_head, (unsigned int)sizeof(s_head) - 1u, &word, digest);
+    int whole = record_line_split(line, s_head, (unsigned int)EMBED_SIZEOF(s_head) - 1u, &word, digest);
     while (whole && (line.next < length))
     {
         line = statement_line(text, length, line.next);
-        whole = record_line_split(line, s_file, (unsigned int)sizeof(s_file) - 1u, &word, digest) &&
+        whole = record_line_split(line, s_file, (unsigned int)EMBED_SIZEOF(s_file) - 1u, &word, digest) &&
                 (word.length < REDDO2D_ART_PATH);
-        if (whole && (files != NULL))
+        if (whole && (files != EMBED_NULL))
         {
             Reddo2dImportFile *const file = &files[*count];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0u, .bytes = sizeof(*file));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0u, .bytes = EMBED_SIZEOF(*file));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = file->path, .src = word.text, .bytes = word.length);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = file->digest, .src = digest, .bytes = BLAKE3_BYTES);
         }
@@ -161,16 +161,16 @@ static int record_file_order(const void *left, const void *right)
     return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->path, .other = other->path, .bytes = REDDO2D_ART_PATH);
 }
 
-// the file `path` of the last record, or NULL where it has none
+// the file `path` of the last record, or EMBED_NULL where it has none
 static Reddo2dImportFile *record_file_found(const Reddo2dImportRecord *record, const char *path)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     if (length >= REDDO2D_ART_PATH)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     Reddo2dImportFile key;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0u, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0u, .bytes = EMBED_SIZEOF(key));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.path, .src = path, .bytes = length);
     unsigned int low = 0u;
     unsigned int high = record->count;
@@ -185,7 +185,7 @@ static Reddo2dImportFile *record_file_found(const Reddo2dImportRecord *record, c
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The last record in the file `path` read into `record`. No file, and a file that is no record, give no files. The
@@ -200,7 +200,7 @@ static unsigned int record_last_read(Reddo2dImportRecord *record, const char *pa
     // the record is below REDDO2D_FILE_BYTES, and its bytes fit a size
     char *const text = (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner);
     record->text_cell = text;
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -214,19 +214,19 @@ static unsigned int record_last_read(Reddo2dImportRecord *record, const char *pa
     const unsigned int length = (unsigned int)size;
     unsigned int count = 0u;
     if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = length) != length) ||
-        !record_files_read(text, length, NULL, &count) || (count == 0u))
+        !record_files_read(text, length, EMBED_NULL, &count) || (count == 0u))
     {
         return REDDO2D_READ;
     }
-    record->cell = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dImportFile), owner);
-    if (record->cell == NULL)
+    record->cell = g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(Reddo2dImportFile), owner);
+    if (record->cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     record->files = (Reddo2dImportFile *)record->cell;
     (void)record_files_read(text, length, record->files, &count);
     const unsigned int twice =
-        statement_sorted(record->files, count, sizeof(Reddo2dImportFile), record_file_order, owner);
+        statement_sorted(record->files, count, EMBED_SIZEOF(Reddo2dImportFile), record_file_order, owner);
     // a record with one path twice is no record
     record->count = (twice == 0u) ? count : 0u;
     return (twice == REDDO2D_NONE) ? REDDO2D_NO_CELL : REDDO2D_READ;
@@ -235,10 +235,10 @@ static unsigned int record_last_read(Reddo2dImportRecord *record, const char *pa
 unsigned int reddo2d_import_record_begun(const Reddo2dImportRecordCfg *args)
 {
     Reddo2dImportRecord *const record = args->record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = sizeof(*record));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = EMBED_SIZEOF(*record));
     platform_text_begun(&record->text, REDDO2D_FILE_BYTES, args->text_place, PLATFORM_TIER_MOVABLE);
-    VerbaLinea folder = mmgr_line_over(record->folder, sizeof(record->folder));
-    VerbaLinea name = mmgr_line_over(record->name, sizeof(record->name));
+    VerbaLinea folder = mmgr_line_over(record->folder, EMBED_SIZEOF(record->folder));
+    VerbaLinea name = mmgr_line_over(record->name, EMBED_SIZEOF(record->name));
     mmgr_line_put(&folder, args->folder);
     mmgr_line_put(&name, args->name);
     (void)mmgr_line_finish(&folder);
@@ -271,7 +271,7 @@ unsigned int reddo2d_import_record_begun(const Reddo2dImportRecordCfg *args)
 static unsigned int record_file_digest(const char *path, unsigned char *digest, const CellOwner *owner)
 {
     unsigned char *const piece = (unsigned char *)g_platform_guard->temporary_buf_alloc(RECORD_PIECE, owner);
-    if (piece == NULL)
+    if (piece == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -306,8 +306,8 @@ static int record_digest_same(const unsigned char *one, const unsigned char *oth
 }
 
 // The state of the file of `args` on the disk into `state`. `file` is its line in the last record, and `fresh` is the
-// digest of its new bytes. Each can be NULL. The answer is REDDO2D_READ, or a refusal of the path or of the read of the
-// file
+// digest of its new bytes. Each can be EMBED_NULL. The answer is REDDO2D_READ, or a refusal of the path or of the read
+// of the file
 static unsigned int record_state(const Reddo2dImportRecordCfg *args, const Reddo2dImportFile *file,
                                  const unsigned char *fresh, unsigned int *state)
 {
@@ -326,9 +326,9 @@ static unsigned int record_state(const Reddo2dImportRecordCfg *args, const Reddo
     answer = record_file_digest(path, digest, args->owner);
     if (answer == REDDO2D_READ)
     {
-        *state = ((fresh != NULL) && record_digest_same(digest, fresh))         ? RECORD_SAME
-                 : ((file != NULL) && record_digest_same(digest, file->digest)) ? RECORD_FREE
-                                                                                : RECORD_CHANGED;
+        *state = ((fresh != EMBED_NULL) && record_digest_same(digest, fresh))         ? RECORD_SAME
+                 : ((file != EMBED_NULL) && record_digest_same(digest, file->digest)) ? RECORD_FREE
+                                                                                      : RECORD_CHANGED;
     }
     return answer;
 }
@@ -336,19 +336,19 @@ static unsigned int record_state(const Reddo2dImportRecordCfg *args, const Reddo
 unsigned int reddo2d_import_record_changed(const Reddo2dImportRecordCfg *args)
 {
     unsigned char fresh[BLAKE3_BYTES];
-    if (args->bytes != NULL)
+    if (args->bytes != EMBED_NULL)
     {
         blake3(args->bytes, args->size, fresh);
     }
     unsigned int state = RECORD_FREE;
-    const unsigned int answer =
-        record_state(args, record_file_found(args->record, args->path), (args->bytes != NULL) ? fresh : NULL, &state);
+    const unsigned int answer = record_state(args, record_file_found(args->record, args->path),
+                                             (args->bytes != EMBED_NULL) ? fresh : EMBED_NULL, &state);
     return ((answer != REDDO2D_READ) || (state == RECORD_CHANGED)) ? 1u : 0u;
 }
 
 unsigned int reddo2d_import_record_lined(const Reddo2dImportRecordCfg *args)
 {
-    return (record_file_found(args->record, args->path) != NULL) ? 1u : 0u;
+    return (record_file_found(args->record, args->path) != EMBED_NULL) ? 1u : 0u;
 }
 
 // The path `path` with `.new` before the end of its name into `out` of REDDO2D_ART_PATH bytes. The end of a name begins
@@ -360,7 +360,7 @@ static int record_new_named(char *out, const char *path)
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name,
                                        .cap = length - (embed_word)(name - path), .byte = '.');
     // the dot and the name lie inside the path
-    const embed_word stem = ((dot != NULL) && (dot != name)) ? (embed_word)(dot - path) : length;
+    const embed_word stem = ((dot != EMBED_NULL) && (dot != name)) ? (embed_word)(dot - path) : length;
     VerbaLinea line = mmgr_line_over(out, REDDO2D_ART_PATH);
     mmgr_line_put_n(&line, path, stem);
     mmgr_line_put(&line, ".new");
@@ -410,7 +410,7 @@ unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args)
     blake3(args->bytes, args->size, digest);
     unsigned int state = RECORD_FREE;
     unsigned int answer =
-        (args->against != NULL) ? record_path_read(args->path) : record_state(args, file, digest, &state);
+        (args->against != EMBED_NULL) ? record_path_read(args->path) : record_state(args, file, digest, &state);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -422,7 +422,7 @@ unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args)
     // the path is below REDDO2D_ART_PATH bytes, as the read of the path tests
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->path_out, .src = args->path,
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_ART_PATH) + 1u);
-    if (args->against != NULL)
+    if (args->against != EMBED_NULL)
     {
         return record_beside(args);
     }
@@ -430,7 +430,7 @@ unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args)
     if (answer == REDDO2D_READ)
     {
         record_file_put(record, args->path, digest);
-        if (file != NULL)
+        if (file != EMBED_NULL)
         {
             file->put = 1u;
         }
@@ -453,7 +453,7 @@ void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args)
         own.path = file->path;
         unsigned int state = RECORD_CHANGED;
         char path[REDDO2D_ART_PATH];
-        if ((record_state(&own, file, NULL, &state) == REDDO2D_READ) && (state == RECORD_FREE) &&
+        if ((record_state(&own, file, EMBED_NULL, &state) == REDDO2D_READ) && (state == RECORD_FREE) &&
             record_joined(path, record->folder, file->path, ""))
         {
             // the line goes out, also where the disk has no such file
@@ -467,7 +467,7 @@ unsigned int reddo2d_import_record_ended(const Reddo2dImportRecordCfg *args)
 {
     Reddo2dImportRecord *const record = args->record;
     unsigned int answer = REDDO2D_READ;
-    if (args->path != NULL)
+    if (args->path != EMBED_NULL)
     {
         for (unsigned int at = 0u; at < record->count; at += 1u)
         {
@@ -477,24 +477,24 @@ unsigned int reddo2d_import_record_ended(const Reddo2dImportRecordCfg *args)
             }
         }
         // a line that filled holds a part of the text alone
-        const char *const bytes = mmgr_line_ok(&record->text.line) ? platform_text_bytes(&record->text) : NULL;
+        const char *const bytes = mmgr_line_ok(&record->text.line) ? platform_text_bytes(&record->text) : EMBED_NULL;
         const unsigned long long size = platform_text_size(&record->text);
-        answer = (bytes == NULL)                                  ? REDDO2D_NO_CELL
+        answer = (bytes == EMBED_NULL)                            ? REDDO2D_NO_CELL
                  : platform_file_written(args->path, bytes, size) ? REDDO2D_READ
                                                                   : REDDO2D_UNWRITTEN;
     }
     platform_text_ended(&record->text);
-    if (record->cell != NULL)
+    if (record->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(record->cell, args->owner);
-        record->cell = NULL;
+        record->cell = EMBED_NULL;
     }
-    if (record->text_cell != NULL)
+    if (record->text_cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(record->text_cell, args->owner);
-        record->text_cell = NULL;
+        record->text_cell = EMBED_NULL;
     }
-    record->files = NULL;
+    record->files = EMBED_NULL;
     record->count = 0u;
     return answer;
 }

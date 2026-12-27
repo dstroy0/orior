@@ -72,7 +72,7 @@ static int windows_tessera_place(const TesseraServiceCfg *args, const char *name
     char value[PATH_MAX_LEN];
     VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name, .value_out = value,
-                    .capacity = sizeof(value)))
+                    .capacity = EMBED_SIZEOF(value)))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.variable-not-set",
                                                .out = args->err_msg,
@@ -93,7 +93,7 @@ static int windows_tessera_places(const TesseraServiceCfg *args, WindowsTesseraP
            windows_tessera_place(args, "ProgramData", "\\tessera", places->state);
 }
 
-// the service opened with `access`, or NULL where the system has none of that name
+// the service opened with `access`, or EMBED_NULL where the system has none of that name
 static SC_HANDLE windows_tessera_opened(SC_HANDLE manager, DWORD access)
 {
     return OpenServiceA(manager, PLATFORM_TESSERA_SERVICE_NAME, access);
@@ -110,7 +110,7 @@ static DWORD windows_tessera_state(SC_HANDLE service)
 static int windows_tessera_stopped(const TesseraServiceCfg *args, SC_HANDLE manager)
 {
     const SC_HANDLE service = windows_tessera_opened(manager, SERVICE_STOP | SERVICE_QUERY_STATUS);
-    if (service == NULL)
+    if (service == EMBED_NULL)
     {
         return 1;
     }
@@ -148,7 +148,7 @@ static int windows_tessera_stopped(const TesseraServiceCfg *args, SC_HANDLE mana
 // the service started, where it does not run already
 static int windows_tessera_started(const TesseraServiceCfg *args, SC_HANDLE service)
 {
-    if (!StartServiceA(service, 0u, NULL) && (GetLastError() != ERROR_SERVICE_ALREADY_RUNNING))
+    if (!StartServiceA(service, 0u, EMBED_NULL) && (GetLastError() != ERROR_SERVICE_ALREADY_RUNNING))
     {
         windows_tessera_failed(args, "tessera-service.start-failed");
         return 0;
@@ -188,14 +188,14 @@ static int windows_tessera_placed(const TesseraServiceCfg *args, SC_HANDLE manag
         windows_tessera_failed(args, "tessera-service.folder-failed");
         return 0;
     }
-    SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
+    SECURITY_ATTRIBUTES security = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, FALSE};
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorA(WINDOWS_TESSERA_STATE_SECURITY, SDDL_REVISION_1,
-                                                              &security.lpSecurityDescriptor, NULL))
+                                                              &security.lpSecurityDescriptor, EMBED_NULL))
     {
         windows_tessera_failed(args, "tessera-service.folder-security-failed");
         return 0;
     }
-    const int folders = (CreateDirectoryW(wide.programs, NULL) || (GetLastError() == ERROR_ALREADY_EXISTS)) &&
+    const int folders = (CreateDirectoryW(wide.programs, EMBED_NULL) || (GetLastError() == ERROR_ALREADY_EXISTS)) &&
                         (CreateDirectoryW(wide.state, &security) || (GetLastError() == ERROR_ALREADY_EXISTS));
     LocalFree(security.lpSecurityDescriptor);
     if (!folders)
@@ -210,7 +210,7 @@ static int windows_tessera_placed(const TesseraServiceCfg *args, SC_HANDLE manag
     }
     tessera_service_said(args, places.daemon);
     char command[(3u * PATH_MAX_LEN) + 64u];
-    VerbaLinea line = {command, sizeof(command), 0ULL};
+    VerbaLinea line = {command, EMBED_SIZEOF(command), 0ULL};
     mmgr_line_ch(&line, '"');
     mmgr_line_put(&line, places.daemon);
     mmgr_line_put(&line, "\" --service --idle never --state \"");
@@ -229,11 +229,12 @@ static int windows_tessera_placed(const TesseraServiceCfg *args, SC_HANDLE manag
         windows_tessera_failed(args, made ? "tessera-service.create-failed" : "tessera-service.configure-failed");
         return 0;
     }
-    const SC_HANDLE service = made ? CreateServiceW(manager, wide.name, wide.shown, SERVICE_ALL_ACCESS,
-                                                    SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
-                                                    wide.command, NULL, NULL, NULL, wide.account, NULL)
-                                   : windows_tessera_opened(manager, SERVICE_ALL_ACCESS);
-    if (service == NULL)
+    const SC_HANDLE service =
+        made ? CreateServiceW(manager, wide.name, wide.shown, SERVICE_ALL_ACCESS, SERVICE_WIN32_OWN_PROCESS,
+                              SERVICE_AUTO_START, SERVICE_ERROR_NORMAL, wide.command, EMBED_NULL, EMBED_NULL,
+                              EMBED_NULL, wide.account, EMBED_NULL)
+             : windows_tessera_opened(manager, SERVICE_ALL_ACCESS);
+    if (service == EMBED_NULL)
     {
         windows_tessera_failed(args, made ? "tessera-service.create-failed" : "tessera-service.open-failed");
         return 0;
@@ -241,7 +242,7 @@ static int windows_tessera_placed(const TesseraServiceCfg *args, SC_HANDLE manag
     SERVICE_DESCRIPTIONW described = {wide.described};
     const int changed =
         (made || ChangeServiceConfigW(service, SERVICE_NO_CHANGE, SERVICE_AUTO_START, SERVICE_NO_CHANGE, wide.command,
-                                      NULL, NULL, NULL, wide.account, NULL, wide.shown)) &&
+                                      EMBED_NULL, EMBED_NULL, EMBED_NULL, wide.account, EMBED_NULL, wide.shown)) &&
         ChangeServiceConfig2W(service, SERVICE_CONFIG_DESCRIPTION, &described);
     if (!changed)
     {
@@ -262,7 +263,7 @@ static int windows_tessera_cleaned(const TesseraServiceCfg *args, SC_HANDLE mana
         return 0;
     }
     const SC_HANDLE service = windows_tessera_opened(manager, DELETE);
-    if (service != NULL)
+    if (service != EMBED_NULL)
     {
         const int deleted = DeleteService(service);
         CloseServiceHandle(service);
@@ -272,7 +273,7 @@ static int windows_tessera_cleaned(const TesseraServiceCfg *args, SC_HANDLE mana
             return 0;
         }
         char removed[PATH_MAX_LEN];
-        VerbaLinea removed_line = {removed, sizeof(removed), 0ULL};
+        VerbaLinea removed_line = {removed, EMBED_SIZEOF(removed), 0ULL};
         const char *const name = PLATFORM_TESSERA_SERVICE_NAME;
         command_line_message_put(&(MessageCfg){.id = "tessera-service.removed",
                                                .out = &removed_line,
@@ -295,8 +296,8 @@ static int windows_tessera_cleaned(const TesseraServiceCfg *args, SC_HANDLE mana
 
 int tessera_service_raised(const TesseraServiceCfg *args)
 {
-    const SC_HANDLE manager = OpenSCManagerA(NULL, NULL, SC_MANAGER_ALL_ACCESS);
-    if (manager == NULL)
+    const SC_HANDLE manager = OpenSCManagerA(EMBED_NULL, EMBED_NULL, SC_MANAGER_ALL_ACCESS);
+    if (manager == EMBED_NULL)
     {
         windows_tessera_failed(args, "tessera-service.manager-failed");
         return 0;
@@ -305,21 +306,21 @@ int tessera_service_raised(const TesseraServiceCfg *args)
     int done = 0;
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "install", .cap = POOL_BYTES}))
     {
-        if (present != NULL)
+        if (present != EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("tessera-service.already-installed"));
         }
-        done = (present == NULL) && windows_tessera_placed(args, manager, 1);
+        done = (present == EMBED_NULL) && windows_tessera_placed(args, manager, 1);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "reinstall", .cap = POOL_BYTES}))
     {
-        done = windows_tessera_stopped(args, manager) && windows_tessera_placed(args, manager, present == NULL);
+        done = windows_tessera_stopped(args, manager) && windows_tessera_placed(args, manager, present == EMBED_NULL);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "clean", .cap = POOL_BYTES}))
     {
         done = windows_tessera_cleaned(args, manager);
     }
-    else if (present == NULL)
+    else if (present == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("tessera-service.not-installed"));
     }
@@ -340,7 +341,7 @@ int tessera_service_raised(const TesseraServiceCfg *args)
                                                .values = &jobs,
                                                .count = 1u});
     }
-    if (present != NULL)
+    if (present != EMBED_NULL)
     {
         CloseServiceHandle(present);
     }

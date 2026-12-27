@@ -22,7 +22,7 @@ typedef struct DebugDapCtx DebugDapCtx;
 #define DAP_QUEUES 2u
 #define DAP_RING_SHIFT 8u
 #define DAP_RING_SLOTS (1u << DAP_RING_SHIFT)
-#define DAP_RING_BYTES ((unsigned long long)DAP_QUEUES * DAP_RING_SLOTS * sizeof(EmbedTicketRingSlot))
+#define DAP_RING_BYTES ((unsigned long long)DAP_QUEUES * DAP_RING_SLOTS * EMBED_SIZEOF(EmbedTicketRingSlot))
 
 // what an adapter is: a program started for the session, one that listens at an address, or one in orior
 #define DAP_PROGRAM 0u

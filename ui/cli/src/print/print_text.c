@@ -41,7 +41,7 @@ EMBED_INLINE void print_text_json(const PrintTextCtx *args)
         const char *const end =
             cellul.chr(&(CatenaFinitaCfg){.src = print->text + at, .cap = print->size - at, .byte = '\n'});
         // a line end that chr finds lies inside the text
-        const unsigned long long stop = (end != NULL) ? (unsigned long long)(end - print->text) : print->size;
+        const unsigned long long stop = (end != EMBED_NULL) ? (unsigned long long)(end - print->text) : print->size;
         // a carriage return before the line end is no part of the line
         const unsigned long long last = ((stop > at) && (print->text[stop - 1ULL] == '\r')) ? stop - 1ULL : stop;
         mmgr_line_put(out, (number > 1ULL) ? ",{\"number\":" : "{\"number\":");
@@ -55,12 +55,12 @@ EMBED_INLINE void print_text_json(const PrintTextCtx *args)
     }
     mmgr_line_put(out, "]},\"layout\":{\"paper\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
-               .text = (print->paper != NULL) ? print->paper : "a4",
+               .text = (print->paper != EMBED_NULL) ? print->paper : "a4",
                .length = cellul.len(
-                   &(CatenaFinitaCfg){.src = (print->paper != NULL) ? print->paper : "a4", .cap = NAME_MAX_LEN}));
+                   &(CatenaFinitaCfg){.src = (print->paper != EMBED_NULL) ? print->paper : "a4", .cap = NAME_MAX_LEN}));
     mmgr_line_put(out, print->landscape ? ",\"landscape\":true" : ",\"landscape\":false");
     mmgr_line_put(out, print->gray ? ",\"gray\":true" : ",\"gray\":false");
-    if ((print->pages != NULL) && (print->pages[0] != '\0'))
+    if ((print->pages != EMBED_NULL) && (print->pages[0] != '\0'))
     {
         mmgr_line_put(out, ",\"pages\":");
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = print->pages,
@@ -94,7 +94,7 @@ static void print_laid_job(void *context)
     // Explicit cast reads the context as the listing laid out
     CliPrintLaying *const laying = (CliPrintLaying *)context;
     cli_print_alloc();
-    CliPrintListing *listing = NULL;
+    CliPrintListing *listing = EMBED_NULL;
     if ((laying->root != JSON_NONE) &&
         EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = laying->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = laying->json,
@@ -125,12 +125,13 @@ static unsigned long long print_lines(const char *text, unsigned long long size)
 {
     unsigned long long lines = 1ULL;
     const char *end = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '\n'});
-    while (end != NULL)
+    while (end != EMBED_NULL)
     {
         lines += 1ULL;
         // a line end that chr finds lies inside the text
         const unsigned long long at = (unsigned long long)(end - text) + 1ULL;
-        end = (at < size) ? cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'}) : NULL;
+        end =
+            (at < size) ? cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'}) : EMBED_NULL;
     }
     return lines;
 }
@@ -143,8 +144,9 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     const unsigned long long json_bytes = (args->size * 6ULL) + (lines * PRINT_LINE_JSON) + 65536ULL;
     const unsigned long long pdf_bytes = (args->size * 8ULL) + (lines * PRINT_LINE_PDF) + (1ULL << 20u);
     char *const json_text = g_platform_guard->temporary_buf_alloc(json_bytes, g_print_owner);
-    char *const pdf = (json_text != NULL) ? g_platform_guard->temporary_buf_alloc(pdf_bytes, g_print_owner) : NULL;
-    if (pdf == NULL)
+    char *const pdf =
+        (json_text != EMBED_NULL) ? g_platform_guard->temporary_buf_alloc(pdf_bytes, g_print_owner) : EMBED_NULL;
+    if (pdf == EMBED_NULL)
     {
         g_platform_guard->buf_release(json_text, g_print_owner);
         mmgr_line_put(args->err_msg, command_line_message("print-text.not-enough-memory-print"));
@@ -154,8 +156,8 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     EMBED_CALL(print_text_json, PrintTextCtx, .print = args, .out = &json_line);
     const unsigned long long json_length = mmgr_line_finish(&json_line);
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int root = (json_length != 0ULL)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = json_text, .size = json_length, .nodes_more = 0u,
@@ -169,7 +171,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     job_ring_run(&s_print_jobs, print_laid_job, &laying);
     printed = laying.printed;
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    if (printed && (args->uri != NULL) && (args->uri[0] != '\0'))
+    if (printed && (args->uri != EMBED_NULL) && (args->uri[0] != '\0'))
     {
         int id = 0;
         const CliIppJob job = {
@@ -195,7 +197,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
                                                    .count = 1u});
         }
     }
-    if (args->pages_out != NULL)
+    if (args->pages_out != EMBED_NULL)
     {
         *args->pages_out = pages;
     }

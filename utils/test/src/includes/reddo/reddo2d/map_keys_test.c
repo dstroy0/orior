@@ -42,7 +42,7 @@ static unsigned int length_of(const char *text)
 // the keys of each layer of `text` into s_keys, and their count into s_layers: the answer
 static unsigned int keys_of(const char *text)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_keys, .val = 0, .bytes = sizeof(s_keys));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_keys, .val = 0, .bytes = EMBED_SIZEOF(s_keys));
     return EMBED_CALL(reddo2d_map.keys, Reddo2dMapCfg, .text = text, .length = length_of(text), .keys_out = s_keys,
                       .places_out = s_places, .layers_out = &s_layers, .owner = g_view_owner);
 }
@@ -146,18 +146,18 @@ static void tmj_checked(void)
 static void marks_checked(void)
 {
     static const char *const texts[2] = {s_tmx, s_tmj};
-    static Reddo2dMapKey keys[sizeof(s_keys) / sizeof(s_keys[0])];
+    static Reddo2dMapKey keys[EMBED_SIZEOF(s_keys) / EMBED_SIZEOF(s_keys[0])];
     static Reddo2dMapLayerPlace places[REDDO2D_MAP_LAYERS];
     static char text[1024];
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, "\xef\xbb\xbf");
         mmgr_line_put(&line, texts[at]);
         int moved = (mmgr_line_finish(&line) != 0u) && (keys_of(texts[at]) == REDDO2D_READ);
         const unsigned int layers = s_layers;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = s_keys, .bytes = sizeof(keys));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = s_places, .bytes = sizeof(places));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = s_keys, .bytes = EMBED_SIZEOF(keys));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = s_places, .bytes = EMBED_SIZEOF(places));
         moved = moved && (keys_of(text) == REDDO2D_READ) && (s_layers == layers) && (layers != 0u);
         for (unsigned int key = 0u; moved && (key < (layers * REDDO2D_MAP_KEYS)); key += 1u)
         {
@@ -181,7 +181,7 @@ static void marks_checked(void)
 static void groups_checked(void)
 {
     static char text[8192];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "{\"layers\": [");
     for (unsigned int group = 0u; group < 50u; group += 1u)
     {

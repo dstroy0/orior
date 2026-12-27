@@ -48,8 +48,8 @@ static int text_is(const char *label, const char *text)
 {
     char own[64];
     EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = &s_settings, .at = row_of(label),
-               .text_out = own, .room = sizeof(own));
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = text, .cap = sizeof(own)) != 0;
+               .text_out = own, .room = EMBED_SIZEOF(own));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = text, .cap = EMBED_SIZEOF(own)) != 0;
 }
 
 static int typed(const char *label, const char *text)
@@ -112,7 +112,7 @@ static int pack_typed(const char *label, const char *text, const char *after)
     (void)EMBED_CALL(r2d_skeleton_export.typed, R2dSkeletonExportCfg, .settings = &s_settings, .at = at, .text = text,
                      .length = length);
     EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = &s_settings, .at = at,
-               .text_out = shown, .room = sizeof(shown));
+               .text_out = shown, .room = EMBED_SIZEOF(shown));
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown, .other = after, .cap = NAME_MAX_LEN) != 0;
 }
 
@@ -252,7 +252,7 @@ static void sliders_checked(void)
                   (EMBED_CALL(r2d_skeleton_export.chosen, R2dSkeletonExportCfg, .settings_read = &s_settings,
                               .at = row_of("Animations")) == REDDO2D_EXPORT_SINGLE) &&
                   (EMBED_CALL(r2d_skeleton_export.word, R2dSkeletonExportCfg, .at = row_of("Animations"),
-                              .word = REDDO2D_EXPORT_CURRENT) != NULL),
+                              .word = REDDO2D_EXPORT_CURRENT) != EMBED_NULL),
               "a choice takes a word at once");
 }
 
@@ -261,8 +261,8 @@ static int note_is(const char *label, const char *note)
 {
     char own[64];
     EMBED_CALL(r2d_skeleton_export.note, R2dSkeletonExportCfg, .settings_read = &s_settings, .at = row_of(label),
-               .text_out = own, .room = sizeof(own));
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = note, .cap = sizeof(own)) != 0;
+               .text_out = own, .room = EMBED_SIZEOF(own));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = note, .cap = EMBED_SIZEOF(own)) != 0;
 }
 
 static void notes_checked(void)
@@ -316,9 +316,9 @@ static void colors_checked(void)
 static void formats_checked(void)
 {
     const char *const gif = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMAT_GIF);
-    cli_check((gif != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = gif, .other = "GIF", .cap = 8u),
+    cli_check((gif != EMBED_NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = gif, .other = "GIF", .cap = 8u),
               "a format has its name");
-    cli_check(EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMATS) == NULL,
+    cli_check(EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMATS) == EMBED_NULL,
               "a number past the formats has no name");
 }
 

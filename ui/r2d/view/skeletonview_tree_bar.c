@@ -113,7 +113,7 @@ unsigned int skeletonview_tree_bar_right_press(const SkeletonviewCtx *args)
     }
     if (index == (R2D_SKELETONVIEW_TREE_BAR + R2D_SKELETONVIEW_TREE_BAR_FILTER))
     {
-        EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         EMBED_CALL(skeletonview_tree_filtered, SkeletonviewCtx, .work = args->work);
         return WORK_TAKEN;
     }

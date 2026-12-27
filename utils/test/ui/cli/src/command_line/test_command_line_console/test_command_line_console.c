@@ -23,9 +23,9 @@
 
 // what the command printed on its output and on its errors, each line ended by a newline, and the calls of the parts
 static char s_out_text[1u << 18u];
-static VerbaLinea s_out = {s_out_text, sizeof(s_out_text), 0ULL};
+static VerbaLinea s_out = {s_out_text, EMBED_SIZEOF(s_out_text), 0ULL};
 static char s_err_text[1u << 18u];
-static VerbaLinea s_err = {s_err_text, sizeof(s_err_text), 0ULL};
+static VerbaLinea s_err = {s_err_text, EMBED_SIZEOF(s_err_text), 0ULL};
 static char s_calls[1024];
 
 static void line_kept(VerbaLinea *into, const char *text, unsigned long long size)
@@ -37,7 +37,7 @@ static void line_kept(VerbaLinea *into, const char *text, unsigned long long siz
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -107,8 +107,9 @@ static int category_know_given(const ReportCategoryTextCfg *args)
 
 static void page_given(const ReportRootOutCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_page_title, .src = args->report->title, .cap = sizeof(s_page_title)});
-    s_page_rooted = (args->root != NULL);
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_page_title, .src = args->report->title, .cap = EMBED_SIZEOF(s_page_title)});
+    s_page_rooted = (args->root != EMBED_NULL);
     mmgr_line_put(args->out, "https://page");
 }
 
@@ -129,8 +130,9 @@ static char s_named_seen[64];
 
 static int tree_given(const CommandLineNamedCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_named_seen, .src = (args->named != NULL) ? args->named : "(none)", .cap = sizeof(s_named_seen)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_named_seen,
+                                         .src = (args->named != EMBED_NULL) ? args->named : "(none)",
+                                         .cap = EMBED_SIZEOF(s_named_seen)});
     if (!s_tree_found)
     {
         why_put(args->err_msg, "no tree there");
@@ -166,7 +168,7 @@ static int plan_given(const DevcontainerRootCfg *args)
 static int up_given(const DevcontainerErrMsgCfg *args)
 {
     static char line[1u << 17u];
-    const unsigned long long size = s_docker_long ? sizeof(line) : 6ULL;
+    const unsigned long long size = s_docker_long ? EMBED_SIZEOF(line) : 6ULL;
     memor.set(&(MemoriaCfg){.dst = line, .val = 'd', .bytes = size});
     args->sink.print(&(EachLineSizeCfg){.context = args->sink.context, .line = line, .size = size});
     if (!s_up_works)
@@ -178,7 +180,7 @@ static int up_given(const DevcontainerErrMsgCfg *args)
     return 1;
 }
 
-// The values of the environment: the job that the command runs inside, and the telemetry, NULL for none
+// The values of the environment: the job that the command runs inside, and the telemetry, EMBED_NULL for none
 static const char *s_in_job;
 static const char *s_telemetry;
 
@@ -186,7 +188,7 @@ static int environment_read_given(const QueryNameValueCtx *args)
 {
     const char *const value =
         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = RUN_VARIABLE, .cap = 64u}) ? s_in_job : s_telemetry;
-    if (value == NULL)
+    if (value == EMBED_NULL)
     {
         return 0;
     }
@@ -205,7 +207,8 @@ static unsigned int s_reach_count;
 
 static int reach_given(const ReachMenuCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_reach_command, .src = args->command, .cap = sizeof(s_reach_command)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_reach_command, .src = args->command, .cap = EMBED_SIZEOF(s_reach_command)});
     s_reach_count = args->count;
     if (s_reach_answer == 0)
     {
@@ -229,8 +232,8 @@ static int protocol_given(const CliProtocolCfg *args)
     return s_protocol_code;
 }
 
-// Whether a terminal is there, and the line that the reader types, NULL for the end of the input. Then whether the
-// options of an install read, whether it runs, and what its question got
+// Whether a terminal is there, and the line that the reader types, EMBED_NULL for the end of the input. Then whether
+// the options of an install read, whether it runs, and what its question got
 static int s_terminal;
 static const char *s_typed;
 static int s_options_read;
@@ -244,7 +247,7 @@ static int terminal_is_given(void)
 
 static unsigned long long terminal_line_given(const QueryCapacityLineCtx *args)
 {
-    if (s_typed == NULL)
+    if (s_typed == EMBED_NULL)
     {
         return QRY_MEMBER_UNREAD;
     }
@@ -265,8 +268,8 @@ static int options_given(const InstallCfg *args)
 static int install_run(const InstallCfg *args, const char *name)
 {
     called(name);
-    args->say(NULL, "said");
-    s_asked_answer = args->asked(NULL, "go on?");
+    args->say(EMBED_NULL, "said");
+    s_asked_answer = args->asked(EMBED_NULL, "go on?");
     if (!s_install_runs)
     {
         why_put(args->err_msg, "the install failed");
@@ -341,7 +344,7 @@ static int s_remote_runs;
 static int remote_run(const CliRemoteCfg *args, const char *name)
 {
     called(name);
-    called((args->tree != NULL) ? args->tree : "(none)");
+    called((args->tree != EMBED_NULL) ? args->tree : "(none)");
     if (!s_remote_runs)
     {
         why_put(args->err_msg, "no socket");
@@ -368,10 +371,11 @@ static char s_relay_address[64];
 static int relay_given(const CliSessionsCfg *args)
 {
     called("relay");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_relay_root,
+                                         .src = (args->root != EMBED_NULL) ? args->root : "(none)",
+                                         .cap = EMBED_SIZEOF(s_relay_root)});
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_relay_root, .src = (args->root != NULL) ? args->root : "(none)", .cap = sizeof(s_relay_root)});
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_relay_address, .src = (args->address != NULL) ? args->address : "(none)", .cap = 64u});
+        .dst = s_relay_address, .src = (args->address != EMBED_NULL) ? args->address : "(none)", .cap = 64u});
     if (!s_relay_works)
     {
         why_put(args->err_msg, "the relay ended");
@@ -504,7 +508,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's parts and guard
@@ -574,7 +579,7 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
 #undef command_line_root_internal
 #undef command_line_catalog_among_internal
 
-// the tree named for the next command, NULL for none
+// the tree named for the next command, EMBED_NULL for none
 static const char *s_named;
 
 // the command `command` with its `count` words run by the console: the code that it ends with
@@ -595,7 +600,8 @@ static int setting(const char *key, const char *takes, const char *const *words,
 static int printed(const VerbaLinea *line, const char *text)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = line->out, .cap = line->at, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
+               .src = line->out, .cap = line->at, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) !=
+           EMBED_NULL;
 }
 
 static void command_line_console_set_up(void)
@@ -626,8 +632,8 @@ static void command_line_console_set_up(void)
     s_plan_holds = 1;
     s_up_works = 1;
     s_docker_long = 0;
-    s_in_job = NULL;
-    s_telemetry = NULL;
+    s_in_job = EMBED_NULL;
+    s_telemetry = EMBED_NULL;
     s_reach_answer = -1;
     s_reach_text = "";
     s_reach_done = 1;
@@ -637,7 +643,7 @@ static void command_line_console_set_up(void)
     s_protocol_code = 0;
     s_protocol_count = 0u;
     s_terminal = 0;
-    s_typed = NULL;
+    s_typed = EMBED_NULL;
     s_options_read = 1;
     s_install_runs = 1;
     s_asked_answer = -1;
@@ -649,10 +655,10 @@ static void command_line_console_set_up(void)
     s_relay_address[0] = '\0';
     cli_unity_folder("command_line_console_home", s_home);
     s_home_named = 1;
-    s_catalog = NULL;
+    s_catalog = EMBED_NULL;
     s_job = 3u;
     s_run_count = 0u;
-    s_named = NULL;
+    s_named = EMBED_NULL;
 }
 
 static void command_line_console_tear_down(void)
@@ -664,22 +670,22 @@ static void command_line_console_tear_down(void)
 
 void test_keys_and_about_print_what_they_name(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("keys", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("keys", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" keys", s_calls);
-    TEST_ASSERT_EQUAL_INT(0, console("about", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("about", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_out, "imp " VERSION "\n"));
     TEST_ASSERT_TRUE(printed(&s_out, s_root));
     s_out.at = 0ULL;
     s_tree_found = 0;
-    TEST_ASSERT_EQUAL_INT(0, console("about", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("about", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(printed(&s_out, s_root));
 }
 
 void test_auto_report_prints_set_or_refuses_its_word(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("auto-report", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("auto-report", EMBED_NULL, 0u));
     s_report_auto = 0;
-    TEST_ASSERT_EQUAL_INT(0, console("auto-report", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("auto-report", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("on\noff\n", s_out_text);
     TEST_ASSERT_EQUAL_INT(0, console("auto-report", (const char *const[]){"on"}, 1u));
     TEST_ASSERT_EQUAL_INT(0, console("auto-report", (const char *const[]){"off"}, 1u));
@@ -698,8 +704,8 @@ void test_a_reason_or_a_word_past_its_room_prints_an_empty_line(void)
     TEST_ASSERT_EQUAL_INT(NO_CODE, console("auto-report", (const char *const[]){"on"}, 1u));
     TEST_ASSERT_EQUAL_STRING("\n", s_err_text);
     static char word[1u << 17u];
-    memor.set(&(MemoriaCfg){.dst = word, .val = 'x', .bytes = sizeof(word) - 1u});
-    word[sizeof(word) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = word, .val = 'x', .bytes = EMBED_SIZEOF(word) - 1u});
+    word[EMBED_SIZEOF(word) - 1u] = '\0';
     TEST_ASSERT_EQUAL_INT(WRONG, console("auto-report", (const char *const[]){word}, 1u));
     TEST_ASSERT_EQUAL_STRING("\n\n", s_err_text);
 }
@@ -711,7 +717,7 @@ void test_each_command_that_passes_its_words_on_ends_with_its_part_s_code(void)
         "validate", "disasm-verify"};
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
-        TEST_ASSERT_EQUAL_INT_MESSAGE(7, console(commands[at], NULL, 0u), commands[at]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(7, console(commands[at], EMBED_NULL, 0u), commands[at]);
     }
     TEST_ASSERT_EQUAL_STRING(
         " console_search plugins new_plugin toolchains_words clone_words format_files run_file_words "
@@ -721,7 +727,7 @@ void test_each_command_that_passes_its_words_on_ends_with_its_part_s_code(void)
 
 void test_an_install_says_its_lines_and_asks_the_terminal(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("install", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("install", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" install", s_calls);
     TEST_ASSERT_EQUAL_STRING("said\ngo on?\n", s_out_text);
     TEST_ASSERT_EQUAL_INT(0, s_asked_answer);
@@ -731,22 +737,22 @@ void test_an_install_says_its_lines_and_asks_the_terminal(void)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         s_typed = typed[at];
-        (void)console("install", NULL, 0u);
+        (void)console("install", EMBED_NULL, 0u);
         TEST_ASSERT_EQUAL_INT(answers[at], s_asked_answer);
     }
-    s_typed = NULL;
-    (void)console("uninstall", NULL, 0u);
+    s_typed = EMBED_NULL;
+    (void)console("uninstall", EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_INT(0, s_asked_answer);
 }
 
 void test_an_install_whose_options_or_run_fail_says_why(void)
 {
     s_options_read = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("install", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("install", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     s_options_read = 1;
     s_install_runs = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("uninstall", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("uninstall", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "the install failed"));
 }
 
@@ -754,7 +760,7 @@ void test_tessera_takes_one_job_on_a_tree(void)
 {
     TEST_ASSERT_EQUAL_INT(0, console("tessera", (const char *const[]){"status"}, 1u));
     TEST_ASSERT_EQUAL_STRING(" status", s_calls);
-    TEST_ASSERT_EQUAL_INT(WRONG, console("tessera", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("tessera", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(WRONG, console("tessera", (const char *const[]){"a", "b"}, 2u));
     s_tessera_works = 0;
     TEST_ASSERT_EQUAL_INT(NO_CODE, console("tessera", (const char *const[]){"start"}, 1u));
@@ -765,19 +771,19 @@ void test_tessera_takes_one_job_on_a_tree(void)
 
 void test_the_dev_container_comes_up_and_prints_docker_and_its_address(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("dev-container", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("dev-container", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("$ dddddd\nhttp://box\n", s_out_text);
     s_out.at = 0ULL;
     s_docker_long = 1;
     s_up_works = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("dev-container", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("dev-container", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT8('\n', s_out_text[0]);
     s_plan_holds = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("dev-container", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("dev-container", EMBED_NULL, 0u));
     s_tree_found = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("dev-container", NULL, 0u));
-    s_refused_size = sizeof(CliConsoleDevContainerCell);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("dev-container", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("dev-container", EMBED_NULL, 0u));
+    s_refused_size = EMBED_SIZEOF(CliConsoleDevContainerCell);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("dev-container", EMBED_NULL, 0u));
 }
 
 void test_the_report_page_opens_with_its_category_and_title(void)
@@ -791,27 +797,27 @@ void test_the_report_page_opens_with_its_category_and_title(void)
     TEST_ASSERT_EQUAL_INT(0, console("report-issue", (const char *const[]){"it", "broke"}, 2u));
     TEST_ASSERT_EQUAL_STRING("it broke", s_page_title);
     TEST_ASSERT_FALSE(s_page_rooted);
-    TEST_ASSERT_EQUAL_INT(0, console("report-issue", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("report-issue", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_page_title);
     s_page_opens = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("report-issue", NULL, 0u));
-    s_refused_size = sizeof(CliConsoleReportPageCell);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("report-issue", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("report-issue", EMBED_NULL, 0u));
+    s_refused_size = EMBED_SIZEOF(CliConsoleReportPageCell);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("report-issue", EMBED_NULL, 0u));
 }
 
 void test_the_far_host_and_serve_run_on_the_tree_that_they_name(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("remote-host", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("remote-host", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(0, console("remote-serve", (const char *const[]){"t"}, 1u));
     TEST_ASSERT_EQUAL_STRING(" host (none) serve t", s_calls);
     s_remote_runs = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("remote-host", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("remote-host", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "no socket"));
 }
 
 void test_a_relay_runs_on_its_tree_or_clones_the_served_one(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("relay", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("relay", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("(none)", s_relay_root);
     TEST_ASSERT_EQUAL_INT(0, console("relay", (const char *const[]){"t"}, 1u));
     TEST_ASSERT_EQUAL_STRING(s_root, s_relay_root);
@@ -829,30 +835,30 @@ void test_a_relay_that_finds_no_tree_or_no_folder_or_ends_says_why(void)
     s_tree_found = 0;
     TEST_ASSERT_EQUAL_INT(WRONG, console("relay", (const char *const[]){"t"}, 1u));
     s_relay_works = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("relay", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("relay", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "the relay ended"));
     TEST_ASSERT_EQUAL_STRING(" relay", s_calls);
 }
 
 void test_a_pull_prints_the_hash_of_the_state_that_it_checked_out(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("pull", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("pull", EMBED_NULL, 0u));
     s_named = "t";
-    TEST_ASSERT_EQUAL_INT(0, console("pull", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("pull", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("abc123\nabc123\n", s_out_text);
     s_pull_works = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("pull", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("pull", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "no such state"));
 }
 
 void test_a_pull_outside_any_tree_says_so(void)
 {
     s_tree_found_here = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("pull", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("pull", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, command_line_message("command-line-console.no-project-here-pull")));
     s_named = "t";
     s_tree_found = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("pull", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("pull", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "no tree there"));
 }
 
@@ -860,12 +866,12 @@ void test_a_pull_outside_any_tree_says_so(void)
 
 void test_the_lists_of_the_tree_go_to_their_parts(void)
 {
-    TEST_ASSERT_EQUAL_INT(7, console("list", NULL, 0u));
-    TEST_ASSERT_EQUAL_INT(7, console("tests", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(7, console("list", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(7, console("tests", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(7, console("bridge", (const char *const[]){"x"}, 1u));
     TEST_ASSERT_EQUAL_STRING(" list tests bridge", s_calls);
     s_tree_found = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("list", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("list", EMBED_NULL, 0u));
 }
 
 void test_a_job_runs_or_shows_by_its_name(void)
@@ -877,30 +883,30 @@ void test_a_job_runs_or_shows_by_its_name(void)
     s_job = CATALOG_NONE;
     TEST_ASSERT_EQUAL_INT(NO_CODE, console("start", (const char *const[]){"none"}, 1u));
     TEST_ASSERT_TRUE(printed(&s_err, "no such job"));
-    TEST_ASSERT_EQUAL_INT(WRONG, console("start", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("start", EMBED_NULL, 0u));
 }
 
 void test_a_command_of_no_part_says_so_and_its_telemetry_says_none(void)
 {
     s_telemetry = "1";
-    TEST_ASSERT_EQUAL_INT(WRONG, console("zzz", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("zzz", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "command zzz console none\n"));
-    TEST_ASSERT_EQUAL_INT(0, console("keys", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("keys", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "command keys console ran\n"));
-    TEST_ASSERT_EQUAL_INT(WRONG, console("start", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("start", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "command start console refused\n"));
     s_err.at = 0ULL;
     s_telemetry = "";
-    TEST_ASSERT_EQUAL_INT(0, console("keys", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("keys", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_err.at);
 }
 
 void test_the_console_with_no_cell_for_its_texts_ends_at_once(void)
 {
-    s_refused_size = sizeof(CliConsoleScratch);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("keys", NULL, 0u));
+    s_refused_size = EMBED_SIZEOF(CliConsoleScratch);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("keys", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, setting("theme", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, setting("theme", EMBED_NULL, EMBED_NULL, 0u));
 }
 
 // ---- the protocol ----
@@ -915,15 +921,15 @@ void test_a_protocol_command_goes_to_the_window_open_on_the_tree(void)
     TEST_ASSERT_EQUAL_STRING("ran\n", s_out_text);
     s_reach_done = 0;
     s_reach_text = "it failed";
-    TEST_ASSERT_EQUAL_INT(WRONG, console("sweep", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("sweep", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("it failed\n", s_err_text);
     s_reach_text = "";
-    TEST_ASSERT_EQUAL_INT(WRONG, console("sweep", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("sweep", EMBED_NULL, 0u));
     s_reach_done = 1;
-    TEST_ASSERT_EQUAL_INT(0, console("sweep", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("sweep", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("ran\n", s_out_text);
     s_reach_answer = 0;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("sweep", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("sweep", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "the window refused"));
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }
@@ -934,7 +940,7 @@ void test_the_window_of_another_program_takes_no_command_and_no_setting(void)
     s_reach_done = 0;
     s_reach_other = 1;
     s_reach_text = "not a command of the window";
-    TEST_ASSERT_EQUAL_INT(0, console("query", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("query", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" protocol-here", s_calls);
     TEST_ASSERT_EQUAL_INT(0, setting("theme", "<name>", (const char *const[]){"dark"}, 1u));
     TEST_ASSERT_FALSE(printed(&s_err, "not a command of the window"));
@@ -947,27 +953,27 @@ void test_a_protocol_command_with_no_window_runs_here(void)
     TEST_ASSERT_EQUAL_UINT(3u, s_protocol_count);
     TEST_ASSERT_EQUAL_STRING("read\n", s_out_text);
     s_protocol_code = -1;
-    TEST_ASSERT_EQUAL_INT(WRONG, console("query", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console("query", EMBED_NULL, 0u));
     s_protocol_code = 4;
-    TEST_ASSERT_EQUAL_INT(4, console("query", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(4, console("query", EMBED_NULL, 0u));
 }
 
 void test_a_reading_or_the_command_of_a_job_runs_here(void)
 {
     s_reach_answer = 1;
     static const char *const words[2][1] = {{"read"}, {"fields"}};
-    TEST_ASSERT_EQUAL_INT(0, console("decode", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("decode", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(0, console("tables", words[0], 1u));
     TEST_ASSERT_EQUAL_INT(0, console("tables", words[1], 1u));
     TEST_ASSERT_EQUAL_STRING(" protocol-here protocol-here protocol-here", s_calls);
     TEST_ASSERT_EQUAL_STRING("", s_reach_command);
     // a pull of a table and a table with no words go to the window
     TEST_ASSERT_EQUAL_INT(0, console("tables", (const char *const[]){"pull"}, 1u));
-    TEST_ASSERT_EQUAL_INT(0, console("tables", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("tables", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("tables", s_reach_command);
     s_calls[0] = '\0';
     s_in_job = "7";
-    TEST_ASSERT_EQUAL_INT(0, console("tables", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("tables", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" protocol-here", s_calls);
 }
 
@@ -980,8 +986,8 @@ void test_a_protocol_command_keeps_the_words_that_a_launch_takes(void)
     }
     TEST_ASSERT_EQUAL_INT(0, console("write", words, LAUNCH_ARGS + 4u));
     TEST_ASSERT_EQUAL_UINT(LAUNCH_ARGS + 1u, s_protocol_count);
-    s_refused_size = sizeof(CliConsoleProtocolCell);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, console("write", NULL, 0u));
+    s_refused_size = EMBED_SIZEOF(CliConsoleProtocolCell);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("write", EMBED_NULL, 0u));
 }
 
 // ---- the settings ----
@@ -991,17 +997,17 @@ void test_a_setting_saved_goes_to_the_window_and_reads_back(void)
     TEST_ASSERT_EQUAL_INT(0, setting("theme", "<name>", (const char *const[]){"dark", "blue"}, 2u));
     TEST_ASSERT_EQUAL_STRING("preferences", s_reach_command);
     TEST_ASSERT_EQUAL_UINT(2u, s_reach_count);
-    TEST_ASSERT_EQUAL_INT(0, setting("theme", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, setting("theme", EMBED_NULL, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("dark blue\n", s_out_text);
-    TEST_ASSERT_EQUAL_INT(WRONG, setting("font", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, setting("font", EMBED_NULL, EMBED_NULL, 0u));
 }
 
 void test_a_setting_of_on_or_off_reads_as_true_or_false(void)
 {
     TEST_ASSERT_EQUAL_INT(0, setting("wrap", "[on|off]", (const char *const[]){"on"}, 1u));
-    TEST_ASSERT_EQUAL_INT(0, setting("wrap", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, setting("wrap", EMBED_NULL, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(0, setting("wrap", "[on|off]", (const char *const[]){"off"}, 1u));
-    TEST_ASSERT_EQUAL_INT(0, setting("wrap", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, setting("wrap", EMBED_NULL, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("true\nfalse\n", s_out_text);
     TEST_ASSERT_EQUAL_INT(WRONG, setting("wrap", "[on|off]", (const char *const[]){"maybe"}, 1u));
     TEST_ASSERT_TRUE(printed(&s_err, "maybe"));
@@ -1010,7 +1016,7 @@ void test_a_setting_of_on_or_off_reads_as_true_or_false(void)
 void test_a_setting_whose_words_repeat_keeps_one_to_a_line(void)
 {
     TEST_ASSERT_EQUAL_INT(0, setting("paths", "<path>...", (const char *const[]){"a", "b"}, 2u));
-    TEST_ASSERT_EQUAL_INT(0, setting("paths", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, setting("paths", EMBED_NULL, EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_out, "a\nb"));
     // a name of two bytes takes no line of its own
     TEST_ASSERT_EQUAL_INT(0, setting("pair", "<>", (const char *const[]){"a", "b"}, 2u));
@@ -1019,14 +1025,14 @@ void test_a_setting_whose_words_repeat_keeps_one_to_a_line(void)
 void test_a_setting_past_its_room_or_that_the_disk_refuses_says_why(void)
 {
     static char word[1u << 17u];
-    memor.set(&(MemoriaCfg){.dst = word, .val = 'x', .bytes = sizeof(word) - 1u});
-    word[sizeof(word) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = word, .val = 'x', .bytes = EMBED_SIZEOF(word) - 1u});
+    word[EMBED_SIZEOF(word) - 1u] = '\0';
     TEST_ASSERT_EQUAL_INT(WRONG, setting("theme", "<name>", (const char *const[]){word}, 1u));
     TEST_ASSERT_EQUAL_INT(WRONG, setting("wrap", "[on|off]", (const char *const[]){word}, 1u));
     // the reader's folder is a file, which takes no settings
     char file[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "a.c", .joined = file);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_home, .src = file, .cap = sizeof(s_home)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_home, .src = file, .cap = EMBED_SIZEOF(s_home)});
     TEST_ASSERT_EQUAL_INT(WRONG, setting("theme", "<name>", (const char *const[]){"dark"}, 1u));
 }
 
@@ -1041,7 +1047,7 @@ void test_a_setting_that_the_window_refuses_says_why(void)
     s_reach_done = 1;
     TEST_ASSERT_EQUAL_INT(0, setting("theme", "<name>", (const char *const[]){"dark"}, 1u));
     s_reach_answer = 0;
-    s_named = NULL;
+    s_named = EMBED_NULL;
     s_tree_found_here = 0;
     TEST_ASSERT_EQUAL_INT(WRONG, setting("theme", "<name>", (const char *const[]){"dark"}, 1u));
     TEST_ASSERT_TRUE(printed(&s_err, "the window refused"));
@@ -1052,12 +1058,12 @@ void test_a_setting_with_no_folder_or_no_cell_ends_at_once(void)
     TEST_ASSERT_EQUAL_INT(0, setting("theme", "<name>", (const char *const[]){"dark"}, 1u));
     // the value's text of 4 bytes, and its 0
     s_refused_size = 5u;
-    TEST_ASSERT_EQUAL_INT(WRONG, setting("theme", NULL, NULL, 0u));
-    s_refused_size = sizeof(CliConsoleSettingCell);
-    TEST_ASSERT_EQUAL_INT(NO_CODE, setting("theme", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, setting("theme", EMBED_NULL, EMBED_NULL, 0u));
+    s_refused_size = EMBED_SIZEOF(CliConsoleSettingCell);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, setting("theme", EMBED_NULL, EMBED_NULL, 0u));
     s_refused_size = 0u;
     s_home_named = 0;
-    TEST_ASSERT_EQUAL_INT(NO_CODE, setting("theme", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, setting("theme", EMBED_NULL, EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, command_line_message("at-terminal.impero-cannot-find-settings")));
 }
 
@@ -1069,8 +1075,8 @@ static char s_word_err_text[ERR_MSG_MAX_LEN];
 // the word `word` read as a file of the tree: what the call answers. Its out and its errors stay in the two texts
 static int file_word(const char *word)
 {
-    VerbaLinea out = {s_word_out_text, sizeof(s_word_out_text), 0ULL};
-    VerbaLinea err_msg = {s_word_err_text, sizeof(s_word_err_text), 0ULL};
+    VerbaLinea out = {s_word_out_text, EMBED_SIZEOF(s_word_out_text), 0ULL};
+    VerbaLinea err_msg = {s_word_err_text, EMBED_SIZEOF(s_word_err_text), 0ULL};
     const int answer = command_line_file_word(
         &(CommandLineOutCtx){.out = &out, .word_text = word, .err_msg = &err_msg, .named = s_named});
     (void)mmgr_line_finish(&out);
@@ -1082,7 +1088,7 @@ static int file_word(const char *word)
 static const char *word_of(const char *name, const char *rest)
 {
     static char word[PATH_MAX_LEN + 16u];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
+    VerbaLinea line = {word, EMBED_SIZEOF(word), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -1126,7 +1132,7 @@ void test_a_file_outside_the_tree_answers_zero_with_why(void)
     TEST_ASSERT_NOT_EQUAL(0, s_word_err_text[0]);
     // a tree whose name the file's folder only begins with
     static char cut[PATH_MAX_LEN];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = cut, .src = s_root, .cap = sizeof(cut)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = cut, .src = s_root, .cap = EMBED_SIZEOF(cut)});
     cut[CLI_UNITY_LENGTH(cut) - 1u] = '\0';
     s_tree_given = cut;
     TEST_ASSERT_EQUAL_INT(0, file_word(word_of("a.c", "")));
@@ -1137,10 +1143,10 @@ void test_a_tree_named_with_its_separator_holds_its_files(void)
     // the separator that the file's whole path holds after the tree, as this system writes it
     static char full[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                .path = word_of("a.c", ""), .full = full, .capacity = sizeof(full)));
+                                .path = word_of("a.c", ""), .full = full, .capacity = EMBED_SIZEOF(full)));
     const char separator = full[CLI_UNITY_LENGTH(s_root)];
     static char separated[PATH_MAX_LEN];
-    VerbaLinea line = {separated, sizeof(separated), 0ULL};
+    VerbaLinea line = {separated, EMBED_SIZEOF(separated), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, separator);
     (void)mmgr_line_finish(&line);
@@ -1163,14 +1169,14 @@ void test_a_file_whose_name_holds_the_separator_of_windows_lies_in_its_tree(void
     // The tree a, whose folder holds no file, and the file a\b.c beside it, whose name begins with that tree's. On
     // Windows the file is b.c in the folder a
     static char folder[PATH_MAX_LEN];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = word_of("a", ""), .cap = sizeof(folder)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = word_of("a", ""), .cap = EMBED_SIZEOF(folder)});
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                 .path = word_of("a\\b.c", ""), .bytes = "b\n", .size = 2u));
     // the tree named as this system writes its whole path
     static char tree[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = folder,
-                                .full = tree, .capacity = sizeof(tree)));
+                                .full = tree, .capacity = EMBED_SIZEOF(tree)));
     s_tree_given = tree;
     TEST_ASSERT_EQUAL_INT(1, file_word(word_of("a\\b.c", "")));
     TEST_ASSERT_EQUAL_STRING("b.c", s_word_out_text);
@@ -1180,25 +1186,25 @@ void test_a_word_whose_whole_path_passes_its_room_answers_minus_one(void)
 {
     // a relative word that fits, whose whole path from the working folder does not
     static char word[PATH_MAX_LEN - 8u];
-    memor.set(&(MemoriaCfg){.dst = word, .val = 'r', .bytes = sizeof(word) - 1u});
-    word[sizeof(word) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = word, .val = 'r', .bytes = EMBED_SIZEOF(word) - 1u});
+    word[EMBED_SIZEOF(word) - 1u] = '\0';
     TEST_ASSERT_EQUAL_INT(-1, file_word(word));
 }
 
 void test_a_setting_that_names_no_words_joins_its_words_with_spaces(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, setting("theme", NULL, (const char *const[]){"dark", "blue"}, 2u));
-    TEST_ASSERT_EQUAL_INT(0, setting("theme", NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, setting("theme", EMBED_NULL, (const char *const[]){"dark", "blue"}, 2u));
+    TEST_ASSERT_EQUAL_INT(0, setting("theme", EMBED_NULL, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("dark blue\n", s_out_text);
 }
 
 void test_a_command_past_the_room_of_a_line_prints_empty_lines(void)
 {
     static char command[1u << 17u];
-    memor.set(&(MemoriaCfg){.dst = command, .val = 'c', .bytes = sizeof(command) - 1u});
-    command[sizeof(command) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = command, .val = 'c', .bytes = EMBED_SIZEOF(command) - 1u});
+    command[EMBED_SIZEOF(command) - 1u] = '\0';
     s_telemetry = "1";
-    TEST_ASSERT_EQUAL_INT(WRONG, console(command, NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, console(command, EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("\n\n", s_err_text);
 }
 
@@ -1230,8 +1236,9 @@ static void command_line_tear_down(void)
 // the console refuses a console command that no part of it runs, in place of a run of a job
 void test_a_console_command_that_no_part_runs_is_refused(void)
 {
-    TEST_ASSERT_EQUAL_INT(WRONG, EMBED_CALL(command_line_words_count_internal.console, CommandLineWordsCountCtx,
-                                            .command = "no-such-part", .named = NULL, .words = NULL, .count = 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG,
+                          EMBED_CALL(command_line_words_count_internal.console, CommandLineWordsCountCtx,
+                                     .command = "no-such-part", .named = EMBED_NULL, .words = EMBED_NULL, .count = 0u));
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----
@@ -1274,13 +1281,13 @@ static const char *const s_fixture_command_line_console[] = {
     "test_the_far_host_and_serve_run_on_the_tree_that_they_name",
     "test_the_lists_of_the_tree_go_to_their_parts",
     "test_the_report_page_opens_with_its_category_and_title",
-    NULL};
-static const char *const s_fixture_command_line[] = {"test_a_console_command_that_no_part_runs_is_refused", NULL};
+    EMBED_NULL};
+static const char *const s_fixture_command_line[] = {"test_a_console_command_that_no_part_runs_is_refused", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

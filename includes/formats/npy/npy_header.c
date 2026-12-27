@@ -55,7 +55,7 @@ unsigned int npy_source_fetch(const NpySource *source, unsigned long long offset
     {
         return 1u;
     }
-    if (source->memory != NULL)
+    if (source->memory != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (embed_word)bytes);
         return 1u;

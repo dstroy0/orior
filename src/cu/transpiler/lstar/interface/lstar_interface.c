@@ -14,7 +14,7 @@ void interface_output_appended(InterfaceAnswer *answer, unsigned long long *tota
     const unsigned long long capacity = (answer->output_capacity != 0ULL) ? (answer->output_capacity - 1ULL) : 0ULL;
     const unsigned long long room_left = (*total < capacity) ? (capacity - *total) : 0ULL;
     const unsigned long long copied = (room_left < read) ? room_left : read;
-    if ((answer->output != NULL) && (copied != 0ULL))
+    if ((answer->output != EMBED_NULL) && (copied != 0ULL))
     {
         // a copy is at max one piece, which an embed_word represents
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->output + *total, .src = piece, .bytes = (embed_word)copied);
@@ -25,7 +25,7 @@ void interface_output_appended(InterfaceAnswer *answer, unsigned long long *tota
 // the answer's output ended by a zero byte inside its capacity, and its length whole
 void interface_output_ended(InterfaceAnswer *answer, unsigned long long total)
 {
-    if ((answer->output != NULL) && (answer->output_capacity != 0ULL))
+    if ((answer->output != EMBED_NULL) && (answer->output_capacity != 0ULL))
     {
         const unsigned long long end =
             (total < (answer->output_capacity - 1ULL)) ? total : (answer->output_capacity - 1ULL);
@@ -45,11 +45,11 @@ static int interface_pipe_taken(unsigned long long pipe, InterfaceAnswer *answer
 {
     char piece[INTERFACE_READ_BYTES];
     int ended = 0;
-    unsigned long long got = platform_program_read_ready(pipe, piece, sizeof(piece), &ended);
+    unsigned long long got = platform_program_read_ready(pipe, piece, EMBED_SIZEOF(piece), &ended);
     while (got != 0ULL)
     {
         interface_output_appended(answer, total, piece, got);
-        got = platform_program_read_ready(pipe, piece, sizeof(piece), &ended);
+        got = platform_program_read_ready(pipe, piece, EMBED_SIZEOF(piece), &ended);
     }
     return ended;
 }
@@ -64,20 +64,22 @@ long interface_probe_begun(const InterfaceProbe *probe, InterfaceRunning *runnin
     answer->fault = INTERFACE_FAULT_NONE;
     answer->output_bytes = 0ULL;
     answer->microseconds = 0ULL;
-    if ((answer->output != NULL) && (answer->output_capacity != 0ULL))
+    if ((answer->output != EMBED_NULL) && (answer->output_capacity != 0ULL))
     {
         answer->output[0] = '\0';
     }
-    if (!INTERFACE_CHECK((probe->command != NULL) && (probe->command[0] != NULL), probe, error, ENGINE_ERROR_REQUEST))
+    if (!INTERFACE_CHECK((probe->command != EMBED_NULL) && (probe->command[0] != EMBED_NULL), probe, error,
+                         ENGINE_ERROR_REQUEST))
     {
         return -1L;
     }
     char why[ENGINE_PATH_CAPACITY];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     PlatformRefusal refusal = {0u, 0ULL};
     // the probe's command is the words of a program that it runs and writes to none of
     const PlatformStart start = {.words = probe->command,
-                                 .output = (probe->output_path != NULL) ? PLATFORM_OUTPUT_FILE : PLATFORM_OUTPUT_JOINED,
+                                 .output =
+                                     (probe->output_path != EMBED_NULL) ? PLATFORM_OUTPUT_FILE : PLATFORM_OUTPUT_JOINED,
                                  .output_path = probe->output_path,
                                  .detached = 1,
                                  .found_on_path = 1,
@@ -90,7 +92,8 @@ long interface_probe_begun(const InterfaceProbe *probe, InterfaceRunning *runnin
     const int made = platform_program_started(&start, &running->program);
     if (!made)
     {
-        const void *const named = (probe->output_path != NULL) ? (const void *)probe->output_path : (const void *)probe;
+        const void *const named =
+            (probe->output_path != EMBED_NULL) ? (const void *)probe->output_path : (const void *)probe;
         if (!INTERFACE_CHECK(refusal.stage != PLATFORM_REFUSED_ENDS, named, error, ENGINE_ERROR_RESOURCE))
         {
             return -1L;
@@ -190,17 +193,17 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
 static long interface_output_file_read(const InterfaceProbe *probe, InterfaceAnswer *answer, EngineError *error)
 {
     PlatformFile *const file = platform_file_open(probe->output_path, "rb");
-    if (!INTERFACE_CHECK(file != NULL, probe->output_path, error, ENGINE_ERROR_RESOURCE))
+    if (!INTERFACE_CHECK(file != EMBED_NULL, probe->output_path, error, ENGINE_ERROR_RESOURCE))
     {
         return -1L;
     }
     char piece[INTERFACE_READ_BYTES];
     unsigned long long total = 0ULL;
-    embed_word got = platform_file_read_items(piece, 1u, sizeof(piece), file);
+    embed_word got = platform_file_read_items(piece, 1u, EMBED_SIZEOF(piece), file);
     while (got != 0u)
     {
         interface_output_appended(answer, &total, piece, got);
-        got = platform_file_read_items(piece, 1u, sizeof(piece), file);
+        got = platform_file_read_items(piece, 1u, EMBED_SIZEOF(piece), file);
     }
     const int whole = !platform_file_failed(file);
     platform_file_close(file);
@@ -215,5 +218,5 @@ long interface_probe_run(const InterfaceProbe *probe, InterfaceAnswer *answer, E
         return -1L;
     }
     // output that came through the pipe is in the answer already
-    return (probe->output_path != NULL) ? interface_output_file_read(probe, answer, error) : 0L;
+    return (probe->output_path != EMBED_NULL) ? interface_output_file_read(probe, answer, error) : 0L;
 }

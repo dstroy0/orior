@@ -27,12 +27,12 @@ static char s_command[PROCESS_TEXT];
 
 void command_line_processes_each(const ContextCtx *args)
 {
-    const char *const words[4] = {"ps", "-eo", "pid=,comm=,args=", NULL};
+    const char *const words[4] = {"ps", "-eo", "pid=,comm=,args=", EMBED_NULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                    .run_result = run_result, .err_msg = &err_msg))
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                    .count = 0u, .run_result = run_result, .err_msg = &err_msg))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return;
@@ -46,18 +46,20 @@ void command_line_processes_each(const ContextCtx *args)
         unsigned long long pid = 0ULL;
         unsigned int index = 0u;
         int number = 1;
-        VerbaLinea name = {s_name, sizeof(s_name), 0ULL};
-        VerbaLinea command = {s_command, sizeof(s_command), 0ULL};
+        VerbaLinea name = {s_name, EMBED_SIZEOF(s_name), 0ULL};
+        VerbaLinea command = {s_command, EMBED_SIZEOF(s_command), 0ULL};
         for (unsigned long long at = start; at < end;)
         {
-            while ((at < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                      .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = run_result->out[at]}) != NULL))
+            while ((at < end) &&
+                   (cellul.chr(&(CatenaFinitaCfg){
+                        .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = run_result->out[at]}) != EMBED_NULL))
             {
                 at += 1ULL;
             }
             const unsigned long long first = at;
-            while ((at < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                      .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = run_result->out[at]}) == NULL))
+            while ((at < end) &&
+                   (cellul.chr(&(CatenaFinitaCfg){
+                        .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = run_result->out[at]}) == EMBED_NULL))
             {
                 at += 1ULL;
             }
@@ -69,7 +71,7 @@ void command_line_processes_each(const ContextCtx *args)
             {
                 // Explicit cast reads the byte as its code point
                 number = number &&
-                         ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)run_result->out[digit]}) &&
+                         ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)run_result->out[digit]}) &&
                          (at - first <= 10ULL);
                 pid = (pid * 10ULL) + (unsigned long long)(run_result->out[digit] - '0');
             }
@@ -120,7 +122,7 @@ int command_line_process_memory(const PidCtx *args)
 
 int command_line_process_by_name(const CapacityPidCtx *args)
 {
-    // a process id the system gives is below what an int counts, and a capacity is far below what a embed_u32 counts
+    // a process id the system gives is below what an int counts, and a capacity is far below what an embed_u32 counts
     return proc_name((int)args->pid, args->name_out, (embed_u32)args->capacity_bytes) > 0;
 }
 #endif

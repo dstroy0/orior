@@ -36,7 +36,7 @@ void r2d_skeleton_graph_store_sorted(const R2dSkeletonGraphStoreCfg *args)
         count += (unsigned int)(curves->rows[at].kind == REDDO2D_DOPESHEET_TIMELINE);
     }
     curves->count = EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = curves->rows, .count = count,
-                               .bytes = sizeof(R2dSkeletonGraphRow), .order = store_order, .owner = args->owner);
+                               .bytes = EMBED_SIZEOF(R2dSkeletonGraphRow), .order = store_order, .owner = args->owner);
 }
 
 void r2d_skeleton_graph_store_matched(const R2dSkeletonGraphStoreCfg *args)
@@ -48,7 +48,7 @@ void r2d_skeleton_graph_store_matched(const R2dSkeletonGraphStoreCfg *args)
         row->stored_first = 0u;
         row->stored_points = 0u;
         unsigned int low = 0u;
-        unsigned int high = ((curves != NULL) && (row->kind == REDDO2D_DOPESHEET_TIMELINE)) ? curves->count : 0u;
+        unsigned int high = ((curves != EMBED_NULL) && (row->kind == REDDO2D_DOPESHEET_TIMELINE)) ? curves->count : 0u;
         while (low < high)
         {
             const unsigned int middle = low + ((high - low) >> 1u);
@@ -64,7 +64,7 @@ void r2d_skeleton_graph_store_matched(const R2dSkeletonGraphStoreCfg *args)
 
 float r2d_skeleton_graph_store_value(const R2dSkeletonGraphStoreCfg *args)
 {
-    const unsigned int count = (args->curves_read != NULL) ? args->row->stored_points : 0u;
+    const unsigned int count = (args->curves_read != EMBED_NULL) ? args->row->stored_points : 0u;
     if (count == 0u)
     {
         return args->value;

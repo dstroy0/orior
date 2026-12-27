@@ -51,7 +51,7 @@ static char s_numbered[300 * 16];
 static ViewInput view_key(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
@@ -60,7 +60,7 @@ static ViewInput view_key(const char *name)
 static ViewInput view_text(const char *text)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_TEXT;
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
@@ -79,7 +79,7 @@ static ViewInput view_size(unsigned int rows)
 // the input sent to the view `key`, asserted accepted
 static void input_sent_to(const char *key, const ViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int accepted =
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -177,12 +177,14 @@ static void fresh(const char *text)
 // a second text stored and viewed, its cursor pressed to after `alp` on the second line
 static void words_view(void)
 {
-    const ViewInput sized = {VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
-    const ViewInput pressed = {VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
-    const ViewInput released = {VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput sized = {VIEW_SIZE, EMBED_NULL, EMBED_NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
+    const ViewInput pressed = {VIEW_POINTER, EMBED_NULL, EMBED_NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0,
+                               0ULL,         0u,         0u,         0};
+    const ViewInput released = {VIEW_POINTER, EMBED_NULL, EMBED_NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0,
+                                0ULL,         0u,         0u,         0};
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = s_words_text,
-                                .size = sizeof(s_words_text) - 1u, .shape = &shape));
+                                .size = EMBED_SIZEOF(s_words_text) - 1u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key2, .path = "check/words.txt"));
     input_sent_to(s_key2, &sized);
     input_sent_to(s_key2, &pressed);
@@ -212,13 +214,13 @@ static void paged_view(void)
 {
     const ViewInput size = view_size(10u);
     char err_text[256];
-    VerbaLinea err_msg = {err_text, sizeof(err_text), 0ULL};
-    VerbaLinea opened = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {err_text, EMBED_SIZEOF(err_text), 0ULL};
+    VerbaLinea opened = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     unsigned long long lines = 0ULL;
     int whole = 0;
     if (!s_folder_created)
     {
-        VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ULL};
+        VerbaLinea numbered = {s_numbered, EMBED_SIZEOF(s_numbered), 0ULL};
         s_folder_created = 1;
         cli_unity_folder("view", s_folder);
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "numbered.txt",
@@ -270,7 +272,7 @@ static ViewSaveState paged_save_ended(void)
     const unsigned long long until = clock_milliseconds() + 20000ULL;
     while ((state == VIEW_SAVE_GOES_ON) && (clock_milliseconds() < until))
     {
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         state = EMBED_CALL(view_save_table.state, ViewSaveCfg, .key = s_paged, .err_msg = &err_msg);
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
     }
@@ -280,14 +282,14 @@ static ViewSaveState paged_save_ended(void)
 static ViewSaveState paged_save_begun(void)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(view_save_table.begin, ViewSaveCfg, .key = s_paged, .full = s_numbered_path, .err_msg = &err_msg);
 }
 
 static void paged_text_put(const char *text)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged,
                    .input = &(ViewInput){.type = VIEW_REPLACE, .text = text, .length = CLI_UNITY_LENGTH(text)},
@@ -350,11 +352,11 @@ static ViewDrawn s_drawn;
 
 static void watched_put(const char *moment, const char *key, const char *path)
 {
-    VerbaLinea line = {s_watched, sizeof(s_watched), 0ULL};
+    VerbaLinea line = {s_watched, EMBED_SIZEOF(s_watched), 0ULL};
     mmgr_line_put(&line, moment);
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, key);
-    if (path != NULL)
+    if (path != EMBED_NULL)
     {
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, path);
@@ -365,7 +367,7 @@ static void watched_put(const char *moment, const char *key, const char *path)
 static void watched_drawn(const ViewDrawn *drawn)
 {
     s_drawn = *drawn;
-    watched_put("drawn", drawn->key, NULL);
+    watched_put("drawn", drawn->key, EMBED_NULL);
 }
 
 static void watched_opened(const char *key, const char *path)
@@ -375,7 +377,7 @@ static void watched_opened(const char *key, const char *path)
 
 static void watched_closing(const char *key)
 {
-    watched_put("closing", key, NULL);
+    watched_put("closing", key, EMBED_NULL);
 }
 
 void test_the_view_displayed_and_the_one_displayed_before_it_are_known_by_their_places(void)
@@ -523,7 +525,7 @@ void test_the_watcher_is_passed_each_view_opened_each_frame_made_and_each_view_c
     TEST_ASSERT_EQUAL_UINT(20u, s_drawn.rows);
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     TEST_ASSERT_EQUAL_STRING("closing check:view", s_watched);
-    view_watch(&(ViewAtCfg){.watcher = NULL});
+    view_watch(&(ViewAtCfg){.watcher = EMBED_NULL});
 }
 
 void test_a_views_name_is_the_last_part_of_its_files_path(void)
@@ -577,7 +579,7 @@ void test_the_word_at_a_position_is_the_word_the_position_touches(void)
     words_view();
     const int found =
         EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 7ULL,
-                   .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
+                   .from = &from, .to = &to, .word_text = word, .capacity = EMBED_SIZEOF(word));
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
@@ -594,10 +596,10 @@ void test_a_position_at_a_words_end_touches_it(void)
     words_view();
     const int found =
         EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 10ULL,
-                   .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
+                   .from = &from, .to = &to, .word_text = word, .capacity = EMBED_SIZEOF(word));
     const int found_first =
         EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 5ULL,
-                   .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
+                   .from = &from, .to = &to, .word_text = word, .capacity = EMBED_SIZEOF(word));
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
@@ -614,7 +616,7 @@ void test_an_empty_line_has_no_word(void)
     words_view();
     const int found =
         EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 2ULL, .col_value = 0ULL,
-                   .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
+                   .from = &from, .to = &to, .word_text = word, .capacity = EMBED_SIZEOF(word));
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_FALSE(found);
@@ -654,7 +656,7 @@ void test_the_prefix_is_the_word_before_the_cursor(void)
     char word[64];
     words_view();
     const int found = EMBED_CALL(editor_view_from.prefix, ViewFromCfg, .key = s_key2, .from = &from, .prefix = word,
-                                 .capacity = sizeof(word));
+                                 .capacity = EMBED_SIZEOF(word));
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
@@ -778,7 +780,7 @@ void test_a_pages_edits_are_written_to_the_paged_text(void)
     static const Edit s_edit[1] = {{{0u, 0u}, {0u, 0u}, "x", 1u}};
     const Edit *const changes[1] = {s_edit};
     const unsigned int edits[1] = {1u};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     paged_view();
     TEST_ASSERT_TRUE(EMBED_CALL(document_out.paged_edit, DocumentOutCfg, .key = s_paged, .changes = changes,
                                 .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
@@ -832,7 +834,8 @@ static void view_edits_set_up(void)
     cli_unity_begun();
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = view_edits_s_key,
-                                .text = view_edits_s_text, .size = sizeof(view_edits_s_text) - 1u, .shape = &shape));
+                                .text = view_edits_s_text, .size = EMBED_SIZEOF(view_edits_s_text) - 1u,
+                                .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
 }
 
@@ -859,10 +862,10 @@ static void text_is(const char *required)
 static void keyed(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = view_edits_s_key, .input = &input,
                                 .err_msg = &err_msg));
 }
@@ -880,7 +883,7 @@ static void reopened(const char *text, unsigned long long size)
 // the view tidied as the two switches ask
 static void tidied(int trim, int final_newline)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_tidy_table.tidy, CliViewTidyCfg, .key = view_edits_s_key, .trim = trim,
                                 .final_newline = final_newline, .err_msg = &err_msg));
 }
@@ -888,7 +891,7 @@ static void tidied(int trim, int final_newline)
 void test_a_tidy_takes_the_blanks_off_the_lines_ends_and_puts_a_line_end_after_the_last_as_one_step(void)
 {
     static const char s_untidy[] = "alpha  \nbeta\t\ngamma";
-    reopened(s_untidy, sizeof(s_untidy) - 1u);
+    reopened(s_untidy, EMBED_SIZEOF(s_untidy) - 1u);
     tidied(1, 1);
     text_is("alpha\nbeta\ngamma\n");
     keyed("undo");
@@ -898,7 +901,7 @@ void test_a_tidy_takes_the_blanks_off_the_lines_ends_and_puts_a_line_end_after_t
 void test_trim_alone_retains_a_last_line_without_a_line_end(void)
 {
     static const char s_untidy[] = "alpha \nbeta";
-    reopened(s_untidy, sizeof(s_untidy) - 1u);
+    reopened(s_untidy, EMBED_SIZEOF(s_untidy) - 1u);
     tidied(1, 0);
     text_is("alpha\nbeta");
 }
@@ -932,15 +935,15 @@ static const char *const s_fixture_view[] = {
     "test_the_view_displayed_and_the_one_displayed_before_it_are_known_by_their_places",
     "test_the_watcher_is_passed_each_view_opened_each_frame_made_and_each_view_closing",
     "test_the_word_at_a_position_is_the_word_the_position_touches",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_view_edits[] = {
     "test_a_tidy_takes_the_blanks_off_the_lines_ends_and_puts_a_line_end_after_the_last_as_one_step",
-    "test_trim_alone_retains_a_last_line_without_a_line_end", NULL};
+    "test_trim_alone_retains_a_last_line_without_a_line_end", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

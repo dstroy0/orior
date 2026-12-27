@@ -45,18 +45,18 @@ static char s_runs[1u << 16u];
 
 static int s_test_grammar_stored;
 
-// the grammar of `size` bytes of JSON, its `member` where it is not NULL, stored under `key`: 1, or 0 where the
+// the grammar of `size` bytes of JSON, its `member` where it is not EMBED_NULL, stored under `key`: 1, or 0 where the
 // store refuses it
 static int grammar_stored(const char *key, const char *text, unsigned long long size, const char *member)
 {
     unsigned int root = JSON_NONE;
     const Json *const json = cli_unity_parsed(text, size, &root);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key, .json = json,
-                      .def = (member != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = json, .object = root, .name = member)
-                                              : root,
+                      .def = (member != EMBED_NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                                 .json_read = json, .object = root, .name = member)
+                                                    : root,
                       .err_msg = &err_msg);
 }
 
@@ -66,9 +66,9 @@ static const char *line_colored(const char *key, const char *line, const char *s
 {
     const char *const lines[1] = {line};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea colored = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea runs_line = {s_runs, sizeof(s_runs), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea colored = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea runs_line = {s_runs, EMBED_SIZEOF(s_runs), 0ULL};
     s_state[0] = '\0';
     if (EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key, .state = state,
                    .lines = lines, .count = 1u, .out = &colored, .err_msg = &err_msg))
@@ -77,13 +77,12 @@ static const char *line_colored(const char *key, const char *line, const char *s
         const Json *const json = cli_unity_parsed(s_out, colored.at, &found);
         const unsigned int names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = found, .name = "names");
-        const unsigned int runs =
-            EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = found, .name = "runs"),
-                       .index = 0u);
-        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = runs, .index = at) != JSON_NONE;
+        const unsigned int runs = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                                 .json_read = json, .object = found, .name = "runs"),
+                                             .index = 0u);
+        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = runs, .index = at) != JSON_NONE;
              at += 1u)
         {
             const unsigned int run = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -100,22 +99,22 @@ static const char *line_colored(const char *key, const char *line, const char *s
             }
             const char *const named =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = names, .index = index),
-                           .length_pointer = NULL);
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = names, .index = index),
+                           .length_pointer = EMBED_NULL);
             mmgr_line_put(&runs_line, (at > 0u) ? "|" : "");
             mmgr_line_put_n(&runs_line, json->text + json->node[column].text, json->node[column].length);
             mmgr_line_ch(&runs_line, ' ');
-            mmgr_line_put(&runs_line, (named != NULL) ? named : "?");
+            mmgr_line_put(&runs_line, (named != EMBED_NULL) ? named : "?");
         }
-        const char *const ended = EMBED_CALL(
-            json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                               .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = json, .object = found, .name = "states"),
-                               .index = 0u),
-            .length_pointer = NULL);
-        const char *const copied = (ended != NULL) ? ended : "";
+        const char *const ended =
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                              .json_read = json, .object = found, .name = "states"),
+                                          .index = 0u),
+                       .length_pointer = EMBED_NULL);
+        const char *const copied = (ended != EMBED_NULL) ? ended : "";
         memor.cpy(&(MemoriaCfg){.dst = s_state, .src = copied, .bytes = CLI_UNITY_LENGTH(copied) + 1u});
     }
     (void)mmgr_line_finish(&runs_line);
@@ -127,10 +126,9 @@ static void assert_plugin_line(const char *id, const char *text, const char *req
 {
     char key[NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = key, .err_msg = &err_msg),
-        id);
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = key, .err_msg = &err_msg), id);
     TEST_ASSERT_EQUAL_STRING(required, line_colored(key, text, "root"));
 }
 
@@ -140,7 +138,7 @@ void setUp(void)
     if (!s_test_grammar_stored)
     {
         s_test_grammar_stored = 1;
-        TEST_ASSERT_TRUE(grammar_stored("test", s_grammar, sizeof(s_grammar) - 1u, NULL));
+        TEST_ASSERT_TRUE(grammar_stored("test", s_grammar, EMBED_SIZEOF(s_grammar) - 1u, EMBED_NULL));
     }
 }
 
@@ -152,9 +150,9 @@ void test_a_plugin_there_is_none_of_is_refused_with_error(void)
 {
     char key[NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "no_such_plugin",
-                                 .key = key, .err_msg = &err_msg));
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "no_such_plugin", .key = key,
+                                 .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }
 

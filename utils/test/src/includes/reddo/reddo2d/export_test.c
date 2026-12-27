@@ -83,7 +83,7 @@ static int tables_exported(const char *text, unsigned int length, const char *ou
     unsigned long long size = 0ULL;
     unsigned long long own = 0ULL;
     static Reddo2dSheet s_read;
-    const int read = platform_file_read(path, s_said, sizeof(s_said) - 1u, &size) &&
+    const int read = platform_file_read(path, s_said, EMBED_SIZEOF(s_said) - 1u, &size) &&
                      (EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = text, .length = length, .sheet = &s_read,
                                  .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step) == REDDO2D_READ);
     const int went =
@@ -95,7 +95,7 @@ static int tables_exported(const char *text, unsigned int length, const char *ou
         EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_read, .owner = g_view_owner);
     }
     path_of("tables/hero.json", path);
-    return went && platform_file_read(path, s_file, sizeof(s_file) - 1u, &own) && (own == size) &&
+    return went && platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &own) && (own == size) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_file, .other = s_said, .bytes = (embed_word)size) == 0);
 }
 
@@ -105,7 +105,7 @@ static unsigned long long file_read(const char *relative)
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     unsigned long long size = 0ULL;
-    const int whole = platform_file_read(path, s_file, sizeof(s_file) - 1u, &size);
+    const int whole = platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size);
     s_file[whole ? size : 0ULL] = '\0';
     return whole ? size : 0ULL;
 }
@@ -114,7 +114,8 @@ static unsigned long long file_read(const char *relative)
 static int file_has(const char *part)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_file, .cap = CHECK_FILE, .other = part,
-                      .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_FILE)) != NULL;
+                      .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_FILE)) !=
+           EMBED_NULL;
 }
 
 // the place of the region `name` of the atlas of the check, REDDO2D_NONE for none
@@ -126,7 +127,7 @@ static unsigned int region_at(const char *name)
 
 static void data_checked(void)
 {
-    cli_check(exported(s_text, sizeof(s_text) - 1u, "json", REDDO2D_EXPORT_JSON, 0u, 0u) == REDDO2D_READ,
+    cli_check(exported(s_text, EMBED_SIZEOF(s_text) - 1u, "json", REDDO2D_EXPORT_JSON, 0u, 0u) == REDDO2D_READ,
               "a skeleton exports as a JSON");
     const unsigned long long whole = file_read("json/hero.json");
     cli_check((whole != 0ULL) && file_has("\"width\":12,\"height\":8") && file_has("\"path\":\"arm/left\""),
@@ -134,15 +135,15 @@ static void data_checked(void)
     cli_check(file_has("\"width\":3,\"height\":9") && file_has("\"width\":6,\"height\":6"),
               "a region with a size keeps it");
     cli_check(file_read("json/hero.atlas") == 0ULL, "with no Pack, the export writes no atlas");
-    cli_check((exported(s_text, sizeof(s_text) - 1u, "clean", REDDO2D_EXPORT_JSON, 1u, 0u) == REDDO2D_READ) &&
+    cli_check((exported(s_text, EMBED_SIZEOF(s_text) - 1u, "clean", REDDO2D_EXPORT_JSON, 1u, 0u) == REDDO2D_READ) &&
                   (file_read("clean/hero.json") != 0ULL) && (file_read("clean/hero.json") < whole),
               "Clean Up takes keys out of the export");
     // a text of the check is a few hundred bytes
-    const unsigned int length = (unsigned int)sizeof(s_text) - 1u;
+    const unsigned int length = (unsigned int)EMBED_SIZEOF(s_text) - 1u;
     cli_check(tables_exported(s_text, length, "json/hero.json", 0u) &&
                   tables_exported(s_text, length, "clean/hero.json", 1u),
               "an export from the tables of a skeleton gives the bytes of that from its text");
-    cli_check((exported(s_text, sizeof(s_text) - 1u, "binary", REDDO2D_EXPORT_BINARY, 0u, 0u) == REDDO2D_READ) &&
+    cli_check((exported(s_text, EMBED_SIZEOF(s_text) - 1u, "binary", REDDO2D_EXPORT_BINARY, 0u, 0u) == REDDO2D_READ) &&
                   (file_read("binary/hero.skel") != 0ULL),
               "a skeleton exports as a binary");
 }
@@ -169,7 +170,7 @@ static unsigned int partly_exported(unsigned int every)
     char folder[PATH_MAX_LEN];
     path_of("partly", folder);
     (void)platform_folder_made(folder);
-    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_partly, .length = sizeof(s_partly) - 1u,
+    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_partly, .length = EMBED_SIZEOF(s_partly) - 1u,
                       .folder = s_root, .out = folder, .form = REDDO2D_EXPORT_JSON, .every = every, .sheet = &s_sheet,
                       .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
 }
@@ -192,7 +193,7 @@ static void partly_checked(void)
 
 static void pack_checked(void)
 {
-    cli_check((exported(s_text, sizeof(s_text) - 1u, "pack", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
+    cli_check((exported(s_text, EMBED_SIZEOF(s_text) - 1u, "pack", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
                   (file_read("pack/hero.json") != 0ULL),
               "with Pack, the export writes the data too");
     const unsigned long long size = file_read("pack/hero.atlas");
@@ -221,7 +222,7 @@ static void pack_checked(void)
     cli_check(drawn && (page.pixels[((embed_word)red.y * page.width) + red.x] == 0xffff0000u) &&
                   (page.pixels[((embed_word)blue.y * page.width) + blue.x] == 0xff0000ffu),
               "the page holds the pixels of each image at its place");
-    if (page.pixels != NULL)
+    if (page.pixels != EMBED_NULL)
     {
         g_platform_guard->buf_release(page.pixels, g_view_owner);
     }
@@ -253,7 +254,7 @@ static unsigned int packed_by(const char *out, const Reddo2dPackSettings *packer
     char folder[PATH_MAX_LEN];
     path_of(out, folder);
     (void)platform_folder_made(folder);
-    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_meshed, .length = sizeof(s_meshed) - 1u,
+    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_meshed, .length = EMBED_SIZEOF(s_meshed) - 1u,
                       .folder = s_root, .out = folder, .form = REDDO2D_EXPORT_JSON, .pack = 1u, .packer_read = packer,
                       .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
 }
@@ -279,9 +280,9 @@ static void packer_checked(void)
                   (s_regions[region_at("body")].original_height == 4u) && (file_read("scales/0.5/meshed.png") != 0ULL),
               "each scale has its atlas in a folder of its own");
     packer->suffixes_count = 2u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packer->suffixes[1], .src = "-half", .bytes = sizeof("-half"));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packer->suffixes[1], .src = "-half", .bytes = EMBED_SIZEOF("-half"));
     packer->output_format = REDDO2D_PACK_JPG;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packer->atlas_extension, .src = ".txt", .bytes = sizeof(".txt"));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packer->atlas_extension, .src = ".txt", .bytes = EMBED_SIZEOF(".txt"));
     cli_check((packed_by("suffix", packer) == REDDO2D_READ) && (atlas_read_of("suffix/meshed-half.txt") == 2u) &&
                   (file_read("suffix/meshed-half.jpg") != 0ULL) && (file_read("suffix/1/meshed.jpg") != 0ULL),
               "a scale with a suffix has its files beside the data, and the pages can be JPG");
@@ -305,7 +306,7 @@ static const char s_twice[] =
 
 static void names_checked(void)
 {
-    cli_check((exported(s_twice, sizeof(s_twice) - 1u, "twice", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
+    cli_check((exported(s_twice, EMBED_SIZEOF(s_twice) - 1u, "twice", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
                   (atlas_read_of("twice/twice.atlas") == 2u) && (file_read("twice/twice.atlas") != 0ULL) &&
                   EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_file, .cap = 256u,
                              .other = "twice.png\nsize:16,20\nfilter:Linear,Linear\npma:true\narm/left\n"),
@@ -327,7 +328,7 @@ static void skins_checked(void)
     path_of("dressed", folder);
     (void)platform_folder_made(folder);
     const unsigned int answer =
-        EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_dressed, .length = sizeof(s_dressed) - 1u,
+        EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_dressed, .length = EMBED_SIZEOF(s_dressed) - 1u,
                    .folder = s_root, .out = folder, .form = REDDO2D_EXPORT_JSON, .pack = 1u, .pack_skins = 1,
                    .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
     cli_check((answer == REDDO2D_READ) && (atlas_read_of("dressed/dressed.atlas") == 1u) &&
@@ -343,12 +344,14 @@ static void skins_checked(void)
 
 static void refused_checked(void)
 {
-    cli_check((exported(s_lost, sizeof(s_lost) - 1u, "lost", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_NAME_UNKNOWN) &&
-                  (s_line == 8u) && (file_read("lost/lost.json") == 0ULL),
-              "an image that the art does not have is a refusal at its attachment, with no file");
-    cli_check((exported(s_shapes, sizeof(s_shapes) - 1u, "shapes", REDDO2D_EXPORT_JSON, 1u, 0u) != REDDO2D_READ) &&
-                  (s_line == 14u) && (file_read("shapes/shapes.json") == 0ULL),
-              "a refusal after Clean Up gives the line in the text of the caller");
+    cli_check(
+        (exported(s_lost, EMBED_SIZEOF(s_lost) - 1u, "lost", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_NAME_UNKNOWN) &&
+            (s_line == 8u) && (file_read("lost/lost.json") == 0ULL),
+        "an image that the art does not have is a refusal at its attachment, with no file");
+    cli_check(
+        (exported(s_shapes, EMBED_SIZEOF(s_shapes) - 1u, "shapes", REDDO2D_EXPORT_JSON, 1u, 0u) != REDDO2D_READ) &&
+            (s_line == 14u) && (file_read("shapes/shapes.json") == 0ULL),
+        "a refusal after Clean Up gives the line in the text of the caller");
 }
 
 // Inline shapes on a region that turns them by 90 degrees. The rect is 10 by 4 at 2, 3
@@ -358,7 +361,7 @@ static const char s_drawn[] =
 
 static void shapes_checked(void)
 {
-    cli_check(exported(s_drawn, sizeof(s_drawn) - 1u, "drawn", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ,
+    cli_check(exported(s_drawn, EMBED_SIZEOF(s_drawn) - 1u, "drawn", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ,
               "with Pack, inline shapes go out as an image");
     // the middle of the rect is 7, 5, and the turn puts it at -5, 7 from the place. The y of Spine goes up
     cli_check((file_read("drawn/drawn.json") != 0ULL) && file_has("\"path\":\"default/root/a/dot\"") &&
@@ -376,7 +379,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("export", s_root);
     char path[PATH_MAX_LEN];
     path_of("art.svg", path);
-    cli_check(platform_file_written(path, s_art, sizeof(s_art) - 1u), "the art of the check is written");
+    cli_check(platform_file_written(path, s_art, EMBED_SIZEOF(s_art) - 1u), "the art of the check is written");
     data_checked();
     partly_checked();
     pack_checked();

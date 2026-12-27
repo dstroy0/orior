@@ -30,7 +30,7 @@ void reddo2d_weights_tool_boned(const Reddo2dWeightsToolCfg *args);
 // The weight of the first bone of `bone_picks` on the first vertex of `vertex_picks`. With `greatest` 1, it is the
 // greatest weight of those bones on those vertices. 0 where one of the two has no bit
 float reddo2d_weights_tool_weighed(const Reddo2dWeightsToolCfg *args);
-// The weights of the bone `bone` of `weights_read` on the vertices of `vertex_picks`, NULL for each vertex
+// The weights of the bone `bone` of `weights_read` on the vertices of `vertex_picks`, EMBED_NULL for each vertex
 Reddo2dWeightsRow reddo2d_weights_tool_row(const Reddo2dWeightsToolCfg *args);
 // The brush `brush_read` moved from `from` to `to` over `weights`, with a dab at each quarter of its size. The table at
 // the press of the stroke is `begun_read`
@@ -51,7 +51,7 @@ struct Reddo2dWeightsToolCfg
     Reddo2dEditWeights *weights;
     unsigned int bone;
     unsigned long long bone_picks;
-    // REDDO2D_EDIT_VERTEX_WORDS words, NULL for no selection
+    // REDDO2D_EDIT_VERTEX_WORDS words, EMBED_NULL for no selection
     const unsigned long long *vertex_picks;
     unsigned long long *picks_out;
     const float *shares_read;

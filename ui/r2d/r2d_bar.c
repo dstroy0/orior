@@ -64,7 +64,7 @@ static const ChromePanel s_panels[] = {
     {R2D_COMMAND_GAME, 1, R2D_MIDDLE_GAME},
 };
 
-#define CHROME_PANELS ((unsigned int)(sizeof(s_panels) / sizeof(s_panels[0])))
+#define CHROME_PANELS ((unsigned int)(EMBED_SIZEOF(s_panels) / EMBED_SIZEOF(s_panels[0])))
 
 // the buttons of the toolbar, in the order of TOOLBAR_*
 static const ToolbarButton s_buttons[TOOLBAR_BUTTONS] = {
@@ -220,8 +220,8 @@ int r2d_toolbar_lit(const R2d *r2d, unsigned int at)
 {
     if (r2d->game)
     {
-        return ((at == TOOLBAR_PLAY) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL)) ||
-               ((at == TOOLBAR_PAUSE) && EMBED_CALL(r2d_game_play.pausing, R2dGameEditorCfg, .key = NULL));
+        return ((at == TOOLBAR_PLAY) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = EMBED_NULL)) ||
+               ((at == TOOLBAR_PAUSE) && EMBED_CALL(r2d_game_play.pausing, R2dGameEditorCfg, .key = EMBED_NULL));
     }
     const int paused = r2d->paused_way != 0;
     return ((at == TOOLBAR_PLAY) && (paused || (r2d->shown.playing != 0))) || ((at == TOOLBAR_PAUSE) && paused);
@@ -272,7 +272,7 @@ const char *r2d_toolbar_tip(const R2dReadCfg *args)
     const unsigned int at = r2d_toolbar_hit(args->r2d, args->input);
     if (at == TOOLBAR_BUTTONS)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *args->rects_out = r2d_toolbar_button(&args->r2d->frame, at);
     *args->command_out = s_buttons[at].command;
@@ -337,7 +337,7 @@ R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y)
 {
     static const char *const s_control_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
     const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = r2d);
-    R2dTipPlace place = {NULL, NULL, {x, y, 1, 1}, 0};
+    R2dTipPlace place = {EMBED_NULL, EMBED_NULL, {x, y, 1, 1}, 0};
     unsigned int at = 0u;
     const unsigned int control = EMBED_CALL(window_controls.hit, ControlsCfg, .frame = &r2d->frame, .x = x, .y = y);
     if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
@@ -364,12 +364,13 @@ R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y)
     }
     else
     {
-        const char *command = NULL;
+        const char *command = EMBED_NULL;
         const Input pointed = {.type = INPUT_MOVED, .x = x, .y = y};
         CommandLineItem item;
         place.label = EMBED_CALL(r2d_toolbar_tip, R2dReadCfg, .r2d = r2d, .input = &pointed, .rects_out = &place.anchor,
                                  .command_out = &command);
-        place.keys = ((command != NULL) && menus_named(&(MenusCfg){.name = command, .item = &item})) ? item.keys : NULL;
+        place.keys = ((command != EMBED_NULL) && menus_named(&(MenusCfg){.name = command, .item = &item})) ? item.keys
+                                                                                                           : EMBED_NULL;
     }
     return place;
 }
@@ -380,8 +381,8 @@ R2dToolsLit r2d_tools_lit_of(const R2d *r2d)
     const int preferring = r2d->preferences_view.preferences.displayed;
     if (r2d->game)
     {
-        const int batching = EMBED_CALL(r2d_game_editor.batching, R2dGameEditorCfg, .key = NULL);
-        const int profiling = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = NULL);
+        const int batching = EMBED_CALL(r2d_game_editor.batching, R2dGameEditorCfg, .key = EMBED_NULL);
+        const int profiling = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = EMBED_NULL);
         return (R2dToolsLit){SIDE_MENU_NONE, SIDE_MENU_NONE, SIDE_MENU_NONE,
                              (batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u) |
                                  (profiling ? (1u << R2D_GAME_TOOL_PROFILER) : 0u) |

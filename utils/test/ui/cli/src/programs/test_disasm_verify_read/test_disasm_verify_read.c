@@ -74,9 +74,11 @@ static unsigned int s_other_at;
 static void both_read(const char *name)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify_size.disasm_objdump_read, CliDisasmVerifySizeCfg, .text = s_objdump,
-                                .size = sizeof(s_objdump) - 1u, .symbol = name, .read_state = &s_objdump_read_state));
+                                .size = EMBED_SIZEOF(s_objdump) - 1u, .symbol = name,
+                                .read_state = &s_objdump_read_state));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify_size.disasm_ghidra_read, CliDisasmVerifySizeCfg, .text = s_ghidra,
-                                .size = sizeof(s_ghidra) - 1u, .symbol = name, .read_state = &s_ghidra_read_state));
+                                .size = EMBED_SIZEOF(s_ghidra) - 1u, .symbol = name,
+                                .read_state = &s_ghidra_read_state));
 }
 
 // whether the two readings are the same, where they differ in s_at and s_other_at
@@ -102,7 +104,7 @@ void tearDown(void)
 void test_the_ir_defines_two_functions_and_skips_its_declaration(void)
 {
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_disasm_verify_ir_size.disasm_functions_define, CliDisasmVerifyIrSizeCfg,
-                                          .ir = s_ir, .size = sizeof(s_ir) - 1u, .names = s_names,
+                                          .ir = s_ir, .size = EMBED_SIZEOF(s_ir) - 1u, .names = s_names,
                                           .capacity = CLI_DISASM_FUNCTIONS));
     TEST_ASSERT_EQUAL_STRING("cells_taken", s_names[0]);
     TEST_ASSERT_EQUAL_STRING("cells_release", s_names[1]);
@@ -111,14 +113,15 @@ void test_the_ir_defines_two_functions_and_skips_its_declaration(void)
 void test_the_irs_functions_are_counted_with_no_names_to_write(void)
 {
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_disasm_verify_ir_size.disasm_functions_define, CliDisasmVerifyIrSizeCfg,
-                                          .ir = s_ir, .size = sizeof(s_ir) - 1u, .names = NULL, .capacity = 0u));
+                                          .ir = s_ir, .size = EMBED_SIZEOF(s_ir) - 1u, .names = EMBED_NULL,
+                                          .capacity = 0u));
 }
 
 void test_a_defined_function_has_its_own_name_as_its_symbol(void)
 {
     char symbol[NAME_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify_size_text.disasm_symbol_get, CliDisasmVerifySizeTextCfg,
-                                .text = s_symbols, .size = sizeof(s_symbols) - 1u, .name = "cells_release",
+                                .text = s_symbols, .size = EMBED_SIZEOF(s_symbols) - 1u, .name = "cells_release",
                                 .symbol_out = symbol));
     TEST_ASSERT_EQUAL_STRING("cells_release", symbol);
 }
@@ -127,7 +130,7 @@ void test_a_promoted_locals_symbol_has_the_link_time_suffix(void)
 {
     char symbol[NAME_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify_size_text.disasm_symbol_get, CliDisasmVerifySizeTextCfg,
-                                .text = s_symbols, .size = sizeof(s_symbols) - 1u, .name = "cells_taken",
+                                .text = s_symbols, .size = EMBED_SIZEOF(s_symbols) - 1u, .name = "cells_taken",
                                 .symbol_out = symbol));
     TEST_ASSERT_EQUAL_STRING("cells_taken.llvm.1234567", symbol);
 }
@@ -136,7 +139,7 @@ void test_a_function_the_program_lacks_has_no_symbol(void)
 {
     char symbol[NAME_MAX_LEN];
     TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_verify_size_text.disasm_symbol_get, CliDisasmVerifySizeTextCfg,
-                                 .text = s_symbols, .size = sizeof(s_symbols) - 1u, .name = "cells_given",
+                                 .text = s_symbols, .size = EMBED_SIZEOF(s_symbols) - 1u, .name = "cells_given",
                                  .symbol_out = symbol));
 }
 

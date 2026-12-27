@@ -220,5 +220,5 @@ static const OriorExactArm AVX2_ARM = {
 
 const OriorExactArm *orior_exact_avx2_arm(void)
 {
-    return avx2_present() ? &AVX2_ARM : NULL;
+    return avx2_present() ? &AVX2_ARM : EMBED_NULL;
 }

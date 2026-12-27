@@ -39,7 +39,7 @@ typedef struct ReportOnCfg ReportOnCfg;
 // bytes that the ring's tokens take, the errors' part of the rings block
 #define REPORT_RETAIN_MAX 20u
 #define REPORT_RETAIN_RING 32u
-#define REPORT_ERRORS_RING_BYTES ((unsigned long long)REPORT_RETAIN_RING * sizeof(const CarcerMovableEntry *))
+#define REPORT_ERRORS_RING_BYTES ((unsigned long long)REPORT_RETAIN_RING * EMBED_SIZEOF(const CarcerMovableEntry *))
 
 // What a report contains: its category, its title, what happened, how to make it happen again, and the error's own
 // text. Last, the name of the program that reports it, which goes before the version

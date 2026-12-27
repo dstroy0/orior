@@ -150,11 +150,11 @@ struct DeviceArena
 
 template <typename Element> static Element *codegen_device_take(DeviceArena *memory, unsigned long long count)
 {
-    void *taken = NULL;
-    const unsigned long long bytes = ((count == 0ULL) ? 1ULL : count) * sizeof(Element);
+    void *taken = EMBED_NULL;
+    const unsigned long long bytes = ((count == 0ULL) ? 1ULL : count) * EMBED_SIZEOF(Element);
     if (memory->allocations.element == 0ULL)
     {
-        platform_array_begun(&memory->allocations, sizeof(void *), platform_place_g_program_owner,
+        platform_array_begun(&memory->allocations, EMBED_SIZEOF(void *), platform_place_g_program_owner,
                              PLATFORM_TIER_TEMPORARY);
     }
     if ((memory->ok != 0) && tessera_job_cell_taken(bytes, CODEGEN_DEVICE_PLACE, &taken))
@@ -167,13 +167,13 @@ template <typename Element> static Element *codegen_device_take(DeviceArena *mem
         tessera_job_given(taken, CODEGEN_DEVICE_PLACE);
     }
     memory->ok = 0;
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the bytes of the pool that codegen_device_take takes for `count` elements, its cell as platform_cell_bytes counts it
 template <typename Element> static unsigned long long codegen_device_take_bytes(unsigned long long count)
 {
-    return platform_cell_bytes(((count == 0ULL) ? 1ULL : count) * sizeof(Element));
+    return platform_cell_bytes(((count == 0ULL) ? 1ULL : count) * EMBED_SIZEOF(Element));
 }
 
 // the bytes of the pool that codegen_device_copy takes for `count` elements from `from`
@@ -196,7 +196,7 @@ static Element *codegen_device_copy(DeviceArena *memory, const Element *from, un
     Element *const to = codegen_device_take<Element>(memory, count);
     if ((memory->ok != 0) && (count != 0ULL))
     {
-        memory->ok = tessera_job_crossed_into(to, from, count * sizeof(Element));
+        memory->ok = tessera_job_crossed_into(to, from, count * EMBED_SIZEOF(Element));
     }
     return to;
 }
@@ -206,7 +206,7 @@ static void codegen_device_read(DeviceArena *memory, Element *to, const Element 
 {
     if ((memory->ok != 0) && (count != 0ULL))
     {
-        memory->ok = tessera_job_crossed_out(to, from, count * sizeof(Element));
+        memory->ok = tessera_job_crossed_out(to, from, count * EMBED_SIZEOF(Element));
     }
 }
 

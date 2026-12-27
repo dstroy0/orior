@@ -30,13 +30,13 @@ void window_own_tabs_slide(const GuiWindowCtx *args);
 int window_own_top_band(const GuiWindowCtx *args);
 // A call of the window begins, and the outermost call reads the frames of its views (gui_frames.h)
 void window_own_frames_taken(void);
-// the window, to read alone, NULL where none is open
+// the window, to read alone, EMBED_NULL where none is open
 const WindowWindow *window_own_read(void);
 // the claim, the marks of the strip and the waits of the side pane follow the pointer at x, y: the WINDOW_CHROME_* bits
 unsigned int window_own_chrome_move(const GuiWindowCtx *args);
 // the button `x` of the reader's toolbar lit, -1 for none
 void window_own_reader_bar_point(const GuiWindowCtx *args);
-// the tool `at` of the bar, NULL past the last
+// the tool `at` of the bar, EMBED_NULL past the last
 const TopMenuTool *window_own_top_tool(unsigned int at);
 // the frame laid out again for the sides on display
 void window_own_sides_positioned(const GuiWindowCtx *args);

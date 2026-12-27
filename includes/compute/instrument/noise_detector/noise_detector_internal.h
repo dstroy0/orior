@@ -30,7 +30,7 @@
 
 #define NOISE_FLICKER_CELLS (NOISE_FLICKER_LAGS * NOISE_LEVEL_BINS * NOISE_FLICKER_SUMS)
 
-static_assert((NOISE_FLICKER_CELLS * sizeof(unsigned long long)) <= 49152u,
+static_assert((NOISE_FLICKER_CELLS * EMBED_SIZEOF(unsigned long long)) <= 49152u,
               "noise_detector: the flicker sums fit one block's shared memory");
 
 // the widest squared difference less its neighbor's: each frame difference lies in [-65535, 65535]
@@ -172,7 +172,7 @@ void noise_static_readings(const NoiseStaticPool *still, long long readings[NOIS
 
 #define NOISE_NEIGHBORS_CELLS (NOISE_NEIGHBOR_RADII * NOISE_LEVEL_BINS * NOISE_NEIGHBORS_SUMS)
 
-static_assert((NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long)) <= 49152u,
+static_assert((NOISE_NEIGHBORS_CELLS * EMBED_SIZEOF(unsigned long long)) <= 49152u,
               "noise_detector: the neighbor sums fit one block's shared memory");
 
 static_assert(NOISE_NEIGHBOR_RADII == (NOISE_DETECTOR_AXES + 5u),
@@ -192,8 +192,8 @@ int noise_neighbors_per_mille(const unsigned long long cell[NOISE_NEIGHBORS_SUMS
 // sample directly
 #define NOISE_SHARED_VALUES 8192u
 
-static_assert(((NOISE_SPIKE_CELLS * sizeof(unsigned long long)) + (NOISE_SHARED_VALUES * sizeof(unsigned int))) <=
-                  49152u,
+static_assert(((NOISE_SPIKE_CELLS * EMBED_SIZEOF(unsigned long long)) +
+               (NOISE_SHARED_VALUES * EMBED_SIZEOF(unsigned int))) <= 49152u,
               "noise_detector: the spike sums and the shared value counts fit one block's shared memory");
 
 static_assert((NOISE_SPIKE_LEAST << (NOISE_SPIKE_THRESHOLDS - 1u)) == 128u,
@@ -368,7 +368,7 @@ typedef struct
 
 #define NOISE_STRUCTURE_CELLS (NOISE_FLICKER_LAGS * NOISE_STRUCTURE_BINS * NOISE_STRUCTURE_WORDS)
 
-static_assert((NOISE_STRUCTURE_CELLS * sizeof(unsigned long long)) <= 49152u,
+static_assert((NOISE_STRUCTURE_CELLS * EMBED_SIZEOF(unsigned long long)) <= 49152u,
               "noise_detector: the structure sums fit one block's shared memory");
 
 // A 128 bit sum stored at `cell[0]` (its low word) and `cell[1]` (its high word) gains `high 2^64 + low`. The call

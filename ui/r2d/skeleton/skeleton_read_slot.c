@@ -81,8 +81,9 @@ void skeleton_read_deform_press_posed(const SkeletonReadCfg *args)
     // a cell that a move took after the press holds no press, and then each bit is 0
     EMBED_CALL(r2d_skeleton_deform.given, R2dSkeletonDeformCfg, .pose = args->pose_out,
                .bits_read = args->state->deform->pressed,
-               .numbers =
-                   (args->state->deform->cell != NULL) ? (args->state->deform->cell + args->state->deform->room) : NULL,
+               .numbers = (args->state->deform->cell != EMBED_NULL)
+                              ? (args->state->deform->cell + args->state->deform->room)
+                              : EMBED_NULL,
                .room = args->state->deform->room, .alone = 1);
 }
 
@@ -105,7 +106,7 @@ const unsigned long long *skeleton_read_deform_marks(const SkeletonReadCfg *args
     const SkeletonEditor *const editor = args->state->editor;
     const int shows = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && !args->state->play->playing &&
                       (args->state->shape->shape != 0u) && (args->state->deform->marked == args->state->shape->shape);
-    return shows ? args->state->deform->marks : NULL;
+    return shows ? args->state->deform->marks : EMBED_NULL;
 }
 
 unsigned int skeleton_read_drawn_key_frame(const SkeletonReadCfg *args)
@@ -120,7 +121,8 @@ void skeleton_read_drawn_order_shown(const SkeletonReadCfg *args)
     const SkeletonDrawn *const drawn = args->state->drawn;
     if (drawn->changed && draw_order_whole(drawn->change, drawn->slots))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->order, .src = drawn->change, .bytes = sizeof(drawn->change));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->order, .src = drawn->change,
+                   .bytes = EMBED_SIZEOF(drawn->change));
         return;
     }
     skeleton_read_drawn_order_keyed(args);
@@ -140,7 +142,7 @@ void skeleton_read_drawn_folder_slots(const SkeletonReadCfg *args)
     char path[REDDO2D_CHAIN_BYTES];
     skeleton_read_folder_path(&(SkeletonReadCfg){.state = args->state, .row = args->row, .path_out = path});
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->bits_out, .val = 0,
-               .bytes = R2D_SKELETON_SLOT_ORDER_WORDS * sizeof(args->bits_out[0]));
+               .bytes = R2D_SKELETON_SLOT_ORDER_WORDS * EMBED_SIZEOF(args->bits_out[0]));
     const unsigned int end = skeleton_read_drawn_rows_end(&(SkeletonReadCfg){.state = args->state});
     for (unsigned int row = args->state->drawn->row; row < end; row += 1u)
     {
@@ -192,7 +194,7 @@ void skeleton_read_drawn_posed(const SkeletonReadCfg *args)
         draw_order_whole(args->state->drawn->change, args->pose_out->skeleton->count.slots))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose_out->order, .src = args->state->drawn->change,
-                   .bytes = sizeof(args->pose_out->order));
+                   .bytes = EMBED_SIZEOF(args->pose_out->order));
     }
 }
 
@@ -218,7 +220,7 @@ int skeleton_read_drawn_put(const SkeletonReadCfg *args)
                                     .folders_count_out = &count};
     const int whole = r2d_skeleton_slot_order.needed(&read);
     R2dSkeletonKeyPutCfg own = *args->put;
-    own.places_read = whole ? drawn->change : NULL;
+    own.places_read = whole ? drawn->change : EMBED_NULL;
     int kept = r2d_skeleton_key_put.order(&own);
     own.places_read = slots;
     // the folder of a press goes first, with the number 0
@@ -325,14 +327,14 @@ const R2dSkeletonTimelineKey *skeleton_read_inherit_key(const SkeletonReadCfg *a
                ? EMBED_CALL(r2d_skeleton_timeline_key.last, R2dSkeletonTimelineKeyCfg,
                             .keys_read = args->state->inherit->keys, .count = args->state->inherit->key_count,
                             .target = args->bone, .frame = skeleton_read_place(args))
-               : NULL;
+               : EMBED_NULL;
 }
 
 unsigned int skeleton_read_inherit_shown(const SkeletonReadCfg *args)
 {
     const R2dSkeletonTimelineKey *const key =
         skeleton_read_inherit_key(&(SkeletonReadCfg){.state = args->state, .bone = args->bone});
-    const unsigned int held = (key != NULL) ? key->value : args->setup;
+    const unsigned int held = (key != EMBED_NULL) ? key->value : args->setup;
     // a change shows in animate mode alone
     const int changed =
         skeleton_read_inherit_animates(args) &&
@@ -349,7 +351,7 @@ unsigned int skeleton_read_inherit_state(const SkeletonReadCfg *args)
     }
     const R2dSkeletonTimelineKey *const key =
         skeleton_read_inherit_key(&(SkeletonReadCfg){.state = args->state, .bone = args->bone});
-    const unsigned int keyed = ((key != NULL) && (key->frame == skeleton_read_place(args)))
+    const unsigned int keyed = ((key != EMBED_NULL) && (key->frame == skeleton_read_place(args)))
                                    ? R2D_SKELETON_EDITOR_KEY_KEYED
                                    : R2D_SKELETON_EDITOR_KEY_NONE;
     return EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->state->inherit->changed,
@@ -467,7 +469,7 @@ const char *skeleton_read_sequence_text(const SkeletonReadCfg *args)
                          (row == R2D_SKELETON_SEQUENCE_FRAME);
     return (numbered && !skeleton_read_sequence_locked(&(SkeletonReadCfg){.state = args->state, .row = row}))
                ? args->state->sequence->texts[args->at]
-               : NULL;
+               : EMBED_NULL;
 }
 
 double skeleton_read_sequence_number_held(const SkeletonReadCfg *args)
@@ -551,14 +553,14 @@ const R2dSkeletonTimelineKey *skeleton_read_visible_key(const SkeletonReadCfg *a
                ? EMBED_CALL(r2d_skeleton_timeline_key.last, R2dSkeletonTimelineKeyCfg,
                             .keys_read = args->state->visible->keys, .count = args->state->visible->key_count,
                             .target = args->slot, .frame = skeleton_read_place(args))
-               : NULL;
+               : EMBED_NULL;
 }
 
 unsigned int skeleton_read_visible_shown(const SkeletonReadCfg *args)
 {
     const R2dSkeletonTimelineKey *const key =
         skeleton_read_visible_key(&(SkeletonReadCfg){.state = args->state, .slot = args->slot});
-    const unsigned int held = (key != NULL) ? key->value : args->state->visible->setup[args->slot];
+    const unsigned int held = (key != EMBED_NULL) ? key->value : args->state->visible->setup[args->slot];
     return EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->state->visible->changed,
                       .words = VISIBLE_WORDS, .at = args->slot)
                ? args->state->visible->change[args->slot]

@@ -53,12 +53,12 @@ PLATFORM_DEVICE_KERNEL(noise_halves_kernel, const unsigned short *lanes, unsigne
 extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned long long extent[4],
                                     NoiseHalvesMeasurement *measurement, unsigned int place, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    if (!NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (measurement != NULL), volume, error,
-                              ENGINE_ERROR_REQUEST))
+    if (!NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (measurement != EMBED_NULL), volume,
+                              error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -74,13 +74,13 @@ extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned
     {
         return NOISE_DETECTOR_ERROR;
     }
-    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
-    const unsigned long long sum_bytes = (unsigned long long)NOISE_HALVES_SUMS * sizeof(unsigned long long);
+    const unsigned long long lane_bytes = frames * voxels * EMBED_SIZEOF(unsigned short);
+    const unsigned long long sum_bytes = (unsigned long long)NOISE_HALVES_SUMS * EMBED_SIZEOF(unsigned long long);
     unsigned long long sums[NOISE_HALVES_SUMS];
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
-    unsigned short *device_lanes = NULL;
-    unsigned long long *device_sums = NULL;
+    unsigned short *device_lanes = EMBED_NULL;
+    unsigned long long *device_sums = EMBED_NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
     if (ok != 0)
     {
@@ -134,17 +134,17 @@ extern "C" long noise_flicker_volume(const unsigned short *volume, const unsigne
                                      unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS], unsigned int place,
                                      EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)NOISE_FLICKER_CELLS * sizeof(unsigned long long)), place,
+        (unsigned long long)((embed_word)NOISE_FLICKER_CELLS * EMBED_SIZEOF(unsigned long long)), place,
         PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (per_mille != NULL) &&
-                                      (neighbor_per_mille != NULL),
+    int ok = NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (per_mille != EMBED_NULL) &&
+                                      (neighbor_per_mille != EMBED_NULL),
                                   volume, error, ENGINE_ERROR_REQUEST) &&
-             NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
+             NOISE_DETECTOR_CHECK(sums != EMBED_NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
              (noise_flicker_sample(volume, extent, sums, place, error) == 0L);
     if (ok != 0)
     {
@@ -172,21 +172,23 @@ extern "C" long noise_flicker_volume(const unsigned short *volume, const unsigne
 extern "C" long noise_lines_volume(const unsigned short *volume, const unsigned long long extent[4],
                                    long long readings[NOISE_PLANE_READINGS], unsigned int place, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
     NoiseLineCell *const cells = (NoiseLineCell *)platform_cell_taken(
-        (unsigned long long)((embed_word)NOISE_LINE_CELLS * sizeof(NoiseLineCell)), place, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)((embed_word)NOISE_LINE_CELLS * EMBED_SIZEOF(NoiseLineCell)), place,
+        PLATFORM_TIER_TEMPORARY);
     // four exact integers, stored apart from the stack
-    NoisePlanePool *const pool = (NoisePlanePool *)platform_cell_taken((unsigned long long)(sizeof(NoisePlanePool)),
-                                                                       place, PLATFORM_TIER_TEMPORARY);
+    NoisePlanePool *const pool = (NoisePlanePool *)platform_cell_taken(
+        (unsigned long long)(EMBED_SIZEOF(NoisePlanePool)), place, PLATFORM_TIER_TEMPORARY);
     NoiseStaticPool still;
     // a volume read alone writes no plane table and so needs no name
-    int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (readings != NULL), volume, error,
-                                  ENGINE_ERROR_REQUEST) &&
-             NOISE_DETECTOR_CHECK((cells != NULL) && (pool != NULL), &cells, error, ENGINE_ERROR_RESOURCE) &&
-             (noise_lines_sample(volume, extent, cells, pool, &still, NULL, NULL, place, error) == 0L);
+    int ok =
+        NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (readings != EMBED_NULL), volume,
+                             error, ENGINE_ERROR_REQUEST) &&
+        NOISE_DETECTOR_CHECK((cells != EMBED_NULL) && (pool != EMBED_NULL), &cells, error, ENGINE_ERROR_RESOURCE) &&
+        (noise_lines_sample(volume, extent, cells, pool, &still, EMBED_NULL, EMBED_NULL, place, error) == 0L);
     if (ok != 0)
     {
         int valid[NOISE_PLANE_READINGS];
@@ -202,22 +204,22 @@ extern "C" long noise_neighbors_volume(const unsigned short *volume, const unsig
                                        long long per_mille[NOISE_NEIGHBOR_RADII], unsigned int place,
                                        EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((embed_word)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long)), place,
+        (unsigned long long)((embed_word)NOISE_NEIGHBORS_CELLS * EMBED_SIZEOF(unsigned long long)), place,
         PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (per_mille != NULL), volume, error,
-                                  ENGINE_ERROR_REQUEST) &&
-             NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (per_mille != EMBED_NULL), volume,
+                                  error, ENGINE_ERROR_REQUEST) &&
+             NOISE_DETECTOR_CHECK(sums != EMBED_NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
              (noise_neighbors_sample(volume, extent, sums, place, error) == 0L);
     for (unsigned int radius = 0u; ok && (radius < NOISE_NEIGHBOR_RADII); radius += 1u)
     {
         // each radius's sums pooled over the summary's level bins, means 40 to 199
         unsigned long long pooled[NOISE_NEIGHBORS_SUMS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled, .bytes = sizeof(pooled), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled, .bytes = EMBED_SIZEOF(pooled), .val = 0);
         for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
         {
             for (unsigned int sum = 0u; sum < NOISE_NEIGHBORS_SUMS; sum += 1u)
@@ -238,21 +240,21 @@ extern "C" long noise_clips_volume(const unsigned short *volume, const unsigned 
                                    unsigned long long counts[NOISE_CLIPS_COUNTS], unsigned int box[NOISE_CLIPS_BOX],
                                    unsigned long long spikes[NOISE_SPIKE_SUMS], unsigned int place, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    NoiseClips *const clips =
-        (NoiseClips *)platform_cell_taken((unsigned long long)(sizeof(NoiseClips)), place, PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (counts != NULL) && (box != NULL) &&
-                                      (spikes != NULL),
+    NoiseClips *const clips = (NoiseClips *)platform_cell_taken((unsigned long long)(EMBED_SIZEOF(NoiseClips)), place,
+                                                                PLATFORM_TIER_TEMPORARY);
+    int ok = NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (counts != EMBED_NULL) &&
+                                      (box != EMBED_NULL) && (spikes != EMBED_NULL),
                                   volume, error, ENGINE_ERROR_REQUEST) &&
-             NOISE_DETECTOR_CHECK(clips != NULL, &clips, error, ENGINE_ERROR_RESOURCE) &&
+             NOISE_DETECTOR_CHECK(clips != EMBED_NULL, &clips, error, ENGINE_ERROR_RESOURCE) &&
              (noise_clips_sample(volume, extent, clips, place, error) == 0L);
     if (ok != 0)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = counts, .src = clips->counts, .bytes = sizeof(clips->counts));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = box, .src = clips->box, .bytes = sizeof(clips->box));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = counts, .src = clips->counts, .bytes = EMBED_SIZEOF(clips->counts));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = box, .src = clips->box, .bytes = EMBED_SIZEOF(clips->box));
         noise_spikes_pooled(clips, spikes);
     }
     platform_cell_released(clips, place);
@@ -263,8 +265,8 @@ extern "C" unsigned long long noise_read_bytes(NoiseRead read, const unsigned lo
 {
     const unsigned long long frames = extent[0];
     const unsigned long long voxels = extent[1] * extent[2] * extent[3];
-    const unsigned long long lanes = platform_cell_bytes(frames * voxels * sizeof(unsigned short));
-    const unsigned long long word = sizeof(unsigned long long);
+    const unsigned long long lanes = platform_cell_bytes(frames * voxels * EMBED_SIZEOF(unsigned short));
+    const unsigned long long word = EMBED_SIZEOF(unsigned long long);
     if (read == NOISE_READ_LINES)
     {
         // the lanes and the mask cross in, beside the seven sums of the longer of the rows and the columns
@@ -275,7 +277,7 @@ extern "C" unsigned long long noise_read_bytes(NoiseRead read, const unsigned lo
     }
     if (read == NOISE_READ_CLIPS)
     {
-        return lanes + platform_cell_bytes(NOISE_CLIPS_BOX * sizeof(unsigned int)) +
+        return lanes + platform_cell_bytes(NOISE_CLIPS_BOX * EMBED_SIZEOF(unsigned int)) +
                platform_cell_bytes(NOISE_CLIPS_COUNTS * word) + (2ULL * platform_cell_bytes(NOISE_VALUES * word)) +
                platform_cell_bytes(NOISE_SPIKE_CELLS * word);
     }

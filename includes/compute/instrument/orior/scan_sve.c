@@ -73,7 +73,7 @@ embed_word orior_steer_truthy_after_sve(const embed_u8 *corpus, embed_word align
      * returned. */
     orior_steer_scan_counted(1);
 
-    if ((corpus == NULL) || (alive == NULL) || (alignments == 0u))
+    if ((corpus == EMBED_NULL) || (alive == EMBED_NULL) || (alignments == 0u))
     {
         return 0u;
     }
@@ -108,7 +108,7 @@ const OriorSteerEngine *orior_steer_sve_engine(void)
 
     if (steer_sve_present() == 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &engine;
 }

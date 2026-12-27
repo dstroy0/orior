@@ -12,11 +12,12 @@
 
 // what the command printed on its output and on its errors, each line ended by a newline
 static char s_out_text[1u << 18u];
-static VerbaLinea s_out = {s_out_text, sizeof(s_out_text), 0ULL};
+static VerbaLinea s_out = {s_out_text, EMBED_SIZEOF(s_out_text), 0ULL};
 static char s_err_text[1u << 16u];
-static VerbaLinea s_err = {s_err_text, sizeof(s_err_text), 0ULL};
+static VerbaLinea s_err = {s_err_text, EMBED_SIZEOF(s_err_text), 0ULL};
 
-// One plugin that the test's walk gives: its id, where it comes from, and its plugin.json, NULL for none that reads
+// One plugin that the test's walk gives: its id, where it comes from, and its plugin.json, EMBED_NULL for none that
+// reads
 typedef struct
 {
     const char *id;
@@ -73,9 +74,9 @@ static void plugin_given(const PluginsEachCfg *args, const TestPlugin *plugin)
 {
     Json json;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = plugin->text, .size = CLI_UNITY_LENGTH(plugin->text), .nodes_more = 0u, .text_more = 0ULL,
@@ -85,7 +86,7 @@ static void plugin_given(const PluginsEachCfg *args, const TestPlugin *plugin)
                          .folder = "/p",
                          .text = plugin->text,
                          .size = CLI_UNITY_LENGTH(plugin->text),
-                         .json = (root != JSON_NONE) ? &json : NULL,
+                         .json = (root != JSON_NONE) ? &json : EMBED_NULL,
                          .root = root};
     args->each(&(EachPluginCfg){.context = args->context, .plugin = &made});
     g_platform_guard->buf_release(json.node, g_command_line_owner);
@@ -112,7 +113,7 @@ static int home_plugins_given(const FolderCtx *args)
 // the tree at `node` written as JSON into s_made
 static void made_written(const Json *json, unsigned int node)
 {
-    VerbaLinea made = {s_made, sizeof(s_made), 0ULL};
+    VerbaLinea made = {s_made, EMBED_SIZEOF(s_made), 0ULL};
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &made,
                .indent = 0u, .sorted = 1);
     (void)mmgr_line_finish(&made);
@@ -245,7 +246,7 @@ void setUp(void)
     s_out_text[0] = '\0';
     s_err.at = 0ULL;
     s_err_text[0] = '\0';
-    s_plugins = NULL;
+    s_plugins = EMBED_NULL;
     s_plugin_count = 0u;
     s_copies = 0u;
     s_home_found = 1;
@@ -290,7 +291,7 @@ void test_the_plugins_list_without_a_readers_folder_names_none(void)
 void test_the_plugins_list_holds_its_max_and_cuts_a_long_list_of_extensions(void)
 {
     static char s_long[8192];
-    VerbaLinea text = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea text = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&text, "{\"name\": \"many\", \"extensions\": [");
     for (unsigned int at = 0u; at < 400u; at += 1u)
     {
@@ -309,8 +310,8 @@ void test_the_plugins_list_holds_its_max_and_cuts_a_long_list_of_extensions(void
 void test_a_plugin_whose_id_runs_past_its_row_or_whose_lines_fill_is_cut(void)
 {
     static char s_id[NAME_MAX_LEN + 32u];
-    memor.set(&(MemoriaCfg){.dst = s_id, .val = 'i', .bytes = sizeof(s_id) - 1u});
-    s_id[sizeof(s_id) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_id, .val = 'i', .bytes = EMBED_SIZEOF(s_id) - 1u});
+    s_id[EMBED_SIZEOF(s_id) - 1u] = '\0';
     const TestPlugin s_list[2] = {{s_id, "user", "{\"name\": \"long\"}"}, {"bad", "user", "{"}};
     s_plugins = s_list;
     s_plugin_count = 2u;
@@ -400,10 +401,10 @@ void test_a_new_plugin_that_cannot_be_made_says_why(void)
 void test_a_flag_named_past_a_line_is_refused_with_an_empty_line(void)
 {
     static char s_flag[(1u << 16u) + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_flag, .val = 'f', .bytes = sizeof(s_flag) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_flag, .val = 'f', .bytes = EMBED_SIZEOF(s_flag) - 1u});
     s_flag[0] = '-';
     s_flag[1] = '-';
-    s_flag[sizeof(s_flag) - 1u] = '\0';
+    s_flag[EMBED_SIZEOF(s_flag) - 1u] = '\0';
     const char *const valued[3] = {"Lang", s_flag, "x"};
     TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = valued, .count = 3u}));
     const char *const last[2] = {"Lang", s_flag};

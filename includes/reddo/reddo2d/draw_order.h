@@ -19,7 +19,7 @@ void draw_order_made(const long long *places, unsigned int slots, unsigned int *
 // `slot`, and DRAW_ORDER_UNMOVED for each other one. The answer is the count of the moved slots
 unsigned int draw_order_moves(const unsigned int *order, unsigned int slots, long long *places_out);
 // The `draworder` statements that give the order `order` of `count` slots onto `out`, and the count of their lines into
-// `lines`. `names` has the chain of each of them, NULL where they are the slots of `skeleton`
+// `lines`. `names` has the chain of each of them, EMBED_NULL where they are the slots of `skeleton`
 void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, const char *const *names,
                     unsigned int count, VerbaLinea *out, unsigned int *lines);
 // 1 where `order` holds each of the `slots` slots once
@@ -36,7 +36,7 @@ int draw_order_folder_order(const Reddo2dKey *one, const Reddo2dKey *other);
 // have now, in the order of the key, and each other `slot` stays
 void draw_order_folder_put(const Reddo2dKey *key, unsigned int slots, unsigned int *order);
 // The `draworder` statement of the `count` slots at `order` onto `out`, as one line. `names` has the chain of each
-// `slot`, and a `slot` whose chain is NULL stays out
+// `slot`, and a `slot` whose chain is EMBED_NULL stays out
 void draw_order_folder_written(const unsigned char *order, unsigned int count, const char *const *names,
                                VerbaLinea *out);
 

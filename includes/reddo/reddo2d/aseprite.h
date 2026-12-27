@@ -21,7 +21,7 @@ typedef void (*Reddo2dAsepriteNoted)(void *context, unsigned int reason, unsigne
 
 // The `length` bytes at `bytes` of a file of Aseprite read, with each record tested. Each frame draws as the export of
 // a sheet draws it, and goes on a page of an atlas. Each page goes to `page_put` with `context` (art_pack.h). Each cel
-// that does not draw whole goes to `noted` one time, which can be NULL. A tilemap layer does not draw.
+// that does not draw whole goes to `noted` one time, which can be EMBED_NULL. A tilemap layer does not draw.
 //
 // The call takes its cells from `owner` and gives them back before it returns. The place of the byte of a refusal goes
 // into `at_out`, 0 where the refusal has none. The answer is REDDO2D_READ, a refusal of `page_put`, or one of these:

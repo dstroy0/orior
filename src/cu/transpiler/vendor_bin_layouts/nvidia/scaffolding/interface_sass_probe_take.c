@@ -29,13 +29,13 @@ static SassMachine s_machine;
 static SassMachine s_taken;
 static SassListing s_listing;
 
-// the file at `path` read as text, or NULL where it does not read
+// the file at `path` read as text, or EMBED_NULL where it does not read
 static char *take_file(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
     const long size = platform_file_tell(file);
@@ -44,13 +44,14 @@ static char *take_file(const char *path)
     // gives it back. No call holds that life: the persistent tier
     char *const text = (size >= 0L) ? (char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner,
                                                                   PLATFORM_TIER_PERSISTENT)
-                                    : NULL;
-    const int read = (text != NULL) && (platform_file_read_items(text, 1u, (embed_word)size, file) == (embed_word)size);
+                                    : EMBED_NULL;
+    const int read =
+        (text != EMBED_NULL) && (platform_file_read_items(text, 1u, (embed_word)size, file) == (embed_word)size);
     platform_file_close(file);
     if (read == 0)
     {
         platform_cell_released(text, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     text[size] = '\0';
     return text;
@@ -188,7 +189,7 @@ int program_main(int count, char **words)
         return 2;
     }
     char *const output = take_file(words[1]);
-    if ((output == NULL) || !sass_listing_read(output, &s_listing))
+    if ((output == EMBED_NULL) || !sass_listing_read(output, &s_listing))
     {
         {
             EngineNote engine_note;
@@ -225,11 +226,11 @@ int program_main(int count, char **words)
         }
         SassInstructionParts parts;
         sass_instruction_read(instruction->text, &parts);
-        if (sass_machine_form(&s_machine, &parts) != NULL)
+        if (sass_machine_form(&s_machine, &parts) != EMBED_NULL)
         {
             continue;
         }
-        SassForm *found_form = NULL;
+        SassForm *found_form = EMBED_NULL;
         sass_machine_take(&s_taken, instruction->text, instruction->low, instruction->high, &found_form);
     }
     {
@@ -262,10 +263,10 @@ int program_main(int count, char **words)
     for (unsigned int number = 0u; number < s_taken.forms; number += 1u)
     {
         const SassForm *const form = &s_taken.form[number];
-        SassForm *found_form = NULL;
+        SassForm *found_form = EMBED_NULL;
         const unsigned int before = s_machine.forms;
-        if (!sass_machine_take(&s_machine, form->text, form->low, form->high, &found_form) || (found_form == NULL) ||
-            (s_machine.forms == before))
+        if (!sass_machine_take(&s_machine, form->text, form->low, form->high, &found_form) ||
+            (found_form == EMBED_NULL) || (s_machine.forms == before))
         {
             {
                 VerbaLinea *const output_line = platform_line_out();
@@ -277,7 +278,7 @@ int program_main(int count, char **words)
             continue;
         }
         found_form->runs = form->runs;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = found_form->run, .src = form->run, .bytes = sizeof(form->run));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = found_form->run, .src = form->run, .bytes = EMBED_SIZEOF(form->run));
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  taken: ");

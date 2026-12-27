@@ -34,16 +34,16 @@ static int jobs_ran(void *popped)
     {
         return 0;
     }
-    JobsCell job = {NULL, 0ULL};
+    JobsCell job = {EMBED_NULL, 0ULL};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &job, .bytes = sizeof(job)});
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &job, .bytes = EMBED_SIZEOF(job)});
     char *const bytes = g_platform_guard->temporary_buf_alloc((job.size != 0ULL) ? job.size : 1ULL, g_servers_owner);
-    if ((bytes != NULL) && (job.size != 0ULL))
+    if ((bytes != EMBED_NULL) && (job.size != 0ULL))
     {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = sizeof(job), .dst = bytes, .bytes = (embed_word)job.size});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = cell, .offset = EMBED_SIZEOF(job), .dst = bytes, .bytes = (embed_word)job.size});
     }
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         EMBED_CALL(job.run, ServersJobCfg, .job = bytes, .size = job.size);
     }
@@ -54,23 +54,23 @@ static int jobs_ran(void *popped)
 }
 
 // the workers of the jobs, their ring over the part of the jobs in the rings block, put in place as the process starts
-static JobWorkers s_workers = JOB_WORKERS_INIT(jobs_ran, NULL, SERVERS_JOBS_RING_SHIFT);
+static JobWorkers s_workers = JOB_WORKERS_INIT(jobs_ran, EMBED_NULL, SERVERS_JOBS_RING_SHIFT);
 
 int servers_later(const ServersRunCtx *args)
 {
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(sizeof(JobsCell) + args->size, g_servers_owner);
-    if (cell == NULL)
+        g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(JobsCell) + args->size, g_servers_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     const JobsCell head = {args->run, args->size};
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = EMBED_SIZEOF(head)});
     if (args->size != 0ULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = sizeof(head), .src = args->job, .bytes = (embed_word)args->size});
+            .cell = cell, .offset = EMBED_SIZEOF(head), .src = args->job, .bytes = (embed_word)args->size});
     }
     return EMBED_CALL(servers_run_size_internal.later_dispatch, ServersRunSizeCtx, .run = args->run, .cell = cell,
                       .size = args->size);
@@ -79,7 +79,7 @@ int servers_later(const ServersRunCtx *args)
 int servers_later_dispatch(const ServersRunSizeCtx *args)
 {
     const CarcerMovableEntry *const cell = args->cell;
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }

@@ -59,7 +59,7 @@ static void note_created(void)
 {
     static const unsigned long long s_heads[2][6] = {{0x40u, 6u, 0x40u, 0x400040u, 112u, 112u},
                                                      {0x78u, 1u, 0u, 0x400000u, 0x2000u, 0x5000u}};
-    memor.set(&(MemoriaCfg){.dst = s_program, .val = 0, .bytes = sizeof(s_program)});
+    memor.set(&(MemoriaCfg){.dst = s_program, .val = 0, .bytes = EMBED_SIZEOF(s_program)});
     memor.cpy(&(MemoriaCfg){.dst = s_program,
                             .src = "\x7f"
                                    "ELF\x02\x01",
@@ -75,14 +75,14 @@ static void note_created(void)
         number_append(s_heads[head][0] + 32u, s_heads[head][4], 8u);
         number_append(s_heads[head][0] + 40u, s_heads[head][5], 8u);
     }
-    TEST_ASSERT_TRUE(EMBED_CALL(sea_err_msg.note, SeaErrMsgCfg, .program = s_program, .size = sizeof(s_program),
+    TEST_ASSERT_TRUE(EMBED_CALL(sea_err_msg.note, SeaErrMsgCfg, .program = s_program, .size = EMBED_SIZEOF(s_program),
                                 .data_size = 5ULL, .note = &s_note, .err_msg = &s_err_msg));
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -96,8 +96,7 @@ void test_a_scripts_modules_from_outside_node_are_named(void)
         "\nimport y from 'left-pad';\nimport { readFile } from \"fs/promises\";\n"
         "const z = await import(`chalk`);\n";
     char found[8][NAME_MAX_LEN];
-    TEST_ASSERT_EQUAL_UINT(
-        3u, EMBED_CALL(sea_table.outside, SeaCfg, .text = s_text, .found = found, .capacity = 8u));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(sea_table.outside, SeaCfg, .text = s_text, .found = found, .capacity = 8u));
     TEST_ASSERT_EQUAL_STRING("./helper", found[0]);
     TEST_ASSERT_EQUAL_STRING("chalk", found[1]);
     TEST_ASSERT_EQUAL_STRING("left-pad", found[2]);
@@ -106,9 +105,9 @@ void test_a_scripts_modules_from_outside_node_are_named(void)
 void test_nodes_own_modules_are_not_named(void)
 {
     char found[8][NAME_MAX_LEN];
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(sea_table.outside, SeaCfg,
-                                          .text = "console.log(require('os').cpus().length);", .found = found,
-                                          .capacity = 8u));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           EMBED_CALL(sea_table.outside, SeaCfg, .text = "console.log(require('os').cpus().length);",
+                                      .found = found, .capacity = 8u));
 }
 
 void test_the_fuse_is_found(void)
@@ -116,8 +115,8 @@ void test_the_fuse_is_found(void)
     static char s_fused[] = "head NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:0 tail";
     unsigned long long at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(sea_err_msg_program_size.fuse_at, SeaErrMsgProgramSizeCfg,
-                                .program = (const unsigned char *)s_fused, .size = sizeof(s_fused) - 1u, .at = &at,
-                                .err_msg = &s_err_msg));
+                                .program = (const unsigned char *)s_fused, .size = EMBED_SIZEOF(s_fused) - 1u,
+                                .at = &at, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_CHAR('0', s_fused[at]);
 }
 
@@ -126,8 +125,8 @@ void test_a_flipped_fuse_is_refused(void)
     static char s_fused[] = "head NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:1 tail";
     unsigned long long at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(sea_err_msg_program_size.fuse_at, SeaErrMsgProgramSizeCfg,
-                                 .program = (const unsigned char *)s_fused, .size = sizeof(s_fused) - 1u, .at = &at,
-                                 .err_msg = &s_err_msg));
+                                 .program = (const unsigned char *)s_fused, .size = EMBED_SIZEOF(s_fused) - 1u,
+                                 .at = &at, .err_msg = &s_err_msg));
 }
 
 void test_a_signature_at_the_end_is_found(void)

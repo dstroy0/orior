@@ -31,7 +31,7 @@
 #define UNPACK_MODE 0755u
 
 // An unpack: its call, the atlas, and the page at hand. With skeletons, `images` has what their meshes show of each
-// region, in the order of the regions, and `triangles` has the triangles. Else `images` is NULL
+// region, in the order of the regions, and `triangles` has the triangles. Else `images` is EMBED_NULL
 typedef struct
 {
     const Reddo2dAtlasUnpackCfg *args;
@@ -57,8 +57,8 @@ static embed_word unpack_folder(const char *path)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const embed_word ends[2] = {(slash != NULL) ? (embed_word)(slash - path) : 0u,
-                                (back != NULL) ? (embed_word)(back - path) : 0u};
+    const embed_word ends[2] = {(slash != EMBED_NULL) ? (embed_word)(slash - path) : 0u,
+                                (back != EMBED_NULL) ? (embed_word)(back - path) : 0u};
     return (ends[0] > ends[1]) ? ends[0] : ends[1];
 }
 
@@ -67,7 +67,7 @@ static int unpack_name_inside(const char *name)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     int inside = (length != 0u) && (name[0] != '/') && (name[0] != '\\') &&
-                 (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = length, .byte = ':') == NULL);
+                 (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = length, .byte = ':') == EMBED_NULL);
     embed_word at = 0u;
     while (inside && (at < length))
     {
@@ -130,10 +130,10 @@ static unsigned int unpack_masked(const AtlasUnpack *unpack, unsigned int at, co
 {
     const Reddo2dAtlasRegion *const region = &unpack->atlas.regions[at];
     const CellOwner *const owner = unpack->args->owner;
-    const Reddo2dAtlasImage *const image = (unpack->images != NULL) ? &unpack->images[at] : NULL;
+    const Reddo2dAtlasImage *const image = (unpack->images != EMBED_NULL) ? &unpack->images[at] : EMBED_NULL;
     const unsigned int first = texture_mask_first(unpack->triangles.table, unpack->triangles.count, at);
     const unsigned int end = texture_mask_first(unpack->triangles.table, unpack->triangles.count, at + 1u);
-    if ((image == NULL) || (image->whole != 0u) || (region->has_split != 0u) || (first == end) ||
+    if ((image == EMBED_NULL) || (image->whole != 0u) || (region->has_split != 0u) || (first == end) ||
         (region->width == 0u) || (region->height == 0u))
     {
         return REDDO2D_READ;
@@ -147,8 +147,8 @@ static unsigned int unpack_masked(const AtlasUnpack *unpack, unsigned int at, co
                                      .trim_height = region->height};
     const unsigned int words = PACK_GROUND_WORDS(box.trim_width);
     embed_u64 *const mask = g_platform_guard->temporary_buf_alloc(
-        texture_mask_words(box.trim_width, box.trim_height) * sizeof(embed_u64), owner);
-    if (mask == NULL)
+        texture_mask_words(box.trim_width, box.trim_height) * EMBED_SIZEOF(embed_u64), owner);
+    if (mask == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -189,7 +189,7 @@ static unsigned int unpack_written(const AtlasUnpack *unpack, char *path, const 
     }
     // the bound of an image is inside the bytes of a size, as its sides are REDDO2D_PNG_SIDE at most
     unsigned char *const file = g_platform_guard->temporary_buf_alloc((embed_word)bound, owner);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -241,9 +241,9 @@ static unsigned int unpack_region(const AtlasUnpack *unpack, unsigned int at)
     }
     Raster raster = {.width = region->original_width + (2u * edge), .height = region->original_height + (2u * edge)};
     // a side is REDDO2D_PNG_SIDE at most, and its bytes fit a size
-    const embed_word bytes = (embed_word)raster.width * raster.height * sizeof(Color);
+    const embed_word bytes = (embed_word)raster.width * raster.height * EMBED_SIZEOF(Color);
     raster.pixels = g_platform_guard->temporary_buf_alloc(bytes, owner);
-    if (raster.pixels == NULL)
+    if (raster.pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -254,8 +254,8 @@ static unsigned int unpack_region(const AtlasUnpack *unpack, unsigned int at)
     if ((answer == REDDO2D_READ) && (edge != 0u))
     {
         Reddo2dAtlasImage lines = {.has_split = region->has_split, .has_pad = region->has_pad};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lines.split, .src = region->split, .bytes = sizeof(lines.split));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lines.pad, .src = region->pad, .bytes = sizeof(lines.pad));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lines.split, .src = region->split, .bytes = EMBED_SIZEOF(lines.split));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lines.pad, .src = region->pad, .bytes = EMBED_SIZEOF(lines.pad));
         EMBED_CALL(reddo2d_ninepatch.drawn, Reddo2dNinepatchCfg, .raster = &raster, .image = &lines);
     }
     if (answer == REDDO2D_READ)
@@ -272,9 +272,9 @@ static unsigned int unpack_page(AtlasUnpack *unpack, unsigned int at)
 {
     const Reddo2dAtlasUnpackCfg *const args = unpack->args;
     char path[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     const embed_word folder = unpack_folder(args->path);
-    if (args->pages != NULL)
+    if (args->pages != EMBED_NULL)
     {
         mmgr_line_put(&line, args->pages);
     }
@@ -298,8 +298,8 @@ static unsigned int unpack_page(AtlasUnpack *unpack, unsigned int at)
     }
     // a side of a page is REDDO2D_PNG_SIDE at most, and its bytes fit a size
     unpack->page.pixels = g_platform_guard->temporary_buf_alloc(
-        (embed_word)unpack->page.width * unpack->page.height * sizeof(Color), args->owner);
-    if (unpack->page.pixels == NULL)
+        (embed_word)unpack->page.width * unpack->page.height * EMBED_SIZEOF(Color), args->owner);
+    if (unpack->page.pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -332,9 +332,9 @@ static unsigned int unpack_projects(AtlasUnpack *unpack)
         return REDDO2D_READ;
     }
     // the regions are no more than the bytes of the atlas, and the product fits a size
-    const embed_word bytes = (embed_word)count * sizeof(Reddo2dAtlasImage);
+    const embed_word bytes = (embed_word)count * EMBED_SIZEOF(Reddo2dAtlasImage);
     unpack->images = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
-    if (unpack->images == NULL)
+    if (unpack->images == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -371,10 +371,10 @@ static unsigned int unpack_text(AtlasUnpack *unpack, const char *text, unsigned 
         return unpack_refused(args, args->path, answer);
     }
     // the records of an atlas are no more than its bytes, and their product fits a size
-    const embed_word records = ((embed_word)regions + 1u) * sizeof(Reddo2dAtlasRegion);
+    const embed_word records = ((embed_word)regions + 1u) * EMBED_SIZEOF(Reddo2dAtlasRegion);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        records + (((embed_word)pages + 1u) * sizeof(Reddo2dAtlasPage)), args->owner);
-    if (cell == NULL)
+        records + (((embed_word)pages + 1u) * EMBED_SIZEOF(Reddo2dAtlasPage)), args->owner);
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -389,7 +389,7 @@ static unsigned int unpack_text(AtlasUnpack *unpack, const char *text, unsigned 
     {
         answer = unpack_page(unpack, at);
     }
-    if (unpack->images != NULL)
+    if (unpack->images != EMBED_NULL)
     {
         g_platform_guard->buf_release(unpack->images, args->owner);
     }
@@ -413,7 +413,7 @@ unsigned int reddo2d_atlas_unpacked(const Reddo2dAtlasUnpackCfg *args)
     }
     // the atlas is under UNPACK_ATLAS_BYTES, which a size and an unsigned int hold
     char *const text = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, args->owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

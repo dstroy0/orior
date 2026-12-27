@@ -143,7 +143,7 @@ static void bench_release(void *cell)
     platform_cell_released(cell, BENCH_PLACE);
 }
 
-// The whole file at `path` in a cell, its length in `length`: the cell, or NULL where the platform cannot read it
+// The whole file at `path` in a cell, its length in `length`: the cell, or EMBED_NULL where the platform cannot read it
 static unsigned char *bench_read_all(const char *path, unsigned long long *length)
 {
     unsigned long long size = 0ULL;
@@ -206,7 +206,7 @@ static int coders_named(const char *name, unsigned int *allowed, unsigned int *m
     const int fast = (length > 5ULL) && bench_same(name + length - 5ULL, "-fast");
     const unsigned long long base_length = fast ? (length - 5ULL) : length;
     char base[16];
-    if (base_length >= sizeof(base))
+    if (base_length >= EMBED_SIZEOF(base))
     {
         return 0;
     }
@@ -269,22 +269,22 @@ static int coder_open(Coder *coder, unsigned long long width, unsigned long long
                       unsigned int mix, int encoding, int carry)
 {
     const unsigned long long pixels = width * height;
-    memor.set(&(MemoriaCfg){.dst = coder, .bytes = sizeof(Coder), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = coder, .bytes = EMBED_SIZEOF(Coder), .val = 0u});
     coder->width = width;
     coder->height = height;
     coder->allowed = allowed;
     coder->mix = mix;
     coder->capacity = (pixels * 3ULL) + 4096ULL;
     const int towers = encoding && ((allowed & CODER_TOWERS) != 0u);
-    coder->work = towers ? (int *)bench_cell(pixels * sizeof(int)) : 0;
+    coder->work = towers ? (int *)bench_cell(pixels * EMBED_SIZEOF(int)) : 0;
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
-    coder->line = (int *)bench_cell(tower_host_scratch_ints(tower_extent) * sizeof(int));
-    coder->scratch = (int *)bench_cell(KCR_PLANE_SCRATCH(width) * sizeof(int));
+    coder->line = (int *)bench_cell(tower_host_scratch_ints(tower_extent) * EMBED_SIZEOF(int));
+    coder->scratch = (int *)bench_cell(KCR_PLANE_SCRATCH(width) * EMBED_SIZEOF(int));
     coder->best = encoding ? (unsigned char *)bench_cell(coder->capacity) : 0;
     coder->trial = encoding ? (unsigned char *)bench_cell(coder->capacity) : 0;
-    coder->best_residuals = carry ? (int *)bench_cell(pixels * sizeof(int)) : 0;
-    coder->trial_residuals = (carry && encoding) ? (int *)bench_cell(pixels * sizeof(int)) : 0;
-    coder->model = (KcrModel *)bench_cell(sizeof(KcrModel));
+    coder->best_residuals = carry ? (int *)bench_cell(pixels * EMBED_SIZEOF(int)) : 0;
+    coder->trial_residuals = (carry && encoding) ? (int *)bench_cell(pixels * EMBED_SIZEOF(int)) : 0;
+    coder->model = (KcrModel *)bench_cell(EMBED_SIZEOF(KcrModel));
     if ((towers && (coder->work == 0)) || (coder->line == 0) || (coder->scratch == 0) ||
         (encoding && ((coder->best == 0) || (coder->trial == 0))) || (carry && (coder->best_residuals == 0)) ||
         (carry && encoding && (coder->trial_residuals == 0)) || (coder->model == 0))
@@ -297,8 +297,8 @@ static int coder_open(Coder *coder, unsigned long long width, unsigned long long
 }
 
 // One coder over `values`, encoded into the trial output, or decoded from `in` into `values`. `previous` is the
-// residuals of the frame before and `reference` its samples, either NULL. Returns the bytes written or 1 on a decode,
-// and 0 where the coder refuses the frame
+// residuals of the frame before and `reference` its samples, either EMBED_NULL. Returns the bytes written or 1 on a
+// decode, and 0 where the coder refuses the frame
 static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned int role, int *values,
                                     const int *previous, const int *reference, const unsigned char *in,
                                     unsigned long long in_bytes)
@@ -328,7 +328,7 @@ static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned i
         KcrContextSource source = {0};
         if (role == KCR_ROLE_ENCODE)
         {
-            memor.cpy(&(MemoriaCfg){.dst = coder->work, .src = values, .bytes = pixels * sizeof(int)});
+            memor.cpy(&(MemoriaCfg){.dst = coder->work, .src = values, .bytes = pixels * EMBED_SIZEOF(int)});
             if (tower_host_lift_by(extent, rules, 2u, floors_max, coder->work, coder->line, &floors) != 0L)
             {
                 return 0ULL;
@@ -337,7 +337,7 @@ static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned i
         }
         else
         {
-            memor.set(&(MemoriaCfg){.dst = values, .bytes = pixels * sizeof(int), .val = 0u});
+            memor.set(&(MemoriaCfg){.dst = values, .bytes = pixels * EMBED_SIZEOF(int), .val = 0u});
             kcr_context_code(extent, floors, values, &source, coder->model, &range);
             (void)tower_host_lower_by(extent, rules, 2u, floors_max, values, coder->line);
             return 1ULL;
@@ -481,7 +481,7 @@ static int encode_pgm(const char *in_path, const char *out_path, const char *cod
         return 2;
     }
     const int offset = (int)((max_value + 1u) / 2u);
-    int *values = (int *)bench_cell(pixels * sizeof(int));
+    int *values = (int *)bench_cell(pixels * EMBED_SIZEOF(int));
     if (values == 0)
     {
         bench_release(pgm);
@@ -581,7 +581,7 @@ static int decode_pgm(const char *in_path, const char *out_path)
     const unsigned long long pixels = width * height;
     int status = 2;
     Coder coder;
-    int *values = (int *)bench_cell(pixels * sizeof(int));
+    int *values = (int *)bench_cell(pixels * EMBED_SIZEOF(int));
     if ((values != 0) && coder_open(&coder, width, height, 0u, mix, 0, 0))
     {
         if ((which >= CODERS) ||
@@ -634,9 +634,10 @@ static int stream_carry(StreamWork *work, unsigned long long pixels, unsigned in
     const int has_before = (which == CODER_WEIGHTED) || (which == CODER_SC);
     if (has_before)
     {
-        memor.cpy(&(MemoriaCfg){.dst = work->before, .src = work->coder.best_residuals, .bytes = pixels * sizeof(int)});
+        memor.cpy(
+            &(MemoriaCfg){.dst = work->before, .src = work->coder.best_residuals, .bytes = pixels * EMBED_SIZEOF(int)});
     }
-    memor.cpy(&(MemoriaCfg){.dst = work->reference, .src = work->values, .bytes = pixels * sizeof(int)});
+    memor.cpy(&(MemoriaCfg){.dst = work->reference, .src = work->values, .bytes = pixels * EMBED_SIZEOF(int)});
     return has_before;
 }
 
@@ -702,12 +703,12 @@ static int encode_stream(char **argv)
     }
     // one frame at a time: the memory holds one frame of the input, whatever the count of frames
     StreamWork work;
-    memor.set(&(MemoriaCfg){.dst = &work, .bytes = sizeof(work), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = &work, .bytes = EMBED_SIZEOF(work), .val = 0u});
     work.coder_open = coder_open(&work.coder, width, height, allowed, mix, 1, 1);
     work.raw = (unsigned char *)bench_cell(pixels * 2ULL);
-    work.values = (int *)bench_cell(pixels * sizeof(int));
-    work.before = (int *)bench_cell_cleared(pixels * sizeof(int));
-    work.reference = (int *)bench_cell_cleared(pixels * sizeof(int));
+    work.values = (int *)bench_cell(pixels * EMBED_SIZEOF(int));
+    work.before = (int *)bench_cell_cleared(pixels * EMBED_SIZEOF(int));
+    work.reference = (int *)bench_cell_cleared(pixels * EMBED_SIZEOF(int));
     int status = 2;
     if (work.coder_open && (work.raw != 0) && (work.values != 0) && (work.before != 0) && (work.reference != 0))
     {
@@ -801,12 +802,12 @@ static int decode_stream(char **argv)
     const unsigned int max_value = get32(head + 16);
     const unsigned long long pixels = width * height;
     StreamWork work;
-    memor.set(&(MemoriaCfg){.dst = &work, .bytes = sizeof(work), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = &work, .bytes = EMBED_SIZEOF(work), .val = 0u});
     work.coder_open = coder_open(&work.coder, width, height, 0u, 1u, 0, 1);
     work.raw = (unsigned char *)bench_cell(pixels * 2ULL);
-    work.values = (int *)bench_cell(pixels * sizeof(int));
-    work.before = (int *)bench_cell_cleared(pixels * sizeof(int));
-    work.reference = (int *)bench_cell_cleared(pixels * sizeof(int));
+    work.values = (int *)bench_cell(pixels * EMBED_SIZEOF(int));
+    work.before = (int *)bench_cell_cleared(pixels * EMBED_SIZEOF(int));
+    work.reference = (int *)bench_cell_cleared(pixels * EMBED_SIZEOF(int));
     // one frame's bytes at a time; a frame larger than an encode's room for it is no frame of this coder
     work.bytes = work.coder_open ? (unsigned char *)bench_cell(work.coder.capacity) : 0;
     int status = 2;
@@ -1040,13 +1041,13 @@ static void frames_job_released(embed_u32 ticket, int run)
     (void)frames_ticket_pushed(&s_frames.jobs, ticket, &stamp);
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_frames.turnstiles, address,
                      &s_frames.jobs, stamp, &popped, &found);
     // Explicit cast reads the job of the place as the worker that its starter pushed
     FramesWorker *const work = (FramesWorker *)popped;
-    if ((work != NULL) && run)
+    if ((work != EMBED_NULL) && run)
     {
         frames_run(work);
         platform_thread_place_released();
@@ -1185,7 +1186,7 @@ static int frames_stream(char **argv)
         return 2;
     }
     FramesShared shared;
-    memor.set(&(MemoriaCfg){.dst = &shared, .bytes = sizeof(shared), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = &shared, .bytes = EMBED_SIZEOF(shared), .val = 0u});
     shared.samples_path = argv[2];
     shared.stream_path = argv[3];
     const unsigned long long width = get32(head + 4);
@@ -1193,17 +1194,17 @@ static int frames_stream(char **argv)
     shared.pixels = width * height;
     shared.frames = get32(head + 12);
     shared.offset = (int)((get32(head + 16) + 1u) / 2u);
-    unsigned long long *starts = (unsigned long long *)bench_cell(shared.frames * sizeof(unsigned long long));
-    unsigned long long *lengths = (unsigned long long *)bench_cell(shared.frames * sizeof(unsigned long long));
+    unsigned long long *starts = (unsigned long long *)bench_cell(shared.frames * EMBED_SIZEOF(unsigned long long));
+    unsigned long long *lengths = (unsigned long long *)bench_cell(shared.frames * EMBED_SIZEOF(unsigned long long));
     unsigned char *heads = (unsigned char *)bench_cell(shared.frames);
-    FramesWorker *workers = (FramesWorker *)bench_cell_cleared(threads * sizeof(FramesWorker));
+    FramesWorker *workers = (FramesWorker *)bench_cell_cleared(threads * EMBED_SIZEOF(FramesWorker));
     int status = 2;
     int open = (starts != 0) && (lengths != 0) && (heads != 0) && (workers != 0);
     for (unsigned int at = 0u; open && (at < threads); at += 1u)
     {
         workers[at].shared = &shared;
         open = coder_open(&workers[at].coder, width, height, 1u << CODER_TOWER, 1u, 1, 0);
-        workers[at].values = open ? (int *)bench_cell(shared.pixels * sizeof(int)) : 0;
+        workers[at].values = open ? (int *)bench_cell(shared.pixels * EMBED_SIZEOF(int)) : 0;
         workers[at].raw = open ? (unsigned char *)bench_cell(shared.pixels * 2ULL) : 0;
         workers[at].stream = open ? (unsigned char *)bench_cell(workers[at].coder.capacity) : 0;
         open = open && (workers[at].values != 0) && (workers[at].raw != 0) && (workers[at].stream != 0);

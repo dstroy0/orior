@@ -19,7 +19,7 @@ static char s_clipboard[64];
 
 static int clipboard_given(const SizeTextCtx *args)
 {
-    VerbaLinea line = {s_clipboard, sizeof(s_clipboard), 0ULL};
+    VerbaLinea line = {s_clipboard, EMBED_SIZEOF(s_clipboard), 0ULL};
     (void)mmgr_line_put_n(&line, args->text, args->size);
     (void)mmgr_line_finish(&line);
     return 1;
@@ -66,7 +66,7 @@ void tearDown(void)
 static void placed(unsigned long long line, unsigned long long col, int shift)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key,
                      .input = &(ViewInput){.type = VIEW_POSITION, .row = line, .column = col, .shift = shift},
                      .err_msg = &err_msg);
@@ -76,10 +76,10 @@ static void placed(unsigned long long line, unsigned long long col, int shift)
 static void blocked(const char *text, Position from, Position to)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     views_ended();
     cli_unity_file(s_tree, "a.txt", text);
-    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.txt", 20u, 80u, NULL, &err_msg) >= 0, why);
+    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.txt", 20u, 80u, EMBED_NULL, &err_msg) >= 0, why);
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = s_key}));
     placed(from.line, from.col, 0);
     placed(to.line, to.col, 1);
@@ -87,7 +87,7 @@ static void blocked(const char *text, Position from, Position to)
 
 static void text_taken(const EachTextLengthCfg *args)
 {
-    VerbaLinea line = {s_read, sizeof(s_read), 0ULL};
+    VerbaLinea line = {s_read, EMBED_SIZEOF(s_read), 0ULL};
     (void)mmgr_line_put_n(&line, args->text, args->length);
     (void)mmgr_line_finish(&line);
 }

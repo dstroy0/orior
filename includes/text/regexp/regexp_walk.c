@@ -349,8 +349,8 @@ EMBED_INLINE int regexp_on_look(const RegexpWalkCtx *args)
     const RegexpThen *then = args->then;
     RegexpSpan saved_groups[REGEXP_GROUPS];
     memor.cpy(&(MemoriaCfg){
-        .dst = saved_groups, .src = run->groups, .bytes = (regexp->groups + 1u) * sizeof(saved_groups[0])});
-    const RegexpThen frame = {REGEXP_THEN_TRUE, 0u, 0u, 0u, 0ULL, NULL};
+        .dst = saved_groups, .src = run->groups, .bytes = (regexp->groups + 1u) * EMBED_SIZEOF(saved_groups[0])});
+    const RegexpThen frame = {REGEXP_THEN_TRUE, 0u, 0u, 0u, 0ULL, EMBED_NULL};
     // the inner ends at its own frame, and thus the rest goes on in the direction of before
     const unsigned int back = run->back;
     run->back = (args->node_regexp_node_pointer->type == REGEXP_BEHIND) ? 1u : 0u;
@@ -360,7 +360,7 @@ EMBED_INLINE int regexp_on_look(const RegexpWalkCtx *args)
     if (args->node_regexp_node_pointer->negated)
     {
         memor.cpy(&(MemoriaCfg){
-            .dst = run->groups, .src = saved_groups, .bytes = (regexp->groups + 1u) * sizeof(saved_groups[0])});
+            .dst = run->groups, .src = saved_groups, .bytes = (regexp->groups + 1u) * EMBED_SIZEOF(saved_groups[0])});
         return !found && EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = regexp,
                                     .then = then, .at = at, .run = run);
     }
@@ -370,7 +370,7 @@ EMBED_INLINE int regexp_on_look(const RegexpWalkCtx *args)
         return 1;
     }
     memor.cpy(&(MemoriaCfg){
-        .dst = run->groups, .src = saved_groups, .bytes = (regexp->groups + 1u) * sizeof(saved_groups[0])});
+        .dst = run->groups, .src = saved_groups, .bytes = (regexp->groups + 1u) * EMBED_SIZEOF(saved_groups[0])});
     return 0;
 }
 
@@ -497,8 +497,8 @@ int regexp_match_into(const RegexpTextU32sCfg *args)
     {
         return 0;
     }
-    memor.set(
-        &(MemoriaCfg){.dst = args->groups, .val = 0, .bytes = (args->regexp->groups + 1u) * sizeof(args->groups[0])});
+    memor.set(&(MemoriaCfg){
+        .dst = args->groups, .val = 0, .bytes = (args->regexp->groups + 1u) * EMBED_SIZEOF(args->groups[0])});
     const char mark = 0;
     // the repeats' ends stored on this stack until they outgrow it
     unsigned int ends[REGEXP_ENDS_STACKED];
@@ -513,7 +513,7 @@ int regexp_match_into(const RegexpTextU32sCfg *args)
                      REGEXP_ENDS_STACKED,
                      0,
                      0u};
-    const RegexpThen end = {REGEXP_THEN_END, 0u, 0u, 0u, 0ULL, NULL};
+    const RegexpThen end = {REGEXP_THEN_END, 0u, 0u, 0u, 0ULL, EMBED_NULL};
     const int found = EMBED_CALL(regexp_match_index_internal.regexp_walk, RegexpMatchIndexCtx, .regexp = args->regexp,
                                  .index = args->regexp->root, .at = args->at, .run = &run, .then = &end);
     if (run.ends_reserved)

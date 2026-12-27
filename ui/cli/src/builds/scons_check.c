@@ -147,8 +147,9 @@ static const char *const s_setters[16] = {"Environment",   "Append",       "Appe
 #define CLI_SCONS_OTHER_TEXT (1u << 22u)
 
 // What one check works with: the text, the lines, the findings, and the file's folder and its SConstruct's. Then the
-// names that the file imports, in a cell with capacity for `imports_max`, and how many there are. The cell is NULL
-// while the check counts them. Then the names exported that the check matched to them, and the bytes that they take
+// names that the file imports, in a cell with capacity for `imports_max`, and how many there are. The cell is
+// EMBED_NULL while the check counts them. Then the names exported that the check matched to them, and the bytes that
+// they take
 typedef struct
 {
     const char *text;
@@ -195,19 +196,21 @@ typedef struct
 } SconsCheckCtx;
 // `size` bytes of `text` read as a file of SCons into `file_out`, its class bytes a cell. Returns the cell, for the
 // caller to give
-// back. Returns NULL, with no cell taken, where the text is past a read's max or the read fails. Also NULL where the
-// cellblock cannot meet the class bytes
+// back. Returns EMBED_NULL, with no cell taken, where the text is past a read's max or the read fails. Also EMBED_NULL
+// where the cellblock cannot meet the class bytes
 EMBED_INLINE unsigned char *check_read(const SconsCheckCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    unsigned char *const class_of =
-        (size <= CLI_SCONS_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_scons_work_states_owner) : NULL;
-    if ((class_of != NULL) && !EMBED_CALL(cli_scons_text_size_class_of_internal.read, CliSconsTextSizeClassOfCtx,
-                                          .text = text, .size = size, .class_of = class_of, .file_out = args->file_out))
+    unsigned char *const class_of = (size <= CLI_SCONS_TEXT)
+                                        ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_scons_work_states_owner)
+                                        : EMBED_NULL;
+    if ((class_of != EMBED_NULL) &&
+        !EMBED_CALL(cli_scons_text_size_class_of_internal.read, CliSconsTextSizeClassOfCtx, .text = text, .size = size,
+                    .class_of = class_of, .file_out = args->file_out))
     {
         g_platform_guard->buf_release(class_of, g_scons_work_states_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return class_of;
 }
@@ -268,12 +271,12 @@ static void check_script(const SconsScriptCfg *args)
     unsigned long long from = args->from;
     unsigned long long to = args->to;
     CliSconsCheck *const check = args->context;
-    if (memor.chr(&(MemoriaCfg){.src = args->written, .val = '$', .bytes = (embed_word)size}) != NULL)
+    if (memor.chr(&(MemoriaCfg){.src = args->written, .val = '$', .bytes = (embed_word)size}) != EMBED_NULL)
     {
         return;
     }
     char name[PATH_MAX_LEN];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     const char *base = check->folder;
     if ((size > 0u) && (args->written[0] == '#'))
     {
@@ -313,11 +316,11 @@ static void check_import(const SconsSpanCfg *args)
 {
     // Explicit cast reads the context as the check that the import is of
     CliSconsCheck *const check = (CliSconsCheck *)args->context;
-    if ((check->import == NULL) && (check->imports < CLI_SCONS_IMPORTS))
+    if ((check->import == EMBED_NULL) && (check->imports < CLI_SCONS_IMPORTS))
     {
         check->imports += 1u;
     }
-    else if ((check->import != NULL) && (check->imports < check->imports_max))
+    else if ((check->import != EMBED_NULL) && (check->imports < check->imports_max))
     {
         check->import[check->imports] = (CliSconsImport){args->from, args->to, 0};
         check->imports += 1u;
@@ -377,15 +380,16 @@ static void check_others_each(const FilesEachCfg *view)
             continue;
         }
         unsigned char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_scons_work_states_owner);
-        const unsigned long long size = (text != NULL) ? qry_member_file_read(other, text, bytes) : QRY_MEMBER_UNREAD;
-        SconsFile other_file = {NULL, 0ULL, NULL};
+        const unsigned long long size =
+            (text != EMBED_NULL) ? qry_member_file_read(other, text, bytes) : QRY_MEMBER_UNREAD;
+        SconsFile other_file = {EMBED_NULL, 0ULL, EMBED_NULL};
         unsigned char *const class_of =
             ((size != QRY_MEMBER_UNREAD) &&
              EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)text, .size = size))
                 ? EMBED_CALL(check_read, SconsCheckCtx, .text = (const char *)text, .size = size,
                              .file_out = &other_file)
-                : NULL;
-        if (class_of != NULL)
+                : EMBED_NULL;
+        if (class_of != EMBED_NULL)
         {
             EMBED_CALL(cli_scons_context_internal.export, CliSconsContextCtx, .named = check_export,
                        .context = args->check, .file = &other_file);
@@ -422,16 +426,16 @@ EMBED_INLINE void check_read_file(const SconsCheckCtx *args)
     EMBED_CALL(check_top_folder, SconsCheckCtx, .root = args->root, .path = path, .out = check->top);
     EMBED_CALL(cli_scons_context_each_script_internal.read_scripts, CliSconsContextEachScriptCtx,
                .each_scons_script = check_script, .context = check, .file = args->file);
-    check->import = NULL;
+    check->import = EMBED_NULL;
     check->imports = 0u;
     EMBED_CALL(cli_scons_name_internal.import, CliSconsNameCtx, .each = check_import, .context = check,
                .file = args->file);
     check->imports_max = check->imports;
     check->import = (check->imports_max > 0u)
-                        ? g_platform_guard->temporary_buf_alloc(check->imports_max * sizeof(CliSconsImport),
+                        ? g_platform_guard->temporary_buf_alloc(check->imports_max * EMBED_SIZEOF(CliSconsImport),
                                                                 g_scons_work_states_owner)
-                        : NULL;
-    if (check->import == NULL)
+                        : EMBED_NULL;
+    if (check->import == EMBED_NULL)
     {
         return;
     }
@@ -464,10 +468,10 @@ EMBED_INLINE void check_read_file(const SconsCheckCtx *args)
 
 void cli_scons_check(const CliSconsTextCtx *args)
 {
-    SconsFile file = {NULL, 0ULL, NULL};
+    SconsFile file = {EMBED_NULL, 0ULL, EMBED_NULL};
     unsigned char *const class_of =
         EMBED_CALL(check_read, SconsCheckCtx, .text = args->text, .size = args->size, .file_out = &file);
-    if (class_of != NULL)
+    if (class_of != EMBED_NULL)
     {
         EMBED_CALL(check_read_file, SconsCheckCtx, .root = args->root, .path = args->path, .text = args->text,
                    .lines = args->lines, .found = args->found, .file = &file);
@@ -501,10 +505,10 @@ void cli_scons_free(const CliSconsTextSizeContextCtx *args)
         EMBED_CALL(each, EachNameSizeCfg, .context = context, .name = s_globals[at],
                    .size = cellul.len(&(CatenaFinitaCfg){.src = s_globals[at], .cap = POOL_BYTES}));
     }
-    SconsFile file = {NULL, 0ULL, NULL};
+    SconsFile file = {EMBED_NULL, 0ULL, EMBED_NULL};
     unsigned char *const class_of =
         EMBED_CALL(check_read, SconsCheckCtx, .text = text, .size = size, .file_out = &file);
-    if (class_of != NULL)
+    if (class_of != EMBED_NULL)
     {
         CliSconsInput supplied = {each, context};
         EMBED_CALL(cli_scons_name_internal.import, CliSconsNameCtx, .each = check_input_import, .context = &supplied,
@@ -584,7 +588,7 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
     {
         return;
     }
-    if (memor.chr(&(MemoriaCfg){.src = text + token, .val = '.', .bytes = (embed_word)(at - token)}) != NULL)
+    if (memor.chr(&(MemoriaCfg){.src = text + token, .val = '.', .bytes = (embed_word)(at - token)}) != EMBED_NULL)
     {
         EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items, .words = s_methods,
                    .count = 52u, .type = "function", .detail = "environment");
@@ -633,10 +637,10 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
 
 void cli_scons_complete(const CliSconsTextSizeCtx *args)
 {
-    SconsFile file = {NULL, 0ULL, NULL};
+    SconsFile file = {EMBED_NULL, 0ULL, EMBED_NULL};
     unsigned char *const class_of =
         EMBED_CALL(check_read, SconsCheckCtx, .text = args->text, .size = args->at, .file_out = &file);
-    if (class_of != NULL)
+    if (class_of != EMBED_NULL)
     {
         EMBED_CALL(check_complete, SconsCheckCtx, .text = args->text, .at = args->at, .items = args->items,
                    .file = &file);

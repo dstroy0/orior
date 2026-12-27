@@ -33,11 +33,11 @@ EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(int count, cha
 static int platform_staged(int count, char **words)
 {
     // the words come first: a program can size its pool by a word of its command line
-    char **const arguments = (words != NULL) ? words : platform_arguments_read(&count);
+    char **const arguments = (words != EMBED_NULL) ? words : platform_arguments_read(&count);
     if (platform_open(program_pool_bytes(count, arguments)) == 0)
     {
         static const char refused[] = "  FAILED: the platform places the pool of the program\n";
-        platform_terminal_write(1, refused, sizeof(refused) - 1u);
+        platform_terminal_write(1, refused, EMBED_SIZEOF(refused) - 1u);
         return 1;
     }
     const int code = program_main(count, arguments);
@@ -52,7 +52,7 @@ int main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    return platform_staged(0, NULL);
+    return platform_staged(0, EMBED_NULL);
 }
 #elif defined(__linux__)
 // The program that the entry of the image runs with no C library before it. The kernel gave its words and its

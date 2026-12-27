@@ -273,7 +273,7 @@ EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const Mesh
         {
             // the alpha of the color mixes as the draw of the color mixes it
             const embed_u32 share = mesh_sampled(args->weights, u, v, linear, 1, COMPOSITOR_TEXELS_COLOR) >> 24u;
-            row[x] = mesh_weighed(row[x], (args->turn != NULL) ? mesh_turned(made, args->turn) : made, share);
+            row[x] = mesh_weighed(row[x], (args->turn != EMBED_NULL) ? mesh_turned(made, args->turn) : made, share);
         }
         else
         {
@@ -358,11 +358,11 @@ int compositor_triangles(const CompositorTrianglesCfg *args)
 {
     const Raster *const weights = args->weights;
     const int weighed = args->texels == COMPOSITOR_TEXELS_WEIGHED;
-    if (((args->count % 3u) != 0u) || (args->source == NULL) || (args->source->width == 0u) ||
+    if (((args->count % 3u) != 0u) || (args->source == EMBED_NULL) || (args->source->width == 0u) ||
         (args->source->height == 0u) || (args->smoothing > RASTER_SMOOTH_CUBIC) ||
         (args->sample[0] < -(embed_i32)MESH_HALF) || (args->sample[0] > (embed_i32)MESH_HALF) ||
         (args->sample[1] < -(embed_i32)MESH_HALF) || (args->sample[1] > (embed_i32)MESH_HALF) ||
-        (weighed && ((weights == NULL) || (weights->width == 0u) || (weights->height == 0u))))
+        (weighed && ((weights == EMBED_NULL) || (weights->width == 0u) || (weights->height == 0u))))
     {
         return 0;
     }

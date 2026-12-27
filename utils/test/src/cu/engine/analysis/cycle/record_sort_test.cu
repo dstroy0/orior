@@ -92,7 +92,7 @@ static void sort_given(void *cell, unsigned long long bytes)
 {
     if (s_sort_counting != 0)
     {
-        s_sort_held -= (cell != NULL) ? platform_cell_bytes(bytes) : 0ULL;
+        s_sort_held -= (cell != EMBED_NULL) ? platform_cell_bytes(bytes) : 0ULL;
         return;
     }
     platform_device_given(cell, platform_place_g_program_owner);
@@ -187,15 +187,17 @@ static int sort_ordered(const unsigned int *records, const unsigned int *order, 
 static void sort_records(SortResults *results, unsigned int *records, unsigned int *device_records)
 {
     const embed_word words = (embed_word)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
-    unsigned int *const device_order = (unsigned int *)platform_cell_taken(
-        (embed_word)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_order = (unsigned int *)platform_cell_taken(
-        (embed_word)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_order =
+        (unsigned int *)platform_cell_taken((embed_word)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_order =
+        (unsigned int *)platform_cell_taken((embed_word)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const seen = (unsigned char *)platform_cell_taken(
         (embed_word)SORT_TEST_RECORDS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *order_on_device = NULL;
-    int ok = (device_order != NULL) && (host_order != NULL) && (seen != NULL) &&
-             (sort_room((unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int), device_order,
+    unsigned int *order_on_device = EMBED_NULL;
+    int ok = (device_order != EMBED_NULL) && (host_order != EMBED_NULL) && (seen != EMBED_NULL) &&
+             (sort_room((unsigned long long)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int), device_order,
                         (void **)&order_on_device));
     sort_check(results, ok, "the orders are allocated on the host and the device");
     const unsigned int offsets[SORT_TEST_FIELDS] = {0u, 30u, 32u, 7u, 7u, 0u};
@@ -207,22 +209,23 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
         {
             records[word] = (unsigned int)sort_random();
         }
-        ok = sort_into(device_records, records, words * sizeof(unsigned int));
+        ok = sort_into(device_records, records, words * EMBED_SIZEOF(unsigned int));
         for (unsigned int g = 0u; (ok != 0) && (g < SORT_TEST_GROUPS); g += 1u)
         {
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             const int both = (sort_run(1, device_records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS,
                                        offsets[field], bits[field], order_on_device, &error) != CYCLE_ERROR) &&
                              (sort_out(device_order, order_on_device,
-                                       (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int))) &&
+                                       (unsigned long long)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int))) &&
                              (sort_run(0, records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS, offsets[field],
                                        bits[field], host_order, &error) != CYCLE_ERROR);
-            const int same = both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_order, .other = host_order,
-                                                 .bytes = (embed_word)SORT_TEST_RECORDS * sizeof(unsigned int)) == 0);
+            const int same =
+                both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_order, .other = host_order,
+                                    .bytes = (embed_word)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int)) == 0);
             char what[200];
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_put(&buffer_line, "fields of ");
                 mmgr_line_decimal(&buffer_line, bits[field], 1u);
                 mmgr_line_put(&buffer_line, " bits at bit ");
@@ -236,7 +239,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
             const int ordered = both && sort_ordered(records, host_order, SORT_TEST_RECORDS, groups[g],
                                                      SORT_TEST_RECORD_LIMBS, offsets[field], bits[field], seen);
             {
-                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                VerbaLinea buffer_line = mmgr_line_over(what, EMBED_SIZEOF(what));
                 mmgr_line_put(&buffer_line, "fields of ");
                 mmgr_line_decimal(&buffer_line, bits[field], 1u);
                 mmgr_line_put(&buffer_line, " bits at bit ");
@@ -254,7 +257,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
     for (int device = 0; (ok != 0) && (device < 2); device += 1)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         const unsigned int *const source = (device != 0) ? device_records : records;
         unsigned int *const target = (device != 0) ? order_on_device : host_order;
         sort_check(results,
@@ -273,7 +276,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
                    (device != 0) ? "the device refuses a field that passes its record"
                                  : "the host refuses a field that passes its record");
     }
-    sort_given(order_on_device, (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int));
+    sort_given(order_on_device, (unsigned long long)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int));
     platform_cell_released(device_order, platform_place_g_program_owner);
     platform_cell_released(host_order, platform_place_g_program_owner);
     platform_cell_released(seen, platform_place_g_program_owner);
@@ -291,17 +294,17 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     }
     EngineRecordKey key;
     EngineRecordLayout layout;
-    CycleRecord *record = NULL;
+    CycleRecord *record = EMBED_NULL;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .bytes = sizeof(key), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .bytes = EMBED_SIZEOF(key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = EMBED_SIZEOF(layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineRecordStep steps[1] = {EngineRecordStep{ENGINE_RECORD_FIELD, 0u, 0u, 0u}};
     const unsigned int outputs[1] = {0u};
     const unsigned int field_bits[1] = {32u};
     const unsigned int field_offset[1] = {32u};
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {SORT_TEST_RECORD_LIMBS, 0u, 0u};
-    const KeymathRecordRequest encode = {steps, 1u, field_bits, 1u, 1u, outputs, 1u, NULL, 0u, &key, &error};
+    const KeymathRecordRequest encode = {steps, 1u, field_bits, 1u, 1u, outputs, 1u, EMBED_NULL, 0u, &key, &error};
     const KeyScheduleRecordRequest position = {&key, field_offset, 1u, in_limbs, 1, &layout, &error};
     int ok = (keymath_record_encode(&encode) != KEYMATH_ERROR) &&
              (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR);
@@ -319,21 +322,23 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     }
     sort_check(results, ok, "the index program is encoded, arranged and loaded");
     const unsigned int out_limbs = layout.out_limbs;
-    unsigned int *const order = (unsigned int *)platform_cell_taken(
-        (embed_word)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const out =
-        (unsigned int *)platform_cell_taken((embed_word)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int),
+    unsigned int *const order =
+        (unsigned int *)platform_cell_taken((embed_word)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *device_order = NULL;
-    unsigned int *device_out = NULL;
-    const unsigned long long order_bytes = (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int);
-    const unsigned long long out_bytes = (unsigned long long)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int);
-    ok = ok && (order != NULL) && (out != NULL) && (sort_into(device_records, records, words * sizeof(unsigned int))) &&
+    unsigned int *const out =
+        (unsigned int *)platform_cell_taken((embed_word)SORT_TEST_RECORDS * out_limbs * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *device_order = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
+    const unsigned long long order_bytes = (unsigned long long)SORT_TEST_RECORDS * EMBED_SIZEOF(unsigned int);
+    const unsigned long long out_bytes = (unsigned long long)SORT_TEST_RECORDS * out_limbs * EMBED_SIZEOF(unsigned int);
+    ok = ok && (order != EMBED_NULL) && (out != EMBED_NULL) &&
+         (sort_into(device_records, records, words * EMBED_SIZEOF(unsigned int))) &&
          (sort_room(order_bytes, order, (void **)&device_order)) && (sort_room(out_bytes, out, (void **)&device_out)) &&
          (sort_run(1, device_records, SORT_TEST_RECORDS, group, SORT_TEST_RECORD_LIMBS, 32u, 32u, device_order,
                    &error) != CYCLE_ERROR);
     CycleRecordRunRequest sweep;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = sizeof(sweep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = EMBED_SIZEOF(sweep), .val = 0);
     sweep.record = record;
     sweep.device_in[0] = device_records;
     sweep.bodies[0] = SORT_TEST_RECORDS;
@@ -346,7 +351,8 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
         // the cells of the run beside what the test holds. The host's sweep gives the records
         sort_count(s_sort_held + cycle_record_run_bytes(out_limbs, SORT_TEST_RECORDS));
         const CycleRecordHostRequest host = {
-            &layout, {records, NULL, NULL}, {SORT_TEST_RECORDS, 0ULL, 0ULL}, order, SORT_TEST_RECORDS, out, &error};
+            &layout, {records, EMBED_NULL, EMBED_NULL}, {SORT_TEST_RECORDS, 0ULL, 0ULL}, order, SORT_TEST_RECORDS, out,
+            &error};
         ok = ok && (cycle_record_run_host(&host) != CYCLE_ERROR);
     }
     else
@@ -388,7 +394,7 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     s_sort_held -= record_held;
     platform_cell_released(order, platform_place_g_program_owner);
     platform_cell_released(out, platform_place_g_program_owner);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         cycle_record_release(record);
     }
@@ -401,17 +407,17 @@ static void sort_cases(SortResults *results)
 {
     const embed_word words = (embed_word)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
     unsigned int *const records = (unsigned int *)platform_cell_taken(
-        words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *device_records = NULL;
+        words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *device_records = EMBED_NULL;
     const int opened =
-        (records != NULL) && (sort_room(words * sizeof(unsigned int), records, (void **)&device_records));
+        (records != EMBED_NULL) && (sort_room(words * EMBED_SIZEOF(unsigned int), records, (void **)&device_records));
     sort_check(results, opened, "the random records are allocated on the host and the device");
     if (opened != 0)
     {
         sort_records(results, records, device_records);
         sort_index(results, records, device_records);
     }
-    sort_given(device_records, words * sizeof(unsigned int));
+    sort_given(device_records, words * EMBED_SIZEOF(unsigned int));
     platform_cell_released(records, platform_place_g_program_owner);
 }
 
@@ -424,7 +430,7 @@ int program_main(int count, char **arguments)
     results.line.out = (char *)platform_cell_taken((embed_word)SORT_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }

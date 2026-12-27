@@ -92,24 +92,25 @@ PLATFORM_DEVICE_KERNEL(classify_consensus_kernel, const long long *values, unsig
 
 static int classify_consensus(SimResults *results, const long long *values, long long *by_count, long long *by_median)
 {
-    long long *device_values = NULL;
-    long long *device_count = NULL;
-    long long *device_median = NULL;
+    long long *device_values = EMBED_NULL;
+    long long *device_count = EMBED_NULL;
+    long long *device_median = EMBED_NULL;
     int ok = sim_status_check(results,
-                              !platform_device_room_taken(CLASSIFY_LENGTH * sizeof(long long),
+                              !platform_device_room_taken(CLASSIFY_LENGTH * EMBED_SIZEOF(long long),
                                                           platform_place_g_program_owner, 1, (void **)&device_values),
                               "consensus");
     ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(CLASSIFY_FRAME * sizeof(long long),
+                                !platform_device_room_taken(CLASSIFY_FRAME * EMBED_SIZEOF(long long),
                                                             platform_place_g_program_owner, 1, (void **)&device_count),
                                 "consensus");
     ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(CLASSIFY_FRAME * sizeof(long long),
+                                !platform_device_room_taken(CLASSIFY_FRAME * EMBED_SIZEOF(long long),
                                                             platform_place_g_program_owner, 1, (void **)&device_median),
                                 "consensus");
-    ok = ok && sim_status_check(
-                   results, !platform_device_crossed_into(device_values, values, CLASSIFY_LENGTH * sizeof(long long)),
-                   "consensus: upload");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_into(device_values, values, CLASSIFY_LENGTH * EMBED_SIZEOF(long long)),
+             "consensus: upload");
     if (ok)
     {
         PLATFORM_DEVICE_LAUNCH(classify_consensus_kernel, 1u, (unsigned int)CLASSIFY_FRAME, 0u, device_values,
@@ -117,12 +118,14 @@ static int classify_consensus(SimResults *results, const long long *values, long
         ok = sim_status_check(results, !platform_device_waited(), "consensus: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "consensus: run");
     }
-    ok = ok && sim_status_check(
-                   results, !platform_device_crossed_out(by_count, device_count, CLASSIFY_FRAME * sizeof(long long)),
-                   "consensus: read");
-    ok = ok && sim_status_check(
-                   results, !platform_device_crossed_out(by_median, device_median, CLASSIFY_FRAME * sizeof(long long)),
-                   "consensus: read");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_out(by_count, device_count, CLASSIFY_FRAME * EMBED_SIZEOF(long long)),
+             "consensus: read");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_out(by_median, device_median, CLASSIFY_FRAME * EMBED_SIZEOF(long long)),
+             "consensus: read");
     platform_device_given(device_median, platform_place_g_program_owner);
     platform_device_given(device_count, platform_place_g_program_owner);
     platform_device_given(device_values, platform_place_g_program_owner);
@@ -307,11 +310,11 @@ int program_main(int argc, char **argv)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    ClassifyWork *const work =
-        (ClassifyWork *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(ClassifyWork)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    sim_check(&results, work != NULL, "work buffers");
-    if (work == NULL)
+    ClassifyWork *const work = (ClassifyWork *)platform_cell_cleared(
+        (unsigned long long)(1u), (unsigned long long)(EMBED_SIZEOF(ClassifyWork)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    sim_check(&results, work != EMBED_NULL, "work buffers");
+    if (work == EMBED_NULL)
     {
         return sim_close(&results, "classify reject recover");
     }
@@ -319,11 +322,11 @@ int program_main(int argc, char **argv)
     // frame's period, or the consensus of the frame's phases
     const unsigned long long recover = energy_recover_bytes(CLASSIFY_LENGTH, CLASSIFY_FRAME);
     const unsigned long long welford = energy_welford_bytes(CLASSIFY_LENGTH, CLASSIFY_FRAME);
-    const unsigned long long consensus = platform_cell_bytes(CLASSIFY_LENGTH * sizeof(long long)) +
-                                         (2ULL * platform_cell_bytes(CLASSIFY_FRAME * sizeof(long long)));
+    const unsigned long long consensus = platform_cell_bytes(CLASSIFY_LENGTH * EMBED_SIZEOF(long long)) +
+                                         (2ULL * platform_cell_bytes(CLASSIFY_FRAME * EMBED_SIZEOF(long long)));
     unsigned long long declared = (recover > welford) ? recover : welford;
     declared = (consensus > declared) ? consensus : declared;
-    if (!sim_job_submit(&results, "classify_reject_recover", 0, NULL, declared))
+    if (!sim_job_submit(&results, "classify_reject_recover", 0, EMBED_NULL, declared))
     {
         platform_cell_released(work, (unsigned int)platform_place_g_program_owner);
         return sim_close(&results, "classify reject recover");

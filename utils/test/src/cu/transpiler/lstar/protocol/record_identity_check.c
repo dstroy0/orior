@@ -46,8 +46,8 @@ static void check_that(int passed, const char *what)
 // the code of a question of one instruction, `low` and `high`, into `code`
 static void check_code(unsigned char *code, unsigned long long low, unsigned long long high)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code, .src = &low, .bytes = sizeof(low));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code + sizeof(low), .src = &high, .bytes = sizeof(high));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code, .src = &low, .bytes = EMBED_SIZEOF(low));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code + EMBED_SIZEOF(low), .src = &high, .bytes = EMBED_SIZEOF(high));
 }
 
 // the identity's hash of the code of `code` with its probe at `place`
@@ -87,9 +87,9 @@ int program_main(int count, char **words)
         question.composed_places = 5u;
         char line[256];
         const embed_word length =
-            run_channel_list_line_written(line, sizeof(line), "code", "cases", "answers", &question);
+            run_channel_list_line_written(line, EMBED_SIZEOF(line), "code", "cases", "answers", &question);
         char expected[256];
-        VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
+        VerbaLinea expected_line = mmgr_line_over(expected, EMBED_SIZEOF(expected));
         mmgr_line_put(&expected_line, "code 24 cases answers 9 1 ");
         mmgr_line_decimal(&expected_line, RUN_CASE_BYTES, 0u);
         mmgr_line_ch(&expected_line, ' ');

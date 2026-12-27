@@ -16,8 +16,8 @@ static int named_is(const Palette *palette, const char *required, Color color)
     {
         char name[64];
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
-                   .size = sizeof(name));
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = required, .cap = sizeof(name)}))
+                   .size = EMBED_SIZEOF(name));
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = required, .cap = EMBED_SIZEOF(name)}))
         {
             return EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette, .at = at) == color;
         }
@@ -33,13 +33,13 @@ static int named_differ(const Palette *palette)
     {
         char name[64];
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
-                   .size = sizeof(name));
+                   .size = EMBED_SIZEOF(name));
         for (unsigned int other = at + 1u; other < count; other += 1u)
         {
             char other_name[64];
             EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = other, .name = other_name,
-                       .size = sizeof(other_name));
-            if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = other_name, .cap = sizeof(name)}))
+                       .size = EMBED_SIZEOF(other_name));
+            if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = other_name, .cap = EMBED_SIZEOF(name)}))
             {
                 return 0;
             }
@@ -57,7 +57,7 @@ static const Color s_tokens_dark[] = {
     FORMATS_RGB(0xf2u, 0xd4u, 0x8au), FORMATS_RGB(0xffu, 0xffu, 0xffu), FORMATS_RGB(0xf2u, 0x9bu, 0xb0u),
     FORMATS_RGB(0x9fu, 0xe3u, 0xc8u),
 };
-#define TOKENS_DARK (sizeof(s_tokens_dark) / sizeof(s_tokens_dark[0]))
+#define TOKENS_DARK (EMBED_SIZEOF(s_tokens_dark) / EMBED_SIZEOF(s_tokens_dark[0]))
 
 // the contrast of `color` with `ground`, in tenths
 static unsigned int contrast_with(Color color, Color ground)
@@ -417,8 +417,8 @@ int program_main(int word_count, char **words)
     cli_check((own.colors.glass & 0x00ffffffu) == (dark->text_color & 0x00ffffffu), "and leave the color");
     char name[32];
     EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &own.colors, .at = 0u, .name = name,
-               .size = sizeof(name));
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "window.background", .cap = sizeof(name)}) &&
+               .size = EMBED_SIZEOF(name));
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "window.background", .cap = EMBED_SIZEOF(name)}) &&
                   (EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = &own.colors, .at = 0u) ==
                    dark->background_fill),
               "the first color named is the window's background");
@@ -501,7 +501,7 @@ int program_main(int word_count, char **words)
     const unsigned int named = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &own.colors);
     cli_check(named > own.colors.token_count, "the named colors count the tokens among them");
     EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &own.colors, .at = named - own.colors.token_count,
-               .name = name, .size = sizeof(name));
+               .name = name, .size = EMBED_SIZEOF(name));
     cli_check((name[0] == 't') && (name[5] == '.') &&
                   (EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = &own.colors,
                               .at = named - own.colors.token_count) == own.token[0].color),
@@ -515,12 +515,12 @@ int program_main(int word_count, char **words)
     // a value as text and read back
     char value[16];
     EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = FORMATS_RGB(0x12u, 0xa4u, 0xefu),
-               .text = value, .size = sizeof(value));
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef", .cap = sizeof(value)}),
+               .text = value, .size = EMBED_SIZEOF(value));
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef", .cap = EMBED_SIZEOF(value)}),
               "an opaque color is written in six digits");
     EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = RGBA(0x12u, 0xa4u, 0xefu, 0x33u),
-               .text = value, .size = sizeof(value));
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef33", .cap = sizeof(value)}),
+               .text = value, .size = EMBED_SIZEOF(value));
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef33", .cap = EMBED_SIZEOF(value)}),
               "a translucent one in eight");
     Color read_color = 0u;
     cli_check(EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12A4ef", .length = 7ULL,
@@ -572,30 +572,32 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < colors_named; at += 1u)
     {
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = dark, .at = at, .name = name,
-                   .size = sizeof(name));
-        number_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.lineNumber", .cap = sizeof(name)})
+                   .size = EMBED_SIZEOF(name));
+        number_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.lineNumber", .cap = EMBED_SIZEOF(name)})
                         ? at
                         : number_at;
-        comment_at =
-            cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "token.comment", .cap = sizeof(name)}) ? at : comment_at;
-        foreground_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.foreground", .cap = sizeof(name)})
-                            ? at
-                            : foreground_at;
+        comment_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "token.comment", .cap = EMBED_SIZEOF(name)})
+                         ? at
+                         : comment_at;
+        foreground_at =
+            cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.foreground", .cap = EMBED_SIZEOF(name)})
+                ? at
+                : foreground_at;
         low_count += (unsigned int)EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = at,
-                                              .tenths = &tenths, .under = under, .size = sizeof(under));
+                                              .tenths = &tenths, .under = under, .size = EMBED_SIZEOF(under));
     }
     cli_check(low_count == 1u, "one of the dark scheme's colors is under the least");
     cli_check(comment_at == colors_named, "the scheme names no token: a comment's color is a plugin's");
     cli_check(EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = number_at,
-                         .tenths = &tenths, .under = under, .size = sizeof(under)) &&
+                         .tenths = &tenths, .under = under, .size = EMBED_SIZEOF(under)) &&
                   (tenths == 28u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "editor.background", .cap = sizeof(under)}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "editor.background", .cap = EMBED_SIZEOF(under)}),
               "the line numbers are 2.8:1 on the editor's background");
     cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = foreground_at,
-                          .tenths = &tenths, .under = under, .size = sizeof(under)),
+                          .tenths = &tenths, .under = under, .size = EMBED_SIZEOF(under)),
               "the editor's text is over the least");
     cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = 0u, .tenths = &tenths,
-                          .under = under, .size = sizeof(under)),
+                          .under = under, .size = EMBED_SIZEOF(under)),
               "a color that is no text is not checked");
     static PaletteOwn dim;
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &dim, .scheme = SCHEME_DARK);
@@ -604,21 +606,24 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < colors_named; at += 1u)
     {
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &dim.colors, .at = at, .name = name,
-                   .size = sizeof(name));
-        secondary_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "text.secondary", .cap = sizeof(name)})
+                   .size = EMBED_SIZEOF(name));
+        secondary_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "text.secondary", .cap = EMBED_SIZEOF(name)})
                            ? at
                            : secondary_at;
     }
     cli_check(EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = &dim.colors, .at = secondary_at,
-                         .tenths = &tenths, .under = under, .size = sizeof(under)) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "window.background", .cap = sizeof(under)}),
+                         .tenths = &tenths, .under = under, .size = EMBED_SIZEOF(under)) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "window.background", .cap = EMBED_SIZEOF(under)}),
               "a color made dim goes under the least on the window's background");
     char ratio[16];
-    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 28u, .text = ratio, .size = sizeof(ratio));
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "2.8:1", .cap = sizeof(ratio)}),
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 28u, .text = ratio,
+               .size = EMBED_SIZEOF(ratio));
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "2.8:1", .cap = EMBED_SIZEOF(ratio)}),
               "a contrast reads as its ratio");
-    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 210u, .text = ratio, .size = sizeof(ratio));
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "21.0:1", .cap = sizeof(ratio)}), "and the max");
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 210u, .text = ratio,
+               .size = EMBED_SIZEOF(ratio));
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "21.0:1", .cap = EMBED_SIZEOF(ratio)}),
+              "and the max");
     cli_check((dark->fuse_ash == FORMATS_RGB(50u, 18u, 98u)) && (dark->fuse_burn == FORMATS_RGB(94u, 40u, 166u)) &&
                   (dark->fuse_fire == FORMATS_RGB(148u, 94u, 232u)),
               "a fuse's colors are the stylesheet's --fuse-ash, --fuse-burn and --fuse-fire");

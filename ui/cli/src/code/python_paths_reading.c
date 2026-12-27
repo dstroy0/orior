@@ -43,38 +43,38 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
     unsigned long long at = 0ULL;
     const unsigned long long expr_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)exprs * sizeof(CliExpr)));
+                    .at = at + ((unsigned long long)exprs * EMBED_SIZEOF(CliExpr)));
     const unsigned long long item_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)items * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)items * EMBED_SIZEOF(unsigned int)));
     const unsigned long long stack_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)items * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)items * EMBED_SIZEOF(unsigned int)));
     const unsigned long long range_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)items * sizeof(Values)));
+                    .at = at + ((unsigned long long)items * EMBED_SIZEOF(Values)));
     const unsigned long long character_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)characters * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)characters * EMBED_SIZEOF(unsigned int)));
     const unsigned long long value_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)CLI_PY_VALUES * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)CLI_PY_VALUES * EMBED_SIZEOF(unsigned int)));
     const unsigned long long found_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)CLI_PY_VALUES * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)CLI_PY_VALUES * EMBED_SIZEOF(unsigned int)));
     const unsigned long long start_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)lines * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)lines * EMBED_SIZEOF(unsigned int)));
     const unsigned long long length_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)lines * sizeof(unsigned int)));
+                    .at = at + ((unsigned long long)lines * EMBED_SIZEOF(unsigned int)));
     const unsigned long long text_at = at;
     at += text_max;
     const unsigned long long line_text_at = at;
     at += line_text;
     // the reading lives for the one script: a cell of the temporary tier
     args->py->read_state = g_platform_guard->temporary_buf_alloc(at, g_python_owner);
-    if (args->py->read_state == NULL)
+    if (args->py->read_state == EMBED_NULL)
     {
         return 0;
     }
@@ -100,8 +100,8 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
 void cli_py_read_state_free(CliPy *py)
 {
     g_platform_guard->buf_release(py->read_state, g_python_owner);
-    py->read_state = NULL;
-    memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
+    py->read_state = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = EMBED_SIZEOF(*py)});
     EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx, .py = py,
-               .text_out = NULL, .text_max = 0u, .start = NULL, .length_u32s = NULL, .lines_max = 0u);
+               .text_out = EMBED_NULL, .text_max = 0u, .start = EMBED_NULL, .length_u32s = EMBED_NULL, .lines_max = 0u);
 }

@@ -126,8 +126,8 @@ static const embed_i32 s_walk_roots[4][2] = {{0, REDDO2D_FIXED(3)},
 // Last is a walk of 4 frames with its root motion
 static const Reddo2dSprite s_sprites[3] = {
     {"a.hero", 4u, REDDO2D_FIXED(1) / 2, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4),
-     NULL},
-    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), NULL},
+     EMBED_NULL},
+    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), EMBED_NULL},
     {"a.walk", 4u, REDDO2D_FIXED(1) / 2, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4),
      s_walk_roots},
 };
@@ -192,7 +192,7 @@ static unsigned int row_of(const Reddo2dWorld *world, const char *object)
 
 static void start_checked(void)
 {
-    cli_check(read_of(s_text, &s_game, s_cell, sizeof(s_cell)) == REDDO2D_READ, "the game of the hero reads");
+    cli_check(read_of(s_text, &s_game, s_cell, EMBED_SIZEOF(s_cell)) == REDDO2D_READ, "the game of the hero reads");
     cli_check(begun(&s_world) == REDDO2D_READ, "the world begins");
     const unsigned int hero = row_of(&s_world, "actor.hero");
     cli_check((s_world.count == 2u) && (hero == 0u) && (s_world.x[hero] == REDDO2D_FIXED(20)) &&
@@ -226,7 +226,7 @@ static void steps_checked(void)
               "the collision destroys the rock, and the step of the game makes a new one after the rows that stay");
     cli_check(s_world.view_x == (s_world.x[hero] - REDDO2D_FIXED(50)), "the view keeps the hero in its middle");
     Reddo2dPads pads;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = sizeof(pads));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = EMBED_SIZEOF(pads));
     pads.pads[1].pressed = 1u << GAMEPAD_SOUTH;
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world, .pads = &pads);
     cli_check(s_world.y[hero] == REDDO2D_FIXED(6), "a press of a button of any pad runs its event");
@@ -262,7 +262,7 @@ static void digests_checked(void)
 
 static void grown_checked(void)
 {
-    cli_check(read_of(s_grown_text, &s_game_grown, s_cell_grown, sizeof(s_cell_grown)) == REDDO2D_READ,
+    cli_check(read_of(s_grown_text, &s_game_grown, s_cell_grown, EMBED_SIZEOF(s_cell_grown)) == REDDO2D_READ,
               "the game of the grown grammar reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_grown, .game = &s_game_grown,
                          .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u,
@@ -279,7 +279,7 @@ static void grown_checked(void)
               "a value comes from the first instance of an object, and a multiply takes the product");
     cli_check(s_grown.vspeed[fighter] == REDDO2D_FIXED(2), "a condition and an action take values of `self`");
     Reddo2dPads pads;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = sizeof(pads));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = EMBED_SIZEOF(pads));
     pads.pads[0].pressed = 1u << GAMEPAD_SOUTH;
     const embed_i32 x = s_grown.x[fighter];
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_grown, .pads = &pads);
@@ -303,7 +303,7 @@ static void walls_checked(void)
                                 .rows = 8u,
                                 .width = REDDO2D_FIXED(16),
                                 .height = REDDO2D_FIXED(16)};
-    cli_check(read_of(s_walls_text, &s_game_walls, s_cell_walls, sizeof(s_cell_walls)) == REDDO2D_READ,
+    cli_check(read_of(s_walls_text, &s_game_walls, s_cell_walls, EMBED_SIZEOF(s_cell_walls)) == REDDO2D_READ,
               "the game of the walls reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_walls, .game = &s_game_walls,
                          .sprites = s_sprites, .sprites_count = 2u, .tiles = &tiles) == REDDO2D_READ,
@@ -318,7 +318,7 @@ static void walls_checked(void)
 
 static void pushes_checked(void)
 {
-    cli_check(read_of(s_pushes_text, &s_game_pushes, s_cell_pushes, sizeof(s_cell_pushes)) == REDDO2D_READ,
+    cli_check(read_of(s_pushes_text, &s_game_pushes, s_cell_pushes, EMBED_SIZEOF(s_cell_pushes)) == REDDO2D_READ,
               "the game of the pushes reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_pushes, .game = &s_game_pushes,
                          .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u,
@@ -347,7 +347,7 @@ static void pushes_checked(void)
 
 static void roots_checked(void)
 {
-    cli_check(read_of(s_roots_text, &s_game_roots, s_cell_roots, sizeof(s_cell_roots)) == REDDO2D_READ,
+    cli_check(read_of(s_roots_text, &s_game_roots, s_cell_roots, EMBED_SIZEOF(s_cell_roots)) == REDDO2D_READ,
               "the game of the root motion reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_roots, .game = &s_game_roots,
                          .sprites = s_sprites, .sprites_count = 3u, .room_width = 400u,
@@ -396,7 +396,7 @@ static const char s_sounds_text[] = "game sounds\n"
 // game does not name, and two sounds in one action, each stop the read
 static void sounds_checked(void)
 {
-    cli_check(read_of(s_sounds_text, &s_game_sounds, s_cell_sounds, sizeof(s_cell_sounds)) == REDDO2D_READ,
+    cli_check(read_of(s_sounds_text, &s_game_sounds, s_cell_sounds, EMBED_SIZEOF(s_cell_sounds)) == REDDO2D_READ,
               "a game with sounds reads");
     cli_check((EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_sounds, .game = &s_game_sounds,
                           .sprites = s_sprites, .sprites_count = 2u) == REDDO2D_READ) &&
@@ -408,10 +408,10 @@ static void sounds_checked(void)
     stepped(&s_sounds, 1u, 1u);
     cli_check(s_sounds.sounds_played == 0u, "the next step starts with no sound");
     cli_check(read_of("game sounds\nview 32 24\nsound hit hit.wav\nstep audio_play_sound(gone)\n", &s_game_sounds,
-                      s_cell_sounds, sizeof(s_cell_sounds)) == REDDO2D_NAME_UNKNOWN,
+                      s_cell_sounds, EMBED_SIZEOF(s_cell_sounds)) == REDDO2D_NAME_UNKNOWN,
               "a sound that the game does not name stops the read");
     cli_check(read_of("game sounds\nview 32 24\nsound hit hit.wav\nstep audio_play_sound(hit hit)\n", &s_game_sounds,
-                      s_cell_sounds, sizeof(s_cell_sounds)) == REDDO2D_WORD_COUNT,
+                      s_cell_sounds, EMBED_SIZEOF(s_cell_sounds)) == REDDO2D_WORD_COUNT,
               "an action with two sounds stops the read");
 }
 
@@ -433,7 +433,7 @@ static const char s_places_text[] = "game places\n"
 // instance, each stop the read
 static void places_checked(void)
 {
-    cli_check(read_of(s_places_text, &s_game_places, s_cell_places, sizeof(s_cell_places)) == REDDO2D_READ,
+    cli_check(read_of(s_places_text, &s_game_places, s_cell_places, EMBED_SIZEOF(s_cell_places)) == REDDO2D_READ,
               "a game with places at a bone and at a contact reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_places, .game = &s_game_places,
                          .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u,
@@ -449,10 +449,10 @@ static void places_checked(void)
                   (s_places.y[spark] == REDDO2D_FIXED(21)),
               "a make at the contact comes at the middle of the overlap of the two masks");
     cli_check(read_of("game places\nobject spark\nstep instance.create(spark contact)\n", &s_game_places, s_cell_places,
-                      sizeof(s_cell_places)) == REDDO2D_UNKNOWN,
+                      EMBED_SIZEOF(s_cell_places)) == REDDO2D_UNKNOWN,
               "a contact outside a collision stops the read");
     cli_check(read_of("game places\nobject spark\nstep instance.create(spark bone raze.target.arm.front)\n",
-                      &s_game_places, s_cell_places, sizeof(s_cell_places)) == REDDO2D_UNKNOWN,
+                      &s_game_places, s_cell_places, EMBED_SIZEOF(s_cell_places)) == REDDO2D_UNKNOWN,
               "a bone in an event with no instance stops the read");
 }
 

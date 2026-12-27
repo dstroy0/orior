@@ -8,7 +8,7 @@
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
-// A file read: its text, mapped, and its size. The text is NULL where the call could not read it
+// A file read: its text, mapped, and its size. The text is EMBED_NULL where the call could not read it
 typedef struct
 {
     const char *text;
@@ -58,7 +58,7 @@ EMBED_INLINE CliDefsFile cli_map(const DefsCtx *args)
 
 EMBED_INLINE void cli_unmapped(const DefsCtx *args)
 {
-    if (args->file.text != NULL)
+    if (args->file.text != EMBED_NULL)
     {
         // the text is the bytes of the file's mapping
         g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file.text), g_defs_owner);
@@ -118,7 +118,7 @@ EMBED_INLINE void cli_cells_get(const DefsCtx *args)
 int cli_defs_lines(const CliDefsPathCfg *args)
 {
     const CliDefsFile file = EMBED_CALL(cli_map, DefsCtx, .path = args->path);
-    if (file.text == NULL)
+    if (file.text == EMBED_NULL)
     {
         return 0;
     }
@@ -127,7 +127,7 @@ int cli_defs_lines(const CliDefsPathCfg *args)
     unsigned long long number = 0ULL;
     for (const char *at = file.text; at < end; number += 1ULL)
     {
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const char *const next = EMBED_CALL(cli_line, DefsCtx, .at = at, .end = end, .stop = &stop);
         if (!EMBED_CALL(cli_skip, DefsCtx, .from = at, .to = stop))
         {

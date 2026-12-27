@@ -117,7 +117,7 @@ EMBED_INLINE unsigned int chain_links_checked(const ChainCtx *args)
     if ((args->length == 0u) || (whole != args->length) || (args->text[0] == '.') ||
         (args->text[args->length - 1u] == '.') ||
         (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = args->text, .cap = args->length, .other = "..",
-                    .other_len = 2u) != NULL))
+                    .other_len = 2u) != EMBED_NULL))
     {
         return REDDO2D_UNKNOWN;
     }
@@ -136,7 +136,7 @@ EMBED_INLINE unsigned int chain_star_found(const ChainStarCtx *args)
 {
     const ChainCtx *const search = args->search;
     Reddo2dVerbRow row;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &row, .val = 0, .bytes = sizeof(row));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &row, .val = 0, .bytes = EMBED_SIZEOF(row));
     // the front, the `*` and the back are the verb less its star and one byte, inside the row
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row.verb, .src = search->text, .bytes = args->from);
     row.verb[args->from] = '*';
@@ -175,8 +175,8 @@ EMBED_INLINE unsigned int chain_verb_found(const ChainCtx *args)
         const char *const dot =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = args->text + at, .cap = args->length - at, .byte = '.');
         // the dot, where found, lies inside the verb
-        at = ((dot != NULL) && (dot < args->text + args->length)) ? (unsigned int)(dot - args->text) + 1u
-                                                                  : args->length + 1u;
+        at = ((dot != EMBED_NULL) && (dot < args->text + args->length)) ? (unsigned int)(dot - args->text) + 1u
+                                                                        : args->length + 1u;
     }
     start[links] = args->length + 1u;
     for (unsigned int link = links; (code == REDDO2D_NONE) && (link > 0u); link -= 1u)
@@ -266,7 +266,7 @@ EMBED_INLINE unsigned int chain_named(const ChainCtx *args)
     front.scope = 0u;
     unsigned int verb_at = 0u;
     const char *dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = front.name, .cap = args->length, .byte = '.');
-    while (dot != NULL)
+    while (dot != EMBED_NULL)
     {
         // the dot lies inside the name, and the bytes from it to the end become 0
         const unsigned int cut = (unsigned int)(dot - front.name);
@@ -288,14 +288,14 @@ EMBED_INLINE unsigned int chain_named(const ChainCtx *args)
 unsigned int reddo2d_chain_read(const Reddo2dChainCfg *args)
 {
     Reddo2dChain *const chain = args->chain_out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = chain, .val = 0, .bytes = sizeof(*chain));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = chain, .val = 0, .bytes = EMBED_SIZEOF(*chain));
     chain->name = REDDO2D_NONE;
     chain->verb = REDDO2D_NONE;
     const char *const open =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = args->text, .cap = args->length, .byte = '(');
     // the bracket, where found, lies inside the text
     const unsigned int links =
-        ((open != NULL) && (open < args->text + args->length)) ? (unsigned int)(open - args->text) : args->length;
+        ((open != EMBED_NULL) && (open < args->text + args->length)) ? (unsigned int)(open - args->text) : args->length;
     unsigned int answer = (args->length == 0u) ? REDDO2D_UNKNOWN : REDDO2D_READ;
     if ((answer == REDDO2D_READ) && (links != args->length) && (args->text[args->length - 1u] != ')'))
     {
@@ -315,7 +315,7 @@ unsigned int reddo2d_chain_read(const Reddo2dChainCfg *args)
     }
     if (answer != REDDO2D_READ)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = chain, .val = 0, .bytes = sizeof(*chain));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = chain, .val = 0, .bytes = EMBED_SIZEOF(*chain));
         chain->name = REDDO2D_NONE;
         chain->verb = REDDO2D_NONE;
     }
@@ -351,7 +351,7 @@ unsigned int reddo2d_chain_parent(const Reddo2dChainCfg *args)
     }
     front.scope = args->scope;
     const char *dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = front.name, .cap = length, .byte = '.');
-    while (dot != NULL)
+    while (dot != EMBED_NULL)
     {
         // the dot lies inside the name, and the bytes from it to the end become 0
         const unsigned int cut = (unsigned int)(dot - front.name);
@@ -383,7 +383,7 @@ unsigned int reddo2d_chain_number(const Reddo2dChainCfg *args)
     {
         return REDDO2D_NUMBER;
     }
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const double value = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word, .end = &end);
     if (end != word + length)
     {
@@ -400,7 +400,7 @@ unsigned int reddo2d_chain_number(const Reddo2dChainCfg *args)
 unsigned int reddo2d_chain_names_sorted(const Reddo2dChainCfg *args)
 {
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = args->keys, .scratch = args->scratch,
-                     .bytes = sizeof(Reddo2dNameKey), .count = args->names_count, .order = chain_name_order);
+                     .bytes = EMBED_SIZEOF(Reddo2dNameKey), .count = args->names_count, .order = chain_name_order);
     for (unsigned int at = 1u; at < args->names_count; at += 1u)
     {
         if (chain_name_order(&args->keys[at - 1u], &args->keys[at]) == 0)

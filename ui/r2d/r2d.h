@@ -123,8 +123,8 @@ typedef struct
 // Then the window: the largest monitor, the system window and its title. Then its rasters, the raster that it draws
 // into, its frame, and the scale of the system there. Then the glyphs, the icons, the colors of r2d and the palette
 // over them. Then the chrome, the menu bar, the tip of the tool that the pointer rests on, and whether the window owes
-// a frame. Then Preferences and its system window, or NULL where Preferences does not show. Then whether the system
-// opens or closes that window now.
+// a frame. Then Preferences and its system window, or EMBED_NULL where Preferences does not show. Then whether the
+// system opens or closes that window now.
 //
 // Then the pointer that r2d draws over its main window. Then the pointer last sent to the surface, with its shape, its
 // count of bakes and its scale (pointer.h).
@@ -291,7 +291,7 @@ typedef struct
 } R2dFileCfg;
 // The file at `path` read once into a temporary cell at its size, into `text_out` with its bytes in `got_out`. The
 // answer is REDDO2D_READ, REDDO2D_UNREAD for a file that does not read, REDDO2D_TOO_LARGE past 64 MiB, or
-// REDDO2D_NO_CELL. The caller gives back the cell where it is not NULL (r2d_bake.c)
+// REDDO2D_NO_CELL. The caller gives back the cell where it is not EMBED_NULL (r2d_bake.c)
 unsigned int r2d_file_read(const R2dFileCfg *args);
 
 // The program on the words `words`: the window of the file, until it closes. The answer is the exit of the program

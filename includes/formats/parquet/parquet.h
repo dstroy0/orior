@@ -51,8 +51,8 @@ extern "C"
     // parquet_describe gave
     long long parquet_read(const EngineArrayRead *request);
 
-    // every member of the parquet file at `path`, in the order above, each name allocated and the list ended by NULL,
-    // into *names. The count, or 0 where the file is not parquet or its footer does not read
+    // every member of the parquet file at `path`, in the order above, each name allocated and the list ended by
+    // EMBED_NULL, into *names. The count, or 0 where the file is not parquet or its footer does not read
     unsigned int parquet_members(const EngineIngestTools *tools, const char *path, char ***names);
 
 #ifdef __cplusplus

@@ -56,7 +56,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -85,9 +85,9 @@ static void deform_checked(void)
     Reddo2dDopesheetEntry entries[8];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
-    int keyed = text_read(s_text, (unsigned int)(sizeof(s_text) - 1u)) &&
+    int keyed = text_read(s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u)) &&
                 (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
-                            .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .body_out = &body,
+                            .text = s_text, .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u), .body_out = &body,
                             .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
                             .owner = g_view_owner) == REDDO2D_READ);
     char text[1024];
@@ -105,21 +105,21 @@ static void deform_checked(void)
                                     .animation = 0u, .slot = 0u, .attachment = 0u, .numbers_read = numbers[frame - 1u],
                                     .frame = frame, .entries = entries, .entries_count = count, .entries_room = 8u,
                                     .entries_count_out = &count, .text_out = text, .length = length,
-                                    .text_room = sizeof(text), .length_out = &length);
+                                    .text_room = EMBED_SIZEOF(text), .length_out = &length);
     }
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    const unsigned long long wanted = sizeof(s_deformed) - 1u;
+    const unsigned long long wanted = EMBED_SIZEOF(s_deformed) - 1u;
     cli_check(
         keyed && (count == 4u) && (lines == 10u) && (out.at == wanted) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_deformed, .bytes = (embed_word)wanted) == 0),
         "each deform key goes at its frame, and a key of the frame takes the place of the key there");
     char whole[1024];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);
     (void)mmgr_line_put(&joined, s_deformed);
     (void)mmgr_line_put(&joined, "end\n");
@@ -170,7 +170,7 @@ static void skin_checked(void)
                                   "root.line.deform(line)\n"
                                   "root.line.deform(line skin red)\n"
                                   "vertices 1\n";
-    const unsigned int size = (unsigned int)(sizeof(s_red) - 1u);
+    const unsigned int size = (unsigned int)(EMBED_SIZEOF(s_red) - 1u);
     Reddo2dDopesheetEntry entries[4];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
@@ -189,16 +189,17 @@ static void skin_checked(void)
         keyed && EMBED_CALL(reddo2d_dopesheet.deformed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
                             .animation = 0u, .slot = 0u, .attachment = 1u, .numbers_read = numbers, .frame = 0u,
                             .entries = entries, .entries_count = count, .entries_room = 4u, .entries_count_out = &count,
-                            .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+                            .text_out = text, .length = length, .text_room = EMBED_SIZEOF(text), .length_out = &length);
     char put[256];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    cli_check(keyed && (count == 2u) && (out.at == (sizeof(s_keyed) - 1u)) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = sizeof(s_keyed) - 1u) == 0),
-              "the deform key of a path of another skin names that skin, and the key of default stays");
+    cli_check(
+        keyed && (count == 2u) && (out.at == (EMBED_SIZEOF(s_keyed) - 1u)) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = EMBED_SIZEOF(s_keyed) - 1u) == 0),
+        "the deform key of a path of another skin names that skin, and the key of default stays");
 }
 
 // A `boundingbox`, a clip and a linked mesh with keys of its own take a deform key. The linked mesh has the numbers of
@@ -237,7 +238,7 @@ static void kinds_checked(void)
                                   "vertices 1 1\n"
                                   "root.cloth.deform(copy offset 4)\n"
                                   "vertices 1 1\n";
-    const unsigned int size = (unsigned int)(sizeof(s_kinds) - 1u);
+    const unsigned int size = (unsigned int)(EMBED_SIZEOF(s_kinds) - 1u);
     const float numbers[6] = {0.0f, 0.0f, 4.0f, 0.0f, 5.0f, 5.0f};
     // the attachment of each `slot` that takes a key, in the order of the text
     const unsigned int attachments[3] = {0u, 1u, 3u};
@@ -257,19 +258,20 @@ static void kinds_checked(void)
                                     .animation = 0u, .slot = slot, .attachment = attachments[slot],
                                     .numbers_read = numbers, .frame = 0u, .entries = entries, .entries_count = count,
                                     .entries_room = 8u, .entries_count_out = &count, .text_out = text, .length = length,
-                                    .text_room = sizeof(text), .length_out = &length);
+                                    .text_room = EMBED_SIZEOF(text), .length_out = &length);
     }
     char put[512];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    cli_check(keyed && (out.at == (sizeof(s_keyed) - 1u)) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = sizeof(s_keyed) - 1u) == 0),
-              "a boundingbox, a clip and a linked mesh with its own keys take a deform key");
+    cli_check(
+        keyed && (out.at == (EMBED_SIZEOF(s_keyed) - 1u)) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = EMBED_SIZEOF(s_keyed) - 1u) == 0),
+        "a boundingbox, a clip and a linked mesh with its own keys take a deform key");
     char whole[1024];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, s_kinds, body.from);
     (void)mmgr_line_put(&joined, s_keyed);
     (void)mmgr_line_put(&joined, "end\n");
@@ -282,7 +284,7 @@ static void kinds_checked(void)
 // The mark of a vertex off its setup pose is 1
 static void held_checked(void)
 {
-    const int read = text_read(s_text, (unsigned int)(sizeof(s_text) - 1u));
+    const int read = text_read(s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u));
     float held[12];
     const unsigned int moved[1] = {4u};
     numbers_made(held, moved, 1u, 3.0f);

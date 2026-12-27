@@ -11,7 +11,7 @@
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// The tree's top that the search finds, NULL for none, and the text of bin_names.tsv there, NULL for none
+// The tree's top that the search finds, EMBED_NULL for none, and the text of bin_names.tsv there, EMBED_NULL for none
 static const char *s_top;
 static const char *s_bin_names;
 // the tool whose program the test does not find, and the name not beside the compiler, each "" for none
@@ -58,7 +58,7 @@ static char *cell_of(const char *text, unsigned long long *size, const CellOwner
 
 static int tree_given(const TreeCtx *args)
 {
-    if (s_top == NULL)
+    if (s_top == EMBED_NULL)
     {
         return 0;
     }
@@ -68,9 +68,9 @@ static int tree_given(const TreeCtx *args)
 
 static unsigned char *file_given(const CommandLinePathCtx *args)
 {
-    if (s_bin_names == NULL)
+    if (s_bin_names == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast gives the cell as the bytes that a read gives
     return (unsigned char *)cell_of(s_bin_names, args->size_pointer, args->owner);
@@ -114,10 +114,10 @@ static int folder_given(const WordsErrMsgCtx *args)
 
 static int build_given(const CliDisasmVerifyCompilerCfg *args)
 {
-    appended(s_given, sizeof(s_given), " ");
-    appended(s_given, sizeof(s_given), args->compiler);
-    appended(s_given, sizeof(s_given), " ");
-    appended(s_given, sizeof(s_given), args->target);
+    appended(s_given, EMBED_SIZEOF(s_given), " ");
+    appended(s_given, EMBED_SIZEOF(s_given), args->compiler);
+    appended(s_given, EMBED_SIZEOF(s_given), " ");
+    appended(s_given, EMBED_SIZEOF(s_given), args->target);
     if (!s_built)
     {
         mmgr_line_put(args->err_msg, "the build failed");
@@ -127,10 +127,10 @@ static int build_given(const CliDisasmVerifyCompilerCfg *args)
 
 static int lifted_given(const CliDisasmVerifyIrCfg *args)
 {
-    appended(s_given, sizeof(s_given), args->gnu ? " gnu " : " llvm ");
-    appended(s_given, sizeof(s_given), args->object);
-    appended(s_given, sizeof(s_given), " ");
-    appended(s_given, sizeof(s_given), args->ir);
+    appended(s_given, EMBED_SIZEOF(s_given), args->gnu ? " gnu " : " llvm ");
+    appended(s_given, EMBED_SIZEOF(s_given), args->object);
+    appended(s_given, EMBED_SIZEOF(s_given), " ");
+    appended(s_given, EMBED_SIZEOF(s_given), args->ir);
     if (!s_lifted)
     {
         mmgr_line_put(args->err_msg, "the lift failed");
@@ -140,7 +140,7 @@ static int lifted_given(const CliDisasmVerifyIrCfg *args)
 
 static unsigned int functions_given(const CliDisasmVerifyIrCfg *args)
 {
-    if (args->names == NULL)
+    if (args->names == EMBED_NULL)
     {
         if (s_fill_on_count)
         {
@@ -159,8 +159,8 @@ static unsigned int symbols_given(const CliDisasmVerifyCountErrMsgListerCfg *arg
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        appended(s_listed, sizeof(s_listed), " ");
-        appended(s_listed, sizeof(s_listed), args->names_callback[at]);
+        appended(s_listed, EMBED_SIZEOF(s_listed), " ");
+        appended(s_listed, EMBED_SIZEOF(s_listed), args->names_callback[at]);
         VerbaLinea symbol = {args->symbols_callback[at], NAME_MAX_LEN, 0ULL};
         if (s_symbols_found && (args->names_callback[at][0] != 'x'))
         {
@@ -207,7 +207,7 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
     {
         if (s_refused_after == 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         s_refused_after -= 1u;
     }
@@ -219,7 +219,7 @@ static RunResult *disassemble_given(const CliDisasmVerifyCountErrMsgCfg *args)
     if (!s_disassembles)
     {
         mmgr_line_put(args->err_msg, "objdump failed");
-        return NULL;
+        return EMBED_NULL;
     }
     RunResult *const run_result = run_result_alloc();
     run_result->out = cell_of("objdump", &run_result->out_size, g_runs_owner);
@@ -232,7 +232,7 @@ static const unsigned char *ghidra_given(const CliDisasmVerifyCountCfg *args)
     if (!s_ghidra_reads)
     {
         mmgr_line_put(args->err_msg, "ghidra failed");
-        return NULL;
+        return EMBED_NULL;
     }
     char *const text = cell_of("ghidra", args->size_pointer, g_programs_owner);
     if (s_fill_on_ghidra)
@@ -285,14 +285,14 @@ static int same_given(const CliDisasmVerifyOneCfg *args)
 
 static void err_given(const CommandLineCommandLineCtx *args)
 {
-    appended(s_errors, sizeof(s_errors), "\n");
-    appended(s_errors, sizeof(s_errors), args->text);
+    appended(s_errors, EMBED_SIZEOF(s_errors), "\n");
+    appended(s_errors, EMBED_SIZEOF(s_errors), args->text);
 }
 
 static void out_line_given(const CommandLineTextSizeCtx *args)
 {
-    appended(s_out, sizeof(s_out), "\n");
-    VerbaLinea line = {s_out, sizeof(s_out), CLI_UNITY_LENGTH(s_out)};
+    appended(s_out, EMBED_SIZEOF(s_out), "\n");
+    VerbaLinea line = {s_out, EMBED_SIZEOF(s_out), CLI_UNITY_LENGTH(s_out)};
     mmgr_line_put_n(&line, args->text, args->size);
     (void)mmgr_line_finish(&line);
 }
@@ -425,14 +425,14 @@ void test_a_toolchain_no_one_knows_names_those_there_are(void)
 void test_no_tree_or_no_command_line_in_its_names_is_no_project(void)
 {
     const char *const message = command_line_message("disasm-verify.no-project");
-    s_top = NULL;
+    s_top = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     s_top = "/top";
-    s_bin_names = NULL;
+    s_bin_names = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     // a row whose name is past a name's room, and a line too short to be a row
     static char long_row[300];
-    VerbaLinea line = {long_row, sizeof(long_row), 0ULL};
+    VerbaLinea line = {long_row, EMBED_SIZEOF(long_row), 0ULL};
     mmgr_line_put(&line, "cli\n\ncli\t");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
@@ -442,7 +442,7 @@ void test_no_tree_or_no_command_line_in_its_names_is_no_project(void)
     s_bin_names = long_row;
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     char expected[512];
-    VerbaLinea three = {expected, sizeof(expected), 0ULL};
+    VerbaLinea three = {expected, EMBED_SIZEOF(expected), 0ULL};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         mmgr_line_ch(&three, '\n');
@@ -462,7 +462,8 @@ void test_a_top_too_long_for_its_names_path_is_no_project(void)
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = s_errors, .cap = sizeof(s_errors), .other = "No orior project", .other_cap = POOL_BYTES}) != NULL);
+            .src = s_errors, .cap = EMBED_SIZEOF(s_errors), .other = "No orior project", .other_cap = POOL_BYTES}) !=
+        EMBED_NULL);
 }
 
 void test_each_program_not_found_says_why(void)
@@ -473,7 +474,8 @@ void test_each_program_not_found_says_why(void)
         s_tool_missing = tools[at];
         s_errors[0] = '\0';
         TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
-        TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_errors, .cap = sizeof(s_errors), .other = "\nno "}));
+        TEST_ASSERT_TRUE(
+            cellul.starts(&(CatenaFinitaCfg){.src = s_errors, .cap = EMBED_SIZEOF(s_errors), .other = "\nno "}));
     }
     s_tool_missing = "";
     const char *const beside[3] = {"llvm-dis", "llvm-nm", "llvm-objdump"};
@@ -482,9 +484,10 @@ void test_each_program_not_found_says_why(void)
         s_beside_missing = beside[at];
         s_errors[0] = '\0';
         TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
-        TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                             .src = s_errors, .cap = sizeof(s_errors), .other = beside[at], .other_cap = POOL_BYTES}) !=
-                         NULL);
+        TEST_ASSERT_TRUE(
+            cellul.find(&(CatenaFinitaCfg){
+                .src = s_errors, .cap = EMBED_SIZEOF(s_errors), .other = beside[at], .other_cap = POOL_BYTES}) !=
+            EMBED_NULL);
     }
 }
 
@@ -508,7 +511,7 @@ void test_the_loops_paths_too_long_or_its_folder_not_made_say_so(void)
     }
     // a command line's name past the program's path, with a short module
     static char names[PATH_MAX_LEN];
-    VerbaLinea line = {names, sizeof(names), 0ULL};
+    VerbaLinea line = {names, EMBED_SIZEOF(names), 0ULL};
     mmgr_line_put(&line, "cli\t");
     for (unsigned int at = 0u; at < NAME_MAX_LEN - 1u; at += 1u)
     {
@@ -527,7 +530,7 @@ void test_the_loops_paths_too_long_or_its_folder_not_made_say_so(void)
     s_folder_made = 0;
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     char expected[1024];
-    VerbaLinea five = {expected, sizeof(expected), 0ULL};
+    VerbaLinea five = {expected, EMBED_SIZEOF(expected), 0ULL};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         mmgr_line_ch(&five, '\n');
@@ -580,7 +583,7 @@ void test_a_program_whose_reason_passes_its_room_says_that_none_of_the_functions
 
 void test_a_second_reading_that_finds_no_cell_after_the_first_did_says_why(void)
 {
-    s_refused_size = CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction);
+    s_refused_size = CLI_DISASM_INSTRUCTIONS * EMBED_SIZEOF(CliDisasmInstruction);
     s_refused_after = 1u;
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     TEST_ASSERT_EQUAL_STRING("\nNot enough memory for the readings", s_errors);
@@ -610,25 +613,25 @@ void test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_ov
     TEST_ASSERT_EQUAL_STRING(" same xgone", s_listed);
     TEST_ASSERT_EQUAL_STRING("\n_same\t2\t2\tsame", s_out);
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_given,
-                                                    .cap = sizeof(s_given),
+                                                    .cap = EMBED_SIZEOF(s_given),
                                                     .other = " gnu /top/build/cli/x86_64-unknown-linux-gnu/objects/"
                                                              "__elsewhere__a.c.o",
-                                                    .other_cap = POOL_BYTES}) != NULL);
+                                                    .other_cap = POOL_BYTES}) != EMBED_NULL);
 }
 
 void test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules(void)
 {
     TEST_ASSERT_EQUAL_INT(1, verified((const char *const[]){"/topx/a.c", "--toolchain", "apple"}, 3u));
-    TEST_ASSERT_TRUE(
-        cellul.find(&(CatenaFinitaCfg){
-            .src = s_given, .cap = sizeof(s_given), .other = "/objects/__topx__a.c.o", .other_cap = POOL_BYTES}) !=
-        NULL);
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_given,
+                                                    .cap = EMBED_SIZEOF(s_given),
+                                                    .other = "/objects/__topx__a.c.o",
+                                                    .other_cap = POOL_BYTES}) != EMBED_NULL);
     s_given[0] = '\0';
     TEST_ASSERT_EQUAL_INT(1, verified((const char *const[]){"ui/a.c", "--function"}, 2u));
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = s_given, .cap = sizeof(s_given), .other = "/objects/--function.o", .other_cap = POOL_BYTES}) !=
-        NULL);
+            .src = s_given, .cap = EMBED_SIZEOF(s_given), .other = "/objects/--function.o", .other_cap = POOL_BYTES}) !=
+        EMBED_NULL);
 }
 
 void test_more_functions_named_than_the_loop_holds_keep_its_max(void)
@@ -666,7 +669,7 @@ void test_a_reading_that_fails_or_finds_no_room_says_why(void)
 void test_the_loop_over_a_module_finds_every_function_the_same(void)
 {
     static char module[PLATFORM_ENVIRONMENT_PATH_BYTES];
-    if (platform_environment("ORIOR_DISASM_LOOP", module, sizeof(module)) == 0ULL)
+    if (platform_environment("ORIOR_DISASM_LOOP", module, EMBED_SIZEOF(module)) == 0ULL)
     {
         TEST_IGNORE_MESSAGE("ORIOR_DISASM_LOOP names no module");
     }
@@ -680,7 +683,7 @@ void test_the_loop_over_a_module_finds_every_function_the_same(void)
 void test_a_path_is_made_of_its_parts_put_after_each_other(void)
 {
     char path[PATH_MAX_LEN];
-    const char *const parts[4] = {"build", "/", "module.o", NULL};
+    const char *const parts[4] = {"build", "/", "module.o", EMBED_NULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = path, .parts = parts));
     TEST_ASSERT_EQUAL_STRING("build/module.o", path);
 }

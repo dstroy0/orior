@@ -15,7 +15,7 @@
 // whether each stand-in below calls the tree's own part, for the cases that read a program on Windows itself
 static int s_tree_own;
 
-// the Windows folder that SystemRoot names, NULL where the environment names none
+// the Windows folder that SystemRoot names, EMBED_NULL where the environment names none
 static const char *s_windows;
 
 static int environment_given(const QueryNameValueCtx *args)
@@ -24,7 +24,7 @@ static int environment_given(const QueryNameValueCtx *args)
     {
         return query_name_value_internal.environment_read(args);
     }
-    if (s_windows == NULL)
+    if (s_windows == EMBED_NULL)
     {
         return 0;
     }
@@ -67,12 +67,13 @@ static embed_word s_movable_refused;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
+    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? EMBED_NULL
                                                                       : pool_guard()->movable_buf_alloc(size, owner);
 }
 
@@ -90,7 +91,7 @@ static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwne
 // ---- the programs of the case ----
 
 // The shape of a program: its machine and its optional header's magic, its imports and its delay-loaded imports, each
-// NULL after the last. Then the place of its imports' table, its sections, and the bytes cut from its end
+// EMBED_NULL after the last. Then the place of its imports' table, its sections, and the bytes cut from its end
 typedef struct
 {
     unsigned int machine;
@@ -126,7 +127,7 @@ static unsigned long long pe_made(unsigned char *bytes, const PeShape *shape)
     // the directories after the optional header's fields, and the section's table after the optional header
     const unsigned long long directories = 0x98u + ((shape->magic == 0x10bu) ? 96u : 112u);
     number_put(bytes, directories + 8u, shape->imports_rva, 4u);
-    number_put(bytes, directories + 104u, (shape->delayed != NULL) ? 0x1200u : 0u, 4u);
+    number_put(bytes, directories + 104u, (shape->delayed != EMBED_NULL) ? 0x1200u : 0u, 4u);
     number_put(bytes, 0x188u + 8u, 0x1000u, 4u);
     number_put(bytes, 0x188u + 12u, 0x1000u, 4u);
     number_put(bytes, 0x188u + 16u, 0x800u, 4u);
@@ -137,14 +138,16 @@ static unsigned long long pe_made(unsigned char *bytes, const PeShape *shape)
     number_put(bytes, 0x188u + 40u + 16u, 0x20u, 4u);
     number_put(bytes, 0x188u + 40u + 20u, 0xB00u, 4u);
     unsigned int name = 0u;
-    for (unsigned int at = 0u; (shape->imports != NULL) && (shape->imports[at] != NULL); at += 1u, name += 1u)
+    for (unsigned int at = 0u; (shape->imports != EMBED_NULL) && (shape->imports[at] != EMBED_NULL);
+         at += 1u, name += 1u)
     {
         number_put(bytes, 0x400u + (20u * at) + 12u, 0x1400u + (32u * name), 4u);
         memor.cpy(&(MemoriaCfg){.dst = &bytes[0x800u + (32u * name)],
                                 .src = shape->imports[at],
                                 .bytes = CLI_UNITY_LENGTH(shape->imports[at])});
     }
-    for (unsigned int at = 0u; (shape->delayed != NULL) && (shape->delayed[at] != NULL); at += 1u, name += 1u)
+    for (unsigned int at = 0u; (shape->delayed != EMBED_NULL) && (shape->delayed[at] != EMBED_NULL);
+         at += 1u, name += 1u)
     {
         number_put(bytes, 0x600u + (32u * at) + 4u, 0x1400u + (32u * name), 4u);
         memor.cpy(&(MemoriaCfg){.dst = &bytes[0x800u + (32u * name)],
@@ -157,7 +160,7 @@ static unsigned long long pe_made(unsigned char *bytes, const PeShape *shape)
 // the shape of a 64-bit program with `imports`
 static PeShape pe_of(const char *const *imports)
 {
-    return (PeShape){0x8664u, 0x20bu, imports, NULL, 0x1000u, 1u, 0ULL};
+    return (PeShape){0x8664u, 0x20bu, imports, EMBED_NULL, 0x1000u, 1u, 0ULL};
 }
 
 // a program of `shape` written as `name` in `folder`
@@ -183,7 +186,7 @@ static const CarcerMovableEntry *folder_cell(const char *folder)
 {
     const CarcerMovableEntry *const cell = pool_guard()->movable_buf_alloc(PATH_MAX_LEN, g_programs_owner);
     char text[PATH_MAX_LEN] = {0};
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = folder, .cap = sizeof(text)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = folder, .cap = EMBED_SIZEOF(text)});
     (void)pool_guard()->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = PATH_MAX_LEN});
     return cell;
@@ -192,7 +195,7 @@ static const CarcerMovableEntry *folder_cell(const char *folder)
 // the report of the case, and why a read failed
 static CliBinaryReport s_report;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // the program `name` of the program's folder read: what the read answers
 static int read_of(const char *name)
@@ -206,7 +209,7 @@ static int read_of(const char *name)
     return read;
 }
 
-// the library of the report named `name`, NULL where it has none
+// the library of the report named `name`, EMBED_NULL where it has none
 static const CliLibrary *library_of(const char *name)
 {
     for (unsigned int at = 0u; at < s_report.libraries; at += 1u)
@@ -216,7 +219,7 @@ static const CliLibrary *library_of(const char *name)
             return &s_report.library[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The folder `name` of Windows into `out`, joined as Windows joins it, with a backslash. On this system the backslash
@@ -258,7 +261,7 @@ static void number_append(unsigned int at, unsigned long long value, unsigned in
 // a Windows program of one section that imports the `count` names, the last of them delay-loaded, into s_bytes
 static void windows_program_written(const char *const *names, unsigned int count)
 {
-    memor.set(&(MemoriaCfg){.dst = s_bytes, .val = 0, .bytes = sizeof(s_bytes)});
+    memor.set(&(MemoriaCfg){.dst = s_bytes, .val = 0, .bytes = EMBED_SIZEOF(s_bytes)});
     memor.cpy(&(MemoriaCfg){.dst = s_bytes, .src = "MZ", .bytes = 2u});
     number_append(0x3Cu, 0x80u, 4u);
     memor.cpy(&(MemoriaCfg){.dst = s_bytes + 0x80u, .src = "PE\0\0", .bytes = 4u});
@@ -295,19 +298,19 @@ static void windows_program_written(const char *const *names, unsigned int count
 static char s_main_program[PATH_MAX_LEN];
 static char s_app[PATH_MAX_LEN];
 
-// the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not NULL
+// the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not EMBED_NULL
 static void assert_found(const char *name, unsigned int found, const char *by)
 {
-    const CliLibrary *library = NULL;
-    for (unsigned int at = 0u; (library == NULL) && (at < s_report.libraries); at += 1u)
+    const CliLibrary *library = EMBED_NULL;
+    for (unsigned int at = 0u; (library == EMBED_NULL) && (at < s_report.libraries); at += 1u)
     {
         library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = POOL_BYTES})
                       ? &s_report.library[at]
-                      : NULL;
+                      : EMBED_NULL;
     }
     TEST_ASSERT_NOT_NULL_MESSAGE(library, name);
     TEST_ASSERT_EQUAL_UINT(found, library->found);
-    if (by != NULL)
+    if (by != EMBED_NULL)
     {
         TEST_ASSERT_EQUAL_STRING(by, library->by);
     }
@@ -333,11 +336,11 @@ static void program_read(void)
     windows_program_written(s_helper, 2u);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                                .bytes = s_bytes, .size = sizeof(s_bytes)));
+                                .bytes = s_bytes, .size = EMBED_SIZEOF(s_bytes)));
     windows_program_written(s_main, 3u);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_app, .relative = "main.exe", .joined = s_main_program);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
-                                .path = s_main_program, .bytes = s_bytes, .size = sizeof(s_bytes)));
+                                .path = s_main_program, .bytes = s_bytes, .size = EMBED_SIZEOF(s_bytes)));
     // the tools folder handed as orior's PATH in a movable cell, as the process hands its folders
     const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(PATH_MAX_LEN, g_text_owner);
     TEST_ASSERT_NOT_NULL(folders);
@@ -360,7 +363,7 @@ void setUp(void)
     s_movable_refused = 0u;
     s_elf_read = 1;
     s_tree_own = 0;
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_folder("binary_program", s_program);
     cli_unity_folder("binary_windows", s_win);
     cli_unity_folder("binary_path", s_path_folder);
@@ -376,7 +379,7 @@ void setUp(void)
     s_windows = s_win;
     s_system_folders = (ToolchainsFolders){folder_cell(s_path_folder), 1u};
     s_orior_cell = folder_cell(s_orior_folder);
-    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = sizeof(s_report)});
+    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = EMBED_SIZEOF(s_report)});
     s_err.at = 0ULL;
     s_why[0] = '\0';
 }
@@ -404,12 +407,12 @@ void test_a_text_is_read_to_its_zero_within_the_bytes_and_its_room(void)
     static const unsigned char bytes[8] = {'a', 'b', 0u, 'c', 'd'};
     char out[4];
     TEST_ASSERT_TRUE(cli_binary_text(
-        &(CliBinaryBytesCfg){.bytes = bytes, .size = 8ULL, .at = 0ULL, .out = out, .capacity = sizeof(out)}));
+        &(CliBinaryBytesCfg){.bytes = bytes, .size = 8ULL, .at = 0ULL, .out = out, .capacity = EMBED_SIZEOF(out)}));
     TEST_ASSERT_EQUAL_STRING("ab", out);
     TEST_ASSERT_FALSE(cli_binary_text(
-        &(CliBinaryBytesCfg){.bytes = bytes, .size = 5ULL, .at = 3ULL, .out = out, .capacity = sizeof(out)}));
+        &(CliBinaryBytesCfg){.bytes = bytes, .size = 5ULL, .at = 3ULL, .out = out, .capacity = EMBED_SIZEOF(out)}));
     TEST_ASSERT_FALSE(cli_binary_text(
-        &(CliBinaryBytesCfg){.bytes = bytes, .size = 8ULL, .at = 8ULL, .out = out, .capacity = sizeof(out)}));
+        &(CliBinaryBytesCfg){.bytes = bytes, .size = 8ULL, .at = 8ULL, .out = out, .capacity = EMBED_SIZEOF(out)}));
     TEST_ASSERT_FALSE(
         cli_binary_text(&(CliBinaryBytesCfg){.bytes = bytes, .size = 8ULL, .at = 0ULL, .out = out, .capacity = 2ULL}));
 }
@@ -438,8 +441,8 @@ static int imports_of(const PeShape *shape, unsigned int capacity)
 
 void test_the_imports_and_the_delay_loaded_imports_are_read_once_each(void)
 {
-    static const char *const imports[4] = {"A.dll", "b.dll", "a.DLL", NULL};
-    static const char *const delayed[2] = {"late.dll", NULL};
+    static const char *const imports[4] = {"A.dll", "b.dll", "a.DLL", EMBED_NULL};
+    static const char *const delayed[2] = {"late.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     shape.delayed = delayed;
     TEST_ASSERT_EQUAL_INT(3, imports_of(&shape, 8u));
@@ -470,7 +473,7 @@ void test_a_program_whose_path_passes_the_room_of_a_path_is_refused(void)
 
 void test_a_file_that_is_no_windows_program_says_why(void)
 {
-    PeShape shape = pe_of(NULL);
+    PeShape shape = pe_of(EMBED_NULL);
     shape.size = 0x3fULL;
     TEST_ASSERT_EQUAL_INT(-1, imports_of(&shape, 8u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("binary.file-ends-inside-headers"), s_why);
@@ -499,7 +502,7 @@ void test_a_file_that_is_no_windows_program_says_why(void)
 
 void test_a_table_outside_the_sections_or_cut_short_reads_none_past_it(void)
 {
-    static const char *const imports[2] = {"a.dll", NULL};
+    static const char *const imports[2] = {"a.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     shape.imports_rva = 0x9000u;
     TEST_ASSERT_EQUAL_INT(0, imports_of(&shape, 8u));
@@ -518,7 +521,7 @@ void test_a_table_outside_the_sections_or_cut_short_reads_none_past_it(void)
 void test_an_entry_whose_name_is_none_or_outside_the_file_is_passed_over(void)
 {
     static unsigned char bytes[3072];
-    static const char *const imports[3] = {"a.dll", "b.dll", NULL};
+    static const char *const imports[3] = {"a.dll", "b.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     (void)pe_made(bytes, &shape);
     unsigned int machine = 0u;
@@ -560,8 +563,8 @@ void test_each_library_is_looked_for_where_windows_looks_and_read_in_turn(void)
                                             "orior.dll",
                                             "gone.dll",
                                             "A.DLL",
-                                            NULL};
-    static const char *const second[2] = {"b.dll", NULL};
+                                            EMBED_NULL};
+    static const char *const second[2] = {"b.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     pe_written(s_program, "app.exe", &shape);
     shape = pe_of(second);
@@ -604,7 +607,7 @@ void test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64(void)
     windows_folder("SysWOW64", wow);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = wow));
     file_put(wow, "wow.dll", "w");
-    static const char *const imports[2] = {"wow.dll", NULL};
+    static const char *const imports[2] = {"wow.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     shape.machine = 0x14cu;
     shape.magic = 0x10bu;
@@ -612,14 +615,14 @@ void test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64(void)
     TEST_ASSERT_TRUE(read_of("old.exe"));
     TEST_ASSERT_EQUAL_UINT(CLI_FOUND_SYSTEM, library_of("wow.dll")->found);
     // with no SystemRoot, Windows' own folder takes its place, which holds no such library here
-    s_windows = NULL;
+    s_windows = EMBED_NULL;
     TEST_ASSERT_TRUE(read_of("old.exe"));
     TEST_ASSERT_EQUAL_UINT(CLI_FOUND_MISSING, library_of("wow.dll")->found);
 }
 
 void test_a_program_that_breaks_its_form_reads_no_library(void)
 {
-    PeShape shape = pe_of(NULL);
+    PeShape shape = pe_of(EMBED_NULL);
     shape.magic = 0x107u;
     pe_written(s_program, "bad.exe", &shape);
     TEST_ASSERT_FALSE(read_of("bad.exe"));
@@ -628,7 +631,7 @@ void test_a_program_that_breaks_its_form_reads_no_library(void)
 
 void test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits(void)
 {
-    static const char *const imports[2] = {"gone.dll", NULL};
+    static const char *const imports[2] = {"gone.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     pe_written(s_program, "app.exe", &shape);
     s_refused_size = (embed_word)CLI_BINARY_LIBRARIES * NAME_MAX_LEN;
@@ -641,8 +644,8 @@ void test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits(void)
 
 void test_a_queue_past_its_first_room_grows(void)
 {
-    static const char *const imports[11] = {"l0.dll", "l1.dll", "l2.dll", "l3.dll", "l4.dll", "l5.dll",
-                                            "l6.dll", "l7.dll", "l8.dll", "l9.dll", NULL};
+    static const char *const imports[11] = {"l0.dll", "l1.dll", "l2.dll", "l3.dll", "l4.dll",  "l5.dll",
+                                            "l6.dll", "l7.dll", "l8.dll", "l9.dll", EMBED_NULL};
     PeShape shape = pe_of(imports);
     pe_written(s_program, "app.exe", &shape);
     TEST_ASSERT_TRUE(read_of("app.exe"));
@@ -655,9 +658,9 @@ void test_a_queue_past_its_first_room_grows(void)
 
 void test_a_found_library_whose_imports_find_no_room_in_the_queue_queues_what_fits(void)
 {
-    static const char *const first[2] = {"a.dll", NULL};
-    static const char *const many[9] = {"m0.dll", "m1.dll", "m2.dll", "m3.dll", "m4.dll",
-                                        "m5.dll", "m6.dll", "m7.dll", NULL};
+    static const char *const first[2] = {"a.dll", EMBED_NULL};
+    static const char *const many[9] = {"m0.dll", "m1.dll", "m2.dll", "m3.dll",  "m4.dll",
+                                        "m5.dll", "m6.dll", "m7.dll", EMBED_NULL};
     PeShape shape = pe_of(first);
     pe_written(s_program, "app.exe", &shape);
     shape = pe_of(many);
@@ -672,14 +675,14 @@ void test_a_found_library_whose_imports_find_no_room_in_the_queue_queues_what_fi
 void test_a_report_that_holds_its_most_libraries_takes_no_more(void)
 {
     static unsigned char bytes[3072];
-    static const char *const imports[2] = {"gone.dll", NULL};
+    static const char *const imports[2] = {"gone.dll", EMBED_NULL};
     const PeShape shape = pe_of(imports);
     const unsigned long long size = pe_made(bytes, &shape);
     s_report.libraries = CLI_BINARY_LIBRARIES;
     TEST_ASSERT_TRUE(cli_pe_read(&(BinaryCtx){.bytes = bytes,
                                               .size = size,
                                               .path = "app.exe",
-                                              .orior_path = NULL,
+                                              .orior_path = EMBED_NULL,
                                               .orior_count = 0u,
                                               .report = &s_report,
                                               .err_msg = &s_err}));
@@ -689,13 +692,13 @@ void test_a_report_that_holds_its_most_libraries_takes_no_more(void)
 void test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds_nothing_beside_it(void)
 {
     static unsigned char bytes[3072];
-    static const char *const imports[2] = {"gone.dll", NULL};
+    static const char *const imports[2] = {"gone.dll", EMBED_NULL};
     const PeShape shape = pe_of(imports);
     const unsigned long long size = pe_made(bytes, &shape);
     TEST_ASSERT_TRUE(cli_pe_read(&(BinaryCtx){.bytes = bytes,
                                               .size = size,
                                               .path = "app.exe",
-                                              .orior_path = NULL,
+                                              .orior_path = EMBED_NULL,
                                               .orior_count = 0u,
                                               .report = &s_report,
                                               .err_msg = &s_err}));
@@ -751,7 +754,8 @@ void test_a_file_that_cannot_be_read_says_so(void)
 {
     TEST_ASSERT_FALSE(read_of("none.exe"));
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = s_why, .cap = sizeof(s_why), .other = "none.exe", .other_cap = 9u}) != NULL);
+                         .src = s_why, .cap = EMBED_SIZEOF(s_why), .other = "none.exe", .other_cap = 9u}) !=
+                     EMBED_NULL);
 }
 
 // ---- the cases of the first suite of binary.c ----
@@ -763,8 +767,8 @@ void test_a_windows_program_releases_its_machine_imports_and_delayed_imports(voi
     unsigned int machine = 0u;
     windows_program_written(s_names, 3u);
     TEST_ASSERT_EQUAL_INT(3, EMBED_CALL(cli_binary_err_msg.pe_imports, CliBinaryErrMsgCfg, .bytes = s_bytes,
-                                        .size = sizeof(s_bytes), .machine = &machine, .names = s_found, .count_i32 = 0,
-                                        .capacity_u32 = 8u, .err_msg = &s_err_msg));
+                                        .size = EMBED_SIZEOF(s_bytes), .machine = &machine, .names = s_found,
+                                        .count_i32 = 0, .capacity_u32 = 8u, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_HEX(0x8664u, machine);
     TEST_ASSERT_EQUAL_STRING("KERNEL32.dll", s_found[0]);
     TEST_ASSERT_EQUAL_STRING("libstdc++-6.dll", s_found[1]);
@@ -816,7 +820,7 @@ void test_windows_a_delayed_import_found_nowhere_is_missing(void)
 {
 #if defined(_WIN32)
     program_read();
-    assert_found("nowhere.dll", CLI_FOUND_MISSING, NULL);
+    assert_found("nowhere.dll", CLI_FOUND_MISSING, EMBED_NULL);
 #else
     TEST_IGNORE_MESSAGE("the Windows loader's search");
 #endif

@@ -131,7 +131,7 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
     const StallField *const rd_field = field_of(&fields, "rd");
     const StallField *const ra_field = field_of(&fields, "ra");
     const StallField *const rb_field = field_of(&fields, "rb");
-    if ((stall_field == NULL) || (rd_field == NULL) || (ra_field == NULL) || (rb_field == NULL))
+    if ((stall_field == EMBED_NULL) || (rd_field == EMBED_NULL) || (ra_field == EMBED_NULL) || (rb_field == EMBED_NULL))
     {
         curve_said(ksc, " gives no stall field or not every register field");
         stall_fields_ended(&fields);
@@ -166,18 +166,18 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
     stall_cases(&s_question, s_curve_places);
     unsigned long long queries = 0ULL;
     PlatformArray rows;
-    platform_array_begun(&rows, sizeof(CurveRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&rows, EMBED_SIZEOF(CurveRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     IdentityCode code;
     identity_code_begun(&code, PLATFORM_TIER_TEMPORARY);
     PlatformArray links;
-    platform_array_begun(&links, sizeof(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&links, EMBED_SIZEOF(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformArray times;
-    platform_array_begun(&times, sizeof(CurveTime), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&times, EMBED_SIZEOF(CurveTime), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long task_at = 0ULL; task_at < task_count; task_at += 1ULL)
     {
         const char *const task = tasks[task_at].text;
         const HostCases *const task_host = host_cases_of(&host, task);
-        if ((task_host == NULL) || !chain_code_read(engine, task, &code, &links))
+        if ((task_host == EMBED_NULL) || !chain_code_read(engine, task, &code, &links))
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  ");
@@ -312,7 +312,7 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
                 platform_line_out_ended();
             }
             CurveRow row;
-            VerbaLinea row_line = mmgr_line_over(row.text, sizeof(row.text));
+            VerbaLinea row_line = mmgr_line_over(row.text, EMBED_SIZEOF(row.text));
             mmgr_line_put(&row_line, "run answers ");
             mmgr_line_hex(&row_line, truthy, 8u);
             mmgr_line_put(&row_line, " curve ");
@@ -342,7 +342,7 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
                 platform_line_out_ended();
             }
             CurveRow row;
-            VerbaLinea row_line = mmgr_line_over(row.text, sizeof(row.text));
+            VerbaLinea row_line = mmgr_line_over(row.text, EMBED_SIZEOF(row.text));
             mmgr_line_put(&row_line, "run answers ");
             mmgr_line_hex(&row_line, soonest_threads, 8u);
             mmgr_line_put(&row_line, " curve ");
@@ -368,18 +368,18 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
     run_channel_close();
     // each task's rows in place of that task's alone, every other task's curve retained
     const char **const own =
-        (const char **)platform_cell_taken(((rows.count != 0ULL) ? rows.count : 1ULL) * sizeof(const char *),
+        (const char **)platform_cell_taken(((rows.count != 0ULL) ? rows.count : 1ULL) * EMBED_SIZEOF(const char *),
                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long task_at = 0ULL; (own != NULL) && (task_at < task_count); task_at += 1ULL)
+    for (unsigned long long task_at = 0ULL; (own != EMBED_NULL) && (task_at < task_count); task_at += 1ULL)
     {
         const char *const task = tasks[task_at].text;
         char step[CARRIER_TEXT_MAX];
-        VerbaLinea step_line = mmgr_line_over(step, sizeof(step));
+        VerbaLinea step_line = mmgr_line_over(step, EMBED_SIZEOF(step));
         mmgr_line_put(&step_line, "curve ");
         mmgr_line_put(&step_line, task);
         (void)mmgr_line_finish(&step_line);
         char marked[CARRIER_TEXT_MAX + 2u];
-        VerbaLinea marked_line = mmgr_line_over(marked, sizeof(marked));
+        VerbaLinea marked_line = mmgr_line_over(marked, EMBED_SIZEOF(marked));
         mmgr_line_ch(&marked_line, ' ');
         mmgr_line_put(&marked_line, step);
         mmgr_line_ch(&marked_line, ' ');
@@ -402,7 +402,7 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
             return 1;
         }
     }
-    if (own == NULL)
+    if (own == EMBED_NULL)
     {
         curve_said(ksc, ": the pool cannot meet the rows, and nothing is written");
         platform_array_ended(&rows);

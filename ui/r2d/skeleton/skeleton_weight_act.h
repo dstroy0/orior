@@ -39,21 +39,21 @@ typedef struct
     unsigned int to;
 } R2dSkeletonWeightsWork;
 
-// The action `work_read` on the attachment of `vertices_read`, with its mesh `mesh_read` or NULL. Its new vertices go
-// into `vertices_out`, or into `mesh_out` for a mesh. 1, or 0 where nothing changes
+// The action `work_read` on the attachment of `vertices_read`, with its mesh `mesh_read` or EMBED_NULL. Its new
+// vertices go into `vertices_out`, or into `mesh_out` for a mesh. 1, or 0 where nothing changes
 int r2d_skeleton_weight_act_changed(const R2dSkeletonWeightActCfg *args);
 // The bones of the mesh `mesh_read` bound to the new mesh `mesh_out`. The mesh `mesh_room` is room for the work. 1, or
 // 0 where the new mesh takes no bone
 int r2d_skeleton_weight_act_kept(const R2dSkeletonWeightActCfg *args);
 
 // The bits of the locked bones and of the selected bones come from the bones list, and `vertex_picks` has the selected
-// vertices, NULL for each vertex. Prune leaves `most` bones on a vertex and no weight under `least`. Bind takes the
-// bones of the bits `bound_read`.
+// vertices, EMBED_NULL for each vertex. Prune leaves `most` bones on a vertex and no weight under `least`. Bind takes
+// the bones of the bits `bound_read`.
 //
 // The weights `other_read` are those of the other attachment of Weld, of the stroke, or of the copy. The mesh of Weld
-// is `other_mesh_read`, NULL for no mesh, and `weld` is one of REDDO2D_WELD_*. Weld adds the count of its vertices to
-// `welds_out`. A copy has the names of its bones, and
-// the vertices that it comes from in `copied_picks_read`. The tables `made_out` and `room_out` are room for the work
+// is `other_mesh_read`, EMBED_NULL for no mesh, and `weld` is one of REDDO2D_WELD_*. Weld adds the count of its
+// vertices to `welds_out`. A copy has the names of its bones, and the vertices that it comes from in
+// `copied_picks_read`. The tables `made_out` and `room_out` are room for the work
 struct R2dSkeletonWeightActCfg
 {
     const R2dSkeletonWeightsWork *work_read;

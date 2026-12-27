@@ -170,8 +170,8 @@ void r2d_game_tree_read(const R2dGameTreeCfg *args);
 // by those places. The instance `at` goes to the place `places[at]` of the `count` instances of the new text. A place
 // of REDDO2D_NONE is an instance that the new text does not have.
 //
-// The selection goes with its instances. Where `picks` is not NULL, it has a byte for each instance of the new text, 1
-// for one in the selection
+// The selection goes with its instances. Where `picks` is not EMBED_NULL, it has a byte for each instance of the new
+// text, 1 for one in the selection
 void r2d_game_tree_moved(const R2dGameTreeCfg *args);
 // The cell of the rows put on the temporary tier, before the runner of the editor takes its block again. A persistent
 // cell over that block would hold the pool apart, and a larger block would find no room. `placed` puts the cell back in

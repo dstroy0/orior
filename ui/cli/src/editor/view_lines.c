@@ -44,7 +44,7 @@ void view_comment_read(const ViewCtx *args)
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = node, .length_pointer = &length);
     VerbaLinea line = {args->mark, args->capacity, 0ULL};
-    mmgr_line_put_n(&line, (text != NULL) ? text : "", (text != NULL) ? length : 0ULL);
+    mmgr_line_put_n(&line, (text != EMBED_NULL) ? text : "", (text != EMBED_NULL) ? length : 0ULL);
     if (mmgr_line_finish(&line) == 0ULL)
     {
         args->mark[0] = '\0';
@@ -86,12 +86,12 @@ unsigned int view_tab(const ViewCtx *args)
 unsigned long long view_column_measured(const ViewCtx *args)
 {
     unsigned long long width = 0ULL;
-    if ((args->view_read->column_width != NULL) && (args->count_u32 < args->view_read->column_count))
+    if ((args->view_read->column_width != EMBED_NULL) && (args->count_u32 < args->view_read->column_count))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->view_read->column_width,
-                                                                     .offset = args->count_u32 * sizeof(width),
+                                                                     .offset = args->count_u32 * EMBED_SIZEOF(width),
                                                                      .dst = &width,
-                                                                     .bytes = sizeof(width)});
+                                                                     .bytes = EMBED_SIZEOF(width)});
     }
     return width;
 }
@@ -101,12 +101,12 @@ unsigned long long view_column_measured(const ViewCtx *args)
 unsigned long long view_column_width(const ViewCtx *args)
 {
     unsigned long long width = 0ULL;
-    if ((args->view_read->column_set != NULL) && (args->count_u32 < CLI_VIEW_TABLE_COLUMNS))
+    if ((args->view_read->column_set != EMBED_NULL) && (args->count_u32 < CLI_VIEW_TABLE_COLUMNS))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->view_read->column_set,
-                                                                     .offset = args->count_u32 * sizeof(width),
+                                                                     .offset = args->count_u32 * EMBED_SIZEOF(width),
                                                                      .dst = &width,
-                                                                     .bytes = sizeof(width)});
+                                                                     .bytes = EMBED_SIZEOF(width)});
     }
     return (width != 0ULL) ? width : view_column_measured(args);
 }
@@ -278,9 +278,11 @@ void view_line_place(const CliStoredText *one, unsigned long long line, unsigned
                      unsigned long long *length)
 {
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = one->lines.starts, .offset = line * sizeof(*start), .dst = start, .bytes = sizeof(*start)});
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = one->lines.lengths, .offset = line * sizeof(*length), .dst = length, .bytes = sizeof(*length)});
+        .cell = one->lines.starts, .offset = line * EMBED_SIZEOF(*start), .dst = start, .bytes = EMBED_SIZEOF(*start)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one->lines.lengths,
+                                                                 .offset = line * EMBED_SIZEOF(*length),
+                                                                 .dst = length,
+                                                                 .bytes = EMBED_SIZEOF(*length)});
 }
 
 // what the file writer's line gets as a write of a text read whole: the text's lines put into it

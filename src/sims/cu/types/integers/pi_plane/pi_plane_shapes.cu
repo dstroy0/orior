@@ -31,7 +31,7 @@ int plane_disc(PlaneExtent *by_rows, PlaneExtent *by_rings, unsigned int count)
         }
     }
     // the points inside the last radius, counted above, in a cell of the temporary tier at that count
-    PlanePoint *const points = (PlanePoint *)plane_taken(inside, sizeof(PlanePoint), 1);
+    PlanePoint *const points = (PlanePoint *)plane_taken(inside, EMBED_SIZEOF(PlanePoint), 1);
     embed_word filled = 0u;
     for (long long y = -radius; y <= radius; y += 1LL)
     {
@@ -45,16 +45,16 @@ int plane_disc(PlaneExtent *by_rows, PlaneExtent *by_rings, unsigned int count)
             }
         }
     }
-    plane_sorted(points, filled, sizeof(PlanePoint), plane_ring_order);
-    long long *const rows = (long long *)plane_taken(count, sizeof(long long), 1);
-    long long *const columns = (long long *)plane_taken(count, sizeof(long long), 1);
+    plane_sorted(points, filled, EMBED_SIZEOF(PlanePoint), plane_ring_order);
+    long long *const rows = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
+    long long *const columns = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
     for (unsigned int bit = 0u; bit < count; bit += 1u)
     {
         rows[bit] = -points[bit].y;
         columns[bit] = points[bit].x;
     }
     int ok = plane_extent_place(by_rings, "disc_rings", rows, columns, count);
-    plane_sorted(points, count, sizeof(PlanePoint), plane_raster_order);
+    plane_sorted(points, count, EMBED_SIZEOF(PlanePoint), plane_raster_order);
     for (unsigned int bit = 0u; bit < count; bit += 1u)
     {
         rows[bit] = -points[bit].y;
@@ -77,8 +77,8 @@ int plane_spiral(PlaneExtent *extent, unsigned int count)
     }
     const long long step_row[4] = {0LL, -1LL, 0LL, 1LL};
     const long long step_column[4] = {1LL, 0LL, -1LL, 0LL};
-    long long *const rows = (long long *)plane_taken(count, sizeof(long long), 1);
-    long long *const columns = (long long *)plane_taken(count, sizeof(long long), 1);
+    long long *const rows = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
+    long long *const columns = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
     embed_word placed = 0u;
     long long row = side / 2LL;
     long long column = (side - 1LL) / 2LL;
@@ -112,8 +112,8 @@ int plane_spiral(PlaneExtent *extent, unsigned int count)
 // bit n at the Gaussian integer sum over n's set bits k of (-1 + i)^k, drawn with the imaginary axis up
 int plane_twindragon(PlaneExtent *extent, unsigned int count)
 {
-    long long *const rows = (long long *)plane_taken(count, sizeof(long long), 1);
-    long long *const columns = (long long *)plane_taken(count, sizeof(long long), 1);
+    long long *const rows = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
+    long long *const columns = (long long *)plane_taken(count, EMBED_SIZEOF(long long), 1);
     for (unsigned int bit = 0u; bit < count; bit += 1u)
     {
         long long real = 0LL;
@@ -142,7 +142,7 @@ int plane_twindragon(PlaneExtent *extent, unsigned int count)
 }
 
 // The integer points whose distance from the center rounds to radius: R^2 - R + 1 <= x^2 + y^2 + z^2 <= R^2 + R.
-// Where `points` is NULL the call only counts them. The answer is their count
+// Where `points` is EMBED_NULL the call only counts them. The answer is their count
 static embed_word plane_shell_points(long long radius, PlaneSpherePoint *points)
 {
     embed_word count = 0u;
@@ -157,7 +157,7 @@ static embed_word plane_shell_points(long long radius, PlaneSpherePoint *points)
                 const long long square = (x * x) + (y * y) + (z * z);
                 if ((square >= least) && (square <= max))
                 {
-                    if (points != NULL)
+                    if (points != EMBED_NULL)
                     {
                         points[count].x = x;
                         points[count].y = y;
@@ -177,12 +177,12 @@ static embed_word plane_shell_points(long long radius, PlaneSpherePoint *points)
 embed_word plane_shell(unsigned int count, long long *radius, PlaneSpherePoint **points)
 {
     *radius = 0LL;
-    for (long long trial = 1LL; plane_shell_points(trial, NULL) <= count; trial += 1LL)
+    for (long long trial = 1LL; plane_shell_points(trial, EMBED_NULL) <= count; trial += 1LL)
     {
         *radius = trial;
     }
-    const embed_word retained = (*radius == 0LL) ? 0u : plane_shell_points(*radius, NULL);
-    *points = (PlaneSpherePoint *)plane_taken(retained, sizeof(PlaneSpherePoint), 0);
+    const embed_word retained = (*radius == 0LL) ? 0u : plane_shell_points(*radius, EMBED_NULL);
+    *points = (PlaneSpherePoint *)plane_taken(retained, EMBED_SIZEOF(PlaneSpherePoint), 0);
     if (retained != 0u)
     {
         (void)plane_shell_points(*radius, *points);
@@ -264,12 +264,12 @@ void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSphere
     extent->height = (unsigned long long)side;
     extent->width = (unsigned long long)((4LL * side) + (3LL * PLANE_SPHERE_GAP));
     extent->cell_count = (embed_word)(extent->height * extent->width);
-    extent->cell = (long long *)plane_taken(extent->cell_count, sizeof(long long), 0);
+    extent->cell = (long long *)plane_taken(extent->cell_count, EMBED_SIZEOF(long long), 0);
     // every byte 0xFF makes every cell -1
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent->cell, .bytes = extent->cell_count * sizeof(long long),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent->cell, .bytes = extent->cell_count * EMBED_SIZEOF(long long),
                .val = 0xFFu);
-    long long *const nearest = (long long *)plane_taken(extent->cell_count, sizeof(long long), 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = nearest, .bytes = extent->cell_count * sizeof(long long), .val = 0u);
+    long long *const nearest = (long long *)plane_taken(extent->cell_count, EMBED_SIZEOF(long long), 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = nearest, .bytes = extent->cell_count * EMBED_SIZEOF(long long), .val = 0u);
     for (embed_word bit = 0u; bit < count; bit += 1u)
     {
         const PlaneSpherePoint &point = points[bit];
@@ -299,10 +299,10 @@ unsigned long long plane_latitude_spread(const PlaneSpherePoint *points, embed_w
                                          const unsigned char *bits)
 {
     const embed_word levels = (embed_word)((2LL * radius) + 3LL);
-    long long *const ones = (long long *)plane_taken(levels, sizeof(long long), 1);
-    long long *const sizes = (long long *)plane_taken(levels, sizeof(long long), 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = levels * sizeof(long long), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sizes, .bytes = levels * sizeof(long long), .val = 0u);
+    long long *const ones = (long long *)plane_taken(levels, EMBED_SIZEOF(long long), 1);
+    long long *const sizes = (long long *)plane_taken(levels, EMBED_SIZEOF(long long), 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = levels * EMBED_SIZEOF(long long), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sizes, .bytes = levels * EMBED_SIZEOF(long long), .val = 0u);
     for (embed_word bit = 0u; bit < count; bit += 1u)
     {
         // the height lies within the radius plus one. The offset is never negative

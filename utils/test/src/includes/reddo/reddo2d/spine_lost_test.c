@@ -78,7 +78,7 @@ static unsigned int exported(const char *text, embed_word length, unsigned int v
                .format = REDDO2D_FORMAT_JSON);
     settings.version = version;
     PlatformText notes;
-    platform_text_begun(&notes, sizeof(s_notes) - 1u, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&notes, EMBED_SIZEOF(s_notes) - 1u, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     // the text of a sample is far below 4 GiB
     const unsigned int answer =
         EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = (unsigned int)length, .folder = s_root,
@@ -95,7 +95,7 @@ static unsigned int exported(const char *text, embed_word length, unsigned int v
 static void answer_checked(unsigned int answer, const char *what)
 {
     char message[256];
-    VerbaLinea line = mmgr_line_over(message, sizeof(message));
+    VerbaLinea line = mmgr_line_over(message, EMBED_SIZEOF(message));
     mmgr_line_put(&line, what);
     mmgr_line_put(&line, " goes out with the answer ");
     mmgr_line_decimal(&line, answer, 1u);
@@ -113,7 +113,7 @@ static unsigned long long file_read(const char *relative)
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     unsigned long long size = 0ULL;
-    const int whole = platform_file_read(path, s_file, sizeof(s_file) - 1u, &size);
+    const int whole = platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size);
     s_file[whole ? size : 0ULL] = '\0';
     return whole ? size : 0ULL;
 }
@@ -122,7 +122,7 @@ static unsigned long long file_read(const char *relative)
 static int text_has(const char *text, embed_word room, const char *part)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = room, .other = part,
-                      .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = room)) != NULL;
+                      .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = room)) != EMBED_NULL;
 }
 
 // The JSON of the last read imported onto `text` as the skeleton `name`. The answer is that of the import
@@ -173,22 +173,22 @@ static void versions_checked(void)
          CHECK_NOTE("8", "skin") CHECK_NOTE("10", "softness") CHECK_NOTE("11", "translateMix")
              CHECK_NOTE("12", "physics") CHECK_NOTE("15", "bones") CHECK_NOTE("20", "curve") CHECK_NOTE("21", "rotate")
                  CHECK_NOTE("22", "rgb")}};
-    for (unsigned int at = 0u; at < (sizeof(s_versions) / sizeof(s_versions[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_versions) / EMBED_SIZEOF(s_versions[0])); at += 1u)
     {
         const CheckVersion *const version = &s_versions[at];
-        answer_checked(exported(s_text, sizeof(s_text) - 1u, version->version, version->out), version->out);
-        const int noted =
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = version->notes, .cap = sizeof(s_notes));
+        answer_checked(exported(s_text, EMBED_SIZEOF(s_text) - 1u, version->version, version->out), version->out);
+        const int noted = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = version->notes,
+                                     .cap = EMBED_SIZEOF(s_notes));
         cli_check(noted, noted ? "each thing that the version does not hold gives its warning" : s_notes);
         char relative[64];
-        VerbaLinea line = mmgr_line_over(relative, sizeof(relative));
+        VerbaLinea line = mmgr_line_over(relative, EMBED_SIZEOF(relative));
         mmgr_line_put(&line, version->out);
         mmgr_line_put(&line, "/rig.json");
         (void)mmgr_line_finish(&line);
         const unsigned long long size = file_read(relative);
         for (unsigned int part = 0u; part < 4u; part += 1u)
         {
-            cli_check(text_has(s_file, sizeof(s_file), version->held[part]), version->held[part]);
+            cli_check(text_has(s_file, EMBED_SIZEOF(s_file), version->held[part]), version->held[part]);
         }
         PlatformText text;
         platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
@@ -206,15 +206,15 @@ static void slider_checked(void)
                                  "skin red slider glide\nend\n"
                                  "animation turn\ntime 0\nroot.rotate(deg 5)\nend\n"
                                  "animation drive\ntime 0\nglide.time(0.5)\nend\n";
-    cli_check((exported(s_slid, sizeof(s_slid) - 1u, 0u, "slid") == REDDO2D_READ) && (s_notes[0] == '\0'),
+    cli_check((exported(s_slid, EMBED_SIZEOF(s_slid) - 1u, 0u, "slid") == REDDO2D_READ) && (s_notes[0] == '\0'),
               "the newest version holds a slider at its line");
-    answer_checked(exported(s_slid, sizeof(s_slid) - 1u, CHECK_41, "slid"), "slid");
+    answer_checked(exported(s_slid, EMBED_SIZEOF(s_slid) - 1u, CHECK_41, "slid"), "slid");
     const int noted = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = CHECK_NOTE("4", "slider"),
-                                 .cap = sizeof(s_notes));
+                                 .cap = EMBED_SIZEOF(s_notes));
     cli_check(noted, noted ? "a slider gives its warning" : s_notes);
     const unsigned long long size = file_read("slid/slid.json");
-    cli_check((size != 0ULL) && text_has(s_file, sizeof(s_file), "\"turn\"") &&
-                  !text_has(s_file, sizeof(s_file), "glide"),
+    cli_check((size != 0ULL) && text_has(s_file, EMBED_SIZEOF(s_file), "\"turn\"") &&
+                  !text_has(s_file, EMBED_SIZEOF(s_file), "glide"),
               "the file has the animations, and nothing of the slider");
 }
 
@@ -224,12 +224,13 @@ static void maps_checked(void)
     static const char s_mapped[] = "skeleton mapped\nsize 8 8\nbone root\nbone root.lead\nbone root.follow\n"
                                    "transform dial bones root.follow target root.lead local true localTarget false "
                                    "clamp true rotate.x \"0 0 9 1\"\n";
-    cli_check((exported(s_mapped, sizeof(s_mapped) - 1u, 0u, "mapped") == REDDO2D_READ) && (s_notes[0] == '\0'),
+    cli_check((exported(s_mapped, EMBED_SIZEOF(s_mapped) - 1u, 0u, "mapped") == REDDO2D_READ) && (s_notes[0] == '\0'),
               "the newest version holds a map at its line");
-    answer_checked(exported(s_mapped, sizeof(s_mapped) - 1u, CHECK_41, "mapped"), "mapped");
-    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "properties")), "a map gives its warning");
-    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "clamp")), "the clamp gives its warning");
-    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "localTarget")), "localTarget gives its warning");
+    answer_checked(exported(s_mapped, EMBED_SIZEOF(s_mapped) - 1u, CHECK_41, "mapped"), "mapped");
+    cli_check(text_has(s_notes, EMBED_SIZEOF(s_notes), CHECK_NOTE("6", "properties")), "a map gives its warning");
+    cli_check(text_has(s_notes, EMBED_SIZEOF(s_notes), CHECK_NOTE("6", "clamp")), "the clamp gives its warning");
+    cli_check(text_has(s_notes, EMBED_SIZEOF(s_notes), CHECK_NOTE("6", "localTarget")),
+              "localTarget gives its warning");
 }
 
 // `scaleY uniform` of an ik goes out as `uniform` in a version before 4.3, and the volume gives a warning
@@ -240,14 +241,14 @@ static void scaled_checked(void)
     "ik reach bones root.arm target root.goal stretch true " keys_ "\n"
     static const char s_uniform[] = CHECK_SCALED("scaleY uniform");
     static const char s_volume[] = CHECK_SCALED("scaleY volume");
-    answer_checked(exported(s_uniform, sizeof(s_uniform) - 1u, CHECK_41, "scaled"), "scaled");
+    answer_checked(exported(s_uniform, EMBED_SIZEOF(s_uniform) - 1u, CHECK_41, "scaled"), "scaled");
     (void)file_read("scaled/scaled.json");
-    cli_check((s_notes[0] == '\0') && text_has(s_file, sizeof(s_file), "\"uniform\":true"),
+    cli_check((s_notes[0] == '\0') && text_has(s_file, EMBED_SIZEOF(s_file), "\"uniform\":true"),
               "a uniform scale goes out as `uniform`");
-    answer_checked(exported(s_volume, sizeof(s_volume) - 1u, CHECK_41, "scaled"), "scaled");
+    answer_checked(exported(s_volume, EMBED_SIZEOF(s_volume) - 1u, CHECK_41, "scaled"), "scaled");
     (void)file_read("scaled/scaled.json");
-    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "scaleY")) &&
-                  !text_has(s_file, sizeof(s_file), "\"uniform\""),
+    cli_check(text_has(s_notes, EMBED_SIZEOF(s_notes), CHECK_NOTE("6", "scaleY")) &&
+                  !text_has(s_file, EMBED_SIZEOF(s_file), "\"uniform\""),
               "the volume gives its warning");
 }
 
@@ -259,13 +260,13 @@ static void across_checked(void)
                                    "triangles 0 1 2\nvertices 0 0 4 0 4 4\nend\n"
                                    "attachment root.b.n linkedmesh parent m slot root.a path face width 8 height 4\n"
                                    "end\n";
-    cli_check((exported(s_across, sizeof(s_across) - 1u, 0u, "across") == REDDO2D_READ) && (s_notes[0] == '\0'),
+    cli_check((exported(s_across, EMBED_SIZEOF(s_across) - 1u, 0u, "across") == REDDO2D_READ) && (s_notes[0] == '\0'),
               "the newest version holds a linked mesh whose mesh is in another `slot`");
-    answer_checked(exported(s_across, sizeof(s_across) - 1u, CHECK_41, "across"), "across");
+    answer_checked(exported(s_across, EMBED_SIZEOF(s_across) - 1u, CHECK_41, "across"), "across");
     const unsigned long long size = file_read("across/across.json");
-    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("12", "slot")) && (size != 0ULL) &&
-                  text_has(s_file, sizeof(s_file), "\"type\":\"mesh\"") &&
-                  !text_has(s_file, sizeof(s_file), "linkedmesh"),
+    cli_check(text_has(s_notes, EMBED_SIZEOF(s_notes), CHECK_NOTE("12", "slot")) && (size != 0ULL) &&
+                  text_has(s_file, EMBED_SIZEOF(s_file), "\"type\":\"mesh\"") &&
+                  !text_has(s_file, EMBED_SIZEOF(s_file), "linkedmesh"),
               "an older version leaves it out with a warning");
 }
 
@@ -275,12 +276,13 @@ static void folder_checked(void)
     static const char s_hair[] =
         "skeleton folder\nsize 8 8\nbone root\nslot root.a\nslot root.b\nanimation go\ntime 0\n"
         "root.a.draworder(1)\ndraworder root.b root.a\nend\n";
-    cli_check((exported(s_hair, sizeof(s_hair) - 1u, 0u, "folder") == REDDO2D_READ) && (s_notes[0] == '\0'),
+    cli_check((exported(s_hair, EMBED_SIZEOF(s_hair) - 1u, 0u, "folder") == REDDO2D_READ) && (s_notes[0] == '\0'),
               "the newest version holds a key of a folder of the draw order");
-    answer_checked(exported(s_hair, sizeof(s_hair) - 1u, CHECK_41, "folder"), "folder");
+    answer_checked(exported(s_hair, EMBED_SIZEOF(s_hair) - 1u, CHECK_41, "folder"), "folder");
     const unsigned long long size = file_read("folder/folder.json");
-    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("9", "folder")) && (size != 0ULL) &&
-                  text_has(s_file, sizeof(s_file), "drawOrder") && !text_has(s_file, sizeof(s_file), "drawOrderFolder"),
+    cli_check(text_has(s_notes, EMBED_SIZEOF(s_notes), CHECK_NOTE("9", "folder")) && (size != 0ULL) &&
+                  text_has(s_file, EMBED_SIZEOF(s_file), "drawOrder") &&
+                  !text_has(s_file, EMBED_SIZEOF(s_file), "drawOrderFolder"),
               "an older version leaves it out with a warning, and the draw order stays");
 }
 
@@ -300,7 +302,7 @@ static void sample_kept(const char *name, const char *mark, PlatformText *text)
 {
     char relative[64];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(relative, sizeof(relative));
+    VerbaLinea line = mmgr_line_over(relative, EMBED_SIZEOF(relative));
     mmgr_line_put(&line, "samples/");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, mark);
@@ -315,11 +317,11 @@ static void samples_checked(void)
     static const CheckSample s_samples[] = {
         {"../spine_samples/3.5/spineboy/spineboy.json", CHECK_35, "spineboy35", 1u},
         {"../spine_samples/3.8/spineboy/spineboy-pro.json", CHECK_38, "spineboy38", 0u}};
-    for (unsigned int at = 0u; at < (sizeof(s_samples) / sizeof(s_samples[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_samples) / EMBED_SIZEOF(s_samples[0])); at += 1u)
     {
         const CheckSample *const sample = &s_samples[at];
         unsigned long long size = 0ULL;
-        if (!platform_file_read(sample->path, s_file, sizeof(s_file) - 1u, &size))
+        if (!platform_file_read(sample->path, s_file, EMBED_SIZEOF(s_file) - 1u, &size))
         {
             continue;
         }
@@ -330,11 +332,11 @@ static void samples_checked(void)
         cli_check(imported(size, sample->name, &texts[0]) == REDDO2D_READ, sample->path);
         const char *const first = platform_text_bytes(&texts[0]);
         const embed_word length = (embed_word)platform_text_size(&texts[0]);
-        cli_check((first != NULL) && (exported(first, length, sample->version, "samples") == REDDO2D_READ),
+        cli_check((first != EMBED_NULL) && (exported(first, length, sample->version, "samples") == REDDO2D_READ),
                   "a sample goes out in its own version");
         cli_check(s_notes[0] == '\0', (s_notes[0] == '\0') ? "with no warning" : s_notes);
         char relative[64];
-        VerbaLinea line = mmgr_line_over(relative, sizeof(relative));
+        VerbaLinea line = mmgr_line_over(relative, EMBED_SIZEOF(relative));
         mmgr_line_put(&line, "samples/");
         mmgr_line_put(&line, sample->name);
         mmgr_line_put(&line, ".json");
@@ -370,25 +372,25 @@ static void turns_checked(void)
         "{\"spin\":{\"bones\":{\"root\":{\"rotate\":[{\"angle\":10},{\"time\":1,\"angle\":350,\"curve\":0.25,\"c3\":0."
         "75},"
         "{\"time\":2,\"angle\":20},{\"time\":3,\"angle\":-170}]}}}}}";
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = s_turns, .bytes = sizeof(s_turns));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = s_turns, .bytes = EMBED_SIZEOF(s_turns));
     PlatformText text;
     platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const unsigned int answer = imported(sizeof(s_turns) - 1u, "turns", &text);
+    const unsigned int answer = imported(EMBED_SIZEOF(s_turns) - 1u, "turns", &text);
     const char *const bytes = platform_text_bytes(&text);
     const embed_word size = (embed_word)platform_text_size(&text);
-    cli_check((answer == REDDO2D_READ) && (bytes != NULL) && text_has(bytes, size, "time 0\nroot.rotate(-10)\n") &&
-                  text_has(bytes, size, "time 1\nroot.rotate(10) curve bezier 1.25 10 1.75 -20\n") &&
-                  text_has(bytes, size, "time 2\nroot.rotate(-20)\n") &&
-                  text_has(bytes, size, "time 3\nroot.rotate(-190)\n"),
-              (bytes != NULL) ? bytes : "the keys turn the shorter way round");
+    cli_check(
+        (answer == REDDO2D_READ) && (bytes != EMBED_NULL) && text_has(bytes, size, "time 0\nroot.rotate(-10)\n") &&
+            text_has(bytes, size, "time 1\nroot.rotate(10) curve bezier 1.25 10 1.75 -20\n") &&
+            text_has(bytes, size, "time 2\nroot.rotate(-20)\n") && text_has(bytes, size, "time 3\nroot.rotate(-190)\n"),
+        (bytes != EMBED_NULL) ? bytes : "the keys turn the shorter way round");
     platform_text_ended(&text);
 }
 
 static void meshes_checked(void)
 {
     static const char s_note[] = "7: a mesh with an internal vertex outside the hull: b\n";
-    cli_check((exported(s_mesh, sizeof(s_mesh) - 1u, 0u, "net") == REDDO2D_READ) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = s_note, .cap = sizeof(s_notes)),
+    cli_check((exported(s_mesh, EMBED_SIZEOF(s_mesh) - 1u, 0u, "net") == REDDO2D_READ) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = s_note, .cap = EMBED_SIZEOF(s_notes)),
               "a mesh with an internal vertex outside of its hull gives a warning");
 }
 

@@ -164,7 +164,7 @@ void window_editor_bar_numbers(const GuiWindowCtx *args)
     *args->total_out = 0ULL;
     *args->displayed_out = 0ULL;
     *args->first_out = 0ULL;
-    if (frame == NULL)
+    if (frame == EMBED_NULL)
     {
         return;
     }
@@ -197,23 +197,24 @@ WindowStatus window_status_read(const GuiWindowCtx *args)
     static char s_status_notice[PATH_MAX_LEN];
     const int noticed = notice_displayed(&(NoticesCfg){.text_out = s_status_notice});
     const Position none = {0ULL, 0ULL};
-    const Position cursor = (displayed != NULL) ? displayed->cursor : none;
-    const Position anchor = (displayed != NULL) ? displayed->anchor : none;
+    const Position cursor = (displayed != EMBED_NULL) ? displayed->cursor : none;
+    const Position anchor = (displayed != EMBED_NULL) ? displayed->anchor : none;
     // the layout that the CLI holds, copied into the record that the bar draws from
     static WindowStatusLayout s_status_layout;
     const CliStatusLayout *const layout = cli_view_layout_status();
-    _Static_assert(sizeof(s_status_layout.order) == sizeof(layout->order), "the bar has the items of the CLI's layout");
-    memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = layout->order, .bytes = sizeof(layout->order)});
+    _Static_assert(EMBED_SIZEOF(s_status_layout.order) == EMBED_SIZEOF(layout->order),
+                   "the bar has the items of the CLI's layout");
+    memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = layout->order, .bytes = EMBED_SIZEOF(layout->order)});
     s_status_layout.hidden = layout->hidden;
     return (WindowStatus){named ? s_status_path : "",
-                          displayed != NULL,
+                          displayed != EMBED_NULL,
                           cursor.line,
                           cursor.col,
                           anchor.line,
                           anchor.col,
                           named && EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key),
-                          (displayed != NULL) ? displayed->indent_tabs : -1,
-                          (displayed != NULL) ? displayed->indent_size : 4u,
+                          (displayed != EMBED_NULL) ? displayed->indent_tabs : -1,
+                          (displayed != EMBED_NULL) ? displayed->indent_size : 4u,
                           gui_memory.bytes(),
                           noticed ? s_status_notice : "",
                           command_line_notice_failed(),
@@ -223,7 +224,7 @@ WindowStatus window_status_read(const GuiWindowCtx *args)
                           args->window_read->plugin_badge,
                           gui_status_items,
                           gui_status_items_count,
-                          NULL,
+                          EMBED_NULL,
                           gui_crumbs_status};
 }
 
@@ -231,7 +232,7 @@ void window_theme_image_draw(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
     const CliTheme *const theme = cli_theme_commands_displayed();
-    if ((theme == NULL) ||
+    if ((theme == EMBED_NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){
             .src = theme->image, .other = EMBED_CALL(gui_theme_image.path, ThemeImageCfg), .cap = CLI_THEME_IMAGE}))
     {

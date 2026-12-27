@@ -146,16 +146,16 @@ static DicomResident s_dicom_resident;
 
 static unsigned int s_dicom_keyed;
 
-// The series of `path`: the folder `member` of a zip, or the file alone where `member` is NULL. The resident keeps an
-// empty member for a file
+// The series of `path`: the folder `member` of a zip, or the file alone where `member` is EMBED_NULL. The resident
+// keeps an empty member for a file
 static int dicom_open(const EngineIngestTools *tools, const char *path, const char *member_or_none, EngineError *error)
 {
     DicomResident *const resident = &s_dicom_resident;
-    if (!DICOM_CHECK((tools != NULL) && (path != NULL), &path, error, ENGINE_ERROR_REQUEST))
+    if (!DICOM_CHECK((tools != EMBED_NULL) && (path != EMBED_NULL), &path, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
-    const char *const member = (member_or_none != NULL) ? member_or_none : "";
+    const char *const member = (member_or_none != EMBED_NULL) ? member_or_none : "";
     if ((resident->valid != 0) &&
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = resident->path, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                     .other = path, .ci = EMBED_FALSE)) &&
@@ -165,12 +165,13 @@ static int dicom_open(const EngineIngestTools *tools, const char *path, const ch
         return 1;
     }
     dicom_resident_release();
-    const ZipArchive *const archive = (member_or_none != NULL) ? zip_archive_cached(tools, path, error) : NULL;
+    const ZipArchive *const archive =
+        (member_or_none != EMBED_NULL) ? zip_archive_cached(tools, path, error) : EMBED_NULL;
     unsigned long long first = 0ULL;
     unsigned long long count = 0ULL;
-    const int gathered = (member_or_none == NULL)
+    const int gathered = (member_or_none == EMBED_NULL)
                              ? dicom_gather_file(tools, path, error)
-                             : ((archive != NULL) && zip_folder_find(archive, member, &first, &count) &&
+                             : ((archive != EMBED_NULL) && zip_folder_find(archive, member, &first, &count) &&
                                 DICOM_CHECK(count != 0ULL, member, error, ENGINE_ERROR_REQUEST) &&
                                 dicom_gather(tools, path, archive, first, count, error));
     if (!gathered || !dicom_agree(error) || !dicom_sort(error))
@@ -185,7 +186,8 @@ static int dicom_open(const EngineIngestTools *tools, const char *path, const ch
     resident->member = (char *)platform_cell_taken(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!DICOM_CHECK((resident->path != NULL) && (resident->member != NULL), resident, error, ENGINE_ERROR_RESOURCE))
+    if (!DICOM_CHECK((resident->path != EMBED_NULL) && (resident->member != EMBED_NULL), resident, error,
+                     ENGINE_ERROR_RESOURCE))
     {
         dicom_resident_release();
         return 0;
@@ -203,7 +205,7 @@ static void dicom_extent(EngineArrayExtent *extent)
 {
     const DicomResident *const resident = &s_dicom_resident;
     const DicomSlice *const lead = &resident->slices[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = sizeof(*extent), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = EMBED_SIZEOF(*extent), .val = 0);
     extent->rank = 4u;
     extent->sizes[0] = 1ULL;
     extent->sizes[1] = resident->count;
@@ -219,7 +221,7 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
     // the module gathered and parsed a series that it already contains as DICOM whole, and the series is a member of
     // it
     const DicomResident *const resident = &s_dicom_resident;
-    if ((resident->valid != 0) && (path != NULL) && (member != NULL) &&
+    if ((resident->valid != 0) && (path != EMBED_NULL) && (member != EMBED_NULL) &&
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = resident->path, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                     .other = path, .ci = EMBED_FALSE)) &&
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = resident->member, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -228,11 +230,11 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
         return 1;
     }
     EngineError probe;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = sizeof(probe), .val = 0);
-    const ZipArchive *const archive = (member != NULL) ? zip_archive_cached(tools, path, &probe) : NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = EMBED_SIZEOF(probe), .val = 0);
+    const ZipArchive *const archive = (member != EMBED_NULL) ? zip_archive_cached(tools, path, &probe) : EMBED_NULL;
     unsigned long long first = 0ULL;
     unsigned long long count = 0ULL;
-    if ((archive == NULL) || !zip_folder_find(archive, member, &first, &count))
+    if ((archive == EMBED_NULL) || !zip_folder_find(archive, member, &first, &count))
     {
         return 0;
     }
@@ -250,8 +252,8 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
         // the member's bytes end with this pass of the loop: a cell of the temporary tier
         unsigned char *const member_bytes = (unsigned char *)platform_cell_taken(
             (embed_word)entry.uncompressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        const int read = (member_bytes != NULL) && (zip_member_read(tools, path, archive, &entry, member_bytes,
-                                                                    entry.uncompressed, &probe) != ZIP_ERROR);
+        const int read = (member_bytes != EMBED_NULL) && (zip_member_read(tools, path, archive, &entry, member_bytes,
+                                                                          entry.uncompressed, &probe) != ZIP_ERROR);
         const int preamble_valid = read && (entry.uncompressed >= (DICOM_PREAMBLE + 4ULL)) &&
                                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = member_bytes + DICOM_PREAMBLE,
                                                .other = "DICM", .bytes = 4u) == 0);
@@ -263,11 +265,11 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
 
 long dicom_describe(const EngineDescribeRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return -1L;
     }
-    if (!DICOM_CHECK(request->extent != NULL, request, request->error, ENGINE_ERROR_REQUEST) ||
+    if (!DICOM_CHECK(request->extent != EMBED_NULL, request, request->error, ENGINE_ERROR_REQUEST) ||
         !dicom_open(request->tools, request->path, request->member, request->error))
     {
         return -1L;
@@ -323,7 +325,7 @@ static unsigned long long dicom_sign_extend(const DicomSlice *slice, unsigned ch
 }
 
 // LEB128, as the recipe writes its numbers: seven bits to a byte, low first, the top bit set on each byte but the last.
-// Returns the bytes; `out` NULL counts them only
+// Returns the bytes; `out` EMBED_NULL counts them only
 static unsigned long long dicom_number_put(unsigned char *out, unsigned long long value)
 {
     unsigned long long bytes = 0ULL;
@@ -331,7 +333,7 @@ static unsigned long long dicom_number_put(unsigned char *out, unsigned long lon
     {
         const unsigned long long low = value & 0x7FULL;
         value >>= 7u;
-        if (out != NULL)
+        if (out != EMBED_NULL)
         {
             // seven bits and the flag of more fit one byte
             out[bytes] = (unsigned char)(low | ((value != 0ULL) ? 0x80ULL : 0ULL));
@@ -343,7 +345,7 @@ static unsigned long long dicom_number_put(unsigned char *out, unsigned long lon
 
 // The part of an encapsulated member's side bytes that stands for its fragments. The rebuild (dicom_read.c) reads it
 // back. It holds its own length, then the bytes of a sample in the stream, the count of fragments and each one's
-// length, then the recipe. Returns its bytes; `out` NULL counts them only
+// length, then the recipe. Returns its bytes; `out` EMBED_NULL counts them only
 static unsigned long long dicom_frame_part(const DicomSlice *slice, unsigned char *out)
 {
     unsigned long long fragments = 0ULL;
@@ -353,13 +355,13 @@ static unsigned long long dicom_frame_part(const DicomSlice *slice, unsigned cha
         const unsigned long long length =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = slice->member + at - 4ULL, .width = MMGR_ENDIAN_32);
         fragments += 1ULL;
-        lengths += dicom_number_put(NULL, length);
+        lengths += dicom_number_put(EMBED_NULL, length);
         at += length + 8ULL;
     }
-    const unsigned long long body = 1ULL + dicom_number_put(NULL, fragments) + lengths + slice->recipe_bytes;
-    if (out == NULL)
+    const unsigned long long body = 1ULL + dicom_number_put(EMBED_NULL, fragments) + lengths + slice->recipe_bytes;
+    if (out == EMBED_NULL)
     {
-        return dicom_number_put(NULL, body) + body;
+        return dicom_number_put(EMBED_NULL, body) + body;
     }
     unsigned long long put = dicom_number_put(out, body);
     // a sample of the stream takes 1 or 2 bytes
@@ -393,15 +395,15 @@ static int dicom_frame_decoded(DicomSlice *slice, unsigned char *pixels, EngineE
     const unsigned long long recipe_capacity = (2ULL * slice->stream_bytes) + 4096ULL;
     slice->recipe = (unsigned char *)platform_cell_taken((embed_word)recipe_capacity, platform_place_g_program_owner,
                                                          PLATFORM_TIER_PERSISTENT);
-    int ok = DICOM_CHECK((stream != NULL) && (narrow != NULL) && (slice->recipe != NULL), slice, error,
-                         ENGINE_ERROR_RESOURCE);
+    int ok = DICOM_CHECK((stream != EMBED_NULL) && (narrow != EMBED_NULL) && (slice->recipe != EMBED_NULL), slice,
+                         error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
         dicom_fragments_joined(slice, stream);
     }
     const EngineBytesRequest decode = {stream, slice->stream_bytes, narrow, slice_bytes};
     const LjpegRules rules = {0u};
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     const long long decoded = ok ? ljpeg_decode_rules(&decode, &rules, &reason) : ENGINE_BYTES_ERROR;
     const unsigned long long samples = (unsigned long long)slice->rows * slice->columns * slice->samples;
     slice->stream_sample_bytes = (decoded == (long long)samples) ? 1u : 2u;
@@ -435,7 +437,7 @@ static void dicom_side_release(EngineSideBytes *side)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
 }
 
 static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
@@ -448,38 +450,39 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
         const DicomSlice *const slice = &resident->slices[at];
         byte_total +=
             (slice->pixel_stored == DICOM_STORED_LJPEG)
-                ? ((slice->member_bytes - (slice->stream_end - slice->stream_at)) + dicom_frame_part(slice, NULL))
+                ? ((slice->member_bytes - (slice->stream_end - slice->stream_at)) + dicom_frame_part(slice, EMBED_NULL))
                 : (slice->member_bytes - ((slice->pixel_stored != 0ULL) ? 0ULL : slice->pixel_bytes));
         named += slice->name_length;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = EMBED_SIZEOF(*side), .val = 0);
     // The ingest that asks for the side gives it back before its call returns. It outlasts this call, and so it is on
     // the persistent tier
     side->pixel_at =
-        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->pixel_stored =
-        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->byte_start =
-        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->bytes = (unsigned char *)platform_cell_taken((embed_word)byte_total + 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_PERSISTENT);
     side->name_start =
-        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
         (char *)platform_cell_taken((embed_word)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_crc =
-        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_bytes =
-        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!DICOM_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
-                         (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
-                         (side->member_crc != NULL) && (side->member_bytes != NULL),
+    if (!DICOM_CHECK((side->pixel_at != EMBED_NULL) && (side->pixel_stored != EMBED_NULL) &&
+                         (side->byte_start != EMBED_NULL) && (side->bytes != EMBED_NULL) &&
+                         (side->name_start != EMBED_NULL) && (side->names != EMBED_NULL) &&
+                         (side->member_crc != EMBED_NULL) && (side->member_bytes != EMBED_NULL),
                      side, error, ENGINE_ERROR_RESOURCE))
     {
         dicom_side_release(side);
@@ -522,12 +525,13 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
 
 long long dicom_read(const EngineArrayRead *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return -1LL;
     }
     EngineError *const error = request->error;
-    if (!DICOM_CHECK((request->extent != NULL) && (request->out != NULL), request, error, ENGINE_ERROR_REQUEST) ||
+    if (!DICOM_CHECK((request->extent != EMBED_NULL) && (request->out != EMBED_NULL), request, error,
+                     ENGINE_ERROR_REQUEST) ||
         !dicom_open(request->tools, request->path, request->member, error))
     {
         return -1LL;
@@ -580,7 +584,7 @@ long long dicom_read(const EngineArrayRead *request)
         }
         slice->pixel_stored = (slice->encapsulated != 0u) ? DICOM_STORED_LJPEG : slice->pixel_stored;
     }
-    const int sided = (request->side == NULL) || dicom_side_fill(request->side, error);
+    const int sided = (request->side == EMBED_NULL) || dicom_side_fill(request->side, error);
     dicom_resident_release();
     // the total fits the caller's capacity, a size in memory, and so fits a long long
     return sided ? (long long)total : -1LL;
@@ -718,7 +722,7 @@ static int dicom_decimal_align(DicomDecimal *value, long long exponent, EngineEr
     {
         return 0;
     }
-    // the gap is at max ORIOR_EXACT_DIGITS. It fits a uint32_t exactly
+    // the gap is at max ORIOR_EXACT_DIGITS. It fits an embed_u32 exactly
     const embed_u32 power = (embed_u32)(value->exponent - exponent);
     if (!DICOM_CHECK(orior_exact_scale_by_ten(&value->mantissa, power) == ORIOR_EXACT_OK, value, error,
                      ENGINE_ERROR_REQUEST))
@@ -800,7 +804,7 @@ static unsigned long long dicom_uid_part_end(const unsigned char *uid, unsigned 
 {
     const void *const dot =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = &uid[from], .bytes = (embed_word)(length - from), .val = '.');
-    return (dot != NULL) ? (unsigned long long)((const unsigned char *)dot - uid) : length;
+    return (dot != EMBED_NULL) ? (unsigned long long)((const unsigned char *)dot - uid) : length;
 }
 
 // the leading zeros of the part from `from` to `end`, with its last byte kept where every byte is a zero. Explicit
@@ -1049,16 +1053,17 @@ static int dicom_transfer_syntax(const unsigned char *value, unsigned long long 
                                  unsigned int *encapsulated, EngineError *error)
 {
     const unsigned long long end = dicom_padded_end(value, 0ULL, length);
-    *encapsulated = (dicom_syntax_is(value, end, dicom_lossless, sizeof(dicom_lossless)) ||
-                     dicom_syntax_is(value, end, dicom_lossless_first_order, sizeof(dicom_lossless_first_order)))
+    *encapsulated = (dicom_syntax_is(value, end, dicom_lossless, EMBED_SIZEOF(dicom_lossless)) ||
+                     dicom_syntax_is(value, end, dicom_lossless_first_order, EMBED_SIZEOF(dicom_lossless_first_order)))
                         ? 1u
                         : 0u;
-    if ((*encapsulated != 0u) || dicom_syntax_is(value, end, dicom_explicit_little, sizeof(dicom_explicit_little)))
+    if ((*encapsulated != 0u) ||
+        dicom_syntax_is(value, end, dicom_explicit_little, EMBED_SIZEOF(dicom_explicit_little)))
     {
         *explicit_vr = 1;
         return 1;
     }
-    if (dicom_syntax_is(value, end, dicom_implicit_little, sizeof(dicom_implicit_little)))
+    if (dicom_syntax_is(value, end, dicom_implicit_little, EMBED_SIZEOF(dicom_implicit_little)))
     {
         *explicit_vr = 0;
         return 1;
@@ -1102,8 +1107,9 @@ static int dicom_meta(DicomWalk *walk, int *explicit_vr, unsigned int *encapsula
 int dicom_side_decimal_list(const EngineSideBytes *side, unsigned long long leaf, unsigned int group, unsigned int tag,
                             unsigned int want, DicomDecimal *out, unsigned int *found, EngineError *error)
 {
-    if (!DICOM_CHECK((side != NULL) && (out != NULL) && (found != NULL) && (leaf < side->leaves) && (want != 0u), side,
-                     error, ENGINE_ERROR_REQUEST))
+    if (!DICOM_CHECK((side != EMBED_NULL) && (out != EMBED_NULL) && (found != EMBED_NULL) && (leaf < side->leaves) &&
+                         (want != 0u),
+                     side, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -1357,7 +1363,7 @@ static void dicom_fragments_joined(const DicomSlice *slice, unsigned char *out)
 static void dicom_resident_release(void)
 {
     DicomResident *const resident = &s_dicom_resident;
-    for (unsigned long long at = 0ULL; (resident->slices != NULL) && (at < resident->count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (resident->slices != EMBED_NULL) && (at < resident->count); at += 1ULL)
     {
         platform_cell_released(resident->slices[at].member, platform_place_g_program_owner);
         platform_cell_released(resident->slices[at].name, platform_place_g_program_owner);
@@ -1367,7 +1373,7 @@ static void dicom_resident_release(void)
     platform_cell_released(resident->order, platform_place_g_program_owner);
     platform_cell_released(resident->path, platform_place_g_program_owner);
     platform_cell_released(resident->member, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
 }
 
 static int dicom_prefix_length(const unsigned char *name, unsigned long long length, unsigned long long *prefix)
@@ -1410,22 +1416,24 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
     // The describe keeps the resident for the read of the same series after it, across both calls. No call holds that
     // life, and so the resident goes on the persistent tier. The entries and the errors end with this call: cells of
     // the temporary tier
-    resident->slices = (DicomSlice *)platform_cell_cleared((embed_word)count + 1u, sizeof(DicomSlice),
+    resident->slices = (DicomSlice *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(DicomSlice),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    resident->order = (unsigned long long *)platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    resident->order =
+        (unsigned long long *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ZipEntry *const entries = (ZipEntry *)platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(ZipEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count + 1u, EMBED_SIZEOF(ZipEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError *const errors = (EngineError *)platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL) && (entries != NULL) && (errors != NULL),
+        (embed_word)count + 1u, EMBED_SIZEOF(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!DICOM_CHECK((resident->slices != EMBED_NULL) && (resident->order != EMBED_NULL) && (entries != EMBED_NULL) &&
+                         (errors != EMBED_NULL),
                      &resident->slices, error, ENGINE_ERROR_RESOURCE))
     {
         platform_cell_released(entries, platform_place_g_program_owner);
         platform_cell_released(errors, platform_place_g_program_owner);
         return 0;
     }
-    const unsigned char *series = NULL;
+    const unsigned char *series = EMBED_NULL;
     unsigned long long series_length = 0ULL;
     int ok = 1;
     for (unsigned long long at = first; ok && (at < (first + count)); at += 1ULL)
@@ -1438,7 +1446,7 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
         }
         unsigned long long prefix = 0ULL;
         const int named = dicom_prefix_length(entry.name, entry.name_length, &prefix);
-        if (series == NULL)
+        if (series == EMBED_NULL)
         {
             series = entry.name;
             series_length = prefix;
@@ -1447,7 +1455,7 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
                              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.name, .other = series,
                                          .bytes = (embed_word)prefix) == 0),
                          entry.name, error, ENGINE_ERROR_REQUEST);
-        DicomSlice *const slice = ok ? &resident->slices[resident->count] : NULL;
+        DicomSlice *const slice = ok ? &resident->slices[resident->count] : EMBED_NULL;
         if (!ok)
         {
             continue;
@@ -1458,7 +1466,8 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
                                                   PLATFORM_TIER_PERSISTENT);
         entries[resident->count] = entry;
         resident->count += 1ULL;
-        ok = DICOM_CHECK((slice->member != NULL) && (slice->name != NULL), &entry, error, ENGINE_ERROR_RESOURCE);
+        ok = DICOM_CHECK((slice->member != EMBED_NULL) && (slice->name != EMBED_NULL), &entry, error,
+                         ENGINE_ERROR_RESOURCE);
         if (!ok)
         {
             continue;
@@ -1472,14 +1481,14 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
     }
     ok = ok && DICOM_CHECK(resident->count != 0ULL, archive, error, ENGINE_ERROR_REQUEST);
     ZipSpan span;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &span, .bytes = sizeof(span), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &span, .bytes = EMBED_SIZEOF(span), .val = 0);
     ok = ok && zip_span_read(tools, path, archive, entries, resident->count, &span, error);
     DicomGatherWork work = {tools, &span, entries, resident->slices, errors};
-    if (ok && (tools->each != NULL))
+    if (ok && (tools->each != EMBED_NULL))
     {
         ok = tools->each(resident->count, dicom_gather_slice, &work);
     }
-    for (unsigned long long item = 0ULL; ok && (tools->each == NULL) && (item < resident->count); item += 1ULL)
+    for (unsigned long long item = 0ULL; ok && (tools->each == EMBED_NULL) && (item < resident->count); item += 1ULL)
     {
         ok = dicom_gather_slice(&work, item);
     }
@@ -1503,14 +1512,14 @@ static int dicom_gather_file(const EngineIngestTools *tools, const char *path, E
         length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = path, .cap = length, .other = "/\\");
     // The describe keeps the resident for the read of the same file after it, across both calls. No call holds that
     // life, and so the resident goes on the persistent tier
-    resident->slices = (DicomSlice *)platform_cell_cleared(2u, sizeof(DicomSlice), platform_place_g_program_owner,
+    resident->slices = (DicomSlice *)platform_cell_cleared(2u, EMBED_SIZEOF(DicomSlice), platform_place_g_program_owner,
                                                            PLATFORM_TIER_PERSISTENT);
     resident->order = (unsigned long long *)platform_cell_cleared(
-        2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        2u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = DICOM_CHECK(size >= (long long)(DICOM_PREAMBLE + 4ULL), path, error, ENGINE_ERROR_REQUEST) &&
-             DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL), &resident->slices, error,
+             DICOM_CHECK((resident->slices != EMBED_NULL) && (resident->order != EMBED_NULL), &resident->slices, error,
                          ENGINE_ERROR_RESOURCE);
-    DicomSlice *const slice = ok ? &resident->slices[0] : NULL;
+    DicomSlice *const slice = ok ? &resident->slices[0] : EMBED_NULL;
     if (ok)
     {
         resident->count = 1ULL;
@@ -1520,7 +1529,8 @@ static int dicom_gather_file(const EngineIngestTools *tools, const char *path, E
                                                              PLATFORM_TIER_PERSISTENT);
         slice->name = (char *)platform_cell_taken((embed_word)slice->name_length + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_PERSISTENT);
-        ok = DICOM_CHECK((slice->member != NULL) && (slice->name != NULL), slice, error, ENGINE_ERROR_RESOURCE);
+        ok = DICOM_CHECK((slice->member != EMBED_NULL) && (slice->name != EMBED_NULL), slice, error,
+                         ENGINE_ERROR_RESOURCE);
     }
     if (ok)
     {
@@ -1536,7 +1546,7 @@ static int dicom_gather_file(const EngineIngestTools *tools, const char *path, E
     }
     // the bridge holds the member it writes to this CRC, as it holds a zip's member to the zip's. A refused take of the
     // slices leaves no slice to mark.
-    if (slice != NULL)
+    if (slice != EMBED_NULL)
     {
         slice->member_crc = ok ? zip_crc32(slice->member, slice->member_bytes) : 0ULL;
     }
@@ -1595,13 +1605,13 @@ static int dicom_sort(EngineError *error)
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room = platform_cell_taken((unsigned long long)((embed_word)resident->count) *
-                                                        (unsigned long long)(sizeof(unsigned long long)),
+                                                        (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = resident->order, .bytes = sizeof(unsigned long long),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = resident->order, .bytes = EMBED_SIZEOF(unsigned long long),
                          .scratch = sort_room, .count = (embed_word)resident->count, .order = dicom_order_slices);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
-    s_dicom_sorting = NULL;
+    s_dicom_sorting = EMBED_NULL;
     return 1;
 }
 
@@ -1687,7 +1697,7 @@ static int dicom_frame_written(const DicomSlice *head, const unsigned char *part
         (embed_word)pixel_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const stream = (unsigned char *)platform_cell_taken(
         (embed_word)stream_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = DICOM_CHECK((words != NULL) && (stream != NULL), part, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = DICOM_CHECK((words != EMBED_NULL) && (stream != EMBED_NULL), part, error, ENGINE_ERROR_RESOURCE) &&
              DICOM_CHECK(region <= room, part, error, ENGINE_ERROR_REQUEST);
     if (ok)
     {
@@ -1703,7 +1713,7 @@ static int dicom_frame_written(const DicomSlice *head, const unsigned char *part
             words[element] = words[element * word_bytes];
         }
         const EngineBytesRequest replay = {part + at, part_bytes - at, stream, stream_bytes};
-        const char *reason = NULL;
+        const char *reason = EMBED_NULL;
         const long long replayed = ljpeg_replay(&replay, words, element_bytes * sample_bytes, &reason);
         ok = DICOM_CHECK(replayed == (long long)stream_bytes, part + at, error, ENGINE_ERROR_LOGIC);
     }
@@ -1746,7 +1756,7 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
     const unsigned char *const bytes = side->bytes + start;
     unsigned long long at = before;
     unsigned long long part_bytes = 0ULL;
-    if (!DICOM_CHECK((pixels != NULL) && (before <= kept) && (before <= whole) && (whole <= capacity) &&
+    if (!DICOM_CHECK((pixels != EMBED_NULL) && (before <= kept) && (before <= whole) && (whole <= capacity) &&
                          dicom_number_get(bytes, kept, &at, &part_bytes) && (part_bytes <= (kept - at)),
                      side, error, ENGINE_ERROR_REQUEST))
     {
@@ -1759,7 +1769,7 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
     // The parse stops at the pixel data element's header. It measures a stated length against the member's whole
     // bytes, the room that `out` holds
     DicomSlice head;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = EMBED_SIZEOF(head), .val = 0);
     head.member = out;
     head.member_bytes = whole;
     unsigned long long region = 0ULL;
@@ -1779,7 +1789,7 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
                .bytes = (embed_word)after);
     // the parse of the member gives its fragments again where the read found them
     DicomSlice slice;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &slice, .bytes = sizeof(slice), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &slice, .bytes = EMBED_SIZEOF(slice), .val = 0);
     slice.member = out;
     slice.member_bytes = whole;
     if (!dicom_parse(&slice, error) || !dicom_fragments(&slice, error) ||
@@ -1795,7 +1805,8 @@ long long dicom_member_write(const EngineSideBytes *side, unsigned long long lea
                              unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
                              EngineError *error)
 {
-    if (!DICOM_CHECK((side != NULL) && (out != NULL) && (leaf < side->leaves), side, error, ENGINE_ERROR_REQUEST))
+    if (!DICOM_CHECK((side != EMBED_NULL) && (out != EMBED_NULL) && (leaf < side->leaves), side, error,
+                     ENGINE_ERROR_REQUEST))
     {
         return -1LL;
     }
@@ -1811,7 +1822,7 @@ long long dicom_member_write(const EngineSideBytes *side, unsigned long long lea
     // a member kept whole is its side bytes alone; any other is its side bytes split at its pixels, which go between
     const unsigned long long placed = stored ? 0ULL : pixel_bytes;
     if (!DICOM_CHECK((before <= kept) && ((kept + placed) == whole) && (whole <= capacity) &&
-                         (stored || (pixels != NULL)),
+                         (stored || (pixels != EMBED_NULL)),
                      side, error, ENGINE_ERROR_REQUEST))
     {
         return -1LL;
@@ -1829,7 +1840,7 @@ long long dicom_member_write(const EngineSideBytes *side, unsigned long long lea
     // The parse of the member gives its words again, from the side bytes before its pixels. Its pixels must lie where
     // the read found them and be as many as the slice's
     DicomSlice slice;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &slice, .bytes = sizeof(slice), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &slice, .bytes = EMBED_SIZEOF(slice), .val = 0);
     slice.member = out;
     slice.member_bytes = whole;
     if (!dicom_parse(&slice, error) ||

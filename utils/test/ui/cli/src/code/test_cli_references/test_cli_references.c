@@ -65,7 +65,7 @@ static void tree_begun(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     tree_begun();
     cli_references_end();
 }
@@ -248,7 +248,7 @@ void test_a_place_on_no_name_gives_no_references(void)
 void test_a_rename_writes_the_name_in_every_files_view(void)
 {
     views_closed();
-    const int opened = view_file_open(s_tree, "src/use.c", 20u, 80u, NULL, &s_err_msg);
+    const int opened = view_file_open(s_tree, "src/use.c", 20u, 80u, EMBED_NULL, &s_err_msg);
     (void)mmgr_line_finish(&s_err_msg);
     TEST_ASSERT_TRUE_MESSAGE(opened >= 0, s_why);
     unsigned int files = 0u;
@@ -269,8 +269,8 @@ void test_a_rename_writes_the_name_in_every_files_view(void)
     TEST_ASSERT_EQUAL_UINT(1u, editor_view_count());
     TEST_ASSERT_EQUAL_INT(0, editor_view_displayed());
     TEST_ASSERT_EQUAL_UINT(0u, cli_references_rows());
-    TEST_ASSERT_TRUE(view_file_open(s_tree, "src/area.c", 20u, 80u, NULL, &s_err_msg) >= 0);
-    TEST_ASSERT_TRUE(view_file_open(s_tree, "src/shape.h", 20u, 80u, NULL, &s_err_msg) >= 0);
+    TEST_ASSERT_TRUE(view_file_open(s_tree, "src/area.c", 20u, 80u, EMBED_NULL, &s_err_msg) >= 0);
+    TEST_ASSERT_TRUE(view_file_open(s_tree, "src/shape.h", 20u, 80u, EMBED_NULL, &s_err_msg) >= 0);
     char path[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {

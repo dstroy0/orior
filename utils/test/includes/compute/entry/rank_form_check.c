@@ -139,7 +139,7 @@ static int check_table(unsigned long long first, unsigned long long second, unsi
         s_words[4u + at] = (unsigned short)(steps[at] & 0xFFFFULL);
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     return entry_rank_keys(s_words, 2ULL, 2u, s_keys, &error);
 }
 
@@ -157,7 +157,7 @@ static int check_keyed(EngineError *error)
     const unsigned long long extent[4] = {2ULL, 1ULL, 32ULL, 32ULL};
     EntryRankKeys keys;
     int holds = entry_ranks_keyed(s_lanes, extent, KREP_PARENT_ELEMENT(4u, ENGINE_ELEMENT_FLOAT), &keys, error) &&
-                (keys.keys != NULL);
+                (keys.keys != EMBED_NULL);
     for (unsigned long long at = 1ULL; holds && (at < keys.count); at += 1ULL)
     {
         holds = keys.keys[at - 1ULL] < keys.keys[at];
@@ -177,7 +177,7 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
 
     // float_rows: -1, -0, 0 and 1
     check_line("key", "the keys of -1, -0, 0 and 1 are the Lean's",

@@ -29,7 +29,7 @@ typedef struct
 EMBED_INLINE void status_err_write(const TlsMacosCtx *args)
 {
     char shown[24];
-    VerbaLinea shown_line = {shown, sizeof(shown), 0ULL};
+    VerbaLinea shown_line = {shown, EMBED_SIZEOF(shown), 0ULL};
     mmgr_line_decimal_signed(&shown_line, args->status);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
     command_line_message_put(&(MessageCfg){.id = "tls.secure-transport-code",
@@ -80,21 +80,21 @@ static OSStatus write_to(SSLConnectionRef connection, const void *data, embed_wo
 Tls *tls_connect(const TlsCfg *args)
 {
     const unsigned int place = EMBED_CALL(tls_place.taken, TlsPlaceCfg, .records = (unsigned char *)s_sessions,
-                                          .record_bytes = sizeof(s_sessions[0]));
+                                          .record_bytes = EMBED_SIZEOF(s_sessions[0]));
     if (place >= TLS_MAX)
     {
         mmgr_line_put(args->err_msg, command_line_message("tls.too-many-sessions"));
-        return NULL;
+        return EMBED_NULL;
     }
     Tls *const tls = &s_sessions[place];
     tls->place = place;
     tls->socket = args->socket;
-    tls->context = SSLCreateContext(NULL, kSSLClientSide, kSSLStreamType);
-    if (tls->context == NULL)
+    tls->context = SSLCreateContext(EMBED_NULL, kSSLClientSide, kSSLStreamType);
+    if (tls->context == EMBED_NULL)
     {
         EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = place);
         mmgr_line_put(args->err_msg, command_line_message("tls.secure-transport-no-session"));
-        return NULL;
+        return EMBED_NULL;
     }
     SSLSetIOFuncs(tls->context, platform_read_from, write_to);
     SSLSetConnection(tls->context, tls);
@@ -124,7 +124,7 @@ Tls *tls_connect(const TlsCfg *args)
             EMBED_CALL(status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
         }
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
 }
 

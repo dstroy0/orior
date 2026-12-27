@@ -35,9 +35,9 @@ static unsigned int s_found[8];
 static const char *const *waiting_words(void)
 {
 #if defined(_WIN32)
-    static const char *const s_words[5] = {"ping", "-n", "30", "127.0.0.1", NULL};
+    static const char *const s_words[5] = {"ping", "-n", "30", "127.0.0.1", EMBED_NULL};
 #else
-    static const char *const s_words[3] = {"sleep", "30", NULL};
+    static const char *const s_words[3] = {"sleep", "30", EMBED_NULL};
 #endif
     return s_words;
 }
@@ -57,7 +57,7 @@ static int found_contains(unsigned int count, unsigned int id)
 static void ids_written(const unsigned int *ids, unsigned int count)
 {
     char text[64];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "ids");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -73,14 +73,14 @@ static void ids_written(const unsigned int *ids, unsigned int count)
 static int head_code(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!container_init())
     {
         return 1;
     }
     PlatformProgram inside;
     if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &inside, .words = waiting_words(),
-                    .folder = NULL, .settings = NULL, .count = 0u, .detached = 0, .err_msg = &err_msg))
+                    .folder = EMBED_NULL, .settings = EMBED_NULL, .count = 0u, .detached = 0, .err_msg = &err_msg))
     {
         return 1;
     }
@@ -91,8 +91,7 @@ static int head_code(void)
         return 1;
     }
     unsigned int members[256];
-    const unsigned int count =
-        EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = members, .capacity_u32 = 256u);
+    const unsigned int count = EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = members, .capacity_u32 = 256u);
     int lists_inside = 0;
     int lists_outside = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -116,7 +115,7 @@ void setUp(void)
     char head[8];
     cli_unity_begun();
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_CONTAINER_HEAD",
-                   .value_out = head, .capacity = sizeof(head)))
+                   .value_out = head, .capacity = EMBED_SIZEOF(head)))
     {
         platform_process_ended(head_code());
     }
@@ -130,8 +129,8 @@ void tearDown(void)
 
 void test_descendants_are_every_process_under_a_root(void)
 {
-    const unsigned int count = EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 1u,
-                                          .parents = s_tree, .count = 6u, .found = s_found, .capacity = 8u);
+    const unsigned int count = EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 1u, .parents = s_tree,
+                                          .count = 6u, .found = s_found, .capacity = 8u);
     TEST_ASSERT_EQUAL_UINT(4u, count);
     for (unsigned int want = 2u; want <= 5u; want += 1u)
     {
@@ -141,51 +140,51 @@ void test_descendants_are_every_process_under_a_root(void)
 
 void test_a_leaf_has_no_descendants(void)
 {
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 4u,
-                                          .parents = s_tree, .count = 6u, .found = s_found, .capacity = 8u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 4u, .parents = s_tree,
+                                          .count = 6u, .found = s_found, .capacity = 8u));
 }
 
 void test_children_come_after_their_parents(void)
 {
-    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 9u,
-                                          .parents = s_tree, .count = 6u, .found = s_found, .capacity = 8u));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 9u, .parents = s_tree,
+                                          .count = 6u, .found = s_found, .capacity = 8u));
     TEST_ASSERT_EQUAL_UINT(6u, s_found[0]);
     TEST_ASSERT_EQUAL_UINT(7u, s_found[1]);
 }
 
 void test_a_process_is_under_each_process_above_it(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 4u,
-                                .parents = s_walk, .count = 7u));
-    TEST_ASSERT_TRUE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 4u, .id = 4u,
-                                .parents = s_walk, .count = 7u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 4u, .parents = s_walk, .count = 7u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 4u, .id = 4u, .parents = s_walk, .count = 7u));
 }
 
 void test_a_process_is_under_no_other(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 5u, .id = 4u,
-                                 .parents = s_walk, .count = 7u));
-    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 7u,
-                                 .parents = s_walk, .count = 7u));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 5u, .id = 4u, .parents = s_walk, .count = 7u));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 7u, .parents = s_walk, .count = 7u));
 }
 
 void test_a_process_listing_as_its_own_parent_ends_the_walk(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 8u,
-                                 .parents = s_walk, .count = 7u));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 8u, .parents = s_walk, .count = 7u));
 }
 
 void test_a_loop_of_reused_ids_ends_the_walk(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 2u,
-                                 .parents = s_loop, .count = 2u));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 2u, .parents = s_loop, .count = 2u));
 }
 
 void test_this_process_is_under_its_parent(void)
 {
     const unsigned int list_entries =
         EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx, .processes = s_list_result,
-                   .capacity_u32 = sizeof(s_list_result) / sizeof(s_list_result[0]));
+                   .capacity_u32 = EMBED_SIZEOF(s_list_result) / EMBED_SIZEOF(s_list_result[0]));
     const unsigned int own = process_own();
     unsigned int parent = 0u;
     for (unsigned int at = 0u; at < list_entries; at += 1u)
@@ -200,42 +199,40 @@ void test_this_process_is_under_its_parent(void)
 void test_a_process_may_die_three_times_a_minute(void)
 {
     const unsigned long long start = clock_milliseconds();
-    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start));
-    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start + 1000ULL));
-    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start + 2000ULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts, .at = start));
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
+                                .at = start + 1000ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
+                                .at = start + 2000ULL));
 }
 
 void test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted(void)
 {
     const unsigned long long start = clock_milliseconds();
-    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start);
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts, .at = start);
     (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 1000ULL);
     (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 2000ULL);
-    TEST_ASSERT_FALSE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
-                                 .restarts = &s_restarts, .at = start + 3000ULL));
-    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg,
-                                          .restarts_read = &s_restarts, .at = start + 3000ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
+                                 .at = start + 3000ULL));
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg, .restarts_read = &s_restarts,
+                                          .at = start + 3000ULL));
 }
 
 void test_deaths_long_end_are_not_counted(void)
 {
     const unsigned long long start = clock_milliseconds();
-    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start);
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts, .at = start);
     (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 1000ULL);
     (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 2000ULL);
     (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 3000ULL);
-    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start + 200000ULL));
-    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg,
-                                          .restarts_read = &s_restarts, .at = start + 200000ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
+                                .at = start + 200000ULL));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg, .restarts_read = &s_restarts,
+                                          .at = start + 200000ULL));
 }

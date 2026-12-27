@@ -257,8 +257,8 @@ int cli_files_fuzzy(const FilesQueryCfg *args)
     const unsigned long long query_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES});
     const unsigned long long text_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     unsigned int *const scratch = g_platform_guard->temporary_buf_alloc(
-        ((2ULL * query_bytes) + (2ULL * text_bytes) + 1ULL) * sizeof(unsigned int), args->owner);
-    if (scratch == NULL)
+        ((2ULL * query_bytes) + (2ULL * text_bytes) + 1ULL) * EMBED_SIZEOF(unsigned int), args->owner);
+    if (scratch == EMBED_NULL)
     {
         *args->score = 0.0;
         *args->count_pointer = 0u;

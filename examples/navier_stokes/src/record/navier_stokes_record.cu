@@ -9,14 +9,14 @@
 PlatformFile *record_open(const char *cfg_path, const RunCfg *cfg, const char *member)
 {
     char path[PLATFORM_PATH_BYTES];
-    if (run_cfg_beside(cfg_path, cfg, member, path, sizeof(path)) == 0)
+    if (run_cfg_beside(cfg_path, cfg, member, path, EMBED_SIZEOF(path)) == 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     platform_file_write_items(cfg->text, 1u, cfg->size, file);
     if ((cfg->size == 0u) || (cfg->text[cfg->size - 1u] != '\n'))
@@ -76,12 +76,12 @@ void record_line_begun(PlatformText *line)
 
 void record_line_ended(PlatformFile *file, PlatformText *line)
 {
-    const char *const bytes = mmgr_line_ok(&line->line) ? platform_text_bytes(line) : NULL;
-    if (bytes != NULL)
+    const char *const bytes = mmgr_line_ok(&line->line) ? platform_text_bytes(line) : EMBED_NULL;
+    if (bytes != EMBED_NULL)
     {
         record_text(file, bytes);
     }
-    s_record_line_refused |= (bytes == NULL) ? 1 : 0;
+    s_record_line_refused |= (bytes == EMBED_NULL) ? 1 : 0;
     platform_text_ended(line);
 }
 

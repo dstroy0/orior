@@ -10,7 +10,8 @@
 #include "includes/window/window_hands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-#define WORDS(...) (const char *const[]){__VA_ARGS__}, (sizeof((const char *const[]){__VA_ARGS__}) / sizeof(char *))
+#define WORDS(...)                                                                                                     \
+    (const char *const[]){__VA_ARGS__}, (EMBED_SIZEOF(((const char *const[]){__VA_ARGS__})) / EMBED_SIZEOF(char *))
 
 static PointerDrive s_drive;
 
@@ -31,8 +32,9 @@ static int driven(const char *const *words, unsigned long long count)
     {
         return 0;
     }
-    const unsigned int hand =
-        (s_drive.hand != NULL) ? EMBED_CALL(window_hands.named, WindowHandsCfg, .name = s_drive.hand, .make = 1) : 0u;
+    const unsigned int hand = (s_drive.hand != EMBED_NULL)
+                                  ? EMBED_CALL(window_hands.named, WindowHandsCfg, .name = s_drive.hand, .make = 1)
+                                  : 0u;
     EMBED_CALL(window_hands.verb, WindowHandsCfg, .hand = hand, .pointed = &s_drive);
     return EMBED_CALL(window_hands.drive, WindowHandsCfg, .hand = hand, .pointed = &s_drive, .x = 10, .y = 20,
                       .to_x = 200, .to_y = 100);
@@ -87,7 +89,7 @@ void test_a_glide_ends_at_its_control(void)
 
 void test_the_words_of_no_pointer_are_refused(void)
 {
-    TEST_ASSERT_FALSE(driven(NULL, 0ULL));
+    TEST_ASSERT_FALSE(driven(EMBED_NULL, 0ULL));
     TEST_ASSERT_FALSE(driven(WORDS("300")));
     TEST_ASSERT_FALSE(driven(WORDS("1", "2", "3", "4")));
     TEST_ASSERT_FALSE(driven(WORDS("drag", "1")));

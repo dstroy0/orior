@@ -68,13 +68,13 @@ EMBED_INLINE void run_launch(const CommandLineRunCtx *args)
     const char *const *arguments = args->request;
     args->outcome->window = 1;
     args->outcome->code = 0;
-    args->outcome->has_root = (args->root != NULL);
-    EMBED_CALL(run_copy, CommandLineRunCtx, .into = args->outcome->root, .capacity = sizeof(args->outcome->root),
-               .text = (args->root != NULL) ? args->root : "");
-    EMBED_CALL(run_copy, CommandLineRunCtx, .into = args->outcome->menu, .capacity = sizeof(args->outcome->menu),
+    args->outcome->has_root = (args->root != EMBED_NULL);
+    EMBED_CALL(run_copy, CommandLineRunCtx, .into = args->outcome->root, .capacity = EMBED_SIZEOF(args->outcome->root),
+               .text = (args->root != EMBED_NULL) ? args->root : "");
+    EMBED_CALL(run_copy, CommandLineRunCtx, .into = args->outcome->menu, .capacity = EMBED_SIZEOF(args->outcome->menu),
                .text = args->menu);
-    EMBED_CALL(run_copy, CommandLineRunCtx, .into = args->outcome->command, .capacity = sizeof(args->outcome->command),
-               .text = args->command);
+    EMBED_CALL(run_copy, CommandLineRunCtx, .into = args->outcome->command,
+               .capacity = EMBED_SIZEOF(args->outcome->command), .text = args->command);
     args->outcome->args = 0u;
     args->outcome->used = 0u;
     for (unsigned int at = 0u; (at < args->count) && (at < LAUNCH_ARGS); at += 1u)
@@ -127,8 +127,8 @@ typedef struct
 static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, int found, const char *found_text,
                        int own)
 {
-    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
-    const int requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = found ? found_text : NULL,
+    VerbaLinea err_msg = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
+    const int requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = found ? found_text : EMBED_NULL,
                                      .menu = args->menu, .command = args->command, .request = args->request,
                                      .count = args->count, .answer = &cell->answer, .err_msg = &err_msg);
     if (requested == 0)
@@ -159,10 +159,11 @@ static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, in
 // where there is none
 static int run_tree_found(const CommandLineRunCtx *args, char *found_text)
 {
-    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
-    const int found = (args->named != NULL) ? EMBED_CALL(command_line_named.tree, CommandLineNamedCfg,
-                                                         .named = args->named, .root = found_text, .err_msg = &err_msg)
-                                            : EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found_text);
+    VerbaLinea err_msg = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
+    const int found = (args->named != EMBED_NULL)
+                          ? EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = args->named,
+                                       .root = found_text, .err_msg = &err_msg)
+                          : EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found_text);
     args->scratch->msg_buf[0] = '\0';
     return found;
 }
@@ -181,11 +182,11 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
     {
         return;
     }
-    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+    VerbaLinea err_msg = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
     if (EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = command))
     {
         if (!found && !EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = found_text,
-                                  .capacity_bytes = sizeof(found_text)))
+                                  .capacity_bytes = EMBED_SIZEOF(found_text)))
         {
             EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                        .text = command_line_message("command-line-programs.impero-finds-no-folder"));
@@ -214,16 +215,17 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
     }
     char root_text[PATH_MAX_LEN];
     err_msg.at = 0ULL;
-    if ((named != NULL) && !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
-                                       .err_msg = &err_msg))
+    if ((named != EMBED_NULL) && !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
+                                             .root = root_text, .err_msg = &err_msg))
     {
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = NO_CODE);
         return;
     }
-    EMBED_CALL(run_launch, CommandLineRunCtx, .outcome = args->outcome, .root = (named != NULL) ? root_text : NULL,
-               .menu = menu, .command = command, .request = arguments, .count = count);
+    EMBED_CALL(run_launch, CommandLineRunCtx, .outcome = args->outcome,
+               .root = (named != EMBED_NULL) ? root_text : EMBED_NULL, .menu = menu, .command = command,
+               .request = arguments, .count = count);
 }
 
 // the window that a command of its menus opens. The command goes to a window open on the tree, which runs the command
@@ -231,13 +233,13 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
 // window opens to run it
 static void run_window(const CommandLineRunCtx *args)
 {
-    CliRunWindowCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliRunWindowCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     run_window_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
 }
@@ -247,12 +249,12 @@ static void run_window(const CommandLineRunCtx *args)
 // answered or the send failed, and 0 where no window is open there
 static int run_other_window(const CommandLineRunCtx *args)
 {
-    CliRunWindowCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliRunWindowCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     char found_text[PATH_MAX_LEN];
     const int found = run_tree_found(args, found_text);
     const int reached = run_reached(args, cell, found, found_text, 0);
@@ -268,7 +270,7 @@ static void run_help(void)
     EMBED_CALL(command_line_out_err_msg_shell_internal.help, CommandLineOutErrMsgShellCtx, .out = &help.line);
     const unsigned long long size = mmgr_line_ok(&help.line) ? platform_text_size(&help) : 0ULL;
     EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = help.cell,
-               .size = (help.cell != NULL)
+               .size = (help.cell != EMBED_NULL)
                            ? EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = help.cell, .size = size)
                            : 0ULL);
     platform_text_ended(&help);
@@ -298,11 +300,11 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
         return;
     }
     unsigned int menu = 0u;
-    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+    VerbaLinea err_msg = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
     if (!EMBED_CALL(commands_word.menu_by_name, CommandsWordCfg, .word_text = first, .menu_pointer = &menu))
     {
         char file_text[PATH_MAX_LEN * 2u];
-        VerbaLinea file = {file_text, sizeof(file_text), 0ULL};
+        VerbaLinea file = {file_text, EMBED_SIZEOF(file_text), 0ULL};
         const int named_file = EMBED_CALL(command_line_out_internal.file_word, CommandLineOutCtx, .named = named,
                                           .word_text = first, .out = &file, .err_msg = &err_msg);
         if (named_file > 0)
@@ -330,7 +332,7 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
         {
             return;
         }
-        VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+        VerbaLinea line = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-run.impero-takes-no-imp",
                                                .out = &line,
                                                .names = (const char *const[]){"first"},
@@ -348,7 +350,7 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
                                         .err_msg = &err_msg);
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome,
                    .code = EMBED_CALL(command_line_word_internal.menu_lines, CommandLineWordCtx,
-                                      .root = has_root ? root_text : NULL, .menu = menu));
+                                      .root = has_root ? root_text : EMBED_NULL, .menu = menu));
         return;
     }
     char word_text[LABEL_MAX_LEN];
@@ -358,7 +360,7 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
     {
         // the chain walked down the tree: each word after names a node among the rows under the node before, while that
         // node has rows. The chain's commands join by dots, and the words after it are the command's own
-        VerbaLinea chain = {cell->chain, sizeof(cell->chain), 0ULL};
+        VerbaLinea chain = {cell->chain, EMBED_SIZEOF(cell->chain), 0ULL};
         mmgr_line_put(&chain, cell->item.command);
         unsigned int used = 2u;
         int console = cell->item.console;
@@ -389,18 +391,18 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
         {
             const unsigned int under_count = command_line_rows_count(&(MenusCfg){.list = cell->item.list});
             CommandLineItem *const under = command_line_items_alloc(&(MenusCfg){.count = under_count});
-            const unsigned int rows =
-                (under != NULL) ? command_line_menu_rows(
-                                      &(MenusCfg){.list = cell->item.list, .items = under, .capacity = under_count})
-                                : 0u;
+            const unsigned int rows = (under != EMBED_NULL)
+                                          ? command_line_menu_rows(&(MenusCfg){
+                                                .list = cell->item.list, .items = under, .capacity = under_count})
+                                          : 0u;
             // the command as `<word>.<chain>`, then the sentence that names it
             char command[PATH_MAX_LEN];
-            VerbaLinea command_line = {command, sizeof(command), 0ULL};
+            VerbaLinea command_line = {command, EMBED_SIZEOF(command), 0ULL};
             mmgr_line_put(&command_line, word_text);
             mmgr_line_ch(&command_line, '.');
             mmgr_line_put(&command_line, cell->chain);
             (void)mmgr_line_finish(&command_line);
-            VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+            VerbaLinea line = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
             command_line_message_put(&(MessageCfg){
                 .id = (used < count) ? "command-line-run.no-subcommand" : "command-line-run.expects-one-of",
                 .out = &line,
@@ -438,7 +440,7 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
         // there
         if ((count - used) < EMBED_CALL(commands_item.item_words_need, CommandsItemCfg, .item_read = &cell->item))
         {
-            VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+            VerbaLinea line = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
             mmgr_line_put(&line, word_text);
             mmgr_line_ch(&line, '.');
             mmgr_line_put(&line, cell->chain);
@@ -471,7 +473,7 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
     }
     char title[LABEL_MAX_LEN];
     EMBED_CALL(commands_menu_title.menu_title, CommandsMenuTitleCfg, .menu = menu, .title = title);
-    VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+    VerbaLinea line = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "command-line-run.no-imp-names-what",
                                            .out = &line,
                                            .names = (const char *const[]){"title", "words", "first"},
@@ -486,13 +488,13 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
 // named
 EMBED_INLINE void run_menus(const CommandLineRunCtx *args)
 {
-    CliRunMenusCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliRunMenusCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     run_menus_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
 }
@@ -530,8 +532,8 @@ EMBED_INLINE int run_own(const CommandLineRunCtx *args)
             shell = "";
         }
         char script_text[1u << 14u];
-        VerbaLinea script = {script_text, sizeof(script_text), 0ULL};
-        VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+        VerbaLinea script = {script_text, EMBED_SIZEOF(script_text), 0ULL};
+        VerbaLinea err_msg = {args->scratch->msg_buf, EMBED_SIZEOF(args->scratch->msg_buf), 0ULL};
         if (!EMBED_CALL(command_line_out_err_msg_shell_internal.completions, CommandLineOutErrMsgShellCtx,
                         .shell = shell, .out = &script, .err_msg = &err_msg))
         {
@@ -572,7 +574,7 @@ EMBED_INLINE int run_own(const CommandLineRunCtx *args)
 // command_line_run, with its scratch texts in the cell `scratch`
 static void cli_command_line_run_with(const CommandLineInputCfg *args, CliRunScratch *scratch)
 {
-    const char *named = NULL;
+    const char *named = EMBED_NULL;
     unsigned int words = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -608,7 +610,7 @@ static void cli_command_line_run_with(const CommandLineInputCfg *args, CliRunScr
             words += 1u;
         }
     }
-    VerbaLinea err_msg = {scratch->msg_buf, sizeof(scratch->msg_buf), 0ULL};
+    VerbaLinea err_msg = {scratch->msg_buf, EMBED_SIZEOF(scratch->msg_buf), 0ULL};
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg))
     {
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = scratch->msg_buf,
@@ -618,10 +620,10 @@ static void cli_command_line_run_with(const CommandLineInputCfg *args, CliRunScr
     }
     if (words == 0u)
     {
-        if (named != NULL)
+        if (named != EMBED_NULL)
         {
             EMBED_CALL(run_window, CommandLineRunCtx, .scratch = scratch, .outcome = args->outcome, .named = named,
-                       .menu = "", .command = "", .request = NULL, .count = 0u);
+                       .menu = "", .command = "", .request = EMBED_NULL, .count = 0u);
             return;
         }
         run_help();
@@ -646,15 +648,15 @@ static void cli_command_line_run_with(const CommandLineInputCfg *args, CliRunScr
 
 void command_line_run(const CommandLineInputCfg *args)
 {
-    CliRunScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    CliRunScratch *const scratch = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scratch), g_command_line_owner);
     // where the cells cannot meet the call, it ends the run as a step that could not start
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = NO_CODE);
         return;
     }
     // the cell starts zero, as the statics did
-    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = EMBED_SIZEOF(*scratch)});
     cli_command_line_run_with(args, scratch);
     g_platform_guard->buf_release(scratch, g_command_line_owner);
 }

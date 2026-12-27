@@ -303,8 +303,8 @@ unsigned int reddo2d_json_minimal_put(const Reddo2dJsonMinimalCfg *args)
     // The walk ends at a 0 byte, which no text has. Thus each search below stays inside the text
     const char *const nul = (args->length != 0u)
                                 ? EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = 0, .bytes = args->length)
-                                : NULL;
-    const embed_word length = (nul != NULL) ? (embed_word)(nul - args->text) : args->length;
+                                : EMBED_NULL;
+    const embed_word length = (nul != EMBED_NULL) ? (embed_word)(nul - args->text) : args->length;
     MinimalWalk walk = {.text = args->text, .length = length, .out = &args->text_out->line};
     unsigned int answer = REDDO2D_READ;
     walk.at = minimal_span(&walk, 0u, " \t\r");
@@ -313,7 +313,7 @@ unsigned int reddo2d_json_minimal_put(const Reddo2dJsonMinimalCfg *args)
         answer = minimal_stepped(&walk);
         walk.at += (answer == REDDO2D_READ) ? minimal_span(&walk, walk.at, " \t\r") : 0u;
     }
-    answer = ((answer == REDDO2D_READ) && ((walk.level != 0u) || (nul != NULL))) ? REDDO2D_MARKUP : answer;
+    answer = ((answer == REDDO2D_READ) && ((walk.level != 0u) || (nul != EMBED_NULL))) ? REDDO2D_MARKUP : answer;
     answer = ((answer == REDDO2D_READ) && !mmgr_line_ok(walk.out)) ? REDDO2D_TOO_LARGE : answer;
     const embed_word passed = (walk.at < walk.length) ? walk.at : walk.length;
     unsigned int line = 1u;

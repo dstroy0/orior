@@ -24,7 +24,7 @@ void gui_chord_clear(void)
 
 void gui_chord_wait(const GuiChordCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_chord.first), .dst = s_chord.first});
+    (void)cellul.copy(&(CatenaFinitaCfg){.src = args->name, .cap = EMBED_SIZEOF(s_chord.first), .dst = s_chord.first});
 }
 
 int gui_chord_join(const GuiChordCfg *args)
@@ -34,10 +34,11 @@ int gui_chord_join(const GuiChordCfg *args)
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, args->name);
     s_chord.first[0] = '\0';
-    s_chord.ended = !cellul.has(&(CatenaFinitaCfg){
-                        .src = args->name, .cap = GUI_WINDOW_CHORD, .other = "Mod+", .other_cap = sizeof("Mod+")}) &&
-                    !cellul.has(&(CatenaFinitaCfg){
-                        .src = args->name, .cap = GUI_WINDOW_CHORD, .other = "Alt+", .other_cap = sizeof("Alt+")});
+    s_chord.ended =
+        !cellul.has(&(CatenaFinitaCfg){
+            .src = args->name, .cap = GUI_WINDOW_CHORD, .other = "Mod+", .other_cap = EMBED_SIZEOF("Mod+")}) &&
+        !cellul.has(&(CatenaFinitaCfg){
+            .src = args->name, .cap = GUI_WINDOW_CHORD, .other = "Alt+", .other_cap = EMBED_SIZEOF("Alt+")});
     return mmgr_line_finish(&line) != 0ULL;
 }
 

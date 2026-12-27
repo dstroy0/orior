@@ -49,7 +49,8 @@ static void text_let_go(unsigned int text)
         char beside[PLATFORM_PATH_BYTES];
         unsigned long long size = 0ULL;
         TEST_ASSERT_TRUE(EMBED_CALL(file_saving_adjacent, FileSavingPathCfg, .path = s_path,
-                                    .ending = s_ending[text][at], .adjacent = beside, .capacity = sizeof(beside)));
+                                    .ending = s_ending[text][at], .adjacent = beside,
+                                    .capacity = EMBED_SIZEOF(beside)));
         TEST_ASSERT_FALSE_MESSAGE(platform_file_size(beside, &size), beside);
     }
 }
@@ -69,7 +70,7 @@ void tearDown(void)
 // the file of the cases written with `text`
 static void file_put(const char *text)
 {
-    VerbaLinea line = {s_path, sizeof(s_path), 0ULL};
+    VerbaLinea line = {s_path, EMBED_SIZEOF(s_path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/saved.txt");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
@@ -81,7 +82,7 @@ static void text_opened(unsigned int text)
 {
     char shadow[PLATFORM_PATH_BYTES];
     TEST_ASSERT_TRUE(EMBED_CALL(file_saving_adjacent, FileSavingPathCfg, .path = s_path, .ending = s_ending[text][0],
-                                .adjacent = shadow, .capacity = sizeof(shadow)));
+                                .adjacent = shadow, .capacity = EMBED_SIZEOF(shadow)));
     TEST_ASSERT_TRUE(EMBED_CALL(file_saving_opened, FileSavingOpenCfg, .saving = &s_saving[text],
                                 .paged = &s_paged[text], .path = s_path, .ending_before = s_ending[text][1],
                                 .ending_next = s_ending[text][2], .shared = 1));
@@ -113,7 +114,7 @@ static void line_is(unsigned int text, unsigned long long at, const char *expect
 static void file_is(const char *expected)
 {
     unsigned long long size = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(s_path, s_read, sizeof(s_read), &size));
+    TEST_ASSERT_TRUE(platform_file_read(s_path, s_read, EMBED_SIZEOF(s_read), &size));
     CLI_TEST_ASSERT_TEXT(expected, s_read, size);
 }
 
@@ -133,14 +134,14 @@ static FileSavingState save_ended(unsigned int text)
 void test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused(void)
 {
     char beside[16];
-    TEST_ASSERT_TRUE(file_saving_adjacent(
-        &(FileSavingPathCfg){.path = "a/b\\c.txt", .ending = ".~", .adjacent = beside, .capacity = sizeof(beside)}));
+    TEST_ASSERT_TRUE(file_saving_adjacent(&(FileSavingPathCfg){
+        .path = "a/b\\c.txt", .ending = ".~", .adjacent = beside, .capacity = EMBED_SIZEOF(beside)}));
     TEST_ASSERT_EQUAL_STRING("a/b\\.c.txt.~", beside);
     TEST_ASSERT_TRUE(file_saving_adjacent(
-        &(FileSavingPathCfg){.path = "c.txt", .ending = ".~", .adjacent = beside, .capacity = sizeof(beside)}));
+        &(FileSavingPathCfg){.path = "c.txt", .ending = ".~", .adjacent = beside, .capacity = EMBED_SIZEOF(beside)}));
     TEST_ASSERT_EQUAL_STRING(".c.txt.~", beside);
     TEST_ASSERT_FALSE(file_saving_adjacent(&(FileSavingPathCfg){
-        .path = "a/b/longer.txt", .ending = ".before", .adjacent = beside, .capacity = sizeof(beside)}));
+        .path = "a/b/longer.txt", .ending = ".before", .adjacent = beside, .capacity = EMBED_SIZEOF(beside)}));
 }
 
 void test_a_save_run_puts_the_text_into_its_file(void)
@@ -232,7 +233,7 @@ void test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text(void)
     line_put(0u, 0ULL, "ONE\n");
     // a folder has the name of the new file
     TEST_ASSERT_TRUE(EMBED_CALL(file_saving_adjacent, FileSavingPathCfg, .path = s_path, .ending = s_ending[0][2],
-                                .adjacent = beside, .capacity = sizeof(beside)));
+                                .adjacent = beside, .capacity = EMBED_SIZEOF(beside)));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = beside));
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_UNWRITTEN, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0]));
     TEST_ASSERT_EQUAL_INT(FILE_SAVING_STEP_WRITE, s_saving[0].step);
@@ -242,7 +243,7 @@ void test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text(void)
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0]));
     // a folder has the name of the file before, which an edit in the time of the save asks for
     TEST_ASSERT_TRUE(EMBED_CALL(file_saving_adjacent, FileSavingPathCfg, .path = s_path, .ending = s_ending[0][1],
-                                .adjacent = beside, .capacity = sizeof(beside)));
+                                .adjacent = beside, .capacity = EMBED_SIZEOF(beside)));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = beside));
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_begin, FileSavingCfg, .saving = &s_saving[0]));
     line_put(0u, 1ULL, "TWO\n");

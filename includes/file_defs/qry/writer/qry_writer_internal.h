@@ -80,12 +80,13 @@ struct QryShared
 static inline unsigned long long qry_shared_positioned(unsigned long long requested, unsigned long long *members,
                                                        unsigned long long *places, unsigned long long *run_bytes)
 {
-    const unsigned long long head = (sizeof(QryShared) + 63ULL) & ~63ULL;
-    const unsigned long long rings = (requested / 2ULL) / sizeof(QryRing);
+    const unsigned long long head = (EMBED_SIZEOF(QryShared) + 63ULL) & ~63ULL;
+    const unsigned long long rings = (requested / 2ULL) / EMBED_SIZEOF(QryRing);
     const unsigned long long fitted = (rings > QRY_WRITER_MEMBERS_MAX) ? QRY_WRITER_MEMBERS_MAX : rings;
     *members = (rings == 0ULL) ? 1ULL : fitted;
     *places = (requested / QRY_WRITER_PLACE_BYTES) + 1ULL;
-    const unsigned long long positioned = head + (*members * sizeof(QryRing)) + ((*places * 8ULL + 63ULL) & ~63ULL);
+    const unsigned long long positioned =
+        head + (*members * EMBED_SIZEOF(QryRing)) + ((*places * 8ULL + 63ULL) & ~63ULL);
     *run_bytes = (requested > (positioned + (1ULL << 20u))) ? (requested - positioned) : (1ULL << 20u);
     return positioned + *run_bytes;
 }
@@ -93,7 +94,7 @@ static inline unsigned long long qry_shared_positioned(unsigned long long reques
 // a ring of the region, the schedule and the records, each where the head specifies it starts
 static inline QryRing *qry_shared_ring(QryShared *shared, unsigned long long place)
 {
-    return (QryRing *)(void *)((unsigned char *)shared + shared->rings_at + (place * sizeof(QryRing)));
+    return (QryRing *)(void *)((unsigned char *)shared + shared->rings_at + (place * EMBED_SIZEOF(QryRing)));
 }
 
 static inline unsigned long long *qry_shared_schedule(QryShared *shared)
@@ -109,7 +110,8 @@ static inline unsigned char *qry_shared_records(QryShared *shared)
 // the places of `run`'s schedule its writer filled, no more than the schedule holds. It is 0 where there is no run
 unsigned long long qry_member_scheduled(const QryShared *run);
 
-// the shared memory of the run, made under the name that `path` gives, `bytes` whole, zeros. NULL where the make failed
+// the shared memory of the run, made under the name that `path` gives, `bytes` whole, zeros. EMBED_NULL where the make
+// failed
 QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes);
 // the run's shared memory let go
 void qry_writer_shared_released(QryShared *shared);

@@ -213,7 +213,8 @@ void view_lines_merge(const ViewCtx *args)
     }
     if (from != args->order)
     {
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->order, .src = from, .bytes = (unsigned long long)args->count_u32 * sizeof(*args->order)});
+        memor.cpy(&(MemoriaCfg){.dst = args->order,
+                                .src = from,
+                                .bytes = (unsigned long long)args->count_u32 * EMBED_SIZEOF(*args->order)});
     }
 }

@@ -259,7 +259,8 @@ static void auto_heat_put(AutoSystem *system, const Reddo2dWeightsCfg *args, uns
         }
         system->heat[vertex] = (count * system->area[vertex]) / arith_max(nearest, least);
         blocked[vertex] =
-            ((args->mesh_read != NULL) && auto_gap_crossed(args->mesh_read, weights->world, world, near)) ? 1u : 0u;
+            ((args->mesh_read != EMBED_NULL) && auto_gap_crossed(args->mesh_read, weights->world, world, near)) ? 1u
+                                                                                                                : 0u;
     }
 }
 
@@ -370,15 +371,15 @@ int reddo2d_weights_automatic(const Reddo2dWeightsCfg *args)
         return 1;
     }
     AutoSystem *const system =
-        (AutoSystem *)g_platform_guard->temporary_buf_alloc((unsigned long long)sizeof(AutoSystem), args->owner);
-    if (system == NULL)
+        (AutoSystem *)g_platform_guard->temporary_buf_alloc((unsigned long long)EMBED_SIZEOF(AutoSystem), args->owner);
+    if (system == EMBED_NULL)
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = system, .val = 0, .bytes = sizeof(AutoSystem));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = system, .val = 0, .bytes = EMBED_SIZEOF(AutoSystem));
     system->vertices = weights->vertices;
     const double least = arith_max(auto_size(weights->world, weights->vertices) * AUTO_NEAR, AUTO_NEAR);
-    if (args->mesh_read != NULL)
+    if (args->mesh_read != EMBED_NULL)
     {
         auto_triangles_put(system, args->mesh_read, weights->world);
     }

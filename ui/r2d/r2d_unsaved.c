@@ -78,7 +78,7 @@ void r2d_unsaved_keyed(const R2dCfg *args)
 Pointer *r2d_unsaved_pointed(System **system_out)
 {
     *system_out = s_unsaved.system;
-    return ((s_unsaved.system != NULL) && s_unsaved.pointer.shown) ? &s_unsaved.pointer : NULL;
+    return ((s_unsaved.system != EMBED_NULL) && s_unsaved.pointer.shown) ? &s_unsaved.pointer : EMBED_NULL;
 }
 
 // the main window woken, whose frame draws the question or closes it
@@ -193,13 +193,13 @@ static void unsaved_opened(R2d *r2d)
     const WindowPosition place = {r2d_middle_of(over.x, over.width, width), r2d_middle_of(over.y, over.height, height),
                                   width, height, 0};
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     s_unsaved.turning = 1;
     s_unsaved.system =
         EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = r2d->system, .place = &place,
                    .title = r2d->title, .events = &s_events, .context = r2d, .err_msg = &why);
     s_unsaved.turning = 0;
-    if (s_unsaved.system == NULL)
+    if (s_unsaved.system == EMBED_NULL)
     {
         (void)mmgr_line_finish(&why);
         (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason);
@@ -215,14 +215,14 @@ static void unsaved_opened(R2d *r2d)
 
 void r2d_unsaved_ended(const R2dCfg *args)
 {
-    if (s_unsaved.system == NULL)
+    if (s_unsaved.system == EMBED_NULL)
     {
         return;
     }
     s_unsaved.turning = 1;
     EMBED_CALL(system_table.close, SystemCfg, .system = s_unsaved.system);
     EMBED_CALL(system_table.free, SystemCfg, .system = s_unsaved.system);
-    s_unsaved.system = NULL;
+    s_unsaved.system = EMBED_NULL;
     s_unsaved.turning = 0;
     s_unsaved.raster = (Raster){0};
     s_unsaved.pointer.shown = 0;
@@ -248,15 +248,15 @@ int r2d_unsaved_framed(const R2dCfg *args)
                ((answer == UNSAVED_SAVE) &&
                 (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = R2D_COMMAND_SAVE) == 1));
     }
-    if ((s_unsaved.system == NULL) && (r2d->system != NULL))
+    if ((s_unsaved.system == EMBED_NULL) && (r2d->system != EMBED_NULL))
     {
         unsaved_opened(r2d);
     }
-    if (s_unsaved.owed && (s_unsaved.system != NULL) && (s_unsaved.raster.pixels != NULL))
+    if (s_unsaved.owed && (s_unsaved.system != EMBED_NULL) && (s_unsaved.raster.pixels != EMBED_NULL))
     {
         s_unsaved.owed = 0;
         EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &s_unsaved.dialog, .raster = &s_unsaved.raster,
-                   .palette = r2d->palette, .ground = NULL);
+                   .palette = r2d->palette, .ground = EMBED_NULL);
         EMBED_CALL(system_raster.present, SystemRasterCfg, .system = s_unsaved.system, .raster = &s_unsaved.raster,
                    .border_active = r2d->palette->signal, .border_inactive = r2d->palette->line);
     }

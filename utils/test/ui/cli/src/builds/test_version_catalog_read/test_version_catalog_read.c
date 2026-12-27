@@ -33,9 +33,9 @@ void test_a_catalog_reads_its_sections_in_order_with_no_error(void)
 {
     static const char *const s_names[5] = {"versions", "libraries", "bundles", "plugins", "librarys"};
     CliVersionsRead versions;
-    memor.set(&(MemoriaCfg){.dst = &versions, .val = 0, .bytes = sizeof(versions)});
+    memor.set(&(MemoriaCfg){.dst = &versions, .val = 0, .bytes = EMBED_SIZEOF(versions)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_version_catalog_text_internal.versions_parse, CliVersionCatalogTextCtx,
-                                .text = s_catalog, .size = sizeof(s_catalog) - 1u, .versions = &versions));
+                                .text = s_catalog, .size = EMBED_SIZEOF(s_catalog) - 1u, .versions = &versions));
     const unsigned int errors = versions.parsed.errors;
     const unsigned int sections = versions.parsed.sections;
     int named = 1;

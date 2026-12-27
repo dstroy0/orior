@@ -23,7 +23,7 @@ void engine_error_read(EngineError *error)
 
 void engine_error_clear(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_engine_error, .bytes = sizeof(s_engine_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_engine_error, .bytes = EMBED_SIZEOF(s_engine_error), .val = 0);
 }
 
 // 1 once the program asked its run to stop

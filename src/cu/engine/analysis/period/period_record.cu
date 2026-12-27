@@ -76,13 +76,13 @@ static int s_period_record_arranging = 0;
 
 static void period_program_release(PeriodProgram *program)
 {
-    if (program->record != NULL)
+    if (program->record != EMBED_NULL)
     {
         cycle_record_release(program->record);
     }
     key_schedule_record_release(&program->layout);
     keymath_record_release(&program->key);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
 }
 
 // imprints, arranges and loads a built program
@@ -90,7 +90,7 @@ static int period_program_load(const ExactRecordProgram *built, unsigned int mem
                                unsigned int output_count, const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX],
                                PeriodProgram *program, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const KeymathRecordRequest encode = {
         built->steps, built->count,  built->field_bits,  built->fields, members, outputs,
         output_count, built->tables, built->table_count, &program->key, error};
@@ -237,7 +237,7 @@ static int period_record_make(EngineError *error)
 // lanes, the keyed records, the order, the places, the shared record and the histogram
 static void period_record_slices(unsigned long long voxels, unsigned long long bytes[PERIOD_RECORD_SLICES])
 {
-    const unsigned long long limb = sizeof(unsigned int);
+    const unsigned long long limb = EMBED_SIZEOF(unsigned int);
     const unsigned long long slices[PERIOD_RECORD_SLICES] = {
         voxels * limb,       voxels * limb, voxels * PERIOD_RECORD_KEYED_LIMBS * limb,
         voxels * limb,       voxels * limb, PERIOD_RECORD_KEY_LIMBS * limb,
@@ -268,7 +268,7 @@ static void period_record_given(PeriodRecordResident *resident)
     for (unsigned int at = PERIOD_RECORD_SLICES; at > 0u; at -= 1u)
     {
         tessera_job_given(*cells[at - 1u], PERIOD_PLACE);
-        *cells[at - 1u] = NULL;
+        *cells[at - 1u] = EMBED_NULL;
     }
     resident->voxels = 0ULL;
 }
@@ -330,15 +330,15 @@ extern "C" unsigned long long period_record_bytes(const PeriodRequest *request, 
 {
     PeriodLattice lattice;
     unsigned long long voxels = 0ULL;
-    if ((request == NULL) || (period_lattice_fill(request, &lattice, &voxels) == 0) ||
+    if ((request == EMBED_NULL) || (period_lattice_fill(request, &lattice, &voxels) == 0) ||
         (voxels > PERIOD_RECORD_VOXELS_MAX))
     {
         return 0ULL;
     }
     PeriodRecordResident built;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &built, .bytes = sizeof(built), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &built, .bytes = EMBED_SIZEOF(built), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     s_period_record_arranging = 1;
     const int ok = period_make_agree(&built, &error) && period_make_key(&built, &error) &&
                    period_make_read(PERIOD_RECORD_PLACE_BITS, PERIOD_RECORD_KEYED_LIMBS, &built.place, &error) &&
@@ -404,7 +404,7 @@ extern "C" void period_record_release(void)
     period_program_release(&resident->place);
     period_program_release(&resident->gather);
     period_record_given(resident);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
 }
 
 // the agreement of one axis at every lag, of `data` arranged with `stride` along the axis. Lag L sweeps the lanes that
@@ -416,14 +416,14 @@ static int period_record_agreement(const unsigned int *data, unsigned long long 
     PeriodRecordResident *const resident = &g_period_record;
     const unsigned int lags = extent / 2u;
     const unsigned int shared[PERIOD_RECORD_AGREE_LIMBS] = {stride, extent, extent - lags};
-    int ok = PERIOD_CHECK(tessera_job_crossed_into(resident->shared, shared, sizeof(shared)), resident->shared, error,
-                          ENGINE_ERROR_RESOURCE);
+    int ok = PERIOD_CHECK(tessera_job_crossed_into(resident->shared, shared, EMBED_SIZEOF(shared)), resident->shared,
+                          error, ENGINE_ERROR_RESOURCE);
     for (unsigned int lag = 1u; (ok != 0) && (lag <= lags); lag += 1u)
     {
         const unsigned long long reach = (unsigned long long)lag * stride;
         const unsigned long long lanes = voxels - reach;
         CycleRecordRunRequest sweep;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = sizeof(sweep), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = EMBED_SIZEOF(sweep), .val = 0);
         sweep.record = resident->agree.record;
         sweep.device_in[0] = data;
         sweep.device_in[1] = data + reach;
@@ -459,10 +459,10 @@ static int period_record_null(const PeriodRequest *request, const PeriodLattice 
     const unsigned int shared[PERIOD_RECORD_KEY_LIMBS] = {lattice->extent[axis], lattice->stride[axis],
                                                           shuffle.keys[0],       shuffle.keys[1],
                                                           shuffle.keys[2],       shuffle.keys[3]};
-    int ok = PERIOD_CHECK(tessera_job_crossed_into(resident->shared, shared, sizeof(shared)), resident->shared, error,
-                          ENGINE_ERROR_RESOURCE);
+    int ok = PERIOD_CHECK(tessera_job_crossed_into(resident->shared, shared, EMBED_SIZEOF(shared)), resident->shared,
+                          error, ENGINE_ERROR_RESOURCE);
     CycleRecordRunRequest sweep;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = sizeof(sweep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = EMBED_SIZEOF(sweep), .val = 0);
     sweep.record = resident->key.record;
     sweep.device_in[0] = resident->shared;
     sweep.bodies[0] = 1ULL;
@@ -475,7 +475,7 @@ static int period_record_null(const PeriodRequest *request, const PeriodLattice 
                                          resident->key_offset,  PERIOD_RECORD_KEY_BITS,
                                          resident->order,       error};
     ok = ok && (cycle_record_sort(&sort) != CYCLE_ERROR);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = sizeof(sweep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sweep, .bytes = EMBED_SIZEOF(sweep), .val = 0);
     sweep.record = resident->place.record;
     sweep.device_in[0] = resident->keyed;
     sweep.bodies[0] = voxels;
@@ -540,12 +540,13 @@ static int period_record_open(const PeriodRequest *request, PeriodLattice *latti
 
 extern "C" long period_record_read(const PeriodRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return PERIOD_ERROR;
     }
     EngineError *const error = request->error;
-    if (!PERIOD_CHECK((request->lanes != NULL) && (request->measurement != NULL), request, error, ENGINE_ERROR_REQUEST))
+    if (!PERIOD_CHECK((request->lanes != EMBED_NULL) && (request->measurement != EMBED_NULL), request, error,
+                      ENGINE_ERROR_REQUEST))
     {
         return PERIOD_ERROR;
     }
@@ -561,22 +562,23 @@ extern "C" long period_record_read(const PeriodRequest *request)
     const unsigned long long draws = request->draws;
     const embed_word agreement_entries = (embed_word)((entries != 0ULL) ? entries : 1ULL);
     unsigned int *const histogram =
-        (unsigned int *)platform_cell_taken((unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(PERIOD_VALUES * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const agreement = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)(agreement_entries), (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)(agreement_entries), (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     const embed_word band_count = (embed_word)((draws != 0ULL) ? (draws * lattice.rank) : 1ULL);
     PeriodMargin *const bands = (PeriodMargin *)platform_cell_cleared(
-        (unsigned long long)(band_count), (unsigned long long)(sizeof(PeriodMargin)),
+        (unsigned long long)(band_count), (unsigned long long)(EMBED_SIZEOF(PeriodMargin)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long band_counts[ENGINE_ARRAY_RANK] = {0ULL};
-    int ok = PERIOD_CHECK((histogram != NULL) && (agreement != NULL) && (shuffled_agreement != NULL) && (bands != NULL),
+    int ok = PERIOD_CHECK((histogram != EMBED_NULL) && (agreement != EMBED_NULL) &&
+                              (shuffled_agreement != EMBED_NULL) && (bands != EMBED_NULL),
                           request, error, ENGINE_ERROR_RESOURCE) &&
-             PERIOD_CHECK(tessera_job_cleared(resident->histogram, PERIOD_VALUES * sizeof(unsigned int)),
+             PERIOD_CHECK(tessera_job_cleared(resident->histogram, PERIOD_VALUES * EMBED_SIZEOF(unsigned int)),
                           resident->histogram, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -586,8 +588,9 @@ extern "C" long period_record_read(const PeriodRequest *request)
         PLATFORM_DEVICE_LAUNCH(period_histogram_kernel, blocks, PERIOD_THREADS, 0u, request->lanes, voxels,
                                resident->histogram);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->histogram, error) &&
-             PERIOD_CHECK(tessera_job_crossed_out(histogram, resident->histogram, PERIOD_VALUES * sizeof(unsigned int)),
-                          histogram, error, ENGINE_ERROR_RESOURCE);
+             PERIOD_CHECK(
+                 tessera_job_crossed_out(histogram, resident->histogram, PERIOD_VALUES * EMBED_SIZEOF(unsigned int)),
+                 histogram, error, ENGINE_ERROR_RESOURCE);
     }
     unsigned long long collisions = 0ULL;
     if (ok != 0)
@@ -606,7 +609,7 @@ extern "C" long period_record_read(const PeriodRequest *request)
                                      &agreement[lattice.first[axis]], error);
     }
     PeriodMeasurement *const measurement = request->measurement;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = sizeof(*measurement), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = EMBED_SIZEOF(*measurement), .val = 0);
     measurement->rank = lattice.rank;
     measurement->voxels = voxels;
     measurement->collisions = collisions;
@@ -628,17 +631,18 @@ extern "C" long period_record_read(const PeriodRequest *request)
     for (unsigned int axis = 0u; (ok != 0) && (axis < lattice.rank); axis += 1u)
     {
         period_select(&agreement[lattice.first[axis]], &lattice, axis, &bands[axis * draws], band_counts[axis],
-                      (request->null_top != NULL) ? &request->null_top[axis] : NULL, &measurement->axis[axis]);
+                      (request->null_top != EMBED_NULL) ? &request->null_top[axis] : EMBED_NULL,
+                      &measurement->axis[axis]);
     }
-    if ((ok != 0) && (request->agreement != NULL) && (entries != 0ULL))
+    if ((ok != 0) && (request->agreement != EMBED_NULL) && (entries != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->agreement, .src = agreement,
-                   .bytes = (embed_word)entries * sizeof(unsigned long long));
+                   .bytes = (embed_word)entries * EMBED_SIZEOF(unsigned long long));
     }
-    if ((ok != 0) && (request->band != NULL))
+    if ((ok != 0) && (request->band != EMBED_NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->band, .src = bands,
-                   .bytes = (embed_word)(draws * lattice.rank) * sizeof(PeriodMargin));
+                   .bytes = (embed_word)(draws * lattice.rank) * EMBED_SIZEOF(PeriodMargin));
     }
     platform_cell_released(histogram, (unsigned int)platform_place_g_engine_owner);
     platform_cell_released(agreement, (unsigned int)platform_place_g_engine_owner);
@@ -649,12 +653,12 @@ extern "C" long period_record_read(const PeriodRequest *request)
 
 extern "C" long period_record_draw(const PeriodRequest *request, unsigned long long draw, PeriodMargin *heights)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return PERIOD_ERROR;
     }
     EngineError *const error = request->error;
-    if (!PERIOD_CHECK((request->lanes != NULL) && (heights != NULL), request, error, ENGINE_ERROR_REQUEST))
+    if (!PERIOD_CHECK((request->lanes != EMBED_NULL) && (heights != EMBED_NULL), request, error, ENGINE_ERROR_REQUEST))
     {
         return PERIOD_ERROR;
     }
@@ -666,9 +670,9 @@ extern "C" long period_record_draw(const PeriodRequest *request, unsigned long l
     }
     const embed_word agreement_entries = (embed_word)((lattice.lag_total != 0ULL) ? lattice.lag_total : 1ULL);
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)(agreement_entries), (unsigned long long)(EMBED_SIZEOF(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = PERIOD_CHECK(shuffled_agreement != NULL, request, error, ENGINE_ERROR_RESOURCE);
+    int ok = PERIOD_CHECK(shuffled_agreement != EMBED_NULL, request, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int axis = 0u; (ok != 0) && (axis < lattice.rank); axis += 1u)
     {
         PeriodAxis open;

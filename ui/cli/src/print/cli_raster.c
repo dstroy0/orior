@@ -67,7 +67,7 @@ static CliRenderWorkState *s_work_state;
 // the faces' cells given back: each face's file, the coverage cache and the record
 static void raster_faces_release(void)
 {
-    if (s_typefaces != NULL)
+    if (s_typefaces != EMBED_NULL)
     {
         for (unsigned int face = 0u; face < 4u; face += 1u)
         {
@@ -76,21 +76,21 @@ static void raster_faces_release(void)
         g_platform_guard->buf_release(s_typefaces->cover, g_print_owner);
     }
     g_platform_guard->buf_release(s_typefaces, g_print_owner);
-    s_typefaces = NULL;
+    s_typefaces = EMBED_NULL;
 }
 
 int cli_print_faces(const CliPrintJsonCfg *args)
 {
     raster_faces_release();
-    s_typefaces = g_platform_guard->temporary_buf_alloc(sizeof(*s_typefaces), g_print_owner);
-    if (s_typefaces == NULL)
+    s_typefaces = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*s_typefaces), g_print_owner);
+    if (s_typefaces == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("raster.not-enough-memory-fonts"));
         return 0;
     }
     // the cover cache lives for the program: a persistent cell, not a stack's
-    s_typefaces->cover = g_platform_guard->persistent_buf_alloc(CLI_COVER_CACHE * sizeof(float), g_print_owner);
-    s_typefaces->cover_capacity = (s_typefaces->cover != NULL) ? CLI_COVER_CACHE : 0ULL;
+    s_typefaces->cover = g_platform_guard->persistent_buf_alloc(CLI_COVER_CACHE * EMBED_SIZEOF(float), g_print_owner);
+    s_typefaces->cover_capacity = (s_typefaces->cover != EMBED_NULL) ? CLI_COVER_CACHE : 0ULL;
     s_typefaces->cover_used = 0ULL;
     char paths[4][PATH_MAX_LEN];
     EMBED_CALL(font_families.monospace, FontFamiliesCfg, .paths = paths);
@@ -104,12 +104,12 @@ int cli_print_faces(const CliPrintJsonCfg *args)
              EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = paths[face], .size_pointer = &size) &&
              (size <= FONT_BYTES))
                 ? g_platform_guard->temporary_buf_alloc(size + FILE_SLACK, g_print_owner)
-                : NULL;
-        if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = paths[face],
-                                          .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
+                : EMBED_NULL;
+        if ((data == EMBED_NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = paths[face],
+                                                .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
         {
             g_platform_guard->buf_release(data, g_print_owner);
-            data = NULL;
+            data = EMBED_NULL;
             size = 0ULL;
         }
         else
@@ -119,8 +119,8 @@ int cli_print_faces(const CliPrintJsonCfg *args)
         s_typefaces->face_data[face] = data;
         s_typefaces->face_size[face] = size;
         s_typefaces->has[face] =
-            (data != NULL) && EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_typefaces->faces[face],
-                                         .data = data, .size = size, .ranges = s_typefaces->face_ranges[face]);
+            (data != EMBED_NULL) && EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_typefaces->faces[face],
+                                               .data = data, .size = size, .ranges = s_typefaces->face_ranges[face]);
     }
     for (unsigned int at = 0u; at < CLI_GLYPH_CACHE; at += 1u)
     {
@@ -163,14 +163,15 @@ typedef struct
 EMBED_INLINE int cli_embolden(const RasterCtx *args)
 {
     const unsigned long long width = args->mask_bits->width + args->by;
-    if (((width * args->mask_bits->height) > (sizeof(s_work_state->scratch) / sizeof(s_work_state->scratch[0]))) ||
+    if (((width * args->mask_bits->height) >
+         (EMBED_SIZEOF(s_work_state->scratch) / EMBED_SIZEOF(s_work_state->scratch[0]))) ||
         ((width * args->mask_bits->height) > args->capacity))
     {
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = s_work_state->scratch,
                             .val = 0,
-                            .bytes = width * args->mask_bits->height * sizeof(s_work_state->scratch[0])});
+                            .bytes = width * args->mask_bits->height * EMBED_SIZEOF(s_work_state->scratch[0])});
     for (unsigned long long y = 0ULL; y < args->mask_bits->height; y += 1ULL)
     {
         for (unsigned long long x = 0ULL; x < args->mask_bits->width; x += 1ULL)
@@ -185,7 +186,7 @@ EMBED_INLINE int cli_embolden(const RasterCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->mask_bits->cover,
                             .src = s_work_state->scratch,
-                            .bytes = width * args->mask_bits->height * sizeof(s_work_state->scratch[0])});
+                            .bytes = width * args->mask_bits->height * EMBED_SIZEOF(s_work_state->scratch[0])});
     args->mask_bits->width = width;
     return 1;
 }
@@ -212,7 +213,7 @@ static int cli_cover_capacity(void)
     return s_typefaces->cover_capacity >= CLI_COVER_MIN;
 }
 
-// the mask of a glyph of a face, bolder or slanted, drawn once and kept in the cache: NULL where the draw fails
+// the mask of a glyph of a face, bolder or slanted, drawn once and kept in the cache: EMBED_NULL where the draw fails
 EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
 {
     const Font *font = args->font;
@@ -245,7 +246,7 @@ EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
     }
     if (!cli_cover_capacity())
     {
-        return NULL;
+        return EMBED_NULL;
     }
     bucket = s_typefaces->glyphs[bucket_start].used ? bucket : bucket_start;
     const float font_scale = args->em / font->units;
@@ -261,7 +262,7 @@ EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
     EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = &s_work_state->contours,
                .mask_bits = &cached->mask_bits, .cover = s_typefaces->cover + s_typefaces->cover_used,
                .capacity = s_typefaces->cover_capacity - s_typefaces->cover_used, .scratch = s_work_state->scratch,
-               .scratch_bytes = sizeof(s_work_state->scratch));
+               .scratch_bytes = EMBED_SIZEOF(s_work_state->scratch));
     if (bold)
     {
         const float spread = args->em / 28.0f;
@@ -270,7 +271,7 @@ EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
         if (!EMBED_CALL(cli_embolden, RasterCtx, .mask_bits = &cached->mask_bits, .by = by,
                         .capacity = s_typefaces->cover_capacity - s_typefaces->cover_used))
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
     s_typefaces->cover_used += cached->mask_bits.width * cached->mask_bits.height;
@@ -340,7 +341,7 @@ EMBED_INLINE void cli_draw(const RasterCtx *args)
             EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = s_work_state->characters[offset]);
         const FontMask *const mask_bits = EMBED_CALL(cli_mask_get, RasterCtx, .key_face = face, .font = font,
                                                      .glyph = glyph, .bold = make_bold, .slant = slant, .em = em);
-        if (mask_bits == NULL)
+        if (mask_bits == EMBED_NULL)
         {
             continue;
         }
@@ -359,9 +360,10 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
 {
     const CliPrintListing *listing = args->listing;
     const CliPrintLayout *layout = args->layout;
-    s_work_state =
-        (s_typefaces != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_print_owner) : NULL;
-    if (s_work_state == NULL)
+    s_work_state = (s_typefaces != EMBED_NULL)
+                       ? g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*s_work_state), g_print_owner)
+                       : EMBED_NULL;
+    if (s_work_state == EMBED_NULL)
     {
         return;
     }
@@ -373,15 +375,16 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
     EMBED_CALL(cli_print_layout_width.size, CliPrintLayoutWidthCfg, .layout = layout, .width = &width,
                .height = &height);
     CliPixels page = {(unsigned long long)arith_round_f32(width * scale),
-                      (unsigned long long)arith_round_f32(height * scale), layout->gray ? 1ULL : 3ULL, NULL};
+                      (unsigned long long)arith_round_f32(height * scale), layout->gray ? 1ULL : 3ULL, EMBED_NULL};
     // the page's pixels a cell of their own, sized to the page at the resolution asked
     const unsigned long long bytes = page.width * page.height * page.channels;
-    s_work_state->page = (bytes <= CLI_PAGE_BYTES) ? g_platform_guard->temporary_buf_alloc(bytes, g_print_owner) : NULL;
+    s_work_state->page =
+        (bytes <= CLI_PAGE_BYTES) ? g_platform_guard->temporary_buf_alloc(bytes, g_print_owner) : EMBED_NULL;
     page.data = s_work_state->page;
-    if (s_work_state->page == NULL)
+    if (s_work_state->page == EMBED_NULL)
     {
         g_platform_guard->buf_release(s_work_state, g_print_owner);
-        s_work_state = NULL;
+        s_work_state = EMBED_NULL;
         return;
     }
     unsigned int count = 0u;
@@ -421,7 +424,7 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
             if (row->numbered)
             {
                 char number[32];
-                VerbaLinea line = {number, sizeof(number), 0ULL};
+                VerbaLinea line = {number, EMBED_SIZEOF(number), 0ULL};
                 const unsigned long long numbers =
                     (positioned->number_columns > 2ULL) ? (positioned->number_columns - 2ULL) : 0ULL;
                 mmgr_line_decimal_columns(&line, row->number, (unsigned int)numbers);
@@ -444,7 +447,7 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
     }
     g_platform_guard->buf_release(s_work_state->page, g_print_owner);
     g_platform_guard->buf_release(s_work_state, g_print_owner);
-    s_work_state = NULL;
+    s_work_state = EMBED_NULL;
     // the print is complete: its faces go back with its work state
     raster_faces_release();
 }

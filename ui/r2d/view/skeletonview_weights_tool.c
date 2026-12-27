@@ -176,11 +176,11 @@ static void overlay_filled(const Raster *raster, const Rect *clip, const Overlay
     }
 }
 
-// the outline of the attachment `mesh` on show with as many vertices as its table, or NULL
+// the outline of the attachment `mesh` on show with as many vertices as its table, or EMBED_NULL
 static const Reddo2dBakeOutline *tool_outline(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh *mesh)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    const Reddo2dBakeOutline *found = NULL;
+    const Reddo2dBakeOutline *found = EMBED_NULL;
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
@@ -197,7 +197,7 @@ static void overlay_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMe
     const R2dSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
     const Reddo2dBakeOutline *const outline = tool_outline(args, mesh);
-    if (outline == NULL)
+    if (outline == EMBED_NULL)
     {
         return;
     }
@@ -358,7 +358,7 @@ static void pies_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh 
     const R2dSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
     const Reddo2dBakeOutline *const outline = tool_outline(args, mesh);
-    if (outline == NULL)
+    if (outline == EMBED_NULL)
     {
         return;
     }
@@ -387,7 +387,7 @@ static void pies_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh 
 static void marks_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh *mesh)
 {
     const Reddo2dBakeOutline *const outline = tool_outline(args, mesh);
-    if (outline == NULL)
+    if (outline == EMBED_NULL)
     {
         return;
     }
@@ -470,7 +470,7 @@ void skeletonview_weights_clicked(const SkeletonviewCtx *args)
                                        .y = y, .grip = grip, .adds = 1);
     line = (line != 0ULL) ? line
                           : EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = x, .y = y, .grip = grip);
-    (void)EMBED_CALL(r2d_skeleton_weights.emptied, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_weights.emptied, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     if (line != 0ULL)
     {
         EMBED_CALL(skeletonview_weights_line_shown, SkeletonviewCtx, .shown = shown, .line = line);
@@ -483,18 +483,18 @@ unsigned int skeletonview_weights_key(const SkeletonviewCtx *args)
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
     // the keys of the tool work over the viewport, and in animate mode the Dopesheet has them elsewhere
     const int over = (shown.mode != R2D_SKELETON_EDITOR_ANIMATE) || shown.pointed;
-    if ((shown.weights.table == NULL) || !over)
+    if ((shown.weights.table == EMBED_NULL) || !over)
     {
         return WORK_PASSED;
     }
     const char *const name = args->work->name;
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "Mod+A", .cap = 16ULL))
     {
-        EMBED_CALL(r2d_skeleton_weights.all, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_weights.all, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "Mod+C", .cap = 16ULL) &&
-        EMBED_CALL(r2d_skeleton_weights.copied, R2dSkeletonEditorCfg, .key = NULL))
+        EMBED_CALL(r2d_skeleton_weights.copied, R2dSkeletonEditorCfg, .key = EMBED_NULL))
     {
         return WORK_TAKEN;
     }

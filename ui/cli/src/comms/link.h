@@ -45,8 +45,8 @@ void cli_link_machine(const CliLinkOutCfg *args);
 // `terminal` is 1, and over its input and output where it is 0. On this machine it is sh with the line, and nothing
 // before it
 void cli_link_runs(const CliLinkAddressCfg *args);
-// `line` run on the machine, with `size` bytes of `input` written to it where `input` is not NULL. What it wrote goes
-// into `out`, with invalid UTF-8 replaced. 1, or 0 with what it reported where it failed (link_address.c)
+// `line` run on the machine, with `size` bytes of `input` written to it where `input` is not EMBED_NULL. What it wrote
+// goes into `out`, with invalid UTF-8 replaced. 1, or 0 with what it reported where it failed (link_address.c)
 int cli_link_remote_run(const CliLinkSizeCfg *args);
 
 struct CliLinkSizeCfg
@@ -65,8 +65,8 @@ struct CliLinkAddressCfg
     const char *line;
     int terminal;
     Words *words;
-    // a port of the far host led back to one of this machine's over ssh, `far:host:near` as ssh -R takes it, NULL for
-    // none. The other ways reach this machine's ports on their own
+    // a port of the far host led back to one of this machine's over ssh, `far:host:near` as ssh -R takes it, EMBED_NULL
+    // for none. The other ways reach this machine's ports on their own
     const char *forward;
 };
 

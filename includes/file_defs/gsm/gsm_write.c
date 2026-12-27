@@ -66,8 +66,8 @@ static int s_answered[LADDER_ANCHOR_COUNT][2];
 static int gsm_vendor_run(char *const *word)
 {
     // the interface's command is a list of words it does not write to; the casts only meet its declared type
-    const char *const command[] = {word[5], word[1], word[2], word[3], word[4], GSM_FORMS_NAME, "krs", NULL};
-    return vendor_writer_run(command, GSM_MACHINE_NAME, "orior_gsm_write", NULL);
+    const char *const command[] = {word[5], word[1], word[2], word[3], word[4], GSM_FORMS_NAME, "krs", EMBED_NULL};
+    return vendor_writer_run(command, GSM_MACHINE_NAME, "orior_gsm_write", EMBED_NULL);
 }
 
 // the relations that the forms answered, into s_answered. The forms are the `size` bytes at `bytes` that the writer of
@@ -82,9 +82,9 @@ static unsigned int gsm_relations_read(const unsigned char *bytes, unsigned long
     {
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = bytes + next, .bytes = (embed_word)(size - next), .val = '\n');
-        const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + next)) : (embed_word)(size - next);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - (bytes + next)) : (embed_word)(size - next);
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put_max(&buffer_line, (const char *)(bytes + next), (embed_word)((int)length));
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -92,7 +92,7 @@ static unsigned int gsm_relations_read(const unsigned char *bytes, unsigned long
         char relation[256];
         unsigned long long signed_read = 0ULL;
         const char *at = line;
-        if (!line_word(&at, relation, sizeof(relation)) || !line_number(&at, 0, &signed_read))
+        if (!line_word(&at, relation, EMBED_SIZEOF(relation)) || !line_number(&at, 0, &signed_read))
         {
             continue;
         }
@@ -121,8 +121,8 @@ static void gsm_folder_of(const char *path, char *folder, embed_word room)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
-    if (last == NULL)
+    const char *const last = ((slash != EMBED_NULL) && ((back == EMBED_NULL) || (slash > back))) ? slash : back;
+    if (last == EMBED_NULL)
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(folder, room);
@@ -153,7 +153,7 @@ int program_main(int count, char **word)
     const char *const part = word[1];
     const char *const machine = word[2];
     const QryShared *const run = qry_member_run();
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -166,7 +166,7 @@ int program_main(int count, char **word)
         return 1;
     }
     // the forms the vendor's writer passes, distinguished from any passed before them by their sequence
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     unsigned long long before = 0ULL;
     if (!qry_member_blob(GSM_FORMS_NAME, &bytes, &size, &before))
@@ -191,10 +191,10 @@ int program_main(int count, char **word)
     }
     const unsigned int forms = gsm_relations_read(bytes, size);
     char rulesets[1024];
-    gsm_folder_of(machine, rulesets, sizeof(rulesets));
+    gsm_folder_of(machine, rulesets, EMBED_SIZEOF(rulesets));
     char path[1200];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, rulesets);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -202,7 +202,7 @@ int program_main(int count, char **word)
         (void)mmgr_line_finish(&buffer_line);
     }
     static char s_out_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    const embed_word room = sizeof(s_out_bytes);
+    const embed_word room = EMBED_SIZEOF(s_out_bytes);
     embed_word out = 0u;
     unsigned int relations = 0u;
     unsigned int cases = 0u;

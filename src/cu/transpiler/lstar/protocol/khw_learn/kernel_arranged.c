@@ -24,7 +24,7 @@ static int khw_wide_field(unsigned int relation, unsigned int place, unsigned lo
 {
     char named[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
         mmgr_line_put(&buffer_line, FRAME_READS);
         mmgr_line_put(&buffer_line, s_frame_text[relation]);
         (void)mmgr_line_finish(&buffer_line);
@@ -34,7 +34,7 @@ static int khw_wide_field(unsigned int relation, unsigned int place, unsigned lo
     unsigned int run_last = 0u;
     char field[64];
     return khw_frame_run_kept(named, place, low, &high, &run_first, &run_last) &&
-           khw_field_covering(run_first, run_last, field, sizeof(field), first, bits);
+           khw_field_covering(run_first, run_last, field, EMBED_SIZEOF(field), first, bits);
 }
 
 // The destination field and the key of the load, and the register field of the store. The call reads them from the
@@ -174,8 +174,8 @@ int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, uns
         for (unsigned int run = 0u; run < runs; run += 1u)
         {
             char field[64];
-            fielded[run] =
-                khw_field_covering(first[run], last[run], field, sizeof(field), &field_first[run], &field_bits[run]);
+            fielded[run] = khw_field_covering(first[run], last[run], field, EMBED_SIZEOF(field), &field_first[run],
+                                              &field_bits[run]);
             const unsigned int from = fielded[run] ? field_first[run] : first[run];
             const unsigned int to = fielded[run] ? (field_first[run] + field_bits[run] - 1u) : last[run];
             khw_run_write(&seeded_low, &seeded_high, from, to, khw_run_read(kept_low, kept_high, from, to));

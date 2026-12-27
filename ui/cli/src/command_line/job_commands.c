@@ -56,7 +56,7 @@ static int job_copy_all(const CliViewCommandsCfg *args)
         return job_refused("runs.nothing-to-copy");
     }
     char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_view_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return job_refused("runs.nothing-to-copy");
     }
@@ -89,7 +89,7 @@ static int job_copy(const CliViewCommandsCfg *args)
     {
         return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
     }
-    const char *stop = NULL;
+    const char *stop = EMBED_NULL;
     const unsigned long long row = cellul.to_ulong(&(TransfiguroCfg){.src = args->words[0], .end = &stop});
     JobRunLine line;
     // the number of the row is far inside what an unsigned int counts where the store has such a row
@@ -116,7 +116,7 @@ static int job_named(const CliViewCommandsCfg *args)
     path[0] = '\0';
     // the job already chosen keeps its form, with the values typed in it
     const int chosen = cellul.eq(&(CatenaFinitaCfg){
-        .src = EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = NULL), .other = id, .cap = PATH_MAX_LEN});
+        .src = EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = EMBED_NULL), .other = id, .cap = PATH_MAX_LEN});
     if (!EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = id, .path_out = path,
                     .chosen_stays = copy_path || chosen))
     {
@@ -124,8 +124,8 @@ static int job_named(const CliViewCommandsCfg *args)
     }
     if (copy_path)
     {
-        (void)command_line_clipboard_text_write(
-            &(SizeTextCtx){.size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .text = path});
+        (void)command_line_clipboard_text_write(&(SizeTextCtx){
+            .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(path)}), .text = path});
         return 1;
     }
     if (job_is(args->name, "job-edit"))
@@ -157,7 +157,7 @@ int cli_job_commands_command(const CliViewCommandsCfg *args)
         {"output-select-all", job_select_all},
         {"stop", job_stop},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (job_is(args->name, s_commands[at].name))
         {

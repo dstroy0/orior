@@ -7,7 +7,7 @@
 // 1 where the game of the last read has the instance `index`
 static int frames_found(const GameFrames *frames, unsigned int index)
 {
-    return (frames->game != NULL) && (index < frames->game->count.placements);
+    return (frames->game != EMBED_NULL) && (index < frames->game->count.placements);
 }
 
 // the row of the instance `index` in the world, REDDO2D_NONE for none
@@ -34,7 +34,7 @@ int game_frames_frame(const GameFrames *frames, unsigned int index, Reddo2dTrans
     {
         return 0;
     }
-    if (frames->world == NULL)
+    if (frames->world == EMBED_NULL)
     {
         *frame_out = frames->frame[index];
         return 1;
@@ -50,7 +50,7 @@ int game_frames_frame(const GameFrames *frames, unsigned int index, Reddo2dTrans
 
 int game_frames_active(const GameFrames *frames, unsigned int index)
 {
-    if (frames->world == NULL)
+    if (frames->world == EMBED_NULL)
     {
         return frames_found(frames, index) && (frames->active[index] != 0u);
     }

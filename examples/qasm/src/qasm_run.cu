@@ -17,9 +17,10 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
     unsigned int *const gate_records =
         (gate->type == QASM_GATE_PAIR) ? space->pair_rows
                                        : ((gate->type == QASM_GATE_DIAGONAL) ? space->diagonal_entries : space->phases);
-    const embed_word record_bytes = (gate->type == QASM_GATE_PAIR)
-                                        ? (QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int))
-                                        : (QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int));
+    const embed_word record_bytes =
+        (gate->type == QASM_GATE_PAIR)
+            ? (QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * EMBED_SIZEOF(unsigned int))
+            : (QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * EMBED_SIZEOF(unsigned int));
     const unsigned long long lanes = space->lanes;
     const unsigned int out_limbs = program->layout.out_limbs;
     if (space->on_host != 0)
@@ -34,7 +35,7 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
             qasm_lane_index(gate, lane, &space->index[lane * members]);
         }
         CycleRecordHostRequest run;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
         run.layout = &program->layout;
         run.in[0] = space->state;
         run.bodies[0] = lanes;
@@ -75,7 +76,7 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
         return 0;
     }
     CycleRecordRunRequest run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     run.record = program->record;
     run.device_in[0] = space->state;
     run.bodies[0] = lanes;
@@ -115,7 +116,7 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
     if (space->on_host != 0)
     {
         CycleRecordHostRequest run;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
         run.layout = &program->layout;
         run.in[0] = space->state;
         run.bodies[0] = lanes;
@@ -130,7 +131,7 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
         return 1;
     }
     CycleRecordRunRequest run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     run.record = program->record;
     run.device_in[0] = space->state;
     run.bodies[0] = lanes;
@@ -143,9 +144,10 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
         return 0;
     }
     const unsigned long long chunk = (lanes < QASM_CHUNK_LANES) ? lanes : QASM_CHUNK_LANES;
-    unsigned int *const staging = (unsigned int *)platform_cell_taken(
-        (embed_word)(chunk * limbs * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (!QASM_CHECK(staging != NULL, space, error, ENGINE_ERROR_RESOURCE))
+    unsigned int *const staging =
+        (unsigned int *)platform_cell_taken((embed_word)(chunk * limbs * EMBED_SIZEOF(unsigned int)),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!QASM_CHECK(staging != EMBED_NULL, space, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -154,7 +156,7 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
     {
         const unsigned long long count = ((lanes - first) < chunk) ? (lanes - first) : chunk;
         ok = QASM_STATUS_CHECK(!platform_device_crossed_out(staging, &space->out[first * limbs],
-                                                            (embed_word)(count * limbs * sizeof(unsigned int))),
+                                                            (embed_word)(count * limbs * EMBED_SIZEOF(unsigned int))),
                                staging, error);
         if (ok)
         {
@@ -167,31 +169,31 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
 
 long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return QASM_ERROR;
     }
     EngineError *const error = request->error;
     const QasmCircuit *const circuit = request->circuit;
-    if (!QASM_CHECK((outcome != NULL) && (circuit != NULL) && (circuit->qubits != 0u) &&
+    if (!QASM_CHECK((outcome != EMBED_NULL) && (circuit != EMBED_NULL) && (circuit->qubits != 0u) &&
                         (circuit->qubits <= QASM_QUBITS_MAX) && (circuit->measured != 0u) &&
                         (circuit->gates.count == circuit->gate_count),
                     request, error, ENGINE_ERROR_REQUEST))
     {
         return QASM_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = outcome, .bytes = sizeof(*outcome), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = outcome, .bytes = EMBED_SIZEOF(*outcome), .val = 0);
     const unsigned long long started = platform_clock_ns();
     const int on_host = (request->on_host != 0) ? 1 : 0;
     QasmProgram programs[QASM_PROGRAMS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = programs, .bytes = sizeof(programs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = programs, .bytes = EMBED_SIZEOF(programs), .val = 0);
     int ok = 1;
     for (unsigned int which = 0u; ok && (which < QASM_PROGRAMS); which += 1u)
     {
         ok = qasm_program_load(&programs[which], which, on_host, error);
     }
     QasmSpace space;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &space, .bytes = sizeof(space), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &space, .bytes = EMBED_SIZEOF(space), .val = 0);
     ok = ok && qasm_space_reserve(&space, circuit, on_host, error);
     for (unsigned int gate = 0u; ok && (gate < circuit->gate_count); gate += 1u)
     {
@@ -205,13 +207,13 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     {
         unsigned int overflow = 1u;
         ok = QASM_STATUS_CHECK(!platform_device_waited(), space.state, error) &&
-             QASM_STATUS_CHECK(!platform_device_crossed_out(&overflow, space.overflow, sizeof(overflow)),
+             QASM_STATUS_CHECK(!platform_device_crossed_out(&overflow, space.overflow, EMBED_SIZEOF(overflow)),
                                space.overflow, error) &&
              QASM_CHECK(overflow == 0u, space.overflow, error, ENGINE_ERROR_LOGIC);
     }
-    if (ok && (request->state_out != NULL))
+    if (ok && (request->state_out != EMBED_NULL))
     {
-        const embed_word bytes = (embed_word)(space.lanes * QASM_STATE_LIMBS * sizeof(unsigned int));
+        const embed_word bytes = (embed_word)(space.lanes * QASM_STATE_LIMBS * EMBED_SIZEOF(unsigned int));
         if (on_host != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->state_out, .src = space.state, .bytes = bytes);
@@ -223,7 +225,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
         }
     }
     QasmResults results;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &results, .bytes = sizeof(results), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &results, .bytes = EMBED_SIZEOF(results), .val = 0);
     results.circuit = circuit;
     for (unsigned int qubit = 0u; qubit < circuit->qubits; qubit += 1u)
     {
@@ -236,9 +238,10 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     results.full = (results.measured_count == circuit->qubits);
     if (ok && (results.full == 0))
     {
-        results.bins = (QasmWide *)platform_cell_cleared((embed_word)(1ULL << results.measured_count), sizeof(QasmWide),
-                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        ok = QASM_CHECK(results.bins != NULL, &results, error, ENGINE_ERROR_RESOURCE);
+        results.bins =
+            (QasmWide *)platform_cell_cleared((embed_word)(1ULL << results.measured_count), EMBED_SIZEOF(QasmWide),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ok = QASM_CHECK(results.bins != EMBED_NULL, &results, error, ENGINE_ERROR_RESOURCE);
     }
     ok = ok && qasm_probabilities(&space, &programs[QASM_PROGRAM_PROBABILITY], &results, error);
     if (ok && (results.full == 0))
@@ -275,16 +278,16 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
 long qasm_job_submit(const unsigned char *request, unsigned long long bytes, unsigned long long declared, QasmJob **job,
                      EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return QASM_ERROR;
     }
-    if (!QASM_CHECK((request != NULL) && (bytes != 0ULL) && (declared != 0ULL) && (job != NULL), request, error,
-                    ENGINE_ERROR_REQUEST))
+    if (!QASM_CHECK((request != EMBED_NULL) && (bytes != 0ULL) && (declared != 0ULL) && (job != EMBED_NULL), request,
+                    error, ENGINE_ERROR_REQUEST))
     {
         return QASM_ERROR;
     }
-    *job = NULL;
+    *job = EMBED_NULL;
     // The declaration sizes the pool of the device, and the call takes the pool before the job requests. The daemon
     // measures it with the process. The process thus holds all that the run needs as it requests
     if (!QASM_CHECK(platform_device_pool_declared(declared) && platform_device_storage_taken(), &declared, error,
@@ -294,13 +297,13 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     PlatformDeviceIdentity properties;
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     if (!QASM_STATUS_CHECK(!platform_device_identity_read(&properties), &properties, error))
     {
         return QASM_ERROR;
     }
     const ObsignatioSignumRequest signum = {
-        request, bytes, NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, error};
+        request, bytes, EMBED_NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, error};
     if (obsignatio_signum(&signum) != 0L)
     {
         engine_error_frame(error);
@@ -308,7 +311,7 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = EMBED_SIZEOF(submit.luid));
 #endif
     // the process already holds its pool. The run asks for no bytes past what the daemon measures
     submit.declared = 0ULL;
@@ -316,8 +319,8 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     submit.sweep_microseconds = QASM_JOB_SWEEP_MICROSECONDS;
     submit.error = error;
     TesseraTicket ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
-    TesseraClient *client = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = EMBED_SIZEOF(ticket), .val = 0);
+    TesseraClient *client = EMBED_NULL;
     if (tessera_job_submit(&submit, &client, &ticket) != 0L)
     {
         engine_error_frame(error);
@@ -325,9 +328,9 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     // The job lasts past this call until qasm_job_release. No call below the caller holds that life: the persistent
     // tier
-    QasmJob *const new_job =
-        (QasmJob *)platform_cell_cleared(1u, sizeof(QasmJob), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!QASM_CHECK(new_job != NULL, job, error, ENGINE_ERROR_RESOURCE))
+    QasmJob *const new_job = (QasmJob *)platform_cell_cleared(1u, EMBED_SIZEOF(QasmJob), platform_place_g_program_owner,
+                                                              PLATFORM_TIER_PERSISTENT);
+    if (!QASM_CHECK(new_job != EMBED_NULL, job, error, ENGINE_ERROR_RESOURCE))
     {
         TesseraTicket released;
         tessera_job_release(client, &released, error);
@@ -350,12 +353,12 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
 
 long qasm_job_release(QasmJob *job, EngineError *error)
 {
-    if ((job == NULL) || (error == NULL))
+    if ((job == EMBED_NULL) || (error == EMBED_NULL))
     {
         return 0L;
     }
     TesseraTicket ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = EMBED_SIZEOF(ticket), .val = 0);
     const long released = tessera_job_release(job->client, &ticket, error);
     if (released == 0L)
     {

@@ -78,9 +78,9 @@ extern "C"
     } TesseraFrame;
 
 #if defined(__cplusplus)
-    static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is 128 bytes on every platform");
+    static_assert(EMBED_SIZEOF(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is 128 bytes on every platform");
 #else
-_Static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is 128 bytes on every platform");
+_Static_assert(EMBED_SIZEOF(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is 128 bytes on every platform");
 #endif
 
     int tessera_frame_pack(const TesseraFrame *frame, unsigned char bytes[TESSERA_FRAME_BYTES]);
@@ -153,10 +153,10 @@ _Static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is
     } TesseraTicket;
 
 #if defined(__cplusplus)
-    static_assert((offsetof(TesseraTicket, lost_path) % 8u) == 0u,
+    static_assert((EMBED_OFFSETOF(TesseraTicket, lost_path) % 8u) == 0u,
                   "tessera: a ticket's lost path is a word-aligned block");
 #else
-_Static_assert((offsetof(TesseraTicket, lost_path) % 8u) == 0u,
+_Static_assert((EMBED_OFFSETOF(TesseraTicket, lost_path) % 8u) == 0u,
                "tessera: a ticket's lost path is a word-aligned block");
 #endif
 

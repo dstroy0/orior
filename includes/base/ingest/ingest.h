@@ -64,7 +64,7 @@ extern "C"
     // where every item is complete. After an item fails, the call starts no item after it
     typedef int (*EngineEach)(unsigned long long items, EngineEachWork work, void *context);
 
-    // `each` can be NULL, and a module that gets none runs its items one at a time
+    // `each` can be EMBED_NULL, and a module that gets none runs its items one at a time
     typedef struct
     {
         EngineBytesDecode decode[ENGINE_CODECS];

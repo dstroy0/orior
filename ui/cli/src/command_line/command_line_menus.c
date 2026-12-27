@@ -41,13 +41,13 @@ static unsigned int cli_menu_jobs_with(const CommandLineCatalogMenuCtx *args, Cl
 
 unsigned int command_line_menu_jobs(const CommandLineCatalogMenuCtx *args)
 {
-    CliMenuJobsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliMenuJobsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const unsigned int done = cli_menu_jobs_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return done;
@@ -73,7 +73,7 @@ EMBED_INLINE void menus_subjects(const CommandLineMenusCtx *args)
         {
             EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = subject);
         }
-        memor.cpy(&(MemoriaCfg){.dst = last, .src = subject, .bytes = sizeof(last)});
+        memor.cpy(&(MemoriaCfg){.dst = last, .src = subject, .bytes = EMBED_SIZEOF(last)});
     }
 }
 
@@ -95,7 +95,7 @@ static void menus_chains(const CommandLineChainsCtx *args)
     {
         const CommandLineItem *const item = &args->items[at];
         char line[LABEL_MAX_LEN * 4u];
-        VerbaLinea usage = {line, sizeof(line), 0ULL};
+        VerbaLinea usage = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&usage, args->words);
         mmgr_line_ch(&usage, ' ');
         mmgr_line_put(&usage, item->command);
@@ -105,7 +105,7 @@ static void menus_chains(const CommandLineChainsCtx *args)
             const unsigned int count = command_line_rows_count(&(MenusCfg){.list = item->list});
             CommandLineItem *const under = command_line_items_alloc(&(MenusCfg){.count = count});
             const unsigned int rows =
-                (under != NULL)
+                (under != EMBED_NULL)
                     ? command_line_menu_rows(&(MenusCfg){.list = item->list, .items = under, .capacity = count})
                     : 0u;
             menus_chains(
@@ -135,11 +135,12 @@ static int cli_menu_lines_with(const CommandLineWordCtx *args, CliMenuLinesCell 
     EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = args->menu, .word_out = word_text);
     const unsigned int total = menu_items_count(&(MenusCfg){.menu = args->menu});
     CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = total});
-    const unsigned int items = (rows != NULL) ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                                           .menu = args->menu, .items = rows, .capacity = total)
-                                              : 0u;
+    const unsigned int items = (rows != EMBED_NULL)
+                                   ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
+                                                .menu = args->menu, .items = rows, .capacity = total)
+                                   : 0u;
     char words[LABEL_MAX_LEN];
-    VerbaLinea first = {words, sizeof(words), 0ULL};
+    VerbaLinea first = {words, EMBED_SIZEOF(words), 0ULL};
     mmgr_line_put(&first, "imp ");
     mmgr_line_put(&first, word_text);
     (void)mmgr_line_finish(&first);
@@ -152,7 +153,7 @@ static int cli_menu_lines_with(const CommandLineWordCtx *args, CliMenuLinesCell 
     {
         return 0;
     }
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("command-line.no-orior-project-here"));
@@ -179,13 +180,13 @@ static int cli_menu_lines_with(const CommandLineWordCtx *args, CliMenuLinesCell 
 
 int command_line_menu_lines(const CommandLineWordCtx *args)
 {
-    CliMenuLinesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliMenuLinesCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_menu_lines_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return done;
@@ -203,7 +204,7 @@ static int cli_menu_job_with(const CommandLineWordsCountMenuCtx *args, CliMenuJo
     const char *named = args->named;
     static char s_root[PATH_MAX_LEN];
     char why[4096];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = s_root, .err_msg = &err_msg))
     {
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = why,
@@ -286,13 +287,13 @@ static int cli_menu_job_with(const CommandLineWordsCountMenuCtx *args, CliMenuJo
 
 int command_line_menu_job(const CommandLineWordsCountMenuCtx *args)
 {
-    CliMenuJobCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliMenuJobCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_menu_job_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return done;

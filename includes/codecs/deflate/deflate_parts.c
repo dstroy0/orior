@@ -73,8 +73,8 @@ static void deflate_part_written(DeflateParts *parts, unsigned long long item, D
     // the room of the caller of the encoder comes after the room of the encoder
     request->filled(request->context, room + 1, from - held, held + bytes, room->in);
     // the parse reads no link of a chain before it writes it
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = room->heads, .bytes = sizeof(embed_u32) << key_bits, .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = room->shorts, .bytes = sizeof(room->shorts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = room->heads, .bytes = EMBED_SIZEOF(embed_u32) << key_bits, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = room->shorts, .bytes = EMBED_SIZEOF(room->shorts), .val = 0);
     // each member with no value here starts at 0
     DeflateMatcher matcher = {.in = room->in,
                               .in_bytes = held + bytes,
@@ -112,9 +112,10 @@ static int deflate_worker_ran(void *context, unsigned long long worker)
     (void)worker;
     // Explicit cast reads the context as the parts that the call shares
     DeflateParts *const parts = (DeflateParts *)context;
-    DeflateRoom *const room = (DeflateRoom *)platform_cell_taken(
-        sizeof(DeflateRoom) + parts->request->room_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (room == NULL)
+    DeflateRoom *const room =
+        (DeflateRoom *)platform_cell_taken(EMBED_SIZEOF(DeflateRoom) + parts->request->room_bytes,
+                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (room == EMBED_NULL)
     {
         return 1;
     }

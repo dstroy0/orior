@@ -44,9 +44,9 @@ static void pattern_written(unsigned long long length)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_region, .val = 0, .bytes = sizeof(s_region)});
-    memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = sizeof(s_opened)});
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_region, .val = 0, .bytes = EMBED_SIZEOF(s_region)});
+    memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = EMBED_SIZEOF(s_opened)});
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     pattern_written(REGION_BYTES);
     TEST_ASSERT_TRUE(EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &s_region,
                                 .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));
@@ -64,9 +64,9 @@ void test_windows_a_shared_region_cannot_be_mapped_for_writing(void)
     unsigned long long shared = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(region_free, TransferCfg, .region_read = &s_region, .process = process_own(),
                                 .theirs = &shared, .err_msg = &s_err_msg));
-    // the handle was made in this process, and a view the system refuses is NULL
+    // the handle was made in this process, and a view the system refuses is EMBED_NULL
     void *const written = MapViewOfFile((HANDLE)(embed_word)shared, FILE_MAP_WRITE, 0, 0, 100);
-    if (written != NULL)
+    if (written != EMBED_NULL)
     {
         (void)UnmapViewOfFile(written);
     }

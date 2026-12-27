@@ -43,7 +43,7 @@ typedef struct
 } TreeLine;
 
 // The new names. First come the arguments of the edit and those of the shared text calls. Then come the new chains of
-// the bones, the slots and the constraints. The new names of the other things follow, NULL for one that stays.
+// the bones, the slots and the constraints. The new names of the other things follow, EMBED_NULL for one that stays.
 //
 // `path` is the new name of an attachment under a placeholder, which its key `path` holds. `slot_named` is 1 for a
 // `slot` with an attachment that takes a new name. `shared` is 1 for a constraint that has the name of a constraint of
@@ -55,7 +55,7 @@ typedef struct
 // is the arguments with the text of the lines on show.
 //
 // `moved` has the whole new chain of each bone and then of each `slot` that goes to the bone `parent` of the arguments,
-// NULL for one that stays. `bone_put` writes the statement of such a bone, NULL where its values stay
+// EMBED_NULL for one that stays. `bone_put` writes the statement of such a bone, EMBED_NULL where its values stay
 typedef struct TreeNames
 {
     const Reddo2dEditTreeCfg *args;
@@ -86,7 +86,8 @@ typedef struct TreeNames
 // edit with no list of pieces takes none
 int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dSkeletonPiece *piece);
 
-// The names of the edit `args` with no new one, on the temporary tier of its owner. NULL where the pool has no cell
+// The names of the edit `args` with no new one, on the temporary tier of its owner. EMBED_NULL where the pool has no
+// cell
 TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args);
 // 1 where the names `one` and `other` are the same
 int tree_names_same(const char *one, const char *other);
@@ -97,7 +98,8 @@ embed_word tree_names_length(const char *name);
 unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
                               embed_word *length_out);
 // The name of the node `node` of the tree. That of a bone, a `slot` or a constraint is the part of its chain after the
-// bone that it is under. NULL where the node is not in its table (edit_tree_offers.c). The next five are there too
+// bone that it is under. EMBED_NULL where the node is not in its table (edit_tree_offers.c). The next five are there
+// too
 const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node);
 // 1 where the attachment `one` is in the skin `default`
 int tree_names_plain(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *one);
@@ -109,7 +111,7 @@ int tree_names_pathed(const Reddo2dSkeleton *skeleton, unsigned int attachment);
 unsigned int tree_names_slot_same(const Reddo2dSkeleton *skeleton, unsigned int bone);
 // an attachment of the `slot` `slot` that has the name of the `slot`, REDDO2D_NONE for none
 unsigned int tree_names_attachment_same(const Reddo2dSkeleton *skeleton, unsigned int slot);
-// `front`, a dot and `link` into `chain`, or `link` alone where `front` is NULL. 1, or 0 where it is too long
+// `front`, a dot and `link` into `chain`, or `link` alone where `front` is EMBED_NULL. 1, or 0 where it is too long
 int tree_names_chain_put(const char *front, const char *link, char *chain);
 // The changes of the line `line` of the number `number` into `names`. `animated` is 1 for a line of an animation
 void tree_names_taken(TreeNames *names, StatementLine line, unsigned int number, int animated);
@@ -118,7 +120,7 @@ void tree_names_line_put(const TreeNames *names, StatementLine line);
 // The run opened at the byte `at` of the line `line`. The text since the last change goes onto `out`, and the change
 // takes the text up to the byte `to`, where the line `next` starts
 void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, unsigned int to, unsigned int next);
-// The new name of the thing at `place`, a REDDO2D_SKELETON_PLACE, NULL where it stays
+// The new name of the thing at `place`, a REDDO2D_SKELETON_PLACE, EMBED_NULL where it stays
 const char *tree_names_new(const TreeNames *names, unsigned int place);
 // 1 where the key `key` of a folder of the draw order has a `slot` with a new name
 int tree_names_foldered(const TreeNames *names, const Reddo2dKey *key);
@@ -132,7 +134,7 @@ const char *tree_names_attachment_after(const TreeNames *names, unsigned int at)
 int tree_names_read(const TreeNames *names, int copies);
 
 // The chains of the bones, the slots and the constraints after the edit. `links` has a pointer for each of them to its
-// new last part, NULL for one that stays. 1, or 0 where a chain is too long
+// new last part, EMBED_NULL for one that stays. 1, or 0 where a chain is too long
 int tree_names_chained(TreeNames *names, const char *const *links);
 // The new names of `names` put into each statement that has an old one, as the pieces of one change. 1, or 0 where the
 // names after it do not read, or where nothing changes

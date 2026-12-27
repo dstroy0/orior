@@ -97,8 +97,8 @@ typedef struct
 } CliDiffViewMark;
 
 // the view opened from `source` for the tree at `root`. It shows the file at `path`, or the displayed view's file where
-// `path` is NULL. Its text is the open view's where one is open on it, else the file's own. `other_path` is the second
-// file, `id` a commit and `other_id` a second. `size` bytes of `text` are the clipboard's, and `at_ms` is the
+// `path` is EMBED_NULL. Its text is the open view's where one is open on it, else the file's own. `other_path` is the
+// second file, `id` a commit and `other_id` a second. `size` bytes of `text` are the clipboard's, and `at_ms` is the
 // snapshot's milliseconds. 1, or 0 with why in `err_msg`, with the old view closed either way
 int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args);
 // The same, with no wait for git on the thread of the window, which alone calls these three. A worker reads what the

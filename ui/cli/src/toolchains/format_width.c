@@ -119,7 +119,7 @@ int cli_format_nearest(const CliFormatPathCtx *args)
             unsigned long long size = 0ULL;
             const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = file,
                                                           .size_pointer = &size, .owner = g_toolchains_owner);
-            if (bytes == NULL)
+            if (bytes == EMBED_NULL)
             {
                 continue;
             }
@@ -128,8 +128,8 @@ int cli_format_nearest(const CliFormatPathCtx *args)
             args->work->settings = EMBED_CALL(cli_format_bytes_internal.utf8, CliFormatBytesCtx, .work = args->work,
                                               .bytes = (const char *)bytes, .size = size)
                                        ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_toolchains_owner)
-                                       : NULL;
-            const int text = args->work->settings != NULL;
+                                       : EMBED_NULL;
+            const int text = args->work->settings != EMBED_NULL;
             if (text)
             {
                 memor.cpy(&(MemoriaCfg){.dst = args->work->settings, .src = bytes, .bytes = size});
@@ -191,16 +191,16 @@ EMBED_INLINE int cli_number_after(const FormatWidthCtx *args)
 
 int cli_format_number_in(const CliFormatTextCtx *args)
 {
-    int inside = args->table == NULL;
+    int inside = args->table == EMBED_NULL;
     for (const char *line = args->text; line[0] != '\0';)
     {
         const char *end = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .byte = '\n'});
-        end = (end != NULL) ? end : (line + cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES}));
+        end = (end != EMBED_NULL) ? end : (line + cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES}));
         const char *const hash =
             memor.chr(&(MemoriaCfg){.src = line, .val = '#', .bytes = (unsigned long long)(end - line)});
         const CliSpan code =
             EMBED_CALL(cli_trim, FormatWidthCtx, .work = args->work,
-                       .span = (CliSpan){line, (unsigned long long)(((hash != NULL) ? hash : end) - line)});
+                       .span = (CliSpan){line, (unsigned long long)(((hash != EMBED_NULL) ? hash : end) - line)});
         line = (end[0] == '\n') ? (end + 1) : end;
         if ((code.length > 0ULL) && (code.at[0] == '[') && (code.at[code.length - 1ULL] == ']'))
         {
@@ -211,7 +211,7 @@ int cli_format_number_in(const CliFormatTextCtx *args)
             name.length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name.at,
                                      .at = name.length, .set = "[]");
             name = EMBED_CALL(cli_trim, FormatWidthCtx, .work = args->work, .span = name);
-            inside = (args->table != NULL) &&
+            inside = (args->table != EMBED_NULL) &&
                      (name.length == cellul.len(&(CatenaFinitaCfg){.src = args->table, .cap = POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = name.at, .other = args->table, .bytes = name.length}) == 0);
             continue;
@@ -247,14 +247,14 @@ EMBED_INLINE int cli_wraps_prose(const FormatWidthCtx *args)
         char piece[NAME_MAX_LEN * 4u];
         // the part lies before `at`, its end at or past its start
         const unsigned long long length = (unsigned long long)(at - part);
-        if (length < sizeof(piece))
+        if (length < EMBED_SIZEOF(piece))
         {
             memor.cpy(&(MemoriaCfg){.dst = piece, .src = part, .bytes = length});
             piece[length] = '\0';
             if ((cellul.find(&(CatenaFinitaCfg){
-                     .src = piece, .cap = POOL_BYTES, .other = "proseWrap", .other_cap = POOL_BYTES}) != NULL) &&
+                     .src = piece, .cap = POOL_BYTES, .other = "proseWrap", .other_cap = POOL_BYTES}) != EMBED_NULL) &&
                 (cellul.find(&(CatenaFinitaCfg){
-                     .src = piece, .cap = POOL_BYTES, .other = "always", .other_cap = POOL_BYTES}) != NULL))
+                     .src = piece, .cap = POOL_BYTES, .other = "always", .other_cap = POOL_BYTES}) != EMBED_NULL))
             {
                 return 1;
             }
@@ -276,7 +276,7 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     static const char *const s_clang[2] = {".clang-format", "_clang-format"};
     static const char *const s_prettier[4] = {".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml"};
     char why[NAME_MAX_LEN * 4u];
-    VerbaLinea unknown = {why, sizeof(why), 0ULL};
+    VerbaLinea unknown = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int tool = EMBED_CALL(cli_format_language_internal.tool, CliFormatLanguageCtx, .work = work,
                                          .language = args->language, .err_msg = &unknown);
     const Json *const json = &work->json;
@@ -287,13 +287,13 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
                                             .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                  .json_read = json, .object = tool, .name = "format"),
                                             .name = "program"),
-                         .length_pointer = NULL)
-            : NULL;
-    const char *const run_by = (program != NULL) ? program : "";
-    const char *const *names = NULL;
+                         .length_pointer = EMBED_NULL)
+            : EMBED_NULL;
+    const char *const run_by = (program != EMBED_NULL) ? program : "";
+    const char *const *names = EMBED_NULL;
     unsigned int count = 0u;
-    const char *table = NULL;
-    const char *key = NULL;
+    const char *table = EMBED_NULL;
+    const char *key = EMBED_NULL;
     unsigned int own = 0u;
     if (cellul.eq(&(CatenaFinitaCfg){.src = run_by, .other = "black", .cap = POOL_BYTES}))
     {
@@ -324,13 +324,13 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
         key = "printWidth";
         own = 80u;
     }
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work->settings, g_toolchains_owner);
-        work->settings = NULL;
+        work->settings = EMBED_NULL;
         work->settings_size = 0ULL;
         return 0;
     }
@@ -341,9 +341,9 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     {
         g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work->settings, g_toolchains_owner);
-        work->settings = NULL;
+        work->settings = EMBED_NULL;
         work->settings_size = 0ULL;
         return 0;
     }
@@ -356,15 +356,16 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = tool, .name = "name"),
-                                        .length_pointer = NULL);
+                                        .length_pointer = EMBED_NULL);
     // the formatter's name is for display alone, and a name past its room shows cut to it
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->by, .src = (name != NULL) ? name : "", .cap = NAME_MAX_LEN});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = args->by, .src = (name != EMBED_NULL) ? name : "", .cap = NAME_MAX_LEN});
     *width = found;
     g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->settings, g_toolchains_owner);
-    work->settings = NULL;
+    work->settings = EMBED_NULL;
     work->settings_size = 0ULL;
     return found > 0u;
 }
@@ -372,7 +373,7 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
 int cli_format_margin(const CliFormatPathLanguageCfg *args)
 {
     CliFormatWorkState *const work = cli_format_work_taken();
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return 0;
     }

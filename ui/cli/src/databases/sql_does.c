@@ -83,11 +83,11 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
     {
         return 0u;
     }
-    args->read->words =
-        (tokens.count != 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)tokens.count * sizeof(CliSqlWord), g_db_owner)
-            : NULL;
-    for (unsigned int at = 0u; (args->read->words != NULL) && (at < tokens.count); at += 1u)
+    args->read->words = (tokens.count != 0u)
+                            ? g_platform_guard->temporary_buf_alloc(
+                                  (unsigned long long)tokens.count * EMBED_SIZEOF(CliSqlWord), g_db_owner)
+                            : EMBED_NULL;
+    for (unsigned int at = 0u; (args->read->words != EMBED_NULL) && (at < tokens.count); at += 1u)
     {
         const CliSqlToken token = tokens.at[at];
         const unsigned long long size = token.end - token.start;
@@ -122,7 +122,7 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
 EMBED_INLINE void cli_words_release(CliSqlRead *read)
 {
     g_platform_guard->buf_release(read->words, g_db_owner);
-    read->words = NULL;
+    read->words = EMBED_NULL;
     EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &read->words_tokens);
 }
 
@@ -232,7 +232,7 @@ EMBED_INLINE unsigned int cli_does_lock(const SqlDoesCtx *args)
 
 unsigned int cli_sql_does(const CliSqlLengthCfg *args)
 {
-    CliSqlRead record = {NULL, NULL, {0}};
+    CliSqlRead record = {EMBED_NULL, EMBED_NULL, {0}};
     CliSqlRead *const read = &record;
     const unsigned int does = EMBED_CALL(cli_does_lock, SqlDoesCtx, .read = read, .statement = args->statement,
                                          .length = args->length, .dialect = args->dialect);
@@ -423,12 +423,12 @@ EMBED_INLINE int cli_unbounded_lock(const SqlDoesCtx *args)
 
 int cli_sql_unbounded(const CliSqlLengthDialectCfg *args)
 {
-    CliSqlRead record = {NULL, NULL, {0}};
+    CliSqlRead record = {EMBED_NULL, EMBED_NULL, {0}};
     CliSqlRead *const read = &record;
     // the tables' text is at max the statement's, a separator and its 0 after
     const unsigned long long capacity = args->length + 3ULL;
     char *const source = g_platform_guard->temporary_buf_alloc(capacity, g_db_owner);
-    if (source == NULL)
+    if (source == EMBED_NULL)
     {
         return 0;
     }
@@ -547,7 +547,7 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
         at += 1u;
     }
     EMBED_CALL(cli_dot, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count, .at = &at,
-               .out_capacity = args->shaped->name, .capacity = sizeof(args->shaped->name));
+               .out_capacity = args->shaped->name, .capacity = EMBED_SIZEOF(args->shaped->name));
     if (args->shaped->name[0] == '\0')
     {
         return 0;
@@ -572,7 +572,7 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
                          ? 1u
                          : 0u;
             EMBED_CALL(cli_dot, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
-                       .at = &table, .out_capacity = args->shaped->on, .capacity = sizeof(args->shaped->on));
+                       .at = &table, .out_capacity = args->shaped->on, .capacity = EMBED_SIZEOF(args->shaped->on));
             args->shaped->has_on = args->shaped->on[0] != '\0';
         }
     }
@@ -581,7 +581,7 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
 
 int cli_sql_shape(const CliSqlLengthCfg *args)
 {
-    CliSqlRead record = {NULL, NULL, {0}};
+    CliSqlRead record = {EMBED_NULL, EMBED_NULL, {0}};
     CliSqlRead *const read = &record;
     CliSqlTokens tokens;
     if (!EMBED_CALL(cli_sql_text_length_dialect.tokens, CliSqlTextLengthDialectCfg, .text = args->statement,
@@ -593,7 +593,7 @@ int cli_sql_shape(const CliSqlLengthCfg *args)
     const int found =
         EMBED_CALL(cli_shaped_lock, SqlDoesCtx, .read = read, .statement = args->statement, .length = args->length,
                    .dialect = args->dialect, .shaped = args->shaped, .count = tokens.count);
-    read->tokens = NULL;
+    read->tokens = EMBED_NULL;
     EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &tokens);
     return found;
 }

@@ -161,7 +161,8 @@ typedef struct CliDeployWork
     PlatformText releases_listing;
 } CliDeployWork;
 
-// the work of a place taken, empty, or NULL where the cells cannot meet it. Then the work given back (deploy_there.c)
+// the work of a place taken, empty, or EMBED_NULL where the cells cannot meet it. Then the work given back
+// (deploy_there.c)
 CliDeployWork *cli_deploy_work_taken(void);
 void cli_deploy_work_released(CliDeployWork *work);
 
@@ -172,8 +173,8 @@ void cli_deploy_print(const CliDeployCtx *args);
 // (deploy_standing.c)
 void cli_deploy_difference(const CliDeployOldCtx *args);
 
-// the `size` bytes placed in `pool` at a multiple of 8. Returns where they stand, or NULL with the pool marked refused
-// where the code could not take a page (deploy_read.c)
+// the `size` bytes placed in `pool` at a multiple of 8. Returns where they stand, or EMBED_NULL with the pool marked
+// refused where the code could not take a page (deploy_read.c)
 void *cli_deploy_on_position(const CliDeployPoolCtx *args);
 // the `size` bytes of `text` stored there with a 0 after. Returns an empty text where the code could not store them
 // (deploy_read.c)
@@ -197,8 +198,8 @@ int cli_deploy_remote_run(const CliDeploySizeCtx *args);
 
 // whether `name` fits the glob `pattern`, with `*` for any run of characters and `?` for any one (deploy_gather.c)
 int cli_deploy_fits(const CliDeploySizePatternCtx *args);
-// the pattern of `patterns`, `count` of them, that leaves out the file at `path` under the folder sent, NULL where none
-// does (deploy_gather.c)
+// the pattern of `patterns`, `count` of them, that leaves out the file at `path` under the folder sent, EMBED_NULL
+// where none does (deploy_gather.c)
 const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args);
 // the name of the release made `seconds` after 1970 began, in UTC, which sorts in the order that the releases came
 // (deploy_gather.c)
@@ -221,9 +222,9 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args);
 // what a place has and what the code last sent there, in the work `work`, given back (deploy_there.c)
 void cli_deploy_there_free(CliDeployWork *work);
 
-// the text beside `path` among `count` pairs sorted by path, NULL where it is not among them (deploy_there.c)
+// the text beside `path` among `count` pairs sorted by path, EMBED_NULL where it is not among them (deploy_there.c)
 const char *cli_deploy_find(const CliDeployCountCtx *args);
-// the hash that the run sends `path` with, NULL where it does not send it (deploy_there.c)
+// the hash that the run sends `path` with, EMBED_NULL where it does not send it (deploy_there.c)
 const char *cli_deploy_ours(const CliDeployCountCtx *args);
 // the file of the record of the hashes that the run's deployment last sent to the place at `index`, into `path`, sized
 // for PATH_MAX_LEN. Returns 1, or 0 where the code does not know orior's own folder (deploy_there.c)

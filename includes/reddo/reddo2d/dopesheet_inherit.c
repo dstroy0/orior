@@ -50,7 +50,7 @@ int reddo2d_dopesheet_inherited(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_inherit_hit, dopesheet_inherit_put, REDDO2D_TIMELINE_INHERIT);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }

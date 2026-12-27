@@ -28,8 +28,8 @@ EMBED_INLINE Color background_pen_color(const GroundCtx *args)
     // a channel blended between two bytes, rounded, is a byte
     const unsigned int red =
         (unsigned int)((double)RED_OF(from) + ((double)RED_OF(to) - (double)RED_OF(from)) * part + 0.5);
-    const unsigned int green = (unsigned int)((double)GREEN_OF(from) +
-                                              ((double)GREEN_OF(to) - (double)GREEN_OF(from)) * part + 0.5);
+    const unsigned int green =
+        (unsigned int)((double)GREEN_OF(from) + ((double)GREEN_OF(to) - (double)GREEN_OF(from)) * part + 0.5);
     const unsigned int blue =
         (unsigned int)((double)BLUE_OF(from) + ((double)BLUE_OF(to) - (double)BLUE_OF(from)) * part + 0.5);
     return FORMATS_RGB(red, green, blue);
@@ -47,8 +47,7 @@ EMBED_INLINE void background_shade(const GroundCtx *args)
         pens.color[level * 4u] = (float)RED_OF(color) / 255.0f;
         pens.color[level * 4u + 1u] = (float)GREEN_OF(color) / 255.0f;
         pens.color[level * 4u + 2u] = (float)BLUE_OF(color) / 255.0f;
-        pens.color[level * 4u + 3u] =
-            (float)(BACKGROUND_FAINTEST * (1.0 - order) + BACKGROUND_BRIGHTEST * order);
+        pens.color[level * 4u + 3u] = (float)(BACKGROUND_FAINTEST * (1.0 - order) + BACKGROUND_BRIGHTEST * order);
         pens.radius[level] = (float)(BACKGROUND_RADIUS + BACKGROUND_RADIUS_SPREAD * order);
     }
     lattice_shaded(&pens, &args->background_fill->shades);
@@ -57,7 +56,7 @@ EMBED_INLINE void background_shade(const GroundCtx *args)
 int background_init(const BackgroundCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    memor.set(&(MemoriaCfg){.dst = args->background_fill, .val = 0, .bytes = sizeof(*args->background_fill)});
+    memor.set(&(MemoriaCfg){.dst = args->background_fill, .val = 0, .bytes = EMBED_SIZEOF(*args->background_fill)});
     for (embed_u32 index = 0u; index < LATTICE_SLOTS; index += 1u)
     {
         if ((s_lattice_allocated & (1u << index)) == 0u)
@@ -73,10 +72,10 @@ int background_init(const BackgroundCfg *args)
 
 void background_free(const BackgroundCfg *args)
 {
-    memor.set(
-        &(MemoriaCfg){.dst = &args->background_fill->raster, .val = 0, .bytes = sizeof(args->background_fill->raster)});
-    memor.set(
-        &(MemoriaCfg){.dst = &args->background_fill->next, .val = 0, .bytes = sizeof(args->background_fill->next)});
+    memor.set(&(MemoriaCfg){
+        .dst = &args->background_fill->raster, .val = 0, .bytes = EMBED_SIZEOF(args->background_fill->raster)});
+    memor.set(&(MemoriaCfg){
+        .dst = &args->background_fill->next, .val = 0, .bytes = EMBED_SIZEOF(args->background_fill->next)});
     lattice_given(args->background_fill->lattice_index);
     s_lattice_allocated &= ~(1u << args->background_fill->lattice_index);
     args->background_fill->positioned = 0;
@@ -84,10 +83,10 @@ void background_free(const BackgroundCfg *args)
 
 void background_given(const BackgroundCfg *args)
 {
-    memor.set(
-        &(MemoriaCfg){.dst = &args->background_fill->raster, .val = 0, .bytes = sizeof(args->background_fill->raster)});
-    memor.set(
-        &(MemoriaCfg){.dst = &args->background_fill->next, .val = 0, .bytes = sizeof(args->background_fill->next)});
+    memor.set(&(MemoriaCfg){
+        .dst = &args->background_fill->raster, .val = 0, .bytes = EMBED_SIZEOF(args->background_fill->raster)});
+    memor.set(&(MemoriaCfg){
+        .dst = &args->background_fill->next, .val = 0, .bytes = EMBED_SIZEOF(args->background_fill->next)});
     lattice_given(args->background_fill->lattice_index);
     args->background_fill->positioned = 0;
 }
@@ -143,8 +142,8 @@ static void background_stamped(Background *background_fill)
         const unsigned int count = EMBED_CALL(
             raster_stamp_table.made, RasterStampCfg,
             .x_f32 = (float)(place % BACKGROUND_STAMP_STEPS) / (float)BACKGROUND_STAMP_STEPS,
-            .y_f32 = (float)(place / BACKGROUND_STAMP_STEPS) / (float)BACKGROUND_STAMP_STEPS,
-            .radius_f32 = most, .pixels_out = background_fill->stamps[place], .capacity = BACKGROUND_STAMP_PIXELS);
+            .y_f32 = (float)(place / BACKGROUND_STAMP_STEPS) / (float)BACKGROUND_STAMP_STEPS, .radius_f32 = most,
+            .pixels_out = background_fill->stamps[place], .capacity = BACKGROUND_STAMP_PIXELS);
         if (count > BACKGROUND_STAMP_PIXELS)
         {
             return;
@@ -180,18 +179,17 @@ int background_layout(const BackgroundRasterCfg *args)
     args->background_fill->scale = args->scale;
     EMBED_CALL(background_shade, GroundCtx, .background_fill = args->background_fill, .palette = args->palette);
     background_stamped(args->background_fill);
-    if (args->raster_next != NULL)
+    if (args->raster_next != EMBED_NULL)
     {
         args->background_fill->next = *args->raster_next;
     }
     else
     {
-        memor.set(
-            &(MemoriaCfg){.dst = &args->background_fill->next, .val = 0, .bytes = sizeof(args->background_fill->next)});
+        memor.set(&(MemoriaCfg){
+            .dst = &args->background_fill->next, .val = 0, .bytes = EMBED_SIZEOF(args->background_fill->next)});
     }
     args->background_fill->positioned =
-        lattice_position(args->background_fill->lattice_index,
-                         ((double)args->width * SCALE_ONE) / (double)args->scale,
+        lattice_position(args->background_fill->lattice_index, ((double)args->width * SCALE_ONE) / (double)args->scale,
                          ((double)args->height * SCALE_ONE) / (double)args->scale) != 0u;
     window_background_raster.draw(args);
     return args->background_fill->positioned;
@@ -211,7 +209,7 @@ static unsigned long long background_painted(const Background *background_fill, 
     {
         memor.set(&(MemoriaCfg){.dst = raster->pixels,
                                 .val = 0,
-                                .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+                                .bytes = (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color)});
     }
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                .rect = (Rect){0, 0, (int)raster->width, (int)raster->height}, .color = deep);
@@ -235,7 +233,7 @@ static unsigned long long background_painted(const Background *background_fill, 
         const LatticeDot *const dot = &lattice->dots[point];
         // a dot's color bytes run red, green, blue, ink
         const Color color = RGBA(dot->color & 0xffu, (dot->color >> 8u) & 0xffu, (dot->color >> 16u) & 0xffu,
-                                        (dot->color >> 24u) & 0xffu);
+                                 (dot->color >> 24u) & 0xffu);
         int column = 0;
         int row = 0;
         const unsigned int across = background_step(dot->across * scale, &column);

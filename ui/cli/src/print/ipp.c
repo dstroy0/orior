@@ -9,15 +9,16 @@ void cli_ipp_begin(const CliIppMessageCodeCfg *args)
     unsigned int code = args->code;
     unsigned int request_id = args->request_id;
     g_platform_guard->buf_release(args->message->group, g_ipp_owner);
-    *args->message = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+    *args->message = (CliIppMessage){0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u,   0u, EMBED_NULL,
+                                     0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0ULL, 0};
     args->message->code = code;
     args->message->request_id = request_id;
-    const unsigned long long group_bytes = (unsigned long long)CLI_IPP_GROUPS * sizeof(CliIppGroup);
-    const unsigned long long attribute_bytes = (unsigned long long)CLI_IPP_ATTRIBUTES * sizeof(CliIppAttribute);
-    const unsigned long long value_bytes = (unsigned long long)CLI_IPP_VALUES * sizeof(CliIppValue);
+    const unsigned long long group_bytes = (unsigned long long)CLI_IPP_GROUPS * EMBED_SIZEOF(CliIppGroup);
+    const unsigned long long attribute_bytes = (unsigned long long)CLI_IPP_ATTRIBUTES * EMBED_SIZEOF(CliIppAttribute);
+    const unsigned long long value_bytes = (unsigned long long)CLI_IPP_VALUES * EMBED_SIZEOF(CliIppValue);
     char *const cell =
         g_platform_guard->temporary_buf_alloc(group_bytes + attribute_bytes + value_bytes + CLI_IPP_BYTES, g_ipp_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         args->message->full = 1;
         return;
@@ -215,13 +216,13 @@ void cli_ipp_encode(const CliIppMessageOutVerbaLineaCfg *args)
     mmgr_line_ch(args->out_verba_linea_pointer, (char)CLI_IPP_END);
 }
 
-// `count` bytes taken from `at`: where they start, or NULL where the answer ends short
+// `count` bytes taken from `at`: where they start, or EMBED_NULL where the answer ends short
 EMBED_INLINE const unsigned char *cli_alloc(const IppCtx *args)
 {
     unsigned long long *at = args->at;
     if ((*at + args->count_u64) > args->size)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned char *const reserved = args->bytes_bytes + *at;
     *at += args->count_u64;
@@ -254,7 +255,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
         EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 2ULL);
     const unsigned char *const request =
         EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 4ULL);
-    if ((code == NULL) || (request == NULL))
+    if ((code == EMBED_NULL) || (request == EMBED_NULL))
     {
         mmgr_line_put(args->err_msg, command_line_message("ipp.printer-response-ends-too"));
         return 0;
@@ -267,7 +268,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
     {
         const unsigned char *const tag =
             EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 1ULL);
-        if (tag == NULL)
+        if (tag == EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("ipp.printer-response-ends-too"));
             return 0;
@@ -284,20 +285,21 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
         const unsigned char *const name_size =
             EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 2ULL);
         const unsigned char *const name =
-            (name_size != NULL) ? EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at,
-                                             .count_u64 = EMBED_CALL(sea_number, IppCtx, .raw = name_size, .count = 2u))
-                                : NULL;
+            (name_size != EMBED_NULL)
+                ? EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at,
+                             .count_u64 = EMBED_CALL(sea_number, IppCtx, .raw = name_size, .count = 2u))
+                : EMBED_NULL;
         const unsigned char *const value_size =
-            (name != NULL)
+            (name != EMBED_NULL)
                 ? EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 2ULL)
-                : NULL;
+                : EMBED_NULL;
         const unsigned long long length =
-            (value_size != NULL) ? EMBED_CALL(sea_number, IppCtx, .raw = value_size, .count = 2u) : 0ULL;
-        const unsigned char *const raw = (value_size != NULL)
+            (value_size != EMBED_NULL) ? EMBED_CALL(sea_number, IppCtx, .raw = value_size, .count = 2u) : 0ULL;
+        const unsigned char *const raw = (value_size != EMBED_NULL)
                                              ? EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size,
                                                           .at = &at, .count_u64 = length)
-                                             : NULL;
-        if (raw == NULL)
+                                             : EMBED_NULL;
+        if (raw == EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("ipp.printer-response-ends-too"));
             return 0;
@@ -365,13 +367,13 @@ const CliIppGroup *cli_ipp_group_get(const CliIppTagCfg *args)
             return &args->message_read->group[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const CliIppAttribute *cli_ipp_get(const CliIppNameCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    for (unsigned int each = 0u; (args->group != NULL) && (each < args->group->count); each += 1u)
+    for (unsigned int each = 0u; (args->group != EMBED_NULL) && (each < args->group->count); each += 1u)
     {
         const CliIppAttribute *const attribute = &args->message_read->attribute[args->group->first + each];
         if ((attribute->name_length == length) &&
@@ -381,7 +383,7 @@ const CliIppAttribute *cli_ipp_get(const CliIppNameCfg *args)
             return attribute;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 int cli_ipp_value_text(const CliIppMessageValueCfg *args)
@@ -400,7 +402,7 @@ int cli_ipp_value_text(const CliIppMessageValueCfg *args)
 int cli_ipp_first_text(const CliIppNameCfg *args)
 {
     const CliIppAttribute *const attribute = cli_ipp_name.get(args);
-    return (attribute != NULL) && (attribute->count != 0u) &&
+    return (attribute != EMBED_NULL) && (attribute->count != 0u) &&
            EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = args->message_read,
                       .value_ipp_value_pointer = &args->message_read->value[attribute->first], .out = args->out,
                       .capacity = args->capacity);
@@ -410,7 +412,7 @@ int cli_ipp_first_number(const CliIppNameCfg *args)
 {
     int *number = args->number;
     const CliIppAttribute *const attribute = cli_ipp_name.get(args);
-    if ((attribute == NULL) || (attribute->count == 0u))
+    if ((attribute == EMBED_NULL) || (attribute->count == 0u))
     {
         return 0;
     }

@@ -33,13 +33,13 @@ typedef struct
 // the folder `path` is in written into `folder`, the top of the tree where it names none
 EMBED_INLINE void query_parent_get(const RunCtx *args)
 {
-    const char *slash = NULL;
+    const char *slash = EMBED_NULL;
     const unsigned long long slash_end =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     slash = (slash_end != 0ULL) ? (args->path + (slash_end - 1ULL)) : slash;
     VerbaLinea line = {args->folder, QUERY_PATH_MAX_LEN, 0ULL};
-    if (slash != NULL)
+    if (slash != EMBED_NULL)
     {
         mmgr_line_put_n(&line, args->path, (unsigned long long)(slash - args->path));
     }
@@ -65,10 +65,10 @@ EMBED_INLINE int query_run_writer(const RunCtx *args)
     const char *root = args->root;
     const QueryPrograms *programs = args->programs;
     VerbaLinea *err_msg = args->err_msg;
-    memor.set(&(MemoriaCfg){.dst = args->run, .val = 0, .bytes = sizeof(*args->run)});
+    memor.set(&(MemoriaCfg){.dst = args->run, .val = 0, .bytes = EMBED_SIZEOF(*args->run)});
     if (!EMBED_CALL(query_name_capacity_internal.tool_build, QueryNameCapacityCtx, .root = root, .programs = programs,
                     .name = "orior_qry_writer", .binary = args->run->writer.binary,
-                    .capacity = sizeof(args->run->writer.binary), .err_msg = err_msg))
+                    .capacity = EMBED_SIZEOF(args->run->writer.binary), .err_msg = err_msg))
     {
         return 0;
     }
@@ -85,9 +85,9 @@ EMBED_INLINE int query_run_writer(const RunCtx *args)
 int query_run_joining(const QueryErrMsgRootCtx *args)
 {
     g_platform_guard->buf_release(args->run->read.path, g_query_owner);
-    args->run->read = (QueryPaths){NULL, 0u, 0u};
+    args->run->read = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(args->run->left.path, g_query_owner);
-    args->run->left = (QueryPaths){NULL, 0u, 0u};
+    args->run->left = (QueryPaths){EMBED_NULL, 0u, 0u};
     if (!EMBED_CALL(query_run_writer, RunCtx, .run = args->run, .root = args->root, .qry = args->qry,
                     .programs = args->programs, .err_msg = args->err_msg))
     {
@@ -113,12 +113,12 @@ int query_run_start(const QueryFolderContextCtx *args)
 {
     QueryRun *run = args->run;
     g_platform_guard->buf_release(run->read.path, g_query_owner);
-    run->read = (QueryPaths){NULL, 0u, 0u};
+    run->read = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(run->left.path, g_query_owner);
-    run->left = (QueryPaths){NULL, 0u, 0u};
+    run->left = (QueryPaths){EMBED_NULL, 0u, 0u};
     char qry_path[QUERY_PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "QRY", .value_out = qry_path,
-                   .capacity = sizeof(qry_path)))
+                   .capacity = EMBED_SIZEOF(qry_path)))
     {
         QueryRun joined;
         if (EMBED_CALL(query_run_writer, RunCtx, .run = &joined, .root = args->root, .qry = qry_path,
@@ -145,16 +145,16 @@ int query_run_start(const QueryFolderContextCtx *args)
     }
     char name[128];
     EMBED_CALL(query_folder_capacity_internal.next_name, QueryFolderCapacityCtx, .folder = args->folder,
-               .name_out = name, .capacity = sizeof(name));
+               .name_out = name, .capacity = EMBED_SIZEOF(name));
     char qry[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {qry, sizeof(qry), 0ULL};
+    VerbaLinea line = {qry, EMBED_SIZEOF(qry), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
     char full[QUERY_PATH_MAX_LEN];
     if ((mmgr_line_finish(&line) == 0ULL) ||
         !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = qry, .full = full,
-                    .capacity = sizeof(full)) ||
+                    .capacity = EMBED_SIZEOF(full)) ||
         !EMBED_CALL(query_run_writer, RunCtx, .run = run, .root = args->root, .qry = full, .programs = args->programs,
                     .err_msg = args->err_msg))
     {
@@ -197,15 +197,15 @@ EMBED_INLINE const char *query_base(const RunCtx *args)
 
 // the runs of `folder`'s and of `course`, where the caller gives `course`, put among those that the run carries from.
 // They are newest first by when each last changed, in a cell with one place for each. The call returns their count, and
-// the cell into `carried`. NULL where there are none, or the call could not take the cell
+// the cell into `carried`. EMBED_NULL where there are none, or the call could not take the cell
 EMBED_INLINE unsigned int query_transferred_runs(const RunCtx *args)
 {
     QueryTransferredRun **carried = args->carried;
     const unsigned int count = args->folder_runs_pointer->count + args->course->count;
     *carried = (count > 0u) ? g_platform_guard->persistent_buf_alloc(
-                                  (unsigned long long)count * sizeof(QueryTransferredRun), g_query_owner)
-                            : NULL;
-    if (*carried == NULL)
+                                  (unsigned long long)count * EMBED_SIZEOF(QueryTransferredRun), g_query_owner)
+                            : EMBED_NULL;
+    if (*carried == EMBED_NULL)
     {
         return 0u;
     }
@@ -235,7 +235,7 @@ EMBED_INLINE unsigned int query_transferred_runs(const RunCtx *args)
 int query_run_files_add(const QueryCountFolderCtx *args)
 {
     char course[QUERY_PATH_MAX_LEN];
-    VerbaLinea course_line = {course, sizeof(course), 0ULL};
+    VerbaLinea course_line = {course, EMBED_SIZEOF(course), 0ULL};
     mmgr_line_put(&course_line, args->run->writer.top);
     mmgr_line_ch(&course_line, '/');
     mmgr_line_put(&course_line, QUERY_COURSE_FOLDER);
@@ -244,12 +244,12 @@ int query_run_files_add(const QueryCountFolderCtx *args)
     char full_course[QUERY_PATH_MAX_LEN];
     const int course_apart =
         !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->folder,
-                    .full = full_folder, .capacity = sizeof(full_folder)) ||
+                    .full = full_folder, .capacity = EMBED_SIZEOF(full_folder)) ||
         !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = course, .full = full_course,
-                    .capacity = sizeof(full_course)) ||
+                    .capacity = EMBED_SIZEOF(full_course)) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = full_folder, .other = full_course, .cap = POOL_BYTES}));
     QueryRuns folder_runs;
-    QueryRuns course_runs = {NULL, NULL, 0u};
+    QueryRuns course_runs = {EMBED_NULL, EMBED_NULL, 0u};
     (void)EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = args->folder,
                      .runs = &folder_runs);
     if (course_apart)
@@ -257,7 +257,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         (void)EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = course,
                          .runs = &course_runs);
     }
-    QueryTransferredRun *transferred_from = NULL;
+    QueryTransferredRun *transferred_from = EMBED_NULL;
     const unsigned int runs = EMBED_CALL(query_transferred_runs, RunCtx, .folder_runs_pointer = &folder_runs,
                                          .course = &course_runs, .carried = &transferred_from);
     static const char *s_missing[QUERY_LEAVES_MAX];
@@ -266,7 +266,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         unsigned int missing = 0u;
         for (unsigned int file = 0u; (file < args->count) && (missing < QUERY_LEAVES_MAX); file += 1u)
         {
-            const unsigned char *bytes = NULL;
+            const unsigned char *bytes = EMBED_NULL;
             unsigned long long size = 0ULL;
             if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                             .name = EMBED_CALL(query_base, RunCtx, .path = args->files[file]), .bytes_u8s = &bytes,
@@ -285,30 +285,30 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         char full_qry[QUERY_PATH_MAX_LEN];
         if (!EMBED_CALL(query_capacity_qry_path_internal.open, QueryCapacityQryPathCtx,
                         .qry_path = transferred_from[at].path, .crystal = args->crystal, .named = named,
-                        .capacity = sizeof(named)) ||
+                        .capacity = EMBED_SIZEOF(named)) ||
             (EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = named, .full = full_named,
-                        .capacity = sizeof(full_named)) &&
+                        .capacity = EMBED_SIZEOF(full_named)) &&
              EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->run->writer.qry,
-                        .full = full_qry, .capacity = sizeof(full_qry)) &&
+                        .full = full_qry, .capacity = EMBED_SIZEOF(full_qry)) &&
              (cellul.eq(&(CatenaFinitaCfg){.src = full_named, .other = full_qry, .cap = POOL_BYTES}))))
         {
             continue;
         }
         char carried[QUERY_LINE_MAX_LEN];
-        VerbaLinea transferred_line = {carried, sizeof(carried), 0ULL};
+        VerbaLinea transferred_line = {carried, EMBED_SIZEOF(carried), 0ULL};
         EMBED_CALL(query_count_name_internal.writer_records_import, QueryCountNameCtx, .writer = &args->run->writer,
                    .from = named, .names = s_missing, .count = missing, .err_msg = &transferred_line);
     }
     g_platform_guard->buf_release(transferred_from, g_query_owner);
     g_platform_guard->buf_release(course_runs.number, g_query_owner);
     g_platform_guard->buf_release(course_runs.path, g_query_owner);
-    course_runs = (QueryRuns){NULL, NULL, 0u};
+    course_runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
     g_platform_guard->buf_release(folder_runs.number, g_query_owner);
     g_platform_guard->buf_release(folder_runs.path, g_query_owner);
-    folder_runs = (QueryRuns){NULL, NULL, 0u};
+    folder_runs = (QueryRuns){EMBED_NULL, EMBED_NULL, 0u};
     for (unsigned int file = 0u; file < args->count; file += 1u)
     {
-        const unsigned char *bytes = NULL;
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         if (EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                        .name = EMBED_CALL(query_base, RunCtx, .path = args->files[file]), .bytes_u8s = &bytes,
@@ -318,7 +318,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
             continue;
         }
         const unsigned char *const mapped = platform_file_mapped(args->files[file], &size);
-        if (mapped == NULL)
+        if (mapped == EMBED_NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "run.could-not-read",
                                                    .out = args->err_msg,
@@ -366,14 +366,14 @@ int query_run_read(const QueryCountErrMsgCtx *args)
         // The disk's copy is older than the run's until the run ends and writes it
         char name[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_capacity_path_name_internal.by_name, QueryCapacityPathNameCtx, .top = args->run->writer.top,
-                   .path = args->paths_characters[at], .name_out = name, .capacity = sizeof(name));
-        const unsigned char *bytes = NULL;
+                   .path = args->paths_characters[at], .name_out = name, .capacity = EMBED_SIZEOF(name));
+        const unsigned char *bytes = EMBED_NULL;
         unsigned long long size = 0ULL;
         if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                         .name = name, .bytes_u8s = &bytes, .size_pointer = &size))
         {
             const unsigned char *const mapped = platform_file_mapped(args->paths_characters[at], &size);
-            if (mapped == NULL)
+            if (mapped == EMBED_NULL)
             {
                 command_line_message_put(&(MessageCfg){.id = "run.could-not-read-2",
                                                        .out = args->err_msg,
@@ -419,9 +419,9 @@ void query_run_leave(const QueryCountErrMsgCtx *args)
 int query_run_stop(const QueryContextErrMsgRunCtx *args)
 {
     g_platform_guard->buf_release(args->run->read.path, g_query_owner);
-    args->run->read = (QueryPaths){NULL, 0u, 0u};
+    args->run->read = (QueryPaths){EMBED_NULL, 0u, 0u};
     g_platform_guard->buf_release(args->run->left.path, g_query_owner);
-    args->run->left = (QueryPaths){NULL, 0u, 0u};
+    args->run->left = (QueryPaths){EMBED_NULL, 0u, 0u};
     // this process leaves the run's members before the call asks the writer to stop
     const unsigned long long process = args->run->process;
     args->run->process = 0ULL;
@@ -455,7 +455,7 @@ int query_run_end(const QueryContextErrMsgRunCtx *args)
     for (unsigned int at = 0u; at < args->run->left.count; at += 1u)
     {
         char left[QUERY_LINE_MAX_LEN];
-        VerbaLinea left_line = {left, sizeof(left), 0ULL};
+        VerbaLinea left_line = {left, EMBED_SIZEOF(left), 0ULL};
         mmgr_line_put(&left_line, "  ");
         if (!EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx,
                         .writer = &args->run->writer, .path = args->run->left.path[at], .err_msg = &left_line) &&
@@ -465,15 +465,15 @@ int query_run_end(const QueryContextErrMsgRunCtx *args)
         }
     }
     g_platform_guard->buf_release(args->run->left.path, g_query_owner);
-    args->run->left = (QueryPaths){NULL, 0u, 0u};
+    args->run->left = (QueryPaths){EMBED_NULL, 0u, 0u};
     if (!EMBED_CALL(query_context_err_msg_internal.leaves_settle, QueryContextErrMsgCtx, .run_read = args->run,
                     .leave = args->leave, .prompter = args->prompter, .context = args->context,
                     .err_msg = args->err_msg))
     {
         g_platform_guard->buf_release(args->run->read.path, g_query_owner);
-        args->run->read = (QueryPaths){NULL, 0u, 0u};
+        args->run->read = (QueryPaths){EMBED_NULL, 0u, 0u};
         g_platform_guard->buf_release(args->run->left.path, g_query_owner);
-        args->run->left = (QueryPaths){NULL, 0u, 0u};
+        args->run->left = (QueryPaths){EMBED_NULL, 0u, 0u};
         return 0;
     }
     return query_context_err_msg_run_internal.run_stop(args);

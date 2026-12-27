@@ -105,7 +105,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(1u << 26u);
     int used = 0;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = numbers_used, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text reads");
     const Reddo2dPoseValues from = {.scale_x = 2.0f, .scale_y = 1.0f};

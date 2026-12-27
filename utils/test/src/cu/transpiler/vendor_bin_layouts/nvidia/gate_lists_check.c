@@ -76,14 +76,14 @@ static void check_timed(void)
 {
     const embed_word room = (embed_word)CHECK_LIST_LINES * 64u;
     char *const text = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         check_that(0, "time: the text of the lists takes its memory");
         return;
     }
     VerbaLinea gated_line = mmgr_line_over(text, room);
     const embed_word gated_size = check_list_written(&gated_line, 0);
-    check_that((gated_size != 0u) && cubin_safe_verdict_read(text, gated_size, NULL, 0ULL),
+    check_that((gated_size != 0u) && cubin_safe_verdict_read(text, gated_size, EMBED_NULL, 0ULL),
                "time: the gated list reads");
     VerbaLinea lessons_line = mmgr_line_over(text, room);
     const embed_word lessons_size = check_list_written(&lessons_line, 1);
@@ -136,7 +136,7 @@ int program_main(int argc, char **argv)
     static const char s_gated[] = "0000000700057212 03fff60007803cff\n"
                                   "000000070007720c 03ffde000bf020ff\n";
     static const char s_faulted[] = "8000000700077210 03ffde0007f1e1ff -\n";
-    check_that(cubin_safe_verdict_read(s_gated, sizeof(s_gated) - 1u, s_faulted, sizeof(s_faulted) - 1u),
+    check_that(cubin_safe_verdict_read(s_gated, EMBED_SIZEOF(s_gated) - 1u, s_faulted, EMBED_SIZEOF(s_faulted) - 1u),
                "gated: the list reads, and the faulted table with it");
     check_that(cubin_safe_verdict_ready(), "gated: the verdict is ready");
     check_that(cubin_safe_verdict_gated(0x0000000700057212ULL, 0x03fff60007803cffULL), "gated: the first is blocked");
@@ -150,7 +150,7 @@ int program_main(int argc, char **argv)
     static const char s_fault[] = "0000000500057212 03fff60007803cff\n";
     check_that(!cubin_safe_verdict_gated(0x0000000500057212ULL, 0x03fff60007803cffULL),
                "faulted: an encoding is not blocked before it faults");
-    check_that(cubin_safe_verdict_added(s_fault, sizeof(s_fault) - 1u), "faulted: a fault in the pass comes in");
+    check_that(cubin_safe_verdict_added(s_fault, EMBED_SIZEOF(s_fault) - 1u), "faulted: a fault in the pass comes in");
     check_that(cubin_safe_verdict_gated(0x0000000500057212ULL, 0x03fff60007803cffULL),
                "faulted: a fault in the pass is blocked from then on");
     check_that(cubin_safe_verdict_gated(0x0000000700057212ULL, 0x03fff60007803cffULL),
@@ -159,13 +159,13 @@ int program_main(int argc, char **argv)
                                     "lesson admitted * 0000000200000002 0000000000000002\n"
                                     "a line of no lesson\n"
                                     "lesson admitted * 0000000300000003 0000000000000003\n";
-    check_that(cubin_safe_admitted_read(s_lessons, sizeof(s_lessons) - 1u), "admitted: the lessons read");
+    check_that(cubin_safe_admitted_read(s_lessons, EMBED_SIZEOF(s_lessons) - 1u), "admitted: the lessons read");
     check_that(cubin_safe_admitted(0x0000000200000002ULL, 0x0000000000000002ULL), "admitted: the first is admitted");
     check_that(cubin_safe_admitted(0x0000000300000003ULL, 0x0000000000000003ULL), "admitted: the second is admitted");
     check_that(!cubin_safe_admitted(0x0000000100000001ULL, 0x0000000000000001ULL),
                "admitted: a lesson that refused admits nothing");
     static const char s_lessons_after[] = "lesson admitted * 0000000400000004 0000000000000004\n";
-    check_that(cubin_safe_admitted_read(s_lessons_after, sizeof(s_lessons_after) - 1u),
+    check_that(cubin_safe_admitted_read(s_lessons_after, EMBED_SIZEOF(s_lessons_after) - 1u),
                "admitted: a second read reads");
     check_that(!cubin_safe_admitted(0x0000000200000002ULL, 0x0000000000000002ULL),
                "admitted: a second read replaces the first");
@@ -173,7 +173,7 @@ int program_main(int argc, char **argv)
     static const char s_reaches[] = "lesson admitted * 0000000500000005 0000000000000005\n"
                                     "lesson reach * 0000000000000005 0000000000000006\n"
                                     "lesson reach * 0000000000000002 0000000000000004\n";
-    check_that(cubin_safe_admitted_read(s_reaches, sizeof(s_reaches) - 1u), "reach: the lessons read");
+    check_that(cubin_safe_admitted_read(s_reaches, EMBED_SIZEOF(s_reaches) - 1u), "reach: the lessons read");
     check_that(cubin_safe_reach_admitted(6u, 5u), "reach: the highest register named under its count is admitted");
     check_that(cubin_safe_reach_admitted(6u, 0u), "reach: a register below the highest is admitted");
     check_that(!cubin_safe_reach_admitted(6u, 6u), "reach: a register past the highest named is not admitted");
@@ -185,7 +185,8 @@ int program_main(int argc, char **argv)
     check_that(cubin_safe_admitted(0x0000000500000005ULL, 0x0000000000000005ULL),
                "reach: the admitted encodings read beside the reaches");
     static const char s_no_reach[] = "lesson admitted * 0000000500000005 0000000000000005\n";
-    check_that(cubin_safe_admitted_read(s_no_reach, sizeof(s_no_reach) - 1u) && !cubin_safe_reach_admitted(6u, 5u),
+    check_that(cubin_safe_admitted_read(s_no_reach, EMBED_SIZEOF(s_no_reach) - 1u) &&
+                   !cubin_safe_reach_admitted(6u, 5u),
                "reach: a second read with no reach admits none");
     check_timed();
     {

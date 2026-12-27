@@ -237,8 +237,8 @@ static void lists_pin_draw(const SkeletonviewCtx *args)
     const RasterMask *const mask = (EMBED_CALL(window_icons.ready, IconsCfg))
                                        ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "pin", .size = side,
                                                     .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-                                       : NULL;
-    if (mask != NULL)
+                                       : EMBED_NULL;
+    if (mask != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask,
                    .x = args->rect.x + ((args->rect.width - (int)side) / 2),

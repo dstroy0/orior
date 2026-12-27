@@ -14,13 +14,13 @@
 #include "ui/cli/src/code/line_history.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// the key of the view on display, NULL for none, and whether its path reads
+// the key of the view on display, EMBED_NULL for none, and whether its path reads
 static const char *s_key;
 static int s_path_reads;
 
 static int displayed_given(void)
 {
-    return (s_key != NULL) ? 0 : -1;
+    return (s_key != EMBED_NULL) ? 0 : -1;
 }
 
 static int key_given(const ViewAtCfg *args)
@@ -69,7 +69,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = sizeof(s_notice)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = EMBED_SIZEOF(s_notice)});
 }
 
 // the guard of the pool, read before the guard of the case takes its name
@@ -85,7 +85,7 @@ static int s_refused;
 
 static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
-    return s_refused ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
+    return s_refused ? EMBED_NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
 static const CliGitTextNs s_test_git_text = {.text_release = release_given};
@@ -116,7 +116,7 @@ void setUp(void)
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_refused;
     s_refused = 0;
-    s_key = NULL;
+    s_key = EMBED_NULL;
     s_path_reads = 1;
     s_git_reads = 1;
     s_git_why = "";
@@ -167,7 +167,7 @@ void test_the_history_follows_the_view_on_display_and_git_reads_each_once(void)
     TEST_ASSERT_TRUE(cli_line_history_step());
     TEST_ASSERT_EQUAL_UINT(2u, s_reads);
     // the view closes, and the same one comes back with its history
-    s_key = NULL;
+    s_key = EMBED_NULL;
     TEST_ASSERT_TRUE(cli_line_history_step());
     TEST_ASSERT_NULL(cli_line_history());
     s_key = "view-1";

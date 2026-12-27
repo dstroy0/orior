@@ -179,16 +179,16 @@ static int view_holds(const char *line)
 {
     char text[1024] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = EMBED_SIZEOF(text)});
     return cellul.has(&(CatenaFinitaCfg){
-        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+        .src = text, .cap = EMBED_SIZEOF(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // one undo of the view, and the step after it. 1 where the text is the game of the check again
 static int undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    VerbaLinea err_msg = mmgr_line_over(why, EMBED_SIZEOF(why));
     const int taken = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg);
     stepped();
     return taken && view_holds(s_game);
@@ -497,8 +497,8 @@ static void room_checked(void)
     for (embed_word bytes = (embed_word)64u << 20u; (bytes >= 4096u) && (taken < ROOM_CELLS);)
     {
         s_cells[taken] = g_platform_guard->persistent_buf_alloc(bytes, g_checks_owner);
-        bytes = (s_cells[taken] == NULL) ? (bytes / 2u) : bytes;
-        taken += (s_cells[taken] == NULL) ? 0u : 1u;
+        bytes = (s_cells[taken] == EMBED_NULL) ? (bytes / 2u) : bytes;
+        taken += (s_cells[taken] == EMBED_NULL) ? 0u : 1u;
     }
     const R2dGameEditorCfg view = {.key = s_check.key, .path = s_check.path};
     (void)r2d_game_editor.opened(&view);
@@ -524,7 +524,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

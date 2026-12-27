@@ -82,7 +82,7 @@ static void wave_format_read(AudioWave *wave, const unsigned char *body, unsigne
 // read does not take its format. It is AUDIO_NOT_WAVE where the text is not RIFF of the form WAVE with both chunks
 static unsigned int wave_walked(const unsigned char *text, unsigned int length, AudioWave *wave)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = wave, .val = 0, .bytes = sizeof(*wave));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = wave, .val = 0, .bytes = EMBED_SIZEOF(*wave));
     if ((length < WAVE_HEAD) || !wave_is(text, "RIFF") || !wave_is(text + 8, "WAVE"))
     {
         return AUDIO_NOT_WAVE;

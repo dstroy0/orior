@@ -23,7 +23,7 @@ void kqr_free(KqrRecord *record)
     krep_free(&record->file);
     platform_cell_released(record->order, platform_place_g_program_owner);
     platform_array_ended(&record->sample);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = EMBED_SIZEOF(*record), .val = 0);
 }
 
 // the words of the record that a read of the record last took, KQR_RECORD_WORDS of them at max
@@ -148,7 +148,7 @@ int kqr_query_read(const KqrRecord *record, unsigned int at, KqrQuery *out)
     KrepWalk walk;
     krep_walk_begun(&record->file, 0u, &walk);
     for (unsigned int place = 0u;
-         record->open && (place < record->first_pair) && krep_walk_read(&record->file, &walk, &entry, NULL, 0u);
+         record->open && (place < record->first_pair) && krep_walk_read(&record->file, &walk, &entry, EMBED_NULL, 0u);
          place += 1u)
     {
         if (entry.code != KQR_QUERY_RECORD)
@@ -192,12 +192,12 @@ int kqr_path_read(const KqrRecord *record, unsigned int at, KqrPath *out)
         }
         if (seen == at)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
-            kqr_text_copied(record, pair->word[0], out->first, sizeof(out->first));
-            kqr_text_copied(record, pair->word[1], out->second, sizeof(out->second));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
+            kqr_text_copied(record, pair->word[0], out->first, EMBED_SIZEOF(out->first));
+            kqr_text_copied(record, pair->word[1], out->second, EMBED_SIZEOF(out->second));
             out->read = (pair->word[2] != 0ULL);
             out->reads = pair->word[3];
-            kqr_text_copied(record, pair->word[4], out->verdict, sizeof(out->verdict));
+            kqr_text_copied(record, pair->word[4], out->verdict, EMBED_SIZEOF(out->verdict));
             return 1;
         }
         seen += 1u;
@@ -270,7 +270,7 @@ static void text_hex(unsigned long long value, unsigned int digits_least)
 {
     // Explicit cast narrows a count of digits, 16 at max for a value of 64 bits, to the byte that min holds
     s_text_at = verba_numerus.hex(&(VerbaNumerusCfg){
-        .out = s_text_out, .cap = s_text_cap, .at = s_text_at, .val = value, .min = (uint8_t)digits_least});
+        .out = s_text_out, .cap = s_text_cap, .at = s_text_at, .val = value, .min = (embed_u8)digits_least});
 }
 
 // the text of the number `number` of `record` written after what the text contains, 256 bytes at a time. The call
@@ -279,14 +279,16 @@ static void text_numbered(const KqrRecord *record, unsigned long long number)
 {
     char piece[256];
     unsigned long long offset = 0ULL;
-    unsigned long long length = krep_text_copied(&record->file, number, 0ULL, piece, sizeof(piece));
+    unsigned long long length = krep_text_copied(&record->file, number, 0ULL, piece, EMBED_SIZEOF(piece));
     while ((length != KREP_TEXT_NONE) && (offset < length))
     {
-        const unsigned long long count = ((length - offset) < sizeof(piece)) ? (length - offset) : sizeof(piece);
+        const unsigned long long count =
+            ((length - offset) < EMBED_SIZEOF(piece)) ? (length - offset) : EMBED_SIZEOF(piece);
         // a piece is at max 256 bytes, which an embed_word counts
         text_counted(piece, (embed_word)count);
         offset += count;
-        length = (offset < length) ? krep_text_copied(&record->file, number, offset, piece, sizeof(piece)) : length;
+        length =
+            (offset < length) ? krep_text_copied(&record->file, number, offset, piece, EMBED_SIZEOF(piece)) : length;
     }
 }
 
@@ -359,7 +361,7 @@ embed_word kqr_text_sliced(const KqrRecord *record, char *out, embed_word cap, e
             break;
         case KQR_QUERY_RECORD:
             kqr_query_of(record, entry, &s_query);
-            kqr_identity_text(&s_query.identity, identity, sizeof(identity));
+            kqr_identity_text(&s_query.identity, identity, EMBED_SIZEOF(identity));
             text_put("query ");
             text_put(identity);
             text_character(' ');
@@ -380,7 +382,7 @@ embed_word kqr_text_sliced(const KqrRecord *record, char *out, embed_word cap, e
             break;
         case KQR_SAMPLE_RECORD:
             kqr_sample_of(record, entry, &s_sample);
-            kqr_identity_text(&s_sample.identity, identity, sizeof(identity));
+            kqr_identity_text(&s_sample.identity, identity, EMBED_SIZEOF(identity));
             text_put("sample ");
             text_put(identity);
             text_character(' ');
@@ -405,10 +407,10 @@ embed_word kqr_text_sliced(const KqrRecord *record, char *out, embed_word cap, e
             text_character('\n');
             break;
         case KQR_PAIR_RECORD:
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_path, .bytes = sizeof(s_path), .val = 0);
-            kqr_text_copied(record, entry->word[0], s_path.first, sizeof(s_path.first));
-            kqr_text_copied(record, entry->word[1], s_path.second, sizeof(s_path.second));
-            kqr_text_copied(record, entry->word[4], s_path.verdict, sizeof(s_path.verdict));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_path, .bytes = EMBED_SIZEOF(s_path), .val = 0);
+            kqr_text_copied(record, entry->word[0], s_path.first, EMBED_SIZEOF(s_path.first));
+            kqr_text_copied(record, entry->word[1], s_path.second, EMBED_SIZEOF(s_path.second));
+            kqr_text_copied(record, entry->word[4], s_path.verdict, EMBED_SIZEOF(s_path.verdict));
             if (entry->word[2] != 0ULL)
             {
                 text_put("pair ");
@@ -440,8 +442,8 @@ embed_word kqr_text_sliced(const KqrRecord *record, char *out, embed_word cap, e
             }
             {
                 char code[WHO_CODE_CHARACTERS + 1u];
-                who_code(who_of_words(entry->word), code, sizeof(code));
-                if (named && who_named(who_of_words(entry->word), who_name, sizeof(who_name)))
+                who_code(who_of_words(entry->word), code, EMBED_SIZEOF(code));
+                if (named && who_named(who_of_words(entry->word), who_name, EMBED_SIZEOF(who_name)))
                 {
                     text_put("who ");
                     text_put(code);

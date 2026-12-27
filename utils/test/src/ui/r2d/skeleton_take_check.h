@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_take_check.h: a take with each key of an animation, and the body that a write of its keys gives. A text fills
-// the take with no view. The checks of the changes of a take compare that body
+// skeleton_take_check.h: a take with each key of an animation, and the body that a write of its keys gives. A text
+// fills the take with no view. The checks of the changes of a take compare that body
 #ifndef SKELETON_TAKE_CHECK_H
 #define SKELETON_TAKE_CHECK_H
 #include "../../../../../includes/reddo/reddo2d/dopesheet.h"
@@ -42,7 +42,7 @@ static int take_filled(R2dSkeletonTake *take, const Reddo2dSkeleton *skeleton, c
         // a search gives 1 or 0
         entry->selected =
             (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = lines, .count = count,
-                                     .bytes = sizeof(unsigned int), .name = entry->statement);
+                                     .bytes = EMBED_SIZEOF(unsigned int), .name = entry->statement);
         take->least = ((entry->selected != 0u) && (entry->time < take->least)) ? entry->time : take->least;
     }
     return 1;
@@ -52,7 +52,7 @@ static int take_filled(R2dSkeletonTake *take, const Reddo2dSkeleton *skeleton, c
 // gets its line in the text
 static int take_written(R2dSkeletonTake *take, double shift)
 {
-    VerbaLinea out = mmgr_line_over(s_take_written, sizeof(s_take_written));
+    VerbaLinea out = mmgr_line_over(s_take_written, EMBED_SIZEOF(s_take_written));
     unsigned int lines = 0u;
     const int written =
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &s_take_body, .text = take->text,

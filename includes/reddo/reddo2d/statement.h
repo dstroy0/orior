@@ -174,11 +174,12 @@ void statement_float_put(VerbaLinea *out, double value);
 
 // The table of keys `table_` and the count of its rows. A table of more than STATEMENT_KEYS_MOST rows does not compile
 #define STATEMENT_KEYS(table_)                                                                                         \
-    (table_), (unsigned int)((sizeof(table_) / sizeof((table_)[0])) +                                                  \
-                             (0u * sizeof(struct {                                                                     \
-                                  _Static_assert((sizeof(table_) / sizeof((table_)[0])) <= STATEMENT_KEYS_MOST,        \
-                                                 "a table of keys holds STATEMENT_KEYS_MOST rows at most");            \
-                                  unsigned int rows;                                                                   \
-                              })))
+    (table_),                                                                                                          \
+        (unsigned int)((EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0])) +                                            \
+                       (0u * EMBED_SIZEOF(struct {                                                                     \
+                            _Static_assert((EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0])) <= STATEMENT_KEYS_MOST,  \
+                                           "a table of keys holds STATEMENT_KEYS_MOST rows at most");                  \
+                            unsigned int rows;                                                                         \
+                        })))
 
 #endif

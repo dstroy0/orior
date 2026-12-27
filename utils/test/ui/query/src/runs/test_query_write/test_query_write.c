@@ -14,11 +14,11 @@
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/compute/learn/tables_internal.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void write_set_up(void);
@@ -64,12 +64,12 @@ static void query_table_written(void)
 static int query_words_read(const char *const *words, unsigned int count)
 {
     QueryContext context;
-    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = sizeof(context)});
+    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = EMBED_SIZEOF(context)});
     context.root = s_query_root;
-    const char *names[3] = {NULL, NULL, NULL};
+    const char *names[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     unsigned int named = 0u;
     int dry = 0;
-    VerbaLinea out_line = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out_line = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     const int read = EMBED_CALL(query_loops_err_msg_context_words.query_words, QueryLoopsErrMsgContextWordsCfg,
                                 .context_read = &context, .words = words, .count = count, .names_characters = names,
                                 .named_u32s = &named, .dry_pointer = &dry, .err_msg = &out_line);
@@ -181,7 +181,7 @@ void test_a_languages_files_not_there_are_reported(void)
 void test_the_bridges_writer_is_over_the_rulesets_named_or_all(void)
 {
     static const char *const s_bridge[3] = {"bridge", "cu.krs", "c.krs"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_BRIDGE,
                           EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_bridge,
                                      .count = 1u, .err_msg = &err_msg));
@@ -194,7 +194,7 @@ void test_the_rulesets_and_the_machine_files_writers_are_read(void)
 {
     static const char *const s_krs[2] = {"krs", "more"};
     static const char *const s_gsm[1] = {"gsm"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_KRS, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg,
                                                       .words = s_krs, .count = 1u, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_GSM, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg,
@@ -205,13 +205,13 @@ void test_no_other_writer_is_read(void)
 {
     static const char *const s_krs[2] = {"krs", "more"};
     static const char *const s_kdm[1] = {"kdm"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg,
                                             .words = s_krs, .count = 2u, .err_msg = &err_msg));
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg,
                                             .words = s_kdm, .count = 1u, .err_msg = &err_msg));
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg,
-                                            .words = NULL, .count = 0u, .err_msg = &err_msg));
+                                            .words = EMBED_NULL, .count = 0u, .err_msg = &err_msg));
 }
 
 void test_flags_that_are_unknown_have_no_word_or_lead_with_another_are_read_so(void)
@@ -278,7 +278,7 @@ static char s_calls[8192];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -287,13 +287,14 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the code that a writer ends with, and the code of the part's pairs. Last,
-// the count of the files that the last run read
+// The step that fails, EMBED_NULL for none. Then the code that a writer ends with, and the code of the part's pairs.
+// Last, the count of the files that the last run read
 static const char *s_refused;
 static long long s_code;
 static int s_pairs_code;
@@ -303,8 +304,9 @@ static unsigned int s_read_count;
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -317,7 +319,7 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->binary, .src = args->name, .cap = QUERY_PATH_MAX_LEN});
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "tool:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -345,7 +347,7 @@ static int read_given(const QueryCountErrMsgCtx *args)
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
     const int fails = refused(args->name, args->err_msg);
-    for (unsigned int at = 1u; args->words[at] != NULL; at += 1u)
+    for (unsigned int at = 1u; args->words[at] != EMBED_NULL; at += 1u)
     {
         called(args->words[at]);
     }
@@ -385,7 +387,7 @@ static const QueryLoopsContextErrMsgPartNs s_test_pairs = {.pairs_pair = pairs_g
 static char s_tree[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -396,12 +398,12 @@ static const char *why_read(void)
 static void write_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_code = 0LL;
     s_pairs_code = 0;
     s_read_count = 0u;
     cli_unity_folder("query_write", s_tree);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_tree;
     s_err.at = 0ULL;
     s_why[0] = '\0';
@@ -503,7 +505,7 @@ static int queried(const char *text)
 {
     static char s_text[256];
     static const char *s_words[16];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = sizeof(s_text)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = EMBED_SIZEOF(s_text)});
     unsigned int count = 0u;
     for (char *at = s_text; (at[0] != '\0') && (count < 16u);)
     {

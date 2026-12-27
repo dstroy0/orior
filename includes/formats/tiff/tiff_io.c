@@ -7,16 +7,16 @@
 
 int tiff_fail(TiffFile *file, const char *reason)
 {
-    file->reason = (file->reason == NULL) ? reason : file->reason;
-    return file->reason == NULL;
+    file->reason = (file->reason == EMBED_NULL) ? reason : file->reason;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_fail_number(TiffFile *file, const char *before, unsigned long long number, const char *after)
 {
-    if (file->reason == NULL)
+    if (file->reason == EMBED_NULL)
     {
         {
-            VerbaLinea buffer_line = mmgr_line_over(file->detail, sizeof(file->detail));
+            VerbaLinea buffer_line = mmgr_line_over(file->detail, EMBED_SIZEOF(file->detail));
             mmgr_line_put(&buffer_line, before);
             mmgr_line_put(&buffer_line, " ");
             mmgr_line_decimal(&buffer_line, number, 1u);
@@ -26,15 +26,15 @@ int tiff_fail_number(TiffFile *file, const char *before, unsigned long long numb
         }
         file->reason = file->detail;
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_fail_named(TiffFile *file, const char *before, const char *name)
 {
-    if (file->reason == NULL)
+    if (file->reason == EMBED_NULL)
     {
         {
-            VerbaLinea buffer_line = mmgr_line_over(file->detail, sizeof(file->detail));
+            VerbaLinea buffer_line = mmgr_line_over(file->detail, EMBED_SIZEOF(file->detail));
             mmgr_line_put(&buffer_line, before);
             mmgr_line_put(&buffer_line, " ");
             mmgr_line_put(&buffer_line, name);
@@ -42,7 +42,7 @@ int tiff_fail_named(TiffFile *file, const char *before, const char *name)
         }
         file->reason = file->detail;
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_multiply(TiffFile *file, unsigned long long left, unsigned long long right, unsigned long long *product)
@@ -52,14 +52,14 @@ int tiff_multiply(TiffFile *file, unsigned long long left, unsigned long long ri
         return tiff_fail(file, "a size that does not fit in 64 bits");
     }
     *product = left * right;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_reserve(TiffFile *file, unsigned char **buffer, unsigned long long *capacity, unsigned long long needed)
 {
-    if ((file->reason != NULL) || ((*buffer != NULL) && (needed <= *capacity)))
+    if ((file->reason != EMBED_NULL) || ((*buffer != EMBED_NULL) && (needed <= *capacity)))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long requested = (needed == 0ULL) ? 1ULL : needed;
     if ((unsigned long long)(embed_word)requested != requested)
@@ -70,8 +70,8 @@ int tiff_reserve(TiffFile *file, unsigned char **buffer, unsigned long long *cap
     // the file keeps the buffer until its read ends, within one call: a cell of the temporary tier
     *buffer = (unsigned char *)platform_cell_taken((embed_word)requested, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
-    *capacity = (*buffer != NULL) ? requested : 0ULL;
-    return (*buffer != NULL) ? (file->reason == NULL) : tiff_fail(file, "out of memory");
+    *capacity = (*buffer != EMBED_NULL) ? requested : 0ULL;
+    return (*buffer != EMBED_NULL) ? (file->reason == EMBED_NULL) : tiff_fail(file, "out of memory");
 }
 
 // The bytes from `offset` read from the kept bytes, a run between two holes at a time. The tags of a file never lie
@@ -90,7 +90,7 @@ static int tiff_fetch_kept(TiffFile *file, unsigned long long offset, unsigned l
     }
     unsigned long long at = offset;
     unsigned long long put = 0ULL;
-    while ((file->reason == NULL) && (put < bytes))
+    while ((file->reason == EMBED_NULL) && (put < bytes))
     {
         if ((hole < file->hole_count) && (file->holes[hole].offset <= at))
         {
@@ -103,25 +103,25 @@ static int tiff_fetch_kept(TiffFile *file, unsigned long long offset, unsigned l
         put += run;
         at += run;
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_fetch(TiffFile *file, unsigned long long offset, unsigned long long bytes, unsigned char *out)
 {
-    if ((file->reason != NULL) || (bytes == 0ULL))
+    if ((file->reason != EMBED_NULL) || (bytes == 0ULL))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((offset > file->file_bytes) || (bytes > (file->file_bytes - offset)))
     {
         return tiff_fail(file, "the file ends before data it points to");
     }
-    if (file->image != NULL)
+    if (file->image != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file->image + offset, .bytes = (embed_word)bytes);
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
-    if (file->kept != NULL)
+    if (file->kept != EMBED_NULL)
     {
         return tiff_fetch_kept(file, offset, bytes, out);
     }
@@ -131,7 +131,7 @@ int tiff_fetch(TiffFile *file, unsigned long long offset, unsigned long long byt
     {
         return tiff_fail(file, "the reader could not read the file");
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 unsigned long long tiff_unpack(const TiffFile *file, const unsigned char *raw, unsigned int width)
@@ -152,7 +152,7 @@ static int tiff_rules(TiffFile *file, unsigned long long ifd)
     TiffEntry version;
     if (!tiff_ifd_tag(file, ifd, TIFF_TAG_DNG_VERSION, &version) || !version.present)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     unsigned char bytes[4u] = {0u};
     if ((version.type != 1u) || (version.count != 4ULL))
@@ -161,7 +161,7 @@ static int tiff_rules(TiffFile *file, unsigned long long ifd)
     }
     tiff_entry_bytes(file, &version, 4ULL, bytes);
     file->rules.category_16_bits = ((bytes[0u] == 1u) && (bytes[1u] == 0u)) ? 16u : 0u;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 static int tiff_header(TiffFile *file)
@@ -169,7 +169,7 @@ static int tiff_header(TiffFile *file)
     unsigned char header[16u] = {0u};
     if (!tiff_fetch(file, 0ULL, 8ULL, header))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned int little = (header[0u] == 'I') && (header[1u] == 'I');
     const unsigned int big = (header[0u] == 'M') && (header[1u] == 'M');
@@ -188,7 +188,7 @@ static int tiff_header(TiffFile *file)
         file->bigtiff = 1u;
         if (!tiff_fetch(file, 0ULL, 16ULL, header))
         {
-            return file->reason == NULL;
+            return file->reason == EMBED_NULL;
         }
         if ((tiff_unpack(file, &header[4u], 2u) != 8ULL) || (tiff_unpack(file, &header[6u], 2u) != 0ULL))
         {
@@ -202,15 +202,15 @@ static int tiff_header(TiffFile *file)
     }
     tiff_rules(file, file->first_ifd);
     tiff_ifd_full(file, &file->first_ifd);
-    return (file->first_ifd == 0ULL) ? tiff_fail(file, "the file has no pages") : (file->reason == NULL);
+    return (file->first_ifd == 0ULL) ? tiff_fail(file, "the file has no pages") : (file->reason == EMBED_NULL);
 }
 
 int tiff_open(TiffFile *file, const char *path, const char *member, const EngineIngestTools *tools)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
     file->path = path;
     file->tools = tools;
-    if (member != NULL)
+    if (member != EMBED_NULL)
     {
         return tiff_fail(file, "a TIFF contains one array, so member must be NULL");
     }
@@ -225,7 +225,7 @@ int tiff_open(TiffFile *file, const char *path, const char *member, const Engine
 
 int tiff_open_image(TiffFile *file, unsigned char *image, unsigned long long bytes)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
     file->image = image;
     file->file_bytes = bytes;
     if (bytes < 8ULL)
@@ -238,7 +238,7 @@ int tiff_open_image(TiffFile *file, unsigned char *image, unsigned long long byt
 int tiff_open_kept(TiffFile *file, const unsigned char *kept, const TiffHole *holes, unsigned long long count,
                    unsigned long long held, unsigned long long whole)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
     file->kept = kept;
     file->holes = holes;
     file->hole_count = count;
@@ -263,19 +263,19 @@ unsigned int tiff_type_bytes(unsigned int type)
 int tiff_entry_bytes(TiffFile *file, const TiffEntry *entry, unsigned long long total, unsigned char *out)
 {
     const unsigned int inline_bytes = file->bigtiff ? 8u : 4u;
-    if ((file->reason == NULL) && (total <= inline_bytes))
+    if ((file->reason == EMBED_NULL) && (total <= inline_bytes))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = entry->value, .bytes = (embed_word)total);
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     return tiff_fetch(file, tiff_unpack(file, entry->value, inline_bytes), total, out);
 }
 
 int tiff_entry_integers(TiffFile *file, const TiffEntry *entry, unsigned long long *values, unsigned long long count)
 {
-    if (file->reason != NULL)
+    if (file->reason != EMBED_NULL)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned int type = entry->type;
     const unsigned int width = (type == 1u)                       ? 1u
@@ -298,20 +298,20 @@ int tiff_entry_integers(TiffFile *file, const TiffEntry *entry, unsigned long lo
     unsigned char *const raw = (unsigned char *)values;
     if (!tiff_entry_bytes(file, entry, count * width, raw))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     for (unsigned long long position = count; position > 0ULL; position -= 1ULL)
     {
         const unsigned long long element = position - 1ULL;
         values[element] = tiff_unpack(file, &raw[element * width], width);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_entry_scalar(TiffFile *file, const TiffEntry *entry, unsigned long long fallback, unsigned long long *value)
 {
     *value = fallback;
-    return entry->present ? tiff_entry_integers(file, entry, value, 1ULL) : (file->reason == NULL);
+    return entry->present ? tiff_entry_integers(file, entry, value, 1ULL) : (file->reason == EMBED_NULL);
 }
 
 // The offset of the IFD after `ifd`, whatever it holds
@@ -324,7 +324,7 @@ static int tiff_ifd_link(TiffFile *file, unsigned long long ifd, unsigned long l
     *next = 0ULL;
     if (!tiff_fetch(file, ifd, count_bytes, raw))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long entries = tiff_unpack(file, raw, count_bytes);
     if ((entries == 0ULL) || (entries > TIFF_ENTRIES_MAX))
@@ -333,10 +333,10 @@ static int tiff_ifd_link(TiffFile *file, unsigned long long ifd, unsigned long l
     }
     if (!tiff_fetch(file, ifd + count_bytes + (entries * entry_bytes), value_bytes, raw))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     *next = tiff_unpack(file, raw, value_bytes);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // The entries of the tags `tags` in the IFD at `ifd`, each not present where the IFD lacks it. TIFF 6.0 (Section 2)
@@ -349,10 +349,10 @@ static int tiff_ifd_find(TiffFile *file, unsigned long long ifd, const unsigned 
     const unsigned int value_bytes = file->bigtiff ? 8u : 4u;
     const unsigned long long entry_bytes = 4ULL + (2ULL * value_bytes);
     unsigned char head[8u] = {0u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = found, .bytes = count * sizeof(*found), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = found, .bytes = count * EMBED_SIZEOF(*found), .val = 0);
     if (!tiff_fetch(file, ifd, count_bytes, head))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     const unsigned long long entries = tiff_unpack(file, head, count_bytes);
     if ((entries == 0ULL) || (entries > TIFF_ENTRIES_MAX))
@@ -361,7 +361,7 @@ static int tiff_ifd_find(TiffFile *file, unsigned long long ifd, const unsigned 
     }
     unsigned char *const table = (unsigned char *)platform_cell_taken(
         (embed_word)(entries * entry_bytes), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (table == NULL)
+    if (table == EMBED_NULL)
     {
         return tiff_fail(file, "out of memory");
     }
@@ -385,7 +385,7 @@ static int tiff_ifd_find(TiffFile *file, unsigned long long ifd, const unsigned 
         }
     }
     platform_cell_released(table, platform_place_g_program_owner);
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_ifd_tag(TiffFile *file, unsigned long long ifd, unsigned long long tag, TiffEntry *entry)
@@ -407,10 +407,10 @@ static int tiff_ifd_reduced(TiffFile *file, unsigned long long ifd, unsigned int
     if (!tiff_ifd_find(file, ifd, tags, 3u, found) || !tiff_entry_scalar(file, &found[0u], 0ULL, &new_kind) ||
         !tiff_entry_scalar(file, &found[1u], 0ULL, &old_kind))
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     *reduced = (((new_kind & 5ULL) != 0ULL) || (old_kind == 2ULL) || !found[2u].present) ? 1u : 0u;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 // The first SubIFD (tag 330) of the IFD at `ifd` whose NewSubfileType is 0, or 0. A DNG file keeps a preview as its
@@ -424,7 +424,7 @@ static int tiff_ifd_sub_full(TiffFile *file, unsigned long long ifd, unsigned lo
     *sub = 0ULL;
     if (!tiff_ifd_tag(file, ifd, TIFF_TAG_SUB_IFDS, &entry) || !entry.present)
     {
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     if ((entry.count == 0ULL) || (entry.count > TIFF_SUB_IFDS_MAX))
     {
@@ -432,7 +432,7 @@ static int tiff_ifd_sub_full(TiffFile *file, unsigned long long ifd, unsigned lo
     }
     unsigned long long offsets[TIFF_SUB_IFDS_MAX];
     tiff_entry_integers(file, &entry, offsets, entry.count);
-    for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < entry.count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (file->reason == EMBED_NULL) && (at < entry.count); at += 1ULL)
     {
         unsigned long long kind = 1ULL;
         if (tiff_ifd_tag(file, offsets[at], 254ULL, &kind_entry) && tiff_entry_scalar(file, &kind_entry, 0ULL, &kind) &&
@@ -442,13 +442,13 @@ static int tiff_ifd_sub_full(TiffFile *file, unsigned long long ifd, unsigned lo
             break;
         }
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_ifd_full(TiffFile *file, unsigned long long *ifd)
 {
     // a chain of reduced IFDs as long as an IFD's tag count bound is broken, or it loops
-    for (unsigned long long skipped = 0ULL; (file->reason == NULL) && (*ifd != 0ULL); skipped += 1ULL)
+    for (unsigned long long skipped = 0ULL; (file->reason == EMBED_NULL) && (*ifd != 0ULL); skipped += 1ULL)
     {
         unsigned int reduced = 0u;
         unsigned long long sub = 0ULL;
@@ -458,16 +458,16 @@ int tiff_ifd_full(TiffFile *file, unsigned long long *ifd)
         }
         if (!tiff_ifd_reduced(file, *ifd, &reduced) || (reduced == 0u) || !tiff_ifd_sub_full(file, *ifd, &sub))
         {
-            return file->reason == NULL;
+            return file->reason == EMBED_NULL;
         }
         if (sub != 0ULL)
         {
             *ifd = sub;
-            return file->reason == NULL;
+            return file->reason == EMBED_NULL;
         }
         tiff_ifd_link(file, *ifd, ifd);
     }
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }
 
 int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *next)
@@ -485,10 +485,10 @@ int tiff_ifd_overview(TiffFile *file, unsigned long long ifd, unsigned long long
         !tiff_entry_scalar(file, &found[0u], 0ULL, &new_kind) || !tiff_entry_scalar(file, &found[1u], 0ULL, &old_kind))
     {
         *next = 0ULL;
-        return file->reason == NULL;
+        return file->reason == EMBED_NULL;
     }
     // a mask (bit 2) is no overview, though it may also carry the reduced bit (TIFF 6.0, Section 8)
     const unsigned int reduced = ((new_kind & 1ULL) != 0ULL) || (old_kind == 2ULL);
     *next = (reduced && ((new_kind & 4ULL) == 0ULL) && found[2u].present) ? *next : 0ULL;
-    return file->reason == NULL;
+    return file->reason == EMBED_NULL;
 }

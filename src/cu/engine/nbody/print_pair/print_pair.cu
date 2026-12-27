@@ -22,7 +22,8 @@ static void print_pair_step(EngineRecordStep *step, EngineRecordOperation operat
 
 extern "C" long print_pair_program(EngineRecordStep program[PRINT_PAIR_STEPS], unsigned int outputs[PRINT_PAIR_OUTPUTS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = PRINT_PAIR_STEPS * sizeof(EngineRecordStep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = PRINT_PAIR_STEPS * EMBED_SIZEOF(EngineRecordStep),
+               .val = 0);
     for (unsigned int band = 0u; band < PRINT_PAIR_BANDS; band += 1u)
     {
         print_pair_step(&program[band], ENGINE_RECORD_FIELD_SIGNED, band, 0u, 0u);

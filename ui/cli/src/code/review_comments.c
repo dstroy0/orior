@@ -91,12 +91,13 @@ static void comments_saved(void)
 {
     // each change saves, and thus the count of changes moves here
     s_comments.changes += 1ULL;
-    char key[PATH_MAX_LEN + sizeof(COMMENTS_KEY)];
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(COMMENTS_KEY)];
     char folder[PATH_MAX_LEN];
     // a byte of a text becomes at most six in its JSON, and each comment's names and marks take fewer than 128
     const unsigned long long bytes = (6ULL * s_comments.used) + (128ULL * s_comments.count) + 8ULL;
     char *const json_text = g_platform_guard->temporary_buf_alloc(bytes, g_git_owner);
-    if ((json_text == NULL) || !EMBED_CALL(comments_key, CommentsCtx, .out = key, .capacity = sizeof(key)) ||
+    if ((json_text == EMBED_NULL) ||
+        !EMBED_CALL(comments_key, CommentsCtx, .out = key, .capacity = EMBED_SIZEOF(key)) ||
         !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         g_platform_guard->buf_release(json_text, g_git_owner);
@@ -123,7 +124,7 @@ static void comments_saved(void)
     }
     mmgr_line_ch(&json, ']');
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (mmgr_line_finish(&json) != 0ULL)
     {
         (void)state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = json_text, .err_msg = &err_msg});
@@ -146,10 +147,11 @@ EMBED_INLINE void comments_read(const CommentsCtx *args)
     const unsigned int count =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = args->src, .size = args->length) + 1u;
     CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CfgJsonToken), g_git_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(CfgJsonToken), g_git_owner);
     CfgJsonParse parse;
     // a saved text is far below what an embed_word counts
-    if ((tokens == NULL) || !cfg_json_parse_metadata(args->src, (embed_word)args->length, tokens, count, &parse) ||
+    if ((tokens == EMBED_NULL) ||
+        !cfg_json_parse_metadata(args->src, (embed_word)args->length, tokens, count, &parse) ||
         (tokens[0].type != CFG_JSON_ARRAY))
     {
         g_platform_guard->buf_release(tokens, g_git_owner);
@@ -157,7 +159,7 @@ EMBED_INLINE void comments_read(const CommentsCtx *args)
     }
     char *const value = g_platform_guard->temporary_buf_alloc(COMMENTS_FIELD, g_git_owner);
     unsigned int token = 1u;
-    for (unsigned int each = 0u; (value != NULL) && (each < tokens[0].count); each += 1u)
+    for (unsigned int each = 0u; (value != EMBED_NULL) && (each < tokens[0].count); each += 1u)
     {
         CommentRecord record = {.done = 0};
         const unsigned int line = cfg_json_member(args->src, tokens, token, "line");
@@ -165,7 +167,7 @@ EMBED_INLINE void comments_read(const CommentsCtx *args)
         unsigned long long number = 0ULL;
         int read = (s_comments.count < CLI_COMMENTS_MAX) && (tokens[token].type == CFG_JSON_OBJECT) &&
                    EMBED_CALL(comments_member, CommentsCtx, .json = args->src, .tokens = tokens, .token = token,
-                              .name = "id", .out = record.id, .capacity = sizeof(record.id)) &&
+                              .name = "id", .out = record.id, .capacity = EMBED_SIZEOF(record.id)) &&
                    (line != 0u) && cfg_json_unsigned(args->src, &tokens[line], &number) && (number <= 0xffffffffULL);
         // the number is within an unsigned int
         record.line = (unsigned int)number;
@@ -210,21 +212,23 @@ void cli_comments_begin(const CliCommentsCfg *args)
     s_comments.greatest = 0ULL;
     s_comments.drafting = 0;
     s_comments.changes += 1ULL;
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_comments.root, .src = (args->root != NULL) ? args->root : "", .cap = sizeof(s_comments.root)});
-    char key[PATH_MAX_LEN + sizeof(COMMENTS_KEY)];
-    if ((args->entries == NULL) || !EMBED_CALL(comments_key, CommentsCtx, .out = key, .capacity = sizeof(key)))
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_comments.root,
+                                         .src = (args->root != EMBED_NULL) ? args->root : "",
+                                         .cap = EMBED_SIZEOF(s_comments.root)});
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(COMMENTS_KEY)];
+    if ((args->entries == EMBED_NULL) ||
+        !EMBED_CALL(comments_key, CommentsCtx, .out = key, .capacity = EMBED_SIZEOF(key)))
     {
         return;
     }
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
     const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = key});
-    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_git_owner) : NULL;
-    const char *const saved = (text != NULL)
+    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_git_owner) : EMBED_NULL;
+    const char *const saved = (text != EMBED_NULL)
                                   ? state_entry_value(&(StateEntryCfg){
                                         .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
-                                  : NULL;
-    if (saved != NULL)
+                                  : EMBED_NULL;
+    if (saved != EMBED_NULL)
     {
         EMBED_CALL(comments_read, CommentsCtx, .src = saved,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}));
@@ -245,7 +249,7 @@ int cli_comments_at(const CliCommentsCfg *args)
         return 0;
     }
     const CommentRecord *const record = &s_comments.record[args->at];
-    memor.cpy(&(MemoriaCfg){.dst = args->comment_out->id, .src = record->id, .bytes = sizeof(record->id)});
+    memor.cpy(&(MemoriaCfg){.dst = args->comment_out->id, .src = record->id, .bytes = EMBED_SIZEOF(record->id)});
     args->comment_out->path = s_comments.text + record->path_at;
     args->comment_out->text = s_comments.text + record->text_at;
     args->comment_out->body = s_comments.text + record->body_at;
@@ -256,7 +260,7 @@ int cli_comments_at(const CliCommentsCfg *args)
 
 unsigned int cli_comments_find(const CliCommentsCfg *args)
 {
-    for (unsigned int at = 0u; (args->id != NULL) && (at < s_comments.count); at += 1u)
+    for (unsigned int at = 0u; (args->id != EMBED_NULL) && (at < s_comments.count); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = s_comments.record[at].id, .other = args->id, .cap = CLI_COMMENT_ID}))
         {
@@ -286,7 +290,7 @@ int cli_comments_add(const CliCommentsCfg *args)
         return 0;
     }
     s_comments.greatest += 1ULL;
-    VerbaLinea id = {record.id, sizeof(record.id), 0ULL};
+    VerbaLinea id = {record.id, EMBED_SIZEOF(record.id), 0ULL};
     mmgr_line_ch(&id, 'c');
     mmgr_line_decimal(&id, s_comments.greatest, 1u);
     (void)mmgr_line_finish(&id);
@@ -383,7 +387,7 @@ int cli_comments_anchored(const CliCommentsCfg *args)
     const CommentRecord *const record = &s_comments.record[args->at];
     char full[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long size = 0ULL;
     *args->line_out = record->line;
     const unsigned char *const bytes =
@@ -391,8 +395,8 @@ int cli_comments_anchored(const CliCommentsCfg *args)
                    .relative = s_comments.text + record->path_at, .joined = full, .err_msg = &err_msg)
             ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = &size,
                          .owner = g_git_owner)
-            : NULL;
-    if (bytes == NULL)
+            : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }
@@ -402,9 +406,9 @@ int cli_comments_anchored(const CliCommentsCfg *args)
         lines += (bytes[at] == '\n') ? 1u : 0u;
     }
     const char **const starts = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)lines * (sizeof(char *) + sizeof(unsigned long long)), g_git_owner);
+        (unsigned long long)lines * (EMBED_SIZEOF(char *) + EMBED_SIZEOF(unsigned long long)), g_git_owner);
     int anchored = 0;
-    if (starts != NULL)
+    if (starts != EMBED_NULL)
     {
         unsigned long long *const lengths = (unsigned long long *)(void *)(starts + lines);
         // the file's bytes are its text, and the last line stops at the text's end
@@ -432,9 +436,9 @@ int cli_comments_anchored(const CliCommentsCfg *args)
 
 void cli_comments_draft_begin(const CliCommentsCfg *args)
 {
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_comments.draft_path, .src = args->path, .cap = sizeof(s_comments.draft_path)});
-    VerbaLinea text = {s_comments.draft_text, sizeof(s_comments.draft_text), 0ULL};
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_comments.draft_path, .src = args->path, .cap = EMBED_SIZEOF(s_comments.draft_path)});
+    VerbaLinea text = {s_comments.draft_text, EMBED_SIZEOF(s_comments.draft_text), 0ULL};
     mmgr_line_put_n(&text, args->text, args->length);
     (void)mmgr_line_finish(&text);
     s_comments.draft_line = args->line;

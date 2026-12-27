@@ -36,7 +36,7 @@ void tearDown(void)
 // the input sent to the view: whether the view took it
 static int sent(const ViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = input, .err_msg = &err_msg);
 }
 

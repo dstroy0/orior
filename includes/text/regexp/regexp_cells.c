@@ -13,7 +13,7 @@ void *regexp_cell_taken(unsigned long long bytes)
 
 void regexp_cell_released(void *cell)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_text_owner);
     }

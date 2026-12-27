@@ -50,18 +50,18 @@ int command_line_clone_words(const CommandLineWordsCountCtx *args)
     char parent[PATH_MAX_LEN] = "";
     if (args->count > 1u)
     {
-        VerbaLinea supplied = {parent, sizeof(parent), 0ULL};
+        VerbaLinea supplied = {parent, EMBED_SIZEOF(parent), 0ULL};
         mmgr_line_put(&supplied, args->words[1]);
         (void)mmgr_line_finish(&supplied);
     }
     else
     {
         (void)EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = parent,
-                         .capacity_bytes = sizeof(parent));
+                         .capacity_bytes = EMBED_SIZEOF(parent));
     }
     char target[PATH_MAX_LEN];
     char err_buf[4096];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     if (!EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = url, .parent = parent,
                     .folder = target, .err_msg = &err_msg))
     {
@@ -71,7 +71,7 @@ int command_line_clone_words(const CommandLineWordsCountCtx *args)
     }
     CliCloneDisplayed displayed = {0ULL, 0,
                                    g_platform_guard->temporary_buf_alloc(CLI_CLONE_LINE, g_command_line_owner)};
-    if (displayed.line == NULL)
+    if (displayed.line == EMBED_NULL)
     {
         return NO_CODE;
     }

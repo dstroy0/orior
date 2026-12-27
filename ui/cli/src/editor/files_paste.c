@@ -101,7 +101,7 @@ void cli_paste_free(const CliFilesFolderCtx *args)
     const char *const dot = EMBED_CALL(
         text_byte.last, TextByteCfg, .text = args->name_read,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name_read, .cap = POOL_BYTES}), .byte = '.');
-    const int split = (dot != NULL) && (dot != args->name_read) &&
+    const int split = (dot != EMBED_NULL) && (dot != args->name_read) &&
                       (!cellul.eq(&(CatenaFinitaCfg){.src = args->name_read, .other = "..", .cap = POOL_BYTES}));
     // the dot lies in the name, at or past its start
     const unsigned long long stem = split ? (unsigned long long)(dot - args->name_read)
@@ -109,7 +109,7 @@ void cli_paste_free(const CliFilesFolderCtx *args)
     char numbered[PATH_MAX_LEN];
     for (unsigned int number = 2u; number < CLI_FREE_MAX; number += 1u)
     {
-        VerbaLinea line = {numbered, sizeof(numbered), 0ULL};
+        VerbaLinea line = {numbered, EMBED_SIZEOF(numbered), 0ULL};
         mmgr_line_put(&line, args->folder);
         mmgr_line_ch(&line, '/');
         mmgr_line_put_n(&line, args->name_read, stem);
@@ -201,8 +201,8 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
         const char *const name = args->pending->names + args->pending->name_start[index - 1u];
         char from[PATH_MAX_LEN];
         char to[PATH_MAX_LEN];
-        VerbaLinea from_line = {from, sizeof(from), 0ULL};
-        VerbaLinea to_line = {to, sizeof(to), 0ULL};
+        VerbaLinea from_line = {from, EMBED_SIZEOF(from), 0ULL};
+        VerbaLinea to_line = {to, EMBED_SIZEOF(to), 0ULL};
         mmgr_line_put(&from_line, args->source);
         mmgr_line_ch(&from_line, '/');
         mmgr_line_put(&from_line, name);
@@ -228,8 +228,8 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
 int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
 {
     // the walk's pending list lives for the one walk: a cell of the temporary tier
-    CliPending *const pending = g_platform_guard->temporary_buf_alloc(sizeof(*pending), g_editor_owner);
-    if (pending == NULL)
+    CliPending *const pending = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*pending), g_editor_owner);
+    if (pending == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("files-paste.not-enough-memory-paste"));
         return 0;
@@ -455,7 +455,7 @@ int files_write_part(const FilesRootPathCfg *args)
     }
     // the parts go to a file beside the target, begun afresh by the part at 0
     char part[PATH_MAX_LEN];
-    VerbaLinea line = {part, sizeof(part), 0ULL};
+    VerbaLinea line = {part, EMBED_SIZEOF(part), 0ULL};
     mmgr_line_put(&line, parent);
     mmgr_line_put(&line, "/.");
     mmgr_line_put(&line, name);

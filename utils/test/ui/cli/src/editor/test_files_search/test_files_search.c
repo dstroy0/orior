@@ -52,7 +52,7 @@ void tearDown(void)
 // the tree `s_root` written with `files` files named f00.txt, f01.txt and on, each of `lines` lines the needle is in
 static void needle_files_written(unsigned int files, unsigned int lines)
 {
-    VerbaLinea text = {s_needles, sizeof(s_needles), 0ULL};
+    VerbaLinea text = {s_needles, EMBED_SIZEOF(s_needles), 0ULL};
     for (unsigned int at = 0u; at < lines; at += 1u)
     {
         mmgr_line_put(&text, "a needle\n");
@@ -71,18 +71,18 @@ static void needle_files_written(unsigned int files, unsigned int lines)
 static unsigned int needle_lines_found(unsigned int *last)
 {
     const CliPatterns none = {0};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_found, sizeof(s_found), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_found, EMBED_SIZEOF(s_found), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_out_err_msg.search, FilesRootOutErrMsgCfg, .root = s_root,
                                 .query = "needle", .how = (CliSearching){0, 0, 0, 0}, .set = &none, .out = &out,
                                 .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
     unsigned int lines = 0u;
     unsigned int number = 0u;
-    for (const char *at = cellul.find(&(CatenaFinitaCfg){
-             .src = s_found, .cap = POOL_BYTES, .other = "\"path\":\"f", .other_cap = POOL_BYTES});
-         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                         .src = at + 1, .cap = POOL_BYTES, .other = "\"path\":\"f", .other_cap = POOL_BYTES}))
+    for (const char *at = cellul.find(
+             &(CatenaFinitaCfg){.src = s_found, .cap = POOL_BYTES, .other = "\"path\":\"f", .other_cap = POOL_BYTES});
+         at != EMBED_NULL; at = cellul.find(&(CatenaFinitaCfg){
+                               .src = at + 1, .cap = POOL_BYTES, .other = "\"path\":\"f", .other_cap = POOL_BYTES}))
     {
         const unsigned int read = ((unsigned int)(at[9] - '0') * 10u) + (unsigned int)(at[10] - '0');
         TEST_ASSERT_GREATER_OR_EQUAL_UINT(number, read);
@@ -97,9 +97,9 @@ void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each
 {
     char many[100u * 12u];
     const CliPatterns none = {0};
-    VerbaLinea lines = {many, sizeof(many), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea lines = {many, EMBED_SIZEOF(many), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_search", s_root);
     for (unsigned int at = 0u; at < 100u; at += 1u)
     {
@@ -115,26 +115,26 @@ void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each
     unsigned int hits = 0u;
     for (const char *at = cellul.find(
              &(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = "\"line\"", .other_cap = POOL_BYTES});
-         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                         .src = at + 1, .cap = POOL_BYTES, .other = "\"line\"", .other_cap = POOL_BYTES}))
+         at != EMBED_NULL; at = cellul.find(&(CatenaFinitaCfg){
+                               .src = at + 1, .cap = POOL_BYTES, .other = "\"line\"", .other_cap = POOL_BYTES}))
     {
         hits += 1u;
     }
     TEST_ASSERT_EQUAL_UINT(101u, hits);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_search_owner));
-    TEST_ASSERT_GREATER_THAN_UINT64(64ULL * sizeof(CliSearchHit), mmgr_owner_high_water(g_search_owner));
+    TEST_ASSERT_GREATER_THAN_UINT64(64ULL * EMBED_SIZEOF(CliSearchHit), mmgr_owner_high_water(g_search_owner));
 }
 
 void test_a_pattern_of_code_matches_each_file_in_its_language(void)
 {
     const CliPatterns none = {0};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_search_shape", s_root);
     static const char s_a[] = "int f(void)\n{\n    return g(1);\n}\n";
     static const char s_b[] = "int h(void)\n{\n    return g(2) +\n           g(3);\n}\n";
-    bytes_written(s_root, "a.c", s_a, sizeof(s_a) - 1ULL);
-    bytes_written(s_root, "b.c", s_b, sizeof(s_b) - 1ULL);
+    bytes_written(s_root, "a.c", s_a, EMBED_SIZEOF(s_a) - 1ULL);
+    bytes_written(s_root, "b.c", s_b, EMBED_SIZEOF(s_b) - 1ULL);
     tree_forgotten();
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_files_root_out_err_msg.search, FilesRootOutErrMsgCfg, .root = s_root,
                                         .query = "g($x$)", .how = (CliSearching){0, 0, 0, 1}, .set = &none, .out = &out,
@@ -144,8 +144,8 @@ void test_a_pattern_of_code_matches_each_file_in_its_language(void)
     unsigned int hits = 0u;
     for (const char *at = cellul.find(
              &(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = "\"line\"", .other_cap = POOL_BYTES});
-         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                         .src = at + 1, .cap = POOL_BYTES, .other = "\"line\"", .other_cap = POOL_BYTES}))
+         at != EMBED_NULL; at = cellul.find(&(CatenaFinitaCfg){
+                               .src = at + 1, .cap = POOL_BYTES, .other = "\"line\"", .other_cap = POOL_BYTES}))
     {
         hits += 1u;
     }
@@ -184,8 +184,8 @@ void test_a_search_finding_more_lines_than_it_returns_returns_the_first_in_the_o
 void test_a_search_asked_to_locate_leaves_its_lines_located_by_file(void)
 {
     const CliPatterns none = {0};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("files_located", s_root);
     bytes_written(s_root, "a.txt", "no\nthe needle\n", 14ULL);
     bytes_written(s_root, "b.txt", "a needle\nneedle two\n", 20ULL);
@@ -202,7 +202,7 @@ void test_a_search_asked_to_locate_leaves_its_lines_located_by_file(void)
     TEST_ASSERT_EQUAL_UINT(0u, line.file);
     char text[64];
     const unsigned long long copied =
-        cli_search_located_text(&(CliSearchLocatedCfg){.line = &line, .out = text, .capacity = sizeof(text)});
+        cli_search_located_text(&(CliSearchLocatedCfg){.line = &line, .out = text, .capacity = EMBED_SIZEOF(text)});
     CLI_TEST_ASSERT_TEXT("the needle", text, copied);
     TEST_ASSERT_EQUAL_UINT(0u, cli_search_located_file_first(&(CliSearchLocatedCfg){.file = 0u}));
     TEST_ASSERT_EQUAL_UINT(1u, cli_search_located_file_first(&(CliSearchLocatedCfg){.file = 1u}));

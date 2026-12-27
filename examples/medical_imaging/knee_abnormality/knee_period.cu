@@ -110,14 +110,14 @@ static void knee_lines_released(KneeLines *read)
 {
     platform_cell_released(read->lines, platform_place_g_program_owner);
     platform_cell_released(read->bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = sizeof(*read), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = EMBED_SIZEOF(*read), .val = 0);
 }
 
 // The file at `path` read into `read`, its cells on `tier`. The call counts the lines first, and the lines take their
 // cell one time at that count. 1, or 0 where the file does not read or a cell does not fit
 static int knee_lines_read(const char *path, int tier, KneeLines *read)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = sizeof(*read), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = EMBED_SIZEOF(*read), .val = 0);
     unsigned long long size = 0ULL;
     if (!platform_file_size(path, &size))
     {
@@ -125,7 +125,7 @@ static int knee_lines_read(const char *path, int tier, KneeLines *read)
     }
     read->bytes = (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, tier);
     unsigned long long got = 0ULL;
-    if ((read->bytes == NULL) ||
+    if ((read->bytes == EMBED_NULL) ||
         ((size != 0ULL) && (!platform_file_read(path, read->bytes, size, &got) || (got != size))))
     {
         knee_lines_released(read);
@@ -138,13 +138,13 @@ static int knee_lines_read(const char *path, int tier, KneeLines *read)
         const char *const newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &read->bytes[at],
                                                .cap = (embed_word)size - at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word end = (newline != NULL) ? (embed_word)(newline - read->bytes) : (embed_word)size;
+        const embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - read->bytes) : (embed_word)size;
         count += 1u;
         at = end + 1u;
     }
-    read->lines = (char **)platform_cell_taken(((unsigned long long)count + 1ULL) * sizeof(char *),
+    read->lines = (char **)platform_cell_taken(((unsigned long long)count + 1ULL) * EMBED_SIZEOF(char *),
                                                platform_place_g_program_owner, tier);
-    if (read->lines == NULL)
+    if (read->lines == EMBED_NULL)
     {
         knee_lines_released(read);
         return 0;
@@ -154,7 +154,7 @@ static int knee_lines_read(const char *path, int tier, KneeLines *read)
         const char *const newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &read->bytes[at],
                                                .cap = (embed_word)size - at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word end = (newline != NULL) ? (embed_word)(newline - read->bytes) : (embed_word)size;
+        const embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - read->bytes) : (embed_word)size;
         read->bytes[end] = '\0';
         if ((end > at) && (read->bytes[end - 1u] == '\r'))
         {
@@ -192,15 +192,15 @@ static int knee_pool_taken(unsigned long long largest)
 static int knee_job_submit(const char *type, const unsigned long long *shape, unsigned long long declared, KneeJob *job)
 {
     // the signum is the job's type and the lattice's shape: jobs alike in what they allocate share a tracked peak
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = job, .bytes = sizeof(*job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = job, .bytes = EMBED_SIZEOF(*job), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // A program that reaches no device runs its job on the host's processors: the engine lifts, codes and seals there.
     // The job names the host by a device of zero bytes, and declares one processor in place of the device's bytes
     int devices = 0;
     const int on_host = (platform_device_counted(&devices) == 0) || (devices == 0);
     PlatformDeviceIdentity properties;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &properties, .bytes = sizeof(properties), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &properties, .bytes = EMBED_SIZEOF(properties), .val = 0);
     if (!on_host && !platform_device_identity_read(&properties))
     {
         {
@@ -215,25 +215,25 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
         return 0;
     }
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = EMBED_SIZEOF(submit.luid));
 #endif
     const embed_word named =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
-    const embed_word request_bytes = named + (KNEE_RANK * sizeof(unsigned long long));
+    const embed_word request_bytes = named + (KNEE_RANK * EMBED_SIZEOF(unsigned long long));
     unsigned char *const request =
         (unsigned char *)platform_cell_taken(request_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (request == NULL)
+    if (request == EMBED_NULL)
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request, .src = type, .bytes = named);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request + named, .src = shape,
-               .bytes = KNEE_RANK * sizeof(unsigned long long));
+               .bytes = KNEE_RANK * EMBED_SIZEOF(unsigned long long));
     const ObsignatioSignumRequest signum = {
-        request, request_bytes, NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
+        request, request_bytes, EMBED_NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
     const long hashed = obsignatio_signum(&signum);
     platform_cell_released(request, platform_place_g_program_owner);
     if ((hashed != 0L) || (declared == 0ULL))
@@ -322,7 +322,7 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
             {
                 tessera_job_precalc_saved(job->client, &error);
             }
-            job->client = NULL;
+            job->client = EMBED_NULL;
             return 0;
         }
     }
@@ -333,8 +333,8 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
 static int knee_job_release(const char *type, KneeJob *job)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    if ((job->client == NULL) || (tessera_job_release(job->client, &job->ticket, &error) != 0L))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    if ((job->client == EMBED_NULL) || (tessera_job_release(job->client, &job->ticket, &error) != 0L))
     {
         {
             EngineNote engine_note;
@@ -347,7 +347,7 @@ static int knee_job_release(const char *type, KneeJob *job)
         }
         return 0;
     }
-    job->client = NULL;
+    job->client = EMBED_NULL;
     if (job->ticket.last_peak > job->whole)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -376,7 +376,7 @@ static void knee_shape(const KneeSeries *series, unsigned long long shape[KNEE_R
 static unsigned long long knee_file_bytes(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -398,18 +398,18 @@ static unsigned long long knee_load_bytes(const KneeSeries *series)
     const unsigned long long lanes = shape[0] * shape[1] * shape[2];
     char path[ENGINE_PATH_CAPACITY];
     const unsigned long long file_bytes =
-        engine_sample_path(path, sizeof(path), series->set, series->name, ".kcr") ? knee_file_bytes(path) : 0ULL;
+        engine_sample_path(path, EMBED_SIZEOF(path), series->set, series->name, ".kcr") ? knee_file_bytes(path) : 0ULL;
     // the stream is at max the bits of the file, and each chunk of the seal is COMPRESSION_CONTEXT_CHUNK_BITS of it
     const unsigned long long chunks =
         ((file_bytes * 8ULL) + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
-    const unsigned long long stream = knee_allocation_bytes(file_bytes + sizeof(unsigned int));
-    const unsigned long long seal = knee_allocation_bytes(chunks * sizeof(unsigned long long)) + stream +
-                                    knee_allocation_bytes(chunks * sizeof(EngineSignum));
+    const unsigned long long stream = knee_allocation_bytes(file_bytes + EMBED_SIZEOF(unsigned int));
+    const unsigned long long seal = knee_allocation_bytes(chunks * EMBED_SIZEOF(unsigned long long)) + stream +
+                                    knee_allocation_bytes(chunks * EMBED_SIZEOF(EngineSignum));
     return (file_bytes == 0ULL) ? 0ULL : (tower_job_bytes(lanes, 0) + stream + seal);
 }
 
 // a series' crystal, lowered and proved against its seal, as one job of knee_load_bytes. `side` takes its side bytes
-// where it is not NULL
+// where it is not EMBED_NULL
 static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, EngineSideBytes *side)
 {
     unsigned long long shape[KNEE_RANK];
@@ -426,23 +426,23 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     KneeJob job;
     if (!knee_job_submit("knee crystal load", shape, declared, &job))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    unsigned short *volume = NULL;
+    unsigned short *volume = EMBED_NULL;
     const long loaded = engine_iapx_load(series->set, series->name, extent, &volume, root, side, &error);
     // the tower's and the coder's pools go with the job: the process allocates nothing on the device between jobs
     engine_resident_release();
     const int released = knee_job_release("knee crystal load", &job);
     if ((loaded != 0L) || !released ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = extent, .other = series->extent, .bytes = sizeof(extent)) != 0))
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = extent, .other = series->extent, .bytes = EMBED_SIZEOF(extent)) != 0))
     {
         {
             EngineNote engine_note;
@@ -460,11 +460,11 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
             engine_note_written(&engine_note);
         }
         platform_cell_released(volume, platform_place_g_program_owner);
-        if ((loaded == 0L) && (side != NULL))
+        if ((loaded == 0L) && (side != EMBED_NULL))
         {
             engine_side_release(side);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     return volume;
 }
@@ -479,7 +479,7 @@ static unsigned long long knee_allocation_bytes(unsigned long long bytes)
 static unsigned long long knee_period_bytes(const unsigned long long shape[KNEE_RANK])
 {
     const unsigned long long voxels = shape[0] * shape[1] * shape[2];
-    return knee_allocation_bytes(voxels * sizeof(unsigned short)) +
+    return knee_allocation_bytes(voxels * EMBED_SIZEOF(unsigned short)) +
            period_reserve_bytes(voxels, period_agreement_entries(KNEE_RANK, shape));
 }
 
@@ -503,16 +503,16 @@ static int knee_period_call(const KneeSeries *series, const unsigned short *volu
         return 0;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    unsigned short *device_lanes = NULL;
-    int good = (platform_device_room_taken((embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner,
-                                           1, (void **)&device_lanes)) &&
-               (platform_device_crossed_into(device_lanes, volume, (embed_word)voxels * sizeof(unsigned short)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    unsigned short *device_lanes = EMBED_NULL;
+    int good = (platform_device_room_taken((embed_word)voxels * EMBED_SIZEOF(unsigned short),
+                                           platform_place_g_program_owner, 1, (void **)&device_lanes)) &&
+               (platform_device_crossed_into(device_lanes, volume, (embed_word)voxels * EMBED_SIZEOF(unsigned short)));
     PeriodRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.lanes = device_lanes;
     request.rank = KNEE_RANK;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = shape, .bytes = sizeof(shape));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = shape, .bytes = EMBED_SIZEOF(shape));
     request.content = *root;
     request.null_top = null_top;
     request.measurement = &call->reading;
@@ -520,7 +520,8 @@ static int knee_period_call(const KneeSeries *series, const unsigned short *volu
     const unsigned long long started = knee_now_microseconds();
     if (good)
     {
-        good = (null_top == NULL) ? (period_draw(&request, draw, call->heights) == 0L) : (period_read(&request) == 0L);
+        good = (null_top == EMBED_NULL) ? (period_draw(&request, draw, call->heights) == 0L)
+                                        : (period_read(&request) == 0L);
     }
     call->microseconds = knee_now_microseconds() - started;
     platform_device_given(device_lanes, platform_place_g_program_owner);
@@ -624,7 +625,7 @@ static int knee_name_copied(char into[KNEE_NAME_BYTES], const char *name)
 // gives them back with knee_lines_released.
 static int knee_resume(const char *path, PlatformText *header, int tier, KneeLines *kept, int *existed)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = sizeof(*kept), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = EMBED_SIZEOF(*kept), .val = 0);
     unsigned long long file_bytes = 0ULL;
     *existed = platform_file_size(path, &file_bytes) != 0;
     if (*existed == 0)
@@ -655,10 +656,10 @@ static int knee_resume(const char *path, PlatformText *header, int tier, KneeLin
     kept->count = body;
     int good = mmgr_line_ok(&seen.line) != 0;
     const unsigned long long size = platform_text_size(header);
-    const char *const seen_bytes = good ? platform_text_bytes(&seen) : NULL;
-    const char *const header_bytes = good ? platform_text_bytes(header) : NULL;
+    const char *const seen_bytes = good ? platform_text_bytes(&seen) : EMBED_NULL;
+    const char *const header_bytes = good ? platform_text_bytes(header) : EMBED_NULL;
     if (good &&
-        ((seen_bytes == NULL) || (header_bytes == NULL) || (platform_text_size(&seen) != size) ||
+        ((seen_bytes == EMBED_NULL) || (header_bytes == EMBED_NULL) || (platform_text_size(&seen) != size) ||
          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen_bytes, .other = header_bytes, .bytes = (embed_word)size) != 0)))
     {
         {
@@ -737,13 +738,13 @@ static KneeSeries *knee_find(const KneeRun *run, const char *name)
     key.name = (char *)name;
     KneeSeries *const wanted = &key;
     KneeSeries **const found = (KneeSeries **)platform_sorted_found(&wanted, run->by_name, (embed_word)run->count,
-                                                                    sizeof(KneeSeries *), knee_name_order);
-    return (found != NULL) ? *found : NULL;
+                                                                    EMBED_SIZEOF(KneeSeries *), knee_name_order);
+    return (found != EMBED_NULL) ? *found : EMBED_NULL;
 }
 
 static int knee_parse_margin(const char *text, PeriodMargin *margin, const char **after)
 {
-    char *end = NULL;
+    char *end = EMBED_NULL;
     margin->numerator = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = text,
                                                        .end = (const char **)(&end), .base = 10);
     if ((end == text) || (*end != '/'))
@@ -794,13 +795,13 @@ static int knee_take_draw(const char *line, void *context)
     KneeRun *const run = (KneeRun *)context;
     const char *const tab =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-    if (tab == NULL)
+    if (tab == EMBED_NULL)
     {
         return 0;
     }
     char *const name = (char *)platform_cell_taken((embed_word)(tab - line) + 1u, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         return 0;
     }
@@ -808,17 +809,17 @@ static int knee_take_draw(const char *line, void *context)
     name[tab - line] = '\0';
     KneeSeries *const series = knee_find(run, name);
     platform_cell_released(name, platform_place_g_program_owner);
-    char *end = NULL;
+    char *end = EMBED_NULL;
     const unsigned long long draw = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = tab + 1,
                                                                    .end = (const char **)(&end), .base = 10);
     PeriodMargin heights[KNEE_RANK];
     const char *at = end;
-    int good = (series != NULL) && (end != (tab + 1));
+    int good = (series != EMBED_NULL) && (end != (tab + 1));
     for (unsigned int axis = 0u; good && (axis < KNEE_RANK); axis += 1u)
     {
         good = (*at == '\t') && knee_parse_margin(at + 1, &heights[axis], &at);
     }
-    KneeGroup *const group = good ? &run->groups[series->group] : NULL;
+    KneeGroup *const group = good ? &run->groups[series->group] : EMBED_NULL;
     good = good && (draw < group->draws) && ((draw % group->count) == series->place);
     const unsigned long long turn = good ? (draw / group->count) : 0ULL;
     const unsigned long long index = good ? ((unsigned long long)(series - run->series) * KNEE_RANK) + turn : 0ULL;
@@ -845,13 +846,13 @@ static int knee_take_reading(const char *line, void *context)
     KneeRun *const run = (KneeRun *)context;
     const char *const tab =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-    if (tab == NULL)
+    if (tab == EMBED_NULL)
     {
         return 0;
     }
     char *const name = (char *)platform_cell_taken((embed_word)(tab - line) + 1u, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         return 0;
     }
@@ -859,7 +860,7 @@ static int knee_take_reading(const char *line, void *context)
     name[tab - line] = '\0';
     KneeSeries *const series = knee_find(run, name);
     platform_cell_released(name, platform_place_g_program_owner);
-    if ((series == NULL) || (run->done[series - run->series] != 0u))
+    if ((series == EMBED_NULL) || (run->done[series - run->series] != 0u))
     {
         {
             EngineNote engine_note;
@@ -881,7 +882,7 @@ static int knee_text_written(PlatformText *text, PlatformFile *file)
 {
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
-    return (mmgr_line_ok(&text->line) != 0) && (bytes != NULL) &&
+    return (mmgr_line_ok(&text->line) != 0) && (bytes != EMBED_NULL) &&
            (platform_file_write_items(bytes, 1u, (embed_word)size, file) == (embed_word)size);
 }
 
@@ -906,9 +907,9 @@ static int knee_path(char path[PLATFORM_PATH_BYTES], const char *directory, cons
 //   `knee_period ingest --source <zip> --set <dir> --list <file>`
 static int knee_ingest(int argc, char **argv)
 {
-    const char *source = NULL;
-    const char *set = NULL;
-    const char *list = NULL;
+    const char *source = EMBED_NULL;
+    const char *set = EMBED_NULL;
+    const char *list = EMBED_NULL;
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
@@ -926,7 +927,7 @@ static int knee_ingest(int argc, char **argv)
                    : list;
     }
     unsigned long long list_bytes = 0ULL;
-    if ((source == NULL) || (set == NULL) || (list == NULL) || !platform_file_size(list, &list_bytes))
+    if ((source == EMBED_NULL) || (set == EMBED_NULL) || (list == EMBED_NULL) || !platform_file_size(list, &list_bytes))
     {
         {
             EngineNote engine_note;
@@ -964,7 +965,7 @@ static int knee_ingest(int argc, char **argv)
         for (unsigned long long at = 0ULL; at < listed.count; at += 1ULL)
         {
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
             unsigned long long lanes = 0ULL;
             if ((engine_iapx_head(set, listed.lines[at], extent, &error) == 0L) ||
@@ -992,30 +993,30 @@ static int knee_ingest(int argc, char **argv)
         char *const sample = listed.lines[at];
         count += 1ULL;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         if (engine_iapx_head(set, sample, extent, &error) == 0L)
         {
             retained += 1ULL;
             continue;
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         // the ingest requests the span of this series where the last series did not request it. It also requests the
         // next series that is not yet sealed, behind it. The source then reads from one span into the next while the
         // ingest unpacks and seals each series
         EngineError ahead;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &ahead, .bytes = sizeof(ahead), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &ahead, .bytes = EMBED_SIZEOF(ahead), .val = 0);
         if (queued_ahead != at)
         {
             engine_source_prefetch(source, sample, &ahead);
         }
         for (unsigned long long next = at + 1ULL; next < listed.count; next += 1ULL)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &ahead, .bytes = sizeof(ahead), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &ahead, .bytes = EMBED_SIZEOF(ahead), .val = 0);
             unsigned long long next_extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
             if (engine_iapx_head(set, listed.lines[next], next_extent, &ahead) != 0L)
             {
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = &ahead, .bytes = sizeof(ahead), .val = 0);
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &ahead, .bytes = EMBED_SIZEOF(ahead), .val = 0);
                 engine_source_prefetch(source, listed.lines[next], &ahead);
                 queued_ahead = next;
                 break;
@@ -1050,14 +1051,14 @@ static int knee_ingest(int argc, char **argv)
         const unsigned long long started = knee_now_microseconds();
         if (good)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             EngineSampleRecord record;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
             EngineSetReport report;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = EMBED_SIZEOF(report), .val = 0);
             report.samples = &record;
             char *const samples[1] = {sample};
-            const EngineIngestRequest ingest = {source, set, samples, 1u, NULL, 0u, &error, &report};
+            const EngineIngestRequest ingest = {source, set, samples, 1u, EMBED_NULL, 0u, &error, &report};
             good = (engine_ingest_set(&ingest) == 0L) && (report.sealed == 1ULL);
             good = knee_job_release("knee ingest", &job) && good;
         }
@@ -1154,36 +1155,36 @@ static KneePeriod *knee_periods_read(const char *path, unsigned long long *count
     // The periods last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     KneePeriod *const periods =
-        ok ? (KneePeriod *)platform_cell_taken(((unsigned long long)room + 1ULL) * sizeof(KneePeriod),
+        ok ? (KneePeriod *)platform_cell_taken(((unsigned long long)room + 1ULL) * EMBED_SIZEOF(KneePeriod),
                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-           : NULL;
-    ok = ok && (periods != NULL);
+           : EMBED_NULL;
+    ok = ok && (periods != EMBED_NULL);
     for (embed_word line_at = 0u; ok && (line_at < room); line_at += 1u)
     {
         char *const line = read.lines[line_at];
         KneePeriod *const period = &periods[*count];
         char *field = line;
         unsigned int at = 0u;
-        while (ok && (field != NULL))
+        while (ok && (field != EMBED_NULL))
         {
             // the tab of the field, reached through the field itself, which the loop writes
             const char *const found =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-            char *const tab = (found != NULL) ? &field[found - field] : NULL;
-            if (tab != NULL)
+            char *const tab = (found != EMBED_NULL) ? &field[found - field] : EMBED_NULL;
+            if (tab != EMBED_NULL)
             {
                 *tab = '\0';
             }
             const unsigned int axis = (at >= 2u) ? ((at - 2u) / 8u) : KNEE_RANK;
             if ((axis < KNEE_RANK) && (((at - 2u) % 8u) == 0u))
             {
-                char *end = NULL;
+                char *end = EMBED_NULL;
                 const unsigned long long value = (unsigned long long)EMBED_CALL(
                     cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = (const char **)(&end), .base = 10);
                 ok = (end != field) && (*end == '\0') && (value <= 0xFFFFFFFFULL);
                 period->period[axis] = ok ? (unsigned int)value : 0u;
             }
-            field = (tab != NULL) ? (tab + 1) : NULL;
+            field = (tab != EMBED_NULL) ? (tab + 1) : EMBED_NULL;
             at += 1u;
         }
         ok = ok && (at >= (2u + (8u * KNEE_RANK)));
@@ -1208,19 +1209,20 @@ static KneePeriod *knee_periods_read(const char *path, unsigned long long *count
     {
         platform_cell_released(periods, platform_place_g_program_owner);
         *count = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)((embed_word)*count) * (sizeof(KneePeriod)),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        void *const sort_scratch =
+            platform_cell_taken((unsigned long long)((embed_word)*count) * (EMBED_SIZEOF(KneePeriod)),
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = periods, .bytes = sizeof(KneePeriod), .scratch = sort_scratch,
-                         .count = (embed_word)*count, .order = knee_period_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = periods, .bytes = EMBED_SIZEOF(KneePeriod),
+                         .scratch = sort_scratch, .count = (embed_word)*count, .order = knee_period_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     return periods;
@@ -1233,20 +1235,20 @@ static int knee_orders_valid(const FlattenOrders *orders, EngineError *error)
     unsigned short voxel = 0u;
     int offset_halves[ENGINE_AXES] = {0, 0, 0};
     EngineResidualRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.volume = &voxel;
     request.depth = 1u;
     request.height = 1u;
     request.width = 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.smooth_orders, .src = orders->smooth,
-               .bytes = sizeof(request.smooth_orders));
+               .bytes = EMBED_SIZEOF(request.smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.background_orders, .src = orders->background,
-               .bytes = sizeof(request.background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.comb, .src = orders->comb, .bytes = sizeof(request.comb));
+               .bytes = EMBED_SIZEOF(request.background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.comb, .src = orders->comb, .bytes = EMBED_SIZEOF(request.comb));
     request.unit_sweep = ENGINE_RESIDUAL_BY_UNIT_SWEEP;
     request.offset_halves = offset_halves;
     request.error = error;
-    const unsigned int *device_residual = NULL;
+    const unsigned int *device_residual = EMBED_NULL;
     return engine_residual(&request, &device_residual) == 0L;
 }
 
@@ -1258,9 +1260,9 @@ static int knee_orders_valid(const FlattenOrders *orders, EngineError *error)
 //   `knee_period flatten --readings <periods.tsv> --set <dir> [--list <file>]`
 static int knee_flatten(int argc, char **argv)
 {
-    const char *readings = NULL;
-    const char *set = NULL;
-    const char *list = NULL;
+    const char *readings = EMBED_NULL;
+    const char *set = EMBED_NULL;
+    const char *list = EMBED_NULL;
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
@@ -1277,7 +1279,7 @@ static int knee_flatten(int argc, char **argv)
                    ? value
                    : list;
     }
-    if ((readings == NULL) || (set == NULL))
+    if ((readings == EMBED_NULL) || (set == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -1291,7 +1293,7 @@ static int knee_flatten(int argc, char **argv)
     }
     unsigned long long period_count = 0ULL;
     KneePeriod *const periods = knee_periods_read(readings, &period_count);
-    if (periods == NULL)
+    if (periods == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -1304,9 +1306,9 @@ static int knee_flatten(int argc, char **argv)
         }
         return 1;
     }
-    char **names = NULL;
+    char **names = EMBED_NULL;
     unsigned int count = 0u;
-    if (list != NULL)
+    if (list != EMBED_NULL)
     {
         // The program reads its series names once and keeps them to its end: the persistent tier
         KneeLines listed;
@@ -1323,12 +1325,13 @@ static int knee_flatten(int argc, char **argv)
     // The orders, the names and the lanes of each series last to the end of the flatten. The program ends when the
     // flatten returns: the persistent tier
     FlattenOrders *const orders = (FlattenOrders *)platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(FlattenOrders), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    char **const flat_names = (char **)platform_cell_cleared((embed_word)count + 1u, sizeof(char *),
+        (embed_word)count + 1u, EMBED_SIZEOF(FlattenOrders), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    char **const flat_names = (char **)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(char *),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    unsigned long long *const lanes = (unsigned long long *)platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((count == 0u) || (orders == NULL) || (flat_names == NULL) || (lanes == NULL))
+    unsigned long long *const lanes =
+        (unsigned long long *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if ((count == 0u) || (orders == EMBED_NULL) || (flat_names == EMBED_NULL) || (lanes == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -1347,13 +1350,13 @@ static int knee_flatten(int argc, char **argv)
         KneePeriod key;
         const KneePeriod *const found =
             knee_name_copied(key.name, names[at])
-                ? (const KneePeriod *)platform_sorted_found(&key, periods, (embed_word)period_count, sizeof(KneePeriod),
-                                                            knee_period_order)
-                : NULL;
+                ? (const KneePeriod *)platform_sorted_found(&key, periods, (embed_word)period_count,
+                                                            EMBED_SIZEOF(KneePeriod), knee_period_order)
+                : EMBED_NULL;
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        if ((found == NULL) || (engine_iapx_head(set, names[at], extent, &error) != 0L))
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+        if ((found == EMBED_NULL) || (engine_iapx_head(set, names[at], extent, &error) != 0L))
         {
             {
                 EngineNote engine_note;
@@ -1361,7 +1364,8 @@ static int knee_flatten(int argc, char **argv)
                 mmgr_line_put(&engine_note.line, "  ");
                 mmgr_line_put(&engine_note.line, names[at]);
                 mmgr_line_put(&engine_note.line, ": ");
-                mmgr_line_put(&engine_note.line, (found == NULL) ? "no reading names it" : "the head did not read");
+                mmgr_line_put(&engine_note.line,
+                              (found == EMBED_NULL) ? "no reading names it" : "the head did not read");
                 mmgr_line_ch(&engine_note.line, '\n');
                 engine_note_written(&engine_note);
             }
@@ -1377,9 +1381,9 @@ static int knee_flatten(int argc, char **argv)
     }
     // the bytes of the flatten over every series named. The check of the orders leaves some out, and never adds one
     EngineError counted;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counted, .bytes = sizeof(counted), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counted, .bytes = EMBED_SIZEOF(counted), .val = 0);
     FlattenSetRequest named;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &named, .bytes = sizeof(named), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &named, .bytes = EMBED_SIZEOF(named), .val = 0);
     named.set = set;
     named.names = names;
     named.count = count;
@@ -1400,8 +1404,8 @@ static int knee_flatten(int argc, char **argv)
     unsigned char *const fits = (unsigned char *)platform_cell_cleared(
         (embed_word)count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError *const refusals = (EngineError *)platform_cell_cleared(
-        (embed_word)count + 1u, sizeof(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((fits == NULL) || (refusals == NULL))
+        (embed_word)count + 1u, EMBED_SIZEOF(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((fits == EMBED_NULL) || (refusals == EMBED_NULL))
     {
         knee_job_release("knee flatten", &job);
         return 1;
@@ -1410,7 +1414,7 @@ static int knee_flatten(int argc, char **argv)
     {
         unsigned int earlier = 0u;
         while ((earlier < at) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &orders[earlier], .other = &orders[at],
-                                             .bytes = sizeof(FlattenOrders)) != 0))
+                                             .bytes = EMBED_SIZEOF(FlattenOrders)) != 0))
         {
             earlier += 1u;
         }
@@ -1462,9 +1466,9 @@ static int knee_flatten(int argc, char **argv)
     platform_cell_released(fits, platform_place_g_program_owner);
     platform_cell_released(refusals, platform_place_g_program_owner);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     FlattenSetRequest flatten;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flatten, .bytes = sizeof(flatten), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flatten, .bytes = EMBED_SIZEOF(flatten), .val = 0);
     flatten.set = set;
     flatten.names = flat_names;
     flatten.count = flattened_count;
@@ -1534,7 +1538,7 @@ static int knee_decimal_align(const DicomDecimal *one, const DicomDecimal *other
     DicomDecimal *const wide = (left->exponent > right->exponent) ? left : right;
     const long long low = (left->exponent < right->exponent) ? left->exponent : right->exponent;
     const long long gap = wide->exponent - low;
-    // the gap is at max ORIOR_EXACT_DIGITS here, and fits a uint32_t exactly
+    // the gap is at max ORIOR_EXACT_DIGITS here, and fits an embed_u32 exactly
     if ((gap > (long long)ORIOR_EXACT_DIGITS) ||
         (orior_exact_scale_by_ten(&wide->mantissa, (embed_u32)gap) != ORIOR_EXACT_OK))
     {
@@ -1651,7 +1655,7 @@ static int knee_written_names(KneeLines *kept, int ended)
         char *const line = kept->lines[at];
         const char *const tab =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        if (tab == NULL)
+        if (tab == EMBED_NULL)
         {
             return 0;
         }
@@ -1681,8 +1685,8 @@ static int knee_written_names(KneeLines *kept, int ended)
 //   `knee_period spacing --set <dir> --out <spacing.tsv>`
 static int knee_spacing(int argc, char **argv)
 {
-    const char *set = NULL;
-    const char *out = NULL;
+    const char *set = EMBED_NULL;
+    const char *out = EMBED_NULL;
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
@@ -1695,7 +1699,7 @@ static int knee_spacing(int argc, char **argv)
                   ? value
                   : out;
     }
-    if ((set == NULL) || (out == NULL))
+    if ((set == EMBED_NULL) || (out == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -1727,23 +1731,23 @@ static int knee_spacing(int argc, char **argv)
     {
         // the sort of MMgr, a merge through a temporary cell of every element
         void *const sort_scratch =
-            platform_cell_taken((unsigned long long)((embed_word)written.count) * (sizeof(char *)),
+            platform_cell_taken((unsigned long long)((embed_word)written.count) * (EMBED_SIZEOF(char *)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = written.lines, .bytes = sizeof(char *), .scratch = sort_scratch,
-                         .count = (embed_word)written.count, .order = knee_text_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = written.lines, .bytes = EMBED_SIZEOF(char *),
+                         .scratch = sort_scratch, .count = (embed_word)written.count, .order = knee_text_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     PlatformFile *const file = platform_file_open(out, "ab");
-    const int header_written = (file != NULL) && (existed || knee_text_written(&header, file));
+    const int header_written = (file != EMBED_NULL) && (existed || knee_text_written(&header, file));
     platform_text_ended(&header);
     if (!header_written)
     {
-        if (file != NULL)
+        if (file != EMBED_NULL)
         {
             platform_file_close(file);
         }
@@ -1758,17 +1762,17 @@ static int knee_spacing(int argc, char **argv)
         }
         return 1;
     }
-    char **names = NULL;
+    char **names = EMBED_NULL;
     const unsigned int count = engine_set_samples(set, &names);
     unsigned long long most = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         KneeSeries series;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = sizeof(series), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = EMBED_SIZEOF(series), .val = 0);
         series.set = set;
         series.name = names[at];
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         // the loop below reports a series whose head does not read
         const unsigned long long bytes =
             (engine_iapx_head(set, names[at], series.extent, &error) == 0L) ? knee_load_bytes(&series) : 0ULL;
@@ -1785,31 +1789,32 @@ static int knee_spacing(int argc, char **argv)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if ((written.count != 0ULL) && (platform_sorted_found(&names[at], written.lines, (embed_word)written.count,
-                                                              sizeof(char *), knee_text_order) != NULL))
+                                                              EMBED_SIZEOF(char *), knee_text_order) != EMBED_NULL))
         {
             continue;
         }
         KneeSeries series;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = sizeof(series), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = EMBED_SIZEOF(series), .val = 0);
         series.set = set;
         series.name = names[at];
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         EngineSignum root;
         EngineSideBytes side;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-        unsigned short *volume = NULL;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = EMBED_SIZEOF(side), .val = 0);
+        unsigned short *volume = EMBED_NULL;
         int good = (engine_iapx_head(set, names[at], series.extent, &error) == 0L) && (series.extent[0] == 1ULL) &&
-                   ((volume = knee_load(&series, &root, &side)) != NULL) && (side.leaves != 0ULL);
+                   ((volume = knee_load(&series, &root, &side)) != EMBED_NULL) && (side.leaves != 0ULL);
         platform_cell_released(volume, platform_place_g_program_owner);
         const embed_word leaves = good ? (embed_word)side.leaves : 0u;
-        DicomDecimal *const read_values = (DicomDecimal *)platform_cell_cleared(
-            (leaves * KNEE_RANK) + 1u, sizeof(DicomDecimal), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        DicomDecimal *const read_values =
+            (DicomDecimal *)platform_cell_cleared((leaves * KNEE_RANK) + 1u, EMBED_SIZEOF(DicomDecimal),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const read_found = (unsigned int *)platform_cell_cleared(
-            leaves + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        good = good && (read_values != NULL) && (read_found != NULL);
+            leaves + 1u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        good = good && (read_values != EMBED_NULL) && (read_found != EMBED_NULL);
         DicomDecimal largest[KNEE_RANK];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = largest, .bytes = sizeof(largest), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = largest, .bytes = EMBED_SIZEOF(largest), .val = 0);
         unsigned int present[KNEE_RANK] = {0u, 0u, 0u};
         unsigned long long apart[KNEE_SPACING_ELEMENTS] = {0ULL, 0ULL};
         for (unsigned int element = 0u; good && (element < KNEE_SPACING_ELEMENTS); element += 1u)
@@ -1845,7 +1850,7 @@ static int knee_spacing(int argc, char **argv)
         // the squared distance between the position (0020,0032) of each slice and that of the next, in the sorted order
         // of the slices. Also the largest of them, and the gaps that differ from it
         DicomDecimal widest;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = EMBED_SIZEOF(widest), .val = 0);
         unsigned int positioned = (leaves >= 2u) ? 1u : 0u;
         for (embed_word leaf = 0u; good && positioned && (leaf < leaves); leaf += 1u)
         {
@@ -1855,10 +1860,10 @@ static int knee_spacing(int argc, char **argv)
         }
         DicomDecimal *const gaps =
             (good && positioned)
-                ? (DicomDecimal *)platform_cell_cleared(leaves, sizeof(DicomDecimal), platform_place_g_program_owner,
-                                                        PLATFORM_TIER_TEMPORARY)
-                : NULL;
-        positioned = positioned && (gaps != NULL);
+                ? (DicomDecimal *)platform_cell_cleared(leaves, EMBED_SIZEOF(DicomDecimal),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                : EMBED_NULL;
+        positioned = positioned && (gaps != EMBED_NULL);
         for (embed_word leaf = 0u; good && positioned && ((leaf + 1u) < leaves); leaf += 1u)
         {
             for (unsigned int place = 0u; good && (place < KNEE_RANK); place += 1u)
@@ -1995,11 +2000,11 @@ static int knee_spacing_field(const char *field, DicomDecimal *value, unsigned i
     }
     const char *const mark =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = 'e');
-    if ((mark == NULL) || (mark == field))
+    if ((mark == EMBED_NULL) || (mark == field))
     {
         return 0;
     }
-    char *end = NULL;
+    char *end = EMBED_NULL;
     const long long exponent =
         (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = mark + 1, .end = (const char **)(&end));
     if ((end == (mark + 1)) || (*end != '\0') ||
@@ -2023,10 +2028,10 @@ static KneeSpacing *knee_spacings_read(const char *path, unsigned long long *cou
     // The spacings last past this call until the caller gives them back. No call below the caller holds that life:
     // the persistent tier
     KneeSpacing *const spacings =
-        ok ? (KneeSpacing *)platform_cell_cleared((unsigned long long)room + 1ULL, sizeof(KneeSpacing),
+        ok ? (KneeSpacing *)platform_cell_cleared((unsigned long long)room + 1ULL, EMBED_SIZEOF(KneeSpacing),
                                                   platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-           : NULL;
-    ok = ok && (spacings != NULL);
+           : EMBED_NULL;
+    ok = ok && (spacings != EMBED_NULL);
     for (embed_word line_at = 0u; ok && (line_at < room); line_at += 1u)
     {
         char *const line = read.lines[line_at];
@@ -2038,20 +2043,20 @@ static KneeSpacing *knee_spacings_read(const char *path, unsigned long long *cou
         unsigned int positions_present = 0u;
         char *field = line;
         unsigned int at = 0u;
-        while (ok && (field != NULL))
+        while (ok && (field != EMBED_NULL))
         {
             // the tab of the field, reached through the field itself, which the loop writes
             const char *const found =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-            char *const tab = (found != NULL) ? &field[found - field] : NULL;
-            if (tab != NULL)
+            char *const tab = (found != EMBED_NULL) ? &field[found - field] : EMBED_NULL;
+            if (tab != EMBED_NULL)
             {
                 *tab = '\0';
             }
             ok = ((at == 0u) || (at > 7u) || ((at > 3u) && (at < 7u))) ||
                  ((at <= 3u) ? knee_spacing_field(field, &value[at - 1u], &value_present[at - 1u])
                              : knee_spacing_field(field, &positions, &positions_present));
-            field = (tab != NULL) ? (tab + 1) : NULL;
+            field = (tab != EMBED_NULL) ? (tab + 1) : EMBED_NULL;
             at += 1u;
         }
         ok = ok && (at >= 8u);
@@ -2089,19 +2094,20 @@ static KneeSpacing *knee_spacings_read(const char *path, unsigned long long *cou
     {
         platform_cell_released(spacings, platform_place_g_program_owner);
         *count = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)((embed_word)*count) * (sizeof(KneeSpacing)),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        void *const sort_scratch =
+            platform_cell_taken((unsigned long long)((embed_word)*count) * (EMBED_SIZEOF(KneeSpacing)),
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = spacings, .bytes = sizeof(KneeSpacing), .scratch = sort_scratch,
-                         .count = (embed_word)*count, .order = knee_spacing_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = spacings, .bytes = EMBED_SIZEOF(KneeSpacing),
+                         .scratch = sort_scratch, .count = (embed_word)*count, .order = knee_spacing_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     return spacings;
@@ -2142,14 +2148,15 @@ static void knee_spaced_pairs(unsigned long long from, unsigned long long to, un
 // the residual request a rung's orders make: no unit orders, the spaced pairs and the comb
 static void knee_residual_orders(const KneeOrders *orders, EngineResidualRequest *request)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request->smooth_orders, .bytes = sizeof(request->smooth_orders), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request->background_orders, .bytes = sizeof(request->background_orders),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request->smooth_orders, .bytes = EMBED_SIZEOF(request->smooth_orders),
                .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->comb, .src = orders->comb, .bytes = sizeof(request->comb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request->background_orders,
+               .bytes = EMBED_SIZEOF(request->background_orders), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->comb, .src = orders->comb, .bytes = EMBED_SIZEOF(request->comb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->smooth_spaced, .src = orders->smooth_spaced,
-               .bytes = sizeof(request->smooth_spaced));
+               .bytes = EMBED_SIZEOF(request->smooth_spaced));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->background_spaced, .src = orders->background_spaced,
-               .bytes = sizeof(request->background_spaced));
+               .bytes = EMBED_SIZEOF(request->background_spaced));
 }
 
 // a rung's residual request over `extent`, in the fewest limbs that represent it; 0 where it needs more than the engine
@@ -2157,7 +2164,7 @@ static void knee_residual_orders(const KneeOrders *orders, EngineResidualRequest
 static unsigned int knee_rung_request(const KneeOrders *orders, const unsigned int extent[KNEE_RANK],
                                       EngineResidualRequest *request)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     request->depth = extent[0];
     request->height = extent[1];
     request->width = extent[2];
@@ -2183,7 +2190,7 @@ static int knee_rung_valid(const KneeOrders *orders, EngineError *error)
     request.volume = &voxel;
     request.offset_halves = offset_halves;
     request.error = error;
-    const unsigned int *device_residual = NULL;
+    const unsigned int *device_residual = EMBED_NULL;
     return engine_residual(&request, &device_residual) == 0L;
 }
 
@@ -2193,7 +2200,7 @@ static int knee_rung_valid(const KneeOrders *orders, EngineError *error)
 static int knee_rung_orders(const KneeSpacing *spacing, unsigned int n, const unsigned int comb[KNEE_RANK],
                             KneeOrders *orders)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = orders, .bytes = sizeof(*orders), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = orders, .bytes = EMBED_SIZEOF(*orders), .val = 0);
     for (unsigned int axis = 0u; axis < KNEE_RANK; axis += 1u)
     {
         if ((spacing->present[axis] == 0u) || (spacing->square[axis].mantissa.sign <= 0))
@@ -2300,12 +2307,12 @@ static EngineRecordStep *knee_ladder_program(unsigned int rise, unsigned int fal
 {
     // The steps last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
-    EngineRecordStep *const steps =
-        (EngineRecordStep *)platform_cell_cleared(24u + (2u * ((rise / 32u) + (fall / 32u))), sizeof(EngineRecordStep),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (steps == NULL)
+    EngineRecordStep *const steps = (EngineRecordStep *)platform_cell_cleared(
+        24u + (2u * ((rise / 32u) + (fall / 32u))), EMBED_SIZEOF(EngineRecordStep), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
+    if (steps == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     steps[0] = {ENGINE_RECORD_FIELD, MAX_TREE_FIELD_LEVEL, 0u, KNEE_LADDER_OWN};
     steps[1] = {ENGINE_RECORD_FIELD, MAX_TREE_FIELD_LEVEL, 0u, KNEE_LADDER_BEFORE};
@@ -2363,7 +2370,7 @@ static void knee_rung_release(KneeRung *rung)
     platform_cell_released(rung->after, platform_place_g_program_owner);
     platform_cell_released(rung->labels, platform_place_g_program_owner);
     platform_cell_released(rung->positive, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rung, .bytes = sizeof(*rung), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rung, .bytes = EMBED_SIZEOF(*rung), .val = 0);
 }
 
 static int knee_peak_order(const void *left, const void *right)
@@ -2377,8 +2384,8 @@ static int knee_peak_order(const void *left, const void *right)
 static unsigned int knee_body_of(const KneeRung *rung, unsigned int peak)
 {
     const unsigned int *const found = (const unsigned int *)platform_sorted_found(
-        &peak, rung->peaks, (embed_word)rung->count, sizeof(unsigned int), knee_peak_order);
-    return (found != NULL) ? (unsigned int)(found - rung->peaks) : rung->count;
+        &peak, rung->peaks, (embed_word)rung->count, EMBED_SIZEOF(unsigned int), knee_peak_order);
+    return (found != EMBED_NULL) ? (unsigned int)(found - rung->peaks) : rung->count;
 }
 
 // a rung cut into bodies: the residual on the device, the max tree's bodies and labels, and the packed bodies on the
@@ -2391,10 +2398,10 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
     const embed_word words = (voxels + 63u) / 64u;
     // The rung's cells last past this call until knee_rung_release. No call below the caller holds that life: the
     // persistent tier
-    rung->labels = (unsigned int *)platform_cell_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_PERSISTENT);
+    rung->labels = (unsigned int *)platform_cell_taken(voxels * EMBED_SIZEOF(unsigned int),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     rung->positive = (unsigned long long *)platform_cell_taken(
-        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        words * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int offset_halves[ENGINE_AXES] = {0, 0, 0};
     EngineResidualRequest residual;
     if (knee_rung_request(&rung->orders, extent, &residual) == 0u)
@@ -2404,8 +2411,8 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
     residual.volume = volume;
     residual.offset_halves = offset_halves;
     residual.error = error;
-    const unsigned int *device_residual = NULL;
-    if ((rung->labels == NULL) || (rung->positive == NULL))
+    const unsigned int *device_residual = EMBED_NULL;
+    if ((rung->labels == EMBED_NULL) || (rung->positive == EMBED_NULL))
     {
         return 0;
     }
@@ -2417,7 +2424,7 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
     unsigned int proof_count = 0u;
     unsigned int differ = 0u;
     MaxTreeObjectsRequest objects;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &objects, .bytes = sizeof(objects), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &objects, .bytes = EMBED_SIZEOF(objects), .val = 0);
     objects.device_residual = device_residual;
     objects.limbs = residual.limbs;
     objects.depth = extent[0];
@@ -2445,35 +2452,37 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
     }
     ok = (found >= 0L) && (proof_count == 1u);
     rung->count = ok ? (unsigned int)found : 0u;
-    unsigned int *device_magnitudes = NULL;
+    unsigned int *device_magnitudes = EMBED_NULL;
     const embed_word limbs = (embed_word)layout->limbs;
     rung->magnitudes =
-        ok ? (unsigned int *)platform_cell_cleared(((embed_word)rung->count + 1u) * limbs, sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_cleared(((embed_word)rung->count + 1u) * limbs, EMBED_SIZEOF(unsigned int),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-           : NULL;
-    rung->peaks = ok ? (unsigned int *)platform_cell_taken(((embed_word)rung->count + 1u) * sizeof(unsigned int),
+           : EMBED_NULL;
+    rung->peaks = ok ? (unsigned int *)platform_cell_taken(((embed_word)rung->count + 1u) * EMBED_SIZEOF(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                     : NULL;
-    rung->before = ok ? (unsigned int *)platform_cell_taken(((embed_word)rung->count + 1u) * sizeof(unsigned int),
+                     : EMBED_NULL;
+    rung->before = ok ? (unsigned int *)platform_cell_taken(((embed_word)rung->count + 1u) * EMBED_SIZEOF(unsigned int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                      : NULL;
-    rung->after = ok ? (unsigned int *)platform_cell_taken(((embed_word)rung->count + 1u) * sizeof(unsigned int),
+                      : EMBED_NULL;
+    rung->after = ok ? (unsigned int *)platform_cell_taken(((embed_word)rung->count + 1u) * EMBED_SIZEOF(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                     : NULL;
-    ok = ok && (rung->magnitudes != NULL) && (rung->peaks != NULL) && (rung->before != NULL) && (rung->after != NULL) &&
-         (platform_device_room_taken(((embed_word)rung->count + 1u) * limbs * sizeof(unsigned int),
+                     : EMBED_NULL;
+    ok = ok && (rung->magnitudes != EMBED_NULL) && (rung->peaks != EMBED_NULL) && (rung->before != EMBED_NULL) &&
+         (rung->after != EMBED_NULL) &&
+         (platform_device_room_taken(((embed_word)rung->count + 1u) * limbs * EMBED_SIZEOF(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_magnitudes));
     unsigned long long lost = 0ULL;
     MaxTreePackRequest pack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pack, .bytes = sizeof(pack), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pack, .bytes = EMBED_SIZEOF(pack), .val = 0);
     pack.layout = layout;
     pack.frame = frame;
     pack.device_magnitudes = device_magnitudes;
     pack.mismatches = &lost;
     pack.error = error;
     ok = ok && (max_tree_pack(&pack) == found) && (lost == 0ULL) &&
-         ((rung->count == 0u) || (platform_device_crossed_out(rung->magnitudes, device_magnitudes,
-                                                              (embed_word)rung->count * limbs * sizeof(unsigned int))));
+         ((rung->count == 0u) ||
+          (platform_device_crossed_out(rung->magnitudes, device_magnitudes,
+                                       (embed_word)rung->count * limbs * EMBED_SIZEOF(unsigned int))));
     platform_device_given(device_magnitudes, platform_place_g_program_owner);
     if ((found >= 0L) && !ok)
     {
@@ -2538,28 +2547,28 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
         return 1;
     }
     unsigned int capacity = earlier->count + later->count;
-    unsigned int *peaks_before = NULL;
-    unsigned int *peaks_after = NULL;
-    unsigned int *counts = NULL;
+    unsigned int *peaks_before = EMBED_NULL;
+    unsigned int *peaks_after = EMBED_NULL;
+    unsigned int *counts = EMBED_NULL;
     long total = -1L;
     for (;;)
     {
         platform_cell_released(peaks_before, platform_place_g_program_owner);
         platform_cell_released(peaks_after, platform_place_g_program_owner);
         platform_cell_released(counts, platform_place_g_program_owner);
-        peaks_before = (unsigned int *)platform_cell_taken((embed_word)capacity * sizeof(unsigned int),
+        peaks_before = (unsigned int *)platform_cell_taken((embed_word)capacity * EMBED_SIZEOF(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        peaks_after = (unsigned int *)platform_cell_taken((embed_word)capacity * sizeof(unsigned int),
+        peaks_after = (unsigned int *)platform_cell_taken((embed_word)capacity * EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        counts = (unsigned int *)platform_cell_taken((embed_word)capacity * sizeof(unsigned int),
+        counts = (unsigned int *)platform_cell_taken((embed_word)capacity * EMBED_SIZEOF(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((peaks_before == NULL) || (peaks_after == NULL) || (counts == NULL))
+        if ((peaks_before == EMBED_NULL) || (peaks_after == EMBED_NULL) || (counts == EMBED_NULL))
         {
             total = -1L;
             break;
         }
         BodyOverlapRequest overlap;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap, .bytes = sizeof(overlap), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap, .bytes = EMBED_SIZEOF(overlap), .val = 0);
         overlap.labels_before = earlier->labels;
         overlap.positive_before = earlier->positive;
         overlap.labels_after = later->labels;
@@ -2586,14 +2595,15 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
     }
     const unsigned int pairs = (total > 0L) ? (unsigned int)total : 0u;
     unsigned int *const before = (unsigned int *)platform_cell_taken(
-        ((embed_word)pairs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)pairs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const after = (unsigned int *)platform_cell_taken(
-        ((embed_word)pairs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)pairs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const weights = (unsigned int *)platform_cell_taken(
-        ((embed_word)pairs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)pairs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const chosen = (unsigned char *)platform_cell_cleared(
         (embed_word)pairs + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (total >= 0L) && (before != NULL) && (after != NULL) && (weights != NULL) && (chosen != NULL);
+    int ok = (total >= 0L) && (before != EMBED_NULL) && (after != EMBED_NULL) && (weights != EMBED_NULL) &&
+             (chosen != EMBED_NULL);
     unsigned int linked = 0u;
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
@@ -2609,7 +2619,7 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
         linked += 1u;
     }
     HeaviestMatchingRequest matching;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &matching, .bytes = sizeof(matching), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &matching, .bytes = EMBED_SIZEOF(matching), .val = 0);
     matching.before = before;
     matching.after = after;
     matching.counts = weights;
@@ -2652,8 +2662,8 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
 
 // the verdicts over every body of `own`, with its partners read from `before` and `after`. Either can be `own` itself,
 // with its level-0 body located in it. The verdicts run on the device and on the host, which must agree word for word.
-// `counted` takes how many lanes are truthy for each verdict. `truthy[output]`, where it is not NULL, takes 1 for each
-// lane truthy on it
+// `counted` takes how many lanes are truthy for each verdict. `truthy[output]`, where it is not EMBED_NULL, takes 1 for
+// each lane truthy on it
 static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const unsigned int *before_index,
                               const KneeRung *after, const unsigned int *after_index, unsigned long long rise,
                               unsigned long long fall, const MaxTreeLayout *layout,
@@ -2677,7 +2687,7 @@ static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const
     unsigned int output_offset[KNEE_LADDER_OUTPUTS] = {0u, 0u};
     unsigned int output_bits[KNEE_LADDER_OUTPUTS] = {0u, 0u};
     EngineRecordRequest encode;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &encode, .bytes = sizeof(encode), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &encode, .bytes = EMBED_SIZEOF(encode), .val = 0);
     encode.steps = program;
     encode.count = steps;
     encode.field_bits = layout->bits;
@@ -2692,17 +2702,18 @@ static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const
     encode.output_count = KNEE_LADDER_OUTPUTS;
     encode.output_offset = output_offset;
     encode.output_bits = output_bits;
-    CycleRecord *record = NULL;
-    int ok = (program != NULL) && (engine_record_encode(&encode, &record, error) != ENGINE_ERROR);
+    CycleRecord *record = EMBED_NULL;
+    int ok = (program != EMBED_NULL) && (engine_record_encode(&encode, &record, error) != ENGINE_ERROR);
     const unsigned int out_limbs = ok ? cycle_record_out_limbs(record) : 0u;
     const embed_word lanes = (embed_word)own->count;
-    unsigned int *const index = (unsigned int *)platform_cell_taken(
-        lanes * KNEE_LADDER_MEMBERS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index =
+        (unsigned int *)platform_cell_taken(lanes * KNEE_LADDER_MEMBERS * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device = (unsigned int *)platform_cell_taken(
-        (lanes * out_limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (lanes * out_limbs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host = (unsigned int *)platform_cell_taken(
-        (lanes * out_limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (index != NULL) && (device != NULL) && (host != NULL);
+        (lanes * out_limbs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (index != EMBED_NULL) && (device != EMBED_NULL) && (host != EMBED_NULL);
     for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         index[(lane * KNEE_LADDER_MEMBERS) + KNEE_LADDER_OWN] = (unsigned int)lane;
@@ -2740,8 +2751,9 @@ static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const
     sweep.records = host;
     sweep.sweep_microseconds = &host_us;
     const long proved = (swept == (long)lanes) ? engine_record_host(&encode, &sweep) : -1L;
-    const int same = (proved == (long)lanes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
-                                                            .bytes = lanes * out_limbs * sizeof(unsigned int)) == 0);
+    const int same =
+        (proved == (long)lanes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
+                                               .bytes = lanes * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
     if (ok && !same)
     {
         EngineNote engine_note;
@@ -2773,13 +2785,13 @@ static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const
                 (knee_field_low(&device[lane * out_limbs], output_offset[output], output_bits[output]) != 0ULL) ? 1u
                                                                                                                 : 0u;
             counted[output] += verdict;
-            if (truthy[output] != NULL)
+            if (truthy[output] != EMBED_NULL)
             {
                 truthy[output][lane] = (unsigned char)verdict;
             }
         }
     }
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         cycle_record_release(record);
     }
@@ -2831,37 +2843,39 @@ static int knee_ladder_write(const char *dir, const char *name, const MaxTreeLay
 {
     char path[PLATFORM_PATH_BYTES];
     char part[PLATFORM_PATH_BYTES];
-    VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&path_line, dir);
     mmgr_line_ch(&path_line, '/');
     mmgr_line_put(&path_line, name);
     mmgr_line_put(&path_line, ".ladder");
     const int path_whole = (mmgr_line_finish(&path_line) != 0u);
-    VerbaLinea part_line = mmgr_line_over(part, sizeof(part));
+    VerbaLinea part_line = mmgr_line_over(part, EMBED_SIZEOF(part));
     mmgr_line_put(&part_line, path);
     mmgr_line_put(&part_line, ".part");
     int ok = path_whole && (mmgr_line_finish(&part_line) != 0u);
-    PlatformFile *const file = ok ? platform_file_open(part, "wb") : NULL;
+    PlatformFile *const file = ok ? platform_file_open(part, "wb") : EMBED_NULL;
     // the counts are a series' bodies and rungs, bounded far below 2^32 by the volume's own voxels
     const unsigned int head[5] = {MAX_TREE_FIELDS, layout->limbs, rungs, (unsigned int)peaked,
                                   (unsigned int)(magnitudes->count - peaked)};
-    ok = (file != NULL) && (platform_file_write_items(head, sizeof(unsigned int), 5u, file) == 5u) &&
-         (platform_file_write_items(layout->bits, sizeof(unsigned int), MAX_TREE_FIELDS, file) == MAX_TREE_FIELDS) &&
-         (platform_file_write_items(layout->offset, sizeof(unsigned int), MAX_TREE_FIELDS, file) == MAX_TREE_FIELDS) &&
-         (platform_file_write_items(rung_words, sizeof(unsigned int), (embed_word)rungs * 5u, file) ==
+    ok = (file != EMBED_NULL) && (platform_file_write_items(head, EMBED_SIZEOF(unsigned int), 5u, file) == 5u) &&
+         (platform_file_write_items(layout->bits, EMBED_SIZEOF(unsigned int), MAX_TREE_FIELDS, file) ==
+          MAX_TREE_FIELDS) &&
+         (platform_file_write_items(layout->offset, EMBED_SIZEOF(unsigned int), MAX_TREE_FIELDS, file) ==
+          MAX_TREE_FIELDS) &&
+         (platform_file_write_items(rung_words, EMBED_SIZEOF(unsigned int), (embed_word)rungs * 5u, file) ==
           ((embed_word)rungs * 5u));
     // each magnitude read out of its movable cell into one cell of the call, then written: the temporary tier
     unsigned int *const magnitude =
-        (unsigned int *)platform_cell_taken((unsigned long long)layout->limbs * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((unsigned long long)layout->limbs * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (magnitude != NULL);
+    ok = ok && (magnitude != EMBED_NULL);
     for (unsigned long long body = 0ULL; ok && (body < magnitudes->count); body += 1ULL)
     {
         ok = platform_array_read(magnitudes, body, magnitude) &&
-             (platform_file_write_items(magnitude, sizeof(unsigned int), layout->limbs, file) == layout->limbs);
+             (platform_file_write_items(magnitude, EMBED_SIZEOF(unsigned int), layout->limbs, file) == layout->limbs);
     }
     platform_cell_released(magnitude, platform_place_g_program_owner);
-    ok = (file != NULL) && (platform_file_close(file) == 0) && ok;
+    ok = (file != EMBED_NULL) && (platform_file_close(file) == 0) && ok;
     if (path_whole)
     {
         platform_file_removed(path);
@@ -2923,11 +2937,11 @@ static unsigned long long knee_ladder_bytes(const EngineResidualRequest *widest,
     {
         return 0ULL;
     }
-    const unsigned long long packed = knee_allocation_bytes((room->bodies + 1ULL) * limbs * sizeof(unsigned int));
+    const unsigned long long packed = knee_allocation_bytes((room->bodies + 1ULL) * limbs * EMBED_SIZEOF(unsigned int));
     const unsigned long long tree = max_tree_objects_bytes((embed_word)voxels, (embed_word)room->bodies);
     const unsigned long long verdicts =
         packed + (KNEE_LADDER_MEMBERS * packed) +
-        knee_allocation_bytes(room->bodies * KNEE_LADDER_MEMBERS * sizeof(unsigned int));
+        knee_allocation_bytes(room->bodies * KNEE_LADDER_MEMBERS * EMBED_SIZEOF(unsigned int));
     // the link of two rungs gives the overlap no lags
     const unsigned long long overlap = body_overlap_bytes(voxels, room->runs, 0ULL);
     return (tree == 0ULL) ? 0ULL
@@ -2941,7 +2955,7 @@ static unsigned long long knee_ladder_bytes(const EngineResidualRequest *widest,
 static void knee_ladder_widest(const unsigned int extent[KNEE_RANK], const KneeSpacing *spacing,
                                const unsigned int comb[KNEE_RANK], EngineResidualRequest *widest)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = widest, .bytes = sizeof(*widest), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = widest, .bytes = EMBED_SIZEOF(*widest), .val = 0);
     for (unsigned int step = 0u; step < KNEE_LADDER_RUNGS; step += 1u)
     {
         KneeOrders orders;
@@ -3005,7 +3019,7 @@ static int knee_ladder_release(unsigned long long declared, KneeJob *job)
 static int knee_ladder_reserve(const EngineResidualRequest *widest, unsigned long long voxels, const KneeRoom *room)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineResidualRequest reserved = *widest;
     reserved.error = &error;
     return (engine_residual_reserve(&reserved) == 0L) &&
@@ -3019,8 +3033,8 @@ static int knee_ladder_reserve(const EngineResidualRequest *widest, unsigned lon
 // The ladder cuts a rung into bodies, links it to the rung before, and runs its verdicts. These tell which bodies rose,
 // and which bodies of the rung before peaked. The ladder ends where no body rose, where the window of an axis is longer
 // than the axis, or where the residual refuses the orders. Each rung is one line. The last line of a series reports why
-// it ended and how many bodies are still open. Where `bodies` is not NULL, the ladder writes the peaked and open bodies
-// there (knee_ladder_write).
+// it ended and how many bodies are still open. Where `bodies` is not EMBED_NULL, the ladder writes the peaked and open
+// bodies there (knee_ladder_write).
 //
 // The series' job declares every device byte that the ladder occupies at its widest rung (knee_ladder_bytes). The
 // series gives the device back before it returns. Where its ladder would declare more than s_device_cap, the ladder
@@ -3056,15 +3070,15 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
         return KNEE_LADDER_WHOLE;
     }
     EngineSignum root;
-    unsigned short *const volume = knee_load(series, &root, NULL);
-    if (volume == NULL)
+    unsigned short *const volume = knee_load(series, &root, EMBED_NULL);
+    if (volume == EMBED_NULL)
     {
         return 0;
     }
     unsigned long long shape[KNEE_RANK];
     knee_shape(series, shape);
     KneeJob job;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
     if ((declared != 0ULL) && !knee_job_submit("knee ladder", shape, declared, &job))
     {
         platform_cell_released(volume, platform_place_g_program_owner);
@@ -3077,9 +3091,9 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
         return 0;
     }
     KneeRung rungs[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rungs, .bytes = sizeof(rungs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rungs, .bytes = EMBED_SIZEOF(rungs), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     int ok = 1;
     int left_whole = 0;
     int series_ok = 1;
@@ -3089,11 +3103,11 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
     unsigned int made = 0u;
     // The magnitudes grow rung by rung, between the cells of each rung: the movable tier
     PlatformArray magnitudes;
-    platform_array_begun(&magnitudes, (unsigned long long)layout.limbs * sizeof(unsigned int),
+    platform_array_begun(&magnitudes, (unsigned long long)layout.limbs * EMBED_SIZEOF(unsigned int),
                          platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     unsigned int rung_words[KNEE_LADDER_RUNGS * 5u];
-    unsigned char *last_rose = NULL;
-    const KneeRung *last = NULL;
+    unsigned char *last_rose = EMBED_NULL;
+    const KneeRung *last = EMBED_NULL;
     for (unsigned int step = 0u; ok && (step < KNEE_LADDER_RUNGS); step += 1u)
     {
         KneeRung *const here = &rungs[step % 3u];
@@ -3112,7 +3126,7 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
             longer |= (unsigned int)(knee_rung_window(&here->orders, axis) > (unsigned long long)extent[axis]);
         }
         EngineError refusal;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &refusal, .bytes = sizeof(refusal), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &refusal, .bytes = EMBED_SIZEOF(refusal), .val = 0);
         if (longer != 0u)
         {
             ended = "a window is longer than its axis";
@@ -3129,7 +3143,7 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
         if (cut < 0)
         {
             ended = "the residual refuses the orders on this extent";
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             engine_error_clear();
             break;
         }
@@ -3189,9 +3203,9 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
         unsigned char *const rose =
             ok ? (unsigned char *)platform_cell_cleared((embed_word)here->count + 1u, 1u,
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-               : NULL;
-        unsigned char *const own_truthy[KNEE_LADDER_OUTPUTS] = {rose, NULL};
-        ok = ok && (rose != NULL) &&
+               : EMBED_NULL;
+        unsigned char *const own_truthy[KNEE_LADDER_OUTPUTS] = {rose, EMBED_NULL};
+        ok = ok && (rose != EMBED_NULL) &&
              knee_rung_verdicts(here, (step == 0u) ? here : before, here->before, here, here->after,
                                 (step == 0u) ? 0ULL : (here->gain - before->gain), 0ULL, &layout, own_counted,
                                 own_truthy, &error);
@@ -3202,10 +3216,10 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
             (ok && (step != 0u))
                 ? (unsigned char *)platform_cell_cleared((embed_word)before->count + 1u, 1u,
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                : NULL;
-        unsigned char *const before_truthy[KNEE_LADDER_OUTPUTS] = {NULL, peaked};
+                : EMBED_NULL;
+        unsigned char *const before_truthy[KNEE_LADDER_OUTPUTS] = {EMBED_NULL, peaked};
         ok = ok && ((step == 0u) ||
-                    ((peaked != NULL) &&
+                    ((peaked != EMBED_NULL) &&
                      knee_rung_verdicts(before, (step == 1u) ? before : earliest, before->before, here, before->after,
                                         (step == 1u) ? 0ULL : (before->gain - earliest->gain),
                                         here->gain - before->gain, &layout, before_counted, before_truthy, &error)));
@@ -3258,13 +3272,13 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
     const int released = !series_ok || knee_ladder_release(declared, &job);
     // the ladder keeps the bodies that the last rung leaves on the rise, after the peaked ones
     const embed_word peaked_count = (embed_word)magnitudes.count;
-    for (unsigned int body = 0u; ok && (last != NULL) && (body < last->count); body += 1u)
+    for (unsigned int body = 0u; ok && (last != EMBED_NULL) && (body < last->count); body += 1u)
     {
         ok = (last_rose[body] == 0u) ||
              platform_array_appended(&magnitudes, &last->magnitudes[(embed_word)body * layout.limbs]);
     }
-    const int written = ok && ((bodies == NULL) || knee_ladder_write(bodies, series->name, &layout, rung_words, made,
-                                                                     &magnitudes, peaked_count));
+    const int written = ok && ((bodies == EMBED_NULL) || knee_ladder_write(bodies, series->name, &layout, rung_words,
+                                                                           made, &magnitudes, peaked_count));
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         knee_rung_release(&rungs[at]);
@@ -3340,14 +3354,14 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
 //                      `[--device-bytes <bytes>]`
 static int knee_ladder(int argc, char **argv)
 {
-    const char *readings = NULL;
-    const char *spacing_path = NULL;
-    const char *set = NULL;
-    const char *out = NULL;
-    const char *list = NULL;
-    const char *bodies = NULL;
-    const char *waiting = NULL;
-    const char *device_bytes = NULL;
+    const char *readings = EMBED_NULL;
+    const char *spacing_path = EMBED_NULL;
+    const char *set = EMBED_NULL;
+    const char *out = EMBED_NULL;
+    const char *list = EMBED_NULL;
+    const char *bodies = EMBED_NULL;
+    const char *waiting = EMBED_NULL;
+    const char *device_bytes = EMBED_NULL;
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
@@ -3384,7 +3398,7 @@ static int knee_ladder(int argc, char **argv)
                            ? value
                            : device_bytes;
     }
-    if ((readings == NULL) || (spacing_path == NULL) || (set == NULL) || (out == NULL))
+    if ((readings == EMBED_NULL) || (spacing_path == EMBED_NULL) || (set == EMBED_NULL) || (out == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -3414,13 +3428,14 @@ static int knee_ladder(int argc, char **argv)
         return 1;
     }
     s_confirming = 1;
-    s_waiting = ((waiting != NULL) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = waiting,
-                                                                    .end = NULL, .base = 10)
-                                   : KNEE_LADDER_WAITING_SECONDS) *
+    s_waiting = ((waiting != EMBED_NULL) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                          .src = waiting, .end = EMBED_NULL, .base = 10)
+                                         : KNEE_LADDER_WAITING_SECONDS) *
                 1000000ULL;
-    s_device_cap = (device_bytes != NULL) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                           .src = device_bytes, .end = NULL, .base = 10)
-                                          : (device_total / 2ULL);
+    s_device_cap = (device_bytes != EMBED_NULL)
+                       ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = device_bytes,
+                                                        .end = EMBED_NULL, .base = 10)
+                       : (device_total / 2ULL);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  a series' ladder may declare ");
@@ -3437,7 +3452,7 @@ static int knee_ladder(int argc, char **argv)
     KneePeriod *const periods = knee_periods_read(readings, &period_count);
     unsigned long long spacing_count = 0ULL;
     KneeSpacing *const spacings = knee_spacings_read(spacing_path, &spacing_count);
-    if ((periods == NULL) || (spacings == NULL))
+    if ((periods == EMBED_NULL) || (spacings == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -3472,23 +3487,23 @@ static int knee_ladder(int argc, char **argv)
     {
         // the sort of MMgr, a merge through a temporary cell of every element
         void *const sort_scratch =
-            platform_cell_taken((unsigned long long)((embed_word)written.count) * (sizeof(char *)),
+            platform_cell_taken((unsigned long long)((embed_word)written.count) * (EMBED_SIZEOF(char *)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = written.lines, .bytes = sizeof(char *), .scratch = sort_scratch,
-                         .count = (embed_word)written.count, .order = knee_text_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = written.lines, .bytes = EMBED_SIZEOF(char *),
+                         .scratch = sort_scratch, .count = (embed_word)written.count, .order = knee_text_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     PlatformFile *const file = platform_file_open(out, "ab");
-    const int header_written = (file != NULL) && (existed || knee_text_written(&header, file));
+    const int header_written = (file != EMBED_NULL) && (existed || knee_text_written(&header, file));
     platform_text_ended(&header);
     if (!header_written)
     {
-        if (file != NULL)
+        if (file != EMBED_NULL)
         {
             platform_file_close(file);
         }
@@ -3503,9 +3518,9 @@ static int knee_ladder(int argc, char **argv)
         }
         return 1;
     }
-    char **names = NULL;
+    char **names = EMBED_NULL;
     unsigned int count = 0u;
-    if (list != NULL)
+    if (list != EMBED_NULL)
     {
         // The program reads its series names once and keeps them to its end: the persistent tier
         KneeLines listed;
@@ -3527,23 +3542,24 @@ static int knee_ladder(int argc, char **argv)
         const KneePeriod *const period =
             knee_name_copied(period_key.name, names[at])
                 ? (const KneePeriod *)platform_sorted_found(&period_key, periods, (embed_word)period_count,
-                                                            sizeof(KneePeriod), knee_period_order)
-                : NULL;
+                                                            EMBED_SIZEOF(KneePeriod), knee_period_order)
+                : EMBED_NULL;
         KneeSpacing spacing_key;
         const KneeSpacing *const spacing =
             knee_name_copied(spacing_key.name, names[at])
                 ? (const KneeSpacing *)platform_sorted_found(&spacing_key, spacings, (embed_word)spacing_count,
-                                                             sizeof(KneeSpacing), knee_spacing_order)
-                : NULL;
+                                                             EMBED_SIZEOF(KneeSpacing), knee_spacing_order)
+                : EMBED_NULL;
         KneeSeries series;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = sizeof(series), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = EMBED_SIZEOF(series), .val = 0);
         series.set = set;
         series.name = names[at];
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         // the loop below leaves out a series with no reading, no whole spacing or no head
-        if ((period == NULL) || (spacing == NULL) || (spacing->present[0] == 0u) || (spacing->present[1] == 0u) ||
-            (spacing->present[2] == 0u) || (engine_iapx_head(set, names[at], series.extent, &error) != 0L))
+        if ((period == EMBED_NULL) || (spacing == EMBED_NULL) || (spacing->present[0] == 0u) ||
+            (spacing->present[1] == 0u) || (spacing->present[2] == 0u) ||
+            (engine_iapx_head(set, names[at], series.extent, &error) != 0L))
         {
             continue;
         }
@@ -3566,7 +3582,7 @@ static int knee_ladder(int argc, char **argv)
     for (unsigned int at = 0u; (stopped == 0) && (at < count); at += 1u)
     {
         if ((written.count != 0ULL) && (platform_sorted_found(&names[at], written.lines, (embed_word)written.count,
-                                                              sizeof(char *), knee_text_order) != NULL))
+                                                              EMBED_SIZEOF(char *), knee_text_order) != EMBED_NULL))
         {
             continue;
         }
@@ -3574,23 +3590,23 @@ static int knee_ladder(int argc, char **argv)
         const KneePeriod *const period =
             knee_name_copied(period_key.name, names[at])
                 ? (const KneePeriod *)platform_sorted_found(&period_key, periods, (embed_word)period_count,
-                                                            sizeof(KneePeriod), knee_period_order)
-                : NULL;
+                                                            EMBED_SIZEOF(KneePeriod), knee_period_order)
+                : EMBED_NULL;
         KneeSpacing spacing_key;
         const KneeSpacing *const spacing =
             knee_name_copied(spacing_key.name, names[at])
                 ? (const KneeSpacing *)platform_sorted_found(&spacing_key, spacings, (embed_word)spacing_count,
-                                                             sizeof(KneeSpacing), knee_spacing_order)
-                : NULL;
+                                                             EMBED_SIZEOF(KneeSpacing), knee_spacing_order)
+                : EMBED_NULL;
         KneeSeries series;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = sizeof(series), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = EMBED_SIZEOF(series), .val = 0);
         series.set = set;
         series.name = names[at];
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        const int whole = (spacing != NULL) && (spacing->present[0] != 0u) && (spacing->present[1] != 0u) &&
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+        const int whole = (spacing != EMBED_NULL) && (spacing->present[0] != 0u) && (spacing->present[1] != 0u) &&
                           (spacing->present[2] != 0u);
-        if ((period == NULL) || !whole || (engine_iapx_head(set, names[at], series.extent, &error) != 0L) ||
+        if ((period == EMBED_NULL) || !whole || (engine_iapx_head(set, names[at], series.extent, &error) != 0L) ||
             (series.extent[0] != 1ULL))
         {
             left += 1u;
@@ -3599,7 +3615,7 @@ static int knee_ladder(int argc, char **argv)
                 mmgr_line_put(output_line, "  left out  ");
                 mmgr_line_put(output_line, names[at]);
                 mmgr_line_put(output_line, "  (");
-                mmgr_line_put(output_line, (period == NULL)
+                mmgr_line_put(output_line, (period == EMBED_NULL)
                                                ? "no reading"
                                                : (!whole ? "a spacing not bounded" : "the head did not read"));
                 mmgr_line_put(output_line, ")");
@@ -3699,7 +3715,7 @@ int program_main(int argc, char **argv)
         platform_line_out_every_write();
         return knee_ladder(argc - 1, argv + 1);
     }
-    const char *out = NULL;
+    const char *out = EMBED_NULL;
     int first_set = 1;
     while ((first_set + 1) < argc)
     {
@@ -3714,7 +3730,7 @@ int program_main(int argc, char **argv)
         }
         first_set += 2;
     }
-    if ((out == NULL) || (first_set >= argc))
+    if ((out == EMBED_NULL) || (first_set >= argc))
     {
         {
             EngineNote engine_note;
@@ -3731,14 +3747,14 @@ int program_main(int argc, char **argv)
 
     // every series of every set, in the sets' order and each set's own sorted order
     KneeRun run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     // the first_set check above leaves one set or more
     const embed_word set_count = (embed_word)(argc - first_set);
     // Each set lists its names once, and the series take their cell once at the sum of the counts. The lists and the
     // series last to the end of the program: the persistent tier
     KneeListing *const listings = (KneeListing *)platform_cell_cleared(
-        set_count, sizeof(KneeListing), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (listings == NULL)
+        set_count, EMBED_SIZEOF(KneeListing), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (listings == EMBED_NULL)
     {
         return 1;
     }
@@ -3748,9 +3764,9 @@ int program_main(int argc, char **argv)
         listings[set_at].count = engine_set_samples(argv[first_set + (int)set_at], &listings[set_at].names);
         series_count += listings[set_at].count;
     }
-    run.series = (KneeSeries *)platform_cell_taken((series_count + 1ULL) * sizeof(KneeSeries),
+    run.series = (KneeSeries *)platform_cell_taken((series_count + 1ULL) * EMBED_SIZEOF(KneeSeries),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (run.series == NULL)
+    if (run.series == EMBED_NULL)
     {
         return 1;
     }
@@ -3761,11 +3777,11 @@ int program_main(int argc, char **argv)
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             KneeSeries *const series = &run.series[run.count];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = series, .bytes = sizeof(*series), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = series, .bytes = EMBED_SIZEOF(*series), .val = 0);
             series->set = argv[set];
             series->name = names[at];
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             if (engine_iapx_head(argv[set], names[at], series->extent, &error) != 0L)
             {
                 {
@@ -3812,13 +3828,13 @@ int program_main(int argc, char **argv)
         }
     }
     // The run's index, groups and marks last to the end of the program: the persistent tier
-    run.by_name = (KneeSeries **)platform_cell_taken((embed_word)run.count * sizeof(KneeSeries *),
+    run.by_name = (KneeSeries **)platform_cell_taken((embed_word)run.count * EMBED_SIZEOF(KneeSeries *),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    run.groups = (KneeGroup *)platform_cell_cleared((embed_word)run.count, sizeof(KneeGroup),
+    run.groups = (KneeGroup *)platform_cell_cleared((embed_word)run.count, EMBED_SIZEOF(KneeGroup),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     run.done = (unsigned char *)platform_cell_cleared((embed_word)run.count * KNEE_RANK, 1u,
                                                       platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((run.count == 0ULL) || (run.by_name == NULL) || (run.groups == NULL) || (run.done == NULL))
+    if ((run.count == 0ULL) || (run.by_name == EMBED_NULL) || (run.groups == EMBED_NULL) || (run.done == EMBED_NULL))
     {
         {
             EngineNote engine_note;
@@ -3836,14 +3852,14 @@ int program_main(int argc, char **argv)
     {
         // the sort of MMgr, a merge through a temporary cell of every element
         void *const sort_scratch =
-            platform_cell_taken((unsigned long long)((embed_word)run.count) * (sizeof(KneeSeries *)),
+            platform_cell_taken((unsigned long long)((embed_word)run.count) * (EMBED_SIZEOF(KneeSeries *)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = run.by_name, .bytes = sizeof(KneeSeries *),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = run.by_name, .bytes = EMBED_SIZEOF(KneeSeries *),
                          .scratch = sort_scratch, .count = (embed_word)run.count, .order = knee_name_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
@@ -3871,15 +3887,16 @@ int program_main(int argc, char **argv)
     {
         KneeSeries *const series = &run.series[at];
         unsigned int group = 0u;
-        while ((group < group_count) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = run.groups[group].extent,
-                                                    .other = series->extent, .bytes = sizeof(series->extent)) != 0))
+        while ((group < group_count) &&
+               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = run.groups[group].extent, .other = series->extent,
+                           .bytes = EMBED_SIZEOF(series->extent)) != 0))
         {
             group += 1u;
         }
         if (group == group_count)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run.groups[group].extent, .src = series->extent,
-                       .bytes = sizeof(series->extent));
+                       .bytes = EMBED_SIZEOF(series->extent));
             group_count += 1u;
         }
         series->group = group;
@@ -3947,7 +3964,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
     PlatformFile *const draws_file = platform_file_open(draws_path, "ab");
-    if ((draws_file == NULL) || (!draws_existed && !knee_text_written(&header, draws_file)))
+    if ((draws_file == EMBED_NULL) || (!draws_existed && !knee_text_written(&header, draws_file)))
     {
         {
             EngineNote engine_note;
@@ -3976,8 +3993,8 @@ int program_main(int argc, char **argv)
             continue;
         }
         EngineSignum root;
-        unsigned short *const volume = knee_load(series, &root, NULL);
-        if (volume == NULL)
+        unsigned short *const volume = knee_load(series, &root, EMBED_NULL);
+        if (volume == EMBED_NULL)
         {
             return 1;
         }
@@ -3989,8 +4006,8 @@ int program_main(int argc, char **argv)
             }
             const unsigned long long draw = series->place + (turn * group->count);
             KneeCall call;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = sizeof(call), .val = 0);
-            if (!knee_period_call(series, volume, &root, "knee period draw", draw, NULL, &call) ||
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = EMBED_SIZEOF(call), .val = 0);
+            if (!knee_period_call(series, volume, &root, "knee period draw", draw, EMBED_NULL, &call) ||
                 !knee_fold(group, call.heights))
             {
                 platform_cell_released(volume, platform_place_g_program_owner);
@@ -4073,8 +4090,9 @@ int program_main(int argc, char **argv)
         }
         return 1;
     }
-    PlatformFile *const tops_file = knee_path(tops_path, out, "tops.tsv") ? platform_file_open(tops_path, "wb") : NULL;
-    if ((tops_file == NULL) || !knee_text_written(&tops, tops_file))
+    PlatformFile *const tops_file =
+        knee_path(tops_path, out, "tops.tsv") ? platform_file_open(tops_path, "wb") : EMBED_NULL;
+    if ((tops_file == EMBED_NULL) || !knee_text_written(&tops, tops_file))
     {
         {
             EngineNote engine_note;
@@ -4113,7 +4131,7 @@ int program_main(int argc, char **argv)
         read_count += run.done[at];
     }
     PlatformFile *const readings_file = platform_file_open(readings_path, "ab");
-    if ((readings_file == NULL) || (!readings_existed && !knee_text_written(&readings_header, readings_file)))
+    if ((readings_file == EMBED_NULL) || (!readings_existed && !knee_text_written(&readings_header, readings_file)))
     {
         {
             EngineNote engine_note;
@@ -4134,10 +4152,10 @@ int program_main(int argc, char **argv)
         }
         const KneeSeries *const series = &run.series[at];
         EngineSignum root;
-        unsigned short *const volume = knee_load(series, &root, NULL);
+        unsigned short *const volume = knee_load(series, &root, EMBED_NULL);
         KneeCall call;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = sizeof(call), .val = 0);
-        if ((volume == NULL) ||
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = EMBED_SIZEOF(call), .val = 0);
+        if ((volume == EMBED_NULL) ||
             !knee_period_call(series, volume, &root, "knee period read", 0ULL, run.groups[series->group].top, &call))
         {
             platform_cell_released(volume, platform_place_g_program_owner);

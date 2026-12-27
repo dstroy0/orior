@@ -20,12 +20,12 @@ static void qry_shared_named(const char *path, char *name)
     {
         hash = (hash ^ (unsigned char)*at) * 0x100000001b3ULL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = s_prefix, .bytes = sizeof(s_prefix) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = s_prefix, .bytes = EMBED_SIZEOF(s_prefix) - 1u);
     for (unsigned int digit = 0u; digit < 16u; digit += 1u)
     {
-        name[sizeof(s_prefix) - 1u + digit] = s_digits[(hash >> (60u - (4u * digit))) & 0xfULL];
+        name[EMBED_SIZEOF(s_prefix) - 1u + digit] = s_digits[(hash >> (60u - (4u * digit))) & 0xfULL];
     }
-    name[sizeof(s_prefix) - 1u + 16u] = '\0';
+    name[EMBED_SIZEOF(s_prefix) - 1u + 16u] = '\0';
 }
 
 static char s_name[32];
@@ -38,13 +38,13 @@ QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes)
     // the code sizes the region whole, and its bytes are what the system allocates
     if ((memory < 0) || (kernel_ftruncate(memory, (kernel_offset)bytes) != 0))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     void *const view =
-        kernel_mmap(NULL, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
+        kernel_mmap(EMBED_NULL, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
     kernel_close(memory);
     s_bytes = bytes;
-    return (view == KERNEL_MAP_FAILED) ? NULL : (QryShared *)view;
+    return (view == KERNEL_MAP_FAILED) ? EMBED_NULL : (QryShared *)view;
 }
 
 void qry_writer_shared_released(QryShared *shared)
@@ -81,23 +81,23 @@ QryShared *qry_member_shared(const char *path)
     const int memory = kernel_shm_open(name, KERNEL_O_RDWR, 0600);
     if (memory < 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the writer sizes the object after it names it. One not yet sized, or whose whole the writer has not written yet,
     // is no run yet
     KernelFacts st;
-    if ((kernel_fstat(memory, &st) != 0) || ((unsigned long long)st.st_size < sizeof(QryShared)))
+    if ((kernel_fstat(memory, &st) != 0) || ((unsigned long long)st.st_size < EMBED_SIZEOF(QryShared)))
     {
         kernel_close(memory);
-        return NULL;
+        return EMBED_NULL;
     }
     // the region's bytes an embed_word counts
-    void *const view =
-        kernel_mmap(NULL, (embed_word)st.st_size, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
+    void *const view = kernel_mmap(EMBED_NULL, (embed_word)st.st_size, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                   KERNEL_MAP_SHARED, memory, 0);
     kernel_close(memory);
     if (view == KERNEL_MAP_FAILED)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     QryShared *const shared = (QryShared *)view;
     // macOS counts the object in whole pages. Thus the size is the whole that the writer wrote, or more
@@ -105,7 +105,7 @@ QryShared *qry_member_shared(const char *path)
     if ((whole == 0ULL) || (whole > (unsigned long long)st.st_size))
     {
         kernel_munmap(view, (embed_word)st.st_size);
-        return NULL;
+        return EMBED_NULL;
     }
     return shared;
 }

@@ -17,13 +17,13 @@ static char s_sass_output[SASS_OUTPUT_CAPACITY];
 int sass_run(const char *const *command, const char *output_path)
 {
     // the output joins in s_sass_output, and goes to `output_path` as a file that a tool reads once the process ends
-    const InterfaceProbe probe = {command, NULL, SASS_LIMIT};
+    const InterfaceProbe probe = {command, EMBED_NULL, SASS_LIMIT};
     InterfaceAnswer answer;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = EMBED_SIZEOF(answer), .val = 0);
     answer.output = s_sass_output;
-    answer.output_capacity = sizeof(s_sass_output);
+    answer.output_capacity = EMBED_SIZEOF(s_sass_output);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     if (interface_probe_run(&probe, &answer, &error) != 0L)
     {
         {
@@ -41,7 +41,7 @@ int sass_run(const char *const *command, const char *output_path)
         }
         return -1;
     }
-    if (answer.output_bytes >= (unsigned long long)sizeof(s_sass_output))
+    if (answer.output_bytes >= (unsigned long long)EMBED_SIZEOF(s_sass_output))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -58,8 +58,8 @@ int sass_run(const char *const *command, const char *output_path)
         return -1;
     }
     char read[1024];
-    if ((output_path != NULL) &&
-        (qry_member_tool_written(output_path, s_sass_output, answer.output_bytes, read, sizeof(read)) == 0ULL))
+    if ((output_path != EMBED_NULL) &&
+        (qry_member_tool_written(output_path, s_sass_output, answer.output_bytes, read, EMBED_SIZEOF(read)) == 0ULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -107,7 +107,7 @@ static embed_word sass_address_length(const char *text)
     embed_word digits = 0u;
     while ((text[2u + digits] != '\0') &&
            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = "0123456789abcdef", .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .byte = text[2u + digits]) != NULL))
+                       .byte = text[2u + digits]) != EMBED_NULL))
     {
         digits += 1u;
     }
@@ -120,8 +120,9 @@ static unsigned long long sass_word_read(const char *text, const char *line_end,
 {
     const char *const start = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                          .other = "/* 0x", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    *found = (start != NULL) && (start < line_end);
-    return *found ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = start + 5, .end = NULL, .base = 16) : 0ULL;
+    *found = (start != EMBED_NULL) && (start < line_end);
+    return *found ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = start + 5, .end = EMBED_NULL, .base = 16)
+                  : 0ULL;
 }
 
 int sass_listing_read(const char *output, SassListing *listing)
@@ -134,7 +135,7 @@ int sass_listing_read(const char *output, SassListing *listing)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
         const char *const line_end =
-            (newline != NULL)
+            (newline != EMBED_NULL)
                 ? newline
                 : (line + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         const char *address = line;
@@ -153,7 +154,7 @@ int sass_listing_read(const char *output, SassListing *listing)
             SassInstruction *const instruction = &listing->instructions[listing->count];
             listing->count += 1u;
             instruction->address =
-                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = address + 2, .end = NULL, .base = 16);
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = address + 2, .end = EMBED_NULL, .base = 16);
             const char *text = address + address_length;
             while ((text < line_end) && (*text == ' '))
             {
@@ -184,7 +185,7 @@ int sass_listing_read(const char *output, SassListing *listing)
             listing->instructions[listing->count - 1u].high = found ? high : 0ULL;
             encoded = 0;
         }
-        line = (newline != NULL) ? (newline + 1) : line_end;
+        line = (newline != EMBED_NULL) ? (newline + 1) : line_end;
     }
     return 1;
 }
@@ -208,7 +209,7 @@ static void sass_token_copy(char *into, const char *text, embed_word length)
 
 void sass_parts_read(const char *text, SassParts *parts)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = sizeof(*parts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = EMBED_SIZEOF(*parts), .val = 0);
     text += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     if (*text == '@')
     {
@@ -311,7 +312,7 @@ static void sass_target_relative(char *text, unsigned long long address)
     }
     char name[SASS_OPERAND_TEXT];
     {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea buffer_line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put_max(&buffer_line, operation,
                           (embed_word)((int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ")));
@@ -322,9 +323,9 @@ static void sass_target_relative(char *text, unsigned long long address)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ',');
     // Explicit casts read each found byte as an offset into the text, which never runs back
     const embed_word target_at =
-        (comma != NULL) ? ((embed_word)(comma - text) + 1u)
-                        : ((embed_word)(operation - text) +
-                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR));
+        (comma != EMBED_NULL) ? ((embed_word)(comma - text) + 1u)
+                              : ((embed_word)(operation - text) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
+                                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR));
     char *target = &text[target_at];
     target += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = target, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     const int negative = (target[0] == '-');
@@ -334,8 +335,8 @@ static void sass_target_relative(char *text, unsigned long long address)
     {
         return;
     }
-    const unsigned long long magnitude =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = target + (negative ? 1 : 0), .end = NULL, .base = 16);
+    const unsigned long long magnitude = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                    .src = target + (negative ? 1 : 0), .end = EMBED_NULL, .base = 16);
     // the address and the distance are both two's complement words of 64 bits, and the call takes their difference as
     // one
     const long long distance = (long long)((negative ? (0ULL - magnitude) : magnitude) - (address + 16ULL));
@@ -358,19 +359,19 @@ static int sass_decode_pass(const char *architecture, const char *path, const un
     char binary[1024];
     char output[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(binary, sizeof(binary));
+        VerbaLinea buffer_line = mmgr_line_over(binary, EMBED_SIZEOF(binary));
         mmgr_line_put(&buffer_line, path);
         mmgr_line_put(&buffer_line, ".bin");
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        VerbaLinea buffer_line = mmgr_line_over(output, EMBED_SIZEOF(output));
         mmgr_line_put(&buffer_line, path);
         mmgr_line_put(&buffer_line, ".out");
         (void)mmgr_line_finish(&buffer_line);
     }
     char read[1024];
-    if (!sass_binary_write(binary, low, high, chosen, count, read, sizeof(read)))
+    if (!sass_binary_write(binary, low, high, chosen, count, read, EMBED_SIZEOF(read)))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -382,7 +383,7 @@ static int sass_decode_pass(const char *architecture, const char *path, const un
         }
         return -1;
     }
-    const char *const command[] = {"nvdisasm", "--binary", architecture, read, NULL};
+    const char *const command[] = {"nvdisasm", "--binary", architecture, read, EMBED_NULL};
     const int status = sass_run(command, output);
     if (status != 0)
     {
@@ -463,17 +464,17 @@ int sass_decode(const char *architecture, const char *path, const unsigned long 
     }
     // the disassembler refused the batch and named each encoding it refused by its address, 16 bytes to an encoding
     int refused[SASS_LISTING_LIMIT];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = refused, .bytes = sizeof(refused), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = refused, .bytes = EMBED_SIZEOF(refused), .val = 0);
     unsigned int named = 0u;
     for (const char *walk =
              EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sass_output(), .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "at address 0x", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-         walk != NULL;
+         walk != EMBED_NULL;
          walk = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = walk + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "at address 0x", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
     {
         const unsigned long long place =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk + 13, .end = NULL, .base = 16) / 16ULL;
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk + 13, .end = EMBED_NULL, .base = 16) / 16ULL;
         if (place < (unsigned long long)count)
         {
             named += refused[place] ? 0u : 1u;
@@ -503,7 +504,7 @@ int sass_decode(const char *architecture, const char *path, const unsigned long 
     }
     char second[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(second, sizeof(second));
+        VerbaLinea buffer_line = mmgr_line_over(second, EMBED_SIZEOF(second));
         mmgr_line_put(&buffer_line, path);
         mmgr_line_put(&buffer_line, "_legal");
         (void)mmgr_line_finish(&buffer_line);

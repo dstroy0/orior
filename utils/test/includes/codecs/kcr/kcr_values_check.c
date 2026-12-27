@@ -139,7 +139,7 @@ static unsigned long long check_next(void)
 static void check_begun(int *values)
 {
     s_base = values;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_coded, .bytes = sizeof(s_coded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_coded, .bytes = EMBED_SIZEOF(s_coded), .val = 0);
     s_faults = 0u;
     s_sites = 0u;
     s_again = 0u;
@@ -174,17 +174,17 @@ static void check_floor(const char *name, const unsigned long long extent[4], un
         s_before[at] = value / 2;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
     unsigned long long bits = 0ULL;
     unsigned long long chunks = 0ULL;
-    const unsigned long long *offsets = NULL;
-    const unsigned int *stream = NULL;
+    const unsigned long long *offsets = EMBED_NULL;
+    const unsigned int *stream = EMBED_NULL;
     CompressionContextEncodeRequest code;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
     CompressionContextDecodeRequest back;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = sizeof(back), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = EMBED_SIZEOF(back), .val = 0);
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
         code.extent[axis] = extent[axis];
@@ -198,7 +198,7 @@ static void check_floor(const char *name, const unsigned long long extent[4], un
     code.error = &error;
     code.planes = planes;
     code.cells = &cells;
-    code.previous = before ? s_before : NULL;
+    code.previous = before ? s_before : EMBED_NULL;
     check_begun(s_values);
     const int coded = (compression_context_encode(&code) == 0L) && check_whole(count, kind == 1u);
     check_line(name, "the encode codes each value after each value that its contexts read", coded);
@@ -207,7 +207,7 @@ static void check_floor(const char *name, const unsigned long long extent[4], un
     back.coefficients = s_back;
     back.error = &error;
     back.planes = planes;
-    back.previous = before ? s_before : NULL;
+    back.previous = before ? s_before : EMBED_NULL;
     check_begun(s_back);
     int same = coded && (compression_context_decode(&back) == 0L) && check_whole(count, 0);
     for (unsigned long long at = 0ULL; same && (at < count); at += 1ULL)
@@ -301,9 +301,9 @@ int program_main(int argc, char **argv)
     static KcrStripModel own;
     static unsigned char bytes[CHECK_VALUES * 16u];
     check_line("value", "4,096 values of the head, each power of two to 2^30 among them, come back",
-               check_values(0, &model, &apm, &own, bytes, sizeof(bytes)));
+               check_values(0, &model, &apm, &own, bytes, EMBED_SIZEOF(bytes)));
     check_line("value", "4,096 values of a strip, each power of two to 2^30 among them, come back",
-               check_values(1, &model, &apm, &own, bytes, sizeof(bytes)));
+               check_values(1, &model, &apm, &own, bytes, EMBED_SIZEOF(bytes)));
 
     const unsigned long long wide[4] = {1ULL, 1ULL, 601ULL, 715ULL};
     const unsigned long long narrow[4] = {1ULL, 1ULL, 3500ULL, 129ULL};

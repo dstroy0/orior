@@ -64,7 +64,7 @@ int runner_system_bash(const RunnerNameCfg *args)
     {
         char base[PATH_MAX_LEN];
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = s_bases[at],
-                       .value_out = base, .capacity = sizeof(base)) &&
+                       .value_out = base, .capacity = EMBED_SIZEOF(base)) &&
             (EMBED_CALL(runner_found_in, WindowsRunnerCtx, .under = base, .name = "\\Git\\bin\\bash.exe",
                         .path = args->path) ||
              EMBED_CALL(runner_found_in, WindowsRunnerCtx, .under = base, .name = "\\Programs\\Git\\bin\\bash.exe",

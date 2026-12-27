@@ -44,12 +44,12 @@ static int head_named(Reddo2dSkeleton *skeleton, unsigned int place, const char 
     if (now < old)
     {
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &names[now + 1u], .src = &names[now],
-                   .bytes = (old - now) * sizeof(Reddo2dNameKey));
+                   .bytes = (old - now) * EMBED_SIZEOF(Reddo2dNameKey));
     }
     if (now > old)
     {
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &names[old], .src = &names[old + 1u],
-                   .bytes = (now - old) * sizeof(Reddo2dNameKey));
+                   .bytes = (now - old) * EMBED_SIZEOF(Reddo2dNameKey));
     }
     names[now] = come;
     return 1;
@@ -91,7 +91,7 @@ static unsigned int head_animation_put(const Reddo2dSkeletonCfg *args, const Red
     Reddo2dAnimation *const old = &args->skeleton->animations[at];
     Reddo2dAnimation come = made->animations[0];
     // the last check of an edit of several pieces has the start, as the keys can come after the statement
-    const int starts = (args->pieces_read != NULL) || (come.start <= old->duration);
+    const int starts = (args->pieces_read != EMBED_NULL) || (come.start <= old->duration);
     if (!starts || !head_named(args->skeleton, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, at), come.name))
     {
         return REDDO2D_UNKNOWN;

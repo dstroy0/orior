@@ -32,17 +32,17 @@ static char s_strokes[256];
 
 static char s_answer[1024];
 
-// git run at the root with the words sent, NULL past the last: 1, its output trimmed into s_out, or 0
+// git run at the root with the words sent, EMBED_NULL past the last: 1, its output trimmed into s_out, or 0
 static int git_run_result(const char *one, const char *two, const char *three, const char *four)
 {
     const char *const words[4] = {one, two, three, four};
     unsigned int count = 0u;
-    while ((count < 4u) && (words[count] != NULL))
+    while ((count < 4u) && (words[count] != EMBED_NULL))
     {
         count += 1u;
     }
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     const int run_result = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                       .request = words, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
@@ -54,8 +54,8 @@ static void repository_created(const char *name)
 {
     cli_unity_folder(name, s_root);
     TEST_ASSERT_TRUE(git_run_result("init", "-q", "-b", "main"));
-    TEST_ASSERT_TRUE(git_run_result("config", "user.name", "t", NULL));
-    TEST_ASSERT_TRUE(git_run_result("config", "user.email", "t@t", NULL));
+    TEST_ASSERT_TRUE(git_run_result("config", "user.name", "t", EMBED_NULL));
+    TEST_ASSERT_TRUE(git_run_result("config", "user.email", "t@t", EMBED_NULL));
 }
 
 // a commit of a file and its next edit, with another file staged apart
@@ -63,21 +63,21 @@ static void part_ready(void)
 {
     repository_created("git_parts");
     cli_unity_file(s_root, "a.txt", "one\ntwo\nthree\nfour\n");
-    (void)git_run_result("add", ".", NULL, NULL);
+    (void)git_run_result("add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_run_result("commit", "-q", "-m", "first");
     cli_unity_file(s_root, "a.txt", "one\nTWO\nthree\nFOUR\n");
     cli_unity_file(s_root, "other.txt", "staged apart\n");
-    (void)git_run_result("add", "other.txt", NULL, NULL);
+    (void)git_run_result("add", "other.txt", EMBED_NULL, EMBED_NULL);
 }
 
 // the part of a.txt committed: whether it was, the reason in s_error
 static int part_committed(const char *message)
 {
-    const CliGitPart part = {"a.txt", s_part_text, sizeof(s_part_text) - 1u};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea line = {s_answer, sizeof(s_answer), 0ULL};
+    const CliGitPart part = {"a.txt", s_part_text, EMBED_SIZEOF(s_part_text) - 1u};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea line = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
     const int committed =
-        EMBED_CALL(cli_git_root.commit_parts, CliGitRootCfg, .root = s_root, .message = message, .whole = NULL,
+        EMBED_CALL(cli_git_root.commit_parts, CliGitRootCfg, .root = s_root, .message = message, .whole = EMBED_NULL,
                    .full_files_count = 0u, .parts = &part, .part_count = 1u, .out = &line, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return committed;
@@ -86,8 +86,8 @@ static int part_committed(const char *message)
 // the branch act `act` on `name`: 1, or 0
 static int branch_acted(const char *act, const char *name, const char *to)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea line = {s_answer, sizeof(s_answer), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea line = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
     return EMBED_CALL(cli_git_root_out.branch_act, CliGitRootOutCfg, .root = s_root, .act = act, .name_read = name,
                       .to = to, .out = &line, .err_msg = &err_msg);
 }
@@ -97,7 +97,7 @@ static void topic_created(void)
 {
     repository_created("git_branches");
     cli_unity_file(s_root, "a.txt", "one");
-    (void)git_run_result("add", ".", NULL, NULL);
+    (void)git_run_result("add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_run_result("commit", "-q", "-m", "first");
     TEST_ASSERT_TRUE(branch_acted("create", "topic", ""));
     cli_unity_file(s_root, "a.txt", "two");
@@ -108,11 +108,11 @@ static void topic_created(void)
 static void commit_added(const char *id, const char *first, const char *second)
 {
     CliDrawn *const drawn = &s_graph.item[s_graph.count];
-    memor.set(&(MemoriaCfg){.dst = drawn, .val = 0, .bytes = sizeof(*drawn)});
+    memor.set(&(MemoriaCfg){.dst = drawn, .val = 0, .bytes = EMBED_SIZEOF(*drawn)});
     drawn->id = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &s_graph.text, .from = id,
                            .length = CLI_UNITY_LENGTH(id));
     const char *const parents[2] = {first, second};
-    for (unsigned int at = 0u; (at < 2u) && (parents[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (at < 2u) && (parents[at] != EMBED_NULL); at += 1u)
     {
         drawn->parent[at] = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &s_graph.text,
                                        .from = parents[at], .length = CLI_UNITY_LENGTH(parents[at]));
@@ -125,18 +125,18 @@ static void commit_added(const char *id, const char *first, const char *second)
 static void graph_positioned_out(void)
 {
     g_platform_guard->buf_release(s_graph.text.bytes, g_git_owner);
-    s_graph.text.bytes = NULL;
+    s_graph.text.bytes = EMBED_NULL;
     s_graph.text.used = 0ULL;
     s_graph.text.capacity = 0ULL;
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &s_graph.text);
     s_graph.count = 0u;
     s_graph.strokes = 0u;
     commit_added("m", "a3", "b2");
-    commit_added("a3", "a2", NULL);
-    commit_added("b2", "b1", NULL);
-    commit_added("b1", "a2", NULL);
-    commit_added("a2", "a1", NULL);
-    commit_added("a1", NULL, NULL);
+    commit_added("a3", "a2", EMBED_NULL);
+    commit_added("b2", "b1", EMBED_NULL);
+    commit_added("b1", "a2", EMBED_NULL);
+    commit_added("a2", "a1", EMBED_NULL);
+    commit_added("a1", EMBED_NULL, EMBED_NULL);
     EMBED_CALL(cli_git_found_internal.layout_out, CliGitFoundCtx, .found = &s_graph);
 }
 
@@ -144,7 +144,7 @@ static void graph_positioned_out(void)
 static const char *strokes_of(unsigned int index)
 {
     const CliDrawn *const drawn = &s_graph.item[index];
-    VerbaLinea line = {s_strokes, sizeof(s_strokes), 0ULL};
+    VerbaLinea line = {s_strokes, EMBED_SIZEOF(s_strokes), 0ULL};
     for (unsigned int at = 0u; at < drawn->stroke_count; at += 1u)
     {
         const unsigned int *const stroke = s_graph.stroke[drawn->first_stroke + at];
@@ -173,7 +173,7 @@ static void two_commits_made(const char *name, const char *first, const char *se
 {
     repository_created(name);
     cli_unity_file(s_root, "a.txt", first);
-    (void)git_run_result("add", ".", NULL, NULL);
+    (void)git_run_result("add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_run_result("commit", "-q", "-m", "first");
     cli_unity_file(s_root, "a.txt", second);
     (void)git_run_result("commit", "-q", "-am", "second");
@@ -182,9 +182,9 @@ static void two_commits_made(const char *name, const char *first, const char *se
 void test_git_with_no_tree_open_is_refused(void)
 {
     static const char *const s_status[1] = {"status"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = NULL,
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = EMBED_NULL,
                                  .request = s_status, .count = 1u, .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS(command_line_message("root.no-folder-open"), s_error);
@@ -194,7 +194,7 @@ void test_the_commit_contains_the_part(void)
 {
     part_ready();
     TEST_ASSERT_TRUE(part_committed("part of a"));
-    TEST_ASSERT_TRUE(git_run_result("show", "HEAD:a.txt", NULL, NULL));
+    TEST_ASSERT_TRUE(git_run_result("show", "HEAD:a.txt", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("one\nTWO\nthree\nfour", s_out);
 }
 
@@ -210,7 +210,7 @@ void test_what_was_staged_apart_stays_staged(void)
 {
     part_ready();
     TEST_ASSERT_TRUE(part_committed("part of a"));
-    TEST_ASSERT_TRUE(git_run_result("status", "--porcelain", NULL, NULL));
+    TEST_ASSERT_TRUE(git_run_result("status", "--porcelain", EMBED_NULL, EMBED_NULL));
     // git's output comes trimmed, the first line's leading space with it
     TEST_ASSERT_EQUAL_STRING("M a.txt\nA  other.txt", s_out);
 }
@@ -219,7 +219,7 @@ void test_the_tree_is_on_a_new_branch_with_its_last_commits_subject(void)
 {
     topic_created();
     g_platform_guard->buf_release(s_branches.text.bytes, g_git_owner);
-    s_branches.text.bytes = NULL;
+    s_branches.text.bytes = EMBED_NULL;
     s_branches.text.used = 0ULL;
     s_branches.text.capacity = 0ULL;
     EMBED_CALL(cli_git_root_found_branches.branches, CliGitRootFoundBranchesCfg, .root = s_root,
@@ -243,7 +243,7 @@ void test_the_tree_is_on_a_new_branch_with_its_last_commits_subject(void)
                                                 .cap = POOL_BYTES}));
     }
     g_platform_guard->buf_release(s_branches.text.bytes, g_git_owner);
-    s_branches.text.bytes = NULL;
+    s_branches.text.bytes = EMBED_NULL;
     s_branches.text.used = 0ULL;
     s_branches.text.capacity = 0ULL;
     TEST_ASSERT_TRUE(current);
@@ -300,7 +300,7 @@ void test_each_lists_texts_are_released(void)
 {
     graph_positioned_out();
     g_platform_guard->buf_release(s_graph.text.bytes, g_git_owner);
-    s_graph.text.bytes = NULL;
+    s_graph.text.bytes = EMBED_NULL;
     s_graph.text.used = 0ULL;
     s_graph.text.capacity = 0ULL;
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_git_owner));
@@ -309,7 +309,7 @@ void test_each_lists_texts_are_released(void)
 
 void test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released(void)
 {
-    CliGitText text = {NULL, NULL, 0ULL, 0ULL, 0, 0};
+    CliGitText text = {EMBED_NULL, EMBED_NULL, 0ULL, 0ULL, 0, 0};
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &text);
     TEST_ASSERT_NOT_NULL(text.bytes);
     const unsigned int first =
@@ -331,9 +331,9 @@ void test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_relea
     TEST_ASSERT_NOT_NULL(text.cell);
     char copied[8];
     TEST_ASSERT_EQUAL_STRING("ab", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &text,
-                                              .at = first, .dst = copied, .capacity = sizeof(copied)));
+                                              .at = first, .dst = copied, .capacity = EMBED_SIZEOF(copied)));
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &text,
-                                            .at = first, .dst = NULL, .capacity = 0ULL));
+                                            .at = first, .dst = EMBED_NULL, .capacity = 0ULL));
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &text);
     TEST_ASSERT_NULL(text.cell);
     TEST_ASSERT_EQUAL_UINT64(0ULL, text.used);
@@ -342,16 +342,16 @@ void test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_relea
 void test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none(void)
 {
     two_commits_made("git_stages", "one\n", "two\n");
-    VerbaLinea out = {s_answer, sizeof(s_answer), 0ULL};
+    VerbaLinea out = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_file_stage.stage_text, CliGitRootFileStageCfg, .root = s_root,
                                  .file = "a.txt", .stage = 2u, .out = &out));
     TEST_ASSERT_TRUE(git_run_result("checkout", "-q", "-b", "topic"));
     cli_unity_file(s_root, "a.txt", "three\n");
     (void)git_run_result("commit", "-q", "-am", "topic");
-    TEST_ASSERT_TRUE(git_run_result("checkout", "-q", "main", NULL));
+    TEST_ASSERT_TRUE(git_run_result("checkout", "-q", "main", EMBED_NULL));
     cli_unity_file(s_root, "a.txt", "four\n");
     (void)git_run_result("commit", "-q", "-am", "main");
-    (void)git_run_result("merge", "topic", NULL, NULL);
+    (void)git_run_result("merge", "topic", EMBED_NULL, EMBED_NULL);
     static const char *const s_stages[3] = {"two\n", "four\n", "three\n"};
     for (unsigned int stage = 1u; stage <= 3u; stage += 1u)
     {
@@ -420,19 +420,19 @@ static char s_repos_inner_subject[64];
 
 static unsigned int s_repos_changed_after;
 
-// git run at `root` with the words sent, NULL past the last: 1, its output trimmed into git_history_s_out, or 0
+// git run at `root` with the words sent, EMBED_NULL past the last: 1, its output trimmed into git_history_s_out, or 0
 static int git_history_git_run_result(const char *root, const char *one, const char *two, const char *three,
                                       const char *four)
 {
     const char *const words[4] = {one, two, three, four};
     unsigned int count = 0u;
-    while ((count < 4u) && (words[count] != NULL))
+    while ((count < 4u) && (words[count] != EMBED_NULL))
     {
         count += 1u;
     }
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {git_history_s_out, sizeof(git_history_s_out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {git_history_s_out, EMBED_SIZEOF(git_history_s_out), 0ULL};
     const int run_result = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
                                       .request = words, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
@@ -445,13 +445,13 @@ static void repository_started(const char *root, const char *branch, const char 
 {
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = root);
     TEST_ASSERT_TRUE(git_history_git_run_result(root, "init", "-q", "-b", branch));
-    TEST_ASSERT_TRUE(git_history_git_run_result(root, "config", "user.name", user, NULL));
-    TEST_ASSERT_TRUE(git_history_git_run_result(root, "config", "user.email", "t@t", NULL));
-    TEST_ASSERT_TRUE(git_history_git_run_result(root, "config", "commit.gpgsign", "false", NULL));
-    if (file != NULL)
+    TEST_ASSERT_TRUE(git_history_git_run_result(root, "config", "user.name", user, EMBED_NULL));
+    TEST_ASSERT_TRUE(git_history_git_run_result(root, "config", "user.email", "t@t", EMBED_NULL));
+    TEST_ASSERT_TRUE(git_history_git_run_result(root, "config", "commit.gpgsign", "false", EMBED_NULL));
+    if (file != EMBED_NULL)
     {
         cli_unity_file(root, file, text);
-        (void)git_history_git_run_result(root, "add", file, NULL, NULL);
+        (void)git_history_git_run_result(root, "add", file, EMBED_NULL, EMBED_NULL);
         (void)git_history_git_run_result(root, "commit", "-q", "-m", "first");
     }
 }
@@ -471,7 +471,7 @@ static int touched_contains(const char *required)
     {
         const CliTouched *const one = &s_touched.item[at];
         char joined[PATH_MAX_LEN * 2u];
-        VerbaLinea line = {joined, sizeof(joined), 0ULL};
+        VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
         mmgr_line_put(&line, EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_touched.text,
                                         .at = one->path));
         mmgr_line_ch(&line, ' ');
@@ -508,20 +508,20 @@ static void graph_created(void)
     }
     s_graph_created = 1;
     cli_unity_folder("git_graph", s_graph_root);
-    repository_started(s_graph_root, "main", "Grace", NULL, NULL);
+    repository_started(s_graph_root, "main", "Grace", EMBED_NULL, EMBED_NULL);
     cli_unity_file(s_graph_root, "a.txt", "one\ntwo\nthree\nfour\n");
     cli_unity_file(s_graph_root, "b.txt", "b\n");
-    (void)git_history_git_run_result(s_graph_root, "add", ".", NULL, NULL);
+    (void)git_history_git_run_result(s_graph_root, "add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_history_git_run_result(s_graph_root, "commit", "-q", "-m", "first");
-    (void)git_history_git_run_result(s_graph_root, "mv", "a.txt", "c.txt", NULL);
-    (void)git_history_git_run_result(s_graph_root, "rm", "-q", "b.txt", NULL);
+    (void)git_history_git_run_result(s_graph_root, "mv", "a.txt", "c.txt", EMBED_NULL);
+    (void)git_history_git_run_result(s_graph_root, "rm", "-q", "b.txt", EMBED_NULL);
     cli_unity_file(s_graph_root, "d.txt", "d\n");
-    (void)git_history_git_run_result(s_graph_root, "add", "-A", NULL, NULL);
+    (void)git_history_git_run_result(s_graph_root, "add", "-A", EMBED_NULL, EMBED_NULL);
     (void)git_history_git_run_result(s_graph_root, "commit", "-q", "-m", "Second, renamed");
-    (void)git_history_git_run_result(s_graph_root, "rev-parse", "HEAD~1", NULL, NULL);
-    text_stored(s_first_id, sizeof(s_first_id), git_history_s_out);
-    (void)git_history_git_run_result(s_graph_root, "rev-parse", "HEAD", NULL, NULL);
-    text_stored(s_second_id, sizeof(s_second_id), git_history_s_out);
+    (void)git_history_git_run_result(s_graph_root, "rev-parse", "HEAD~1", EMBED_NULL, EMBED_NULL);
+    text_stored(s_first_id, EMBED_SIZEOF(s_first_id), git_history_s_out);
+    (void)git_history_git_run_result(s_graph_root, "rev-parse", "HEAD", EMBED_NULL, EMBED_NULL);
+    text_stored(s_second_id, EMBED_SIZEOF(s_second_id), git_history_s_out);
 }
 
 // the graph read for the search `words`
@@ -529,7 +529,7 @@ static void graph_read(const char *words, int authors)
 {
     graph_created();
     g_platform_guard->buf_release(git_history_s_graph.text.bytes, g_git_owner);
-    git_history_s_graph.text.bytes = NULL;
+    git_history_s_graph.text.bytes = EMBED_NULL;
     git_history_s_graph.text.used = 0ULL;
     git_history_s_graph.text.capacity = 0ULL;
     EMBED_CALL(cli_git_root_query.graph, CliGitRootQueryCfg, .root = s_graph_root, .query = words, .authors = authors,
@@ -548,28 +548,28 @@ static void lines_created(void)
     cli_unity_folder("git_lines", base);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "sub", .joined = s_lines_sub);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_lines_sub);
-    repository_started(base, "main", "Grace", NULL, NULL);
+    repository_started(base, "main", "Grace", EMBED_NULL, EMBED_NULL);
     cli_unity_file(s_lines_sub, "a.txt", "one\ntwo\n");
-    (void)git_history_git_run_result(base, "add", ".", NULL, NULL);
+    (void)git_history_git_run_result(base, "add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_history_git_run_result(base, "commit", "-q", "-m", "first");
     cli_unity_file(s_lines_sub, "a.txt", "one\nsecond\n");
     (void)git_history_git_run_result(base, "commit", "-q", "-am", "second");
-    (void)git_history_git_run_result(base, "rev-parse", "HEAD~1", NULL, NULL);
-    text_stored(s_lines_first, sizeof(s_lines_first), git_history_s_out);
+    (void)git_history_git_run_result(base, "rev-parse", "HEAD~1", EMBED_NULL, EMBED_NULL);
+    text_stored(s_lines_first, EMBED_SIZEOF(s_lines_first), git_history_s_out);
 }
 
 // the line history of the file with a third line uncommitted
 static void line_history_read(void)
 {
     static const char s_text[] = "one\nsecond\nnew\n";
-    VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
+    VerbaLinea err_msg = {git_history_s_error, EMBED_SIZEOF(git_history_s_error), 0ULL};
     lines_created();
     g_platform_guard->buf_release(s_lines.text.bytes, g_git_owner);
-    s_lines.text.bytes = NULL;
+    s_lines.text.bytes = EMBED_NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_lines_sub, .file = "a.txt",
-                                .text_text = s_text, .length = sizeof(s_text) - 1u,
+                                .text_text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                                 .found_line_history_pointer = &s_lines, .err_msg = &err_msg));
 }
 
@@ -605,8 +605,8 @@ static void repositories_created(void)
     static const char *const s_paths[2] = {"a.txt", "libs/inner/b.txt"};
     char libs[PATH_MAX_LEN];
     char out[1024];
-    VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea err_msg = {git_history_s_error, EMBED_SIZEOF(git_history_s_error), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     if (s_repos_created)
     {
         return;
@@ -620,7 +620,7 @@ static void repositories_created(void)
                .joined = s_repos_inner);
     repository_started(s_repos_inner, "trunk", "t", "b.txt", "two\n");
     g_platform_guard->buf_release(s_repos.text.bytes, g_git_owner);
-    s_repos.text.bytes = NULL;
+    s_repos.text.bytes = EMBED_NULL;
     s_repos.text.used = 0ULL;
     s_repos.text.capacity = 0ULL;
     EMBED_CALL(cli_git_root_found_repositories.repositories, CliGitRootFoundRepositoriesCfg, .root = s_repos_root,
@@ -628,25 +628,25 @@ static void repositories_created(void)
     cli_unity_file(s_repos_root, "a.txt", "one more\n");
     cli_unity_file(s_repos_inner, "b.txt", "two more\n");
     g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
-    s_changed.text.bytes = NULL;
+    s_changed.text.bytes = EMBED_NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
-    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = s_repos_root, .repos = NULL, .count = 0u,
+    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = s_repos_root, .repos = EMBED_NULL, .count = 0u,
                .named = 0, .found_changed_list_pointer = &s_changed);
     s_repos_changed_before = s_changed.count;
     s_repos_a_changed = changed_contains("a.txt", 'M');
     s_repos_b_changed = changed_contains("libs/inner/b.txt", 'M');
     s_repos_committed = EMBED_CALL(cli_git_root_out_count.commit, CliGitRootOutCountCfg, .root = s_repos_root,
                                    .message = "both", .paths = s_paths, .count = 2u, .out = &line, .err_msg = &err_msg);
-    (void)git_history_git_run_result(s_repos_root, "log", "-1", "--format=%s", NULL);
-    text_stored(s_repos_outer_subject, sizeof(s_repos_outer_subject), git_history_s_out);
-    (void)git_history_git_run_result(s_repos_inner, "log", "-1", "--format=%s", NULL);
-    text_stored(s_repos_inner_subject, sizeof(s_repos_inner_subject), git_history_s_out);
+    (void)git_history_git_run_result(s_repos_root, "log", "-1", "--format=%s", EMBED_NULL);
+    text_stored(s_repos_outer_subject, EMBED_SIZEOF(s_repos_outer_subject), git_history_s_out);
+    (void)git_history_git_run_result(s_repos_inner, "log", "-1", "--format=%s", EMBED_NULL);
+    text_stored(s_repos_inner_subject, EMBED_SIZEOF(s_repos_inner_subject), git_history_s_out);
     g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
-    s_changed.text.bytes = NULL;
+    s_changed.text.bytes = EMBED_NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
-    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = s_repos_root, .repos = NULL, .count = 0u,
+    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = s_repos_root, .repos = EMBED_NULL, .count = 0u,
                .named = 0, .found_changed_list_pointer = &s_changed);
     s_repos_changed_after = s_changed.count;
 }
@@ -656,8 +656,8 @@ static int stash_acted(const char *act, const char *name, const char *message)
 {
     char why[1024];
     char out[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     return EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg, .root = git_history_s_root,
                       .act = act, .name_read = name, .message = message, .out = &line, .err_msg = &err_msg);
 }
@@ -676,7 +676,7 @@ static void changes_stashed(void)
 static void stashes_read(void)
 {
     g_platform_guard->buf_release(s_stashes.text.bytes, g_git_owner);
-    s_stashes.text.bytes = NULL;
+    s_stashes.text.bytes = EMBED_NULL;
     s_stashes.text.used = 0ULL;
     s_stashes.text.capacity = 0ULL;
     EMBED_CALL(cli_git_root_found_stashes.stashes, CliGitRootFoundStashesCfg, .root = git_history_s_root,
@@ -690,11 +690,11 @@ static void topic_committed(char *picked)
     repository_started(git_history_s_root, "main", "t", "a.txt", "one\n");
     (void)git_history_git_run_result(git_history_s_root, "switch", "-q", "-c", "topic");
     cli_unity_file(git_history_s_root, "c.txt", "picked\n");
-    (void)git_history_git_run_result(git_history_s_root, "add", ".", NULL, NULL);
+    (void)git_history_git_run_result(git_history_s_root, "add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_history_git_run_result(git_history_s_root, "commit", "-q", "-m", "on topic");
-    (void)git_history_git_run_result(git_history_s_root, "rev-parse", "HEAD", NULL, NULL);
+    (void)git_history_git_run_result(git_history_s_root, "rev-parse", "HEAD", EMBED_NULL, EMBED_NULL);
     text_stored(picked, NAME_MAX_LEN, git_history_s_out);
-    (void)git_history_git_run_result(git_history_s_root, "switch", "-q", "main", NULL);
+    (void)git_history_git_run_result(git_history_s_root, "switch", "-q", "main", EMBED_NULL);
 }
 
 static void git_history_set_up(void)
@@ -708,10 +708,10 @@ static void git_history_tear_down(void)
 
 void test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had(void)
 {
-    VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
+    VerbaLinea err_msg = {git_history_s_error, EMBED_SIZEOF(git_history_s_error), 0ULL};
     graph_created();
     g_platform_guard->buf_release(s_touched.text.bytes, g_git_owner);
-    s_touched.text.bytes = NULL;
+    s_touched.text.bytes = EMBED_NULL;
     s_touched.text.used = 0ULL;
     s_touched.text.capacity = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_err_msg.touch, CliGitRootErrMsgCfg, .root = s_graph_root,
@@ -735,7 +735,7 @@ void test_the_graph_contains_every_commit_its_branch_and_its_author(void)
                                                                      .at = git_history_s_graph.item[0].ref[at]),
                                                    .cap = POOL_BYTES,
                                                    .other = "main",
-                                                   .other_cap = POOL_BYTES}) != NULL);
+                                                   .other_cap = POOL_BYTES}) != EMBED_NULL);
     }
     TEST_ASSERT_EQUAL_STRING("Second, renamed", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                                            .text_read = &git_history_s_graph.text,
@@ -787,7 +787,7 @@ void test_a_lines_commit_has_its_author_path_and_parent(void)
 void test_a_trees_repositories_are_listing_with_their_branches(void)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     repositories_created();
     for (unsigned int at = 0u; at < s_repos.count; at += 1u)
     {
@@ -805,10 +805,10 @@ void test_a_trees_repositories_are_listing_with_their_branches(void)
 
 void test_a_files_lines_commits_have_its_path_in_the_tree(void)
 {
-    VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
+    VerbaLinea err_msg = {git_history_s_error, EMBED_SIZEOF(git_history_s_error), 0ULL};
     repositories_created();
     g_platform_guard->buf_release(s_lines.text.bytes, g_git_owner);
-    s_lines.text.bytes = NULL;
+    s_lines.text.bytes = EMBED_NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_repos_root,
@@ -823,12 +823,12 @@ void test_a_files_lines_commits_have_its_path_in_the_tree(void)
 void test_a_new_inner_repository_accepts_its_own_files_first_commit(void)
 {
     char out[1024];
-    VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea err_msg = {git_history_s_error, EMBED_SIZEOF(git_history_s_error), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     cli_unity_folder("git_fresh", git_history_s_root);
     repository_started(git_history_s_root, "main", "t", "a.txt", "one\n");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = git_history_s_root, .relative = "inner", .joined = s_inner);
-    repository_started(s_inner, "main", "t", NULL, NULL);
+    repository_started(s_inner, "main", "t", EMBED_NULL, EMBED_NULL);
     cli_unity_file(s_inner, "inner.py", "x = 1\n");
     const char *const paths[1] = {"inner/inner.py"};
     const int committed =
@@ -836,14 +836,14 @@ void test_a_new_inner_repository_accepts_its_own_files_first_commit(void)
                    .paths = paths, .count = 1u, .out = &line, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(committed, git_history_s_error);
-    TEST_ASSERT_TRUE(git_history_git_run_result(s_inner, "log", "-1", "--format=%s", NULL));
+    TEST_ASSERT_TRUE(git_history_git_run_result(s_inner, "log", "-1", "--format=%s", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("inner", git_history_s_out);
 }
 
 void test_every_change_is_stashed_new_files_with_them(void)
 {
     changes_stashed();
-    TEST_ASSERT_TRUE(git_history_git_run_result(git_history_s_root, "status", "--porcelain", NULL, NULL));
+    TEST_ASSERT_TRUE(git_history_git_run_result(git_history_s_root, "status", "--porcelain", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", git_history_s_out);
 }
 
@@ -866,7 +866,7 @@ void test_a_commit_of_another_branch_is_listing(void)
     char picked[NAME_MAX_LEN];
     topic_committed(picked);
     g_platform_guard->buf_release(s_commits.text.bytes, g_git_owner);
-    s_commits.text.bytes = NULL;
+    s_commits.text.bytes = EMBED_NULL;
     s_commits.text.used = 0ULL;
     s_commits.text.capacity = 0ULL;
     EMBED_CALL(cli_git_root_file_err_msg.elsewhere, CliGitRootFileErrMsgCfg, .root = git_history_s_root,
@@ -880,16 +880,16 @@ void test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere(
 {
     char picked[NAME_MAX_LEN];
     char out[1024];
-    VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea err_msg = {git_history_s_error, EMBED_SIZEOF(git_history_s_error), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     topic_committed(picked);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_file.cherry_pick, CliGitRootFileCfg, .root = git_history_s_root,
                                 .id = picked, .out = &line, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(file_there(git_history_s_root, "c.txt"));
-    TEST_ASSERT_TRUE(git_history_git_run_result(git_history_s_root, "log", "-1", "--format=%s", NULL));
+    TEST_ASSERT_TRUE(git_history_git_run_result(git_history_s_root, "log", "-1", "--format=%s", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("on topic", git_history_s_out);
     g_platform_guard->buf_release(s_commits.text.bytes, g_git_owner);
-    s_commits.text.bytes = NULL;
+    s_commits.text.bytes = EMBED_NULL;
     s_commits.text.used = 0ULL;
     s_commits.text.capacity = 0ULL;
     EMBED_CALL(cli_git_root_file_err_msg.elsewhere, CliGitRootFileErrMsgCfg, .root = git_history_s_root,
@@ -915,7 +915,7 @@ static const char *const s_fixture_git[] = {
     "test_the_merge_opens_the_column",
     "test_the_tree_is_on_a_new_branch_with_its_last_commits_subject",
     "test_what_was_staged_apart_stays_staged",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_git_history[] = {
     "test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had",
     "test_the_graph_contains_every_commit_its_branch_and_its_author",
@@ -929,12 +929,12 @@ static const char *const s_fixture_git_history[] = {
     "test_a_stash_is_listing_with_its_message",
     "test_a_commit_of_another_branch_is_listing",
     "test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

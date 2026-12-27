@@ -23,8 +23,9 @@ typedef struct
 } KrsFrameForm;
 
 // The rows of the table of frame forms, relation, form, qualifiers and places, read into the module from `path`. Where
-// `path` is NULL, they come from frame_forms.tsv beside this header in the tree of its build. The result is the count
-// read, 0 where none. A row past the count of rows, or a column past its bound, gives 0 and a reason on the output
+// `path` is EMBED_NULL, they come from frame_forms.tsv beside this header in the tree of its build. The result is the
+// count read, 0 where none. A row past the count of rows, or a column past its bound, gives 0 and a reason on the
+// output
 unsigned int krs_frame_read(const char *path);
 
 // 1 where the name of `relation` makes its form go out as a form of the schema: a frame relation or a wide relation.
@@ -51,8 +52,8 @@ int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *l
 //     it gave the form of the row before this run, kept whole.
 //
 // A written line can replace a given line with another text. The code then stores the given line in the .krf beside
-// the .ksc at `ksc_path` (krf.h). `krs_path` can be NULL or name no file, and then it gives nothing. The result is the
-// count written
+// the .ksc at `ksc_path` (krf.h). `krs_path` can be EMBED_NULL or name no file, and then it gives nothing. The result
+// is the count written
 unsigned int krs_frame_written(char *out, embed_word cap, embed_word *at, const KrsFrameForm *form, unsigned int count,
                                const char *named_ruleset, const char *krs_path, const char *ksc_path);
 

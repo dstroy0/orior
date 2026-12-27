@@ -122,7 +122,7 @@ static int symbol_refused_why(VerbaLinea *err_msg, const char *why, const char *
 static void symbol_noticed(const char *id, const char *name, int failed)
 {
     char said[ERR_MSG_MAX_LEN + 256u];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){"name"},
@@ -171,7 +171,7 @@ static int symbol_word(const SymbolPlace *place, char word[NAME_MAX_LEN])
 static void symbol_peek_asked(const SymbolPlace *place, int one)
 {
     s_peek = (CliSymbolPeek){.line = place->cursor.line, .one = one};
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.key, .src = place->key, .cap = sizeof(s_peek.key)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.key, .src = place->key, .cap = EMBED_SIZEOF(s_peek.key)});
     s_peeks = 1;
 }
 
@@ -210,7 +210,7 @@ static int symbol_defined(void)
     }
     symbol_peek_asked(place, 1);
     s_peek.place = declared;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = found, .cap = sizeof(s_peek.path)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = found, .cap = EMBED_SIZEOF(s_peek.path)});
     return 1;
 }
 
@@ -282,7 +282,7 @@ static void symbol_search_peeked(void)
         return;
     }
     symbol_peek_asked(place, 0);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = place->path, .cap = sizeof(s_peek.path)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = place->path, .cap = EMBED_SIZEOF(s_peek.path)});
     if (s_search.callers)
     {
         // the title of the callers names the function that they call
@@ -297,7 +297,7 @@ static void symbol_search_peeked(void)
 static int symbol_searched(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int found = 0;
     if (!cli_references_ended(
             &(CliReferencesPlaceCfg){.root = command_line_root(), .err_msg = &err_msg, .found_out = &found}))
@@ -337,7 +337,7 @@ static void symbol_counted(char out[NAME_MAX_LEN], const char *single, const cha
 int cli_symbol_commands_renamed(const char *path, const Position *place, const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int files = 0u;
     // a place in a file is far inside what an unsigned int counts
     const int written = cli_references_rename(&(CliReferencesPlaceCfg){.path = path,
@@ -359,7 +359,7 @@ int cli_symbol_commands_renamed(const char *path, const Position *place, const c
     symbol_counted(places, "window-commands.place", "window-commands.places", (unsigned long long)written);
     symbol_counted(renamed, "window-commands.file", "window-commands.files", files);
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "window-commands.renamed",
                                            .out = &line,
                                            .names = (const char *const[]){"places", "files", "name"},
@@ -416,7 +416,7 @@ static void symbol_fixes_run(const ServersJobCfg *args)
 {
     (void)args;
     const SymbolFixesAsk *const ask = &s_fixes.ask;
-    VerbaLinea err_msg = {s_fixes.why, sizeof(s_fixes.why), 0ULL};
+    VerbaLinea err_msg = {s_fixes.why, EMBED_SIZEOF(s_fixes.why), 0ULL};
     if (ask->act)
     {
         s_fixes.count = servers_act(&(ServersActionsCfg){
@@ -424,11 +424,11 @@ static void symbol_fixes_run(const ServersJobCfg *args)
     }
     else
     {
-        VerbaLinea out = {s_fixes.titles, sizeof(s_fixes.titles), 0ULL};
+        VerbaLinea out = {s_fixes.titles, EMBED_SIZEOF(s_fixes.titles), 0ULL};
         s_fixes.count = servers_actions(&(ServersActionsCfg){.path = ask->path,
                                                              .from = ask->from,
                                                              .to = ask->to,
-                                                             .only = (ask->only[0] != '\0') ? ask->only : NULL,
+                                                             .only = (ask->only[0] != '\0') ? ask->only : EMBED_NULL,
                                                              .out = &out,
                                                              .err_msg = &err_msg});
         s_fixes.titled = mmgr_line_finish(&out) != 0ULL;
@@ -453,10 +453,11 @@ static void symbol_fixes_begin(void)
         platform_text_begun(&s_fixes.edits, SYMBOL_ACT_BYTES, platform_place_g_servers_owner, PLATFORM_TIER_MOVABLE);
     }
     EMBED_ATOMIC_STORE(&s_fixes.ran, 0u);
-    if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = symbol_fixes_run, .job = NULL, .size = 0ULL))
+    if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = symbol_fixes_run, .job = EMBED_NULL,
+                    .size = 0ULL))
     {
         // the pool has no cell for the job, and this thread asks
-        symbol_fixes_run(NULL);
+        symbol_fixes_run(EMBED_NULL);
     }
 }
 
@@ -478,10 +479,10 @@ static int symbol_fixes_asked(const SymbolFixesAsk *ask)
 static int symbol_acted(const char *title)
 {
     SymbolFixesAsk ask;
-    memor.set(&(MemoriaCfg){.dst = &ask, .val = 0, .bytes = sizeof(ask)});
+    memor.set(&(MemoriaCfg){.dst = &ask, .val = 0, .bytes = EMBED_SIZEOF(ask)});
     ask.act = 1;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.title, .src = title, .cap = sizeof(ask.title)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.root, .src = command_line_root(), .cap = sizeof(ask.root)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.title, .src = title, .cap = EMBED_SIZEOF(ask.title)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.root, .src = command_line_root(), .cap = EMBED_SIZEOF(ask.root)});
     return symbol_fixes_asked(&ask);
 }
 
@@ -491,26 +492,26 @@ static void symbol_act_ended(void)
 {
     const SymbolFixesAsk *const ask = &s_fixes.ask;
     char why[ERR_MSG_MAX_LEN] = "";
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     mmgr_line_put(&err_msg, s_fixes.why);
     int done = s_fixes.count;
     const unsigned long long size = platform_text_size(&s_fixes.edits);
     if (done && (size > 0ULL))
     {
         const int same = symbol_is_path(ask->root, command_line_root()) && (symbol_serial() == s_fixes.serial);
-        const char *const edits = same ? platform_text_bytes(&s_fixes.edits) : NULL;
+        const char *const edits = same ? platform_text_bytes(&s_fixes.edits) : EMBED_NULL;
         unsigned int files = 0u;
         if (!same)
         {
             mmgr_line_put(&err_msg, command_line_message("window-notice.no-code-actions"));
         }
-        done = (edits != NULL) && (servers_edits_write(&(ServersEditsCfg){.root = ask->root,
-                                                                          .text = edits,
-                                                                          .size = size,
-                                                                          .rows = CLI_VIEW_OPENS_ROWS,
-                                                                          .columns = CLI_VIEW_OPENS_COLUMNS,
-                                                                          .files_out = &files,
-                                                                          .err_msg = &err_msg}) >= 0);
+        done = (edits != EMBED_NULL) && (servers_edits_write(&(ServersEditsCfg){.root = ask->root,
+                                                                                .text = edits,
+                                                                                .size = size,
+                                                                                .rows = CLI_VIEW_OPENS_ROWS,
+                                                                                .columns = CLI_VIEW_OPENS_COLUMNS,
+                                                                                .files_out = &files,
+                                                                                .err_msg = &err_msg}) >= 0);
     }
     (void)mmgr_line_finish(&err_msg);
     platform_text_ended(&s_fixes.edits);
@@ -545,8 +546,8 @@ static void symbol_actions_ended(void)
     for (int at = 0; at < count; at += 1)
     {
         const char *const found = cellul.chr(&(CatenaFinitaCfg){
-            .src = line, .cap = sizeof(s_fixes.titles) - (embed_word)(line - s_fixes.titles), .byte = '\n'});
-        if (found == NULL)
+            .src = line, .cap = EMBED_SIZEOF(s_fixes.titles) - (embed_word)(line - s_fixes.titles), .byte = '\n'});
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -586,11 +587,11 @@ static int symbol_fixes_ended(void)
 }
 
 // The actions at the cursor or over the selection asked of the language server of the file. `only` narrows them to one
-// kind, NULL for each kind. 1, or 0 with a notice
+// kind, EMBED_NULL for each kind. 1, or 0 with a notice
 static int symbol_actions(const char *only)
 {
     SymbolFixesAsk ask;
-    memor.set(&(MemoriaCfg){.dst = &ask, .val = 0, .bytes = sizeof(ask)});
+    memor.set(&(MemoriaCfg){.dst = &ask, .val = 0, .bytes = EMBED_SIZEOF(ask)});
     if (!symbol_place(&ask.place))
     {
         return 0;
@@ -608,9 +609,9 @@ static int symbol_actions(const char *only)
     // a place in a file is far inside what an unsigned int counts
     ask.from = (TextPosition){(unsigned int)from.line, (unsigned int)from.col};
     ask.to = (TextPosition){(unsigned int)to.line, (unsigned int)to.col};
-    if (only != NULL)
+    if (only != EMBED_NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.only, .src = only, .cap = sizeof(ask.only)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.only, .src = only, .cap = EMBED_SIZEOF(ask.only)});
     }
     return symbol_fixes_asked(&ask);
 }
@@ -618,7 +619,7 @@ static int symbol_actions(const char *only)
 static int symbol_fixes(const CliViewCommandsCfg *args)
 {
     (void)args;
-    return symbol_actions(NULL);
+    return symbol_actions(EMBED_NULL);
 }
 
 static int symbol_fix(const CliViewCommandsCfg *args)
@@ -666,7 +667,7 @@ int cli_symbol_commands_command(const CliViewCommandsCfg *args)
         {"rename", 0u, symbol_rename},
         {"show-call-hierarchy", 0u, symbol_references},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (symbol_is(args->name, s_commands[at].name))
         {
@@ -678,7 +679,7 @@ int cli_symbol_commands_command(const CliViewCommandsCfg *args)
     }
     // the item of a refactoring has the kind of its action
     CommandLineItem item;
-    if (!menus_named(&(MenusCfg){.name = args->name, .item = &item}) || (item.action == NULL) ||
+    if (!menus_named(&(MenusCfg){.name = args->name, .item = &item}) || (item.action == EMBED_NULL) ||
         (item.action[0] == '\0'))
     {
         return 0;
@@ -698,5 +699,5 @@ const CliSymbolPeek *cli_symbol_commands_peek_taken(void)
 {
     const int peeks = s_peeks;
     s_peeks = 0;
-    return peeks ? &s_peek : NULL;
+    return peeks ? &s_peek : EMBED_NULL;
 }

@@ -15,7 +15,7 @@ int khw_run_immediate(const KhwAnswered *form, unsigned int run)
     char field[64] = "";
     unsigned int first = 0u;
     unsigned int bits = 0u;
-    return khw_field_covering(form->first[run], form->last[run], field, sizeof(field), &first, &bits) &&
+    return khw_field_covering(form->first[run], form->last[run], field, EMBED_SIZEOF(field), &first, &bits) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "immediate", .ci = EMBED_FALSE));
 }
@@ -162,9 +162,9 @@ int khw_form_free_held(const KhwAnswered *form)
     int held = 0;
     for (unsigned int field = 0u; (register_bits != 0u) && (field < fields); field += 1u)
     {
-        held = held || ((bits[field] == register_bits) &&
-                        (khw_run_read(form->low, form->high, first[field], first[field] + bits[field] - 1u) ==
-                         KHW_FREE_REGISTER));
+        held = held ||
+               ((bits[field] == register_bits) && (khw_run_read(form->low, form->high, first[field],
+                                                                first[field] + bits[field] - 1u) == KHW_FREE_REGISTER));
     }
     return held;
 }
@@ -189,7 +189,8 @@ int khw_wide_address_read(KhwAnswered *form)
         char field[64];
         unsigned int field_first = 0u;
         unsigned int field_bits = 0u;
-        const int fielded = khw_field_covering(first[run], last[run], field, sizeof(field), &field_first, &field_bits);
+        const int fielded =
+            khw_field_covering(first[run], last[run], field, EMBED_SIZEOF(field), &field_first, &field_bits);
         khw_field_placed(form, fielded ? field_first : first[run],
                          fielded ? (field_first + field_bits - 1u) : last[run], wide_frame_place_address(form->wide),
                          KHW_TYPE_ADDRESS);
@@ -209,7 +210,7 @@ int khw_frame_address_listed(KhwAnswered *form, unsigned int first, unsigned int
     char field[64];
     unsigned int field_first = 0u;
     unsigned int field_bits = 0u;
-    const int fielded = khw_field_covering(first, last, field, sizeof(field), &field_first, &field_bits);
+    const int fielded = khw_field_covering(first, last, field, EMBED_SIZEOF(field), &field_first, &field_bits);
     khw_field_placed(form, fielded ? field_first : first, fielded ? (field_first + field_bits - 1u) : last,
                      frame_place_address(form->frame), KHW_TYPE_ADDRESS);
     return 1;
@@ -281,7 +282,7 @@ void khw_register_runs_whole(KhwAnswered *form)
 unsigned int khw_probe_fields(const KhwAnswered *probed_form, unsigned int *first, unsigned int *bits)
 {
     unsigned int count = 0u;
-    if ((probed_form == NULL) || (khw_fixed_register("index") == KHW_FIXED_NONE) ||
+    if ((probed_form == EMBED_NULL) || (khw_fixed_register("index") == KHW_FIXED_NONE) ||
         (khw_fixed_register("record") == KHW_FIXED_NONE))
     {
         return 0u;
@@ -292,8 +293,8 @@ unsigned int khw_probe_fields(const KhwAnswered *probed_form, unsigned int *firs
         unsigned int field_first = 0u;
         unsigned int field_bits = 0u;
         if ((probed_form->place[run] == KHW_PLACE_NONE) ||
-            !khw_field_covering(probed_form->first[run], probed_form->last[run], field, sizeof(field), &field_first,
-                                &field_bits))
+            !khw_field_covering(probed_form->first[run], probed_form->last[run], field, EMBED_SIZEOF(field),
+                                &field_first, &field_bits))
         {
             continue;
         }
@@ -328,7 +329,7 @@ void khw_special_register_whole(KhwAnswered *form)
         unsigned int first = 0u;
         unsigned int bits = 0u;
         if ((read.type[run] == KHW_TYPE_REGISTER) && (read.place[run] == KHW_PLACE_NONE) &&
-            khw_field_covering(read.first[run], read.last[run], field, sizeof(field), &first, &bits) &&
+            khw_field_covering(read.first[run], read.last[run], field, EMBED_SIZEOF(field), &first, &bits) &&
             (bits == register_bits))
         {
             khw_field_placed(form, first, first + bits - 1u, KHW_PLACE_NONE, KHW_TYPE_REGISTER);

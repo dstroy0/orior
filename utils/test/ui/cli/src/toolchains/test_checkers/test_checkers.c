@@ -14,18 +14,18 @@
 #include "ui/cli/src/toolchains/checkers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// the manifest that the call reads, as JSON. NULL reads the tree's own manifest
+// the manifest that the call reads, as JSON. EMBED_NULL reads the tree's own manifest
 static const char *s_manifest;
 
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (s_manifest == NULL)
+    if (s_manifest == EMBED_NULL)
     {
         return EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg, .json_out = args->json_out,
                           .nodes_more = args->nodes_more, .text_more = args->text_more);
     }
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json_out,
                       .text = s_manifest, .size = CLI_UNITY_LENGTH(s_manifest), .err_msg = &err_msg,
                       .owner = g_toolchains_owner);
@@ -47,7 +47,7 @@ static int s_program_there;
 static char (*path_allocated_given(unsigned int *count, const CellOwner *owner)) [PATH_MAX_LEN] {
     (void)owner;
     *count = 0u;
-    return NULL;
+    return EMBED_NULL;
 }
 
 static void find_given(const ToolchainsJsonCfg *args)
@@ -89,17 +89,18 @@ static char *run_text(const char *text, unsigned long long *size)
 
 static int feed_given(const WordsCtx *args)
 {
-    VerbaLinea line = {s_words_seen, sizeof(s_words_seen), 0ULL};
+    VerbaLinea line = {s_words_seen, EMBED_SIZEOF(s_words_seen), 0ULL};
     s_count_seen = 0u;
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
         mmgr_line_put(&line, args->words[at]);
         s_count_seen += 1u;
     }
     (void)mmgr_line_finish(&line);
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_input_seen, .src = (args->input != NULL) ? args->input : "(none)", .cap = sizeof(s_input_seen)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_input_seen,
+                                         .src = (args->input != EMBED_NULL) ? args->input : "(none)",
+                                         .cap = EMBED_SIZEOF(s_input_seen)});
     if (!s_starts)
     {
         mmgr_line_put(args->err_msg, "not runnable");
@@ -117,7 +118,7 @@ static void read_given(const CliCheckersNameCtx *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = findings->path[0], .src = "a.c", .cap = PATH_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = findings->path[1], .src = "b.c", .cap = PATH_MAX_LEN});
     static const char text[] = "{\"a\":1}{\"b\":2}{\"c\":3}";
-    memor.cpy(&(MemoriaCfg){.dst = findings->text, .src = text, .bytes = sizeof(text) - 1u});
+    memor.cpy(&(MemoriaCfg){.dst = findings->text, .src = text, .bytes = EMBED_SIZEOF(text) - 1u});
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         findings->file_of[at] = (at == 1u) ? 1u : 0u;
@@ -149,7 +150,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's manifest, trust, toolchain, run, read and guard
@@ -186,11 +188,11 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
 static char s_root[PATH_MAX_LEN];
 static char s_file[PATH_MAX_LEN];
 static char s_out_text[4096];
-static VerbaLinea s_written = {s_out_text, sizeof(s_out_text), 0ULL};
+static VerbaLinea s_written = {s_out_text, EMBED_SIZEOF(s_out_text), 0ULL};
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err_msg = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
-// the file of the case checked by `id`, with `text` given where it is not NULL: 1 where it checked, else 0
+// the file of the case checked by `id`, with `text` given where it is not EMBED_NULL: 1 where it checked, else 0
 static int file_checked(const char *id, const char *text)
 {
     s_written.at = 0ULL;
@@ -201,7 +203,7 @@ static int file_checked(const char *id, const char *text)
                                                      .root = s_root,
                                                      .path = s_file,
                                                      .text = text,
-                                                     .length = (text != NULL) ? CLI_UNITY_LENGTH(text) : 0ULL,
+                                                     .length = (text != EMBED_NULL) ? CLI_UNITY_LENGTH(text) : 0ULL,
                                                      .err_msg = &s_err_msg});
     (void)mmgr_line_finish(&s_written);
     (void)mmgr_line_finish(&s_err_msg);
@@ -264,7 +266,7 @@ static char s_long_manifest[1024];
 
 void test_a_checker_whose_id_passes_the_room_of_an_id_is_none(void)
 {
-    VerbaLinea line = {s_long_manifest, sizeof(s_long_manifest), 0ULL};
+    VerbaLinea line = {s_long_manifest, EMBED_SIZEOF(s_long_manifest), 0ULL};
     mmgr_line_put(&line, "[{\"id\":\"");
     for (unsigned int at = 0u; (at + 1u) < NAME_MAX_LEN; at += 1u)
     {
@@ -297,13 +299,13 @@ void test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages(void)
 
 void test_each_ask_with_no_cell_for_its_work_answers_no(void)
 {
-    s_refused_size = sizeof(CliCheckWorkState);
+    s_refused_size = EMBED_SIZEOF(CliCheckWorkState);
     char id[NAME_MAX_LEN];
     TEST_ASSERT_FALSE(cli_checkers_by_name(&(CliCheckersNameCfg){.name = "lint", .id_out = id}));
     TEST_ASSERT_FALSE(cli_checkers_reads_tree(&(CliCheckersCfg){.id = "lint"}));
     TEST_ASSERT_FALSE(cli_checkers_reads_input(&(CliCheckersCfg){.id = "lint"}));
     TEST_ASSERT_FALSE(cli_checkers_checks(&(CliCheckersCfg){.id = "lint", .language = "c"}));
-    TEST_ASSERT_FALSE(file_checked("lint", NULL));
+    TEST_ASSERT_FALSE(file_checked("lint", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("checkers.not-enough-memory-check"), s_why);
     TEST_ASSERT_FALSE(tree_checked("lint"));
 }
@@ -312,16 +314,16 @@ void test_each_ask_with_no_cell_for_its_work_answers_no(void)
 
 void test_a_file_is_checked_through_its_input_and_its_findings_go_by_file(void)
 {
-    TEST_ASSERT_TRUE(file_checked("lint", NULL));
+    TEST_ASSERT_TRUE(file_checked("lint", EMBED_NULL));
     // the program, the words with {file} filled, a word that is no string left out
-    VerbaLinea expected_words = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea expected_words = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     mmgr_line_put(&expected_words, "/opt/lint/lint --check ");
     mmgr_line_put(&expected_words, s_file);
     (void)mmgr_line_finish(&expected_words);
     TEST_ASSERT_EQUAL_STRING(s_why, s_words_seen);
     TEST_ASSERT_EQUAL_STRING("int a;\n", s_input_seen);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_out_text, .cap = sizeof(s_out_text), .other = "[\"b.c\",[{\"b\":2}]]]", .other_cap = 20u}));
+        .src = s_out_text, .cap = EMBED_SIZEOF(s_out_text), .other = "[\"b.c\",[{\"b\":2}]]]", .other_cap = 20u}));
 }
 
 void test_a_file_checked_with_its_text_given_reads_that_text(void)
@@ -330,41 +332,41 @@ void test_a_file_checked_with_its_text_given_reads_that_text(void)
     TEST_ASSERT_EQUAL_STRING("given", s_input_seen);
     // a file that the disk lacks goes on the input as no bytes
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "none.c", .joined = s_file);
-    TEST_ASSERT_TRUE(file_checked("lint", NULL));
+    TEST_ASSERT_TRUE(file_checked("lint", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_input_seen);
     // a checker that reads no input takes none
-    TEST_ASSERT_TRUE(file_checked("tree", NULL));
+    TEST_ASSERT_TRUE(file_checked("tree", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("(none)", s_input_seen);
 }
 
 void test_a_check_of_a_checker_that_the_manifest_lacks_says_so(void)
 {
-    TEST_ASSERT_FALSE(file_checked("none", NULL));
-    TEST_ASSERT_TRUE(
-        cellul.find(&(CatenaFinitaCfg){.src = s_why, .cap = sizeof(s_why), .other = "none", .other_cap = 5u}) != NULL);
+    TEST_ASSERT_FALSE(file_checked("none", EMBED_NULL));
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
+                         .src = s_why, .cap = EMBED_SIZEOF(s_why), .other = "none", .other_cap = 5u}) != EMBED_NULL);
 }
 
 void test_a_check_in_a_tree_that_its_trust_blocks_does_not_run(void)
 {
     s_blocked = 1;
-    TEST_ASSERT_FALSE(file_checked("lint", NULL));
+    TEST_ASSERT_FALSE(file_checked("lint", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_words_seen);
 }
 
 void test_a_check_whose_program_is_not_found_says_so(void)
 {
     s_folder = "";
-    TEST_ASSERT_FALSE(file_checked("lint", NULL));
+    TEST_ASSERT_FALSE(file_checked("lint", EMBED_NULL));
     s_folder = "/opt/lint";
     s_program_there = 0;
-    TEST_ASSERT_FALSE(file_checked("lint", NULL));
+    TEST_ASSERT_FALSE(file_checked("lint", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("", s_words_seen);
 }
 
 void test_a_checker_that_does_not_start_says_why(void)
 {
     s_starts = 0;
-    TEST_ASSERT_FALSE(file_checked("lint", NULL));
+    TEST_ASSERT_FALSE(file_checked("lint", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("/opt/lint/lint: not runnable", s_why);
 }
 
@@ -372,26 +374,26 @@ void test_a_checker_that_writes_only_errors_says_the_last_of_them(void)
 {
     s_out = " \n";
     s_err = "first\n  the last line  \n\n";
-    TEST_ASSERT_FALSE(file_checked("lint", NULL));
+    TEST_ASSERT_FALSE(file_checked("lint", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("Lint: the last line", s_why);
     // a checker that reads lines reads its errors as findings, and blank output with blank errors is no failure
-    TEST_ASSERT_TRUE(file_checked("tree", NULL));
+    TEST_ASSERT_TRUE(file_checked("tree", EMBED_NULL));
     s_err = "\t";
-    TEST_ASSERT_TRUE(file_checked("lint", NULL));
+    TEST_ASSERT_TRUE(file_checked("lint", EMBED_NULL));
     s_out = "x";
     s_err = "e";
-    TEST_ASSERT_TRUE(file_checked("lint", NULL));
+    TEST_ASSERT_TRUE(file_checked("lint", EMBED_NULL));
     // output of a byte below the tab is no blank, as UTF-8's bytes past ASCII are none
     s_out = "\x01";
-    TEST_ASSERT_TRUE(file_checked("lint", NULL));
+    TEST_ASSERT_TRUE(file_checked("lint", EMBED_NULL));
     s_out = "\xc3\xa9";
-    TEST_ASSERT_TRUE(file_checked("lint", NULL));
+    TEST_ASSERT_TRUE(file_checked("lint", EMBED_NULL));
 }
 
 void test_a_checker_s_words_stop_at_their_bound_and_drop_one_past_its_room(void)
 {
     static char manifest[1u << 17u];
-    VerbaLinea text = {manifest, sizeof(manifest), 0ULL};
+    VerbaLinea text = {manifest, EMBED_SIZEOF(manifest), 0ULL};
     mmgr_line_put(&text, "[{\"id\":\"many\",\"checker\":{\"program\":\"m\",\"args\":[");
     for (unsigned int at = 0u; at < WORDS_MAX + 4u; at += 1u)
     {
@@ -405,9 +407,9 @@ void test_a_checker_s_words_stop_at_their_bound_and_drop_one_past_its_room(void)
     mmgr_line_put(&text, "\"]}}]");
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&text));
     s_manifest = manifest;
-    TEST_ASSERT_TRUE(file_checked("many", NULL));
+    TEST_ASSERT_TRUE(file_checked("many", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(WORDS_MAX + 1u, s_count_seen);
-    TEST_ASSERT_TRUE(file_checked("long", NULL));
+    TEST_ASSERT_TRUE(file_checked("long", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_count_seen);
 }
 
@@ -435,7 +437,7 @@ void test_a_checker_that_does_not_check_the_tree_finds_nothing_there(void)
 void test_a_checker_reads_its_input_or_a_tree_as_its_spec_says(void)
 {
     // the tree's own manifest, whose ruff reads its input and mypy reads a tree alone
-    s_manifest = NULL;
+    s_manifest = EMBED_NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = "ruff"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_checkers.reads_tree, CliCheckersCfg, .id = "ruff"));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = "mypy"));

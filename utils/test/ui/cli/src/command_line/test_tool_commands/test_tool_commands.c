@@ -34,7 +34,7 @@ static char s_calls[1024];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -44,7 +44,7 @@ static void called(const char *word)
 static void called_with(const char *name, const char *word)
 {
     char text[256];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, name);
     mmgr_line_ch(&line, '-');
     mmgr_line_put(&line, word);
@@ -56,7 +56,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -73,7 +73,7 @@ static int s_takes;
 static int taken_with(const char *name, const char *word, VerbaLinea *err_msg)
 {
     called_with(name, word);
-    if (!s_takes && (err_msg != NULL))
+    if (!s_takes && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "refused");
     }
@@ -83,7 +83,7 @@ static int taken_with(const char *name, const char *word, VerbaLinea *err_msg)
 static int containers_read_given(const CliContainersPaneCfg *args)
 {
     (void)args;
-    return taken_with("containers", "read", NULL);
+    return taken_with("containers", "read", EMBED_NULL);
 }
 
 static void containers_kind_given(const CliContainersPaneCfg *args)
@@ -93,14 +93,14 @@ static void containers_kind_given(const CliContainersPaneCfg *args)
 
 static int containers_act_given(const CliContainersPaneCfg *args)
 {
-    return taken_with(args->act, args->name, NULL);
+    return taken_with(args->act, args->name, EMBED_NULL);
 }
 
 static int containers_command_given(const CliContainersPaneCfg *args)
 {
     args->line_out->word[0] = "docker";
     args->line_out->count = 1u;
-    return taken_with(args->act, args->words[0], NULL);
+    return taken_with(args->act, args->words[0], EMBED_NULL);
 }
 
 static const CliContainersPaneNs s_test_containers = {.kind_set = containers_kind_given,
@@ -114,7 +114,7 @@ static int s_placed;
 
 static int profile_start_given(const CliProfilePaneCfg *args)
 {
-    return taken_with("start", (args->remote != NULL) ? args->remote : args->path, args->err_msg);
+    return taken_with("start", (args->remote != EMBED_NULL) ? args->remote : args->path, args->err_msg);
 }
 
 static void profile_status_given(const CliProfilePaneCfg *args)
@@ -130,7 +130,7 @@ static void profile_stop_given(const CliProfilePaneCfg *args)
 
 static int profile_function_given(const CliProfilePaneCfg *args)
 {
-    VerbaLinea line = {args->row->path, sizeof(args->row->path), 0ULL};
+    VerbaLinea line = {args->row->path, EMBED_SIZEOF(args->row->path), 0ULL};
     mmgr_line_put(&line, "a.py");
     (void)mmgr_line_finish(&line);
     args->row->line = 4u;
@@ -166,8 +166,7 @@ static int language_given(const PluginsLanguagesPathCfg *args)
 {
     const int python = cellul.has(
         &(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN, .other = ".py", .other_cap = PATH_MAX_LEN});
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = args->id_out, .src = python ? "python" : "text", .cap = NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = python ? "python" : "text", .cap = NAME_MAX_LEN});
     return 1;
 }
 
@@ -219,7 +218,7 @@ static unsigned int stop_idle_given(const ServersPathsCfg *args)
     if (args->count != 0u)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = s_path_last, .src = args->paths[args->count - 1u], .cap = sizeof(s_path_last)});
+            .dst = s_path_last, .src = args->paths[args->count - 1u], .cap = EMBED_SIZEOF(s_path_last)});
     }
     return 2u;
 }
@@ -229,7 +228,7 @@ static int quick_given(const CliQuickCfg *args)
     const int known = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "palette", .cap = LABEL_MAX_LEN});
     if (known)
     {
-        called_with((args->key != NULL) ? "quick" : "quick-no-view", args->text);
+        called_with((args->key != EMBED_NULL) ? "quick" : "quick-no-view", args->text);
     }
     return known;
 }
@@ -355,18 +354,18 @@ void tearDown(void)
 static void displayed(const char *name)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_file(s_tree, name, "one\n");
-    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, NULL, &err_msg) >= 0, name);
+    TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, EMBED_NULL, &err_msg) >= 0, name);
 }
 
-// the command `name` run with the words `first` and `second`, each NULL for none. What the command gave, -1 where the
-// module has no command of the name
+// the command `name` run with the words `first` and `second`, each EMBED_NULL for none. What the command gave, -1 where
+// the module has no command of the name
 static int ran(const char *name, const char *first, const char *second)
 {
     const char *const words[2] = {first, second};
     int answer = -1;
-    const unsigned int count = ((first != NULL) ? 1u : 0u) + ((second != NULL) ? 1u : 0u);
+    const unsigned int count = ((first != EMBED_NULL) ? 1u : 0u) + ((second != EMBED_NULL) ? 1u : 0u);
     (void)cli_tool_commands_command(
         &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = s_tree, .ran_out = &answer});
     return answer;
@@ -390,48 +389,48 @@ static void said(const char *id)
 
 void test_the_containers_read_and_change_their_kind_with_the_pane_at_the_foot(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("containers-type", "pods", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("containers-type", "pods", EMBED_NULL));
     at_foot("containers");
-    TEST_ASSERT_EQUAL_INT(1, ran("containers-type", "docker", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("containers-read", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("containers-type", "docker", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("containers-read", EMBED_NULL, EMBED_NULL));
     at_foot("containers");
     TEST_ASSERT_EQUAL_STRING(" kind-pods kind-docker containers-read", s_calls);
-    TEST_ASSERT_EQUAL_INT(0, ran("containers-type", "boats", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("containers-type", "boats", EMBED_NULL));
     said("containers.type-needed");
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("containers-read", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("containers-read", EMBED_NULL, EMBED_NULL));
     said("containers.refreshing");
 }
 
 void test_a_container_starts_and_stops_and_one_that_is_busy_says_so(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("container-start", "web", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("container-stop", "web", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("container-restart", "web", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-start", "web", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-stop", "web", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-restart", "web", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" start-web stop-web restart-web", s_calls);
     at_foot("containers");
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("container-start", "web", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("container-start", "web", EMBED_NULL));
     said("containers.busy");
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, ran("container-start", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-start", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" ask-container-start", s_calls);
 }
 
 void test_the_logs_and_the_programs_of_a_container_run_in_a_tab_of_the_terminal(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("container-logs", "web", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("container-terminal", "web", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-logs", "web", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-terminal", "web", EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(1, ran("container-run", "web", "ls"));
     TEST_ASSERT_EQUAL_STRING(" logs-web run-docker terminal-web run-docker run-web run-docker", s_calls);
     TEST_ASSERT_EQUAL_UINT(CLI_TOOL_WISH_TERMINAL, cli_tool_commands_wish_taken());
     TEST_ASSERT_EQUAL_UINT(0u, cli_tool_commands_wish_taken());
     // a program needs its name after that of the container
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, ran("container-run", "web", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("container-run", "web", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" ask-container-run", s_calls);
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("container-logs", "web", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("container-logs", "web", EMBED_NULL));
     said("window-containers.window-cannot-make-command");
     TEST_ASSERT_EQUAL_UINT(0u, cli_tool_commands_wish_taken());
 }
@@ -441,7 +440,7 @@ void test_a_folder_of_a_container_opens_as_a_far_tree(void)
     TEST_ASSERT_EQUAL_INT(1, ran("container-open", "web", "/srv"));
     TEST_ASSERT_EQUAL_STRING(" remote-docker:web:/srv", s_calls);
     static char s_folder[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_folder, .val = 'a', .bytes = sizeof(s_folder) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_folder, .val = 'a', .bytes = EMBED_SIZEOF(s_folder) - 1u});
     TEST_ASSERT_EQUAL_INT(0, ran("container-open", "web", s_folder));
     said("containers.folder-too-long");
 }
@@ -450,57 +449,57 @@ void test_a_folder_of_a_container_opens_as_a_far_tree(void)
 
 void test_a_python_file_on_display_profiles_here_or_on_a_far_machine(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("profile", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("profile", EMBED_NULL, EMBED_NULL));
     said("profile.no-file");
     displayed("a.txt");
-    TEST_ASSERT_EQUAL_INT(0, ran("profile", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("profile", EMBED_NULL, EMBED_NULL));
     said("profile.python-only");
     displayed("a.py");
-    TEST_ASSERT_EQUAL_INT(1, ran("profile", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile", EMBED_NULL, EMBED_NULL));
     at_foot("profile");
-    TEST_ASSERT_EQUAL_INT(1, ran("profile-remote", "me@host:/srv", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("profile-remote", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile-remote", "me@host:/srv", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile-remote", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" start-a.py start-me@host:/srv ask-profile-remote", s_calls);
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("profile", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("profile", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
 }
 
 void test_a_profile_stops_only_where_one_runs(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran("stop-profile", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("stop-profile", EMBED_NULL, EMBED_NULL));
     said("profile.not-running");
     s_profiling = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("stop-profile", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("stop-profile", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" stop", s_calls);
 }
 
 void test_a_function_of_the_profile_waits_for_the_view_at_its_line(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("profile-open", "f", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile-open", "f", EMBED_NULL));
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
     TEST_ASSERT_EQUAL_STRING("a.py", open->path);
     TEST_ASSERT_TRUE(open->placed);
     TEST_ASSERT_EQUAL_UINT64(4ULL, open->place.line);
     s_placed = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("profile-open", "f", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("profile-open", "f", EMBED_NULL));
     said("profile.file-outside");
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("profile-open", "f", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("profile-open", "f", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
     TEST_ASSERT_NULL(cli_view_opens_taken());
 }
 
 void test_the_graph_of_the_profile_zooms_in_and_out(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("profile-zoom", "f", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("profile-zoom-out", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("profile-whole", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile-zoom", "f", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile-zoom-out", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("profile-whole", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" zoom-f zoom-out whole", s_calls);
     at_foot("profile");
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("profile-zoom", "f", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("profile-zoom", "f", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
 }
 
@@ -508,50 +507,50 @@ void test_the_graph_of_the_profile_zooms_in_and_out(void)
 
 void test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("sync.place", "/srv", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("sync.place", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("menus-and-toolbar", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("sync.place", "/srv", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("sync.place", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("menus-and-toolbar", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" sync.place-/srv ask-sync.place reveal-menus.json", s_calls);
     s_takes = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("menus-and-toolbar", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("menus-and-toolbar", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
 }
 
 void test_the_memory_budget_saves_a_number_inside_its_bounds(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("memory-budget", "500", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("memory-budget", "500", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" memory-budget-500", s_calls);
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
-    TEST_ASSERT_EQUAL_INT(0, ran("memory-budget", "12", NULL));
-    TEST_ASSERT_EQUAL_INT(0, ran("memory-budget", "500x", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("memory-budget", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("memory-budget", "12", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("memory-budget", "500x", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("memory-budget", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" memory-budget-500 ask-memory-budget", s_calls);
 }
 
 void test_the_plugins_that_took_the_most_time_are_in_a_notice(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("find-slow-plugin", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("find-slow-plugin", EMBED_NULL, EMBED_NULL));
     said("view.slow-plugins-none");
     s_slow = 7u;
-    TEST_ASSERT_EQUAL_INT(1, ran("find-slow-plugin", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("find-slow-plugin", EMBED_NULL, EMBED_NULL));
     CLI_TEST_ASSERT_CONTAINS("tex", s_notice);
 }
 
 void test_the_servers_of_no_open_view_stop(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("servers-stop-idle", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("servers-stop-idle", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, s_paths);
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     displayed("a.txt");
     displayed("b.txt");
-    TEST_ASSERT_EQUAL_INT(1, ran("servers-stop-idle", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("servers-stop-idle", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_paths);
     TEST_ASSERT_EQUAL_STRING("b.txt", s_path_last);
 }
 
 void test_a_path_opens_its_file_and_no_box(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("file", "a.txt:3", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("file", "a.txt:3", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, cli_tool_commands_wish_taken());
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
@@ -560,17 +559,17 @@ void test_a_path_opens_its_file_and_no_box(void)
 
 void test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("palette", "save", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("palette", "save", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_TOOL_WISH_QUICK, cli_tool_commands_wish_taken());
     displayed("a.txt");
-    TEST_ASSERT_EQUAL_INT(1, ran("palette", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("palette", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(" quick-no-view-save quick-", s_calls);
     (void)cli_tool_commands_wish_taken();
-    TEST_ASSERT_EQUAL_INT(1, ran("db-choose", "a", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("db-choose", "a", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, cli_tool_commands_wish_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("terminal-new", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("terminal-new", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_TOOL_WISH_TERMINAL, cli_tool_commands_wish_taken());
     // the export says itself what came of it
-    TEST_ASSERT_EQUAL_INT(0, ran("export-as-pdf", NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("export-as-pdf", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command", EMBED_NULL, EMBED_NULL));
 }

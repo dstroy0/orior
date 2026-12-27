@@ -240,7 +240,7 @@ float compositor_lamp_falloff(float share, float strength)
 
 void compositor_lamp_styles(CompositorStyle *style, const CompositorStyle *styles)
 {
-    if (styles != NULL)
+    if (styles != EMBED_NULL)
     {
         for (embed_u32 at = 0u; at < COMPOSITOR_STYLES; at += 1u)
         {
@@ -325,7 +325,7 @@ static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, 
     }
     if ((lamp->kind == COMPOSITOR_LAMP_SPRITE) || (lamp->cookie == 1u))
     {
-        if ((lamp->image >= COMPOSITOR_IMAGES) || (compositor->image[lamp->image].pixels == NULL) ||
+        if ((lamp->image >= COMPOSITOR_IMAGES) || (compositor->image[lamp->image].pixels == EMBED_NULL) ||
             (lamp->width == 0u) || (lamp->height == 0u))
         {
             return 0;
@@ -463,7 +463,8 @@ int compositor_lamps(const CompositorLampsCfg *args)
     Compositor *const compositor = args->compositor;
     if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
         (args->count > compositor->lamps_room) || (args->point_count > compositor->points_room) ||
-        ((args->count != 0u) && (args->lamps == NULL)) || ((args->point_count != 0u) && (args->points == NULL)) ||
+        ((args->count != 0u) && (args->lamps == EMBED_NULL)) ||
+        ((args->point_count != 0u) && (args->points == EMBED_NULL)) ||
         ((args->hdr_scale != 0.0f) && !((args->hdr_scale >= 1.0f) && (args->hdr_scale <= 32767.0f))) ||
         ((args->light_scale != 0.0f) && !((args->light_scale >= LAMP_SCALE_LEAST) && (args->light_scale <= 1.0f))))
     {
@@ -500,9 +501,9 @@ int compositor_lamps(const CompositorLampsCfg *args)
     const embed_u32 most = (args->count > surface->lamps) ? args->count : surface->lamps;
     for (embed_u32 at = 0u; at < most; at += 1u)
     {
-        const CompositorLamp *const lamp = (at < args->count) ? &args->lamps[at] : NULL;
-        const CompositorLamp *const old = (at < surface->lamps) ? &surface->lamp[at] : NULL;
-        int changed = (lamp == NULL) || (old == NULL) || !lamp_same(lamp, old);
+        const CompositorLamp *const lamp = (at < args->count) ? &args->lamps[at] : EMBED_NULL;
+        const CompositorLamp *const old = (at < surface->lamps) ? &surface->lamp[at] : EMBED_NULL;
+        int changed = (lamp == EMBED_NULL) || (old == EMBED_NULL) || !lamp_same(lamp, old);
         if (!changed && ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH)))
         {
             for (embed_u32 point = 0u; point < lamp->point_count; point += 1u)
@@ -512,14 +513,14 @@ int compositor_lamps(const CompositorLampsCfg *args)
                 changed |= (now->x != before->x) || (now->y != before->y);
             }
         }
-        if (old != NULL)
+        if (old != EMBED_NULL)
         {
             if (changed)
             {
                 lamp_damage(compositor, args->surface, surface->lamp_box[at]);
             }
         }
-        if (lamp != NULL)
+        if (lamp != EMBED_NULL)
         {
             surface->lamp_box[at] = lamp_box(surface, lamp, args->points);
             if (changed)
@@ -1037,7 +1038,7 @@ static void lamp_planes_make(const LampTile *tile)
 {
     const CompositorSurface *const surface = tile->surface;
     __builtin_memset(tile->lane->lamp_planes, 0,
-                     (embed_u64)tile->work.width * (embed_u64)tile->work.height * 3ULL * sizeof(float));
+                     (embed_u64)tile->work.width * (embed_u64)tile->work.height * 3ULL * EMBED_SIZEOF(float));
     CompositorRect piece[9];
     const embed_u32 pieces = lamp_pieces(tile, piece);
     for (embed_u32 layer = 0u; layer < COMPOSITOR_LAYERS; layer += 1u)
@@ -1489,7 +1490,7 @@ int compositor_casters(const CompositorCastersCfg *args)
 {
     Compositor *const compositor = args->compositor;
     if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
-        (args->count > compositor->edges_room) || ((args->count != 0u) && (args->edges == NULL)))
+        (args->count > compositor->edges_room) || ((args->count != 0u) && (args->edges == EMBED_NULL)))
     {
         return 0;
     }
@@ -1565,15 +1566,16 @@ static embed_u32 lamp_texel(const CompositorCommand *command, const CompositorIm
     return image->pixels[((embed_u64)(command->source_y + texel_y) * image->width) + command->source_x + texel_x];
 }
 
-// The image of a region or a sprite that `handle` names, its handle plus 1, or NULL for none or for an image no longer
-// there
+// The image of a region or a sprite that `handle` names, its handle plus 1, or EMBED_NULL for none or for an image no
+// longer there
 static const CompositorImage *lamp_image(const Compositor *compositor, const CompositorCommand *command,
                                          embed_u32 handle)
 {
     const int mapped = (command->type == COMPOSITOR_REGION) || (command->type == COMPOSITOR_SPRITE);
-    if (!mapped || (handle == 0u) || (handle > COMPOSITOR_IMAGES) || (compositor->image[handle - 1u].pixels == NULL))
+    if (!mapped || (handle == 0u) || (handle > COMPOSITOR_IMAGES) ||
+        (compositor->image[handle - 1u].pixels == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &compositor->image[handle - 1u];
 }
@@ -1631,7 +1633,7 @@ static void lamp_normals_part(const LampTile *tile, const CompositorCommand *com
             float way_x = 0.0f;
             float way_y = 0.0f;
             float way_z = 1.0f;
-            if (map != NULL)
+            if (map != EMBED_NULL)
             {
                 const embed_u32 texel = lamp_texel(command, map, column, row);
                 const float red = ((float)((texel >> 16u) & 0xffu) - 128.0f) * LAMP_UNIT;
@@ -1655,7 +1657,7 @@ static void lamp_normals_part(const LampTile *tile, const CompositorCommand *com
 static void lamp_normals_make(const LampTile *tile)
 {
     __builtin_memset(tile->lane->lamp_normals, 0,
-                     (embed_u64)tile->work.width * (embed_u64)tile->work.height * 4ULL * sizeof(float));
+                     (embed_u64)tile->work.width * (embed_u64)tile->work.height * 4ULL * EMBED_SIZEOF(float));
     CompositorRect piece[9];
     const embed_u32 pieces = lamp_pieces(tile, piece);
     for (embed_u32 at = 0u; at < tile->layer->shown_count; at += 1u)
@@ -1862,7 +1864,7 @@ static void lamp_block_add(const LampTile *tile, const LampTerms *block, Composi
             const float x = (float)column + 0.5f;
             const float y = (float)row + 0.5f;
             const CompositorReach reach = filled ? shared[pixel] : lamp_reached_at(tile, block, x, y);
-            if ((shared != NULL) && !filled)
+            if ((shared != EMBED_NULL) && !filled)
             {
                 shared[pixel] = reach;
             }
@@ -1875,8 +1877,8 @@ static void lamp_block_add(const LampTile *tile, const LampTerms *block, Composi
 // The light of the lamp of `terms` added to `field`, three floats for each pixel of the tile. It goes to each pixel of
 // the box that it lights in the tile. An additive global lamp gives each pixel its color.
 //
-// `shared` is what the lamp gives at each pixel of the tile, for each layer, or NULL for a lamp that shares nothing.
-// Where `filled` is 0, the call fills it
+// `shared` is what the lamp gives at each pixel of the tile, for each layer, or EMBED_NULL for a lamp that shares
+// nothing. Where `filled` is 0, the call fills it
 static void lamp_field_add(const LampTile *tile, const LampTerms *terms, CompositorReach *shared, int filled,
                            float *field)
 {
@@ -1923,7 +1925,7 @@ static void lamp_texel_add(const LampTile *tile, const LampTerms *terms, const L
     const embed_u32 texel =
         ((embed_u32)(down - tile->texel_top) * COMPOSITOR_LAMP_TEXELS) + (embed_u32)(across - tile->texel_left);
     const CompositorReach reach = filled ? shared[texel] : lamp_reached_at(tile, block, x, y);
-    if ((shared != NULL) && !filled)
+    if ((shared != EMBED_NULL) && !filled)
     {
         shared[texel] = reach;
     }
@@ -2054,14 +2056,15 @@ static embed_u64 lamp_digest(const LampTile *tile, const LampTerms *terms)
                                 // a tile lies inside its surface. Thus neither place is negative
                                 ((embed_u64)(embed_u32)tile->rect.x << 32u) | (embed_u32)tile->rect.y,
                                 ((embed_u64)tile->texels_x << 32u) | tile->texels_y, compositor->image_stamp};
-    embed_u64 digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = reads, .count = sizeof(reads));
-    digest =
-        EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest, .bytes = lamp, .count = sizeof(*lamp));
+    embed_u64 digest =
+        EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = reads, .count = EMBED_SIZEOF(reads));
+    digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest, .bytes = lamp,
+                        .count = EMBED_SIZEOF(*lamp));
     if ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH))
     {
         digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest,
                             .bytes = surface->point + lamp->first_point,
-                            .count = (embed_u64)lamp->point_count * sizeof(CompositorPoint));
+                            .count = (embed_u64)lamp->point_count * EMBED_SIZEOF(CompositorPoint));
     }
     for (embed_u32 at = 0u; at < terms->edges; at += 1u)
     {
@@ -2069,7 +2072,7 @@ static embed_u64 lamp_digest(const LampTile *tile, const LampTerms *terms)
         // the place of a shape in the list changes no light
         edge.first = 0u;
         digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest, .bytes = &edge,
-                            .count = sizeof(edge));
+                            .count = EMBED_SIZEOF(edge));
     }
     return digest;
 }
@@ -2081,7 +2084,7 @@ static embed_u64 lamp_light_digest(const LampTile *tile, const LampTerms *terms,
     const embed_u64 reads[2] = {(terms->lamp->normals != COMPOSITOR_NORMALS_OFF) ? tile->normals_digest : 0ULL,
                                 (terms->lamp->shadow_strength > 0.0f) ? tile->planes_digest : 0ULL};
     return EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = given, .bytes = reads,
-                      .count = sizeof(reads));
+                      .count = EMBED_SIZEOF(reads));
 }
 
 // The light of the lamp of `terms` added to `field`, the light of its style over the tile. `keeping` is the place of
@@ -2103,11 +2106,11 @@ static void lamp_light_add(const LampTile *tile, const LampTerms *terms, embed_u
     float *const kept =
         keeps ? EMBED_CALL(compositor_kept_light, CompositorKeptCfg, .compositor = compositor, .place = place + keeping,
                            .digest = lamp_light_digest(tile, terms, given), .empty_out = &empty)
-              : NULL;
-    const int lights = (kept == NULL) || empty;
-    float *const target = (kept == NULL) ? field : kept;
+              : EMBED_NULL;
+    const int lights = (kept == EMBED_NULL) || empty;
+    float *const target = (kept == EMBED_NULL) ? field : kept;
     CompositorReach *const shared =
-        shares ? (tile->lane->lamp_reach + ((embed_u64)keeping * COMPOSITOR_LAMP_TEXELS_ALL)) : NULL;
+        shares ? (tile->lane->lamp_reach + ((embed_u64)keeping * COMPOSITOR_LAMP_TEXELS_ALL)) : EMBED_NULL;
     const int filled = shares && (tile->lane->reach_digest[keeping] == given);
     if (lights && scaled)
     {
@@ -2121,12 +2124,12 @@ static void lamp_light_add(const LampTile *tile, const LampTerms *terms, embed_u
     {
         tile->lane->reach_digest[keeping] = given;
     }
-    if (tile->lane->profile != NULL)
+    if (tile->lane->profile != EMBED_NULL)
     {
         tile->lane->profile->lamps_lit += 1u;
         tile->lane->profile->lamps_kept += lights ? 0u : 1u;
     }
-    if (kept == NULL)
+    if (kept == EMBED_NULL)
     {
         return;
     }
@@ -2156,7 +2159,7 @@ static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 use
     {
         if ((used >> style) & 1u)
         {
-            __builtin_memset(made + (style * floats), 0, floats * sizeof(float));
+            __builtin_memset(made + (style * floats), 0, floats * EMBED_SIZEOF(float));
         }
     }
     const int keeps = compositor->limits.light_tiles != 0u;
@@ -2204,13 +2207,13 @@ typedef struct
 // the clock of the profile of `lane` in nanoseconds, or 0 where it has none
 static unsigned long long lamp_clock(const CompositorLane *lane)
 {
-    return (lane->profile != NULL) ? lane->profile->clock_ns() : 0ULL;
+    return (lane->profile != EMBED_NULL) ? lane->profile->clock_ns() : 0ULL;
 }
 
 // the time since `from` added to the step `step` of the profile of `lane`, where it has one
 static void lamp_clocked(const CompositorLane *lane, embed_u32 step, unsigned long long from)
 {
-    if (lane->profile != NULL)
+    if (lane->profile != EMBED_NULL)
     {
         lane->profile->ns[step] += lane->profile->clock_ns() - from;
     }
@@ -2304,7 +2307,7 @@ static void lamp_colors_draw(const LampTile *tile, embed_u32 used, embed_u32 rea
                 {
                     continue;
                 }
-                const embed_u32 texel = (mask != NULL) ? lamp_texel(command, mask, column, row) : 0u;
+                const embed_u32 texel = (mask != EMBED_NULL) ? lamp_texel(command, mask, column, row) : 0u;
                 float modulate[3] = {0.0f, 0.0f, 0.0f};
                 float add[3] = {0.0f, 0.0f, 0.0f};
                 for (embed_u32 style = 0u; style < COMPOSITOR_STYLES; style += 1u)
@@ -2314,7 +2317,7 @@ static void lamp_colors_draw(const LampTile *tile, embed_u32 used, embed_u32 rea
                         continue;
                     }
                     const CompositorStyle *const blend = &tile->surface->style[style];
-                    const float share = lamp_mask(blend, mask != NULL, texel);
+                    const float share = lamp_mask(blend, mask != EMBED_NULL, texel);
                     const float *const light = field + ((((embed_u64)style * COMPOSITOR_TILE_PIXELS) + place) * 3u);
                     for (embed_u32 channel = 0u; channel < 3u; channel += 1u)
                     {
@@ -2529,7 +2532,7 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
     const embed_u64 work_pixels = (embed_u64)tile.work.width * (embed_u64)tile.work.height;
     __builtin_memset(lane->lamp_pixels, 0,
                      ((work_pixels > COMPOSITOR_TILE_PIXELS) ? work_pixels : COMPOSITOR_TILE_PIXELS) *
-                         sizeof(embed_u32));
+                         EMBED_SIZEOF(embed_u32));
     const int shown = args->layer_read->shown_count != 0u;
     // the planes of the shadows serve each lamp of the tile, and the volumes on an empty layer too
     const unsigned long long planes_from = lamp_clock(lane);
@@ -2545,22 +2548,23 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
     {
         tile.normals_digest = normals
                                   ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = lane->lamp_normals,
-                                               .count = work_pixels * 4ULL * sizeof(float))
+                                               .count = work_pixels * 4ULL * EMBED_SIZEOF(float))
                                   : 0ULL;
         tile.planes_digest = shadows
                                  ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = lane->lamp_planes,
-                                              .count = work_pixels * 3ULL * sizeof(float))
+                                              .count = work_pixels * 3ULL * EMBED_SIZEOF(float))
                                  : 0ULL;
     }
     lamp_clocked(lane, COMPOSITOR_PROFILE_PLANES, planes_from);
     if (shown)
     {
         // the draw of the colors makes the fields that it needs, and the time of a field is no time of the color
-        const unsigned long long field = (lane->profile != NULL) ? lane->profile->ns[COMPOSITOR_PROFILE_FIELD] : 0ULL;
+        const unsigned long long field =
+            (lane->profile != EMBED_NULL) ? lane->profile->ns[COMPOSITOR_PROFILE_FIELD] : 0ULL;
         const unsigned long long colors_from = lamp_clock(lane);
         lamp_colors_draw(&tile, used, reached);
         lamp_clocked(lane, COMPOSITOR_PROFILE_COLOR, colors_from);
-        if (lane->profile != NULL)
+        if (lane->profile != EMBED_NULL)
         {
             lane->profile->ns[COMPOSITOR_PROFILE_COLOR] -= lane->profile->ns[COMPOSITOR_PROFILE_FIELD] - field;
         }

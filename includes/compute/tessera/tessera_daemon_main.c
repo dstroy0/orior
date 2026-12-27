@@ -80,7 +80,7 @@ typedef struct TesseraPeer
     // the user of the peer's process, as the system names it (daemon_peer_owned)
     EngineSignum owner;
     TesseraProcess *process;
-    // the device that the peer's submit named, NULL until then
+    // the device that the peer's submit named, EMBED_NULL until then
     TesseraDaemonDevice *device;
     unsigned long long identity;
     unsigned long long lost_identity;
@@ -139,7 +139,7 @@ static int daemon_ticket_write(unsigned long long identity, const TesseraPeer *p
 
 static int daemon_ticket_note(unsigned long long identity, const TesseraPeer *peer, const char *note);
 
-// a frame of `type` for the job `identity` on `device`, which names the host's processors where it is NULL
+// a frame of `type` for the job `identity` on `device`, which names the host's processors where it is EMBED_NULL
 static void daemon_frame_start(TesseraFrame *frame, const TesseraDaemonDevice *device, unsigned int type,
                                unsigned long long identity);
 
@@ -220,7 +220,7 @@ static int daemon_peer_owner(EngineSignum *owner, const char tag[TESSERA_PEER_US
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named, .src = tag, .bytes = TESSERA_PEER_USER_TAG);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named + TESSERA_PEER_USER_TAG, .src = name, .bytes = bytes);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioSealRequest seal = {named, TESSERA_PEER_USER_TAG + bytes, owner->bytes, &error};
     return obsignatio_seal(&seal) == 0L;
 }
@@ -258,10 +258,10 @@ static void daemon_endpoint_noted(const char *text)
 static int daemon_devices_open(void)
 {
     TesseraDaemonDevice *const host = &s_daemon.devices[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(*host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = EMBED_SIZEOF(*host), .val = 0);
     host->luid_known = 1;
     host->measure = tessera_measure_open(host->device, 0ULL);
-    if (host->measure == NULL)
+    if (host->measure == EMBED_NULL)
     {
         return 0;
     }
@@ -271,10 +271,10 @@ static int daemon_devices_open(void)
     for (unsigned int at = 0u; at < gpus; at += 1u)
     {
         TesseraDaemonDevice *const gpu = &s_daemon.devices[s_daemon.device_count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = gpu, .bytes = sizeof(*gpu), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = gpu, .bytes = EMBED_SIZEOF(*gpu), .val = 0);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gpu->device, .src = listed[at], .bytes = TESSERA_DEVICE_BYTES);
         gpu->measure = tessera_measure_open(gpu->device, 0ULL);
-        if (gpu->measure == NULL)
+        if (gpu->measure == EMBED_NULL)
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -321,7 +321,7 @@ static int daemon_endpoint_opened(int *code)
     const int located = daemon_state_file(s_daemon_lock_file, lock_path);
     s_daemon.serve.frame_bytes = TESSERA_FRAME_BYTES;
     const TesseraServeOpen opened =
-        tessera_serve_opened(&s_daemon.serve, s_daemon.endpoint, located ? lock_path : NULL);
+        tessera_serve_opened(&s_daemon.serve, s_daemon.endpoint, located ? lock_path : EMBED_NULL);
     *code = 1;
     switch (opened)
     {
@@ -410,7 +410,7 @@ static int daemon_run(int count, char **arguments)
     s_daemon.living = 1;
     // the daemon's thread lasts as long as the process, and no call joins it
     static PlatformWorker s_daemon_thread;
-    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, NULL))
+    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, EMBED_NULL))
     {
         return 1;
     }
@@ -432,16 +432,17 @@ static int daemon_run(int count, char **arguments)
         // Once the system asks the daemon to stop, it takes no new connection, and the client errs. The peer lasts
         // past this call until the daemon closes it. No call below the daemon holds that life: the persistent tier
         TesseraPeer *const peer =
-            daemon_stopping() ? NULL
-                              : (TesseraPeer *)platform_cell_cleared(
-                                    1u, sizeof(TesseraPeer), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        if (peer != NULL)
+            daemon_stopping()
+                ? EMBED_NULL
+                : (TesseraPeer *)platform_cell_cleared(1u, EMBED_SIZEOF(TesseraPeer), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_PERSISTENT);
+        if (peer != EMBED_NULL)
         {
             peer->link = link;
         }
         // The user of the peer comes from the system as the peer connects. Windows names it only after the daemon
         // reads data from the pipe, and the peer's thread reads it then
-        const int named = (peer != NULL) && (TESSERA_PEER_USER_AFTER_READ || daemon_peer_owned(peer));
+        const int named = (peer != EMBED_NULL) && (TESSERA_PEER_USER_AFTER_READ || daemon_peer_owned(peer));
         if (!named || !daemon_peer_start(peer, pid))
         {
             tessera_peer_closed(&link);
@@ -522,7 +523,7 @@ static int daemon_history_load(void)
         return 0;
     }
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 1;
     }
@@ -537,13 +538,14 @@ static int daemon_history_load(void)
     const unsigned long long total = ok ? (unsigned long long)length : 0ULL;
     unsigned char *const bytes = ok ? (unsigned char *)platform_cell_taken(
                                           (embed_word)total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                    : NULL;
-    ok = ok && (bytes != NULL) && (platform_file_read_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
+                                    : EMBED_NULL;
+    ok = ok && (bytes != EMBED_NULL) &&
+         (platform_file_read_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
     platform_file_close(file);
     const unsigned long long sealed = total - OBSIGNATIO_SIGNUM_BYTES;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioSealRequest seal = {bytes, sealed, (bytes != NULL) ? bytes + sealed : NULL, &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSealRequest seal = {bytes, sealed, (bytes != EMBED_NULL) ? bytes + sealed : EMBED_NULL, &error};
     ok = ok && (obsignatio_seal_verify(&seal) == 1L) &&
          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = s_daemon_history_name, .bytes = 8u) == 0) &&
          (daemon_get_long(bytes + 8u) == TESSERA_HISTORY_FORM);
@@ -587,7 +589,7 @@ static int daemon_history_save(void)
     const unsigned long long total = sealed + OBSIGNATIO_SIGNUM_BYTES;
     unsigned char *const bytes = (unsigned char *)platform_cell_taken((embed_word)total, platform_place_g_program_owner,
                                                                       PLATFORM_TIER_TEMPORARY);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -612,12 +614,13 @@ static int daemon_history_save(void)
         daemon_put_long(record + (2u * ENGINE_SIGNUM_BYTES) + 8u, entry->duration);
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioSealRequest seal = {bytes, sealed, bytes + sealed, &error};
     int ok = obsignatio_seal(&seal) == 0L;
-    PlatformFile *const file = ok ? platform_file_open(fresh, "wb") : NULL;
-    ok = ok && (file != NULL) && (platform_file_write_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
-    ok = (file != NULL) && (platform_file_close(file) == 0) && ok;
+    PlatformFile *const file = ok ? platform_file_open(fresh, "wb") : EMBED_NULL;
+    ok = ok && (file != EMBED_NULL) &&
+         (platform_file_write_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
+    ok = (file != EMBED_NULL) && (platform_file_close(file) == 0) && ok;
     platform_cell_released(bytes, platform_place_g_program_owner);
     ok = ok && (platform_file_relocated(fresh, path) == PLATFORM_MOVE_DONE);
     if (!ok)
@@ -635,7 +638,7 @@ static int daemon_history_save(void)
 static int daemon_ticket_path(unsigned long long identity, const TesseraPeer *peer, int make, char *path)
 {
     char folder[ENGINE_PATH_CAPACITY];
-    if ((peer->device == NULL) ||
+    if ((peer->device == EMBED_NULL) ||
         !tessera_path_lost(s_daemon.root, peer->device->device, identity, &peer->signum, folder,
                            ENGINE_PATH_CAPACITY) ||
         (make && !platform_folders_made(folder, TESSERA_DAEMON_FOLDER_MODE)))
@@ -657,18 +660,18 @@ static int daemon_ticket_seal_write(const char *path, const char *text, unsigned
     // the ticket's text, then a last line that seals every byte above it
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioSealRequest seal = {(const unsigned char *)text, length, signum, &error};
     if (obsignatio_seal(&seal) != 0L)
     {
         return 0;
     }
     char line[(2u * OBSIGNATIO_SIGNUM_BYTES) + 1u];
-    VerbaLinea hex_line = mmgr_line_over(line, sizeof(line));
+    VerbaLinea hex_line = mmgr_line_over(line, EMBED_SIZEOF(line));
     tessera_bytes_hex(&hex_line, signum, OBSIGNATIO_SIGNUM_BYTES);
     (void)mmgr_line_finish(&hex_line);
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -697,10 +700,10 @@ static int daemon_ticket_write(unsigned long long identity, const TesseraPeer *p
     }
     // the ticket names its job's signum whole, so that its request finds a lost job again
     char signum[(2u * ENGINE_SIGNUM_BYTES) + 1u];
-    VerbaLinea signum_line = mmgr_line_over(signum, sizeof(signum));
+    VerbaLinea signum_line = mmgr_line_over(signum, EMBED_SIZEOF(signum));
     tessera_bytes_hex(&signum_line, peer->signum.bytes, ENGINE_SIGNUM_BYTES);
     (void)mmgr_line_finish(&signum_line);
-    VerbaLinea formed_line_2 = mmgr_line_over(text, sizeof(text));
+    VerbaLinea formed_line_2 = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&formed_line_2, s_daemon_identity);
     mmgr_line_hex(&formed_line_2, identity, 16u);
     mmgr_line_put(&formed_line_2, s_daemon_signum);
@@ -737,32 +740,32 @@ static int daemon_ticket_note(unsigned long long identity, const TesseraPeer *pe
         return 0;
     }
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
-    const embed_word length = platform_file_read_items(text, 1u, sizeof(text) - 1u, file);
+    const embed_word length = platform_file_read_items(text, 1u, EMBED_SIZEOF(text) - 1u, file);
     const int at_end = platform_file_ended(file) != 0;
     platform_file_close(file);
-    const embed_word seal_line = (sizeof(s_daemon_seal) - 1u) + (2u * OBSIGNATIO_SIGNUM_BYTES) + 1u;
+    const embed_word seal_line = (EMBED_SIZEOF(s_daemon_seal) - 1u) + (2u * OBSIGNATIO_SIGNUM_BYTES) + 1u;
     if (!at_end || (length < seal_line) || (text[length - 1u] != '\n') ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + (length - seal_line), .other = s_daemon_seal,
-                    .bytes = sizeof(s_daemon_seal) - 1u) != 0))
+                    .bytes = EMBED_SIZEOF(s_daemon_seal) - 1u) != 0))
     {
         return 0;
     }
     const embed_word body = length - seal_line;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
-    if (!tessera_hex_bytes(text + body + (sizeof(s_daemon_seal) - 1u), signum, OBSIGNATIO_SIGNUM_BYTES))
+    if (!tessera_hex_bytes(text + body + (EMBED_SIZEOF(s_daemon_seal) - 1u), signum, OBSIGNATIO_SIGNUM_BYTES))
     {
         return 0;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const ObsignatioSealRequest seal = {(const unsigned char *)text, body, signum, &error};
     // the note is a whole line, its newline included
     const embed_word added = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if ((obsignatio_seal_verify(&seal) != 1L) || ((body + added) >= sizeof(text)))
+    if ((obsignatio_seal_verify(&seal) != 1L) || ((body + added) >= EMBED_SIZEOF(text)))
     {
         return 0;
     }
@@ -929,11 +932,11 @@ static int daemon_peer_written(TesseraPeer *peer)
         }
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-        void *popped = NULL;
+        void *popped = EMBED_NULL;
         embed_word found = 0u;
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &peer->out_turnstiles, address,
                          &peer->out, stamp, &popped, &found);
-        const int written = (popped == NULL) || daemon_write(peer, (const TesseraFrame *)popped);
+        const int written = (popped == EMBED_NULL) || daemon_write(peer, (const TesseraFrame *)popped);
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &peer->out_turnstiles,
                          &peer->out, stamp, &found);
         peer->out_taken += 1u;
@@ -964,7 +967,7 @@ static void daemon_peer_gone(TesseraPeer *peer)
         daemon_job_dropped(peer, now, s_daemon_reason_closed);
     }
     TesseraPeer **link = &s_daemon.peers;
-    while ((*link != NULL) && (*link != peer))
+    while ((*link != EMBED_NULL) && (*link != peer))
     {
         link = &(*link)->next;
     }
@@ -994,13 +997,13 @@ static int daemon_message_received(embed_u32 ticket)
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_message_turnstiles, address, &s_messages,
                      stamp, &popped, &found);
     // Explicit cast reads the job of the place as the message that its sender pushed
     TesseraMessage *const message = (TesseraMessage *)popped;
-    if (message != NULL)
+    if (message != EMBED_NULL)
     {
         switch (message->type)
         {
@@ -1061,7 +1064,7 @@ static void daemon_stop_stepped(int *heard)
     }
     tessera_service_told(TESSERA_SERVICE_STOPPING, TESSERA_DAEMON_STOP_BEAT);
     int settled = (s_daemon.ledger.job_count == 0ULL);
-    for (const TesseraPeer *peer = s_daemon.peers; settled && (peer != NULL); peer = peer->next)
+    for (const TesseraPeer *peer = s_daemon.peers; settled && (peer != EMBED_NULL); peer = peer->next)
     {
         settled = daemon_peer_settled(peer);
     }
@@ -1086,7 +1089,7 @@ static void daemon_thread_run(void *unused)
         }
         unsigned long long when = TESSERA_DAEMON_FOREVER;
         daemon_deadlines_fired(&when);
-        for (TesseraPeer *peer = s_daemon.peers; peer != NULL; peer = peer->next)
+        for (TesseraPeer *peer = s_daemon.peers; peer != EMBED_NULL; peer = peer->next)
         {
             if (peer->has_grew || peer->has_decisive)
             {
@@ -1181,7 +1184,7 @@ static int daemon_peer_start(TesseraPeer *peer, unsigned long long pid)
 {
     peer->pid = pid;
     peer->process = tessera_process_open(pid);
-    if (peer->process == NULL)
+    if (peer->process == EMBED_NULL)
     {
         return 0;
     }
@@ -1204,7 +1207,7 @@ static int daemon_peer_start(TesseraPeer *peer, unsigned long long pid)
 
 static int daemon_arguments(int count, char **arguments, unsigned long long *idle, char *root)
 {
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     if ((count != 5) ||
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                     .other = "--idle", .ci = EMBED_FALSE) ||
@@ -1243,11 +1246,11 @@ _Alignas(8) static const char s_daemon_reason_ended[] = "its process ended";
 static void daemon_frame_start(TesseraFrame *frame, const TesseraDaemonDevice *device, unsigned int type,
                                unsigned long long identity)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = EMBED_SIZEOF(*frame), .val = 0);
     frame->magic = TESSERA_MAGIC;
     frame->version = TESSERA_VERSION;
     frame->type = type;
-    if (device != NULL)
+    if (device != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame->device, .src = device->device, .bytes = TESSERA_DEVICE_BYTES);
         frame->luid = device->luid;
@@ -1255,7 +1258,7 @@ static void daemon_frame_start(TesseraFrame *frame, const TesseraDaemonDevice *d
     frame->identity = identity;
 }
 
-// the device of the system that `device` names, or NULL where the daemon gates none of that name
+// the device of the system that `device` names, or EMBED_NULL where the daemon gates none of that name
 static TesseraDaemonDevice *daemon_device_of(const unsigned char device[TESSERA_DEVICE_BYTES])
 {
     for (unsigned int at = 0u; at < s_daemon.device_count; at += 1u)
@@ -1266,7 +1269,7 @@ static TesseraDaemonDevice *daemon_device_of(const unsigned char device[TESSERA_
             return &s_daemon.devices[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the index of `device` in the ledger
@@ -1298,14 +1301,14 @@ static void daemon_post(TesseraPeer *peer, unsigned int type, unsigned long long
 
 static TesseraPeer *daemon_peer_of(unsigned long long identity)
 {
-    for (TesseraPeer *peer = s_daemon.peers; peer != NULL; peer = peer->next)
+    for (TesseraPeer *peer = s_daemon.peers; peer != EMBED_NULL; peer = peer->next)
     {
         if ((identity != 0ULL) && (peer->identity == identity))
         {
             return peer;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static void daemon_devices_read(void)
@@ -1340,9 +1343,9 @@ static void daemon_admit(unsigned long long now)
         return;
     }
     TesseraEvent *const events = (TesseraEvent *)platform_cell_cleared(
-        (unsigned long long)((embed_word)start_limit), (unsigned long long)(sizeof(TesseraEvent)),
+        (unsigned long long)((embed_word)start_limit), (unsigned long long)(EMBED_SIZEOF(TesseraEvent)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (events == NULL)
+    if (events == EMBED_NULL)
     {
         return;
     }
@@ -1350,14 +1353,14 @@ static void daemon_admit(unsigned long long now)
     for (unsigned long long at = 0ULL; at < made; at += 1ULL)
     {
         TesseraPeer *const peer = daemon_peer_of(events[at].identity);
-        if ((peer != NULL) && (events[at].type == TESSERA_EVENT_REFUSED))
+        if ((peer != EMBED_NULL) && (events[at].type == TESSERA_EVENT_REFUSED))
         {
             // the ledger dropped the job, and its client errs with the bytes that it needs and the device's room
             daemon_post(peer, TESSERA_NOTICE_REFUSED, events[at].identity, events[at].bytes, events[at].measured);
             peer->identity = 0ULL;
             continue;
         }
-        if (peer != NULL)
+        if (peer != EMBED_NULL)
         {
             // An admission gives the job its whole declaration as the daemon records it. That is the bytes that its
             // process allocated as it requested, and the bytes that it declared on top
@@ -1371,7 +1374,7 @@ static void daemon_admit(unsigned long long now)
 static void daemon_job_dropped(TesseraPeer *peer, unsigned long long now, const char *reason)
 {
     const TesseraJob *const job = tessera_ledger_job(&s_daemon.ledger, peer->identity);
-    if (job == NULL)
+    if (job == EMBED_NULL)
     {
         return;
     }
@@ -1388,7 +1391,7 @@ static void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
     {
         // a job names a device of the system, whose LUID the first job on it reports and every later one repeats
         TesseraDaemonDevice *const device = daemon_device_of(frame->device);
-        const int known = (device != NULL) && (!device->luid_known || (frame->luid == device->luid));
+        const int known = (device != EMBED_NULL) && (!device->luid_known || (frame->luid == device->luid));
         // once the system asks the daemon to stop, it admits no new job, and the job's client errs. A declaration of 0
         // is a job whose process already holds all that it needs
         const int acceptable = !daemon_stopping() && (peer->identity == 0ULL) && (peer->lost_identity == 0ULL) &&
@@ -1401,7 +1404,7 @@ static void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
         }
         peer->device = acceptable ? device : peer->device;
         TesseraJobRequest request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
         request.signum = frame->signum;
         request.owner = peer->owner;
         request.declared = frame->declared;
@@ -1451,9 +1454,9 @@ static void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
     if ((frame->type == TESSERA_REQUEST_RELEASE) && (frame->identity == peer->identity) && (peer->identity != 0ULL))
     {
         const TesseraJob *const job = tessera_ledger_job(&s_daemon.ledger, peer->identity);
-        const unsigned long long reservation = (job != NULL) ? job->reservation : 0ULL;
-        const unsigned long long peak = (job != NULL) ? job->peak : 0ULL;
-        if ((job != NULL) && tessera_ledger_release(&s_daemon.ledger, peer->identity, now, 1))
+        const unsigned long long reservation = (job != EMBED_NULL) ? job->reservation : 0ULL;
+        const unsigned long long peak = (job != EMBED_NULL) ? job->peak : 0ULL;
+        if ((job != EMBED_NULL) && tessera_ledger_release(&s_daemon.ledger, peer->identity, now, 1))
         {
             (void)daemon_history_save();
             daemon_post(peer, TESSERA_NOTICE_RELEASED, peer->identity, reservation, peak);
@@ -1466,7 +1469,7 @@ static void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
     {
         // a process's own report is its measure only where the daemon reads no pid; it gets no answer
         TesseraEvent grew;
-        if ((peer->device != NULL) && tessera_measure_reported(peer->device->measure) &&
+        if ((peer->device != EMBED_NULL) && tessera_measure_reported(peer->device->measure) &&
             (frame->identity == peer->identity) && (peer->identity != 0ULL) &&
             tessera_ledger_measure(&s_daemon.ledger, peer->identity, frame->measured, &grew) &&
             (grew.type == TESSERA_EVENT_GREW))
@@ -1507,14 +1510,14 @@ static void daemon_fired(const TesseraEvent *event, unsigned long long now)
         return;
     }
     TesseraPeer *const peer = daemon_peer_of(event->identity);
-    if (peer == NULL)
+    if (peer == EMBED_NULL)
     {
         return;
     }
     if (event->type == TESSERA_EVENT_LOST)
     {
         const TesseraHistory *const previous = tessera_ledger_history(&s_daemon.ledger, &peer->owner, &peer->signum);
-        const unsigned long long last_peak = (previous != NULL) ? previous->peak : 0ULL;
+        const unsigned long long last_peak = (previous != EMBED_NULL) ? previous->peak : 0ULL;
         daemon_ticket_write(peer->identity, peer, last_peak, 0ULL, s_daemon_reason_grace);
         daemon_post(peer, TESSERA_NOTICE_LOST, peer->identity, peer->declared, last_peak);
         peer->lost_identity = peer->identity;
@@ -1531,7 +1534,7 @@ static void daemon_fired(const TesseraEvent *event, unsigned long long now)
         }
         unsigned long long used = 0ULL;
         TesseraEvent grew;
-        if ((peer->device != NULL) && tessera_measure_process(peer->device->measure, peer->pid, &used) &&
+        if ((peer->device != EMBED_NULL) && tessera_measure_process(peer->device->measure, peer->pid, &used) &&
             tessera_ledger_measure(&s_daemon.ledger, peer->identity, used, &grew) && (grew.type == TESSERA_EVENT_GREW))
         {
             peer->grew_to = grew.measured;

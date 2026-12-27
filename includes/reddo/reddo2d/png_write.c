@@ -249,15 +249,15 @@ static void png_write_filled(void *context, void *room, unsigned long long from,
 // the signature and the IHDR chunk of the file at `out`
 static void png_write_head(const Reddo2dPngCfg *args, unsigned char *out)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_signature, .bytes = sizeof(s_signature));
-    unsigned char *const header = out + sizeof(s_signature);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_signature, .bytes = EMBED_SIZEOF(s_signature));
+    unsigned char *const header = out + EMBED_SIZEOF(s_signature);
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header, .val = 13u, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 4u, .src = "IHDR", .bytes = 4u);
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header + 8u, .val = args->width, .width = MMGR_ENDIAN_32);
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header + 12u, .val = args->height, .width = MMGR_ENDIAN_32);
     // the bit depth, then RGBA, then the compress, the filters and the order of the format's one way, with no Adam7
     const unsigned char rest[5] = {8u, 6u, 0u, 0u, 0u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 16u, .src = rest, .bytes = sizeof(rest));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 16u, .src = rest, .bytes = EMBED_SIZEOF(rest));
     png_write_crc(header, 13u);
 }
 
@@ -276,7 +276,7 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     const unsigned long long rows_bytes = (unsigned long long)args->height * stride;
     unsigned char *const out = args->out;
     png_write_head(args, out);
-    unsigned char *const data = out + sizeof(s_signature) + PNG_WRITE_IHDR;
+    unsigned char *const data = out + EMBED_SIZEOF(s_signature) + PNG_WRITE_IHDR;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = data + 4u, .src = "IDAT", .bytes = 4u);
     data[8] = 0x78u;
     data[9] = 0x01u;

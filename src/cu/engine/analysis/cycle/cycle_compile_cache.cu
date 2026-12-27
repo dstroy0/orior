@@ -47,16 +47,17 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
                           CycleImage *image)
 {
     const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
-    image->bytes = NULL;
+    image->bytes = EMBED_NULL;
     image->count = 0ULL;
-    void *program = NULL;
-    if ((compiler == NULL) || compiler->create(&program, source, name, 0, NULL, NULL) != PLATFORM_DEVICE_COMPILER_DONE)
+    void *program = EMBED_NULL;
+    if ((compiler == EMBED_NULL) ||
+        compiler->create(&program, source, name, 0, EMBED_NULL, EMBED_NULL) != PLATFORM_DEVICE_COMPILER_DONE)
     {
         return 0;
     }
     char architecture[48];
     {
-        VerbaLinea buffer_line = mmgr_line_over(architecture, sizeof(architecture));
+        VerbaLinea buffer_line = mmgr_line_over(architecture, EMBED_SIZEOF(architecture));
         mmgr_line_put(&buffer_line, "--gpu-architecture=sm_");
         mmgr_line_decimal_signed(&buffer_line, major);
         mmgr_line_decimal_signed(&buffer_line, minor);
@@ -71,9 +72,9 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
         image->bytes =
             (unsigned char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         // NVRTC writes the image as its own bytes, which a char pointer reads
-        const int taken = (image->bytes == NULL) ? PLATFORM_DEVICE_COMPILER_OUT_OF_MEMORY
-                          : (lto != 0)           ? compiler->ltoir(program, (char *)image->bytes)
-                                                 : compiler->cubin(program, (char *)image->bytes);
+        const int taken = (image->bytes == EMBED_NULL) ? PLATFORM_DEVICE_COMPILER_OUT_OF_MEMORY
+                          : (lto != 0)                 ? compiler->ltoir(program, (char *)image->bytes)
+                                                       : compiler->cubin(program, (char *)image->bytes);
         image->count = (taken == PLATFORM_DEVICE_COMPILER_DONE) ? size : 0ULL;
         if (taken != PLATFORM_DEVICE_COMPILER_DONE)
         {
@@ -86,7 +87,7 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
     {
         char *const log =
             (char *)platform_cell_taken(log_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((log != NULL) && (compiler->log(program, log) == PLATFORM_DEVICE_COMPILER_DONE))
+        if ((log != EMBED_NULL) && (compiler->log(program, log) == PLATFORM_DEVICE_COMPILER_DONE))
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -102,7 +103,7 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
         platform_cell_released(log, platform_place_g_program_owner);
     }
     compiler->destroy(&program);
-    return (image->bytes != NULL) ? 1 : 0;
+    return (image->bytes != EMBED_NULL) ? 1 : 0;
 }
 
 // A program's relocatable image linked alone by nvJitLink into one cubin, its resident and its lane in the one text,
@@ -112,19 +113,19 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
                        int report, CycleImage *cubin)
 {
     const PlatformDeviceLinker *const linker = platform_device_linker_opened();
-    cubin->bytes = NULL;
+    cubin->bytes = EMBED_NULL;
     cubin->count = 0ULL;
     char architecture[32];
     {
-        VerbaLinea buffer_line = mmgr_line_over(architecture, sizeof(architecture));
+        VerbaLinea buffer_line = mmgr_line_over(architecture, EMBED_SIZEOF(architecture));
         mmgr_line_put(&buffer_line, "-arch=sm_");
         mmgr_line_decimal_signed(&buffer_line, lane_target->major);
         mmgr_line_decimal_signed(&buffer_line, lane_target->minor);
         (void)mmgr_line_finish(&buffer_line);
     }
     const char *options[] = {architecture, "-lto"};
-    void *handle = NULL;
-    if ((linker == NULL) || linker->create(&handle, (lto != 0) ? 2u : 1u, options) != PLATFORM_DEVICE_LINKER_DONE)
+    void *handle = EMBED_NULL;
+    if ((linker == EMBED_NULL) || linker->create(&handle, (lto != 0) ? 2u : 1u, options) != PLATFORM_DEVICE_LINKER_DONE)
     {
         return 0;
     }
@@ -140,7 +141,7 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
         cubin->bytes =
             (unsigned char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         cubin->count = size;
-        if ((cubin->bytes == NULL) || (linker->cubin(handle, cubin->bytes) != PLATFORM_DEVICE_LINKER_DONE))
+        if ((cubin->bytes == EMBED_NULL) || (linker->cubin(handle, cubin->bytes) != PLATFORM_DEVICE_LINKER_DONE))
         {
             cycle_image_ended(cubin);
         }
@@ -151,14 +152,14 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
     {
         char *const log =
             (char *)platform_cell_taken(log_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((log != NULL) && (linker->log(handle, log) == PLATFORM_DEVICE_LINKER_DONE))
+        if ((log != EMBED_NULL) && (linker->log(handle, log) == PLATFORM_DEVICE_LINKER_DONE))
         {
             cycle_log_noted("  cycle: nvJitLink errored on a record program:\n", log);
         }
         platform_cell_released(log, platform_place_g_program_owner);
     }
     linker->destroy(&handle);
-    return (cubin->bytes != NULL) ? 1 : 0;
+    return (cubin->bytes != EMBED_NULL) ? 1 : 0;
 }
 
 // the most bytes of the target's text, its prelude among them
@@ -216,9 +217,9 @@ static int cycle_ptx_header_line(const char *ptx, const char *opening, VerbaLine
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
         // a line ends past its start, and its length is never negative
-        const embed_word length =
-            (end != NULL) ? (embed_word)(end - line)
-                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length = (end != EMBED_NULL) ? (embed_word)(end - line)
+                                                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((length >= opening_length) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = opening, .bytes = opening_length) == 0))
         {
@@ -226,7 +227,7 @@ static int cycle_ptx_header_line(const char *ptx, const char *opening, VerbaLine
             mmgr_line_ch(lines, '\n');
             return 1;
         }
-        line = (end != NULL) ? (end + 1) : (line + length);
+        line = (end != EMBED_NULL) ? (end + 1) : (line + length);
     }
     return 0;
 }
@@ -237,12 +238,13 @@ static void cycle_ptx_header_lines(const char *ptx, char *lines, embed_word byte
 {
     VerbaLinea written = mmgr_line_over(lines, bytes);
     char address[32];
-    VerbaLinea address_line = mmgr_line_over(address, sizeof(address));
+    VerbaLinea address_line = mmgr_line_over(address, EMBED_SIZEOF(address));
     const int complete = cycle_ptx_header_line(ptx, ".version ", &written) &&
                          cycle_ptx_header_line(ptx, ".target ", &written) &&
                          cycle_ptx_header_line(ptx, ".address_size ", &address_line);
     (void)mmgr_line_finish(&address_line);
-    const int wide = complete && (cycle_compile_cache_text_order(address, ".address_size 64\n", sizeof(address)) == 0);
+    const int wide =
+        complete && (cycle_compile_cache_text_order(address, ".address_size 64\n", EMBED_SIZEOF(address)) == 0);
     mmgr_line_put(&written, address);
     (void)mmgr_line_finish(&written);
     if ((wide == 0) || (mmgr_line_ok(&written) == 0))
@@ -269,13 +271,13 @@ const char *cycle_ptx_header(int major, int minor, int report)
     header->minor = minor;
     header->lines[0] = '\0';
     const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
-    if ((compiler == NULL) || (compiler->ptx_size == NULL) || (compiler->ptx == NULL))
+    if ((compiler == EMBED_NULL) || (compiler->ptx_size == EMBED_NULL) || (compiler->ptx == EMBED_NULL))
     {
         return header->lines;
     }
     char question[CYCLE_PTX_QUESTION_BYTES];
     {
-        VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
+        VerbaLinea question_line = mmgr_line_over(question, EMBED_SIZEOF(question));
         mmgr_line_put(&question_line, "// PTX's header, requested for sm_");
         mmgr_line_decimal_signed(&question_line, major);
         mmgr_line_decimal_signed(&question_line, minor);
@@ -288,12 +290,12 @@ const char *cycle_ptx_header(int major, int minor, int report)
         (void)mmgr_line_finish(&question_line);
     }
     const unsigned long long question_length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = question, .cap = sizeof(question));
-    CycleImage answer = {NULL, 0ULL};
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = question, .cap = EMBED_SIZEOF(question));
+    CycleImage answer = {EMBED_NULL, 0ULL};
     const int found = platform_device_image_found(question, question_length, &answer.bytes, &answer.count);
     if (found != 0)
     {
-        VerbaLinea answer_line = mmgr_line_over(header->lines, sizeof(header->lines));
+        VerbaLinea answer_line = mmgr_line_over(header->lines, EMBED_SIZEOF(header->lines));
         (void)mmgr_line_put_n(&answer_line, (const char *)answer.bytes, (embed_word)answer.count);
         (void)mmgr_line_finish(&answer_line);
         if (mmgr_line_ok(&answer_line) == 0)
@@ -302,13 +304,13 @@ const char *cycle_ptx_header(int major, int minor, int report)
         }
     }
     cycle_image_ended(&answer);
-    void *program = NULL;
-    if (!found &&
-        (compiler->create(&program, question, "cycle_probe.cu", 0, NULL, NULL) == PLATFORM_DEVICE_COMPILER_DONE))
+    void *program = EMBED_NULL;
+    if (!found && (compiler->create(&program, question, "cycle_probe.cu", 0, EMBED_NULL, EMBED_NULL) ==
+                   PLATFORM_DEVICE_COMPILER_DONE))
     {
         char architecture[48];
         {
-            VerbaLinea buffer_line = mmgr_line_over(architecture, sizeof(architecture));
+            VerbaLinea buffer_line = mmgr_line_over(architecture, EMBED_SIZEOF(architecture));
             mmgr_line_put(&buffer_line, "--gpu-architecture=compute_");
             mmgr_line_decimal_signed(&buffer_line, major);
             mmgr_line_decimal_signed(&buffer_line, minor);
@@ -321,10 +323,10 @@ const char *cycle_ptx_header(int major, int minor, int report)
         {
             char *const ptx =
                 (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if ((ptx != NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
+            if ((ptx != EMBED_NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
             {
                 ptx[size - 1u] = '\0';
-                cycle_ptx_header_lines(ptx, header->lines, sizeof(header->lines));
+                cycle_ptx_header_lines(ptx, header->lines, EMBED_SIZEOF(header->lines));
             }
             platform_cell_released(ptx, platform_place_g_program_owner);
         }
@@ -333,7 +335,7 @@ const char *cycle_ptx_header(int major, int minor, int report)
         {
             platform_device_image_kept(
                 question, question_length, header->lines,
-                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = header->lines, .cap = sizeof(header->lines)));
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = header->lines, .cap = EMBED_SIZEOF(header->lines)));
         }
     }
     if (report != 0)

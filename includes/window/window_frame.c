@@ -819,7 +819,7 @@ void window_frame_layout(const FrameScaleCfg *args)
     args->frame->side_displayed = 0;
     args->frame->side_away = 0;
     args->frame->terminal_away = 0;
-    memor.set(&(MemoriaCfg){.dst = &args->frame->claim, .val = 0, .bytes = sizeof(args->frame->claim)});
+    memor.set(&(MemoriaCfg){.dst = &args->frame->claim, .val = 0, .bytes = EMBED_SIZEOF(args->frame->claim)});
     args->frame->claim.grown_top = FIXED_ONE;
     args->frame->claim.grown_left = FIXED_ONE;
     args->frame->claim.grown_bottom = FIXED_ONE;

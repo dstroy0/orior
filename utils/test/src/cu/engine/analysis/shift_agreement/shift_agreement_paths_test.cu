@@ -80,7 +80,7 @@ static unsigned int agreement_test_bit(const unsigned long long *volume, unsigne
 // A volume of `axes` axes at `extents`. About 1 voxel of 3 holds a 1
 static void agreement_test_drawn_volume(AgreementTestCase *one, unsigned int axes, const unsigned int *extents)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = EMBED_SIZEOF(*one), .val = 0);
     one->axes = axes;
     one->voxels = 1u;
     for (unsigned int axis = 0u; axis < axes; axis++)
@@ -98,7 +98,7 @@ static void agreement_test_drawn_volume(AgreementTestCase *one, unsigned int axe
 // outside the volume holds a 1 in about 1 of 3
 static void agreement_test_shifted(AgreementTestCase *one, const int *shift)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one->after, .bytes = sizeof(one->after), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one->after, .bytes = EMBED_SIZEOF(one->after), .val = 0);
     for (unsigned int voxel = 0u; voxel < one->voxels; voxel++)
     {
         unsigned int rest = voxel;
@@ -125,8 +125,8 @@ static void agreement_test_shifted(AgreementTestCase *one, const int *shift)
 // the request of a case, its answers written to `answer`
 static void agreement_test_request(AgreementTestCase *one, AgreementTestAnswer *answer, ShiftAgreementRequest *request)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = sizeof(*answer), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = EMBED_SIZEOF(*answer), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     request->axes = one->axes;
     for (unsigned int axis = 0u; axis < one->axes; axis++)
     {
@@ -142,8 +142,9 @@ static void agreement_test_request(AgreementTestCase *one, AgreementTestAnswer *
 static void agreement_test_copy(const ShiftAgreementRequest *request, long returned, AgreementTestAnswer *answer)
 {
     answer->returned = returned;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->lag, .src = request->lag, .bytes = sizeof(answer->lag));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->padded, .src = request->padded, .bytes = sizeof(answer->padded));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->lag, .src = request->lag, .bytes = EMBED_SIZEOF(answer->lag));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->padded, .src = request->padded,
+               .bytes = EMBED_SIZEOF(answer->padded));
     answer->agreement = request->agreement;
 }
 
@@ -163,9 +164,9 @@ static unsigned long long agreement_test_signum(const unsigned char *bytes, unsi
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioSignumRequest request = {bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES,
-                                             &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSignumRequest request = {
+        bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
         return 0ULL;
@@ -192,12 +193,12 @@ int program_main(int argc, char **argv)
     static const int SHIFTS[AGREEMENT_TEST_CASES][3] = {{1, -3, 2}, {0, 2, -1}, {-4, 5, 0}, {7, 0, 0}};
     const unsigned int place = platform_place_g_program_owner;
     AgreementTestCase *const one =
-        (AgreementTestCase *)platform_cell_taken(sizeof(AgreementTestCase), place, PLATFORM_TIER_TEMPORARY);
-    AgreementTestAnswer *const answers =
-        (AgreementTestAnswer *)platform_cell_taken(2u * sizeof(AgreementTestAnswer), place, PLATFORM_TIER_TEMPORARY);
+        (AgreementTestCase *)platform_cell_taken(EMBED_SIZEOF(AgreementTestCase), place, PLATFORM_TIER_TEMPORARY);
+    AgreementTestAnswer *const answers = (AgreementTestAnswer *)platform_cell_taken(
+        2u * EMBED_SIZEOF(AgreementTestAnswer), place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const signed_bytes = (unsigned char *)platform_cell_taken(
-        AGREEMENT_TEST_CASES * sizeof(AgreementTestAnswer), place, PLATFORM_TIER_TEMPORARY);
-    if ((one == NULL) || (answers == NULL) || (signed_bytes == NULL))
+        AGREEMENT_TEST_CASES * EMBED_SIZEOF(AgreementTestAnswer), place, PLATFORM_TIER_TEMPORARY);
+    if ((one == EMBED_NULL) || (answers == EMBED_NULL) || (signed_bytes == EMBED_NULL))
     {
         return 1;
     }
@@ -207,7 +208,8 @@ int program_main(int argc, char **argv)
     {
         if (at == 1u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = one->before, .src = one->after, .bytes = sizeof(one->before));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = one->before, .src = one->after,
+                       .bytes = EMBED_SIZEOF(one->before));
         }
         else
         {
@@ -237,12 +239,12 @@ int program_main(int argc, char **argv)
         failed += agreement_test_check(
             sized && (answers[1].returned == 0L) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = answers[1].lag, .other = answers[0].lag,
-                            .bytes = sizeof(answers[0].lag)) == 0) &&
+                            .bytes = EMBED_SIZEOF(answers[0].lag)) == 0) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = answers[1].padded, .other = answers[0].padded,
-                            .bytes = sizeof(answers[0].padded)) == 0) &&
+                            .bytes = EMBED_SIZEOF(answers[0].padded)) == 0) &&
                 (answers[1].agreement == answers[0].agreement) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = answers[1].counts, .other = answers[0].counts,
-                            .bytes = (embed_word)entries * sizeof(unsigned int)) == 0),
+                            .bytes = (embed_word)entries * EMBED_SIZEOF(unsigned int)) == 0),
             "the device gives the lag, the padding, the agreement and the counts of the host");
         int found = 1;
         for (unsigned int axis = 0u; axis < one->axes; axis++)
@@ -251,8 +253,8 @@ int program_main(int argc, char **argv)
         }
         failed += agreement_test_check(found, "the lag is the shift of the case");
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &signed_bytes[signed_count], .src = &answers[1],
-                   .bytes = sizeof(AgreementTestAnswer));
-        signed_count += sizeof(AgreementTestAnswer);
+                   .bytes = EMBED_SIZEOF(AgreementTestAnswer));
+        signed_count += EMBED_SIZEOF(AgreementTestAnswer);
     }
     const unsigned long long word = agreement_test_signum(signed_bytes, signed_count);
     {

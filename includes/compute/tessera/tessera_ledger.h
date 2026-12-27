@@ -227,7 +227,7 @@ extern "C"
 
     const TesseraJob *tessera_ledger_job(const TesseraLedger *ledger, unsigned long long identity);
 
-    // the tracked peak of `signum` for `owner`, or NULL where the ledger tracks none
+    // the tracked peak of `signum` for `owner`, or EMBED_NULL where the ledger tracks none
     const TesseraHistory *tessera_ledger_history(const TesseraLedger *ledger, const EngineSignum *owner,
                                                  const EngineSignum *signum);
 

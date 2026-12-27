@@ -16,7 +16,7 @@
 // word too
 #define PACK_GROUND_STRIDE(width_) (PACK_GROUND_WORDS(width_) + 2u)
 
-// a mask: its size in pixels, and its bits, NULL for a mask that has each pixel of its box
+// a mask: its size in pixels, and its bits, EMBED_NULL for a mask that has each pixel of its box
 typedef struct
 {
     unsigned int width;

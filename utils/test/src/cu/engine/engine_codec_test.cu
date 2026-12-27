@@ -66,21 +66,21 @@ static int codec_test_path(char *out, const char *top, const char *name)
 static int codec_test_npy_written(const char *path, const unsigned short *lanes)
 {
     char header[118];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = sizeof(header), .val = ' ');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = EMBED_SIZEOF(header), .val = ' ');
     const char *const dictionary = "{'descr': '<u2', 'fortran_order': False, 'shape': (2, 6, 20, 700), }";
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header, .src = dictionary,
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dictionary, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    header[sizeof(header) - 1u] = '\n';
-    const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u, (unsigned char)sizeof(header), 0u};
+    header[EMBED_SIZEOF(header) - 1u] = '\n';
+    const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u, (unsigned char)EMBED_SIZEOF(header), 0u};
     PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
-    const int ok = (platform_file_write_items(magic, 1u, sizeof(magic), file) == sizeof(magic)) &&
-                   (platform_file_write_items(header, 1u, sizeof(header), file) == sizeof(header)) &&
-                   (platform_file_write_items(lanes, sizeof(unsigned short), (embed_word)CODEC_TEST_LANES, file) ==
-                    (embed_word)CODEC_TEST_LANES);
+    const int ok = (platform_file_write_items(magic, 1u, EMBED_SIZEOF(magic), file) == EMBED_SIZEOF(magic)) &&
+                   (platform_file_write_items(header, 1u, EMBED_SIZEOF(header), file) == EMBED_SIZEOF(header)) &&
+                   (platform_file_write_items(lanes, EMBED_SIZEOF(unsigned short), (embed_word)CODEC_TEST_LANES,
+                                              file) == (embed_word)CODEC_TEST_LANES);
     return (platform_file_close(file) == 0) && ok;
 }
 
@@ -90,24 +90,24 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
 {
     const unsigned int place = platform_place_g_program_owner;
     int *const coefficients =
-        (int *)platform_cell_taken((embed_word)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
-    int *const scratch = (int *)platform_cell_taken((embed_word)tower_host_scratch_ints(extent) * sizeof(int), place,
-                                                    PLATFORM_TIER_TEMPORARY);
+        (int *)platform_cell_taken((embed_word)CODEC_TEST_LANES * EMBED_SIZEOF(int), place, PLATFORM_TIER_TEMPORARY);
+    int *const scratch = (int *)platform_cell_taken((embed_word)tower_host_scratch_ints(extent) * EMBED_SIZEOF(int),
+                                                    place, PLATFORM_TIER_TEMPORARY);
     long answer = -1L;
     unsigned int floors = 0u;
-    if ((coefficients != NULL) && (scratch != NULL))
+    if ((coefficients != EMBED_NULL) && (scratch != EMBED_NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coefficients, .src = values,
-                   .bytes = (embed_word)CODEC_TEST_LANES * sizeof(int));
+                   .bytes = (embed_word)CODEC_TEST_LANES * EMBED_SIZEOF(int));
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         unsigned long long chunks = 0ULL;
-        const unsigned long long *offsets = NULL;
-        const unsigned int *stream = NULL;
+        const unsigned long long *offsets = EMBED_NULL;
+        const unsigned int *stream = EMBED_NULL;
         CompressionContextEncodeRequest code;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
         code.coefficients = coefficients;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = EMBED_SIZEOF(code.extent));
         code.chunks = &chunks;
         code.bits = bits;
         code.offsets = &offsets;
@@ -116,7 +116,7 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
         code.planes = 1u;
         // the test keeps the bits alone, and so the stream's cells go back at once
         CompressionCells cells;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
         code.cells = &cells;
         if (tower_host_lift(extent, coefficients, scratch, &floors) == 0L)
         {
@@ -147,10 +147,10 @@ int program_main(int argc, char **argv)
     }
     const unsigned int place = platform_place_g_program_owner;
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (embed_word)CODEC_TEST_LANES * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
+        (embed_word)CODEC_TEST_LANES * EMBED_SIZEOF(unsigned short), place, PLATFORM_TIER_TEMPORARY);
     int *const values =
-        (int *)platform_cell_taken((embed_word)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
-    if ((lanes == NULL) || (values == NULL))
+        (int *)platform_cell_taken((embed_word)CODEC_TEST_LANES * EMBED_SIZEOF(int), place, PLATFORM_TIER_TEMPORARY);
+    if ((lanes == EMBED_NULL) || (values == EMBED_NULL))
     {
         return 1;
     }
@@ -167,11 +167,11 @@ int program_main(int argc, char **argv)
     char sample_name[] = "sample_a";
     char *const samples[1] = {sample_name};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineSampleRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     EngineSetReport report;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = EMBED_SIZEOF(report), .val = 0);
     report.samples = &record;
     const EngineIngestRequest ingest = {source, set, samples, 1u, "tzyx", 0u, &error, &report};
     failed += codec_test_check((engine_ingest_set(&ingest) == 0L) && (record.crystal_written == 1ULL) &&
@@ -179,53 +179,55 @@ int program_main(int argc, char **argv)
                                    (record.pixels_differ == 0ULL) && (record.roots_differ == 0ULL),
                                "the ingest encodes, seals, writes, reads back and verifies the crystal");
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = EMBED_SIZEOF(report), .val = 0);
     report.samples = &record;
     const EngineSetRequest prove = {set, samples, 1u, &error, &report};
     failed += codec_test_check((engine_iapx_prove_set(&prove) == 0L) && (record.voxels_differ == 0ULL) &&
                                    (record.roots_differ == 0ULL),
                                "the proof of the set verifies the crystal from the disk");
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    unsigned short *volume = NULL;
+    unsigned short *volume = EMBED_NULL;
     EngineSignum root;
-    const int loaded = engine_iapx_load(set, sample_name, extent, &volume, &root, NULL, &error) == 0L;
+    const int loaded = engine_iapx_load(set, sample_name, extent, &volume, &root, EMBED_NULL, &error) == 0L;
     const unsigned long long wanted[4] = {CODEC_TEST_T, CODEC_TEST_Z, CODEC_TEST_Y, CODEC_TEST_X};
     failed += codec_test_check(
-        loaded && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = extent, .other = wanted, .bytes = sizeof(extent)) == 0) &&
-            (volume != NULL) &&
+        loaded &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = extent, .other = wanted, .bytes = EMBED_SIZEOF(extent)) == 0) &&
+            (volume != EMBED_NULL) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = volume, .other = lanes,
-                        .bytes = (embed_word)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
+                        .bytes = (embed_word)CODEC_TEST_LANES * EMBED_SIZEOF(unsigned short)) == 0),
         "the load gives back the samples that went in");
     platform_cell_released(volume, place);
 
     // The view of the crystal gives back the array of the .npy. The four axes keep their order and the element is u2.
     // Each sample has its little end first, and so the samples are the bytes of the lanes on the host. A .npy parent
     // has no bridge yet, and its write errors
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineView view;
     const int viewed = engine_view_open(set, sample_name, &view, &error) == 0L;
-    failed += codec_test_check(
-        viewed && (view.parent.format == KREP_PARENT_NPY) && (view.rank == 4u) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.axes, .other = "tzyx", .bytes = 4u) == 0) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.sizes, .other = wanted, .bytes = sizeof(wanted)) == 0) &&
-            (view.element_bytes == 2u) && (view.element_type == ENGINE_ELEMENT_UNSIGNED) &&
-            (view.count == CODEC_TEST_LANES) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.elements, .other = lanes,
-                        .bytes = (embed_word)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
-        "the view gives the .npy's array back: its axes, its sizes, its element and its samples");
+    failed +=
+        codec_test_check(viewed && (view.parent.format == KREP_PARENT_NPY) && (view.rank == 4u) &&
+                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.axes, .other = "tzyx", .bytes = 4u) == 0) &&
+                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.sizes, .other = wanted,
+                                         .bytes = EMBED_SIZEOF(wanted)) == 0) &&
+                             (view.element_bytes == 2u) && (view.element_type == ENGINE_ELEMENT_UNSIGNED) &&
+                             (view.count == CODEC_TEST_LANES) &&
+                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.elements, .other = lanes,
+                                         .bytes = (embed_word)CODEC_TEST_LANES * EMBED_SIZEOF(unsigned short)) == 0),
+                         "the view gives the .npy's array back: its axes, its sizes, its element and its samples");
     if (viewed)
     {
         engine_view_release(&view);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     failed += codec_test_check(engine_parent_write(set, sample_name, source, &error) != 0L,
                                "the write of a parent whose format has no bridge errors");
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long bits = 0ULL;
     unsigned long long bits_host = 1ULL;
     failed += codec_test_check((engine_lattice_bits(values, wanted, &bits, &error) == 0L) &&

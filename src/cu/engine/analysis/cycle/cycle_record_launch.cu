@@ -68,7 +68,7 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
     const unsigned long long wdt = 1000ULL * CYCLE_PROGRAM_WDT_MICROSECONDS;
     const EngineSignum signature = block->signature;
     const unsigned long long generation = block->generation + 1ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = sizeof(EngineProgramBlock), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = block, .bytes = EMBED_SIZEOF(EngineProgramBlock), .val = 0u);
     block->signature = signature;
     block->generation = generation;
     block->command = ENGINE_PROGRAM_RUN;
@@ -93,14 +93,14 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
     program.checkin_every = wdt / CYCLE_PROGRAM_CHECKINS_PER_WDT;
     program.places = record->places;
     EngineProgramBlock *const device_block = record->device_block;
-    int ok = CYCLE_CHECK(tessera_job_crossed_into(device_block, block, sizeof(EngineProgramBlock)) &&
-                             tessera_job_cleared(record->hot, sizeof(CycleHot)),
+    int ok = CYCLE_CHECK(tessera_job_crossed_into(device_block, block, EMBED_SIZEOF(EngineProgramBlock)) &&
+                             tessera_job_cleared(record->hot, EMBED_SIZEOF(CycleHot)),
                          device_block, error, ENGINE_ERROR_RESOURCE);
     int running = ok;
     while (running != 0)
     {
-        ok = CYCLE_CHECK(tessera_job_crossed_out(block, device_block, sizeof(EngineProgramBlock)), device_block, error,
-                         ENGINE_ERROR_RESOURCE) &&
+        ok = CYCLE_CHECK(tessera_job_crossed_out(block, device_block, EMBED_SIZEOF(EngineProgramBlock)), device_block,
+                         error, ENGINE_ERROR_RESOURCE) &&
              CYCLE_CHECK(block->checksum == cycle_block_seal(block), block, error, ENGINE_ERROR_LOGIC);
         if (ok == 0)
         {
@@ -111,8 +111,8 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
         block->state = ENGINE_PROGRAM_RUNNING;
         program.launch_number = block->launches;
         // a launch's start and its thread blocks gone begin at 0, and the next lane runs on from the last launch's
-        ok = CYCLE_CHECK(tessera_job_crossed_into(device_block, block, sizeof(EngineProgramBlock)) &&
-                             tessera_job_cleared(&record->hot->launch_start, 2u * sizeof(unsigned long long)),
+        ok = CYCLE_CHECK(tessera_job_crossed_into(device_block, block, EMBED_SIZEOF(EngineProgramBlock)) &&
+                             tessera_job_cleared(&record->hot->launch_start, 2u * EMBED_SIZEOF(unsigned long long)),
                          device_block, error, ENGINE_ERROR_RESOURCE);
         void *arguments[1] = {&program};
         // the kernel of the library of the program, which the driver of the platform launches. Explicit cast takes
@@ -122,9 +122,10 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
                                       program.out, error);
         ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), program.out, error);
         unsigned int error_count = 0u;
-        ok = ok && CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, sizeof(unsigned int)) &&
-                                   tessera_job_crossed_out(block, device_block, sizeof(EngineProgramBlock)),
-                               device_block, error, ENGINE_ERROR_RESOURCE);
+        ok =
+            ok && CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, EMBED_SIZEOF(unsigned int)) &&
+                                  tessera_job_crossed_out(block, device_block, EMBED_SIZEOF(EngineProgramBlock)),
+                              device_block, error, ENGINE_ERROR_RESOURCE);
         const unsigned long long state = block->state;
         ok = ok && CYCLE_CHECK((state == ENGINE_PROGRAM_YIELDED) || (state == ENGINE_PROGRAM_DONE), block, error,
                                ENGINE_ERROR_LOGIC);
@@ -140,7 +141,7 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
         block->checksum = cycle_block_seal(block);
         // the sealed block goes back to the device, where the next launch finds it. A fault stays sealed on the copy of
         // the host, whether the device can still take it or not
-        const int sent = tessera_job_crossed_into(device_block, block, sizeof(EngineProgramBlock));
+        const int sent = tessera_job_crossed_into(device_block, block, EMBED_SIZEOF(EngineProgramBlock));
         ok = ok && CYCLE_CHECK(sent != 0, device_block, error, ENGINE_ERROR_RESOURCE);
         running = (ok != 0) && (state == ENGINE_PROGRAM_YIELDED);
     }
@@ -158,7 +159,7 @@ static int cycle_record_launch(const CycleRecord *record, const CycleRecordLaunc
     if ((ok != 0) && (compiled != 0))
     {
         CycleCompiledLaunch program;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0u);
         for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
         {
             program.in[member] = launch.in[member];
@@ -169,8 +170,8 @@ static int cycle_record_launch(const CycleRecord *record, const CycleRecordLaunc
         program.out = launch.out;
         program.error = launch.error;
         program.count = launch.count;
-        ok = (record->host_program != NULL) ? cycle_host_resident(record, program, error)
-                                            : cycle_record_resident(record, program, error);
+        ok = (record->host_program != EMBED_NULL) ? cycle_host_resident(record, program, error)
+                                                  : cycle_record_resident(record, program, error);
     }
     else if ((ok != 0) && (record->file_limbs <= 64u) && (record->divides != 0u))
     {
@@ -192,7 +193,7 @@ static int cycle_record_launch(const CycleRecord *record, const CycleRecordLaunc
     const int launched = (platform_device_waited() ? 0 : 1);
     ok = ok && CYCLE_STATUS_CHECK(launched, launch.out, error);
     ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), launch.out, error);
-    if ((ok != 0) && (nanoseconds != NULL))
+    if ((ok != 0) && (nanoseconds != EMBED_NULL))
     {
         // the clock is monotonic, and so its span is never negative
         *nanoseconds = platform_clock_ns() - began;
@@ -209,30 +210,32 @@ static int cycle_record_check(const CycleRecord *record, CycleRecordLaunch launc
     const embed_word words = (embed_word)launch.count * record->out_limbs;
     // the records of both runs, ephemeral work that goes back before the check returns
     unsigned int *const compiled_records = (unsigned int *)platform_cell_taken(
-        (unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)words * EMBED_SIZEOF(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int *const interpreted_records = (unsigned int *)platform_cell_taken(
-        (unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)words * EMBED_SIZEOF(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int compiled_error = 0u;
     unsigned int interpreted_error = 0u;
-    void *interpreted = NULL;
+    void *interpreted = EMBED_NULL;
     unsigned long long interpreted_nanoseconds = 0ULL;
-    const unsigned long long bytes = (unsigned long long)words * sizeof(unsigned int);
+    const unsigned long long bytes = (unsigned long long)words * EMBED_SIZEOF(unsigned int);
     // the records of the interpreter, a temporary cell of the pool of the device that goes back before the check
     // returns
-    int ok = CYCLE_CHECK((compiled_records != NULL) && (interpreted_records != NULL), record, error,
+    int ok = CYCLE_CHECK((compiled_records != EMBED_NULL) && (interpreted_records != EMBED_NULL), record, error,
                          ENGINE_ERROR_RESOURCE) &&
-             CYCLE_CHECK(tessera_job_crossed_out(&compiled_error, record->device_error, sizeof(unsigned int)) &&
+             CYCLE_CHECK(tessera_job_crossed_out(&compiled_error, record->device_error, EMBED_SIZEOF(unsigned int)) &&
                              tessera_job_crossed_out(compiled_records, launch.out, bytes) &&
                              tessera_job_cell_taken(bytes, CYCLE_LAUNCH_PLACE, &interpreted) &&
-                             tessera_job_cleared(record->device_error, sizeof(unsigned int)),
+                             tessera_job_cleared(record->device_error, EMBED_SIZEOF(unsigned int)),
                          record->device_error, error, ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the words of the records
     launch.out = (unsigned int *)interpreted;
-    ok = ok && cycle_record_launch(record, launch, blocks, 0, (report != 0) ? &interpreted_nanoseconds : NULL, error);
-    ok = ok && CYCLE_CHECK(tessera_job_crossed_out(&interpreted_error, record->device_error, sizeof(unsigned int)) &&
-                               tessera_job_crossed_out(interpreted_records, interpreted, bytes) &&
-                               tessera_job_crossed_into(record->device_error, &compiled_error, sizeof(unsigned int)),
-                           record->device_error, error, ENGINE_ERROR_RESOURCE);
+    ok = ok &&
+         cycle_record_launch(record, launch, blocks, 0, (report != 0) ? &interpreted_nanoseconds : EMBED_NULL, error);
+    ok = ok &&
+         CYCLE_CHECK(tessera_job_crossed_out(&interpreted_error, record->device_error, EMBED_SIZEOF(unsigned int)) &&
+                         tessera_job_crossed_out(interpreted_records, interpreted, bytes) &&
+                         tessera_job_crossed_into(record->device_error, &compiled_error, EMBED_SIZEOF(unsigned int)),
+                     record->device_error, error, ENGINE_ERROR_RESOURCE);
     tessera_job_given(interpreted, CYCLE_LAUNCH_PLACE);
     embed_word differs = words;
     for (embed_word at = 0u; (ok != 0) && (differs == words) && (at < words); at += 1u)
@@ -279,24 +282,24 @@ static int cycle_record_check(const CycleRecord *record, CycleRecordLaunch launc
 
 extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!CYCLE_CHECK((request->record != NULL) && (request->device_out != NULL) && (request->count != 0ULL), request,
-                     error, ENGINE_ERROR_REQUEST))
+    if (!CYCLE_CHECK((request->record != EMBED_NULL) && (request->device_out != EMBED_NULL) && (request->count != 0ULL),
+                     request, error, ENGINE_ERROR_REQUEST))
     {
         return CYCLE_ERROR;
     }
     const CycleRecord *const record = request->record;
     CycleRecordLaunch launch;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &launch, .bytes = sizeof(launch), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &launch, .bytes = EMBED_SIZEOF(launch), .val = 0u);
     for (unsigned int member = 0u; member < record->members; member += 1u)
     {
         // with no index, lane i reads record i of a member, or its one record where it has one
-        if (!CYCLE_CHECK((request->device_in[member] != NULL) && (request->bodies[member] != 0ULL) &&
-                             ((request->device_index != NULL) || (request->count <= request->bodies[member]) ||
+        if (!CYCLE_CHECK((request->device_in[member] != EMBED_NULL) && (request->bodies[member] != 0ULL) &&
+                             ((request->device_index != EMBED_NULL) || (request->count <= request->bodies[member]) ||
                               (request->bodies[member] == 1ULL)),
                          &request->device_in[member], error, ENGINE_ERROR_REQUEST))
         {
@@ -324,9 +327,9 @@ extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
     PlatformDeviceFacts facts;
     unsigned long long nanoseconds = 0ULL;
     int ok = CYCLE_STATUS_CHECK(!platform_device_facts_read(&facts), &facts, error) &&
-             CYCLE_CHECK(tessera_job_cleared(record->device_error, sizeof(unsigned int)), record->device_error, error,
-                         ENGINE_ERROR_RESOURCE);
-    ok = ok && cycle_record_launch(record, launch, blocks, compiled, (report != 0) ? &nanoseconds : NULL, error);
+             CYCLE_CHECK(tessera_job_cleared(record->device_error, EMBED_SIZEOF(unsigned int)), record->device_error,
+                         error, ENGINE_ERROR_RESOURCE);
+    ok = ok && cycle_record_launch(record, launch, blocks, compiled, (report != 0) ? &nanoseconds : EMBED_NULL, error);
     ok = ok && ((check == 0) || cycle_record_check(record, launch, blocks, nanoseconds, report, error));
     if ((ok != 0) && (report != 0) && (check == 0))
     {
@@ -357,7 +360,7 @@ extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
     // the reservation of the frame goes back whether the sweep succeeded or not
     const int returned = cycle_stack_return(PLATFORM_DEVICE_STACK_BYTES, request->device_out, error);
     ok = ok && returned &&
-         CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, sizeof(unsigned int)),
+         CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, EMBED_SIZEOF(unsigned int)),
                      record->device_error, error, ENGINE_ERROR_RESOURCE) &&
          CYCLE_CHECK(error_count == 0u, record->device_error, error, ENGINE_ERROR_REQUEST);
     return (ok != 0) ? (long)request->count : CYCLE_ERROR;
@@ -409,12 +412,12 @@ PLATFORM_DEVICE_KERNEL(cycle_latch_kernel, const unsigned int *records, unsigned
 
 extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!CYCLE_CHECK((request->records != NULL) && (request->first != NULL) && (request->count != 0ULL) &&
+    if (!CYCLE_CHECK((request->records != EMBED_NULL) && (request->first != EMBED_NULL) && (request->count != 0ULL) &&
                          (request->out_limbs != 0u) && (request->bits != 0u) &&
                          (((unsigned long long)request->offset + request->bits) <=
                           (32ULL * (unsigned long long)request->out_limbs)),
@@ -422,12 +425,12 @@ extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
     {
         return CYCLE_ERROR;
     }
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned long long first = CYCLE_LATCH_NONE;
     const unsigned long long needed = (request->count + CYCLE_BLOCK - 1ULL) / CYCLE_BLOCK;
     const unsigned int blocks = (unsigned int)((needed < CYCLE_RECORD_BLOCKS_MAX) ? needed : CYCLE_RECORD_BLOCKS_MAX);
     // the first lane, a temporary cell of the pool of the device that goes back before the latch returns
-    int ok = CYCLE_CHECK(tessera_job_crossed_in(&first, sizeof(first), CYCLE_LAUNCH_PLACE, &cell), request, error,
+    int ok = CYCLE_CHECK(tessera_job_crossed_in(&first, EMBED_SIZEOF(first), CYCLE_LAUNCH_PLACE, &cell), request, error,
                          ENGINE_ERROR_RESOURCE);
     // Explicit cast reads the cell as the lane that it holds
     unsigned long long *const device_first = (unsigned long long *)cell;
@@ -438,7 +441,7 @@ extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
     }
     ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), device_first, error) &&
          CYCLE_STATUS_CHECK(!platform_device_waited(), device_first, error) &&
-         CYCLE_CHECK(tessera_job_crossed_out(&first, device_first, sizeof(first)), device_first, error,
+         CYCLE_CHECK(tessera_job_crossed_out(&first, device_first, EMBED_SIZEOF(first)), device_first, error,
                      ENGINE_ERROR_RESOURCE);
     tessera_job_given(cell, CYCLE_LAUNCH_PLACE);
     if (ok == 0)
@@ -539,7 +542,7 @@ extern "C" unsigned long long cycle_record_run_bytes(unsigned int out_limbs, uns
     // the records of the interpreter, which only the check of a compiled program takes
     const int check =
         (cycle_environment_set("CYCLE_RECORD_CHECK") != 0) && (cycle_environment_set("CYCLE_RECORD_INTERPRET") == 0);
-    return (check != 0) ? platform_cell_bytes(count * out_limbs * sizeof(unsigned int)) : 0ULL;
+    return (check != 0) ? platform_cell_bytes(count * out_limbs * EMBED_SIZEOF(unsigned int)) : 0ULL;
 }
 
 extern "C" unsigned long long cycle_record_sum_bytes(const CycleRecordSumRequest *request)
@@ -551,19 +554,19 @@ extern "C" unsigned long long cycle_record_sum_bytes(const CycleRecordSumRequest
     // the totals of each limb of each run, and the negative count of each run
     const unsigned long long runs = request->count / request->group;
     const unsigned long long field_limbs = (request->bits + 31ULL) / 32ULL;
-    return platform_cell_bytes(runs * field_limbs * sizeof(unsigned long long)) +
-           platform_cell_bytes(runs * sizeof(unsigned long long));
+    return platform_cell_bytes(runs * field_limbs * EMBED_SIZEOF(unsigned long long)) +
+           platform_cell_bytes(runs * EMBED_SIZEOF(unsigned long long));
 }
 
 extern "C" unsigned long long cycle_record_latch_bytes(void)
 {
     // the first lane
-    return platform_cell_bytes(sizeof(unsigned long long));
+    return platform_cell_bytes(EMBED_SIZEOF(unsigned long long));
 }
 
 extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return CYCLE_ERROR;
     }
@@ -578,17 +581,17 @@ extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
     const unsigned long long chunk = (request->count + max - 1ULL) / max;
     const unsigned long long threads = (request->count + chunk - 1ULL) / chunk;
     const unsigned int blocks = (unsigned int)((threads + CYCLE_BLOCK - 1ULL) / CYCLE_BLOCK);
-    const embed_word total_bytes = (embed_word)(runs * field_limbs) * sizeof(unsigned long long);
-    const embed_word negative_bytes = (embed_word)runs * sizeof(unsigned long long);
+    const embed_word total_bytes = (embed_word)(runs * field_limbs) * EMBED_SIZEOF(unsigned long long);
+    const embed_word negative_bytes = (embed_word)runs * EMBED_SIZEOF(unsigned long long);
     // the totals of the device, read back as ephemeral work that goes back before the sum returns
     unsigned long long *const totals =
         (unsigned long long *)platform_cell_taken(total_bytes, CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const negatives =
         (unsigned long long *)platform_cell_taken(negative_bytes, CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
-    void *totals_cell = NULL;
-    void *negatives_cell = NULL;
+    void *totals_cell = EMBED_NULL;
+    void *negatives_cell = EMBED_NULL;
     // the cells of the device, every byte 0, newest last: the negatives go back first
-    int ok = CYCLE_CHECK((totals != NULL) && (negatives != NULL), request, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = CYCLE_CHECK((totals != EMBED_NULL) && (negatives != EMBED_NULL), request, error, ENGINE_ERROR_RESOURCE) &&
              CYCLE_CHECK(tessera_job_cell_taken(total_bytes, CYCLE_LAUNCH_PLACE, &totals_cell) &&
                              tessera_job_cell_taken(negative_bytes, CYCLE_LAUNCH_PLACE, &negatives_cell),
                          request, error, ENGINE_ERROR_RESOURCE);
@@ -611,7 +614,8 @@ extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
     for (unsigned long long run = 0ULL; (ok != 0) && (run < runs); run += 1ULL)
     {
         unsigned int *const sum = &request->sums[run * request->sum_limbs];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = sum, .bytes = request->sum_limbs * sizeof(unsigned int), .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = sum, .bytes = request->sum_limbs * EMBED_SIZEOF(unsigned int),
+                   .val = 0u);
         for (unsigned int limb = 0u; limb < field_limbs; limb += 1u)
         {
             cycle_sum_add(sum, request->sum_limbs, limb, totals[(run * field_limbs) + limb]);

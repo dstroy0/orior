@@ -66,13 +66,13 @@ static int shows(unsigned int bits, int matching, const unsigned int *rows, unsi
                .places_read = s_places, .bits = bits, .matching = matching);
     const unsigned int seen = EMBED_CALL(r2d_skeleton_tree_fold.listed, R2dSkeletonTreeFoldCfg, .rows_read = s_rows,
                                          .count = s_count, .places_read = s_places, .bits = bits, .seen_out = s_seen);
-    return (seen == count) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_seen, .other = rows, .bytes = count * sizeof(rows[0])) == 0);
+    return (seen == count) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_seen, .other = rows,
+                                          .bytes = count * EMBED_SIZEOF(rows[0])) == 0);
 }
 
 static void states_checked(void)
 {
-    const R2dSkeletonFolds none = {{NULL}, {0u}};
+    const R2dSkeletonFolds none = {{EMBED_NULL}, {0u}};
     rows_put("arm");
     rows_made(&none, 0);
     cli_check((s_rows[0].parent == 1u) && (s_rows[1].parent == 0u) && (s_rows[2].parent == 1u),
@@ -102,7 +102,7 @@ static void states_checked(void)
 
 static void lists_checked(void)
 {
-    const R2dSkeletonFolds none = {{NULL}, {0u}};
+    const R2dSkeletonFolds none = {{EMBED_NULL}, {0u}};
     rows_put("arm");
     rows_made(&none, 0);
     cli_check(shows(0u, 0, (const unsigned int[]){0u, 1u, 2u, 3u, 4u, 5u, 6u}, 7u), "each row shows with no filter");
@@ -127,7 +127,7 @@ static R2dSkeletonTreeFoldCfg row_of(unsigned int at)
 
 static void turns_checked(void)
 {
-    const R2dSkeletonFolds none = {{NULL}, {0u}};
+    const R2dSkeletonFolds none = {{EMBED_NULL}, {0u}};
     rows_put("arm");
     rows_made(&none, 0);
     R2dSkeletonTreeFoldCfg turn = row_of(0u);
@@ -196,7 +196,7 @@ static void ranges_checked(void)
 
 static void dots_checked(void)
 {
-    const R2dSkeletonFolds none = {{NULL}, {0u}};
+    const R2dSkeletonFolds none = {{EMBED_NULL}, {0u}};
     rows_put("arm");
     rows_made(&none, 0);
     R2dSkeletonTreeFoldCfg turn = row_of(2u);

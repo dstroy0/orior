@@ -210,7 +210,7 @@ typedef struct
 static void exact_rate(double rate, ExactRate *exact)
 {
     char text[64];
-    py_repr(rate, 1, text, sizeof(text));
+    py_repr(rate, 1, text, EMBED_SIZEOF(text));
     char digits[64];
     embed_word length = 0u;
     embed_i32 places = 0;
@@ -231,7 +231,7 @@ static void exact_rate(double rate, ExactRate *exact)
         }
         else if ((*at == 'e') || (*at == 'E'))
         {
-            power = (embed_i32)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = at + 1, .end = NULL);
+            power = (embed_i32)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = at + 1, .end = EMBED_NULL);
             break;
         }
     }
@@ -328,7 +328,7 @@ static void carrier_lattices(const MapPoint *fine, embed_word count, embed_i64 s
 {
     static const embed_i64 UNIFORM[1] = {1};
     static const embed_i64 KICK[3] = {1, 1, 2};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = schemes, .bytes = CARRIER_COUNT * sizeof(Places), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = schemes, .bytes = CARRIER_COUNT * EMBED_SIZEOF(Places), .val = 0);
     comb_indices(count, step, UNIFORM, 1u, &schemes[0]);
     theta_indices(fine, count, rate, &schemes[1]);
     antinode_indices(fine, count, &schemes[2]);
@@ -380,7 +380,7 @@ static Pickle pickle_of(const Placements *misses)
  * @param[in] base   The first cell.
  * @param[in] count  The cells.
  * @param[in] rate   The points a zero.
- * @param[in] given  The folder, or NULL [BORROWS].
+ * @param[in] given  The folder, or EMBED_NULL [BORROWS].
  * @return           0 where every host check passes, else 1.
  * @note For each coarse lattice, the run places the misses it hides. It reports the misses a thousand zeros, the
  *       width of the pickle and the share under us. The antinode lattice traps a zero between each pair of peaks. The
@@ -395,7 +395,7 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
     PlatformArray gathered[CARRIER_COUNT];
     for (int scheme = 0; scheme < CARRIER_COUNT; scheme += 1)
     {
-        gathered_begun(&gathered[scheme], sizeof(Placed));
+        gathered_begun(&gathered[scheme], EMBED_SIZEOF(Placed));
     }
     embed_i64 points[CARRIER_COUNT] = {0};
     embed_i64 floor_count[CARRIER_COUNT] = {0};
@@ -486,7 +486,7 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)points[scheme]);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -637,7 +637,7 @@ static void lock_rows(const Doubles *times)
         const Lock lock = rayleigh(times, omega);
         char label[32];
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "ln(");
             mmgr_line_decimal_signed(&buffer_line, (long long)RIPPLE_PAIRS[pair][1]);
             mmgr_line_put(&buffer_line, "/");
@@ -701,7 +701,7 @@ static void deciles_text(const Doubles *values, unsigned int decimals, unsigned 
     for (int at = 0; at < 3; at += 1)
     {
         char part[64];
-        VerbaLinea part_line = mmgr_line_over(part, sizeof(part));
+        VerbaLinea part_line = mmgr_line_over(part, EMBED_SIZEOF(part));
         mmgr_line_fixed(&part_line, ordered[quantile_at(FRACTIONS[at], values->count)], decimals, columns, EMBED_FALSE);
         (void)mmgr_line_finish(&part_line);
         // The text holds a few dozen characters.
@@ -734,11 +734,11 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
     PlatformArray dip_swells_gathered;
     PlatformArray every_drags_gathered;
     PlatformArray every_swells_gathered;
-    gathered_begun(&times_gathered, sizeof(double));
-    gathered_begun(&dip_drags_gathered, sizeof(double));
-    gathered_begun(&dip_swells_gathered, sizeof(double));
-    gathered_begun(&every_drags_gathered, sizeof(double));
-    gathered_begun(&every_swells_gathered, sizeof(double));
+    gathered_begun(&times_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&dip_drags_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&dip_swells_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&every_drags_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&every_swells_gathered, EMBED_SIZEOF(double));
     embed_i64 failed = 0;
     static const embed_i64 UNIFORM[1] = {1};
     for (embed_i64 at = base; at < (base + count); at += 1)
@@ -756,7 +756,7 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
             gathered_put(&every_drags_gathered, &ripple.drag);
             gathered_put(&every_swells_gathered, &swell);
         }
-        Places idx = {NULL, 0u, 0u};
+        Places idx = {EMBED_NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
         misses_on(&idx, fine.points, fine.count, &found);
@@ -818,8 +818,8 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     char every_text[128];
     char dip_text[128];
-    deciles_text(&every_drags, 3u, 9u, every_text, sizeof(every_text));
-    deciles_text(&dip_drags, 3u, 9u, dip_text, sizeof(dip_text));
+    deciles_text(&every_drags, 3u, 9u, every_text, EMBED_SIZEOF(every_text));
+    deciles_text(&dip_drags, 3u, 9u, dip_text, EMBED_SIZEOF(dip_text));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -831,8 +831,8 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    deciles_text(&every_swells, 3u, 9u, every_text, sizeof(every_text));
-    deciles_text(&dip_swells, 3u, 9u, dip_text, sizeof(dip_text));
+    deciles_text(&every_swells, 3u, 9u, every_text, EMBED_SIZEOF(every_text));
+    deciles_text(&dip_swells, 3u, 9u, dip_text, EMBED_SIZEOF(dip_text));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -947,9 +947,9 @@ static void pulses_of(const MapPoint *fine, embed_word count, const double *squa
     const double reach = 4.0;
     const double least = 4.0;
     const double dt = TWO_PI * (squares[1] - squares[0]);
-    Doubles swells = {NULL, 0u, 0u};
-    Doubles twists = {NULL, 0u, 0u};
-    Doubles loop = {NULL, 0u, 0u};
+    Doubles swells = {EMBED_NULL, 0u, 0u};
+    Doubles twists = {EMBED_NULL, 0u, 0u};
+    Doubles loop = {EMBED_NULL, 0u, 0u};
     // A window lies inside the lattice, and so the count bounds each list of a window. Each list lasts for this call
     // alone: the temporary tier
     doubles_taken(&swells, count, PLATFORM_TIER_TEMPORARY);
@@ -957,8 +957,8 @@ static void pulses_of(const MapPoint *fine, embed_word count, const double *squa
     doubles_taken(&loop, count, PLATFORM_TIER_TEMPORARY);
     // Each pulse sits at a minimum of its own lane, and so the count bounds the pulses. They last past this call until
     // the caller gives them back. No call below the caller holds that life: the persistent tier
-    out->values = (Pulse *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(Pulse), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    out->values = (Pulse *)map_memory(platform_cell_taken((count + 1u) * EMBED_SIZEOF(Pulse),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = 0u;
     out->capacity = count;
     for (embed_word lane = 2u; (lane + 2u) < count; lane += 1u)
@@ -1069,7 +1069,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
     TuringConstants constants;
     turing_constants(&constants);
     PlatformArray pulses_gathered;
-    gathered_begun(&pulses_gathered, sizeof(Pulse));
+    gathered_begun(&pulses_gathered, EMBED_SIZEOF(Pulse));
     embed_i64 misses = 0;
     embed_i64 inside = 0;
     embed_i64 covered = 0;
@@ -1107,7 +1107,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         }
         // The count of fine points fits a machine integer.
         total += (embed_i64)fine.count;
-        Places idx = {NULL, 0u, 0u};
+        Places idx = {EMBED_NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
         misses_on(&idx, fine.points, fine.count, &found);
@@ -1160,7 +1160,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
     // The count of a gather fits the memory of the machine, because the gather holds it.
     pulses.count = (embed_word)pulses_gathered.count;
     pulses.capacity = pulses.count;
-    pulses.values = (Pulse *)map_memory(platform_cell_taken((pulses.count + 1u) * sizeof(Pulse),
+    pulses.values = (Pulse *)map_memory(platform_cell_taken((pulses.count + 1u) * EMBED_SIZEOF(Pulse),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
     {
@@ -1202,7 +1202,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         "swell lead over trail, pole 1",          "turn over 2 atan(4), pole 1"};
     for (int label = 0; label < 6; label += 1)
     {
-        Doubles values = {NULL, 0u, 0u};
+        Doubles values = {EMBED_NULL, 0u, 0u};
         // The list takes one value a pulse. It lasts for this pass alone: the temporary tier
         doubles_taken(&values, pulses.count, PLATFORM_TIER_TEMPORARY);
         for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
@@ -1214,11 +1214,11 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         char text[128];
         if (values.count > 0u)
         {
-            deciles_text(&values, 3u, 8u, text, sizeof(text));
+            deciles_text(&values, 3u, 8u, text, EMBED_SIZEOF(text));
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "-");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -1373,7 +1373,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
     for (int harmonic = 0; harmonic < SOURCE_HARMONIC_COUNT; harmonic += 1)
     {
         const embed_i64 harmonics = SOURCE_HARMONICS[harmonic];
-        Doubles measured = {NULL, 0u, 0u};
+        Doubles measured = {EMBED_NULL, 0u, 0u};
         // The list takes one value a time of the sample. It lasts for this pass alone: the temporary tier
         doubles_taken(&measured, sample->count, PLATFORM_TIER_TEMPORARY);
         for (embed_word at = 0u; at < sample->count; at += 1u)
@@ -1401,7 +1401,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
             mmgr_line_put(output_line, "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)harmonics);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -1412,7 +1412,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)hit_dips);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -1424,7 +1424,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
             mmgr_line_put(output_line, ") ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)hit_near);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -1461,9 +1461,9 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
     PlatformArray sources_gathered;
     PlatformArray dips_gathered;
     PlatformArray sample_gathered;
-    gathered_begun(&sources_gathered, sizeof(Source));
-    gathered_begun(&dips_gathered, sizeof(double));
-    gathered_begun(&sample_gathered, sizeof(double));
+    gathered_begun(&sources_gathered, EMBED_SIZEOF(Source));
+    gathered_begun(&dips_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&sample_gathered, EMBED_SIZEOF(double));
     embed_i64 zeros_total = 0;
     embed_i64 failed = 0;
     static const embed_i64 UNIFORM[1] = {1};
@@ -1504,7 +1504,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
             const double time = TWO_PI * squares[lane];
             gathered_put(&sample_gathered, &time);
         }
-        Places idx = {NULL, 0u, 0u};
+        Places idx = {EMBED_NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
         misses_on(&idx, fine.points, fine.count, &found);
@@ -1536,7 +1536,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
     // The count of a gather fits the memory of the machine, because the gather holds it.
     const embed_word source_count = (embed_word)sources_gathered.count;
     Source *const sources = (Source *)map_memory(platform_cell_taken(
-        (source_count + 1u) * sizeof(Source), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (source_count + 1u) * EMBED_SIZEOF(Source), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < source_count; at += 1u)
     {
         if (platform_array_read(&sources_gathered, at, &sources[at]) == 0)
@@ -1584,7 +1584,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
             }
         }
         char label[32];
-        py_repr(SOURCE_BANDS[band], 1, label, sizeof(label));
+        py_repr(SOURCE_BANDS[band], 1, label, EMBED_SIZEOF(label));
         const double inside_count = (double)((inside > 0u) ? inside : 1u);
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -1601,7 +1601,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
             platform_line_out_ended();
         }
     }
-    Doubles near = {NULL, 0u, 0u};
+    Doubles near = {EMBED_NULL, 0u, 0u};
     // The list takes some of the sources. It lasts for this call alone: the temporary tier
     doubles_taken(&near, source_count, PLATFORM_TIER_TEMPORARY);
     for (embed_word at = 0u; at < source_count; at += 1u)
@@ -1677,8 +1677,8 @@ static double *sieve_mangoldt(embed_i64 top)
     const embed_word size = (embed_word)((top > 0) ? top : 0) + 1u;
     // The weights last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
-    double *const out = (double *)map_memory(
-        platform_cell_cleared(size + 1u, sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    double *const out = (double *)map_memory(platform_cell_cleared(
+        size + 1u, EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     unsigned char *const composite = (unsigned char *)map_memory(
         platform_cell_cleared(size + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word prime = 2u; prime < size; prime += 1u)
@@ -1812,8 +1812,8 @@ static embed_u64 whole_root(embed_u64 value)
  */
 static void zeros_located(const MapPoint *fine, embed_word count, const double *squares, PlatformArray *out)
 {
-    Zeros zeros = {NULL, 0u};
-    zeros_of(fine, count, &zeros, NULL);
+    Zeros zeros = {EMBED_NULL, 0u};
+    zeros_of(fine, count, &zeros, EMBED_NULL);
     for (embed_word at = 0u; at < zeros.count; at += 1u)
     {
         const double za = fine[zeros.values[at].before].z;
@@ -1848,8 +1848,8 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     turing_constants(&constants);
     PlatformArray sources_gathered;
     PlatformArray gammas_gathered;
-    gathered_begun(&sources_gathered, sizeof(double));
-    gathered_begun(&gammas_gathered, sizeof(double));
+    gathered_begun(&sources_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&gammas_gathered, EMBED_SIZEOF(double));
     embed_i64 failed = 0;
     embed_i64 top_n = 0;
     for (embed_i64 at = base; at < (base + count); at += 1)
@@ -1907,10 +1907,10 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    Doubles power_z = {NULL, 0u, 0u};
-    Doubles other_z = {NULL, 0u, 0u};
-    Doubles ratio = {NULL, 0u, 0u};
-    Doubles power_directions = {NULL, 0u, 0u};
+    Doubles power_z = {EMBED_NULL, 0u, 0u};
+    Doubles other_z = {EMBED_NULL, 0u, 0u};
+    Doubles ratio = {EMBED_NULL, 0u, 0u};
+    Doubles power_directions = {EMBED_NULL, 0u, 0u};
     // Each list takes one value a term at most, and the terms run from 2 to N. Each lasts for this call alone: the
     // temporary tier. N is a small count of cells
     const embed_word terms = (top_n > 1) ? (embed_word)(top_n - 1) : 0u;
@@ -2013,7 +2013,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     const embed_i64 reach = (embed_i64)(span / (4.0 * PI_DOUBLE));
     double *const lam = sieve_mangoldt(reach);
     double *const weights = (double *)map_memory(platform_cell_taken(
-        (gammas.count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (gammas.count + 1u) * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < gammas.count; at += 1u)
     {
         weights[at] = arith_pow(arith_sin((PI_DOUBLE * (gammas.values[at] - t_low)) / span), 2.0);
@@ -2034,7 +2034,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     // The reach is a small positive count.
     double *const reading =
-        (double *)map_memory(platform_cell_cleared((embed_word)((reach > 0) ? reach : 0) + 2u, sizeof(double),
+        (double *)map_memory(platform_cell_cleared((embed_word)((reach > 0) ? reach : 0) + 2u, EMBED_SIZEOF(double),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
@@ -2087,7 +2087,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         embed_i64 truth = 0;
         embed_i64 called = 0;
         embed_i64 right = 0;
-        Doubles ratios = {NULL, 0u, 0u};
+        Doubles ratios = {EMBED_NULL, 0u, 0u};
         // The list takes one value an integer of the band at most. It lasts for this pass alone: the temporary tier.
         // The band is a small count of integers, and low is not above high
         doubles_taken(&ratios, (embed_word)(high - low) + 1u, PLATFORM_TIER_TEMPORARY);
@@ -2105,7 +2105,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         }
         char label[48];
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_decimal_signed(&buffer_line, (long long)low);
             mmgr_line_put(&buffer_line, " to ");
             mmgr_line_decimal_signed(&buffer_line, (long long)high);
@@ -2119,7 +2119,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)truth);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2128,7 +2128,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)called);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2137,7 +2137,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)right);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2146,7 +2146,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)(called - right));
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2155,7 +2155,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)(truth - right));
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2197,8 +2197,8 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    Doubles all_ratio = {NULL, 0u, 0u};
-    Doubles rest = {NULL, 0u, 0u};
+    Doubles all_ratio = {EMBED_NULL, 0u, 0u};
+    Doubles rest = {EMBED_NULL, 0u, 0u};
     // Each list takes one value an integer at most, and the integers run from 2 to the reach. Each lasts for this call
     // alone: the temporary tier. The reach is a small count
     const embed_word integers = (reach > 1) ? (embed_word)(reach - 1) : 0u;
@@ -2330,7 +2330,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)integer);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2343,7 +2343,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 const embed_i64 linea_value = (embed_i64)((long long)integer);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
@@ -2572,12 +2572,12 @@ static void figure_of(const MapPoint *fine, const double *squares, embed_word lo
                       PlatformArray *shapes)
 {
     const embed_word count = (high - low) + 1u;
-    Complex *const portrait = (Complex *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    Complex *const track = (Complex *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    Complex *const frame = (Complex *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const portrait = (Complex *)map_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const track = (Complex *)map_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const frame = (Complex *)map_memory(platform_cell_taken(
+        (count + 1u) * EMBED_SIZEOF(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word lane = low; lane <= high; lane += 1u)
     {
         const double clock = 0.5 * arith_log(squares[lane]);
@@ -2714,9 +2714,9 @@ static void shape_rows(const char *label, const Shapes *rows)
     embed_word in_f = 0u;
     embed_word in_portrait = 0u;
     const char **const keys = (const char **)map_memory(platform_cell_taken(
-        (rows->count + 1u) * sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (rows->count + 1u) * EMBED_SIZEOF(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 *const tallies = (embed_i64 *)map_memory(platform_cell_taken(
-        (rows->count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (rows->count + 1u) * EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word key_count = 0u;
     for (embed_word at = 0u; at < rows->count; at += 1u)
     {
@@ -2840,8 +2840,8 @@ static void hermite_left(const MapPoint *fine, embed_word count, const double *s
     const Complex farthest = coupling_farthest(fine, squares, low, high);
     char least_text[160];
     char farthest_text[160];
-    complex_repr(least, least_text, sizeof(least_text));
-    complex_repr(farthest, farthest_text, sizeof(farthest_text));
+    complex_repr(least, least_text, EMBED_SIZEOF(least_text));
+    complex_repr(farthest, farthest_text, EMBED_SIZEOF(farthest_text));
     // The places are below 2^53.
     const embed_i64 width = (embed_i64)idx->values[miss->finish] - (embed_i64)idx->values[miss->start];
     const embed_i64 apart = (embed_i64)miss->second.before - (embed_i64)miss->first.after;
@@ -2914,7 +2914,7 @@ static void hermite_left(const MapPoint *fine, embed_word count, const double *s
  */
 static void coupling_row(const char *label, const Complexes *values, double rate)
 {
-    Doubles far = {NULL, 0u, 0u};
+    Doubles far = {EMBED_NULL, 0u, 0u};
     // The list takes one value a coupling. It lasts for this call alone: the temporary tier
     doubles_taken(&far, values->count, PLATFORM_TIER_TEMPORARY);
     embed_word negative = 0u;
@@ -2929,7 +2929,7 @@ static void coupling_row(const char *label, const Complexes *values, double rate
         turned += (arith_abs(degrees(arith_atan2(value.im, value.re))) > 60.0) ? 1u : 0u;
     }
     char text[128];
-    deciles_text(&far, 3u, 0u, text, sizeof(text));
+    deciles_text(&far, 3u, 0u, text, EMBED_SIZEOF(text));
     const double count = (double)((values->count > 0u) ? values->count : 1u);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -3001,15 +3001,15 @@ typedef struct
 /** @brief Begins the gathers of a tally, one for each of its lists, before the first cell. */
 static void twist_tally_begun(TwistTally *tally)
 {
-    gathered_begun(&tally->diffs_gathered, sizeof(double));
-    gathered_begun(&tally->courses_gathered, sizeof(double));
-    gathered_begun(&tally->miss_courses_gathered, sizeof(double));
-    gathered_begun(&tally->coupling_gathered, sizeof(Complex));
-    gathered_begun(&tally->miss_coupling_gathered, sizeof(Complex));
-    gathered_begun(&tally->figures_gathered, sizeof(Shape));
-    gathered_begun(&tally->lots_gathered, sizeof(Shape));
-    gathered_begun(&tally->halves_gathered, sizeof(Half));
-    gathered_begun(&tally->slips_gathered, sizeof(Slip));
+    gathered_begun(&tally->diffs_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&tally->courses_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&tally->miss_courses_gathered, EMBED_SIZEOF(double));
+    gathered_begun(&tally->coupling_gathered, EMBED_SIZEOF(Complex));
+    gathered_begun(&tally->miss_coupling_gathered, EMBED_SIZEOF(Complex));
+    gathered_begun(&tally->figures_gathered, EMBED_SIZEOF(Shape));
+    gathered_begun(&tally->lots_gathered, EMBED_SIZEOF(Shape));
+    gathered_begun(&tally->halves_gathered, EMBED_SIZEOF(Half));
+    gathered_begun(&tally->slips_gathered, EMBED_SIZEOF(Slip));
 }
 
 /**
@@ -3257,7 +3257,7 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
     const double dt = TWO_PI * (squares[1] - squares[0]);
     twist_check(fine, count, squares, dt, tally);
     twist_halves(fine, count, squares, dt, tally);
-    Places idx = {NULL, 0u, 0u};
+    Places idx = {EMBED_NULL, 0u, 0u};
     comb_indices(count, step, UNIFORM, 1u, &idx);
     Misses found;
     misses_on(&idx, fine, count, &found);
@@ -3334,14 +3334,14 @@ static void slip_rows(TwistTally *tally)
     {
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)(slip_count) * (sizeof(Slip)),
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(slip_count) * (EMBED_SIZEOF(Slip)),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = slips, .bytes = sizeof(Slip), .scratch = sort_scratch,
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = slips, .bytes = EMBED_SIZEOF(Slip), .scratch = sort_scratch,
                              .count = slip_count, .order = slip_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
@@ -3397,11 +3397,11 @@ static void slip_rows(TwistTally *tally)
         {
             zeta_stop("the twist has too few slips for its quarters");
         }
-        Doubles cosine = {NULL, 0u, 0u};
-        Doubles drag = {NULL, 0u, 0u};
-        Doubles apart = {NULL, 0u, 0u};
-        Doubles level = {NULL, 0u, 0u};
-        Doubles over = {NULL, 0u, 0u};
+        Doubles cosine = {EMBED_NULL, 0u, 0u};
+        Doubles drag = {EMBED_NULL, 0u, 0u};
+        Doubles apart = {EMBED_NULL, 0u, 0u};
+        Doubles level = {EMBED_NULL, 0u, 0u};
+        Doubles over = {EMBED_NULL, 0u, 0u};
         // Each list takes one value a row. Each lasts for this pass alone: the temporary tier
         doubles_taken(&cosine, row_count, PLATFORM_TIER_TEMPORARY);
         doubles_taken(&drag, row_count, PLATFORM_TIER_TEMPORARY);
@@ -3455,7 +3455,7 @@ static void half_rows(const TwistTally *tally)
     static const double HALF_BANDS[3][2] = {{0.0, 0.25}, {0.25, 0.5}, {0.5, 1.0}};
     for (int band = 0; band < 3; band += 1)
     {
-        Doubles rows = {NULL, 0u, 0u};
+        Doubles rows = {EMBED_NULL, 0u, 0u};
         // The list takes some of the halves. It lasts for this pass alone: the temporary tier
         doubles_taken(&rows, tally->half_count, PLATFORM_TIER_TEMPORARY);
         for (embed_word at = 0u; at < tally->half_count; at += 1u)
@@ -3469,7 +3469,7 @@ static void half_rows(const TwistTally *tally)
         if (rows.count > 0u)
         {
             char text[128];
-            deciles_text(&rows, 3u, 0u, text, sizeof(text));
+            deciles_text(&rows, 3u, 0u, text, EMBED_SIZEOF(text));
             embed_word positive = 0u;
             for (embed_word at = 0u; at < rows.count; at += 1u)
             {
@@ -3517,7 +3517,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
     TuringConstants constants;
     turing_constants(&constants);
     static TwistTally tally;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = sizeof(tally), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = EMBED_SIZEOF(tally), .val = 0);
     twist_tally_begun(&tally);
     embed_i64 failed = 0;
     ZetaTwister lot;
@@ -3573,7 +3573,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             const embed_i64 linea_value = (embed_i64)((long long)tally.caught[rule]);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
@@ -3593,7 +3593,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
         Doubles *const values = course_sets[set];
         doubles_sort(values);
         char text[128];
-        deciles_text(values, 1u, 0u, text, sizeof(text));
+        deciles_text(values, 1u, 0u, text, EMBED_SIZEOF(text));
         embed_word past = 0u;
         for (embed_word at = 0u; at < values->count; at += 1u)
         {
@@ -3667,7 +3667,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
 /** @brief An argument as a whole number, as int() of Python reads it. */
 static embed_i64 whole_of(const char *text)
 {
-    return (embed_i64)(long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text, .end = NULL);
+    return (embed_i64)(long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text, .end = EMBED_NULL);
 }
 
 /** @brief A mode that takes a base, a count of cells and a rate. */
@@ -3734,7 +3734,7 @@ int program_main(int argc, char **argv)
                 return 2;
             }
             return RUNS[at](binary, base, whole_of(argv[4]),
-                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
+                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = EMBED_NULL));
         }
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "e",
@@ -3753,8 +3753,8 @@ int program_main(int argc, char **argv)
             return 2;
         }
         return main_folds(binary, whole_of(argv[3]), whole_of(argv[4]), whole_of(argv[5]),
-                          EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[6], .end = NULL),
-                          (argc > 7) ? argv[7] : NULL);
+                          EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[6], .end = EMBED_NULL),
+                          (argc > 7) ? argv[7] : EMBED_NULL);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "carrier",
                    .ci = EMBED_FALSE))
@@ -3772,12 +3772,12 @@ int program_main(int argc, char **argv)
             return 2;
         }
         return main_carrier(binary, whole_of(argv[3]), whole_of(argv[4]),
-                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL),
-                            (argc > 6) ? argv[6] : NULL);
+                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = EMBED_NULL),
+                            (argc > 6) ? argv[6] : EMBED_NULL);
     }
     const embed_i64 first = (argc > 2) ? whole_of(argv[2]) : 300;
     const embed_i64 last = (argc > 3) ? whole_of(argv[3]) : 304;
     const embed_i64 coarse_bits = (argc > 4) ? whole_of(argv[4]) : 15;
     const embed_i64 fine_p = (argc > 5) ? whole_of(argv[5]) : 18;
-    return main_map(binary, first, last, coarse_bits, fine_p, (argc > 6) ? argv[6] : NULL);
+    return main_map(binary, first, last, coarse_bits, fine_p, (argc > 6) ? argv[6] : EMBED_NULL);
 }

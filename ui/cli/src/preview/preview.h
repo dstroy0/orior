@@ -154,7 +154,7 @@ typedef struct
 
 // The items of a preview in their two movable cells: the items' cell and how many items. Also where its first block
 // starts and how many blocks. Then the text's cell and its bytes, and the height that every item fills in unscaled
-// pixels, counted as the call adds items. A cell is NULL where it carries nothing. The item `at_` starts
+// pixels, counted as the call adds items. A cell is EMBED_NULL where it carries nothing. The item `at_` starts
 // CLI_PREVIEW_ITEM_AT(at_) bytes into the items' cell, and the block `at_` CLI_PREVIEW_BLOCK_AT(items_, at_).
 //
 // A text set on pages also gives the width and the height of a page, and the gap above each page. It gives how many
@@ -179,12 +179,14 @@ typedef struct
     unsigned int pages;
     unsigned long long order_at;
 } CliPreviewItems;
-#define CLI_PREVIEW_ITEM_AT(at_) ((unsigned long long)(at_) * sizeof(CliPreviewItem))
+#define CLI_PREVIEW_ITEM_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliPreviewItem))
 // The page of `items` that a place `y` down their column is on, counted from 0. The gap above a page is of the page
 // before it. The layout, the window and the PDF put an item on its page with this call alone (cli_preview.c)
 unsigned int cli_preview_page_of(const CliPreviewItems *items, int y);
-#define CLI_PREVIEW_BLOCK_AT(items_, at_) ((items_)->block_at + ((unsigned long long)(at_) * sizeof(CliPreviewBlock)))
-#define CLI_PREVIEW_ORDER_AT(items_, at_) ((items_)->order_at + ((unsigned long long)(at_) * sizeof(unsigned int)))
+#define CLI_PREVIEW_BLOCK_AT(items_, at_)                                                                              \
+    ((items_)->block_at + ((unsigned long long)(at_) * EMBED_SIZEOF(CliPreviewBlock)))
+#define CLI_PREVIEW_ORDER_AT(items_, at_)                                                                              \
+    ((items_)->order_at + ((unsigned long long)(at_) * EMBED_SIZEOF(unsigned int)))
 
 // the max bytes of a run's text the item row passes out beside the row, the run's `length` cut to them
 #define CLI_PREVIEW_ROW_TEXT 4096u
@@ -207,15 +209,15 @@ unsigned int cli_preview_type(const CliPreviewCfg *args);
 // the mode, and CLI_PREVIEW_ALONE while the view of a PDF file is bound, which has no text beside its pages
 unsigned int cli_preview_mode_get(const CliPreviewCfg *args);
 // the mode set for every file, and saved. It is the mode that `word` reads, off, beside or alone, where `word` is not
-// NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already. The pages of a PDF
-// file show in any mode, thus a `mode` with no word changes nothing while they show
+// EMBED_NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already. The pages of a
+// PDF file show in any mode, thus a `mode` with no word changes nothing while they show
 void cli_preview_mode_set(const CliPreviewCfg *args);
 // The preview's share of the editor's width beside the text, in thousandths, 0 for half
 unsigned int cli_preview_share_get(const CliPreviewCfg *args);
 // The share set to `share`, in thousandths, 0 for half. The call saves it where `save` is 1
 void cli_preview_share_set(const CliPreviewCfg *args);
 // the view under `key` bound, with its path read from the views. Where the view, its path or its type changed, the call
-// lets the items go and puts the top at 0. 1 where it did. NULL unbinds
+// lets the items go and puts the top at 0. 1 where it did. EMBED_NULL unbinds
 int cli_preview_show(const CliPreviewCfg *args);
 // the step at `now_ms` for the view under `key`, shown in a rectangle `width_px` by `height_px` frame pixels at
 // `scale`. The view stays bound. The call arranges the text again where it changed since the last look, and a look is
@@ -223,7 +225,7 @@ int cli_preview_show(const CliPreviewCfg *args);
 // the mark. 1 where the preview draws anew
 //
 // A LaTeX text reads its \input and \include files from its folder under `root`, the open tree's top, and none where it
-// is NULL. The pages of a PDF file go out again when the file changes and reads
+// is EMBED_NULL. The pages of a PDF file go out again when the file changes and reads
 int cli_preview_step(const CliPreviewCfg *args);
 // when the next look is due, 0 for none
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args);
@@ -271,7 +273,7 @@ EMBED_TABLE_STORAGE CliPreviewNs cli_preview EMBED_UNUSED = {
 // how many items the preview has
 unsigned int cli_preview_item_count(const CliPreviewItemCfg *args);
 // the item `at`, copied out of its cell, with its text copied beside it and its first byte into `text_out` where that
-// is not NULL. The copy stays until the next read of a row. The item, NULL past the last
+// is not EMBED_NULL. The copy stays until the next read of a row. The item, EMBED_NULL past the last
 const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args);
 // The first item that a draw from the top `top_px` starts at: the first item of the outermost block at that top. Items
 // on pages start no later than the first item of the page at that top. A binary search finds each
@@ -343,7 +345,7 @@ int cli_preview_scroll_key(const CliPreviewScrollCfg *args);
 // the top, in the items' unit
 int cli_preview_scroll_top(const CliPreviewScrollCfg *args);
 // the source line at the top `top_px`, between the two blocks that it is between. Its fraction of a line, in 65536ths,
-// goes into `fraction_out` where that is not NULL. A binary search over the blocks finds it
+// goes into `fraction_out` where that is not EMBED_NULL. A binary search over the blocks finds it
 unsigned long long cli_preview_scroll_line_at(const CliPreviewScrollCfg *args);
 // the top of the source line `line` and `line_fraction` 65536ths, between the two blocks that it falls between. A
 // binary search over the blocks finds it

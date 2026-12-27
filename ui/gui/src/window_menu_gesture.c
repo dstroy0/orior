@@ -73,7 +73,7 @@ void window_menu(const InputHandlerCfg *args)
     }
     else if ((asked.hit == GUI_HIT_RIGHT_ROW) || (asked.hit == GUI_HIT_RIGHT_ACTION) ||
              ((asked.hit == WINDOW_HIT_NONE) &&
-              (EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window) != NULL) &&
+              (EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window) != EMBED_NULL) &&
               EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right, .x = x, .y = y)))
     {
         built = EMBED_CALL(
@@ -82,7 +82,7 @@ void window_menu(const InputHandlerCfg *args)
     }
     else if ((asked.hit == GUI_HIT_FOOT_ROW) || (asked.hit == GUI_HIT_FOOT_ACTION) ||
              ((asked.hit == WINDOW_HIT_NONE) &&
-              (EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window) != NULL) &&
+              (EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window) != EMBED_NULL) &&
               EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.terminal, .x = x, .y = y)))
     {
         built = EMBED_CALL(
@@ -92,7 +92,7 @@ void window_menu(const InputHandlerCfg *args)
     if (built)
     {
         menus_own_open(
-            &(MenusCfg){.rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = x, .y = y});
+            &(MenusCfg){.rows = EMBED_NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = x, .y = y});
         EMBED_CALL(window_own_menus_positioned, GuiWindowCtx);
     }
 }

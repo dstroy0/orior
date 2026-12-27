@@ -20,18 +20,18 @@
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// the manifest that the call reads, as JSON. NULL reads orior's own
+// the manifest that the call reads, as JSON. EMBED_NULL reads orior's own
 static const char *s_manifest;
 
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (s_manifest == NULL)
+    if (s_manifest == EMBED_NULL)
     {
         return EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg, .json_out = args->json_out,
                           .nodes_more = args->nodes_more, .text_more = args->text_more);
     }
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json_out,
                       .text = s_manifest, .size = CLI_UNITY_LENGTH(s_manifest), .err_msg = &err_msg,
                       .owner = g_toolchains_owner);
@@ -48,7 +48,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 // the case's own plugins, where it gives them, in place of orior's
@@ -57,7 +57,7 @@ static unsigned int s_plugin_count;
 
 static void plugins_given(const PluginsEachCfg *args)
 {
-    if (s_plugins == NULL)
+    if (s_plugins == EMBED_NULL)
     {
         plugins_each_table.each(args);
         return;
@@ -75,7 +75,7 @@ static char s_found[PATH_MAX_LEN];
 
 static void find_given(const ToolchainsJsonCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = sizeof(*args->found)});
+    memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = EMBED_SIZEOF(*args->found)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found->folder, .src = s_found, .cap = PATH_MAX_LEN});
 }
 
@@ -150,11 +150,11 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_given;
     s_refused = 0u;
     s_taken = 0u;
-    s_plugins = NULL;
+    s_plugins = EMBED_NULL;
     s_plugin_count = 0u;
     s_found[0] = '\0';
     s_patience = 0ULL;
-    s_manifest = NULL;
+    s_manifest = EMBED_NULL;
     s_pool_full = 0;
 }
 
@@ -188,7 +188,7 @@ void test_tex_has_no_formatter(void)
 void test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing(void)
 {
     static char s_long[4u * NAME_MAX_LEN];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "[{\"id\":\"fits\",\"formats\":[\"fits\"],\"format\":{\"program\":\"");
     for (unsigned int at = 0u; (at + 1u) < NAME_MAX_LEN; at += 1u)
     {
@@ -209,7 +209,7 @@ void test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing(vo
     const unsigned long long fit_length = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = NAME_MAX_LEN});
     const int long_one =
         EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = "long", .program = program);
-    s_manifest = NULL;
+    s_manifest = EMBED_NULL;
     TEST_ASSERT_TRUE(fits);
     TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u, fit_length);
     TEST_ASSERT_FALSE(long_one);
@@ -255,7 +255,7 @@ void test_a_file_with_no_extension_has_no_language(void)
 static void plugin_tree(const char *text, Json *json, unsigned int *root)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
                        .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg, .owner = g_checks_owner);
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, *root);
@@ -267,7 +267,7 @@ void test_a_users_plugin_takes_an_extension_from_the_plugin_before_it(void)
     Json mine;
     Json late;
     Plugin plugins[4] = {{"first", "orior", "", "", 0ULL, &first, 0u},
-                         {"bare", "orior", "", "", 0ULL, NULL, 0u},
+                         {"bare", "orior", "", "", 0ULL, EMBED_NULL, 0u},
                          {"mine", "user", "", "", 0ULL, &mine, 0u},
                          {"late", "orior", "", "", 0ULL, &late, 0u}};
     // a number among the extensions names none
@@ -282,7 +282,7 @@ void test_a_users_plugin_takes_an_extension_from_the_plugin_before_it(void)
     // an extension of the same length but other bytes, and one of another length
     TEST_ASSERT_EQUAL_STRING("", language_of("a.abd"));
     TEST_ASSERT_EQUAL_STRING("", language_of("a.abcd"));
-    s_plugins = NULL;
+    s_plugins = EMBED_NULL;
     g_platform_guard->buf_release(first.node, g_checks_owner);
     g_platform_guard->buf_release(mine.node, g_checks_owner);
     g_platform_guard->buf_release(late.node, g_checks_owner);
@@ -303,7 +303,7 @@ static void formatter_written(const char *script, int runnable)
 {
     char path[PATH_MAX_LEN];
     char file[NAME_MAX_LEN];
-    VerbaLinea line = {file, sizeof(file), 0ULL};
+    VerbaLinea line = {file, EMBED_SIZEOF(file), 0ULL};
     mmgr_line_put(&line, "fmt");
     mmgr_line_put(&line, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
@@ -323,8 +323,8 @@ static char s_why[4096];
 
 static int formatted(const char *path, const char *language, int raw)
 {
-    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea out = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done = EMBED_CALL(cli_format_path.format, CliFormatPathCfg, .path = path, .out = &out,
                                 .language = language, .text = "in\n", .length = 3ULL, .err_msg = &err_msg, .raw = raw);
     (void)mmgr_line_finish(&out);
@@ -368,7 +368,7 @@ void test_a_formatter_formats_its_words_filled_in_and_its_text(void)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_found, .src = s_bin, .cap = PATH_MAX_LEN});
     TEST_ASSERT_TRUE_MESSAGE(formatted(path, "fmt", 1), s_why);
     char words[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {words, sizeof(words), 0ULL};
+    VerbaLinea line = {words, EMBED_SIZEOF(words), 0ULL};
     mmgr_line_put(&line, "-q|");
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, "|--ed=2024|{x}|");
@@ -421,7 +421,7 @@ void test_words_past_their_room_or_their_count_are_left_out(void)
 #else
     // one word past the room of the words' text, and more words than a run takes
     static char s_many[(1u << 17u) + (8u * WORDS_MAX)];
-    VerbaLinea line = {s_many, sizeof(s_many), 0ULL};
+    VerbaLinea line = {s_many, EMBED_SIZEOF(s_many), 0ULL};
     mmgr_line_put(&line, "[{\"name\":\"Fmt\",\"formats\":[\"fmt\"],\"format\":{\"program\":\"fmt\",\"args\":[\"");
     for (unsigned int at = 0u; at < WORDS_TEXT; at += 1u)
     {
@@ -439,7 +439,7 @@ void test_words_past_their_room_or_their_count_are_left_out(void)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_found, .src = s_bin, .cap = PATH_MAX_LEN});
     TEST_ASSERT_TRUE_MESSAGE(formatted("a.rs", "fmt", 1), s_why);
     char count[16];
-    VerbaLinea counted = {count, sizeof(count), 0ULL};
+    VerbaLinea counted = {count, EMBED_SIZEOF(count), 0ULL};
     mmgr_line_decimal(&counted, WORDS_MAX, 1u);
     mmgr_line_ch(&counted, '\n');
     (void)mmgr_line_finish(&counted);
@@ -456,7 +456,7 @@ void test_an_edition_past_its_room_or_not_there_is_2021(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "a.rs", .joined = path);
     // lines too short, of another word, of no `=`, and then an edition past the room of a name
     static char s_cargo[1024];
-    VerbaLinea line = {s_cargo, sizeof(s_cargo), 0ULL};
+    VerbaLinea line = {s_cargo, EMBED_SIZEOF(s_cargo), 0ULL};
     mmgr_line_put(&line, "ed\neditiom = 1\nedition\nedition 2022\nedition = \"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {

@@ -22,35 +22,36 @@ static unsigned long long tessera_started(unsigned long long pid)
 {
     char path[PLATFORM_ENVIRONMENT_PATH_BYTES];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, "/proc/");
         mmgr_line_decimal(&buffer_line, pid, 1u);
         mmgr_line_put(&buffer_line, "/stat");
         (void)mmgr_line_finish(&buffer_line);
     }
     PlatformFile *const stat = platform_file_open(path, "r");
-    if (stat == NULL)
+    if (stat == EMBED_NULL)
     {
         return 0ULL;
     }
     char line[PLATFORM_ENVIRONMENT_PATH_BYTES];
-    const int read = platform_file_text_read(line, sizeof(line), stat) != NULL;
+    const int read = platform_file_text_read(line, EMBED_SIZEOF(line), stat) != EMBED_NULL;
     platform_file_close(stat);
     const char *const after_name = read ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line,
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')')
-                                        : NULL;
-    if (after_name == NULL)
+                                        : EMBED_NULL;
+    if (after_name == EMBED_NULL)
     {
         return 0ULL;
     }
     const char *field = after_name + 2;
-    for (unsigned int skipped = 0u; (field != NULL) && (skipped < 19u); skipped += 1u)
+    for (unsigned int skipped = 0u; (field != EMBED_NULL) && (skipped < 19u); skipped += 1u)
     {
         field = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-        field = (field != NULL) ? (field + 1) : NULL;
+        field = (field != EMBED_NULL) ? (field + 1) : EMBED_NULL;
     }
-    return (field != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = NULL, .base = 10)
-                           : 0ULL;
+    return (field != EMBED_NULL)
+               ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = EMBED_NULL, .base = 10)
+               : 0ULL;
 }
 
 TesseraProcess *tessera_process_open(unsigned long long pid)
@@ -58,10 +59,10 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
     // The daemon watches a process across many calls until tessera_process_release, and no call holds that life. The
     // record thus goes on the persistent tier
     TesseraProcess *const process = (TesseraProcess *)platform_cell_cleared(
-        1u, sizeof(TesseraProcess), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (process == NULL)
+        1u, EMBED_SIZEOF(TesseraProcess), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (process == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     process->pid = pid;
 #if defined(SYS_pidfd_open)
@@ -74,7 +75,7 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
     if ((process->descriptor < 0) && (process->started == 0ULL))
     {
         platform_cell_released(process, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return process;
 }
@@ -94,7 +95,7 @@ int tessera_process_lives(const TesseraProcess *process)
 
 void tessera_process_release(TesseraProcess *process)
 {
-    if (process == NULL)
+    if (process == EMBED_NULL)
     {
         return;
     }
@@ -107,7 +108,7 @@ void tessera_process_release(TesseraProcess *process)
 
 TesseraCounters *tessera_counters_open(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 int tessera_counters_read(TesseraCounters *counters, unsigned long long pid, unsigned long long luid,

@@ -82,7 +82,7 @@ void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, 
         const int still = (moves == 0u) && (slot == 0u);
         if (still || (places[slot] != DRAW_ORDER_UNMOVED))
         {
-            statement_name_put(out, (names != NULL) ? names[slot] : skeleton->slots[slot].name);
+            statement_name_put(out, (names != EMBED_NULL) ? names[slot] : skeleton->slots[slot].name);
             mmgr_line_put(out, ".draworder(");
             statement_value_put(out, still ? 0.0 : (double)(places[slot] - (long long)slot));
             mmgr_line_put(out, ")\n");
@@ -180,7 +180,7 @@ void draw_order_folder_written(const unsigned char *order, unsigned int count, c
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const name = names[order[at]];
-        if (name != NULL)
+        if (name != EMBED_NULL)
         {
             mmgr_line_ch(out, ' ');
             statement_name_put(out, name);

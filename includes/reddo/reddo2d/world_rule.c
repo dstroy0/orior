@@ -318,7 +318,7 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
         }
         break;
     case REDDO2D_VERB_ROOM_GOTO:
-        world->room_next = (world->maps != NULL) ? action->object : REDDO2D_NONE;
+        world->room_next = (world->maps != EMBED_NULL) ? action->object : REDDO2D_NONE;
         break;
     case REDDO2D_VERB_AUDIO_PLAY_SOUND:
         // a sound past the most of one step does not play, as the sound does not move the world
@@ -487,8 +487,8 @@ void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *
     const Reddo2dGame *const game = world->game;
     // the buttons of each pad in its states, and last those of any pad
     embed_u32 buttons[GAMEPADS + 1u][3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = buttons, .val = 0, .bytes = sizeof(buttons));
-    for (unsigned int pad = 0u; (pads != NULL) && (pad < GAMEPADS); pad += 1u)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = buttons, .val = 0, .bytes = EMBED_SIZEOF(buttons));
+    for (unsigned int pad = 0u; (pads != EMBED_NULL) && (pad < GAMEPADS); pad += 1u)
     {
         buttons[pad][REDDO2D_PRESSED] = pads->pads[pad].pressed;
         buttons[pad][REDDO2D_RELEASED] = pads->pads[pad].released;

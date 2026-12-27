@@ -29,18 +29,18 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
     // The daemon watches a process across many calls until tessera_process_release, and no call holds that life. The
     // record thus goes on the persistent tier
     TesseraProcess *const process = (TesseraProcess *)platform_cell_cleared(
-        1u, sizeof(TesseraProcess), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (process == NULL)
+        1u, EMBED_SIZEOF(TesseraProcess), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (process == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     process->pid = pid;
     // a process id fits the 32 bits Windows gives it
     process->handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, (DWORD)pid);
-    if (process->handle == NULL)
+    if (process->handle == EMBED_NULL)
     {
         platform_cell_released(process, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     return process;
 }
@@ -52,7 +52,7 @@ int tessera_process_lives(const TesseraProcess *process)
 
 void tessera_process_release(TesseraProcess *process)
 {
-    if (process == NULL)
+    if (process == EMBED_NULL)
     {
         return;
     }
@@ -65,29 +65,29 @@ TesseraCounters *tessera_counters_open(void)
     // The daemon reads its counters across many calls until tessera_counters_close, and no call holds that life. The
     // counters thus go on the persistent tier
     TesseraCounters *const counters = (TesseraCounters *)platform_cell_cleared(
-        1u, sizeof(TesseraCounters), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (counters == NULL)
+        1u, EMBED_SIZEOF(TesseraCounters), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (counters == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    const int ok = (PdhOpenQueryA(NULL, 0u, &counters->query) == ERROR_SUCCESS) &&
+    const int ok = (PdhOpenQueryA(EMBED_NULL, 0u, &counters->query) == ERROR_SUCCESS) &&
                    (PdhAddEnglishCounterA(counters->query, "\\GPU Process Memory(*)\\Dedicated Usage", 0u,
                                           &counters->counter) == ERROR_SUCCESS);
     if (!ok)
     {
         tessera_counters_close(counters);
-        return NULL;
+        return EMBED_NULL;
     }
     return counters;
 }
 
 void tessera_counters_close(TesseraCounters *counters)
 {
-    if (counters == NULL)
+    if (counters == EMBED_NULL)
     {
         return;
     }
-    if (counters->query != NULL)
+    if (counters->query != EMBED_NULL)
     {
         PdhCloseQuery(counters->query);
     }
@@ -100,14 +100,14 @@ static int tessera_instance_field(const char *name, const char *label, unsigned 
 {
     const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                          .other = label, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         return 0;
     }
     const char *const start =
         found + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int hexadecimal = (start[0] == '0') && ((start[1] == 'x') || (start[1] == 'X'));
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     *value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hexadecimal ? (start + 2) : start, .end = &end,
                         .base = hexadecimal ? 16 : 10);
     return end != (hexadecimal ? (start + 2) : start);
@@ -121,14 +121,14 @@ static int tessera_instance_luid(const char *name, unsigned long long *luid)
                                          .other = "luid_", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     unsigned long long high = 0ULL;
     unsigned long long low = 0ULL;
-    if ((found == NULL) || !tessera_instance_field(found, "luid_", &high))
+    if ((found == EMBED_NULL) || !tessera_instance_field(found, "luid_", &high))
     {
         return 0;
     }
     const char *const second =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = found + 5, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "_0x",
                    .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if ((second == NULL) || !tessera_instance_field(second, "_", &low))
+    if ((second == EMBED_NULL) || !tessera_instance_field(second, "_", &low))
     {
         return 0;
     }
@@ -145,14 +145,14 @@ int tessera_counters_read(TesseraCounters *counters, unsigned long long pid, uns
     }
     DWORD bytes = 0u;
     DWORD count = 0u;
-    PDH_STATUS status = PdhGetFormattedCounterArrayA(counters->counter, PDH_FMT_LARGE, &bytes, &count, NULL);
+    PDH_STATUS status = PdhGetFormattedCounterArrayA(counters->counter, PDH_FMT_LARGE, &bytes, &count, EMBED_NULL);
     if (status != (PDH_STATUS)PDH_MORE_DATA)
     {
         return status == ERROR_SUCCESS;
     }
     PDH_FMT_COUNTERVALUE_ITEM_A *const items = (PDH_FMT_COUNTERVALUE_ITEM_A *)platform_cell_taken(
         (unsigned long long)(bytes), (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (items == NULL)
+    if (items == EMBED_NULL)
     {
         return 0;
     }

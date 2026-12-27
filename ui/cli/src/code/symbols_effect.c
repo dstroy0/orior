@@ -140,13 +140,14 @@ static void effect_sift_declaring(const DeclaredCfg *args)
 {
     const CliEffectSiftDeclaring *const declaring = (const CliEffectSiftDeclaring *)args->context;
     const unsigned int line = (args->line < declaring->origins) ? declaring->origin[args->line] : args->line;
-    if ((declaring->sifted != NULL) && (declaring->sifted->declares != NULL) && (line < declaring->sifted->lines) &&
+    if ((declaring->sifted != EMBED_NULL) && (declaring->sifted->declares != EMBED_NULL) &&
+        (line < declaring->sifted->lines) &&
         EMBED_CALL(effect_sift_named, EffectSiftCtx, .effect = (CliEffect *)declaring->effect, .name = args->name,
                    .length = args->length))
     {
         declaring->sifted->declares[line] = 1u;
     }
-    if (declaring->each != NULL)
+    if (declaring->each != EMBED_NULL)
     {
         EMBED_CALL(declaring->each, DeclaredCfg, .context = declaring->context, .name = args->name,
                    .length = args->length, .type = args->type, .line = line);
@@ -170,7 +171,8 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
             bytes += sifted->start[line + 1u] - sifted->start[line];
         }
     }
-    *args->read = (CliLeafRead){sifted->text, NULL, 0u, 0u, sifted->lines, NULL, 0, NULL, NULL, 0};
+    *args->read =
+        (CliLeafRead){sifted->text, EMBED_NULL, 0u, 0u, sifted->lines, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 0};
     args->read->size = sifted->size;
     if (count == 0u)
     {
@@ -178,10 +180,10 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     }
     char *const joined = g_platform_guard->temporary_buf_alloc(bytes, g_code_owner);
     unsigned int *const origin =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned int), g_code_owner);
-    unsigned long long *const joined_at =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned long long), g_code_owner);
-    int leaved = (joined != NULL) && (origin != NULL) && (joined_at != NULL);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(unsigned int), g_code_owner);
+    unsigned long long *const joined_at = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)count * EMBED_SIZEOF(unsigned long long), g_code_owner);
+    int leaved = (joined != EMBED_NULL) && (origin != EMBED_NULL) && (joined_at != EMBED_NULL);
     unsigned long long used = 0ULL;
     unsigned int placed = 0u;
     for (unsigned int line = 0u; leaved && (line < sifted->lines); line += 1u)
@@ -219,7 +221,7 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     args->read->text = sifted->text;
     args->read->size = sifted->size;
     args->read->lines = sifted->lines;
-    args->read->first = NULL;
+    args->read->first = EMBED_NULL;
     g_platform_guard->buf_release(joined_at, g_code_owner);
     g_platform_guard->buf_release(origin, g_code_owner);
     g_platform_guard->buf_release(joined, g_code_owner);
@@ -233,7 +235,7 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
 {
     CliEffectSifted *const sifted = args->sifted;
     unsigned char *const window = g_platform_guard->temporary_buf_alloc(sifted->lines, g_code_owner);
-    if (window == NULL)
+    if (window == EMBED_NULL)
     {
         return args->line;
     }
@@ -245,9 +247,10 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
         memor.set(&(MemoriaCfg){.dst = window + args->line, .val = 1, .bytes = (embed_word)(last - args->line)});
         CliLeafRead read;
         unsigned char *const declares = sifted->declares;
-        sifted->declares = NULL;
-        const int lexed = EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = args->effect, .path = args->path,
-                                     .sifted = sifted, .marked = window, .read = &read, .each = NULL, .context = NULL);
+        sifted->declares = EMBED_NULL;
+        const int lexed =
+            EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = args->effect, .path = args->path, .sifted = sifted,
+                       .marked = window, .read = &read, .each = EMBED_NULL, .context = EMBED_NULL);
         sifted->declares = declares;
         unsigned int depth = 0u;
         int body = 0;
@@ -301,7 +304,7 @@ EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
     {
         const char *const newline =
             memor.chr(&(MemoriaCfg){.src = text + at, .val = '\n', .bytes = (embed_word)(size - at)});
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             break;
         }
@@ -309,13 +312,14 @@ EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
         // the newline is at or past `at`, inside the text
         at = (unsigned long long)(newline - text);
     }
-    *sifted = (CliEffectSifted){text, size, NULL, lines, NULL, NULL, NULL};
+    *sifted = (CliEffectSifted){text, size, EMBED_NULL, lines, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     sifted->start = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)lines + 1ULL) * sizeof(unsigned long long), g_code_owner);
+        ((unsigned long long)lines + 1ULL) * EMBED_SIZEOF(unsigned long long), g_code_owner);
     sifted->taken = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
     sifted->declares = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
     sifted->named = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
-    if ((sifted->start == NULL) || (sifted->taken == NULL) || (sifted->declares == NULL) || (sifted->named == NULL))
+    if ((sifted->start == EMBED_NULL) || (sifted->taken == EMBED_NULL) || (sifted->declares == EMBED_NULL) ||
+        (sifted->named == EMBED_NULL))
     {
         return 0;
     }
@@ -357,7 +361,7 @@ int symbols_effect_sift_read(const EffectSiftCtx *args)
     const char *const text = args->bytes;
     const unsigned long long size = args->size;
     // the read holds no leaves until a lex fills it. Thus a read that the cells refuse gives back nothing
-    *args->read = (CliLeafRead){text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 0};
+    *args->read = (CliLeafRead){text, EMBED_NULL, 0u, 0u, 0u, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 0};
     args->read->size = size;
     CliEffectSifted sifted;
     int leaved = EMBED_CALL(effect_sift_index, EffectSiftCtx, .sifted = &sifted, .bytes = text, .size = size);
@@ -386,7 +390,8 @@ int symbols_effect_sift_read(const EffectSiftCtx *args)
     {
         memor.set(&(MemoriaCfg){.dst = taken + view_from, .val = 1u, .bytes = view_to - view_from});
     }
-    hit = (CliEffectSiftHit){&sifted, 0ULL, 0, args->starting ? args->upto : lines, view_from, view_to, NULL, 0ULL};
+    hit =
+        (CliEffectSiftHit){&sifted, 0ULL, 0, args->starting ? args->upto : lines, view_from, view_to, EMBED_NULL, 0ULL};
     for (unsigned int name = 0u; leaved && (name < effect->sift_names); name += 1u)
     {
         hit.length = effect->sift_length[name];
@@ -400,7 +405,7 @@ int symbols_effect_sift_read(const EffectSiftCtx *args)
     CliLeafRead found;
     leaved =
         leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                             .marked = sifted.named, .read = &found, .each = NULL, .context = NULL);
+                             .marked = sifted.named, .read = &found, .each = EMBED_NULL, .context = EMBED_NULL);
     if (leaved)
     {
         g_platform_guard->buf_release(found.leaf, g_leaves_owner);
@@ -417,7 +422,7 @@ int symbols_effect_sift_read(const EffectSiftCtx *args)
         memor.set(&(MemoriaCfg){.dst = taken + line, .val = 1u, .bytes = (end >= line) ? ((end - line) + 1u) : 0u});
         reached = end + 1u;
     }
-    sifted.declares = NULL;
+    sifted.declares = EMBED_NULL;
     leaved =
         leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
                              .marked = taken, .read = args->read, .each = args->each, .context = args->context);
@@ -445,11 +450,11 @@ void symbols_effect_sift_view_names(const EffectSiftCtx *args)
                             .val = 1u,
                             .bytes = (to > effect->view_from) ? (to - effect->view_from) : 0u});
     unsigned char *const declares = sifted.declares;
-    sifted.declares = NULL;
+    sifted.declares = EMBED_NULL;
     CliLeafRead read;
     const int lexed =
         EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                   .marked = sifted.taken, .read = &read, .each = NULL, .context = NULL);
+                   .marked = sifted.taken, .read = &read, .each = EMBED_NULL, .context = EMBED_NULL);
     sifted.declares = declares;
     const unsigned long long named = CLI_LEAF_NAME | CLI_LEAF_TYPE;
     const unsigned long long passed = CLI_LEAF_DECLARES | CLI_LEAF_STRING | CLI_LEAF_COMMENT;

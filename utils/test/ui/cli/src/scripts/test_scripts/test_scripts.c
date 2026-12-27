@@ -150,7 +150,7 @@ static void counter_answered(unsigned int right, unsigned int answer)
 {
     counter_written();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = "counter", .right = right,
                                 .answer = answer, .err_msg = &err_msg));
 }
@@ -160,8 +160,8 @@ static void counter_answered(unsigned int right, unsigned int answer)
 static int plugin_asked(const char *id, const char *name, const char *value)
 {
     counter_written();
-    VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea answer = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int asked = EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = id, .source = CLI_SCRIPTS_COMMAND, .name = name,
                                  .value = value, .length = CLI_UNITY_LENGTH(value), .answer = &answer, .err_msg = &why);
     (void)mmgr_line_finish(&answer);
@@ -180,7 +180,7 @@ static void notices_rested(void)
 {
     notices_focus(&(NoticesCfg){.on = 0});
     (void)notices_step();
-    if (notice_displayed(&(NoticesCfg){.text_out = NULL}))
+    if (notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}))
     {
         notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE});
     }
@@ -191,7 +191,7 @@ static int ended_shown(const char *id)
 {
     (void)notices_step();
     char ended[NAME_MAX_LEN + 16u];
-    VerbaLinea line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea line = {ended, EMBED_SIZEOF(ended), 0ULL};
     mmgr_line_put(&line, id);
     mmgr_line_put(&line, " ended: ");
     (void)mmgr_line_finish(&line);
@@ -213,7 +213,7 @@ static void scripts_tear_down(void)
 static void keychain_required(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(err_msg_service_internal.keychain_store, ErrMsgServiceCtx, .service = "plugin counter",
                     .account = "probe", .secret = "probe", .err_msg = &err_msg))
     {
@@ -301,7 +301,7 @@ void test_a_whole_path_in_the_tree_gives_its_path_from_the_top(void)
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "out/store.txt", .joined = path);
     char value[PATH_MAX_LEN * 2u];
-    VerbaLinea quoted = {value, sizeof(value), 0ULL};
+    VerbaLinea quoted = {value, EMBED_SIZEOF(value), 0ULL};
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &quoted,
                .text_bytes = (const unsigned char *)path, .length = CLI_UNITY_LENGTH(path));
     (void)mmgr_line_finish(&quoted);
@@ -369,12 +369,12 @@ void test_an_unknown_command_fails(void)
 void test_a_command_gets_the_fields_of_its_ask_and_an_empty_object_where_the_ask_has_none(void)
 {
     counter_written();
-    VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea answer = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     static const char s_fields[] = "{\"url\":\"a\",\"token\":\"b\"}";
     const int asked = EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = "counter", .source = CLI_SCRIPTS_COMMAND,
                                  .name = "fields", .value = "1", .length = 1ULL, .fields = s_fields,
-                                 .fields_length = sizeof(s_fields) - 1u, .answer = &answer, .err_msg = &why);
+                                 .fields_length = EMBED_SIZEOF(s_fields) - 1u, .answer = &answer, .err_msg = &why);
     (void)mmgr_line_finish(&answer);
     (void)mmgr_line_finish(&why);
     TEST_ASSERT_TRUE_MESSAGE(asked, s_why);
@@ -410,7 +410,7 @@ void test_a_quiet_stops_the_host(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts.running, CliScriptsCfg, .id = "counter"));
 }
 
-// the record of the plugin `id` among `count` records of time, NULL where it has none
+// the record of the plugin `id` among `count` records of time, EMBED_NULL where it has none
 static const CliScriptsTimed *timed_of(const CliScriptsTimed *timed, unsigned int count, const char *id)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -420,7 +420,7 @@ static const CliScriptsTimed *timed_of(const CliScriptsTimed *timed, unsigned in
             return &timed[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void test_each_ask_adds_to_its_plugins_time_and_the_read_gives_the_slowest_first(void)
@@ -530,18 +530,18 @@ static void echoer_written(void)
     char node[PATH_MAX_LEN];
     char server[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("scripts_server_home", home);
     cli_unity_folder("scripts_server_tree", scripts_server_s_tree);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "node",
-                                        .name = "node", .path = node, .err_msg = &err_msg),
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "node", .name = "node",
+                                        .path = node, .err_msg = &err_msg),
                              "node is found");
     scripts_server_file_written(scripts_server_s_tree, "echo_server.js", s_server);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = scripts_server_s_tree, .relative = "echo_server.js",
                .joined = server);
     static char s_manifest[4096];
-    VerbaLinea manifest = {s_manifest, sizeof(s_manifest), 0ULL};
+    VerbaLinea manifest = {s_manifest, EMBED_SIZEOF(s_manifest), 0ULL};
     mmgr_line_put(&manifest, "{\"id\": \"echoer\", \"name\": \"Echoer\", \"version\": \"1.0.0\", \"type\": \"script\", "
                              "\"api\": 5, \"main\": \"plugin.js\", \"server\": {\"program\": ");
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &manifest,
@@ -565,8 +565,8 @@ static void echoer_written(void)
 static int echoer_command_run(const char *name, const char *value)
 {
     echoer_written();
-    VerbaLinea answer = {scripts_server_s_answer, sizeof(scripts_server_s_answer), 0ULL};
-    VerbaLinea why = {scripts_server_s_why, sizeof(scripts_server_s_why), 0ULL};
+    VerbaLinea answer = {scripts_server_s_answer, EMBED_SIZEOF(scripts_server_s_answer), 0ULL};
+    VerbaLinea why = {scripts_server_s_why, EMBED_SIZEOF(scripts_server_s_why), 0ULL};
     const int ran =
         EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = "echoer", .source = CLI_SCRIPTS_COMMAND, .name = name,
                    .value = value, .length = CLI_UNITY_LENGTH(value), .answer = &answer, .err_msg = &why);
@@ -603,7 +603,7 @@ void test_the_plugin_sends_the_response_to_a_request_of_its_server(void)
     {
         TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("result", "null"), scripts_server_s_why);
         received = cellul.eq(&(CatenaFinitaCfg){
-            .src = scripts_server_s_answer, .other = "{\"value\":7}", .cap = sizeof(scripts_server_s_answer)});
+            .src = scripts_server_s_answer, .other = "{\"value\":7}", .cap = EMBED_SIZEOF(scripts_server_s_answer)});
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = received ? 0u : 50u);
         tries += 1u;
     }
@@ -629,11 +629,11 @@ void test_a_file_that_the_editor_opened_before_the_plugins_server_started_reache
     static const char s_opened_text[] = "a line\n";
     const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = scripts_server_s_tree});
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    VerbaLinea why = {why_text, EMBED_SIZEOF(why_text), 0ULL};
     int served = 0;
     (void)EMBED_CALL(servers_root.open, ServersRootCfg, .root = scripts_server_s_tree, .path = path,
-                     .language = "plaintext", .text = s_opened_text, .size = sizeof(s_opened_text) - 1u, .sink = &sink,
-                     .served = &served, .err_msg = &why);
+                     .language = "plaintext", .text = s_opened_text, .size = EMBED_SIZEOF(s_opened_text) - 1u,
+                     .sink = &sink, .served = &served, .err_msg = &why);
     TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("start", "null"), scripts_server_s_why);
     TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("opened", "null"), scripts_server_s_why);
     why.at = 0ULL;
@@ -666,16 +666,16 @@ static const char *const s_fixture_scripts[] = {
     "test_the_files_of_the_tree_that_the_reader_refused_are_refused",
     "test_the_settings_that_the_plugin_writes_read_back_and_none_read_null",
     "test_the_stored_state_comes_back_after_a_stop",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_scripts_server[] = {
     "test_a_request_to_the_plugins_server_gets_a_response_with_its_result",
     "test_the_plugin_sends_the_response_to_a_request_of_its_server", "test_a_stop_ends_the_plugins_server",
-    "test_a_file_that_the_editor_opened_before_the_plugins_server_started_reaches_the_server", NULL};
+    "test_a_file_that_the_editor_opened_before_the_plugins_server_started_reaches_the_server", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

@@ -94,7 +94,7 @@ typedef struct
 static inline int detector_sweep(SimResults *results, const DetectorSweep *sweep, DetectorLagSums *out)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long per_series = (sweep->lags + 1ULL) * sweep->positions;
     const unsigned long long batch_max =
         (DETECTOR_SWEEP_LANES / per_series > 0ULL) ? (DETECTOR_SWEEP_LANES / per_series) : 1ULL;
@@ -126,7 +126,7 @@ static inline int detector_sweep(SimResults *results, const DetectorSweep *sweep
                               !platform_device_crossed_into(sweep->device_index, sweep->host_index, lane * 2ULL * 4ULL),
                               "lag index sent");
         const CycleRecordRunRequest run = {sweep->program->record,
-                                           {sweep->values, sweep->values, NULL},
+                                           {sweep->values, sweep->values, EMBED_NULL},
                                            {records, records, 0ULL},
                                            sweep->device_index,
                                            lane,
@@ -273,7 +273,7 @@ typedef struct
 static inline int detector_detect(const DetectorLagSums *sums, unsigned long long positions, unsigned int longest,
                                   DetectorReading *reading)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = reading, .bytes = sizeof(*reading), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = reading, .bytes = EMBED_SIZEOF(*reading), .val = 0);
     // the positions are a small count
     const long long whole = (long long)positions;
     if (((whole * sums[0].term[3]) == (sums[0].term[1] * sums[0].term[1])) || (positions < (4ULL * longest)))
@@ -402,15 +402,16 @@ static inline int detector_spread(GameInterval *values, unsigned long long count
 {
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)((embed_word)count) * (sizeof(GameInterval)),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        void *const sort_scratch =
+            platform_cell_taken((unsigned long long)((embed_word)count) * (EMBED_SIZEOF(GameInterval)),
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(GameInterval), .scratch = sort_scratch,
-                         .count = (embed_word)count, .order = detector_interval_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = EMBED_SIZEOF(GameInterval),
+                         .scratch = sort_scratch, .count = (embed_word)count, .order = detector_interval_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     found[0] = values[0];

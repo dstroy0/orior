@@ -32,32 +32,32 @@ void tearDown(void)
 static unsigned int pdf_read(const char *text, unsigned long long length, const char *name)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int pages = 0u;
     const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = length, .path = path,
                                    .title = name, .plugin = "tex", .pages_out = &pages, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     s_pdf_bytes = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, EMBED_SIZEOF(s_pdf) - 1u, &s_pdf_bytes));
     s_pdf[s_pdf_bytes] = '\0';
     return pages;
 }
 
-// The place of `needle` in the `size` bytes `bytes`, or NULL. The bytes of a stream can be zero, and no zero ends the
-// search
+// The place of `needle` in the `size` bytes `bytes`, or EMBED_NULL. The bytes of a stream can be zero, and no zero ends
+// the search
 static const char *bytes_found(const char *bytes, unsigned long long size, const char *needle)
 {
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR});
     const char *at = bytes;
     const char *const end = bytes + size;
-    while ((at != NULL) && ((embed_word)(end - at) >= length))
+    while ((at != EMBED_NULL) && ((embed_word)(end - at) >= length))
     {
         if (memor.cmp(&(MemoriaCfg){.src = at, .other = needle, .bytes = length}) == 0)
         {
@@ -66,13 +66,13 @@ static const char *bytes_found(const char *bytes, unsigned long long size, const
         // Explicit cast reads the first byte of the needle as a byte
         at = memor.chr(&(MemoriaCfg){.src = at + 1, .val = (embed_u8)needle[0], .bytes = (embed_word)(end - at) - 1u});
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // whether the PDF holds `needle`
 static int pdf_holds(const char *needle)
 {
-    return bytes_found(s_pdf, s_pdf_bytes, needle) != NULL;
+    return bytes_found(s_pdf, s_pdf_bytes, needle) != EMBED_NULL;
 }
 
 // Whether a stream of the PDF holds `needle` once it inflates. The content of a page is such a stream. A stream of a
@@ -82,9 +82,9 @@ static int page_holds(const char *needle)
     static const char s_open[] = " /Filter /FlateDecode >>\nstream\n";
     static char s_content[1u << 20u];
     const char *at = bytes_found(s_pdf, s_pdf_bytes, s_open);
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
-        const char *const from = at + sizeof(s_open) - 1u;
+        const char *const from = at + EMBED_SIZEOF(s_open) - 1u;
         const unsigned long long left = s_pdf_bytes - (unsigned long long)(from - s_pdf);
         const char *const end = bytes_found(from, left, "\nendstream\n");
         TEST_ASSERT_NOT_NULL(end);
@@ -92,15 +92,15 @@ static int page_holds(const char *needle)
         unsigned long long size = 0ULL;
         unsigned long long used = 0ULL;
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         // the casts read the chars of the PDF and of the content as bytes
         const int inflated =
             EMBED_CALL(cli_archive_size.inflate, CliArchiveSizeCfg, .data = (const unsigned char *)from + 2,
                        .size = (unsigned long long)(end - from) - 6ULL, .out = (unsigned char *)s_content,
-                       .capacity = sizeof(s_content), .out_size = &size, .used = &used, .err_msg = &err_msg);
+                       .capacity = EMBED_SIZEOF(s_content), .out_size = &size, .used = &used, .err_msg = &err_msg);
         (void)mmgr_line_finish(&err_msg);
         TEST_ASSERT_EQUAL_INT_MESSAGE(1, inflated, why);
-        if (bytes_found(s_content, size, needle) != NULL)
+        if (bytes_found(s_content, size, needle) != EMBED_NULL)
         {
             return 1;
         }
@@ -142,7 +142,7 @@ void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void)
     static const char s_paragraph[] = "A paragraph long enough to fill some lines of the page, so that sixty of them "
                                       "pass the foot of the first page and go on to the next.\n\n";
     static char s_text[1u << 15u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, s_head);
     for (unsigned int at = 0u; at < 60u; at += 1u)
     {
@@ -154,7 +154,7 @@ void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void)
     const unsigned int pages = pdf_read(s_text, length, "pages.pdf");
     TEST_ASSERT_TRUE(pages > 1u);
     char count[32];
-    VerbaLinea counted = {count, sizeof(count), 0ULL};
+    VerbaLinea counted = {count, EMBED_SIZEOF(count), 0ULL};
     mmgr_line_put(&counted, "/Count ");
     mmgr_line_decimal(&counted, pages, 1u);
     mmgr_line_ch(&counted, ' ');
@@ -175,20 +175,20 @@ void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void)
     // the suite runs in build/cli_unit, two folders under the tree's top
     static const char s_paper[] = "../../theory/theory/crystallography";
     char source[PATH_MAX_LEN];
-    VerbaLinea named = {source, sizeof(source), 0ULL};
+    VerbaLinea named = {source, EMBED_SIZEOF(source), 0ULL};
     mmgr_line_put(&named, s_paper);
     mmgr_line_put(&named, "/main.tex");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
     static char s_text[1u << 16u];
     unsigned long long got = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(source, s_text, sizeof(s_text) - 1u, &got));
+    TEST_ASSERT_TRUE(platform_file_read(source, s_text, EMBED_SIZEOF(s_text) - 1u, &got));
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/crystallography.pdf");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int pages = 0u;
     const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = got, .path = path,
                                    .title = "crystallography", .folder = s_paper, .plugin = "tex", .pages_out = &pages,
@@ -230,19 +230,19 @@ void test_a_png_goes_out_as_an_image_once_for_each_file(void)
                                  "\\includegraphics[width=100pt]{twiddle_group_in_field.png}\n\n"
                                  "\\includegraphics[width=50pt]{twiddle_group_in_field.png}\n\\end{document}\n";
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/picture.pdf");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int written =
         EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = CLI_UNITY_LENGTH(s_text),
                    .path = path, .title = "picture", .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     s_pdf_bytes = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, EMBED_SIZEOF(s_pdf) - 1u, &s_pdf_bytes));
     s_pdf[s_pdf_bytes] = '\0';
     const char *const image = bytes_found(s_pdf, s_pdf_bytes, "/Subtype /Image /Width ");
     TEST_ASSERT_NOT_NULL(image);
@@ -258,12 +258,12 @@ void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void)
     static const char s_text[] = "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
                                  "\\includegraphics[width=200pt]{round-01}\n\\end{document}\n";
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/photograph.pdf");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int written =
         EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = CLI_UNITY_LENGTH(s_text),
                    .path = path, .title = "photograph", .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
@@ -272,15 +272,15 @@ void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void)
     static char s_photograph[1u << 16u];
     unsigned long long bytes = 0ULL;
     TEST_ASSERT_TRUE(platform_file_read("../../theory/figures/theory/boundary/state-deformation/round-01.jpg",
-                                        s_photograph, sizeof(s_photograph), &bytes));
+                                        s_photograph, EMBED_SIZEOF(s_photograph), &bytes));
     s_pdf_bytes = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, EMBED_SIZEOF(s_pdf) - 1u, &s_pdf_bytes));
     s_pdf[s_pdf_bytes] = '\0';
     static const char s_head[] = "/Filter /DCTDecode /Length 12039 >>\nstream\n";
     const char *const image = bytes_found(s_pdf, s_pdf_bytes, s_head);
     TEST_ASSERT_NOT_NULL(image);
     TEST_ASSERT_EQUAL_UINT64(12039ULL, bytes);
-    TEST_ASSERT_EQUAL_MEMORY(s_photograph, image + sizeof(s_head) - 1u, bytes);
+    TEST_ASSERT_EQUAL_MEMORY(s_photograph, image + EMBED_SIZEOF(s_head) - 1u, bytes);
     TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
 }
 
@@ -293,14 +293,14 @@ void test_a_page_of_a_pdf_goes_out_as_a_form_that_draws(void)
     static const char s_path[] = "sheet.pdf";
     static Color s_pixels[1224u * 1584u];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const int written = EMBED_CALL(
         cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = CLI_UNITY_LENGTH(s_text), .path = s_path,
         .title = "sheet", .folder = "../../theory/theory/Salishan/chapters", .plugin = "tex", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     s_pdf_bytes = 0ULL;
-    TEST_ASSERT_TRUE(platform_file_read(s_path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    TEST_ASSERT_TRUE(platform_file_read(s_path, s_pdf, EMBED_SIZEOF(s_pdf) - 1u, &s_pdf_bytes));
     s_pdf[s_pdf_bytes] = '\0';
     TEST_ASSERT_TRUE(pdf_holds("/Subtype /Form /BBox [ 0.000000000 0.000000000 972.000000000 "));
     TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
@@ -328,7 +328,7 @@ static void paper_written(void *context, const char *folder)
 {
     unsigned int *const papers = (unsigned int *)context;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, "/main.tex");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
@@ -339,21 +339,21 @@ static void paper_written(void *context, const char *folder)
     unsigned long long got = 0ULL;
     TEST_ASSERT_TRUE(platform_file_read(path, text, size + 1ULL, &got));
     char out[PATH_MAX_LEN];
-    VerbaLinea named = {out, sizeof(out), 0ULL};
+    VerbaLinea named = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&named, s_folder);
     mmgr_line_ch(&named, '/');
     const unsigned long long from = named.at;
-    mmgr_line_put(&named, folder + sizeof("../../theory/") - 1u);
+    mmgr_line_put(&named, folder + EMBED_SIZEOF("../../theory/") - 1u);
     mmgr_line_put(&named, ".pdf");
     const unsigned long long to = named.at;
     TEST_ASSERT_TRUE(mmgr_line_finish(&named) != 0ULL);
-    for (const char *at = memor.chr(&(MemoriaCfg){.src = out + from, .val = '/', .bytes = to - from}); at != NULL;
+    for (const char *at = memor.chr(&(MemoriaCfg){.src = out + from, .val = '/', .bytes = to - from}); at != EMBED_NULL;
          at = memor.chr(&(MemoriaCfg){.src = at, .val = '/', .bytes = to - (unsigned long long)(at - out)}))
     {
         out[at - out] = '_';
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int pages = 0u;
     const int written =
         EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = got, .path = out, .folder = folder,

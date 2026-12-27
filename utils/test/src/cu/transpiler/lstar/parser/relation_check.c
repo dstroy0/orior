@@ -127,13 +127,13 @@ static void check_that(int passed, const char *what)
     }
 }
 
-// A question over the cases of the union. Where `candidate` is not NULL, the candidate's own answer answers each case,
-// as the host gives it. Else the second word of the case answers it. The question keeps its rows
+// A question over the cases of the union. Where `candidate` is not EMBED_NULL, the candidate's own answer answers each
+// case, as the host gives it. Else the second word of the case answers it. The question keeps its rows
 static void question_answered(RunQuestion *question, const KhwCandidate *candidate)
 {
     unsigned int (*const word)[RUN_IN_WORDS] = question->word;
     unsigned long long *const answered = question->answered;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = sizeof(*question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = EMBED_SIZEOF(*question), .val = 0);
     question->word = word;
     question->answered = answered;
     question->outcome = RUN_ANSWERED;
@@ -142,7 +142,7 @@ static void question_answered(RunQuestion *question, const KhwCandidate *candida
     {
         question->word[place][0] = khw_union_word()[place][0];
         question->word[place][1] = khw_union_word()[place][1];
-        question->answered[place] = (candidate != NULL)
+        question->answered[place] = (candidate != EMBED_NULL)
                                         ? (unsigned long long)khw_candidate_answer(candidate, khw_union_word()[place])
                                         : (unsigned long long)khw_union_word()[place][1];
     }
@@ -151,7 +151,7 @@ static void question_answered(RunQuestion *question, const KhwCandidate *candida
 // a form of the encoding that the check settles, with no relation read yet
 static void form_cleared(KhwAnswered *form)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
     form->low = 0x000000070007720cULL;
     form->high = 0x000fc80000702270ULL;
 }
@@ -160,7 +160,7 @@ static void form_cleared(KhwAnswered *form)
 // Then the round filled with questions of the union until it is full, and emptied
 static void window_checked(void)
 {
-    check_that(sizeof(RunQuestion) < 1024u, "window: a question keeps no case in its record");
+    check_that(EMBED_SIZEOF(RunQuestion) < 1024u, "window: a question keeps no case in its record");
     khw_round_emptied();
     const unsigned int first = khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), 1u);
     const unsigned int union_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
@@ -230,7 +230,7 @@ static void wide_cases_checked(void)
 static void untied_checked(void)
 {
     static KhwAnswered *s_untied[KHW_FORMS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * EMBED_SIZEOF(s_named[0]), .val = 0);
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         s_named[at].phase = KHW_PHASE_CLASSIFIED;
@@ -250,7 +250,7 @@ static void untied_checked(void)
     check_that(khw_forms_untied(s_named, s_names, s_untied, 1u) == 1u,
                "untied: a form that the list holds goes in once");
     s_names = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * EMBED_SIZEOF(s_named[0]), .val = 0);
 }
 
 // `form` of the working set at the encoding `low` and `high`, classified, with the one run `first` to `last` at
@@ -277,7 +277,7 @@ static void named_form(KhwAnswered *form, unsigned long long low, unsigned long 
 static void parted_checked(void)
 {
     static KhwAnswered *s_parted[KHW_FORMS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * EMBED_SIZEOF(s_named[0]), .val = 0);
     named_form(&s_named[0], 0x0000000604007986ULL, 0x000fe2000c101b24ULL, 15u, 15u, 1u, KHW_TYPE_REGISTER);
     named_form(&s_named[1], 0x0000000604007986ULL, 0x000fe2000c101b24ULL, 32u, 39u, 1u, KHW_TYPE_REGISTER);
     named_form(&s_named[2], 0x0000000604007986ULL, 0x000fe2000c101b24ULL, 15u, 15u, 1u, KHW_TYPE_REGISTER);
@@ -300,7 +300,7 @@ static void parted_checked(void)
     check_that(khw_forms_parted(s_named, s_names, s_parted, 2u) == 2u,
                "parted: a form that the list holds goes in once");
     s_names = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * EMBED_SIZEOF(s_named[0]), .val = 0);
 }
 
 // Lines of the machine file read back as forms (khw_machine_form_answered). One is a stored ladder take with its
@@ -351,7 +351,7 @@ static void kept_checked(void)
     kept.place[2] = 1u;
     kept.type[2] = KHW_TYPE_REGISTER;
     check_that(!khw_form_kept_asked(&kept), "kept: a stored form with whole register fields does not go in");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = EMBED_SIZEOF(s_named[0]), .val = 0);
     // the stored line leaves where the part answers no relation for it, or another relation, or answers at another
     // encoding. It stays where the part answers its relation at its encoding
     KhwAnswered asked = kept;
@@ -449,7 +449,7 @@ static void ladder_registers_checked(void)
                    (field_first[1] == 24u) && (field_first[2] == 32u) && (field_bits[0] == 8u),
                "ladder: the register fields of a ladder form hold its runs and a register of the kernel");
     KhwStaged stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     stage.form = &form;
     stage.count = 1u;
     stage.word[0][0] = 3u;
@@ -495,7 +495,7 @@ static void ladder_registers_checked(void)
 static void runless_checked(void)
 {
     static KhwAnswered *s_runless[KHW_FORMS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * EMBED_SIZEOF(s_named[0]), .val = 0);
     s_named[0].phase = KHW_PHASE_TURNED;
     s_named[1].phase = KHW_PHASE_TURNED;
     s_named[1].runs = 1u;
@@ -514,7 +514,7 @@ static void runless_checked(void)
                    (s_runless[1] == &s_named[0]) && (s_runless[2] == &s_named[4]),
                "runless: a turned form with no run that the turns read goes in after the list, and no other");
     s_names = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * EMBED_SIZEOF(s_named[0]), .val = 0);
 }
 
 // Two questions over the cases of the union, the low word and the high word of the answer. Where `relation` is a wide
@@ -527,7 +527,7 @@ static void wide_answered(RunQuestion *low, RunQuestion *high, unsigned int rela
     {
         unsigned int (*const word)[RUN_IN_WORDS] = question[half]->word;
         unsigned long long *const answered = question[half]->answered;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half], .bytes = sizeof(*question[half]), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half], .bytes = EMBED_SIZEOF(*question[half]), .val = 0);
         question[half]->word = word;
         question[half]->answered = answered;
         question[half]->outcome = RUN_ANSWERED;
@@ -581,14 +581,14 @@ static void wide_checked(void)
     form.frame = (unsigned int)FRAME_RELATION_COUNT;
     form.wide = WIDE_PRODUCT_ADD;
     char named[64];
-    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = khw_relation_named(&form, 1, named, sizeof(named)),
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = khw_relation_named(&form, 1, named, EMBED_SIZEOF(named)),
                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "wide.product_add", .ci = EMBED_FALSE),
                "wide: a wide form has the name wide.<relation>");
     form_cleared(&form);
     form.anchor = (unsigned int)LADDER_ADD;
     form.frame = (unsigned int)FRAME_RELATION_COUNT;
     form.wide = WIDE_RELATION_COUNT;
-    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = khw_relation_named(&form, 1, named, sizeof(named)),
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = khw_relation_named(&form, 1, named, EMBED_SIZEOF(named)),
                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "ladder.add", .ci = EMBED_FALSE),
                "wide: a ladder form keeps the name ladder.<anchor>");
     KhwAnswered read;
@@ -613,7 +613,7 @@ static void wide_frame_answered(RunQuestion *low, RunQuestion *high, unsigned in
     {
         unsigned int (*const word)[RUN_IN_WORDS] = question[half]->word;
         unsigned long long *const answered = question[half]->answered;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half], .bytes = sizeof(*question[half]), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half], .bytes = EMBED_SIZEOF(*question[half]), .val = 0);
         question[half]->word = word;
         question[half]->answered = answered;
         question[half]->outcome = RUN_ANSWERED;
@@ -622,7 +622,7 @@ static void wide_frame_answered(RunQuestion *low, RunQuestion *high, unsigned in
         for (unsigned int place = 0u; place < khw_union_cases(); place += 1u)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half]->word[place],
-                       .bytes = sizeof(question[half]->word[place]), .val = 0);
+                       .bytes = EMBED_SIZEOF(question[half]->word[place]), .val = 0);
             question[half]->word[place][0] = khw_union_word()[place][0];
             question[half]->word[place][1] = khw_union_word()[place][1];
             wide_case_words(question[half]->word[place]);
@@ -708,7 +708,7 @@ static void wide_frame_checked(void)
 static void seeded_checked(void)
 {
     KhwAnswered kernel;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = EMBED_SIZEOF(kernel), .val = 0);
     kernel.runs = 3u;
     kernel.first[0] = 18u;
     kernel.last[0] = 18u;
@@ -797,7 +797,7 @@ static void wide_registers_checked(void)
     KhwAnswered form;
     KhwStaged stage;
     wide_form_turned(&form, WIDE_PRODUCT_ADD);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     const unsigned int turn[WIDE_CASE_WORDS] = {WIDE_TURN_FIRST, WIDE_TURN_SECOND, 0u, 0u};
     unsigned long long host = 0ULL;
     (void)wide_answer(WIDE_PRODUCT_ADD, turn, 0ULL, &host);
@@ -979,13 +979,13 @@ static void wide_frame_fields_checked(void)
     static const unsigned int s_load_last[4] = {23u, 27u, 45u, 72u};
     wide_frame_form_turned(&form, WIDE_LOAD, 0x0000080402067981ULL, 0x000ea2000c1e1b00ULL, s_load_first, s_load_last,
                            4u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     check_that(khw_turning_case(&form, &stage) && (stage.word[0][0] == WIDE_TURN_FIRST) &&
                    (stage.word[0][1] == WIDE_TURN_SECOND) && (stage.count == 1u) && (stage.read_at == 0u) &&
                    (stage.expected == load_expected),
                "wide fields: the turn case of a wide load reads word 2 of the turn words in the low word");
     RunQuestion asked;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = sizeof(asked), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = EMBED_SIZEOF(asked), .val = 0);
     asked.cases_address = address;
     KhwAnswered store_form = form;
     store_form.wide = WIDE_STORE;
@@ -1108,7 +1108,7 @@ static void wide_frame_fields_checked(void)
     KhwAnswered product;
     KhwStaged product_stage;
     wide_form_turned(&product, WIDE_PRODUCT);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &product_stage, .bytes = sizeof(product_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &product_stage, .bytes = EMBED_SIZEOF(product_stage), .val = 0);
     (void)khw_turning_case(&product, &product_stage);
     const unsigned int product_at = khw_staged_pooled(&product_stage, product.low, product.high);
     check_that((s_pool[frame_at].word[0][2] == turn[2]) && (s_pool[frame_at].word[0][3] == turn[3]) &&
@@ -1264,8 +1264,8 @@ static void arranged_checked(void)
     plain_form.anchor = (unsigned int)LADDER_ADD;
     plain_form.frame = (unsigned int)FRAME_RELATION_COUNT;
     plain_form.wide = WIDE_RELATION_COUNT;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &wide_stage, .bytes = sizeof(wide_stage), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &plain_stage, .bytes = sizeof(plain_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &wide_stage, .bytes = EMBED_SIZEOF(wide_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &plain_stage, .bytes = EMBED_SIZEOF(plain_stage), .val = 0);
     (void)khw_turning_case(&wide_form, &wide_stage);
     (void)khw_turning_case(&plain_form, &plain_stage);
     khw_round_emptied();
@@ -1341,7 +1341,7 @@ static void free_checked(void)
     other.high = 0x000fda0007f05670ULL;
     check_that(!khw_form_free_held(&other), "free: a compare that names its registers does not go again");
     check_that(!khw_free_apart(&s_free, &held), "free: the same answers keep the relation");
-    question_answered(&s_free, NULL);
+    question_answered(&s_free, EMBED_NULL);
     check_that(khw_free_apart(&s_free, &held), "free: other answers take the relation");
     s_free.outcome = RUN_NO_CHANNEL;
     check_that(!khw_free_apart(&s_free, &held), "free: a question that did not reach the part shows nothing");
@@ -1379,7 +1379,7 @@ int program_main(int argc, char **argv)
     check_that(khw_relation_of(&s_plain, &form, 0) && (form.anchor == (unsigned int)LADDER_ADD),
                "add: the sum of the words on every case reads as an add");
 
-    question_answered(&s_plain, NULL);
+    question_answered(&s_plain, EMBED_NULL);
     form_cleared(&form);
     check_that(khw_second_word_located(&s_plain), "located: the second word on every case is the second word located");
     const int plain_answered = khw_relation_of(&s_plain, &form, 0);
@@ -1398,7 +1398,7 @@ int program_main(int argc, char **argv)
                    (form.high == 0x000fc80003f02270ULL),
                "predicate: the guarded predicate relation and the encoding that it read replace the copy");
 
-    question_answered(&s_plain, NULL);
+    question_answered(&s_plain, EMBED_NULL);
     form_cleared(&form);
     (void)khw_relation_of(&s_plain, &form, 0);
     form_cleared(&guarded);
@@ -1438,7 +1438,7 @@ int program_main(int argc, char **argv)
         "listed: an AND seed that writes P1 and combines !P5 writes P0 and combines PT by the tied form",
         "listed: a seed of a key that no form has stays as it was"};
     check_that(argc >= 2, "listed: the part's .khw is named on the command line");
-    const unsigned char *machine = NULL;
+    const unsigned char *machine = EMBED_NULL;
     unsigned long long machine_size = 0ULL;
     if ((argc >= 2) && qry_member_file_blob(argv[1], &machine, &machine_size))
     {
@@ -1472,7 +1472,7 @@ int program_main(int argc, char **argv)
                 "8:12-14:-;8:15-15:-;0:16-23:2;1:24-31:0;2:42-44:1;3:64-71:-;8:73-75:-;8:78-80:- frame.load 0 "
                 "LD.E R7, [R2.64], 0x0, R0";
             char ksc_path[1024];
-            khw_path_beside(argv[1], ".ksc", ksc_path, sizeof(ksc_path));
+            khw_path_beside(argv[1], ".ksc", ksc_path, EMBED_SIZEOF(ksc_path));
             khw_part_fields_begun(ksc_path);
             KhwAnswered stored;
             check_that(khw_machine_form_answered(s_load, &stored) && (stored.type[0] == KHW_TYPE_PREDICATE) &&
@@ -1504,7 +1504,7 @@ int program_main(int argc, char **argv)
             static const unsigned long long s_number_high = 0x000fe20000000f00ULL;
             s_names = 0u;
             const unsigned int every = khw_kept_forms_named();
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * sizeof(s_named[0]),
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * EMBED_SIZEOF(s_named[0]),
                        .val = 0);
             s_named[0].low = s_number_low;
             s_named[0].high = s_number_high;
@@ -1512,9 +1512,9 @@ int program_main(int argc, char **argv)
             s_named[0].runs = 1u;
             s_names = 1u;
             check_that((khw_kept_forms_named() == every) &&
-                           (khw_classified_form_at(s_named, s_names, s_number_low, s_number_high) != NULL),
+                           (khw_classified_form_at(s_named, s_names, s_number_low, s_number_high) != EMBED_NULL),
                        "kept: a void form of the working set leaves the kept form at its encoding in the gate's file");
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * sizeof(s_named[0]),
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * EMBED_SIZEOF(s_named[0]),
                        .val = 0);
             s_named[0].low = s_number_low;
             s_named[0].high = s_number_high;
@@ -1523,7 +1523,7 @@ int program_main(int argc, char **argv)
             s_names = 1u;
             check_that(khw_kept_forms_named() == (every - 1u),
                        "kept: a classified form of the working set takes the place of the kept form at its encoding");
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * sizeof(s_named[0]),
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * EMBED_SIZEOF(s_named[0]),
                        .val = 0);
             s_names = 0u;
         }
@@ -1549,7 +1549,7 @@ int program_main(int argc, char **argv)
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR);
         {
             char ksc_path[1024];
-            VerbaLinea buffer_line = mmgr_line_over(ksc_path, sizeof(ksc_path));
+            VerbaLinea buffer_line = mmgr_line_over(ksc_path, EMBED_SIZEOF(ksc_path));
             mmgr_line_put_max(&buffer_line, argv[1], (stem > 4u) ? (stem - 4u) : stem);
             mmgr_line_put(&buffer_line, ".ksc");
             (void)mmgr_line_finish(&buffer_line);
@@ -1592,7 +1592,7 @@ int program_main(int argc, char **argv)
         unsigned long long low = 0x000000070007720cULL;
         unsigned long long high = s_tied_seed[seed];
         unsigned int not_place = KHW_NOT_NONE;
-        check_that((khw_predicates_listed((const unsigned char *)s_tied_machine, sizeof(s_tied_machine) - 1u,
+        check_that((khw_predicates_listed((const unsigned char *)s_tied_machine, EMBED_SIZEOF(s_tied_machine) - 1u,
                                           KHW_TURN_FIRST, &low, &high, &not_place) == 1) &&
                        (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]) && (not_place == 90u),
                    s_tied_what[seed]);
@@ -1625,7 +1625,7 @@ int program_main(int argc, char **argv)
         unsigned long long low = 0x000000070007720cULL;
         unsigned long long high = s_tied_seed[seed];
         unsigned int not_place = KHW_NOT_NONE;
-        check_that((khw_predicates_listed((const unsigned char *)s_joined_machine, sizeof(s_joined_machine) - 1u,
+        check_that((khw_predicates_listed((const unsigned char *)s_joined_machine, EMBED_SIZEOF(s_joined_machine) - 1u,
                                           KHW_TURN_FIRST, &low, &high, &not_place) == 1) &&
                        (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]) && (not_place == 90u),
                    "joined: a predicate run with no place and no tied run past it is not the combined predicate");
@@ -1637,7 +1637,7 @@ int program_main(int argc, char **argv)
         unsigned long long high = 0x000fda0005f05270ULL;
         unsigned int not_place = KHW_NOT_NONE;
         check_that(
-            (khw_predicates_listed((const unsigned char *)s_joined_machine, sizeof(s_joined_machine) - 1u,
+            (khw_predicates_listed((const unsigned char *)s_joined_machine, EMBED_SIZEOF(s_joined_machine) - 1u,
                                    KHW_TURN_FIRST, &low, &high, &not_place) == 1) &&
                 (low == 0x000000070007720cULL) && (high == 0x000fda0003f05270ULL),
             "joined: a predicate run with no place that is not the combined predicate keeps the bits of the seed");

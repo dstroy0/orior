@@ -48,7 +48,7 @@ static unsigned long long act_text_bytes(const char *text)
 // `size` bytes of `text` put after the refusals before it, on a line of its own
 static void act_refused(const char *text, unsigned long long size)
 {
-    VerbaLinea line = {s_act.why, sizeof(s_act.why), s_act.why_length};
+    VerbaLinea line = {s_act.why, EMBED_SIZEOF(s_act.why), s_act.why_length};
     if (s_act.why_length != 0ULL)
     {
         mmgr_line_ch(&line, '\n');
@@ -89,8 +89,8 @@ static void act_words_found(const ActWords *read)
         CliGitPart *const part = &read->parts[each];
         part->path = at;
         at += act_text_bytes(at);
-        memor.cpy(&(MemoriaCfg){.dst = &part->length, .src = at, .bytes = sizeof(part->length)});
-        at += sizeof(part->length);
+        memor.cpy(&(MemoriaCfg){.dst = &part->length, .src = at, .bytes = EMBED_SIZEOF(part->length)});
+        at += EMBED_SIZEOF(part->length);
         part->text = at;
         at += part->length + 1ULL;
     }
@@ -103,7 +103,7 @@ static int act_rolled(ActWords *read)
     for (unsigned int each = 0u; each < s_act.whole; each += 1u)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const int rolled = EMBED_CALL(cli_git_root_err_msg_path.rollback, CliGitRootErrMsgPathCfg, .root = s_act.root,
                                       .path = read->paths[each], .err_msg = &err_msg);
         if (!rolled && mmgr_line_ok(&err_msg) && (err_msg.at != 0ULL))
@@ -144,11 +144,11 @@ static int act_run(ActWords *read)
 static void act_worked(void *context)
 {
     (void)context;
-    const unsigned long long paths_bytes = (unsigned long long)s_act.whole * sizeof(const char *);
-    const unsigned long long parts_bytes = (unsigned long long)s_act.partial * sizeof(CliGitPart);
+    const unsigned long long paths_bytes = (unsigned long long)s_act.whole * EMBED_SIZEOF(const char *);
+    const unsigned long long parts_bytes = (unsigned long long)s_act.partial * EMBED_SIZEOF(CliGitPart);
     char *const cell = g_platform_guard->temporary_buf_alloc(
         parts_bytes + paths_bytes + s_act.bytes + ACT_OUT + ERR_MSG_MAX_LEN, g_git_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         const char *const why = command_line_message("git-run.git-not-enough-memory");
         act_refused(why, act_text_bytes(why) - 1ULL);
@@ -177,7 +177,7 @@ int cli_git_act_begin(const CliGitActCfg *args)
     {
         return 0;
     }
-    const char *const message = (args->message != NULL) ? args->message : "";
+    const char *const message = (args->message != EMBED_NULL) ? args->message : "";
     unsigned long long bytes = act_text_bytes(message);
     for (unsigned int each = 0u; each < args->whole; each += 1u)
     {
@@ -185,13 +185,13 @@ int cli_git_act_begin(const CliGitActCfg *args)
     }
     for (unsigned int each = 0u; each < args->part_count; each += 1u)
     {
-        bytes +=
-            act_text_bytes(args->parts[each].path) + sizeof(args->parts[each].length) + args->parts[each].length + 1ULL;
+        bytes += act_text_bytes(args->parts[each].path) + EMBED_SIZEOF(args->parts[each].length) +
+                 args->parts[each].length + 1ULL;
     }
     (void)g_platform_guard->movable_buf_release(s_act.cell, g_git_owner);
     s_act.cell = g_platform_guard->movable_buf_alloc((embed_word)bytes, g_git_owner);
     s_act.whole = 0u;
-    if (s_act.cell == NULL)
+    if (s_act.cell == EMBED_NULL)
     {
         return 0;
     }
@@ -205,7 +205,7 @@ int cli_git_act_begin(const CliGitActCfg *args)
     {
         const CliGitPart *const part = &args->parts[each];
         act_put(&at, part->path, act_text_bytes(part->path));
-        act_put(&at, &part->length, sizeof(part->length));
+        act_put(&at, &part->length, EMBED_SIZEOF(part->length));
         act_put(&at, part->text, part->length);
         act_put(&at, "", 1ULL);
     }
@@ -216,7 +216,7 @@ int cli_git_act_begin(const CliGitActCfg *args)
     s_act.done = 0;
     s_act.why[0] = '\0';
     s_act.why_length = 0ULL;
-    VerbaLinea root = {s_act.root, sizeof(s_act.root), 0ULL};
+    VerbaLinea root = {s_act.root, EMBED_SIZEOF(s_act.root), 0ULL};
     mmgr_line_put(&root, args->root);
     (void)mmgr_line_finish(&root);
     s_act.work.run = act_worked;
@@ -261,14 +261,14 @@ const char *cli_git_act_why(unsigned long long *length)
 int cli_git_act_message_is(const char *message)
 {
     const unsigned long long bytes = act_text_bytes(message);
-    return (s_act.cell != NULL) && (bytes <= s_act.bytes) &&
+    return (s_act.cell != EMBED_NULL) && (bytes <= s_act.bytes) &&
            (g_platform_guard->movable_buf_compare(
                 &(CarcerMovableCfg){.cell = s_act.cell, .offset = 0ULL, .src = message, .bytes = bytes}) == 0);
 }
 
 int cli_git_act_file(unsigned int at, char *path_out)
 {
-    if ((s_act.cell == NULL) || (at >= s_act.whole))
+    if ((s_act.cell == EMBED_NULL) || (at >= s_act.whole))
     {
         return 0;
     }

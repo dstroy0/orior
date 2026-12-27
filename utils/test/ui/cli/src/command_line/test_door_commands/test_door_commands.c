@@ -40,13 +40,13 @@ static void kept(char *out, unsigned long long capacity, const char *text)
 
 static void notice_given(const NoticesCfg *args)
 {
-    kept(s_notice, sizeof(s_notice), args->text);
+    kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
     s_notice_failed = args->failed;
 }
 
 static void answer_given(const ReachCfg *args)
 {
-    kept(s_answer, sizeof(s_answer), args->text);
+    kept(s_answer, EMBED_SIZEOF(s_answer), args->text);
     s_answer_done = args->done;
 }
 
@@ -69,7 +69,7 @@ static int stop_given(const CliDoorMacroCfg *args)
 
 static int recorded_given(const CliDoorMacroCfg *args)
 {
-    kept(s_step, sizeof(s_step), args->command);
+    kept(s_step, EMBED_SIZEOF(s_step), args->command);
     s_step_words = args->count;
     return 1;
 }
@@ -77,15 +77,15 @@ static int recorded_given(const CliDoorMacroCfg *args)
 static void list_given(const CliDoorMacroCfg *args)
 {
     (void)args;
-    kept(s_text, sizeof(s_text), "no macros");
+    kept(s_text, EMBED_SIZEOF(s_text), "no macros");
     s_text_ok = 1;
 }
 
 static int send_given(const CliDoorMacroCfg *args)
 {
     s_times = args->times;
-    kept(s_sender, sizeof(s_sender), (args->sender != NULL) ? args->sender : "");
-    kept(s_text, sizeof(s_text), "sent");
+    kept(s_sender, EMBED_SIZEOF(s_sender), (args->sender != EMBED_NULL) ? args->sender : "");
+    kept(s_text, EMBED_SIZEOF(s_text), "sent");
     s_text_ok = 1;
     return why_given(args->err_msg);
 }
@@ -93,7 +93,7 @@ static int send_given(const CliDoorMacroCfg *args)
 static void answered_given(const CliDoorMacroCfg *args)
 {
     (void)mmgr_line_finish(args->out);
-    kept(s_text, sizeof(s_text), args->out->out);
+    kept(s_text, EMBED_SIZEOF(s_text), args->out->out);
     s_text_ok = args->ok;
 }
 
@@ -116,14 +116,14 @@ static int records_given(void)
 
 static int join_given(const CliSessionsCfg *args)
 {
-    kept(s_text, sizeof(s_text), args->address);
+    kept(s_text, EMBED_SIZEOF(s_text), args->address);
     s_text_ok = 1;
     return why_given(args->err_msg);
 }
 
 static int session_send_given(const CliSessionsCfg *args)
 {
-    kept(s_text, sizeof(s_text), args->command);
+    kept(s_text, EMBED_SIZEOF(s_text), args->command);
     s_step_words = args->count;
     s_text_ok = 1;
     return why_given(args->err_msg);
@@ -132,14 +132,14 @@ static int session_send_given(const CliSessionsCfg *args)
 static void session_list_given(const CliSessionsCfg *args)
 {
     (void)args;
-    kept(s_text, sizeof(s_text), "no sessions");
+    kept(s_text, EMBED_SIZEOF(s_text), "no sessions");
     s_text_ok = 1;
 }
 
 static void refused_given(const CliSessionsCfg *args)
 {
     (void)mmgr_line_finish(args->err_msg);
-    kept(s_text, sizeof(s_text), args->err_msg->out);
+    kept(s_text, EMBED_SIZEOF(s_text), args->err_msg->out);
     s_text_ok = 0;
 }
 
@@ -153,7 +153,7 @@ static int session_step_given(const CliSessionsCfg *args)
 // the question for the words of a command, which the door gets as a notice
 static int words_asked(const CliViewCommandsCfg *args)
 {
-    kept(s_notice, sizeof(s_notice), args->name);
+    kept(s_notice, EMBED_SIZEOF(s_notice), args->name);
     return 0;
 }
 
@@ -205,12 +205,12 @@ static const struct
 
 // ---- the fixture ----
 
-static const char *const s_none[1] = {NULL};
+static const char *const s_none[1] = {EMBED_NULL};
 
 void setUp(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     cli_door_commands_begin();
@@ -246,7 +246,8 @@ static int door_ran(const char *name, const char *const *words, unsigned int cou
     return answer;
 }
 
-#define WORDS(...) (const char *const[]){__VA_ARGS__}, (sizeof((const char *const[]){__VA_ARGS__}) / sizeof(char *))
+#define WORDS(...)                                                                                                     \
+    (const char *const[]){__VA_ARGS__}, (EMBED_SIZEOF(((const char *const[]){__VA_ARGS__})) / EMBED_SIZEOF(char *))
 
 // ---- the cases ----
 
@@ -399,7 +400,7 @@ void test_the_question_of_the_dialog_is_read_off_the_words(void)
     TEST_ASSERT_NULL(cli_door_commands_ask_taken());
     TEST_ASSERT_EQUAL_INT(1, ran("ask", WORDS("--error", "title", "body", "yes")));
     ask = cli_door_commands_ask_taken();
-    TEST_ASSERT_TRUE((ask != NULL) && ask->error && (ask->count == 1u));
+    TEST_ASSERT_TRUE((ask != EMBED_NULL) && ask->error && (ask->count == 1u));
     TEST_ASSERT_EQUAL_INT(0, ran("ask", WORDS("--error", "title", "body")));
     TEST_ASSERT_NULL(cli_door_commands_ask_taken());
 }
@@ -409,7 +410,7 @@ void test_the_pointer_reads_its_verbs(void)
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("300", "260")));
     const PointerDrive *pointer = cli_door_commands_pointer_taken();
     TEST_ASSERT_NOT_NULL(pointer);
-    TEST_ASSERT_TRUE((pointer->verb == POINTER_DRIVE_MOVE) && (pointer->hand == NULL));
+    TEST_ASSERT_TRUE((pointer->verb == POINTER_DRIVE_MOVE) && (pointer->hand == EMBED_NULL));
     TEST_ASSERT_TRUE((pointer->x[0] == 300) && (pointer->y[0] == 260));
     TEST_ASSERT_NULL(cli_door_commands_pointer_taken());
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("--as", "robot", "click", "right")));

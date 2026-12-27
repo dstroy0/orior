@@ -104,7 +104,7 @@ static float metrics_triangles(Metrics *metrics, const Reddo2dAttachment *source
     return area;
 }
 
-// The attachment `own` of the `slot` `slot` counted, with its outline `outline`, NULL for an attachment with none
+// The attachment `own` of the `slot` `slot` counted, with its outline `outline`, EMBED_NULL for an attachment with none
 static void metrics_attachment(Metrics *metrics, unsigned int slot, const Reddo2dAttachment *own,
                                const Reddo2dBakeOutline *outline)
 {
@@ -117,8 +117,10 @@ static void metrics_attachment(Metrics *metrics, unsigned int slot, const Reddo2
     const unsigned int bones = (source->weighted != 0u) ? ((source->numbers - source->vertices) / 3u) : vertices;
     const unsigned int numbers[4] = {1u, vertices, region ? 4u : bones,
                                      region ? 2u : (mesh ? (source->triangles / 3u) : 0u)};
-    const float area = ((region || mesh) && (outline != NULL)) ? metrics_triangles(metrics, source, outline) : 0.0f;
-    const int picked = (args->slots_read != NULL) && (((args->slots_read[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL);
+    const float area =
+        ((region || mesh) && (outline != EMBED_NULL)) ? metrics_triangles(metrics, source, outline) : 0.0f;
+    const int picked =
+        (args->slots_read != EMBED_NULL) && (((args->slots_read[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL);
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         metrics->counts[REDDO2D_METRICS_VISIBLE + at] += numbers[at];
@@ -131,7 +133,7 @@ static void metrics_attachment(Metrics *metrics, unsigned int slot, const Reddo2
 // the outline of each `slot` that has one, as its place among the outlines, REDDO2D_NONE for none
 static void metrics_outlines_found(const Reddo2dMetricsCfg *args, unsigned int *found)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = found, .val = 0xff, .bytes = REDDO2D_SLOTS * sizeof(unsigned int));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = found, .val = 0xff, .bytes = REDDO2D_SLOTS * EMBED_SIZEOF(unsigned int));
     for (unsigned int at = 0u; at < args->outlines; at += 1u)
     {
         found[args->outlines_read[at].slot % REDDO2D_SLOTS] = at;
@@ -157,9 +159,9 @@ static void metrics_slots_counted(Metrics *metrics)
         }
         const Reddo2dAttachment *const own = &skeleton->attachments[at];
         const Reddo2dBakeOutline *const outline =
-            (found[slot] != REDDO2D_NONE) ? &args->outlines_read[found[slot]] : NULL;
-        if ((own->type == REDDO2D_ATTACHMENT_CLIPPING) && (metrics->clip_end == REDDO2D_NONE) && (outline != NULL) &&
-            (outline->count >= 3u))
+            (found[slot] != REDDO2D_NONE) ? &args->outlines_read[found[slot]] : EMBED_NULL;
+        if ((own->type == REDDO2D_ATTACHMENT_CLIPPING) && (metrics->clip_end == REDDO2D_NONE) &&
+            (outline != EMBED_NULL) && (outline->count >= 3u))
         {
             metrics_clip_begun(metrics, own, outline);
             metrics->counts[REDDO2D_METRICS_CLIPPING_POLYGONS] += metrics->clip.parts;
@@ -244,8 +246,8 @@ static int metrics_keys_counted(Metrics *metrics)
     }
     // the second half of the cell is the scratch of the sort
     const Reddo2dKey **const keys =
-        g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * sizeof(const Reddo2dKey *), args->owner);
-    if (keys == NULL)
+        g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * EMBED_SIZEOF(const Reddo2dKey *), args->owner);
+    if (keys == EMBED_NULL)
     {
         return 0;
     }
@@ -255,7 +257,7 @@ static int metrics_keys_counted(Metrics *metrics)
     }
     if (count > 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(keys[0]), .scratch = keys + count,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = EMBED_SIZEOF(keys[0]), .scratch = keys + count,
                          .count = count, .order = metrics_keys_order);
     }
     unsigned int *const counts = metrics->counts;
@@ -295,11 +297,12 @@ int reddo2d_metrics_counted(const Reddo2dMetricsCfg *args)
     metrics.counts[REDDO2D_METRICS_AREA] = (unsigned int)arith_round_f32(metrics.area);
     metrics.picked[REDDO2D_METRICS_AREA] = (unsigned int)arith_round_f32(metrics.picked_area);
     const int counted = metrics_keys_counted(&metrics);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->counts_out, .src = metrics.counts, .bytes = sizeof(metrics.counts));
-    if (args->picked_out != NULL)
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->counts_out, .src = metrics.counts,
+               .bytes = EMBED_SIZEOF(metrics.counts));
+    if (args->picked_out != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->picked_out, .src = metrics.picked,
-                   .bytes = sizeof(metrics.picked));
+                   .bytes = EMBED_SIZEOF(metrics.picked));
     }
     return counted;
 }

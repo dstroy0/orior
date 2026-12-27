@@ -12,7 +12,7 @@ static char s_ksc_path[1024];
 
 void khw_part_fields_begun(const char *ksc_path)
 {
-    VerbaLinea buffer_line = mmgr_line_over(s_ksc_path, sizeof(s_ksc_path));
+    VerbaLinea buffer_line = mmgr_line_over(s_ksc_path, EMBED_SIZEOF(s_ksc_path));
     mmgr_line_put(&buffer_line, ksc_path);
     (void)mmgr_line_finish(&buffer_line);
 }
@@ -28,7 +28,7 @@ unsigned int khw_fixed_register(const char *name)
     static KscRow s_row;
     char query_text[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(query_text, sizeof(query_text));
+        VerbaLinea buffer_line = mmgr_line_over(query_text, EMBED_SIZEOF(query_text));
         mmgr_line_put(&buffer_line, "fixed ");
         mmgr_line_put(&buffer_line, name);
         (void)mmgr_line_finish(&buffer_line);
@@ -64,7 +64,7 @@ int khw_field_read(const char *name, unsigned int *first, unsigned int *bits)
         char read[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, sizeof(read), &from, &width) &&
+        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, EMBED_SIZEOF(read), &from, &width) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                         .ci = EMBED_FALSE)))
         {
@@ -91,8 +91,8 @@ int khw_field_covering(unsigned int first, unsigned int last, char *name, embed_
         char read[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, sizeof(read), &from, &width) && (width != 0u) &&
-            (from <= first) && (last < (from + width)) && (!found || (width < narrowest)))
+        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, EMBED_SIZEOF(read), &from, &width) &&
+            (width != 0u) && (from <= first) && (last < (from + width)) && (!found || (width < narrowest)))
         {
             {
                 VerbaLinea buffer_line = mmgr_line_over(name, room);
@@ -121,7 +121,8 @@ unsigned int khw_fields_listed(unsigned int *first, unsigned int *bits, unsigned
         char read[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, sizeof(read), &from, &width) && (width != 0u))
+        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, EMBED_SIZEOF(read), &from, &width) &&
+            (width != 0u))
         {
             first[count] = from;
             bits[count] = width;

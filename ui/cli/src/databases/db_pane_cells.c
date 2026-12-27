@@ -42,23 +42,23 @@ unsigned long long db_pane_member_length(const DbPaneTreeCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
-    return (text != NULL) ? length : 0ULL;
+    return (text != EMBED_NULL) ? length : 0ULL;
 }
 
 // a movable cell of `bytes` bytes, taken with the first `at` bytes of `cell` copied in through a cell of this call. The
-// new cell, or NULL where the cells cannot meet it, with the old left as it is
+// new cell, or EMBED_NULL where the cells cannot meet it, with the old left as it is
 const CarcerMovableEntry *db_pane_cell_grown(const DbPaneTreeCtx *args)
 {
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->bytes, g_db_pane_owner);
-    if ((grown == NULL) || (args->at == 0u))
+    if ((grown == EMBED_NULL) || (args->at == 0u))
     {
         return grown;
     }
     unsigned char *const copied = g_platform_guard->temporary_buf_alloc(args->at, g_db_pane_owner);
-    if (copied == NULL)
+    if (copied == EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(grown, g_db_pane_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = (const CarcerMovableEntry *)args->name, .offset = 0ULL, .dst = copied, .bytes = args->at});

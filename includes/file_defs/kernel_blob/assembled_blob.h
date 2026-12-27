@@ -31,9 +31,9 @@
 
 #define ASSEMBLED_BLOB_COUNT_BYTES 4u
 
-EMBED_STATIC_ASSERT(ASSEMBLED_BLOB_HEAD_BYTES == (sizeof(unsigned long long) + sizeof(unsigned int)),
+EMBED_STATIC_ASSERT(ASSEMBLED_BLOB_HEAD_BYTES == (EMBED_SIZEOF(unsigned long long) + EMBED_SIZEOF(unsigned int)),
                     "the code blob must open with the eight bytes of the call and the four of the count");
-EMBED_STATIC_ASSERT(ASSEMBLED_BLOB_COUNT_BYTES == sizeof(unsigned int),
+EMBED_STATIC_ASSERT(ASSEMBLED_BLOB_COUNT_BYTES == EMBED_SIZEOF(unsigned int),
                     "the count of a text's instructions must be the four bytes of an unsigned int");
 
 #endif

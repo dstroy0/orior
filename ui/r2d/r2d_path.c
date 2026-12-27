@@ -12,8 +12,8 @@ static embed_word path_foldered(const char *path, embed_word length)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const embed_word starts[2] = {(slash != NULL) ? ((embed_word)(slash - path) + 1u) : 0u,
-                                  (back != NULL) ? ((embed_word)(back - path) + 1u) : 0u};
+    const embed_word starts[2] = {(slash != EMBED_NULL) ? ((embed_word)(slash - path) + 1u) : 0u,
+                                  (back != EMBED_NULL) ? ((embed_word)(back - path) + 1u) : 0u};
     return (starts[0] > starts[1]) ? starts[0] : starts[1];
 }
 
@@ -36,7 +36,7 @@ int r2d_path_stemmed(const R2dPathCfg *args)
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = bytes, .byte = '.');
     VerbaLinea line = mmgr_line_over(args->name_out, REDDO2D_CHAIN_BYTES);
     // a dot at the start of a name begins no end
-    (void)mmgr_line_put_n(&line, name, ((dot != NULL) && (dot != name)) ? (embed_word)(dot - name) : bytes);
+    (void)mmgr_line_put_n(&line, name, ((dot != EMBED_NULL) && (dot != name)) ? (embed_word)(dot - name) : bytes);
     return mmgr_line_finish(&line) != 0u;
 }
 
@@ -101,7 +101,7 @@ int r2d_path_whole(const R2dPathCfg *args)
 void r2d_path_slashed(char *path)
 {
     const char *at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .byte = '\\');
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
         // the slash is inside the path, and so its place and the rest of the room are positive
         const embed_word place = (embed_word)(at - path);

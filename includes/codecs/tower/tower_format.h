@@ -94,8 +94,8 @@ extern "C"
         {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
         {TOWER_BAND_LOW, 1, 4u, {-2, -1, 0, 1, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 16u, 5u}};
 
-    // The lift on the host by `rules`, `rule_count` steps, over at max `floors_max` floors, the finest first. NULL
-    // rules lift by the 5/3 of tower_lift. A noisy lattice can code shorter on fewer floors. `scratch` holds
+    // The lift on the host by `rules`, `rule_count` steps, over at max `floors_max` floors, the finest first.
+    // EMBED_NULL rules lift by the 5/3 of tower_lift. A noisy lattice can code shorter on fewer floors. `scratch` holds
     // tower_host_scratch_ints(extent) ints. The count of floors that the lift ran goes to `*floors`. 0, or TOWER_ERROR
     // where a coefficient passes ENGINE_COEFFICIENT_LIMIT, and the lift then stops with the values part done
     long tower_host_lift_by(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,

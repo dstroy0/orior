@@ -73,8 +73,8 @@ void cli_py_parent(const CliPythonPathsOutCtx *args)
     const unsigned long long last_end =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
-    const char *const last = (last_end != 0ULL) ? (args->path + last_end - 1ULL) : NULL;
-    if (last == NULL)
+    const char *const last = (last_end != 0ULL) ? (args->path + last_end - 1ULL) : EMBED_NULL;
+    if (last == EMBED_NULL)
     {
         return;
     }
@@ -133,7 +133,7 @@ EMBED_INLINE Values cli_pairs(const PythonPathsEvalCtx *args)
                                                 .py = args->py, .at = args->py->value[args->one.first + left]);
             const char *const part = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                 .py = args->py, .at = args->py->value[args->other.first + right]);
-            VerbaLinea line = {created_text, sizeof(created_text), 0ULL};
+            VerbaLinea line = {created_text, EMBED_SIZEOF(created_text), 0ULL};
             if (args->join)
             {
                 EMBED_CALL(cli_join, PythonPathsEvalCtx, .py = args->py, .base = base, .part = part, .out = &line);
@@ -170,7 +170,7 @@ EMBED_INLINE Values cli_parents(const PythonPathsEvalCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = at_text, .src = value, .bytes = value_length + 1u});
         for (long long step = 0LL; step < args->steps; step += 1LL)
         {
-            VerbaLinea up = {up_text, sizeof(up_text), 0ULL};
+            VerbaLinea up = {up_text, EMBED_SIZEOF(up_text), 0ULL};
             EMBED_CALL(cli_python_paths_out_internal.py_parent, CliPythonPathsOutCtx, .py = args->py, .path = at_text,
                        .out = &up);
             const unsigned long long length = up.at;
@@ -237,7 +237,7 @@ EMBED_INLINE Values cli_joined_all(const PythonPathsEvalCtx *args)
 EMBED_INLINE Values cli_call(const PythonPathsEvalCtx *args)
 {
     char dotted[NAME_MAX_LEN];
-    VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
+    VerbaLinea line = {dotted, EMBED_SIZEOF(dotted), 0ULL};
     const int named = EMBED_CALL(cli_python_paths_expr_internal.py_dot, CliPythonPathsExprCtx, .py = args->py,
                                  .expr = args->call->left, .out = &line);
     mmgr_line_finish(&line);
@@ -333,22 +333,22 @@ EMBED_INLINE Values cli_index(const PythonPathsEvalCtx *args)
     {
         const char *const text = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py,
                                             .at = args->py->value[values.first + one]);
-        const char *last = NULL;
+        const char *last = EMBED_NULL;
         for (const char *found = (length != 0ULL)
                                      ? cellul.find(&(CatenaFinitaCfg){
                                            .src = text, .cap = POOL_BYTES, .other = parting, .other_cap = POOL_BYTES})
-                                     : NULL;
-             found != NULL; found = cellul.find(&(CatenaFinitaCfg){
-                                .src = found + 1, .cap = POOL_BYTES, .other = parting, .other_cap = POOL_BYTES}))
+                                     : EMBED_NULL;
+             found != EMBED_NULL; found = cellul.find(&(CatenaFinitaCfg){
+                                      .src = found + 1, .cap = POOL_BYTES, .other = parting, .other_cap = POOL_BYTES}))
         {
             last = found;
         }
         // the last `parting` found lies in the text, at or past its start
         EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx, .py = args->py,
-                   .text_u32 = (last != NULL) ? EMBED_CALL(cli_python_paths_text_internal.py_text_append,
-                                                           CliPythonPathsTextCtx, .py = args->py, .text = text,
-                                                           .length = (unsigned long long)(last - text))
-                                              : args->py->value[values.first + one]);
+                   .text_u32 = (last != EMBED_NULL) ? EMBED_CALL(cli_python_paths_text_internal.py_text_append,
+                                                                 CliPythonPathsTextCtx, .py = args->py, .text = text,
+                                                                 .length = (unsigned long long)(last - text))
+                                                    : args->py->value[values.first + one]);
     }
     return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                       .first = mark);
@@ -492,8 +492,8 @@ Values cli_py_folders_in(const CliPythonPathsCtx *args)
 {
     char path_text[PATH_MAX_LEN];
     // the names of the folder's folders, a cell of this call
-    CliPyFolders *const folders = g_platform_guard->temporary_buf_alloc(sizeof(*folders), g_python_owner);
-    if (folders == NULL)
+    CliPyFolders *const folders = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*folders), g_python_owner);
+    if (folders == EMBED_NULL)
     {
         return cli_none(args->py);
     }
@@ -508,10 +508,10 @@ Values cli_py_folders_in(const CliPythonPathsCtx *args)
     }
     // the paths sort as their folder's names do, the folder before them the same, by one sort of the whole list
     EMBED_CALL(sort_records, SortRecordsCfg, .base = folders->name, .count = folders->count,
-               .size = sizeof(folders->name[0]), .order = cli_folder_order);
+               .size = EMBED_SIZEOF(folders->name[0]), .order = cli_folder_order);
     for (unsigned int at = 0u; at < folders->count; at += 1u)
     {
-        VerbaLinea line = {path_text, sizeof(path_text), 0ULL};
+        VerbaLinea line = {path_text, EMBED_SIZEOF(path_text), 0ULL};
         EMBED_CALL(cli_join, PythonPathsEvalCtx, .py = args->py, .base = args->folder, .part = folders->name[at],
                    .out = &line);
         EMBED_CALL(cli_line_append, PythonPathsEvalCtx, .py = args->py, .line = &line);
@@ -540,7 +540,7 @@ Values cli_py_upward(const CliPythonPathsOutCtx *args)
                                       .length = cellul.len(&(CatenaFinitaCfg){.src = at_text, .cap = POOL_BYTES})));
     for (;;)
     {
-        VerbaLinea up = {up_text, sizeof(up_text), 0ULL};
+        VerbaLinea up = {up_text, EMBED_SIZEOF(up_text), 0ULL};
         EMBED_CALL(cli_python_paths_out_internal.py_parent, CliPythonPathsOutCtx, .py = args->py, .path = at_text,
                    .out = &up);
         const unsigned long long length = up.at;

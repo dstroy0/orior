@@ -28,7 +28,7 @@ static unsigned long long attributes_written(const Places *places, const unsigne
     unsigned long long value_size = 0ULL;
     const unsigned char *const found =
         container_attribute_of(places, bytes, size, places->attribute_exits, &value_size);
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         // A section with no exit attribute belongs to something that the target calls and returns from, not to
         // something that it enters. An entry ends where the container says it ends, and the other ends on its own. To
@@ -89,7 +89,7 @@ static void registers_set(const Places *places, unsigned char *bytes, unsigned l
     unsigned long long value_size = 0ULL;
     const unsigned char *const found =
         container_attribute_of(places, bytes, size, places->attribute_registers, &value_size);
-    if ((found != NULL) && (value_size == 8ULL) &&
+    if ((found != EMBED_NULL) && (value_size == 8ULL) &&
         (container_value_read(&found[places->attribute_header], 4u) == (unsigned long long)symbol))
     {
         value_put(&bytes[(unsigned long long)(found - bytes) + places->attribute_header + 4ULL], 4u, registers);
@@ -159,11 +159,11 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
     char named[256];
     unsigned int all_info = sections;
     unsigned int symbols = sections;
-    if (layout_text(args->layout, "section.program_info", NULL, named, sizeof(named)))
+    if (layout_text(args->layout, "section.program_info", EMBED_NULL, named, EMBED_SIZEOF(named)))
     {
         all_info = container_section_named(&places, pattern, section_list, sections, strings, named);
     }
-    if (layout_text(args->layout, "section.symbols", NULL, named, sizeof(named)))
+    if (layout_text(args->layout, "section.symbols", EMBED_NULL, named, EMBED_SIZEOF(named)))
     {
         symbols = container_section_named(&places, pattern, section_list, sections, strings, named);
     }
@@ -180,9 +180,10 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
     }
     // The place of each part, and the room of its rewritten attributes. That is their old room and four bytes more for
     // each exit. The places and the block are cells of the temporary tier, and they end with this call
-    PartPlace *const place = (PartPlace *)platform_cell_cleared(
-        (embed_word)args->part_count + 1u, sizeof(PartPlace), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (place == NULL)
+    PartPlace *const place =
+        (PartPlace *)platform_cell_cleared((embed_word)args->part_count + 1u, EMBED_SIZEOF(PartPlace),
+                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (place == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -203,11 +204,11 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
         const ContainerPart *const one = &args->parts[part];
         place[part].code_index = sections;
         place[part].part_info = sections;
-        if (layout_text(args->layout, "section.code", one->part, named, sizeof(named)))
+        if (layout_text(args->layout, "section.code", one->part, named, EMBED_SIZEOF(named)))
         {
             place[part].code_index = container_section_named(&places, pattern, section_list, sections, strings, named);
         }
-        if (layout_text(args->layout, "section.part_info", one->part, named, sizeof(named)))
+        if (layout_text(args->layout, "section.part_info", one->part, named, EMBED_SIZEOF(named)))
         {
             place[part].part_info = container_section_named(&places, pattern, section_list, sections, strings, named);
         }
@@ -255,8 +256,8 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
     unsigned char *const block =
         found ? (unsigned char *)platform_cell_taken((embed_word)(section_list[all_info].size + attribute_room + 1ULL),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-              : NULL;
-    if (block == NULL)
+              : EMBED_NULL;
+    if (block == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();

@@ -9,8 +9,8 @@
 // test_patterns.c: a pattern hides what it names and what is in it, a pattern that includes hides every other file, a
 // set names its files and removes some, git picks the files the patterns leave, and the pathspecs name what the
 // patterns name, ignoring case on Windows
-#include "ui/cli/src/text/patterns.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/text/patterns.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the pathspec magic of the platform: Windows' file names ignore case
@@ -168,7 +168,7 @@ void test_a_set_names_its_files_and_removes_some(void)
 
 void test_a_set_of_none_is_empty(void)
 {
-    EMBED_CALL(cli_patterns_lines.read_set, CliPatternsLinesCfg, .lines = NULL, .count = 0u,
+    EMBED_CALL(cli_patterns_lines.read_set, CliPatternsLinesCfg, .lines = EMBED_NULL, .count = 0u,
                .patterns_out = &s_patterns);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_patterns.empty, CliPatternsCfg, .patterns = &s_patterns));
 }
@@ -178,7 +178,7 @@ void test_a_set_text_is_read_line_by_line(void)
     // the lines split at each newline, an empty line and a note among them, the last line with no newline after it
     // names a folder the set includes
     static const char s_text[] = "src/**\n!src/gen/**\n\n# a note\nvendor/";
-    EMBED_CALL(cli_patterns_text.read_set_text, CliPatternsTextCfg, .text = s_text, .size = sizeof(s_text) - 1u,
+    EMBED_CALL(cli_patterns_text.read_set_text, CliPatternsTextCfg, .text = s_text, .size = EMBED_SIZEOF(s_text) - 1u,
                .patterns_out = &s_patterns);
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = &s_patterns, .path = "src/a.rs", .dir = 0));
@@ -196,7 +196,7 @@ void test_no_patterns_name_the_complete_tree(void)
 {
     s_words.count = 0u;
     s_words.used = 0u;
-    EMBED_CALL(cli_patterns.pathspecs, CliPatternsCfg, .patterns = patterns_read(NULL, 0u), .words = &s_words);
+    EMBED_CALL(cli_patterns.pathspecs, CliPatternsCfg, .patterns = patterns_read(EMBED_NULL, 0u), .words = &s_words);
     TEST_ASSERT_EQUAL_UINT(1u, s_words.count);
     TEST_ASSERT_EQUAL_STRING(".", s_words.word_text[0]);
 }

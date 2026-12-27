@@ -60,18 +60,19 @@ static void marks_put(const StallRound *round, const IdentityCode *codes, unsign
                       const IdentityName *numbers, char *marks)
 {
     PlatformArray questions;
-    platform_array_begun(&questions, sizeof(RunQuestion), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&questions, EMBED_SIZEOF(RunQuestion), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     for (unsigned long long first = 0ULL; first < total; first += STALL_CARRIED_MAX)
     {
         const unsigned long long count =
             ((total - first) < STALL_CARRIED_MAX) ? (total - first) : (unsigned long long)STALL_CARRIED_MAX;
-        cuts_queried(&codes[first], count, NULL, NULL, round->question, round->queries, 255u, &questions);
+        cuts_queried(&codes[first], count, EMBED_NULL, EMBED_NULL, round->question, round->queries, 255u, &questions);
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
             const RunQuestion *const asked = (const RunQuestion *)platform_array_at(&questions, at);
-            char mark = ((asked == NULL) || (asked->outcome != RUN_ANSWERED)) ? '!' : '=';
+            char mark = ((asked == EMBED_NULL) || (asked->outcome != RUN_ANSWERED)) ? '!' : '=';
             const HostCases *const cases = host_cases_of(round->host, numbers[first + at].text);
-            for (unsigned int place = 0u; (mark == '=') && (cases != NULL) && (place < round->question->cases);
+            for (unsigned int place = 0u; (mark == '=') && (cases != EMBED_NULL) && (place < round->question->cases);
                  place += 1u)
             {
                 const char *const host = host_case(cases, round->places[place]);
@@ -86,7 +87,7 @@ static void marks_put(const StallRound *round, const IdentityCode *codes, unsign
 StallPair stall_pair_key(const char *writer, const char *reader)
 {
     StallPair key;
-    VerbaLinea key_line = mmgr_line_over(key.text, sizeof(key.text));
+    VerbaLinea key_line = mmgr_line_over(key.text, EMBED_SIZEOF(key.text));
     mmgr_line_put(&key_line, writer);
     mmgr_line_ch(&key_line, '\t');
     mmgr_line_put(&key_line, reader);
@@ -102,10 +103,10 @@ static void stall_pair_split(const StallPair *key, VerbaLinea *writer, VerbaLine
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
     // the tab lies within the key
     const embed_word at =
-        (tab != NULL) ? (embed_word)(tab - text)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        (tab != EMBED_NULL) ? (embed_word)(tab - text)
+                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     (void)mmgr_line_put_n(writer, text, at);
-    mmgr_line_put(reader, (tab != NULL) ? (tab + 1) : "");
+    mmgr_line_put(reader, (tab != EMBED_NULL) ? (tab + 1) : "");
 }
 
 // 1 where the piece begins with the terminated `head`
@@ -137,7 +138,7 @@ static void stall_chains_read(const char *engine, const HostAnswers *host, Stall
         IdentityCode code;
         identity_code_begun(&code, PLATFORM_TIER_TEMPORARY);
         PlatformArray chain_links;
-        platform_array_begun(&chain_links, sizeof(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_array_begun(&chain_links, EMBED_SIZEOF(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (!chain_code_read(engine, number.text, &code, &chain_links))
         {
             platform_array_ended(&code);
@@ -182,9 +183,10 @@ static unsigned int stall_probes_found(const PlatformArray *codes, const Platfor
         for (unsigned long long index = 0ULL; (index + 1ULL) < chain_links->count; index += 1ULL)
         {
             const Link *const writer_link = &link[index];
-            const unsigned long long place = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                        .src = writer_link->position.text, .end = NULL, .base = 16) /
-                                             16ULL;
+            const unsigned long long place =
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = writer_link->position.text, .end = EMBED_NULL,
+                           .base = 16) /
+                16ULL;
             if (stall_bits(code, place, barrier) != none)
             {
                 continue;
@@ -272,7 +274,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
                    1);
     const TablePattern *const first_word = table_once(&s_first_word, "^\\s*(\\S+)", 0);
     char chain_path[PLATFORM_PATH_BYTES];
-    VerbaLinea chain_line = mmgr_line_over(chain_path, sizeof(chain_path));
+    VerbaLinea chain_line = mmgr_line_over(chain_path, EMBED_SIZEOF(chain_path));
     mmgr_line_put(&chain_line, engine);
     mmgr_line_ch(&chain_line, '/');
     mmgr_line_put(&chain_line, probe->number.text);
@@ -280,7 +282,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     (void)mmgr_line_finish(&chain_line);
     embed_word chain_size = 0u;
     char *const chain_bytes = run_file_read(chain_path, &chain_size);
-    const CarrierPiece chain_text = {(chain_bytes != NULL) ? chain_bytes : "", chain_size};
+    const CarrierPiece chain_text = {(chain_bytes != EMBED_NULL) ? chain_bytes : "", chain_size};
     // the chain's lines, one cell taken at their count
     unsigned long long line_count = 0ULL;
     embed_word cut = 0u;
@@ -290,9 +292,9 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
         line_count += 1ULL;
     }
     CarrierPiece *const lines =
-        (CarrierPiece *)platform_cell_taken(((line_count != 0ULL) ? line_count : 1ULL) * sizeof(CarrierPiece),
+        (CarrierPiece *)platform_cell_taken(((line_count != 0ULL) ? line_count : 1ULL) * EMBED_SIZEOF(CarrierPiece),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (lines == NULL)
+    if (lines == EMBED_NULL)
     {
         platform_cell_released(chain_bytes, platform_place_g_program_owner);
         return;
@@ -328,7 +330,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     }
     const CarrierPiece writer_piece = lines[line_at];
     IdentityName group[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = group, .bytes = sizeof(group), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = group, .bytes = EMBED_SIZEOF(group), .val = 0);
     for (unsigned int at = 1u; at <= 5u; at += 1u)
     {
         embed_word length = 0u;
@@ -339,7 +341,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     const IdentityName entry = ruleset_register_name(sass, "file", base);
     const IdentityName offset = ruleset_register_name(sass, "file", base + 2u);
     IdentityName low;
-    VerbaLinea low_line = mmgr_line_over(low.text, sizeof(low.text));
+    VerbaLinea low_line = mmgr_line_over(low.text, EMBED_SIZEOF(low.text));
     mmgr_line_put(&low_line, "c[0x0][");
     mmgr_line_put(&low_line, group[4].text);
     mmgr_line_put(&low_line, "+");
@@ -347,17 +349,17 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     mmgr_line_put(&low_line, "]");
     (void)mmgr_line_finish(&low_line);
     IdentityName high;
-    VerbaLinea high_line = mmgr_line_over(high.text, sizeof(high.text));
+    VerbaLinea high_line = mmgr_line_over(high.text, EMBED_SIZEOF(high.text));
     mmgr_line_put(&high_line, "c[0x0][");
     mmgr_line_put(&high_line, group[4].text);
     mmgr_line_put(&high_line, "+");
     mmgr_line_decimal(
         &high_line,
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = group[5].text, .end = NULL, .base = 10) + 4ULL, 1u);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = group[5].text, .end = EMBED_NULL, .base = 10) + 4ULL, 1u);
     mmgr_line_put(&high_line, "]");
     (void)mmgr_line_finish(&high_line);
     IdentityName entry_high;
-    VerbaLinea entry_high_line = mmgr_line_over(entry_high.text, sizeof(entry_high.text));
+    VerbaLinea entry_high_line = mmgr_line_over(entry_high.text, EMBED_SIZEOF(entry_high.text));
     mmgr_line_put(&entry_high_line, entry.text);
     mmgr_line_put(&entry_high_line, ".hi");
     (void)mmgr_line_finish(&entry_high_line);
@@ -390,7 +392,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     int all_ways = 1;
     for (unsigned int word = 0u; all_ways && (word < 4u); word += 1u)
     {
-        all_ways = ruleset_form_put(sass, s_words[word].form, s_words[word].given, 3u, NULL, s_words[word].onto);
+        all_ways = ruleset_form_put(sass, s_words[word].form, s_words[word].given, 3u, EMBED_NULL, s_words[word].onto);
     }
     for (unsigned int way_at = 0u; all_ways && (way_at < 2u); way_at += 1u)
     {
@@ -412,22 +414,24 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
         }
         const char *const before_bytes = platform_text_bytes(&before);
         const char *const whole_bytes = platform_text_bytes(&whole);
-        const char *const texts[2] = {(before_bytes != NULL) ? before_bytes : "",
-                                      (whole_bytes != NULL) ? whole_bytes : ""};
+        const char *const texts[2] = {(before_bytes != EMBED_NULL) ? before_bytes : "",
+                                      (whole_bytes != EMBED_NULL) ? whole_bytes : ""};
         PlatformArray ways_code;
-        platform_array_begun(&ways_code, sizeof(IdentityCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_array_begun(&ways_code, EMBED_SIZEOF(IdentityCode), platform_place_g_program_owner,
+                             PLATFORM_TIER_TEMPORARY);
         vendor_assembled(machine_path, texts, 2ULL, &ways_code);
         platform_text_ended(&whole);
         platform_text_ended(&before);
         const IdentityCode *const written_code = (const IdentityCode *)platform_array_at(&ways_code, 0ULL);
         IdentityCode *const code = (IdentityCode *)platform_array_at(&ways_code, 1ULL);
         // a code's instructions are far below 2^32
-        const unsigned int written_count = (written_code != NULL) ? (unsigned int)(written_code->count / 16ULL) : 0u;
-        const unsigned int count = (code != NULL) ? (unsigned int)(code->count / 16ULL) : 0u;
+        const unsigned int written_count =
+            (written_code != EMBED_NULL) ? (unsigned int)(written_code->count / 16ULL) : 0u;
+        const unsigned int count = (code != EMBED_NULL) ? (unsigned int)(code->count / 16ULL) : 0u;
         // the way's last line, and the operation its first word names
         const unsigned long long way_size = platform_text_size(&ways[way_at]);
         const char *const way_bytes = platform_text_bytes(&ways[way_at]);
-        const CarrierPiece way_text = {(way_bytes != NULL) ? way_bytes : "", (embed_word)way_size};
+        const CarrierPiece way_text = {(way_bytes != EMBED_NULL) ? way_bytes : "", (embed_word)way_size};
         CarrierPiece last_line = {way_text.text, 0u};
         int any_line = 0;
         embed_word way_cut = 0u;
@@ -478,14 +482,14 @@ static unsigned long long stall_marks_written(const StallQuery *queries, unsigne
 {
     // the queries' places ordered by pair, a run of one pair in the order put
     unsigned long long *const order = (unsigned long long *)platform_cell_taken(
-        ((query_count != 0ULL) ? query_count : 1ULL) * sizeof(unsigned long long), platform_place_g_program_owner,
+        ((query_count != 0ULL) ? query_count : 1ULL) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
         PLATFORM_TIER_TEMPORARY);
     IdentityName *const over =
-        (IdentityName *)platform_cell_taken(((query_count != 0ULL) ? query_count : 1ULL) * sizeof(IdentityName),
+        (IdentityName *)platform_cell_taken(((query_count != 0ULL) ? query_count : 1ULL) * EMBED_SIZEOF(IdentityName),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char *const pair_marks =
         (char *)platform_cell_taken(longest + 2ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((order == NULL) || (over == NULL) || (pair_marks == NULL))
+    if ((order == EMBED_NULL) || (over == EMBED_NULL) || (pair_marks == EMBED_NULL))
     {
         platform_cell_released(pair_marks, platform_place_g_program_owner);
         platform_cell_released(over, platform_place_g_program_owner);
@@ -531,8 +535,8 @@ static unsigned long long stall_marks_written(const StallQuery *queries, unsigne
         }
         IdentityName writer;
         IdentityName reader;
-        VerbaLinea writer_line = mmgr_line_over(writer.text, sizeof(writer.text));
-        VerbaLinea reader_line = mmgr_line_over(reader.text, sizeof(reader.text));
+        VerbaLinea writer_line = mmgr_line_over(writer.text, EMBED_SIZEOF(writer.text));
+        VerbaLinea reader_line = mmgr_line_over(reader.text, EMBED_SIZEOF(reader.text));
         stall_pair_split(pair, &writer_line, &reader_line);
         (void)mmgr_line_finish(&writer_line);
         (void)mmgr_line_finish(&reader_line);
@@ -571,7 +575,7 @@ static unsigned long long stall_marks_written(const StallQuery *queries, unsigne
         if (soonest <= longest)
         {
             StallRow row;
-            VerbaLinea row_line = mmgr_line_over(row.text, sizeof(row.text));
+            VerbaLinea row_line = mmgr_line_over(row.text, EMBED_SIZEOF(row.text));
             mmgr_line_put(&row_line, "run answers ");
             mmgr_line_hex(&row_line, soonest, 8u);
             mmgr_line_put(&row_line, " stall ");
@@ -617,7 +621,7 @@ static void stall_rows_answered(const char *ksc, const StallPair *answered, unsi
             continue;
         }
         StallPair key;
-        VerbaLinea key_line = mmgr_line_over(key.text, sizeof(key.text));
+        VerbaLinea key_line = mmgr_line_over(key.text, EMBED_SIZEOF(key.text));
         (void)mmgr_line_put_n(&key_line, writer.text, writer.length);
         mmgr_line_ch(&key_line, '\t');
         (void)mmgr_line_put_n(&key_line, reader.text, reader.length);
@@ -666,7 +670,7 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     stall_fields(ksc, &fields);
     const StallField *const stall_field = field_of(&fields, "stall");
     const StallField *const barrier_field = field_of(&fields, "write_barrier");
-    if ((stall_field == NULL) || (barrier_field == NULL))
+    if ((stall_field == EMBED_NULL) || (barrier_field == EMBED_NULL))
     {
         stall_said(ksc, " gives no stall field or no write barrier field");
         stall_fields_ended(&fields);
@@ -702,13 +706,16 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     PlatformArray chain_codes;
     PlatformArray chain_numbers;
     PlatformArray chain_links;
-    platform_array_begun(&chain_codes, sizeof(IdentityCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&chain_numbers, sizeof(IdentityName), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&chain_links, sizeof(PlatformArray), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&chain_codes, EMBED_SIZEOF(IdentityCode), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&chain_numbers, EMBED_SIZEOF(IdentityName), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&chain_links, EMBED_SIZEOF(PlatformArray), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     stall_chains_read(engine, &host, stall, longest, &chain_codes, &chain_numbers, &chain_links);
     char *const chain_marks = (char *)platform_cell_taken((chain_codes.count != 0ULL) ? chain_codes.count : 1ULL,
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (chain_marks == NULL)
+    if (chain_marks == EMBED_NULL)
     {
         stall_said(ksc, ": the pool cannot meet the chains' marks");
         run_channel_close();
@@ -719,7 +726,7 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
               (const IdentityName *)chain_numbers.cell, chain_marks);
     // the probes of each pair, a writer's operation and its reader's, in the chains the part answers alike
     PlatformArray probes;
-    platform_array_begun(&probes, sizeof(StallProbe), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&probes, EMBED_SIZEOF(StallProbe), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int unanswered =
         stall_probes_found(&chain_codes, &chain_numbers, &chain_links, chain_marks, barrier, none, &probes);
     platform_cell_released(chain_marks, platform_place_g_program_owner);
@@ -749,8 +756,10 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     // every stall below the longest of each pair's writer, on each of its probes
     PlatformArray stall_queries;
     PlatformArray stall_codes;
-    platform_array_begun(&stall_queries, sizeof(StallQuery), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&stall_codes, sizeof(IdentityCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&stall_queries, EMBED_SIZEOF(StallQuery), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&stall_codes, EMBED_SIZEOF(IdentityCode), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     // the load's address written last by the other words that write a pair, every stall of the last link, in the round
     const Ruleset *const sass = identity_ruleset();
     for (int wide = 0; wide < 2; wide += 1)
@@ -760,15 +769,15 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
             const unsigned long long end = stall_pair_end(probe, probes.count, at);
             IdentityName writer;
             IdentityName reader;
-            VerbaLinea writer_line = mmgr_line_over(writer.text, sizeof(writer.text));
-            VerbaLinea reader_line = mmgr_line_over(reader.text, sizeof(reader.text));
+            VerbaLinea writer_line = mmgr_line_over(writer.text, EMBED_SIZEOF(writer.text));
+            VerbaLinea reader_line = mmgr_line_over(reader.text, EMBED_SIZEOF(reader.text));
             stall_pair_split(&probe[at].pair, &writer_line, &reader_line);
             (void)mmgr_line_finish(&writer_line);
             (void)mmgr_line_finish(&reader_line);
             const int loads = identity_same(writer.text, "IMAD.WIDE.U32") && stall_starts(reader.text, "LDG");
             IdentityName numbers[3];
             unsigned long long taken = 0ULL;
-            for (unsigned long long probe_at = at; (probe_at < end) && ((wide == 0) || ((sass != NULL) && loads));
+            for (unsigned long long probe_at = at; (probe_at < end) && ((wide == 0) || ((sass != EMBED_NULL) && loads));
                  probe_at += 1ULL)
             {
                 const StallProbe *const one = &probe[probe_at];
@@ -797,16 +806,16 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
         }
     }
     // the pairs the .kdm's arrangements contain and no chain of ours does, the rotates among them, in the same round
-    if (sass != NULL)
+    if (sass != EMBED_NULL)
     {
         PlatformArray gated;
-        platform_array_begun(&gated, sizeof(StallPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_array_begun(&gated, EMBED_SIZEOF(StallPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (unsigned long long at = 0ULL; at < probes.count; at = stall_pair_end(probe, probes.count, at))
         {
             (void)platform_array_appended(&gated, &probe[at].pair);
         }
         char kdm[PLATFORM_PATH_BYTES];
-        VerbaLinea kdm_line = mmgr_line_over(kdm, sizeof(kdm));
+        VerbaLinea kdm_line = mmgr_line_over(kdm, EMBED_SIZEOF(kdm));
         const embed_word machine_length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const int typed = (machine_length >= 4u) &&
@@ -823,11 +832,11 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     // the one round, and what came back at every stall of each pair
     const StallQuery *const query = (const StallQuery *)stall_queries.cell;
     IdentityName *const stall_numbers = (IdentityName *)platform_cell_taken(
-        ((stall_queries.count != 0ULL) ? stall_queries.count : 1ULL) * sizeof(IdentityName),
+        ((stall_queries.count != 0ULL) ? stall_queries.count : 1ULL) * EMBED_SIZEOF(IdentityName),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char *const marks = (char *)platform_cell_taken((stall_queries.count != 0ULL) ? stall_queries.count : 1ULL,
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((stall_numbers == NULL) || (marks == NULL))
+    if ((stall_numbers == EMBED_NULL) || (marks == EMBED_NULL))
     {
         platform_cell_released(marks, platform_place_g_program_owner);
         platform_cell_released(stall_numbers, platform_place_g_program_owner);
@@ -853,8 +862,8 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     platform_cell_released(stall_numbers, platform_place_g_program_owner);
     PlatformArray rows;
     PlatformArray answered;
-    platform_array_begun(&rows, sizeof(StallRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    platform_array_begun(&answered, sizeof(StallPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&rows, EMBED_SIZEOF(StallRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&answered, EMBED_SIZEOF(StallPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     (void)stall_marks_written(query, stall_queries.count, marks, longest, &table, &rows, &answered);
     platform_cell_released(marks, platform_place_g_program_owner);
     platform_array_ended(&stall_queries);
@@ -868,8 +877,8 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
         const char *const right_from =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = right.text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = " stall ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        const char *const left_key = (left_from != NULL) ? left_from : left.text;
-        const char *const right_key = (right_from != NULL) ? right_from : right.text;
+        const char *const left_key = (left_from != EMBED_NULL) ? left_from : left.text;
+        const char *const right_key = (right_from != EMBED_NULL) ? right_from : right.text;
         return stall_text_order(left_key, right_key, PLATFORM_TEXT_TO_TERMINATOR) < 0;
     });
     // the chains' codes and links given back once nothing reads them
@@ -892,14 +901,14 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     }
     run_channel_close();
     const char **const texts =
-        (const char **)platform_cell_taken(((rows.count != 0ULL) ? rows.count : 1ULL) * sizeof(const char *),
+        (const char **)platform_cell_taken(((rows.count != 0ULL) ? rows.count : 1ULL) * EMBED_SIZEOF(const char *),
                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long at = 0ULL; (texts != NULL) && (at < rows.count); at += 1ULL)
+    for (unsigned long long at = 0ULL; (texts != EMBED_NULL) && (at < rows.count); at += 1ULL)
     {
         texts[at] = ((const StallRow *)platform_array_at(&rows, at))->text;
     }
     // the rows of a record are far below 2^32
-    const int ksc_written = (texts != NULL) && ksc_answers_write(ksc, "stall", texts, (unsigned int)rows.count);
+    const int ksc_written = (texts != EMBED_NULL) && ksc_answers_write(ksc, "stall", texts, (unsigned int)rows.count);
     platform_cell_released(texts, platform_place_g_program_owner);
     platform_array_ended(&rows);
     if (!ksc_written)

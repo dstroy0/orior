@@ -115,7 +115,7 @@ static unsigned int game_of(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return REDDO2D_NO_CELL;
     }
@@ -184,7 +184,7 @@ static unsigned int drawn(embed_i32 alpha)
     const unsigned int refused =
         EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
                    .world_read = &s_world, .compositor = &s_compositor, .surface = 0u, .alpha = alpha);
-    Raster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
     return refused;
@@ -497,7 +497,7 @@ static int limbs_shown(const char *text)
     s_scene.live_frame[s_scene.first[sprite]] = 0u;
     s_scene.live[sprite] = &s_limbs;
     const int whole = drawn(REDDO2D_FIXED(1)) == 0u;
-    s_scene.live[sprite] = NULL;
+    s_scene.live[sprite] = EMBED_NULL;
     return whole;
 }
 
@@ -590,7 +590,7 @@ static void ragdoll_checked(void)
     s_world.rise_sine[hero] = REDDO2D_FIXED(1);
     cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && capsule_is(10, 10, 8, 14, 1),
               "live limbs with a ragdoll take no scale and no turn");
-    s_scene.live[sprite] = NULL;
+    s_scene.live[sprite] = EMBED_NULL;
 }
 
 // The compositor of the check begun with its surface open, with lamps where `lit` is 1: the answer
@@ -600,7 +600,7 @@ static int compositor_begun(unsigned int lit)
     const embed_u32 retained = (lit != 0u) ? 0u : ((1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
     const int begun =
         EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                   .block = s_block, .bytes = sizeof(s_block)) &&
+                   .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
         EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                    .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = retained);
     images_given();

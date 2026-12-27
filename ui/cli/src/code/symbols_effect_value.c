@@ -100,14 +100,14 @@ EMBED_INLINE long long cli_effect_number(const SymbolsEffectValueCtx *args)
     return (long long)value;
 }
 
-// a cell of `count` leaves read from the walk's value leaves from `first`, their texts the walk's; NULL where the cells
-// cannot meet it
+// a cell of `count` leaves read from the walk's value leaves from `first`, their texts the walk's; EMBED_NULL where the
+// cells cannot meet it
 EMBED_INLINE CliEffectToken *cli_effect_tokens_get(const SymbolsEffectValueCtx *args)
 {
     const CliEffect *effect = args->effect;
     CliEffectToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)(args->count + 1u) * sizeof(CliEffectToken), g_code_owner);
-    for (unsigned int at = 0u; (tokens != NULL) && (at < args->count); at += 1u)
+        (unsigned long long)(args->count + 1u) * EMBED_SIZEOF(CliEffectToken), g_code_owner);
+    for (unsigned int at = 0u; (tokens != EMBED_NULL) && (at < args->count); at += 1u)
     {
         const CliEffectValueLeaf *const leaf = &effect->value_leaf[args->first + at];
         tokens[at] = (CliEffectToken){
@@ -246,12 +246,13 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
     const unsigned long long span = (arguments != 0u) ? (unsigned long long)(end[arguments - 1u] - first[0]) : 0ULL;
     const unsigned long long required = ((unsigned long long)macro.count * (span + 1ULL)) + 1ULL;
     const unsigned int capacity = (required < CLI_EFFECT_CALLED_MAX) ? (unsigned int)required : CLI_EFFECT_CALLED_MAX;
-    const unsigned long long token_bytes = (unsigned long long)capacity * sizeof(CliEffectToken);
-    const unsigned long long position_bytes = (unsigned long long)capacity * sizeof(unsigned int);
-    char *const cell = (value != NULL) ? g_platform_guard->temporary_buf_alloc(
-                                             token_bytes + position_bytes + CLI_EFFECT_JOINED_CAPACITY, g_code_owner)
-                                       : NULL;
-    if (cell == NULL)
+    const unsigned long long token_bytes = (unsigned long long)capacity * EMBED_SIZEOF(CliEffectToken);
+    const unsigned long long position_bytes = (unsigned long long)capacity * EMBED_SIZEOF(unsigned int);
+    char *const cell = (value != EMBED_NULL)
+                           ? g_platform_guard->temporary_buf_alloc(
+                                 token_bytes + position_bytes + CLI_EFFECT_JOINED_CAPACITY, g_code_owner)
+                           : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         g_platform_guard->buf_release(value, g_code_owner);
         return 0LL;
@@ -360,7 +361,7 @@ EMBED_INLINE long long cli_effect_by_name(const SymbolsEffectValueCtx *args)
     CliEffectToken *const value = EMBED_CALL(cli_effect_tokens_get, SymbolsEffectValueCtx, .effect = effect,
                                              .first = effect->macro[macro].first, .count = effect->macro[macro].count);
     const long long result =
-        (value != NULL)
+        (value != EMBED_NULL)
             ? EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx, .effect = effect,
                          .token = value, .count = effect->macro[macro].count, .through = args->read_state->through + 1u)
             : 0LL;
@@ -417,16 +418,17 @@ static long long cli_effect_unary(const SymbolsEffectValueCtx *args)
         const int bracketed = EMBED_CALL(cli_effect_at, SymbolsEffectValueCtx, .read_state_read = args->read_state,
                                          .roles = CLI_LEAF_OPEN);
         args->read_state->at += bracketed ? 1u : 0u;
-        const CliEffectToken *const name =
-            (args->read_state->at < args->read_state->count) ? &args->read_state->token[args->read_state->at] : NULL;
-        args->read_state->at += (name != NULL) ? 1u : 0u;
+        const CliEffectToken *const name = (args->read_state->at < args->read_state->count)
+                                               ? &args->read_state->token[args->read_state->at]
+                                               : EMBED_NULL;
+        args->read_state->at += (name != EMBED_NULL) ? 1u : 0u;
         args->read_state->at += (bracketed && EMBED_CALL(cli_effect_at, SymbolsEffectValueCtx,
                                                          .read_state_read = args->read_state, .roles = CLI_LEAF_CLOSE))
                                     ? 1u
                                     : 0u;
-        return (name != NULL) && (EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
-                                             .effect_read = args->read_state->effect, .name = name->text,
-                                             .length = name->length) != JSON_NONE);
+        return (name != EMBED_NULL) && (EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
+                                                   .effect_read = args->read_state->effect, .name = name->text,
+                                                   .length = name->length) != JSON_NONE);
     }
     if ((token->is & CLI_LEAF_NUMBER) != 0u)
     {

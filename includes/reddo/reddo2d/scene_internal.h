@@ -90,15 +90,15 @@ typedef struct
 EMBED_INLINE int scene_instance_hidden(const Reddo2dSceneHidden *hidden, const Reddo2dWorld *world, unsigned int row,
                                        unsigned int part)
 {
-    const int tabled = (hidden != NULL) && (hidden->placements != NULL);
+    const int tabled = (hidden != EMBED_NULL) && (hidden->placements != EMBED_NULL);
     const unsigned int placement = tabled ? world->placement[row] : REDDO2D_NONE;
     return (placement != REDDO2D_NONE) && ((hidden->placements[placement] & part) != 0u);
 }
 
-// the hidden layers of the map of the room `room`, or NULL where each layer shows
+// the hidden layers of the map of the room `room`, or EMBED_NULL where each layer shows
 EMBED_INLINE const unsigned char *scene_layers_hidden(const Reddo2dSceneHidden *hidden, unsigned int room)
 {
-    return ((hidden != NULL) && (hidden->room == room)) ? hidden->layers : NULL;
+    return ((hidden != EMBED_NULL) && (hidden->room == room)) ? hidden->layers : EMBED_NULL;
 }
 
 // The lamps of the lights of the world of `view` and the edges of its shadow casters, given to the compositor. The
@@ -123,7 +123,8 @@ typedef struct
 // ragdoll has the signs alone in both.
 //
 // Then come its live limbs, and its pose before the step and after it. Then come the pose that its blend starts from,
-// and the share of the way from it in 16.16, the whole share where no blend runs. Last is its ragdoll, NULL for none
+// and the share of the way from it in 16.16, the whole share where no blend runs. Last is its ragdoll, EMBED_NULL for
+// none
 typedef struct
 {
     embed_i32 x;
@@ -160,9 +161,9 @@ typedef struct
 // a call that takes each capsule of a live instance, with the context of its caller
 typedef void (*SceneCapsulePut)(void *context, const SceneCapsule *capsule);
 
-// The live instance at the row `row` with the sprite `sprite`, whose live limbs are not NULL. Its place in the view is
-// `x`, `y` in 16.16. The capsules of a slot whose bone has a point in its ragdoll turn onto the bone of the ragdoll
-// (scene_live.c)
+// The live instance at the row `row` with the sprite `sprite`, whose live limbs are not EMBED_NULL. Its place in the
+// view is `x`, `y` in 16.16. The capsules of a slot whose bone has a point in its ragdoll turn onto the bone of the
+// ragdoll (scene_live.c)
 SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int sprite, embed_i32 x, embed_i32 y);
 // Each capsule of `instance` in the draw order of its pose, given to `put` with `context`. An instance with a `size` of
 // 0 gives none (scene_live.c)

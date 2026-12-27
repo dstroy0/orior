@@ -92,11 +92,11 @@ int program_main(int count, char **arguments)
     // run reads them to its end
     unsigned char *const bits = (unsigned char *)plane_taken(bits_count, 1u, 0);
     unsigned char *const drawn = (unsigned char *)plane_taken(bits_count, 1u, 0);
-    unsigned int *const longest = (unsigned int *)plane_taken(bits_count, sizeof(unsigned int), 0);
-    unsigned int *const host_longest = (unsigned int *)plane_taken(bits_count, sizeof(unsigned int), 0);
-    unsigned int *const drawn_longest = (unsigned int *)plane_taken(bits_count, sizeof(unsigned int), 0);
+    unsigned int *const longest = (unsigned int *)plane_taken(bits_count, EMBED_SIZEOF(unsigned int), 0);
+    unsigned int *const host_longest = (unsigned int *)plane_taken(bits_count, EMBED_SIZEOF(unsigned int), 0);
+    unsigned int *const drawn_longest = (unsigned int *)plane_taken(bits_count, EMBED_SIZEOF(unsigned int), 0);
     unsigned long long *const bands =
-        (unsigned long long *)plane_taken((unsigned long long)PLANE_BANDS * draws, sizeof(unsigned long long), 0);
+        (unsigned long long *)plane_taken((unsigned long long)PLANE_BANDS * draws, EMBED_SIZEOF(unsigned long long), 0);
     int ok = plane_bits(&results, bits_count, bits);
     sim_flush(&results);
 
@@ -131,18 +131,18 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(line, '\n');
     }
 
-    unsigned char *device_bits = NULL;
-    unsigned int *device_longest = NULL;
+    unsigned char *device_bits = EMBED_NULL;
+    unsigned int *device_longest = EMBED_NULL;
     ok = ok && sim_job_submit(&results, "pi_plane", count, arguments,
                               platform_cell_bytes(bits_count) +
-                                  platform_cell_bytes((unsigned long long)bits_count * sizeof(unsigned int)));
+                                  platform_cell_bytes((unsigned long long)bits_count * EMBED_SIZEOF(unsigned int)));
     ok = ok &&
          sim_status_check(
              &results,
              !platform_device_room_taken(bits_count, platform_place_g_program_owner, 1, (void **)&device_bits), "bits");
     ok =
         ok && sim_status_check(&results,
-                               !platform_device_room_taken((embed_word)bits_count * sizeof(unsigned int),
+                               !platform_device_room_taken((embed_word)bits_count * EMBED_SIZEOF(unsigned int),
                                                            platform_place_g_program_owner, 1, (void **)&device_longest),
                                "the lags' longest runs");
     ok = ok && plane_lag_device(&results, bits, bits_count, device_bits, device_longest, longest);
@@ -152,7 +152,7 @@ int program_main(int count, char **arguments)
         longest[0] = 0u;
         sim_check(&results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = longest, .other = host_longest,
-                             .bytes = (embed_word)bits_count * sizeof(unsigned int)) == 0,
+                             .bytes = (embed_word)bits_count * EMBED_SIZEOF(unsigned int)) == 0,
                   "the device's longest run at every difference equals the host's, for pi");
     }
 
@@ -191,10 +191,10 @@ int program_main(int count, char **arguments)
     // the draws read so far, the length of every band
     embed_word band_count = 0u;
     const PlaneExtent &dragon = extents[PLANE_WIDTHS + 4u];
-    unsigned int *dragon_depth = NULL;
+    unsigned int *dragon_depth = EMBED_NULL;
     if (ok)
     {
-        dragon_depth = (unsigned int *)plane_taken(dragon.cell_count, sizeof(unsigned int), 0);
+        dragon_depth = (unsigned int *)plane_taken(dragon.cell_count, EMBED_SIZEOF(unsigned int), 0);
         plane_depth(dragon, dragon_depth);
     }
     unsigned long long depth_ones[PLANE_DEPTHS + 1u];
@@ -202,19 +202,19 @@ int program_main(int count, char **arguments)
 
     // the sphere: the widest integer shell the bits fill, bit n at the n-th point by latitude circles or by meridians
     long long sphere_radius = 0LL;
-    PlaneSpherePoint *sphere_orders[2] = {NULL, NULL};
+    PlaneSpherePoint *sphere_orders[2] = {EMBED_NULL, EMBED_NULL};
     PlaneExtent *const spheres = s_spheres;
     embed_word sphere_count = 0u;
     if (ok)
     {
         sphere_count = plane_shell(bits_count, &sphere_radius, &sphere_orders[0]);
-        sphere_orders[1] = (PlaneSpherePoint *)plane_taken(sphere_count, sizeof(PlaneSpherePoint), 0);
+        sphere_orders[1] = (PlaneSpherePoint *)plane_taken(sphere_count, EMBED_SIZEOF(PlaneSpherePoint), 0);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sphere_orders[1], .src = sphere_orders[0],
-                   .bytes = sphere_count * sizeof(PlaneSpherePoint));
-        PlaneSpherePoint *const room = (PlaneSpherePoint *)plane_taken(sphere_count, sizeof(PlaneSpherePoint), 1);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sphere_orders[0], .bytes = sizeof(PlaneSpherePoint),
+                   .bytes = sphere_count * EMBED_SIZEOF(PlaneSpherePoint));
+        PlaneSpherePoint *const room = (PlaneSpherePoint *)plane_taken(sphere_count, EMBED_SIZEOF(PlaneSpherePoint), 1);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sphere_orders[0], .bytes = EMBED_SIZEOF(PlaneSpherePoint),
                          .scratch = room, .count = sphere_count, .order = plane_latitude_order);
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sphere_orders[1], .bytes = sizeof(PlaneSpherePoint),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sphere_orders[1], .bytes = EMBED_SIZEOF(PlaneSpherePoint),
                          .scratch = room, .count = sphere_count, .order = plane_meridian_order);
         plane_given(room);
         plane_sphere_views(&spheres[0], "sphere_latitudes", sphere_orders[0], sphere_count, sphere_radius);
@@ -296,15 +296,15 @@ int program_main(int count, char **arguments)
         mmgr_line_decimal(line, pi_lag, 1u);
         plane_band_print(line, &bands[PLANE_BAND_LAG * draws], band_count, pi_lag_length);
         // the differences ranked by their longest run, a stable sort that keeps equal runs in the order of their lag
-        PlaneLagRank *const order = (PlaneLagRank *)plane_taken(bits_count - 1u, sizeof(PlaneLagRank), 1);
-        PlaneLagRank *const order_room = (PlaneLagRank *)plane_taken(bits_count - 1u, sizeof(PlaneLagRank), 1);
+        PlaneLagRank *const order = (PlaneLagRank *)plane_taken(bits_count - 1u, EMBED_SIZEOF(PlaneLagRank), 1);
+        PlaneLagRank *const order_room = (PlaneLagRank *)plane_taken(bits_count - 1u, EMBED_SIZEOF(PlaneLagRank), 1);
         for (unsigned int lag = 1u; lag < bits_count; lag += 1u)
         {
             order[lag - 1u].longest = longest[lag];
             order[lag - 1u].lag = lag;
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = order, .bytes = sizeof(PlaneLagRank), .scratch = order_room,
-                         .count = bits_count - 1u, .order = plane_rank_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = order, .bytes = EMBED_SIZEOF(PlaneLagRank),
+                         .scratch = order_room, .count = bits_count - 1u, .order = plane_rank_order);
         mmgr_line_put(line, "  pi's longest runs by difference:");
         for (unsigned int rank = 0u; rank < PLANE_TOP_LAGS; rank += 1u)
         {
@@ -427,12 +427,13 @@ int program_main(int count, char **arguments)
 
     // a path drawn over the ring-filled disc: pi's ones under it against the same cells in each shuffle
     const char *const cells_path = plane_text(count, arguments, "--cells");
-    if (ok && (cells_path != NULL))
+    if (ok && (cells_path != EMBED_NULL))
     {
-        long long *under = NULL;
+        long long *under = EMBED_NULL;
         const embed_word under_count = plane_path_cells(extents[PLANE_WIDTHS + 2u], cells_path, &under);
         const unsigned long long ones = plane_ones_under(under, under_count, bits);
-        unsigned long long *const path_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
+        unsigned long long *const path_band =
+            (unsigned long long *)plane_taken(draws, EMBED_SIZEOF(unsigned long long), 1);
         unsigned long long at_or_below = 0ULL;
         for (unsigned int draw = 0u; draw < draws; draw += 1u)
         {

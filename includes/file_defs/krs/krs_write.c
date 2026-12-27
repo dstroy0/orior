@@ -98,7 +98,7 @@ static embed_word s_head_at;
 static void forms_text(const char *text)
 {
     s_forms_at = verba_textus.put(
-        &(VerbaTextusCfg){.out = s_forms_bytes, .cap = sizeof(s_forms_bytes), .at = s_forms_at, .text = text});
+        &(VerbaTextusCfg){.out = s_forms_bytes, .cap = EMBED_SIZEOF(s_forms_bytes), .at = s_forms_at, .text = text});
 }
 
 // Write `given`, the line the ruleset gave a form before, after what the part's ruleset contains. Each fixed
@@ -107,11 +107,11 @@ static void forms_given(const char *given)
 {
     char line[KRS_LINE * 2u];
     {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
         mmgr_line_put(&buffer_line, given);
         (void)mmgr_line_finish(&buffer_line);
     }
-    (void)krs_fixed_placed(line, sizeof(line));
+    (void)krs_fixed_placed(line, EMBED_SIZEOF(line));
     forms_text(line);
     forms_text("\n");
 }
@@ -120,7 +120,7 @@ static void forms_given(const char *given)
 static void head_text(const char *text)
 {
     s_head_at = verba_textus.put(
-        &(VerbaTextusCfg){.out = s_head_bytes, .cap = sizeof(s_head_bytes), .at = s_head_at, .text = text});
+        &(VerbaTextusCfg){.out = s_head_bytes, .cap = EMBED_SIZEOF(s_head_bytes), .at = s_head_at, .text = text});
 }
 
 // The schema's forms, each with its parameter count and its type.
@@ -138,7 +138,7 @@ static const struct
 static unsigned int krs_structure_written(const char *named_ruleset)
 {
     unsigned int written = 0u;
-    for (unsigned int at = 0u; at < (sizeof(s_schema) / sizeof(s_schema[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_schema) / EMBED_SIZEOF(s_schema[0])); at += 1u)
     {
         if (s_schema[at].type != SCHEMA_FORM_STRUCTURE)
         {
@@ -196,7 +196,7 @@ int program_main(int count, char **word)
     const char *const machine = word[3];
     const char *const named_ruleset = word[7];
     const QryShared *const run = qry_member_run();
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -216,7 +216,7 @@ int program_main(int count, char **word)
         return 1;
     }
     qry_member_rings_settled();
-    const unsigned char *forms = NULL;
+    const unsigned char *forms = EMBED_NULL;
     unsigned long long forms_size = 0ULL;
     unsigned long long place = 0ULL;
     if (!qry_member_blob(FORMS_BLOB_NAME, &forms, &forms_size, &place) || (place < before))
@@ -225,13 +225,13 @@ int program_main(int count, char **word)
     }
     krs_forms_read(forms, forms_size);
     char rulesets[1024];
-    krs_folder_of(machine, rulesets, sizeof(rulesets));
+    krs_folder_of(machine, rulesets, EMBED_SIZEOF(rulesets));
     char path[1200];
     char ksc[1200];
     // Read the costs the part's .ksc stores, and the lines its ruleset gave before this run, before the ruleset
     // changes.
     {
-        VerbaLinea buffer_line = mmgr_line_over(ksc, sizeof(ksc));
+        VerbaLinea buffer_line = mmgr_line_over(ksc, EMBED_SIZEOF(ksc));
         mmgr_line_put(&buffer_line, rulesets);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -242,7 +242,7 @@ int program_main(int count, char **word)
     // Read the fixed registers the language's head names. A form's text names each by its placeholder.
     char language_krs[1200];
     {
-        VerbaLinea buffer_line = mmgr_line_over(language_krs, sizeof(language_krs));
+        VerbaLinea buffer_line = mmgr_line_over(language_krs, EMBED_SIZEOF(language_krs));
         mmgr_line_put(&buffer_line, rulesets);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, language);
@@ -251,7 +251,7 @@ int program_main(int count, char **word)
     }
     krs_fixed_read(ksc, language_krs);
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, rulesets);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, part);
@@ -281,7 +281,7 @@ int program_main(int count, char **word)
             // word before. The writer drops no form. A form the part refuses moves where it belongs. A run with no
             // form for a word reports nothing of the type. A dropped form would lose a lesson the part gave.
             const char *const given_text = krs_given_of(each->name);
-            if (given_text != NULL)
+            if (given_text != EMBED_NULL)
             {
                 forms_given(given_text);
                 given += 1u;
@@ -307,7 +307,7 @@ int program_main(int count, char **word)
         {
             const char *const given_text = krs_given_of(each->name);
             unsigned int survives = writers;
-            for (unsigned int writer = 0u; (given_text != NULL) && (survives == writers) && (writer < writers);
+            for (unsigned int writer = 0u; (given_text != EMBED_NULL) && (survives == writers) && (writer < writers);
                  writer += 1u)
             {
                 survives =
@@ -338,7 +338,7 @@ int program_main(int count, char **word)
                 mmgr_line_decimal(output_line, writers, 1u);
                 mmgr_line_put(output_line, " forms write ");
                 mmgr_line_put(output_line, each->name);
-                mmgr_line_put(output_line, (given_text != NULL)
+                mmgr_line_put(output_line, (given_text != EMBED_NULL)
                                                ? ", one cost or a cost not read (P6); no one of them writes the form "
                                                  "the ruleset gave it, and the one of the fewest operands is written"
                                                : ", one cost or a cost not read (P6); the ruleset gave it none, and "
@@ -368,8 +368,8 @@ int program_main(int count, char **word)
             continue;
         }
         char text[KRS_LINE * 2u];
-        if (!krs_text_named(&s_form[first], first_order, parameter, parameters, text, sizeof(text)) ||
-            !krs_fixed_placed(text, sizeof(text)))
+        if (!krs_text_named(&s_form[first], first_order, parameter, parameters, text, EMBED_SIZEOF(text)) ||
+            !krs_fixed_placed(text, EMBED_SIZEOF(text)))
         {
             {
                 VerbaLinea *const output_line = platform_line_out();
@@ -395,7 +395,7 @@ int program_main(int count, char **word)
     }
     // Write the frame forms, each as the schema's form the table maps its relation to, one line a row of the table.
     // A row the run passes no form for keeps the line the ruleset gave its form before.
-    if (krs_frame_read(NULL) == 0u)
+    if (krs_frame_read(EMBED_NULL) == 0u)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,
@@ -403,7 +403,7 @@ int program_main(int count, char **word)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    given += krs_frame_written(s_forms_bytes, sizeof(s_forms_bytes), &s_forms_at, s_frame_form, s_frame_forms,
+    given += krs_frame_written(s_forms_bytes, EMBED_SIZEOF(s_forms_bytes), &s_forms_at, s_frame_form, s_frame_forms,
                                named_ruleset, path, ksc);
     const unsigned int structure = krs_structure_written(named_ruleset);
     {
@@ -414,7 +414,7 @@ int program_main(int count, char **word)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_forms_bytes), .at = s_forms_at}) ||
+    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_forms_bytes), .at = s_forms_at}) ||
         !qry_member_filed(path, s_forms_bytes, s_forms_at))
     {
         {
@@ -428,7 +428,7 @@ int program_main(int count, char **word)
         return 1;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, rulesets);
         mmgr_line_put(&buffer_line, "/");
         mmgr_line_put(&buffer_line, language);
@@ -446,7 +446,7 @@ int program_main(int count, char **word)
                    .ci = EMBED_FALSE))
     {
         char missing[128];
-        krs_head_written(s_head_bytes, sizeof(s_head_bytes), &s_head_at, ksc, missing, sizeof(missing));
+        krs_head_written(s_head_bytes, EMBED_SIZEOF(s_head_bytes), &s_head_at, ksc, missing, EMBED_SIZEOF(missing));
         if (missing[0] != '\0')
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -488,7 +488,8 @@ int program_main(int count, char **word)
         // A line gives way only to the part's row for its register. The ten the banks' queries place (Open 6.1) stay
         // so until then. A register with neither stays out, and the reader refuses the ruleset without it.
         char unanswered[128];
-        krs_fixed_written(s_head_bytes, sizeof(s_head_bytes), &s_head_at, ksc, path, unanswered, sizeof(unanswered));
+        krs_fixed_written(s_head_bytes, EMBED_SIZEOF(s_head_bytes), &s_head_at, ksc, path, unanswered,
+                          EMBED_SIZEOF(unanswered));
         if (unanswered[0] != '\0')
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -501,7 +502,7 @@ int program_main(int count, char **word)
             platform_line_out_ended();
         }
     }
-    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_head_bytes), .at = s_head_at}) ||
+    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_head_bytes), .at = s_head_at}) ||
         !qry_member_filed(path, s_head_bytes, s_head_at))
     {
         {
@@ -588,8 +589,8 @@ static unsigned int s_givens;
 static int krs_vendor_run(char *const *word)
 {
     // the interface's command is a list of words it does not write to; the casts only meet its declared type
-    const char *const command[] = {word[6], word[2], word[3], word[4], word[5], FORMS_BLOB_NAME, "krs", NULL};
-    return vendor_writer_run(command, KRS_MACHINE_NAME, "orior_krs_write", NULL);
+    const char *const command[] = {word[6], word[2], word[3], word[4], word[5], FORMS_BLOB_NAME, "krs", EMBED_NULL};
+    return vendor_writer_run(command, KRS_MACHINE_NAME, "orior_krs_write", EMBED_NULL);
 }
 
 // the forms that the writer of the vendor appended, the `size` bytes at `bytes` (forms_blob.h), read row by row into
@@ -600,14 +601,14 @@ static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long lon
 {
     s_forms = 0u;
     s_frame_forms = 0u;
-    const unsigned long long rows = size / sizeof(FormsBlobRow);
+    const unsigned long long rows = size / EMBED_SIZEOF(FormsBlobRow);
     for (unsigned long long at = 0ULL; (at < rows) && (s_forms < KRS_FORMS); at += 1ULL)
     {
         FormsBlobRow row;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &row, .src = bytes + (at * sizeof(FormsBlobRow)),
-                   .bytes = sizeof(row));
-        row.relation[sizeof(row.relation) - 1u] = '\0';
-        row.text[sizeof(row.text) - 1u] = '\0';
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &row, .src = bytes + (at * EMBED_SIZEOF(FormsBlobRow)),
+                   .bytes = EMBED_SIZEOF(row));
+        row.relation[EMBED_SIZEOF(row.relation) - 1u] = '\0';
+        row.text[EMBED_SIZEOF(row.text) - 1u] = '\0';
         const embed_word prefix =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KRS_READS_LADDER, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const char *const name = (forms_text_order(row.relation, KRS_READS_LADDER, (embed_word)(prefix)) == 0)
@@ -630,7 +631,7 @@ static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long lon
             static const char s_signed[] = ".signed";
             const embed_word relation =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row.relation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-            const embed_word marked = (predicate && (row.signed_read != 0u)) ? (sizeof(s_signed) - 1u) : 0u;
+            const embed_word marked = (predicate && (row.signed_read != 0u)) ? (EMBED_SIZEOF(s_signed) - 1u) : 0u;
             if ((s_frame_forms < KRS_FRAME_FORMS) && ((relation + marked) < KRS_FRAME_RELATION))
             {
                 KrsFrameForm *const frame_form = &s_frame_form[s_frame_forms];
@@ -638,7 +639,8 @@ static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long lon
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame_form->relation + relation, .src = s_signed,
                            .bytes = marked);
                 frame_form->relation[relation + marked] = '\0';
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame_form->text, .src = row.text, .bytes = sizeof(row.text));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame_form->text, .src = row.text,
+                           .bytes = EMBED_SIZEOF(row.text));
                 s_frame_forms += 1u;
             }
             continue;
@@ -651,7 +653,8 @@ static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long lon
         s_form[s_forms].signed_read = (int)row.signed_read;
         s_form[s_forms].low = row.low;
         s_form[s_forms].high = row.high;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_form[s_forms].text, .src = row.text, .bytes = sizeof(row.text));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_form[s_forms].text, .src = row.text,
+                   .bytes = EMBED_SIZEOF(row.text));
         s_forms += 1u;
     }
     return s_forms;
@@ -671,7 +674,7 @@ static unsigned int krs_costs_read(const char *path)
         KrsCost cost;
         const char *question = s_row.question;
         const char *const line = kfile_lines_line(&s_file, &walk, at);
-        if ((line != NULL) && ksc_row_read(line, "run", &s_row) &&
+        if ((line != EMBED_NULL) && ksc_row_read(line, "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             line_characters(&question, "cost ") && line_number(&question, 1, &cost.low) &&
@@ -687,7 +690,7 @@ static unsigned int krs_costs_read(const char *path)
     return s_costs;
 }
 
-// the stored cost for the form that first came as `low` and `high`, or NULL where the store holds none
+// the stored cost for the form that first came as `low` and `high`, or EMBED_NULL where the store holds none
 static const KrsCost *krs_cost_of(unsigned long long low, unsigned long long high)
 {
     for (unsigned int at = 0u; at < s_costs; at += 1u)
@@ -697,14 +700,14 @@ static const KrsCost *krs_cost_of(unsigned long long low, unsigned long long hig
             return &s_cost[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // every form line the part's ruleset at `path` gave before this run, by the name it gives, into s_given. The count
 static unsigned int krs_given_read(const char *path)
 {
     s_givens = 0u;
-    const unsigned char *file_bytes = NULL;
+    const unsigned char *file_bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     unsigned long long file_at = 0ULL;
     if (!qry_member_file_blob(path, &file_bytes, &file_size))
@@ -712,24 +715,24 @@ static unsigned int krs_given_read(const char *path)
         return 0u;
     }
     char line[KRS_LINE * 2u];
-    while ((line_read(file_bytes, file_size, &file_at, line, sizeof(line))) && (s_givens < KRS_FORMS))
+    while ((line_read(file_bytes, file_size, &file_at, line, EMBED_SIZEOF(line))) && (s_givens < KRS_FORMS))
     {
         char type[KRS_NAME];
         char name[KRS_NAME];
         const char *at = line;
-        if (line_word(&at, type, sizeof(type)) && line_word(&at, name, sizeof(name)) &&
+        if (line_word(&at, type, EMBED_SIZEOF(type)) && line_word(&at, name, EMBED_SIZEOF(name)) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "form",
                         .ci = EMBED_FALSE)))
         {
             line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "\r\n")] = '\0';
             {
-                VerbaLinea buffer_line = mmgr_line_over(s_given[s_givens], sizeof(s_given[s_givens]));
+                VerbaLinea buffer_line = mmgr_line_over(s_given[s_givens], EMBED_SIZEOF(s_given[s_givens]));
                 mmgr_line_put(&buffer_line, line);
                 (void)mmgr_line_finish(&buffer_line);
             }
             {
-                VerbaLinea buffer_line = mmgr_line_over(s_given_name[s_givens], sizeof(s_given_name[s_givens]));
+                VerbaLinea buffer_line = mmgr_line_over(s_given_name[s_givens], EMBED_SIZEOF(s_given_name[s_givens]));
                 mmgr_line_put(&buffer_line, name);
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -739,7 +742,7 @@ static unsigned int krs_given_read(const char *path)
     return s_givens;
 }
 
-// the line the part's ruleset gave `name` before this run, or NULL where it gave none
+// the line the part's ruleset gave `name` before this run, or EMBED_NULL where it gave none
 static const char *krs_given_of(const char *name)
 {
     for (unsigned int at = 0u; at < s_givens; at += 1u)
@@ -750,7 +753,7 @@ static const char *krs_given_of(const char *name)
             return s_given[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static unsigned int krs_fewest_operands(const unsigned int *writer, unsigned int writers)
@@ -767,29 +770,30 @@ static unsigned int krs_fewest_operands(const unsigned int *writer, unsigned int
         {
             char place_text[8];
             {
-                VerbaLinea buffer_line = mmgr_line_over(place_text, sizeof(place_text));
+                VerbaLinea buffer_line = mmgr_line_over(place_text, EMBED_SIZEOF(place_text));
                 mmgr_line_put(&buffer_line, "{");
                 mmgr_line_decimal(&buffer_line, place, 1u);
                 mmgr_line_put(&buffer_line, "}");
                 (void)mmgr_line_finish(&buffer_line);
             }
-            carries = carries && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = form->text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = place_text,
-                                             .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL);
+            carries =
+                carries && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = form->text,
+                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = place_text,
+                                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL);
         }
         if (!carries)
         {
             continue;
         }
         unsigned int operands = (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form->text,
-                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ') != NULL)
+                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ') != EMBED_NULL)
                                     ? 1u
                                     : 0u;
         // each comma, reached from the one before it
         for (const char *comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form->text,
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ',');
-             comma != NULL; comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = comma + 1,
-                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ','))
+             comma != EMBED_NULL; comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = comma + 1,
+                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ','))
         {
             operands += 1u;
         }
@@ -814,7 +818,7 @@ static unsigned int krs_ranked(const unsigned int *writer, unsigned int writers)
     for (unsigned int at = 0u; at < writers; at += 1u)
     {
         const KrsCost *const cost = krs_cost_of(s_form[writer[at]].low, s_form[writer[at]].high);
-        if (cost == NULL)
+        if (cost == EMBED_NULL)
         {
             return writers;
         }

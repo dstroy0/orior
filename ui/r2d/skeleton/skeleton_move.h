@@ -74,7 +74,7 @@ int skeleton_move_play_new_found(const SkeletonMoveCfg *args);
 // The active animation found again by its name in a new sheet, at the same frame where it has one. None where the
 // sheet has no animation of the name
 void skeleton_move_span_found(const SkeletonMoveCfg *args);
-// the pointer where it can take an image: on no bone, with no drag and no play. NULL for none
+// the pointer where it can take an image: on no bone, with no drag and no play. EMBED_NULL for none
 const R2dSkeletonEditorCfg *skeleton_move_highlight_pointer(const SkeletonMoveCfg *args);
 // the edges of Highlight attachments made again where the selection, the pointer or the pose changed
 void skeleton_move_highlight_followed(const SkeletonMoveCfg *args);
@@ -102,8 +102,8 @@ int skeleton_move_value_keyed_called(const SkeletonMoveCfg *args);
 int skeleton_move_weights_clicked_called(const SkeletonMoveCfg *args);
 // the number `number` put into the slider `at` of the pane `pane`. 1 where the text of the skeleton changed
 int skeleton_move_slider_number_put(const SkeletonMoveCfg *args);
-// The number of the slider `at` of the floating panes as its field shows it, NULL for no slider. Then a typed text put
-// into it, and a step of it. Each answer is 1 where the text of the skeleton changed
+// The number of the slider `at` of the floating panes as its field shows it, EMBED_NULL for no slider. Then a typed
+// text put into it, and a step of it. Each answer is 1 where the text of the skeleton changed
 int skeleton_move_slider_typed(const SkeletonMoveCfg *args);
 // the number of the slider `at` of its pane moved by `steps`. 1 where it changed
 int skeleton_move_slider_stepped(const SkeletonMoveCfg *args);

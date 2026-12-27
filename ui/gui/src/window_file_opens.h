@@ -14,9 +14,9 @@ void window_displayed(const GuiWindowCtx *args);
 // file as the disk now has it, and the view on display before stays on display
 void window_file_reread(void *context, const char *path);
 
-// The file at `name` opened as a view and on display, its cursor at `place` where it is not NULL. Else the cursor goes
-// where the path's line and column put it. A file refused goes out as a failure's notice. The open records the place
-// it left and the place it came to, for Back and Forward, but where they open it
+// The file at `name` opened as a view and on display, its cursor at `place` where it is not EMBED_NULL. Else the cursor
+// goes where the path's line and column put it. A file refused goes out as a failure's notice. The open records the
+// place it left and the place it came to, for Back and Forward, but where they open it
 void window_file_open(const GuiWindowCtx *args);
 
 // The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it

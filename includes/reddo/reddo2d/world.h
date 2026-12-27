@@ -73,9 +73,9 @@ _Static_assert(REDDO2D_LIVE_REACHES == PHYSICS_REACHES, "a ragdoll of the world 
 // A sprite of a game as the caller gives it: its name, `<atlas>.<region>`, and the count of its frames. Then the
 // frames that one step moves at an image speed of 1, in 16.16. Then the box of its first frame from its origin, in
 // 16.16, without its right and bottom edges. Last, the root motion: for each frame, the place across of its root and
-// of the root of the next frame, in 16.16. It is NULL where the sprite has none.
+// of the root of the next frame, in 16.16. It is EMBED_NULL where the sprite has none.
 //
-// Then come the live limbs of the sprite, NULL for a sprite of pixels. Last is the place of each frame among the
+// Then come the live limbs of the sprite, EMBED_NULL for a sprite of pixels. Last is the place of each frame among the
 // frames of its live limbs. The caller gives the sprites in the order of their names
 typedef struct
 {
@@ -100,11 +100,11 @@ typedef struct
 
 _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 
-// A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
-// table for each variable, with the count of the instances and the serial of the next. An instance also keeps its
-// place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the image
-// index that it starts from, and the steps left. An instance that the game places at its start keeps the place of its
-// placement for an editor, and REDDO2D_NONE stands for each other instance.
+// A world. It holds its game, its sprites, its maps, and the tiles of its room, EMBED_NULL where none. Then its
+// instances, a table for each variable, with the count of the instances and the serial of the next. An instance also
+// keeps its place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the
+// image index that it starts from, and the steps left. An instance that the game places at its start keeps the place of
+// its placement for an editor, and REDDO2D_NONE stands for each other instance.
 //
 // The turn of the sprite of an instance is in degrees in 16.16. Its cosine and its sine are in 16.16 too, and the
 // write of the turn works out the two.
@@ -248,8 +248,8 @@ typedef struct
 
 // The world `world` begun from `game` and its `sprites_count` sprites `sprites`. The world works out what it needs
 // from the game once. Its first room is the first of `maps`, the finished maps of the game in its order, which the
-// caller keeps while the world lasts. With no maps, the room has the tiles `tiles`, NULL for none, and is `room_width`
-// by `room_height` pixels. Both at 0 give the size of the view.
+// caller keeps while the world lasts. With no maps, the room has the tiles `tiles`, EMBED_NULL for none, and is
+// `room_width` by `room_height` pixels. Both at 0 give the size of the view.
 //
 // Then each instance of the start comes with its create event, and then each object of the first room. Last, the
 // create event of the game runs. The answer is REDDO2D_READ, or one of these refusals:
@@ -257,18 +257,18 @@ typedef struct
 // - REDDO2D_NAME_UNKNOWN for an object of a map whose type names no object.
 // - REDDO2D_RANGE for a map past 32767 pixels across or down, or an object of an isometric map that stands past 16.16.
 //
-// The line of the object of a refusal in its map goes into `line_out`, where it is not NULL
+// The line of the object of a refusal in its map goes into `line_out`, where it is not EMBED_NULL
 unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args);
 // The key `name` down where `down` is 1, else up. The next step sees the press or the release
 void reddo2d_world_keyed(const Reddo2dWorldCfg *args);
-// One step of `world`, with the pads `pads`, NULL where none. The answer is 1 where the game ended, else 0
+// One step of `world`, with the pads `pads`, EMBED_NULL where none. The answer is 1 where the game ended, else 0
 unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
 // An instance of `object` at `x` and `y` in 16.16, with its create event. The answer is its row, or REDDO2D_NONE
 // where the table of instances is full, which `refused` counts
 unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
 // The digest of `world_read`, from the instances, the view, the room, the ragdolls and the step, into `digest_out`. The
-// turns of the instances join it where the game can turn an instance. The size of the view joins it where a rule changes
-// that size
+// turns of the instances join it where the game can turn an instance. The size of the view joins it where a rule
+// changes that size
 void reddo2d_world_digest(const Reddo2dWorldCfg *args);
 // Whether each condition of the rule `rule` holds in `world_read` for the row `row` as `self`, REDDO2D_NONE for no
 // instance. The answer is 1 where they hold, else 0. The call changes nothing, as the draw of the GUI reads it

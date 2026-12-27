@@ -180,7 +180,7 @@ static void drawn(void)
 {
     memor.set(&(MemoriaCfg){.dst = s_check.raster.pixels,
                             .val = 0,
-                            .bytes = (embed_word)s_check.raster.width * s_check.raster.height * sizeof(Color)});
+                            .bytes = (embed_word)s_check.raster.width * s_check.raster.height * EMBED_SIZEOF(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
                .raster = &s_check.raster, .palette = s_check.palette);
 }
@@ -315,7 +315,7 @@ static void press_checked(void)
 static void isolated_checked(void)
 {
     cli_check(control_rect(R2D_GAMEVIEW_OPTIONS_EXIT).width == 0, "with no isolation its button does not show");
-    EMBED_CALL(r2d_scene_visibility.isolated, R2dGameEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_scene_visibility.isolated, R2dGameEditorCfg, .key = EMBED_NULL);
     stepped();
     cli_check(crate_red() < 100u, "the isolation of the hero hides the crate");
     control_pressed(R2D_GAMEVIEW_OPTIONS_EXIT);
@@ -345,7 +345,7 @@ static void state_checked(void)
     static char s_first[4096];
     static char s_changed[4096];
     static char s_again[4096];
-    const unsigned int first = state_written(s_first, sizeof(s_first));
+    const unsigned int first = state_written(s_first, EMBED_SIZEOF(s_first));
     cli_check((first != 0u) && (first < EMBED_CALL(r2d_scene_state.room, R2dSceneStateCfg, .length = 0u)),
               "the state of the Scene is a text inside its room");
     EMBED_CALL(r2d_scene_tool.used, R2dSceneToolCfg, .tool = R2D_SCENE_TOOL_SCALE);
@@ -360,11 +360,11 @@ static void state_checked(void)
     EMBED_CALL(r2d_game_tree.turned, R2dGameTreeCfg, .at = 2u);
     (void)shown_read();
     stepped();
-    const unsigned int changed = state_written(s_changed, sizeof(s_changed));
+    const unsigned int changed = state_written(s_changed, EMBED_SIZEOF(s_changed));
     cli_check((changed != 0u) && !state_same(s_first, first, s_changed, changed), "each part changes the text");
 
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
-    cli_check((state_written(s_again, sizeof(s_again)) == 0u) &&
+    cli_check((state_written(s_again, EMBED_SIZEOF(s_again)) == 0u) &&
                   !EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_changed, .length = changed),
               "with no game there is no state");
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) != 0, "the editor opens again");
@@ -375,7 +375,7 @@ static void state_checked(void)
               "the editor takes a state");
     (void)shown_read();
     stepped();
-    cli_check(state_same(s_changed, changed, s_again, state_written(s_again, sizeof(s_again))),
+    cli_check(state_same(s_changed, changed, s_again, state_written(s_again, EMBED_SIZEOF(s_again))),
               "the state comes back whole, with the eye, the hand and the arrow of its rows");
     R2dGameTreeRow row = {0};
     (void)EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = 2u, .row_out = &row);
@@ -383,17 +383,19 @@ static void state_checked(void)
                   (EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_SCALE),
               "the row and the tool have it");
     static const char s_broken[] = "tool nine\ncamera 1 2\nrow 99 12\nrow 4 x\noptions 1\n\nmoon 1 2 3\n";
-    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_broken, .length = sizeof(s_broken) - 1u) &&
-                  (EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_SCALE),
-              "a line that does not read changes nothing");
+    cli_check(
+        EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_broken, .length = EMBED_SIZEOF(s_broken) - 1u) &&
+            (EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_SCALE),
+        "a line that does not read changes nothing");
     static const char s_few[] = "options 0\n";
     static const char s_many[] = "options 1 0 0 0 0 0 0 0 0 0 0 0\n";
-    const int read = EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_few, .length = sizeof(s_few) - 1u);
+    const int read =
+        EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_few, .length = EMBED_SIZEOF(s_few) - 1u);
     cli_check(read && !EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT) &&
                   EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS) &&
                   EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_OUTLINE),
               "a line of options with one number changes one option");
-    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_many, .length = sizeof(s_many) - 1u) &&
+    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_many, .length = EMBED_SIZEOF(s_many) - 1u) &&
                   !EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT) &&
                   EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS),
               "a line with more numbers than the options changes none");
@@ -420,7 +422,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea why = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

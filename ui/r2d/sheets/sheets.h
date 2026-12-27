@@ -82,11 +82,12 @@ typedef struct CliServersSheetsCfg CliServersSheetsCfg;
 // put of a lower count than the last put of the file puts nothing. `missing` is what the bake does with an image that
 // no art has, and `culled` is 1 where it draws no back of an image (bake.h).
 //
-// Where `skeleton_read` is not NULL, the bake takes a copy of that skeleton, and the bytes at `text` name its state.
+// Where `skeleton_read` is not EMBED_NULL, the bake takes a copy of that skeleton, and the bytes at `text` name its
+// state.
 //
-// Where `stopped` is not NULL, the bake asks it with `run` before each frame, and an answer of 1 ends the bake with no
-// put. Such a bake of a file with no sheet first puts the setup pose alone, and then calls `put` where it is not NULL
-// (servers_sheets_bake.c)
+// Where `stopped` is not EMBED_NULL, the bake asks it with `run` before each frame, and an answer of 1 ends the bake
+// with no put. Such a bake of a file with no sheet first puts the setup pose alone, and then calls `put` where it is
+// not EMBED_NULL (servers_sheets_bake.c)
 void r2d_sheets_baked(const CliServersSheetsCfg *args);
 // the count of every put, which grows at each put of any file. A reader whose count changes reads its head again
 unsigned long long r2d_sheets_count(void);

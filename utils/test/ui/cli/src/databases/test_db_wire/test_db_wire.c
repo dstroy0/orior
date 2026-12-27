@@ -29,7 +29,7 @@ void tearDown(void)
 void test_a_failure_of_a_message_alone_writes_its_empty_code_detail_and_hint_and_the_pane_head_has_two_rows(void)
 {
     char text[512];
-    VerbaLinea out = {text, sizeof(text), 0ULL};
+    VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = &s_failure, .message = "the table is not there");
     TEST_ASSERT_EQUAL_STRING("the table is not there", s_failure.message);
     TEST_ASSERT_EQUAL_STRING("", s_failure.code);

@@ -19,7 +19,7 @@ _Alignas(8) static const
 int program_main(int count, char **arguments)
 {
     RunRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     if (!run_arguments(count, arguments, &request))
     {
         {
@@ -47,15 +47,15 @@ int program_main(int count, char **arguments)
         }
         return RUN_FAILED;
     }
-    const char *const label = (request.name != NULL) ? request.name : arguments[request.command];
-    if (request.parent != NULL)
+    const char *const label = (request.name != EMBED_NULL) ? request.name : arguments[request.command];
+    if (request.parent != EMBED_NULL)
     {
         return run_child(&request, arguments, count, affinity, label);
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     if (!run_signum(&request, arguments, count, &submit.signum, &error))
     {
         {
@@ -74,14 +74,14 @@ int program_main(int count, char **arguments)
     submit.override_budget = 1u;
     submit.error = &error;
     const unsigned long long submitted_at = run_now();
-    TesseraClient *client = NULL;
+    TesseraClient *client = EMBED_NULL;
     TesseraTicket ticket;
     if (tessera_job_submit(&submit, &client, &ticket) != 0L)
     {
         {
             // the endpoint of the system's daemon, which its service makes
             char endpoint[ENGINE_PATH_CAPACITY];
-            const int named = tessera_path_endpoint(endpoint, sizeof(endpoint));
+            const int named = tessera_path_endpoint(endpoint, EMBED_SIZEOF(endpoint));
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  tessera_run: ");
@@ -125,19 +125,19 @@ int program_main(int count, char **arguments)
         engine_note_written(&engine_note);
     }
     RunChannel channel;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &channel, .bytes = sizeof(channel), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &channel, .bytes = EMBED_SIZEOF(channel), .val = 0);
     int started_count = count - request.command;
     char **const watched = run_channel_open(&channel, &request, arguments + request.command, count - request.command,
                                             &submit.signum, &started_count);
-    char *const *const words = (watched != NULL) ? watched : (arguments + request.command);
+    char *const *const words = (watched != EMBED_NULL) ? watched : (arguments + request.command);
     PlatformProgram child;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = sizeof(child), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = EMBED_SIZEOF(child), .val = 0);
     int code = RUN_NOT_STARTED;
     // the whole processors of the reservation, and never none. A job reserves its tracked peak where that is more than
     // it named. The command can run on the count of whole ones in it
     const unsigned long long whole = ticket.granted / TESSERA_HOST_PROCESSOR;
     char job_text[24];
-    VerbaLinea job_line = mmgr_line_over(job_text, sizeof(job_text));
+    VerbaLinea job_line = mmgr_line_over(job_text, EMBED_SIZEOF(job_text));
     mmgr_line_decimal(&job_line, ticket.identity, 1u);
     const int job_named =
         (mmgr_line_finish(&job_line) != 0ULL) && platform_environment_set(TESSERA_JOB_VARIABLE, job_text);

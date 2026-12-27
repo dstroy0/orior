@@ -61,7 +61,7 @@ typedef struct
 
 // A catalog: its jobs, params, steps, arguments, lists of texts and texts in the storage passed to it. Each has how
 // many it holds and how many it may hold. The field `full` is 1 where one did not fit. Also the count that the code
-// takes its cell under, NULL where the caller passed its storage
+// takes its cell under, EMBED_NULL where the caller passed its storage
 typedef struct
 {
     CatalogJob *job;

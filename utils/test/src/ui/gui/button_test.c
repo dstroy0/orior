@@ -39,25 +39,23 @@ int program_main(int word_count, char **words)
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = BUTTON_TEST_WIDTH,
                .height = BUTTON_TEST_HEIGHT, .scale = 100);
-    EMBED_CALL(lights_table.display, LightsCfg, .width = CLI_CHECK_MONITOR_WIDTH,
-               .height = CLI_CHECK_MONITOR_HEIGHT);
+    EMBED_CALL(lights_table.display, LightsCfg, .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT);
     Light lights[LIGHTS_MAX];
-    const unsigned int light_count =
-        EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = &frame);
+    const unsigned int light_count = EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = &frame);
     Buttons buttons;
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &buttons);
-    cli_check((buttons.pressed == BEAD_TOOLS_MAX) && !buttons.atlas.made,
-              "buttons start at rest with nothing baked");
+    cli_check((buttons.pressed == BEAD_TOOLS_MAX) && !buttons.atlas.made, "buttons start at rest with nothing baked");
     cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &buttons, .time_ms = 1000ULL) == 0ULL,
               "buttons at rest end nothing");
     // two buttons: one at the window's head and one at its foot
     const Rect cells[2] = {{18, 60, 0, 0}, {18, 800, 0, 0}};
     const unsigned long long bytes =
-        EMBED_CALL(buttons_bake_table.bytes, ButtonsBakeCfg, .width = BUTTON_TEST_SIDE,
-                   .height = BUTTON_TEST_SIDE, .pad = BUTTON_TEST_PAD, .reach = BUTTON_TEST_REACH, .tools = 2u);
-    Color *const pixels_span = (Color *)(void *)EMBED_CALL(block_part.span, BlockPartCfg,
-                                                                 .part = BLOCK_BEAD, .segment = 0u, .bytes = bytes);
-    cli_check((bytes > 0ULL) && (pixels_span != NULL), "the sizes take bytes, which the block's bead part passes over");
+        EMBED_CALL(buttons_bake_table.bytes, ButtonsBakeCfg, .width = BUTTON_TEST_SIDE, .height = BUTTON_TEST_SIDE,
+                   .pad = BUTTON_TEST_PAD, .reach = BUTTON_TEST_REACH, .tools = 2u);
+    Color *const pixels_span =
+        (Color *)(void *)EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BEAD, .segment = 0u, .bytes = bytes);
+    cli_check((bytes > 0ULL) && (pixels_span != EMBED_NULL),
+              "the sizes take bytes, which the block's bead part passes over");
     cli_check(EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = &buttons, .palette = palette,
                          .width = BUTTON_TEST_SIDE, .height = BUTTON_TEST_SIDE, .pad = BUTTON_TEST_PAD,
                          .reach = BUTTON_TEST_REACH, .cells = cells, .tools = 2u, .lights = lights,
@@ -71,8 +69,7 @@ int program_main(int word_count, char **words)
 
     // the presses
     EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &buttons, .tool = 1u, .time_ms = 4000ULL);
-    cli_check((buttons.pressed == 1u) && (buttons.press[1].to == 2 * FIXED_ONE) &&
-                  (buttons.press[0].to == FIXED_ONE) &&
+    cli_check((buttons.pressed == 1u) && (buttons.press[1].to == 2 * FIXED_ONE) && (buttons.press[0].to == FIXED_ONE) &&
                   (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &buttons, .time_ms = 4000ULL) ==
                    4000ULL + BUTTONS_PRESS_MS),
               "a press flattens the button's own bead over the press's time");
@@ -93,8 +90,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &buttons, .time_ms = 5000ULL);
     cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &buttons, .time_ms = 5000ULL) == 0ULL,
               "a release with no button held does nothing");
-    EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &buttons, .tool = BEAD_TOOLS_MAX,
-               .time_ms = 5000ULL);
+    EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &buttons, .tool = BEAD_TOOLS_MAX, .time_ms = 5000ULL);
     cli_check(buttons.pressed == BEAD_TOOLS_MAX, "a press past the buttons does nothing");
 
     // the blit draws a button with its press located at the pressed frame, the cell's top right corner off its frost
@@ -108,16 +104,16 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 120, 120},
                .color = ground);
     EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &buttons, .tool = 0u, .time_ms = 6000ULL);
-    EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = &buttons, .raster = &raster, .tool = 0u,
-               .x = at_x, .y = at_y, .time_ms = 6000ULL + BUTTONS_PRESS_MS);
+    EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = &buttons, .raster = &raster, .tool = 0u, .x = at_x,
+               .y = at_y, .time_ms = 6000ULL + BUTTONS_PRESS_MS);
     const unsigned int glint_row = (unsigned int)at_y + BUTTON_TEST_PAD + 4u;
     const unsigned int glint_x = (unsigned int)at_x + BUTTON_TEST_PAD + 6u;
     cli_check(
         (raster.pixels[(glint_row * 120u) + glint_x] != ground) &&
             (raster.pixels[((unsigned int)at_y * 120u) + (unsigned int)at_x + buttons.atlas.cell_width - 1u] == ground),
         "a button drawn positions its bead at its cell");
-    EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = &buttons, .raster = &raster, .tool = 0u,
-               .x = at_x, .y = at_y, .fade = 255u, .time_ms = 6000ULL + BUTTONS_PRESS_MS);
+    EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = &buttons, .raster = &raster, .tool = 0u, .x = at_x,
+               .y = at_y, .fade = 255u, .time_ms = 6000ULL + BUTTONS_PRESS_MS);
     cli_check(raster.pixels[(glint_row * 120u) + glint_x] != ground, "a button faded whole positions nothing more");
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

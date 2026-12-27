@@ -1407,11 +1407,11 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "  standard deviations here if it is real.\n");
 
     unsigned long long *device_matrix = nullptr;
-    (void)platform_device_room_taken((embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
+    (void)platform_device_room_taken((embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long),
                                      platform_place_g_program_owner, 1, (void **)&device_matrix);
     // static for its size, and cleared here as a vector clears each element
     static unsigned long long matrix[(embed_word)INPUT_BITS * OUTPUT_BITS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = matrix, .bytes = sizeof(matrix), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = matrix, .bytes = EMBED_SIZEOF(matrix), .val = 0);
 
     if (conditional_only)
     {
@@ -1450,14 +1450,14 @@ int program_main(int argc, char **argv)
 
         const embed_word plane = (embed_word)INPUT_BITS * OUTPUT_BITS;
         unsigned long long *device_pair = nullptr;
-        (void)platform_device_room_taken(2u * plane * sizeof(unsigned long long), platform_place_g_program_owner, 1,
-                                         (void **)&device_pair);
+        (void)platform_device_room_taken(2u * plane * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+                                         1, (void **)&device_pair);
         // static for its size, and cleared here as a vector clears each element
         static unsigned long long both[2u * plane];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = both, .bytes = sizeof(both), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = both, .bytes = EMBED_SIZEOF(both), .val = 0);
 
         unsigned long long *device_counts = nullptr;
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_counts);
 
         mmgr_line_put(platform_line_out(), "\n  ");
@@ -1492,18 +1492,19 @@ int program_main(int argc, char **argv)
             const embed_u64 seed = 353535001ULL + ((embed_u64)at_round * 1000003ULL);
 
             unsigned long long ones = 0ULL;
-            (void)platform_device_filled(device_counts, (unsigned char)(0), sizeof(unsigned long long));
+            (void)platform_device_filled(device_counts, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(count_gate, 256, 256, 0u, trials, seed, GATE_AT, GATE_BIT, device_counts);
             (void)platform_device_waited();
-            (void)platform_device_crossed_out(&ones, device_counts, sizeof(unsigned long long));
+            (void)platform_device_crossed_out(&ones, device_counts, EMBED_SIZEOF(unsigned long long));
             const double high = (double)ones;
             const double low = (double)trials - high;
 
-            (void)platform_device_filled(device_pair, (unsigned char)(0), 2u * plane * sizeof(unsigned long long));
+            (void)platform_device_filled(device_pair, (unsigned char)(0),
+                                         2u * plane * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_conditional_row, INPUT_BITS, 256, 0u, trials, seed, at_round, GATE_AT, GATE_BIT,
                                    device_pair);
             (void)platform_device_waited();
-            (void)platform_device_crossed_out(both, device_pair, 2u * plane * sizeof(unsigned long long));
+            (void)platform_device_crossed_out(both, device_pair, 2u * plane * EMBED_SIZEOF(unsigned long long));
 
             // Each half folded onto the residues, then the halves subtracted. Anything that the two regimes share
             // cancels, and that is the intent: the common mode goes with it.
@@ -1624,7 +1625,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), " pairs.\n");
 
         unsigned long long *device_best = nullptr;
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_best);
 
         mmgr_line_put(platform_line_out(), "\n  ");
@@ -1661,17 +1662,17 @@ int program_main(int argc, char **argv)
         {
             const unsigned long long empty = ~0ULL;
 
-            (void)platform_device_crossed_into(device_best, &empty, sizeof(unsigned long long));
+            (void)platform_device_crossed_into(device_best, &empty, EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(sweep_linear_weight, 256, 256, 0u, at_round, 0u, SINGLES, device_best);
             (void)platform_device_waited();
             unsigned long long one_best = 0ULL;
-            (void)platform_device_crossed_out(&one_best, device_best, sizeof(unsigned long long));
+            (void)platform_device_crossed_out(&one_best, device_best, EMBED_SIZEOF(unsigned long long));
 
-            (void)platform_device_crossed_into(device_best, &empty, sizeof(unsigned long long));
+            (void)platform_device_crossed_into(device_best, &empty, EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(sweep_linear_weight, 1024, 256, 0u, at_round, 1u, PAIRS, device_best);
             (void)platform_device_waited();
             unsigned long long two_best = 0ULL;
-            (void)platform_device_crossed_out(&two_best, device_best, sizeof(unsigned long long));
+            (void)platform_device_crossed_out(&two_best, device_best, EMBED_SIZEOF(unsigned long long));
 
             const unsigned one_weight = (unsigned)(one_best >> 40);
             const unsigned long long one_where = one_best & 0xffffffffffULL;
@@ -1789,11 +1790,11 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "\n");
 
         unsigned long long *device_tally = nullptr;
-        (void)platform_device_room_taken(32u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(32u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_tally);
         // static for its size, and cleared here as a vector clears each element
         static unsigned long long tally[32u];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = sizeof(tally), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = EMBED_SIZEOF(tally), .val = 0);
 
         int last_lock = -1;
         for (unsigned at_round = 2u; at_round <= DEEPEST; at_round += 1u)
@@ -1801,13 +1802,13 @@ int program_main(int argc, char **argv)
             // The reference, computed on the device once per depth. It is linear, and the base message is therefore
             // irrelevant: it carries no sampling error at all.
             embed_u32 *device_reference = nullptr;
-            (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+            (void)platform_device_room_taken(8u * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                              (void **)&device_reference);
             PLATFORM_DEVICE_LAUNCH(make_reference, 1, 1, 0u, at_round, WHERE, device_reference);
             (void)platform_device_waited();
 
             embed_u32 reference[8];
-            (void)platform_device_crossed_out(reference, device_reference, 8u * sizeof(embed_u32));
+            (void)platform_device_crossed_out(reference, device_reference, 8u * EMBED_SIZEOF(embed_u32));
 
             unsigned reference_weight = 0u;
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
@@ -1820,11 +1821,11 @@ int program_main(int argc, char **argv)
                 }
             }
 
-            (void)platform_device_filled(device_tally, (unsigned char)(0), 32u * sizeof(unsigned long long));
+            (void)platform_device_filled(device_tally, (unsigned char)(0), 32u * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(lock_against_reference, 256, 256, 0u, trials, 242424001ULL + (at_round * 1000003ULL),
                                    at_round, WHERE, device_reference, device_tally);
             (void)platform_device_waited();
-            (void)platform_device_crossed_out(tally, device_tally, 32u * sizeof(unsigned long long));
+            (void)platform_device_crossed_out(tally, device_tally, 32u * EMBED_SIZEOF(unsigned long long));
             platform_device_given(device_reference, platform_place_g_program_owner);
 
             // The tally counts agreement over the set bits of the reference only. A bit that the reference does not
@@ -1916,7 +1917,7 @@ int program_main(int argc, char **argv)
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(field), .val = 0);
         double folded[32];
 
         const unsigned FROM = 4u;
@@ -1937,7 +1938,7 @@ int program_main(int argc, char **argv)
             {"no_schedule", PART_EVERYTHING & ~PART_SCHEDULE},
             {"no_constant", PART_EVERYTHING & ~PART_CONSTANT},
         };
-        const unsigned HOW_MANY = (unsigned)(sizeof(variants) / sizeof(variants[0]));
+        const unsigned HOW_MANY = (unsigned)(EMBED_SIZEOF(variants) / EMBED_SIZEOF(variants[0]));
 
         // the table grows over every round, thus it is on the movable tier. It goes whole to the run's writer at
         // the end, as schedule.cu files its program
@@ -1959,13 +1960,14 @@ int program_main(int argc, char **argv)
             for (unsigned at_round = FROM; at_round <= UNTIL; at_round += 1u)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                        616161001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                        variants[which].part_mask);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
-                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
 
@@ -2027,7 +2029,7 @@ int program_main(int argc, char **argv)
             {13u, 20u, 25u, "others raised, 25 kept"}, {2u, 13u, 22u, "Sigma0's amounts"},
             {7u, 18u, 25u, "small sigma0's, 25 kept"},
         };
-        const unsigned HOW_MANY = (unsigned)(sizeof(tried) / sizeof(tried[0]));
+        const unsigned HOW_MANY = (unsigned)(EMBED_SIZEOF(tried) / EMBED_SIZEOF(tried[0]));
         const unsigned AT_ROUND = 12u;
 
         mmgr_line_put(platform_line_out(), "\n  Certain cells at round ");
@@ -2061,12 +2063,13 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_rotated_row, INPUT_BITS, 256, 0u, trials, 979797001ULL, AT_ROUND,
                                    tried[which].a, tried[which].b, tried[which].c, device_matrix);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             unsigned by_residue[32];
             for (unsigned at = 0u; at < 32u; at += 1u)
@@ -2095,7 +2098,7 @@ int program_main(int argc, char **argv)
             }
 
             char where[128];
-            VerbaLinea where_line = mmgr_line_over(where, sizeof(where));
+            VerbaLinea where_line = mmgr_line_over(where, EMBED_SIZEOF(where));
             for (unsigned at = 1u; at < 32u; at += 1u)
             {
                 if ((by_residue[at] != 0u) && (where_line.at < 100u))
@@ -2110,7 +2113,7 @@ int program_main(int argc, char **argv)
             if (used == 0u)
             {
                 {
-                    VerbaLinea text_line = mmgr_line_over(where, sizeof(where));
+                    VerbaLinea text_line = mmgr_line_over(where, EMBED_SIZEOF(where));
                     mmgr_line_put(&text_line, "none");
                     (void)mmgr_line_finish(&text_line);
                 }
@@ -2118,7 +2121,7 @@ int program_main(int argc, char **argv)
 
             char label[40];
             {
-                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea text_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(tried[which].a), 1u);
                 mmgr_line_put(&text_line, ",");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(tried[which].b), 1u);
@@ -2396,13 +2399,14 @@ int program_main(int argc, char **argv)
         {
             const unsigned at_round = LOOKS[which];
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                    686868001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                    PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             // Which state words receive them, and whether the input and output bit positions match within their words.
             // The model says they must, because bit k drives bit k.
@@ -2454,7 +2458,7 @@ int program_main(int argc, char **argv)
                 mmgr_line_put(platform_line_out(), ":");
                 {
                     char piece_1[64];
-                    VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                    VerbaLinea piece_1_line = mmgr_line_over(piece_1, EMBED_SIZEOF(piece_1));
                     mmgr_line_decimal(&piece_1_line, (embed_u64)(unsigned)(by_state[slot]), 1u);
                     (void)mmgr_line_finish(&piece_1_line);
                     mmgr_line_put_columns(platform_line_out(), piece_1, 5u);
@@ -2620,13 +2624,14 @@ int program_main(int argc, char **argv)
         for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                    575757001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                    PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             unsigned long long never_all = 0ULL;
             unsigned long long always_all = 0ULL;
@@ -2767,7 +2772,7 @@ int program_main(int argc, char **argv)
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(field), .val = 0);
         double folded[32];
 
         const unsigned DEEPEST = 48u;
@@ -2784,7 +2789,7 @@ int program_main(int argc, char **argv)
             {"no_addition", PART_EVERYTHING & ~PART_ADDITION, false},
             {"no_sigma1", PART_EVERYTHING & ~PART_BIG_ONE, false},
         };
-        const unsigned HOW_MANY = (unsigned)(sizeof(sources) / sizeof(sources[0]));
+        const unsigned HOW_MANY = (unsigned)(EMBED_SIZEOF(sources) / EMBED_SIZEOF(sources[0]));
 
         // the table grows over every round, thus it is on the movable tier. It goes whole to the run's writer at
         // the end, as schedule.cu files its program
@@ -2805,7 +2810,7 @@ int program_main(int argc, char **argv)
             {
                 const embed_u64 seed = 464646001ULL + ((embed_u64)at_round * 1000003ULL);
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 if (sources[which].random)
                 {
                     PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, seed, device_matrix, 0u);
@@ -2817,7 +2822,8 @@ int program_main(int argc, char **argv)
                 }
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
-                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
 
                 fold_onto_residue(field, folded);
@@ -2909,22 +2915,22 @@ int program_main(int argc, char **argv)
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(field), .val = 0);
         double folded[32];
 
         const unsigned DEEPEST = 64u;
         // static for its size, and cleared here as a vector clears each element
         static double residue_by_round[(embed_word)32u * DEEPEST];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = residue_by_round, .bytes = sizeof(residue_by_round), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = residue_by_round, .bytes = EMBED_SIZEOF(residue_by_round), .val = 0);
         // static for its size, and cleared here as a vector clears each element
         static double inbit_by_round[(embed_word)INPUT_BITS * DEEPEST];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = inbit_by_round, .bytes = sizeof(inbit_by_round), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = inbit_by_round, .bytes = EMBED_SIZEOF(inbit_by_round), .val = 0);
         // static for its size, and cleared here as a vector clears each element
         static double outbit_by_round[(embed_word)OUTPUT_BITS * DEEPEST];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = outbit_by_round, .bytes = sizeof(outbit_by_round), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = outbit_by_round, .bytes = EMBED_SIZEOF(outbit_by_round), .val = 0);
         // static for its size, and cleared here as a vector clears each element
         static double word_by_word[(embed_word)16u * 8u * DEEPEST];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = word_by_word, .bytes = sizeof(word_by_word), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = word_by_word, .bytes = EMBED_SIZEOF(word_by_word), .val = 0);
 
         mmgr_line_put(platform_line_out(), "\n  Filling ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(DEEPEST), 1u);
@@ -2937,13 +2943,14 @@ int program_main(int argc, char **argv)
         {
             const unsigned slot = at_round - 1u;
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                    929292001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                    PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
             fill_deviation_field(matrix, trials, field);
 
             fold_onto_residue(field, folded);
@@ -3110,7 +3117,7 @@ int program_main(int argc, char **argv)
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(field), .val = 0);
         double folded[32];
 
         const unsigned FROM = 10u;
@@ -3134,10 +3141,10 @@ int program_main(int argc, char **argv)
         {
             // static for its size, and cleared here as a vector clears each element
             static double line_real[(embed_word)TONES * WALK];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = sizeof(line_real), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = EMBED_SIZEOF(line_real), .val = 0);
             // static for its size, and cleared here as a vector clears each element
             static double line_imaginary[(embed_word)TONES * WALK];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = sizeof(line_imaginary), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = EMBED_SIZEOF(line_imaginary), .val = 0);
             const char *label = (source == 0u) ? "walking wave, control" : "SHA-256";
 
             for (unsigned step = 0u; step < WALK; step += 1u)
@@ -3146,7 +3153,7 @@ int program_main(int argc, char **argv)
                 const embed_u64 seed = 818181001ULL + ((embed_u64)at_round * 1000003ULL);
 
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 if (source == 0u)
                 {
                     // A wave of fixed amplitude that walks one residue per round. The fit must return drift 1 and decay
@@ -3161,7 +3168,8 @@ int program_main(int argc, char **argv)
                 }
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
-                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
 
@@ -3343,7 +3351,7 @@ int program_main(int argc, char **argv)
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(field), .val = 0);
         double folded[32];
         const double white_error = 1.0 / arith_root((double)(INPUT_BITS * OUTPUT_BITS));
 
@@ -3400,16 +3408,17 @@ int program_main(int argc, char **argv)
         for (unsigned strength = 8u; strength <= FAINTEST; strength += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_wave_row, INPUT_BITS, 256, 0u, trials, 606060001ULL + (strength * 7919ULL),
                                    device_matrix, WAVE_FREQUENCY, strength, 0u);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
             fill_deviation_field(matrix, trials, field);
 
             double total = 0.0;
-            for (embed_word at = 0u; at < (sizeof(field) / sizeof(field[0])); at += 1u)
+            for (embed_word at = 0u; at < (EMBED_SIZEOF(field) / EMBED_SIZEOF(field[0])); at += 1u)
             {
                 total += field[at] * field[at];
             }
@@ -3465,7 +3474,7 @@ int program_main(int argc, char **argv)
         {
             const char *label = "";
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             if (which == 0u)
             {
                 label = "harness alone";
@@ -3491,7 +3500,8 @@ int program_main(int argc, char **argv)
             }
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
             fill_deviation_field(matrix, trials, field);
 
             mmgr_line_put(platform_line_out(), "  ");
@@ -3582,10 +3592,10 @@ int program_main(int argc, char **argv)
         {
             // static for its size, and cleared here as a vector clears each element
             static double line_real[(embed_word)TONES * SPAN];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = sizeof(line_real), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = EMBED_SIZEOF(line_real), .val = 0);
             // static for its size, and cleared here as a vector clears each element
             static double line_imaginary[(embed_word)TONES * SPAN];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = sizeof(line_imaginary), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = EMBED_SIZEOF(line_imaginary), .val = 0);
             const char *label = "";
 
             for (unsigned step = 0u; step < SPAN; step += 1u)
@@ -3594,7 +3604,7 @@ int program_main(int argc, char **argv)
                 const embed_u64 seed = 515151001ULL + ((embed_u64)at_round * 1000003ULL);
 
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 if (source == 0u)
                 {
                     label = "harness alone";
@@ -3617,7 +3627,8 @@ int program_main(int argc, char **argv)
                 }
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
-                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
 
@@ -3931,12 +3942,12 @@ int program_main(int argc, char **argv)
     for (unsigned rounds = first_round; rounds <= last_round; rounds += 1u)
     {
         (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                     (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                     (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
         PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL + (rounds * 7919ULL), rounds,
                                device_matrix, PART_EVERYTHING);
         (void)platform_device_waited();
-        (void)platform_device_crossed_out(matrix, device_matrix,
-                                          (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+        (void)platform_device_crossed_out(
+            matrix, device_matrix, (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) * EMBED_SIZEOF(unsigned long long));
 
         // Their SAC value: whichever entry of the matrix sits furthest from one half, the strictest single number that
         // the matrix supports.
@@ -3958,7 +3969,7 @@ int program_main(int argc, char **argv)
         // The matrix holds 131072 entries. The largest deviation among them therefore peaks near sqrt(2 ln 131072) =
         // 4.85 standard deviations, with or without anything there. Anything at or under that is the null, however
         // small the probability of one entry alone.
-        const double null_peak = arith_root(2.0 * arith_log((double)(sizeof(matrix) / sizeof(matrix[0]))));
+        const double null_peak = arith_root(2.0 * arith_log((double)(EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0]))));
         const char *verdict = (sigmas > (null_peak + 2.0)) ? "OFF" : "flat";
         mmgr_line_put(platform_line_out(), "  ");
         mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
@@ -4024,19 +4035,20 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < VARIANTS; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, at_round, device_matrix,
                                    masks[which]);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             double total = 0.0;
             for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 total += (double)matrix[at] / (double)trials;
             }
-            means[which] = total / (double)(sizeof(matrix) / sizeof(matrix[0]));
+            means[which] = total / (double)(EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0]));
             mmgr_line_put(platform_line_out(), "  ");
             mmgr_line_put_columns(platform_line_out(), named[which], 18u);
             mmgr_line_put(platform_line_out(), " ");
@@ -4146,12 +4158,13 @@ int program_main(int argc, char **argv)
             for (unsigned arm = 0u; arm < 2u; arm += 1u)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds_at[which],
                                        device_matrix, masks[arm]);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
-                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
 
                 double widest = 0.0;
                 for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
@@ -4275,12 +4288,13 @@ int program_main(int argc, char **argv)
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds, device_matrix,
                                        arm_mask[arm]);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
-                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
 
                 double total = 0.0;
                 for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
@@ -4288,7 +4302,7 @@ int program_main(int argc, char **argv)
                     const double rate = (double)matrix[at] / (double)trials;
                     total += (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
                 }
-                held[arm][rounds - FIRST_SPEED] = total / (double)(sizeof(matrix) / sizeof(matrix[0]));
+                held[arm][rounds - FIRST_SPEED] = total / (double)(EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0]));
                 mmgr_line_put(platform_line_out(), " ");
                 mmgr_line_fixed(platform_line_out(), (double)(held[arm][rounds - FIRST_SPEED]), 8u, 13u, EMBED_FALSE);
             }
@@ -4389,11 +4403,11 @@ int program_main(int argc, char **argv)
         embed_u32 *device_base = nullptr;
         unsigned *device_positions = nullptr;
         embed_u32 *device_folded = nullptr;
-        (void)platform_device_room_taken(16u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(16u * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                          (void **)&device_base);
-        (void)platform_device_room_taken(MOST_DIMENSION * sizeof(unsigned), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(MOST_DIMENSION * EMBED_SIZEOF(unsigned), platform_place_g_program_owner, 1,
                                          (void **)&device_positions);
-        (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(8u * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                          (void **)&device_folded);
 
         mmgr_line_put(platform_line_out(), "\n  Degree lower bound, the smallest dimension whose fold is nonzero\n");
@@ -4446,9 +4460,10 @@ int program_main(int argc, char **argv)
                             positions[bit] = ((base_at * 37u) + (bit * 13u)) % 128u;
                         }
 
-                        (void)platform_device_crossed_into(device_base, base, sizeof(base));
-                        (void)platform_device_crossed_into(device_positions, positions, dimension * sizeof(unsigned));
-                        (void)platform_device_filled(device_folded, (unsigned char)(0), 8u * sizeof(embed_u32));
+                        (void)platform_device_crossed_into(device_base, base, EMBED_SIZEOF(base));
+                        (void)platform_device_crossed_into(device_positions, positions,
+                                                           dimension * EMBED_SIZEOF(unsigned));
+                        (void)platform_device_filled(device_folded, (unsigned char)(0), 8u * EMBED_SIZEOF(embed_u32));
 
                         const unsigned blocks = (unsigned)(((1ULL << dimension) + 255ULL) / 256ULL);
                         PLATFORM_DEVICE_LAUNCH(fold_cube, (blocks > 0u) ? blocks : 1u, 256, 0u, device_base,
@@ -4456,7 +4471,7 @@ int program_main(int argc, char **argv)
                         (void)platform_device_waited();
 
                         embed_u32 folded[8];
-                        (void)platform_device_crossed_out(folded, device_folded, sizeof(folded));
+                        (void)platform_device_crossed_out(folded, device_folded, EMBED_SIZEOF(folded));
                         for (unsigned slot = 0u; slot < 8u; slot += 1u)
                         {
                             any_nonzero |= (folded[slot] != 0u) ? 1 : 0;
@@ -4541,11 +4556,11 @@ int program_main(int argc, char **argv)
         const char *arm_name[ARMS] = {"full", "Maj only", "Choose only", "carry only", "linear"};
 
         unsigned long long *device_agree = nullptr;
-        (void)platform_device_room_taken((embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
+        (void)platform_device_room_taken((embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long),
                                          platform_place_g_program_owner, 1, (void **)&device_agree);
         // static for its size, and cleared here as a vector clears each element
         static unsigned long long agree[(embed_word)INPUT_BITS * OUTPUT_BITS];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = agree, .bytes = sizeof(agree), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = agree, .bytes = EMBED_SIZEOF(agree), .val = 0);
 
         mmgr_line_put(platform_line_out(), "\n  Largest linear correlation, |2p-1| over the 512 by 256 masks\n");
         mmgr_line_put(platform_line_out(), "\n  ");
@@ -4571,15 +4586,16 @@ int program_main(int argc, char **argv)
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 (void)platform_device_filled(device_agree, (unsigned char)(0),
-                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_linear_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds, arm_mask[arm],
                                        device_agree);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(agree, device_agree,
-                                                  (sizeof(agree) / sizeof(agree[0])) * sizeof(unsigned long long));
+                                                  (EMBED_SIZEOF(agree) / EMBED_SIZEOF(agree[0])) *
+                                                      EMBED_SIZEOF(unsigned long long));
 
                 double loudest = 0.0;
-                for (embed_word at = 0u; at < (sizeof(agree) / sizeof(agree[0])); at += 1u)
+                for (embed_word at = 0u; at < (EMBED_SIZEOF(agree) / EMBED_SIZEOF(agree[0])); at += 1u)
                 {
                     const double rate = (double)agree[at] / (double)trials;
                     const double correlation = (rate * 2.0) - 1.0;
@@ -4698,12 +4714,13 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds_at[which],
                                    device_matrix, PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             double folded[RESIDUES];
             double counted_in[RESIDUES];
@@ -4755,10 +4772,10 @@ int program_main(int argc, char **argv)
             {
                 const unsigned step = (loud_residue + 32u - last_residue) % 32u;
                 {
-                    VerbaLinea text_line = mmgr_line_over(walked, sizeof(walked));
+                    VerbaLinea text_line = mmgr_line_over(walked, EMBED_SIZEOF(walked));
                     {
                         char piece_1[64];
-                        VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                        VerbaLinea piece_1_line = mmgr_line_over(piece_1, EMBED_SIZEOF(piece_1));
                         if ((embed_i64)(int)((step <= 16u) ? (int)step : ((int)step - 32)) >= 0)
                         {
                             mmgr_line_ch(&piece_1_line, '+');
@@ -4774,7 +4791,7 @@ int program_main(int argc, char **argv)
             else
             {
                 {
-                    VerbaLinea text_line = mmgr_line_over(walked, sizeof(walked));
+                    VerbaLinea text_line = mmgr_line_over(walked, EMBED_SIZEOF(walked));
                     mmgr_line_put(&text_line, "-");
                     (void)mmgr_line_finish(&text_line);
                 }
@@ -4946,12 +4963,13 @@ int program_main(int argc, char **argv)
         for (unsigned rounds = FIRST_SEEN; rounds <= LAST_SEEN; rounds += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds, device_matrix,
                                    PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             // Magnitude instead of the signed value, because a mass distribution has no sign. The signed fold is the
             // right reading to find a ridge, and the wrong one to weigh it.
@@ -5007,7 +5025,7 @@ int program_main(int argc, char **argv)
                     moved += 32.0;
                 }
                 {
-                    VerbaLinea text_line = mmgr_line_over(drift, sizeof(drift));
+                    VerbaLinea text_line = mmgr_line_over(drift, EMBED_SIZEOF(drift));
                     mmgr_line_fixed(&text_line, (double)(moved), 3u, 0u, EMBED_TRUE);
                     (void)mmgr_line_finish(&text_line);
                 }
@@ -5015,7 +5033,7 @@ int program_main(int argc, char **argv)
             else
             {
                 {
-                    VerbaLinea text_line = mmgr_line_over(drift, sizeof(drift));
+                    VerbaLinea text_line = mmgr_line_over(drift, EMBED_SIZEOF(drift));
                     mmgr_line_put(&text_line, "-");
                     (void)mmgr_line_finish(&text_line);
                 }
@@ -5101,12 +5119,13 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds_at[which],
                                    device_matrix, PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             // Correlation of row i against row i+s rotated back by s, over every pair of input bits inside one word and
             // every shift. The rotation stays within the word, and does not cross the whole row, because a word
@@ -5233,18 +5252,18 @@ int program_main(int argc, char **argv)
         unsigned long long *device_agreed = nullptr;
         unsigned long long *device_compared = nullptr;
         unsigned long long *device_position = nullptr;
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_agreed);
-        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_compared);
-        (void)platform_device_room_taken(32u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(32u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_position);
 
         // The arm checks the inverse before it reads anything from it. Every direction figure below depends on
         // decompress_to as the inverse of compress_to. This check measures that, and assumes nothing.
         {
             unsigned long long *device_failed = nullptr;
-            (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+            (void)platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                              (void **)&device_failed);
             mmgr_line_put(platform_line_out(),
                           "\n  Round trip, both variants, before anything is read from the inverse\n");
@@ -5262,11 +5281,11 @@ int program_main(int argc, char **argv)
             unsigned long long any_failed = 0u;
             for (unsigned rounds = 1u; rounds <= 24u; rounds += 7u)
             {
-                (void)platform_device_filled(device_failed, (unsigned char)(0), sizeof(unsigned long long));
+                (void)platform_device_filled(device_failed, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(round_trip_check, 256, 128, 0u, 4096ULL, 20260909ULL, rounds, device_failed);
                 (void)platform_device_waited();
                 unsigned long long failed = 0u;
-                (void)platform_device_crossed_out(&failed, device_failed, sizeof(failed));
+                (void)platform_device_crossed_out(&failed, device_failed, EMBED_SIZEOF(failed));
                 any_failed += failed;
                 mmgr_line_put(platform_line_out(), "  ");
                 mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
@@ -5334,16 +5353,16 @@ int program_main(int argc, char **argv)
             double above[2];
             for (int backward = 0; backward < 2; backward += 1)
             {
-                (void)platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long));
-                (void)platform_device_filled(device_compared, (unsigned char)(0), sizeof(unsigned long long));
+                (void)platform_device_filled(device_agreed, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+                (void)platform_device_filled(device_compared, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(carry_free_agreement, 2048, 128, 0u, trials, 20260909ULL, rounds, device_agreed,
                                        device_compared, backward, device_position);
                 (void)platform_device_waited();
 
                 unsigned long long agreed = 0u;
                 unsigned long long compared = 0u;
-                (void)platform_device_crossed_out(&agreed, device_agreed, sizeof(agreed));
-                (void)platform_device_crossed_out(&compared, device_compared, sizeof(compared));
+                (void)platform_device_crossed_out(&agreed, device_agreed, EMBED_SIZEOF(agreed));
+                (void)platform_device_crossed_out(&compared, device_compared, EMBED_SIZEOF(compared));
                 above[backward] = (compared > 0u) ? ((((double)agreed / (double)compared) - 0.5) * 2.0) : 0.0;
             }
 
@@ -5352,12 +5371,12 @@ int program_main(int argc, char **argv)
             if (rounds > 1u)
             {
                 {
-                    VerbaLinea text_line = mmgr_line_over(forward_step, sizeof(forward_step));
+                    VerbaLinea text_line = mmgr_line_over(forward_step, EMBED_SIZEOF(forward_step));
                     mmgr_line_fixed(&text_line, (double)(above[0] - last_seen[0]), 4u, 0u, EMBED_TRUE);
                     (void)mmgr_line_finish(&text_line);
                 }
                 {
-                    VerbaLinea text_line = mmgr_line_over(inverse_step, sizeof(inverse_step));
+                    VerbaLinea text_line = mmgr_line_over(inverse_step, EMBED_SIZEOF(inverse_step));
                     mmgr_line_fixed(&text_line, (double)(above[1] - last_seen[1]), 4u, 0u, EMBED_TRUE);
                     (void)mmgr_line_finish(&text_line);
                 }
@@ -5365,12 +5384,12 @@ int program_main(int argc, char **argv)
             else
             {
                 {
-                    VerbaLinea text_line = mmgr_line_over(forward_step, sizeof(forward_step));
+                    VerbaLinea text_line = mmgr_line_over(forward_step, EMBED_SIZEOF(forward_step));
                     mmgr_line_put(&text_line, "-");
                     (void)mmgr_line_finish(&text_line);
                 }
                 {
-                    VerbaLinea text_line = mmgr_line_over(inverse_step, sizeof(inverse_step));
+                    VerbaLinea text_line = mmgr_line_over(inverse_step, EMBED_SIZEOF(inverse_step));
                     mmgr_line_put(&text_line, "-");
                     (void)mmgr_line_finish(&text_line);
                 }
@@ -5422,17 +5441,17 @@ int program_main(int argc, char **argv)
         const unsigned halfway[2] = {11u, 6u};
         for (int backward = 0; backward < 2; backward += 1)
         {
-            (void)platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long));
-            (void)platform_device_filled(device_compared, (unsigned char)(0), sizeof(unsigned long long));
-            (void)platform_device_filled(device_position, (unsigned char)(0), 32u * sizeof(unsigned long long));
+            (void)platform_device_filled(device_agreed, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+            (void)platform_device_filled(device_compared, (unsigned char)(0), EMBED_SIZEOF(unsigned long long));
+            (void)platform_device_filled(device_position, (unsigned char)(0), 32u * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(carry_free_agreement, 2048, 128, 0u, trials, 20260909ULL, halfway[backward],
                                    device_agreed, device_compared, backward, device_position);
             (void)platform_device_waited();
 
             unsigned long long counts[32];
             unsigned long long compared = 0u;
-            (void)platform_device_crossed_out(counts, device_position, sizeof(counts));
-            (void)platform_device_crossed_out(&compared, device_compared, sizeof(compared));
+            (void)platform_device_crossed_out(counts, device_position, EMBED_SIZEOF(counts));
+            (void)platform_device_crossed_out(&compared, device_compared, EMBED_SIZEOF(compared));
 
             // The arm compares each position once per word per trial. The denominator is therefore the total compared
             // bits divided by the thirty-two positions.
@@ -5525,12 +5544,13 @@ int program_main(int argc, char **argv)
         for (unsigned draw = 0u; draw < CONTROLS; draw += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, 777000001ULL + (draw * 2654435761ULL),
                                    device_matrix, 0u);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
@@ -5577,12 +5597,13 @@ int program_main(int argc, char **argv)
         for (unsigned draw = 0u; draw < CONTROLS; draw += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 313000007ULL + (draw * 2654435761ULL),
                                    SPREAD_AT, device_matrix, PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
@@ -5662,7 +5683,7 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * EMBED_SIZEOF(unsigned long long));
             // A different stream per depth. One shared seed across depths means the same messages at different round
             // counts, and their excesses correlate. A pool of them, divided by the square root of the count, would
             // inflate the significance of whatever they share.
@@ -5671,7 +5692,8 @@ int program_main(int argc, char **argv)
                                    PART_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
-                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
+                                              (EMBED_SIZEOF(matrix) / EMBED_SIZEOF(matrix[0])) *
+                                                  EMBED_SIZEOF(unsigned long long));
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;

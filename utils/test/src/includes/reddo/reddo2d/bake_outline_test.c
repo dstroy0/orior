@@ -59,14 +59,14 @@ static unsigned int posed(void)
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     // the text of the check is a few hundred bytes
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text,
                                             .length = length, .counts_out = &counts);
     if (counted != REDDO2D_READ)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -145,7 +145,7 @@ static void outlines_checked(void)
     images[3].width = 0u;
     images[3].height = 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = images[3].box, .src = ((const float[4]){1.0f, -3.0f, 4.0f, 2.0f}),
-               .bytes = sizeof(images[3].box));
+               .bytes = EMBED_SIZEOF(images[3].box));
     EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
                .images_read = images, .images = 8u, .outlines_out = outlines, .places_out = places);
     static const float drawing[8] = {22.0f, -6.0f, 30.0f, -6.0f, 30.0f, -2.0f, 22.0f, -2.0f};
@@ -164,9 +164,9 @@ static void boxes_checked(void)
     static Reddo2dSvgFile s_file;
     unsigned int line = 0u;
     // the text of the check is a few hundred bytes
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_art, .length = (unsigned int)sizeof(s_art) - 1u,
-                   .file = &s_file, .owner = g_view_owner, .line_out = &line);
+    const unsigned int answer = EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_art,
+                                           .length = (unsigned int)EMBED_SIZEOF(s_art) - 1u, .file = &s_file,
+                                           .owner = g_view_owner, .line_out = &line);
     cli_check((answer == REDDO2D_READ) && (s_file.document.groups_count == 2u), "the art of two groups reads");
     if (answer != REDDO2D_READ)
     {

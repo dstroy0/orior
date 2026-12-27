@@ -345,7 +345,7 @@ static const PiTowerPublished s_pi_tower_published[] = {
     {10000000ULL, "17AF5863EFED8D"}, {100000000ULL, "ECB840E21926EC"},
 };
 
-#define PI_TOWER_PUBLISHED_COUNT (sizeof(s_pi_tower_published) / sizeof(s_pi_tower_published[0]))
+#define PI_TOWER_PUBLISHED_COUNT (EMBED_SIZEOF(s_pi_tower_published) / EMBED_SIZEOF(s_pi_tower_published[0]))
 
 // how a segment went: if every window ran, if the engine summed every window, and if every overlap agreed
 typedef struct

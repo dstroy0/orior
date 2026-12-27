@@ -12,7 +12,7 @@ void window_preferences_view_setting_save(const WindowPreferencesViewCfg *args)
 
 void window_preferences_view_percent_read(const WindowPreferencesViewCfg *args)
 {
-    if (args->value == NULL)
+    if (args->value == EMBED_NULL)
     {
         return;
     }
@@ -58,9 +58,10 @@ static void preferences_color_apply(const WindowPreferencesViewCfg *args)
     {
         char name[WINDOW_PREFERENCES_TEXT];
         EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &own->colors, .at = at, .name = name,
-                   .size = sizeof(name));
-        if (!cellul.eq(&(CatenaFinitaCfg){
-                .src = name, .other = args->key + sizeof(WINDOW_PREFERENCES_COLOR_KEY) - 1u, .cap = sizeof(name)}))
+                   .size = EMBED_SIZEOF(name));
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = name,
+                                          .other = args->key + EMBED_SIZEOF(WINDOW_PREFERENCES_COLOR_KEY) - 1u,
+                                          .cap = EMBED_SIZEOF(name)}))
         {
             continue;
         }
@@ -93,7 +94,7 @@ int window_preferences_view_setting_apply(const WindowPreferencesViewCfg *args)
     if (EMBED_CALL(preferences_is, WindowPreferencesViewCfg, .name = args->key, .key = WINDOW_PREFERENCES_LANGUAGE_KEY))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (!messages_locale(&(MessageCfg){.tag = args->value, .err_msg = &err_msg}) &&
             (mmgr_line_finish(&err_msg) != 0ULL))
         {
@@ -134,7 +135,7 @@ int window_preferences_view_setting_apply(const WindowPreferencesViewCfg *args)
     if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = WINDOW_PREFERENCES_KEYS_KEY, .cap = 64ULL}))
     {
         commands_keys_own(
-            &(MenusCfg){.command = args->key + sizeof(WINDOW_PREFERENCES_KEYS_KEY) - 1u, .keys = args->value});
+            &(MenusCfg){.command = args->key + EMBED_SIZEOF(WINDOW_PREFERENCES_KEYS_KEY) - 1u, .keys = args->value});
         return 1;
     }
     return 0;
@@ -151,14 +152,14 @@ void window_preferences_view_settings_read(const WindowPreferencesViewCfg *args)
     // the messages take the locale of the system until a saved language takes its place
     EMBED_CALL(window_preferences_view_setting_apply, WindowPreferencesViewCfg, .view = view,
                .key = WINDOW_PREFERENCES_LANGUAGE_KEY, .value = "system");
-    for (unsigned int each = 0u; (args->entries != NULL) && (each < args->entries->count); each += 1u)
+    for (unsigned int each = 0u; (args->entries != EMBED_NULL) && (each < args->entries->count); each += 1u)
     {
         char key[NAME_MAX_LEN];
         char value[WINDOW_PREFERENCES_TEXT];
         if ((state_entry_key(&(StateEntryCfg){
-                 .entries = args->entries, .at = each, .out = key, .capacity = sizeof(key)}) != NULL) &&
+                 .entries = args->entries, .at = each, .out = key, .capacity = EMBED_SIZEOF(key)}) != EMBED_NULL) &&
             (state_entry_text(&(StateEntryCfg){
-                 .entries = args->entries, .at = each, .out = value, .capacity = sizeof(value)}) != NULL))
+                 .entries = args->entries, .at = each, .out = value, .capacity = EMBED_SIZEOF(value)}) != EMBED_NULL))
         {
             EMBED_CALL(view->program->applied, WindowPreferencesViewCfg, .view = view, .key = key, .value = value);
         }

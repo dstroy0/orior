@@ -115,7 +115,7 @@ static PsdCfg call_made(unsigned int encoding)
                     .sizes = s_sizes,
                     .raster = &s_raster,
                     .out = s_out,
-                    .room = sizeof(s_out),
+                    .room = EMBED_SIZEOF(s_out),
                     .size_out = &s_size};
 }
 
@@ -140,7 +140,7 @@ static void layers_checked(void)
             else if (encoding == PSD_ZLIB)
             {
                 const EngineBytesRequest request = {
-                    .in = data, .in_bytes = bytes, .out = s_plane, .out_capacity = sizeof(s_plane)};
+                    .in = data, .in_bytes = bytes, .out = s_plane, .out_capacity = EMBED_SIZEOF(s_plane)};
                 whole = whole && (inflate_zlib_decode(&request) == (long long)CHECK_PLANE);
             }
             else

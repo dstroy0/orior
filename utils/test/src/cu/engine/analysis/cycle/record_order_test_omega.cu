@@ -88,18 +88,19 @@ static void order_window_cpu(const unsigned int *table, const unsigned int *halt
 static void order_omega(OrderResults *results)
 {
     unsigned int *const shuffled = (unsigned int *)platform_cell_taken(
-        (embed_word)ORDER_TEST_STATES * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const forward = (unsigned int *)platform_cell_taken(
-        (embed_word)ORDER_TEST_STATES * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const inverse = (unsigned int *)platform_cell_taken(
-        (embed_word)ORDER_TEST_STATES * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const halt = (unsigned int *)platform_cell_cleared(ORDER_TEST_STATES, sizeof(unsigned int),
+        (embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const halt = (unsigned int *)platform_cell_cleared(ORDER_TEST_STATES, EMBED_SIZEOF(unsigned int),
                                                                      platform_place_g_program_owner, 0);
     const unsigned int count = 3u + ((ORDER_TEST_RUN - 1u) * ORDER_TEST_OMEGA_STEPS);
-    OrderStack stack = {
-        (EngineRecordStep *)platform_cell_cleared(count, sizeof(EngineRecordStep), platform_place_g_program_owner, 0),
-        0u};
-    if ((shuffled == NULL) || (forward == NULL) || (inverse == NULL) || (halt == NULL) || (stack.steps == NULL))
+    OrderStack stack = {(EngineRecordStep *)platform_cell_cleared(count, EMBED_SIZEOF(EngineRecordStep),
+                                                                  platform_place_g_program_owner, 0),
+                        0u};
+    if ((shuffled == EMBED_NULL) || (forward == EMBED_NULL) || (inverse == EMBED_NULL) || (halt == EMBED_NULL) ||
+        (stack.steps == EMBED_NULL))
     {
         order_check(results, 0, "the omega run is allocated");
         platform_cell_released(shuffled, platform_place_g_program_owner);
@@ -168,18 +169,18 @@ static void order_omega(OrderResults *results)
     const unsigned int lanes = ORDER_TEST_OMEGA_LANES;
     const unsigned int up_limbs = upward.layout.out_limbs;
     const unsigned int down_limbs = downward.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken((embed_word)lanes * sizeof(unsigned int),
+    unsigned int *const atoms = (unsigned int *)platform_cell_taken((embed_word)lanes * EMBED_SIZEOF(unsigned int),
                                                                     platform_place_g_program_owner, 0);
     unsigned int *const up_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * up_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (embed_word)lanes * up_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const up_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * up_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (embed_word)lanes * up_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const down_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * down_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (embed_word)lanes * down_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const down_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * down_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    const int buffers =
-        (atoms != NULL) && (up_host != NULL) && (up_device != NULL) && (down_host != NULL) && (down_device != NULL);
+        (embed_word)lanes * down_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
+    const int buffers = (atoms != EMBED_NULL) && (up_host != EMBED_NULL) && (up_device != EMBED_NULL) &&
+                        (down_host != EMBED_NULL) && (down_device != EMBED_NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
         atoms[lane] = order_random() % ORDER_TEST_STATES;
@@ -292,9 +293,9 @@ static void order_omega(OrderResults *results)
     order_check(results,
                 (ran != 0) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = up_host, .other = up_device,
-                                .bytes = (embed_word)lanes * up_limbs * sizeof(unsigned int)) == 0) &&
+                                .bytes = (embed_word)lanes * up_limbs * EMBED_SIZEOF(unsigned int)) == 0) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = down_host, .other = down_device,
-                                .bytes = (embed_word)lanes * down_limbs * sizeof(unsigned int)) == 0),
+                                .bytes = (embed_word)lanes * down_limbs * EMBED_SIZEOF(unsigned int)) == 0),
                 "the window's device records equal the host's word for word, both ways");
     order_check(results, windows_ok == lanes, "every window's or, flag and last state equal the CPU's walk, both ways");
     order_check(results, cycles_closed == lanes, "every orbit returns to its own start: a bijection has no transient");
@@ -336,7 +337,7 @@ int program_main(int count, char **arguments)
     results.line.capacity = ORDER_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((embed_word)ORDER_TEST_LINE, platform_place_g_program_owner, 0);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }

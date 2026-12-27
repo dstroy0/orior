@@ -35,13 +35,14 @@ typedef struct
     Rect part;
 } ChromeCtx;
 
-// The ground's raster where it has the size of `raster`, else NULL. The base then takes the deep color
+// The ground's raster where it has the size of `raster`, else EMBED_NULL. The base then takes the deep color
 EMBED_INLINE const Raster *chrome_ground_read(const ChromeCtx *args)
 {
     const Raster *const ground = &s_chrome.ground.raster;
-    if ((ground->pixels == NULL) || (ground->width != args->raster->width) || (ground->height != args->raster->height))
+    if ((ground->pixels == EMBED_NULL) || (ground->width != args->raster->width) ||
+        (ground->height != args->raster->height))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return ground;
 }
@@ -50,7 +51,7 @@ EMBED_INLINE const Raster *chrome_ground_read(const ChromeCtx *args)
 EMBED_INLINE int chrome_retained_fits(const ChromeCtx *args)
 {
     const Raster *const retained = &s_chrome.base_kept;
-    return s_chrome.base_whole && (retained->pixels != NULL) && (retained->width == args->raster->width) &&
+    return s_chrome.base_whole && (retained->pixels != EMBED_NULL) && (retained->width == args->raster->width) &&
            (retained->height == args->raster->height);
 }
 
@@ -64,8 +65,9 @@ EMBED_INLINE void chrome_base_copy(const ChromeCtx *args)
     for (int y = part.y; y < part.y + part.height; y += 1)
     {
         const embed_word at = ((embed_word)y * raster->width) + (embed_word)part.x;
-        memor.cpy(&(MemoriaCfg){
-            .dst = raster->pixels + at, .src = retained->pixels + at, .bytes = (embed_word)part.width * sizeof(Color)});
+        memor.cpy(&(MemoriaCfg){.dst = raster->pixels + at,
+                                .src = retained->pixels + at,
+                                .bytes = (embed_word)part.width * EMBED_SIZEOF(Color)});
     }
 }
 
@@ -76,19 +78,19 @@ EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
     const Raster *const raster = args->raster;
     Raster *const retained = &s_chrome.base_kept;
     s_chrome.base_whole = 0;
-    if ((retained->pixels == NULL) || (retained->width != raster->width) || (retained->height != raster->height))
+    if ((retained->pixels == EMBED_NULL) || (retained->width != raster->width) || (retained->height != raster->height))
     {
-        retained->pixels = NULL;
+        retained->pixels = EMBED_NULL;
         if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = retained, .width = raster->width,
                         .height = raster->height, .part = BLOCK_BASE_RETAINED))
         {
-            retained->pixels = NULL;
+            retained->pixels = EMBED_NULL;
             return;
         }
     }
     memor.cpy(&(MemoriaCfg){.dst = retained->pixels,
                             .src = raster->pixels,
-                            .bytes = (embed_word)raster->width * raster->height * sizeof(Color)});
+                            .bytes = (embed_word)raster->width * raster->height * EMBED_SIZEOF(Color)});
     s_chrome.base_whole = 1;
 }
 
@@ -102,7 +104,7 @@ EMBED_INLINE int chrome_beads_moving(const WindowChromeCfg *args)
                        .time_ms = args->time_ms) != 0ULL) ||
            (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &s_chrome.controls_buttons,
                        .time_ms = args->time_ms) != 0ULL) ||
-           ((args->buttons_more_read != NULL) &&
+           ((args->buttons_more_read != EMBED_NULL) &&
             (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = args->buttons_more_read,
                         .time_ms = args->time_ms) != 0ULL));
 }
@@ -143,14 +145,14 @@ void window_chrome_end(const WindowChromeCfg *args)
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_chrome.top_menu_buttons);
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_chrome.controls_buttons);
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
-    chrome->stages.stage = NULL;
+    chrome->stages.stage = EMBED_NULL;
     chrome->stages.count = 0u;
-    chrome->stage = NULL;
+    chrome->stage = EMBED_NULL;
     s_chrome.base_kept = (Raster){0};
     s_chrome.base_whole = 0;
-    chrome->base.tile_red_blue = NULL;
-    chrome->base.tile_green = NULL;
-    chrome->base.tile_remainder = NULL;
+    chrome->base.tile_red_blue = EMBED_NULL;
+    chrome->base.tile_green = EMBED_NULL;
+    chrome->base.tile_remainder = EMBED_NULL;
     chrome->base.width = 0u;
     chrome->base.height = 0u;
     chrome->base.positioned = 0;
@@ -158,7 +160,7 @@ void window_chrome_end(const WindowChromeCfg *args)
 
 int window_chrome_taken(const WindowChromeCfg *args)
 {
-    if (args->chrome->base.tile_red_blue != NULL)
+    if (args->chrome->base.tile_red_blue != EMBED_NULL)
     {
         return 1;
     }
@@ -197,15 +199,15 @@ void window_chrome_layout(const WindowChromeCfg *args)
     // takes its place with all of them at the moment of the stage
     if (EMBED_CALL(chrome_moving, WindowChromeCfg, .chrome_read = chrome, .time_ms = args->time_ms))
     {
-        if ((chrome->stages.stage == NULL) || (chrome->stages.created_for != chrome->claim.sent) ||
+        if ((chrome->stages.stage == EMBED_NULL) || (chrome->stages.created_for != chrome->claim.sent) ||
             chrome->stages_stale)
         {
-            if (chrome->stage != NULL)
+            if (chrome->stage != EMBED_NULL)
             {
                 EMBED_CALL(window_stages_table.stage_autohide_alloc, WindowStagesCfg, .stage = chrome->stage,
                            .claim = &chrome->claim);
             }
-            chrome->stage = NULL;
+            chrome->stage = EMBED_NULL;
             chrome->stages_stale = 0;
             (void)EMBED_CALL(window_stages_autohide.init, WindowStagesAutohideCfg, .stages = &chrome->stages,
                              .claim = &chrome->claim, .sides_read = &chrome->sides,
@@ -215,11 +217,11 @@ void window_chrome_layout(const WindowChromeCfg *args)
         }
         const WindowStage *const stage = EMBED_CALL(window_stages_read.at, WindowStagesReadCfg,
                                                     .stages_read = &chrome->stages, .time_ms = args->time_ms);
-        if (stage != NULL)
+        if (stage != EMBED_NULL)
         {
             chrome->stage = stage;
             *frame = stage->frame;
-            if (args->menubar != NULL)
+            if (args->menubar != EMBED_NULL)
             {
                 EMBED_CALL(window_menubar_frame.titles_alloc, WindowMenubarFrameCfg, .menubar = args->menubar,
                            .title = stage->title, .count = stage->titles, .folded_from = stage->folded_from,
@@ -230,9 +232,9 @@ void window_chrome_layout(const WindowChromeCfg *args)
     }
     // At rest, or with no place for the stages, the frame takes the place that the numbers give now. The side's slide
     // and the panel's arrival do the same, and no stage stays
-    chrome->stage = NULL;
+    chrome->stage = EMBED_NULL;
     chrome->stages_stale = 0;
-    chrome->stages.stage = NULL;
+    chrome->stages.stage = EMBED_NULL;
     chrome->stages.count = 0u;
     frame->side_displayed = EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &chrome->sides,
                                        .side_menu_read = &chrome->side_menu, .time_ms = args->time_ms);
@@ -243,7 +245,7 @@ void window_chrome_layout(const WindowChromeCfg *args)
     EMBED_CALL(autohide_state.numbers, AutohideStateCfg, .claim = &chrome->claim, .time_ms = args->time_ms,
                .numbers = &numbers);
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = frame, .numbers = &numbers);
-    if (args->menubar != NULL)
+    if (args->menubar != EMBED_NULL)
     {
         EMBED_CALL(window_menubar_bar.titles_layout, WindowMenubarBarCfg, .menubar = args->menubar, .frame = frame);
     }
@@ -325,7 +327,7 @@ void window_chrome_motion(const WindowChromeCfg *args)
                .now_ms = args->time_ms);
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_chrome.ground,
                .paused = chrome->motion_still || chrome->off_screen || chrome->lattice_frozen, .now_ms = args->time_ms);
-    if (chrome->stage != NULL)
+    if (chrome->stage != EMBED_NULL)
     {
         window_chrome_layout(args);
     }
@@ -431,14 +433,14 @@ int window_chrome_ground(const WindowChromeCfg *args)
         EMBED_CALL(chrome_ground_read, ChromeCtx, .chrome_read = chrome, .raster = raster);
     const int view_displayed = !args->work_hidden;
     // a stage of the movement brings its map; only a frame at rest lays its base out
-    const WindowStage *const stage = view_displayed ? chrome->stage : NULL;
+    const WindowStage *const stage = view_displayed ? chrome->stage : EMBED_NULL;
     if (clipped && EMBED_CALL(chrome_retained_fits, ChromeCtx, .chrome_read = chrome, .raster = raster))
     {
         // a frame of changes alone copies its part of the base that the last whole frame laid out
         EMBED_CALL(chrome_base_copy, ChromeCtx, .chrome_read = chrome, .raster = raster, .part = clip);
         return 0;
     }
-    if (stage != NULL)
+    if (stage != EMBED_NULL)
     {
         EMBED_CALL(base_frame.paint, BaseFrameCfg, .base = &chrome->base, .palette = palette);
         EMBED_CALL(base_raster.map_draw, BaseRasterCfg, .base_read = &chrome->base, .map = &stage->map,
@@ -503,7 +505,7 @@ void window_chrome_parts(const WindowChromeCfg *args)
     const Raster *const background_fill =
         EMBED_CALL(chrome_ground_read, ChromeCtx, .chrome_read = chrome, .raster = raster);
     const int view_displayed = !args->work_hidden;
-    const WindowStage *const stage = view_displayed ? chrome->stage : NULL;
+    const WindowStage *const stage = view_displayed ? chrome->stage : EMBED_NULL;
     const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = background_fill,
                                    .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
     // The work's outline is a layer over the work's inside. First the holes that the parts make take the base again,
@@ -521,12 +523,12 @@ void window_chrome_parts(const WindowChromeCfg *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_RIGHT, .scale = frame->scale),
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_BOTTOM, .scale = frame->scale),
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_LEFT, .scale = frame->scale)};
-    const Under clear = {background_fill, 0u, NULL, 0u, palette->deep};
+    const Under clear = {background_fill, 0u, EMBED_NULL, 0u, palette->deep};
     Rect holes_positioned[4];
-    const unsigned int count = (stage != NULL) ? stage->hole_count
-                                               : EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = frame,
-                                                            .holes = holes_positioned);
-    const Rect *const holes = (stage != NULL) ? stage->holes : holes_positioned;
+    const unsigned int count = (stage != EMBED_NULL) ? stage->hole_count
+                                                     : EMBED_CALL(frame_holes_table.holes, FrameHolesCfg,
+                                                                  .frame_read = frame, .holes = holes_positioned);
+    const Rect *const holes = (stage != EMBED_NULL) ? stage->holes : holes_positioned;
     const int base_fits = EMBED_CALL(chrome_retained_fits, ChromeCtx, .chrome_read = chrome, .raster = raster);
     // a raster's sides are far inside what an int holds
     const Rect bounds = {0, 0, (int)raster->width, (int)raster->height};
@@ -549,12 +551,12 @@ void window_chrome_parts(const WindowChromeCfg *args)
     EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = raster, .palette = palette,
                .frame = frame, .side_menu_read = &chrome->side_menu, .time_ms = args->time_ms);
     EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .palette = palette, .frame = frame,
-               .title = (args->title != NULL) ? args->title : "", .tool_list = args->top_tools,
+               .title = (args->title != EMBED_NULL) ? args->title : "", .tool_list = args->top_tools,
                .buttons = &s_chrome.top_menu_buttons, .time_ms = args->time_ms,
                .pointed = chrome->top_menu_tool_pointed, .marked = args->marked);
     EMBED_CALL(controls_raster.draw, ControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .buttons = &s_chrome.controls_buttons, .time_ms = args->time_ms);
-    if (args->status != NULL)
+    if (args->status != EMBED_NULL)
     {
         EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = raster, .palette = palette,
                    .frame = frame, .status = args->status);
@@ -786,7 +788,7 @@ void window_chrome_release(const WindowChromeCfg *args)
                .time_ms = args->time_ms);
     EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &s_chrome.top_menu_buttons, .time_ms = args->time_ms);
     EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &s_chrome.controls_buttons, .time_ms = args->time_ms);
-    if (args->buttons_more != NULL)
+    if (args->buttons_more != EMBED_NULL)
     {
         EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = args->buttons_more, .time_ms = args->time_ms);
     }

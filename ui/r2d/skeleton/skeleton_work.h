@@ -107,7 +107,7 @@ Reddo2dSelectBox skeleton_work_box(const SkeletonWorkCfg *args);
 void skeleton_work_bone_values_kept(const SkeletonWorkCfg *args);
 // a press that holds `held` begun at the place of `args`
 void skeleton_work_bone_begun(const SkeletonWorkCfg *args);
-// the place of the tip under the pointer, two numbers in the units of the pose, or NULL for none
+// the place of the tip under the pointer, two numbers in the units of the pose, or EMBED_NULL for none
 const float *skeleton_work_bone_tip(const SkeletonWorkCfg *args);
 // the press ended
 void skeleton_work_bone_released(const SkeletonWorkCfg *args);
@@ -115,7 +115,7 @@ void skeleton_work_bone_released(const SkeletonWorkCfg *args);
 void skeleton_work_bone_color_released(const SkeletonWorkCfg *args);
 // the properties of each bone of `skeleton` read, as the text gives them
 void skeleton_work_bone_keys_read(const SkeletonWorkCfg *args);
-// the text of the length of the bone of the cursor, NULL where no field shows it
+// the text of the length of the bone of the cursor, EMBED_NULL where no field shows it
 const char *skeleton_work_bone_length_text(const SkeletonWorkCfg *args);
 // the properties of the bone of the cursor into `shown_out`
 void skeleton_work_bone_keys_shown(const SkeletonWorkCfg *args);
@@ -134,7 +134,7 @@ void skeleton_work_split_released(const SkeletonWorkCfg *args);
 unsigned int skeleton_work_item_begun(const SkeletonWorkCfg *args);
 // the selection kept as it is in the pose of `press`
 void skeleton_work_bones_begun(const SkeletonWorkCfg *args);
-// The drag at the press of the kept bone `at`, with its place in the table into `bone`. NULL after the last
+// The drag at the press of the kept bone `at`, with its place in the table into `bone`. EMBED_NULL after the last
 Reddo2dEditDrag *skeleton_work_bones_kept(const SkeletonWorkCfg *args);
 // the same for the kept attachment `at`
 Reddo2dEditDrag *skeleton_work_items_kept(const SkeletonWorkCfg *args);
@@ -224,7 +224,7 @@ R2dSkeletonTreeEditRead skeleton_work_tree_edit_read_begun(const SkeletonWorkCfg
 void skeleton_work_tree_name_typed(const SkeletonWorkCfg *args);
 // 1 where the names `one` and `other` are the same
 int skeleton_work_tree_names_equal(const SkeletonWorkCfg *args);
-// the change of the event `event`, or NULL
+// the change of the event `event`, or EMBED_NULL
 R2dSkeletonEventChange *skeleton_work_event_change_found(const SkeletonWorkCfg *args);
 // 1 where an event has a change that no key holds, and those changes lost
 void skeleton_work_event_cleared(const SkeletonWorkCfg *args);
@@ -247,7 +247,7 @@ int skeleton_work_filter_passed(const SkeletonWorkCfg *args);
 // The call with `held` 1 reads that line once, and each caller takes it until the call with `held` 0. Each other read
 // of the line waits for the ring of the texts
 void skeleton_work_cursor_hold(const SkeletonWorkCfg *args);
-// the numbers of the handles of the tool, or NULL where none show
+// the numbers of the handles of the tool, or EMBED_NULL where none show
 const float *skeleton_work_handles(const SkeletonWorkCfg *args);
 // the press on a handle of the tool ended
 void skeleton_work_handle_released(const SkeletonWorkCfg *args);
@@ -307,7 +307,7 @@ void skeleton_work_drag_kept(const SkeletonWorkCfg *args);
 // the name tags on show into `tags_out`, with their count as the answer
 unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args);
 // The place of the origin of Rotate and Scale on the vertices of the selection, two numbers in the units of the pose.
-// NULL with another tool, with no attachment as the selection, or in Edit Path and Edit Mesh
+// EMBED_NULL with another tool, with no attachment as the selection, or in Edit Path and Edit Mesh
 const float *skeleton_work_origin(const SkeletonWorkCfg *args);
 // the vertex `vertex` put out of the soft selection, or into it again. 1 where the soft selection is on
 int skeleton_work_soft_out(const SkeletonWorkCfg *args);
@@ -359,9 +359,9 @@ void skeleton_work_posed(const SkeletonWorkCfg *args);
 Reddo2dPose *skeleton_work_pose_shown_made(const SkeletonWorkCfg *args);
 // the layer of the edges with no image
 void skeleton_work_highlight_cleared(const SkeletonWorkCfg *args);
-// The cell `cell` given back, which can be NULL, and a new cell of `bytes` bytes in its place. The content of the old
-// cell goes. The draws read the cell between two edits by its place, and no other record has its life. Thus the cell is
-// on the persistent tier. NULL where the pool has no room
+// The cell `cell` given back, which can be EMBED_NULL, and a new cell of `bytes` bytes in its place. The content of the
+// old cell goes. The draws read the cell between two edits by its place, and no other record has its life. Thus the
+// cell is on the persistent tier. EMBED_NULL where the pool has no room
 void *skeleton_work_cell_grown(void *cell, embed_word bytes);
 // room for the pixels of `layer`, which are then clear. 1, or 0 where the pool gives no larger cell
 int skeleton_work_highlight_layer_taken(const SkeletonWorkCfg *args);
@@ -460,7 +460,7 @@ void skeleton_work_transforms_bones_pasted(const SkeletonWorkCfg *args);
 float skeleton_work_values_shown(const SkeletonWorkCfg *args);
 // the drag of a number field ended
 void skeleton_work_values_released(const SkeletonWorkCfg *args);
-// The setup pose of `skeleton` in a temporary cell, NULL where the pool has no room. The caller gives it back
+// The setup pose of `skeleton` in a temporary cell, EMBED_NULL where the pool has no room. The caller gives it back
 Reddo2dPose *skeleton_work_pose_made(const SkeletonWorkCfg *args);
 // the write of a block emptied before a read that can put one
 void skeleton_work_vertices_write_emptied(const SkeletonWorkCfg *args);
@@ -485,8 +485,8 @@ void skeleton_work_vertices_paste_put(const SkeletonWorkCfg *args);
 // next replace of the view takes it
 void skeleton_work_vertices_put(const SkeletonWorkCfg *args);
 // The numbers of the attachment with vertices of the `slot` `slot` into `drag`, as those of a bone on the bone of the
-// `slot`. The bits of `picks` name the selected vertices, and NULL stands for none. 1, or 0 where the `slot` shows no
-// such attachment, or where the mode moves none
+// `slot`. The bits of `picks` name the selected vertices, and EMBED_NULL stands for none. 1, or 0 where the `slot`
+// shows no such attachment, or where the mode moves none
 int skeleton_work_vertices_numbered(const SkeletonWorkCfg *args);
 // the `slot` of each attachment of `skeleton` read, and the attachment of each `slot` in its setup pose
 //
@@ -511,7 +511,7 @@ const Reddo2dEditWeights *skeleton_work_weights_previewed(const SkeletonWorkCfg 
 // and the ones before it are not
 void skeleton_work_weights_other_found(const SkeletonWorkCfg *args);
 // The words of the selected vertices of the `slot` `slot`, which is not the lead. A `slot` that has none yet gets clear
-// words. NULL where there is no room
+// words. EMBED_NULL where there is no room
 unsigned long long *skeleton_work_weights_vertices(const SkeletonWorkCfg *args);
 // the selected vertices of each `slot` that is not in the selection now taken out
 void skeleton_work_weights_vertices_kept(const SkeletonWorkCfg *args);

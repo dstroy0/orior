@@ -23,7 +23,7 @@ static void terms_within(SimResults *results, const char *what, long long read, 
 
 void terms_camera(SimCamera *camera)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = sizeof(*camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = camera, .bytes = EMBED_SIZEOF(*camera), .val = 0);
     camera->key = TERMS_KEY;
     camera->offset = TERMS_OFFSET;
     camera->gain = 1ULL;
@@ -36,10 +36,10 @@ int terms_render(SimResults *results, const SimScene *scene, const SimCamera *ca
                  unsigned short *lanes, unsigned long long count)
 {
     unsigned long long clipped = 0ULL;
-    const int ok =
-        sim_render(results, scene, camera, device_lanes, NULL, NULL, &clipped) &&
-        sim_status_check(results, !platform_device_crossed_out(lanes, device_lanes, count * sizeof(unsigned short)),
-                         "lanes read");
+    const int ok = sim_render(results, scene, camera, device_lanes, EMBED_NULL, EMBED_NULL, &clipped) &&
+                   sim_status_check(
+                       results, !platform_device_crossed_out(lanes, device_lanes, count * EMBED_SIZEOF(unsigned short)),
+                       "lanes read");
     sim_check(results, ok && (clipped == 0ULL), "the scene rendered with no lane clipped");
     return ok && (clipped == 0ULL);
 }
@@ -52,7 +52,7 @@ void terms_lines(SimResults *results, const unsigned short *lanes, unsigned long
                  unsigned long long column_square, unsigned long long plane_square)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long long readings[NOISE_PLANE_READINGS];
     const int ok = noise_lines_volume(lanes, TERMS_EXTENT, readings, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the lines read the volume");
@@ -111,10 +111,11 @@ void terms_flicker(SimResults *results, const unsigned short *lanes, unsigned lo
                    unsigned int octaves)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long per_mille[NOISE_FLICKER_LAGS];
     unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS];
-    const int ok = noise_flicker_volume(lanes, TERMS_EXTENT, per_mille, neighbor_per_mille, platform_place_g_program_owner, &error) == 0L;
+    const int ok = noise_flicker_volume(lanes, TERMS_EXTENT, per_mille, neighbor_per_mille,
+                                        platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the flicker pass read the volume");
     if (ok == 0)
     {
@@ -150,7 +151,7 @@ void terms_flicker(SimResults *results, const unsigned short *lanes, unsigned lo
 void terms_neighbors(SimResults *results, const unsigned short *lanes, long long expected_z)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long long per_mille[NOISE_NEIGHBOR_RADII];
     const int ok = noise_neighbors_volume(lanes, TERMS_EXTENT, per_mille, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the neighbor pass read the volume");
@@ -177,7 +178,7 @@ void terms_neighbors(SimResults *results, const unsigned short *lanes, long long
 void terms_shot_law(SimResults *results, const unsigned short *lanes, unsigned long long law)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long long cumulants[NOISE_MOMENT_CUMULANTS];
     const int ok = noise_moments_volume(lanes, TERMS_EXTENT, cumulants, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the moment pass read the volume");

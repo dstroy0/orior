@@ -83,8 +83,8 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    Raster first = {POINTER_SIDE, POINTER_SIDE, s_first, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    Raster second = {POINTER_SIDE, POINTER_SIDE, s_second, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster first = {POINTER_SIDE, POINTER_SIDE, s_first, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster second = {POINTER_SIDE, POINTER_SIDE, s_second, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     ground_fill(&first, POINTER_GROUND);
     ground_fill(&second, POINTER_GROUND);
 
@@ -105,15 +105,14 @@ int program_main(int word_count, char **words)
               "a pointer made is off the window and draws nothing");
     cli_check(EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
                          .shape = POINTER_ARROW, .shown = 1) &&
-                  !EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10,
-                              .y = 10, .shape = POINTER_ARROW, .shown = 1),
+                  !EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
+                              .shape = POINTER_ARROW, .shown = 1),
               "a pointer put somewhere new changes, and put there again does not");
-    const Rect arrow =
-        EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
+    const Rect arrow = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
     cli_check((arrow.x == 5) && (arrow.y == 5) && (arrow.width == 26) && (arrow.height == 28),
               "the arrow's rectangle puts its tip on the hot point and holds its margin");
-    const Rect drawn = EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer,
-                                     .raster = &first, .palette = palette, .scale = 100);
+    const Rect drawn = EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+                                  .palette = palette, .scale = 100);
     const Color tip = pixel(&first, 10, 10);
     const Color body = pixel(&first, 14, 15);
     const Color shadow = pixel(&first, 16, 30);
@@ -125,10 +124,10 @@ int program_main(int word_count, char **words)
                   (channel(shadow, 0u) <= channel(POINTER_GROUND, 0u)) && (pixel(&first, 40, 40) == POINTER_GROUND),
               "the shadow below the arrow's foot darkens the ground, and past the sprite is the ground");
     ground_fill(&first, POINTER_GROUND);
-    const Color *const picture = EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = &s_pointer,
-                                               .palette = palette, .scale = 100);
+    const Color *const picture =
+        EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = &s_pointer, .palette = palette, .scale = 100);
     // the picture's tip, 5 rows and 5 columns into the arrow's rectangle, and its last pixel, a corner past the shadow
-    cli_check((picture != NULL) && (picture == s_pointer.sheet.pixels[POINTER_ARROW]) &&
+    cli_check((picture != EMBED_NULL) && (picture == s_pointer.sheet.pixels[POINTER_ARROW]) &&
                   (channel(picture[(5u * 26u) + 5u], 24u) != 0u) && (picture[(26u * 28u) - 1u] == 0u),
               "the picture is the sheet's arrow: its tip covers, and its far corner is clear");
     ground_fill(&second, POINTER_OTHER_GROUND);
@@ -141,8 +140,8 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
                      .shape = POINTER_MOVE, .shown = 1);
     first.clip = (Rect){40, 40, 20, 20};
-    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
-                     .palette = palette, .scale = 100);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first, .palette = palette,
+                     .scale = 100);
     first.clip = (Rect){0, 0, 0, 0};
     cli_check((pixel(&first, 33, 40) == POINTER_GROUND) && (pixel(&first, 44, 40) != POINTER_GROUND),
               "a clip stops the writes outside it");
@@ -165,15 +164,15 @@ int program_main(int word_count, char **words)
     // the compass at rest and with its north lit: the north arrow shows only when lit, the orb both times
     (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
                      .shape = POINTER_MOVE, .shown = 1);
-    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
-                     .palette = palette, .scale = 100);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first, .palette = palette,
+                     .scale = 100);
     const Color rest_arrow = pixel(&first, 40, 32);
     const Color rest_orb = pixel(&first, 40, 40);
     ground_fill(&first, POINTER_GROUND);
     (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
                      .shape = POINTER_GLIDE_N, .shown = 1);
-    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
-                     .palette = palette, .scale = 100);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first, .palette = palette,
+                     .scale = 100);
     const Color lit_arrow = pixel(&first, 40, 32);
     const Color lit_orb = pixel(&first, 40, 40);
     ground_fill(&first, POINTER_GROUND);
@@ -191,13 +190,13 @@ int program_main(int word_count, char **words)
     const unsigned int hot = (5u * 26u) + 5u;
     (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
                      .shape = POINTER_ARROW, .shown = 1);
-    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
-                     .palette = palette, .scale = 100);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first, .palette = palette,
+                     .scale = 100);
     ground_fill(&first, POINTER_GROUND);
     const unsigned int bakes = s_pointer.sheet.bakes;
     s_pointer.sheet.pixels[POINTER_ARROW][hot] = mark;
-    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
-                     .palette = palette, .scale = 100);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first, .palette = palette,
+                     .scale = 100);
     const Color retained = pixel(&first, 10, 10);
     ground_fill(&first, POINTER_GROUND);
     cli_check((retained == mark) && (s_pointer.sheet.bakes == bakes),

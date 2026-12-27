@@ -42,7 +42,7 @@ void ring_require(OriorExactStatus status, const char *what)
  */
 void *ring_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -63,7 +63,7 @@ void big_set(OriorExactInteger *value, embed_i64 number)
     {
         return;
     }
-    // The magnitude of INT64_MIN does not fit int64_t. The unsigned negation holds every magnitude.
+    // The magnitude of INT64_MIN does not fit embed_i64. The unsigned negation holds every magnitude.
     const embed_u64 magnitude = (number < 0) ? (0u - (embed_u64)number) : (embed_u64)number;
     // Each limb holds 32 bits of the magnitude. The mask and the shift keep each part in range.
     value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFu);
@@ -262,7 +262,7 @@ embed_word big_text(const OriorExactInteger *value, char *text, embed_word capac
 static void big_print(const OriorExactInteger *value, PlatformFile *out)
 {
     static char text[20000];
-    big_text(value, text, sizeof(text));
+    big_text(value, text, EMBED_SIZEOF(text));
     platform_file_text_put(text, out);
 }
 
@@ -282,9 +282,9 @@ static void poly_reserve(PiPoly *poly, embed_word count)
         return;
     }
     // The terms last in the polynomial until poly_free. No call below the caller holds that life: the persistent tier
-    poly->terms =
-        (PiTerm *)ring_memory(platform_cell_grown(poly->terms, poly->capacity * sizeof(PiTerm), count * sizeof(PiTerm),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    poly->terms = (PiTerm *)ring_memory(platform_cell_grown(poly->terms, poly->capacity * EMBED_SIZEOF(PiTerm),
+                                                            count * EMBED_SIZEOF(PiTerm),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     poly->capacity = count;
 }
 
@@ -316,7 +316,7 @@ static void poly_push(PiPoly *poly, embed_i32 power, const OriorExactInteger *re
  */
 void poly_empty(PiPoly *poly)
 {
-    poly->terms = NULL;
+    poly->terms = EMBED_NULL;
     poly->count = 0u;
     poly->capacity = 0u;
 }
@@ -351,7 +351,7 @@ static void poly_copy(const PiPoly *source, PiPoly *copy)
     if (source->count > 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy->terms, .src = source->terms,
-                   .bytes = source->count * sizeof(PiTerm));
+                   .bytes = source->count * EMBED_SIZEOF(PiTerm));
     }
     copy->count = source->count;
 }
@@ -408,9 +408,9 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
     // The span is at least one, because highest is never below lowest.
     const embed_word span = (embed_word)(highest - lowest) + 1u;
     OriorExactInteger *const real = (OriorExactInteger *)ring_memory(platform_cell_cleared(
-        span, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        span, EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger *const imaginary = (OriorExactInteger *)ring_memory(platform_cell_cleared(
-        span, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        span, EMBED_SIZEOF(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word left_at = 0u; left_at < left->count; left_at += 1u)
     {
         const PiTerm *const one = &left->terms[left_at];
@@ -434,7 +434,7 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
     poly_reserve(product, span);
     for (embed_word at = 0u; at < span; at += 1u)
     {
-        // The offset is below the span, which fits int32_t, because the powers do.
+        // The offset is below the span, which fits embed_i32, because the powers do.
         poly_push(product, lowest + (embed_i32)at, &real[at], &imaginary[at]);
     }
     platform_cell_released(real, platform_place_g_program_owner);
@@ -812,8 +812,8 @@ void scalar_reserve(TorusScalar *scalar, embed_word count)
     }
     // The entries last in the scalar until scalar_free. No call below the caller holds that life: the persistent tier
     scalar->entries = (ModeEntry *)ring_memory(
-        platform_cell_grown(scalar->entries, scalar->capacity * sizeof(ModeEntry), count * sizeof(ModeEntry),
-                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        platform_cell_grown(scalar->entries, scalar->capacity * EMBED_SIZEOF(ModeEntry),
+                            count * EMBED_SIZEOF(ModeEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     scalar->capacity = count;
 }
 
@@ -833,7 +833,7 @@ void scalar_push(TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], PiPoly *
     }
     scalar_reserve(scalar, scalar->count + 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scalar->entries[scalar->count].mode, .src = mode,
-               .bytes = sizeof(embed_i32) * TORUS_AXES);
+               .bytes = EMBED_SIZEOF(embed_i32) * TORUS_AXES);
     scalar->entries[scalar->count].poly = *poly;
     poly_empty(poly);
     scalar->count += 1u;
@@ -846,7 +846,7 @@ void scalar_push(TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], PiPoly *
  */
 void scalar_begin(TorusScalar *scalar)
 {
-    scalar->entries = NULL;
+    scalar->entries = EMBED_NULL;
     scalar->count = 0u;
     scalar->capacity = 0u;
     big_set(&scalar->denominator, 1);
@@ -864,14 +864,15 @@ void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denominator)
     {
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)(scalar->count) * (sizeof(ModeEntry)),
-                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            void *const sort_scratch =
+                platform_cell_taken((unsigned long long)(scalar->count) * (EMBED_SIZEOF(ModeEntry)),
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = scalar->entries, .bytes = sizeof(ModeEntry),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = scalar->entries, .bytes = EMBED_SIZEOF(ModeEntry),
                              .scratch = sort_scratch, .count = scalar->count, .order = entry_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
@@ -898,11 +899,11 @@ void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denominator)
 }
 
 /**
- * @brief The entry of a field at a mode, or NULL where the field does not carry it.
+ * @brief The entry of a field at a mode, or EMBED_NULL where the field does not carry it.
  *
  * @param[in] scalar The field, with modes in ascending order [BORROWS].
  * @param[in] mode   The mode [BORROWS].
- * @return           The entry, or NULL.
+ * @return           The entry, or EMBED_NULL.
  */
 const ModeEntry *scalar_find(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES])
 {
@@ -925,7 +926,7 @@ const ModeEntry *scalar_find(const TorusScalar *scalar, const embed_i32 mode[TOR
             high = middle;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void scalar_free(TorusScalar *scalar)
@@ -980,7 +981,7 @@ int scalar_equal(const TorusScalar *left, const TorusScalar *right)
 
 int scalar_has_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES])
 {
-    return scalar_find(scalar, mode) != NULL;
+    return scalar_find(scalar, mode) != EMBED_NULL;
 }
 
 void scalar_add(const TorusScalar *left, const TorusScalar *right, TorusScalar *sum)
@@ -1097,8 +1098,8 @@ void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *
     const embed_word pairs = left->count * right->count;
     ModeEntry *const terms =
         (pairs > 0u) ? (ModeEntry *)ring_memory(platform_cell_taken(
-                           pairs * sizeof(ModeEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY))
-                     : NULL;
+                           pairs * EMBED_SIZEOF(ModeEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY))
+                     : EMBED_NULL;
     embed_word made = 0u;
     for (embed_word left_at = 0u; left_at < left->count; left_at += 1u)
     {
@@ -1116,15 +1117,15 @@ void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *
     {
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)(made) * (sizeof(ModeEntry)),
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(made) * (EMBED_SIZEOF(ModeEntry)),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = terms, .bytes = sizeof(ModeEntry), .scratch = sort_scratch,
-                             .count = made, .order = entry_order);
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = terms, .bytes = EMBED_SIZEOF(ModeEntry),
+                             .scratch = sort_scratch, .count = made, .order = entry_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
     }
@@ -1197,7 +1198,7 @@ void scalar_laplacian(const TorusScalar *scalar, TorusScalar *result)
  * @param[in]  scalar The field [BORROWS].
  * @param[in]  keep   Whether to keep a mode [BORROWS].
  * @param[in]  shell  A value that the test reads.
- * @param[in]  other  A mode that the test reads, or NULL [BORROWS].
+ * @param[in]  other  A mode that the test reads, or EMBED_NULL [BORROWS].
  * @param[out] result The field of kept modes [BORROWS].
  */
 void scalar_filter(const TorusScalar *scalar,
@@ -1263,12 +1264,12 @@ static int mode_not_other(const embed_i32 mode[TORUS_AXES], embed_i64 shell, con
 
 void scalar_without_mean(const TorusScalar *scalar, TorusScalar *result)
 {
-    scalar_filter(scalar, mode_nonzero, 0, NULL, result);
+    scalar_filter(scalar, mode_nonzero, 0, EMBED_NULL, result);
 }
 
 void scalar_in_shell(const TorusScalar *scalar, embed_i64 shell, TorusScalar *result)
 {
-    scalar_filter(scalar, mode_on_shell, shell, NULL, result);
+    scalar_filter(scalar, mode_on_shell, shell, EMBED_NULL, result);
 }
 
 void scalar_without_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], TorusScalar *result)

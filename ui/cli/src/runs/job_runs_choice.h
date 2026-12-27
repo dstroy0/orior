@@ -90,8 +90,8 @@ int job_runs_type_chosen(const RowsCtx *args);
 // between them
 int job_runs_word_among(const RowsCtx *args);
 
-// the label of the choice of the `length` bytes at `text` from the message catalog, or NULL where the choice has none:
-// a binary search of s_choice_labels
+// the label of the choice of the `length` bytes at `text` from the message catalog, or EMBED_NULL where the choice has
+// none: a binary search of s_choice_labels
 const char *job_runs_choice_label(const RowsCtx *args);
 
 // whether `type` is the param type `text`

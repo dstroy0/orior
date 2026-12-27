@@ -111,7 +111,8 @@ static unsigned long long stalls_judged(const TablesSet *set, unsigned long long
         TablesJudgment judgment;
         tables_encoding_judged(set, low, (high & ~stall_bits) | ((unsigned long long)stall << CUBIN_STALL_SHIFT),
                                TABLES_PRINT_RULES, &judgment);
-        legal |= ((judgment.class_ != NULL) && ((judgment.broken & TABLES_PRINT_RULES) == 0u)) ? (1ULL << stall) : 0ULL;
+        legal |= ((judgment.class_ != EMBED_NULL) && ((judgment.broken & TABLES_PRINT_RULES) == 0u)) ? (1ULL << stall)
+                                                                                                     : 0ULL;
     }
     return legal;
 }
@@ -182,8 +183,9 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u) && (set.count == 3u),
+    TablesSet set = {EMBED_NULL, 0u, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u,         {0},
+                     EMBED_NULL, 0u, EMBED_NULL, 0u,         EMBED_NULL, 0u,         EMBED_NULL, 0u};
+    check_that(tables_set_read(&set, (const unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u) && (set.count == 3u),
                "the three classes read");
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
@@ -206,7 +208,7 @@ int program_main(int argc, char **argv)
     tables_field_write(tables_field_named(&set.class_[2], "sz"), &low, &high, 5ULL);
     char encoded[96];
     {
-        VerbaLinea buffer_line = mmgr_line_over(encoded, sizeof(encoded));
+        VerbaLinea buffer_line = mmgr_line_over(encoded, EMBED_SIZEOF(encoded));
         mmgr_line_put(&buffer_line, "bytes: the load of c[0x0][0x118] encodes as the vendor's does, not ");
         mmgr_line_hex(&buffer_line, low, 16u);
         (void)mmgr_line_finish(&buffer_line);
@@ -248,9 +250,10 @@ int program_main(int argc, char **argv)
     check_that(!cubin_constant_unsafe(&set, low, high, 0x160ULL), "none: an encoding of no class passes");
     check_that(cubin_stall_longest(&set, low, high) == SASS_STALL_MAX_LEN,
                "stall: an encoding of no class gives the longest stall");
-    check_that(cubin_stall_longest(NULL, 0ULL, 0ULL) == SASS_STALL_MAX_LEN, "stall: no tables give the longest stall");
-    check_that(cubin_class_mnemonic(&set, low, high) == NULL, "mnemonic: an encoding of no class gives none");
-    check_that(cubin_class_mnemonic(NULL, 0ULL, 0ULL) == NULL, "mnemonic: no tables give none");
+    check_that(cubin_stall_longest(EMBED_NULL, 0ULL, 0ULL) == SASS_STALL_MAX_LEN,
+               "stall: no tables give the longest stall");
+    check_that(cubin_class_mnemonic(&set, low, high) == EMBED_NULL, "mnemonic: an encoding of no class gives none");
+    check_that(cubin_class_mnemonic(EMBED_NULL, 0ULL, 0ULL) == EMBED_NULL, "mnemonic: no tables give none");
     constant_move(&set, 0ULL, 0ULL, &low, &high);
     check_that(cubin_stall_longest(&set, low, high) == SASS_STALL_MAX_LEN,
                "stall: a class that reads every stall gives the longest");
@@ -266,12 +269,14 @@ int program_main(int argc, char **argv)
                        SASS_STALL_MAX_LEN,
                    "stall: and 15 with its bit 109 clear");
         const char *const load = cubin_safe_mnemonic(0x0000080402067981ULL, 0x000fe2000c1e1b00ULL);
-        check_that((load != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = load,
-                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "LDG", .ci = EMBED_FALSE),
+        check_that((load != EMBED_NULL) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = load, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = "LDG", .ci = EMBED_FALSE),
                    "mnemonic: `LDG.E.64 R6, [R2.64+0x8]` belongs to a class the vendor names LDG");
         const char *const store = cubin_safe_mnemonic(0x0000000604007986ULL, 0x000fe2000c101b24ULL);
-        check_that((store != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store,
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "STG", .ci = EMBED_FALSE),
+        check_that((store != EMBED_NULL) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = "STG", .ci = EMBED_FALSE),
                    "mnemonic: `STG.E.64 [R4.64], R6` belongs to a class the vendor names STG");
         stalls_held(cubin_safe_tables());
     }

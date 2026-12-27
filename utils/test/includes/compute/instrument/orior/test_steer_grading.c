@@ -64,20 +64,20 @@ embed_u8 *read_whole_file(const char *path, embed_word *length)
 {
     *length = 0u;
     PlatformFile *handle = platform_file_open(path, "rb");
-    if (handle == NULL)
+    if (handle == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (platform_file_seek(handle, 0, PLATFORM_FILE_FROM_END) != 0)
     {
         platform_file_close(handle);
-        return NULL;
+        return EMBED_NULL;
     }
     const long span = platform_file_tell(handle);
     if (span <= 0)
     {
         platform_file_close(handle);
-        return NULL;
+        return EMBED_NULL;
     }
     (void)platform_file_seek(handle, 0LL, PLATFORM_FILE_FROM_START);
 
@@ -85,17 +85,17 @@ embed_u8 *read_whole_file(const char *path, embed_word *length)
     // the persistent tier
     embed_u8 *bytes =
         (embed_u8 *)platform_cell_taken((embed_word)span, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         platform_file_close(handle);
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word elapsed = platform_file_read_items(bytes, 1u, (embed_word)span, handle);
     platform_file_close(handle);
     if (elapsed == 0u)
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
-        return NULL;
+        return EMBED_NULL;
     }
     *length = elapsed;
     return bytes;
@@ -133,12 +133,12 @@ int grade_field(const char *label, const embed_u8 *corpus, embed_word corpus_len
     }
 
     embed_u8 needle[24];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (corpus_len / 3u), .bytes = sizeof(needle));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (corpus_len / 3u), .bytes = EMBED_SIZEOF(needle));
 
     const embed_word alignments = (corpus_len - needle_len) + 1u;
     embed_u8 *survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (survivors == NULL)
+    if (survivors == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -317,7 +317,7 @@ int grade_field(const char *label, const embed_u8 *corpus, embed_word corpus_len
     embed_u64 bare_reads = 0u;
     embed_u64 bare_verifications = 0u;
     const embed_word bare_count =
-        count_with_probes(corpus, corpus_len, needle, needle_len, NULL, 0u, &bare_reads, &bare_verifications);
+        count_with_probes(corpus, corpus_len, needle, needle_len, EMBED_NULL, 0u, &bare_reads, &bare_verifications);
     failed += (bare_count == want) ? 0 : 1;
 
     // REPORTED OUTSIDE THE TABLE, BECAUSE IT IS NOT IN THE TABLE'S UNITS. Every row above counts
@@ -400,7 +400,7 @@ int check_arm_is_wired(const embed_u8 *corpus, embed_word corpus_len, const embe
     const embed_word alignments = (corpus_len - needle_len) + 1u;
     embed_u8 *survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (survivors == NULL)
+    if (survivors == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();

@@ -48,7 +48,7 @@ unsigned long long r2d_skeleton_weight_list_named(const R2dSkeletonWeightListCfg
 // bit and `every` is 1, each bone goes there
 unsigned int r2d_skeleton_weight_list_copied(const R2dSkeletonWeightListCfg *args);
 // The row of the bone `bone` of the list, from the weights of `weights_read`. The vertices `vertex_picks` give its
-// weight, NULL for each vertex
+// weight, EMBED_NULL for each vertex
 R2dSkeletonWeightsRow r2d_skeleton_weight_list_row(const R2dSkeletonWeightListCfg *args);
 // The `count` places in the list at `places_read` into `places_out`, with 0 for a bone that has no bit in `common`
 void r2d_skeleton_weight_list_shared(const R2dSkeletonWeightListCfg *args);

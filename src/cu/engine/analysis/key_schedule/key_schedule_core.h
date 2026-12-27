@@ -286,7 +286,7 @@ KEY_SCHEDULE_CORE int key_schedule_core_record_layout(KeyScheduleCoreLayout *lay
         device->wrap_bits = 0u;
         if ((term->operation == ENGINE_RECORD_FIELD) || (term->operation == ENGINE_RECORD_FIELD_SIGNED))
         {
-            if (!((layout->field_offset != NULL) && (term->left < layout->fields) &&
+            if (!((layout->field_offset != EMBED_NULL) && (term->left < layout->fields) &&
                   (((unsigned long long)layout->field_offset[term->left] + term->bits) <=
                    (32ULL * (unsigned long long)layout->in_limbs[term->member]))))
             {
@@ -303,7 +303,7 @@ KEY_SCHEDULE_CORE int key_schedule_core_record_layout(KeyScheduleCoreLayout *lay
         }
         else if (term->operation == ENGINE_RECORD_TABLE)
         {
-            if (!((layout->tables != NULL) && (term->right < layout->table_count) &&
+            if (!((layout->tables != EMBED_NULL) && (term->right < layout->table_count) &&
                   (layout->table_offset[term->right] <= 0x7FFFFFFFULL)))
             {
                 return key_schedule_core_error(layout, KEY_SCHEDULE_CORE_STEP, step);

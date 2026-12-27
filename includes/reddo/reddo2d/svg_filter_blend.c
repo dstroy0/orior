@@ -125,7 +125,7 @@ unsigned int svg_filter_composited(const SvgPrimitive *primitive)
     if (code == BLEND_OVER)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = primitive->out, .src = primitive->in2,
-                   .bytes = count * sizeof(embed_u32));
+                   .bytes = count * EMBED_SIZEOF(embed_u32));
         // the count of the pixels of a region is far inside the range of the count of a blend
         EMBED_CALL(compositor_over, CompositorOverCfg, .target = primitive->out, .source = primitive->in,
                    .count = (embed_u32)count);

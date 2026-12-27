@@ -99,7 +99,7 @@ EMBED_INLINE void code_page_named(const CodePageCtx *args)
 {
     *args->windows = 0u;
     VerbaLinea charmap = {args->charmap, CLI_CODE_PAGE_WORD_MAX, 0ULL};
-    for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_names) / EMBED_SIZEOF(s_names[0])); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->word, .other = s_names[at].word, .cap = 32ULL, .ci = 1}))
         {
@@ -110,7 +110,7 @@ EMBED_INLINE void code_page_named(const CodePageCtx *args)
         }
     }
     static const char *const s_starts[] = {"windows-", "cp", "ibm", "iso-8859-"};
-    for (unsigned int at = 0u; at < (sizeof(s_starts) / sizeof(s_starts[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_starts) / EMBED_SIZEOF(s_starts[0])); at += 1u)
     {
         const unsigned long long start = cellul.len(&(CatenaFinitaCfg){.src = s_starts[at], .cap = 16ULL});
         if (cellul.starts(&(CatenaFinitaCfg){.src = args->word, .other = s_starts[at], .cap = 32ULL, .ci = 1}))
@@ -150,20 +150,20 @@ EMBED_INLINE int code_page_found(const CodePageCtx *args)
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path_out);
 }
 
-// the page's blocks in a cell of the persistent tier, `count` blocks, each entry nothing: the blocks, or NULL with why
-// given
+// the page's blocks in a cell of the persistent tier, `count` blocks, each entry nothing: the blocks, or EMBED_NULL
+// with why given
 EMBED_INLINE unsigned int *code_page_blocks_taken(const CodePageCtx *args)
 {
-    const unsigned long long bytes = (unsigned long long)args->count * CLI_CODE_PAGE_BLOCK * sizeof(unsigned int);
+    const unsigned long long bytes = (unsigned long long)args->count * CLI_CODE_PAGE_BLOCK * EMBED_SIZEOF(unsigned int);
     unsigned int *const blocks = g_platform_guard->persistent_buf_alloc(bytes, g_editor_owner);
-    if (blocks == NULL)
+    if (blocks == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                                .out = args->err_msg,
                                                .names = (const char *const[]){"file"},
                                                .values = (const char *const[]){args->path},
                                                .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     memor.set(&(MemoriaCfg){.dst = blocks, .val = 0, .bytes = bytes});
     return blocks;
@@ -173,7 +173,7 @@ EMBED_INLINE unsigned int *code_page_blocks_taken(const CodePageCtx *args)
 // header's size first, and then the offset of the table that encodes. Then come the 256 characters of the first byte,
 // and the count of a table of glyphs, with its 256 words where it has one. Then the count of lead byte ranges, and the
 // 256 offsets of the lead bytes. An offset not 0 leads to 256 characters, one for each second byte, from the offsets'
-// start. The blocks, or NULL with why given
+// start. The blocks, or EMBED_NULL with why given
 EMBED_INLINE unsigned int *code_page_nls(const CodePageCtx *args)
 {
     const unsigned long long words = args->size / 2ULL;
@@ -202,12 +202,12 @@ EMBED_INLINE unsigned int *code_page_nls(const CodePageCtx *args)
                                                .names = (const char *const[]){"file"},
                                                .values = (const char *const[]){args->path},
                                                .count = 1u});
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned int *const blocks = EMBED_CALL(code_page_blocks_taken, CodePageCtx, .count = 1u + leads,
                                             .path = args->path, .err_msg = args->err_msg);
     unsigned int next = 1u;
-    for (unsigned int byte = 0u; (blocks != NULL) && (byte < CLI_CODE_PAGE_BLOCK); byte += 1u)
+    for (unsigned int byte = 0u; (blocks != EMBED_NULL) && (byte < CLI_CODE_PAGE_BLOCK); byte += 1u)
     {
         const unsigned int offset =
             (lead != 0u) ? EMBED_CALL(code_page_word, CodePageCtx, .bytes = args->bytes, .at = offsets + byte) : 0u;
@@ -362,7 +362,7 @@ EMBED_INLINE unsigned long long code_page_codes(const CodePageCodesCtx *args)
         const unsigned char *const end =
             memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at});
         const unsigned long long length =
-            (end != NULL) ? (unsigned long long)(end - (args->text + at)) : (args->size - at);
+            (end != EMBED_NULL) ? (unsigned long long)(end - (args->text + at)) : (args->size - at);
         const char *const line = (const char *)args->text + at;
         if (cellul.starts(&(CatenaFinitaCfg){.src = line, .other = "END CHARMAP", .cap = length}))
         {
@@ -381,7 +381,7 @@ EMBED_INLINE unsigned long long code_page_codes(const CodePageCodesCtx *args)
             {
                 return POOL_BYTES;
             }
-            for (unsigned int step = 0u; (args->codes != NULL) && (step < span); step += 1u)
+            for (unsigned int step = 0u; (args->codes != EMBED_NULL) && (step < span); step += 1u)
             {
                 args->codes[count + step] = code;
                 code_page_code_moved(&code, 1u);
@@ -395,7 +395,7 @@ EMBED_INLINE unsigned long long code_page_codes(const CodePageCodesCtx *args)
 
 // The blocks of a charmap's `count` codes, sorted. A code's first bytes each lead to a block of their own, and the
 // sorted codes give each new run of first bytes in turn. A code that another code starts gives way to that one, as a
-// byte that leads reads the byte after it. The blocks, or NULL with why given
+// byte that leads reads the byte after it. The blocks, or EMBED_NULL with why given
 EMBED_INLINE unsigned int *code_page_charmap_blocks(const CodePageCtx *args)
 {
     const CliCodePageCode *const codes = args->codes;
@@ -413,7 +413,7 @@ EMBED_INLINE unsigned int *code_page_charmap_blocks(const CodePageCtx *args)
     unsigned int *const blocks =
         EMBED_CALL(code_page_blocks_taken, CodePageCtx, .count = count, .path = args->path, .err_msg = args->err_msg);
     unsigned int next = 1u;
-    for (unsigned int at = 0u; (blocks != NULL) && (at < args->count); at += 1u)
+    for (unsigned int at = 0u; (blocks != EMBED_NULL) && (at < args->count); at += 1u)
     {
         unsigned int block = 0u;
         const CliCodePageCode *const code = &codes[at];
@@ -434,7 +434,7 @@ EMBED_INLINE unsigned int *code_page_charmap_blocks(const CodePageCtx *args)
 }
 
 // The blocks of a charmap, gzipped where its name ends in `.gz`. The call counts its codes, takes a cell for them and
-// fills it, then sorts them once and makes the blocks. The blocks, or NULL with why given
+// fills it, then sorts them once and makes the blocks. The blocks, or EMBED_NULL with why given
 EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
 {
     const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
@@ -442,7 +442,7 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
         (name > 3ULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->path + name - 3ULL, .other = ".gz", .cap = 4ULL});
     const unsigned char *text = args->bytes;
     unsigned long long size = args->size;
-    unsigned char *unpacked = NULL;
+    unsigned char *unpacked = EMBED_NULL;
     unsigned long long whole = 0ULL;
     // a gzipped file's last 4 bytes hold its size, and the file holds at least 18 bytes
     int unzipped = !gzipped;
@@ -452,33 +452,33 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
     {
         unpacked = g_platform_guard->temporary_buf_alloc(whole + 1ULL, g_editor_owner);
     }
-    if (unpacked != NULL)
+    if (unpacked != EMBED_NULL)
     {
         unzipped = EMBED_CALL(cli_archive_bytes.gunzip, CliArchiveBytesCfg, .bytes = args->bytes, .size = args->size,
                               .out = unpacked, .capacity = whole + 1ULL, .out_size = &size, .err_msg = args->err_msg);
     }
     if (!unzipped)
     {
-        if (unpacked != NULL)
+        if (unpacked != EMBED_NULL)
         {
             g_platform_guard->buf_release(unpacked, g_editor_owner);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     text = gzipped ? unpacked : text;
     const unsigned long long count = EMBED_CALL(code_page_codes, CodePageCodesCtx, .text = text, .size = size);
-    const unsigned long long bytes = count * sizeof(CliCodePageCode);
+    const unsigned long long bytes = count * EMBED_SIZEOF(CliCodePageCode);
     CliCodePageCode *const codes = ((count != 0ULL) && (count < POOL_BYTES))
                                        ? g_platform_guard->temporary_buf_alloc(2ULL * bytes, g_editor_owner)
-                                       : NULL;
-    unsigned int *blocks = NULL;
-    if (codes != NULL)
+                                       : EMBED_NULL;
+    unsigned int *blocks = EMBED_NULL;
+    if (codes != EMBED_NULL)
     {
         (void)EMBED_CALL(code_page_codes, CodePageCodesCtx, .text = text, .size = size, .codes = codes);
         (void)memor.sort(&(MemoriaCfg){.dst = codes,
                                        .scratch = codes + count,
                                        .count = count,
-                                       .bytes = sizeof(CliCodePageCode),
+                                       .bytes = EMBED_SIZEOF(CliCodePageCode),
                                        .order = code_page_code_order});
         // the codes of one page are far fewer than an unsigned int counts
         blocks = EMBED_CALL(code_page_charmap_blocks, CodePageCtx, .count = (unsigned int)count, .codes = codes,
@@ -493,7 +493,7 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
                                                .values = (const char *const[]){args->path},
                                                .count = 1u});
     }
-    if (unpacked != NULL)
+    if (unpacked != EMBED_NULL)
     {
         g_platform_guard->buf_release(unpacked, g_editor_owner);
     }
@@ -509,13 +509,13 @@ EMBED_INLINE int code_page_file(const CodePageCtx *args)
     char charmap[CLI_CODE_PAGE_WORD_MAX];
     EMBED_CALL(code_page_named, CodePageCtx, .word = args->word, .windows = &windows, .charmap = charmap);
     char nls[NAME_MAX_LEN];
-    VerbaLinea nls_line = {nls, sizeof(nls), 0ULL};
+    VerbaLinea nls_line = {nls, EMBED_SIZEOF(nls), 0ULL};
     mmgr_line_put(&nls_line, "C_");
     mmgr_line_decimal(&nls_line, windows, 1u);
     mmgr_line_put(&nls_line, ".NLS");
     (void)mmgr_line_finish(&nls_line);
     char gzipped[NAME_MAX_LEN];
-    VerbaLinea gz_line = {gzipped, sizeof(gzipped), 0ULL};
+    VerbaLinea gz_line = {gzipped, EMBED_SIZEOF(gzipped), 0ULL};
     mmgr_line_put(&gz_line, charmap);
     mmgr_line_put(&gz_line, ".gz");
     (void)mmgr_line_finish(&gz_line);
@@ -524,7 +524,7 @@ EMBED_INLINE int code_page_file(const CodePageCtx *args)
                      .value_out = folders[0], .capacity = PATH_MAX_LEN);
     char windows_folder[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SystemRoot",
-                   .value_out = windows_folder, .capacity = sizeof(windows_folder)))
+                   .value_out = windows_folder, .capacity = EMBED_SIZEOF(windows_folder)))
     {
         VerbaLinea line = {folders[1], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, windows_folder);
@@ -588,7 +588,7 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
     unsigned long long size = 0ULL;
     unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                             .size_pointer = &size, .owner = g_editor_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                                .out = args->err_msg,
@@ -605,7 +605,7 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
                                            : EMBED_CALL(code_page_charmap, CodePageCtx, .bytes = bytes, .size = size,
                                                         .path = path, .err_msg = args->err_msg);
     g_platform_guard->buf_release(bytes, g_editor_owner);
-    if (blocks == NULL)
+    if (blocks == EMBED_NULL)
     {
         return 0u;
     }

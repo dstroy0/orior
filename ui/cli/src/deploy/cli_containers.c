@@ -60,12 +60,12 @@ EMBED_INLINE int cli_tool_run(const ContainersCtx *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                    .word_text = args->request[at]);
     }
-    words_read.word_text[words_read.count] = NULL;
+    words_read.word_text[words_read.count] = EMBED_NULL;
     char why[NAME_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    const int started =
-        !words_read.full && EMBED_CALL(words_internal.run, WordsCtx, .words = words_read.word_text, .folder = NULL,
-                                       .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
+    const int started = !words_read.full && EMBED_CALL(words_internal.run, WordsCtx, .words = words_read.word_text,
+                                                       .folder = EMBED_NULL, .settings = EMBED_NULL, .count = 0u,
+                                                       .run_result = run_result, .err_msg = &unstarted);
     if (!started)
     {
         command_line_message_put(&(MessageCfg){.id = "containers.not-found",
@@ -156,7 +156,7 @@ int cli_containers_act(const CliContainersCfg *args)
 int cli_containers_logs(const CliContainersOutLineCfg *args)
 {
     char lines[16];
-    VerbaLinea count = {lines, sizeof(lines), 0ULL};
+    VerbaLinea count = {lines, EMBED_SIZEOF(lines), 0ULL};
     mmgr_line_decimal(&count, CLI_LOG_LINES, 0u);
     mmgr_line_finish(&count);
     const char *const arguments[4] = {"logs", "--tail", lines, args->name};
@@ -228,11 +228,11 @@ int cli_containers_run_in(const CliContainersOutLineCfg *args)
     {
         // the exit line from the catalog, escaped as JSON text after a JSON newline
         char code[32];
-        VerbaLinea code_line = {code, sizeof(code), 0ULL};
+        VerbaLinea code_line = {code, EMBED_SIZEOF(code), 0ULL};
         mmgr_line_decimal_signed(&code_line, run_result->code);
         (void)mmgr_line_finish(&code_line);
         char exit_text[ERR_MSG_MAX_LEN];
-        VerbaLinea exit_line = {exit_text, sizeof(exit_text), 0ULL};
+        VerbaLinea exit_line = {exit_text, EMBED_SIZEOF(exit_text), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "containers.exit-code",
                                                .out = &exit_line,
                                                .names = (const char *const[]){"code"},

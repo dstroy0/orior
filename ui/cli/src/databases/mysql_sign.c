@@ -60,7 +60,7 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     if ((size == 0u) || (hello[0] != 10u))
     {
         char why[NAME_MAX_LEN + 64u];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = "mysql-sign.does-not-support-mysql",
                           .out = &err_msg,
@@ -76,14 +76,14 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     }
     const unsigned char *const nul =
         memor.chr(&(MemoriaCfg){.src = hello + 1u, .val = 0, .bytes = (embed_word)(size - 1u)});
-    unsigned long long at = (nul != NULL) ? (unsigned long long)(nul - hello) : size;
+    unsigned long long at = (nul != EMBED_NULL) ? (unsigned long long)(nul - hello) : size;
     if (at + 1u + 4u + 9u + 2u + 5u + 1u + 10u > size)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("mysql-sign.server-s-greeting-cut"));
         return 0;
     }
-    VerbaLinea version = {args->mysql->version, sizeof(args->mysql->version), 0ULL};
+    VerbaLinea version = {args->mysql->version, EMBED_SIZEOF(args->mysql->version), 0ULL};
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &version, .text_bytes = hello + 1u,
                .length = at - 1u);
     mmgr_line_finish(&version);
@@ -113,9 +113,10 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
         at += rest;
     }
     const unsigned char *const plugin_end =
-        (at < size) ? memor.chr(&(MemoriaCfg){.src = hello + at, .val = 0, .bytes = (embed_word)(size - at)}) : NULL;
+        (at < size) ? memor.chr(&(MemoriaCfg){.src = hello + at, .val = 0, .bytes = (embed_word)(size - at)})
+                    : EMBED_NULL;
     unsigned long long plugin_size;
-    if (plugin_end != NULL)
+    if (plugin_end != EMBED_NULL)
     {
         plugin_size = (unsigned long long)(plugin_end - hello) - at;
     }
@@ -168,7 +169,7 @@ EMBED_INLINE int sign_reply(const MysqlSignCtx *args)
     CliMysql *mysql = args->mysql;
     CliDbFailure *failure = args->failure;
     char reply[NAME_MAX_LEN * 4u];
-    VerbaLinea out = {reply, sizeof(reply), 0ULL};
+    VerbaLinea out = {reply, EMBED_SIZEOF(reply), 0ULL};
     unsigned int flags = CLI_MYSQL_LONG_PASSWORD | CLI_MYSQL_LONG_FLAG | CLI_MYSQL_PROTOCOL_41 |
                          CLI_MYSQL_TRANSACTIONS | CLI_MYSQL_SECURE_CONNECTION | CLI_MYSQL_MULTI_RESULTS |
                          CLI_MYSQL_PLUGIN_AUTH | CLI_MYSQL_PLUGIN_AUTH_LENENC;
@@ -219,7 +220,7 @@ EMBED_INLINE int sign_seal(const MysqlSignCtx *args)
     unsigned char sealed[1024];
     unsigned long long sealed_size = 0ULL;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}) + 1u;
     memor.cpy(&(MemoriaCfg){.dst = secret, .src = args->password, .bytes = length});
     for (embed_word at = 0u; (args->scramble_size_value > 0u) && (at < length); at += 1u)
@@ -251,9 +252,9 @@ EMBED_INLINE int sign_switch(const MysqlSignCtx *args)
     const unsigned long long size = mysql->size;
     const unsigned char *const nul =
         memor.chr(&(MemoriaCfg){.src = packet + 1u, .val = 0, .bytes = (embed_word)(size - 1u)});
-    const unsigned long long end = (nul != NULL) ? (unsigned long long)(nul - packet) : size;
+    const unsigned long long end = (nul != EMBED_NULL) ? (unsigned long long)(nul - packet) : size;
     char plugin[NAME_MAX_LEN];
-    VerbaLinea plugin_line = {plugin, sizeof(plugin), 0ULL};
+    VerbaLinea plugin_line = {plugin, EMBED_SIZEOF(plugin), 0ULL};
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &plugin_line, .text_bytes = packet + 1u,
                .length = end - 1u);
     mmgr_line_finish(&plugin_line);
@@ -281,7 +282,7 @@ EMBED_INLINE int sign_switch(const MysqlSignCtx *args)
     else
     {
         char why[NAME_MAX_LEN * 2u];
-        VerbaLinea line = {why, sizeof(why), 0ULL};
+        VerbaLinea line = {why, EMBED_SIZEOF(why), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "mysql-sign.account-signs-which-impero",
                                                .out = &line,
                                                .names = (const char *const[]){"plugin"},
@@ -355,7 +356,7 @@ int cli_mysql_signed_in(const CliMysqlFailurePasswordCtx *args)
             // the server requests the whole password: the call requests its public key
             const unsigned char request_packet[1] = {0x02u};
             going = EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = args->mysql,
-                               .payload = request_packet, .size = sizeof(request_packet), .failure = failure);
+                               .payload = request_packet, .size = EMBED_SIZEOF(request_packet), .failure = failure);
         }
         else if ((first == 0x01u) && (second != 0x03u))
         {
@@ -381,8 +382,8 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     CliDbFailure *failure = args->failure;
     char address[NAME_MAX_LEN + 16u];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea named = {address, sizeof(address), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea named = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&named, args->host);
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, port, 1u);
@@ -392,24 +393,24 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     {
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
-        return NULL;
+        return EMBED_NULL;
     }
-    CliMysql *mysql = NULL;
+    CliMysql *mysql = EMBED_NULL;
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                  (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
-    mysql = (place < CLI_MYSQL_LINKS) ? &s_places[place] : NULL;
-    if (mysql != NULL)
+                                                  (unsigned char *)s_places, EMBED_SIZEOF(s_places[0]), &stamp);
+    mysql = (place < CLI_MYSQL_LINKS) ? &s_places[place] : EMBED_NULL;
+    if (mysql != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = mysql, .val = 0, .bytes = sizeof(*mysql)});
+        memor.set(&(MemoriaCfg){.dst = mysql, .val = 0, .bytes = EMBED_SIZEOF(*mysql)});
         mysql->place = place;
         s_stamps[place] = stamp;
     }
-    if (mysql == NULL)
+    if (mysql == EMBED_NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("mysql-sign.impero-many-mysql-connections"));
-        return NULL;
+        return EMBED_NULL;
     }
     mysql->start = 0ULL;
     mysql->end = 0ULL;
@@ -458,9 +459,9 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     if (!connected)
     {
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
-        mmgr_buf_zero(mysql, sizeof(*mysql));
+        mmgr_buf_zero(mysql, EMBED_SIZEOF(*mysql));
         ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
-        return NULL;
+        return EMBED_NULL;
     }
     return mysql;
 }
@@ -471,10 +472,10 @@ void cli_mysql_close(const CliMysqlFailureSqlCfg *args)
     const unsigned char quit[1] = {0x01u};
     args->mysql_out->sequence = 0u;
     (void)EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = args->mysql_out, .payload = quit,
-                     .size = sizeof(quit), .failure = &failure);
+                     .size = EMBED_SIZEOF(quit), .failure = &failure);
     EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &args->mysql_out->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
     const unsigned int place = args->mysql_out->place;
-    mmgr_buf_zero(args->mysql_out, sizeof(*args->mysql_out));
+    mmgr_buf_zero(args->mysql_out, EMBED_SIZEOF(*args->mysql_out));
     ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

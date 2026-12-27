@@ -13,8 +13,8 @@
 // whether a setting's text, `true` or `on`, switches on
 static int window_setting_on(const GuiWindowCtx *args)
 {
-    return (args->value != NULL) && (EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "true") ||
-                                     EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "on"));
+    return (args->value != EMBED_NULL) && (EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "true") ||
+                                           EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "on"));
 }
 
 // Preferences' window opens where it is not open, and closes where it is open

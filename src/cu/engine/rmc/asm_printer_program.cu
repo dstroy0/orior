@@ -20,7 +20,7 @@ static unsigned int asm_printer_flat_text(AsmPrinterFlatFill *fill, const char *
     // the ruleset's texts and characters are far fewer than 2^32; the build errors on more than its tables contain
     const unsigned int length =
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if (fill->texts != NULL)
+    if (fill->texts != EMBED_NULL)
     {
         const AsmPrinterCoreText taken = {fill->character_count, length};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &fill->characters[fill->character_count], .src = text,
@@ -53,7 +53,7 @@ static unsigned int asm_printer_flat_fill(const Ruleset *rules, const char *head
         }
         for (unsigned int at = 0u; at < written->placeholder_count; at += 1u)
         {
-            if (placeholders != NULL)
+            if (placeholders != EMBED_NULL)
             {
                 placeholders[placeholder_count] = written->placeholders[at];
             }
@@ -83,17 +83,17 @@ static unsigned int asm_printer_flat_fill(const Ruleset *rules, const char *head
 
 int asm_printer_flatten(const Ruleset *rules, const TargetInfo *target, const char *header, AsmPrinterFlat *flat)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = flat, .bytes = sizeof(*flat), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = flat, .bytes = EMBED_SIZEOF(*flat), .val = 0);
     AsmPrinterCoreRules *const flattened = &flat->rules;
-    AsmPrinterFlatFill count = {NULL, NULL, 0u, 0u};
-    const unsigned int placeholders = asm_printer_flat_fill(rules, header, &count, NULL, flattened);
+    AsmPrinterFlatFill count = {EMBED_NULL, EMBED_NULL, 0u, 0u};
+    const unsigned int placeholders = asm_printer_flat_fill(rules, header, &count, EMBED_NULL, flattened);
     // the core reads the characters at 0 for the empty word, and every list takes at least one entry
-    RulesetCellPlan plan = {NULL, 0ULL};
+    RulesetCellPlan plan = {EMBED_NULL, 0ULL};
     (void)ruleset_cell_place(&plan, (unsigned long long)count.character_count + 1ULL, 1ULL);
-    (void)ruleset_cell_place(&plan, (unsigned long long)count.text_count + 1ULL, sizeof(AsmPrinterCoreText));
-    (void)ruleset_cell_place(&plan, (unsigned long long)placeholders + 1ULL, sizeof(unsigned int));
+    (void)ruleset_cell_place(&plan, (unsigned long long)count.text_count + 1ULL, EMBED_SIZEOF(AsmPrinterCoreText));
+    (void)ruleset_cell_place(&plan, (unsigned long long)placeholders + 1ULL, EMBED_SIZEOF(unsigned int));
     flat->cell = platform_cell_cleared(plan.used, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (flat->cell == NULL)
+    if (flat->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -102,9 +102,9 @@ int asm_printer_flatten(const Ruleset *rules, const TargetInfo *target, const ch
     unsigned char *const characters =
         (unsigned char *)ruleset_cell_place(&plan, (unsigned long long)count.character_count + 1ULL, 1ULL);
     AsmPrinterCoreText *const texts = (AsmPrinterCoreText *)ruleset_cell_place(
-        &plan, (unsigned long long)count.text_count + 1ULL, sizeof(AsmPrinterCoreText));
+        &plan, (unsigned long long)count.text_count + 1ULL, EMBED_SIZEOF(AsmPrinterCoreText));
     unsigned int *const placeholder_list =
-        (unsigned int *)ruleset_cell_place(&plan, (unsigned long long)placeholders + 1ULL, sizeof(unsigned int));
+        (unsigned int *)ruleset_cell_place(&plan, (unsigned long long)placeholders + 1ULL, EMBED_SIZEOF(unsigned int));
     AsmPrinterFlatFill fill = {characters, texts, 0u, 0u};
     (void)asm_printer_flat_fill(rules, header, &fill, placeholder_list, flattened);
     flattened->block_hash = target->block_hash;
@@ -125,7 +125,7 @@ int asm_printer_flatten(const Ruleset *rules, const TargetInfo *target, const ch
 void asm_printer_flat_ended(AsmPrinterFlat *flat)
 {
     platform_cell_released(flat->cell, platform_place_g_program_owner);
-    flat->cell = NULL;
+    flat->cell = EMBED_NULL;
 }
 
 void asm_printer_capacities(const AsmPrinterFlat *flat, unsigned int step_capacity, AsmPrinterCoreBuild *build)
@@ -161,71 +161,72 @@ void asm_printer_capacities(const AsmPrinterFlat *flat, unsigned int step_capaci
 void asm_printer_memory_layout(RulesetCellPlan *plan, AsmPrinterCoreBuild *build)
 {
     // every list takes at least one word
-    build->word_start =
-        (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->word_capacity + 1ULL, sizeof(unsigned int));
-    build->word_length =
-        (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->word_capacity + 1ULL, sizeof(unsigned int));
+    build->word_start = (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->word_capacity + 1ULL,
+                                                           EMBED_SIZEOF(unsigned int));
+    build->word_length = (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->word_capacity + 1ULL,
+                                                            EMBED_SIZEOF(unsigned int));
     build->word_characters =
         (unsigned char *)ruleset_cell_place(plan, (unsigned long long)build->character_capacity + 1ULL, 1ULL);
     build->part_pieces = (unsigned int *)ruleset_cell_place(
-        plan, ((unsigned long long)build->part_capacity * ASM_PRINTER_PIECES) + 1ULL, sizeof(unsigned int));
-    build->part_lanes =
-        (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->part_capacity + 1ULL, sizeof(unsigned int));
+        plan, ((unsigned long long)build->part_capacity * ASM_PRINTER_PIECES) + 1ULL, EMBED_SIZEOF(unsigned int));
+    build->part_lanes = (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->part_capacity + 1ULL,
+                                                           EMBED_SIZEOF(unsigned int));
     build->form_parts = (unsigned int *)ruleset_cell_place(plan, (unsigned long long)build->form_part_capacity + 1ULL,
-                                                           sizeof(unsigned int));
+                                                           EMBED_SIZEOF(unsigned int));
     build->placeholder_parameters = (unsigned int *)ruleset_cell_place(
-        plan, (unsigned long long)build->placeholder_capacity + 1ULL, sizeof(unsigned int));
-    build->steps = (EngineRecordStep *)ruleset_cell_place(plan, build->step_capacity, sizeof(EngineRecordStep));
+        plan, (unsigned long long)build->placeholder_capacity + 1ULL, EMBED_SIZEOF(unsigned int));
+    build->steps = (EngineRecordStep *)ruleset_cell_place(plan, build->step_capacity, EMBED_SIZEOF(EngineRecordStep));
     for (unsigned int table = 0u; table < ASM_PRINTER_TABLES; table += 1u)
     {
         build->values[table] =
-            (unsigned int *)ruleset_cell_place(plan, build->table_capacity[table], sizeof(unsigned int));
+            (unsigned int *)ruleset_cell_place(plan, build->table_capacity[table], EMBED_SIZEOF(unsigned int));
     }
 }
 
 int asm_printer_memory_size(AsmPrinterMemory *memory, AsmPrinterCoreBuild *build)
 {
-    RulesetCellPlan plan = {NULL, 0ULL};
+    RulesetCellPlan plan = {EMBED_NULL, 0ULL};
     asm_printer_memory_layout(&plan, build);
     memory->cell = platform_cell_cleared(plan.used, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     plan.base = (unsigned char *)memory->cell;
     plan.used = 0ULL;
     asm_printer_memory_layout(&plan, build);
-    return (memory->cell != NULL) ? 1 : 0;
+    return (memory->cell != EMBED_NULL) ? 1 : 0;
 }
 
 void asm_printer_memory_ended(AsmPrinterMemory *memory)
 {
     platform_cell_released(memory->cell, platform_place_g_program_owner);
-    memory->cell = NULL;
+    memory->cell = EMBED_NULL;
 }
 
 int asm_printer_words_taken(AsmPrinterWords *words, const unsigned int *from, unsigned long long count)
 {
     // a list takes at least one word, and is never empty
-    words->words = (unsigned int *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(unsigned int),
+    words->words = (unsigned int *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    words->count = (words->words != NULL) ? count : 0ULL;
-    if ((words->words != NULL) && (count != 0ULL))
+    words->count = (words->words != EMBED_NULL) ? count : 0ULL;
+    if ((words->words != EMBED_NULL) && (count != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words->words, .src = from,
-                   .bytes = (embed_word)(count * sizeof(unsigned int)));
+                   .bytes = (embed_word)(count * EMBED_SIZEOF(unsigned int)));
     }
-    return (words->words != NULL) ? 1 : 0;
+    return (words->words != EMBED_NULL) ? 1 : 0;
 }
 
 void asm_printer_words_ended(AsmPrinterWords *words)
 {
     platform_cell_released(words->words, platform_place_g_program_owner);
-    words->words = NULL;
+    words->words = EMBED_NULL;
     words->count = 0ULL;
 }
 
 int asm_printer_words_same(const AsmPrinterWords *left, const AsmPrinterWords *right)
 {
     return (left->count == right->count) &&
-           ((left->count == 0ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->words, .other = right->words,
-                                                 .bytes = (embed_word)(left->count * sizeof(unsigned int))) == 0));
+           ((left->count == 0ULL) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->words, .other = right->words,
+                        .bytes = (embed_word)(left->count * EMBED_SIZEOF(unsigned int))) == 0));
 }
 
 int asm_printer_store(const AsmPrinterCoreBuild *build, AsmPrinterRuleset *text_rules)
@@ -258,20 +259,21 @@ int asm_printer_store(const AsmPrinterCoreBuild *build, AsmPrinterRuleset *text_
     // store holds them
     AsmPrinterProgram *const program = &text_rules->program;
     program->steps = (EngineRecordStep *)platform_cell_cleared((build->step_count != 0u) ? build->step_count : 1u,
-                                                               sizeof(EngineRecordStep), platform_place_g_program_owner,
-                                                               PLATFORM_TIER_TEMPORARY);
-    program->step_count = (program->steps != NULL) ? build->step_count : 0u;
-    ok = ok && (program->steps != NULL);
-    if (program->steps != NULL)
+                                                               EMBED_SIZEOF(EngineRecordStep),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    program->step_count = (program->steps != EMBED_NULL) ? build->step_count : 0u;
+    ok = ok && (program->steps != EMBED_NULL);
+    if (program->steps != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->steps, .src = build->steps,
-                   .bytes = (embed_word)build->step_count * sizeof(EngineRecordStep));
+                   .bytes = (embed_word)build->step_count * EMBED_SIZEOF(EngineRecordStep));
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->field_bits, .src = build->field_bits,
-               .bytes = sizeof(program->field_bits));
+               .bytes = EMBED_SIZEOF(program->field_bits));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->field_offset, .src = build->field_offset,
-               .bytes = sizeof(program->field_offset));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->tables, .src = build->tables, .bytes = sizeof(program->tables));
+               .bytes = EMBED_SIZEOF(program->field_offset));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->tables, .src = build->tables,
+               .bytes = EMBED_SIZEOF(program->tables));
     for (unsigned int table = 0u; table < ASM_PRINTER_TABLES; table += 1u)
     {
         const unsigned long long rows = 1ULL << build->tables[table].index_bits;

@@ -155,7 +155,7 @@ struct R2dSkeletonTreeRowCfg
 {
     const Reddo2dSkeleton *skeleton_read;
     const Reddo2dWarnings *warnings_read;
-    // a bit for each constraint that the skins on show have, NULL for all of them
+    // a bit for each constraint that the skins on show have, EMBED_NULL for all of them
     const unsigned long long *constraints_read;
     const Reddo2dTreeRow *from;
     const R2dSkeletonTreeRow *row_read;

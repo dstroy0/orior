@@ -26,13 +26,13 @@ static char s_calls[2048];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
 }
 
-// The step that fails, NULL for none. Then the run that ends with a code and that code, and whether the compiler
+// The step that fails, EMBED_NULL for none. Then the run that ends with a code and that code, and whether the compiler
 // writes the cubin. Last, whether the pool refuses its next persistent cell
 static const char *s_refused;
 static const char *s_coded;
@@ -44,8 +44,9 @@ static int s_cell_refused;
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -70,9 +71,10 @@ static const QueryPrograms s_programs = {.program = program_given};
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
     const int fails = refused(args->name, args->err_msg);
-    *args->code = ((s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u}))
-                      ? s_code
-                      : 0LL;
+    *args->code =
+        ((s_coded != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u}))
+            ? s_code
+            : 0LL;
     if (!fails && s_cubin_written && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "nvcc.txt", .cap = 64u}))
     {
         char folder[QUERY_PATH_MAX_LEN];
@@ -114,7 +116,7 @@ static void *persistent_refused(embed_word size, const CellOwner *owner)
     if (s_cell_refused)
     {
         s_cell_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return pool_guard()->persistent_buf_alloc(size, owner);
 }
@@ -138,7 +140,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 void test_a_words_text_with_no_cell_adds_nothing(void)
 {
     QueryWords words;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_refused;
     s_cell_refused = 1;
@@ -160,10 +162,10 @@ void test_a_words_text_with_no_cell_adds_nothing(void)
 void test_the_longest_words_text_stays_whole_under_the_next_one(void)
 {
     QueryWords words;
-    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = EMBED_SIZEOF(words)});
     char longest[QUERY_WORD_TEXT_MAX];
-    memor.set(&(MemoriaCfg){.dst = longest, .val = 'p', .bytes = sizeof(longest)});
-    longest[sizeof(longest) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = longest, .val = 'p', .bytes = EMBED_SIZEOF(longest)});
+    longest[EMBED_SIZEOF(longest) - 1u] = '\0';
     EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = &words,
                .text = longest);
     EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = &words,
@@ -182,7 +184,7 @@ static char s_joined[1024];
 // the words joined by spaces into s_joined
 static const char *words_joined(void)
 {
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
+    VerbaLinea line = {s_joined, EMBED_SIZEOF(s_joined), 0ULL};
     for (unsigned int at = 0u; at < s_words.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
@@ -195,7 +197,7 @@ static const char *words_joined(void)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_refused;
     s_cell_refused = 0;
@@ -262,7 +264,7 @@ static char s_tree[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryRun s_run;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -273,16 +275,16 @@ static const char *why_read(void)
 static void files_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
-    s_coded = NULL;
+    s_refused = EMBED_NULL;
+    s_coded = EMBED_NULL;
     s_code = 0LL;
     s_cubin_written = 1;
     s_cell_refused = 0;
     cli_unity_folder("learn_files", s_tree);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_tree;
     s_context.programs = &s_programs;
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
     s_err.at = 0ULL;
     s_why[0] = '\0';
 }
@@ -299,7 +301,7 @@ static int base_compiled(const char *base)
 static const char *base_written(void)
 {
     static char s_base[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {s_base, sizeof(s_base), 0ULL};
+    VerbaLinea line = {s_base, EMBED_SIZEOF(s_base), 0ULL};
     mmgr_line_put(&line, s_tree);
     mmgr_line_put(&line, "/a.cu");
     (void)mmgr_line_finish(&line);
@@ -324,7 +326,7 @@ void test_the_base_is_compiled_its_cubin_passed_and_listed(void)
                              s_calls);
     // the cubin goes when the call ends
     char cubin[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {cubin, sizeof(cubin), 0ULL};
+    VerbaLinea line = {cubin, EMBED_SIZEOF(cubin), 0ULL};
     mmgr_line_put(&line, s_tree);
     mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/base_nvcc.cubin");
     (void)mmgr_line_finish(&line);

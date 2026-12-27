@@ -39,20 +39,20 @@ EMBED_INLINE int cli_has(const ExecutablesAdviceCtx *args)
         EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
     char *const read =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : EMBED_NULL;
     int found = 0;
-    for (unsigned int at = 0u; !found && (read != NULL) && (at < count); at += 1u)
+    for (unsigned int at = 0u; !found && (read != EMBED_NULL) && (at < count); at += 1u)
     {
         (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = at,
                          .out = read, .capacity = longest + 1ULL);
         found = cellul.find(&(CatenaFinitaCfg){
-                    .src = read, .cap = POOL_BYTES, .other = args->mark, .other_cap = POOL_BYTES}) != NULL;
+                    .src = read, .cap = POOL_BYTES, .other = args->mark, .other_cap = POOL_BYTES}) != EMBED_NULL;
     }
     g_platform_guard->buf_release(read, g_executables_owner);
     return found;
 }
 
-// the script of an executable's job id into `script`, sized for PATH_MAX_LEN, and its name: NULL where the id
+// the script of an executable's job id into `script`, sized for PATH_MAX_LEN, and its name: EMBED_NULL where the id
 // is no executable's job's
 EMBED_INLINE const char *cli_id_parts(const ExecutablesAdviceCtx *args)
 {
@@ -60,9 +60,9 @@ EMBED_INLINE const char *cli_id_parts(const ExecutablesAdviceCtx *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->id,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}), .byte = ':');
     if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->id, .other = "executable/", .cap = POOL_BYTES})) ||
-        (colon == NULL) || (colon < (args->id + 11)))
+        (colon == EMBED_NULL) || (colon < (args->id + 11)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     VerbaLinea line = {args->script, PATH_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, args->id + 11, (unsigned long long)(colon - (args->id + 11)));
@@ -74,14 +74,14 @@ void executables_advice(const ExecutablesRootCfg *args)
 {
     const RunLines *lines = args->lines;
     char script[PATH_MAX_LEN];
-    if (EMBED_CALL(cli_id_parts, ExecutablesAdviceCtx, .id = args->id, .script = script) == NULL)
+    if (EMBED_CALL(cli_id_parts, ExecutablesAdviceCtx, .id = args->id, .script = script) == EMBED_NULL)
     {
         return;
     }
     const char *const base =
         (EMBED_CALL(text_byte.last, TextByteCfg, .text = script,
                     .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = POOL_BYTES}),
-                    .byte = '/') != NULL)
+                    .byte = '/') != EMBED_NULL)
             ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = script,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = POOL_BYTES}),
                           .byte = '/') +
@@ -96,18 +96,19 @@ void executables_advice(const ExecutablesRootCfg *args)
         const char *const arguments[5] = {"nuget", "list", "source", "--format", "short"};
         RunResult *const run_result = run_result_alloc();
         char why[PATH_MAX_LEN];
-        VerbaLinea failed = {why, sizeof(why), 0ULL};
-        const int list_entries =
-            EMBED_CALL(executables_name_internal.output, ExecutablesNameCtx, .tool = "dotnet", .name = "dotnet",
-                       .request = arguments, .count = 5u, .folder = NULL, .run_result = run_result, .err_msg = &failed);
+        VerbaLinea failed = {why, EMBED_SIZEOF(why), 0ULL};
+        const int list_entries = EMBED_CALL(executables_name_internal.output, ExecutablesNameCtx, .tool = "dotnet",
+                                            .name = "dotnet", .request = arguments, .count = 5u, .folder = EMBED_NULL,
+                                            .run_result = run_result, .err_msg = &failed);
         const char *from = run_result->out;
         unsigned long long length = run_result->out_size;
         EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &from,
                    .length_pointer = &length);
-        if (list_entries && ((length == 0ULL) || (cellul.find(&(CatenaFinitaCfg){.src = run_result->out,
-                                                                                 .cap = POOL_BYTES,
-                                                                                 .other = "No sources found",
-                                                                                 .other_cap = POOL_BYTES}) != NULL)))
+        if (list_entries &&
+            ((length == 0ULL) ||
+             (cellul.find(&(CatenaFinitaCfg){
+                  .src = run_result->out, .cap = POOL_BYTES, .other = "No sources found", .other_cap = POOL_BYTES}) !=
+              EMBED_NULL)))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
                        .text = command_line_message("executables-advice.nuget-no-source"));
@@ -117,7 +118,7 @@ void executables_advice(const ExecutablesRootCfg *args)
     if (type == TYPE_CARGO)
     {
         // the target that lacks Rust's standard library, as the line that reports so names it
-        const char *target = NULL;
+        const char *target = EMBED_NULL;
         unsigned long long target_length = 0ULL;
         const unsigned int count = EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = lines);
         const unsigned long long longest =
@@ -125,28 +126,28 @@ void executables_advice(const ExecutablesRootCfg *args)
         // each line read out of the run's rings into one temporary cell sized for the longest. The cell holds the
         // target's name until the call prints it
         char *const read =
-            (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
-        for (unsigned int at = 0u; (target == NULL) && (read != NULL) && (at < count); at += 1u)
+            (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : EMBED_NULL;
+        for (unsigned int at = 0u; (target == EMBED_NULL) && (read != EMBED_NULL) && (at < count); at += 1u)
         {
             (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = at,
                              .out = read, .capacity = longest + 1ULL);
             const char *const line = read;
             const char *const opened = cellul.find(
                 &(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .other = "the `", .other_cap = POOL_BYTES});
-            if ((opened == NULL) || (cellul.find(&(CatenaFinitaCfg){.src = line,
-                                                                    .cap = POOL_BYTES,
-                                                                    .other = "target may not be installed",
-                                                                    .other_cap = POOL_BYTES}) == NULL))
+            if ((opened == EMBED_NULL) || (cellul.find(&(CatenaFinitaCfg){.src = line,
+                                                                          .cap = POOL_BYTES,
+                                                                          .other = "target may not be installed",
+                                                                          .other_cap = POOL_BYTES}) == EMBED_NULL))
             {
                 continue;
             }
             target = opened + 5;
             const char *const closed = cellul.chr(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES, .byte = '`'});
-            target_length = (closed != NULL) ? (unsigned long long)(closed - target)
-                                             : cellul.len(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES});
+            target_length = (closed != EMBED_NULL) ? (unsigned long long)(closed - target)
+                                                   : cellul.len(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES});
         }
-        VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-        if (target != NULL)
+        VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
+        if (target != EMBED_NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "executables-advice.rust-target-missing",
                                                    .out = &line,
@@ -172,7 +173,7 @@ void executables_advice(const ExecutablesRootCfg *args)
     {
         char python[PATH_MAX_LEN];
         char why[NAME_MAX_LEN];
-        VerbaLinea failed = {why, sizeof(why), 0ULL};
+        VerbaLinea failed = {why, EMBED_SIZEOF(why), 0ULL};
         if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "python", .name = "python",
                         .path = python, .err_msg = &failed))
         {
@@ -180,7 +181,7 @@ void executables_advice(const ExecutablesRootCfg *args)
                                     .src = "python",
                                     .bytes = cellul.len(&(CatenaFinitaCfg){.src = "python", .cap = POOL_BYTES}) + 1u});
         }
-        VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "executables-advice.pyinstaller-missing",
                                                .out = &line,
                                                .names = (const char *const[]){"python"},
@@ -202,7 +203,7 @@ char *executables_pyinstaller_warn(const ExecutablesSpecCtx *args)
     const char *base;
     if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
-                   .byte = '/') != NULL)
+                   .byte = '/') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
@@ -211,7 +212,7 @@ char *executables_pyinstaller_warn(const ExecutablesSpecCtx *args)
     }
     else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
-                        .byte = '\\') != NULL)
+                        .byte = '\\') != EMBED_NULL)
     {
         base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
@@ -222,21 +223,21 @@ char *executables_pyinstaller_warn(const ExecutablesSpecCtx *args)
     {
         base = args->spec;
     }
-    const char *dot = NULL;
+    const char *dot = EMBED_NULL;
     const unsigned long long dot_end =
         (base[0] != '\0')
             ? EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base + 1,
                          .at = cellul.len(&(CatenaFinitaCfg){.src = base + 1, .cap = POOL_BYTES}), .set = ".")
             : 0ULL;
-    dot = (dot_end != 0ULL) ? (base + dot_end) : NULL;
+    dot = (dot_end != 0ULL) ? (base + dot_end) : EMBED_NULL;
     char stem[NAME_MAX_LEN];
-    VerbaLinea stemmed = {stem, sizeof(stem), 0ULL};
+    VerbaLinea stemmed = {stem, EMBED_SIZEOF(stem), 0ULL};
     mmgr_line_put_n(&stemmed, base,
-                    (dot != NULL) ? (unsigned long long)(dot - base)
-                                  : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}));
+                    (dot != EMBED_NULL) ? (unsigned long long)(dot - base)
+                                        : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}));
     mmgr_line_finish(&stemmed);
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, args->folder_out);
     mmgr_line_put(&line, "/build/");
     mmgr_line_put(&line, stem);
@@ -245,7 +246,7 @@ char *executables_pyinstaller_warn(const ExecutablesSpecCtx *args)
     mmgr_line_put(&line, ".txt");
     return (mmgr_line_finish(&line) != 0ULL)
                ? EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = path)
-               : NULL;
+               : EMBED_NULL;
 }
 
 void executables_pyinstaller_missing(const ExecutablesTextEachCtx *args)
@@ -260,17 +261,17 @@ void executables_pyinstaller_missing(const ExecutablesTextEachCtx *args)
                            .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "\n");
         const char *const end = ((stop > line) && (stop[-1] == '\r')) ? (stop - 1) : stop;
         const unsigned long long length = (unsigned long long)(end - line);
-        if ((length > (sizeof(s_head) - 1u)) &&
-            (memor.cmp(&(MemoriaCfg){.src = line, .other = s_head, .bytes = sizeof(s_head) - 1u}) == 0))
+        if ((length > (EMBED_SIZEOF(s_head) - 1u)) &&
+            (memor.cmp(&(MemoriaCfg){.src = line, .other = s_head, .bytes = EMBED_SIZEOF(s_head) - 1u}) == 0))
         {
-            const char *const rest = line + sizeof(s_head) - 1u;
+            const char *const rest = line + EMBED_SIZEOF(s_head) - 1u;
             const char *by = rest;
-            while (((by + sizeof(s_by) - 1u) <= end) &&
-                   (memor.cmp(&(MemoriaCfg){.src = by, .other = s_by, .bytes = sizeof(s_by) - 1u}) != 0))
+            while (((by + EMBED_SIZEOF(s_by) - 1u) <= end) &&
+                   (memor.cmp(&(MemoriaCfg){.src = by, .other = s_by, .bytes = EMBED_SIZEOF(s_by) - 1u}) != 0))
             {
                 by += 1;
             }
-            if ((by + sizeof(s_by) - 1u) <= end)
+            if ((by + EMBED_SIZEOF(s_by) - 1u) <= end)
             {
                 const char *module = rest;
                 unsigned long long module_length = (unsigned long long)(by - rest);
@@ -285,7 +286,7 @@ void executables_pyinstaller_missing(const ExecutablesTextEachCtx *args)
                 }
                 module_length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = module,
                                            .at = module_length, .set = "'");
-                const char *const importers = by + sizeof(s_by) - 1u;
+                const char *const importers = by + EMBED_SIZEOF(s_by) - 1u;
                 EMBED_CALL(args->each_callback, EachModuleImportersCfg, .context = args->context, .module = module,
                            .module_length = module_length, .importers = importers,
                            .importers_length = (unsigned long long)(end - importers));
@@ -341,7 +342,7 @@ static void cli_fullest_each(const EachNameIsFolderCfg *args)
         return;
     }
     char *const text = EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = path);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
@@ -350,12 +351,12 @@ static void cli_fullest_each(const EachNameIsFolderCfg *args)
     {
         // the pieces between each opening quote and the one that closes it
         const char *at = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .byte = s_quotes[quote]});
-        while (at != NULL)
+        while (at != EMBED_NULL)
         {
             const char *const piece = at + 1;
             const char *const end =
                 cellul.chr(&(CatenaFinitaCfg){.src = piece, .cap = POOL_BYTES, .byte = s_quotes[quote]});
-            const unsigned long long length = (end != NULL)
+            const unsigned long long length = (end != EMBED_NULL)
                                                   ? (unsigned long long)(end - piece)
                                                   : cellul.len(&(CatenaFinitaCfg){.src = piece, .cap = POOL_BYTES});
             int named = 1;
@@ -375,13 +376,13 @@ static void cli_fullest_each(const EachNameIsFolderCfg *args)
                 ((length == fullest->length) || (piece[fullest->length] == '.'));
             if (named && starts && (length > cellul.len(&(CatenaFinitaCfg){.src = fullest->best, .cap = POOL_BYTES})))
             {
-                VerbaLinea line = {fullest->best, sizeof(fullest->best), 0ULL};
+                VerbaLinea line = {fullest->best, EMBED_SIZEOF(fullest->best), 0ULL};
                 mmgr_line_put_n(&line, piece, length);
                 mmgr_line_finish(&line);
             }
-            at = (end != NULL)
+            at = (end != EMBED_NULL)
                      ? cellul.chr(&(CatenaFinitaCfg){.src = end + 1, .cap = POOL_BYTES, .byte = s_quotes[quote]})
-                     : NULL;
+                     : EMBED_NULL;
         }
     }
     g_platform_guard->buf_release(text, g_executables_owner);
@@ -401,9 +402,9 @@ static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *arg
     const RunLines *lines = args->lines;
     char print_buf[PATH_MAX_LEN * 2u];
     const char *const reason = executables_host.unstarted(args);
-    if (reason != NULL)
+    if (reason != EMBED_NULL)
     {
-        VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "executables-advice.program-not-started",
                                                .out = &line,
                                                .names = (const char *const[]){"reason"},
@@ -414,7 +415,7 @@ static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *arg
     }
     char spec[PATH_MAX_LEN];
     const unsigned long long spec_length =
-        (EMBED_CALL(cli_id_parts, ExecutablesAdviceCtx, .id = args->id, .script = spec) != NULL)
+        (EMBED_CALL(cli_id_parts, ExecutablesAdviceCtx, .id = args->id, .script = spec) != EMBED_NULL)
             ? cellul.len(&(CatenaFinitaCfg){.src = spec, .cap = POOL_BYTES})
             : 0ULL;
     if ((spec_length < 5ULL) ||
@@ -428,20 +429,20 @@ static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *arg
                .name = spec, .out = path);
     char *const warned =
         EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = path, .folder_out = folder);
-    const char *const warn = (warned != NULL) ? warned : "";
+    const char *const warn = (warned != EMBED_NULL) ? warned : "";
     const unsigned int count = EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = lines);
     const unsigned long long longest =
         EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
     char *const read =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
-    for (unsigned int at = 0u; (read != NULL) && (at < count); at += 1u)
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : EMBED_NULL;
+    for (unsigned int at = 0u; (read != EMBED_NULL) && (at < count); at += 1u)
     {
         (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = at,
                          .out = read, .capacity = longest + 1ULL);
         const char *const rest = cellul.find(
             &(CatenaFinitaCfg){.src = read, .cap = POOL_BYTES, .other = "No module named ", .other_cap = POOL_BYTES});
-        if (rest == NULL)
+        if (rest == EMBED_NULL)
         {
             continue;
         }
@@ -475,7 +476,7 @@ static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *arg
         CliUnfound unfound = {module, length, module, top, 0};
         EMBED_CALL(executables_text_each_internal.pyinstaller_missing, ExecutablesTextEachCtx, .text = warn,
                    .each_callback = cli_unfound_each, .context = &unfound);
-        VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         if (unfound.found)
         {
             command_line_message_put(&(MessageCfg){.id = "executables-advice.module-missing",
@@ -490,7 +491,7 @@ static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *arg
             cell->fullest.folder = folder;
             cell->fullest.module = module;
             cell->fullest.length = length;
-            VerbaLinea best = {cell->fullest.best, sizeof(cell->fullest.best), 0ULL};
+            VerbaLinea best = {cell->fullest.best, EMBED_SIZEOF(cell->fullest.best), 0ULL};
             mmgr_line_put_n(&best, module, length);
             mmgr_line_finish(&best);
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
@@ -511,13 +512,13 @@ static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *arg
 void executables_run_result_advice(const ExecutablesRootCfg *args)
 {
     CliExecutablesRunResultAdviceCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_executables_owner);
-    if (cell == NULL)
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_executables_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_executables_run_result_advice_with(args, cell);
     g_platform_guard->buf_release(cell, g_executables_owner);
 }

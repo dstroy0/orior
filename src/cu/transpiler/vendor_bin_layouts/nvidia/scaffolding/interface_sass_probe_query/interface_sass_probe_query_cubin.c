@@ -35,10 +35,10 @@ static embed_word sass_cubin_image(const char *path)
 {
     char resolved[1024];
     PlatformFile *const file =
-        qry_member_tool_path(path, resolved, sizeof(resolved)) ? platform_file_open(resolved, "rb") : NULL;
+        qry_member_tool_path(path, resolved, EMBED_SIZEOF(resolved)) ? platform_file_open(resolved, "rb") : EMBED_NULL;
     const embed_word size =
-        (file != NULL) ? platform_file_read_items(s_safe_image, 1u, sizeof(s_safe_image), file) : 0u;
-    if (file != NULL)
+        (file != EMBED_NULL) ? platform_file_read_items(s_safe_image, 1u, EMBED_SIZEOF(s_safe_image), file) : 0u;
+    if (file != EMBED_NULL)
     {
         platform_file_close(file);
     }
@@ -49,9 +49,10 @@ int sass_cubin_safe(const SassProbe *probe, const char *path)
 {
     const embed_word size = sass_cubin_image(path);
     unsigned long long at = 0ULL;
-    const unsigned int verdict = ((probe->machine == NULL) || (size == 0u) || (size == sizeof(s_safe_image)))
-                                     ? CUBIN_SAFE_SIZE
-                                     : cubin_safe_image(probe->machine, s_safe_image, size, 0u, &at);
+    const unsigned int verdict =
+        ((probe->machine == EMBED_NULL) || (size == 0u) || (size == EMBED_SIZEOF(s_safe_image)))
+            ? CUBIN_SAFE_SIZE
+            : cubin_safe_image(probe->machine, s_safe_image, size, 0u, &at);
     if (verdict != CUBIN_SAFE)
     {
         {
@@ -95,7 +96,7 @@ static int sass_cubin_run(const char *path, unsigned int first, char *answered, 
     static unsigned int s_case[1][RUN_IN_WORDS] = {{0u, 7u, 3u, 5u, 2u, 9u, 1u, 4u}};
     static unsigned long long s_answer[1];
     const embed_word size = sass_cubin_image(path);
-    if ((size == 0u) || (size == sizeof(s_safe_image)))
+    if ((size == 0u) || (size == EMBED_SIZEOF(s_safe_image)))
     {
         return sass_cubin_unrun(path, "it did not read");
     }
@@ -107,7 +108,7 @@ static int sass_cubin_run(const char *path, unsigned int first, char *answered, 
     }
     s_case[0][0] = first;
     s_answer[0] = 0ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = EMBED_SIZEOF(s_question), .val = 0);
     s_question.code = &s_safe_image[offset[0]];
     s_question.code_size = length[0];
     s_question.registers = cubin_registers_read(s_safe_image, size, "interface_probe");
@@ -246,14 +247,14 @@ static double sass_prefer_time(const SassProbe *probe, const SassMachine *machin
         mmgr_line_put(&buffer_line, "refused");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!sass_prefer_loop(coding, s_looped, sizeof(s_looped)) ||
-        !sass_query_text(was, s_looped, s_query_text, sizeof(s_query_text)) ||
+    if (!sass_prefer_loop(coding, s_looped, EMBED_SIZEOF(s_looped)) ||
+        !sass_query_text(was, s_looped, s_query_text, EMBED_SIZEOF(s_query_text)) ||
         !sass_cubin_from_text(machine, probe->folder, "form_0", s_query_text, "queried"))
     {
         return 0.0;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/queried.cubin");
         (void)mmgr_line_finish(&buffer_line);
@@ -287,12 +288,12 @@ unsigned int sass_cubin_prefers(const SassProbe *probe, const SassMachine *machi
         {"doubled", "IADD3 R7, R0, R0, RZ", "IMAD.MOV.U32 R8, RZ, RZ, 0x1\nSHF.L.U32 R7, R0, R8, RZ", 0x00000016u},
     };
     static char s_was[65536];
-    if (sass_cubin_text(probe->folder, "form_0", s_was, sizeof(s_was)) == 0u)
+    if (sass_cubin_text(probe->folder, "form_0", s_was, EMBED_SIZEOF(s_was)) == 0u)
     {
         return 0u;
     }
     unsigned int read = 0u;
-    for (unsigned int number = 0u; number < (sizeof(s_prefers) / sizeof(s_prefers[0])); number += 1u)
+    for (unsigned int number = 0u; number < (EMBED_SIZEOF(s_prefers) / EMBED_SIZEOF(s_prefers[0])); number += 1u)
     {
         const SassPrefer *const prefer = &s_prefers[number];
         *queried += 1u;
@@ -306,13 +307,13 @@ unsigned int sass_cubin_prefers(const SassProbe *probe, const SassMachine *machi
             for (unsigned int take = 0u; written_ok && (take < SASS_PREFER_TAKES); take += 1u)
             {
                 char answer[256];
-                const double taken = sass_prefer_time(probe, machine, s_was, coding, answer, sizeof(answer));
+                const double taken = sass_prefer_time(probe, machine, s_was, coding, answer, EMBED_SIZEOF(answer));
                 // the answer reads "answered <word> ..." where it ran, and "refused" where it did not assemble
                 const unsigned int word =
                     (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = "answered ", .ci = EMBED_FALSE))
-                        ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answer + 9, .end = NULL,
-                                                   .base = 16)
+                        ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answer + 9,
+                                                   .end = EMBED_NULL, .base = 16)
                         : 0u;
                 if ((taken == 0.0) ||
                     (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,

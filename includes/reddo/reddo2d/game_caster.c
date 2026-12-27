@@ -58,8 +58,8 @@ unsigned int game_caster_points_resolved(Reddo2dGame *game, const char *text, un
     {
         return answer;
     }
-    if (statement_sorted(game->caster_points, game->count.caster_points, sizeof(Reddo2dCasterPoint), caster_point_order,
-                         owner) == REDDO2D_NONE)
+    if (statement_sorted(game->caster_points, game->count.caster_points, EMBED_SIZEOF(Reddo2dCasterPoint),
+                         caster_point_order, owner) == REDDO2D_NONE)
     {
         *line_out = 0u;
         return REDDO2D_NO_CELL;
@@ -76,11 +76,11 @@ unsigned int game_caster_points_resolved(Reddo2dGame *game, const char *text, un
 
 void game_caster_parented(Reddo2dObject *object, const Reddo2dObject *parent)
 {
-    const int shaped = (parent != NULL) && (object->caster_points == 0u);
+    const int shaped = (parent != EMBED_NULL) && (object->caster_points == 0u);
     object->caster_first = shaped ? parent->caster_first : object->caster_first;
     object->caster_points = shaped ? parent->caster_points : object->caster_points;
     const unsigned int layers =
-        ((parent != NULL) && (object->caster_layers == 0u)) ? parent->caster_layers : object->caster_layers;
+        ((parent != EMBED_NULL) && (object->caster_layers == 0u)) ? parent->caster_layers : object->caster_layers;
     object->caster_layers = (layers == 0u) ? REDDO2D_LAYERS_ALL : layers;
 }
 

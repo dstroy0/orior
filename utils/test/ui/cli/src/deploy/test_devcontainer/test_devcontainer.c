@@ -9,8 +9,8 @@
 // test_devcontainer.c: an image's container mounts the tree and runs its commands there, a Dockerfile is built from its
 // context with its args, a compose description brings up its service, and a description with nothing to build reports
 // so
-#include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static Plan s_plan;
@@ -31,11 +31,11 @@ static void tree_written(const char *folder, const char *description, const char
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = ".devcontainer", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
     cli_unity_file(s_dir, at, description);
-    const char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir,
-                                         .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '/');
-    const char *const backslash = EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir,
-                                             .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '\\');
-    const char *const base = (backslash > slash) ? backslash + 1 : ((slash != NULL) ? slash + 1 : s_dir);
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir, .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '/');
+    const char *const backslash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir, .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '\\');
+    const char *const base = (backslash > slash) ? backslash + 1 : ((slash != EMBED_NULL) ? slash + 1 : s_dir);
     memor.cpy(&(MemoriaCfg){.dst = s_base, .src = base, .bytes = CLI_UNITY_LENGTH(base) + 1ULL});
 }
 
@@ -56,7 +56,7 @@ static void image_planned(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -69,24 +69,23 @@ void test_the_container_is_named_for_the_tree(void)
     image_planned();
     EMBED_CALL(devcontainer_root_name.name, DevcontainerRootNameCfg, .root = s_dir, .name = named);
     TEST_ASSERT_EQUAL_STRING(
-        EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.name),
-        named);
+        EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.name), named);
 }
 
 void test_json_with_comments_and_trailing_commas_is_made_plain(void)
 {
     static const char s_text[] = "{\n  // the image\n  \"image\": \"a//b\", /* kept? no */\n  \"list\": [1, 2,],\n}\n";
     char buffer[256];
-    VerbaLinea plain = {buffer, sizeof(buffer), 0ULL};
-    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = s_text, .size = sizeof(s_text) - 1u,
+    VerbaLinea plain = {buffer, EMBED_SIZEOF(buffer), 0ULL};
+    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = s_text, .size = EMBED_SIZEOF(s_text) - 1u,
                .plain = &plain);
     (void)mmgr_line_finish(&plain);
     CLI_TEST_ASSERT_CONTAINS("\"image\": \"a//b\"", buffer);
     CLI_TEST_ASSERT_CONTAINS("\"list\": [1, 2]", buffer);
-    TEST_ASSERT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = "// the", .cap = sizeof(buffer), .other_cap = 7ULL}));
-    TEST_ASSERT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = "kept?", .cap = sizeof(buffer), .other_cap = 6ULL}));
-    TEST_ASSERT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = ",\n}", .cap = sizeof(buffer), .other_cap = 4ULL}));
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = buffer, .other = "// the", .cap = EMBED_SIZEOF(buffer), .other_cap = 7ULL}));
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = buffer, .other = "kept?", .cap = EMBED_SIZEOF(buffer), .other_cap = 6ULL}));
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = buffer, .other = ",\n}", .cap = EMBED_SIZEOF(buffer), .other_cap = 4ULL}));
 }

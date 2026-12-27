@@ -84,7 +84,8 @@ int cli_view_switches_setting(const CliViewSwitchesCfg *args)
     {
         if (switch_is(args->key, s_switches[at].key))
         {
-            const int on = (args->value != NULL) && (switch_is(args->value, "true") || switch_is(args->value, "on"));
+            const int on =
+                (args->value != EMBED_NULL) && (switch_is(args->value, "true") || switch_is(args->value, "on"));
             s_turned[at] = on != s_switches[at].first;
             return 1;
         }
@@ -121,7 +122,7 @@ static int switch_words_saved(const CliViewCommandsCfg *args, unsigned int most)
         return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
     }
     char value[PATH_MAX_LEN];
-    VerbaLinea line = {value, sizeof(value), 0ULL};
+    VerbaLinea line = {value, EMBED_SIZEOF(value), 0ULL};
     for (unsigned int at = 0u; (at < args->count) && (at < most); at += 1u)
     {
         mmgr_line_put(&line, (at != 0u) ? " " : "");
@@ -137,7 +138,7 @@ static int switch_words_saved(const CliViewCommandsCfg *args, unsigned int most)
 
 int cli_view_switches_command(const CliViewCommandsCfg *args)
 {
-    for (unsigned int at = 0u; at < sizeof(s_worded) / sizeof(s_worded[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_worded) / EMBED_SIZEOF(s_worded[0]); at += 1u)
     {
         if (switch_is(args->name, s_worded[at].name))
         {

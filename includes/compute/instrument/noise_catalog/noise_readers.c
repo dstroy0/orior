@@ -42,8 +42,8 @@ int noise_page_read(const NoiseField *field, unsigned short level, unsigned shor
         return 0;
     }
     const unsigned long long plane = (unsigned long long)field->rows * field->columns;
-    unsigned long long *const sums =
-        (unsigned long long *)platform_cell_cleared(plane, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const sums = (unsigned long long *)platform_cell_cleared(
+        plane, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     if (sums == (unsigned long long *)0)
     {
         return 0;
@@ -107,7 +107,7 @@ int noise_depth_read(const NoiseField *field, unsigned int axis, unsigned short 
     }
     // a column runs across the rows, and so its sum gathers in a cell as the walk goes down the rows
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)field->columns * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)field->columns * EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     if (sums == (unsigned long long *)0)
     {
         return 0;

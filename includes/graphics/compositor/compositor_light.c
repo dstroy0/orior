@@ -183,8 +183,8 @@ static void light_four(const LightSet *set, embed_u32 *pixels, const embed_u32 *
 {
     CompositorWords colors;
     CompositorWords ways;
-    __builtin_memcpy(&colors, pixels, sizeof(colors));
-    __builtin_memcpy(&ways, normals, sizeof(ways));
+    __builtin_memcpy(&colors, pixels, EMBED_SIZEOF(colors));
+    __builtin_memcpy(&ways, normals, EMBED_SIZEOF(ways));
     const LightFloats unit = light_splat(LIGHT_UNIT);
     const LightFloats middle = light_splat(128.0f);
     const LightFloats zero = light_splat(0.0f);
@@ -232,7 +232,7 @@ static void light_four(const LightSet *set, embed_u32 *pixels, const embed_u32 *
                                  (light_channel(light_bytes(colors, 16u), diffuse_red, glint_red, alpha) << 16u) |
                                  (light_channel(light_bytes(colors, 8u), diffuse_green, glint_green, alpha) << 8u) |
                                  light_channel(light_bytes(colors, 0u), diffuse_blue, glint_blue, alpha);
-    __builtin_memcpy(pixels, &made, sizeof(made));
+    __builtin_memcpy(pixels, &made, EMBED_SIZEOF(made));
 }
 #endif
 

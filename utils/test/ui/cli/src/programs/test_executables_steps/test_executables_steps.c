@@ -42,10 +42,10 @@ static Executable s_exe;
 // the catalog emptied, with room for `jobs` jobs
 static void catalog_emptied(unsigned int jobs)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = jobs, .params = s_params, .params_max = 64u, .steps = s_steps, .steps_max = 64u,
-               .request = s_args, .args_max = 512u, .lists = s_lists, .lists_max = 512u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = jobs,
+               .params = s_params, .params_max = 64u, .steps = s_steps, .steps_max = 64u, .request = s_args,
+               .args_max = 512u, .lists = s_lists, .lists_max = 512u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
 }
 
 static const char *text_of(unsigned int place)
@@ -72,7 +72,7 @@ static const char *steps_read(void)
     TEST_ASSERT_TRUE(EMBED_CALL(executables_job_begin, ExecutablesRootCtx, .root = s_root, .exe = &s_exe,
                                 .title = "build", .catalog = &s_catalog));
     EMBED_CALL(executables_steps, ExecutablesRootCtx, .root = s_root, .exe = &s_exe, .catalog = &s_catalog);
-    VerbaLinea line = {s_read, sizeof(s_read), 0ULL};
+    VerbaLinea line = {s_read, EMBED_SIZEOF(s_read), 0ULL};
     const CatalogJob *const job = &s_catalog.job[0];
     for (unsigned int step = 0u; step < job->steps; step += 1u)
     {
@@ -80,7 +80,7 @@ static const char *steps_read(void)
         mmgr_line_put(&line, (step > 0u) ? "\n[" : "[");
         mmgr_line_put(&line, (one->program == PROGRAM_TOOL)    ? "tool "
                              : (one->program == PROGRAM_ORIOR) ? "orior"
-                                                                   : "created");
+                                                               : "created");
         mmgr_line_put(&line, text_of(one->text));
         mmgr_line_put(&line, one->system ? " system]" : "]");
         for (unsigned int arg = 0u; arg < one->args; arg += 1u)
@@ -118,12 +118,12 @@ static const char *about(void)
 static const char *rooted(const char *text)
 {
     static char s_slashed[PATH_MAX_LEN];
-    VerbaLinea slashed = {s_slashed, sizeof(s_slashed), 0ULL};
+    VerbaLinea slashed = {s_slashed, EMBED_SIZEOF(s_slashed), 0ULL};
     (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &slashed, .text = s_root, .from = '\\',
                      .to = '/');
     (void)mmgr_line_finish(&slashed);
     static char s_filled[4096];
-    VerbaLinea line = {s_filled, sizeof(s_filled), 0ULL};
+    VerbaLinea line = {s_filled, EMBED_SIZEOF(s_filled), 0ULL};
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = text, .name = "{root}",
                .value = s_slashed);
     (void)mmgr_line_finish(&line);
@@ -178,8 +178,8 @@ void test_a_meson_executable_sets_up_and_compiles(void)
     CLI_TEST_ASSERT_CONTAINS("(0 .) (6 --buildtype= buildtype) (18)", read);
     CLI_TEST_ASSERT_CONTAINS("[tool meson] (0 compile) (0 -C) (6 ", read);
     CLI_TEST_ASSERT_CONTAINS("(0 app) (7 trace verbose +--verbose) (18)", read);
-    TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = read, .cap = POOL_BYTES, .other = "--vsenv", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NULL(
+        cellul.find(&(CatenaFinitaCfg){.src = read, .cap = POOL_BYTES, .other = "--vsenv", .other_cap = POOL_BYTES}));
     CLI_TEST_ASSERT_CONTAINS("Meson sets up meson.build in ", about());
 }
 

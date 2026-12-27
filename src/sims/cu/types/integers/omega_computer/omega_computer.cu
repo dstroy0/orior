@@ -294,7 +294,7 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
 }
 
 // the bits of a text that ends in a terminator, without the terminator
-#define OMEGA_COMPUTER_TEXT_BITS(text_) (sizeof(text_) - 1u)
+#define OMEGA_COMPUTER_TEXT_BITS(text_) (EMBED_SIZEOF(text_) - 1u)
 
 // The direct run by the rewrite: the program applied to its input's list. `normal` names the last term, in the
 // rewrite's tables until the next rewrite
@@ -342,7 +342,7 @@ static int omega_computer_request(const char *text, unsigned long long least, un
                                   unsigned long long *value)
 {
     unsigned long long read = 0ULL;
-    if ((text == NULL) || (text[0] == '\0'))
+    if ((text == EMBED_NULL) || (text[0] == '\0'))
     {
         return 0;
     }
@@ -424,7 +424,7 @@ int program_main(int count, char **arguments)
     mmgr_line_put(&results.line, " tokens; delimit: ");
     mmgr_line_decimal(&results.line, delimit_count, 1u);
     mmgr_line_put(&results.line, " bits\n");
-    OmegaComputerBits code = {s_code_bits, 0u, sizeof(s_code_bits)};
+    OmegaComputerBits code = {s_code_bits, 0u, EMBED_SIZEOF(s_code_bits)};
     omega_computer_code(&universal, &code);
     const int reads_back =
         (code.count == universal_count) &&
@@ -491,7 +491,7 @@ int program_main(int count, char **arguments)
         {
             for (unsigned int depth = 1u; depth <= 2u; depth += 1u)
             {
-                OmegaComputerBits bits = {s_code_bits, 0u, sizeof(s_code_bits)};
+                OmegaComputerBits bits = {s_code_bits, 0u, EMBED_SIZEOF(s_code_bits)};
                 for (unsigned int copy = 1u; copy < depth; copy += 1u)
                 {
                     omega_computer_bits_put(&bits, universal_code, universal_count);
@@ -726,7 +726,7 @@ int program_main(int count, char **arguments)
 static void omega_computer_refused(const char *why)
 {
     static const char s_head[] = "omega_computer: ";
-    platform_terminal_write(1, s_head, (unsigned long long)(sizeof(s_head) - 1u));
+    platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));
     platform_terminal_write(
         1, why,
         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = why, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -739,7 +739,7 @@ static void omega_computer_refused(const char *why)
 static void *omega_computer_taken(unsigned long long count, unsigned long long size)
 {
     void *const cell = platform_cell_taken(count * size, (unsigned int)platform_place_g_program_owner, 0);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         omega_computer_refused("the pool gave no cell");
     }
@@ -767,7 +767,7 @@ static int omega_computer_same(const OmegaComputerTerm *left, const OmegaCompute
 {
     return (left->count == right->count) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->token, .other = right->token,
-                       .bytes = left->count * sizeof(int)) == 0);
+                       .bytes = left->count * EMBED_SIZEOF(int)) == 0);
 }
 
 // `count` bits of `text` put at the end of the bits
@@ -795,7 +795,7 @@ static unsigned long long omega_computer_count(const OmegaComputerCounts *counts
 
 static void omega_computer_count_all(OmegaComputerCounts *counts, unsigned int max)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts->count, .bytes = sizeof(counts->count), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts->count, .bytes = EMBED_SIZEOF(counts->count), .val = 0);
     for (unsigned int length = 2u; length <= max; length += 1u)
     {
         for (unsigned int depth = 0u; depth < length; depth += 1u)
@@ -1000,7 +1000,8 @@ static void omega_computer_appended(OmegaComputerTerm *term, const int *from, em
     {
         omega_computer_refused("a term passes its room");
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &term->token[term->count], .src = from, .bytes = count * sizeof(int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &term->token[term->count], .src = from,
+               .bytes = count * EMBED_SIZEOF(int));
     term->count += count;
 }
 
@@ -1072,8 +1073,9 @@ static int omega_computer_grows_forever(const OmegaComputerTerm *stored, const e
         const embed_word size = stored_ends[from] - from;
         for (unsigned int to = from + 1u; to <= range; to += 1u)
         {
-            if (((ends[to] - to) == size) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stored->token[from],
-                                                         .other = &term->token[to], .bytes = size * sizeof(int)) == 0))
+            if (((ends[to] - to) == size) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stored->token[from], .other = &term->token[to],
+                            .bytes = size * EMBED_SIZEOF(int)) == 0))
             {
                 return 1;
             }
@@ -1094,7 +1096,7 @@ static embed_word *s_rewrite_stored_ends;
 
 static void omega_computer_term_taken(OmegaComputerTerm *term)
 {
-    term->token = (int *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX, sizeof(int));
+    term->token = (int *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX, EMBED_SIZEOF(int));
     term->count = 0u;
     term->room = OMEGA_COMPUTER_TERM_MAX;
 }
@@ -1104,8 +1106,8 @@ static void omega_computer_rewrite_open(void)
     omega_computer_term_taken(&s_rewrite_terms[0]);
     omega_computer_term_taken(&s_rewrite_terms[1]);
     omega_computer_term_taken(&s_rewrite_stored);
-    s_rewrite_ends = (embed_word *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, sizeof(embed_word));
-    s_rewrite_stored_ends = (embed_word *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, sizeof(embed_word));
+    s_rewrite_ends = (embed_word *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, EMBED_SIZEOF(embed_word));
+    s_rewrite_stored_ends = (embed_word *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, EMBED_SIZEOF(embed_word));
 }
 
 static void omega_computer_rewrite_close(void)
@@ -1121,7 +1123,7 @@ static void omega_computer_rewrite_close(void)
 static void omega_computer_stored(const OmegaComputerTerm *term)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_rewrite_stored.token, .src = term->token,
-               .bytes = term->count * sizeof(int));
+               .bytes = term->count * EMBED_SIZEOF(int));
     s_rewrite_stored.count = term->count;
 }
 
@@ -1137,7 +1139,8 @@ static OmegaComputerFate omega_computer_rewrite(const OmegaComputerTerm *start, 
     {
         omega_computer_refused("a term passes its room");
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = term->token, .src = start->token, .bytes = start->count * sizeof(int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = term->token, .src = start->token,
+               .bytes = start->count * EMBED_SIZEOF(int));
     term->count = start->count;
     s_omega_computer_peak = term->count;
     omega_computer_stored(term);
@@ -1251,12 +1254,13 @@ static int omega_computer_list(OmegaComputerMachine *machine, const char *bits, 
 static void omega_computer_machine_open(OmegaComputerMachine *machine, const OmegaComputerTerm *universal)
 {
     const unsigned long long arena = OMEGA_COMPUTER_CELLS_MAX + OMEGA_COMPUTER_CELLS_SPARE;
-    machine->thunks = (OmegaComputerThunk *)omega_computer_taken(arena, sizeof(OmegaComputerThunk));
-    machine->environments = (OmegaComputerCell *)omega_computer_taken(arena, sizeof(OmegaComputerCell));
-    machine->spines = (OmegaComputerCell *)omega_computer_taken(arena, sizeof(OmegaComputerCell));
-    machine->stack = (int *)omega_computer_taken(OMEGA_COMPUTER_CELLS_MAX, sizeof(int));
-    machine->work = (OmegaComputerWork *)omega_computer_taken(OMEGA_COMPUTER_CELLS_MAX, sizeof(OmegaComputerWork));
-    machine->arguments = (int *)omega_computer_taken(OMEGA_COMPUTER_CELLS_MAX, sizeof(int));
+    machine->thunks = (OmegaComputerThunk *)omega_computer_taken(arena, EMBED_SIZEOF(OmegaComputerThunk));
+    machine->environments = (OmegaComputerCell *)omega_computer_taken(arena, EMBED_SIZEOF(OmegaComputerCell));
+    machine->spines = (OmegaComputerCell *)omega_computer_taken(arena, EMBED_SIZEOF(OmegaComputerCell));
+    machine->stack = (int *)omega_computer_taken(OMEGA_COMPUTER_CELLS_MAX, EMBED_SIZEOF(int));
+    machine->work =
+        (OmegaComputerWork *)omega_computer_taken(OMEGA_COMPUTER_CELLS_MAX, EMBED_SIZEOF(OmegaComputerWork));
+    machine->arguments = (int *)omega_computer_taken(OMEGA_COMPUTER_CELLS_MAX, EMBED_SIZEOF(int));
     machine->thunk_count = 0u;
     machine->environment_count = 0u;
     machine->spine_count = 0u;
@@ -1554,7 +1558,7 @@ static OmegaComputerFate omega_computer_run(OmegaComputerMachine *machine, const
     }
     else
     {
-        OmegaComputerBits bits = {s_run_bits, 0u, sizeof(s_run_bits)};
+        OmegaComputerBits bits = {s_run_bits, 0u, EMBED_SIZEOF(s_run_bits)};
         for (unsigned int copy = 1u; copy < depth; copy += 1u)
         {
             omega_computer_bits_put(&bits, universal_code, universal_count);

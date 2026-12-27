@@ -29,11 +29,11 @@ unsigned int sass_operation_schedule_named(const char *operation)
     static const char *const s_store[] = {"STG", "STS", "STL", "ST", "RED"};
     const embed_word base = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
-    if (schedule_named_in(s_late, (unsigned int)(sizeof(s_late) / sizeof(s_late[0])), operation, base))
+    if (schedule_named_in(s_late, (unsigned int)(EMBED_SIZEOF(s_late) / EMBED_SIZEOF(s_late[0])), operation, base))
     {
         return SASS_SCHEDULE_LATE;
     }
-    if (schedule_named_in(s_store, (unsigned int)(sizeof(s_store) / sizeof(s_store[0])), operation, base))
+    if (schedule_named_in(s_store, (unsigned int)(EMBED_SIZEOF(s_store) / EMBED_SIZEOF(s_store[0])), operation, base))
     {
         return SASS_SCHEDULE_STORE;
     }
@@ -109,7 +109,7 @@ int sass_late_answer_read(SassMachine *machine, const char *question, unsigned i
     {
         return 0;
     }
-    const char *const operation = &question[sizeof(s_head) - 1u];
+    const char *const operation = &question[EMBED_SIZEOF(s_head) - 1u];
     const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     if ((answered == 0u) || (length == 0u) || (length >= SASS_MACHINE_TOKEN) || (machine->lates == SASS_MACHINE_LATE))

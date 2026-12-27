@@ -195,7 +195,7 @@ void skeletonview_grid_wires_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonConstraintShown *const shown = &args->shown->constraint;
     const Rect *const parts = args->laid->constraint;
-    for (unsigned int from = 0u; (shown->grid != NULL) && (from < REDDO2D_PROPERTIES); from += 1u)
+    for (unsigned int from = 0u; (shown->grid != EMBED_NULL) && (from < REDDO2D_PROPERTIES); from += 1u)
     {
         const unsigned int first = grid_row(shown, from);
         for (unsigned int to = 0u; to < REDDO2D_PROPERTIES; to += 1u)

@@ -13,7 +13,7 @@ void runner_command_begin(const RunnerCfg *args)
     args->command->words.count = 0u;
     args->command->words.used = 0u;
     args->command->words.full = 0;
-    args->command->words.word_text[0] = NULL;
+    args->command->words.word_text[0] = EMBED_NULL;
     args->command->has_folder = 0;
     args->command->folder[0] = '\0';
     args->command->settings = 0u;
@@ -42,14 +42,14 @@ typedef struct
     const Values *values;
     const char *key;
 } RunnerCtx;
-// a text stored among the command's: where it starts, NULL where it does not fit
+// a text stored among the command's: where it starts, EMBED_NULL where it does not fit
 EMBED_INLINE const char *json_tree_text_store(const RunnerCtx *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
     if ((args->command->used + size) > COMMAND_TEXT)
     {
         args->command->words.full = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     char *const at = args->command->text + args->command->used;
     memor.cpy(&(MemoriaCfg){.dst = at, .src = args->text, .bytes = size});
@@ -67,8 +67,9 @@ void runner_command_set(const RunnerCommandNameCfg *args)
                 &(CatenaFinitaCfg){.src = args->command->setting[at].name, .other = args->name, .cap = POOL_BYTES}))
         {
             args->command->setting[at].value =
-                (value != NULL) ? EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = value)
-                                : NULL;
+                (value != EMBED_NULL)
+                    ? EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = value)
+                    : EMBED_NULL;
             return;
         }
     }
@@ -79,9 +80,10 @@ void runner_command_set(const RunnerCommandNameCfg *args)
     }
     const PlatformSetting setting = {
         EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = args->name),
-        (value != NULL) ? EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = value) : NULL};
+        (value != EMBED_NULL) ? EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = value)
+                              : EMBED_NULL};
     args->command->setting[args->command->settings] = setting;
-    args->command->settings += (setting.name != NULL) ? 1u : 0u;
+    args->command->settings += (setting.name != EMBED_NULL) ? 1u : 0u;
 }
 
 int runner_command_sets(const RunnerNameCommandCfg *args)
@@ -111,9 +113,9 @@ void lines_clear(const RunLinesCfg *args)
         .ring = &args->lines->text, .buf = args->lines->text_bytes, .capacity = LINES_TEXT, .segment_count = 1u});
     (void)anularis.init(&(AnularisCfg){.ring = &args->lines->line,
                                        .buf = (embed_u8 *)(void *)args->lines->line_bytes,
-                                       .capacity = (unsigned long long)LINES_MAX * sizeof(RunnerLine),
+                                       .capacity = (unsigned long long)LINES_MAX * EMBED_SIZEOF(RunnerLine),
                                        .segment_count = LINES_MAX,
-                                       .segment_bytes = sizeof(RunnerLine)});
+                                       .segment_bytes = EMBED_SIZEOF(RunnerLine)});
     args->lines->text_put = 0u;
     args->lines->text_taken = 0u;
     args->lines->positioned = 1;
@@ -191,7 +193,7 @@ unsigned long long runner_lines_read(const RunnerLinesIndexCfg *args)
     // the ring's entries take the ring's address unqualified, and a peek moves nothing
     RunLines *const lines = (RunLines *)args->lines_read;
     const RunnerLine line = lines_record(args);
-    if ((args->out != NULL) && (args->capacity != 0ULL))
+    if ((args->out != EMBED_NULL) && (args->capacity != 0ULL))
     {
         // the line's bytes out of the text ring, ahead of its tail by the bytes put before them less the bytes consumed
         // since. That difference wraps right in the unsigned int
@@ -278,13 +280,13 @@ static int runner_shell_words_with(const RunnerTextCfg *args, RunnerShellWordsCe
         else if ((quote == '"') && (character == '\\'))
         {
             cell->word[length] = (at[1] != '\0') ? at[1] : '\\';
-            length += (length + 1u < sizeof(cell->word)) ? 1ULL : 0ULL;
+            length += (length + 1u < EMBED_SIZEOF(cell->word)) ? 1ULL : 0ULL;
             at += (at[1] != '\0') ? 1 : 0;
         }
         else if (quote != '\0')
         {
             cell->word[length] = character;
-            length += (length + 1u < sizeof(cell->word)) ? 1ULL : 0ULL;
+            length += (length + 1u < EMBED_SIZEOF(cell->word)) ? 1ULL : 0ULL;
         }
         else if ((character == '\'') || (character == '"'))
         {
@@ -305,7 +307,7 @@ static int runner_shell_words_with(const RunnerTextCfg *args, RunnerShellWordsCe
         else
         {
             cell->word[length] = character;
-            length += (length + 1u < sizeof(cell->word)) ? 1ULL : 0ULL;
+            length += (length + 1u < EMBED_SIZEOF(cell->word)) ? 1ULL : 0ULL;
             started = 1;
         }
         at += 1;
@@ -330,13 +332,13 @@ static int runner_shell_words_with(const RunnerTextCfg *args, RunnerShellWordsCe
 
 int runner_shell_words(const RunnerTextCfg *args)
 {
-    RunnerShellWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    RunnerShellWordsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = runner_shell_words_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
     return done;
@@ -354,19 +356,19 @@ typedef struct
 static int runner_program_words_with(const RunnerVariableCfg *args, RunnerProgramWordsCell *cell)
 {
     const int words_read = EMBED_CALL(runner_text_words, RunnerCtx, .variable = args->variable, .text_out = cell->text,
-                                      .capacity = sizeof(cell->text), .words = args->words);
+                                      .capacity = EMBED_SIZEOF(cell->text), .words = args->words);
     return words_read;
 }
 
 int runner_program_words(const RunnerVariableCfg *args)
 {
-    RunnerProgramWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    RunnerProgramWordsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = runner_program_words_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
     return done;
@@ -397,7 +399,7 @@ EMBED_INLINE int runner_text_words(const RunnerCtx *args)
         return 1;
     }
     char err_buf[PATH_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     return EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = from, .words = words, .err_msg = &err_msg) &&
            (words->count != 0u);
 }
@@ -412,15 +414,16 @@ int runner_runs(const RunnerCommandCfg *args)
         const char *const supplied =
             EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = args->values, .key = key);
         if ((arg->type == ARG_ONLY) &&
-            ((supplied == NULL) || (!cellul.eq(&(CatenaFinitaCfg){
-                                       .src = supplied,
-                                       .other = EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                           .catalog_read = args->catalog, .text_u32 = arg->text[1]),
-                                       .cap = POOL_BYTES}))))
+            ((supplied == EMBED_NULL) ||
+             (!cellul.eq(
+                 &(CatenaFinitaCfg){.src = supplied,
+                                    .other = EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
+                                                        .catalog_read = args->catalog, .text_u32 = arg->text[1]),
+                                    .cap = POOL_BYTES}))))
         {
             return 0;
         }
-        if ((arg->type == ARG_INPUT) && ((supplied == NULL) || (supplied[0] == '\0')))
+        if ((arg->type == ARG_INPUT) && ((supplied == EMBED_NULL) || (supplied[0] == '\0')))
         {
             return 0;
         }

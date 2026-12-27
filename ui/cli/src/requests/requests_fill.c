@@ -29,8 +29,8 @@ EMBED_INLINE unsigned long long fill_find(const RequestsFillCtx *args)
         (args->at < args->size)
             ? cellul.find(&(CatenaFinitaCfg){
                   .src = args->text + args->at, .cap = args->size - args->at, .other = args->needle, .other_cap = 2u})
-            : NULL;
-    return (found != NULL) ? (unsigned long long)(found - args->text) : args->size;
+            : EMBED_NULL;
+    return (found != EMBED_NULL) ? (unsigned long long)(found - args->text) : args->size;
 }
 
 // the date and time `seconds` after 1970 began, as ISO 8601 in UTC
@@ -85,7 +85,7 @@ EMBED_INLINE int fill_dynamic(const RequestsFillCtx *args)
     const int number =
         EMBED_CALL(fill_is, RequestsFillCtx, .name = args->name, .size = size, .word_text = "$randomInt");
     if ((uuid || number) &&
-        !EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
+        !EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = bytes, .size = EMBED_SIZEOF(bytes)))
     {
         mmgr_line_put(args->err_msg, command_line_message("requests-fill.system-did-not-give"));
         return -1;
@@ -106,7 +106,7 @@ EMBED_INLINE int fill_dynamic(const RequestsFillCtx *args)
     if (number)
     {
         unsigned long long value = 0ULL;
-        memor.cpy(&(MemoriaCfg){.dst = &value, .src = bytes, .bytes = sizeof(value)});
+        memor.cpy(&(MemoriaCfg){.dst = &value, .src = bytes, .bytes = EMBED_SIZEOF(value)});
         mmgr_line_decimal(out, value % 1000u, 1u);
         return 1;
     }
@@ -149,7 +149,7 @@ static int fill_go(const RequestsFillCtx *args)
         const CliRequestsText *const value =
             EMBED_CALL(cli_requests_size_name_internal.value, CliRequestsSizeNameCtx, .values_read = values,
                        .name = text + start, .size = end - start);
-        if ((value != NULL) && (args->depth < CLI_REQUESTS_DEPTH))
+        if ((value != EMBED_NULL) && (args->depth < CLI_REQUESTS_DEPTH))
         {
             if (!EMBED_CALL(fill_go, RequestsFillCtx, .text = values->text + value->at, .size = value->size,
                             .values = values, .depth = args->depth + 1u, .out = args->out, .err_msg = args->err_msg))
@@ -157,7 +157,7 @@ static int fill_go(const RequestsFillCtx *args)
                 return 0;
             }
         }
-        else if (value != NULL)
+        else if (value != EMBED_NULL)
         {
             mmgr_line_put_n(args->out, values->text + value->at, value->size);
         }

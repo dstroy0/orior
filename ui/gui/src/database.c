@@ -118,9 +118,9 @@ static unsigned int database_head_hit(const GuiPaneCfg *args)
 static void database_action(const GuiPaneCfg *args)
 {
     const char *const command = EMBED_CALL(cli_db_pane_head.action_command, CliDbPaneHeadCfg, .which = args->which);
-    if ((command[0] != '\0') && (args->command_run != NULL))
+    if ((command[0] != '\0') && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, command, NULL, 0u);
+        (void)args->command_run(args->context, command, EMBED_NULL, 0u);
     }
 }
 
@@ -200,7 +200,7 @@ static void database_row_draw(const GuiPaneCfg *args)
         const int field = prompt->type == CLI_PROMPT_ROW_FIELD;
         // a password's field shows a dot a character
         char dots[CLI_DB_PANE_ROW_TEXT];
-        VerbaLinea hidden = {dots, sizeof(dots), 0ULL};
+        VerbaLinea hidden = {dots, EMBED_SIZEOF(dots), 0ULL};
         for (unsigned long long at = 0ULL; prompt->secret && (at < prompt->characters); at += 1ULL)
         {
             mmgr_line_ch(&hidden, '*');
@@ -268,7 +268,7 @@ static void database_row_draw(const GuiPaneCfg *args)
     {
         // a password's field shows a dot a character
         char dots[CLI_DB_PANE_ROW_TEXT];
-        VerbaLinea hidden = {dots, sizeof(dots), 0ULL};
+        VerbaLinea hidden = {dots, EMBED_SIZEOF(dots), 0ULL};
         for (unsigned long long at = 0ULL; row.secret && (at < row.characters); at += 1ULL)
         {
             mmgr_line_ch(&hidden, '*');
@@ -347,14 +347,14 @@ static int database_menu(const GuiPaneCfg *args)
     return EMBED_CALL(cli_db_pane_tree.menu, CliDbPaneTreeCfg, .at = args->row, .root = args->root);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *database_row_text(const GuiPaneCfg *args)
 {
     static CliDbPaneRow s_named;
     if (!EMBED_CALL(cli_db_pane.row, CliDbPaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;
@@ -369,7 +369,7 @@ static unsigned int database_action_named(const GuiPaneCfg *args)
         int enabled = 0;
         const char *const label = EMBED_CALL(cli_db_pane_head.head_tool, CliDbPaneHeadCfg, .which = which,
                                              .length_out = &length, .enabled_out = &enabled);
-        if ((label != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = label, .cap = 32ULL}))
+        if ((label != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = label, .cap = 32ULL}))
         {
             return which;
         }

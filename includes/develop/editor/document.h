@@ -102,7 +102,7 @@ typedef struct
 // - `lines_max`, `lines` and `full`: the lines
 // - `crlf`: whether the read found the lines ending in a carriage return and a newline
 //
-// For a text that the walk colors, and NULL for a text that it does not:
+// For a text that the walk colors, and EMBED_NULL for a text that it does not:
 //
 // - `begun` and `ended`: the state that the walk colored each line from, and the state that it ends in,
 //   DOC_UNCOLORED for a line not colored
@@ -182,9 +182,9 @@ unsigned long long document_line_units(const DocumentLineUnitsCfg *args);
 int document_has_head(const DocumentCfg *args);
 // the changes of the text read whole under `key` against its file as the last commit has it (document_store.c, diff.c).
 // The call passes each to `each` with `context`, in order. Where `head_given`, the call first stores `head`,
-// `head_size` bytes, beside the text as that file, NULL for a file that the last commit does not hold. The return is 1,
-// or 0 where the store holds no such text or does not know the file of the last commit. The same is true where that
-// file is none, or the texts are too far apart
+// `head_size` bytes, beside the text as that file, EMBED_NULL for a file that the last commit does not hold. The return
+// is 1, or 0 where the store holds no such text or does not know the file of the last commit. The same is true where
+// that file is none, or the texts are too far apart
 int editor_document_changes(const DocumentOutKeyHeadInputCfg *args);
 // the units of the line `line` of that file, copied into `dst`, `capacity` at max, with the count of the line into
 // `count`. The return is 1, or 0 with `count` 0 where the store holds no such text, file or line
@@ -218,7 +218,7 @@ typedef struct
     unsigned int *serial;
 } DocumentNamesCfg;
 // how many names the tokens of the text take. The call writes the serial of the table into `serial` where that is not
-// NULL. The return is 0 where the store holds no text under `key` (document_branch.c)
+// EMBED_NULL. The return is 0 where the store holds no text under `key` (document_branch.c)
 unsigned int document_names_count(const DocumentNamesCfg *args);
 // the name at `name`, put after `out`: 1, or 0 where the store holds no text under `key` or no name is at `name`
 // (document_branch.c)
@@ -226,8 +226,8 @@ int document_name_read(const DocumentNamesCfg *args);
 // the place of the name `text`: the count of names where no name is `text`, and 0 where the store holds no text under
 // `key` (document_branch.c)
 unsigned int document_name_place(const DocumentNamesCfg *args);
-// the colors that the walk works out from now on, passed to `colored`, or to nowhere where it is NULL. Where `threaded`
-// is 1, walkers on threads of their own walk them out (document_branch.c)
+// the colors that the walk works out from now on, passed to `colored`, or to nowhere where it is EMBED_NULL. Where
+// `threaded` is 1, walkers on threads of their own walk them out (document_branch.c)
 void document_colors_to(const DocumentColoredCfg *args);
 // the grammar under `grammar` set to color the text under `key`, or no grammar where `grammar` is empty. The call takes
 // the colors off every line of the text and wakes the walk. The return is 1, or 0 where the store holds no text under
@@ -295,7 +295,7 @@ typedef struct
 } DocumentLineRunCfg;
 // how many runs the line saves: 0 where it saves none or the store holds no text under `key` (document_branch.c)
 unsigned int document_line_runs(const DocumentLineRunCfg *args);
-// the run `run`'s column and name written where each is not NULL: 1, or 0 where the line saves no run `run`
+// the run `run`'s column and name written where each is not EMBED_NULL: 1, or 0 where the line saves no run `run`
 // (document_branch.c)
 int document_line_run(const DocumentLineRunCfg *args);
 // One bar of the minimap, a run the grammar names: its first cell, its width in cells and its name
@@ -315,18 +315,20 @@ typedef struct
     unsigned int bars;
 } DocumentMapHead;
 // the offset in a map's cell of the place of line `at_`'s first bar, and of bar `bar_` of a map of `count_` lines
-#define DOCUMENT_MAP_LINE_AT(at_) (sizeof(DocumentMapHead) + ((unsigned long long)(at_) * sizeof(unsigned int)))
+#define DOCUMENT_MAP_LINE_AT(at_)                                                                                      \
+    (EMBED_SIZEOF(DocumentMapHead) + ((unsigned long long)(at_) * EMBED_SIZEOF(unsigned int)))
 #define DOCUMENT_MAP_BAR_AT(count_, bar_)                                                                              \
-    (DOCUMENT_MAP_LINE_AT((unsigned long long)(count_) + 1ULL) + ((unsigned long long)(bar_) * sizeof(DocumentMapBar)))
+    (DOCUMENT_MAP_LINE_AT((unsigned long long)(count_) + 1ULL) +                                                       \
+     ((unsigned long long)(bar_) * EMBED_SIZEOF(DocumentMapBar)))
 // The walk colors the lines from `first` to `last` of the text under `key` where they save no runs. The lines then go
 // as bars into the movable cell `map` of `owner`. Each run with a name is a bar and the empty name a gap. A gap that
 // opens a line is `tab` cells a unit, and every other run one cell a unit. A line with no runs is one bar of the empty
-// name, its units wide, where the text holds its units. Returns the cell, or NULL where the key holds no text or the
-// cells cannot meet it.
+// name, its units wide, where the text holds its units. Returns the cell, or EMBED_NULL where the key holds no text or
+// the cells cannot meet it.
 //
-// `capacity` holds the bytes of `map`, and `map` is NULL for no cell. The bars go into `map` where it holds them. Else
-// `map` goes back, and a new cell takes its place with half its bytes again as room. The new bytes go into `capacity`.
-// Thus a map built again for each frame takes no cell while the lines fit
+// `capacity` holds the bytes of `map`, and `map` is EMBED_NULL for no cell. The bars go into `map` where it holds them.
+// Else `map` goes back, and a new cell takes its place with half its bytes again as room. The new bytes go into
+// `capacity`. Thus a map built again for each frame takes no cell while the lines fit
 typedef struct
 {
     const char *key;
@@ -341,7 +343,7 @@ typedef struct
 const CarcerMovableEntry *document_map_alloc(const DocumentMapCfg *args);
 // The cell a map of `bytes` goes into, as document_map_alloc gives it. That is `map` where it holds them. Else
 // `map` goes back, and a new cell of `owner` takes its place with half the bytes again as room. The new bytes go into
-// `capacity`. Returns the cell, or NULL where the cells cannot meet it
+// `capacity`. Returns the cell, or EMBED_NULL where the cells cannot meet it
 const CarcerMovableEntry *document_map_cell(const DocumentMapCfg *args);
 // the runs that the walk saved on the lines from `first` to `last` of the text under `key`, read for the names among
 // them. The call takes each name of two units or more once, and leaves out the name that `cursor` is in or at the end

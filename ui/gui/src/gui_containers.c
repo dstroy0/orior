@@ -88,9 +88,9 @@ static unsigned int containers_head_hit(const GuiPaneCfg *args)
 // an action taken: Read Again runs its command through the window, which reads the list again
 static void containers_action(const GuiPaneCfg *args)
 {
-    if ((args->which == GUI_CONTAINERS_READ) && (args->command_run != NULL))
+    if ((args->which == GUI_CONTAINERS_READ) && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, "containers-read", NULL, 0u);
+        (void)args->command_run(args->context, "containers-read", EMBED_NULL, 0u);
     }
 }
 
@@ -152,14 +152,14 @@ static int containers_menu(const GuiPaneCfg *args)
     return EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = args->row);
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *containers_row_text(const GuiPaneCfg *args)
 {
     static CliContainersPaneRow s_named;
     if (!EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = s_named.text_length;
     return s_named.text;

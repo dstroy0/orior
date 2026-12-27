@@ -49,27 +49,27 @@ static const CliDisasmToolchain s_toolchains[] = {
      "llvm",
      "clang",
      0,
-     {"llvm-dis", "llvm-dis-21", "llvm-dis-20", "llvm-dis-19", "llvm-dis-18", "llvm-dis-17", NULL},
-     {"llvm-nm", "llvm-nm-21", "llvm-nm-20", "llvm-nm-19", "llvm-nm-18", "llvm-nm-17", NULL},
+     {"llvm-dis", "llvm-dis-21", "llvm-dis-20", "llvm-dis-19", "llvm-dis-18", "llvm-dis-17", EMBED_NULL},
+     {"llvm-nm", "llvm-nm-21", "llvm-nm-20", "llvm-nm-19", "llvm-nm-18", "llvm-nm-17", EMBED_NULL},
      {"llvm-objdump", "llvm-objdump-21", "llvm-objdump-20", "llvm-objdump-19", "llvm-objdump-18", "llvm-objdump-17",
-      NULL},
-     {"-loader", "ElfLoader", "-loader-imagebase", "0", NULL}},
+      EMBED_NULL},
+     {"-loader", "ElfLoader", "-loader-imagebase", "0", EMBED_NULL}},
     {"gcc",
      "gcc",
      "gcc",
      1,
-     {"lto-dump", "lto-dump-15", "lto-dump-14", "lto-dump-13", NULL},
-     {"nm", NULL},
-     {"objdump", NULL},
-     {"-loader", "ElfLoader", "-loader-imagebase", "0", NULL}},
+     {"lto-dump", "lto-dump-15", "lto-dump-14", "lto-dump-13", EMBED_NULL},
+     {"nm", EMBED_NULL},
+     {"objdump", EMBED_NULL},
+     {"-loader", "ElfLoader", "-loader-imagebase", "0", EMBED_NULL}},
     {"apple",
      "llvm",
      "clang",
      0,
-     {"llvm-dis", NULL},
-     {"llvm-nm", "nm", NULL},
-     {"llvm-objdump", "objdump", NULL},
-     {NULL}},
+     {"llvm-dis", EMBED_NULL},
+     {"llvm-nm", "nm", EMBED_NULL},
+     {"llvm-objdump", "objdump", EMBED_NULL},
+     {EMBED_NULL}},
 };
 
 // The command holds the names of the module's functions and their symbols in one cell of the call. Its size fits the
@@ -129,7 +129,7 @@ EMBED_INLINE const char *verify_relative(const DisasmVerifyCtx *args)
 EMBED_INLINE int verify_cli_by_name(const DisasmVerifyCtx *args)
 {
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, args->top);
     mmgr_line_put(&line, "/bin_names.tsv");
     if (!mmgr_line_finish(&line))
@@ -139,7 +139,7 @@ EMBED_INLINE int verify_cli_by_name(const DisasmVerifyCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                  .size_pointer = &size, .owner = g_programs_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -176,7 +176,7 @@ EMBED_INLINE int verify_cli_by_name(const DisasmVerifyCtx *args)
 int cli_disasm_path(const CliDisasmVerifyCfg *args)
 {
     VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
-    for (unsigned int each = 0u; args->parts[each] != NULL; each += 1u)
+    for (unsigned int each = 0u; args->parts[each] != EMBED_NULL; each += 1u)
     {
         mmgr_line_put(&line, args->parts[each]);
     }
@@ -195,7 +195,7 @@ EMBED_INLINE void verify_object_by_name(const DisasmVerifyCtx *args)
 EMBED_INLINE void verify_row(const DisasmVerifyCtx *args)
 {
     char out_text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea line = {out_text, EMBED_SIZEOF(out_text), 0ULL};
     mmgr_line_put(&line, args->name_read);
     mmgr_line_ch(&line, '\t');
     mmgr_line_decimal(&line, args->llvm->count, 1u);
@@ -240,10 +240,10 @@ EMBED_INLINE void verify_row(const DisasmVerifyCtx *args)
                CommandLineTextSizeCtx, .text = out_text, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
-// the toolchain `id` names, LLVM's where it names none: its row, or NULL with which given
+// the toolchain `id` names, LLVM's where it names none: its row, or EMBED_NULL with which given
 EMBED_INLINE const CliDisasmToolchain *verify_toolchain(const DisasmVerifyCtx *args)
 {
-    for (unsigned int each = 0u; each < (sizeof(s_toolchains) / sizeof(s_toolchains[0])); each += 1u)
+    for (unsigned int each = 0u; each < (EMBED_SIZEOF(s_toolchains) / EMBED_SIZEOF(s_toolchains[0])); each += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->id, .other = s_toolchains[each].id, .cap = NAME_MAX_LEN}))
         {
@@ -255,16 +255,16 @@ EMBED_INLINE const CliDisasmToolchain *verify_toolchain(const DisasmVerifyCtx *a
                                            .names = (const char *const[]){"id"},
                                            .values = (const char *const[]){args->id},
                                            .count = 1u});
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the command's `count` words read. The toolchain and the target that their flags name go into `toolchain_out` and
 // `target_out`. Each function that a --function names goes into `required`, up to CLI_DISASM_FUNCTIONS of them, with
-// their count into `requested_out`. The call returns the module, the last word that no flag takes, or NULL where every
-// word is a flag's
+// their count into `requested_out`. The call returns the module, the last word that no flag takes, or EMBED_NULL where
+// every word is a flag's
 EMBED_INLINE const char *verify_words_read(const DisasmVerifyCtx *args)
 {
-    const char *module = NULL;
+    const char *module = EMBED_NULL;
     for (unsigned int each = 0u; each < args->count; each += 1u)
     {
         const int function =
@@ -356,24 +356,24 @@ EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
                    .count = args->functions, .into = args->llvm_path, .err_msg = err_msg);
     unsigned long long ghidra_size = 0ULL;
     const unsigned char *const ghidra =
-        (disassembled != NULL)
+        (disassembled != EMBED_NULL)
             ? EMBED_CALL(cli_disasm_verify_count.disasm_ghidra, CliDisasmVerifyCountCfg, .analyzer = args->analyzer,
                          .loader = args->toolchain->loader, .top = args->top, .folder = args->folder,
                          .program = args->program, .symbols = args->symbols, .count = args->functions,
                          .into = args->ghidra_path, .size_pointer = &ghidra_size, .err_msg = err_msg)
-            : NULL;
-    CliDisasmReadState one = {
-        g_platform_guard->temporary_buf_alloc(CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction), g_programs_owner),
-        0u, 0};
-    CliDisasmReadState other = {
-        g_platform_guard->temporary_buf_alloc(CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction), g_programs_owner),
-        0u, 0};
+            : EMBED_NULL;
+    CliDisasmReadState one = {g_platform_guard->temporary_buf_alloc(
+                                  CLI_DISASM_INSTRUCTIONS * EMBED_SIZEOF(CliDisasmInstruction), g_programs_owner),
+                              0u, 0};
+    CliDisasmReadState other = {g_platform_guard->temporary_buf_alloc(
+                                    CLI_DISASM_INSTRUCTIONS * EMBED_SIZEOF(CliDisasmInstruction), g_programs_owner),
+                                0u, 0};
     int code = NO_CODE;
-    if ((ghidra == NULL) || (one.instruction == NULL) || (other.instruction == NULL))
+    if ((ghidra == EMBED_NULL) || (one.instruction == EMBED_NULL) || (other.instruction == EMBED_NULL))
     {
         (void)mmgr_line_finish(err_msg);
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
-                   .text = (ghidra == NULL) ? err_msg->out : command_line_message("disasm-verify.no-memory"));
+                   .text = (ghidra == EMBED_NULL) ? err_msg->out : command_line_message("disasm-verify.no-memory"));
     }
     else
     {
@@ -385,7 +385,7 @@ EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
     g_platform_guard->buf_release(one.instruction, g_programs_owner);
     g_platform_guard->buf_release(other.instruction, g_programs_owner);
     g_platform_guard->buf_release((void *)(embed_word)ghidra, g_programs_owner);
-    if (disassembled != NULL)
+    if (disassembled != EMBED_NULL)
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = disassembled);
     }
@@ -395,7 +395,7 @@ EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
 int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
 {
     char err_buf[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     const char *toolchain_id = "llvm";
     const char *target = "x86_64-unknown-linux-gnu";
     const char *required[CLI_DISASM_FUNCTIONS];
@@ -403,7 +403,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     const char *const module = EMBED_CALL(verify_words_read, DisasmVerifyCtx, .words = args->words,
                                           .count = args->count, .toolchain_out = &toolchain_id, .target_out = &target,
                                           .required = required, .requested_out = &requested_count);
-    if (module == NULL)
+    if (module == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("disasm-verify.usage"));
@@ -413,7 +413,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
         EMBED_CALL(verify_toolchain, DisasmVerifyCtx, .id = toolchain_id, .err_msg = &err_msg);
     char top[PATH_MAX_LEN];
     char cli_name[NAME_MAX_LEN];
-    if ((toolchain == NULL) || !EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = top) ||
+    if ((toolchain == EMBED_NULL) || !EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = top) ||
         !EMBED_CALL(verify_cli_by_name, DisasmVerifyCtx, .top = top, .name = cli_name))
     {
         (void)mmgr_line_finish(&err_msg);
@@ -449,29 +449,30 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     char ir[PATH_MAX_LEN];
     char llvm_text[PATH_MAX_LEN];
     char ghidra_text[PATH_MAX_LEN];
-    VerbaLinea object_line = {object, sizeof(object), 0ULL};
+    VerbaLinea object_line = {object, EMBED_SIZEOF(object), 0ULL};
     mmgr_line_put(&object_line, top);
     mmgr_line_put(&object_line, "/build/cli/");
     mmgr_line_put(&object_line, target);
     mmgr_line_put(&object_line, "/objects/");
     EMBED_CALL(verify_object_by_name, DisasmVerifyCtx, .relative = relative, .line = &object_line);
     mmgr_line_put(&object_line, ".o");
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&folder_line, top);
     mmgr_line_put(&folder_line, "/build/harness/disasm_verify/");
     EMBED_CALL(verify_object_by_name, DisasmVerifyCtx, .relative = relative, .line = &folder_line);
     if (!mmgr_line_finish(&object_line) || !mmgr_line_finish(&folder_line) ||
         !EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = folder) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = program,
-                    .parts = (const char *const[]){top, "/build/cli/", target, "/", cli_name, NULL}) ||
+                    .parts = (const char *const[]){top, "/build/cli/", target, "/", cli_name, EMBED_NULL}) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = ir,
-                    .parts = (const char *const[]){folder, "/module.ll", NULL}) ||
+                    .parts = (const char *const[]){folder, "/module.ll", EMBED_NULL}) ||
         // "/llvm.txt" is a byte shorter than "/module.ll" in the same folder, and the path before it fit. The coverage
         // report drops the arm of this one, which always fits
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = llvm_text,
-                    .parts = (const char *const[]){folder, "/llvm.txt", NULL}) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                    .parts =
+                        (const char *const[]){folder, "/llvm.txt", EMBED_NULL}) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = ghidra_text,
-                    .parts = (const char *const[]){folder, "/ghidra.txt", NULL}))
+                    .parts = (const char *const[]){folder, "/ghidra.txt", EMBED_NULL}))
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("disasm-verify.paths-loop-too-long"));
@@ -483,10 +484,10 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     const int lifted =
         built && EMBED_CALL(cli_disasm_verify_ir.disasm_lifted, CliDisasmVerifyIrCfg, .gnu = toolchain->gnu,
                             .lifter = lifter, .object = object, .ir = ir, .err_msg = &err_msg);
-    const unsigned int counted = lifted
-                                     ? EMBED_CALL(cli_disasm_verify_ir.disasm_functions, CliDisasmVerifyIrCfg,
-                                                  .gnu = toolchain->gnu, .ir = ir, .names = NULL, .err_msg = &err_msg)
-                                     : 0u;
+    const unsigned int counted =
+        lifted ? EMBED_CALL(cli_disasm_verify_ir.disasm_functions, CliDisasmVerifyIrCfg, .gnu = toolchain->gnu,
+                            .ir = ir, .names = EMBED_NULL, .err_msg = &err_msg)
+               : 0u;
     if (counted == 0u)
     {
         (void)mmgr_line_finish(&err_msg);
@@ -496,7 +497,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     // the functions' names and their symbols in one cell of the call, the symbols after the names
     char (*const names)[NAME_MAX_LEN] =
         g_platform_guard->temporary_buf_alloc(2ULL * counted * NAME_MAX_LEN, g_programs_owner);
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("disasm-verify.not-enough-memory-function"));

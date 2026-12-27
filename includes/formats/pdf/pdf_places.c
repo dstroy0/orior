@@ -16,11 +16,11 @@ void *pdf_taken(PdfDocument *document, unsigned long long bytes)
 {
     void *const cell = (document->cells < PDF_CELLS)
                            ? g_platform_guard->temporary_buf_alloc((bytes != 0ULL) ? bytes : 1ULL, document->owner)
-                           : NULL;
-    if (cell == NULL)
+                           : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         document->short_of_cells = 1;
-        return NULL;
+        return EMBED_NULL;
     }
     document->cell[document->cells] = cell;
     document->cells += 1u;
@@ -59,7 +59,7 @@ PdfValue pdf_walk(PdfValue list)
 
 int pdf_pair_next(PdfValue *cursor, PdfValue *key, PdfValue *value)
 {
-    if ((cursor->bytes == NULL) || (pdf_value_next(cursor, 1, key) != PDF_TOKEN_NAME))
+    if ((cursor->bytes == EMBED_NULL) || (pdf_value_next(cursor, 1, key) != PDF_TOKEN_NAME))
     {
         return 0;
     }
@@ -91,7 +91,7 @@ PdfValue pdf_item(PdfDocument *document, PdfValue array, unsigned int at)
 {
     PdfValue cursor = pdf_walk(array);
     PdfValue value;
-    for (unsigned int passed = 0u; cursor.bytes != NULL; passed += 1u)
+    for (unsigned int passed = 0u; cursor.bytes != EMBED_NULL; passed += 1u)
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -111,7 +111,7 @@ unsigned int pdf_count(PdfValue array)
     PdfValue cursor = pdf_walk(array);
     PdfValue value;
     unsigned int count = 0u;
-    while (cursor.bytes != NULL)
+    while (cursor.bytes != EMBED_NULL)
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -128,7 +128,7 @@ unsigned int pdf_numbers(PdfDocument *document, PdfValue array, float *out, unsi
     PdfValue cursor = pdf_walk(pdf_resolved(document, array));
     PdfValue value;
     unsigned int count = 0u;
-    while ((cursor.bytes != NULL) && (count < capacity))
+    while ((cursor.bytes != EMBED_NULL) && (count < capacity))
     {
         const unsigned int kind = pdf_value_next(&cursor, 1, &value);
         if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -173,11 +173,11 @@ static PdfValue place_object(const PdfDocument *document, unsigned long long off
 // the text of the object stream `stream`, decoded at its first use, into `place` of it. 1, or 0 where it does not read
 static int place_unpacked(PdfDocument *document, PdfPlace *place, PdfValue stream)
 {
-    if (place->packed != NULL)
+    if (place->packed != EMBED_NULL)
     {
         return 1;
     }
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (pdf_stream(document, stream, &bytes, &size) != PDF_STREAM_BYTES)
     {
@@ -210,7 +210,7 @@ static PdfValue place_value(PdfDocument *document, unsigned int number)
     }
     PdfPlace *const stream = &document->place[place->stream];
     const PdfValue dictionary = place_object(document, stream->offset, &found);
-    if ((dictionary.bytes == NULL) || !place_unpacked(document, stream, dictionary))
+    if ((dictionary.bytes == EMBED_NULL) || !place_unpacked(document, stream, dictionary))
     {
         return (PdfValue){0};
     }
@@ -248,7 +248,7 @@ PdfValue pdf_object(PdfDocument *document, unsigned int number)
 PdfValue pdf_resolved(PdfDocument *document, PdfValue value)
 {
     unsigned int depth = 0u;
-    while ((value.bytes != NULL) && (value.at < value.end) && (value.bytes[value.end - 1ULL] == 'R') &&
+    while ((value.bytes != EMBED_NULL) && (value.at < value.end) && (value.bytes[value.end - 1ULL] == 'R') &&
            (pdf_kind(value) == PDF_TOKEN_REFERENCE))
     {
         const long long number = pdf_whole(value, -1LL);
@@ -275,12 +275,12 @@ static int places_taken(PdfDocument *document, unsigned long long count)
     {
         return 0;
     }
-    document->place = pdf_taken(document, count * sizeof(PdfPlace));
-    if (document->place == NULL)
+    document->place = pdf_taken(document, count * EMBED_SIZEOF(PdfPlace));
+    if (document->place == EMBED_NULL)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = document->place, .val = 0, .bytes = count * sizeof(PdfPlace)});
+    memor.set(&(MemoriaCfg){.dst = document->place, .val = 0, .bytes = count * EMBED_SIZEOF(PdfPlace)});
     // the bound keeps the count inside an unsigned int
     document->places = (unsigned int)count;
     return 1;
@@ -323,8 +323,8 @@ static int places_table(PdfDocument *document, unsigned char *known, PdfValue cu
             PdfValue offset;
             PdfValue age;
             PdfValue use;
-            if ((pdf_token(&cursor, 0, &offset) != PDF_TOKEN_NUMBER) || (pdf_token(&cursor, 0, &age) != PDF_TOKEN_NUMBER) ||
-                (pdf_token(&cursor, 0, &use) != PDF_TOKEN_WORD))
+            if ((pdf_token(&cursor, 0, &offset) != PDF_TOKEN_NUMBER) ||
+                (pdf_token(&cursor, 0, &age) != PDF_TOKEN_NUMBER) || (pdf_token(&cursor, 0, &use) != PDF_TOKEN_WORD))
             {
                 return 0;
             }
@@ -363,21 +363,21 @@ static int places_stream(PdfDocument *document, unsigned char *known, PdfValue s
     }
     const unsigned int stride = width[0] + width[1] + width[2];
     const unsigned int cells = document->cells;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if ((stride == 0u) || (pdf_stream(document, stream, &bytes, &size) != PDF_STREAM_BYTES))
     {
         return 0;
     }
     const PdfValue index = pdf_key(document, stream, "Index");
-    const unsigned int pairs = (index.bytes != NULL) ? pdf_count(index) / 2u : 1u;
+    const unsigned int pairs = (index.bytes != EMBED_NULL) ? pdf_count(index) / 2u : 1u;
     unsigned long long at = 0ULL;
     for (unsigned int pair = 0u; pair < pairs; pair += 1u)
     {
         const long long first =
-            (index.bytes != NULL) ? pdf_whole(pdf_item(document, index, 2u * pair), 0LL) : 0LL;
-        const long long rows = (index.bytes != NULL) ? pdf_whole(pdf_item(document, index, (2u * pair) + 1u), 0LL)
-                                                     : pdf_whole(pdf_key(document, stream, "Size"), 0LL);
+            (index.bytes != EMBED_NULL) ? pdf_whole(pdf_item(document, index, 2u * pair), 0LL) : 0LL;
+        const long long rows = (index.bytes != EMBED_NULL) ? pdf_whole(pdf_item(document, index, (2u * pair) + 1u), 0LL)
+                                                           : pdf_whole(pdf_key(document, stream, "Size"), 0LL);
         for (long long row = 0LL; (row < rows) && ((at + stride) <= size); row += 1LL)
         {
             const unsigned char *const field = bytes + at;
@@ -392,8 +392,8 @@ static int places_stream(PdfDocument *document, unsigned char *known, PdfValue s
             else if ((kind == 2ULL) && (second < PLACES_MOST))
             {
                 // the bound keeps the stream's number, and an entry is below the count of its stream
-                made = (PdfPlace){
-                    .stream = (unsigned int)second, .entry = (unsigned int)third, .kind = PDF_PLACE_PACKED};
+                made =
+                    (PdfPlace){.stream = (unsigned int)second, .entry = (unsigned int)third, .kind = PDF_PLACE_PACKED};
             }
             // a first number is not negative in a file that reads, and one that is falls past the places
             place_put(document, known, (unsigned long long)(first + row), made);
@@ -424,7 +424,7 @@ static int places_section(PdfDocument *document, unsigned char *known, unsigned 
         unsigned int number = 0u;
         const PdfValue stream =
             (beside >= 0LL) ? place_object(document, (unsigned long long)beside, &number) : (PdfValue){0};
-        return (stream.bytes == NULL) || places_stream(document, known, stream);
+        return (stream.bytes == EMBED_NULL) || places_stream(document, known, stream);
     }
     unsigned int number = 0u;
     *trailer = place_object(document, offset, &number);
@@ -477,7 +477,7 @@ static int places_referenced(PdfDocument *document)
     }
     const unsigned int cells = document->cells;
     unsigned char *const known = pdf_taken(document, document->places);
-    if (known == NULL)
+    if (known == EMBED_NULL)
     {
         return 0;
     }
@@ -495,8 +495,8 @@ static int places_referenced(PdfDocument *document)
     return read;
 }
 
-// The objects of the text of the file from `from`. The place of the next one goes into `offset_out`, and the place to go
-// on from into `past_out`. 1, or 0 where there are no more
+// The objects of the text of the file from `from`. The place of the next one goes into `offset_out`, and the place to
+// go on from into `past_out`. 1, or 0 where there are no more
 static int places_next(const PdfDocument *document, unsigned long long from, unsigned long long *offset_out,
                        unsigned long long *past_out)
 {
@@ -600,27 +600,26 @@ static int places_scanned(PdfDocument *document)
             }
         }
     }
-    for (unsigned int number = 0u; (document->trailer.bytes == NULL) && (number < objects); number += 1u)
+    for (unsigned int number = 0u; (document->trailer.bytes == EMBED_NULL) && (number < objects); number += 1u)
     {
         const PdfValue value = place_value(document, number);
         document->trailer = pdf_named(pdf_key(document, value, "Type"), "Catalog") ? value : document->trailer;
     }
-    return document->trailer.bytes != NULL;
+    return document->trailer.bytes != EMBED_NULL;
 }
 
 // the root of the document: the /Root of the trailer, or the trailer where a scan put the root there
 static PdfValue places_root(PdfDocument *document)
 {
     const PdfValue root = pdf_key(document, document->trailer, "Root");
-    return (root.bytes != NULL) ? root : document->trailer;
+    return (root.bytes != EMBED_NULL) ? root : document->trailer;
 }
 
 unsigned int pdf_opened(PdfDocument *document, const PdfCfg *args)
 {
-    *document = (PdfDocument){
-        .bytes = args->bytes, .size = args->size, .owner = args->owner, .face = args->face};
-    document->cell = g_platform_guard->temporary_buf_alloc(PDF_CELLS * sizeof(void *), args->owner);
-    if (document->cell == NULL)
+    *document = (PdfDocument){.bytes = args->bytes, .size = args->size, .owner = args->owner, .face = args->face};
+    document->cell = g_platform_guard->temporary_buf_alloc(PDF_CELLS * EMBED_SIZEOF(void *), args->owner);
+    if (document->cell == EMBED_NULL)
     {
         return PDF_NO_CELL;
     }
@@ -637,7 +636,7 @@ unsigned int pdf_opened(PdfDocument *document, const PdfCfg *args)
     {
         return document->short_of_cells ? PDF_NO_CELL : PDF_UNREAD;
     }
-    return (pdf_key_raw(document, document->trailer, "Encrypt").bytes != NULL) ? PDF_LOCKED : PDF_READ;
+    return (pdf_key_raw(document, document->trailer, "Encrypt").bytes != EMBED_NULL) ? PDF_LOCKED : PDF_READ;
 }
 
 void pdf_closed(PdfDocument *document)
@@ -645,7 +644,7 @@ void pdf_closed(PdfDocument *document)
     document->kept = 0u;
     pdf_let(document, 0u);
     g_platform_guard->buf_release(document->cell, document->owner);
-    document->cell = NULL;
+    document->cell = EMBED_NULL;
 }
 
 // ---- the pages ----
@@ -673,15 +672,15 @@ int pdf_page_found(PdfDocument *document, unsigned int at, PdfPage *page)
         const PdfValue media = pdf_key(document, node, "MediaBox");
         const PdfValue crop = pdf_key(document, node, "CropBox");
         const PdfValue turned = pdf_key(document, node, "Rotate");
-        page->resources = (resources.bytes != NULL) ? resources : page->resources;
-        whole = (media.bytes != NULL) ? media : whole;
-        cut = (crop.bytes != NULL) ? crop : cut;
-        turn = (turned.bytes != NULL) ? turned : turn;
+        page->resources = (resources.bytes != EMBED_NULL) ? resources : page->resources;
+        whole = (media.bytes != EMBED_NULL) ? media : whole;
+        cut = (crop.bytes != EMBED_NULL) ? crop : cut;
+        turn = (turned.bytes != EMBED_NULL) ? turned : turn;
         const PdfValue kids = pdf_key(document, node, "Kids");
-        if (kids.bytes == NULL)
+        if (kids.bytes == EMBED_NULL)
         {
             float side[4] = {0.0f, 0.0f, 612.0f, 792.0f};
-            (void)pdf_numbers(document, (cut.bytes != NULL) ? cut : whole, side, 4u);
+            (void)pdf_numbers(document, (cut.bytes != EMBED_NULL) ? cut : whole, side, 4u);
             page->dictionary = node;
             page->box[0] = (side[0] < side[2]) ? side[0] : side[2];
             page->box[1] = (side[1] < side[3]) ? side[1] : side[3];
@@ -690,12 +689,12 @@ int pdf_page_found(PdfDocument *document, unsigned int at, PdfPage *page)
             const long long quarters = pdf_whole(turn, 0LL) / 90LL;
             // a turn is 0 to 3 quarters
             page->turn = (unsigned int)(((quarters % 4LL) + 4LL) % 4LL);
-            return (node.bytes != NULL) && (page->box[2] > page->box[0]) && (page->box[3] > page->box[1]);
+            return (node.bytes != EMBED_NULL) && (page->box[2] > page->box[0]) && (page->box[3] > page->box[1]);
         }
         PdfValue cursor = pdf_walk(kids);
         PdfValue kid;
         int found = 0;
-        while (!found && (cursor.bytes != NULL))
+        while (!found && (cursor.bytes != EMBED_NULL))
         {
             const unsigned int kind = pdf_value_next(&cursor, 1, &kid);
             if ((kind == PDF_TOKEN_END) || (kind == PDF_TOKEN_ARRAY_END))
@@ -703,7 +702,7 @@ int pdf_page_found(PdfDocument *document, unsigned int at, PdfPage *page)
                 return 0;
             }
             const PdfValue below = pdf_resolved(document, kid);
-            const int leaf = pdf_key_raw(document, below, "Kids").bytes == NULL;
+            const int leaf = pdf_key_raw(document, below, "Kids").bytes == EMBED_NULL;
             const long long count = leaf ? 1LL : pdf_whole(pdf_key(document, below, "Count"), 0LL);
             if ((count > 0LL) && ((long long)left < count))
             {

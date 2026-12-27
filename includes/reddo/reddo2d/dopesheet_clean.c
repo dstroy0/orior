@@ -80,7 +80,7 @@ static unsigned int clean_target(const Reddo2dKey *key)
 static void clean_shared_found(CleanWalk *walk)
 {
     unsigned char once[CLEAN_TARGETS] = {0u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = walk->shared, .val = 0, .bytes = sizeof(walk->shared));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = walk->shared, .val = 0, .bytes = EMBED_SIZEOF(walk->shared));
     for (unsigned int at = 0u; at < walk->animation->keys; at += 1u)
     {
         const Reddo2dKey *const key = &walk->keys[at];
@@ -99,7 +99,7 @@ static void clean_shared_found(CleanWalk *walk)
 // The number at the place `place` of the offsets of the deform key `key`, 0 outside of them and for no key
 static float clean_offset(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, unsigned int place)
 {
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return 0.0f;
     }
@@ -111,7 +111,7 @@ static float clean_offset(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key
     return inside ? skeleton->numbers[numbers + (place - first)] : 0.0f;
 }
 
-// 1 where the deform keys `one` and `other` move each vertex to the same place. A key of NULL moves none
+// 1 where the deform keys `one` and `other` move each vertex to the same place. A key of EMBED_NULL moves none
 static int clean_deforms_same(const Reddo2dSkeleton *skeleton, const Reddo2dKey *one, const Reddo2dKey *other)
 {
     const Reddo2dKey *const pair[2] = {one, other};
@@ -119,8 +119,10 @@ static int clean_deforms_same(const Reddo2dSkeleton *skeleton, const Reddo2dKey 
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
         // each place of one key against the other key, and then the places of the other key
-        const unsigned int first = (pair[side] != NULL) ? (unsigned int)pair[side]->value[REDDO2D_DEFORM_OFFSET] : 0u;
-        const unsigned int count = (pair[side] != NULL) ? (unsigned int)pair[side]->value[REDDO2D_DEFORM_COUNT] : 0u;
+        const unsigned int first =
+            (pair[side] != EMBED_NULL) ? (unsigned int)pair[side]->value[REDDO2D_DEFORM_OFFSET] : 0u;
+        const unsigned int count =
+            (pair[side] != EMBED_NULL) ? (unsigned int)pair[side]->value[REDDO2D_DEFORM_COUNT] : 0u;
         for (unsigned int at = 0u; same && (at < count); at += 1u)
         {
             same = clean_offset(skeleton, one, first + at) == clean_offset(skeleton, other, first + at);
@@ -163,7 +165,7 @@ static int clean_rested(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
     }
     if (key->timeline == REDDO2D_TIMELINE_DEFORM)
     {
-        return clean_deforms_same(skeleton, key, NULL);
+        return clean_deforms_same(skeleton, key, EMBED_NULL);
     }
     if (key->timeline == REDDO2D_TIMELINE_FOLDER)
     {
@@ -209,11 +211,11 @@ static unsigned int clean_curve(const Reddo2dKey *key)
     return steps ? REDDO2D_CURVE_STEPPED : curve;
 }
 
-// 1 where the pose keeps the value of `key` up to `next`, the next key of the timeline, or NULL where none is
+// 1 where the pose keeps the value of `key` up to `next`, the next key of the timeline, or EMBED_NULL where none is
 static int clean_holds(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, const Reddo2dKey *next)
 {
     const unsigned int curve = clean_curve(key);
-    if ((next == NULL) || (curve == REDDO2D_CURVE_STEPPED))
+    if ((next == EMBED_NULL) || (curve == REDDO2D_CURVE_STEPPED))
     {
         return 1;
     }
@@ -241,25 +243,25 @@ static int clean_holds(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, c
 static void clean_timeline(CleanWalk *walk, unsigned int first, unsigned int end)
 {
     const Reddo2dSkeleton *const skeleton = walk->skeleton;
-    const Reddo2dKey *kept = NULL;
+    const Reddo2dKey *kept = EMBED_NULL;
     const int shared = (walk->shared[clean_target(&walk->keys[first])] & clean_values(&walk->keys[first])) != 0u;
     const int begins = !shared && (walk->animation->layered == 0u);
     for (unsigned int at = first; at < end; at += 1u)
     {
         const Reddo2dKey *const key = &walk->keys[at];
-        const Reddo2dKey *const next = ((at + 1u) < end) ? &walk->keys[at + 1u] : NULL;
+        const Reddo2dKey *const next = ((at + 1u) < end) ? &walk->keys[at + 1u] : EMBED_NULL;
         // The handles of an automatic key follow the keys on each side of it. Thus its neighbors stay
         const int automatic =
-            ((kept != NULL) && (kept->automatic != 0u)) || ((next != NULL) && (next->automatic != 0u));
+            ((kept != EMBED_NULL) && (kept->automatic != 0u)) || ((next != EMBED_NULL) && (next->automatic != 0u));
         int gone = !automatic && clean_holds(skeleton, key, next);
-        if (kept == NULL)
+        if (kept == EMBED_NULL)
         {
             gone = gone && begins && clean_rested(skeleton, key);
         }
         else
         {
             gone = gone && clean_same(skeleton, kept, key) && clean_holds(skeleton, kept, key) &&
-                   ((next == NULL) || clean_holds(skeleton, kept, next));
+                   ((next == EMBED_NULL) || clean_holds(skeleton, kept, next));
         }
         walk->gone[at] = gone ? 1u : 0u;
         kept = gone ? kept : key;
@@ -295,7 +297,7 @@ static void clean_orders(CleanWalk *walk, unsigned int first, unsigned int end)
             last += 1u;
         }
         draw_order_made(places, slots, order);
-        const embed_word bytes = (embed_word)slots * sizeof(unsigned int);
+        const embed_word bytes = (embed_word)slots * EMBED_SIZEOF(unsigned int);
         const int gone =
             begins && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = order, .other = kept, .bytes = bytes) == 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk->gone[at], .val = gone ? 1u : 0u, .bytes = last - at);
@@ -403,10 +405,10 @@ int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args)
 {
     Reddo2dSkeleton *const skeleton = args->skeleton;
     unsigned long long every[REDDO2D_ANIMATIONS / 64u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = every, .val = 0xffu, .bytes = sizeof(every));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = every, .val = 0xffu, .bytes = EMBED_SIZEOF(every));
     unsigned char *const gone =
         g_platform_guard->temporary_buf_alloc((embed_word)skeleton->count.keys + 1u, args->owner);
-    if (gone == NULL)
+    if (gone == EMBED_NULL)
     {
         return 0;
     }

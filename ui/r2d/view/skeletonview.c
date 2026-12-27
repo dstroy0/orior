@@ -33,7 +33,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     // negative
     const unsigned int held = (unsigned int)(laid->tree.height / ((laid->row > 0) ? laid->row : 1));
     const unsigned int most = (args->shown->seen > held) ? (args->shown->seen - held) : 0u;
-    const unsigned int scroll = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
+    const unsigned int scroll = (work->work != EMBED_NULL) ? work->work->scroll : work->work_read->scroll;
     laid->first = (scroll < most) ? scroll : most;
     // while Sync is on, the Graph takes the top half of the foot and the Dopesheet the half under it
     const int synced = (foot.height != 0) && args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
@@ -196,7 +196,7 @@ static int skeletonview_half_found(const SkeletonviewCtx *args)
                  {laid->looping, R2D_SKELETONVIEW_LOOP_WORDS, R2D_SKELETONVIEW_LOOPING},
                  {laid->properties, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_SKELETONVIEW_PROPERTIES}};
     // the count of the parts is the count of the table, a few dozen
-    for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
+    for (unsigned int part = 0u; part < (unsigned int)(EMBED_SIZEOF(parts) / EMBED_SIZEOF(parts[0])); part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -274,7 +274,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     // a press off the open field closes it with no change
     if ((args->index < R2D_SKELETONVIEW_FIELD) || (args->index >= R2D_SKELETONVIEW_FIELD + R2D_SKELETON_FIELDS))
     {
-        EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     const unsigned int paned =
         EMBED_CALL(skeletonview_bone_pane_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
@@ -441,12 +441,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     }
     if (args->index == R2D_SKELETONVIEW_AUTO)
     {
-        EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (args->index == R2D_SKELETONVIEW_PIXELS)
     {
-        EMBED_CALL(r2d_skeleton_pixels.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_pixels.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if ((args->index >= R2D_SKELETONVIEW_COMPENSATE) &&
@@ -470,12 +470,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     }
     if (args->index == R2D_SKELETONVIEW_PLOTTING)
     {
-        EMBED_CALL(r2d_skeleton_graph.framed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_graph.framed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (args->index == R2D_SKELETONVIEW_PLOTTING + 1u)
     {
-        EMBED_CALL(r2d_skeleton_graph.automatic, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_graph.automatic, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     const unsigned int strip = EMBED_CALL(skeletonview_strip_press, SkeletonviewCtx, .work = args);
@@ -737,7 +737,7 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     }
     if (args->index == R2D_SKELETONVIEW_FILTERING)
     {
-        EMBED_CALL(r2d_skeleton_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_filter.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     EMBED_CALL(skeletonview_half_taken, SkeletonviewCtx, .work = args);
@@ -791,7 +791,7 @@ static void skeletonview_right_clicked(void)
     {
         void (*const switched)(const R2dSkeletonEditorCfg *) =
             (shown.mesh.editing != 0u) ? r2d_skeleton_mesh.switched : r2d_skeleton_paths.switched;
-        EMBED_CALL(switched, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(switched, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return;
     }
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = shown.tool_last, .axes = shown.axes);

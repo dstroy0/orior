@@ -75,8 +75,8 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     const RasterMask *const mask_bits =
         (args->icon[0] != '\0') ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->icon, .size = icon_side,
                                              .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS)
-                                : NULL;
-    if (mask_bits != NULL)
+                                : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = drawn->raster, .mask_bits = mask_bits,

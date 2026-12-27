@@ -20,7 +20,7 @@ static char s_full[PATH_MAX_LEN];
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = s_full, .val = 'z', .bytes = sizeof(s_full)});
+    memor.set(&(MemoriaCfg){.dst = s_full, .val = 'z', .bytes = EMBED_SIZEOF(s_full)});
 }
 
 void tearDown(void)
@@ -52,9 +52,9 @@ void test_a_whole_path_not_there_yet_is_kept_where_it_fits_its_room_with_its_end
     TEST_IGNORE_MESSAGE("a whole path on Windows starts at a drive");
 #endif
     static const char s_path[] = "/orior-no-such-folder/x";
-    TEST_ASSERT_FALSE(full_of(s_path, sizeof(s_path) - 1u));
+    TEST_ASSERT_FALSE(full_of(s_path, EMBED_SIZEOF(s_path) - 1u));
     TEST_ASSERT_EQUAL_CHAR('z', s_full[0]);
-    TEST_ASSERT_TRUE(full_of(s_path, sizeof(s_path)));
+    TEST_ASSERT_TRUE(full_of(s_path, EMBED_SIZEOF(s_path)));
     TEST_ASSERT_EQUAL_STRING(s_path, s_full);
 }
 
@@ -63,7 +63,7 @@ void test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_n
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("a whole path on Windows starts at a drive");
 #endif
-    TEST_ASSERT_TRUE(full_of("orior-no-such-file", sizeof(s_full)));
+    TEST_ASSERT_TRUE(full_of("orior-no-such-file", EMBED_SIZEOF(s_full)));
     TEST_ASSERT_EQUAL_CHAR('/', s_full[0]);
     CLI_TEST_ASSERT_CONTAINS("/orior-no-such-file", s_full);
     TEST_ASSERT_FALSE(full_of("orior-no-such-file", 4u));
@@ -130,7 +130,7 @@ void test_a_path_of_characters_past_ascii_is_written_read_copied_renamed_and_rem
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = copied));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = renamed));
     // the full path names the folder by its own characters
-    TEST_ASSERT_TRUE(full_of(renamed, sizeof(s_full)));
+    TEST_ASSERT_TRUE(full_of(renamed, EMBED_SIZEOF(s_full)));
     CLI_TEST_ASSERT_CONTAINS("posix_query_\xc3\xa9t\xc3\xa9", s_full);
     CLI_TEST_ASSERT_CONTAINS("na\xc3\xafve.txt", s_full);
     TEST_ASSERT_TRUE(removed(top));
@@ -144,7 +144,7 @@ void test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goe
     char top[PATH_MAX_LEN];
     cli_unity_folder("posix_query_deep", top);
     static char s_deep[PATH_MAX_LEN];
-    VerbaLinea line = {s_deep, sizeof(s_deep), 0ULL};
+    VerbaLinea line = {s_deep, EMBED_SIZEOF(s_deep), 0ULL};
     mmgr_line_put(&line, top);
     unsigned int levels = 0u;
     while (line.at < (QUERY_PATH_MAX_LEN - 64u))
@@ -260,7 +260,7 @@ void test_a_tree_whose_path_passes_the_room_of_a_path_stays(void)
     char top[PATH_MAX_LEN];
     cli_unity_folder("posix_query_long", top);
     static char s_long[2u * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, top);
     while (line.at < (QUERY_PATH_MAX_LEN + 32u))
     {

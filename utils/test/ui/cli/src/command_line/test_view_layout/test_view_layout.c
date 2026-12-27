@@ -14,11 +14,11 @@
 
 static char s_home[PATH_MAX_LEN];
 
-// the command `name` run with the words `first` and `second`, each NULL for none: whether it ran
+// the command `name` run with the words `first` and `second`, each EMBED_NULL for none: whether it ran
 static int commanded(const char *name, const char *first, const char *second)
 {
     const char *const words[2] = {first, second};
-    const unsigned int count = ((first != NULL) ? 1u : 0u) + ((second != NULL) ? 1u : 0u);
+    const unsigned int count = ((first != EMBED_NULL) ? 1u : 0u) + ((second != EMBED_NULL) ? 1u : 0u);
     int ran = -1;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words,
                                 .count = count, .root = s_home, .ran_out = &ran));
@@ -43,7 +43,7 @@ void setUp(void)
 {
     cli_unity_begun();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     // each setting goes in a folder of the suite
     cli_unity_folder("view_layout_home", s_home);
@@ -51,7 +51,7 @@ void setUp(void)
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
     cli_view_layout_begin();
     EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
-    TEST_ASSERT_EQUAL_INT(1, commanded("status-reset", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, commanded("status-reset", EMBED_NULL, EMBED_NULL));
 }
 
 void tearDown(void)
@@ -84,7 +84,7 @@ void test_a_dock_refuses_a_tool_with_no_pane_and_a_word_that_is_no_dock(void)
     TEST_ASSERT_EQUAL_INT(0, commanded("tool-dock", "terminal", "left"));
     TEST_ASSERT_EQUAL_INT(0, commanded("tool-dock", "more", "left"));
     TEST_ASSERT_EQUAL_INT(0, commanded("tool-dock", "git", "up"));
-    TEST_ASSERT_EQUAL_INT(0, commanded("tool-dock", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, commanded("tool-dock", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(TOOL_DOCK_LEFT, EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg, .at = tool_at("git")));
 }
 
@@ -94,13 +94,12 @@ void test_an_icon_hides_and_shows(void)
     TEST_ASSERT_EQUAL_UINT(0u, cli_view_layout_hidden());
     TEST_ASSERT_EQUAL_INT(1, commanded("strip-icon", "runs", "off"));
     TEST_ASSERT_EQUAL_HEX32(bit, cli_view_layout_hidden());
-    TEST_ASSERT_EQUAL_INT(1, commanded("strip-icon", "runs", NULL));
+    TEST_ASSERT_EQUAL_INT(1, commanded("strip-icon", "runs", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, cli_view_layout_hidden());
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_layout.setting, CliViewLayoutCfg, .key = "strip-icon.runs", .value = "false"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_layout.setting, CliViewLayoutCfg, .key = "strip-icon.runs", .value = "false"));
     TEST_ASSERT_EQUAL_HEX32(bit, cli_view_layout_hidden());
     TEST_ASSERT_FALSE(EMBED_CALL(cli_view_layout.setting, CliViewLayoutCfg, .key = "zoom", .value = "100"));
-    TEST_ASSERT_EQUAL_INT(0, commanded("strip-icon", "nowhere", NULL));
+    TEST_ASSERT_EQUAL_INT(0, commanded("strip-icon", "nowhere", EMBED_NULL));
 }
 
 void test_the_status_bar_reads_back_as_it_was_saved(void)
@@ -122,8 +121,8 @@ void test_the_status_bar_reads_back_as_it_was_saved(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_order, cli_view_layout_status()->order, CLI_STATUS_ITEMS);
     TEST_ASSERT_EQUAL_HEX32(1u << 7u, cli_view_layout_status()->hidden);
     TEST_ASSERT_EQUAL_INT(0, commanded("status-move", "lock", "up"));
-    TEST_ASSERT_EQUAL_INT(0, commanded("status-show", "nothing-here", NULL));
-    TEST_ASSERT_EQUAL_INT(1, commanded("status-reset", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, commanded("status-show", "nothing-here", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, commanded("status-reset", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT8(0u, cli_view_layout_status()->order[0]);
     TEST_ASSERT_EQUAL_UINT(0u, cli_view_layout_status()->hidden);
 }

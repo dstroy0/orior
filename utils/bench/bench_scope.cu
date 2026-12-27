@@ -541,15 +541,17 @@ int program_main(int argc, char **argv)
 
     embed_u32 *device_midstate = nullptr;
     embed_u32 *device_tail = nullptr;
-    (void)platform_device_room_taken(sizeof(midstate), platform_place_g_program_owner, 1, (void **)&device_midstate);
-    (void)platform_device_room_taken(sizeof(tail), platform_place_g_program_owner, 1, (void **)&device_tail);
-    (void)platform_device_crossed_into(device_midstate, midstate, sizeof(midstate));
-    (void)platform_device_crossed_into(device_tail, tail, sizeof(tail));
+    (void)platform_device_room_taken(EMBED_SIZEOF(midstate), platform_place_g_program_owner, 1,
+                                     (void **)&device_midstate);
+    (void)platform_device_room_taken(EMBED_SIZEOF(tail), platform_place_g_program_owner, 1, (void **)&device_tail);
+    (void)platform_device_crossed_into(device_midstate, midstate, EMBED_SIZEOF(midstate));
+    (void)platform_device_crossed_into(device_tail, tail, EMBED_SIZEOF(tail));
 
     float *samples = nullptr;
     ScopeComplex *spectrum = nullptr;
-    if ((!platform_device_room_taken(length * sizeof(float), platform_place_g_program_owner, 1, (void **)&samples)) ||
-        (!platform_device_room_taken(length * sizeof(ScopeComplex), platform_place_g_program_owner, 1,
+    if ((!platform_device_room_taken(length * EMBED_SIZEOF(float), platform_place_g_program_owner, 1,
+                                     (void **)&samples)) ||
+        (!platform_device_room_taken(length * EMBED_SIZEOF(ScopeComplex), platform_place_g_program_owner, 1,
                                      (void **)&spectrum)))
     {
         mmgr_line_put(platform_line_out(), "\n  [!] device memory refused ");
@@ -599,16 +601,16 @@ int program_main(int argc, char **argv)
 
         // the spectrum and then the fold on the host, each in a cell of the temporary tier that the pass gives back
         ScopeComplex *const read_back = (ScopeComplex *)platform_cell_taken(
-            bins * sizeof(ScopeComplex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        float *const fold = (float *)platform_cell_taken(length * sizeof(float), platform_place_g_program_owner,
+            bins * EMBED_SIZEOF(ScopeComplex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        float *const fold = (float *)platform_cell_taken(length * EMBED_SIZEOF(float), platform_place_g_program_owner,
                                                          PLATFORM_TIER_TEMPORARY);
         if ((read_back == nullptr) || (fold == nullptr))
         {
             const char refused[] = "bench_scope: the pool cannot meet the spectrum of the stream\n";
-            platform_terminal_write(1, refused, sizeof(refused) - 1u);
+            platform_terminal_write(1, refused, EMBED_SIZEOF(refused) - 1u);
             platform_process_ended(1);
         }
-        (void)platform_device_crossed_out(read_back, spectrum, bins * sizeof(ScopeComplex));
+        (void)platform_device_crossed_out(read_back, spectrum, bins * EMBED_SIZEOF(ScopeComplex));
 
         // Bin zero is the mean, which the center step already removed. The code skips it, and does
         // not trust it. The floor is the mean power of every other bin.
@@ -641,7 +643,7 @@ int program_main(int argc, char **argv)
         PLATFORM_DEVICE_LAUNCH(scope_real_parts, 1024, 256, 0u, spectrum, samples, length);
         (void)platform_device_waited();
 
-        (void)platform_device_crossed_out(fold, samples, length * sizeof(float));
+        (void)platform_device_crossed_out(fold, samples, length * EMBED_SIZEOF(float));
 
         // Lag zero is the signal against itself, and is always the largest. Thus it is the scale, and
         // not a finding. Everything else reads against it.
@@ -730,7 +732,7 @@ int program_main(int argc, char **argv)
     {
         double *device_profile = nullptr;
         const unsigned longest = 8192u;
-        (void)platform_device_room_taken(longest * sizeof(double), platform_place_g_program_owner, 1,
+        (void)platform_device_room_taken(longest * EMBED_SIZEOF(double), platform_place_g_program_owner, 1,
                                          (void **)&device_profile);
 
         for (int which = 0; which < 3; which += 1)
@@ -757,12 +759,12 @@ int program_main(int argc, char **argv)
 
                 for (unsigned period = from; period < to;)
                 {
-                    (void)platform_device_filled(device_profile, (unsigned char)(0), period * sizeof(double));
+                    (void)platform_device_filled(device_profile, (unsigned char)(0), period * EMBED_SIZEOF(double));
                     PLATFORM_DEVICE_LAUNCH(fold_at, 512, 256, 0u, samples, length, period, device_profile);
                     (void)platform_device_waited();
 
                     double profile[8192];
-                    (void)platform_device_crossed_out(profile, device_profile, period * sizeof(double));
+                    (void)platform_device_crossed_out(profile, device_profile, period * EMBED_SIZEOF(double));
 
                     // Each bin normalized by its own count, and not by the average. The length is
                     // not a multiple of the period. Thus the last cycle is partial, and the first

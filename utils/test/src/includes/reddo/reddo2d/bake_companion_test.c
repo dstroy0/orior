@@ -165,7 +165,7 @@ static unsigned int read_of(const char *text)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -181,7 +181,7 @@ static void raster_kept(Color *kept, const Raster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = raster->pixels,
-                   .bytes = (embed_word)pixels * sizeof(Color));
+                   .bytes = (embed_word)pixels * EMBED_SIZEOF(Color));
     }
 }
 
@@ -230,7 +230,7 @@ static unsigned int baked(const char *text)
 {
     unsigned int refused = 0u;
     const unsigned int answer = read_of(text);
-    const Reddo2dBakeCfg call = call_of(NULL, s_parts, CHECK_PARTS, companion_kept, &refused);
+    const Reddo2dBakeCfg call = call_of(EMBED_NULL, s_parts, CHECK_PARTS, companion_kept, &refused);
     return (answer == REDDO2D_READ) ? reddo2d_bake.baked(&call) : answer;
 }
 
@@ -463,16 +463,16 @@ static unsigned int art_baked(const char *text, const char *skeleton, const Redd
 static void art_checked(void)
 {
     static const char s_group[] = CHECK_HEAD "attachment root.body.face region\n" CHECK_STILL;
-    cli_check((art_baked(s_art, s_group, NULL, 0u) == REDDO2D_READ) && (s_regions[0].width == 6u) &&
+    cli_check((art_baked(s_art, s_group, EMBED_NULL, 0u) == REDDO2D_READ) && (s_regions[0].width == 6u) &&
                   (s_regions[0].height == 4u),
               "a group of the art with companions bakes");
     cli_check(companion_is(REDDO2D_COMPANION_NORMALS, CHECK_RIGHT) && companion_is(REDDO2D_COMPANION_MASK, 0xff406020u),
               "the box of a companion group goes over the box of its image, with an alpha of 255");
-    cli_check((art_baked(s_art, s_mesh, NULL, 0u) == REDDO2D_READ) && (s_regions[0].width == 8u) &&
+    cli_check((art_baked(s_art, s_mesh, EMBED_NULL, 0u) == REDDO2D_READ) && (s_regions[0].width == 8u) &&
                   companion_is(REDDO2D_COMPANION_NORMALS, CHECK_RIGHT) &&
                   companion_is(REDDO2D_COMPANION_MASK, 0xff406020u),
               "a mesh takes the companion groups of its group");
-    cli_check((art_baked(s_art_shared, s_mesh_shared, NULL, 0u) == REDDO2D_READ) && (s_regions[0].width == 12u) &&
+    cli_check((art_baked(s_art_shared, s_mesh_shared, EMBED_NULL, 0u) == REDDO2D_READ) && (s_regions[0].width == 12u) &&
                   near(ALPHA_OF(pixel_of(s_page, 0u, 1u, 1u)), 0x80u) && (normal_of(1u, 1u) != CHECK_RIGHT) &&
                   near(RED_OF(normal_of(8u, 8u)), 0xfeu) && near(GREEN_OF(normal_of(8u, 8u)), 0x80u) &&
                   (ALPHA_OF(normal_of(8u, 8u)) == 0xffu) && (normal_of(1u, 8u) == CHECK_FLAT),
@@ -490,25 +490,26 @@ static void none_checked(void)
     static Color s_first[CHECK_PAGE_PIXELS];
     unsigned int refused = 0u;
     cli_check(baked(s_face) == REDDO2D_READ, "the image with companions bakes again");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_first, .src = s_page, .bytes = sizeof(s_first));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_first, .src = s_page, .bytes = EMBED_SIZEOF(s_first));
     const Reddo2dAtlasRegion region = s_regions[0];
-    const Reddo2dBakeCfg given = call_of(NULL, s_parts, CHECK_PARTS, companion_kept, &refused);
-    const Reddo2dBakeCfg alone = call_of(NULL, s_parts, 1u, companion_kept, &refused);
-    const Reddo2dBakeCfg none = call_of(NULL, s_parts, CHECK_PARTS, NULL, &refused);
+    const Reddo2dBakeCfg given = call_of(EMBED_NULL, s_parts, CHECK_PARTS, companion_kept, &refused);
+    const Reddo2dBakeCfg alone = call_of(EMBED_NULL, s_parts, 1u, companion_kept, &refused);
+    const Reddo2dBakeCfg none = call_of(EMBED_NULL, s_parts, CHECK_PARTS, EMBED_NULL, &refused);
     cli_check((reddo2d_bake.bytes(&none) == reddo2d_bake.bytes(&alone)) &&
                   (reddo2d_bake.bytes(&given) > reddo2d_bake.bytes(&none)),
               "an art with no companion takes the bytes of a bake that asks for none");
     cli_check(
         (reddo2d_bake.baked(&none) == REDDO2D_READ) && (s_companions[REDDO2D_COMPANION_NORMALS] == 0u) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_first, .other = s_page, .bytes = sizeof(s_first)) == 0) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &region, .other = &s_regions[0], .bytes = sizeof(region)) == 0),
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_first, .other = s_page, .bytes = EMBED_SIZEOF(s_first)) == 0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &region, .other = &s_regions[0], .bytes = EMBED_SIZEOF(region)) ==
+             0),
         "a bake that asks for no companion gives the same page and the same region");
-    const Reddo2dBakeCfg again = call_of(NULL, s_parts, 1u, companion_kept, &refused);
+    const Reddo2dBakeCfg again = call_of(EMBED_NULL, s_parts, 1u, companion_kept, &refused);
     cli_check((reddo2d_bake.baked(&again) == REDDO2D_READ) && (s_companions[REDDO2D_COMPANION_NORMALS] == 0u) &&
                   (s_companions[REDDO2D_COMPANION_MASK] == 0u),
               "an art with no companion gives no page of one");
     const Reddo2dPngPart normals[2] = {s_parts[0], s_parts[2]};
-    const Reddo2dBakeCfg one = call_of(NULL, normals, 2u, companion_kept, &refused);
+    const Reddo2dBakeCfg one = call_of(EMBED_NULL, normals, 2u, companion_kept, &refused);
     cli_check((reddo2d_bake.baked(&one) == REDDO2D_READ) && (s_companions[REDDO2D_COMPANION_NORMALS] == 1u) &&
                   (s_companions[REDDO2D_COMPANION_MASK] == 0u) && (normal_of(1u, 1u) == CHECK_RIGHT),
               "an art with a normal map and no mask gives the page of the normals alone");

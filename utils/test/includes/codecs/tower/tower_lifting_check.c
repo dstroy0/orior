@@ -70,7 +70,7 @@ int program_main(int count, char **words)
 
     // Tower.lean's row: the high at 1 is 7 less the floor of 7 / 2, and the low at 0 is 3 plus the floor of 10 / 4
     static const int row[5] = {3, 7, 4, 9, 5};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_line, .src = row, .bytes = sizeof(row));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_line, .src = row, .bytes = EMBED_SIZEOF(row));
     const int round = check_round(5ULL);
     check_line("forward", "the line 3, 7, 4, 9, 5 lifts to the lows 5, 6, 8 and the highs 4, 5",
                (s_lifted[0] == 5) && (s_lifted[1] == 6) && (s_lifted[2] == 8) && (s_lifted[3] == 4) &&

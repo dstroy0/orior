@@ -223,9 +223,9 @@ static const double s_type_colors[] = {0xffffffffu, 0x60f000ffu, 0xffffffffu, 0x
                                        0xffffffffu, 0xffffffffu, 0xff7f00ffu, 0xffffffffu};
 
 // the keys of the table `table_` and their count, as two arguments
-#define CHECK_KEYS(table_) (table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))
+#define CHECK_KEYS(table_) (table_), (unsigned int)(EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0]))
 // the words of the table `table_` and their count
-#define CHECK_WORDS(table_) {(table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))}
+#define CHECK_WORDS(table_) {(table_), (unsigned int)(EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0]))}
 
 // whether the terminated texts are the same
 static int same(const char *one, const char *other)
@@ -295,14 +295,14 @@ static void records_checked(void)
     static const char s_text[] = "skeleton a\nbone b\nslot b.s\nik i bones b target b\n"
                                  "transform t bones b target b\npath p bones b target b.s\nphysics h bone b\nevent e\n";
     static double s_cell[8192];
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     Reddo2dSkeletonCounts counts;
     Reddo2dSkeleton skeleton;
     unsigned int line = 0u;
     const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text,
                                             .length = length, .counts_out = &counts);
-    const int fits = (counted == REDDO2D_READ) &&
-                     (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= sizeof(s_cell));
+    const int fits = (counted == REDDO2D_READ) && (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg,
+                                                              .counts = &counts) <= EMBED_SIZEOF(s_cell));
     cli_check(fits, "the cell of the check holds its skeleton");
     if (!fits)
     {
@@ -351,9 +351,9 @@ static void timelines_checked(void)
     {
         const char *const verb = EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = timeline);
         int found = 0;
-        for (unsigned int kind = 0u; kind < (sizeof(s_kinds) / sizeof(s_kinds[0])); kind += 1u)
+        for (unsigned int kind = 0u; kind < (EMBED_SIZEOF(s_kinds) / EMBED_SIZEOF(s_kinds[0])); kind += 1u)
         {
-            const unsigned int record = record_of("timelines", s_kinds[kind], NULL);
+            const unsigned int record = record_of("timelines", s_kinds[kind], EMBED_NULL);
             unsigned int rows = 0u;
             found = found || ((record != REDDO2D_NONE) &&
                               (EMBED_CALL(reddo2d_rules.timeline, Reddo2dRulesCfg, .rules_read = &s_rules,
@@ -369,7 +369,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int line = 0u;
     const unsigned int answer =
         EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "skeleton", .rules = &s_rules, .owner = g_view_owner,

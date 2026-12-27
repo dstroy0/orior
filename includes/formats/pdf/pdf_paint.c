@@ -32,10 +32,10 @@ static int tiles_counted(const PdfClip *clip, const float *back, const float *bo
     long long tiles = 1LL;
     for (unsigned int axis = 0u; axis < 2u; axis += 1u)
     {
-        const float least = arith_min_f32(arith_min_f32(point[0][axis], point[1][axis]),
-                                          arith_min_f32(point[2][axis], point[3][axis]));
-        const float most = arith_max_f32(arith_max_f32(point[0][axis], point[1][axis]),
-                                         arith_max_f32(point[2][axis], point[3][axis]));
+        const float least =
+            arith_min_f32(arith_min_f32(point[0][axis], point[1][axis]), arith_min_f32(point[2][axis], point[3][axis]));
+        const float most =
+            arith_max_f32(arith_max_f32(point[0][axis], point[1][axis]), arith_max_f32(point[2][axis], point[3][axis]));
         const float from = arith_floor_f32((least - box[axis + 2u]) / step[axis]);
         const float to = arith_ceil_f32((most - box[axis]) / step[axis]);
         if (!(arith_abs_f32(from) < 1.0e9f) || !(arith_abs_f32(to) < 1.0e9f))
@@ -57,7 +57,7 @@ static void tiles_run(PageRun *run, const PageInk *ink, const PdfClip *clip)
     PdfDocument *const document = run->document;
     const unsigned int cells = document->cells;
     const PdfValue pattern = ink->pattern;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     float matrix[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
     float box[4] = {0.0f};
@@ -109,8 +109,8 @@ static void tiles_run(PageRun *run, const PageInk *ink, const PdfClip *clip)
     pdf_let(document, cells);
 }
 
-// The path painted with `ink`: its inside by the rule of `even`, or its stroke with `pen` where that is not NULL. A
-// pattern of tiles paints through a clip to the path
+// The path painted with `ink`: its inside by the rule of `even`, or its stroke with `pen` where that is not EMBED_NULL.
+// A pattern of tiles paints through a clip to the path
 static void shape_inked(PageRun *run, const PdfPath *path, int even, const PdfPen *pen, const PageInk *ink)
 {
     PdfDocument *const document = run->document;
@@ -118,12 +118,12 @@ static void shape_inked(PageRun *run, const PdfPath *path, int even, const PdfPe
     PdfPaint paint = {.color = ink->color, .alpha = ink->alpha, .blend = state->blend};
     PdfShading shading;
     const unsigned int cells = document->cells;
-    if (ink->pattern.bytes != NULL)
+    if (ink->pattern.bytes != EMBED_NULL)
     {
         if (pdf_whole(pdf_key(document, ink->pattern, "PatternType"), 0LL) == 1LL)
         {
             PdfClip clip = state->clip;
-            if (pen != NULL)
+            if (pen != EMBED_NULL)
             {
                 pdf_path_stroke_clipped(&run->canvas, path, pen, &clip);
             }
@@ -137,7 +137,8 @@ static void shape_inked(PageRun *run, const PdfPath *path, int even, const PdfPe
         float matrix[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
         (void)pdf_numbers(document, pdf_key(document, ink->pattern, "Matrix"), matrix, 6u);
         pdf_matrix_joined(matrix, run->base, matrix);
-        if (!pdf_shading_read(document, (PdfValue){0}, pdf_key(document, ink->pattern, "Shading"), matrix, &state->clip, &shading))
+        if (!pdf_shading_read(document, (PdfValue){0}, pdf_key(document, ink->pattern, "Shading"), matrix, &state->clip,
+                              &shading))
         {
             pdf_let(document, cells);
             return;
@@ -145,7 +146,7 @@ static void shape_inked(PageRun *run, const PdfPath *path, int even, const PdfPe
         paint.at = pdf_shading_color;
         paint.source = &shading;
     }
-    if (pen != NULL)
+    if (pen != EMBED_NULL)
     {
         pdf_path_stroked(&run->canvas, path, pen, &state->clip, &paint);
     }
@@ -183,13 +184,13 @@ void pdf_shading_painted(PageRun *run, PdfValue resources, PdfValue dictionary)
 // the path filled with the color of the state
 void pdf_shape_filled(PageRun *run, const PdfPath *path, int even)
 {
-    shape_inked(run, path, even, NULL, &page_state(run)->fill);
+    shape_inked(run, path, even, EMBED_NULL, &page_state(run)->fill);
 }
 
 void pdf_shape_stroked(PageRun *run, const PdfPath *path)
 {
     const PageState *const state = page_state(run);
     PdfPen pen = state->pen;
-    memor.cpy(&(MemoriaCfg){.dst = pen.matrix, .src = state->matrix, .bytes = sizeof(pen.matrix)});
+    memor.cpy(&(MemoriaCfg){.dst = pen.matrix, .src = state->matrix, .bytes = EMBED_SIZEOF(pen.matrix)});
     shape_inked(run, path, 0, &pen, &state->stroke);
 }

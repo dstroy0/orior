@@ -64,12 +64,12 @@ static int contact_stands(const PhysicsRigid *rigid, const PhysicsRigidContact *
 
 const PhysicsEffector *rigid_effector(const PhysicsRigid *rigid, const PhysicsSurface *surface, unsigned int kind)
 {
-    if ((rigid->effectors == NULL) || (surface->effector == PHYSICS_NO_EFFECTOR))
+    if ((rigid->effectors == EMBED_NULL) || (surface->effector == PHYSICS_NO_EFFECTOR))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const PhysicsEffector *const effector = &rigid->effectors[surface->effector];
-    return (effector->kind == kind) ? effector : NULL;
+    return (effector->kind == kind) ? effector : EMBED_NULL;
 }
 
 embed_i64 rigid_varied(const PhysicsRigid *rigid, unsigned int effector, embed_u32 serial, embed_i64 variation)
@@ -311,7 +311,7 @@ static void effector_fluid(PhysicsRigid *rigid, const EffectorTouch *touch, unsi
 void physics_effector_forced(const PhysicsEffectorCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
-    const embed_word bytes = rigid->count * sizeof(embed_i64);
+    const embed_word bytes = rigid->count * EMBED_SIZEOF(embed_i64);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_parts.linear, .src = rigid->linear_kept, .bytes = bytes);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_parts.angular, .src = rigid->angular_kept, .bytes = bytes);
     unsigned int first = 0u;
@@ -356,7 +356,7 @@ void physics_effector_forced(const PhysicsEffectorCfg *args)
 
 void rigid_effectors_ended(PhysicsRigid *rigid)
 {
-    const embed_word bytes = rigid->count * sizeof(embed_i64);
+    const embed_word bytes = rigid->count * EMBED_SIZEOF(embed_i64);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rigid->linear_kept, .src = s_parts.linear, .bytes = bytes);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rigid->angular_kept, .src = s_parts.angular, .bytes = bytes);
 }
@@ -403,14 +403,14 @@ unsigned int rigid_contact_passes(PhysicsRigid *rigid, const PhysicsRigidContact
 {
     const PhysicsEffector *const platform = rigid_effector(rigid, surface, PHYSICS_EFFECTOR_PLATFORM);
     const PhysicsEffector *const other = rigid_effector(rigid, other_surface, PHYSICS_EFFECTOR_PLATFORM);
-    const unsigned int passes = (platform != NULL)
+    const unsigned int passes = (platform != EMBED_NULL)
                                     ? (1u - EMBED_CALL(physics_effector_solid, PhysicsEffectorCfg, .rigid = rigid,
                                                        .effector = platform, .contact = contact, .row = contact->one))
                                     : 0u;
     const unsigned int other_passes =
-        (other != NULL) ? (1u - EMBED_CALL(physics_effector_solid, PhysicsEffectorCfg, .rigid = rigid,
-                                           .effector = other, .contact = contact, .row = contact->other))
-                        : 0u;
+        (other != EMBED_NULL) ? (1u - EMBED_CALL(physics_effector_solid, PhysicsEffectorCfg, .rigid = rigid,
+                                                 .effector = other, .contact = contact, .row = contact->other))
+                              : 0u;
     return passes | other_passes;
 }
 
@@ -419,9 +419,9 @@ void rigid_contact_sides(const PhysicsRigid *rigid, PhysicsRigidContact *contact
 {
     const PhysicsEffector *const belt = rigid_effector(rigid, surface, PHYSICS_EFFECTOR_SURFACE);
     const PhysicsEffector *const platform = rigid_effector(rigid, surface, PHYSICS_EFFECTOR_PLATFORM);
-    int friction = (belt == NULL) || (belt->friction != 0u);
-    int bounce = (belt == NULL) || (belt->bounce != 0u);
-    if ((platform != NULL) && (platform->side_cosine < EFFECTOR_FINE))
+    int friction = (belt == EMBED_NULL) || (belt->friction != 0u);
+    int bounce = (belt == EMBED_NULL) || (belt->bounce != 0u);
+    if ((platform != EMBED_NULL) && (platform->side_cosine < EFFECTOR_FINE))
     {
         embed_i64 up[2];
         platform_up(rigid, platform, row, up);
@@ -444,7 +444,7 @@ static unsigned int platform_grouped(const PhysicsRigid *rigid, const PhysicsRig
     {
         const PhysicsSurface *const surface = &rigid->surfaces[rigid_contact_piece(rigid, contact, side)->surface];
         const PhysicsEffector *const platform = rigid_effector(rigid, surface, PHYSICS_EFFECTOR_PLATFORM);
-        grouped |= (platform != NULL) ? platform->one_way_grouping : 0u;
+        grouped |= (platform != EMBED_NULL) ? platform->one_way_grouping : 0u;
     }
     return ((contact->state & PHYSICS_CONTACT_PASSES) != 0u) ? grouped : 0u;
 }

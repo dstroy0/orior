@@ -21,7 +21,7 @@ EMBED_INLINE void validate_fill(const ValidateRunCtx *args)
     Words *words = args->words;
     const char *text = args->text;
     char filled[PATH_TEXT];
-    VerbaLinea line = {filled, sizeof(filled), 0ULL};
+    VerbaLinea line = {filled, EMBED_SIZEOF(filled), 0ULL};
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = text, .name = "{file}",
                .value = args->file);
     mmgr_line_finish(&line);
@@ -45,9 +45,9 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
     cell->named.count = 0u;
     cell->named.used = 0u;
     cell->named.full = 0;
-    const int inside =
-        (args->project != NULL) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                               .json_read = json, .array = tool->in_project, .index = 0u) != JSON_NONE);
+    const int inside = (args->project != EMBED_NULL) &&
+                       (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                   .array = tool->in_project, .index = 0u) != JSON_NONE);
     const unsigned int list_entries = inside ? tool->in_project : tool->args;
     if (!inside)
     {
@@ -62,7 +62,7 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
                    .text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                          .json_read = json, .array = list_entries, .index = index),
-                                      .length_pointer = NULL),
+                                      .length_pointer = EMBED_NULL),
                    .file = args->file);
     }
     if (inside)
@@ -116,11 +116,11 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
     for (unsigned int key = 0u; key < grown; key += 1u)
     {
         char value[24];
-        VerbaLinea value_line = {value, sizeof(value), 0ULL};
+        VerbaLinea value_line = {value, EMBED_SIZEOF(value), 0ULL};
         mmgr_line_decimal(&value_line, args->work->grown[keys[key]], 1u);
         mmgr_line_finish(&value_line);
         char setting[PATH_MAX_LEN];
-        VerbaLinea line = {setting, sizeof(setting), 0ULL};
+        VerbaLinea line = {setting, EMBED_SIZEOF(setting), 0ULL};
         EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = tool->barriers[keys[key]].lift,
                    .name = "{value}", .value = value);
         mmgr_line_finish(&line);
@@ -137,13 +137,13 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
 
 int cli_validate_command_for(const CliValidateProgramCtx *args)
 {
-    CliValidateCommandForCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_plugins_owner);
-    if (cell == NULL)
+    CliValidateCommandForCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_plugins_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_validate_command_for_with(args, cell);
     g_platform_guard->buf_release(cell, g_plugins_owner);
     return done;
@@ -157,12 +157,12 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
     RunResult *const run_result = run_result_alloc();
     const unsigned long long began = clock_milliseconds();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    const int started =
-        EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = args->words_read->word_text,
-                   .folder = (args->dir_read[0] != '\0') ? args->dir_read : NULL, .settings = settings, .count = 1u,
-                   .input = NULL, .length = 0ULL, .milliseconds_u64 = args->work->tool.patience * 1000ULL,
-                   .run_result = run_result, .err_msg = &unstarted);
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
+    const int started = EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = args->words_read->word_text,
+                                   .folder = (args->dir_read[0] != '\0') ? args->dir_read : EMBED_NULL,
+                                   .settings = settings, .count = 1u, .input = EMBED_NULL, .length = 0ULL,
+                                   .milliseconds_u64 = args->work->tool.patience * 1000ULL, .run_result = run_result,
+                                   .err_msg = &unstarted);
     *seconds = (double)(clock_milliseconds() - began) / 1000.0;
     if (!started)
     {
@@ -184,7 +184,7 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
     g_platform_guard->buf_release(args->work->output, g_plugins_owner);
     args->work->output_size = 0ULL;
     args->work->output = g_platform_guard->temporary_buf_alloc(out + err + 2ULL, g_plugins_owner);
-    if (args->work->output == NULL)
+    if (args->work->output == EMBED_NULL)
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         mmgr_line_put(args->err_msg, command_line_message("validate-run.cannot-store-output-check"));
@@ -193,8 +193,9 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = args->work->output, .src = run_result->out, .bytes = out});
     unsigned long long used = out;
     unsigned long long blank = 0ULL;
-    while ((blank < err) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = run_result->err[blank]}) != NULL))
+    while ((blank < err) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = run_result->err[blank]}) !=
+            EMBED_NULL))
     {
         blank += 1ULL;
     }

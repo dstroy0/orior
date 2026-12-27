@@ -44,8 +44,9 @@ EMBED_INLINE int usages_same(const SymbolsUsagesCtx *args);
 CliUsageNoted symbols_usages_note_at(const SymbolsUsagesCtx *args)
 {
     CliUsageNoted one;
-    memor.cpy(&(MemoriaCfg){
-        .dst = &one, .src = args->usages->notes.cell + ((embed_word)args->at * sizeof(one)), .bytes = sizeof(one)});
+    memor.cpy(&(MemoriaCfg){.dst = &one,
+                            .src = args->usages->notes.cell + ((embed_word)args->at * EMBED_SIZEOF(one)),
+                            .bytes = EMBED_SIZEOF(one)});
     return one;
 }
 
@@ -53,7 +54,8 @@ CliUsageNoted symbols_usages_note_at(const SymbolsUsagesCtx *args)
 EMBED_INLINE CliUsageRegion *usages_region_at(const SymbolsUsagesCtx *args)
 {
     // the call wrote the regions one after another into a cell taken for them, on its own boundary
-    return (CliUsageRegion *)(void *)(args->usages->regions.cell + ((embed_word)args->at * sizeof(CliUsageRegion)));
+    return (CliUsageRegion *)(void *)(args->usages->regions.cell +
+                                      ((embed_word)args->at * EMBED_SIZEOF(CliUsageRegion)));
 }
 
 // the top-level regions of `read`. Each goes from a bracket that its grammar names a region's opening, at no depth, to
@@ -96,7 +98,7 @@ EMBED_INLINE void usages_regions_read(const SymbolsUsagesCtx *args)
                 head += 1u;
             }
             const CliUsageRegion region = {statement, open, leaf + 1u, function, -1};
-            mmgr_line_put_n(&args->usages_out->regions.line, (const char *)&region, sizeof(region));
+            mmgr_line_put_n(&args->usages_out->regions.line, (const char *)&region, EMBED_SIZEOF(region));
             args->usages_out->region_count += 1u;
             statement = leaf + 1u;
             continue;
@@ -201,25 +203,25 @@ void symbols_usages_note(const CliEffectNotedCfg *args)
                               : JSON_NONE,
         platform_text_size(&usages->texts),
         end - start,
-        (args->path != NULL) ? (unsigned int)platform_text_size(&usages->paths) : JSON_NONE,
+        (args->path != EMBED_NULL) ? (unsigned int)platform_text_size(&usages->paths) : JSON_NONE,
         args->line,
         local};
     mmgr_line_put_n(&usages->texts.line, read->text + start, (embed_word)(end - start));
-    if (args->path != NULL)
+    if (args->path != EMBED_NULL)
     {
         mmgr_line_put(&usages->paths.line, args->path);
         mmgr_line_ch(&usages->paths.line, '\0');
     }
-    mmgr_line_put_n(&usages->notes.line, (const char *)&one, sizeof(one));
+    mmgr_line_put_n(&usages->notes.line, (const char *)&one, EMBED_SIZEOF(one));
     usages->noted += 1u;
     usages->refused |=
         !mmgr_line_ok(&usages->notes.line) || !mmgr_line_ok(&usages->texts.line) || !mmgr_line_ok(&usages->paths.line);
 }
 
-// whether the note `one` has the definition `defined`, a path, NULL for none, at `line`
+// whether the note `one` has the definition `defined`, a path, EMBED_NULL for none, at `line`
 EMBED_INLINE int usages_same(const SymbolsUsagesCtx *args)
 {
-    if ((args->one->defined == JSON_NONE) || (args->defined == NULL))
+    if ((args->one->defined == JSON_NONE) || (args->defined == EMBED_NULL))
     {
         return 0;
     }
@@ -329,7 +331,7 @@ unsigned long long symbols_usages_name_at(const SymbolsUsagesCtx *args)
     if (leaved)
     {
         g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-        read.leaf = NULL;
+        read.leaf = EMBED_NULL;
         read.count = 0u;
         read.capacity = 0u;
     }

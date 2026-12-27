@@ -38,7 +38,7 @@ static void devices_bit_on(unsigned char *bits, unsigned int code)
 // one event of evdev at `bytes`, as Linux writes it: the time, then the type, the code and the value
 static void devices_event_put(unsigned char *bytes, unsigned short type, unsigned short code, int value)
 {
-    const unsigned int time_bytes = (unsigned int)(2u * sizeof(void *));
+    const unsigned int time_bytes = (unsigned int)(2u * EMBED_SIZEOF(void *));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .val = 0, .bytes = time_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + time_bytes, .src = &type, .bytes = 2u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + time_bytes + 2u, .src = &code, .bytes = 2u);
@@ -59,17 +59,16 @@ static void devices_pads_checked(void)
               "the pads of Windows begin");
     cli_check(s_pads.built_in_count == 5u, "the system's own lines of Windows read, one for each device");
     s_inputs_count = 0u;
-    const unsigned int pad =
-        EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads, .handle = 77u, .vendor = 0x054cu,
-                   .product = 0x05c4u, .version = 0x0100u, .name = "Wireless Controller");
+    const unsigned int pad = EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads, .handle = 77u, .vendor = 0x054cu,
+                                        .product = 0x05c4u, .version = 0x0100u, .name = "Wireless Controller");
     cli_check((pad == 0u) && (s_inputs_count == 1u) && (s_inputs[0].type == INPUT_PAD_JOINED) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_inputs[0].name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "Wireless Controller"),
               "a pad joins in the first place, with its name");
     cli_check(s_pads.slots[0].mapping.buttons[GAMEPAD_SOUTH].index == 1u,
               "a DualShock 4 takes the system's line for it, of version 0");
-    const unsigned int other = EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads, .handle = 78u,
-                                          .vendor = 0x1234u, .product = 0x0001u);
+    const unsigned int other =
+        EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads, .handle = 78u, .vendor = 0x1234u, .product = 0x0001u);
     cli_check((other == 1u) && (s_pads.slots[1].mapping.buttons[GAMEPAD_HOME].index == 10u),
               "a device that no line names takes the fallback");
     cli_check(EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads, .handle = 78u) == 1u,
@@ -105,14 +104,12 @@ static void devices_pads_checked(void)
               "the buttons go first, then the axes by usage, as SDL orders them");
     cli_check((elements[20].kind == GAMEPAD_HAT) && (elements[21].kind == GAMEPAD_NONE),
               "the hat goes after the axes, and a control of the vendor has no kind");
-    const GamepadElement *const cross =
-        EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = elements, .count = count,
-                   .page = GAMEPAD_PAGE_BUTTON, .usage = 2u);
-    const GamepadElement *const rx =
-        EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = elements, .count = count,
-                   .page = GAMEPAD_PAGE_DESKTOP, .usage = 0x33u);
+    const GamepadElement *const cross = EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = elements,
+                                                   .count = count, .page = GAMEPAD_PAGE_BUTTON, .usage = 2u);
+    const GamepadElement *const rx = EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = elements,
+                                                .count = count, .page = GAMEPAD_PAGE_DESKTOP, .usage = 0x33u);
     const GamepadElement *const hat = &elements[20];
-    cli_check((cross != NULL) && (cross->index == 1u) && (rx != NULL) && (rx->index == 3u),
+    cli_check((cross != EMBED_NULL) && (cross->index == 1u) && (rx != EMBED_NULL) && (rx->index == 3u),
               "a find gives the control of a page and a usage");
 
     GamepadRaw *const raw = &s_pads.slots[0].raw;
@@ -178,7 +175,7 @@ static void devices_evdev_checked(void)
               "a device of evdev with BTN_SOUTH is a pad");
     GamepadMapping line;
     (void)EMBED_CALL(gamepad.mapping_read, GamepadCfg, .text = s_xbox,
-                     .length = (unsigned int)(sizeof(s_xbox) - 1u), .platform = "Linux", .mapping_out = &line);
+                     .length = (unsigned int)(EMBED_SIZEOF(s_xbox) - 1u), .platform = "Linux", .mapping_out = &line);
     unsigned int same = 1u;
     for (unsigned int button = 0u; button < GAMEPAD_BUTTONS; button += 1u)
     {
@@ -206,10 +203,8 @@ static void devices_evdev_checked(void)
               "the events put a button, a trigger, a stick and both sides of a hat");
     GamepadState state;
     EMBED_CALL(gamepad.mapped, GamepadCfg, .mapping = &made, .raw = &raw, .state_out = &state);
-    cli_check((state.buttons[GAMEPAD_EAST] == GAMEPAD_FULL) &&
-                  (state.buttons[GAMEPAD_LEFT_TRIGGER] == GAMEPAD_FULL) &&
-                  (state.buttons[GAMEPAD_RIGHT] == GAMEPAD_FULL) &&
-                  (state.buttons[GAMEPAD_UP] == GAMEPAD_FULL) &&
+    cli_check((state.buttons[GAMEPAD_EAST] == GAMEPAD_FULL) && (state.buttons[GAMEPAD_LEFT_TRIGGER] == GAMEPAD_FULL) &&
+                  (state.buttons[GAMEPAD_RIGHT] == GAMEPAD_FULL) && (state.buttons[GAMEPAD_UP] == GAMEPAD_FULL) &&
                   (state.axes[GAMEPAD_LEFT_X] == -GAMEPAD_FULL),
               "the raw state of the pad goes to the standard pad");
     devices_event_put(events, 0x00u, 0x03u, 0);

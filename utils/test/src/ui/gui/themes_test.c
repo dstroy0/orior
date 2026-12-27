@@ -42,7 +42,7 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(cli_themes_owner.init, CliThemesOwnerCfg, .themes = &s_again, .owner = g_view_owner),
               "the themes take their cells");
     EMBED_CALL(cli_themes_text_table.read, CliThemesTextCfg, .themes = &s_themes, .text = s_list,
-               .size = sizeof(s_list) - 1ULL, .owner = g_view_owner);
+               .size = EMBED_SIZEOF(s_list) - 1ULL, .owner = g_view_owner);
     cli_check(s_themes.count == 2u, "the two dark themes are read and the light one is left out");
     cli_check((theme_at(&s_themes, 0u)->colors == 2u) &&
                   (theme_at(&s_themes, 0u)->color[0].color == FORMATS_RGB(0x11u, 0x22u, 0x33u)) &&
@@ -59,7 +59,7 @@ int program_main(int word_count, char **words)
               "a name no theme has finds the count");
 
     char text[4096];
-    VerbaLinea out = {text, sizeof(text), 0ULL};
+    VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(cli_themes_out.text, CliThemesOutCfg, .themes_read = &s_themes, .out = &out);
     const unsigned long long written = mmgr_line_finish(&out);
     EMBED_CALL(cli_themes_text_table.read, CliThemesTextCfg, .themes = &s_again, .text = text, .size = written,
@@ -72,15 +72,15 @@ int program_main(int word_count, char **words)
 
     char name[CLI_THEME_NAME];
     EMBED_CALL(cli_themes_name.free_name, CliThemesNameCfg, .themes_read = &s_themes, .name = "Dusk", .name_out = name);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dusk", .cap = sizeof(name)}),
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dusk", .cap = EMBED_SIZEOF(name)}),
               "a name no theme has is free as it is");
     EMBED_CALL(cli_themes_name.free_name, CliThemesNameCfg, .themes_read = &s_themes, .name = "Night",
                .name_out = name);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Night 2", .cap = sizeof(name)}),
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Night 2", .cap = EMBED_SIZEOF(name)}),
               "a taken name takes a number");
     EMBED_CALL(cli_themes_name.free_name, CliThemesNameCfg, .themes_read = &s_themes, .name = CLI_THEME_BASE_NAME,
                .name_out = name);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dark 2", .cap = sizeof(name)}),
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dark 2", .cap = EMBED_SIZEOF(name)}),
               "the scheme's own name is taken too");
     const unsigned int added =
         EMBED_CALL(cli_themes_at_name.add, CliThemesAtNameCfg, .themes = &s_themes, .from = 0u, .name = name);
@@ -90,7 +90,7 @@ int program_main(int word_count, char **words)
               "a theme added from another takes its colors and icons under the new name");
     EMBED_CALL(cli_themes_name.free_name, CliThemesNameCfg, .themes_read = &s_themes, .name = "Dark 2",
                .name_out = name);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dark 3", .cap = sizeof(name)}),
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dark 3", .cap = EMBED_SIZEOF(name)}),
               "a numbered name taken counts on from its stem");
     EMBED_CALL(cli_themes_at_name.rename, CliThemesAtNameCfg, .themes = &s_themes, .at = 2u, .name = "Dusk");
     cli_check(EMBED_CALL(cli_themes_name.find, CliThemesNameCfg, .themes_read = &s_themes, .name = "Dusk") == 2u,
@@ -129,15 +129,15 @@ int program_main(int word_count, char **words)
         "an icon of a pattern set again takes its place");
     const CliThemeIcon *icon = EMBED_CALL(cli_theme_name.icon_match, CliThemeNameCfg,
                                           .theme_read = theme_at(&s_themes, 2u), .name = "window.H", .length = 8ULL);
-    cli_check((icon != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = icon->mark, .other = "H", .cap = 8ULL}),
+    cli_check((icon != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = icon->mark, .other = "H", .cap = 8ULL}),
               "a pattern covers a name without case");
     icon = EMBED_CALL(cli_theme_name.icon_match, CliThemeNameCfg, .theme_read = theme_at(&s_themes, 2u),
                       .name = "makefile", .length = 8ULL);
-    cli_check((icon != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = icon->mark, .other = "mk", .cap = 8ULL}),
+    cli_check((icon != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = icon->mark, .other = "mk", .cap = 8ULL}),
               "a star at the end covers the rest of the name");
     icon = EMBED_CALL(cli_theme_name.icon_match, CliThemeNameCfg, .theme_read = theme_at(&s_themes, 2u), .name = "a.cc",
                       .length = 4ULL);
-    cli_check(icon == NULL, "a name no pattern covers has no icon");
+    cli_check(icon == EMBED_NULL, "a name no pattern covers has no icon");
     EMBED_CALL(cli_themes_at_icon.icon_remove, CliThemesAtIconCfg, .themes = &s_themes, .at = 2u, .pattern = "*.c");
     cli_check((theme_at(&s_themes, 2u)->icons == 2u) &&
                   cellul.eq(&(CatenaFinitaCfg){
@@ -150,28 +150,28 @@ int program_main(int word_count, char **words)
                   (theme_at(&s_themes, 2u)->image_share == 35u),
               "a theme's image is set with its share");
 
-    out = (VerbaLinea){text, sizeof(text), 0ULL};
+    out = (VerbaLinea){text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(cli_theme_out.text, CliThemeOutCfg, .theme_read = theme_at(&s_themes, 2u), .out = &out);
     const unsigned long long shared = mmgr_line_finish(&out);
     cli_check((shared != 0ULL) && (text[0] == '{') && (text[shared - 1ULL] == '\n') &&
                   cellul.has(&(CatenaFinitaCfg){
-                      .src = text, .other = "\n  \"name\": \"Dusk\",", .cap = sizeof(text), .other_cap = 19u}),
+                      .src = text, .other = "\n  \"name\": \"Dusk\",", .cap = EMBED_SIZEOF(text), .other_cap = 19u}),
               "a theme shared is pretty text, one member a line");
     CliTheme read;
     cli_check(EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = text, .size = shared, .theme_out = &read,
                          .owner = g_view_owner) &&
                   (read.colors == 2u) && (read.icons == 2u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = read.name, .other = "Dusk", .cap = sizeof(read.name)}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = read.name, .other = "Dusk", .cap = EMBED_SIZEOF(read.name)}),
               "the text shared reads back as the theme");
     cli_check(cellul.has(&(CatenaFinitaCfg){
-                  .src = text, .other = "\n  \"image_share\": 35\n", .cap = sizeof(text), .other_cap = 22u}) &&
+                  .src = text, .other = "\n  \"image_share\": 35\n", .cap = EMBED_SIZEOF(text), .other_cap = 22u}) &&
                   (read.image_share == 35u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = read.image, .other = "pictures/sky.png", .cap = CLI_THEME_IMAGE}),
               "the image and its share are shared, and read back");
     static const char s_glow[] =
         "{\"name\":\"Glow\",\"base\":\"dark\",\"colors\":{},\"image\":\"a.png\",\"image_share\":250}";
-    cli_check(EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = s_glow, .size = sizeof(s_glow) - 1ULL,
-                         .theme_out = &read, .owner = g_view_owner) &&
+    cli_check(EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = s_glow,
+                         .size = EMBED_SIZEOF(s_glow) - 1ULL, .theme_out = &read, .owner = g_view_owner) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = read.image, .other = "a.png", .cap = CLI_THEME_IMAGE}) &&
                   (read.image_share == CLI_THEME_IMAGE_SHARE),
               "a share past its max reads as the default");
@@ -181,12 +181,12 @@ int program_main(int word_count, char **words)
                   (theme_at(&s_themes, 2u)->image_share == CLI_THEME_IMAGE_SHARE_MAX),
               "an image taken off leaves none, and a share set past its max is the max");
     static const char s_light[] = "{\"name\":\"Noon\",\"base\":\"light\",\"colors\":{}}";
-    cli_check(!EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = s_light, .size = sizeof(s_light) - 1ULL,
-                          .theme_out = &read, .owner = g_view_owner),
+    cli_check(!EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = s_light,
+                          .size = EMBED_SIZEOF(s_light) - 1ULL, .theme_out = &read, .owner = g_view_owner),
               "a theme of another scheme does not read");
     static const char s_words[] = "some words";
-    cli_check(!EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = s_words, .size = sizeof(s_words) - 1ULL,
-                          .theme_out = &read, .owner = g_view_owner),
+    cli_check(!EMBED_CALL(cli_theme_text_table.read, CliThemeTextCfg, .text = s_words,
+                          .size = EMBED_SIZEOF(s_words) - 1ULL, .theme_out = &read, .owner = g_view_owner),
               "text that is no JSON does not read");
 
     EMBED_CALL(cli_themes_at.remove, CliThemesAtCfg, .themes = &s_themes, .at = 0u);

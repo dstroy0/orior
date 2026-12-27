@@ -114,7 +114,7 @@ static int comment_resolved(const CommentNamed *named, const CliViewCommandsCfg 
         return EMBED_CALL(cli_comments.resolve, CliCommentsCfg, .id = named->id, .done = done);
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return comment_started(
         EMBED_CALL(cli_forge_comments.resolve, CliForgeCommentsCfg, .id = named->id, .done = done, .err_msg = &err_msg),
         &err_msg);
@@ -128,7 +128,7 @@ static int comment_deleted(const CommentNamed *named, const CliViewCommandsCfg *
         return EMBED_CALL(cli_comments.remove, CliCommentsCfg, .id = named->id);
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return comment_started(
         EMBED_CALL(cli_forge_comments.remove, CliForgeCommentsCfg, .id = named->id, .err_msg = &err_msg), &err_msg);
 }
@@ -137,7 +137,7 @@ static int comment_deleted(const CommentNamed *named, const CliViewCommandsCfg *
 static int comment_missing(const char *id)
 {
     char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
                                            .out = &line,
                                            .names = (const char *const[]){"id"},
@@ -158,7 +158,7 @@ int cli_comment_commands_command(const CliViewCommandsCfg *args)
         {"comment-delete", comment_deleted},   {"comment-open", comment_opened},
         {"comment-resolve", comment_resolved},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (!comment_is(args->name, s_commands[at].name))
         {

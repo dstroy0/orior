@@ -70,8 +70,8 @@ EMBED_INLINE PoseMatrix pose_parent(const Reddo2dPose *pose, unsigned int bone)
 }
 
 // How the keys of an animation go onto a pose. A play puts them whole, with `alpha` 1. A slider mixes them by its
-// `alpha`, or adds their change with `adds` 1. `moved` is NULL for a play, whose keys go onto the local values of the
-// bones. For a slider, they go onto the applied values, and each such bone takes a 1 in `moved`
+// `alpha`, or adds their change with `adds` 1. `moved` is EMBED_NULL for a play, whose keys go onto the local values of
+// the bones. For a slider, they go onto the applied values, and each such bone takes a 1 in `moved`
 typedef struct
 {
     float alpha;
@@ -110,7 +110,7 @@ EMBED_INLINE void pose_bone_set(Reddo2dPose *pose, unsigned int bone, Reddo2dPos
 }
 // The property `property` of the bone `bone`, one of REDDO2D_PROPERTY_*, as Spine 4.3 reads one. It comes from the
 // applied values with `local` 1, and else from the world. `offsets` has a number for each property that goes onto it,
-// or is NULL. A turn in the world goes from 0 down to -360 degrees (pose_transform.c)
+// or is EMBED_NULL. A turn in the world goes from 0 down to -360 degrees (pose_transform.c)
 float pose_property(const Reddo2dPoseBone *bone, unsigned int property, int local, const float *offsets);
 // The transform constraint `constraint` of the skeleton of the pose applied. Each bone that it moves takes a 1 in
 // `moved` (pose_transform.c)

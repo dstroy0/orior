@@ -130,19 +130,19 @@ static StatementWord skeleton_argument(const Reddo2dChain *chain, unsigned int a
                                                               .cap = REDDO2D_CHAIN_BYTES)};
 }
 
-// A new key of the open animation at the open time, with its line. NULL where the table has no room
+// A new key of the open animation at the open time, with its line. EMBED_NULL where the table has no room
 static Reddo2dKey *skeleton_key_put(SkeletonRead *read)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
     if (skeleton->count.keys == skeleton->room.keys)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     Reddo2dKey *const key = &skeleton->keys[skeleton->count.keys];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = sizeof(*key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = EMBED_SIZEOF(*key));
     key->time = read->time;
     key->curve = read->curve;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->bezier, .src = read->bezier, .bytes = sizeof(key->bezier));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->bezier, .src = read->bezier, .bytes = EMBED_SIZEOF(key->bezier));
     key->line = read->line;
     Reddo2dAnimation *const animation = &skeleton->animations[read->animation];
     animation->first_key = (animation->keys == 0u) ? skeleton->count.keys : animation->first_key;
@@ -197,7 +197,7 @@ static unsigned int skeleton_time_read(SkeletonRead *read, const StatementWord *
     read->timed = 1;
     read->time = time;
     read->curve = curve;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->bezier, .src = bezier, .bytes = sizeof(bezier));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->bezier, .src = bezier, .bytes = EMBED_SIZEOF(bezier));
     return REDDO2D_READ;
 }
 
@@ -218,14 +218,14 @@ static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *
         return REDDO2D_NAME_UNKNOWN;
     }
     Reddo2dKey *const key = skeleton_key_put(read);
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return REDDO2D_TABLE_FULL;
     }
     key->target = place;
     key->timeline = REDDO2D_TIMELINE_EVENT;
     const Reddo2dEvent *const event = &skeleton->events[REDDO2D_SKELETON_INDEX(place)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->value, .src = event->value, .bytes = sizeof(event->value));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->value, .src = event->value, .bytes = EMBED_SIZEOF(event->value));
     const StatementRecord record = {.keys = skeleton_rules(SKELETON_RULES_KEYED)->keys,
                                     .keys_count = skeleton_rules(SKELETON_RULES_KEYED)->count,
                                     .value = key->value,
@@ -249,7 +249,7 @@ static unsigned int skeleton_folder_key(SkeletonRead *read, const StatementWord 
         return REDDO2D_TWICE;
     }
     Reddo2dKey *const key = skeleton_key_put(read);
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return REDDO2D_TABLE_FULL;
     }
@@ -279,7 +279,8 @@ static unsigned int skeleton_mixes_read(const Reddo2dSkeleton *skeleton, const R
                                         double *values)
 {
     const int every = REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_EVERY;
-    const Reddo2dConstraint *const constraint = every ? NULL : &skeleton->constraints[REDDO2D_SKELETON_INDEX(place)];
+    const Reddo2dConstraint *const constraint =
+        every ? EMBED_NULL : &skeleton->constraints[REDDO2D_SKELETON_INDEX(place)];
     const unsigned int kind = every ? REDDO2D_CONSTRAINT_PHYSICS : constraint->kind;
     const unsigned int first = s_mix_first[kind];
     const unsigned int count = s_mix_count[kind];
@@ -518,7 +519,7 @@ unsigned int skeleton_key_target(const Reddo2dSkeleton *skeleton, const Skeleton
 {
     const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line->verb, .cap = line->rest, .byte = '(');
     // the bracket lies inside the statement
-    const unsigned int length = (open != NULL) ? (unsigned int)(open - line->verb) : line->rest;
+    const unsigned int length = (open != EMBED_NULL) ? (unsigned int)(open - line->verb) : line->rest;
     Reddo2dChain chain;
     unsigned int place = REDDO2D_NONE;
     const int read =
@@ -541,7 +542,7 @@ static unsigned int skeleton_chain_key(SkeletonRead *read, const StatementWord *
     }
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = own.verb, .cap = own.rest, .byte = ')');
-    const char *const end = (close != NULL) ? (close + 1) : (own.verb + own.rest);
+    const char *const end = (close != EMBED_NULL) ? (close + 1) : (own.verb + own.rest);
     unsigned int tail = count;
     for (unsigned int at = count; at > 0u; at -= 1u)
     {
@@ -557,7 +558,7 @@ static unsigned int skeleton_chain_key(SkeletonRead *read, const StatementWord *
         return answer;
     }
     Reddo2dKey *const key = skeleton_key_put(read);
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         return REDDO2D_TABLE_FULL;
     }

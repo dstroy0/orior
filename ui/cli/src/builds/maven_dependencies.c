@@ -39,7 +39,7 @@ typedef struct
 // the cells' first sizes, and the page a cell's records move by as it grows
 #define CLI_MAVEN_SEEN_TEXTS_FIRST 4096ULL
 
-#define CLI_MAVEN_SEEN_PLACES_FIRST (16ULL * sizeof(CliMavenPlace))
+#define CLI_MAVEN_SEEN_PLACES_FIRST (16ULL * EMBED_SIZEOF(CliMavenPlace))
 
 #define CLI_MAVEN_SEEN_PAGE 4096ULL
 
@@ -73,7 +73,7 @@ EMBED_INLINE int dependencies_cell_grown(const MavenDependenciesCtx *args)
     const unsigned long long doubled = (store->bytes != 0ULL) ? (store->bytes * 2ULL) : args->first;
     const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_build_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -87,7 +87,7 @@ EMBED_INLINE int dependencies_cell_grown(const MavenDependenciesCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = page, .bytes = (embed_word)piece});
     }
-    if (store->cell != NULL)
+    if (store->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(store->cell, g_build_owner);
     }
@@ -102,7 +102,7 @@ EMBED_INLINE int dependencies_get(const MavenDependenciesCtx *args)
     const char *name = args->name;
     VerbaLinea *out = args->out;
     char raw_text[1u << 14u];
-    VerbaLinea raw = {raw_text, sizeof(raw_text), 0ULL};
+    VerbaLinea raw = {raw_text, EMBED_SIZEOF(raw_text), 0ULL};
     if (!EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = args->check->xml, .of = of,
                     .name = name, .out = &raw) ||
         !mmgr_line_ok(&raw))
@@ -122,10 +122,11 @@ EMBED_INLINE int dependencies_visit(const MavenDependenciesCtx *args)
     for (unsigned int at = 0u; at < seen->count; at += 1u)
     {
         CliMavenPlace place;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = seen->places.cell,
-                                                                     .offset = (embed_word)at * sizeof(CliMavenPlace),
-                                                                     .dst = &place,
-                                                                     .bytes = sizeof(place)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = seen->places.cell,
+                                .offset = (embed_word)at * EMBED_SIZEOF(CliMavenPlace),
+                                .dst = &place,
+                                .bytes = EMBED_SIZEOF(place)});
         if ((place.size == args->size) &&
             (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = seen->texts.cell,
                                                                        .offset = (embed_word)place.at,
@@ -136,7 +137,7 @@ EMBED_INLINE int dependencies_visit(const MavenDependenciesCtx *args)
         }
     }
     if (EMBED_CALL(dependencies_cell_grown, MavenDependenciesCtx, .store = &seen->places,
-                   .needed = ((unsigned long long)seen->count + 1ULL) * sizeof(CliMavenPlace),
+                   .needed = ((unsigned long long)seen->count + 1ULL) * EMBED_SIZEOF(CliMavenPlace),
                    .first = CLI_MAVEN_SEEN_PLACES_FIRST) &&
         EMBED_CALL(dependencies_cell_grown, MavenDependenciesCtx, .store = &seen->texts,
                    .needed = seen->used + args->size, .first = CLI_MAVEN_SEEN_TEXTS_FIRST))
@@ -146,10 +147,11 @@ EMBED_INLINE int dependencies_visit(const MavenDependenciesCtx *args)
                                                                       .offset = (embed_word)seen->used,
                                                                       .src = args->whole,
                                                                       .bytes = (embed_word)args->size});
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = seen->places.cell,
-                                                                      .offset = (embed_word)seen->count * sizeof(place),
-                                                                      .src = &place,
-                                                                      .bytes = sizeof(place)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = seen->places.cell,
+                                .offset = (embed_word)seen->count * EMBED_SIZEOF(place),
+                                .src = &place,
+                                .bytes = EMBED_SIZEOF(place)});
         seen->count += 1u;
         seen->used += args->size;
     }
@@ -163,7 +165,7 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     const unsigned int scope = EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml,
                                           .of = args->dependency, .name = "scope");
     char value_text[1u << 12u];
-    VerbaLinea value = {value_text, sizeof(value_text), 0ULL};
+    VerbaLinea value = {value_text, EMBED_SIZEOF(value_text), 0ULL};
     unsigned long long found = 0ULL;
     if ((scope == CLI_XML_NONE) ||
         !EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = scope, .out = &value) ||
@@ -249,7 +251,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     char key_text[1u << 14u];
     char coordinates_text[1u << 14u];
     char version_text[1u << 14u];
-    VerbaLinea key = {key_text, sizeof(key_text), 0ULL};
+    VerbaLinea key = {key_text, EMBED_SIZEOF(key_text), 0ULL};
     if (!EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency, .name = "groupId",
                     .out = &key))
     {
@@ -271,7 +273,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                          .code = "pom-dependency");
         return;
     }
-    VerbaLinea whole = {coordinates_text, sizeof(coordinates_text), 0ULL};
+    VerbaLinea whole = {coordinates_text, EMBED_SIZEOF(coordinates_text), 0ULL};
     mmgr_line_put_n(&whole, key_text, key.at);
     mmgr_line_ch(&whole, ':');
     if (!EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency, .name = "type",
@@ -294,7 +296,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                          .code = "pom-duplicate");
     }
     EMBED_CALL(dependencies_scope, MavenDependenciesCtx, .check = check, .dependency = args->dependency);
-    VerbaLinea version = {version_text, sizeof(version_text), 0ULL};
+    VerbaLinea version = {version_text, EMBED_SIZEOF(version_text), 0ULL};
     if (!EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency, .name = "version",
                     .out = &version))
     {
@@ -323,7 +325,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     const unsigned int child = EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml,
                                           .of = args->dependency, .name = "version");
     const CliXmlElement *const at = &xml->element[(child != CLI_XML_NONE) ? child : args->dependency];
-    VerbaLinea coordinates = {coordinates_text, sizeof(coordinates_text), 0ULL};
+    VerbaLinea coordinates = {coordinates_text, EMBED_SIZEOF(coordinates_text), 0ULL};
     mmgr_line_put_n(&coordinates, key_text, key.at);
     mmgr_line_ch(&coordinates, ':');
     mmgr_line_put_n(&coordinates, version_text, version.at);
@@ -349,7 +351,7 @@ void cli_maven_dependencies(const CliMavenCheckCtx *args)
         (parent != CLI_XML_NONE) && EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx, .xml = xml,
                                                .element = parent, .name = "dependencyManagement");
     // the dependencies listed so far, in cells of the call, given back as the list ends
-    CliMavenSeen seen = {{NULL, 0ULL}, {NULL, 0ULL}, 0u, 0ULL};
+    CliMavenSeen seen = {{EMBED_NULL, 0ULL}, {EMBED_NULL, 0ULL}, 0u, 0ULL};
     for (unsigned int one = xml->element[args->list].first; one != CLI_XML_NONE; one = xml->element[one].next)
     {
         if (EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx, .xml = xml, .element = one,
@@ -359,11 +361,11 @@ void cli_maven_dependencies(const CliMavenCheckCtx *args)
                        .managing = managing, .seen = &seen);
         }
     }
-    if (seen.texts.cell != NULL)
+    if (seen.texts.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(seen.texts.cell, g_build_owner);
     }
-    if (seen.places.cell != NULL)
+    if (seen.places.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(seen.places.cell, g_build_owner);
     }

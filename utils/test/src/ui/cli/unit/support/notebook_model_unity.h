@@ -11,18 +11,21 @@
 static inline CliNotebookCell notebook_cell_at(const CliNotebookModel *model, unsigned int at)
 {
     CliNotebookCell cell;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->cells_cell,
-                                                            .offset = CLI_NOTEBOOK_CELL_AT(at),
-                                                            .dst = &cell,
-                                                            .bytes = sizeof(CliNotebookCell)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->cells_cell,
+                            .offset = CLI_NOTEBOOK_CELL_AT(at),
+                            .dst = &cell,
+                            .bytes = EMBED_SIZEOF(CliNotebookCell)});
     return cell;
 }
 
 // `cell` written as the cell `at` of `model`
 static inline void notebook_cell_set(CliNotebookModel *model, unsigned int at, const CliNotebookCell *cell)
 {
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(at), .src = cell, .bytes = sizeof(CliNotebookCell)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
+                                                                  .offset = CLI_NOTEBOOK_CELL_AT(at),
+                                                                  .src = cell,
+                                                                  .bytes = EMBED_SIZEOF(CliNotebookCell)});
 }
 
 // the output `at` of `model`
@@ -33,7 +36,7 @@ static inline CliNotebookOutput notebook_output_at(const CliNotebookModel *model
         &(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->outputs_cell,
                             .offset = CLI_NOTEBOOK_OUTPUT_AT(at),
                             .dst = &output,
-                            .bytes = sizeof(CliNotebookOutput)});
+                            .bytes = EMBED_SIZEOF(CliNotebookOutput)});
     return output;
 }
 
@@ -41,10 +44,11 @@ static inline CliNotebookOutput notebook_output_at(const CliNotebookModel *model
 static inline CliNotebookGone notebook_gone_at(const CliNotebookModel *model, unsigned int at)
 {
     CliNotebookGone gone;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->gone_cell,
-                                                            .offset = CLI_NOTEBOOK_GONE_AT(at),
-                                                            .dst = &gone,
-                                                            .bytes = sizeof(CliNotebookGone)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = ((CliNotebookModel *)(embed_word)model)->gone_cell,
+                            .offset = CLI_NOTEBOOK_GONE_AT(at),
+                            .dst = &gone,
+                            .bytes = EMBED_SIZEOF(CliNotebookGone)});
     return gone;
 }
 
@@ -59,7 +63,7 @@ static inline unsigned int notebook_first_row_at(const CliNotebookModel *model, 
 static inline int notebook_texts_contain(const CliNotebookModel *model, const char *text)
 {
     char *const texts = g_platform_guard->temporary_buf_alloc(model->output_used + 1ULL, g_notebook_open_owner);
-    if (texts == NULL)
+    if (texts == EMBED_NULL)
     {
         return 0;
     }
@@ -71,7 +75,7 @@ static inline int notebook_texts_contain(const CliNotebookModel *model, const ch
     texts[model->output_used] = '\0';
     const int found =
         cellul.find(&(CatenaFinitaCfg){
-            .src = texts, .cap = model->output_used, .other = text, .other_cap = CLI_UNITY_LENGTH(text)}) != NULL;
+            .src = texts, .cap = model->output_used, .other = text, .other_cap = CLI_UNITY_LENGTH(text)}) != EMBED_NULL;
     g_platform_guard->buf_release(texts, g_notebook_open_owner);
     return found;
 }

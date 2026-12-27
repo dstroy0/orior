@@ -44,12 +44,12 @@ static char s_folders_tree[PATH_MAX_LEN];
 static unsigned int tree_read(const char *text, unsigned long long size)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
-               .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
-               .text_max = sizeof(s_text));
-    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
-                      .text = text, .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]),
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = s_node,
+               .nodes_max = EMBED_SIZEOF(s_node) / EMBED_SIZEOF(s_node[0]), .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json, .text = text,
+                      .size = size, .tokens = s_token, .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]),
                       .err_msg = &err_msg);
 }
 
@@ -85,7 +85,7 @@ static void folders_read(void)
     s_folders_run_result = 1;
     cli_unity_folder("plugins_folders_home", home);
     cli_unity_folder("plugins_folders_tree", tree);
-    VerbaLinea tree_copy = {s_folders_tree, sizeof(s_folders_tree), 0ULL};
+    VerbaLinea tree_copy = {s_folders_tree, EMBED_SIZEOF(s_folders_tree), 0ULL};
     mmgr_line_put(&tree_copy, tree);
     (void)mmgr_line_finish(&tree_copy);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
@@ -132,13 +132,13 @@ void test_a_grammar_is_created_complete_from_the_trees_tables(void)
         "\"columns\": [\"word\"]}, \"tokenizer\": {\"root\": [[{\"words\": \"arrows\", \"before\": \"\\\\s\", "
         "\"after\": \"$\"}, \"operator\"], [{\"words\": \"none\"}, \"keyword\"], [\"[a-z]+\", \"identifier\"]]}}";
     char tree[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     cli_unity_folder("plugins_tables_tree", tree);
     file_written(tree, "lng/words.tsv",
                  "# the words of the check\nword\ttype\tarrow\nalpha\ttype\t->\nbeta\tplain\t-\ngamma-x\ttype\tx>\n"
                  "\tplain\t\n");
-    const unsigned int grammar = tree_read(s_grammar, sizeof(s_grammar) - 1u);
+    const unsigned int grammar = tree_read(s_grammar, EMBED_SIZEOF(s_grammar) - 1u);
     TEST_ASSERT_TRUE(EMBED_CALL(plugins_err_msg_json.grammar_resolved, PluginsErrMsgJsonCfg, .json = &s_json,
                                 .grammar = grammar, .tree = tree, .name = "words", .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT(
@@ -153,10 +153,10 @@ void test_a_folder_is_a_language_of_the_folders_plugin_unless_its_table_says_so_
         "{\"folder\": \"defs\", \"table\": \"{name}/{name}.table.tsv\", \"unless\": {\"column\": \"where\", "
         "\"match\": \"^head \\\\d\"}, \"except\": [\"gamma\"]}";
     folders_read();
-    const unsigned int each = tree_read(s_each, sizeof(s_each) - 1u);
+    const unsigned int each = tree_read(s_each, EMBED_SIZEOF(s_each) - 1u);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, each);
-    TEST_ASSERT_TRUE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json,
-                                .tree = s_folders_tree, .name = "alpha", .each_u32 = each));
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json, .tree = s_folders_tree,
+                                .name = "alpha", .each_u32 = each));
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json,
                                          .tree = s_folders_tree, .name = "beta", .each_u32 = each),
                               "a row matched by unless");

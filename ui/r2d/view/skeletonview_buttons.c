@@ -339,23 +339,23 @@ static unsigned int skeletonview_lock_press(const SkeletonviewCtx *args)
     const unsigned int part = work->index - R2D_SKELETONVIEW_LOCKING;
     if (part == 0u)
     {
-        EMBED_CALL(r2d_skeleton_rows.locked, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_rows.locked, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (part == 1u)
     {
-        EMBED_CALL(r2d_skeleton_rows.refreshed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_rows.refreshed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (part == 3u)
     {
-        return EMBED_CALL(r2d_skeleton_key.shown, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_key.shown, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (part != 2u)
     {
         return WORK_PASSED;
     }
-    const unsigned long long line = EMBED_CALL(r2d_skeleton_rows.selected, R2dSkeletonEditorCfg, .key = NULL);
+    const unsigned long long line = EMBED_CALL(r2d_skeleton_rows.selected, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     if (line == 0ULL)
     {
         return WORK_TAKEN;
@@ -389,7 +389,7 @@ static unsigned int skeletonview_favor_press(const SkeletonviewCtx *args)
         SkeletonviewLaid laid;
         EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
         // the knob jumps to the press, and the keys follow at once
-        return (EMBED_CALL(r2d_skeleton_favor.grabbed, R2dSkeletonEditorCfg, .key = NULL) &&
+        return (EMBED_CALL(r2d_skeleton_favor.grabbed, R2dSkeletonEditorCfg, .key = EMBED_NULL) &&
                 EMBED_CALL(r2d_skeleton_favor.moved, R2dSkeletonEditorCfg,
                            .x = EMBED_CALL(skeletonview_favor_place, SkeletonviewCtx, .work = work, .laid = &laid)))
                    ? WORK_EDITED
@@ -397,7 +397,7 @@ static unsigned int skeletonview_favor_press(const SkeletonviewCtx *args)
     }
     if (part == 2u)
     {
-        EMBED_CALL(r2d_skeleton_favor.centered, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_favor.centered, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     return EMBED_CALL(skeletonview_lock_press, SkeletonviewCtx, .work = work);
@@ -430,7 +430,7 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
     }
     if (snap == R2D_SKELETONVIEW_SNAP_WORDS - 1u)
     {
-        EMBED_CALL(r2d_skeleton_graph.snapping_turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_graph.snapping_turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (mode < R2D_SKELETONVIEW_HANDLE_WORDS)
@@ -440,26 +440,27 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
     }
     if (store == 0u)
     {
-        (void)EMBED_CALL(r2d_skeleton_graph.stored, R2dSkeletonEditorCfg, .key = NULL);
+        (void)EMBED_CALL(r2d_skeleton_graph.stored, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (store == 1u)
     {
-        return EMBED_CALL(r2d_skeleton_graph.swapped, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_graph.swapped, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED
+                                                                                               : WORK_TAKEN;
     }
     if (index == R2D_SKELETONVIEW_SHIFTING)
     {
-        EMBED_CALL(r2d_skeleton_sheet.shift_turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_sheet.shift_turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (index == R2D_SKELETONVIEW_SHIFTING + 1u)
     {
-        EMBED_CALL(r2d_skeleton_sheet.offset_turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_sheet.offset_turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (index == R2D_SKELETONVIEW_SHIFTING + 2u)
     {
-        EMBED_CALL(r2d_skeleton_sheet.adjust_turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_sheet.adjust_turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     return EMBED_CALL(skeletonview_clip_press, SkeletonviewCtx, .work = args->work);
@@ -481,18 +482,18 @@ static unsigned int skeletonview_clip_press(const SkeletonviewCtx *args)
     }
     if (args->work->index == R2D_SKELETONVIEW_CURRENT)
     {
-        EMBED_CALL(r2d_skeleton_sheet.current_turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_sheet.current_turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     const unsigned int clip = args->work->index - R2D_SKELETONVIEW_CLIPPING;
     if (clip == 0u)
     {
-        (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);
+        (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if (clip == 1u)
     {
-        return EMBED_CALL(r2d_skeleton_clip.cut, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_clip.cut, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (clip == 2u)
     {
@@ -502,7 +503,7 @@ static unsigned int skeletonview_clip_press(const SkeletonviewCtx *args)
     }
     if (clip == 3u)
     {
-        return EMBED_CALL(r2d_skeleton_clip.pasted, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+        return EMBED_CALL(r2d_skeleton_clip.pasted, R2dSkeletonEditorCfg, .key = EMBED_NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     return EMBED_CALL(skeletonview_favor_press, SkeletonviewCtx, .work = args->work);
 }

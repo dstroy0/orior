@@ -19,7 +19,7 @@ static char s_file[PATH_MAX_LEN];
 static void assert_parent(const char *required, const char *path)
 {
     char up[PATH_MAX_LEN];
-    VerbaLinea line = {up, sizeof(up), 0ULL};
+    VerbaLinea line = {up, EMBED_SIZEOF(up), 0ULL};
     EMBED_CALL(cli_python_paths_out_internal.py_parent, CliPythonPathsOutCtx, .path = path, .out = &line);
     CLI_TEST_ASSERT_TEXT(required, up, line.at);
 }
@@ -70,7 +70,7 @@ static unsigned int long_text_read(const char *head, const char *tail)
 {
     static char s_script[4096];
     static CliPy s_py;
-    VerbaLinea line = {s_script, sizeof(s_script), 0ULL};
+    VerbaLinea line = {s_script, EMBED_SIZEOF(s_script), 0ULL};
     mmgr_line_put(&line, head);
     mmgr_line_ch(&line, '"');
     for (unsigned int at = 0u; at < 1100u; at += 1u)

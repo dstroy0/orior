@@ -98,15 +98,15 @@ unsigned int skeletonview_tree_filter_press(const SkeletonviewCtx *args)
     }
     else if (part == TREE_FILTER_SEARCH)
     {
-        EMBED_CALL(r2d_skeleton_tree_filter.searched, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_tree_filter.searched, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     else if (part == TREE_FILTER_TURN)
     {
-        EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     else if (part == TREE_FILTER_RESET)
     {
-        EMBED_CALL(r2d_skeleton_tree_filter.reset, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_tree_filter.reset, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     EMBED_CALL(skeletonview_tree_filtered, SkeletonviewCtx, .work = work);
     return WORK_TAKEN;

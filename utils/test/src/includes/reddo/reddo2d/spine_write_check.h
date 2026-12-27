@@ -21,7 +21,7 @@
 #define CHECK_TEXT (64ULL << 20u)
 
 static char s_rules_text[CHECK_RULES_BYTES];
-static double s_rules_cell[CHECK_CELL_BYTES / sizeof(double)];
+static double s_rules_cell[CHECK_CELL_BYTES / EMBED_SIZEOF(double)];
 static Reddo2dRules s_rules;
 static char s_file[CHECK_FILE];
 static char s_root[PATH_MAX_LEN];
@@ -218,7 +218,7 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
 {
     Reddo2dSkeletonCounts counts;
     *line = 0u;
-    *cell = NULL;
+    *cell = EMBED_NULL;
     const unsigned int counted =
         EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = size, .counts_out = &counts);
     if (counted != REDDO2D_READ)
@@ -228,7 +228,7 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
     *cell = g_platform_guard->temporary_buf_alloc(
         (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_view_owner);
-    if (*cell == NULL)
+    if (*cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -251,14 +251,14 @@ static void rules_begun(const char *path)
 {
     unsigned long long size = 0ULL;
     unsigned int line = 0u;
-    const int read = platform_file_read(path, s_rules_text, sizeof(s_rules_text), &size);
+    const int read = platform_file_read(path, s_rules_text, EMBED_SIZEOF(s_rules_text), &size);
     // the read takes CHECK_RULES_BYTES bytes at most, which an unsigned int holds
     const unsigned int length = (unsigned int)size;
     unsigned int answer = read ? EMBED_CALL(reddo2d_rules.counted, Reddo2dRulesCfg, .text = s_rules_text,
                                             .length = length, .rules = &s_rules)
                                : REDDO2D_UNREAD;
-    const int fits = (answer == REDDO2D_READ) &&
-                     (EMBED_CALL(reddo2d_rules.bytes, Reddo2dRulesCfg, .rules_read = &s_rules) <= sizeof(s_rules_cell));
+    const int fits = (answer == REDDO2D_READ) && (EMBED_CALL(reddo2d_rules.bytes, Reddo2dRulesCfg,
+                                                             .rules_read = &s_rules) <= EMBED_SIZEOF(s_rules_cell));
     if (fits)
     {
         EMBED_CALL(reddo2d_rules.laid, Reddo2dRulesCfg, .rules = &s_rules, .cell = s_rules_cell);

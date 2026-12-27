@@ -31,11 +31,11 @@ EMBED_INLINE void sign_with_extension(const PosixSignCtx *args)
             ? EMBED_CALL(text_byte.last, TextByteCfg, .text = name + 1,
                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = name + 1, .cap = POOL_BYTES}),
                          .byte = '.')
-            : NULL;
+            : EMBED_NULL;
     VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, args->path,
-                    (dot != NULL) ? (unsigned long long)(dot - args->path)
-                                  : cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}));
+                    (dot != EMBED_NULL) ? (unsigned long long)(dot - args->path)
+                                        : cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}));
     mmgr_line_ch(&line, '.');
     mmgr_line_put(&line, args->extension);
     mmgr_line_finish(&line);
@@ -62,9 +62,9 @@ int executables_sign_steps(const ExecutablesErrMsgCfg *args)
         mmgr_line_put(err_msg, command_line_message("sign.no-room-for-steps"));
         return -1;
     }
-    static const char *const s_codesign[6] = {"--force", "--options", "runtime", "--timestamp", "--sign", NULL};
+    static const char *const s_codesign[6] = {"--force", "--options", "runtime", "--timestamp", "--sign", EMBED_NULL};
     EMBED_CALL(platform_runner.command_begin, RunnerCfg, .command = &args->commands[0], .program = "codesign");
-    for (unsigned int at = 0u; s_codesign[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; s_codesign[at] != EMBED_NULL; at += 1u)
     {
         EMBED_CALL(platform_runner_command_word.command_word, RunnerCommandWordCfg, .command = &args->commands[0],
                    .word_text = s_codesign[at]);

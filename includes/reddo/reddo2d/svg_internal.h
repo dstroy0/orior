@@ -341,7 +341,7 @@ typedef struct
 } SvgTextPlace;
 
 // The fonts of the text of a paint, as reddo2d_svg_painted gives them, and the owner of its cells. Then the place of
-// each run of the document at the place of its shape, NULL where the document has no text
+// each run of the document at the place of its shape, EMBED_NULL where the document has no text
 typedef struct
 {
     const FontProgram *const *programs;
@@ -352,8 +352,8 @@ typedef struct
 } SvgText;
 
 // The outline of a shape: the document and the shape, the outline that takes it, and the pixels of a unit of the shape.
-// Then the room of its vertices, NULL where the caller asks for none, and their count. Last come the fonts and the
-// places of the text, NULL where the caller draws no text
+// Then the room of its vertices, EMBED_NULL where the caller asks for none, and their count. Last come the fonts and
+// the places of the text, EMBED_NULL where the caller draws no text
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -380,8 +380,8 @@ unsigned int svg_outline_point_put(VectorOutline *outline, float x, float y);
 unsigned int svg_outline_contour_ended(VectorOutline *outline, unsigned int first, unsigned int closed);
 
 // The place of each run of text of the document into `places` of the text (svg_text.c). The places lie in a cell of
-// the temporary tier that the caller gives back, NULL where the document has no text. A text anchor moves each chunk of
-// runs. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a run at the shape in `refused_out`
+// the temporary tier that the caller gives back, EMBED_NULL where the document has no text. A text anchor moves each
+// chunk of runs. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a run at the shape in `refused_out`
 unsigned int svg_text_placed(SvgText *text, const Reddo2dSvgDocument *document, unsigned int *refused_out);
 // The outlines of the glyphs of the run of text `shape` onto the end of `outline`, at `pixels` pixels a unit
 // (svg_text.c). The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the room of the outline, or the refusal of a

@@ -27,12 +27,12 @@ static void check_owners_reported(void)
 {
     char requested[8];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_CELLS_OWNERS",
-                    .value_out = requested, .capacity = sizeof(requested)))
+                    .value_out = requested, .capacity = EMBED_SIZEOF(requested)))
     {
         return;
     }
     static char s_owners[256ULL * 1024ULL];
-    VerbaLinea owners = {s_owners, sizeof(s_owners), 0ULL};
+    VerbaLinea owners = {s_owners, EMBED_SIZEOF(s_owners), 0ULL};
     mmgr_line_put(&owners, "cells pool ");
     pool_usage_write(&owners);
     mmgr_line_ch(&owners, '\n');
@@ -71,7 +71,7 @@ static void check_rise_reported(void)
     s_persistent_hw = persistent;
     s_temporary_hw = temporary;
     char text[128];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, "  cells rose to ");
     pool_usage_write(&line);
     mmgr_line_put(&line, " by this check\n");
@@ -81,7 +81,7 @@ static void check_rise_reported(void)
 void cli_check(int passed, const char *what)
 {
     char text[4096];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&line, passed ? "  ok   " : "  FAIL ");
     mmgr_line_put(&line, what);
     mmgr_line_ch(&line, '\n');
@@ -104,7 +104,7 @@ void cli_check_text(const char *text, unsigned long long size, const char *requi
     if (!matches)
     {
         static char s_received[1u << 16u];
-        VerbaLinea line = {s_received, sizeof(s_received), 0ULL};
+        VerbaLinea line = {s_received, EMBED_SIZEOF(s_received), 0ULL};
         mmgr_line_put(&line, "    came: ");
         mmgr_line_put_n(&line, text, size);
         mmgr_line_put(&line, "\n    wanted: ");
@@ -119,9 +119,8 @@ void cli_check_folder(const char *name, char *full)
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = name, .full = full,
                     .capacity = PATH_MAX_LEN))
     {
-        memor.cpy(&(MemoriaCfg){.dst = full,
-                                .src = name,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = full, .src = name, .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
     }
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = full);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = full);
@@ -135,43 +134,41 @@ const Json *cli_check_parsed(const char *text, unsigned long long size, unsigned
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json,
-                       .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
-                       .owner = g_checks_owner);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json, .text = text,
+                       .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
     return &s_json;
 }
 
 const char *cli_check_member_text(unsigned int node, const char *name)
 {
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                      .object = node, .name = name),
-                   .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &s_json, .object = node, .name = name),
+                                        .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }
 
 unsigned int cli_check_finding(unsigned int found, const char *code, const char *part)
 {
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = found, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = found, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = &s_json, .array = found, .index = at);
         const char *const message =
-            cli_check_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = &s_json, .object = one, .name = "message"),
+            cli_check_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                             .object = one, .name = "message"),
                                   "value");
-        if (((code == NULL) ||
-             (cellul.eq(&(CatenaFinitaCfg){
-                 .src = cli_check_member_text(one, "code"), .other = code, .cap = POOL_BYTES}))) &&
-            ((part == NULL) ||
+        if (((code == EMBED_NULL) ||
+             (cellul.eq(
+                 &(CatenaFinitaCfg){.src = cli_check_member_text(one, "code"), .other = code, .cap = POOL_BYTES}))) &&
+            ((part == EMBED_NULL) ||
              (cellul.find(&(CatenaFinitaCfg){
-                  .src = message, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) != NULL)))
+                  .src = message, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) != EMBED_NULL)))
         {
             return one;
         }
@@ -214,7 +211,7 @@ const Completions *cli_check_build_completed(const char *root, const char *path,
 void cli_check_server(const char *name, unsigned int port, char *host, unsigned int *at)
 {
     char variable[64];
-    VerbaLinea line = {variable, sizeof(variable), 0ULL};
+    VerbaLinea line = {variable, EMBED_SIZEOF(variable), 0ULL};
     mmgr_line_put(&line, "ORIOR_");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "_ADDRESS");
@@ -225,7 +222,7 @@ void cli_check_server(const char *name, unsigned int port, char *host, unsigned 
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = "127.0.0.1", .cap = POOL_BYTES}) + 1u});
     *at = port;
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = variable, .value_out = named,
-                    .capacity = sizeof(named)))
+                    .capacity = EMBED_SIZEOF(named)))
     {
         return;
     }
@@ -233,8 +230,9 @@ void cli_check_server(const char *name, unsigned int port, char *host, unsigned 
         EMBED_CALL(text_byte.last, TextByteCfg, .text = named,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}), .byte = ':');
     unsigned long long number = 0ULL;
-    int digits = (colon != NULL) && (colon[1] != '\0');
-    for (const char *character = (colon != NULL) ? colon + 1 : ""; digits && (character[0] != '\0'); character += 1)
+    int digits = (colon != EMBED_NULL) && (colon[1] != '\0');
+    for (const char *character = (colon != EMBED_NULL) ? colon + 1 : ""; digits && (character[0] != '\0');
+         character += 1)
     {
         // Explicit cast reads the byte as its code point
         digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ULL);
@@ -243,9 +241,8 @@ void cli_check_server(const char *name, unsigned int port, char *host, unsigned 
     if (digits && (number < 65536ULL))
     {
         named[colon - named] = '\0';
-        memor.cpy(&(MemoriaCfg){.dst = host,
-                                .src = named,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = host, .src = named, .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) + 1u});
         // a port is below 65536, which an unsigned int represents
         *at = (unsigned int)number;
     }
@@ -255,9 +252,9 @@ int cli_on_check(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char text[128];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_decimal(&line, s_checks, 1u);
     mmgr_line_put(&line, " checks, ");
     mmgr_line_decimal(&line, s_failed, 1u);
@@ -275,19 +272,19 @@ static _Alignas(16) unsigned char s_check_frame[1u << 22u];
 const ViewFrame *cli_check_frame_last(const char *key)
 {
     const unsigned long long bytes = view_frame_bytes(&(ViewAtCfg){.key = key});
-    cli_check(bytes <= sizeof(s_check_frame), "the kept frame fits the checks' buffer");
-    return ((bytes != 0ULL) && (bytes <= sizeof(s_check_frame)))
+    cli_check(bytes <= EMBED_SIZEOF(s_check_frame), "the kept frame fits the checks' buffer");
+    return ((bytes != 0ULL) && (bytes <= EMBED_SIZEOF(s_check_frame)))
                ? view_frame_read(
-                     &(ViewAtCfg){.key = key, .frame_out = s_check_frame, .capacity = sizeof(s_check_frame)})
-               : NULL;
+                     &(ViewAtCfg){.key = key, .frame_out = s_check_frame, .capacity = EMBED_SIZEOF(s_check_frame)})
+               : EMBED_NULL;
 }
 
 const ViewFrame *cli_check_frame(const char *key)
 {
     const unsigned long long bytes = view_frame_build(&(ViewAtCfg){.key = key});
-    cli_check(bytes <= sizeof(s_check_frame), "the frame fits the checks' buffer");
-    return ((bytes != 0ULL) && (bytes <= sizeof(s_check_frame)))
+    cli_check(bytes <= EMBED_SIZEOF(s_check_frame), "the frame fits the checks' buffer");
+    return ((bytes != 0ULL) && (bytes <= EMBED_SIZEOF(s_check_frame)))
                ? view_frame_read(
-                     &(ViewAtCfg){.key = key, .frame_out = s_check_frame, .capacity = sizeof(s_check_frame)})
-               : NULL;
+                     &(ViewAtCfg){.key = key, .frame_out = s_check_frame, .capacity = EMBED_SIZEOF(s_check_frame)})
+               : EMBED_NULL;
 }

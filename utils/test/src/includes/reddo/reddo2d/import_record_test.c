@@ -37,7 +37,7 @@ static embed_word length_of(const char *text)
 static const char *path_of(const char *name)
 {
     static char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -49,7 +49,7 @@ static const char *path_of(const char *name)
 static int read_of(const char *name)
 {
     unsigned long long got = 0ULL;
-    const int read = platform_file_read(path_of(name), s_text, sizeof(s_text) - 1u, &got);
+    const int read = platform_file_read(path_of(name), s_text, EMBED_SIZEOF(s_text) - 1u, &got);
     s_text[read ? got : 0ULL] = '\0';
     return read;
 }
@@ -107,7 +107,7 @@ static unsigned int changed(const char *path)
 static unsigned int ended(int whole)
 {
     return EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = &s_record,
-                      .path = whole ? path_of("check.import") : NULL, .owner = g_view_owner);
+                      .path = whole ? path_of("check.import") : EMBED_NULL, .owner = g_view_owner);
 }
 
 // one whole import of `text` to `path`: 1 where each call reads
@@ -129,8 +129,8 @@ static void rules_checked(void)
               "the first import writes a file that is not there");
     cli_check(read_of("check.import") &&
                   EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_text, .other = "import sheet a sheet.json ",
-                             .cap = sizeof(s_text)) &&
-                  EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = sizeof(s_text),
+                             .cap = EMBED_SIZEOF(s_text)) &&
+                  EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = EMBED_SIZEOF(s_text),
                              .other = "\nfile a.txt ", .other_len = 12u),
               "the record holds the importer, the source and each file");
     cli_check(imported("a.txt", "two") && file_is("a.txt", "two") && (s_record.kept == 0u),
@@ -174,7 +174,7 @@ static void paths_checked(void)
     unsigned int refused = 0u;
     static const char *const s_outside[] = {"",        "../a.txt", "art/../../a.txt", "/a.txt", "\\a.txt", "c:a.txt",
                                             "art\\..", "art/",     "a\nb.txt",        "a.txt\r"};
-    const unsigned int count = (unsigned int)(sizeof(s_outside) / sizeof(s_outside[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_outside) / EMBED_SIZEOF(s_outside[0]));
     cli_check(begun() == REDDO2D_READ, "an import begins for the paths outside");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -217,7 +217,7 @@ static void many_checked(void)
         for (unsigned int at = 0u; at < 300u; at += 1u)
         {
             char path[32];
-            VerbaLinea line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&line, "many/");
             mmgr_line_decimal(&line, (at * 7u) % 300u, 1u);
             mmgr_line_put(&line, ".txt");
@@ -240,7 +240,7 @@ static void damaged_checked(void)
                                             "import sheet a.json " CHECK_DIGEST "\nfiled.txt " CHECK_DIGEST "\n",
                                             "import sheet a.json " CHECK_DIGEST "\nfile d.txt " CHECK_DIGEST
                                             "\nfile d.txt " CHECK_DIGEST "\n"};
-    const unsigned int count = (unsigned int)(sizeof(s_damaged) / sizeof(s_damaged[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_damaged) / EMBED_SIZEOF(s_damaged[0]));
     unsigned int held = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -257,7 +257,7 @@ static void stopped_checked(void)
     cli_check(platform_file_removed(path_of("d.txt")) && imported("d.txt", "one") && read_of("check.import"),
               "a record is there before an import that stops");
     static char last[CHECK_TEXT];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = last, .src = s_text, .bytes = sizeof(last));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = last, .src = s_text, .bytes = EMBED_SIZEOF(last));
     cli_check((begun() == REDDO2D_READ) && (put("e.txt", "one") == REDDO2D_READ) && (ended(0) == REDDO2D_READ) &&
                   file_is("check.import", last),
               "an import that stopped leaves the last record");
@@ -265,7 +265,7 @@ static void stopped_checked(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = folder, .val = 'a', .bytes = REDDO2D_ART_PATH);
     const unsigned int answer =
         EMBED_CALL(reddo2d_import_record.begun, Reddo2dImportRecordCfg, .record = &s_record, .folder = folder,
-                   .name = "check", .kind = "sheet", .source = "a.json", .bytes = NULL, .size = 0u,
+                   .name = "check", .kind = "sheet", .source = "a.json", .bytes = EMBED_NULL, .size = 0u,
                    .owner = g_view_owner, .text_place = platform_place_g_view_owner);
     cli_check((answer == REDDO2D_TEXT_LONG) && (ended(0) == REDDO2D_READ),
               "a folder past its bound is a refusal, and the end is right after it");

@@ -180,7 +180,7 @@ EMBED_INLINE void mergeview_bar_draw(const MergeviewCtx *args)
     const unsigned int open = EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u);
     const unsigned int conflicts = EMBED_CALL(cli_merge.conflicts, CliMergeCfg, .at = 0u);
     char said[PATH_MAX_LEN + 96u];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
+    VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
     char path[PATH_MAX_LEN] = "";
     (void)EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path);
     mmgr_line_put(&line, path);
@@ -218,8 +218,8 @@ EMBED_INLINE void mergeview_bar_draw(const MergeviewCtx *args)
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
                                             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "close", .size = icon,
                                                          .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                            : NULL;
-    if (mask_bits != NULL)
+                                            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
@@ -307,7 +307,7 @@ EMBED_INLINE void mergeview_cell(const MergeviewCtx *args)
         return;
     }
     char number_text[16];
-    VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
+    VerbaLinea number = {number_text, EMBED_SIZEOF(number_text), 0ULL};
     mmgr_line_decimal(&number, (unsigned long long)row->line[args->action] + 1ULL, 1u);
     (void)EMBED_CALL(mergeview_text, MergeviewCtx, .work = work, .face = FACE_CODE, .size = GUI_MERGEVIEW_LINE_SIZE,
                      .x_f32 = (float)(rect.x + pad), .text = number_text, .length = number.at,
@@ -545,7 +545,7 @@ static unsigned int mergeview_press(const WorkCfg *args)
     }
     if (args->index == GUI_MERGEVIEW_RESOLVE)
     {
-        (void)args->command_run(args->context, "conflict-resolve", NULL, 0u);
+        (void)args->command_run(args->context, "conflict-resolve", EMBED_NULL, 0u);
         return WORK_TAKEN;
     }
     if ((args->index == GUI_MERGEVIEW_PREVIOUS) || (args->index == GUI_MERGEVIEW_NEXT))
@@ -559,7 +559,7 @@ static unsigned int mergeview_press(const WorkCfg *args)
         const unsigned int action = (args->index - GUI_MERGEVIEW_TAKES) % GUI_MERGEVIEW_ACTIONS;
         // the words count the conflicts from 1
         char number[24];
-        VerbaLinea line = {number, sizeof(number), 0ULL};
+        VerbaLinea line = {number, EMBED_SIZEOF(number), 0ULL};
         mmgr_line_decimal(&line, conflict + 1u, 1u);
         (void)mmgr_line_finish(&line);
         (void)args->command_run(args->context, s_take_commands[action], (const char *const[]){number}, 1u);

@@ -212,17 +212,17 @@ void modes_of(const TorusVector *vector, ModeList *list)
     }
     // The modes last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
-    list->modes = (total > 0u)
-                      ? (embed_i32(*)[TORUS_AXES])ring_memory(platform_cell_taken(
-                            total * sizeof(*list->modes), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT))
-                      : NULL;
+    list->modes = (total > 0u) ? (embed_i32(*)[TORUS_AXES])ring_memory(
+                                     platform_cell_taken(total * EMBED_SIZEOF(*list->modes),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT))
+                               : EMBED_NULL;
     embed_word made = 0u;
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         for (embed_word at = 0u; at < vector->axis[axis].count; at += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list->modes[made], .src = vector->axis[axis].entries[at].mode,
-                       .bytes = sizeof(embed_i32) * TORUS_AXES);
+                       .bytes = EMBED_SIZEOF(embed_i32) * TORUS_AXES);
             made += 1u;
         }
     }
@@ -230,14 +230,14 @@ void modes_of(const TorusVector *vector, ModeList *list)
     {
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)(made) * (sizeof(*list->modes)),
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(made) * (EMBED_SIZEOF(*list->modes)),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = list->modes, .bytes = sizeof(*list->modes),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = list->modes, .bytes = EMBED_SIZEOF(*list->modes),
                              .scratch = sort_scratch, .count = made, .order = list_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
@@ -248,7 +248,7 @@ void modes_of(const TorusVector *vector, ModeList *list)
         if ((retained == 0u) || (mode_compare(list->modes[retained - 1u], list->modes[at]) != 0))
         {
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = list->modes[retained], .src = list->modes[at],
-                       .bytes = sizeof(embed_i32) * TORUS_AXES);
+                       .bytes = EMBED_SIZEOF(embed_i32) * TORUS_AXES);
             retained += 1u;
         }
     }
@@ -310,9 +310,9 @@ static void common_free(CommonNumerators *numerators)
  */
 static const PiPoly *numerator_at(const CommonNumerators *numerators, unsigned axis, const embed_i32 mode[TORUS_AXES])
 {
-    static const PiPoly nothing = {NULL, 0u, 0u};
+    static const PiPoly nothing = {EMBED_NULL, 0u, 0u};
     const ModeEntry *const entry = scalar_find(&numerators->axis[axis], mode);
-    return (entry != NULL) ? &entry->poly : &nothing;
+    return (entry != EMBED_NULL) ? &entry->poly : &nothing;
 }
 
 /**
@@ -546,7 +546,7 @@ void parseval(const TorusVector *left, const TorusVector *right, RingRatio *resu
         for (embed_word at = 0u; at < left->axis[axis].count; at += 1u)
         {
             const ModeEntry *const other = scalar_find(&right->axis[axis], left->axis[axis].entries[at].mode);
-            if (other == NULL)
+            if (other == EMBED_NULL)
             {
                 continue;
             }
@@ -588,7 +588,7 @@ int is_real_field(const TorusVector *vector)
                 mirror[index] = -scalar->entries[at].mode[index];
             }
             const ModeEntry *const other = scalar_find(scalar, mirror);
-            if (other == NULL)
+            if (other == EMBED_NULL)
             {
                 return 0;
             }
@@ -664,7 +664,7 @@ void taylor_velocity(const TorusVector *datum, Viscosity viscosity, unsigned ord
     {
         TorusVector nonlinear;
         nonlinear_sum(velocities, velocities, step, &nonlinear);
-        if (pressures != NULL)
+        if (pressures != EMBED_NULL)
         {
             pressure_of(&nonlinear, &pressures[step]);
         }
@@ -928,7 +928,7 @@ static int mode_in_box(const embed_i32 mode[TORUS_AXES], embed_i64 radius, const
 
 void scalar_within_box(const TorusScalar *scalar, embed_i64 radius, TorusScalar *result)
 {
-    scalar_filter(scalar, mode_in_box, radius, NULL, result);
+    scalar_filter(scalar, mode_in_box, radius, EMBED_NULL, result);
 }
 
 embed_i64 vec_mode_radius(const TorusVector *vector)

@@ -23,7 +23,7 @@ __device__ void obsignatio_chunk_span(const unsigned char *bytes, unsigned long 
         const unsigned long long remain = length - start;
         // the take is at max one chunk's 1024 bytes. It fits an unsigned int
         const unsigned int take = (remain < OBSIGNATIO_CHUNK_BYTES) ? (unsigned int)remain : OBSIGNATIO_CHUNK_BYTES;
-        const ObsignatioSource source = {&bytes[message * stride], NULL, 0ULL, 0ULL, length};
+        const ObsignatioSource source = {&bytes[message * stride], EMBED_NULL, 0ULL, 0ULL, length};
         ObsignatioNode node;
         obsignatio_chunk(key.words, mode, &source, start, take, chunk, &node);
         if (chunks == 1ULL)
@@ -105,7 +105,7 @@ __device__ void obsignatio_bits_span(const unsigned int *limbs, const unsigned l
     {
         const unsigned long long end = ((message + 1ULL) < messages) ? offsets[message + 1ULL] : bits;
         const unsigned long long length = end - offsets[message];
-        const ObsignatioSource source = {NULL, limbs, offsets[message], length,
+        const ObsignatioSource source = {EMBED_NULL, limbs, offsets[message], length,
                                          OBSIGNATIO_LENGTH_BYTES + ((length + 7ULL) / 8ULL)};
         obsignatio_digest(key.words, mode, &source, &signa[message * OBSIGNATIO_SIGNUM_BYTES], OBSIGNATIO_SIGNUM_BYTES);
     }

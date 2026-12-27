@@ -51,7 +51,7 @@ static void text_kept(char *out, unsigned long long capacity, const char *text)
 
 static void notice_given(const NoticesCfg *args)
 {
-    text_kept(s_notice, sizeof(s_notice), args->text);
+    text_kept(s_notice, EMBED_SIZEOF(s_notice), args->text);
     s_failed = args->failed;
 }
 
@@ -62,7 +62,7 @@ static const char *root_given(void)
 
 static int ask_given(const CliViewCommandsCfg *args)
 {
-    text_kept(s_asked, sizeof(s_asked), args->name);
+    text_kept(s_asked, EMBED_SIZEOF(s_asked), args->name);
     return 1;
 }
 
@@ -76,7 +76,7 @@ static int unwalked_given(void)
 
 static int definition_given(const CliReferencesPlaceCfg *args)
 {
-    text_kept(s_name, sizeof(s_name), args->name);
+    text_kept(s_name, EMBED_SIZEOF(s_name), args->name);
     text_kept(args->path_out, PATH_MAX_LEN, "other.c");
     *args->line_out = 6ULL;
     *args->col_out = 4ULL;
@@ -122,7 +122,7 @@ static int reading_given(void)
 
 static int rename_given(const CliReferencesPlaceCfg *args)
 {
-    text_kept(s_name, sizeof(s_name), args->name);
+    text_kept(s_name, EMBED_SIZEOF(s_name), args->name);
     *args->files_out = 2u;
     return find_given(args);
 }
@@ -147,7 +147,7 @@ static const char *report_given(const CliReferencesLengthCfg *args)
 
 static int actions_given(const ServersActionsCfg *args)
 {
-    text_kept(s_only, sizeof(s_only), (args->only != NULL) ? args->only : "");
+    text_kept(s_only, EMBED_SIZEOF(s_only), (args->only != EMBED_NULL) ? args->only : "");
     s_from = args->from;
     s_to = args->to;
     mmgr_line_put(args->out, s_titles);
@@ -157,7 +157,7 @@ static int actions_given(const ServersActionsCfg *args)
 
 static int act_given(const ServersActionsCfg *args)
 {
-    text_kept(s_title, sizeof(s_title), args->title);
+    text_kept(s_title, EMBED_SIZEOF(s_title), args->title);
     mmgr_line_put(args->out, s_edits);
     mmgr_line_put(args->err_msg, s_acts ? "" : s_why);
     return s_acts;
@@ -180,7 +180,7 @@ static int s_jobs_taken;
 
 static int later_given(const ServersRunCtx *args)
 {
-    s_job = s_jobs_taken ? args->run : NULL;
+    s_job = s_jobs_taken ? args->run : EMBED_NULL;
     return s_jobs_taken;
 }
 
@@ -236,7 +236,7 @@ static void views_ended(void)
 void setUp(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     views_ended();
@@ -261,7 +261,7 @@ void setUp(void)
     s_unwalked = 0;
     s_definition.waits = 0;
     s_searches = 0;
-    s_job = NULL;
+    s_job = EMBED_NULL;
     s_jobs_taken = 1;
     s_fixes.going = 0;
     s_fixes.waits = 0;
@@ -273,13 +273,14 @@ void tearDown(void)
     views_ended();
 }
 
-// the command `name` with the word `word`, NULL for none: what it gave, -1 where the module has no command of the name
+// the command `name` with the word `word`, EMBED_NULL for none: what it gave, -1 where the module has no command of the
+// name
 static int ran(const char *name, const char *word)
 {
     const char *const words[1] = {word};
     int answer = -1;
     (void)cli_symbol_commands_command(&(CliViewCommandsCfg){
-        .name = name, .words = words, .count = (word != NULL) ? 1u : 0u, .root = s_tree, .ran_out = &answer});
+        .name = name, .words = words, .count = (word != EMBED_NULL) ? 1u : 0u, .root = s_tree, .ran_out = &answer});
     return answer;
 }
 
@@ -287,7 +288,7 @@ static int ran(const char *name, const char *word)
 static void searched(const char *name)
 {
     s_notice[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, ran(name, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran(name, EMBED_NULL));
     TEST_ASSERT_TRUE(cli_symbol_commands_waits());
     TEST_ASSERT_EQUAL_STRING("", s_notice);
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
@@ -299,7 +300,7 @@ static void fixes_answered(void)
 {
     const ServersJob job = s_job;
     TEST_ASSERT_NOT_NULL(job);
-    s_job = NULL;
+    s_job = EMBED_NULL;
     TEST_ASSERT_TRUE(cli_symbol_commands_waits());
     TEST_ASSERT_FALSE(cli_symbol_commands_step());
     job(&(ServersJobCfg){.size = 0ULL});
@@ -320,7 +321,7 @@ static void fixed(const char *name, const char *word)
 static void displayed(const char *text, unsigned long long line, unsigned long long col)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const Position place = {line, col};
     cli_unity_file(s_tree, "a.c", text);
     TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, "a.c", 20u, 80u, &place, &err_msg) >= 0, why);
@@ -333,18 +334,18 @@ void test_each_command_needs_a_file_and_the_definition_a_name(void)
     static const char *const s_names[7] = {
         "definition", "find-all-references", "peek-call-hierarchy", "peek-definition",
         "rename",     "quick-fix",           "extract-function"};
-    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", EMBED_NULL));
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         s_notice[0] = '\0';
-        TEST_ASSERT_EQUAL_INT_MESSAGE(0, ran(s_names[at], NULL), s_names[at]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, ran(s_names[at], EMBED_NULL), s_names[at]);
         TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-file"), s_notice);
     }
     displayed("   \n", 0ULL, 1ULL);
-    TEST_ASSERT_EQUAL_INT(0, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("definition", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-symbol"), s_notice);
     s_notice[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(0, ran("rename", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("rename", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-symbol"), s_notice);
     TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
 }
@@ -352,14 +353,14 @@ void test_each_command_needs_a_file_and_the_definition_a_name(void)
 void test_the_definition_opens_its_file_or_a_peek(void)
 {
     displayed("int area;\n", 0ULL, 5ULL);
-    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("area", s_name);
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
     TEST_ASSERT_EQUAL_STRING("other.c", open->path);
     TEST_ASSERT_TRUE(open->placed && (open->place.line == 6ULL) && (open->place.col == 4ULL));
     TEST_ASSERT_NULL(cli_symbol_commands_peek_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("peek-definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("peek-definition", EMBED_NULL));
     TEST_ASSERT_NULL(cli_view_opens_taken());
     const CliSymbolPeek *const peek = cli_symbol_commands_peek_taken();
     TEST_ASSERT_NOT_NULL(peek);
@@ -367,7 +368,7 @@ void test_the_definition_opens_its_file_or_a_peek(void)
     TEST_ASSERT_EQUAL_STRING("other.c", peek->path);
     TEST_ASSERT_NULL(cli_symbol_commands_peek_taken());
     s_finds = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("definition", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-commands.window-cannot-find-declaration"), s_notice);
 }
 
@@ -376,7 +377,7 @@ void test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_go
     displayed("int area;\n", 0ULL, 5ULL);
     TEST_ASSERT_FALSE(cli_symbol_commands_step());
     s_unwalked = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", EMBED_NULL));
     TEST_ASSERT_TRUE(cli_symbol_commands_waits());
     TEST_ASSERT_NULL(cli_view_opens_taken());
     TEST_ASSERT_FALSE(cli_symbol_commands_step());
@@ -390,15 +391,15 @@ void test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_go
     TEST_ASSERT_FALSE(cli_symbol_commands_step());
     // the peek waits too, and the last ask alone goes on
     s_unwalked = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
-    TEST_ASSERT_EQUAL_INT(1, ran("peek-definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("peek-definition", EMBED_NULL));
     s_unwalked = 0;
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
     TEST_ASSERT_NULL(cli_view_opens_taken());
     TEST_ASSERT_NOT_NULL(cli_symbol_commands_peek_taken());
     // a name that the tree does not have gets its notice after the reading
     s_unwalked = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", EMBED_NULL));
     s_unwalked = 0;
     s_finds = 0;
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
@@ -410,14 +411,14 @@ void test_a_definition_that_waits_goes_with_the_cursor_or_the_view_it_was_for(vo
     char key[NAME_MAX_LEN];
     displayed("int area;\n", 0ULL, 5ULL);
     s_unwalked = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", EMBED_NULL));
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     displayed("int area;\n", 0ULL, 1ULL);
     s_unwalked = 0;
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
     TEST_ASSERT_NULL(cli_view_opens_taken());
     s_unwalked = 1;
-    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", EMBED_NULL));
     views_ended();
     s_unwalked = 0;
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
@@ -465,7 +466,7 @@ void test_the_references_show_in_their_pane_or_in_a_peek(void)
     s_why = "";
     s_finds = 1;
     s_rows = 3u;
-    TEST_ASSERT_EQUAL_INT(1, ran("peek-references", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("peek-references", EMBED_NULL));
     displayed("int area;\n", 0ULL, 1ULL);
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
     TEST_ASSERT_NULL(cli_symbol_commands_peek_taken());
@@ -474,7 +475,7 @@ void test_the_references_show_in_their_pane_or_in_a_peek(void)
 void test_a_rename_takes_its_word_or_asks_for_the_box(void)
 {
     displayed("int area;\n", 0ULL, 5ULL);
-    TEST_ASSERT_EQUAL_INT(1, ran("rename", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("rename", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_RENAME, cli_symbol_commands_wish_taken());
     TEST_ASSERT_EQUAL_STRING("", s_name);
     s_finds = 3;
@@ -500,11 +501,11 @@ void test_the_fixes_are_the_rows_of_a_menu(void)
     char key[NAME_MAX_LEN];
     displayed("int area;\n", 0ULL, 5ULL);
     // a file that no server serves has no fix
-    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-code-actions"), s_notice);
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     TEST_ASSERT_TRUE(view_served_set(&(ViewFullCfg){.key = key, .full = "/tree/a.c"}));
-    fixed("quick-fix", NULL);
+    fixed("quick-fix", EMBED_NULL);
     TEST_ASSERT_FALSE(cli_symbol_commands_waits());
     TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_ACTIONS, cli_symbol_commands_wish_taken());
@@ -513,19 +514,19 @@ void test_the_fixes_are_the_rows_of_a_menu(void)
     TEST_ASSERT_TRUE((s_from.line == s_to.line) && (s_from.col == s_to.col));
     s_count = 0;
     s_titles = "";
-    fixed("quick-fix", NULL);
+    fixed("quick-fix", EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-code-actions"), s_notice);
     s_count = -1;
     s_why = "no server";
-    fixed("quick-fix", NULL);
+    fixed("quick-fix", EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("no server", s_notice);
     // one action of any kind still opens the menu, and the one action of a kind runs at once
     s_count = 1;
     s_why = "";
     s_titles = "Extract it\n";
-    fixed("quick-fix", NULL);
+    fixed("quick-fix", EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("", s_title);
-    fixed("extract-function", NULL);
+    fixed("extract-function", EMBED_NULL);
     fixes_answered();
     TEST_ASSERT_EQUAL_STRING("refactor.extract.function", s_only);
     TEST_ASSERT_EQUAL_STRING("Extract it", s_title);
@@ -533,7 +534,7 @@ void test_the_fixes_are_the_rows_of_a_menu(void)
 
 void test_a_fix_writes_its_edits_and_says_what_it_did(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("quick-fix-apply", s_asked);
     fixed("quick-fix-apply", "Add it");
     TEST_ASSERT_EQUAL_STRING("Add it", s_title);
@@ -566,7 +567,7 @@ static void typed(void)
 {
     char key[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                      .input = &(ViewInput){.type = VIEW_TEXT, .text = "x", .length = 1ULL}, .err_msg = &err_msg);
@@ -578,7 +579,7 @@ void test_a_text_that_changes_before_the_answer_gets_no_menu_and_no_edit(void)
     displayed("int area;\n", 0ULL, 5ULL);
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     TEST_ASSERT_TRUE(view_served_set(&(ViewFullCfg){.key = key, .full = "/tree/a.c"}));
-    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", EMBED_NULL));
     typed();
     fixes_answered();
     TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
@@ -601,10 +602,10 @@ void test_an_ask_waits_for_the_end_of_the_one_that_runs(void)
     displayed("int area;\n", 0ULL, 5ULL);
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     TEST_ASSERT_TRUE(view_served_set(&(ViewFullCfg){.key = key, .full = "/tree/a.c"}));
-    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", "Add it"));
     // a fix to apply keeps its place
-    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", EMBED_NULL));
     fixes_answered();
     TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
     TEST_ASSERT_EQUAL_STRING("", s_title);

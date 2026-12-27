@@ -35,7 +35,7 @@ static unsigned int rows(void)
 // whether the row at the place `at` has the text `text` and came `times` times
 static int row_is(unsigned int at, const char *text, unsigned int times)
 {
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     return EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = at, .row_out = &row) &&
            cellul.eq(&(CatenaFinitaCfg){.src = row->text, .other = text, .cap = R2D_CONSOLE_BYTES}) &&
            (row->length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = R2D_CONSOLE_BYTES})) &&
@@ -55,7 +55,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     cli_check((rows() == 0u) && (EMBED_CALL(r2d_console.last, R2dConsoleCfg, .at = 0u) == R2D_CONSOLE_ROWS),
               "a new Console has no row");
     put("");
@@ -81,13 +81,13 @@ int program_main(int word_count, char **words)
     char text[R2D_CONSOLE_BYTES + 8u];
     for (unsigned int number = 0u; number < (R2D_CONSOLE_ROWS + 2u); number += 1u)
     {
-        numbered(text, sizeof(text), number);
+        numbered(text, EMBED_SIZEOF(text), number);
         put(text);
     }
     cli_check((rows() == R2D_CONSOLE_ROWS) && row_is(0u, "row 2", 1u) && row_is(R2D_CONSOLE_ROWS - 1u, "row 129", 1u),
               "a full Console lets its oldest rows go");
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'a', .bytes = sizeof(text));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'a', .bytes = EMBED_SIZEOF(text));
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = text, .length = R2D_CONSOLE_BYTES - 1u);
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = text, .length = R2D_CONSOLE_BYTES);
     cli_check(EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&

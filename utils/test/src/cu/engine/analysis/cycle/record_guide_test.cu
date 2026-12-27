@@ -77,7 +77,7 @@ int program_main(int count, char **arguments)
     results.line.out = (char *)platform_cell_taken((embed_word)GUIDE_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }
@@ -95,17 +95,17 @@ int program_main(int count, char **arguments)
         {ENGINE_RECORD_COMPARE, 4u, 5u, 0u},      // 5 errored: reads itself
     };
     EngineRecordStep program[6];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program, .src = steps, .bytes = sizeof(steps));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program, .src = steps, .bytes = EMBED_SIZEOF(steps));
     const unsigned int field_bits[3] = {32u, 16u, 16u};
     const unsigned int field_offset[3] = {0u, 32u, 0u};
     const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {2u, 1u, 0u};
     const unsigned int outputs[2] = {4u, 5u};
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
 
     // a step that reads itself or a later step errors at encode
     EngineRecordKey key;
-    KeymathRecordRequest encode_request = {program, 6u, field_bits, 3u, 2u, outputs, 2u, NULL, 0u, &key, &error};
+    KeymathRecordRequest encode_request = {program, 6u, field_bits, 3u, 2u, outputs, 2u, EMBED_NULL, 0u, &key, &error};
     guide_check(&results, keymath_record_encode(&encode_request) == KEYMATH_ERROR,
                 "a step reading itself errors at encode");
 
@@ -114,7 +114,7 @@ int program_main(int count, char **arguments)
     program[5].left = 0u;
     program[5].right = 0u;
     EngineRecordStep full[7];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = full, .src = program, .bytes = sizeof(program));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = full, .src = program, .bytes = EMBED_SIZEOF(program));
     full[6].operation = ENGINE_RECORD_COMPARE;
     full[6].left = 4u;
     full[6].right = 5u;
@@ -129,22 +129,22 @@ int program_main(int count, char **arguments)
     guide_check(&results, ok && (key.term[3].bits == 32u) && (key.term[4].bits == 33u) && (key.term[6].bits == 1u),
                 "the encoding derives 32 bits for v . dt, 33 for x + v . dt and 1 for the comparison");
     EngineRecordLayout layout;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = EMBED_SIZEOF(layout), .val = 0);
     const KeyScheduleRecordRequest layout_request = {&key, field_offset, 3u, in_limbs, 1, &layout, &error};
     ok = ok && (key_schedule_record_layout(&layout_request) != KEY_SCHEDULE_ERROR);
     guide_check(&results, ok, "the example program arranges");
     // The job declares the most that the test holds on the device at once. That is the arrangement on the device, or
     // the load, or the record with the bodies, the time step, the index, the records and the cells of the run
     const LayoutRequest device_request = {full,     7u,           field_bits, field_offset, 3u, 2u,
-                                          in_limbs, full_outputs, 2u,         NULL,         0u, 1};
-    const unsigned long long member_bytes = (unsigned long long)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int);
+                                          in_limbs, full_outputs, 2u,         EMBED_NULL,   0u, 1};
+    const unsigned long long member_bytes = (unsigned long long)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int);
     const unsigned long long arranged = (ok != 0) ? layout_device_bytes(&device_request, key.arena_capacity) : 0ULL;
     const unsigned long long loaded = (ok != 0) ? cycle_record_load_bytes(&layout) : 0ULL;
-    const unsigned long long swept =
-        (ok != 0)
-            ? (cycle_record_bytes(&layout) + (3ULL * platform_cell_bytes(member_bytes)) +
-               platform_cell_bytes(sizeof(unsigned int)) + cycle_record_run_bytes(layout.out_limbs, GUIDE_TEST_BODIES))
-            : 0ULL;
+    const unsigned long long swept = (ok != 0)
+                                         ? (cycle_record_bytes(&layout) + (3ULL * platform_cell_bytes(member_bytes)) +
+                                            platform_cell_bytes(EMBED_SIZEOF(unsigned int)) +
+                                            cycle_record_run_bytes(layout.out_limbs, GUIDE_TEST_BODIES))
+                                         : 0ULL;
     unsigned long long declared = (arranged > loaded) ? arranged : loaded;
     declared = (swept > declared) ? swept : declared;
     ok = ok && sim_job_submit(&job, "record_guide_test", count, arguments, declared);
@@ -157,23 +157,23 @@ int program_main(int count, char **arguments)
                     (layout.step_table[6].out_offset == 34u) && (layout.step_table[6].out_bits == 2u) &&
                     (layout.out_limbs == 2u),
                 "the outputs pack as x' in bits 0..33 and the side in bits 34..35 of a 2-limb record");
-    CycleRecord *record = NULL;
+    CycleRecord *record = EMBED_NULL;
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
     guide_check(&results, ok, "the example program loads");
 
     // the bodies (member 0) and the one time step (member 1), paired by the index
     unsigned int *const bodies =
-        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int step_record[1] = {0u};
     unsigned int *const index =
-        (unsigned int *)platform_cell_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out =
-        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out =
-        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const long long dt = 37;
     guide_put(step_record, 0u, 16u, dt);
@@ -186,26 +186,29 @@ int program_main(int count, char **arguments)
         index[2u * body] = body;
         index[(2u * body) + 1u] = 0u;
     }
-    unsigned int *device_bodies = NULL;
-    unsigned int *device_step = NULL;
-    unsigned int *device_index = NULL;
-    unsigned int *device_record = NULL;
-    ok = ok && (bodies != NULL) && (index != NULL) && (host_out != NULL) && (device_out != NULL) &&
-         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+    unsigned int *device_bodies = EMBED_NULL;
+    unsigned int *device_step = EMBED_NULL;
+    unsigned int *device_index = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
+    ok = ok && (bodies != EMBED_NULL) && (index != EMBED_NULL) && (host_out != EMBED_NULL) &&
+         (device_out != EMBED_NULL) &&
+         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_bodies)) &&
-         (platform_device_room_taken(sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&device_step)) &&
-         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken(EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_step)) &&
+         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_index)) &&
-         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_record)) &&
          (platform_device_crossed_into(device_bodies, bodies,
-                                       (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int))) &&
-         (platform_device_crossed_into(device_step, step_record, sizeof(unsigned int))) &&
-         (platform_device_crossed_into(device_index, index, (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
+                                       (embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int))) &&
+         (platform_device_crossed_into(device_step, step_record, EMBED_SIZEOF(unsigned int))) &&
+         (platform_device_crossed_into(device_index, index,
+                                       (embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {record,
-                                           {device_bodies, device_step, NULL},
+                                           {device_bodies, device_step, EMBED_NULL},
                                            {GUIDE_TEST_BODIES, 1ULL, 0ULL},
                                            device_index,
                                            GUIDE_TEST_BODIES,
@@ -213,17 +216,17 @@ int program_main(int count, char **arguments)
                                            &error};
         ok = (cycle_record_run(&run) == (long)GUIDE_TEST_BODIES) &&
              (platform_device_crossed_out(device_out, device_record,
-                                          (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
+                                          (embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int)));
     }
     guide_check(&results, ok, "the example sweeps on the device");
-    const CycleRecordHostRequest host = {&layout, {bodies, step_record, NULL}, {GUIDE_TEST_BODIES, 1ULL, 0ULL},
-                                         index,   GUIDE_TEST_BODIES,           host_out,
-                                         &error};
+    const CycleRecordHostRequest host = {
+        &layout, {bodies, step_record, EMBED_NULL}, {GUIDE_TEST_BODIES, 1ULL, 0ULL}, index, GUIDE_TEST_BODIES, host_out,
+        &error};
     const int host_ran = (ok != 0) && (cycle_record_run_host(&host) == (long)GUIDE_TEST_BODIES);
     guide_check(&results, host_ran, "the example runs on the host");
     guide_check(&results,
                 host_ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                        .bytes = (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)) == 0),
+                                        .bytes = (embed_word)GUIDE_TEST_BODIES * 2u * EMBED_SIZEOF(unsigned int)) == 0),
                 "the device's records equal the host's word for word");
     int right = host_ran;
     for (unsigned int body = 0u; (right != 0) && (body < GUIDE_TEST_BODIES); body += 1u)
@@ -241,9 +244,9 @@ int program_main(int count, char **arguments)
     // error in an error of its own, since `error` already contains the encoding's error above
     index[0] = GUIDE_TEST_BODIES;
     EngineError over_limit_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &over_limit_error, .bytes = sizeof(over_limit_error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &over_limit_error, .bytes = EMBED_SIZEOF(over_limit_error), .val = 0);
     const CycleRecordHostRequest over_limit = {&layout,
-                                               {bodies, step_record, NULL},
+                                               {bodies, step_record, EMBED_NULL},
                                                {GUIDE_TEST_BODIES, 1ULL, 0ULL},
                                                index,
                                                GUIDE_TEST_BODIES,
@@ -262,7 +265,7 @@ int program_main(int count, char **arguments)
     platform_cell_released(index, platform_place_g_program_owner);
     platform_cell_released(host_out, platform_place_g_program_owner);
     platform_cell_released(device_out, platform_place_g_program_owner);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         cycle_record_release(record);
     }

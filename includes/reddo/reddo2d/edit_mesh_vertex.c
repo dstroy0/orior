@@ -68,9 +68,9 @@ int reddo2d_edit_mesh_taken(const Reddo2dEditCfg *args)
     set->numbers = attachment->numbers;
     set->weights = attachment->links;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->number, .src = &skeleton->numbers[attachment->first_number],
-               .bytes = attachment->numbers * sizeof(float));
+               .bytes = attachment->numbers * EMBED_SIZEOF(float));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mesh->uv, .src = &skeleton->numbers[attachment->first_uv],
-               .bytes = attachment->uvs * sizeof(float));
+               .bytes = attachment->uvs * EMBED_SIZEOF(float));
     for (unsigned int weight = 0u; weight < attachment->links; weight += 1u)
     {
         set->bone[weight] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_link + weight]);
@@ -385,7 +385,7 @@ int reddo2d_edit_mesh_edge_made(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditMesh));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     edit_mesh_edge_put(to, args->vertex, args->vertex_to);
     if ((to->edges == from->edges) || !edit_mesh_triangled_ordered(to))
     {
@@ -410,7 +410,7 @@ int reddo2d_edit_mesh_edge_deleted(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditMesh));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     // the last edge takes the place of the edge that goes
     to->edges -= 1u;
     to->edge[2u * args->edge] = to->edge[2u * to->edges];

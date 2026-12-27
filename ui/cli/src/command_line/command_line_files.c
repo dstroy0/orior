@@ -31,12 +31,12 @@ typedef struct
     char made[1u << 24u];
 } CliFilesWorkState;
 
-// the command's work state taken: its cell, or NULL reported on the errors
+// the command's work state taken: its cell, or EMBED_NULL reported on the errors
 static CliFilesWorkState *files_work_state_take(void)
 {
     CliFilesWorkState *const work_state =
-        g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_command_line_owner);
-    if (work_state == NULL)
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work_state), g_command_line_owner);
+    if (work_state == EMBED_NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                    .text = command_line_message("command-line-files.not-enough-memory-file"));
@@ -74,25 +74,25 @@ EMBED_INLINE unsigned int files_tree(const CommandLineFilesCtx *args)
     unsigned long long size = args->size;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &args->work_state->json,
                .node_json_node_pointer = args->work_state->node,
-               .nodes_max = sizeof(args->work_state->node) / sizeof(args->work_state->node[0]),
-               .text_out = args->work_state->tree_text, .text_max = sizeof(args->work_state->tree_text));
+               .nodes_max = EMBED_SIZEOF(args->work_state->node) / EMBED_SIZEOF(args->work_state->node[0]),
+               .text_out = args->work_state->tree_text, .text_max = EMBED_SIZEOF(args->work_state->tree_text));
     char why[256];
-    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    VerbaLinea ignored = {why, EMBED_SIZEOF(why), 0ULL};
     return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &args->work_state->json,
                       .text = text, .size = size, .tokens = args->work_state->token,
-                      .tokens_max = sizeof(args->work_state->token) / sizeof(args->work_state->token[0]),
+                      .tokens_max = EMBED_SIZEOF(args->work_state->token) / EMBED_SIZEOF(args->work_state->token[0]),
                       .err_msg = &ignored);
 }
 
 // a line of the errors: the message `message`, with the file `one` and the reason `three` in their places
 EMBED_INLINE void files_err(const CommandLineFilesCtx *args)
 {
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+    VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = args->message,
                       .out = &line,
                       .names = (const char *const[]){"file", "why"},
-                      .values = (const char *const[]){args->one, (args->three != NULL) ? args->three : ""},
+                      .values = (const char *const[]){args->one, (args->three != EMBED_NULL) ? args->three : ""},
                       .count = 2u});
     EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->work_state->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
@@ -132,7 +132,7 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
     }
     char root_text[PATH_MAX_LEN];
     char err_buf[4096];
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     if (!EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
                     .err_msg = &err_msg))
     {
@@ -149,7 +149,7 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
                    .message = "command-line-files.no-runner", .one = words[0]);
         return NO_CODE;
     }
-    VerbaLinea run = {args->work_state->read, sizeof(args->work_state->read), 0ULL};
+    VerbaLinea run = {args->work_state->read, EMBED_SIZEOF(args->work_state->read), 0ULL};
     if (!EMBED_CALL(cli_run_file.line, CliRunFileCfg, .root = root_text, .path = path, .language = language,
                     .out = &run, .err_msg = &err_msg))
     {
@@ -163,9 +163,9 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &args->work_state->json, .object = tree, .name = "line"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     char bash[PATH_MAX_LEN];
-    if ((line == NULL) || !EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = &err_msg))
+    if ((line == EMBED_NULL) || !EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
@@ -173,9 +173,10 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
     }
     EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
                .message = "command-line-files.command-shown", .one = line);
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
+               .size = EMBED_SIZEOF(cell->path));
     const PlatformSetting setting = {"PATH", cell->path};
-    const char *const command[4] = {bash, "-c", line, NULL};
+    const char *const command[4] = {bash, "-c", line, EMBED_NULL};
     long long run_result = 0LL;
     err_msg.at = 0ULL;
     int code = NO_CODE;
@@ -195,13 +196,13 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
 
 EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
 {
-    CliFilesRunWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliFilesRunWordsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = files_run_words_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return done;
@@ -226,10 +227,11 @@ EMBED_INLINE void files_join(const CommandLineFilesCtx *args)
                                           .node = args->node, .name = args->name);
     for (unsigned int item = first; item != JSON_NONE; item = args->work_state->json.node[item].next)
     {
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = &args->work_state->json, .node = item, .length_pointer = NULL);
+        const char *const text =
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
+                       .node = item, .length_pointer = EMBED_NULL);
         mmgr_line_put(args->out, (item != first) ? args->between : "");
-        mmgr_line_put(args->out, (text != NULL) ? text : "");
+        mmgr_line_put(args->out, (text != EMBED_NULL) ? text : "");
     }
 }
 
@@ -247,7 +249,7 @@ EMBED_INLINE double files_number(const CommandLineFilesCtx *args)
     }
     char text[64];
     const unsigned long long length = args->work_state->json.node[number].length;
-    const unsigned long long copied_len = (length < sizeof(text)) ? length : sizeof(text) - 1u;
+    const unsigned long long copied_len = (length < EMBED_SIZEOF(text)) ? length : EMBED_SIZEOF(text) - 1u;
     memor.cpy(&(MemoriaCfg){.dst = text,
                             .src = args->work_state->json.text + args->work_state->json.node[number].text,
                             .bytes = copied_len});
@@ -267,14 +269,14 @@ static unsigned long long files_whole(double value)
     return (value >= 18446744073709551616.0) ? ~0ULL : (unsigned long long)value;
 }
 
-// the text member of `node` named `name`, or NULL where it has none
+// the text member of `node` named `name`, or EMBED_NULL where it has none
 EMBED_INLINE const char *files_member_text(const CommandLineFilesCtx *args)
 {
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
                       .node =
                           EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                      .json_read = &args->work_state->json, .object = args->node, .name = args->name),
-                      .length_pointer = NULL);
+                      .length_pointer = EMBED_NULL);
 }
 
 // the work state's line printed on the output
@@ -291,8 +293,8 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
     const unsigned int check = args->node;
     char settings[ERR_MSG_MAX_LEN];
     char barriers[ERR_MSG_MAX_LEN];
-    VerbaLinea settings_line = {settings, sizeof(settings), 0ULL};
-    VerbaLinea barriers_line = {barriers, sizeof(barriers), 0ULL};
+    VerbaLinea settings_line = {settings, EMBED_SIZEOF(settings), 0ULL};
+    VerbaLinea barriers_line = {barriers, EMBED_SIZEOF(barriers), 0ULL};
     if (EMBED_CALL(files_first, CommandLineFilesCtx, .work_state = args->work_state, .node = check,
                    .name = "settings") == JSON_NONE)
     {
@@ -319,7 +321,7 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
         stopped ? "command-line-files.checked-error-stopped" : "command-line-files.checked-error";
     const char *const errors_id =
         stopped ? "command-line-files.checked-errors-stopped" : "command-line-files.checked-errors";
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+    VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
     // a count of errors is a whole number
     command_line_message_put(
         &(MessageCfg){.id = (errors == 1.0) ? one_error : errors_id,
@@ -344,8 +346,9 @@ EMBED_INLINE void files_message_print(const CommandLineFilesCtx *args)
     for (;;)
     {
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '\n'});
-        const unsigned long long size = (end != NULL) ? (unsigned long long)(end - rest)
-                                                      : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
+        const unsigned long long size = (end != EMBED_NULL)
+                                            ? (unsigned long long)(end - rest)
+                                            : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
         EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = rest, .size = size, .from_u64s = &from,
@@ -362,7 +365,7 @@ EMBED_INLINE void files_message_print(const CommandLineFilesCtx *args)
             EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = line);
             head = 0;
         }
-        if (end == NULL)
+        if (end == EMBED_NULL)
         {
             break;
         }
@@ -385,7 +388,7 @@ EMBED_INLINE void files_finding_print(const CommandLineFilesCtx *args)
                                            .node = finding, .name = "message");
     const char *const lifted = EMBED_CALL(files_member_text, CommandLineFilesCtx, .work_state = args->work_state,
                                           .node = finding, .name = "lifted");
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+    VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
     mmgr_line_put(&line, args->file);
     mmgr_line_ch(&line, ':');
     // a line and a column counted from 0 are whole numbers
@@ -401,11 +404,11 @@ EMBED_INLINE void files_finding_print(const CommandLineFilesCtx *args)
                           1ULL,
                       1u);
     mmgr_line_put(&line, ": ");
-    mmgr_line_put(&line, (type != NULL) ? type : "");
+    mmgr_line_put(&line, (type != EMBED_NULL) ? type : "");
     mmgr_line_put(&line, ": ");
     EMBED_CALL(files_message_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line,
-               .text = (message != NULL) ? message : "");
-    if (lifted != NULL)
+               .text = (message != EMBED_NULL) ? message : "");
+    if (lifted != EMBED_NULL)
     {
         line.at = 0ULL;
         mmgr_line_put(&line, "    ");
@@ -439,11 +442,11 @@ EMBED_INLINE void files_report_print(const CommandLineFilesCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &args->work_state->json, .object = args->report, .name = "verdict"),
-                   .length_pointer = NULL);
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+                   .length_pointer = EMBED_NULL);
+    VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
     mmgr_line_put(&line, args->file);
     mmgr_line_put(&line, passes ? ": passes: " : ": fails: ");
-    mmgr_line_put(&line, (verdict != NULL) ? verdict : "");
+    mmgr_line_put(&line, (verdict != EMBED_NULL) ? verdict : "");
     EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = args->work_state->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
@@ -501,8 +504,8 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
             code = NO_CODE;
             continue;
         }
-        VerbaLinea report = {args->work_state->read, sizeof(args->work_state->read), 0ULL};
-        VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+        VerbaLinea report = {args->work_state->read, EMBED_SIZEOF(args->work_state->read), 0ULL};
+        VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
         if (!EMBED_CALL(cli_validate_path.validate, CliValidatePathCfg, .id_read = tool, .path = path,
                         .report = &report, .err_msg = &err_msg))
         {
@@ -524,7 +527,7 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
         }
         if (json)
         {
-            VerbaLinea pretty = {args->work_state->made, sizeof(args->work_state->made), 0ULL};
+            VerbaLinea pretty = {args->work_state->made, EMBED_SIZEOF(args->work_state->made), 0ULL};
             if (tree != JSON_NONE)
             {
                 EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &args->work_state->json,
@@ -557,7 +560,7 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         return NO_CODE;
     }
     const unsigned long long size =
-        qry_member_file_read(file, (unsigned char *)args->work_state->read, sizeof(args->work_state->read));
+        qry_member_file_read(file, (unsigned char *)args->work_state->read, EMBED_SIZEOF(args->work_state->read));
     if ((size == QRY_MEMBER_UNREAD) ||
         !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = args->work_state->read, .size = size))
     {
@@ -565,8 +568,8 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
                    .message = "command-line-files.cannot-read", .one = file);
         return NO_CODE;
     }
-    VerbaLinea formatted = {args->work_state->made, sizeof(args->work_state->made), 0ULL};
-    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    VerbaLinea formatted = {args->work_state->made, EMBED_SIZEOF(args->work_state->made), 0ULL};
+    VerbaLinea err_msg = {err_buf, EMBED_SIZEOF(err_buf), 0ULL};
     if (!EMBED_CALL(cli_format_path.format, CliFormatPathCfg, .path = full, .language = language,
                     .text = args->work_state->read, .length = size, .out = &formatted, .err_msg = &err_msg))
     {
@@ -580,12 +583,12 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         .node = EMBED_CALL(files_tree, CommandLineFilesCtx, .work_state = args->work_state,
                            .text = args->work_state->made, .size = mmgr_line_ok(&formatted) ? formatted.at : 0ULL),
         .length_pointer = &length);
-    if ((text != NULL) && (length == size) &&
+    if ((text != EMBED_NULL) && (length == size) &&
         (memor.cmp(&(MemoriaCfg){.src = text, .other = args->work_state->read, .bytes = size}) == 0))
     {
         return 0;
     }
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+    VerbaLinea line = {args->work_state->line, EMBED_SIZEOF(args->work_state->line), 0ULL};
     if (args->check)
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-files.would-change",
@@ -596,8 +599,8 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
         return NO_CODE;
     }
-    if ((text == NULL) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
-                                      .bytes = text, .size = length))
+    if ((text == EMBED_NULL) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
+                                            .path = file, .bytes = text, .size = length))
     {
         EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
                    .message = "command-line-files.cannot-write", .one = file);
@@ -639,7 +642,7 @@ EMBED_INLINE int files_format(const CommandLineFilesCtx *args)
 int command_line_run_file_words(const CommandLineWordsCountCtx *args)
 {
     CliFilesWorkState *const work_state = files_work_state_take();
-    if (work_state == NULL)
+    if (work_state == EMBED_NULL)
     {
         return NO_CODE;
     }
@@ -652,7 +655,7 @@ int command_line_run_file_words(const CommandLineWordsCountCtx *args)
 int command_line_validate_files(const CommandLineWordsCountCtx *args)
 {
     CliFilesWorkState *const work_state = files_work_state_take();
-    if (work_state == NULL)
+    if (work_state == EMBED_NULL)
     {
         return NO_CODE;
     }
@@ -665,7 +668,7 @@ int command_line_validate_files(const CommandLineWordsCountCtx *args)
 int command_line_format_files(const CommandLineWordsCountCtx *args)
 {
     CliFilesWorkState *const work_state = files_work_state_take();
-    if (work_state == NULL)
+    if (work_state == EMBED_NULL)
     {
         return NO_CODE;
     }

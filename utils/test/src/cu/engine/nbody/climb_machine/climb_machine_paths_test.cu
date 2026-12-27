@@ -137,7 +137,7 @@ static unsigned int climb_test_voxel(const int *place)
 // whose peak meets the peak of an earlier blob steps along the width until its peak is free
 static void climb_test_frame_drawn(const ClimbTestBlobs *blobs, unsigned int at, ClimbTestFrame *frame)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = EMBED_SIZEOF(*frame), .val = 0);
     frame->leaves = CLIMB_TEST_BLOBS[at];
     const unsigned int extents[3] = {CLIMB_TEST_DEPTH, CLIMB_TEST_HEIGHT, CLIMB_TEST_WIDTH};
     for (unsigned int blob = 0u; blob < frame->leaves; blob++)
@@ -158,7 +158,7 @@ static void climb_test_frame_drawn(const ClimbTestBlobs *blobs, unsigned int at,
             for (unsigned int earlier = 0u; earlier < blob; earlier++)
             {
                 taken |= (EMBED_CALL(memor.cmp, MemoriaCfg, .src = frame->center[earlier], .other = frame->center[blob],
-                                     .bytes = sizeof(frame->center[blob])) == 0);
+                                     .bytes = EMBED_SIZEOF(frame->center[blob])) == 0);
             }
             const int last = (frame->center[blob][2] >= ((int)CLIMB_TEST_WIDTH - 2));
             frame->center[blob][2] =
@@ -235,8 +235,8 @@ static unsigned long long climb_test_signum(const ClimbTestAnswer *answer)
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioSignumRequest request = {answer->bytes, answer->count,           NULL,  OBSIGNATIO_MODE_HASH,
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSignumRequest request = {answer->bytes, answer->count,           EMBED_NULL, OBSIGNATIO_MODE_HASH,
                                              signum,        OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((answer->fits == 0) || (answer->count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
@@ -296,7 +296,8 @@ static int climb_test_extents_agree(const ClimbTestFrame *frame, const unsigned 
         }
     }
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = bounds, .other = extents,
-                      .bytes = (embed_word)frame->leaves * CLIMB_MACHINE_EXTENT_FIELDS * sizeof(unsigned int)) == 0;
+                      .bytes = (embed_word)frame->leaves * CLIMB_MACHINE_EXTENT_FIELDS * EMBED_SIZEOF(unsigned int)) ==
+           0;
 }
 
 // The labels and the positive bits that the machine holds for a frame, read back from the device. 1 where they equal
@@ -306,16 +307,16 @@ static int climb_test_held_agree(const ClimbMachine *machine, unsigned int at, c
 {
     const unsigned int *const device_labels = climb_machine_labels(machine, at);
     const unsigned long long *const device_positive = climb_machine_positive(machine, at);
-    int agree = (device_positive != NULL) &&
-                (platform_device_crossed_out(positive, device_positive, sizeof(frame->positive))) &&
+    int agree = (device_positive != EMBED_NULL) &&
+                (platform_device_crossed_out(positive, device_positive, EMBED_SIZEOF(frame->positive))) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = positive, .other = frame->positive,
-                            .bytes = sizeof(frame->positive)) == 0);
+                            .bytes = EMBED_SIZEOF(frame->positive)) == 0);
     if (labels_held != 0)
     {
-        agree = agree && (device_labels != NULL) &&
-                (platform_device_crossed_out(labels, device_labels, sizeof(frame->labels))) &&
+        agree = agree && (device_labels != EMBED_NULL) &&
+                (platform_device_crossed_out(labels, device_labels, EMBED_SIZEOF(frame->labels))) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = labels, .other = frame->labels,
-                            .bytes = sizeof(frame->labels)) == 0);
+                            .bytes = EMBED_SIZEOF(frame->labels)) == 0);
     }
     return agree;
 }
@@ -333,8 +334,8 @@ static int climb_test_round(ClimbMachine *machine, const ClimbTestFrame *frames,
         // Explicit cast takes the frames apart, 1 or 2, as an int
         const int apart = (int)(later[pair] - earlier[pair]);
         ClimbMachinePair request;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &climbs[pair], .bytes = sizeof(climbs[pair]), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &climbs[pair], .bytes = EMBED_SIZEOF(climbs[pair]), .val = 0);
         request.earlier = earlier[pair];
         request.later = later[pair];
         request.lag[0] = (CLIMB_TEST_DRIFT[0] * apart) - 1;
@@ -355,7 +356,7 @@ static int climb_test_round(ClimbMachine *machine, const ClimbTestFrame *frames,
     ok = ok && (climb_machine_run(machine) != 0);
     for (unsigned int pair = 0u; (ok != 0) && (pair < CLIMB_TEST_PAIRS); pair++)
     {
-        climb_test_put(&answers[0], &climbs[pair], sizeof(climbs[pair]));
+        climb_test_put(&answers[0], &climbs[pair], EMBED_SIZEOF(climbs[pair]));
         for (unsigned int leaf = 0u; leaf < frames[earlier[pair]].leaves; leaf++)
         {
             landed[0] += (climbs[pair].forward[leaf] == (int)leaf) ? 1u : 0u;
@@ -368,15 +369,17 @@ static int climb_test_round(ClimbMachine *machine, const ClimbTestFrame *frames,
     {
         const unsigned int counts[8] = {box.climbers,    box.cells,   box.entries, box.final_score_differ,
                                         box.not_highest, box.crowded, box.broken,  0u};
-        climb_test_put(&answers[1], counts, sizeof(counts));
-        climb_test_put(&answers[1], box.earlier, (unsigned long long)box.climbers * sizeof(unsigned int));
-        climb_test_put(&answers[1], box.later, (unsigned long long)box.climbers * sizeof(unsigned int));
-        climb_test_put(&answers[1], box.leaf, (unsigned long long)box.climbers * sizeof(unsigned int));
-        climb_test_put(&answers[1], box.cell_first, ((unsigned long long)box.climbers + 1ULL) * sizeof(unsigned int));
-        climb_test_put(&answers[1], box.cell_shift, (unsigned long long)box.cells * 3ULL * sizeof(int));
-        climb_test_put(&answers[1], box.entry_first, ((unsigned long long)box.cells + 1ULL) * sizeof(unsigned int));
-        climb_test_put(&answers[1], box.target, (unsigned long long)box.entries * sizeof(unsigned int));
-        climb_test_put(&answers[1], box.count, (unsigned long long)box.entries * sizeof(unsigned int));
+        climb_test_put(&answers[1], counts, EMBED_SIZEOF(counts));
+        climb_test_put(&answers[1], box.earlier, (unsigned long long)box.climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[1], box.later, (unsigned long long)box.climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[1], box.leaf, (unsigned long long)box.climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[1], box.cell_first,
+                       ((unsigned long long)box.climbers + 1ULL) * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[1], box.cell_shift, (unsigned long long)box.cells * 3ULL * EMBED_SIZEOF(int));
+        climb_test_put(&answers[1], box.entry_first,
+                       ((unsigned long long)box.cells + 1ULL) * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[1], box.target, (unsigned long long)box.entries * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[1], box.count, (unsigned long long)box.entries * EMBED_SIZEOF(unsigned int));
     }
     ClimbMachineCore core;
     const int cored = boxed && (climb_machine_core(machine, &core) != 0);
@@ -384,16 +387,16 @@ static int climb_test_round(ClimbMachine *machine, const ClimbTestFrame *frames,
     {
         const unsigned int counts[2] = {core.climbers, core.widths};
         const unsigned long long climbers = (unsigned long long)core.climbers;
-        climb_test_put(&answers[2], counts, sizeof(counts));
-        climb_test_put(&answers[2], core.earlier, climbers * sizeof(unsigned int));
-        climb_test_put(&answers[2], core.later, climbers * sizeof(unsigned int));
-        climb_test_put(&answers[2], core.side, climbers * sizeof(unsigned int));
-        climb_test_put(&answers[2], core.leaf, climbers * sizeof(unsigned int));
-        climb_test_put(&answers[2], core.match, climbers * sizeof(unsigned int));
-        climb_test_put(&answers[2], core.lag, climbers * 3ULL * sizeof(int));
-        climb_test_put(&answers[2], core.width_first, (climbers + 1ULL) * sizeof(unsigned int));
+        climb_test_put(&answers[2], counts, EMBED_SIZEOF(counts));
+        climb_test_put(&answers[2], core.earlier, climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[2], core.later, climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[2], core.side, climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[2], core.leaf, climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[2], core.match, climbers * EMBED_SIZEOF(unsigned int));
+        climb_test_put(&answers[2], core.lag, climbers * 3ULL * EMBED_SIZEOF(int));
+        climb_test_put(&answers[2], core.width_first, (climbers + 1ULL) * EMBED_SIZEOF(unsigned int));
         climb_test_put(&answers[2], core.fields,
-                       (unsigned long long)core.widths * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long));
+                       (unsigned long long)core.widths * CLIMB_MACHINE_CORE_FIELDS * EMBED_SIZEOF(unsigned long long));
     }
     int measured = cored;
     for (unsigned int frame = 0u; (measured != 0) && (frame < 3u); frame++)
@@ -404,7 +407,7 @@ static int climb_test_round(ClimbMachine *machine, const ClimbTestFrame *frames,
             (climb_machine_extents(machine, &request) != 0) && climb_test_extents_agree(&frames[at[frame]], extents);
         climb_test_put(&answers[3], extents,
                        (unsigned long long)frames[at[frame]].leaves * CLIMB_MACHINE_EXTENT_FIELDS *
-                           sizeof(unsigned int));
+                           EMBED_SIZEOF(unsigned int));
     }
     return measured;
 }
@@ -420,20 +423,20 @@ int program_main(int argc, char **argv)
     static const char *const MODES[CLIMB_TEST_MODES] = {"at the peak", "by mass"};
     static const char *const NAMES[CLIMB_TEST_PATHS] = {"the climb", "the box", "the core", "the extents"};
     const unsigned int place = platform_place_g_program_owner;
-    ClimbTestFrame *const frames = (ClimbTestFrame *)platform_cell_taken(CLIMB_TEST_FRAMES * sizeof(ClimbTestFrame),
-                                                                         place, PLATFORM_TIER_TEMPORARY);
+    ClimbTestFrame *const frames = (ClimbTestFrame *)platform_cell_taken(
+        CLIMB_TEST_FRAMES * EMBED_SIZEOF(ClimbTestFrame), place, PLATFORM_TIER_TEMPORARY);
     ClimbTestBlobs *const blobs =
-        (ClimbTestBlobs *)platform_cell_taken(sizeof(ClimbTestBlobs), place, PLATFORM_TIER_TEMPORARY);
-    ClimbTestClimb *const climbs = (ClimbTestClimb *)platform_cell_taken(CLIMB_TEST_PAIRS * sizeof(ClimbTestClimb),
-                                                                         place, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const labels =
-        (unsigned int *)platform_cell_taken(CLIMB_TEST_VOXELS * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
+        (ClimbTestBlobs *)platform_cell_taken(EMBED_SIZEOF(ClimbTestBlobs), place, PLATFORM_TIER_TEMPORARY);
+    ClimbTestClimb *const climbs = (ClimbTestClimb *)platform_cell_taken(
+        CLIMB_TEST_PAIRS * EMBED_SIZEOF(ClimbTestClimb), place, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const labels = (unsigned int *)platform_cell_taken(CLIMB_TEST_VOXELS * EMBED_SIZEOF(unsigned int),
+                                                                     place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const positive = (unsigned long long *)platform_cell_taken(
-        CLIMB_TEST_WORDS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+        CLIMB_TEST_WORDS * EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const bytes = (unsigned char *)platform_cell_taken(CLIMB_TEST_PATHS * CLIMB_TEST_ANSWER_BYTES, place,
                                                                       PLATFORM_TIER_TEMPORARY);
-    if ((frames == NULL) || (blobs == NULL) || (climbs == NULL) || (labels == NULL) || (positive == NULL) ||
-        (bytes == NULL))
+    if ((frames == EMBED_NULL) || (blobs == EMBED_NULL) || (climbs == EMBED_NULL) || (labels == EMBED_NULL) ||
+        (positive == EMBED_NULL) || (bytes == EMBED_NULL))
     {
         return 1;
     }
@@ -457,7 +460,7 @@ int program_main(int argc, char **argv)
         const ClimbMachineExtent extent = {
             CLIMB_TEST_DEPTH, CLIMB_TEST_HEIGHT, CLIMB_TEST_WIDTH, CLIMB_TEST_LEAVES_MAX, CLIMB_TEST_HELD, 1u, 0u};
         ClimbMachine *const machine = climb_machine_open(&extent);
-        int ok = (machine != NULL);
+        int ok = (machine != EMBED_NULL);
         if (ok != 0)
         {
             climb_machine_land_by_mass(machine, mode);

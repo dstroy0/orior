@@ -13,7 +13,7 @@ int skeleton_step_constraint_written(const SkeletonStepCfg *args)
                                                           .key = args->state->editor->key,
                                                           .line = args->state->constraint->read.line,
                                                           .key_word = args->rule->word,
-                                                          .word = held ? word : NULL,
+                                                          .word = held ? word : EMBED_NULL,
                                                           .drag = args->drag});
 }
 
@@ -29,7 +29,7 @@ int skeleton_step_constraint_held_put(const SkeletonStepCfg *args)
         return skeleton_step_visible_key(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = args->drag});
     }
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
     return 0;
 }
 
@@ -50,7 +50,7 @@ int skeleton_step_constraint_positioned(const SkeletonStepCfg *args)
     if (args->state->editor->mode == R2D_SKELETON_EDITOR_SETUP)
     {
         char word[R2D_SKELETON_FIELD_BYTES];
-        VerbaLinea out = mmgr_line_over(word, sizeof(word));
+        VerbaLinea out = mmgr_line_over(word, EMBED_SIZEOF(word));
         statement_value_put(&out, args->value);
         (void)mmgr_line_finish(&out);
         return skeleton_step_line_word_put(&(SkeletonStepCfg){.state = args->state,
@@ -106,7 +106,7 @@ int skeleton_step_constraint_put(const SkeletonStepCfg *args)
     // each write reads the rows again, and thus the walk takes the rows of now
     const R2dSkeletonConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
     const unsigned int count = args->owns->constraint->row_count;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->owns->constraint->rows, .bytes = sizeof(rows));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->owns->constraint->rows, .bytes = EMBED_SIZEOF(rows));
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         if (((puts >> row) & 1u) != 0u)
@@ -142,7 +142,7 @@ int skeleton_step_constraint_typed(const SkeletonStepCfg *args)
     float operand = 0.0f;
     R2dSkeletonMath math;
     if ((skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
-         NULL) ||
+         EMBED_NULL) ||
         !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
                     .math_out = &math, .act_out = &act, .number_out = &operand))
     {
@@ -174,7 +174,7 @@ int skeleton_step_constraint_stepped(const SkeletonStepCfg *args)
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->at, .steps = args->steps});
     }
     if (skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
-        NULL)
+        EMBED_NULL)
     {
         return 0;
     }
@@ -196,7 +196,7 @@ int skeleton_step_constraint_match(const SkeletonStepCfg *args)
     const R2dSkeletonConstraintRead read = args->state->constraint->read;
     const R2dSkeletonConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
     const unsigned int count = args->state->constraint->row_count;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->state->constraint->rows, .bytes = sizeof(rows));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->state->constraint->rows, .bytes = EMBED_SIZEOF(rows));
     int written = 0;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
@@ -230,7 +230,7 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
         {
             EMBED_CALL(r2d_skeleton_media.limited, R2dSkeletonMediaCfg,
                        .kind = skeleton_read_files_kind(&(SkeletonReadCfg){.state = args->state}));
-            job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+            job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
         }
         return skeleton_step_files_synced(&(SkeletonStepCfg){.state = args->state, .at = args->args->at});
     }
@@ -285,7 +285,7 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
     }
     if ((rule->type == R2D_SKELETON_CONSTRAINT_WORDS) && (args->args->to < R2D_SKELETON_CONSTRAINT_CHOICES) &&
         (EMBED_CALL(r2d_skeleton_constraint_rule.words, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                    .text = 1)[args->args->to] != NULL))
+                    .text = 1)[args->args->to] != EMBED_NULL))
     {
         // the words of the second row of a property come after those of the first
         const unsigned int first = ((rule->flags & R2D_CONSTRAINT_LATER) != 0u) ? R2D_CONSTRAINT_PROPERTY_WORDS : 0u;
@@ -326,8 +326,8 @@ unsigned long long skeleton_step_constraint_named_called(const SkeletonStepCfg *
     }
     // each bone of the constraint becomes the selection, and the cursor goes to the first of them
     const unsigned int bones = (read->kind == REDDO2D_CONSTRAINT_IK) ? 1u : read->links;
-    skeleton_step_bones_cleared_called(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     for (unsigned int at = 0u; (at < bones) && (at < REDDO2D_BONES); at += 1u)
     {
         (void)skeleton_act_bones_picked_called(&(SkeletonActCfg){
@@ -375,9 +375,9 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
     const R2dSkeletonConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
     double values[REDDO2D_CONSTRAINT_VALUES];
     const unsigned int count = args->state->constraint->row_count;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->state->constraint->rows, .bytes = sizeof(rows));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->state->constraint->rows, .bytes = EMBED_SIZEOF(rows));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = args->state->constraint->read.values,
-               .bytes = sizeof(values));
+               .bytes = EMBED_SIZEOF(values));
     if (args->state->copied->kind == REDDO2D_CONSTRAINT_TRANSFORM)
     {
         now_written |=
@@ -419,7 +419,7 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
                                    .line = args->state->constraint->read.line,
                                    .key_word = EMBED_CALL(r2d_skeleton_constraint_rule.global_word,
                                                           R2dSkeletonConstraintRuleCfg, .at = own),
-                                   .word = (on != 0.0) ? "true" : NULL,
+                                   .word = (on != 0.0) ? "true" : EMBED_NULL,
                                    .drag = now_written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         }
     }
@@ -462,7 +462,7 @@ unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args)
     skeleton_call_toasted(&(SkeletonCallCfg){
         .state = args->state,
         .owns = args->owns,
-        .toast = &(R2dSkeletonToast){.action = "Paste", .things = {"Constraints", NULL}, .counts = {takes, 0u}}});
+        .toast = &(R2dSkeletonToast){.action = "Paste", .things = {"Constraints", EMBED_NULL}, .counts = {takes, 0u}}});
     if (!setup && written)
     {
         // each change then takes its key in one step of undo
@@ -471,7 +471,7 @@ unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args)
         written = (args->state->tools->auto_key != 0) &&
                   skeleton_step_visible_key(
                       &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
-        job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
     }
     return written ? R2D_SKELETON_PASTE_WRITTEN : R2D_SKELETON_PASTE_TAKEN;
 }
@@ -493,7 +493,7 @@ int skeleton_step_constraint_globaled_called(const SkeletonStepCfg *args)
         .key = args->state->editor->key,
         .line = args->owns->constraint->read.line,
         .key_word = EMBED_CALL(r2d_skeleton_constraint_rule.global_word, R2dSkeletonConstraintRuleCfg, .at = own),
-        .word = on ? NULL : "true",
+        .word = on ? EMBED_NULL : "true",
         .drag = R2D_TEXT_ALONE});
 }
 
@@ -576,7 +576,8 @@ int skeleton_step_constraint_settled_called(const SkeletonStepCfg *args)
         skeleton_read_folder_path(
             &(SkeletonReadCfg){.state = args->state, .row = args->owns->picked->folder_row, .path_out = path});
     }
-    R2dSkeletonChangeOrder ordered = {.moved = REDDO2D_NONE, .before = REDDO2D_NONE, .folder = folder ? path : NULL};
+    R2dSkeletonChangeOrder ordered = {
+        .moved = REDDO2D_NONE, .before = REDDO2D_NONE, .folder = folder ? path : EMBED_NULL};
     const int changed = skeleton_step_ordered_put(
         &(SkeletonStepCfg){.state = args->state, .key = args->args->key, .ordered = &ordered});
     if (folder && changed)

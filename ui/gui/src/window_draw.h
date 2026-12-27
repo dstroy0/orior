@@ -7,7 +7,7 @@
 #include "window_internal.h"
 
 // The view of `window_read` drawn, with its panels. `key` is the key of the view on display and `name` the key of the
-// second split's view, each NULL for none. The scrollbars have their places, and the caret has its ink
+// second split's view, each EMBED_NULL for none. The scrollbars have their places, and the caret has its ink
 void window_view_draw(const GuiWindowCtx *args);
 
 // The base of the frame on the window's raster: the lattice, then the glass sheet about the work. The grounds of the

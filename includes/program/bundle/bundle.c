@@ -8,7 +8,7 @@
 #include "../command_line/command_line_base.h"
 
 // the messages of a bundler itself, which runs before the file with the messages exists: none
-static const MessagesBundled s_messages[1] = {{"", NULL, 0ULL}};
+static const MessagesBundled s_messages[1] = {{"", EMBED_NULL, 0ULL}};
 
 const MessagesBundled *bundled_messages(void)
 {
@@ -78,7 +78,7 @@ int bundle_array_appended(const BundleCfg *args)
     char stage[BUNDLE_STAGE];
     // the line keeps the path as its context and only reads it, as the flush does
     VerbaLinea out = {.out = stage,
-                      .capacity = sizeof(stage),
+                      .capacity = EMBED_SIZEOF(stage),
                       .at = 0u,
                       .flush = bundle_array_flushed,
                       .context = (void *)(embed_word)args->written};
@@ -95,7 +95,7 @@ int bundle_bytes(const BundleCfg *args)
     const unsigned long long text_bytes =
         EMBED_CALL(bundle_array_text_bytes, BundleCfg, .size = args->size, .name = args->name);
     char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_bundle_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return 0;
     }
@@ -134,7 +134,7 @@ int bundle_file(const BundleCfg *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path_read,
                                                   .size_pointer = &size, .owner = g_bundle_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }

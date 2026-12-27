@@ -49,9 +49,9 @@ static int history_stamp_add(const HistoryCtx *args)
     if (args->stamps->count == args->stamps->capacity)
     {
         const unsigned int capacity = (args->stamps->capacity != 0u) ? args->stamps->capacity * 2u : 16u;
-        const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(args->stamp), g_editor_owner);
-        if (grown == NULL)
+        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
+            (unsigned long long)capacity * EMBED_SIZEOF(args->stamp), g_editor_owner);
+        if (grown == EMBED_NULL)
         {
             return 0;
         }
@@ -59,13 +59,15 @@ static int history_stamp_add(const HistoryCtx *args)
         {
             unsigned long long held = 0ULL;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->stamps->cell,
-                                                                         .offset = (embed_word)at * sizeof(held),
+                                                                         .offset = (embed_word)at * EMBED_SIZEOF(held),
                                                                          .dst = &held,
-                                                                         .bytes = sizeof(held)});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = grown, .offset = (embed_word)at * sizeof(held), .src = &held, .bytes = sizeof(held)});
+                                                                         .bytes = EMBED_SIZEOF(held)});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = grown,
+                                                                          .offset = (embed_word)at * EMBED_SIZEOF(held),
+                                                                          .src = &held,
+                                                                          .bytes = EMBED_SIZEOF(held)});
         }
-        if (args->stamps->cell != NULL)
+        if (args->stamps->cell != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(args->stamps->cell, g_editor_owner);
         }
@@ -74,9 +76,9 @@ static int history_stamp_add(const HistoryCtx *args)
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->stamps->cell,
-                            .offset = (embed_word)args->stamps->count * sizeof(args->stamp),
+                            .offset = (embed_word)args->stamps->count * EMBED_SIZEOF(args->stamp),
                             .src = &args->stamp,
-                            .bytes = sizeof(args->stamp)});
+                            .bytes = EMBED_SIZEOF(args->stamp)});
     args->stamps->count += 1u;
     return 1;
 }
@@ -84,11 +86,11 @@ static int history_stamp_add(const HistoryCtx *args)
 // the stamps' cell given back and the list emptied
 static void history_stamps_release(const HistoryCtx *args)
 {
-    if (args->stamps->cell != NULL)
+    if (args->stamps->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->stamps->cell, g_editor_owner);
     }
-    *args->stamps = (HistoryStamps){NULL, 0u, 0u};
+    *args->stamps = (HistoryStamps){EMBED_NULL, 0u, 0u};
 }
 // whether the snapshot at `snapshot` contains `size` bytes of `text`, the snapshot mapped where it lies and let go
 EMBED_INLINE int cli_snapshot_same(const HistoryCtx *args)
@@ -99,7 +101,7 @@ EMBED_INLINE int cli_snapshot_same(const HistoryCtx *args)
         EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->snapshot, .size_pointer = &read,
                    .owner = g_editor_owner);
     const int same =
-        (snapshot_bytes != NULL) && (read == size) &&
+        (snapshot_bytes != EMBED_NULL) && (read == size) &&
         (memor.cmp(&(MemoriaCfg){.src = snapshot_bytes, .other = args->text, .bytes = (embed_word)size}) == 0);
     g_platform_guard->buf_release((void *)(embed_word)snapshot_bytes, g_editor_owner);
     return same;
@@ -121,7 +123,7 @@ EMBED_INLINE void cli_hash_append(const HistoryCtx *args)
 EMBED_INLINE int executables_folder_get(const HistoryCtx *args)
 {
     // the tree's top names the folder of a file's history, and a window with no tree passes none
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         args->folder_out[0] = '\0';
         return 0;
@@ -129,7 +131,7 @@ EMBED_INLINE int executables_folder_get(const HistoryCtx *args)
     const char *const slash =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
-    const char *const name = (slash != NULL) ? (slash + 1) : args->path;
+    const char *const name = (slash != EMBED_NULL) ? (slash + 1) : args->path;
     unsigned int characters[PATH_MAX_LEN];
     const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name,
                                                 .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
@@ -204,31 +206,36 @@ EMBED_INLINE unsigned int cli_stamps(const HistoryCtx *args)
     for (unsigned int at = 1u; at < stamps->count; at += 1u)
     {
         unsigned long long stamp = 0ULL;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = stamps->cell, .offset = (embed_word)at * sizeof(stamp), .dst = &stamp, .bytes = sizeof(stamp)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = stamps->cell,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(stamp),
+                                                                     .dst = &stamp,
+                                                                     .bytes = EMBED_SIZEOF(stamp)});
         unsigned int place = at;
         // the stamp before the place, moved up while it orders after the stamp
         unsigned long long before = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = stamps->cell,
-                                .offset = (embed_word)((place > 0u) ? place - 1u : 0u) * sizeof(before),
+                                .offset = (embed_word)((place > 0u) ? place - 1u : 0u) * EMBED_SIZEOF(before),
                                 .dst = &before,
-                                .bytes = sizeof(before)});
+                                .bytes = EMBED_SIZEOF(before)});
         while ((place > 0u) && (before > stamp))
         {
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = stamps->cell,
-                                                                          .offset = (embed_word)place * sizeof(before),
-                                                                          .src = &before,
-                                                                          .bytes = sizeof(before)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = stamps->cell,
+                                    .offset = (embed_word)place * EMBED_SIZEOF(before),
+                                    .src = &before,
+                                    .bytes = EMBED_SIZEOF(before)});
             place -= 1u;
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = stamps->cell,
-                                    .offset = (embed_word)((place > 0u) ? place - 1u : 0u) * sizeof(before),
+                                    .offset = (embed_word)((place > 0u) ? place - 1u : 0u) * EMBED_SIZEOF(before),
                                     .dst = &before,
-                                    .bytes = sizeof(before)});
+                                    .bytes = EMBED_SIZEOF(before)});
         }
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = stamps->cell, .offset = (embed_word)place * sizeof(stamp), .src = &stamp, .bytes = sizeof(stamp)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = stamps->cell,
+                                                                      .offset = (embed_word)place * EMBED_SIZEOF(stamp),
+                                                                      .src = &stamp,
+                                                                      .bytes = EMBED_SIZEOF(stamp)});
     }
     return stamps->count;
 }
@@ -257,7 +264,7 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
                                                .count = 1u});
         return 0;
     }
-    HistoryStamps stamps = {NULL, 0u, 0u};
+    HistoryStamps stamps = {EMBED_NULL, 0u, 0u};
     const int written =
         EMBED_CALL(cli_snapshot_write, HistoryCtx, .folder = folder, .stamps = &stamps, .before = args->before,
                    .before_size = args->before_size, .text = args->text, .size = size, .err_msg = args->err_msg);
@@ -277,7 +284,7 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
     unsigned int stamp_count = EMBED_CALL(cli_stamps, HistoryCtx, .folder = folder, .stamps = stamps);
     unsigned long long at = wall_milliseconds();
     const int before_differs =
-        (args->before != NULL) &&
+        (args->before != EMBED_NULL) &&
         ((args->before_size != size) ||
          (memor.cmp(&(MemoriaCfg){.src = args->before, .other = args->text, .bytes = size}) != 0));
     if ((stamp_count == 0u) && before_differs)
@@ -301,9 +308,9 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
         unsigned long long last = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = stamps->cell,
-                                .offset = (embed_word)(stamp_count - 1u) * sizeof(last),
+                                .offset = (embed_word)(stamp_count - 1u) * EMBED_SIZEOF(last),
                                 .dst = &last,
-                                .bytes = sizeof(last)});
+                                .bytes = EMBED_SIZEOF(last)});
         if (EMBED_CALL(cli_snapshot_path, HistoryCtx, .folder = folder, .at = last, .path_out = snapshot) &&
             EMBED_CALL(cli_snapshot_same, HistoryCtx, .snapshot = snapshot, .text = args->text, .size = size))
         {
@@ -328,8 +335,10 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
          (stamp_count > CLI_HISTORY_RETAIN_MAX) && (old < (stamp_count - CLI_HISTORY_RETAIN_MAX)); old += 1u)
     {
         unsigned long long oldest = 0ULL;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = stamps->cell, .offset = (embed_word)old * sizeof(oldest), .dst = &oldest, .bytes = sizeof(oldest)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = stamps->cell,
+                                                                     .offset = (embed_word)old * EMBED_SIZEOF(oldest),
+                                                                     .dst = &oldest,
+                                                                     .bytes = EMBED_SIZEOF(oldest)});
         if (EMBED_CALL(cli_snapshot_path, HistoryCtx, .folder = folder, .at = oldest, .path_out = snapshot))
         {
             EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = snapshot);
@@ -356,13 +365,15 @@ unsigned int cli_history_stamps(const CliHistoryStampsCfg *args)
     {
         return 0u;
     }
-    HistoryStamps stamps = {NULL, 0u, 0u};
+    HistoryStamps stamps = {EMBED_NULL, 0u, 0u};
     const unsigned int count = EMBED_CALL(cli_stamps, HistoryCtx, .folder = folder, .stamps = &stamps);
     const unsigned int copied = (count < args->capacity) ? count : args->capacity;
     if (copied != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = stamps.cell, .dst = args->stamps_out, .bytes = (embed_word)copied * sizeof(unsigned long long)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = stamps.cell,
+                                .dst = args->stamps_out,
+                                .bytes = (embed_word)copied * EMBED_SIZEOF(unsigned long long)});
     }
     EMBED_CALL(history_stamps_release, HistoryCtx, .stamps = &stamps);
     return copied;

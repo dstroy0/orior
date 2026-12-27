@@ -267,16 +267,17 @@ static void boundary_redundant(BoundaryResults *results)
     moduli_valid = moduli_valid && (((unsigned long long)s_boundary_moduli[0] * s_boundary_moduli[1]) >=
                                     (1ULL << BOUNDARY_TEST_CODE_BITS));
     BoundaryProgram *const encoder = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryProgram *const decoder = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryProgram *const inverse = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const back = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((encoder == NULL) || (decoder == NULL) || (inverse == NULL) || (tower == NULL) || (back == NULL))
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((encoder == EMBED_NULL) || (decoder == EMBED_NULL) || (inverse == EMBED_NULL) || (tower == EMBED_NULL) ||
+        (back == EMBED_NULL))
     {
         boundary_check(results, 0, "the redundant residue code is allocated");
         platform_cell_released(encoder, platform_place_g_program_owner);
@@ -358,7 +359,8 @@ static void boundary_redundant(BoundaryResults *results)
     {
         crystal_fields[at] = boundary_append(inverse, ENGINE_RECORD_FIELD_SIGNED, at, 0u);
     }
-    boundary_inverse(inverse, crystal_fields, NULL, NULL, back, BOUNDARY_TEST_SAMPLES, BOUNDARY_TEST_LEVELS);
+    boundary_inverse(inverse, crystal_fields, EMBED_NULL, EMBED_NULL, back, BOUNDARY_TEST_SAMPLES,
+                     BOUNDARY_TEST_LEVELS);
     for (unsigned int at = 0u; at < n; at += 1u)
     {
         boundary_output(inverse, back->low[0][at]);
@@ -392,38 +394,40 @@ static void boundary_redundant(BoundaryResults *results)
     const unsigned int decoder_lanes = BOUNDARY_TEST_CODE_TYPES * coefficients;
     const unsigned int inverse_lanes = 2u * crystals;
     unsigned int *const samples = (unsigned int *)platform_cell_cleared(
-        (embed_word)crystals * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)crystals * n, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const crystal = (long long *)platform_cell_cleared(
-        (embed_word)coefficients, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)coefficients, EMBED_SIZEOF(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const encoder_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (embed_word)crystals * encoder_loaded.layout.out_limbs, EMBED_SIZEOF(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const encoder_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (embed_word)crystals * encoder_loaded.layout.out_limbs, EMBED_SIZEOF(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const words = (unsigned int *)platform_cell_cleared(
-        (embed_word)decoder_lanes * BOUNDARY_TEST_CODE_MODULI, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (embed_word)decoder_lanes * BOUNDARY_TEST_CODE_MODULI, EMBED_SIZEOF(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // which residues each decoder lane corrupted, one bit a modulus
     unsigned char *const hit = (unsigned char *)platform_cell_cleared(
-        decoder_lanes, sizeof(unsigned char), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        decoder_lanes, EMBED_SIZEOF(unsigned char), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const decoder_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)decoder_lanes * decoder_loaded.layout.out_limbs, sizeof(unsigned int),
+        (embed_word)decoder_lanes * decoder_loaded.layout.out_limbs, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const decoder_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)decoder_lanes * decoder_loaded.layout.out_limbs, sizeof(unsigned int),
+        (embed_word)decoder_lanes * decoder_loaded.layout.out_limbs, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const rebuilt = (unsigned int *)platform_cell_cleared(
-        (embed_word)inverse_lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const rebuilt =
+        (unsigned int *)platform_cell_cleared((embed_word)inverse_lanes * n, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const inverse_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)inverse_lanes * inverse_loaded.layout.out_limbs, sizeof(unsigned int),
+        (embed_word)inverse_lanes * inverse_loaded.layout.out_limbs, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const inverse_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)inverse_lanes * inverse_loaded.layout.out_limbs, sizeof(unsigned int),
+        (embed_word)inverse_lanes * inverse_loaded.layout.out_limbs, EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers = (samples != NULL) && (crystal != NULL) && (encoder_host != NULL) && (encoder_device != NULL) &&
-                        (words != NULL) && (hit != NULL) && (decoder_host != NULL) && (decoder_device != NULL) &&
-                        (rebuilt != NULL) && (inverse_host != NULL) && (inverse_device != NULL);
+    const int buffers = (samples != EMBED_NULL) && (crystal != EMBED_NULL) && (encoder_host != EMBED_NULL) &&
+                        (encoder_device != EMBED_NULL) && (words != EMBED_NULL) && (hit != EMBED_NULL) &&
+                        (decoder_host != EMBED_NULL) && (decoder_device != EMBED_NULL) && (rebuilt != EMBED_NULL) &&
+                        (inverse_host != EMBED_NULL) && (inverse_device != EMBED_NULL);
     const long long sample_half = 1LL << (BOUNDARY_TEST_CODE_SAMPLE_BITS - 1u);
     for (unsigned int at = 0u; (buffers != 0) && (at < (crystals * n)); at += 1u)
     {
@@ -689,7 +693,7 @@ static const BoundaryPart s_boundary_parts[] = {
     {"redundant", boundary_redundant},
 };
 
-#define BOUNDARY_TEST_PARTS (sizeof(s_boundary_parts) / sizeof(s_boundary_parts[0]))
+#define BOUNDARY_TEST_PARTS (EMBED_SIZEOF(s_boundary_parts) / EMBED_SIZEOF(s_boundary_parts[0]))
 
 // the lines buffered so far written out and the line emptied: a suite's log grows as each part ends
 static void boundary_lines_out(BoundaryResults *results)
@@ -712,18 +716,18 @@ int program_main(int count, char **arguments)
     results.line.out = (char *)platform_cell_taken((embed_word)BOUNDARY_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }
     char named[256];
-    const int every = platform_environment("RECORD_BOUNDARY_PART", named, sizeof(named)) == 0ULL;
+    const int every = platform_environment("RECORD_BOUNDARY_PART", named, EMBED_SIZEOF(named)) == 0ULL;
     unsigned int chosen = 0u;
     for (unsigned int part = 0u; (every == 0) && (part < BOUNDARY_TEST_PARTS); part += 1u)
     {
         const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_boundary_parts[part].name,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        for (const char *at = named; at != NULL;
+        for (const char *at = named; at != EMBED_NULL;
              at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ','))
         {
             at += (at[0] == ',') ? 1 : 0;
@@ -909,7 +913,7 @@ static void boundary_forward(BoundaryProgram *program, BoundaryTower *tower, uns
 static unsigned int boundary_mirror(BoundaryProgram *program, unsigned int value, const BoundaryTower *twin,
                                     const EngineRecordKey *twin_key, unsigned int level, unsigned int at)
 {
-    if (twin == NULL)
+    if (twin == EMBED_NULL)
     {
         return value;
     }
@@ -969,7 +973,7 @@ static long long boundary_tower_shift(long long value, unsigned int shift)
 static void boundary_host_forward(const long long *samples, long long *crystal)
 {
     long long band[BOUNDARY_TEST_SAMPLES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = band, .src = samples, .bytes = sizeof(band));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = band, .src = samples, .bytes = EMBED_SIZEOF(band));
     unsigned int count = BOUNDARY_TEST_SAMPLES;
     for (unsigned int level = 1u; level <= BOUNDARY_TEST_LEVELS; level += 1u)
     {
@@ -990,7 +994,8 @@ static void boundary_host_forward(const long long *samples, long long *crystal)
         }
         count = lows;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crystal, .src = band, .bytes = (embed_word)count * sizeof(long long));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crystal, .src = band,
+               .bytes = (embed_word)count * EMBED_SIZEOF(long long));
 }
 
 // the host's T^-1 on long long
@@ -998,7 +1003,8 @@ static void boundary_host_inverse(const long long *crystal, long long *samples)
 {
     long long band[BOUNDARY_TEST_SAMPLES];
     unsigned int count = BOUNDARY_TEST_SAMPLES >> BOUNDARY_TEST_LEVELS;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = band, .src = crystal, .bytes = (embed_word)count * sizeof(long long));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = band, .src = crystal,
+               .bytes = (embed_word)count * EMBED_SIZEOF(long long));
     for (unsigned int level = BOUNDARY_TEST_LEVELS; level >= 1u; level -= 1u)
     {
         const long long *const high = &crystal[count];
@@ -1016,7 +1022,7 @@ static void boundary_host_inverse(const long long *crystal, long long *samples)
         }
         count *= 2u;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = samples, .src = band, .bytes = sizeof(band));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = samples, .src = band, .bytes = EMBED_SIZEOF(band));
 }
 
 // the matrices: the image of 2^RANGE e_i under each map. Every floor divides a multiple of its power there. The
@@ -1028,7 +1034,7 @@ static void boundary_matrices(void)
         long long unit[BOUNDARY_TEST_SAMPLES];
         long long forward[BOUNDARY_TEST_SAMPLES];
         long long inverse[BOUNDARY_TEST_SAMPLES];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = unit, .bytes = sizeof(unit), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = unit, .bytes = EMBED_SIZEOF(unit), .val = 0);
         unit[input] = 1LL << BOUNDARY_TEST_RANGE;
         boundary_host_forward(unit, forward);
         boundary_host_inverse(unit, inverse);
@@ -1076,7 +1082,8 @@ static int boundary_encode(const BoundaryProgram *program, unsigned int count, u
         field_bits[at] = BOUNDARY_TEST_FIELD_BITS;
     }
     const KeymathRecordRequest encode_request = {
-        program->steps, count, field_bits, fields, 1u, program->outputs, program->output_count, NULL, 0u, key, error};
+        program->steps,        count,      field_bits, fields, 1u,   program->outputs,
+        program->output_count, EMBED_NULL, 0u,         key,    error};
     return keymath_record_encode(&encode_request) != KEYMATH_ERROR;
 }
 
@@ -1105,7 +1112,7 @@ static void boundary_count(unsigned long long bytes)
 // each field its own 32-bit word, `fields` words a lane, arranged with register reuse
 static int boundary_load(const BoundaryProgram *program, unsigned int fields, BoundaryLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     if ((program->overflow != 0) ||
         (boundary_encode(program, program->count, fields, &loaded->key, &loaded->error) == 0))
     {
@@ -1127,7 +1134,7 @@ static int boundary_load(const BoundaryProgram *program, unsigned int fields, Bo
     if (s_boundary_counting != 0)
     {
         boundary_count(cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
@@ -1153,44 +1160,50 @@ static int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsig
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
-                                         host_out,        &loaded->error};
+    const CycleRecordHostRequest host = {
+        &loaded->layout, {atoms, EMBED_NULL, EMBED_NULL}, {count, 0ULL, 0ULL}, EMBED_NULL, count, host_out,
+        &loaded->error};
     const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     if (s_boundary_counting != 0)
     {
         // the record, the atoms and the records of the run, and the cells of the run
         boundary_count(cycle_record_bytes(&loaded->layout) +
-                       platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
-                       platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                       platform_cell_bytes((unsigned long long)count * in_limbs * EMBED_SIZEOF(unsigned int)) +
+                       platform_cell_bytes((unsigned long long)count * out_limbs * EMBED_SIZEOF(unsigned int)) +
                        cycle_record_run_bytes(out_limbs, count));
         if (host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int));
         }
         return host_ran;
     }
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
+    int ok =
+        (platform_device_room_taken((embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+        (platform_device_room_taken((embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_record)) &&
+        (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
-            &loaded->error};
+        const CycleRecordRunRequest run = {loaded->record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {count, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           count,
+                                           device_record,
+                                           &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok && (platform_device_crossed_out(device_out, device_record,
-                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
+                                                (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
     return (host_ran != 0) && (ok != 0) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int)) == 0);
+                       .bytes = (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
 }
 
 // a field's word: the value's low 24 bits of two's complement
@@ -1248,17 +1261,19 @@ static void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded,
     const unsigned int lanes = 2u * BOUNDARY_TEST_PAIRS;
     const unsigned int out_limbs = loaded->layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * n, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const flip_at = (unsigned int *)platform_cell_cleared(
-        BOUNDARY_TEST_PAIRS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        BOUNDARY_TEST_PAIRS, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const flip_bit = (unsigned int *)platform_cell_cleared(
-        BOUNDARY_TEST_PAIRS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers =
-        (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (flip_at != NULL) && (flip_bit != NULL);
+        BOUNDARY_TEST_PAIRS, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int buffers = (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL) &&
+                        (flip_at != EMBED_NULL) && (flip_bit != EMBED_NULL);
     for (unsigned int pair = 0u; (buffers != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)
     {
         unsigned int *const base = &atoms[(embed_word)(2u * pair) * n];
@@ -1451,12 +1466,12 @@ static void boundary_bands(BoundaryResults *results)
 static void boundary_written(BoundaryResults *results)
 {
     BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const back = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const again = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((program == NULL) || (back == NULL) || (again == NULL))
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((program == EMBED_NULL) || (back == EMBED_NULL) || (again == EMBED_NULL))
     {
         boundary_check(results, 0, "the written boundary is allocated");
         platform_cell_released(program, platform_place_g_program_owner);
@@ -1469,8 +1484,8 @@ static void boundary_written(BoundaryResults *results)
     {
         crystal[at] = boundary_append(program, ENGINE_RECORD_FIELD_SIGNED, at, 0u);
     }
-    boundary_inverse(program, crystal, NULL, NULL, back, BOUNDARY_TEST_SAMPLES, BOUNDARY_TEST_LEVELS);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = again->low[0], .src = back->low[0], .bytes = sizeof(again->low[0]));
+    boundary_inverse(program, crystal, EMBED_NULL, EMBED_NULL, back, BOUNDARY_TEST_SAMPLES, BOUNDARY_TEST_LEVELS);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = again->low[0], .src = back->low[0], .bytes = EMBED_SIZEOF(again->low[0]));
     boundary_forward(program, again, BOUNDARY_TEST_SAMPLES, BOUNDARY_TEST_LEVELS);
     for (unsigned int at = 0u; at < BOUNDARY_TEST_SAMPLES; at += 1u)
     {
@@ -1504,10 +1519,10 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
 static void boundary_read_off(BoundaryResults *results)
 {
     BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((program == NULL) || (tower == NULL))
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((program == EMBED_NULL) || (tower == EMBED_NULL))
     {
         boundary_check(results, 0, "the forward tower is allocated");
         platform_cell_released(program, platform_place_g_program_owner);
@@ -1550,15 +1565,18 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
     const unsigned int lanes = 2u * BOUNDARY_TEST_PAIRS;
     const unsigned int out_limbs = loaded->layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * n, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const added =
-        (long long *)platform_cell_cleared((embed_word)BOUNDARY_TEST_PAIRS * n, sizeof(long long),
+        (long long *)platform_cell_cleared((embed_word)BOUNDARY_TEST_PAIRS * n, EMBED_SIZEOF(long long),
                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (added != NULL);
+    const int buffers =
+        (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL) && (added != EMBED_NULL);
     for (unsigned int pair = 0u; (buffers != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)
     {
         const unsigned int type = pair % 4u;
@@ -1701,12 +1719,14 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
     const unsigned int lanes = BOUNDARY_TEST_CLASSES * BOUNDARY_TEST_IDENTITY_BASES * group;
     const unsigned int out_limbs = loaded->layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
+        (embed_word)lanes * n, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int buffers = (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL);
     for (unsigned int first = 0u; (buffers != 0) && (first < lanes); first += group)
     {
         unsigned int *const own = &atoms[(embed_word)first * n];
@@ -1715,7 +1735,7 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
         {
             unsigned int *const shuffled = &atoms[(embed_word)(first + draw) * n];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = own,
-                       .bytes = (embed_word)n * sizeof(unsigned int));
+                       .bytes = (embed_word)n * EMBED_SIZEOF(unsigned int));
             // Fisher-Yates from the top: each place swaps with one at or below it
             for (unsigned int at = n - 1u; at >= 1u; at -= 1u)
             {
@@ -1760,7 +1780,7 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
             null_heap[type] += crystal[draw];
             const int same_samples = EMBED_CALL(memor.cmp, MemoriaCfg, .src = &atoms[(embed_word)first * n],
                                                 .other = &atoms[(embed_word)(first + draw) * n],
-                                                .bytes = (embed_word)n * sizeof(unsigned int)) == 0;
+                                                .bytes = (embed_word)n * EMBED_SIZEOF(unsigned int)) == 0;
             int same_crystal = 1;
             for (unsigned int at = 0u; at < n; at += 1u)
             {
@@ -1852,12 +1872,12 @@ static unsigned int boundary_floor_registers(const BoundaryTower *tower, const B
 static void boundary_floors(BoundaryResults *results)
 {
     BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const back = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((program == NULL) || (tower == NULL) || (back == NULL))
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((program == EMBED_NULL) || (tower == EMBED_NULL) || (back == EMBED_NULL))
     {
         boundary_check(results, 0, "the floors are allocated");
         platform_cell_released(program, platform_place_g_program_owner);
@@ -1878,7 +1898,7 @@ static void boundary_floors(BoundaryResults *results)
     // the forward's widths, encoded alone, set the mirror wraps
     EngineRecordKey twin_key;
     EngineError twin_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &twin_key, .bytes = sizeof(twin_key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &twin_key, .bytes = EMBED_SIZEOF(twin_key), .val = 0);
     const int twin = boundary_encode(program, program->count, n, &twin_key, &twin_error);
     boundary_check(results, twin, "the forward tower encodes alone for its widths");
     if (twin == 0)
@@ -1915,16 +1935,19 @@ static void boundary_floors(BoundaryResults *results)
     }
     // each output register's place in the record, by register
     unsigned int *const place = (unsigned int *)platform_cell_cleared(
-        program->count, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        program->count, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int lanes = BOUNDARY_TEST_CLASSES * BOUNDARY_TEST_CLASS_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int buffers = (place != NULL) && (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
+        (embed_word)lanes * n, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int buffers =
+        (place != EMBED_NULL) && (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
         boundary_class_fill(&atoms[(embed_word)lane * n], lane / BOUNDARY_TEST_CLASS_LANES);
@@ -1933,7 +1956,7 @@ static void boundary_floors(BoundaryResults *results)
     const int narrow = boundary_narrow_enough(&loaded, program);
     unsigned long long ring[BOUNDARY_TEST_FLOORS];
     unsigned long long heap[BOUNDARY_TEST_CLASSES][BOUNDARY_TEST_FLOORS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = heap, .bytes = sizeof(heap), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = heap, .bytes = EMBED_SIZEOF(heap), .val = 0);
     unsigned int registers[BOUNDARY_TEST_FLOORS][BOUNDARY_TEST_SAMPLES];
     unsigned int counts[BOUNDARY_TEST_FLOORS];
     for (unsigned int floor = 0u; floor < BOUNDARY_TEST_FLOORS; floor += 1u)
@@ -2083,8 +2106,8 @@ static void boundary_top(BoundaryResults *results)
     for (unsigned int setting = 0u; setting < BOUNDARY_TEST_TOP_SETTINGS; setting += 1u)
     {
         BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
-            1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (program == NULL)
+            1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (program == EMBED_NULL)
         {
             ran_all = 0;
             continue;
@@ -2119,15 +2142,16 @@ static void boundary_top(BoundaryResults *results)
             continue;
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-            (embed_word)lanes * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const atoms =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * 2u, EMBED_SIZEOF(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const host_out =
-            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out =
-            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
+        const int buffers = (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL);
         for (unsigned int word = 0u; (buffers != 0) && (word < (2u * lanes)); word += 1u)
         {
             atoms[word] = boundary_random() & ((1u << BOUNDARY_TEST_FIELD_BITS) - 1u);
@@ -2196,13 +2220,13 @@ static void boundary_counted(BoundaryResults *results, unsigned int inverse)
     unsigned int balanced = 0u;
     int ran_all = 1;
     BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
-        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
-        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        1u, EMBED_SIZEOF(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a single pass, left early where a buffer or the load fails
     do
     {
-        if ((program == NULL) || (tower == NULL))
+        if ((program == EMBED_NULL) || (tower == EMBED_NULL))
         {
             ran_all = 0;
             break;
@@ -2220,7 +2244,7 @@ static void boundary_counted(BoundaryResults *results, unsigned int inverse)
         }
         else
         {
-            boundary_inverse(program, fields, NULL, NULL, tower, samples, 1u);
+            boundary_inverse(program, fields, EMBED_NULL, EMBED_NULL, tower, samples, 1u);
             mapped = tower->low[0];
         }
         for (unsigned int at = 0u; at < samples; at += 1u)
@@ -2244,17 +2268,18 @@ static void boundary_counted(BoundaryResults *results, unsigned int inverse)
                 // representatives from [0, 2^(w+3)) or from [-2^(w+2), 2^(w+2))
                 const long long window = (shifted == 0u) ? 0LL : -(1LL << (digit - 1u));
                 unsigned int *const atoms =
-                    (unsigned int *)platform_cell_cleared((embed_word)lanes * samples, sizeof(unsigned int),
+                    (unsigned int *)platform_cell_cleared((embed_word)lanes * samples, EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned int *const host_out =
-                    (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                    (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned int *const device_out =
-                    (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                    (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned int *const tallied = (unsigned int *)platform_cell_cleared(
-                    buckets, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-                const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (tallied != NULL);
+                    buckets, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                const int buffers = (atoms != EMBED_NULL) && (host_out != EMBED_NULL) && (device_out != EMBED_NULL) &&
+                                    (tallied != EMBED_NULL);
                 for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
                 {
                     for (unsigned int at = 0u; at < samples; at += 1u)

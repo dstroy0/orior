@@ -102,7 +102,7 @@ static void place_written(void)
     if (place_cursor(key, &cursor, &anchor) && place_path(path))
     {
         PlaceKept *const slot = place_slot(s_places.at);
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = slot->path, .src = path, .cap = sizeof(slot->path)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = slot->path, .src = path, .cap = EMBED_SIZEOF(slot->path)});
         slot->place = cursor;
     }
 }
@@ -129,7 +129,7 @@ void cli_place_commands_left(void)
 // the pin on the file at `path`, empty for none
 static void place_pinned(const char *path)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pin.path, .src = path, .cap = sizeof(s_pin.path)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pin.path, .src = path, .cap = EMBED_SIZEOF(s_pin.path)});
     s_pin.changed = 1;
 }
 
@@ -190,10 +190,10 @@ static unsigned long long place_byte(const char *text, unsigned long long length
     {
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '\n'});
         // Explicit cast takes a distance that is never negative, as the end is at or after the text
-        at = (end != NULL) ? (unsigned long long)(end - text) + 1ULL : length;
+        at = (end != EMBED_NULL) ? (unsigned long long)(end - text) + 1ULL : length;
     }
     const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '\n'});
-    const unsigned long long size = (end != NULL) ? (unsigned long long)(end - text) - at : length - at;
+    const unsigned long long size = (end != EMBED_NULL) ? (unsigned long long)(end - text) - at : length - at;
     // a column is far inside what an unsigned int counts
     return at + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = text + at, .size = size,
                            .col = (unsigned int)place.col);
@@ -219,8 +219,8 @@ static void place_sql_read(const EachTextLengthCfg *args)
             const char *const after =
                 cellul.chr(&(CatenaFinitaCfg){.src = text + from, .cap = args->length - from, .byte = ';'});
             // Explicit casts take distances from the start of the text, which are never negative
-            from = (before != NULL) ? (unsigned long long)(before - text) + 1ULL : 0ULL;
-            to = (after != NULL) ? (unsigned long long)(after - text) : args->length;
+            from = (before != EMBED_NULL) ? (unsigned long long)(before - text) + 1ULL : 0ULL;
+            to = (after != EMBED_NULL) ? (unsigned long long)(after - text) : args->length;
         }
     }
     // the blanks at the two ends stay out
@@ -295,7 +295,7 @@ int cli_place_commands_command(const CliViewCommandsCfg *args)
         {"back", place_gone},        {"forward", place_gone},      {"outline-pin", place_pin},
         {"run-sql-file", place_sql}, {"run-statement", place_sql},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (place_is(args->name, s_commands[at].name))
         {

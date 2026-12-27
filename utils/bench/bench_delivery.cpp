@@ -208,14 +208,14 @@ void derive_the_constants()
 
     char detail[32];
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((unsigned)constants_matched), 1u);
         mmgr_line_put(&text_line, " of 64");
         (void)mmgr_line_finish(&text_line);
     }
     check("all 64 round constants derive from cube roots of the first 64 primes", constants_matched == 64u, detail);
     {
-        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        VerbaLinea text_line = mmgr_line_over(detail, EMBED_SIZEOF(detail));
         mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((unsigned)initials_matched), 1u);
         mmgr_line_put(&text_line, " of 8");
         (void)mmgr_line_finish(&text_line);
@@ -260,7 +260,7 @@ void measure_verify_against_search()
     const auto started = embed_clock_ns();
     for (unsigned trial = 0u; trial < repeats; trial += 1u)
     {
-        sha256_double_hash(header_bytes, sizeof(header_bytes), digest);
+        sha256_double_hash(header_bytes, EMBED_SIZEOF(header_bytes), digest);
     }
     const auto finished = embed_clock_ns();
     const double seconds = ((double)(finished - started) / 1.0e9);
@@ -331,12 +331,12 @@ void measure_transferability()
     sha256_target_from_nbits(target, 0x1a44b9f2u);
 
     embed_u8 digest[32];
-    sha256_double_hash(header_bytes, sizeof(header_bytes), digest);
+    sha256_double_hash(header_bytes, EMBED_SIZEOF(header_bytes), digest);
     const bool original_wins = (sha256_digest_within_target(digest, target) != 0);
 
     // Flip the lowest bit of the merkle root. A different coinbase changes the root.
     header_bytes[36] ^= 0x01u;
-    sha256_double_hash(header_bytes, sizeof(header_bytes), digest);
+    sha256_double_hash(header_bytes, EMBED_SIZEOF(header_bytes), digest);
     const bool altered_wins = (sha256_digest_within_target(digest, target) != 0);
 
     unsigned leading = 0u;

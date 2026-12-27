@@ -308,7 +308,7 @@ static int sturmian_has(const SturmianSet *set, long long value)
  */
 static int sturmian_denominators(const GameInterval *slope, SturmianSet *set)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
     set->complete = 1;
     OriorExactInteger low_top = slope->low;
     OriorExactInteger high_top = slope->high;
@@ -449,7 +449,7 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     GameInterval slopes[STURMIAN_SLOPES];
     SturmianSet known[STURMIAN_SLOPES];
     int ok = sturmian_slopes(slopes);
@@ -477,11 +477,11 @@ int program_main(int argc, char **argv)
                                         (lanes * 2ULL * 4ULL) + (lanes * out_limbs * 4ULL) +
                                         twister_bytes(STURMIAN_DRAWS);
     ok = ok && sim_job_submit(&results, "sturmian_convergents", argc, argv, declared);
-    unsigned int *device_slopes = NULL;
-    unsigned int *device_words = NULL;
-    unsigned int *device_values = NULL;
-    unsigned int *device_index = NULL;
-    unsigned int *device_out = NULL;
+    unsigned int *device_slopes = EMBED_NULL;
+    unsigned int *device_words = EMBED_NULL;
+    unsigned int *device_values = EMBED_NULL;
+    unsigned int *device_index = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
     ok = ok &&
          sim_status_check(&results,
                           !platform_device_room_taken(STURMIAN_SLOPES * 16ULL, platform_place_g_program_owner, 1,
@@ -512,7 +512,7 @@ int program_main(int argc, char **argv)
     unsigned int *const sums =
         (unsigned int *)platform_cell_taken((embed_word)(series * (DETECTOR_LAGS_MAX + 1ULL) * 2ULL * 4ULL),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (host_index != NULL) && (host_words != NULL) && (sums != NULL);
+    ok = ok && (host_index != EMBED_NULL) && (host_words != EMBED_NULL) && (sums != EMBED_NULL);
     // the slopes, the low and the high end each in two limbs; each is below 2^63
     unsigned int records[STURMIAN_SLOPES * 4u];
     for (unsigned int slope = 0u; ok && (slope < STURMIAN_SLOPES); slope += 1u)
@@ -528,13 +528,17 @@ int program_main(int argc, char **argv)
         host_index[lane] = (unsigned int)(lane / terms);
     }
     ok = ok &&
-         sim_status_check(&results, !platform_device_crossed_into(device_slopes, records, sizeof(records)),
+         sim_status_check(&results, !platform_device_crossed_into(device_slopes, records, EMBED_SIZEOF(records)),
                           "slopes sent") &&
          sim_status_check(&results, !platform_device_crossed_into(device_index, host_index, words * 4ULL),
                           "word index sent");
-    const CycleRecordRunRequest run_word = {
-        word.record, {device_slopes, NULL, NULL}, {STURMIAN_SLOPES, 0ULL, 0ULL}, device_index, words, device_words,
-        &error};
+    const CycleRecordRunRequest run_word = {word.record,
+                                            {device_slopes, EMBED_NULL, EMBED_NULL},
+                                            {STURMIAN_SLOPES, 0ULL, 0ULL},
+                                            device_index,
+                                            words,
+                                            device_words,
+                                            &error};
     ok = ok && (cycle_record_run(&run_word) == (long)words) &&
          sim_status_check(&results, !platform_device_crossed_out(host_words, device_words, words * 4ULL), "words read");
     // both ends of the interval give the same gap at every term
@@ -557,16 +561,16 @@ int program_main(int argc, char **argv)
         seeds[draw] = draw;
     }
     unsigned int *const orders =
-        (unsigned int *)platform_cell_taken((embed_word)(STURMIAN_DRAWS * terms * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((embed_word)(STURMIAN_DRAWS * terms * EMBED_SIZEOF(unsigned int)),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet twister;
-    ok = ok && (orders != NULL) && twister_open(&results, &twister, seeds, STURMIAN_DRAWS) &&
+    ok = ok && (orders != EMBED_NULL) && twister_open(&results, &twister, seeds, STURMIAN_DRAWS) &&
          twister_shuffle(&results, &twister, STURMIAN_TERMS, orders);
     // the twister of the host, as a second route: every order of the device equals its order
     unsigned int *const order = (unsigned int *)platform_cell_taken(
-        (embed_word)(terms * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(terms * EMBED_SIZEOF(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long mismatches = 0ULL;
-    ok = ok && (order != NULL);
+    ok = ok && (order != EMBED_NULL);
     for (unsigned int draw = 0u; ok && (draw < STURMIAN_DRAWS); draw += 1u)
     {
         for (unsigned int place = 0u; place < STURMIAN_TERMS; place += 1u)
@@ -606,15 +610,20 @@ int program_main(int argc, char **argv)
     platform_cell_released(orders, platform_place_g_program_owner);
     ok = ok && sim_status_check(&results, !platform_device_crossed_into(device_index, host_index, written * 4ULL),
                                 "gather index sent");
-    const CycleRecordRunRequest run_gather = {
-        gather.record, {device_words, NULL, NULL}, {words, 0ULL, 0ULL}, device_index, written, device_values, &error};
+    const CycleRecordRunRequest run_gather = {gather.record,
+                                              {device_words, EMBED_NULL, EMBED_NULL},
+                                              {words, 0ULL, 0ULL},
+                                              device_index,
+                                              written,
+                                              device_values,
+                                              &error};
     ok = ok && (cycle_record_run(&run_gather) == (long)written);
     sim_check(&results, ok, "the words and their shuffles are written on the device");
     const unsigned int widest = STURMIAN_WINDOWS[STURMIAN_WINDOW_COUNT - 1u];
     DetectorLagSums *const lag_sums =
-        (DetectorLagSums *)platform_cell_cleared((embed_word)(series * (widest + 1ULL)), sizeof(DetectorLagSums),
+        (DetectorLagSums *)platform_cell_cleared((embed_word)(series * (widest + 1ULL)), EMBED_SIZEOF(DetectorLagSums),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (lag_sums != NULL);
+    ok = ok && (lag_sums != EMBED_NULL);
     const DetectorSweep sweep = {&lag,   lag_steps,  device_values, series,     terms,
                                  widest, host_index, device_index,  device_out, sums};
     ok = ok && detector_sweep(&results, &sweep, lag_sums);
@@ -671,21 +680,21 @@ int program_main(int argc, char **argv)
             unclear += (!above && !below) ? 1ULL : 0ULL;
             cleared = cleared && (reading.period != 0u) && above;
             one_answer = one_answer && (reading.period == rows[slope * STURMIAN_WINDOW_COUNT].period);
-            VerbaLinea formed_line_1 = mmgr_line_over(reported + used, sizeof(reported) - used);
+            VerbaLinea formed_line_1 = mmgr_line_over(reported + used, EMBED_SIZEOF(reported) - used);
             mmgr_line_put(&formed_line_1, (window == 0u) ? "[" : ", ");
             mmgr_line_decimal(&formed_line_1, reading.period, 1u);
             (void)mmgr_line_finish(&formed_line_1);
             used += (embed_word)(int)formed_line_1.at;
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(reported + used, sizeof(reported) - used);
+            VerbaLinea buffer_line = mmgr_line_over(reported + used, EMBED_SIZEOF(reported) - used);
             mmgr_line_put(&buffer_line, "]");
             (void)mmgr_line_finish(&buffer_line);
         }
         spread += one_answer ? 1u : 0u;
         char text[160];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put_columns(&buffer_line, STURMIAN_NAMES[slope], 8u);
             mmgr_line_put(&buffer_line, " ");
             mmgr_line_put_columns(&buffer_line, reported, 30u);
@@ -706,7 +715,7 @@ int program_main(int argc, char **argv)
     {
         char text[200];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "\nreported period is a convergent or intermediate denominator of the slope: ");
             mmgr_line_decimal(&buffer_line, inside, 1u);
             mmgr_line_put(&buffer_line, " of ");
@@ -717,15 +726,16 @@ int program_main(int argc, char **argv)
         mmgr_line_put(line, text);
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)(row_count) * (sizeof(SturmianRow)),
-                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (sort_scratch == NULL)
+            void *const sort_scratch =
+                platform_cell_taken((unsigned long long)(row_count) * (EMBED_SIZEOF(SturmianRow)),
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == EMBED_NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = rows, .bytes = sizeof(SturmianRow), .scratch = sort_scratch,
-                             .count = row_count, .order = sturmian_row_order);
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = rows, .bytes = EMBED_SIZEOF(SturmianRow),
+                             .scratch = sort_scratch, .count = row_count, .order = sturmian_row_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
         for (unsigned int at = 0u; at < row_count; at += 1u)
@@ -739,7 +749,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(line, "  the exception at margin ");
             game_put_decimal(line, scaled, 3u);
             {
-                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_put(&buffer_line, " (");
                 mmgr_line_put(&buffer_line, STURMIAN_NAMES[rows[at].slope]);
                 mmgr_line_put(&buffer_line, ", window ");
@@ -781,14 +791,14 @@ int program_main(int argc, char **argv)
             {
                 // the sort of MMgr, a merge through a temporary cell of every element
                 void *const sort_scratch =
-                    platform_cell_taken((unsigned long long)(ratio_count) * (sizeof(GameInterval)),
+                    platform_cell_taken((unsigned long long)(ratio_count) * (EMBED_SIZEOF(GameInterval)),
                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-                if (sort_scratch == NULL)
+                if (sort_scratch == EMBED_NULL)
                 {
                     platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                     platform_process_ended(1);
                 }
-                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ratios, .bytes = sizeof(GameInterval),
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ratios, .bytes = EMBED_SIZEOF(GameInterval),
                                  .scratch = sort_scratch, .count = ratio_count, .order = detector_interval_order);
                 platform_cell_released(sort_scratch, platform_place_g_program_owner);
             }
@@ -803,7 +813,7 @@ int program_main(int argc, char **argv)
             mmgr_line_ch(line, '\n');
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "slopes giving one answer at all ");
             mmgr_line_decimal(&buffer_line, STURMIAN_WINDOW_COUNT, 1u);
             mmgr_line_put(&buffer_line, " windows: ");

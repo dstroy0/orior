@@ -137,7 +137,7 @@ unsigned int skeletonview_duplicate_press(const SkeletonviewCtx *args)
     }
     if (part > R2D_SKELETONVIEW_DUPLICATE_OK)
     {
-        EMBED_CALL(r2d_skeleton_duplicate.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_duplicate.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     else if (part != 0u)
     {
@@ -160,7 +160,7 @@ unsigned int skeletonview_duplicate_key(const SkeletonviewCtx *args)
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->work->name, .other = "Escape", .cap = 16ULL))
     {
-        EMBED_CALL(r2d_skeleton_duplicate.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_duplicate.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     return WORK_PASSED;

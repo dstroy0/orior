@@ -63,7 +63,7 @@ const char *const JOB_MERKLE_BRANCH[] = {"c65dcc9396aac4afb85768b8664efea0c991ec
                                          "6f72d0df69848416c0a2b14fd09e478b80559099b756315bcf9ac4df116ca42c",
                                          "1a9d605cf92cca60fedfc342c7548cbd29a36cb831869c5bd7257d3b8d3305f6",
                                          "a989f99005a9d16040d75c1c5faab0c69fd47618f5e7d715213a173b04319a8b"};
-const embed_word JOB_BRANCH_COUNT = sizeof(JOB_MERKLE_BRANCH) / sizeof(JOB_MERKLE_BRANCH[0]);
+const embed_word JOB_BRANCH_COUNT = EMBED_SIZEOF(JOB_MERKLE_BRANCH) / EMBED_SIZEOF(JOB_MERKLE_BRANCH[0]);
 
 embed_u64 g_coinbase_hashes = 0u;
 
@@ -150,7 +150,7 @@ void build_header(embed_u64 extranonce2, embed_u32 nonce, embed_u8 *header)
         embed_u8 joined[64];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined, .src = merkle_root, .bytes = 32u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + 32u, .src = entry.at, .bytes = 32u);
-        sha256_double_hash(joined, sizeof(joined), merkle_root);
+        sha256_double_hash(joined, EMBED_SIZEOF(joined), merkle_root);
         g_coinbase_hashes += 1u;
     }
 
@@ -246,7 +246,7 @@ void check_path_is_live()
     sha256_header_midstate(&midstate_two, header_two);
     check("and therefore moves the midstate",
           EMBED_CALL(memor.cmp, MemoriaCfg, .src = midstate_one.word, .other = midstate_two.word,
-                     .bytes = sizeof(midstate_one.word)) != 0);
+                     .bytes = EMBED_SIZEOF(midstate_one.word)) != 0);
 
     mmgr_line_put(platform_line_out(),
                   "\n  a step in this dimension is real and it is expensive: one coinbase double\n");
@@ -378,7 +378,7 @@ void compare_dimension_cost()
     build_header(0u, 0u, header);
 
     Sha256ScanRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     sha256_header_midstate(&request.midstate, header);
     request.merkle_root_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
                                ((embed_u32)header[66] << 8) | (embed_u32)header[67];
@@ -386,7 +386,8 @@ void compare_dimension_cost()
                     (embed_u32)header[71];
     request.nbits = ((embed_u32)header[72] << 24) | ((embed_u32)header[73] << 16) | ((embed_u32)header[74] << 8) |
                     (embed_u32)header[75];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = sizeof(request.share_target), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = EMBED_SIZEOF(request.share_target),
+               .val = 0);
 
     started = embed_clock_ns();
     request.nonce_start = 0u;

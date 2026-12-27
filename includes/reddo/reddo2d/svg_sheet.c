@@ -44,8 +44,8 @@ static unsigned int sheet_bytes_counted(const char *text, Reddo2dXmlPiece piece,
     while (at < end)
     {
         const char *const found =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = end - at, .byte = (uint8_t)byte);
-        if (found == NULL)
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = end - at, .byte = (embed_u8)byte);
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -95,7 +95,7 @@ static unsigned int sheet_selector_put(SheetCtx *read, Reddo2dXmlPiece piece, Re
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dSvgRule rule;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rule, .val = 0, .bytes = sizeof(rule));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rule, .val = 0, .bytes = EMBED_SIZEOF(rule));
     unsigned int at = piece.at;
     const unsigned int type_length = (text[at] == '*')
                                          ? 0u
@@ -182,7 +182,7 @@ static unsigned int sheet_piece_read(SheetCtx *read, Reddo2dXmlPiece piece)
         {
             const char *const close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text + at + 2u,
                                                  .cap = end - at - 2u, .other = "*/", .other_len = 2u);
-            if (close == NULL)
+            if (close == EMBED_NULL)
             {
                 return REDDO2D_BLOCK;
             }
@@ -246,17 +246,17 @@ unsigned int reddo2d_svg_sheet_read(const Reddo2dSvgStyleCfg *args)
     }
     if ((answer == REDDO2D_READ) && (read.count > 1u))
     {
-        void *const spare =
-            g_platform_guard->temporary_buf_alloc((unsigned long long)read.count * sizeof(Reddo2dSvgRule), args->owner);
-        answer = (spare != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
-        if (spare != NULL)
+        void *const spare = g_platform_guard->temporary_buf_alloc(
+            (unsigned long long)read.count * EMBED_SIZEOF(Reddo2dSvgRule), args->owner);
+        answer = (spare != EMBED_NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
+        if (spare != EMBED_NULL)
         {
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = read.rules, .bytes = sizeof(Reddo2dSvgRule),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = read.rules, .bytes = EMBED_SIZEOF(Reddo2dSvgRule),
                              .scratch = spare, .count = read.count, .order = sheet_rule_order);
             g_platform_guard->buf_release(spare, args->owner);
         }
     }
-    if ((answer != REDDO2D_READ) && (args->line_out != NULL) && (answer != REDDO2D_NO_CELL))
+    if ((answer != REDDO2D_READ) && (args->line_out != EMBED_NULL) && (answer != REDDO2D_NO_CELL))
     {
         *args->line_out = EMBED_CALL(reddo2d_xml_line, Reddo2dXmlCfg, .xml_read = xml, .at = read.refused_at);
     }

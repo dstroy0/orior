@@ -97,7 +97,7 @@ void spine_binary_listed(SpineBinary *binary, unsigned int list, unsigned int in
 // The element `index` of the list `list`. An index past the list is REDDO2D_RANGE
 unsigned int spine_binary_found(SpineBinary *binary, unsigned int list, unsigned int index);
 
-// The writes of the JSON. `name` is the name of the member, or NULL for an element of an array.
+// The writes of the JSON. `name` is the name of the member, or EMBED_NULL for an element of an array.
 //
 // The bracket `bracket` opened, and closed
 void spine_binary_opened(SpineBinary *binary, const char *name, char bracket);

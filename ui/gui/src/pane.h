@@ -90,21 +90,21 @@ typedef struct
 } GuiPaneOpen;
 
 // A pane's table, the one of the tool `tool`. It is in the panel at the work's foot where `foot`, in the definitions'
-// column at the right where `right`, and else in the side. It holds the pane head's title, NULL where the table draws
-// no pane head of its own, and how many rows the CLI lists. Also a row's height in the page's pixels, TREE_ROW_HEIGHT
-// where NULL.
+// column at the right where `right`, and else in the side. It holds the pane head's title, EMBED_NULL where the table
+// draws no pane head of its own, and how many rows the CLI lists. Also a row's height in the page's pixels,
+// TREE_ROW_HEIGHT where EMBED_NULL.
 //
-// Then the page pixels under the head before the rows, none where NULL. The call `head_draw` draws them in `rect`, cut
-// to `clip`. The call `head_hit` gives the action at x, y in them, 0 for none, and `action` runs it as `which` for the
-// tree at `root`.
+// Then the page pixels under the head before the rows, none where EMBED_NULL. The call `head_draw` draws them in
+// `rect`, cut to `clip`. The call `head_hit` gives the action at x, y in them, 0 for none, and `action` runs it as
+// `which` for the tree at `root`.
 //
 // Then the row `row` drawn in `rect` cut to `clip`, and the current row for `cursor_line`, GUI_PANE_NONE where none or
-// NULL. Also the row `row` pressed, 1 with what it opens into `open_out`. Also the data read anew on `event` for the
-// tree at `root` and the view `key` at `path`.
+// EMBED_NULL. Also the row `row` pressed, 1 with what it opens into `open_out`. Also the data read anew on `event` for
+// the tree at `root` and the view `key` at `path`.
 //
 // While the pane has the keys, `length` bytes of `text` typed and the key `name` pressed, each 1 where taken. Each is
-// NULL where the table takes none. Then the menu of the row `row`, or of the pane itself where `row` is
-// GUI_PANE_OFF_ROWS, built as the menus' own rows. That is 1 where it has any, NULL where the table has no menu.
+// EMBED_NULL where the table takes none. Then the menu of the row `row`, or of the pane itself where `row` is
+// GUI_PANE_OFF_ROWS, built as the menus' own rows. That is 1 where it has any, EMBED_NULL where the table has no menu.
 //
 // An action that runs the tree's code saves every view first through `save_all` with `context`. An action that takes
 // the keys sets them on the pane `pane_number`. An action that runs a command of the menus runs it through
@@ -139,7 +139,7 @@ struct GuiPaneTable
 void gui_pane_side_menu_set(const GuiPaneCfg *args);
 // the pane `pane_number` points at no row and no action, scrolled to its top
 void gui_pane_init(const GuiPaneCfg *args);
-// the pane `pane_number`, to read. NULL for no pane
+// the pane `pane_number`, to read. EMBED_NULL for no pane
 const GuiPane *gui_pane_state(const GuiPaneCfg *args);
 // the pane `pane_number` has the keys where `keys_on`. No pane changes for number 0
 void gui_pane_keys_set(const GuiPaneCfg *args);
@@ -149,7 +149,7 @@ void gui_pane_scroll_set(const GuiPaneCfg *args);
 void gui_pane_pointed_set(const GuiPaneCfg *args);
 // the pane `pane_number` points at the head's action `which`. No pane changes for number 0
 void gui_pane_action_set(const GuiPaneCfg *args);
-// the table of the tool `tool`, NULL where the tool has no pane
+// the table of the tool `tool`, EMBED_NULL where the tool has no pane
 const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args);
 // the rectangle the table's pane is in: the frame's side, or its terminal panel for a foot table
 Rect gui_pane_region(const GuiPaneCfg *args);
@@ -164,8 +164,8 @@ Rect gui_pane_row_rect(const GuiPaneCfg *args);
 int gui_pane_hit(const GuiPaneCfg *args);
 // the head's action at x, y, 0 for none
 unsigned int gui_pane_head_hit(const GuiPaneCfg *args);
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if the table names no rows.
-// Return the head action with the label `name`, or 0 if the table has none. Return the rectangle of the action
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if the table names no
+// rows. Return the head action with the label `name`, or 0 if the table has none. Return the rectangle of the action
 // `which` in the head. The rectangle is empty if the head has no pixel of it.
 const char *gui_pane_row_text(const GuiPaneCfg *args);
 unsigned int gui_pane_action_named(const GuiPaneCfg *args);
@@ -175,10 +175,10 @@ int gui_pane_move(const GuiPaneCfg *args);
 // the wheel turned `rows` rows, down where positive: the rows scrolled, no further than the last fills the pane: 1
 // where the scroll changed
 int gui_pane_wheel(const GuiPaneCfg *args);
-// the side drawn: its edge, and `title`, the group's, at its head. Where `table` is not NULL, also its pane. That is
-// the line, the pane's head with the arrow open and the table's title, and what the table shows under it. Then the rows
-// on the editor's ground inside the work's inside. The pointed row is on the line's ground, and the current row on the
-// idle selection's
+// the side drawn: its edge, and `title`, the group's, at its head. Where `table` is not EMBED_NULL, also its pane. That
+// is the line, the pane's head with the arrow open and the table's title, and what the table shows under it. Then the
+// rows on the editor's ground inside the work's inside. The pointed row is on the line's ground, and the current row on
+// the idle selection's
 void gui_pane_draw(const GuiPaneCfg *args);
 // a guide down each of `depth` levels from the row `rect`'s left padding, cut to `clip`: the x past them
 int gui_pane_guides(const GuiPaneCfg *args);

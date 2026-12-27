@@ -111,7 +111,7 @@ class CodeGenerator : public Target
     ScheduleCosts schedule_costs(const ScheduleModel &model) const;
 
     // the schedule model that program() splits the lane by, where the language always splits it into states (a clocked
-    // one). NULL where program() writes the lane whole
+    // one). EMBED_NULL where program() writes the lane whole
     const ScheduleModel *program_schedule_model(void) const;
 
     // how many registers the one register file of the language holds for the lane. There, every bank is in that file,
@@ -161,8 +161,8 @@ class CodeGenerator : public Target
 // the code generator that a process keeps for the ruleset `file`, with its ruleset read at its first call to
 // ruleset(). A ruleset that gives shared 1 arranges the file and its signs in shared memory, as the record machine
 // sizes them. The places of a thread go one word each across the threads of the thread block, and the signs one byte
-// each after them. The lane then uses the places of the file there, and opens with a search for its signs. NULL where
-// the pool holds no cell for a code generator
+// each after them. The lane then uses the places of the file there, and opens with a search for its signs. EMBED_NULL
+// where the pool holds no cell for a code generator
 CodeGenerator *code_generator(const char *file);
 
 #endif

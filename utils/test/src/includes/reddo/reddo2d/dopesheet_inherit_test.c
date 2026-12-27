@@ -44,7 +44,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -69,9 +69,9 @@ int program_main(int word_count, char **words)
     Reddo2dDopesheetEntry entries[CHECK_KEYS];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
-    int keyed = text_read(s_text, (unsigned int)(sizeof(s_text) - 1u)) &&
+    int keyed = text_read(s_text, (unsigned int)(EMBED_SIZEOF(s_text) - 1u)) &&
                 (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
-                            .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .body_out = &body,
+                            .text = s_text, .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u), .body_out = &body,
                             .entries_out = entries, .entries_room = CHECK_KEYS, .entries_count_out = &count,
                             .owner = g_view_owner) == REDDO2D_READ);
     char text[CHECK_TEXT];
@@ -85,26 +85,27 @@ int program_main(int word_count, char **words)
                 EMBED_CALL(reddo2d_dopesheet.inherited, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
                            .animation = 0u, .bone = 1u, .inherit = codes[at], .frame = frames[at], .entries = entries,
                            .entries_count = count, .entries_room = CHECK_KEYS, .entries_count_out = &count,
-                           .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+                           .text_out = text, .length = length, .text_room = EMBED_SIZEOF(text), .length_out = &length);
     }
     const unsigned int held[2] = {count, length};
-    const int passed = EMBED_CALL(reddo2d_dopesheet.inherited, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                  .animation = 0u, .bone = 1u, .inherit = 5u, .frame = 2u, .entries = entries,
-                                  .entries_count = count, .entries_room = CHECK_KEYS, .entries_count_out = &count,
-                                  .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+    const int passed =
+        EMBED_CALL(reddo2d_dopesheet.inherited, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                   .bone = 1u, .inherit = 5u, .frame = 2u, .entries = entries, .entries_count = count,
+                   .entries_room = CHECK_KEYS, .entries_count_out = &count, .text_out = text, .length = length,
+                   .text_room = EMBED_SIZEOF(text), .length_out = &length);
     cli_check(!passed && (count == held[0]) && (length == held[1]), "a code past the last inherit keys nothing");
     char put[CHECK_TEXT];
     unsigned int lines = 0u;
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    const embed_word wanted = sizeof(s_inherited) - 1u;
+    const embed_word wanted = EMBED_SIZEOF(s_inherited) - 1u;
     cli_check(keyed && (count == 3u) && (lines == 6u) && (out.at == wanted) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_inherited, .bytes = wanted) == 0),
               "each inherit key goes at its frame, and takes the place of the key there");
     char whole[CHECK_TEXT];
-    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea joined = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);
     (void)mmgr_line_put(&joined, s_inherited);
     (void)mmgr_line_put(&joined, "end\n");

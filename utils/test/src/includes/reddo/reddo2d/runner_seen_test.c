@@ -57,10 +57,10 @@ static void text_written(const char *relative, const char *text)
 static void game_written(void)
 {
     Color pixels[4] = {SEEN_RED, SEEN_RED, SEEN_RED, SEEN_RED};
-    const Raster raster = {2u, 2u, pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster raster = {2u, 2u, pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = 2u, .height = 2u, .raster = &raster, .out = s_png,
-                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_of("a.png", path);
     (void)platform_file_written(path, s_png, size);
@@ -94,7 +94,7 @@ static int begun(const char *path, unsigned int width, unsigned int height)
     return 1;
 }
 
-// the frame of the runner drawn without what `hidden` hides, NULL for nothing
+// the frame of the runner drawn without what `hidden` hides, EMBED_NULL for nothing
 static void drawn_without(const Reddo2dSceneHidden *hidden)
 {
     CompositorRect box = {0, 0, 0, 0};
@@ -108,7 +108,7 @@ static void drawn_without(const Reddo2dSceneHidden *hidden)
 // the whole frame of the runner drawn
 static void drawn(void)
 {
-    drawn_without(NULL);
+    drawn_without(EMBED_NULL);
 }
 
 // the view of the runner at `x`, `y` whole pixels of the room, `width` by `height` pixels of the window at `scale`
@@ -123,7 +123,7 @@ static unsigned int seen(embed_i32 x, embed_i32 y, unsigned int width, unsigned 
 static void frame_kept(void)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = s_runner.view.pixels,
-               .bytes = (embed_word)s_runner.view.width * s_runner.view.height * sizeof(Color));
+               .bytes = (embed_word)s_runner.view.width * s_runner.view.height * EMBED_SIZEOF(Color));
 }
 
 // The pixels of the kept frame of `width` by `height` that the frame of the runner does not have at `left`, `top`. Two
@@ -319,7 +319,7 @@ static void hidden_lights_checked(void)
     {
         carried += (game->objects[game->placements[at].object].lamp != REDDO2D_NONE) ? 1u : 0u;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_hides, .val = REDDO2D_HIDES_SPRITE, .bytes = sizeof(s_hides));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_hides, .val = REDDO2D_HIDES_SPRITE, .bytes = EMBED_SIZEOF(s_hides));
     drawn_without(&(Reddo2dSceneHidden){.lights = s_hides});
     cli_check((globals != 0u) && (surface->lamps == (lamps - globals)), "a hidden global light gives no light");
     drawn_without(&(Reddo2dSceneHidden){.placements = s_hides});
@@ -328,7 +328,7 @@ static void hidden_lights_checked(void)
     const embed_u32 tiles = surface->edges;
     drawn_without(&(Reddo2dSceneHidden){.placements = s_hides, .layers = s_hides});
     cli_check((tiles != 0u) && (surface->edges == 0u), "a hidden layer casts no shadow");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_hides, .val = REDDO2D_HIDES_LIGHT, .bytes = sizeof(s_hides));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_hides, .val = REDDO2D_HIDES_LIGHT, .bytes = EMBED_SIZEOF(s_hides));
     drawn_without(&(Reddo2dSceneHidden){.placements = s_hides});
     cli_check((carried != 0u) && (surface->lamps == (lamps - carried)), "a hidden light of an instance gives no light");
     drawn();
@@ -341,7 +341,7 @@ static unsigned int sets_of(const char *lines)
 {
     static char text[1024];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "game sets\nview 8 4\natlas a a.atlas\nmap one one.tmx\nmap two one.tmx\n"
                          "light torch spot outer_radius 8\nobject hero sprite_index a.hero light torch\n"
                          "instance hero 6 3\n");

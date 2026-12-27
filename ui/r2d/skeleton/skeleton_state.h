@@ -456,8 +456,8 @@ typedef struct
     double own;
 } SkeletonPlayback;
 
-// The matrices of the selection that the number fields show, NULL for none. `attached` takes 0 for a bone, and one of
-// R2D_SKELETON_HANDLE_* for an attachment
+// The matrices of the selection that the number fields show, EMBED_NULL for none. `attached` takes 0 for a bone, and
+// one of R2D_SKELETON_HANDLE_* for an attachment
 #define R2D_SKELETON_HANDLE_REGION 1u
 
 #define R2D_SKELETON_HANDLE_VERTICES 2u
@@ -1285,7 +1285,7 @@ typedef struct
 } SkeletonSelect;
 
 // The history with its count, and the place after the selection on now. Then come the groups of the digits, and the
-// selection that the view selects again now, NULL for none
+// selection that the view selects again now, EMBED_NULL for none
 typedef struct
 {
     SkeletonSelect history[SELECTS_KEPT];
@@ -1441,8 +1441,8 @@ typedef struct
 // Then come whether the drag is of a tool on
 // the whole selection, whether it left the press, and the reach of the press. The tool, the axes, and the origin of a
 // tool that a number moves come after it. The rotation and the scale of a mesh at
-// the press follow. The drag of the edit and the vertices of a move come next. The paste ends the record, NULL for a
-// drag
+// the press follow. The drag of the edit and the vertices of a move come next. The paste ends the record, EMBED_NULL
+// for a drag
 typedef struct
 {
     int held;

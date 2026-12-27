@@ -38,7 +38,7 @@ EMBED_INLINE int cli_venv_at(const EnvsResolveCtx *args)
 {
     // the environment's programs' folder and its python, as this system lays them out
     char named[NAME_MAX_LEN];
-    VerbaLinea named_line = {named, sizeof(named), 0ULL};
+    VerbaLinea named_line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&named_line, "python");
     mmgr_line_put(&named_line, system_facts()->program_end);
     (void)mmgr_line_finish(&named_line);
@@ -78,7 +78,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     Json json;
     char why[NAME_MAX_LEN];
-    VerbaLinea unknown = {why, sizeof(why), 0ULL};
+    VerbaLinea unknown = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int tool =
         EMBED_CALL(toolchains_json_manifest.tool, ToolchainsJsonManifestCfg, .json_out = &json,
                    .manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
@@ -87,8 +87,8 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     if (tool == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         command_line_message_put(&(MessageCfg){.id = "checkers.not-manifest",
                                                .out = err_msg,
                                                .names = (const char *const[]){"id"},
@@ -100,19 +100,19 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = tool, .name = "name"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     char name[NAME_MAX_LEN];
     // the name is for messages alone, and a name past its room shows cut to it
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = name, .src = (displayed != NULL) ? displayed : id, .cap = sizeof(name)});
+        &(CatenaFinitaCfg){.dst = name, .src = (displayed != EMBED_NULL) ? displayed : id, .cap = EMBED_SIZEOF(name)});
     unsigned int folders = 0u;
     char (*const path)[PATH_MAX_LEN] = toolchains_path_allocated(&folders, g_toolchains_owner);
     EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
                .path_callback = (const char (*)[PATH_MAX_LEN])path, .count = folders, .found = &s_work_state->found);
     g_platform_guard->buf_release(path, g_toolchains_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     if (!s_work_state->found.has_program)
     {
         command_line_message_put(&(MessageCfg){.id = "checkers.not-found-use-file",
@@ -128,12 +128,12 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         words[at + 1u] = args->request[at];
     }
     // Pipenv takes one word and Nix two, each fewer than the 14 that the words hold
-    words[((count < 14u) ? count : 14u) + 1u] = NULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    words[((count < 14u) ? count : 14u) + 1u] = EMBED_NULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_work_state->path,
-               .size = sizeof(s_work_state->path));
+               .size = EMBED_SIZEOF(s_work_state->path));
     const PlatformSetting settings[2] = {{"PATH", s_work_state->path}, {"PIPENV_IGNORE_VIRTUALENVS", "1"}};
     RunResult *const run_result = run_result_alloc();
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = folder, .settings = settings, .count = 2u,
                     .run_result = run_result, .err_msg = &unstarted))
     {
@@ -171,7 +171,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     }
     g_platform_guard->buf_release(s_work_state->output, g_toolchains_owner);
     s_work_state->output = g_platform_guard->temporary_buf_alloc(run_result->out_size + 1ULL, g_toolchains_owner);
-    if (s_work_state->output == NULL)
+    if (s_work_state->output == EMBED_NULL)
     {
         s_work_state->output_size = 0ULL;
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -195,7 +195,7 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     Json json;
     char why[NAME_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = s_work_state->output, .size = s_work_state->output_size, .nodes_more = 0u, .text_more = 0ULL,
@@ -203,8 +203,8 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
     if (root == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, command_line_message("envs-resolve.nix"));
         mmgr_line_put_n(err_msg, why, unread.at);
         return 0;
@@ -218,8 +218,8 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                         .json_read = &json, .object = path, .name = "value"),
                                      .length_pointer = &length);
-    length = (folders != NULL) ? length : 0ULL;
-    folders = (folders != NULL) ? folders : "";
+    length = (folders != EMBED_NULL) ? length : 0ULL;
+    folders = (folders != EMBED_NULL) ? folders : "";
     const char parting[2] = {system_facts()->list_separator, '\0'};
     args->environment->bins = 0u;
     args->environment->has_python = 0;
@@ -239,7 +239,7 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = folder, .src = start, .bytes = size});
         folder[size] = '\0';
         if (cellul.find(&(CatenaFinitaCfg){
-                .src = folder, .cap = POOL_BYTES, .other = "/nix/store/", .other_cap = POOL_BYTES}) == NULL)
+                .src = folder, .cap = POOL_BYTES, .other = "/nix/store/", .other_cap = POOL_BYTES}) == EMBED_NULL)
         {
             continue;
         }
@@ -259,8 +259,8 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return 1;
 }
 
@@ -288,13 +288,13 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     {
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->place, .joined = folder);
     }
-    s_work_state = g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_toolchains_owner);
-    if (s_work_state == NULL)
+    s_work_state = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*s_work_state), g_toolchains_owner);
+    if (s_work_state == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("envs-resolve.not-enough-memory-resolve"));
         return 0;
     }
-    s_work_state->output = NULL;
+    s_work_state->output = EMBED_NULL;
     s_work_state->output_size = 0ULL;
     int made = 0;
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "venv", .cap = POOL_BYTES}))
@@ -342,6 +342,6 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     }
     g_platform_guard->buf_release(s_work_state->output, g_toolchains_owner);
     g_platform_guard->buf_release(s_work_state, g_toolchains_owner);
-    s_work_state = NULL;
+    s_work_state = EMBED_NULL;
     return made;
 }

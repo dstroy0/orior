@@ -9,9 +9,9 @@
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/text/messages/messages.h"
 
-// The history, NULL while Git Blame is off. Its cell is of the persistent tier, because it lives across frames while
-// Git Blame is on, and no caller holds it. `key` is the view that the history is for, empty where the next step reads
-// it again. `read` is 1 where git read it
+// The history, EMBED_NULL while Git Blame is off. Its cell is of the persistent tier, because it lives across frames
+// while Git Blame is on, and no caller holds it. `key` is the view that the history is for, empty where the next step
+// reads it again. `read` is 1 where git read it
 static struct
 {
     CliLineHistory *cell;
@@ -25,19 +25,19 @@ int cli_line_history_set(int on)
     s_history.read = 0;
     if (!on)
     {
-        if (s_history.cell != NULL)
+        if (s_history.cell != EMBED_NULL)
         {
             EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_history.cell->text);
             g_platform_guard->buf_release(s_history.cell, g_view_owner);
         }
-        s_history.cell = NULL;
+        s_history.cell = EMBED_NULL;
         return 1;
     }
-    if (s_history.cell == NULL)
+    if (s_history.cell == EMBED_NULL)
     {
         // The cell lasts until the reader turns the history off: the persistent tier
-        s_history.cell = g_platform_guard->persistent_buf_alloc(sizeof(*s_history.cell), g_view_owner);
-        if (s_history.cell == NULL)
+        s_history.cell = g_platform_guard->persistent_buf_alloc(EMBED_SIZEOF(*s_history.cell), g_view_owner);
+        if (s_history.cell == EMBED_NULL)
         {
             return 0;
         }
@@ -48,7 +48,7 @@ int cli_line_history_set(int on)
 
 int cli_line_history_on(void)
 {
-    return s_history.cell != NULL;
+    return s_history.cell != EMBED_NULL;
 }
 
 // The whole text of the view, as the editor holds it, read by git into the history. `context` is the path of the file.
@@ -56,7 +56,7 @@ int cli_line_history_on(void)
 static void history_text(const EachTextLengthCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_history.read = EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = command_line_root(),
                                 .file = args->context, .text_text = args->text, .length = args->length,
                                 .found_line_history_pointer = s_history.cell, .err_msg = &err_msg);
@@ -68,7 +68,7 @@ static void history_text(const EachTextLengthCfg *args)
 
 int cli_line_history_step(void)
 {
-    if (s_history.cell == NULL)
+    if (s_history.cell == EMBED_NULL)
     {
         return 0;
     }
@@ -87,7 +87,7 @@ int cli_line_history_step(void)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_history.key, .src = key, .cap = sizeof(s_history.key)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_history.key, .src = key, .cap = EMBED_SIZEOF(s_history.key)});
     s_history.read = 0;
     if (view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}))
     {
@@ -104,5 +104,5 @@ void cli_line_history_stale(void)
 
 const CliLineHistory *cli_line_history(void)
 {
-    return s_history.read ? s_history.cell : NULL;
+    return s_history.read ? s_history.cell : EMBED_NULL;
 }

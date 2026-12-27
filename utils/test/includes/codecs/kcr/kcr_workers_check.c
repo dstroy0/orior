@@ -135,7 +135,7 @@ static void check_strip_value(KcrRange *range, KcrStripModel *own, const KcrMode
     __atomic_store_n(&s_tag[value - s_base], s_now, __ATOMIC_RELAXED);
     if (s_now > 1ULL)
     {
-        const unsigned int strip = (unsigned int)(((unsigned long long)own / sizeof(*own)) % CHECK_STRIPS);
+        const unsigned int strip = (unsigned int)(((unsigned long long)own / EMBED_SIZEOF(*own)) % CHECK_STRIPS);
         const unsigned int last = __atomic_exchange_n(&s_last[strip], s_id, __ATOMIC_RELAXED);
         (void)__atomic_fetch_add(&s_moves, ((last != 0u) && (last != s_id)) ? 1u : 0u, __ATOMIC_RELAXED);
     }
@@ -198,8 +198,8 @@ static void check_begun(const int *values, unsigned int workers)
     s_workers = workers;
     s_run += 1u;
     s_threads = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tag, .bytes = sizeof(s_tag), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_last, .bytes = sizeof(s_last), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tag, .bytes = EMBED_SIZEOF(s_tag), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_last, .bytes = EMBED_SIZEOF(s_last), .val = 0);
 }
 
 // One lattice coded by each count of workers. Each other code must equal the code of 1 worker
@@ -220,17 +220,17 @@ static void check_floor(const char *name, const unsigned long long extent[4], un
     for (unsigned int crew = 0u; crew < 7u; crew += 1u)
     {
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         CompressionCells cells;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = EMBED_SIZEOF(cells), .val = 0);
         unsigned long long bits = 0ULL;
         unsigned long long chunks = 0ULL;
-        const unsigned long long *offsets = NULL;
-        const unsigned int *stream = NULL;
+        const unsigned long long *offsets = EMBED_NULL;
+        const unsigned int *stream = EMBED_NULL;
         CompressionContextEncodeRequest code;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = EMBED_SIZEOF(code), .val = 0);
         CompressionContextDecodeRequest back;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = sizeof(back), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = EMBED_SIZEOF(back), .val = 0);
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
         {
             code.extent[axis] = extent[axis];

@@ -8,7 +8,7 @@
 // last sibling, or the place where the layer is, writes nothing
 static int layers_moved(const GamePart *part, const char *key, unsigned int layer, const char *field,
                         unsigned int field_length);
-// the order of the write `args`, or NULL where the write has no use
+// the order of the write `args`, or EMBED_NULL where the write has no use
 static const GameNestOrder *nest_order(const GamePart *part, const GameNestCfg *args);
 // the first child of `parent` from the place `at` on that stays, REDDO2D_NONE for none
 static unsigned int nest_child(const GamePart *part, const GameNestCfg *nest, unsigned int parent, unsigned int at);
@@ -32,8 +32,8 @@ static void order_changed(const GamePart *part, const GameNestCfg *args);
 static unsigned int order_listed(const GamePart *part, const Reddo2dGame *game);
 // the lines of the list `first` given their places from `place` on. The answer is the place after them
 static unsigned int order_list_placed(const GamePart *part, unsigned int first, unsigned int place);
-// The order of the write for the marked tops. It is NULL where a top would go below itself, or where no line moves. The
-// order stays until the next call
+// The order of the write for the marked tops. It is EMBED_NULL where a top would go below itself, or where no line
+// moves. The order stays until the next call
 static const GameNestOrder *game_nest_ordered(const GamePart *part, const GameNestCfg *args);
 // The new name of the instance `at` into `out` of REDDO2D_CHAIN_BYTES. 1, or 0 where it goes past that bound
 static int rename_named(const GamePart *part, const GameRenameCfg *args, unsigned int at, char *out);
@@ -57,7 +57,7 @@ static void tree_instances_filled(const GamePart *part, const Reddo2dGame *game,
 int game_part_parent_ranged(const GamePart *part, GameCreateParentEntry *entry)
 {
     const Reddo2dGame *const game = entry->args->game;
-    if ((game == NULL) || (entry->args->index >= game->count.placements))
+    if ((game == EMBED_NULL) || (entry->args->index >= game->count.placements))
     {
         return 0;
     }
@@ -71,14 +71,14 @@ void game_layer_rows_read(const GamePart *part, const GameLayerRowsCfg *args)
 {
     part->owns->layer_rows->count = 0u;
     const Reddo2dPlay *const play = args->play_read;
-    if ((play == NULL) || (args->room >= play->game.count.maps) ||
+    if ((play == EMBED_NULL) || (args->room >= play->game.count.maps) ||
         (EMBED_CALL(reddo2d_play.beside, Reddo2dPlayCfg, .path = play->game_path,
                     .name = play->game.maps[args->room].path,
                     .path_out = part->owns->layer_rows->path) != REDDO2D_READ))
     {
         return;
     }
-    char *text = NULL;
+    char *text = EMBED_NULL;
     unsigned int length = 0u;
     if (EMBED_CALL(reddo2d_play.text_read, Reddo2dPlayCfg, .play_read = play, .path = part->owns->layer_rows->path,
                    .owner = g_game_editor_owner, .text_out = &text, .length_out = &length) != REDDO2D_READ)
@@ -115,8 +115,8 @@ void game_layer_rows_read(const GamePart *part, const GameLayerRowsCfg *args)
         const unsigned int layer = (part->owns->layer_rows->first + at) / GAME_LAYER_ROWS_EACH;
         const char *const name = map->layers[layer].name;
         // the name of a layer is far inside an unsigned int
-        const unsigned int bytes =
-            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof(map->layers[layer].name));
+        const unsigned int bytes = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
+                                                            .cap = EMBED_SIZEOF(map->layers[layer].name));
         game_part_sections_added(
             part, &(R2dGameSectionsCfg){
                       .kind = R2D_GAME_SECTION_LAYER + layer, .row = args->first + at, .text = name, .length = bytes});
@@ -170,7 +170,7 @@ static int layers_moved(const GamePart *part, const char *key, unsigned int laye
                               .target = &part->owns->layer_rows->places[target],
                               .later = later};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = game_layers_move_read, .context = &move);
-    if (move.put == NULL)
+    if (move.put == EMBED_NULL)
     {
         return 0;
     }
@@ -189,8 +189,8 @@ int game_layer_rows_entered(const GamePart *part, const GameLayerRowsCfg *args)
     const unsigned int layer = row / GAME_LAYER_ROWS_EACH;
     const unsigned int slot = row % GAME_LAYER_ROWS_EACH;
     const Reddo2dMapKey *const found =
-        (slot == 0u) ? NULL : &part->owns->layer_rows->keys[(layer * REDDO2D_MAP_KEYS) + (slot - 1u)];
-    if ((found != NULL) && (found->given == 0u) && (args->field_length == 0u))
+        (slot == 0u) ? EMBED_NULL : &part->owns->layer_rows->keys[(layer * REDDO2D_MAP_KEYS) + (slot - 1u)];
+    if ((found != EMBED_NULL) && (found->given == 0u) && (args->field_length == 0u))
     {
         return 0;
     }
@@ -200,7 +200,7 @@ int game_layer_rows_entered(const GamePart *part, const GameLayerRowsCfg *args)
     {
         return 0;
     }
-    if (found == NULL)
+    if (found == EMBED_NULL)
     {
         return layers_moved(part, key, layer, args->field, args->field_length);
     }
@@ -214,19 +214,19 @@ int game_layer_rows_entered(const GamePart *part, const GameLayerRowsCfg *args)
 
 static const GameNestOrder *nest_order(const GamePart *part, const GameNestCfg *args)
 {
-    const int has = (args->game != NULL) && (args->index < args->game->count.placements);
-    return (has && (game_nest_marked(part, args) != 0u)) ? game_nest_ordered(part, args) : NULL;
+    const int has = (args->game != EMBED_NULL) && (args->index < args->game->count.placements);
+    return (has && (game_nest_marked(part, args) != 0u)) ? game_nest_ordered(part, args) : EMBED_NULL;
 }
 
 int game_nest_placeable(const GamePart *part, const GameNestCfg *args)
 {
-    return nest_order(part, args) != NULL;
+    return nest_order(part, args) != EMBED_NULL;
 }
 
 int game_nest_written(const GamePart *part, const GameNestCfg *args)
 {
     GameNestEntry entry = {.args = args, .order = nest_order(part, args), .frames = game_frames_view(part)};
-    if (entry.order == NULL)
+    if (entry.order == EMBED_NULL)
     {
         return 0;
     }
@@ -235,7 +235,7 @@ int game_nest_written(const GamePart *part, const GameNestCfg *args)
     {
         const Reddo2dPlacement *const parent = &game->placements[args->parent];
         entry.named = (parent->name[0] == '\0') ? 1u : 0u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry.name, .src = parent->name, .bytes = sizeof(entry.name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry.name, .src = parent->name, .bytes = EMBED_SIZEOF(entry.name));
         if ((entry.named != 0u) && !EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = game,
                                                .base = game->objects[parent->object].name, .name_out = entry.name))
         {
@@ -243,8 +243,9 @@ int game_nest_written(const GamePart *part, const GameNestCfg *args)
         }
     }
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_nest_measured, .context = &entry);
-    entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
-    if (entry.put == NULL)
+    entry.put =
+        (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : EMBED_NULL;
+    if (entry.put == EMBED_NULL)
     {
         return 0;
     }
@@ -264,7 +265,7 @@ int game_nest_written(const GamePart *part, const GameNestCfg *args)
 
 int game_nest_offered(const GamePart *part, const GameNestCfg *args)
 {
-    if ((args->game == NULL) || (args->index >= args->game->count.placements))
+    if ((args->game == EMBED_NULL) || (args->index >= args->game->count.placements))
     {
         return 0;
     }
@@ -322,7 +323,7 @@ static void nest_row_placed(const GamePart *part, GameNestCfg *nest, const R2dGa
 int game_nest_rowed(const GamePart *part, GameNestCfg *nest, const R2dGameNestCfg *drag)
 {
     R2dGameTreeRow row = {.kind = R2D_GAME_TREE_ROOM};
-    if ((nest->game == NULL) || !game_part_tree_row(part, &(R2dGameTreeCfg){.at = drag->from, .row_out = &row}) ||
+    if ((nest->game == EMBED_NULL) || !game_part_tree_row(part, &(R2dGameTreeCfg){.at = drag->from, .row_out = &row}) ||
         (row.kind != R2D_GAME_TREE_INSTANCE))
     {
         return 0;
@@ -489,13 +490,13 @@ static const GameNestOrder *game_nest_ordered(const GamePart *part, const GameNe
     const int inside = placed && (args->parent != REDDO2D_NONE) && (part->owns->order->below[args->parent] != 0u);
     if (inside || (placed && (args->before != REDDO2D_NONE) && (part->owns->order->below[args->before] != 0u)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     order_grouped(part, args);
     order_changed(part, args);
     if (order_listed(part, args->game) == 0u)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     unsigned int place = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -514,7 +515,7 @@ static const GameNestOrder *game_nest_ordered(const GamePart *part, const GameNe
 void game_nested_read(const GamePart *part, const GameNestedCfg *args)
 {
     part->owns->nested->game = args->game;
-    const unsigned int count = (args->game != NULL) ? args->game->count.placements : 0u;
+    const unsigned int count = (args->game != EMBED_NULL) ? args->game->count.placements : 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const Reddo2dPlacement *const placement = &args->game->placements[at];
@@ -576,9 +577,9 @@ static int rename_edited(const void *given, unsigned int at, GameNestEdit *edit_
     const unsigned int up = args->game->placements[at].parent;
     const int parented = (up != REDDO2D_NONE) && (part->owns->rename->takes[up] != 0u);
     const int named = part->owns->rename->takes[at] != 0u;
-    *edit_out = (GameNestEdit){.name = named ? part->owns->rename->own : NULL,
+    *edit_out = (GameNestEdit){.name = named ? part->owns->rename->own : EMBED_NULL,
                                .parented = parented ? 1u : 0u,
-                               .parent = parented ? part->owns->rename->parent : NULL};
+                               .parent = parented ? part->owns->rename->parent : EMBED_NULL};
     return (!named || rename_named(part, args, at, part->owns->rename->own)) &&
            (!parented || rename_named(part, args, up, part->owns->rename->parent));
 }
@@ -661,11 +662,11 @@ GameSectionsView game_sections_view(const GamePart *part)
 void game_tree_states_moved(const GamePart *part, const unsigned int *places, unsigned int count)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = part->owns->moved, .val = 0,
-               .bytes = ((embed_word)REDDO2D_INSTANCES * sizeof(unsigned short)));
+               .bytes = ((embed_word)REDDO2D_INSTANCES * EMBED_SIZEOF(unsigned short)));
     (*part->owns->moved_count) = count;
     for (unsigned int at = 0u; at < part->state->tree->instances; at += 1u)
     {
-        const unsigned int to = (places != NULL) ? places[at] : at;
+        const unsigned int to = (places != EMBED_NULL) ? places[at] : at;
         if (to == REDDO2D_NONE)
         {
             continue;
@@ -738,7 +739,7 @@ int game_tree_objects_stay(const GamePart *part, const Reddo2dGame *game)
 int game_tree_folds_put(const GamePart *part, const GameTreeFolds *folds, int written)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->named_before, .src = part->owns->named,
-               .bytes = ((embed_word)REDDO2D_INSTANCES * sizeof(unsigned long long)));
+               .bytes = ((embed_word)REDDO2D_INSTANCES * EMBED_SIZEOF(unsigned long long)));
     for (unsigned int at = 0u; at < part->owns->tree->count; at += 1u)
     {
         R2dGameTreeRow *const row = &part->owns->tree->rows[at];
@@ -873,8 +874,8 @@ void game_tree_filled(const GamePart *part, const Reddo2dPlay *play, unsigned in
 
 embed_word game_tree_bytes(const GamePart *part, embed_word room)
 {
-    return room * (sizeof(*part->state->tree->rows) + sizeof(*part->state->tree->seen) +
-                   sizeof(*part->state->tree->placed) + sizeof(*part->state->tree->hides));
+    return room * (EMBED_SIZEOF(*part->state->tree->rows) + EMBED_SIZEOF(*part->state->tree->seen) +
+                   EMBED_SIZEOF(*part->state->tree->placed) + EMBED_SIZEOF(*part->state->tree->hides));
 }
 
 void game_tree_cell_put(const GamePart *part, void *cell, embed_word room)
@@ -899,7 +900,8 @@ void game_tree_cell_moved(const GamePart *part, void *cell)
 
 const R2dGameTreeRow *game_tree_instance(const GamePart *part, unsigned int index)
 {
-    return (index < part->owns->tree->instances) ? &part->owns->tree->rows[part->owns->tree->placed[index]] : NULL;
+    return (index < part->owns->tree->instances) ? &part->owns->tree->rows[part->owns->tree->placed[index]]
+                                                 : EMBED_NULL;
 }
 
 void game_tree_revealed(const GamePart *part)
@@ -921,7 +923,7 @@ GameTreeRows game_tree_rows(const GamePart *part)
 
 const R2dGameTreeRow *game_tree_at(const GamePart *part, unsigned int row)
 {
-    return (row < part->owns->tree->count) ? &part->owns->tree->rows[row] : NULL;
+    return (row < part->owns->tree->count) ? &part->owns->tree->rows[row] : EMBED_NULL;
 }
 
 void game_tree_chosen_put(const GamePart *part, unsigned int row, unsigned int chosen)
@@ -950,7 +952,7 @@ void game_tree_followed(const GamePart *part, const unsigned char *marks)
 int game_tree_follows(const GamePart *part, unsigned int index)
 {
     const R2dGameTreeRow *const row = game_tree_instance(part, index);
-    return (row != NULL) && (row->followed != 0u);
+    return (row != EMBED_NULL) && (row->followed != 0u);
 }
 
 int game_part_nested_frame(const GamePart *part, const GameNestedCfg *args)

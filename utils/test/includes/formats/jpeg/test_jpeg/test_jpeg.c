@@ -34,7 +34,7 @@ void tearDown(void)
 
 static void byte_put(unsigned int value)
 {
-    TEST_ASSERT_TRUE(s_size < sizeof(s_file));
+    TEST_ASSERT_TRUE(s_size < EMBED_SIZEOF(s_file));
     // the mask keeps a byte
     s_file[s_size] = (unsigned char)(value & 0xffu);
     s_size += 1ULL;
@@ -98,11 +98,11 @@ static void value_put(int value, unsigned int bits)
 // the start of a file, one table of steps that are all `step`, and one table of each class with every symbol
 static void file_begun(unsigned int step)
 {
-    static const unsigned char s_head[] = {0xffu, 0xd8u, 0xffu, 0xe0u, 0u, 16u, 'J', 'F', 'I', 'F',
-                                           0u,    1u,    2u,    1u,    0u, 144u, 0u, 72u, 0u,  0u};
-    bytes_put(s_head, sizeof(s_head));
+    static const unsigned char s_head[] = {0xffu, 0xd8u, 0xffu, 0xe0u, 0u, 16u,  'J', 'F', 'I', 'F',
+                                           0u,    1u,    2u,    1u,    0u, 144u, 0u,  72u, 0u,  0u};
+    bytes_put(s_head, EMBED_SIZEOF(s_head));
     static const unsigned char s_steps[] = {0xffu, 0xdbu, 0u, 67u, 0u};
-    bytes_put(s_steps, sizeof(s_steps));
+    bytes_put(s_steps, EMBED_SIZEOF(s_steps));
     for (unsigned int at = 0u; at < BLOCK; at += 1u)
     {
         byte_put(step);
@@ -110,7 +110,7 @@ static void file_begun(unsigned int step)
     for (unsigned int type = 0u; type < 2u; type += 1u)
     {
         static const unsigned char s_codes[] = {0xffu, 0xc4u, 1u, 18u};
-        bytes_put(s_codes, sizeof(s_codes));
+        bytes_put(s_codes, EMBED_SIZEOF(s_codes));
         byte_put(type << 4u);
         for (unsigned int bits = 1u; bits <= 16u; bits += 1u)
         {
@@ -267,8 +267,8 @@ static void ac_refined_put(const int *block, unsigned int from, unsigned int to,
 static unsigned int file_read(unsigned int side)
 {
     return EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = s_file, .size = s_size, .raster = &s_raster,
-                      .capacity = sizeof(s_pixels) / sizeof(s_pixels[0]), .width_max = side, .height_max = side,
-                      .owner = g_checks_owner);
+                      .capacity = EMBED_SIZEOF(s_pixels) / EMBED_SIZEOF(s_pixels[0]), .width_max = side,
+                      .height_max = side, .owner = g_checks_owner);
 }
 
 static Color pixel_at(unsigned int x, unsigned int y)
@@ -282,7 +282,7 @@ void test_a_gray_file_gives_the_level_of_each_block_with_its_restarts(void)
     static const int s_levels[4] = {-1024 / 8, 0, 512 / 8, 1016 / 8};
     file_begun(8u);
     static const unsigned char s_restart[] = {0xffu, 0xddu, 0u, 4u, 0u, 1u};
-    bytes_put(s_restart, sizeof(s_restart));
+    bytes_put(s_restart, EMBED_SIZEOF(s_restart));
     frame_put(0xc0u, 32u, 5u, 1u, 0x11u);
     scan_put(1u, 1u, 0u, 63u, 0u);
     for (unsigned int block = 0u; block < 4u; block += 1u)
@@ -363,7 +363,7 @@ void test_a_color_file_with_half_the_chroma_gives_its_colors(void)
 // the two blocks that the baseline and the progressive files both hold, in the order of the scans
 static void blocks_made(int block[3][BLOCK])
 {
-    memor.set(&(MemoriaCfg){.dst = block, .val = 0, .bytes = 3u * BLOCK * sizeof(int)});
+    memor.set(&(MemoriaCfg){.dst = block, .val = 0, .bytes = 3u * BLOCK * EMBED_SIZEOF(int)});
     block[0][0] = -37;
     block[0][1] = 45;
     block[0][2] = -6;
@@ -396,7 +396,7 @@ void test_the_progressive_form_gives_the_pixels_of_the_baseline_form(void)
     bits_ended();
     end_put();
     TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(24u));
-    memor.cpy(&(MemoriaCfg){.dst = s_baseline, .src = s_pixels, .bytes = sizeof(s_baseline)});
+    memor.cpy(&(MemoriaCfg){.dst = s_baseline, .src = s_pixels, .bytes = EMBED_SIZEOF(s_baseline)});
 
     s_size = 0ULL;
     file_begun(5u);
@@ -457,8 +457,8 @@ void test_the_head_gives_the_size_and_the_density_of_the_file(void)
     frame_put(0xc0u, 300u, 7u, 3u, 0x22u);
     scan_put(1u, 3u, 0u, 63u, 0u);
     JpegHead head = {0};
-    TEST_ASSERT_EQUAL_UINT(JPEG_READ, EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = s_file, .size = s_size,
-                                                 .head = &head));
+    TEST_ASSERT_EQUAL_UINT(JPEG_READ,
+                           EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = s_file, .size = s_size, .head = &head));
     TEST_ASSERT_EQUAL_UINT(300u, head.width);
     TEST_ASSERT_EQUAL_UINT(7u, head.height);
     TEST_ASSERT_EQUAL_UINT(3u, head.components);
@@ -483,9 +483,9 @@ void test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse(v
     file_begun(1u);
     frame_put(0xc0u, 8u, 8u, 1u, 0x11u);
     scan_put(1u, 1u, 0u, 63u, 0u);
-    TEST_ASSERT_EQUAL_UINT(JPEG_LARGE, EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = s_file, .size = s_size,
-                                                  .raster = &s_raster, .capacity = 63ULL, .width_max = 8u,
-                                                  .height_max = 8u, .owner = g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT(JPEG_LARGE,
+                           EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = s_file, .size = s_size, .raster = &s_raster,
+                                      .capacity = 63ULL, .width_max = 8u, .height_max = 8u, .owner = g_checks_owner));
     TEST_ASSERT_EQUAL_UINT(3u, s_raster.width);
 }
 
@@ -493,10 +493,11 @@ void test_a_photograph_gives_the_pixels_that_another_reader_gives(void)
 {
     // the suite runs in build/cli_unit, two folders under the tree's top
     static const char s_path[] = "../../theory/figures/theory/boundary/state-deformation/round-01.jpg";
-    static const unsigned int s_known[9][3] = {{5u, 5u, 0x11151eu},     {174u, 6u, 0xff9955u},   {100u, 60u, 0x22344cu},
-                                               {219u, 158u, 0x4e95b3u}, {300u, 200u, 0x3e5370u}, {60u, 250u, 0x302b31u},
-                                               {430u, 310u, 0x181c25u}, {180u, 90u, 0x2a577eu},  {250u, 120u, 0x626d8bu}};
-    TEST_ASSERT_TRUE(platform_file_read(s_path, s_file, sizeof(s_file), &s_size));
+    static const unsigned int s_known[9][3] = {
+        {5u, 5u, 0x11151eu},     {174u, 6u, 0xff9955u},   {100u, 60u, 0x22344cu},
+        {219u, 158u, 0x4e95b3u}, {300u, 200u, 0x3e5370u}, {60u, 250u, 0x302b31u},
+        {430u, 310u, 0x181c25u}, {180u, 90u, 0x2a577eu},  {250u, 120u, 0x626d8bu}};
+    TEST_ASSERT_TRUE(platform_file_read(s_path, s_file, EMBED_SIZEOF(s_file), &s_size));
     TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(1000u));
     TEST_ASSERT_EQUAL_UINT(438u, s_raster.width);
     TEST_ASSERT_EQUAL_UINT(316u, s_raster.height);
@@ -504,7 +505,7 @@ void test_a_photograph_gives_the_pixels_that_another_reader_gives(void)
     {
         const Color color = pixel_at(s_known[at][0], s_known[at][1]);
         char place[64];
-        VerbaLinea line = {place, sizeof(place), 0ULL};
+        VerbaLinea line = {place, EMBED_SIZEOF(place), 0ULL};
         mmgr_line_put(&line, "pixel ");
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);

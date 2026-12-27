@@ -21,7 +21,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -45,8 +45,8 @@ static void read_let_go(void)
 static void json_let_go(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // `text` read as a file, the one before let go: its root
@@ -74,7 +74,7 @@ static unsigned int json_read(const char *text)
 {
     json_let_go();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json, .text = text,
                    .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
@@ -106,7 +106,7 @@ static const char *written(void)
 
 static void out_begun(void)
 {
-    s_out = (VerbaLinea){s_out_text, sizeof(s_out_text), 0ULL};
+    s_out = (VerbaLinea){s_out_text, EMBED_SIZEOF(s_out_text), 0ULL};
     s_out_text[0] = '\0';
 }
 
@@ -127,7 +127,7 @@ void tearDown(void)
     read_let_go();
     json_let_go();
     cli_schema_free(s_work);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 // ---- cli_schema_text and cli_schema_type ----
@@ -188,7 +188,7 @@ void test_a_schemas_member_is_one_of_an_object(void)
 void test_a_schemas_number_reads_as_a_double_and_a_whole_one_as_a_count(void)
 {
     static char s_long[700];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "[2.5, 7, \"7\", 1.5, -1, 99999999999999999999, 0.");
     for (unsigned int at = 0u; at < 600u; at += 1u)
     {
@@ -344,7 +344,7 @@ void test_a_value_too_large_to_write_shows_empty(void)
 {
     // each 1e9 of the file writes as 1000000000.0, and 90000 of them pass the 1 MiB that a value writes in
     static char s_numbers[(90000u * 4u) + 8u];
-    VerbaLinea numbers = {s_numbers, sizeof(s_numbers), 0ULL};
+    VerbaLinea numbers = {s_numbers, EMBED_SIZEOF(s_numbers), 0ULL};
     mmgr_line_ch(&numbers, '[');
     for (unsigned int at = 0u; at < 90000u; at += 1u)
     {
@@ -358,7 +358,7 @@ void test_a_value_too_large_to_write_shows_empty(void)
     TEST_ASSERT_EQUAL_STRING("``", written());
     out_begun();
     static char s_big[(1u << 20u) + 64u];
-    VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
+    VerbaLinea line = {s_big, EMBED_SIZEOF(s_big), 0ULL};
     mmgr_line_ch(&line, '"');
     for (unsigned int at = 0u; at < (1u << 20u); at += 1u)
     {

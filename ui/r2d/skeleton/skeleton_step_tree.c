@@ -20,14 +20,14 @@ void skeleton_step_picked_called(const SkeletonStepCfg *args)
 unsigned int *skeleton_step_tree_nodes_taken(const SkeletonStepCfg *args)
 {
     *args->count_out = 0u;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_followed, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_followed, EMBED_NULL);
     skeleton_step_picks_states(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
     skeleton_edit_constraint_picks_states(&(SkeletonEditCfg){.state = args->state});
     unsigned int *const nodes = g_platform_guard->temporary_buf_alloc(
-        ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
-    if (nodes == NULL)
+        ((embed_word)args->owns->tree->rows + 1u) * EMBED_SIZEOF(unsigned int), g_skeleton_owner);
+    if (nodes == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const int several = skeleton_read_tree_rows_among(&(SkeletonReadCfg){.state = args->state});
     unsigned int count = 0u;
@@ -55,7 +55,7 @@ void skeleton_step_row_sets_read(const SkeletonStepCfg *args)
     SkeletonRowNodes nodes = {.count = 0u};
     nodes.nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &nodes.count});
-    if ((nodes.nodes != NULL) && (args->state->row_sets->node != REDDO2D_NONE))
+    if ((nodes.nodes != EMBED_NULL) && (args->state->row_sets->node != REDDO2D_NONE))
     {
         nodes.nodes[0] = args->state->row_sets->node;
         nodes.count = 1u;
@@ -63,7 +63,7 @@ void skeleton_step_row_sets_read(const SkeletonStepCfg *args)
     skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
                                           .use = skeleton_text_use,
                                           .context = &(SkeletonTextUse){args->used, args->used_call, &nodes}});
-    if (nodes.nodes != NULL)
+    if (nodes.nodes != EMBED_NULL)
     {
         g_platform_guard->buf_release(nodes.nodes, g_skeleton_owner);
     }
@@ -74,7 +74,7 @@ int skeleton_step_row_sets_moved(const SkeletonStepCfg *args)
     unsigned int count = 0u;
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &count});
-    if (nodes == NULL)
+    if (nodes == EMBED_NULL)
     {
         return 0;
     }
@@ -87,17 +87,18 @@ int skeleton_step_row_sets_moved(const SkeletonStepCfg *args)
                                .kinds = ROW_SET_KINDS,
                                .line_u64 = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state})})});
     const int among = (count != 0u) && EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = nodes,
-                                                  .count = count, .bytes = sizeof(unsigned int), .name = cursor);
+                                                  .count = count, .bytes = EMBED_SIZEOF(unsigned int), .name = cursor);
     int moved = 0;
     if ((count != 0u) || ((drawn | cleared) != 0u))
     {
         // the cell of the nodes has room for each row and one more, and no node has the kind 0 of this word
         nodes[count] = drawn | cleared;
         unsigned char digest[BLAKE3_BYTES];
-        blake3(nodes, ((embed_word)count + 1u) * sizeof(unsigned int), digest);
+        blake3(nodes, ((embed_word)count + 1u) * EMBED_SIZEOF(unsigned int), digest);
         moved = EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = args->owns->row_sets->seen,
-                           .bytes = sizeof(digest)) != 0;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->row_sets->seen, .src = digest, .bytes = sizeof(digest));
+                           .bytes = EMBED_SIZEOF(digest)) != 0;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->row_sets->seen, .src = digest,
+                   .bytes = EMBED_SIZEOF(digest));
     }
     const int passed = !moved && (cursor != REDDO2D_NONE) && (cursor != args->owns->row_sets->cursor);
     const unsigned int node = passed ? (among ? REDDO2D_NONE : cursor) : args->owns->row_sets->node;
@@ -123,7 +124,7 @@ int skeleton_step_tree_edit_begun(const SkeletonStepCfg *args)
         skeleton_work_tree_edit_read_begun(&(SkeletonWorkCfg){.state = args->state, .action_u32 = args->action});
     read.nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count});
-    if (read.nodes == NULL)
+    if (read.nodes == EMBED_NULL)
     {
         return 0;
     }
@@ -145,14 +146,14 @@ int skeleton_step_tree_edit_begun(const SkeletonStepCfg *args)
     {
         args->owns->tree_edit->offers = read.offers;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->tree_edit->name, .src = read.title,
-                   .bytes = sizeof(args->owns->tree_edit->name));
+                   .bytes = EMBED_SIZEOF(args->owns->tree_edit->name));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->tree_edit->note, .src = read.note,
-                   .bytes = sizeof(args->owns->tree_edit->note));
+                   .bytes = EMBED_SIZEOF(args->owns->tree_edit->note));
     }
     if (read.ready && (args->action == R2D_SKELETON_TREE_RENAME))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->tree_edit->typed, .src = args->owns->tree_edit->name,
-                   .bytes = sizeof(args->owns->tree_edit->typed));
+                   .bytes = EMBED_SIZEOF(args->owns->tree_edit->typed));
         skeleton_step_field_opened_called(
             &(SkeletonStepCfg){.state = args->state,
                                .owns = args->owns,
@@ -191,7 +192,7 @@ void skeleton_step_tree_turned_called(const SkeletonStepCfg *args)
         &(SkeletonWorkCfg){.state = args->state, .action_u32 = args->owns->tree_edit->action});
     read.nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count});
-    if (read.nodes != NULL)
+    if (read.nodes != EMBED_NULL)
     {
         skeleton_text_used(
             &(SkeletonTextCfg){.key = args->args->key, .use = r2d_skeleton_tree_edit_offered, .context = &read});
@@ -270,7 +271,7 @@ unsigned int skeleton_step_tree_copies_selected(const SkeletonStepCfg *args)
                                           .context = args->read_tree_edit_read,
                                           .run = &args->read_tree_edit_read->run,
                                           .lined = 1});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     const unsigned int row = SKELETON_READ_FOUND(
         r2d_skeleton_tree_find.noded,
         .node = (args->read_tree_edit_read->kind != 0u)
@@ -278,8 +279,8 @@ unsigned int skeleton_step_tree_copies_selected(const SkeletonStepCfg *args)
                     : REDDO2D_NONE);
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_picked, &(R2dSkeletonEditorCfg){.at = row});
     const unsigned int line = (row < args->owns->tree->rows) ? args->owns->tree->tree[row].line : 1u;
-    skeleton_step_bones_cleared_called(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = line});
     // each copy becomes a part of the selection
     const unsigned int copies =
@@ -314,11 +315,11 @@ unsigned int skeleton_step_tree_selection_cleared(const SkeletonStepCfg *args)
                                               .run = &args->read_tree_edit_read->run,
                                               .lined = 1});
     }
-    skeleton_step_tree_deselected_called(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_step_tree_deselected_called(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     skeleton_work_cursor_placed(
         &(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = args->read_tree_edit_read->run.line});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     return args->read_tree_edit_read->run.line;
 }
 
@@ -336,7 +337,7 @@ unsigned int skeleton_step_tree_names_followed(const SkeletonStepCfg *args)
         .state = args->state, .key = args->key, .line_u64 = (args->line_u64 != 0ULL) ? args->line_u64 : 1ULL});
     // a new name changes the identity of its row, and each row keeps its state at its place
     (*args->owns->rows_staying) = args->state->tree->rows;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     (*args->owns->rows_staying) = 0u;
     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
     return (args->line_u64 != 0ULL) ? (unsigned int)args->line_u64 : 1u;
@@ -418,7 +419,7 @@ int skeleton_step_tree_dropped_called(const SkeletonStepCfg *args)
     char path[REDDO2D_CHAIN_BYTES];
     const int folder = from->kind == REDDO2D_TREE_FOLDER;
     skeleton_read_folder_path(&(SkeletonReadCfg){.state = args->state, .row = args->args->at, .path_out = path});
-    R2dSkeletonFolderRead read = {.from = folder ? path : NULL,
+    R2dSkeletonFolderRead read = {.from = folder ? path : EMBED_NULL,
                                   .strip =
                                       EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = from->name),
                                   .to = to};
@@ -504,12 +505,12 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
     }
     R2dSkeletonTreeEditRead read =
         skeleton_work_tree_edit_read_begun(&(SkeletonWorkCfg){.state = args->state, .action_u32 = action});
-    read.folder = folder ? path : NULL;
+    read.folder = folder ? path : EMBED_NULL;
     read.nodes = (action != R2D_SKELETON_TREE_NONE)
                      ? skeleton_step_tree_nodes_taken(
                            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count})
-                     : NULL;
-    if (read.nodes == NULL)
+                     : EMBED_NULL;
+    if (read.nodes == EMBED_NULL)
     {
         return 0u;
     }
@@ -529,7 +530,7 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
         .key = args->args->key, .use = r2d_skeleton_tree_edit_put, .context = &read, .run = &read.run, .lined = 1});
     unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
-    line = ((action == R2D_SKELETON_TREE_DELETE) && (read.names != NULL))
+    line = ((action == R2D_SKELETON_TREE_DELETE) && (read.names != EMBED_NULL))
                ? step_tree_kept_moved(args, &read, args->args->key, line)
                : line;
     if ((line != 0u) && (read.gone_keys != 0u))
@@ -537,7 +538,7 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
         skeleton_call_toasted(&(SkeletonCallCfg){.state = args->state,
                                                  .owns = args->owns,
                                                  .toast = &(R2dSkeletonToast){.action = "Delete",
-                                                                              .things = {"Attachment keys", NULL},
+                                                                              .things = {"Attachment keys", EMBED_NULL},
                                                                               .counts = {read.gone_keys, 0u}}});
     }
     if (line != 0u)
@@ -562,7 +563,7 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
         skeleton_step_folder_path_picked(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .records = records, .path = read.folder_made});
     }
-    if (read.names != NULL)
+    if (read.names != EMBED_NULL)
     {
         g_platform_guard->buf_release(read.names, g_skeleton_owner);
     }
@@ -581,7 +582,7 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
 
 int skeleton_step_nodes_written(const SkeletonStepCfg *args)
 {
-    R2dSkeletonChangeNodes read = {.nodes = NULL};
+    R2dSkeletonChangeNodes read = {.nodes = EMBED_NULL};
     if (args->lead >= args->owns->tree->rows)
     {
         return 0;
@@ -589,7 +590,7 @@ int skeleton_step_nodes_written(const SkeletonStepCfg *args)
     const unsigned int own = skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = args->lead});
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count});
-    if (nodes == NULL)
+    if (nodes == EMBED_NULL)
     {
         return 0;
     }
@@ -606,7 +607,7 @@ int skeleton_step_nodes_written(const SkeletonStepCfg *args)
     }
     // the lines of the selected keys move with the text
     args->owns->key_picks->selections = 0u;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     const unsigned int row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.noded, .node = own);
     if (row < args->owns->tree->rows)
     {
@@ -631,15 +632,15 @@ int skeleton_step_tree_skinned_called(const SkeletonStepCfg *args)
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &count});
     unsigned int *const others = g_platform_guard->temporary_buf_alloc(
-        ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        ((embed_word)args->owns->tree->rows + 1u) * EMBED_SIZEOF(unsigned int), g_skeleton_owner);
     int written = 0;
-    if ((nodes != NULL) && (others != NULL))
+    if ((nodes != EMBED_NULL) && (others != EMBED_NULL))
     {
         // a drag of a row that is not in the selection takes that row alone
         const unsigned int own =
             skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = args->args->at});
         const int held = EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = nodes, .count = count,
-                                    .bytes = sizeof(unsigned int), .name = own) != 0;
+                                    .bytes = EMBED_SIZEOF(unsigned int), .name = own) != 0;
         count = held ? count
                      : skeleton_read_link_row_nodes(
                            &(SkeletonReadCfg){.state = args->state, .row = args->args->at, .nodes_out = nodes});
@@ -659,11 +660,11 @@ int skeleton_step_tree_skinned_called(const SkeletonStepCfg *args)
             }
         }
     }
-    if (others != NULL)
+    if (others != EMBED_NULL)
     {
         g_platform_guard->buf_release(others, g_skeleton_owner);
     }
-    if (nodes != NULL)
+    if (nodes != EMBED_NULL)
     {
         g_platform_guard->buf_release(nodes, g_skeleton_owner);
     }
@@ -724,7 +725,7 @@ unsigned int skeleton_step_skin_row_called(const SkeletonStepCfg *args)
     args->owns->tree->skins_opened = skins;
     args->owns->picked->link_under = 1;
     args->owns->picked->link_every = 1;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     return (args->owns->picked->link_row < args->owns->tree->rows)
                ? args->owns->tree->tree[args->owns->picked->link_row].line
                : 0u;
@@ -739,8 +740,8 @@ void skeleton_step_picks_states(const SkeletonStepCfg *args)
         const unsigned long long *const word =
             held ? skeleton_edit_picks_row(
                        &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .row = row, .bit = &bit})
-                 : NULL;
-        const int picked = (word != NULL) && ((*word & bit) != 0ULL);
+                 : EMBED_NULL;
+        const int picked = (word != EMBED_NULL) && ((*word & bit) != 0ULL);
         args->owns->tree->tree[row].selected = picked ? 1u : args->owns->tree->tree[row].taken;
     }
 }
@@ -750,7 +751,7 @@ void skeleton_step_row_put(const SkeletonStepCfg *args)
     unsigned long long bit = 0ULL;
     unsigned long long *const word = skeleton_edit_picks_row(
         &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .row = args->row, .bit = &bit});
-    if (word != NULL)
+    if (word != EMBED_NULL)
     {
         *word = args->on ? (*word | bit) : (*word & ~bit);
         return;
@@ -773,8 +774,9 @@ void skeleton_step_nodes_put(const SkeletonStepCfg *args)
     for (unsigned int row = 0u; row < args->owns->tree->rows; row += 1u)
     {
         const unsigned int node = skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = row});
-        if ((node != REDDO2D_NONE) && EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->nodes,
-                                                 .count = args->count, .bytes = sizeof(unsigned int), .name = node))
+        if ((node != REDDO2D_NONE) &&
+            EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->nodes, .count = args->count,
+                       .bytes = EMBED_SIZEOF(unsigned int), .name = node))
         {
             skeleton_step_row_put(
                 &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .row = row, .on = args->on});
@@ -845,9 +847,10 @@ unsigned int skeleton_step_tree_added_called(const SkeletonStepCfg *args)
     }
     unsigned long long bit = 0ULL;
     // a bone, an attachment on show and a constraint take the lead as they go in, and a row of another kind does not
-    const int leads = (skeleton_edit_picks_row(&(SkeletonEditCfg){
-                           .state = args->state, .owns = args->owns, .row = args->args->at, .bit = &bit}) != NULL) ||
-                      skeleton_read_row_constrains(&(SkeletonReadCfg){.state = args->state, .row = args->args->at});
+    const int leads =
+        (skeleton_edit_picks_row(&(SkeletonEditCfg){
+             .state = args->state, .owns = args->owns, .row = args->args->at, .bit = &bit}) != EMBED_NULL) ||
+        skeleton_read_row_constrains(&(SkeletonReadCfg){.state = args->state, .row = args->args->at});
     const int goes =
         skeleton_edit_row_held(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .row = args->args->at});
     skeleton_step_nodes_put(
@@ -870,10 +873,10 @@ unsigned int skeleton_step_tree_ranged_called(const SkeletonStepCfg *args)
         skeleton_step_rows_lead_kept(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
     unsigned int *const nodes =
         (skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = args->args->at}) != REDDO2D_NONE)
-            ? g_platform_guard->temporary_buf_alloc(((embed_word)args->owns->tree->seen + 2u) * sizeof(unsigned int),
-                                                    g_skeleton_owner)
-            : NULL;
-    if (nodes == NULL)
+            ? g_platform_guard->temporary_buf_alloc(
+                  ((embed_word)args->owns->tree->seen + 2u) * EMBED_SIZEOF(unsigned int), g_skeleton_owner)
+            : EMBED_NULL;
+    if (nodes == EMBED_NULL)
     {
         return skeleton_step_rows_led(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .next = lead, .lead = lead});
@@ -900,8 +903,8 @@ unsigned int skeleton_step_tree_gathered_called(const SkeletonStepCfg *args)
         return 0u;
     }
     unsigned int *const nodes = g_platform_guard->temporary_buf_alloc(
-        ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
-    if (nodes == NULL)
+        ((embed_word)args->owns->tree->rows + 1u) * EMBED_SIZEOF(unsigned int), g_skeleton_owner);
+    if (nodes == EMBED_NULL)
     {
         return 0u;
     }
@@ -928,7 +931,7 @@ unsigned int skeleton_step_tree_linked_called(const SkeletonStepCfg *args)
     unsigned int count = 0u;
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &count});
-    if (nodes == NULL)
+    if (nodes == EMBED_NULL)
     {
         return 0u;
     }
@@ -936,10 +939,10 @@ unsigned int skeleton_step_tree_linked_called(const SkeletonStepCfg *args)
     // each node has a row at least, and a node goes in once
     const unsigned int room = args->owns->tree->rows;
     unsigned int *const found =
-        g_platform_guard->temporary_buf_alloc(((embed_word)room + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)room + 1u) * EMBED_SIZEOF(unsigned int), g_skeleton_owner);
     R2dSkeletonTreeRelated use = {
         .from = nodes, .from_count = count, .type = args->args->at, .nodes = found, .room = room};
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
         skeleton_text_used(
             &(SkeletonTextCfg){.key = editor->key, .use = r2d_skeleton_tree_related.found, .context = &use});
@@ -955,7 +958,7 @@ unsigned int skeleton_step_tree_linked_called(const SkeletonStepCfg *args)
             .next = skeleton_edit_rows_first_held(&(SkeletonEditCfg){.state = args->state, .owns = args->owns}),
             .lead = args->owns->tree->rows});
     }
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
         g_platform_guard->buf_release(found, g_skeleton_owner);
     }
@@ -968,8 +971,8 @@ void skeleton_step_tree_deselected_called(const SkeletonStepCfg *args)
     (void)args->args;
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_picked,
                  &(R2dSkeletonEditorCfg){.at = args->owns->tree->rows});
-    skeleton_step_bones_cleared_called(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = EMBED_NULL}});
     args->owns->picked->deselected = 1;
 }
 
@@ -1081,9 +1084,9 @@ unsigned long long skeleton_step_rows_selected_called(const SkeletonStepCfg *arg
 void skeleton_step_skins_changed(const SkeletonStepCfg *args)
 {
     args->owns->skins->serial += 1ULL;
-    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
 }
 
 int skeleton_step_lists_pinned_called(const SkeletonStepCfg *args)

@@ -26,7 +26,7 @@ static const char s_text[] =
     "animation go\ntime 0\nroot.body.sequence(walk loop 0 0.1)\ntime 0.5\n"
     "root.body.sequence(walk hold 3 0)\nend\n";
 
-// the read of a check: the place of the frame on show, and the change of the attachment, NULL for none
+// the read of a check: the place of the frame on show, and the change of the attachment, EMBED_NULL for none
 typedef struct
 {
     unsigned int place;
@@ -44,7 +44,7 @@ static void sequence_used(const Reddo2dSkeleton *skeleton, void *context)
     // a place of this check is a few frames
     EMBED_CALL(r2d_skeleton_sequence.read, R2dSkeletonSequenceCfg, .skeleton = skeleton, .animation = use->animation,
                .place = use->place, .frames = (float)use->place / (float)REDDO2D_DOPESHEET_PARTS,
-               .changed_read = (use->changed != NULL) ? use->changed : s_clear, .changes_read = use->changes,
+               .changed_read = (use->changed != EMBED_NULL) ? use->changed : s_clear, .changes_read = use->changes,
                .read_out = &use->read);
 }
 
@@ -54,7 +54,7 @@ static R2dSkeletonSequenceRead read_at(unsigned int animation, unsigned int fram
 {
     SequenceUse use = {
         .place = frame * REDDO2D_DOPESHEET_PARTS, .animation = animation, .changed = changed, .changes = changes};
-    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                          .use = sequence_used, .context = &use, .owner = g_view_owner),
               "the text of the check reads as a skeleton");
     return use.read;
@@ -66,12 +66,12 @@ static int row_says(const R2dSkeletonSequenceRead *read, int animates, unsigned 
     char text[R2D_SKELETON_FIELD_BYTES];
     EMBED_CALL(r2d_skeleton_sequence.text, R2dSkeletonSequenceCfg, .read = read, .animates = animates, .row = row,
                .text_out = text);
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = said, .cap = sizeof(text)) != 0;
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = said, .cap = EMBED_SIZEOF(text)) != 0;
 }
 
 static void read_checked(void)
 {
-    const R2dSkeletonSequenceRead setup = read_at(REDDO2D_NONE, 0u, NULL, NULL);
+    const R2dSkeletonSequenceRead setup = read_at(REDDO2D_NONE, 0u, EMBED_NULL, EMBED_NULL);
     unsigned int rows[R2D_SKELETON_SEQUENCE_ROWS];
     cli_check(
         setup.found && (setup.sequence.count == 4u) && (setup.sequence.start == 2u) &&
@@ -79,14 +79,14 @@ static void read_checked(void)
             (rows[2] == R2D_SKELETON_SEQUENCE_FRAME) && row_says(&setup, 0, R2D_SKELETON_SEQUENCE_RANGE, "2-5") &&
             row_says(&setup, 0, R2D_SKELETON_SEQUENCE_FRAME, "1"),
         "setup mode shows the check, the range and the frame");
-    const R2dSkeletonSequenceRead loops = read_at(0u, 2u, NULL, NULL);
+    const R2dSkeletonSequenceRead loops = read_at(0u, 2u, EMBED_NULL, EMBED_NULL);
     cli_check((loops.amounts[REDDO2D_SEQUENCE_INDEX] == 2.0) && !loops.keyed &&
                   (EMBED_CALL(r2d_skeleton_sequence.rows, R2dSkeletonSequenceCfg, .read = &loops, .animates = 1,
                               .rows_out = rows) == R2D_SKELETON_SEQUENCE_ROWS) &&
                   row_says(&loops, 1, R2D_SKELETON_SEQUENCE_FPS, "10") &&
                   row_says(&loops, 1, R2D_SKELETON_SEQUENCE_FRAME, "2"),
               "animate mode shows the key before the frame on show, played up to it");
-    const R2dSkeletonSequenceRead holds = read_at(0u, 5u, NULL, NULL);
+    const R2dSkeletonSequenceRead holds = read_at(0u, 5u, EMBED_NULL, EMBED_NULL);
     cli_check(holds.keyed && (holds.amounts[REDDO2D_SEQUENCE_INDEX] == 3.0) &&
                   (EMBED_CALL(r2d_skeleton_sequence.fps, R2dSkeletonSequenceCfg, .read = &holds) == 10.0),
               "a key at the frame on show is that key, and no seconds give the FPS of the skeleton");
@@ -129,7 +129,7 @@ static void numbers_checked(void)
         .path = "walk", .sequence = {.count = 4u, .start = 2u, .digits = 3u, .setup = 1u}, .fps = 20.0};
     char path[REDDO2D_CHAIN_BYTES];
     cli_check(EMBED_CALL(r2d_skeleton_sequence.path, R2dSkeletonSequenceCfg, .read = &read, .text_out = path) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = "walk003", .cap = sizeof(path)),
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = "walk003", .cap = EMBED_SIZEOF(path)),
               "the path takes the number of the setup frame");
     double amounts[R2D_SKELETON_SEQUENCE_VALUES];
     EMBED_CALL(r2d_skeleton_sequence.amounts, R2dSkeletonSequenceCfg, .read = &read, .row = REDDO2D_SEQUENCE_MODE,

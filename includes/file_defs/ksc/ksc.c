@@ -71,20 +71,20 @@ static int ksc_word_read(const char *text, embed_word *at, char *word, embed_wor
 int ksc_row_read(const char *line, const char *channel, KscRow *row)
 {
     embed_word at = 0u;
-    if ((line == NULL) || !ksc_word_read(line, &at, row->channel, sizeof(row->channel)) ||
+    if ((line == EMBED_NULL) || !ksc_word_read(line, &at, row->channel, EMBED_SIZEOF(row->channel)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->channel, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = channel, .ci = EMBED_FALSE)) ||
-        !ksc_word_read(line, &at, row->answer, sizeof(row->answer)) ||
-        !ksc_word_read(line, &at, row->word, sizeof(row->word)))
+        !ksc_word_read(line, &at, row->answer, EMBED_SIZEOF(row->answer)) ||
+        !ksc_word_read(line, &at, row->word, EMBED_SIZEOF(row->word)))
     {
         return 0;
     }
-    const char *after = NULL;
+    const char *after = EMBED_NULL;
     row->value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = row->word, .end = &after, .base = 16);
     at +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
     {
-        VerbaLinea buffer_line = mmgr_line_over(row->question, sizeof(row->question));
+        VerbaLinea buffer_line = mmgr_line_over(row->question, EMBED_SIZEOF(row->question));
         mmgr_line_put(&buffer_line, line + at);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -108,10 +108,10 @@ static int ksc_count_read(const char *line, const char *channel, char *answer)
     embed_word at = 0u;
     char word[KSC_CHANNEL];
     char counted[KSC_CHANNEL];
-    return ksc_word_read(line, &at, word, sizeof(word)) &&
+    return ksc_word_read(line, &at, word, EMBED_SIZEOF(word)) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "count",
                        .ci = EMBED_FALSE)) &&
-           ksc_word_read(line, &at, counted, sizeof(counted)) &&
+           ksc_word_read(line, &at, counted, EMBED_SIZEOF(counted)) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = counted, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = channel,
                        .ci = EMBED_FALSE)) &&
            ksc_word_read(line, &at, answer, KSC_ANSWER);
@@ -120,7 +120,7 @@ static int ksc_count_read(const char *line, const char *channel, char *answer)
 int ksc_rows_replaced_by(KscFile *file, const char *channel, const char *question_prefix, const char *const *rows,
                          unsigned int count, Who who)
 {
-    return ksc_rows_replaced_traced_by(file, channel, question_prefix, rows, count, who, NULL);
+    return ksc_rows_replaced_traced_by(file, channel, question_prefix, rows, count, who, EMBED_NULL);
 }
 
 // 1 where the row `line` of the question is one that no row of `rows`, `count` of them, gives again
@@ -148,7 +148,7 @@ static int ksc_rows_removed(KscFile *file, const char *channel, const char *ques
     for (unsigned int at = 0u; ok && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         if (ok && ksc_row_question_starts(line, channel, question_prefix) && ksc_row_dropped(line, rows, count))
         {
             const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES);
@@ -160,7 +160,7 @@ static int ksc_rows_removed(KscFile *file, const char *channel, const char *ques
     for (unsigned int at = 0u; ok && (dropped != 0u) && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         if (ok && ksc_row_question_starts(line, channel, question_prefix) && ksc_row_dropped(line, rows, count))
         {
             ok = kfile_line_table_add(removed, line);
@@ -175,7 +175,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
 {
     static KscRow s_row;
     // the rows let go that no row put gives again, in the order the file contains them, before any line moves
-    if ((removed != NULL) && !ksc_rows_removed(file, channel, question_prefix, rows, count, removed))
+    if ((removed != EMBED_NULL) && !ksc_rows_removed(file, channel, question_prefix, rows, count, removed))
     {
         return 0;
     }
@@ -189,7 +189,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
     for (unsigned int at = 0u; ok && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         if (!ok || !ksc_row_read(line, channel, &s_row))
         {
             continue;
@@ -219,14 +219,14 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
     {
         at -= 1u;
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         const int matched =
             ok && ((at < place) || (at >= (place + put))) && ksc_row_question_starts(line, channel, question_prefix);
         run_to = (matched && !in_run) ? (at + 1u) : run_to;
-        ok = ok && (matched || !in_run || kfile_lines_replaced(file, at + 1u, run_to, NULL, 0u));
+        ok = ok && (matched || !in_run || kfile_lines_replaced(file, at + 1u, run_to, EMBED_NULL, 0u));
         in_run = matched;
     }
-    ok = ok && (!in_run || kfile_lines_replaced(file, 0u, run_to, NULL, 0u));
+    ok = ok && (!in_run || kfile_lines_replaced(file, 0u, run_to, EMBED_NULL, 0u));
     ok = ok && kfile_lines_who_tidied(file);
     // each answer of the channel and the rows that give it, then each count of the channel written again over them
     char answers[KSC_ANSWERS][KSC_ANSWER];
@@ -235,7 +235,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
     for (at = 0u; ok && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        ok = line != NULL;
+        ok = line != EMBED_NULL;
         if (!ok || !ksc_row_read(line, channel, &s_row))
         {
             continue;
@@ -250,7 +250,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
         if ((seen == distinct) && (distinct < KSC_ANSWERS))
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(answers[distinct], sizeof(answers[distinct]));
+                VerbaLinea buffer_line = mmgr_line_over(answers[distinct], EMBED_SIZEOF(answers[distinct]));
                 mmgr_line_put(&buffer_line, s_row.answer);
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -263,7 +263,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
     {
         char answer[KSC_ANSWER];
         const char *const read = kfile_lines_line(file, &walk, at);
-        ok = read != NULL;
+        ok = read != EMBED_NULL;
         if (!ok || !ksc_count_read(read, channel, answer))
         {
             continue;
@@ -277,7 +277,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
         }
         char line[KSC_CHANNEL + KSC_ANSWER + 32u];
         {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
             mmgr_line_put(&buffer_line, "count ");
             mmgr_line_put_columns(&buffer_line, channel, 8u);
             mmgr_line_put(&buffer_line, " ");
@@ -301,7 +301,7 @@ int ksc_field_read(const char *line, char *name, embed_word room, unsigned int *
     unsigned long long first = 0ULL;
     unsigned long long bits = 0ULL;
     const char *at = line;
-    if ((line == NULL) || !line_word(&at, type, sizeof(type)) ||
+    if ((line == EMBED_NULL) || !line_word(&at, type, EMBED_SIZEOF(type)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "field",
                      .ci = EMBED_FALSE)) ||
         !line_word(&at, name, room) || !line_number(&at, 0, &first) || !line_number(&at, 0, &bits) ||

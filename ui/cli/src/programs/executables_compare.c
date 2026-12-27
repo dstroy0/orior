@@ -106,7 +106,7 @@ void executables_compare_build(const ExecutablesCfg *args)
     // the job's id with every character but a character, a digit, `.` and `-` made `_`. The id takes the room of a
     // path and a name
     char slug[PATH_MAX_LEN + NAME_MAX_LEN];
-    VerbaLinea slugged = {slug, sizeof(slug), 0ULL};
+    VerbaLinea slugged = {slug, EMBED_SIZEOF(slug), 0ULL};
     mmgr_line_put(&slugged, args->id);
     (void)mmgr_line_finish(&slugged);
     EMBED_CALL(text_text_size.save, TextSizeCfg, .text_out = slug,
@@ -115,14 +115,14 @@ void executables_compare_build(const ExecutablesCfg *args)
     char folder[PATH_MAX_LEN];
     char folder_buf[PATH_MAX_LEN];
     char allowed[PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/build/orior/builds/");
     mmgr_line_put(&line, slug);
     const char *name;
     if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                   .byte = '/') != NULL)
+                   .byte = '/') != EMBED_NULL)
     {
         name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -131,7 +131,7 @@ void executables_compare_build(const ExecutablesCfg *args)
     }
     else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                        .byte = '\\') != NULL)
+                        .byte = '\\') != EMBED_NULL)
     {
         name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -153,19 +153,19 @@ void executables_compare_build(const ExecutablesCfg *args)
     unsigned long long now_size = 0ULL;
     const unsigned char *const now = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->file,
                                                 .size_pointer = &now_size, .owner = g_executables_owner);
-    if (now == NULL)
+    if (now == EMBED_NULL)
     {
         return;
     }
     unsigned long long old_size = 0ULL;
     const unsigned char *const old = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = allowed,
                                                 .size_pointer = &old_size, .owner = g_executables_owner);
-    if (old != NULL)
+    if (old != EMBED_NULL)
     {
         char print_buf[PATH_MAX_LEN * 2u];
-        VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
+        VerbaLinea print_line = {print_buf, EMBED_SIZEOF(print_buf), 0ULL};
         char short_commit[16];
-        VerbaLinea shortened = {short_commit, sizeof(short_commit), 0ULL};
+        VerbaLinea shortened = {short_commit, EMBED_SIZEOF(short_commit), 0ULL};
         mmgr_line_put_n(&shortened, commit,
                         (cellul.len(&(CatenaFinitaCfg){.src = commit, .cap = POOL_BYTES}) < 10u)
                             ? cellul.len(&(CatenaFinitaCfg){.src = commit, .cap = POOL_BYTES})
@@ -195,7 +195,7 @@ void executables_compare_build(const ExecutablesCfg *args)
             const unsigned long long stamp_end = stamp + 4ULL;
             // the ranges that differ as one list, the field of the time stamp marked
             char ranges[PATH_MAX_LEN];
-            VerbaLinea ranges_line = {ranges, sizeof(ranges), 0ULL};
+            VerbaLinea ranges_line = {ranges, EMBED_SIZEOF(ranges), 0ULL};
             int stamped = 0;
             for (unsigned int at = 0u; at < found.ranges; at += 1u)
             {
@@ -226,7 +226,7 @@ void executables_compare_build(const ExecutablesCfg *args)
                 // Explicit cast reads the byte that the search finds as the type of `now`
                 const unsigned char *const letter = (const unsigned char *)memor.chr(
                     &(MemoriaCfg){.src = now + at, .val = 'R', .bytes = (embed_word)(rich_end - at)});
-                if ((letter == NULL) || ((unsigned long long)(letter - now) + 4ULL > rich_end))
+                if ((letter == EMBED_NULL) || ((unsigned long long)(letter - now) + 4ULL > rich_end))
                 {
                     break;
                 }
@@ -310,15 +310,15 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
         char name_buf[NAME_MAX_LEN];
         char value_buf[PATH_MAX_LEN];
         EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = name,
-                   .length = name_length, .out = name_buf, .capacity = sizeof(name_buf));
+                   .length = name_length, .out = name_buf, .capacity = EMBED_SIZEOF(name_buf));
         if ((value_length > 0ULL) && ((value[0] == '"') || (value[0] == '\'')))
         {
             // the quote that closes the value, else its end
             const char *const closed = (const char *)memor.chr(
                 &(MemoriaCfg){.src = value + 1, .bytes = value_length - 1ULL, .val = (embed_u8)value[0]});
-            const unsigned long long end = (closed != NULL) ? (unsigned long long)(closed - value) : value_length;
+            const unsigned long long end = (closed != EMBED_NULL) ? (unsigned long long)(closed - value) : value_length;
             EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = value + 1,
-                       .length = end - 1ULL, .out = value_buf, .capacity = sizeof(value_buf));
+                       .length = end - 1ULL, .out = value_buf, .capacity = EMBED_SIZEOF(value_buf));
         }
         else
         {
@@ -331,7 +331,7 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
             EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &bare,
                        .length_pointer = &end);
             EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = bare,
-                       .length = end, .out = value_buf, .capacity = sizeof(value_buf));
+                       .length = end, .out = value_buf, .capacity = EMBED_SIZEOF(value_buf));
         }
         EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = name_buf, .value = value_buf);
     }
@@ -384,7 +384,7 @@ void executables_run_command(const ExecutablesValuesCfg *args)
     // the tree's .env text in a cell of the temporary tier for the call
     char env[PATH_MAX_LEN];
     char *const env_text = g_platform_guard->temporary_buf_alloc(CLI_ENV_BYTES, g_programs_owner);
-    if ((env_text != NULL) &&
+    if ((env_text != EMBED_NULL) &&
         EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = args->root,
                    .name = ".env", .out = env) &&
         EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx, .path = env, .bytes = env_text,
@@ -393,7 +393,7 @@ void executables_run_command(const ExecutablesValuesCfg *args)
         CliEnvCreated made = {command, args->displayed_verba_linea_pointer};
         EMBED_CALL(cli_dot_env, ExecutablesCompareCtx, .text = env_text, .each = cli_env_each, .context = &made);
     }
-    if (env_text != NULL)
+    if (env_text != EMBED_NULL)
     {
         g_platform_guard->buf_release(env_text, g_programs_owner);
     }
@@ -403,8 +403,8 @@ void executables_run_command(const ExecutablesValuesCfg *args)
         // gets. They go in a cell of the temporary tier for the call
         char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_programs_owner);
         const ToolchainsFolders folders = toolchains_system_folders();
-        VerbaLinea joined = {path, (path != NULL) ? PATH_TEXT : 0ULL, 0ULL};
-        for (unsigned int at = 0u; (path != NULL) && (at < folders.count); at += 1u)
+        VerbaLinea joined = {path, (path != EMBED_NULL) ? PATH_TEXT : 0ULL, 0ULL};
+        for (unsigned int at = 0u; (path != EMBED_NULL) && (at < folders.count); at += 1u)
         {
             char one[PATH_MAX_LEN];
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -429,7 +429,7 @@ void executables_run_command(const ExecutablesValuesCfg *args)
         const char *name;
         if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                       .byte = '/') != NULL)
+                       .byte = '/') != EMBED_NULL)
         {
             name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                               .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -438,7 +438,7 @@ void executables_run_command(const ExecutablesValuesCfg *args)
         }
         else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                             .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
-                            .byte = '\\') != NULL)
+                            .byte = '\\') != EMBED_NULL)
         {
             name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
                               .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
@@ -454,16 +454,16 @@ void executables_run_command(const ExecutablesValuesCfg *args)
                 ? EMBED_CALL(text_byte.last, TextByteCfg, .text = name + 1,
                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = name + 1, .cap = POOL_BYTES}),
                              .byte = '.')
-                : NULL;
-        VerbaLinea named = {config, sizeof(config), 0ULL};
+                : EMBED_NULL;
+        VerbaLinea named = {config, EMBED_SIZEOF(config), 0ULL};
         mmgr_line_put_n(&named, args->file,
-                        (dot != NULL) ? (unsigned long long)(dot - args->file)
-                                      : cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
+                        (dot != EMBED_NULL) ? (unsigned long long)(dot - args->file)
+                                            : cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
         mmgr_line_put(&named, ".runtimeconfig.json");
         char dotnet[PATH_MAX_LEN];
         char dotnet_folder[PATH_MAX_LEN];
         char why[NAME_MAX_LEN];
-        VerbaLinea unfound = {why, sizeof(why), 0ULL};
+        VerbaLinea unfound = {why, EMBED_SIZEOF(why), 0ULL};
         if ((mmgr_line_finish(&named) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = config) &&
             EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "dotnet", .name = "dotnet", .path = dotnet,

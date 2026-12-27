@@ -14,7 +14,7 @@ typedef struct ThemeImageCfg ThemeImageCfg;
 // and the raster then shows nothing until the theme's image changes. The raster is at most `width_max` by
 // `height_max`, the largest monitor's size
 void theme_image_follow(const ThemeImageCfg *args);
-// The raster of the theme's image, to read. Its pixels are NULL until the first read of an image
+// The raster of the theme's image, to read. Its pixels are EMBED_NULL until the first read of an image
 const Raster *theme_image_raster(const ThemeImageCfg *args);
 // The path of the file that the raster shows, or the path of the last read that failed
 const char *theme_image_path(const ThemeImageCfg *args);

@@ -67,7 +67,7 @@ typedef struct
  */
 static void *form_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -204,7 +204,7 @@ static Binned pairs(const double *u, embed_word m, double reach, embed_word low,
     // The bins last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     binned.bins = (embed_i64 *)form_memory(platform_cell_cleared(
-        binned.count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        binned.count, EMBED_SIZEOF(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     binned.counted = 0;
     for (embed_word n = low; n < high; n += 1u)
     {
@@ -248,10 +248,10 @@ static double gauss(double sigma, double x)
 static void smoothed(const Binned *binned, double sigma, const double *taus, embed_word count, double *out)
 {
     const double a = (2.0 * (PI_DOUBLE * PI_DOUBLE)) * (sigma * sigma);
-    double *const distances = (double *)form_memory(
-        platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    double *const weights = (double *)form_memory(
-        platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    double *const distances = (double *)form_memory(platform_cell_taken(
+        binned->count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    double *const weights = (double *)form_memory(platform_cell_taken(
+        binned->count * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_word held = 0u;
     for (embed_word b = 0u; b < binned->count; b += 1u)
     {
@@ -312,13 +312,13 @@ static double gue(double sigma, double tau)
  */
 static void primes_model(double sigma, const double *taus, embed_word count, double length, double *out)
 {
-    embed_i64(*powers)[2] = NULL;
+    embed_i64(*powers)[2] = EMBED_NULL;
     // e^L is the height over 2 pi, far below 2^63.
     const embed_word power_count = tension_prime_powers((embed_i64)arith_exp(length), &powers);
     double *const weights = (double *)form_memory(platform_cell_taken(
-        (power_count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (power_count + 1u) * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double *const places = (double *)form_memory(platform_cell_taken(
-        (power_count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (power_count + 1u) * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < power_count; at += 1u)
     {
         const double log_p = arith_log((double)powers[at][0]);
@@ -368,7 +368,7 @@ static int near_whole(double value)
 static int analyse(const double *zeros, embed_word m)
 {
     double *const u = (double *)form_memory(
-        platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(m * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word at = 0u; at < m; at += 1u)
     {
         u[at] = tension_theta_pi(zeros[at]) + 1.0;
@@ -411,21 +411,21 @@ static int analyse(const double *zeros, embed_word m)
     ZetaTwister twister;
     twister_seed(&twister, FORM_SEED);
     double *const gaps = (double *)form_memory(
-        platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(m * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_word k = 0u; (k + 1u) < m; k += 1u)
     {
         gaps[k] = u[k + 1u] - u[k];
     }
     for (embed_word at = m - 2u; (m > 2u) && (at > 0u); at -= 1u)
     {
-        // The count of gaps is small, and the index fits a uint32_t.
+        // The count of gaps is small, and the index fits an embed_u32.
         const embed_word other = twister_below(&twister, (embed_u32)(at + 1u));
         const double held = gaps[at];
         gaps[at] = gaps[other];
         gaps[other] = held;
     }
     double *const shuffled = (double *)form_memory(
-        platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken(m * EMBED_SIZEOF(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     shuffled[0] = u[0];
     for (embed_word k = 0u; (k + 1u) < m; k += 1u)
     {
@@ -639,21 +639,21 @@ int program_main(int argument_count, char **arguments)
         }
         return 2;
     }
-    const embed_i64 extra =
-        (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4], .end = NULL)
-                             : 2;
+    const embed_i64 extra = (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg,
+                                                                         .src = arguments[4], .end = EMBED_NULL)
+                                                 : 2;
     embed_i64 given[2] = {0, 0};
     const int has_given = argument_count > 6;
     if (has_given)
     {
-        given[0] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = NULL);
-        given[1] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = NULL);
+        given[0] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = EMBED_NULL);
+        given[1] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = EMBED_NULL);
     }
     TensionZeros zeros;
-    tension_certified_zeros(arguments[1],
-                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL),
-                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL),
-                            extra, has_given ? given : NULL, &zeros);
+    tension_certified_zeros(
+        arguments[1], (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL),
+        (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = EMBED_NULL), extra,
+        has_given ? given : EMBED_NULL, &zeros);
     const int code = analyse(zeros.zeros, zeros.count);
     platform_cell_released(zeros.zeros, platform_place_g_program_owner);
     return code;

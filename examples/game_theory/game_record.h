@@ -46,7 +46,7 @@ static inline int game_load(const ExactRecordProgram *built, unsigned int member
                             unsigned int count, const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX],
                             GameProgram *program, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     const KeymathRecordRequest encode = {
         built->steps, built->count,  built->field_bits,  built->fields, members, outputs,
         count,        built->tables, built->table_count, &program->key, error};
@@ -60,13 +60,13 @@ static inline int game_load(const ExactRecordProgram *built, unsigned int member
 /** @brief Gives a program back. */
 static inline void game_release(GameProgram *program)
 {
-    if (program->record != NULL)
+    if (program->record != EMBED_NULL)
     {
         cycle_record_release(program->record);
     }
     key_schedule_record_release(&program->layout);
     keymath_record_release(&program->key);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
 }
 
 /**

@@ -72,7 +72,7 @@ void cli_requests_curl_write(const CliRequestsOutCtx *args)
     for (unsigned int at = 0u; at < args->sent->headers; at += 1u)
     {
         char header[CLI_REQUESTS_NAME + CLI_REQUESTS_VALUE + 2u];
-        VerbaLinea header_line = {header, sizeof(header), 0ULL};
+        VerbaLinea header_line = {header, EMBED_SIZEOF(header), 0ULL};
         mmgr_line_put(&header_line, args->sent->header_name[at]);
         mmgr_line_put(&header_line, ": ");
         mmgr_line_put(&header_line, args->sent->header_value[at]);
@@ -98,15 +98,15 @@ void cli_requests_curl_write(const CliRequestsOutCtx *args)
 int cli_requests_curl(const CliRequestsTextCfg *args)
 {
     CliRequestsWorkState *const work_state = cli_requests_work_state_alloc();
-    if (work_state == NULL)
+    if (work_state == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("requests-curl-line.not-enough-memory-request"));
         return 0;
     }
-    const int ready =
-        EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = args->root, .path = args->path,
-                   .text = args->text, .size = args->size, .line_u64 = args->line, .env = args->env,
-                   .sent_out = &work_state->sent, .body = &work_state->body, .key = NULL, .err_msg = args->err_msg);
+    const int ready = EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = args->root,
+                                 .path = args->path, .text = args->text, .size = args->size, .line_u64 = args->line,
+                                 .env = args->env, .sent_out = &work_state->sent, .body = &work_state->body,
+                                 .key = EMBED_NULL, .err_msg = args->err_msg);
     if (ready)
     {
         EMBED_CALL(cli_requests_out_internal.curl_write, CliRequestsOutCtx, .sent = &work_state->sent,

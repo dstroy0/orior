@@ -76,7 +76,8 @@ typedef struct
 } RunLines;
 #define RUN_LINES_TEXT_AT 0ULL
 #define RUN_LINES_LINE_AT RINGS_ALIGNED(LINES_TEXT)
-#define RUN_LINES_SET_BYTES (RUN_LINES_LINE_AT + RINGS_ALIGNED((unsigned long long)LINES_MAX * sizeof(RunnerLine)))
+#define RUN_LINES_SET_BYTES                                                                                            \
+    (RUN_LINES_LINE_AT + RINGS_ALIGNED((unsigned long long)LINES_MAX * EMBED_SIZEOF(RunnerLine)))
 #define RUNNER_LINES_RING_BYTES ((unsigned long long)RUNNER_RUNS_MAX * RUN_LINES_SET_BYTES)
 
 // What a run reports: its type and number, and for its start, its job. For a line, its stream, "stdout", "stderr" or

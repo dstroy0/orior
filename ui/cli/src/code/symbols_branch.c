@@ -120,8 +120,10 @@ unsigned long long cli_tree_mounts_word(void)
     {
         // each mount read out of the process's cell
         Mount mount;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
+                                                                     .offset = (embed_word)at * EMBED_SIZEOF(Mount),
+                                                                     .dst = &mount,
+                                                                     .bytes = EMBED_SIZEOF(mount)});
         for (const char *character = mount.path; character[0] != '\0'; character += 1)
         {
             word_text = (word_text ^ (unsigned char)character[0]) * 0x100000001b3ULL;
@@ -174,10 +176,10 @@ void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args)
 void cli_cell_zeroed(const SymbolsTableCtx *args)
 {
     static const unsigned char s_zeros[4096];
-    for (unsigned long long done = 0ULL; done < args->bytes; done += sizeof(s_zeros))
+    for (unsigned long long done = 0ULL; done < args->bytes; done += EMBED_SIZEOF(s_zeros))
     {
         const unsigned long long step =
-            ((args->bytes - done) < sizeof(s_zeros)) ? (args->bytes - done) : sizeof(s_zeros);
+            ((args->bytes - done) < EMBED_SIZEOF(s_zeros)) ? (args->bytes - done) : EMBED_SIZEOF(s_zeros);
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->entry, .offset = done, .src = s_zeros, .bytes = step});
     }

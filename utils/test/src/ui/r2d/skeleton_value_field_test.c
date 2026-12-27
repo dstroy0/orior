@@ -101,7 +101,7 @@ int program_main(int word_count, char **words)
               "setup mode shows a rotation from 0 to 360, and animate mode as it is");
     arrows_checked();
     int read = 0;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                      .use = fields_used, .context = &read, .owner = g_view_owner);
     cli_check(read, "the text of the check reads as a skeleton");
     return cli_on_check();

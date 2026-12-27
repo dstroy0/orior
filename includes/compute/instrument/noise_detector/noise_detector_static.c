@@ -22,21 +22,21 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
                       unsigned int quiet, unsigned char *mask, unsigned long long *ceiling, unsigned int place)
 {
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
-        (embed_word)voxels, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const least = (unsigned short *)platform_cell_taken((embed_word)voxels * sizeof(unsigned short),
-                                                                        place, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const max = (unsigned short *)platform_cell_cleared((embed_word)voxels, sizeof(unsigned short),
-                                                                        place, PLATFORM_TIER_TEMPORARY);
+        (embed_word)voxels, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const least = (unsigned short *)platform_cell_taken(
+        (embed_word)voxels * EMBED_SIZEOF(unsigned short), place, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const max = (unsigned short *)platform_cell_cleared(
+        (embed_word)voxels, EMBED_SIZEOF(unsigned short), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counted = (unsigned long long *)platform_cell_cleared(
-        NOISE_VALUES, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+        NOISE_VALUES, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares =
-        (quiet != 0u) ? (unsigned long long *)platform_cell_cleared((embed_word)voxels, sizeof(unsigned long long),
-                                                                    place, PLATFORM_TIER_TEMPORARY)
-                      : NULL;
+        (quiet != 0u) ? (unsigned long long *)platform_cell_cleared(
+                            (embed_word)voxels, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY)
+                      : EMBED_NULL;
     // a voxel's squares times the frames is at max the frames squared times 65535 squared, a word to 65536 frames.
     // A mean over no frames has no value.
-    const int ok = (frames != 0ULL) && (totals != NULL) && (least != NULL) && (max != NULL) && (counted != NULL) &&
-                   ((quiet == 0u) || ((squares != NULL) && (frames <= 65536ULL)));
+    const int ok = (frames != 0ULL) && (totals != EMBED_NULL) && (least != EMBED_NULL) && (max != EMBED_NULL) &&
+                   (counted != EMBED_NULL) && ((quiet == 0u) || ((squares != EMBED_NULL) && (frames <= 65536ULL)));
     *ceiling = 0ULL;
     if (ok != 0)
     {

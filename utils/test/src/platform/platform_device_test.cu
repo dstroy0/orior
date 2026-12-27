@@ -74,7 +74,7 @@ typedef struct
     unsigned int movable_taken;   // 1 where the movable cell came.
     unsigned int movable_agrees;  // 1 where the bytes read back out of the movable cell are the bytes written.
     unsigned int persistent_back; // 1 where a persistent take and give leave the free bytes as they were.
-    unsigned int refused;         // 1 where a take past the bytes of the pool answers NULL.
+    unsigned int refused;         // 1 where a take past the bytes of the pool answers EMBED_NULL.
 
     unsigned char *cell;       // the temporary cell, which the first kernel takes and the last gives back
     unsigned long long before; // the free bytes of the pool before the temporary take
@@ -89,7 +89,7 @@ PLATFORM_DEVICE_KERNEL(device_test_opened, DeviceTestRecord *record)
     record->before = platform_device_available();
     // Explicit cast takes the address of the cell as its bytes
     record->cell = (unsigned char *)platform_device_cell_taken(DEVICE_TEST_CELL_BYTES, DEVICE_TEST_PLACE, 1);
-    record->taken = (unsigned int)(record->cell != NULL);
+    record->taken = (unsigned int)(record->cell != EMBED_NULL);
 }
 #endif
 
@@ -98,7 +98,7 @@ PLATFORM_DEVICE_KERNEL(device_test_written, DeviceTestRecord *record)
 #if defined(__CUDACC__)
 {
     unsigned char *const cell = record->cell;
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -116,7 +116,7 @@ PLATFORM_DEVICE_KERNEL(device_test_read, DeviceTestRecord *record)
 #if defined(__CUDACC__)
 {
     unsigned char *const cell = record->cell;
-    unsigned int agree = (cell != NULL) ? 1u : 0u;
+    unsigned int agree = (cell != EMBED_NULL) ? 1u : 0u;
     for (unsigned int at = 0u; (agree != 0u) && (at < DEVICE_TEST_CELL_BYTES); at++)
     {
         // Explicit cast keeps the low byte of the index, the byte that the grid wrote
@@ -135,7 +135,7 @@ PLATFORM_DEVICE_KERNEL(device_test_read, DeviceTestRecord *record)
         read[at] = 0u;
     }
     const void *const movable = platform_device_movable_taken(DEVICE_TEST_MOVABLE_BYTES, DEVICE_TEST_PLACE);
-    record->movable_taken = (unsigned int)(movable != NULL);
+    record->movable_taken = (unsigned int)(movable != EMBED_NULL);
     unsigned int same =
         (unsigned int)(platform_device_movable_written(movable, 0ULL, written, DEVICE_TEST_MOVABLE_BYTES) &&
                        platform_device_movable_read(movable, 0ULL, read, DEVICE_TEST_MOVABLE_BYTES));
@@ -149,10 +149,10 @@ PLATFORM_DEVICE_KERNEL(device_test_read, DeviceTestRecord *record)
     const unsigned long long left = platform_device_available();
     void *const retained = platform_device_cell_taken(4096ULL, DEVICE_TEST_PLACE, 0);
     platform_device_cell_released(retained, DEVICE_TEST_PLACE);
-    record->persistent_back = (unsigned int)((retained != NULL) && (platform_device_available() == left));
+    record->persistent_back = (unsigned int)((retained != EMBED_NULL) && (platform_device_available() == left));
     // a take of one MiB past the bytes that the pool can still give, which no size of the pool meets
     record->refused = (unsigned int)(platform_device_cell_taken(platform_device_available() + (1ULL << 20u),
-                                                                DEVICE_TEST_PLACE, 0) == NULL);
+                                                                DEVICE_TEST_PLACE, 0) == EMBED_NULL);
 }
 #endif
 
@@ -182,9 +182,9 @@ static unsigned int device_test_crossing(unsigned int *crossed)
         DEVICE_TEST_CROSSING_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const back = (unsigned char *)platform_cell_taken(
         DEVICE_TEST_CROSSING_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    void *device = NULL;
+    void *device = EMBED_NULL;
     *crossed = 0u;
-    if ((sent == NULL) || (back == NULL) ||
+    if ((sent == EMBED_NULL) || (back == EMBED_NULL) ||
         !platform_device_room_taken(DEVICE_TEST_CROSSING_BYTES, DEVICE_TEST_PLACE, 1, &device))
     {
         platform_cell_released(back, platform_place_g_program_owner);
@@ -229,9 +229,9 @@ static unsigned int device_test_movable_crossing(unsigned int *crossed, unsigned
         (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const back =
         (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const void *cell = NULL;
+    const void *cell = EMBED_NULL;
     *crossed = 0u;
-    if ((sent == NULL) || (back == NULL) ||
+    if ((sent == EMBED_NULL) || (back == EMBED_NULL) ||
         !platform_device_movable_room_taken(DEVICE_TEST_CROSSING_BYTES, DEVICE_TEST_PLACE, &cell))
     {
         platform_cell_released(back, platform_place_g_program_owner);
@@ -242,28 +242,28 @@ static unsigned int device_test_movable_crossing(unsigned int *crossed, unsigned
     {
         sent[at] = device_test_pattern(at);
     }
-    int ran =
-        platform_device_movable_crossed_into(cell, 0ULL, sent, DEVICE_TEST_CROSSING_BYTES, DEVICE_TEST_PLACE) &&
-        platform_device_movable_filled(cell, DEVICE_TEST_FILL_AT, DEVICE_TEST_FILL_VALUE, DEVICE_TEST_FILL_BYTES);
+    int ran = platform_device_movable_crossed_into(cell, 0ULL, sent, DEVICE_TEST_CROSSING_BYTES, DEVICE_TEST_PLACE) &&
+              platform_device_movable_filled(cell, DEVICE_TEST_FILL_AT, DEVICE_TEST_FILL_VALUE, DEVICE_TEST_FILL_BYTES);
     const void *const grown =
         (ran != 0) ? platform_device_movable_grown(cell, DEVICE_TEST_CROSSING_BYTES, grown_bytes, DEVICE_TEST_PLACE)
-                   : NULL;
-    cell = (grown != NULL) ? grown : cell;
-    ran = (grown != NULL) && platform_device_movable_crossed_out(back, cell, 0ULL, grown_bytes, DEVICE_TEST_PLACE);
+                   : EMBED_NULL;
+    cell = (grown != EMBED_NULL) ? grown : cell;
+    ran =
+        (grown != EMBED_NULL) && platform_device_movable_crossed_out(back, cell, 0ULL, grown_bytes, DEVICE_TEST_PLACE);
     *crossed = (unsigned int)ran;
     // the bytes that the host predicts: the pattern, the fill over it, then 0 past the crossing
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sent + DEVICE_TEST_FILL_AT, .bytes = DEVICE_TEST_FILL_BYTES,
                .val = DEVICE_TEST_FILL_VALUE);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sent + DEVICE_TEST_CROSSING_BYTES, .bytes = DEVICE_TEST_GROWTH_BYTES,
                .val = 0);
-    const int agree = (ran != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = sent,
-                                                .bytes = grown_bytes) == 0);
+    const int agree =
+        (ran != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = sent, .bytes = grown_bytes) == 0);
     // a crossing of one byte past the end of the grown cell, which the cell refuses
     const int past_refused =
         (platform_device_movable_crossed_out(back, cell, grown_bytes, 1ULL, DEVICE_TEST_PLACE) == 0);
     // The working copy: the grown cell copied on the device into a temporary cell. The start of the temporary cell
     // then goes back over the second half of the movable cell. The whole movable cell then crosses out
-    void *working = NULL;
+    void *working = EMBED_NULL;
     const int copied =
         (agree != 0) && platform_device_room_taken(grown_bytes, DEVICE_TEST_PLACE, 1, &working) &&
         platform_device_movable_copied_out(working, cell, 0ULL, grown_bytes) &&
@@ -294,19 +294,19 @@ static int device_test_context_active(void)
 #else
     void *const library = platform_library_opened("libcuda.so.1");
 #endif
-    if (library == NULL)
+    if (library == EMBED_NULL)
     {
         return -1;
     }
-    DeviceTestDeviceGet device_get = NULL;
-    DeviceTestContextState state_get = NULL;
+    DeviceTestDeviceGet device_get = EMBED_NULL;
+    DeviceTestContextState state_get = EMBED_NULL;
     // the address of each entry point is the function that the driver exports under that name
     *(void **)&device_get = platform_library_symbol(library, "cuDeviceGet");
     *(void **)&state_get = platform_library_symbol(library, "cuDevicePrimaryCtxGetState");
     int device = 0;
     unsigned int flags = 0u;
     int active = -1;
-    const int read = (device_get != NULL) && (state_get != NULL) && (device_get(&device, 0) == 0) &&
+    const int read = (device_get != EMBED_NULL) && (state_get != EMBED_NULL) && (device_get(&device, 0) == 0) &&
                      (state_get(device, &flags, &active) == 0);
     platform_library_closed(library);
     return read ? active : -1;
@@ -334,18 +334,19 @@ int program_main(int argc, char **argv)
     const int declared = platform_device_pool_declared(3ULL * PLATFORM_DEVICE_POOL_BYTES);
     const int stored = platform_device_storage_taken();
     const int declared_late = platform_device_pool_declared(4ULL * PLATFORM_DEVICE_POOL_BYTES);
-    void *record_cell = NULL;
-    const int record_taken = platform_device_room_taken(sizeof(DeviceTestRecord), DEVICE_TEST_PLACE, 1, &record_cell);
+    void *record_cell = EMBED_NULL;
+    const int record_taken =
+        platform_device_room_taken(EMBED_SIZEOF(DeviceTestRecord), DEVICE_TEST_PLACE, 1, &record_cell);
     DeviceTestRecord *const device_record = (DeviceTestRecord *)record_cell;
     DeviceTestRecord record;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = EMBED_SIZEOF(record), .val = 0);
     int ran = 0;
     if (record_taken)
     {
         PLATFORM_DEVICE_LAUNCH(device_test_opened, 1, 1, 0u, device_record);
         PLATFORM_DEVICE_LAUNCH(device_test_written, DEVICE_TEST_BLOCKS, DEVICE_TEST_BLOCK_THREADS, 0u, device_record);
         PLATFORM_DEVICE_LAUNCH(device_test_read, 1, 1, 0u, device_record);
-        ran = platform_device_waited() && platform_device_crossed_out(&record, device_record, sizeof(record));
+        ran = platform_device_waited() && platform_device_crossed_out(&record, device_record, EMBED_SIZEOF(record));
     }
     unsigned int crossed = 0u;
     const unsigned int crossing_agrees = device_test_crossing(&crossed);
@@ -353,9 +354,10 @@ int program_main(int argc, char **argv)
     unsigned int working_agrees = 0u;
     const unsigned int movable_crossing_agrees = device_test_movable_crossing(&movable_crossed, &working_agrees);
     // a take from the host past every byte of the pool, which the platform refuses and notes on the error stream
-    void *past = NULL;
+    void *past = EMBED_NULL;
     const unsigned int past_refused =
-        (unsigned int)((platform_device_room_taken(1ULL << 40u, DEVICE_TEST_PLACE, 1, &past) == 0) && (past == NULL));
+        (unsigned int)((platform_device_room_taken(1ULL << 40u, DEVICE_TEST_PLACE, 1, &past) == 0) &&
+                       (past == EMBED_NULL));
     platform_device_given(record_cell, DEVICE_TEST_PLACE);
     unsigned int failed = device_test_check((unsigned int)hooked, "the hook of the test is in place for the close");
     failed += device_test_check((unsigned int)stored, "the memory of the pool comes from the system");

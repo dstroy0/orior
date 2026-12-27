@@ -63,8 +63,8 @@ static int export_folder_of(const char *path, char *folder)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const embed_word ends[2] = {(slash != NULL) ? (embed_word)(slash - path) : 0u,
-                                (back != NULL) ? (embed_word)(back - path) : 0u};
+    const embed_word ends[2] = {(slash != EMBED_NULL) ? (embed_word)(slash - path) : 0u,
+                                (back != EMBED_NULL) ? (embed_word)(back - path) : 0u};
     const embed_word end = (ends[0] > ends[1]) ? ends[0] : ends[1];
     VerbaLinea line = mmgr_line_over(folder, REDDO2D_ART_PATH);
     (void)mmgr_line_put_n(&line, path, end);
@@ -89,14 +89,14 @@ static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const cha
     }
     // the text is under FOLDER_SKELETON_BYTES, which a size and an unsigned int hold
     char *const text = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, args->owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     unsigned long long got = 0ULL;
     unsigned int answer = platform_file_read(path, text, size, &got) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
     Reddo2dSheet *const sheet = args->sheet;
-    ExportImages found = {NULL, 0u};
+    ExportImages found = {EMBED_NULL, 0u};
     if (answer == REDDO2D_READ)
     {
         answer =
@@ -118,7 +118,7 @@ static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const cha
             export_folder_boxed(&found, images, count);
             answer = export_triangles_put(args, images, count, export_paths_meet, triangles);
         }
-        if (found.images != NULL)
+        if (found.images != EMBED_NULL)
         {
             g_platform_guard->buf_release(found.images, args->owner);
         }

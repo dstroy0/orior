@@ -15,7 +15,7 @@ typedef struct R2dSkeletonPreviewNameCfg R2dSkeletonPreviewNameCfg;
 typedef char R2dSkeletonPreviewNames[REDDO2D_TRACK_ENTRIES][REDDO2D_CHAIN_BYTES];
 
 // The name of the animation of each entry of `state_read` in `skeleton_read` into `names`, which has room for
-// REDDO2D_TRACKS tracks. With `skeleton_read` NULL, each name is empty
+// REDDO2D_TRACKS tracks. With `skeleton_read` EMBED_NULL, each name is empty
 void r2d_skeleton_preview_name_kept(const R2dSkeletonPreviewNameCfg *args);
 // Each entry of `state` put on the animation of `skeleton_read` with its name at `names_read`. An entry with no
 // animation of that name plays an empty animation

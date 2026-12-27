@@ -33,7 +33,7 @@ static char s_found[1u << 18u];
 static int pattern_read(const char *source, const char *flags)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &s_regexp, .work_state = &s_work_state);
     return EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &s_regexp, .source = source, .flags = flags,
                       .err_msg = &err_msg);
@@ -45,7 +45,7 @@ static unsigned long long characters_of(const char *text)
     const unsigned long long size = CLI_UNITY_LENGTH(text);
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text, .size = size, .characters = s_characters,
-                   .capacity_u64 = sizeof(s_characters) / sizeof(s_characters[0]));
+                   .capacity_u64 = EMBED_SIZEOF(s_characters) / EMBED_SIZEOF(s_characters[0]));
     unsigned long long character = 0ULL;
     for (unsigned long long at = 0ULL; at < size; at += 1ULL)
     {
@@ -100,7 +100,7 @@ static void assert_groups(const char *wanted, const char *source, const char *te
 {
     const unsigned long long count = characters_of(text);
     char out[256];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     TEST_ASSERT_TRUE(pattern_read(source, ""));
     TEST_ASSERT_TRUE(EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = &s_regexp,
                                 .text_u32s = s_characters, .length = count, .at = 0ULL, .groups = s_groups));
@@ -477,7 +477,7 @@ void test_a_string_with_no_colon_is_not_a_key(void)
 void test_a_string_of_any_length_is_taken_a_pass_at_a_time(void)
 {
     unsigned long long taken = 0ULL;
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_ch(&line, '"');
     for (unsigned int at = 0u; at < 200000u; at += 1u)
     {
@@ -587,11 +587,12 @@ void test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_e
                                             "((a*)*)(b)",
                                             "\\D*(?=\\W)"};
     static const char s_alphabet[] = {'a', 'b', ' ', '(', '\xc3'};
-    for (unsigned int source = 0u; source < (sizeof(s_sources) / sizeof(s_sources[0])); source += 1u)
+    for (unsigned int source = 0u; source < (EMBED_SIZEOF(s_sources) / EMBED_SIZEOF(s_sources[0])); source += 1u)
     {
         static RegexpNode s_walked[REGEXP_NODES];
         TEST_ASSERT_TRUE_MESSAGE(pattern_read(s_sources[source], "i"), s_sources[source]);
-        memor.cpy(&(MemoriaCfg){.dst = s_walked, .src = s_regexp.node, .bytes = s_regexp.nodes * sizeof(s_walked[0])});
+        memor.cpy(
+            &(MemoriaCfg){.dst = s_walked, .src = s_regexp.node, .bytes = s_regexp.nodes * EMBED_SIZEOF(s_walked[0])});
         for (unsigned int node = 0u; node < s_regexp.nodes; node += 1u)
         {
             s_walked[node].ascii_known = (s_walked[node].type != REGEXP_REPEAT) && s_walked[node].ascii_known;

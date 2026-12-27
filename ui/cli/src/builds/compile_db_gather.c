@@ -22,12 +22,12 @@ static int gather_cells_alloc(CliGathering *gather)
                                    .owner = g_build_owner);
     platform_text_begun(&gather->flags_text, CLI_GATHER_FLAGS_CAPACITY, platform_place_g_build_owner,
                         PLATFORM_TIER_TEMPORARY);
-    const int reserved = entries && (gather->flags_text.cell != NULL);
+    const int reserved = entries && (gather->flags_text.cell != EMBED_NULL);
     if (!reserved)
     {
         g_platform_guard->buf_release(gather->json.node, mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&gather->json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         platform_text_ended(&gather->flags_text);
     }
     return reserved;
@@ -88,10 +88,10 @@ static void cli_compiler_note(const CompileDbGatherCtx *args)
 static void cli_of_entries(const CompileDbGatherCtx *args)
 {
     const Json *const json = &args->gather->json;
-    args->database->has_folder = args->folder != NULL;
+    args->database->has_folder = args->folder != EMBED_NULL;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->database->folder,
-                                         .src = (args->folder != NULL) ? args->folder : "",
-                                         .cap = sizeof(args->database->folder)});
+                                         .src = (args->folder != EMBED_NULL) ? args->folder : "",
+                                         .cap = EMBED_SIZEOF(args->database->folder)});
     args->database->compilers = 0u;
     args->database->msvc = 0;
     for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
@@ -107,7 +107,7 @@ static void cli_of_entries(const CompileDbGatherCtx *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                           .array = arguments, .index = 0u),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         unsigned long long size = 0ULL;
         const char *const command =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
@@ -119,11 +119,13 @@ static void cli_of_entries(const CompileDbGatherCtx *args)
                        .type = CFG_JSON_ARRAY))
         {
             // a compiler past its room names another file, and so it counts as none, as a first word does
-            found = (first != NULL) &&
-                    (cellul.len(&(CatenaFinitaCfg){.src = first, .cap = sizeof(compiler)}) < sizeof(compiler));
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = compiler, .src = found ? first : "", .cap = sizeof(compiler)});
+            found =
+                (first != EMBED_NULL) &&
+                (cellul.len(&(CatenaFinitaCfg){.src = first, .cap = EMBED_SIZEOF(compiler)}) < EMBED_SIZEOF(compiler));
+            (void)cellul.copy(
+                &(CatenaFinitaCfg){.dst = compiler, .src = found ? first : "", .cap = EMBED_SIZEOF(compiler)});
         }
-        else if (command != NULL)
+        else if (command != EMBED_NULL)
         {
             found = EMBED_CALL(cli_compile_db_text_length_internal.compile_first_word, CliCompileDbTextLengthCtx,
                                .text = command, .length = size, .first = compiler);
@@ -170,16 +172,16 @@ static void cli_compiler_found(const EachAtCfg *args)
     unsigned long long length = 0ULL;
     at += 1ULL;
     // the value's bytes copied a run at a time to its closing quote, an escaped byte the byte after its backslash
-    while ((at < size) && (length < (sizeof(value) - 1u)))
+    while ((at < size) && (length < (EMBED_SIZEOF(value) - 1u)))
     {
         const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = piece,
                                                    .at = at, .size = size, .set = "\"\\");
-        const unsigned long long room = (sizeof(value) - 1u) - length;
+        const unsigned long long room = (EMBED_SIZEOF(value) - 1u) - length;
         const unsigned long long run = ((stop - at) < room) ? (stop - at) : room;
         memor.cpy(&(MemoriaCfg){.dst = value + length, .src = piece + at, .bytes = (embed_word)run});
         length += run;
         at += run;
-        if ((at >= size) || (piece[at] == '"') || (length >= (sizeof(value) - 1u)))
+        if ((at >= size) || (piece[at] == '"') || (length >= (EMBED_SIZEOF(value) - 1u)))
         {
             break;
         }
@@ -190,13 +192,13 @@ static void cli_compiler_found(const EachAtCfg *args)
     }
     value[length] = '\0';
     // the value filled its room before its closing quote: the copy cut it
-    const int cut = (length >= (sizeof(value) - 1u)) && (at < size) && (piece[at] != '"');
+    const int cut = (length >= (EMBED_SIZEOF(value) - 1u)) && (at < size) && (piece[at] != '"');
     char compiler[PATH_MAX_LEN];
     int found = 0;
     if (arguments)
     {
         // a compiler cut short names another file, and so it counts as none
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = compiler, .src = value, .cap = sizeof(compiler)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = compiler, .src = value, .cap = EMBED_SIZEOF(compiler)});
         found = (length != 0ULL) && !cut;
     }
     else
@@ -204,7 +206,7 @@ static void cli_compiler_found(const EachAtCfg *args)
         // a command's first word is whole where a word follows it within the value, and cut where it runs to the cut
         found = EMBED_CALL(cli_compile_db_text_length_internal.compile_first_word, CliCompileDbTextLengthCtx,
                            .text = value, .length = length, .first = compiler) &&
-                !(cut && (cellul.len(&(CatenaFinitaCfg){.src = compiler, .cap = sizeof(compiler)}) == length));
+                !(cut && (cellul.len(&(CatenaFinitaCfg){.src = compiler, .cap = EMBED_SIZEOF(compiler)}) == length));
     }
     if (found)
     {
@@ -223,7 +225,7 @@ static void cli_of_file(const CompileDbGatherCtx *args)
     unsigned long long size = 0ULL;
     unsigned char *const piece =
         g_platform_guard->temporary_buf_alloc(CLI_COMPILER_PIECE + CLI_COMPILER_OVERLAP, g_compile_owner);
-    if ((piece == NULL) ||
+    if ((piece == EMBED_NULL) ||
         !EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size))
     {
         g_platform_guard->buf_release(piece, g_compile_owner);
@@ -241,7 +243,7 @@ static void cli_of_file(const CompileDbGatherCtx *args)
         }
         const int last = (from + got) >= size;
         CliCompilerSift sift = {args->database, piece, got, last ? got : CLI_COMPILER_PIECE};
-        for (unsigned int key = 0u; key < (sizeof(s_keys) / sizeof(s_keys[0])); key += 1u)
+        for (unsigned int key = 0u; key < (EMBED_SIZEOF(s_keys) / EMBED_SIZEOF(s_keys[0])); key += 1u)
         {
             (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = piece, .length = got,
                              .needle = (const unsigned char *)s_keys[key],
@@ -288,7 +290,7 @@ EMBED_INLINE void json_tree_write(const CompileDbGatherCtx *args)
                                                        .json_read = &args->gather->json, .indent = 2u);
     char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_build_owner);
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
-    if (out.out == NULL)
+    if (out.out == EMBED_NULL)
     {
         return;
     }
@@ -299,7 +301,7 @@ EMBED_INLINE void json_tree_write(const CompileDbGatherCtx *args)
         unsigned long long size = 0ULL;
         const unsigned char *const there = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                       .size_pointer = &size, .owner = g_build_owner);
-        const int same = (there != NULL) && (size == out.at) &&
+        const int same = (there != EMBED_NULL) && (size == out.at) &&
                          (memor.cmp(&(MemoriaCfg){.src = there, .other = out.out, .bytes = size}) == 0);
         g_platform_guard->buf_release((void *)(embed_word)there, g_build_owner);
         char folder[PATH_MAX_LEN];
@@ -326,18 +328,18 @@ void cli_compile_gather(const CliCompileDbRootCtx *args)
         return;
     }
     // the cell of this gather starts zero
-    CliGathering *const gather = g_platform_guard->temporary_buf_alloc(sizeof(*gather), g_build_owner);
-    if (gather != NULL)
+    CliGathering *const gather = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*gather), g_build_owner);
+    if (gather != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = gather, .val = 0, .bytes = sizeof(*gather)});
+        memor.set(&(MemoriaCfg){.dst = gather, .val = 0, .bytes = EMBED_SIZEOF(*gather)});
     }
-    if ((gather != NULL) && gather_cells_alloc(gather))
+    if ((gather != EMBED_NULL) && gather_cells_alloc(gather))
     {
         EMBED_CALL(gather_reserve, CompileDbGatherCtx, .gather = gather, .root = args->root,
                    .inputs = args->inputs_read, .database = args->database);
         g_platform_guard->buf_release(gather->json.node, mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&gather->json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         platform_text_ended(&gather->flags_text);
     }
     else
@@ -437,6 +439,6 @@ EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
     EMBED_CALL(cli_of_entries, CompileDbGatherCtx, .gather = args->gather,
                .folder = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder)
                              ? folder
-                             : NULL,
+                             : EMBED_NULL,
                .entries = all, .database = args->database);
 }

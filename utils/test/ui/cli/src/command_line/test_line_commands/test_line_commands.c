@@ -22,7 +22,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -46,7 +46,7 @@ static int s_refused;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return s_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return s_refused ? EMBED_NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 #define notice_post notice_given
@@ -74,8 +74,8 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_refused;
     s_refused = 0;
     views_ended();
-    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = NULL);
-    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = NULL);
+    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = EMBED_NULL);
+    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = EMBED_NULL);
     (void)cli_line_commands_menu_taken();
     s_notice[0] = '\0';
     cli_unity_folder("build/line_tree", s_tree);
@@ -90,7 +90,7 @@ void tearDown(void)
 static void displayed(const char *name, unsigned long long line)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const Position place = {line, 0ULL};
     cli_unity_file(s_tree, name, "one\ntwo\nthree\nfour\nfive\n");
     TEST_ASSERT_TRUE_MESSAGE(view_file_open(s_tree, name, 20u, 80u, &place, &err_msg) >= 0, name);
@@ -110,13 +110,13 @@ static int breakpoint_ran(const char *name, const char *const *words, unsigned i
 
 void test_a_breakpoint_turns_at_the_line_of_the_cursor(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("breakpoint", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("breakpoint", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-file"), s_notice);
     TEST_ASSERT_EQUAL_UINT(0u, cli_breakpoints_count());
     displayed("a.txt", 2ULL);
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("breakpoint", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("breakpoint", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = "a.txt", .line = 2u));
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("breakpoint", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("breakpoint", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, cli_breakpoints_count());
 }
 
@@ -129,7 +129,7 @@ void test_a_breakpoint_goes_in_and_out_at_a_line_of_a_file(void)
     const char *const message[3] = {"b.c", "9", "seen"};
     TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("add-logpoint", message, 3u));
     char text[4096];
-    VerbaLinea json = {text, sizeof(text), 0ULL};
+    VerbaLinea json = {text, EMBED_SIZEOF(text), 0ULL};
     EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &json);
     TEST_ASSERT_TRUE(mmgr_line_finish(&json) != 0ULL);
     TEST_ASSERT_TRUE(holds(text, "x > 1") && holds(text, "hit") && holds(text, "seen"));
@@ -148,7 +148,7 @@ void test_a_breakpoint_goes_in_and_out_at_a_line_of_a_file(void)
         TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("breakpoint-edit", words, (at < 3u) ? 2u : 1u));
         TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.type-file-path-line"), s_notice);
     }
-    TEST_ASSERT_EQUAL_INT(-1, breakpoint_ran("nowhere", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, breakpoint_ran("nowhere", EMBED_NULL, 0u));
 }
 
 void test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it(void)
@@ -156,13 +156,13 @@ void test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it(void)
     const char *const edit[2] = {"b.c", "7"};
     const char *const saved[1] = {"saved.json"};
     TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("breakpoint-edit", edit, 2u));
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("export-breakpoints", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("export-breakpoints", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("export-breakpoints", saved, 1u));
     TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("breakpoint-remove", edit, 2u));
     TEST_ASSERT_EQUAL_UINT(0u, cli_breakpoints_count());
     TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("import-breakpoints", saved, 1u));
     TEST_ASSERT_EQUAL_UINT(1u, cli_breakpoints_count());
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("import-breakpoints", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("import-breakpoints", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(1u, cli_breakpoints_count());
 }
 
@@ -183,7 +183,7 @@ void test_a_file_of_breakpoints_that_cannot_be_written_or_read_says_why(void)
     TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("export-breakpoints", taken, 1u));
     TEST_ASSERT_TRUE(holds(s_notice, "taken.json"));
     s_refused = 1;
-    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("export-breakpoints", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("export-breakpoints", EMBED_NULL, 0u));
     s_refused = 0;
     TEST_ASSERT_TRUE(holds(s_notice, "breakpoints.json"));
     // a file that is not there, and one that is no JSON of breakpoints
@@ -201,29 +201,29 @@ void test_a_file_of_breakpoints_that_cannot_be_written_or_read_says_why(void)
 
 void test_the_line_of_the_cursor_turns_bookmarked_and_a_full_list_refuses(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("bookmark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("bookmark", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("editor.no-file"), s_notice);
     displayed("y.txt", 3ULL);
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmark", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.txt", .line = 3u));
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmark", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.txt", .line = 3u));
     for (unsigned int at = 0u; at < CLI_BOOKMARKS_MAX; at += 1u)
     {
-        (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "z.c", .line = at, .err_msg = NULL);
+        (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "z.c", .line = at, .err_msg = EMBED_NULL);
     }
-    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("bookmark", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("bookmark", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("bookmarks.project-maximum-number-bookmarks"), s_notice);
 }
 
 void test_the_bookmarks_are_the_rows_of_a_menu_that_opens_each_at_its_line(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmarks", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmarks", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("bookmarks.none"), s_notice);
     TEST_ASSERT_FALSE(cli_line_commands_menu_taken());
-    (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "x.c", .line = 0u, .err_msg = NULL);
-    (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "x.c", .line = 41u, .err_msg = NULL);
-    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmarks", NULL, 0u));
+    (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "x.c", .line = 0u, .err_msg = EMBED_NULL);
+    (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "x.c", .line = 41u, .err_msg = EMBED_NULL);
+    TEST_ASSERT_EQUAL_INT(1, breakpoint_ran("bookmarks", EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(cli_line_commands_menu_taken());
     TEST_ASSERT_FALSE(cli_line_commands_menu_taken());
     TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());

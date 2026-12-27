@@ -37,8 +37,8 @@ typedef struct
 EMBED_INLINE void picker_show(const WindowsPickerCtx *args)
 {
     const int saving = args->pick->type == PICK_SAVE;
-    IFileDialog *dialog = NULL;
-    const HRESULT made = CoCreateInstance(saving ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL,
+    IFileDialog *dialog = EMBED_NULL;
+    const HRESULT made = CoCreateInstance(saving ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, EMBED_NULL,
                                           CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&dialog);
     if (FAILED(made))
     {
@@ -49,15 +49,15 @@ EMBED_INLINE void picker_show(const WindowsPickerCtx *args)
     {
         (void)IFileDialog_SetOptions(dialog, options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
     }
-    IShellItem *item = NULL;
-    if (SUCCEEDED(IFileDialog_Show(dialog, NULL)) && SUCCEEDED(IFileDialog_GetResult(dialog, &item)))
+    IShellItem *item = EMBED_NULL;
+    if (SUCCEEDED(IFileDialog_Show(dialog, EMBED_NULL)) && SUCCEEDED(IFileDialog_GetResult(dialog, &item)))
     {
-        wchar_t *pixel_width = NULL;
+        wchar_t *pixel_width = EMBED_NULL;
         if (SUCCEEDED(IShellItem_GetDisplayName(item, SIGDN_FILESYSPATH, &pixel_width)))
         {
             // a capacity is far below what an int counts
             args->pick->chosen = WideCharToMultiByte(CP_UTF8, 0u, pixel_width, -1, args->pick->path,
-                                                     (int)args->pick->capacity, NULL, NULL) > 0;
+                                                     (int)args->pick->capacity, EMBED_NULL, EMBED_NULL) > 0;
             CoTaskMemFree(pixel_width);
         }
         IShellItem_Release(item);
@@ -69,7 +69,7 @@ EMBED_INLINE void picker_show(const WindowsPickerCtx *args)
 static void picker_run(void *context)
 {
     Pick *const pick = context;
-    const HRESULT entered = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const HRESULT entered = CoInitializeEx(EMBED_NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (SUCCEEDED(entered))
     {
         EMBED_CALL(picker_show, WindowsPickerCtx, .pick = pick);
@@ -81,7 +81,8 @@ static void picker_run(void *context)
 
 int platform_file_pick(const PathCapacityCtx *args)
 {
-    Pick pick = {args->type, args->path_out, args->capacity_bytes, 0, 0, {picker_run, NULL, PLATFORM_PRIORITY_WORK}};
+    Pick pick = {
+        args->type, args->path_out, args->capacity_bytes, 0, 0, {picker_run, EMBED_NULL, PLATFORM_PRIORITY_WORK}};
     pick.thread.context = &pick;
     args->path_out[0] = '\0';
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &pick.thread))

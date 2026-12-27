@@ -26,12 +26,13 @@ EMBED_INLINE void offers_documentation_get(const ServersOffersCtx *args)
     unsigned long long size = 0ULL;
     const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                   .node = args->value, .length_pointer = &size);
-    text = (text != NULL) ? text
-                          : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                          .json_read = json, .object = args->value, .name = "value"),
-                                       .length_pointer = &size);
-    if (text != NULL)
+    text = (text != EMBED_NULL)
+               ? text
+               : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = args->value, .name = "value"),
+                            .length_pointer = &size);
+    if (text != EMBED_NULL)
     {
         mmgr_line_put_n(args->out, text, size);
     }
@@ -50,7 +51,7 @@ EMBED_INLINE int offers_param_span(const ServersOffersCtx *args)
     unsigned long long part_size = 0ULL;
     const char *const part = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = named, .length_pointer = &part_size);
-    if (part != NULL)
+    if (part != EMBED_NULL)
     {
         unsigned long long at = 0ULL;
         if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->label, .length_value = size, .required = part,
@@ -104,7 +105,7 @@ int servers_signature_get(const ServersJsonOutHelpCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = one, .name = "label"),
                    .length_pointer = &size);
-    if (label == NULL)
+    if (label == EMBED_NULL)
     {
         return 0;
     }
@@ -115,7 +116,7 @@ int servers_signature_get(const ServersJsonOutHelpCtx *args)
                                    ? args->json->node[parameters].first
                                    : JSON_NONE;
     char doc_text[1u << 16u];
-    VerbaLinea doc = {doc_text, sizeof(doc_text), 0ULL};
+    VerbaLinea doc = {doc_text, EMBED_SIZEOF(doc_text), 0ULL};
     EMBED_CALL(offers_documentation_get, ServersOffersCtx, .json = args->json,
                .value = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                    .object = one, .name = "documentation"),
@@ -127,7 +128,7 @@ int servers_signature_get(const ServersJsonOutHelpCtx *args)
     SignaturePanel *const panel = &store->panel;
     const unsigned long long label_retained = (size < SIGNATURE_LABEL) ? size : SIGNATURE_LABEL - 1ULL;
     const unsigned long long doc_retained = (doc_size < SIGNATURE_DOC) ? doc_size : SIGNATURE_DOC - 1ULL;
-    memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = sizeof(*panel)});
+    memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = EMBED_SIZEOF(*panel)});
     if (label_retained != 0ULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = store->label, .src = label, .bytes = label_retained});

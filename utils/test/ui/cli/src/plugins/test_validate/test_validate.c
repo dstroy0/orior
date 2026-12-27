@@ -16,7 +16,7 @@ static const char *s_marks;
 static CliBarrier s_barriers[4];
 static unsigned int s_barrier_count;
 static int s_audited;
-// the file's text, NULL for none, and the manifest's text
+// the file's text, EMBED_NULL for none, and the manifest's text
 static const char *s_file;
 static const char *s_manifest;
 // whether the test finds the toolchain's program, and the files that a folder holds, each between spaces
@@ -45,7 +45,7 @@ static const char *s_script[CLI_VALIDATE_CHECKS];
 // What the call gave the report: the project, or "-" for none, and the checks that the work wrote
 static char s_reported[256];
 static char s_checks_text[1u << 17u];
-// whether the copy's own changes pass their room, and the setting that the command gives, NULL for the usual
+// whether the copy's own changes pass their room, and the setting that the command gives, EMBED_NULL for the usual
 static int s_own_past;
 static const char *s_setting;
 
@@ -60,13 +60,13 @@ static void appended(char *out, unsigned long long size, const char *text)
 static unsigned int parsed_into(Json *json, const char *text)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                      .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL,
-                      .err_msg = &err_msg, .owner = g_plugins_owner);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
+                      .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
+                      .owner = g_plugins_owner);
 }
 
 static int tool_read_given(const CliValidateIdCtx *args)
@@ -76,7 +76,7 @@ static int tool_read_given(const CliValidateIdCtx *args)
         return 0;
     }
     Tool *const tool = &args->work->tool;
-    memor.set(&(MemoriaCfg){.dst = tool, .val = 0, .bytes = sizeof(*tool)});
+    memor.set(&(MemoriaCfg){.dst = tool, .val = 0, .bytes = EMBED_SIZEOF(*tool)});
     tool->toolchain = "lean";
     tool->project = parsed_into(&args->work->json, s_marks);
     for (unsigned int at = 0u; at < s_barrier_count; at += 1u)
@@ -90,9 +90,9 @@ static int tool_read_given(const CliValidateIdCtx *args)
 
 static unsigned char *file_given(const CommandLinePathCtx *args)
 {
-    if (s_file == NULL)
+    if (s_file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *args->size_pointer = CLI_UNITY_LENGTH(s_file);
     char *const cell = g_platform_guard->persistent_buf_alloc(*args->size_pointer + 1ULL, args->owner);
@@ -113,8 +113,7 @@ static void find_given(const ToolchainsJsonCfg *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found->program, .src = "/opt/lean/bin/lean", .cap = 64u});
 }
 
-static char (*folders_given(unsigned int *count, const CellOwner *owner))[PATH_MAX_LEN]
-{
+static char (*folders_given(unsigned int *count, const CellOwner *owner)) [PATH_MAX_LEN] {
     *count = 0u;
     return g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, owner);
 }
@@ -124,25 +123,25 @@ static void full_given(const JupyterRootCtx *args)
     VerbaLinea line = {args->joined, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, (args->relative != NULL) ? args->relative : "");
+    mmgr_line_put(&line, (args->relative != EMBED_NULL) ? args->relative : "");
     (void)mmgr_line_finish(&line);
 }
 
 static int is_file_given(const QueryPathSecondsCtx *args)
 {
     char between[PATH_MAX_LEN + 2u];
-    VerbaLinea line = {between, sizeof(between), 0ULL};
+    VerbaLinea line = {between, EMBED_SIZEOF(between), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, args->path);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
-    return cellul.find(&(CatenaFinitaCfg){.src = s_files_there, .cap = POOL_BYTES, .other = between,
-                                          .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_files_there, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) != EMBED_NULL;
 }
 
 static int remove_given(const QueryPathSecondsCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_removed, .src = args->path, .cap = sizeof(s_removed)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_removed, .src = args->path, .cap = EMBED_SIZEOF(s_removed)});
     return 1;
 }
 
@@ -170,13 +169,13 @@ static unsigned long long copy_given(const CliValidateTextSizeCtx *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         char value[24];
-        VerbaLinea line = {value, sizeof(value), 0ULL};
+        VerbaLinea line = {value, EMBED_SIZEOF(value), 0ULL};
         mmgr_line_decimal(&line, args->values[at], 1u);
         (void)mmgr_line_finish(&line);
-        appended(s_options, sizeof(s_options), " ");
-        appended(s_options, sizeof(s_options), args->names[at]);
-        appended(s_options, sizeof(s_options), "=");
-        appended(s_options, sizeof(s_options), value);
+        appended(s_options, EMBED_SIZEOF(s_options), " ");
+        appended(s_options, EMBED_SIZEOF(s_options), args->names[at]);
+        appended(s_options, EMBED_SIZEOF(s_options), "=");
+        appended(s_options, EMBED_SIZEOF(s_options), value);
     }
     mmgr_line_put(args->changed, "own");
     for (unsigned int at = 0u; s_own_past && (at <= CLI_VALIDATE_OWN); at += 1u)
@@ -189,7 +188,7 @@ static unsigned long long copy_given(const CliValidateTextSizeCtx *args)
 
 static int write_given(const QueryPathBytesSizeCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_written, .src = args->path, .cap = sizeof(s_written)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_written, .src = args->path, .cap = EMBED_SIZEOF(s_written)});
     return s_write_ok;
 }
 
@@ -207,9 +206,8 @@ static int command_given(const CliValidateProgramCtx *args)
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = args->program);
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = (s_setting != NULL) ? s_setting : "-q");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = "--json");
+               .word_text = (s_setting != EMBED_NULL) ? s_setting : "-q");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "--json");
     *args->from = 1u;
     *args->settings = 2u;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->dir, .src = "/w", .cap = PATH_MAX_LEN});
@@ -233,15 +231,15 @@ static void messages_given(const CliValidateSizeCtx *args)
 {
     CliProverMessages *const messages = args->messages;
     messages->count = 0u;
-    const char *const script = (s_checks <= CLI_VALIDATE_CHECKS) ? s_script[s_checks - 1u] : NULL;
-    for (unsigned int at = 0u; (script != NULL) && (script[at] != '\0'); at += 1u)
+    const char *const script = (s_checks <= CLI_VALIDATE_CHECKS) ? s_script[s_checks - 1u] : EMBED_NULL;
+    for (unsigned int at = 0u; (script != EMBED_NULL) && (script[at] != '\0'); at += 1u)
     {
         if (script[at] == ' ')
         {
             continue;
         }
         CliProverMessage *const message = &messages->message[messages->count];
-        memor.set(&(MemoriaCfg){.dst = message, .val = 0, .bytes = sizeof(*message)});
+        memor.set(&(MemoriaCfg){.dst = message, .val = 0, .bytes = EMBED_SIZEOF(*message)});
         message->severity = (script[at] == 'W') ? 2u : 1u;
         // the barrier that stops the error, one past its place, 0 for none
         message->line = ((script[at] >= '0') && (script[at] <= '9')) ? (unsigned int)(script[at] - '0') + 1u : 0u;
@@ -256,9 +254,10 @@ static int barrier_given(const CliValidateMessagesCtx *args)
 
 static void report_given(const CliValidateProjectCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_reported, .src = (args->project != NULL) ? args->project : "-", .cap = sizeof(s_reported)});
-    VerbaLinea checks = {s_checks_text, sizeof(s_checks_text), 0ULL};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_reported,
+                                         .src = (args->project != EMBED_NULL) ? args->project : "-",
+                                         .cap = EMBED_SIZEOF(s_reported)});
+    VerbaLinea checks = {s_checks_text, EMBED_SIZEOF(s_checks_text), 0ULL};
     mmgr_line_put_n(&checks, args->work->checks, args->work->checks_size);
     (void)mmgr_line_finish(&checks);
     mmgr_line_put(args->report, "reported");
@@ -326,9 +325,9 @@ static const CliValidateProjectNs s_test_report = {.report = report_given};
 
 // what the validation reported and what it says of why it failed
 static char s_report_text[1024];
-static VerbaLinea s_report = {s_report_text, sizeof(s_report_text), 0ULL};
+static VerbaLinea s_report = {s_report_text, EMBED_SIZEOF(s_report_text), 0ULL};
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // the file /p/src/Main.lean validated with the tool lean4: whether it was
 static int validated(void)
@@ -349,7 +348,7 @@ static CliBarrier barrier(const char *name, const char *lift, unsigned long long
                           unsigned long long ceiling)
 {
     CliBarrier one;
-    memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = sizeof(one)});
+    memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = EMBED_SIZEOF(one)});
     one.name = name;
     one.lift = lift;
     one.start = start;
@@ -384,10 +383,10 @@ void setUp(void)
     s_checks = 0u;
     for (unsigned int at = 0u; at < CLI_VALIDATE_CHECKS; at += 1u)
     {
-        s_script[at] = NULL;
+        s_script[at] = EMBED_NULL;
     }
     s_own_past = 0;
-    s_setting = NULL;
+    s_setting = EMBED_NULL;
     s_reported[0] = '\0';
     s_report.at = 0ULL;
     s_report_text[0] = '\0';
@@ -465,7 +464,7 @@ void test_the_options_set_each_name_once_in_order_and_pass_over_lifts_that_are_n
 void test_a_lift_whose_name_passes_a_names_room_is_passed_over(void)
 {
     static char lift[NAME_MAX_LEN + 8u];
-    VerbaLinea line = {lift, sizeof(lift), 0ULL};
+    VerbaLinea line = {lift, EMBED_SIZEOF(lift), 0ULL};
     mmgr_line_put(&line, "-D");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
@@ -504,7 +503,7 @@ void test_a_file_with_no_tool_plugin_says_so(void)
 
 void test_a_file_that_cannot_be_read_or_is_not_utf8_says_so(void)
 {
-    s_file = NULL;
+    s_file = EMBED_NULL;
     TEST_ASSERT_FALSE(validated());
     TEST_ASSERT_EQUAL_STRING("/p/src/Main.lean: cannot read it", why_read());
     s_err.at = 0ULL;

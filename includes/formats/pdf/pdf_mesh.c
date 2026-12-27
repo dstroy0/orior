@@ -19,8 +19,8 @@
 // the most vertices in a row of a lattice
 #define MESH_ROW 65536LL
 
-// A corner of a triangle: its place in pixels, and its color as three bytes. Where the shading has a function, the color
-// is the part of the way along its table
+// A corner of a triangle: its place in pixels, and its color as three bytes. Where the shading has a function, the
+// color is the part of the way along its table
 typedef struct
 {
     float point[2];
@@ -54,7 +54,8 @@ static unsigned int mesh_bits(MeshRead *read, unsigned int count)
     for (unsigned int bit = 0u; bit < count; bit += 1u)
     {
         const unsigned long long at = read->at + bit;
-        const unsigned int one = (at < read->bits) ? (read->bytes[at >> 3u] >> (7u - (unsigned int)(at & 7ULL))) & 1u : 0u;
+        const unsigned int one =
+            (at < read->bits) ? (read->bytes[at >> 3u] >> (7u - (unsigned int)(at & 7ULL))) & 1u : 0u;
         value = (value << 1u) | one;
     }
     read->at += count;
@@ -85,7 +86,7 @@ static void mesh_color(MeshRead *read, float *color)
     {
         value[part] = mesh_number(read, read->component, 2u + part);
     }
-    if (read->shading->table != NULL)
+    if (read->shading->table != EMBED_NULL)
     {
         const float *const domain = read->shading->domain;
         color[0] = (domain[1] > domain[0]) ? (value[0] - domain[0]) / (domain[1] - domain[0]) : 0.0f;
@@ -123,7 +124,7 @@ static Color corners_color(const PdfShading *shading, const MeshCorner *const *c
         mean[part] = (corner[0]->color[part] * share[0]) + (corner[1]->color[part] * share[1]) +
                      (corner[2]->color[part] * share[2]);
     }
-    if (shading->table != NULL)
+    if (shading->table != EMBED_NULL)
     {
         return pdf_shading_table_color(shading, mean[0]);
     }
@@ -235,10 +236,10 @@ static void lattice_drawn(MeshRead *read, long long count)
     }
     // the bound keeps the count inside an unsigned int
     const unsigned int across = (unsigned int)count;
-    MeshCorner *const row = pdf_taken(read->document, 2ULL * across * sizeof(MeshCorner));
+    MeshCorner *const row = pdf_taken(read->document, 2ULL * across * EMBED_SIZEOF(MeshCorner));
     const unsigned long long vertex =
         ((2ULL * read->coordinate) + ((unsigned long long)read->components * read->component) + 7ULL) & ~7ULL;
-    for (unsigned int down = 0u; (row != NULL) && ((read->at + (vertex * across)) <= read->bits); down += 1u)
+    for (unsigned int down = 0u; (row != EMBED_NULL) && ((read->at + (vertex * across)) <= read->bits); down += 1u)
     {
         // the two rows take turns in the cell
         MeshCorner *const now = row + ((unsigned long long)(down & 1u) * across);
@@ -317,9 +318,8 @@ static void patch_drawn(const MeshRead *read, const float (*net)[2], const float
             }
             for (unsigned int part = 0u; part < 3u; part += 1u)
             {
-                now[at].color[part] =
-                    ((1.0f - low) * (((1.0f - side) * color[0][part]) + (side * color[1][part]))) +
-                    (low * (((1.0f - side) * color[3][part]) + (side * color[2][part])));
+                now[at].color[part] = ((1.0f - low) * (((1.0f - side) * color[0][part]) + (side * color[1][part]))) +
+                                      (low * (((1.0f - side) * color[3][part]) + (side * color[2][part])));
             }
         }
         if (down != 0u)
@@ -335,8 +335,7 @@ static void patches_drawn(MeshRead *read, unsigned int points)
 {
     float point[MESH_POINTS][2] = {{0.0f}};
     float color[4][3] = {{0.0f}};
-    const unsigned long long least = (unsigned long long)read->flag +
-                                     (2ULL * (points - 4u) * read->coordinate) +
+    const unsigned long long least = (unsigned long long)read->flag + (2ULL * (points - 4u) * read->coordinate) +
                                      (2ULL * read->components * read->component);
     while ((read->at + least) <= read->bits)
     {
@@ -349,12 +348,12 @@ static void patches_drawn(MeshRead *read, unsigned int points)
             for (unsigned int at = 0u; at < 4u; at += 1u)
             {
                 memor.cpy(&(MemoriaCfg){
-                    .dst = side[at], .src = point[((3u * flag) + at) % MESH_SIDES], .bytes = sizeof(side[at])});
+                    .dst = side[at], .src = point[((3u * flag) + at) % MESH_SIDES], .bytes = EMBED_SIZEOF(side[at])});
             }
-            memor.cpy(&(MemoriaCfg){.dst = ends[0], .src = color[flag], .bytes = sizeof(ends[0])});
-            memor.cpy(&(MemoriaCfg){.dst = ends[1], .src = color[(flag + 1u) & 3u], .bytes = sizeof(ends[1])});
-            memor.cpy(&(MemoriaCfg){.dst = point, .src = side, .bytes = sizeof(side)});
-            memor.cpy(&(MemoriaCfg){.dst = color, .src = ends, .bytes = sizeof(ends)});
+            memor.cpy(&(MemoriaCfg){.dst = ends[0], .src = color[flag], .bytes = EMBED_SIZEOF(ends[0])});
+            memor.cpy(&(MemoriaCfg){.dst = ends[1], .src = color[(flag + 1u) & 3u], .bytes = EMBED_SIZEOF(ends[1])});
+            memor.cpy(&(MemoriaCfg){.dst = point, .src = side, .bytes = EMBED_SIZEOF(side)});
+            memor.cpy(&(MemoriaCfg){.dst = color, .src = ends, .bytes = EMBED_SIZEOF(ends)});
             known = 1u;
         }
         for (unsigned int at = 4u * known; at < points; at += 1u)
@@ -369,7 +368,7 @@ static void patches_drawn(MeshRead *read, unsigned int points)
         float net[MESH_POINTS][2];
         for (unsigned int at = 0u; at < MESH_POINTS; at += 1u)
         {
-            memor.cpy(&(MemoriaCfg){.dst = net[s_net[at]], .src = point[at], .bytes = sizeof(net[0])});
+            memor.cpy(&(MemoriaCfg){.dst = net[s_net[at]], .src = point[at], .bytes = EMBED_SIZEOF(net[0])});
         }
         if (points == MESH_SIDES)
         {
@@ -389,10 +388,9 @@ int pdf_mesh_read(PdfDocument *document, PdfValue dictionary, const float *matri
     const long long kind = pdf_whole(pdf_key(document, dictionary, "ShadingType"), 0LL);
     const long long coordinate = pdf_whole(pdf_key(document, dictionary, "BitsPerCoordinate"), 0LL);
     const long long component = pdf_whole(pdf_key(document, dictionary, "BitsPerComponent"), 0LL);
-    const long long flag = (kind == (long long)MESH_LATTICE)
-                               ? 0LL
-                               : pdf_whole(pdf_key(document, dictionary, "BitsPerFlag"), 0LL);
-    read.components = (shading->table != NULL) ? 1u : shading->space.components;
+    const long long flag =
+        (kind == (long long)MESH_LATTICE) ? 0LL : pdf_whole(pdf_key(document, dictionary, "BitsPerFlag"), 0LL);
+    read.components = (shading->table != EMBED_NULL) ? 1u : shading->space.components;
     if ((coordinate < 1LL) || (coordinate > 32LL) || (component < 1LL) || (component > 16LL) || (flag < 0LL) ||
         (flag > 8LL) || (box->left >= box->right) || (box->top >= box->bottom) || (read.components == 0u) ||
         (read.components > PDF_COMPONENTS) ||
@@ -409,12 +407,12 @@ int pdf_mesh_read(PdfDocument *document, PdfValue dictionary, const float *matri
     read.bits = size * 8ULL;
     const unsigned long long pixels =
         (unsigned long long)(box->right - box->left) * (unsigned long long)(box->bottom - box->top);
-    read.pixels = pdf_taken(document, pixels * sizeof(Color));
-    if (read.pixels == NULL)
+    read.pixels = pdf_taken(document, pixels * EMBED_SIZEOF(Color));
+    if (read.pixels == EMBED_NULL)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = read.pixels, .val = 0, .bytes = pixels * sizeof(Color)});
+    memor.set(&(MemoriaCfg){.dst = read.pixels, .val = 0, .bytes = pixels * EMBED_SIZEOF(Color)});
     if (kind == (long long)MESH_FREE)
     {
         free_drawn(&read);

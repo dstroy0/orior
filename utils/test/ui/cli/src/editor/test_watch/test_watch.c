@@ -19,7 +19,7 @@
 
 static char s_seen[1u << 14u];
 
-static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
+static VerbaLinea s_seen_line = {s_seen, EMBED_SIZEOF(s_seen), 0ULL};
 
 static char s_root[PATH_MAX_LEN];
 
@@ -125,7 +125,7 @@ static unsigned int s_files_count;
 // a batch's folders recorded, `|` between them, and its folders and files counted
 static void batch_recorded(const CliWatchBatchCfg *args)
 {
-    VerbaLinea line = {s_folders, sizeof(s_folders), 0ULL};
+    VerbaLinea line = {s_folders, EMBED_SIZEOF(s_folders), 0ULL};
     for (unsigned int at = 0u; at < args->folders->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -150,7 +150,7 @@ static int hidden_gathered(const char *hidden, const char *const *paths, const u
     s_folders_count = 0u;
     s_files_count = 0u;
     const int any = EMBED_CALL(cli_watch_paths_internal.gathered_get, CliWatchPathsCtx, .root = s_root, .paths = paths,
-                               .types = types, .count = count, .take = batch_recorded, .context = NULL);
+                               .types = types, .count = count, .take = batch_recorded, .context = EMBED_NULL);
     (void)EMBED_CALL(cli_patterns_lines_count.set, CliPatternsLinesCountCfg, .lines = lines, .count = 0u,
                      .part = CLI_PART_WATCHING);
     return any;
@@ -160,7 +160,7 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
 {
     tree_written("watch_live");
     count_set(&s_live_batches, 0u);
-    cli_watch_start(&(CliWatchCfg){.root = s_root, .take = live_batch_recorded, .context = NULL});
+    cli_watch_start(&(CliWatchCfg){.root = s_root, .take = live_batch_recorded, .context = EMBED_NULL});
     cli_unity_file(s_root, "src/c.rs", "four");
     // a system that reports nothing reads the tree every two seconds, and a cold runner spawns git slowly: the wait
     // spans several readings
@@ -179,7 +179,7 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
         // none
         s_seen_line.at = 0ULL;
         EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = s_root, .emit = change_recorded,
-                   .context = NULL);
+                   .context = EMBED_NULL);
         (void)mmgr_line_finish(&s_seen_line);
         {
             EngineNote engine_note;

@@ -26,7 +26,8 @@ typedef struct
     int turn;
 } ScanEdge;
 
-// The edges of a draw. The first run counts them alone, with `edge` NULL. The rows that the clip leaves bound them
+// The edges of a draw. The first run counts them alone, with `edge` EMBED_NULL. The rows that the clip leaves bound
+// them
 typedef struct
 {
     ScanEdge *edge;
@@ -43,7 +44,7 @@ void pdf_matrix_joined(const float *first, const float *second, float *out)
                              (first[2] * second[1]) + (first[3] * second[3]),
                              (first[4] * second[0]) + (first[5] * second[2]) + second[4],
                              (first[4] * second[1]) + (first[5] * second[3]) + second[5]};
-    memor.cpy(&(MemoriaCfg){.dst = out, .src = joined, .bytes = sizeof(joined)});
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = joined, .bytes = EMBED_SIZEOF(joined)});
 }
 
 void pdf_matrix_point(const float *matrix, float x, float y, float *out)
@@ -64,7 +65,7 @@ int pdf_matrix_back(const float *matrix, float *out)
                            (float)(matrix[0] / area)};
     const float across = -((matrix[4] * back[0]) + (matrix[5] * back[2]));
     const float down = -((matrix[4] * back[1]) + (matrix[5] * back[3]));
-    memor.cpy(&(MemoriaCfg){.dst = out, .src = back, .bytes = sizeof(back)});
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = back, .bytes = EMBED_SIZEOF(back)});
     out[4] = across;
     out[5] = down;
     return 1;
@@ -80,13 +81,13 @@ int pdf_path_taken(PdfDocument *document, PdfPath *path, unsigned long long step
         return 0;
     }
     // the points come first, as they need the wider step
-    unsigned char *const cell = pdf_taken(document, (points * sizeof(path->point[0])) + steps);
-    if (cell == NULL)
+    unsigned char *const cell = pdf_taken(document, (points * EMBED_SIZEOF(path->point[0])) + steps);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     path->point = (float (*)[2])(void *)cell;
-    path->step = cell + (points * sizeof(path->point[0]));
+    path->step = cell + (points * EMBED_SIZEOF(path->point[0]));
     // the bound keeps both counts inside an unsigned int
     path->steps_max = (unsigned int)steps;
     path->points_max = (unsigned int)points;
@@ -102,7 +103,8 @@ void pdf_path_step(PdfPath *path, unsigned int step, const float *points)
     }
     path->step[path->steps] = (unsigned char)step;
     path->steps += 1u;
-    memor.cpy(&(MemoriaCfg){.dst = path->point + path->points, .src = points, .bytes = count * sizeof(path->point[0])});
+    memor.cpy(
+        &(MemoriaCfg){.dst = path->point + path->points, .src = points, .bytes = count * EMBED_SIZEOF(path->point[0])});
     path->points += count;
 }
 
@@ -146,7 +148,7 @@ static void edge_put(ScanEdges *edges, const float *from, const float *to)
     {
         return;
     }
-    if (edges->edge != NULL)
+    if (edges->edge != EMBED_NULL)
     {
         const float slope = (lower[0] - upper[0]) / (lower[1] - upper[1]);
         edges->edge[edges->count] = (ScanEdge){upper[0], upper[1], lower[1], slope, down ? 1 : -1};
@@ -162,18 +164,18 @@ static void path_edges(const PdfPath *path, ScanEdges *edges)
     unsigned int at = 0u;
     for (unsigned int step = 0u; step < path->steps; step += 1u)
     {
-        const float(*const point)[2] = (const float (*)[2])(path->point + at);
+        const float (*const point)[2] = (const float (*)[2])(path->point + at);
         switch (path->step[step])
         {
         case PDF_MOVE:
             edge_put(edges, now, start);
-            memor.cpy(&(MemoriaCfg){.dst = start, .src = point, .bytes = sizeof(start)});
-            memor.cpy(&(MemoriaCfg){.dst = now, .src = point, .bytes = sizeof(now)});
+            memor.cpy(&(MemoriaCfg){.dst = start, .src = point, .bytes = EMBED_SIZEOF(start)});
+            memor.cpy(&(MemoriaCfg){.dst = now, .src = point, .bytes = EMBED_SIZEOF(now)});
             at += 1u;
             break;
         case PDF_LINE:
             edge_put(edges, now, point[0]);
-            memor.cpy(&(MemoriaCfg){.dst = now, .src = point, .bytes = sizeof(now)});
+            memor.cpy(&(MemoriaCfg){.dst = now, .src = point, .bytes = EMBED_SIZEOF(now)});
             at += 1u;
             break;
         case PDF_CURVE: {
@@ -187,15 +189,15 @@ static void path_edges(const PdfPath *path, ScanEdges *edges)
                     curve_at(now, point, (float)line / (float)lines, next);
                 }
                 edge_put(edges, before, next);
-                memor.cpy(&(MemoriaCfg){.dst = before, .src = next, .bytes = sizeof(before)});
+                memor.cpy(&(MemoriaCfg){.dst = before, .src = next, .bytes = EMBED_SIZEOF(before)});
             }
-            memor.cpy(&(MemoriaCfg){.dst = now, .src = point + 2, .bytes = sizeof(now)});
+            memor.cpy(&(MemoriaCfg){.dst = now, .src = point + 2, .bytes = EMBED_SIZEOF(now)});
             at += 3u;
             break;
         }
         default:
             edge_put(edges, now, start);
-            memor.cpy(&(MemoriaCfg){.dst = now, .src = start, .bytes = sizeof(now)});
+            memor.cpy(&(MemoriaCfg){.dst = now, .src = start, .bytes = EMBED_SIZEOF(now)});
             break;
         }
     }
@@ -301,17 +303,16 @@ static void stroke_join(ScanStroke *stroke, const float *at, const float *from, 
     const float half = (cross > 0.0f) ? -stroke->pen->width / 2.0f : stroke->pen->width / 2.0f;
     float point[4][2];
     unsigned int count = 3u;
-    memor.cpy(&(MemoriaCfg){.dst = point[0], .src = at, .bytes = sizeof(point[0])});
+    memor.cpy(&(MemoriaCfg){.dst = point[0], .src = at, .bytes = EMBED_SIZEOF(point[0])});
     stroke_moved(stroke, at, -from[1] * half, from[0] * half, point[1]);
     stroke_moved(stroke, at, -to[1] * half, to[0] * half, point[2]);
     // The tip of a miter stands over the sine of half the angle between the lines. The square of that sine is
     // (1 + along) / 2, for lines that go on
     const float sine = (1.0f + along) / 2.0f;
-    if ((stroke->pen->join == 0u) && (sine > 0.0001f) &&
-        ((1.0f / sine) <= (stroke->pen->miter * stroke->pen->miter)))
+    if ((stroke->pen->join == 0u) && (sine > 0.0001f) && ((1.0f / sine) <= (stroke->pen->miter * stroke->pen->miter)))
     {
         const float reach = half / (2.0f * sine);
-        memor.cpy(&(MemoriaCfg){.dst = point[3], .src = point[2], .bytes = sizeof(point[3])});
+        memor.cpy(&(MemoriaCfg){.dst = point[3], .src = point[2], .bytes = EMBED_SIZEOF(point[3])});
         stroke_moved(stroke, at, -(from[1] + to[1]) * reach, (from[0] + to[0]) * reach, point[2]);
         count = 4u;
     }
@@ -342,8 +343,8 @@ static void stroke_ended(ScanStroke *stroke)
 // the pen set down at `at`
 static void stroke_begun(ScanStroke *stroke, const float *at)
 {
-    memor.cpy(&(MemoriaCfg){.dst = stroke->start, .src = at, .bytes = sizeof(stroke->start)});
-    memor.cpy(&(MemoriaCfg){.dst = stroke->now, .src = at, .bytes = sizeof(stroke->now)});
+    memor.cpy(&(MemoriaCfg){.dst = stroke->start, .src = at, .bytes = EMBED_SIZEOF(stroke->start)});
+    memor.cpy(&(MemoriaCfg){.dst = stroke->now, .src = at, .bytes = EMBED_SIZEOF(stroke->now)});
     stroke->moved = 0;
     stroke->begun = 1;
 }
@@ -358,7 +359,7 @@ static void stroke_drawn(ScanStroke *stroke, const float *to, const float *way)
     }
     else
     {
-        memor.cpy(&(MemoriaCfg){.dst = stroke->first_way, .src = way, .bytes = sizeof(stroke->first_way)});
+        memor.cpy(&(MemoriaCfg){.dst = stroke->first_way, .src = way, .bytes = EMBED_SIZEOF(stroke->first_way)});
     }
     float point[4][2];
     stroke_moved(stroke, stroke->now, -way[1] * half, way[0] * half, point[0]);
@@ -366,8 +367,8 @@ static void stroke_drawn(ScanStroke *stroke, const float *to, const float *way)
     stroke_moved(stroke, to, way[1] * half, -way[0] * half, point[2]);
     stroke_moved(stroke, stroke->now, way[1] * half, -way[0] * half, point[3]);
     stroke_shape(stroke, (const float (*)[2])point, 4u);
-    memor.cpy(&(MemoriaCfg){.dst = stroke->now, .src = to, .bytes = sizeof(stroke->now)});
-    memor.cpy(&(MemoriaCfg){.dst = stroke->way, .src = way, .bytes = sizeof(stroke->way)});
+    memor.cpy(&(MemoriaCfg){.dst = stroke->now, .src = to, .bytes = EMBED_SIZEOF(stroke->now)});
+    memor.cpy(&(MemoriaCfg){.dst = stroke->way, .src = way, .bytes = EMBED_SIZEOF(stroke->way)});
     stroke->moved = 1;
 }
 
@@ -449,8 +450,8 @@ static void path_stroke_edges(const PdfPath *path, const PdfPen *pen, ScanEdges 
         return;
     }
     // the sides of a round keep it as near to a circle as a curve's lines are to the curve
-    const float radius = (pen->width / 2.0f) * arith_max_f32(arith_hypot_f32(linear[0], linear[1]),
-                                                             arith_hypot_f32(linear[2], linear[3]));
+    const float radius = (pen->width / 2.0f) *
+                         arith_max_f32(arith_hypot_f32(linear[0], linear[1]), arith_hypot_f32(linear[2], linear[3]));
     const float sides = 6.0f + (2.0f * SCAN_PI * arith_root_f32(radius));
     // the bound keeps the count
     stroke.sides = (sides < (float)SCAN_ROUND) ? (unsigned int)sides : SCAN_ROUND;
@@ -458,14 +459,14 @@ static void path_stroke_edges(const PdfPath *path, const PdfPen *pen, ScanEdges 
     unsigned int at = 0u;
     for (unsigned int step = 0u; step < path->steps; step += 1u)
     {
-        const float(*const point)[2] = (const float (*)[2])(path->point + at);
+        const float (*const point)[2] = (const float (*)[2])(path->point + at);
         switch (path->step[step])
         {
         case PDF_MOVE:
             stroke_ended(&stroke);
             stroke_dashes_begun(&stroke);
             stroke_begun(&stroke, point[0]);
-            memor.cpy(&(MemoriaCfg){.dst = start, .src = point, .bytes = sizeof(start)});
+            memor.cpy(&(MemoriaCfg){.dst = start, .src = point, .bytes = EMBED_SIZEOF(start)});
             at += 1u;
             break;
         case PDF_LINE:
@@ -509,8 +510,9 @@ static void path_stroke_edges(const PdfPath *path, const PdfPen *pen, ScanEdges 
 
 // ---- the rows ----
 
-// The work of one draw over the rows. It holds the edges, the order of those on a line, and the edges that cross the row now. `crossing` has the place of each of those on the line now. `share` has the change of the
-// cover at each pixel of the row
+// The work of one draw over the rows. It holds the edges, the order of those on a line, and the edges that cross the
+// row now. `crossing` has the place of each of those on the line now. `share` has the change of the cover at each pixel
+// of the row
 typedef struct
 {
     const ScanEdge *edge;
@@ -551,7 +553,7 @@ static unsigned int row_crossings(ScanRows *rows, float y)
         count += 1u;
     }
     memor.cpy(
-        &(MemoriaCfg){.dst = rows->active, .src = rows->order, .bytes = rows->actives * sizeof(rows->active[0])});
+        &(MemoriaCfg){.dst = rows->active, .src = rows->order, .bytes = rows->actives * EMBED_SIZEOF(rows->active[0])});
     return count;
 }
 
@@ -589,8 +591,7 @@ static float blended(unsigned int blend, float ground, float source)
     case 4u:
         return arith_max_f32(ground, source);
     case 5u:
-        return (ground <= 0.5f) ? 2.0f * ground * source
-                                : 1.0f - (2.0f * (1.0f - ground) * (1.0f - source));
+        return (ground <= 0.5f) ? 2.0f * ground * source : 1.0f - (2.0f * (1.0f - ground) * (1.0f - source));
     case 6u:
         return arith_abs_f32(ground - source);
     default:
@@ -606,9 +607,9 @@ static Color color_mixed(Color ground, Color color, float alpha, unsigned int bl
     unsigned int mixed[3];
     for (unsigned int part = 0u; part < 3u; part += 1u)
     {
-        const float source =
-            (blend == 0u) ? (float)over[part]
-                          : 255.0f * blended(blend, (float)under[part] / 255.0f, (float)over[part] / 255.0f);
+        const float source = (blend == 0u)
+                                 ? (float)over[part]
+                                 : 255.0f * blended(blend, (float)under[part] / 255.0f, (float)over[part] / 255.0f);
         const float value = ((float)under[part] * (1.0f - alpha)) + (source * alpha) + 0.5f;
         // the mean of two bytes is a byte
         mixed[part] = (unsigned int)arith_clamp_f32(value, 0.0f, 255.0f);
@@ -622,15 +623,15 @@ static void row_put(const ScanSink *sink, float *share, int width, int y)
     const Raster *const raster = sink->canvas->raster;
     const PdfClip *const clip = sink->clip;
     const unsigned long long row = ((unsigned long long)y * raster->width) + (unsigned int)clip->left;
-    const unsigned char *const held = (clip->mask != 0u) ? sink->canvas->mask[clip->mask - 1u] + row : NULL;
+    const unsigned char *const held = (clip->mask != 0u) ? sink->canvas->mask[clip->mask - 1u] + row : EMBED_NULL;
     float cover = 0.0f;
     for (int x = 0; x < width; x += 1)
     {
         cover += share[x];
         share[x] = 0.0f;
         float part = arith_min_f32(cover / (float)SCAN_LINES, 1.0f);
-        part = (held != NULL) ? (part * (float)held[x]) / 255.0f : part;
-        if (sink->mask != NULL)
+        part = (held != EMBED_NULL) ? (part * (float)held[x]) / 255.0f : part;
+        if (sink->mask != EMBED_NULL)
         {
             // a part is 0 to 1
             sink->mask[row + (unsigned int)x] = (unsigned char)((arith_max_f32(part, 0.0f) * 255.0f) + 0.5f);
@@ -641,7 +642,7 @@ static void row_put(const ScanSink *sink, float *share, int width, int y)
             continue;
         }
         const PdfPaint *const paint = sink->paint;
-        const Color color = (paint->at != NULL) ? paint->at(paint->source, clip->left + x, y) : paint->color;
+        const Color color = (paint->at != EMBED_NULL) ? paint->at(paint->source, clip->left + x, y) : paint->color;
         const float alpha = (part * paint->alpha * (float)ALPHA_OF(color)) / 255.0f;
         Color *const pixel = &raster->pixels[row + (unsigned int)x];
         *pixel = ((alpha > 0.998f) && (paint->blend == 0u)) ? (color | 0xff000000u)
@@ -659,12 +660,12 @@ static void edges_drawn(const ScanEdges *edges, int even, const ScanSink *sink)
     const int width = clip->right - clip->left;
     const int height = clip->bottom - clip->top;
     const unsigned long long count = edges->count;
-    const unsigned long long starts_bytes = ((unsigned long long)height + 2ULL) * sizeof(unsigned int);
-    // One cell holds the starts of the rows, the edges by their rows and the active edges. Then come the order of a line,
-    // the crossings, and the changes of the cover
-    unsigned char *const cell = pdf_taken(document, starts_bytes + (count * 4ULL * sizeof(unsigned int)) +
-                                                        (((unsigned long long)width + 2ULL) * sizeof(float)));
-    if (cell == NULL)
+    const unsigned long long starts_bytes = ((unsigned long long)height + 2ULL) * EMBED_SIZEOF(unsigned int);
+    // One cell holds the starts of the rows, the edges by their rows and the active edges. Then come the order of a
+    // line, the crossings, and the changes of the cover
+    unsigned char *const cell = pdf_taken(document, starts_bytes + (count * 4ULL * EMBED_SIZEOF(unsigned int)) +
+                                                        (((unsigned long long)width + 2ULL) * EMBED_SIZEOF(float)));
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -676,7 +677,8 @@ static void edges_drawn(const ScanEdges *edges, int even, const ScanSink *sink)
     rows.crossing = (float *)(void *)(rows.order + count);
     rows.share = rows.crossing + count;
     memor.set(&(MemoriaCfg){.dst = starts, .val = 0, .bytes = starts_bytes});
-    memor.set(&(MemoriaCfg){.dst = rows.share, .val = 0, .bytes = ((unsigned long long)width + 2ULL) * sizeof(float)});
+    memor.set(
+        &(MemoriaCfg){.dst = rows.share, .val = 0, .bytes = ((unsigned long long)width + 2ULL) * EMBED_SIZEOF(float)});
     // the edges counted by the rows that they start in, then each put in its row's place
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
@@ -717,7 +719,7 @@ static void edges_drawn(const ScanEdges *edges, int even, const ScanSink *sink)
         }
         if (rows.actives == 0u)
         {
-            if (sink->mask != NULL)
+            if (sink->mask != EMBED_NULL)
             {
                 row_put(sink, rows.share, width, y);
             }
@@ -766,18 +768,19 @@ static void shape_drawn(const ScanShape *shape, const ScanSink *sink)
     {
         if (run == 1u)
         {
-            if ((edges.count == 0ULL) && (sink->mask == NULL))
+            if ((edges.count == 0ULL) && (sink->mask == EMBED_NULL))
             {
                 return;
             }
-            edges.edge = (edges.count < 0x40000000ULL) ? pdf_taken(document, edges.count * sizeof(ScanEdge)) : NULL;
+            edges.edge =
+                (edges.count < 0x40000000ULL) ? pdf_taken(document, edges.count * EMBED_SIZEOF(ScanEdge)) : EMBED_NULL;
             edges.count = 0ULL;
-            if (edges.edge == NULL)
+            if (edges.edge == EMBED_NULL)
             {
                 return;
             }
         }
-        if (shape->pen != NULL)
+        if (shape->pen != EMBED_NULL)
         {
             path_stroke_edges(shape->path, shape->pen, &edges);
         }
@@ -792,8 +795,7 @@ static void shape_drawn(const ScanShape *shape, const ScanSink *sink)
 
 void pdf_path_filled(PdfCanvas *canvas, const PdfPath *path, int even, const PdfClip *clip, const PdfPaint *paint)
 {
-    shape_drawn(&(ScanShape){.path = path, .even = even},
-                &(ScanSink){.canvas = canvas, .clip = clip, .paint = paint});
+    shape_drawn(&(ScanShape){.path = path, .even = even}, &(ScanSink){.canvas = canvas, .clip = clip, .paint = paint});
 }
 
 // the pen `pen` as a stroke draws it
@@ -805,8 +807,8 @@ static PdfPen pen_drawn(const PdfPen *pen)
     {
         whole += drawn.dash[dash];
     }
-    const float scale = arith_root_f32(
-        arith_abs_f32((drawn.matrix[0] * drawn.matrix[3]) - (drawn.matrix[1] * drawn.matrix[2])));
+    const float scale =
+        arith_root_f32(arith_abs_f32((drawn.matrix[0] * drawn.matrix[3]) - (drawn.matrix[1] * drawn.matrix[2])));
     // a line of no width is the thinnest that shows, and dashes far below a pixel draw as a line
     drawn.width = ((drawn.width * scale) < 0.05f) ? 1.0f / arith_max_f32(scale, 0.0001f) : drawn.width;
     drawn.dashes = ((whole * scale) < 0.1f) ? 0u : drawn.dashes;
@@ -817,8 +819,7 @@ void pdf_path_stroked(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen,
                       const PdfPaint *paint)
 {
     const PdfPen drawn = pen_drawn(pen);
-    shape_drawn(&(ScanShape){.path = path, .pen = &drawn},
-                &(ScanSink){.canvas = canvas, .clip = clip, .paint = paint});
+    shape_drawn(&(ScanShape){.path = path, .pen = &drawn}, &(ScanSink){.canvas = canvas, .clip = clip, .paint = paint});
 }
 
 // ---- the clips ----
@@ -837,7 +838,7 @@ static int path_box(const PdfPath *path, float *box)
             return 0;
         }
     }
-    const float(*const point)[2] = (const float (*)[2])path->point;
+    const float (*const point)[2] = (const float (*)[2])path->point;
     if ((path->points == 5u) && ((point[4][0] != point[0][0]) || (point[4][1] != point[0][1])))
     {
         return 0;
@@ -853,8 +854,8 @@ static int path_box(const PdfPath *path, float *box)
     return level || upright;
 }
 
-// The cover of `shape` put into the next mask of `clip`. Each mask holds the one before it, thus the next free one comes
-// after the mask of the clip
+// The cover of `shape` put into the next mask of `clip`. Each mask holds the one before it, thus the next free one
+// comes after the mask of the clip
 static void shape_masked(PdfCanvas *canvas, const ScanShape *shape, PdfClip *clip)
 {
     const unsigned int masks = clip->mask;
@@ -862,14 +863,14 @@ static void shape_masked(PdfCanvas *canvas, const ScanShape *shape, PdfClip *cli
     {
         return;
     }
-    if (canvas->mask[masks] == NULL)
+    if (canvas->mask[masks] == EMBED_NULL)
     {
         canvas->mask[masks] =
             pdf_taken(canvas->document, (unsigned long long)canvas->raster->width * canvas->raster->height);
         // the mask serves each clip at its depth, thus it stays to the end of the document
         pdf_stays(canvas->document);
     }
-    if (canvas->mask[masks] == NULL)
+    if (canvas->mask[masks] == EMBED_NULL)
     {
         return;
     }

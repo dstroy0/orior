@@ -6,16 +6,16 @@
 void skeleton_work_constraint_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->constraint->changed, .val = 0,
-               .bytes = sizeof(args->owns->constraint->changed));
+               .bytes = EMBED_SIZEOF(args->owns->constraint->changed));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->constraint->keying, .val = 0,
-               .bytes = sizeof(args->owns->constraint->keying));
+               .bytes = EMBED_SIZEOF(args->owns->constraint->keying));
     args->owns->constraint->serial += 1ULL;
 }
 
 void skeleton_work_constraint_keying(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->constraint->keying, .src = args->owns->constraint->changed,
-               .bytes = sizeof(args->owns->constraint->keying));
+               .bytes = EMBED_SIZEOF(args->owns->constraint->keying));
 }
 
 void skeleton_work_constraint_keyed(const SkeletonWorkCfg *args)
@@ -67,36 +67,37 @@ int skeleton_work_deform_room_taken(const SkeletonWorkCfg *args)
     // the numbers of the attachments are far below the range of an unsigned int
     const unsigned int room = args->count + (args->count / 2u);
     args->owns->deform->cell =
-        skeleton_work_cell_grown(args->owns->deform->cell, 2u * (embed_word)room * sizeof(float));
-    args->owns->deform->room = (args->owns->deform->cell != NULL) ? room : 0u;
-    return args->owns->deform->cell != NULL;
+        skeleton_work_cell_grown(args->owns->deform->cell, 2u * (embed_word)room * EMBED_SIZEOF(float));
+    args->owns->deform->room = (args->owns->deform->cell != EMBED_NULL) ? room : 0u;
+    return args->owns->deform->cell != EMBED_NULL;
 }
 
 void skeleton_work_deform_pressed(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->deform->pressed, .src = args->owns->deform->changed,
-               .bytes = sizeof(args->owns->deform->pressed));
+               .bytes = EMBED_SIZEOF(args->owns->deform->pressed));
     if (skeleton_read_deform_held(&(SkeletonReadCfg){.state = args->state}))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->deform->cell + args->owns->deform->room,
-                   .src = args->owns->deform->cell, .bytes = (embed_word)args->owns->deform->room * sizeof(float));
+                   .src = args->owns->deform->cell,
+                   .bytes = (embed_word)args->owns->deform->room * EMBED_SIZEOF(float));
     }
 }
 
 void skeleton_work_deform_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->deform->changed, .val = 0,
-               .bytes = sizeof(args->owns->deform->changed));
+               .bytes = EMBED_SIZEOF(args->owns->deform->changed));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->deform->keying, .val = 0,
-               .bytes = sizeof(args->owns->deform->keying));
+               .bytes = EMBED_SIZEOF(args->owns->deform->keying));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->deform->pressed, .val = 0,
-               .bytes = sizeof(args->owns->deform->pressed));
+               .bytes = EMBED_SIZEOF(args->owns->deform->pressed));
 }
 
 void skeleton_work_deform_keying(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->deform->keying, .src = args->owns->deform->changed,
-               .bytes = sizeof(args->owns->deform->keying));
+               .bytes = EMBED_SIZEOF(args->owns->deform->keying));
 }
 
 void skeleton_work_deform_keyed(const SkeletonWorkCfg *args)
@@ -168,7 +169,7 @@ void skeleton_work_drawn_keyed(const SkeletonWorkCfg *args)
 
 R2dSkeletonEventChange *skeleton_work_event_change_found(const SkeletonWorkCfg *args)
 {
-    R2dSkeletonEventChange *found = NULL;
+    R2dSkeletonEventChange *found = EMBED_NULL;
     for (unsigned int at = 0u; at < args->owns->event->change_count; at += 1u)
     {
         found = (args->owns->event->changes[at].event == args->event) ? &args->owns->event->changes[at] : found;
@@ -272,15 +273,15 @@ void skeleton_work_inherit_keys(const SkeletonWorkCfg *args)
 void skeleton_work_inherit_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->inherit->changed, .val = 0,
-               .bytes = sizeof(args->owns->inherit->changed));
+               .bytes = EMBED_SIZEOF(args->owns->inherit->changed));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->inherit->keying, .val = 0,
-               .bytes = sizeof(args->owns->inherit->keying));
+               .bytes = EMBED_SIZEOF(args->owns->inherit->keying));
 }
 
 void skeleton_work_inherit_keying(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->inherit->keying, .src = args->owns->inherit->changed,
-               .bytes = sizeof(args->owns->inherit->keying));
+               .bytes = EMBED_SIZEOF(args->owns->inherit->keying));
 }
 
 void skeleton_work_inherit_keyed(const SkeletonWorkCfg *args)
@@ -312,16 +313,16 @@ void skeleton_work_separate_read(const SkeletonWorkCfg *args)
 void skeleton_work_sequence_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->sequence->changed, .val = 0,
-               .bytes = sizeof(args->owns->sequence->changed));
+               .bytes = EMBED_SIZEOF(args->owns->sequence->changed));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->sequence->keying, .val = 0,
-               .bytes = sizeof(args->owns->sequence->keying));
+               .bytes = EMBED_SIZEOF(args->owns->sequence->keying));
     args->owns->sequence->serial += 1ULL;
 }
 
 void skeleton_work_sequence_keying(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->sequence->keying, .src = args->owns->sequence->changed,
-               .bytes = sizeof(args->owns->sequence->keying));
+               .bytes = EMBED_SIZEOF(args->owns->sequence->keying));
 }
 
 void skeleton_work_sequence_keyed(const SkeletonWorkCfg *args)
@@ -334,16 +335,16 @@ void skeleton_work_sequence_keyed(const SkeletonWorkCfg *args)
 void skeleton_work_slot_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->slot->changed, .val = 0,
-               .bytes = sizeof(args->owns->slot->changed));
+               .bytes = EMBED_SIZEOF(args->owns->slot->changed));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->slot->keying, .val = 0,
-               .bytes = sizeof(args->owns->slot->keying));
+               .bytes = EMBED_SIZEOF(args->owns->slot->keying));
     args->owns->slot->serial += 1ULL;
 }
 
 void skeleton_work_slot_keying(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->slot->keying, .src = args->owns->slot->changed,
-               .bytes = sizeof(args->owns->slot->keying));
+               .bytes = EMBED_SIZEOF(args->owns->slot->keying));
 }
 
 void skeleton_work_slot_keyed(const SkeletonWorkCfg *args)
@@ -403,15 +404,15 @@ void skeleton_work_visible_keys(const SkeletonWorkCfg *args)
 void skeleton_work_visible_cleared(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->visible->changed, .val = 0,
-               .bytes = sizeof(args->owns->visible->changed));
+               .bytes = EMBED_SIZEOF(args->owns->visible->changed));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->visible->keying, .val = 0,
-               .bytes = sizeof(args->owns->visible->keying));
+               .bytes = EMBED_SIZEOF(args->owns->visible->keying));
 }
 
 void skeleton_work_visible_keying(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->visible->keying, .src = args->owns->visible->changed,
-               .bytes = sizeof(args->owns->visible->keying));
+               .bytes = EMBED_SIZEOF(args->owns->visible->keying));
 }
 
 void skeleton_work_visible_keyed(const SkeletonWorkCfg *args)

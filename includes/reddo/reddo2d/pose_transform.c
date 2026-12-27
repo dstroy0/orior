@@ -36,7 +36,7 @@ static float transform_wrapped(float radians)
 
 float pose_property(const Reddo2dPoseBone *bone, unsigned int property, int local, const float *offsets)
 {
-    const float *const adds = (offsets != NULL) ? offsets : s_no_offsets;
+    const float *const adds = (offsets != EMBED_NULL) ? offsets : s_no_offsets;
     if (local)
     {
         const Reddo2dPoseValues *const value = &bone->applied;

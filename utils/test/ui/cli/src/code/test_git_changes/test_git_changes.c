@@ -32,14 +32,14 @@ static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_temporary_taken += 1u;
     return ((s_temporary_taken == s_temporary_refused) || s_temporary_all)
-               ? NULL
+               ? EMBED_NULL
                : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     s_movable_taken += 1u;
-    return (s_movable_taken == s_movable_refused) ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return (s_movable_taken == s_movable_refused) ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -72,7 +72,7 @@ static void git_run(const char *one, const char *two, const char *three, const c
 {
     const char *const words[4] = {one, two, three, four};
     unsigned int count = 0u;
-    while ((count < 4u) && (words[count] != NULL))
+    while ((count < 4u) && (words[count] != EMBED_NULL))
     {
         count += 1u;
     }
@@ -89,9 +89,9 @@ static void repo_made(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = ".git", .joined = git);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git),
                              "the case's folder holds its own repository");
-    git_run("config", "user.name", "check", NULL);
-    git_run("config", "user.email", "check@example.invalid", NULL);
-    git_run("config", "commit.gpgsign", "false", NULL);
+    git_run("config", "user.name", "check", EMBED_NULL);
+    git_run("config", "user.email", "check@example.invalid", EMBED_NULL);
+    git_run("config", "commit.gpgsign", "false", EMBED_NULL);
     cli_unity_file(s_repo, "a.txt", "one\ntwo\nthree\n");
     cli_unity_file(s_repo, "b.txt", "b\n");
     cli_unity_file(s_repo, "gone.txt", "x\n");
@@ -99,7 +99,7 @@ static void repo_made(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = "sub", .joined = sub);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = sub));
     cli_unity_file(sub, "c.txt", "c\n");
-    git_run("add", "-A", NULL, NULL);
+    git_run("add", "-A", EMBED_NULL, EMBED_NULL);
     git_run("commit", "-q", "-m", "first");
     cli_unity_file(s_repo, "a.txt", "one\nTWO\nthree\nfour\n");
     char gone[PATH_MAX_LEN];
@@ -163,11 +163,11 @@ static unsigned int taken_now(void)
     return EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .root = s_repo);
 }
 
-// the row at `at`, in a static row: NULL where there is none
+// the row at `at`, in a static row: EMBED_NULL where there is none
 static const CliChangedRow *row_at(unsigned int at)
 {
     static CliChangedRow s_row;
-    return EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = at, .row = &s_row) ? &s_row : NULL;
+    return EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = at, .row = &s_row) ? &s_row : EMBED_NULL;
 }
 
 // the file row whose name is `name`: its place, the rows' count where none is
@@ -177,7 +177,7 @@ static unsigned int file_row(const char *name)
     for (unsigned int at = 0u; at < rows; at += 1u)
     {
         const CliChangedRow *const row = row_at(at);
-        if ((row != NULL) && (row->type == CLI_CHANGES_ROW_FILE) &&
+        if ((row != EMBED_NULL) && (row->type == CLI_CHANGES_ROW_FILE) &&
             cellul.eq(&(CatenaFinitaCfg){.src = row->name, .other = name, .cap = PATH_MAX_LEN}))
         {
             return at;
@@ -225,7 +225,7 @@ void tearDown(void)
     s_temporary_all = 0;
     s_movable_refused = 0u;
     // the list and its parts let go
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = EMBED_NULL);
 }
 
 // ---- the list ----
@@ -242,7 +242,7 @@ void test_the_list_has_each_changed_file_and_none_with_no_tree(void)
     TEST_ASSERT_TRUE(a->opens);
     TEST_ASSERT_FALSE(a->open);
     TEST_ASSERT_NULL(row_at(3u));
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, files_now());
     TEST_ASSERT_EQUAL_UINT(0u, rows_now());
 }
@@ -350,7 +350,7 @@ void test_a_commit_in_part_takes_the_lines_taken_and_leaves_the_rest_changed(voi
     TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a));
     // the line that puts in `four` left out: the last line row under the change
     unsigned int last = a + 1u;
-    while ((row_at(last + 1u) != NULL) && (row_at(last + 1u)->type == CLI_CHANGES_ROW_LINE))
+    while ((row_at(last + 1u) != EMBED_NULL) && (row_at(last + 1u)->type == CLI_CHANGES_ROW_LINE))
     {
         last += 1u;
     }
@@ -383,7 +383,7 @@ void test_a_stale_list_wakes_the_window_and_the_step_reads_it_again(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
     TEST_ASSERT_EQUAL_UINT(4u, files_now());
     TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
-    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = NULL);
+    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = EMBED_NULL);
     EMBED_CALL(cli_changes.stale, CliGitChangesCfg, .root = s_repo);
     TEST_ASSERT_EQUAL_UINT(2u, s_woken_count);
 }
@@ -400,7 +400,7 @@ void test_changes_asked_for_come_with_the_choices_of_the_reader(void)
     TEST_ASSERT_EQUAL_UINT(4u, files_now());
     TEST_ASSERT_EQUAL_UINT(3u, taken_now());
     // with no tree the list empties at once
-    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = EMBED_NULL);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
     TEST_ASSERT_EQUAL_UINT(0u, files_now());
 }
@@ -474,7 +474,7 @@ static unsigned int rows_under(const char *name)
 {
     const unsigned int file = file_row(name);
     unsigned int under = 0u;
-    while ((row_at(file + under + 1u) != NULL) && (row_at(file + under + 1u)->type != CLI_CHANGES_ROW_FILE))
+    while ((row_at(file + under + 1u) != EMBED_NULL) && (row_at(file + under + 1u)->type != CLI_CHANGES_ROW_FILE))
     {
         under += 1u;
     }
@@ -524,13 +524,13 @@ void test_a_file_open_in_a_view_shows_the_views_text(void)
     EditorShape shape;
     static const char s_text[] = "one\nTWO\nthree\nfour\nfive\n";
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
-                                .size = sizeof(s_text) - 1u, .shape = &shape));
+                                .size = EMBED_SIZEOF(s_text) - 1u, .shape = &shape));
     // the window opens a view by its path in the tree
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "a.txt"));
     const unsigned int a = file_row("a.txt");
     const int opened = EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a);
     const unsigned int under = rows_under("a.txt");
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = EMBED_NULL);
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     TEST_ASSERT_TRUE(opened);
@@ -581,13 +581,13 @@ void test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing(void)
                                 .bytes = "a\0b\0", .size = 4ULL));
     // a file whose last commit is past the room of a head
     static char s_large[CHANGES_TEXT_MAX + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_large, .val = 'l', .bytes = sizeof(s_large) - 1u});
-    for (unsigned int at = 63u; at < sizeof(s_large) - 1u; at += 64u)
+    memor.set(&(MemoriaCfg){.dst = s_large, .val = 'l', .bytes = EMBED_SIZEOF(s_large) - 1u});
+    for (unsigned int at = 63u; at < EMBED_SIZEOF(s_large) - 1u; at += 64u)
     {
         s_large[at] = '\n';
     }
     cli_unity_file(s_repo, "large.txt", s_large);
-    git_run("add", "large.txt", NULL, NULL);
+    git_run("add", "large.txt", EMBED_NULL, EMBED_NULL);
     git_run("commit", "-q", "-m", "large");
     s_large[0] = 'L';
     cli_unity_file(s_repo, "large.txt", s_large);
@@ -601,18 +601,18 @@ void test_parts_past_their_max_open_no_more(void)
     char name[16];
     for (unsigned int at = 0u; at <= CHANGES_PARTS_MAX; at += 1u)
     {
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "p");
         mmgr_line_decimal(&line, at, 2u);
         mmgr_line_put(&line, ".txt");
         (void)mmgr_line_finish(&line);
         cli_unity_file(s_repo, name, "one\n");
     }
-    git_run("add", "-A", NULL, NULL);
+    git_run("add", "-A", EMBED_NULL, EMBED_NULL);
     git_run("commit", "-q", "-m", "parts");
     for (unsigned int at = 0u; at <= CHANGES_PARTS_MAX; at += 1u)
     {
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "p");
         mmgr_line_decimal(&line, at, 2u);
         mmgr_line_put(&line, ".txt");
@@ -623,7 +623,7 @@ void test_parts_past_their_max_open_no_more(void)
     unsigned int opened = 0u;
     for (unsigned int at = 0u; at <= CHANGES_PARTS_MAX; at += 1u)
     {
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "p");
         mmgr_line_decimal(&line, at, 2u);
         mmgr_line_put(&line, ".txt");
@@ -680,13 +680,14 @@ static int git_succeeds(const char *const *words, unsigned int count)
     {
         line[at + 1u] = words[at];
     }
-    line[count + 1u] = NULL;
+    line[count + 1u] = EMBED_NULL;
     RunResult *const run_result = run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int succeeded = EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = s_repo, .settings = NULL,
-                                     .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
-                          (run_result->code == 0);
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int succeeded =
+        EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = s_repo, .settings = EMBED_NULL, .count = 0u,
+                   .run_result = run_result, .err_msg = &err_msg) &&
+        (run_result->code == 0);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return succeeded;
 }
@@ -718,7 +719,7 @@ void test_a_head_with_no_cell_opens_nothing_and_all_taken_with_no_list_does_noth
     temporary_refused(1u);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("a.txt")));
     s_temporary_refused = 0u;
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = EMBED_NULL);
     EMBED_CALL(cli_changes.take_all, CliGitChangesCfg, .root = s_repo, .on = 1);
     TEST_ASSERT_EQUAL_UINT(0u, taken_now());
 }
@@ -755,7 +756,7 @@ void test_an_act_goes_on_while_the_window_does_and_no_second_one_begins(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
     TEST_ASSERT_TRUE(step_placed());
     TEST_ASSERT_EQUAL_UINT(0u, files_now());
-    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = NULL);
+    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = EMBED_NULL);
 }
 
 void test_a_roll_back_names_each_file_that_it_rolled(void)

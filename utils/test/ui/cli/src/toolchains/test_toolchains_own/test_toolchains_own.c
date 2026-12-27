@@ -29,13 +29,15 @@
 
 // whether the stand-ins answer
 static int s_stand;
-// orior's own program as the case gives it, NULL where the search finds none, and whether the call finds its full path
+// orior's own program as the case gives it, EMBED_NULL where the search finds none, and whether the call finds its full
+// path
 static const char *s_program;
 static int s_full_found;
 // whether the reader has no HOME, and whether a write of a file fails
 static int s_homeless;
 static int s_write_refused;
-// the registry's Path, NULL where it has none, whether a set of it fails, the Path set, and the notices of a change
+// the registry's Path, EMBED_NULL where it has none, whether a set of it fails, the Path set, and the notices of a
+// change
 static const char *s_registry;
 static int s_set_refused;
 static char s_registry_set[1u << 12u];
@@ -50,7 +52,7 @@ static int program_own_given(const PathCapacityCtx *args)
     {
         return platform_program_own(args);
     }
-    if (s_program == NULL)
+    if (s_program == EMBED_NULL)
     {
         return 0;
     }
@@ -106,7 +108,7 @@ static int registry_given(const OutCapacityCtx *args)
     {
         return command_line_registry_user_value(args);
     }
-    if (s_registry == NULL)
+    if (s_registry == EMBED_NULL)
     {
         return 0;
     }
@@ -127,7 +129,8 @@ static int registry_set_given(const ErrMsgNameCtx *args)
         mmgr_line_put(args->err_msg, "the registry refused");
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_registry_set, .src = args->value, .cap = sizeof(s_registry_set)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_registry_set, .src = args->value, .cap = EMBED_SIZEOF(s_registry_set)});
     return 1;
 }
 
@@ -152,7 +155,7 @@ static void find_given(const ToolchainsJsonCfg *args)
         toolchains_find(args);
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = sizeof(*args->found)});
+    memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = EMBED_SIZEOF(*args->found)});
     args->found->has_program = s_found_has;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found->folder, .src = "/found/bin", .cap = PATH_MAX_LEN});
 }
@@ -165,22 +168,22 @@ static const char *s_manifest;
 // the manifest: the case's text read as the tree reads toolchains.json, its "tools" given back
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
-    if (!s_stand || (s_manifest == NULL))
+    if (!s_stand || (s_manifest == EMBED_NULL))
     {
         return toolchains_manifest(args);
     }
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned long long size = CLI_UNITY_LENGTH(s_manifest);
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
+        (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
                                 .nodes_max = tokens_max + 1u, .text_max = size + 1ULL, .owner = g_toolchains_owner));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
@@ -204,7 +207,7 @@ static void *temporary_given(embed_word size, const CellOwner *owner)
     if (s_temporary_refused)
     {
         s_temporary_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return g_platform_guard->temporary_buf_alloc(size, owner);
 }
@@ -246,17 +249,17 @@ void setUp(void)
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
     s_stand = 0;
-    s_program = NULL;
+    s_program = EMBED_NULL;
     s_full_found = 0;
     s_homeless = 0;
     s_write_refused = 0;
-    s_registry = NULL;
+    s_registry = EMBED_NULL;
     s_set_refused = 0;
     s_registry_set[0] = '\0';
     s_announced = 0u;
     s_found_has = 0;
     s_temporary_refused = 0;
-    s_manifest = NULL;
+    s_manifest = EMBED_NULL;
     if (!s_home_set)
     {
         s_home_set = 1;
@@ -274,7 +277,7 @@ static unsigned int profile_lines(const char *home, const char *line)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = ".profile", .joined = path);
-    unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, sizeof(s_out));
+    unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out));
     size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
     const unsigned long long length = CLI_UNITY_LENGTH(line);
     unsigned int found = 0u;
@@ -300,7 +303,7 @@ void test_a_line_put_in_the_readers_profile_stands_there_once_and_is_taken_out_a
     char home[PATH_MAX_LEN];
     char before[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     profile_home_set("toolchains_profile", home, before);
     static const char s_line[] = "export ORIOR_PROFILE_CHECK=1";
     TEST_ASSERT_TRUE(EMBED_CALL(toolchains_err_msg_folder.profile_line_add, ToolchainsErrMsgFolderCfg,
@@ -323,12 +326,12 @@ void test_posix_a_folder_put_on_the_readers_path_is_in_the_profile_and_taken_off
     char home[PATH_MAX_LEN];
     char before[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     profile_home_set("toolchains_path", home, before);
     char folder[PATH_MAX_LEN];
     cli_unity_folder("toolchains_path_folder", folder);
     char line[PATH_MAX_LEN * 2u];
-    VerbaLinea made = {line, sizeof(line), 0ULL};
+    VerbaLinea made = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&made, "export PATH=\"$PATH:");
     mmgr_line_put(&made, folder);
     mmgr_line_ch(&made, '"');
@@ -351,16 +354,16 @@ static char s_own_why[1024];
 static VerbaLinea own_why(void)
 {
     s_own_why[0] = '\0';
-    return (VerbaLinea){s_own_why, sizeof(s_own_why), 0ULL};
+    return (VerbaLinea){s_own_why, EMBED_SIZEOF(s_own_why), 0ULL};
 }
 
 // the first folder of the PATH, into `folder`, sized for PATH_MAX_LEN
 static void path_first(char *folder)
 {
-    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const char (*folders)[PATH_MAX_LEN] = EMBED_NULL;
     TEST_ASSERT_NOT_EQUAL_UINT(0u, toolchains_find_path(&folders));
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = folders[0], .cap = PATH_MAX_LEN});
-    EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = NULL);
+    EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = EMBED_NULL);
 }
 
 void test_orior_s_own_folder_is_its_program_s_and_on_the_path_where_the_path_names_it(void)
@@ -382,7 +385,7 @@ void test_orior_s_own_folder_is_its_program_s_and_on_the_path_where_the_path_nam
     char first[PATH_MAX_LEN];
     path_first(first);
     char program[PATH_MAX_LEN];
-    VerbaLinea named = {program, sizeof(program), 0ULL};
+    VerbaLinea named = {program, EMBED_SIZEOF(program), 0ULL};
     mmgr_line_put(&named, first);
     mmgr_line_put(&named, "/orior");
     (void)mmgr_line_finish(&named);
@@ -405,7 +408,7 @@ static const char *profile_text(const char *home, const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = name, .joined = path);
-    unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, sizeof(s_out) - 1u);
+    unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out) - 1u);
     size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
     s_out[size] = '\0';
     return s_out;
@@ -451,8 +454,8 @@ void test_a_profile_line_goes_after_a_last_line_with_no_end_and_in_each_profile_
     // a profile that the call cannot write, or a cell the pool refuses, fails the call
     s_write_refused = 1;
     TEST_ASSERT_FALSE(profile_line("export B=1", 0));
-    TEST_ASSERT_NOT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_own_why, .cap = sizeof(s_own_why), .other = ".profile", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = s_own_why, .cap = EMBED_SIZEOF(s_own_why), .other = ".profile", .other_cap = POOL_BYTES}));
     s_write_refused = 0;
     s_temporary_refused = 1;
     TEST_ASSERT_FALSE(profile_line("export B=1", 0));
@@ -467,7 +470,7 @@ static const char *listed(const char *text)
     char *const out = s_listed[s_turn];
     s_turn = (s_turn + 1u) % 4u;
     unsigned int at = 0u;
-    for (; (text[at] != '\0') && (at + 1u < sizeof(s_listed[0])); at += 1u)
+    for (; (text[at] != '\0') && (at + 1u < EMBED_SIZEOF(s_listed[0])); at += 1u)
     {
         out[at] = (text[at] == ';') ? system_facts()->list_separator : text[at];
     }
@@ -519,7 +522,7 @@ void test_a_folder_comes_off_the_registrys_path_and_a_longer_entry_stays(void)
     TEST_ASSERT_TRUE(registry_folder("/f/one", 1));
     TEST_ASSERT_EQUAL_UINT(0u, s_announced);
     // the folder comes off, the empty entry goes, and the entry past a path's room stays as it is
-    VerbaLinea path = {s_long_registry, sizeof(s_long_registry), 0ULL};
+    VerbaLinea path = {s_long_registry, EMBED_SIZEOF(s_long_registry), 0ULL};
     mmgr_line_put(&path, listed("/a;;/"));
     for (unsigned int at = 0u; at < PATH_MAX_LEN + 8u; at += 1u)
     {
@@ -533,7 +536,7 @@ void test_a_folder_comes_off_the_registrys_path_and_a_longer_entry_stays(void)
     TEST_ASSERT_EQUAL_STRING_LEN(listed("/a;/l"), s_registry_set, 5u);
     TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH(s_long_registry) - 8u, CLI_UNITY_LENGTH(s_registry_set));
     TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_registry_set, .cap = sizeof(s_registry_set), .other = "/f/one", .other_cap = POOL_BYTES}));
+        .src = s_registry_set, .cap = EMBED_SIZEOF(s_registry_set), .other = "/f/one", .other_cap = POOL_BYTES}));
     // a Path the registry refuses to set, or a cell the pool refuses, fails the call
     s_registry = listed("/a;/f/one");
     s_set_refused = 1;
@@ -580,5 +583,5 @@ void test_orior_or_a_toolchain_goes_on_the_path_where_its_folder_is_found(void)
     s_found_has = 0;
     TEST_ASSERT_FALSE(put_on_path("nameless-tool", folder));
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_own_why, .cap = sizeof(s_own_why), .other = "nameless-tool", .other_cap = POOL_BYTES}));
+        .src = s_own_why, .cap = EMBED_SIZEOF(s_own_why), .other = "nameless-tool", .other_cap = POOL_BYTES}));
 }

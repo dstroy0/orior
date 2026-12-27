@@ -27,7 +27,7 @@
 // Each hands its call to the tree's own part unless the case says otherwise. Thus the cases of a live kernel run as
 // they would with none of them
 
-// the specs that the case gives, NULL for Jupyter's own, and the count of writes that run past their cell first
+// the specs that the case gives, EMBED_NULL for Jupyter's own, and the count of writes that run past their cell first
 static const char *s_specs;
 static unsigned int s_specs_past;
 static unsigned int s_specs_writes;
@@ -43,7 +43,7 @@ static void specs_write_given(const JupyterOutCfg *args)
         }
         return;
     }
-    if (s_specs == NULL)
+    if (s_specs == EMBED_NULL)
     {
         jupyter_out.specs_write(args);
         return;
@@ -65,7 +65,7 @@ static JupyterKernel *start_given(const JupyterSpecCfg *args)
     if (s_start_refused)
     {
         mmgr_line_put(args->err_msg, "no start");
-        return NULL;
+        return EMBED_NULL;
     }
     return jupyter_spec.start(args);
 }
@@ -133,12 +133,12 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
-    return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return s_movable_refused ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 static const JupyterOutNs s_test_out = {.specs_write = specs_write_given};
@@ -167,14 +167,14 @@ static const DocumentKeyNs s_test_document = {.text_each = text_each_given};
 #undef document_key
 #undef g_platform_guard
 
-// The kernels read again from `specs`, NULL for Jupyter's own. The cell of the rows read before goes back
+// The kernels read again from `specs`, EMBED_NULL for Jupyter's own. The cell of the rows read before goes back
 static void kernels_given(const char *specs)
 {
-    if (s_kernel_cell != NULL)
+    if (s_kernel_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_kernel_cell, g_notebook_open_owner);
     }
-    s_kernel_cell = NULL;
+    s_kernel_cell = EMBED_NULL;
     s_kernels = 0u;
     s_kernels_read = 0;
     s_specs = specs;
@@ -207,7 +207,7 @@ static char s_path[PATH_MAX_LEN];
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_why[0] = '\0';
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
@@ -230,11 +230,11 @@ static int jobs_waited(void)
     const unsigned long long until = clock_milliseconds() + KERNEL_PATIENCE;
     for (;;)
     {
-        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
         int out = 0;
         for (unsigned int at = 0u; at < KERNEL_JOBS; at += 1u)
         {
-            out = out || (s_kernel_jobs[at].model != NULL);
+            out = out || (s_kernel_jobs[at].model != EMBED_NULL);
         }
         if (!out || (clock_milliseconds() >= until))
         {
@@ -248,15 +248,15 @@ void tearDown(void)
 {
     // a kernel that the case put in stays out of the close, which would stop it
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a");
-    if ((model != NULL) && (model->kernel == FAKE_KERNEL))
+    if ((model != EMBED_NULL) && (model->kernel == FAKE_KERNEL))
     {
-        model->kernel = NULL;
+        model->kernel = EMBED_NULL;
     }
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
     TEST_ASSERT_TRUE(jobs_waited());
-    if (s_specs != NULL)
+    if (s_specs != EMBED_NULL)
     {
-        kernels_given(NULL);
+        kernels_given(EMBED_NULL);
     }
 }
 
@@ -265,7 +265,7 @@ static CliNotebookModel *opened(const char *text)
 {
     char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_kernel", folder);
-    VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
+    VerbaLinea path = {s_path, EMBED_SIZEOF(s_path), 0ULL};
     mmgr_line_put(&path, folder);
     mmgr_line_put(&path, "/run.ipynb");
     (void)mmgr_line_finish(&path);
@@ -297,7 +297,7 @@ static int runs_waited(const CliNotebookModel *model)
     const unsigned long long until = clock_milliseconds() + KERNEL_PATIENCE;
     for (;;)
     {
-        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = EMBED_NULL);
         int running = 0;
         for (unsigned int at = 0u; at < model->cells; at += 1u)
         {
@@ -318,11 +318,11 @@ static int runs_waited(const CliNotebookModel *model)
 // the text of the first line of the output `output` of the notebook under kernel:a, read through its frame
 static int output_shows(const CliNotebookModel *model, unsigned int cell, const char *expected)
 {
-    CliNotebookFrame *frame = NULL;
+    CliNotebookFrame *frame = EMBED_NULL;
     (void)EMBED_CALL(cli_notebook_cells_frame.alloc, CliNotebookCellsFrameCfg, .key = "kernel:a", .count = 64u,
                      .frame_out = &frame);
     int found = 0;
-    for (unsigned int at = 0u; (frame != NULL) && (at < frame->count); at += 1u)
+    for (unsigned int at = 0u; (frame != EMBED_NULL) && (at < frame->count); at += 1u)
     {
         const CliNotebookFrameRow *const row = &frame->row[at];
         found =
@@ -465,7 +465,7 @@ static unsigned int kernels_counted(void)
 
 static int picked(const char *key, const char *name, unsigned int at)
 {
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done = EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg, .key = key, .name = name,
                                 .at = at, .err_msg = &s_err_msg);
     (void)mmgr_line_finish(&s_err_msg);
@@ -474,7 +474,7 @@ static int picked(const char *key, const char *name, unsigned int at)
 
 static int ran(const char *key, unsigned int cell)
 {
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done = EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = key, .cell = cell,
                                 .err_msg = &s_err_msg);
     (void)mmgr_line_finish(&s_err_msg);
@@ -508,7 +508,7 @@ void test_specs_past_their_cell_are_written_again_into_one_twice_as_large(void)
     TEST_ASSERT_EQUAL_UINT(0u, kernels_counted());
     // the row cuts a name past its field to the field
     static char s_long[NAME_MAX_LEN * 2u];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "[{\"name\":\"");
     for (unsigned int at = 0u; at < NAME_MAX_LEN + 8u; at += 1u)
     {
@@ -546,13 +546,13 @@ void test_a_kernel_is_picked_by_its_name_or_its_place_or_says_why_not(void)
     TEST_ASSERT_FALSE(picked("kernel:a", "k2", 0u));
     TEST_ASSERT_EQUAL_STRING("K Two lacks ipykernel, which this line installs: pip install ipykernel", s_why);
     s_spec_refused = 1;
-    TEST_ASSERT_FALSE(picked("kernel:a", NULL, 0u));
+    TEST_ASSERT_FALSE(picked("kernel:a", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("no kernel's spec reads as k1", s_why);
     // the cell of the spec that the pool refuses
     s_spec_refused = 0;
     s_taken = 0u;
     s_refused = 1u;
-    TEST_ASSERT_FALSE(picked("kernel:a", NULL, 0u));
+    TEST_ASSERT_FALSE(picked("kernel:a", EMBED_NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("no kernel's spec reads as k1", s_why);
 }
 
@@ -568,7 +568,7 @@ void test_each_call_on_a_key_with_no_notebook_does_nothing(void)
                                  .err_msg = &s_err_msg));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_run.restart_run_all, CliNotebookKernelRunCfg, .key = "kernel:none",
                                  .err_msg = &s_err_msg));
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.interrupt, CliNotebookKernelStopCfg, .key = "kernel:none",
                                  .err_msg = &s_err_msg));
     (void)mmgr_line_finish(&s_err_msg);
@@ -627,7 +627,7 @@ void test_a_cell_whose_text_or_send_fails_does_not_run(void)
 
 void test_a_restart_or_an_end_with_no_notebook_or_no_kernel(void)
 {
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = "kernel:none",
                                  .err_msg = &s_err_msg));
     (void)mmgr_line_finish(&s_err_msg);
@@ -642,7 +642,7 @@ void test_a_restart_or_an_end_with_no_notebook_or_no_kernel(void)
     model->gone_cell = g_platform_guard->movable_buf_alloc(64u, g_notebook_open_owner);
     model->gone_count = 1u;
     TEST_ASSERT_NOT_NULL(model->gone_cell);
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = "kernel:a",
                                  .err_msg = &s_err_msg));
     // the code ends a kernel that did not stop when asked, and says so

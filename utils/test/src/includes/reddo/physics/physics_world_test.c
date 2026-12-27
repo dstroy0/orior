@@ -74,7 +74,7 @@ static void motion_checked(void)
             s_values[0][value][at] = number_between(-CHECK_PIXELS(8), CHECK_PIXELS(8));
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values[1], .src = s_values[0], .bytes = sizeof(s_values[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values[1], .src = s_values[0], .bytes = EMBED_SIZEOF(s_values[0]));
     PhysicsBodies vector = bodies_of(0u);
     PhysicsBodies scalar = bodies_of(1u);
     for (unsigned int tick = 0u; tick < 60u; tick += 1u)
@@ -82,9 +82,9 @@ static void motion_checked(void)
         EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &vector);
         EMBED_CALL(physics_motion.moved_scalar, PhysicsCfg, .bodies = &scalar);
     }
-    cli_check(
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_values[0], .other = s_values[1], .bytes = sizeof(s_values[0])) == 0,
-        "the vector motion gives the places of the scalar motion");
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_values[0], .other = s_values[1],
+                         .bytes = EMBED_SIZEOF(s_values[0])) == 0,
+              "the vector motion gives the places of the scalar motion");
     embed_i32 one[CHECK_TABLES] = {
         0, 0, CHECK_PIXELS(3), CHECK_PIXELS(4), 0, 0, CHECK_PIXELS(1), PHYSICS_ONE, PHYSICS_ONE / 4, 0, 0};
     PhysicsBodies rubbed = {.x = &one[0],
@@ -143,7 +143,7 @@ static int parts_same(unsigned int (*swept)(const PhysicsCfg *args), unsigned in
                                 .pairs_count_out = &written, .place = &place);
             same = (written <= s_rooms[each]) && ((whole + written) <= found) &&
                    ((written == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = part, .other = &s_pairs[whole],
-                                                   .bytes = written * sizeof(PhysicsPair)) == 0));
+                                                   .bytes = written * EMBED_SIZEOF(PhysicsPair)) == 0));
             whole += written;
         }
         same = same && (whole == found);
@@ -171,7 +171,7 @@ static void sweep_checked(void)
             expected += boxes_overlap(&s_first[at], &s_first[next]) ? 1u : 0u;
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_boxes, .src = s_first, .bytes = sizeof(s_boxes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_boxes, .src = s_first, .bytes = EMBED_SIZEOF(s_boxes));
     unsigned int found = 0u;
     const unsigned int answer =
         EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = s_boxes, .scratch = s_scratch, .count = CHECK_BOXES,
@@ -187,7 +187,7 @@ static void sweep_checked(void)
               "the sweep finds the pairs that a test of every pair finds");
     cli_check(parts_same(physics_sweep.pairs, CHECK_BOXES, found),
               "a sweep in parts gives each pair one time, in the same order");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_boxes, .src = s_first, .bytes = sizeof(s_boxes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_boxes, .src = s_first, .bytes = EMBED_SIZEOF(s_boxes));
     cli_check((EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = s_boxes, .scratch = s_scratch, .count = CHECK_BOXES,
                           .pairs_out = s_pairs, .room = 1u, .pairs_count_out = &found) == PHYSICS_FULL) &&
                   (found == expected),
@@ -237,8 +237,9 @@ static void crossed_checked(void)
     cli_check((answer == PHYSICS_SWEPT) && (found == 0u), "an empty list has no pair");
     grid_boxes_made(s_boxes, CHECK_LISTED);
     grid_boxes_made(s_fixed, CHECK_LISTED);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_first, .src = s_boxes, .bytes = CHECK_LISTED * sizeof(s_boxes[0]));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fixed_first, .src = s_fixed, .bytes = CHECK_LISTED * sizeof(s_fixed[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_first, .src = s_boxes, .bytes = CHECK_LISTED * EMBED_SIZEOF(s_boxes[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fixed_first, .src = s_fixed,
+               .bytes = CHECK_LISTED * EMBED_SIZEOF(s_fixed[0]));
     unsigned int expected = 0u;
     for (unsigned int at = 0u; at < CHECK_LISTED; at += 1u)
     {

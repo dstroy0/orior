@@ -110,19 +110,19 @@ static int hessian_reserve(embed_word count, embed_word words)
     {
         platform_device_given(resident->voxels, platform_place_g_program_owner);
         platform_device_given(resident->faces, platform_place_g_program_owner);
-        resident->voxels = NULL;
-        resident->faces = NULL;
-        ok = (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+        resident->voxels = EMBED_NULL;
+        resident->faces = EMBED_NULL;
+        ok = (platform_device_room_taken(count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&resident->voxels)) &&
-             (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+             (platform_device_room_taken(count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&resident->faces));
         resident->point_capacity = (ok != 0) ? count : 0u;
     }
     if ((ok != 0) && (words > resident->difference_capacity))
     {
         platform_device_given(resident->differences, platform_place_g_program_owner);
-        resident->differences = NULL;
-        ok = (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+        resident->differences = EMBED_NULL;
+        ok = (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&resident->differences));
         resident->difference_capacity = (ok != 0) ? words : 0u;
     }
@@ -132,8 +132,8 @@ static int hessian_reserve(embed_word count, embed_word words)
 extern "C" unsigned long long hessian_bytes(unsigned long long count, unsigned int limbs)
 {
     const unsigned long long wide = (unsigned long long)limbs + 1ULL;
-    return (2ULL * platform_cell_bytes(count * sizeof(unsigned int))) +
-           platform_cell_bytes(count * HESSIAN_ENTRIES * wide * sizeof(unsigned int));
+    return (2ULL * platform_cell_bytes(count * EMBED_SIZEOF(unsigned int))) +
+           platform_cell_bytes(count * HESSIAN_ENTRIES * wide * EMBED_SIZEOF(unsigned int));
 }
 
 extern "C" int hessian_points_taken(unsigned long long count, unsigned int limbs)
@@ -148,13 +148,14 @@ extern "C" void hessian_release(void)
     platform_device_given(resident->differences, platform_place_g_program_owner);
     platform_device_given(resident->faces, platform_place_g_program_owner);
     platform_device_given(resident->voxels, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
 }
 
 extern "C" long hessian_find(const HessianRequest *request)
 {
-    if ((request == NULL) || (request->device_residual == NULL) || (request->depth == 0u) || (request->height == 0u) ||
-        (request->width == 0u) || (request->limbs == 0u) || (request->limbs == HESSIAN_ALL_ONES))
+    if ((request == EMBED_NULL) || (request->device_residual == EMBED_NULL) || (request->depth == 0u) ||
+        (request->height == 0u) || (request->width == 0u) || (request->limbs == 0u) ||
+        (request->limbs == HESSIAN_ALL_ONES))
     {
         return HESSIAN_ERROR;
     }
@@ -163,10 +164,11 @@ extern "C" long hessian_find(const HessianRequest *request)
     const unsigned long long voxels = sized ? ((unsigned long long)request->depth * plane) : 0ULL;
     const unsigned long long wide = (unsigned long long)request->limbs + 1ULL;
     const unsigned long long count = request->count;
-    const int placed =
-        (count == 0ULL) || ((request->voxels != NULL) && (request->faces != NULL) && (request->differences != NULL));
+    const int placed = (count == 0ULL) || ((request->voxels != EMBED_NULL) && (request->faces != EMBED_NULL) &&
+                                           (request->differences != EMBED_NULL));
     if ((sized == 0) || (count > voxels) || (placed == 0) ||
-        ((count != 0ULL) && (wide > ((0xFFFFFFFFFFFFFFFFULL / sizeof(unsigned int)) / (HESSIAN_ENTRIES * count)))))
+        ((count != 0ULL) &&
+         (wide > ((0xFFFFFFFFFFFFFFFFULL / EMBED_SIZEOF(unsigned int)) / (HESSIAN_ENTRIES * count)))))
     {
         return HESSIAN_ERROR;
     }
@@ -183,9 +185,9 @@ extern "C" long hessian_find(const HessianRequest *request)
     }
     const embed_word words = (embed_word)(count * HESSIAN_ENTRIES * wide);
     HessianResident *const resident = &s_hessian_resident;
-    int ok =
-        hessian_reserve((embed_word)count, words) &&
-        (platform_device_crossed_into(resident->voxels, request->voxels, (embed_word)count * sizeof(unsigned int)));
+    int ok = hessian_reserve((embed_word)count, words) &&
+             (platform_device_crossed_into(resident->voxels, request->voxels,
+                                           (embed_word)count * EMBED_SIZEOF(unsigned int)));
     const unsigned long long threads = count * HESSIAN_ENTRIES;
     // the count is below 2^31. Its threads are below 6 * 2^31 and its blocks below 2^26. Both fit unsigned int
     const unsigned int blocks = (unsigned int)((threads + HESSIAN_THREADS - 1ULL) / HESSIAN_THREADS);
@@ -196,8 +198,10 @@ extern "C" long hessian_find(const HessianRequest *request)
                                request->height, request->width, request->limbs, (unsigned int)count, resident->voxels,
                                resident->faces, resident->differences);
         ok = (platform_device_waited()) &&
-             (platform_device_crossed_out(request->faces, resident->faces, (embed_word)count * sizeof(unsigned int))) &&
-             (platform_device_crossed_out(request->differences, resident->differences, words * sizeof(unsigned int)));
+             (platform_device_crossed_out(request->faces, resident->faces,
+                                          (embed_word)count * EMBED_SIZEOF(unsigned int))) &&
+             (platform_device_crossed_out(request->differences, resident->differences,
+                                          words * EMBED_SIZEOF(unsigned int)));
     }
     // a count that is at max the frame's voxels is below 2^31. It narrows to long exactly
     return (ok != 0) ? (long)count : HESSIAN_ERROR;

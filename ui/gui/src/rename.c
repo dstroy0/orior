@@ -27,7 +27,7 @@ EMBED_INLINE int rename_scaled(const RenameCtx *args)
 
 void gui_rename_init(const GuiRenameCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_boxes[args->box], .val = 0, .bytes = sizeof(s_boxes[args->box])});
+    memor.set(&(MemoriaCfg){.dst = &s_boxes[args->box], .val = 0, .bytes = EMBED_SIZEOF(s_boxes[args->box])});
 }
 
 const GuiRename *gui_rename_state(const GuiRenameCfg *args)
@@ -41,10 +41,10 @@ int gui_rename_open(const GuiRenameCfg *args)
     Position cursor = {0ULL, 0ULL};
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    if (!view_cursor(&(ViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = NULL}) ||
+    if (!view_cursor(&(ViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = EMBED_NULL}) ||
         !EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = args->key, .line_value = cursor.line,
                     .col_value = cursor.col, .from = &from, .to = &to, .word_text = rename->text,
-                    .capacity = sizeof(rename->text)))
+                    .capacity = EMBED_SIZEOF(rename->text)))
     {
         return 0;
     }
@@ -52,7 +52,7 @@ int gui_rename_open(const GuiRenameCfg *args)
     rename->selected = 1;
     rename->from = (Position){cursor.line, from};
     rename->to = (Position){cursor.line, to};
-    rename->length = cellul.len(&(CatenaFinitaCfg){.src = rename->text, .cap = sizeof(rename->text)});
+    rename->length = cellul.len(&(CatenaFinitaCfg){.src = rename->text, .cap = EMBED_SIZEOF(rename->text)});
     rename->rect = (Rect){0, 0, 0, 0};
     return 1;
 }
@@ -64,26 +64,30 @@ void gui_rename_open_empty(const GuiRenameCfg *args)
     rename->open = 1;
     // the label and the example go in where each fits the box's room, and the box has none where it does not
     const unsigned long long labelled =
-        (args->label != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->label, .cap = sizeof(rename->label)}) : 0ULL;
-    if ((labelled != 0ULL) && (labelled < sizeof(rename->label)))
+        (args->label != EMBED_NULL)
+            ? cellul.len(&(CatenaFinitaCfg){.src = args->label, .cap = EMBED_SIZEOF(rename->label)})
+            : 0ULL;
+    if ((labelled != 0ULL) && (labelled < EMBED_SIZEOF(rename->label)))
     {
         memor.cpy(&(MemoriaCfg){.dst = rename->label, .src = args->label, .bytes = (embed_word)labelled});
         rename->label[labelled] = '\0';
     }
     const unsigned long long hinted =
-        (args->hint != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->hint, .cap = sizeof(rename->hint)}) : 0ULL;
-    if ((hinted != 0ULL) && (hinted < sizeof(rename->hint)))
+        (args->hint != EMBED_NULL)
+            ? cellul.len(&(CatenaFinitaCfg){.src = args->hint, .cap = EMBED_SIZEOF(rename->hint)})
+            : 0ULL;
+    if ((hinted != 0ULL) && (hinted < EMBED_SIZEOF(rename->hint)))
     {
         memor.cpy(&(MemoriaCfg){.dst = rename->hint, .src = args->hint, .bytes = (embed_word)hinted});
         rename->hint[hinted] = '\0';
     }
-    if (args->text != NULL)
+    if (args->text != EMBED_NULL)
     {
         // the text goes in whole as the selection, which the first text typed replaces. The box opens empty where the
         // text does not fit it
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = sizeof(rename->text)});
-        if (length < sizeof(rename->text))
+            cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = EMBED_SIZEOF(rename->text)});
+        if (length < EMBED_SIZEOF(rename->text))
         {
             memor.cpy(&(MemoriaCfg){.dst = rename->text, .src = args->text, .bytes = (embed_word)length});
             rename->text[length] = '\0';
@@ -160,7 +164,7 @@ int gui_rename_text(const GuiRenameCfg *args)
         rename->selected = 0;
     }
     // a name's bytes are fewer than the box holds. The call leaves off what goes past the end
-    const unsigned long long room = sizeof(rename->text) - 1ULL - rename->length;
+    const unsigned long long room = EMBED_SIZEOF(rename->text) - 1ULL - rename->length;
     const unsigned long long bytes = (args->length < room) ? args->length : room;
     memor.cpy(&(MemoriaCfg){.dst = rename->text + rename->length, .src = args->text, .bytes = (embed_word)bytes});
     rename->length += bytes;
@@ -186,7 +190,7 @@ void gui_rename_draw(const GuiRenameCfg *args)
     // A label takes a row of the anchor's height over the text, in the menus' face. The box is as wide as the wider of
     // the label and the field
     const unsigned long long label_length =
-        cellul.len(&(CatenaFinitaCfg){.src = rename->label, .cap = sizeof(rename->label)});
+        cellul.len(&(CatenaFinitaCfg){.src = rename->label, .cap = EMBED_SIZEOF(rename->label)});
     const int label_row = (label_length != 0ULL) ? args->anchor.height : 0;
     const float label_width = (label_length != 0ULL)
                                   ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
@@ -194,8 +198,9 @@ void gui_rename_draw(const GuiRenameCfg *args)
                                   : 0.0f;
     // the example shows in the field while it is empty, and the box is as wide as the example too
     const unsigned long long hint_length =
-        (rename->length == 0ULL) ? cellul.len(&(CatenaFinitaCfg){.src = rename->hint, .cap = sizeof(rename->hint)})
-                                 : 0ULL;
+        (rename->length == 0ULL)
+            ? cellul.len(&(CatenaFinitaCfg){.src = rename->hint, .cap = EMBED_SIZEOF(rename->hint)})
+            : 0ULL;
     const float hint_width = (hint_length != 0ULL)
                                  ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
                                               .size = size, .text = rename->hint, .length = hint_length)

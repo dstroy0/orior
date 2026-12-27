@@ -21,7 +21,7 @@ static unsigned long long bus_enum_walk_read(const QueryWalk *walk, const char *
     int going = 1;
     while (going && (read < given))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long address =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 16);
         if (end == at)

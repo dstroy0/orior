@@ -25,7 +25,8 @@ typedef struct TipCfg TipCfg;
 #define TIP_OFF 4
 
 // The tip, static state of tip.c:
-//   - the label of the button that the pointer is on, NULL off each button, and its keys, NULL or empty for none.
+//   - the label of the button that the pointer is on, EMBED_NULL off each button, and its keys, EMBED_NULL or empty for
+//   none.
 //   - the rectangle of the button, and whether the box is beside the button in place of under it. Beside is at its
 //     right, as the box of a side_menu tool is.
 //   - when the rest on it ends, and whether the tip shows.
@@ -46,7 +47,7 @@ void tip_init(const TipCfg *args);
 // the tip, to read
 const Tip *tip_state(const TipCfg *args);
 // the pointer at `time_ms` on the button `anchor`, with the label `label` and `keys`. Its box goes `beside` the button
-// or under it. The pointer is on no button where `label` is NULL.
+// or under it. The pointer is on no button where `label` is EMBED_NULL.
 // Another button starts the rest again, and the same button keeps it. The result is 1 where a tip that showed went
 int tip_point(const TipPointCfg *args);
 // the clock at `time_ms`: 1 where the rest ended and the tip came to show. With `at_once`, the rest ends now

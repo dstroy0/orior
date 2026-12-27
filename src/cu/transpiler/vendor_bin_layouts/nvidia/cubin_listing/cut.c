@@ -117,23 +117,24 @@ static int cubin_code_section(const char *listing, embed_word begin, embed_word 
     at += (at < end) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &listing[at], .cap = end - at, .other = " \t")
                      : 0u;
     // `.section` and a space: `.sectioninfo` and `.sectionflags` open no section
-    if (((end - at) <= (sizeof(s_section) - 1u)) ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = listing + at, .other = s_section, .bytes = sizeof(s_section) - 1u) !=
-         0) ||
-        !cubin_blank(listing[at + (sizeof(s_section) - 1u)]))
+    if (((end - at) <= (EMBED_SIZEOF(s_section) - 1u)) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = listing + at, .other = s_section,
+                    .bytes = EMBED_SIZEOF(s_section) - 1u) != 0) ||
+        !cubin_blank(listing[at + (EMBED_SIZEOF(s_section) - 1u)]))
     {
         return 0;
     }
-    at += sizeof(s_section) - 1u;
+    at += EMBED_SIZEOF(s_section) - 1u;
     at += (at < end) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &listing[at], .cap = end - at, .other = " \t")
                      : 0u;
-    if (((end - at) < (sizeof(s_code) - 1u)) ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = listing + at, .other = s_code, .bytes = sizeof(s_code) - 1u) != 0))
+    if (((end - at) < (EMBED_SIZEOF(s_code) - 1u)) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = listing + at, .other = s_code, .bytes = EMBED_SIZEOF(s_code) - 1u) !=
+         0))
     {
         *length = 0u;
         return 1;
     }
-    at += sizeof(s_code) - 1u;
+    at += EMBED_SIZEOF(s_code) - 1u;
     // the name up to its comma or its blank, inside the end
     const embed_word last = (at < end) ? at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &listing[at],
                                                          .cap = end - at, .other = ", \t")
@@ -143,13 +144,13 @@ static int cubin_code_section(const char *listing, embed_word begin, embed_word 
     return 1;
 }
 
-// the place past the `*)` that ends a note begun before `from`, searched up to `end`, or NULL where none ends it
+// the place past the `*)` that ends a note begun before `from`, searched up to `end`, or EMBED_NULL where none ends it
 static const char *cubin_note_end(const char *listing, embed_word from, embed_word end)
 {
     const char *const close = (from < end) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = listing + from,
                                                         .cap = end - from, .other = "*)", .other_len = 2u)
-                                           : NULL;
-    return (close != NULL) ? (close + 2) : NULL;
+                                           : EMBED_NULL;
+    return (close != EMBED_NULL) ? (close + 2) : EMBED_NULL;
 }
 
 // the section's retained lines written into the cut as kernel `kernel`'s listing, each label they name put as its
@@ -174,15 +175,16 @@ static int cubin_section_written(const char *listing, CubinSection *section, uns
         {
             const char *const open =
                 (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = listing + at, .bytes = end - at, .val = '`');
-            embed_word mark = (open != NULL) ? (embed_word)(open - listing) : end;
+            embed_word mark = (open != EMBED_NULL) ? (embed_word)(open - listing) : end;
             // a note that the cubin carries for an instruction, `(*"BRANCH_TARGETS ..."*)`, belongs to the container,
             // and is no part of the instruction. It is where a raw read prints one space. The call puts the note and
             // the spaces before it as that space
             const char *const note =
                 (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = listing + at, .bytes = mark - at, .val = '(');
-            const int noted = (note != NULL) && (((embed_word)(note - listing) + 1u) < end) && (note[1] == '*');
-            const char *const note_end = noted ? cubin_note_end(listing, (embed_word)(note - listing) + 2u, end) : NULL;
-            if (note_end != NULL)
+            const int noted = (note != EMBED_NULL) && (((embed_word)(note - listing) + 1u) < end) && (note[1] == '*');
+            const char *const note_end =
+                noted ? cubin_note_end(listing, (embed_word)(note - listing) + 2u, end) : EMBED_NULL;
+            if (note_end != EMBED_NULL)
             {
                 const embed_word prefix_length =
                     (embed_word)(note - listing) - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = listing + at,
@@ -201,11 +203,11 @@ static int cubin_section_written(const char *listing, CubinSection *section, uns
             const char *const close = ((at + 2u) < end) && (listing[at + 1u] == '(')
                                           ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = listing + at + 2u,
                                                                      .bytes = end - (at + 2u), .val = ')')
-                                          : NULL;
+                                          : EMBED_NULL;
             embed_word found = section->label_count;
             const embed_word name = at + 2u;
-            const embed_word length = (close != NULL) ? ((embed_word)(close - listing) - name) : 0u;
-            for (embed_word label = 0u; (close != NULL) && (label < section->label_count); label += 1u)
+            const embed_word length = (close != EMBED_NULL) ? ((embed_word)(close - listing) - name) : 0u;
+            for (embed_word label = 0u; (close != EMBED_NULL) && (label < section->label_count); label += 1u)
             {
                 if ((section->labels[label].length == length) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = listing + section->labels[label].begin,
@@ -221,7 +223,7 @@ static int cubin_section_written(const char *listing, CubinSection *section, uns
                 continue;
             }
             char offset[32];
-            VerbaLinea formed_line_1 = mmgr_line_over(offset, sizeof(offset));
+            VerbaLinea formed_line_1 = mmgr_line_over(offset, EMBED_SIZEOF(offset));
             mmgr_line_put(&formed_line_1, "0x");
             mmgr_line_hex(&formed_line_1, section->labels[found].offset, 1u);
             (void)mmgr_line_finish(&formed_line_1);
@@ -246,7 +248,7 @@ static embed_word cubin_lines_counted(const char *listing, embed_word length)
     {
         const char *const newline =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(end - at), .val = '\n');
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             break;
         }
@@ -259,16 +261,16 @@ static embed_word cubin_lines_counted(const char *listing, embed_word length)
 int cubin_listing_cut(const char *listing, embed_word length, const char *const *names, unsigned int count,
                       CubinListingCut *cut)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cut, .bytes = sizeof(*cut), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cut, .bytes = EMBED_SIZEOF(*cut), .val = 0);
     // the text grows with each line of the cut, and its reader reads it after the cut returns
     platform_text_begun(&cut->text, CUBIN_CUT_MAX(length), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    cut->start = (embed_word *)platform_cell_cleared((embed_word)count + 1u, sizeof(embed_word),
+    cut->start = (embed_word *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(embed_word),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    cut->size = (embed_word *)platform_cell_cleared((embed_word)count + 1u, sizeof(embed_word),
+    cut->size = (embed_word *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(embed_word),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    cut->found = (int *)platform_cell_cleared((embed_word)count + 1u, sizeof(int), platform_place_g_program_owner,
+    cut->found = (int *)platform_cell_cleared((embed_word)count + 1u, EMBED_SIZEOF(int), platform_place_g_program_owner,
                                               PLATFORM_TIER_TEMPORARY);
-    if ((cut->start == NULL) || (cut->size == NULL) || (cut->found == NULL))
+    if ((cut->start == EMBED_NULL) || (cut->size == EMBED_NULL) || (cut->found == EMBED_NULL))
     {
         return 0;
     }
@@ -276,19 +278,19 @@ int cubin_listing_cut(const char *listing, embed_word length, const char *const 
     // end with this call: cells of the temporary tier
     const embed_word lines = cubin_lines_counted(listing, length);
     CubinSection section;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
-    section.lines = (CubinLine *)platform_cell_taken(lines * sizeof(CubinLine), platform_place_g_program_owner,
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = EMBED_SIZEOF(section), .val = 0);
+    section.lines = (CubinLine *)platform_cell_taken(lines * EMBED_SIZEOF(CubinLine), platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY);
-    section.labels = (CubinLabel *)platform_cell_taken(lines * sizeof(CubinLabel), platform_place_g_program_owner,
+    section.labels = (CubinLabel *)platform_cell_taken(lines * EMBED_SIZEOF(CubinLabel), platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
     unsigned int kernel = count;
-    int written_ok = (section.lines != NULL) && (section.labels != NULL);
+    int written_ok = (section.lines != EMBED_NULL) && (section.labels != EMBED_NULL);
     embed_word at = 0u;
     while (written_ok && (at < length))
     {
         const char *const newline =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = listing + at, .bytes = length - at, .val = '\n');
-        embed_word end = (newline != NULL) ? (embed_word)(newline - listing) : length;
+        embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - listing) : length;
         const embed_word next = end + 1u;
         end = ((end > at) && (listing[end - 1u] == '\r')) ? (end - 1u) : end;
         embed_word name = 0u;
@@ -355,5 +357,5 @@ void cubin_listing_cut_freed(CubinListingCut *cut)
     platform_cell_released(cut->start, platform_place_g_program_owner);
     platform_cell_released(cut->size, platform_place_g_program_owner);
     platform_cell_released(cut->found, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cut, .bytes = sizeof(*cut), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cut, .bytes = EMBED_SIZEOF(*cut), .val = 0);
 }

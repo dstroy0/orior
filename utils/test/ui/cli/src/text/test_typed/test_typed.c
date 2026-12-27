@@ -21,11 +21,11 @@ void tearDown(void)
 
 void test_the_bytes_put_stop_at_a_control_past_a_words_width(void)
 {
-    Typed typed = {NULL, 0ULL};
+    Typed typed = {EMBED_NULL, 0ULL};
     EMBED_CALL(text_typed.put, TypedCfg, .typed = &typed, .text = "abcdefghij\tkl", .size = 13ULL, .max = 64ULL,
                .owner = g_text_owner);
     char copied[64];
-    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &typed, .dst = copied, .capacity = sizeof(copied));
+    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &typed, .dst = copied, .capacity = EMBED_SIZEOF(copied));
     TEST_ASSERT_EQUAL_UINT64(10ULL, typed.length);
     TEST_ASSERT_EQUAL_STRING("abcdefghij", copied);
     EMBED_CALL(text_typed.release, TypedCfg, .typed = &typed, .owner = g_text_owner);
@@ -33,7 +33,7 @@ void test_the_bytes_put_stop_at_a_control_past_a_words_width(void)
 
 void test_a_control_first_puts_nothing(void)
 {
-    Typed typed = {NULL, 0ULL};
+    Typed typed = {EMBED_NULL, 0ULL};
     EMBED_CALL(text_typed.put, TypedCfg, .typed = &typed, .text = "\nabc", .size = 4ULL, .max = 64ULL,
                .owner = g_text_owner);
     TEST_ASSERT_NULL(typed.cell);
@@ -42,7 +42,7 @@ void test_a_control_first_puts_nothing(void)
 
 void test_a_byte_past_ascii_is_put_whole(void)
 {
-    Typed typed = {NULL, 0ULL};
+    Typed typed = {EMBED_NULL, 0ULL};
     EMBED_CALL(text_typed.put, TypedCfg, .typed = &typed, .text = "abcdefghij\xc3\xa9", .size = 12ULL, .max = 64ULL,
                .owner = g_text_owner);
     TEST_ASSERT_EQUAL_UINT64(12ULL, typed.length);
@@ -51,13 +51,13 @@ void test_a_byte_past_ascii_is_put_whole(void)
 
 void test_an_erase_takes_the_last_character_whole_and_none_from_nothing(void)
 {
-    Typed typed = {NULL, 0ULL};
+    Typed typed = {EMBED_NULL, 0ULL};
     EMBED_CALL(text_typed.put, TypedCfg, .typed = &typed, .text = "ab\xc3\xa9", .size = 4ULL, .max = 64ULL,
                .owner = g_text_owner);
     EMBED_CALL(text_typed.erase, TypedCfg, .typed = &typed);
     char copied[8];
     TEST_ASSERT_EQUAL_UINT64(
-        2ULL, EMBED_CALL(text_typed.copy, TypedCfg, .typed = &typed, .dst = copied, .capacity = sizeof(copied)));
+        2ULL, EMBED_CALL(text_typed.copy, TypedCfg, .typed = &typed, .dst = copied, .capacity = EMBED_SIZEOF(copied)));
     TEST_ASSERT_EQUAL_STRING("ab", copied);
     EMBED_CALL(text_typed.erase, TypedCfg, .typed = &typed);
     EMBED_CALL(text_typed.erase, TypedCfg, .typed = &typed);

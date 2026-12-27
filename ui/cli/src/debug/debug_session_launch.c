@@ -34,8 +34,8 @@ int debug_session_start_field(const DebugStartCtx *args)
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = object, .name = name),
-                                        .length_pointer = NULL);
-    if (text == NULL)
+                                        .length_pointer = EMBED_NULL);
+    if (text == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "debug-start.missing-field",
                                                .out = args->err_msg,
@@ -83,10 +83,10 @@ int debug_session_start_reach(const DebugStartCtx *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = config, .name = "name"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         unsigned long long sub = 0ULL;
-        VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
-        if (named != NULL)
+        VerbaLinea name = {args->plan->name, EMBED_SIZEOF(args->plan->name), 0ULL};
+        if (named != EMBED_NULL)
         {
             mmgr_line_put(&name, named);
         }
@@ -120,8 +120,9 @@ int debug_session_start_reach(const DebugStartCtx *args)
                                           .object = connect, .name = "host"),
                        .fallback = "127.0.0.1");
         // a host cut short would reach another machine
-        const embed_word host_length = cellul.len(&(CatenaFinitaCfg){.src = host, .cap = sizeof(args->plan->host)});
-        if (host_length >= sizeof(args->plan->host))
+        const embed_word host_length =
+            cellul.len(&(CatenaFinitaCfg){.src = host, .cap = EMBED_SIZEOF(args->plan->host)});
+        if (host_length >= EMBED_SIZEOF(args->plan->host))
         {
             command_line_message_put(&(MessageCfg){.id = "debug-start.field-too-long",
                                                    .out = args->err_msg,
@@ -136,7 +137,7 @@ int debug_session_start_reach(const DebugStartCtx *args)
     }
     unsigned long long port = 0ULL;
     if (!EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start, .name = "host",
-                    .out = args->plan->host, .capacity = sizeof(args->plan->host), .err_msg = args->err_msg))
+                    .out = args->plan->host, .capacity = EMBED_SIZEOF(args->plan->host), .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -161,7 +162,7 @@ int debug_session_start_reach(const DebugStartCtx *args)
                               .text = args->plan->host,
                               .length = cellul.len(&(CatenaFinitaCfg){.src = args->plan->host, .cap = POOL_BYTES})));
     char number[32];
-    VerbaLinea port_line = {number, sizeof(number), 0ULL};
+    VerbaLinea port_line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&port_line, port, 1u);
     mmgr_line_finish(&port_line);
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect, .name = "port",
@@ -173,8 +174,8 @@ int debug_session_start_reach(const DebugStartCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->start, .name = "remote"),
-                   .length_pointer = NULL);
-    if ((remote != NULL) && (remote[0] != '\0'))
+                   .length_pointer = EMBED_NULL);
+    if ((remote != EMBED_NULL) && (remote[0] != '\0'))
     {
         const unsigned int mappings =
             EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_ARRAY);
@@ -194,7 +195,7 @@ int debug_session_start_reach(const DebugStartCtx *args)
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
                    .name = "pathMappings", .value = mappings);
     }
-    VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
+    VerbaLinea name = {args->plan->name, EMBED_SIZEOF(args->plan->name), 0ULL};
     mmgr_line_put(&name, args->plan->host);
     mmgr_line_ch(&name, ':');
     mmgr_line_put(&name, number);
@@ -212,7 +213,7 @@ void debug_session_launch_info(const DebugLaunchCtx *args)
                                                .object = args->options, .name = "exceptions");
     const unsigned int filters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                             .object = capabilities, .name = "exceptionBreakpointFilters");
-    memor.set(&(MemoriaCfg){.dst = args->info, .val = 0, .bytes = sizeof(*args->info)});
+    memor.set(&(MemoriaCfg){.dst = args->info, .val = 0, .bytes = EMBED_SIZEOF(*args->info)});
     args->info->id = args->position_read->info.id;
     memor.cpy(&(MemoriaCfg){.dst = args->info->name,
                             .src = args->plan->name,
@@ -237,15 +238,16 @@ void debug_session_launch_info(const DebugLaunchCtx *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = reply,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                           .object = one, .name = "filter"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         // a filter is the adapter's own id for it, and one cut short names none. The read skips it, as one with none
-        if ((filter == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN))
+        if ((filter == EMBED_NULL) ||
+            (cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN))
         {
             continue;
         }
         CliDebugFilter *const session_at = &args->info->filters[args->info->filter_count];
         (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = session_at->filter, .src = filter, .cap = sizeof(session_at->filter)});
+            &(CatenaFinitaCfg){.dst = session_at->filter, .src = filter, .cap = EMBED_SIZEOF(session_at->filter)});
         // the label is for display alone, and one past its room shows cut to it
         (void)cellul.copy(&(CatenaFinitaCfg){
             .dst = session_at->label,
@@ -253,7 +255,7 @@ void debug_session_launch_info(const DebugLaunchCtx *args)
                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                                  .object = one, .name = "label"),
                               .fallback = filter),
-            .cap = sizeof(session_at->label)});
+            .cap = EMBED_SIZEOF(session_at->label)});
         session_at->on = 0;
         for (unsigned int on = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                               .array = exceptions, .index = on) != JSON_NONE;
@@ -263,10 +265,10 @@ void debug_session_launch_info(const DebugLaunchCtx *args)
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                               .array = exceptions, .index = on),
-                           .length_pointer = NULL);
+                           .length_pointer = EMBED_NULL);
             session_at->on =
-                session_at->on ||
-                ((named != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter, .cap = POOL_BYTES})));
+                session_at->on || ((named != EMBED_NULL) &&
+                                   (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter, .cap = POOL_BYTES})));
         }
         args->info->filter_count += 1u;
     }
@@ -364,14 +366,16 @@ const char *debug_session_arguments_trim(const DebugArgumentsCtx *args)
     unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     unsigned long long start = 0ULL;
     // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = POOL_BYTES, .byte = (uint8_t)args->text[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = POOL_BYTES, .byte = (embed_u8)args->text[start]}) !=
+            EMBED_NULL))
     {
         start += 1ULL;
     }
     // Explicit cast reads the character as the byte that the search takes
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = POOL_BYTES, .byte = (uint8_t)args->text[end - 1ULL]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){
+                .src = s_spaces, .cap = POOL_BYTES, .byte = (embed_u8)args->text[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -404,8 +408,8 @@ int debug_session_find_contains(const DebugFindCtx *args)
         const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                               .json_read = json, .array = array, .index = at),
-                                           .length_pointer = NULL);
-        if ((one != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->text, .cap = POOL_BYTES})))
+                                           .length_pointer = EMBED_NULL);
+        if ((one != EMBED_NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->text, .cap = POOL_BYTES})))
         {
             return 1;
         }
@@ -480,9 +484,8 @@ void debug_session_find_tail(const DebugFindCtx *args)
             while (blank && (at < end))
             {
                 // Explicit cast reads the character as the byte that the search takes
-                blank =
-                    (cellul.chr(&(CatenaFinitaCfg){.src = " \t\f\v\r", .cap = POOL_BYTES, .byte = (uint8_t)text[at]}) !=
-                     NULL);
+                blank = (cellul.chr(&(CatenaFinitaCfg){
+                             .src = " \t\f\v\r", .cap = POOL_BYTES, .byte = (embed_u8)text[at]}) != EMBED_NULL);
                 at += 1ULL;
             }
         }
@@ -521,7 +524,7 @@ void debug_session_find_name_parts(const DebugFindCtx *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
-    const int has = (dot != NULL) && (dot != name);
+    const int has = (dot != EMBED_NULL) && (dot != name);
     VerbaLinea extension = {out, NAME_MAX_LEN, 0ULL};
     EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .out = &extension, .text = has ? (dot + 1) : "");
     mmgr_line_finish(&extension);

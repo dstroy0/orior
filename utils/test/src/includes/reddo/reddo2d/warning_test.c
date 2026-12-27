@@ -69,11 +69,11 @@ static const char s_text[] =
 static int skeleton_read(void)
 {
     Reddo2dSkeletonCounts counts;
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u);
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -89,10 +89,10 @@ static unsigned int place_of(const char *name)
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name));
 }
 
-// the problem of the kind `kind` at the row `row` and the place `place`, NULL for none
+// the problem of the kind `kind` at the row `row` and the place `place`, EMBED_NULL for none
 static const Reddo2dProblem *problem_of(unsigned int kind, unsigned int row, unsigned int place)
 {
-    const Reddo2dProblem *found = NULL;
+    const Reddo2dProblem *found = EMBED_NULL;
     for (unsigned int at = 0u; at < s_problem_count; at += 1u)
     {
         const Reddo2dProblem *const one = &s_problems[at];
@@ -137,50 +137,53 @@ static int attachment_warned(const char *name)
 static void problems_listed(unsigned int limit, const char *name)
 {
     unsigned long long images[REDDO2D_WARNING_ATTACHMENT_WORDS] = {0ULL};
-    const unsigned int place = (name != NULL) ? attachment_place(name) : 0u;
-    images[place / 64u] = (name != NULL) ? (1ULL << (place % 64u)) : 0ULL;
+    const unsigned int place = (name != EMBED_NULL) ? attachment_place(name) : 0u;
+    images[place / 64u] = (name != EMBED_NULL) ? (1ULL << (place % 64u)) : 0ULL;
     s_problem_count = EMBED_CALL(
         reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = &s_skeleton, .warnings_read = &s_warnings,
-        .limit = limit, .images_read = images, .audio_limited = (name != NULL) ? 1u : 0u,
-        .psds_missing = (name != NULL) ? 4ULL : 0ULL, .problems_out = s_problems, .room = REDDO2D_PROBLEMS);
+        .limit = limit, .images_read = images, .audio_limited = (name != EMBED_NULL) ? 1u : 0u,
+        .psds_missing = (name != EMBED_NULL) ? 4ULL : 0ULL, .problems_out = s_problems, .room = REDDO2D_PROBLEMS);
 }
 
 // the list: the skin that takes the fix of a constraint, the bone of a weight, and the problems with no fix
 static void problems_checked(void)
 {
     const unsigned int red = place_of("red");
-    problems_listed(0u, NULL);
+    problems_listed(0u, EMBED_NULL);
     const Reddo2dProblem *const grab = constraint_problem(REDDO2D_PROBLEM_BONES_SKIN, "grab");
-    cli_check((grab != NULL) && (grab->fixes == 1u) && (grab->skin == red),
+    cli_check((grab != EMBED_NULL) && (grab->fixes == 1u) && (grab->skin == red),
               "a constraint that one skin can take has a fix, which names that skin");
     const Reddo2dProblem *const bend = constraint_problem(REDDO2D_PROBLEM_IK_INHERIT, "bend");
     const Reddo2dProblem *const chain = constraint_problem(REDDO2D_PROBLEM_CHAIN_SCALE, "chain");
-    cli_check((bend != NULL) && (bend->fixes == 1u) && (chain != NULL) && (chain->fixes == 1u),
+    cli_check((bend != EMBED_NULL) && (bend->fixes == 1u) && (chain != EMBED_NULL) && (chain->fixes == 1u),
               "the inherit of an ik and Chain Scale have a fix");
     const Reddo2dProblem *const idle = constraint_problem(REDDO2D_PROBLEM_PHYSICS_IDLE, "idle");
     const Reddo2dProblem *const sway = constraint_problem(REDDO2D_PROBLEM_PHYSICS_LENGTH, "sway");
-    cli_check((idle != NULL) && (idle->fixes == 0u) && (sway != NULL) && (sway->fixes == 0u),
+    cli_check((idle != EMBED_NULL) && (idle->fixes == 0u) && (sway != EMBED_NULL) && (sway->fixes == 0u),
               "a problem of a physics constraint has no fix");
     const Reddo2dProblem *const cape =
         problem_of(REDDO2D_PROBLEM_WEIGHT_SKIN, REDDO2D_TREE_ATTACHMENT, attachment_place("cape"));
-    cli_check((cape != NULL) && (cape->fixes == 1u) && (cape->bone == place_of("hero.leg")) && (cape->skin == red),
+    cli_check((cape != EMBED_NULL) && (cape->fixes == 1u) && (cape->bone == place_of("hero.leg")) &&
+                  (cape->skin == red),
               "the fix of an attachment of a skin adds the bone of its weights to that skin");
     const Reddo2dProblem *const sock =
         problem_of(REDDO2D_PROBLEM_WEIGHT_BONE, REDDO2D_TREE_ATTACHMENT, attachment_place("sock"));
-    cli_check((sock != NULL) && (sock->fixes == 0u), "an attachment in no skin has no fix for a skin bone");
+    cli_check((sock != EMBED_NULL) && (sock->fixes == 0u), "an attachment in no skin has no fix for a skin bone");
     const unsigned int before = s_problem_count;
     problems_listed(1u, "cape");
-    cli_check((s_problem_count == (before + 3u)) &&
-                  (problem_of(REDDO2D_PROBLEM_IMAGE, REDDO2D_TREE_ATTACHMENT, attachment_place("cape")) != NULL) &&
-                  (problem_of(REDDO2D_PROBLEM_AUDIO_LIMITED, REDDO2D_TREE_GROUP, REDDO2D_TREE_AUDIO) != NULL),
-              "an image that is not there and a folder with more files are problems, and one bone is in the limit");
+    cli_check(
+        (s_problem_count == (before + 3u)) &&
+            (problem_of(REDDO2D_PROBLEM_IMAGE, REDDO2D_TREE_ATTACHMENT, attachment_place("cape")) != EMBED_NULL) &&
+            (problem_of(REDDO2D_PROBLEM_AUDIO_LIMITED, REDDO2D_TREE_GROUP, REDDO2D_TREE_AUDIO) != EMBED_NULL),
+        "an image that is not there and a folder with more files are problems, and one bone is in the limit");
     const Reddo2dProblem *const file = problem_of(REDDO2D_PROBLEM_PSD, REDDO2D_TREE_GROUP, REDDO2D_TREE_IMAGES);
-    cli_check((file != NULL) && (file->psd == 2u) && (file->fixes == 0u), "a PSD file that is not there is a problem");
+    cli_check((file != EMBED_NULL) && (file->psd == 2u) && (file->fixes == 0u),
+              "a PSD file that is not there is a problem");
     s_skeleton.numbers[s_skeleton.attachments[attachment_place("band")].first_number] = 2.0f;
-    problems_listed(1u, NULL);
+    problems_listed(1u, EMBED_NULL);
     const Reddo2dProblem *const band =
         problem_of(REDDO2D_PROBLEM_INFLUENCES, REDDO2D_TREE_ATTACHMENT, attachment_place("band"));
-    cli_check((band != NULL) && (band->fixes == 1u) && (band->influences == 2u),
+    cli_check((band != EMBED_NULL) && (band->fixes == 1u) && (band->influences == 2u),
               "a vertex with more bones than the limit is a problem with a fix");
     const unsigned int every = s_problem_count;
     cli_check(EMBED_CALL(reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = &s_skeleton,

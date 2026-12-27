@@ -390,7 +390,7 @@ typedef struct
 static unsigned int turing_step(TuringProgram *program, EngineRecordOperation operation, unsigned int left,
                                 unsigned int right, unsigned int member)
 {
-    if (program->steps != NULL)
+    if (program->steps != EMBED_NULL)
     {
         if (program->count >= program->room)
         {
@@ -429,7 +429,7 @@ static unsigned int turing_power(TuringProgram *program, unsigned int bits)
 // a field at a given place in another member's records
 static unsigned int turing_member_field(TuringProgram *program, unsigned int bits, unsigned int offset)
 {
-    if (program->field_bits != NULL)
+    if (program->field_bits != EMBED_NULL)
     {
         if (program->field_count >= program->field_room)
         {
@@ -505,7 +505,7 @@ static unsigned int turing_wrap(TuringProgram *program, unsigned int value, unsi
 // an output of the stage, the step that gives it
 static void turing_output_added(TuringStage *stage, unsigned int step)
 {
-    if (stage->outputs != NULL)
+    if (stage->outputs != EMBED_NULL)
     {
         if (stage->output_count >= stage->output_room)
         {
@@ -531,7 +531,7 @@ static void turing_outputs_set(TuringStage *stage, const unsigned int *listed, u
 static unsigned int turing_const_field(TuringStage *stage, const TuringConstant &constant)
 {
     const unsigned int field = turing_field(&stage->program, constant.bits);
-    if (stage->put_field != NULL)
+    if (stage->put_field != EMBED_NULL)
     {
         if (stage->put_count >= stage->put_room)
         {
@@ -549,7 +549,7 @@ static unsigned int turing_const_field(TuringStage *stage, const TuringConstant 
 static unsigned int turing_param_field(TuringStage *stage, unsigned int bits)
 {
     const unsigned int field = turing_field(&stage->program, bits);
-    if (stage->params != NULL)
+    if (stage->params != EMBED_NULL)
     {
         if (stage->param_count >= stage->param_room)
         {
@@ -562,8 +562,8 @@ static unsigned int turing_param_field(TuringStage *stage, unsigned int bits)
     return field;
 }
 
-// a cell of `count` elements of `size` bytes, cleared, on the temporary tier where `ephemeral` is 1. NULL where the
-// pool cannot meet it
+// a cell of `count` elements of `size` bytes, cleared, on the temporary tier where `ephemeral` is 1. EMBED_NULL where
+// the pool cannot meet it
 static void *turing_cleared(unsigned long long count, unsigned long long size, int ephemeral)
 {
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, ephemeral);
@@ -572,7 +572,7 @@ static void *turing_cleared(unsigned long long count, unsigned long long size, i
 // a cell given back, where there is one
 static void turing_released(void *cell)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         platform_cell_released(cell, platform_place_g_program_owner);
     }
@@ -581,15 +581,15 @@ static void turing_released(void *cell)
 // `count` words, cleared, in a cell of the temporary tier. A pool that cannot meet them stops the process
 static TuringWords turing_words_taken(unsigned long long count)
 {
-    TuringWords words = {NULL, count};
+    TuringWords words = {EMBED_NULL, count};
     if (count != 0ULL)
     {
-        words.at = (unsigned int *)turing_cleared(count, sizeof(unsigned int), 1);
-        if (words.at == NULL)
+        words.at = (unsigned int *)turing_cleared(count, EMBED_SIZEOF(unsigned int), 1);
+        if (words.at == EMBED_NULL)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
                 mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
                 mmgr_line_put(&error_line, " words\n");
@@ -604,22 +604,22 @@ static TuringWords turing_words_taken(unsigned long long count)
 static void turing_words_released(TuringWords *words)
 {
     turing_released(words->at);
-    words->at = NULL;
+    words->at = EMBED_NULL;
     words->count = 0ULL;
 }
 
 // `count` lane numbers, cleared, in a cell of the temporary tier. A pool that cannot meet them stops the process
 static TuringLanes turing_lanes_taken(unsigned long long count)
 {
-    TuringLanes lanes = {NULL, count};
+    TuringLanes lanes = {EMBED_NULL, count};
     if (count != 0ULL)
     {
-        lanes.at = (unsigned long long *)turing_cleared(count, sizeof(unsigned long long), 1);
-        if (lanes.at == NULL)
+        lanes.at = (unsigned long long *)turing_cleared(count, EMBED_SIZEOF(unsigned long long), 1);
+        if (lanes.at == EMBED_NULL)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
                 mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
                 mmgr_line_put(&error_line, " lane numbers\n");
@@ -634,22 +634,22 @@ static TuringLanes turing_lanes_taken(unsigned long long count)
 static void turing_lanes_released(TuringLanes *lanes)
 {
     turing_released(lanes->at);
-    lanes->at = NULL;
+    lanes->at = EMBED_NULL;
     lanes->count = 0ULL;
 }
 
 // `count` signed values, each `value`, in a cell of the temporary tier. A pool that cannot meet them stops the process
 static TuringSigned turing_signed_taken(unsigned long long count, long long value)
 {
-    TuringSigned values = {NULL, count};
+    TuringSigned values = {EMBED_NULL, count};
     if (count != 0ULL)
     {
-        values.at = (long long *)turing_cleared(count, sizeof(long long), 1);
-        if (values.at == NULL)
+        values.at = (long long *)turing_cleared(count, EMBED_SIZEOF(long long), 1);
+        if (values.at == EMBED_NULL)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
                 mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
                 mmgr_line_put(&error_line, " signed values\n");
@@ -668,7 +668,7 @@ static TuringSigned turing_signed_taken(unsigned long long count, long long valu
 static void turing_signed_released(TuringSigned *values)
 {
     turing_released(values->at);
-    values->at = NULL;
+    values->at = EMBED_NULL;
     values->count = 0ULL;
 }
 
@@ -677,13 +677,13 @@ static void turing_signed_released(TuringSigned *values)
 static void turing_shared_taken(TuringStage *stage, unsigned long long count)
 {
     turing_released(stage->shared);
-    stage->shared = (unsigned int *)turing_cleared(count, sizeof(unsigned int), 1);
+    stage->shared = (unsigned int *)turing_cleared(count, EMBED_SIZEOF(unsigned int), 1);
     stage->shared_count = count;
-    if (stage->shared == NULL)
+    if (stage->shared == EMBED_NULL)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the shared record of the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " stage\n");
@@ -697,7 +697,7 @@ static void turing_shared_taken(TuringStage *stage, unsigned long long count)
 static void turing_check(SimResults *job, int passed, const char *front, const char *name, const char *back)
 {
     char text[TURING_CHECK_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, front);
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, back);
@@ -715,15 +715,15 @@ static void turing_program_released(TuringStage *stage)
     turing_released(stage->params);
     turing_released(stage->put_field);
     turing_released((void *)stage->put_constant);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
-    stage->outputs = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
+    stage->outputs = EMBED_NULL;
     stage->output_count = 0u;
     stage->output_room = 0u;
-    stage->params = NULL;
+    stage->params = EMBED_NULL;
     stage->param_count = 0u;
     stage->param_room = 0u;
-    stage->put_field = NULL;
-    stage->put_constant = NULL;
+    stage->put_field = EMBED_NULL;
+    stage->put_constant = EMBED_NULL;
     stage->put_count = 0u;
     stage->put_room = 0u;
     // the anchor is a field of the program. Each build sets it again
@@ -744,17 +744,18 @@ template <typename Build> static int turing_built(TuringStage *stage, Build buil
     stage->output_room = stage->output_count;
     stage->param_room = stage->param_count;
     stage->put_room = stage->put_count;
-    program->steps = (EngineRecordStep *)turing_cleared(program->room, sizeof(EngineRecordStep), 0);
-    program->field_bits = (unsigned int *)turing_cleared(program->field_room, sizeof(unsigned int), 0);
-    program->field_offset = (unsigned int *)turing_cleared(program->field_room, sizeof(unsigned int), 0);
-    stage->outputs = (unsigned int *)turing_cleared(stage->output_room, sizeof(unsigned int), 0);
-    stage->params = (unsigned int *)turing_cleared(stage->param_room, sizeof(unsigned int), 0);
-    stage->put_field = (unsigned int *)turing_cleared(stage->put_room, sizeof(unsigned int), 0);
+    program->steps = (EngineRecordStep *)turing_cleared(program->room, EMBED_SIZEOF(EngineRecordStep), 0);
+    program->field_bits = (unsigned int *)turing_cleared(program->field_room, EMBED_SIZEOF(unsigned int), 0);
+    program->field_offset = (unsigned int *)turing_cleared(program->field_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->outputs = (unsigned int *)turing_cleared(stage->output_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->params = (unsigned int *)turing_cleared(stage->param_room, EMBED_SIZEOF(unsigned int), 0);
+    stage->put_field = (unsigned int *)turing_cleared(stage->put_room, EMBED_SIZEOF(unsigned int), 0);
     stage->put_constant =
-        (const struct TuringConstantTag **)turing_cleared(stage->put_room, sizeof(const TuringConstant *), 0);
-    const int taken = (program->steps != NULL) && (program->field_bits != NULL) && (program->field_offset != NULL) &&
-                      (stage->outputs != NULL) && (stage->params != NULL) && (stage->put_field != NULL) &&
-                      (stage->put_constant != NULL);
+        (const struct TuringConstantTag **)turing_cleared(stage->put_room, EMBED_SIZEOF(const TuringConstant *), 0);
+    const int taken = (program->steps != EMBED_NULL) && (program->field_bits != EMBED_NULL) &&
+                      (program->field_offset != EMBED_NULL) && (stage->outputs != EMBED_NULL) &&
+                      (stage->params != EMBED_NULL) && (stage->put_field != EMBED_NULL) &&
+                      (stage->put_constant != EMBED_NULL);
     program->count = 0u;
     program->field_count = 0u;
     program->shared_bits = 0u;
@@ -1032,7 +1033,7 @@ static void turing_pole_build(TuringStage *stage, unsigned int newton, const Tur
     const unsigned int root = turing_root(program, k, 0u, turing_nu_bits / 2u, newton);
     turing_output_added(stage, log);
     turing_output_added(stage, root);
-    if (os == NULL)
+    if (os == EMBED_NULL)
     {
         return;
     }
@@ -1171,7 +1172,7 @@ static void turing_point_build(TuringStage *stage, unsigned int p, unsigned int 
     turing_output_added(stage,
                         turing_op(program, ENGINE_RECORD_PRODUCT, scaled_total, turing_read(program, sign_field, 0u)));
     turing_output_added(stage, theta);
-    if (os != NULL)
+    if (os != EMBED_NULL)
     {
         // cos theta and sin theta, for Z = 2 Re(exp(i theta) F) + R
         TuringOsFields of;
@@ -1181,7 +1182,7 @@ static void turing_point_build(TuringStage *stage, unsigned int p, unsigned int 
         turing_output_added(stage, turn.im);
     }
     // ln s, twice theta' to within 1 / (24 t^2), for the slope of Z
-    if ((os != NULL) || sloped)
+    if ((os != EMBED_NULL) || sloped)
     {
         turing_output_added(stage, log);
     }
@@ -1228,7 +1229,7 @@ static void turing_pair_build(TuringStage *stage, unsigned int p, const TuringSt
                   turing_op(program, ENGINE_RECORD_QUOTIENT, lane, turing_read(program, nu_field, 2u)),
                   turing_read(program, start_field, 2u));
     const unsigned int big_s =
-        (s_place != NULL)
+        (s_place != EMBED_NULL)
             ? turing_read(program, turing_member_field(program, s_place->out_bits, s_place->out_offset), 1u)
             : turing_op(program, ENGINE_RECORD_SUM, turing_read(program, floor_field, 2u),
                         turing_op(program, ENGINE_RECORD_PRODUCT, j, turing_read(program, step_field, 2u)));
@@ -1398,7 +1399,7 @@ static TuringExpansion turing_expansion_of(const TuringStage *stage)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " expansion holds ");
@@ -1424,14 +1425,14 @@ static int turing_same_expansion(const TuringExpansion &a, const TuringExpansion
 {
     const int same = (a.count == b.count) && (a.out_limbs == b.out_limbs) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = a.offset, .other = b.offset,
-                                 .bytes = a.count * sizeof(unsigned int)) == 0) &&
+                                 .bytes = a.count * EMBED_SIZEOF(unsigned int)) == 0) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = a.bits, .other = b.bits,
-                                 .bytes = a.count * sizeof(unsigned int)) == 0);
+                                 .bytes = a.count * EMBED_SIZEOF(unsigned int)) == 0);
     if (!same)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  layouts differ: ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(a.count), 1u);
             mmgr_line_put(&error_line, " ");
@@ -1449,7 +1450,7 @@ static int turing_same_expansion(const TuringExpansion &a, const TuringExpansion
             {
                 {
                     char error_text[512];
-                    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                    VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                     mmgr_line_put(&error_line, "  value ");
                     mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(at), 1u);
                     mmgr_line_put(&error_line, ": ");
@@ -2172,12 +2173,12 @@ static void turing_verdict_build(TuringStage *stage, unsigned int p, unsigned in
     const unsigned int lane = turing_lane(program, p + 1u);
     const unsigned int step = turing_read(program, step_field, 2u);
     const unsigned int big_s =
-        (s_place != NULL)
+        (s_place != EMBED_NULL)
             ? turing_read(program, turing_member_field(program, s_place->out_bits, s_place->out_offset), 1u)
             : turing_op(program, ENGINE_RECORD_SUM, turing_read(program, floor_field, 2u),
                         turing_op(program, ENGINE_RECORD_PRODUCT, lane, step));
     TuringComplex w = {0u, 0u};
-    if (transform != NULL)
+    if (transform != EMBED_NULL)
     {
         w = turing_main_from_transform(program, *transform, point);
     }
@@ -2244,12 +2245,12 @@ static void turing_count_build(TuringStage *stage, unsigned int p, const TuringS
 // a word of the input at its cursor, the cursor past it. 0 where the input ends first
 static int turing_word(TuringInput *in, long long *value)
 {
-    if ((in->bytes == NULL) || (in->count - in->at < sizeof(long long)))
+    if ((in->bytes == EMBED_NULL) || (in->count - in->at < EMBED_SIZEOF(long long)))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = in->bytes + in->at, .bytes = sizeof(long long));
-    in->at += sizeof(long long);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = in->bytes + in->at, .bytes = EMBED_SIZEOF(long long));
+    in->at += EMBED_SIZEOF(long long);
     return 1;
 }
 
@@ -2259,11 +2260,11 @@ static int turing_read_constant(TuringInput *in, TuringConstant *constant)
 {
     long long limbs = 0;
     int read = turing_word(in, &limbs) && (limbs >= 0) && (limbs < 4096);
-    const unsigned long long bytes = read ? (unsigned long long)limbs * sizeof(unsigned int) : 0ULL;
+    const unsigned long long bytes = read ? (unsigned long long)limbs * EMBED_SIZEOF(unsigned int) : 0ULL;
     read = read && (in->count - in->at >= bytes);
     // Explicit cast reads the limbs in the input as words. The input's cell starts on a word, and each field before
     // them is a whole word
-    constant->magnitude = read ? (const unsigned int *)(const void *)(in->bytes + in->at) : NULL;
+    constant->magnitude = read ? (const unsigned int *)(const void *)(in->bytes + in->at) : EMBED_NULL;
     constant->limbs = read ? (unsigned int)limbs : 0u;
     in->at += bytes;
     read = read && turing_word(in, &constant->sign);
@@ -2334,25 +2335,25 @@ static void turing_open_stage(TuringStage *stage, const char *name, unsigned int
 {
     stage->name = name;
     stage->members = members;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->program, .bytes = sizeof(stage->program), .val = 0);
-    stage->outputs = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->program, .bytes = EMBED_SIZEOF(stage->program), .val = 0);
+    stage->outputs = EMBED_NULL;
     stage->output_count = 0u;
     stage->output_room = 0u;
-    stage->params = NULL;
+    stage->params = EMBED_NULL;
     stage->param_count = 0u;
     stage->param_room = 0u;
-    stage->put_field = NULL;
-    stage->put_constant = NULL;
+    stage->put_field = EMBED_NULL;
+    stage->put_constant = EMBED_NULL;
     stage->put_count = 0u;
     stage->put_room = 0u;
     stage->anchored = 0;
     stage->swept = 0u;
     stage->cached = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage->in_limbs, .bytes = sizeof(stage->in_limbs), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->key, .bytes = sizeof(stage->key), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->layout, .bytes = sizeof(stage->layout), .val = 0);
-    stage->record = NULL;
-    stage->shared = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stage->in_limbs, .bytes = EMBED_SIZEOF(stage->in_limbs), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->key, .bytes = EMBED_SIZEOF(stage->key), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->layout, .bytes = EMBED_SIZEOF(stage->layout), .val = 0);
+    stage->record = EMBED_NULL;
+    stage->shared = EMBED_NULL;
     stage->shared_count = 0ULL;
 }
 
@@ -2388,11 +2389,11 @@ static unsigned char *turing_content(const TuringStage *stage, unsigned long lon
     *bytes = 16ULL + 16ULL * program->count + 8ULL * program->field_count + 4ULL * stage->members +
              4ULL * stage->output_count;
     unsigned char *const content = (unsigned char *)turing_cleared(*bytes, 1u, 0);
-    if (content == NULL)
+    if (content == EMBED_NULL)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the content of the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " program\n");
@@ -2401,17 +2402,17 @@ static unsigned char *turing_content(const TuringStage *stage, unsigned long lon
         platform_process_ended(1);
     }
     const unsigned int counts[4] = {program->count, program->field_count, stage->members, stage->output_count};
-    unsigned long long at = turing_content_add(content, 0ULL, counts, sizeof(counts));
+    unsigned long long at = turing_content_add(content, 0ULL, counts, EMBED_SIZEOF(counts));
     for (unsigned int step = 0u; step < program->count; step += 1u)
     {
         const EngineRecordStep *const each = &program->steps[step];
         const unsigned int words[4] = {(unsigned int)each->operation, each->left, each->right, each->member};
-        at = turing_content_add(content, at, words, sizeof(words));
+        at = turing_content_add(content, at, words, EMBED_SIZEOF(words));
     }
-    at = turing_content_add(content, at, program->field_bits, program->field_count * sizeof(unsigned int));
-    at = turing_content_add(content, at, program->field_offset, program->field_count * sizeof(unsigned int));
-    at = turing_content_add(content, at, stage->in_limbs, stage->members * sizeof(unsigned int));
-    (void)turing_content_add(content, at, stage->outputs, stage->output_count * sizeof(unsigned int));
+    at = turing_content_add(content, at, program->field_bits, program->field_count * EMBED_SIZEOF(unsigned int));
+    at = turing_content_add(content, at, program->field_offset, program->field_count * EMBED_SIZEOF(unsigned int));
+    at = turing_content_add(content, at, stage->in_limbs, stage->members * EMBED_SIZEOF(unsigned int));
+    (void)turing_content_add(content, at, stage->outputs, stage->output_count * EMBED_SIZEOF(unsigned int));
     return content;
 }
 
@@ -2436,7 +2437,7 @@ static int turing_loaded_place_order(const void *left, const void *right)
     return turing_content_order(one->content, one->content_bytes, other->content, other->content_bytes);
 }
 
-// the program the process holds under a content, found by halves of the order, or NULL where it holds none
+// the program the process holds under a content, found by halves of the order, or EMBED_NULL where it holds none
 static TuringLoaded *turing_loaded_found(const unsigned char *content, unsigned long long bytes)
 {
     unsigned int low = 0u;
@@ -2457,7 +2458,7 @@ static TuringLoaded *turing_loaded_found(const unsigned char *content, unsigned 
             return at;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the programs the process stores, each released once at its end
@@ -2466,14 +2467,14 @@ static void turing_forget(void)
     for (unsigned int at = 0u; at < turing_loaded_count; at += 1u)
     {
         TuringLoaded *const loaded = &turing_loaded[at];
-        if (loaded->record != NULL)
+        if (loaded->record != EMBED_NULL)
         {
             cycle_record_release(loaded->record);
         }
         key_schedule_record_release(&loaded->layout);
         keymath_record_release(&loaded->key);
         turing_released(loaded->content);
-        loaded->content = NULL;
+        loaded->content = EMBED_NULL;
         loaded->content_bytes = 0ULL;
     }
     turing_loaded_count = 0u;
@@ -2488,7 +2489,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
     unsigned long long content_bytes = 0ULL;
     unsigned char *const content = turing_content(stage, &content_bytes);
     const TuringLoaded *const found = turing_loaded_found(content, content_bytes);
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
         turing_released(content);
         stage->key = found->key;
@@ -2502,18 +2503,11 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
         return 1;
     }
     // a program whose cells do not hold its steps, fields and outputs fails the imprint
-    const int built = (program->steps != NULL) && !program->full;
-    const KeymathRecordRequest encode = {program->steps,
-                                         program->count,
-                                         program->field_bits,
-                                         fields,
-                                         stage->members,
-                                         stage->outputs,
-                                         stage->output_count,
-                                         NULL,
-                                         0u,
-                                         &stage->key,
-                                         error};
+    const int built = (program->steps != EMBED_NULL) && !program->full;
+    const KeymathRecordRequest encode = {
+        program->steps, program->count,      program->field_bits, fields, stage->members,
+        stage->outputs, stage->output_count, EMBED_NULL,          0u,     &stage->key,
+        error};
     const double began = turing_now();
     int ok = built && (keymath_record_encode(&encode) != KEYMATH_ERROR);
     turing_imprint_seconds += turing_now() - began;
@@ -2525,7 +2519,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
         const long long step = ((at >= first) && (at < last)) ? (long long)(at - first) : -1;
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " imprint errors, site ");
@@ -2557,7 +2551,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
                                                                                      : "a step";
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " layout ends at ");
@@ -2574,7 +2568,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the process holds ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_PROGRAMS_MAX), 1u);
             mmgr_line_put(&error_line, " programs, the most it holds\n");
@@ -2593,7 +2587,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
         loaded->record = stage->record;
         turing_loaded_order[turing_loaded_count] = turing_loaded_count;
         turing_loaded_count += 1u;
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = turing_loaded_order, .bytes = sizeof(unsigned int),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = turing_loaded_order, .bytes = EMBED_SIZEOF(unsigned int),
                          .scratch = turing_loaded_scratch, .count = turing_loaded_count,
                          .order = turing_loaded_place_order);
         stage->cached = 1;
@@ -2639,12 +2633,12 @@ typedef struct
 // a check in a cell of the temporary tier, cleared, its words empty. A pool that cannot meet it stops the process
 static TuringCheck *turing_check_taken(void)
 {
-    TuringCheck *const check = (TuringCheck *)turing_cleared(1ULL, sizeof(TuringCheck), 1);
-    if (check == NULL)
+    TuringCheck *const check = (TuringCheck *)turing_cleared(1ULL, EMBED_SIZEOF(TuringCheck), 1);
+    if (check == EMBED_NULL)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet a host check\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -2672,7 +2666,7 @@ static int turing_check_lanes(const TuringCheck *check, unsigned long long first
     const TuringCheck &check_ref = *check;
     const unsigned long long count = end - first;
     CycleRecordHostRequest host;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &host, .bytes = sizeof(host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &host, .bytes = EMBED_SIZEOF(host), .val = 0);
     for (unsigned int member = 0u; member < check_ref.layout.members; member += 1u)
     {
         host.in[member] = check_ref.members[member].at;
@@ -2680,7 +2674,7 @@ static int turing_check_lanes(const TuringCheck *check, unsigned long long first
     }
     const unsigned long long at = (first - check_ref.records_first) * check_ref.layout.out_limbs;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     host.layout = &check_ref.layout;
     host.index = check_ref.index.at;
     host.count = count;
@@ -2689,7 +2683,7 @@ static int turing_check_lanes(const TuringCheck *check, unsigned long long first
     host.first = first;
     return (cycle_record_run_host(&host) == (long)count) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = check_ref.out.at + at, .other = check_ref.records.at + at,
-                       .bytes = count * check_ref.layout.out_limbs * sizeof(unsigned int)) == 0);
+                       .bytes = count * check_ref.layout.out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
 }
 
 // The host checks beside the device go through a ticket ring of embedded_types behind a set of turnstiles. The main
@@ -2772,7 +2766,7 @@ static void turing_job_worker(void *context)
             }
             platform_paused(1u);
         }
-        void *job = NULL;
+        void *job = EMBED_NULL;
         if (EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, .set = &turing_job_turnstiles,
                        .address = worker, .ring = &turing_job_ring, .stamp = turing_job_stamp(ticket), .job = &job,
                        .found_stamp = &found))
@@ -2799,13 +2793,13 @@ static void turing_workers_started(void)
     for (unsigned int index = 0u; index < ((wanted < TURING_JOBS) ? wanted : TURING_JOBS); index += 1u)
     {
         turing_worker_count +=
-            (platform_worker_started(&turing_workers[index], turing_job_worker, NULL) != 0) ? 1u : 0u;
+            (platform_worker_started(&turing_workers[index], turing_job_worker, EMBED_NULL) != 0) ? 1u : 0u;
     }
     if (turing_worker_count == 0u)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "exact_zeta_turing: the system started no worker for the host checks\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -2899,7 +2893,7 @@ static void turing_dispatch(TuringCheck *check, unsigned long long from, unsigne
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line,
                               "exact_zeta_turing: the ring refused the grant or the push of a host check\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
@@ -2931,7 +2925,7 @@ static void turing_defer(int ok, int *flag, const char *what)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a job defers more than ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_DEFERRED_MAX), 1u);
             mmgr_line_put(&error_line, " checks\n");
@@ -2970,7 +2964,7 @@ static void turing_settle(SimResults *job)
 static TuringWords turing_copy_back(const unsigned int *device, embed_word words)
 {
     TuringWords host = turing_words_taken(words);
-    if ((words != 0u) && (!platform_device_crossed_out(host.at, device, words * sizeof(unsigned int))))
+    if ((words != 0u) && (!platform_device_crossed_out(host.at, device, words * EMBED_SIZEOF(unsigned int))))
     {
         turing_words_released(&host);
     }
@@ -2992,7 +2986,7 @@ static int turing_gather(const unsigned int *device, unsigned int limbs, const T
             end += 1ULL;
         }
         ok = platform_device_crossed_out(&host->at[at * limbs], device + taken.at[at] * limbs,
-                                         (end - at) * limbs * sizeof(unsigned int));
+                                         (end - at) * limbs * EMBED_SIZEOF(unsigned int));
         at = end;
     }
     return ok;
@@ -3005,7 +2999,7 @@ static void turing_hex(PlatformFile *out, const unsigned int *word, unsigned int
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a value of ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(limbs), 1u);
             mmgr_line_put(&error_line, " limbs, past the ");
@@ -3016,7 +3010,7 @@ static void turing_hex(PlatformFile *out, const unsigned int *word, unsigned int
         platform_process_ended(1);
     }
     unsigned int value[TURING_VALUE_LIMBS];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = word, .bytes = limbs * sizeof(unsigned int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = word, .bytes = limbs * EMBED_SIZEOF(unsigned int));
     const int negative = (limbs != 0u) && ((value[limbs - 1u] >> 31u) != 0u);
     if (negative)
     {
@@ -3049,7 +3043,7 @@ static TuringValue turing_output(const TuringStage *stage, const TuringWords &re
     const DeviceRecordStep *const step = turing_place(stage, output);
     const unsigned int limbs = (step->out_bits + 31u) / 32u + 1u;
     TuringValue value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = value.limbs, .bytes = limbs * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value.limbs, .bytes = limbs * EMBED_SIZEOF(unsigned int), .val = 0);
     value.count = limbs;
     const unsigned int *const record = &records.at[lane * stage->layout.out_limbs];
     for (unsigned int bit = 0u; bit < step->out_bits; bit += 1u)
@@ -3083,8 +3077,8 @@ static int turing_range(PlatformFile *out, const char *key, const TuringStage *s
     const DeviceRecordStep *const step = turing_place(stage, output);
     const unsigned int limbs = (step->out_bits + 40u + 31u) / 32u + 1u;
     TuringValue sum_value, host_value;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sum_value, .bytes = sizeof(sum_value), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &host_value, .bytes = sizeof(host_value), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sum_value, .bytes = EMBED_SIZEOF(sum_value), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &host_value, .bytes = EMBED_SIZEOF(host_value), .val = 0);
     unsigned int *const sum = sum_value.limbs;
     unsigned int *const host_sum = host_value.limbs;
     int same = 1;
@@ -3111,7 +3105,7 @@ static int turing_range(PlatformFile *out, const char *key, const TuringStage *s
                                             error};
         same = (cycle_record_sum(&device) != CYCLE_ERROR) && (cycle_record_sum_host(&host) != CYCLE_ERROR) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = sum, .other = host_sum,
-                           .bytes = limbs * sizeof(unsigned int)) == 0);
+                           .bytes = limbs * EMBED_SIZEOF(unsigned int)) == 0);
     }
     mmgr_line_put(platform_file_line(out), key);
     turing_hex(out, sum, limbs);
@@ -3124,13 +3118,13 @@ static void turing_release(TuringStage *stage)
 {
     turing_program_released(stage);
     turing_released(stage->shared);
-    stage->shared = NULL;
+    stage->shared = EMBED_NULL;
     stage->shared_count = 0ULL;
     if (stage->cached)
     {
         return;
     }
-    if (stage->record != NULL)
+    if (stage->record != EMBED_NULL)
     {
         cycle_record_release(stage->record);
     }
@@ -3142,18 +3136,18 @@ static void turing_release(TuringStage *stage)
 // process
 static unsigned int *turing_alloc(TuringOwned *owned, embed_word words)
 {
-    unsigned int *device = NULL;
-    if ((!platform_device_room_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 1,
+    unsigned int *device = EMBED_NULL;
+    if ((!platform_device_room_taken((words + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device)) ||
-        (!platform_device_filled(device, (unsigned char)(0), (words + 1u) * sizeof(unsigned int))))
+        (!platform_device_filled(device, (unsigned char)(0), (words + 1u) * EMBED_SIZEOF(unsigned int))))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (owned->count >= TURING_OWNED_MAX)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a run takes more than ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_OWNED_MAX), 1u);
             mmgr_line_put(&error_line, " parts of the device's memory\n");
@@ -3170,10 +3164,10 @@ static unsigned int *turing_alloc(TuringOwned *owned, embed_word words)
 static unsigned int *turing_upload_words(TuringOwned *owned, const unsigned int *host, unsigned long long count)
 {
     unsigned int *const device = turing_alloc(owned, (embed_word)count);
-    if ((device != NULL) && (count != 0ULL) &&
-        (!platform_device_crossed_into(device, host, count * sizeof(unsigned int))))
+    if ((device != EMBED_NULL) && (count != 0ULL) &&
+        (!platform_device_crossed_into(device, host, count * EMBED_SIZEOF(unsigned int))))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return device;
 }
@@ -3184,7 +3178,7 @@ static unsigned int *turing_upload(TuringOwned *owned, const TuringWords &host)
 }
 
 // no words: the index of a run whose lanes each read their own record
-static const TuringWords turing_no_words = {NULL, 0ULL};
+static const TuringWords turing_no_words = {EMBED_NULL, 0ULL};
 
 // the order of two lane numbers, for memor.sort
 static int turing_lane_order(const void *left, const void *right)
@@ -3258,7 +3252,7 @@ static int turing_check_range(const TuringStage *stage, unsigned int *const memb
                 }
             }
             TuringLanes scratch = turing_lanes_taken(taken.count);
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = taken.at, .bytes = sizeof(unsigned long long),
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = taken.at, .bytes = EMBED_SIZEOF(unsigned long long),
                              .scratch = scratch.at, .count = (embed_word)taken.count, .order = turing_lane_order);
             turing_lanes_released(&scratch);
             // each lane number once: a number that equals the one before it drops out
@@ -3318,13 +3312,13 @@ static int turing_sweep(TuringStage *stage, unsigned int *const members[3], cons
         return 1;
     }
     // the index lives for the run alone
-    unsigned int *device_index = NULL;
+    unsigned int *device_index = EMBED_NULL;
     int ok = (index.count == 0ULL) ||
-             ((platform_device_room_taken(index.count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+             ((platform_device_room_taken(index.count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                           (void **)&device_index)) &&
-              (platform_device_crossed_into(device_index, index.at, index.count * sizeof(unsigned int))));
+              (platform_device_crossed_into(device_index, index.at, index.count * EMBED_SIZEOF(unsigned int))));
     ok = ok && turing_run(stage, members, bodies, device_index, lanes, device_out, error);
-    if (device_index != NULL)
+    if (device_index != EMBED_NULL)
     {
         platform_device_given(device_index, platform_place_g_program_owner);
     }
@@ -3363,10 +3357,10 @@ static unsigned int *turing_shared_records(TuringOwned *owned, TuringStage *stag
     // the records one after another, in a cell of the temporary tier that the call gives back once the device holds
     // them
     const unsigned long long count = record_count * stage->shared_count;
-    unsigned int *const records = (unsigned int *)turing_cleared(count, sizeof(unsigned int), 1);
-    if (records == NULL)
+    unsigned int *const records = (unsigned int *)turing_cleared(count, EMBED_SIZEOF(unsigned int), 1);
+    if (records == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (unsigned long long record = 0ULL; record < record_count; record += 1ULL)
     {
@@ -3378,7 +3372,7 @@ static unsigned int *turing_shared_records(TuringOwned *owned, TuringStage *stag
                              (value < 0) ? -1 : 1);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &records[record * stage->shared_count], .src = stage->shared,
-                   .bytes = stage->shared_count * sizeof(unsigned int));
+                   .bytes = stage->shared_count * EMBED_SIZEOF(unsigned int));
     }
     unsigned int *const device = turing_upload_words(owned, records, count);
     turing_released(records);
@@ -3442,8 +3436,8 @@ static unsigned int *turing_fold(TuringOwned *owned, TuringStage *fold, unsigned
         unsigned int *const out = turing_alloc(owned, (embed_word)((lanes + 1ULL) * limbs));
         unsigned int *const members[3] = {current, current, current};
         const unsigned long long bodies[3] = {current_zero + 1ULL, current_zero + 1ULL, current_zero + 1ULL};
-        *ok = (out != NULL) && turing_sweep(fold, members, bodies, index, lanes, out, checked, error, same,
-                                            (sets > 1u) ? (groups / sets) * next : 0ULL);
+        *ok = (out != EMBED_NULL) && turing_sweep(fold, members, bodies, index, lanes, out, checked, error, same,
+                                                  (sets > 1u) ? (groups / sets) * next : 0ULL);
         turing_words_released(&index);
         current = out;
         current_zero = lanes;
@@ -3538,7 +3532,7 @@ typedef struct
 } TuringBoxPairs;
 
 // The sources that each target of a level interacts with, by the circular distance Delta from -5 to 5. Where
-// `targets` is NULL, the call counts the pairs of each Delta into `counts`. Otherwise it puts each pair after the
+// `targets` is EMBED_NULL, the call counts the pairs of each Delta into `counts`. Otherwise it puts each pair after the
 // `filled[d]` already put, at the place of Delta d
 static void turing_interactions(unsigned int level, const TuringSigned &multipole_map, unsigned long long counts[11],
                                 TuringLanes *targets, TuringLanes *sources, unsigned long long filled[11])
@@ -3591,7 +3585,7 @@ static void turing_interactions(unsigned int level, const TuringSigned &multipol
                 delta -= (long long)boxes;
             }
             const unsigned int d = (unsigned int)(delta + 5);
-            if (targets == NULL)
+            if (targets == EMBED_NULL)
             {
                 counts[d] += 1ULL;
             }
@@ -3744,7 +3738,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         boundaries = leaves / 2ULL - 2ULL;
     }
     // the count of poles below each boundary, `boundaries + 1` of them where the run holds
-    TuringSigned below_count = {NULL, 0ULL};
+    TuringSigned below_count = {EMBED_NULL, 0ULL};
     if (ok)
     {
         const unsigned long long lanes = (boundaries + 1ULL) * nu;
@@ -3757,9 +3751,9 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         unsigned int *const out = turing_alloc(owned, (embed_word)(lanes * below.layout.out_limbs));
         const long long below_params[1] = {(long long)nu};
         unsigned int *const shared = turing_shared(owned, &below, below_params, 1u);
-        unsigned int *const members[3] = {device_pole, shared, NULL};
+        unsigned int *const members[3] = {device_pole, shared, EMBED_NULL};
         const unsigned long long bodies[3] = {poles, 1ULL, 0ULL};
-        ok = (shared != NULL) && (out != NULL) &&
+        ok = (shared != EMBED_NULL) && (out != EMBED_NULL) &&
              turing_sweep(&below, members, bodies, index, lanes, out, checked, error, same);
         turing_words_released(&index);
         below_count = turing_signed_taken(lanes / nu, 0);
@@ -3797,9 +3791,9 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     unsigned long long multipole_count[TURING_LEVELS_MAX];
     for (unsigned int level = 0u; level < TURING_LEVELS_MAX; level += 1u)
     {
-        multipole_map[level].at = NULL;
+        multipole_map[level].at = EMBED_NULL;
         multipole_map[level].count = 0ULL;
-        multipole[level] = NULL;
+        multipole[level] = EMBED_NULL;
         multipole_count[level] = 0ULL;
     }
     if (ok)
@@ -3821,11 +3815,11 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                 }
             }
         }
-        unsigned int *const shared = turing_shared(owned, &p2m, NULL, 0u);
+        unsigned int *const shared = turing_shared(owned, &p2m, EMBED_NULL, 0u);
         unsigned int *const out = turing_alloc(owned, (embed_word)((lanes + 1ULL) * limbs));
-        unsigned int *const members[3] = {device_pole, shared, NULL};
+        unsigned int *const members[3] = {device_pole, shared, EMBED_NULL};
         const unsigned long long bodies[3] = {sets * poles, 1ULL, 0ULL};
-        ok = (shared != NULL) && (out != NULL) &&
+        ok = (shared != EMBED_NULL) && (out != EMBED_NULL) &&
              turing_sweep(&p2m, members, bodies, index, lanes, out, checked, error, same, TURING_ALSO(per));
         turing_words_released(&index);
         TuringWords map = turing_words_taken(lanes);
@@ -3901,10 +3895,10 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         const long long params[4] = {(long long)(1ULL << (level + 1u)), -1, (long long)(1ULL << (level + 1u)), 1};
         unsigned int *const shared = turing_shared_records(owned, &m2m, params, 2ULL, 2u);
         unsigned int *const out = turing_alloc(owned, (embed_word)((sets * shifted + 1ULL) * limbs));
-        unsigned int *const members[3] = {multipole[level + 1u], shared, NULL};
+        unsigned int *const members[3] = {multipole[level + 1u], shared, EMBED_NULL};
         const unsigned long long bodies[3] = {sets * child_count + 1ULL, 2ULL, 0ULL};
         ok =
-            (shared != NULL) && (out != NULL) &&
+            (shared != EMBED_NULL) && (out != EMBED_NULL) &&
             turing_sweep(&m2m, members, bodies, index, sets * shifted, out, checked, error, same, TURING_ALSO(shifted));
         turing_words_released(&index);
         // each parent's lower and upper shifted multipoles, where it has them, folded to one, set after set
@@ -3937,7 +3931,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         }
         multipole[level] = ok ? turing_fold(owned, &fold, out, sets * shifted, map, sets * parents.count, 2ULL, checked,
                                             error, same, &ok, sets)
-                              : NULL;
+                              : EMBED_NULL;
         turing_words_released(&map);
         multipole_count[level] = parents.count;
         turing_lanes_released(&parents);
@@ -3953,8 +3947,8 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     unsigned long long local_sum_count[TURING_LEVELS_MAX];
     for (unsigned int level = 0u; level < TURING_LEVELS_MAX; level += 1u)
     {
-        local_sum[level] = NULL;
-        local_sum_map[level].at = NULL;
+        local_sum[level] = EMBED_NULL;
+        local_sum_map[level].at = EMBED_NULL;
         local_sum_map[level].count = 0ULL;
         local_sum_count[level] = 0ULL;
     }
@@ -3964,7 +3958,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         // the pairs of each Delta counted, then taken at their counts and put
         unsigned long long counts[11] = {0ULL};
         unsigned long long filled[11] = {0ULL};
-        turing_interactions(level, multipole_map[level], counts, NULL, NULL, filled);
+        turing_interactions(level, multipole_map[level], counts, EMBED_NULL, EMBED_NULL, filled);
         TuringLanes targets_of[11];
         TuringLanes sources_of[11];
         unsigned long long pairs = 0ULL;
@@ -3977,12 +3971,12 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         turing_interactions(level, multipole_map[level], counts, targets_of, sources_of, filled);
         // one run over every pair of the level, each lane reading the shared record of its Delta
         TuringWords index = turing_words_taken(2ULL * sets * pairs);
-        TuringBoxPairs *const pair_of = (TuringBoxPairs *)turing_cleared(boxes, sizeof(TuringBoxPairs), 1);
-        if (pair_of == NULL)
+        TuringBoxPairs *const pair_of = (TuringBoxPairs *)turing_cleared(boxes, EMBED_SIZEOF(TuringBoxPairs), 1);
+        if (pair_of == EMBED_NULL)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the pairs of ");
                 mmgr_line_decimal(&error_line, (embed_u64)(boxes), 1u);
                 mmgr_line_put(&error_line, " boxes\n");
@@ -4025,9 +4019,9 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         }
         unsigned int *const shared = turing_shared_records(owned, &m2l, params, 11ULL, 2u);
         unsigned int *const out = turing_alloc(owned, (embed_word)((sets * pairs + 1ULL) * limbs));
-        unsigned int *const members[3] = {multipole[level], shared, NULL};
+        unsigned int *const members[3] = {multipole[level], shared, EMBED_NULL};
         const unsigned long long bodies[3] = {sets * source_count + 1ULL, 11ULL, 0ULL};
-        ok = (shared != NULL) && (out != NULL) &&
+        ok = (shared != EMBED_NULL) && (out != EMBED_NULL) &&
              turing_sweep(&m2l, members, bodies, index, sets * pairs, out, checked, error, same, TURING_ALSO(pairs));
         turing_words_released(&index);
         // the boxes with pairs, each list padded to five with the zero record, folded to one sum a box
@@ -4072,7 +4066,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     sim_check(job, ok, "the multipoles are carried across to local expansions on the device");
 
     // down the tree: every box's local expansion from its parent's and its own sum
-    unsigned int *local = NULL;
+    unsigned int *local = EMBED_NULL;
     unsigned long long local_count = 0ULL;
     for (unsigned int level = 3u; ok && (level <= top); level += 1u)
     {
@@ -4099,7 +4093,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         unsigned int *const out = turing_alloc(owned, (embed_word)((sets * boxes + 1ULL) * limbs));
         unsigned int *const members[3] = {parent, local_sum[level], shared};
         const unsigned long long bodies[3] = {sets * parent_count + 1ULL, sets * own_count + 1ULL, 1ULL};
-        ok = (shared != NULL) && (out != NULL) &&
+        ok = (shared != EMBED_NULL) && (out != EMBED_NULL) &&
              turing_sweep(&l2l, members, bodies, index, sets * boxes, out, checked, error, same, TURING_ALSO(boxes));
         turing_words_released(&index);
         local = out;
@@ -4123,7 +4117,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
             near_poles = (in_range > near_poles) ? in_range : near_poles;
         }
     }
-    TuringWords near_records = {NULL, 0ULL};
+    TuringWords near_records = {EMBED_NULL, 0ULL};
     if (ok)
     {
         const unsigned long long per = near_points * near_poles;
@@ -4147,11 +4141,11 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         const long long near_params[2] = {near_low, (long long)near_poles};
         unsigned int *const shared = turing_shared(owned, &near, near_params, 2u);
         unsigned int *const out = turing_alloc(owned, (embed_word)(lanes * near.layout.out_limbs));
-        ok = (shared != NULL) && (out != NULL);
+        ok = (shared != EMBED_NULL) && (out != EMBED_NULL);
         // a lane finds its point from its own number: one run a set, its lanes from 0, each set's first lanes checked
         for (unsigned long long set = 0ULL; ok && (set < sets); set += 1ULL)
         {
-            unsigned int *const members[3] = {device_pole + set * poles * near.in_limbs[0], shared, NULL};
+            unsigned int *const members[3] = {device_pole + set * poles * near.in_limbs[0], shared, EMBED_NULL};
             const unsigned long long bodies[3] = {poles, 1ULL, 0ULL};
             near.swept = 0u;
             ok = turing_sweep(&near, members, bodies, index, per, out + set * per * near.layout.out_limbs, checked,
@@ -4164,7 +4158,8 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         for (unsigned int part = 0u; ok && (part < 2u); part += 1u)
         {
             const DeviceRecordStep *const place = turing_place(&near, part);
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = sums.at, .bytes = sums.count * sizeof(unsigned int), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = sums.at, .bytes = sums.count * EMBED_SIZEOF(unsigned int),
+                       .val = 0);
             const CycleRecordSumRequest request = {
                 out,        lanes,   near_poles, near.layout.out_limbs, place->out_offset, place->out_bits,
                 near_limbs, sums.at, error};
@@ -4172,18 +4167,18 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
             for (unsigned long long h = 0ULL; ok && (h < sets * near_points); h += 1ULL)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &near_records.at[(h * 2ULL + part) * near_limbs],
-                           .src = &sums.at[h * near_limbs], .bytes = near_limbs * sizeof(unsigned int));
+                           .src = &sums.at[h * near_limbs], .bytes = near_limbs * EMBED_SIZEOF(unsigned int));
             }
         }
         turing_words_released(&sums);
     }
-    unsigned int *const device_near = ok ? turing_upload(owned, near_records) : NULL;
+    unsigned int *const device_near = ok ? turing_upload(owned, near_records) : EMBED_NULL;
     turing_words_released(&near_records);
-    ok = ok && (device_near != NULL);
+    ok = ok && (device_near != EMBED_NULL);
     sim_check(job, ok, "the near field runs on the device and sums over each point");
 
     // each point's u_h / P from its leaf's local expansion and its near sum, at record o, h = o - P/2
-    unsigned int *transform = NULL;
+    unsigned int *transform = EMBED_NULL;
     if (ok)
     {
         TuringWords index = turing_words_taken(3ULL * sets * points);
@@ -4199,11 +4194,11 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                                                               : sets * near_points);
             }
         }
-        unsigned int *const shared = turing_shared(owned, &eval, NULL, 0u);
+        unsigned int *const shared = turing_shared(owned, &eval, EMBED_NULL, 0u);
         transform = turing_alloc(owned, (embed_word)(sets * points * values->out_limbs));
         unsigned int *const members[3] = {local, device_near, shared};
         const unsigned long long bodies[3] = {sets * local_count + 1ULL, sets * near_points + 1ULL, 1ULL};
-        ok = (shared != NULL) && (transform != NULL) &&
+        ok = (shared != EMBED_NULL) && (transform != EMBED_NULL) &&
              turing_sweep(&eval, members, bodies, index, sets * points, transform, checked, error, same,
                           TURING_ALSO(points));
         turing_words_released(&index);
@@ -4211,19 +4206,20 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     sim_check(job, ok, "every point's sum of its expansion and near field runs on the device");
 
     // the transform, p stages of Stockham's, the first reading u at frequency h mod P from record h + P/2 mod P
-    unsigned int *twiddles = NULL;
+    unsigned int *twiddles = EMBED_NULL;
     if (ok)
     {
-        unsigned int *const shared = turing_shared(owned, &twiddle, NULL, 0u);
+        unsigned int *const shared = turing_shared(owned, &twiddle, EMBED_NULL, 0u);
         twiddles = turing_alloc(owned, (embed_word)(points * twiddle.layout.out_limbs));
-        unsigned int *const members[3] = {shared, NULL, NULL};
+        unsigned int *const members[3] = {shared, EMBED_NULL, EMBED_NULL};
         const unsigned long long bodies[3] = {1ULL, 0ULL, 0ULL};
-        ok = (shared != NULL) && (twiddles != NULL) &&
+        ok = (shared != EMBED_NULL) && (twiddles != EMBED_NULL) &&
              turing_sweep(&twiddle, members, bodies, turing_no_words, points, twiddles, checked, error, same);
     }
     // two arrays the stages run between, the evaluation's records left behind after the first
-    unsigned int *const passes[2] = {ok ? turing_alloc(owned, (embed_word)(sets * points * values->out_limbs)) : NULL,
-                                     ok ? turing_alloc(owned, (embed_word)(sets * points * values->out_limbs)) : NULL};
+    unsigned int *const passes[2] = {
+        ok ? turing_alloc(owned, (embed_word)(sets * points * values->out_limbs)) : EMBED_NULL,
+        ok ? turing_alloc(owned, (embed_word)(sets * points * values->out_limbs)) : EMBED_NULL};
     for (unsigned int stage = 0u; ok && (stage < p); stage += 1u)
     {
         const unsigned long long span = 1ULL << stage;
@@ -4246,7 +4242,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         unsigned int *const out = passes[stage % 2u];
         unsigned int *const members[3] = {transform, transform, twiddles};
         const unsigned long long bodies[3] = {sets * points, sets * points, points};
-        ok = (out != NULL) &&
+        ok = (out != EMBED_NULL) &&
              turing_sweep(&fft, members, bodies, index, sets * points, out, checked, error, same, TURING_ALSO(points));
         turing_words_released(&index);
         transform = out;
@@ -4267,7 +4263,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         report->count += 1u;
         turing_release(stages[at]);
     }
-    return ok ? transform : NULL;
+    return ok ? transform : EMBED_NULL;
 }
 
 // one cell's run, from the input at `input` to the output at `output`
@@ -4284,20 +4280,20 @@ static int turing_job(const char *input, const char *output)
     sim_open(&job, job_capacity);
     // the input read once into one cell of the temporary tier, taken at the size of its file. The constants point into
     // it, and the job gives it back at its end
-    TuringInput input_read = {NULL, 0ULL, 0ULL};
+    TuringInput input_read = {EMBED_NULL, 0ULL, 0ULL};
     TuringInput *const in = &input_read;
     unsigned long long input_bytes = 0ULL;
-    unsigned char *input_cell = NULL;
+    unsigned char *input_cell = EMBED_NULL;
     if (platform_file_size(input, &input_bytes))
     {
         input_cell = (unsigned char *)turing_cleared(input_bytes, 1u, 1);
     }
-    if ((input_cell != NULL) && platform_file_read(input, input_cell, input_bytes, &input_read.count))
+    if ((input_cell != EMBED_NULL) && platform_file_read(input, input_cell, input_bytes, &input_read.count))
     {
         input_read.bytes = input_cell;
     }
     long long header[18] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    int read = (input_read.bytes != NULL);
+    int read = (input_read.bytes != EMBED_NULL);
     for (unsigned int at = 0u; read && (at < 18u); at += 1u)
     {
         read = turing_word(in, &header[at]);
@@ -4379,14 +4375,14 @@ static int turing_job(const char *input, const char *output)
                                     (read && em_header) ? (unsigned int)(header[15] - 1) : 0u};
     const unsigned long long constant_count =
         (unsigned long long)counts[0] + counts[1] + counts[2] + counts[3] + counts[4] + counts[5];
-    TuringConstant *const constants = (TuringConstant *)turing_cleared(constant_count, sizeof(TuringConstant), 1);
-    read = read && (constants != NULL);
+    TuringConstant *const constants = (TuringConstant *)turing_cleared(constant_count, EMBED_SIZEOF(TuringConstant), 1);
+    read = read && (constants != EMBED_NULL);
     TuringConstants lists[6];
     unsigned long long list_first = 0ULL;
     for (unsigned int list = 0u; list < 6u; list += 1u)
     {
-        lists[list].at = (constants != NULL) ? &constants[list_first] : NULL;
-        lists[list].count = (constants != NULL) ? counts[list] : 0u;
+        lists[list].at = (constants != EMBED_NULL) ? &constants[list_first] : EMBED_NULL;
+        lists[list].count = (constants != EMBED_NULL) ? counts[list] : 0u;
         list_first += counts[list];
     }
     const TuringConstants gamma = lists[0];
@@ -4450,7 +4446,7 @@ static int turing_job(const char *input, const char *output)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: ");
             mmgr_line_put(&error_line, input);
             mmgr_line_put(&error_line, " is not an input this program reads\n");
@@ -4468,13 +4464,13 @@ static int turing_job(const char *input, const char *output)
     const int pairs_run = (method != 1u);
     const int transform_run = (method == 1u) || (method == 2u);
     const int pairs_sloped = sloped && pairs_run;
-    const TuringOsConstants *const with_os = transform_run ? &os : NULL;
+    const TuringOsConstants *const with_os = transform_run ? &os : EMBED_NULL;
     // the poles the pole stage takes, and the terms a point the pair stage takes: nu and nu, or N and N - 1
     const unsigned long long poles = em_run ? (unsigned long long)header[14] : nu;
     const unsigned long long heads = em_run ? poles - 1ULL : nu;
 
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // the parts of the device's memory the job owns, static for its size. One job runs at a time, and each starts with
     // none
     static TuringOwned owned;
@@ -4545,7 +4541,7 @@ static int turing_job(const char *input, const char *output)
              (!twisted || turing_load(&job, &pole_twist, &error));
     // with the listed points, S as the point stage gives it, its last output
     const DeviceRecordStep *const s_place =
-        (ok && listed_run) ? turing_place(&point, (unsigned int)point.output_count - 1u) : NULL;
+        (ok && listed_run) ? turing_place(&point, (unsigned int)point.output_count - 1u) : EMBED_NULL;
     if (ok && pairs_run)
     {
         (void)turing_built(&pair, [&]() { turing_pair_build(&pair, p, &pole, &point, cosine, s_place, pairs_sloped); });
@@ -4588,14 +4584,14 @@ static int turing_job(const char *input, const char *output)
     const unsigned long long declared = ((pairs_run ? pair_lanes * ((ok ? pair.layout.out_limbs : 0u) + 3u) : 0ULL) +
                                          2ULL * points * sum_limbs + points * 8u * (ok ? point.layout.out_limbs : 0u) +
                                          (em_run && ok ? points * em.layout.out_limbs : 0ULL) + transform_words) *
-                                            sizeof(unsigned int) +
+                                            EMBED_SIZEOF(unsigned int) +
                                         (64ULL << 20u);
     // the job's name and its two paths, each copied into a line of a fixed bound for the submission
     char named[3][TURING_LINE_BYTES];
     const char *const named_from[3] = {"exact_zeta_turing", input, output};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        VerbaLinea named_line = mmgr_line_over(named[at], sizeof(named[at]));
+        VerbaLinea named_line = mmgr_line_over(named[at], EMBED_SIZEOF(named[at]));
         mmgr_line_put(&named_line, named_from[at]);
         ok = ok && mmgr_line_ok(&named_line);
         (void)mmgr_line_finish(&named_line);
@@ -4606,23 +4602,26 @@ static int turing_job(const char *input, const char *output)
     // the pole and point stages. The pole records end in a zero record, the empty record that each link points at
     int host_pole = 1, host_point = 1, host_pair = 1, host_sums = 1, host_os = 1, host_verdict = 1, host_count = 1;
     const unsigned long long one[3] = {1ULL, 0ULL, 0ULL};
-    unsigned int *const device_pole_shared = ok ? turing_upload_words(&owned, pole.shared, pole.shared_count) : NULL;
+    unsigned int *const device_pole_shared =
+        ok ? turing_upload_words(&owned, pole.shared, pole.shared_count) : EMBED_NULL;
     unsigned int *const device_pole =
-        ok ? turing_alloc(&owned, (embed_word)((poles + 1ULL) * pole.layout.out_limbs)) : NULL;
-    ok = ok && (device_pole_shared != NULL) && (device_pole != NULL);
+        ok ? turing_alloc(&owned, (embed_word)((poles + 1ULL) * pole.layout.out_limbs)) : EMBED_NULL;
+    ok = ok && (device_pole_shared != EMBED_NULL) && (device_pole != EMBED_NULL);
     {
-        unsigned int *const members[3] = {device_pole_shared, NULL, NULL};
+        unsigned int *const members[3] = {device_pole_shared, EMBED_NULL, EMBED_NULL};
         ok = ok && turing_sweep(&pole, members, one, turing_no_words, poles, device_pole, poles, &error, &host_pole);
     }
     turing_defer(ok, &host_pole, "the pole stage runs and the host's records equal the device's");
-    unsigned int *const device_point_shared = ok ? turing_upload_words(&owned, point.shared, point.shared_count) : NULL;
-    unsigned int *const device_point = ok ? turing_alloc(&owned, (embed_word)(points * point.layout.out_limbs)) : NULL;
-    ok = ok && (device_point_shared != NULL) && (device_point != NULL);
+    unsigned int *const device_point_shared =
+        ok ? turing_upload_words(&owned, point.shared, point.shared_count) : EMBED_NULL;
+    unsigned int *const device_point =
+        ok ? turing_alloc(&owned, (embed_word)(points * point.layout.out_limbs)) : EMBED_NULL;
+    ok = ok && (device_point_shared != EMBED_NULL) && (device_point != EMBED_NULL);
     {
         // with the listed points, member 1 the points' records, read at each lane
-        unsigned int *const device_listed = (ok && listed_run) ? turing_upload(&owned, listed_j) : NULL;
-        ok = ok && (!listed_run || (device_listed != NULL));
-        unsigned int *const members[3] = {device_point_shared, device_listed, NULL};
+        unsigned int *const device_listed = (ok && listed_run) ? turing_upload(&owned, listed_j) : EMBED_NULL;
+        ok = ok && (!listed_run || (device_listed != EMBED_NULL));
+        unsigned int *const members[3] = {device_point_shared, device_listed, EMBED_NULL};
         const unsigned long long bodies[3] = {1ULL, listed_run ? points : 0ULL, 0ULL};
         ok = ok &&
              turing_sweep(&point, members, bodies, turing_no_words, points, device_point, checked, &error, &host_point);
@@ -4637,23 +4636,24 @@ static int turing_job(const char *input, const char *output)
                                 turing_words_taken(pairs_sloped ? points * sum_limbs : 0ULL)};
     if (pairs_run)
     {
-        const DeviceRecordStep *const term_place = ok ? turing_place(&pair, 0u) : NULL;
+        const DeviceRecordStep *const term_place = ok ? turing_place(&pair, 0u) : EMBED_NULL;
         TuringWords index = turing_words_taken(3ULL * pair_lanes);
         for (unsigned long long lane = 0ULL; lane < pair_lanes; lane += 1ULL)
         {
             index.at[3ULL * lane] = (unsigned int)(lane % heads);
             index.at[3ULL * lane + 1ULL] = (unsigned int)(lane / heads);
         }
-        unsigned int *const device_index = ok ? turing_upload(&owned, index) : NULL;
-        unsigned int *const device_pair_shared = ok ? turing_alloc(&owned, pair.shared_count) : NULL;
+        unsigned int *const device_index = ok ? turing_upload(&owned, index) : EMBED_NULL;
+        unsigned int *const device_pair_shared = ok ? turing_alloc(&owned, pair.shared_count) : EMBED_NULL;
         unsigned int *const device_pair_out =
-            ok ? turing_alloc(&owned, (embed_word)(pair_lanes * pair.layout.out_limbs)) : NULL;
-        ok = ok && (device_index != NULL) && (device_pair_shared != NULL) && (device_pair_out != NULL);
+            ok ? turing_alloc(&owned, (embed_word)(pair_lanes * pair.layout.out_limbs)) : EMBED_NULL;
+        ok =
+            ok && (device_index != EMBED_NULL) && (device_pair_shared != EMBED_NULL) && (device_pair_out != EMBED_NULL);
         for (unsigned long long start = 0ULL; ok && (start < points); start += piece)
         {
             turing_put_small(&pair, 6u, start, 1);
-            ok =
-                platform_device_crossed_into(device_pair_shared, pair.shared, pair.shared_count * sizeof(unsigned int));
+            ok = platform_device_crossed_into(device_pair_shared, pair.shared,
+                                              pair.shared_count * EMBED_SIZEOF(unsigned int));
             unsigned int *const members[3] = {device_pole, device_point + start * point.layout.out_limbs,
                                               device_pair_shared};
             const unsigned long long bodies[3] = {poles + 1ULL, points - start, 1ULL};
@@ -4696,7 +4696,7 @@ static int turing_job(const char *input, const char *output)
                 check->members[1] = turing_copy_back(device_point, (embed_word)(points * point.layout.out_limbs));
                 check->members[2] = turing_words_taken(pair.shared_count);
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = check->members[2].at, .src = pair.shared,
-                           .bytes = pair.shared_count * sizeof(unsigned int));
+                           .bytes = pair.shared_count * EMBED_SIZEOF(unsigned int));
                 check->bodies[0] = bodies[0];
                 check->bodies[1] = bodies[1];
                 check->bodies[2] = bodies[2];
@@ -4706,10 +4706,10 @@ static int turing_job(const char *input, const char *output)
                 {
                     check->index = turing_words_taken(3ULL * tried);
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = check->index.at, .src = index.at,
-                               .bytes = 3ULL * tried * sizeof(unsigned int));
+                               .bytes = 3ULL * tried * EMBED_SIZEOF(unsigned int));
                     check->records = turing_words_taken(tried * pair.layout.out_limbs);
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = check->records.at, .src = records.at,
-                               .bytes = tried * pair.layout.out_limbs * sizeof(unsigned int));
+                               .bytes = tried * pair.layout.out_limbs * EMBED_SIZEOF(unsigned int));
                     check->records_first = 0ULL;
                     turing_dispatch(check, 0ULL, tried, &host_pair);
                 }
@@ -4729,7 +4729,7 @@ static int turing_job(const char *input, const char *output)
                                                         &error};
                 host_sums = (cycle_record_sum_host(&host_sum) != CYCLE_ERROR) &&
                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_piece.at, .other = sums.at,
-                                        .bytes = host_piece.count * sizeof(unsigned int)) == 0);
+                                        .bytes = host_piece.count * EMBED_SIZEOF(unsigned int)) == 0);
                 for (unsigned int at = 0u; pairs_sloped && (at < 2u); at += 1u)
                 {
                     const DeviceRecordStep *const sine_place = turing_place(&pair, 1u + at);
@@ -4744,7 +4744,7 @@ static int turing_job(const char *input, const char *output)
                                                              &error};
                     host_sums = host_sums && (cycle_record_sum_host(&host_sine) != CYCLE_ERROR) &&
                                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_piece.at, .other = sine_sums[at].at,
-                                            .bytes = host_piece.count * sizeof(unsigned int)) == 0);
+                                            .bytes = host_piece.count * EMBED_SIZEOF(unsigned int)) == 0);
                 }
                 turing_words_released(&host_piece);
                 turing_words_released(&records);
@@ -4758,13 +4758,13 @@ static int turing_job(const char *input, const char *output)
     marks[2] = turing_now();
     // with the twist, the weighted poles first
     int host_twist = 1;
-    unsigned int *device_pole_twist = NULL;
+    unsigned int *device_pole_twist = EMBED_NULL;
     if (ok && twisted)
     {
         unsigned int *const shared = turing_upload_words(&owned, pole_twist.shared, pole_twist.shared_count);
         device_pole_twist = turing_alloc(&owned, (embed_word)((poles + 1ULL) * pole_twist.layout.out_limbs));
-        ok = (shared != NULL) && (device_pole_twist != NULL);
-        unsigned int *const members[3] = {shared, NULL, NULL};
+        ok = (shared != EMBED_NULL) && (device_pole_twist != EMBED_NULL);
+        unsigned int *const members[3] = {shared, EMBED_NULL, EMBED_NULL};
         ok = ok && turing_sweep(&pole_twist, members, one, turing_no_words, poles, device_pole_twist, poles, &error,
                                 &host_twist);
     }
@@ -4774,8 +4774,8 @@ static int turing_job(const char *input, const char *output)
     TuringExpansion values, values_twist;
     TuringOsReport report;
     report.count = 0u;
-    unsigned int *device_transform = NULL;
-    unsigned int *device_transform_twist = NULL;
+    unsigned int *device_transform = EMBED_NULL;
+    unsigned int *device_transform_twist = EMBED_NULL;
     if (ok && transform_run)
     {
         // the evaluation reads the poles of each set at the places of the outputs of the poles. The weighted poles join
@@ -4788,15 +4788,16 @@ static int turing_job(const char *input, const char *output)
                      (turing_place(&pole, at)->out_bits == turing_place(&pole_twist, at)->out_bits);
         }
         const embed_word pole_words = (embed_word)((poles + 1ULL) * pole.layout.out_limbs);
-        unsigned int *const both = joined ? turing_alloc(&owned, 2u * pole_words) : NULL;
+        unsigned int *const both = joined ? turing_alloc(&owned, 2u * pole_words) : EMBED_NULL;
         ok = !joined ||
-             ((both != NULL) && (platform_device_copied(both, device_pole, pole_words * sizeof(unsigned int))) &&
-              (platform_device_copied(both + pole_words, device_pole_twist, pole_words * sizeof(unsigned int))));
+             ((both != EMBED_NULL) &&
+              (platform_device_copied(both, device_pole, pole_words * EMBED_SIZEOF(unsigned int))) &&
+              (platform_device_copied(both + pole_words, device_pole_twist, pole_words * EMBED_SIZEOF(unsigned int))));
         device_transform =
             ok ? turing_os(&job, &owned, nu, p, beta, order, checked, os, &pole, joined ? both : device_pole, &values,
                            &report, &error, &host_os, joined ? 2u : 1u)
-               : NULL;
-        ok = (device_transform != NULL);
+               : EMBED_NULL;
+        ok = (device_transform != EMBED_NULL);
         if (ok && joined)
         {
             device_transform_twist = device_transform + points * values.out_limbs;
@@ -4807,17 +4808,17 @@ static int turing_job(const char *input, const char *output)
 
     marks[3] = turing_now();
     // with the twist: F' / 2^shift from the evaluation over the weighted poles, and the twist stage
-    TuringWords twist_records = {NULL, 0ULL};
-    unsigned int *device_twist = NULL;
+    TuringWords twist_records = {EMBED_NULL, 0ULL};
+    unsigned int *device_twist = EMBED_NULL;
     if (ok && twisted)
     {
         TuringOsReport report_twist;
-        if (device_transform_twist == NULL)
+        if (device_transform_twist == EMBED_NULL)
         {
             device_transform_twist = turing_os(&job, &owned, nu, p, beta, order, checked, os, &pole_twist,
                                                device_pole_twist, &values_twist, &report_twist, &error, &host_twist);
         }
-        ok = (device_transform_twist != NULL);
+        ok = (device_transform_twist != EMBED_NULL);
         if (ok)
         {
             (void)turing_built(&twist, [&]() { turing_twist_build(&twist, values_twist, &point); });
@@ -4825,10 +4826,10 @@ static int turing_job(const char *input, const char *output)
             twist.in_limbs[1] = point.layout.out_limbs;
             ok = turing_load(&job, &twist, &error);
         }
-        device_twist = ok ? turing_alloc(&owned, (embed_word)(points * twist.layout.out_limbs)) : NULL;
-        ok = ok && (device_twist != NULL);
+        device_twist = ok ? turing_alloc(&owned, (embed_word)(points * twist.layout.out_limbs)) : EMBED_NULL;
+        ok = ok && (device_twist != EMBED_NULL);
         {
-            unsigned int *const twist_members[3] = {device_transform_twist, device_point, NULL};
+            unsigned int *const twist_members[3] = {device_transform_twist, device_point, EMBED_NULL};
             const unsigned long long bodies[3] = {points, points, 0ULL};
             ok = ok && turing_sweep(&twist, twist_members, bodies, turing_no_words, points, device_twist, checked,
                                     &error, &host_twist);
@@ -4843,12 +4844,12 @@ static int turing_job(const char *input, const char *output)
     marks[4] = turing_now();
     // Euler-Maclaurin's term at every point, over the pole N's record, the point records and its shared record
     int host_em = 1;
-    unsigned int *device_em = NULL;
+    unsigned int *device_em = EMBED_NULL;
     if (ok && em_run)
     {
         unsigned int *const device_em_shared = turing_upload_words(&owned, em.shared, em.shared_count);
         device_em = turing_alloc(&owned, (embed_word)(points * em.layout.out_limbs));
-        ok = (device_em_shared != NULL) && (device_em != NULL);
+        ok = (device_em_shared != EMBED_NULL) && (device_em != EMBED_NULL);
         unsigned int *const members[3] = {device_pole + (poles - 1ULL) * pole.layout.out_limbs, device_point,
                                           device_em_shared};
         const unsigned long long bodies[3] = {1ULL, points, 1ULL};
@@ -4857,13 +4858,13 @@ static int turing_job(const char *input, const char *output)
     }
 
     // the verdict stage, over F or the sums, the point records or Euler-Maclaurin's, and its shared record
-    unsigned int *const device_sums = (ok && pairs_run) ? turing_upload(&owned, sums) : NULL;
+    unsigned int *const device_sums = (ok && pairs_run) ? turing_upload(&owned, sums) : EMBED_NULL;
     const TuringStage *const measured_stage = em_run ? &em : &point;
     if (ok)
     {
         (void)turing_built(&verdict, [&]() {
             turing_verdict_build(&verdict, p, sum_limbs, measured_stage, bound.bits, theta_bound.bits,
-                                 transform_run ? &values : NULL, !em_run, s_place);
+                                 transform_run ? &values : EMBED_NULL, !em_run, s_place);
         });
         verdict.in_limbs[0] = transform_run ? values.out_limbs : sum_limbs;
         verdict.in_limbs[1] = measured_stage->layout.out_limbs;
@@ -4875,10 +4876,10 @@ static int turing_job(const char *input, const char *output)
         ok = turing_load(&job, &verdict, &error);
     }
     unsigned int *const device_verdict_shared =
-        ok ? turing_upload_words(&owned, verdict.shared, verdict.shared_count) : NULL;
+        ok ? turing_upload_words(&owned, verdict.shared, verdict.shared_count) : EMBED_NULL;
     unsigned int *const device_verdict =
-        ok ? turing_alloc(&owned, (embed_word)((points + TURING_PADS) * verdict.layout.out_limbs)) : NULL;
-    ok = ok && (device_verdict_shared != NULL) && (device_verdict != NULL);
+        ok ? turing_alloc(&owned, (embed_word)((points + TURING_PADS) * verdict.layout.out_limbs)) : EMBED_NULL;
+    ok = ok && (device_verdict_shared != EMBED_NULL) && (device_verdict != EMBED_NULL);
     const unsigned int verdict_limbs = ok ? verdict.layout.out_limbs : 0u;
     {
         unsigned int *const members[3] = {transform_run ? device_transform : device_sums,
@@ -4902,7 +4903,8 @@ static int turing_job(const char *input, const char *output)
     if (ok && pairs_run && transform_run)
     {
         (void)turing_built(&verdict_pairs, [&]() {
-            turing_verdict_build(&verdict_pairs, p, sum_limbs, &point, bound.bits, theta_bound.bits, NULL, 1, s_place);
+            turing_verdict_build(&verdict_pairs, p, sum_limbs, &point, bound.bits, theta_bound.bits, EMBED_NULL, 1,
+                                 s_place);
         });
         verdict_pairs.in_limbs[0] = sum_limbs;
         verdict_pairs.in_limbs[1] = point.layout.out_limbs;
@@ -4913,13 +4915,13 @@ static int turing_job(const char *input, const char *output)
         turing_put_constant(&verdict_pairs, verdict_pairs.params[3], &theta_bound);
         ok = turing_load(&job, &verdict_pairs, &error);
         unsigned int *const shared =
-            ok ? turing_upload_words(&owned, verdict_pairs.shared, verdict_pairs.shared_count) : NULL;
+            ok ? turing_upload_words(&owned, verdict_pairs.shared, verdict_pairs.shared_count) : EMBED_NULL;
         unsigned int *const out =
-            ok ? turing_alloc(&owned, (embed_word)(points * verdict_pairs.layout.out_limbs)) : NULL;
+            ok ? turing_alloc(&owned, (embed_word)(points * verdict_pairs.layout.out_limbs)) : EMBED_NULL;
         unsigned int *const members[3] = {device_sums, device_point, shared};
         const unsigned long long bodies[3] = {points, points, 1ULL};
         ok =
-            ok && (shared != NULL) && (out != NULL) &&
+            ok && (shared != EMBED_NULL) && (out != EMBED_NULL) &&
             turing_sweep(&verdict_pairs, members, bodies, turing_no_words, points, out, checked, &error, &host_verdict);
         TuringWords other =
             ok ? turing_copy_back(out, (embed_word)(points * verdict_pairs.layout.out_limbs)) : turing_no_words;
@@ -4942,8 +4944,8 @@ static int turing_job(const char *input, const char *output)
         ok = turing_load(&job, &counted, &error);
     }
     unsigned int *const device_count =
-        ok ? turing_alloc(&owned, (embed_word)(points * counted.layout.out_limbs)) : NULL;
-    ok = ok && (device_count != NULL);
+        ok ? turing_alloc(&owned, (embed_word)(points * counted.layout.out_limbs)) : EMBED_NULL;
+    ok = ok && (device_count != EMBED_NULL);
     {
         unsigned int *const members[3] = {device_verdict + 2u * verdict_limbs, device_verdict + verdict_limbs,
                                           device_verdict};
@@ -4959,15 +4961,15 @@ static int turing_job(const char *input, const char *output)
     // with the listing word 2: Z' at every point, by the twist or by the pairs' sine sums, then each step's hull
     // against the margin. The slope records positioned after one empty record, which point 0's step reads as
     // uncertified
-    TuringWords margin_records = {NULL, 0ULL};
+    TuringWords margin_records = {EMBED_NULL, 0ULL};
     TuringValue slope_apart;
     slope_apart.count = 0u;
-    unsigned int *device_margin = NULL;
+    unsigned int *device_margin = EMBED_NULL;
     if (ok && sloped)
     {
         // ln s follows cos theta and sin theta where the multiple evaluation gives them
         const unsigned int log_output = transform_run ? 4u : 2u;
-        unsigned int *device_sines = NULL;
+        unsigned int *device_sines = EMBED_NULL;
         if (pairs_sloped)
         {
             TuringWords both = turing_words_taken(2ULL * points * sum_limbs);
@@ -4976,12 +4978,13 @@ static int turing_job(const char *input, const char *output)
                 for (unsigned int at = 0u; at < 2u; at += 1u)
                 {
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &both.at[(2ULL * lane + at) * sum_limbs],
-                               .src = &sine_sums[at].at[lane * sum_limbs], .bytes = sum_limbs * sizeof(unsigned int));
+                               .src = &sine_sums[at].at[lane * sum_limbs],
+                               .bytes = sum_limbs * EMBED_SIZEOF(unsigned int));
                 }
             }
             device_sines = turing_upload(&owned, both);
             turing_words_released(&both);
-            ok = (device_sines != NULL);
+            ok = (device_sines != EMBED_NULL);
         }
         if (twisted)
         {
@@ -4999,8 +5002,8 @@ static int turing_job(const char *input, const char *output)
         ok = ok && turing_load(&job, &slope, &error);
         const unsigned int slope_limbs = ok ? slope.layout.out_limbs : 0u;
         unsigned int *const device_slope =
-            ok ? turing_alloc(&owned, (embed_word)((points + 1ULL) * slope_limbs)) : NULL;
-        ok = ok && (device_slope != NULL);
+            ok ? turing_alloc(&owned, (embed_word)((points + 1ULL) * slope_limbs)) : EMBED_NULL;
+        ok = ok && (device_slope != EMBED_NULL);
         {
             unsigned int *const members[3] = {twisted ? device_twist : device_sines,
                                               device_verdict + TURING_PADS * verdict_limbs, device_point};
@@ -5019,11 +5022,11 @@ static int turing_job(const char *input, const char *output)
             slope_pairs.in_limbs[2] = point.layout.out_limbs;
             ok = turing_load(&job, &slope_pairs, &error);
             unsigned int *const out =
-                ok ? turing_alloc(&owned, (embed_word)(points * slope_pairs.layout.out_limbs)) : NULL;
+                ok ? turing_alloc(&owned, (embed_word)(points * slope_pairs.layout.out_limbs)) : EMBED_NULL;
             unsigned int *const members[3] = {device_sines, device_verdict + TURING_PADS * verdict_limbs, device_point};
             const unsigned long long bodies[3] = {points, points, points};
             ok =
-                ok && (out != NULL) &&
+                ok && (out != EMBED_NULL) &&
                 turing_sweep(&slope_pairs, members, bodies, turing_no_words, points, out, checked, &error, &host_twist);
             TuringWords by_twist =
                 ok ? turing_copy_back(device_slope + slope_limbs, (embed_word)(points * slope_limbs)) : turing_no_words;
@@ -5050,9 +5053,9 @@ static int turing_job(const char *input, const char *output)
             ok = turing_load(&job, &margined, &error);
         }
         unsigned int *const device_margin_shared =
-            ok ? turing_upload_words(&owned, margined.shared, margined.shared_count) : NULL;
-        device_margin = ok ? turing_alloc(&owned, (embed_word)(points * margined.layout.out_limbs)) : NULL;
-        ok = ok && (device_margin_shared != NULL) && (device_margin != NULL);
+            ok ? turing_upload_words(&owned, margined.shared, margined.shared_count) : EMBED_NULL;
+        device_margin = ok ? turing_alloc(&owned, (embed_word)(points * margined.layout.out_limbs)) : EMBED_NULL;
+        ok = ok && (device_margin_shared != EMBED_NULL) && (device_margin != EMBED_NULL);
         {
             unsigned int *const members[3] = {device_slope + slope_limbs, device_slope, device_margin_shared};
             const unsigned long long bodies[3] = {points, points + 1ULL, 1ULL};
@@ -5084,9 +5087,9 @@ static int turing_job(const char *input, const char *output)
     sim_check(&job, ok, "the cell contains a certified point");
 
     turing_settle(&job);
-    PlatformFile *out = ok ? platform_file_open(output, "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(output, "w") : EMBED_NULL;
     int host_ranges = 1;
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         mmgr_line_put(platform_file_line(out), "cell ");
         mmgr_line_decimal(platform_file_line(out), (embed_u64)(nu), 1u);
@@ -5259,7 +5262,7 @@ static int turing_job(const char *input, const char *output)
         }
         (void)platform_file_close(out);
     }
-    sim_check(&job, out != NULL, "the cell's sums are written out");
+    sim_check(&job, out != EMBED_NULL, "the cell's sums are written out");
     sim_check(&job, host_ranges, "the host's sums over the cell's ranges equal the device's word for word");
 
     for (unsigned int at = 0u; at < owned.count; at += 1u)
@@ -5295,7 +5298,7 @@ static int turing_job(const char *input, const char *output)
 // past the bound stops the process with its bound
 static int turing_line(PlatformFile *in, char *line)
 {
-    if ((in == NULL) || (platform_file_text_read(line, (int)TURING_LINE_BYTES, in) == NULL))
+    if ((in == EMBED_NULL) || (platform_file_text_read(line, (int)TURING_LINE_BYTES, in) == EMBED_NULL))
     {
         return 0;
     }
@@ -5305,7 +5308,7 @@ static int turing_line(PlatformFile *in, char *line)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a line of the input passes ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_LINE_BYTES), 1u);
             mmgr_line_put(&error_line, " bytes\n");
@@ -5371,7 +5374,7 @@ int program_main(int count, char **arguments)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "  usage: exact_zeta_turing <input> <output>, or exact_zeta_turing serve\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }

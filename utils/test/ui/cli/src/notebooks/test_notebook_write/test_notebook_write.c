@@ -35,9 +35,9 @@ static char s_error[256];
 // the tree emptied
 static Json *tree_emptied(void)
 {
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
-               .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = s_node,
+               .nodes_max = EMBED_SIZEOF(s_node) / EMBED_SIZEOF(s_node[0]), .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_json;
 }
 
@@ -52,11 +52,11 @@ void tearDown(void)
 
 void test_a_notebook_without_outputs_has_no_run_counts_or_outputs(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     (void)EMBED_CALL(cli_notebook_text.without_outputs, CliNotebookTextCfg, .json = tree_emptied(), .text = s_notebook,
-                     .size = sizeof(s_notebook) - 1u, .tokens = s_token,
-                     .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .out = &out, .err_msg = &err_msg);
+                     .size = EMBED_SIZEOF(s_notebook) - 1u, .tokens = s_token,
+                     .tokens_max = EMBED_SIZEOF(s_token) / EMBED_SIZEOF(s_token[0]), .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_CONTAINS("\"execution_count\": null", s_out);
     CLI_TEST_ASSERT_CONTAINS("\"outputs\": []", s_out);

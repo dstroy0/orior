@@ -150,10 +150,11 @@ static void c_bench(unsigned int places, PlatformText *text)
                   "        }\n    }\n");
     mmgr_line_put(line, "    fclose(given);\n");
     mmgr_line_put(line, "    const u64 base = (u64)memory;\n");
-    const embed_word addresses[] = {offsetof(CycleCompiledLaunch, in),       offsetof(CycleCompiledLaunch, in) + 8u,
-                                    offsetof(CycleCompiledLaunch, in) + 16u, offsetof(CycleCompiledLaunch, index),
-                                    offsetof(CycleCompiledLaunch, tables),   offsetof(CycleCompiledLaunch, out),
-                                    offsetof(CycleCompiledLaunch, error)};
+    const embed_word addresses[] = {
+        EMBED_OFFSETOF(CycleCompiledLaunch, in),       EMBED_OFFSETOF(CycleCompiledLaunch, in) + 8u,
+        EMBED_OFFSETOF(CycleCompiledLaunch, in) + 16u, EMBED_OFFSETOF(CycleCompiledLaunch, index),
+        EMBED_OFFSETOF(CycleCompiledLaunch, tables),   EMBED_OFFSETOF(CycleCompiledLaunch, out),
+        EMBED_OFFSETOF(CycleCompiledLaunch, error)};
     for (const embed_word address : addresses)
     {
         mmgr_line_put(line, "    if (*(u64 *)((char *)memory + ");
@@ -197,14 +198,15 @@ static void c_log_shown(const char *path)
     PlatformFile *const log = platform_file_open(path, "r");
     char log_text[1024];
     unsigned int shown = 0u;
-    while ((log != NULL) && (shown < 30u) && (platform_file_text_read(log_text, (int)sizeof(log_text), log) != NULL))
+    while ((log != EMBED_NULL) && (shown < 30u) &&
+           (platform_file_text_read(log_text, (int)EMBED_SIZEOF(log_text), log) != EMBED_NULL))
     {
         mmgr_line_put(platform_line_out(), log_text);
         const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = log_text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         shown += ((length != 0u) && (log_text[length - 1u] == '\n')) ? 1u : 0u;
     }
-    if (log != NULL)
+    if (log != EMBED_NULL)
     {
         (void)platform_file_close(log);
     }
@@ -218,9 +220,9 @@ static long c_built_and_run(const CResults *results)
     char program[PLATFORM_PATH_BYTES];
     char build_log[PLATFORM_PATH_BYTES];
     char run_log[PLATFORM_PATH_BYTES];
-    (void)c_path(results->work, "program", program, sizeof(program));
-    (void)c_path(results->work, "build.log", build_log, sizeof(build_log));
-    (void)c_path(results->work, "run.log", run_log, sizeof(run_log));
+    (void)c_path(results->work, "program", program, EMBED_SIZEOF(program));
+    (void)c_path(results->work, "build.log", build_log, EMBED_SIZEOF(build_log));
+    (void)c_path(results->work, "run.log", run_log, EMBED_SIZEOF(run_log));
     const char *const build[] = {results->compiler,
                                  "-std=c++17",
                                  "-O1",
@@ -233,10 +235,10 @@ static long c_built_and_run(const CResults *results)
                                  "program.cpp",
                                  "-o",
                                  "program",
-                                 NULL};
-    const char *const run[] = {program, NULL};
-    const long built = platform_program_run_in(build, results->work, build_log, NULL, 0);
-    return (built == 0L) ? platform_program_run_in(run, results->work, run_log, NULL, 0) : built;
+                                 EMBED_NULL};
+    const char *const run[] = {program, EMBED_NULL};
+    const long built = platform_program_run_in(build, results->work, build_log, EMBED_NULL, 0);
+    return (built == 0L) ? platform_program_run_in(run, results->work, run_log, EMBED_NULL, 0) : built;
 }
 
 // what one program of the test shares: its name, its layout, the host's records and their words, and its lane
@@ -255,12 +257,12 @@ static void c_lane_from_items(CResults *results, const CProgram *program, CodeGe
                               const TargetInfo *target, const PlatformText *lane)
 {
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&items, EMBED_SIZEOF(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int item_places = 0u;
     AsmPrinterRuleset text_rules;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = EMBED_SIZEOF(text_rules), .val = 0);
     char error_text[RECORD_C_WHAT_BYTES];
-    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     PlatformText from_items;
     platform_text_begun(&from_items, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int decided = generator.decided(program->layout, &item_places, &items);
@@ -302,9 +304,9 @@ static int c_lane_run(const CResults *results, const PlatformText *lane, unsigne
     char records_path[PLATFORM_PATH_BYTES];
     char program_path[PLATFORM_PATH_BYTES];
     char memory_path[PLATFORM_PATH_BYTES];
-    (void)c_path(results->work, "records.txt", records_path, sizeof(records_path));
-    (void)c_path(results->work, "program.cpp", program_path, sizeof(program_path));
-    (void)c_path(results->work, "memory.txt", memory_path, sizeof(memory_path));
+    (void)c_path(results->work, "records.txt", records_path, EMBED_SIZEOF(records_path));
+    (void)c_path(results->work, "program.cpp", program_path, EMBED_SIZEOF(program_path));
+    (void)c_path(results->work, "memory.txt", memory_path, EMBED_SIZEOF(memory_path));
     (void)platform_file_removed(records_path);
     PlatformText program;
     platform_text_begun(&program, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -326,8 +328,8 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
 {
     CResults *const results = (CResults *)context;
     CProgram program;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
-    VerbaLinea name_line = mmgr_line_over(program.name, sizeof(program.name));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = EMBED_SIZEOF(program), .val = 0);
+    VerbaLinea name_line = mmgr_line_over(program.name, EMBED_SIZEOF(program.name));
     mmgr_line_put(&name_line, host_program->name);
     mmgr_line_put(&name_line, reuse ? " (registers reused)" : "");
     (void)mmgr_line_finish(&name_line);
@@ -342,10 +344,10 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     program.record_words = (unsigned long long)HOST_TEST_LANES * layout->out_limbs;
     const unsigned long long room = (program.record_words != 0ULL) ? program.record_words : 1ULL;
     program.host_records = (unsigned int *)platform_cell_cleared(
-        room, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        room, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const records = (unsigned int *)platform_cell_cleared(
-        room, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((program.host_records == NULL) || (records == NULL))
+        room, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((program.host_records == EMBED_NULL) || (records == EMBED_NULL))
     {
         c_check(results, 0, program.name, " has room for its records");
         platform_cell_released(records, platform_place_g_program_owner);
@@ -354,7 +356,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
         return;
     }
     CycleRecordHostRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     request.layout = layout;
     for (unsigned int member = 0u; member < layout->members; member += 1u)
     {
@@ -376,7 +378,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     unsigned int live = 0u;
     PlatformText lane;
     platform_text_begun(&lane, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int wrote = (generator != NULL) && (generator->ruleset(1) != NULL) &&
+    const int wrote = (generator != EMBED_NULL) && (generator->ruleset(1) != EMBED_NULL) &&
                       generator->program(layout, &target, s_c_shim, &lane, &program.places, &live);
     if (!wrote)
     {
@@ -423,8 +425,8 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
         }
         char build_log[PLATFORM_PATH_BYTES];
         char run_log[PLATFORM_PATH_BYTES];
-        c_log_shown(c_path(results->work, "build.log", build_log, sizeof(build_log)));
-        c_log_shown(c_path(results->work, "run.log", run_log, sizeof(run_log)));
+        c_log_shown(c_path(results->work, "build.log", build_log, EMBED_SIZEOF(build_log)));
+        c_log_shown(c_path(results->work, "run.log", run_log, EMBED_SIZEOF(run_log)));
     }
     const int host_ran = ran == (long)HOST_TEST_LANES;
     unsigned long long lines = 0ULL;
@@ -464,7 +466,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     else
     {
         const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = records, .other = program.host_records,
-                                    .bytes = (embed_word)(program.record_words * sizeof(unsigned int))) == 0;
+                                    .bytes = (embed_word)(program.record_words * EMBED_SIZEOF(unsigned int))) == 0;
         c_check(results, read && host_ran && (error == 0u) && same, program.name,
                 " as C writes the host's records word for word");
     }

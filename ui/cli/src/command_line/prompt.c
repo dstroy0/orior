@@ -67,7 +67,7 @@ static void cli_prompt_close_run(const CliPromptCfg *args)
 {
     (void)args;
     EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_prompt.field, .owner = g_command_line_owner);
-    memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
+    memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = EMBED_SIZEOF(s_prompt)});
 }
 
 // One cli_prompt_close as a job: what the caller asks
@@ -94,7 +94,7 @@ EMBED_INLINE void field_refreshed(const PromptCtx *args)
 {
     (void)args;
     const unsigned long long length = EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_prompt.field,
-                                                 .dst = s_prompt.text, .capacity = sizeof(s_prompt.text));
+                                                 .dst = s_prompt.text, .capacity = EMBED_SIZEOF(s_prompt.text));
     s_prompt.characters = EMBED_CALL(characters_counted, PromptCtx, .text = s_prompt.text, .size = length);
 }
 
@@ -103,11 +103,11 @@ static int cli_prompt_open_run(const CliPromptCfg *args)
     EMBED_CALL(cli_prompt.close, CliPromptCfg, .at = 0u);
     const unsigned int count = (args->count < CLI_PROMPT_CHOICES) ? args->count : CLI_PROMPT_CHOICES;
     const unsigned long long sentence_length =
-        (args->sentence != NULL)
+        (args->sentence != EMBED_NULL)
             ? cellul.len(&(CatenaFinitaCfg){.src = args->sentence, .cap = CLI_PROMPT_STATEMENT_MAX})
             : 0ULL;
     const unsigned long long statement_whole =
-        (args->statement != NULL)
+        (args->statement != EMBED_NULL)
             ? ((args->statement_size != 0ULL)
                    ? args->statement_size
                    : cellul.len(&(CatenaFinitaCfg){.src = args->statement, .cap = CLI_PROMPT_STATEMENT_MAX}))
@@ -124,7 +124,7 @@ static int cli_prompt_open_run(const CliPromptCfg *args)
     }
     cell[sentence_length] = '\0';
     used = sentence_length + 1ULL;
-    s_prompt.statement = (args->statement != NULL) ? cell + used : NULL;
+    s_prompt.statement = (args->statement != EMBED_NULL) ? cell + used : EMBED_NULL;
     s_prompt.statement_length = statement_length;
     if (statement_length != 0ULL)
     {
@@ -146,7 +146,7 @@ static int cli_prompt_open_run(const CliPromptCfg *args)
     s_prompt.then = args->then;
     s_prompt.context = args->context;
     s_prompt.asked = 1;
-    if (args->preset != NULL)
+    if (args->preset != EMBED_NULL)
     {
         EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_prompt.field, .text = args->preset,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->preset, .cap = CLI_PROMPT_FIELD_MAX}),
@@ -158,7 +158,7 @@ static int cli_prompt_open_run(const CliPromptCfg *args)
     unsigned int rows = 0u;
     s_prompt.row_type[rows] = CLI_PROMPT_ROW_SENTENCE;
     rows += 1u;
-    if (s_prompt.statement != NULL)
+    if (s_prompt.statement != EMBED_NULL)
     {
         s_prompt.row_type[rows] = CLI_PROMPT_ROW_STATEMENT;
         rows += 1u;
@@ -230,10 +230,10 @@ static void prompt_take_job(void *context)
     }
     job->answered->at = at;
     job->answered->field = s_prompt.field;
-    memor.cpy(&(MemoriaCfg){.dst = job->answered->text, .src = s_prompt.text, .bytes = sizeof(s_prompt.text)});
+    memor.cpy(&(MemoriaCfg){.dst = job->answered->text, .src = s_prompt.text, .bytes = EMBED_SIZEOF(s_prompt.text)});
     job->answered->then = s_prompt.then;
     job->answered->context = s_prompt.context;
-    memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
+    memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = EMBED_SIZEOF(s_prompt)});
     job->out = 1;
 }
 
@@ -247,14 +247,15 @@ typedef struct
 // jobs of the ask, and its field's cell goes back after it. 1, or 0 where no ask took the answer
 static int prompt_answered(const PromptAnswerCtx *args)
 {
-    CliPromptAnswered *const answered = g_platform_guard->temporary_buf_alloc(sizeof(*answered), g_command_line_owner);
-    if (answered == NULL)
+    CliPromptAnswered *const answered =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*answered), g_command_line_owner);
+    if (answered == EMBED_NULL)
     {
         return 0;
     }
     PromptTakeJob job = {args->at, args->enter, answered, 0};
     job_ring_run(&s_prompt_jobs, prompt_take_job, &job);
-    if (job.out && (answered->then != NULL))
+    if (job.out && (answered->then != EMBED_NULL))
     {
         EMBED_CALL(answered->then, CliPromptCfg, .at = answered->at, .text = answered->text,
                    .size = answered->field.length, .context = answered->context);
@@ -274,7 +275,7 @@ int cli_prompt_answer(const CliPromptCfg *args)
 
 static int cli_prompt_asked_run(const CliPromptCfg *args)
 {
-    return s_prompt.asked && ((args->context == NULL) || (args->context == s_prompt.context));
+    return s_prompt.asked && ((args->context == EMBED_NULL) || (args->context == s_prompt.context));
 }
 
 // One cli_prompt_asked as a job: what the caller asks, and what the job gives back
@@ -345,7 +346,7 @@ static int cli_prompt_row_read_run(const CliPromptRowsCfg *args)
     case CLI_PROMPT_ROW_FIELD:
         row->secret = s_prompt.mode == CLI_PROMPT_PASSWORD;
         row->characters = s_prompt.characters;
-        row->text = row->secret ? NULL : s_prompt.text;
+        row->text = row->secret ? EMBED_NULL : s_prompt.text;
         row->length = row->secret ? 0ULL : s_prompt.field.length;
         return 1;
     default:
@@ -421,13 +422,13 @@ static void prompt_erase_job(void *context)
 
 int cli_prompt_key(const CliPromptInputCfg *args)
 {
-    if (!EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = NULL))
+    if (!EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = EMBED_NULL))
     {
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
-        job_ring_run(&s_prompt_jobs, prompt_erase_job, NULL);
+        job_ring_run(&s_prompt_jobs, prompt_erase_job, EMBED_NULL);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = 16ULL}))

@@ -24,18 +24,18 @@ static char s_lines_sub[PATH_MAX_LEN];
 
 static char s_lines_first[NAME_MAX_LEN];
 
-// git run at `root` with the words sent, NULL past the last: 1, its output trimmed into s_out, or 0
+// git run at `root` with the words sent, EMBED_NULL past the last: 1, its output trimmed into s_out, or 0
 static int git_run_result(const char *root, const char *one, const char *two, const char *three, const char *four)
 {
     const char *const words[4] = {one, two, three, four};
     unsigned int count = 0u;
-    while ((count < 4u) && (words[count] != NULL))
+    while ((count < 4u) && (words[count] != EMBED_NULL))
     {
         count += 1u;
     }
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     const int run_result = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
                                       .request = words, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
@@ -48,13 +48,13 @@ static void repository_started(const char *root, const char *branch, const char 
 {
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = root);
     TEST_ASSERT_TRUE(git_run_result(root, "init", "-q", "-b", branch));
-    TEST_ASSERT_TRUE(git_run_result(root, "config", "user.name", user, NULL));
-    TEST_ASSERT_TRUE(git_run_result(root, "config", "user.email", "t@t", NULL));
-    TEST_ASSERT_TRUE(git_run_result(root, "config", "commit.gpgsign", "false", NULL));
-    if (file != NULL)
+    TEST_ASSERT_TRUE(git_run_result(root, "config", "user.name", user, EMBED_NULL));
+    TEST_ASSERT_TRUE(git_run_result(root, "config", "user.email", "t@t", EMBED_NULL));
+    TEST_ASSERT_TRUE(git_run_result(root, "config", "commit.gpgsign", "false", EMBED_NULL));
+    if (file != EMBED_NULL)
     {
         cli_unity_file(root, file, text);
-        (void)git_run_result(root, "add", file, NULL, NULL);
+        (void)git_run_result(root, "add", file, EMBED_NULL, EMBED_NULL);
         (void)git_run_result(root, "commit", "-q", "-m", "first");
     }
 }
@@ -79,14 +79,14 @@ static void lines_created(void)
     cli_unity_folder("git_lines", base);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "sub", .joined = s_lines_sub);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_lines_sub);
-    repository_started(base, "main", "Grace", NULL, NULL);
+    repository_started(base, "main", "Grace", EMBED_NULL, EMBED_NULL);
     cli_unity_file(s_lines_sub, "a.txt", "one\ntwo\n");
-    (void)git_run_result(base, "add", ".", NULL, NULL);
+    (void)git_run_result(base, "add", ".", EMBED_NULL, EMBED_NULL);
     (void)git_run_result(base, "commit", "-q", "-m", "first");
     cli_unity_file(s_lines_sub, "a.txt", "one\nsecond\n");
     (void)git_run_result(base, "commit", "-q", "-am", "second");
-    (void)git_run_result(base, "rev-parse", "HEAD~1", NULL, NULL);
-    text_stored(s_lines_first, sizeof(s_lines_first), s_out);
+    (void)git_run_result(base, "rev-parse", "HEAD~1", EMBED_NULL, EMBED_NULL);
+    text_stored(s_lines_first, EMBED_SIZEOF(s_lines_first), s_out);
 }
 
 void setUp(void)
@@ -100,10 +100,10 @@ void tearDown(void)
 
 void test_a_file_git_does_not_have_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     lines_created();
     g_platform_guard->buf_release(s_lines.text.bytes, g_git_owner);
-    s_lines.text.bytes = NULL;
+    s_lines.text.bytes = EMBED_NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_lines_sub,

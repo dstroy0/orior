@@ -53,14 +53,14 @@ void ksg_print_flush(void)
 
 void ksg_print(const char *text)
 {
-    embed_word next =
-        verba_textus.put(&(VerbaTextusCfg){.out = s_output, .cap = sizeof(s_output), .at = s_output_at, .text = text});
-    if (next == sizeof(s_output))
+    embed_word next = verba_textus.put(
+        &(VerbaTextusCfg){.out = s_output, .cap = EMBED_SIZEOF(s_output), .at = s_output_at, .text = text});
+    if (next == EMBED_SIZEOF(s_output))
     {
         // the code writes a text longer than the whole report as far as it fits
         ksg_print_flush();
-        next =
-            verba_textus.put_clip(&(VerbaTextusCfg){.out = s_output, .cap = sizeof(s_output), .at = 0u, .text = text});
+        next = verba_textus.put_clip(
+            &(VerbaTextusCfg){.out = s_output, .cap = EMBED_SIZEOF(s_output), .at = 0u, .text = text});
     }
     s_output_at = next;
 }
@@ -68,10 +68,10 @@ void ksg_print(const char *text)
 void ksg_print_number(unsigned long long value)
 {
     char digits[24];
-    verba_finis.finish(&(VerbaFinisCfg){
-        .out = digits,
-        .cap = sizeof(digits),
-        .at = verba_numerus.u64(&(VerbaNumerusCfg){.out = digits, .cap = sizeof(digits), .at = 0u, .val = value})});
+    verba_finis.finish(&(VerbaFinisCfg){.out = digits,
+                                        .cap = EMBED_SIZEOF(digits),
+                                        .at = verba_numerus.u64(&(VerbaNumerusCfg){
+                                            .out = digits, .cap = EMBED_SIZEOF(digits), .at = 0u, .val = value})});
     ksg_print(digits);
 }
 
@@ -82,9 +82,9 @@ void ksg_print_hex(const unsigned char *bytes, unsigned int count)
         char digits[3];
         verba_finis.finish(
             &(VerbaFinisCfg){.out = digits,
-                             .cap = sizeof(digits),
+                             .cap = EMBED_SIZEOF(digits),
                              .at = verba_numerus.hex(&(VerbaNumerusCfg){
-                                 .out = digits, .cap = sizeof(digits), .at = 0u, .val = bytes[at], .min = 2u})});
+                                 .out = digits, .cap = EMBED_SIZEOF(digits), .at = 0u, .val = bytes[at], .min = 2u})});
         ksg_print(digits);
     }
 }
@@ -97,31 +97,32 @@ int ksg_path_with(const char *path, const char *suffix, char *out)
 }
 
 // the seal beside `path` opened, its head checked against ksg's and its trailer read into `stored_trailer`: the file,
-// or NULL
+// or EMBED_NULL
 static PlatformFile *ksg_seal_opened(const char *path, unsigned char *stored_trailer)
 {
     static char s_sealed[KSG_PATH_MAX_LEN];
-    PlatformFile *const seal = ksg_path_with(path, KSG_SUFFIX, s_sealed) ? platform_file_open(s_sealed, "rb") : NULL;
+    PlatformFile *const seal =
+        ksg_path_with(path, KSG_SUFFIX, s_sealed) ? platform_file_open(s_sealed, "rb") : EMBED_NULL;
     unsigned char head[KREP_HEAD_BYTES];
     unsigned char stored_head[KREP_HEAD_BYTES];
     ksg_head(head);
     const int opened =
-        (seal != NULL) && (platform_file_seek(seal, -(long)KSG_TRAILER_BYTES, PLATFORM_FILE_FROM_END) == 0) &&
+        (seal != EMBED_NULL) && (platform_file_seek(seal, -(long)KSG_TRAILER_BYTES, PLATFORM_FILE_FROM_END) == 0) &&
         (platform_file_read_items(stored_trailer, 1u, KSG_TRAILER_BYTES, seal) == KSG_TRAILER_BYTES) &&
         (platform_file_seek(seal, 0L, PLATFORM_FILE_FROM_START) == 0) &&
-        (platform_file_read_items(stored_head, 1u, sizeof(stored_head), seal) == sizeof(stored_head)) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = sizeof(head)) == 0);
-    if (!opened && (seal != NULL))
+        (platform_file_read_items(stored_head, 1u, EMBED_SIZEOF(stored_head), seal) == EMBED_SIZEOF(stored_head)) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = EMBED_SIZEOF(head)) == 0);
+    if (!opened && (seal != EMBED_NULL))
     {
         (void)platform_file_close(seal);
     }
-    return opened ? seal : NULL;
+    return opened ? seal : EMBED_NULL;
 }
 
 int ksg_trailer_read(const char *path, unsigned char *trailer)
 {
     PlatformFile *const seal = ksg_seal_opened(path, trailer);
-    if (seal == NULL)
+    if (seal == EMBED_NULL)
     {
         return 0;
     }
@@ -134,16 +135,16 @@ int ksg_trailer_read(const char *path, unsigned char *trailer)
 static int ksg_file_sealed(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
     int whole = 1;
     for (;;)
     {
-        const embed_word got = platform_file_read_items(s_read, 1u, sizeof(s_read), file);
+        const embed_word got = platform_file_read_items(s_read, 1u, EMBED_SIZEOF(s_read), file);
         whole = whole && ksg_seal_bytes(&s_seal, s_read, got);
-        if (got < sizeof(s_read))
+        if (got < EMBED_SIZEOF(s_read))
         {
             whole = whole && !platform_file_failed(file);
             break;
@@ -179,9 +180,9 @@ static int ksg_sealed(const char *path)
     unsigned char root[KSG_SIGNUM_BYTES];
     unsigned char trailer[KSG_TRAILER_BYTES];
     ksg_head(head);
-    int whole = platform_file_put(file, head, sizeof(head)) && ksg_seal_begun(&s_seal, ksg_leaf_put, &file) &&
+    int whole = platform_file_put(file, head, EMBED_SIZEOF(head)) && ksg_seal_begun(&s_seal, ksg_leaf_put, &file) &&
                 ksg_file_sealed(path) && ksg_seal_ended(&s_seal, root, trailer) &&
-                platform_file_put(file, trailer, sizeof(trailer));
+                platform_file_put(file, trailer, EMBED_SIZEOF(trailer));
     whole = platform_file_closed(file) && whole && platform_file_placed(s_part, s_placed);
     ksg_print(path);
     if (!whole)
@@ -203,8 +204,8 @@ static int ksg_leaf_check(void *context, const unsigned char *leaf, unsigned lon
 {
     KsgChecking *const checking = context;
     unsigned char stored_trailer[KSG_SIGNUM_BYTES];
-    const int read =
-        platform_file_read_items(stored_trailer, 1u, sizeof(stored_trailer), checking->seal) == sizeof(stored_trailer);
+    const int read = platform_file_read_items(stored_trailer, 1u, EMBED_SIZEOF(stored_trailer), checking->seal) ==
+                     EMBED_SIZEOF(stored_trailer);
     checking->leaves += 1ULL;
     if (read &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_trailer, .other = leaf, .bytes = KSG_SIGNUM_BYTES) == 0))
@@ -232,7 +233,7 @@ static int ksg_checked(const char *path, const KsaApproval *required, unsigned i
     unsigned char stored_trailer[KSG_TRAILER_BYTES];
     PlatformFile *const seal = ksg_seal_opened(path, stored_trailer);
     ksg_print(path);
-    if (seal == NULL)
+    if (seal == EMBED_NULL)
     {
         ksg_print(": no seal of ksg's type beside it\n");
         return 0;
@@ -293,7 +294,7 @@ static int ksg_checked(const char *path, const KsaApproval *required, unsigned i
 static int ksg_approved(const char *secret, const char *path)
 {
     unsigned char trailer[KSG_TRAILER_BYTES];
-    if (!ksg_checked(path, NULL, 0u))
+    if (!ksg_checked(path, EMBED_NULL, 0u))
     {
         ksg_print_flush();
         ksg_print("  not approved: the file does not match its seal\n");
@@ -310,7 +311,7 @@ static int ksg_usage(void)
                                 "       ksg keys <scheme> <secret> <public>\n"
                                 "       ksg approve <secret> <file>...\n"
                                 "       ksg check [--approver <public>]... <file>...\n";
-    platform_terminal_write(1, usage, sizeof(usage) - 1u);
+    platform_terminal_write(1, usage, EMBED_SIZEOF(usage) - 1u);
     return 2;
 }
 

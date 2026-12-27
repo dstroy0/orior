@@ -50,7 +50,7 @@ static int s_recording;
 
 static void tables_found(void)
 {
-    if (s_malloc != NULL || s_finding)
+    if (s_malloc != EMBED_NULL || s_finding)
     {
         return;
     }
@@ -86,7 +86,7 @@ static void tables_record(const void *at, const void *from, embed_word size)
     char head[80];
     s_recording = 1;
     // each address as 0x and its hex digits, 0x0 for none, as the funnel reads it (line_number)
-    VerbaLinea formed_line = mmgr_line_over(head, sizeof(head));
+    VerbaLinea formed_line = mmgr_line_over(head, EMBED_SIZEOF(head));
     mmgr_line_put(&formed_line, "\n<0x");
     mmgr_line_hex(&formed_line, (embed_u64)(embed_word)at, 1u);
     mmgr_line_put(&formed_line, " 0x");
@@ -108,7 +108,7 @@ void *memcpy(void *restrict dest, const void *restrict src, embed_word num) // N
 {
     tables_found();
     // before dlsym finds the copy of the C library, MMgr's copy moves the bytes
-    if (s_memcpy == NULL)
+    if (s_memcpy == EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dest, .src = src, .bytes = num);
         return dest;
@@ -122,7 +122,7 @@ void *memcpy(void *restrict dest, const void *restrict src, embed_word num) // N
 
 static void tables_recorded(void *at, embed_word size)
 {
-    if ((at == NULL) || (size < TABLES_LEAST) || (s_blocks >= TABLES_BLOCKS))
+    if ((at == EMBED_NULL) || (size < TABLES_LEAST) || (s_blocks >= TABLES_BLOCKS))
     {
         return;
     }
@@ -161,7 +161,7 @@ static void *tables_arena(embed_word size)
     const embed_word rounded = (size + 15u) & ~(embed_word)15u;
     if (s_arena_used + rounded > TABLES_ARENA)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     void *const at = s_arena + s_arena_used;
     s_arena_used += rounded;
@@ -176,7 +176,7 @@ static int tables_in_arena(const void *at)
 void *malloc(embed_word size)
 {
     tables_found();
-    if (s_malloc == NULL)
+    if (s_malloc == EMBED_NULL)
     {
         return tables_arena(size);
     }
@@ -188,10 +188,10 @@ void *malloc(embed_word size)
 void *calloc(embed_word count, embed_word size)
 {
     tables_found();
-    if (s_calloc == NULL)
+    if (s_calloc == EMBED_NULL)
     {
         void *const at = tables_arena(count * size);
-        if (at != NULL)
+        if (at != EMBED_NULL)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = at, .bytes = count * size, .val = 0);
         }
@@ -210,7 +210,7 @@ void *realloc(void *at, embed_word size)
         // a block of the arena moved: as much of it as the arena contains past it, which is at least the block
         const embed_word left = (embed_word)((s_arena + TABLES_ARENA) - (unsigned char *)at);
         void *const moved = malloc(size);
-        if (moved != NULL)
+        if (moved != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = moved, .src = at, .bytes = (size < left) ? size : left);
         }
@@ -225,7 +225,7 @@ void *realloc(void *at, embed_word size)
 void free(void *at)
 {
     tables_found();
-    if ((at == NULL) || tables_in_arena(at))
+    if ((at == EMBED_NULL) || tables_in_arena(at))
     {
         return;
     }

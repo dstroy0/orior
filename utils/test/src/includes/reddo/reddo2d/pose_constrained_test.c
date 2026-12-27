@@ -36,12 +36,12 @@ static const char s_rig[] =
 // 1 where the text of the check reads into the skeleton
 static int skeleton_read(void)
 {
-    const unsigned int length = (unsigned int)(sizeof(s_rig) - 1u);
+    const unsigned int length = (unsigned int)(EMBED_SIZEOF(s_rig) - 1u);
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_rig, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }

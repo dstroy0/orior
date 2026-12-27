@@ -47,7 +47,7 @@ typedef struct
 #define CLI_PROBLEMS_MESSAGE 4096u
 
 // the place in the table's cell of the file `at_`
-#define CLI_PROBLEMS_FILE_AT(at_) ((unsigned long long)(at_) * sizeof(ServersProblemFile))
+#define CLI_PROBLEMS_FILE_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(ServersProblemFile))
 
 // A report that waits for a step, in a movable cell. It holds the file's path, and its head where it has diagnostics.
 // `has_file` is 0 where the report takes the file out
@@ -59,8 +59,8 @@ typedef struct
 } ServersProblemsReport;
 
 // The problems, which only a job of their ring reads and writes. They hold the reports that wait for a step and their
-// count, and whether the problems are open to reports. Then the table's cell, NULL for none, the files in it in the
-// order their reports last came, and their errors. Then the check's progress as its last step read it.
+// count, and whether the problems are open to reports. Then the table's cell, EMBED_NULL for none, the files in it in
+// the order their reports last came, and their errors. Then the check's progress as its last step read it.
 //
 // Outside the ring lies the wake that a reporting thread sleeps on while every place is full. Then the check's progress
 // as its last report gave it, and what wakes the view's thread as a report comes
@@ -131,9 +131,9 @@ static int problems_order(const void *one, const void *other)
 // the file `at` of the table, read out of the table's cell
 static ServersProblemFile problems_file_at(const ProblemsCtx *args)
 {
-    ServersProblemFile file = {NULL, 0ULL, 0u, 0};
+    ServersProblemFile file = {EMBED_NULL, 0ULL, 0u, 0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_problems.table, .offset = CLI_PROBLEMS_FILE_AT(args->at), .dst = &file, .bytes = sizeof(file)});
+        .cell = s_problems.table, .offset = CLI_PROBLEMS_FILE_AT(args->at), .dst = &file, .bytes = EMBED_SIZEOF(file)});
     return file;
 }
 
@@ -142,7 +142,7 @@ static unsigned long long problems_path(const ProblemsCtx *args)
 {
     ServerReportHead head = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     const unsigned long long length = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = args->report, .offset = head.path_at, .bytes = PATH_MAX_LEN - 1ULL});
     (void)g_platform_guard->movable_buf_read(
@@ -173,33 +173,36 @@ static void problems_file_built(const ProblemsCtx *args)
     args->file->closed = 0;
     ServerReportHead head = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     // the diagnostics read into a cell of this call, cut, sorted and written back
     ServerStoredDiagnostic *const items = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)head.count + 1ULL) * sizeof(ServerStoredDiagnostic), g_servers_owner);
-    for (unsigned int at = 0u; (items != NULL) && (at < head.count); at += 1u)
+        ((unsigned long long)head.count + 1ULL) * EMBED_SIZEOF(ServerStoredDiagnostic), g_servers_owner);
+    for (unsigned int at = 0u; (items != EMBED_NULL) && (at < head.count); at += 1u)
     {
         items[at] = (ServerStoredDiagnostic){0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->report, .offset = SERVER_REPORT_ITEM_AT(at), .dst = &items[at], .bytes = sizeof(items[at])});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->report,
+                                                                     .offset = SERVER_REPORT_ITEM_AT(at),
+                                                                     .dst = &items[at],
+                                                                     .bytes = EMBED_SIZEOF(items[at])});
         char message[CLI_PROBLEMS_MESSAGE];
-        const unsigned long long read = EMBED_CALL(problems_message, ProblemsCtx, .report = args->report,
-                                                   .item = &items[at], .out = message, .capacity = sizeof(message));
+        const unsigned long long read =
+            EMBED_CALL(problems_message, ProblemsCtx, .report = args->report, .item = &items[at], .out = message,
+                       .capacity = EMBED_SIZEOF(message));
         const unsigned long long line = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = message,
                                                    .at = 0ULL, .size = read, .set = "\n");
         items[at].message_length = (line < read) ? line : items[at].message_length;
         args->file->errors += (items[at].severity == CLI_PROBLEMS_ERROR) ? 1u : 0u;
     }
-    if (items != NULL)
+    if (items != EMBED_NULL)
     {
-        EMBED_CALL(sort_records, SortRecordsCfg, .base = items, .count = head.count, .size = sizeof(items[0]),
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = items, .count = head.count, .size = EMBED_SIZEOF(items[0]),
                    .order = problems_order);
         for (unsigned int at = 0u; at < head.count; at += 1u)
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->report,
                                                                           .offset = SERVER_REPORT_ITEM_AT(at),
                                                                           .src = &items[at],
-                                                                          .bytes = sizeof(items[at])});
+                                                                          .bytes = EMBED_SIZEOF(items[at])});
         }
     }
     g_platform_guard->buf_release(items, g_servers_owner);
@@ -214,7 +217,7 @@ static int problems_report_is(const ProblemsCtx *args)
 {
     ServerReportHead head = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     return g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
                .cell = args->report, .offset = head.path_at, .src = args->path, .bytes = length + 1ULL}) == 0;
@@ -222,7 +225,7 @@ static int problems_report_is(const ProblemsCtx *args)
 
 // The table with the file of `path` taken out, and `file` put at the end where `has_file`. The place of the file of
 // `path` goes into `found`, the count where none did. The new table's files and errors go into `count` and `errors`.
-// Returns the new table's cell, or NULL where nothing changes or the pool has no cell for it
+// Returns the new table's cell, or EMBED_NULL where nothing changes or the pool has no cell for it
 static const CarcerMovableEntry *problems_table_built(const ProblemsCtx *args)
 {
     const unsigned int had = s_problems.count;
@@ -238,13 +241,13 @@ static const CarcerMovableEntry *problems_table_built(const ProblemsCtx *args)
     }
     if ((*args->found == had) && !args->has_file)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const CarcerMovableEntry *const built =
         g_platform_guard->movable_buf_alloc(CLI_PROBLEMS_FILE_AT(had + 1u), g_servers_owner);
-    if (built == NULL)
+    if (built == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *args->count = 0u;
     *args->errors = 0u;
@@ -254,7 +257,7 @@ static const CarcerMovableEntry *problems_table_built(const ProblemsCtx *args)
         {
             const ServersProblemFile one = EMBED_CALL(problems_file_at, ProblemsCtx, .at = at);
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = built, .offset = CLI_PROBLEMS_FILE_AT(*args->count), .src = &one, .bytes = sizeof(one)});
+                .cell = built, .offset = CLI_PROBLEMS_FILE_AT(*args->count), .src = &one, .bytes = EMBED_SIZEOF(one)});
             *args->errors += one.errors;
             *args->count += 1u;
         }
@@ -264,7 +267,7 @@ static const CarcerMovableEntry *problems_table_built(const ProblemsCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = built,
                                                                       .offset = CLI_PROBLEMS_FILE_AT(*args->count),
                                                                       .src = args->file_read,
-                                                                      .bytes = sizeof(*args->file_read)});
+                                                                      .bytes = EMBED_SIZEOF(*args->file_read)});
         *args->errors += args->file_read->errors;
         *args->count += 1u;
     }
@@ -277,7 +280,7 @@ static void problems_woken(void)
     // Explicit cast reads the word as the function pointer stored in it
     void (*const woken)(void) = (void (*)(void))(embed_word)EMBED_CALL(
         embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg, .word = &s_problems.woken);
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }
@@ -315,18 +318,18 @@ static void problems_waited(void *context)
 // that wait, and this thread sleeps while every place is full. A report that comes after the problems close goes back
 static void problems_reported(const ServerDiagnosticsCfg *args)
 {
-    ServersProblemsReport report = {{0}, {NULL, 0ULL, 0u, 0}, 0};
+    ServersProblemsReport report = {{0}, {EMBED_NULL, 0ULL, 0u, 0}, 0};
     ServerReportHead head = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
-    if ((args->report != NULL) && (head.count != 0u) && (args->taken != NULL))
+        &(CarcerMovableCfg){.cell = args->report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
+    if ((args->report != EMBED_NULL) && (head.count != 0u) && (args->taken != EMBED_NULL))
     {
         EMBED_CALL(problems_file_built, ProblemsCtx, .report = args->report, .file = &report.file);
         report.has_file = 1;
         *args->taken = 1;
     }
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(sizeof(report), g_servers_owner);
-    if (cell == NULL)
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(report), g_servers_owner);
+    if (cell == EMBED_NULL)
     {
         if (report.has_file)
         {
@@ -334,11 +337,11 @@ static void problems_reported(const ServerDiagnosticsCfg *args)
         }
         return;
     }
-    VerbaLinea path = {report.path, sizeof(report.path), 0ULL};
+    VerbaLinea path = {report.path, EMBED_SIZEOF(report.path), 0ULL};
     mmgr_line_put(&path, args->path);
     (void)mmgr_line_finish(&path);
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &report, .bytes = sizeof(report)});
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &report, .bytes = EMBED_SIZEOF(report)});
     ProblemsReportJob job = {cell, CLI_PROBLEMS_FULL};
     while (job.answer == CLI_PROBLEMS_FULL)
     {
@@ -374,12 +377,12 @@ static void problems_check_moved(const ServerCheckCfg *args)
 ServersSink servers_problems_sink(const ServersProblemsCfg *args)
 {
     ServersSink sink;
-    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = sizeof(sink)});
+    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = EMBED_SIZEOF(sink)});
     sink.diagnostics = problems_reported;
     sink.check_moved = problems_check_moved;
     sink.emit = problems_emitted;
-    VerbaLinea tree = {sink.tree, sizeof(sink.tree), 0ULL};
-    mmgr_line_put(&tree, (args->root != NULL) ? args->root : "");
+    VerbaLinea tree = {sink.tree, EMBED_SIZEOF(sink.tree), 0ULL};
+    mmgr_line_put(&tree, (args->root != EMBED_NULL) ? args->root : "");
     (void)mmgr_line_finish(&tree);
     return sink;
 }
@@ -389,7 +392,7 @@ static void problems_begin_job(void *context)
 {
     (void)context;
     s_problems.waits = 0u;
-    s_problems.table = NULL;
+    s_problems.table = EMBED_NULL;
     s_problems.count = 0u;
     s_problems.errors = 0u;
     s_problems.done = 0ULL;
@@ -404,7 +407,7 @@ void servers_problems_begin(void (*woken)(void))
     // Explicit cast stores the function pointer as the word that holds it
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken,
                .value = (embed_atomic_uptr_value)(embed_word)woken);
-    job_ring_run(&s_problems_jobs, problems_begin_job, NULL);
+    job_ring_run(&s_problems_jobs, problems_begin_job, EMBED_NULL);
 }
 
 // In a job: every report that waits, in the order of its job, and the table built over it. The table's cell and the
@@ -417,21 +420,21 @@ static int problems_taken(void)
         const CarcerMovableEntry *const cell = s_problems.waiting[at];
         ServersProblemsReport report;
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)});
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = EMBED_SIZEOF(report)});
         unsigned int found = 0u;
         unsigned int count = 0u;
         unsigned int errors = 0u;
         const CarcerMovableEntry *const built =
             EMBED_CALL(problems_table_built, ProblemsCtx, .path = report.path, .file_read = &report.file,
                        .has_file = report.has_file, .found = &found, .count = &count, .errors = &errors);
-        if (built != NULL)
+        if (built != EMBED_NULL)
         {
             if (found < s_problems.count)
             {
                 servers_report_release(
                     &(ServersReportCfg){.report = EMBED_CALL(problems_file_at, ProblemsCtx, .at = found).report});
             }
-            if (s_problems.table != NULL)
+            if (s_problems.table != EMBED_NULL)
             {
                 (void)g_platform_guard->movable_buf_release(s_problems.table, g_servers_owner);
             }
@@ -491,11 +494,11 @@ static void problems_end_job(void *context)
         servers_report_release(
             &(ServersReportCfg){.report = EMBED_CALL(problems_file_at, ProblemsCtx, .at = at).report});
     }
-    if (s_problems.table != NULL)
+    if (s_problems.table != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_problems.table, g_servers_owner);
     }
-    s_problems.table = NULL;
+    s_problems.table = EMBED_NULL;
     s_problems.count = 0u;
     s_problems.errors = 0u;
 }
@@ -503,7 +506,7 @@ static void problems_end_job(void *context)
 void servers_problems_end(void)
 {
     servers_stop_check();
-    job_ring_run(&s_problems_jobs, problems_end_job, NULL);
+    job_ring_run(&s_problems_jobs, problems_end_job, EMBED_NULL);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_problems.room);
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken, .value = 0u);
 }
@@ -523,7 +526,7 @@ static void problems_counts_job(void *context)
         const ServersProblemFile file = EMBED_CALL(problems_file_at, ProblemsCtx, .at = at);
         ServerReportHead head = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
         counts.files += 1u;
         counts.items += head.count;
         counts.rows += 1u + (file.closed ? 0u : head.count);
@@ -570,7 +573,7 @@ static int problems_row_run(const ServersProblemsCfg *args)
         const ServersProblemFile file = EMBED_CALL(problems_file_at, ProblemsCtx, .at = place);
         ServerReportHead head = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
         const unsigned int under = file.closed ? 0u : head.count;
         if (args->at == first)
         {
@@ -595,11 +598,11 @@ static int problems_row_run(const ServersProblemsCfg *args)
                 &(CarcerMovableCfg){.cell = file.report,
                                     .offset = SERVER_REPORT_ITEM_AT(args->at - first - 1u),
                                     .dst = &item,
-                                    .bytes = sizeof(item)});
+                                    .bytes = EMBED_SIZEOF(item)});
             (void)EMBED_CALL(problems_path, ProblemsCtx, .report = file.report, .out = s_path);
             const unsigned long long length =
                 EMBED_CALL(problems_message, ProblemsCtx, .report = file.report, .item = &item, .out = s_message,
-                           .capacity = sizeof(s_message));
+                           .capacity = EMBED_SIZEOF(s_message));
             *args->row = (ProblemRow){0,      s_path,         "",           0ULL, 0u, 0, item.severity, s_message,
                                       length, item.from_line, item.from_col};
             return 1;
@@ -632,21 +635,21 @@ int servers_problems_row(const ServersProblemsCfg *args)
 // the span `at` of the file at `path` read into `span`, in a job
 static int problems_span_run(const ServersProblemsCfg *args)
 {
-    for (unsigned int place = 0u; (args->path != NULL) && (place < s_problems.count); place += 1u)
+    for (unsigned int place = 0u; (args->path != EMBED_NULL) && (place < s_problems.count); place += 1u)
     {
         const CarcerMovableEntry *const report = EMBED_CALL(problems_file_at, ProblemsCtx, .at = place).report;
         if (EMBED_CALL(problems_report_is, ProblemsCtx, .report = report, .path = args->path))
         {
             ServerReportHead head = {0};
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+                &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
             if (args->at >= head.count)
             {
                 return 0;
             }
             ServerStoredDiagnostic item = {0};
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = report, .offset = SERVER_REPORT_ITEM_AT(args->at), .dst = &item, .bytes = sizeof(item)});
+                .cell = report, .offset = SERVER_REPORT_ITEM_AT(args->at), .dst = &item, .bytes = EMBED_SIZEOF(item)});
             *args->span = (ProblemSpan){item.severity, item.from_line, item.from_col, item.to_line, item.to_col};
             return 1;
         }
@@ -684,13 +687,15 @@ static int problems_press_run(const ServersProblemsCfg *args)
         if (args->at == first)
         {
             file.closed = !file.closed;
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = s_problems.table, .offset = CLI_PROBLEMS_FILE_AT(place), .src = &file, .bytes = sizeof(file)});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_problems.table,
+                                                                          .offset = CLI_PROBLEMS_FILE_AT(place),
+                                                                          .src = &file,
+                                                                          .bytes = EMBED_SIZEOF(file)});
             return 0;
         }
         ServerReportHead head = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
         first += 1u + (file.closed ? 0u : head.count);
     }
     return problems_row_run(&(ServersProblemsCfg){.at = args->at, .row = args->row}) && !args->row->is_file;
@@ -730,9 +735,9 @@ static void problems_files_checked(const FilesEachCfg *view)
         (void)EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = at, .path_out = path);
         text_bytes += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     }
-    const unsigned long long list_bytes = ((unsigned long long)files->count + 1ULL) * sizeof(const char *);
+    const unsigned long long list_bytes = ((unsigned long long)files->count + 1ULL) * EMBED_SIZEOF(const char *);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(list_bytes + text_bytes, g_servers_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }
@@ -758,7 +763,7 @@ void servers_problems_check(const ServersProblemsCfg *args)
         servers_stop_check();
         return;
     }
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return;
     }

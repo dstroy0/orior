@@ -116,12 +116,13 @@ void document_lines_get(const DocumentTextSizeCfg *args)
     {
         const char *const newline =
             (at < args->size) ? memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at})
-                              : NULL;
+                              : EMBED_NULL;
         // a newline found lies in the text, at or past `at`
-        const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
+        const unsigned long long end =
+            (newline != EMBED_NULL) ? (unsigned long long)(newline - args->text) : args->size;
         unsigned long long length = end - at;
         const int returned = (length > 0ULL) && (args->text[end - 1ULL] == '\r');
-        lines->crlf = lines->crlf || (returned && (newline != NULL));
+        lines->crlf = lines->crlf || (returned && (newline != EMBED_NULL));
         length -= returned ? 1ULL : 0ULL;
         if (lines->lines >= lines->lines_max)
         {
@@ -129,7 +130,7 @@ void document_lines_get(const DocumentTextSizeCfg *args)
             return;
         }
         lines->start[lines->lines] = lines->used;
-        if (lines->begun != NULL)
+        if (lines->begun != EMBED_NULL)
         {
             lines->begun[lines->lines] = DOC_UNCOLORED;
             lines->ended[lines->lines] = DOC_UNCOLORED;
@@ -146,7 +147,7 @@ void document_lines_get(const DocumentTextSizeCfg *args)
         }
         lines->length[lines->lines] = lines->used - lines->start[lines->lines];
         lines->lines += 1u;
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             return;
         }
@@ -193,7 +194,7 @@ void document_units_write(const DocumentUnitsCountCfg *args)
         const unsigned int character = EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
                                                   .count = args->count, .at = at, .consumed = &consumed);
         at += consumed;
-        VerbaLinea one = {bytes, sizeof(bytes), 0ULL};
+        VerbaLinea one = {bytes, EMBED_SIZEOF(bytes), 0ULL};
         EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &one, .character = character);
         EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)bytes, .length = one.at);
@@ -226,12 +227,12 @@ EMBED_INLINE int joined_get(const DocumentCtx *args)
         units += lines->length[at];
     }
     // the units' bytes rounded up to a boundary of the starts after them
-    const unsigned long long unit_bytes = ((units * sizeof(unsigned short)) + 7ULL) & ~7ULL;
+    const unsigned long long unit_bytes = ((units * EMBED_SIZEOF(unsigned short)) + 7ULL) & ~7ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        unit_bytes + (((unsigned long long)lines->lines + 1ULL) * sizeof(unsigned long long)), g_editor_owner);
+        unit_bytes + (((unsigned long long)lines->lines + 1ULL) * EMBED_SIZEOF(unsigned long long)), g_editor_owner);
     *joined =
         (MatchJoined){(unsigned short *)(void *)cell, 0ULL, (unsigned long long *)(void *)(cell + unit_bytes), 0u};
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -240,7 +241,7 @@ EMBED_INLINE int joined_get(const DocumentCtx *args)
         joined->start[at] = joined->used;
         memor.cpy(&(MemoriaCfg){.dst = joined->unit + joined->used,
                                 .src = lines->unit + lines->start[at],
-                                .bytes = lines->length[at] * sizeof(unsigned short)});
+                                .bytes = lines->length[at] * EMBED_SIZEOF(unsigned short)});
         joined->used += lines->length[at];
         joined->unit[joined->used] = '\n';
         joined->used += 1ULL;
@@ -255,7 +256,7 @@ EMBED_INLINE void joined_let_go(const DocumentCtx *args)
 {
     MatchJoined *joined = args->joined;
     g_platform_guard->buf_release(joined->unit, g_editor_owner);
-    *joined = (MatchJoined){NULL, 0ULL, NULL, 0u};
+    *joined = (MatchJoined){EMBED_NULL, 0ULL, EMBED_NULL, 0u};
 }
 
 // a word's character as find reads one for whole words, where it is ASCII: a character, a digit, `_` or `$`. 1 or 0, or
@@ -348,7 +349,7 @@ static int found_pattern(const DocumentCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     char source[2u * REGEXP_CHARACTERS];
-    VerbaLinea written = {source, sizeof(source), 0ULL};
+    VerbaLinea written = {source, EMBED_SIZEOF(source), 0ULL};
     EMBED_CALL(pattern_source, DocumentCtx, .needle = args->needle, .out = &written);
     if (mmgr_line_finish(&written) == 0ULL)
     {
@@ -360,14 +361,15 @@ static int found_pattern(const DocumentCtx *args)
     {
         longest = (args->lines->length[line] > longest) ? args->lines->length[line] : longest;
     }
-    const unsigned long long bytes = sizeof(RegexpWorkState) + (2ULL * (longest + 1ULL) * sizeof(unsigned int));
+    const unsigned long long bytes =
+        EMBED_SIZEOF(RegexpWorkState) + (2ULL * (longest + 1ULL) * EMBED_SIZEOF(unsigned int));
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("document.not-enough-memory-search"));
         return 0;
     }
-    unsigned int *const characters = (unsigned int *)(void *)(cell + sizeof(RegexpWorkState));
+    unsigned int *const characters = (unsigned int *)(void *)(cell + EMBED_SIZEOF(RegexpWorkState));
     unsigned int *const cols = characters + longest + 1ULL;
     Regexp regexp;
     EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &regexp,
@@ -438,11 +440,11 @@ int document_find_each(const DocumentLinesCfg *args)
     // a unit of the query takes a byte of it at the least. The code writes the unit after the last as a pair's
     // second
     FindWorkState work_state = {
-        {NULL, 0ULL, NULL, 0u},
-        g_platform_guard->temporary_buf_alloc((query_size + 1ULL) * sizeof(unsigned short), g_editor_owner),
-        NULL,
+        {EMBED_NULL, 0ULL, EMBED_NULL, 0u},
+        g_platform_guard->temporary_buf_alloc((query_size + 1ULL) * EMBED_SIZEOF(unsigned short), g_editor_owner),
+        EMBED_NULL,
         0ULL};
-    if (work_state.required == NULL)
+    if (work_state.required == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("document.not-enough-memory-search"));
         return 0;
@@ -473,10 +475,10 @@ int document_find_each(const DocumentLinesCfg *args)
     {
         const unsigned long long fit = (work_state.joined.used / size) + 1ULL;
         work_state.match_capacity = (fit < FIND_MATCHES) ? fit : FIND_MATCHES;
-        work_state.match = g_platform_guard->temporary_buf_alloc(work_state.match_capacity * sizeof(*work_state.match),
-                                                                 g_editor_owner);
+        work_state.match = g_platform_guard->temporary_buf_alloc(
+            work_state.match_capacity * EMBED_SIZEOF(*work_state.match), g_editor_owner);
     }
-    const int with_capacity = !needle_any || (joined && (work_state.match != NULL));
+    const int with_capacity = !needle_any || (joined && (work_state.match != EMBED_NULL));
     if (!with_capacity)
     {
         mmgr_line_put(args->err_msg, command_line_message("document.not-enough-memory-search"));

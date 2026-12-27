@@ -14,14 +14,14 @@
 
 static CliShaped s_shaped;
 
-// the count `statement` asks for is `required`, NULL for none
+// the count `statement` asks for is `required`, EMBED_NULL for none
 static void assert_counted(const char *required, const char *statement, unsigned int dialect)
 {
     char out[256];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     const int counted = EMBED_CALL(cli_sql_length_dialect.unbounded, CliSqlLengthDialectCfg, .statement = statement,
                                    .length = CLI_UNITY_LENGTH(statement), .dialect = dialect, .out = &line);
-    if (required == NULL)
+    if (required == EMBED_NULL)
     {
         TEST_ASSERT_FALSE(counted);
     }
@@ -113,7 +113,7 @@ void test_a_where_in_a_subquery_does_not_bound_the_update(void)
 
 void test_an_update_with_a_where_is_not_counted(void)
 {
-    assert_counted(NULL, "update t set n = 1 where k = 2", CLI_SQL_POSTGRES);
+    assert_counted(EMBED_NULL, "update t set n = 1 where k = 2", CLI_SQL_POSTGRES);
 }
 
 void test_a_deletes_using_is_counted_with_it(void)
@@ -144,12 +144,12 @@ void test_a_truncate_of_many_tables_adds_their_counts(void)
 
 void test_a_where_adjacent_a_string_of_where_bounds_the_delete(void)
 {
-    assert_counted(NULL, "delete from t where 'where' = ''", CLI_SQL_POSTGRES);
+    assert_counted(EMBED_NULL, "delete from t where 'where' = ''", CLI_SQL_POSTGRES);
 }
 
 void test_a_read_is_not_counted(void)
 {
-    assert_counted(NULL, "select 1", CLI_SQL_POSTGRES);
+    assert_counted(EMBED_NULL, "select 1", CLI_SQL_POSTGRES);
 }
 
 void test_a_created_table_is_named(void)

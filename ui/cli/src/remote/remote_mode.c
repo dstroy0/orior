@@ -77,15 +77,18 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
     }
     const ModeOutHead head = {channel, size};
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + ((size != 0ULL) ? size : 1ULL), g_remote_owner);
+        g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(head) + ((size != 0ULL) ? size : 1ULL), g_remote_owner);
     // The writes land in this call's cell, sized to both. MMgr refuses a write only past a cell's end or on a free
     // entry, and neither write fails. The coverage report drops their tests
     const int written =
-        (cell != NULL) &&
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
-        ((size == 0ULL) || g_platform_guard->movable_buf_write(
-                               &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head), .src = bytes, .bytes = size}));
+        (cell != EMBED_NULL) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = 0ULL,
+                                .src = &head,
+                                .bytes = EMBED_SIZEOF(head)}) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
+        ((size == 0ULL) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                               .cell = cell, .offset = EMBED_SIZEOF(head), .src = bytes, .bytes = size}));
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
@@ -116,17 +119,17 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
 }
 
 // The cell of the next message on the outbound ring, popped and its place released, on the mode's thread. The cell,
-// or NULL where no message waits. The caller gives the cell back
+// or EMBED_NULL where no message waits. The caller gives the cell back
 static const CarcerMovableEntry *mode_out_taken(void)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&s_out, s_out_taken, &stamp))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_out_turnstiles, address, &s_out, stamp,
                      &popped, &found);
@@ -146,26 +149,26 @@ static int mode_out_step(void)
     int worked = 0;
     for (;;)
     {
-        const CarcerMovableEntry *const cell = (s_out_waiting != NULL) ? s_out_waiting : mode_out_taken();
-        s_out_waiting = NULL;
-        if (cell == NULL)
+        const CarcerMovableEntry *const cell = (s_out_waiting != EMBED_NULL) ? s_out_waiting : mode_out_taken();
+        s_out_waiting = EMBED_NULL;
+        if (cell == EMBED_NULL)
         {
             return worked;
         }
         ModeOutHead head = {0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
         unsigned char *const bytes =
             g_platform_guard->temporary_buf_alloc((head.size != 0ULL) ? head.size : 1ULL, g_remote_owner);
-        if (bytes == NULL)
+        if (bytes == EMBED_NULL)
         {
             s_out_waiting = cell;
             return worked;
         }
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head), .dst = bytes, .bytes = head.size});
+            &(CarcerMovableCfg){.cell = cell, .offset = EMBED_SIZEOF(head), .dst = bytes, .bytes = head.size});
         char why[128];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         // a channel of the link, below what an unsigned int counts
         const unsigned int channel = (unsigned int)head.channel;
         const unsigned int answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_mode.link, .channel = channel,
@@ -189,8 +192,8 @@ static int mode_out_step(void)
 static void mode_out_dropped(void)
 {
     (void)g_platform_guard->movable_buf_release(s_out_waiting, g_remote_owner);
-    s_out_waiting = NULL;
-    for (const CarcerMovableEntry *cell = mode_out_taken(); cell != NULL; cell = mode_out_taken())
+    s_out_waiting = EMBED_NULL;
+    for (const CarcerMovableEntry *cell = mode_out_taken(); cell != EMBED_NULL; cell = mode_out_taken())
     {
         (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
     }
@@ -265,7 +268,7 @@ static void mode_piped_ended(void)
     }
     (void)platform_program_waited(&s_mode.piped);
     platform_program_closed(&s_mode.piped);
-    memor.set(&(MemoriaCfg){.dst = &s_mode.piped, .val = 0, .bytes = sizeof(s_mode.piped)});
+    memor.set(&(MemoriaCfg){.dst = &s_mode.piped, .val = 0, .bytes = EMBED_SIZEOF(s_mode.piped)});
 }
 
 // It begins the way of the mode at `now_ms`. That is an ssh to the far host, or the program of docker or wsl that runs
@@ -289,26 +292,27 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
     {
         // The words of the way's program take a cell of the call, and the call gives it back once the program starts.
         // Its errors go to nothing, as no reader drains them
-        Words *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_remote_owner);
-        if (words == NULL)
+        Words *const words = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*words), g_remote_owner);
+        if (words == EMBED_NULL)
         {
             mmgr_line_put(err_msg, command_line_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
-        CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(sizeof(*address), g_remote_owner);
-        if (address == NULL)
+        CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*address), g_remote_owner);
+        if (address == EMBED_NULL)
         {
             g_platform_guard->buf_release(words, g_remote_owner);
             mmgr_line_put(err_msg, command_line_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
-        memor.set(&(MemoriaCfg){.dst = address, .val = 0, .bytes = sizeof(*address)});
+        memor.set(&(MemoriaCfg){.dst = address, .val = 0, .bytes = EMBED_SIZEOF(*address)});
         address->way = s_mode.way;
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = address->name, .src = s_mode.host, .cap = sizeof(address->name)});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = address->name, .src = s_mode.host, .cap = EMBED_SIZEOF(address->name)});
         if (s_mode.way == CLI_LINK_LOCAL)
         {
             // on this machine the far imp is the program itself, with no shell before it
-            memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
+            memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = EMBED_SIZEOF(*words)});
             const char *const serve[4] = {s_mode.program, "sessions", "remote-serve", s_mode.folder};
             for (unsigned int at = 0u; at < 4u; at += 1u)
             {
@@ -343,7 +347,7 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         }
         platform_pipe_unwaited(s_mode.piped.in);
         s_mode.piped_ended = 0;
-        transport = (CliRemoteTransport){mode_piped_write, mode_piped_read, NULL};
+        transport = (CliRemoteTransport){mode_piped_write, mode_piped_read, EMBED_NULL};
     }
     EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_mode.link, .transport = &transport, .now_ms = now_ms);
     return 1;
@@ -374,7 +378,7 @@ static int mode_way_lost(void)
 static int mode_joined(unsigned long long now_ms)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     return mode_way_begun(now_ms, &err_msg);
 }
 
@@ -455,20 +459,22 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("remote-mode.remote-mode-runs-already"));
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = sizeof(s_mode)});
+    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = EMBED_SIZEOF(s_mode)});
     // a message that a sender pushed as the mode before this one ended goes back unsent
     mode_out_dropped();
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.host, .src = args->host, .cap = sizeof(s_mode.host)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.user, .src = args->user, .cap = sizeof(s_mode.user)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.command, .src = args->command, .cap = sizeof(s_mode.command)});
-    if (args->program != NULL)
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.host, .src = args->host, .cap = EMBED_SIZEOF(s_mode.host)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.user, .src = args->user, .cap = EMBED_SIZEOF(s_mode.user)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_mode.command, .src = args->command, .cap = EMBED_SIZEOF(s_mode.command)});
+    if (args->program != EMBED_NULL)
     {
         (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = s_mode.program, .src = args->program, .cap = sizeof(s_mode.program)});
+            &(CatenaFinitaCfg){.dst = s_mode.program, .src = args->program, .cap = EMBED_SIZEOF(s_mode.program)});
     }
-    if (args->folder != NULL)
+    if (args->folder != EMBED_NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.folder, .src = args->folder, .cap = sizeof(s_mode.folder)});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = s_mode.folder, .src = args->folder, .cap = EMBED_SIZEOF(s_mode.folder)});
     }
     s_mode.rekey_bytes = args->rekey_bytes;
     s_mode.way = args->way;
@@ -482,7 +488,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     // the link's name: `user@host` over ssh, else the way and the container or the distribution
     static const char *const s_ways[4] = {"", "docker:", "wsl:", "local:"};
     char name[NAME_MAX_LEN];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     if (s_mode.way == CLI_LINK_SSH)
     {
         mmgr_line_put(&named, s_mode.user);
@@ -495,12 +501,12 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     mmgr_line_put(&named, s_mode.host);
     (void)mmgr_line_finish(&named);
     if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_mode.link, .name = name, .far = 0, .recv = mode_recv,
-                    .context = NULL, .err_msg = args->err_msg))
+                    .context = EMBED_NULL, .err_msg = args->err_msg))
     {
         return 0;
     }
     char why[512];
-    VerbaLinea first = {why, sizeof(why), 0ULL};
+    VerbaLinea first = {why, EMBED_SIZEOF(why), 0ULL};
     // the first join reports why it failed, and the thread tries again after it
     if (!mode_way_begun(clock_milliseconds(), &first))
     {
@@ -515,13 +521,13 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     // the ask for the far tree waits in the link until the far host takes it
     (void)cli_remote_tree_asked(&s_mode.link);
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = &s_mode.link);
-    s_mode.thread = (Thread){mode_thread, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_mode.thread = (Thread){mode_thread, EMBED_NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     EMBED_ATOMIC_STORE(&s_mode.thread_live, 1u);
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_mode.thread))
     {
         EMBED_ATOMIC_STORE(&s_mode.thread_live, 0u);
         EMBED_ATOMIC_STORE(&s_mode.running, 0u);
-        EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
+        EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = EMBED_NULL);
         mode_way_ended();
         EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
         mmgr_line_put(args->err_msg, command_line_message("remote-mode.thread-remote-mode-did"));
@@ -540,7 +546,7 @@ void cli_remote_mode_ended(void)
     EMBED_ATOMIC_STORE(&s_mode.running, 0u);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_mode_wake);
     mode_thread_waited();
-    EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
+    EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = EMBED_NULL);
     mode_out_dropped();
     cli_remote_programs_fresh();
     cli_remote_tree_ended();

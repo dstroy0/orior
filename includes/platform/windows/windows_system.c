@@ -56,10 +56,10 @@ void platform_temp_folder(const FolderCtx *args)
 
 unsigned long long event_inheritable(void)
 {
-    SECURITY_ATTRIBUTES attributes = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
-    const HANDLE event = CreateEventW(&attributes, FALSE, FALSE, NULL);
+    SECURITY_ATTRIBUTES attributes = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, TRUE};
+    const HANDLE event = CreateEventW(&attributes, FALSE, FALSE, EMBED_NULL);
     // a handle is a pointer's width, which an unsigned long long stores
-    return (event != NULL) ? (unsigned long long)(embed_word)event : 0ULL;
+    return (event != EMBED_NULL) ? (unsigned long long)(embed_word)event : 0ULL;
 }
 
 int platform_event_set(const EventCtx *args)
@@ -112,7 +112,7 @@ void clock_civil(const ClockCivilCtx *args)
     const FILETIME file = {(DWORD)(ticks & 0xFFFFFFFFULL), (DWORD)(ticks >> 32u)};
     SYSTEMTIME universal;
     SYSTEMTIME local;
-    if (!FileTimeToSystemTime(&file, &universal) || !SystemTimeToTzSpecificLocalTime(NULL, &universal, &local))
+    if (!FileTimeToSystemTime(&file, &universal) || !SystemTimeToTzSpecificLocalTime(EMBED_NULL, &universal, &local))
     {
         return;
     }
@@ -123,12 +123,12 @@ void clock_civil(const ClockCivilCtx *args)
 void command_line_logon_by_name(const CapacityLogonCtx *args)
 {
     VerbaLinea named = {args->logon, args->capacity_bytes, 0ULL};
-    HANDLE token = NULL;
+    HANDLE token = EMBED_NULL;
     if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
     {
         TOKEN_STATISTICS statistics;
         DWORD length = 0u;
-        const BOOL read = GetTokenInformation(token, TokenStatistics, &statistics, sizeof(statistics), &length);
+        const BOOL read = GetTokenInformation(token, TokenStatistics, &statistics, EMBED_SIZEOF(statistics), &length);
         CloseHandle(token);
         if (read)
         {

@@ -56,16 +56,16 @@ static const char *value_of(const char *name)
     const CliRequestsText *const value =
         EMBED_CALL(cli_requests_size_name_internal.value, CliRequestsSizeNameCtx, .values_read = &s_values,
                    .name = name, .size = CLI_UNITY_LENGTH(name));
-    return (value != NULL) ? EMBED_CALL(cli_requests_pool_internal.text, CliRequestsPoolCtx, .pool = s_values.text,
-                                        .text_requests_text = *value)
-                           : "";
+    return (value != EMBED_NULL) ? EMBED_CALL(cli_requests_pool_internal.text, CliRequestsPoolCtx,
+                                              .pool = s_values.text, .text_requests_text = *value)
+                                 : "";
 }
 
 // the values' cell given back and the values emptied
 static void values_released(void)
 {
     g_platform_guard->buf_release(s_values.text, g_requests_owner);
-    s_values.text = NULL;
+    s_values.text = EMBED_NULL;
     s_values.capacity = 0ULL;
     s_values.used = 0ULL;
     s_values.count = 0u;
@@ -74,7 +74,7 @@ static void values_released(void)
 // a tree with a shared environment file and a .gitignore, and the private file made
 static void private_created(VerbaLinea *out)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     root_created("requests_private");
     cli_unity_file(s_root, "api/" CLI_REQUESTS_PUBLIC, "{\"local\": {}, \"stage\": {}}");
     cli_unity_file(s_root, ".gitignore", "target");
@@ -87,7 +87,7 @@ static unsigned long long body_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_body, sizeof(s_body));
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_body, EMBED_SIZEOF(s_body));
     return (size != QRY_MEMBER_UNREAD) ? size : 0ULL;
 }
 
@@ -110,9 +110,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;
@@ -123,8 +123,8 @@ void tearDown(void)
 
 void test_the_environments_names_and_files_are_read(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     environments_written();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.environments, CliRequestsTextCfg, .root = s_root,
                                 .path = "api/v1/calls.http", .out = &out, .err_msg = &err_msg));
@@ -135,7 +135,7 @@ void test_the_environments_names_and_files_are_read(void)
 
 void test_the_private_values_are_over_the_shared_and_shared_reaches_every_environment(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     environments_written();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_err_msg_root_internal.values, CliRequestsErrMsgRootCtx, .root = s_root,
                                 .path = "api/v1/calls.http", .env = "dev", .values = &s_values, .err_msg = &err_msg));
@@ -147,7 +147,7 @@ void test_the_private_values_are_over_the_shared_and_shared_reaches_every_enviro
 
 void test_the_environments_and_their_values_are_read_in_cells_each_released(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     environments_written();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_err_msg_root_internal.values, CliRequestsErrMsgRootCtx, .root = s_root,
                                 .path = "api/v1/calls.http", .env = "dev", .values = &s_values, .err_msg = &err_msg));
@@ -171,14 +171,14 @@ void test_a_certificate_is_checked_unless_the_environment_specifies_not_to(void)
 
 void test_the_private_file_is_created_adjacent_the_file(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     private_created(&out);
     CLI_TEST_ASSERT_TEXT("\"api/" CLI_REQUESTS_PRIVATE "\"", s_out, out.at);
 }
 
 void test_the_private_file_has_the_shared_files_environments(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     unsigned int read = JSON_NONE;
     private_created(&out);
     const unsigned long long size = body_read("api/" CLI_REQUESTS_PRIVATE);
@@ -191,7 +191,7 @@ void test_the_private_file_has_the_shared_files_environments(void)
 
 void test_the_private_file_is_named_in_the_gitignore(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     private_created(&out);
     const unsigned long long size = body_read(".gitignore");
     CLI_TEST_ASSERT_TEXT("target\n" CLI_REQUESTS_PRIVATE "\n", s_body, size);
@@ -199,8 +199,8 @@ void test_the_private_file_is_named_in_the_gitignore(void)
 
 void test_the_private_file_created_again_stores_the_one_there_and_is_named_once(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     private_created(&out);
     out.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.private_init, CliRequestsTextCfg, .root = s_root,

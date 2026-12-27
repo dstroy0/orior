@@ -57,7 +57,7 @@ void inflate_align(InflateStream *stream)
 
 int inflate_build(InflateHuffman *huffman, const unsigned char *lengths, unsigned int count, int single_permitted)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = huffman, .bytes = sizeof(*huffman), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = huffman, .bytes = EMBED_SIZEOF(*huffman), .val = 0u);
     unsigned int used = 0u;
     for (unsigned int symbol = 0u; symbol < count; symbol += 1u)
     {

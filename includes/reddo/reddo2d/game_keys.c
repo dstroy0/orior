@@ -20,13 +20,16 @@ typedef struct
 } GameKeysShape;
 
 static const GameKeysShape s_shapes[GAME_STATEMENTS] = {
-    {{"name", NULL, NULL}, 1u, 0u},        {{"width", "height", NULL}, 2u, 0u}, {{"speed", NULL, NULL}, 1u, 0u},
-    {{"name", "path", NULL}, 2u, 0u},      {{"name", "path", NULL}, 2u, 0u},    {{"name", NULL, NULL}, 1u, 2u},
-    {{"object", "name", "value"}, 3u, 0u}, {{"object", "x", "y"}, 3u, 4u},      {{"path", "size", NULL}, 2u, 0u},
-    {{"name", "path", NULL}, 2u, 0u},      {{"name", "kind", NULL}, 2u, 3u},    {{"light", "x", "y"}, 3u, 0u},
-    {{"index", "mode", NULL}, 2u, 3u},     {{"object", "x", "y"}, 3u, 0u},      {{"scale", NULL, NULL}, 1u, 0u},
-    {{"scale", NULL, NULL}, 1u, 0u},       {{"map", "layer", NULL}, 2u, 3u},    {{"mode", NULL, NULL}, 1u, 0u},
-    {{"mode", NULL, NULL}, 1u, 0u},        {{"mode", NULL, NULL}, 1u, 0u}};
+    {{"name", EMBED_NULL, EMBED_NULL}, 1u, 0u},  {{"width", "height", EMBED_NULL}, 2u, 0u},
+    {{"speed", EMBED_NULL, EMBED_NULL}, 1u, 0u}, {{"name", "path", EMBED_NULL}, 2u, 0u},
+    {{"name", "path", EMBED_NULL}, 2u, 0u},      {{"name", EMBED_NULL, EMBED_NULL}, 1u, 2u},
+    {{"object", "name", "value"}, 3u, 0u},       {{"object", "x", "y"}, 3u, 4u},
+    {{"path", "size", EMBED_NULL}, 2u, 0u},      {{"name", "path", EMBED_NULL}, 2u, 0u},
+    {{"name", "kind", EMBED_NULL}, 2u, 3u},      {{"light", "x", "y"}, 3u, 0u},
+    {{"index", "mode", EMBED_NULL}, 2u, 3u},     {{"object", "x", "y"}, 3u, 0u},
+    {{"scale", EMBED_NULL, EMBED_NULL}, 1u, 0u}, {{"scale", EMBED_NULL, EMBED_NULL}, 1u, 0u},
+    {{"map", "layer", EMBED_NULL}, 2u, 3u},      {{"mode", EMBED_NULL, EMBED_NULL}, 1u, 0u},
+    {{"mode", EMBED_NULL, EMBED_NULL}, 1u, 0u},  {{"mode", EMBED_NULL, EMBED_NULL}, 1u, 0u}};
 
 // the keys of a blend style after its mode: a mask of one word, and a word alone
 static const StatementKey s_style_keys[] = {{"mask", 0u, STATEMENT_WORD, 0u}, {"inverted", 0u, STATEMENT_TRUTH, 0u}};
@@ -124,7 +127,7 @@ unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args)
                                     .from = REDDO2D_NONE,
                                     .keyed = 0u};
     }
-    const StatementKey *keys = NULL;
+    const StatementKey *keys = EMBED_NULL;
     unsigned int keys_count = 0u;
     unsigned int alone = STATEMENT_KEYS_MOST;
     if (statement == GAME_STATEMENT_OBJECT)
@@ -146,7 +149,7 @@ unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args)
     if (statement == GAME_STATEMENT_BLEND_STYLE)
     {
         keys = s_style_keys;
-        keys_count = (unsigned int)(sizeof(s_style_keys) / sizeof(s_style_keys[0]));
+        keys_count = (unsigned int)(EMBED_SIZEOF(s_style_keys) / EMBED_SIZEOF(s_style_keys[0]));
         alone = STATEMENT_TRUTH;
     }
     keys_laid(rows + shape->count, keys, keys_count, alone);

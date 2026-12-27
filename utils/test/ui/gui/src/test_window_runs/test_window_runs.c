@@ -27,7 +27,7 @@ static char s_calls[2048];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -44,7 +44,7 @@ static char s_notice[ERR_MSG_MAX_LEN];
 
 static void notice_given(const NoticesCfg *args)
 {
-    VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
+    VerbaLinea line = {s_notice, EMBED_SIZEOF(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
@@ -65,7 +65,7 @@ static int view_path_at_given(const ViewAtCfg *args)
     return s_path_reads;
 }
 
-// the tree's top, NULL for none
+// the tree's top, EMBED_NULL for none
 static const char *s_root;
 
 static const char *root_given(void)
@@ -85,24 +85,24 @@ static int same_end(const char *path, unsigned long long length, const char *end
 static void file_open_given(const GuiWindowCtx *args)
 {
     char word[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
+    VerbaLinea line = {word, EMBED_SIZEOF(word), 0ULL};
     mmgr_line_put(&line, "open-");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
     called(word);
 }
 
-// the formatter's language of a file, NULL for none, and its width, 0 for none
+// the formatter's language of a file, EMBED_NULL for none, and its width, 0 for none
 static const char *s_format_language;
 static unsigned int s_format_width;
 
 static int language_get_given(const CliFormatCfg *args)
 {
-    if (s_format_language != NULL)
+    if (s_format_language != EMBED_NULL)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id, .src = s_format_language, .cap = NAME_MAX_LEN});
     }
-    return s_format_language != NULL;
+    return s_format_language != EMBED_NULL;
 }
 
 static int width_given(const CliFormatPathLanguageCfg *args)
@@ -128,7 +128,7 @@ static int trust_answer_given(const CliTrustTreeCfg *args)
 
 static int dialog_ask_given(const GuiWindowDialogAskCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_dialog_body, .src = args->body, .cap = sizeof(s_dialog_body)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_dialog_body, .src = args->body, .cap = EMBED_SIZEOF(s_dialog_body)});
     s_dialog_owner = args->owner;
     called("dialog");
     return s_dialog_opens;
@@ -260,7 +260,7 @@ static char s_tree[PATH_MAX_LEN];
 void setUp(void)
 {
     cli_unity_begun();
-    s_format_language = NULL;
+    s_format_language = EMBED_NULL;
     s_format_width = 0u;
     s_answered = 0;
     s_trusted = 0;
@@ -271,15 +271,15 @@ void setUp(void)
     s_question_waits = 1;
     s_rights_answer = 99u;
     s_rights_reads = 0u;
-    s_window_woken = NULL;
-    memor.set(&(MemoriaCfg){.dst = &s_test_window, .val = 0, .bytes = sizeof(s_test_window)});
+    s_window_woken = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = &s_test_window, .val = 0, .bytes = EMBED_SIZEOF(s_test_window)});
     cli_view_panes_begin();
-    memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
+    memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = EMBED_SIZEOF(s_frame)});
     gui_preferences_clear();
     gui_questions_clear();
     gui_redraw.begin();
-    gui_editor_set.frame(&(GuiEditorSetCfg){.frame = NULL});
-    gui_editor_set.path(&(GuiEditorSetCfg){.path = NULL});
+    gui_editor_set.frame(&(GuiEditorSetCfg){.frame = EMBED_NULL});
+    gui_editor_set.path(&(GuiEditorSetCfg){.path = EMBED_NULL});
     s_calls[0] = '\0';
     s_notice[0] = '\0';
     s_displayed = -1;
@@ -361,11 +361,11 @@ void test_the_margin_is_the_formatters_width_of_the_editors_file(void)
     s_format_width = 0u;
     margin_stepped("o.c");
     TEST_ASSERT_EQUAL_UINT(0u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
-    s_format_language = NULL;
+    s_format_language = EMBED_NULL;
     margin_stepped("p.c");
-    margin_stepped(NULL);
+    margin_stepped(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
-    s_root = NULL;
+    s_root = EMBED_NULL;
     margin_stepped("q.c");
     TEST_ASSERT_EQUAL_UINT(0u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
 }

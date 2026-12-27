@@ -17,14 +17,14 @@ const char *keychain_program(void)
 int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf)
 {
     const char *const words[10] = {"security", "add-generic-password", "-U", "-s",         named,
-                                   "-a",       args->account,          "-w", args->secret, NULL};
-    return EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                      .run_result = run_result, .err_msg = err_buf);
+                                   "-a",       args->account,          "-w", args->secret, EMBED_NULL};
+    return EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                      .count = 0u, .run_result = run_result, .err_msg = err_buf);
 }
 
 void keychain_lookup_words(const char **words, const char *named, const char *account)
 {
-    const char *const lookup[8] = {"security", "find-generic-password", "-s", named, "-a", account, "-w", NULL};
+    const char *const lookup[8] = {"security", "find-generic-password", "-s", named, "-a", account, "-w", EMBED_NULL};
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         words[at] = lookup[at];
@@ -33,7 +33,7 @@ void keychain_lookup_words(const char **words, const char *named, const char *ac
 
 void keychain_clear_words(const char **words, const char *named, const char *account)
 {
-    const char *const clear[7] = {"security", "delete-generic-password", "-s", named, "-a", account, NULL};
+    const char *const clear[7] = {"security", "delete-generic-password", "-s", named, "-a", account, EMBED_NULL};
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         words[at] = clear[at];

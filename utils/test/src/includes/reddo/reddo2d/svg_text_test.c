@@ -107,7 +107,7 @@ static unsigned int painted(const char *text, unsigned int face)
             ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document, .raster = &s_raster,
                          .transform = {.scale_x = 1.0f, .scale_y = 1.0f}, .first_shape = 0u,
                          .shapes = s_document.shapes_drawn, .programs = s_programs, .programs_count = 1u,
-                         .face = (face == 1u) ? s_face_given : NULL, .owner = g_view_owner, .shape_out = &s_shape,
+                         .face = (face == 1u) ? s_face_given : EMBED_NULL, .owner = g_view_owner, .shape_out = &s_shape,
                          .reach_out = s_reach)
             : read;
     if (answer == REDDO2D_READ)
@@ -181,12 +181,12 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     unsigned int line = 0u;
     const unsigned int read =
-        EMBED_CALL(font_program.read, FontProgramCfg, .text = s_program_text, .size = sizeof(s_program_text) - 1u,
+        EMBED_CALL(font_program.read, FontProgramCfg, .text = s_program_text, .size = EMBED_SIZEOF(s_program_text) - 1u,
                    .owner = g_view_owner, .program_out = &s_program, .line_out = &line);
     s_programs[0] = &s_program;
     const int face = EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_face, .data = s_face_bytes,
                                 .size = SVG_TEXT_FACE_BYTES, .ranges = s_face_ranges);
-    s_face_given = (face != 0) ? &s_face : NULL;
+    s_face_given = (face != 0) ? &s_face : EMBED_NULL;
     cli_check((read == FONT_READ) && (face != 0), "the program box and the code face read");
     runs_checked();
     fonts_checked();

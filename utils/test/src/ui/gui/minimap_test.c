@@ -86,7 +86,7 @@ int program_main(int word_count, char **words)
     const Rect side_menu_rect = {frame.map.x + frame.map.width - side_menu, frame.map.y, side_menu, frame.map.height};
     cli_check(!all_colored(&raster, side_menu_rect, MINIMAP_TEST_UNDER),
               "the overview side_menu is at the map's right");
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

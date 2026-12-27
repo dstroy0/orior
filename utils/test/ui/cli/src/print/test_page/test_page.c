@@ -16,7 +16,7 @@
 static const CliPrintListing *listing_of(unsigned int count, const char *(*lines)(const AtCfg *args))
 {
     static char s_text[1u << 16u];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&text, "{\"title\":\"t\",\"lines\":[");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -32,8 +32,8 @@ static const CliPrintListing *listing_of(unsigned int count, const char *(*lines
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_text, text.at, &read);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliPrintListing *listing = NULL;
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    CliPrintListing *listing = EMBED_NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
     return listing;
@@ -52,7 +52,7 @@ static const char *three_lines(const AtCfg *args)
 static const char *numbered_lines(const AtCfg *args)
 {
     static char s_number[16];
-    VerbaLinea line = {s_number, sizeof(s_number), 0ULL};
+    VerbaLinea line = {s_number, EMBED_SIZEOF(s_number), 0ULL};
     mmgr_line_decimal(&line, args->at, 1u);
     (void)mmgr_line_finish(&line);
     return s_number;
@@ -62,7 +62,7 @@ static const char *numbered_lines(const AtCfg *args)
 static CliPrintLayout a4_layout(int landscape)
 {
     CliPrintLayout layout;
-    memor.set(&(MemoriaCfg){.dst = &layout, .val = 0, .bytes = sizeof(layout)});
+    memor.set(&(MemoriaCfg){.dst = &layout, .val = 0, .bytes = EMBED_SIZEOF(layout)});
     memor.cpy(&(MemoriaCfg){.dst = layout.paper, .src = "a4", .bytes = 3u});
     layout.landscape = landscape;
     layout.copies = 1u;
@@ -224,7 +224,7 @@ void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(v
     for (unsigned int extra = 0u; extra < 2u; extra += 1u)
     {
         // a list of NAME_MAX_LEN bytes, then one byte shorter: "1," again and again, then 9s to fill it
-        VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+        VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
         mmgr_line_put(&text, "{\"pages\":\"");
         for (unsigned int at = extra + 1u; at < NAME_MAX_LEN; at += 1u)
         {
@@ -233,14 +233,14 @@ void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(v
         mmgr_line_put(&text, "9\"}");
         (void)mmgr_line_finish(&text);
         why[0] = '\0';
-        TEST_ASSERT_EQUAL_INT(extra, layout_read(s_text, &s_layout, why, sizeof(why)));
+        TEST_ASSERT_EQUAL_INT(extra, layout_read(s_text, &s_layout, why, EMBED_SIZEOF(why)));
         TEST_ASSERT_EQUAL_STRING((extra == 0u) ? "the list of pages is longer than impero reads" : "", why);
     }
     TEST_ASSERT_TRUE(s_layout.has_pages);
     TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u,
                              cellul.len(&(CatenaFinitaCfg){.src = s_layout.pages, .cap = NAME_MAX_LEN}));
     // no list
-    TEST_ASSERT_TRUE(layout_read("{}", &s_layout, why, sizeof(why)));
+    TEST_ASSERT_TRUE(layout_read("{}", &s_layout, why, EMBED_SIZEOF(why)));
     TEST_ASSERT_FALSE(s_layout.has_pages);
     TEST_ASSERT_EQUAL_STRING("", s_layout.pages);
 }
@@ -248,7 +248,7 @@ void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(v
 void test_a_listings_title_past_its_room_shows_cut_to_it(void)
 {
     static char s_text[PATH_MAX_LEN * 2u];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&text, "{\"title\":\"");
     for (unsigned int at = 0u; at < PATH_MAX_LEN + 10u; at += 1u)
     {
@@ -259,8 +259,8 @@ void test_a_listings_title_past_its_room_shows_cut_to_it(void)
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_text, text.at, &read);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliPrintListing *listing = NULL;
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    CliPrintListing *listing = EMBED_NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u,

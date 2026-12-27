@@ -29,7 +29,7 @@ EMBED_INLINE unsigned long long tidy_units(const ViewTidyCtx *args)
 {
     unsigned long long count = 0ULL;
     (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = args->key, .line = args->line,
-                     .count = &count, .dst = NULL, .capacity = 0ULL);
+                     .count = &count, .dst = EMBED_NULL, .capacity = 0ULL);
     return count;
 }
 
@@ -122,8 +122,8 @@ static void view_tidy_read(const EachTextLengthCfg *args)
     const char *const text = args->text;
     const unsigned long long size = args->length;
     const unsigned long long lines = EMBED_CALL(tidy_lines, ViewTidyCtx, .text = text, .size = size);
-    Edit *const edits = g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(Edit), g_view_owner);
-    if (edits == NULL)
+    Edit *const edits = g_platform_guard->temporary_buf_alloc((lines + 1ULL) * EMBED_SIZEOF(Edit), g_view_owner);
+    if (edits == EMBED_NULL)
     {
         mmgr_line_put(ask->err_msg, command_line_message("view-tidy.cells-cannot-meet-edits"));
         tidied->failed = 1;
@@ -157,7 +157,7 @@ static void view_tidy_read(const EachTextLengthCfg *args)
 
 int cli_view_tidy(const CliViewTidyCfg *args)
 {
-    ViewTidied tidied = {args, NULL, 0u, 0};
+    ViewTidied tidied = {args, EMBED_NULL, 0u, 0};
     if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = view_tidy_read,
                     .context = &tidied))
     {
@@ -311,7 +311,7 @@ static void view_format_read(const EachTextLengthCfg *args)
     const CliViewFormatCfg *const ask = formatted->ask;
     const unsigned long long capacity = (args->length * 2ULL) + CLI_VIEW_FORMAT_ROOM;
     formatted->formatted = g_platform_guard->temporary_buf_alloc(capacity, g_view_owner);
-    if (formatted->formatted == NULL)
+    if (formatted->formatted == EMBED_NULL)
     {
         mmgr_line_put(ask->err_msg, command_line_message("view-tidy.cells-cannot-meet-formatted"));
         return;
@@ -326,7 +326,7 @@ static void view_format_read(const EachTextLengthCfg *args)
 
 int cli_view_format(const CliViewFormatCfg *args)
 {
-    ViewFormatted text = {args, NULL, 0ULL, 0, 0};
+    ViewFormatted text = {args, EMBED_NULL, 0ULL, 0, 0};
     if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = view_format_read,
                     .context = &text))
     {
@@ -334,7 +334,7 @@ int cli_view_format(const CliViewFormatCfg *args)
         return 0;
     }
     char *const formatted = text.formatted;
-    if (formatted == NULL)
+    if (formatted == EMBED_NULL)
     {
         return 0;
     }

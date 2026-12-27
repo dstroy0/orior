@@ -39,7 +39,7 @@ unsigned int world_ragdoll_taken(Reddo2dWorld *world, unsigned int object)
     world->ragdolls_limp &= ~(1u << at);
     world->ragdolls_across &= ~(1u << at);
     world->ragdolls_down &= ~(1u << at);
-    world->ragdoll_live[at] = NULL;
+    world->ragdoll_live[at] = EMBED_NULL;
     world->ragdoll_inertia[at] = 0;
     world->reaches_set[at] = 0u;
     world->reaches_planted[at] = 0u;
@@ -302,13 +302,13 @@ void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count)
         const unsigned int at = world->ragdoll[row];
         const unsigned int sprite = world->sprite[row];
         const Reddo2dLive *const live =
-            ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
-        if ((live == NULL) || (live->rig->points == 0u) || !REDDO2D_ACTIVE(world->flags[row]))
+            ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : EMBED_NULL;
+        if ((live == EMBED_NULL) || (live->rig->points == 0u) || !REDDO2D_ACTIVE(world->flags[row]))
         {
             // a ragdoll with no pose to follow starts again at the next pose that it has
             if (at != REDDO2D_NONE)
             {
-                world->ragdoll_live[at] = NULL;
+                world->ragdoll_live[at] = EMBED_NULL;
             }
             continue;
         }
@@ -357,8 +357,8 @@ void world_ragdolls_posed(Reddo2dWorld *world)
         const unsigned int at = world->ragdoll[row];
         const unsigned int sprite = world->sprite[row];
         const Reddo2dLive *const live =
-            ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
-        if ((live == NULL) || (live->rig->points == 0u) || !REDDO2D_ACTIVE(world->flags[row]))
+            ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : EMBED_NULL;
+        if ((live == EMBED_NULL) || (live->rig->points == 0u) || !REDDO2D_ACTIVE(world->flags[row]))
         {
             continue;
         }
@@ -377,7 +377,7 @@ static PhysicsMass ragdoll_mass(Reddo2dWorld *world, unsigned int row)
 {
     const unsigned int at = world->ragdoll[row];
     PhysicsMass mass = {0};
-    if ((at != REDDO2D_NONE) && (world->ragdoll_live[at] != NULL))
+    if ((at != REDDO2D_NONE) && (world->ragdoll_live[at] != EMBED_NULL))
     {
         EMBED_CALL(physics_body.massed, PhysicsCfg, .ragdoll = &world->ragdolls[at], .mass_out = &mass);
         return mass;
@@ -391,8 +391,8 @@ static PhysicsMass ragdoll_mass(Reddo2dWorld *world, unsigned int row)
 embed_i32 world_ragdoll_room(const Reddo2dWorld *world, unsigned int row, embed_i32 x)
 {
     const unsigned int at = world->ragdoll[row];
-    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL) || (world->strength[row] != 0) ||
-        (world->tiles == NULL))
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == EMBED_NULL) || (world->strength[row] != 0) ||
+        (world->tiles == EMBED_NULL))
     {
         return x;
     }
@@ -418,7 +418,7 @@ embed_i32 world_ragdoll_room(const Reddo2dWorld *world, unsigned int row, embed_
 void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 asked)
 {
     const unsigned int at = world->ragdoll[row];
-    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL) || (world->strength[row] != 0))
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == EMBED_NULL) || (world->strength[row] != 0))
     {
         return;
     }
@@ -436,7 +436,7 @@ void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x, emb
 void world_ragdoll_carried(Reddo2dWorld *world, unsigned int row, embed_i64 x, embed_i64 y)
 {
     const unsigned int at = world->ragdoll[row];
-    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL))
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == EMBED_NULL))
     {
         return;
     }
@@ -486,8 +486,8 @@ void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int ot
     PhysicsBodies body = ragdoll_body(world, row);
     EMBED_CALL(physics_body.impulsed, PhysicsCfg, .bodies = &body, .impulses = &impulse);
     const unsigned int at = world->ragdoll[row];
-    PhysicsRagdoll *const ragdoll = (at != REDDO2D_NONE) ? &world->ragdolls[at] : NULL;
-    const unsigned int count = ((ragdoll != NULL) && placed) ? ragdoll->count : 0u;
+    PhysicsRagdoll *const ragdoll = (at != REDDO2D_NONE) ? &world->ragdolls[at] : EMBED_NULL;
+    const unsigned int count = ((ragdoll != EMBED_NULL) && placed) ? ragdoll->count : 0u;
     const embed_i32 speed_x = world->hspeed[row] - hspeed;
     const embed_i32 speed_y = world->vspeed[row] - vspeed;
     // the points near the place of the impulse take its speed once more, and the body bends there

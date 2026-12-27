@@ -101,7 +101,7 @@ EMBED_INLINE unsigned long long read_find(const VersionCatalogReadCtx *args)
     for (unsigned long long at = args->read_read->at; at < args->read_read->size; at += 1u)
     {
         if (cellul.chr(&(CatenaFinitaCfg){.src = args->stops, .cap = POOL_BYTES, .byte = args->read_read->text[at]}) !=
-            NULL)
+            EMBED_NULL)
         {
             return at;
         }
@@ -467,7 +467,7 @@ static unsigned int read_field(const VersionCatalogReadCtx *args)
     const unsigned int at = parsed->fields;
     parsed->fields += 1u;
     CliVersionsField *const field = &parsed->field[at];
-    memor.set(&(MemoriaCfg){.dst = field, .val = 0, .bytes = sizeof(*field)});
+    memor.set(&(MemoriaCfg){.dst = field, .val = 0, .bytes = EMBED_SIZEOF(*field)});
     field->key_at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
                                .bytes = parsed->line, .size = key.at);
     field->key_size = (unsigned int)key.at;
@@ -518,18 +518,18 @@ void cli_versions_free(CliVersionsRead *versions)
 {
     g_platform_guard->buf_release(versions->libraries.text, g_versions_owner);
     g_platform_guard->buf_release(versions->libraries.at, g_versions_owner);
-    versions->libraries.at = NULL;
-    versions->libraries.size = NULL;
-    versions->libraries.text = NULL;
+    versions->libraries.at = EMBED_NULL;
+    versions->libraries.size = EMBED_NULL;
+    versions->libraries.text = EMBED_NULL;
     versions->libraries.count = 0u;
     versions->libraries.max = 0u;
     versions->libraries.used = 0u;
     versions->libraries.capacity = 0u;
     g_platform_guard->buf_release(versions->known.text, g_versions_owner);
     g_platform_guard->buf_release(versions->known.at, g_versions_owner);
-    versions->known.at = NULL;
-    versions->known.size = NULL;
-    versions->known.text = NULL;
+    versions->known.at = EMBED_NULL;
+    versions->known.size = EMBED_NULL;
+    versions->known.text = EMBED_NULL;
     versions->known.count = 0u;
     versions->known.max = 0u;
     versions->known.used = 0u;
@@ -541,12 +541,12 @@ void cli_versions_free(CliVersionsRead *versions)
     g_platform_guard->buf_release(parsed->item, g_versions_owner);
     g_platform_guard->buf_release(parsed->field, g_versions_owner);
     g_platform_guard->buf_release(parsed->section, g_versions_owner);
-    parsed->line = NULL;
-    parsed->pool = NULL;
-    parsed->error = NULL;
-    parsed->item = NULL;
-    parsed->field = NULL;
-    parsed->section = NULL;
+    parsed->line = EMBED_NULL;
+    parsed->pool = EMBED_NULL;
+    parsed->error = EMBED_NULL;
+    parsed->item = EMBED_NULL;
+    parsed->field = EMBED_NULL;
+    parsed->section = EMBED_NULL;
     parsed->sections = 0u;
     parsed->sections_capacity = 0u;
     parsed->fields = 0u;

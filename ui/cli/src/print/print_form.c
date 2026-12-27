@@ -55,7 +55,7 @@ typedef struct
 
 static FormPrint s_prints[FORM_PRINTS];
 static unsigned long long s_print_serial;
-// the wake of the view's thread, which an ended print calls. NULL where no window began the module
+// the wake of the view's thread, which an ended print calls. EMBED_NULL where no window began the module
 static void (*s_print_woken)(void);
 
 const CliPrintForm *cli_print_form(void)
@@ -124,9 +124,9 @@ static void form_print_run(void *context)
     {
         return;
     }
-    VerbaLinea err_msg = {print->why, sizeof(print->why), 0ULL};
+    VerbaLinea err_msg = {print->why, EMBED_SIZEOF(print->why), 0ULL};
     char *const text = g_platform_guard->temporary_buf_alloc(print->size + 1ULL, g_print_owner);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = print->text, .offset = 0ULL, .dst = text, .bytes = (embed_word)print->size});
@@ -147,7 +147,7 @@ static void form_print_run(void *context)
     (void)mmgr_line_finish(&err_msg);
     void (*const woken)(void) = s_print_woken;
     EMBED_ATOMIC_STORE(&print->ended, 1u);
-    if (woken != NULL)
+    if (woken != EMBED_NULL)
     {
         woken();
     }
@@ -194,7 +194,7 @@ static void form_text_copied(const EachTextLengthCfg *args)
     FormPrint *const print = args->context;
     print->text = g_platform_guard->movable_buf_alloc(args->length + 1ULL, g_print_owner);
     print->size = args->length;
-    if (print->text != NULL)
+    if (print->text != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = print->text, .offset = 0ULL, .src = args->text, .bytes = (embed_word)args->length});
@@ -205,7 +205,7 @@ static void form_text_copied(const EachTextLengthCfg *args)
 static void form_settings_copied(FormPrint *print)
 {
     const char *const copies_text = s_form.text[CLI_PRINT_FORM_COPIES];
-    const char *stop = NULL;
+    const char *stop = EMBED_NULL;
     const unsigned long long copies = cellul.to_ulong(&(TransfiguroCfg){.src = copies_text, .end = &stop});
     const int counted = (stop != copies_text) && (copies != 0ULL) && (copies <= FORM_COPIES_MAX);
     // the copies are at most FORM_COPIES_MAX
@@ -216,7 +216,7 @@ static void form_settings_copied(FormPrint *print)
     // a path that is not whole starts at the folder of the tree
     const char *const path = s_form.text[CLI_PRINT_FORM_PATH];
     const char *const root = command_line_root();
-    if ((root != NULL) && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) == 0ULL))
+    if ((root != EMBED_NULL) && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) == 0ULL))
     {
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = path, .joined = print->path);
     }
@@ -245,18 +245,18 @@ int cli_print_form_printed(void)
         notice_post(&(NoticesCfg){.text = command_line_message("printform.path-uri-empty"), .failed = 1});
         return 0;
     }
-    FormPrint *print = NULL;
-    for (unsigned int at = 0u; (print == NULL) && (at < FORM_PRINTS); at += 1u)
+    FormPrint *print = EMBED_NULL;
+    for (unsigned int at = 0u; (print == EMBED_NULL) && (at < FORM_PRINTS); at += 1u)
     {
-        print = (s_prints[at].serial == 0ULL) ? &s_prints[at] : NULL;
+        print = (s_prints[at].serial == 0ULL) ? &s_prints[at] : EMBED_NULL;
     }
-    if (print != NULL)
+    if (print != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = print, .val = 0, .bytes = sizeof(*print)});
+        memor.set(&(MemoriaCfg){.dst = print, .val = 0, .bytes = EMBED_SIZEOF(*print)});
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_key, .each = form_text_copied,
                          .context = print);
     }
-    if ((print == NULL) || (print->text == NULL))
+    if ((print == EMBED_NULL) || (print->text == EMBED_NULL))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("window-notice.print-failed"), .failed = 1});
         return 0;
@@ -290,7 +290,7 @@ void cli_print_form_step(void)
         // the print ended as its last act but the wake, and its ticket ends at once after
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &print->thread);
         (void)g_platform_guard->movable_buf_release(print->text, g_print_owner);
-        print->text = NULL;
+        print->text = EMBED_NULL;
         const char *const failed =
             (print->why[0] != '\0') ? print->why : command_line_message("window-notice.print-failed");
         notice_post(&(NoticesCfg){.text = print->printed ? print->goes_to : failed, .failed = !print->printed});
@@ -312,12 +312,13 @@ static int form_set(const char *root)
         return 0;
     }
     char *const path = s_form.text[CLI_PRINT_FORM_PATH];
-    if ((path[0] != '\0') && !cellul.eq(&(CatenaFinitaCfg){.src = path, .other = s_offered, .cap = sizeof(s_offered)}))
+    if ((path[0] != '\0') &&
+        !cellul.eq(&(CatenaFinitaCfg){.src = path, .other = s_offered, .cap = EMBED_SIZEOF(s_offered)}))
     {
         return 1;
     }
-    VerbaLinea line = {s_offered, sizeof(s_offered), 0ULL};
-    mmgr_line_put(&line, (root != NULL) ? root : "");
+    VerbaLinea line = {s_offered, EMBED_SIZEOF(s_offered), 0ULL};
+    mmgr_line_put(&line, (root != EMBED_NULL) ? root : "");
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, s_title);
     mmgr_line_put(&line, ".pdf");

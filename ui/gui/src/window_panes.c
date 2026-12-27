@@ -113,14 +113,14 @@
 #include "window_settings.h"
 #include "window_texts.h"
 
-// The tool whose pane the side shows, NULL where none. Then its table of pane, NULL where it has none. Last, the
-// number of its pane record, the tool's place plus 1
+// The tool whose pane the side shows, EMBED_NULL where none. Then its table of pane, EMBED_NULL where it has none.
+// Last, the number of its pane record, the tool's place plus 1
 const Tool *window_tool(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools, which are fewer than the pane records
     return (gui_chrome_record.state()->side_menu.panes->displayed >= 0)
                ? &cli_view_tools[gui_chrome_record.state()->side_menu.panes->displayed]
-               : NULL;
+               : EMBED_NULL;
 }
 
 unsigned int window_pane_number(const GuiWindowCtx *args)
@@ -156,36 +156,36 @@ int window_tool_shown(const GuiWindowCtx *args)
 const GuiPaneTable *window_pane_table(const GuiWindowCtx *args)
 {
     const Tool *const tool = window_tool(args);
-    return (tool != NULL) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = tool->name) : NULL;
+    return (tool != EMBED_NULL) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = tool->name) : EMBED_NULL;
 }
 
-// The footer tool whose pane is in the panel at the work's foot, NULL where none is. Then its foot table. Last, the
-// number of its pane record, the tool's place plus 1
+// The footer tool whose pane is in the panel at the work's foot, EMBED_NULL where none is. Then its foot table. Last,
+// the number of its pane record, the tool's place plus 1
 const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
 {
     const int at = gui_chrome_record.state()->side_menu.panes->foot;
     // the tool is among the tools
     const GuiPaneTable *const table =
-        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
-    return ((table != NULL) &&
+        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : EMBED_NULL;
+    return ((table != EMBED_NULL) &&
             (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                         .at = (unsigned int)at) == TOOL_DOCK_BOTTOM))
                ? table
-               : NULL;
+               : EMBED_NULL;
 }
 
-// The tool whose pane is in the side at the right of the work, NULL where none is. Then its pane
+// The tool whose pane is in the side at the right of the work, EMBED_NULL where none is. Then its pane
 const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
 {
     const int at = gui_chrome_record.state()->side_menu.panes->right;
     // the tool is among the tools
     const GuiPaneTable *const table =
-        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
-    return ((table != NULL) &&
+        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : EMBED_NULL;
+    return ((table != EMBED_NULL) &&
             (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                         .at = (unsigned int)at) == TOOL_DOCK_RIGHT))
                ? table
-               : NULL;
+               : EMBED_NULL;
 }
 
 unsigned int window_foot_pane_number(const GuiWindowCtx *args)
@@ -196,18 +196,18 @@ unsigned int window_foot_pane_number(const GuiWindowCtx *args)
                      : 0u);
 }
 
-// The Definitions pane's table where its column shows, NULL where it does not
+// The Definitions pane's table where its column shows, EMBED_NULL where it does not
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
 {
-    return args->window_read->frame.column_displayed ? gui_definitions_pane_table() : NULL;
+    return args->window_read->frame.column_displayed ? gui_definitions_pane_table() : EMBED_NULL;
 }
 
-// the table of the tool in the floated window, NULL where no tool floats
+// the table of the tool in the floated window, EMBED_NULL where no tool floats
 const GuiPaneTable *window_floated_table(void)
 {
     const int at = cli_view_panes()->floated;
     // the floated tool is among the tools
-    return (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
+    return (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : EMBED_NULL;
 }
 
 // Whether the pane of `table_read` is in sight. It is where its tool's window is the side's and the side is open. It is

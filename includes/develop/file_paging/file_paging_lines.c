@@ -45,7 +45,7 @@ typedef struct
 // the bytes that the starts and the lengths of `lines_max` lines take ahead of the text
 EMBED_INLINE unsigned long long lines_heads(const FilePagingLinesCtx *args)
 {
-    return 2ULL * args->lines_max * sizeof(unsigned long long);
+    return 2ULL * args->lines_max * EMBED_SIZEOF(unsigned long long);
 }
 
 // `required` bounded by `max`
@@ -80,7 +80,7 @@ FilePageAnswer file_paging_lines_reserve(const FilePagingLinesCfg *args)
             : EMBED_CALL(lines_bound, FilePagingLinesCtx, .required = args->text_first, .max = FILE_PAGE_READ_TEXT);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         EMBED_CALL(lines_heads, FilePagingLinesCtx, .lines_max = lines_max) + text_max, args->lines->owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return FILE_PAGE_NO_ROOM;
     }
@@ -124,14 +124,14 @@ void file_paging_lines_append(const FilePagingLinesCfg *args)
 void file_paging_lines_free(const FilePagingLinesCfg *args)
 {
     FilePageLines *const lines = args->lines;
-    if (lines->cell != NULL)
+    if (lines->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(lines->cell, lines->owner);
     }
-    lines->cell = NULL;
-    lines->start = NULL;
-    lines->length = NULL;
-    lines->text = NULL;
+    lines->cell = EMBED_NULL;
+    lines->start = EMBED_NULL;
+    lines->length = EMBED_NULL;
+    lines->text = EMBED_NULL;
     lines->lines_max = 0ULL;
     lines->text_max = 0ULL;
     file_paging_lines_clear(args);
@@ -148,18 +148,24 @@ EMBED_INLINE int index_adjacent(const FilePagingLinesCtx *args)
     {
         const unsigned long long middle = low + ((high - low) / 2ULL);
         unsigned long long line = 0ULL;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = index->line, .offset = (embed_word)middle * sizeof(line), .dst = &line, .bytes = sizeof(line)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
+                                                                     .offset = (embed_word)middle * EMBED_SIZEOF(line),
+                                                                     .dst = &line,
+                                                                     .bytes = EMBED_SIZEOF(line)});
         low = (line <= args->from) ? middle : low;
         high = (line <= args->from) ? high : middle;
     }
     const int indexed = EMBED_ATOMIC_LOAD(&index->starts) != 0ULL;
     unsigned long long start = 0ULL;
     unsigned long long line = 0ULL;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = index->start, .offset = (embed_word)low * sizeof(start), .dst = &start, .bytes = sizeof(start)});
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = index->line, .offset = (embed_word)low * sizeof(line), .dst = &line, .bytes = sizeof(line)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->start,
+                                                                 .offset = (embed_word)low * EMBED_SIZEOF(start),
+                                                                 .dst = &start,
+                                                                 .bytes = EMBED_SIZEOF(start)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
+                                                                 .offset = (embed_word)low * EMBED_SIZEOF(line),
+                                                                 .dst = &line,
+                                                                 .bytes = EMBED_SIZEOF(line)});
     *args->start = indexed ? start : 0ULL;
     *args->first_line = indexed ? line : 0ULL;
     return indexed;
@@ -178,25 +184,29 @@ EMBED_INLINE unsigned long long index_end(const FilePagingLinesCtx *args)
     {
         const unsigned long long middle = low + ((high - low) / 2ULL);
         unsigned long long line = 0ULL;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = index->line, .offset = (embed_word)middle * sizeof(line), .dst = &line, .bytes = sizeof(line)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
+                                                                     .offset = (embed_word)middle * EMBED_SIZEOF(line),
+                                                                     .dst = &line,
+                                                                     .bytes = EMBED_SIZEOF(line)});
         low = (line < args->to) ? (middle + 1ULL) : low;
         high = (line < args->to) ? high : middle;
     }
     unsigned long long end = args->whole;
     if (low < starts)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = index->start, .offset = (embed_word)low * sizeof(end), .dst = &end, .bytes = sizeof(end)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->start,
+                                                                     .offset = (embed_word)low * EMBED_SIZEOF(end),
+                                                                     .dst = &end,
+                                                                     .bytes = EMBED_SIZEOF(end)});
     }
     else if (!EMBED_ATOMIC_LOAD(&index->done) && (starts != 0ULL) && (starts < index->starts_max))
     {
         unsigned long long last = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = index->start,
-                                .offset = (embed_word)(starts - 1ULL) * sizeof(last),
+                                .offset = (embed_word)(starts - 1ULL) * EMBED_SIZEOF(last),
                                 .dst = &last,
-                                .bytes = sizeof(last)});
+                                .bytes = EMBED_SIZEOF(last)});
         end = last + FILE_PAGE_SPAN;
     }
     return (end < args->whole) ? end : args->whole;
@@ -275,7 +285,7 @@ EMBED_INLINE FilePageAnswer file_lines(const FilePagingLinesCtx *args)
     const unsigned char *const bytes =
         EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->path, .from = window->begin,
                    .count = cut ? cap : count, .size = &size, .owner = lines->owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return FILE_PAGE_UNREAD;
     }
@@ -292,27 +302,27 @@ EMBED_INLINE FilePageAnswer file_lines(const FilePagingLinesCtx *args)
         {
             const unsigned char *const newline =
                 (!ended && (at < size)) ? memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = size - at})
-                                        : NULL;
+                                        : EMBED_NULL;
             // the code reads no part of a line that a cut window does not end. Thus the lines are full here
-            lines->full = (newline == NULL) && cut;
+            lines->full = (newline == EMBED_NULL) && cut;
             // a newline found lies in the window, at or past `at`
-            const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - bytes) : size;
+            const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - bytes) : size;
             if (!lines->full && (line >= wanted))
             {
-                const int carriage = (newline != NULL) && (end > at) && (bytes[end - 1ULL] == '\r');
+                const int carriage = (newline != EMBED_NULL) && (end > at) && (bytes[end - 1ULL] == '\r');
                 // Explicit cast reads the window's bytes as chars
                 EMBED_CALL(file_paging_lines_append, FilePagingLinesCfg, .lines = lines,
                            .bytes = (const char *)bytes + at, .size = (end - at) - (carriage ? 1ULL : 0ULL));
             }
             // past the file's end, each line that a range still wants is empty
-            wanted += ((line >= wanted) || (newline == NULL)) ? 1ULL : 0ULL;
-            if ((newline == NULL) && !lines->full && (line < (wanted - 1ULL)))
+            wanted += ((line >= wanted) || (newline == EMBED_NULL)) ? 1ULL : 0ULL;
+            if ((newline == EMBED_NULL) && !lines->full && (line < (wanted - 1ULL)))
             {
                 EMBED_CALL(file_paging_lines_append, FilePagingLinesCfg, .lines = lines, .bytes = "", .size = 0ULL);
             }
             line += 1ULL;
-            ended = ended || (newline == NULL);
-            at = (newline != NULL) ? (end + 1ULL) : size;
+            ended = ended || (newline == EMBED_NULL);
+            at = (newline != EMBED_NULL) ? (end + 1ULL) : size;
         }
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, lines->owner);
@@ -328,7 +338,7 @@ EMBED_INLINE FilePageAnswer shadow_lines(const FilePagingLinesCtx *args)
     const unsigned char *const bytes =
         EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->shadow,
                    .from = args->piece->from, .count = whole, .size = &size, .owner = lines->owner);
-    if ((bytes == NULL) || (size < whole))
+    if ((bytes == EMBED_NULL) || (size < whole))
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, lines->owner);
         return FILE_PAGE_SHADOW_UNREAD;
@@ -343,9 +353,9 @@ EMBED_INLINE FilePageAnswer shadow_lines(const FilePagingLinesCtx *args)
         while (!lines->full && (line < part.to))
         {
             const unsigned char *const newline =
-                (at < size) ? memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = size - at}) : NULL;
+                (at < size) ? memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = size - at}) : EMBED_NULL;
             // a newline found lies in the piece, at or past `at`
-            const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - bytes) : size;
+            const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - bytes) : size;
             if (line >= part.from)
             {
                 // Explicit cast reads the shadow's bytes as chars
@@ -363,8 +373,10 @@ EMBED_INLINE FilePageAnswer shadow_lines(const FilePagingLinesCtx *args)
 // the piece `at` of `paged`, into `piece`
 EMBED_INLINE void piece_read(const FilePaged *paged, unsigned int at, FilePagePiece *piece)
 {
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = paged->piece, .offset = (embed_word)at * sizeof(*piece), .dst = piece, .bytes = sizeof(*piece)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = paged->piece,
+                                                                 .offset = (embed_word)at * EMBED_SIZEOF(*piece),
+                                                                 .dst = piece,
+                                                                 .bytes = EMBED_SIZEOF(*piece)});
 }
 
 // The walk of the ranges over the pieces. With `lines`, it reads their lines into them, until the lines are full. With
@@ -380,7 +392,7 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
     unsigned long long start_line = 0ULL;
     unsigned long long next = 0ULL;
     for (unsigned int index = 0u; (answer == FILE_PAGE_DONE) && (index < paged->pieces) && (next < args->ranges) &&
-                                  ((lines == NULL) || !lines->full);
+                                  ((lines == EMBED_NULL) || !lines->full);
          index += 1u)
     {
         FilePagePiece piece = {0};
@@ -405,7 +417,7 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
         }
         part.at = next;
         const int reached = (next < args->ranges) && (args->range[next].from < end_line) && (start_line < end_line);
-        if (reached && piece.written && (lines == NULL))
+        if (reached && piece.written && (lines == EMBED_NULL))
         {
             *args->required_out += piece.to - piece.from;
         }
@@ -414,11 +426,11 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
             answer = shadow_lines(&part);
         }
         while (reached && !piece.written && (answer == FILE_PAGE_DONE) && (part.at < args->ranges) &&
-               (args->range[part.at].from < end_line) && ((lines == NULL) || !lines->full))
+               (args->range[part.at].from < end_line) && ((lines == EMBED_NULL) || !lines->full))
         {
             const int indexed_there = file_window(&part);
             const unsigned long long bytes = window.end - window.begin;
-            if (lines == NULL)
+            if (lines == EMBED_NULL)
             {
                 // the lines of the ranges take at most their own reach, and at most the window
                 *args->required_out += (window.reach < bytes) ? window.reach : bytes;

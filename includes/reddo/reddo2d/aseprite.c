@@ -114,19 +114,22 @@ static unsigned long long ase_table_bytes(unsigned int count, unsigned long long
 static unsigned int ase_tables_laid(Aseprite *ase, const CellOwner *owner)
 {
     const AseCounts *const count = &ase->count;
-    const unsigned long long bytes[ASE_TABLES] = {
-        ase_table_bytes(count->frames, sizeof(AseFrame)),     ase_table_bytes(count->layers, sizeof(AseLayer)),
-        ase_table_bytes(count->cels, sizeof(AseCel)),         ase_table_bytes(count->tags, sizeof(AseTag)),
-        ase_table_bytes(count->slices, sizeof(AseSlice)),     ase_table_bytes(count->slice_keys, sizeof(AseSliceKey)),
-        ase_table_bytes(count->tilesets, sizeof(AseTileset)), ase_table_bytes(count->palettes, sizeof(AsePalette)),
-        ase_table_bytes(count->chunks, sizeof(AseChunk))};
+    const unsigned long long bytes[ASE_TABLES] = {ase_table_bytes(count->frames, EMBED_SIZEOF(AseFrame)),
+                                                  ase_table_bytes(count->layers, EMBED_SIZEOF(AseLayer)),
+                                                  ase_table_bytes(count->cels, EMBED_SIZEOF(AseCel)),
+                                                  ase_table_bytes(count->tags, EMBED_SIZEOF(AseTag)),
+                                                  ase_table_bytes(count->slices, EMBED_SIZEOF(AseSlice)),
+                                                  ase_table_bytes(count->slice_keys, EMBED_SIZEOF(AseSliceKey)),
+                                                  ase_table_bytes(count->tilesets, EMBED_SIZEOF(AseTileset)),
+                                                  ase_table_bytes(count->palettes, EMBED_SIZEOF(AsePalette)),
+                                                  ase_table_bytes(count->chunks, EMBED_SIZEOF(AseChunk))};
     unsigned long long whole = 8ULL;
     for (unsigned int at = 0u; at < ASE_TABLES; at += 1u)
     {
         whole += bytes[at];
     }
     unsigned char *place = (unsigned char *)g_platform_guard->temporary_buf_alloc(whole, owner);
-    if (place == NULL)
+    if (place == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -230,7 +233,7 @@ static unsigned int ase_frames_walked(Aseprite *ase, AseRecords *records, AseChu
         {
             return ase_refused(ase, start, REDDO2D_UNREAD);
         }
-        if (ase->frames != NULL)
+        if (ase->frames != EMBED_NULL)
         {
             ase->frames[frame].duration = (duration != 0u) ? duration : ase->speed;
         }
@@ -320,13 +323,13 @@ static void ase_layer_filled(Aseprite *ase, AseRecords *records, AseWalk *walk)
         parent = ase->layers[parent].parent;
     }
     layer->parent = parent;
-    AseLayer *const group = (parent == REDDO2D_NONE) ? NULL : &ase->layers[parent];
-    const unsigned int above = (group == NULL) ? 1u : group->shown;
+    AseLayer *const group = (parent == REDDO2D_NONE) ? EMBED_NULL : &ase->layers[parent];
+    const unsigned int above = (group == EMBED_NULL) ? 1u : group->shown;
     layer->shown = ((layer->flags & ASE_LAYER_VISIBLE) != 0u) ? above : 0u;
-    layer->depth = (group == NULL) ? 0u : (group->depth + 1u);
-    layer->place = (group == NULL) ? records->tops : group->children;
-    records->tops += (group == NULL) ? 1u : 0u;
-    if (group != NULL)
+    layer->depth = (group == EMBED_NULL) ? 0u : (group->depth + 1u);
+    layer->place = (group == EMBED_NULL) ? records->tops : group->children;
+    records->tops += (group == EMBED_NULL) ? 1u : 0u;
+    if (group != EMBED_NULL)
     {
         group->children += 1u;
     }
@@ -663,7 +666,7 @@ static unsigned int ase_cel_linked(const Aseprite *ase, const AseCel *cel)
 
 void aseprite_cel_noted(const Aseprite *ase, AseCel *cel, unsigned int reason)
 {
-    if ((cel->noted == 0u) && (ase->noted != NULL))
+    if ((cel->noted == 0u) && (ase->noted != EMBED_NULL))
     {
         ase->noted(ase->context, reason, cel->at);
     }
@@ -705,7 +708,7 @@ static void ase_link_followed(const Aseprite *ase, unsigned int at)
 static unsigned int ase_cels_ordered(Aseprite *ase, const CellOwner *owner)
 {
     const unsigned int count = ase->count.cels;
-    if (statement_sorted(ase->cels, count, sizeof(AseCel), ase_cel_layer_order, owner) == REDDO2D_NONE)
+    if (statement_sorted(ase->cels, count, EMBED_SIZEOF(AseCel), ase_cel_layer_order, owner) == REDDO2D_NONE)
     {
         return REDDO2D_NO_CELL;
     }
@@ -717,7 +720,7 @@ static unsigned int ase_cels_ordered(Aseprite *ase, const CellOwner *owner)
         }
         ase_link_followed(ase, at);
     }
-    if (statement_sorted(ase->cels, count, sizeof(AseCel), ase_cel_draw_order, owner) == REDDO2D_NONE)
+    if (statement_sorted(ase->cels, count, EMBED_SIZEOF(AseCel), ase_cel_draw_order, owner) == REDDO2D_NONE)
     {
         return REDDO2D_NO_CELL;
     }
@@ -732,10 +735,10 @@ static unsigned int ase_cels_ordered(Aseprite *ase, const CellOwner *owner)
 
 void aseprite_ended(Aseprite *ase, const CellOwner *owner)
 {
-    if (ase->cell != NULL)
+    if (ase->cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(ase->cell, owner);
-        ase->cell = NULL;
+        ase->cell = EMBED_NULL;
     }
 }
 
@@ -793,9 +796,9 @@ unsigned int reddo2d_aseprite_imported(const Reddo2dAsepriteCfg *args)
     // a table of no image has a byte, and the frames are 65535 at the most
     Reddo2dArtImage *const images =
         (answer == REDDO2D_READ) ? (Reddo2dArtImage *)g_platform_guard->temporary_buf_alloc(
-                                       ((embed_word)ase.count.frames * sizeof(Reddo2dArtImage)) + 1u, args->owner)
-                                 : NULL;
-    answer = ((answer == REDDO2D_READ) && (images == NULL)) ? REDDO2D_NO_CELL : answer;
+                                       ((embed_word)ase.count.frames * EMBED_SIZEOF(Reddo2dArtImage)) + 1u, args->owner)
+                                 : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (images == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     unsigned int pages = 0u;
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_art_pack.packed, Reddo2dArtPackCfg, .width = ase.width,
                                                    .height = ase.height, .images = images, .count = ase.count.frames,
@@ -803,7 +806,7 @@ unsigned int reddo2d_aseprite_imported(const Reddo2dAsepriteCfg *args)
                                                    .context = &import, .pages_out = &pages, .owner = args->owner)
                                       : answer;
     *args->at_out = (answer == REDDO2D_READ) ? 0u : ase.at;
-    if (images != NULL)
+    if (images != EMBED_NULL)
     {
         g_platform_guard->buf_release(images, args->owner);
     }

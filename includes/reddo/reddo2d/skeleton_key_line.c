@@ -39,7 +39,7 @@ unsigned int skeleton_scope(const Reddo2dSkeleton *skeleton, unsigned int place)
 unsigned int skeleton_key_line(const char *text, unsigned int length, SkeletonKeyLine *line)
 {
     static const char s_blanks[] = " \t";
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = 0, .bytes = sizeof(*line));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = 0, .bytes = EMBED_SIZEOF(*line));
     // a span is no longer than the statement, which is below REDDO2D_STATEMENT bytes
     const unsigned int first =
         (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
@@ -57,7 +57,7 @@ unsigned int skeleton_key_line(const char *text, unsigned int length, SkeletonKe
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at + 1u, .cap = length - at - 1u, .byte = '"');
         // the quote and the dot after it lie inside the statement
-        if ((close == NULL) || ((close + 1) >= (text + length)) || (close[1] != '.'))
+        if ((close == EMBED_NULL) || ((close + 1) >= (text + length)) || (close[1] != '.'))
         {
             return REDDO2D_UNKNOWN;
         }
@@ -69,11 +69,11 @@ unsigned int skeleton_key_line(const char *text, unsigned int length, SkeletonKe
     }
     const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '(');
     // the bracket, where found, lies inside the statement
-    const unsigned int links = (open != NULL) ? (unsigned int)(open - (text + at)) : (length - at);
+    const unsigned int links = (open != EMBED_NULL) ? (unsigned int)(open - (text + at)) : (length - at);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text + at, .cap = links, .byte = '.');
-    const unsigned int named = (dot != NULL) ? (unsigned int)(dot - (text + at)) : 0u;
+    const unsigned int named = (dot != EMBED_NULL) ? (unsigned int)(dot - (text + at)) : 0u;
     line->end = text + at + named;
-    line->verb = (dot != NULL) ? (dot + 1) : (text + at);
+    line->verb = (dot != EMBED_NULL) ? (dot + 1) : (text + at);
     line->rest = (unsigned int)((text + length) - line->verb);
     if (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = links, .other = s_blanks) != links)
     {
@@ -87,7 +87,7 @@ const char *skeleton_key_bracket(StatementLine line)
     SkeletonKeyLine own;
     return (skeleton_key_line(line.text, line.length, &own) == REDDO2D_READ)
                ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = own.verb, .cap = own.rest, .byte = '(')
-               : NULL;
+               : EMBED_NULL;
 }
 
 int skeleton_constraint_shared(const Reddo2dSkeleton *skeleton, unsigned int constraint)

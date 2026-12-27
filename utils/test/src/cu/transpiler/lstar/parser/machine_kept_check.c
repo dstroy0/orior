@@ -40,7 +40,7 @@ static int machine_holds(const char *path, const char *bytes, unsigned long long
 {
     unsigned long long held_size = 0ULL;
     const unsigned char *const held = platform_file_mapped(path, &held_size);
-    const int same = (held != NULL) && (held_size == size) &&
+    const int same = (held != EMBED_NULL) && (held_size == size) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = bytes, .bytes = (embed_word)size) == 0);
     platform_file_unmapped(held, held_size);
     return same;
@@ -58,29 +58,30 @@ int program_main(int argc, char **argv)
     (void)platform_folders_made("build/engine/machine_kept", 0755u);
     (void)platform_file_removed(absent);
 
-    check_that(qry_member_written(path, found, sizeof(found) - 1u) != 0ULL, "gate: the machine file is written");
+    check_that(qry_member_written(path, found, EMBED_SIZEOF(found) - 1u) != 0ULL, "gate: the machine file is written");
     check_that(khw_machine_kept(path), "gate: the machine file the pass finds is kept");
-    check_that(qry_member_written(path, gate, sizeof(gate) - 1u) != 0ULL, "gate: the gate's file is written");
+    check_that(qry_member_written(path, gate, EMBED_SIZEOF(gate) - 1u) != 0ULL, "gate: the gate's file is written");
     khw_machine_arranged("gate");
     check_that(khw_machine_settled(path), "gate: the pass settles");
-    check_that(machine_holds(path, found, sizeof(found) - 1u),
+    check_that(machine_holds(path, found, EMBED_SIZEOF(found) - 1u),
                "gate: the machine file is as the pass found it, and not the gate's places");
 
-    check_that(qry_member_written(path, found, sizeof(found) - 1u) != 0ULL, "final: the machine file is written");
+    check_that(qry_member_written(path, found, EMBED_SIZEOF(found) - 1u) != 0ULL, "final: the machine file is written");
     check_that(khw_machine_kept(path), "final: the machine file the pass finds is kept");
-    check_that(qry_member_written(path, gate, sizeof(gate) - 1u) != 0ULL, "final: the gate's file is written");
+    check_that(qry_member_written(path, gate, EMBED_SIZEOF(gate) - 1u) != 0ULL, "final: the gate's file is written");
     khw_machine_arranged("gate");
-    check_that(qry_member_written(path, final, sizeof(final) - 1u) != 0ULL, "final: the final file is written");
+    check_that(qry_member_written(path, final, EMBED_SIZEOF(final) - 1u) != 0ULL, "final: the final file is written");
     khw_machine_arranged("final");
     khw_machine_arranged("kernel");
     check_that(khw_machine_settled(path), "final: the pass settles");
-    check_that(machine_holds(path, final, sizeof(final) - 1u),
+    check_that(machine_holds(path, final, EMBED_SIZEOF(final) - 1u),
                "final: the machine file is as the final run left it, a kernel run after it changing nothing");
 
     check_that(!khw_machine_kept(absent), "none: a machine file that is not there is not kept");
     khw_machine_arranged("gate");
     check_that(khw_machine_settled(absent), "none: the pass settles");
-    check_that(platform_file_mapped(absent, &(unsigned long long){0ULL}) == NULL, "none: no machine file is filed");
+    check_that(platform_file_mapped(absent, &(unsigned long long){0ULL}) == EMBED_NULL,
+               "none: no machine file is filed");
 
     {
         VerbaLinea *const output_line = platform_line_out();

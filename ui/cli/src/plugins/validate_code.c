@@ -141,7 +141,7 @@ EMBED_INLINE int code_word_character(const ValidateCodeCtx *args)
                 ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character})) ||
                ((args->character != 0u) && (args->character < 0x80u) &&
                 (cellul.chr(&(CatenaFinitaCfg){
-                     .src = "_.'#!?", .cap = POOL_BYTES, .byte = (unsigned char)args->character}) != NULL));
+                     .src = "_.'#!?", .cap = POOL_BYTES, .byte = (unsigned char)args->character}) != EMBED_NULL));
     }
     return !code_white(args) && (args->character != 0x27e8u) && (args->character != 0x27e9u);
 }
@@ -215,10 +215,10 @@ void cli_validate_theorems_in(CliValidateWorkState *work)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const CliCodeWord *const word_text = &words[at];
-        const CliCodeWord *const next = (at + 1u < count) ? &words[at + 1u] : NULL;
+        const CliCodeWord *const next = (at + 1u < count) ? &words[at + 1u] : EMBED_NULL;
         if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "namespace"))
         {
-            if ((next != NULL) && (open < CLI_VALIDATE_SPACES))
+            if ((next != EMBED_NULL) && (open < CLI_VALIDATE_SPACES))
             {
                 spaces[open] = at + 1u;
                 open += 1u;
@@ -227,7 +227,7 @@ void cli_validate_theorems_in(CliValidateWorkState *work)
         }
         if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "section") ||
             (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "noncomputable") &&
-             (next != NULL) &&
+             (next != EMBED_NULL) &&
              EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = next, .with = "section")))
         {
             if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "section") &&
@@ -243,7 +243,7 @@ void cli_validate_theorems_in(CliValidateWorkState *work)
             open -= (open > 0u) ? 1u : 0u;
             continue;
         }
-        if ((next == NULL) ||
+        if ((next == EMBED_NULL) ||
             !EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = work, .json = &work->json,
                         .array = tool->declarations, .text = work->code + word_text->start, .length = word_text->size))
         {
@@ -315,15 +315,15 @@ void cli_validate_flags_in(CliValidateWorkState *work)
                                .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                   .json_read = json, .array = flagged->words, .index = index),
                                .length_pointer = &length);
-                hit = (one != NULL) && EMBED_CALL(code_flag_hit, ValidateCodeCtx, .work = work, .bare = bare,
-                                                  .size = size, .one = one, .length = length);
+                hit = (one != EMBED_NULL) && EMBED_CALL(code_flag_hit, ValidateCodeCtx, .work = work, .bare = bare,
+                                                        .size = size, .one = one, .length = length);
             }
             if (!hit)
             {
                 continue;
             }
             char message[4096];
-            VerbaLinea line = {message, sizeof(message), 0ULL};
+            VerbaLinea line = {message, EMBED_SIZEOF(message), 0ULL};
             mmgr_line_put_n(&line, bare, size);
             mmgr_line_put(&line, ": ");
             mmgr_line_put(&line, flagged->phrases);
@@ -337,7 +337,7 @@ void cli_validate_flags_in(CliValidateWorkState *work)
                                         0ULL,
                                         0ULL};
             EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = work,
-                       .finding = &finding, .message_text = message, .length = line.at, .lifted = NULL);
+                       .finding = &finding, .message_text = message, .length = line.at, .lifted = EMBED_NULL);
             break;
         }
     }

@@ -19,7 +19,7 @@ static Reddo2dWorld s_world;
 
 // a square of 8 pixels round its origin, of 4 frames
 static const Reddo2dSprite s_sprites[1] = {{"a.box", 4u, REDDO2D_FIXED(1), REDDO2D_FIXED(-4), REDDO2D_FIXED(-4),
-                                            REDDO2D_FIXED(4), REDDO2D_FIXED(4), NULL, NULL, NULL}};
+                                            REDDO2D_FIXED(4), REDDO2D_FIXED(4), EMBED_NULL, EMBED_NULL, EMBED_NULL}};
 
 // A mark that counts the events of the others, and a door that is not active at the start. The door moves, falls,
 // turns its frames and has an alarm. A makes it active, and B makes it not active. C ends it
@@ -99,7 +99,7 @@ static int begun(const char *text)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -326,7 +326,8 @@ static void others_checked(void)
     s_world.sprites = &sprite;
     s_world.ragdoll_live[0] = &live;
     stepped();
-    cli_check(s_world.ragdoll_live[0] == NULL, "the ragdoll of an instance that is not active starts again after it");
+    cli_check(s_world.ragdoll_live[0] == EMBED_NULL,
+              "the ragdoll of an instance that is not active starts again after it");
 }
 
 int program_main(int word_count, char **words)

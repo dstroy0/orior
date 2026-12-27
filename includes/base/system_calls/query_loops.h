@@ -107,7 +107,7 @@ unsigned int query_names_of_types(const QueryLoopsRootTypesCfg *args);
 void query_names_join(const QueryLoopsCfg *args);
 // the index of the step that `--from` names, the first where it names none. 1, or 0 with why given
 int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args);
-// the base source that the cross's words name, NULL where none. 1, or 0 with why given (cross.c)
+// the base source that the cross's words name, EMBED_NULL where none. 1, or 0 with why given (cross.c)
 int query_base_get(const QueryLoopsErrMsgWordsCfg *args);
 // the reading of a pulled table that the words request, with its mode in `mode`. 1, or 0 where they request a pull, or
 // -1 with why given (tables_pull.c)

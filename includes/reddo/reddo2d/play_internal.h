@@ -29,10 +29,10 @@ unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line
 // The skeleton at `path`, the atlas `file` of `play`, baked at the whole scale `scale` through the sheet of the play.
 // Its pages go into `pages`. At REDDO2D_READ the atlas of the sheet holds the regions, and the caller ends the sheet.
 //
-// The normal maps and the masks of its pages go into the list of the play where `companions` is NULL. Else they go into
-// the PLAY_COMPANIONS rasters at `companions`, the pages of one kind after those of the other. Each has a cell of its
-// own on the persistent tier. A companion that is flat normals alone, or white alone, takes no cell and stays out. The
-// light reads the same with none.
+// The normal maps and the masks of its pages go into the list of the play where `companions` is EMBED_NULL. Else they
+// go into the PLAY_COMPANIONS rasters at `companions`, the pages of one kind after those of the other. Each has a cell
+// of its own on the persistent tier. A companion that is flat normals alone, or white alone, takes no cell and stays
+// out. The light reads the same with none.
 //
 // Other answers put a refusal into the play at the file, the skeleton or its art (play.c)
 unsigned int play_sheet_baked(Reddo2dPlay *play, unsigned int file, const char *path, unsigned int scale,

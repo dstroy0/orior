@@ -125,7 +125,7 @@ int tree_names_each(const SymbolsPathEachCfg *args);
 // gives 0 where the tree knows no declaration or the cells cannot meet the read (symbols.c)
 int symbols_signature_read(const SymbolsPathTextSizeOutCfg *args);
 // the line of no branch, for a bracket the slice closes. Then the call that takes each line of a slice: the path of the
-// branch it came from, or NULL. Its line there, or SLICE_NOWHERE, and its text, `length` bytes. Last, the same
+// branch it came from, or EMBED_NULL. Its line there, or SLICE_NOWHERE, and its text, `length` bytes. Last, the same
 // slice passed to `each` a line at a time, in place of a write (symbols_slice.c)
 #define SLICE_NOWHERE 0xffffffffu
 typedef void (*SliceLine)(const SliceLineCfg *args);

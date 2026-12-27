@@ -19,7 +19,7 @@
 
 static char s_seen[1u << 14u];
 
-static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
+static VerbaLinea s_seen_line = {s_seen, EMBED_SIZEOF(s_seen), 0ULL};
 
 static char s_root[PATH_MAX_LEN];
 
@@ -58,7 +58,8 @@ static void tree_polled(void)
     cli_unity_file(s_root, "src/a.rs", "a longer text");
     cli_unity_file(s_root, "src/b.rs", "three");
     s_seen_line.at = 0ULL;
-    EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = s_root, .emit = change_recorded, .context = NULL);
+    EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = s_root, .emit = change_recorded,
+               .context = EMBED_NULL);
     (void)mmgr_line_finish(&s_seen_line);
 }
 
@@ -66,7 +67,7 @@ static void tree_polled(void)
 static void assert_seen(const char *path, unsigned int type)
 {
     char required[PATH_MAX_LEN];
-    VerbaLinea line = {required, sizeof(required), 0ULL};
+    VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, type, 1u);

@@ -53,7 +53,7 @@ EMBED_INLINE unsigned int ticket_place_taken(EmbedTicketRing *ring, EmbedTurnsti
             // Explicit cast narrows the ticket's place, below the place count, to the width of an index
             const unsigned int place = (unsigned int)(ticket & ring->mask);
             unsigned char *const record = records + ((unsigned long long)place * record_bytes);
-            void *popped = NULL;
+            void *popped = EMBED_NULL;
             (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, turnstiles, address, ring, stamp,
                              record, &found);
             (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, turnstiles, address, ring, stamp,
@@ -81,10 +81,10 @@ EMBED_INLINE void ticket_place_given(EmbedTicketRing *ring, EmbedTurnstiles *tur
 // only in time that nothing else wants: caches warmed ahead. The process of a run is the program of the platform, and
 // its settings are the settings of the platform
 
-// a process started with `words`, the program first and NULL after the last, in `folder`. Its environment is that of
-// this process with `settings` after, `count` of them, and its standard input is nothing. Where `detached`, it has no
-// console of its own and a job of its own on Windows, and a process group of its own elsewhere. The return is 1, or 0
-// with the reason. These calls go to the programs of the platform (programs.c)
+// a process started with `words`, the program first and EMBED_NULL after the last, in `folder`. Its environment is that
+// of this process with `settings` after, `count` of them, and its standard input is nothing. Where `detached`, it has
+// no console of its own and a job of its own on Windows, and a process group of its own elsewhere. The return is 1, or
+// 0 with the reason. These calls go to the programs of the platform (programs.c)
 int command_line_spawn(const WordsErrMsgCtx *args);
 // a process started as command_line_spawn starts one, at `priority`, one of PLATFORM_PRIORITY_WORK and the rest;
 // command_line_spawn starts one at work

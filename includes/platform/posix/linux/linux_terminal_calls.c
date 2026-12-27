@@ -39,7 +39,7 @@ int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
         if ((peer < 0) && (kernel_ioctl(master, LINUX_TIOCGPTN, &number) == 0))
         {
             char path[32];
-            VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&path_line, "/dev/pts/");
             mmgr_line_decimal(&path_line, number, 1u);
             (void)mmgr_line_finish(&path_line);
@@ -51,7 +51,7 @@ int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
         (void)kernel_close(master);
         return -1;
     }
-    if ((size != NULL) && (kernel_window_set(master, size) != 0))
+    if ((size != EMBED_NULL) && (kernel_window_set(master, size) != 0))
     {
         (void)kernel_close(peer);
         (void)kernel_close(master);
@@ -69,7 +69,7 @@ int kernel_bytes_ready(int descriptor, int *count)
 {
     const int answer = kernel_ioctl(descriptor, LINUX_FIONREAD, count);
     // the kernel writes the count where the call is no error, which kernel_ioctl answers as 0
-    linux_written((answer == 0) ? 0L : -1L, count, sizeof(*count));
+    linux_written((answer == 0) ? 0L : -1L, count, EMBED_SIZEOF(*count));
     return answer;
 }
 
@@ -81,7 +81,7 @@ int kernel_window_set(int descriptor, const KernelWindow *size)
 
 int kernel_login_tty(int terminal)
 {
-    if ((kernel_setsid() < 0) || (kernel_ioctl(terminal, LINUX_TIOCSCTTY, NULL) != 0))
+    if ((kernel_setsid() < 0) || (kernel_ioctl(terminal, LINUX_TIOCSCTTY, EMBED_NULL) != 0))
     {
         return -1;
     }
@@ -136,14 +136,14 @@ embed_word kernel_module_path(const void *address, char *path, embed_word capaci
         return 0u;
     }
     // Explicit cast reads the address as the number that the maps write
-    const embed_u64 sought = (embed_u64)(uintptr_t)address;
+    const embed_u64 sought = (embed_u64)(embed_address)address;
     char bytes[LINUX_MAPS_LINE_BYTES * 2u];
     embed_word held = 0u;
     embed_word found = 0u;
     int ended = 0;
     while ((found == 0u) && !ended)
     {
-        const kernel_ssize read = kernel_read(descriptor, bytes + held, sizeof(bytes) - 1u - held);
+        const kernel_ssize read = kernel_read(descriptor, bytes + held, EMBED_SIZEOF(bytes) - 1u - held);
         ended = (read <= 0);
         // Explicit cast takes the count of the bytes read, which the room bounds
         held += ended ? 0u : (embed_word)read;
@@ -166,26 +166,26 @@ embed_word kernel_module_path(const void *address, char *path, embed_word capaci
             const embed_u64 start =
                 (embed_u64)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line, .end = &end, .base = 16u);
             const embed_u64 stop = (*end == '-') ? (embed_u64)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                         .src = end + 1, .end = NULL, .base = 16u)
+                                                                         .src = end + 1, .end = EMBED_NULL, .base = 16u)
                                                  : 0ULL;
             const char *const slash =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = line_length, .byte = '/');
-            if ((sought >= start) && (sought < stop) && (slash != NULL))
+            if ((sought >= start) && (sought < stop) && (slash != EMBED_NULL))
             {
                 // the offset in the file, the third field: the first byte of the image maps at the start less it
                 const char *field = end;
                 field += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field, .cap = line_length, .other = " ");
                 field += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field, .cap = line_length, .other = " ");
                 field += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field, .cap = line_length, .other = " ");
-                const embed_u64 offset =
-                    (embed_u64)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = NULL, .base = 16u);
-                if (base != NULL)
+                const embed_u64 offset = (embed_u64)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field,
+                                                               .end = EMBED_NULL, .base = 16u);
+                if (base != EMBED_NULL)
                 {
                     *base = start - offset;
                 }
                 // the path runs from its first slash to the end of the line
                 const embed_word length = line_length - (embed_word)(slash - line);
-                if (path == NULL)
+                if (path == EMBED_NULL)
                 {
                     found = 1u;
                 }

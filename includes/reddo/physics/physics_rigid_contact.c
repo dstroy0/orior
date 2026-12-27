@@ -145,12 +145,12 @@ static void contact_belted(const PhysicsRigid *rigid, const PhysicsRigidContact 
 {
     embed_i64 scale = 0;
     *belt = (ContactBelt){0};
-    for (unsigned int side = 0u; (rigid->effectors != NULL) && (side < 2u); side += 1u)
+    for (unsigned int side = 0u; (rigid->effectors != EMBED_NULL) && (side < 2u); side += 1u)
     {
         const PhysicsSurface *const surface = &rigid->surfaces[rigid_contact_piece(rigid, contact, side)->surface];
         const PhysicsEffector *const effector = rigid_effector(rigid, surface, PHYSICS_EFFECTOR_SURFACE);
         const unsigned int target = (side == 0u) ? contact->other : contact->one;
-        if (effector == NULL)
+        if (effector == EMBED_NULL)
         {
             continue;
         }
@@ -420,5 +420,5 @@ void rigid_contacts_kept(PhysicsRigid *rigid)
     }
     rigid->kept = rigid->contacts;
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rigid->kept_contact, .src = s_kept,
-                     .bytes = rigid->kept * sizeof(PhysicsRigidKept));
+                     .bytes = rigid->kept * EMBED_SIZEOF(PhysicsRigidKept));
 }

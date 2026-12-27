@@ -31,7 +31,7 @@
 void setUp(void)
 {
     cli_unity_begun();
-    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = NULL);
+    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = EMBED_NULL);
 }
 
 void tearDown(void)
@@ -68,7 +68,7 @@ static char s_why[256];
 
 static int zoomed(const char *const *words, unsigned int count)
 {
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int done =
         EMBED_CALL(cli_profile_pane.zoom, CliProfilePaneCfg, .words = words, .count = count, .err_msg = &why);
     (void)mmgr_line_finish(&why);
@@ -111,7 +111,7 @@ void test_the_counts_make_the_table_the_most_time_first(void)
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = status.text,
                                                         .cap = status.length,
                                                         .other = "10 samples over 1.2 s",
-                                                        .other_cap = sizeof("10 samples over 1.2 s")}));
+                                                        .other_cap = EMBED_SIZEOF("10 samples over 1.2 s")}));
 }
 
 void test_a_function_in_a_recursion_counts_once_a_look(void)
@@ -145,7 +145,7 @@ void test_a_zoom_narrows_the_table_and_zoom_out_and_the_whole_run_widen_it(void)
     TEST_ASSERT_EQUAL_UINT(3u, rows());
     TEST_ASSERT_EQUAL_UINT(CLI_PROFILE_ROW_NOTICE, row_at(2u)->type);
     CLI_TEST_ASSERT_TEXT("No function runs below the zoomed function.", s_row.text, s_row.text_length);
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_profile_pane.zoom_out, CliProfilePaneCfg, .err_msg = &why));
     TEST_ASSERT_EQUAL_UINT(2u, rows());
     EMBED_CALL(cli_profile_pane.whole, CliProfilePaneCfg, .now_ms = 0ULL);
@@ -161,7 +161,7 @@ void test_two_functions_with_one_name_need_their_file_and_line(void)
     TEST_ASSERT_EQUAL_STRING("two functions are named helper: give its file:line too", s_why);
     const char *const placed[2] = {"helper", "lib.py:3"};
     CliProfilePaneRow row;
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_profile_pane.function, CliProfilePaneCfg, .words = placed, .count = 2u,
                                         .row = &row, .err_msg = &why));
     TEST_ASSERT_EQUAL_STRING("lib.py", row.path);

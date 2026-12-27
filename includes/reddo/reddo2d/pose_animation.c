@@ -141,7 +141,7 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
     const Reddo2dKey *const key = &step->timeline->keys[step->at];
     const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
     Reddo2dPoseBone *const posed = &pose->bones[index];
-    Reddo2dPoseValues *const bone = (step->mix->moved != NULL) ? &posed->applied : &posed->local;
+    Reddo2dPoseValues *const bone = (step->mix->moved != EMBED_NULL) ? &posed->applied : &posed->local;
     const double *const setup = pose->skeleton->bones[index].value;
     const float first = pose_between(step, 0u, 0u);
     const float second = pose_between(step, 1u, 1u);
@@ -150,7 +150,7 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
         (line == REDDO2D_TIMELINE_TRANSLATE) || (line == REDDO2D_TIMELINE_SCALE) || (line == REDDO2D_TIMELINE_SHEAR);
     // the second value of a pair, or the one value of a timeline of y
     const float y_value = both ? second : first;
-    if (step->mix->moved != NULL)
+    if (step->mix->moved != EMBED_NULL)
     {
         step->mix->moved[index] = 1u;
     }

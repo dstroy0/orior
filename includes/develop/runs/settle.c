@@ -65,8 +65,8 @@ EMBED_INLINE int query_named_before(const SettleCtx *args)
 }
 
 // the file `what` as the run leaves it, the `after_size` bytes at `after`. The call shows it against the `before_size`
-// bytes at `before` that the tree has, NULL where it has none, and prints it to `context`. The text on show is in a
-// cell of the max that it writes to, up to the max shown. A line that fills it holds what fit, and its 0
+// bytes at `before` that the tree has, EMBED_NULL where it has none, and prints it to `context`. The text on show is in
+// a cell of the max that it writes to, up to the max shown. A line that fills it holds what fit, and its 0
 EMBED_INLINE void query_leaf_printed(const SettleCtx *args)
 {
     const unsigned long long required =
@@ -75,10 +75,10 @@ EMBED_INLINE void query_leaf_printed(const SettleCtx *args)
     char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_query_owner);
     VerbaLinea displayed = mmgr_line_over(text, capacity);
     EMBED_CALL(query_path_tree_internal.leaf_show, QueryPathTreeCtx, .path = args->what,
-               .tree = (args->before != NULL) ? args->before : (const unsigned char *)"",
+               .tree = (args->before != EMBED_NULL) ? args->before : (const unsigned char *)"",
                .tree_size = args->before_size, .stored = args->after, .stored_size = args->after_size,
                .displayed = &displayed);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = text);
     }
@@ -119,7 +119,7 @@ EMBED_INLINE int query_leaf_refused(const SettleCtx *args)
         return 0;
     }
     char left_text[QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea left_line = {left_text, sizeof(left_text), 0ULL};
+    VerbaLinea left_line = {left_text, EMBED_SIZEOF(left_text), 0ULL};
     mmgr_line_put(&left_line, "  ");
     mmgr_line_put(&left_line, args->what);
     mmgr_line_put(&left_line, " is left as the tree has it");
@@ -138,7 +138,7 @@ EMBED_INLINE int query_leaf_refused(const SettleCtx *args)
 // leaves
 EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
 {
-    const unsigned char *stored = NULL;
+    const unsigned char *stored = EMBED_NULL;
     unsigned long long stored_size = 0ULL;
     if (!EMBED_CALL(query_count_name_internal.writer_current, QueryCountNameCtx, .writer = &args->run_read->writer,
                     .path = args->what, .bytes_u8s = &stored, .size_pointer = &stored_size))
@@ -147,7 +147,7 @@ EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
     }
     unsigned long long tree_size = 0ULL;
     const unsigned char *const tree = platform_file_mapped(args->what, &tree_size);
-    const int same = (tree != NULL) && (tree_size == stored_size) &&
+    const int same = (tree != EMBED_NULL) && (tree_size == stored_size) &&
                      ((tree_size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = tree, .other = stored, .bytes = (embed_word)stored_size}) == 0));
     int refused = 0;
@@ -176,8 +176,8 @@ EMBED_INLINE int query_filed_named(const SettleCtx *args)
     {
         char listed[QRY_NAME_MAX_LEN + 1u];
         named = qry_member_file_name(EMBED_CALL(query_run_path, SettleCtx, .run_read = args->run_read, .at = at),
-                                     listed, sizeof(listed)) &&
-                cellul.eq(&(CatenaFinitaCfg){.src = listed, .other = args->name, .cap = sizeof(listed)});
+                                     listed, EMBED_SIZEOF(listed)) &&
+                cellul.eq(&(CatenaFinitaCfg){.src = listed, .other = args->name, .cap = EMBED_SIZEOF(listed)});
     }
     return named;
 }
@@ -188,7 +188,7 @@ static int query_filed_order(const void *left, const void *right)
     const QueryFiled *const one = (const QueryFiled *)left;
     const QueryFiled *const other = (const QueryFiled *)right;
     const embed_iword order =
-        memor.cmp(&(MemoriaCfg){.src = one->name, .other = other->name, .bytes = sizeof(one->name)});
+        memor.cmp(&(MemoriaCfg){.src = one->name, .other = other->name, .bytes = EMBED_SIZEOF(one->name)});
     return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
 }
 
@@ -199,8 +199,8 @@ static int query_filed_order(const void *left, const void *right)
 EMBED_INLINE int query_filed_settled(const SettleCtx *args)
 {
     unsigned long long at = 0ULL;
-    const QryRecord *record = NULL;
-    const char *file = NULL;
+    const QryRecord *record = EMBED_NULL;
+    const char *file = EMBED_NULL;
     unsigned int length = 0u;
     unsigned int count = 0u;
     while (qry_member_read(&at, &record))
@@ -211,9 +211,9 @@ EMBED_INLINE int query_filed_settled(const SettleCtx *args)
     {
         return 1;
     }
-    const unsigned long long bytes = 2ULL * (unsigned long long)count * sizeof(QueryFiled);
+    const unsigned long long bytes = 2ULL * (unsigned long long)count * EMBED_SIZEOF(QueryFiled);
     QueryFiled *const filed = g_platform_guard->temporary_buf_alloc(bytes, g_query_owner);
-    if (filed == NULL)
+    if (filed == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("settle.filed-names-do-not-fit"));
         return 0;
@@ -231,7 +231,7 @@ EMBED_INLINE int query_filed_settled(const SettleCtx *args)
         }
     }
     (void)memor.sort(&(MemoriaCfg){.dst = filed,
-                                   .bytes = sizeof(QueryFiled),
+                                   .bytes = EMBED_SIZEOF(QueryFiled),
                                    .scratch = filed + count,
                                    .count = names,
                                    .order = query_filed_order});
@@ -245,7 +245,7 @@ EMBED_INLINE int query_filed_settled(const SettleCtx *args)
             continue;
         }
         char path[QUERY_PATH_MAX_LEN];
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, args->run_read->writer.top);
         mmgr_line_ch(&path_line, '/');
         mmgr_line_put(&path_line, filed[each].name);

@@ -4,10 +4,10 @@
 // test draws a seeded history of windows and seeded boxes of bodies, one of them empty, and gathers the counts of each
 // box. The counts must equal the counts that a walk of each box on the host gives, the device must find no
 // disagreement, and the signum of the counts must equal the signum of the device path
-#include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/nbody/box_history/box_history.h"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine.h"
+#include "../../../../../../../src/cu/engine/nbody/box_history/box_history.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -75,7 +75,7 @@ static void box_test_span(unsigned int extent, unsigned int *low, unsigned int *
 // each axis. The last box is empty: its least depth passes its most depth
 static void box_test_drawn_case(BoxTestCase *one)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = EMBED_SIZEOF(*one), .val = 0);
     for (unsigned int word = 0u; word < (BOX_TEST_WINDOWS * BOX_TEST_VOXELS); word++)
     {
         for (unsigned int bit = 0u; bit < ENGINE_HISTORY_BITS; bit++)
@@ -133,10 +133,10 @@ static unsigned long long box_test_signum(const void *bytes, unsigned long long 
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     // Explicit cast reads the counts as the bytes that the signum reads
-    const ObsignatioSignumRequest request = {(const unsigned char *)bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum,
-                                             OBSIGNATIO_SIGNUM_BYTES,      &error};
+    const ObsignatioSignumRequest request = {
+        (const unsigned char *)bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
         return 0ULL;
@@ -156,15 +156,16 @@ int program_main(int argc, char **argv)
     // the first word of the signum of the counts of the device, the answer of the device path
     static const unsigned long long SIGNUM = 0x9e04cc4926c4ba25ULL;
     const unsigned int place = platform_place_g_program_owner;
-    BoxTestCase *const one = (BoxTestCase *)platform_cell_taken(sizeof(BoxTestCase), place, PLATFORM_TIER_TEMPORARY);
-    if (one == NULL)
+    BoxTestCase *const one =
+        (BoxTestCase *)platform_cell_taken(EMBED_SIZEOF(BoxTestCase), place, PLATFORM_TIER_TEMPORARY);
+    if (one == EMBED_NULL)
     {
         return 1;
     }
     box_test_drawn_case(one);
     box_test_walked(one);
     EngineHistory history;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = sizeof(history), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = EMBED_SIZEOF(history), .val = 0);
     history.extent[0] = 1ULL;
     history.extent[1] = BOX_TEST_DEPTH;
     history.extent[2] = BOX_TEST_HEIGHT;
@@ -177,9 +178,9 @@ int program_main(int argc, char **argv)
                                        one->counts, &disagreements,  &microseconds};
     unsigned int failed = box_test_check(box_history_gather(&request) == 0L, "the box history gathers each box");
     failed += box_test_check(disagreements == 0ULL, "the device finds no disagreement with its own walk");
-    failed += box_test_check(
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->counts, .other = one->walked, .bytes = sizeof(one->counts)) == 0,
-        "the counts of the device are the counts of the walk on the host");
+    failed += box_test_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->counts, .other = one->walked,
+                                        .bytes = EMBED_SIZEOF(one->counts)) == 0,
+                             "the counts of the device are the counts of the walk on the host");
     const unsigned int *const empty = &one->counts[(BOX_TEST_BODIES - 1u) * BOX_TEST_WINDOWS * ENGINE_HISTORY_BITS];
     unsigned int empty_total = 0u;
     for (unsigned int entry = 0u; entry < (BOX_TEST_WINDOWS * ENGINE_HISTORY_BITS); entry++)
@@ -187,7 +188,7 @@ int program_main(int argc, char **argv)
         empty_total += empty[entry];
     }
     failed += box_test_check(empty_total == 0u, "the empty box counts 0");
-    const unsigned long long word = box_test_signum(one->counts, sizeof(one->counts));
+    const unsigned long long word = box_test_signum(one->counts, EMBED_SIZEOF(one->counts));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the counts: signum 0x");

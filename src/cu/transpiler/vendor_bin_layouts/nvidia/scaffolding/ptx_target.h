@@ -9,7 +9,7 @@
 #include "../../../../engine/rmc/code_generator.h"
 
 // the PTX code generator a process owns, the one code_generator() keeps for ptx.krs, its ruleset read at its first
-// call to ruleset(). NULL where the pool holds no cell
+// call to ruleset(). EMBED_NULL where the pool holds no cell
 CodeGenerator *ptx_target(void);
 
 #endif

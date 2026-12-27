@@ -92,7 +92,7 @@ int view_command_listed(const ViewAtCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = NAME_MAX_LEN});
     unsigned int low = 0u;
-    unsigned int high = (unsigned int)(sizeof(s_view_commands) / sizeof(s_view_commands[0]));
+    unsigned int high = (unsigned int)(EMBED_SIZEOF(s_view_commands) / EMBED_SIZEOF(s_view_commands[0]));
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);

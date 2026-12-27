@@ -164,8 +164,8 @@ typedef struct
 static int edouble_load(ExactRecordProgram *program, const unsigned int *outputs, unsigned int output_count,
                         EdoubleLoaded *loaded, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = sizeof(*error), .val = 0);
-    loaded->record = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = EMBED_SIZEOF(*error), .val = 0);
+    loaded->record = EMBED_NULL;
     const KeymathRecordRequest encode = {
         program->steps, program->count,  program->field_bits,  program->fields, 1u,   outputs,
         output_count,   program->tables, program->table_count, &loaded->key,    error};
@@ -184,7 +184,7 @@ static int edouble_load(ExactRecordProgram *program, const unsigned int *outputs
     if (s_edouble_counting != 0)
     {
         edouble_count(cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, error) == CYCLE_ERROR)
@@ -214,9 +214,9 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
         const char *const at = (const char *)error.evacaddr;
         const char *const first_step = (const char *)program->steps;
         const char *const first_output = (const char *)outputs;
-        if ((at >= first_step) && (at < first_step + ((embed_word)program->count * sizeof(EngineRecordStep))))
+        if ((at >= first_step) && (at < first_step + ((embed_word)program->count * EMBED_SIZEOF(EngineRecordStep))))
         {
-            const unsigned int step = (unsigned int)((embed_word)(at - first_step) / sizeof(EngineRecordStep));
+            const unsigned int step = (unsigned int)((embed_word)(at - first_step) / EMBED_SIZEOF(EngineRecordStep));
             mmgr_line_put(&results->line, ", step ");
             mmgr_line_decimal(&results->line, (unsigned long long)step, 1u);
             mmgr_line_put(&results->line, " operation ");
@@ -226,11 +226,11 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
             mmgr_line_put(&results->line, " right ");
             mmgr_line_decimal(&results->line, (unsigned long long)program->steps[step].right, 1u);
         }
-        else if ((at >= first_output) && (at < first_output + ((embed_word)output_count * sizeof(unsigned int))))
+        else if ((at >= first_output) && (at < first_output + ((embed_word)output_count * EMBED_SIZEOF(unsigned int))))
         {
             mmgr_line_put(&results->line, ", output ");
             mmgr_line_decimal(&results->line,
-                              (unsigned long long)((embed_word)(at - first_output) / sizeof(unsigned int)), 1u);
+                              (unsigned long long)((embed_word)(at - first_output) / EMBED_SIZEOF(unsigned int)), 1u);
         }
         mmgr_line_ch(&results->line, '\n');
         return 0;
@@ -238,43 +238,53 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
     const unsigned int out_limbs = loaded.layout.out_limbs;
     const embed_word words = (embed_word)EDOUBLE_TEST_LANES * out_limbs;
     unsigned int *const host = (unsigned int *)platform_cell_cleared(
-        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device = (unsigned int *)platform_cell_cleared(
-        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_out = NULL;
-    int ok = (host != NULL) && (device != NULL);
+        words, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_out = EMBED_NULL;
+    int ok = (host != EMBED_NULL) && (device != EMBED_NULL);
     if (ok != 0)
     {
-        const CycleRecordHostRequest request = {&loaded.layout, {s_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ULL, 0ULL},
-                                                NULL,           EDOUBLE_TEST_LANES,    host,
+        const CycleRecordHostRequest request = {&loaded.layout,
+                                                {s_atoms, EMBED_NULL, EMBED_NULL},
+                                                {EDOUBLE_TEST_LANES, 0ULL, 0ULL},
+                                                EMBED_NULL,
+                                                EDOUBLE_TEST_LANES,
+                                                host,
                                                 &error};
         ok = cycle_record_run_host(&request) != CYCLE_ERROR;
     }
     if ((ok != 0) && (s_edouble_counting != 0))
     {
         // the record, the atoms, the records and the cells of the run. The host's records stand in for the device's
-        edouble_count(
-            cycle_record_bytes(&loaded.layout) + platform_cell_bytes(EDOUBLE_TEST_LANES * sizeof(unsigned int)) +
-            platform_cell_bytes(words * sizeof(unsigned int)) + cycle_record_run_bytes(out_limbs, EDOUBLE_TEST_LANES));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = host, .bytes = words * sizeof(unsigned int));
+        edouble_count(cycle_record_bytes(&loaded.layout) +
+                      platform_cell_bytes(EDOUBLE_TEST_LANES * EMBED_SIZEOF(unsigned int)) +
+                      platform_cell_bytes(words * EMBED_SIZEOF(unsigned int)) +
+                      cycle_record_run_bytes(out_limbs, EDOUBLE_TEST_LANES));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = host, .bytes = words * EMBED_SIZEOF(unsigned int));
     }
-    ok = ok && ((s_edouble_counting != 0) ||
-                ((platform_device_room_taken(EDOUBLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner,
-                                             1, (void **)&device_atoms)) &&
-                 (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                             (void **)&device_out)) &&
-                 (platform_device_crossed_into(device_atoms, s_atoms, EDOUBLE_TEST_LANES * sizeof(unsigned int)))));
+    ok = ok &&
+         ((s_edouble_counting != 0) ||
+          ((platform_device_room_taken(EDOUBLE_TEST_LANES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
+                                       1, (void **)&device_atoms)) &&
+           (platform_device_room_taken(words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
+                                       (void **)&device_out)) &&
+           (platform_device_crossed_into(device_atoms, s_atoms, EDOUBLE_TEST_LANES * EMBED_SIZEOF(unsigned int)))));
     if ((ok != 0) && (s_edouble_counting == 0))
     {
-        const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ULL, 0ULL},
-                                           NULL,          EDOUBLE_TEST_LANES,         device_out,
+        const CycleRecordRunRequest run = {loaded.record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {EDOUBLE_TEST_LANES, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           EDOUBLE_TEST_LANES,
+                                           device_out,
                                            &error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
+             (platform_device_crossed_out(device, device_out, words * EMBED_SIZEOF(unsigned int)));
     }
     const int same = (ok != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host, .other = device,
-                                              .bytes = words * sizeof(unsigned int)) == 0);
+                                              .bytes = words * EMBED_SIZEOF(unsigned int)) == 0);
     for (unsigned int lane = 0u; (same != 0) && (lane < EDOUBLE_TEST_LANES); lane += 1u)
     {
         for (unsigned int out = 0u; out < output_count; out += 1u)
@@ -913,7 +923,7 @@ int program_main(int count, char **arguments)
     results.line.out = (char *)platform_cell_taken((embed_word)EDOUBLE_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
-    if (results.line.out == NULL)
+    if (results.line.out == EMBED_NULL)
     {
         return 2;
     }

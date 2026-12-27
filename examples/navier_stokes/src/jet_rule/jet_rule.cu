@@ -159,7 +159,7 @@ static JetRuleFactor jet_rule_factor(unsigned int place, long long a_numerator, 
 // `factor` put at the end of `work`, which has room for it
 static void jet_rule_work_pushed(JetRuleWork *work, JetRuleFactor factor)
 {
-    if (work->count >= (sizeof(work->factor) / sizeof(work->factor[0])))
+    if (work->count >= (EMBED_SIZEOF(work->factor) / EMBED_SIZEOF(work->factor[0])))
     {
         s_jet_rule_wide = 1;
         return;
@@ -185,8 +185,8 @@ static void jet_rule_tidy(JetRuleWork *work, JetRuleMonomial *tidy, SimRational 
     JetRuleFactor room[(2u * JET_RULE_FACTORS) + 4u];
     if (work->count > 1u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = work->factor, .bytes = sizeof(JetRuleFactor), .scratch = room,
-                         .count = work->count, .order = jet_rule_place_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = work->factor, .bytes = EMBED_SIZEOF(JetRuleFactor),
+                         .scratch = room, .count = work->count, .order = jet_rule_place_order);
     }
     tidy->count = 0u;
     unsigned int first = 0u;
@@ -252,7 +252,7 @@ static long long jet_rule_eta_power(const JetRuleMonomial *monomial)
 void jet_rule_released(JetRule *rule)
 {
     platform_cell_released(rule->term, platform_place_g_program_owner);
-    rule->term = NULL;
+    rule->term = EMBED_NULL;
     rule->count = 0u;
     rule->room = 0u;
 }
@@ -262,11 +262,11 @@ void jet_rule_released(JetRule *rule)
 static void jet_rule_taken(JetRule *rule, unsigned int room, int ephemeral)
 {
     rule->count = 0u;
-    rule->term = (room != 0u) ? (JetRuleTerm *)platform_cell_taken((unsigned long long)room * sizeof(JetRuleTerm),
+    rule->term = (room != 0u) ? (JetRuleTerm *)platform_cell_taken((unsigned long long)room * EMBED_SIZEOF(JetRuleTerm),
                                                                    platform_place_g_program_owner, ephemeral)
-                              : NULL;
-    s_jet_rule_wide |= ((room != 0u) && (rule->term == NULL)) ? 1 : 0;
-    rule->room = (rule->term != NULL) ? room : 0u;
+                              : EMBED_NULL;
+    s_jet_rule_wide |= ((room != 0u) && (rule->term == EMBED_NULL)) ? 1 : 0;
+    rule->room = (rule->term != EMBED_NULL) ? room : 0u;
 }
 
 // the term of `monomial` and `value` put at the end of `rule`, which has room for it
@@ -311,13 +311,13 @@ static void jet_rule_settled(JetRule *made, JetRule *out)
     if (made->count > 1u)
     {
         JetRuleTerm *const room =
-            (JetRuleTerm *)platform_cell_taken((unsigned long long)made->count * sizeof(JetRuleTerm),
+            (JetRuleTerm *)platform_cell_taken((unsigned long long)made->count * EMBED_SIZEOF(JetRuleTerm),
                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        s_jet_rule_wide |= (room == NULL) ? 1 : 0;
-        if (room != NULL)
+        s_jet_rule_wide |= (room == EMBED_NULL) ? 1 : 0;
+        if (room != EMBED_NULL)
         {
-            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = made->term, .bytes = sizeof(JetRuleTerm), .scratch = room,
-                             .count = made->count, .order = jet_rule_term_order);
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = made->term, .bytes = EMBED_SIZEOF(JetRuleTerm),
+                             .scratch = room, .count = made->count, .order = jet_rule_term_order);
         }
         platform_cell_released(room, platform_place_g_program_owner);
     }
@@ -431,7 +431,7 @@ static unsigned int jet_rule_place(const char *name, int constant, unsigned int 
 void jet_rule_constant(const char *name, JetRule *out)
 {
     char named[JET_RULE_NAME];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_ch(&line, '#');
     mmgr_line_put(&line, name);
     s_jet_rule_wide |= mmgr_line_ok(&line) ? 0 : 1;
@@ -505,7 +505,7 @@ void jet_rule_slope(unsigned int function, unsigned int a, unsigned int b, JetRu
         return;
     }
     char name[JET_RULE_NAME];
-    VerbaLinea line = {name, sizeof(name), 0ULL};
+    VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&line, stored->name);
     mmgr_line_ch(&line, '_');
     mmgr_line_decimal(&line, a, 1u);

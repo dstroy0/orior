@@ -28,8 +28,8 @@ static int curl_read(const char *line)
 {
     char written[4096];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {written, sizeof(written), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {written, EMBED_SIZEOF(written), 0ULL};
     if (!EMBED_CALL(cli_requests_table.from_curl, CliRequestsCfg, .line_text = line, .size = CLI_UNITY_LENGTH(line),
                     .out = &out, .err_msg = &err_msg))
     {
@@ -37,18 +37,18 @@ static int curl_read(const char *line)
     }
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed(written, out.at, &read);
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = read, .length_pointer = NULL);
-    const char *const copied = (text != NULL) ? text : "";
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = read, .length_pointer = EMBED_NULL);
+    const char *const copied = (text != EMBED_NULL) ? text : "";
     memor.cpy(&(MemoriaCfg){.dst = s_out, .src = copied, .bytes = CLI_UNITY_LENGTH(copied) + 1u});
-    return text != NULL;
+    return text != EMBED_NULL;
 }
 
 // a APPEND of a header and a body set in s_sent and written as a curl line into `back`, which is sized for 4096
 static void curl_write(char *back)
 {
     char written[4096];
-    memor.set(&(MemoriaCfg){.dst = &s_sent, .val = 0, .bytes = sizeof(s_sent)});
+    memor.set(&(MemoriaCfg){.dst = &s_sent, .val = 0, .bytes = EMBED_SIZEOF(s_sent)});
     memor.cpy(&(MemoriaCfg){.dst = s_sent.method, .src = "PUT", .bytes = 4ULL});
     memor.cpy(&(MemoriaCfg){.dst = s_sent.url, .src = "http://h/x", .bytes = 11ULL});
     memor.cpy(&(MemoriaCfg){.dst = s_sent.header_name[0], .src = "A", .bytes = 2ULL});
@@ -56,13 +56,13 @@ static void curl_write(char *back)
     s_sent.headers = 1u;
     s_sent.body = "{}";
     s_sent.body_size = 2ULL;
-    VerbaLinea out = {written, sizeof(written), 0ULL};
+    VerbaLinea out = {written, EMBED_SIZEOF(written), 0ULL};
     EMBED_CALL(cli_requests_out_internal.curl_write, CliRequestsOutCtx, .sent = &s_sent, .out = &out);
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed(written, out.at, &read);
-    const char *const curl = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = read, .length_pointer = NULL);
-    const char *const copied = (curl != NULL) ? curl : "";
+    const char *const curl = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = read, .length_pointer = EMBED_NULL);
+    const char *const copied = (curl != EMBED_NULL) ? curl : "";
     memor.cpy(&(MemoriaCfg){.dst = back, .src = copied, .bytes = CLI_UNITY_LENGTH(copied) + 1u});
 }
 
@@ -85,9 +85,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;

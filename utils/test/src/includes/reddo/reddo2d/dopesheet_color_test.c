@@ -118,7 +118,7 @@ static int body_read(const char *head, const char *body, unsigned int body_lengt
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = whole, .length = *length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -175,7 +175,7 @@ static unsigned int case_put(const ColorCase *each, VerbaLinea *put)
                                      .entries_count_out = &count,
                                      .text_out = s_text,
                                      .length = bytes,
-                                     .text_room = sizeof(s_text),
+                                     .text_room = EMBED_SIZEOF(s_text),
                                      .length_out = &bytes,
                                      .owner = g_view_owner};
     const int acted = (each->timeline != 0u) ? reddo2d_dopesheet.colored(&act) : reddo2d_dopesheet.faded(&act);
@@ -191,7 +191,7 @@ static unsigned int case_put(const ColorCase *each, VerbaLinea *put)
 static int case_matches(const ColorCase *each, const char *wanted)
 {
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     const unsigned int length = case_put(each, &put);
     return (length != 0u) && (text_length(wanted) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = wanted, .bytes = length) == 0);
@@ -205,7 +205,8 @@ static void colors_posed(float (*colors)[4])
         EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
         EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u,
                    .time = (double)at / (double)CHECK_TIMES);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = colors[at], .src = s_pose.slots[0].color, .bytes = sizeof(colors[at]));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = colors[at], .src = s_pose.slots[0].color,
+                   .bytes = EMBED_SIZEOF(colors[at]));
     }
 }
 
@@ -219,7 +220,7 @@ static void mixed_checked(void)
     int read = body_read(s_plain, s_mixed, text_length(s_mixed), whole, &length);
     colors_posed(before);
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     const unsigned int joined = case_put(&(ColorCase){s_plain, s_mixed, 0u, 0u}, &put);
     read = read && (joined != 0u) && body_read(s_plain, text, joined, whole, &length);
     int both = read && (s_skeleton.animations[0].keys == s_mixed_keys);
@@ -253,7 +254,7 @@ static void held_checked(void)
     char whole[CHECK_TEXT];
     unsigned int length = 0u;
     char text[CHECK_TEXT];
-    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    VerbaLinea put = mmgr_line_over(text, EMBED_SIZEOF(text));
     const unsigned int joined = case_put(&(ColorCase){s_plain, s_held, 0u, 0u}, &put);
     float colors[CHECK_TIMES][4] = {{0.0f}};
     const int read = (joined != 0u) && body_read(s_plain, text, joined, whole, &length);
@@ -276,7 +277,7 @@ static int tint_matches(const char *head, const char *body, unsigned int tint, c
     char whole[CHECK_TEXT];
     unsigned int length = 0u;
     char text[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
     unsigned int lines[2] = {0u, 0u};
     if (!body_read(head, body, text_length(body), whole, &length) ||
         !EMBED_CALL(reddo2d_dopesheet.tinted, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .slot = 0u,
@@ -285,7 +286,7 @@ static int tint_matches(const char *head, const char *body, unsigned int tint, c
         return 0;
     }
     char joined[CHECK_TEXT];
-    VerbaLinea all = mmgr_line_over(joined, sizeof(joined));
+    VerbaLinea all = mmgr_line_over(joined, EMBED_SIZEOF(joined));
     unsigned int at = 0u;
     for (unsigned int line = 1u; at < length; line += 1u)
     {

@@ -42,7 +42,7 @@ unsigned int qasm_self_step(QasmSelfSteps *list, EngineRecordOperation operation
         return 0u;
     }
     EngineRecordStep made;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &made, .bytes = sizeof(made), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &made, .bytes = EMBED_SIZEOF(made), .val = 0);
     made.operation = operation;
     made.left = left;
     made.right = right;
@@ -178,7 +178,7 @@ int qasm_self_floor(QasmSelfBuild *build, unsigned int qubits, const QasmExactGa
 {
     EngineError *const error = build->error;
     const unsigned int amplitudes = build->amplitudes;
-    QasmDense basis = {0u, NULL};
+    QasmDense basis = {0u, EMBED_NULL};
     int ok = (qasm_dense_alloc(&basis, qubits, error) == 0L);
     for (unsigned int source = 0u; ok && (source < amplitudes); source += 1u)
     {

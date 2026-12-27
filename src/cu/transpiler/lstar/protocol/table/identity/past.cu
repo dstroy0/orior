@@ -21,7 +21,7 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
                           IdentityCode *code, unsigned int *named)
 {
     char path[PLATFORM_PATH_BYTES];
-    VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&path_line, engine);
     mmgr_line_ch(&path_line, '/');
     mmgr_line_put(&path_line, number);
@@ -32,7 +32,7 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
         mmgr_line_decimal(&path_line, first, 1u);
     }
     mmgr_line_put(&path_line, ".bin");
-    const unsigned char *binary = NULL;
+    const unsigned char *binary = EMBED_NULL;
     unsigned long long size = 0ULL;
     if ((mmgr_line_finish(&path_line) == 0ULL) || !qry_member_file_blob(path, &binary, &size) || (size == 0ULL) ||
         !platform_array_counted(code, size))
@@ -55,26 +55,25 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
     return 1;
 }
 
-// The rows of the counts `first` to `last` put in the .ksc at `ksc`. A count whose row, row_of[count], is NULL has no
-// answer of the walk, and it keeps the rows that it has. Each count is its own question,
-// `register past <count>`. Thus a count that the walk does not answer keeps the row that another pass wrote
-// (khw_reach_run). The rows let go go in the .krf beside the .ksc. The result is 1, or 0 where the .ksc did not read or
-// write
+// The rows of the counts `first` to `last` put in the .ksc at `ksc`. A count whose row, row_of[count], is EMBED_NULL
+// has no answer of the walk, and it keeps the rows that it has. Each count is its own question, `register past
+// <count>`. Thus a count that the walk does not answer keeps the row that another pass wrote (khw_reach_run). The rows
+// let go go in the .krf beside the .ksc. The result is 1, or 0 where the .ksc did not read or write
 static int past_rows_written(const char *ksc, unsigned int first, unsigned int last, const char *const *row_of)
 {
     KscFile file = {};
     const Who who = WHO_HERE;
     char krf[1200];
-    krf_path_beside(ksc, krf, sizeof(krf));
+    krf_path_beside(ksc, krf, EMBED_SIZEOF(krf));
     int written = ksc_read(&file, ksc);
     for (unsigned int count = first; written && (count <= last); count += 1u)
     {
-        if (row_of[count] == NULL)
+        if (row_of[count] == EMBED_NULL)
         {
             continue;
         }
         char question[64];
-        VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
+        VerbaLinea question_line = mmgr_line_over(question, EMBED_SIZEOF(question));
         mmgr_line_put(&question_line, "register past ");
         mmgr_line_decimal(&question_line, count, 1u);
         (void)mmgr_line_finish(&question_line);
@@ -142,8 +141,8 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
     identity_code_begun(&code, PLATFORM_TIER_TEMPORARY);
     // for each chain, the first register of the set that names each register n, 0 where no set names n
     static unsigned char s_first_of[PAST_CHAINS][PAST_FIRSTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_first_of, .bytes = sizeof(s_first_of), .val = 0);
-    const HostCases *chains[PAST_CHAINS] = {NULL, NULL, NULL};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_first_of, .bytes = EMBED_SIZEOF(s_first_of), .val = 0);
+    const HostCases *chains[PAST_CHAINS] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     unsigned int chain_count = 0u;
     unsigned int fewest = highest;
     unsigned int most = 0u;
@@ -216,10 +215,10 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
         mmgr_line_ch(line, '\n');
         return alike;
     };
-    // the row of each count that the walk answers, by count, and NULL at a count with no answer
+    // the row of each count that the walk answers, by count, and EMBED_NULL at a count with no answer
     static char s_rows[PAST_FIRSTS][64];
     static const char *s_row_of[PAST_FIRSTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_row_of, .bytes = sizeof(s_row_of), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_row_of, .bytes = EMBED_SIZEOF(s_row_of), .val = 0);
     unsigned int rows = 0u;
     for (unsigned int count = fewest + 1u; count <= highest; count += 1u)
     {
@@ -238,7 +237,7 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
         {
             continue;
         }
-        VerbaLinea row_line = mmgr_line_over(s_rows[count], sizeof(s_rows[count]));
+        VerbaLinea row_line = mmgr_line_over(s_rows[count], EMBED_SIZEOF(s_rows[count]));
         mmgr_line_put(&row_line, "run answers ");
         mmgr_line_hex(&row_line, count - reached, 8u);
         mmgr_line_put(&row_line, " register past ");

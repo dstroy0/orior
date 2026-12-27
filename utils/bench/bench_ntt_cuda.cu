@@ -52,7 +52,7 @@
 static void ntt_cuda_failed(const char *file, int line)
 {
     char error_text[512];
-    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     mmgr_line_put(&error_line, file);
     mmgr_line_put(&error_line, ":");
     mmgr_line_decimal_signed(&error_line, (embed_i64)line);
@@ -315,7 +315,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     embed_u32 threads = 256u;
     embed_u32 blocks = (length + threads - 1u) / threads;
 
-    CHECK(platform_device_copied(scratch, values, (embed_word)length * sizeof(embed_u32)));
+    CHECK(platform_device_copied(scratch, values, (embed_word)length * EMBED_SIZEOF(embed_u32)));
     PLATFORM_DEVICE_LAUNCH(scatter, blocks, threads, 0u, scratch, values, length, bits);
     CHECK(platform_device_waited());
 
@@ -349,7 +349,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     embed_u32 low_blocks = length / (threads << 1);
     if (low_blocks >= 1u && here > 0u)
     {
-        embed_word shared = (embed_word)(threads << 1) * sizeof(embed_u32);
+        embed_word shared = (embed_word)(threads << 1) * EMBED_SIZEOF(embed_u32);
         PLATFORM_DEVICE_LAUNCH(fused_low, low_blocks, threads, shared, values, table, here, modulus.prime);
         CHECK(platform_device_waited());
     }
@@ -482,7 +482,7 @@ static PlatformFile *g_requests = nullptr;
 static void ntt_stopped(const char *reason, const char *what)
 {
     char error_text[512];
-    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+    VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
     mmgr_line_put(&error_line, reason);
     mmgr_line_put(&error_line, what);
     mmgr_line_put(&error_line, "\n");
@@ -498,7 +498,7 @@ static NttLimbs ntt_limbs_taken(embed_word count)
     {
         // The limbs last past this call until ntt_limbs_released. No call below the caller holds that life: the
         // persistent tier
-        limbs.at = (embed_u32 *)platform_cell_cleared(count, sizeof(embed_u32), platform_place_g_program_owner,
+        limbs.at = (embed_u32 *)platform_cell_cleared(count, EMBED_SIZEOF(embed_u32), platform_place_g_program_owner,
                                                       PLATFORM_TIER_PERSISTENT);
         if (limbs.at == nullptr)
         {
@@ -526,10 +526,10 @@ static NttLimbs limbs_from(const char *path)
     {
         ntt_stopped("cannot open ", path);
     }
-    NttLimbs out = ntt_limbs_taken((embed_word)size / sizeof(embed_u32));
+    NttLimbs out = ntt_limbs_taken((embed_word)size / EMBED_SIZEOF(embed_u32));
     unsigned long long read = 0ULL;
-    if ((platform_file_read(path, out.at, out.count * sizeof(embed_u32), &read) == 0) ||
-        (read != out.count * sizeof(embed_u32)))
+    if ((platform_file_read(path, out.at, out.count * EMBED_SIZEOF(embed_u32), &read) == 0) ||
+        (read != out.count * EMBED_SIZEOF(embed_u32)))
     {
         ntt_stopped("short read on ", path);
     }
@@ -538,7 +538,7 @@ static NttLimbs limbs_from(const char *path)
 
 static void limbs_into(const char *path, const embed_u32 *values, embed_word count)
 {
-    if (qry_member_written(path, values, count * sizeof(embed_u32)) == 0ULL)
+    if (qry_member_written(path, values, count * EMBED_SIZEOF(embed_u32)) == 0ULL)
     {
         ntt_stopped("cannot write ", path);
     }
@@ -554,7 +554,7 @@ static void limbs_into(const char *path, const embed_u32 *values, embed_word cou
 static NttLimbs limbs_from_stream(embed_word count)
 {
     NttLimbs out = ntt_limbs_taken(count);
-    embed_word want = count * sizeof(embed_u32);
+    embed_word want = count * EMBED_SIZEOF(embed_u32);
     embed_word got = 0u;
     char *into = (char *)out.at;
     while (got < want)
@@ -564,7 +564,7 @@ static NttLimbs limbs_from_stream(embed_word count)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "short read on stdin, wanted ");
                 mmgr_line_decimal(&error_line, (embed_u64)(want), 1u);
                 mmgr_line_put(&error_line, " got ");
@@ -581,7 +581,7 @@ static NttLimbs limbs_from_stream(embed_word count)
 
 static void limbs_to_stream(const embed_u32 *values, embed_word count)
 {
-    embed_word want = count * sizeof(embed_u32);
+    embed_word want = count * EMBED_SIZEOF(embed_u32);
     embed_word put = 0u;
     const char *from = (const char *)values;
     while (put < want)
@@ -591,7 +591,7 @@ static void limbs_to_stream(const embed_u32 *values, embed_word count)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "short write on stdout\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }
@@ -606,8 +606,8 @@ static NttWide host_convolve(const NttLimbs &left, const NttLimbs &right, embed_
 {
     // The product lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
-    NttWide out = {(embed_u64 *)platform_cell_cleared(left.count, sizeof(embed_u64), platform_place_g_program_owner,
-                                                      PLATFORM_TIER_PERSISTENT),
+    NttWide out = {(embed_u64 *)platform_cell_cleared(left.count, EMBED_SIZEOF(embed_u64),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT),
                    left.count};
     if (out.at == nullptr)
     {
@@ -677,7 +677,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     if (piped)
     {
         embed_u64 counts[2] = {0u, 0u};
-        if (platform_file_read_items(counts, sizeof(embed_u64), 2u, g_requests) != 2u)
+        if (platform_file_read_items(counts, EMBED_SIZEOF(embed_u64), 2u, g_requests) != 2u)
         {
             return -1.0f; /* the caller closed the pipe: a run ends that way */
         }
@@ -706,7 +706,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_put(&error_line, "length ");
                 mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
                 mmgr_line_put(&error_line, " exceeds modulus ");
@@ -720,7 +720,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         }
     }
 
-    embed_word bytes = (embed_word)length * sizeof(embed_u32);
+    embed_word bytes = (embed_word)length * EMBED_SIZEOF(embed_u32);
     embed_u32 *residues[3] = {nullptr, nullptr, nullptr};
     embed_u32 *other = nullptr;
     embed_u32 *scratch = nullptr;
@@ -745,12 +745,12 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     {
         const Modulus modulus = MODULI[at];
 
-        CHECK(platform_device_crossed_into(raw, left.at, left.count * sizeof(embed_u32)));
+        CHECK(platform_device_crossed_into(raw, left.at, left.count * EMBED_SIZEOF(embed_u32)));
         PLATFORM_DEVICE_LAUNCH(reduce_into, blocks, threads, 0u, raw, residues[at], length, (embed_u32)left.count,
                                modulus.prime);
         CHECK(platform_device_waited());
 
-        CHECK(platform_device_crossed_into(raw, right.at, right.count * sizeof(embed_u32)));
+        CHECK(platform_device_crossed_into(raw, right.at, right.count * EMBED_SIZEOF(embed_u32)));
         PLATFORM_DEVICE_LAUNCH(reduce_into, blocks, threads, 0u, raw, other, length, (embed_u32)right.count,
                                modulus.prime);
         CHECK(platform_device_waited());
@@ -794,7 +794,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     NttLimbs back = ntt_limbs_taken(carried);
     for (embed_u32 at = 0u; at < 3u; ++at)
     {
-        CHECK(platform_device_crossed_out(back.at, residues[at], carried * sizeof(embed_u32)));
+        CHECK(platform_device_crossed_out(back.at, residues[at], carried * EMBED_SIZEOF(embed_u32)));
         if (piped)
         {
             limbs_to_stream(back.at, back.count);
@@ -803,7 +803,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         {
             char path[1024];
             {
-                VerbaLinea text_line = mmgr_line_over(path, sizeof(path));
+                VerbaLinea text_line = mmgr_line_over(path, EMBED_SIZEOF(path));
                 mmgr_line_put(&text_line, prefix);
                 mmgr_line_put(&text_line, ".");
                 mmgr_line_put(&text_line, names[at]);
@@ -827,7 +827,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         platform_line_flushed();
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
             mmgr_line_put(&error_line, " ");
             mmgr_line_decimal(&error_line, (embed_u64)(left.count), 1u);
@@ -892,7 +892,7 @@ static void run_domain(void)
     embed_u32 threads = 256u;
     embed_u32 blocks = 0u;
 
-    while (platform_file_read_items(&word, sizeof(embed_u64), 1u, g_requests) == 1u)
+    while (platform_file_read_items(&word, EMBED_SIZEOF(embed_u64), 1u, g_requests) == 1u)
     {
         if (word == 0u)
         {
@@ -901,7 +901,7 @@ static void run_domain(void)
         if (word == 1u)
         {
             embed_u64 header[2] = {0u, 0u};
-            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
+            if (platform_file_read_items(header, EMBED_SIZEOF(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
@@ -910,7 +910,7 @@ static void run_domain(void)
             {
                 {
                     char error_text[512];
-                    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                    VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                     mmgr_line_put(&error_line, "a transform length is a power of two\n");
                     platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
                 }
@@ -922,7 +922,7 @@ static void run_domain(void)
                 {
                     {
                         char error_text[512];
-                        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                        VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                         mmgr_line_put(&error_line, "length ");
                         mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
                         mmgr_line_put(&error_line, " exceeds modulus ");
@@ -935,15 +935,15 @@ static void run_domain(void)
                     platform_process_ended(1);
                 }
             }
-            embed_word bytes = (embed_word)length * sizeof(embed_u32);
+            embed_word bytes = (embed_word)length * EMBED_SIZEOF(embed_u32);
             blocks = (length + threads - 1u) / threads;
             if (slots != nullptr)
             {
                 ntt_stopped("a second OPEN, which the session does not take", "");
             }
             slot_count = (embed_word)header[1];
-            slots = (Resident *)platform_cell_cleared(slot_count, sizeof(Resident), platform_place_g_program_owner,
-                                                      PLATFORM_TIER_TEMPORARY);
+            slots = (Resident *)platform_cell_cleared(slot_count, EMBED_SIZEOF(Resident),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             if ((slots == nullptr) && (slot_count != 0u))
             {
                 ntt_stopped("the pool cannot meet the resident operands", "");
@@ -963,7 +963,7 @@ static void run_domain(void)
             CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&raw));
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
                 mmgr_line_put(&error_line, " ");
                 mmgr_line_decimal(&error_line, (embed_u64)(slot_count), 1u);
@@ -975,13 +975,13 @@ static void run_domain(void)
         if (word == 2u)
         {
             embed_u64 header[2] = {0u, 0u};
-            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
+            if (platform_file_read_items(header, EMBED_SIZEOF(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
             embed_word slot = (embed_word)header[0];
             NttLimbs values = limbs_from_stream((embed_word)header[1]);
-            CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
+            CHECK(platform_device_crossed_into(raw, values.at, values.count * EMBED_SIZEOF(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 PLATFORM_DEVICE_LAUNCH(reduce_into, blocks, threads, 0u, raw, slots[slot].residues[at], length,
@@ -1002,13 +1002,13 @@ static void run_domain(void)
              * value of the ordinary shape.
              */
             embed_u64 header[2] = {0u, 0u};
-            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
+            if (platform_file_read_items(header, EMBED_SIZEOF(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
             embed_word slot = (embed_word)header[0];
             NttLimbs values = limbs_from_stream((embed_word)header[1]);
-            CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
+            CHECK(platform_device_crossed_into(raw, values.at, values.count * EMBED_SIZEOF(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 PLATFORM_DEVICE_LAUNCH(reduce_signed, blocks, threads, 0u, (const embed_i32 *)raw,
@@ -1024,7 +1024,7 @@ static void run_domain(void)
         if (word == 3u)
         {
             embed_u64 header[2] = {0u, 0u};
-            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
+            if (platform_file_read_items(header, EMBED_SIZEOF(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
@@ -1043,7 +1043,7 @@ static void run_domain(void)
         if (word == 4u)
         {
             embed_u64 header[2] = {0u, 0u};
-            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
+            if (platform_file_read_items(header, EMBED_SIZEOF(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
@@ -1071,7 +1071,8 @@ static void run_domain(void)
             NttLimbs back = ntt_limbs_taken(carried);
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                CHECK(platform_device_crossed_out(back.at, slots[slot].residues[at], carried * sizeof(embed_u32)));
+                CHECK(
+                    platform_device_crossed_out(back.at, slots[slot].residues[at], carried * EMBED_SIZEOF(embed_u32)));
                 limbs_to_stream(back.at, back.count);
             }
             ntt_limbs_released(&back);
@@ -1082,7 +1083,7 @@ static void run_domain(void)
         if (word == 5u)
         {
             embed_u64 header[1] = {0u};
-            if (platform_file_read_items(header, sizeof(embed_u64), 1u, g_requests) != 1u)
+            if (platform_file_read_items(header, EMBED_SIZEOF(embed_u64), 1u, g_requests) != 1u)
             {
                 break;
             }
@@ -1091,7 +1092,7 @@ static void run_domain(void)
         }
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "unknown command ");
             mmgr_line_decimal(&error_line, (embed_u64)((unsigned long long)word), 1u);
             mmgr_line_put(&error_line, "\n");
@@ -1229,7 +1230,7 @@ int program_main(int argc, char **argv)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "there are three moduli, 0 through 2\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1239,7 +1240,7 @@ int program_main(int argc, char **argv)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "a transform length is a power of two\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1251,7 +1252,7 @@ int program_main(int argc, char **argv)
     {
         {
             char error_text[512];
-            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
             mmgr_line_put(&error_line, "modulus ");
             mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(modulus.prime), 1u);
             mmgr_line_put(&error_line, " admits no root of unity of order ");
@@ -1279,7 +1280,7 @@ int program_main(int argc, char **argv)
     embed_u32 *two = nullptr;
     embed_u32 *scratch = nullptr;
     embed_u32 *table = nullptr;
-    embed_word bytes = (embed_word)length * sizeof(embed_u32);
+    embed_word bytes = (embed_word)length * EMBED_SIZEOF(embed_u32);
     CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&one));
     CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&two));
     CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&scratch));
@@ -1321,7 +1322,7 @@ int program_main(int argc, char **argv)
         {
             {
                 char error_text[512];
-                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                VerbaLinea error_line = mmgr_line_over(error_text, EMBED_SIZEOF(error_text));
                 mmgr_line_decimal(&error_line, (embed_u64)(wrong), 1u);
                 mmgr_line_put(&error_line, " of ");
                 mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);

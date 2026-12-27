@@ -64,7 +64,7 @@ static void replace_with_put(const R2dSkeletonReplaceRead *read, const char *nam
             continue;
         }
         const char next = ((at + 1u) < length) ? with[at + 1u] : '\0';
-        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)next});
+        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)next});
         if ((with[at] == '$') && digit)
         {
             // a digit less the digit 0 is from 0 to 9
@@ -100,9 +100,9 @@ static embed_word replace_folders(const R2dSkeletonReplaceRead *read, unsigned i
     const char *const slash =
         (foldered && !replace_option(read, R2D_SKELETON_REPLACE_FOLDERS))
             ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '/')
-            : NULL;
+            : EMBED_NULL;
     // the slash stands in the name, at or after its first byte
-    return (slash != NULL) ? ((embed_word)(slash - name) + 1u) : 0u;
+    return (slash != EMBED_NULL) ? ((embed_word)(slash - name) + 1u) : 0u;
 }
 
 // The name `whole` with each match of the pattern after its first `folders` bytes replaced into `made`. `made` is empty
@@ -165,7 +165,7 @@ static unsigned int replace_name_made(const R2dSkeletonReplaceRead *read, const 
 static int replace_pattern_read(const R2dSkeletonReplaceRead *read, RegexpWorkState *work_state, Regexp *regexp)
 {
     char source[(2u * R2D_SKELETON_FIELD_LONG) + 1u];
-    VerbaLinea line = mmgr_line_over(source, sizeof(source));
+    VerbaLinea line = mmgr_line_over(source, EMBED_SIZEOF(source));
     if (replace_option(read, R2D_SKELETON_REPLACE_REGEX))
     {
         mmgr_line_put(&line, read->settings->find);
@@ -177,7 +177,7 @@ static int replace_pattern_read(const R2dSkeletonReplaceRead *read, RegexpWorkSt
     }
     (void)mmgr_line_finish(&line);
     char reason[R2D_SKELETON_FIELD_LONG];
-    VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea refusal = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = regexp, .work_state = work_state);
     return EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = regexp, .source = source,
                       .flags = replace_option(read, R2D_SKELETON_REPLACE_CASE) ? "" : "i", .err_msg = &refusal);
@@ -193,7 +193,7 @@ static int replace_scoped(const R2dSkeletonReplaceRead *read, unsigned int node)
         (kind == REDDO2D_NODE_PATH) ? REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, index) : node;
     const int selected = (read->settings->scope != R2D_SKELETON_REPLACE_SELECTION) ||
                          EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = read->nodes,
-                                    .count = read->count, .bytes = sizeof(unsigned int), .name = own);
+                                    .count = read->count, .bytes = EMBED_SIZEOF(unsigned int), .name = own);
     const int imaged = (kind == REDDO2D_NODE_ATTACHMENT) || (kind == REDDO2D_NODE_PATH);
     const int missing = !replace_option(read, R2D_SKELETON_REPLACE_MISSING) ||
                         (imaged && (((read->missing[index / 64u] >> (index % 64u)) & 1ULL) != 0ULL));
@@ -215,9 +215,9 @@ static void replace_matched(const Reddo2dSkeleton *skeleton, const R2dSkeletonRe
         const char *const name = replace_scoped(read, node)
                                      ? EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg,
                                                   .skeleton_read = skeleton, .nodes_read = &node, .nodes = 1u)
-                                     : NULL;
+                                     : EMBED_NULL;
         char *const made = names->made[read->matches->count];
-        if (name == NULL)
+        if (name == EMBED_NULL)
         {
             continue;
         }
@@ -332,15 +332,16 @@ void r2d_skeleton_replace_read(const Reddo2dSkeleton *skeleton, void *context)
     read->matches->checked = 0u;
     // the pattern, the pointers and the numbers stand before the names, each at the alignment of a pointer
     const embed_word rows = (embed_word)listed + 1u;
-    const embed_word pointers = rows * sizeof(const char *);
-    const embed_word numbers = ((rows + 1u) & ~(embed_word)1u) * sizeof(unsigned int);
+    const embed_word pointers = rows * EMBED_SIZEOF(const char *);
+    const embed_word numbers = ((rows + 1u) & ~(embed_word)1u) * EMBED_SIZEOF(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        sizeof(RegexpWorkState) + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES) + rows, read->run.owner);
-    if (cell == NULL)
+        EMBED_SIZEOF(RegexpWorkState) + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES) + rows,
+        read->run.owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
-    unsigned char *const after = cell + sizeof(RegexpWorkState);
+    unsigned char *const after = cell + EMBED_SIZEOF(RegexpWorkState);
     ReplaceNames names = {.names = (const char **)(void *)after,
                           .asked = (unsigned int *)(void *)(after + pointers),
                           .place = (unsigned int *)(void *)(after + pointers + numbers),

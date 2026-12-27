@@ -122,14 +122,14 @@ static int points_check_path(char *path, embed_word capacity, const char *set, c
 static void points_check_unloaded(PointsCheckFile *file)
 {
     platform_cell_released(file->bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
 }
 
 // The file at `path`, read whole into one cell on `tier`, taken at its size and one byte more. The byte past the end
 // is 0. 0 where the file does not open or does not read whole
 static int points_check_loaded(const char *path, int tier, PointsCheckFile *file)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
     unsigned long long size = 0ULL;
     if (!platform_file_size(path, &size))
     {
@@ -137,7 +137,7 @@ static int points_check_loaded(const char *path, int tier, PointsCheckFile *file
     }
     file->bytes = (unsigned char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, tier);
     unsigned long long got = 0ULL;
-    if ((file->bytes == NULL) ||
+    if ((file->bytes == EMBED_NULL) ||
         ((size != 0ULL) && (!platform_file_read(path, file->bytes, size, &got) || (got != size))))
     {
         points_check_unloaded(file);
@@ -152,8 +152,8 @@ static int points_check_loaded(const char *path, int tier, PointsCheckFile *file
 static int points_check_sample_loaded(const char *root, const char *sample, const char *suffix, PointsCheckFile *file)
 {
     char path[POINTS_CHECK_PATH];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
-    return points_check_path(path, sizeof(path), root, sample, suffix) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
+    return points_check_path(path, EMBED_SIZEOF(path), root, sample, suffix) &&
            points_check_loaded(path, PLATFORM_TIER_TEMPORARY, file);
 }
 
@@ -172,18 +172,18 @@ static int points_check_read(PointsCheckFile *file, void *words, embed_word byte
     return 1;
 }
 
-// The next `words` 32-bit words of the file, read in place, and the file read on past them. NULL where the file holds
-// fewer
+// The next `words` 32-bit words of the file, read in place, and the file read on past them. EMBED_NULL where the file
+// holds fewer
 static const unsigned int *points_check_words(PointsCheckFile *file, unsigned long long words)
 {
-    if (words > ((file->size - file->at) / sizeof(unsigned int)))
+    if (words > ((file->size - file->at) / EMBED_SIZEOF(unsigned int)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast reads the words of the file in place. Each place is a whole number of words from the start of the
     // cell
     const unsigned int *const place = (const unsigned int *)(const void *)&file->bytes[file->at];
-    file->at += words * sizeof(unsigned int);
+    file->at += words * EMBED_SIZEOF(unsigned int);
     return place;
 }
 
@@ -201,8 +201,8 @@ static int points_check_line(PointsCheckFile *file, const char **line)
     const char *const feed = (file->at < file->size)
                                  ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = start,
                                                             .bytes = (embed_word)(file->size - file->at), .val = '\n')
-                                 : NULL;
-    if (feed == NULL)
+                                 : EMBED_NULL;
+    if (feed == EMBED_NULL)
     {
         return 0;
     }
@@ -221,24 +221,24 @@ static void points_check_set_free(PointsCheckSet *set)
     platform_cell_released(set->totals, platform_place_g_program_owner);
     platform_cell_released(set->counts, platform_place_g_program_owner);
     platform_cell_released(set->contrast, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
 }
 
 // scan.set's readings, bits and names
 static int points_check_set_read(const char *root, PointsCheckSet *set)
 {
     char path[POINTS_CHECK_PATH];
-    VerbaLinea formed_line_2 = mmgr_line_over(path, sizeof(path));
+    VerbaLinea formed_line_2 = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&formed_line_2, root);
     mmgr_line_put(&formed_line_2, "/scan.set");
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
     PointsCheckFile *const file = &set->text;
-    const char *line = NULL;
+    const char *line = EMBED_NULL;
     PlatformFields scanned;
     // The set and its text last past this call until points_check_set_free. No call below the caller holds that life:
     // the persistent tier
-    int ok = (written > 0) && ((embed_word)written < sizeof(path)) &&
+    int ok = (written > 0) && ((embed_word)written < EMBED_SIZEOF(path)) &&
              points_check_loaded(path, PLATFORM_TIER_PERSISTENT, file) && points_check_line(file, &line) &&
              (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "readings ") &&
               platform_field_u64(&scanned, &set->readings) && platform_fields_ended(&scanned)) &&
@@ -249,18 +249,18 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
              (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "samples ") &&
               platform_field_u32(&scanned, &set->count) && platform_fields_ended(&scanned)) &&
              (set->count != 0u);
-    set->names = ok ? (const char **)platform_cell_cleared(set->count, sizeof(char *), platform_place_g_program_owner,
-                                                           PLATFORM_TIER_PERSISTENT)
-                    : NULL;
+    set->names = ok ? (const char **)platform_cell_cleared(set->count, EMBED_SIZEOF(char *),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+                    : EMBED_NULL;
     set->totals =
-        ok ? (unsigned long long *)platform_cell_cleared(set->count, sizeof(unsigned long long),
+        ok ? (unsigned long long *)platform_cell_cleared(set->count, EMBED_SIZEOF(unsigned long long),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-           : NULL;
-    ok = ok && (set->names != NULL) && (set->totals != NULL);
+           : EMBED_NULL;
+    ok = ok && (set->names != EMBED_NULL) && (set->totals != EMBED_NULL);
     for (unsigned int at = 0u; ok && (at < set->count); at += 1u)
     {
         ok = points_check_line(file, &line) && (line[0] != '\0');
-        set->names[at] = ok ? line : NULL;
+        set->names[at] = ok ? line : EMBED_NULL;
     }
     ok = ok && points_check_ended(file);
     if (ok == 0)
@@ -281,13 +281,15 @@ static int points_check_rebuild(const char *root, PointsCheckSet *set, unsigned 
 {
     // The counts and the contrast last past this call until points_check_set_free. No call below the caller holds
     // that life: the persistent tier
-    set->counts = (unsigned long long *)platform_cell_cleared(POINTS_CHECK_READINGS, sizeof(unsigned long long),
+    set->counts = (unsigned long long *)platform_cell_cleared(POINTS_CHECK_READINGS, EMBED_SIZEOF(unsigned long long),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    set->contrast = (unsigned long long *)platform_cell_cleared(
-        POINTS_CHECK_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    unsigned long long *const one = (unsigned long long *)platform_cell_taken(
-        POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((set->counts == NULL) || (set->contrast == NULL) || (one == NULL))
+    set->contrast =
+        (unsigned long long *)platform_cell_cleared(POINTS_CHECK_READINGS, EMBED_SIZEOF(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    unsigned long long *const one =
+        (unsigned long long *)platform_cell_taken(POINTS_CHECK_READINGS * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((set->counts == EMBED_NULL) || (set->contrast == EMBED_NULL) || (one == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -312,8 +314,8 @@ static int points_check_rebuild(const char *root, PointsCheckSet *set, unsigned 
         unsigned long long footing[POINTS_CHECK_FOOTING_WORDS];
         PointsCheckFile file;
         const int read = points_check_sample_loaded(root, set->names[at], ".readings", &file) &&
-                         points_check_read(&file, one, POINTS_CHECK_READINGS * sizeof(*one)) &&
-                         points_check_read(&file, footing, sizeof(footing)) && points_check_ended(&file);
+                         points_check_read(&file, one, POINTS_CHECK_READINGS * EMBED_SIZEOF(*one)) &&
+                         points_check_read(&file, footing, EMBED_SIZEOF(footing)) && points_check_ended(&file);
         points_check_unloaded(&file);
         if (read == 0)
         {
@@ -416,7 +418,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
                                unsigned long long *faults, unsigned long long *points_seen)
 {
     unsigned long long mine[POINTS_CHECK_FAULTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mine, .bytes = sizeof(mine), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mine, .bytes = EMBED_SIZEOF(mine), .val = 0);
     unsigned int listed = set->count;
     for (unsigned int at = 0u; at < set->count; at += 1u)
     {
@@ -431,11 +433,12 @@ static int points_check_sample(const char *root, const char *sample, const Point
     unsigned int head[POINTS_CHECK_HEAD_WORDS];
     unsigned long long readings = 0ULL;
     const int loaded = points_check_sample_loaded(root, sample, ".points", &file);
-    unsigned long long *const contrast = (unsigned long long *)platform_cell_taken(
-        POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = loaded && (contrast != NULL) && points_check_read(&file, head, sizeof(head)) &&
-             points_check_read(&file, &readings, sizeof(readings)) &&
-             points_check_read(&file, contrast, POINTS_CHECK_READINGS * sizeof(unsigned long long));
+    unsigned long long *const contrast =
+        (unsigned long long *)platform_cell_taken(POINTS_CHECK_READINGS * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = loaded && (contrast != EMBED_NULL) && points_check_read(&file, head, EMBED_SIZEOF(head)) &&
+             points_check_read(&file, &readings, EMBED_SIZEOF(readings)) &&
+             points_check_read(&file, contrast, POINTS_CHECK_READINGS * EMBED_SIZEOF(unsigned long long));
     if (ok == 0)
     {
         {
@@ -465,14 +468,14 @@ static int points_check_sample(const char *root, const char *sample, const Point
     if (first->recorded == 0)
     {
         first->recorded = 1;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first->head, .src = head, .bytes = sizeof(head));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first->head, .src = head, .bytes = EMBED_SIZEOF(head));
         first->readings = readings;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first->contrast, .src = contrast,
-                   .bytes = POINTS_CHECK_READINGS * sizeof(unsigned long long));
+                   .bytes = POINTS_CHECK_READINGS * EMBED_SIZEOF(unsigned long long));
     }
     const int agrees = (head[4] == first->head[4]) && (head[5] == first->head[5]) && (readings == first->readings) &&
                        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = contrast, .other = first->contrast,
-                                   .bytes = POINTS_CHECK_READINGS * sizeof(unsigned long long)) == 0);
+                                   .bytes = POINTS_CHECK_READINGS * EMBED_SIZEOF(unsigned long long)) == 0);
     mine[POINTS_CHECK_HEAD_DIFFERS] += agrees ? 0ULL : 1ULL;
     platform_cell_released(contrast, platform_place_g_program_owner);
     const unsigned long long plane = (unsigned long long)head[2] * head[3];
@@ -486,7 +489,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
     for (frame = 0u; ok && (frame < head[0]); frame += 1u)
     {
         unsigned int count = 0u;
-        ok = points_check_read(&file, &count, sizeof(count));
+        ok = points_check_read(&file, &count, EMBED_SIZEOF(count));
         if (ok && ((unsigned long long)count > view))
         {
             mine[POINTS_CHECK_COUNT_PAST_VIEW] += 1ULL;
@@ -494,9 +497,9 @@ static int points_check_sample(const char *root, const char *sample, const Point
         }
         // a count and a limb count are each below 2^32, and so their product stays below 2^64
         const unsigned long long words = (unsigned long long)count * limbs;
-        const unsigned int *const voxels = ok ? points_check_words(&file, count) : NULL;
-        const unsigned int *const levels = (voxels != NULL) ? points_check_words(&file, words) : NULL;
-        ok = ok && (levels != NULL);
+        const unsigned int *const voxels = ok ? points_check_words(&file, count) : EMBED_NULL;
+        const unsigned int *const levels = (voxels != EMBED_NULL) ? points_check_words(&file, words) : EMBED_NULL;
+        ok = ok && (levels != EMBED_NULL);
         if (ok == 0)
         {
             mine[POINTS_CHECK_FRAME_SHORT] += (mine[POINTS_CHECK_COUNT_PAST_VIEW] == 0ULL) ? 1ULL : 0ULL;
@@ -616,9 +619,9 @@ int program_main(int count, char **arguments)
     }
     const char *const root = arguments[1];
     unsigned long long faults[POINTS_CHECK_FAULTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = faults, .bytes = sizeof(faults), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = faults, .bytes = EMBED_SIZEOF(faults), .val = 0);
     PointsCheckSet set;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = sizeof(set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = EMBED_SIZEOF(set), .val = 0);
     if (points_check_set_read(root, &set) == 0)
     {
         faults[POINTS_CHECK_SET_UNREAD] += 1ULL;
@@ -635,10 +638,10 @@ int program_main(int count, char **arguments)
     }
     (void)points_check_rebuild(root, &set, faults);
     PointsCheckFirst first;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = sizeof(first), .val = 0);
-    first.contrast = (unsigned long long *)platform_cell_taken(POINTS_CHECK_READINGS * sizeof(unsigned long long),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = EMBED_SIZEOF(first), .val = 0);
+    first.contrast = (unsigned long long *)platform_cell_taken(POINTS_CHECK_READINGS * EMBED_SIZEOF(unsigned long long),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (first.contrast == NULL)
+    if (first.contrast == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();

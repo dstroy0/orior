@@ -278,7 +278,8 @@ void font_outline(const FontGlyphMatrixCfg *args)
         return;
     }
     const unsigned int place = out->matrices;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->matrix[place], .src = args->matrix, .bytes = sizeof(out->matrix[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->matrix[place], .src = args->matrix,
+               .bytes = EMBED_SIZEOF(out->matrix[0]));
     out->matrices += 1u;
     const unsigned int instructions =
         EMBED_CALL(font_at.u16, FontAtCfg, .font = args->font, .at = at + 10u + (count * 2ULL));
@@ -303,7 +304,7 @@ void font_outline(const FontGlyphMatrixCfg *args)
 
 unsigned long long font_rasterize_bytes(const FontContoursCfg *args)
 {
-    return (unsigned long long)args->contours->points * sizeof(FontInverseCurve);
+    return (unsigned long long)args->contours->points * EMBED_SIZEOF(FontInverseCurve);
 }
 
 // The curves of the contours into `curves`. A line goes from each point on the outline to the next, or a quadratic
@@ -334,7 +335,7 @@ EMBED_INLINE unsigned int outline_curves_made(const FontCurvesCtx *args)
             const unsigned int last = first + ((at + 2u) % count);
             const int curved = contours->control[next] != 0u;
             FontInverseCurve *const curve = &args->curves[made];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = sizeof(*curve));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = EMBED_SIZEOF(*curve));
             curve->degree = curved ? 2u : 1u;
             curve->matrix = contours->placed[contour];
             curve->end = 1.0f;
@@ -399,7 +400,7 @@ void font_rasterize(const FontContoursCfg *args)
     const int rows = top - (int)arith_floor_f32(min_y);
     const unsigned long long width = (unsigned long long)((span > 1) ? span : 1) + 1ULL;
     const unsigned long long height = (unsigned long long)((rows > 1) ? rows : 1);
-    if (cover == NULL)
+    if (cover == EMBED_NULL)
     {
         args->mask_bits->width = width;
         args->mask_bits->height = height;
@@ -407,7 +408,7 @@ void font_rasterize(const FontContoursCfg *args)
         args->mask_bits->top = top;
         return;
     }
-    if ((((width * height) + 4ULL) > args->capacity) || (args->scratch == NULL) ||
+    if ((((width * height) + 4ULL) > args->capacity) || (args->scratch == EMBED_NULL) ||
         (args->scratch_bytes < font_rasterize_bytes(args)))
     {
         return;

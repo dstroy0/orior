@@ -72,19 +72,20 @@ __device__ int tower_lift_staged(const void *job_record, const PlatformDeviceGri
     if (first == 0ULL)
     {
         // Explicit cast takes the address of the cell as its ints
-        s_tower_scratch = (int *)platform_device_cell_taken(job->count * sizeof(int), platform_place_g_engine_owner, 1);
+        s_tower_scratch =
+            (int *)platform_device_cell_taken(job->count * EMBED_SIZEOF(int), platform_place_g_engine_owner, 1);
         // a refused scratch is a flag of 2, which the host reads as a refused cell
-        if (s_tower_scratch == NULL)
+        if (s_tower_scratch == EMBED_NULL)
         {
             *job->flag = 2u;
         }
     }
     grid.sync();
-    if (s_tower_scratch == NULL)
+    if (s_tower_scratch == EMBED_NULL)
     {
         return 0;
     }
-    if (job->values != NULL)
+    if (job->values != EMBED_NULL)
     {
         tower_take_span(job->values, job->count, job->coefficients, job->flag, first, jump);
     }
@@ -117,7 +118,7 @@ __device__ int tower_lift_staged(const void *job_record, const PlatformDeviceGri
     if (first == 0ULL)
     {
         platform_device_cell_released(s_tower_scratch, platform_place_g_engine_owner);
-        s_tower_scratch = NULL;
+        s_tower_scratch = EMBED_NULL;
     }
     return clear;
 }
@@ -134,15 +135,16 @@ PLATFORM_DEVICE_JOB_KERNEL(TOWER_THREADS, tower_lift_job_kernel, const void *job
 int tower_lift_stage_crossed(const TowerLiftJobRequest *request, TesseraJobCells *cells, TowerStage *stage)
 {
     EngineError *const error = request->error;
-    if (!TOWER_CHECK(((request->lanes != NULL) || (request->values != NULL)) && (request->floors != NULL) &&
-                         ((request->edges != NULL) || (request->edge_count == 0u)) &&
+    if (!TOWER_CHECK(((request->lanes != EMBED_NULL) || (request->values != EMBED_NULL)) &&
+                         (request->floors != EMBED_NULL) &&
+                         ((request->edges != EMBED_NULL) || (request->edge_count == 0u)) &&
                          (request->edge_count <= TOWER_FLOORS_MAX),
                      request, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
     TowerLiftJob job;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
     job.count = tower_lanes(request->extent);
     if (!TOWER_CHECK(job.count != 0ULL, request->extent, error, ENGINE_ERROR_REQUEST))
     {
@@ -158,41 +160,41 @@ int tower_lift_stage_crossed(const TowerLiftJobRequest *request, TesseraJobCells
         return 0;
     }
     TowerJobEdge edges[TOWER_FLOORS_MAX];
-    void *cell = NULL;
-    int ok = (request->values != NULL)
-                 ? tessera_job_cells_in(cells, request->values, job.count * sizeof(int), &cell)
-                 : tessera_job_cells_in(cells, request->lanes, job.count * sizeof(unsigned short), &cell);
+    void *cell = EMBED_NULL;
+    int ok = (request->values != EMBED_NULL)
+                 ? tessera_job_cells_in(cells, request->values, job.count * EMBED_SIZEOF(int), &cell)
+                 : tessera_job_cells_in(cells, request->lanes, job.count * EMBED_SIZEOF(unsigned short), &cell);
     // Explicit casts read the cell as the lattice that crossed into it
-    job.values = (request->values != NULL) ? (const int *)cell : NULL;
-    job.lanes = (request->values != NULL) ? NULL : (const unsigned short *)cell;
+    job.values = (request->values != EMBED_NULL) ? (const int *)cell : EMBED_NULL;
+    job.lanes = (request->values != EMBED_NULL) ? EMBED_NULL : (const unsigned short *)cell;
     for (unsigned int at = 0u; (ok != 0) && (at < request->edge_count); at += 1u)
     {
         edges[at].floor = request->edges[at].floor;
         edges[at].index_bits = request->edges[at].index_bits;
         edges[at].inverse_at = 0ULL;
         ok = tessera_job_cells_in(cells, request->edges[at].forward,
-                                  (1ULL << request->edges[at].index_bits) * sizeof(unsigned int), &cell);
+                                  (1ULL << request->edges[at].index_bits) * EMBED_SIZEOF(unsigned int), &cell);
         // Explicit cast reads the cell as the table that crossed into it
         edges[at].table = (const unsigned int *)cell;
     }
     job.edge_count = request->edge_count;
-    ok = ok &&
-         ((request->edge_count == 0u) ||
-          tessera_job_cells_in(cells, edges, (unsigned long long)request->edge_count * sizeof(TowerJobEdge), &cell));
+    ok = ok && ((request->edge_count == 0u) ||
+                tessera_job_cells_in(cells, edges, (unsigned long long)request->edge_count * EMBED_SIZEOF(TowerJobEdge),
+                                     &cell));
     // Explicit cast reads the cell as the edges that crossed into it
-    job.edges = (request->edge_count != 0u) ? (const TowerJobEdge *)cell : NULL;
-    ok = ok && tessera_job_cells_room(cells, job.count * sizeof(int), &cell);
+    job.edges = (request->edge_count != 0u) ? (const TowerJobEdge *)cell : EMBED_NULL;
+    ok = ok && tessera_job_cells_room(cells, job.count * EMBED_SIZEOF(int), &cell);
     // Explicit cast reads the cell as the room of the coefficients
     job.coefficients = (int *)cell;
-    ok = ok && tessera_job_cells_room(cells, sizeof(unsigned int), &cell);
+    ok = ok && tessera_job_cells_room(cells, EMBED_SIZEOF(unsigned int), &cell);
     // Explicit cast reads the cell as the flag of the lift
     job.flag = (unsigned int *)cell;
-    void *job_cell = NULL;
-    ok = ok && tessera_job_cells_in(cells, &job, sizeof(job), &job_cell);
+    void *job_cell = EMBED_NULL;
+    ok = ok && tessera_job_cells_in(cells, &job, EMBED_SIZEOF(job), &job_cell);
     stage->job = job_cell;
     stage->coefficients = job.coefficients;
     stage->answer = job.flag;
-    stage->rebuilt = NULL;
+    stage->rebuilt = EMBED_NULL;
     stage->count = job.count;
     stage->floors = job.floors.count;
     return TOWER_CHECK(ok != 0, request, error, ENGINE_ERROR_RESOURCE);
@@ -202,14 +204,14 @@ int tower_lift_stage_agreed(const TowerLiftJobRequest *request, const TowerStage
 {
     EngineError *const error = request->error;
     unsigned int flag = 1u;
-    const int ok =
-        TOWER_CHECK(tessera_job_crossed_out(&flag, stage->answer, sizeof(flag)), request, error,
-                    ENGINE_ERROR_RESOURCE) &&
-        TOWER_CHECK(flag != 2u, request, error, ENGINE_ERROR_RESOURCE) &&
-        TOWER_CHECK(flag == 0u, request, error, ENGINE_ERROR_REQUEST) &&
-        ((request->coefficients == NULL) ||
-         TOWER_CHECK(tessera_job_crossed_out(request->coefficients, stage->coefficients, stage->count * sizeof(int)),
-                     request, error, ENGINE_ERROR_RESOURCE));
+    const int ok = TOWER_CHECK(tessera_job_crossed_out(&flag, stage->answer, EMBED_SIZEOF(flag)), request, error,
+                               ENGINE_ERROR_RESOURCE) &&
+                   TOWER_CHECK(flag != 2u, request, error, ENGINE_ERROR_RESOURCE) &&
+                   TOWER_CHECK(flag == 0u, request, error, ENGINE_ERROR_REQUEST) &&
+                   ((request->coefficients == EMBED_NULL) ||
+                    TOWER_CHECK(tessera_job_crossed_out(request->coefficients, stage->coefficients,
+                                                        stage->count * EMBED_SIZEOF(int)),
+                                request, error, ENGINE_ERROR_RESOURCE));
     if (ok != 0)
     {
         *request->floors = stage->floors;
@@ -219,19 +221,19 @@ int tower_lift_stage_agreed(const TowerLiftJobRequest *request, const TowerStage
 
 extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
-    if (!TOWER_CHECK(request->coefficients != NULL, request, error, ENGINE_ERROR_REQUEST))
+    if (!TOWER_CHECK(request->coefficients != EMBED_NULL, request, error, ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
     }
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
     TowerStage stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     int ok = tower_lift_stage_crossed(request, &cells, &stage);
     const void *job_cell = stage.job;
     ok = ok &&
@@ -309,10 +311,11 @@ __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGr
     if (first == 0ULL)
     {
         // Explicit casts take the addresses of the cells as their ints and words
-        s_tower_scratch = (int *)platform_device_cell_taken(job->count * sizeof(int), platform_place_g_engine_owner, 1);
-        s_tower_inverse = (unsigned int *)platform_device_cell_taken(job->inverse_entries * sizeof(unsigned int),
+        s_tower_scratch =
+            (int *)platform_device_cell_taken(job->count * EMBED_SIZEOF(int), platform_place_g_engine_owner, 1);
+        s_tower_inverse = (unsigned int *)platform_device_cell_taken(job->inverse_entries * EMBED_SIZEOF(unsigned int),
                                                                      platform_place_g_engine_owner, 1);
-        if ((s_tower_scratch == NULL) || ((s_tower_inverse == NULL) && (job->inverse_entries != 0ULL)))
+        if ((s_tower_scratch == EMBED_NULL) || ((s_tower_inverse == EMBED_NULL) && (job->inverse_entries != 0ULL)))
         {
             job->answer->outside = 2u;
         }
@@ -353,7 +356,7 @@ __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGr
         // the edges that the lift ran before the lifting of this level
         tower_job_edges_undone(job, level - 1u, grid);
     }
-    if (job->lanes != NULL)
+    if (job->lanes != EMBED_NULL)
     {
         tower_differ_span(job->coefficients, job->lanes, job->count, &job->answer->mismatches, first, jump);
     }
@@ -365,8 +368,8 @@ __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGr
     {
         platform_device_cell_released(s_tower_inverse, platform_place_g_engine_owner);
         platform_device_cell_released(s_tower_scratch, platform_place_g_engine_owner);
-        s_tower_inverse = NULL;
-        s_tower_scratch = NULL;
+        s_tower_inverse = EMBED_NULL;
+        s_tower_scratch = EMBED_NULL;
     }
     return clear;
 }
@@ -383,15 +386,15 @@ PLATFORM_DEVICE_JOB_KERNEL(TOWER_THREADS, tower_lower_job_kernel, const void *jo
 int tower_lower_stage_crossed(const TowerLowerJobRequest *request, TesseraJobCells *cells, TowerStage *stage)
 {
     EngineError *const error = request->error;
-    if (!TOWER_CHECK((request->mismatches != NULL) && (request->rebuilt != NULL) &&
-                         ((request->edges != NULL) || (request->edge_count == 0u)) &&
+    if (!TOWER_CHECK((request->mismatches != EMBED_NULL) && (request->rebuilt != EMBED_NULL) &&
+                         ((request->edges != EMBED_NULL) || (request->edge_count == 0u)) &&
                          (request->edge_count <= TOWER_FLOORS_MAX),
                      request, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
     TowerLowerJob job;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
     job.count = tower_lanes(request->extent);
     if (!TOWER_CHECK(job.count != 0ULL, request->extent, error, ENGINE_ERROR_REQUEST))
     {
@@ -407,17 +410,17 @@ int tower_lower_stage_crossed(const TowerLowerJobRequest *request, TesseraJobCel
         return 0;
     }
     TowerJobEdge edges[TOWER_FLOORS_MAX];
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     // the crystal crosses in, or is a room that an earlier stage writes
-    int ok = (request->coefficients != NULL)
-                 ? tessera_job_cells_in(cells, request->coefficients, job.count * sizeof(int), &cell)
-                 : tessera_job_cells_room(cells, job.count * sizeof(int), &cell);
+    int ok = (request->coefficients != EMBED_NULL)
+                 ? tessera_job_cells_in(cells, request->coefficients, job.count * EMBED_SIZEOF(int), &cell)
+                 : tessera_job_cells_room(cells, job.count * EMBED_SIZEOF(int), &cell);
     // Explicit cast reads the cell as the crystal, which the lower works on in place
     job.coefficients = (int *)cell;
-    ok = ok && ((request->lanes == NULL) ||
-                tessera_job_cells_in(cells, request->lanes, job.count * sizeof(unsigned short), &cell));
+    ok = ok && ((request->lanes == EMBED_NULL) ||
+                tessera_job_cells_in(cells, request->lanes, job.count * EMBED_SIZEOF(unsigned short), &cell));
     // Explicit cast reads the cell as the lanes that crossed into it
-    job.lanes = (request->lanes != NULL) ? (const unsigned short *)cell : NULL;
+    job.lanes = (request->lanes != EMBED_NULL) ? (const unsigned short *)cell : EMBED_NULL;
     for (unsigned int at = 0u; (ok != 0) && (at < request->edge_count); at += 1u)
     {
         const unsigned long long entries = 1ULL << request->edges[at].index_bits;
@@ -425,24 +428,24 @@ int tower_lower_stage_crossed(const TowerLowerJobRequest *request, TesseraJobCel
         edges[at].index_bits = request->edges[at].index_bits;
         edges[at].inverse_at = job.inverse_entries;
         job.inverse_entries += entries;
-        ok = tessera_job_cells_in(cells, request->edges[at].forward, entries * sizeof(unsigned int), &cell);
+        ok = tessera_job_cells_in(cells, request->edges[at].forward, entries * EMBED_SIZEOF(unsigned int), &cell);
         // Explicit cast reads the cell as the table that crossed into it
         edges[at].table = (const unsigned int *)cell;
     }
     job.edge_count = request->edge_count;
-    ok = ok &&
-         ((request->edge_count == 0u) ||
-          tessera_job_cells_in(cells, edges, (unsigned long long)request->edge_count * sizeof(TowerJobEdge), &cell));
+    ok = ok && ((request->edge_count == 0u) ||
+                tessera_job_cells_in(cells, edges, (unsigned long long)request->edge_count * EMBED_SIZEOF(TowerJobEdge),
+                                     &cell));
     // Explicit cast reads the cell as the edges that crossed into it
-    job.edges = (request->edge_count != 0u) ? (const TowerJobEdge *)cell : NULL;
-    ok = ok && tessera_job_cells_room(cells, job.count * sizeof(unsigned short), &cell);
+    job.edges = (request->edge_count != 0u) ? (const TowerJobEdge *)cell : EMBED_NULL;
+    ok = ok && tessera_job_cells_room(cells, job.count * EMBED_SIZEOF(unsigned short), &cell);
     // Explicit cast reads the cell as the room of the rebuilt samples
     job.rebuilt = (unsigned short *)cell;
-    ok = ok && tessera_job_cells_room(cells, sizeof(TowerLowerAnswer), &cell);
+    ok = ok && tessera_job_cells_room(cells, EMBED_SIZEOF(TowerLowerAnswer), &cell);
     // Explicit cast reads the cell as the answer of the lower
     job.answer = (TowerLowerAnswer *)cell;
-    void *job_cell = NULL;
-    ok = ok && tessera_job_cells_in(cells, &job, sizeof(job), &job_cell);
+    void *job_cell = EMBED_NULL;
+    ok = ok && tessera_job_cells_in(cells, &job, EMBED_SIZEOF(job), &job_cell);
     stage->job = job_cell;
     stage->coefficients = job.coefficients;
     stage->answer = job.answer;
@@ -456,13 +459,13 @@ int tower_lower_stage_agreed(const TowerLowerJobRequest *request, const TowerSta
 {
     EngineError *const error = request->error;
     TowerLowerAnswer answer = {0ULL, 1u};
-    const int ok =
-        TOWER_CHECK(tessera_job_crossed_out(&answer, stage->answer, sizeof(answer)), request, error,
-                    ENGINE_ERROR_RESOURCE) &&
-        TOWER_CHECK(answer.outside != 2u, request, error, ENGINE_ERROR_RESOURCE) &&
-        TOWER_CHECK(answer.outside == 0u, request, error, ENGINE_ERROR_LOGIC) &&
-        TOWER_CHECK(tessera_job_crossed_out(request->rebuilt, stage->rebuilt, stage->count * sizeof(unsigned short)),
-                    request, error, ENGINE_ERROR_RESOURCE);
+    const int ok = TOWER_CHECK(tessera_job_crossed_out(&answer, stage->answer, EMBED_SIZEOF(answer)), request, error,
+                               ENGINE_ERROR_RESOURCE) &&
+                   TOWER_CHECK(answer.outside != 2u, request, error, ENGINE_ERROR_RESOURCE) &&
+                   TOWER_CHECK(answer.outside == 0u, request, error, ENGINE_ERROR_LOGIC) &&
+                   TOWER_CHECK(tessera_job_crossed_out(request->rebuilt, stage->rebuilt,
+                                                       stage->count * EMBED_SIZEOF(unsigned short)),
+                               request, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         *request->mismatches = answer.mismatches;
@@ -477,30 +480,30 @@ extern "C" unsigned long long tower_job_bytes(unsigned long long lanes, int comp
     {
         return 0ULL;
     }
-    const unsigned long long ints = platform_cell_bytes(lanes * sizeof(int));
-    const unsigned long long samples = platform_cell_bytes(lanes * sizeof(unsigned short));
+    const unsigned long long ints = platform_cell_bytes(lanes * EMBED_SIZEOF(int));
+    const unsigned long long samples = platform_cell_bytes(lanes * EMBED_SIZEOF(unsigned short));
     const unsigned long long job =
-        platform_cell_bytes((sizeof(TowerLowerJob) > sizeof(TowerLiftJob)) ? sizeof(TowerLowerJob)
-                                                                           : sizeof(TowerLiftJob));
+        platform_cell_bytes((EMBED_SIZEOF(TowerLowerJob) > EMBED_SIZEOF(TowerLiftJob)) ? EMBED_SIZEOF(TowerLowerJob)
+                                                                                       : EMBED_SIZEOF(TowerLiftJob));
     return (2ULL * ints) + ((compared != 0) ? (2ULL * samples) : samples) +
-           platform_cell_bytes(sizeof(TowerLowerAnswer)) + job;
+           platform_cell_bytes(EMBED_SIZEOF(TowerLowerAnswer)) + job;
 }
 
 extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return TOWER_ERROR;
     }
     EngineError *const error = request->error;
-    if (!TOWER_CHECK(request->coefficients != NULL, request, error, ENGINE_ERROR_REQUEST))
+    if (!TOWER_CHECK(request->coefficients != EMBED_NULL, request, error, ENGINE_ERROR_REQUEST))
     {
         return TOWER_ERROR;
     }
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
     TowerStage stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = EMBED_SIZEOF(stage), .val = 0);
     int ok = tower_lower_stage_crossed(request, &cells, &stage);
     const void *job_cell = stage.job;
     ok = ok &&

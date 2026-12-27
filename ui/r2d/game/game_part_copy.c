@@ -25,7 +25,7 @@ static void state_line_read(const GamePart *part, StatementLine line);
 int game_copy_offered(const GamePart *part, const GameCopyCfg *args)
 {
     const unsigned int command = game_copy_command(args->name);
-    if ((args->game == NULL) || (command == GAME_COPY_COMMANDS))
+    if ((args->game == EMBED_NULL) || (command == GAME_COPY_COMMANDS))
     {
         return 0;
     }
@@ -70,7 +70,7 @@ int game_copy_put(const GamePart *part, const GameCopyCfg *args, const GameCopyB
         (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_copy_measured, .context = &entry);
     }
     char *const cell = g_platform_guard->temporary_buf_alloc(names + entry.room, g_game_editor_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -79,7 +79,7 @@ int game_copy_put(const GamePart *part, const GameCopyCfg *args, const GameCopyB
     entry.put = cell + names;
     const int sent = game_copy_parent_named(&entry) &&
                      EMBED_CALL(game_copy_block_named, GameCopyBlockCfg, .game = args->game, .block = block,
-                                .names_out = entry.names, .taken = (entry.named != 0u) ? entry.over : NULL) &&
+                                .names_out = entry.names, .taken = (entry.named != 0u) ? entry.over : EMBED_NULL) &&
                      game_copy_sent(&entry);
     g_platform_guard->buf_release(cell, g_game_editor_owner);
     if (!sent)
@@ -111,8 +111,9 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
     }
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_copy_deleted_built, .context = &entry);
     // lines that stand together leave no text between them, and the replace then needs no cell
-    entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
-    if ((entry.room != 0u) && (entry.put == NULL))
+    entry.put =
+        (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : EMBED_NULL;
+    if ((entry.room != 0u) && (entry.put == EMBED_NULL))
     {
         return 0;
     }
@@ -121,7 +122,7 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
                                                          .context = &entry,
                                                          .replace = &entry.replace,
                                                          .drag = R2D_TEXT_BEGUN});
-    if (entry.put != NULL)
+    if (entry.put != EMBED_NULL)
     {
         g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     }
@@ -137,13 +138,13 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
 int game_create_offered(const GamePart *part, const GameCreateCfg *args)
 {
     const unsigned int command = game_create_command(args->name);
-    if ((args->game == NULL) || (command == GAME_CREATE_COMMANDS))
+    if ((args->game == EMBED_NULL) || (command == GAME_CREATE_COMMANDS))
     {
         return 0;
     }
     if (command == GAME_CREATE_SPRITE)
     {
-        return game_create_sprite(args) != NULL;
+        return game_create_sprite(args) != EMBED_NULL;
     }
     if (command == GAME_CREATE_GLOBAL)
     {
@@ -156,9 +157,9 @@ int game_create_offered(const GamePart *part, const GameCreateCfg *args)
     const Reddo2dObject *const object = game_create_object(args);
     if (command == GAME_CREATE_CHILD)
     {
-        return object != NULL;
+        return object != EMBED_NULL;
     }
-    if ((command < GAME_CREATE_GLOBAL) || (object == NULL))
+    if ((command < GAME_CREATE_GLOBAL) || (object == EMBED_NULL))
     {
         return command < GAME_CREATE_GLOBAL;
     }
@@ -184,7 +185,7 @@ static void create_moved(const GamePart *part, const GameCreateCfg *args)
 static int create_parent(const GamePart *part, const GameCreateCfg *args, unsigned int command)
 {
     char object[REDDO2D_CHAIN_BYTES];
-    const int written = game_create_names(args->game, s_create_commands[command].name, object, NULL) &&
+    const int written = game_create_names(args->game, s_create_commands[command].name, object, EMBED_NULL) &&
                         game_create_parent_written(part, &(GameCreateParentCfg){.game = args->game,
                                                                                 .key = args->key,
                                                                                 .object = object,
@@ -240,8 +241,9 @@ static int game_create_parent_written(const GamePart *part, const GameCreatePare
         return 0;
     }
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_parent_measured, .context = &entry);
-    entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
-    if (entry.put == NULL)
+    entry.put =
+        (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : EMBED_NULL;
+    if (entry.put == EMBED_NULL)
     {
         return 0;
     }
@@ -327,10 +329,10 @@ void game_state_read(const GamePart *part, const R2dSceneStateCfg *args)
         }
     }
     R2dGameTreeState *const states =
-        (rows != 0u)
-            ? g_platform_guard->temporary_buf_alloc((embed_word)rows * sizeof(R2dGameTreeState), g_game_editor_owner)
-            : NULL;
-    if (states == NULL)
+        (rows != 0u) ? g_platform_guard->temporary_buf_alloc((embed_word)rows * EMBED_SIZEOF(R2dGameTreeState),
+                                                             g_game_editor_owner)
+                     : EMBED_NULL;
+    if (states == EMBED_NULL)
     {
         return;
     }
@@ -348,20 +350,20 @@ void game_state_read(const GamePart *part, const R2dSceneStateCfg *args)
 void game_texts_begun(const GamePart *part, const GameTextsCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &part->owns->texts->kept, .val = 0,
-               .bytes = sizeof(part->owns->texts->kept));
+               .bytes = EMBED_SIZEOF(part->owns->texts->kept));
     part->owns->texts->refused[0] = '\0';
     part->owns->texts->rooted = 0u;
     char full[PATH_MAX_LEN];
-    const embed_word head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
+    const embed_word head = EMBED_SIZEOF(R2D_TEXT_KEY_HEAD) - 1u;
     const embed_word key_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->key, .cap = GAME_TEXTS_KEY_BYTES);
     if ((key_bytes <= head) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                           .path = args->path, .full = full, .capacity = sizeof(full)))
+                                           .path = args->path, .full = full, .capacity = EMBED_SIZEOF(full)))
     {
         return;
     }
     const char *const relative = args->key + head;
     const embed_word relative_bytes = key_bytes - head;
-    const embed_word full_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = sizeof(full));
+    const embed_word full_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = EMBED_SIZEOF(full));
     if (full_bytes <= relative_bytes + 1u)
     {
         return;
@@ -369,27 +371,28 @@ void game_texts_begun(const GamePart *part, const GameTextsCfg *args)
     // the top ends at the separator before the path of the game from the top
     const embed_word top = full_bytes - relative_bytes - 1u;
     // Explicit cast reads the byte before the path of the game as the unsigned byte that chr seeks
-    const int parted =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_separators, .cap = 2u, .byte = (uint8_t)full[top]) != NULL;
+    const int parted = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_separators, .cap = 2u,
+                                  .byte = (embed_u8)full[top]) != EMBED_NULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->texts->root, .src = full, .bytes = top);
     part->owns->texts->root[top] = '\0';
     char found[PATH_MAX_LEN];
     EMBED_CALL(path_root_internal.relative, PathRootCtx, .path = full, .root = part->owns->texts->root,
                .relative_out = found);
     part->owns->texts->rooted =
-        (parted && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = found, .other = relative, .cap = sizeof(found))) ? 1u
-                                                                                                                  : 0u;
+        (parted && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = found, .other = relative, .cap = EMBED_SIZEOF(found)))
+            ? 1u
+            : 0u;
 }
 
 const char *game_texts_root(const GamePart *part)
 {
-    return (part->state->texts->rooted != 0u) ? part->state->texts->root : NULL;
+    return (part->state->texts->rooted != 0u) ? part->state->texts->root : EMBED_NULL;
 }
 
 void game_texts_kept(const GamePart *part, const GameTextsCfg *args)
 {
     part->owns->texts->refused[0] = '\0';
-    if (args->path != NULL)
+    if (args->path != EMBED_NULL)
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = part->owns->texts->refused, .src = args->path,
                    .cap = PATH_MAX_LEN);
@@ -407,7 +410,8 @@ int game_texts_changed(const GamePart *part, const GameTextsCfg *args)
                                        .refused = part->owns->texts->refused,
                                        .play_read = args->play_read},
                        &now);
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &now, .other = &part->owns->texts->kept, .bytes = sizeof(now)) != 0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &now, .other = &part->owns->texts->kept,
+                      .bytes = EMBED_SIZEOF(now)) != 0;
 }
 
 // a duplicate of each top, below its own parent. The clipboard stays
@@ -433,8 +437,8 @@ int game_copy_kept(const GamePart *part, const GameCopyCfg *args)
 
 static int copy_duplicated(const GamePart *part, const GameCopyCfg *args)
 {
-    GameCopyBlock *const block = g_platform_guard->temporary_buf_alloc(sizeof(*block), g_game_editor_owner);
-    if (block == NULL)
+    GameCopyBlock *const block = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*block), g_game_editor_owner);
+    if (block == EMBED_NULL)
     {
         return 0;
     }
@@ -538,7 +542,7 @@ static void block_copied(const EachTextLengthCfg *given)
         }
         line->at = length;
         line->up = up;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->name, .src = placement->name, .bytes = sizeof(line->name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->name, .src = placement->name, .bytes = EMBED_SIZEOF(line->name));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block->text + length, .src = args->text + placement->at,
                    .bytes = bytes);
         block->text[length + bytes] = '\n';
@@ -553,7 +557,7 @@ static int game_copy_block_read(const GamePart *part, const GameCopyBlockCfg *ar
 {
     GameCopyBlock *const block = args->block_out;
     block->count = 0u;
-    if ((args->game == NULL) || (args->index >= args->game->count.placements))
+    if ((args->game == EMBED_NULL) || (args->index >= args->game->count.placements))
     {
         return 0;
     }

@@ -5,10 +5,10 @@
 
 #include "../../../includes/base/arith/arith.h"
 
-// 1 where the set `bits` has the bone `at`, 0 where it is NULL
+// 1 where the set `bits` has the bone `at`, 0 where it is EMBED_NULL
 static int reach_held(const unsigned long long *bits, unsigned int at)
 {
-    return (bits != NULL) && (((bits[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
+    return (bits != EMBED_NULL) && (((bits[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
 }
 
 unsigned int r2d_skeleton_reach_bone(const R2dSkeletonReachCfg *args)

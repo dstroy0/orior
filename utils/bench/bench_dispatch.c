@@ -43,7 +43,9 @@ static const embed_word CEILINGS[] = {0u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, (~(
 #define SHIPPED_FREE_CEILING 16u
 #define SHIPPED_FLAT_SHARE 0.85
 
-#define ROW_COUNT ((sizeof TYPES / sizeof TYPES[0]) * (sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0]) * 2u)
+#define ROW_COUNT                                                                                                      \
+    ((EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0])) *                                                                  \
+     (EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0])) * 2u)
 
 static embed_u64 cycles_now(void)
 {
@@ -92,7 +94,7 @@ typedef struct
 
 static void name_ceiling(char *text, embed_word room, embed_word ceiling)
 {
-    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word needle_count = EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0]);
     const embed_word widest = NEEDLE_LENGTHS[needle_count - 1u];
 
     if (ceiling >= widest)
@@ -184,8 +186,8 @@ static embed_u64 time_arm(OriorEngine arm, const embed_u8 *corpus, embed_word co
 
 static embed_word measure_rows(Row *rows, embed_u8 *corpus, embed_u8 *absent)
 {
-    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
-    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word type_count = EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]);
+    const embed_word needle_count = EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0]);
     const embed_word widest = NEEDLE_LENGTHS[needle_count - 1u];
     embed_word written = 0u;
 
@@ -283,7 +285,7 @@ static void print_rows(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(rows[at].entropy), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 7u);
@@ -291,15 +293,15 @@ static void print_rows(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].distinct), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)rows[at].distinct), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(flatness(&rows[at])), 4u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
@@ -307,8 +309,8 @@ static void print_rows(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].needle_len), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)rows[at].needle_len), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 6u);
             }
@@ -317,16 +319,16 @@ static void print_rows(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].inorder), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)rows[at].inorder), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 13u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].freed), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)rows[at].freed), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 13u);
             }
@@ -343,7 +345,7 @@ static void print_rows(const Row *rows, embed_word count)
 
 static void recommend_constants(const Row *rows, embed_word count)
 {
-    const embed_word ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
+    const embed_word ceiling_count = EMBED_SIZEOF(CEILINGS) / EMBED_SIZEOF(CEILINGS[0]);
     double best_lost = -1.0;
     embed_word best_ceiling = 0u;
     embed_word best_agreed = 0u;
@@ -385,7 +387,7 @@ static void recommend_constants(const Row *rows, embed_word count)
 
     char ceiling_text[24];
 
-    name_ceiling(ceiling_text, sizeof ceiling_text, best_ceiling);
+    name_ceiling(ceiling_text, EMBED_SIZEOF(ceiling_text), best_ceiling);
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -450,7 +452,7 @@ static void recommend_constants(const Row *rows, embed_word count)
 
 static void recommend_per_corpus(const Row *rows, embed_word count)
 {
-    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
+    const embed_word type_count = EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]);
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -471,7 +473,7 @@ static void recommend_per_corpus(const Row *rows, embed_word count)
     }
     for (embed_word which = 0u; which < type_count; which += 1u)
     {
-        const embed_word ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
+        const embed_word ceiling_count = EMBED_SIZEOF(CEILINGS) / EMBED_SIZEOF(CEILINGS[0]);
         double inorder_total = 0.0;
         double free_total = 0.0;
         double widest = 1.0;
@@ -529,7 +531,7 @@ static void recommend_per_corpus(const Row *rows, embed_word count)
         const double ratio = inorder_wins ? (free_total / inorder_total) : (inorder_total / free_total);
         char ceiling_text[24];
 
-        name_ceiling(ceiling_text, sizeof ceiling_text, best_ceiling);
+        name_ceiling(ceiling_text, EMBED_SIZEOF(ceiling_text), best_ceiling);
 
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -538,7 +540,7 @@ static void recommend_per_corpus(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(best_flatness), 4u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 9u);
@@ -550,7 +552,7 @@ static void recommend_per_corpus(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(ratio), 2u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 13u);
@@ -599,7 +601,7 @@ static void score_named(const Row *rows, embed_word count)
         {"flatness then length, as documented", SHIPPED_FLAT_SHARE, SHIPPED_FREE_CEILING},
         {"flatness alone", SHIPPED_FLAT_SHARE, (~(embed_word)0)},
     };
-    const embed_word named_count = sizeof NAMED / sizeof NAMED[0];
+    const embed_word named_count = EMBED_SIZEOF(NAMED) / EMBED_SIZEOF(NAMED[0]);
     double worst = 0.0;
 
     for (embed_word at = 0u; at < named_count; at += 1u)
@@ -633,7 +635,7 @@ static void score_named(const Row *rows, embed_word count)
         char counted[32];
 
         {
-            VerbaLinea buffer_line = mmgr_line_over(counted, sizeof counted);
+            VerbaLinea buffer_line = mmgr_line_over(counted, EMBED_SIZEOF(counted));
             mmgr_line_decimal(&buffer_line, (unsigned long long)agreed, 1u);
             mmgr_line_put(&buffer_line, " of ");
             mmgr_line_decimal(&buffer_line, (unsigned long long)count, 1u);
@@ -648,7 +650,7 @@ static void score_named(const Row *rows, embed_word count)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(lost), 0u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 18u);
@@ -679,7 +681,7 @@ static void score_named(const Row *rows, embed_word count)
     char counted[32];
 
     {
-        VerbaLinea buffer_line = mmgr_line_over(counted, sizeof counted);
+        VerbaLinea buffer_line = mmgr_line_over(counted, EMBED_SIZEOF(counted));
         mmgr_line_decimal(&buffer_line, (unsigned long long)kernel_agreed, 1u);
         mmgr_line_put(&buffer_line, " of ");
         mmgr_line_decimal(&buffer_line, (unsigned long long)count, 1u);
@@ -694,7 +696,7 @@ static void score_named(const Row *rows, embed_word count)
         mmgr_line_put(output_line, " ");
         {
             char linea_piece[48];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             mmgr_line_fixed(&linea_piece_line, (double)(kernel_lost), 0u, 0u, EMBED_FALSE);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 18u);
@@ -710,17 +712,17 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word needle_count = EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0]);
     const embed_word absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
 
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const absent =
         (embed_u8 *)platform_cell_taken(absent_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    Row *const rows =
-        (Row *)platform_cell_taken(ROW_COUNT * sizeof(Row), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    Row *const rows = (Row *)platform_cell_taken(ROW_COUNT * EMBED_SIZEOF(Row), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY);
 
-    if ((corpus == NULL) || (absent == NULL) || (rows == NULL))
+    if ((corpus == EMBED_NULL) || (absent == EMBED_NULL) || (rows == EMBED_NULL))
     {
         {
             EngineNote engine_note;

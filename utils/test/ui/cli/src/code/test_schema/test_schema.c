@@ -29,7 +29,7 @@ static unsigned int findings_of(const char *root, const char *name, const char *
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_schema.check, CliSchemaCfg, .root = root, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text),
                .out = &out);
     unsigned int found = JSON_NONE;
@@ -59,24 +59,25 @@ void setUp(void)
 void tearDown(void)
 {
     cli_schema_free(s_work);
-    s_work = NULL;
+    s_work = EMBED_NULL;
 }
 
 void test_a_type_no_schema_knows_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(findings_of("/t", "s.json", s_own_text), NULL, "\"strin\""));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE,
+                          cli_unity_finding(findings_of("/t", "s.json", s_own_text), EMBED_NULL, "\"strin\""));
 }
 
 void test_a_bound_below_its_min_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(findings_of("/t", "s.json", s_own_text), NULL,
-                                                           "-1 is less than the minimum of"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(findings_of("/t", "s.json", s_own_text), EMBED_NULL,
+                                                       "-1 is less than the minimum of"));
 }
 
 void test_a_name_required_twice_is_found(void)
 {
     TEST_ASSERT_NOT_EQUAL(JSON_NONE,
-                          cli_unity_finding(findings_of("/t", "s.json", s_own_text), "schema-unique", NULL));
+                          cli_unity_finding(findings_of("/t", "s.json", s_own_text), "schema-unique", EMBED_NULL));
 }
 
 void test_a_2020_12_schema_is_checked_against_its_draft(void)
@@ -86,7 +87,7 @@ void test_a_2020_12_schema_is_checked_against_its_draft(void)
         cli_unity_finding(
             findings_of("/t", "s.json",
                         "{\"$schema\": \"https://json-schema.org/draft/2020-12/schema\", \"prefixItems\": 3}"),
-            "schema-type", NULL));
+            "schema-type", EMBED_NULL));
 }
 
 void test_a_schema_not_stored_offers_its_fetch(void)
@@ -94,16 +95,16 @@ void test_a_schema_not_stored_offers_its_fetch(void)
     static const char s_end[] = "' 'https://example.com/none.json'";
     const unsigned int found = findings_of("/t", "a.json", "{\"$schema\": \"https://example.com/none.json\"}");
     TEST_ASSERT_EQUAL_UINT(1u, s_json->node[found].count);
-    const unsigned int missing = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = s_json, .array = found, .index = 0u);
+    const unsigned int missing = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                            .array = found, .index = 0u);
     TEST_ASSERT_EQUAL_STRING("schema-missing", cli_unity_member_text(missing, "code"));
     const char *const line =
         cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                          .object = first_fix(missing), .name = "run"),
                               "line");
     const unsigned long long length = CLI_UNITY_LENGTH(line);
-    TEST_ASSERT_TRUE(cellul.starts(
-        &(CatenaFinitaCfg){.src = line, .other = "curl -fsSL --create-dirs -o '", .cap = POOL_BYTES}));
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(sizeof(s_end) - 1u, length);
-    TEST_ASSERT_EQUAL_STRING(s_end, line + length - (sizeof(s_end) - 1u));
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = line, .other = "curl -fsSL --create-dirs -o '", .cap = POOL_BYTES}));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(EMBED_SIZEOF(s_end) - 1u, length);
+    TEST_ASSERT_EQUAL_STRING(s_end, line + length - (EMBED_SIZEOF(s_end) - 1u));
 }

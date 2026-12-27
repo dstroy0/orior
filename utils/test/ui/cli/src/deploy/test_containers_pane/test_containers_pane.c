@@ -22,7 +22,7 @@ static int s_tree_own;
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -100,7 +100,7 @@ static int pass_entered_given(PlatformPoolPass *pass)
     return !s_pool_closed && platform_pool_pass_entered(pass);
 }
 
-// The words that the variable of a tool names, NULL for none, and their count
+// The words that the variable of a tool names, EMBED_NULL for none, and their count
 static const char *const *s_variable_words;
 static unsigned int s_variable_count;
 
@@ -115,7 +115,7 @@ static int program_words_given(const RunnerVariableCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = s_variable_words[at]);
     }
-    return s_variable_words != NULL;
+    return s_variable_words != EMBED_NULL;
 }
 
 // The menu's items, each its command and its words after a space
@@ -136,7 +136,7 @@ static int menu_named_given(const MenusCfg *args)
     {
         return menus_own_named(args);
     }
-    VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
+    VerbaLinea line = {s_menu, EMBED_SIZEOF(s_menu), CLI_UNITY_LENGTH(s_menu)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, args->command);
     mmgr_line_ch(&line, '=');
@@ -152,7 +152,7 @@ static void menu_line_given(void)
         menus_own_line();
         return;
     }
-    VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
+    VerbaLinea line = {s_menu, EMBED_SIZEOF(s_menu), CLI_UNITY_LENGTH(s_menu)};
     mmgr_line_put(&line, " |");
     (void)mmgr_line_finish(&line);
 }
@@ -217,7 +217,7 @@ static embed_word s_movable_refused;
 
 static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
+    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? EMBED_NULL
                                                                       : pool_guard()->movable_buf_alloc(size, owner);
 }
 
@@ -262,7 +262,8 @@ static int status_holds(const char *text)
 {
     const char *const status = status_read();
     return cellul.find(&(CatenaFinitaCfg){
-               .src = status, .cap = PANE_STATUS, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
+               .src = status, .cap = PANE_STATUS, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) !=
+           EMBED_NULL;
 }
 
 // the row `at` of the pane into `row`: what the read answers
@@ -280,17 +281,17 @@ static unsigned int read_over(const char *out)
     return s_pane.taken.count;
 }
 
-// a line of docker's list with the names, the image, the status and the state given, NULL for a member left out
+// a line of docker's list with the names, the image, the status and the state given, EMBED_NULL for a member left out
 static const char *docker_line(const char *names, const char *image, const char *status, const char *state)
 {
     static char line[1024];
-    VerbaLinea text = {line, sizeof(line), 0ULL};
+    VerbaLinea text = {line, EMBED_SIZEOF(line), 0ULL};
     const char *const keys[4] = {"Names", "Image", "Status", "State"};
     const char *const values[4] = {names, image, status, state};
     mmgr_line_ch(&text, '{');
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if (values[at] != NULL)
+        if (values[at] != EMBED_NULL)
         {
             mmgr_line_put(&text, (text.at > 1ULL) ? ",\"" : "\"");
             mmgr_line_put(&text, keys[at]);
@@ -320,7 +321,7 @@ static void pending_run(void)
 {
     TEST_ASSERT_NOT_NULL(s_pending);
     s_pending->run(s_pending->context);
-    s_pending = NULL;
+    s_pending = EMBED_NULL;
 }
 
 void setUp(void)
@@ -335,26 +336,26 @@ void setUp(void)
     s_tool_runs = 1;
     s_act_works = 1;
     s_threads = 0;
-    s_pending = NULL;
+    s_pending = EMBED_NULL;
     s_pool_closed = 0;
     s_json_refused = 0;
-    s_variable_words = NULL;
+    s_variable_words = EMBED_NULL;
     s_variable_count = 0u;
     s_menu[0] = '\0';
-    s_at_wait = NULL;
+    s_at_wait = EMBED_NULL;
     s_woken = 0u;
     cli_containers_pane_begin(&(CliContainersPaneCfg){.woken = woken});
 }
 
 void tearDown(void)
 {
-    const CarcerMovableEntry *cell = NULL;
+    const CarcerMovableEntry *cell = EMBED_NULL;
     while (pane_report_taken(&cell))
     {
         (void)pool_guard()->movable_buf_release(cell, g_containers_pane_owner);
     }
     (void)pool_guard()->movable_buf_release(s_pane.list, g_containers_pane_owner);
-    memor.set(&(MemoriaCfg){.dst = &s_pane, .val = 0, .bytes = sizeof(s_pane)});
+    memor.set(&(MemoriaCfg){.dst = &s_pane, .val = 0, .bytes = EMBED_SIZEOF(s_pane)});
     cli_unity_pool_emptied();
 }
 
@@ -363,14 +364,14 @@ void tearDown(void)
 void test_the_first_look_reads_docker_s_list_and_counts_what_runs(void)
 {
     static char out[4096];
-    VerbaLinea text = {out, sizeof(out), 0ULL};
+    VerbaLinea text = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&text, docker_line("web", "nginx", "Up 2 hours", "running"));
     mmgr_line_put(&text, "\r\n\n");
     mmgr_line_put(&text, docker_line("db", "postgres", "Exited (0)", "exited"));
     mmgr_line_ch(&text, '\n');
-    mmgr_line_put(&text, docker_line("old", "busybox", "Up 1 minute", NULL));
+    mmgr_line_put(&text, docker_line("old", "busybox", "Up 1 minute", EMBED_NULL));
     mmgr_line_ch(&text, '\n');
-    mmgr_line_put(&text, docker_line("gone", "busybox", "Exited (1)", NULL));
+    mmgr_line_put(&text, docker_line("gone", "busybox", "Exited (1)", EMBED_NULL));
     (void)mmgr_line_finish(&text);
     s_tool_out = out;
     TEST_ASSERT_EQUAL_UINT(0u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
@@ -395,7 +396,7 @@ void test_the_first_look_reads_docker_s_list_and_counts_what_runs(void)
 void test_lines_that_break_docker_s_form_are_dropped_and_counted(void)
 {
     static char out[8192];
-    VerbaLinea text = {out, sizeof(out), 0ULL};
+    VerbaLinea text = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&text, docker_line("web", "nginx", "Up", "running"));
     mmgr_line_put(&text, "\nnot json\n[1]\n");
     mmgr_line_put(&text, docker_line("", "nginx", "Up", "running"));
@@ -446,7 +447,7 @@ void test_a_read_with_no_cell_or_no_tool_fails_on_the_status_line(void)
 void test_a_report_with_no_cell_says_the_pool_had_no_room(void)
 {
     s_tool_runs = 0;
-    s_movable_refused = sizeof(ContainersReport);
+    s_movable_refused = EMBED_SIZEOF(ContainersReport);
     TEST_ASSERT_EQUAL_UINT(0u, read_over(""));
     TEST_ASSERT_TRUE(status_holds(command_line_message("containers-pane.pool-no-room-list")));
 }
@@ -542,7 +543,7 @@ void test_the_kind_of_pods_reads_the_cluster_s_pods_with_their_containers(void)
 void test_pods_that_break_their_form_are_dropped_and_counted(void)
 {
     static char out[8192];
-    VerbaLinea text = {out, sizeof(out), 0ULL};
+    VerbaLinea text = {out, EMBED_SIZEOF(out), 0ULL};
     mmgr_line_put(&text, "{\"items\":[" TEST_POD("ns", "", "Running", "") ",");
     mmgr_line_put(&text, "{\"metadata\":{\"namespace\":\"");
     mmgr_line_put(&text, long_text(CLI_CONTAINERS_TEXT, 's'));
@@ -613,8 +614,8 @@ void test_a_kind_set_while_a_job_is_out_reads_the_new_kind_once_the_job_ends(voi
 // the step pops the ring as the job waits for room
 static void ring_popped(void)
 {
-    s_at_wait = NULL;
-    const CarcerMovableEntry *cell = NULL;
+    s_at_wait = EMBED_NULL;
+    const CarcerMovableEntry *cell = EMBED_NULL;
     TEST_ASSERT_TRUE(pane_report_taken(&cell));
 }
 
@@ -632,7 +633,7 @@ void test_a_report_waits_for_room_on_the_ring(void)
 
 void test_a_report_with_no_view_to_wake_wakes_none(void)
 {
-    s_pane.woken = NULL;
+    s_pane.woken = EMBED_NULL;
     static ContainersRun run;
     pane_report_pushed(&(ContainersPaneCtx){.run = &run});
     TEST_ASSERT_EQUAL_UINT(0u, s_woken);
@@ -657,7 +658,7 @@ void test_a_line_starts_with_the_tool_or_the_words_of_its_variable(void)
     TEST_ASSERT_NULL(line.word[2]);
     s_variable_words = (const char *const[]){"podman", "--remote"};
     s_variable_count = 2u;
-    TEST_ASSERT_TRUE(line_of(CLI_CONTAINERS_PODS, NULL, 0u, &line));
+    TEST_ASSERT_TRUE(line_of(CLI_CONTAINERS_PODS, EMBED_NULL, 0u, &line));
     TEST_ASSERT_EQUAL_STRING("podman", line.word[0]);
     TEST_ASSERT_EQUAL_UINT(2u, line.count);
 }
@@ -698,7 +699,7 @@ static int command_of(const char *act, const char *const *words, unsigned int co
 static const char *line_text(void)
 {
     static char text[1024];
-    VerbaLinea joined = {text, sizeof(text), 0ULL};
+    VerbaLinea joined = {text, EMBED_SIZEOF(text), 0ULL};
     for (unsigned int at = 0u; at < s_line.count; at += 1u)
     {
         mmgr_line_put(&joined, (at > 0u) ? " " : "");
@@ -729,7 +730,7 @@ void test_a_pod_s_logs_and_terminal_make_kubectl_s_lines(void)
 
 void test_a_command_that_breaks_its_form_makes_no_line(void)
 {
-    TEST_ASSERT_FALSE(command_of("logs", NULL, 0u));
+    TEST_ASSERT_FALSE(command_of("logs", EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(command_of("open", (const char *const[]){"web"}, 1u));
     TEST_ASSERT_FALSE(command_of("run", (const char *const[]){"ns/web", "ls"}, 2u));
     TEST_ASSERT_FALSE(command_of("run", (const char *const[]){"web"}, 1u));
@@ -754,9 +755,10 @@ void test_a_running_container_s_menu_offers_its_stop_and_restart(void)
                              s_menu);
     TEST_ASSERT_EQUAL_UINT(1u, read_over(docker_line("db", "pg", "Exited", "exited")));
     TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 0u}));
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = s_menu, .cap = sizeof(s_menu), .other = "container-start=db", .other_cap = 19u}) !=
-                     NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = s_menu, .cap = EMBED_SIZEOF(s_menu), .other = "container-start=db", .other_cap = 19u}) !=
+        EMBED_NULL);
 }
 
 void test_a_pod_s_menu_names_its_first_container(void)
@@ -825,7 +827,7 @@ static void fake_line(char *text, unsigned long long capacity, const char *kind)
 {
     char python[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_PYTHON",
-                    .value_out = python, .capacity = sizeof(python)))
+                    .value_out = python, .capacity = EMBED_SIZEOF(python)))
     {
         TEST_IGNORE_MESSAGE("ORIOR_TEST_PYTHON names no Python to run the fake tool");
     }
@@ -847,8 +849,8 @@ static void fake_named(void)
     cli_unity_file(s_root, "fake.py", s_fake);
     static char s_docker[(2u * PATH_MAX_LEN) + 64u];
     static char s_kubectl[(2u * PATH_MAX_LEN) + 64u];
-    fake_line(s_docker, sizeof(s_docker), "docker");
-    fake_line(s_kubectl, sizeof(s_kubectl), "kubectl");
+    fake_line(s_docker, EMBED_SIZEOF(s_docker), "docker");
+    fake_line(s_kubectl, EMBED_SIZEOF(s_kubectl), "kubectl");
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_DOCKER", .value = s_docker));
     TEST_ASSERT_TRUE(
@@ -861,7 +863,8 @@ static int own_has(const char *command, const char *words)
     for (unsigned int at = 0u; at < menus_own_count(); at += 1u)
     {
         CommandLineItem row;
-        if (menus_own_read(&(MenusCfg){.at = at, .item = &row}) && (row.command != NULL) && (row.args != NULL) &&
+        if (menus_own_read(&(MenusCfg){.at = at, .item = &row}) && (row.command != EMBED_NULL) &&
+            (row.args != EMBED_NULL) &&
             cellul.eq(&(CatenaFinitaCfg){.src = row.command, .other = command, .cap = 64ULL}) &&
             cellul.eq(&(CatenaFinitaCfg){.src = row.args, .other = words, .cap = 512ULL}))
         {
@@ -895,7 +898,7 @@ static CliContainersPaneStatus status_taken(void)
 static void docker_read(void)
 {
     fake_named();
-    EMBED_CALL(cli_containers_pane.begin, CliContainersPaneCfg, .woken = NULL);
+    EMBED_CALL(cli_containers_pane.begin, CliContainersPaneCfg, .woken = EMBED_NULL);
     EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg, .kind = CLI_CONTAINERS_DOCKER);
     TEST_ASSERT_TRUE(run_taken());
 }
@@ -975,7 +978,7 @@ void test_an_act_that_fails_keeps_the_list_and_tells_why(void)
 void test_a_row_menu_holds_the_commands_of_its_kind(void)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     docker_read();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = 0u));
@@ -1006,7 +1009,7 @@ void test_the_line_puts_the_variable_words_first(void)
 }
 
 // The command line of `act` on `words`, `count` of them, with the words after the fake's 4 in `expected`, ended by
-// NULL. The fake's fourth word is its kind
+// EMBED_NULL. The fake's fourth word is its kind
 static void command_is(const char *act, const char *const *words, unsigned int count, const char *const *expected)
 {
     fake_named();
@@ -1014,7 +1017,7 @@ static void command_is(const char *act, const char *const *words, unsigned int c
     TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = act, .words = words,
                                 .count = count, .line_out = &line));
     unsigned int at = 0u;
-    while (expected[at] != NULL)
+    while (expected[at] != EMBED_NULL)
     {
         TEST_ASSERT_EQUAL_STRING(expected[at], line.word[4u + at]);
         at += 1u;
@@ -1026,28 +1029,28 @@ static void command_is(const char *act, const char *const *words, unsigned int c
 void test_a_containers_logs_follow_its_last_lines_in_docker(void)
 {
     const char *const words[1] = {"web"};
-    const char *const expected[] = {"logs", "-f", "--tail", "500", "web", NULL};
+    const char *const expected[] = {"logs", "-f", "--tail", "500", "web", EMBED_NULL};
     command_is("logs", words, 1u, expected);
 }
 
 void test_a_pods_terminal_runs_a_shell_in_its_namespace_and_container(void)
 {
     const char *const words[2] = {"shop/web-7f", "web"};
-    const char *const expected[] = {"exec", "-it", "-n", "shop", "web-7f", "-c", "web", "--", "sh", NULL};
+    const char *const expected[] = {"exec", "-it", "-n", "shop", "web-7f", "-c", "web", "--", "sh", EMBED_NULL};
     command_is("terminal", words, 2u, expected);
 }
 
 void test_a_pods_logs_with_no_container_name_none(void)
 {
     const char *const words[1] = {"shop/web-7f"};
-    const char *const expected[] = {"logs", "-f", "--tail=500", "-n", "shop", "web-7f", NULL};
+    const char *const expected[] = {"logs", "-f", "--tail=500", "-n", "shop", "web-7f", EMBED_NULL};
     command_is("logs", words, 1u, expected);
 }
 
 void test_a_command_runs_in_a_container_with_its_words_after(void)
 {
     const char *const words[3] = {"db", "ls", "/data"};
-    const char *const expected[] = {"exec", "-it", "db", "ls", "/data", NULL};
+    const char *const expected[] = {"exec", "-it", "db", "ls", "/data", EMBED_NULL};
     command_is("run", words, 3u, expected);
 }
 
@@ -1057,7 +1060,7 @@ void test_a_command_line_refuses_no_name_a_pods_run_and_an_unknown_act(void)
     CliContainersLine line;
     const char *const pod[2] = {"shop/web-7f", "ls"};
     const char *const bare[1] = {"db"};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "logs", .words = NULL,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "logs", .words = EMBED_NULL,
                                  .count = 0u, .line_out = &line));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "run", .words = pod,
                                  .count = 2u, .line_out = &line));

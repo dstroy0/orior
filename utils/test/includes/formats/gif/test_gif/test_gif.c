@@ -236,11 +236,11 @@ void test_the_head_gives_the_size_and_the_repeats_of_the_file(void)
     GifCfg call = {.width = 300u, .height = 5u, .out = s_file, .room = GIF_HEAD_BYTES, .size_out = &size};
     TEST_ASSERT_EQUAL_UINT(GIF_WRITTEN, formats_gif.head(&call));
     TEST_ASSERT_EQUAL_UINT(13u, size);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_once, s_file, sizeof(s_once));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_once, s_file, EMBED_SIZEOF(s_once));
     call.forever = 1;
     TEST_ASSERT_EQUAL_UINT(GIF_WRITTEN, formats_gif.head(&call));
     TEST_ASSERT_EQUAL_UINT(GIF_HEAD_BYTES, size);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_repeat, s_file + 13u, sizeof(s_repeat));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_repeat, s_file + 13u, EMBED_SIZEOF(s_repeat));
 }
 
 void test_the_end_is_one_byte(void)
@@ -260,7 +260,7 @@ void test_a_frame_whose_colors_fit_the_palette_keeps_each_color(void)
     // Each count of colors up to the full palette, over the change of the bits of an index. The noise fills the table
     // of codes many times
     static const unsigned int s_kinds[] = {1u, 2u, 3u, 4u, 5u, 16u, 17u, 128u, 129u, 255u, 256u};
-    for (unsigned int at = 0u; at < (sizeof(s_kinds) / sizeof(s_kinds[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_kinds) / EMBED_SIZEOF(s_kinds[0])); at += 1u)
     {
         noise_put(300u * 200u, s_kinds[at]);
         GifCfg call = frame_call(300u, 200u, &size);

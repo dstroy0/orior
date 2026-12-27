@@ -113,7 +113,7 @@ static void problems_row_draw(const SkeletonviewCtx *args, const R2dSkeletonProb
 {
     const WorkCfg *const work = args->work;
     char text[PROBLEMS_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, row->name);
     mmgr_line_put(&line, " - ");
     mmgr_line_put(&line, s_problem_words[row->problem.kind % REDDO2D_PROBLEM_KINDS]);
@@ -138,12 +138,12 @@ void skeletonview_problems_draw(const SkeletonviewCtx *args)
         static const char s_none[] = "No problems found.";
         const Rect row = {parts[1].x, parts[1].y + parts[1].height + gap, parts[0].width - (2 * gap), high};
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = row, .x = row.x, .text = s_none,
-                   .length = sizeof(s_none) - 1u, .color = work->palette->text_2);
+                   .length = EMBED_SIZEOF(s_none) - 1u, .color = work->palette->text_2);
         return;
     }
     // the count of the problems, after the word of the title
     char text[24];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_ch(&line, '(');
     mmgr_line_decimal(&line, problems->count, 1u);
     mmgr_line_ch(&line, ')');

@@ -24,7 +24,7 @@ static int rename_legal(const char *name)
            (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = length, .other = RENAME_REFUSED) ==
             length) &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = length, .other = "..", .other_len = 2u) ==
-            NULL);
+            EMBED_NULL);
 }
 
 // 1 where `name` is the word of a timeline. A key of the parent of a bone with that name would read as the bone
@@ -113,7 +113,7 @@ static int rename_node_named(TreeNames *names, const char **links, unsigned int 
         return 0;
     }
     const char **const tables[REDDO2D_NODE_ATTACHMENT] = {
-        NULL,         links,       links + REDDO2D_BONES, links + REDDO2D_BONES + REDDO2D_SLOTS,
+        EMBED_NULL,   links,       links + REDDO2D_BONES, links + REDDO2D_BONES + REDDO2D_SLOTS,
         names->event, names->skin, names->animation};
     if (kind < REDDO2D_NODE_ATTACHMENT)
     {
@@ -150,8 +150,8 @@ static int rename_attachment_apart(const TreeNames *names, unsigned int at)
     const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
     const Reddo2dAttachment *const one = &skeleton->attachments[at];
     int apart = 1;
-    for (unsigned int other = 0u; apart && (names->attachment[at] != NULL) && (other < skeleton->count.attachments);
-         other += 1u)
+    for (unsigned int other = 0u;
+         apart && (names->attachment[at] != EMBED_NULL) && (other < skeleton->count.attachments); other += 1u)
     {
         const Reddo2dAttachment *const has = &skeleton->attachments[other];
         apart = (has->slot != one->slot) || tree_names_same(has->name, one->name) ||
@@ -204,11 +204,11 @@ static int rename_node_apart(const TreeNames *names, unsigned int node)
 int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         return 0;
     }
-    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
+    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {EMBED_NULL};
     for (unsigned int node = 0u; node < args->nodes; node += 1u)
     {
         args->fits_out[node] = rename_node_named(names, links, node) ? 1u : 0u;
@@ -227,12 +227,12 @@ int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args)
 int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
-    if (names == NULL)
+    if (names == EMBED_NULL)
     {
         return 0;
     }
     names->keeps = (args->options & REDDO2D_RENAME_KEEP_PATH) != 0u;
-    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
+    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {EMBED_NULL};
     const int renamed = rename_nodes_named(names, links) && rename_attachments_apart(names) &&
                         tree_names_chained(names, links) && tree_names_renamed(names);
     g_platform_guard->buf_release(names, args->owner);

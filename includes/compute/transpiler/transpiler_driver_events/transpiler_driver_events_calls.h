@@ -20,7 +20,8 @@ extern "C"
     int driver_events_subscribed(void);
 
     // The errors that the driver wrote since the last read, pulled from the subscription in the order written. Where
-    // `heard` is not NULL, it hears the XML of each. The return is the count read, and 0 where no subscription is ready
+    // `heard` is not EMBED_NULL, it hears the XML of each. The return is the count read, and 0 where no subscription is
+    // ready
     unsigned int driver_events_read(DriverEventHeard heard, void *context);
 
 #ifdef __cplusplus

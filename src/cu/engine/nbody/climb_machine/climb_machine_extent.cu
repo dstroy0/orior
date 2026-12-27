@@ -32,9 +32,10 @@ PLATFORM_DEVICE_KERNEL(machine_extent_kernel, const unsigned int *run_start, con
 
 extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineExtentsRequest *request)
 {
-    const unsigned int resident = ((machine != NULL) && (request != NULL) && (request->extents != NULL))
-                                      ? machine_resident_of(machine, request->frame)
-                                      : CLIMB_MACHINE_EMPTY;
+    const unsigned int resident =
+        ((machine != EMBED_NULL) && (request != EMBED_NULL) && (request->extents != EMBED_NULL))
+            ? machine_resident_of(machine, request->frame)
+            : CLIMB_MACHINE_EMPTY;
     if (resident == CLIMB_MACHINE_EMPTY)
     {
         return 0;
@@ -45,8 +46,8 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
     // leaves widens from unsigned int to embed_word before the multiply. Leaves * 6 cannot wrap in 32 bits
     const embed_word fields = (embed_word)leaves * CLIMB_MACHINE_EXTENT_FIELDS;
     unsigned int *const initial_extents = (unsigned int *)platform_cell_taken(
-        (fields + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned int leaf = 0u; (initial_extents != NULL) && (leaf < leaves); leaf += 1u)
+        (fields + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    for (unsigned int leaf = 0u; (initial_extents != EMBED_NULL) && (leaf < leaves); leaf += 1u)
     {
         for (unsigned int axis = 0u; axis < axes; axis += 1u)
         {
@@ -55,11 +56,11 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
         }
     }
     // the extents of the leaves, a temporary cell of the pool of the device that the call gives back before it returns
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     int steps_succeeded =
-        (initial_extents != NULL) &&
-        tessera_job_cell_taken((fields + 1u) * sizeof(unsigned int), CLIMB_MACHINE_PLACE, &cell) &&
-        tessera_job_crossed_into(cell, initial_extents, (unsigned long long)fields * sizeof(unsigned int));
+        (initial_extents != EMBED_NULL) &&
+        tessera_job_cell_taken((fields + 1u) * EMBED_SIZEOF(unsigned int), CLIMB_MACHINE_PLACE, &cell) &&
+        tessera_job_crossed_into(cell, initial_extents, (unsigned long long)fields * EMBED_SIZEOF(unsigned int));
     // Explicit cast reads the cell as the words that it holds
     unsigned int *const device_extents = (unsigned int *)cell;
     if (steps_succeeded && (runs != 0u))
@@ -70,8 +71,9 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
                                &machine->run_leaf[base], runs, machine->geometry, device_extents);
         steps_succeeded = machine_launched();
     }
-    steps_succeeded = steps_succeeded && tessera_job_crossed_out(request->extents, device_extents,
-                                                                 (unsigned long long)fields * sizeof(unsigned int));
+    steps_succeeded =
+        steps_succeeded && tessera_job_crossed_out(request->extents, device_extents,
+                                                   (unsigned long long)fields * EMBED_SIZEOF(unsigned int));
     tessera_job_given(cell, CLIMB_MACHINE_PLACE);
     platform_cell_released(initial_extents, platform_place_g_program_owner);
     return steps_succeeded ? 1 : 0;
@@ -79,14 +81,14 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
 
 extern "C" void climb_machine_close(ClimbMachine *machine)
 {
-    if (machine == NULL)
+    if (machine == EMBED_NULL)
     {
         return;
     }
     machine_cell_given((void **)&machine->scratch_labels);
     machine_cell_given((void **)&machine->positive);
     machine_cell_given((void **)&machine->row_first);
-    for (unsigned int resident = 0u; (machine->resident_leaf_bundles != NULL) && (resident < machine->capacity);
+    for (unsigned int resident = 0u; (machine->resident_leaf_bundles != EMBED_NULL) && (resident < machine->capacity);
          resident += 1u)
     {
         platform_cell_released(machine->resident_leaf_bundles[resident], platform_place_g_program_owner);

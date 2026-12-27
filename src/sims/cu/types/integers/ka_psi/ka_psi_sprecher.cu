@@ -180,12 +180,12 @@ void psi_exhaustive(SimResults *results, const PsiCase *psi_case, const PsiScale
         max *= base;
     }
     OriorExactInteger *below = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)((embed_word)(max + 1ULL) * sizeof(OriorExactInteger)),
+        (unsigned long long)((embed_word)(max + 1ULL) * EMBED_SIZEOF(OriorExactInteger)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *table = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)((embed_word)(max + 1ULL) * sizeof(OriorExactInteger)),
+        (unsigned long long)((embed_word)(max + 1ULL) * EMBED_SIZEOF(OriorExactInteger)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((below == NULL) || (table == NULL))
+    if ((below == EMBED_NULL) || (table == EMBED_NULL))
     {
         sim_check(results, 0, "the level tables were allocated");
         platform_cell_released(below, (unsigned int)platform_place_g_program_owner);

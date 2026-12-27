@@ -26,7 +26,7 @@ static int key_order(const void *left, const void *right)
 unsigned int r2d_skeleton_timeline_key_sorted(const R2dSkeletonTimelineKeyCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = args->keys, .count = args->count,
-                      .bytes = sizeof(R2dSkeletonTimelineKey), .order = key_order, .owner = args->owner);
+                      .bytes = EMBED_SIZEOF(R2dSkeletonTimelineKey), .order = key_order, .owner = args->owner);
 }
 
 unsigned int r2d_skeleton_timeline_key_read(const R2dSkeletonTimelineKeyCfg *args)
@@ -75,8 +75,8 @@ static unsigned int keys_before(const R2dSkeletonTimelineKeyCfg *args, int throu
 const R2dSkeletonTimelineKey *r2d_skeleton_timeline_key_last(const R2dSkeletonTimelineKeyCfg *args)
 {
     const unsigned int before = keys_before(args, 1);
-    const R2dSkeletonTimelineKey *const key = (before != 0u) ? &args->keys_read[before - 1u] : NULL;
-    return ((key != NULL) && (key->target == args->target)) ? key : NULL;
+    const R2dSkeletonTimelineKey *const key = (before != 0u) ? &args->keys_read[before - 1u] : EMBED_NULL;
+    return ((key != EMBED_NULL) && (key->target == args->target)) ? key : EMBED_NULL;
 }
 
 int r2d_skeleton_timeline_key_held(const R2dSkeletonTimelineKeyCfg *args)

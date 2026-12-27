@@ -109,13 +109,13 @@ unsigned int skeletonview_filter_press(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     if (work->index == R2D_SKELETONVIEW_FILTERING)
     {
-        EMBED_CALL(r2d_skeleton_filter.opened, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_filter.opened, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     const unsigned int part = work->index - R2D_SKELETONVIEW_FILTER;
     if (part > R2D_SKELETONVIEW_FILTER_WORDS)
     {
-        EMBED_CALL(r2d_skeleton_filter.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_filter.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_PASSED;
     }
     if (part < R2D_SKELETON_FILTERS)
@@ -125,11 +125,11 @@ unsigned int skeletonview_filter_press(const SkeletonviewCtx *args)
     }
     if (part == R2D_SKELETON_FILTERS)
     {
-        EMBED_CALL(r2d_skeleton_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_filter.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     if (part == R2D_SKELETON_FILTERS + 1u)
     {
-        EMBED_CALL(r2d_skeleton_filter.reset, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_filter.reset, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     return WORK_TAKEN;
 }

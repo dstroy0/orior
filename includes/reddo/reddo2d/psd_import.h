@@ -62,8 +62,8 @@ void reddo2d_psd_import_kept(const Reddo2dPsdImportCfg *args);
 // `text_out` then has the lines that take the place of those between the two lines of `places_out` from 1, each 0 for
 // the end of the text. It is empty where nothing changes (psd_import_merge.c).
 //
-// Where `source` is not NULL, the skeleton gets the statement `psd` for it. It is the path of the file from the folder
-// of the skeleton, and the statement has the settings of the import
+// Where `source` is not EMBED_NULL, the skeleton gets the statement `psd` for it. It is the path of the file from the
+// folder of the skeleton, and the statement has the settings of the import
 unsigned int reddo2d_psd_import_made(const Reddo2dPsdImportCfg *args);
 
 struct Reddo2dPsdImportCfg

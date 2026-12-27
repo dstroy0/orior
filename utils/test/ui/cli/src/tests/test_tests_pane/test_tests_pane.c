@@ -31,7 +31,7 @@
 static const CliTest *s_tests_found;
 static unsigned int s_found_count;
 // Whether the run starts, the why it gives where it does not, and what the run took: the count and the first name.
-// Then the last notice posted and whether it was a failure. Last, the Parallel choice saved, NULL for none
+// Then the last notice posted and whether it was a failure. Last, the Parallel choice saved, EMBED_NULL for none
 static int s_starts;
 static const char *s_start_why;
 static unsigned int s_supplied_count;
@@ -56,7 +56,7 @@ static int start_given(const CliTestRunsRootCfg *args)
 {
     s_supplied_count = args->count;
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_supplied_first, .src = args->supplied[0], .cap = sizeof(s_supplied_first)});
+        &(CatenaFinitaCfg){.dst = s_supplied_first, .src = args->supplied[0], .cap = EMBED_SIZEOF(s_supplied_first)});
     if (!s_starts)
     {
         mmgr_line_put(args->err_msg, s_start_why);
@@ -70,15 +70,15 @@ static void stop_given(void)
 
 static void notice_given(const NoticesCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = sizeof(s_notice)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = EMBED_SIZEOF(s_notice)});
     s_notice_failed = args->failed;
 }
 
 static const char *entry_given(const StateEntryCfg *args)
 {
-    if (s_saved == NULL)
+    if (s_saved == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->out, .src = s_saved, .cap = args->capacity});
     return args->out;
@@ -104,7 +104,7 @@ static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwne
     if (s_movable_refused)
     {
         s_movable_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return pool_guard()->movable_buf_alloc(size, owner);
 }
@@ -136,7 +136,7 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
     if (s_temporary_refused)
     {
         s_temporary_refused = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     return pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -177,7 +177,7 @@ static CliTestRules s_rules;
 
 static char s_ids[4096];
 
-static VerbaLinea s_found = {s_ids, sizeof(s_ids), 0ULL};
+static VerbaLinea s_found = {s_ids, EMBED_SIZEOF(s_ids), 0ULL};
 
 static unsigned int s_count;
 
@@ -202,7 +202,7 @@ void setUp(void)
     s_read_refused = 0u;
     s_movable_refused = 0;
     s_temporary_refused = 0;
-    s_tests_found = NULL;
+    s_tests_found = EMBED_NULL;
     s_found_count = 0u;
     s_starts = 1;
     s_start_why = "";
@@ -210,7 +210,7 @@ void setUp(void)
     s_supplied_first[0] = '\0';
     s_notice[0] = '\0';
     s_notice_failed = -1;
-    s_saved = NULL;
+    s_saved = EMBED_NULL;
     s_wakes = 0;
     s_homeless = 0;
     // each case starts with no coverage shown and no run on, whatever the case before left
@@ -239,8 +239,8 @@ void test_a_runs_spread_over_the_cores_is_set_and_saved(void)
 // the report `json` passed by a run's thread, then taken by the window's: whether the window took any
 static int reported(const char *json)
 {
-    cli_tests_pane_event(&(EachJsonSizeCfg){.context = NULL, .json = json, .size = CLI_UNITY_LENGTH(json)});
-    return cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL});
+    cli_tests_pane_event(&(EachJsonSizeCfg){.context = EMBED_NULL, .json = json, .size = CLI_UNITY_LENGTH(json)});
+    return cli_tests_pane_changed(&(CliTestsPaneCfg){.root = EMBED_NULL});
 }
 
 // the row `at` into s_row: whether there is one
@@ -253,7 +253,7 @@ static int row_at(unsigned int at)
 
 static unsigned int rows(void)
 {
-    return cli_tests_pane_rows(&(CliTestsPaneCfg){.root = NULL});
+    return cli_tests_pane_rows(&(CliTestsPaneCfg){.root = EMBED_NULL});
 }
 
 // the summary into s_summary, whether the run failed into s_summary_failed: its bytes
@@ -283,16 +283,16 @@ static int run(int failed, int cover)
 // the run ended with no counts, where one goes on
 static void run_ended(void)
 {
-    if (cli_tests_pane_running(&(CliTestsPaneCfg){.root = NULL}))
+    if (cli_tests_pane_running(&(CliTestsPaneCfg){.root = EMBED_NULL}))
     {
         (void)reported("{\"type\":\"done\"}");
     }
 }
 
-static const CliTest s_listed[4] = {{"a/t.py::test_one", "a/t.py", NULL, "test_one", 3u},
+static const CliTest s_listed[4] = {{"a/t.py::test_one", "a/t.py", EMBED_NULL, "test_one", 3u},
                                     {"a/t.py::K::test_two", "a/t.py", "K", "test_two", 7u},
                                     {"b.rs::m::x", "b.rs", "m", "x", 1u},
-                                    {"c.py::test_c", "c.py", NULL, "test_c", 0u}};
+                                    {"c.py::test_c", "c.py", EMBED_NULL, "test_c", 0u}};
 
 void test_the_pane_holds_nothing_before_its_cell_is_taken(void)
 {
@@ -300,19 +300,19 @@ void test_the_pane_holds_nothing_before_its_cell_is_taken(void)
     (void)reported("{\"type\":\"done\",\"passed\":3}");
     s_movable_refused = 1;
     tests_read(s_listed, 4u);
-    TEST_ASSERT_FALSE(cli_tests_pane_loaded(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_loaded(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     TEST_ASSERT_EQUAL_UINT(0u, rows());
     TEST_ASSERT_FALSE(row_at(0u));
     TEST_ASSERT_EQUAL_UINT64(0ULL, summary());
     TEST_ASSERT_FALSE(s_summary_failed);
-    TEST_ASSERT_FALSE(cli_tests_pane_any_failed(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_any_failed(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     cli_tests_pane_toggle(&(CliTestsPaneCfg){.at = 0u});
-    TEST_ASSERT_FALSE(cli_tests_pane_said(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_said(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     // a run of the failed reads nothing first, and with no cell runs nothing
     TEST_ASSERT_FALSE(run(1, 0));
     // no tree read gives a pane with no tests
-    cli_tests_pane_read(&(CliTestsPaneCfg){.root = NULL});
-    TEST_ASSERT_TRUE(cli_tests_pane_loaded(&(CliTestsPaneCfg){.root = NULL}));
+    cli_tests_pane_read(&(CliTestsPaneCfg){.root = EMBED_NULL});
+    TEST_ASSERT_TRUE(cli_tests_pane_loaded(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     TEST_ASSERT_EQUAL_UINT(0u, rows());
     TEST_ASSERT_EQUAL_UINT64(0ULL, summary());
 }
@@ -321,13 +321,13 @@ void test_the_parallel_choice_is_read_back_as_it_was_saved(void)
 {
     s_saved = "false";
     cli_tests_pane_begin(&(CliTestsPaneCfg){.woken = woken});
-    TEST_ASSERT_FALSE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     s_saved = "true";
     cli_tests_pane_begin(&(CliTestsPaneCfg){.woken = woken});
-    TEST_ASSERT_TRUE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = NULL}));
-    s_saved = NULL;
+    TEST_ASSERT_TRUE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = EMBED_NULL}));
+    s_saved = EMBED_NULL;
     cli_tests_pane_begin(&(CliTestsPaneCfg){.woken = woken});
-    TEST_ASSERT_TRUE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_TRUE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = EMBED_NULL}));
 }
 
 void test_the_tests_found_are_rows_under_their_files(void)
@@ -368,8 +368,8 @@ void test_a_runs_reports_give_each_test_its_outcome_and_the_run_its_summary(void
     TEST_ASSERT_TRUE(run(0, 0));
     TEST_ASSERT_EQUAL_UINT(3u, s_supplied_count);
     TEST_ASSERT_EQUAL_STRING("a/t.py", s_supplied_first);
-    TEST_ASSERT_TRUE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = NULL}));
-    TEST_ASSERT_TRUE(cli_tests_pane_said(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_TRUE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = EMBED_NULL}));
+    TEST_ASSERT_TRUE(cli_tests_pane_said(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     cli_tests_pane_begin(&(CliTestsPaneCfg){.woken = woken});
     TEST_ASSERT_TRUE(reported("{\"type\":\"started\",\"runner\":\"pytest\",\"workers\":2}"));
     TEST_ASSERT_EQUAL_INT(1, s_wakes);
@@ -428,11 +428,11 @@ void test_a_runs_reports_give_each_test_its_outcome_and_the_run_its_summary(void
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_row.line);
     TEST_ASSERT_FALSE(row_at(12u));
     (void)reported("{\"type\":\"done\",\"passed\":1,\"failed\":1,\"skipped\":1,\"seconds\":1.26,\"message\":\"\"}");
-    TEST_ASSERT_FALSE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     TEST_ASSERT_NOT_EQUAL(0ULL, summary());
     TEST_ASSERT_EQUAL_STRING("1 passed, 1 failed, 1 skipped in 1.3 s", s_summary);
     TEST_ASSERT_TRUE(s_summary_failed);
-    TEST_ASSERT_TRUE(cli_tests_pane_any_failed(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_TRUE(cli_tests_pane_any_failed(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     (void)reported("{\"type\":\"coverage\"}");
 }
 
@@ -467,8 +467,8 @@ void test_a_run_with_nothing_to_run_says_so(void)
     TEST_ASSERT_FALSE(run(1, 0));
     TEST_ASSERT_EQUAL_STRING("No tests failed in the last run.", s_notice);
     TEST_ASSERT_FALSE(s_notice_failed);
-    TEST_ASSERT_FALSE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = NULL}));
-    s_tests_found = NULL;
+    TEST_ASSERT_FALSE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = EMBED_NULL}));
+    s_tests_found = EMBED_NULL;
     s_found_count = 0u;
     TEST_ASSERT_FALSE(run(0, 0));
     TEST_ASSERT_EQUAL_STRING("No tests found. Use Run > Find Tests to discover tests.", s_notice);
@@ -492,7 +492,7 @@ void test_a_run_that_does_not_start_says_why(void)
     s_start_why = "no python";
     TEST_ASSERT_FALSE(run(0, 0));
     TEST_ASSERT_EQUAL_STRING("no python", s_notice);
-    TEST_ASSERT_FALSE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_running(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     s_start_why = "";
     TEST_ASSERT_FALSE(run(0, 0));
     TEST_ASSERT_EQUAL_STRING("Cannot run the tests.", s_notice);
@@ -505,9 +505,9 @@ void test_the_tests_are_not_read_again_while_a_run_goes_on(void)
 {
     tests_read(s_listed, 4u);
     TEST_ASSERT_TRUE(run(0, 0));
-    tests_read(NULL, 0u);
+    tests_read(EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_UINT(7u, rows());
-    cli_tests_pane_stop(&(CliTestsPaneCfg){.root = NULL});
+    cli_tests_pane_stop(&(CliTestsPaneCfg){.root = EMBED_NULL});
     run_ended();
 }
 
@@ -538,31 +538,32 @@ static void pusher(void *context)
     static const char s_other[] = "{\"type\":\"other\"}";
     for (unsigned int at = 0u; at < TESTS_PUSHED; at += 1u)
     {
-        cli_tests_pane_event(&(EachJsonSizeCfg){.context = NULL, .json = s_other, .size = sizeof(s_other) - 1u});
+        cli_tests_pane_event(
+            &(EachJsonSizeCfg){.context = EMBED_NULL, .json = s_other, .size = EMBED_SIZEOF(s_other) - 1u});
     }
     s_pushed_all = 1;
 }
 
 void test_a_report_past_the_rings_room_waits_for_the_window_to_take_one(void)
 {
-    cli_tests_pane_begin(&(CliTestsPaneCfg){.woken = NULL});
+    cli_tests_pane_begin(&(CliTestsPaneCfg){.woken = EMBED_NULL});
     s_pushed_all = 0;
     const embed_u32 first = EMBED_ATOMIC_ADD_32(&s_report_ticket, 0u);
-    TEST_ASSERT_TRUE(platform_thread_started(pusher, NULL));
+    TEST_ASSERT_TRUE(platform_thread_started(pusher, EMBED_NULL));
     // every report is under its ticket: the last waits for its place while the ring is full
     while ((embed_u32)(EMBED_ATOMIC_ADD_32(&s_report_ticket, 0u) - first) < TESTS_PUSHED)
     {
         platform_thread_yield();
     }
     TEST_ASSERT_FALSE(s_pushed_all);
-    TEST_ASSERT_TRUE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_TRUE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     while (!s_pushed_all)
     {
         platform_thread_yield();
     }
     // the last report went in while the window took the others, or after: the window took it by now either way
-    (void)cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL});
-    TEST_ASSERT_FALSE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL}));
+    (void)cli_tests_pane_changed(&(CliTestsPaneCfg){.root = EMBED_NULL});
+    TEST_ASSERT_FALSE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = EMBED_NULL}));
 }
 
 // the tests of the limits, each its own name in s_names
@@ -573,22 +574,22 @@ void test_files_and_tests_past_the_panes_room_are_left_out(void)
 {
     for (unsigned int at = 0u; at < (TESTS_FILES + 1u); at += 1u)
     {
-        VerbaLinea line = {s_names[at], sizeof(s_names[0]), 0ULL};
+        VerbaLinea line = {s_names[at], EMBED_SIZEOF(s_names[0]), 0ULL};
         mmgr_line_put(&line, "f");
         mmgr_line_decimal(&line, at, 0u);
         mmgr_line_put(&line, ".py");
         (void)mmgr_line_finish(&line);
-        s_many[at] = (CliTest){s_names[at], s_names[at], NULL, "t", 0u};
+        s_many[at] = (CliTest){s_names[at], s_names[at], EMBED_NULL, "t", 0u};
     }
     tests_read(s_many, TESTS_FILES + 1u);
     TEST_ASSERT_EQUAL_UINT(2u * TESTS_FILES, rows());
     for (unsigned int at = 0u; at < (TESTS_TESTS + 1u); at += 1u)
     {
-        VerbaLinea line = {s_names[at], sizeof(s_names[0]), 0ULL};
+        VerbaLinea line = {s_names[at], EMBED_SIZEOF(s_names[0]), 0ULL};
         mmgr_line_put(&line, "t");
         mmgr_line_decimal(&line, at, 0u);
         (void)mmgr_line_finish(&line);
-        s_many[at] = (CliTest){s_names[at], "one.py", NULL, "t", 0u};
+        s_many[at] = (CliTest){s_names[at], "one.py", EMBED_NULL, "t", 0u};
     }
     tests_read(s_many, TESTS_TESTS + 1u);
     TEST_ASSERT_EQUAL_UINT(1u + TESTS_TESTS, rows());
@@ -604,20 +605,20 @@ void test_a_label_or_a_text_past_its_room_is_left_out(void)
     // remain. Then a file whose path does not fit, though the read cuts it at a path's room. Then a name of 964 that
     // fits with no room for its label, and a name that does not fit
     static char s_id[TESTS_TEXT - 1999u];
-    memor.set(&(MemoriaCfg){.dst = s_id, .val = 'i', .bytes = sizeof(s_id) - 1u});
-    s_id[sizeof(s_id) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_id, .val = 'i', .bytes = EMBED_SIZEOF(s_id) - 1u});
+    s_id[EMBED_SIZEOF(s_id) - 1u] = '\0';
     static char s_long_file[2048];
-    memor.set(&(MemoriaCfg){.dst = s_long_file, .val = 'p', .bytes = sizeof(s_long_file) - 1u});
-    s_long_file[sizeof(s_long_file) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long_file, .val = 'p', .bytes = EMBED_SIZEOF(s_long_file) - 1u});
+    s_long_file[EMBED_SIZEOF(s_long_file) - 1u] = '\0';
     static char s_mid[1024];
-    memor.set(&(MemoriaCfg){.dst = s_mid, .val = 'm', .bytes = sizeof(s_mid) - 1u});
-    s_mid[sizeof(s_mid) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_mid, .val = 'm', .bytes = EMBED_SIZEOF(s_mid) - 1u});
+    s_mid[EMBED_SIZEOF(s_mid) - 1u] = '\0';
     static char s_short[965];
-    memor.set(&(MemoriaCfg){.dst = s_short, .val = 's', .bytes = sizeof(s_short) - 1u});
-    s_short[sizeof(s_short) - 1u] = '\0';
-    const CliTest limits[6] = {{"x.py::K::t", "x.py", s_class, "t", 0u}, {s_id, "x.py", NULL, "t", 0u},
-                               {s_mid, "x.py", NULL, "u", 0u},           {"y", s_long_file, NULL, "t", 0u},
-                               {s_short, "x.py", NULL, "v", 0u},         {s_mid, "x.py", NULL, "w", 0u}};
+    memor.set(&(MemoriaCfg){.dst = s_short, .val = 's', .bytes = EMBED_SIZEOF(s_short) - 1u});
+    s_short[EMBED_SIZEOF(s_short) - 1u] = '\0';
+    const CliTest limits[6] = {{"x.py::K::t", "x.py", s_class, "t", 0u}, {s_id, "x.py", EMBED_NULL, "t", 0u},
+                               {s_mid, "x.py", EMBED_NULL, "u", 0u},     {"y", s_long_file, EMBED_NULL, "t", 0u},
+                               {s_short, "x.py", EMBED_NULL, "v", 0u},   {s_mid, "x.py", EMBED_NULL, "w", 0u}};
     tests_read(limits, 6u);
     // the file x.py and its two tests that fit
     TEST_ASSERT_EQUAL_UINT(3u, rows());
@@ -631,7 +632,7 @@ void test_a_label_or_a_text_past_its_room_is_left_out(void)
 
 void test_the_times_a_run_writes_are_read_in_milliseconds(void)
 {
-    static const CliTest s_one[1] = {{"q", "q.py", NULL, "q", 0u}};
+    static const CliTest s_one[1] = {{"q", "q.py", EMBED_NULL, "q", 0u}};
     tests_read(s_one, 1u);
     TEST_ASSERT_TRUE(run(0, 0));
     (void)reported("{\"type\":\"result\",\"outcome\":{\"id\":\"q\",\"outcome\":\"passed\",\"seconds\":1.2345}}");
@@ -646,23 +647,23 @@ void test_the_times_a_run_writes_are_read_in_milliseconds(void)
     (void)reported("{\"type\":\"result\",\"outcome\":{\"id\":\"q\",\"outcome\":\"failed\",\"message\":\"\\nlater\"}}");
     TEST_ASSERT_EQUAL_UINT(2u, rows());
     // the pane reads an empty report as none
-    cli_tests_pane_event(&(EachJsonSizeCfg){.context = NULL, .json = "", .size = 0ULL});
-    TEST_ASSERT_TRUE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL}));
+    cli_tests_pane_event(&(EachJsonSizeCfg){.context = EMBED_NULL, .json = "", .size = 0ULL});
+    TEST_ASSERT_TRUE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     run_ended();
 }
 
 void test_failures_messages_past_their_room_are_left_out(void)
 {
-    static const CliTest s_four[4] = {{"m1", "m.py", NULL, "a", 0u},
-                                      {"m2", "m.py", NULL, "b", 0u},
-                                      {"m3", "m.py", NULL, "c", 0u},
-                                      {"m4", "m.py", NULL, "d", 0u}};
+    static const CliTest s_four[4] = {{"m1", "m.py", EMBED_NULL, "a", 0u},
+                                      {"m2", "m.py", EMBED_NULL, "b", 0u},
+                                      {"m3", "m.py", EMBED_NULL, "c", 0u},
+                                      {"m4", "m.py", EMBED_NULL, "d", 0u}};
     tests_read(s_four, 4u);
     TEST_ASSERT_TRUE(run(0, 0));
     static char s_report[TESTS_MESSAGES / 2u + 256u];
     for (unsigned int at = 1u; at <= 3u; at += 1u)
     {
-        VerbaLinea line = {s_report, sizeof(s_report), 0ULL};
+        VerbaLinea line = {s_report, EMBED_SIZEOF(s_report), 0ULL};
         mmgr_line_put(&line, "{\"type\":\"result\",\"outcome\":{\"id\":\"m");
         mmgr_line_decimal(&line, at, 0u);
         mmgr_line_put(&line, "\",\"outcome\":\"failed\",\"message\":\"");
@@ -698,7 +699,8 @@ void test_failures_messages_past_their_room_are_left_out(void)
 
 void test_a_message_of_a_test_in_a_later_file_shows_under_that_file(void)
 {
-    static const CliTest s_two_files[2] = {{"p1", "p1.py", NULL, "one", 0u}, {"p2", "p2.py", NULL, "two", 0u}};
+    static const CliTest s_two_files[2] = {{"p1", "p1.py", EMBED_NULL, "one", 0u},
+                                           {"p2", "p2.py", EMBED_NULL, "two", 0u}};
     tests_read(s_two_files, 2u);
     TEST_ASSERT_TRUE(run(0, 0));
     (void)reported("{\"type\":\"result\",\"outcome\":{\"id\":\"p2\",\"outcome\":\"failed\",\"message\":\"boom\"}}");
@@ -713,7 +715,7 @@ void test_the_parallel_choice_with_no_home_is_set_and_not_saved(void)
 {
     s_homeless = 1;
     cli_tests_pane_parallel_set(&(CliTestsPaneCfg){.on = 0});
-    TEST_ASSERT_FALSE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_FALSE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = EMBED_NULL}));
     cli_tests_pane_parallel_set(&(CliTestsPaneCfg){.on = 1});
-    TEST_ASSERT_TRUE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = NULL}));
+    TEST_ASSERT_TRUE(cli_tests_pane_parallel(&(CliTestsPaneCfg){.root = EMBED_NULL}));
 }

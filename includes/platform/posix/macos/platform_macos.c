@@ -21,8 +21,8 @@
 
 // The address wait and wake of macOS. The operation is compare and wait, the wake goes to every sleeper, and the call
 // returns the error in place of errno. The limit is in microseconds, and 0 is no end
-extern int __ulock_wait(uint32_t operation, void *address, uint64_t value, uint32_t timeout_us);
-extern int __ulock_wake(uint32_t operation, void *address, uint64_t wake_value);
+extern int __ulock_wait(embed_u32 operation, void *address, embed_u64 value, embed_u32 timeout_us);
+extern int __ulock_wake(embed_u32 operation, void *address, embed_u64 wake_value);
 #define PLATFORM_ULOCK_COMPARE_AND_WAIT 1u
 #define PLATFORM_ULOCK_COMPARE_AND_WAIT64 5u
 #define PLATFORM_ULOCK_WAKE_ALL 0x00000100u
@@ -48,7 +48,7 @@ int platform_socket_peer(int fd, unsigned int *peer)
 {
     // LOCAL_PEERPID of SOL_LOCAL gives the process
     int pid = 0;
-    socklen_t length = sizeof(pid);
+    socklen_t length = EMBED_SIZEOF(pid);
     const int read_well = (getsockopt(fd, 0, 2, &pid, &length) == 0);
     // a process number that the system reports is positive, which an unsigned int holds
     *peer = read_well ? (unsigned int)pid : 0u;
@@ -69,7 +69,7 @@ int platform_socket_handed(int *listening)
 {
     // launchd made the sockets of the entry Listeners of the daemon's plist, and hands them over on the first ask. A
     // process that launchd did not start errs with ESRCH. The daemon listens on one, and closes any more
-    int *descriptors = NULL;
+    int *descriptors = EMBED_NULL;
     embed_word count = 0u;
     const int handed = (launch_activate_socket("Listeners", &descriptors, &count) == 0) && (count >= 1u);
     *listening = handed ? descriptors[0] : -1;
@@ -85,26 +85,26 @@ int platform_socket_handed(int *listening)
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds)
 {
     // the limit in microseconds, rounded up, and 0 for no end
-    const uint32_t timeout_us =
-        (nanoseconds == EMBED_WAIT_INFINITE) ? 0u : (uint32_t)(((embed_u64)nanoseconds + 999ULL) / 1000ULL);
+    const embed_u32 timeout_us =
+        (nanoseconds == EMBED_WAIT_INFINITE) ? 0u : (embed_u32)(((embed_u64)nanoseconds + 999ULL) / 1000ULL);
     (void)__ulock_wait(
-        ((sizeof(old_value) == 8u) ? PLATFORM_ULOCK_COMPARE_AND_WAIT64 : PLATFORM_ULOCK_COMPARE_AND_WAIT) |
+        ((EMBED_SIZEOF(old_value) == 8u) ? PLATFORM_ULOCK_COMPARE_AND_WAIT64 : PLATFORM_ULOCK_COMPARE_AND_WAIT) |
             PLATFORM_ULOCK_NO_ERRNO,
-        (void *)(uintptr_t)&word->value, (uint64_t)old_value, timeout_us);
+        (void *)(embed_address)&word->value, (embed_u64)old_value, timeout_us);
 }
 
 void platform_word_woken(embed_atomic_word *word)
 {
-    const uint32_t operation =
-        (sizeof(embed_atomic_word_value) == 8u) ? PLATFORM_ULOCK_COMPARE_AND_WAIT64 : PLATFORM_ULOCK_COMPARE_AND_WAIT;
-    (void)__ulock_wake(operation | PLATFORM_ULOCK_WAKE_ALL | PLATFORM_ULOCK_NO_ERRNO, (void *)(uintptr_t)&word->value,
-                       0u);
+    const embed_u32 operation = (EMBED_SIZEOF(embed_atomic_word_value) == 8u) ? PLATFORM_ULOCK_COMPARE_AND_WAIT64
+                                                                              : PLATFORM_ULOCK_COMPARE_AND_WAIT;
+    (void)__ulock_wake(operation | PLATFORM_ULOCK_WAKE_ALL | PLATFORM_ULOCK_NO_ERRNO,
+                       (void *)(embed_address)&word->value, 0u);
 }
 
 embed_word platform_thread_id(void)
 {
     // the handle of a thread read as the integer that it is, which names the thread for its life
-    return (embed_word)(uintptr_t)pthread_self();
+    return (embed_word)(embed_address)pthread_self();
 }
 
 // A thread on macOS has a quality of service. A thread of the run level keeps the level that it started at. A rise

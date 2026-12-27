@@ -50,24 +50,24 @@ static void floor_print_fit(VerbaLinea *line, const char *name, const FloorLine 
 
 static int floor_bins_open(SimResults *results, FloorBins *bins)
 {
-    bins->count = NULL;
-    bins->total = NULL;
+    bins->count = EMBED_NULL;
+    bins->total = EMBED_NULL;
     int ok = sim_status_check(results,
-                              !platform_device_room_taken(FLOOR_LEVELS * sizeof(unsigned long long),
+                              !platform_device_room_taken(FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long),
                                                           platform_place_g_program_owner, 1, (void **)&bins->count),
                               "bins");
     ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(FLOOR_LEVELS * sizeof(unsigned long long),
+                                !platform_device_room_taken(FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long),
                                                             platform_place_g_program_owner, 1, (void **)&bins->total),
                                 "bins");
-    ok = ok && sim_status_check(
-                   results,
-                   !platform_device_filled(bins->count, (unsigned char)(0), FLOOR_LEVELS * sizeof(unsigned long long)),
-                   "bins zero");
-    ok = ok && sim_status_check(
-                   results,
-                   !platform_device_filled(bins->total, (unsigned char)(0), FLOOR_LEVELS * sizeof(unsigned long long)),
-                   "bins zero");
+    ok = ok && sim_status_check(results,
+                                !platform_device_filled(bins->count, (unsigned char)(0),
+                                                        FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
+                                "bins zero");
+    ok = ok && sim_status_check(results,
+                                !platform_device_filled(bins->total, (unsigned char)(0),
+                                                        FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
+                                "bins zero");
     return ok;
 }
 
@@ -75,11 +75,12 @@ static int floor_bins_fit(SimResults *results, const FloorBins *bins, unsigned l
                           unsigned long long *total, FloorLine *fit)
 {
     int ok = sim_status_check(
-        results, !platform_device_crossed_out(count, bins->count, FLOOR_LEVELS * sizeof(unsigned long long)),
+        results, !platform_device_crossed_out(count, bins->count, FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
         "bins read");
-    ok = ok && sim_status_check(
-                   results, !platform_device_crossed_out(total, bins->total, FLOOR_LEVELS * sizeof(unsigned long long)),
-                   "bins read");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_out(total, bins->total, FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
+             "bins read");
     return ok && floor_fit(count, total, fit);
 }
 
@@ -201,19 +202,20 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
 {
     const unsigned long long voxels = sim_scene_voxels(scene);
     FloorBins bins[FLOOR_ROUTES];
-    FloorCoherence *device_coherence = NULL;
+    FloorCoherence *device_coherence = EMBED_NULL;
     int ok = 1;
     for (unsigned int route = 0u; route < FLOOR_ROUTES; route += 1u)
     {
         ok = floor_bins_open(results, &bins[route]) && ok;
     }
-    ok = ok && sim_status_check(results,
-                                !platform_device_room_taken(sizeof(FloorCoherence), platform_place_g_program_owner, 1,
-                                                            (void **)&device_coherence),
-                                "coherence");
-    ok = ok && sim_status_check(results,
-                                !platform_device_filled(device_coherence, (unsigned char)(0), sizeof(FloorCoherence)),
-                                "coherence zero");
+    ok =
+        ok && sim_status_check(results,
+                               !platform_device_room_taken(EMBED_SIZEOF(FloorCoherence), platform_place_g_program_owner,
+                                                           1, (void **)&device_coherence),
+                               "coherence");
+    ok = ok && sim_status_check(
+                   results, !platform_device_filled(device_coherence, (unsigned char)(0), EMBED_SIZEOF(FloorCoherence)),
+                   "coherence zero");
     if (ok)
     {
         const unsigned long long blocks = sim_launch_blocks((scene->frames - 1ULL) * voxels, SIM_RENDER_THREADS);
@@ -225,16 +227,16 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
         ok = ok && sim_status_check(results, !platform_device_waited(), "transfer: run");
     }
     unsigned long long *const count = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)(FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const total = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)(FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the truth route's counts, retained for its spreads after the other routes reuse count
     unsigned long long *const truth_count = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    ok = ok && (count != NULL) && (total != NULL) && (truth_count != NULL);
+        (unsigned long long)(FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (count != EMBED_NULL) && (total != EMBED_NULL) && (truth_count != EMBED_NULL);
     FloorLine fit[FLOOR_ROUTES];
     for (unsigned int route = 0u; ok && (route < FLOOR_ROUTES); route += 1u)
     {
@@ -242,13 +244,13 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
         if (ok && (route == 0u))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = truth_count, .src = count,
-                       .bytes = FLOOR_LEVELS * sizeof(unsigned long long));
+                       .bytes = FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long));
         }
     }
     FloorCoherence coherence;
-    ok = ok &&
-         sim_status_check(results, !platform_device_crossed_out(&coherence, device_coherence, sizeof(FloorCoherence)),
-                          "coherence read");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(&coherence, device_coherence, EMBED_SIZEOF(FloorCoherence)),
+                   "coherence read");
     sim_check(results, ok, "the transfer curve's three routes were measured");
     // the truth route's D = N B - A^2, checked positive before any ratio over it
     const int spanned = ok && (fit[0].denominator.sign > 0);
@@ -360,21 +362,21 @@ int program_main(int argc, char **argv)
     mmgr_line_put(&results.line, "  the noise floor, measured on the camera law with the answer known\n");
 
     FloorStream *const streams =
-        (FloorStream *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * sizeof(FloorStream)),
+        (FloorStream *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * EMBED_SIZEOF(FloorStream)),
                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const lengths =
-        (unsigned int *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const regenerated =
-        (unsigned int *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (streams != NULL) && (lengths != NULL) && (regenerated != NULL);
+    int ok = (streams != EMBED_NULL) && (lengths != EMBED_NULL) && (regenerated != EMBED_NULL);
     sim_check(&results, ok, "stream buffers");
 
     SimBody body[FLOOR_FOUNDERS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = sizeof(body), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = EMBED_SIZEOF(body), .val = 0);
     SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = EMBED_SIZEOF(scene), .val = 0);
     scene.frames = 24ULL;
     scene.extent[0] = 20ULL;
     scene.extent[1] = 96ULL;
@@ -388,7 +390,7 @@ int program_main(int argc, char **argv)
     draws.counter = 0ULL;
     sim_founders_draw(&draws, &scene, body, FLOOR_FOUNDERS);
     SimCamera camera;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = sizeof(camera), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &camera, .bytes = EMBED_SIZEOF(camera), .val = 0);
     camera.key = FLOOR_KEY;
     camera.offset = 100ULL;
     camera.gain = 1ULL;
@@ -399,17 +401,18 @@ int program_main(int argc, char **argv)
     // The streams on the device, then the camera-law scene of 24 frames of 20 x 96 x 96 lanes. The scene's lanes and
     // signal stay beside a render, the bit planes' streams, or the transfer's bins and coherence
     const unsigned long long lanes_count = scene.frames * sim_scene_voxels(&scene);
-    const unsigned long long scene_held = platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
-                                          platform_cell_bytes(lanes_count * sizeof(unsigned int));
-    const unsigned long long bins = platform_cell_bytes(FLOOR_LEVELS * sizeof(unsigned long long));
-    const unsigned long long transfer = (FLOOR_ROUTES * 2ULL * bins) + platform_cell_bytes(sizeof(FloorCoherence));
+    const unsigned long long scene_held = platform_cell_bytes(lanes_count * EMBED_SIZEOF(unsigned short)) +
+                                          platform_cell_bytes(lanes_count * EMBED_SIZEOF(unsigned int));
+    const unsigned long long bins = platform_cell_bytes(FLOOR_LEVELS * EMBED_SIZEOF(unsigned long long));
+    const unsigned long long transfer =
+        (FLOOR_ROUTES * 2ULL * bins) + platform_cell_bytes(EMBED_SIZEOF(FloorCoherence));
     const unsigned long long planes = floor_massey_bytes(floor_plane_streams(lanes_count));
     unsigned long long most = sim_render_bytes(&scene, 0);
     most = (planes > most) ? planes : most;
     most = (transfer > most) ? transfer : most;
     const unsigned long long streams_bytes = floor_massey_bytes(FLOOR_STREAMS);
     const unsigned long long declared = ((scene_held + most) > streams_bytes) ? (scene_held + most) : streams_bytes;
-    ok = ok && sim_job_submit(&results, "noise_floor", 0, NULL, declared);
+    ok = ok && sim_job_submit(&results, "noise_floor", 0, EMBED_NULL, declared);
     if (ok)
     {
         floor_mock(&results, streams, lengths, regenerated);
@@ -417,25 +420,26 @@ int program_main(int argc, char **argv)
     }
     sim_flush(&results);
 
-    unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *device_lanes = NULL;
-    unsigned int *device_signal = NULL;
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        (unsigned long long)((embed_word)lanes_count * EMBED_SIZEOF(unsigned short)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *device_lanes = EMBED_NULL;
+    unsigned int *device_signal = EMBED_NULL;
     unsigned long long clipped = 0ULL;
-    ok = ok && (lanes != NULL);
+    ok = ok && (lanes != EMBED_NULL);
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken(lanes_count * sizeof(unsigned short),
+                                !platform_device_room_taken(lanes_count * EMBED_SIZEOF(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),
                                 "lanes");
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken(lanes_count * sizeof(unsigned int),
+                                !platform_device_room_taken(lanes_count * EMBED_SIZEOF(unsigned int),
                                                             platform_place_g_program_owner, 1, (void **)&device_signal),
                                 "signal");
-    ok = ok && sim_render(&results, &scene, &camera, device_lanes, device_signal, NULL, &clipped);
-    ok = ok && sim_status_check(&results,
-                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
-                                "lanes read");
+    ok = ok && sim_render(&results, &scene, &camera, device_lanes, device_signal, EMBED_NULL, &clipped);
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_crossed_out(lanes, device_lanes, lanes_count * EMBED_SIZEOF(unsigned short)),
+                          "lanes read");
     sim_check(&results, ok && (clipped == 0ULL), "the lattice rendered with no lane clipped");
     if (ok)
     {

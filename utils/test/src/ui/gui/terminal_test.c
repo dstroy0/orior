@@ -37,7 +37,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -53,13 +53,13 @@ int program_main(int word_count, char **words)
     // R after red, P after a reset, I after inverse
     static const char s_line[] = "\x1b[31mR\x1b[0mP\x1b[7mI";
     char grammar[NAME_MAX_LEN];
-    VerbaLinea refused = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea refused = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     cli_check(
         EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar, .err_msg = &refused),
         "the xterm grammar is read");
     EditorShape shape;
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_line,
-                         .size = sizeof(s_line) - 1u, .shape = &shape),
+                         .size = EMBED_SIZEOF(s_line) - 1u, .shape = &shape),
               "the line is stored");
     cli_check(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key, .grammar = grammar),
               "and colored by the xterm grammar");
@@ -69,12 +69,13 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &why);
 
     GuiTerminal terminal;
-    memor.set(&(MemoriaCfg){.dst = &terminal, .val = 0, .bytes = sizeof(terminal)});
+    memor.set(&(MemoriaCfg){.dst = &terminal, .val = 0, .bytes = EMBED_SIZEOF(terminal)});
     terminal.panel = (TerminalPanel){1, 0, 240u, 1u, 0, -1, 1u};
     terminal.view[0] = (TerminalView){s_key, 0ULL, 40u, 3u, 0u, 0u, 0, 0};
     terminal.frame[0] = cli_check_frame(s_key);
     EMBED_CALL(gui_terminal.set, GuiTerminalCfg, .terminal_read = &terminal);
-    cli_check((terminal.frame[0] != NULL) && (EMBED_CALL(document_names.count, DocumentNamesCfg, .key = s_key) != 0u),
+    cli_check((terminal.frame[0] != EMBED_NULL) &&
+                  (EMBED_CALL(document_names.count, DocumentNamesCfg, .key = s_key) != 0u),
               "the pane's frame is taken and its names are read");
 
     Raster raster;
@@ -112,7 +113,7 @@ int program_main(int word_count, char **words)
                          .y = top - 40, .row = &row, .column = &column) &&
                   (row == 0ULL) && (column == 0ULL),
               "a pixel outside the pane takes its nearest cell");
-    raster.pixels = NULL;
+    raster.pixels = EMBED_NULL;
     raster.width = 0u;
     raster.height = 0u;
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

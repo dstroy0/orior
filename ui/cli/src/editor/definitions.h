@@ -60,7 +60,7 @@ typedef struct
 
 // The rows of the view under `key`, the file at `path` in the tree at `root`, for the key on the cursor's line. The
 // call keeps the rows where the path, the key and the search are the rows' own, unless `again` is 1. 1 where the rows
-// changed. A NULL key or path gives no rows
+// changed. An EMBED_NULL key or path gives no rows
 int cli_definitions_read(const CliDefinitionsCfg *args);
 // how many rows there are; and the row `at` into `row`: 1, or 0 past the last
 unsigned int cli_definitions_rows(const CliDefinitionsCfg *args);

@@ -121,7 +121,7 @@ unsigned int skeletonview_split_press(const SkeletonviewCtx *args)
     case R2D_SKELETONVIEW_SPLIT_OK:
         return split_taken(args->shown->key);
     case R2D_SKELETONVIEW_SPLIT_OK + 1u:
-        EMBED_CALL(r2d_skeleton_split.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_split.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         break;
     default:
         // the ground takes the press and does nothing
@@ -132,7 +132,7 @@ unsigned int skeletonview_split_press(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_split_moved(const SkeletonviewCtx *args)
 {
-    if (!EMBED_CALL(r2d_skeleton_split.held, R2dSkeletonEditorCfg, .key = NULL))
+    if (!EMBED_CALL(r2d_skeleton_split.held, R2dSkeletonEditorCfg, .key = EMBED_NULL))
     {
         return WORK_PASSED;
     }
@@ -156,8 +156,8 @@ unsigned int skeletonview_split_key(const SkeletonviewCtx *args)
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->work->name, .other = "Escape", .cap = 16ULL))
     {
-        EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = NULL);
-        EMBED_CALL(r2d_skeleton_split.closed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
+        EMBED_CALL(r2d_skeleton_split.closed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     return WORK_PASSED;
@@ -178,7 +178,7 @@ void skeletonview_split_draw(const SkeletonviewCtx *args)
     const int pad = slider.x - pane.x;
     const Rect title = {slider.x, pane.y + pad, slider.width, slider.height};
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x, .text = s_split_title,
-               .length = sizeof(s_split_title) - 1u, .color = work->palette->text);
+               .length = EMBED_SIZEOF(s_split_title) - 1u, .color = work->palette->text);
     skeletonview_slider_draw(
         work, &(SkeletonviewSlider){
                   .rect = slider, .text = "", .length = 0u, .share = shown->split.share, .held = shown->split.held});

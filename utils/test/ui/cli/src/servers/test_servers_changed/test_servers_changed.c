@@ -21,7 +21,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -50,11 +50,12 @@ static int language_for_given(const PluginsLanguagesPathCfg *args)
 // the spec of a language's server: clangd for C and gopls for Go. Python's spec names no toolchain, and Rust has none
 static int spec_given(const ServersLanguageCtx *args)
 {
-    const char *tool = cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "c", .cap = 8u})        ? "clangd"
-                       : cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "go", .cap = 8u})     ? "gopls"
-                       : cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "python", .cap = 8u}) ? ""
-                                                                                                            : NULL;
-    if (tool == NULL)
+    const char *tool = cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "c", .cap = 8u})    ? "clangd"
+                       : cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "go", .cap = 8u}) ? "gopls"
+                       : cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "python", .cap = 8u})
+                           ? ""
+                           : EMBED_NULL;
+    if (tool == EMBED_NULL)
     {
         return 0;
     }
@@ -98,7 +99,7 @@ static void unref_given(const LspContextCfg *args)
 
 static int notify_given(const LspErrMsgLengthCfg *args)
 {
-    VerbaLinea line = {s_notified, sizeof(s_notified), CLI_UNITY_LENGTH(s_notified)};
+    VerbaLinea line = {s_notified, EMBED_SIZEOF(s_notified), CLI_UNITY_LENGTH(s_notified)};
     mmgr_line_put(&line, args->method);
     mmgr_line_ch(&line, ' ');
     mmgr_line_put_n(&line, args->params, args->length);
@@ -142,7 +143,7 @@ static void each_given(const KeyedEachCfg *args)
 
 static void remove_given(const KeyedKeyAdjacentCfg *args)
 {
-    VerbaLinea line = {s_taken_out, sizeof(s_taken_out), CLI_UNITY_LENGTH(s_taken_out)};
+    VerbaLinea line = {s_taken_out, EMBED_SIZEOF(s_taken_out), CLI_UNITY_LENGTH(s_taken_out)};
     mmgr_line_put(&line, args->key);
     mmgr_line_ch(&line, '|');
     (void)mmgr_line_finish(&line);
@@ -166,16 +167,16 @@ static void checkers_given(const ServersPathSizeRootSinkCtx *args)
     called(args->path + CLI_UNITY_LENGTH(s_sink.tree) + 1u);
 }
 
-// The tree's files, each followed by a 0, and their bytes; NULL for no list. The stand-in gives them in a cell of the
-// temporary tier, as the check does
+// The tree's files, each followed by a 0, and their bytes; EMBED_NULL for no list. The stand-in gives them in a cell of
+// the temporary tier, as the check does
 static const char *s_tree;
 static unsigned long long s_tree_size;
 
 static char *tree_files_given(const ServersRootSizeCtx *args)
 {
-    if (s_tree == NULL)
+    if (s_tree == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char *const cell = g_platform_guard->temporary_buf_alloc(s_tree_size, g_servers_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_tree, .bytes = s_tree_size});
@@ -188,7 +189,7 @@ static char s_checked[2048];
 
 static unsigned int check_files_given(const ServersServersFilesCtx *args)
 {
-    VerbaLinea line = {s_checked, sizeof(s_checked), 0ULL};
+    VerbaLinea line = {s_checked, EMBED_SIZEOF(s_checked), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(&line, args->files[at]);
@@ -203,7 +204,7 @@ static char s_cleared[1024];
 
 static void diagnostics_given(const ServerDiagnosticsCfg *args)
 {
-    VerbaLinea line = {s_cleared, sizeof(s_cleared), CLI_UNITY_LENGTH(s_cleared)};
+    VerbaLinea line = {s_cleared, EMBED_SIZEOF(s_cleared), CLI_UNITY_LENGTH(s_cleared)};
     mmgr_line_put(&line, args->path);
     mmgr_line_ch(&line, '|');
     (void)mmgr_line_finish(&line);
@@ -225,7 +226,7 @@ static unsigned int s_taken;
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused_at) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused_at) ? EMBED_NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the servers of the case, apart from the tree's own
@@ -377,8 +378,8 @@ void setUp(void)
     s_entries = 0u;
     s_tree_path_empty = 0;
     s_change_taken = 1;
-    memor.set(&(MemoriaCfg){.dst = &s_test_servers, .val = 0, .bytes = sizeof(s_test_servers)});
-    memor.set(&(MemoriaCfg){.dst = &s_test_published, .val = 0, .bytes = sizeof(s_test_published)});
+    memor.set(&(MemoriaCfg){.dst = &s_test_servers, .val = 0, .bytes = EMBED_SIZEOF(s_test_servers)});
+    memor.set(&(MemoriaCfg){.dst = &s_test_published, .val = 0, .bytes = EMBED_SIZEOF(s_test_published)});
     cli_unity_folder("servers_changed", s_root);
     file_written("a/shape.h", "int area(void);\n", 16u);
     file_written("a/shape.c", "#include \"shape.h\"\r\nint area(void) { return 1; }\n", 47u);
@@ -389,7 +390,7 @@ void setUp(void)
     s_sink = (ServersSink){.diagnostics = diagnostics_given};
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sink.tree, .src = s_root, .cap = PATH_MAX_LEN});
     s_tree = s_tree_files;
-    s_tree_size = sizeof(s_tree_files) - 1u;
+    s_tree_size = EMBED_SIZEOF(s_tree_files) - 1u;
 }
 
 void tearDown(void)
@@ -407,7 +408,7 @@ static int holds(const char *text, const char *part)
 {
     // find takes the needle's length from other_cap. With no other_cap, the needle is empty and matches at once
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = POOL_BYTES}) != NULL;
+               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = POOL_BYTES}) != EMBED_NULL;
 }
 
 // ---- a round ----
@@ -457,7 +458,7 @@ void test_two_changed_files_part_their_events_and_a_file_gone_is_no_file_to_chec
 void test_a_round_of_no_file_and_no_entry_writes_no_event(void)
 {
     server_running(0u, &s_server_one, "");
-    round_run(NULL, 0u);
+    round_run(EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_STRING("", s_notified);
     TEST_ASSERT_EQUAL_STRING("", s_checked);
 }
@@ -477,7 +478,7 @@ void test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared(void)
     entry_put("kept", 4u, kept, (unsigned int)CLI_UNITY_LENGTH(kept));
     entry_put("folder", 6u, folder, (unsigned int)CLI_UNITY_LENGTH(folder));
     entry_put("odd", 3u, "nope", 4u);
-    round_run(NULL, 0u);
+    round_run(EMBED_NULL, 0u);
     TEST_ASSERT_TRUE(holds(s_notified, "{\"changes\":[{\"uri\":\""));
     TEST_ASSERT_TRUE(holds(s_notified, "c/gone.c\",\"type\":3}]}"));
     TEST_ASSERT_EQUAL_STRING("gone|", s_taken_out);
@@ -496,7 +497,7 @@ void test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path
     TEST_ASSERT_TRUE(holds(s_notified, "\",\"type\":2},{\"uri\":\""));
     TEST_ASSERT_EQUAL_STRING("", s_cleared);
     // with no sink of diagnostics, the gone file goes unreported
-    s_sink.diagnostics = NULL;
+    s_sink.diagnostics = EMBED_NULL;
     s_notified[0] = '\0';
     round_run(files, 1u);
     TEST_ASSERT_EQUAL_STRING("", s_cleared);
@@ -505,9 +506,9 @@ void test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path
 void test_a_key_and_a_uri_past_a_paths_room_are_read_cut_at_it(void)
 {
     static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = sizeof(s_long)});
-    entry_put(s_long, (unsigned int)sizeof(s_long), s_long, (unsigned int)sizeof(s_long));
-    round_run(NULL, 0u);
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = EMBED_SIZEOF(s_long)});
+    entry_put(s_long, (unsigned int)EMBED_SIZEOF(s_long), s_long, (unsigned int)EMBED_SIZEOF(s_long));
+    round_run(EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_STRING("", s_taken_out);
 }
 
@@ -561,7 +562,7 @@ void test_two_changed_files_of_two_toolchains_each_find_their_own_includers(void
 
 void test_a_tree_with_no_list_ends_the_round_before_the_check(void)
 {
-    s_tree = NULL;
+    s_tree = EMBED_NULL;
     const char *const files[1] = {"a/shape.h"};
     round_run(files, 1u);
     TEST_ASSERT_EQUAL_STRING("", s_checked);
@@ -611,7 +612,7 @@ static int text_names(const char *text, const char *stem)
     while (line[0] != '\0')
     {
         const char *const newline = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .byte = '\n'});
-        const char *const end = (newline != NULL) ? newline : (line + CLI_UNITY_LENGTH(line));
+        const char *const end = (newline != EMBED_NULL) ? newline : (line + CLI_UNITY_LENGTH(line));
         // a line's end is at or past its start
         if (EMBED_CALL(servers_size_length_internal.line_names, ServersSizeLengthCtx, .line_text = line,
                        .length = (unsigned long long)(end - line), .stem = stem, .size = CLI_UNITY_LENGTH(stem)))

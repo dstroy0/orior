@@ -95,8 +95,8 @@ static void r2d_chrome_ended(const R2dCfg *args);
 static int r2d_chrome_pressed(const R2dCfg *args);
 // The release `input`: the beads spring back, and a control pressed and let go over itself acts
 static void r2d_chrome_released(const R2dCfg *args);
-// A move of the pointer to the place of `input`, or the pointer gone from the window where `input` is NULL. The tip
-// follows the tool, the control or the eye that the pointer is on, as the tip of tab does (ui/gui/src/window.c).
+// A move of the pointer to the place of `input`, or the pointer gone from the window where `input` is EMBED_NULL. The
+// tip follows the tool, the control or the eye that the pointer is on, as the tip of tab does (ui/gui/src/window.c).
 // The window then owes a frame where the chrome moved or a tip went
 static void r2d_chrome_moved(const R2dCfg *args);
 // the tip gone, as a press or a key takes it. The window owes a frame where a tip showed
@@ -110,8 +110,8 @@ static void r2d_chrome_ground(const R2dCfg *args);
 static void r2d_chrome_parts(const R2dCfg *args);
 // where the place of `input` is on the window, one of HIT_*
 static unsigned int r2d_chrome_hit(const R2dCfg *args);
-// The pointer of r2d put at the place of `input`, or off the window where `input` is NULL. Its shape is that of the
-// chrome on a side or a control, the hand on a tool of the strip, and else the arrow. 1 where the pointer changed
+// The pointer of r2d put at the place of `input`, or off the window where `input` is EMBED_NULL. Its shape is that of
+// the chrome on a side or a control, the hand on a tool of the strip, and else the arrow. 1 where the pointer changed
 static int r2d_chrome_pointed(const R2dCfg *args);
 // A press of the right button at the place of `input`: to the view, which can take it and hold it. Where the view
 // passes it, the menu of the view opens there
@@ -143,20 +143,20 @@ static const SystemEvents s_r2d_events;
 // read
 static int r2d_words_read(R2d *r2d, int word_count, char **words)
 {
-    r2d->relative = (word_count == 2) ? words[1] : NULL;
+    r2d->relative = (word_count == 2) ? words[1] : EMBED_NULL;
     // the whole path of the top, as each program writes it. The door finds a window by that path
     char named[PATH_MAX_LEN];
-    if ((r2d->relative == NULL) || !r2d_setting_read(R2D_SETTING_ROOT, named, sizeof(named)) ||
+    if ((r2d->relative == EMBED_NULL) || !r2d_setting_read(R2D_SETTING_ROOT, named, EMBED_SIZEOF(named)) ||
         !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = named, .full = r2d->root,
-                    .capacity = sizeof(r2d->root)))
+                    .capacity = EMBED_SIZEOF(r2d->root)))
     {
         return 0;
     }
     // the width of tab is a number of pixels below the largest monitor, and a width that does not read gives none
     char width[32];
     const unsigned long long width_size =
-        r2d_setting_read(R2D_SETTING_WIDTH, width, sizeof(width))
-            ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = width, .cap = sizeof(width))
+        r2d_setting_read(R2D_SETTING_WIDTH, width, EMBED_SIZEOF(width))
+            ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = width, .cap = EMBED_SIZEOF(width))
             : 0ULL;
     unsigned long long width_end = 0ULL;
     const unsigned long long pixels = (width_size != 0ULL)
@@ -184,7 +184,7 @@ static void r2d_door_woken(void)
 static int r2d_door_opened(R2d *r2d)
 {
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     r2d->door = reach_open(&(ReachCfg){.root = r2d->root, .woken = r2d_door_woken, .err_msg = &why});
     if (!r2d->door)
     {
@@ -210,7 +210,7 @@ static void r2d_door_closed(R2d *r2d)
 static int r2d_commands_read(R2d *r2d)
 {
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -223,7 +223,7 @@ static int r2d_commands_read(R2d *r2d)
 static int r2d_view_opened(R2d *r2d)
 {
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     r2d->viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = r2d->root, .path = r2d->relative,
                              .key_out = r2d->view_key, .err_msg = &why);
     if (!r2d->viewed)
@@ -255,7 +255,7 @@ static int r2d_parts_taken(R2d *r2d)
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.block-not-there")) == 0;
     }
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -289,11 +289,11 @@ static int r2d_window_opened(R2d *r2d)
     const unsigned long long name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = r2d->path,
                                                .at = size, .size = size, .set = "/\\");
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     r2d->title = r2d->path + name;
     r2d->system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = r2d->title,
                              .events = &s_r2d_events, .context = r2d, .err_msg = &why);
-    if (r2d->system == NULL)
+    if (r2d->system == EMBED_NULL)
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
@@ -327,7 +327,7 @@ static int r2d_run(R2d *r2d)
     if (!r2d->game && !r2d_baker_begun())
     {
         char reason[ERR_MSG_MAX_LEN];
-        VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+        VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
         command_line_message_put(&(MessageCfg){.id = "r2d.no-baker", .out = &why});
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
@@ -368,9 +368,9 @@ static void r2d_given(R2d *r2d)
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->ended, .value = 1u);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_unsaved_ended, R2dCfg, .r2d = r2d);
-    if (r2d->system != NULL)
+    if (r2d->system != EMBED_NULL)
     {
-        if (r2d->work.open != NULL)
+        if (r2d->work.open != EMBED_NULL)
         {
             EMBED_CALL(window_work.close, WorkCfg, .work = &r2d->work, .frame = &r2d->frame);
         }
@@ -443,7 +443,8 @@ static int r2d_export_opened(const char *path, VerbaLinea *said)
     // the file manager reads the separator of the system alone
     char own[PATH_MAX_LEN];
     const char separator = system_facts()->path_separator;
-    const embed_word length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = own, .src = path, .cap = sizeof(own));
+    const embed_word length =
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = own, .src = path, .cap = EMBED_SIZEOF(own));
     for (embed_word at = 0u; at < length; at += 1u)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = own + at, .cap = length - at, .other = "/");
@@ -480,10 +481,11 @@ static void r2d_drawn(R2d *r2d)
     r2d->owed = 0;
     if (!r2d->game)
     {
-        EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+        EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = EMBED_NULL, .shown_out = &r2d->shown);
     }
     r2d_rate_drawn(&r2d->rate,
-                   r2d->game ? EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL) : r2d->shown.playing,
+                   r2d->game ? EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = EMBED_NULL)
+                             : r2d->shown.playing,
                    platform_clock_ns());
     EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
@@ -504,7 +506,7 @@ static int r2d_door_run(const char *command, const char *const *words, unsigned 
 static void r2d_framed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    if (r2d->work.open == NULL)
+    if (r2d->work.open == EMBED_NULL)
     {
         return;
     }
@@ -523,7 +525,7 @@ static void r2d_framed(const R2dCfg *args)
     {
         r2d_sheet_baked(r2d);
         r2d_export_ticked(r2d);
-        EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL,
+        EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = EMBED_NULL,
                    .path = r2d->path);
         r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
                                .now_ms = clock_milliseconds()) ||
@@ -540,7 +542,7 @@ static void r2d_framed(const R2dCfg *args)
     }
     EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
     const int drawable =
-        r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != NULL) && (r2d->raster->pixels != NULL);
+        r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != EMBED_NULL) && (r2d->raster->pixels != EMBED_NULL);
     const int due =
         r2d_rate_due(&r2d->rate, EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_RATE),
                      platform_clock_ns());
@@ -679,15 +681,15 @@ void r2d_pointer_sent(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     // the pointer is over one window at a time: that of the unsaved changes or Preferences while its own shows, and
     // else the main window
-    System *asking = NULL;
+    System *asking = EMBED_NULL;
     Pointer *const asked = r2d_unsaved_pointed(&asking);
-    const int preferring = (r2d->preferences_system != NULL) && r2d->preferences_view.pointer.shown;
+    const int preferring = (r2d->preferences_system != EMBED_NULL) && r2d->preferences_view.pointer.shown;
     Pointer *const under = preferring ? &r2d->preferences_view.pointer : &r2d->pointer;
-    Pointer *const pointer = (asked != NULL) ? asked : under;
+    Pointer *const pointer = (asked != EMBED_NULL) ? asked : under;
     System *const below = preferring ? r2d->preferences_system : r2d->system;
-    System *const system = (asked != NULL) ? asking : below;
+    System *const system = (asked != EMBED_NULL) ? asking : below;
     const int behind = preferring ? r2d->preferences_view.preferences.scale : r2d->frame.scale;
-    const int scale = (asked != NULL) ? r2d->system_scale : behind;
+    const int scale = (asked != EMBED_NULL) ? r2d->system_scale : behind;
     const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = pointer, .scale = scale);
     const int shown = pointer->shown && (part.width > 0) && (part.height > 0);
     if (!shown)
@@ -707,7 +709,7 @@ void r2d_pointer_sent(const R2dCfg *args)
                          (r2d->pointer_bakes_sent == pointer->sheet.bakes) && (r2d->pointer_scale_sent == scale);
     // a picture's sides are a few dozen pixels, not negative
     EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = system,
-               .picture = pictured ? NULL : picture, .width = (unsigned int)part.width,
+               .picture = pictured ? EMBED_NULL : picture, .width = (unsigned int)part.width,
                .height = (unsigned int)part.height, .x = part.x, .y = part.y, .shown = 1);
     r2d->pointer_sent = pointer;
     r2d->pointer_shape_sent = pointer->shape;
@@ -725,7 +727,7 @@ static void r2d_input(const EachInputCfg *args)
     const Input *const input = args->input;
     // The system can give the focus while it makes the window, before r2d has the window and its view. A leave of the
     // system does not take away a pointer that the door drives
-    if ((r2d->system == NULL) || ((input->type == INPUT_LEFT) && window_hands.state()->own))
+    if ((r2d->system == EMBED_NULL) || ((input->type == INPUT_LEFT) && window_hands.state()->own))
     {
         return;
     }
@@ -744,12 +746,13 @@ static void r2d_input(const EachInputCfg *args)
     if ((input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
         (input->type == INPUT_WHEEL) || (input->type == INPUT_LEFT))
     {
-        (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = (input->type == INPUT_LEFT) ? NULL : input);
+        (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d,
+                         .input = (input->type == INPUT_LEFT) ? EMBED_NULL : input);
         EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
     }
     // F1 shows the tip with no rest, as in Spine. A press or another key takes the tip away, as in tab
     // (ui/gui/src/window.c)
-    const int asks = (input->type == INPUT_KEY) && (EMBED_CALL(window_tip_read.state, TipCfg)->label != NULL) &&
+    const int asks = (input->type == INPUT_KEY) && (EMBED_CALL(window_tip_read.state, TipCfg)->label != EMBED_NULL) &&
                      EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "F1", .cap = 8ULL);
     if (asks)
     {
@@ -791,7 +794,7 @@ static void r2d_input(const EachInputCfg *args)
     }
     else if (input->type == INPUT_LEFT)
     {
-        EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = NULL);
+        EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = EMBED_NULL);
         // a place off the window is on no part of the view
         EMBED_CALL(window_work.pointed, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = -1, .y = -1);
     }
@@ -982,7 +985,7 @@ static void r2d_item_text(const WindowStatusbarCfg *args)
 {
     const R2dSkeletonEditorShown *const shown = &s_r2d.shown;
     VerbaLinea line = mmgr_line_over(args->text, args->size);
-    if ((shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL))
+    if ((shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != EMBED_NULL))
     {
         if (args->item == R2D_ITEM_ANIMATION)
         {
@@ -1034,7 +1037,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
     // no shape is POINTER_SHAPES. Thus the first send carries the picture
     r2d->pointer_shape_sent = POINTER_SHAPES;
     r2d->pointer_shown_sent = 0;
-    r2d->pointer_sent = NULL;
+    r2d->pointer_sent = EMBED_NULL;
     window_ground_waking(r2d_ground_painted);
     menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled, .fill = r2d_recent_filled});
     return r2d_preferences_begun(args);
@@ -1044,11 +1047,11 @@ static void r2d_chrome_ended(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     // no paint wakes the window as the chrome lets its rasters go
-    window_ground_waking(NULL);
+    window_ground_waking(EMBED_NULL);
     r2d_preferences_ended(args);
     EMBED_CALL(window_chrome.end, WindowChromeCfg, .chrome = &r2d->chrome, .time_ms = clock_milliseconds());
     EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg);
-    r2d->raster = NULL;
+    r2d->raster = EMBED_NULL;
 }
 
 int r2d_chrome_sized(const R2dCfg *args)
@@ -1111,12 +1114,12 @@ static unsigned int r2d_chrome_hit(const R2dCfg *args)
 // What the status bar shows: the name of the file, the last row of the Console and the items of r2d
 static WindowStatus r2d_status(const R2d *r2d)
 {
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     const unsigned int last = EMBED_CALL(r2d_console.last, R2dConsoleCfg, .at = 0u);
     const int filled = EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = last, .row_out = &row);
     return (WindowStatus){.path = r2d->relative,
                           .indent_tabs = -1,
-                          .notice = filled ? row->text : NULL,
+                          .notice = filled ? row->text : EMBED_NULL,
                           .notice_failed = filled && (row->type == R2D_CONSOLE_ERROR),
                           .notice_alone = 1,
                           .items = s_r2d_items,
@@ -1150,7 +1153,7 @@ static int r2d_chrome_pointed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     const Input *const input = args->input;
-    if (input == NULL)
+    if (input == EMBED_NULL)
     {
         return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = r2d->pointer.x,
                           .y = r2d->pointer.y, .shape = r2d->pointer.shape, .shown = 0);
@@ -1235,7 +1238,7 @@ static int r2d_chrome_pressed(const R2dCfg *args)
 static int r2d_view_stepped(R2d *r2d, const char *name)
 {
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     if (!EMBED_CALL(skeleton_text_stepped, R2dTextCfg, .key = r2d->view_key, .name = name, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -1267,7 +1270,7 @@ static int r2d_backups_opened(R2d *r2d)
 {
     char folder[PATH_MAX_LEN];
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     if (!EMBED_CALL(r2d_backup.folder, R2dBackupCfg, .folder_out = folder) || !platform_folders_made(folder, 0755u))
     {
         r2d_backup_told(r2d, 0);
@@ -1287,7 +1290,7 @@ static int r2d_view_saved(R2d *r2d)
 {
     r2d_backup_told(r2d, EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path));
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     if (!EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = r2d->view_key, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -1381,7 +1384,7 @@ static void r2d_chrome_released(const R2dCfg *args)
     }
     // a bead that a press flattened springs back
     EMBED_CALL(window_chrome.release, WindowChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .buttons_more = NULL, .time_ms = clock_milliseconds());
+               .buttons_more = EMBED_NULL, .time_ms = clock_milliseconds());
     r2d->owed = 1;
     // a control pressed and let go over itself acts, as the view of tab acts (ui/gui/src/thread.c)
     if ((input->button == BUTTON_RIGHT) || (pressed == HIT_CLIENT) || (r2d_chrome_hit(args) != pressed))
@@ -1396,7 +1399,8 @@ static void r2d_chrome_released(const R2dCfg *args)
 static void r2d_chrome_tip_cleared(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = NULL, .time_ms = clock_milliseconds()) || r2d->owed;
+    r2d->owed =
+        EMBED_CALL(tip_pointer.point, TipPointCfg, .label = EMBED_NULL, .time_ms = clock_milliseconds()) || r2d->owed;
 }
 
 // The tip for the pointer at x, y, as the tips of tab are (ui/gui/src/window.c). A tool of the strip shows the
@@ -1415,7 +1419,7 @@ static void r2d_chrome_moved(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     r2d_toolbar_moved(args);
-    if (args->input == NULL)
+    if (args->input == EMBED_NULL)
     {
         EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
         EMBED_CALL(window_chrome.leave, WindowChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
@@ -1451,7 +1455,7 @@ static void r2d_chrome_ticked(const R2dCfg *args)
     r2d->owed = EMBED_CALL(window_chrome_ground_table.shown, WindowChromeCfg, .chrome = &r2d->chrome) || r2d->owed;
     const unsigned int bits =
         EMBED_CALL(window_chrome.tick, WindowChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
-                   .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,
+                   .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = EMBED_NULL,
                    .menu_open = menus_levels() > 0u, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & WINDOW_CHROME_OWED) != 0u) || r2d->owed;
     // with Tooltips off, F1 alone shows the tip
@@ -1497,8 +1501,8 @@ static void r2d_chrome_parts(const R2dCfg *args)
     const WindowStatus status = r2d_status(r2d);
     const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(window_chrome.parts, WindowChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .title = r2d_titled(r2d, titled, sizeof(titled)),
-               .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE,
+               .palette = r2d->palette, .raster = r2d->raster, .title = r2d_titled(r2d, titled, EMBED_SIZEOF(titled)),
+               .top_tools = EMBED_NULL, .marked = TOP_MENU_TOOL_NONE,
                .focused = !(r2d->preferences_view.preferences.displayed && r2d->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
     EMBED_CALL(window_menubar_glyphs_frame.titles_draw, WindowMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
@@ -1530,8 +1534,8 @@ static void r2d_scene_begun(const R2dCfg *args)
     }
     r2d->scene_begun = 1;
     char folder[PATH_MAX_LEN];
-    char key[PATH_MAX_LEN + sizeof(SCENE_KEY)];
-    if (r2d_scene_keyed(r2d, key, sizeof(key), folder))
+    char key[PATH_MAX_LEN + EMBED_SIZEOF(SCENE_KEY)];
+    if (r2d_scene_keyed(r2d, key, EMBED_SIZEOF(key), folder))
     {
         r2d_scene_put(folder, key);
         r2d->owed = 1;
@@ -1541,7 +1545,7 @@ static void r2d_scene_begun(const R2dCfg *args)
 static void r2d_scene_ended(const R2dCfg *args)
 {
     char reason[ERR_MSG_MAX_LEN];
-    if (!r2d_scene_saved(args->r2d, reason, sizeof(reason)))
+    if (!r2d_scene_saved(args->r2d, reason, EMBED_SIZEOF(reason)))
     {
         (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = args->r2d, .text = reason);
     }

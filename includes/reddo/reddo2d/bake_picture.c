@@ -40,7 +40,7 @@ static unsigned int picture_region_painted(const Bake *bake, const BakeRegion *r
     unsigned int shape = 0u;
     return EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = raster,
                       .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
-                      .images = (region->document == &bake->shapes.document) ? bake->images : NULL,
+                      .images = (region->document == &bake->shapes.document) ? bake->images : EMBED_NULL,
                       .owner = bake->args->owner, .shape_out = &shape, .premultiplied = 1u);
 }
 
@@ -88,7 +88,7 @@ static unsigned int picture_shapes_fitted(const Bake *bake, const BakeRegion *re
     {
         unsigned int box[4] = {0u, 0u, 0u, 0u};
         const unsigned int answer = picture_region_painted(bake, region, raster, own, at);
-        const int covered = (answer == REDDO2D_READ) && (bake_covered(raster, NULL, box) != 0u);
+        const int covered = (answer == REDDO2D_READ) && (bake_covered(raster, EMBED_NULL, box) != 0u);
         bake_cleared(raster, (const unsigned int[4]){0u, 0u, raster->width, raster->height});
         if (answer != REDDO2D_READ)
         {
@@ -118,9 +118,9 @@ unsigned int reddo2d_bake_pictured(const Reddo2dBakeCfg *args)
     Raster *const raster = args->image_out;
     unsigned int *const box = args->box_out;
     const unsigned int whole[4] = {0u, 0u, raster->width, raster->height};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .val = 0u, .bytes = 4u * sizeof(unsigned int));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .val = 0u, .bytes = 4u * EMBED_SIZEOF(unsigned int));
     bake_cleared(raster, whole);
-    if ((bake == NULL) || (args->attachment >= bake->skeleton->count.attachments))
+    if ((bake == EMBED_NULL) || (args->attachment >= bake->skeleton->count.attachments))
     {
         return REDDO2D_RANGE;
     }
@@ -132,7 +132,7 @@ unsigned int reddo2d_bake_pictured(const Reddo2dBakeCfg *args)
     {
         answer = picture_mesh_drawn(region, raster, most);
     }
-    else if (region->document != NULL)
+    else if (region->document != EMBED_NULL)
     {
         const int sized = region->kind != BAKE_SHAPES;
         float at[2] = {0.0f, 0.0f};
@@ -140,9 +140,9 @@ unsigned int reddo2d_bake_pictured(const Reddo2dBakeCfg *args)
         answer = sized ? REDDO2D_READ : picture_shapes_fitted(bake, region, raster, at, &scale);
         answer = (answer == REDDO2D_READ) ? picture_region_painted(bake, region, raster, scale, at) : answer;
     }
-    if ((answer != REDDO2D_READ) || (bake_covered(raster, NULL, box) == 0u))
+    if ((answer != REDDO2D_READ) || (bake_covered(raster, EMBED_NULL, box) == 0u))
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .val = 0u, .bytes = 4u * sizeof(unsigned int));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = box, .val = 0u, .bytes = 4u * EMBED_SIZEOF(unsigned int));
     }
     return answer;
 }

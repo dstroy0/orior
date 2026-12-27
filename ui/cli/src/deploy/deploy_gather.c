@@ -85,7 +85,7 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
 EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
 {
     char named[PATH_MAX_LEN];
-    if (args->folder_size >= sizeof(named))
+    if (args->folder_size >= EMBED_SIZEOF(named))
     {
         return 0;
     }
@@ -106,7 +106,8 @@ EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
             at += 1u;
         }
     }
-    if (memor.chr(&(MemoriaCfg){.src = named, .bytes = (embed_word)args->folder_size, .val = (embed_u8)'/'}) == NULL)
+    if (memor.chr(&(MemoriaCfg){.src = named, .bytes = (embed_word)args->folder_size, .val = (embed_u8)'/'}) ==
+        EMBED_NULL)
     {
         for (unsigned int part = 0u; part + 1u < parts; part += 1u)
         {
@@ -159,7 +160,7 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
             }
             continue;
         }
-        if (memor.chr(&(MemoriaCfg){.src = pattern, .bytes = (embed_word)size, .val = (embed_u8)'/'}) != NULL)
+        if (memor.chr(&(MemoriaCfg){.src = pattern, .bytes = (embed_word)size, .val = (embed_u8)'/'}) != EMBED_NULL)
         {
             const char *trimmed = pattern;
             trimmed +=
@@ -176,7 +177,7 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
         {
             const char *const slash = memor.chr(
                 &(MemoriaCfg){.src = args->path + start, .bytes = (embed_word)(length - start), .val = (embed_u8)'/'});
-            const unsigned long long end = (slash != NULL) ? (unsigned long long)(slash - args->path) : length;
+            const unsigned long long end = (slash != EMBED_NULL) ? (unsigned long long)(slash - args->path) : length;
             if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .work = args->work,
                            .run = args->run, .pattern = pattern, .name = args->path + start, .size = end - start))
             {
@@ -185,7 +186,7 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
             start = end + 1u;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void cli_deploy_release_name(const CliDeployOutSecondsCtx *args)
@@ -225,14 +226,14 @@ static int gather_order(const void *one, const void *other)
 // Each is `0755` where the file runs and `0644` where not
 void cli_deploy_modes_read(const CliDeployPoolCtx *args)
 {
-    args->run->gather_modes = NULL;
+    args->run->gather_modes = EMBED_NULL;
     args->run->gather_mode_count = 0u;
-    const char *const words[4] = {"git", "ls-files", "-s", NULL};
+    const char *const words[4] = {"git", "ls-files", "-s", EMBED_NULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea none = {why, sizeof(why), 0ULL};
+    VerbaLinea none = {why, EMBED_SIZEOF(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
     unsigned int lines = 0u;
-    if (EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->run->root, .settings = NULL,
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->run->root, .settings = EMBED_NULL,
                    .count = 0u, .run_result = run_result, .err_msg = &none) &&
         (run_result->out_size > 0u))
     {
@@ -241,11 +242,11 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
         {
             lines += (run_result->out[at] == '\n') ? 1u : 0u;
         }
-        args->run->gather_modes =
-            EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
-                       .pool = args->pool, .size = (unsigned long long)lines * sizeof(args->run->gather_modes[0]));
+        args->run->gather_modes = EMBED_CALL(
+            cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run, .pool = args->pool,
+            .size = (unsigned long long)lines * EMBED_SIZEOF(args->run->gather_modes[0]));
     }
-    if (args->run->gather_modes != NULL)
+    if (args->run->gather_modes != EMBED_NULL)
     {
         for (unsigned long long at = 0ULL; (at < run_result->out_size) && (args->run->gather_mode_count < lines);)
         {
@@ -253,14 +254,14 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
             const char *const newline = memor.chr(
                 &(MemoriaCfg){.src = line, .bytes = (embed_word)(run_result->out_size - at), .val = (embed_u8)'\n'});
             const unsigned long long size =
-                (newline != NULL) ? (unsigned long long)(newline - line) : (run_result->out_size - at);
+                (newline != EMBED_NULL) ? (unsigned long long)(newline - line) : (run_result->out_size - at);
             at += size + 1u;
             const char *const tab =
                 memor.chr(&(MemoriaCfg){.src = line, .bytes = (embed_word)size, .val = (embed_u8)'\t'});
             const char *const space =
                 memor.chr(&(MemoriaCfg){.src = line, .bytes = (embed_word)size, .val = (embed_u8)' '});
             unsigned long long mode = 0ULL;
-            int read = (tab != NULL) && (space != NULL) && (space < tab) && (space > line);
+            int read = (tab != EMBED_NULL) && (space != EMBED_NULL) && (space < tab) && (space > line);
             const char *digit = line;
             while (read && (digit < space))
             {
@@ -281,7 +282,7 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = args->run->gather_modes, .count = args->run->gather_mode_count,
-               .size = sizeof(args->run->gather_modes[0]), .order = gather_order);
+               .size = EMBED_SIZEOF(args->run->gather_modes[0]), .order = gather_order);
 }
 
 // the mode of the file at `in_tree` in the tree, at `full` here

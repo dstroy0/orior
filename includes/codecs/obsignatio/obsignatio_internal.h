@@ -161,7 +161,7 @@ OBSIGNATIO_SHARED static inline void obsignatio_compress(const unsigned int *cha
 OBSIGNATIO_SHARED static inline unsigned int obsignatio_source_byte(const ObsignatioSource *source,
                                                                     unsigned long long at)
 {
-    if (source->bytes != NULL)
+    if (source->bytes != EMBED_NULL)
     {
         return source->bytes[at];
     }
@@ -325,14 +325,14 @@ static inline int obsignatio_mode_valid(unsigned int mode, const unsigned char *
 {
     const int unkeyed = (mode == OBSIGNATIO_MODE_HASH) || (mode == OBSIGNATIO_MODE_CONTEXT);
     const int keyed = (mode == OBSIGNATIO_MODE_KEYED) || (mode == OBSIGNATIO_MODE_MATERIAL);
-    return (unkeyed && (key == NULL)) || (keyed && (key != NULL));
+    return (unkeyed && (key == EMBED_NULL)) || (keyed && (key != EMBED_NULL));
 }
 
 // a key's 32 bytes as eight words, low byte first, or the IV where there is no key
 static inline ObsignatioKey obsignatio_key_load(const unsigned char *key)
 {
     ObsignatioKey loaded;
-    if (key == NULL)
+    if (key == EMBED_NULL)
     {
         loaded.words[0] = OBSIGNATIO_IV0;
         loaded.words[1] = OBSIGNATIO_IV1;
@@ -362,13 +362,13 @@ static inline void obsignatio_host_digest(const unsigned char *key, unsigned int
                                           unsigned long long count, unsigned char *out, unsigned long long out_bytes)
 {
     const ObsignatioKey loaded = obsignatio_key_load(key);
-    const ObsignatioSource source = {bytes, NULL, 0ULL, 0ULL, count};
+    const ObsignatioSource source = {bytes, EMBED_NULL, 0ULL, 0ULL, count};
     obsignatio_digest(loaded.words, mode, &source, out, out_bytes);
 }
 
 #define OBSIGNATIO_CONTEXT_PREFIX "obsignatio aeterna 2026-09-23 "
 
-// the context that the key of a level comes from, NULL for no level
+// the context that the key of a level comes from, EMBED_NULL for no level
 static inline const char *obsignatio_context_of(ObsignatioLevel level)
 {
     switch (level)
@@ -398,7 +398,7 @@ static inline const char *obsignatio_context_of(ObsignatioLevel level)
     case OBSIGNATIO_LEVEL_UNIVERSAL:
         return OBSIGNATIO_CONTEXT_PREFIX "universal";
     default:
-        return NULL;
+        return EMBED_NULL;
     }
 }
 
@@ -407,12 +407,12 @@ static inline const char *obsignatio_context_of(ObsignatioLevel level)
 static inline int obsignatio_host_level_key(ObsignatioLevel level, unsigned char *key)
 {
     const char *const context = obsignatio_context_of(level);
-    if (context == NULL)
+    if (context == EMBED_NULL)
     {
         return 0;
     }
     // The hash reads the chars of the context as the unsigned bytes that hold them
-    obsignatio_host_digest(NULL, OBSIGNATIO_MODE_CONTEXT, (const unsigned char *)context,
+    obsignatio_host_digest(EMBED_NULL, OBSIGNATIO_MODE_CONTEXT, (const unsigned char *)context,
                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = context, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                            key, OBSIGNATIO_KEY_BYTES);
     return 1;
@@ -421,13 +421,13 @@ static inline int obsignatio_host_level_key(ObsignatioLevel level, unsigned char
 // the body of obsignatio_signum: the request checked, then the digest on the host
 static inline long obsignatio_host_signum(const ObsignatioSignumRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(((request->bytes != NULL) || (request->count == 0ULL)) &&
-                             ((request->out != NULL) || (request->out_bytes == 0ULL)) &&
+    if (OBSIGNATIO_CHECK(((request->bytes != EMBED_NULL) || (request->count == 0ULL)) &&
+                             ((request->out != EMBED_NULL) || (request->out_bytes == 0ULL)) &&
                              obsignatio_mode_valid(request->mode, request->key),
                          request, error) == 0)
     {
@@ -441,11 +441,11 @@ static inline long obsignatio_host_signum(const ObsignatioSignumRequest *request
 // the body of obsignatio_level_key: a level's key, with a level that has no context an error
 static inline long obsignatio_host_key(ObsignatioLevel level, unsigned char *key, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return OBSIGNATIO_ERROR;
     }
-    if (OBSIGNATIO_CHECK((obsignatio_context_of(level) != NULL) && (key != NULL), key, error) == 0)
+    if (OBSIGNATIO_CHECK((obsignatio_context_of(level) != EMBED_NULL) && (key != EMBED_NULL), key, error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -459,7 +459,8 @@ static inline long obsignatio_host_key(ObsignatioLevel level, unsigned char *key
 // the signa of the lanes' nodes: the rows, the planes, the volumes and one for the lanes, or 0 for an empty extent
 static inline unsigned long long obsignatio_host_lanes_nodes(const unsigned long long *extent)
 {
-    if ((extent == NULL) || (extent[0] == 0ULL) || (extent[1] == 0ULL) || (extent[2] == 0ULL) || (extent[3] == 0ULL))
+    if ((extent == EMBED_NULL) || (extent[0] == 0ULL) || (extent[1] == 0ULL) || (extent[2] == 0ULL) ||
+        (extent[3] == 0ULL))
     {
         return 0ULL;
     }
@@ -483,12 +484,12 @@ static inline void obsignatio_host_many(const unsigned char *bytes, unsigned lon
 
 static inline long obsignatio_host_lanes(const ObsignatioLanesJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK((request->lanes != NULL) && (request->nodes != NULL) &&
+    if (OBSIGNATIO_CHECK((request->lanes != EMBED_NULL) && (request->nodes != EMBED_NULL) &&
                              (obsignatio_host_lanes_nodes(request->extent) != 0ULL),
                          request, error) == 0)
     {
@@ -507,7 +508,7 @@ static inline long obsignatio_host_lanes(const ObsignatioLanesJobRequest *reques
     const unsigned long long volumes = extent[0];
     const unsigned long long planes = volumes * extent[1];
     const unsigned long long rows = planes * extent[2];
-    const unsigned long long row_bytes = extent[3] * sizeof(unsigned short);
+    const unsigned long long row_bytes = extent[3] * EMBED_SIZEOF(unsigned short);
     unsigned char *const row_nodes = request->nodes;
     unsigned char *const plane_nodes = &row_nodes[rows * OBSIGNATIO_SIGNUM_BYTES];
     unsigned char *const volume_nodes = &plane_nodes[planes * OBSIGNATIO_SIGNUM_BYTES];
@@ -518,8 +519,8 @@ static inline long obsignatio_host_lanes(const ObsignatioLanesJobRequest *reques
     obsignatio_host_many(lane_bytes, rows, row_bytes, row_bytes, keys[0], row_nodes);
     obsignatio_host_many(row_nodes, planes, extent[2] * OBSIGNATIO_SIGNUM_BYTES, extent[2] * OBSIGNATIO_SIGNUM_BYTES,
                          keys[1], plane_nodes);
-    obsignatio_host_many(plane_nodes, volumes, extent[1] * OBSIGNATIO_SIGNUM_BYTES,
-                         extent[1] * OBSIGNATIO_SIGNUM_BYTES, keys[2], volume_nodes);
+    obsignatio_host_many(plane_nodes, volumes, extent[1] * OBSIGNATIO_SIGNUM_BYTES, extent[1] * OBSIGNATIO_SIGNUM_BYTES,
+                         keys[2], volume_nodes);
     obsignatio_host_many(volume_nodes, 1ULL, volumes * OBSIGNATIO_SIGNUM_BYTES, volumes * OBSIGNATIO_SIGNUM_BYTES,
                          keys[3], lanes_node);
     return 0L;
@@ -527,15 +528,16 @@ static inline long obsignatio_host_lanes(const ObsignatioLanesJobRequest *reques
 
 static inline long obsignatio_host_bits(const ObsignatioBitsJobRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(((request->messages == 0ULL) || ((request->offsets != NULL) && (request->signa != NULL) &&
-                                                          ((request->limbs != NULL) || (request->bits == 0ULL)))) &&
-                             obsignatio_mode_valid(request->mode, request->key),
-                         request, error) == 0)
+    if (OBSIGNATIO_CHECK(
+            ((request->messages == 0ULL) || ((request->offsets != EMBED_NULL) && (request->signa != EMBED_NULL) &&
+                                             ((request->limbs != EMBED_NULL) || (request->bits == 0ULL)))) &&
+                obsignatio_mode_valid(request->mode, request->key),
+            request, error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -557,7 +559,7 @@ static inline long obsignatio_host_bits(const ObsignatioBitsJobRequest *request)
         const unsigned long long end =
             ((message + 1ULL) < request->messages) ? request->offsets[message + 1ULL] : request->bits;
         const unsigned long long length = end - request->offsets[message];
-        const ObsignatioSource source = {NULL, request->limbs, request->offsets[message], length,
+        const ObsignatioSource source = {EMBED_NULL, request->limbs, request->offsets[message], length,
                                          OBSIGNATIO_LENGTH_BYTES + ((length + 7ULL) / 8ULL)};
         obsignatio_digest(key.words, request->mode, &source, &request->signa[message * OBSIGNATIO_SIGNUM_BYTES],
                           OBSIGNATIO_SIGNUM_BYTES);

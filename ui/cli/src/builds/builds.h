@@ -71,10 +71,10 @@ void cli_build_complete(const CliBuildsPathCfg *args);
 // the names that SCons gives the SConstruct or SConscript at `path` with no import of them: its globals and the names
 // that its `Import` calls take. The code passes each to `each`, and none for any other file (builds.c)
 void cli_build_input_names(const CliBuildsPathTextCfg *args);
-// The folder and the program that update every snapshot dependency of the build that `path` belongs to, NULL for none.
-// That is Maven's where it is a POM or a POM is beside it. Else Gradle's where it is a Gradle file or one is beside it.
-// Else it is either one at the tree's top where `path` is neither. The folder and the program each go into a place
-// sized for PATH_MAX_LEN, and the two words after the program into `flags_out`. 1, or 0 with why given (builds.c)
+// The folder and the program that update every snapshot dependency of the build that `path` belongs to, EMBED_NULL for
+// none. That is Maven's where it is a POM or a POM is beside it. Else Gradle's where it is a Gradle file or one is
+// beside it. Else it is either one at the tree's top where `path` is neither. The folder and the program each go into a
+// place sized for PATH_MAX_LEN, and the two words after the program into `flags_out`. 1, or 0 with why given (builds.c)
 int cli_build_snapshots_words(const CliBuildsPathRootCfg *args);
 // The update of every snapshot dependency of the tree at `root` begun on a bounded job. The job runs Maven or Gradle
 // to its end and then posts a notice of how it ended. 1, or 0 with why given where an update runs already or no tree
@@ -97,7 +97,7 @@ typedef struct
 void cli_build_lines_get(const CliBuildsTextSizeCfg *args);
 // the lines of `size` bytes of `text`, indexed whole, with their starts in a cell counted to g_build_owner and
 // sized to them. Returns the cell, which g_platform_guard->buf_release gives back once the code has no more
-// use for the lines. Else NULL, with no line indexed, where the cells refuse it (builds_help.c)
+// use for the lines. Else EMBED_NULL, with no line indexed, where the cells refuse it (builds_help.c)
 unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args);
 // the line and the column, in UTF-16 units, of byte `at` (builds_help.c)
 TextPosition cli_build_position(const CliBuildsLinesAtCfg *args);

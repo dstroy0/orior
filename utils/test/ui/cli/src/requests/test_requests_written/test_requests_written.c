@@ -40,9 +40,9 @@ void tearDown(void)
         s_parsed_live = 0;
         g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
         g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
-        s_parsed.requests = NULL;
+        s_parsed.requests = EMBED_NULL;
         s_parsed.requests_capacity = 0u;
-        s_parsed.text = NULL;
+        s_parsed.text = EMBED_NULL;
         s_parsed.text_capacity = 0ULL;
         s_parsed.count = 0u;
         s_parsed.variables = 0u;
@@ -55,17 +55,17 @@ void test_a_requests_key_is_its_name_or_its_method_and_address(void)
 {
     static const char s_calls[] = "### make\nGET http://h/a\n\n### other\nGET http://h/b\n\n###\nPOST http://h/c\n";
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls,
-                                .size = sizeof(s_calls) - 1u, .line = 1ULL, .out = &out, .err_msg = &err_msg));
+                                .size = EMBED_SIZEOF(s_calls) - 1u, .line = 1ULL, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("make", s_out, out.at);
     out.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls,
-                                .size = sizeof(s_calls) - 1u, .line = 4ULL, .out = &out, .err_msg = &err_msg));
+                                .size = EMBED_SIZEOF(s_calls) - 1u, .line = 4ULL, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("other", s_out, out.at);
     out.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls,
-                                .size = sizeof(s_calls) - 1u, .line = 7ULL, .out = &out, .err_msg = &err_msg));
+                                .size = EMBED_SIZEOF(s_calls) - 1u, .line = 7ULL, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("POST http://h/c", s_out, out.at);
 }

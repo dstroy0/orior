@@ -28,7 +28,7 @@ typedef struct
     unsigned long long at_ms;
 } Notice;
 
-#define NOTICES_RING_BYTES ((unsigned long long)NOTICES_RING * sizeof(Notice))
+#define NOTICES_RING_BYTES ((unsigned long long)NOTICES_RING * EMBED_SIZEOF(Notice))
 #define NOTICES_RINGS 2u
 #define NOTICES_PART_BYTES ((unsigned long long)NOTICES_RINGS * NOTICES_RING_BYTES)
 

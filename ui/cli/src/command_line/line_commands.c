@@ -56,7 +56,7 @@ static int line_breakpoint(const CliViewCommandsCfg *args)
     char path[PATH_MAX_LEN];
     unsigned int line = 0u;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!line_displayed(path, &line))
     {
         return 0;
@@ -76,17 +76,17 @@ static const char *line_word(const CliViewCommandsCfg *args, unsigned int at)
 // count and its message, and Add Logpoint sets its message alone
 static int line_breakpoint_at(const CliViewCommandsCfg *args)
 {
-    const char *stop = NULL;
+    const char *stop = EMBED_NULL;
     const char *const number = line_word(args, 1u);
     const unsigned long long line = cellul.to_ulong(&(TransfiguroCfg){.src = number, .end = &stop});
     // the whole word is the number
-    if ((stop == NULL) || (stop == number) || (*stop != '\0') || (line == 0ULL))
+    if ((stop == EMBED_NULL) || (stop == number) || (*stop != '\0') || (line == 0ULL))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("window-runs.type-file-path-line"), .failed = 1});
         return 0;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // a line of a file is far inside what an unsigned int counts
     const unsigned int at = (unsigned int)(line - 1ULL);
     if (line_is(args->name, "breakpoint-remove"))
@@ -113,11 +113,11 @@ static int line_breakpoints_written(const char *full, const char *name, VerbaLin
     const unsigned long long bytes = ((unsigned long long)cli_breakpoints_count() * one) + 16ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
     VerbaLinea json = {text, bytes, 0ULL};
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &json);
     }
-    const unsigned long long length = (text != NULL) ? mmgr_line_finish(&json) : 0ULL;
+    const unsigned long long length = (text != EMBED_NULL) ? mmgr_line_finish(&json) : 0ULL;
     const int written = (length != 0ULL) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                                        .path = full, .bytes = text, .size = length);
     g_platform_guard->buf_release(text, g_view_owner);
@@ -139,7 +139,7 @@ static int line_breakpoints_read(const char *full, const char *name, VerbaLinea 
     // the bytes of the file read as its text
     char *const text = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                           .size_pointer = &size, .owner = g_view_owner);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "requests-ready.cannot-read",
                                                .out = err_msg,
@@ -159,9 +159,9 @@ static int line_breakpoints_filed(const CliViewCommandsCfg *args)
 {
     const char *const name = (args->count != 0u) ? args->words[0] : "breakpoints.json";
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     char full[PATH_MAX_LEN];
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return line_refused(&err_msg, why, "root.no-folder-open");
     }
@@ -178,7 +178,7 @@ static int line_bookmark(const CliViewCommandsCfg *args)
     char path[PATH_MAX_LEN];
     unsigned int line = 0u;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!line_displayed(path, &line))
     {
         return 0;
@@ -204,7 +204,7 @@ static int line_bookmarks(const CliViewCommandsCfg *args)
          EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = at, .path_out = path, .line_out = &line); at += 1u)
     {
         char place[PATH_MAX_LEN + 16u];
-        VerbaLinea placed = {place, sizeof(place), 0ULL};
+        VerbaLinea placed = {place, EMBED_SIZEOF(place), 0ULL};
         mmgr_line_put(&placed, path);
         mmgr_line_ch(&placed, ':');
         mmgr_line_decimal(&placed, (unsigned long long)line + 1ULL, 1u);
@@ -238,7 +238,7 @@ int cli_line_commands_command(const CliViewCommandsCfg *args)
         {"export-breakpoints", line_breakpoints_filed},
         {"import-breakpoints", line_breakpoints_filed},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (line_is(args->name, s_commands[at].name))
         {

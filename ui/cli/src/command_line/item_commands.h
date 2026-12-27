@@ -9,8 +9,8 @@
 // The command of `args` run where the menus have it and no module of the views does. 1, or 0 where it is no such
 // command
 int cli_item_commands_command(const CliViewCommandsCfg *args);
-// the command of the editor that the part with the keys takes as a key, or NULL where there is none. The next call
-// gives NULL until such a command runs again
+// the command of the editor that the part with the keys takes as a key, or EMBED_NULL where there is none. The next
+// call gives EMBED_NULL until such a command runs again
 const char *cli_item_commands_key_taken(void);
 // whether a command went to a tab of the terminal since the last call
 int cli_item_commands_terminal_taken(void);

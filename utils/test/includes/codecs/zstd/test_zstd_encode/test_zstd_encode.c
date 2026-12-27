@@ -36,15 +36,15 @@ static unsigned char s_zstd_output[TEST_REMOTE_ZSTD_BYTES];
 // the bytes that went in
 static unsigned long long zstd_round_trip(unsigned long long size)
 {
-    TEST_ASSERT_LESS_OR_EQUAL_UINT64(sizeof(s_zstd_frame), zstd_encode_bound(size));
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64(EMBED_SIZEOF(s_zstd_frame), zstd_encode_bound(size));
     const long long packed = zstd_encode(&(EngineBytesRequest){
-        .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = sizeof(s_zstd_frame)});
+        .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = EMBED_SIZEOF(s_zstd_frame)});
     TEST_ASSERT_GREATER_THAN_INT64(0LL, packed);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(zstd_encode_bound(size), (unsigned long long)packed);
     const long long read = zstd_decode(&(EngineBytesRequest){.in = s_zstd_frame,
                                                              .in_bytes = (unsigned long long)packed,
                                                              .out = s_zstd_output,
-                                                             .out_capacity = sizeof(s_zstd_output)});
+                                                             .out_capacity = EMBED_SIZEOF(s_zstd_output)});
     TEST_ASSERT_EQUAL_INT64((long long)size, read);
     if (size > 0ULL)
     {
@@ -60,7 +60,7 @@ static void zstd_lines_written(unsigned long long from, unsigned long long size)
     unsigned long long at = from;
     for (unsigned int number = 0u; at < (from + size); number += 1u)
     {
-        VerbaLinea written = {line, sizeof(line), 0ULL};
+        VerbaLinea written = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&written, "    const unsigned int value_");
         mmgr_line_decimal(&written, number % 977u, 1u);
         mmgr_line_put(&written, " = table[at] + offset; // the next value\n");

@@ -43,11 +43,11 @@ static int view_is(const char *one, const char *other)
     return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = LABEL_MAX_LEN});
 }
 
-// the text `from` into `to` of `capacity`, empty where `from` is NULL
+// the text `from` into `to` of `capacity`, empty where `from` is EMBED_NULL
 static void view_text(const char *from, char *to, unsigned long long capacity)
 {
     VerbaLinea line = {to, capacity, 0ULL};
-    mmgr_line_put(&line, (from != NULL) ? from : "");
+    mmgr_line_put(&line, (from != EMBED_NULL) ? from : "");
     if (mmgr_line_finish(&line) == 0ULL)
     {
         to[0] = '\0';
@@ -58,7 +58,7 @@ static void view_text(const char *from, char *to, unsigned long long capacity)
 static void view_failed(VerbaLinea *err_msg, const char *id)
 {
     const int why = mmgr_line_finish(err_msg) != 0ULL;
-    if (why || (id != NULL))
+    if (why || (id != EMBED_NULL))
     {
         notice_post(&(NoticesCfg){.text = why ? err_msg->out : command_line_message(id), .failed = 1});
     }
@@ -73,12 +73,12 @@ int cli_view_commands_ask(const CliViewCommandsCfg *args)
 {
     CommandLineItem item;
     const int named = menus_named(&(MenusCfg){.name = args->name, .item = &item});
-    const int has_input = named && (item.input != NULL) && (item.input[0] != '\0');
-    const int has_hint = named && (item.hint != NULL) && (item.hint[0] != '\0');
+    const int has_input = named && (item.input != EMBED_NULL) && (item.input[0] != '\0');
+    const int has_hint = named && (item.hint != EMBED_NULL) && (item.hint[0] != '\0');
     if (!s_view.person)
     {
         char said[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {said, sizeof(said), 0ULL};
+        VerbaLinea line = {said, EMBED_SIZEOF(said), 0ULL};
         const char *const wanted = has_input ? item.input : (named ? item.args : "");
         command_line_message_put(&(MessageCfg){.id = "window-preferences.needs-arguments",
                                                .out = &line,
@@ -89,10 +89,11 @@ int cli_view_commands_ask(const CliViewCommandsCfg *args)
         return 0;
     }
     CliViewQuestion *const question = &s_view.question;
-    view_text(args->name, question->command, sizeof(question->command));
-    view_text(args->given, question->given, sizeof(question->given));
-    view_text(has_input ? item.input : (named ? item.label : NULL), question->label, sizeof(question->label));
-    view_text(has_hint ? item.hint : (named ? item.args : NULL), question->hint, sizeof(question->hint));
+    view_text(args->name, question->command, EMBED_SIZEOF(question->command));
+    view_text(args->given, question->given, EMBED_SIZEOF(question->given));
+    view_text(has_input ? item.input : (named ? item.label : EMBED_NULL), question->label,
+              EMBED_SIZEOF(question->label));
+    view_text(has_hint ? item.hint : (named ? item.args : EMBED_NULL), question->hint, EMBED_SIZEOF(question->hint));
     s_view.asked = 1;
     return 1;
 }
@@ -101,7 +102,7 @@ const CliViewQuestion *cli_view_commands_question_taken(void)
 {
     const int asked = s_view.asked;
     s_view.asked = 0;
-    return asked ? &s_view.question : NULL;
+    return asked ? &s_view.question : EMBED_NULL;
 }
 
 const CliViewQuestion *cli_view_commands_question(void)
@@ -149,7 +150,7 @@ static int view_checkers(const CliViewCommandsCfg *args)
         return cli_view_commands_ask(args);
     }
     char names[PATH_MAX_LEN];
-    VerbaLinea line = {names, sizeof(names), 0ULL};
+    VerbaLinea line = {names, EMBED_SIZEOF(names), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         if (at != 0u)
@@ -176,11 +177,11 @@ static int view_checkers(const CliViewCommandsCfg *args)
 static int view_conflicts(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int open = 0;
-    if ((args->root == NULL) ||
+    if ((args->root == EMBED_NULL) ||
         !EMBED_CALL(cli_merge.begin, CliMergeCfg, .root = args->root,
-                    .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg, .open_out = &open))
+                    .path = (args->count != 0u) ? args->words[0] : EMBED_NULL, .err_msg = &err_msg, .open_out = &open))
     {
         view_failed(&err_msg, "merge-view.no-file-in-conflict");
         return 0;
@@ -195,16 +196,16 @@ static int view_conflicts(const CliViewCommandsCfg *args)
 static int view_review(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (args->root == NULL)
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    if (args->root == EMBED_NULL)
     {
         view_failed(&err_msg, "root.no-folder-open");
         return 0;
     }
     if (!EMBED_CALL(cli_review_opening.begin, CliReviewOpenCfg, .root = args->root,
-                    .commit = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg))
+                    .commit = (args->count != 0u) ? args->words[0] : EMBED_NULL, .err_msg = &err_msg))
     {
-        view_failed(&err_msg, NULL);
+        view_failed(&err_msg, EMBED_NULL);
         return 0;
     }
     return 1;
@@ -214,7 +215,7 @@ static int view_review(const CliViewCommandsCfg *args)
 static int view_review_ended(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int open = 0;
     if (!EMBED_CALL(cli_review_opening.ended, CliReviewOpenCfg, .root = args->root, .err_msg = &err_msg,
                     .open_out = &open))
@@ -227,7 +228,7 @@ static int view_review_ended(const CliViewCommandsCfg *args)
     }
     else
     {
-        view_failed(&err_msg, NULL);
+        view_failed(&err_msg, EMBED_NULL);
     }
     return 1;
 }
@@ -236,7 +237,7 @@ static int view_review_ended(const CliViewCommandsCfg *args)
 static int view_changes_ended(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int open = 0;
     if (!EMBED_CALL(cli_diff_view_source_err_msg.ended, CliDiffViewSourceErrMsgCfg, .root = args->root,
                     .err_msg = &err_msg, .open_out = &open))
@@ -265,13 +266,13 @@ int cli_view_commands_step(const CliViewCommandsCfg *args)
 static int view_changes(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int open = 0;
     if (!EMBED_CALL(cli_diff_view_source_err_msg.begin, CliDiffViewSourceErrMsgCfg, .root = args->root,
-                    .source = CLI_DIFF_VIEW_HEAD, .path = (args->count != 0u) ? args->words[0] : NULL,
+                    .source = CLI_DIFF_VIEW_HEAD, .path = (args->count != 0u) ? args->words[0] : EMBED_NULL,
                     .err_msg = &err_msg, .open_out = &open))
     {
-        view_failed(&err_msg, NULL);
+        view_failed(&err_msg, EMBED_NULL);
     }
     s_view.over = open ? CLI_VIEW_OVER_CHANGES : s_view.over;
     return 1;
@@ -343,7 +344,7 @@ static int view_preview(const CliViewCommandsCfg *args)
 {
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg,
                .mode = view_is(args->name, "open-preview") ? CLI_PREVIEW_ALONE : CLI_PREVIEW_BESIDE,
-               .mode_word = (args->count != 0u) ? args->words[0] : NULL);
+               .mode_word = (args->count != 0u) ? args->words[0] : EMBED_NULL);
     return 1;
 }
 
@@ -457,7 +458,7 @@ int cli_view_commands_command(const CliViewCommandsCfg *args)
         {"zoom-out", view_zoom},
         {"zoom-reset", view_zoom},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (view_is(args->name, s_commands[at].name))
         {

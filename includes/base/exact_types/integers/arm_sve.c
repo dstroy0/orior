@@ -185,14 +185,14 @@ static const OriorExactArm SVE_ARM = {
 
 const OriorExactArm *orior_exact_sve_arm(void)
 {
-    return sve_present() ? &SVE_ARM : NULL;
+    return sve_present() ? &SVE_ARM : EMBED_NULL;
 }
 
 #else
 
 const OriorExactArm *orior_exact_sve_arm(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 #endif /* ORIOR_EXACT_HAVE_SVE */

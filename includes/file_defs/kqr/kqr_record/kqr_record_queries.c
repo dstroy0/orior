@@ -33,13 +33,13 @@ unsigned int kqr_answer_of(const char *name)
 int kqr_number_read(const char *text, embed_word length, int base, unsigned long long *value)
 {
     char plain[32];
-    if ((length == 0u) || (length >= sizeof(plain)))
+    if ((length == 0u) || (length >= EMBED_SIZEOF(plain)))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain, .src = text, .bytes = length);
     plain[length] = '\0';
-    const char *after = NULL;
+    const char *after = EMBED_NULL;
     *value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = plain, .end = &after, .base = base);
     return (*after == '\0') && (plain[0] != '-') && (plain[0] != '+');
 }
@@ -149,7 +149,7 @@ static int kqr_identity_matches(const KqrRecord *record, unsigned int id, const 
     kqr_identity_words(identity, 0u, words);
     return krep_record_of(&record->file, id, &entry, held, KQR_QUERY_WORDS) && (entry.count >= KQR_QUERY_WORDS) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = words,
-                       .bytes = (KQR_QUERY_WORDS - 1u) * sizeof(unsigned long long)) == 0);
+                       .bytes = (KQR_QUERY_WORDS - 1u) * EMBED_SIZEOF(unsigned long long)) == 0);
 }
 
 // the order of two places, by the hash of the identity: below 0, 0 or above 0
@@ -206,7 +206,7 @@ int kqr_query_noted(KqrRecord *record, const KqrIdentity *identity, unsigned int
     }
     if (record->run_count == KQR_QUERY_RUN)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = record->run, .bytes = sizeof(KqrQueryPlace),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = record->run, .bytes = EMBED_SIZEOF(KqrQueryPlace),
                          .scratch = record->run_room, .count = record->run_count, .order = kqr_place_order);
         unsigned int from_order = record->ordered;
         unsigned int from_run = record->run_count;
@@ -289,7 +289,7 @@ int kqr_query_of(const KqrRecord *record, const KrepRecord *entry, KqrQuery *que
     }
     else if (entry->count > KQR_QUERY_WORDS)
     {
-        kqr_text_copied(record, entry->word[KQR_QUERY_WORDS], query->refusal, sizeof(query->refusal));
+        kqr_text_copied(record, entry->word[KQR_QUERY_WORDS], query->refusal, EMBED_SIZEOF(query->refusal));
     }
     return 1;
 }
@@ -328,7 +328,7 @@ int kqr_sample_of(const KqrRecord *record, const KrepRecord *entry, KqrSample *s
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sample, .bytes = sizeof(*sample), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sample, .bytes = EMBED_SIZEOF(*sample), .val = 0);
     sample->answer = kqr_identity_of_words(entry->word, &sample->identity);
     if (sample->answer == KQR_ANSWERS)
     {
@@ -339,7 +339,7 @@ int kqr_sample_of(const KqrRecord *record, const KrepRecord *entry, KqrSample *s
     }
     else if (entry->count > KQR_QUERY_WORDS)
     {
-        kqr_text_copied(record, entry->word[KQR_QUERY_WORDS], sample->refusal, sizeof(sample->refusal));
+        kqr_text_copied(record, entry->word[KQR_QUERY_WORDS], sample->refusal, EMBED_SIZEOF(sample->refusal));
     }
     return 1;
 }
@@ -380,7 +380,7 @@ int kqr_who_put(KqrRecord *record, unsigned int at, int has_who, Who who)
 static unsigned int kqr_code_at(const KqrRecord *record, unsigned int at)
 {
     KrepRecord entry;
-    return krep_record_read(&record->file, at, &entry, NULL, 0u) ? entry.code : KREP_RECORD_NONE;
+    return krep_record_read(&record->file, at, &entry, EMBED_NULL, 0u) ? entry.code : KREP_RECORD_NONE;
 }
 
 // a record of `code` and `count` words from `words`, put by `who` before the pairs. It comes after a who record of
@@ -438,10 +438,10 @@ int kqr_opened(KqrRecord *record, const char *member)
     krep_open(&record->file, KQR_TYPE);
     // A record keeps its table of queries across the calls that add and find them, until kqr_free. A static record of a
     // merge holds it for the whole run. Thus the table goes on the persistent tier
-    record->order = (KqrQueryPlace *)platform_cell_taken((embed_word)KQR_QUERIES_MAX * sizeof(KqrQueryPlace),
+    record->order = (KqrQueryPlace *)platform_cell_taken((embed_word)KQR_QUERIES_MAX * EMBED_SIZEOF(KqrQueryPlace),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     kqr_queries_forgotten(record);
-    record->open = (record->order != NULL);
+    record->open = (record->order != EMBED_NULL);
     const unsigned long long named =
         krep_text_number(&record->file, member,
                          EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -455,7 +455,7 @@ int kqr_sample_take(KqrRecord *record, unsigned int id)
     // a record that its caller zeroed begins its table at its first sample
     if (record->sample.element == 0ULL)
     {
-        platform_array_begun(&record->sample, sizeof(unsigned int), platform_place_g_program_owner,
+        platform_array_begun(&record->sample, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
                              PLATFORM_TIER_MOVABLE);
     }
     const unsigned long long at = (unsigned long long)record->samples;

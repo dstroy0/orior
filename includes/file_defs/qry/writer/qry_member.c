@@ -12,14 +12,14 @@
 #include "../qry_read.h"
 
 // the run this process is a member of, the path of its .qry, and how many runs it joined
-static QryShared *s_run = NULL;
+static QryShared *s_run = EMBED_NULL;
 static int s_found = 0;
 static char s_path[QRY_WRITER_TOP_MAX_LEN];
 static unsigned long long s_joins = 0ULL;
 
 // the ring that a thread of this process took, a module of the run each, one producer each ring. Then the join of the
 // run of that take
-static _Thread_local QryRing *s_ring = NULL;
+static _Thread_local QryRing *s_ring = EMBED_NULL;
 static _Thread_local unsigned long long s_ring_join = 0ULL;
 
 // 1 once the exit of this process gives its ring back (qry_member_exited)
@@ -30,7 +30,7 @@ static embed_atomic_u32 s_exit_set;
 // A ring outlives none of its members, because the run has a fixed count of rings for them
 static void qry_member_exited(void)
 {
-    if ((s_run != NULL) && (s_ring != NULL) && (s_ring_join == s_joins))
+    if ((s_run != EMBED_NULL) && (s_ring != EMBED_NULL) && (s_ring_join == s_joins))
     {
         while ((EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &s_ring->head) <
                 EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &s_ring->tail)) &&
@@ -39,7 +39,7 @@ static void qry_member_exited(void)
             // the ring waits for the writer to take what it holds, or to end
         }
         EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &s_ring->owner, 0ULL);
-        s_ring = NULL;
+        s_ring = EMBED_NULL;
     }
     qry_member_parted();
 }
@@ -49,7 +49,7 @@ QryShared *qry_member_run(void)
     if (!s_found)
     {
         static char s_named[QRY_WRITER_TOP_MAX_LEN];
-        qry_member_joined(qry_member_named(s_named, sizeof(s_named)) ? s_named : NULL);
+        qry_member_joined(qry_member_named(s_named, EMBED_SIZEOF(s_named)) ? s_named : EMBED_NULL);
     }
     return s_run;
 }
@@ -59,30 +59,31 @@ QryShared *qry_member_joined(const char *path)
     qry_member_parted();
     s_found = 1;
     const embed_word length =
-        (path != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
-    if ((length == 0u) || (length >= sizeof(s_path)))
+        (path != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                             : 0u;
+    if ((length == 0u) || (length >= EMBED_SIZEOF(s_path)))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_path, .src = path, .bytes = length + 1u);
     s_run = qry_member_shared(s_path);
-    s_joins += (s_run != NULL) ? 1ULL : 0ULL;
+    s_joins += (s_run != EMBED_NULL) ? 1ULL : 0ULL;
     return s_run;
 }
 
 void qry_member_parted(void)
 {
-    if ((s_run != NULL) && (s_ring != NULL) && (s_ring_join == s_joins))
+    if ((s_run != EMBED_NULL) && (s_ring != EMBED_NULL) && (s_ring_join == s_joins))
     {
         qry_member_settled();
         EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &s_ring->owner, 0ULL);
     }
-    if (s_run != NULL)
+    if (s_run != EMBED_NULL)
     {
         qry_member_unshared(s_run);
     }
-    s_run = NULL;
-    s_ring = NULL;
+    s_run = EMBED_NULL;
+    s_ring = EMBED_NULL;
     s_path[0] = '\0';
 }
 
@@ -90,7 +91,7 @@ int qry_member_writer_runs(const char *path)
 {
     QryShared *const run = qry_member_shared(path);
     const int runs = qry_member_viewed_writing(run);
-    if (run != NULL)
+    if (run != EMBED_NULL)
     {
         qry_member_unshared(run);
     }
@@ -99,20 +100,20 @@ int qry_member_writer_runs(const char *path)
 
 const char *qry_member_path(void)
 {
-    return (qry_member_run() != NULL) ? s_path : NULL;
+    return (qry_member_run() != EMBED_NULL) ? s_path : EMBED_NULL;
 }
 
 const char *qry_member_top(void)
 {
     const QryShared *const run = qry_member_run();
-    return (run != NULL) ? run->top : NULL;
+    return (run != EMBED_NULL) ? run->top : EMBED_NULL;
 }
 
 int qry_member_top_path(const char *name, char *path, embed_word room)
 {
     const char *const top = qry_member_top();
     VerbaLinea line = mmgr_line_over(path, room);
-    if (top != NULL)
+    if (top != EMBED_NULL)
     {
         mmgr_line_put(&line, top);
         mmgr_line_ch(&line, '/');
@@ -124,9 +125,9 @@ int qry_member_top_path(const char *name, char *path, embed_word room)
 QryRing *qry_member_ring(void)
 {
     QryShared *const run = qry_member_run();
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (s_ring_join == s_joins)
     {
@@ -134,7 +135,7 @@ QryRing *qry_member_ring(void)
     }
     // the first append of this thread in this run takes it a ring
     s_ring_join = s_joins;
-    s_ring = NULL;
+    s_ring = EMBED_NULL;
     const unsigned long long self = qry_member_process();
     for (unsigned long long place = 0ULL; place < run->members; place += 1ULL)
     {
@@ -148,7 +149,7 @@ QryRing *qry_member_ring(void)
     }
     // the exit set once a process, by the first of its threads to take a ring
     const int set =
-        (s_ring != NULL) ? EMBED_CALL(embed_atomic_u32_exchange, EmbedAtomicU32ExchangeCfg, &s_exit_set, 1) : 1;
+        (s_ring != EMBED_NULL) ? EMBED_CALL(embed_atomic_u32_exchange, EmbedAtomicU32ExchangeCfg, &s_exit_set, 1) : 1;
     if (set == 0)
     {
         platform_at_close(qry_member_exited);
@@ -163,7 +164,7 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
     const embed_word name_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const unsigned long long bytes = QRY_RECORD_BYTES(name_length, blob_length);
-    if ((ring == NULL) || (name_length == 0u) || (name_length > QRY_NAME_MAX_LEN) || (priority > QRY_ORDINARY) ||
+    if ((ring == EMBED_NULL) || (name_length == 0u) || (name_length > QRY_NAME_MAX_LEN) || (priority > QRY_ORDINARY) ||
         (bytes > (QRY_WRITER_RING_BYTES / 2ULL)))
     {
         return 0ULL;
@@ -179,20 +180,20 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
     if (left != 0ULL)
     {
         const unsigned long long wrap = QRY_WRITER_WRAP;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ring->bytes + place, .src = &wrap, .bytes = sizeof(wrap));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ring->bytes + place, .src = &wrap, .bytes = EMBED_SIZEOF(wrap));
     }
     unsigned char *const at = ring->bytes + ((tail + left) & (QRY_WRITER_RING_BYTES - 1ULL));
     // a name is at max QRY_NAME_MAX_LEN bytes, which an unsigned int counts
     const QryRecord record = {qry_member_clock(), blob_length, (unsigned int)name_length, priority};
-    const unsigned long long filled = sizeof(record) + name_length + blob_length;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at, .src = &record, .bytes = sizeof(record));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + sizeof(record), .src = name, .bytes = name_length);
+    const unsigned long long filled = EMBED_SIZEOF(record) + name_length + blob_length;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at, .src = &record, .bytes = EMBED_SIZEOF(record));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + EMBED_SIZEOF(record), .src = name, .bytes = name_length);
     // a record fits half a ring, whose bytes an embed_word counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + sizeof(record) + name_length, .src = blob,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + EMBED_SIZEOF(record) + name_length, .src = blob,
                .bytes = (embed_word)blob_length);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = at + filled, .bytes = (embed_word)(bytes - 8ULL - filled), .val = 0);
     const unsigned long long crc = qry_record_crc(at, bytes - 8ULL);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + bytes - 8ULL, .src = &crc, .bytes = sizeof(crc));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + bytes - 8ULL, .src = &crc, .bytes = EMBED_SIZEOF(crc));
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &ring->tail, tail + left + bytes);
     if (priority != QRY_ORDINARY)
     {
@@ -204,20 +205,20 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
 unsigned long long qry_member_settled(void)
 {
     const QryRing *const ring = qry_member_ring();
-    while ((ring != NULL) && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head) <
-                              EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->tail)))
+    while ((ring != EMBED_NULL) && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head) <
+                                    EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->tail)))
     {
         // this thread waits for the writer to take what it passed
     }
     const QryShared *const run = qry_member_run();
-    return (run != NULL) ? EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->scheduled) : 0ULL;
+    return (run != EMBED_NULL) ? EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->scheduled) : 0ULL;
 }
 
 unsigned long long qry_member_rings_settled(void)
 {
     unsigned long long tails[QRY_WRITER_MEMBERS_MAX];
     QryShared *const run = qry_member_run();
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -238,7 +239,7 @@ unsigned long long qry_member_rings_settled(void)
 
 unsigned long long qry_member_scheduled(const QryShared *run)
 {
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -248,7 +249,7 @@ unsigned long long qry_member_scheduled(const QryShared *run)
 
 int qry_member_viewed_read(QryShared *run, unsigned long long *at, const QryRecord **record)
 {
-    if ((run == NULL) || (*at >= qry_member_scheduled(run)))
+    if ((run == EMBED_NULL) || (*at >= qry_member_scheduled(run)))
     {
         return 0;
     }
@@ -269,12 +270,12 @@ int qry_member_read(unsigned long long *at, const QryRecord **record)
 
 int qry_member_viewed_writing(const QryShared *run)
 {
-    return (run != NULL) && (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &run->stop) == 0u);
+    return (run != EMBED_NULL) && (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &run->stop) == 0u);
 }
 
 unsigned long long qry_member_viewed_panicked(const QryShared *run)
 {
-    if (run == NULL)
+    if (run == EMBED_NULL)
     {
         return 0ULL;
     }
@@ -290,7 +291,7 @@ unsigned long long qry_member_panicked(void)
 void qry_member_line_closed(unsigned long long panic)
 {
     QryShared *const run = qry_member_run();
-    if (run != NULL)
+    if (run != EMBED_NULL)
     {
         EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &run->closed, panic);
     }
@@ -299,7 +300,7 @@ void qry_member_line_closed(unsigned long long panic)
 void qry_member_stopped(void)
 {
     QryShared *const run = qry_member_run();
-    if (run != NULL)
+    if (run != EMBED_NULL)
     {
         EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &run->stop, 1u);
     }
@@ -311,8 +312,9 @@ unsigned long long qry_member_streamed(const char *name, const void *bytes, unsi
     const char *const qry = qry_member_path();
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const embed_word qry_length =
-        (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
-    if ((qry == NULL) || (length == 0u) || (length >= QRY_NAME_MAX_LEN) ||
+        (qry != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                            : 0u;
+    if ((qry == EMBED_NULL) || (length == 0u) || (length >= QRY_NAME_MAX_LEN) ||
         (name[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "/\\:")] != '\0') ||
         ((qry_length + 1u + length) >= room))
@@ -338,8 +340,8 @@ static const char *qry_member_last_part(const char *path)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
-    return (last != NULL) ? (last + 1) : path;
+    const char *const last = ((slash != EMBED_NULL) && ((back == EMBED_NULL) || (slash > back))) ? slash : back;
+    return (last != EMBED_NULL) ? (last + 1) : path;
 }
 
 // `path` copied into `read`, which has room for `room`: 1, or 0 where it does not fit
@@ -357,7 +359,7 @@ static int qry_member_path_copied(const char *path, char *read, embed_word room)
 unsigned long long qry_member_tool_written(const char *path, const void *bytes, unsigned long long size, char *read,
                                            embed_word room)
 {
-    if (qry_member_run() != NULL)
+    if (qry_member_run() != EMBED_NULL)
     {
         return qry_member_streamed(qry_member_last_part(path), bytes, size, read, room);
     }
@@ -371,8 +373,9 @@ int qry_member_tool_path(const char *path, char *read, embed_word room)
     const embed_word name_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const embed_word qry_length =
-        (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
-    if ((qry != NULL) && ((qry_length + 1u + name_length) < room))
+        (qry != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                            : 0u;
+    if ((qry != EMBED_NULL) && ((qry_length + 1u + name_length) < room))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read, .src = qry, .bytes = qry_length);
         read[qry_length] = ':';

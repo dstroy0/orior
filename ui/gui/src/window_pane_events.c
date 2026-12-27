@@ -22,11 +22,11 @@ void window_pane_read_event(const GuiWindowCtx *args)
     const int named = (displayed >= 0) &&
                       editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_key}) &&
                       view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
-    const char *const key = named ? displayed_key : NULL;
-    const char *const path = named ? displayed_path : NULL;
-    for (unsigned int at = 0u; at < sizeof(tables) / sizeof(tables[0]); at += 1u)
+    const char *const key = named ? displayed_key : EMBED_NULL;
+    const char *const path = named ? displayed_path : EMBED_NULL;
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(tables) / EMBED_SIZEOF(tables[0]); at += 1u)
     {
-        if (tables[at] == NULL)
+        if (tables[at] == EMBED_NULL)
         {
             continue;
         }
@@ -38,11 +38,11 @@ void window_pane_read_event(const GuiWindowCtx *args)
     if ((args->event == GUI_PANE_VIEW) || (args->event == GUI_PANE_SAVED))
     {
         Position cursor = {0ULL, 0ULL};
-        if (key != NULL)
+        if (key != EMBED_NULL)
         {
-            (void)view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = NULL});
+            (void)view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = EMBED_NULL});
         }
-        if (!args->on && (key != NULL) && (path != NULL))
+        if (!args->on && (key != EMBED_NULL) && (path != EMBED_NULL))
         {
             // A worker reads the file as the last commit has it from git, and stores it beside the text. The gutter's
             // marks and the change peek use it

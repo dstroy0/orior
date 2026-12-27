@@ -199,7 +199,7 @@ CODEGEN_CORE unsigned int asm_printer_core_part(AsmPrinterCoreBuild *build, cons
     {
         const unsigned int *const stored_pieces = &build->part_pieces[number * ASM_PRINTER_PIECES];
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_pieces, .other = part,
-                       .bytes = ASM_PRINTER_PIECES * sizeof(unsigned int)) == 0)
+                       .bytes = ASM_PRINTER_PIECES * EMBED_SIZEOF(unsigned int)) == 0)
         {
             return number;
         }

@@ -51,7 +51,7 @@ static char s_numbered[300 * 16];
 static ViewInput view_key(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
@@ -60,7 +60,7 @@ static ViewInput view_key(const char *name)
 static ViewInput view_text(const char *text)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_TEXT;
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
@@ -68,10 +68,10 @@ static ViewInput view_text(const char *text)
 }
 
 static ViewInput view_pointer(unsigned int pointer, unsigned long long row, unsigned long long column,
-                                 unsigned int clicks, int shift)
+                              unsigned int clicks, int shift)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = VIEW_POINTER;
     input.pointer = pointer;
     input.row = row;
@@ -93,7 +93,7 @@ static ViewInput view_size(unsigned int rows)
 // the input sent to the view `key`, asserted accepted
 static void input_sent_to(const char *key, const ViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     const int accepted =
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -195,10 +195,10 @@ static void colored_view(const char *text, unsigned int rows)
     char id[NAME_MAX_LEN];
     char grammar[NAME_MAX_LEN];
     const ViewInput size = view_size(rows);
-    VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea why = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     fresh_named(text, "check/view.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
-                                .path = "check/view.c", .id_out = id));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "check/view.c", .id_out = id));
     TEST_ASSERT_TRUE(
         EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar, .err_msg = &why));
     TEST_ASSERT_TRUE(
@@ -241,14 +241,14 @@ static void main_folded(void)
 // a second text stored and viewed, its cursor pressed to after `alp` on the second line
 static void words_view(void)
 {
-    const ViewInput sized = {VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
-    const ViewInput pressed = {
-        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
-    const ViewInput released = {
-        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput sized = {VIEW_SIZE, EMBED_NULL, EMBED_NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
+    const ViewInput pressed = {VIEW_POINTER, EMBED_NULL, EMBED_NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0,
+                               0ULL,         0u,         0u,         0};
+    const ViewInput released = {VIEW_POINTER, EMBED_NULL, EMBED_NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0,
+                                0ULL,         0u,         0u,         0};
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = s_words_text,
-                                .size = sizeof(s_words_text) - 1u, .shape = &shape));
+                                .size = EMBED_SIZEOF(s_words_text) - 1u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key2, .path = "check/words.txt"));
     input_sent_to(s_key2, &sized);
     input_sent_to(s_key2, &pressed);
@@ -261,13 +261,13 @@ static void paged_view(void)
 {
     const ViewInput size = view_size(10u);
     char err_text[256];
-    VerbaLinea err_msg = {err_text, sizeof(err_text), 0ULL};
-    VerbaLinea opened = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {err_text, EMBED_SIZEOF(err_text), 0ULL};
+    VerbaLinea opened = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     unsigned long long lines = 0ULL;
     int whole = 0;
     if (!s_folder_created)
     {
-        VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ULL};
+        VerbaLinea numbered = {s_numbered, EMBED_SIZEOF(s_numbered), 0ULL};
         s_folder_created = 1;
         cli_unity_folder("view", s_folder);
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "numbered.txt",
@@ -283,8 +283,7 @@ static void paged_view(void)
     }
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_paged, .path = s_numbered_path,
                                 .out = &opened, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
     const unsigned long long until = clock_milliseconds() + 5000ULL;
     while ((!EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_paged, .lines = &lines, .whole = &whole) || !whole) &&
            (clock_milliseconds() < until))
@@ -317,8 +316,8 @@ static void assert_paged_at(unsigned long long line, unsigned long long col)
 {
     Position cursor;
     Position anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor,
-                                .anchor = &anchor));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(line, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(col, cursor.col);
     TEST_ASSERT_EQUAL_UINT64(line, anchor.line);
@@ -350,7 +349,7 @@ static void view_tear_down(void)
 static void wide_view(void)
 {
     static char s_wide[3u + 200u + 1u];
-    VerbaLinea wide = {s_wide, sizeof(s_wide), 0ULL};
+    VerbaLinea wide = {s_wide, EMBED_SIZEOF(s_wide), 0ULL};
     mmgr_line_put(&wide, "ab\n");
     for (unsigned int at = 0u; at < 200u; at += 1u)
     {
@@ -454,10 +453,8 @@ void test_a_table_s_map_positions_each_field_at_its_column(void)
     TEST_ASSERT_TRUE(view_map_lines(&(ViewMapCfg){.from_out = &from, .count_out = &count}));
     TEST_ASSERT_EQUAL_UINT32(2u, count);
     DocumentMapBar bars[4];
-    TEST_ASSERT_EQUAL_UINT32(3u,
-                             view_map_line_bars(&(ViewMapCfg){.line = 0ULL, .capacity = 4u, .bars_out = bars}));
-    TEST_ASSERT_EQUAL_UINT32(3u,
-                             view_map_line_bars(&(ViewMapCfg){.line = 1ULL, .capacity = 4u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(3u, view_map_line_bars(&(ViewMapCfg){.line = 0ULL, .capacity = 4u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(3u, view_map_line_bars(&(ViewMapCfg){.line = 1ULL, .capacity = 4u, .bars_out = bars}));
     // the second line's bars: its fields at their columns, each as wide as it measures
     static const unsigned int s_bars[3][2] = {{0u, 4u}, {5u, 1u}, {8u, 1u}};
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -466,11 +463,9 @@ void test_a_table_s_map_positions_each_field_at_its_column(void)
         TEST_ASSERT_EQUAL_UINT32(s_bars[at][1], bars[at].width);
     }
     // a capacity under the line's bars reads the first of them alone
-    TEST_ASSERT_EQUAL_UINT32(2u,
-                             view_map_line_bars(&(ViewMapCfg){.line = 1ULL, .capacity = 2u, .bars_out = bars}));
-    TEST_ASSERT_EQUAL_UINT32(0u,
-                             view_map_line_bars(&(ViewMapCfg){.line = 2ULL, .capacity = 4u, .bars_out = bars}));
-    view_map_release(&(ViewMapCfg){.key = NULL});
+    TEST_ASSERT_EQUAL_UINT32(2u, view_map_line_bars(&(ViewMapCfg){.line = 1ULL, .capacity = 2u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(0u, view_map_line_bars(&(ViewMapCfg){.line = 2ULL, .capacity = 4u, .bars_out = bars}));
+    view_map_release(&(ViewMapCfg){.key = EMBED_NULL});
 }
 
 void test_the_cursor_begins_at_the_texts_start(void)
@@ -771,7 +766,7 @@ void test_the_pointer_end_a_lines_end_positions_the_cursor_at_its_end(void)
 
 void test_a_position_input_moves_the_cursor_to_the_line_and_unit(void)
 {
-    const ViewInput positioned = {VIEW_POSITION, NULL, NULL, 0ULL, 0u, 0ULL, 7ULL, 0u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput positioned = {VIEW_POSITION, EMBED_NULL, EMBED_NULL, 0ULL, 0u, 0ULL, 7ULL, 0u, 0, 0ULL, 0u, 0u, 0};
     Position cursor;
     Position anchor;
     words_view();
@@ -788,7 +783,8 @@ void test_a_position_input_moves_the_cursor_to_the_line_and_unit(void)
 
 void test_a_position_end_the_text_is_cut_to_its_last_line_and_that_lines_end(void)
 {
-    const ViewInput positioned_far = {VIEW_POSITION, NULL, NULL, 0ULL, 0u, 9ULL, 90ULL, 0u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput positioned_far = {VIEW_POSITION, EMBED_NULL, EMBED_NULL, 0ULL, 0u, 9ULL, 90ULL, 0u, 0,
+                                      0ULL,          0u,         0u,         0};
     Position cursor;
     Position anchor;
     words_view();
@@ -979,7 +975,7 @@ void test_a_view_closed_is_removed(void)
     main_view();
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     TEST_ASSERT_FALSE(
-        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_key, .cursor = NULL, .anchor = NULL));
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_key, .cursor = EMBED_NULL, .anchor = EMBED_NULL));
 }
 
 void test_mod_left_moves_a_word_through_the_pages(void)
@@ -1447,7 +1443,8 @@ static void view_edits_set_up(void)
     cli_unity_begun();
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = view_edits_s_key,
-                                .text = view_edits_s_text, .size = sizeof(view_edits_s_text) - 1u, .shape = &shape));
+                                .text = view_edits_s_text, .size = EMBED_SIZEOF(view_edits_s_text) - 1u,
+                                .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
 }
 
@@ -1466,18 +1463,18 @@ static void text_matches(const EachTextLengthCfg *args)
 // the whole text asserted to read as `required`
 static void text_is(const char *required)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key,
-                                .each = text_matches, .context = (void *)required));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key, .each = text_matches,
+                                .context = (void *)required));
 }
 
 // the key `name` sent to the view
 static void keyed(const char *name)
 {
     ViewInput input;
-    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
+    memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = EMBED_SIZEOF(input)});
     input.type = EDITOR_VIEW_KEY;
     input.name = name;
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = view_edits_s_key, .input = &input,
                                 .err_msg = &err_msg));
 }
@@ -1485,7 +1482,7 @@ static void keyed(const char *name)
 // the view's text replaced by `text`, `size` bytes
 static void replaced(const char *text, unsigned long long size)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_replace_table.replace, CliViewReplaceCfg, .key = view_edits_s_key,
                                 .text = text, .length = size, .err_msg = &err_msg));
 }
@@ -1493,12 +1490,12 @@ static void replaced(const char *text, unsigned long long size)
 void test_a_replace_writes_only_the_lines_that_differ_with_the_cursor_before_them(void)
 {
     static const char s_other[] = "alpha\nBETA\nbeta two\ngamma\n";
-    replaced(s_other, sizeof(s_other) - 1u);
+    replaced(s_other, EMBED_SIZEOF(s_other) - 1u);
     text_is(s_other);
     Position cursor;
     Position anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = view_edits_s_key,
-                                .cursor = &cursor, .anchor = &anchor));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = view_edits_s_key, .cursor = &cursor,
+                                .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(1ULL, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.col);
     keyed("undo");
@@ -1618,14 +1615,14 @@ static const char *const s_fixture_view[] = {
     "test_up_steps_back_over_the_lines_hidden",
     "test_upper_case_changes_the_word_at_the_cursor",
     "test_where_no_bracket_is_the_cursor_stays",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_view_edits[] = {
-    "test_a_replace_writes_only_the_lines_that_differ_with_the_cursor_before_them", NULL};
+    "test_a_replace_writes_only_the_lines_that_differ_with_the_cursor_before_them", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

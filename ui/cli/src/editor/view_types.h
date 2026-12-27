@@ -217,7 +217,7 @@ typedef struct
 
 // The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how
 // many. Where the view wraps its lines, three lists follow. They give the unit column where each row starts, the cells
-// before that, and the unit column that the row ends before. Those three are NULL where the view does not wrap
+// before that, and the unit column that the row ends before. Those three are EMBED_NULL where the view does not wrap
 typedef struct
 {
     unsigned long long *number;

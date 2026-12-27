@@ -84,7 +84,7 @@ static void fill_edges_found(const VectorCfg *fill, FillEdges *edges)
         first = end;
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = fill->work, .scratch = fill->scratch,
-                     .bytes = sizeof(VectorFillWork), .count = edges->count, .order = fill_edge_order);
+                     .bytes = EMBED_SIZEOF(VectorFillWork), .count = edges->count, .order = fill_edge_order);
 }
 
 // The lines that the row of samples at `sample_y` meets. Those that begin at or above it come in, and those that end at
@@ -175,7 +175,7 @@ EMBED_INLINE void fill_sample_row(const FillCtx *args)
     VectorCrossing *const found = (VectorCrossing *)(void *)fill->scratch;
     const unsigned int crossings = fill_crossings_found(args, found);
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = found, .scratch = found + crossings,
-                     .bytes = sizeof(VectorCrossing), .count = crossings, .order = fill_crossing_order);
+                     .bytes = EMBED_SIZEOF(VectorCrossing), .count = crossings, .order = fill_crossing_order);
     int winding = 0;
     float run_from = 0.0f;
     for (unsigned int at = 0u; at < crossings; at += 1u)

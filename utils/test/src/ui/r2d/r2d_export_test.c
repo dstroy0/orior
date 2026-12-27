@@ -71,18 +71,19 @@ static int said_has(const char *part)
                : 0;
 }
 
-// `r2d export` on the skeleton `input` and the output `out` in the folder of the check, NULL for neither. A `word` with
-// a dot is a settings file there. The answer is the exit of the program
+// `r2d export` on the skeleton `input` and the output `out` in the folder of the check, EMBED_NULL for neither. A
+// `word` with a dot is a settings file there. The answer is the exit of the program
 static int exported(const char *input, const char *out, const char *word)
 {
     static char s_paths[3][PATH_MAX_LEN];
     char program[] = "r2d";
     char name[] = "export";
     char plain[] = "json+pack";
-    const int filed = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word, .cap = PATH_MAX_LEN, .byte = '.') != NULL;
-    char *words[5] = {program, name, NULL, NULL, NULL};
+    const int filed =
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word, .cap = PATH_MAX_LEN, .byte = '.') != EMBED_NULL;
+    char *words[5] = {program, name, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int count = 2;
-    if (input != NULL)
+    if (input != EMBED_NULL)
     {
         path_of(input, s_paths[0]);
         path_of(out, s_paths[1]);
@@ -92,7 +93,7 @@ static int exported(const char *input, const char *out, const char *word)
     }
     path_of(word, s_paths[2]);
     words[count] = filed ? s_paths[2] : plain;
-    s_line = mmgr_line_over(s_said, sizeof(s_said));
+    s_line = mmgr_line_over(s_said, EMBED_SIZEOF(s_said));
     const R2dWordsCfg given = {count + 1, words};
     const int answer = r2d_exported(&given);
     (void)mmgr_line_finish(&s_line);
@@ -106,7 +107,7 @@ static void settings_written(const char *relative, const char *class_word, const
 {
     char text[CHECK_SAID];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "{\"class\":\"");
     mmgr_line_put(&line, class_word);
     mmgr_line_put(&line, "\",");
@@ -140,14 +141,14 @@ static void beside_checked(void)
 {
     char text[CHECK_SAID];
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     path_of("in/one.skeleton", path);
     mmgr_line_put(&line, "{\"class\":\"export-json\",\"packAtlas\":{},\"output\":\"../beside\",\"input\":\"");
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, "\"}");
     (void)mmgr_line_finish(&line);
     text_written("beside.export.json", text);
-    cli_check((exported(NULL, NULL, "beside.export.json") == 0) && file_took("beside/one.json"),
+    cli_check((exported(EMBED_NULL, EMBED_NULL, "beside.export.json") == 0) && file_took("beside/one.json"),
               "an output with no root goes from the folder of the skeleton");
 }
 
@@ -169,18 +170,19 @@ static void settings_checked(void)
 {
     settings_written("own.export.json", "export-png", "\"animationType\":\"all\",\"fps\":2,", "in/one.skeleton",
                      "own/run-");
-    cli_check((exported(NULL, NULL, "own.export.json") == 0) && file_took("own/run-move_0.png"),
+    cli_check((exported(EMBED_NULL, EMBED_NULL, "own.export.json") == 0) && file_took("own/run-move_0.png"),
               "a settings file alone gives the skeleton and the begin of each path");
     settings_written("each.export.json", "export-json", "\"packAtlas\":{},", "in", "each");
-    cli_check((exported(NULL, NULL, "each.export.json") == 0) && file_took("each/one.json") &&
+    cli_check((exported(EMBED_NULL, EMBED_NULL, "each.export.json") == 0) && file_took("each/one.json") &&
                   file_took("each/two.json"),
               "the input of a settings file can be a folder");
 }
 
 static void refused_checked(void)
 {
-    cli_check((exported(NULL, NULL, "json") == 1) && said_has("json+pack"), "a word with no paths is a refusal");
-    cli_check((exported(NULL, NULL, "png.export.json") == 1) && said_has("png.export.json"),
+    cli_check((exported(EMBED_NULL, EMBED_NULL, "json") == 1) && said_has("json+pack"),
+              "a word with no paths is a refusal");
+    cli_check((exported(EMBED_NULL, EMBED_NULL, "png.export.json") == 1) && said_has("png.export.json"),
               "a settings file with no input is a refusal");
     char path[PATH_MAX_LEN];
     path_of("bare", path);
@@ -199,9 +201,9 @@ int program_main(int argument_count, char **argument_values)
     (void)pool_made(POOL_BYTES);
     cli_check_folder("r2d_export", s_root);
     // a JSON takes a back slash as an escape, and each system takes a slash
-    char *back = NULL;
+    char *back = EMBED_NULL;
     while ((back = (char *)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_root, .cap = PATH_MAX_LEN, .byte = '\\')) !=
-           NULL)
+           EMBED_NULL)
     {
         *back = '/';
     }

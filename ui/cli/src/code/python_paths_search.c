@@ -86,7 +86,7 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
     const unsigned long long bytes =
         (doubled < args->needed) ? args->needed : doubled; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_python_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -102,7 +102,7 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = page, .bytes = (embed_word)piece});
     }
-    if (store->cell != NULL)
+    if (store->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(store->cell, g_python_owner);
     }
@@ -222,36 +222,38 @@ static void cli_seen_count(CliPySearch *search)
                                                                      .bytes = PATH_MAX_LEN});
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = record.path, .cap = PATH_MAX_LEN});
         unsigned int at = 0u;
-        while ((at < search->counts) &&
-               (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = search->counted.cell,
-                                                                          .offset = (embed_word)at * sizeof(CliPyCount),
-                                                                          .src = record.path,
-                                                                          .bytes = length + 1ULL}) != 0))
+        while ((at < search->counts) && (g_platform_guard->movable_buf_compare(
+                                             &(CarcerMovableCfg){.cell = search->counted.cell,
+                                                                 .offset = (embed_word)at * EMBED_SIZEOF(CliPyCount),
+                                                                 .src = record.path,
+                                                                 .bytes = length + 1ULL}) != 0))
         {
             at += 1u;
         }
         if ((at == search->counts) &&
             EMBED_CALL(cli_py_cell_grown, PythonPathsSearchCtx, .search = search, .store = &search->counted,
-                       .needed = ((unsigned long long)search->counts + 1ULL) * sizeof(CliPyCount)))
+                       .needed = ((unsigned long long)search->counts + 1ULL) * EMBED_SIZEOF(CliPyCount)))
         {
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = search->counted.cell,
-                                                                          .offset = (embed_word)at * sizeof(CliPyCount),
-                                                                          .src = &record,
-                                                                          .bytes = sizeof(CliPyCount)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = search->counted.cell,
+                                    .offset = (embed_word)at * EMBED_SIZEOF(CliPyCount),
+                                    .src = &record,
+                                    .bytes = EMBED_SIZEOF(CliPyCount)});
             search->counts += 1u;
         }
         if (at < search->counts)
         {
             CliPyCount found;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = search->counted.cell,
-                                                                         .offset = (embed_word)at * sizeof(found),
+                                                                         .offset = (embed_word)at * EMBED_SIZEOF(found),
                                                                          .dst = &found,
-                                                                         .bytes = sizeof(found)});
+                                                                         .bytes = EMBED_SIZEOF(found)});
             found.count += 1u;
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = search->counted.cell,
-                                                                          .offset = (embed_word)at * sizeof(CliPyCount),
-                                                                          .src = &found,
-                                                                          .bytes = sizeof(CliPyCount)});
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = search->counted.cell,
+                                    .offset = (embed_word)at * EMBED_SIZEOF(CliPyCount),
+                                    .src = &found,
+                                    .bytes = EMBED_SIZEOF(CliPyCount)});
         }
     }
 }
@@ -261,7 +263,7 @@ EMBED_INLINE void executables_script_read(const PythonPathsSearchCtx *args)
 {
     const char *file = args->file;
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, file);
@@ -274,20 +276,20 @@ EMBED_INLINE void executables_script_read(const PythonPathsSearchCtx *args)
     }
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_python_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return;
     }
     if (EMBED_CALL(cli_touches_path, PythonPathsSearchCtx, .search = args->search, .bytes = bytes, .size = size))
     {
         // the reading of this one script, a cell of this call
-        CliPy *const py = g_platform_guard->temporary_buf_alloc(sizeof(*py), g_python_owner);
-        if (py == NULL)
+        CliPy *const py = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*py), g_python_owner);
+        if (py == EMBED_NULL)
         {
             g_platform_guard->buf_release((void *)(embed_word)bytes, g_python_owner);
             return;
         }
-        memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
+        memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = EMBED_SIZEOF(*py)});
         EMBED_CALL(cli_python_paths_size_internal.py_paths_in, CliPythonPathsSizeCtx, .file = path,
                    .text = (const char *)bytes, .size = size, .py = py);
         args->search->seens = 0u;
@@ -297,7 +299,7 @@ EMBED_INLINE void executables_script_read(const PythonPathsSearchCtx *args)
             const int full = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
                                         .path = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                            .at = py->found[at], .py = py),
-                                        .full = folder, .capacity = sizeof(folder));
+                                        .full = folder, .capacity = EMBED_SIZEOF(folder));
             if (full && EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder) &&
                 EMBED_CALL(cli_files_path_folder_internal.paste_under, CliFilesPathFolderCtx, .folder = args->top,
                            .path = folder) &&
@@ -344,7 +346,7 @@ static int cli_py_count_order(const void *one, const void *other)
     return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = first->path, .other_pointer = second->path);
 }
 
-// the cell of the published counts as the word holds it now, NULL where there is none. The caller is in a pass
+// the cell of the published counts as the word holds it now, EMBED_NULL where there is none. The caller is in a pass
 static const CarcerMovableEntry *cli_py_counted_cell(void)
 {
     // the atomic word holds the integer of the token's address
@@ -354,33 +356,34 @@ static const CarcerMovableEntry *cli_py_counted_cell(void)
 
 // The tree at `root` searched, its counts sorted once into a cell of this call. Then a published cell of them takes
 // the place of the one there. The passes before the exchange drain before the old cell goes back. The records,
-// for the caller to give back, with their count in `counts_out`. NULL where there are none
+// for the caller to give back, with their count in `counts_out`. EMBED_NULL where there are none
 static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
 {
     char top[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = root, .full = top,
-                    .capacity = sizeof(top)))
+                    .capacity = EMBED_SIZEOF(top)))
     {
         memor.cpy(&(MemoriaCfg){
             .dst = top, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     }
-    CliPySearch search = {.counted = {NULL, 0ULL}, .counts = 0u, .seen = {NULL, 0ULL}, .seens = 0u};
+    CliPySearch search = {.counted = {EMBED_NULL, 0ULL}, .counts = 0u, .seen = {EMBED_NULL, 0ULL}, .seens = 0u};
     PythonPathsSearchCtx searched = {.root = root, .top = top, .search = &search};
     (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = root, .each = python_files_searched,
                      .context = &searched);
     // the counts read out of their cell into one of this call, and sorted once
     CliPyCount *const records = (search.counts != 0u)
                                     ? g_platform_guard->temporary_buf_alloc(
-                                          (unsigned long long)search.counts * sizeof(CliPyCount), g_python_owner)
-                                    : NULL;
-    const unsigned int counts = (records != NULL) ? search.counts : 0u;
-    if (records != NULL)
+                                          (unsigned long long)search.counts * EMBED_SIZEOF(CliPyCount), g_python_owner)
+                                    : EMBED_NULL;
+    const unsigned int counts = (records != EMBED_NULL) ? search.counts : 0u;
+    if (records != EMBED_NULL)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = search.counted.cell,
-                                                                     .offset = 0ULL,
-                                                                     .dst = records,
-                                                                     .bytes = (embed_word)counts * sizeof(CliPyCount)});
-        EMBED_CALL(sort_records, SortRecordsCfg, .base = records, .count = counts, .size = sizeof(records[0]),
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = search.counted.cell,
+                                .offset = 0ULL,
+                                .dst = records,
+                                .bytes = (embed_word)counts * EMBED_SIZEOF(CliPyCount)});
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = records, .count = counts, .size = EMBED_SIZEOF(records[0]),
                    .order = cli_py_count_order);
     }
     (void)g_platform_guard->movable_buf_release(search.counted.cell, g_python_owner);
@@ -388,16 +391,19 @@ static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
     CliPySearchHead head = {.at = clock_milliseconds(), .counts = counts};
     memor.cpy(&(MemoriaCfg){
         .dst = head.root, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
-    const unsigned long long record_bytes = (unsigned long long)counts * sizeof(CliPyCount);
+    const unsigned long long record_bytes = (unsigned long long)counts * EMBED_SIZEOF(CliPyCount);
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + record_bytes, g_python_owner);
+        g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(head) + record_bytes, g_python_owner);
     // the cell taken holds the head and the records whole, and so each write into it goes
     const int made =
-        (cell != NULL) &&
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
+        (cell != EMBED_NULL) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = 0ULL,
+                                .src = &head,
+                                .bytes = EMBED_SIZEOF(head)}) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
         ((counts == 0u) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                               .cell = cell, .offset = sizeof(head), .src = records, .bytes = record_bytes}));
+                               .cell = cell, .offset = EMBED_SIZEOF(head), .src = records, .bytes = record_bytes}));
     if (made)
     {
         // the token goes through the atomic word as the integer of its address
@@ -420,31 +426,34 @@ unsigned int cli_python_paths(const CliPythonPathsCfg *args)
     const char *root = args->root;
     // the first `max` records of the published counts copied out inside one pass, where they are of this tree and fresh
     CliPySearchHead head = {.counts = 0u};
-    CliPyCount *records = NULL;
+    CliPyCount *records = EMBED_NULL;
     unsigned int count = 0u;
     // Explicit cast carries the address of a local of this thread as the place that the pass enters at
     const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_counted_turnstiles,
                                           (embed_atomic_uptr_value)(embed_word)&head);
     const CarcerMovableEntry *const cell = cli_py_counted_cell();
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = EMBED_SIZEOF(head)});
     }
-    const int fresh = (cell != NULL) &&
+    const int fresh = (cell != EMBED_NULL) &&
                       cellul.eq(&(CatenaFinitaCfg){.src = head.root, .other = root, .cap = POOL_BYTES}) &&
                       ((clock_milliseconds() - head.at) < CLI_PY_FRESH_FOR);
     if (fresh)
     {
         count = (head.counts < args->max) ? head.counts : args->max;
-        records = (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliPyCount),
-                                                                        g_python_owner)
-                                : NULL;
-        count = (records != NULL) ? count : 0u;
-        if (records != NULL)
+        records = (count != 0u) ? g_platform_guard->temporary_buf_alloc(
+                                      (unsigned long long)count * EMBED_SIZEOF(CliPyCount), g_python_owner)
+                                : EMBED_NULL;
+        count = (records != EMBED_NULL) ? count : 0u;
+        if (records != EMBED_NULL)
         {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = cell, .offset = sizeof(head), .dst = records, .bytes = (embed_word)count * sizeof(CliPyCount)});
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = cell,
+                                    .offset = EMBED_SIZEOF(head),
+                                    .dst = records,
+                                    .bytes = (embed_word)count * EMBED_SIZEOF(CliPyCount)});
         }
     }
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_counted_turnstiles, place);

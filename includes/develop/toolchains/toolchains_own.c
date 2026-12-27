@@ -13,13 +13,13 @@ int toolchains_own(const ToolchainsErrMsgFolderOnPathCfg *args)
     char program[PATH_MAX_LEN];
     char full[PATH_MAX_LEN];
     if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)))
+                    .capacity_bytes = EMBED_SIZEOF(program)))
     {
         mmgr_line_put(args->err_msg, command_line_message("toolchains-own.cannot-find-executable-file"));
         return 0;
     }
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = program, .full = full,
-                    .capacity = sizeof(full)))
+                    .capacity = EMBED_SIZEOF(full)))
     {
         memor.cpy(&(MemoriaCfg){.dst = full,
                                 .src = program,
@@ -39,7 +39,7 @@ int toolchains_own(const ToolchainsErrMsgFolderOnPathCfg *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}) + 1u});
     char key[PATH_MAX_LEN];
     EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = args->folder, .key = key);
-    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const char (*folders)[PATH_MAX_LEN] = EMBED_NULL;
     const unsigned int count = toolchains_find_path(&folders);
     *on_path = 0;
     for (unsigned int at = 0u; !*on_path && (at < count); at += 1u)
@@ -48,7 +48,7 @@ int toolchains_own(const ToolchainsErrMsgFolderOnPathCfg *args)
         EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = folders[at], .key = saved_path);
         *on_path = cellul.eq(&(CatenaFinitaCfg){.src = saved_path, .other = key, .cap = POOL_BYTES});
     }
-    EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = NULL);
+    EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = EMBED_NULL);
     return 1;
 }
 
@@ -95,7 +95,7 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
 {
     char home[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
-                    .capacity = sizeof(home)))
+                    .capacity = EMBED_SIZEOF(home)))
     {
         mmgr_line_put(args->err_msg, command_line_message("toolchains-own.home-not-set"));
         return 0;
@@ -103,7 +103,7 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
     for (unsigned int at = 0u; at < TOOLCHAINS_PROFILES; at += 1u)
     {
         char path[PATH_MAX_LEN];
-        VerbaLinea named = {path, sizeof(path), 0ULL};
+        VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
         mmgr_line_put(&named, home);
         mmgr_line_put(&named, s_profile_names[at]);
         mmgr_line_finish(&named);
@@ -122,10 +122,10 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
             continue;
         }
         unsigned long long size =
-            qry_member_file_read(path, (unsigned char *)cell->file, sizeof(cell->file) - args->length - 4u);
+            qry_member_file_read(path, (unsigned char *)cell->file, EMBED_SIZEOF(cell->file) - args->length - 4u);
         size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
         // every line of the file read, the one wanted found, and on removal every other line retained
-        VerbaLinea retained = {cell->retained, sizeof(cell->retained), 0ULL};
+        VerbaLinea retained = {cell->retained, EMBED_SIZEOF(cell->retained), 0ULL};
         int there = 0;
         const char *from = cell->file;
         const char *place = cell->file;
@@ -153,7 +153,7 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
         unsigned long long written = mmgr_line_finish(&retained);
         if (!args->remove)
         {
-            VerbaLinea whole = {cell->file, sizeof(cell->file), size};
+            VerbaLinea whole = {cell->file, EMBED_SIZEOF(cell->file), size};
             if ((size != 0ULL) && (cell->file[size - 1u] != '\n'))
             {
                 mmgr_line_ch(&whole, '\n');
@@ -192,13 +192,13 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
 // `remove`. The call leaves a line already there as it is. On removal, it leaves a profile without the line as it is
 EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
 {
-    ProfileLineEachCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
-    if (cell == NULL)
+    ProfileLineEachCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_toolchains_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = profile_line_each_with(args, cell);
     g_platform_guard->buf_release(cell, g_toolchains_owner);
     return done;
@@ -225,13 +225,13 @@ typedef struct
 EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, RegistryPathFolderCutCell *cell)
 {
     if (!EMBED_CALL(out_capacity_internal.registry_user_value, OutCapacityCtx, .name = "Path", .out = cell->now,
-                    .capacity = sizeof(cell->now)))
+                    .capacity = EMBED_SIZEOF(cell->now)))
     {
         return 1;
     }
     char wanted[PATH_MAX_LEN];
     EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = args->folder, .key = wanted);
-    VerbaLinea next = {cell->next, sizeof(cell->next), 0ULL};
+    VerbaLinea next = {cell->next, EMBED_SIZEOF(cell->next), 0ULL};
     int cut = 0;
     const char parting[2] = {system_facts()->list_separator, '\0'};
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->now, .cap = POOL_BYTES});
@@ -245,7 +245,7 @@ EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, Reg
         // An entry past a path's room is no folder that orior puts on the Path, whose folders fit one. It stays as it
         // is, since Windows takes a longer folder there
         int same = 0;
-        if ((length > 0ULL) && (length < sizeof(entry)))
+        if ((length > 0ULL) && (length < EMBED_SIZEOF(entry)))
         {
             memor.cpy(&(MemoriaCfg){.dst = entry, .src = cell->now + from, .bytes = length});
             entry[length] = '\0';
@@ -281,13 +281,14 @@ EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, Reg
 // notice that it changed. The call leaves a Path without the folder as it is
 EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
 {
-    RegistryPathFolderCutCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
-    if (cell == NULL)
+    RegistryPathFolderCutCell *const cell =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_toolchains_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = registry_path_folder_cut_with(args, cell);
     g_platform_guard->buf_release(cell, g_toolchains_owner);
     return done;
@@ -308,18 +309,18 @@ EMBED_INLINE int add_folder_with(const ToolchainsOwnCtx *args, AddFolderCell *ce
     if (system_facts()->path_in_profiles)
     {
         char line[PATH_MAX_LEN * 2u];
-        VerbaLinea made = {line, sizeof(line), 0ULL};
+        VerbaLinea made = {line, EMBED_SIZEOF(line), 0ULL};
         const unsigned long long length = EMBED_CALL(path_line_made, ToolchainsOwnCtx, .folder = folder, .out = &made);
         return EMBED_CALL(profile_line_each, ToolchainsOwnCtx, .line = line, .length = length, .remove = 0,
                           .err_msg = err_msg);
     }
     if (!EMBED_CALL(out_capacity_internal.registry_user_value, OutCapacityCtx, .name = "Path", .out = cell->now,
-                    .capacity = sizeof(cell->now)))
+                    .capacity = EMBED_SIZEOF(cell->now)))
     {
         cell->now[0] = '\0';
     }
     if (EMBED_CALL(toolchains_folder.join, ToolchainsFolderCfg, .path_read = cell->now, .folder_read = folder,
-                   .out_capacity = cell->next, .size = sizeof(cell->next)))
+                   .out_capacity = cell->next, .size = EMBED_SIZEOF(cell->next)))
     {
         if (!EMBED_CALL(err_msg_name_internal.registry_set_user_value, ErrMsgNameCtx, .name = "Path",
                         .value = cell->next, .err_msg = err_msg))
@@ -336,13 +337,13 @@ EMBED_INLINE int add_folder_with(const ToolchainsOwnCtx *args, AddFolderCell *ce
 // program learns of the change
 EMBED_INLINE int add_folder(const ToolchainsOwnCtx *args)
 {
-    AddFolderCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
-    if (cell == NULL)
+    AddFolderCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_toolchains_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = add_folder_with(args, cell);
     g_platform_guard->buf_release(cell, g_toolchains_owner);
     return done;
@@ -373,7 +374,7 @@ int toolchains_add_to_path(const ToolchainsErrMsgFolderCfg *args)
             EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = &json);
             return 0;
         }
-        const char (*folders)[PATH_MAX_LEN] = NULL;
+        const char (*folders)[PATH_MAX_LEN] = EMBED_NULL;
         const unsigned int count = toolchains_find_path(&folders);
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = folders,
                    .count = count, .found = &found);
@@ -381,14 +382,15 @@ int toolchains_add_to_path(const ToolchainsErrMsgFolderCfg *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = tool, .name = "name"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         if (!found.has_program)
         {
-            command_line_message_put(&(MessageCfg){.id = "toolchains-own.not-found-install-give",
-                                                   .out = args->err_msg,
-                                                   .names = (const char *const[]){"what"},
-                                                   .values = (const char *const[]){(name != NULL) ? name : args->what},
-                                                   .count = 1u});
+            command_line_message_put(
+                &(MessageCfg){.id = "toolchains-own.not-found-install-give",
+                              .out = args->err_msg,
+                              .names = (const char *const[]){"what"},
+                              .values = (const char *const[]){(name != EMBED_NULL) ? name : args->what},
+                              .count = 1u});
             EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = &json);
             return 0;
         }
@@ -412,7 +414,7 @@ int toolchains_path_folder_remove(const ToolchainsErrMsgFolderCfg *args)
         return EMBED_CALL(registry_path_folder_cut, ToolchainsOwnCtx, .folder = args->folder, .err_msg = args->err_msg);
     }
     char line[PATH_MAX_LEN * 2u];
-    VerbaLinea made = {line, sizeof(line), 0ULL};
+    VerbaLinea made = {line, EMBED_SIZEOF(line), 0ULL};
     const unsigned long long length =
         EMBED_CALL(path_line_made, ToolchainsOwnCtx, .folder = args->folder, .out = &made);
     return EMBED_CALL(profile_line_each, ToolchainsOwnCtx, .line = line, .length = length, .remove = 1,

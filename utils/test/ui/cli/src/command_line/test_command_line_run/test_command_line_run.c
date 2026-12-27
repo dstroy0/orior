@@ -46,27 +46,27 @@ static void recorded(char *into, unsigned long long capacity, unsigned long long
 
 static void out_given(const CommandLineCommandLineCtx *args)
 {
-    recorded(s_written, sizeof(s_written), &s_written_at, args->text, CLI_UNITY_LENGTH(args->text));
+    recorded(s_written, EMBED_SIZEOF(s_written), &s_written_at, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
 static void err_given(const CommandLineCommandLineCtx *args)
 {
-    recorded(s_errored, sizeof(s_errored), &s_errored_at, args->text, CLI_UNITY_LENGTH(args->text));
+    recorded(s_errored, EMBED_SIZEOF(s_errored), &s_errored_at, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
 static void out_line_given(const CommandLineTextSizeCtx *args)
 {
-    recorded(s_written, sizeof(s_written), &s_written_at, args->text, args->size);
+    recorded(s_written, EMBED_SIZEOF(s_written), &s_written_at, args->text, args->size);
 }
 
 static void err_line_given(const CommandLineTextSizeCtx *args)
 {
-    recorded(s_errored, sizeof(s_errored), &s_errored_at, args->text, args->size);
+    recorded(s_errored, EMBED_SIZEOF(s_errored), &s_errored_at, args->text, args->size);
 }
 
 static void terminal_write_given(const QueryErrorsCtx *args)
 {
-    recorded(s_written, sizeof(s_written), &s_written_at, args->text, args->length);
+    recorded(s_written, EMBED_SIZEOF(s_written), &s_written_at, args->text, args->length);
 }
 
 static const CommandLineNsTable s_test_out = {.out = out_given, .err = err_given};
@@ -81,7 +81,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 #define command_line_internal s_test_out
@@ -100,14 +100,15 @@ static char s_err_buf[1u << 16u];
 
 static char s_root[PATH_MAX_LEN];
 
-// git run in s_root with its words, ended by NULL. The test asserts that it ended well
+// git run in s_root with its words, ended by EMBED_NULL. The test asserts that it ended well
 static void git_run_result(const char *const *words)
 {
     RunResult *const run_result = run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = s_root,
-                                        .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg),
+                                        .settings = EMBED_NULL, .count = 0u, .run_result = run_result,
+                                        .err_msg = &err_msg),
                              words[1]);
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, run_result->code, words[1]);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -116,12 +117,12 @@ static void git_run_result(const char *const *words)
 // a repository `name` at s_root with one commit of a.txt, a commit here not signed whatever the machine's configuration
 static void repository_created(const char *name)
 {
-    static const char *const s_setup[6][7] = {{"git", "init", "-q", "-b", "main", NULL},
-                                              {"git", "config", "user.name", "t", NULL},
-                                              {"git", "config", "user.email", "t@t", NULL},
-                                              {"git", "config", "commit.gpgsign", "false", NULL},
-                                              {"git", "add", ".", NULL},
-                                              {"git", "commit", "-q", "-m", "first", NULL}};
+    static const char *const s_setup[6][7] = {{"git", "init", "-q", "-b", "main", EMBED_NULL},
+                                              {"git", "config", "user.name", "t", EMBED_NULL},
+                                              {"git", "config", "user.email", "t@t", EMBED_NULL},
+                                              {"git", "config", "commit.gpgsign", "false", EMBED_NULL},
+                                              {"git", "add", ".", EMBED_NULL},
+                                              {"git", "commit", "-q", "-m", "first", EMBED_NULL}};
     cli_unity_folder(name, s_root);
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
@@ -136,8 +137,8 @@ static void repository_created(const char *name)
 // each ended by a 0
 static int command_run_result(const char *command, const char *const *args, unsigned int count)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, EMBED_SIZEOF(s_err_buf), 0ULL};
     const int run_result =
         EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = s_root, .command = command,
                    .request = args, .count = count, .out = &out, .err_msg = &err_msg);
@@ -149,9 +150,9 @@ static int command_run_result(const char *command, const char *const *args, unsi
 // whether the listed branches name `text`
 static int branches_contain(const char *text)
 {
-    TEST_ASSERT_TRUE(command_run_result("branches", NULL, 0u));
+    TEST_ASSERT_TRUE(command_run_result("branches", EMBED_NULL, 0u));
     return cellul.find(&(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) !=
-           NULL;
+           EMBED_NULL;
 }
 
 static void at_terminal_set_up(void)
@@ -212,10 +213,10 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
     // the outcome a windowed command leaves: its menu, its command and the command's own words, as the window reads
     // them
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     Outcome outcome;
-    memor.set(&(MemoriaCfg){.dst = &outcome, .val = 0, .bytes = sizeof(outcome)});
+    memor.set(&(MemoriaCfg){.dst = &outcome, .val = 0, .bytes = EMBED_SIZEOF(outcome)});
     outcome.window = 1;
     memor.cpy(&(MemoriaCfg){.dst = outcome.menu, .src = "help", .bytes = 5u});
     memor.cpy(&(MemoriaCfg){.dst = outcome.command, .src = "pointer", .bytes = 8u});
@@ -228,7 +229,7 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
     outcome.args = 2u;
     outcome.used = 6u;
     char text[128];
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    VerbaLinea out = mmgr_line_over(text, EMBED_SIZEOF(text));
     EMBED_CALL(command_line_launch_out.launch_words, CommandLineLaunchOutCfg, .launch = &outcome, .out = &out);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_TEXT("help pointer 10 20", text, out.at);
@@ -245,14 +246,14 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
 
 static const char *const s_fixture_at_terminal[] = {
     "test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch",
-    "test_a_window_command_with_no_window_opens_a_window", NULL};
+    "test_a_window_command_with_no_window_opens_a_window", EMBED_NULL};
 static const char *const s_fixture_command_line[] = {
-    "test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted", NULL};
+    "test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
@@ -304,7 +305,7 @@ void tearDown(void)
 static const Outcome *ran(const char *const *words, unsigned int count)
 {
     static Outcome s_ran;
-    memor.set(&(MemoriaCfg){.dst = &s_ran, .val = 0, .bytes = sizeof(s_ran)});
+    memor.set(&(MemoriaCfg){.dst = &s_ran, .val = 0, .bytes = EMBED_SIZEOF(s_ran)});
     s_written_at = 0ULL;
     s_written[0] = '\0';
     s_errored_at = 0ULL;
@@ -315,7 +316,7 @@ static const Outcome *ran(const char *const *words, unsigned int count)
 
 void test_the_help_is_written_for_no_words_and_each_word_that_asks_for_it(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, ran(NULL, 0u)->code);
+    TEST_ASSERT_EQUAL_INT(0, ran(EMBED_NULL, 0u)->code);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, s_written_at);
     static const char *const s_asks[3] = {"--help", "-h", "help"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -364,7 +365,7 @@ void test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused
 {
     char word[LABEL_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     unsigned int refused = 0u;
     for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
@@ -395,7 +396,7 @@ void test_a_file_of_the_tree_named_by_its_path_opens_in_the_window(void)
     // the tree alone opens its window
     const char *const alone[1] = {tree};
     char root[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {root, sizeof(root), 0ULL};
+    VerbaLinea line = {root, EMBED_SIZEOF(root), 0ULL};
     mmgr_line_put(&line, "--root=");
     mmgr_line_put(&line, alone[0]);
     (void)mmgr_line_finish(&line);
@@ -423,7 +424,7 @@ static unsigned int menu_items(unsigned int menu)
 void test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused(void)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     char word[LABEL_MAX_LEN];
     unsigned int nodes = 0u;

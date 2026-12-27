@@ -23,9 +23,9 @@
 #define SPINE_CUT_STAGES 3u
 
 // A cut. It holds its call, the folder of the JSON, and the folder of the art from there, each terminated. `record` is
-// the record that the files go through, NULL where they take none. Then come the path of the atlas, the path of its
-// page that the cut reads, and the atlas. `failed` has a byte for each region and then for each page of the atlas, 1
-// after a refusal of it. Then come the pages that the cut takes, one of SPINE_CUT_PAGES_*, and its stage.
+// the record that the files go through, EMBED_NULL where they take none. Then come the path of the atlas, the path of
+// its page that the cut reads, and the atlas. `failed` has a byte for each region and then for each page of the atlas,
+// 1 after a refusal of it. Then come the pages that the cut takes, one of SPINE_CUT_PAGES_*, and its stage.
 //
 // `parts` holds the images that the cut can put, sorted by name, each with its own row as its `place`. `done` has a
 // byte for each, 1 where its file is there. The images are those that the skeleton names, where `named` is 1, and else
@@ -80,8 +80,8 @@ unsigned int spine_cut_parts_laid(SpineCut *cut, Reddo2dNameKey *keys, unsigned 
 // The refusal `answer` of the file `path` at its line `line` put on `errors_out` of the call, and kept where it is the
 // first one of the cut. A line of 0 is none
 void spine_cut_refused(SpineCut *cut, unsigned int answer, const char *path, unsigned int line);
-// The files that the regions of the atlas give in each stage, put into `keys` in no order, where that is not NULL. The
-// answer is their count
+// The files that the regions of the atlas give in each stage, put into `keys` in no order, where that is not
+// EMBED_NULL. The answer is their count
 unsigned int spine_cut_files_walked(SpineCut *cut, Reddo2dNameKey *keys);
 // The file of the region at the place `at` in the stage of the cut found, and its place put into the cut. The answer is
 // REDDO2D_READ, REDDO2D_NONE where the stage has nothing to cut there, or REDDO2D_TEXT_LONG
@@ -93,9 +93,9 @@ unsigned int spine_cut_file_put(SpineCut *cut, const Raster *frame);
 // The atlas at `file` of the cut read, and the images that the cut takes cut from its pages. Each refusal goes through
 // spine_cut_refused. The answer is REDDO2D_READ, or the refusal of the atlas itself, which then cuts nothing
 unsigned int spine_cut_atlas(SpineCut *cut);
-// The notes of the atlas of the cut, whose text is `text`, put on `notes_out` of the call where that is not NULL. Each
-// name of its pairs gives one, and so does each region with no size. A note names the file of the atlas and its line.
-// The answer is REDDO2D_READ or REDDO2D_NO_CELL
+// The notes of the atlas of the cut, whose text is `text`, put on `notes_out` of the call where that is not EMBED_NULL.
+// Each name of its pairs gives one, and so does each region with no size. A note names the file of the atlas and its
+// line. The answer is REDDO2D_READ or REDDO2D_NO_CELL
 unsigned int spine_cut_noted(const SpineCut *cut, const char *text);
 
 #endif

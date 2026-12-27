@@ -209,11 +209,11 @@ static int exact_frames_bounds(int argc, char **argv)
     // each cell of a command ends with the command: the temporary tier
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *values = (int *)platform_cell_taken(pixels * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
-    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE,
-                                           PLATFORM_TIER_TEMPORARY);
-    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * EMBED_SIZEOF(int),
+                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((counts == 0) || (raw == 0) || (values == 0) || (line == 0) || (index == 0))
     {
@@ -435,7 +435,7 @@ static int exact_frames_transfer(char **argv)
     // every frame at once: the mask reads each pixel over all of them
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned short *volume = (unsigned short *)platform_cell_taken(frames * pixels * sizeof(unsigned short),
+    unsigned short *volume = (unsigned short *)platform_cell_taken(frames * pixels * EMBED_SIZEOF(unsigned short),
                                                                    EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned char *mask = (unsigned char *)platform_cell_taken(pixels, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long ceiling = 0ULL;
@@ -818,23 +818,23 @@ static int exact_frames_code(char **argv)
     work.counts = exact_counts_open((longest < EXACT_COUNTS_TOTAL_MAX) ? longest : EXACT_COUNTS_TOTAL_MAX);
     work.code = exact_code_open(longest, EXACT_COUNTS_SPAN_MAX);
     // each cell of a command ends with the command: the temporary tier
-    work.symbols =
-        (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    // the stars and bars of a group, and the parts of its counts, 64 bits each, in one cell
-    work.decoded = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
+    work.symbols = (unsigned int *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned int), EXACT_FRAMES_PLACE,
                                                        PLATFORM_TIER_TEMPORARY);
-    work.rank = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
+    // the stars and bars of a group, and the parts of its counts, 64 bits each, in one cell
+    work.decoded = (unsigned int *)platform_cell_taken(longest * EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE,
+                                                       PLATFORM_TIER_TEMPORARY);
+    work.rank = (unsigned int *)platform_cell_taken(longest * EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE,
                                                     PLATFORM_TIER_TEMPORARY);
-    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long),
                                                                EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *original = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *values = (int *)platform_cell_taken(pixels * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *original = (int *)platform_cell_taken(pixels * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
-    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE,
-                                           PLATFORM_TIER_TEMPORARY);
-    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * EMBED_SIZEOF(int),
+                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
     ExactBits stream = {0, (pixels * 3ULL) + 4096ULL, 0ULL};
@@ -1109,20 +1109,20 @@ static int exact_frames_arith(char **argv)
     work.counts = exact_counts_open(EXACT_COUNTS_TOTAL_MAX);
     work.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
     // each cell of a command ends with the command: the temporary tier
-    work.symbols =
-        (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+    work.symbols = (unsigned int *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned int), EXACT_FRAMES_PLACE,
+                                                       PLATFORM_TIER_TEMPORARY);
+    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long),
                                                                EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+    work.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long),
                                                              EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *original = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *values = (int *)platform_cell_taken(pixels * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *original = (int *)platform_cell_taken(pixels * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
-    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE,
-                                           PLATFORM_TIER_TEMPORARY);
-    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * EMBED_SIZEOF(int),
+                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
     const unsigned long long capacity = (pixels * 3ULL) + 4096ULL;
@@ -1272,12 +1272,13 @@ static int exact_frames_by_level(char **argv)
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * frames * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *level = (unsigned long long *)platform_cell_cleared(
-        pixels, sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *order = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+        pixels, EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *order = (unsigned long long *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *spare = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+    unsigned long long *spare = (unsigned long long *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *group = (int *)platform_cell_taken(pixels * frames * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *group =
+        (int *)platform_cell_taken(pixels * frames * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     int status = 2;
     unsigned long long got = 0ULL;
     if ((counts == 0) || (raw == 0) || (level == 0) || (order == 0) || (spare == 0) || (group == 0))
@@ -1416,12 +1417,12 @@ static int exact_frames_fixed(char **argv)
     // each cell of a command ends with the command: the temporary tier
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned short *all_set = (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    unsigned short *any_set = (unsigned short *)platform_cell_cleared(pixels, sizeof(unsigned short),
+    unsigned short *all_set = (unsigned short *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned short),
+                                                                    EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned short *any_set = (unsigned short *)platform_cell_cleared(pixels, EMBED_SIZEOF(unsigned short),
                                                                       EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *histogram = (unsigned long long *)platform_cell_cleared(
-        65536ULL, sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+        65536ULL, EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     int status = 2;
     if ((raw == 0) || (all_set == 0) || (any_set == 0) || (histogram == 0))
     {
@@ -1535,24 +1536,24 @@ static int exact_frames_by_level_code(char **argv)
     work.counts = exact_counts_open(EXACT_COUNTS_TOTAL_MAX);
     work.code = exact_code_open(longest, EXACT_COUNTS_SPAN_MAX);
     // each cell of a command ends with the command: the temporary tier
-    work.symbols = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned int), EXACT_FRAMES_PLACE,
+    work.symbols = (unsigned int *)platform_cell_taken(longest * EMBED_SIZEOF(unsigned int), EXACT_FRAMES_PLACE,
                                                        PLATFORM_TIER_TEMPORARY);
-    work.decoded = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
+    work.decoded = (unsigned int *)platform_cell_taken(longest * EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE,
                                                        PLATFORM_TIER_TEMPORARY);
-    work.rank = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
+    work.rank = (unsigned int *)platform_cell_taken(longest * EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE,
                                                     PLATFORM_TIER_TEMPORARY);
-    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long),
                                                                EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(samples * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *level = (unsigned long long *)platform_cell_cleared(
-        pixels, sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *order = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+        pixels, EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *order = (unsigned long long *)platform_cell_taken(pixels * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *spare = (unsigned long long *)platform_cell_taken(longest * sizeof(unsigned long long),
+    unsigned long long *spare = (unsigned long long *)platform_cell_taken(longest * EMBED_SIZEOF(unsigned long long),
                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *group = (int *)platform_cell_taken(longest * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *back = (int *)platform_cell_taken(longest * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *group = (int *)platform_cell_taken(longest * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *back = (int *)platform_cell_taken(longest * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     ExactBits stream = {0, (samples * 3ULL) + (pixels * 8ULL) + 4096ULL, 0ULL};
     stream.bytes =
         (unsigned char *)platform_cell_cleared(stream.capacity, 1ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
@@ -2280,7 +2281,7 @@ static int exact_dicom_volume(ExactDicomWork *work, unsigned long long slices, u
     const unsigned long long count = slices * rows * columns;
     const unsigned long long capacity = (count * 3ULL) + 4096ULL;
     // the volume's values and its code end with this call: cells of the temporary tier
-    int *values = (int *)platform_cell_taken(count * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *values = (int *)platform_cell_taken(count * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned char *bytes = (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long frame[4] = {1ULL, slices, rows, columns};
     ExactTower tower;
@@ -2580,28 +2581,30 @@ static int exact_frames_dicom(char **argv)
     work.capacity = 1ULL << 29;
     work.bytes_capacity = (pixels_max * 3ULL) + 4096ULL;
     work.volume = (unsigned char *)platform_cell_taken(work.capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.values = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.original = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.values =
+        (int *)platform_cell_taken(pixels_max * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.original =
+        (int *)platform_cell_taken(pixels_max * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // the tower's scratch is at most two ints a pixel of the lattice it lifts (tower_host_scratch_ints)
     work.line =
-        (int *)platform_cell_taken(2ULL * pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.index = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
-                                                           PLATFORM_TIER_TEMPORARY);
+        (int *)platform_cell_taken(2ULL * pixels_max * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.index = (unsigned long long *)platform_cell_taken(pixels_max * EMBED_SIZEOF(unsigned long long),
+                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.bytes = (unsigned char *)platform_cell_taken(work.bytes_capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // a series' decisions in one context run past a slice's, and the sieve then runs to the series' cap
     work.arith.counts = exact_counts_open(EXACT_COUNTS_SIEVE_MAX);
     work.arith.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
-    work.arith.symbols = (unsigned int *)platform_cell_taken(pixels_max * sizeof(unsigned int), EXACT_FRAMES_PLACE,
-                                                             PLATFORM_TIER_TEMPORARY);
-    work.arith.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
-                                                                     EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.arith.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
-                                                                   EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.model = (KcrModel *)platform_cell_taken(sizeof(KcrModel), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    ExactDicomContexts *walk = (ExactDicomContexts *)platform_cell_cleared(1ULL, sizeof(ExactDicomContexts),
+    work.arith.symbols = (unsigned int *)platform_cell_taken(pixels_max * EMBED_SIZEOF(unsigned int),
+                                                             EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.arith.histogram = (unsigned long long *)platform_cell_taken(
+        EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.arith.decoded = (unsigned long long *)platform_cell_taken(
+        EXACT_COUNTS_SPAN_MAX * EMBED_SIZEOF(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.model = (KcrModel *)platform_cell_taken(EMBED_SIZEOF(KcrModel), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    ExactDicomContexts *walk = (ExactDicomContexts *)platform_cell_cleared(1ULL, EMBED_SIZEOF(ExactDicomContexts),
                                                                            EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.contexts = walk;
-    work.tokens = (ExactDicomTokens *)platform_cell_cleared(1ULL, sizeof(ExactDicomTokens), EXACT_FRAMES_PLACE,
+    work.tokens = (ExactDicomTokens *)platform_cell_cleared(1ULL, EMBED_SIZEOF(ExactDicomTokens), EXACT_FRAMES_PLACE,
                                                             PLATFORM_TIER_TEMPORARY);
     if (work.tokens != 0)
     {
@@ -2618,7 +2621,7 @@ static int exact_frames_dicom(char **argv)
         {
             work.tokens->first[candidate + 1u] = work.tokens->first[candidate] + sizes[candidate];
         }
-        const unsigned long long cells = work.tokens->first[EXACT_CANDIDATES] * sizeof(unsigned long long);
+        const unsigned long long cells = work.tokens->first[EXACT_CANDIDATES] * EMBED_SIZEOF(unsigned long long);
         work.tokens->candidate_decisions =
             (unsigned long long *)platform_cell_taken(cells, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
         work.tokens->candidate_ones =
@@ -2626,15 +2629,16 @@ static int exact_frames_dicom(char **argv)
     }
     if (walk != 0)
     {
-        walk->context = (unsigned int *)platform_cell_taken(pixels_max * sizeof(unsigned int), EXACT_FRAMES_PLACE,
+        walk->context = (unsigned int *)platform_cell_taken(pixels_max * EMBED_SIZEOF(unsigned int), EXACT_FRAMES_PLACE,
                                                             PLATFORM_TIER_TEMPORARY);
-        walk->turn_at = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long),
+        walk->turn_at = (unsigned long long *)platform_cell_taken(pixels_max * EMBED_SIZEOF(unsigned long long),
                                                                   EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-        walk->order = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long),
+        walk->order = (unsigned long long *)platform_cell_taken(pixels_max * EMBED_SIZEOF(unsigned long long),
                                                                 EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-        walk->identity = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long),
+        walk->identity = (unsigned long long *)platform_cell_taken(pixels_max * EMBED_SIZEOF(unsigned long long),
                                                                    EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-        walk->pool = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+        walk->pool =
+            (int *)platform_cell_taken(pixels_max * EMBED_SIZEOF(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     }
     unsigned long long got = 0ULL;
     int status = 0;

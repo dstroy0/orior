@@ -68,11 +68,11 @@ EMBED_INLINE int atomic_write(const StateSaveCtx *args)
             ? EMBED_CALL(text_byte.last, TextByteCfg, .text = name + 1,
                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = name + 1, .cap = POOL_BYTES}),
                          .byte = '.')
-            : NULL;
-    VerbaLinea line = {adjacent, sizeof(adjacent), 0ULL};
+            : EMBED_NULL;
+    VerbaLinea line = {adjacent, EMBED_SIZEOF(adjacent), 0ULL};
     mmgr_line_put_n(&line, path,
-                    (dot != NULL) ? (unsigned long long)(dot - path)
-                                  : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
+                    (dot != EMBED_NULL) ? (unsigned long long)(dot - path)
+                                        : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
     mmgr_line_put(&line, ".saving");
     mmgr_line_finish(&line);
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = adjacent, .bytes = text,
@@ -128,16 +128,16 @@ EMBED_INLINE unsigned int json_tree_write(const StateSaveCtx *args)
     const unsigned int mark = json->nodes;
     const unsigned long long used = json->used;
     char why[NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the tokens that the code reads the entry through, as many as it contains. Also the entry written back, which
     // matches it only where it is as long as it. A cell one longer fits it at every match
     const unsigned int tokens_max =
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = text, .size = length) + 1u;
-    CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)tokens_max * sizeof(CfgJsonToken), g_state_owner);
+    CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_state_owner);
     char *const back_text = g_platform_guard->temporary_buf_alloc(length + 2ULL, g_state_owner);
     const unsigned int value =
-        ((tokens != NULL) && (back_text != NULL))
+        ((tokens != EMBED_NULL) && (back_text != EMBED_NULL))
             ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = json, .text = text,
                          .size = length, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg)
             : JSON_NONE;
@@ -171,7 +171,7 @@ EMBED_INLINE void theme_file(const StateSaveCtx *args)
 {
     char *out = args->out;
     char safe[NAME_MAX_LEN];
-    VerbaLinea line = {safe, sizeof(safe), 0ULL};
+    VerbaLinea line = {safe, EMBED_SIZEOF(safe), 0ULL};
     EMBED_CALL(text_classes.append_save, TextClassesCfg, .out = &line, .text = args->name,
                .classes = TEXT_CHARACTERS | TEXT_DIGITS | TEXT_END_ASCII, .set = " -_.", .other = '_');
     const unsigned long long length = mmgr_line_finish(&line);
@@ -216,11 +216,11 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
     unsigned long long length = args->length;
     VerbaLinea *err_msg = args->err_msg;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[NAME_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
-    const unsigned int themes = (text != NULL)
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
+    const unsigned int themes = (text != EMBED_NULL)
                                     ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                  .json = &json, .text = text, .size = length, .nodes_more = 0u,
                                                  .text_more = 0ULL, .err_msg = &unread, .owner = g_state_owner)
@@ -232,10 +232,10 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
                                    : 0u;
     char (*const saved_names)[NAME_MAX_LEN] =
         (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * NAME_MAX_LEN, g_state_owner)
-                      : NULL;
+                      : EMBED_NULL;
     // the one cell that the code writes each theme in, of the max that a stored file reads back
     const unsigned long long capacity = STATE_BYTES + 1ULL;
-    char *const written = (count != 0u) ? g_platform_guard->temporary_buf_alloc(capacity, g_state_owner) : NULL;
+    char *const written = (count != 0u) ? g_platform_guard->temporary_buf_alloc(capacity, g_state_owner) : EMBED_NULL;
     unsigned int names = 0u;
     for (unsigned int theme = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                          .node = themes, .type = CFG_JSON_ARRAY)
@@ -247,9 +247,9 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = theme, .name = "name"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         char base[NAME_MAX_LEN];
-        EMBED_CALL(theme_file, StateSaveCtx, .name = (named != NULL) ? named : "theme", .out = base);
+        EMBED_CALL(theme_file, StateSaveCtx, .name = (named != EMBED_NULL) ? named : "theme", .out = base);
         char name[NAME_MAX_LEN];
         memor.cpy(&(MemoriaCfg){
             .dst = name, .src = base, .bytes = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}) + 1u});
@@ -266,7 +266,7 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
             {
                 break;
             }
-            VerbaLinea counted = {name, sizeof(name), 0ULL};
+            VerbaLinea counted = {name, EMBED_SIZEOF(name), 0ULL};
             mmgr_line_put_n(&counted, base, cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}) - 5u);
             mmgr_line_ch(&counted, ' ');
             mmgr_line_decimal(&counted, inner_count, 1u);
@@ -287,7 +287,7 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
             g_platform_guard->buf_release(saved_names, g_state_owner);
             g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
             EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                       .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                       .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
             return 0;
         }
         if (names < count)
@@ -299,7 +299,7 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
         }
     }
     g_platform_guard->buf_release(written, g_state_owner);
-    JsonFiles files = {NULL, 0u};
+    JsonFiles files = {EMBED_NULL, 0u};
     EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = folder, .files = &files);
     for (unsigned int at = 0u; at < files.count; at += 1u)
     {
@@ -319,12 +319,12 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
         }
     }
     g_platform_guard->buf_release(files.name, g_state_owner);
-    files.name = NULL;
+    files.name = EMBED_NULL;
     files.count = 0u;
     g_platform_guard->buf_release(saved_names, g_state_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return 1;
 }
 
@@ -336,13 +336,13 @@ EMBED_INLINE int file_blank(const StateSaveCtx *args)
     const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                   .size_pointer = &size, .owner = g_state_owner);
     // each byte is the same as the byte before it, and the first is zero
-    const int blank = (bytes != NULL) && (size != 0ULL) && (bytes[0] == 0u) &&
+    const int blank = (bytes != EMBED_NULL) && (size != 0ULL) && (bytes[0] == 0u) &&
                       (memor.cmp(&(MemoriaCfg){.src = bytes, .other = bytes + 1, .bytes = size - 1ULL}) == 0);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_state_owner);
     return blank;
 }
 
-// the change of `key` to `length` bytes of `text`, or its removal where `text` is NULL, made in the map `*map` of
+// the change of `key` to `length` bytes of `text`, or its removal where `text` is EMBED_NULL, made in the map `*map` of
 // `json`. The code reads the file `name` in `folder` into it first where it is not there yet, with `nodes_more` nodes
 // and `text_more` bytes to spare. The call gives 1, or 0 with why given where the code cannot read the file's entries
 // whole
@@ -381,7 +381,7 @@ EMBED_INLINE int map_changed(const StateSaveCtx *args)
                                                .count = 1u});
         return 0;
     }
-    if (args->text != NULL)
+    if (args->text != EMBED_NULL)
     {
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = *map,
                    .name = args->key,
@@ -397,7 +397,8 @@ EMBED_INLINE int map_changed(const StateSaveCtx *args)
 }
 
 // the change of `key`, not saved, stored in the backups of `folder`, in the file that its key's hash names. The code
-// writes `length` bytes of `text` there with the key, or removes the file where `text` is NULL: 1, or 0 with why given
+// writes `length` bytes of `text` there with the key, or removes the file where `text` is EMBED_NULL: 1, or 0 with why
+// given
 EMBED_INLINE int backup_saved(const StateSaveCtx *args)
 {
     char file[24];
@@ -406,7 +407,7 @@ EMBED_INLINE int backup_saved(const StateSaveCtx *args)
     EMBED_CALL(backup_file, StateSaveCtx, .key = args->key, .out = file);
     EMBED_CALL(executables_in, StateSaveCtx, .folder = args->folder, .name = "backups", .out = backups);
     EMBED_CALL(executables_in, StateSaveCtx, .folder = backups, .name = file, .out = path);
-    if (args->text == NULL)
+    if (args->text == EMBED_NULL)
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
         return 1;
@@ -435,16 +436,16 @@ EMBED_INLINE int backup_saved(const StateSaveCtx *args)
     const int done = EMBED_CALL(machine_map_write, StateSaveCtx, .path = path, .json = &backup, .object = object,
                                 .err_msg = args->err_msg);
     g_platform_guard->buf_release(backup.node, mmgr_owner_of_buf(platform_pool_series(), backup.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&backup), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&backup),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return done;
 }
 
 int state_save(const StateFolderCfg *args)
 {
     Json supplied;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &supplied, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &supplied,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int changed = EMBED_CALL(
         json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &supplied, .text = args->changes,
         .size = args->length, .nodes_more = 0u, .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_state_owner);
@@ -453,7 +454,7 @@ int state_save(const StateFolderCfg *args)
     {
         g_platform_guard->buf_release(supplied.node, mmgr_owner_of_buf(platform_pool_series(), supplied.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&supplied),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
         return 0;
     }
     // what the changes put in the settings or the state: each a key and an entry's text, read as JSON or as a string.
@@ -462,10 +463,10 @@ int state_save(const StateFolderCfg *args)
     const unsigned long long text_more = args->length + 2ULL;
     Json settings;
     Json state;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &settings, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &state, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &settings,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &state,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     unsigned int settings_map = JSON_NONE;
     unsigned int state_map = JSON_NONE;
     char path[PATH_MAX_LEN];
@@ -518,13 +519,13 @@ int state_save(const StateFolderCfg *args)
                           .err_msg = args->err_msg);
     }
     g_platform_guard->buf_release(state.node, mmgr_owner_of_buf(platform_pool_series(), state.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&state), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&state),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(settings.node, mmgr_owner_of_buf(platform_pool_series(), settings.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&settings), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&settings),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(supplied.node, mmgr_owner_of_buf(platform_pool_series(), supplied.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&supplied), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&supplied),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return done;
 }

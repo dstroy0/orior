@@ -277,7 +277,7 @@ EMBED_INLINE void graph_grid_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){plot.x, y, plot.width, 1},
                    .color = palette->line);
         char number[32];
-        VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
+        VerbaLinea line = {number, EMBED_SIZEOF(number), 0u, EMBED_NULL, EMBED_NULL, 0u};
         graph_number_put(&line, value, places);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,
                    .rect = (Rect){plot.x, y - args->laid->row, plot.width, args->laid->row}, .x = plot.x + pad,
@@ -316,7 +316,7 @@ EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                    .rect = (Rect){x, foot - (ruler.height / 2), 1, ruler.height / 2}, .color = palette->line);
         char number[24];
-        VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
+        VerbaLinea line = {number, EMBED_SIZEOF(number), 0u, EMBED_NULL, EMBED_NULL, 0u};
         // a frame of the ruler is a few thousand at most, far inside an unsigned long long
         mmgr_line_decimal(&line, (unsigned long long)frame, 1u);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,

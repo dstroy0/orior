@@ -61,7 +61,7 @@ static void sha256_compress(unsigned int state[SHA256_STATE_WORDS], const unsign
     }
     // the working variables a to h of section 6.2.2 step 2, in that order
     unsigned int working[SHA256_STATE_WORDS];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = working, .src = state, .bytes = sizeof(working));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = working, .src = state, .bytes = EMBED_SIZEOF(working));
     for (unsigned int round = 0u; round < SHA256_SCHEDULE_WORDS; round += 1u)
     {
         const unsigned int big_sigma1 =
@@ -92,7 +92,7 @@ void sha256_bits(const void *data, unsigned long long bits, unsigned char digest
 {
     const unsigned char *const message = (const unsigned char *)data;
     unsigned int state[SHA256_STATE_WORDS];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state, .src = s_initial_state, .bytes = sizeof(state));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state, .src = s_initial_state, .bytes = EMBED_SIZEOF(state));
     // every whole block of the message, then the bytes past the last one, the padding positioned after them
     // (section 5.1.1)
     const unsigned long long whole_bytes = bits / 8ULL;
@@ -103,7 +103,7 @@ void sha256_bits(const void *data, unsigned long long bits, unsigned char digest
         sha256_compress(state, &message[block * SHA256_BLOCK_BYTES]);
     }
     unsigned char tail[2u * SHA256_BLOCK_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = EMBED_SIZEOF(tail), .val = 0);
     const embed_word left = (embed_word)(whole_bytes - (blocks * SHA256_BLOCK_BYTES));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = &message[blocks * SHA256_BLOCK_BYTES], .bytes = left);
     // the bits of a byte the message ends partway through are its most significant, and the 1 the padding begins

@@ -63,7 +63,7 @@ void r2d_skeleton_bits_moved(const R2dSkeletonBitsCfg *args)
         moved[stays ? (place / 64u) : 0u] |= stays ? (bit << (place % 64u)) : 0ULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->bits, .src = moved,
-               .bytes = (embed_word)args->words * sizeof(moved[0]));
+               .bytes = (embed_word)args->words * EMBED_SIZEOF(moved[0]));
 }
 
 void r2d_skeleton_bits_keyed(const R2dSkeletonBitsCfg *args)

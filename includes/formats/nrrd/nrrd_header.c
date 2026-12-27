@@ -200,14 +200,15 @@ static unsigned int nrrd_unsigned(NrrdSpan span, unsigned long long *value)
 unsigned int nrrd_single(NrrdSpan value, unsigned long long *number)
 {
     NrrdSpan rest = value;
-    NrrdSpan token = {NULL, 0ULL};
-    NrrdSpan after = {NULL, 0ULL};
+    NrrdSpan token = {EMBED_NULL, 0ULL};
+    NrrdSpan after = {EMBED_NULL, 0ULL};
     return (nrrd_token(&rest, &token) && nrrd_unsigned(token, number) && !nrrd_token(&rest, &after)) ? 1u : 0u;
 }
 
 unsigned int nrrd_type(NrrdSpan value, NrrdFields *fields)
 {
-    for (embed_word entry = 0u; entry < (sizeof nrrd_type_table / sizeof nrrd_type_table[0u]); entry += 1u)
+    for (embed_word entry = 0u; entry < (EMBED_SIZEOF(nrrd_type_table) / EMBED_SIZEOF(nrrd_type_table[0u]));
+         entry += 1u)
     {
         if (nrrd_equals(value, nrrd_type_table[entry].name))
         {
@@ -241,7 +242,7 @@ unsigned int nrrd_encoding(NrrdSpan value, NrrdFields *fields)
         fields->encoding = NRRD_ENCODING_GZIP;
         return 1u;
     }
-    const unsigned int named = nrrd_listed(value, nrrd_error, sizeof nrrd_error / sizeof nrrd_error[0u]);
+    const unsigned int named = nrrd_listed(value, nrrd_error, EMBED_SIZEOF(nrrd_error) / EMBED_SIZEOF(nrrd_error[0u]));
     {
         EngineNote engine_note;
         engine_note_begun(&engine_note);
@@ -257,7 +258,7 @@ unsigned int nrrd_encoding(NrrdSpan value, NrrdFields *fields)
 
 unsigned int nrrd_space(NrrdSpan value, NrrdFields *fields)
 {
-    for (embed_word entry = 0u; entry < (sizeof nrrd_spaces / sizeof nrrd_spaces[0u]); entry += 1u)
+    for (embed_word entry = 0u; entry < (EMBED_SIZEOF(nrrd_spaces) / EMBED_SIZEOF(nrrd_spaces[0u])); entry += 1u)
     {
         if (nrrd_equals(value, nrrd_spaces[entry].name))
         {
@@ -272,7 +273,7 @@ unsigned int nrrd_space(NrrdSpan value, NrrdFields *fields)
 unsigned int nrrd_sizes(NrrdSpan value, NrrdFields *fields)
 {
     NrrdSpan rest = value;
-    NrrdSpan token = {NULL, 0ULL};
+    NrrdSpan token = {EMBED_NULL, 0ULL};
     unsigned int count = 0u;
     while (nrrd_token(&rest, &token))
     {
@@ -291,7 +292,7 @@ unsigned int nrrd_sizes(NrrdSpan value, NrrdFields *fields)
 unsigned int nrrd_types(NrrdSpan value, NrrdFields *fields)
 {
     NrrdSpan rest = value;
-    NrrdSpan token = {NULL, 0ULL};
+    NrrdSpan token = {EMBED_NULL, 0ULL};
     unsigned int count = 0u;
     while (nrrd_token(&rest, &token))
     {
@@ -311,7 +312,7 @@ unsigned int nrrd_types(NrrdSpan value, NrrdFields *fields)
 unsigned int nrrd_directions(NrrdSpan value, NrrdFields *fields)
 {
     NrrdSpan rest = value;
-    NrrdSpan token = {NULL, 0ULL};
+    NrrdSpan token = {EMBED_NULL, 0ULL};
     unsigned int count = 0u;
     while (nrrd_token(&rest, &token))
     {

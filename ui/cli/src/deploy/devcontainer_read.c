@@ -187,7 +187,7 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = plan, .val = 0, .bytes = sizeof(*plan)});
+    memor.set(&(MemoriaCfg){.dst = plan, .val = 0, .bytes = EMBED_SIZEOF(*plan)});
     // the text at 0 is the empty one
     plan->used = 1u;
     plan->file = EMBED_CALL(cli_devcontainer_plan_text_internal.plan_append, CliDevcontainerPlanTextCtx,
@@ -208,8 +208,9 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     const char *const backward =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = base,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}), .byte = '\\');
-    const char *const cut = ((backward != NULL) && ((forward == NULL) || (backward > forward))) ? backward : forward;
-    if (cut != NULL)
+    const char *const cut =
+        ((backward != EMBED_NULL) && ((forward == EMBED_NULL) || (backward > forward))) ? backward : forward;
+    if (cut != EMBED_NULL)
     {
         base[cut - base] = '\0';
     }
@@ -242,7 +243,7 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
         char tree_name[PATH_MAX_LEN];
         EMBED_CALL(cli_last_by_name, DevcontainerReadCtx, .description = args->description, .path = root,
                    .name = tree_name);
-        VerbaLinea line = {read, sizeof(read), 0ULL};
+        VerbaLinea line = {read, EMBED_SIZEOF(read), 0ULL};
         mmgr_line_put(&line, (composes != 0u) ? "/" : "/workspaces/");
         mmgr_line_put(&line, (composes != 0u) ? "" : tree_name);
         mmgr_line_finish(&line);
@@ -314,7 +315,7 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
 
 int devcontainer_plan(const DevcontainerRootCfg *args)
 {
-    CliDevcontainerDescription read = {NULL, NULL, 0};
+    CliDevcontainerDescription read = {EMBED_NULL, EMBED_NULL, 0};
     CliDevcontainerDescription *const description = &read;
     const int done = EMBED_CALL(cli_plan_read, DevcontainerReadCtx, .description = description, .root = args->root,
                                 .plan = args->plan_out, .err_msg = args->err_msg);

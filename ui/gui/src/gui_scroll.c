@@ -30,7 +30,7 @@ void gui_scroll_stop(void)
 void gui_scroll_adopt(const GuiScrollCfg *args)
 {
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    if ((frame == NULL) || ((frame->top == s_scroll.top_sent) && (frame->left == s_scroll.left_sent)))
+    if ((frame == EMBED_NULL) || ((frame->top == s_scroll.top_sent) && (frame->left == s_scroll.left_sent)))
     {
         return;
     }
@@ -47,7 +47,7 @@ void gui_scroll_adopt(const GuiScrollCfg *args)
 void gui_scroll_to(const GuiScrollCfg *args)
 {
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    const unsigned long long widest = (frame != NULL) ? frame->widest : 0ULL;
+    const unsigned long long widest = (frame != EMBED_NULL) ? frame->widest : 0ULL;
     const double max_across = (widest > args->columns) ? ((double)(widest - args->columns) * (double)args->cell) : 0.0;
     s_scroll.down_to = args->down;
     // a scroll that the code asks for ends a flick, and the wheel gives the next flick its speed after this call
@@ -99,7 +99,7 @@ int gui_scroll_drag_send(const GuiScrollCfg *args)
         return 0;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewInput put = {.type = VIEW_SCROLL, .top = s_scroll.drag_top};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &put, .err_msg = &err_msg);
     s_scroll.drag_top = ~0ULL;
@@ -109,7 +109,7 @@ int gui_scroll_drag_send(const GuiScrollCfg *args)
 int gui_scroll_step(const GuiScrollCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned long long now_ms = clock_milliseconds();
     const unsigned long long since_ms = now_ms - s_scroll.stepped_ms;
     s_scroll.stepped_ms = now_ms;
@@ -243,7 +243,7 @@ int gui_autoscroll_step(const GuiScrollCfg *args)
     {
         return 0;
     }
-    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
+    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL)
     {
         s_scroll.autoscroll = 0;
         return 0;

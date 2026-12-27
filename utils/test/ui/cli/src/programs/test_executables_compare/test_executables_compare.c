@@ -15,7 +15,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's calls give: the tree's commit, whether its tree is clean and whether git answers. Also the folder
-// that the job names, and where dotnet is, NULL for nowhere
+// that the job names, and where dotnet is, EMBED_NULL for nowhere
 static const char *s_commit;
 static int s_clean;
 static int s_git_answers;
@@ -35,12 +35,12 @@ static int head_given(const CliGitRootCommitCfg *args)
 static const char *first_given(const ExecutablesKeyCtx *args)
 {
     return cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = "folder", .cap = POOL_BYTES}) ? s_folder
-                                                                                                     : args->fallback;
+                                                                                                 : args->fallback;
 }
 
 static int dotnet_given(const ExecutablesToolCfg *args)
 {
-    if (s_dotnet == NULL)
+    if (s_dotnet == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, "no dotnet");
         return 0;
@@ -64,12 +64,12 @@ static const ExecutablesToolNs s_test_tool = {.program = dotnet_given};
 
 // what the comparison printed, and the folder of a case's tree
 static char s_printed[4096];
-static VerbaLinea s_print = {s_printed, sizeof(s_printed), 0ULL};
+static VerbaLinea s_print = {s_printed, EMBED_SIZEOF(s_printed), 0ULL};
 static char s_dir[PATH_MAX_LEN];
 // the command a case makes, and the line shown for it
 static Command s_command;
 static char s_shown[4096];
-static VerbaLinea s_show = {s_shown, sizeof(s_shown), 0ULL};
+static VerbaLinea s_show = {s_shown, EMBED_SIZEOF(s_shown), 0ULL};
 
 static void line_printed(const EachLineSizeCfg *args)
 {
@@ -105,8 +105,8 @@ static void bytes_written(const char *name, const unsigned char *bytes, unsigned
 static void compared(const char *id, const char *file)
 {
     s_print.at = 0ULL;
-    executables_compare_build(&(ExecutablesCfg){
-        .root = s_dir, .id = id, .sink = {.print = line_printed, .context = &s_print}, .file = file});
+    executables_compare_build(
+        &(ExecutablesCfg){.root = s_dir, .id = id, .sink = {.print = line_printed, .context = &s_print}, .file = file});
     (void)mmgr_line_finish(&s_print);
 }
 
@@ -127,16 +127,16 @@ static void kept_folders_made(void)
 static void command_made(const char *file, int system)
 {
     s_show.at = 0ULL;
-    executables_run_command(&(ExecutablesValuesCfg){.values = NULL,
-                                                           .root = s_dir,
-                                                           .file = file,
-                                                           .system = system,
-                                                           .command = &s_command,
-                                                           .displayed_verba_linea_pointer = &s_show});
+    executables_run_command(&(ExecutablesValuesCfg){.values = EMBED_NULL,
+                                                    .root = s_dir,
+                                                    .file = file,
+                                                    .system = system,
+                                                    .command = &s_command,
+                                                    .displayed_verba_linea_pointer = &s_show});
     (void)mmgr_line_finish(&s_show);
 }
 
-// the value of the setting `name` of the command, NULL where it has none
+// the value of the setting `name` of the command, EMBED_NULL where it has none
 static const char *setting_of(const char *name)
 {
     for (unsigned int at = 0u; at < s_command.settings; at += 1u)
@@ -146,7 +146,7 @@ static const char *setting_of(const char *name)
             return s_command.setting[at].value;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void setUp(void)
@@ -159,7 +159,7 @@ void setUp(void)
     s_dotnet = "/usr/share/dotnet/dotnet";
     s_printed[0] = '\0';
     s_shown[0] = '\0';
-    memor.set(&(MemoriaCfg){.dst = &s_command, .val = 0, .bytes = sizeof(s_command)});
+    memor.set(&(MemoriaCfg){.dst = &s_command, .val = 0, .bytes = EMBED_SIZEOF(s_command)});
     cli_unity_folder("executables_compare", s_dir);
 }
 
@@ -184,7 +184,7 @@ void test_a_build_of_a_tree_that_is_not_clean_or_not_in_git_compares_nothing(voi
 void test_a_job_whose_id_passes_the_room_of_a_path_compares_nothing(void)
 {
     static char s_id[PATH_MAX_LEN + 200u];
-    VerbaLinea line = {s_id, sizeof(s_id), 0ULL};
+    VerbaLinea line = {s_id, EMBED_SIZEOF(s_id), 0ULL};
     mmgr_line_put(&line, "executable/");
     for (unsigned int at = 0u; at < (PATH_MAX_LEN + 150u); at += 1u)
     {
@@ -209,7 +209,7 @@ void test_the_first_build_of_a_commit_is_kept_for_the_next(void)
     compared("executable/Cargo.toml:app", file);
     TEST_ASSERT_EQUAL_STRING("", s_printed);
     path_of(TEST_KEPT "/app", kept);
-    const unsigned long long size = qry_member_file_read(kept, (unsigned char *)read, sizeof(read) - 1u);
+    const unsigned long long size = qry_member_file_read(kept, (unsigned char *)read, EMBED_SIZEOF(read) - 1u);
     read[size] = '\0';
     TEST_ASSERT_EQUAL_STRING("program", read);
 }
@@ -264,16 +264,16 @@ void test_a_windows_program_whose_time_stamp_changed_names_the_field_and_the_lin
     static unsigned char s_old[0x100];
     static unsigned char s_now[0x100];
     char file[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = sizeof(s_old)});
+    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = EMBED_SIZEOF(s_old)});
     s_old[0] = 'M';
     s_old[1] = 'Z';
     s_old[0x3c] = 0x80u;
     memor.cpy(&(MemoriaCfg){.dst = s_old + 0x80, .src = "RxyzRich", .bytes = 8u});
-    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = s_old, .bytes = sizeof(s_now)});
+    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = s_old, .bytes = EMBED_SIZEOF(s_now)});
     s_now[0x89] = 0x55u;
     kept_folders_made();
-    bytes_written(TEST_KEPT "/app.exe", s_old, sizeof(s_old));
-    bytes_written("app.exe", s_now, sizeof(s_now));
+    bytes_written(TEST_KEPT "/app.exe", s_old, EMBED_SIZEOF(s_old));
+    bytes_written("app.exe", s_now, EMBED_SIZEOF(s_now));
     path_of("app.exe", file);
     compared("executable/Cargo.toml:app", file);
     CLI_TEST_ASSERT_CONTAINS(command_line_message("executables-compare.header-timestamp"), s_printed);
@@ -285,27 +285,27 @@ void test_a_windows_program_with_no_rich_header_or_a_change_past_its_stamp_gets_
     static unsigned char s_old[0x100];
     static unsigned char s_now[0x100];
     char file[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = sizeof(s_old)});
+    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = EMBED_SIZEOF(s_old)});
     s_old[0] = 'M';
     s_old[1] = 'Z';
     s_old[0x3c] = 0x80u;
     s_old[0x86] = 'R';
-    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = s_old, .bytes = sizeof(s_now)});
+    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = s_old, .bytes = EMBED_SIZEOF(s_now)});
     s_now[0x89] = 0x55u;
     s_now[0xf0] = 0x55u;
     kept_folders_made();
-    bytes_written(TEST_KEPT "/app.exe", s_old, sizeof(s_old));
-    bytes_written("app.exe", s_now, sizeof(s_now));
+    bytes_written(TEST_KEPT "/app.exe", s_old, EMBED_SIZEOF(s_old));
+    bytes_written("app.exe", s_now, EMBED_SIZEOF(s_now));
     path_of("app.exe", file);
     compared("executable/Cargo.toml:app", file);
     CLI_TEST_ASSERT_CONTAINS(command_line_message("executables-compare.header-timestamp"), s_printed);
     CLI_TEST_ASSERT_NOT_CONTAINS(command_line_message("executables-compare.msvc-brepro-hint"), s_printed);
     s_old[0x3c] = 0xf8u;
-    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = s_old, .bytes = sizeof(s_now)});
+    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = s_old, .bytes = EMBED_SIZEOF(s_now)});
     memor.cpy(&(MemoriaCfg){.dst = s_old + 0xfd, .src = "Ric", .bytes = 3u});
     memor.cpy(&(MemoriaCfg){.dst = s_now + 0xfd, .src = "Rid", .bytes = 3u});
-    bytes_written(TEST_KEPT "/app.exe", s_old, sizeof(s_old));
-    bytes_written("app.exe", s_now, sizeof(s_now));
+    bytes_written(TEST_KEPT "/app.exe", s_old, EMBED_SIZEOF(s_old));
+    bytes_written("app.exe", s_now, EMBED_SIZEOF(s_now));
     compared("executable/Cargo.toml:app", file);
     CLI_TEST_ASSERT_NOT_CONTAINS(command_line_message("executables-compare.msvc-brepro-hint"), s_printed);
 }
@@ -341,9 +341,9 @@ void test_a_build_whose_kept_folder_cannot_be_named_or_made_keeps_nothing(void)
     s_commit = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
                "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
     compared(id_of(PATH_MAX_LEN - folder - 100ULL), file);
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = EMBED_SIZEOF(s_name) - 1u});
     s_name[0] = '/';
-    s_name[sizeof(s_name) - 1u] = '\0';
+    s_name[EMBED_SIZEOF(s_name) - 1u] = '\0';
     compared(id_of(PATH_MAX_LEN - folder - 300ULL), s_name);
     s_commit = "0123456789abcdef";
     cli_unity_file(s_dir, "build", "a file in the place of the folder");
@@ -404,7 +404,7 @@ void test_a_program_with_no_runtime_config_or_no_dotnet_runs_without_dotnets_roo
     command_made(file, 0);
     TEST_ASSERT_NULL(setting_of("DOTNET_ROOT"));
     cli_unity_file(s_dir, "Hello.runtimeconfig.json", "{}");
-    s_dotnet = NULL;
+    s_dotnet = EMBED_NULL;
     command_made(file, 0);
     TEST_ASSERT_NULL(setting_of("DOTNET_ROOT"));
     s_dotnet = "dotnet";
@@ -419,8 +419,8 @@ void test_a_program_with_no_runtime_config_or_no_dotnet_runs_without_dotnets_roo
 void test_a_program_named_past_a_path_takes_no_runtime_config(void)
 {
     static char s_file[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_file, .val = 'f', .bytes = sizeof(s_file) - 1u});
-    s_file[sizeof(s_file) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_file, .val = 'f', .bytes = EMBED_SIZEOF(s_file) - 1u});
+    s_file[EMBED_SIZEOF(s_file) - 1u] = '\0';
     command_made(s_file, 0);
     TEST_ASSERT_NULL(setting_of("DOTNET_ROOT"));
 }
@@ -467,11 +467,11 @@ void test_a_short_commit_is_named_whole_and_bytes_in_a_row_are_one_range(void)
 static void builds_written(const unsigned char *old, unsigned int changed, char *file)
 {
     static unsigned char s_now[0x100];
-    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = old, .bytes = sizeof(s_now)});
+    memor.cpy(&(MemoriaCfg){.dst = s_now, .src = old, .bytes = EMBED_SIZEOF(s_now)});
     s_now[changed] = 0x55u;
     kept_folders_made();
     bytes_written(TEST_KEPT "/app.exe", old, 0x100ULL);
-    bytes_written("app.exe", s_now, sizeof(s_now));
+    bytes_written("app.exe", s_now, EMBED_SIZEOF(s_now));
     path_of("app.exe", file);
 }
 
@@ -479,7 +479,7 @@ void test_a_windows_program_with_no_r_before_its_stamp_gets_no_hint(void)
 {
     static unsigned char s_old[0x100];
     char file[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = sizeof(s_old)});
+    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = EMBED_SIZEOF(s_old)});
     s_old[0] = 'M';
     s_old[1] = 'Z';
     s_old[0x3c] = 0x80u;
@@ -493,7 +493,7 @@ void test_a_windows_program_of_msvcs_linker_whose_stamp_is_the_same_gets_no_hint
 {
     static unsigned char s_old[0x100];
     char file[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = sizeof(s_old)});
+    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = EMBED_SIZEOF(s_old)});
     s_old[0] = 'M';
     s_old[1] = 'Z';
     s_old[0x3c] = 0xf0u;
@@ -508,7 +508,7 @@ void test_a_program_that_starts_with_no_dos_header_is_no_windows_program(void)
 {
     static unsigned char s_old[0x100];
     char file[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = sizeof(s_old)});
+    memor.set(&(MemoriaCfg){.dst = s_old, .val = 0, .bytes = EMBED_SIZEOF(s_old)});
     s_old[0] = 'M';
     s_old[1] = 'A';
     s_old[0x3c] = 0x80u;
@@ -529,12 +529,12 @@ void test_a_run_whose_root_is_too_long_for_its_env_takes_none(void)
     s_root[0] = '/';
     s_root[PATH_MAX_LEN - 3u] = '\0';
     s_show.at = 0ULL;
-    executables_run_command(&(ExecutablesValuesCfg){.values = NULL,
-                                                           .root = s_root,
-                                                           .file = "app",
-                                                           .system = 0,
-                                                           .command = &s_command,
-                                                           .displayed_verba_linea_pointer = &s_show});
+    executables_run_command(&(ExecutablesValuesCfg){.values = EMBED_NULL,
+                                                    .root = s_root,
+                                                    .file = "app",
+                                                    .system = 0,
+                                                    .command = &s_command,
+                                                    .displayed_verba_linea_pointer = &s_show});
     (void)mmgr_line_finish(&s_show);
     TEST_ASSERT_NULL(setting_of("A"));
     TEST_ASSERT_EQUAL_STRING("app", s_shown);
@@ -543,7 +543,7 @@ void test_a_run_whose_root_is_too_long_for_its_env_takes_none(void)
 void test_a_run_of_the_root_or_of_a_name_past_it_shows_how_it_is_named(void)
 {
     char file[PATH_MAX_LEN];
-    VerbaLinea line = {file, sizeof(file), 0ULL};
+    VerbaLinea line = {file, EMBED_SIZEOF(file), 0ULL};
     command_made(s_dir, 0);
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "\\app");

@@ -63,13 +63,13 @@ typedef struct
     int wrap_pending;
 } TerminalCursor;
 
-// An xterm: its size, and the key of the text it writes into, NULL before the text goes into the store. Also whether
-// that text has pages. Also its edits since they last went through to its file, and the main screen's first line, with
-// the history the lines above it. Also the first line of the screen that it draws on, the main screen's or the second's
-// after it. Then the command in its read and the answer for the shell, each in its own bytes.
+// An xterm: its size, and the key of the text it writes into, EMBED_NULL before the text goes into the store. Also
+// whether that text has pages. Also its edits since they last went through to its file, and the main screen's first
+// line, with the history the lines above it. Also the first line of the screen that it draws on, the main screen's or
+// the second's after it. Then the command in its read and the answer for the shell, each in its own bytes.
 //
-// Then the folder that takes the path of a folder that the shell reports, NULL for none, and its bytes. With it go
-// whether the shell reported a folder since the terminal last read it, and whether it ever did. Then the cursor, the
+// Then the folder that takes the path of a folder that the shell reports, EMBED_NULL for none, and its bytes. With it
+// go whether the shell reported a folder since the terminal last read it, and whether it ever did. Then the cursor, the
 // region that scrolls and the saved cursor, and the modes. Then where the read of the output is, and the bytes of a
 // character cut across two writes. Then whether the text or the cursor moved since the window last drew them. Last,
 // whether the text refused an edit, after which the xterm writes no more bytes into it
@@ -122,7 +122,7 @@ int terminal_xterm_resize(const TerminalXtermSizeCfg *args);
 // was among the rest. The call returns how many it took out
 unsigned long long terminal_xterm_trim(const TerminalXtermRetainCfg *args);
 // the units of the text's line `line`, read through the pages for a paged text. They are in a cell of the temporary
-// tier that the caller gives back with buf_release, and their count goes into `count`. The cell, or NULL
+// tier that the caller gives back with buf_release, and their count goes into `count`. The cell, or EMBED_NULL
 // with the count 0 where the line has no units or the cells cannot meet them
 unsigned short *terminal_xterm_line_units_alloc(const TerminalXtermLineCfg *args);
 // `size` bytes of a shell's output read into the text, a character or a sequence cut by the end read on with the next

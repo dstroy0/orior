@@ -23,11 +23,11 @@ static int zarr_shard_index(ZarrWalk *walk, const char *path, long long file_byt
     unsigned char *const raw = (unsigned char *)platform_cell_taken(
         (embed_word)index_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const index =
-        (unsigned long long *)platform_cell_taken((embed_word)(entries * 2ULL * sizeof(unsigned long long)),
+        (unsigned long long *)platform_cell_taken((embed_word)(entries * 2ULL * EMBED_SIZEOF(unsigned long long)),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned long long at =
         (layout->index_at_start != 0u) ? 0ULL : ((unsigned long long)file_bytes - index_bytes);
-    int ok = (raw != NULL) && (index != NULL) &&
+    int ok = (raw != EMBED_NULL) && (index != EMBED_NULL) &&
              (zarr_file_read(walk, path, at, index_bytes, raw) == (long long)index_bytes);
     if (ok && (layout->index_chain.crc32c != 0u))
     {
@@ -98,7 +98,7 @@ static int zarr_leaf(ZarrWalk *walk, const unsigned long long *position)
             {
                 return 0;
             }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->cached_shard, .src = shard, .bytes = sizeof(shard));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->cached_shard, .src = shard, .bytes = EMBED_SIZEOF(shard));
             walk->shard_valid = 1u;
         }
         const unsigned long long offset = walk->shard_index[entry * 2ULL];
@@ -201,8 +201,9 @@ static void zarr_fill(const ZarrReadRequest *request, unsigned long long bytes, 
 
 long long zarr_read(const ZarrReadRequest *request)
 {
-    if ((request == NULL) || (request->layout == NULL) || (request->tools == NULL) || (request->tools->read == NULL) ||
-        (request->tools->size == NULL) || (request->root == NULL) || (request->out == NULL))
+    if ((request == EMBED_NULL) || (request->layout == EMBED_NULL) || (request->tools == EMBED_NULL) ||
+        (request->tools->read == EMBED_NULL) || (request->tools->size == EMBED_NULL) || (request->root == EMBED_NULL) ||
+        (request->out == EMBED_NULL))
     {
         return ZARR_ERROR;
     }
@@ -210,13 +211,14 @@ long long zarr_read(const ZarrReadRequest *request)
     const unsigned int rank = layout->extent.rank;
     const unsigned int element_bytes = layout->extent.element_bytes;
     if ((rank == 0u) || (rank > ENGINE_ARRAY_RANK) || (element_bytes == 0u) || (element_bytes > 8u) ||
-        ((element_bytes & (element_bytes - 1u)) != 0u) || ((request->low == NULL) != (request->high == NULL)) ||
-        (layout->chain.count > 1u) || (layout->inner_chain.count > 1u))
+        ((element_bytes & (element_bytes - 1u)) != 0u) ||
+        ((request->low == EMBED_NULL) != (request->high == EMBED_NULL)) || (layout->chain.count > 1u) ||
+        (layout->inner_chain.count > 1u))
     {
         return ZARR_ERROR;
     }
     ZarrWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = EMBED_SIZEOF(walk), .val = 0);
     walk.request = request;
     walk.rank = rank;
     walk.element_bytes = element_bytes;
@@ -224,11 +226,11 @@ long long zarr_read(const ZarrReadRequest *request)
     unsigned long long total = element_bytes;
     unsigned long long leaf_bytes = element_bytes;
     unsigned int seen[ENGINE_ARRAY_RANK];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seen, .bytes = sizeof(seen), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seen, .bytes = EMBED_SIZEOF(seen), .val = 0);
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
         // without a box, the read takes `first` to `end` on the first axis and each other axis whole
-        const int boxed = request->low != NULL;
+        const int boxed = request->low != EMBED_NULL;
         walk.low[axis] = boxed ? request->low[axis] : ((axis == 0u) ? request->first : 0ULL);
         walk.high[axis] = boxed ? request->high[axis] : ((axis == 0u) ? request->end : layout->extent.sizes[axis]);
         const unsigned int placed = layout->order[axis];
@@ -252,7 +254,7 @@ long long zarr_read(const ZarrReadRequest *request)
     walk.chunk = (unsigned char *)platform_cell_taken((embed_word)leaf_bytes, platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY);
     walk.chunk_capacity = leaf_bytes;
-    if (walk.chunk == NULL)
+    if (walk.chunk == EMBED_NULL)
     {
         return ZARR_ERROR;
     }
@@ -303,7 +305,7 @@ static long long zarr_cursor_fetched(void *context, unsigned long long at, unsig
 
 void zarr_cursor_released(ZarrCursor *cursor)
 {
-    if ((cursor != NULL) && (cursor->open != 0))
+    if ((cursor != EMBED_NULL) && (cursor->open != 0))
     {
         zstd_stream_released(&cursor->stream);
         cursor->open = 0;
@@ -369,7 +371,7 @@ static int zarr_cursor_at(ZarrCursor *cursor, const ZarrReadRequest *request, un
         return 1;
     }
     zarr_cursor_released(cursor);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cursor->path, .src = path, .bytes = sizeof(path));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cursor->path, .src = path, .bytes = EMBED_SIZEOF(path));
     cursor->at = 0ULL;
     // a chunk whose frame has no stream, such as one with a checksum, reads whole
     cursor->open = (platform_file_size(path, &cursor->file_bytes) != 0) &&
@@ -381,8 +383,8 @@ void zarr_cursor_opened(ZarrCursor *cursor, const ZarrReadRequest *request)
 {
     unsigned long long skip = 0ULL;
     unsigned long long total = 0ULL;
-    if ((cursor != NULL) && (request != NULL) && (request->layout != NULL) && (request->low != NULL) &&
-        (request->high != NULL))
+    if ((cursor != EMBED_NULL) && (request != EMBED_NULL) && (request->layout != EMBED_NULL) &&
+        (request->low != EMBED_NULL) && (request->high != EMBED_NULL))
     {
         (void)zarr_cursor_at(cursor, request, &skip, &total);
     }
@@ -390,8 +392,8 @@ void zarr_cursor_opened(ZarrCursor *cursor, const ZarrReadRequest *request)
 
 long long zarr_cursor_read(ZarrCursor *cursor, const ZarrReadRequest *request)
 {
-    if ((cursor == NULL) || (request == NULL) || (request->layout == NULL) || (request->low == NULL) ||
-        (request->high == NULL) || (request->out == NULL))
+    if ((cursor == EMBED_NULL) || (request == EMBED_NULL) || (request->layout == EMBED_NULL) ||
+        (request->low == EMBED_NULL) || (request->high == EMBED_NULL) || (request->out == EMBED_NULL))
     {
         return ZARR_ERROR;
     }
@@ -401,7 +403,7 @@ long long zarr_cursor_read(ZarrCursor *cursor, const ZarrReadRequest *request)
     {
         return zarr_read(request);
     }
-    const long long skipped = zstd_stream_read(&cursor->stream, NULL, skip - cursor->at);
+    const long long skipped = zstd_stream_read(&cursor->stream, EMBED_NULL, skip - cursor->at);
     const long long read = (skipped >= 0LL) ? zstd_stream_read(&cursor->stream, request->out, total) : -1LL;
     if (read != (long long)total)
     {

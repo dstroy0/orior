@@ -86,11 +86,11 @@ int platform_machine_name(VerbaLinea *out)
 {
     char own[256];
     own[0] = '\0';
-    if (kernel_gethostname(own, sizeof(own) - 1u) != 0)
+    if (kernel_gethostname(own, EMBED_SIZEOF(own) - 1u) != 0)
     {
         return 0;
     }
-    own[sizeof(own) - 1u] = '\0';
+    own[EMBED_SIZEOF(own) - 1u] = '\0';
     mmgr_line_put(out, own);
     return (own[0] != '\0') && mmgr_line_ok(out);
 }
@@ -102,7 +102,7 @@ unsigned long long standard_output(void)
 
 unsigned int command_line_arguments(const CapacityCountCtx *args)
 {
-    if (args->supplied == NULL)
+    if (args->supplied == EMBED_NULL)
     {
         return arguments_own_read(args->words_read, args->capacity_u32);
     }
@@ -122,7 +122,7 @@ void console_let_go(void)
 
 int platform_folder_current(const PathCapacityCtx *args)
 {
-    return kernel_getcwd(args->path_out, args->capacity_bytes) != NULL;
+    return kernel_getcwd(args->path_out, args->capacity_bytes) != EMBED_NULL;
 }
 
 int platform_file_runnable(const PathFileCtx *args)
@@ -151,7 +151,7 @@ int platform_socket_connect(const ErrMsgCtx *args)
 {
     args->sock_out->handle = 0ULL;
     char service[16];
-    VerbaLinea service_line = {service, sizeof(service), 0ULL};
+    VerbaLinea service_line = {service, EMBED_SIZEOF(service), 0ULL};
     mmgr_line_decimal(&service_line, args->port, 0u);
     mmgr_line_finish(&service_line);
     KernelAddressIp address;
@@ -166,7 +166,7 @@ int platform_socket_connect(const ErrMsgCtx *args)
         return 0;
     }
     int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
-    if ((made >= 0) && (kernel_connect(made, &address, sizeof(address)) != 0))
+    if ((made >= 0) && (kernel_connect(made, &address, EMBED_SIZEOF(address)) != 0))
     {
         kernel_close(made);
         made = -1;
@@ -182,7 +182,7 @@ int platform_socket_connect(const ErrMsgCtx *args)
         return 0;
     }
     const int no_delay = 1;
-    kernel_setsockopt(made, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &no_delay, sizeof(no_delay));
+    kernel_setsockopt(made, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &no_delay, EMBED_SIZEOF(no_delay));
     // a descriptor is not negative; one past it so that 0 is for none
     args->sock_out->handle = (unsigned long long)made + 1ULL;
     return 1;
@@ -239,13 +239,15 @@ long long platform_socket_some(const CapacityCtx *args)
 void command_line_socket_wait(const SockCtx *args)
 {
     KernelSpan wait = {(kernel_time)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
-    kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_RCVTIMEO, &wait, sizeof(wait));
+    kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_RCVTIMEO, &wait,
+                      EMBED_SIZEOF(wait));
 }
 
 void command_line_socket_write_wait(const SockCtx *args)
 {
     KernelSpan wait = {(kernel_time)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
-    kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_SNDTIMEO, &wait, sizeof(wait));
+    kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_SNDTIMEO, &wait,
+                      EMBED_SIZEOF(wait));
 }
 
 void command_line_socket_end(const SockCtx *args)
@@ -270,10 +272,10 @@ int command_line_port_free(const ErrMsgPortCtx *args)
     unsigned int *port = args->port_pointer;
     const int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
     KernelAddressIp address;
-    memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
+    memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = EMBED_SIZEOF(address)});
     address.sin_family = KERNEL_AF_INET;
     address.sin_addr.s_addr = kernel_htonl(KERNEL_INADDR_LOOPBACK);
-    kernel_socklen size = (kernel_socklen)sizeof(address);
+    kernel_socklen size = (kernel_socklen)EMBED_SIZEOF(address);
     const int bound = (made >= 0) && (kernel_bind(made, (const struct sockaddr *)&address, size) == 0) &&
                       (kernel_getsockname(made, (struct sockaddr *)&address, &size) == 0);
     if (made >= 0)

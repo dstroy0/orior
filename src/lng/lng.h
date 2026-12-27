@@ -61,7 +61,7 @@ extern "C"
         char where[LNG_WHERE_BYTES];
     } LngUse;
     // The words of a file, each with the place of its first use, in the order of the words. One cell of the temporary
-    // tier holds `room` uses. Where `use` is NULL, each put counts. lng_uses_ended gives the cell back
+    // tier holds `room` uses. Where `use` is EMBED_NULL, each put counts. lng_uses_ended gives the cell back
     typedef struct
     {
         LngUse *use;
@@ -157,7 +157,8 @@ extern "C"
     void lng_table_read(const char *const *line, unsigned int lines, LngTable *table, LngNotes *defects);
     // every cell `table` holds given back, and the table zeros again
     void lng_table_free(LngTable *table);
-    // the cell of the row `row` under the last column of the head named `column`, or NULL where the head names none
+    // the cell of the row `row` under the last column of the head named `column`, or EMBED_NULL where the head names
+    // none
     const char *lng_cell(const LngTable *table, unsigned int row, const char *column);
     // The operator columns the row `row` marks, into `operators`, in the order of their names
     void lng_operators_of(const LngTable *table, unsigned int row, LngFew *operators);
@@ -170,7 +171,7 @@ extern "C"
     // Findings of one table alone, put into `findings`. Two words of one type that mark the same operators, width,
     // sign and C type are a finding. One word of two types in one target is a finding too
     void lng_table_findings(const LngTable *table, LngNotes *findings);
-    // The form names the schema `text` lists, into `names` where it is not NULL. The answer is their count
+    // The form names the schema `text` lists, into `names` where it is not EMBED_NULL. The answer is their count
     unsigned long long lng_schema_forms(const char *text, LngWord *names);
     // Every word of a ruleset at `path`, from `lines` of its lines at `line`, into `used` with the place of its first
     // use. `used` starts empty. The words are the record a line opens with, the name it gives and its parameter names.
@@ -213,7 +214,8 @@ extern "C"
     // the name of a state is a finding
     void lng_asm_check(const LngTable *table, LngNotes *defects, LngNotes *findings);
     // The ladder anchor of what a transition does to one side, `operation`. It is copy where the side keeps its bit
-    // (`=`), and invert where the side reaches the other bit (`0` or `1`). NULL where the side holds no pair bit (`-`)
+    // (`=`), and invert where the side reaches the other bit (`0` or `1`). EMBED_NULL where the side holds no pair bit
+    // (`-`)
     const char *lng_side_anchor(const char *operation);
     // The transpiler form of the transition at `row` of the gsm table `table`: the transpiler word of each side's
     // anchor, into `left` and `right`. The result is 1, or 0 where a side holds no pair bit. It is 0 too where no
@@ -228,8 +230,8 @@ extern "C"
     // The ladder anchor that the .g operator `symbol` compiles to, and so its gsm: the cases of that anchor. The core
     // op of the high order table `hol` that marks the operator goes into `word`. That word crosses to the transpiler
     // word that its `transpiler` cell names, or else to the transpiler word of its own name. The result is the anchor
-    // of that transpiler word. It is NULL where no core op marks the operator, and then `word` is NULL too. It is NULL
-    // where the transpiler word has no anchor
+    // of that transpiler word. It is EMBED_NULL where no core op marks the operator, and then `word` is EMBED_NULL too.
+    // It is EMBED_NULL where the transpiler word has no anchor
     const char *lng_g_anchor(const LngTable *hol, const LngTable *transpiler, const char *symbol, const char **word);
     // The .g operators of `hol` that compile to gsm, and their count. Each operator that a row marks and that has no
     // gsm cases goes into `findings`
@@ -268,9 +270,9 @@ extern "C"
     void lng_targets_holes(const LngTable *const *targets, const char *const *names, unsigned int count,
                            LngNotes *defects, LngNotes *findings);
     // The lift of one bridge word, `bridge`, from the table `from`, named `from_name`, to the table `to`, named
-    // `to_name`. The result is the word of `to` for it. The lift refuses with NULL where the transpiler has no word
-    // `bridge`. It refuses where `bridge` is no thing and has no ladder anchor, and so no gsm cases. It refuses too
-    // where a side has no witnessed row for it. Each refusal names the row and goes into `refusals`
+    // `to_name`. The result is the word of `to` for it. The lift refuses with EMBED_NULL where the transpiler has no
+    // word `bridge`. It refuses where `bridge` is no thing and has no ladder anchor, and so no gsm cases. It refuses
+    // too where a side has no witnessed row for it. Each refusal names the row and goes into `refusals`
     //
     // The code of the lift is LngLift.lean in theory/lng, compiled to C, and lng_lift.c passes it the columns of the
     // tables. A program that calls lng_lift links Lng_LngLift.a and the Lean runtime
@@ -281,7 +283,7 @@ extern "C"
     void lng_theorem_names(const char *const *line, unsigned int lines, LngWords *names);
     // The proofs of the target table `target`, named `name`, against the theorems of its Lean file at `path`. Each
     // witnessed relation row needs a theorem with the name of its bridge word, and a finding goes into `findings`
-    // for each row with none. Where `theorems` is NULL, the target has no Lean file, and that is one finding
+    // for each row with none. Where `theorems` is EMBED_NULL, the target has no Lean file, and that is one finding
     void lng_target_proofs(const LngTable *target, const char *name, const char *path, const LngWords *theorems,
                            LngNotes *findings);
 #ifdef __cplusplus

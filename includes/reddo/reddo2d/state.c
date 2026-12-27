@@ -31,7 +31,7 @@ static void state_entries_kept(Reddo2dStateTrack *track, unsigned int first)
 {
     const unsigned int kept = track->count - first;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &track->entries[0], .src = &track->entries[first],
-               .bytes = (unsigned long long)kept * sizeof(Reddo2dStateEntry));
+               .bytes = (unsigned long long)kept * EMBED_SIZEOF(Reddo2dStateEntry));
     track->count = kept;
 }
 
@@ -226,7 +226,7 @@ static void state_entry_posed(Reddo2dPose *pose, const Reddo2dStateEntry *entry,
     const Reddo2dTrackEntry *const play = &entry->play;
     const int keyed = play->animation != REDDO2D_NONE;
     const int additive = keyed && (entry->additive != 0u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose, .src = additive ? setup : base, .bytes = sizeof(Reddo2dPose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pose, .src = additive ? setup : base, .bytes = EMBED_SIZEOF(Reddo2dPose));
     if (!keyed)
     {
         return;
@@ -248,7 +248,7 @@ void reddo2d_state_applied(const Reddo2dStateCfg *args)
 {
     Reddo2dState *const state = args->state;
     const Reddo2dPose *const setup = args->pose_read;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &state->lower, .src = setup, .bytes = sizeof(Reddo2dPose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &state->lower, .src = setup, .bytes = EMBED_SIZEOF(Reddo2dPose));
     for (unsigned int at = 0u; at < REDDO2D_TRACKS; at += 1u)
     {
         const Reddo2dStateTrack *const track = &state->tracks[at];
@@ -269,7 +269,7 @@ void reddo2d_state_applied(const Reddo2dStateCfg *args)
         const float alpha = (at == 0u) ? STATE_WHOLE : arith_clamp_f32(track->alpha, 0.0f, STATE_WHOLE);
         state_mixed(&state->lower, &state->mixed, alpha);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose, .src = &state->lower, .bytes = sizeof(Reddo2dPose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose, .src = &state->lower, .bytes = EMBED_SIZEOF(Reddo2dPose));
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = args->pose, .physics = args->physics,
                .physics_mode = REDDO2D_PHYSICS_UPDATE, .time = state->time);
 }

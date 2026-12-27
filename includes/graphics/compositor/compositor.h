@@ -277,7 +277,7 @@ typedef struct
     float shadow_back;
     embed_u32 rendering;
 } CompositorLamp;
-_Static_assert(sizeof(CompositorLamp) == 168u, "a lamp is 168 bytes of 4-byte fields, with no padding");
+_Static_assert(EMBED_SIZEOF(CompositorLamp) == 168u, "a lamp is 168 bytes of 4-byte fields, with no padding");
 
 // A point of a freeform lamp, in the pixels of the surface
 typedef struct
@@ -411,7 +411,7 @@ typedef struct
     embed_u16 source_width;
     embed_u16 source_height;
 } CompositorCommand;
-_Static_assert(sizeof(CompositorCommand) == 104u, "a command is 104 bytes on every target, with no padding");
+_Static_assert(EMBED_SIZEOF(CompositorCommand) == 104u, "a command is 104 bytes on every target, with no padding");
 
 // A glyph of a run: its pen on the baseline in 16.16, and its entry in the atlas, baked at the place its x falls on
 typedef struct
@@ -420,7 +420,7 @@ typedef struct
     embed_i32 y;
     embed_u32 entry;
 } CompositorGlyph;
-_Static_assert(sizeof(CompositorGlyph) == 12u, "a run's glyph is 12 bytes on every target");
+_Static_assert(EMBED_SIZEOF(CompositorGlyph) == 12u, "a run's glyph is 12 bytes on every target");
 
 // A glyph in the atlas. It holds its key, the face, size, place and glyph packed, and its page and its box on the page.
 // It holds the top left of its box from the pen, left of it and above the baseline. It holds its advance in 16.16, and
@@ -534,7 +534,7 @@ typedef struct
 //
 // Then comes what each lamp gives over a tile, which the layers of the tile share, with the digest of each. Then come
 // the lamps and the edges that reach the tile, with the terms of each edge, in the room of the lamps. Last come the
-// times of the worker, and the profile that takes them, NULL for none
+// times of the worker, and the profile that takes them, EMBED_NULL for none
 typedef struct
 {
     embed_u32 *lamp_pixels;
@@ -670,7 +670,7 @@ typedef struct
 //
 // Then comes the room of the lamps. The room holds the lamps with their boxes, the points and the edges of each
 // surface, at the counts that it names. The caller owns the block of the room. Last is the profile that each compose
-// adds its times to, NULL for none. A step that several workers do at once adds the mean of their times
+// adds its times to, EMBED_NULL for none. A step that several workers do at once adds the mean of their times
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -709,7 +709,8 @@ typedef struct
 embed_u64 compositor_bytes(const CompositorLimitsCfg *args);
 // the compositor placed in `block` of `bytes` for `limits`, every surface shut: 1, or 0 where the block is short
 int compositor_init(const CompositorInitCfg *args);
-// the image `image` named for the pixels given, or forgotten where they are NULL: 1, or 0 for a handle past the table
+// the image `image` named for the pixels given, or forgotten where they are EMBED_NULL: 1, or 0 for a handle past the
+// table
 int compositor_image(const CompositorImageCfg *args);
 // the surface `surface` opened `width` by `height` over `clear`. The layers in `retained` keep their pixels, and each
 // tile is dirty. The result is 1, or 0 where the size passes the limits or the retained tiles are too few. When the
@@ -781,9 +782,9 @@ void compositor_light_row(const CompositorLightRowCfg *args);
 void compositor_light_row_scalar(const CompositorLightRowCfg *args);
 // The lamps over `surface` set to the `count` of `lamps`, in the order that they light, the least light order first.
 // The freeform lamps read their places from the `point_count` of `points`. `styles` holds COMPOSITOR_STYLES blend
-// styles. Where it is NULL, the styles are those of a new 2D renderer of Unity. They are multiply, additive, multiply
-// with the red mask, and additive with the red mask. The call marks the tiles that each changed lamp reaches, before
-// and after.
+// styles. Where it is EMBED_NULL, the styles are those of a new 2D renderer of Unity. They are multiply, additive,
+// multiply with the red mask, and additive with the red mask. The call marks the tiles that each changed lamp reaches,
+// before and after.
 //
 // Where `hdr_scale` is not 0, it is the HDR emulation scale of Unity. The light of each style is then kept from 0 to
 // `hdr_scale` and stepped to 255 levels of it, as a light texture of 8 bits holds it.
@@ -809,9 +810,9 @@ int compositor_lamp_reached(const CompositorReachedCfg *args);
 embed_u64 compositor_lamp_room_bytes(const CompositorRoomCfg *args);
 // The room of the lamps of `compositor` placed in `block` of `bytes`, at `lamps`, `points` and `edges`. The block is
 // apart from the room before it. The lamps, boxes, points and edges of each surface go over into it, and the call then
-// keeps nothing of the room before it. A NULL block with counts of 0 leaves the compositor with no room. The result is
-// 1, or 0 with no change. The call refuses a compositor that is not lit, a short block, or a count below what a
-// surface holds
+// keeps nothing of the room before it. An EMBED_NULL block with counts of 0 leaves the compositor with no room. The
+// result is 1, or 0 with no change. The call refuses a compositor that is not lit, a short block, or a count below what
+// a surface holds
 int compositor_lamp_roomed(const CompositorRoomCfg *args);
 // The attenuation of a lamp at `share`, 0 to 1, with the falloff strength `strength`, 0 to 1. It is the falloff curve
 // of Unity: `share` to the power ln(1 - b) / ln(b), with b = (127 * strength + 64) / 256
@@ -851,7 +852,8 @@ embed_u32 compositor_glyph_find(const CompositorGlyphFindCfg *args);
 // the rectangle `rect` pushed on the surface's clip ring: its tiles are dirty at the next compose
 void compositor_damage(const CompositorDamageCfg *args);
 // the dirty tiles of `surface` made into `raster`, of the size of the surface. The result is how many tiles the call
-// made. Each tile is clean after. Where `made_out` is not NULL, it takes the box of the tiles made, empty for none
+// made. Each tile is clean after. Where `made_out` is not EMBED_NULL, it takes the box of the tiles made, empty for
+// none
 embed_u32 compositor_compose(const CompositorComposeCfg *args);
 // The run of `count` glyphs in `color` drawn straight over `raster`, inside `clip` and the raster, as a compose draws a
 // run. No surface records it, and no tile goes dirty. The result is 1, or 0 where an entry is not in the atlas
@@ -877,8 +879,8 @@ void compositor_covered_row(const CompositorCoverCfg *args);
 // `texels` is a way of COMPOSITOR_TEXELS_COLOR to COMPOSITOR_TEXELS_WEIGHED, and only the first reads `premultiplied`.
 //
 // The last alone reads `weights` and `turn`. The alpha of `weights` is the share of each texel. Thus the target keeps
-// the sum of the texels by their shares. Where `turn` is not NULL, each texel is a normal, and it takes the turn first.
-// `turn` holds the way to the right across the image and the way down it, x then y, each of length 1.
+// the sum of the texels by their shares. Where `turn` is not EMBED_NULL, each texel is a normal, and it takes the turn
+// first. `turn` holds the way to the right across the image and the way down it, x then y, each of length 1.
 //
 // `smoothing` is a word of RASTER_SMOOTHED (raster_smooth.h), 0 for none. A color then goes by it and not by `linear`.
 // `sample` moves the place that a triangle must hold from the center of a pixel, x then y, in 256ths of a pixel. The

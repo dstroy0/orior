@@ -48,7 +48,7 @@ typedef struct
 } StateEntry;
 
 // Every entry of orior's folder in one movable cell, which its reader reaches by the cell's token. That is how many,
-// the entries at the cell's start, and their texts after them. The field `cell` is NULL where the code read none
+// the entries at the cell's start, and their texts after them. The field `cell` is EMBED_NULL where the code read none
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -57,7 +57,7 @@ typedef struct
 } StateEntries;
 
 // where the entry `at_` is in the entries' cell
-#define STATE_ENTRY_AT(at_) ((unsigned long long)(at_) * sizeof(StateEntry))
+#define STATE_ENTRY_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(StateEntry))
 
 // no entry
 #define STATE_NONE (~0ULL)
@@ -79,13 +79,13 @@ typedef struct
     unsigned long long capacity;
 } StateEntryCfg;
 // every entry stored in `folder`, read into a movable cell of `owner`, with the files' JSON decoded here at their edge.
-// The call gives the entries, with their cell NULL where the window stored nothing there yet or the cells cannot meet
-// it
+// The call gives the entries, with their cell EMBED_NULL where the window stored nothing there yet or the cells cannot
+// meet it
 StateEntries state_entries_alloc(const StateEntriesCfg *args);
 // the entries' cell given back
 void state_entries_release(const StateEntriesCfg *args);
 // the text of `key` among the entries, read into `out` of `capacity` bytes with a 0 after it. The call gives `out`, or
-// NULL where no entry has the key or its text does not fit
+// EMBED_NULL where no entry has the key or its text does not fit
 const char *state_entry_value(const StateEntryCfg *args);
 // the bytes that the text of `key` takes without its 0, STATE_NONE where no entry has the key
 unsigned long long state_entry_size(const StateEntryCfg *args);
@@ -95,7 +95,7 @@ const char *state_entry_key(const StateEntryCfg *args);
 const char *state_entry_text(const StateEntryCfg *args);
 
 // the text `value` stored under `key`, without `orior.`, in `folder`, written as the file's JSON here at its edge. A
-// `value` of NULL takes the entry out. 1, or 0 with why given
+// `value` of EMBED_NULL takes the entry out. 1, or 0 with why given
 typedef struct
 {
     const char *folder;

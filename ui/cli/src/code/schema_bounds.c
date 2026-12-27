@@ -22,8 +22,8 @@ EMBED_INLINE void bounds_msg_write(const SchemaBoundsCtx *args)
 {
     char number[64];
     char bound[64];
-    VerbaLinea number_line = {number, sizeof(number), 0ULL};
-    VerbaLinea bound_line = {bound, sizeof(bound), 0ULL};
+    VerbaLinea number_line = {number, EMBED_SIZEOF(number), 0ULL};
+    VerbaLinea bound_line = {bound, EMBED_SIZEOF(bound), 0ULL};
     EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .work = args->work, .value_f64 = args->number,
                .out = &number_line);
     EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .work = args->work, .value_f64 = args->bound,
@@ -158,7 +158,7 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
     unsigned long long size = 0ULL;
     const char *const pattern = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
                                            .json = json, .map = args->map, .name = "pattern", .size_pointer = &size);
-    if ((pattern != NULL) &&
+    if ((pattern != EMBED_NULL) &&
         (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .work = args->work, .pattern = pattern,
                     .pattern_size = size, .text = text, .size = one->text_size) == 0))
     {

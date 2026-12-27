@@ -21,10 +21,10 @@ TesseraConnect tessera_link_joined(const char *endpoint, unsigned long long *lin
 {
     *link = TESSERA_LINK_NONE;
     KernelAddressLocal address;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = EMBED_SIZEOF(address), .val = 0);
     address.sun_family = KERNEL_AF_UNIX;
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
-        sizeof(address.sun_path))
+        EMBED_SIZEOF(address.sun_path))
     {
         return TESSERA_CONNECT_FAILED;
     }
@@ -37,7 +37,7 @@ TesseraConnect tessera_link_joined(const char *endpoint, unsigned long long *lin
     {
         return TESSERA_CONNECT_FAILED;
     }
-    if (kernel_connect(descriptor, (const void *)&address, sizeof(address)) == 0)
+    if (kernel_connect(descriptor, (const void *)&address, EMBED_SIZEOF(address)) == 0)
     {
         // Explicit cast keeps the descriptor, which is not negative here, as the word that the caller holds
         *link = (unsigned long long)descriptor;
@@ -55,9 +55,9 @@ static int tessera_folder_of(const char *path, char *folder, KernelFacts *facts)
 {
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const separator =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = (uint8_t)'/');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = (embed_u8)'/');
     // the cut keeps the separator, as the folder's length is the cut less one
-    const embed_word cut = (separator != NULL) ? ((embed_word)(separator - path) + 1u) : 0u;
+    const embed_word cut = (separator != EMBED_NULL) ? ((embed_word)(separator - path) + 1u) : 0u;
     // a path with no folder, or the root alone, holds no folder that the check reads
     if ((cut <= 1u) || (cut > PLATFORM_ENVIRONMENT_PATH_BYTES))
     {

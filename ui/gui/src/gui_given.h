@@ -57,8 +57,8 @@ int gui_given_size(const GuiGivenCfg *args);
 int gui_given_beside(const GuiGivenCfg *args);
 // the lines of the map from `first` to `last`
 int gui_given_map(const GuiGivenCfg *args);
-// The colors of the text `key` at `serial`. A `key` of NULL is no text, whose answer is always 1. The answer goes to
-// `recolored` too
+// The colors of the text `key` at `serial`. A `key` of EMBED_NULL is no text, whose answer is always 1. The answer goes
+// to `recolored` too
 int gui_given_colors(const GuiGivenCfg *args);
 // the columns and the rows of the screen `view` of the terminal, 0 or 1
 int gui_given_terminal(const GuiGivenCfg *args);

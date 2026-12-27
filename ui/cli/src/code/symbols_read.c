@@ -27,7 +27,7 @@ typedef struct
 const char *cli_symbols_declares(const CliSymbolsNameCtx *args)
 {
     static const char s_segment[] = "declaration.";
-    const unsigned long long size = sizeof(s_segment) - 1u;
+    const unsigned long long size = EMBED_SIZEOF(s_segment) - 1u;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     unsigned long long from = 0ULL;
     while ((from + size) < length)
@@ -36,7 +36,7 @@ const char *cli_symbols_declares(const CliSymbolsNameCtx *args)
         if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->name + from, .length_value = length - from,
                         .required = s_segment, .size = size, .at_pointer = &found))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         const unsigned long long at = from + found;
         if ((at == 0ULL) || (args->name[at - 1u] == '.'))
@@ -45,7 +45,7 @@ const char *cli_symbols_declares(const CliSymbolsNameCtx *args)
         }
         from = at + 1ULL;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // each character decoded as the colorer decodes it, one past U+FFFF in two columns as UTF-16 counts them
@@ -122,7 +122,7 @@ static void cli_symbols_line(const CliLeavesEachCfg *args)
         const char *const type =
             EMBED_CALL(cli_symbols_name_internal.declares, CliSymbolsNameCtx,
                        .name = args->leaves->text + args->leaves->name_at[args->leaves->name[run]]);
-        if ((type != NULL) && (type[0] != '\0') && (to > from))
+        if ((type != EMBED_NULL) && (type[0] != '\0') && (to > from))
         {
             EMBED_CALL(read_state->each, DeclaredCfg, .context = read_state->context, .name = line + from,
                        .length = to - from, .type = type, .line = read_state->line);
@@ -134,14 +134,14 @@ static void cli_symbols_line(const CliLeavesEachCfg *args)
 int cli_symbols_reads_in(const CliSymbolsReadLanguagesCtx *args)
 {
     LanguageGrammar grammar;
-    return EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = NULL,
+    return EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = EMBED_NULL,
                       .store = 0, .grammar_out = &grammar) &&
            grammar.declares;
 }
 
 int cli_symbols_grammar_read(const CliSymbolsGrammarReadCtx *args)
 {
-    return EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = NULL,
+    return EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = EMBED_NULL,
                       .store = 0, .grammar_out = args->grammar_out);
 }
 
@@ -194,7 +194,7 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
     // the text's lines in a cell of their own, each ended by a NUL in place of its line's end. The call drops the
     // carriage return before it
     char *const lines = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_code_owner);
-    if (lines == NULL)
+    if (lines == EMBED_NULL)
     {
         return 0;
     }
@@ -234,9 +234,9 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
             at += 1ULL;
         }
         char ended_text[CLI_SYMBOLS_STATE];
-        VerbaLinea ended = {ended_text, sizeof(ended_text), 0ULL};
+        VerbaLinea ended = {ended_text, EMBED_SIZEOF(ended_text), 0ULL};
         char why[PATH_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         colored = EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = grammar->key, .state = starting,
                              .lines = batch, .count = count, .ends = at >= size, .each = each, .context = context,
                              .ended = &ended, .err_msg = &err_msg);
@@ -251,12 +251,12 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
 
 int cli_symbols_leaves_in(const CliSymbolsPathReadLanguagesTextCtx *args)
 {
-    return EMBED_CALL(cli_symbols_leaves_at, SymbolsReadCtx, .path = args->path, .id = NULL, .state = args->state,
+    return EMBED_CALL(cli_symbols_leaves_at, SymbolsReadCtx, .path = args->path, .id = EMBED_NULL, .state = args->state,
                       .text = args->text, .size = args->size, .each = args->each_leaves_each, .context = args->context);
 }
 
 int cli_symbols_language_leaves_in(const CliSymbolsReadLanguagesTextCtx *args)
 {
-    return EMBED_CALL(cli_symbols_leaves_at, SymbolsReadCtx, .path = NULL, .id = args->id, .state = args->state,
+    return EMBED_CALL(cli_symbols_leaves_at, SymbolsReadCtx, .path = EMBED_NULL, .id = args->id, .state = args->state,
                       .text = args->text, .size = args->size, .each = args->each_leaves_each, .context = args->context);
 }

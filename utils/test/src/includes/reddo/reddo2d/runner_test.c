@@ -69,10 +69,10 @@ static void game_written(void)
     {
         pixels[at] = FIT_RED;
     }
-    const Raster raster = {4u, 4u, pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster raster = {4u, 4u, pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = 4u, .height = 4u, .raster = &raster, .out = s_png,
-                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     char path[PATH_MAX_LEN];
     path_of("a.png", path);
     (void)platform_file_written(path, s_png, size);
@@ -242,7 +242,7 @@ static void frame_drawn(unsigned int whole)
     Rect written = {0, 0, 0, 0};
     const Rect part = {made.x, made.y, made.width, made.height};
     (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &s_frame, .source = shown, .clear = FIT_CLEAR,
-                     .part = (whole != 0u) ? NULL : &part, .written_out = &written);
+                     .part = (whole != 0u) ? EMBED_NULL : &part, .written_out = &written);
     (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &s_runner.play.scene,
                      .compositor = &s_runner.compositor, .raster = &s_frame,
                      .clip =
@@ -253,7 +253,7 @@ static void frame_drawn(unsigned int whole)
 static void frame_kept(void)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = s_pixels,
-               .bytes = (embed_word)s_frame.width * s_frame.height * sizeof(Color));
+               .bytes = (embed_word)s_frame.width * s_frame.height * EMBED_SIZEOF(Color));
 }
 
 // The pixels of the rectangle `place` of the kept frame, `kept` pixels wide, that the frame does not have at `left`,
@@ -542,9 +542,9 @@ static void digests_checked(const char *path)
     digest_of(path, REDDO2D_CROP_WINDOWBOX, REDDO2D_SNAPPING_NONE, box);
     digest_of(path, REDDO2D_CROP_NONE, REDDO2D_SNAPPING_UPSCALE, open);
     digest_of(path, REDDO2D_CROP_STRETCH_FILL, REDDO2D_SNAPPING_NONE, fill);
-    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = box, .other = open, .bytes = sizeof(box)) == 0,
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = box, .other = open, .bytes = EMBED_SIZEOF(box)) == 0,
               "60 steps give one digest with a window box and with no crop");
-    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = box, .other = fill, .bytes = sizeof(box)) == 0,
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = box, .other = fill, .bytes = EMBED_SIZEOF(box)) == 0,
               "60 steps give that digest with Stretch Fill too");
 }
 
@@ -778,7 +778,7 @@ static void zoom_most_checked(void)
     frame_kept();
     size_put(REDDO2D_VIEW_MOST, REDDO2D_VIEW_MOST);
     frame_drawn(0u);
-    cli_check((s_runner.view.width < (3u * REDDO2D_VIEW_MOST)) && (s_runner.view.pixels != NULL),
+    cli_check((s_runner.view.width < (3u * REDDO2D_VIEW_MOST)) && (s_runner.view.pixels != EMBED_NULL),
               "the pool has no cell for the view at the most of its size");
     cli_check(shown_at(959u, 539u) == FIT_CLEAR, "and the picture has no pixel of the frame before it past that view");
     size_put(FIT_VIEW_WIDTH, FIT_VIEW_HEIGHT);
@@ -824,7 +824,8 @@ static unsigned int lights_apart(int width, int height, unsigned int scale)
     {
         return ~0u;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = view->pixels, .bytes = (embed_word)pixels * sizeof(Color));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = view->pixels,
+               .bytes = (embed_word)pixels * EMBED_SIZEOF(Color));
     s_runner.play.game.view_sized = 0u;
     // the sizes of the check are above 0
     s_runner.play.game.view_width = (unsigned int)width;

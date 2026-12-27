@@ -79,7 +79,8 @@ static int game_fitted(const GameCompositor *game, unsigned int scale, unsigned 
     EMBED_CALL(reddo2d_runner.fitted, Reddo2dRunnerCfg, .game_read = &game->runner.play.game, .scale = scale,
                .window_width = width, .window_height = height, .fit_out = &fit);
     return (scale == game->runner.play.scene.text_scale) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &fit, .other = &game->runner.fit, .bytes = sizeof(fit)) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &fit, .other = &game->runner.fit, .bytes = EMBED_SIZEOF(fit)) ==
+            0);
 }
 
 // The texts of `game` drawn over `raster` inside `clip`
@@ -104,7 +105,7 @@ static Rect game_framed(GameCompositor *game, CompositorRect clip, CompositorRec
     Rect written = {0, 0, 0, 0};
     const Rect part = {made.x, made.y, made.width, made.height};
     (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = frame, .source = game->runner.shown,
-                     .clear = GAME_CLEAR, .part = whole ? NULL : &part, .written_out = &written);
+                     .clear = GAME_CLEAR, .part = whole ? EMBED_NULL : &part, .written_out = &written);
     game_texts_shown(game, frame, whole ? clip : (CompositorRect){written.x, written.y, written.width, written.height});
     return written;
 }

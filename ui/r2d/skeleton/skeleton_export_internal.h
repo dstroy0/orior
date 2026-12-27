@@ -11,7 +11,8 @@
 
 // A row: its label, its form, the bits of its formats, and the place of its setting in the record. `moves` is 1 for a
 // row of an export of animations. `when` is the place of the setting that the row needs, and `when_is` its value. With
-// a `when` of 0 the row needs none. Then come the words of a choice, NULL for a value that the dialog does not offer.
+// a `when` of 0 the row needs none. Then come the words of a choice, EMBED_NULL for a value that the dialog does not
+// offer.
 //
 // A number has its least and its most, and `whole` is 1 for a whole number. The dialog shows the setting times
 // `factor`, where that is not 0. The choice of a number has the `values` of its words, from the least one up. A number
@@ -53,8 +54,8 @@ typedef struct
 
 // the bit of a format
 #define EXPORT_BIT(format_) (1u << (format_))
-#define EXPORT_AT(member_) offsetof(Reddo2dExportSettings, member_)
-#define EXPORT_ALL_IN(member_) sizeof(((Reddo2dExportSettings *)0)->member_)
+#define EXPORT_AT(member_) EMBED_OFFSETOF(Reddo2dExportSettings, member_)
+#define EXPORT_ALL_IN(member_) EMBED_SIZEOF(((Reddo2dExportSettings *)0)->member_)
 
 // the row `at` of the dialog from 0, and the count of those rows (skeleton_export_rows.c)
 const ExportRow *skeleton_export_dialog_row(unsigned int at);

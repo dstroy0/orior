@@ -535,8 +535,8 @@ static void origin_view_checked(Work *work, const WindowFrame *frame, const char
 {
     EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = shown_read().tree[2].line);
     const float *const origin = shown_read().origin;
-    cli_check(origin != NULL, "the crosshair of Rotate stands on the selected path");
-    if (origin == NULL)
+    cli_check(origin != EMBED_NULL, "the crosshair of Rotate stands on the selected path");
+    if (origin == EMBED_NULL)
     {
         return;
     }
@@ -553,11 +553,11 @@ static void origin_view_checked(Work *work, const WindowFrame *frame, const char
               "a press and a drag in the viewport move the crosshair, and the text stays");
 }
 
-// the places of the vertices of the outline of the `slot` `slot` on show, NULL where it shows none
+// the places of the vertices of the outline of the `slot` `slot` on show, EMBED_NULL where it shows none
 static const float *outline_placed(unsigned int slot)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    const float *placed = NULL;
+    const float *placed = EMBED_NULL;
     for (unsigned int at = 0u; at < shown.outline_count; at += 1u)
     {
         const int own = (shown.outlines[at].slot == slot) && (shown.outlines[at].attachment != REDDO2D_NONE);
@@ -602,7 +602,7 @@ static void deform_checked(Work *work, const WindowFrame *frame)
     const unsigned int moved = arm_moved(work, frame, 6.0f, 5.0f);
     const R2dSkeletonEditorShown held = shown_read();
     const float *const bent = outline_placed(held.shape_slot);
-    cli_check((moved == WORK_EDITED) && (bent != NULL) && near(bent[9] - bent[1], 2.0f) &&
+    cli_check((moved == WORK_EDITED) && (bent != EMBED_NULL) && near(bent[9] - bent[1], 2.0f) &&
                   near(bent[7] - bent[1], 2.0f) && !view_holds(key, ".deform("),
               "in animate mode, a drag of a knot of the path shows the deform with no key");
     cli_check(held.tree[2].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED,
@@ -615,7 +615,7 @@ static void deform_checked(Work *work, const WindowFrame *frame)
     baked("skel/rope_bend.skeleton", s_rope_bend, 2ULL);
     (void)editor_stepped(key, "skel/rope_bend.skeleton");
     const float *const straight = outline_placed(held.shape_slot);
-    cli_check(!view_holds(key, ".deform(") && (straight != NULL) && near(straight[9] - straight[1], 0.0f),
+    cli_check(!view_holds(key, ".deform(") && (straight != EMBED_NULL) && near(straight[9] - straight[1], 0.0f),
               "an undo takes back the key, and the bake shows the path again");
     (void)pressed(work, frame, R2D_SKELETONVIEW_AUTO);
     (void)arm_pressed(work, frame, 6.0f, 3.0f, 0u);
@@ -679,7 +679,7 @@ static void region_checked(Raster *raster, Work *work, const WindowFrame *frame,
               "the drag moves the region in its statement");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, "region width 4 height 4\n") && value_is(1u, "0") && value_is(3u, "1") &&
-                  (shown_read().values[5] == NULL),
+                  (shown_read().values[5] == EMBED_NULL),
               "one undo takes back the drag, and the toolbar shows the numbers of the region with no Shear");
     const unsigned int part = R2D_SKELETONVIEW_VALUES;
     (void)pressed(work, frame, part);
@@ -695,7 +695,7 @@ static void region_checked(Raster *raster, Work *work, const WindowFrame *frame,
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE + 1u);
     (void)editor_stepped(key, "skel/crate.skeleton");
     (void)arm_pressed(work, frame, 1.5f, 1.5f, 0u);
-    cli_check((arm_moved(work, frame, 2.5f, -0.5f) != WORK_EDITED) && (shown_read().values[0] == NULL),
+    cli_check((arm_moved(work, frame, 2.5f, -0.5f) != WORK_EDITED) && (shown_read().values[0] == EMBED_NULL),
               "animate mode moves no region and shows no number of one");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
@@ -731,7 +731,7 @@ static void vertices_values_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)editor_stepped(key, "skel/gate.skeleton");
     cli_check(value_is(1u, "0") && value_is(2u, "4") && value_is(0u, "0") && value_is(3u, "1") &&
-                  (shown_read().values[6] == NULL),
+                  (shown_read().values[6] == EMBED_NULL),
               "a selected vertex shows its place on the bone, a rotation of 0 and a scale of 1");
     (void)pressed(work, frame, part + 2u);
     (void)field_typed(work, frame, "5.5");
@@ -801,7 +801,7 @@ static unsigned int weights_pressed(Work *work, const WindowFrame *frame, unsign
     // the answer of a press is one of WORK_*, not negative
     const unsigned int answer = (unsigned int)key_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS + part, x, y, mods, 1u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     return answer;
 }
 
@@ -813,7 +813,7 @@ static unsigned int weights_row_pressed(Work *work, const WindowFrame *frame, un
     // the answer of a press is one of WORK_*, not negative
     const unsigned int answer = (unsigned int)key_pressed(work, frame, index, 0, 0, mods, 1u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     return answer;
 }
 
@@ -822,14 +822,15 @@ static int weights_list_is(const char *names)
 {
     char text[128];
     const R2dSkeletonWeightsShown weights = shown_read().weights;
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     for (unsigned int row = 0u; row < weights.rows; row += 1u)
     {
         mmgr_line_put(&line, weights.row[row].name);
         mmgr_line_put(&line, " ");
     }
     (void)mmgr_line_finish(&line);
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = names, .cap = sizeof(text)) != EMBED_FALSE;
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = names, .cap = EMBED_SIZEOF(text)) !=
+           EMBED_FALSE;
 }
 
 // a press on the bone at the row `row` of the list, which is then the selection alone
@@ -917,7 +918,7 @@ static void weights_bones_checked(Work *work, const WindowFrame *frame, const ch
     (void)weights_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_BIND, 0u);
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_BONE, "root", 0u);
     (void)key_typed(work, frame, "Escape");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     const int three = weights_list_is("upper lower root ");
     weights_bone_alone(work, frame, 0u);
     (void)weights_pressed(work, frame, list + 1u, MOD_CONTROL);
@@ -959,7 +960,7 @@ static void weights_bones_checked(Work *work, const WindowFrame *frame, const ch
 static void weights_dragged(Work *work, const WindowFrame *frame, const float *places, unsigned int mods)
 {
     items_boxed(work, frame, places, mods);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
 }
 
 // a press of the tool with no move, and the release
@@ -967,21 +968,21 @@ static void weights_clicked(Work *work, const WindowFrame *frame, float x, float
 {
     (void)arm_pressed(work, frame, x, y, mods);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
 }
 
 // the bits of the first 64 vertices of the selection
 static unsigned long long weights_vertex_picks(void)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    return (shown.vertex_picks != NULL) ? shown.vertex_picks[0] : 0ULL;
+    return (shown.vertex_picks != EMBED_NULL) ? shown.vertex_picks[0] : 0ULL;
 }
 
 // the weight of the vertex `vertex` on the first bone of the list, or -1 while the tool has no table
 static float weights_first(unsigned int vertex)
 {
     const Reddo2dEditWeights *const table = shown_read().weights.table;
-    return (table != NULL) ? table->weight[vertex][0] : -1.0f;
+    return (table != EMBED_NULL) ? table->weight[vertex][0] : -1.0f;
 }
 
 static int weights_near(float one, float other)
@@ -1064,7 +1065,7 @@ static void weights_helps_checked(Raster *raster, Work *work, const WindowFrame 
     const int made =
         EMBED_CALL(r2d_skeleton_mesh.picked, R2dSkeletonEditorCfg, .key = key, .at = R2D_SKELETON_MESH_RESET);
     EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check(made && weights_list_is("upper lower ") && (shown_read().weights.row[0].has != 0u) &&
                   (shown_read().weights.row[1].has != 0u) && view_holds(key, "bind root.upper.lower "),
               "Reset of Edit Mesh keeps the bones, and Auto gives their weights");
@@ -1076,7 +1077,7 @@ static void weights_helps_checked(Raster *raster, Work *work, const WindowFrame 
 static void weights_tool_checked(Work *work, const WindowFrame *frame, const char *key)
 {
     weights_letter(work, frame, "g");
-    cli_check((shown_read().tool == R2D_SKELETON_TOOL_WEIGHTS) && (shown_read().weights.table != NULL),
+    cli_check((shown_read().tool == R2D_SKELETON_TOOL_WEIGHTS) && (shown_read().weights.table != EMBED_NULL),
               "G picks the Weights tool on the mesh");
     weights_clicked(work, frame, 6.0f, -1.0f, 0u);
     cli_check((weights_vertex_picks() == 4ULL) && (shown_read().weights.row[0].weighs != 0u),
@@ -1101,7 +1102,7 @@ static void weights_tool_checked(Work *work, const WindowFrame *frame, const cha
     arm_undone(work, frame, key);
     cli_check(weights_near(weights_first(2u), before), "one undo takes back the slider");
     weights_clicked(work, frame, 3.0f, -6.0f, 0u);
-    cli_check((weights_vertex_picks() == 0ULL) && (shown_read().weights.table != NULL),
+    cli_check((weights_vertex_picks() == 0ULL) && (shown_read().weights.table != EMBED_NULL),
               "a press in empty space empties the selection of vertices");
     const float box[4] = {-7.0f, -3.0f, 1.0f, 3.0f};
     weights_dragged(work, frame, box, 0u);
@@ -1109,7 +1110,7 @@ static void weights_tool_checked(Work *work, const WindowFrame *frame, const cha
     (void)key_typed(work, frame, "Mod+A");
     cli_check(weights_vertex_picks() == 63ULL, "Ctrl+A selects each vertex");
     (void)key_typed(work, frame, "Escape");
-    cli_check((weights_vertex_picks() == 0ULL) && (shown_read().weights.table != NULL),
+    cli_check((weights_vertex_picks() == 0ULL) && (shown_read().weights.table != EMBED_NULL),
               "Escape empties the vertices, and the mesh stays");
     (void)weights_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_ADD, 0u);
     const float near = weights_first(0u);
@@ -1134,10 +1135,10 @@ static void weights_tool_checked(Work *work, const WindowFrame *frame, const cha
     weights_clicked(work, frame, 6.0f, -1.0f, 0u);
     weights_letter(work, frame, "c");
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_BONE, "upper", 0u);
-    cli_check((shown_read().tool == REDDO2D_TOOL_ROTATE) && (shown_read().weights.table == NULL),
+    cli_check((shown_read().tool == REDDO2D_TOOL_ROTATE) && (shown_read().weights.table == EMBED_NULL),
               "another tool selects a bone");
     weights_letter(work, frame, "g");
-    cli_check((weights_vertex_picks() == 4ULL) && (shown_read().weights.table != NULL),
+    cli_check((weights_vertex_picks() == 4ULL) && (shown_read().weights.table != EMBED_NULL),
               "the Weights tool takes back its mesh and its vertices");
     (void)weights_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_DIRECT, 0u);
     weights_letter(work, frame, "c");
@@ -1159,8 +1160,8 @@ static void soft_checked(Work *work, const WindowFrame *frame, const char *key)
     (void)pressed(work, frame, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_ON);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     const R2dSkeletonSoftShown soft = shown_read().soft;
-    cli_check((off == NULL) && (soft.shares != NULL) && (soft.shares[0] == 1.0f) && (soft.shares[5] > 0.0f) &&
-                  (soft.shares[5] < 1.0f) && (soft.shares[2] == 0.0f),
+    cli_check((off == EMBED_NULL) && (soft.shares != EMBED_NULL) && (soft.shares[0] == 1.0f) &&
+                  (soft.shares[5] > 0.0f) && (soft.shares[5] < 1.0f) && (soft.shares[2] == 0.0f),
               "Soft selection gives a near vertex its share, and a far one none");
     (void)pressed(work, frame, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_HULL);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
@@ -1193,7 +1194,7 @@ static void soft_checked(Work *work, const WindowFrame *frame, const char *key)
     arm_undone(work, frame, key);
     (void)pressed(work, frame, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_ON);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    cli_check(shown_read().soft.shares == NULL, "Soft selection off gives no share");
+    cli_check(shown_read().soft.shares == EMBED_NULL, "Soft selection off gives no share");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_MESH_TOOLS);
 }
 
@@ -1237,7 +1238,8 @@ static float weights_of(unsigned int at)
 static unsigned long long weights_vertices_of(unsigned int at)
 {
     const R2dSkeletonWeightsShown weights = shown_read().weights;
-    return ((at < weights.meshes) && (weights.mesh[at].vertex_picks != NULL)) ? weights.mesh[at].vertex_picks[0] : 0ULL;
+    return ((at < weights.meshes) && (weights.mesh[at].vertex_picks != EMBED_NULL)) ? weights.mesh[at].vertex_picks[0]
+                                                                                    : 0ULL;
 }
 
 // the weight of the vertex `vertex` of the attachment `at` of the selection on the first bone of the list
@@ -1315,11 +1317,11 @@ static void weights_several_checked(Work *work, const WindowFrame *frame, const 
     (void)weights_pressed(work, frame, act + R2D_SKELETON_WEIGHTS_BIND, 0u);
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_BONE, "root", 0u);
     (void)key_typed(work, frame, "Escape");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     const int three = weights_list_is("upper lower root ");
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "cut", MOD_CONTROL);
     weights_letter(work, frame, "g");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check(three && weights_list_is("upper lower ") && (shown_read().weights.meshes == 2u),
               "with a mesh and a clip selected, the list has the bones that both have");
     weights_bone_alone(work, frame, 0u);
@@ -1349,7 +1351,7 @@ static void weights_several_checked(Work *work, const WindowFrame *frame, const 
     (void)weights_pressed(work, frame, act + R2D_SKELETON_WEIGHTS_BIND, 0u);
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_BONE, "root", 0u);
     (void)key_typed(work, frame, "Escape");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     // the mesh above the clip takes lines, and the clip leads the selection
     cli_check((shown_read().weights.meshes == 2u) && weights_list_is("upper lower root "),
               "Bind on both keeps both in the selection");
@@ -1404,7 +1406,7 @@ static void weights_checked(Raster *raster, Work *work, const WindowFrame *frame
                   view_holds(key, s_limb),
               "Bind holds each bone of a press, and the text stays");
     (void)key_typed(work, frame, "Escape");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check((shown_read().weights.mode == R2D_SKELETON_WEIGHTS_IDLE) && weights_list_is("upper lower ") &&
                   view_holds(key, "bind root.upper 1 0 0 1 -6 0\nbind root.upper.lower 1 0 0 1 0 0\n"),
               "Escape ends Bind, and the mesh has the bones");
@@ -1446,7 +1448,7 @@ static unsigned int meshes_word_pressed(Work *work, const WindowFrame *frame, un
     // the answer of a press is one of WORK_*, not negative
     const unsigned int answer = (unsigned int)pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + first + word);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     return answer;
 }
 
@@ -1493,7 +1495,7 @@ static void meshes_several_checked(Work *work, const WindowFrame *frame)
               "Mesh turns both regions into meshes, and both stay the selection");
     text_undone(key);
     cli_check(view_holds(key, s_pair), "one undo gives both regions back");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "box", 0u);
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "cone", MOD_CONTROL);
     (void)meshes_word_pressed(work, frame, 0u);
@@ -1501,7 +1503,7 @@ static void meshes_several_checked(Work *work, const WindowFrame *frame)
                   meshes_wired("cone", 1u),
               "Wireframe goes to both");
     text_undone(key);
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     cli_check(meshes_wired("box", 0u) && meshes_wired("cone", 0u) && (shown_read().mesh.several != 0u),
               "one undo takes Wireframe back from both");
     static const char s_corners[] = "uvs 0 0 1 0 1 1 0 1\n";
@@ -1520,7 +1522,7 @@ static void meshes_several_checked(Work *work, const WindowFrame *frame)
               "a drag of Padding makes the hulls again");
     text_undone(key);
     cli_check(view_holds(key, "mesh path cone width 8 height 8 hull 18\n"), "one undo takes the whole drag back");
-    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "box", 0u);
     cli_check((shown_read().mesh.several == 0u) && (shown_read().mesh.tracing == 0u),
               "with one mesh as the selection the settings go");
@@ -1584,7 +1586,7 @@ static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *f
     (void)arm_pressed(work, frame, 4.0f, 4.0f, 0u);
     const unsigned int moved = arm_moved(work, frame, 7.0f, 7.0f);
     const float *const places = outline_placed(0u);
-    cli_check((moved == WORK_EDITED) && (places != NULL) && near(places[4] - places[0], 7.0f) &&
+    cli_check((moved == WORK_EDITED) && (places != EMBED_NULL) && near(places[4] - places[0], 7.0f) &&
                   near(places[5] - places[1], 7.0f) && !view_holds(key, ".deform(") &&
                   (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED),
               "in animate mode, a drag of a vertex deforms the mesh with no key");
@@ -1600,7 +1602,7 @@ static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *f
     drawn(raster, work, frame, palette);
     cli_check(pixel_at(raster, arm_pixel(box, 5.3f), arm_row(box, 4.3f)) != 0xffff0000u,
               "the edge of the selected mesh shows on the new vertices");
-    cli_check((shown_read().vertex_deforms != NULL) && (shown_read().vertex_deforms[0] == 4ULL),
+    cli_check((shown_read().vertex_deforms != EMBED_NULL) && (shown_read().vertex_deforms[0] == 4ULL),
               "the vertex off its setup pose has a mark");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = R2D_SKELETONVIEW_VIEWPORT,
                      .x = arm_pixel(box, 4.0f), .y = arm_row(box, 0.0f), .mods = MOD_CONTROL, .clicks = 2u);
@@ -1644,7 +1646,7 @@ static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *f
               "Translate moves each vertex of the mesh, and the key button keys the change");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     (void)editor_stepped(key, path);
-    cli_check(shown_read().vertex_deforms == NULL, "setup mode marks no vertex");
+    cli_check(shown_read().vertex_deforms == EMBED_NULL, "setup mode marks no vertex");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

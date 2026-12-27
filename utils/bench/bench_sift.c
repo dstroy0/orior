@@ -162,7 +162,7 @@ static void fill_uniform(embed_u8 *into, embed_word length)
         {
             counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
-        sha256(counter, sizeof counter, digest);
+        sha256(counter, EMBED_SIZEOF(counter), digest);
 
         for (unsigned index = 0u; (index < SHA256_BYTES) && (written < length); index++)
         {
@@ -217,7 +217,7 @@ static void fill_random_costs(void)
             {
                 counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
             }
-            sha256(counter, sizeof counter, digest);
+            sha256(counter, EMBED_SIZEOF(counter), digest);
             drawn = 0u;
             block++;
         }
@@ -999,13 +999,14 @@ int program_main(int argc, char **argv)
 
     static const embed_word limits[] = {1u, 2u, 3u, 4u, 16u, 64u, 256u, 1024u, CORPUS_BYTES};
 
-    for (embed_word which_policy = 0u; which_policy < (sizeof policies / sizeof policies[0]); which_policy++)
+    for (embed_word which_policy = 0u; which_policy < (EMBED_SIZEOF(policies) / EMBED_SIZEOF(policies[0]));
+         which_policy++)
     {
         const AnchorPolicy policy = policies[which_policy];
 
-        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0])); index++)
         {
-            for (embed_word which = 0u; which < (sizeof strides / sizeof strides[0]); which++)
+            for (embed_word which = 0u; which < (EMBED_SIZEOF(strides) / EMBED_SIZEOF(strides[0])); which++)
             {
                 report("english", s_english_corpus, english_len, lengths[index], strides[which], policy);
                 report("structured", s_structured_corpus, structured_len, lengths[index], strides[which], policy);
@@ -1027,7 +1028,7 @@ int program_main(int argc, char **argv)
             report_refutation("flat", s_flat_corpus, CORPUS_BYTES, lengths[index], policy);
         }
 
-        for (embed_word index = 0u; index < (sizeof limits / sizeof limits[0]); index++)
+        for (embed_word index = 0u; index < (EMBED_SIZEOF(limits) / EMBED_SIZEOF(limits[0])); index++)
         {
             report_invariant("english", s_english_corpus, english_len, limits[index], policy);
             report_invariant("structured", s_structured_corpus, structured_len, limits[index], policy);

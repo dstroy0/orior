@@ -96,7 +96,7 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
     {
         const embed_word length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = line, .set = "\r\n");
         char name[NAME_MAX_LEN];
-        int valid_name = (length != 0u) && (length < sizeof(name));
+        int valid_name = (length != 0u) && (length < EMBED_SIZEOF(name));
         if (valid_name)
         {
             memor.cpy(&(MemoriaCfg){.dst = name, .src = line, .bytes = length});
@@ -116,11 +116,11 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
         {
             char path[PATH_MAX_LEN];
             char text_text[4096];
-            VerbaLinea path_line = {path, sizeof(path), 0ULL};
+            VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
             mmgr_line_put(&path_line, args->into);
             mmgr_line_ch(&path_line, '/');
             mmgr_line_put(&path_line, name);
-            VerbaLinea text = {text_text, sizeof(text_text), 0ULL};
+            VerbaLinea text = {text_text, EMBED_SIZEOF(text_text), 0ULL};
             EMBED_CALL(cli_host.are_in, CliHostCfg, .name = name, .line = &text);
             if ((mmgr_line_finish(&path_line) == 0ULL) || !mmgr_line_ok(&text) ||
                 !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -158,10 +158,10 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     }
     const char *const listing[5] = {"flatpak-spawn", "--host", "sh", "-c",
                                     "IFS=:; for dir in $PATH; do ls -1 \"$dir\" 2>/dev/null; done"};
-    const char *const words[6] = {listing[0], listing[1], listing[2], listing[3], listing[4], NULL};
+    const char *const words[6] = {listing[0], listing[1], listing[2], listing[3], listing[4], EMBED_NULL};
     PlatformProgram list_entries;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &list_entries, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_PIPED))
     {
         mmgr_line_put(args->err_msg, command_line_message("host.flatpak-spawn-cannot-start"));
         return -1LL;
@@ -171,7 +171,7 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     {
         const unsigned long long got =
             EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &list_entries,
-                       .piece = cell->names + length, .capacity_u64 = sizeof(cell->names) - 1u - length);
+                       .piece = cell->names + length, .capacity_u64 = EMBED_SIZEOF(cell->names) - 1u - length);
         if (got == 0ULL)
         {
             break;
@@ -195,10 +195,10 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     if (made >= 0LL)
     {
         char path_text[32768];
-        VerbaLinea path = {path_text, sizeof(path_text), 0ULL};
+        VerbaLinea path = {path_text, EMBED_SIZEOF(path_text), 0ULL};
         mmgr_line_put(&path, into);
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
-                       .value_out = cell->old, .capacity = sizeof(cell->old)))
+                       .value_out = cell->old, .capacity = EMBED_SIZEOF(cell->old)))
         {
             mmgr_line_ch(&path, ':');
             mmgr_line_put(&path, cell->old);
@@ -217,13 +217,13 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
 // starts, before it starts anything else
 long long cli_host_prepare(const CliHostIntoCfg *args)
 {
-    CliHostPrepareCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_machine_owner);
-    if (cell == NULL)
+    CliHostPrepareCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_machine_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const long long done = cli_host_prepare_with(args, cell);
     g_platform_guard->buf_release(cell, g_machine_owner);
     return done;

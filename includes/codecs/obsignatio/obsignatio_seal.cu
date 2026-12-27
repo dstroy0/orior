@@ -60,15 +60,15 @@ static int obsignatio_launch_config(const void *kernel, unsigned long long work,
 
 extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(
-            ((request->messages == 0ULL) || ((request->device_bytes != NULL) && (request->device_signa != NULL))) &&
-                obsignatio_mode_valid(request->mode, request->key),
-            request, error) == 0)
+    if (OBSIGNATIO_CHECK(((request->messages == 0ULL) ||
+                          ((request->device_bytes != EMBED_NULL) && (request->device_signa != EMBED_NULL))) &&
+                             obsignatio_mode_valid(request->mode, request->key),
+                         request, error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -81,15 +81,16 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
         (request->length == 0ULL) ? 1ULL
                                   : ((request->length + OBSIGNATIO_CHUNK_BYTES - 1ULL) >> OBSIGNATIO_CHUNK_SHIFT);
     const unsigned long long halves = (chunks + 1ULL) / 2ULL;
-    const unsigned long long wide_bytes = request->messages * chunks * OBSIGNATIO_CHAINING_WORDS * sizeof(unsigned int);
+    const unsigned long long wide_bytes =
+        request->messages * chunks * OBSIGNATIO_CHAINING_WORDS * EMBED_SIZEOF(unsigned int);
     const unsigned long long narrow_bytes =
-        request->messages * halves * OBSIGNATIO_CHAINING_WORDS * sizeof(unsigned int);
+        request->messages * halves * OBSIGNATIO_CHAINING_WORDS * EMBED_SIZEOF(unsigned int);
     // The chaining values of each level are temporary cells of the pool of the device. The call gives them back last
     // first before it returns. A message of one chunk seals with none
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, (unsigned int)platform_place_g_engine_owner);
-    void *wide_cell = NULL;
-    void *narrow_cell = NULL;
+    void *wide_cell = EMBED_NULL;
+    void *narrow_cell = EMBED_NULL;
     unsigned int grid = 0u;
     unsigned int threads = 0u;
     int ok = ((chunks == 1ULL) || OBSIGNATIO_CHECK(tessera_job_cells_room(&cells, wide_bytes, &wide_cell) &&
@@ -148,16 +149,16 @@ PLATFORM_DEVICE_KERNEL(obsignatio_bits_kernel, const unsigned int *limbs, const 
 
 extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(
-            ((request->messages == 0ULL) || ((request->device_offsets != NULL) && (request->device_signa != NULL) &&
-                                             ((request->device_limbs != NULL) || (request->bits == 0ULL)))) &&
-                obsignatio_mode_valid(request->mode, request->key),
-            request, error) == 0)
+    if (OBSIGNATIO_CHECK(((request->messages == 0ULL) ||
+                          ((request->device_offsets != EMBED_NULL) && (request->device_signa != EMBED_NULL) &&
+                           ((request->device_limbs != EMBED_NULL) || (request->bits == 0ULL)))) &&
+                             obsignatio_mode_valid(request->mode, request->key),
+                         request, error) == 0)
     {
         return OBSIGNATIO_ERROR;
     }
@@ -167,14 +168,14 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     }
     const ObsignatioKey key = obsignatio_key_load(request->key);
     // the mark of a broken offset, a temporary cell of the pool of the device, 0 at the take
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int broken = 0u;
     unsigned int grid = 0u;
     unsigned int threads = 0u;
     int ok =
         OBSIGNATIO_CHECK(
-            tessera_job_cell_taken(sizeof(unsigned int), (unsigned int)platform_place_g_engine_owner, &cell), &cell,
-            error) &&
+            tessera_job_cell_taken(EMBED_SIZEOF(unsigned int), (unsigned int)platform_place_g_engine_owner, &cell),
+            &cell, error) &&
         obsignatio_launch_config((const void *)obsignatio_bits_check_kernel, request->messages, &grid, &threads, error);
     // Explicit cast reads the cell as the mark that it holds
     unsigned int *const device_broken = (unsigned int *)cell;
@@ -183,8 +184,8 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
         PLATFORM_DEVICE_LAUNCH(obsignatio_bits_check_kernel, grid, threads, 0u, request->device_offsets,
                                request->messages, request->bits, device_broken);
         ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_offsets, error) &&
-             OBSIGNATIO_CHECK(tessera_job_crossed_out(&broken, device_broken, sizeof(unsigned int)), device_broken,
-                              error) &&
+             OBSIGNATIO_CHECK(tessera_job_crossed_out(&broken, device_broken, EMBED_SIZEOF(unsigned int)),
+                              device_broken, error) &&
              OBSIGNATIO_CHECK(broken == 0u, request->device_offsets, error) &&
              obsignatio_launch_config((const void *)obsignatio_bits_kernel, request->messages, &grid, &threads, error);
     }
@@ -204,7 +205,7 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
 // a part with no CUDA toolchain has no device memory to seal: a request for it errors, a resource the part lacks
 extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
@@ -215,7 +216,7 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
 
 extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
@@ -237,12 +238,12 @@ extern "C" long obsignatio_level_key(ObsignatioLevel level, unsigned char *key, 
 
 extern "C" long obsignatio_seal(const ObsignatioSealRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     unsigned char key[OBSIGNATIO_KEY_BYTES];
-    if ((OBSIGNATIO_CHECK(request->signum != NULL, request, request->error) == 0) ||
+    if ((OBSIGNATIO_CHECK(request->signum != EMBED_NULL, request, request->error) == 0) ||
         (obsignatio_level_key(OBSIGNATIO_LEVEL_FILE, key, request->error) != 0L))
     {
         return OBSIGNATIO_ERROR;
@@ -255,13 +256,14 @@ extern "C" long obsignatio_seal(const ObsignatioSealRequest *request)
 
 extern "C" long obsignatio_seal_verify(const ObsignatioSealRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     unsigned char rebuilt[OBSIGNATIO_SIGNUM_BYTES];
     const ObsignatioSealRequest again = {request->bytes, request->count, rebuilt, request->error};
-    if ((OBSIGNATIO_CHECK(request->signum != NULL, request, request->error) == 0) || (obsignatio_seal(&again) != 0L))
+    if ((OBSIGNATIO_CHECK(request->signum != EMBED_NULL, request, request->error) == 0) ||
+        (obsignatio_seal(&again) != 0L))
     {
         return OBSIGNATIO_ERROR;
     }
@@ -278,12 +280,12 @@ extern "C" unsigned long long obsignatio_lanes_nodes(const unsigned long long *e
 
 extern "C" long obsignatio_lanes(const ObsignatioLanesRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return OBSIGNATIO_ERROR;
     }
     EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK((request->device_lanes != NULL) && (request->device_nodes != NULL) &&
+    if (OBSIGNATIO_CHECK((request->device_lanes != EMBED_NULL) && (request->device_nodes != EMBED_NULL) &&
                              (obsignatio_lanes_nodes(request->extent) != 0ULL),
                          request, error) == 0)
     {
@@ -305,7 +307,7 @@ extern "C" long obsignatio_lanes(const ObsignatioLanesRequest *request)
     const unsigned long long volumes = extent[0];
     const unsigned long long planes = volumes * extent[1];
     const unsigned long long rows = planes * extent[2];
-    const unsigned long long row_bytes = extent[3] * sizeof(unsigned short);
+    const unsigned long long row_bytes = extent[3] * EMBED_SIZEOF(unsigned short);
     unsigned char *const row_nodes = request->device_nodes;
     unsigned char *const plane_nodes = &row_nodes[rows * OBSIGNATIO_SIGNUM_BYTES];
     unsigned char *const volume_nodes = &plane_nodes[planes * OBSIGNATIO_SIGNUM_BYTES];

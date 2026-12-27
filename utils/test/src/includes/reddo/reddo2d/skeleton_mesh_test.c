@@ -71,7 +71,7 @@ static unsigned int read_of(const char *text, unsigned int *line)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -86,12 +86,12 @@ static int same(const char *one, const char *other)
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = 4096u);
 }
 
-// the attachment `name` of the first `slot` in the default skin, NULL where none has it
+// the attachment `name` of the first `slot` in the default skin, EMBED_NULL where none has it
 static const Reddo2dAttachment *attachment_of(const char *name)
 {
     const unsigned int at = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
                                        .skin = 0u, .slot = 0u, .name = name);
-    return (at == REDDO2D_NONE) ? NULL : &s_skeleton.attachments[at];
+    return (at == REDDO2D_NONE) ? EMBED_NULL : &s_skeleton.attachments[at];
 }
 
 static void meshes_checked(void)
@@ -99,11 +99,11 @@ static void meshes_checked(void)
     unsigned int line = 0u;
     cli_check(read_of(s_text, &line) == REDDO2D_READ, "a skeleton with meshes reads whole");
     const Reddo2dAttachment *const sheet = attachment_of("sheet");
-    cli_check((sheet != NULL) && (sheet->type == REDDO2D_ATTACHMENT_MESH) && (sheet->vertices == 4u) &&
+    cli_check((sheet != EMBED_NULL) && (sheet->type == REDDO2D_ATTACHMENT_MESH) && (sheet->vertices == 4u) &&
                   (sheet->uvs == 8u) && (sheet->triangles == 6u) && (sheet->numbers == 8u) && (sheet->weighted == 0u) &&
                   same(sheet->path, "cloth") && (sheet->value[REDDO2D_ATTACHMENT_HULL] == 4.0),
               "a mesh reads its UVs, its triangles, its vertices over two lines, its hull and its image");
-    cli_check((sheet != NULL) && (s_skeleton.numbers[sheet->first_number + 4u] == 10.0f) &&
+    cli_check((sheet != EMBED_NULL) && (s_skeleton.numbers[sheet->first_number + 4u] == 10.0f) &&
                   (s_skeleton.numbers[sheet->first_triangle + 5u] == 3.0f) && (sheet->edges == 2u) &&
                   (s_skeleton.numbers[sheet->first_edge + 1u] == 2.0f),
               "the lists of a mesh are runs of the table of numbers");
@@ -112,13 +112,13 @@ static void meshes_checked(void)
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = "root");
     const unsigned int arm =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = "root.arm");
-    cli_check((bent != NULL) && (bent->weighted == 1u) && (bent->vertices == 3u) && (bent->links == 4u) &&
+    cli_check((bent != EMBED_NULL) && (bent->weighted == 1u) && (bent->vertices == 3u) && (bent->links == 4u) &&
                   (bent->numbers == 15u) && (s_skeleton.links[bent->first_link] == root) &&
                   (s_skeleton.links[bent->first_link + 2u] == arm) &&
                   (s_skeleton.numbers[bent->first_number + 4u] == 2.0f),
               "a mesh with weights reads the bones of each vertex and finds each by its chain");
     const Reddo2dAttachment *const copy = attachment_of("copy");
-    cli_check((copy != NULL) && (sheet != NULL) && (copy->type == REDDO2D_ATTACHMENT_LINKEDMESH) &&
+    cli_check((copy != EMBED_NULL) && (sheet != EMBED_NULL) && (copy->type == REDDO2D_ATTACHMENT_LINKEDMESH) &&
                   (&s_skeleton.attachments[copy->parent] == sheet) &&
                   (copy->value[REDDO2D_ATTACHMENT_TIMELINES] == 0.0) && same(copy->path, "cloth2"),
               "a linked mesh finds its parent mesh in the skin `default`");

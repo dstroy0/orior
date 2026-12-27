@@ -119,7 +119,7 @@ int program_main(int argc, char **argv)
     }
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = platform_file_mapped(argv[1], &size);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 2;
     }
@@ -130,11 +130,11 @@ int program_main(int argc, char **argv)
     }
     // the corpus gives the size, which can pass the room of a region: the persistent tier
     WordWebRow *const rows =
-        (WordWebRow *)platform_cell_cleared(lines, sizeof(WordWebRow), CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
+        (WordWebRow *)platform_cell_cleared(lines, EMBED_SIZEOF(WordWebRow), CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
     // a file of `size` bytes holds no more than `size` numbers
     unsigned int *const concepts =
-        (unsigned int *)platform_cell_cleared(size, sizeof(unsigned int), CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
-    if ((rows == NULL) || (concepts == NULL))
+        (unsigned int *)platform_cell_cleared(size, EMBED_SIZEOF(unsigned int), CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
+    if ((rows == EMBED_NULL) || (concepts == EMBED_NULL))
     {
         return 2;
     }
@@ -157,7 +157,7 @@ int program_main(int argc, char **argv)
     }
     // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned char *const out = (unsigned char *)platform_cell_taken(room, CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return 2;
     }

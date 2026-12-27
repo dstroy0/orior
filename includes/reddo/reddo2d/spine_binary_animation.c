@@ -25,9 +25,9 @@
 #define SPINE_KEY_TIME 5u
 #define SPINE_KEY_IK 6u
 
-// A timeline. It holds its word in the JSON, NULL for a number that no timeline has. It holds the shape of its keys and
-// the count of the values of a key. Then come the members of the JSON that take the values. For a color they are the
-// color and the dark color, whose digits of hex are twice the count of the values
+// A timeline. It holds its word in the JSON, EMBED_NULL for a number that no timeline has. It holds the shape of its
+// keys and the count of the values of a key. Then come the members of the JSON that take the values. For a color they
+// are the color and the dark color, whose digits of hex are twice the count of the values
 typedef struct
 {
     const char *word;
@@ -46,12 +46,12 @@ static const SpineBinaryRow s_bones[] = {
     {"scale", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},     {"scalex", SPINE_KEY_NUMBERS, 1u, {"value"}},
     {"scaley", SPINE_KEY_NUMBERS, 1u, {"value"}},     {"shear", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
     {"shearx", SPINE_KEY_NUMBERS, 1u, {"value"}},     {"sheary", SPINE_KEY_NUMBERS, 1u, {"value"}},
-    {"inherit", SPINE_KEY_INHERIT, 0u, {NULL}}};
-static const SpineBinaryRow s_slots_early[] = {{"attachment", SPINE_KEY_NAME, 0u, {NULL}},
+    {"inherit", SPINE_KEY_INHERIT, 0u, {EMBED_NULL}}};
+static const SpineBinaryRow s_slots_early[] = {{"attachment", SPINE_KEY_NAME, 0u, {EMBED_NULL}},
                                                {"color", SPINE_KEY_COLOR, 4u, {"color"}},
                                                {"twoColor", SPINE_KEY_COLOR, 7u, {"light", "dark"}}};
 static const SpineBinaryRow s_slots[] = {
-    {"attachment", SPINE_KEY_NAME, 0u, {NULL}},       {"rgba", SPINE_KEY_COLOR, 4u, {"color"}},
+    {"attachment", SPINE_KEY_NAME, 0u, {EMBED_NULL}}, {"rgba", SPINE_KEY_COLOR, 4u, {"color"}},
     {"rgb", SPINE_KEY_COLOR, 3u, {"color"}},          {"rgba2", SPINE_KEY_COLOR, 7u, {"light", "dark"}},
     {"rgb2", SPINE_KEY_COLOR, 6u, {"light", "dark"}}, {"alpha", SPINE_KEY_PART, 1u, {"value"}}};
 static const SpineBinaryRow s_paths_early[] = {{"position", SPINE_KEY_NUMBERS, 1u, {"position"}},
@@ -62,10 +62,10 @@ static const SpineBinaryRow s_paths[] = {{"position", SPINE_KEY_NUMBERS, 1u, {"v
                                          {"mix", SPINE_KEY_NUMBERS, 3u, {"mixRotate", "mixX", "mixY"}}};
 static const SpineBinaryRow s_physics[] = {
     {"inertia", SPINE_KEY_NUMBERS, 1u, {"value"}}, {"strength", SPINE_KEY_NUMBERS, 1u, {"value"}},
-    {"damping", SPINE_KEY_NUMBERS, 1u, {"value"}}, {NULL, SPINE_KEY_TIME, 0u, {NULL}},
+    {"damping", SPINE_KEY_NUMBERS, 1u, {"value"}}, {EMBED_NULL, SPINE_KEY_TIME, 0u, {EMBED_NULL}},
     {"mass", SPINE_KEY_NUMBERS, 1u, {"value"}},    {"wind", SPINE_KEY_NUMBERS, 1u, {"value"}},
     {"gravity", SPINE_KEY_NUMBERS, 1u, {"value"}}, {"mix", SPINE_KEY_NUMBERS, 1u, {"value"}},
-    {"reset", SPINE_KEY_TIME, 0u, {NULL}}};
+    {"reset", SPINE_KEY_TIME, 0u, {EMBED_NULL}}};
 static const SpineBinaryRow s_sliders[] = {{"time", SPINE_KEY_NUMBERS, 1u, {"value"}},
                                            {"mix", SPINE_KEY_NUMBERS, 1u, {"value"}}};
 
@@ -159,7 +159,7 @@ static void binary_ik_read(SpineBinary *binary, SpineBinaryKey *key)
 // The next key of the shape of `row` into `key`
 static void binary_key_read(SpineBinary *binary, const SpineBinaryRow *row, SpineBinaryKey *key)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0u, .bytes = sizeof(*key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0u, .bytes = EMBED_SIZEOF(*key));
     if (row->shape == SPINE_KEY_IK)
     {
         binary_ik_read(binary, key);
@@ -175,7 +175,7 @@ static void binary_key_read(SpineBinary *binary, const SpineBinaryRow *row, Spin
         }
         break;
     case SPINE_KEY_COLOR: {
-        const embed_bool dark = row->members[1] != NULL;
+        const embed_bool dark = row->members[1] != EMBED_NULL;
         key->colors[0] = binary_bytes(binary, row->count - (dark ? 3u : 0u));
         // up to version 3.8 a dark color takes 4 bytes, and its first byte is 0
         const unsigned int bytes = binary_late(binary) ? 3u : 4u;
@@ -208,7 +208,7 @@ static void binary_key_put(SpineBinary *binary, const SpineBinaryRow *row, const
     switch (row->shape)
     {
     case SPINE_KEY_COLOR: {
-        const embed_bool dark = row->members[1] != NULL;
+        const embed_bool dark = row->members[1] != EMBED_NULL;
         const unsigned int digits = 2u * (row->count - (dark ? 3u : 0u));
         // a color always goes out, and so its other value is never its own
         spine_binary_color_put(binary, row->members[0], key->colors[0], digits, ~key->colors[0]);
@@ -287,7 +287,7 @@ static void binary_keys_put(SpineBinary *binary, const SpineBinaryRow *row, unsi
         {
             binary_ik_truths(binary, &key);
         }
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         binary_key_put(binary, row, &key);
         const embed_bool last = (at + 1u) == count;
         if (!last && late)
@@ -323,7 +323,7 @@ static void binary_group_put(SpineBinary *binary, const SpineBinaryGroup *group)
         {
             const unsigned int type = spine_binary_byte(binary);
             const SpineBinaryRow *const row = &group->rows[type % group->count];
-            spine_binary_refused(binary, (type >= group->count) || (row->word == NULL), REDDO2D_UNKNOWN);
+            spine_binary_refused(binary, (type >= group->count) || (row->word == EMBED_NULL), REDDO2D_UNKNOWN);
             const unsigned int keys = spine_binary_count(binary);
             if (binary_late(binary) && (row->shape <= SPINE_KEY_PART))
             {
@@ -370,7 +370,7 @@ static void binary_deforms_put(SpineBinary *binary, unsigned int count)
     double time = spine_binary_float(binary);
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         if (time != 0.0)
         {
             spine_binary_number_put(binary, "time", time);
@@ -405,7 +405,7 @@ static void binary_sequences_put(SpineBinary *binary, unsigned int count)
     spine_binary_refused(binary, count == 0u, REDDO2D_RANGE);
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_float_put(binary, "time", 0.0);
         const unsigned int joined = spine_binary_word(binary);
         spine_binary_code_put(binary, "mode", s_modes, SPINE_ROWS(s_modes), joined & 0xfu);
@@ -475,13 +475,13 @@ static void binary_orders_put(SpineBinary *binary)
     spine_binary_opened(binary, "drawOrder", '[');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_float_put(binary, "time", 0.0);
         const unsigned int moved = spine_binary_count(binary);
         spine_binary_opened(binary, "offsets", '[');
         for (unsigned int slot_at = 0u; (binary->answer == REDDO2D_READ) && (slot_at < moved); slot_at += 1u)
         {
-            spine_binary_opened(binary, NULL, '{');
+            spine_binary_opened(binary, EMBED_NULL, '{');
             const unsigned int slot = spine_binary_count(binary);
             spine_binary_text_put(binary, "slot", spine_binary_found(binary, SPINE_LIST_SLOTS, slot));
             // the bits of the unsigned int are the bits of the int of two's complement that the file holds
@@ -503,7 +503,7 @@ static void binary_folder_keys_put(SpineBinary *binary, const unsigned int *slot
     spine_binary_opened(binary, "keys", '[');
     for (unsigned int key = 0u; (binary->answer == REDDO2D_READ) && (key < count); key += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_float_put(binary, "time", 0.0);
         const unsigned int moved = spine_binary_count(binary);
         spine_binary_opened(binary, "offsets", '[');
@@ -511,7 +511,7 @@ static void binary_folder_keys_put(SpineBinary *binary, const unsigned int *slot
         {
             const unsigned int place = spine_binary_count(binary);
             spine_binary_refused(binary, place >= slots_count, REDDO2D_RANGE);
-            spine_binary_opened(binary, NULL, '{');
+            spine_binary_opened(binary, EMBED_NULL, '{');
             spine_binary_text_put(binary, "slot", (binary->answer == REDDO2D_READ) ? slots[place] : 0u);
             // the bits of the unsigned int are the bits of the int of two's complement that the file holds
             const embed_i32 offset = (embed_i32)spine_binary_count(binary);
@@ -534,13 +534,13 @@ static void binary_folders_put(SpineBinary *binary)
         unsigned int slots[REDDO2D_SLOTS] = {0u};
         const unsigned int count = spine_binary_count(binary);
         spine_binary_refused(binary, count > REDDO2D_SLOTS, REDDO2D_RANGE);
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_opened(binary, "slots", '[');
         for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
         {
             const unsigned int slot = spine_binary_count(binary);
             slots[at] = spine_binary_found(binary, SPINE_LIST_SLOTS, slot);
-            spine_binary_text_put(binary, NULL, slots[at]);
+            spine_binary_text_put(binary, EMBED_NULL, slots[at]);
         }
         spine_binary_closed(binary, ']');
         const unsigned int keys = spine_binary_count(binary);
@@ -558,7 +558,7 @@ static void binary_events_put(SpineBinary *binary)
     spine_binary_opened(binary, "events", '[');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, EMBED_NULL, '{');
         spine_binary_float_put(binary, "time", 0.0);
         const unsigned int event = spine_binary_count(binary);
         spine_binary_text_put(binary, "name", spine_binary_found(binary, SPINE_LIST_EVENTS, event));

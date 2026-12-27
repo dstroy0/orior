@@ -116,8 +116,9 @@ void r2d_rate_drawn(R2dRate *rate, int playing, unsigned long long now_ns)
 embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
 {
     const R2d *const r2d = args->r2d;
-    const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
-    const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL);
+    const unsigned long long playing =
+        EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = EMBED_NULL);
+    const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = EMBED_NULL);
     if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving || r2d->rate_waits ||
         r2d_skeletonview_drag_waits() || r2d_skeletonview_slides_move())
     {
@@ -125,7 +126,7 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
     }
     const unsigned long long now_ms = clock_milliseconds();
     unsigned long long deadlines[WINDOW_CHROME_WAKES];
-    EMBED_CALL(window_chrome.deadlines, WindowChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
+    EMBED_CALL(window_chrome.deadlines, WindowChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = EMBED_NULL,
                .deadlines_out = deadlines, .time_ms = now_ms);
     // the end of the rest of a tip is a deadline beside those of the chrome
     unsigned long long next_ms = r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipCfg) : 0ULL;

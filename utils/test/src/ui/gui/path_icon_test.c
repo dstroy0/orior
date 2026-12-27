@@ -52,7 +52,7 @@ static void sizes_checked(void)
 {
     static const unsigned int s_sides[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};
     unsigned int right = 0u;
-    for (unsigned int size = 0u; size < (sizeof(s_sides) / sizeof(s_sides[0])); size += 1u)
+    for (unsigned int size = 0u; size < (EMBED_SIZEOF(s_sides) / EMBED_SIZEOF(s_sides[0])); size += 1u)
     {
         const unsigned int side = s_sides[size];
         const int answer = drawn(side, side);
@@ -69,7 +69,8 @@ static void sizes_checked(void)
                 ? 1u
                 : 0u;
     }
-    cli_check(right == (sizeof(s_sides) / sizeof(s_sides[0])), "each side of an icon has the prism, and is opaque");
+    cli_check(right == (EMBED_SIZEOF(s_sides) / EMBED_SIZEOF(s_sides[0])),
+              "each side of an icon has the prism, and is opaque");
 }
 
 static void refusals_checked(void)
@@ -93,11 +94,11 @@ static void window_checked(void)
     }
     (void)drawn(ICON_LARGE, ICON_LARGE);
     cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = taskbar.pixels, .other = s_pixels,
-                         .bytes = (embed_word)ICON_LARGE * ICON_LARGE * sizeof(Color)) == 0,
+                         .bytes = (embed_word)ICON_LARGE * ICON_LARGE * EMBED_SIZEOF(Color)) == 0,
               "the icon of the taskbar is the icon at its side");
     (void)drawn(THREAD_ICON_SMALL, THREAD_ICON_SMALL);
     cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = title.pixels, .other = s_pixels,
-                         .bytes = (embed_word)THREAD_ICON_SMALL * THREAD_ICON_SMALL * sizeof(Color)) == 0,
+                         .bytes = (embed_word)THREAD_ICON_SMALL * THREAD_ICON_SMALL * EMBED_SIZEOF(Color)) == 0,
               "the icon of the title is the icon at its side");
     g_platform_guard->buf_release(title.pixels, g_view_owner);
 }

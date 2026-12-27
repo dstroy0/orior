@@ -33,14 +33,14 @@ static int s_done;
 static void server_required(void)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_PG_PASSWORD",
-                    .value_out = s_password, .capacity = sizeof(s_password)))
+                    .value_out = s_password, .capacity = EMBED_SIZEOF(s_password)))
     {
         TEST_IGNORE_MESSAGE("ORIOR_PG_PASSWORD names no password");
     }
     cli_unity_server("PG", 5432u, s_host, &s_port);
     s_pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = "postgres",
                       .password = s_password, .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
-    if (s_pg == NULL)
+    if (s_pg == EMBED_NULL)
     {
         TEST_IGNORE_MESSAGE("no PostgreSQL answers");
     }
@@ -61,21 +61,21 @@ static void query_started(void)
     static const char s_query[] = "select n, n::text as t, null::int as z, now() as at from generate_series(1, 2500) n";
     server_required();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = s_query,
-                                .size = sizeof(s_query) - 1u, .failure = &s_failure));
+                                .size = EMBED_SIZEOF(s_query) - 1u, .failure = &s_failure));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_cancel.head, CliPgCancelCfg, .pg_read = s_pg)->rows);
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    s_pg = NULL;
+    s_pg = EMBED_NULL;
     s_rows = 0u;
     s_done = 0;
 }
 
 void tearDown(void)
 {
-    if (s_pg != NULL)
+    if (s_pg != EMBED_NULL)
     {
         EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = s_pg);
     }

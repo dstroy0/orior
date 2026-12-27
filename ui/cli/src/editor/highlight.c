@@ -169,10 +169,10 @@ EMBED_INLINE int cli_pair_split(const HighlightCtx *args)
                        .length_pointer = &size);
     unsigned int opens = 0u;
     unsigned int closes = 0u;
-    *first = (*pair != NULL) ? EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                          .text_bytes = (const unsigned char *)*pair, .length = size, .at = 0ULL,
-                                          .character = &opens)
-                             : 0ULL;
+    *first = (*pair != EMBED_NULL) ? EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
+                                                .text_bytes = (const unsigned char *)*pair, .length = size, .at = 0ULL,
+                                                .character = &opens)
+                                   : 0ULL;
     *second = (*first < size) ? EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                            .text_bytes = (const unsigned char *)*pair, .length = size, .at = *first,
                                            .character = &closes)
@@ -197,7 +197,7 @@ EMBED_INLINE unsigned int cli_brackets_token(const HighlightCtx *args)
     unsigned int pairs = 0u;
     for (unsigned int item = list_entries; item != JSON_NONE; item = json->node[item].next)
     {
-        const char *pair = NULL;
+        const char *pair = EMBED_NULL;
         unsigned long long first = 0ULL;
         unsigned long long second = 0ULL;
         pairs += EMBED_CALL(cli_pair_split, HighlightCtx, .reading = args->reading, .json = json, .item = item,
@@ -227,7 +227,7 @@ EMBED_INLINE unsigned int cli_brackets_token(const HighlightCtx *args)
     unsigned int place = first_case;
     for (unsigned int item = list_entries; item != JSON_NONE; item = json->node[item].next)
     {
-        const char *pair = NULL;
+        const char *pair = EMBED_NULL;
         unsigned long long first = 0ULL;
         unsigned long long second = 0ULL;
         if (!EMBED_CALL(cli_pair_split, HighlightCtx, .reading = args->reading, .json = json, .item = item,
@@ -258,14 +258,14 @@ static int cli_token_get(const HighlightCtx *args)
         return 1;
     }
     const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = args->value, .length_pointer = NULL);
-    if ((name != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "@brackets", .cap = POOL_BYTES}))
+                                        .node = args->value, .length_pointer = EMBED_NULL);
+    if ((name != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "@brackets", .cap = POOL_BYTES}))
     {
         *token = EMBED_CALL(cli_brackets_token, HighlightCtx, .reading = args->reading, .grammar = args->grammar,
                             .json = json);
         return 1;
     }
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         *token = EMBED_CALL(cli_token_init, HighlightCtx, .reading = args->reading, .grammar = args->grammar,
                             .type = CLI_TOKEN_NAME,
@@ -307,9 +307,9 @@ static int cli_token_get(const HighlightCtx *args)
         {
             return 0;
         }
-        const char *const key = grouped ? NULL : (json->text + json->node[child].key);
+        const char *const key = grouped ? EMBED_NULL : (json->text + json->node[child].key);
         const unsigned int key_text =
-            (key != NULL)
+            (key != EMBED_NULL)
                 ? EMBED_CALL(cli_text, HighlightCtx, .reading = args->reading, .grammar = args->grammar, .text = key,
                              .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}), .lower = 0)
                 : CLI_HIGHLIGHT_NONE;
@@ -333,16 +333,16 @@ static int cli_pattern_get(const HighlightCtx *args)
     const Json *json = args->json;
     VerbaLinea *err_msg = args->err_msg;
     const char *source = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                    .node = args->value, .length_pointer = NULL);
+                                    .node = args->value, .length_pointer = EMBED_NULL);
     const char *flags = "";
-    if ((source == NULL) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                       .node = args->value, .type = CFG_JSON_OBJECT))
+    if ((source == EMBED_NULL) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                             .node = args->value, .type = CFG_JSON_OBJECT))
     {
         source = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                                .object = args->value, .name = "pattern"),
-                            .length_pointer = NULL);
-        if (source == NULL)
+                            .length_pointer = EMBED_NULL);
+        if (source == EMBED_NULL)
         {
             mmgr_line_put(err_msg, command_line_message("highlight.pattern-no-source"));
             return 0;
@@ -351,10 +351,10 @@ static int cli_pattern_get(const HighlightCtx *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->value, .name = "flags"),
-                       .length_pointer = NULL);
-        flags = (supplied != NULL) ? supplied : "";
+                       .length_pointer = EMBED_NULL);
+        flags = (supplied != EMBED_NULL) ? supplied : "";
     }
-    else if (source == NULL)
+    else if (source == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("highlight.pattern-neither-text-nor"));
         return 0;
@@ -376,16 +376,16 @@ static int cli_pattern_get(const HighlightCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->grammar->node + args->grammar->nodes,
                             .src = read.node,
-                            .bytes = read.nodes * sizeof(read.node[0])});
+                            .bytes = read.nodes * EMBED_SIZEOF(read.node[0])});
     memor.cpy(&(MemoriaCfg){.dst = args->grammar->item + args->grammar->items,
                             .src = read.item,
-                            .bytes = read.items * sizeof(read.item[0])});
+                            .bytes = read.items * EMBED_SIZEOF(read.item[0])});
     memor.cpy(&(MemoriaCfg){.dst = args->grammar->part + args->grammar->parts,
                             .src = read.part,
-                            .bytes = read.parts * sizeof(read.part[0])});
+                            .bytes = read.parts * EMBED_SIZEOF(read.part[0])});
     memor.cpy(&(MemoriaCfg){.dst = args->grammar->part_first + args->grammar->parts,
                             .src = read.part_first,
-                            .bytes = read.parts * sizeof(read.part_first[0])});
+                            .bytes = read.parts * EMBED_SIZEOF(read.part_first[0])});
     args->rule->node_first = args->grammar->nodes;
     args->rule->nodes = read.nodes;
     args->rule->item_first = args->grammar->items;
@@ -428,13 +428,13 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->value, .name = "include"),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     if (*own >= args->reading->read->own_max)
     {
         args->reading->full = 1;
         return 1;
     }
-    if (included != NULL)
+    if (included != EMBED_NULL)
     {
         const char *const name = (included[0] == '@') ? (included + 1) : included;
         args->reading->read->own[*own] =
@@ -483,14 +483,14 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
                                                  .object = action, .name = "next")
                                     : EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = args->value, .index = 2u),
-                   .length_pointer = NULL);
+                   .length_pointer = EMBED_NULL);
     if (!EMBED_CALL(cli_token_get, HighlightCtx, .reading = args->reading, .grammar = args->grammar, .json = json,
                     .value = token, .token = &rule->token, .err_msg = args->err_msg))
     {
         return 0;
     }
     rule->next =
-        (next != NULL)
+        (next != EMBED_NULL)
             ? EMBED_CALL(cli_text, HighlightCtx, .reading = args->reading, .grammar = args->grammar, .text = next,
                          .length = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = POOL_BYTES}), .lower = 0)
             : CLI_HIGHLIGHT_NONE;
@@ -566,13 +566,13 @@ static int cli_word_order(const void *one, const void *other)
 EMBED_INLINE int cli_words_sorted(const HighlightCtx *args)
 {
     CliHighlightList *const list = &args->grammar->words[args->value];
-    const unsigned long long bytes = (unsigned long long)list->count * sizeof(CliHighlightWord);
+    const unsigned long long bytes = (unsigned long long)list->count * EMBED_SIZEOF(CliHighlightWord);
     if (bytes == 0ULL)
     {
         return 1;
     }
     CliHighlightWord *const words = g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
-    if (words == NULL)
+    if (words == EMBED_NULL)
     {
         return 0;
     }
@@ -581,7 +581,7 @@ EMBED_INLINE int cli_words_sorted(const HighlightCtx *args)
         words[at].place = args->grammar->word_text[list->first + at];
         words[at].text = args->grammar->text + words[at].place;
     }
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = words, .count = list->count, .size = sizeof(words[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = words, .count = list->count, .size = EMBED_SIZEOF(words[0]),
                .order = cli_word_order);
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < list->count; at += 1u)
@@ -623,7 +623,7 @@ EMBED_INLINE void cli_words_read(const HighlightCtx *args)
             unsigned long long length = 0ULL;
             const char *const word_text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                      .json_read = json, .node = item, .length_pointer = &length);
-            if ((word_text == NULL) || (args->grammar->word_count >= args->reading->read->words_max))
+            if ((word_text == EMBED_NULL) || (args->grammar->word_count >= args->reading->read->words_max))
             {
                 continue;
             }
@@ -650,9 +650,9 @@ EMBED_INLINE unsigned int cli_state_by_name(const HighlightCtx *args)
     unsigned long long length = 0ULL;
     const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                         .node = node, .length_pointer = &length);
-    return (name != NULL) ? EMBED_CALL(cli_highlight_name_internal.state, CliHighlightNameCtx, .grammar = grammar,
-                                       .name = name, .length = length)
-                          : CLI_HIGHLIGHT_NONE;
+    return (name != EMBED_NULL) ? EMBED_CALL(cli_highlight_name_internal.state, CliHighlightNameCtx, .grammar = grammar,
+                                             .name = name, .length = length)
+                                : CLI_HIGHLIGHT_NONE;
 }
 
 // the grammar's `indent` at `indent` read, none where it has none. That is each state that it runs with the name that
@@ -675,11 +675,11 @@ EMBED_INLINE int cli_indent_read(const HighlightCtx *args)
     {
         const char *const state = json->text + json->node[member].key;
         const char *const close = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                             .json_read = json, .node = member, .length_pointer = NULL);
+                                             .json_read = json, .node = member, .length_pointer = EMBED_NULL);
         const unsigned int at =
             EMBED_CALL(cli_highlight_name_internal.state, CliHighlightNameCtx, .grammar = grammar, .name = state,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = state, .cap = POOL_BYTES}));
-        if ((close != NULL) && (at != CLI_HIGHLIGHT_NONE))
+        if ((close != EMBED_NULL) && (at != CLI_HIGHLIGHT_NONE))
         {
             grammar->state[at].close =
                 EMBED_CALL(cli_name_get, HighlightCtx, .reading = args->reading, .grammar = grammar, .name = close);
@@ -748,7 +748,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     }
     CliGrammarReading record = {args->grammar_work_state_pointer, 0, 0u, ""};
     CliGrammarReading *const reading = &record;
-    memor.set(&(MemoriaCfg){.dst = args->grammar_out, .val = 0, .bytes = sizeof(*args->grammar_out)});
+    memor.set(&(MemoriaCfg){.dst = args->grammar_out, .val = 0, .bytes = EMBED_SIZEOF(*args->grammar_out)});
     args->grammar_out->node = args->grammar_work_state_pointer->node;
     args->grammar_out->item = args->grammar_work_state_pointer->item;
     args->grammar_out->part = args->grammar_work_state_pointer->part;
@@ -781,8 +781,8 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->def, .name = "bracketToken"),
                    .length_pointer = &bracket_size);
-    VerbaLinea bracket_line = {reading->bracket_name, sizeof(reading->bracket_name), 0ULL};
-    if ((bracket_name != NULL) && (bracket_size != 0ULL))
+    VerbaLinea bracket_line = {reading->bracket_name, EMBED_SIZEOF(reading->bracket_name), 0ULL};
+    if ((bracket_name != EMBED_NULL) && (bracket_size != 0ULL))
     {
         mmgr_line_put_n(&bracket_line, bracket_name, bracket_size);
     }
@@ -860,8 +860,8 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
             const CliHighlightRule *const rule =
                 &args->grammar_out->rule[args->grammar_out->list_entries[args->grammar_out->state[state].first + each]];
             const CliHighlightToken *const token =
-                (rule->token != CLI_HIGHLIGHT_NONE) ? &args->grammar_out->token[rule->token] : NULL;
-            const int plain = (token == NULL) || ((token->type == CLI_TOKEN_NAME) && (token->name == 0u));
+                (rule->token != CLI_HIGHLIGHT_NONE) ? &args->grammar_out->token[rule->token] : EMBED_NULL;
+            const int plain = (token == EMBED_NULL) || ((token->type == CLI_TOKEN_NAME) && (token->name == 0u));
             if (plain && (rule->next == CLI_HIGHLIGHT_NONE) && !rule->first.empty)
             {
                 continue;

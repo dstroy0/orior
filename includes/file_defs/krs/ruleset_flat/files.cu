@@ -16,7 +16,7 @@ int ruleset_bytes_read(const char *path, PlatformText *text)
 {
     const unsigned long long held = platform_text_size(text);
     const unsigned long long room = (held < RULESET_FILE_MAX) ? (RULESET_FILE_MAX - held) : 0ULL;
-    if (qry_member_run() == NULL)
+    if (qry_member_run() == EMBED_NULL)
     {
         // With no run, the file is the disk's. The call reads it into a cell of the temporary tier and gives the cell
         // back after the text takes its bytes. qry_member_file_blob keeps a cell for each read until the process ends,
@@ -25,9 +25,9 @@ int ruleset_bytes_read(const char *path, PlatformText *text)
         unsigned char *const cell = (platform_file_size(path, &bytes) != 0)
                                         ? (unsigned char *)platform_cell_taken(
                                               bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                        : NULL;
+                                        : EMBED_NULL;
         unsigned long long read = 0ULL;
-        const int whole = (cell != NULL) && platform_file_read(path, cell, bytes, &read);
+        const int whole = (cell != EMBED_NULL) && platform_file_read(path, cell, bytes, &read);
         if (whole != 0)
         {
             // the same cut as the read of a run below
@@ -36,7 +36,7 @@ int ruleset_bytes_read(const char *path, PlatformText *text)
         platform_cell_released(cell, platform_place_g_program_owner);
         return whole;
     }
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!qry_member_file_blob(path, &bytes, &size))
     {
@@ -97,7 +97,7 @@ static void ruleset_part_named(const char *path, char *part, embed_word bytes)
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes_read[at], .cap = size - at, .byte = '\n');
         // a line ends at or past its start
-        const embed_word end = (newline != NULL) ? (embed_word)(newline - bytes_read) : size;
+        const embed_word end = (newline != EMBED_NULL) ? (embed_word)(newline - bytes_read) : size;
         if (((end - at) >= 5u) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &bytes_read[at], .other = "part ", .bytes = 5u) == 0))
         {
@@ -123,9 +123,9 @@ unsigned int ruleset_paths(const RulesetSchema *schema, const char *path,
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = path, .cap = PLATFORM_PATH_BYTES, .dst = paths[count]);
     count += 1u;
     char named[PLATFORM_PATH_BYTES];
-    ruleset_part_named(path, named, sizeof(named));
+    ruleset_part_named(path, named, EMBED_SIZEOF(named));
     char folder[PLATFORM_PATH_BYTES];
-    if ((named[0] != '\0') && (ruleset_part_folder(folder, sizeof(folder)) != 0))
+    if ((named[0] != '\0') && (ruleset_part_folder(folder, EMBED_SIZEOF(folder)) != 0))
     {
         const char *const suffixes[2] = {".krs", ".kdm"};
         for (unsigned int at = 0u; at < 2u; at += 1u)
@@ -143,8 +143,8 @@ unsigned int ruleset_paths(const RulesetSchema *schema, const char *path,
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
     const embed_word stem =
-        (dot != NULL) ? (embed_word)(dot - path)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        (dot != EMBED_NULL) ? (embed_word)(dot - path)
+                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     VerbaLinea ksc = mmgr_line_over(paths[count], PLATFORM_PATH_BYTES);
     (void)mmgr_line_put_n(&ksc, path, stem);
     mmgr_line_put(&ksc, ".ksc");
@@ -201,7 +201,7 @@ int ruleset_text(const RulesetSchema *schema, const char *path, PlatformText *te
         {
             const char *const opening =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = read_bytes, .cap = read_size, .byte = '\n');
-            if (opening != NULL)
+            if (opening != EMBED_NULL)
             {
                 // the newline lies inside the read, at or past its start
                 const embed_word after = (embed_word)(opening - read_bytes) + 1u;

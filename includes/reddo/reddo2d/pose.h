@@ -57,7 +57,7 @@ typedef struct
 // table of keys, REDDO2D_NONE for none. The share of the way to the next key follows.
 //
 // The numbers that an editor holds for its attachment come next, in the order of the attachment. They take the place
-// of its own numbers and of the deform key, and are NULL for none. Last is the image of the sequence of its
+// of its own numbers and of the deform key, and are EMBED_NULL for none. Last is the image of the sequence of its
 // attachment, REDDO2D_NONE for that of the setup pose
 typedef struct
 {
@@ -341,7 +341,7 @@ double reddo2d_track_stepped(const Reddo2dPoseCfg *args);
 // calls before it. The pose between two steps takes a copy of the state, and the state stays at the step before. The
 // answer is that of `stepped`. One play takes the calls of one of the two alone.
 //
-// The physics at `time` goes into `physics_out` where it is not NULL
+// The physics at `time` goes into `physics_out` where it is not EMBED_NULL
 double reddo2d_track_forwarded(const Reddo2dPoseCfg *args);
 // The constraints of the reset keys of the animation `animation` after the second `start` up to the second `stop`, each
 // brought to rest in `physics` at the time `time`. A `stop` before `start` goes past the end and on from 0

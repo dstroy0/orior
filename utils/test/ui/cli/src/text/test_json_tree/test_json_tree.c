@@ -14,17 +14,17 @@
 static void assert_refused(const char *text, const char *reason)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_text_owner);
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     TEST_ASSERT_EQUAL_UINT(JSON_NONE, root);
     TEST_ASSERT_NOT_NULL_MESSAGE(
         cellul.find(&(CatenaFinitaCfg){.src = why, .cap = POOL_BYTES, .other = reason, .other_cap = POOL_BYTES}), why);
@@ -46,9 +46,9 @@ static char s_why[256];
 // a tree read from `text` with room for `nodes_more` nodes and `text_more` bytes to build on: its root
 static unsigned int tree_read(Json *json, const char *text, unsigned int nodes_more, unsigned long long text_more)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    VerbaLinea err_msg = {s_why, EMBED_SIZEOF(s_why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
                       .size = CLI_UNITY_LENGTH(text), .nodes_more = nodes_more, .text_more = text_more,
                       .err_msg = &err_msg, .owner = g_text_owner);
@@ -58,14 +58,14 @@ static unsigned int tree_read(Json *json, const char *text, unsigned int nodes_m
 static void tree_released(Json *json)
 {
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // the node `node` written on one line, NUL-terminated in s_written
 static const char *written_of(const Json *json, unsigned int node)
 {
-    VerbaLinea line = mmgr_line_over(s_written, sizeof(s_written));
+    VerbaLinea line = mmgr_line_over(s_written, EMBED_SIZEOF(s_written));
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &line,
                .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&line);
@@ -81,10 +81,10 @@ void test_a_value_after_a_close_with_no_comma_between_is_refused(void)
 void test_a_text_of_32_levels_makes_a_tree_and_one_of_33_is_refused(void)
 {
     static const char s_deep[] = "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[7]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]";
-    static char s_levels[sizeof(s_deep)];
+    static char s_levels[EMBED_SIZEOF(s_deep)];
     // the text has 33 brackets on each side of its number, and the one with no first and no last bracket has 32
-    VerbaLinea line = mmgr_line_over(s_levels, sizeof(s_levels));
-    mmgr_line_put_n(&line, s_deep + 1, sizeof(s_deep) - 3u);
+    VerbaLinea line = mmgr_line_over(s_levels, EMBED_SIZEOF(s_levels));
+    mmgr_line_put_n(&line, s_deep + 1, EMBED_SIZEOF(s_deep) - 3u);
     TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
     Json json;
     const unsigned int root = tree_read(&json, s_levels, 0u, 0ULL);

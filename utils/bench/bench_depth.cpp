@@ -610,7 +610,7 @@ int program_main(int argc, char **argv)
         if (stratum_low[band] == stratum_high[band])
         {
             {
-                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                VerbaLinea text_line = mmgr_line_over(band_label, EMBED_SIZEOF(band_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
                 (void)mmgr_line_finish(&text_line);
             }
@@ -618,7 +618,7 @@ int program_main(int argc, char **argv)
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                VerbaLinea text_line = mmgr_line_over(band_label, EMBED_SIZEOF(band_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
                 mmgr_line_put(&text_line, " to ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_high[band]), 1u);
@@ -630,7 +630,7 @@ int program_main(int argc, char **argv)
         if (dies_at == 0u)
         {
             {
-                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                VerbaLinea text_line = mmgr_line_over(dies_label, EMBED_SIZEOF(dies_label));
                 mmgr_line_put(&text_line, "past ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(STRATUM_DEEPEST), 1u);
                 (void)mmgr_line_finish(&text_line);
@@ -639,7 +639,7 @@ int program_main(int argc, char **argv)
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                VerbaLinea text_line = mmgr_line_over(dies_label, EMBED_SIZEOF(dies_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(dies_at), 1u);
                 (void)mmgr_line_finish(&text_line);
             }
@@ -961,7 +961,7 @@ int program_main(int argc, char **argv)
         if (stratum_low[band] == stratum_high[band])
         {
             {
-                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                VerbaLinea text_line = mmgr_line_over(band_label, EMBED_SIZEOF(band_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
                 (void)mmgr_line_finish(&text_line);
             }
@@ -969,7 +969,7 @@ int program_main(int argc, char **argv)
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                VerbaLinea text_line = mmgr_line_over(band_label, EMBED_SIZEOF(band_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
                 mmgr_line_put(&text_line, " to ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_high[band]), 1u);
@@ -981,7 +981,7 @@ int program_main(int argc, char **argv)
         if (dies_at == 0u)
         {
             {
-                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                VerbaLinea text_line = mmgr_line_over(dies_label, EMBED_SIZEOF(dies_label));
                 mmgr_line_put(&text_line, "past ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(BACK_DEEPEST), 1u);
                 (void)mmgr_line_finish(&text_line);
@@ -990,7 +990,7 @@ int program_main(int argc, char **argv)
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                VerbaLinea text_line = mmgr_line_over(dies_label, EMBED_SIZEOF(dies_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(dies_at), 1u);
                 (void)mmgr_line_finish(&text_line);
             }
@@ -1237,7 +1237,7 @@ int program_main(int argc, char **argv)
         if (stratum_low[band] == stratum_high[band])
         {
             {
-                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                VerbaLinea text_line = mmgr_line_over(band_label, EMBED_SIZEOF(band_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
                 (void)mmgr_line_finish(&text_line);
             }
@@ -1245,7 +1245,7 @@ int program_main(int argc, char **argv)
         else
         {
             {
-                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                VerbaLinea text_line = mmgr_line_over(band_label, EMBED_SIZEOF(band_label));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
                 mmgr_line_put(&text_line, " to ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_high[band]), 1u);
@@ -1268,13 +1268,13 @@ int program_main(int argc, char **argv)
         char forward_label[12];
         char backward_label[12];
         {
-            VerbaLinea text_line = mmgr_line_over(forward_label, sizeof(forward_label));
+            VerbaLinea text_line = mmgr_line_over(forward_label, EMBED_SIZEOF(forward_label));
             mmgr_line_put(&text_line, (forward_dies == 0u) ? "past " : "");
             mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((forward_dies == 0u) ? 16u : forward_dies), 1u);
             (void)mmgr_line_finish(&text_line);
         }
         {
-            VerbaLinea text_line = mmgr_line_over(backward_label, sizeof(backward_label));
+            VerbaLinea text_line = mmgr_line_over(backward_label, EMBED_SIZEOF(backward_label));
             mmgr_line_put(&text_line, (backward_dies == 0u) ? "past " : "");
             mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((backward_dies == 0u) ? 16u : backward_dies), 1u);
             (void)mmgr_line_finish(&text_line);

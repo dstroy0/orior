@@ -4,7 +4,7 @@
 
 // With no construction set every form costs nothing, and nothing but the write port bounds a state. A lane of
 // VHDL always splits by this clocked model with no bound
-static const ScheduleModel s_unbounded = {NULL, 0u, 0u, SCHEDULE_UNBOUNDED, SCHEDULE_UNBOUNDED};
+static const ScheduleModel s_unbounded = {EMBED_NULL, 0u, 0u, SCHEDULE_UNBOUNDED, SCHEDULE_UNBOUNDED};
 
 // the lane as VHDL: vhdl.krs, which GHDL analyzes, its opening lines the ruleset's own lane_open; its memory has one
 // write port
@@ -32,5 +32,6 @@ static void vhdl_target_given(void *made)
 VhdlTarget *vhdl_target(void)
 {
     // Explicit cast reads the kept cell as the VHDL code generator
-    return (VhdlTarget *)target_language_once(&s_vhdl_target, sizeof(VhdlTarget), vhdl_target_made, vhdl_target_given);
+    return (VhdlTarget *)target_language_once(&s_vhdl_target, EMBED_SIZEOF(VhdlTarget), vhdl_target_made,
+                                              vhdl_target_given);
 }

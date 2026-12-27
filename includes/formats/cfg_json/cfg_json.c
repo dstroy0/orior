@@ -43,7 +43,7 @@ static void cfg_json_space(CfgJsonWalk *walk)
 
 static unsigned int cfg_json_token(CfgJsonWalk *walk, CfgJsonType type, embed_word start, embed_word end)
 {
-    if ((walk->count == walk->capacity) || (walk->tokens == NULL))
+    if ((walk->count == walk->capacity) || (walk->tokens == EMBED_NULL))
     {
         walk->reason = "more tokens than the reader supports";
         return 0u;
@@ -270,9 +270,10 @@ static int cfg_json_value(CfgJsonWalk *walk, char byte)
 static void cfg_json_step(CfgJsonWalk *walk)
 {
     const char byte = walk->text[walk->at];
-    const CfgJsonToken *const parent = (walk->open_last != CFG_JSON_NO_TOKEN) ? &walk->tokens[walk->open_last] : NULL;
-    const int closes = (parent != NULL) && (((byte == '}') && (parent->type == CFG_JSON_OBJECT)) ||
-                                            ((byte == ']') && (parent->type == CFG_JSON_ARRAY)));
+    const CfgJsonToken *const parent =
+        (walk->open_last != CFG_JSON_NO_TOKEN) ? &walk->tokens[walk->open_last] : EMBED_NULL;
+    const int closes = (parent != EMBED_NULL) && (((byte == '}') && (parent->type == CFG_JSON_OBJECT)) ||
+                                                  ((byte == ']') && (parent->type == CFG_JSON_ARRAY)));
     if (closes && walk->awaits)
     {
         walk->reason = "a close where a value or a name must come";
@@ -285,12 +286,12 @@ static void cfg_json_step(CfgJsonWalk *walk)
     }
     walk->awaits = 0;
     if (walk->expect_key ||
-        ((parent != NULL) && (parent->type == CFG_JSON_OBJECT) && (walk->count == (walk->open_last + 1u))))
+        ((parent != EMBED_NULL) && (parent->type == CFG_JSON_OBJECT) && (walk->count == (walk->open_last + 1u))))
     {
         cfg_json_named(walk, byte);
         return;
     }
-    if ((parent != NULL) && (parent->type == CFG_JSON_ARRAY))
+    if ((parent != EMBED_NULL) && (parent->type == CFG_JSON_ARRAY))
     {
         walk->tokens[walk->open_last].count += 1u;
     }
@@ -310,10 +311,10 @@ static void cfg_json_step(CfgJsonWalk *walk)
 static int cfg_json_walk(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                          CfgJsonParse *parse, int fractions, unsigned int depth_most)
 {
-    CfgJsonWalk walk = {text, length,     0u, tokens, capacity, 0u, NULL, fractions, CFG_JSON_NO_TOKEN,
+    CfgJsonWalk walk = {text, length,     0u, tokens, capacity, 0u, EMBED_NULL, fractions, CFG_JSON_NO_TOKEN,
                         0u,   depth_most, 0,  0,      0};
     cfg_json_space(&walk);
-    while ((walk.reason == NULL) && !walk.done)
+    while ((walk.reason == EMBED_NULL) && !walk.done)
     {
         cfg_json_space(&walk);
         if (walk.at >= walk.length)
@@ -326,13 +327,13 @@ static int cfg_json_walk(const char *text, embed_word length, CfgJsonToken *toke
         }
     }
     cfg_json_space(&walk);
-    if ((walk.reason == NULL) && (walk.at != walk.length))
+    if ((walk.reason == EMBED_NULL) && (walk.at != walk.length))
     {
         walk.reason = "text after the value";
     }
     embed_word line = 1u;
     embed_word column = 1u;
-    for (embed_word byte = 0u; (walk.reason != NULL) && (byte < walk.at) && (byte < walk.length); byte += 1u)
+    for (embed_word byte = 0u; (walk.reason != EMBED_NULL) && (byte < walk.at) && (byte < walk.length); byte += 1u)
     {
         const int newline = (walk.text[byte] == '\n');
         line += (embed_word)newline;
@@ -340,9 +341,9 @@ static int cfg_json_walk(const char *text, embed_word length, CfgJsonToken *toke
     }
     parse->tokens = walk.count;
     parse->reason = walk.reason;
-    parse->line = (walk.reason != NULL) ? line : 0u;
-    parse->column = (walk.reason != NULL) ? column : 0u;
-    return walk.reason == NULL;
+    parse->line = (walk.reason != EMBED_NULL) ? line : 0u;
+    parse->column = (walk.reason != EMBED_NULL) ? column : 0u;
+    return walk.reason == EMBED_NULL;
 }
 
 // the bytes that a number or a literal holds: the digits, the letters, and a point, a sign or an exponent's sign

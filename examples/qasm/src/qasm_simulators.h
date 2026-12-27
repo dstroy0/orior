@@ -73,7 +73,7 @@ extern "C"
         unsigned int qubits;
         const QasmExactGate *gates;
         unsigned int gate_count;
-        // lanes x 2^qubits amplitudes, lane by lane; NULL starts lane j at |j>, and then lanes is 2^qubits
+        // lanes x 2^qubits amplitudes, lane by lane; EMBED_NULL starts lane j at |j>, and then lanes is 2^qubits
         const QasmNumber *inputs;
         unsigned long long lanes;
         // run the program through the exact integer library instead of the device

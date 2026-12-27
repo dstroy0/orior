@@ -20,7 +20,7 @@ unsigned int r2d_skeleton_skin_copy_place(const Reddo2dSkeleton *skeleton, const
 int r2d_skeleton_skin_copy_takes(const Reddo2dSkeleton *skeleton, const R2dSkeletonSkinCopy *copy, unsigned int at)
 {
     const Reddo2dAttachment *const one = &skeleton->attachments[at];
-    return (copy->into == NULL) || (copy->slot == REDDO2D_NONE) ||
+    return (copy->into == EMBED_NULL) || (copy->slot == REDDO2D_NONE) ||
            ((one->slot == copy->slot) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name,
                                                     .other = copy->attachment, .cap = REDDO2D_CHAIN_BYTES));
 }
@@ -67,7 +67,7 @@ void r2d_skeleton_skin_copy_made(const Reddo2dSkeleton *skeleton, void *context)
                              .attachment = REDDO2D_NONE,
                              .options = copy->options,
                              .name_out = copy->name};
-    const int drops = copy->into != NULL;
+    const int drops = copy->into != EMBED_NULL;
     if (drops)
     {
         values.skin_to = r2d_skeleton_skin_copy_place(skeleton, copy->into);

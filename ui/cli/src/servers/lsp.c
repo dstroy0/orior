@@ -79,11 +79,11 @@ static int lsp_answer_run(const LspCtx *args)
             continue;
         }
         *args->waited = 1;
-        if (args->error != NULL)
+        if (args->error != EMBED_NULL)
         {
             // the error is for display alone, and an error past its room shows cut to it
             (void)cellul.copy(
-                &(CatenaFinitaCfg){.dst = waiter->error, .src = args->error, .cap = sizeof(waiter->error)});
+                &(CatenaFinitaCfg){.dst = waiter->error, .src = args->error, .cap = EMBED_SIZEOF(waiter->error)});
         }
         else
         {
@@ -175,7 +175,7 @@ EMBED_INLINE int lsp_method_taken(const LspCtx *args)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = name, .bytes = sizeof(name), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = name, .bytes = EMBED_SIZEOF(name), .val = 0u});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = name, .src = args->text, .cap = LSP_METHOD_LEN});
     unsigned int low = 0u;
     unsigned int high = args->lsp->methods;
@@ -208,7 +208,7 @@ EMBED_INLINE void lsp_method_refused(const LspCtx *args)
                               {args->body + args->id, args->size, 0},
                               LSP_RAW(",\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}")};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unsent = {why, sizeof(why), 0ULL};
+    VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = parts,
                      .count = 3u, .err_msg = &unsent);
 }
@@ -221,7 +221,7 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     unsigned long long size = args->size;
     char name[256];
     if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = body + args->method, .length = args->method_size,
-                    .out_capacity = name, .capacity = sizeof(name)))
+                    .out_capacity = name, .capacity = EMBED_SIZEOF(name)))
     {
         EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = command_line_message("lsp.method-name-too-long"));
         return;
@@ -250,13 +250,13 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     // a request's answer, on a line grown to it. The call answers nothing to what the server sends unprompted
     PlatformText answer;
     platform_text_begun(&answer, LSP_ANSWERED, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
-    t_request_id = has_id ? (body + id) : NULL;
+    t_request_id = has_id ? (body + id) : EMBED_NULL;
     t_request_id_size = has_id ? id_size : 0ULL;
     t_later = 0;
     EMBED_CALL(args->lsp->recv, LspRecvCfg, .context = args->lsp->context, .method = name,
                .params = has_params ? body + params : "null", .size = has_params ? params_size : 4ULL,
                .answer = &answer.line);
-    t_request_id = NULL;
+    t_request_id = EMBED_NULL;
     if (has_id && !t_later)
     {
         const unsigned long long answer_size = platform_text_size(&answer);
@@ -267,7 +267,7 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
                                   {answered ? answer.cell : "null", answered ? answer_size : 4ULL, 0},
                                   LSP_RAW("}")};
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea unsent = {why, sizeof(why), 0ULL};
+        VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = parts,
                          .count = 5u, .err_msg = &unsent);
     }
@@ -313,15 +313,15 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
         if (!EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body + at, .size_value = length, .name = "message",
                         .start = &message, .length_pointer = &message_size) ||
             !EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = body + at + message, .length = message_size,
-                        .out_capacity = error, .capacity = sizeof(error)))
+                        .out_capacity = error, .capacity = EMBED_SIZEOF(error)))
         {
             (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = error, .src = command_line_message("lsp.server-refused"), .cap = sizeof(error)});
+                .dst = error, .src = command_line_message("lsp.server-refused"), .cap = EMBED_SIZEOF(error)});
         }
         // The error has its copy. The call releases the body before the answer wakes the request. A woken request
         // then reads no cell of this message in the pool
         g_platform_guard->buf_release(body, g_servers_owner);
-        (void)EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = NULL, .result = NULL,
+        (void)EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = EMBED_NULL, .result = EMBED_NULL,
                          .length = 0ULL, .error = error, .waited = &waited);
         if (!waited)
         {
@@ -338,7 +338,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
     }
     const int transferred = EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = body,
                                        .result = has_result ? body + at : "null", .length = has_result ? length : 4ULL,
-                                       .error = NULL, .waited = &waited);
+                                       .error = EMBED_NULL, .waited = &waited);
     if (!waited)
     {
         EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = command_line_message("lsp.answer-unmatched"));
@@ -366,8 +366,9 @@ static void lsp_read_end_job(void *context)
     {
         if (end->lsp->waiters[at].state == CLI_LSP_WAIT_ASKED)
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = end->lsp->waiters[at].error, .src = end->error, .cap = sizeof(end->lsp->waiters[at].error)});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = end->lsp->waiters[at].error,
+                                                 .src = end->error,
+                                                 .cap = EMBED_SIZEOF(end->lsp->waiters[at].error)});
             end->lsp->waiters[at].state = CLI_LSP_WAIT_CAME;
         }
     }
@@ -394,12 +395,12 @@ static void lsp_read(void *context)
         return;
     }
     unsigned long long size = 0ULL;
-    char *body = NULL;
+    char *body = EMBED_NULL;
     char refusal[ERR_MSG_MAX_LEN];
-    VerbaLinea refused = {refusal, sizeof(refusal), 0ULL};
+    VerbaLinea refused = {refusal, EMBED_SIZEOF(refusal), 0ULL};
     // each message read into a cell of its length, given back here unless it went with an answer
     while ((body = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &lsp->reader, .size = &size,
-                              .owner = g_servers_owner, .err_msg = &refused)) != NULL)
+                              .owner = g_servers_owner, .err_msg = &refused)) != EMBED_NULL)
     {
         if (!EMBED_CALL(lsp_message, LspCtx, .lsp = lsp, .body_out = body, .size = size))
         {
@@ -433,18 +434,19 @@ static void lsp_complaint_line(const LspCtx *args)
 {
     unsigned long long size = args->size;
     unsigned long long start = 0ULL;
-    while ((start < size) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
+    while ((start < size) && (cellul.chr(&(CatenaFinitaCfg){
+                                  .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
-    while ((size > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                  .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
+    while ((size > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) !=
+            EMBED_NULL))
     {
         size -= 1ULL;
     }
     const unsigned long long length = (size - start > LSP_COMPLAINT) ? LSP_COMPLAINT : size - start;
-    if (args->lsp->complaint_size + length + 1ULL > sizeof(args->lsp->complaint))
+    if (args->lsp->complaint_size + length + 1ULL > EMBED_SIZEOF(args->lsp->complaint))
     {
         unsigned long long cut = args->lsp->complaint_size + length + 1ULL - LSP_COMPLAINT;
         cut = (cut > args->lsp->complaint_size) ? args->lsp->complaint_size : cut;
@@ -494,7 +496,7 @@ static void lsp_complaints_read(void *context)
     Lsp *const lsp = (Lsp *)context;
     char line[LSP_COMPLAINT];
     EMBED_CALL(spawn_lines_internal.read, SpawnLinesCtx, .pipe_handle = lsp->spawned.err, .line = line,
-               .capacity = sizeof(line), .each = lsp_complaint_each, .context = lsp);
+               .capacity = EMBED_SIZEOF(line), .each = lsp_complaint_each, .context = lsp);
     (void)EMBED_ATOMIC_ADD_32(&lsp->read_state, 0xffffffffu);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &lsp->wake);
 }
@@ -530,7 +532,7 @@ int lsp_notify(const LspErrMsgLengthCfg *args)
 }
 
 // One claim of a free waiter as a job of the store of the server: the server and the place of the answer. Then the
-// waiter that the job took, NULL where none is free, and the id that it took, as the job ends
+// waiter that the job took, EMBED_NULL where none is free, and the id that it took, as the job ends
 typedef struct
 {
     Lsp *lsp;
@@ -544,12 +546,12 @@ static void lsp_claim_job(void *context)
 {
     // Explicit cast reads the context as the claim that the job does
     LspJobClaim *const claim = (LspJobClaim *)context;
-    claim->waiter = NULL;
-    for (unsigned int at = 0u; (at < LSP_WAITERS) && (claim->waiter == NULL); at += 1u)
+    claim->waiter = EMBED_NULL;
+    for (unsigned int at = 0u; (at < LSP_WAITERS) && (claim->waiter == EMBED_NULL); at += 1u)
     {
-        claim->waiter = (claim->lsp->waiters[at].state == CLI_LSP_WAIT_NONE) ? &claim->lsp->waiters[at] : NULL;
+        claim->waiter = (claim->lsp->waiters[at].state == CLI_LSP_WAIT_NONE) ? &claim->lsp->waiters[at] : EMBED_NULL;
     }
-    if (claim->waiter != NULL)
+    if (claim->waiter != EMBED_NULL)
     {
         claim->id = claim->lsp->next;
         claim->lsp->next += 1ULL;
@@ -584,24 +586,24 @@ static void lsp_waiter_freed_job(void *context)
     // Explicit cast reads the context as the look that the job does
     LspJobWaiter *const look = (LspJobWaiter *)context;
     look->came = (look->waiter->state == CLI_LSP_WAIT_CAME);
-    memor.cpy(&(MemoriaCfg){.dst = look->error, .src = look->waiter->error, .bytes = sizeof(look->error)});
+    memor.cpy(&(MemoriaCfg){.dst = look->error, .src = look->waiter->error, .bytes = EMBED_SIZEOF(look->error)});
     look->waiter->state = CLI_LSP_WAIT_NONE;
 }
 
 int lsp_request(const LspErrMsgLengthCfg *args)
 {
     LspAnswer *answer = args->answer;
-    *answer = (LspAnswer){NULL, NULL, 0ULL};
-    LspJobClaim claim = {args->lsp, answer, NULL, 0ULL};
+    *answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
+    LspJobClaim claim = {args->lsp, answer, EMBED_NULL, 0ULL};
     job_ring_run(&args->lsp->store, lsp_claim_job, &claim);
-    if (claim.waiter == NULL)
+    if (claim.waiter == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("lsp.no-more-requests-wait"));
         return 0;
     }
     const unsigned long long id = claim.id;
     char number[24];
-    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    VerbaLinea number_line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&number_line, id, 1u);
     const LspPart parts[7] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
                               {number, number_line.at, 0},
@@ -637,12 +639,12 @@ int lsp_request(const LspErrMsgLengthCfg *args)
     if (!answered)
     {
         char cancel[64];
-        VerbaLinea cancel_line = {cancel, sizeof(cancel), 0ULL};
+        VerbaLinea cancel_line = {cancel, EMBED_SIZEOF(cancel), 0ULL};
         mmgr_line_put(&cancel_line, "{\"id\":");
         mmgr_line_put_n(&cancel_line, number, number_line.at);
         mmgr_line_ch(&cancel_line, '}');
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea unsent = {why, sizeof(why), 0ULL};
+        VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
         (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = args->lsp, .method = "$/cancelRequest",
                          .params = cancel, .length = cancel_line.at, .err_msg = &unsent);
         command_line_message_put(
@@ -667,7 +669,7 @@ int lsp_request(const LspErrMsgLengthCfg *args)
 
 int lsp_answer_later(const LspCfg *args)
 {
-    if ((t_request_id == NULL) || ((t_request_id_size + 1ULL) > args->capacity))
+    if ((t_request_id == EMBED_NULL) || ((t_request_id_size + 1ULL) > args->capacity))
     {
         return 0;
     }
@@ -680,7 +682,7 @@ int lsp_answer_later(const LspCfg *args)
 int lsp_answered(const LspAnsweredCfg *args)
 {
     const unsigned long long id_size = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
-    const int has_result = (args->result != NULL) && (args->size > 0ULL);
+    const int has_result = (args->result != EMBED_NULL) && (args->size > 0ULL);
     const LspPart parts[5] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
                               {args->id, id_size, 0},
                               LSP_RAW(",\"result\":"),
@@ -693,8 +695,8 @@ int lsp_answered(const LspAnsweredCfg *args)
 const char *lsp_capabilities(const LspSizeTypeCfg *args)
 {
     unsigned long long *size = args->size;
-    *size = (args->lsp_read->capabilities != NULL) ? args->lsp_read->capabilities_size : 0ULL;
-    if ((args->out == NULL) || (args->capacity == 0ULL))
+    *size = (args->lsp_read->capabilities != EMBED_NULL) ? args->lsp_read->capabilities_size : 0ULL;
+    if ((args->out == EMBED_NULL) || (args->capacity == 0ULL))
     {
         return "";
     }
@@ -745,7 +747,7 @@ static void lsp_complaint_read_job(void *context)
     unsigned long long end = args->lsp->complaint_size;
     while ((end > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->lsp->complaint[end - 1ULL]}) != NULL))
+                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->lsp->complaint[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -804,7 +806,7 @@ void lsp_stop(const LspContextCfg *args)
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = args->lsp, .event = CLI_OVERSEER_SHUTDOWN);
     LspAnswer answer;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_buf = {why, sizeof(why), 0ULL};
+    VerbaLinea err_buf = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = args->lsp, .method = "shutdown",
                      .params = "null", .length = 4ULL, .wait = 2000ULL, .answer = &answer, .err_msg = &err_buf);
     g_platform_guard->buf_release(answer.message, g_servers_owner);
@@ -868,7 +870,7 @@ void lsp_unref(const LspContextCfg *args)
         return;
     }
     EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &args->lsp->spawned);
-    if (args->lsp->capabilities != NULL)
+    if (args->lsp->capabilities != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->lsp->capabilities, g_servers_owner);
     }

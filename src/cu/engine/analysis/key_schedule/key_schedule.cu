@@ -29,28 +29,28 @@ static unsigned long long key_schedule_count_growth_bits(unsigned long long coun
 
 extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layout, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return KEY_SCHEDULE_ERROR;
     }
-    if (!KEY_SCHEDULE_CHECK((key != NULL) && (layout != NULL), key, error, ENGINE_ERROR_REQUEST) ||
-        !KEY_SCHEDULE_CHECK((key->terms != 0u) && (key->term != NULL) && (key->limbs != NULL), key, error,
+    if (!KEY_SCHEDULE_CHECK((key != EMBED_NULL) && (layout != EMBED_NULL), key, error, ENGINE_ERROR_REQUEST) ||
+        !KEY_SCHEDULE_CHECK((key->terms != 0u) && (key->term != EMBED_NULL) && (key->limbs != EMBED_NULL), key, error,
                             ENGINE_ERROR_REQUEST))
     {
         return KEY_SCHEDULE_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0u);
     const unsigned int count = key->terms;
     // The table of terms is a resource of the layout, and the weights gather in ephemeral work before they join it.
     // The layout lasts past this call until key_schedule_release. No call below the caller holds that life: the
     // persistent tier
-    DeviceTerm *const terms = (DeviceTerm *)platform_cell_taken((unsigned long long)count * sizeof(DeviceTerm),
+    DeviceTerm *const terms = (DeviceTerm *)platform_cell_taken((unsigned long long)count * EMBED_SIZEOF(DeviceTerm),
                                                                 KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
-    if (!KEY_SCHEDULE_CHECK(terms != NULL, layout, error, ENGINE_ERROR_RESOURCE))
+    if (!KEY_SCHEDULE_CHECK(terms != EMBED_NULL, layout, error, ENGINE_ERROR_RESOURCE))
     {
         return KEY_SCHEDULE_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (embed_word)count * sizeof(DeviceTerm), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (embed_word)count * EMBED_SIZEOF(DeviceTerm), .val = 0u);
     layout->term_table = terms;
     // the weights of every row of every term, counted before the layout takes its one cell
     unsigned long long weight_count = 0ULL;
@@ -67,9 +67,9 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
             weight_count += row->limbs * row->taps;
         }
     }
-    layout->weights = (unsigned int *)platform_cell_taken((weight_count + 1ULL) * sizeof(unsigned int),
+    layout->weights = (unsigned int *)platform_cell_taken((weight_count + 1ULL) * EMBED_SIZEOF(unsigned int),
                                                           KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
-    if (!KEY_SCHEDULE_CHECK(layout->weights != NULL, layout, error, ENGINE_ERROR_RESOURCE))
+    if (!KEY_SCHEDULE_CHECK(layout->weights != EMBED_NULL, layout, error, ENGINE_ERROR_RESOURCE))
     {
         key_schedule_release(layout);
         return KEY_SCHEDULE_ERROR;
@@ -103,7 +103,7 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
             out->weights = weight_at;
             const unsigned long long added = row->limbs * row->taps;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layout->weights + weight_at, .src = &key->limbs[row->first],
-                       .bytes = (embed_word)(added * sizeof(unsigned int)));
+                       .bytes = (embed_word)(added * EMBED_SIZEOF(unsigned int)));
             weight_at += added;
             const unsigned int used = out->row_limbs + out->in_limbs + 2u;
             columns = (used > columns) ? used : columns;
@@ -147,14 +147,14 @@ extern "C" void key_schedule_release(EngineKeyLayout *layout)
 {
     platform_cell_released(layout->term_table, KEY_SCHEDULE_PLACE);
     platform_cell_released(layout->weights, KEY_SCHEDULE_PLACE);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0u);
 }
 
-// one ephemeral cell of `count` elements of `bytes` each, all zero, or NULL where the pool cannot meet it
+// one ephemeral cell of `count` elements of `bytes` each, all zero, or EMBED_NULL where the pool cannot meet it
 static void *key_schedule_work(unsigned long long count, unsigned long long bytes)
 {
     void *const work = platform_cell_taken(count * bytes, KEY_SCHEDULE_PLACE, PLATFORM_TIER_TEMPORARY);
-    if (work != NULL)
+    if (work != EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .bytes = (embed_word)(count * bytes), .val = 0u);
     }
@@ -166,15 +166,16 @@ static void *key_schedule_work(unsigned long long count, unsigned long long byte
 // from them and from the tables of the key
 extern "C" long key_schedule_record_layout(const KeyScheduleRecordRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return KEY_SCHEDULE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!KEY_SCHEDULE_CHECK((request->key != NULL) && (request->layout != NULL) && (request->in_limbs != NULL), request,
-                            error, ENGINE_ERROR_REQUEST) ||
-        !KEY_SCHEDULE_CHECK((request->key->steps != 0u) && (request->key->term != NULL) &&
-                                (request->key->output != NULL) && (request->key->members != 0u) &&
+    if (!KEY_SCHEDULE_CHECK((request->key != EMBED_NULL) && (request->layout != EMBED_NULL) &&
+                                (request->in_limbs != EMBED_NULL),
+                            request, error, ENGINE_ERROR_REQUEST) ||
+        !KEY_SCHEDULE_CHECK((request->key->steps != 0u) && (request->key->term != EMBED_NULL) &&
+                                (request->key->output != EMBED_NULL) && (request->key->members != 0u) &&
                                 (request->key->members <= ENGINE_RECORD_MEMBERS_MAX),
                             request->key, error, ENGINE_ERROR_REQUEST))
     {
@@ -190,25 +191,25 @@ extern "C" long key_schedule_record_layout(const KeyScheduleRecordRequest *reque
     }
     const EngineRecordKey *const key = request->key;
     EngineRecordLayout *const layout = request->layout;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0u);
     const unsigned long long count = key->steps;
     // The table of steps is a resource of the layout, and the rest is the ephemeral work of the core. The layout
     // lasts past this call until key_schedule_record_release. No call below the caller holds that life: the persistent
     // tier
     DeviceRecordStep *const steps = (DeviceRecordStep *)platform_cell_taken(
-        count * sizeof(DeviceRecordStep), KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
-    unsigned int *const last_use = (unsigned int *)key_schedule_work(count, sizeof(unsigned int));
-    unsigned int *const ending_first = (unsigned int *)key_schedule_work(count + 1ULL, sizeof(unsigned int));
-    unsigned int *const ending = (unsigned int *)key_schedule_work(count, sizeof(unsigned int));
-    KeyScheduleBlock *const freed = (KeyScheduleBlock *)key_schedule_work(count + 1ULL, sizeof(KeyScheduleBlock));
-    unsigned long long *const table_offset =
-        (unsigned long long *)key_schedule_work((unsigned long long)key->tables + 1ULL, sizeof(unsigned long long));
-    int ok = KEY_SCHEDULE_CHECK((steps != NULL) && (last_use != NULL) && (ending_first != NULL) && (ending != NULL) &&
-                                    (freed != NULL) && (table_offset != NULL),
+        count * EMBED_SIZEOF(DeviceRecordStep), KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
+    unsigned int *const last_use = (unsigned int *)key_schedule_work(count, EMBED_SIZEOF(unsigned int));
+    unsigned int *const ending_first = (unsigned int *)key_schedule_work(count + 1ULL, EMBED_SIZEOF(unsigned int));
+    unsigned int *const ending = (unsigned int *)key_schedule_work(count, EMBED_SIZEOF(unsigned int));
+    KeyScheduleBlock *const freed = (KeyScheduleBlock *)key_schedule_work(count + 1ULL, EMBED_SIZEOF(KeyScheduleBlock));
+    unsigned long long *const table_offset = (unsigned long long *)key_schedule_work(
+        (unsigned long long)key->tables + 1ULL, EMBED_SIZEOF(unsigned long long));
+    int ok = KEY_SCHEDULE_CHECK((steps != EMBED_NULL) && (last_use != EMBED_NULL) && (ending_first != EMBED_NULL) &&
+                                    (ending != EMBED_NULL) && (freed != EMBED_NULL) && (table_offset != EMBED_NULL),
                                 layout, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = steps, .bytes = (embed_word)(count * sizeof(DeviceRecordStep)),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = steps, .bytes = (embed_word)(count * EMBED_SIZEOF(DeviceRecordStep)),
                    .val = 0u);
     }
     KeyScheduleCoreLayout core_layout{};
@@ -252,14 +253,14 @@ extern "C" long key_schedule_record_layout(const KeyScheduleRecordRequest *reque
     if (table_words != 0ULL)
     {
         layout->table_values = (unsigned int *)platform_cell_taken(
-            (key->table_word_count + 1ULL) * sizeof(unsigned int), KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
-        if (!KEY_SCHEDULE_CHECK(layout->table_values != NULL, layout, error, ENGINE_ERROR_RESOURCE))
+            (key->table_word_count + 1ULL) * EMBED_SIZEOF(unsigned int), KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
+        if (!KEY_SCHEDULE_CHECK(layout->table_values != EMBED_NULL, layout, error, ENGINE_ERROR_RESOURCE))
         {
             key_schedule_record_release(layout);
             return KEY_SCHEDULE_ERROR;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layout->table_values, .src = key->table_values,
-                   .bytes = (embed_word)key->table_word_count * sizeof(unsigned int));
+                   .bytes = (embed_word)key->table_word_count * EMBED_SIZEOF(unsigned int));
         layout->table_word_count = key->table_word_count;
     }
     layout->steps = key->steps;
@@ -279,5 +280,5 @@ extern "C" void key_schedule_record_release(EngineRecordLayout *layout)
 {
     platform_cell_released(layout->step_table, KEY_SCHEDULE_PLACE);
     platform_cell_released(layout->table_values, KEY_SCHEDULE_PLACE);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0u);
 }

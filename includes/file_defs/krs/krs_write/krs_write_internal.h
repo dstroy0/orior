@@ -25,7 +25,7 @@
 #define KRS_NAME 64u
 
 // the words of the web
-#define KRS_WORDS ((unsigned int)(sizeof(s_word_web) / sizeof(s_word_web[0])))
+#define KRS_WORDS ((unsigned int)(EMBED_SIZEOF(s_word_web) / EMBED_SIZEOF(s_word_web[0])))
 
 // the names under which the writer passes back the relation of a form, as khw_write writes them. There is one for a
 // ladder relation, one for a frame relation (Open 6.4), and one for a wide relation

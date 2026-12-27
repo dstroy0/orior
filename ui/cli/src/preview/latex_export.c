@@ -20,12 +20,12 @@
 #define EXPORT_COMMAND "export-as-pdf"
 
 // `path` whole into `whole`, sized for PATH_MAX_LEN, with / between its folders. It is under `root` where the path is
-// not whole and `root` is not NULL. 1, or 0 where it does not fit
+// not whole and `root` is not EMBED_NULL. 1, or 0 where it does not fit
 static int export_whole(const char *root, const char *path, char *whole)
 {
     char joined[PATH_MAX_LEN];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
-    if ((root != NULL) && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) == 0ULL))
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
+    if ((root != EMBED_NULL) && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) == 0ULL))
     {
         mmgr_line_put(&line, root);
         mmgr_line_ch(&line, '/');
@@ -75,11 +75,12 @@ static void export_refused(const CliLatexExportCfg *args, const char *id, const 
 static int export_from_disk(const CliLatexExportCfg *args, const char *whole, const CliLatexPdfCfg *pdf)
 {
     unsigned long long size = 0ULL;
-    char *const text =
-        platform_file_size(whole, &size) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner) : NULL;
+    char *const text = platform_file_size(whole, &size)
+                           ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner)
+                           : EMBED_NULL;
     unsigned long long got = 0ULL;
     int written = 0;
-    if ((text == NULL) || !platform_file_read(whole, text, size + 1ULL, &got))
+    if ((text == EMBED_NULL) || !platform_file_read(whole, text, size + 1ULL, &got))
     {
         export_refused(args, "command-line-files.cannot-read", "file", pdf->title);
     }
@@ -97,7 +98,7 @@ int cli_latex_export_file(const CliLatexExportCfg *args)
 {
     char displayed_path[PATH_MAX_LEN];
     const char *file = args->file;
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         const int displayed = editor_view_displayed();
         // the view on display is among the views where it is not negative
@@ -125,12 +126,13 @@ int cli_latex_export_file(const CliLatexExportCfg *args)
         return 0;
     }
     // the type of the file comes from its ending, thus its name has a dot
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = sizeof(whole), .byte = '/'});
-    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = sizeof(whole), .byte = '.'});
+    const char *const slash =
+        cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = EMBED_SIZEOF(whole), .byte = '/'});
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = EMBED_SIZEOF(whole), .byte = '.'});
     char folder[PATH_MAX_LEN];
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea folder_line = {folder, EMBED_SIZEOF(folder), 0ULL};
     VerbaLinea pdf_line = {args->pdf_out, PATH_MAX_LEN, 0ULL};
-    if ((slash != NULL) && (dot != NULL))
+    if ((slash != EMBED_NULL) && (dot != EMBED_NULL))
     {
         (void)mmgr_line_put_n(&folder_line, whole, (embed_word)(slash - whole));
         (void)mmgr_line_put_n(&pdf_line, whole, (embed_word)(dot - whole));
@@ -149,7 +151,7 @@ int cli_latex_export_file(const CliLatexExportCfg *args)
     const CliLatexPdfCfg pdf = {.key = key,
                                 .path = args->pdf_out,
                                 .folder = folder,
-                                .plugin = named ? plugin : NULL,
+                                .plugin = named ? plugin : EMBED_NULL,
                                 .title = file,
                                 .err_msg = args->err_msg};
     return export_view_key(args->root, whole, key) ? cli_latex_pdf_exported(&pdf) : export_from_disk(args, whole, &pdf);
@@ -157,15 +159,18 @@ int cli_latex_export_file(const CliLatexExportCfg *args)
 
 int cli_latex_export_command(const CliLatexExportCfg *args)
 {
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = EXPORT_COMMAND, .cap = sizeof(EXPORT_COMMAND)}))
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = EXPORT_COMMAND, .cap = EMBED_SIZEOF(EXPORT_COMMAND)}))
     {
         return 0;
     }
     char pdf[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int written = cli_latex_export_file(&(CliLatexExportCfg){
-        .root = args->root, .file = (args->count != 0u) ? args->words[0] : NULL, .pdf_out = pdf, .err_msg = &err_msg});
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int written =
+        cli_latex_export_file(&(CliLatexExportCfg){.root = args->root,
+                                                   .file = (args->count != 0u) ? args->words[0] : EMBED_NULL,
+                                                   .pdf_out = pdf,
+                                                   .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
     notice_post(&(NoticesCfg){.text = written ? pdf : why, .failed = !written});
     *args->ran_out = written;

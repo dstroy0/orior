@@ -59,7 +59,7 @@ static void transferred_input(const EachInputCfg *args)
     else if (args->input->type == INPUT_KEY)
     {
         transferred->keys += 1u;
-        VerbaLinea line = {transferred->key, sizeof(transferred->key), 0ULL};
+        VerbaLinea line = {transferred->key, EMBED_SIZEOF(transferred->key), 0ULL};
         mmgr_line_put(&line, args->input->name);
         (void)mmgr_line_finish(&line);
     }
@@ -67,21 +67,21 @@ static void transferred_input(const EachInputCfg *args)
     {
         transferred->presses += 1u;
         transferred->repeats += args->input->repeat;
-        VerbaLinea line = {transferred->pressed, sizeof(transferred->pressed), 0ULL};
+        VerbaLinea line = {transferred->pressed, EMBED_SIZEOF(transferred->pressed), 0ULL};
         mmgr_line_put(&line, args->input->name);
         (void)mmgr_line_finish(&line);
     }
     else if (args->input->type == INPUT_KEY_RELEASED)
     {
         transferred->releases += 1u;
-        VerbaLinea line = {transferred->released, sizeof(transferred->released), 0ULL};
+        VerbaLinea line = {transferred->released, EMBED_SIZEOF(transferred->released), 0ULL};
         mmgr_line_put(&line, args->input->name);
         (void)mmgr_line_finish(&line);
     }
     else if (args->input->type == INPUT_TEXT)
     {
         transferred->texts += 1u;
-        VerbaLinea line = {transferred->text, sizeof(transferred->text), 0ULL};
+        VerbaLinea line = {transferred->text, EMBED_SIZEOF(transferred->text), 0ULL};
         mmgr_line_put_n(&line, args->input->text, args->input->size);
         (void)mmgr_line_finish(&line);
     }
@@ -115,8 +115,8 @@ static void transferred_woken(void *context)
     Transferred *const transferred = (Transferred *)context;
     System *const again = transferred->woken_again;
     transferred->wakes += 1u;
-    transferred->woken_again = NULL;
-    if (again != NULL)
+    transferred->woken_again = EMBED_NULL;
+    if (again != EMBED_NULL)
     {
         EMBED_CALL(system_table.wake, SystemCfg, .system = again);
     }
@@ -177,14 +177,14 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     static Transferred transferred;
     const WindowPosition place = {20, 20, 320, 200, 0};
     System *const system =
         EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior check",
                    .events = &s_events, .context = &transferred, .err_msg = &why);
-    cli_check(system != NULL, "a window opens on the system");
-    if (system == NULL)
+    cli_check(system != EMBED_NULL, "a window opens on the system");
+    if (system == EMBED_NULL)
     {
         mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -204,7 +204,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(system_table.wake, SystemCfg, .system = system);
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     cli_check(transferred.wakes == 3u, "a wake that comes while a wake runs is a wake of its own");
-    SetWindowPos(window, NULL, 0, 0, 100, 100, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(window, EMBED_NULL, 0, 0, 100, 100, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     RECT min;
     GetWindowRect(window, &min);
@@ -240,7 +240,7 @@ int program_main(int word_count, char **words)
     cli_check((transferred.keys == 1u) && same(transferred.key, "Mod+Z"),
               "a key posted with control down before it is Mod+Z");
     cli_check_text(transferred.text,
-                   cellul.len(&(CatenaFinitaCfg){.src = transferred.text, .cap = sizeof(transferred.text)}), "",
+                   cellul.len(&(CatenaFinitaCfg){.src = transferred.text, .cap = EMBED_SIZEOF(transferred.text)}), "",
                    "a key pressed with control types no text");
 
     PostMessageW(window, WM_CHAR, 'x', 0);
@@ -253,16 +253,16 @@ int program_main(int word_count, char **words)
     cli_check((transferred.keys == 2u) && same(transferred.key, "Shift+End"),
               "a key posted with shift down before it is Shift+End");
 
-    posted(window, NULL, 0u, VK_LEFT);
+    posted(window, EMBED_NULL, 0u, VK_LEFT);
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     cli_check((transferred.keys == 3u) && same(transferred.key, "Left"), "a key posted alone goes by its own name");
     cli_check(transferred.texts == 1u, "the keys named type no text");
 
-    posted(window, NULL, 0u, 'Q');
+    posted(window, EMBED_NULL, 0u, 'Q');
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     cli_check((transferred.keys == 4u) && same(transferred.key, "Q"), "a character's key goes by its capital");
 
-    posted(window, NULL, 0u, VK_APPS);
+    posted(window, EMBED_NULL, 0u, VK_APPS);
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     cli_check((transferred.keys == 5u) && same(transferred.key, "ContextMenu"),
               "the menu key goes by the name a browser gives it");
@@ -351,8 +351,8 @@ int program_main(int word_count, char **words)
     System *const owner =
         EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = system, .place = &owner_position,
                    .title = "orior owned", .events = &s_events, .context = &owner_transferred, .err_msg = &why);
-    cli_check(owner != NULL, "a window owned by it opens");
-    if (owner != NULL)
+    cli_check(owner != EMBED_NULL, "a window owned by it opens");
+    if (owner != EMBED_NULL)
     {
         HWND const owner_window =
             (HWND)EMBED_CALL(window_system_position.native, SystemPositionCfg, .system_read = owner);
@@ -366,7 +366,7 @@ int program_main(int word_count, char **words)
         cli_check(transferred.pointers == owner_pointers, "and not to the owner's");
         const Color pixels[4] = {FORMATS_RGB(1u, 2u, 3u), FORMATS_RGB(1u, 2u, 3u), FORMATS_RGB(1u, 2u, 3u),
                                  FORMATS_RGB(1u, 2u, 3u)};
-        const Raster small_raster = {2u, 2u, (Color *)pixels, NULL, 0ULL, 0ULL};
+        const Raster small_raster = {2u, 2u, (Color *)pixels, EMBED_NULL, 0ULL, 0ULL};
         EMBED_CALL(system_raster.present, SystemRasterCfg, .system = owner, .raster = &small_raster);
         cli_check(EMBED_CALL(window_system_position.scale, SystemPositionCfg, .system_read = owner) >= 100,
                   "it reads its own monitor's scale");
@@ -421,7 +421,7 @@ static unsigned int keycode_of(X11Wire *wire, embed_u32 keysym)
     {
         embed_u32 found = 0u;
         char text[8];
-        (void)x11_key_lookup(wire, keycode, 0u, &found, text, sizeof(text));
+        (void)x11_key_lookup(wire, keycode, 0u, &found, text, EMBED_SIZEOF(text));
         if (found == keysym)
         {
             return keycode;
@@ -446,7 +446,7 @@ static void key_sent(X11Wire *wire, X11Id window, unsigned int code, unsigned in
                      unsigned int state)
 {
     unsigned char event[32];
-    memor.set(&(MemoriaCfg){.dst = event, .val = 0, .bytes = sizeof(event)});
+    memor.set(&(MemoriaCfg){.dst = event, .val = 0, .bytes = EMBED_SIZEOF(event)});
     // the code and the keycode of an event are a byte each
     event[0] = (unsigned char)code;
     event[1] = (unsigned char)keycode;
@@ -478,19 +478,19 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     X11Wire *const wire = x11_wire_open();
-    if (wire == NULL)
+    if (wire == EMBED_NULL)
     {
         return cli_on_check();
     }
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = {error_text, EMBED_SIZEOF(error_text), 0ULL};
     static Transferred transferred;
     const WindowPosition place = {20, 20, 320, 200, 0};
     System *const system =
         EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior check",
                    .events = &s_events, .context = &transferred, .err_msg = &why);
-    cli_check(system != NULL, "a window opens on the display");
-    if (system == NULL)
+    cli_check(system != EMBED_NULL, "a window opens on the display");
+    if (system == EMBED_NULL)
     {
         mmgr_line_finish(&why);
         cli_check(0, error_text);

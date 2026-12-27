@@ -101,7 +101,7 @@ int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args);
 // `text_out`. Each keeps the line of its statement, and stands selected.
 //
 // With `timelines` 1 each other key of the timelines of those keys comes too, and does not stand selected. `places_out`
-// takes the place of each key in the table of keys, where it is not NULL. 1, or 0 where a cell or a read fails
+// takes the place of each key in the table of keys, where it is not EMBED_NULL. 1, or 0 where a cell or a read fails
 int reddo2d_dopesheet_edit_taken(const Reddo2dDopesheetEditCfg *args);
 // The edit `edit_read` put into `skeleton`. With `back` 1 the edit goes out of the skeleton again. The answer is 1. It
 // is 0 where a cell fails or a table of the skeleton has no room, and the skeleton is then as it was
@@ -185,9 +185,9 @@ typedef struct
 DopesheetShift dopesheet_shift_found(const DopesheetShift *shifts, unsigned int count, unsigned int line);
 // each line of a record of `skeleton` but those of the keys moved by the `count` shifts at `shifts`
 void dopesheet_lines_shifted(Reddo2dSkeleton *skeleton, const DopesheetShift *shifts, unsigned int count);
-// the turn of the kept time `tick` among the `count` turns, in the order of their times. NULL where none is
+// the turn of the kept time `tick` among the `count` turns, in the order of their times. EMBED_NULL where none is
 const Reddo2dDopesheetTurn *dopesheet_turn_found(const Reddo2dDopesheetTurn *turns, unsigned int count, long long tick);
-// a temporary cell of `owner` with a copy of each element of `array`, NULL where the pool has no room
+// a temporary cell of `owner` with a copy of each element of `array`, EMBED_NULL where the pool has no room
 void *dopesheet_array_copied(const PlatformArray *array, const CellOwner *owner);
 
 #endif

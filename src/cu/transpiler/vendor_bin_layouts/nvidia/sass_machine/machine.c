@@ -32,7 +32,7 @@ const SassForm *sass_machine_form_before(const SassMachine *machine, const SassI
                                          const SassForm *before)
 {
     // Explicit cast: a form of the machine stands at a place below machine->forms
-    const unsigned int end = (before == NULL) ? machine->forms : (unsigned int)(before - machine->form);
+    const unsigned int end = (before == EMBED_NULL) ? machine->forms : (unsigned int)(before - machine->form);
     for (unsigned int number = end; number > 0u; number -= 1u)
     {
         if (sass_form_same(&machine->form[number - 1u], parts))
@@ -40,12 +40,12 @@ const SassForm *sass_machine_form_before(const SassMachine *machine, const SassI
             return &machine->form[number - 1u];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 const SassForm *sass_machine_form(const SassMachine *machine, const SassInstructionParts *parts)
 {
-    return sass_machine_form_before(machine, parts, NULL);
+    return sass_machine_form_before(machine, parts, EMBED_NULL);
 }
 
 unsigned long long sass_exit_encoding(const SassMachine *machine)
@@ -66,7 +66,7 @@ int sass_operation_control_or_wait(const char *operation)
     static const char *const s_unsafe[] = {
         "BRA",      "BRX",   "JMP", "JMX",    "CALL",      "RET", "EXIT", "BSSY", "BSYNC",  "BREAK",  "BMOV",
         "WARPSYNC", "YIELD", "BAR", "DEPBAR", "NANOSLEEP", "BPT", "RTT",  "KILL", "RPCMOV", "RETIRE", "PMTRIG"};
-    for (unsigned int at = 0u; at < (sizeof(s_unsafe) / sizeof(s_unsafe[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_unsafe) / EMBED_SIZEOF(s_unsafe[0])); at += 1u)
     {
         if (machine_text_order(operation, s_unsafe[at],
                                (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_unsafe[at],
@@ -89,7 +89,7 @@ int sass_machine_take(SassMachine *machine, const char *text, unsigned long long
     SassInstructionParts parts;
     sass_instruction_read(text, &parts);
     const SassForm *const found = sass_machine_form(machine, &parts);
-    if (found != NULL)
+    if (found != EMBED_NULL)
     {
         *taken = &machine->form[found - machine->form];
         return 1;
@@ -97,12 +97,13 @@ int sass_machine_take(SassMachine *machine, const char *text, unsigned long long
     if (machine->forms == SASS_MACHINE_FORMS)
     {
         machine->refused += 1u;
-        *taken = NULL;
+        *taken = EMBED_NULL;
         return 0;
     }
     SassForm *const form = &machine->form[machine->forms];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = form->operation, .src = parts.operation, .bytes = sizeof(form->operation));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = form->operation, .src = parts.operation,
+               .bytes = EMBED_SIZEOF(form->operation));
     form->operands = parts.operands;
     for (unsigned int place = 0u; place < parts.operands; place += 1u)
     {
@@ -112,7 +113,7 @@ int sass_machine_take(SassMachine *machine, const char *text, unsigned long long
     form->low = low;
     form->high = high;
     {
-        VerbaLinea buffer_line = mmgr_line_over(form->text, sizeof(form->text));
+        VerbaLinea buffer_line = mmgr_line_over(form->text, EMBED_SIZEOF(form->text));
         mmgr_line_put(&buffer_line, text);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -143,7 +144,7 @@ static unsigned int machine_question_place(const SassMachine *machine, unsigned 
 static void machine_form_out(SassMachine *machine, unsigned int place)
 {
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &machine->form[place], .src = &machine->form[place + 1u],
-               .bytes = (embed_word)(machine->forms - place - 1u) * sizeof(machine->form[0]));
+               .bytes = (embed_word)(machine->forms - place - 1u) * EMBED_SIZEOF(machine->form[0]));
     machine->forms -= 1u;
 }
 
@@ -192,12 +193,13 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
     if (place_taken == SASS_MACHINE_FORMS)
     {
         machine->refused += 1u;
-        *taken = NULL;
+        *taken = EMBED_NULL;
         return 0;
     }
     SassForm *const form = &machine->form[place_taken];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = form->operation, .src = parts.operation, .bytes = sizeof(form->operation));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = form->operation, .src = parts.operation,
+               .bytes = EMBED_SIZEOF(form->operation));
     form->operands = parts.operands;
     for (unsigned int place = 0u; place < parts.operands; place += 1u)
     {
@@ -207,7 +209,7 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
     form->low = low;
     form->high = high;
     {
-        VerbaLinea buffer_line = mmgr_line_over(form->text, sizeof(form->text));
+        VerbaLinea buffer_line = mmgr_line_over(form->text, EMBED_SIZEOF(form->text));
         mmgr_line_put(&buffer_line, text);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -223,17 +225,18 @@ static embed_word sass_constant_head(const char *text)
 {
     const char *const first_close =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
-    const char *const second = (first_close != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first_close + 1,
-                                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[')
-                                                     : NULL;
-    if (second == NULL)
+    const char *const second = (first_close != EMBED_NULL)
+                                   ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first_close + 1,
+                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '[')
+                                   : EMBED_NULL;
+    if (second == EMBED_NULL)
     {
         return 0u;
     }
     const char *const plus =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '+');
     // The head is a few bytes of a short operand.
-    return (embed_word)(((plus != NULL) ? plus : second) + 1 - text);
+    return (embed_word)(((plus != EMBED_NULL) ? plus : second) + 1 - text);
 }
 
 int sass_text_placed(const SassForm *form, char *written, embed_word room)
@@ -252,7 +255,7 @@ int sass_text_placed(const SassForm *form, char *written, embed_word room)
     char guard[SASS_MACHINE_TOKEN];
     if (guard_place != SASS_RUN_NO_PLACE)
     {
-        VerbaLinea buffer_line = mmgr_line_over(guard, sizeof(guard));
+        VerbaLinea buffer_line = mmgr_line_over(guard, EMBED_SIZEOF(guard));
         mmgr_line_put(&buffer_line, "@{");
         mmgr_line_decimal(&buffer_line, guard_place, 1u);
         mmgr_line_put(&buffer_line, "}");
@@ -260,7 +263,7 @@ int sass_text_placed(const SassForm *form, char *written, embed_word room)
     }
     else
     {
-        VerbaLinea buffer_line = mmgr_line_over(guard, sizeof(guard));
+        VerbaLinea buffer_line = mmgr_line_over(guard, EMBED_SIZEOF(guard));
         mmgr_line_put(&buffer_line, parts.guard);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -339,19 +342,19 @@ static void sass_runs_write(const SassForm *form, char *written, embed_word room
         char place[16];
         if (run->tied != 0u)
         {
-            VerbaLinea buffer_line = mmgr_line_over(place, sizeof(place));
+            VerbaLinea buffer_line = mmgr_line_over(place, EMBED_SIZEOF(place));
             mmgr_line_put(&buffer_line, SASS_RUN_TIED_TEXT);
             (void)mmgr_line_finish(&buffer_line);
         }
         else if (run->place == SASS_RUN_NO_PLACE)
         {
-            VerbaLinea buffer_line = mmgr_line_over(place, sizeof(place));
+            VerbaLinea buffer_line = mmgr_line_over(place, EMBED_SIZEOF(place));
             mmgr_line_put(&buffer_line, SASS_RUN_NO_PLACE_TEXT);
             (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            VerbaLinea buffer_line = mmgr_line_over(place, sizeof(place));
+            VerbaLinea buffer_line = mmgr_line_over(place, EMBED_SIZEOF(place));
             mmgr_line_decimal(&buffer_line, run->place, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -418,8 +421,8 @@ static int sass_runs_read(SassForm *form, const char *column)
                                 (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR))) != 0))
         {
-            place = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &at[read + 1], .end = NULL,
-                                             .base = 10);
+            place = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &at[read + 1],
+                                             .end = EMBED_NULL, .base = 10);
         }
         form->run[form->runs].operand = operand;
         form->run[form->runs].first = first;
@@ -461,7 +464,7 @@ static void sass_types_write(const SassForm *form, char *written, embed_word roo
 int sass_machine_write(const SassMachine *machine, const char *path)
 {
     static char s_file_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea file = mmgr_line_over(s_file_bytes, sizeof(s_file_bytes));
+    VerbaLinea file = mmgr_line_over(s_file_bytes, EMBED_SIZEOF(s_file_bytes));
     mmgr_line_put(&file, "forms 2" SASS_LINE_END);
     mmgr_line_put(&file,
                   "# The instructions of the part as the probes of the cell read them back, one line for each form. "
@@ -478,8 +481,8 @@ int sass_machine_write(const SassMachine *machine, const char *path)
         const SassForm *const form = &machine->form[number];
         char types[SASS_MACHINE_TOKEN * SASS_MACHINE_OPERANDS];
         char runs[SASS_MACHINE_RUNS * 16u];
-        sass_types_write(form, types, sizeof(types));
-        sass_runs_write(form, runs, sizeof(runs));
+        sass_types_write(form, types, EMBED_SIZEOF(types));
+        sass_runs_write(form, runs, EMBED_SIZEOF(runs));
         const int related = (form->relation[0] != '\0');
         mmgr_line_put(&file, "form ");
         mmgr_line_put(&file, form->operation);
@@ -574,7 +577,7 @@ static int sass_types_read(SassForm *form, const char *column)
 static void sass_answers_read(SassMachine *machine, const char *path)
 {
     machine->register_last = SASS_MACHINE_UNANSWERED;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &machine->reach, .val = 0, .bytes = sizeof(machine->reach));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &machine->reach, .val = 0, .bytes = EMBED_SIZEOF(machine->reach));
     machine->lates = 0u;
     char ksc[1024];
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -582,7 +585,7 @@ static void sass_answers_read(SassMachine *machine, const char *path)
         (length > 4u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + length - 4u,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".khw", .ci = EMBED_FALSE));
     {
-        VerbaLinea buffer_line = mmgr_line_over(ksc, sizeof(ksc));
+        VerbaLinea buffer_line = mmgr_line_over(ksc, EMBED_SIZEOF(ksc));
         mmgr_line_put_max(&buffer_line, path, (embed_word)((int)(typed ? (length - 4u) : length)));
         mmgr_line_put(&buffer_line, ".ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -616,8 +619,8 @@ static void sass_answers_read(SassMachine *machine, const char *path)
             continue;
         }
         const char *question = s_row.question;
-        if (!line_characters(&question, "stall ") || !line_word(&question, writer, sizeof(writer)) ||
-            !line_word(&question, reader, sizeof(reader)))
+        if (!line_characters(&question, "stall ") || !line_word(&question, writer, EMBED_SIZEOF(writer)) ||
+            !line_word(&question, reader, EMBED_SIZEOF(reader)))
         {
             continue;
         }
@@ -627,10 +630,10 @@ static void sass_answers_read(SassMachine *machine, const char *path)
             continue;
         }
         SassSoonest *const pair = &machine->soonest[machine->soonests];
-        VerbaLinea writer_line = mmgr_line_over(pair->operation, sizeof(pair->operation));
+        VerbaLinea writer_line = mmgr_line_over(pair->operation, EMBED_SIZEOF(pair->operation));
         mmgr_line_put(&writer_line, writer);
         (void)mmgr_line_finish(&writer_line);
-        VerbaLinea reader_line = mmgr_line_over(pair->reader, sizeof(pair->reader));
+        VerbaLinea reader_line = mmgr_line_over(pair->reader, EMBED_SIZEOF(pair->reader));
         mmgr_line_put(&reader_line, reader);
         (void)mmgr_line_finish(&reader_line);
         pair->stall = answered;
@@ -643,7 +646,7 @@ static void sass_answers_read(SassMachine *machine, const char *path)
 int sass_machine_read(SassMachine *machine, const char *path)
 {
     // The machine file as the run stores it (qry_member_file).
-    const unsigned char *file_bytes = NULL;
+    const unsigned char *file_bytes = EMBED_NULL;
     unsigned long long file_size = 0ULL;
     if (!qry_member_file_blob(path, &file_bytes, &file_size))
     {
@@ -669,11 +672,11 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
                             const char *path)
 {
     unsigned long long file_at = 0ULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = machine, .bytes = sizeof(*machine), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = machine, .bytes = EMBED_SIZEOF(*machine), .val = 0);
     char line[SASS_MACHINE_TEXT + (SASS_MACHINE_TOKEN * (SASS_MACHINE_OPERANDS + 4u))];
     unsigned int version = 0u;
     int broken = 0;
-    while (line_read(file_bytes, file_size, &file_at, line, sizeof(line)))
+    while (line_read(file_bytes, file_size, &file_at, line, EMBED_SIZEOF(line)))
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -684,8 +687,8 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "forms ", .ci = EMBED_FALSE))
         {
-            version =
-                (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 6, .end = NULL, .base = 10);
+            version = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 6, .end = EMBED_NULL,
+                                               .base = 10);
             continue;
         }
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -693,8 +696,8 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
         {
             // A part's name is short, and the field cuts a longer one to what it fits.
             {
-                VerbaLinea buffer_line = mmgr_line_over(machine->part, sizeof(machine->part));
-                mmgr_line_put_max(&buffer_line, line + 5, (embed_word)((int)(sizeof(machine->part) - 1u)));
+                VerbaLinea buffer_line = mmgr_line_over(machine->part, EMBED_SIZEOF(machine->part));
+                mmgr_line_put_max(&buffer_line, line + 5, (embed_word)((int)(EMBED_SIZEOF(machine->part) - 1u)));
                 (void)mmgr_line_finish(&buffer_line);
             }
             continue;
@@ -715,10 +718,11 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
         // The text past the runs is the instruction the probe read the form as, and it contains spaces. At forms 2
         // it is also past the relation and the signedness.
         const char *seen = line + 5;
-        int read = line_word(&seen, operation, sizeof(operation)) && line_word(&seen, types, sizeof(types)) &&
-                   line_number(&seen, 1, &low) && line_number(&seen, 1, &high) && line_word(&seen, runs, sizeof(runs));
-        read = read && ((version != 2u) || (line_word(&seen, relation, sizeof(relation)) &&
-                                            line_word(&seen, signed_read, sizeof(signed_read))));
+        int read = line_word(&seen, operation, EMBED_SIZEOF(operation)) &&
+                   line_word(&seen, types, EMBED_SIZEOF(types)) && line_number(&seen, 1, &low) &&
+                   line_number(&seen, 1, &high) && line_word(&seen, runs, EMBED_SIZEOF(runs));
+        read = read && ((version != 2u) || (line_word(&seen, relation, EMBED_SIZEOF(relation)) &&
+                                            line_word(&seen, signed_read, EMBED_SIZEOF(signed_read))));
         seen +=
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = seen, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
         if (!read)
@@ -732,14 +736,14 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
             continue;
         }
         SassForm *const form = &machine->form[machine->forms];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = EMBED_SIZEOF(*form), .val = 0);
         {
-            VerbaLinea buffer_line = mmgr_line_over(form->operation, sizeof(form->operation));
+            VerbaLinea buffer_line = mmgr_line_over(form->operation, EMBED_SIZEOF(form->operation));
             mmgr_line_put(&buffer_line, operation);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(form->text, sizeof(form->text));
+            VerbaLinea buffer_line = mmgr_line_over(form->text, EMBED_SIZEOF(form->text));
             mmgr_line_put(&buffer_line, seen);
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -749,7 +753,7 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
                         .other = SASS_RUN_NO_PLACE_TEXT, .ci = EMBED_FALSE))
         {
             {
-                VerbaLinea buffer_line = mmgr_line_over(form->relation, sizeof(form->relation));
+                VerbaLinea buffer_line = mmgr_line_over(form->relation, EMBED_SIZEOF(form->relation));
                 mmgr_line_put(&buffer_line, relation);
                 (void)mmgr_line_finish(&buffer_line);
             }

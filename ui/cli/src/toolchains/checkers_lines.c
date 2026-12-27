@@ -116,8 +116,8 @@ EMBED_INLINE void cli_code_get(const CheckersLinesCtx *args)
     args->finding->code_length = 0ULL;
     const char *const close = ((length > 0ULL) && (rest[0] == '['))
                                   ? memor.chr(&(MemoriaCfg){.src = rest + 1, .val = ']', .bytes = length - 1ULL})
-                                  : NULL;
-    if (close != NULL)
+                                  : EMBED_NULL;
+    if (close != EMBED_NULL)
     {
         const char *code = rest + 1;
         // the code up to its open bracket or its comma, inside the close. Explicit cast takes the bytes before the
@@ -183,7 +183,7 @@ void cli_checkers_lines_read(const CliCheckersTextCtx *args)
         length -= bounds.stop - bounds.cut;
         const char *const line = args->text + at;
         at = end + 1ULL;
-        CliFinding finding = {0ULL, 1ULL, 0, 0ULL, 0ULL, 2u, NULL, 0ULL, "", 0ULL, "[]"};
+        CliFinding finding = {0ULL, 1ULL, 0, 0ULL, 0ULL, 2u, EMBED_NULL, 0ULL, "", 0ULL, "[]"};
         unsigned long long path_length = 0ULL;
         if (!EMBED_CALL(cli_line_parts, CheckersLinesCtx, .read = args->read, .line = line, .length_value = length,
                         .path_length = &path_length, .finding = &finding))

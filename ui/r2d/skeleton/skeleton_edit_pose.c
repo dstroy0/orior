@@ -66,7 +66,7 @@ void skeleton_edit_pose_bones_put(const SkeletonEditCfg *args)
     (void)args->context;
     Reddo2dPose *const pose = skeleton_work_pose_shown_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    if (pose == NULL)
+    if (pose == EMBED_NULL)
     {
         return;
     }
@@ -97,8 +97,8 @@ void skeleton_edit_ghosts_bones_taken(const SkeletonEditCfg *args)
         bones[at / 64u] |= (unsigned long long)own << (at % 64u);
     }
     const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = bones, .other = args->owns->ghosts->bones,
-                                .bytes = sizeof(bones)) == 0;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->ghosts->bones, .src = bones, .bytes = sizeof(bones));
+                                .bytes = EMBED_SIZEOF(bones)) == 0;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->ghosts->bones, .src = bones, .bytes = EMBED_SIZEOF(bones));
     args->owns->ghosts->serial += same ? 0ULL : 1ULL;
 }
 

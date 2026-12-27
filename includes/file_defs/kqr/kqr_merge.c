@@ -65,21 +65,21 @@ static embed_word s_report_at;
 // `text` written after what the report contains
 static void print_text(const char *text)
 {
-    s_report_at =
-        verba_textus.put(&(VerbaTextusCfg){.out = s_report, .cap = sizeof(s_report), .at = s_report_at, .text = text});
+    s_report_at = verba_textus.put(
+        &(VerbaTextusCfg){.out = s_report, .cap = EMBED_SIZEOF(s_report), .at = s_report_at, .text = text});
 }
 
 // `value` written in base ten after what the report contains
 static void report_decimal(unsigned long long value)
 {
     s_report_at = verba_numerus.u64(
-        &(VerbaNumerusCfg){.out = s_report, .cap = sizeof(s_report), .at = s_report_at, .val = value});
+        &(VerbaNumerusCfg){.out = s_report, .cap = EMBED_SIZEOF(s_report), .at = s_report_at, .val = value});
 }
 
 // what the report contains passed to the run, and emptied
 static void merge_report_flush(void)
 {
-    if (verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_report), .at = s_report_at}))
+    if (verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_report), .at = s_report_at}))
     {
         qry_member_append("kqr_merge", s_report, s_report_at, QRY_ORDINARY);
     }
@@ -95,7 +95,7 @@ int main(int count, char **word)
         return 2;
     }
     char error[512] = "";
-    if (!kqr_read(&s_record, word[2], word[1], error, sizeof(error)))
+    if (!kqr_read(&s_record, word[2], word[1], error, EMBED_SIZEOF(error)))
     {
         print_text("kqr_merge: ");
         print_text(word[2]);
@@ -109,7 +109,7 @@ int main(int count, char **word)
     int read = 1;
     for (int given = 3; given < count; given += 1)
     {
-        if (!kqr_viewed_at(&s_run, word[given], NULL, word[1], error, sizeof(error)))
+        if (!kqr_viewed_at(&s_run, word[given], EMBED_NULL, word[1], error, EMBED_SIZEOF(error)))
         {
             print_text("kqr_merge: the record of ");
             print_text(word[given]);

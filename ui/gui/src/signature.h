@@ -30,7 +30,7 @@ void gui_signature_init(const GuiSignatureCfg *args);
 int gui_signature_take(const GuiSignatureCfg *args);
 // the panel shown goes
 void gui_signature_end(const GuiSignatureCfg *args);
-// the panel shown, NULL for none
+// the panel shown, EMBED_NULL for none
 const SignaturePanel *gui_signature_shown(const GuiSignatureCfg *args);
 // the box's rectangle cleared before a frame draws the panels
 void gui_signature_box_clear(const GuiSignatureCfg *args);

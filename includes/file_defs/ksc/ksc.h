@@ -52,12 +52,12 @@ extern "C"
     int ksc_line_add(KscFile *file, const char *text);
 
     // 1 with the row `line` is in `row` where it is a row of `channel`. Its channel is the line's first word, and a
-    // word after its answer. The result is 0 otherwise, and 0 where `line` is NULL
+    // word after its answer. The result is 0 otherwise, and 0 where `line` is EMBED_NULL
     int ksc_row_read(const char *line, const char *channel, KscRow *row);
 
     // the field line `field <name> <from> <width>` at `line`. Its name goes into `name`, which has room for `room`. Its
-    // first bit goes into `from`, and its width into `width`. The result is 1, or 0 where `line` is NULL, is no field
-    // line, or holds a value that does not fit
+    // first bit goes into `from`, and its width into `width`. The result is 1, or 0 where `line` is EMBED_NULL, is no
+    // field line, or holds a value that does not fit
     int ksc_field_read(const char *line, char *name, embed_word room, unsigned int *from, unsigned int *width);
 
 // the counts of registers that a container can declare, 0 through 255. A register field has 8 bits
@@ -99,8 +99,8 @@ extern "C"
     // the .krf of the part (krf.h). Each row is as it was in the file, and in its order.
     //
     // The call takes the cell of the table at the count of those rows, on the temporary tier. The caller frees it
-    // (kfile_line_table_free) before its function returns. NULL records none. The result is 1, or 0 where a read or a
-    // put did not go in
+    // (kfile_line_table_free) before its function returns. EMBED_NULL records none. The result is 1, or 0 where a read
+    // or a put did not go in
     int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *question_prefix,
                                     const char *const *rows, unsigned int count, Who who, KfileLineTable *removed);
 

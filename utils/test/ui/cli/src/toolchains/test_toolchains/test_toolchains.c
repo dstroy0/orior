@@ -29,7 +29,7 @@ static int tool_has(const Json *json, unsigned int manifest, const char *languag
                                  : JSON_NONE;
          tool != JSON_NONE; tool = json->node[tool].next)
     {
-        if (type != NULL)
+        if (type != EMBED_NULL)
         {
             if (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                            .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -53,8 +53,8 @@ static int tool_has(const Json *json, unsigned int manifest, const char *languag
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                               .array = languages, .index = at),
-                           .length_pointer = NULL);
-            if ((one != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = one, .other = language, .cap = POOL_BYTES}))
+                           .length_pointer = EMBED_NULL);
+            if ((one != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = one, .other = language, .cap = POOL_BYTES}))
             {
                 return 1;
             }
@@ -77,12 +77,12 @@ void test_c_rust_and_python_each_have_a_debugger(void)
     Json json;
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
-    const int c_debugger = tool_has(&json, manifest, "c", NULL);
-    const int rust_debugger = tool_has(&json, manifest, "rust", NULL);
-    const int python_debugger = tool_has(&json, manifest, "python", NULL);
+    const int c_debugger = tool_has(&json, manifest, "c", EMBED_NULL);
+    const int rust_debugger = tool_has(&json, manifest, "rust", EMBED_NULL);
+    const int python_debugger = tool_has(&json, manifest, "python", EMBED_NULL);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     TEST_ASSERT_TRUE(c_debugger);
     TEST_ASSERT_TRUE(rust_debugger);
     TEST_ASSERT_TRUE(python_debugger);
@@ -93,12 +93,12 @@ void test_c_and_rust_have_a_build_and_python_does_not(void)
     Json json;
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
-    const int c_build = tool_has(&json, manifest, NULL, "c.c");
-    const int rust_build = tool_has(&json, manifest, NULL, "rust");
-    const int python_build = tool_has(&json, manifest, NULL, "python");
+    const int c_build = tool_has(&json, manifest, EMBED_NULL, "c.c");
+    const int rust_build = tool_has(&json, manifest, EMBED_NULL, "rust");
+    const int python_build = tool_has(&json, manifest, EMBED_NULL, "python");
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     TEST_ASSERT_TRUE(c_build);
     TEST_ASSERT_TRUE(rust_build);
     TEST_ASSERT_FALSE(python_build);
@@ -146,8 +146,8 @@ void test_each_formatter_names_a_language(void)
                           (s_json.node[formats].count > 0u)));
     }
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // ---- the cases of the first suite test_run_file ----
@@ -179,10 +179,10 @@ void test_every_run_line_of_the_manifest_closes_its_placeholders(void)
         for (unsigned int run = first; run != JSON_NONE; run = s_json.node[run].next)
         {
             const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                .json_read = &s_json, .node = run, .length_pointer = NULL);
+                                                .json_read = &s_json, .node = run, .length_pointer = EMBED_NULL);
             int open = 0;
             // the running depth of the braces, each brace reached from the one before it
-            const char *at = (text != NULL) ? text : "";
+            const char *at = (text != EMBED_NULL) ? text : "";
             for (at += cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES, .other = "{}"}); *at != '\0';
                  at += 1 + cellul.span_not(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES, .other = "{}"}))
             {
@@ -192,8 +192,8 @@ void test_every_run_line_of_the_manifest_closes_its_placeholders(void)
         }
     }
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 // ---- the cases of the first suite test_toolchains ----
@@ -228,7 +228,7 @@ void test_the_jobs_need_git_bash_and_python(void)
 {
     Json json;
     char needed[256];
-    VerbaLinea line = {needed, sizeof(needed), 0ULL};
+    VerbaLinea line = {needed, EMBED_SIZEOF(needed), 0ULL};
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
     for (unsigned int tool = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
@@ -246,14 +246,14 @@ void test_the_jobs_need_git_bash_and_python(void)
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                               .object = tool, .name = "id"),
-                           .length_pointer = NULL);
+                           .length_pointer = EMBED_NULL);
             mmgr_line_put(&line, (line.at > 0ULL) ? "|" : "");
-            mmgr_line_put(&line, (id != NULL) ? id : "");
+            mmgr_line_put(&line, (id != EMBED_NULL) ? id : "");
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     CLI_TEST_ASSERT_TEXT("git|bash|python", needed, line.at);
 }
 
@@ -291,7 +291,7 @@ void test_a_tool_in_a_chosen_folder_is_found_there_first(void)
     char why[1024];
     char required[PATH_MAX_LEN];
     char key[PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     cli_unity_folder("toolchains_chosen", dir);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = TOOLCHAINS_GHDL, .joined = file);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "",
@@ -306,11 +306,11 @@ void test_a_tool_in_a_chosen_folder_is_found_there_first(void)
                                           .json_out = &json, .nodes_more = 0u, .text_more = 0ULL),
                    .id = "ghdl", .err_msg = &err_msg);
     Found found;
-    EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = NULL, .count = 0u,
-               .found = &found);
+    EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = EMBED_NULL,
+               .count = 0u, .found = &found);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, tool);
     TEST_ASSERT_EQUAL_STRING("chosen", found.state);
     EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = file, .key = required);
@@ -332,7 +332,7 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
     // a program on Windows carries an executable's extension, elsewhere its bare name
     cli_unity_file(dir, "prog", "x");
     cli_unity_file(dir, "prog.exe", "x");
-    const Json *const json = cli_unity_parsed(s_tool, sizeof(s_tool) - 1u, &root);
+    const Json *const json = cli_unity_parsed(s_tool, EMBED_SIZEOF(s_tool) - 1u, &root);
     TEST_ASSERT_TRUE(EMBED_CALL(toolchains_json_dir.tool_program_in, ToolchainsJsonDirCfg, .json = json, .dir = dir,
                                 .tool = root, .path = path));
     CLI_TEST_ASSERT_CONTAINS("prog", path);
@@ -344,7 +344,7 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
     // the member of this system's own key comes before the "any" member
     TEST_ASSERT_FALSE(
         cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                       .json_read = json, .node = chosen, .length_pointer = NULL),
+                                                       .json_read = json, .node = chosen, .length_pointer = EMBED_NULL),
                                      .other = "a",
                                      .cap = 4ULL}));
     const unsigned int only =
@@ -352,7 +352,7 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
     const unsigned int any =
         EMBED_CALL(toolchains_json_map.for_system, ToolchainsJsonMapCfg, .json = json, .map = only);
     TEST_ASSERT_EQUAL_STRING("fallback", EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                    .json_read = json, .node = any, .length_pointer = NULL));
+                                                    .json_read = json, .node = any, .length_pointer = EMBED_NULL));
     TEST_ASSERT_FALSE(
         EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "no-such-tool", .path = path));
 }
@@ -381,7 +381,7 @@ void test_a_program_beside_the_file_that_a_tools_link_leads_to_is_found(void)
     char link[PATH_MAX_LEN];
     char own[PATH_MAX_LEN];
     // the link leads to its file by a path from its own folder, as a package of a system writes it
-    VerbaLinea to = {target, sizeof(target), 0ULL};
+    VerbaLinea to = {target, EMBED_SIZEOF(target), 0ULL};
     mmgr_line_put(&to, "../toolchains_version/tool");
     (void)mmgr_line_finish(&to);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = bin, .relative = "tool", .joined = link);
@@ -394,7 +394,7 @@ void test_a_program_beside_the_file_that_a_tools_link_leads_to_is_found(void)
     TEST_ASSERT_TRUE(program_beside(bin, link, "own", path));
     TEST_ASSERT_EQUAL_STRING(own, path);
     TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, link, "no-such-program", path), "a program in neither folder");
-    TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, NULL, "beside", path), "no program found to follow");
+    TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, EMBED_NULL, "beside", path), "no program found to follow");
     TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, own, "beside", path), "a program found that is no link");
 #endif
 }
@@ -402,9 +402,10 @@ void test_a_program_beside_the_file_that_a_tools_link_leads_to_is_found(void)
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_debug[] = {"test_c_and_rust_have_a_build_and_python_does_not",
-                                              "test_c_rust_and_python_each_have_a_debugger", NULL};
-static const char *const s_fixture_format[] = {"test_each_formatter_names_a_language", NULL};
-static const char *const s_fixture_run_file[] = {"test_every_run_line_of_the_manifest_closes_its_placeholders", NULL};
+                                              "test_c_rust_and_python_each_have_a_debugger", EMBED_NULL};
+static const char *const s_fixture_format[] = {"test_each_formatter_names_a_language", EMBED_NULL};
+static const char *const s_fixture_run_file[] = {"test_every_run_line_of_the_manifest_closes_its_placeholders",
+                                                 EMBED_NULL};
 static const char *const s_fixture_toolchains[] = {
     "test_the_jobs_need_git_bash_and_python",
     "test_a_star_matches_the_run_after_it",
@@ -414,12 +415,12 @@ static const char *const s_fixture_toolchains[] = {
     "test_a_tool_in_a_chosen_folder_is_found_there_first",
     "test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any",
     "test_a_program_beside_the_file_that_a_tools_link_leads_to_is_found",
-    NULL};
+    EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

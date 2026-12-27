@@ -239,8 +239,8 @@ static long long claim_bead_path_read(const int *path, unsigned long long share)
 }
 
 // The bead's number at `share` of the length, a share by FIXED_ONE, and its speed there in FIXED_ONE a length
-// where `pace_out` is not NULL. A bead between two numbers that are not negative does not go below 0, since a share
-// below none has no place
+// where `pace_out` is not EMBED_NULL. A bead between two numbers that are not negative does not go below 0, since a
+// share below none has no place
 static int claim_bead_at(const Slide *slide, unsigned long long share, int *pace_out)
 {
     if (!s_bead_made)
@@ -254,7 +254,7 @@ static int claim_bead_at(const Slide *slide, unsigned long long share, int *pace
                                 (speed * claim_bead_path_read(s_bead_speed_distance, share))) /
                                FIXED_ONE;
     const int number = slide->to + (int)distance;
-    if (pace_out != NULL)
+    if (pace_out != EMBED_NULL)
     {
         *pace_out = (int)(((start * claim_bead_path_read(s_bead_start_pace, share)) +
                            (speed * claim_bead_path_read(s_bead_speed_pace, share))) /
@@ -278,7 +278,8 @@ int window_slide_at(const AutohideSlideCfg *args)
     }
     if (curve == CURVE_BEAD)
     {
-        return claim_bead_at(args->slide, ((args->time_ms - start) * (unsigned long long)FIXED_ONE) / lasts_ms, NULL);
+        return claim_bead_at(args->slide, ((args->time_ms - start) * (unsigned long long)FIXED_ONE) / lasts_ms,
+                             EMBED_NULL);
     }
     // the way along the slide, a share of its length, below FIXED_ONE. The slide's span by the curve's number is
     // within a long long and comes back to a number of FIXED_ONE
@@ -345,7 +346,7 @@ int slide_lag_at(const AutohideSlideCfg *args)
 
 void autohide_init(const AutohideStillCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->claim, .val = 0, .bytes = sizeof(*args->claim)});
+    memor.set(&(MemoriaCfg){.dst = args->claim, .val = 0, .bytes = EMBED_SIZEOF(*args->claim)});
     args->claim->controls_alpha.from = FIXED_ONE;
     args->claim->controls_alpha.to = FIXED_ONE;
     // the parts' reveals and the work's insets move as a bead does; the claim and the controls' opacity retain the ease

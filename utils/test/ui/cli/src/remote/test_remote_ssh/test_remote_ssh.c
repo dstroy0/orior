@@ -36,7 +36,7 @@ static unsigned int s_closes;
 
 static int tcp_begun_given(const char *host, unsigned int port, unsigned long long *stream)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_tcp_host, .src = host, .cap = sizeof(s_tcp_host)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_tcp_host, .src = host, .cap = EMBED_SIZEOF(s_tcp_host)});
     s_tcp_port = port;
     *stream = 9ULL;
     return s_tcp_begins;
@@ -97,21 +97,21 @@ static const char *file_text(const char *path)
 
 static int file_size_given(const char *path, unsigned long long *bytes)
 {
-    *bytes = cellul.len(&(CatenaFinitaCfg){.src = file_text(path), .cap = sizeof(s_key_text)}) + s_size_extra;
+    *bytes = cellul.len(&(CatenaFinitaCfg){.src = file_text(path), .cap = EMBED_SIZEOF(s_key_text)}) + s_size_extra;
     return s_sizes_given;
 }
 
 static int file_read_given(const char *path, void *out, unsigned long long capacity, unsigned long long *bytes)
 {
     const char *const text = file_text(path);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = sizeof(s_key_text)});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = EMBED_SIZEOF(s_key_text)});
     const unsigned long long count = (length < capacity) ? length : capacity;
     memor.cpy(&(MemoriaCfg){.dst = out, .src = text, .bytes = count});
     *bytes = count;
     return s_files_read && !((path[0] != 'i') && s_known_unread);
 }
 
-// the values of HOME and USERPROFILE, NULL where the system has none
+// the values of HOME and USERPROFILE, EMBED_NULL where the system has none
 static const char *s_home;
 static const char *s_profile;
 
@@ -119,9 +119,9 @@ static unsigned long long environment_given(const char *name, char *out, unsigne
 {
     const char *const value = (name[0] == 'H') ? s_home : s_profile;
     const unsigned long long length =
-        (value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = value, .cap = capacity}) : 0ULL;
+        (value != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = value, .cap = capacity}) : 0ULL;
     out[0] = '\0';
-    if ((value == NULL) || (length >= capacity))
+    if ((value == EMBED_NULL) || (length >= capacity))
     {
         return 0ULL;
     }
@@ -142,7 +142,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // whether each stand-in below reads the tree's own part, for the cases of the first suite test_ssh. A macro's own
@@ -184,7 +185,7 @@ static unsigned int s_port;
 static unsigned long long s_rekey;
 static unsigned long long s_now;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 // the seeds and the public keys of the reader and of the far host
 static unsigned char s_reader_seed[32];
@@ -378,10 +379,10 @@ static int server_taken(unsigned char *payload, unsigned long long *size)
 // the server's offer of its algorithms sent and kept
 static void server_offer_sent(void)
 {
-    SshWriter writer = {s_server.server_offer, sizeof(s_server.server_offer), 0ULL, 0};
+    SshWriter writer = {s_server.server_offer, EMBED_SIZEOF(s_server.server_offer), 0ULL, 0};
     ssh_put_byte(&writer, SSH_KEXINIT);
     static const unsigned char cookie[16] = {0};
-    ssh_put(&writer, cookie, sizeof(cookie));
+    ssh_put(&writer, cookie, EMBED_SIZEOF(cookie));
     ssh_put_text(&writer, s_offer_kex);
     ssh_put_text(&writer, s_offer_host_key);
     ssh_put_text(&writer, s_offer_cipher_out);
@@ -446,23 +447,23 @@ static void server_key(const unsigned char *secret, unsigned long long size, con
 static void server_reply_sent(const unsigned char *init, unsigned long long size)
 {
     SshReader reader = {init, size, 1ULL, 0};
-    const unsigned char *client_public = NULL;
+    const unsigned char *client_public = EMBED_NULL;
     unsigned long long client_public_size = 0ULL;
     ssh_get_string(&reader, &client_public, &client_public_size);
     TEST_ASSERT_EQUAL_UINT64(32ULL, client_public_size);
     unsigned char secret[32];
-    memor.set(&(MemoriaCfg){.dst = secret, .val = 0x42, .bytes = sizeof(secret)});
+    memor.set(&(MemoriaCfg){.dst = secret, .val = 0x42, .bytes = EMBED_SIZEOF(secret)});
     secret[1] = (unsigned char)s_server.exchanges;
     unsigned char server_public[32];
     x25519_public_of(server_public, secret);
     if (s_reply.public_zero)
     {
-        memor.set(&(MemoriaCfg){.dst = server_public, .val = 0, .bytes = sizeof(server_public)});
+        memor.set(&(MemoriaCfg){.dst = server_public, .val = 0, .bytes = EMBED_SIZEOF(server_public)});
     }
     unsigned char shared[32];
     x25519(shared, secret, client_public);
     unsigned char host_blob[128];
-    SshWriter host = {host_blob, sizeof(host_blob), 0ULL, 0};
+    SshWriter host = {host_blob, EMBED_SIZEOF(host_blob), 0ULL, 0};
     ssh_put_text(&host, s_reply.host_type);
     if (!s_reply.host_key_cut)
     {
@@ -474,7 +475,7 @@ static void server_reply_sent(const unsigned char *init, unsigned long long size
     EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
     server_hashed(&sha, s_server.client_version,
                   cellul.len(&(CatenaFinitaCfg){.src = s_server.client_version, .cap = 64u}));
-    server_hashed(&sha, TEST_SERVER_VERSION, sizeof(TEST_SERVER_VERSION) - 1u);
+    server_hashed(&sha, TEST_SERVER_VERSION, EMBED_SIZEOF(TEST_SERVER_VERSION) - 1u);
     server_hashed(&sha, s_server.client_offer, s_server.client_offer_size);
     server_hashed(&sha, s_server.server_offer, s_server.server_offer_size);
     server_hashed(&sha, host_blob, host.at);
@@ -492,14 +493,14 @@ static void server_reply_sent(const unsigned char *init, unsigned long long size
     ed25519_signed(s_host_seed, s_host_public, exchange, 32u, signature);
     signature[0] ^= (unsigned char)(s_reply.signature_flipped ? 1u : 0u);
     unsigned char signature_blob[128];
-    SshWriter signed_writer = {signature_blob, sizeof(signature_blob), 0ULL, 0};
+    SshWriter signed_writer = {signature_blob, EMBED_SIZEOF(signature_blob), 0ULL, 0};
     ssh_put_text(&signed_writer, s_reply.signature_type);
     if (!s_reply.signature_cut)
     {
         ssh_put_string(&signed_writer, signature, s_reply.signature_size);
     }
     unsigned char reply[512];
-    SshWriter writer = {reply, sizeof(reply), 0ULL, 0};
+    SshWriter writer = {reply, EMBED_SIZEOF(reply), 0ULL, 0};
     ssh_put_byte(&writer, SSH_KEX_ECDH_REPLY);
     ssh_put_string(&writer, host_blob, host.at);
     ssh_put_string(&writer, server_public, s_reply.public_size);
@@ -514,8 +515,8 @@ static void server_reply_sent(const unsigned char *init, unsigned long long size
     s_server.exchanges += 1u;
     if (s_server_newkeys)
     {
-        server_message(SSH_NEWKEYS, NULL, 0ULL);
-        memor.cpy(&(MemoriaCfg){.dst = s_server.key_out, .src = next_out, .bytes = sizeof(next_out)});
+        server_message(SSH_NEWKEYS, EMBED_NULL, 0ULL);
+        memor.cpy(&(MemoriaCfg){.dst = s_server.key_out, .src = next_out, .bytes = EMBED_SIZEOF(next_out)});
         s_server.sealed_out = 1;
     }
 }
@@ -524,10 +525,10 @@ static void server_reply_sent(const unsigned char *init, unsigned long long size
 static void server_sign_in_read(const unsigned char *payload, unsigned long long size)
 {
     SshReader reader = {payload, size, 1ULL, 0};
-    const unsigned char *field = NULL;
+    const unsigned char *field = EMBED_NULL;
     unsigned long long field_size = 0ULL;
     ssh_get_string(&reader, &field, &field_size);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_user_seen, .src = "", .cap = sizeof(s_user_seen)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_user_seen, .src = "", .cap = EMBED_SIZEOF(s_user_seen)});
     memor.cpy(&(MemoriaCfg){.dst = s_user_seen, .src = field, .bytes = (field_size < 63ULL) ? field_size : 63ULL});
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
@@ -537,16 +538,16 @@ static void server_sign_in_read(const unsigned char *payload, unsigned long long
     ssh_get_string(&reader, &field, &field_size);
     ssh_get_string(&reader, &field, &field_size);
     const unsigned long long signed_end = reader.at;
-    const unsigned char *blob = NULL;
+    const unsigned char *blob = EMBED_NULL;
     unsigned long long blob_size = 0ULL;
     ssh_get_string(&reader, &blob, &blob_size);
     SshReader inner = {blob, blob_size, 0ULL, 0};
     ssh_get_string(&inner, &field, &field_size);
-    const unsigned char *signature = NULL;
+    const unsigned char *signature = EMBED_NULL;
     unsigned long long signature_size = 0ULL;
     ssh_get_string(&inner, &signature, &signature_size);
     unsigned char data[1200];
-    SshWriter writer = {data, sizeof(data), 0ULL, 0};
+    SshWriter writer = {data, EMBED_SIZEOF(data), 0ULL, 0};
     ssh_put_string(&writer, s_server.session, 32ULL);
     ssh_put(&writer, payload, signed_end);
     s_signature_good = !reader.bad && !inner.bad && (signature_size == 64ULL) &&
@@ -560,7 +561,7 @@ static void server_turn(void)
     {
         const void *const end =
             memor.chr(&(MemoriaCfg){.src = &s_from[s_from_taken], .val = '\n', .bytes = s_from_size - s_from_taken});
-        if (end == NULL)
+        if (end == EMBED_NULL)
         {
             return;
         }
@@ -575,16 +576,16 @@ static void server_turn(void)
     while (server_taken(payload, &size))
     {
         char kind_text[8];
-        VerbaLinea kind_line = {kind_text, sizeof(kind_text), 0ULL};
+        VerbaLinea kind_line = {kind_text, EMBED_SIZEOF(kind_text), 0ULL};
         mmgr_line_ch(&kind_line, ' ');
         mmgr_line_decimal(&kind_line, payload[0], 1u);
         (void)mmgr_line_finish(&kind_line);
-        VerbaLinea kinds = {s_client_kinds, sizeof(s_client_kinds),
-                            cellul.len(&(CatenaFinitaCfg){.src = s_client_kinds, .cap = sizeof(s_client_kinds)})};
+        VerbaLinea kinds = {s_client_kinds, EMBED_SIZEOF(s_client_kinds),
+                            cellul.len(&(CatenaFinitaCfg){.src = s_client_kinds, .cap = EMBED_SIZEOF(s_client_kinds)})};
         mmgr_line_put(&kinds, kind_text);
         (void)mmgr_line_finish(&kinds);
         SshReader reader = {payload, size, 1ULL, 0};
-        const unsigned char *field = NULL;
+        const unsigned char *field = EMBED_NULL;
         unsigned long long field_size = 0ULL;
         unsigned char rest[32];
         if (payload[0] == SSH_KEXINIT)
@@ -608,12 +609,12 @@ static void server_turn(void)
         }
         else if ((payload[0] == SSH_SERVICE_REQUEST) && (s_service_answer != 0u))
         {
-            server_message(s_service_answer, NULL, 0ULL);
+            server_message(s_service_answer, EMBED_NULL, 0ULL);
         }
         else if ((payload[0] == SSH_USERAUTH_REQUEST) && (s_sign_in_answer != 0u))
         {
             server_sign_in_read(payload, size);
-            server_message(s_sign_in_answer, NULL, 0ULL);
+            server_message(s_sign_in_answer, EMBED_NULL, 0ULL);
         }
         else if ((payload[0] == SSH_CHANNEL_OPEN) && (s_channel_answer != 0u))
         {
@@ -688,12 +689,12 @@ static unsigned long long key_blob(const KeyShape *shape, unsigned char *blob)
     ssh_put_text(&writer, "");
     ssh_put_number(&writer, shape->keys);
     unsigned char public_blob[64];
-    SshWriter public_writer = {public_blob, sizeof(public_blob), 0ULL, 0};
+    SshWriter public_writer = {public_blob, EMBED_SIZEOF(public_blob), 0ULL, 0};
     ssh_put_text(&public_writer, SSH_HOST_KEY);
     ssh_put_string(&public_writer, s_reader_public, 32ULL);
     ssh_put_string(&writer, public_blob, public_writer.at);
     unsigned char secret[256];
-    SshWriter inner = {secret, sizeof(secret), 0ULL, 0};
+    SshWriter inner = {secret, EMBED_SIZEOF(secret), 0ULL, 0};
     ssh_put_number(&inner, 0x1234ULL);
     ssh_put_number(&inner, 0x1234ULL + shape->check_again);
     ssh_put_text(&inner, shape->type);
@@ -715,7 +716,7 @@ static void key_written(const KeyShape *shape)
 {
     unsigned char blob[2048];
     const unsigned long long size = key_blob(shape, blob);
-    VerbaLinea line = {s_key_text, sizeof(s_key_text), 0ULL};
+    VerbaLinea line = {s_key_text, EMBED_SIZEOF(s_key_text), 0ULL};
     mmgr_line_put(&line, "-----BEGIN OPENSSH PRIVATE KEY-----\n");
     cli_base64(&(CliBase64Cfg){.out = &line, .bytes = blob, .size = size});
     mmgr_line_put(&line, "\n-----END OPENSSH PRIVATE KEY-----\n");
@@ -727,7 +728,7 @@ static void known_put(VerbaLinea *line, const char *names, const char *type, con
                       unsigned long long size)
 {
     unsigned char blob[128];
-    SshWriter writer = {blob, sizeof(blob), 0ULL, 0};
+    SshWriter writer = {blob, EMBED_SIZEOF(blob), 0ULL, 0};
     ssh_put_text(&writer, SSH_HOST_KEY);
     ssh_put_string(&writer, key, size);
     mmgr_line_put(line, names);
@@ -740,7 +741,7 @@ static void known_put(VerbaLinea *line, const char *names, const char *type, con
 // known_hosts written with one line of the far host's key under `names`, and its end where `ended` is 1
 static void known_written(const char *names, int ended)
 {
-    VerbaLinea line = {s_known_text, sizeof(s_known_text), 0ULL};
+    VerbaLinea line = {s_known_text, EMBED_SIZEOF(s_known_text), 0ULL};
     known_put(&line, names, SSH_HOST_KEY, s_host_public, 32ULL);
     if (ended)
     {
@@ -765,7 +766,7 @@ static const char *why_read(void)
 static const char *message_of(const char *id, const char *name, const char *value)
 {
     static char text[1024];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
                                            .out = &line,
                                            .names = (const char *const[]){name},
@@ -839,14 +840,14 @@ static CliRemoteTransport transport(void)
 // the client, the server and both ways of the connection made new, with the server's version on its way
 static void fresh(void)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_ssh, .val = 0, .bytes = sizeof(s_ssh)});
-    memor.set(&(MemoriaCfg){.dst = &s_server, .val = 0, .bytes = sizeof(s_server)});
+    memor.set(&(MemoriaCfg){.dst = &s_ssh, .val = 0, .bytes = EMBED_SIZEOF(s_ssh)});
+    memor.set(&(MemoriaCfg){.dst = &s_server, .val = 0, .bytes = EMBED_SIZEOF(s_server)});
     s_to_size = 0ULL;
     s_to_taken = 0ULL;
     s_from_size = 0ULL;
     s_from_taken = 0ULL;
     s_client_kinds[0] = '\0';
-    raw_sent(TEST_SERVER_VERSION "\r\n", sizeof(TEST_SERVER_VERSION) + 1u);
+    raw_sent(TEST_SERVER_VERSION "\r\n", EMBED_SIZEOF(TEST_SERVER_VERSION) + 1u);
 }
 
 static void remote_ssh_set_up(void)
@@ -873,7 +874,7 @@ static void remote_ssh_set_up(void)
     s_known_unread = 0;
     s_size_extra = 0ULL;
     s_home = "/home/u";
-    s_profile = NULL;
+    s_profile = EMBED_NULL;
     s_host = "box";
     s_port = 0u;
     s_rekey = 0ULL;
@@ -959,7 +960,7 @@ void test_a_key_outside_the_frame_of_openssh_is_no_key(void)
         "-----BEGIN OPENSSH PRIVATE KEY-----\n!!!!\n-----END OPENSSH PRIVATE KEY-----\n"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_key_text, .src = texts[at], .cap = sizeof(s_key_text)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_key_text, .src = texts[at], .cap = EMBED_SIZEOF(s_key_text)});
         s_err.at = 0ULL;
         TEST_ASSERT_FALSE(begun());
         TEST_ASSERT_EQUAL_STRING_MESSAGE(message_of("remote-ssh.key-remote-mode-no", "path", "id"), why_read(),
@@ -1007,7 +1008,7 @@ void test_known_hosts_that_cannot_be_read_names_no_key(void)
 {
     const char *const box = message_of("remote-ssh.known-hosts-no-ssh", "name", "box");
     static char expected[1024];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = expected, .src = box, .cap = sizeof(expected)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = expected, .src = box, .cap = EMBED_SIZEOF(expected)});
     for (unsigned int way = 0u; way < 4u; way += 1u)
     {
         s_sizes_given = (way != 0u);
@@ -1022,7 +1023,7 @@ void test_known_hosts_that_cannot_be_read_names_no_key(void)
 
 void test_known_hosts_finds_the_key_on_a_hashed_line_past_the_others(void)
 {
-    VerbaLinea line = {s_known_text, sizeof(s_known_text), 0ULL};
+    VerbaLinea line = {s_known_text, EMBED_SIZEOF(s_known_text), 0ULL};
     known_put(&line, "other", SSH_HOST_KEY, s_reader_public, 32ULL);
     mmgr_line_ch(&line, '\n');
     known_put(&line, "box", "ssh-rsa", s_reader_public, 32ULL);
@@ -1051,7 +1052,7 @@ void test_known_hosts_finds_the_hashed_name_of_a_host_on_another_port(void)
 
 void test_known_hosts_passes_over_names_and_keys_that_do_not_hold(void)
 {
-    VerbaLinea line = {s_known_text, sizeof(s_known_text), 0ULL};
+    VerbaLinea line = {s_known_text, EMBED_SIZEOF(s_known_text), 0ULL};
     // a hash with no bar, a salt and a hash that are no base64, a hash of 19 bytes, and the hash of another host
     static const char *const names[] = {"|1|abcd",
                                         "|1|!!!!|aaaa",
@@ -1075,8 +1076,8 @@ void test_known_hosts_passes_over_names_and_keys_that_do_not_hold(void)
     TEST_ASSERT_FALSE(begun());
     TEST_ASSERT_EQUAL_STRING(message_of("remote-ssh.known-hosts-no-ssh", "name", "box"), why_read());
     // the same lines then name the far host in a list
-    VerbaLinea more = {s_known_text, sizeof(s_known_text),
-                       cellul.len(&(CatenaFinitaCfg){.src = s_known_text, .cap = sizeof(s_known_text)})};
+    VerbaLinea more = {s_known_text, EMBED_SIZEOF(s_known_text),
+                       cellul.len(&(CatenaFinitaCfg){.src = s_known_text, .cap = EMBED_SIZEOF(s_known_text)})};
     known_put(&more, "a,box", SSH_HOST_KEY, s_host_public, 32ULL);
     (void)mmgr_line_finish(&more);
     TEST_ASSERT_TRUE(begun());
@@ -1099,11 +1100,11 @@ void test_the_paths_come_from_the_home_of_the_reader(void)
     TEST_ASSERT_TRUE(cli_remote_ssh_paths(&paths));
     TEST_ASSERT_EQUAL_STRING("/home/u/.ssh/id_ed25519", key);
     TEST_ASSERT_EQUAL_STRING("/home/u/.ssh/known_hosts", known);
-    s_home = NULL;
+    s_home = EMBED_NULL;
     s_profile = "C:/Users/u";
     TEST_ASSERT_TRUE(cli_remote_ssh_paths(&paths));
     TEST_ASSERT_EQUAL_STRING("C:/Users/u/.ssh/known_hosts", known);
-    s_profile = NULL;
+    s_profile = EMBED_NULL;
     TEST_ASSERT_FALSE(cli_remote_ssh_paths(&paths));
 }
 
@@ -1146,7 +1147,7 @@ void test_a_step_waits_for_the_connection_and_then_sends_the_version(void)
     s_to_size = 0ULL;
     TEST_ASSERT_EQUAL_INT(1, stepped());
     TEST_ASSERT_EQUAL_UINT(CLI_SSH_VERSION, s_ssh.state);
-    TEST_ASSERT_EQUAL_MEMORY(SSH_CLIENT_VERSION "\r\n", s_from, sizeof(SSH_CLIENT_VERSION) + 1u);
+    TEST_ASSERT_EQUAL_MEMORY(SSH_CLIENT_VERSION "\r\n", s_from, EMBED_SIZEOF(SSH_CLIENT_VERSION) + 1u);
 }
 
 void test_a_connection_that_fails_fails_the_client(void)
@@ -1176,8 +1177,8 @@ void test_a_version_still_on_its_way_waits_and_a_long_line_with_none_fails(void)
     (void)stepped();
     TEST_ASSERT_EQUAL_UINT(CLI_SSH_VERSION, s_ssh.state);
     static unsigned char filler[1100];
-    memor.set(&(MemoriaCfg){.dst = filler, .val = 'x', .bytes = sizeof(filler)});
-    raw_sent(filler, sizeof(filler));
+    memor.set(&(MemoriaCfg){.dst = filler, .val = 'x', .bytes = EMBED_SIZEOF(filler)});
+    raw_sent(filler, EMBED_SIZEOF(filler));
     (void)stepped();
     TEST_ASSERT_EQUAL_STRING("the far host sent no version of ssh", s_ssh.why);
 }
@@ -1186,10 +1187,10 @@ void test_a_version_past_its_room_fails(void)
 {
     s_to_size = 0ULL;
     static char line[320];
-    memor.set(&(MemoriaCfg){.dst = line, .val = 'v', .bytes = sizeof(line)});
+    memor.set(&(MemoriaCfg){.dst = line, .val = 'v', .bytes = EMBED_SIZEOF(line)});
     memor.cpy(&(MemoriaCfg){.dst = line, .src = "SSH-2.0-", .bytes = 8u});
-    line[sizeof(line) - 1u] = '\n';
-    raw_sent(line, sizeof(line));
+    line[EMBED_SIZEOF(line) - 1u] = '\n';
+    raw_sent(line, EMBED_SIZEOF(line));
     TEST_ASSERT_TRUE(begun());
     s_joined = 1;
     (void)stepped();
@@ -1288,7 +1289,7 @@ void test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client(vo
     keyed();
     // a count of 8 with a padding of 8
     static const unsigned char padded[12] = {0u, 0u, 0u, 8u, 8u};
-    raw_sent(padded, sizeof(padded));
+    raw_sent(padded, EMBED_SIZEOF(padded));
     (void)stepped();
     TEST_ASSERT_EQUAL_STRING("a packet of the far host breaks the protocol or its tag", s_ssh.why);
     fresh();
@@ -1297,7 +1298,7 @@ void test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client(vo
     static unsigned char big[4u + CLI_SSH_PACKET_MAX];
     four_put(big, CLI_SSH_PACKET_MAX);
     big[4] = 4u;
-    raw_sent(big, sizeof(big));
+    raw_sent(big, EMBED_SIZEOF(big));
     (void)stepped();
     TEST_ASSERT_EQUAL_STRING("a packet of the far host breaks the protocol or its tag", s_ssh.why);
 }
@@ -1306,10 +1307,10 @@ void test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none(void)
 {
     keyed();
     static const unsigned char empty[9] = {0u, 0u, 0u, 5u, 4u};
-    raw_sent(empty, sizeof(empty));
-    s_refused_size = sizeof(CliSshPacketsTakenCell);
+    raw_sent(empty, EMBED_SIZEOF(empty));
+    s_refused_size = EMBED_SIZEOF(CliSshPacketsTakenCell);
     (void)stepped();
-    TEST_ASSERT_EQUAL_UINT64(sizeof(empty), s_ssh.in_size);
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(empty), s_ssh.in_size);
     s_refused_size = 0u;
     (void)stepped();
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_ssh.in_size);
@@ -1319,7 +1320,7 @@ void test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none(void)
 void test_a_sealed_packet_whose_tag_breaks_fails_the_client(void)
 {
     opened();
-    server_message(SSH_IGNORE, NULL, 0ULL);
+    server_message(SSH_IGNORE, EMBED_NULL, 0ULL);
     s_to[s_to_size - 1ULL] ^= 1u;
     (void)stepped();
     TEST_ASSERT_EQUAL_STRING("a packet of the far host breaks the protocol or its tag", s_ssh.why);
@@ -1332,7 +1333,7 @@ void test_an_offer_past_its_bound_fails_the_client(void)
     keyed();
     static unsigned char offer[5000];
     offer[0] = SSH_KEXINIT;
-    server_sent(offer, sizeof(offer));
+    server_sent(offer, EMBED_SIZEOF(offer));
     (void)stepped();
     TEST_ASSERT_EQUAL_STRING("the far host's offer of algorithms passes its bound", s_ssh.why);
 }
@@ -1343,12 +1344,12 @@ void test_an_offer_with_no_algorithm_of_the_client_fails_it(void)
                                             {SSH_KEX, "ssh-rsa", SSH_CIPHER, SSH_CIPHER},
                                             {SSH_KEX, SSH_HOST_KEY, "aes128-ctr", SSH_CIPHER},
                                             {SSH_KEX, SSH_HOST_KEY, SSH_CIPHER, "aes128-ctr"},
-                                            {NULL, NULL, NULL, NULL}};
+                                            {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL}};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         fresh();
         keyed();
-        if (lists[at][0] != NULL)
+        if (lists[at][0] != EMBED_NULL)
         {
             s_offer_kex = lists[at][0];
             s_offer_host_key = lists[at][1];
@@ -1360,7 +1361,7 @@ void test_an_offer_with_no_algorithm_of_the_client_fails_it(void)
         {
             // an offer of its cookie alone
             static const unsigned char cookie[17] = {SSH_KEXINIT};
-            server_sent(cookie, sizeof(cookie));
+            server_sent(cookie, EMBED_SIZEOF(cookie));
         }
         (void)stepped();
         TEST_ASSERT_EQUAL_STRING("the far host offers no " SSH_KEX ", " SSH_HOST_KEY " or " SSH_CIPHER, s_ssh.why);
@@ -1399,7 +1400,7 @@ void test_a_reply_that_breaks_the_protocol_fails_the_client(void)
 
 void test_a_reply_with_another_host_key_fails_the_client(void)
 {
-    VerbaLinea line = {s_known_text, sizeof(s_known_text), 0ULL};
+    VerbaLinea line = {s_known_text, EMBED_SIZEOF(s_known_text), 0ULL};
     known_put(&line, "box", SSH_HOST_KEY, s_reader_public, 32ULL);
     (void)mmgr_line_finish(&line);
     replied();
@@ -1429,7 +1430,7 @@ void test_the_messages_that_say_no_more_change_nothing(void)
                                          SSH_EXT_INFO, SSH_USERAUTH_BANNER, 200u};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        server_message(kinds[at], NULL, 0ULL);
+        server_message(kinds[at], EMBED_NULL, 0ULL);
     }
     (void)stepped();
     TEST_ASSERT_EQUAL_UINT(CLI_SSH_OPEN, s_ssh.state);
@@ -1456,10 +1457,10 @@ void test_a_disconnect_with_a_short_reason_gives_all_of_it(void)
     four_put(rest, 11ULL);
     four_put(&rest[4], 3ULL);
     memor.cpy(&(MemoriaCfg){.dst = &rest[8], .src = "bye", .bytes = 3u});
-    server_message(SSH_DISCONNECT, rest, sizeof(rest));
+    server_message(SSH_DISCONNECT, rest, EMBED_SIZEOF(rest));
     (void)stepped();
     static char expected[256];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, command_line_message("remote-ssh.far-host-ended-connection"));
     mmgr_line_put(&line, "bye");
     (void)mmgr_line_finish(&line);
@@ -1663,7 +1664,7 @@ void test_a_newkeys_with_no_reply_leaves_the_exchange_open(void)
     opened();
     s_now = s_ssh.keys_ms + CLI_SSH_REKEY_MS;
     (void)stepped();
-    server_message(SSH_NEWKEYS, NULL, 0ULL);
+    server_message(SSH_NEWKEYS, EMBED_NULL, 0ULL);
     (void)stepped();
     TEST_ASSERT_EQUAL_UINT(2u, s_ssh.exchanges);
     TEST_ASSERT_TRUE(s_ssh.exchanging);
@@ -1687,8 +1688,8 @@ void test_the_transport_writes_as_far_as_the_window_the_packet_and_the_data_reac
     opened();
     const CliRemoteTransport way = transport();
     static unsigned char bytes[CLI_SSH_DATA_MAX + 10u];
-    memor.set(&(MemoriaCfg){.dst = bytes, .val = 'd', .bytes = sizeof(bytes)});
-    TEST_ASSERT_EQUAL_INT64(CLI_SSH_DATA_MAX, way.write(way.context, bytes, sizeof(bytes)));
+    memor.set(&(MemoriaCfg){.dst = bytes, .val = 'd', .bytes = EMBED_SIZEOF(bytes)});
+    TEST_ASSERT_EQUAL_INT64(CLI_SSH_DATA_MAX, way.write(way.context, bytes, EMBED_SIZEOF(bytes)));
     s_ssh.far_packet = 2ULL;
     TEST_ASSERT_EQUAL_INT64(2LL, way.write(way.context, bytes, 5ULL));
     s_ssh.far_packet = 1ULL << 16u;
@@ -1703,7 +1704,7 @@ void test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell(void)
 {
     opened();
     const CliRemoteTransport way = transport();
-    s_refused_size = sizeof(CliSshTransportWriteCell);
+    s_refused_size = EMBED_SIZEOF(CliSshTransportWriteCell);
     TEST_ASSERT_EQUAL_INT64(0LL, way.write(way.context, (const unsigned char *)"x", 1ULL));
     s_refused_size = 0u;
     s_ssh.out_size = CLI_SSH_BUFFER - 64ULL;
@@ -1725,15 +1726,15 @@ void test_the_transport_reads_the_data_and_gives_the_window_back_at_half(void)
     opened();
     const CliRemoteTransport way = transport();
     unsigned char bytes[8];
-    TEST_ASSERT_EQUAL_INT64(0LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(0LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
     memor.set(&(MemoriaCfg){.dst = s_ssh.data, .val = 'a', .bytes = CLI_SSH_WINDOW});
     s_ssh.data_size = CLI_SSH_WINDOW;
-    TEST_ASSERT_EQUAL_INT64(8LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(8LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
     s_ssh.data_taken = (CLI_SSH_WINDOW / 2u) - 4u;
     s_ssh.taken_since_window = (CLI_SSH_WINDOW / 2u) - 4u;
     // an exchange keeps the window back, and the step after it gives the window
     s_ssh.exchanging = 1;
-    TEST_ASSERT_EQUAL_INT64(8LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(8LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
     turned(1u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_seen);
     s_ssh.exchanging = 0;
@@ -1751,16 +1752,16 @@ void test_the_transport_reads_the_end_once_the_data_is_gone(void)
     s_ssh.state = CLI_SSH_ENDED;
     s_ssh.data_size = 4ULL;
     s_ssh.taken_since_window = CLI_SSH_WINDOW;
-    TEST_ASSERT_EQUAL_INT64(4LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(4LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
     TEST_ASSERT_EQUAL_UINT64(CLI_SSH_WINDOW + 4ULL, s_ssh.taken_since_window);
     s_ssh.state = CLI_SSH_OPEN;
     s_ssh.far_ended = 1;
-    TEST_ASSERT_EQUAL_INT64(-1LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(-1LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
     s_ssh.far_ended = 0;
     s_ssh.state = CLI_SSH_ENDED;
-    TEST_ASSERT_EQUAL_INT64(-1LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(-1LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
     s_ssh.state = CLI_SSH_FAILED;
-    TEST_ASSERT_EQUAL_INT64(-1LL, way.read(way.context, bytes, sizeof(bytes)));
+    TEST_ASSERT_EQUAL_INT64(-1LL, way.read(way.context, bytes, EMBED_SIZEOF(bytes)));
 }
 
 void test_the_end_closes_the_connection_once_and_leaves_no_key(void)
@@ -1795,11 +1796,11 @@ static void ssh_tear_down(void)
 static int far_host_named(char *user, char *host)
 {
     char named[512];
-    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ULL)
+    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, EMBED_SIZEOF(named)) == 0ULL)
     {
         return 0;
     }
-    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named), .byte = '@'});
+    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(named), .byte = '@'});
     TEST_ASSERT_NOT_NULL_MESSAGE(at, "ORIOR_REMOTE_TEST_HOST names user@host");
     // the user lies before the @, within the name
     const unsigned long long user_size = (unsigned long long)(at - named);
@@ -1822,7 +1823,7 @@ static void far_command_ran(const char *command, const char *wanted)
     char key_path[PATH_MAX_LEN];
     char known_path[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
                                 .known_hosts_path_out = known_path));
     const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u,
@@ -1843,14 +1844,16 @@ static void far_command_ran(const char *command, const char *wanted)
         {
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
         }
-        read = transport.read(transport.context, (unsigned char *)&s_data[data_size], sizeof(s_data) - 1u - data_size);
+        read = transport.read(transport.context, (unsigned char *)&s_data[data_size],
+                              EMBED_SIZEOF(s_data) - 1u - data_size);
         data_size += (read > 0LL) ? (unsigned long long)read : 0ULL;
         s_data[data_size] = '\0';
-        found = cellul.find(&(CatenaFinitaCfg){
-                    .src = s_data, .cap = sizeof(s_data), .other = wanted, .other_cap = POOL_BYTES}) != NULL;
+        found =
+            cellul.find(&(CatenaFinitaCfg){
+                .src = s_data, .cap = EMBED_SIZEOF(s_data), .other = wanted, .other_cap = POOL_BYTES}) != EMBED_NULL;
     }
     static char s_failure[2048];
-    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ULL};
+    VerbaLinea failure = {s_failure, EMBED_SIZEOF(s_failure), 0ULL};
     mmgr_line_put(&failure, "state ");
     mmgr_line_decimal(&failure, ssh_s_ssh.state, 1u);
     mmgr_line_put(&failure, ": ");
@@ -1893,7 +1896,7 @@ static void link_over_ssh(const char *user, const char *host, const char *comman
     char key_path[PATH_MAX_LEN];
     char known_path[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
                                 .known_hosts_path_out = known_path));
     const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u,
@@ -1933,10 +1936,10 @@ static void echo_sent(unsigned long long value)
         s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFULL);
     }
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
                            EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_link, .channel = CLI_REMOTE_ECHO,
-                                      .bytes = s_body, .size = sizeof(s_body), .err_msg = &err_msg));
+                                      .bytes = s_body, .size = EMBED_SIZEOF(s_body), .err_msg = &err_msg));
 }
 
 void test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes(void)
@@ -1949,20 +1952,20 @@ void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_c
     char user[256];
     char host[256];
     char imp[PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, EMBED_SIZEOF(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
     char command[PATH_MAX_LEN + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ULL};
+    VerbaLinea line = {command, EMBED_SIZEOF(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve");
     (void)mmgr_line_finish(&line);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_echo_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_link, .name = "remote_test_far_host",
-                                .far = 0, .recv = echo_taken, .context = NULL, .err_msg = &err_msg));
+                                .far = 0, .recv = echo_taken, .context = EMBED_NULL, .err_msg = &err_msg));
     link_over_ssh(user, host, command, 0ULL);
     for (unsigned long long at = 0ULL; at < 20ULL; at += 1ULL)
     {
@@ -1991,20 +1994,20 @@ void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_e
     char user[256];
     char host[256];
     char imp[PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, EMBED_SIZEOF(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
     char command[PATH_MAX_LEN + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ULL};
+    VerbaLinea line = {command, EMBED_SIZEOF(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve");
     (void)mmgr_line_finish(&line);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     s_echo_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_link, .name = "remote_test_rekeys", .far = 0,
-                                .recv = echo_taken, .context = NULL, .err_msg = &err_msg));
+                                .recv = echo_taken, .context = EMBED_NULL, .err_msg = &err_msg));
     // new keys after each 32 KiB, and so the 160 KiB of the bodies and their echoes cross many exchanges
     link_over_ssh(user, host, command, 32768ULL);
     for (unsigned long long at = 0ULL; at < 40ULL; at += 1ULL)
@@ -2082,16 +2085,16 @@ static const char *const s_fixture_remote_ssh[] = {
     "test_the_transport_writes_nothing_before_the_channel_opens_and_ends_with_the_client",
     "test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell",
     "test_the_version_comes_after_the_servers_own_lines",
-    NULL};
+    EMBED_NULL};
 static const char *const s_fixture_ssh[] = {
     "test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes",
     "test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection",
-    "test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each", NULL};
+    "test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each", EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

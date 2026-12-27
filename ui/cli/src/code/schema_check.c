@@ -25,8 +25,8 @@ typedef struct
     unsigned int used;
 } SchemaBasesMark;
 
-// the bytes a piece of the stack holds at least. The newest piece is `bases` of the work, NULL where a check holds
-// none
+// the bytes a piece of the stack holds at least. The newest piece is `bases` of the work, EMBED_NULL where a check
+// holds none
 #define CLI_SCHEMA_BASES_PIECE 4096u
 
 typedef struct
@@ -52,18 +52,18 @@ typedef struct
     struct CliSchemaWork *work;
 } SchemaCheckCtx;
 
-// `size` bytes taken on the stack, a new piece taken where the newest lacks them: where they start, NULL where the
-// cells refuse the piece
+// `size` bytes taken on the stack, a new piece taken where the newest lacks them: where they start, EMBED_NULL where
+// the cells refuse the piece
 EMBED_INLINE char *bases_alloc(const SchemaCheckCtx *args)
 {
-    if ((args->work->bases == NULL) || (args->work->bases->capacity - args->work->bases->used < args->size))
+    if ((args->work->bases == EMBED_NULL) || (args->work->bases->capacity - args->work->bases->used < args->size))
     {
         const unsigned int capacity = (args->size > CLI_SCHEMA_BASES_PIECE) ? args->size : CLI_SCHEMA_BASES_PIECE;
         SchemaBasesPiece *const piece = g_platform_guard->temporary_buf_alloc(
-            sizeof(SchemaBasesPiece) + (unsigned long long)capacity, g_schema_owner);
-        if (piece == NULL)
+            EMBED_SIZEOF(SchemaBasesPiece) + (unsigned long long)capacity, g_schema_owner);
+        if (piece == EMBED_NULL)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         *piece = (SchemaBasesPiece){args->work->bases, capacity, 0u};
         args->work->bases = piece;
@@ -76,7 +76,7 @@ EMBED_INLINE char *bases_alloc(const SchemaCheckCtx *args)
 // the stack as it stands, to cut it back to
 EMBED_INLINE SchemaBasesMark bases_mark(const CliSchemaWork *work)
 {
-    return (SchemaBasesMark){work->bases, (work->bases != NULL) ? work->bases->used : 0u};
+    return (SchemaBasesMark){work->bases, (work->bases != EMBED_NULL) ? work->bases->used : 0u};
 }
 
 // the stack cut back to `mark`, the pieces taken past it given back
@@ -88,7 +88,7 @@ EMBED_INLINE void bases_release(const SchemaCheckCtx *args)
         g_platform_guard->buf_release(args->work->bases, g_schema_owner);
         args->work->bases = before;
     }
-    if (args->work->bases != NULL)
+    if (args->work->bases != EMBED_NULL)
     {
         args->work->bases->used = args->mark.used;
     }
@@ -96,7 +96,7 @@ EMBED_INLINE void bases_release(const SchemaCheckCtx *args)
 
 void cli_schema_bases_free(CliSchemaWork *work)
 {
-    EMBED_CALL(bases_release, SchemaCheckCtx, .work = work, .mark = (SchemaBasesMark){NULL, 0u});
+    EMBED_CALL(bases_release, SchemaCheckCtx, .work = work, .mark = (SchemaBasesMark){EMBED_NULL, 0u});
 }
 
 // the span a finding about a value is on: its key's where it has one, its own where it has none
@@ -250,7 +250,7 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
         unsigned long long size = 0ULL;
         const char *const allowed = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                .json_read = json, .node = one, .length_pointer = &size);
-        if (allowed == NULL)
+        if (allowed == EMBED_NULL)
         {
             continue;
         }
@@ -267,8 +267,8 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
     const CliSchemaNode *const value = &args->check->read->node[node];
     char found_text[CLI_SCHEMA_NAME_TEXT];
     char expected_text[CLI_SCHEMA_NAME_TEXT];
-    VerbaLinea found_line = {found_text, sizeof(found_text), 0ULL};
-    VerbaLinea expected = {expected_text, sizeof(expected_text), 0ULL};
+    VerbaLinea found_line = {found_text, EMBED_SIZEOF(found_text), 0ULL};
+    VerbaLinea expected = {expected_text, EMBED_SIZEOF(expected_text), 0ULL};
     EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work, .type = type,
                .size = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = POOL_BYTES}), .out = &found_line);
     int first_listing = 1;
@@ -277,7 +277,7 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
         unsigned long long size = 0ULL;
         const char *const allowed = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                .json_read = json, .node = one, .length_pointer = &size);
-        if (allowed != NULL)
+        if (allowed != EMBED_NULL)
         {
             mmgr_line_put(&expected, first_listing ? "" : command_line_message("list.or"));
             EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work,
@@ -314,7 +314,7 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
         unsigned long long size = 0ULL;
         const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = one, .length_pointer = &size);
-        if (text != NULL)
+        if (text != EMBED_NULL)
         {
             EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                        .one = text, .size = size);
@@ -330,7 +330,7 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
                                                .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
                                                .count = 1u});
         VerbaLinea quoted = {args->work->texts.check_values_adjacent_quoted,
-                             sizeof(args->work->texts.check_values_adjacent_quoted), 0ULL};
+                             EMBED_SIZEOF(args->work->texts.check_values_adjacent_quoted), 0ULL};
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &quoted,
                    .text = adjacent.adjacent[at], .length = adjacent.adjacent_size[at]);
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found,
@@ -360,7 +360,7 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
         if (!any)
         {
             char value_text[CLI_SCHEMA_NAME_TEXT];
-            VerbaLinea value_line = {value_text, sizeof(value_text), 0ULL};
+            VerbaLinea value_line = {value_text, EMBED_SIZEOF(value_text), 0ULL};
             EMBED_CALL(cli_schema_read_node_internal.displayed_value, CliSchemaReadNodeCtx, .work = args->work,
                        .read = args->check->read, .node = node, .out = &value_line);
             (void)mmgr_line_finish(&value_line);
@@ -398,7 +398,7 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
                     .read = args->check->read, .node = node, .json = json, .value = required))
     {
         char value_text[CLI_SCHEMA_NAME_TEXT];
-        VerbaLinea value_line = {value_text, sizeof(value_text), 0ULL};
+        VerbaLinea value_line = {value_text, EMBED_SIZEOF(value_text), 0ULL};
         EMBED_CALL(cli_schema_json_value_internal.show, CliSchemaJsonValueCtx, .work = args->work, .json = json,
                    .value = required, .out = &value_line);
         (void)mmgr_line_finish(&value_line);
@@ -423,8 +423,8 @@ EMBED_INLINE const char *check_base(const SchemaCheckCtx *args)
     const char *const id = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
                                       .json = json, .map = map, .name = "$id", .size_pointer = &size);
     unsigned long long found = 0ULL;
-    if ((id == NULL) || !EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = id, .length_value = size,
-                                    .required = "://", .size = 3u, .at_pointer = &found))
+    if ((id == EMBED_NULL) || !EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = id, .length_value = size,
+                                          .required = "://", .size = 3u, .at_pointer = &found))
     {
         return args->base;
     }
@@ -432,8 +432,8 @@ EMBED_INLINE const char *check_base(const SchemaCheckCtx *args)
     // a base is at most a path long, which an unsigned int counts
     char *const base_at = (size < PATH_MAX_LEN) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work,
                                                              .size = (unsigned int)size + 1u)
-                                                : NULL;
-    if (base_at == NULL)
+                                                : EMBED_NULL;
+    if (base_at == EMBED_NULL)
     {
         return args->base;
     }
@@ -476,9 +476,10 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
     unsigned long long size = 0ULL;
     const char *const reference = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
                                              .json = json, .map = args->schema, .name = "$ref", .size_pointer = &size);
-    char *const doc =
-        (reference != NULL) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work, .size = PATH_MAX_LEN) : NULL;
-    if (doc != NULL)
+    char *const doc = (reference != EMBED_NULL)
+                          ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work, .size = PATH_MAX_LEN)
+                          : EMBED_NULL;
+    if (doc != EMBED_NULL)
     {
         const unsigned int found =
             EMBED_CALL(cli_schema_size_internal.resolve, CliSchemaSizeCtx, .work = args->work,
@@ -508,7 +509,7 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
             .sizes =
                 (const unsigned long long[]){(unsigned long long)(args->key_schema_key.to - args->key_schema_key.from)},
             .count = 1u});
-        if (message != NULL)
+        if (message != EMBED_NULL)
         {
             mmgr_line_put(&msg, ": ");
             mmgr_line_put_n(&msg, message, message_size);

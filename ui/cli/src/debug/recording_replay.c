@@ -580,18 +580,19 @@ static void cli_replay_full(const CliRecordingRelativeCtx *args)
     for (const char *part = args->relative; *part != '\0';)
     {
         const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = '/'});
-        const embed_word length = (slash != NULL) ? (embed_word)(slash - part)
-                                                  : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
+        const embed_word length = (slash != EMBED_NULL)
+                                      ? (embed_word)(slash - part)
+                                      : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         if (length > 0u)
         {
             char one[PATH_MAX_LEN];
-            VerbaLinea line = {one, sizeof(one), 0ULL};
+            VerbaLinea line = {one, EMBED_SIZEOF(one), 0ULL};
             mmgr_line_put_n(&line, part, length);
             mmgr_line_finish(&line);
             EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->full, .relative = one, .joined = joined);
             memor.cpy(&(MemoriaCfg){.dst = args->full, .src = joined, .bytes = PATH_MAX_LEN});
         }
-        part += length + ((slash != NULL) ? 1u : 0u);
+        part += length + ((slash != EMBED_NULL) ? 1u : 0u);
     }
 }
 
@@ -801,7 +802,7 @@ static void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args)
 {
     Dap *dap = args->dap;
     char out_buf[1024];
-    VerbaLinea out = {out_buf, sizeof(out_buf), 0ULL};
+    VerbaLinea out = {out_buf, EMBED_SIZEOF(out_buf), 0ULL};
     const int bound = (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "end", .cap = POOL_BYTES})) ||
                       (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "start", .cap = POOL_BYTES}));
     mmgr_line_put(&out, "{\"type\":\"event\",\"event\":\"stopped\",\"body\":{\"reason\":\"");
@@ -844,13 +845,13 @@ static void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
     {
         (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx,
                          .at = EMBED_CALL(cli_recording_index_internal.file, CliRecordingIndexCtx, .index = frame.file),
-                         .name_out = file, .name_capacity = sizeof(file));
+                         .name_out = file, .name_capacity = EMBED_SIZEOF(file));
     }
     EMBED_CALL(cli_recording_relative_internal.replay_full, CliRecordingRelativeCtx, .relative = file, .full = full);
     if (frame.seen)
     {
         (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx, .at = frame.name,
-                         .name_out = name, .name_capacity = sizeof(name));
+                         .name_out = name, .name_capacity = EMBED_SIZEOF(name));
     }
     mmgr_line_put(args->out, "{\"id\":");
     mmgr_line_decimal(args->out, args->serial, 1u);
@@ -918,7 +919,7 @@ static int s_has_stack[CLI_RECORDING_THREADS];
 EMBED_INLINE void part_read(const RecordingReadCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->dst, .val = 0, .bytes = (embed_word)args->bytes});
-    if (s_cli_replay->recording.cell != NULL)
+    if (s_cli_replay->recording.cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_cli_replay->recording.cell, .offset = args->offset, .dst = args->dst, .bytes = args->bytes});
@@ -928,56 +929,57 @@ EMBED_INLINE void part_read(const RecordingReadCtx *args)
 static CliRecordedStep cli_recording_step(const CliRecordingIndexCtx *args)
 {
     CliRecordedStep step;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &step, .bytes = sizeof(step),
-               .offset = s_cli_replay->recording.steps_at + ((unsigned long long)args->index * sizeof(step)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &step, .bytes = EMBED_SIZEOF(step),
+               .offset = s_cli_replay->recording.steps_at + ((unsigned long long)args->index * EMBED_SIZEOF(step)));
     return step;
 }
 
 static CliRecordedFrame cli_recording_frame(const CliRecordingIndexCtx *args)
 {
     CliRecordedFrame frame;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &frame, .bytes = sizeof(frame),
-               .offset = s_cli_replay->recording.frames_at + ((unsigned long long)args->index * sizeof(frame)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &frame, .bytes = EMBED_SIZEOF(frame),
+               .offset = s_cli_replay->recording.frames_at + ((unsigned long long)args->index * EMBED_SIZEOF(frame)));
     return frame;
 }
 
 static unsigned int cli_recording_by_frame(const CliRecordingIndexCtx *args)
 {
     unsigned int step;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &step, .bytes = sizeof(step),
-               .offset = s_cli_replay->recording.by_frame_at + ((unsigned long long)args->index * sizeof(step)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &step, .bytes = EMBED_SIZEOF(step),
+               .offset = s_cli_replay->recording.by_frame_at + ((unsigned long long)args->index * EMBED_SIZEOF(step)));
     return step;
 }
 
 static unsigned int cli_recording_file(const CliRecordingIndexCtx *args)
 {
     unsigned int name;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &name, .bytes = sizeof(name),
-               .offset = s_cli_replay->recording.files_at + ((unsigned long long)args->index * sizeof(name)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &name, .bytes = EMBED_SIZEOF(name),
+               .offset = s_cli_replay->recording.files_at + ((unsigned long long)args->index * EMBED_SIZEOF(name)));
     return name;
 }
 
 static unsigned long long cli_recording_thread_id(const CliRecordingIndexCtx *args)
 {
     unsigned long long id;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &id, .bytes = sizeof(id),
-               .offset = s_cli_replay->recording.thread_ids_at + ((unsigned long long)args->index * sizeof(id)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &id, .bytes = EMBED_SIZEOF(id),
+               .offset = s_cli_replay->recording.thread_ids_at + ((unsigned long long)args->index * EMBED_SIZEOF(id)));
     return id;
 }
 
 static unsigned int cli_recording_thread_name(const CliRecordingIndexCtx *args)
 {
     unsigned int name;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &name, .bytes = sizeof(name),
-               .offset = s_cli_replay->recording.thread_names_at + ((unsigned long long)args->index * sizeof(name)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &name, .bytes = EMBED_SIZEOF(name),
+               .offset =
+                   s_cli_replay->recording.thread_names_at + ((unsigned long long)args->index * EMBED_SIZEOF(name)));
     return name;
 }
 
 static CliRecordedRaise cli_recording_raise(const CliRecordingIndexCtx *args)
 {
     CliRecordedRaise raised;
-    EMBED_CALL(part_read, RecordingReadCtx, .dst = &raised, .bytes = sizeof(raised),
-               .offset = s_cli_replay->recording.raised_at + ((unsigned long long)args->index * sizeof(raised)));
+    EMBED_CALL(part_read, RecordingReadCtx, .dst = &raised, .bytes = EMBED_SIZEOF(raised),
+               .offset = s_cli_replay->recording.raised_at + ((unsigned long long)args->index * EMBED_SIZEOF(raised)));
     return raised;
 }
 
@@ -986,7 +988,7 @@ static const char *cli_recording_name(const CliRecordingAtFramesCtx *args)
     const CliRecording *const recording = &s_cli_replay->recording;
     char *const out = args->name_out;
     out[0] = '\0';
-    if ((recording->cell == NULL) || (args->at >= recording->used) || (args->name_capacity == 0ULL))
+    if ((recording->cell == EMBED_NULL) || (args->at >= recording->used) || (args->name_capacity == 0ULL))
     {
         return out;
     }
@@ -1003,10 +1005,10 @@ static void cli_recording_record(const CliRecordingCtx *args)
 {
     Json *const json = args->json;
     const CliRecording *const recording = &s_cli_replay->recording;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     *args->record = JSON_NONE;
-    if ((recording->cell == NULL) || (args->at_u64 >= recording->size))
+    if ((recording->cell == EMBED_NULL) || (args->at_u64 >= recording->size))
     {
         return;
     }
@@ -1016,8 +1018,8 @@ static void cli_recording_record(const CliRecordingCtx *args)
         &(CarcerMovableCfg){.cell = recording->cell, .offset = recording->text_at + args->at_u64});
     char *const line = (length <= CLI_RECORDING_LINE_TEXT)
                            ? g_platform_guard->temporary_buf_alloc(length + 1ULL, g_debug_owner)
-                           : NULL;
-    if (line == NULL)
+                           : EMBED_NULL;
+    if (line == EMBED_NULL)
     {
         return;
     }
@@ -1038,7 +1040,7 @@ EMBED_INLINE unsigned int read_by_name(const RecordingReadCtx *args)
                    .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
                                       .array = args->record, .index = args->at_u32),
                    .length_pointer = &length);
-    if ((text == NULL) || (recording->used + length + 1ULL > recording->names_max))
+    if ((text == EMBED_NULL) || (recording->used + length + 1ULL > recording->names_max))
     {
         return 0u;
     }
@@ -1086,11 +1088,11 @@ EMBED_INLINE void read_call(const RecordingReadCtx *args)
     {
         // the stack lasts the read alone, which gives it back as it ends
         s_stacks[thread] = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)CLI_RECORDING_DEPTH * sizeof(unsigned int), g_debug_owner);
-        s_capacities[thread] = (s_stacks[thread] != NULL) ? CLI_RECORDING_DEPTH : 0u;
+            (unsigned long long)CLI_RECORDING_DEPTH * EMBED_SIZEOF(unsigned int), g_debug_owner);
+        s_capacities[thread] = (s_stacks[thread] != EMBED_NULL) ? CLI_RECORDING_DEPTH : 0u;
         s_has_stack[thread] = 1;
     }
-    if ((s_stacks[thread] != NULL) && (s_depths[thread] < s_capacities[thread]) &&
+    if ((s_stacks[thread] != EMBED_NULL) && (s_depths[thread] < s_capacities[thread]) &&
         ((s_depths[thread] == 0u) || (s_stacks[thread][s_depths[thread] - 1u] != serial)))
     {
         s_stacks[thread][s_depths[thread]] = (unsigned int)serial;
@@ -1169,9 +1171,9 @@ EMBED_INLINE void read_raise(const RecordingReadCtx *args)
     CliRecording *const recording = &s_cli_replay->recording;
     const unsigned long long serial =
         EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
-    const CliRecordedFrame *const frame = (serial < recording->frame_max) ? &args->work->frames[serial] : NULL;
+    const CliRecordedFrame *const frame = (serial < recording->frame_max) ? &args->work->frames[serial] : EMBED_NULL;
     unsigned int step;
-    if ((frame != NULL) && frame->seen && (frame->last != CLI_RECORDING_NO_STEP))
+    if ((frame != EMBED_NULL) && frame->seen && (frame->last != CLI_RECORDING_NO_STEP))
     {
         step = frame->last;
     }
@@ -1213,7 +1215,7 @@ static void read_stacks_released(void)
     for (unsigned int thread = 0u; thread < CLI_RECORDING_THREADS; thread += 1u)
     {
         g_platform_guard->buf_release(s_stacks[thread], g_debug_owner);
-        s_stacks[thread] = NULL;
+        s_stacks[thread] = EMBED_NULL;
         s_capacities[thread] = 0u;
         s_depths[thread] = 0u;
         s_has_stack[thread] = 0;
@@ -1222,7 +1224,7 @@ static void read_stacks_released(void)
 
 static void cli_recording_let_go(void)
 {
-    if (s_cli_replay == NULL)
+    if (s_cli_replay == EMBED_NULL)
     {
         return;
     }
@@ -1231,11 +1233,11 @@ static void cli_recording_let_go(void)
     {
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = recording->path);
     }
-    if (recording->cell != NULL)
+    if (recording->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(recording->cell, g_debug_owner);
     }
-    memor.set(&(MemoriaCfg){.dst = recording, .val = 0, .bytes = sizeof(*recording)});
+    memor.set(&(MemoriaCfg){.dst = recording, .val = 0, .bytes = EMBED_SIZEOF(*recording)});
     recording->used = 1u;
 }
 
@@ -1332,20 +1334,21 @@ static void cli_recording_read(const CliRecordingPathCtx *args)
     unsigned long long size = 0ULL;
     char *text = EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size)
                      ? g_platform_guard->temporary_buf_alloc(size + FILE_SLACK, g_debug_owner)
-                     : NULL;
-    if ((text != NULL) && !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = 0ULL,
-                                      .bytes_bytes = (unsigned char *)text, .count_u64 = size, .got = &size))
+                     : EMBED_NULL;
+    if ((text != EMBED_NULL) &&
+        !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = 0ULL,
+                    .bytes_bytes = (unsigned char *)text, .count_u64 = size, .got = &size))
     {
         g_platform_guard->buf_release(text, g_debug_owner);
-        text = NULL;
+        text = EMBED_NULL;
     }
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
     // the tables of the read, in a record of this call
     ReadWork work;
-    memor.set(&(MemoriaCfg){.dst = &work, .val = 0, .bytes = sizeof(work)});
+    memor.set(&(MemoriaCfg){.dst = &work, .val = 0, .bytes = EMBED_SIZEOF(work)});
     memor.set(&(MemoriaCfg){.dst = text + size, .val = 0, .bytes = FILE_SLACK});
     work.text = text;
     work.size = size;
@@ -1402,8 +1405,8 @@ typedef struct
     void *context;
 } RecordingValuesCtx;
 
-// the changes that a step's line record names, each passed to `each` with its value, NULL for a name gone with none.
-// First the names whose values changed, then the names gone
+// the changes that a step's line record names, each passed to `each` with its value, EMBED_NULL for a name gone with
+// none. First the names whose values changed, then the names gone
 EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
 {
     unsigned int record = JSON_NONE;
@@ -1424,7 +1427,7 @@ EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
     {
         EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = json->text + json->node[member].key,
                    .value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                       .node = member, .length_pointer = NULL));
+                                       .node = member, .length_pointer = EMBED_NULL));
     }
     const unsigned int deleted = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                             .array = record, .index = 4u);
@@ -1435,10 +1438,10 @@ EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                                .json_read = json, .array = deleted, .index = index),
-                                            .length_pointer = NULL);
-        if (name != NULL)
+                                            .length_pointer = EMBED_NULL);
+        if (name != EMBED_NULL)
         {
-            EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = name, .value = NULL);
+            EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = name, .value = EMBED_NULL);
         }
     }
     g_platform_guard->buf_release(tree.node, g_debug_owner);
@@ -1448,14 +1451,14 @@ static unsigned int cli_recording_values(const CliRecordingAtCtx *args)
 {
     CliRecordedValue **reserved = args->reserved;
     const CliRecording *const recording = &s_cli_replay->recording;
-    *reserved = NULL;
+    *reserved = EMBED_NULL;
     if (args->serial >= recording->frame_max)
     {
         return 0u;
     }
-    CliRecordedValue *const cell =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)args->max * sizeof(CliRecordedValue), args->owner);
-    CliRecordedValues recorded = {cell, (cell != NULL) ? args->max : 0u, 0u, args->owner};
+    CliRecordedValue *const cell = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)args->max * EMBED_SIZEOF(CliRecordedValue), args->owner);
+    CliRecordedValues recorded = {cell, (cell != EMBED_NULL) ? args->max : 0u, 0u, args->owner};
     const CliRecordedFrame frame =
         EMBED_CALL(cli_recording_index_internal.frame, CliRecordingIndexCtx, .index = args->serial);
     for (unsigned int index = 0u; index < frame.count; index += 1u)
@@ -1541,7 +1544,7 @@ static void cli_recording_history(const CliRecordingSerialCtx *args)
                                            .index = frame.first + ((index > 0u) ? index - 1u : index));
         EMBED_CALL(each, EachStepLineValueCfg, .context = context, .step = by,
                    .line = EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = by).line,
-                   .value = needle.has ? needle.value : NULL);
+                   .value = needle.has ? needle.value : EMBED_NULL);
     }
 }
 
@@ -1644,9 +1647,9 @@ EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
     const char *const path = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = &s_json, .object = source, .name = "path"),
-                                        .length_pointer = NULL);
+                                        .length_pointer = EMBED_NULL);
     char key[PATH_MAX_LEN];
-    EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = (path != NULL) ? path : "",
+    EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = (path != EMBED_NULL) ? path : "",
                .key = key);
     unsigned int file = 0u;
     while ((file < s_cli_replay->break_file_count) &&
@@ -1715,8 +1718,9 @@ EMBED_INLINE int request_on_raise(const RecordingRequestCtx *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
                                           .array = filters, .index = at),
-                       .length_pointer = NULL);
-        if ((filter != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = filter, .other = "raised", .cap = POOL_BYTES})))
+                       .length_pointer = EMBED_NULL);
+        if ((filter != EMBED_NULL) &&
+            (cellul.eq(&(CatenaFinitaCfg){.src = filter, .other = "raised", .cap = POOL_BYTES})))
         {
             return 1;
         }
@@ -1729,10 +1733,10 @@ static CliReplay s_replay;
 
 static int cli_replay_lock(void)
 {
-    if (s_cli_replay == NULL)
+    if (s_cli_replay == EMBED_NULL)
     {
         s_cli_replay = &s_replay;
-        memor.set(&(MemoriaCfg){.dst = s_cli_replay, .val = 0, .bytes = sizeof(CliReplay)});
+        memor.set(&(MemoriaCfg){.dst = s_cli_replay, .val = 0, .bytes = EMBED_SIZEOF(CliReplay)});
         cli_recording_let_go();
     }
     return 1;
@@ -1744,7 +1748,7 @@ void *cli_recording_begin(const CliRecordingCfg *args)
     cli_recording_let_go();
     if (!cli_replay_lock())
     {
-        return NULL;
+        return EMBED_NULL;
     }
     memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->root,
                             .src = args->root,
@@ -1764,7 +1768,7 @@ static int request_served(const DapServeCfg *args)
     Dap *dap = args->dap;
     unsigned long long size = args->size;
     char why[CLI_RECORDING_ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     // the request read into a tree of its size, given back as cli_recording_serve ends
     const unsigned int message = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                             .json = &s_json, .text = args->request, .size = size, .nodes_more = 0u,
@@ -1776,8 +1780,8 @@ static int request_served(const DapServeCfg *args)
     const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = &s_json, .object = message, .name = "type"),
-                                        .length_pointer = NULL);
-    if ((type != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "orior", .cap = POOL_BYTES})))
+                                        .length_pointer = EMBED_NULL);
+    if ((type != EMBED_NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "orior", .cap = POOL_BYTES})))
     {
         EMBED_CALL(cli_recording_dap_json_internal.record, CliRecordingDapJsonCtx, .dap = dap, .json = &s_json,
                    .message = message);
@@ -1787,11 +1791,13 @@ static int request_served(const DapServeCfg *args)
     const char *const named = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = &s_json, .object = message, .name = "command"),
-                                         .length_pointer = NULL);
+                                         .length_pointer = EMBED_NULL);
     // a command that fills its room names none that the replay answers
     const int command_long =
-        (named != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(command)}) == sizeof(command));
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = command, .src = (named != NULL) ? named : "", .cap = sizeof(command)});
+        (named != EMBED_NULL) &&
+        (cellul.len(&(CatenaFinitaCfg){.src = named, .cap = EMBED_SIZEOF(command)}) == EMBED_SIZEOF(command));
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = command, .src = (named != EMBED_NULL) ? named : "", .cap = EMBED_SIZEOF(command)});
     const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                               .object = message, .name = "arguments");
     // the answer's body on a line grown to it, with its end once the reply goes
@@ -1817,25 +1823,25 @@ static int request_served(const DapServeCfg *args)
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                           .object = arguments, .name = "program"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         const char *const python =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                           .object = arguments, .name = "python"),
-                       .length_pointer = NULL);
+                       .length_pointer = EMBED_NULL);
         // a path cut short would replay another program, or run it with another Python
-        const int fits =
-            ((program == NULL) ||
-             (cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(s_cli_replay->program)}) <
-              sizeof(s_cli_replay->program))) &&
-            ((python == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = python, .cap = sizeof(s_cli_replay->python)}) <
-                                  sizeof(s_cli_replay->python)));
+        const int fits = ((program == EMBED_NULL) ||
+                          (cellul.len(&(CatenaFinitaCfg){.src = program, .cap = EMBED_SIZEOF(s_cli_replay->program)}) <
+                           EMBED_SIZEOF(s_cli_replay->program))) &&
+                         ((python == EMBED_NULL) ||
+                          (cellul.len(&(CatenaFinitaCfg){.src = python, .cap = EMBED_SIZEOF(s_cli_replay->python)}) <
+                           EMBED_SIZEOF(s_cli_replay->python)));
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_cli_replay->program,
-                                             .src = ((program != NULL) && fits) ? program : "",
-                                             .cap = sizeof(s_cli_replay->program)});
+                                             .src = ((program != EMBED_NULL) && fits) ? program : "",
+                                             .cap = EMBED_SIZEOF(s_cli_replay->program)});
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_cli_replay->python,
-                                             .src = ((python != NULL) && fits) ? python : "",
-                                             .cap = sizeof(s_cli_replay->python)});
+                                             .src = ((python != EMBED_NULL) && fits) ? python : "",
+                                             .cap = EMBED_SIZEOF(s_cli_replay->python)});
         if (!fits)
         {
             mmgr_line_put(&err_msg, command_line_message("recording.launch-path-too-long"));
@@ -1850,7 +1856,7 @@ static int request_served(const DapServeCfg *args)
         }
         const char initialized[] = "{\"type\":\"event\",\"event\":\"initialized\"}";
         (void)EMBED_CALL(dap_message.send, DapMessageCfg, .dap = dap, .message = initialized,
-                         .size = sizeof(initialized) - 1u);
+                         .size = EMBED_SIZEOF(initialized) - 1u);
         return 1;
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = command, .other = "setBreakpoints", .cap = POOL_BYTES}))
@@ -1873,7 +1879,7 @@ static int request_served(const DapServeCfg *args)
         {
             const char terminated[] = "{\"type\":\"event\",\"event\":\"terminated\",\"body\":{}}";
             (void)EMBED_CALL(dap_message.send, DapMessageCfg, .dap = dap, .message = terminated,
-                             .size = sizeof(terminated) - 1u);
+                             .size = EMBED_SIZEOF(terminated) - 1u);
         }
         return 1;
     }
@@ -1903,8 +1909,8 @@ int cli_recording_serve(const DapServeCfg *args)
 {
     const int served = request_served(args);
     g_platform_guard->buf_release(s_json.node, g_debug_owner);
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return served;
 }
 
@@ -1930,7 +1936,7 @@ EMBED_INLINE void answer_threads(const RecordingAnswerCtx *args)
         char name[CLI_RECORDING_NAME_BYTES];
         (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx,
                          .at = EMBED_CALL(cli_recording_index_internal.thread_name, CliRecordingIndexCtx, .index = at),
-                         .name_out = name, .name_capacity = sizeof(name));
+                         .name_out = name, .name_capacity = EMBED_SIZEOF(name));
         mmgr_line_put(args->body, (at > 0u) ? ",{\"id\":" : "{\"id\":");
         mmgr_line_decimal(args->body,
                           EMBED_CALL(cli_recording_index_internal.thread_id, CliRecordingIndexCtx, .index = at), 1u);
@@ -1994,7 +2000,7 @@ EMBED_INLINE void answer_variables(const RecordingAnswerCtx *args)
     {
         serial = 0ULL;
     }
-    CliRecordedValue *values = NULL;
+    CliRecordedValue *values = EMBED_NULL;
     const unsigned int count =
         EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = (unsigned int)serial,
                    .at = s_cli_replay->at, .reserved = &values, .max = CLI_REPLAY_VALUES, .owner = g_debug_owner);
@@ -2045,7 +2051,7 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
         {
             continue;
         }
-        CliRecordedValue *values = NULL;
+        CliRecordedValue *values = EMBED_NULL;
         const unsigned int value_count =
             EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = one, .at = s_cli_replay->at,
                        .reserved = &values, .max = CLI_REPLAY_VALUES, .owner = g_debug_owner);
@@ -2066,7 +2072,7 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
         g_platform_guard->buf_release(values, g_debug_owner);
     }
     char variable[NAME_MAX_LEN];
-    VerbaLinea variable_line = {variable, sizeof(variable), 0ULL};
+    VerbaLinea variable_line = {variable, EMBED_SIZEOF(variable), 0ULL};
     (void)mmgr_line_put_n(&variable_line, name, length);
     (void)mmgr_line_finish(&variable_line);
     command_line_message_put(&(MessageCfg){.id = "recording.variable-not-recorded",
@@ -2089,9 +2095,9 @@ EMBED_INLINE int answer_exception(const RecordingAnswerCtx *args)
             char type[CLI_RECORDING_NAME_BYTES];
             char message[CLI_RECORDING_NAME_BYTES];
             (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx, .at = raised.type,
-                             .name_out = type, .name_capacity = sizeof(type));
+                             .name_out = type, .name_capacity = EMBED_SIZEOF(type));
             (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx, .at = raised.message,
-                             .name_out = message, .name_capacity = sizeof(message));
+                             .name_out = message, .name_capacity = EMBED_SIZEOF(message));
             mmgr_line_put(args->body, "{\"exceptionId\":");
             EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->body,
                        .text_bytes = (const unsigned char *)type,
@@ -2117,7 +2123,7 @@ EMBED_INLINE void answer_move(const RecordingAnswerCtx *args)
                                           .how = args->command, .step_pointer = &step);
     s_cli_replay->at = step;
     char out_buf[256];
-    VerbaLinea out = {out_buf, sizeof(out_buf), 0ULL};
+    VerbaLinea out = {out_buf, EMBED_SIZEOF(out_buf), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"event\",\"event\":\"continued\",\"body\":{\"threadId\":");
     mmgr_line_decimal(&out, cli_replay_thread(), 1u);
     mmgr_line_put(&out, ",\"allThreadsContinued\":true}}");
@@ -2149,7 +2155,7 @@ static void answer_change(const EachStepLineValueCfg *args)
                .text_bytes = (const unsigned char *)history->path,
                .length = cellul.len(&(CatenaFinitaCfg){.src = history->path, .cap = POOL_BYTES}));
     mmgr_line_put(history->body, ",\"value\":");
-    if (args->value != NULL)
+    if (args->value != EMBED_NULL)
     {
         EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = history->body,
                    .text_bytes = (const unsigned char *)args->value,
@@ -2169,7 +2175,7 @@ EMBED_INLINE void answer_history(const RecordingAnswerCtx *args)
     unsigned long long length = 0ULL;
     const char *const text = EMBED_CALL(replay_answer_text, RecordingAnswerCtx, .json = json,
                                         .arguments = args->arguments, .name = "name", .length = &length);
-    VerbaLinea needle = {name, sizeof(name), 0ULL};
+    VerbaLinea needle = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put_n(&needle, text, length);
     mmgr_line_finish(&needle);
     const unsigned int serial =
@@ -2349,7 +2355,7 @@ typedef struct
 EMBED_INLINE void serve_line_emit(const RecordingServeCtx *args)
 {
     unsigned long long size = args->size;
-    VerbaLinea out = {args->reader->out_buf, sizeof(args->reader->out_buf), 0ULL};
+    VerbaLinea out = {args->reader->out_buf, EMBED_SIZEOF(args->reader->out_buf), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"event\",\"event\":\"output\",\"body\":{\"category\":\"");
     mmgr_line_put(&out, args->reader->category);
     mmgr_line_put(&out, "\",\"output\":");
@@ -2369,9 +2375,10 @@ EMBED_INLINE int serve_lines(const RecordingServeCtx *args)
     PlatformPoolPass pass;
     for (unsigned long long count =
              EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                        .pipe_handle = args->reader->pipe, .piece = piece, .capacity = sizeof(piece));
-         count > 0ULL; count = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                                          .pipe_handle = args->reader->pipe, .piece = piece, .capacity = sizeof(piece)))
+                        .pipe_handle = args->reader->pipe, .piece = piece, .capacity = EMBED_SIZEOF(piece));
+         count > 0ULL;
+         count = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
+                            .pipe_handle = args->reader->pipe, .piece = piece, .capacity = EMBED_SIZEOF(piece)))
     {
         if (!platform_pool_pass_entered(&pass))
         {
@@ -2428,7 +2435,7 @@ static void serve_read(void *context)
     s_has_running = 0;
     EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &s_running);
     char recorded[PATH_MAX_LEN * 2u];
-    VerbaLinea out = {recorded, sizeof(recorded), 0ULL};
+    VerbaLinea out = {recorded, EMBED_SIZEOF(recorded), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"orior\",\"event\":\"recorded\",\"out\":");
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)s_out,
@@ -2474,7 +2481,7 @@ static int cli_recording_run(const CliRecordingDapCtx *args)
     cli_recording_run_end();
     char temporary[PATH_MAX_LEN];
     char name[96];
-    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    VerbaLinea name_line = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&name_line, "orior-recording-");
     mmgr_line_decimal(&name_line, process_own(), 1u);
     mmgr_line_ch(&name_line, '-');
@@ -2484,7 +2491,7 @@ static int cli_recording_run(const CliRecordingDapCtx *args)
     s_recordings += 1ULL;
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = s_out);
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_path, .size = sizeof(s_path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_path, .size = EMBED_SIZEOF(s_path));
     const PlatformSetting settings[2] = {{"PATH", s_path}, {"PYTHONUNBUFFERED", "1"}};
     s_words.count = 0u;
     s_words.used = 0u;
@@ -2495,7 +2502,7 @@ static int cli_recording_run(const CliRecordingDapCtx *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
                    .word_text = words[at]);
     }
-    memor.set(&(MemoriaCfg){.dst = &s_running, .val = 0, .bytes = sizeof(s_running)});
+    memor.set(&(MemoriaCfg){.dst = &s_running, .val = 0, .bytes = EMBED_SIZEOF(s_running)});
     if (!EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &s_running,
                     .words = s_words.word_text, .folder = s_cli_replay->root, .settings = settings, .count = 2u,
                     .detached = 1, .err_msg = args->err_msg))
@@ -2556,8 +2563,8 @@ static void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = message, .name = "out"),
                    .length_pointer = &length);
-    VerbaLinea out_line = {out, sizeof(out), 0ULL};
-    mmgr_line_put_n(&out_line, (path != NULL) ? path : "", length);
+    VerbaLinea out_line = {out, EMBED_SIZEOF(out), 0ULL};
+    mmgr_line_put_n(&out_line, (path != EMBED_NULL) ? path : "", length);
     mmgr_line_finish(&out_line);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = out);
     const unsigned int code_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
@@ -2565,8 +2572,8 @@ static void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     const char *const written = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                                            .node = code_node, .type = CFG_JSON_NUMBER)
                                     ? args->json->text + args->json->node[code_node].text
-                                    : NULL;
-    const unsigned long long digits = (written != NULL) ? args->json->node[code_node].length : 0ULL;
+                                    : EMBED_NULL;
+    const unsigned long long digits = (written != EMBED_NULL) ? args->json->node[code_node].length : 0ULL;
     const int negative = (digits > 0ULL) && (written[0] == '-');
     int has_code = recording->has_code || ((digits > (negative ? 1ULL : 0ULL)) && (digits <= 19ULL));
     long long code = 0LL;
@@ -2585,9 +2592,9 @@ static void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
         code = -code;
     }
     char line_buf[512];
-    VerbaLinea line = {line_buf, sizeof(line_buf), 0ULL};
+    VerbaLinea line = {line_buf, EMBED_SIZEOF(line_buf), 0ULL};
     char number[32];
-    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    VerbaLinea number_line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal_signed(&number_line, code);
     (void)mmgr_line_finish(&number_line);
     const char *const whole = has_code ? "recording-serve.recorded-exit-code" : "recording-serve.recorded-exit-unknown";
@@ -2604,7 +2611,7 @@ static void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
                                            .number_count = 1u});
     mmgr_line_ch(&line, '\n');
     char event_buf[1024];
-    VerbaLinea event = {event_buf, sizeof(event_buf), 0ULL};
+    VerbaLinea event = {event_buf, EMBED_SIZEOF(event_buf), 0ULL};
     mmgr_line_put(&event, "{\"type\":\"event\",\"event\":\"output\",\"body\":{\"category\":\"console\",\"output\":");
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &event,
                .text_bytes = (const unsigned char *)line.out, .length = line.at);
@@ -2614,7 +2621,7 @@ static void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     {
         const char terminated[] = "{\"type\":\"event\",\"event\":\"terminated\",\"body\":{}}";
         (void)EMBED_CALL(dap_message.send, DapMessageCfg, .dap = dap, .message = terminated,
-                         .size = sizeof(terminated) - 1u);
+                         .size = EMBED_SIZEOF(terminated) - 1u);
         return;
     }
     unsigned int first = recording->step_count;

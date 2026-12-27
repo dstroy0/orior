@@ -19,7 +19,7 @@ typedef struct
 // the `palette` object of a plugin's tree, JSON_NONE where the plugin has no tree or carries no palette
 EMBED_INLINE unsigned int cli_palette_object(const Plugin *plugin)
 {
-    if (plugin->json == NULL)
+    if (plugin->json == EMBED_NULL)
     {
         return JSON_NONE;
     }
@@ -46,8 +46,8 @@ static void cli_palette_each(const EachPluginCfg *args)
     for (unsigned int member = json->node[palette].first; member != JSON_NONE; member = json->node[member].next)
     {
         const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                             .json_read = json, .node = member, .length_pointer = NULL);
-        if (value != NULL)
+                                             .json_read = json, .node = member, .length_pointer = EMBED_NULL);
+        if (value != EMBED_NULL)
         {
             needle->each(&(PluginColorCfg){
                 .context = needle->context, .name = json->text + json->node[member].key, .value = value});
@@ -87,9 +87,9 @@ static void cli_palette_file_write(const EachPluginCfg *args)
     char dir[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     *written =
-        (args->plugin->json != NULL) && EMBED_CALL(folder_internal.home_plugins, FolderCtx, .folder_out = dir) &&
+        (args->plugin->json != EMBED_NULL) && EMBED_CALL(folder_internal.home_plugins, FolderCtx, .folder_out = dir) &&
         EMBED_CALL(plugins_json_write_table.write, PluginsJsonWriteCfg, .json = args->plugin->json,
                    .plugin = args->plugin->root, .dir = dir, .replace = 1, .folder = folder, .err_msg = &err_msg);
 }

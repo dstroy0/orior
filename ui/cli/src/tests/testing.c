@@ -19,7 +19,7 @@ void cli_test_write(const CliTestingCfg *args)
                .text_bytes = (const unsigned char *)args->test->file,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->file, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"class\":");
-    if (args->test->class_name == NULL)
+    if (args->test->class_name == EMBED_NULL)
     {
         mmgr_line_put(args->out, "null");
     }
@@ -70,7 +70,7 @@ EMBED_INLINE void testing_value_append(const TestingCtx *args)
 
 void cli_test_rules_own(const CliTestingRulesCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->rules, .val = 0, .bytes = sizeof(*args->rules)});
+    memor.set(&(MemoriaCfg){.dst = args->rules, .val = 0, .bytes = EMBED_SIZEOF(*args->rules)});
     EMBED_CALL(testing_value_append, TestingCtx, .rules = args->rules, .rule = &args->rules->files,
                .value = "test_*.py", .size = 9u);
     EMBED_CALL(testing_value_append, TestingCtx, .rules = args->rules, .rule = &args->rules->files,
@@ -166,7 +166,7 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
     cli_testing_rules.test_rules_own(args);
     static char s_key[256];
     char value_text[8192];
-    VerbaLinea value = {value_text, sizeof(value_text), 0ULL};
+    VerbaLinea value = {value_text, EMBED_SIZEOF(value_text), 0ULL};
     unsigned long long key_size = 0ULL;
     int keyed = 0;
     int inside = 0;
@@ -220,7 +220,7 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
         }
         const char *const equals =
             memor.chr(&(MemoriaCfg){.src = trimmed, .val = '=', .bytes = (embed_word)trimmed_size});
-        if (equals != NULL)
+        if (equals != EMBED_NULL)
         {
             const unsigned long long name_size = (unsigned long long)(equals - trimmed);
             unsigned long long name_from = 0ULL;
@@ -231,7 +231,7 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
             unsigned long long remainder_to = 0ULL;
             EMBED_CALL(testing_trim, TestingCtx, .text = equals + 1, .size = trimmed_size - name_size - 1u,
                        .from = &remainder_from, .to = &remainder_to);
-            key_size = (name_to - name_from < sizeof(s_key)) ? name_to - name_from : 0ULL;
+            key_size = (name_to - name_from < EMBED_SIZEOF(s_key)) ? name_to - name_from : 0ULL;
             memor.cpy(&(MemoriaCfg){.dst = s_key, .src = trimmed + name_from, .bytes = (embed_word)key_size});
             value.at = 0ULL;
             mmgr_line_put_n(&value, equals + 1 + remainder_from, remainder_to - remainder_from);
@@ -257,7 +257,7 @@ void cli_test_rules_get(const CliTestingRulesCfg *args)
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                       .size_pointer = &size, .owner = g_tests_owner);
-        if (bytes == NULL)
+        if (bytes == EMBED_NULL)
         {
             continue;
         }
@@ -350,8 +350,9 @@ int cli_test_by_name(const CliTestingRulesRuleSizeCfg *args)
         const char *const value = EMBED_CALL(cli_testing_rules_rule.test_rule_value, CliTestingRulesRuleCfg,
                                              .rules_read = args->rules_read, .rule = args->rule, .at = at);
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES});
-        const int globbed = (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '*'}) != NULL) ||
-                            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '?'}) != NULL);
+        const int globbed =
+            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '*'}) != EMBED_NULL) ||
+            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '?'}) != EMBED_NULL);
         if (globbed ? EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = value, .name = args->name,
                                  .size = args->size)
                     : ((length <= args->size) &&

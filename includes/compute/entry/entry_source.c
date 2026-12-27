@@ -27,13 +27,13 @@ int entry_ends(const char *path, const char *suffix)
 static int entry_zip_names(const char *path, const char *member)
 {
     EngineError probe;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = sizeof(probe), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = EMBED_SIZEOF(probe), .val = 0);
     const ZipArchive *const archive = zip_archive_cached(entry_ingest_tools(), path, &probe);
     unsigned long long first = 0ULL;
     unsigned long long count = 0ULL;
-    if ((archive == NULL) || (zip_folder_find(archive, member, &first, &count) && (count != 0ULL)))
+    if ((archive == EMBED_NULL) || (zip_folder_find(archive, member, &first, &count) && (count != 0ULL)))
     {
-        return archive != NULL;
+        return archive != EMBED_NULL;
     }
     const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -61,7 +61,7 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
     static const char *const MARKS[4] = {"zarr.json", ".zarray", ".zgroup", "attributes.json"};
     for (unsigned int mark = 0u; mark < 4u; mark += 1u)
     {
-        if (entry_joined(probe, sizeof(probe), path, MARKS[mark]) && (stack_file_size(probe) >= 0LL))
+        if (entry_joined(probe, EMBED_SIZEOF(probe), path, MARKS[mark]) && (stack_file_size(probe) >= 0LL))
         {
             return ENTRY_SOURCE_ZARR;
         }
@@ -76,12 +76,12 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
     static unsigned char cached_head[352];
     static long long cached_read = -1LL;
     unsigned char head[352];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .bytes = sizeof(head), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .bytes = EMBED_SIZEOF(head), .val = 0);
     long long bytes_read = -1LL;
     if ((cached_read >= 0LL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = cached_path,
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = path, .ci = EMBED_FALSE)))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = cached_head, .bytes = sizeof(head));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = cached_head, .bytes = EMBED_SIZEOF(head));
         bytes_read = cached_read;
     }
     else
@@ -89,19 +89,19 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
         EngineFileRange range;
         range.path = path;
         range.offset = 0ULL;
-        range.bytes = sizeof(head);
+        range.bytes = EMBED_SIZEOF(head);
         range.out = head;
         bytes_read = stack_file_read(&range);
         const int cacheable =
             (bytes_read >= 0LL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path,
-                                               .cap = PLATFORM_TEXT_TO_TERMINATOR) < sizeof(cached_path));
+                                               .cap = PLATFORM_TEXT_TO_TERMINATOR) < EMBED_SIZEOF(cached_path));
         cached_read = cacheable ? bytes_read : -1LL;
         if (cacheable)
         {
             EMBED_CALL(
                 memor.cpy, MemoriaCfg, .dst = cached_path, .src = path,
                 .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cached_head, .src = head, .bytes = sizeof(head));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cached_head, .src = head, .bytes = EMBED_SIZEOF(head));
         }
     }
     if (bytes_read < 8LL)
@@ -144,8 +144,8 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
     {
         return ENTRY_SOURCE_DICOM;
     }
-    if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "PK\x03\x04", .bytes = 4u) == 0) && (member != NULL) &&
-        !entry_zip_names(path, member))
+    if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "PK\x03\x04", .bytes = 4u) == 0) &&
+        (member != EMBED_NULL) && !entry_zip_names(path, member))
     {
         return ENTRY_SOURCE_NO_MEMBER;
     }
@@ -168,7 +168,7 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
 
 static int entry_source_describe(const char *path, const char *member, EntrySource *source, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = source, .bytes = sizeof(*source), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = source, .bytes = EMBED_SIZEOF(*source), .val = 0);
     source->type = entry_source_type(path, member);
     source->member = member;
     const EngineIngestTools *const tools = entry_ingest_tools();
@@ -179,14 +179,14 @@ static int entry_source_describe(const char *path, const char *member, EntrySour
     describe.extent = &source->extent;
     describe.error = error;
     {
-        VerbaLinea buffer_line = mmgr_line_over(source->path, sizeof(source->path));
+        VerbaLinea buffer_line = mmgr_line_over(source->path, EMBED_SIZEOF(source->path));
         mmgr_line_put(&buffer_line, path);
         (void)mmgr_line_finish(&buffer_line);
     }
     switch (source->type)
     {
     case ENTRY_SOURCE_ZARR: {
-        const int ok = entry_zarr_describe(path, member, &source->layout, source->path, sizeof(source->path));
+        const int ok = entry_zarr_describe(path, member, &source->layout, source->path, EMBED_SIZEOF(source->path));
         source->extent = source->layout.extent;
         return ok;
     }
@@ -209,7 +209,7 @@ static int entry_source_describe(const char *path, const char *member, EntrySour
     case ENTRY_SOURCE_STACK: {
         unsigned int header[4] = {0u, 0u, 0u, 0u};
         PlatformFile *const stack = stack_open(path, header);
-        if (stack == NULL)
+        if (stack == EMBED_NULL)
         {
             return 0;
         }
@@ -273,8 +273,8 @@ static long long entry_source_bytes(const EntrySource *source, unsigned char *ou
         zarr.end = source->extent.sizes[0];
         zarr.out = out;
         zarr.out_capacity = capacity;
-        zarr.low = NULL;
-        zarr.high = NULL;
+        zarr.low = EMBED_NULL;
+        zarr.high = EMBED_NULL;
         return zarr_read(&zarr);
     }
     case ENTRY_SOURCE_TIFF:
@@ -319,7 +319,7 @@ EMBED_STATIC_ASSERT(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX,
 
 unsigned int entry_parent_format(const char *path)
 {
-    return (unsigned int)ENTRY_SOURCE_PARENTS[entry_source_type(path, NULL)];
+    return (unsigned int)ENTRY_SOURCE_PARENTS[entry_source_type(path, EMBED_NULL)];
 }
 
 // The file that the read took its lanes from, in the crystal's words: what a bridge needs to undo the read
@@ -340,15 +340,15 @@ static void entry_source_parent(const EntrySource *source, const char axes[ENGIN
 
 long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4], unsigned short **volume)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     EngineError *const error = request->error;
-    *volume = NULL;
+    *volume = EMBED_NULL;
     EntrySource *const source = (EntrySource *)platform_cell_cleared(
-        1u, sizeof(EntrySource), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((ENGINE_CHECK(source != NULL, &source, error, ENGINE_ERROR_RESOURCE) == 0) ||
+        1u, EMBED_SIZEOF(EntrySource), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((ENGINE_CHECK(source != EMBED_NULL, &source, error, ENGINE_ERROR_RESOURCE) == 0) ||
         (entry_source_describe(request->path, request->member, source, error) == 0))
     {
         platform_cell_released(source, platform_place_g_program_owner);
@@ -357,15 +357,16 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
     const EngineArrayExtent *const array_extent = &source->extent;
     const unsigned int rank = array_extent->rank;
     char axes[ENGINE_ARRAY_RANK];
-    const embed_word stated = (request->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = request->axes,
-                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                                      : 0u;
-    int ok = (rank != 0u) && ((request->axes == NULL) || (stated == rank));
+    const embed_word stated =
+        (request->axes != EMBED_NULL)
+            ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = request->axes, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+            : 0u;
+    int ok = (rank != 0u) && ((request->axes == EMBED_NULL) || (stated == rank));
     // a c axis, at max one, gives its lanes at the channel requested; every other axis is one of t z y x
     int channel_axis = -1;
     for (unsigned int axis = 0u; ok && (axis < rank); axis += 1u)
     {
-        axes[axis] = (request->axes != NULL) ? request->axes[axis] : array_extent->axes[axis];
+        axes[axis] = (request->axes != EMBED_NULL) ? request->axes[axis] : array_extent->axes[axis];
         const int channel = (axes[axis] == 'c') && (channel_axis < 0) && (request->channel < array_extent->sizes[axis]);
         channel_axis = channel ? (int)axis : channel_axis;
         ok = (axes[axis] == 't') || (axes[axis] == 'z') || (axes[axis] == 'y') || (axes[axis] == 'x') || channel;
@@ -445,8 +446,9 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
     const unsigned long long bytes = elements * array_extent->element_bytes;
     unsigned char *const raw = ok ? (unsigned char *)platform_cell_taken(
                                         (embed_word)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
-    ok = ok && (raw != NULL) && (entry_source_bytes(source, raw, bytes, request->side, error) == (long long)bytes);
+                                  : EMBED_NULL;
+    ok =
+        ok && (raw != EMBED_NULL) && (entry_source_bytes(source, raw, bytes, request->side, error) == (long long)bytes);
     if (ok == 0)
     {
         {
@@ -464,11 +466,11 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
     }
     const int signed_lanes = (array_extent->element_type == ENGINE_ELEMENT_SIGNED);
     const unsigned int lane_offset = signed_lanes ? 0x8000u : 0u;
-    if (request->lane_offset != NULL)
+    if (request->lane_offset != EMBED_NULL)
     {
         *request->lane_offset = lane_offset;
     }
-    if (request->parent != NULL)
+    if (request->parent != EMBED_NULL)
     {
         entry_source_parent(source, axes, channel_axis, request->channel, request->parent);
     }
@@ -485,9 +487,9 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         return 0L;
     }
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((embed_word)elements * planes * sizeof(unsigned short),
+        (unsigned short *)platform_cell_taken((embed_word)elements * planes * EMBED_SIZEOF(unsigned short),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (lanes == NULL)
+    if (lanes == EMBED_NULL)
     {
         platform_cell_released(raw, platform_place_g_program_owner);
         platform_cell_released(source, platform_place_g_program_owner);
@@ -747,8 +749,8 @@ int entry_parent_bridged(const EngineParent *parent, const EngineSideBytes *side
 }
 
 // Each member of the parent written again from its elements and the side bytes of its construction set. Where `each`
-// is not NULL, the call hands it each member with its name. Every member's bytes and CRC-32 must be those that the
-// source read gave. A crystal whose parent does not come back byte for byte is broken. The call errors at the first
+// is not EMBED_NULL, the call hands it each member with its name. Every member's bytes and CRC-32 must be those that
+// the source read gave. A crystal whose parent does not come back byte for byte is broken. The call errors at the first
 // member that differs
 int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
                          unsigned long long count, EntryMemberEach each, void *context, EngineError *error)
@@ -775,7 +777,7 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     }
     unsigned char *const member = (unsigned char *)platform_cell_taken(
         (embed_word)largest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);
+    int ok = ENGINE_CHECK(member != EMBED_NULL, &member, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
     {
         const unsigned char *const slice = elements + (leaf * slice_bytes);
@@ -789,8 +791,9 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
                               (zip_crc32(member, (unsigned long long)written) == side->member_crc[leaf]),
                           &side->member_crc[leaf], error, ENGINE_ERROR_LOGIC);
         const unsigned long long name_at = side->name_start[leaf];
-        ok = ok && ((each == NULL) || each(context, side->names + name_at, side->name_start[leaf + 1ULL] - name_at,
-                                           member, (unsigned long long)written));
+        ok =
+            ok && ((each == EMBED_NULL) || each(context, side->names + name_at, side->name_start[leaf + 1ULL] - name_at,
+                                                member, (unsigned long long)written));
     }
     platform_cell_released(member, platform_place_g_program_owner);
     return ok;
@@ -818,33 +821,33 @@ int engine_source_find(const char *source, const char *sample, char *out, embed_
 long engine_source_lanes(const char *source, const char *sample, unsigned long long *lanes, EngineError *error)
 {
     // the code finds the sample's source as ingest finds it, and only describes it. It reads no voxel
-    if ((error == NULL) || (lanes == NULL))
+    if ((error == EMBED_NULL) || (lanes == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     *lanes = 0ULL;
     char path[ENTRY_PATH_CAPACITY];
-    const int archived = (source != NULL) && entry_is_file(source);
+    const int archived = (source != EMBED_NULL) && entry_is_file(source);
     int placed = 0;
-    if ((sample != NULL) && archived)
+    if ((sample != EMBED_NULL) && archived)
     {
         // an archive is its own path
-        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, source);
         (void)mmgr_line_finish(&path_line);
         placed = (int)path_line.at > 0;
     }
-    else if ((source != NULL) && (sample != NULL))
+    else if ((source != EMBED_NULL) && (sample != EMBED_NULL))
     {
-        placed = engine_source_find(source, sample, path, sizeof(path));
+        placed = engine_source_find(source, sample, path, EMBED_SIZEOF(path));
     }
     EntrySource *const described =
-        placed ? (EntrySource *)platform_cell_cleared(1u, sizeof(EntrySource), platform_place_g_program_owner,
+        placed ? (EntrySource *)platform_cell_cleared(1u, EMBED_SIZEOF(EntrySource), platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY)
-               : NULL;
+               : EMBED_NULL;
     int ok = ENGINE_CHECK(placed != 0, sample, error, ENGINE_ERROR_REQUEST) &&
-             ENGINE_CHECK(described != NULL, &described, error, ENGINE_ERROR_RESOURCE) &&
-             entry_source_describe(path, archived ? sample : NULL, described, error);
+             ENGINE_CHECK(described != EMBED_NULL, &described, error, ENGINE_ERROR_RESOURCE) &&
+             entry_source_describe(path, archived ? sample : EMBED_NULL, described, error);
     unsigned long long elements = ok ? 1ULL : 0ULL;
     for (unsigned int axis = 0u; ok && (axis < described->extent.rank); axis += 1u)
     {

@@ -32,7 +32,7 @@ static void declaration_recorded(const DeclaredCfg *args)
 static void assert_declarations(const char *path, const char *text, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ULL};
+    VerbaLinea line = {out, EMBED_SIZEOF(out), 0ULL};
     EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .each_declared = declaration_recorded, .context = &line);
     CLI_TEST_ASSERT_TEXT(required, out, line.at);

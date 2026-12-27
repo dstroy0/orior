@@ -21,6 +21,6 @@ typedef struct
     char text[176];
 } FormsBlobRow;
 
-EMBED_STATIC_ASSERT(sizeof(FormsBlobRow) == 256u, "FormsBlobRow must be the 256 bytes of a row");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(FormsBlobRow) == 256u, "FormsBlobRow must be the 256 bytes of a row");
 
 #endif

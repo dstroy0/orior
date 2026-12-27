@@ -105,7 +105,7 @@ typedef struct
 } CliQuickChoice;
 
 // the quick open opened by the command `command`: palette, file, symbol, symbol-tree, line, search-everywhere or
-// recent-files. It is for the tree at `root` and the displayed view under `key`, NULL for none. `length` bytes of
+// recent-files. It is for the tree at `root` and the displayed view under `key`, EMBED_NULL for none. `length` bytes of
 // `text` go after what the command reads, with `displayed` rows in the box, at `now_ms`. 1, or 0 where the command is
 // none of these
 int cli_quick_open(const CliQuickCfg *args);

@@ -98,15 +98,15 @@ typedef struct
 static void planes_test_request(const PlanesTestCase *test_case, const PlanesTestDevice *device,
                                 UnitSweepRequest *request, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = sizeof(*error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = error, .bytes = EMBED_SIZEOF(*error), .val = 0);
     request->depth = test_case->extent[0];
     request->height = test_case->extent[1];
     request->width = test_case->extent[2];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->smooth_orders, .src = test_case->smooth,
-               .bytes = sizeof(request->smooth_orders));
+               .bytes = EMBED_SIZEOF(request->smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->background_orders, .src = test_case->background,
-               .bytes = sizeof(request->background_orders));
+               .bytes = EMBED_SIZEOF(request->background_orders));
     request->limbs = test_case->limbs;
     request->device_out = device->out;
     request->error = error;
@@ -119,17 +119,19 @@ static long planes_test_sweep(const PlanesTestCase *test_case, const PlanesTestD
     const embed_word voxels = test_case->voxels;
     UnitSweepRequest request;
     planes_test_request(test_case, device, &request, error);
-    request.device_volume = (volume != NULL) ? device->volume : NULL;
-    request.device_planes = (planes != NULL) ? device->planes : NULL;
-    request.input_bits = (planes != NULL) ? test_case->input_bits : 0u;
+    request.device_volume = (volume != EMBED_NULL) ? device->volume : EMBED_NULL;
+    request.device_planes = (planes != EMBED_NULL) ? device->planes : EMBED_NULL;
+    request.input_bits = (planes != EMBED_NULL) ? test_case->input_bits : 0u;
     const int placed =
-        ((volume == NULL) || (platform_device_crossed_into(device->volume, volume, voxels * sizeof(unsigned short)))) &&
-        ((planes == NULL) || (platform_device_crossed_into(device->planes, planes,
-                                                           voxels * test_case->input_limbs * sizeof(unsigned int))));
+        ((volume == EMBED_NULL) ||
+         (platform_device_crossed_into(device->volume, volume, voxels * EMBED_SIZEOF(unsigned short)))) &&
+        ((planes == EMBED_NULL) ||
+         (platform_device_crossed_into(device->planes, planes,
+                                       voxels * test_case->input_limbs * EMBED_SIZEOF(unsigned int))));
     const long swept = placed ? unit_sweep_residual(&request) : UNIT_SWEEP_ERROR;
     const int read =
         (swept == 0L) && (platform_device_waited()) &&
-        (platform_device_crossed_out(residual, device->out, voxels * test_case->limbs * sizeof(unsigned int)));
+        (platform_device_crossed_out(residual, device->out, voxels * test_case->limbs * EMBED_SIZEOF(unsigned int)));
     return read ? 0L : UNIT_SWEEP_ERROR;
 }
 
@@ -161,7 +163,7 @@ static void planes_test_parts(const PlanesTestCase *test_case, const PlanesTestW
 {
     const unsigned int voxels = test_case->voxels;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = host->planes,
-               .bytes = (embed_word)voxels * test_case->input_limbs * sizeof(unsigned int), .val = 0);
+               .bytes = (embed_word)voxels * test_case->input_limbs * EMBED_SIZEOF(unsigned int), .val = 0);
     for (unsigned int part = 0u; part < width->parts; part += 1u)
     {
         const unsigned int shift = width->shift[part];
@@ -194,10 +196,11 @@ static unsigned long long planes_test_differ(const unsigned int *one, const unsi
     unsigned long long differ = 0ULL;
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
-        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one[(embed_word)voxel * limbs],
-                              .other = &other[(embed_word)voxel * limbs], .bytes = limbs * sizeof(unsigned int)) != 0)
-                      ? 1ULL
-                      : 0ULL;
+        differ +=
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one[(embed_word)voxel * limbs],
+                        .other = &other[(embed_word)voxel * limbs], .bytes = limbs * EMBED_SIZEOF(unsigned int)) != 0)
+                ? 1ULL
+                : 0ULL;
     }
     return differ;
 }
@@ -212,12 +215,13 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
     const embed_word plane_words = (embed_word)voxels * test_case->input_limbs;
     planes_test_parts(test_case, width, key, host);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host->expected, .bytes = lane_words * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host->expected, .bytes = lane_words * EMBED_SIZEOF(unsigned int),
+               .val = 0);
     int ok = 1;
     for (unsigned int part = 0u; ok && (part < width->parts); part += 1u)
     {
-        ok = (planes_test_sweep(test_case, device, &host->parts[(embed_word)part * voxels], NULL, host->part_residual,
-                                &error) == 0L);
+        ok = (planes_test_sweep(test_case, device, &host->parts[(embed_word)part * voxels], EMBED_NULL,
+                                host->part_residual, &error) == 0L);
         for (unsigned int voxel = 0u; ok && (voxel < voxels); voxel += 1u)
         {
             planes_test_shift_add(&host->part_residual[(embed_word)voxel * limbs], width->shift[part], limbs,
@@ -225,7 +229,7 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
         }
     }
     sim_check(results, ok, "each part's residual is swept by the 16-bit volume path");
-    ok = ok && (planes_test_sweep(test_case, device, NULL, host->planes, host->residual, &error) == 0L);
+    ok = ok && (planes_test_sweep(test_case, device, EMBED_NULL, host->planes, host->residual, &error) == 0L);
     sim_check(results, ok, "the planes are swept at their declared width");
     const unsigned long long against_parts =
         ok ? planes_test_differ(host->residual, host->expected, voxels, limbs) : voxels;
@@ -243,18 +247,18 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
     counts->against_parts += against_parts;
     const unsigned int top = test_case->input_bits - 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host->altered_planes, .src = host->planes,
-               .bytes = plane_words * sizeof(unsigned int));
+               .bytes = plane_words * EMBED_SIZEOF(unsigned int));
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         host->altered_planes[((embed_word)(top / 32u) * voxels) + voxel] &= ~(1u << (top % 32u));
     }
     const int cleared =
-        (planes_test_sweep(test_case, device, NULL, host->altered_planes, host->cleared_residual, &error) == 0L);
+        (planes_test_sweep(test_case, device, EMBED_NULL, host->altered_planes, host->cleared_residual, &error) == 0L);
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         host->altered_planes[((embed_word)(top / 32u) * voxels) + voxel] |= 1u << (top % 32u);
     }
-    const int raised = cleared && (planes_test_sweep(test_case, device, NULL, host->altered_planes,
+    const int raised = cleared && (planes_test_sweep(test_case, device, EMBED_NULL, host->altered_planes,
                                                      host->raised_residual, &error) == 0L);
     const unsigned long long against_constant =
         raised ? planes_test_differ(host->cleared_residual, host->raised_residual, voxels, limbs) : voxels;
@@ -265,17 +269,18 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host->altered_planes, .src = host->planes,
-               .bytes = plane_words * sizeof(unsigned int));
+               .bytes = plane_words * EMBED_SIZEOF(unsigned int));
     host->altered_planes[((embed_word)(test_case->input_bits / 32u) * voxels) + (voxels / 2u)] |=
         1u << (test_case->input_bits % 32u);
     const long over_limit =
-        planes_test_sweep(test_case, device, NULL, host->altered_planes, host->repeat_residual, &error);
+        planes_test_sweep(test_case, device, EMBED_NULL, host->altered_planes, host->repeat_residual, &error);
     const int errored = (over_limit == UNIT_SWEEP_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
                         (error.module == ENGINE_MODULE_UNIT_SWEEP);
     sim_check(results, errored, "a bit past the declared width errors as a request error from the unit sweep");
     counts->over_width_requested += 1ULL;
     counts->error += errored ? 1ULL : 0ULL;
-    const int swept = (planes_test_sweep(test_case, device, NULL, host->planes, host->repeat_residual, &error) == 0L);
+    const int swept =
+        (planes_test_sweep(test_case, device, EMBED_NULL, host->planes, host->repeat_residual, &error) == 0L);
     const unsigned long long after_error =
         swept ? planes_test_differ(host->repeat_residual, host->residual, voxels, limbs) : voxels;
     sim_check(results, swept && (after_error == 0ULL), "after the error the same planes give the same lanes");
@@ -284,39 +289,40 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
 
 static int planes_test_reserve(PlanesTestDevice *device, PlanesTestHost *host)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(*host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = EMBED_SIZEOF(*device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = EMBED_SIZEOF(*host), .val = 0);
     const embed_word lane_words = (embed_word)PLANES_TEST_VOXELS_MAX * PLANES_TEST_LIMBS_MAX;
     const embed_word plane_words = (embed_word)PLANES_TEST_VOXELS_MAX * PLANES_TEST_INPUT_LIMBS_MAX;
     // The host cells last past this call until planes_test_release. No call below the caller holds that life: the
     // persistent tier
     host->parts = (unsigned short *)platform_cell_taken((embed_word)PLANES_TEST_VOXELS_MAX * PLANES_TEST_PARTS_MAX *
-                                                            sizeof(unsigned short),
+                                                            EMBED_SIZEOF(unsigned short),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    host->planes = (unsigned int *)platform_cell_taken(plane_words * sizeof(unsigned int),
+    host->planes = (unsigned int *)platform_cell_taken(plane_words * EMBED_SIZEOF(unsigned int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     host->altered_planes = (unsigned int *)platform_cell_taken(
-        plane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    host->part_residual = (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int),
+        plane_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->part_residual = (unsigned int *)platform_cell_taken(lane_words * EMBED_SIZEOF(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    host->expected = (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int),
+    host->expected = (unsigned int *)platform_cell_taken(lane_words * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    host->residual = (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int),
+    host->residual = (unsigned int *)platform_cell_taken(lane_words * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     host->cleared_residual = (unsigned int *)platform_cell_taken(
-        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        lane_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     host->raised_residual = (unsigned int *)platform_cell_taken(
-        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        lane_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     host->repeat_residual = (unsigned int *)platform_cell_taken(
-        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    return (host->parts != NULL) && (host->planes != NULL) && (host->altered_planes != NULL) &&
-           (host->part_residual != NULL) && (host->expected != NULL) && (host->residual != NULL) &&
-           (host->cleared_residual != NULL) && (host->raised_residual != NULL) && (host->repeat_residual != NULL) &&
-           (platform_device_room_taken((embed_word)PLANES_TEST_VOXELS_MAX * sizeof(unsigned short),
+        lane_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    return (host->parts != EMBED_NULL) && (host->planes != EMBED_NULL) && (host->altered_planes != EMBED_NULL) &&
+           (host->part_residual != EMBED_NULL) && (host->expected != EMBED_NULL) && (host->residual != EMBED_NULL) &&
+           (host->cleared_residual != EMBED_NULL) && (host->raised_residual != EMBED_NULL) &&
+           (host->repeat_residual != EMBED_NULL) &&
+           (platform_device_room_taken((embed_word)PLANES_TEST_VOXELS_MAX * EMBED_SIZEOF(unsigned short),
                                        platform_place_g_program_owner, 1, (void **)&device->volume)) &&
-           (platform_device_room_taken(plane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+           (platform_device_room_taken(plane_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                        (void **)&device->planes)) &&
-           (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+           (platform_device_room_taken(lane_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                        (void **)&device->out));
 }
 
@@ -334,8 +340,8 @@ static void planes_test_release(PlanesTestDevice *device, PlanesTestHost *host)
     platform_cell_released(host->cleared_residual, platform_place_g_program_owner);
     platform_cell_released(host->raised_residual, platform_place_g_program_owner);
     platform_cell_released(host->repeat_residual, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(*host), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = EMBED_SIZEOF(*device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = EMBED_SIZEOF(*host), .val = 0);
 }
 
 static unsigned int planes_test_limbs(const PlanesTestCase *test_case)
@@ -391,18 +397,18 @@ static void planes_test_widths(SimResults *results, const PlanesTestDevice *devi
         for (unsigned int width = 0u; width < PLANES_TEST_WIDTHS; width += 1u)
         {
             PlanesTestResults counts;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = EMBED_SIZEOF(counts), .val = 0);
             PlanesTestCase test_case;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = sizeof(test_case), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = EMBED_SIZEOF(test_case), .val = 0);
             for (unsigned int extent = 0u; extent < PLANES_TEST_EXTENTS; extent += 1u)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.extent, .src = PLANES_TEST_EXTENT[extent],
-                           .bytes = sizeof(test_case.extent));
+                           .bytes = EMBED_SIZEOF(test_case.extent));
                 test_case.voxels = test_case.extent[0] * test_case.extent[1] * test_case.extent[2];
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.smooth, .src = PLANES_TEST_SMOOTH[orders],
-                           .bytes = sizeof(test_case.smooth));
+                           .bytes = EMBED_SIZEOF(test_case.smooth));
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.background, .src = PLANES_TEST_BACKGROUND[orders],
-                           .bytes = sizeof(test_case.background));
+                           .bytes = EMBED_SIZEOF(test_case.background));
                 test_case.input_bits = PLANES_TEST_WIDTH[width].input_bits;
                 test_case.input_limbs = (test_case.input_bits + 31u) / 32u;
                 test_case.limbs = planes_test_limbs(&test_case);
@@ -430,13 +436,14 @@ static void planes_test_widths(SimResults *results, const PlanesTestDevice *devi
 static unsigned long long planes_test_declared(void)
 {
     const unsigned long long held =
-        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * sizeof(unsigned short)) +
+        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * EMBED_SIZEOF(unsigned short)) +
         platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * PLANES_TEST_INPUT_LIMBS_MAX *
-                            sizeof(unsigned int)) +
-        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * PLANES_TEST_LIMBS_MAX * sizeof(unsigned int));
+                            EMBED_SIZEOF(unsigned int)) +
+        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * PLANES_TEST_LIMBS_MAX *
+                            EMBED_SIZEOF(unsigned int));
     PlanesTestDevice device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
-    // the count reads only whether the request names planes. A stand-in that is not NULL names them
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
+    // the count reads only whether the request names planes. A stand-in that is not EMBED_NULL names them
     unsigned int stand_in = 0u;
     unsigned long long most = 0ULL;
     for (unsigned int orders = 0u; orders < PLANES_TEST_ORDER_SETS; orders += 1u)
@@ -446,13 +453,13 @@ static unsigned long long planes_test_declared(void)
             for (unsigned int extent = 0u; extent < PLANES_TEST_EXTENTS; extent += 1u)
             {
                 PlanesTestCase test_case;
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = sizeof(test_case), .val = 0);
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = EMBED_SIZEOF(test_case), .val = 0);
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.extent, .src = PLANES_TEST_EXTENT[extent],
-                           .bytes = sizeof(test_case.extent));
+                           .bytes = EMBED_SIZEOF(test_case.extent));
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.smooth, .src = PLANES_TEST_SMOOTH[orders],
-                           .bytes = sizeof(test_case.smooth));
+                           .bytes = EMBED_SIZEOF(test_case.smooth));
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.background, .src = PLANES_TEST_BACKGROUND[orders],
-                           .bytes = sizeof(test_case.background));
+                           .bytes = EMBED_SIZEOF(test_case.background));
                 test_case.input_bits = PLANES_TEST_WIDTH[width].input_bits;
                 test_case.limbs = planes_test_limbs(&test_case);
                 EngineError error;
@@ -479,21 +486,21 @@ static int planes_test_error(const UnitSweepRequest *request, const EngineError 
 static void planes_test_errors(SimResults *results, const PlanesTestDevice *device)
 {
     PlanesTestCase test_case;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = sizeof(test_case), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = EMBED_SIZEOF(test_case), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.extent, .src = PLANES_TEST_EXTENT[0],
-               .bytes = sizeof(test_case.extent));
+               .bytes = EMBED_SIZEOF(test_case.extent));
     test_case.voxels = test_case.extent[0] * test_case.extent[1] * test_case.extent[2];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.smooth, .src = PLANES_TEST_SMOOTH[0],
-               .bytes = sizeof(test_case.smooth));
+               .bytes = EMBED_SIZEOF(test_case.smooth));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.background, .src = PLANES_TEST_BACKGROUND[0],
-               .bytes = sizeof(test_case.background));
+               .bytes = EMBED_SIZEOF(test_case.background));
     test_case.input_bits = 34u;
     test_case.input_limbs = 2u;
     test_case.limbs = planes_test_limbs(&test_case);
     const int cleared = (platform_device_filled(device->volume, (unsigned char)(0),
-                                                (embed_word)test_case.voxels * sizeof(unsigned short))) &&
+                                                (embed_word)test_case.voxels * EMBED_SIZEOF(unsigned short))) &&
                         (platform_device_filled(device->planes, (unsigned char)(0),
-                                                (embed_word)test_case.voxels * 2u * sizeof(unsigned int)));
+                                                (embed_word)test_case.voxels * 2u * EMBED_SIZEOF(unsigned int)));
     sim_check(results, cleared, "the errors' inputs are cleared on the device");
     EngineError error;
     UnitSweepRequest request;
@@ -524,7 +531,7 @@ static void planes_test_errors(SimResults *results, const PlanesTestDevice *devi
     planes_test_request(&test_case, device, &request, &error);
     request.device_planes = device->planes;
     request.input_bits = test_case.input_bits;
-    request.device_out = NULL;
+    request.device_out = EMBED_NULL;
     sim_check(results, planes_test_error(&request, &error), "no place for the residual errors");
     planes_test_request(&test_case, device, &request, &error);
     request.device_planes = device->planes;

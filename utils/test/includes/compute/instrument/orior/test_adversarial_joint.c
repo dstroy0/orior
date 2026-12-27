@@ -46,7 +46,7 @@ int adversarial_case_trichotomy(void)
     embed_u8 needle[16];
     int failed = 0;
 
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -59,12 +59,12 @@ int adversarial_case_trichotomy(void)
 
     embed_u64 state = 0xC0FFEEu;
     adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, 6u, &state);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 128u, .bytes = sizeof(needle));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 128u, .bytes = EMBED_SIZEOF(needle));
 
-    const embed_word alignments = (ADVERSARIAL_CORPUS - sizeof(needle)) + 1u;
+    const embed_word alignments = (ADVERSARIAL_CORPUS - EMBED_SIZEOF(needle)) + 1u;
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (survivors == NULL)
+    if (survivors == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -89,22 +89,22 @@ int adversarial_case_trichotomy(void)
 
     errors[0].what = "null offsets";
     errors[0].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
-                                         .offsets = NULL,
+                                         .offsets = EMBED_NULL,
                                          .count = ORIOR_STEER_ANCHORS,
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
                                          .needle = needle,
-                                         .needle_len = sizeof(needle),
+                                         .needle_len = EMBED_SIZEOF(needle),
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[1].what = "null corpus";
     errors[1].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
                                          .offsets = offsets,
                                          .count = ORIOR_STEER_ANCHORS,
-                                         .corpus = NULL,
+                                         .corpus = EMBED_NULL,
                                          .corpus_len = ADVERSARIAL_CORPUS,
                                          .needle = needle,
-                                         .needle_len = sizeof(needle),
+                                         .needle_len = EMBED_SIZEOF(needle),
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[2].what = "count over the bound";
@@ -114,7 +114,7 @@ int adversarial_case_trichotomy(void)
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
                                          .needle = needle,
-                                         .needle_len = sizeof(needle),
+                                         .needle_len = EMBED_SIZEOF(needle),
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[3].what = "needle length zero";
@@ -134,7 +134,7 @@ int adversarial_case_trichotomy(void)
                                          .corpus = corpus,
                                          .corpus_len = 8u,
                                          .needle = needle,
-                                         .needle_len = sizeof(needle),
+                                         .needle_len = EMBED_SIZEOF(needle),
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[5].what = "survivor buffer short by one";
@@ -144,7 +144,7 @@ int adversarial_case_trichotomy(void)
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
                                          .needle = needle,
-                                         .needle_len = sizeof(needle),
+                                         .needle_len = EMBED_SIZEOF(needle),
                                          .survivors = survivors,
                                          .survivors_length = alignments - 1u};
 
@@ -189,7 +189,7 @@ int adversarial_case_trichotomy(void)
     }
 
     // A null argument pointer is the seventh error and cannot be expressed in the table above.
-    if (orior_steer_spawn_coarms(NULL) != 0u)
+    if (orior_steer_spawn_coarms(EMBED_NULL) != 0u)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -205,7 +205,7 @@ int adversarial_case_trichotomy(void)
     const embed_word forced = ORIOR_STEER_CALL(
         orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = offsets,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
-        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u,
+        .needle_len = EMBED_SIZEOF(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u,
         .force_full_depth = 1);
 
     for (embed_word at = 0u; at < forced; at += 1u)
@@ -225,7 +225,7 @@ int adversarial_case_trichotomy(void)
                 failed += 1;
             }
         }
-        if (offsets[at] >= sizeof(needle))
+        if (offsets[at] >= EMBED_SIZEOF(needle))
         {
             {
                 VerbaLinea *const output_line = platform_line_out();
@@ -240,10 +240,11 @@ int adversarial_case_trichotomy(void)
     }
 
     // STOPS. Honoring the destroy test can only place fewer, never more.
-    const embed_word stopped = ORIOR_STEER_CALL(
-        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = offsets,
-        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
-        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
+    const embed_word stopped =
+        ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                         .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .corpus = corpus,
+                         .corpus_len = ADVERSARIAL_CORPUS, .needle = needle, .needle_len = EMBED_SIZEOF(needle),
+                         .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
 
     if (stopped > forced)
     {

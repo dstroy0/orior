@@ -22,17 +22,18 @@ static void platform_stream_unwaited_fd(int fd)
 #if defined(KERNEL_SO_NOSIGPIPE)
     // a write to an end that the peer closed fails, and sends no signal
     const int on = 1;
-    (void)kernel_setsockopt(fd, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &on, sizeof(on));
+    (void)kernel_setsockopt(fd, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
 #endif
 }
 
 // the address of the local socket at `path` into `address`: 1, or 0 where the path does not fit a socket's name
 static int platform_local_address(const char *path, KernelAddressLocal *address)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = address, .val = 0, .bytes = sizeof(*address));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = address, .val = 0, .bytes = EMBED_SIZEOF(*address));
     address->sun_family = KERNEL_AF_UNIX;
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(address->sun_path));
-    if (length >= sizeof(address->sun_path))
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = EMBED_SIZEOF(address->sun_path));
+    if (length >= EMBED_SIZEOF(address->sun_path))
     {
         return 0;
     }
@@ -53,8 +54,8 @@ int platform_local_listened(const char *path, unsigned long long *listener)
         return 0;
     }
     (void)kernel_unlink(path);
-    if ((kernel_bind(fd, (const struct sockaddr *)&address, sizeof(address)) != 0) || (kernel_listen(fd, 16) != 0) ||
-        (kernel_chmod(path, 0600) != 0))
+    if ((kernel_bind(fd, (const struct sockaddr *)&address, EMBED_SIZEOF(address)) != 0) ||
+        (kernel_listen(fd, 16) != 0) || (kernel_chmod(path, 0600) != 0))
     {
         (void)kernel_close(fd);
         return 0;
@@ -71,7 +72,7 @@ int platform_local_accepted(unsigned long long listener, unsigned long long *str
     do
     {
         // the listener was a descriptor when the call stored it
-        fd = kernel_accept((int)listener, NULL, NULL);
+        fd = kernel_accept((int)listener, EMBED_NULL, EMBED_NULL);
     } while ((fd < 0) && (kernel_error_last() == KERNEL_EINTR));
     if (fd < 0)
     {
@@ -95,7 +96,7 @@ int platform_local_joined(const char *path, unsigned long long *stream)
     {
         return 0;
     }
-    if (kernel_connect(fd, (const struct sockaddr *)&address, sizeof(address)) != 0)
+    if (kernel_connect(fd, (const struct sockaddr *)&address, EMBED_SIZEOF(address)) != 0)
     {
         (void)kernel_close(fd);
         return 0;
@@ -200,8 +201,8 @@ int platform_tcp_begun(const char *host, unsigned int port, unsigned long long *
     {
         platform_stream_unwaited_fd(fd);
         const int no_delay = 1;
-        (void)kernel_setsockopt(fd, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &no_delay, sizeof(no_delay));
-        const int connected = kernel_connect(fd, &address, sizeof(address));
+        (void)kernel_setsockopt(fd, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &no_delay, EMBED_SIZEOF(no_delay));
+        const int connected = kernel_connect(fd, &address, EMBED_SIZEOF(address));
         begun = (connected == 0) || (kernel_error_last() == KERNEL_EINPROGRESS);
     }
     if (!begun)
@@ -277,7 +278,7 @@ int platform_tcp_joined(unsigned long long stream)
         return 0;
     }
     int failure = 0;
-    kernel_socklen size = sizeof(failure);
+    kernel_socklen size = EMBED_SIZEOF(failure);
     const int read = kernel_getsockopt((int)stream, KERNEL_SOL_SOCKET, KERNEL_SO_ERROR, &failure, &size);
     return ((read == 0) && (failure == 0)) ? 1 : -1;
 }

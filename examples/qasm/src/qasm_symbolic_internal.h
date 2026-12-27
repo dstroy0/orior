@@ -13,7 +13,7 @@
 // Every exponent a polynomial contains stays within this bound. A sum of two, or a shift by one, fits an int.
 #define QASM_EXPONENT_MAX (0x7FFFFFFF / 4)
 
-#define QASM_POLYNOMIAL_EMPTY {0, 0u, NULL}
+#define QASM_POLYNOMIAL_EMPTY {0, 0u, EMBED_NULL}
 
 #define QASM_FUNCTION_EMPTY {QASM_POLYNOMIAL_EMPTY, QASM_POLYNOMIAL_EMPTY}
 

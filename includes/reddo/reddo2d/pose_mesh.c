@@ -12,8 +12,8 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-// The deform of a `slot`: the key and the next key, and the share of the way between them. The key is NULL where the
-// `slot` has no deform
+// The deform of a `slot`: the key and the next key, and the share of the way between them. The key is EMBED_NULL where
+// the `slot` has no deform
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -35,24 +35,24 @@ static float pose_offset(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key,
 // the value of the deform at the place `place`, from the key to the next key by the share
 static float pose_deform_at(const PoseDeform *deform, unsigned int place)
 {
-    if (deform->key == NULL)
+    if (deform->key == EMBED_NULL)
     {
         return 0.0f;
     }
     const float from = pose_offset(deform->skeleton, deform->key, place);
-    return (deform->next == NULL)
+    return (deform->next == EMBED_NULL)
                ? from
                : (from + ((pose_offset(deform->skeleton, deform->next, place) - from) * deform->share));
 }
 
 // The attachment with vertices of the `slot` `slot` of the pose: its own attachment, or the parent of a linked mesh.
-// The answer is NULL where the attachment has no vertices
+// The answer is EMBED_NULL where the attachment has no vertices
 static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned int slot)
 {
     const unsigned int at = pose->slots[slot].attachment;
     if (at == REDDO2D_NONE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const Reddo2dAttachment *const attachment = &pose->skeleton->attachments[at];
     if (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH)
@@ -62,7 +62,7 @@ static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned i
     const unsigned int type = attachment->type;
     const int vertexed = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_PATH) ||
                          (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || (type == REDDO2D_ATTACHMENT_CLIPPING);
-    return vertexed ? attachment : NULL;
+    return vertexed ? attachment : EMBED_NULL;
 }
 
 // the deform of the `slot` `slot` of the pose, with no key where the `slot` has no deform
@@ -70,11 +70,11 @@ static PoseDeform pose_deform_made(const Reddo2dPose *pose, unsigned int slot)
 {
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     const Reddo2dPoseSlot *const held = &pose->slots[slot];
-    const int deformed = (held->deform_key != REDDO2D_NONE) && (held->numbers == NULL);
+    const int deformed = (held->deform_key != REDDO2D_NONE) && (held->numbers == EMBED_NULL);
     return (PoseDeform){
         .skeleton = skeleton,
-        .key = deformed ? &skeleton->keys[held->deform_key] : NULL,
-        .next = (deformed && (held->deform_share != 0.0f)) ? &skeleton->keys[held->deform_key + 1u] : NULL,
+        .key = deformed ? &skeleton->keys[held->deform_key] : EMBED_NULL,
+        .next = (deformed && (held->deform_share != 0.0f)) ? &skeleton->keys[held->deform_key + 1u] : EMBED_NULL,
         .share = held->deform_share,
     };
 }
@@ -83,16 +83,16 @@ int reddo2d_pose_deformed(const Reddo2dPoseCfg *args)
 {
     const Reddo2dPose *const pose = args->pose_read;
     const Reddo2dAttachment *const mesh = pose_mesh_of(pose, args->slot);
-    if ((mesh == NULL) || (mesh->numbers > args->room))
+    if ((mesh == EMBED_NULL) || (mesh->numbers > args->room))
     {
         return 0;
     }
     const PoseDeform deform = pose_deform_made(pose, args->slot);
     float *const numbers = args->positions_out;
-    if (pose->slots[args->slot].numbers != NULL)
+    if (pose->slots[args->slot].numbers != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = numbers, .src = pose->slots[args->slot].numbers,
-                   .bytes = (embed_word)mesh->numbers * sizeof(float));
+                   .bytes = (embed_word)mesh->numbers * EMBED_SIZEOF(float));
         return 1;
     }
     if (mesh->weighted == 0u)
@@ -126,13 +126,13 @@ unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args)
     const Reddo2dPose *const pose = args->pose_read;
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     const Reddo2dAttachment *const mesh = pose_mesh_of(pose, args->slot);
-    if ((mesh == NULL) || ((2u * mesh->vertices) > args->room))
+    if ((mesh == EMBED_NULL) || ((2u * mesh->vertices) > args->room))
     {
         return 0u;
     }
     const PoseDeform deform = pose_deform_made(pose, args->slot);
     const float *const held = pose->slots[args->slot].numbers;
-    const float *const numbers = (held != NULL) ? held : &skeleton->numbers[mesh->first_number];
+    const float *const numbers = (held != EMBED_NULL) ? held : &skeleton->numbers[mesh->first_number];
     float *const out = args->positions_out;
     if (mesh->weighted == 0u)
     {

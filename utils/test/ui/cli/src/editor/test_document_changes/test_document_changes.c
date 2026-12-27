@@ -47,8 +47,8 @@ static void stored_against(const char *now)
                                 .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/changes.txt"));
     TEST_ASSERT_TRUE(EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key,
-                                .head_given = 1, .head = s_head, .head_size = sizeof(s_head) - 1u,
-                                .each = head_stored_each, .context = NULL));
+                                .head_given = 1, .head = s_head, .head_size = EMBED_SIZEOF(s_head) - 1u,
+                                .each = head_stored_each, .context = EMBED_NULL));
 }
 
 // the change at `line` and its mark asserted
@@ -93,7 +93,7 @@ static void text_is(const char *required)
 static void revert_applied(const CliChangeRevertCfg *each)
 {
     char text[1024];
-    TEST_ASSERT_TRUE(each->length < sizeof(text));
+    TEST_ASSERT_TRUE(each->length < EMBED_SIZEOF(text));
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = each->cell, .offset = 0ULL, .dst = text, .bytes = each->length + 1ULL});
     const Edit edit = {each->from, each->to, text, each->length};
@@ -108,7 +108,7 @@ static void reverted(unsigned long long line)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = s_key, .at = CLI_CHANGE_NONE,
                                 .line = line, .change_out = &change));
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_change.revert, CliChangeCfg, .key = s_key, .change = &change,
                                 .each = revert_applied, .context = &err_msg, .err_msg = &err_msg));
 }
@@ -235,8 +235,8 @@ void test_the_changes_read_again_are_until_the_text_moves(void)
 void test_no_head_reads_no_change(void)
 {
     EditorShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = "one\n",
-                                .size = 4ULL, .shape = &shape));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = "one\n", .size = 4ULL, .shape = &shape));
     TEST_ASSERT_EQUAL_UINT(0u, count_is());
     mark_is(0ULL, CLI_CHANGE_NONE, CLI_CHANGE_MARK_NONE);
 }

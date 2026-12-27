@@ -20,7 +20,7 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
                                   VerbaLinea *error_message)
 {
     DeviceArena &memory = *device_arena;
-    MachineInstr *items = NULL;
+    MachineInstr *items = EMBED_NULL;
     unsigned long long item_count = 0ULL;
     ScheduleReport report{};
     if (codegen_device_decide(device_arena, layout, device_steps, text_rules->scratch.words, text_rules->scratch.count,
@@ -62,7 +62,7 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     unsigned int *const records = codegen_device_take<unsigned int>(&memory, record_count * ASM_PRINTER_RECORD_LIMBS);
     unsigned long long *const record_lanes = codegen_device_take<unsigned long long>(&memory, record_count);
     unsigned long long *const lane_first = codegen_device_take<unsigned long long>(&memory, record_count);
-    const embed_word record_bytes = sizeof(unsigned int) * ASM_PRINTER_RECORD_LIMBS * (embed_word)record_count;
+    const embed_word record_bytes = EMBED_SIZEOF(unsigned int) * ASM_PRINTER_RECORD_LIMBS * (embed_word)record_count;
     memory.ok = (memory.ok != 0) && tessera_job_cleared(records, record_bytes);
     if (memory.ok != 0)
     {
@@ -97,7 +97,7 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
         return 0;
     }
     const unsigned int output_offset = text_layout.step_table[text_rules->program.output].out_offset;
-    CycleRecord *record = NULL;
+    CycleRecord *record = EMBED_NULL;
     EngineError error{};
     const long loaded = cycle_record_load(&text_layout, &record, &error);
     key_schedule_record_release(&text_layout);
@@ -135,7 +135,7 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     memory.ok = (memory.ok != 0) && platform_device_bytes_selected(bytes, gathered, lanes, &written);
     char *const host_bytes =
         (char *)platform_cell_taken(written + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    memory.ok = (memory.ok != 0) && (host_bytes != NULL);
+    memory.ok = (memory.ok != 0) && (host_bytes != EMBED_NULL);
     codegen_device_read(&memory, host_bytes, (const char *)gathered, written);
     if (memory.ok == 0)
     {
@@ -190,10 +190,10 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
                         DeviceRecordStep **device_steps, unsigned int **device_values, unsigned long long *value_count,
                         VerbaLinea *error)
 {
-    int valid = (request->steps != NULL) && (request->count != 0u) && (request->outputs != NULL) &&
+    int valid = (request->steps != EMBED_NULL) && (request->count != 0u) && (request->outputs != EMBED_NULL) &&
                 (request->output_count != 0u) && (request->output_count <= request->count) &&
                 (request->members != 0u) && (request->members <= ENGINE_RECORD_MEMBERS_MAX) &&
-                (request->in_limbs != NULL) && ((request->tables != NULL) || (request->table_count == 0u));
+                (request->in_limbs != EMBED_NULL) && ((request->tables != EMBED_NULL) || (request->table_count == 0u));
     for (unsigned int member = 0u; (valid != 0) && (member < request->members); member += 1u)
     {
         valid = request->in_limbs[member] != 0u;
@@ -216,7 +216,7 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
     for (unsigned int table = 0u; table < request->table_count; table += 1u)
     {
         const EngineRecordTable *const given = &request->tables[table];
-        if ((given->index_bits > ENGINE_RECORD_TABLE_INDEX_BITS_MAX) || (given->values == NULL))
+        if ((given->index_bits > ENGINE_RECORD_TABLE_INDEX_BITS_MAX) || (given->values == EMBED_NULL))
         {
             mmgr_line_put(error, "table ");
             mmgr_line_decimal(error, table, 1u);
@@ -227,8 +227,9 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
         words += (1ULL << given->index_bits) * (unsigned long long)((given->out_bits + 31u) / 32u);
     }
     unsigned int *const values = codegen_device_take<unsigned int>(memory, words);
-    EngineRecordTable *const device_tables =
-        (request->tables != NULL) ? codegen_device_take<EngineRecordTable>(memory, request->table_count) : NULL;
+    EngineRecordTable *const device_tables = (request->tables != EMBED_NULL)
+                                                 ? codegen_device_take<EngineRecordTable>(memory, request->table_count)
+                                                 : EMBED_NULL;
     unsigned long long table_first = 0ULL;
     for (unsigned int table = 0u; (memory->ok != 0) && (table < request->table_count); table += 1u)
     {
@@ -238,16 +239,19 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
             (1ULL << placed.index_bits) * (unsigned long long)((placed.out_bits + 31u) / 32u);
         placed.values = &values[table_first];
         memory->ok = (memory->ok != 0) && tessera_job_crossed_into(&values[table_first], request->tables[table].values,
-                                                                   table_words * sizeof(unsigned int));
-        memory->ok = (memory->ok != 0) && tessera_job_crossed_into(&device_tables[table], &placed, sizeof(placed));
+                                                                   table_words * EMBED_SIZEOF(unsigned int));
+        memory->ok =
+            (memory->ok != 0) && tessera_job_crossed_into(&device_tables[table], &placed, EMBED_SIZEOF(placed));
         table_first += table_words;
     }
     // the program keymath and key_schedule read, in device memory
     const EngineRecordStep *const steps = codegen_device_copy(memory, request->steps, count);
-    const unsigned int *const field_bits =
-        (request->field_bits != NULL) ? codegen_device_copy(memory, request->field_bits, request->fields) : NULL;
-    const unsigned int *const field_offset =
-        (request->field_offset != NULL) ? codegen_device_copy(memory, request->field_offset, request->fields) : NULL;
+    const unsigned int *const field_bits = (request->field_bits != EMBED_NULL)
+                                               ? codegen_device_copy(memory, request->field_bits, request->fields)
+                                               : EMBED_NULL;
+    const unsigned int *const field_offset = (request->field_offset != EMBED_NULL)
+                                                 ? codegen_device_copy(memory, request->field_offset, request->fields)
+                                                 : EMBED_NULL;
     const unsigned int *const in_limbs = codegen_device_copy(memory, request->in_limbs, request->members);
     const unsigned int *const outputs = codegen_device_copy(memory, request->outputs, request->output_count);
     LayoutEnd *const device_ended = codegen_device_take<LayoutEnd>(memory, 1ULL);
@@ -328,7 +332,7 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
     }
     // the sizes as key_schedule_record_layout positions it out; the layout limited the file to ENGINE_RECORD_LIMBS_MAX
     // limbs and the record's bits to a 31-bit count
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
     layout->steps = count;
     layout->members = request->members;
     layout->file_limbs = (unsigned int)ended.file_limbs;
@@ -381,8 +385,8 @@ static unsigned long long codegen_device_decided_held(const EngineRecordLayout *
             codegen_device_take_bytes<unsigned int>(steps);
     held += codegen_device_take_bytes<unsigned int>(CODEGEN_SUMMARY) + codegen_device_take_bytes<CodegenParts>(1ULL) +
             codegen_device_take_bytes<MachineFunction>(1ULL);
-    codegen_device_peak(peak, held + platform_device_scanned_bytes(steps, sizeof(unsigned int)));
-    codegen_device_peak(peak, held + platform_device_scanned_bytes(steps, sizeof(unsigned long long)));
+    codegen_device_peak(peak, held + platform_device_scanned_bytes(steps, EMBED_SIZEOF(unsigned int)));
+    codegen_device_peak(peak, held + platform_device_scanned_bytes(steps, EMBED_SIZEOF(unsigned long long)));
     held += codegen_device_take_bytes<MachineInstr>(counts->head + counts->body);
     if (scheduled != 0)
     {
@@ -418,10 +422,10 @@ unsigned long long codegen_device_lane_bytes(const EngineRecordLayout *layout, c
             codegen_device_take_bytes<unsigned int>(text_rules->form_placeholder_first.count) +
             codegen_device_take_bytes<unsigned int>(text_rules->placeholder_parameters.count);
     held += 2ULL * codegen_device_take_bytes<unsigned long long>(total);
-    codegen_device_peak(&peak, held + platform_device_scanned_bytes(total, sizeof(unsigned long long)));
+    codegen_device_peak(&peak, held + platform_device_scanned_bytes(total, EMBED_SIZEOF(unsigned long long)));
     held += codegen_device_take_bytes<unsigned int>(records * ASM_PRINTER_RECORD_LIMBS) +
             (2ULL * codegen_device_take_bytes<unsigned long long>(records));
-    codegen_device_peak(&peak, held + platform_device_scanned_bytes(records, sizeof(unsigned long long)));
+    codegen_device_peak(&peak, held + platform_device_scanned_bytes(records, EMBED_SIZEOF(unsigned long long)));
     held += codegen_device_take_bytes<unsigned int>(lanes);
     codegen_device_peak(&peak, held + asm_printer_program_bytes(&text_rules->program));
     // the load of the record of the assembly printer, then its run with its records. The record stays from its load to
@@ -438,8 +442,8 @@ int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, Verb
 {
     DeviceArena memory{};
     memory.ok = 1;
-    DeviceRecordStep *device_steps = NULL;
-    unsigned int *device_values = NULL;
+    DeviceRecordStep *device_steps = EMBED_NULL;
+    unsigned int *device_values = EMBED_NULL;
     unsigned long long value_count = 0ULL;
     EngineRecordLayout device_layout{};
     int ok = layout_steps(&memory, request, &device_layout, &device_steps, &device_values, &value_count, error);
@@ -449,15 +453,16 @@ int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, Verb
         // The tables are resources of the layout, which key_schedule_record_release gives back to the pool. They last
         // past this call, and no call below the caller holds that life: the persistent tier
         device_layout.step_table = (DeviceRecordStep *)platform_cell_taken(
-            (unsigned long long)device_layout.steps * sizeof(DeviceRecordStep),
+            (unsigned long long)device_layout.steps * EMBED_SIZEOF(DeviceRecordStep),
             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_PERSISTENT);
-        device_layout.table_values =
-            (value_count != 0ULL) ? (unsigned int *)platform_cell_taken((value_count + 1ULL) * sizeof(unsigned int),
-                                                                        (unsigned int)platform_place_g_engine_owner,
-                                                                        PLATFORM_TIER_PERSISTENT)
-                                  : NULL;
+        device_layout.table_values = (value_count != 0ULL)
+                                         ? (unsigned int *)platform_cell_taken(
+                                               (value_count + 1ULL) * EMBED_SIZEOF(unsigned int),
+                                               (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_PERSISTENT)
+                                         : EMBED_NULL;
         device_layout.table_word_count = value_count;
-        ok = (device_layout.step_table != NULL) && ((value_count == 0ULL) || (device_layout.table_values != NULL));
+        ok = (device_layout.step_table != EMBED_NULL) &&
+             ((value_count == 0ULL) || (device_layout.table_values != EMBED_NULL));
         if (ok != 0)
         {
             codegen_device_read(&memory, device_layout.step_table, device_steps, device_layout.steps);
@@ -487,10 +492,11 @@ unsigned long long layout_device_bytes(const LayoutRequest *request, unsigned lo
         words += (1ULL << given->index_bits) * (unsigned long long)((given->out_bits + 31u) / 32u);
     }
     unsigned long long bytes = codegen_device_take_bytes<unsigned int>(words);
-    bytes += (request->tables != NULL) ? codegen_device_take_bytes<EngineRecordTable>(request->table_count) : 0ULL;
+    bytes +=
+        (request->tables != EMBED_NULL) ? codegen_device_take_bytes<EngineRecordTable>(request->table_count) : 0ULL;
     bytes += codegen_device_take_bytes<EngineRecordStep>(count);
-    bytes += (request->field_bits != NULL) ? codegen_device_take_bytes<unsigned int>(request->fields) : 0ULL;
-    bytes += (request->field_offset != NULL) ? codegen_device_take_bytes<unsigned int>(request->fields) : 0ULL;
+    bytes += (request->field_bits != EMBED_NULL) ? codegen_device_take_bytes<unsigned int>(request->fields) : 0ULL;
+    bytes += (request->field_offset != EMBED_NULL) ? codegen_device_take_bytes<unsigned int>(request->fields) : 0ULL;
     bytes += codegen_device_take_bytes<unsigned int>(request->members);
     bytes += codegen_device_take_bytes<unsigned int>(request->output_count);
     bytes += codegen_device_take_bytes<LayoutEnd>(1ULL);
@@ -535,8 +541,8 @@ int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *
 {
     DeviceArena memory{};
     memory.ok = 1;
-    DeviceRecordStep *device_steps = NULL;
-    unsigned int *device_values = NULL;
+    DeviceRecordStep *device_steps = EMBED_NULL;
+    unsigned int *device_values = EMBED_NULL;
     unsigned long long value_count = 0ULL;
     EngineRecordLayout device_layout{};
     const int written =
@@ -553,7 +559,7 @@ int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *
     DeviceArena memory{};
     memory.ok = 1;
     const DeviceRecordStep *const device_steps = codegen_device_copy(&memory, layout->step_table, layout->steps);
-    MachineInstr *decided = NULL;
+    MachineInstr *decided = EMBED_NULL;
     unsigned long long item_count = 0ULL;
     int ok = codegen_device_decide(&memory, layout, device_steps, scratch, scratch_count, scalars, places, costs,
                                    report, &decided, &item_count, error);

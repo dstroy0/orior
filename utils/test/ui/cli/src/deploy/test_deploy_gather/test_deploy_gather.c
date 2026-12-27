@@ -24,13 +24,13 @@ static const char *left_out_by(const char *path)
     static const char *const s_patterns[4] = {".git/", "*.map", "drafts/", "secret/key.txt"};
     const char *const pattern = EMBED_CALL(cli_deploy_patterns_internal.left_out_by, CliDeployPatternsCtx,
                                            .run = &s_run, .patterns = s_patterns, .count = 4u, .path = path);
-    return (pattern != NULL) ? pattern : "";
+    return (pattern != EMBED_NULL) ? pattern : "";
 }
 
 // the release named `seconds` after 1970 began
 static const char *release_named(unsigned long long seconds)
 {
-    VerbaLinea line = {s_release, sizeof(s_release), 0ULL};
+    VerbaLinea line = {s_release, EMBED_SIZEOF(s_release), 0ULL};
     EMBED_CALL(cli_deploy_out_seconds_internal.release_name, CliDeployOutSecondsCtx, .run = &s_run, .seconds = seconds,
                .out = &line);
     (void)mmgr_line_finish(&line);

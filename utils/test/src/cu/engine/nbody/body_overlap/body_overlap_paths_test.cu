@@ -119,7 +119,7 @@ static void overlap_test_frame(const OverlapTestCase *one, const int (*centers)[
 static void overlap_test_blobs(unsigned int depth, unsigned int height, unsigned int width, const int *drift,
                                unsigned int capacity, OverlapTestCase *one)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = EMBED_SIZEOF(*one), .val = 0);
     one->axes = 3u;
     one->extents[0] = depth;
     one->extents[1] = height;
@@ -180,7 +180,7 @@ static void overlap_test_blobs(unsigned int depth, unsigned int height, unsigned
 // their own. Their 16 steps pass the 12 steps of the four lags of a case of three axes before it
 static void overlap_test_four(OverlapTestCase *one)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = EMBED_SIZEOF(*one), .val = 0);
     static const unsigned int EXTENTS[4] = {3u, 6u, 8u, 10u};
     static const int LAG[4] = {0, 1, -1, 2};
     one->axes = 4u;
@@ -217,15 +217,16 @@ static void overlap_test_request(const OverlapTestCase *one, const unsigned int 
                                  const unsigned long long *positive_after, OverlapTestAnswer *answer,
                                  BodyOverlapRequest *request)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = sizeof(*answer), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = EMBED_SIZEOF(*answer), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = EMBED_SIZEOF(*request), .val = 0);
     request->labels_before = labels_before;
     request->positive_before = positive_before;
     request->labels_after = labels_after;
     request->positive_after = positive_after;
     request->axes = one->axes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->extents, .src = one->extents, .bytes = sizeof(request->extents));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->lag, .src = one->lag, .bytes = sizeof(request->lag));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->extents, .src = one->extents,
+               .bytes = EMBED_SIZEOF(request->extents));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->lag, .src = one->lag, .bytes = EMBED_SIZEOF(request->lag));
     request->voxels = one->voxels;
     request->capacity = one->capacity;
     request->peaks_before = answer->peaks_before;
@@ -245,11 +246,11 @@ static int overlap_test_agree(const OverlapTestAnswer *device, const OverlapTest
                                    : 0u;
     return (device->returned == host->returned) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device->peaks_before, .other = host->peaks_before,
-                       .bytes = written * sizeof(unsigned int)) == 0) &&
+                       .bytes = written * EMBED_SIZEOF(unsigned int)) == 0) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device->peaks_after, .other = host->peaks_after,
-                       .bytes = written * sizeof(unsigned int)) == 0) &&
+                       .bytes = written * EMBED_SIZEOF(unsigned int)) == 0) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device->counts, .other = host->counts,
-                       .bytes = written * sizeof(unsigned int)) == 0);
+                       .bytes = written * EMBED_SIZEOF(unsigned int)) == 0);
 }
 
 // the first 8 bytes of the signum of `count` bytes as a word, little end first, or 0 where the signum errors
@@ -257,9 +258,9 @@ static unsigned long long overlap_test_signum(const unsigned char *bytes, unsign
 {
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioSignumRequest request = {bytes, count, NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES,
-                                             &error};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSignumRequest request = {
+        bytes, count, EMBED_NULL, OBSIGNATIO_MODE_HASH, signum, OBSIGNATIO_SIGNUM_BYTES, &error};
     if ((count == 0ULL) || (obsignatio_signum(&request) != 0L))
     {
         return 0ULL;
@@ -276,8 +277,8 @@ static unsigned long long overlap_test_signum(const unsigned char *bytes, unsign
 // cells go in `cells`, the newest last. 1 where each crossing succeeds
 static int overlap_test_crossed(const OverlapTestCase *one, void **cells)
 {
-    const unsigned long long label_bytes = (unsigned long long)one->voxels * sizeof(unsigned int);
-    const unsigned long long word_bytes = ((one->voxels + 63ULL) / 64ULL) * sizeof(unsigned long long);
+    const unsigned long long label_bytes = (unsigned long long)one->voxels * EMBED_SIZEOF(unsigned int);
+    const unsigned long long word_bytes = ((one->voxels + 63ULL) / 64ULL) * EMBED_SIZEOF(unsigned long long);
     const unsigned int place = platform_place_g_program_owner;
     return tessera_job_crossed_in(one->labels_before, label_bytes, place, &cells[0]) &&
            tessera_job_crossed_in(one->positive_before, word_bytes, place, &cells[1]) &&
@@ -296,12 +297,12 @@ int program_main(int argc, char **argv)
                                                           "three axes, the small frame again"};
     const unsigned int place = platform_place_g_program_owner;
     OverlapTestCase *const one =
-        (OverlapTestCase *)platform_cell_taken(sizeof(OverlapTestCase), place, PLATFORM_TIER_TEMPORARY);
+        (OverlapTestCase *)platform_cell_taken(EMBED_SIZEOF(OverlapTestCase), place, PLATFORM_TIER_TEMPORARY);
     OverlapTestAnswer *const answers =
-        (OverlapTestAnswer *)platform_cell_taken(3u * sizeof(OverlapTestAnswer), place, PLATFORM_TIER_TEMPORARY);
+        (OverlapTestAnswer *)platform_cell_taken(3u * EMBED_SIZEOF(OverlapTestAnswer), place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const signed_bytes =
         (unsigned char *)platform_cell_taken(OVERLAP_TEST_ANSWER_BYTES, place, PLATFORM_TIER_TEMPORARY);
-    if ((one == NULL) || (answers == NULL) || (signed_bytes == NULL))
+    if ((one == EMBED_NULL) || (answers == EMBED_NULL) || (signed_bytes == EMBED_NULL))
     {
         return 1;
     }
@@ -328,7 +329,7 @@ int program_main(int argc, char **argv)
         overlap_test_request(one, one->labels_before, one->positive_before, one->labels_after, one->positive_after,
                              &answers[1], &request);
         answers[1].returned = body_overlap_run(&request);
-        void *cells[4] = {NULL, NULL, NULL, NULL};
+        void *cells[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
         const int crossed = overlap_test_crossed(one, cells);
         // Explicit casts read the cells as the labels and the positive words that they hold
         overlap_test_request(one, (const unsigned int *)cells[0], (const unsigned long long *)cells[1],
@@ -356,11 +357,11 @@ int program_main(int argc, char **argv)
                                "body_overlap_run_on_device gives the answers of the host");
         for (unsigned int path = 1u; path < 3u; path++)
         {
-            if ((signed_count + sizeof(OverlapTestAnswer)) <= OVERLAP_TEST_ANSWER_BYTES)
+            if ((signed_count + EMBED_SIZEOF(OverlapTestAnswer)) <= OVERLAP_TEST_ANSWER_BYTES)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &signed_bytes[signed_count], .src = &answers[path],
-                           .bytes = sizeof(OverlapTestAnswer));
-                signed_count += sizeof(OverlapTestAnswer);
+                           .bytes = EMBED_SIZEOF(OverlapTestAnswer));
+                signed_count += EMBED_SIZEOF(OverlapTestAnswer);
             }
         }
     }

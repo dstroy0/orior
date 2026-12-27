@@ -34,7 +34,7 @@ static char s_searched[512];
 static void ran_put(VerbaLinea *line, const char *text)
 {
     mmgr_line_ch(line, '|');
-    mmgr_line_put(line, (text == NULL) ? "-" : text);
+    mmgr_line_put(line, (text == EMBED_NULL) ? "-" : text);
 }
 
 // `size` bytes of `text` in a cell of the runs' own, as the run stores what it reads
@@ -49,8 +49,8 @@ static char *run_cell(const char *text, unsigned long long size)
 
 static int within_given(const WordsCtx *args)
 {
-    VerbaLinea line = {s_ran, sizeof(s_ran), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {s_ran, EMBED_SIZEOF(s_ran), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
         mmgr_line_put(&line, args->words[at]);
@@ -75,7 +75,7 @@ static int within_given(const WordsCtx *args)
 
 static int program_in_given(const ToolchainsDirCfg *args)
 {
-    VerbaLinea line = {s_searched, sizeof(s_searched), 0ULL};
+    VerbaLinea line = {s_searched, EMBED_SIZEOF(s_searched), 0ULL};
     mmgr_line_put(&line, args->dir);
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, args->names[0]);
@@ -100,7 +100,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const WordsNs s_test_words = {.run_result_free = runner_run_result_free, .run_result_within = within_given};
@@ -130,7 +130,7 @@ static VerbaLinea s_err_msg;
 static void tool_set(const char *args, const char *inside)
 {
     static char s_text[512];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put(&line, "{\"args\": ");
     mmgr_line_put(&line, args);
     mmgr_line_put(&line, ", \"in\": ");
@@ -139,7 +139,7 @@ static void tool_set(const char *args, const char *inside)
     const unsigned long long size = mmgr_line_finish(&line);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, size);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &s_work->json, .text = s_text, .size = size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_plugins_owner);
@@ -165,7 +165,7 @@ static int command_made(const char *program, const char *file, const char *proje
 static const char *words_joined(void)
 {
     static char s_joined[1024];
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
+    VerbaLinea line = {s_joined, EMBED_SIZEOF(s_joined), 0ULL};
     for (unsigned int at = 0u; at < s_words.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
@@ -219,7 +219,7 @@ void setUp(void)
     s_searched[0] = '\0';
     s_dir[0] = 'x';
     s_dir[1] = '\0';
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     s_why[0] = '\0';
     s_words = (Words){0};
     s_work = cli_validate_work_taken();
@@ -243,7 +243,7 @@ void tearDown(void)
 void test_the_words_run_the_toolchains_program_on_the_file(void)
 {
     tool_set("[\"--json\", \"{file}\", \"--x\"]", "[\"lake\", \"{file}\"]");
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("/opt/lean/bin/lean --json /w/a.lean --x", words_joined());
     TEST_ASSERT_EQUAL_UINT(2u, s_from);
     TEST_ASSERT_EQUAL_UINT(0u, s_settings);
@@ -303,7 +303,7 @@ void test_a_file_with_no_folder_runs_in_none_and_words_without_it_take_the_setti
     s_work->tool.barrier_count = 1u;
     s_work->has_grown[0] = 1;
     s_work->grown[0] = 7ULL;
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "a.lean", EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("/opt/lean/bin/lean --version -DmaxRecDepth=7", words_joined());
     TEST_ASSERT_EQUAL_UINT(2u, s_from);
     TEST_ASSERT_EQUAL_STRING("", s_dir);
@@ -313,7 +313,7 @@ void test_no_cell_for_the_command_makes_none(void)
 {
     tool_set("[\"{file}\"]", "[]");
     s_refused = 1u;
-    TEST_ASSERT_FALSE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_FALSE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(0u, s_words.count);
 }
 
@@ -322,7 +322,7 @@ void test_no_cell_for_the_command_makes_none(void)
 void test_a_check_keeps_the_output_and_then_the_errors(void)
 {
     tool_set("[\"{file}\"]", "[]");
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     prover_says("ok\n", 3ULL, "  warn\n", 7ULL);
     TEST_ASSERT_TRUE(checked("/w"));
     output_is("ok\n\n  warn\n");
@@ -334,7 +334,7 @@ void test_a_check_keeps_the_output_and_then_the_errors(void)
 void test_errors_of_only_spaces_are_left_out_and_a_late_check_is_marked(void)
 {
     tool_set("[\"{file}\"]", "[]");
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     prover_says("first", 5ULL, "", 0ULL);
     TEST_ASSERT_TRUE(checked(""));
     output_is("first");
@@ -349,7 +349,7 @@ void test_errors_of_only_spaces_are_left_out_and_a_late_check_is_marked(void)
 void test_an_output_that_is_not_utf8_reads_as_nothing(void)
 {
     tool_set("[\"{file}\"]", "[]");
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     prover_says("\xff\xfe", 2ULL, "bad\n", 4ULL);
     TEST_ASSERT_TRUE(checked("/w"));
     output_is("\nbad\n");
@@ -361,7 +361,7 @@ void test_an_output_that_is_not_utf8_reads_as_nothing(void)
 void test_a_prover_that_does_not_start_says_why(void)
 {
     tool_set("[\"{file}\"]", "[]");
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     TEST_ASSERT_FALSE(checked("/w"));
     TEST_ASSERT_EQUAL_STRING("the prover did not start: no such file", said());
 }
@@ -369,7 +369,7 @@ void test_a_prover_that_does_not_start_says_why(void)
 void test_no_cell_for_the_output_keeps_none(void)
 {
     tool_set("[\"{file}\"]", "[]");
-    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", NULL));
+    TEST_ASSERT_TRUE(command_made("/opt/lean/bin/lean", "/w/a.lean", EMBED_NULL));
     prover_says("ok", 2ULL, "", 0ULL);
     s_refused = s_taken + 1u;
     TEST_ASSERT_FALSE(checked("/w"));

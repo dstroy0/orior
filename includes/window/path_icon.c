@@ -31,12 +31,13 @@ int path_icon_drawn(const PathIconCfg *args)
     }
     const embed_word pixels = (embed_word)side * side;
     // the covers of the pixels, then the counts of a row
-    float *const cover = (float *)g_platform_guard->temporary_buf_alloc((pixels * sizeof(float)) + side, args->owner);
-    if (cover == NULL)
+    float *const cover =
+        (float *)g_platform_guard->temporary_buf_alloc((pixels * EMBED_SIZEOF(float)) + side, args->owner);
+    if (cover == EMBED_NULL)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = cover, .val = 0, .bytes = pixels * sizeof(float)});
+    memor.set(&(MemoriaCfg){.dst = cover, .val = 0, .bytes = pixels * EMBED_SIZEOF(float)});
     VectorPoint points[ICON_POINTS];
     unsigned int ends[ICON_CONTOURS];
     unsigned char closed[ICON_CONTOURS];
@@ -69,8 +70,8 @@ int path_icon_window(const PathIconCfg *args)
     const embed_word title = (embed_word)THREAD_ICON_SMALL * THREAD_ICON_SMALL;
     const embed_word taskbar = (embed_word)ICON_LARGE * ICON_LARGE;
     Color *const pixels =
-        (Color *)g_platform_guard->temporary_buf_alloc((title + taskbar) * sizeof(Color), args->owner);
-    if (pixels == NULL)
+        (Color *)g_platform_guard->temporary_buf_alloc((title + taskbar) * EMBED_SIZEOF(Color), args->owner);
+    if (pixels == EMBED_NULL)
     {
         return 0;
     }
@@ -82,7 +83,7 @@ int path_icon_window(const PathIconCfg *args)
         return 1;
     }
     g_platform_guard->buf_release(pixels, args->owner);
-    args->title->pixels = NULL;
-    args->taskbar->pixels = NULL;
+    args->title->pixels = EMBED_NULL;
+    args->taskbar->pixels = EMBED_NULL;
     return 0;
 }

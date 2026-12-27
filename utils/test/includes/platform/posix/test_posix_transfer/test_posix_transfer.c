@@ -58,9 +58,9 @@ static int region_opened(unsigned long long length)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_region, .val = 0, .bytes = sizeof(s_region)});
-    memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = sizeof(s_opened)});
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    memor.set(&(MemoriaCfg){.dst = &s_region, .val = 0, .bytes = EMBED_SIZEOF(s_region)});
+    memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = EMBED_SIZEOF(s_opened)});
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     pattern_written(REGION_BYTES);
     TEST_ASSERT_TRUE(EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &s_region,
                                 .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));

@@ -68,8 +68,8 @@ void test_a_position_counts_its_column_in_utf16(void)
     static const char s_text[] = "ab\nx\xC3\xA9\xF0\x9F\x98\x80z\n";
     static unsigned int s_starts[8];
     CliBuildLines lines;
-    EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = s_text, .size = sizeof(s_text) - 1u,
-               .starts = s_starts, .max = 8u, .lines_out = &lines);
+    EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = s_text,
+               .size = EMBED_SIZEOF(s_text) - 1u, .starts = s_starts, .max = 8u, .lines_out = &lines);
     const char *const z = cellul.chr(&(CatenaFinitaCfg){.src = s_text, .cap = POOL_BYTES, .byte = 'z'});
     TEST_ASSERT_NOT_NULL(z);
     // `z` lies in the text, past its start
@@ -79,7 +79,7 @@ void test_a_position_counts_its_column_in_utf16(void)
     TEST_ASSERT_EQUAL_UINT(1u, place.line);
     TEST_ASSERT_EQUAL_UINT(4u, place.col);
     TEST_ASSERT_EQUAL_UINT64(at, EMBED_CALL(cli_builds_path.build_byte_at, CliBuildsPathCfg, .text = s_text,
-                                            .size = sizeof(s_text) - 1u, .line = 1u, .col = 4u));
+                                            .size = EMBED_SIZEOF(s_text) - 1u, .line = 1u, .col = 4u));
 }
 
 void test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known(void)
@@ -120,7 +120,7 @@ void test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found(void
     const char text[] = "ab\ncd\n\nef";
     CliBuildLines lines;
     unsigned int *const starts = EMBED_CALL(cli_builds_text_size.build_lines_alloc, CliBuildsTextSizeCfg, .text = text,
-                                            .size = sizeof(text) - 1u, .lines_out = &lines);
+                                            .size = EMBED_SIZEOF(text) - 1u, .lines_out = &lines);
     TEST_ASSERT_NOT_NULL(starts);
     TEST_ASSERT_EQUAL_UINT(4u, lines.count);
     TEST_ASSERT_EQUAL_UINT64(
@@ -137,9 +137,9 @@ void test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics(void
     static const char s_text[] = "let a = 1\nlet b = 2\n";
     static unsigned int s_starts[4];
     CliBuildLines lines;
-    EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = s_text, .size = sizeof(s_text) - 1u,
-               .starts = s_starts, .max = 4u, .lines_out = &lines);
-    CliBuildFindings found = {NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
+    EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = s_text,
+               .size = EMBED_SIZEOF(s_text) - 1u, .starts = s_starts, .max = 4u, .lines_out = &lines);
+    CliBuildFindings found = {EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u, 0};
     EMBED_CALL(cli_builds_lines.build_findings_begin, CliBuildsLinesCfg, .found = &found);
     TEST_ASSERT_NOT_NULL(found.finding);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &found);
@@ -163,7 +163,7 @@ void test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics(void
                .also_from = 14ULL, .also_to = 15ULL);
     TEST_ASSERT_EQUAL_UINT(3u, found.fixes);
     static char s_written[2048];
-    VerbaLinea out = mmgr_line_over(s_written, sizeof(s_written));
+    VerbaLinea out = mmgr_line_over(s_written, EMBED_SIZEOF(s_written));
     EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &found, .out = &out);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_CONTAINS("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,\"character\":5}}"

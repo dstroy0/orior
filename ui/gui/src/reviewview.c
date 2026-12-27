@@ -104,7 +104,7 @@ EMBED_INLINE void reviewview_bar_draw(const ReviewviewCtx *args)
     const int pad = EMBED_CALL(reviewview_scaled, ReviewviewCtx, .work = work, .pixels = GUI_REVIEWVIEW_PAD);
     const Rect tool = EMBED_CALL(reviewview_close_rect, ReviewviewCtx, .work = work);
     char sides[NAME_MAX_LEN + 64u];
-    VerbaLinea line = {sides, sizeof(sides), 0ULL};
+    VerbaLinea line = {sides, EMBED_SIZEOF(sides), 0ULL};
     EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_SIDES, .out = &line);
     (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_HEAD_BOLD,
                      .size = GUI_REVIEWVIEW_BAR_SIZE, .x_f32 = (float)(bar.x + pad), .text = sides,
@@ -116,8 +116,8 @@ EMBED_INLINE void reviewview_bar_draw(const ReviewviewCtx *args)
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
                                             ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "close", .size = icon,
                                                          .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                            : NULL;
-    if (mask_bits != NULL)
+                                            : EMBED_NULL;
+    if (mask_bits != EMBED_NULL)
     {
         // the icon's side is far inside what an int represents
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
@@ -195,7 +195,7 @@ EMBED_INLINE void reviewview_row_draw(const ReviewviewCtx *args)
                    .color = (mark & 0x00ffffffu) | (GUI_REVIEWVIEW_TINT << 24u));
     }
     char gutter_text[16];
-    VerbaLinea number = {gutter_text, sizeof(gutter_text), 0ULL};
+    VerbaLinea number = {gutter_text, EMBED_SIZEOF(gutter_text), 0ULL};
     if (row->line != CLI_REVIEW_NONE)
     {
         mmgr_line_decimal(&number, (unsigned long long)row->line + 1ULL, 1u);
@@ -224,7 +224,7 @@ EMBED_INLINE void reviewview_body_draw(const ReviewviewCtx *args)
     if (rows == 0u)
     {
         char empty[NAME_MAX_LEN + 64u];
-        VerbaLinea line = {empty, sizeof(empty), 0ULL};
+        VerbaLinea line = {empty, EMBED_SIZEOF(empty), 0ULL};
         EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_EMPTY, .out = &line);
         const Rect band = {body.x, body.y + pad, body.width, height};
         (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_HEAD,
@@ -310,7 +310,7 @@ static unsigned int reviewview_press(const WorkCfg *args)
     {
         return WORK_TAKEN;
     }
-    VerbaLinea path = {s_went_path, sizeof(s_went_path), 0ULL};
+    VerbaLinea path = {s_went_path, EMBED_SIZEOF(s_went_path), 0ULL};
     mmgr_line_put(&path, row.path);
     s_went = mmgr_line_finish(&path) != 0ULL;
     s_went_line = row.line;
@@ -360,7 +360,7 @@ static unsigned int reviewview_text_typed(const WorkCfg *args)
 static void reviewview_close(const WorkCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = NULL);
+    EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = EMBED_NULL);
 }
 
 int gui_reviewview_went(char *path_out, unsigned int *line_out)

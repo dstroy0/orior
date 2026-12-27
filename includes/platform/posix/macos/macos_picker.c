@@ -9,14 +9,14 @@ int platform_file_pick(const PathCapacityCtx *args)
 {
     static const char *const s_scripts[3] = {"POSIX path of (choose file)", "POSIX path of (choose folder)",
                                              "POSIX path of (choose file name)"};
-    const char *const words[4] = {"osascript", "-e", s_scripts[(args->type < 3u) ? args->type : 0u], NULL};
+    const char *const words[4] = {"osascript", "-e", s_scripts[(args->type < 3u) ? args->type : 0u], EMBED_NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     args->path_out[0] = '\0';
     RunResult *const run_result = run_result_alloc();
     // a reader who cancels ends osascript with an error
-    int chosen = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
-                            .run_result = run_result, .err_msg = &err_msg) &&
+    int chosen = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                            .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                  (run_result->code == 0LL) && (run_result->out_size > 0ULL);
     unsigned long long end = chosen ? run_result->out_size : 0ULL;
     end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = run_result->out, .at = end,

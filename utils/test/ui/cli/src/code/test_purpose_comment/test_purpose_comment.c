@@ -25,7 +25,7 @@ static char s_out[1u << 14u];
 // the first comment of `text`, the text of the file at `path`, is `required`
 static void assert_comment(const char *required, const char *path, const char *text)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_purpose_path_text.first_comment, CliPurposePathTextCfg, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .out = &out);
     CLI_TEST_ASSERT_TEXT(required, s_out, out.at);
@@ -81,7 +81,7 @@ void test_a_markdown_files_first_paragraph(void)
 void test_a_long_comment_is_cut_at_a_sentence(void)
 {
     static char s_long[4096];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "// ");
     for (unsigned int at = 0u; at < 60u; at += 1u)
     {
@@ -89,7 +89,7 @@ void test_a_long_comment_is_cut_at_a_sentence(void)
     }
     mmgr_line_ch(&line, '\n');
     (void)mmgr_line_finish(&line);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_purpose_path_text.first_comment, CliPurposePathTextCfg, .path = "a.js", .text = s_long,
                .size = line.at, .out = &out);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(6ULL, out.at);
@@ -110,9 +110,9 @@ static void marks_read(const char *text, CliCommentWorkState *work_state)
 {
     unsigned int root = JSON_NONE;
     const Json *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
-    const Plugin plugin = {"lang", "bundled", NULL, text, CLI_UNITY_LENGTH(text), json, root};
-    memor.set(&(MemoriaCfg){.dst = work_state, .val = 0, .bytes = sizeof(*work_state)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = work_state->id, .src = "lang", .cap = sizeof(work_state->id)});
+    const Plugin plugin = {"lang", "bundled", EMBED_NULL, text, CLI_UNITY_LENGTH(text), json, root};
+    memor.set(&(MemoriaCfg){.dst = work_state, .val = 0, .bytes = EMBED_SIZEOF(*work_state)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = work_state->id, .src = "lang", .cap = EMBED_SIZEOF(work_state->id)});
     cli_plugin_each(&(EachPluginCfg){.context = work_state, .plugin = &plugin});
 }
 
@@ -137,7 +137,7 @@ void test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_no
     static CliCommentWorkState s_state;
     static char s_long[NAME_MAX_LEN + 1u];
     static char s_json[NAME_MAX_LEN * 4u];
-    marks_read(marks_of(s_json, sizeof(s_json), "--", "{-", "-}"), &s_state);
+    marks_read(marks_of(s_json, EMBED_SIZEOF(s_json), "--", "{-", "-}"), &s_state);
     TEST_ASSERT_TRUE(s_state.has_line);
     TEST_ASSERT_TRUE(s_state.has_block);
     TEST_ASSERT_EQUAL_STRING("--", s_state.line_mark);
@@ -148,7 +148,7 @@ void test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_no
     const char *const kinds[3][3] = {{s_long, "{-", "-}"}, {"--", s_long, "-}"}, {"--", "{-", s_long}};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        marks_read(marks_of(s_json, sizeof(s_json), kinds[at][0], kinds[at][1], kinds[at][2]), &s_state);
+        marks_read(marks_of(s_json, EMBED_SIZEOF(s_json), kinds[at][0], kinds[at][1], kinds[at][2]), &s_state);
         TEST_ASSERT_EQUAL_INT(at != 0u, s_state.has_line);
         TEST_ASSERT_EQUAL_INT(at == 0u, s_state.has_block);
         TEST_ASSERT_EQUAL_STRING((at != 0u) ? "--" : "", s_state.line_mark);
@@ -157,7 +157,7 @@ void test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_no
     }
     // one byte shorter fits
     s_long[NAME_MAX_LEN - 1u] = '\0';
-    marks_read(marks_of(s_json, sizeof(s_json), s_long, s_long, s_long), &s_state);
+    marks_read(marks_of(s_json, EMBED_SIZEOF(s_json), s_long, s_long, s_long), &s_state);
     TEST_ASSERT_TRUE(s_state.has_line);
     TEST_ASSERT_TRUE(s_state.has_block);
     TEST_ASSERT_EQUAL_STRING(s_long, s_state.open);

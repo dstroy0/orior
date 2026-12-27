@@ -32,7 +32,7 @@ _Static_assert((AVI_HEAD_BYTES <= 256u) && (MOV_HEAD_BYTES <= 256u) && (APNG_HEA
 #define SINK_HEAD_BYTES 512u
 _Static_assert((AVI_HEAD_BYTES + AVI_SOUND_HEAD_BYTES) <= SINK_HEAD_BYTES,
                "export_sink.c: the room of a head must hold the head of an AVI with sound");
-_Static_assert((AVI_SOUND_STEP == MOV_SOUND_STEP) && (AVI_SOUND_STEP == (AUDIO_CHANNELS * sizeof(embed_i16))) &&
+_Static_assert((AVI_SOUND_STEP == MOV_SOUND_STEP) && (AVI_SOUND_STEP == (AUDIO_CHANNELS * EMBED_SIZEOF(embed_i16))) &&
                    (AVI_CHUNK_BYTES <= 16u),
                "export_sink.c: a sample of a video must be one of the mixer, and a chunk must fit its room");
 
@@ -131,7 +131,7 @@ unsigned long long reddo2d_export_sink_room(const Reddo2dExportSinkCfg *args)
     else if (sink_raw(settings))
     {
         // both sides widen before the product
-        bound = (unsigned long long)args->width * args->height * sizeof(Color);
+        bound = (unsigned long long)args->width * args->height * EMBED_SIZEOF(Color);
     }
     else
     {
@@ -167,7 +167,7 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args)
                                 .frames = args->frames,
                                 .sizes = args->sizes,
                                 .sounds = args->sounds,
-                                .track = sink_video(settings) ? args->track : NULL,
+                                .track = sink_video(settings) ? args->track : EMBED_NULL,
                                 .sound_room = args->sound_room,
                                 .names = args->names};
     if (!EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = sink->path, .src = args->path, .cap = REDDO2D_ART_PATH))
@@ -179,13 +179,14 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args)
     unsigned int answer = GIF_WRITTEN;
     if (settings->format == REDDO2D_FORMAT_GIF)
     {
-        answer = EMBED_CALL(formats_gif.head, GifCfg, .width = args->width, .height = args->height,
-                            .forever = settings->forever != 0u, .out = head, .room = sizeof(head), .size_out = &size);
+        answer =
+            EMBED_CALL(formats_gif.head, GifCfg, .width = args->width, .height = args->height,
+                       .forever = settings->forever != 0u, .out = head, .room = EMBED_SIZEOF(head), .size_out = &size);
     }
     else if (sink_video(settings))
     {
         // the head of a video goes over these bytes at the close
-        const unsigned long long sound = (sink->track != NULL) ? AVI_SOUND_HEAD_BYTES : 0ULL;
+        const unsigned long long sound = (sink->track != EMBED_NULL) ? AVI_SOUND_HEAD_BYTES : 0ULL;
         size = (settings->format == REDDO2D_FORMAT_AVI) ? (AVI_HEAD_BYTES + sound) : MOV_HEAD_BYTES;
     }
     if (settings->format == REDDO2D_FORMAT_PSD)
@@ -219,7 +220,7 @@ static unsigned int sink_delay(Reddo2dExportSink *sink, unsigned int times, doub
     return (unsigned int)((delay > most) ? most : delay);
 }
 
-// The frame of a GIF put into `out`. Its colors go into `shown` where that is not NULL
+// The frame of a GIF put into `out`. Its colors go into `shown` where that is not EMBED_NULL
 static unsigned int sink_gif_put(const Reddo2dExportSinkCfg *args, unsigned int delay, Raster *shown,
                                  unsigned long long *size)
 {
@@ -323,7 +324,8 @@ static unsigned int sink_video_put(const Reddo2dExportSinkCfg *args)
         // as above, the bytes of a frame fit
         sink->sizes[sink->put + time] = (unsigned int)data;
         answer = sink_grown(sink, args->out, size);
-        answer = ((answer == REDDO2D_READ) && (sink->track != NULL)) ? sink_sound_put(sink, sink->put + time) : answer;
+        answer =
+            ((answer == REDDO2D_READ) && (sink->track != EMBED_NULL)) ? sink_sound_put(sink, sink->put + time) : answer;
     }
     return answer;
 }
@@ -339,11 +341,12 @@ static unsigned int sink_apng_put(const Reddo2dExportSinkCfg *args)
     if ((answer == REDDO2D_READ) && (sink->put == 0u))
     {
         unsigned char head[APNG_HEAD_BYTES];
-        answer = (EMBED_CALL(formats_apng.head, ApngCfg, .frames = sink->frames,
-                             .forever = sink->settings->forever != 0u, .png = args->out + APNG_FRAME_BEFORE,
-                             .png_bytes = bytes, .out = head, .room = sizeof(head), .size_out = &size) == APNG_WRITTEN)
-                     ? sink_grown(sink, head, size)
-                     : REDDO2D_RANGE;
+        answer =
+            (EMBED_CALL(formats_apng.head, ApngCfg, .frames = sink->frames, .forever = sink->settings->forever != 0u,
+                        .png = args->out + APNG_FRAME_BEFORE, .png_bytes = bytes, .out = head,
+                        .room = EMBED_SIZEOF(head), .size_out = &size) == APNG_WRITTEN)
+                ? sink_grown(sink, head, size)
+                : REDDO2D_RANGE;
     }
     const unsigned int delay = sink_delay(sink, args->times, SINK_APNG_PARTS, APNG_DELAY_MAX);
     if (answer == REDDO2D_READ)
@@ -423,7 +426,7 @@ static unsigned int sink_psd_closed(const Reddo2dExportSinkCfg *args)
                   .names = sink->names,
                   .bytes = sink->channels,
                   .out = end,
-                  .room = sizeof(end),
+                  .room = EMBED_SIZEOF(end),
                   .size_out = &size};
     unsigned int answer = sink_psd_answer(formats_psd.end(&psd));
     answer = (answer == REDDO2D_READ) ? sink_grown(sink, end, size) : answer;
@@ -442,7 +445,7 @@ unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args)
     if (format == REDDO2D_FORMAT_GIF)
     {
         const unsigned int delay = sink_delay(sink, args->times, SINK_GIF_PARTS, GIF_DELAY_MAX);
-        const unsigned int written = sink_gif_put(args, delay, NULL, &size);
+        const unsigned int written = sink_gif_put(args, delay, EMBED_NULL, &size);
         answer = (written == GIF_WRITTEN)   ? sink_grown(sink, args->out, size)
                  : (written == GIF_NO_CELL) ? REDDO2D_NO_CELL
                                             : REDDO2D_RANGE;
@@ -523,8 +526,8 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
     Reddo2dExportSink *const sink = args->sink;
     const Reddo2dExportSettings *const settings = sink->settings;
     const int chunked = settings->format == REDDO2D_FORMAT_AVI;
-    const int sound = sink->track != NULL;
-    const unsigned int *const sounds = sound ? sink->sounds : NULL;
+    const int sound = sink->track != EMBED_NULL;
+    const unsigned int *const sounds = sound ? sink->sounds : EMBED_NULL;
     // the bytes of the end, and its bytes for each frame
     const unsigned long long whole_bytes = chunked ? AVI_CHUNK_BYTES : (sound ? MOV_SOUND_END_BYTES : MOV_END_BYTES);
     const unsigned long long each =
@@ -532,7 +535,7 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
     const unsigned long long room = whole_bytes + (each * sink->put);
     // an export has a bound on its frames, and 32 bytes for each fit a size
     unsigned char *const end = g_platform_guard->temporary_buf_alloc((embed_word)room, args->owner);
-    if (end == NULL)
+    if (end == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -558,7 +561,7 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
                       .size_out = &end_size};
         whole = formats_avi.end(&avi) == AVI_WRITTEN;
         avi.out = head;
-        avi.room = sizeof(head);
+        avi.room = EMBED_SIZEOF(head);
         avi.size_out = &head_size;
         whole = whole && (formats_avi.head(&avi) == AVI_WRITTEN);
     }
@@ -580,7 +583,7 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
                       .size_out = &end_size};
         whole = formats_mov.end(&mov) == MOV_WRITTEN;
         mov.out = head;
-        mov.room = sizeof(head);
+        mov.room = EMBED_SIZEOF(head);
         mov.size_out = &head_size;
         whole = whole && (formats_mov.head(&mov) == MOV_WRITTEN);
     }
@@ -608,11 +611,11 @@ unsigned int reddo2d_export_sink_closed(const Reddo2dExportSinkCfg *args)
     }
     if (format == REDDO2D_FORMAT_GIF)
     {
-        (void)EMBED_CALL(formats_gif.end, GifCfg, .out = end, .room = sizeof(end), .size_out = &size);
+        (void)EMBED_CALL(formats_gif.end, GifCfg, .out = end, .room = EMBED_SIZEOF(end), .size_out = &size);
     }
     else if (format == REDDO2D_FORMAT_APNG)
     {
-        (void)EMBED_CALL(formats_apng.end, ApngCfg, .out = end, .room = sizeof(end), .size_out = &size);
+        (void)EMBED_CALL(formats_apng.end, ApngCfg, .out = end, .room = EMBED_SIZEOF(end), .size_out = &size);
     }
     return (size != 0ULL) ? sink_grown(sink, end, size) : REDDO2D_READ;
 }

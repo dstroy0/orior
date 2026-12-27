@@ -120,7 +120,7 @@ const Word *word_produced(const PreceptTree *tree)
             return word;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // the scratch of a writing that takes none: it refuses every scratch register
@@ -135,7 +135,7 @@ static int arrangement_no_scratch(void *context, const char *bank, VerbaLinea *n
 IdentityName ruleset_register_name(const Ruleset *rules, const char *bank, unsigned int number)
 {
     IdentityName name;
-    VerbaLinea line = mmgr_line_over(name.text, sizeof(name.text));
+    VerbaLinea line = mmgr_line_over(name.text, EMBED_SIZEOF(name.text));
     const int named = ruleset_register_written(rules, bank, number, &line);
     (void)mmgr_line_finish(&line);
     name.text[0] = (named != 0) ? name.text[0] : '\0';
@@ -146,7 +146,7 @@ IdentityName ruleset_fixed_name(const Ruleset *rules, const char *name)
 {
     IdentityName fixed;
     const char *const named = ruleset_fixed_named(rules, name);
-    (void)IDENTITY_SET_TEXT(fixed, (named != NULL) ? named : "");
+    (void)IDENTITY_SET_TEXT(fixed, (named != EMBED_NULL) ? named : "");
     return fixed;
 }
 
@@ -168,7 +168,7 @@ int ruleset_form_put(const Ruleset *rules, const char *name, const char *const *
 int arrangement_written(const Ruleset *sass, const PreceptTree *tree, const char *const *operands, unsigned int count,
                         const char *ones, const char *to, unsigned int next, PlatformText *out)
 {
-    const RulesetNamedScratch none = {arrangement_no_scratch, NULL};
+    const RulesetNamedScratch none = {arrangement_no_scratch, EMBED_NULL};
     // the register each node goes to, and the zero, as names the arguments point into
     IdentityName lines[PRECEPT_NODES];
     const IdentityName zero = ruleset_fixed_name(sass, "zero");
@@ -180,7 +180,7 @@ int arrangement_written(const Ruleset *sass, const PreceptTree *tree, const char
         const PreceptNode node = tree->node[at];
         const Word *const word = word_web_word_for(node.precept);
         // the ruleset writes nothing of a form given another count of arguments
-        if (word == NULL)
+        if (word == EMBED_NULL)
         {
             whole = 0;
             continue;
@@ -193,7 +193,7 @@ int arrangement_written(const Ruleset *sass, const PreceptTree *tree, const char
         {
             lines[at] = ruleset_register_name(sass, "file", next + at);
         }
-        const char *arguments[3] = {lines[at].text, NULL, NULL};
+        const char *arguments[3] = {lines[at].text, EMBED_NULL, EMBED_NULL};
         unsigned int argument_count = 1u;
         const unsigned char child[2] = {node.left, node.right};
         for (unsigned int which = 0u; whole && (which < word->reads) && (which < 2u); which += 1u)
@@ -224,26 +224,26 @@ int arrangement_written(const Ruleset *sass, const PreceptTree *tree, const char
 
 int kdm_rows_read(const char *kdm, CostRows *rows)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .bytes = sizeof(*rows), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .bytes = EMBED_SIZEOF(*rows), .val = 0);
     // the .kdm as the run stores it (kdm.h), a line each, each line and each row a cell taken once at their count
     KdmFile kdm_file = {};
     kdm_read(&kdm_file, kdm);
     const unsigned long long count = kdm_file.lines;
     // The rows last past this call, until their caller ends them: the persistent tier
-    rows->line = (CostLine *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(CostLine),
+    rows->line = (CostLine *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, EMBED_SIZEOF(CostLine),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    rows->row = (CostRow *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(CostRow),
+    rows->row = (CostRow *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, EMBED_SIZEOF(CostRow),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     rows->by_operator =
-        (unsigned long long *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, EMBED_SIZEOF(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    int whole = (rows->line != NULL) && (rows->row != NULL) && (rows->by_operator != NULL);
+    int whole = (rows->line != EMBED_NULL) && (rows->row != EMBED_NULL) && (rows->by_operator != EMBED_NULL);
     KfileLinesWalk walk = {};
     for (unsigned long long at = 0ULL; whole && (at < count); at += 1ULL)
     {
         // a .kdm holds fewer lines than an unsigned int counts
         const char *const line = kfile_lines_line(&kdm_file, &walk, (unsigned int)at);
-        whole = (line != NULL) && IDENTITY_SET_TEXT(rows->line[at], line);
+        whole = (line != EMBED_NULL) && IDENTITY_SET_TEXT(rows->line[at], line);
     }
     kfile_lines_walk_end(&walk);
     kdm_free(&kdm_file);
@@ -276,7 +276,7 @@ int kdm_rows_read(const char *kdm, CostRows *rows)
             continue;
         }
         CostRow *const row = &rows->row[rows->row_count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = EMBED_SIZEOF(*row), .val = 0);
         row->line = at;
         row->least = ~0ULL;
         for (unsigned int field = 0u; field < COST_FIELDS; field += 1u)

@@ -176,7 +176,7 @@ Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, Dop
     const unsigned int first = dopesheet_keys_gone(args, &count, hit);
     if ((first == REDDO2D_NONE) && (count >= args->entries_room))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned int length = args->length;
     VerbaLinea out = mmgr_line_over(args->text_out + length, args->text_room - length);
@@ -212,7 +212,7 @@ Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, Dop
     (void)mmgr_line_put_n(&out, args->text_out + rest, end - rest);
     if (!written || !mmgr_line_ok(&out))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // A key of the take keeps its place, its curves and its selection. A curve of its own and the states of its
     // handles stay where the timeline stays. Its handles follow the new values at the write
@@ -228,8 +228,8 @@ Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, Dop
                                      .span = kept.span,
                                      .automatic = (kept.timeline == timeline) ? kept.automatic : 0u,
                                      .separate = (kept.timeline == timeline) ? kept.separate : 0u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->handles, .src = kept.handles, .bytes = sizeof(kept.handles));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->rise, .src = kept.rise, .bytes = sizeof(kept.rise));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->handles, .src = kept.handles, .bytes = EMBED_SIZEOF(kept.handles));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->rise, .src = kept.rise, .bytes = EMBED_SIZEOF(kept.rise));
     if (!replaced)
     {
         // a frame of an animation is far inside the places of a double
@@ -278,7 +278,7 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry = dopesheet_key_placed(args, dopesheet_bone_hit, dopesheet_bone_put,
                                                               dopesheet_bone_timeline(args->tool, args->axis));
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }
@@ -295,8 +295,8 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
 int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (args->values_read == NULL) ||
-        (args->values_before == NULL) || (args->length > args->text_room))
+    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (args->values_read == EMBED_NULL) ||
+        (args->values_before == EMBED_NULL) || (args->length > args->text_room))
     {
         return 0;
     }

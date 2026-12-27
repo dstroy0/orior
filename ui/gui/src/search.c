@@ -79,7 +79,7 @@ EMBED_INLINE Rect search_option_rect(const SearchCtx *args)
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_SEARCH_OPTION_GAP);
     const int height = field.height - (2 * gap);
     int right = field.x + field.width - gap;
-    for (unsigned int at = sizeof(s_options) / sizeof(s_options[0]); at > 0u; at -= 1u)
+    for (unsigned int at = EMBED_SIZEOF(s_options) / EMBED_SIZEOF(s_options[0]); at > 0u; at -= 1u)
     {
         const SearchOption *const option = &s_options[at - 1u];
         const int width =
@@ -123,7 +123,7 @@ static void search_head_draw(const GuiPaneCfg *args)
     const Rect field = EMBED_CALL(search_field_rect, SearchCtx, .pane = args);
     // the choices, and the field's text cut before them
     int text_right = field.x + field.width;
-    for (unsigned int at = 0u; at < sizeof(s_options) / sizeof(s_options[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_options) / EMBED_SIZEOF(s_options[0]); at += 1u)
     {
         const SearchOption *const option = &s_options[at];
         const Rect box = EMBED_CALL(search_option_rect, SearchCtx, .pane = args, .which = option->which);
@@ -177,7 +177,7 @@ static void search_head_draw(const GuiPaneCfg *args)
 // the action at x, y: a choice where the pixel is in one, else the field where it is in it, else the set
 static unsigned int search_head_hit(const GuiPaneCfg *args)
 {
-    for (unsigned int at = 0u; at < sizeof(s_options) / sizeof(s_options[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_options) / EMBED_SIZEOF(s_options[0]); at += 1u)
     {
         if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(search_option_rect, SearchCtx, .pane = args, .which = s_options[at].which),
@@ -213,9 +213,9 @@ static void search_action(const GuiPaneCfg *args)
         return;
     }
     const char *const command = EMBED_CALL(cli_pane_commands.search, CliPaneCommandsCfg, .which = args->which);
-    if ((command[0] != '\0') && (args->command_run != NULL))
+    if ((command[0] != '\0') && (args->command_run != EMBED_NULL))
     {
-        (void)args->command_run(args->context, command, NULL, 0u);
+        (void)args->command_run(args->context, command, EMBED_NULL, 0u);
     }
 }
 
@@ -323,14 +323,14 @@ static int search_press(const GuiPaneCfg *args)
     return 1;
 }
 
-// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+// Return the text of the row `row` and put its byte count into `length_out`. Return EMBED_NULL if there is no such row.
 static const char *search_row_text(const GuiPaneCfg *args)
 {
     static CliSearchRow s_named;
     if (!EMBED_CALL(cli_search_pane.row, CliSearchPaneCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
-        return NULL;
+        return EMBED_NULL;
     }
     *args->length_out = (s_named.text_length != 0ULL) ? s_named.text_length : s_named.name_length;
     return (s_named.text_length != 0ULL) ? s_named.text : s_named.name;
@@ -343,7 +343,7 @@ static unsigned int search_action_named(const GuiPaneCfg *args)
     {
         return CLI_SEARCH_FIELD;
     }
-    for (unsigned int at = 0u; at < sizeof(s_options) / sizeof(s_options[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_options) / EMBED_SIZEOF(s_options[0]); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_options[at].label, .cap = 16ULL}))
         {

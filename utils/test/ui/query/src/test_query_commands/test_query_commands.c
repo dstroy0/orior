@@ -33,7 +33,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -42,13 +42,15 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then whether this process is a member of a run. Then the program's output in
-// pieces and the code it ends with. Last, whether a terminal is there, and whether the pool refuses its temporary cell
+// The step that fails, EMBED_NULL for none. Then whether this process is a member of a run. Then the program's output
+// in pieces and the code it ends with. Last, whether a terminal is there, and whether the pool refuses its temporary
+// cell
 static const char *s_refused;
 static int s_member;
 static const char *s_output;
@@ -68,8 +70,9 @@ static char s_loop_root[QUERY_PATH_MAX_LEN];
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -80,7 +83,7 @@ static int refused(const char *step, VerbaLinea *err_msg)
 static QryShared *member_run_given(void)
 {
     static unsigned long long s_shared;
-    return s_member ? (QryShared *)(void *)&s_shared : NULL;
+    return s_member ? (QryShared *)(void *)&s_shared : EMBED_NULL;
 }
 
 static unsigned long long member_append_given(const char *name, const void *blob, unsigned long long blob_length,
@@ -140,7 +143,7 @@ static int process_start_given(const QueryStartedCtx *args)
 {
     called((args->output == QUERY_OUTPUT_PIPED) ? "piped" : "own");
     s_output_at = 0ULL;
-    return !refused("process", NULL);
+    return !refused("process", EMBED_NULL);
 }
 
 // the output in pieces of up to five bytes
@@ -175,7 +178,8 @@ static int loop_given(const QueryLoopsContextErrMsgNameCfg *args)
     }
     called("loop");
     called(args->name);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_loop_root, .src = args->context->root, .cap = sizeof(s_loop_root)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_loop_root, .src = args->context->root, .cap = EMBED_SIZEOF(s_loop_root)});
     called((args->context->leave == QUERY_LEAVE_PROMPT) ? "prompt"
            : (args->context->leave == QUERY_LEAVE_NONE) ? "none"
                                                         : "all");
@@ -200,7 +204,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return s_temporary_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return s_temporary_refused ? EMBED_NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const QueryErrMsgRootNs s_test_joining = {.run_joining = joining_given};
@@ -264,7 +268,7 @@ static char s_error[1024];
 // a line printed, recorded
 static void line_recorded(const EachLineSizeCfg *args)
 {
-    VerbaLinea line = {s_printed, sizeof(s_printed), 0ULL};
+    VerbaLinea line = {s_printed, EMBED_SIZEOF(s_printed), 0ULL};
     mmgr_line_put_n(&line, args->line, args->size);
     s_printed_size = mmgr_line_finish(&line);
 }
@@ -300,7 +304,7 @@ void test_leave_is_read_off_the_words(void)
     unsigned int left = 5u;
     int sent = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count_input.leave_alloc, QueryLoopsErrMsgWordsCountInputCfg,
                                 .words_read = words, .count_pointer = &left, .supplied = &sent, .leave = &leave,
                                 .err_msg = &err_msg));
@@ -318,7 +322,7 @@ void test_an_unknown_leave_is_refused(void)
     unsigned int left = 2u;
     int sent = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words_count_input.leave_alloc, QueryLoopsErrMsgWordsCountInputCfg,
                                  .words_read = bad, .count_pointer = &left, .supplied = &sent, .leave = &leave,
                                  .err_msg = &err_msg));
@@ -330,7 +334,7 @@ void test_no_leave_sent_is_none(void)
     unsigned int left = 1u;
     int sent = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count_input.leave_alloc, QueryLoopsErrMsgWordsCountInputCfg,
                                 .words_read = none, .count_pointer = &left, .supplied = &sent, .leave = &leave,
                                 .err_msg = &err_msg));
@@ -341,7 +345,7 @@ void test_an_unknown_command_is_refused_with_the_list(void)
 {
     static const char *const s_dance[1] = {"dance"};
     const QueryPrograms on_path = query_on_path();
-    const QuerySink sink = {line_recorded, NULL};
+    const QuerySink sink = {line_recorded, EMBED_NULL};
     s_printed_size = 0ULL;
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = ".", .programs = &on_path,
                                             .words = s_dance, .count = 1u, .sink = sink));
@@ -352,10 +356,10 @@ void test_an_unknown_command_is_refused_with_the_list(void)
 void test_no_command_is_refused_with_the_list(void)
 {
     const QueryPrograms on_path = query_on_path();
-    const QuerySink sink = {line_recorded, NULL};
+    const QuerySink sink = {line_recorded, EMBED_NULL};
     s_printed_size = 0ULL;
-    TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = ".", .programs = &on_path, .words = NULL,
-                                            .count = 0u, .sink = sink));
+    TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = ".", .programs = &on_path,
+                                            .words = EMBED_NULL, .count = 0u, .sink = sink));
     CLI_TEST_ASSERT_CONTAINS("learn", s_printed);
 }
 
@@ -365,7 +369,7 @@ void test_no_command_is_refused_with_the_list(void)
 static QueryContext s_context;
 static QueryRun s_run;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 static const unsigned char s_blob[2] = {'a', 'b'};
 
 static const char *why_read(void)
@@ -377,7 +381,7 @@ static const char *why_read(void)
 static void commands_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
+    s_refused = EMBED_NULL;
     s_member = 0;
     s_output = "";
     s_output_at = 0ULL;
@@ -391,10 +395,10 @@ static void commands_set_up(void)
     s_console[0] = '\0';
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = "/tree";
-    s_context.sink = (QuerySink){line_recorded, NULL};
-    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
+    s_context.sink = (QuerySink){line_recorded, EMBED_NULL};
+    memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = EMBED_SIZEOF(s_run)});
     s_printed[0] = '\0';
     s_printed_size = 0ULL;
     s_err.at = 0ULL;
@@ -406,7 +410,7 @@ void test_a_line_goes_to_the_sink_and_to_the_members_run_as_its_console(void)
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = &s_context, .text = "a line");
     TEST_ASSERT_EQUAL_STRING("a line", s_printed);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_console, .src = "learn.console", .cap = sizeof(s_console)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_console, .src = "learn.console", .cap = EMBED_SIZEOF(s_console)});
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = &s_context, .text = "a line");
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     s_member = 1;
@@ -415,8 +419,8 @@ void test_a_line_goes_to_the_sink_and_to_the_members_run_as_its_console(void)
     TEST_ASSERT_EQUAL_UINT64(7ULL, s_appended);
     // a line past the room goes to the run cut at it, with its end of line
     static char s_long[QUERY_LINE_MAX_LEN + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = &s_context, .text = s_long);
     TEST_ASSERT_EQUAL_UINT64(QUERY_LINE_MAX_LEN + 1ULL, s_appended);
 }
@@ -441,7 +445,8 @@ void test_a_run_starts_under_its_folder_or_joins_the_run_open(void)
     TEST_ASSERT_TRUE(started("build/x/qry"));
     TEST_ASSERT_EQUAL_STRING(" start /tree/build/x/qry started", s_calls);
     s_calls[0] = '\0';
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_context.open, .src = "open.qry", .cap = sizeof(s_context.open)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_context.open, .src = "open.qry", .cap = EMBED_SIZEOF(s_context.open)});
     TEST_ASSERT_TRUE(started("build/x/qry"));
     TEST_ASSERT_EQUAL_STRING(" join open.qry joined", s_calls);
     s_refused = "joined";
@@ -467,7 +472,7 @@ static void settings_given(void)
 // a program's run through `call` with the words `program x`: whether it ran, its code into `code`
 static int program_ran(int (*call)(const QueryLoopsContextErrMsgNameRunCfg *), long long *code)
 {
-    static const char *const s_words[3] = {"program", "x", NULL};
+    static const char *const s_words[3] = {"program", "x", EMBED_NULL};
     s_err.at = 0ULL;
     return call(&(QueryLoopsContextErrMsgNameRunCfg){
         .context = &s_context, .err_msg = &s_err, .name = "out.txt", .run = &s_run, .words = s_words, .code = code});
@@ -582,7 +587,7 @@ static int words_run(const char *text)
 {
     static char s_text[256];
     static const char *s_words[16];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = sizeof(s_text)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = text, .cap = EMBED_SIZEOF(s_text)});
     unsigned int count = 0u;
     for (char *at = s_text; (at[0] != '\0') && (count < 16u);)
     {
@@ -598,10 +603,10 @@ static int words_run(const char *text)
             at += 1;
         }
     }
-    const QuerySink sink = {line_recorded, NULL};
+    const QuerySink sink = {line_recorded, EMBED_NULL};
     s_printed[0] = '\0';
-    return EMBED_CALL(query_table.run, QueryCfg, .root = "C:\\tree", .programs = NULL, .words = s_words, .count = count,
-                      .sink = sink);
+    return EMBED_CALL(query_table.run, QueryCfg, .root = "C:\\tree", .programs = EMBED_NULL, .words = s_words,
+                      .count = count, .sink = sink);
 }
 
 void test_the_words_name_a_loop_with_its_leave_and_its_console(void)
@@ -636,8 +641,8 @@ void test_a_loop_that_fails_prints_its_why_whole_or_as_much_as_fits(void)
     TEST_ASSERT_EQUAL_STRING("", s_printed);
     // a why past the line's room prints as much as the line holds
     static char s_long[QUERY_LINE_MAX_LEN + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
-    s_long[sizeof(s_long) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    s_long[EMBED_SIZEOF(s_long) - 1u] = '\0';
     s_loop_why = s_long;
     TEST_ASSERT_EQUAL_INT(-1, words_run("learn"));
     TEST_ASSERT_EQUAL_UINT64(QUERY_LINE_MAX_LEN - 1ULL, CLI_UNITY_LENGTH(s_printed));
@@ -661,8 +666,8 @@ void test_words_past_the_room_are_dropped(void)
         s_many[at] = "learn";
     }
     s_loop_given = 1;
-    const QuerySink sink = {line_recorded, NULL};
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = "/tree", .programs = NULL, .words = s_many,
-                                        .count = QUERY_WORDS_MAX + 2u, .sink = sink));
+    const QuerySink sink = {line_recorded, EMBED_NULL};
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = "/tree", .programs = EMBED_NULL,
+                                        .words = s_many, .count = QUERY_WORDS_MAX + 2u, .sink = sink));
     TEST_ASSERT_EQUAL_STRING(" loop learn all", s_calls);
 }

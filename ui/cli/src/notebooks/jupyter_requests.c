@@ -71,7 +71,7 @@ static void jupyter_waiter_job(void *context)
 {
     // Explicit cast reads the context as the request's wait
     CliKernelWaiting *const waiting = (CliKernelWaiting *)context;
-    for (unsigned int at = 0u; (waiting->waiter == NULL) && (at < KERNEL_WAITERS); at += 1u)
+    for (unsigned int at = 0u; (waiting->waiter == EMBED_NULL) && (at < KERNEL_WAITERS); at += 1u)
     {
         KernelWaiter *const waiter = &waiting->kernel->waiters[at];
         if (!waiter->waiting)
@@ -98,10 +98,10 @@ int jupyter_request(const JupyterErrMsgCfg *args)
     VerbaLinea *reply = args->reply;
     char id[KERNEL_ID];
     EMBED_CALL(jupyter_session_internal.kernel_id_init, JupyterSessionCtx, .session = args->kernel->session, .id = id);
-    CliKernelWaiting waiting = {args->kernel, id, reply, NULL};
+    CliKernelWaiting waiting = {args->kernel, id, reply, EMBED_NULL};
     kernel_run(jupyter_waiter_job, &waiting);
     KernelWaiter *const waiter = waiting.waiter;
-    if (waiter == NULL)
+    if (waiter == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("jupyter-requests.no-more-requests-wait"));
         return 0;
@@ -175,7 +175,7 @@ int jupyter_interrupt(const JupyterErrMsgKernelFileCfg *args)
                                .cap = POOL_BYTES}))
     {
         char answer[65536];
-        VerbaLinea reply = {answer, sizeof(answer), 0ULL};
+        VerbaLinea reply = {answer, EMBED_SIZEOF(answer), 0ULL};
         return EMBED_CALL(jupyter_err_msg.request, JupyterErrMsgCfg, .kernel = args->kernel, .channel = "control",
                           .msg_type = "interrupt_request", .content = "{}", .length = 2ULL, .wait = 5000ULL,
                           .reply = &reply, .err_msg = args->err_msg);
@@ -200,7 +200,7 @@ int jupyter_stop(const JupyterErrMsgCfg *args)
 {
     char id[KERNEL_ID];
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unsent = {why, sizeof(why), 0ULL};
+    VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(jupyter_err_msg_kernel.send, JupyterErrMsgKernelCfg, .kernel = args->kernel, .channel = "control",
                      .msg_type = "shutdown_request", .content = "{\"restart\":false}", .length = 17ULL, .id = id,
                      .err_msg = &unsent);

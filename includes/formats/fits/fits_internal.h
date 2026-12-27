@@ -202,9 +202,9 @@ unsigned long long fits_tiled_rows(const FitsUnit *unit);
 // the tile-compressed image's extent: its ZNAXISn in C order and its element from ZBITPIX
 unsigned int fits_tiled_extent(const FitsUnit *unit, EngineArrayExtent *extent, unsigned int *flip);
 
-// The whole image of a tile-compressed unit into `out`, little-endian elements in C order. Where `kinds` is not NULL
-// it takes a byte per tile, how each comes back. `holes` takes the bytes of the kind 0 tiles in file order, `count`
-// of them. Both have room for the unit's rows. Gives the image's bytes, or -1 with the error set
+// The whole image of a tile-compressed unit into `out`, little-endian elements in C order. Where `kinds` is not
+// EMBED_NULL it takes a byte per tile, how each comes back. `holes` takes the bytes of the kind 0 tiles in file order,
+// `count` of them. Both have room for the unit's rows. Gives the image's bytes, or -1 with the error set
 long long fits_tiled_decoded(const FitsSource *source, const FitsUnit *unit, const EngineArrayExtent *extent,
                              unsigned int flip, unsigned char *out, unsigned long long capacity, unsigned char *kinds,
                              FitsRegion *holes, unsigned long long *count, EngineError *error);

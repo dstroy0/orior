@@ -62,7 +62,7 @@ void r2d_preferences_panels_saved(void)
             continue;
         }
         char text[16];
-        VerbaLinea value = {text, sizeof(text), 0ULL};
+        VerbaLinea value = {text, EMBED_SIZEOF(text), 0ULL};
         // a size is at least the least side of a panel, and so not negative
         mmgr_line_decimal(&value, (unsigned long long)size, 1u);
         (void)mmgr_line_finish(&value);
@@ -75,7 +75,7 @@ void r2d_preferences_panels_saved(void)
 #define R2D_PLAY_STATES 3u
 static const char *const s_play_keys[R2D_PLAY_STATES] = {"r2d.play-mode", "r2d.mute-audio", "r2d.unity-shortcuts"};
 static const char *const s_play_values[R2D_PLAY_STATES][R2D_GAMEVIEW_PLAYS] = {
-    {"focused", "maximized", "unfocused"}, {"false", "true", NULL}, {"false", "true", NULL}};
+    {"focused", "maximized", "unfocused"}, {"false", "true", EMBED_NULL}, {"false", "true", EMBED_NULL}};
 static unsigned int s_play_states[R2D_PLAY_STATES];
 
 // The state of the play taken from the setting `key`. A value that the state does not have changes nothing. 1 where the
@@ -92,7 +92,8 @@ static int r2d_play_applied(const char *key, const char *value)
     {
         return 0;
     }
-    for (unsigned int number = 0u; (number < R2D_GAMEVIEW_PLAYS) && (s_play_values[at][number] != NULL); number += 1u)
+    for (unsigned int number = 0u; (number < R2D_GAMEVIEW_PLAYS) && (s_play_values[at][number] != EMBED_NULL);
+         number += 1u)
     {
         if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = value, .other = s_play_values[at][number],
                         .cap = LABEL_MAX_LEN))
@@ -175,7 +176,7 @@ static void r2d_audio_kept(void)
     if (now.volume != s_audio_saved.volume)
     {
         char number[16];
-        VerbaLinea line = mmgr_line_over(number, sizeof(number));
+        VerbaLinea line = mmgr_line_over(number, EMBED_SIZEOF(number));
         mmgr_line_decimal(&line, now.volume, 1u);
         (void)mmgr_line_finish(&line);
         EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = AUDIO_KEY_VOLUME,
@@ -445,13 +446,13 @@ static void r2d_preferences_opened(R2d *r2d)
     const WindowPosition place = {r2d_middle_of(over.x, over.width, width), r2d_middle_of(over.y, over.height, height),
                                   width, height, 0};
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    VerbaLinea why = mmgr_line_over(reason, EMBED_SIZEOF(reason));
     r2d->preferences_turning = 1;
     r2d->preferences_system = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = r2d->system,
                                          .place = &place, .title = command_line_message("menu.preferences"),
                                          .events = &s_events, .context = r2d, .err_msg = &why);
     r2d->preferences_turning = 0;
-    if (r2d->preferences_system == NULL)
+    if (r2d->preferences_system == EMBED_NULL)
     {
         (void)mmgr_line_finish(&why);
         (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason);
@@ -466,12 +467,12 @@ static void r2d_preferences_opened(R2d *r2d)
 // the window of Preferences closed where it is open, and its rasters given back
 static void r2d_preferences_closed(R2d *r2d)
 {
-    if (r2d->preferences_system != NULL)
+    if (r2d->preferences_system != EMBED_NULL)
     {
         r2d->preferences_turning = 1;
         EMBED_CALL(system_table.close, SystemCfg, .system = r2d->preferences_system);
         EMBED_CALL(system_table.free, SystemCfg, .system = r2d->preferences_system);
-        r2d->preferences_system = NULL;
+        r2d->preferences_system = EMBED_NULL;
         r2d->preferences_turning = 0;
         EMBED_CALL(window_preferences_view.given, WindowPreferencesViewCfg, .view = &r2d->preferences_view);
         // the main window has the focus again, and its outline is lit
@@ -507,18 +508,18 @@ void r2d_preferences_framed(const R2dCfg *args)
         r2d_preferences_closed(r2d);
         return;
     }
-    if (r2d->preferences_system == NULL)
+    if (r2d->preferences_system == EMBED_NULL)
     {
         r2d_preferences_opened(r2d);
     }
-    if (r2d->preferences_system == NULL)
+    if (r2d->preferences_system == EMBED_NULL)
     {
         return;
     }
     EMBED_CALL(window_preferences_view.shown, WindowPreferencesViewCfg, .view = view);
     EMBED_CALL(window_preferences_view.tick, WindowPreferencesViewCfg, .view = view);
     const Raster *const raster = EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg);
-    if (view->pending && (raster->pixels != NULL))
+    if (view->pending && (raster->pixels != EMBED_NULL))
     {
         EMBED_CALL(window_preferences_view.draw, WindowPreferencesViewCfg, .view = view);
         EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->preferences_system, .raster = raster,

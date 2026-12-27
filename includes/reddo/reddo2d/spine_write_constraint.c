@@ -79,13 +79,13 @@ static unsigned int constraint_mapped(const Reddo2dSkeleton *skeleton, unsigned 
 static const Reddo2dRule *constraint_property(const SpineWrite *write, unsigned int record, unsigned int property)
 {
     const Reddo2dRuleRecord *const rows = &write->rules->records[record];
-    return (property < rows->rules) ? &write->rules->rules[rows->first_rule + property] : NULL;
+    return (property < rows->rules) ? &write->rules->rules[rows->first_rule + property] : EMBED_NULL;
 }
 
 // the sign of the row `row` of a property, -1 where the property goes the other way in Spine
 static double constraint_sign(const Reddo2dRule *row)
 {
-    return ((row != NULL) && (row->negate == REDDO2D_RULE_NEGATED)) ? -1.0 : 1.0;
+    return ((row != EMBED_NULL) && (row->negate == REDDO2D_RULE_NEGATED)) ? -1.0 : 1.0;
 }
 
 // The map `map` as the member of its second property. Each number takes the sign of its property
@@ -102,7 +102,7 @@ static void constraint_map_put(SpineWrite *write, unsigned int properties, unsig
     const SpineSource source = {
         .keys = s_map_keys, .keys_count = CONSTRAINT_MAP_VALUES, .value = values, .given = 0xffffffffu};
     const Reddo2dRuleRecord *const rows = &write->rules->records[record];
-    spine_write_opened(write, (to != NULL) ? to->member : "", '{');
+    spine_write_opened(write, (to != EMBED_NULL) ? to->member : "", '{');
     spine_write_rows(write, rows->first_rule, rows->rules, &source);
     spine_write_closed(write, '}');
 }
@@ -111,7 +111,7 @@ static void constraint_map_put(SpineWrite *write, unsigned int properties, unsig
 static void constraint_maps_put(SpineWrite *write, unsigned int place, unsigned int properties, unsigned int mapped)
 {
     const Reddo2dConstraint *const own = &write->skeleton->constraints[place];
-    const unsigned int record = spine_write_record(write, "map", NULL, NULL);
+    const unsigned int record = spine_write_record(write, "map", EMBED_NULL, EMBED_NULL);
     if (record == REDDO2D_NONE)
     {
         return;
@@ -129,7 +129,7 @@ static void constraint_maps_put(SpineWrite *write, unsigned int place, unsigned 
             const int plain = (own->maps == 0u) && (at == 0u) && ((mapped & CONSTRAINT_BIT(from)) != 0u);
             const int taken = plain || ((at < own->maps) && (own->map[at].from == from));
             const Reddo2dTransformMap *const map = plain ? &same : &own->map[at];
-            if (!taken || (row == NULL))
+            if (!taken || (row == EMBED_NULL))
             {
                 continue;
             }
@@ -183,7 +183,7 @@ static void constraint_slider_turned(const SpineWrite *write, int boned, double 
     static const unsigned int s_bone[] = {REDDO2D_SLIDER_FROM, REDDO2D_SLIDER_TO, REDDO2D_SLIDER_MAX,
                                           REDDO2D_SLIDER_LOCAL};
     const unsigned int properties = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = write->rules,
-                                               .name = "properties", .at = NULL, .type = NULL);
+                                               .name = "properties", .at = EMBED_NULL, .type = EMBED_NULL);
     // the read holds the property to the words of its table
     const unsigned int property = (unsigned int)values[REDDO2D_SLIDER_PROPERTY];
     const double sign =
@@ -195,7 +195,7 @@ static void constraint_slider_turned(const SpineWrite *write, int boned, double 
         values[REDDO2D_SLIDER_TIME] = 0.0;
         return;
     }
-    for (unsigned int at = 0u; at < (sizeof(s_bone) / sizeof(s_bone[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_bone) / EMBED_SIZEOF(s_bone[0])); at += 1u)
     {
         values[s_bone[at]] = 0.0;
     }
@@ -215,13 +215,13 @@ static void constraint_put(SpineWrite *write, unsigned int place, unsigned int r
     const int boned = (own->links != 0u) && (slides || (kind == REDDO2D_CONSTRAINT_PHYSICS));
     const SpineName *const targets = (kind == REDDO2D_CONSTRAINT_PATH) ? write->slots : write->bones;
     double values[REDDO2D_CONSTRAINT_VALUES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = own->value, .bytes = sizeof(values));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = own->value, .bytes = EMBED_SIZEOF(values));
     SpineSource source = {.value = values, .given = own->given};
     source.keys = skeleton_record_keys(REDDO2D_SKELETON_CONSTRAINT, kind, &source.keys_count);
     write->line = own->line;
     const unsigned int properties = transforms
                                         ? EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = write->rules,
-                                                     .name = "properties", .at = NULL, .type = NULL)
+                                                     .name = "properties", .at = EMBED_NULL, .type = EMBED_NULL)
                                         : REDDO2D_NONE;
     const unsigned int mapped = transforms ? constraint_mapped(skeleton, place) : 0u;
     if (kind == REDDO2D_CONSTRAINT_IK)
@@ -250,7 +250,7 @@ static void constraint_put(SpineWrite *write, unsigned int place, unsigned int r
         source.texts[2] = spine_write_named("type", s_kinds[kind]);
     }
     source.links[0] = (SpineWriteLinks){.key = "bones", .links = links, .count = own->links};
-    spine_write_opened(write, NULL, '{');
+    spine_write_opened(write, EMBED_NULL, '{');
     spine_write_record_put(write, record, &source);
     if (properties != REDDO2D_NONE)
     {
@@ -278,7 +278,7 @@ static void constraint_kind_put(SpineWrite *write, unsigned int kind)
         if (record == REDDO2D_NONE)
         {
             write->line = skeleton->constraints[at].line;
-            record = spine_write_record(write, s_kinds[kind], NULL, NULL);
+            record = spine_write_record(write, s_kinds[kind], EMBED_NULL, EMBED_NULL);
             if (record == REDDO2D_NONE)
             {
                 return;
@@ -314,7 +314,7 @@ void spine_write_constraints(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
     const unsigned int first = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = write->rules,
-                                          .name = s_kinds[0], .at = NULL, .type = NULL);
+                                          .name = s_kinds[0], .at = EMBED_NULL, .type = EMBED_NULL);
     const int listed = (first != REDDO2D_NONE) && (write->rules->records[first].type[0] != '\0');
     for (unsigned int kind = 0u; !listed && (kind < REDDO2D_CONSTRAINT_KINDS); kind += 1u)
     {
@@ -329,7 +329,8 @@ void spine_write_constraints(SpineWrite *write)
          (write->answer == REDDO2D_READ) && (at != REDDO2D_NONE); at = constraint_next(skeleton, at))
     {
         write->line = skeleton->constraints[at].line;
-        const unsigned int record = spine_write_record(write, s_kinds[skeleton->constraints[at].kind], NULL, NULL);
+        const unsigned int record =
+            spine_write_record(write, s_kinds[skeleton->constraints[at].kind], EMBED_NULL, EMBED_NULL);
         if (record != REDDO2D_NONE)
         {
             constraint_put(write, at, record);

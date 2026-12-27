@@ -35,10 +35,10 @@ static const char *const query_mmgr_line[] = {"deps/mmgr/src/ascii_persona_bitor
                                               "deps/mmgr/src/verbum_scrutor/*.c",
                                               "deps/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
                                               "deps/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-                                              NULL};
+                                              EMBED_NULL};
 // MMgr's include folders and settings, which every compile of MMgr's sources gets
 static const char *const query_mmgr_includes[] = {"deps/mmgr/include", "deps/mmgr/src", "deps/embedded_types/include",
-                                                  "deps/mmgr/test/support", NULL};
+                                                  "deps/mmgr/test/support", EMBED_NULL};
 static const char *const query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
                                                   "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
 #if defined(__linux__) && defined(__aarch64__)
@@ -46,7 +46,7 @@ static const char *const query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR
                                                   // the outline helpers need the C library
                                                   "-mno-outline-atomics",
 #endif
-                                                  NULL};
+                                                  EMBED_NULL};
 
 #define QUERY_RUNS_MAX 4096u
 

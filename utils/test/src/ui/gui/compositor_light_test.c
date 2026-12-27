@@ -56,7 +56,7 @@ static int blurred(embed_u32 *field, embed_u32 width, embed_u32 height, float si
                                     .height = height,
                                     .stride = width,
                                     .work = s_work,
-                                    .work_bytes = sizeof(s_work),
+                                    .work_bytes = EMBED_SIZEOF(s_work),
                                     .sigma = sigma};
     return scalar ? compositor_blur_table.blur_scalar(&blur) : compositor_blur_table.blur(&blur);
 }
@@ -127,14 +127,14 @@ static void blurs_checked(void)
               "a blur spreads a point the same way left and right, and up and down, and not to the far corner");
     field_filled(0u, 0xffffffffu);
     cli_check(EMBED_CALL(compositor_blur_table.blur, CompositorBlurCfg, .pixels = s_field, .width = TEST_SIDE,
-                         .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work, .work_bytes = sizeof(s_work),
+                         .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work, .work_bytes = EMBED_SIZEOF(s_work),
                          .sigma = 2.0f, .sigma_down = 0.0f, .apart = 1u) &&
                   (at_field(13u, 15u) != 0u) && (at_field(13u, 15u) == at_field(17u, 15u)) &&
                   (at_field(15u, 14u) == 0u) && (at_field(15u, 16u) == 0u),
               "a blur with its sigmas apart spreads a point across alone where the sigma down is 0");
     field_filled(0u, 0xffffffffu);
     cli_check(EMBED_CALL(compositor_blur_table.blur_scalar, CompositorBlurCfg, .pixels = s_field, .width = TEST_SIDE,
-                         .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work, .work_bytes = sizeof(s_work),
+                         .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work, .work_bytes = EMBED_SIZEOF(s_work),
                          .sigma = 0.0f, .sigma_down = 2.0f, .apart = 1u) &&
                   (at_field(15u, 13u) != 0u) && (at_field(14u, 15u) == 0u),
               "a blur with its sigmas apart spreads a point down alone where the sigma across is 0");
@@ -147,7 +147,7 @@ static void blurs_checked(void)
     }
     cli_check(EMBED_CALL(compositor_blur_table.shadow, CompositorShadowCfg, .target = s_field, .source = s_other,
                          .width = TEST_SIDE, .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work,
-                         .work_bytes = sizeof(s_work), .sigma = 1.5f, .color = 0x80000000u) &&
+                         .work_bytes = EMBED_SIZEOF(s_work), .sigma = 1.5f, .color = 0x80000000u) &&
                   (at_field(15u, 15u) == 0x80000000u) && (at_field(0u, 0u) == 0u) &&
                   ((at_field(5u, 15u) >> 24u) < 0x80u) && ((at_field(5u, 15u) >> 24u) > 0u),
               "a shadow is its color inside the sprite, soft at its edge, and clear far from it");
@@ -254,7 +254,7 @@ static void lights_checked(void)
 // the dirty tiles of surface 0 made into the check's raster
 static embed_u32 composed(void)
 {
-    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_raster, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_raster, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     return EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                       .raster = &raster);
 }
@@ -263,7 +263,7 @@ static void regions_checked(void)
 {
     const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u, 16u, 64u, 2u, 64u, 64u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
+                         .block = s_block, .bytes = EMBED_SIZEOF(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
                              .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR) &&
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 0u,
@@ -289,10 +289,10 @@ static void regions_checked(void)
     cli_check((composed() == 1u) && (s_raster[(8u * TEST_WIDTH) + 8u] == 0xff404040u),
               "a surface opens with a white light from no place, and a lit region shows as it is");
     cli_check(EMBED_CALL(compositor_light.set, CompositorLightsCfg, .compositor = &s_compositor, .surface = 0u,
-                         .lights = NULL, .count = 0u, .ambient = 0u) &&
+                         .lights = EMBED_NULL, .count = 0u, .ambient = 0u) &&
                   (composed() == 1u) && (s_raster[(9u * TEST_WIDTH) + 9u] == 0xff000000u) &&
                   !EMBED_CALL(compositor_light.set, CompositorLightsCfg, .compositor = &s_compositor, .surface = 0u,
-                              .lights = NULL, .count = COMPOSITOR_LIGHTS + 1u),
+                              .lights = EMBED_NULL, .count = COMPOSITOR_LIGHTS + 1u),
               "a change of the lights draws a lit region again, and more lights than the table holds change nothing");
 }
 

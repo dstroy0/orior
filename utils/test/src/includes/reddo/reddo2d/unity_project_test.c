@@ -34,7 +34,7 @@ static int same(const char *one, const char *other)
 static const char *path_of(const char *name)
 {
     static char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, s_folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -54,7 +54,7 @@ static int wrote(const char *name, const char *text)
 static void noted(void *context, unsigned int reason, const char *path, const char *other)
 {
     unsigned int *const late = (unsigned int *)context;
-    if ((late != NULL) && (*late != 0u))
+    if ((late != EMBED_NULL) && (*late != 0u))
     {
         *late = (wrote("game/Packages/own/late.png.meta", CHECK_META("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")) &&
                  wrote("game/Packages/own/later.png.meta", CHECK_META("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")))
@@ -63,11 +63,11 @@ static void noted(void *context, unsigned int reason, const char *path, const ch
     }
     s_noted += 1u;
     s_reason = reason;
-    VerbaLinea line = mmgr_line_over(s_path, sizeof(s_path));
+    VerbaLinea line = mmgr_line_over(s_path, EMBED_SIZEOF(s_path));
     mmgr_line_put(&line, path);
     (void)mmgr_line_finish(&line);
-    line = mmgr_line_over(s_other, sizeof(s_other));
-    mmgr_line_put(&line, (other != NULL) ? other : "");
+    line = mmgr_line_over(s_other, EMBED_SIZEOF(s_other));
+    mmgr_line_put(&line, (other != EMBED_NULL) ? other : "");
     (void)mmgr_line_finish(&line);
 }
 
@@ -99,12 +99,12 @@ static const unsigned char *guid_of(const char *text)
     return guid;
 }
 
-// whether the asset with the guid `guid` is at the path `path`, and at none where `path` is NULL
+// whether the asset with the guid `guid` is at the path `path`, and at none where `path` is EMBED_NULL
 static int asset_is(const char *guid, const char *path)
 {
     const char *const found =
         EMBED_CALL(unity_project.found, UnityProjectCfg, .project_read = &s_project, .guid = guid_of(guid));
-    return (path == NULL) ? (found == NULL) : ((found != NULL) && same(found, path));
+    return (path == EMBED_NULL) ? (found == EMBED_NULL) : ((found != EMBED_NULL) && same(found, path));
 }
 
 static void guids_checked(void)
@@ -141,7 +141,7 @@ static void project_checked(void)
                   same(s_project.top, path_of("game")) && (s_noted == 0u),
               "the top of a project is the nearest folder with its two folders");
     cli_check((s_project.count == 2u) && asset_is(CHECK_BALL, "Assets/a.png") &&
-                  asset_is(CHECK_SCRIPT, "Assets/x/b.cs") && asset_is(CHECK_OTHER, NULL),
+                  asset_is(CHECK_SCRIPT, "Assets/x/b.cs") && asset_is(CHECK_OTHER, EMBED_NULL),
               "each asset has its path by its guid, and a guid of no asset gives none");
     ended();
     cli_check((begun(path_of("game")) == REDDO2D_READ) && same(s_project.top, path_of("game")) &&
@@ -181,7 +181,8 @@ static void noted_checked(void)
     ended();
     cli_check(folder_made("loose") && (begun(path_of("loose/Level.unity")) == REDDO2D_READ) &&
                   same(s_project.top, path_of("loose")) && (s_project.count == 0u) && (s_noted == 1u) &&
-                  (s_reason == REDDO2D_NAME_UNKNOWN) && same(s_path, path_of("loose")) && asset_is(CHECK_BALL, NULL),
+                  (s_reason == REDDO2D_NAME_UNKNOWN) && same(s_path, path_of("loose")) &&
+                  asset_is(CHECK_BALL, EMBED_NULL),
               "a file in no project has its own folder as the top, and the caller gets that");
     ended();
     static char path[REDDO2D_ART_PATH + 1u];
@@ -210,7 +211,7 @@ static void loose_checked(void)
     for (unsigned int at = 0u; at <= UNITY_PROJECT_LOOSE; at += 1u)
     {
         char name[64];
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
         mmgr_line_put(&line, "loose/deep/");
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);
@@ -255,7 +256,7 @@ static void hidden_checked(void)
 static void many_checked(void)
 {
     char name[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&line, "many/Assets");
     for (unsigned int at = 0u; at < 40u; at += 1u)
     {
@@ -266,13 +267,13 @@ static void many_checked(void)
     for (unsigned int at = 0u; at < 300u; at += 1u)
     {
         char text[128];
-        VerbaLinea guid = mmgr_line_over(text, sizeof(text));
+        VerbaLinea guid = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&guid, "fileFormatVersion: 2\nguid: ");
         mmgr_line_hex(&guid, (at * 7919u) & 0xffffu, 32u);
         mmgr_line_ch(&guid, '\n');
         (void)mmgr_line_finish(&guid);
         char path[REDDO2D_ART_PATH];
-        VerbaLinea file = mmgr_line_over(path, sizeof(path));
+        VerbaLinea file = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&file, name);
         mmgr_line_ch(&file, '/');
         mmgr_line_decimal(&file, at, 1u);
@@ -286,11 +287,11 @@ static void many_checked(void)
     for (unsigned int at = 0u; at < 300u; at += 1u)
     {
         char guid[UNITY_GUID_DIGITS + 1u];
-        VerbaLinea digits = mmgr_line_over(guid, sizeof(guid));
+        VerbaLinea digits = mmgr_line_over(guid, EMBED_SIZEOF(guid));
         mmgr_line_hex(&digits, (at * 7919u) & 0xffffu, 32u);
         (void)mmgr_line_finish(&digits);
         char path[REDDO2D_ART_PATH];
-        VerbaLinea file = mmgr_line_over(path, sizeof(path));
+        VerbaLinea file = mmgr_line_over(path, EMBED_SIZEOF(path));
         // the path from the top of the project, after `many/`
         mmgr_line_put(&file, name + 5u);
         mmgr_line_ch(&file, '/');

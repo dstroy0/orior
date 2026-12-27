@@ -81,7 +81,7 @@ void servers_recv_edit(const ServersRecvCtx *args);
 // each setting the server requests: Python's and its analysis given, every other left to its own default
 void servers_recv_configuration(const ServersRecvCtx *args);
 
-// the message of a server's report, NULL where it has none
+// the message of a server's report, EMBED_NULL where it has none
 const char *servers_emit_message_get(const ServersEmitCtx *args);
 
 // whether the text stored as `entry`, names one to a line, contains a certain line. That line is `length` bytes of

@@ -59,7 +59,7 @@ int plane_lag_device(SimResults *results, const unsigned char *bits, unsigned in
     int ok = sim_status_check(results, !platform_device_crossed_into(device_bits, bits, count), "bits to the device");
     ok = ok && sim_status_check(results,
                                 !platform_device_filled(device_longest, (unsigned char)(0),
-                                                        (embed_word)count * sizeof(unsigned int)),
+                                                        (embed_word)count * EMBED_SIZEOF(unsigned int)),
                                 "lag clear");
     if (ok)
     {
@@ -68,10 +68,10 @@ int plane_lag_device(SimResults *results, const unsigned char *bits, unsigned in
         PLATFORM_DEVICE_LAUNCH(plane_lag_kernel, blocks, PLANE_THREADS, count, device_bits, count, device_longest);
         ok = sim_status_check(results, !platform_device_waited(), "lag kernel launch");
     }
-    ok = ok &&
-         sim_status_check(
-             results, !platform_device_crossed_out(longest, device_longest, (embed_word)count * sizeof(unsigned int)),
-             "lag read");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_out(longest, device_longest,
+                                                             (embed_word)count * EMBED_SIZEOF(unsigned int)),
+                                "lag read");
     return ok;
 }
 
@@ -98,7 +98,7 @@ unsigned long long plane_spread(const unsigned char *bits, unsigned int count, u
     static long long s_ones[1u << PLANE_SCALES];
     const unsigned int classes = 1u << scale;
     const unsigned int size = count / classes;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_ones, .bytes = classes * sizeof(long long), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_ones, .bytes = classes * EMBED_SIZEOF(long long), .val = 0u);
     for (unsigned int bit = 0u; bit < classes * size; bit += 1u)
     {
         const unsigned int place = (by_block != 0) ? (bit / size) : (bit % classes);
@@ -125,10 +125,10 @@ void plane_depth(const PlaneExtent &extent, unsigned int *depth)
     const long long width = (long long)extent.width;
     const long long step_row[4] = {-1LL, 1LL, 0LL, 0LL};
     const long long step_column[4] = {0LL, 0LL, -1LL, 1LL};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = depth, .bytes = extent.cell_count * sizeof(unsigned int), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = depth, .bytes = extent.cell_count * EMBED_SIZEOF(unsigned int), .val = 0u);
     // the cells of one level and of the next, each in a cell of the temporary tier: a cell is on one level alone
-    long long *frontier = (long long *)plane_taken(extent.cell_count, sizeof(long long), 1);
-    long long *next = (long long *)plane_taken(extent.cell_count, sizeof(long long), 1);
+    long long *frontier = (long long *)plane_taken(extent.cell_count, EMBED_SIZEOF(long long), 1);
+    long long *next = (long long *)plane_taken(extent.cell_count, EMBED_SIZEOF(long long), 1);
     embed_word frontier_count = 0u;
     for (long long row = 0LL; row < height; row += 1LL)
     {

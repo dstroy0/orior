@@ -26,8 +26,8 @@ void r2d_skeleton_highlight_laid(const R2dSkeletonHighlightCfg *args);
 // the paint refuses
 int r2d_skeleton_highlight_drawn(const R2dSkeletonHighlightCfg *args);
 
-// The calls go over the `count` outlines at `outlines_read`, with their places at `places_read`. `picks_read` is NULL
-// for no selection, and `lead` and `hovered` are REDDO2D_NONE for none
+// The calls go over the `count` outlines at `outlines_read`, with their places at `places_read`. `picks_read` is
+// EMBED_NULL for no selection, and `lead` and `hovered` are REDDO2D_NONE for none
 struct R2dSkeletonHighlightCfg
 {
     const Reddo2dBakeOutline *outlines_read;

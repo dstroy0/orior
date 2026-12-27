@@ -35,23 +35,23 @@ static void proc_walk(const EachNameIsFolderCfg *args)
 {
     ProcWalk *const walk = (ProcWalk *)args->context;
     // Explicit cast reads the byte as its code point
-    if (!args->is_folder || !(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->name[0]})) ||
+    if (!args->is_folder || !(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->name[0]})) ||
         (walk->count >= walk->capacity))
     {
         return;
     }
     char path[64];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&line, "/proc/");
     mmgr_line_put(&line, args->name);
     mmgr_line_put(&line, "/stat");
     char stat[1024];
     // the call reads the file's bytes as bytes into text that it reads as characters
     const unsigned long long size = (mmgr_line_finish(&line) != 0ULL)
-                                        ? qry_member_file_read(path, (unsigned char *)stat, sizeof(stat) - 1u)
+                                        ? qry_member_file_read(path, (unsigned char *)stat, EMBED_SIZEOF(stat) - 1u)
                                         : QRY_MEMBER_UNREAD;
     // QRY_MEMBER_UNREAD is above every size
-    if ((size == 0ULL) || (size >= sizeof(stat)))
+    if ((size == 0ULL) || (size >= EMBED_SIZEOF(stat)))
     {
         return;
     }
@@ -59,7 +59,7 @@ static void proc_walk(const EachNameIsFolderCfg *args)
     const char *const close =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = stat,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = stat, .cap = POOL_BYTES}), .byte = ')');
-    if (close == NULL)
+    if (close == EMBED_NULL)
     {
         return;
     }
@@ -107,9 +107,9 @@ unsigned int arguments_own_read(const char **words, unsigned int capacity)
     static char s_text[ARGUMENTS_TEXT];
     const int file = kernel_open("/proc/self/cmdline", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     unsigned long long used = 0ULL;
-    while ((file >= 0) && (used + 1ULL < sizeof(s_text)))
+    while ((file >= 0) && (used + 1ULL < EMBED_SIZEOF(s_text)))
     {
-        const unsigned long long room = sizeof(s_text) - 1u - used;
+        const unsigned long long room = EMBED_SIZEOF(s_text) - 1u - used;
         const kernel_ssize count = kernel_read(file, s_text + used, (embed_word)room);
         // a count that is positive fits an unsigned long long
         if ((count <= 0) || ((unsigned long long)count > room))
@@ -124,12 +124,12 @@ unsigned int arguments_own_read(const char **words, unsigned int capacity)
     }
     s_text[used] = '\0';
     // the program's own name first, passed over
-    unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = s_text, .cap = sizeof(s_text)}) + 1ULL;
+    unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = s_text, .cap = EMBED_SIZEOF(s_text)}) + 1ULL;
     while ((at < used) && (reserved < capacity))
     {
         words[reserved] = s_text + at;
         reserved += 1u;
-        at += cellul.len(&(CatenaFinitaCfg){.src = s_text + at, .cap = sizeof(s_text)}) + 1ULL;
+        at += cellul.len(&(CatenaFinitaCfg){.src = s_text + at, .cap = EMBED_SIZEOF(s_text)}) + 1ULL;
     }
     return reserved;
 }
@@ -140,16 +140,16 @@ int raised_run(const RaisedRunCtx *args)
     const char *words[RAISED_WORDS + 2u];
     words[0] = "pkexec";
     unsigned int count = 0u;
-    while ((count < RAISED_WORDS) && (args->words[count] != NULL))
+    while ((count < RAISED_WORDS) && (args->words[count] != EMBED_NULL))
     {
         words[count + 1u] = args->words[count];
         count += 1u;
     }
-    words[count + 1u] = NULL;
+    words[count + 1u] = EMBED_NULL;
     PlatformProgram child;
-    if ((args->words[count] != NULL) ||
+    if ((args->words[count] != EMBED_NULL) ||
         !EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_OWN))
+                    .folder = EMBED_NULL, .output = QUERY_OUTPUT_OWN))
     {
         mmgr_line_put(args->err_msg, command_line_message("elevate.pkexec-not-started"));
         return 0;
@@ -172,7 +172,7 @@ int raised_held(void)
 
 int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
-    const char *const words[5] = {"/bin/cp", "--", args->from_text, args->to, NULL};
+    const char *const words[5] = {"/bin/cp", "--", args->from_text, args->to, EMBED_NULL};
     long long code = 1LL;
     if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
     {

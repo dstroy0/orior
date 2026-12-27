@@ -60,7 +60,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     // the mixes are a few rows, and so their count fits an unsigned int
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_mixes) / sizeof(s_mixes[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_mixes) / EMBED_SIZEOF(s_mixes[0])); at += 1u)
     {
         const CheckMix *const mix = &s_mixes[at];
         float under[3];

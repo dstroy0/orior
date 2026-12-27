@@ -18,9 +18,9 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err_msg = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     // a list with no tree saves nothing
-    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = NULL);
+    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = EMBED_NULL);
 }
 
 void tearDown(void)
@@ -62,8 +62,7 @@ void test_bookmarks_hold_their_order(void)
     bookmark_is(0u, "b.c", 9u);
     bookmark_is(1u, "a.c", 2u);
     unsigned int line = 0u;
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = 2u, .path_out = s_why, .line_out = &line));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = 2u, .path_out = s_why, .line_out = &line));
 }
 
 void test_a_path_past_its_bound_and_a_full_list_refuse(void)

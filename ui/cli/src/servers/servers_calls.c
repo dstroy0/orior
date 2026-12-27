@@ -43,7 +43,7 @@ typedef struct
     VerbaLinea *err_msg;
 } ServersCallsCtx;
 // The tree's call hierarchy in its write: the tree's top, and the tree's file that the calls are in, where they are the
-// asked function's. NULL where each is in its own. Also where it goes, and whether one is there
+// asked function's. EMBED_NULL where each is in its own. Also where it goes, and whether one is there
 typedef struct
 {
     const char *tree;

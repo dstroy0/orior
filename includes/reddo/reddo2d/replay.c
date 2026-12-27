@@ -89,8 +89,8 @@ unsigned int reddo2d_replay_written(const Reddo2dReplayCfg *args)
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
     const unsigned int answer =
-        (bytes == NULL) ? REDDO2D_NO_CELL
-                        : (platform_file_written(args->path, bytes, size) ? REDDO2D_READ : REDDO2D_UNWRITTEN);
+        (bytes == EMBED_NULL) ? REDDO2D_NO_CELL
+                              : (platform_file_written(args->path, bytes, size) ? REDDO2D_READ : REDDO2D_UNWRITTEN);
     platform_text_ended(text);
     return answer;
 }
@@ -102,7 +102,7 @@ static unsigned int replay_run_read(StatementWord word, unsigned int from, unsig
     char digits[REPLAY_RUN_DIGITS + 1u];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = word.text + from, .bytes = REPLAY_RUN_DIGITS);
     digits[REPLAY_RUN_DIGITS] = '\0';
-    const char *end = NULL;
+    const char *end = EMBED_NULL;
     const embed_u64 value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = &end, .base = 16u);
     for (unsigned int at = 0u; at < REPLAY_RUN_BYTES; at += 1u)
     {
@@ -163,7 +163,7 @@ static unsigned int replay_line_read(StatementLine line, Reddo2dReplayLine *made
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
     unsigned int answer = statement_words_split(line.text, line.length, words, &count);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = sizeof(Reddo2dReplayLine));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = EMBED_SIZEOF(Reddo2dReplayLine));
     double step = 0.0;
     answer = (answer != REDDO2D_READ) ? answer : ((count < 2u) ? REDDO2D_UNKNOWN : statement_number(words[0], &step));
     if (answer != REDDO2D_READ)
@@ -234,7 +234,7 @@ static unsigned int replay_head_read(const char *text, unsigned int length, cons
 unsigned int reddo2d_replay_read(const Reddo2dReplayCfg *args)
 {
     Reddo2dReplay *const replay = args->replay;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = replay, .val = 0, .bytes = sizeof(Reddo2dReplay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = replay, .val = 0, .bytes = EMBED_SIZEOF(Reddo2dReplay));
     *args->line_out = 0u;
     unsigned long long size = 0ULL;
     if (!platform_file_size(args->path, &size))
@@ -247,10 +247,10 @@ unsigned int reddo2d_replay_read(const Reddo2dReplayCfg *args)
     }
     char *const text = (char *)g_platform_guard->temporary_buf_alloc(size + 1ULL, args->owner);
     unsigned long long got = 0ULL;
-    if ((text == NULL) || !platform_file_read(args->path, text, size, &got) || (got != size))
+    if ((text == EMBED_NULL) || !platform_file_read(args->path, text, size, &got) || (got != size))
     {
         g_platform_guard->buf_release(text, args->owner);
-        return (text == NULL) ? REDDO2D_NO_CELL : REDDO2D_UNREAD;
+        return (text == EMBED_NULL) ? REDDO2D_NO_CELL : REDDO2D_UNREAD;
     }
     // a record is 256 MiB at most, which an unsigned int holds
     const unsigned int length = (unsigned int)size;
@@ -262,10 +262,11 @@ unsigned int reddo2d_replay_read(const Reddo2dReplayCfg *args)
     {
         at = statement_line(text, length, at).next;
     }
-    replay->lines = (answer == REDDO2D_READ) ? (Reddo2dReplayLine *)g_platform_guard->persistent_buf_alloc(
-                                                   ((embed_word)lines + 1u) * sizeof(Reddo2dReplayLine), args->owner)
-                                             : NULL;
-    answer = ((answer == REDDO2D_READ) && (replay->lines == NULL)) ? REDDO2D_NO_CELL : answer;
+    replay->lines = (answer == REDDO2D_READ)
+                        ? (Reddo2dReplayLine *)g_platform_guard->persistent_buf_alloc(
+                              ((embed_word)lines + 1u) * EMBED_SIZEOF(Reddo2dReplayLine), args->owner)
+                        : EMBED_NULL;
+    answer = ((answer == REDDO2D_READ) && (replay->lines == EMBED_NULL)) ? REDDO2D_NO_CELL : answer;
     answer = (answer == REDDO2D_READ) ? replay_lines_read(replay, text, length, first, args->line_out) : answer;
     g_platform_guard->buf_release(text, args->owner);
     if (answer != REDDO2D_READ)
@@ -316,7 +317,7 @@ unsigned int reddo2d_replay_checked(const Reddo2dReplayCfg *args)
 void reddo2d_replay_ended(const Reddo2dReplayCfg *args)
 {
     g_platform_guard->buf_release(args->replay->lines, args->owner);
-    args->replay->lines = NULL;
+    args->replay->lines = EMBED_NULL;
     args->replay->count = 0u;
     args->replay->at = 0u;
 }

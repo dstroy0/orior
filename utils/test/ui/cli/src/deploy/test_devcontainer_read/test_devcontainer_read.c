@@ -9,8 +9,8 @@
 // test_devcontainer.c: an image's container mounts the tree and runs its commands there, a Dockerfile is built from its
 // context with its args, a compose description brings up its service, and a description with nothing to build reports
 // so
-#include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static Plan s_plan;
@@ -35,11 +35,11 @@ static void tree_written(const char *folder, const char *description, const char
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = ".devcontainer", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
     cli_unity_file(s_dir, at, description);
-    const char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir,
-                                         .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '/');
-    const char *const backslash = EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir,
-                                             .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '\\');
-    const char *const base = (backslash > slash) ? backslash + 1 : ((slash != NULL) ? slash + 1 : s_dir);
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir, .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '/');
+    const char *const backslash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir, .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '\\');
+    const char *const base = (backslash > slash) ? backslash + 1 : ((slash != EMBED_NULL) ? slash + 1 : s_dir);
     memor.cpy(&(MemoriaCfg){.dst = s_base, .src = base, .bytes = CLI_UNITY_LENGTH(base) + 1ULL});
 }
 
@@ -84,12 +84,12 @@ static int same_path(const char *one, const char *other)
 // `text` with s_base in place of `{name}`, in s_named
 static const char *with_base(const char *text)
 {
-    VerbaLinea line = {s_named, sizeof(s_named), 0ULL};
-    const char *const mark = cellul.find(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = "{name}", .other_cap = POOL_BYTES});
+    VerbaLinea line = {s_named, EMBED_SIZEOF(s_named), 0ULL};
+    const char *const mark =
+        cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = "{name}", .other_cap = POOL_BYTES});
     // the mark lies in the text, at or past its start
-    mmgr_line_put_n(&line, text, (mark != NULL) ? (unsigned long long)(mark - text) : CLI_UNITY_LENGTH(text));
-    if (mark != NULL)
+    mmgr_line_put_n(&line, text, (mark != EMBED_NULL) ? (unsigned long long)(mark - text) : CLI_UNITY_LENGTH(text));
+    if (mark != EMBED_NULL)
     {
         mmgr_line_put(&line, s_base);
         mmgr_line_put(&line, mark + 6);
@@ -121,8 +121,8 @@ static void build_planned(char *image)
                  ".devcontainer.json");
     TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_root.plan, DevcontainerRootCfg, .root = s_dir, .plan_out = &s_plan,
                                 .err_msg = &s_err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_plan_words.plan_build_words, DevcontainerPlanWordsCfg,
-                                .plan = &s_plan, .words = words_emptied(), .image = image));
+    TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_plan_words.plan_build_words, DevcontainerPlanWordsCfg, .plan = &s_plan,
+                                .words = words_emptied(), .image = image));
 }
 
 // a compose description read into s_plan and its compose words made
@@ -134,14 +134,14 @@ static void compose_planned(void)
                  ".devcontainer/devcontainer.json");
     TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_root.plan, DevcontainerRootCfg, .root = s_dir, .plan_out = &s_plan,
                                 .err_msg = &s_err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg,
-                                .plan = &s_plan, .words = words_emptied()));
+    TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = &s_plan,
+                                .words = words_emptied()));
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -168,11 +168,11 @@ void test_the_containers_settings_name_the_folder(void)
 {
     image_planned();
     TEST_ASSERT_EQUAL_UINT(2u, s_plan.env.count);
-    TEST_ASSERT_EQUAL_STRING("TREE", EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                                .plan = &s_plan, .at = s_plan.env.at[0]));
-    TEST_ASSERT_EQUAL_STRING(with_base("/workspaces/{name}"),
-                             EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan,
-                                        .at = s_plan.env.at[1]));
+    TEST_ASSERT_EQUAL_STRING("TREE", EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan,
+                                                .at = s_plan.env.at[0]));
+    TEST_ASSERT_EQUAL_STRING(
+        with_base("/workspaces/{name}"),
+        EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.env.at[1]));
 }
 
 void test_the_tree_is_mounted(void)
@@ -181,7 +181,7 @@ void test_the_tree_is_mounted(void)
     image_planned();
     EMBED_CALL(devcontainer_plan_words_image.plan_run_words, DevcontainerPlanWordsImageCfg, .plan = &s_plan,
                .image_read = "python:3.12", .words = words_emptied());
-    VerbaLinea line = {bind, sizeof(bind), 0ULL};
+    VerbaLinea line = {bind, EMBED_SIZEOF(bind), 0ULL};
     mmgr_line_put(&line, "type=bind,source=");
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, ",target=");
@@ -251,9 +251,9 @@ void test_the_image_is_named_for_the_container(void)
     char image[PATH_MAX_LEN];
     char required[PATH_MAX_LEN];
     build_planned(image);
-    VerbaLinea line = {required, sizeof(required), 0ULL};
-    mmgr_line_put(&line, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan,
-                                    .at = s_plan.name));
+    VerbaLinea line = {required, EMBED_SIZEOF(required), 0ULL};
+    mmgr_line_put(
+        &line, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.name));
     mmgr_line_put(&line, "-image");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(required, image);
@@ -298,8 +298,8 @@ void test_the_tree_is_in_the_folder_the_description_names(void)
 {
     char image[PATH_MAX_LEN];
     build_planned(image);
-    TEST_ASSERT_EQUAL_STRING("/src", EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                                .plan = &s_plan, .at = s_plan.folder));
+    TEST_ASSERT_EQUAL_STRING("/src", EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan,
+                                                .at = s_plan.folder));
 }
 
 void test_a_compose_description_names_its_files_adjacent_it(void)
@@ -326,8 +326,8 @@ void test_a_compose_description_fetches_up_its_service(void)
 {
     compose_planned();
     TEST_ASSERT_EQUAL_INT(SOURCE_COMPOSE, s_plan.source);
-    TEST_ASSERT_EQUAL_STRING("app", EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                               .plan = &s_plan, .at = s_plan.service));
+    TEST_ASSERT_EQUAL_STRING("app", EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan,
+                                               .at = s_plan.service));
 }
 
 void test_a_description_with_nothing_to_build_reports_it(void)

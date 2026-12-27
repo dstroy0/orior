@@ -58,14 +58,14 @@ static Reddo2dPsdSpan psd_trimmed(const char *text, unsigned int from, unsigned 
 static unsigned int psd_tag_found(const char *name, Reddo2dPsdSpan span)
 {
     char word[REDDO2D_CHAIN_BYTES] = {0};
-    if (span.length >= sizeof(word))
+    if (span.length >= EMBED_SIZEOF(word))
     {
         return REDDO2D_PSD_TAGS;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = name + span.from, .bytes = span.length);
     unsigned int at = 0u;
-    while ((at < REDDO2D_PSD_TAGS) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_tags[at], .cap = sizeof(word), .ci = 1))
+    while ((at < REDDO2D_PSD_TAGS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_tags[at],
+                                                  .cap = EMBED_SIZEOF(word), .ci = 1))
     {
         at += 1u;
     }
@@ -192,7 +192,7 @@ static void psd_joined(PsdRead *read, unsigned int record, char *text, const cha
                        const char *after, unsigned int after_length)
 {
     char joined[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(joined, sizeof(joined));
+    VerbaLinea line = mmgr_line_over(joined, EMBED_SIZEOF(joined));
     (void)mmgr_line_put_n(&line, before, before_length);
     mmgr_line_put(&line, text);
     (void)mmgr_line_put_n(&line, after, after_length);
@@ -201,7 +201,7 @@ static void psd_joined(PsdRead *read, unsigned int record, char *text, const cha
         psd_refused(read, REDDO2D_TEXT_LONG, record);
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = joined, .bytes = sizeof(joined));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = joined, .bytes = EMBED_SIZEOF(joined));
 }
 
 // The patterns of `tag` in the groups round `record` put on `text`, the nearest group first. A record with the tag
@@ -292,7 +292,7 @@ static void psd_folders_put(PsdRead *read, unsigned int record, int skins, char 
                 psd_refused(read, REDDO2D_NAME_UNKNOWN, at);
             }
             psd_joined(read, record, text, "/", 1u, "", 0u);
-            psd_joined(read, record, text, folder, psd_length(folder, sizeof(folder)), "", 0u);
+            psd_joined(read, record, text, folder, psd_length(folder, EMBED_SIZEOF(folder)), "", 0u);
         }
         at = read->args->records[at].parent;
     }
@@ -311,7 +311,7 @@ static void psd_number_put(PsdRead *read, unsigned int record, unsigned int tag,
     char text[REDDO2D_CHAIN_BYTES];
     psd_value_put(read, at, tag, text);
     const char *end = text;
-    const unsigned int length = psd_length(text, sizeof(text));
+    const unsigned int length = psd_length(text, EMBED_SIZEOF(text));
     const float value = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = text, .end = &end);
     const int whole =
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = PSD_NUMBERS) == length) &&
@@ -348,7 +348,7 @@ static unsigned int psd_trim_read(PsdRead *read, unsigned int record)
     }
     for (unsigned int each = 0u; each < 6u; each += 1u)
     {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_trims[each].word, .cap = sizeof(word),
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_trims[each].word, .cap = EMBED_SIZEOF(word),
                        .ci = 1))
         {
             return s_trims[each].trim;
@@ -367,7 +367,7 @@ static void psd_records_read(PsdRead *read)
         const unsigned int at = left - 1u;
         const PsdReadLayer *const layer = &read->args->layers[at];
         Reddo2dPsdRecord *const record = &read->args->records[at];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0, .bytes = sizeof(*record));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0, .bytes = EMBED_SIZEOF(*record));
         record->parent = group;
         record->base = REDDO2D_NONE;
         record->swallowed = REDDO2D_NONE;
@@ -426,7 +426,8 @@ static unsigned int psd_bone_made(PsdRead *read, unsigned int record, unsigned i
     psd_text_ended(read, record, PSD_NAME_SPECIAL, name);
     for (unsigned int at = 0u; at < set->bones_count; at += 1u)
     {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = set->bones[at].name, .other = name, .cap = sizeof(name)))
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = set->bones[at].name, .other = name,
+                       .cap = EMBED_SIZEOF(name)))
         {
             return at;
         }
@@ -437,7 +438,7 @@ static unsigned int psd_bone_made(PsdRead *read, unsigned int record, unsigned i
         return parent;
     }
     Reddo2dPsdBone *const bone = &set->bones[set->bones_count];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bone->name, .src = name, .bytes = sizeof(name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bone->name, .src = name, .bytes = EMBED_SIZEOF(name));
     bone->parent = parent;
     bone->first = REDDO2D_NONE;
     set->bones_count += 1u;
@@ -480,20 +481,20 @@ static void psd_image_named(PsdRead *read, Reddo2dPsdImage *image)
     char name[REDDO2D_CHAIN_BYTES];
     char plain[REDDO2D_CHAIN_BYTES];
     psd_name_put(read, record, plain);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = plain, .bytes = sizeof(name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = plain, .bytes = EMBED_SIZEOF(name));
     (void)psd_patterns_put(read, record, REDDO2D_PSD_NAME, REDDO2D_PSD_NO_NAME, name);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->placeholder, .src = name, .bytes = sizeof(name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->placeholder, .src = name, .bytes = EMBED_SIZEOF(name));
     psd_folders_put(read, record, 0, image->placeholder);
     // the path has its own value. Else it is the name, and a pattern of the path takes the name before its own patterns
     if (psd_has(read, record, REDDO2D_PSD_PATH) && !psd_patterned(read, record, REDDO2D_PSD_PATH))
     {
         psd_value_put(read, record, REDDO2D_PSD_PATH, plain);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = plain, .bytes = sizeof(name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = plain, .bytes = EMBED_SIZEOF(name));
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = plain, .bytes = sizeof(plain));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = plain, .bytes = EMBED_SIZEOF(plain));
     if (!psd_patterns_put(read, record, REDDO2D_PSD_PATH, REDDO2D_PSD_NO_PATH, image->path))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = name, .bytes = sizeof(name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = name, .bytes = EMBED_SIZEOF(name));
     }
     psd_folders_put(read, record, 1, image->path);
     // the slot of the nearest record with one, and else the name
@@ -505,7 +506,7 @@ static void psd_image_named(PsdRead *read, Reddo2dPsdImage *image)
     {
         slotted = read->args->records[slotted].parent;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->slot, .src = name, .bytes = sizeof(name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->slot, .src = name, .bytes = EMBED_SIZEOF(name));
     if ((slotted != REDDO2D_NONE) && psd_has(read, slotted, REDDO2D_PSD_SLOT))
     {
         psd_value_put(read, slotted, REDDO2D_PSD_SLOT, image->slot);
@@ -529,7 +530,7 @@ static void psd_image_named(PsdRead *read, Reddo2dPsdImage *image)
 static void psd_image_read(PsdRead *read, unsigned int record, Reddo2dPsdImage *image)
 {
     const Reddo2dPsdRecord *const own = &read->args->records[record];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = image, .val = 0, .bytes = sizeof(*image));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = image, .val = 0, .bytes = EMBED_SIZEOF(*image));
     image->record = record;
     image->bone = own->bone;
     image->scale = 1.0f;

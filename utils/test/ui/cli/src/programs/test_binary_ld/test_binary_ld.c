@@ -45,7 +45,7 @@ void test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest(v
     cli_unity_folder("binary_ld", dir);
     cli_unity_file(dir, "more.conf", "/opt/more\n");
     static char s_text[PATH_MAX_LEN * 4u];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_ch(&text, '/');
     for (unsigned int at = 1u; at < PATH_MAX_LEN; at += 1u)
     {
@@ -80,7 +80,7 @@ void test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest(v
 void test_an_included_file_whose_name_passes_the_room_of_a_name_is_passed_over(void)
 {
     static char s_long[NAME_MAX_LEN + 16u];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    VerbaLinea line = {s_long, EMBED_SIZEOF(s_long), 0ULL};
     mmgr_line_put(&line, "more");
     for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {

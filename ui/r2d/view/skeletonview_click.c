@@ -45,7 +45,7 @@ void skeletonview_click_released(const SkeletonviewCtx *args)
     if ((click.does & SKELETONVIEW_CLICK_DROPS) != 0u)
     {
         // a box with no size takes no key, and the release that follows ends it
-        EMBED_CALL(r2d_skeleton_graph.boxed, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_graph.boxed, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     if ((click.does & (SKELETONVIEW_CLICK_SHEET | SKELETONVIEW_CLICK_PLOT)) == 0u)
     {

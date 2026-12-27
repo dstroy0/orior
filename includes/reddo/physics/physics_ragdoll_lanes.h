@@ -21,14 +21,14 @@ typedef double RagdollDoubles EMBED_VECTOR(64);
 static inline RagdollWords lanes_loaded(const embed_i32 *table, unsigned int at)
 {
     RagdollWords lanes = {0};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = sizeof(lanes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = EMBED_SIZEOF(lanes));
     return lanes;
 }
 
 // the lanes `lanes` put back in the table `table` from the point `at`
 static inline void lanes_stored(embed_i32 *table, unsigned int at, RagdollWords lanes)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &lanes, .bytes = sizeof(lanes));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &lanes, .bytes = EMBED_SIZEOF(lanes));
 }
 
 // The lanes of the table `table` at the points `points`. Each lane reads its own point, and that read is the step of

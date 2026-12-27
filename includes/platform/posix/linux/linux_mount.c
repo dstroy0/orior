@@ -92,7 +92,7 @@ static int mount_descriptor(unsigned long long held)
 
 static int mount_failed(MountCtx *ctx, const char *why, const char *what)
 {
-    if (ctx->err_msg != NULL)
+    if (ctx->err_msg != EMBED_NULL)
     {
         mmgr_line_put(ctx->err_msg, why);
         mmgr_line_put(ctx->err_msg, what);
@@ -160,12 +160,12 @@ static int mount_tree_made(MountCtx *ctx)
         names += 1ULL;
     }
     // the serve of the mount gives the tree back before its call returns: cells of the temporary tier
-    ctx->nodes = (MountNode *)platform_cell_cleared((embed_word)names + 1u, sizeof(MountNode),
+    ctx->nodes = (MountNode *)platform_cell_cleared((embed_word)names + 1u, EMBED_SIZEOF(MountNode),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ctx->opened =
-        (unsigned long long *)platform_cell_cleared((embed_word)mount->file_count + 1u, sizeof(unsigned long long),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((ctx->nodes == NULL) || (ctx->opened == NULL))
+    ctx->opened = (unsigned long long *)platform_cell_cleared((embed_word)mount->file_count + 1u,
+                                                              EMBED_SIZEOF(unsigned long long),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((ctx->nodes == EMBED_NULL) || (ctx->opened == EMBED_NULL))
     {
         return mount_failed(ctx, "the pool could not hold the tree of ", "the mount");
     }
@@ -210,9 +210,9 @@ static int mount_tree_made(MountCtx *ctx)
 static void mount_replied(const MountCtx *ctx, unsigned long long unique, int error, embed_word count)
 {
     struct fuse_out_header *const head = (struct fuse_out_header *)(void *)ctx->reply;
-    const embed_word bytes = sizeof(*head) + ((error == 0) ? count : 0u);
+    const embed_word bytes = EMBED_SIZEOF(*head) + ((error == 0) ? count : 0u);
     // the head and its payload fit the reply, which holds MOUNT_READ_MAX past the head, and a count of 32 bits
-    head->len = (uint32_t)bytes;
+    head->len = (embed_u32)bytes;
     head->error = error;
     head->unique = unique;
     // A write that fails is a request the kernel ended meanwhile, as an interrupt or an unmount ends one. The next
@@ -223,12 +223,12 @@ static void mount_replied(const MountCtx *ctx, unsigned long long unique, int er
 // the payload of the reply, past its head
 static void *mount_payload(const MountCtx *ctx)
 {
-    return ctx->reply + sizeof(struct fuse_out_header);
+    return ctx->reply + EMBED_SIZEOF(struct fuse_out_header);
 }
 
 static void mount_attr(const MountCtx *ctx, unsigned long long node, struct fuse_attr *attr)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = attr, .bytes = sizeof(*attr), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = attr, .bytes = EMBED_SIZEOF(*attr), .val = 0);
     const MountNode *const it = &ctx->nodes[node];
     const int folder = (it->file == ~0ULL);
     attr->ino = node;
@@ -258,12 +258,12 @@ static void mount_lookup(const MountCtx *ctx, const struct fuse_in_header *in, c
         return;
     }
     struct fuse_entry_out *const entry = (struct fuse_entry_out *)mount_payload(ctx);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = entry, .bytes = sizeof(*entry), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = entry, .bytes = EMBED_SIZEOF(*entry), .val = 0);
     entry->nodeid = node;
     entry->entry_valid = MOUNT_VALID_SECONDS;
     entry->attr_valid = MOUNT_VALID_SECONDS;
     mount_attr(ctx, node, &entry->attr);
-    mount_replied(ctx, in->unique, 0, sizeof(*entry));
+    mount_replied(ctx, in->unique, 0, EMBED_SIZEOF(*entry));
 }
 
 static void mount_getattr(const MountCtx *ctx, const struct fuse_in_header *in)
@@ -274,10 +274,10 @@ static void mount_getattr(const MountCtx *ctx, const struct fuse_in_header *in)
         return;
     }
     struct fuse_attr_out *const out = (struct fuse_attr_out *)mount_payload(ctx);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
     out->attr_valid = MOUNT_VALID_SECONDS;
     mount_attr(ctx, in->nodeid, &out->attr);
-    mount_replied(ctx, in->unique, 0, sizeof(*out));
+    mount_replied(ctx, in->unique, 0, EMBED_SIZEOF(*out));
 }
 
 // An open of a file read only. The first open of each file calls the program's `opened`. The page cache keeps what a
@@ -303,10 +303,10 @@ static void mount_open(MountCtx *ctx, const struct fuse_in_header *in, const str
     }
     ctx->opened[file] = 1ULL;
     struct fuse_open_out *const out = (struct fuse_open_out *)mount_payload(ctx);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
     out->fh = file;
     out->open_flags = FOPEN_KEEP_CACHE;
-    mount_replied(ctx, in->unique, 0, sizeof(*out));
+    mount_replied(ctx, in->unique, 0, EMBED_SIZEOF(*out));
 }
 
 // A read of `count` bytes of `file` from `at`, cut at the file's end. 1 where the loop answered it, 0 where it waits
@@ -441,7 +441,7 @@ static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, 
         dirent->ino = ino;
         dirent->off = place + 1ULL;
         // a name is a span of a path, below PLATFORM_PATH_BYTES, which 32 bits count
-        dirent->namelen = (uint32_t)name_bytes;
+        dirent->namelen = (embed_u32)name_bytes;
         dirent->type = kind;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dirent->name, .src = name, .bytes = (embed_word)name_bytes);
         used += entry;
@@ -452,12 +452,12 @@ static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, 
 static void mount_statfs(const MountCtx *ctx, const struct fuse_in_header *in)
 {
     struct fuse_statfs_out *const out = (struct fuse_statfs_out *)mount_payload(ctx);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
     out->st.bsize = 4096u;
     out->st.frsize = 4096u;
-    out->st.namelen = (uint32_t)MOUNT_NAME_MAX;
+    out->st.namelen = (embed_u32)MOUNT_NAME_MAX;
     out->st.files = ctx->node_count - 1ULL;
-    mount_replied(ctx, in->unique, 0, sizeof(*out));
+    mount_replied(ctx, in->unique, 0, EMBED_SIZEOF(*out));
 }
 
 // The reply to INIT: the protocol the mount speaks, with no feature asked for. 1, or 0 where the kernel speaks no
@@ -470,13 +470,13 @@ static int mount_init(MountCtx *ctx, const struct fuse_in_header *in, const stru
         return mount_failed(ctx, "the kernel speaks a protocol of FUSE before 7.23", "");
     }
     struct fuse_init_out *const out = (struct fuse_init_out *)mount_payload(ctx);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
     out->major = FUSE_KERNEL_VERSION;
     out->minor = (init->minor < MOUNT_MINOR) ? init->minor : MOUNT_MINOR;
     out->max_readahead = init->max_readahead;
     out->max_write = MOUNT_WRITE_MAX;
     out->time_gran = 1u;
-    mount_replied(ctx, in->unique, 0, sizeof(*out));
+    mount_replied(ctx, in->unique, 0, EMBED_SIZEOF(*out));
     return 1;
 }
 
@@ -489,18 +489,18 @@ static int mount_init(MountCtx *ctx, const struct fuse_in_header *in, const stru
 static int mount_request(MountCtx *ctx, embed_word bytes)
 {
     const struct fuse_in_header *const in = (const struct fuse_in_header *)(const void *)ctx->request;
-    if ((bytes < sizeof(*in)) || (in->len != bytes))
+    if ((bytes < EMBED_SIZEOF(*in)) || (in->len != bytes))
     {
         (void)mount_failed(ctx, "the kernel sent a request whose length is not its own", "");
         return MOUNT_FAILED;
     }
-    const unsigned char *const body = ctx->request + sizeof(*in);
-    const embed_word body_bytes = bytes - sizeof(*in);
+    const unsigned char *const body = ctx->request + EMBED_SIZEOF(*in);
+    const embed_word body_bytes = bytes - EMBED_SIZEOF(*in);
     // each request of the kernel holds the whole body of its opcode; a short one is a fault of the kernel's
     switch (in->opcode)
     {
     case FUSE_INIT:
-        return ((body_bytes >= sizeof(struct fuse_init_in)) &&
+        return ((body_bytes >= EMBED_SIZEOF(struct fuse_init_in)) &&
                 mount_init(ctx, in, (const struct fuse_init_in *)(const void *)body))
                    ? MOUNT_GOES_ON
                    : MOUNT_FAILED;
@@ -511,7 +511,7 @@ static int mount_request(MountCtx *ctx, embed_word bytes)
         mount_getattr(ctx, in);
         return MOUNT_GOES_ON;
     case FUSE_OPEN:
-        if (body_bytes >= sizeof(struct fuse_open_in))
+        if (body_bytes >= EMBED_SIZEOF(struct fuse_open_in))
         {
             mount_open(ctx, in, (const struct fuse_open_in *)(const void *)body);
             return MOUNT_GOES_ON;
@@ -519,19 +519,19 @@ static int mount_request(MountCtx *ctx, embed_word bytes)
         break;
     case FUSE_OPENDIR: {
         struct fuse_open_out *const out = (struct fuse_open_out *)mount_payload(ctx);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
-        mount_replied(ctx, in->unique, 0, sizeof(*out));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
+        mount_replied(ctx, in->unique, 0, EMBED_SIZEOF(*out));
         return MOUNT_GOES_ON;
     }
     case FUSE_READ:
-        if (body_bytes >= sizeof(struct fuse_read_in))
+        if (body_bytes >= EMBED_SIZEOF(struct fuse_read_in))
         {
             mount_read(ctx, in, (const struct fuse_read_in *)(const void *)body);
             return MOUNT_GOES_ON;
         }
         break;
     case FUSE_READDIR:
-        if (body_bytes >= sizeof(struct fuse_read_in))
+        if (body_bytes >= EMBED_SIZEOF(struct fuse_read_in))
         {
             mount_readdir(ctx, in, (const struct fuse_read_in *)(const void *)body);
             return MOUNT_GOES_ON;
@@ -541,7 +541,7 @@ static int mount_request(MountCtx *ctx, embed_word bytes)
         mount_statfs(ctx, in);
         return MOUNT_GOES_ON;
     case FUSE_INTERRUPT:
-        if (body_bytes >= sizeof(struct fuse_interrupt_in))
+        if (body_bytes >= EMBED_SIZEOF(struct fuse_interrupt_in))
         {
             mount_interrupt(ctx, (const struct fuse_interrupt_in *)(const void *)body);
         }
@@ -594,9 +594,9 @@ static int mount_device_taken(MountCtx *ctx, const char *folder, int *held, Plat
     const PlatformSetting settings[1] = {{"_FUSE_COMMFD", given}};
     const char *const words[] = {
         "fusermount3", "-o",   "ro,nosuid,nodev,auto_unmount,max_read=131072,fsname=orior,subtype=orior",
-        "--",          folder, NULL};
+        "--",          folder, EMBED_NULL};
     PlatformStart start;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &start, .bytes = sizeof(start), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &start, .bytes = EMBED_SIZEOF(start), .val = 0);
     start.words = words;
     start.settings = settings;
     start.setting_count = 1u;
@@ -622,7 +622,7 @@ static int mount_device_taken(MountCtx *ctx, const char *folder, int *held, Plat
 int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *err_msg)
 {
     MountCtx ctx;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ctx, .bytes = sizeof(ctx), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ctx, .bytes = EMBED_SIZEOF(ctx), .val = 0);
     ctx.mount = mount;
     ctx.err_msg = err_msg;
     ctx.device = -1;
@@ -632,15 +632,15 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
     // the request, the reply and the waits end with this serve: cells of the temporary tier
     ctx.request = (unsigned char *)platform_cell_taken(MOUNT_REQUEST_MAX, platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
-    ctx.reply = (unsigned char *)platform_cell_taken(sizeof(struct fuse_out_header) + MOUNT_READ_MAX,
+    ctx.reply = (unsigned char *)platform_cell_taken(EMBED_SIZEOF(struct fuse_out_header) + MOUNT_READ_MAX,
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ctx.waiting = (MountWaiting *)platform_cell_cleared(PLATFORM_MOUNT_WAITING, sizeof(MountWaiting),
+    ctx.waiting = (MountWaiting *)platform_cell_cleared(PLATFORM_MOUNT_WAITING, EMBED_SIZEOF(MountWaiting),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int wake = kernel_eventfd(0u, KERNEL_EFD_CLOEXEC);
     int held = -1;
     PlatformProgram helper;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &helper, .bytes = sizeof(helper), .val = 0);
-    int ok = ((ctx.request != NULL) && (ctx.reply != NULL) && (ctx.waiting != NULL) && (wake >= 0))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &helper, .bytes = EMBED_SIZEOF(helper), .val = 0);
+    int ok = ((ctx.request != EMBED_NULL) && (ctx.reply != EMBED_NULL) && (ctx.waiting != EMBED_NULL) && (wake >= 0))
                  ? mount_tree_made(&ctx)
                  : mount_failed(&ctx, "the pool or the system could not hold ", "the mount");
     // Explicit cast keeps the descriptor in a word of the mount, which is no descriptor on another system
@@ -661,7 +661,7 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
         if ((waits[1].revents & KERNEL_POLLIN) != 0)
         {
             unsigned long long woken = 0ULL;
-            (void)kernel_read(wake, &woken, sizeof(woken));
+            (void)kernel_read(wake, &woken, EMBED_SIZEOF(woken));
             mount_waiting_asked(&ctx);
         }
         if ((waits[0].revents & (KERNEL_POLLIN | KERNEL_POLLERR | KERNEL_POLLHUP)) == 0)
@@ -715,7 +715,7 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
 void platform_mount_woken(const PlatformMount *mount)
 {
     const unsigned long long one = 1ULL;
-    (void)kernel_write(mount_descriptor(mount->wake), &one, sizeof(one));
+    (void)kernel_write(mount_descriptor(mount->wake), &one, EMBED_SIZEOF(one));
 }
 
 #endif

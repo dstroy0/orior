@@ -28,10 +28,10 @@ typedef struct
 static void graph_words_put(const R2dSkeletonCurvesCfg *args, const Reddo2dDopesheetRow *sheet, const char *part,
                             R2dSkeletonGraphRow *row)
 {
-    VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
+    VerbaLinea name = mmgr_line_over(row->name, EMBED_SIZEOF(row->name));
     EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                .animation = args->animation, .row = sheet, .part = part, .out = &name);
-    VerbaLinea record = mmgr_line_over(row->record, sizeof(row->record));
+    VerbaLinea record = mmgr_line_over(row->record, EMBED_SIZEOF(row->record));
     EMBED_CALL(reddo2d_dopesheet_row.whole, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read, .row = sheet,
                .out = &record);
     // a text with no room ends empty
@@ -87,7 +87,7 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
     graph_words_put(args, sheet,
                     single ? EMBED_CALL(reddo2d_graph.name, Reddo2dGraphCfg, .skeleton_read = args->skeleton_read,
                                         .key_read = first, .value = value)
-                           : NULL,
+                           : EMBED_NULL,
                     row);
     for (unsigned int setup = 0u; (curves != 0u) && (setup < 2u); setup += 1u)
     {
@@ -175,7 +175,7 @@ static void graph_row_put(const R2dSkeletonCurvesCfg *args, const Reddo2dDopeshe
     }
     R2dSkeletonGraphRow *const row = &args->rows_out[count->rows];
     *row = (R2dSkeletonGraphRow){sheet->kind, 0u, sheet->line, timeline, 0u, 0u, 0u, 0u, 0u, 0u, "", ""};
-    graph_words_put(args, sheet, NULL, row);
+    graph_words_put(args, sheet, EMBED_NULL, row);
     count->rows += 1u;
 }
 
@@ -213,16 +213,16 @@ static void graph_rows_put(const GraphCurve *curve, const Reddo2dDopesheetRow *r
 
 R2dSkeletonCurvesCount r2d_skeleton_curves_made(const R2dSkeletonCurvesCfg *args)
 {
-    Reddo2dDopesheetRow *const rows =
-        g_platform_guard->temporary_buf_alloc((embed_word)args->sheet_rows * sizeof(Reddo2dDopesheetRow), args->owner);
-    Reddo2dDopesheetKey *const sheet_keys =
-        g_platform_guard->temporary_buf_alloc((embed_word)args->sheet_keys * sizeof(Reddo2dDopesheetKey), args->owner);
+    Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
+        (embed_word)args->sheet_rows * EMBED_SIZEOF(Reddo2dDopesheetRow), args->owner);
+    Reddo2dDopesheetKey *const sheet_keys = g_platform_guard->temporary_buf_alloc(
+        (embed_word)args->sheet_keys * EMBED_SIZEOF(Reddo2dDopesheetKey), args->owner);
     Reddo2dGraphKey *const keys = g_platform_guard->temporary_buf_alloc(
-        (embed_word)R2D_SKELETON_GRAPH_KEYS * sizeof(Reddo2dGraphKey), args->owner);
+        (embed_word)R2D_SKELETON_GRAPH_KEYS * EMBED_SIZEOF(Reddo2dGraphKey), args->owner);
     Reddo2dGraphPoint *const points = g_platform_guard->temporary_buf_alloc(
-        (embed_word)R2D_SKELETON_GRAPH_POINTS * sizeof(Reddo2dGraphPoint), args->owner);
+        (embed_word)R2D_SKELETON_GRAPH_POINTS * EMBED_SIZEOF(Reddo2dGraphPoint), args->owner);
     R2dSkeletonCurvesCount count = {0u, 0u, 0u, 0u};
-    if ((rows != NULL) && (sheet_keys != NULL) && (keys != NULL) && (points != NULL))
+    if ((rows != EMBED_NULL) && (sheet_keys != EMBED_NULL) && (keys != EMBED_NULL) && (points != EMBED_NULL))
     {
         unsigned int rows_count = 0u;
         unsigned int keys_count = 0u;
@@ -232,13 +232,13 @@ R2dSkeletonCurvesCount r2d_skeleton_curves_made(const R2dSkeletonCurvesCfg *args
                          .keys_out = sheet_keys, .keys_room = args->sheet_keys, .rows_count_out = &rows_count,
                          .keys_count_out = &keys_count, .owner = args->owner, .key_kept = args->key_kept,
                          .kept_context = args->kept_context);
-        const GraphCurve curve = {args, NULL, sheet_keys, keys, points, &count};
+        const GraphCurve curve = {args, EMBED_NULL, sheet_keys, keys, points, &count};
         graph_rows_put(&curve, rows, rows_count);
     }
     void *const cells[4] = {points, keys, sheet_keys, rows};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if (cells[at] != NULL)
+        if (cells[at] != EMBED_NULL)
         {
             g_platform_guard->buf_release(cells[at], args->owner);
         }

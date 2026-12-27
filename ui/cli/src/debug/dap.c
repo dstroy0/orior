@@ -22,7 +22,7 @@
 #include "embed_ticket_ring.h"
 #include "embed_types.h"
 
-// a place for an adapter, taken, referenced once and made empty, NULL where every place is in use (dap.c)
+// a place for an adapter, taken, referenced once and made empty, EMBED_NULL where every place is in use (dap.c)
 static Dap *dap_position_alloc(void);
 // the adapter's readers started. A thread of its own reads what the adapter writes, and passes each response to the
 // request that waits on it. It receives each event and refuses each request of the adapter's. For a program, it keeps
@@ -84,9 +84,9 @@ static Dap *dap_position_alloc(void)
     {
         s_close_hooked = platform_at_close(dap_places_closed);
     }
-    Dap *dap = NULL;
+    Dap *dap = EMBED_NULL;
     unsigned int at = 0u;
-    while ((at < DAPS_MAX) && (dap == NULL))
+    while ((at < DAPS_MAX) && (dap == EMBED_NULL))
     {
         if (!s_daps[at].reserved)
         {
@@ -96,14 +96,14 @@ static Dap *dap_position_alloc(void)
         }
         at += 1u;
     }
-    if (dap != NULL)
+    if (dap != EMBED_NULL)
     {
         dap->ended = 0;
-        memor.set(&(MemoriaCfg){.dst = &dap->spawned, .val = 0, .bytes = sizeof(dap->spawned)});
+        memor.set(&(MemoriaCfg){.dst = &dap->spawned, .val = 0, .bytes = EMBED_SIZEOF(dap->spawned)});
         dap->socket.handle = 0ULL;
         dap->wake = (Wake)WAKE_INIT;
         dap->next = 1ULL;
-        memor.set(&(MemoriaCfg){.dst = dap->waiters, .val = 0, .bytes = sizeof(dap->waiters)});
+        memor.set(&(MemoriaCfg){.dst = dap->waiters, .val = 0, .bytes = EMBED_SIZEOF(dap->waiters)});
         dap->complaint_size = 0ULL;
         EMBED_ATOMIC_STORE(&dap->read_state, 0u);
         // the ring of the store that the readers and the callers share, begun empty
@@ -154,11 +154,11 @@ static int dap_answer_run(const DapCtx *args)
         DapWaiter *const waiter = &args->dap->waiters[at];
         if ((waiter->state == DAP_WAIT_ASKED) && (waiter->seq == args->seq))
         {
-            if (args->error != NULL)
+            if (args->error != EMBED_NULL)
             {
                 // the error is for display alone, and an error past its room shows cut to it
                 (void)cellul.copy(
-                    &(CatenaFinitaCfg){.dst = waiter->error, .src = args->error, .cap = sizeof(waiter->error)});
+                    &(CatenaFinitaCfg){.dst = waiter->error, .src = args->error, .cap = EMBED_SIZEOF(waiter->error)});
             }
             else
             {
@@ -237,24 +237,25 @@ EMBED_INLINE int dap_response(const DapCtx *args)
         }
         return EMBED_CALL(dap_answer, DapCtx, .dap = args->dap, .seq = seq, .message = args->message,
                           .body = has_body ? args->message + body : "null", .length = has_body ? body_size : 4ULL,
-                          .error = NULL);
+                          .error = EMBED_NULL);
     }
     char error[1024];
     unsigned long long inner = 0ULL;
     unsigned long long inner_size = 0ULL;
-    const int formatted = has_body &&
-                          EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message + body, .size_value = body_size,
-                                     .name = "error", .start = &inner, .length_pointer = &inner_size) &&
-                          EMBED_CALL(dap_member_string, DapCtx, .object = args->message + body + inner,
-                                     .length = inner_size, .name = "format", .out = error, .capacity = sizeof(error));
+    const int formatted =
+        has_body &&
+        EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message + body, .size_value = body_size, .name = "error",
+                   .start = &inner, .length_pointer = &inner_size) &&
+        EMBED_CALL(dap_member_string, DapCtx, .object = args->message + body + inner, .length = inner_size,
+                   .name = "format", .out = error, .capacity = EMBED_SIZEOF(error));
     if (!formatted && !EMBED_CALL(dap_member_string, DapCtx, .object = args->message, .length = size, .name = "message",
-                                  .out = error, .capacity = sizeof(error)))
+                                  .out = error, .capacity = EMBED_SIZEOF(error)))
     {
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = error, .src = command_line_message("dap.adapter-refused"), .cap = sizeof(error)});
+        (void)cellul.copy(&(CatenaFinitaCfg){
+            .dst = error, .src = command_line_message("dap.adapter-refused"), .cap = EMBED_SIZEOF(error)});
     }
-    return EMBED_CALL(dap_answer, DapCtx, .dap = args->dap, .seq = seq, .message = NULL, .body = NULL, .length = 0ULL,
-                      .error = error);
+    return EMBED_CALL(dap_answer, DapCtx, .dap = args->dap, .seq = seq, .message = EMBED_NULL, .body = EMBED_NULL,
+                      .length = 0ULL, .error = error);
 }
 
 // a request of the adapter's own refused, as impero runs the program through the adapter
@@ -264,7 +265,7 @@ EMBED_INLINE void dap_reject(const DapCtx *args)
     unsigned long long at = 0ULL;
     unsigned long long length = 0ULL;
     char number[24];
-    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    VerbaLinea number_line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&number_line, args->seq, 1u);
     const int has_seq = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message_read, .size_value = size,
                                    .name = "seq", .start = &at, .length_pointer = &length);
@@ -282,7 +283,7 @@ EMBED_INLINE void dap_reject(const DapCtx *args)
         LSP_RAW(",\"message\":\"impero runs the program through the adapter\"}"),
     };
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unsent = {why, sizeof(why), 0ULL};
+    VerbaLinea unsent = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->dap->input, .parts = sent,
                      .count = 7u, .err_msg = &unsent);
 }
@@ -297,8 +298,9 @@ static void dap_stopped_job(void *context)
     {
         if (args->dap->waiters[at].state == DAP_WAIT_ASKED)
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = args->dap->waiters[at].error, .src = args->error, .cap = sizeof(args->dap->waiters[at].error)});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->dap->waiters[at].error,
+                                                 .src = args->error,
+                                                 .cap = EMBED_SIZEOF(args->dap->waiters[at].error)});
             args->dap->waiters[at].state = DAP_WAIT_CAME;
         }
     }
@@ -323,17 +325,17 @@ static void dap_read(void *context)
     }
     unsigned long long refused = CLI_DAP_REFUSED;
     unsigned long long size = 0ULL;
-    char *message = NULL;
+    char *message = EMBED_NULL;
     char refusal[ERR_MSG_MAX_LEN];
-    VerbaLinea refusal_line = {refusal, sizeof(refusal), 0ULL};
+    VerbaLinea refusal_line = {refusal, EMBED_SIZEOF(refusal), 0ULL};
     // each message read into a cell of its length, given back here unless it went with an answer
     while ((message = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &dap->reader, .size = &size,
-                                 .owner = g_debug_owner, .err_msg = &refusal_line)) != NULL)
+                                 .owner = g_debug_owner, .err_msg = &refusal_line)) != EMBED_NULL)
     {
         int transferred = 0;
         char type[32];
         if (!EMBED_CALL(dap_member_string, DapCtx, .object = message, .length = size, .name = "type", .out = type,
-                        .capacity = sizeof(type)))
+                        .capacity = EMBED_SIZEOF(type)))
         {
             type[0] = '\0';
         }
@@ -341,7 +343,7 @@ static void dap_read(void *context)
         {
             char event[256] = "";
             if (!EMBED_CALL(dap_member_string, DapCtx, .object = message, .length = size, .name = "event", .out = event,
-                            .capacity = sizeof(event)))
+                            .capacity = EMBED_SIZEOF(event)))
             {
                 event[0] = '\0';
             }
@@ -388,15 +390,16 @@ EMBED_INLINE void dap_complaint_store(const DapCtx *args)
     unsigned long long start = 0ULL;
     unsigned long long end = args->used;
     // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->line[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){
+                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = (embed_u8)args->line[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
     // Explicit cast reads the character as the byte that the search takes
     while ((end > start) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->line[end - 1ULL]}) != NULL))
+                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = (embed_u8)args->line[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -444,7 +447,7 @@ static void dap_complaints_read(void *context)
     Dap *const dap = (Dap *)context;
     char line[DAP_COMPLAINT];
     EMBED_CALL(spawn_lines_internal.read, SpawnLinesCtx, .pipe_handle = dap->spawned.err, .line = line,
-               .capacity = sizeof(line), .each = dap_complaint_each, .context = dap);
+               .capacity = EMBED_SIZEOF(line), .each = dap_complaint_each, .context = dap);
     (void)EMBED_ATOMIC_ADD_32(&dap->read_state, 0xffffffffu);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &dap->wake);
 }
@@ -483,16 +486,16 @@ static void dap_claim_job(void *context)
     DapJobWaiter *const claim = (DapJobWaiter *)context;
     claim->seq = claim->dap->next;
     claim->dap->next += 1ULL;
-    claim->waiter = NULL;
-    for (unsigned int at = 0u; (at < DAP_WAITERS) && (claim->waiter == NULL); at += 1u)
+    claim->waiter = EMBED_NULL;
+    for (unsigned int at = 0u; (at < DAP_WAITERS) && (claim->waiter == EMBED_NULL); at += 1u)
     {
-        claim->waiter = (claim->dap->waiters[at].state == DAP_WAIT_NONE) ? &claim->dap->waiters[at] : NULL;
+        claim->waiter = (claim->dap->waiters[at].state == DAP_WAIT_NONE) ? &claim->dap->waiters[at] : EMBED_NULL;
     }
-    if (claim->waiter != NULL)
+    if (claim->waiter != EMBED_NULL)
     {
         claim->waiter->seq = claim->seq;
         claim->waiter->error[0] = '\0';
-        claim->waiter->answer = (LspAnswer){NULL, NULL, 0ULL};
+        claim->waiter->answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
         claim->waiter->state = DAP_WAIT_ASKED;
     }
 }
@@ -502,14 +505,14 @@ static void dap_came_job(void *context)
 {
     // Explicit cast reads the context as the look that the job does
     DapJobWaiter *const look = (DapJobWaiter *)context;
-    look->waiter = NULL;
-    for (unsigned int at = 0u; (at < DAP_WAITERS) && (look->waiter == NULL); at += 1u)
+    look->waiter = EMBED_NULL;
+    for (unsigned int at = 0u; (at < DAP_WAITERS) && (look->waiter == EMBED_NULL); at += 1u)
     {
         const DapWaiter *const waiter = &look->dap->waiters[at];
         look->waiter =
-            ((waiter->state != DAP_WAIT_NONE) && (waiter->seq == look->seq)) ? &look->dap->waiters[at] : NULL;
+            ((waiter->state != DAP_WAIT_NONE) && (waiter->seq == look->seq)) ? &look->dap->waiters[at] : EMBED_NULL;
     }
-    look->came = (look->waiter != NULL) && (look->waiter->state == DAP_WAIT_CAME);
+    look->came = (look->waiter != EMBED_NULL) && (look->waiter->state == DAP_WAIT_CAME);
 }
 
 // the job that reads out the waiter and gives it back free. An answer that comes after it finds no request that waits
@@ -518,14 +521,14 @@ static void dap_taken_job(void *context)
     // Explicit cast reads the context as the look that the job does
     DapJobWaiter *const look = (DapJobWaiter *)context;
     look->came = 0;
-    if ((look->waiter == NULL) || (look->waiter->state == DAP_WAIT_NONE) || (look->waiter->seq != look->seq))
+    if ((look->waiter == EMBED_NULL) || (look->waiter->state == DAP_WAIT_NONE) || (look->waiter->seq != look->seq))
     {
         return;
     }
     look->came = (look->waiter->state == DAP_WAIT_CAME);
-    memor.cpy(&(MemoriaCfg){.dst = look->error, .src = look->waiter->error, .bytes = sizeof(look->error)});
+    memor.cpy(&(MemoriaCfg){.dst = look->error, .src = look->waiter->error, .bytes = EMBED_SIZEOF(look->error)});
     look->answer = look->waiter->answer;
-    look->waiter->answer = (LspAnswer){NULL, NULL, 0ULL};
+    look->waiter->answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
     look->waiter->state = DAP_WAIT_NONE;
 }
 
@@ -536,16 +539,16 @@ int dap_on_send(const DapErrMsgCommandCfg *args)
     const int none = (args->length == 0ULL) ||
                      ((args->length == 4ULL) &&
                       (memor.cmp(&(MemoriaCfg){.src = args->arguments, .other = "null", .bytes = 4u}) == 0));
-    DapJobWaiter claim = {args->dap, NULL, 0ULL, 0, "", {NULL, NULL, 0ULL}};
+    DapJobWaiter claim = {args->dap, EMBED_NULL, 0ULL, 0, "", {EMBED_NULL, EMBED_NULL, 0ULL}};
     job_ring_run(&args->dap->store, dap_claim_job, &claim);
     *seq = claim.seq;
-    if (claim.waiter == NULL)
+    if (claim.waiter == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("dap.no-more-requests-wait"));
         return 0;
     }
     char number[24];
-    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    VerbaLinea number_line = {number, EMBED_SIZEOF(number), 0ULL};
     mmgr_line_decimal(&number_line, *seq, 1u);
     const LspPart parts[7] = {
         LSP_RAW("{\"seq\":"),
@@ -567,16 +570,16 @@ int dap_on_send(const DapErrMsgCommandCfg *args)
 int dap_wait(const DapErrMsgCommandSeqCfg *args)
 {
     LspAnswer *answer = args->answer;
-    *answer = (LspAnswer){NULL, NULL, 0ULL};
+    *answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
     const unsigned long long until = clock_milliseconds() + args->wait;
-    DapJobWaiter look = {args->dap, NULL, args->seq, 0, "", {NULL, NULL, 0ULL}};
+    DapJobWaiter look = {args->dap, EMBED_NULL, args->seq, 0, "", {EMBED_NULL, EMBED_NULL, 0ULL}};
     // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &args->dap->wake);
         const unsigned long long now = clock_milliseconds();
         job_ring_run(&args->dap->store, dap_came_job, &look);
-        if ((look.waiter == NULL) || look.came || (now >= until))
+        if ((look.waiter == EMBED_NULL) || look.came || (now >= until))
         {
             break;
         }
@@ -612,7 +615,7 @@ int dap_wait(const DapErrMsgCommandSeqCfg *args)
 int dap_request(const DapErrMsgCfg *args)
 {
     LspAnswer *answer = args->answer;
-    *answer = (LspAnswer){NULL, NULL, 0ULL};
+    *answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
     unsigned long long seq = 0ULL;
     return EMBED_CALL(dap_err_msg_command.send, DapErrMsgCommandCfg, .dap = args->dap, .command = args->command,
                       .arguments = args->arguments, .length = args->length, .seq_pointer = &seq,
@@ -636,8 +639,9 @@ static void dap_complaint_read_job(void *context)
     unsigned long long end = args->dap->complaint_size;
     // Explicit cast reads the character as the byte that the search takes
     while ((end > 0ULL) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->dap->complaint[end - 1ULL]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v",
+                                          .cap = POOL_BYTES,
+                                          .byte = (embed_u8)args->dap->complaint[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -676,7 +680,7 @@ void dap_stop(const DapCfg *args)
 {
     LspAnswer answer;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_buf = {why, sizeof(why), 0ULL};
+    VerbaLinea err_buf = {why, EMBED_SIZEOF(why), 0ULL};
     const char *const arguments =
         args->dap->ends_program ? "{\"terminateDebuggee\":true}" : "{\"terminateDebuggee\":false}";
     (void)EMBED_CALL(dap_err_msg.request, DapErrMsgCfg, .dap = args->dap, .command = "disconnect",
@@ -728,7 +732,7 @@ void dap_unref(const DapCfg *args)
     for (unsigned int at = 0u; at < DAP_WAITERS; at += 1u)
     {
         g_platform_guard->buf_release(args->dap->waiters[at].answer.message, g_debug_owner);
-        args->dap->waiters[at].answer = (LspAnswer){NULL, NULL, 0ULL};
+        args->dap->waiters[at].answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
     }
     EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &args->dap->socket);
     if (args->dap->type == DAP_PROGRAM)
@@ -801,10 +805,10 @@ Dap *dap_start(const DapProgramCfg *args)
     DapEventFn emit = args->emit;
     void *context = args->context;
     Dap *const dap = dap_position_alloc();
-    if (dap == NULL)
+    if (dap == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("dap-start.no-more-debug-adapters"));
-        return NULL;
+        return EMBED_NULL;
     }
     dap->type = DAP_PROGRAM;
     dap->ends_program = ends_program;
@@ -829,7 +833,7 @@ Dap *dap_start(const DapProgramCfg *args)
                     .detached = 1, .err_msg = args->err_msg))
     {
         dap->reserved = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     // the ring that each message to the adapter goes out whole on, begun empty
     dap->writes = (JobRing)JOB_RING_INIT(dap->writes);
@@ -845,7 +849,7 @@ Dap *dap_connect(const DapEndsProgramCfg *args)
     DapEventFn emit = args->emit;
     void *context = args->context;
     char address[PATH_MAX_LEN];
-    VerbaLinea address_line = {address, sizeof(address), 0ULL};
+    VerbaLinea address_line = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&address_line, args->host);
     mmgr_line_ch(&address_line, ':');
     mmgr_line_decimal(&address_line, args->port, 1u);
@@ -853,19 +857,19 @@ Dap *dap_connect(const DapEndsProgramCfg *args)
     if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = address,
                     .purpose = command_line_message("dap-start.debug-adapter"), .err_msg = args->err_msg))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     Dap *const dap = dap_position_alloc();
-    if (dap == NULL)
+    if (dap == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("dap-start.no-more-debug-adapters"));
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &dap->socket, .host = args->host,
                     .port = args->port, .milliseconds = CLI_DAP_CONNECTING, .err_msg = args->err_msg))
     {
         dap->reserved = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     dap->type = DAP_SOCKET;
     dap->ends_program = ends_program;
@@ -937,7 +941,7 @@ static void cli_dap_forgotten_job(void *context)
         {
             args->dap->waiters[at].state = DAP_WAIT_NONE;
             g_platform_guard->buf_release(args->dap->waiters[at].answer.message, g_debug_owner);
-            args->dap->waiters[at].answer = (LspAnswer){NULL, NULL, 0ULL};
+            args->dap->waiters[at].answer = (LspAnswer){EMBED_NULL, EMBED_NULL, 0ULL};
         }
     }
 }
@@ -958,7 +962,7 @@ void dap_forgotten(const DapErrMsgCommandSeqCfg *args)
 // reads.
 
 // a message's place in its movable cell: its size in the first word, its bytes after it
-#define CLI_DAP_BYTES_AT sizeof(unsigned long long)
+#define CLI_DAP_BYTES_AT EMBED_SIZEOF(unsigned long long)
 
 // The messages that wait one way: the ring, its turnstiles, and its places, a run of the adapter's part of the rings
 // block. Also the next ticket that a writer takes, and the next ticket that the reader pops, which only the reader
@@ -1008,15 +1012,15 @@ typedef struct
     unsigned long long *length;
 } DapWithinCtx;
 // a message of `size` bytes in a movable cell of its size, with the size written before the bytes to come. Its token,
-// or NULL where the cells cannot meet it
+// or EMBED_NULL where the cells cannot meet it
 EMBED_INLINE const CarcerMovableEntry *within_message_alloc(const DapWithinCtx *args)
 {
     const CarcerMovableEntry *const message =
         g_platform_guard->movable_buf_alloc(CLI_DAP_BYTES_AT + args->size, g_debug_owner);
-    if (message != NULL)
+    if (message != EMBED_NULL)
     {
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = &args->size, .bytes = sizeof(args->size)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = message, .offset = 0ULL, .src = &args->size, .bytes = EMBED_SIZEOF(args->size)});
     }
     return message;
 }
@@ -1060,7 +1064,7 @@ EMBED_INLINE int within_queue(const DapWithinCtx *args)
 EMBED_INLINE int within_push(const DapWithinCtx *args)
 {
     const CarcerMovableEntry *const message = within_message_alloc(args);
-    if (message == NULL)
+    if (message == EMBED_NULL)
     {
         return 0;
     }
@@ -1070,7 +1074,7 @@ EMBED_INLINE int within_push(const DapWithinCtx *args)
 }
 
 // the next message's token of a queue, with its place released for the writers. The call waits while the queue is
-// empty. The token, for the caller to give back, or NULL where no more come. The queue's one reader calls it
+// empty. The token, for the caller to give back, or EMBED_NULL where no more come. The queue's one reader calls it
 EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
@@ -1084,11 +1088,11 @@ EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
         }
         if (EMBED_ATOMIC_LOAD(&queue->closed) != 0u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_queue_wake, .seen = came);
     }
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_word seen = 0u;
     // Explicit cast carries the queue's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)queue;
@@ -1112,7 +1116,7 @@ EMBED_INLINE void within_close(const DapWithinCtx *args)
 EMBED_INLINE void within_clear(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
-    for (unsigned int at = 0u; (queue->ring.slots != NULL) && (at < DAP_RING_SLOTS); at += 1u)
+    for (unsigned int at = 0u; (queue->ring.slots != EMBED_NULL) && (at < DAP_RING_SLOTS); at += 1u)
     {
         const embed_u64 stamp =
             EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &queue->ring.slots[at].stamp);
@@ -1121,16 +1125,16 @@ EMBED_INLINE void within_clear(const DapWithinCtx *args)
             (void)g_platform_guard->movable_buf_release(queue->ring.slots[at].job, g_debug_owner);
         }
     }
-    memor.set(&(MemoriaCfg){.dst = &queue->turnstiles, .val = 0, .bytes = sizeof(queue->turnstiles)});
+    memor.set(&(MemoriaCfg){.dst = &queue->turnstiles, .val = 0, .bytes = EMBED_SIZEOF(queue->turnstiles)});
     // the places of the queue from the client first in the adapter's part of the rings block, then those of the queue
     // to the client
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_DAP) +
-                                        ((queue == &s_incoming)
-                                             ? 0ULL
-                                             : ((unsigned long long)DAP_RING_SLOTS * sizeof(EmbedTicketRingSlot))));
+                                        ((queue == &s_incoming) ? 0ULL
+                                                                : ((unsigned long long)DAP_RING_SLOTS *
+                                                                   EMBED_SIZEOF(EmbedTicketRingSlot))));
     memor.set(&(MemoriaCfg){
-        .dst = slots, .val = 0, .bytes = (unsigned long long)DAP_RING_SLOTS * sizeof(EmbedTicketRingSlot)});
+        .dst = slots, .val = 0, .bytes = (unsigned long long)DAP_RING_SLOTS * EMBED_SIZEOF(EmbedTicketRingSlot)});
     EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &queue->ring, slots, DAP_RING_SHIFT);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &queue->ticket, .value = 0u);
     queue->taken = 0u;
@@ -1157,21 +1161,22 @@ EMBED_INLINE int within_length(const DapWithinCtx *args)
     {
         const unsigned long long end =
             EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = s_head, .at = line, .size = args->head).stop;
-        if ((end - line >= sizeof(s_length) - 1ULL) &&
-            (memor.cmp(&(MemoriaCfg){.src = s_head + line, .other = s_length, .bytes = sizeof(s_length) - 1ULL}) == 0))
+        if ((end - line >= EMBED_SIZEOF(s_length) - 1ULL) &&
+            (memor.cmp(
+                 &(MemoriaCfg){.src = s_head + line, .other = s_length, .bytes = EMBED_SIZEOF(s_length) - 1ULL}) == 0))
         {
-            unsigned long long at = line + sizeof(s_length) - 1ULL;
+            unsigned long long at = line + EMBED_SIZEOF(s_length) - 1ULL;
             unsigned long long stop = end;
             // Explicit cast reads the character as the byte that the search takes
             while ((at < stop) && (cellul.chr(&(CatenaFinitaCfg){
-                                       .src = " \t", .cap = POOL_BYTES, .byte = (uint8_t)s_head[at]}) != NULL))
+                                       .src = " \t", .cap = POOL_BYTES, .byte = (embed_u8)s_head[at]}) != EMBED_NULL))
             {
                 at += 1ULL;
             }
             // Explicit cast reads the character as the byte that the search takes
             while ((stop > at) &&
                    (cellul.chr(&(CatenaFinitaCfg){
-                        .src = " \t\r", .cap = POOL_BYTES, .byte = (uint8_t)s_head[stop - 1ULL]}) != NULL))
+                        .src = " \t\r", .cap = POOL_BYTES, .byte = (embed_u8)s_head[stop - 1ULL]}) != EMBED_NULL))
             {
                 stop -= 1ULL;
             }
@@ -1196,18 +1201,18 @@ EMBED_INLINE int within_length(const DapWithinCtx *args)
 static int within_request_complete(void)
 {
     char tiny[1];
-    VerbaLinea checked = {tiny, sizeof(tiny), 0ULL};
+    VerbaLinea checked = {tiny, EMBED_SIZEOF(tiny), 0ULL};
     const CarcerMovableEntry *const request = s_coming;
     const unsigned long long size = s_coming_size;
-    s_coming = NULL;
+    s_coming = EMBED_NULL;
     char *const bytes = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_debug_owner);
-    if (bytes != NULL)
+    if (bytes != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = request, .offset = CLI_DAP_BYTES_AT, .dst = bytes, .bytes = (embed_word)size});
     }
-    const int json = (bytes != NULL) && EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = bytes,
-                                                   .size = size, .out = &checked);
+    const int json = (bytes != EMBED_NULL) && EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = bytes,
+                                                         .size = size, .out = &checked);
     g_platform_guard->buf_release(bytes, g_debug_owner);
     if (!json)
     {
@@ -1228,9 +1233,9 @@ static int within_frame(const SinkBytesSizeCfg *args)
     unsigned long long left = size;
     while (left > 0ULL)
     {
-        if (s_coming == NULL)
+        if (s_coming == EMBED_NULL)
         {
-            if (s_head_size == sizeof(s_head))
+            if (s_head_size == EMBED_SIZEOF(s_head))
             {
                 return 0;
             }
@@ -1252,7 +1257,7 @@ static int within_frame(const SinkBytesSizeCfg *args)
             s_coming = EMBED_CALL(within_message_alloc, DapWithinCtx, .size = length);
             s_coming_size = length;
             s_coming_got = 0ULL;
-            if (s_coming == NULL)
+            if (s_coming == EMBED_NULL)
             {
                 return 0;
             }
@@ -1268,9 +1273,9 @@ static int within_frame(const SinkBytesSizeCfg *args)
             at += reserved;
             left -= reserved;
         }
-        // Both arms above leave a cell in s_coming, as the head's arm returns where none came. Its test of NULL never
-        // fails, and the coverage report drops it
-        if ((s_coming != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        // Both arms above leave a cell in s_coming, as the head's arm returns where none came. Its test of EMBED_NULL
+        // never fails, and the coverage report drops it
+        if ((s_coming != EMBED_NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             (s_coming_got == s_coming_size) && !within_request_complete())
         {
             return 0;
@@ -1283,21 +1288,21 @@ static int within_frame(const SinkBytesSizeCfg *args)
 // program, with the head before its bytes. The call reads the bytes out of the message's cell where they lie
 static unsigned long long within_unframed(const SourcePieceCapacityCfg *args)
 {
-    if ((s_pending == NULL) || (s_pending_at >= s_pending_head_size + s_pending_size))
+    if ((s_pending == EMBED_NULL) || (s_pending_at >= s_pending_head_size + s_pending_size))
     {
-        if (s_pending != NULL)
+        if (s_pending != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_release(s_pending, g_debug_owner);
         }
         s_pending = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_outgoing);
-        if (s_pending == NULL)
+        if (s_pending == EMBED_NULL)
         {
             return 0ULL;
         }
         s_pending_size = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_pending, .offset = 0ULL, .dst = &s_pending_size, .bytes = sizeof(s_pending_size)});
-        VerbaLinea line = {s_pending_head, sizeof(s_pending_head), 0ULL};
+            .cell = s_pending, .offset = 0ULL, .dst = &s_pending_size, .bytes = EMBED_SIZEOF(s_pending_size)});
+        VerbaLinea line = {s_pending_head, EMBED_SIZEOF(s_pending_head), 0ULL};
         mmgr_line_put(&line, "Content-Length: ");
         mmgr_line_decimal(&line, s_pending_size, 1u);
         mmgr_line_put(&line, "\r\n\r\n");
@@ -1330,14 +1335,14 @@ static unsigned long long within_unframed(const SourcePieceCapacityCfg *args)
 static void within_serve(void *context)
 {
     Dap *const dap = (Dap *)context;
-    const CarcerMovableEntry *request = NULL;
+    const CarcerMovableEntry *request = EMBED_NULL;
     // No caller waits for the serve, and a request works in cells of the pool. Thus each request holds a pass of the
     // pool, and the serve holds none while it waits on the queue. Where the pool refuses the pass, the process ends,
     // and the serve ends with its static end alone
     PlatformPoolPass pass;
     int goes_on = 1;
     request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming);
-    while (goes_on && (request != NULL))
+    while (goes_on && (request != EMBED_NULL))
     {
         goes_on = platform_pool_pass_entered(&pass);
         if (!goes_on)
@@ -1346,10 +1351,10 @@ static void within_serve(void *context)
         }
         unsigned long long size = 0ULL;
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = request, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
+            &(CarcerMovableCfg){.cell = request, .offset = 0ULL, .dst = &size, .bytes = EMBED_SIZEOF(size)});
         char *const bytes = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_debug_owner);
-        goes_on = bytes != NULL;
-        if (bytes != NULL)
+        goes_on = bytes != EMBED_NULL;
+        if (bytes != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = request, .offset = CLI_DAP_BYTES_AT, .dst = bytes, .bytes = (embed_word)size});
@@ -1360,7 +1365,7 @@ static void within_serve(void *context)
         (void)g_platform_guard->movable_buf_release(request, g_debug_owner);
         platform_pool_pass_left(&pass);
         // the next request waits only where the serve goes on
-        request = goes_on ? EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming) : NULL;
+        request = goes_on ? EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming) : EMBED_NULL;
     }
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_incoming);
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_outgoing);
@@ -1386,27 +1391,27 @@ Dap *dap_within(const DapEmitCfg *args)
         wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_queue_wake);
     }
     Dap *const dap = dap_position_alloc();
-    if (dap == NULL)
+    if (dap == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("dap-start.no-more-debug-adapters"));
-        return NULL;
+        return EMBED_NULL;
     }
     s_within = dap;
     // what the adapter before this one left given back, the rings positioned
     EMBED_CALL(within_clear, DapWithinCtx, .queue = &s_incoming);
     EMBED_CALL(within_clear, DapWithinCtx, .queue = &s_outgoing);
     s_head_size = 0ULL;
-    if (s_coming != NULL)
+    if (s_coming != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_coming, g_debug_owner);
     }
-    s_coming = NULL;
+    s_coming = EMBED_NULL;
     s_coming_size = 0ULL;
-    if (s_pending != NULL)
+    if (s_pending != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pending, g_debug_owner);
     }
-    s_pending = NULL;
+    s_pending = EMBED_NULL;
     s_pending_size = 0ULL;
     s_pending_head_size = 0ULL;
     s_pending_at = 0ULL;
@@ -1418,7 +1423,7 @@ Dap *dap_within(const DapEmitCfg *args)
     dap->context = context;
     // the ring that each message to the adapter goes out whole on, begun empty
     dap->writes = (JobRing)JOB_RING_INIT(dap->writes);
-    dap->input = (LspWriter){within_frame, NULL, &dap->writes};
+    dap->input = (LspWriter){within_frame, EMBED_NULL, &dap->writes};
     dap->reader.read = within_unframed;
     dap->reader.source = dap;
     dap->reader.start = 0ULL;
@@ -1430,7 +1435,7 @@ Dap *dap_within(const DapEmitCfg *args)
         EMBED_ATOMIC_STORE(&s_serving, 0u);
         dap->reserved = 0;
         mmgr_line_put(args->err_msg, command_line_message("dap-within.adapter-s-thread-did"));
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(dap_internal.readers_start, DebugDapCtx, .dap = dap, .complaints = 0);
     return dap;

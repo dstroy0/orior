@@ -21,8 +21,8 @@ typedef struct CliCargoReportCfg CliCargoReportCfg;
 int cli_cargo_result_line(const CliCargoReportLineCfg *args);
 
 // each failed test's message and the place where it panicked, from the harness's report of its failures, passed to
-// `each`. The place is a path as the compiler wrote it, NULL for none, and a line counted from 1. A test that failed
-// twice goes by its last
+// `each`. The place is a path as the compiler wrote it, EMBED_NULL for none, and a line counted from 1. A test that
+// failed twice goes by its last
 void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args);
 
 // a path and a line from `path:line:column` into `path`, sized for PATH_MAX_LEN, with forward slashes, and

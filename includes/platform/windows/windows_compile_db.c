@@ -24,7 +24,7 @@ static int vs_read(void)
     char base[PATH_MAX_LEN];
     char vswhere[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ProgramFiles(x86)",
-                    .value_out = base, .capacity = sizeof(base)))
+                    .value_out = base, .capacity = EMBED_SIZEOF(base)))
     {
         return 0;
     }
@@ -33,12 +33,12 @@ static int vs_read(void)
     const char *const vswhere_args[9] = {
         vswhere,     "-latest",          "-products",
         "*",         "-requires",        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-        "-property", "installationPath", NULL};
+        "-property", "installationPath", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = vswhere_args, .folder = NULL, .settings = NULL, .count = 0u,
-                    .run_result = run_result, .err_msg = &unstarted))
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = vswhere_args, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return 0;
@@ -63,21 +63,21 @@ static int vs_read(void)
         return 0;
     }
     char line[PATH_MAX_LEN * 2u];
-    VerbaLinea called = {line, sizeof(line), 0ULL};
+    VerbaLinea called = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&called, "call \"");
     mmgr_line_put(&called, vcvars);
     mmgr_line_put(&called, "\" >nul && set");
     mmgr_line_finish(&called);
-    const char *const shell[5] = {"cmd", "/d", "/c", line, NULL};
+    const char *const shell[5] = {"cmd", "/d", "/c", line, EMBED_NULL};
     unstarted.at = 0ULL;
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = shell, .folder = NULL, .settings = NULL, .count = 0u,
-                    .run_result = run_result, .err_msg = &unstarted) ||
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = shell, .folder = EMBED_NULL, .settings = EMBED_NULL,
+                    .count = 0u, .run_result = run_result, .err_msg = &unstarted) ||
         (run_result->code != 0LL))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return 0;
     }
-    VerbaLinea vs_text = {s_vs.text, sizeof(s_vs.text), 0ULL};
+    VerbaLinea vs_text = {s_vs.text, EMBED_SIZEOF(s_vs.text), 0ULL};
     int include = 0;
     s_vs.count = 0u;
     for (unsigned long long at = 0ULL; at < run_result->out_size;)
@@ -90,7 +90,7 @@ static int vs_read(void)
         const char *const row = run_result->out + at;
         at = end + 1ULL;
         const char *const equals = memor.chr(&(MemoriaCfg){.src = row, .val = '=', .bytes = size});
-        if ((equals == NULL) || (s_vs.count >= 1024u))
+        if ((equals == EMBED_NULL) || (s_vs.count >= 1024u))
         {
             continue;
         }
@@ -125,6 +125,6 @@ const VsEnvironment *compile_db_vs_environment(void)
         s_vs_found = vs_read();
         s_vs_read = 1;
     }
-    return s_vs_found ? &s_vs : NULL;
+    return s_vs_found ? &s_vs : EMBED_NULL;
 }
 #endif

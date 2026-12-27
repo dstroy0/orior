@@ -89,8 +89,8 @@ static void hunk_each(const EachHunkCfg *args)
         s_inner_runs = 0;
         static const char s_inner_then_text[] = "alpha\nbeta\ngamma\ndelta\n";
         static const char s_inner_now_text[] = "alpha\nB\ngamma\nD\n";
-        side_positioned(&s_inner_then, s_inner_then_text, sizeof(s_inner_then_text) - 1u);
-        side_positioned(&s_inner_now, s_inner_now_text, sizeof(s_inner_now_text) - 1u);
+        side_positioned(&s_inner_then, s_inner_then_text, EMBED_SIZEOF(s_inner_then_text) - 1u);
+        side_positioned(&s_inner_now, s_inner_now_text, EMBED_SIZEOF(s_inner_now_text) - 1u);
         (void)EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &s_inner_then.lines,
                          .now = &s_inner_now.lines, .each = inner_hunk_each);
     }
@@ -102,8 +102,8 @@ static int changes(const char *then, unsigned long long then_size, const char *n
     side_positioned(&s_then, then, then_size);
     side_positioned(&s_now, now, now_size);
     s_hunks = 0u;
-    return EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &s_then.lines,
-                      .now = &s_now.lines, .each = hunk_each);
+    return EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &s_then.lines, .now = &s_now.lines,
+                      .each = hunk_each);
 }
 
 static void hunk_is(unsigned int at, unsigned int now_from, unsigned int now_to, unsigned int then_from,
@@ -118,7 +118,7 @@ static void hunk_is(unsigned int at, unsigned int now_from, unsigned int now_to,
 void test_the_same_text_has_no_change(void)
 {
     static const char s_text[] = "one\ntwo\nthree\n";
-    TEST_ASSERT_EQUAL_INT(1, changes(s_text, sizeof(s_text) - 1u, s_text, sizeof(s_text) - 1u));
+    TEST_ASSERT_EQUAL_INT(1, changes(s_text, EMBED_SIZEOF(s_text) - 1u, s_text, EMBED_SIZEOF(s_text) - 1u));
     TEST_ASSERT_EQUAL_UINT(0u, s_hunks);
 }
 
@@ -126,7 +126,8 @@ void test_a_line_changed_is_one_change_of_one_line_for_one(void)
 {
     static const char s_then_text[] = "one\ntwo\nthree\n";
     static const char s_now_text[] = "one\n2\nthree\n";
-    TEST_ASSERT_EQUAL_INT(1, changes(s_then_text, sizeof(s_then_text) - 1u, s_now_text, sizeof(s_now_text) - 1u));
+    TEST_ASSERT_EQUAL_INT(
+        1, changes(s_then_text, EMBED_SIZEOF(s_then_text) - 1u, s_now_text, EMBED_SIZEOF(s_now_text) - 1u));
     TEST_ASSERT_EQUAL_UINT(1u, s_hunks);
     hunk_is(0u, 1u, 2u, 1u, 2u);
 }
@@ -135,7 +136,8 @@ void test_a_line_put_in_and_one_taken_out_are_two_changes(void)
 {
     static const char s_then_text[] = "one\ntwo\nthree\nfour\n";
     static const char s_now_text[] = "one\ntwo\nnew\nthree\n";
-    TEST_ASSERT_EQUAL_INT(1, changes(s_then_text, sizeof(s_then_text) - 1u, s_now_text, sizeof(s_now_text) - 1u));
+    TEST_ASSERT_EQUAL_INT(
+        1, changes(s_then_text, EMBED_SIZEOF(s_then_text) - 1u, s_now_text, EMBED_SIZEOF(s_now_text) - 1u));
     TEST_ASSERT_EQUAL_UINT(2u, s_hunks);
     hunk_is(0u, 2u, 3u, 2u, 2u);
     hunk_is(1u, 4u, 4u, 3u, 4u);
@@ -144,7 +146,7 @@ void test_a_line_put_in_and_one_taken_out_are_two_changes(void)
 void test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_in(void)
 {
     static const char s_now_text[] = "one\ntwo\n";
-    TEST_ASSERT_EQUAL_INT(1, changes("", 0ULL, s_now_text, sizeof(s_now_text) - 1u));
+    TEST_ASSERT_EQUAL_INT(1, changes("", 0ULL, s_now_text, EMBED_SIZEOF(s_now_text) - 1u));
     TEST_ASSERT_EQUAL_UINT(1u, s_hunks);
     hunk_is(0u, 0u, 2u, 0u, 0u);
 }
@@ -153,7 +155,8 @@ void test_lines_that_hash_alike_and_differ_compare_as_different(void)
 {
     static const char s_then_text[] = "costarring\nliquid\n";
     static const char s_now_text[] = "liquid\nliquid\n";
-    TEST_ASSERT_EQUAL_INT(1, changes(s_then_text, sizeof(s_then_text) - 1u, s_now_text, sizeof(s_now_text) - 1u));
+    TEST_ASSERT_EQUAL_INT(
+        1, changes(s_then_text, EMBED_SIZEOF(s_then_text) - 1u, s_now_text, EMBED_SIZEOF(s_now_text) - 1u));
     unsigned int out = 0u;
     unsigned int in = 0u;
     for (unsigned int at = 0u; at < s_hunks; at += 1u)
@@ -167,8 +170,8 @@ void test_lines_that_hash_alike_and_differ_compare_as_different(void)
 
 void test_texts_too_far_apart_are_refused(void)
 {
-    VerbaLinea then = {s_far_then, sizeof(s_far_then), 0ULL};
-    VerbaLinea now = {s_far_now, sizeof(s_far_now), 0ULL};
+    VerbaLinea then = {s_far_then, EMBED_SIZEOF(s_far_then), 0ULL};
+    VerbaLinea now = {s_far_now, EMBED_SIZEOF(s_far_now), 0ULL};
     for (unsigned int line = 0u; line < FAR_LINES; line += 1u)
     {
         mmgr_line_put(&then, "a");
@@ -187,7 +190,8 @@ void test_an_edit_run_inside_another_leaves_the_first_its_own_changes(void)
     static const char s_now_text[] = "one\n2\nthree\n4\nfive\n";
     s_inner_hunks = 0u;
     s_inner_runs = 1;
-    TEST_ASSERT_EQUAL_INT(1, changes(s_then_text, sizeof(s_then_text) - 1u, s_now_text, sizeof(s_now_text) - 1u));
+    TEST_ASSERT_EQUAL_INT(
+        1, changes(s_then_text, EMBED_SIZEOF(s_then_text) - 1u, s_now_text, EMBED_SIZEOF(s_now_text) - 1u));
     TEST_ASSERT_EQUAL_UINT(2u, s_inner_hunks);
     TEST_ASSERT_EQUAL_UINT(2u, s_hunks);
     hunk_is(0u, 1u, 2u, 1u, 2u);

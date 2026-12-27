@@ -81,10 +81,10 @@ typedef struct
 } TowerTestSteps;
 
 // An ephemeral cell of `count` words on the temporary tier, every byte zero, never empty. The caller gives it back
-// before its work ends. NULL where the pool cannot meet it
+// before its work ends. EMBED_NULL where the pool cannot meet it
 static inline unsigned int *tower_test_words(unsigned long long count)
 {
-    return (unsigned int *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(unsigned int),
+    return (unsigned int *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, EMBED_SIZEOF(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 

@@ -22,7 +22,7 @@ int entry_directories_make(const char *path, int include_last, unsigned int *mad
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const walk =
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (walk == NULL)
+    if (walk == EMBED_NULL)
     {
         return 0;
     }
@@ -56,7 +56,7 @@ void entry_directories_remove(const char *path, int include_last, unsigned int m
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const walk =
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (walk == NULL)
+    if (walk == EMBED_NULL)
     {
         return;
     }
@@ -83,7 +83,7 @@ int engine_directories_make(const char *path, int include_last)
 
 int engine_program_directory(char *out, embed_word capacity)
 {
-    if ((out == NULL) || (capacity < 2u))
+    if ((out == EMBED_NULL) || (capacity < 2u))
     {
         return 0;
     }
@@ -97,8 +97,8 @@ int engine_program_directory(char *out, embed_word capacity)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const slash = ((forward != NULL) && ((back == NULL) || (forward > back))) ? forward : back;
-    if ((slash == NULL) || (slash == out))
+    const char *const slash = ((forward != EMBED_NULL) && ((back == EMBED_NULL) || (forward > back))) ? forward : back;
+    if ((slash == EMBED_NULL) || (slash == out))
     {
         out[0] = '\0';
         return 0;
@@ -124,7 +124,7 @@ int engine_sample_path(char *out, embed_word capacity, const char *set, const ch
 
 static long long entry_raw_decode(const EngineBytesRequest *request)
 {
-    if ((request == NULL) || (request->in_bytes > request->out_capacity))
+    if ((request == EMBED_NULL) || (request->in_bytes > request->out_capacity))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -171,13 +171,14 @@ static unsigned long long entry_each_workers(unsigned long long items)
 {
     char named_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *const named =
-        (platform_environment("TESSERA_RUN_PROCESSORS", named_text, sizeof(named_text)) != 0ULL) ? named_text : NULL;
-    const char *end = NULL;
+        (platform_environment("TESSERA_RUN_PROCESSORS", named_text, EMBED_SIZEOF(named_text)) != 0ULL) ? named_text
+                                                                                                       : EMBED_NULL;
+    const char *end = EMBED_NULL;
     const unsigned long long requested_workers =
-        ((named != NULL) && (named[0] >= '1') && (named[0] <= '9'))
+        ((named != EMBED_NULL) && (named[0] >= '1') && (named[0] <= '9'))
             ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10)
             : 0ULL;
-    const unsigned long long workers = ((requested_workers != 0ULL) && (end != NULL) && (*end == '\0'))
+    const unsigned long long workers = ((requested_workers != 0ULL) && (end != EMBED_NULL) && (*end == '\0'))
                                            ? requested_workers
                                            : (unsigned long long)platform_processors();
     return (workers < items) ? workers : items;
@@ -229,7 +230,7 @@ static void entry_span_release(EntrySpan *span)
 {
     platform_worker_joined(&span->reader);
     platform_cell_released(span->bytes, platform_place_g_program_owner);
-    span->bytes = NULL;
+    span->bytes = EMBED_NULL;
     span->path[0] = '\0';
     span->first = 0ULL;
     span->length = 0ULL;
@@ -274,19 +275,19 @@ static void entry_span_start(EntrySpan *span)
 // reader starts. The code reads any other range from the file
 static long long entry_span_read(const EngineFileRange *range)
 {
-    EntrySpan *span = NULL;
-    for (unsigned int at = 0u; (span == NULL) && (at < ENTRY_SPAN_COUNT); at += 1u)
+    EntrySpan *span = EMBED_NULL;
+    for (unsigned int at = 0u; (span == EMBED_NULL) && (at < ENTRY_SPAN_COUNT); at += 1u)
     {
         EntrySpan *const candidate = &s_spans[at];
         const int inside =
-            (range != NULL) && (range->path != NULL) && (candidate->bytes != NULL) &&
+            (range != EMBED_NULL) && (range->path != EMBED_NULL) && (candidate->bytes != EMBED_NULL) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = range->path, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = candidate->path, .ci = EMBED_FALSE)) &&
             (range->offset >= candidate->first) && ((range->offset - candidate->first) <= candidate->length) &&
             (range->bytes <= (candidate->length - (range->offset - candidate->first)));
-        span = inside ? candidate : NULL;
+        span = inside ? candidate : EMBED_NULL;
     }
-    if (span == NULL)
+    if (span == EMBED_NULL)
     {
         return stack_file_read(range);
     }
@@ -319,7 +320,7 @@ static long long entry_span_read(const EngineFileRange *range)
 
 long engine_source_prefetch(const char *source, const char *sample, EngineError *error)
 {
-    if (error == NULL)
+    if (error == EMBED_NULL)
     {
         return ENGINE_ERROR;
     }
@@ -331,14 +332,14 @@ long engine_source_prefetch(const char *source, const char *sample, EngineError 
     }
     entry_span_release(at);
     const EngineIngestTools *const tools = entry_ingest_tools();
-    const ZipArchive *const archive = ((source != NULL) && (sample != NULL) && entry_is_file(source))
+    const ZipArchive *const archive = ((source != EMBED_NULL) && (sample != EMBED_NULL) && entry_is_file(source))
                                           ? zip_archive_cached(tools, source, error)
-                                          : NULL;
+                                          : EMBED_NULL;
     unsigned long long first = 0ULL;
     unsigned long long count = 0ULL;
-    if ((archive == NULL) || !zip_folder_find(archive, sample, &first, &count) || (count == 0ULL) ||
+    if ((archive == EMBED_NULL) || !zip_folder_find(archive, sample, &first, &count) || (count == 0ULL) ||
         (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
-         sizeof(at->path)))
+         EMBED_SIZEOF(at->path)))
     {
         return ENGINE_ERROR;
     }
@@ -362,8 +363,8 @@ long engine_source_prefetch(const char *source, const char *sample, EngineError 
     // The bytes thus go on the persistent tier
     at->bytes = (end > begin) ? (unsigned char *)platform_cell_taken(
                                     (embed_word)(end - begin), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                              : NULL;
-    if (!ENGINE_CHECK(at->bytes != NULL, &at->bytes, error, ENGINE_ERROR_RESOURCE))
+                              : EMBED_NULL;
+    if (!ENGINE_CHECK(at->bytes != EMBED_NULL, &at->bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return ENGINE_ERROR;
     }
@@ -441,7 +442,7 @@ void entry_json_release(EntryJson *json)
 {
     platform_cell_released(json->text, platform_place_g_program_owner);
     platform_cell_released(json->tokens, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = json, .bytes = sizeof(*json), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = json, .bytes = EMBED_SIZEOF(*json), .val = 0);
 }
 
 static int entry_file_read_all(const char *path, char **bytes, embed_word *length)
@@ -459,7 +460,7 @@ static int entry_file_read_all(const char *path, char **bytes, embed_word *lengt
     range.offset = 0ULL;
     range.bytes = (unsigned long long)size;
     range.out = (unsigned char *)text;
-    if ((text == NULL) || (stack_file_read(&range) != size))
+    if ((text == EMBED_NULL) || (stack_file_read(&range) != size))
     {
         platform_cell_released(text, platform_place_g_program_owner);
         return 0;
@@ -472,17 +473,17 @@ static int entry_file_read_all(const char *path, char **bytes, embed_word *lengt
 
 int entry_json_load(const char *path, EntryJson *json)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = json, .bytes = sizeof(*json), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = json, .bytes = EMBED_SIZEOF(*json), .val = 0);
     if (entry_file_read_all(path, &json->text, &json->length) == 0)
     {
         return 0;
     }
     const unsigned int capacity = (unsigned int)(json->length / 2u) + 4u;
-    json->tokens = (CfgJsonToken *)platform_cell_taken((embed_word)capacity * sizeof(CfgJsonToken),
+    json->tokens = (CfgJsonToken *)platform_cell_taken((embed_word)capacity * EMBED_SIZEOF(CfgJsonToken),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CfgJsonParse parse;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = sizeof(parse), .val = 0);
-    const int ok = (json->tokens != NULL) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = EMBED_SIZEOF(parse), .val = 0);
+    const int ok = (json->tokens != EMBED_NULL) &&
                    cfg_json_parse_metadata(json->text, json->length, json->tokens, capacity, &parse) &&
                    (json->tokens[0].type == CFG_JSON_OBJECT);
     if (ok == 0)
@@ -493,7 +494,7 @@ int entry_json_load(const char *path, EntryJson *json)
             mmgr_line_put(&engine_note.line, "  ");
             mmgr_line_put(&engine_note.line, path);
             mmgr_line_put(&engine_note.line, ": ");
-            mmgr_line_put(&engine_note.line, (parse.reason != NULL) ? parse.reason : "not one JSON object");
+            mmgr_line_put(&engine_note.line, (parse.reason != EMBED_NULL) ? parse.reason : "not one JSON object");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -570,7 +571,7 @@ int entry_element_named(const char *name, EngineArrayExtent *extent, unsigned in
         (length >= 3u) && ((name[0] == '<') || (name[0] == '>') || (name[0] == '|') || (name[0] == '='));
     const char type = ordered ? name[1] : '\0';
     const unsigned long width =
-        ordered ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &name[2], .end = NULL, .base = 10) : 0UL;
+        ordered ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &name[2], .end = EMBED_NULL, .base = 10) : 0UL;
     if ((ordered == 0) || ((type != 'u') && (type != 'i') && (type != 'f')) ||
         ((width != 1UL) && (width != 2UL) && (width != 4UL) && (width != 8UL)))
     {
@@ -619,13 +620,13 @@ char entry_axis_named(const char *name)
 
 int entry_ome(const EntryJson *json, unsigned int attributes, EntryOme *ome)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ome, .bytes = sizeof(*ome), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ome, .bytes = EMBED_SIZEOF(*ome), .val = 0);
     unsigned int scales = entry_json_at(json, attributes, "multiscales");
     scales = (scales != 0u) ? scales : entry_json_at(json, entry_json_at(json, attributes, "ome"), "multiscales");
     const unsigned int first = entry_json_element(json, scales, 0u);
     const unsigned int datasets = entry_json_at(json, first, "datasets");
     if (entry_json_text(json, entry_json_at(json, entry_json_element(json, datasets, 0u), "path"), ome->path,
-                        sizeof(ome->path)) == 0)
+                        EMBED_SIZEOF(ome->path)) == 0)
     {
         return 0;
     }
@@ -635,7 +636,7 @@ int entry_ome(const EntryJson *json, unsigned int attributes, EntryOme *ome)
     ome->rank = (named <= ENGINE_ARRAY_RANK) ? named : 0u;
     // OME-NGFF 0.1 and 0.2 name no axes: every image array is 5-dimensional, (t, c, z, y, x)
     char version[8] = "";
-    (void)entry_json_text(json, entry_json_at(json, first, "version"), version, sizeof(version));
+    (void)entry_json_text(json, entry_json_at(json, first, "version"), version, EMBED_SIZEOF(version));
     const int implied =
         (named == 0u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = version, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                      .other = "0.1", .ci = EMBED_FALSE) ||
@@ -653,7 +654,7 @@ int entry_ome(const EntryJson *json, unsigned int attributes, EntryOme *ome)
         const unsigned int name_token =
             (json->tokens[axis].type == CFG_JSON_OBJECT) ? entry_json_at(json, axis, "name") : axis;
         char name[32];
-        ome->axes[at] = entry_json_text(json, name_token, name, sizeof(name)) ? entry_axis_named(name) : '\0';
+        ome->axes[at] = entry_json_text(json, name_token, name, EMBED_SIZEOF(name)) ? entry_axis_named(name) : '\0';
     }
     return 1;
 }

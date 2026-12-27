@@ -25,7 +25,7 @@ unsigned int reddo2d_dopesheet_row_attachment(const Reddo2dDopesheetRowCfg *args
 // without its parents. A timeline of a bone has its word alone, as in `Rotate`. Each other timeline has
 // its item after its word, as in `Attach: mouth`.
 //
-// `part` is the name of one curve of the timeline, or NULL. It goes after the word
+// `part` is the name of one curve of the timeline, or EMBED_NULL. It goes after the word
 void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args);
 // The whole name of the item of the row `row` onto `out`, nothing for the overview. A deform row and a sequence row
 // have their `slot`, their attachment and their skin

@@ -41,7 +41,8 @@ typedef struct
 } ForgeCommentsReport;
 
 // the offset of the record `at_` in a job's cell, after the report
-#define FORGE_COMMENTS_AT(at_) (sizeof(ForgeCommentsReport) + ((unsigned long long)(at_) * sizeof(CliForgeComment)))
+#define FORGE_COMMENTS_AT(at_)                                                                                         \
+    (EMBED_SIZEOF(ForgeCommentsReport) + ((unsigned long long)(at_) * EMBED_SIZEOF(CliForgeComment)))
 
 // The job: its act, and the thread or comment of the act. Then the tree's folder, its record of the jobs' ring, its
 // cell, and the report that it writes at the start of the cell. The caller keeps it until the job's ticket ends
@@ -117,12 +118,12 @@ EMBED_INLINE int forge_comments_text(const ForgeCommentsCtx *args)
                    .node = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = args->json, .node = args->node,
                                       .name = args->name),
                    .length_pointer = &length);
-    length = (text != NULL) ? length : 0ULL;
+    length = (text != EMBED_NULL) ? length : 0ULL;
     if (length >= args->capacity)
     {
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = (text != NULL) ? text : "", .bytes = length});
+    memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = (text != EMBED_NULL) ? text : "", .bytes = length});
     args->text_out[length] = '\0';
     *args->length_out = length;
     return 1;
@@ -140,7 +141,7 @@ EMBED_INLINE unsigned long long forge_comments_number(const ForgeCommentsCtx *ar
         return 0ULL;
     }
     return EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[member].text, .at = 0ULL,
-                      .size = json->node[member].length, .end = NULL);
+                      .size = json->node[member].length, .end = EMBED_NULL);
 }
 
 // The order of two comments by their ids: the shorter id first, then by bytes. An id is a letter and a decimal count.
@@ -170,7 +171,7 @@ EMBED_INLINE int forge_comments_record(const ForgeCommentsCtx *args)
     return g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_forge.cell,
                                                                   .offset = FORGE_COMMENTS_AT(args->at),
                                                                   .dst = args->comment,
-                                                                  .bytes = sizeof(CliForgeComment)});
+                                                                  .bytes = EMBED_SIZEOF(CliForgeComment)});
 }
 
 // The comment with the id `id` into `comment`. A binary search reads the records, which go in the order of their ids.
@@ -210,15 +211,15 @@ EMBED_INLINE int forge_comments_found(const ForgeCommentsCtx *args)
     return 0;
 }
 
-// The program gh run in the tree's folder with `words`, gh first and NULL after the last, into `run_result`. The call
-// gives 1 where gh ended well. Else it gives 0, with the first line of what gh wrote to its errors in `err_msg`
+// The program gh run in the tree's folder with `words`, gh first and EMBED_NULL after the last, into `run_result`. The
+// call gives 1 where gh ended well. Else it gives 0, with the first line of what gh wrote to its errors in `err_msg`
 EMBED_INLINE int forge_comments_gh(const ForgeCommentsCtx *args)
 {
     RunResult *const run_result = args->run_result;
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = args->words, .folder = args->root,
-                    .settings = NULL, .count = 0u, .input = NULL, .length = 0ULL,
+                    .settings = EMBED_NULL, .count = 0u, .input = EMBED_NULL, .length = 0ULL,
                     .milliseconds_u64 = FORGE_COMMENTS_WAIT_MS, .run_result = run_result, .err_msg = &unstarted))
     {
         command_line_message_put(&(MessageCfg){.id = "report-file.did-not-start",
@@ -232,8 +233,8 @@ EMBED_INLINE int forge_comments_gh(const ForgeCommentsCtx *args)
     {
         return 1;
     }
-    const char *const err = (run_result->err != NULL) ? run_result->err : "";
-    const unsigned long long size = (run_result->err != NULL) ? run_result->err_size : 0ULL;
+    const char *const err = (run_result->err != EMBED_NULL) ? run_result->err : "";
+    const unsigned long long size = (run_result->err != EMBED_NULL) ? run_result->err_size : 0ULL;
     const unsigned long long from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = err,
                                                .at = 0ULL, .size = size, .set = TEXT_WHITE);
     const unsigned long long to = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = err, .at = from,
@@ -253,7 +254,7 @@ EMBED_INLINE int forge_comments_made(const ForgeCommentsCtx *args)
     const Json *const json = args->json;
     CliForgeComment *const comment = args->comment;
     const unsigned int thread = args->at;
-    memor.set(&(MemoriaCfg){.dst = comment, .val = 0, .bytes = sizeof(*comment)});
+    memor.set(&(MemoriaCfg){.dst = comment, .val = 0, .bytes = EMBED_SIZEOF(*comment)});
     comment->done = EMBED_CALL(
         json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
         .node = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = json, .node = thread, .name = "isResolved"),
@@ -306,7 +307,7 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
 {
     ForgeCommentsRun *const run = args->run;
     Json json = {0};
-    VerbaLinea err_msg = {run->report.why, sizeof(run->report.why), 0ULL};
+    VerbaLinea err_msg = {run->report.why, EMBED_SIZEOF(run->report.why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
                    .size = args->size, .err_msg = &err_msg, .owner = g_forge_comments_owner);
@@ -314,7 +315,7 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
     // data.repository.pullRequests.nodes, then its first pull request and the nodes of its review threads
     static const char *const s_way[] = {"data", "repository", "pullRequests", "nodes"};
     unsigned int node = root;
-    for (unsigned int at = 0u; at < sizeof(s_way) / sizeof(s_way[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_way) / EMBED_SIZEOF(s_way[0]); at += 1u)
     {
         node = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = &json, .node = node, .name = s_way[at]);
     }
@@ -335,10 +336,10 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
     }
     CliForgeComment *const records =
         (read && (count != 0u)) ? g_platform_guard->temporary_buf_alloc(
-                                      (unsigned long long)count * sizeof(CliForgeComment), g_forge_comments_owner)
-                                : NULL;
-    read = read && ((count == 0u) || (records != NULL));
-    for (unsigned int thread = (records != NULL) ? json.node[threads].first : JSON_NONE; thread != JSON_NONE;
+                                      (unsigned long long)count * EMBED_SIZEOF(CliForgeComment), g_forge_comments_owner)
+                                : EMBED_NULL;
+    read = read && ((count == 0u) || (records != EMBED_NULL));
+    for (unsigned int thread = (records != EMBED_NULL) ? json.node[threads].first : JSON_NONE; thread != JSON_NONE;
          thread = json.node[thread].next)
     {
         const unsigned int comments = EMBED_CALL(forge_comments_of, ForgeCommentsCtx, .json = &json, .node = thread);
@@ -361,20 +362,20 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
             run->report.refused += 1u;
         }
     }
-    if (records != NULL)
+    if (records != EMBED_NULL)
     {
         sort_records(&(SortRecordsCfg){.base = records,
                                        .count = run->report.count,
-                                       .size = sizeof(CliForgeComment),
+                                       .size = EMBED_SIZEOF(CliForgeComment),
                                        .order = forge_comments_order});
         run->cell = g_platform_guard->movable_buf_alloc(FORGE_COMMENTS_AT(run->report.count), g_forge_comments_owner);
-        read = run->cell != NULL;
+        read = run->cell != EMBED_NULL;
         for (unsigned int at = 0u; read && (at < run->report.count); at += 1u)
         {
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = run->cell,
                                                                           .offset = FORGE_COMMENTS_AT(at),
                                                                           .src = &records[at],
-                                                                          .bytes = sizeof(CliForgeComment)});
+                                                                          .bytes = EMBED_SIZEOF(CliForgeComment)});
         }
         g_platform_guard->buf_release(records, g_forge_comments_owner);
     }
@@ -382,7 +383,7 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
     {
         mmgr_line_put(&err_msg, command_line_message("containers-pane.pool-no-room-list"));
     }
-    if (json.node != NULL)
+    if (json.node != EMBED_NULL)
     {
         g_platform_guard->buf_release(json.node, g_forge_comments_owner);
     }
@@ -397,11 +398,11 @@ EMBED_INLINE int forge_comments_act(const ForgeCommentsCtx *args)
 {
     const ForgeCommentsRun *const run = args->run;
     char field[CLI_FORGE_COMMENT_THREAD + 4u];
-    VerbaLinea field_line = {field, sizeof(field), 0ULL};
+    VerbaLinea field_line = {field, EMBED_SIZEOF(field), 0ULL};
     mmgr_line_put(&field_line, "id=");
     mmgr_line_put(&field_line, run->target);
     char endpoint[CLI_FORGE_COMMENT_THREAD + 40u];
-    VerbaLinea endpoint_line = {endpoint, sizeof(endpoint), 0ULL};
+    VerbaLinea endpoint_line = {endpoint, EMBED_SIZEOF(endpoint), 0ULL};
     mmgr_line_put(&endpoint_line, "repos/{owner}/{repo}/pulls/comments/");
     // a comment's id is `P` and its number, and the endpoint takes the number
     mmgr_line_put(&endpoint_line, run->target + 1);
@@ -417,7 +418,7 @@ EMBED_INLINE int forge_comments_act(const ForgeCommentsCtx *args)
         field,
         "-f",
         "query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}",
-        NULL};
+        EMBED_NULL};
     const char *const reopen[] = {
         "gh",
         "api",
@@ -426,8 +427,8 @@ EMBED_INLINE int forge_comments_act(const ForgeCommentsCtx *args)
         field,
         "-f",
         "query=mutation($id:ID!){unresolveReviewThread(input:{threadId:$id}){thread{isResolved}}}",
-        NULL};
-    const char *const deleted[] = {"gh", "api", "-X", "DELETE", endpoint, NULL};
+        EMBED_NULL};
+    const char *const deleted[] = {"gh", "api", "-X", "DELETE", endpoint, EMBED_NULL};
     const char *const *const words =
         (run->act == FORGE_COMMENTS_ACT_RESOLVE) ? resolve : ((run->act == FORGE_COMMENTS_ACT_OPEN) ? reopen : deleted);
     RunResult *const run_result = run_result_alloc();
@@ -437,8 +438,8 @@ EMBED_INLINE int forge_comments_act(const ForgeCommentsCtx *args)
     return acted;
 }
 
-// The job's cell pushed on the ring under the next ticket, NULL where the pool had no room for it. The job waits while
-// the place of the ticket holds the ticket of one lap before. Then the view's thread wakes
+// The job's cell pushed on the ring under the next ticket, EMBED_NULL where the pool had no room for it. The job waits
+// while the place of the ticket holds the ticket of one lap before. Then the view's thread wakes
 EMBED_INLINE void forge_comments_pushed(const ForgeCommentsCtx *args)
 {
     const CarcerMovableEntry *const cell = args->run->cell;
@@ -461,14 +462,14 @@ EMBED_INLINE void forge_comments_pushed(const ForgeCommentsCtx *args)
     // Explicit cast carries the token of the cell as the job of the place
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_report_turnstiles, address, &s_reports,
                      stamp, (void *)(embed_word)cell, &found);
-    if (s_forge.woken != NULL)
+    if (s_forge.woken != EMBED_NULL)
     {
         s_forge.woken();
     }
 }
 
 // The next job's cell on the ring, which the step pops, into `cell_out`, and its place released. The call gives 1, or
-// 0 where no job pushed one. The cell is NULL where the pool had no room for it
+// 0 where no job pushed one. The cell is EMBED_NULL where the pool had no room for it
 EMBED_INLINE int forge_comments_taken(const CarcerMovableEntry **cell_out)
 {
     embed_word stamp = 0u;
@@ -478,7 +479,7 @@ EMBED_INLINE int forge_comments_taken(const CarcerMovableEntry **cell_out)
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
+    void *popped = EMBED_NULL;
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_report_turnstiles, address, &s_reports,
                      stamp, &popped, &found);
@@ -503,7 +504,7 @@ static void forge_comments_job(void *context)
         return;
     }
     ForgeCommentsReport *const report = &run->report;
-    VerbaLinea err_msg = {report->why, sizeof(report->why), 0ULL};
+    VerbaLinea err_msg = {report->why, EMBED_SIZEOF(report->why), 0ULL};
     const int acted = (run->act == FORGE_COMMENTS_ACT_NONE) ||
                       EMBED_CALL(forge_comments_act, ForgeCommentsCtx, .run = run, .err_msg = &err_msg);
     // the review threads of the open pull request whose head is the branch. Thus a branch with none reads as no list
@@ -521,7 +522,7 @@ static void forge_comments_job(void *context)
         "query=query($owner:String!,$name:String!,$branch:String!){repository(owner:$owner,name:$name){"
         "pullRequests(headRefName:$branch,states:[OPEN],first:1){nodes{reviewThreads(first:100){nodes{id isResolved "
         "comments(first:100){nodes{databaseId path line originalLine body}}}}}}}}",
-        NULL};
+        EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
     report->read = acted && EMBED_CALL(forge_comments_gh, ForgeCommentsCtx, .words = s_query, .root = run->root,
                                        .run_result = run_result, .err_msg = &err_msg);
@@ -532,37 +533,38 @@ static void forge_comments_job(void *context)
                                   .size = run_result->out_size, .run = run);
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
-    if (run->cell == NULL)
+    if (run->cell == EMBED_NULL)
     {
-        run->cell = g_platform_guard->movable_buf_alloc(sizeof(ForgeCommentsReport), g_forge_comments_owner);
+        run->cell = g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(ForgeCommentsReport), g_forge_comments_owner);
     }
-    if (run->cell != NULL)
+    if (run->cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = run->cell, .offset = 0ULL, .src = report, .bytes = sizeof(*report)});
+            &(CarcerMovableCfg){.cell = run->cell, .offset = 0ULL, .src = report, .bytes = EMBED_SIZEOF(*report)});
     }
     EMBED_CALL(forge_comments_pushed, ForgeCommentsCtx, .run = run);
     platform_pool_pass_left(&pass);
 }
 
 // A job started on the jobs' ring with the act `act` on `id` first, in the tree at `root`, the window's own where it is
-// NULL. Where the ring cannot start a thread, this call runs the job itself, as threads.c asks. The call gives 1, or 0
-// where a job is out
+// EMBED_NULL. Where the ring cannot start a thread, this call runs the job itself, as threads.c asks. The call gives 1,
+// or 0 where a job is out
 EMBED_INLINE int forge_comments_start(const ForgeCommentsCtx *args)
 {
     if (s_forge.out)
     {
         return 0;
     }
-    const char *const root = (args->root != NULL) ? args->root : command_line_root();
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_forge.root, .src = (root != NULL) ? root : "", .cap = PATH_MAX_LEN});
+    const char *const root = (args->root != EMBED_NULL) ? args->root : command_line_root();
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_forge.root, .src = (root != EMBED_NULL) ? root : "", .cap = PATH_MAX_LEN});
     s_forge.once = 1;
     ForgeCommentsRun *const run = &s_forge.run;
     run->act = args->act;
-    run->cell = NULL;
-    memor.set(&(MemoriaCfg){.dst = &run->report, .val = 0, .bytes = sizeof(run->report)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->target, .src = args->id, .cap = sizeof(run->target)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->root, .src = s_forge.root, .cap = sizeof(run->root)});
+    run->cell = EMBED_NULL;
+    memor.set(&(MemoriaCfg){.dst = &run->report, .val = 0, .bytes = EMBED_SIZEOF(run->report)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->target, .src = args->id, .cap = EMBED_SIZEOF(run->target)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->root, .src = s_forge.root, .cap = EMBED_SIZEOF(run->root)});
     s_forge.out = 1;
     run->thread = (Thread){forge_comments_job, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
     if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &run->thread))
@@ -588,7 +590,7 @@ void cli_forge_comments_waited(const CliForgeCommentsCfg *args)
 
 int cli_forge_comments_step(const CliForgeCommentsCfg *args)
 {
-    const CarcerMovableEntry *cell = NULL;
+    const CarcerMovableEntry *cell = EMBED_NULL;
     *args->length_out = 0ULL;
     if (!forge_comments_taken(&cell))
     {
@@ -598,11 +600,11 @@ int cli_forge_comments_step(const CliForgeCommentsCfg *args)
     EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_forge.run.thread);
     s_forge.out = 0;
     static ForgeCommentsReport s_report;
-    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = sizeof(s_report)});
-    if ((cell == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                              .cell = cell, .offset = 0ULL, .dst = &s_report, .bytes = sizeof(s_report)}))
+    memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = EMBED_SIZEOF(s_report)});
+    if ((cell == EMBED_NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                                    .cell = cell, .offset = 0ULL, .dst = &s_report, .bytes = EMBED_SIZEOF(s_report)}))
     {
-        VerbaLinea why = {s_report.why, sizeof(s_report.why), 0ULL};
+        VerbaLinea why = {s_report.why, EMBED_SIZEOF(s_report.why), 0ULL};
         mmgr_line_put(&why, command_line_message("containers-pane.pool-no-room-list"));
         s_report.why_length = why.at;
         s_report.read = 0;
@@ -627,7 +629,7 @@ int cli_forge_comments_step(const CliForgeCommentsCfg *args)
     {
         // the first comment whose text passes its bytes, by its file and line
         char line_text[24];
-        VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+        VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
         mmgr_line_decimal(&line, s_report.refused_line, 1u);
         (void)mmgr_line_finish(&line);
         command_line_message_put(&(MessageCfg){.id = "definitions.too-long",
@@ -684,7 +686,7 @@ EMBED_INLINE int forge_comments_acted(const ForgeCommentsCtx *args)
     }
     // a resolve acts on the comment's thread, and a delete on the comment
     const char *const target = (args->act == FORGE_COMMENTS_ACT_DELETE) ? s_comment.id : s_comment.thread;
-    if (!EMBED_CALL(forge_comments_start, ForgeCommentsCtx, .root = NULL, .act = args->act, .id = target))
+    if (!EMBED_CALL(forge_comments_start, ForgeCommentsCtx, .root = EMBED_NULL, .act = args->act, .id = target))
     {
         mmgr_line_put(args->err_msg, command_line_message("containers.refreshing"));
         return 0;

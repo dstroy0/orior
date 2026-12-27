@@ -22,7 +22,7 @@ static int text_lines(const Reddo2dSkeletonLinesCfg *args)
                                         .lines = args->first - 1u);
     const char *const last = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = text, .end = end,
                                         .lines = args->last - 1u);
-    if ((from == NULL) || (last == NULL))
+    if ((from == EMBED_NULL) || (last == EMBED_NULL))
     {
         return 0;
     }
@@ -37,7 +37,7 @@ static inline unsigned long long lines_total(const char *text)
 {
     unsigned long long total = 1ULL;
     const char *at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = LINES_TEXT, .byte = '\n');
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
         total += 1ULL;
         at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1, .cap = LINES_TEXT, .byte = '\n');
@@ -51,22 +51,22 @@ static inline void lines_pieces_put(const R2dSkeletonRun *run, const char *text,
     const char *const end = text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = LINES_TEXT);
     const char *at = text;
     unsigned int line = 1u;
-    for (unsigned long long each = 0ULL; (at != NULL) && (each < run->pieces.count); each += 1ULL)
+    for (unsigned long long each = 0ULL; (at != EMBED_NULL) && (each < run->pieces.count); each += 1ULL)
     {
         Reddo2dSkeletonPiece piece = {0u, 0u, 0u, 0u};
         (void)platform_array_read(&run->pieces, each, &piece);
         const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = at,
                                             .end = end, .lines = piece.line - line);
-        const char *const to = (from != NULL) ? EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg,
-                                                           .text = from, .end = end, .lines = piece.out)
-                                              : NULL;
+        const char *const to = (from != EMBED_NULL) ? EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg,
+                                                                 .text = from, .end = end, .lines = piece.out)
+                                                    : EMBED_NULL;
         // the pieces lie inside the text
-        (void)mmgr_line_put_n(out, at, (from != NULL) ? (embed_word)(from - at) : 0u);
+        (void)mmgr_line_put_n(out, at, (from != EMBED_NULL) ? (embed_word)(from - at) : 0u);
         (void)mmgr_line_put_n(out, run->cell + piece.from, piece.bytes);
         at = to;
         line = piece.line + piece.out;
     }
-    (void)mmgr_line_put_n(out, at, (at != NULL) ? (embed_word)(end - at) : 0u);
+    (void)mmgr_line_put_n(out, at, (at != EMBED_NULL) ? (embed_word)(end - at) : 0u);
 }
 
 #endif

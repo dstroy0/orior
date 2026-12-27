@@ -47,7 +47,7 @@ static const Raster *const s_rasters[2] = {&s_blue_raster, &s_red_raster};
 static const Reddo2dPngPart s_parts[2] = {{.name = "face", .index = -1, .file = 0u},
                                           {.name = "wide", .index = -1, .file = 1u}};
 
-// the text of the check read, and its pose bake begun from the parts, or from the art `art` where it is not NULL
+// the text of the check read, and its pose bake begun from the parts, or from the art `art` where it is not EMBED_NULL
 static int begun(const char *text, const Reddo2dSvgDocument *art)
 {
     const unsigned int length =
@@ -56,7 +56,7 @@ static int begun(const char *text, const Reddo2dSvgDocument *art)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -64,8 +64,9 @@ static int begun(const char *text, const Reddo2dSvgDocument *art)
     return (EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
                        .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ) &&
            (EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = art,
-                       .parts_read = (art == NULL) ? s_parts : NULL, .parts_count = (art == NULL) ? 2u : 0u,
-                       .rasters = (art == NULL) ? s_rasters : NULL, .scale = 1u, .pose_bake = &s_pose_bake,
+                       .parts_read = (art == EMBED_NULL) ? s_parts : EMBED_NULL,
+                       .parts_count = (art == EMBED_NULL) ? 2u : 0u,
+                       .rasters = (art == EMBED_NULL) ? s_rasters : EMBED_NULL, .scale = 1u, .pose_bake = &s_pose_bake,
                        .owner = g_view_owner, .refused_out = &line) == REDDO2D_READ);
 }
 
@@ -90,7 +91,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(begun(s_parts_text, NULL), "the pose bake of the parts begins");
+    cli_check(begun(s_parts_text, EMBED_NULL), "the pose bake of the parts begins");
     cli_check(pictures(0u, 8u, 4u, 0xff0000ffu),
               "a region gives its image at its size, with no move, no turn and no scale");
     cli_check(pictures(1u, 16u, 8u, 0xff0000ffu), "an image past the raster gets smaller until it fits");
@@ -110,10 +111,11 @@ int program_main(int word_count, char **words)
     ended();
     Reddo2dSvgFile file;
     unsigned int line = 0u;
-    static char s_text[sizeof(s_art)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_art, .bytes = sizeof(s_art));
-    const int read = EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_text, .length = sizeof(s_art) - 1u,
-                                .file = &file, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+    static char s_text[EMBED_SIZEOF(s_art)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_art, .bytes = EMBED_SIZEOF(s_art));
+    const int read =
+        EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_text, .length = EMBED_SIZEOF(s_art) - 1u,
+                   .file = &file, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
     cli_check(read && begun(s_group_text, &file.document) && pictures(0u, 6u, 4u, 0xff00ff00u),
               "a group of the art gives its covered box");
     ended();

@@ -283,8 +283,8 @@ void window_preferences_plugin_add(const WindowPreferencesSizeCfg *args);
 void window_preferences_shown(const WindowPreferencesSizeCfg *args);
 // its window's client `width` by `height` at `scale`, and the grid's rows in view go with it
 void window_preferences_resize(const WindowPreferencesWidthCfg *args);
-// The size at `scale` that shows every color of `palette` in two columns. Where `glyphs` is not NULL, the width also
-// holds every tab and the close mark
+// The size at `scale` that shows every color of `palette` in two columns. Where `glyphs` is not EMBED_NULL, the width
+// also holds every tab and the close mark
 void window_preferences_want(const WindowPreferencesScaleCfg *args);
 // the percent of a step of the zoom, and the step of a percent: 1, or 0 where no step has that percent
 unsigned int window_preference_zoom_percent(const WindowPreferencesStepCfg *args);

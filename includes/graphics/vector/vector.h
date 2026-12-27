@@ -98,9 +98,9 @@ typedef union {
 // inside VECTOR_FLAT pixels of them, at `pixels` pixels a unit. The answer is VECTOR_READ, VECTOR_SYNTAX or
 // VECTOR_FULL. The commands are M L H V C S Q T A Z, each in its absolute and its relative form.
 //
-// Where `vertices` is not NULL, each command puts the place of the point at its end there, `vertices_room` at most,
-// with their count in `vertices_out`. A move after a move that drew nothing takes the place of its vertex. The byte
-// after the path must be a byte that no number holds, as the 0 at the end of a text or a quote
+// Where `vertices` is not EMBED_NULL, each command puts the place of the point at its end there, `vertices_room` at
+// most, with their count in `vertices_out`. A move after a move that drew nothing takes the place of its vertex. The
+// byte after the path must be a byte that no number holds, as the 0 at the end of a text or a quote
 unsigned int vector_path_read(const VectorCfg *args);
 // each point of `outline` moved by `transform`
 void vector_outline_transform(const VectorCfg *args);

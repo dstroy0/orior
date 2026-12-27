@@ -53,19 +53,19 @@ int krf_row_read(const char *line, KrfRow *row)
 {
     embed_word at = 0u;
     char type[KRF_TYPE];
-    if (!krf_word_read(line, &at, type, sizeof(type)) ||
+    if (!krf_word_read(line, &at, type, EMBED_SIZEOF(type)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "removed",
                      .ci = EMBED_FALSE)) ||
-        !krf_word_read(line, &at, row->type, sizeof(row->type)) ||
-        !krf_word_read(line, &at, row->query, sizeof(row->query)) ||
-        !krf_word_read(line, &at, row->reason, sizeof(row->reason)))
+        !krf_word_read(line, &at, row->type, EMBED_SIZEOF(row->type)) ||
+        !krf_word_read(line, &at, row->query, EMBED_SIZEOF(row->query)) ||
+        !krf_word_read(line, &at, row->reason, EMBED_SIZEOF(row->reason)))
     {
         return 0;
     }
     at +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
     {
-        VerbaLinea buffer_line = mmgr_line_over(row->row, sizeof(row->row));
+        VerbaLinea buffer_line = mmgr_line_over(row->row, EMBED_SIZEOF(row->row));
         mmgr_line_put(&buffer_line, line + at);
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -79,8 +79,9 @@ static const char *krf_base_of(const char *path)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const backslash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const separator = ((slash == NULL) || ((backslash != NULL) && (backslash > slash))) ? backslash : slash;
-    return (separator == NULL) ? path : (separator + 1);
+    const char *const separator =
+        ((slash == EMBED_NULL) || ((backslash != EMBED_NULL) && (backslash > slash))) ? backslash : slash;
+    return (separator == EMBED_NULL) ? path : (separator + 1);
 }
 
 // how many characters of `base` are before its last extension, every one where it has none
@@ -89,14 +90,15 @@ static embed_word krf_stem_length(const char *base)
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
     // a name is shorter than an embed_word counts, and the dot is at or past the name's start
-    return (dot == NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                         : (embed_word)(dot - base);
+    return (dot == EMBED_NULL)
+               ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+               : (embed_word)(dot - base);
 }
 
 int krf_query_named(char *name, embed_word room)
 {
     const char *const path = qry_member_path();
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(name, room);
@@ -142,7 +144,7 @@ int krf_removed_by(const char *path, const char *type, const char *reason, const
         char head[KRF_HEAD];
         // the part's name is shorter than an int counts
         {
-            VerbaLinea buffer_line = mmgr_line_over(head, sizeof(head));
+            VerbaLinea buffer_line = mmgr_line_over(head, EMBED_SIZEOF(head));
             mmgr_line_put(&buffer_line, "krf ");
             mmgr_line_put_max(&buffer_line, base, (embed_word)((int)krf_stem_length(base)));
             (void)mmgr_line_finish(&buffer_line);
@@ -154,7 +156,7 @@ int krf_removed_by(const char *path, const char *type, const char *reason, const
         }
     }
     char query[KRF_QUERY];
-    krf_query_named(query, sizeof(query));
+    krf_query_named(query, EMBED_SIZEOF(query));
     // the removal lines, in one table sized at the count of the rows and the longest of them
     const embed_word fixed =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "removed ", .cap = PLATFORM_TEXT_TO_TERMINATOR) +
@@ -173,7 +175,7 @@ int krf_removed_by(const char *path, const char *type, const char *reason, const
     char line[KFILE_LINE_BYTES];
     for (unsigned int at = 0u; made && (at < count); at += 1u)
     {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        VerbaLinea buffer_line = mmgr_line_over(line, EMBED_SIZEOF(line));
         mmgr_line_put(&buffer_line, "removed ");
         mmgr_line_put(&buffer_line, type);
         mmgr_line_put(&buffer_line, " ");

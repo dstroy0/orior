@@ -29,13 +29,13 @@ static unsigned char s_back[1u << 20u];
 static int deflated_and_back(const unsigned char *data, unsigned long long size)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long back = 0ULL;
     unsigned long long used = 0ULL;
     const unsigned long long packed = EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = data,
-                                                 .size = size, .out = s_packed, .capacity = sizeof(s_packed));
+                                                 .size = size, .out = s_packed, .capacity = EMBED_SIZEOF(s_packed));
     return EMBED_CALL(cli_archive_size.inflate, CliArchiveSizeCfg, .data = s_packed, .size = packed, .out = s_back,
-                      .capacity = sizeof(s_back), .out_size = &back, .used = &used, .err_msg = &err_msg) &&
+                      .capacity = EMBED_SIZEOF(s_back), .out_size = &back, .used = &used, .err_msg = &err_msg) &&
            (back == size) &&
            ((size == 0ULL) || (memor.cmp(&(MemoriaCfg){.src = s_back, .other = data, .bytes = size}) == 0));
 }
@@ -44,7 +44,7 @@ static int deflated_and_back(const unsigned char *data, unsigned long long size)
 static void text_of_words(void)
 {
     static const char s_words[] = "impero reads archives ";
-    for (unsigned int at = 0u; at < sizeof(s_text); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_text); at += 1u)
     {
         // a character of the words, its low bit turned at every 251st
         s_text[at] = (unsigned char)(s_words[(at * 7u) % 21u] ^ (((at % 251u) == 0u) ? 1 : 0));
@@ -66,14 +66,15 @@ void test_deflate_and_inflate_restore_every_byte(void)
     text_of_words();
     TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)"", 0ULL));
     TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)"a", 1ULL));
-    TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)s_runs, sizeof(s_runs) - 1u));
-    TEST_ASSERT_TRUE(deflated_and_back(s_text, sizeof(s_text)));
+    TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)s_runs, EMBED_SIZEOF(s_runs) - 1u));
+    TEST_ASSERT_TRUE(deflated_and_back(s_text, EMBED_SIZEOF(s_text)));
 }
 
 void test_deflate_compresses_runs_to_lengths_and_distances(void)
 {
     text_of_words();
-    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_text) / 3u,
+    TEST_ASSERT_LESS_THAN_UINT64(EMBED_SIZEOF(s_text) / 3u,
                                  EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = s_text,
-                                            .size = sizeof(s_text), .out = s_packed, .capacity = sizeof(s_packed)));
+                                            .size = EMBED_SIZEOF(s_text), .out = s_packed,
+                                            .capacity = EMBED_SIZEOF(s_packed)));
 }

@@ -98,7 +98,7 @@ static int offset_run_loops(Reddo2dDopesheetEntry *entries, const OffsetRun *run
     return (first->curves > 0u) && (first->curves == last->curves) && (first->timeline != REDDO2D_TIMELINE_DEFORM) &&
            (offset_tick(first->time) == run->start_tick) && (offset_tick(last->time) == run->loop_tick) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first->values, .other = last->values,
-                       .bytes = first->curves * sizeof(float)) == 0);
+                       .bytes = first->curves * EMBED_SIZEOF(float)) == 0);
 }
 
 // the time `time` brought inside the loop of `run`. A time at the end of the loop comes to its start
@@ -143,7 +143,7 @@ static float offset_loop_value(Reddo2dDopesheetEntry *entries, const OffsetRun *
     }
     Reddo2dKey key = {0};
     key.curve = kind;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.bezier, .src = from->bezier, .bytes = sizeof(key.bezier));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.bezier, .src = from->bezier, .bytes = EMBED_SIZEOF(key.bezier));
     // the share of the step lies from 0 to 1, inside the range of a float
     const float percent = (float)((run->loop - from->time) / (stop - from->time));
     const float share = EMBED_CALL(reddo2d_pose.curved, Reddo2dPoseCfg, .key_read = &key, .percent = percent);
@@ -249,8 +249,8 @@ int reddo2d_dopesheet_offset(const Reddo2dDopesheetCfg *args)
         return 0;
     }
     unsigned long long *const words = (unsigned long long *)g_platform_guard->temporary_buf_alloc(
-        2ULL * count * sizeof(unsigned long long), args->owner);
-    if (words == NULL)
+        2ULL * count * EMBED_SIZEOF(unsigned long long), args->owner);
+    if (words == EMBED_NULL)
     {
         return 0;
     }
@@ -259,7 +259,7 @@ int reddo2d_dopesheet_offset(const Reddo2dDopesheetCfg *args)
         words[at] = ((unsigned long long)entries[at].group << (OFFSET_PLACE_BITS + OFFSET_TICK_BITS)) |
                     (offset_tick(entries[at].time) << OFFSET_PLACE_BITS) | at;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = words, .bytes = sizeof(unsigned long long),
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = words, .bytes = EMBED_SIZEOF(unsigned long long),
                      .scratch = words + count, .count = count, .order = offset_word_order);
     OffsetRun run = {words, 0u, 0u, loop, loop_tick, start, start_tick};
     const double least = offset_plain_least(entries, &run, count);

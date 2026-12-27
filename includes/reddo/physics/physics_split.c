@@ -316,7 +316,8 @@ static void split_joined(SplitWork *work, unsigned int path, const SplitJoin *jo
     const unsigned int line = (unsigned int)(join->square != 0);
     const unsigned int kept = join->ring_at + 1u;
     unsigned int filled = kept;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work->spare, .src = work->ring, .bytes = kept * sizeof(work->ring[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work->spare, .src = work->ring,
+               .bytes = kept * EMBED_SIZEOF(work->ring[0]));
     for (unsigned int at = 1u - line; at <= count; at += 1u)
     {
         work->spare[filled] = work->walk[first + (((join->walk_at - first) + at) % count)];
@@ -325,10 +326,10 @@ static void split_joined(SplitWork *work, unsigned int path, const SplitJoin *jo
     work->spare[filled] = work->ring[join->ring_at];
     filled += line;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &work->spare[filled], .src = &work->ring[kept],
-               .bytes = (work->ring_count - kept) * sizeof(work->ring[0]));
+               .bytes = (work->ring_count - kept) * EMBED_SIZEOF(work->ring[0]));
     work->ring_count += filled - kept;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work->ring, .src = work->spare,
-               .bytes = work->ring_count * sizeof(work->ring[0]));
+               .bytes = work->ring_count * EMBED_SIZEOF(work->ring[0]));
 }
 
 // The ring of the outline with each hole joined to it. The hole with the corner furthest to the right goes first, and
@@ -338,7 +339,7 @@ static unsigned int split_ringed(SplitWork *work, unsigned int paths)
     embed_u64 joined = 1ULL;
     work->ring_count = work->walk_end[0];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work->ring, .src = work->walk,
-               .bytes = work->ring_count * sizeof(work->ring[0]));
+               .bytes = work->ring_count * EMBED_SIZEOF(work->ring[0]));
     for (unsigned int turn = 1u; turn < paths; turn += 1u)
     {
         SplitJoin best = {.square = -1};
@@ -453,7 +454,7 @@ static unsigned int split_eared(SplitWork *work)
             return 0u;
         }
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &work->ring[at], .src = &work->ring[at + 1u],
-                   .bytes = ((count - at) - 1u) * sizeof(work->ring[0]));
+                   .bytes = ((count - at) - 1u) * EMBED_SIZEOF(work->ring[0]));
         work->ring_count -= 1u;
     }
     return 1u;

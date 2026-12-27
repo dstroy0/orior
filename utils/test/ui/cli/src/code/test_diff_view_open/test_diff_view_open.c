@@ -30,7 +30,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = NULL);
+    EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = EMBED_NULL);
 }
 
 // the bar's text `part` reads `text`
@@ -45,8 +45,8 @@ static void bar_is(unsigned int part, const char *text)
 
 void test_no_file_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = NULL,
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = EMBED_NULL,
                                  .source = CLI_DIFF_VIEW_HEAD, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING("Open a file to compare.", s_error);

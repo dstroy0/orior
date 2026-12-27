@@ -27,7 +27,7 @@ static int grid_mixes_put(const SkeletonStepCfg *args, const R2dSkeletonTransfor
     const unsigned int fresh = reached & ~grid_reached(before);
     const R2dSkeletonConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
     const unsigned int count = args->owns->constraint->row_count;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->owns->constraint->rows, .bytes = sizeof(rows));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->owns->constraint->rows, .bytes = EMBED_SIZEOF(rows));
     int now_written = written;
     int led = 0;
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -77,7 +77,7 @@ int skeleton_step_grid_put(const SkeletonStepCfg *args)
         map.word_out = word;
         const int has = r2d_skeleton_transform_grid.worded(&map) && !now.plain;
         const int same =
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = old, .other = word, .cap = sizeof(old)) != EMBED_FALSE;
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = old, .other = word, .cap = EMBED_SIZEOF(old)) != EMBED_FALSE;
         if ((has != had) || (has && !same))
         {
             written |= skeleton_step_line_word_put(&(SkeletonStepCfg){.state = args->state,
@@ -85,7 +85,7 @@ int skeleton_step_grid_put(const SkeletonStepCfg *args)
                                                                       .key = args->state->editor->key,
                                                                       .line = statement,
                                                                       .key_word = key,
-                                                                      .word = has ? word : NULL,
+                                                                      .word = has ? word : EMBED_NULL,
                                                                       .drag = written ? R2D_TEXT_JOINED : args->drag});
         }
     }
@@ -123,7 +123,7 @@ int skeleton_step_grid_typed(const SkeletonStepCfg *args)
     R2dSkeletonMath math;
     if (!grid_taken(args) ||
         (skeleton_call_grid_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
-         NULL) ||
+         EMBED_NULL) ||
         !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
                     .math_out = &math, .act_out = &act, .number_out = &operand))
     {
@@ -138,8 +138,8 @@ int skeleton_step_grid_typed(const SkeletonStepCfg *args)
 
 int skeleton_step_grid_stepped(const SkeletonStepCfg *args)
 {
-    if (!grid_taken(args) ||
-        (skeleton_call_grid_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) == NULL))
+    if (!grid_taken(args) || (skeleton_call_grid_text(&(SkeletonCallCfg){
+                                  .state = args->state, .owns = args->owns, .at = args->at}) == EMBED_NULL))
     {
         return 0;
     }

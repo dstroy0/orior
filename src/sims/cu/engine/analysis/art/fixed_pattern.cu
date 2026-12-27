@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "periodic_energy.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "periodic_energy.h"
 
 #define PATTERN_HEIGHT 8ULL
 
@@ -133,10 +133,10 @@ int program_main(int argc, char **argv)
     SimResults results;
     sim_open(&results, line_buffer);
     PatternWork *const work =
-        (PatternWork *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(PatternWork)),
+        (PatternWork *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(EMBED_SIZEOF(PatternWork)),
                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    sim_check(&results, work != NULL, "work buffers");
-    if (work == NULL)
+    sim_check(&results, work != EMBED_NULL, "work buffers");
+    if (work == EMBED_NULL)
     {
         return sim_close(&results, "fixed pattern");
     }
@@ -144,7 +144,7 @@ int program_main(int argc, char **argv)
     // period. No call asks for a period past the frame
     const unsigned long long recover = energy_recover_bytes(PATTERN_LENGTH, PATTERN_FRAME);
     const unsigned long long welford = energy_welford_bytes(PATTERN_LENGTH, PATTERN_FRAME);
-    if (!sim_job_submit(&results, "fixed_pattern", 0, NULL, (recover > welford) ? recover : welford))
+    if (!sim_job_submit(&results, "fixed_pattern", 0, EMBED_NULL, (recover > welford) ? recover : welford))
     {
         platform_cell_released(work, (unsigned int)platform_place_g_program_owner);
         return sim_close(&results, "fixed pattern");

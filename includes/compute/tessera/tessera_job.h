@@ -52,7 +52,7 @@ extern "C"
     void tessera_job_given(void *cell, unsigned int place);
 
     // A movable cell of the pool of the device grown to `count` bytes, for state that a caller holds across many jobs
-    // and that grows. Where `*cell` is NULL, it is a new cell, every byte 0. Else the grown cell keeps the first
+    // and that grows. Where `*cell` is EMBED_NULL, it is a new cell, every byte 0. Else the grown cell keeps the first
     // `held` bytes, and the bytes past them are 0. The handle goes in `*cell`.
     //
     // A kernel does not index the cell: a
@@ -69,7 +69,8 @@ extern "C"
     // errors
     int tessera_job_movable_copied_in(const void *cell, const void *from, unsigned long long count);
 
-    // the movable cell given back to the pool of the device by the owner at `place`. Nothing goes back where it is NULL
+    // the movable cell given back to the pool of the device by the owner at `place`. Nothing goes back where it is
+    // EMBED_NULL
     void tessera_job_movable_given(const void *cell, unsigned int place);
 
 // the cells that one call of a job holds at max
@@ -96,7 +97,7 @@ extern "C"
     int tessera_job_cells_room(TesseraJobCells *cells, unsigned long long count, void **cell);
 
     // A cell that the job kernel took and left for the host, kept in the list for its give back. 1, or 0 where the
-    // list is full. A NULL cell is not kept, and the call gives 1
+    // list is full. An EMBED_NULL cell is not kept, and the call gives 1
     int tessera_job_cells_listed(TesseraJobCells *cells, void *cell);
 
     // every cell of the list given back, the newest first, and the list empty

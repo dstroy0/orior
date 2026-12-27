@@ -20,7 +20,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -37,7 +37,7 @@ static unsigned int line_byte(const char *text, unsigned int length, unsigned in
     {
         const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
         // the line end lies inside the text of the check
-        at = (next != NULL) ? (unsigned int)(next - text) + 1u : length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - text) + 1u : length;
     }
     return (line != 0u) ? at : length;
 }
@@ -50,7 +50,7 @@ static int put(const char *text, const char *name, Reddo2dSequence sequence, con
     char change[CHECK_TEXT];
     char whole[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
-    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea out = mmgr_line_over(change, EMBED_SIZEOF(change));
     if (!text_read(text, length))
     {
         return 0;
@@ -70,7 +70,7 @@ static int put(const char *text, const char *name, Reddo2dSequence sequence, con
     }
     const unsigned int from = line_byte(text, length, places[0]);
     const unsigned int to = line_byte(text, length, places[1]);
-    VerbaLinea made = mmgr_line_over(whole, sizeof(whole));
+    VerbaLinea made = mmgr_line_over(whole, EMBED_SIZEOF(whole));
     (void)mmgr_line_put_n(&made, text, from);
     (void)mmgr_line_put_n(&made, change, out.at);
     (void)mmgr_line_put_n(&made, text + to, (embed_word)length - to);
@@ -111,7 +111,7 @@ int program_main(int word_count, char **words)
                   CHECK_HEAD "attachment root.body.walk region path walk_ width 8 height 8 count 3\n" CHECK_BOX),
               "a sequence leaves out each value that a statement has with no key");
     const Reddo2dSequence later = {.count = 2u, .start = 5u, .digits = 3u, .setup = 1u};
-    cli_check(put(s_played, "walk", later, NULL,
+    cli_check(put(s_played, "walk", later, EMBED_NULL,
                   CHECK_HEAD "attachment root.body.walk region path walk_ width 8 height 8 count 2 digits 3 setup 1 "
                              "start 5\n" CHECK_BOX
                              "animation go\ntime 0\nroot.body.sequence(walk loop 0 0.1)\nroot.body.attachment(walk)\n"
@@ -124,14 +124,15 @@ int program_main(int word_count, char **words)
                              "time 1\nend\n"),
               "a sequence that goes takes its keys with it");
     cli_check(put(CHECK_HEAD "attachment root.body.walk region path start count 3\n" CHECK_BOX, "walk",
-                  (Reddo2dSequence){.count = 3u, .start = 2u}, NULL,
+                  (Reddo2dSequence){.count = 3u, .start = 2u}, EMBED_NULL,
                   CHECK_HEAD "attachment root.body.walk region path start count 3 start 2\n" CHECK_BOX),
               "a path with the word of a key stays a path");
-    cli_check(!put(s_plain, "box", images, NULL, s_plain), "a region with shapes takes no sequence");
-    cli_check(!put(s_plain, "walk", (Reddo2dSequence){.count = 3u, .start = 1u, .setup = 3u}, NULL, s_plain) &&
-                  !put(s_plain, "walk", (Reddo2dSequence){.count = REDDO2D_SEQUENCE_IMAGES + 1u}, NULL, s_plain) &&
-                  !put(s_plain, "none", images, NULL, s_plain),
-              "a setup frame past the images, too many images and no such attachment are refusals");
+    cli_check(!put(s_plain, "box", images, EMBED_NULL, s_plain), "a region with shapes takes no sequence");
+    cli_check(
+        !put(s_plain, "walk", (Reddo2dSequence){.count = 3u, .start = 1u, .setup = 3u}, EMBED_NULL, s_plain) &&
+            !put(s_plain, "walk", (Reddo2dSequence){.count = REDDO2D_SEQUENCE_IMAGES + 1u}, EMBED_NULL, s_plain) &&
+            !put(s_plain, "none", images, EMBED_NULL, s_plain),
+        "a setup frame past the images, too many images and no such attachment are refusals");
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no change needs a read of the whole text");
     return cli_on_check();
 }

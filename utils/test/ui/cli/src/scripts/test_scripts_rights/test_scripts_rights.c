@@ -131,7 +131,7 @@ static void counter_answered(unsigned int right, unsigned int answer)
 {
     counter_written();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = "counter", .right = right,
                                 .answer = answer, .err_msg = &err_msg));
 }
@@ -147,9 +147,9 @@ static void reader_allows(void *context)
     unsigned int tries = 0u;
     while (!asked && (tries < 3000u))
     {
-        VerbaLinea title = {s_question, sizeof(s_question), 0ULL};
+        VerbaLinea title = {s_question, EMBED_SIZEOF(s_question), 0ULL};
         char body[512];
-        VerbaLinea bodied = {body, sizeof(body), 0ULL};
+        VerbaLinea bodied = {body, EMBED_SIZEOF(body), 0ULL};
         asked =
             EMBED_CALL(cli_scripts_question_table.question, CliScriptsQuestionCfg, .title = &title, .body = &bodied);
         (void)mmgr_line_finish(&title);
@@ -163,8 +163,8 @@ static void reader_allows(void *context)
 static int counter_asked(const char *name, const char *value)
 {
     counter_written();
-    VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
-    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    VerbaLinea answer = {s_answer, EMBED_SIZEOF(s_answer), 0ULL};
+    VerbaLinea why = {s_why, EMBED_SIZEOF(s_why), 0ULL};
     const int asked =
         EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = "counter", .source = CLI_SCRIPTS_COMMAND, .name = name,
                    .value = value, .length = CLI_UNITY_LENGTH(value), .answer = &answer, .err_msg = &why);
@@ -185,7 +185,7 @@ static void scripts_tear_down(void)
 void test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it(void)
 {
     counter_answered(CLI_SCRIPTS_READS, CLI_SCRIPTS_UNASKED);
-    Thread reader = {reader_allows, NULL, 0u};
+    Thread reader = {reader_allows, EMBED_NULL, 0u};
     TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &reader));
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("read", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("\"hello\"", s_answer);
@@ -302,7 +302,7 @@ void test_the_store_holds_one_answer_for_each_right(void)
 {
     rights_written();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, EMBED_CALL(cli_scripts_rights.answer, CliScriptsRightsCfg,
                                                            .id = "rights", .right = CLI_SCRIPTS_READS));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = "rights",
@@ -349,7 +349,7 @@ void test_the_walk_passes_each_plugin_that_declares_a_right(void)
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_scripts[] = {
-    "test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it", NULL};
+    "test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it", EMBED_NULL};
 static const char *const s_fixture_scripts_rights[] = {"test_reads_names_the_paths_its_patterns_name",
                                                        "test_writes_names_only_the_files_its_pattern_names",
                                                        "test_a_path_outside_the_tree_is_never_named",
@@ -358,12 +358,12 @@ static const char *const s_fixture_scripts_rights[] = {"test_reads_names_the_pat
                                                        "test_the_store_holds_one_answer_for_each_right",
                                                        "test_a_plugin_declares_the_rights_whose_lists_hold_items",
                                                        "test_the_walk_passes_each_plugin_that_declares_a_right",
-                                                       NULL};
+                                                       EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

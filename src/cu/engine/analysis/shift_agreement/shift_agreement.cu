@@ -306,7 +306,7 @@ int agreement_cell_taken(void **cell, unsigned long long bytes)
 void agreement_cell_given(void **cell)
 {
     tessera_job_given(*cell, SHIFT_AGREEMENT_PLACE);
-    *cell = NULL;
+    *cell = EMBED_NULL;
 }
 
 static unsigned int agreement_reverse(unsigned int position, unsigned int bits)
@@ -329,7 +329,7 @@ const AxisTables *axis_tables(unsigned int length)
     // a length that is not a power of two to the longest axis has no entry, and the run errors on it
     if ((logarithm == SHIFT_AGREEMENT_TABLES) || ((1u << logarithm) != length))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     AxisTables *const tables = &s_axis_tables[logarithm];
     if (tables->length == length)
@@ -337,14 +337,14 @@ const AxisTables *axis_tables(unsigned int length)
         return tables;
     }
     unsigned int *const host =
-        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)length * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)length * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     // the run keeps the tables of each length to its end, and no call holds that life: the persistent tier
-    tables->negation = (unsigned int *)platform_cell_taken((embed_word)length * sizeof(unsigned int),
+    tables->negation = (unsigned int *)platform_cell_taken((embed_word)length * EMBED_SIZEOF(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    const unsigned long long root_bytes = (unsigned long long)length * sizeof(unsigned int);
+    const unsigned long long root_bytes = (unsigned long long)length * EMBED_SIZEOF(unsigned int);
     // the two root tables of the length, persistent cells of the pool of the device that the agreement keeps
-    int ok = (host != NULL) && (tables->negation != NULL) &&
+    int ok = (host != EMBED_NULL) && (tables->negation != EMBED_NULL) &&
              agreement_cell_taken((void **)&tables->roots[0], root_bytes) &&
              agreement_cell_taken((void **)&tables->roots[1], root_bytes);
     for (unsigned int position = 0u; (ok != 0) && (position < length); position += 1u)
@@ -375,8 +375,8 @@ const AxisTables *axis_tables(unsigned int length)
         agreement_cell_given((void **)&tables->roots[1]);
         agreement_cell_given((void **)&tables->roots[0]);
         platform_cell_released(tables->negation, platform_place_g_program_owner);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = tables, .bytes = sizeof(*tables), .val = 0);
-        return NULL;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tables, .bytes = EMBED_SIZEOF(*tables), .val = 0);
+        return EMBED_NULL;
     }
     tables->length = length;
     return tables;

@@ -16,7 +16,7 @@ int command_line_process_running(const PidCtx *args)
         return 1;
     }
     char path[64];
-    VerbaLinea named = {path, sizeof(path), 0ULL};
+    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
     mmgr_line_put(&named, "/proc/");
     mmgr_line_decimal(&named, args->pid, 1u);
     (void)mmgr_line_finish(&named);

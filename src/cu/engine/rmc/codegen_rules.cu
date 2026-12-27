@@ -19,20 +19,20 @@ int asm_printer_ruleset_same(const AsmPrinterRuleset *left, const AsmPrinterRule
                asm_printer_words_same(&left->form_placeholder_first, &right->form_placeholder_first) &&
                asm_printer_words_same(&left->placeholder_parameters, &right->placeholder_parameters) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bank_before, .other = right->bank_before,
-                           .bytes = sizeof(left->bank_before)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left->bank_before)) == 0) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bank_after, .other = right->bank_after,
-                           .bytes = sizeof(left->bank_after)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left->bank_after)) == 0) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->fixed_word, .other = right->fixed_word,
-                           .bytes = sizeof(left->fixed_word)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left->fixed_word)) == 0) &&
                (left->minus_word == right->minus_word) && (left->hash_word == right->hash_word) &&
                (left->header_part == right->header_part) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->target_numbers, .other = right->target_numbers,
-                           .bytes = sizeof(left->target_numbers)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left->target_numbers)) == 0) &&
                (left_program.step_count == right_program.step_count) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left_program.field_bits, .other = right_program.field_bits,
-                           .bytes = sizeof(left_program.field_bits)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left_program.field_bits)) == 0) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left_program.field_offset, .other = right_program.field_offset,
-                           .bytes = sizeof(left_program.field_offset)) == 0) &&
+                           .bytes = EMBED_SIZEOF(left_program.field_offset)) == 0) &&
                (left_program.output == right_program.output);
     for (unsigned int table = 0u; (same != 0) && (table < ASM_PRINTER_TABLES); table += 1u)
     {
@@ -109,8 +109,8 @@ static unsigned long long codegen_rules_memory_bytes(const AsmPrinterCoreBuild *
     return bytes;
 }
 
-unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target,
-                                                    const char *header, const AsmPrinterRuleset *text_rules)
+unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target, const char *header,
+                                                    const AsmPrinterRuleset *text_rules)
 {
     // the scratch first, in an arena of its own
     unsigned long long peak = ruleset_scratch_device_bytes(rules);
@@ -161,7 +161,7 @@ static void codegen_rules_read(DeviceArena *device_arena, const AsmPrinterCoreBu
 int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, const char *header,
                                AsmPrinterRuleset *text_rules, VerbaLinea *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = sizeof(*text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = EMBED_SIZEOF(*text_rules), .val = 0);
     if ((rules->schema->form_count != OPCODE_COUNT) || (rules->schema->bank_count != REGCLASS_COUNT) ||
         (rules->schema->fixed_count != PHYSREG_COUNT))
     {
@@ -190,7 +190,7 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
     unsigned int step_capacity = ASM_PRINTER_STEP_CAPACITY;
     int built = 0;
     AsmPrinterMemory memory;
-    memory.cell = NULL;
+    memory.cell = EMBED_NULL;
     AsmPrinterCoreBuild host{};
     while ((rules_arena.ok != 0) && (built == 0))
     {
@@ -256,13 +256,13 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
     (void)rules;
     (void)target;
     (void)header;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = sizeof(*text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = EMBED_SIZEOF(*text_rules), .val = 0);
     mmgr_line_put(error, "the build has no device");
     return 0;
 }
 
-unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target,
-                                                    const char *header, const AsmPrinterRuleset *text_rules)
+unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target, const char *header,
+                                                    const AsmPrinterRuleset *text_rules)
 {
     (void)rules;
     (void)target;

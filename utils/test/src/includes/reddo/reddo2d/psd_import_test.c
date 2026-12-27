@@ -90,7 +90,7 @@ static void record_put(const CheckLayer *layer)
         word_put(2u + (CHECK_MASK * CHECK_MASK));
     }
     bytes_put("8BIM", 4u);
-    bytes_put((layer->blend != NULL) ? layer->blend : "norm", 4u);
+    bytes_put((layer->blend != EMBED_NULL) ? layer->blend : "norm", 4u);
     const unsigned int opacity = (layer->opacity != 0u) ? layer->opacity : 255u;
     word_put((opacity * 0x01000000u) | ((mark == '^') ? 0x00010000u : 0u) | ((mark == '-') ? 0x00000200u : 0u));
     const unsigned long long extra = s_size;
@@ -167,13 +167,13 @@ static void file_made(unsigned int width, unsigned int height, const CheckLayer 
 }
 #define FILE_MADE(width_, height_, ...)                                                                                \
     file_made((width_), (height_), (const CheckLayer[]){__VA_ARGS__},                                                  \
-              sizeof((const CheckLayer[]){__VA_ARGS__}) / sizeof(CheckLayer))
+              EMBED_SIZEOF(((const CheckLayer[]){__VA_ARGS__})) / EMBED_SIZEOF(CheckLayer))
 
 // the path `name` in the folder of the check, whole
 static const char *path_of(const char *name)
 {
     static char s_path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(s_path, sizeof(s_path));
+    VerbaLinea line = mmgr_line_over(s_path, EMBED_SIZEOF(s_path));
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -181,12 +181,12 @@ static const char *path_of(const char *name)
     return s_path;
 }
 
-// The skeleton that takes the import and its text, NULL for a new skeleton. Then come the two ends of the lines that
-// change
+// The skeleton that takes the import and its text, EMBED_NULL for a new skeleton. Then come the two ends of the lines
+// that change
 static const Reddo2dSkeleton *s_into;
 static const char *s_into_text;
 static unsigned int s_places[2];
-// the path of the file in the statement of the skeleton, NULL for no statement
+// the path of the file in the statement of the skeleton, EMBED_NULL for no statement
 static const char *s_source;
 
 // the file of the check imported as the skeleton `hero`, with its text into s_text. The answer of the import
@@ -204,23 +204,24 @@ static unsigned int file_imported(void)
                         .images = "./images/", .settings_read = &s_settings, .text_out = &text, .record = &record,
                         .owner = g_view_owner, .read_out = &s_read, .layer_out = s_layer, .written_out = &s_written,
                         .kept_out = &s_kept, .skeleton_read = s_into, .text = s_into_text,
-                        .length = (s_into != NULL)
+                        .length = (s_into != EMBED_NULL)
                                       ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_into_text, .cap = CHECK_ROOM)
                                       : 0ULL,
                         .places_out = s_places, .source = s_source);
     cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = &record,
-                         .path = (answer == REDDO2D_READ) ? path_of("hero.import") : NULL,
+                         .path = (answer == REDDO2D_READ) ? path_of("hero.import") : EMBED_NULL,
                          .owner = g_view_owner) == REDDO2D_READ,
               "the record of the import ends");
     const char *const bytes = platform_text_bytes(&text);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = (bytes != NULL) ? bytes : "", .cap = sizeof(s_text));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = (bytes != EMBED_NULL) ? bytes : "",
+               .cap = EMBED_SIZEOF(s_text));
     platform_text_ended(&text);
     return answer;
 }
 
 static int text_has(const char *part)
 {
-    const int has = EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = sizeof(s_text), .other = part,
+    const int has = EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = EMBED_SIZEOF(s_text), .other = part,
                                .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = 4096u));
     if (!has)
     {
@@ -236,7 +237,7 @@ static int image_is(const char *name, unsigned int width, unsigned int height, u
     static unsigned char s_png[CHECK_ROOM];
     unsigned long long size = 0ULL;
     Raster raster = {0};
-    if (!platform_file_read(path_of(name), s_png, sizeof(s_png), &size) ||
+    if (!platform_file_read(path_of(name), s_png, EMBED_SIZEOF(s_png), &size) ||
         (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_png, .size = size, .raster_out = &raster,
                     .owner = g_view_owner) != REDDO2D_READ))
     {
@@ -258,8 +259,9 @@ static void settings_begun(void)
 static void plain_checked(void)
 {
     settings_begun();
-    FILE_MADE(40u, 20u, {"head", 2, 4, 8, 6, 0xffff0000u, 0, NULL}, {"glow", 30, 10, 20, 4, 0x8000ff00u, 0, "lddg"},
-              {"-notes", 0, 0, 4, 4, 0xffffffffu, 0, NULL}, {"none", 0, 0, 0, 0, 0u, 0, NULL});
+    FILE_MADE(40u, 20u, {"head", 2, 4, 8, 6, 0xffff0000u, 0, EMBED_NULL},
+              {"glow", 30, 10, 20, 4, 0x8000ff00u, 0, "lddg"}, {"-notes", 0, 0, 4, 4, 0xffffffffu, 0, EMBED_NULL},
+              {"none", 0, 0, 0, 0, 0u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && (s_written == 2u) && (s_kept == 0u), "a file of layers imports");
     cli_check(text_has("skeleton hero\nx -20\ny -10\nsize 40 20\nfps 30\nimages ./images/\nbone root\n") &&
                   text_has("slot root.glow attachment glow blend additive\nslot root.head attachment head\n"
@@ -287,12 +289,14 @@ static void plain_checked(void)
 static void tagged_checked(void)
 {
     settings_begun();
-    FILE_MADE(40u, 40u, {">body [bone]", 0, 0, 0, 0, 0u, 0, NULL}, {"chest", 10, 10, 10, 10, 0xff0000ffu, 0, NULL},
-              {">arm [bone] [slot:arm]", 0, 0, 0, 0, 0u, 0, NULL}, {">[skin:blue]", 0, 0, 0, 0, 0u, 0, NULL},
-              {"hand", 30, 20, 4, 4, 0xff0000ffu, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
-              {">[skin:red]", 0, 0, 0, 0, 0u, 0, NULL}, {"hand", 30, 20, 4, 8, 0xffff0000u, 0, NULL},
-              {"<", 0, 0, 0, 0, 0u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
-              {"cross [origin]", 0, 0, 20, 20, 0xffffffffu, 0, NULL});
+    FILE_MADE(40u, 40u, {">body [bone]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"chest", 10, 10, 10, 10, 0xff0000ffu, 0, EMBED_NULL},
+              {">arm [bone] [slot:arm]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {">[skin:blue]", 0, 0, 0, 0, 0u, 0, EMBED_NULL}, {"hand", 30, 20, 4, 4, 0xff0000ffu, 0, EMBED_NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL}, {">[skin:red]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"hand", 30, 20, 4, 8, 0xffff0000u, 0, EMBED_NULL}, {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL}, {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"cross [origin]", 0, 0, 20, 20, 0xffffffffu, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && (s_written == 3u) && text_has("x -10\ny -10\n") &&
                   text_has("bone root\nbone root.body x 5 y 5\nbone root.body.arm x 17 y 7\n") &&
                   text_has("slot root.body.arm.arm attachment hand\nslot root.body.chest attachment chest\n"),
@@ -308,10 +312,10 @@ static void tagged_checked(void)
 static void changed_checked(void)
 {
     settings_begun();
-    FILE_MADE(40u, 40u, {"wide [rotate:90]", 0, 0, 12, 4, 0xff112233u, 0, NULL},
-              {"small [scale:0.5] [slot:a]", 20, 20, 8, 8, 0xff445566u, 0, NULL},
-              {"face [mesh]", 0, 20, 8, 4, 0xff778899u, 0, NULL},
-              {"mask [mesh:face]", 0, 20, 8, 4, 0xff0a0b0cu, 0, NULL});
+    FILE_MADE(40u, 40u, {"wide [rotate:90]", 0, 0, 12, 4, 0xff112233u, 0, EMBED_NULL},
+              {"small [scale:0.5] [slot:a]", 20, 20, 8, 8, 0xff445566u, 0, EMBED_NULL},
+              {"face [mesh]", 0, 20, 8, 4, 0xff778899u, 0, EMBED_NULL},
+              {"mask [mesh:face]", 0, 20, 8, 4, 0xff0a0b0cu, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) &&
                   text_has("wide region x -14 y -18 rotation -90 width 4 height 12\n") &&
                   image_is("images/wide.png", 4u, 12u, 0u, 0u, 0xff112233u) &&
@@ -331,9 +335,10 @@ static void merged_checked(void)
 {
     settings_begun();
     // half of blue over red. The clip multiplies the whole color, and the alpha of the layer stays
-    FILE_MADE(20u, 20u, {"^shade", 0, 0, 20, 5, 0xff808080u, 0, "mul "}, {"base", 0, 0, 10, 10, 0x80ff4000u, 0, NULL},
-              {">face [merge]", 0, 0, 0, 0, 0u, 0, NULL}, {"eye", 12, 12, 2, 2, 0xff0000ffu, 128, NULL},
-              {"skin", 10, 10, 6, 6, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL});
+    FILE_MADE(20u, 20u, {"^shade", 0, 0, 20, 5, 0xff808080u, 0, "mul "},
+              {"base", 0, 0, 10, 10, 0x80ff4000u, 0, EMBED_NULL}, {">face [merge]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"eye", 12, 12, 2, 2, 0xff0000ffu, 128, EMBED_NULL}, {"skin", 10, 10, 6, 6, 0xffff0000u, 0, EMBED_NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && (s_written == 2u) &&
                   image_is("images/face.png", 6u, 6u, 0u, 0u, 0xffff0000u) &&
                   image_is("images/face.png", 6u, 6u, 2u, 2u, 0xff7f0080u),
@@ -341,8 +346,8 @@ static void merged_checked(void)
     cli_check(image_is("images/base.png", 10u, 10u, 0u, 9u, 0x80ff4000u) &&
                   image_is("images/base.png", 10u, 10u, 0u, 0u, 0x80802000u),
               "a clip draws on the color of its layer and keeps the alpha of the layer");
-    FILE_MADE(20u, 20u, {"dirt [overlay]", 0, 0, 20, 2, 0xff00ff00u, 0, NULL}, {"a", 0, 0, 4, 4, 0xffff0000u, 0, NULL},
-              {"b", 10, 0, 4, 4, 0x40ff0000u, 0, NULL});
+    FILE_MADE(20u, 20u, {"dirt [overlay]", 0, 0, 20, 2, 0xff00ff00u, 0, EMBED_NULL},
+              {"a", 0, 0, 4, 4, 0xffff0000u, 0, EMBED_NULL}, {"b", 10, 0, 4, 4, 0x40ff0000u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && image_is("images/a.png", 4u, 4u, 0u, 0u, 0xff00ff00u) &&
                   image_is("images/a.png", 4u, 4u, 0u, 3u, 0xffff0000u) &&
                   image_is("images/b.png", 4u, 4u, 0u, 1u, 0x4000ff00u),
@@ -353,10 +358,10 @@ static void merged_checked(void)
 static void masks_checked(void)
 {
     settings_begun();
-    FILE_MADE(20u, 20u, {"#shown", 0, 0, 0, 0, 0u, 0, NULL}, {">", 0, 0, 0, 0, 0u, 0, NULL},
-              {"cut", 2, 2, 8, 8, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
-              {"gone", 10, 10, 4, 4, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
-              {"free", 2, 2, 8, 8, 0xff00ff00u, 0, NULL});
+    FILE_MADE(20u, 20u, {"#shown", 0, 0, 0, 0, 0u, 0, EMBED_NULL}, {">", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"cut", 2, 2, 8, 8, 0xffff0000u, 0, EMBED_NULL}, {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"gone", 10, 10, 4, 4, 0xffff0000u, 0, EMBED_NULL}, {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"free", 2, 2, 8, 8, 0xff00ff00u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && (s_written == 2u) &&
                   image_is("images/cut.png", 2u, 2u, 1u, 1u, 0xffff0000u) &&
                   image_is("images/free.png", 8u, 8u, 7u, 7u, 0xff00ff00u),
@@ -386,7 +391,7 @@ static int file_merged(const char *text, unsigned int replaces)
     s_into_text = text;
     s_settings.replace = replaces;
     whole = whole && (file_imported() == REDDO2D_READ);
-    s_into = NULL;
+    s_into = EMBED_NULL;
     g_platform_guard->buf_release(cell, g_view_owner);
     // the lines between the two places go out, and those of the import come in
     const char *const end = text + length;
@@ -397,19 +402,19 @@ static int file_merged(const char *text, unsigned int replaces)
                                                      .end = end, .lines = s_places[at] - 1u)
                                         : end;
     }
-    VerbaLinea out = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea out = mmgr_line_over(s_whole, EMBED_SIZEOF(s_whole));
     mmgr_line_put_n(&out, text, (embed_word)(from[0] - text));
     mmgr_line_put(&out, s_text);
     mmgr_line_put_n(&out, from[1], (embed_word)(end - from[1]));
     whole = whole && (mmgr_line_finish(&out) != 0u);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_whole, .cap = sizeof(s_text));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_whole, .cap = EMBED_SIZEOF(s_text));
     return whole;
 }
 
 // 1 where s_text is the terminated `text`
 static int text_is(const char *text)
 {
-    const int same = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_text, .other = text, .cap = sizeof(s_text));
+    const int same = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_text, .other = text, .cap = EMBED_SIZEOF(s_text));
     if (!same)
     {
         cli_check(0, s_text);
@@ -428,11 +433,12 @@ static void merges_checked(void)
                                  "triangles 0 1 2 0 2 3\nvertices 0 0 4 0 4 4 0 4\nend\nend\n"
                                  "animation wave\ntime 0\nroot.arm.rotate(deg 5)\nend\n";
     settings_begun();
-    FILE_MADE(40u, 40u, {"hat [bone]", 18, 2, 4, 4, 0xffff0000u, 0, NULL}, {">[skin:red]", 0, 0, 0, 0, 0u, 0, NULL},
-              {"hand", 28, 23, 4, 2, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
-              {"body", 16, 16, 8, 8, 0xff00ff00u, 0, NULL}, {">arm [bone] [slot:hand]", 0, 0, 0, 0, 0u, 0, NULL},
-              {"hand", 28, 23, 4, 2, 0xff0000ffu, 0, NULL}, {"thumb", 28, 23, 4, 2, 0xff0000ffu, 0, NULL},
-              {"<", 0, 0, 0, 0, 0u, 0, NULL});
+    FILE_MADE(40u, 40u, {"hat [bone]", 18, 2, 4, 4, 0xffff0000u, 0, EMBED_NULL},
+              {">[skin:red]", 0, 0, 0, 0, 0u, 0, EMBED_NULL}, {"hand", 28, 23, 4, 2, 0xffff0000u, 0, EMBED_NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL}, {"body", 16, 16, 8, 8, 0xff00ff00u, 0, EMBED_NULL},
+              {">arm [bone] [slot:hand]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"hand", 28, 23, 4, 2, 0xff0000ffu, 0, EMBED_NULL}, {"thumb", 28, 23, 4, 2, 0xff0000ffu, 0, EMBED_NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL});
     cli_check(file_merged(s_hero, 0u) &&
                   text_is("skeleton hero\nsize 40 40\nimages ./images/\nbone root\n"
                           "bone root.arm x 10 rotation 90 scaleX 2 scaleY 2\nbone root.hat x 0 y -16\n"
@@ -454,15 +460,17 @@ static void merges_checked(void)
                   text_has("bone root.arm x 10 rotation 90 scaleX 2 scaleY 2\n"),
               "with Replace, each new attachment takes the place of the old one, and the bones stay");
     static char s_once[CHECK_ROOM];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_once, .src = s_text, .cap = sizeof(s_once));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_once, .src = s_text, .cap = EMBED_SIZEOF(s_once));
     cli_check(file_merged(s_once, 0u) && text_is(s_once) && (s_places[0] == 0u) && (s_places[1] == 0u),
               "a second import with Ignore changes nothing");
     cli_check(file_merged(s_once, 1u) && text_is(s_once), "a second import with Replace gives the same text");
-    FILE_MADE(40u, 40u, {">arm [bone]", 0, 0, 0, 0, 0u, 0, NULL}, {"arm", 18, 18, 4, 4, 0xffff0000u, 0, NULL},
-              {"<", 0, 0, 0, 0, 0u, 0, NULL}, {"arm [slot] [path:low]", 18, 18, 4, 4, 0xffff0000u, 0, NULL});
+    FILE_MADE(40u, 40u, {">arm [bone]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"arm", 18, 18, 4, 4, 0xffff0000u, 0, EMBED_NULL}, {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"arm [slot] [path:low]", 18, 18, 4, 4, 0xffff0000u, 0, EMBED_NULL});
     cli_check(file_imported() == REDDO2D_TWICE, "one placeholder of one slot twice is a refusal here too");
-    FILE_MADE(40u, 40u, {">leg [bone]", 0, 0, 0, 0, 0u, 0, NULL}, {"foot", 18, 18, 4, 4, 0xffff0000u, 0, NULL},
-              {"<", 0, 0, 0, 0, 0u, 0, NULL}, {"leg", 18, 18, 4, 4, 0xffff0000u, 0, NULL});
+    FILE_MADE(40u, 40u, {">leg [bone]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"foot", 18, 18, 4, 4, 0xffff0000u, 0, EMBED_NULL}, {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"leg", 18, 18, 4, 4, 0xffff0000u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) &&
                   text_has("slot root.leg2 attachment leg\nslot root.leg.foot attachment foot\n") &&
                   text_has("attachment root.leg2.leg region"),
@@ -483,10 +491,10 @@ static void sources_checked(void)
     s_source = "art/the hero.psd";
     settings_begun();
     s_settings.pad = 1u;
-    FILE_MADE(20u, 20u, {"a", 8, 8, 4, 4, 0xffff0000u, 0, NULL});
+    FILE_MADE(20u, 20u, {"a", 8, 8, 4, 4, 0xffff0000u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && text_has("images ./images/\npsd \"art/the hero.psd\"\nbone root\n"),
               "a new skeleton names its PSD file, with no setting that has its default");
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_first, .src = s_text, .cap = sizeof(s_first));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_first, .src = s_text, .cap = EMBED_SIZEOF(s_first));
     cli_check(file_merged(s_first, 0u) && text_is(s_first), "the same import again leaves the statement");
     s_settings.scale = 0.3f;
     s_settings.pad = 0u;
@@ -497,14 +505,14 @@ static void sources_checked(void)
         "psd \"art/the hero.psd\" scale 0.3 pad 0 trim false hidden true delete true replace true\nbone root\n";
     cli_check(file_merged(s_first, 1u) && text_has(s_settled),
               "an import with other settings puts them into the statement of its file");
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_first, .src = s_text, .cap = sizeof(s_first));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_first, .src = s_text, .cap = EMBED_SIZEOF(s_first));
     cli_check(file_merged(s_first, 1u) && text_is(s_first), "those settings read back as they are");
     s_source = "other.psd";
     settings_begun();
     s_settings.pad = 1u;
     cli_check(file_merged(s_first, 0u) && text_has("replace true\npsd other.psd\nbone root\n"),
               "another file has a statement of its own");
-    VerbaLinea out = mmgr_line_over(s_full, sizeof(s_full));
+    VerbaLinea out = mmgr_line_over(s_full, EMBED_SIZEOF(s_full));
     mmgr_line_put(&out, "skeleton full\n");
     for (unsigned int at = 0u; at < REDDO2D_PSDS; at += 1u)
     {
@@ -515,20 +523,20 @@ static void sources_checked(void)
     mmgr_line_put(&out, "bone root\n");
     cli_check((mmgr_line_finish(&out) != 0u) && !file_merged(s_full, 0u) && text_is(s_full),
               "a skeleton with no room for a record refuses the import, and its text stays");
-    s_source = NULL;
+    s_source = EMBED_NULL;
 }
 
 static void refusals_checked(void)
 {
     settings_begun();
-    FILE_MADE(20u, 20u, {"a", 0, 0, 4, 4, 0xffff0000u, 0, NULL}, {"a", 8, 0, 4, 4, 0xffff0000u, 0, NULL});
+    FILE_MADE(20u, 20u, {"a", 0, 0, 4, 4, 0xffff0000u, 0, EMBED_NULL}, {"a", 8, 0, 4, 4, 0xffff0000u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_TWICE) && (s_text[0] == '\0') &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_layer, .other = "a", .cap = sizeof(s_layer)),
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_layer, .other = "a", .cap = EMBED_SIZEOF(s_layer)),
               "two layers of one name are a refusal, which names the layer");
-    FILE_MADE(20u, 20u, {"a [mesh:none]", 0, 0, 4, 4, 0xffff0000u, 0, NULL});
+    FILE_MADE(20u, 20u, {"a [mesh:none]", 0, 0, 4, 4, 0xffff0000u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_NAME_UNKNOWN) && (s_text[0] == '\0'),
               "a linked mesh of no mesh is a refusal, and no text stays");
-    FILE_MADE(20u, 20u, {"a [path:/../../out]", 0, 0, 4, 4, 0xffff0000u, 0, NULL});
+    FILE_MADE(20u, 20u, {"a [path:/../../out]", 0, 0, 4, 4, 0xffff0000u, 0, EMBED_NULL});
     unsigned long long size = 0ULL;
     cli_check((file_imported() == REDDO2D_UNKNOWN) && !platform_file_size(path_of("../out.png"), &size),
               "a path that leaves the folder of the import is a refusal");
@@ -543,17 +551,19 @@ static void refusals_checked(void)
 static void again_checked(void)
 {
     settings_begun();
-    FILE_MADE(20u, 20u, {"own", 0, 0, 4, 4, 0xffff0000u, 0, NULL}, {"new", 8, 0, 4, 4, 0xff0000ffu, 0, NULL});
+    FILE_MADE(20u, 20u, {"own", 0, 0, 4, 4, 0xffff0000u, 0, EMBED_NULL},
+              {"new", 8, 0, 4, 4, 0xff0000ffu, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && (s_written == 2u), "the first import writes both images");
     cli_check(platform_file_written(path_of("images/own.png"), "mine", 4u), "a person changes one");
-    FILE_MADE(20u, 20u, {"own", 0, 0, 4, 4, 0xff00ff00u, 0, NULL}, {"new", 8, 0, 4, 4, 0xff00ff00u, 0, NULL});
+    FILE_MADE(20u, 20u, {"own", 0, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"new", 8, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
     unsigned long long size = 0ULL;
     cli_check((file_imported() == REDDO2D_READ) && (s_written == 1u) && (s_kept == 1u) &&
                   platform_file_size(path_of("images/own.png"), &size) && (size == 4ULL) &&
                   image_is("images/new.png", 4u, 4u, 0u, 0u, 0xff00ff00u),
               "the next import writes the other one alone");
     s_settings.clears = 1u;
-    FILE_MADE(20u, 20u, {"last", 0, 0, 4, 4, 0xff00ff00u, 0, NULL});
+    FILE_MADE(20u, 20u, {"last", 0, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
     cli_check((file_imported() == REDDO2D_READ) && !platform_file_size(path_of("images/new.png"), &size) &&
                   platform_file_size(path_of("images/own.png"), &size) &&
                   platform_file_size(path_of("images/last.png"), &size),
@@ -574,14 +584,15 @@ static void baked_checked(void)
     unsigned int line = 0u;
     unsigned int step = 0u;
     settings_begun();
-    FILE_MADE(CHECK_SIDE, CHECK_SIDE, {">b c [bone]", 0, 0, 0, 0, 0u, 0, NULL},
-              {"red [rotate:30] [scale:2]", 2, 2, 4, 4, 0xffff0000u, 0, NULL},
-              {"m (x) [mesh] [rotate:-90]", 8, 2, 4, 2, 0xff00ff00u, 0, NULL},
-              {"l [mesh:m (x)] [skin:s t]", 8, 2, 4, 2, 0xff0000ffu, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL});
+    FILE_MADE(CHECK_SIDE, CHECK_SIDE, {">b c [bone]", 0, 0, 0, 0, 0u, 0, EMBED_NULL},
+              {"red [rotate:30] [scale:2]", 2, 2, 4, 4, 0xffff0000u, 0, EMBED_NULL},
+              {"m (x) [mesh] [rotate:-90]", 8, 2, 4, 2, 0xff00ff00u, 0, EMBED_NULL},
+              {"l [mesh:m (x)] [skin:s t]", 8, 2, 4, 2, 0xff0000ffu, 0, EMBED_NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, EMBED_NULL});
     cli_check(file_imported() == REDDO2D_READ, "a file with each kind of attachment imports");
     // the text ends inside its room, and its length fits an unsigned int
     const unsigned int length =
-        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_text, .cap = sizeof(s_text));
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_text, .cap = EMBED_SIZEOF(s_text));
     const unsigned int answer = EMBED_CALL(
         reddo2d_sheet.made, Reddo2dSheetCfg, .text = s_text, .length = length, .folder = s_root, .page_side = 256u,
         .page_put = page_passed, .sheet = &s_sheet, .owner = g_view_owner, .line_out = &line, .step_out = &step);

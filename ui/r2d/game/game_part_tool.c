@@ -5,14 +5,15 @@
 
 int game_align_offered(const GamePart *part, const GameAlignCfg *args)
 {
-    if ((args->runner == NULL) || (args->index >= args->runner->play.game.count.placements))
+    if ((args->runner == EMBED_NULL) || (args->index >= args->runner->play.game.count.placements))
     {
         return 0;
     }
     GameAlignCenter center;
     const GameFrames frames = game_frames_view(part);
     return (game_align_command(args->name) != GAME_ALIGN_CENTER) ||
-           (!game_live_plays(part, &(GameLiveCfg){.runner = NULL}) && game_align_centered(args, &frames, &center));
+           (!game_live_plays(part, &(GameLiveCfg){.runner = EMBED_NULL}) &&
+            game_align_centered(args, &frames, &center));
 }
 
 void game_snap_kept(const GamePart *part)
@@ -195,10 +196,10 @@ int game_part_scene_snap_run(const GamePart *part, const R2dSceneSnapCfg *args)
         }
         return 1;
     case R2D_SNAP_WORLD:
-        game_snap_world(part, &(GameSnapCfg){.runner = NULL});
+        game_snap_world(part, &(GameSnapCfg){.runner = EMBED_NULL});
         return 1;
     case R2D_SNAP_CUSTOM:
-        game_snap_custom(part, &(GameSnapCfg){.runner = NULL});
+        game_snap_custom(part, &(GameSnapCfg){.runner = EMBED_NULL});
         return snap.custom;
     default:
         return game_editor_snap_picks(args->at) && game_editor_snaps(part) &&

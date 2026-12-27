@@ -26,8 +26,8 @@ typedef struct CliTestingRulesRuleCfg CliTestingRulesRuleCfg;
 typedef struct CliTestingRootCfg CliTestingRootCfg;
 typedef struct CliTestingCfg CliTestingCfg;
 
-// A test: its name as pytest gives it, its file in the tree, and its class where it has one, NULL where it has none.
-// Also its own name, and the line its name is on, counted from 0
+// A test: its name as pytest gives it, its file in the tree, and its class where it has one, EMBED_NULL where it has
+// none. Also its own name, and the line its name is on, counted from 0
 typedef struct
 {
     const char *id;
@@ -279,8 +279,8 @@ typedef struct CliTestsPaneCfg CliTestsPaneCfg;
 // what wakes the window as a run reports, `woken`, from the run's thread. Also the Parallel choice read back from the
 // saved `entries`, on where the store holds none
 void cli_tests_pane_begin(const CliTestsPaneCfg *args);
-// the tree's tests at `root` read anew, none where `root` is NULL, with every outcome forgotten. Not while a run goes
-// on
+// the tree's tests at `root` read anew, none where `root` is EMBED_NULL, with every outcome forgotten. Not while a run
+// goes on
 void cli_tests_pane_read(const CliTestsPaneCfg *args);
 // whether the call read the tests
 int cli_tests_pane_loaded(const CliTestsPaneCfg *args);

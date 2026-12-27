@@ -25,7 +25,7 @@ int reddo2d_edit_knot_appended(const Reddo2dEditCfg *args)
     }
     if (to != from)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditVertices));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dEditVertices));
     }
     const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[to->slot].bone];
     for (unsigned int each = 0u; each < added; each += 1u)
@@ -56,7 +56,7 @@ int reddo2d_edit_knot_pulled(const Reddo2dEditCfg *args)
     }
     if (to != from)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditVertices));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dEditVertices));
     }
     if (!path)
     {

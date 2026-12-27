@@ -50,7 +50,7 @@ int skeleton_step_files_merged_called(const SkeletonStepCfg *args)
     if (merge.made)
     {
         EMBED_CALL(r2d_skeleton_media.refreshed, R2dSkeletonMediaCfg, .kind = 0u);
-        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
     }
     return merge.made && (written || !changes);
 }

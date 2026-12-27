@@ -29,7 +29,7 @@ static unsigned int findings_of(const char *name, const char *text)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = s_dir, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .out = &out);
     unsigned int found = JSON_NONE;
@@ -94,7 +94,7 @@ void test_the_scons_checks_report_their_peak_memory(void)
 {
     (void)findings_of("src/SConscript", s_sub);
     char report[160];
-    VerbaLinea line = {report, sizeof(report), 0ULL};
+    VerbaLinea line = {report, EMBED_SIZEOF(report), 0ULL};
     EMBED_CALL(cli_scons_internal.cells_usage_write, CliSconsCtx, .out = &line);
     (void)mmgr_line_finish(&line);
     const char *const peak = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = POOL_BYTES, .byte = ' '});

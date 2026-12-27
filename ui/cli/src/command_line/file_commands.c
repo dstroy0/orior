@@ -71,7 +71,7 @@ static void file_clipboard(const char *text, unsigned long long cap)
 // empty for the top. 1, or 0 with no tree or a path too long
 static int file_folder(const CliViewCommandsCfg *args, const char *path, char folder[PATH_MAX_LEN])
 {
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return 0;
     }
@@ -82,7 +82,8 @@ static int file_folder(const CliViewCommandsCfg *args, const char *path, char fo
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = length, .byte = '/'});
     VerbaLinea line = {folder, PATH_MAX_LEN, 0ULL};
     // the slash lies in the path
-    mmgr_line_put_n(&line, path, is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - path) : 0ULL));
+    mmgr_line_put_n(&line, path,
+                    is_folder ? length : ((slash != EMBED_NULL) ? (unsigned long long)(slash - path) : 0ULL));
     (void)mmgr_line_finish(&line);
     return mmgr_line_ok(&line);
 }
@@ -110,12 +111,12 @@ static int file_copied(const CliViewCommandsCfg *args)
 static int file_message(const CliViewCommandsCfg *args)
 {
     char text[FILE_CLIPBOARD_BYTES];
-    VerbaLinea out = {text, sizeof(text), 0ULL};
+    VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
     if ((args->count != 0u) &&
         EMBED_CALL(cli_git_log.message, CliGitLogCfg, .name = args->words[0], .out = &out, .root = args->root) &&
         (mmgr_line_finish(&out) != 0ULL))
     {
-        file_clipboard(text, sizeof(text));
+        file_clipboard(text, EMBED_SIZEOF(text));
     }
     return 1;
 }
@@ -150,9 +151,9 @@ static int file_paste(const CliViewCommandsCfg *args)
     }
     const char *const from[1] = {s_files.cut};
     char pairs[(2u * PATH_MAX_LEN) + 64u];
-    VerbaLinea out = {pairs, sizeof(pairs), 0ULL};
+    VerbaLinea out = {pairs, EMBED_SIZEOF(pairs), 0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!files_paste(&(FilesPasteCfg){.root = args->root,
                                       .into = into,
                                       .from = from,
@@ -199,7 +200,7 @@ static int file_compare(const CliViewCommandsCfg *args)
         return 1;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     int open = 0;
     if (EMBED_CALL(cli_diff_view_source_err_msg.begin, CliDiffViewSourceErrMsgCfg, .root = args->root,
                    .source = CLI_DIFF_VIEW_FILES, .path = other, .other_path = file_first(args), .err_msg = &err_msg,
@@ -233,8 +234,8 @@ static int file_comms(const CliViewCommandsCfg *args)
 {
     char text[FILE_CLIPBOARD_BYTES];
     char path[PATH_MAX_LEN];
-    VerbaLinea clipboard = {text, sizeof(text), 0ULL};
-    VerbaLinea open_out = {path, sizeof(path), 0ULL};
+    VerbaLinea clipboard = {text, EMBED_SIZEOF(text), 0ULL};
+    VerbaLinea open_out = {path, EMBED_SIZEOF(path), 0ULL};
     int displayed = 0;
     if (!EMBED_CALL(comms_command.run, CommsCommandCfg, .name = args->name, .words = args->words, .count = args->count,
                     .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed))
@@ -249,7 +250,7 @@ static int file_comms(const CliViewCommandsCfg *args)
     }
     if (mmgr_line_finish(&clipboard) != 0ULL)
     {
-        file_clipboard(text, sizeof(text));
+        file_clipboard(text, EMBED_SIZEOF(text));
     }
     if (mmgr_line_finish(&open_out) != 0ULL)
     {
@@ -287,7 +288,7 @@ int cli_file_commands_command(const CliViewCommandsCfg *args)
         {"file-select-compare", file_selected},
         {"file-terminal", file_terminal},
     };
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_commands) / EMBED_SIZEOF(s_commands[0]); at += 1u)
     {
         if (file_is(args->name, s_commands[at].name))
         {

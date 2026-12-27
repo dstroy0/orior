@@ -46,11 +46,11 @@ static int take_first_order(const void *left, const void *right)
 void r2d_skeleton_take_marked(const R2dSkeletonTakeCfg *args)
 {
     R2dSkeletonTake *const take = args->take;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = EMBED_SIZEOF(take->carried));
     // the room of one record for each key of the take, and one more so that an empty take has a cell too
     TakeFirst *const firsts =
-        g_platform_guard->temporary_buf_alloc(((embed_word)take->count + 1u) * sizeof(TakeFirst), args->owner);
-    if (firsts == NULL)
+        g_platform_guard->temporary_buf_alloc(((embed_word)take->count + 1u) * EMBED_SIZEOF(TakeFirst), args->owner);
+    if (firsts == EMBED_NULL)
     {
         return;
     }
@@ -62,7 +62,7 @@ void r2d_skeleton_take_marked(const R2dSkeletonTakeCfg *args)
         selected += (unsigned int)(take->entries[at].selected != 0u);
     }
     selected = EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = firsts, .count = selected,
-                          .bytes = sizeof(TakeFirst), .order = take_first_order, .owner = args->owner);
+                          .bytes = EMBED_SIZEOF(TakeFirst), .order = take_first_order, .owner = args->owner);
     // the first record of each timeline stays, with the time of its first selected key
     unsigned int groups = 0u;
     for (unsigned int at = 0u; at < selected; at += 1u)
@@ -77,7 +77,7 @@ void r2d_skeleton_take_marked(const R2dSkeletonTakeCfg *args)
     {
         const Reddo2dDopesheetEntry *const entry = &take->entries[at];
         const unsigned int place = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = firsts,
-                                              .count = groups, .bytes = sizeof(TakeFirst), .name = entry->group);
+                                              .count = groups, .bytes = EMBED_SIZEOF(TakeFirst), .name = entry->group);
         const int after =
             (place < groups) && (firsts[place].group == entry->group) && (entry->time > firsts[place].time);
         // a key after the first selected key of its timeline gets the mark, where the selection does not hold it
@@ -133,7 +133,7 @@ void r2d_skeleton_take_kept(const R2dSkeletonTakeCfg *args)
 {
     const R2dSkeletonTake *const take = args->take_read;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->kept->entries, .src = take->entries,
-               .bytes = (embed_word)take->count * sizeof(Reddo2dDopesheetEntry));
+               .bytes = (embed_word)take->count * EMBED_SIZEOF(Reddo2dDopesheetEntry));
     args->kept->count = take->count;
     args->kept->length = take->length;
 }
@@ -143,7 +143,7 @@ void r2d_skeleton_take_restored(const R2dSkeletonTakeCfg *args)
     R2dSkeletonTake *const take = args->take;
     const R2dSkeletonTakeKept *const kept = args->kept_read;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = take->entries, .src = kept->entries,
-               .bytes = (embed_word)kept->count * sizeof(Reddo2dDopesheetEntry));
+               .bytes = (embed_word)kept->count * EMBED_SIZEOF(Reddo2dDopesheetEntry));
     take->count = kept->count;
     take->length = kept->length;
     take->wrapped = 0;
@@ -244,7 +244,7 @@ int r2d_skeleton_take_separated(const R2dSkeletonTakeCfg *args)
                              .length_out = &take->length, .owner = args->owner);
         }
     }
-    for (unsigned int slot = 0u; put && (args->slots_read != NULL) && (slot < skeleton->count.slots); slot += 1u)
+    for (unsigned int slot = 0u; put && (args->slots_read != EMBED_NULL) && (slot < skeleton->count.slots); slot += 1u)
     {
         if (EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->slots_read,
                        .words = REDDO2D_SLOTS / 64u, .at = slot))
@@ -285,7 +285,7 @@ int r2d_skeleton_take_value_kept(const R2dSkeletonTakeCfg *args)
     *args->value_out =
         (R2dSkeletonTakeValue){entry, args->value, take->entries[entry].from, take->entries[entry].bytes, {0.0f}};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->value_out->values, .src = take->entries[entry].values,
-               .bytes = sizeof(args->value_out->values));
+               .bytes = EMBED_SIZEOF(args->value_out->values));
     return 1;
 }
 
@@ -295,7 +295,7 @@ void r2d_skeleton_take_value_back(const R2dSkeletonTakeCfg *args)
     Reddo2dDopesheetEntry *const entry = &args->take->entries[value->entry];
     entry->from = value->from;
     entry->bytes = value->bytes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->values, .src = value->values, .bytes = sizeof(value->values));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->values, .src = value->values, .bytes = EMBED_SIZEOF(value->values));
 }
 
 int r2d_skeleton_take_value_put(const R2dSkeletonTakeCfg *args)

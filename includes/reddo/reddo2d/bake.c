@@ -66,7 +66,7 @@ static unsigned int bake_animations(const Reddo2dBakeCfg *args)
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if (args->pose_bake != NULL)
+    if (args->pose_bake != EMBED_NULL)
     {
         return 1u;
     }
@@ -84,30 +84,30 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     measure->side = (args->page_side == 0u) ? REDDO2D_BAKE_SIDE : args->page_side;
     const Reddo2dBakeView *const view = args->view_read;
-    measure->width = (view != NULL) ? view->width : bake_frame_side(skeleton->width, bake_scale(args));
-    measure->height = (view != NULL) ? view->height : bake_frame_side(skeleton->height, bake_scale(args));
+    measure->width = (view != EMBED_NULL) ? view->width : bake_frame_side(skeleton->width, bake_scale(args));
+    measure->height = (view != EMBED_NULL) ? view->height : bake_frame_side(skeleton->height, bake_scale(args));
     measure->frames = reddo2d_bake_frames(args);
     measure->points = bake_clip_points(skeleton);
     measure->vertices = bake_mesh_vertices(skeleton, &measure->triangles);
     // the width of a frame widens, and its product with the height cannot wrap
     const unsigned long long pixels = (unsigned long long)measure->width * measure->height;
     unsigned long long *const parts = measure->parts;
-    parts[0u] = bake_part_bytes(1ULL, sizeof(Bake));
-    parts[1u] = bake_part_bytes(pixels, sizeof(Color));
+    parts[0u] = bake_part_bytes(1ULL, EMBED_SIZEOF(Bake));
+    parts[1u] = bake_part_bytes(pixels, EMBED_SIZEOF(Color));
     // The layer and the cover of a pose bake last as long as the draw of a pose. Thus they are not parts of its cell
-    const int whole = args->pose_bake == NULL;
+    const int whole = args->pose_bake == EMBED_NULL;
     parts[2u] = whole ? parts[1u] : 0ULL;
     // the cover is that of a clip, and a skeleton with no point of a clip needs none
-    parts[3u] = (whole && (measure->points > 1u)) ? bake_part_bytes(pixels, sizeof(float)) : 0ULL;
-    parts[4u] = bake_part_bytes(measure->points, sizeof(VectorPoint));
-    parts[5u] = bake_part_bytes(measure->points, sizeof(VectorFillWork));
+    parts[3u] = (whole && (measure->points > 1u)) ? bake_part_bytes(pixels, EMBED_SIZEOF(float)) : 0ULL;
+    parts[4u] = bake_part_bytes(measure->points, EMBED_SIZEOF(VectorPoint));
+    parts[5u] = bake_part_bytes(measure->points, EMBED_SIZEOF(VectorFillWork));
     parts[6u] = parts[5u];
     parts[7u] = bake_part_bytes(measure->width, 1ULL);
     measure->records = bake_records_counted(skeleton);
-    parts[8u] = bake_part_bytes(measure->records, sizeof(BakeRegion));
-    parts[9u] = bake_part_bytes(measure->frames, sizeof(BakeFrame));
-    parts[10u] = bake_part_bytes(2ULL * measure->vertices, sizeof(float));
-    parts[11u] = bake_part_bytes(measure->triangles, sizeof(embed_u32));
+    parts[8u] = bake_part_bytes(measure->records, EMBED_SIZEOF(BakeRegion));
+    parts[9u] = bake_part_bytes(measure->frames, EMBED_SIZEOF(BakeFrame));
+    parts[10u] = bake_part_bytes(2ULL * measure->vertices, EMBED_SIZEOF(float));
+    parts[11u] = bake_part_bytes(measure->triangles, EMBED_SIZEOF(embed_u32));
     measure->companions = bake_companions_given(args);
     parts[12u] = (measure->companions != 0u) ? parts[1u] : 0ULL;
     for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
@@ -116,7 +116,7 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     }
     // the count of the regions widens before the product
     const unsigned long long records = (unsigned long long)REDDO2D_COMPANIONS * measure->records;
-    parts[15u] = (measure->companions != 0u) ? bake_part_bytes(records, sizeof(BakeCompanion)) : 0ULL;
+    parts[15u] = (measure->companions != 0u) ? bake_part_bytes(records, EMBED_SIZEOF(BakeCompanion)) : 0ULL;
     measure->cell = 0ULL;
     for (unsigned int at = 0u; at < BAKE_PARTS; at += 1u)
     {
@@ -125,15 +125,15 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     measure->text = bake_art_bytes(skeleton);
     const unsigned long long side = measure->side;
     measure->whole = measure->cell + measure->text;
-    measure->whole += (2ULL * bake_part_bytes(measure->frames, sizeof(BakeOrder))) +
-                      (3ULL * SKYLINE_SLOTS(side) * sizeof(embed_u16) * REDDO2D_PAGES);
-    measure->whole += side * side * sizeof(Color);
-    if (args->art_read != NULL)
+    measure->whole += (2ULL * bake_part_bytes(measure->frames, EMBED_SIZEOF(BakeOrder))) +
+                      (3ULL * SKYLINE_SLOTS(side) * EMBED_SIZEOF(embed_u16) * REDDO2D_PAGES);
+    measure->whole += side * side * EMBED_SIZEOF(Color);
+    if (args->art_read != EMBED_NULL)
     {
         // the size of the art is a whole number above 0 after the ceiling, and an unsigned long long holds it
         measure->whole += ((unsigned long long)arith_ceil_f32(args->art_read->width) *
-                           (unsigned long long)arith_ceil_f32(args->art_read->height) * sizeof(Color)) +
-                          bake_part_bytes(args->art_read->groups_count, BAKE_GROUP_INTS * sizeof(unsigned int));
+                           (unsigned long long)arith_ceil_f32(args->art_read->height) * EMBED_SIZEOF(Color)) +
+                          bake_part_bytes(args->art_read->groups_count, BAKE_GROUP_INTS * EMBED_SIZEOF(unsigned int));
     }
     measure->whole += bake_mesh_image_bytes(args);
 }
@@ -304,7 +304,7 @@ static unsigned int bake_lane_drawn(Bake *bake, const BakeLane *lane)
 // or the refusal of a frame
 static unsigned int bake_animations_drawn(Bake *bake)
 {
-    const unsigned int answer = bake_lanes_ran(bake, bake_lane_drawn, 0u, NULL);
+    const unsigned int answer = bake_lanes_ran(bake, bake_lane_drawn, 0u, EMBED_NULL);
     unsigned int first = (bake->args->setup != 0u) ? 1u : 0u;
     for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < bake_animations(bake->args));
          animation += 1u)
@@ -397,13 +397,13 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
         return REDDO2D_BUDGET;
     }
     const Reddo2dLive *const live = args->live;
-    if ((live != NULL) && ((live->frames != measure.frames) || (live->slots != skeleton->count.slots)))
+    if ((live != EMBED_NULL) && ((live->frames != measure.frames) || (live->slots != skeleton->count.slots)))
     {
         return REDDO2D_RANGE;
     }
     // the cell of a skeleton inside its bounds is one frame and its tables, which a size holds
     unsigned char *const cell = bake_cell_taken(args, (embed_word)measure.cell);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -421,11 +421,11 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     bake_companions_found(bake);
     answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
-    if ((answer == REDDO2D_READ) && (args->images_out != NULL))
+    if ((answer == REDDO2D_READ) && (args->images_out != EMBED_NULL))
     {
         bake_images_put(bake);
     }
-    if ((answer == REDDO2D_READ) && (live != NULL))
+    if ((answer == REDDO2D_READ) && (live != EMBED_NULL))
     {
         bake_live_made(bake);
     }
@@ -440,14 +440,14 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
 void *bake_cell_taken(const Reddo2dBakeCfg *args, embed_word bytes)
 {
     // A bake of poses keeps the cell past this call, from pose to pose: the persistent tier
-    return (args->pose_bake != NULL) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
-                                     : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
+    return (args->pose_bake != EMBED_NULL) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
+                                           : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
 }
 
 void reddo2d_bake_pose_ended(const Reddo2dBakeCfg *args)
 {
     Reddo2dPoseBake *const pose_bake = args->pose_bake;
-    if (pose_bake->cell == NULL)
+    if (pose_bake->cell == EMBED_NULL)
     {
         return;
     }
@@ -467,29 +467,29 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     BakeMeasure measure;
     bake_measured(args, &measure);
     const Reddo2dBakeView *const view = args->view_read;
-    const int sized = (view != NULL) ? ((view->width != 0u) && (view->width <= 65535u) && (view->height != 0u) &&
-                                        (view->height <= 65535u) && (view->scale > 0.0f))
-                                     : bake_sized(skeleton, measure.side, bake_scale(args));
+    const int sized = (view != EMBED_NULL) ? ((view->width != 0u) && (view->width <= 65535u) && (view->height != 0u) &&
+                                              (view->height <= 65535u) && (view->scale > 0.0f))
+                                           : bake_sized(skeleton, measure.side, bake_scale(args));
     if (!sized)
     {
         return REDDO2D_RANGE;
     }
     unsigned char *const cell = bake_cell_taken(args, (embed_word)measure.cell);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     Bake *const bake = bake_laid(args, &measure, cell);
     bake->held_args = *args;
     bake->held_args.refused_out = &bake->refused;
-    bake->held_args.atlas = NULL;
-    bake->held_args.live = NULL;
-    bake->held_args.companion_put = NULL;
-    bake->held_args.bones_out = NULL;
-    bake->held_args.outlines_out = NULL;
-    bake->held_args.pose_read = NULL;
-    bake->held_args.view_read = NULL;
-    if (view != NULL)
+    bake->held_args.atlas = EMBED_NULL;
+    bake->held_args.live = EMBED_NULL;
+    bake->held_args.companion_put = EMBED_NULL;
+    bake->held_args.bones_out = EMBED_NULL;
+    bake->held_args.outlines_out = EMBED_NULL;
+    bake->held_args.pose_read = EMBED_NULL;
+    bake->held_args.view_read = EMBED_NULL;
+    if (view != EMBED_NULL)
     {
         bake_viewed(bake, view);
     }
@@ -510,11 +510,11 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
     // the meshes hold one copy of their images, and the text of the images goes now
     platform_text_ended(&bake->mesh_text);
-    if ((answer == REDDO2D_READ) && (args->images_out != NULL))
+    if ((answer == REDDO2D_READ) && (args->images_out != EMBED_NULL))
     {
         bake_images_put(bake);
     }
-    bake->held_args.images_out = NULL;
+    bake->held_args.images_out = EMBED_NULL;
     pose_bake->frame = bake->frame;
     *args->refused_out = bake->refused;
     if (answer != REDDO2D_READ)
@@ -528,23 +528,24 @@ unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args)
 {
     Reddo2dPoseBake *const pose_bake = args->pose_bake;
     *args->refused_out = 0u;
-    if (pose_bake->cell == NULL)
+    if (pose_bake->cell == EMBED_NULL)
     {
         return REDDO2D_RANGE;
     }
     Bake *const bake = (Bake *)pose_bake->cell;
-    if (args->view_read != NULL)
+    if (args->view_read != EMBED_NULL)
     {
         bake_viewed(bake, args->view_read);
     }
     // The layer, the cover of a clip and the room of the paints last as long as this draw. Their bytes are those of a
     // few frames, which a size holds
     const embed_word pixels = (embed_word)bake->width * bake->height;
-    const embed_word layer = ((pixels * sizeof(Color)) + 7u) & ~(embed_word)7u;
-    const embed_word cover = (bake->measure->points > 1u) ? (((pixels * sizeof(float)) + 7u) & ~(embed_word)7u) : 0u;
+    const embed_word layer = ((pixels * EMBED_SIZEOF(Color)) + 7u) & ~(embed_word)7u;
+    const embed_word cover =
+        (bake->measure->points > 1u) ? (((pixels * EMBED_SIZEOF(float)) + 7u) & ~(embed_word)7u) : 0u;
     unsigned char *const planes =
         g_platform_guard->temporary_buf_alloc(layer + cover + (embed_word)bake_room_bytes(bake), bake->args->owner);
-    if (planes == NULL)
+    if (planes == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -554,12 +555,12 @@ unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args)
     bake->cover = (float *)(void *)(planes + layer);
     bake->room = planes + layer + cover;
     bake_cleared(&bake->frame, pose_bake->box);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = args->pose_read, .bytes = EMBED_SIZEOF(Reddo2dPose));
     bake->refused = 0u;
     const unsigned int answer = bake_frame_posed(bake, pose_bake->box);
-    bake->layer.pixels = NULL;
-    bake->cover = NULL;
-    bake->room = NULL;
+    bake->layer.pixels = EMBED_NULL;
+    bake->cover = EMBED_NULL;
+    bake->room = EMBED_NULL;
     g_platform_guard->buf_release(planes, bake->args->owner);
     *args->refused_out = bake->refused;
     return answer;

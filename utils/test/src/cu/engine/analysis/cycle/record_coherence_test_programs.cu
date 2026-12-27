@@ -65,7 +65,7 @@ void coherence_output(CoherenceProgram *program, unsigned int step)
 
 int coherence_load(const CoherenceProgram *program, unsigned int fields, CoherenceLoaded *loaded)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = EMBED_SIZEOF(*loaded), .val = 0);
     unsigned int field_bits[COHERENCE_TEST_INPUTS];
     unsigned int field_offset[COHERENCE_TEST_INPUTS];
     for (unsigned int field = 0u; field < fields; field += 1u)
@@ -91,7 +91,7 @@ int coherence_load(const CoherenceProgram *program, unsigned int fields, Coheren
     if (s_coherence_counting != 0)
     {
         coherence_count(cycle_record_load_bytes(&loaded->layout));
-        loaded->record = NULL;
+        loaded->record = EMBED_NULL;
         return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
@@ -117,39 +117,45 @@ void coherence_run(CoherenceLoaded *loaded, const unsigned int *atoms, unsigned 
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
-                                         host_out,        &loaded->error};
+    const CycleRecordHostRequest host = {
+        &loaded->layout, {atoms, EMBED_NULL, EMBED_NULL}, {count, 0ULL, 0ULL}, EMBED_NULL, count, host_out,
+        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     if (s_coherence_counting != 0)
     {
         // the record, the atoms and the records of the run, and the cells of the run
         coherence_count(cycle_record_bytes(&loaded->layout) +
-                        platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
-                        platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                        platform_cell_bytes((unsigned long long)count * in_limbs * EMBED_SIZEOF(unsigned int)) +
+                        platform_cell_bytes((unsigned long long)count * out_limbs * EMBED_SIZEOF(unsigned int)) +
                         cycle_record_run_bytes(out_limbs, count));
         if (*host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int));
         }
         *device_ran = *host_ran;
         return;
     }
-    unsigned int *device_atoms = NULL;
-    unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
+    unsigned int *device_atoms = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
+    int ok =
+        (platform_device_room_taken((embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+        (platform_device_room_taken((embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_record)) &&
+        (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * EMBED_SIZEOF(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
-            &loaded->error};
+        const CycleRecordRunRequest run = {loaded->record,
+                                           {device_atoms, EMBED_NULL, EMBED_NULL},
+                                           {count, 0ULL, 0ULL},
+                                           EMBED_NULL,
+                                           count,
+                                           device_record,
+                                           &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok && (platform_device_crossed_out(device_out, device_record,
-                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
+                                                (embed_word)count * out_limbs * EMBED_SIZEOF(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
@@ -233,7 +239,7 @@ void coherence_draw(CoherenceOperation *operations, int ring_only)
 // step. Outputs, in order: for each width, the wrapped exact result, then the result wrapped at every step.
 static void coherence_build(const CoherenceOperation *operations, CoherenceProgram *program)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = EMBED_SIZEOF(*program), .val = 0);
     unsigned int value[COHERENCE_TEST_INPUTS + COHERENCE_TEST_OPERATIONS];
     for (unsigned int input = 0u; input < COHERENCE_TEST_INPUTS; input += 1u)
     {
@@ -302,11 +308,11 @@ void coherence_programs(CoherenceResults *results)
 {
     const unsigned int lanes = COHERENCE_TEST_LANES;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((embed_word)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * COHERENCE_TEST_INPUTS, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
-        1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((atoms == NULL) || (program == NULL))
+        1u, EMBED_SIZEOF(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((atoms == EMBED_NULL) || (program == EMBED_NULL))
     {
         coherence_check(results, 0, "the coherence lanes are allocated");
         platform_cell_released(atoms, platform_place_g_program_owner);
@@ -339,20 +345,20 @@ void coherence_programs(CoherenceResults *results)
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
         unsigned int *const host_out =
-            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out =
-            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, EMBED_SIZEOF(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
-        if ((host_out != NULL) && (device_out != NULL))
+        if ((host_out != EMBED_NULL) && (device_out != EMBED_NULL))
         {
             coherence_run(&loaded, atoms, lanes, host_out, device_out, &host_ran, &device_ran);
         }
         words_all = words_all && host_ran && device_ran &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                                .bytes = (embed_word)lanes * out_limbs * EMBED_SIZEOF(unsigned int)) == 0);
         for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
         {
             // the third reckoning: native 64-bit two's complement, itself a projection of the same 2-adic run

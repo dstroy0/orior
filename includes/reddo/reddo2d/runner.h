@@ -124,8 +124,8 @@ typedef struct
 // Then it holds the clock of the steps, its last read, and the steps since the start. Then it holds the mixer of the
 // sounds of the play, the device that plays it, and the owner of the cells of the runner.
 //
-// Then comes the profile that the steps and the draw fill, NULL for none. A begin sets it to NULL. Last is the view of
-// an editor, whose width is 0 while the runner shows the view of the game
+// Then comes the profile that the steps and the draw fill, EMBED_NULL for none. A begin sets it to EMBED_NULL. Last is
+// the view of an editor, whose width is 0 while the runner shows the view of the game
 typedef struct
 {
     Reddo2dPlay play;
@@ -160,19 +160,19 @@ typedef struct
 // `window_width` by `window_height` is the window that shows the view, as reddo2d_runner_fitted takes it. A picture
 // larger than `width_max` by `height_max` is a refusal.
 //
-// Where `text` is not NULL, its `length` bytes are the game in place of its file. Where
-// `open_texts` is not NULL, the text files of the game read through it, as reddo2d_play_made reads them. Where `seen`
-// is not NULL, the runner begins with that view at the scale `scale`. A
-// scale of 0 is the largest whole scale of the view of the game that fits `width` by `height`
+// Where `text` is not EMBED_NULL, its `length` bytes are the game in place of its file. Where
+// `open_texts` is not EMBED_NULL, the text files of the game read through it, as reddo2d_play_made reads them. Where
+// `seen` is not EMBED_NULL, the runner begins with that view at the scale `scale`. A scale of 0 is the largest whole
+// scale of the view of the game that fits `width` by `height`
 unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args);
 // The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`
 // for the window `window_width` by `window_height`. The world goes on. The answer is REDDO2D_READ, or a refusal of the
 // play, and a refusal gives back each cell of the runner.
 //
-// Where `seen` is not NULL, the runner shows that view of the room in place of the view of the game. The world keeps
-// its own view, and no step changes. A view that moves at the same scale takes no cell. A view of
-// another size or another scale takes none where the cells of the last one have the room. Cells of far more room than
-// the view needs go back first
+// Where `seen` is not EMBED_NULL, the runner shows that view of the room in place of the view of the game. The world
+// keeps its own view, and no step changes. A view that moves at the same scale takes no cell. A view of another size or
+// another scale takes none where the cells of the last one have the room. Cells of far more room than the view needs go
+// back first
 unsigned int reddo2d_runner_rescaled(const Reddo2dRunnerCfg *args);
 // The view of an editor on show in `runner` moved to `seen` at the whole scale `scale`, where that takes no cell. A new
 // size opens the surface of the view again on the same block. 1, or 0 with no change. It is 0 where the runner shows
@@ -217,7 +217,8 @@ unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args);
 // `shown`. Where `whole` is 1 and the runner has a picture, that box is the whole picture. So it is after a change of
 // the size of the view of the world.
 //
-// The view of an editor draws without what `hidden` hides, NULL for nothing. The view of the game draws everything
+// The view of an editor draws without what `hidden` hides, EMBED_NULL for nothing. The view of the game draws
+// everything
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args);
 // The share of the way from the last step of `runner_read` to its next step, in 16.16 and below 1. The draw of a frame
 // poses the scene there

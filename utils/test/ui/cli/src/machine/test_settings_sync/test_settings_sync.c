@@ -72,7 +72,7 @@ static void file_read_back(void)
 {
     first_home_packed();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_one, .to = s_file,
                                 .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = s_file,
@@ -83,7 +83,7 @@ static void file_read_back(void)
 static int git_run_result(const char *const *words, unsigned int count, VerbaLinea *out)
 {
     out->at = 0ULL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_repo, .request = words,
                       .count = count, .out = out, .err_msg = &err_msg);
 }
@@ -100,7 +100,7 @@ static void repository_created(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_repo));
     file_written("home/settings.json", "{\"zoom\": 1.1}");
     file_written("home/themes/Day.json", "{\"name\": \"Day\"}");
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     TEST_ASSERT_TRUE(git_run_result(s_init, 2u, &out));
     TEST_ASSERT_TRUE(git_run_result(s_email, 3u, &out));
     TEST_ASSERT_TRUE(git_run_result(s_name, 3u, &out));
@@ -110,7 +110,7 @@ static void repository_created(void)
 // a send of the home to the repository, its report NUL-terminated in s_out: whether the send worked
 static int repository_sent(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
     s_err_msg.at = 0ULL;
     const int sent = EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_home, .to = s_repo,
                                 .out = &out, .err_msg = &s_err_msg);
@@ -121,7 +121,7 @@ static int repository_sent(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 void tearDown(void)

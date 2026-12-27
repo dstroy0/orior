@@ -818,29 +818,29 @@ static void fill_shared_front(CudaScanParameters *parameters)
 CudaMinerContext *cuda_miner_create(embed_u32 found_limit)
 {
     // The context lasts from its create to its destroy, which the caller holds past any call, on the persistent tier.
-    // Explicit cast reads the cleared cell as the context, each of whose fields starts at zero or NULL
+    // Explicit cast reads the cleared cell as the context, each of whose fields starts at zero or EMBED_NULL
     CudaMinerContext *const context = (CudaMinerContext *)platform_cell_cleared(
-        1ULL, sizeof(CudaMinerContext), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        1ULL, EMBED_SIZEOF(CudaMinerContext), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (context == nullptr)
     {
         return nullptr;
     }
 
     context->found_limit = found_limit;
-    if (!platform_device_room_taken(sizeof(embed_u32), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken(EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                     (void **)&context->found_count))
     {
         platform_cell_released(context, platform_place_g_program_owner);
         return nullptr;
     }
-    if (!platform_device_room_taken(found_limit * sizeof(embed_u32), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken(found_limit * EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, 1,
                                     (void **)&context->found_nonces))
     {
         platform_device_given(context->found_count, platform_place_g_program_owner);
         platform_cell_released(context, platform_place_g_program_owner);
         return nullptr;
     }
-    if (!platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken(EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                     (void **)&context->anchor_survivors))
     {
         platform_device_given(context->found_nonces, platform_place_g_program_owner);
@@ -898,12 +898,12 @@ static int scan_range(CudaMinerContext *context, const CudaScanParameters *param
     const embed_u32 threads_per_block = 256u;
     const embed_u32 blocks = (nonce_count + threads_per_block - 1u) / threads_per_block;
 
-    if (!platform_device_filled(context->found_count, (unsigned char)(0), sizeof(embed_u32)))
+    if (!platform_device_filled(context->found_count, (unsigned char)(0), EMBED_SIZEOF(embed_u32)))
     {
         return 0;
     }
 
-    if (!platform_device_filled(context->anchor_survivors, (unsigned char)(0), sizeof(unsigned long long)))
+    if (!platform_device_filled(context->anchor_survivors, (unsigned char)(0), EMBED_SIZEOF(unsigned long long)))
     {
         return 0;
     }
@@ -933,13 +933,13 @@ static int scan_range(CudaMinerContext *context, const CudaScanParameters *param
     }
 
     embed_u32 host_count = 0u;
-    if (!platform_device_crossed_out(&host_count, context->found_count, sizeof(embed_u32)))
+    if (!platform_device_crossed_out(&host_count, context->found_count, EMBED_SIZEOF(embed_u32)))
     {
         return 0;
     }
     context->last_anchor_survivors = 0u;
     if (!platform_device_crossed_out(&context->last_anchor_survivors, context->anchor_survivors,
-                                     sizeof(unsigned long long)))
+                                     EMBED_SIZEOF(unsigned long long)))
     {
         return 0;
     }
@@ -964,7 +964,7 @@ static int scan_range(CudaMinerContext *context, const CudaScanParameters *param
     const embed_u32 copied = (host_count < context->found_limit) ? host_count : context->found_limit;
     if (copied > 0u)
     {
-        if (!platform_device_crossed_out(found_nonces, context->found_nonces, copied * sizeof(embed_u32)))
+        if (!platform_device_crossed_out(found_nonces, context->found_nonces, copied * EMBED_SIZEOF(embed_u32)))
         {
             return 0;
         }
@@ -1012,12 +1012,12 @@ static int accumulate_counters(unsigned counter_count, unsigned long long *desti
     }
     unsigned long long *device_counters = nullptr;
 
-    if (!platform_device_room_taken(counter_count * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken(counter_count * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                     (void **)&device_counters))
     {
         return 0;
     }
-    if (!platform_device_filled(device_counters, (unsigned char)(0), counter_count * sizeof(unsigned long long)))
+    if (!platform_device_filled(device_counters, (unsigned char)(0), counter_count * EMBED_SIZEOF(unsigned long long)))
     {
         platform_device_given(device_counters, platform_place_g_program_owner);
         return 0;
@@ -1045,7 +1045,7 @@ static int accumulate_counters(unsigned counter_count, unsigned long long *desti
     }
 
     unsigned long long host_counters[MINER_COUNTERS_MAX] = {0ULL};
-    if (!platform_device_crossed_out(host_counters, device_counters, counter_count * sizeof(unsigned long long)))
+    if (!platform_device_crossed_out(host_counters, device_counters, counter_count * EMBED_SIZEOF(unsigned long long)))
     {
         platform_device_given(device_counters, platform_place_g_program_owner);
         return 0;
@@ -1088,12 +1088,12 @@ int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *param
 
     if (accumulate_counters(256u, bit_counts, [&](unsigned long long *device_bits) {
             unsigned long long *device_zeros = nullptr;
-            (void)platform_device_room_taken(33u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+            (void)platform_device_room_taken(33u * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, 1,
                                              (void **)&device_zeros);
-            (void)platform_device_filled(device_zeros, (unsigned char)(0), 33u * sizeof(unsigned long long));
+            (void)platform_device_filled(device_zeros, (unsigned char)(0), 33u * EMBED_SIZEOF(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(survey_nonces, blocks, SURVEY_THREADS, 0u, *parameters, nonce_base, nonce_count,
                                    device_bits, device_zeros);
-            (void)platform_device_crossed_out(zero_counts, device_zeros, 33u * sizeof(unsigned long long));
+            (void)platform_device_crossed_out(zero_counts, device_zeros, 33u * EMBED_SIZEOF(unsigned long long));
             // This lambda frees device_zeros. Thus it must wait for its own work first.
             (void)platform_device_waited();
             platform_device_given(device_zeros, platform_place_g_program_owner);

@@ -107,7 +107,7 @@ int ksg_writing_put(void *context, const char *bytes, unsigned long long size)
 KsgWriting *ksg_writing_opened(const char *path)
 {
     (void)path;
-    return NULL;
+    return EMBED_NULL;
 }
 
 int ksg_writing_closed(KsgWriting *writing, int whole)
@@ -172,7 +172,7 @@ static void check_moved(unsigned char *to, const unsigned char *from, unsigned l
 static int check_indexed(unsigned int *parent, KrepShardPart parts[CHECK_PARTS], unsigned long long *count)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     s_reads = 0u;
     return krep_shard_indexed("shard", parent, parts, CHECK_PARTS, count, &error);
 }
@@ -183,7 +183,7 @@ static int check_drawn(unsigned int parent, unsigned long long count, unsigned l
                        KrepShardPart parts[CHECK_PARTS])
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     int ok = krep_shard_begun("shard", parent, &error);
     unsigned long long body = 0ULL;
     for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
@@ -223,7 +223,7 @@ static int check_round_trips(unsigned int rounds, unsigned long long most, int *
         int reads = (s_reads == (count + 2ULL)) && (s_from[0] == 0ULL) && (s_asked[0] == 24ULL);
         unsigned long long end = 24ULL;
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         for (unsigned long long part = 0ULL; holds && (part <= count); part += 1ULL)
         {
             const unsigned long long left = s_size - end;
@@ -244,8 +244,8 @@ static int check_round_trips(unsigned int rounds, unsigned long long most, int *
         }
         // the count alone needs no room, and a room of one entry less is an error
         unsigned long long alone = 0ULL;
-        holds = holds && krep_shard_indexed("shard", NULL, NULL, 0ULL, &alone, &error) && (alone == count) &&
-                !krep_shard_indexed("shard", NULL, got, count - 1ULL, &alone, &error);
+        holds = holds && krep_shard_indexed("shard", EMBED_NULL, EMBED_NULL, 0ULL, &alone, &error) &&
+                (alone == count) && !krep_shard_indexed("shard", EMBED_NULL, got, count - 1ULL, &alone, &error);
     }
     return holds;
 }
@@ -263,7 +263,7 @@ static int check_ends(unsigned int rounds, int *longer, unsigned long long *test
         for (unsigned long long size = 0ULL; size < whole; size += 1ULL)
         {
             s_size = size;
-            stopped = stopped && !check_indexed(NULL, parts, &count);
+            stopped = stopped && !check_indexed(EMBED_NULL, parts, &count);
             *tested += 1ULL;
         }
         for (unsigned long long more = 1ULL; more <= 20ULL; more += 1ULL)
@@ -271,7 +271,7 @@ static int check_ends(unsigned int rounds, int *longer, unsigned long long *test
             // drawn bytes, and in half the rounds an end tag again
             s_file[(whole + more) - 1ULL] = (round & 1u) ? 0u : (unsigned char)check_next();
             s_size = whole + more;
-            *longer = *longer && !check_indexed(NULL, parts, &count);
+            *longer = *longer && !check_indexed(EMBED_NULL, parts, &count);
             *tested += 1ULL;
         }
     }
@@ -302,7 +302,7 @@ static int check_one_form(unsigned int rounds, unsigned int *taken)
             const unsigned long long size = s_size;
             check_moved(s_kept, s_file, size);
             EngineError error;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
             holds = krep_shard_begun("shard", parent, &error);
             for (unsigned long long part = 0ULL; holds && (part < count); part += 1ULL)
             {
@@ -321,8 +321,8 @@ static void check_made(unsigned char format, unsigned char parent, const unsigne
 {
     static const unsigned char opening[16] = {'K', 'R', 'E', 'P', 0u, 0u, 0u, 0u, 'K', 'S', 'H', 0u, 1u, 0u, 0u, 0u};
     const unsigned char limbs[8] = {format, 0u, 0u, 0u, parent, 0u, 0u, 0u};
-    (void)check_file_written("shard", opening, sizeof(opening));
-    (void)check_file_appended("shard", limbs, sizeof(limbs));
+    (void)check_file_written("shard", opening, EMBED_SIZEOF(opening));
+    (void)check_file_appended("shard", limbs, EMBED_SIZEOF(limbs));
     (void)check_file_appended("shard", bytes, count);
 }
 
@@ -332,7 +332,7 @@ static int check_refused(unsigned char format, unsigned char parent, const unsig
     KrepShardPart parts[CHECK_PARTS];
     unsigned long long indexed = 0ULL;
     check_made(format, parent, bytes, count);
-    return check_indexed(NULL, parts, &indexed) == 0;
+    return check_indexed(EMBED_NULL, parts, &indexed) == 0;
 }
 
 // two_row and two_index
@@ -346,8 +346,8 @@ static int check_row(void)
     unsigned int parent = 0u;
     unsigned long long count = 0ULL;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    check_made(6u, 10u, row, sizeof(row));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    check_made(6u, 10u, row, EMBED_SIZEOF(row));
     const unsigned long long size = s_size;
     check_moved(s_kept, s_file, size);
     const int written = krep_shard_begun("shard", 10u, &error) && krep_shard_appended("shard", &put[0], &error) &&
@@ -388,12 +388,12 @@ static int check_heads(unsigned int rounds, int *reads_hold)
         static unsigned long long heads[CHECK_PARTS][KREP_CRYSTAL_HEAD_WORDS];
         const unsigned long long count = 1ULL + (check_next() % (CHECK_PARTS - 1ULL));
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         holds = krep_shard_begun("shard", KREP_PARENT_TIFF, &error);
         for (unsigned long long part = 0ULL; holds && (part <= count); part += 1ULL)
         {
             // a crystal's head, then a body of 0 to 255 bytes. The construction set follows the last crystal
-            VerbaLinea line = mmgr_line_over((char *)s_part, sizeof(s_part));
+            VerbaLinea line = mmgr_line_over((char *)s_part, EMBED_SIZEOF(s_part));
             if (part < count)
             {
                 check_head_drawn(heads[part]);
@@ -412,7 +412,7 @@ static int check_heads(unsigned int rounds, int *reads_hold)
         KrepShardPart got[CHECK_PARTS];
         unsigned long long indexed = 0ULL;
         unsigned long long base[KREP_CRYSTAL_HEAD_WORDS];
-        holds = holds && krep_shard_ended("shard", 1, &error) && check_indexed(NULL, got, &indexed) &&
+        holds = holds && krep_shard_ended("shard", 1, &error) && check_indexed(EMBED_NULL, got, &indexed) &&
                 (indexed == (count + 1ULL));
         s_reads = 0u;
         holds = holds && krep_shard_base("shard", got, indexed, base, &error);

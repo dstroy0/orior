@@ -211,7 +211,7 @@ static unsigned int page_kept(void *context, unsigned int page, const Raster *ra
     s_page.height = raster->height;
     const embed_word count = (embed_word)raster->width * raster->height;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page.pixels, .src = raster->pixels,
-               .bytes = ((count < ASEPRITE_FILE_PIXELS) ? count : ASEPRITE_FILE_PIXELS) * sizeof(Color));
+               .bytes = ((count < ASEPRITE_FILE_PIXELS) ? count : ASEPRITE_FILE_PIXELS) * EMBED_SIZEOF(Color));
     return REDDO2D_READ;
 }
 
@@ -241,7 +241,7 @@ EMBED_INLINE int sample_read(const char *file)
     mmgr_line_put(&line, file);
     (void)mmgr_line_finish(&line);
     unsigned long long size = 0ULL;
-    const int read = platform_file_read(path, s_file, sizeof(s_file), &size);
+    const int read = platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &size);
     // a sample is a few hundred bytes
     s_size = (unsigned int)size;
     return read;

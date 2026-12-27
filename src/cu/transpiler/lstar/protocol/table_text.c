@@ -60,7 +60,7 @@ static void table_text_noted(unsigned long long number)
 {
     if (s_table_text_run_count == TABLE_TEXT_RUN)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_table_text_run, .bytes = sizeof(unsigned long long),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_table_text_run, .bytes = EMBED_SIZEOF(unsigned long long),
                          .scratch = s_table_text_room, .count = s_table_text_run_count, .order = table_text_order);
         unsigned int from_order = s_table_text_ordered;
         unsigned int from_run = s_table_text_run_count;
@@ -103,7 +103,7 @@ unsigned long long table_text(const void *bytes, unsigned long long length)
     number = (number == 0ULL) ? 1ULL : number;
     // the row's head, its two words of no who, its number and its length, then its bytes filled to a whole word
     const unsigned long long words = 4ULL + ((length + 7ULL) / 8ULL);
-    if (words > (sizeof(s_table_text_row) / sizeof(s_table_text_row[0])))
+    if (words > (EMBED_SIZEOF(s_table_text_row) / EMBED_SIZEOF(s_table_text_row[0])))
     {
         return number;
     }

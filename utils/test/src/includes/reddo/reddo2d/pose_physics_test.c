@@ -27,7 +27,7 @@ static char s_text[2048];
 // `keys`, and the animation block `animation`
 static const char *text_of(const char *keys, const char *animation)
 {
-    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    VerbaLinea line = mmgr_line_over(s_text, EMBED_SIZEOF(s_text));
     mmgr_line_put(&line, "skeleton swing\nbone root\nbone root.arm length 20\nphysics root.sway bone root.arm");
     mmgr_line_put(&line, keys);
     mmgr_line_put(&line, "\n");
@@ -39,7 +39,7 @@ static const char *text_of(const char *keys, const char *animation)
 // the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
 {
-    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(s_text));
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(s_text));
 }
 
 // The text read into the skeleton of the check, and its setup pose made. The answer is the answer of the read
@@ -53,7 +53,7 @@ static unsigned int read_of(const char *text)
     {
         return counted;
     }
-    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell))
     {
         return REDDO2D_NO_CELL;
     }
@@ -144,7 +144,7 @@ static void gravity_checked(void)
     cli_check(place_near(arm()->world_y, 10.0, 0.05),
               "gravity pulls the bone down, to rest at the force over the strength");
     const float axes[4] = {arm()->a, arm()->b, arm()->c, arm()->d};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pose, .src = &s_setup, .bytes = sizeof(s_pose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pose, .src = &s_setup, .bytes = EMBED_SIZEOF(s_pose));
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
     cli_check(place_near(arm()->world_y, 0.0, 1e-6), "a world with no physics leaves the bone");
     cli_check((axes[0] == arm()->a) && (axes[1] == arm()->b) && (axes[2] == arm()->c) && (axes[3] == arm()->d),
@@ -256,7 +256,7 @@ static void globals_checked(void)
 {
     (void)read_of(text_of(" windGlobal true\nphysics b bone root windGlobal true wind 4\nphysics c bone root wind 1",
                           "animation blow\ntime 0\nphysics wind(2)\nb.gravity(6)\ntime 1\nphysics wind(6)\nend\n"));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pose, .src = &s_setup, .bytes = sizeof(s_pose));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pose, .src = &s_setup, .bytes = EMBED_SIZEOF(s_pose));
     EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = 0.5);
     cli_check(place_near(s_pose.constraint[0][REDDO2D_PHYSICS_WIND], 4.0, 1e-5) &&
                   place_near(s_pose.constraint[1][REDDO2D_PHYSICS_WIND], 4.0, 1e-5) &&

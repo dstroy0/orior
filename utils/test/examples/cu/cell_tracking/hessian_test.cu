@@ -74,7 +74,7 @@ static void hessian_test_value(unsigned long long key, unsigned long long voxel,
     // a remainder below 3, plus one, fits unsigned int
     const unsigned int small = 1u + (unsigned int)((draw >> 8u) % 3ULL);
     const unsigned int middle = limbs / 2u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = residual, .bytes = limbs * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = residual, .bytes = limbs * EMBED_SIZEOF(unsigned int), .val = 0);
     if (type == 1u)
     {
         residual[0] = small;
@@ -190,7 +190,7 @@ static int hessian_test_expected(const HessianTestField *field, unsigned int vox
 static int hessian_test_reserve(HessianTestField *field, unsigned int depth, unsigned int height, unsigned int width,
                                 unsigned int limbs)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(*field), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(*field), .val = 0);
     field->depth = depth;
     field->height = height;
     field->width = width;
@@ -199,19 +199,19 @@ static int hessian_test_reserve(HessianTestField *field, unsigned int depth, uns
     // The field's cells last past this call until hessian_test_release. No call below the caller holds that life:
     // the persistent tier
     field->residual =
-        (unsigned int *)platform_cell_taken(((embed_word)field->voxels * limbs + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)field->voxels * limbs + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     field->values =
-        (OriorExactInteger *)platform_cell_taken(((embed_word)field->voxels + 1u) * sizeof(OriorExactInteger),
+        (OriorExactInteger *)platform_cell_taken(((embed_word)field->voxels + 1u) * EMBED_SIZEOF(OriorExactInteger),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    return (field->residual != NULL) && (field->values != NULL);
+    return (field->residual != EMBED_NULL) && (field->values != EMBED_NULL);
 }
 
 static void hessian_test_release(HessianTestField *field)
 {
     platform_cell_released(field->residual, platform_place_g_program_owner);
     platform_cell_released(field->values, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(*field), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = EMBED_SIZEOF(*field), .val = 0);
 }
 
 static void hessian_test_prove(SimResults *results, HessianTestField *field)
@@ -223,26 +223,29 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
     {
         hessian_test_exact(&field->residual[(embed_word)voxel * limbs], limbs, &field->values[voxel]);
     }
-    const embed_word bytes = (embed_word)voxels * limbs * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)voxels * limbs * EMBED_SIZEOF(unsigned int);
     const embed_word words = (embed_word)DRIFT_WORDS(voxels);
-    unsigned int *device = NULL;
+    unsigned int *device = EMBED_NULL;
     int ok = sim_status_check(results,
                               !platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device),
                               "the residual is allocated on the device") &&
              sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
                               "the residual reaches the device");
-    unsigned int *const points = (unsigned int *)platform_cell_taken(
-        ((embed_word)voxels + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const faces = (unsigned int *)platform_cell_taken(
-        ((embed_word)voxels + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const differences =
-        (unsigned int *)platform_cell_taken((((embed_word)voxels * HESSIAN_ENTRIES * wide) + 1u) * sizeof(unsigned int),
+    unsigned int *const points =
+        (unsigned int *)platform_cell_taken(((embed_word)voxels + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const faces =
+        (unsigned int *)platform_cell_taken(((embed_word)voxels + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const differences = (unsigned int *)platform_cell_taken(
+        (((embed_word)voxels * HESSIAN_ENTRIES * wide) + 1u) * EMBED_SIZEOF(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const packed = (unsigned long long *)platform_cell_taken(
-        (words + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (words + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const expected = (unsigned long long *)platform_cell_cleared(
-        words + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (points != NULL) && (faces != NULL) && (differences != NULL) && (packed != NULL) && (expected != NULL);
+        words + 1u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (points != EMBED_NULL) && (faces != EMBED_NULL) && (differences != EMBED_NULL) &&
+         (packed != EMBED_NULL) && (expected != EMBED_NULL);
     sim_check(results, ok, "the points and their records are allocated on the host");
     for (unsigned int point = 0u; ok && (point < voxels); point += 1u)
     {
@@ -291,7 +294,7 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
     // a count that is not an error is not negative. It re-signs to unsigned long long exactly
     const int packed_alike = (positives >= 0L) && ((unsigned long long)positives == positive_count) &&
                              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = packed, .other = expected,
-                                         .bytes = words * sizeof(unsigned long long)) == 0);
+                                         .bytes = words * EMBED_SIZEOF(unsigned long long)) == 0);
     sim_check(results, packed_alike, "the positive set packed on the device is the host's, with its count");
     mmgr_line_put(&results->line, "  ");
     mmgr_line_decimal(&results->line, limbs, 1u);
@@ -346,8 +349,8 @@ static void hessian_test_fields(SimResults *results, unsigned int width_at)
 static void hessian_test_draw_set(unsigned long long key, unsigned int voxels, unsigned long long density,
                                   unsigned long long *set)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = (embed_word)DRIFT_WORDS(voxels) * sizeof(unsigned long long),
-               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set,
+               .bytes = (embed_word)DRIFT_WORDS(voxels) * EMBED_SIZEOF(unsigned long long), .val = 0);
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         set[voxel / 64u] |=
@@ -376,11 +379,11 @@ static int hessian_test_agree(const unsigned int extents[3], const unsigned int 
 {
     const embed_word total = hessian_test_padded_total(extents);
     unsigned int *const device_counts = (unsigned int *)platform_cell_taken(
-        (total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (total + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_counts = (unsigned int *)platform_cell_taken(
-        (total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (total + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ShiftAgreementRequest device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
     device.axes = 3u;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
@@ -392,17 +395,17 @@ static int hessian_test_agree(const unsigned int extents[3], const unsigned int 
     device.counts = device_counts;
     ShiftAgreementRequest host = device;
     host.counts = host_counts;
-    const int ran = (device_counts != NULL) && (host_counts != NULL) && (shift_agreement_run(&device) == 0L) &&
-                    (shift_agreement_host(&host) == 0L);
-    const int agree =
-        ran &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.lag, .other = host.lag, .bytes = sizeof(device.lag)) == 0) &&
-        (device.agreement == host.agreement) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.padded, .other = host.padded,
-                    .bytes = sizeof(device.padded)) == 0) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_counts, .other = host_counts,
-                    .bytes = total * sizeof(unsigned int)) == 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lag, .src = device.lag, .bytes = 3u * sizeof(int));
+    const int ran = (device_counts != EMBED_NULL) && (host_counts != EMBED_NULL) &&
+                    (shift_agreement_run(&device) == 0L) && (shift_agreement_host(&host) == 0L);
+    const int agree = ran &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.lag, .other = host.lag,
+                                  .bytes = EMBED_SIZEOF(device.lag)) == 0) &&
+                      (device.agreement == host.agreement) &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.padded, .other = host.padded,
+                                  .bytes = EMBED_SIZEOF(device.padded)) == 0) &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_counts, .other = host_counts,
+                                  .bytes = total * EMBED_SIZEOF(unsigned int)) == 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lag, .src = device.lag, .bytes = 3u * EMBED_SIZEOF(int));
     platform_cell_released(device_counts, platform_place_g_program_owner);
     platform_cell_released(host_counts, platform_place_g_program_owner);
     return agree;
@@ -412,13 +415,13 @@ static void hessian_test_chains(SimResults *results)
 {
     const unsigned int weights[3] = {16u, 1u, 1u};
     const embed_word words = (embed_word)DRIFT_WORDS(HESSIAN_TEST_VOXELS_MAX);
-    unsigned long long *const frames =
-        (unsigned long long *)platform_cell_taken(((HESSIAN_TEST_FRAMES * words) + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    sim_check(results, frames != NULL, "the drawn frames are allocated on the host");
+    unsigned long long *const frames = (unsigned long long *)platform_cell_taken(
+        ((HESSIAN_TEST_FRAMES * words) + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    sim_check(results, frames != EMBED_NULL, "the drawn frames are allocated on the host");
     unsigned long long pairs = 0ULL;
     unsigned long long agreed = 0ULL;
-    for (unsigned int chain = 0u; (frames != NULL) && (chain < HESSIAN_TEST_CHAINS); chain += 1u)
+    for (unsigned int chain = 0u; (frames != EMBED_NULL) && (chain < HESSIAN_TEST_CHAINS); chain += 1u)
     {
         const unsigned int *const extents = HESSIAN_TEST_CHAIN[chain];
         const unsigned int voxels = extents[0] * extents[1] * extents[2];
@@ -440,7 +443,8 @@ static void hessian_test_chains(SimResults *results)
     const unsigned int other_weights[3] = {9u, 4u, 25u};
     const unsigned int *const extents = HESSIAN_TEST_CHAIN[0];
     int lag[3];
-    const int weighed = (frames != NULL) && hessian_test_agree(extents, other_weights, &frames[0], &frames[words], lag);
+    const int weighed =
+        (frames != EMBED_NULL) && hessian_test_agree(extents, other_weights, &frames[0], &frames[words], lag);
     sim_check(results, weighed, "the device's drift is the host's under weights 9, 4, 25");
     pairs += 1ULL;
     agreed += (weighed != 0) ? 1ULL : 0ULL;
@@ -462,10 +466,10 @@ static void hessian_test_known_shift(SimResults *results)
     const unsigned int voxels = extents[0] * extents[1] * extents[2];
     const embed_word words = (embed_word)DRIFT_WORDS(voxels);
     unsigned long long *const before = (unsigned long long *)platform_cell_taken(
-        (words + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (words + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const after = (unsigned long long *)platform_cell_cleared(
-        words + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (before != NULL) && (after != NULL);
+        words + 1u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (before != EMBED_NULL) && (after != EMBED_NULL);
     sim_check(results, ok, "the shifted sets are allocated on the host");
     if (ok)
     {
@@ -513,9 +517,10 @@ static void hessian_test_retained(SimResults *results)
     const unsigned int weights[3] = {16u, 1u, 1u};
     const unsigned int voxels = second[0] * second[1] * second[2];
     const embed_word words = (embed_word)DRIFT_WORDS(voxels);
-    unsigned long long *const sets = (unsigned long long *)platform_cell_taken(
-        ((3u * words) + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int ok = (sets != NULL) && (DRIFT_WORDS(first[0] * first[1] * first[2]) == words);
+    unsigned long long *const sets =
+        (unsigned long long *)platform_cell_taken(((3u * words) + 1u) * EMBED_SIZEOF(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ok = (sets != EMBED_NULL) && (DRIFT_WORDS(first[0] * first[1] * first[2]) == words);
     sim_check(results, ok, "the retained sets are allocated on the host, with one word count for both extents");
     if (ok)
     {
@@ -568,9 +573,9 @@ static void hessian_test_weights(SimResults *results)
 
 static void hessian_test_errors(SimResults *results)
 {
-    unsigned int *device = NULL;
+    unsigned int *device = EMBED_NULL;
     const int ok = sim_status_check(results,
-                                    !platform_device_room_taken(HESSIAN_TEST_LIMBS_MAX * sizeof(unsigned int),
+                                    !platform_device_room_taken(HESSIAN_TEST_LIMBS_MAX * EMBED_SIZEOF(unsigned int),
                                                                 platform_place_g_program_owner, 1, (void **)&device),
                                     "one voxel is allocated on the device");
     unsigned int inside = 0u;
@@ -578,14 +583,14 @@ static void hessian_test_errors(SimResults *results)
     unsigned int faces = 0u;
     unsigned int differences[HESSIAN_ENTRIES * 2u];
     unsigned long long positive[1] = {0ULL};
-    const HessianRequest none = {NULL, 1u, 1u, 1u, 1u, 1u, &inside, &faces, differences};
+    const HessianRequest none = {EMBED_NULL, 1u, 1u, 1u, 1u, 1u, &inside, &faces, differences};
     const HessianRequest flat = {device, 0u, 1u, 1u, 1u, 1u, &inside, &faces, differences};
     const HessianRequest narrow = {device, 1u, 1u, 1u, 0u, 1u, &inside, &faces, differences};
-    const HessianRequest unplaced = {device, 1u, 1u, 1u, 1u, 1u, &inside, NULL, differences};
+    const HessianRequest unplaced = {device, 1u, 1u, 1u, 1u, 1u, &inside, EMBED_NULL, differences};
     const HessianRequest beyond = {device, 1u, 1u, 1u, 1u, 1u, &outside, &faces, differences};
     const HessianRequest crowded = {device, 1u, 1u, 1u, 1u, 2u, &inside, &faces, differences};
-    const HessianRequest empty = {device, 1u, 1u, 1u, 1u, 0u, NULL, NULL, NULL};
-    sim_check(results, hessian_find(NULL) == HESSIAN_ERROR, "the hessian: no request errors");
+    const HessianRequest empty = {device, 1u, 1u, 1u, 1u, 0u, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    sim_check(results, hessian_find(EMBED_NULL) == HESSIAN_ERROR, "the hessian: no request errors");
     sim_check(results, hessian_find(&none) == HESSIAN_ERROR, "the hessian: no residual errors");
     sim_check(results, ok && (hessian_find(&flat) == HESSIAN_ERROR), "the hessian: an empty extent errors");
     sim_check(results, ok && (hessian_find(&narrow) == HESSIAN_ERROR), "the hessian: a width of no limbs errors");
@@ -594,10 +599,10 @@ static void hessian_test_errors(SimResults *results)
     sim_check(results, ok && (hessian_find(&crowded) == HESSIAN_ERROR),
               "the hessian: more points than the frame has voxels errors");
     sim_check(results, ok && (hessian_find(&empty) == 0L), "the hessian: no points gives none and writes nothing");
-    const DriftPositiveRequest unset = {NULL, 1u, 1u, 1u, 1u, positive};
-    const DriftPositiveRequest nowhere = {device, 1u, 1u, 1u, 1u, NULL};
+    const DriftPositiveRequest unset = {EMBED_NULL, 1u, 1u, 1u, 1u, positive};
+    const DriftPositiveRequest nowhere = {device, 1u, 1u, 1u, 1u, EMBED_NULL};
     const DriftPositiveRequest thin = {device, 1u, 1u, 1u, 0u, positive};
-    sim_check(results, drift_positive(NULL) == DRIFT_ERROR, "the positive set: no request errors");
+    sim_check(results, drift_positive(EMBED_NULL) == DRIFT_ERROR, "the positive set: no request errors");
     sim_check(results, drift_positive(&unset) == DRIFT_ERROR, "the positive set: no residual errors");
     sim_check(results, ok && (drift_positive(&nowhere) == DRIFT_ERROR), "the positive set: nowhere to write errors");
     sim_check(results, ok && (drift_positive(&thin) == DRIFT_ERROR), "the positive set: a width of no limbs errors");
@@ -611,7 +616,7 @@ static unsigned long long hessian_test_declared(void)
     const unsigned int widest[ENGINE_AXES] = {16u, 32u, 32u};
     static_assert((16u * 32u * 32u) == HESSIAN_TEST_VOXELS_MAX, "hessian_test: the widest extent has the most voxels");
     return platform_cell_bytes((unsigned long long)HESSIAN_TEST_VOXELS_MAX * HESSIAN_TEST_LIMBS_MAX *
-                               sizeof(unsigned int)) +
+                               EMBED_SIZEOF(unsigned int)) +
            hessian_bytes(HESSIAN_TEST_VOXELS_MAX, HESSIAN_TEST_LIMBS_MAX) + drift_bytes(HESSIAN_TEST_VOXELS_MAX) +
            shift_agreement_reserve_bytes(ENGINE_AXES, widest);
 }

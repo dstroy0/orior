@@ -61,7 +61,7 @@ int program_main(int argc, char **argv)
     bytes_of(GENESIS_HEADER, header);
 
     Sha256ScanRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0);
     sha256_header_midstate(&request.midstate, header);
     request.merkle_root_tail = word_at(header, 64u);
     request.ntime = word_at(header, 68u);
@@ -118,14 +118,14 @@ int program_main(int argc, char **argv)
 
             // The conventional route, in full, with nothing skipped.
             embed_u8 built[80];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = built, .src = header, .bytes = sizeof(built));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = built, .src = header, .bytes = EMBED_SIZEOF(built));
             built[76] = (embed_u8)(nonce & 0xffu);
             built[77] = (embed_u8)((nonce >> 8) & 0xffu);
             built[78] = (embed_u8)((nonce >> 16) & 0xffu);
             built[79] = (embed_u8)((nonce >> 24) & 0xffu);
 
             embed_u8 digest[32];
-            sha256_double_hash(built, sizeof(built), digest);
+            sha256_double_hash(built, EMBED_SIZEOF(built), digest);
             const embed_u32 truth = ((embed_u32)digest[28] << 24) | ((embed_u32)digest[29] << 16) |
                                     ((embed_u32)digest[30] << 8) | (embed_u32)digest[31];
 
@@ -244,7 +244,7 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), " ");
     {
         char piece_1[64];
-        VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+        VerbaLinea piece_1_line = mmgr_line_over(piece_1, EMBED_SIZEOF(piece_1));
         mmgr_line_decimal_signed(&piece_1_line, (embed_i64)(int)(plain.found));
         (void)mmgr_line_finish(&piece_1_line);
         mmgr_line_put_right(platform_line_out(), piece_1, 16u);
@@ -252,7 +252,7 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), " ");
     {
         char piece_2[64];
-        VerbaLinea piece_2_line = mmgr_line_over(piece_2, sizeof(piece_2));
+        VerbaLinea piece_2_line = mmgr_line_over(piece_2, EMBED_SIZEOF(piece_2));
         mmgr_line_decimal_signed(&piece_2_line, (embed_i64)(int)(early.found));
         (void)mmgr_line_finish(&piece_2_line);
         mmgr_line_put_right(platform_line_out(), piece_2, 16u);

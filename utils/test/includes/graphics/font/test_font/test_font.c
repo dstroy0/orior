@@ -31,7 +31,7 @@ static void system_font_read(void)
     {
         TEST_IGNORE_MESSAGE("the system has no monospace font");
     }
-    const unsigned long long size = qry_member_file_read(s_paths[0], s_bytes, sizeof(s_bytes));
+    const unsigned long long size = qry_member_file_read(s_paths[0], s_bytes, EMBED_SIZEOF(s_bytes));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
                                 .ranges = s_ranges));
@@ -93,11 +93,11 @@ void test_the_math_font_reads_with_each_alphabet_and_symbol_drawn(void)
     char tree[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = tree));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .err_msg = &err_msg,
                .relative = "ui/fonts/orior_math.ttf", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, s_bytes, sizeof(s_bytes));
+    const unsigned long long size = qry_member_file_read(path, s_bytes, EMBED_SIZEOF(s_bytes));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
                                 .ranges = s_ranges));

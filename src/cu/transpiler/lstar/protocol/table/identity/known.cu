@@ -30,7 +30,7 @@ static void window_joined(const Question *question, unsigned long long first, un
     window_render(question, first, length, &rendered);
     const unsigned long long size = platform_text_size(&rendered);
     const char *const bytes = platform_text_bytes(&rendered);
-    for (unsigned long long at = 0ULL; (bytes != NULL) && ((at + 1ULL) < size); at += 1ULL)
+    for (unsigned long long at = 0ULL; (bytes != EMBED_NULL) && ((at + 1ULL) < size); at += 1ULL)
     {
         mmgr_line_ch(line, (bytes[at] == '\n') ? ';' : bytes[at]);
     }
@@ -57,7 +57,7 @@ static void candidate_sifted(const Questions *questions, const Windows *windows,
     VerbaLinea *const line = &file->text.line;
     // a chain's links are far below 2^32
     const unsigned int links = (unsigned int)candidate->links;
-    const unsigned long long whole_identity = windows_walked(candidate, 0ULL, ~0ULL, NULL);
+    const unsigned long long whole_identity = windows_walked(candidate, 0ULL, ~0ULL, EMBED_NULL);
     Occurrence whole = {0u, 0u, 0u};
     const int known_whole = window_known(questions, windows, candidate, 0ULL, links, whole_identity, &whole);
     mmgr_line_put(line, "candidate ");
@@ -118,7 +118,7 @@ static void candidate_sifted(const Questions *questions, const Windows *windows,
             ((link + 1u) < links) ? window_known(questions, windows, candidate, link, 2ULL, pair[1], &ignored) : 1;
         const int next_alone = ((link + 1u) < links)
                                    ? window_known(questions, windows, candidate, link + 1u, 1ULL,
-                                                  windows_walked(candidate, link + 1u, 1ULL, NULL), &ignored)
+                                                  windows_walked(candidate, link + 1u, 1ULL, EMBED_NULL), &ignored)
                                    : 0;
         const Link *const written = &candidate->chain[link];
         const int ruled = rule_broken(written->exact.text);
@@ -178,7 +178,7 @@ int identity_known(const char *listing, const char *manifest, const char *folder
     RunWritten file;
     run_written_begun(&file, identity_path_joined(folder, "/known.txt").text, 0);
     KnownCounts counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = EMBED_SIZEOF(counts), .val = 0);
     int whole = 1;
     // the candidates file by file, each file's chains in the order it writes them
     for (unsigned long long at = 0ULL; whole && (at < count); at += 1ULL)
@@ -196,9 +196,10 @@ int identity_known(const char *listing, const char *manifest, const char *folder
             {
                 continue;
             }
-            unsigned long long *const identities = (unsigned long long *)platform_cell_taken(
-                candidate->links * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            if (identities == NULL)
+            unsigned long long *const identities =
+                (unsigned long long *)platform_cell_taken(candidate->links * EMBED_SIZEOF(unsigned long long),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (identities == EMBED_NULL)
             {
                 identity_path_said(paths[at].text, ": the pool cannot meet the identities of a candidate");
                 whole = 0;
@@ -305,7 +306,7 @@ static void categories_ended(Categories *categories)
     platform_cell_released(categories->members, platform_place_g_program_owner);
     platform_cell_released(categories->parent, platform_place_g_program_owner);
     platform_cell_released(categories->types, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = categories, .bytes = sizeof(*categories), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = categories, .bytes = EMBED_SIZEOF(*categories), .val = 0);
 }
 
 // the place of the type `type` among the types
@@ -345,14 +346,14 @@ static void *permute_cell(unsigned long long count, unsigned long long size)
 // and the categories' members in the order of first occurrence. 1, or 0 where the pool cannot meet a cell
 static int categories_read(const Questions *questions, Categories *categories)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = categories, .bytes = sizeof(*categories), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = categories, .bytes = EMBED_SIZEOF(*categories), .val = 0);
     unsigned long long links = 0ULL;
     for (unsigned long long at = 0ULL; at < questions->count; at += 1ULL)
     {
         links += questions->question[at].links;
     }
-    categories->types = (TypeFirst *)permute_cell(links, sizeof(TypeFirst));
-    if (categories->types == NULL)
+    categories->types = (TypeFirst *)permute_cell(links, EMBED_SIZEOF(TypeFirst));
+    if (categories->types == EMBED_NULL)
     {
         return 0;
     }
@@ -385,12 +386,12 @@ static int categories_read(const Questions *questions, Categories *categories)
         }
     }
     categories->type_count = retained;
-    categories->parent = (unsigned int *)permute_cell(retained, sizeof(unsigned int));
-    categories->members = (CategoryMember *)permute_cell(retained, sizeof(CategoryMember));
-    categories->categories = (Category *)permute_cell(retained, sizeof(Category));
-    categories->category_of_root = (unsigned int *)permute_cell(retained, sizeof(unsigned int));
-    if ((categories->parent == NULL) || (categories->members == NULL) || (categories->categories == NULL) ||
-        (categories->category_of_root == NULL))
+    categories->parent = (unsigned int *)permute_cell(retained, EMBED_SIZEOF(unsigned int));
+    categories->members = (CategoryMember *)permute_cell(retained, EMBED_SIZEOF(CategoryMember));
+    categories->categories = (Category *)permute_cell(retained, EMBED_SIZEOF(Category));
+    categories->category_of_root = (unsigned int *)permute_cell(retained, EMBED_SIZEOF(unsigned int));
+    if ((categories->parent == EMBED_NULL) || (categories->members == EMBED_NULL) ||
+        (categories->categories == EMBED_NULL) || (categories->category_of_root == EMBED_NULL))
     {
         categories_ended(categories);
         return 0;
@@ -404,8 +405,8 @@ static int categories_read(const Questions *questions, Categories *categories)
     {
         for (unsigned long long other = one + 1ULL; other < questions->count; other += 1ULL)
         {
-            const Link *left = NULL;
-            const Link *right = NULL;
+            const Link *left = EMBED_NULL;
+            const Link *right = EMBED_NULL;
             if (slice_found(&questions->question[one], &questions->question[other], &left, &right))
             {
                 const unsigned int left_root = category_root(categories, type_place(categories, left->type.text));
@@ -471,7 +472,8 @@ static void permuted_window(const Questions *questions, const Categories *catego
     const Link *const own = &current->chain[link];
     const TypeFirst *const at = &categories->types[member];
     Link substitute = questions->question[at->question].chain[at->link];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = substitute.named, .src = own->named, .bytes = sizeof(substitute.named));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = substitute.named, .src = own->named,
+               .bytes = EMBED_SIZEOF(substitute.named));
     substitute.named_count = own->named_count;
     substitute.position = own->position;
     // a chain's links are far below 2^32
@@ -483,7 +485,7 @@ static void permuted_window(const Questions *questions, const Categories *catego
         links[count] = (within == link) ? substitute : current->chain[within];
         count += 1u;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = window, .bytes = sizeof(*window), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = window, .bytes = EMBED_SIZEOF(*window), .val = 0);
     window->number = current->number;
     window->chain = links;
     window->links = count;
@@ -521,7 +523,7 @@ int identity_permute(const char *listing, const char *manifest, const char *fold
         return 1;
     }
     PlatformArray puts;
-    platform_array_begun(&puts, sizeof(PermutedPut), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_array_begun(&puts, EMBED_SIZEOF(PermutedPut), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long known = 0ULL;
     unsigned long long put = 0ULL;
     Link window_links[3];
@@ -535,8 +537,9 @@ int identity_permute(const char *listing, const char *manifest, const char *fold
             const unsigned int root = category_root(&categories, type_place(&categories, own->type.text));
             const unsigned int category_at = categories.category_of_root[root];
             const Category *const category =
-                (category_at != CATEGORY_NONE) ? &categories.categories[category_at] : NULL;
-            for (unsigned int member_at = 0u; (category != NULL) && (member_at < category->count); member_at += 1u)
+                (category_at != CATEGORY_NONE) ? &categories.categories[category_at] : EMBED_NULL;
+            for (unsigned int member_at = 0u; (category != EMBED_NULL) && (member_at < category->count);
+                 member_at += 1u)
             {
                 const unsigned int member = categories.members[category->first + member_at].type;
                 const TypeFirst *const at = &categories.types[member];
@@ -548,7 +551,7 @@ int identity_permute(const char *listing, const char *manifest, const char *fold
                 permuted_window(&questions, &categories, current, link, member, window_links, &window);
                 // a window holds at max three links
                 const unsigned int length = (unsigned int)window.links;
-                const unsigned long long identity = windows_walked(&window, 0ULL, ~0ULL, NULL);
+                const unsigned long long identity = windows_walked(&window, 0ULL, ~0ULL, EMBED_NULL);
                 Occurrence found;
                 if (window_occurrence(&windows, identity, &found) &&
                     windows_same(&questions.question[found.question], found.link, &window, 0ULL, length))
@@ -638,7 +641,7 @@ int identity_permute(const char *listing, const char *manifest, const char *fold
         window_render(&window, 0ULL, window.links, &rendered);
         const unsigned long long window_length = platform_text_size(&rendered);
         const char *const window_text = platform_text_bytes(&rendered);
-        for (unsigned long long at = 0ULL; (window_text != NULL) && ((at + 1ULL) < window_length); at += 1ULL)
+        for (unsigned long long at = 0ULL; (window_text != EMBED_NULL) && ((at + 1ULL) < window_length); at += 1ULL)
         {
             mmgr_line_ch(line, (window_text[at] == '\n') ? ';' : window_text[at]);
         }

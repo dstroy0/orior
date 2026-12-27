@@ -73,7 +73,7 @@ static int write_given(const PipeHandleCtx *args)
     {
         return pipe_handle_internal.spawn_write(args);
     }
-    TEST_ASSERT_TRUE(s_relay_out_size + args->size <= sizeof(s_relay_out));
+    TEST_ASSERT_TRUE(s_relay_out_size + args->size <= EMBED_SIZEOF(s_relay_out));
     memor.cpy(&(MemoriaCfg){.dst = s_relay_out + s_relay_out_size, .src = args->bytes, .bytes = args->size});
     s_relay_out_size += args->size;
     return 1;
@@ -89,12 +89,12 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
-    return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+    return s_movable_refused ? EMBED_NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
 // whether the system refuses the start of a far end or of the server, where the case says
@@ -132,8 +132,8 @@ static int daemon_given(const WordsErrMsgCtx *args)
     {
         return spawn_given(args);
     }
-    static const char *const s_dies[4] = {"sh", "-c", "echo no daemon >&2; exit 1", NULL};
-    static const char *const s_hangs[3] = {"sleep", "60", NULL};
+    static const char *const s_dies[4] = {"sh", "-c", "echo no daemon >&2; exit 1", EMBED_NULL};
+    static const char *const s_hangs[3] = {"sleep", "60", EMBED_NULL};
     WordsErrMsgCtx dying = *args;
     dying.words = s_daemon_dies ? s_dies : s_hangs;
     return words_err_msg_internal.spawn(&dying);
@@ -208,10 +208,10 @@ static int run_given(const WordsCtx *args)
     {
         return words_internal.run(args);
     }
-    static const char *const s_quiet[4] = {"sh", "-c", "echo quiet; exit 1", NULL};
+    static const char *const s_quiet[4] = {"sh", "-c", "echo quiet; exit 1", EMBED_NULL};
     WordsCtx quiet = *args;
     quiet.words = s_quiet;
-    quiet.folder = NULL;
+    quiet.folder = EMBED_NULL;
     return words_internal.run(&quiet);
 }
 
@@ -261,7 +261,7 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     s_error[0] = '\0';
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
@@ -275,7 +275,7 @@ void setUp(void)
     s_ports_refused = 0;
     s_port_held = 0u;
     s_jobs_held = 0;
-    s_held = NULL;
+    s_held = EMBED_NULL;
     s_daemon_hangs = 0;
     s_run_refused = 0;
     s_run_quiet = 0;
@@ -293,7 +293,7 @@ void tearDown(void)
 // Whether every host ran the command goes into `done`
 static int stepped(int *done)
 {
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     const unsigned long long until = clock_milliseconds() + 10000ULL;
     while (clock_milliseconds() < until)
     {
@@ -312,7 +312,7 @@ static int stepped(int *done)
 static void imp_needed(void)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_IMP",
-                    .value_out = s_imp, .capacity = sizeof(s_imp)))
+                    .value_out = s_imp, .capacity = EMBED_SIZEOF(s_imp)))
     {
         TEST_IGNORE_MESSAGE("no impero is named for the tests");
     }
@@ -324,7 +324,7 @@ static void imp_needed(void)
 // a far end of impero's started as the session `address`, its join answered
 static void relay_joined(const char *address)
 {
-    const char *const words[4] = {s_imp, "sessions", "relay", NULL};
+    const char *const words[4] = {s_imp, "sessions", "relay", EMBED_NULL};
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = address, .words = words, .err_msg = &s_err_msg),
         s_error);
@@ -337,14 +337,14 @@ static void relay_joined(const char *address)
 // `about` of the Help menu sent to every host: whether every one took it
 static int about_sent(void)
 {
-    return EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "help", .command = "about", .request = NULL,
+    return EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "help", .command = "about", .request = EMBED_NULL,
                       .count = 0u, .err_msg = &s_err_msg);
 }
 
 // the hosts listed into s_text
 static void listed(void)
 {
-    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea out = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = &out);
     (void)mmgr_line_finish(&out);
 }
@@ -365,12 +365,12 @@ static void local_joined(void)
 {
     char folder[PATH_MAX_LEN];
     cli_unity_folder("sessions_local", folder);
-    VerbaLinea address = {s_local_address, sizeof(s_local_address), 0ULL};
+    VerbaLinea address = {s_local_address, EMBED_SIZEOF(s_local_address), 0ULL};
     mmgr_line_put(&address, "local:");
     mmgr_line_put(&address, folder);
     (void)mmgr_line_finish(&address);
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.join, CliSessionsCfg, .address = s_local_address, .request = NULL,
-                                        .count = 0u, .err_msg = &s_err_msg),
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.join, CliSessionsCfg, .address = s_local_address,
+                                        .request = EMBED_NULL, .count = 0u, .err_msg = &s_err_msg),
                              s_error);
     int done = 0;
     TEST_ASSERT_TRUE(stepped(&done));
@@ -387,9 +387,9 @@ static void repository_committed(const char *root, const char *name, const char 
     cli_unity_git(root, add, 2u);
     const char *const commit[4] = {"commit", "-q", "-m", "one"};
     cli_unity_git(root, commit, 4u);
-    const char *const head[4] = {"git", "rev-parse", "HEAD", NULL};
+    const char *const head[4] = {"git", "rev-parse", "HEAD", EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
-    TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run, WordsCtx, .words = head, .folder = root, .settings = NULL,
+    TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run, WordsCtx, .words = head, .folder = root, .settings = EMBED_NULL,
                                 .count = 0u, .run_result = run_result, .err_msg = &s_err_msg));
     VerbaLinea line = {hash, NAME_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, run_result->out, (run_result->out_size > 40ULL) ? 40ULL : run_result->out_size);
@@ -443,7 +443,7 @@ void test_a_command_the_far_end_cannot_run_is_refused_with_its_errors(void)
     imp_needed();
     relay_joined("one");
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "nowhere", .command = "nothing",
-                                        .request = NULL, .count = 0u, .err_msg = &s_err_msg),
+                                        .request = EMBED_NULL, .count = 0u, .err_msg = &s_err_msg),
                              s_error);
     int done = 1;
     TEST_ASSERT_TRUE(stepped(&done));
@@ -504,7 +504,7 @@ void test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_err
     home_own();
     local_joined();
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "nowhere", .command = "nothing",
-                                        .request = NULL, .count = 0u, .err_msg = &s_err_msg),
+                                        .request = EMBED_NULL, .count = 0u, .err_msg = &s_err_msg),
                              s_error);
     int done = 1;
     TEST_ASSERT_TRUE(stepped(&done));
@@ -531,17 +531,17 @@ void test_the_tree_is_served_on_the_loopback(void)
     char hash[NAME_MAX_LEN];
     cli_unity_folder("sessions_served", s_tree);
     repository_made(s_tree, "one.txt", "one\n", hash);
-    VerbaLinea url = {s_url, sizeof(s_url), 0ULL};
+    VerbaLinea url = {s_url, EMBED_SIZEOF(s_url), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = s_tree, .address = "me@host:tree",
                                         .out = &url, .err_msg = &s_err_msg),
                              s_error);
     (void)mmgr_line_finish(&url);
     CLI_TEST_ASSERT_CONTAINS("git://127.0.0.1:", s_url);
     CLI_TEST_ASSERT_CONTAINS("/sessions_served", s_url);
-    const char *const listed[4] = {"git", "ls-remote", s_url, NULL};
+    const char *const listed[4] = {"git", "ls-remote", s_url, EMBED_NULL};
     RunResult *const run_result = run_result_alloc();
-    TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run, WordsCtx, .words = listed, .folder = NULL, .settings = NULL,
-                                .count = 0u, .run_result = run_result, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_internal.run, WordsCtx, .words = listed, .folder = EMBED_NULL,
+                                .settings = EMBED_NULL, .count = 0u, .run_result = run_result, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_INT64(0, run_result->code);
     CLI_TEST_ASSERT_CONTAINS(hash, run_result->out);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -563,18 +563,18 @@ void test_the_far_end_clones_the_served_tree_and_pulls_each_state(void)
     cli_unity_folder("sessions_tree", s_tree);
     repository_made(s_tree, "one.txt", "one\n", first);
     cli_unity_folder("sessions_clone_parent", s_clone);
-    VerbaLinea clone = {s_clone, sizeof(s_clone), CLI_UNITY_LENGTH(s_clone)};
+    VerbaLinea clone = {s_clone, EMBED_SIZEOF(s_clone), CLI_UNITY_LENGTH(s_clone)};
     mmgr_line_put(&clone, "/clone");
     (void)mmgr_line_finish(&clone);
     // the far end, given a path as the served address, clones from the path: the protocol is git's own either way
-    const char *const words[7] = {s_imp, "sessions", "relay", s_clone, "--git", s_tree, NULL};
+    const char *const words[7] = {s_imp, "sessions", "relay", s_clone, "--git", s_tree, EMBED_NULL};
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = "clone", .words = words, .err_msg = &s_err_msg),
         s_error);
     int done = 0;
     TEST_ASSERT_TRUE(stepped(&done));
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "sessions", .command = "pull",
-                                        .request = NULL, .count = 0u, .err_msg = &s_err_msg),
+                                        .request = EMBED_NULL, .count = 0u, .err_msg = &s_err_msg),
                              s_error);
     TEST_ASSERT_TRUE(stepped(&done));
     TEST_ASSERT_TRUE_MESSAGE(done, s_text);
@@ -582,7 +582,7 @@ void test_the_far_end_clones_the_served_tree_and_pulls_each_state(void)
     repository_committed(s_tree, "two.txt", "two\n", second);
     TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = first, .other = second, .cap = POOL_BYTES}));
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "sessions", .command = "pull",
-                                        .request = NULL, .count = 0u, .err_msg = &s_err_msg),
+                                        .request = EMBED_NULL, .count = 0u, .err_msg = &s_err_msg),
                              s_error);
     TEST_ASSERT_TRUE(stepped(&done));
     TEST_ASSERT_TRUE_MESSAGE(done, s_text);
@@ -600,7 +600,7 @@ void test_the_far_end_clones_the_served_tree_and_pulls_each_state(void)
 void test_a_relay_that_ended_gives_no_answer(void)
 {
     imp_needed();
-    const char *const words[4] = {s_imp, "help", "about", NULL};
+    const char *const words[4] = {s_imp, "help", "about", EMBED_NULL};
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = "gone", .words = words, .err_msg = &s_err_msg),
         s_error);
@@ -615,7 +615,7 @@ void test_a_relay_that_ended_gives_no_answer(void)
     // waits ten seconds at max for that end
     const unsigned long long until = clock_milliseconds() + 10000ULL;
     listed();
-    while (!cellul.eq(&(CatenaFinitaCfg){.src = s_text, .other = "gone ended", .cap = sizeof(s_text)}) &&
+    while (!cellul.eq(&(CatenaFinitaCfg){.src = s_text, .other = "gone ended", .cap = EMBED_SIZEOF(s_text)}) &&
            (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
@@ -629,7 +629,7 @@ void test_a_relay_that_ended_gives_no_answer(void)
 // `call` of the sessions with `args`, its why put after a fresh s_error: what it gave
 static int asked(int (*call)(const CliSessionsCfg *), CliSessionsCfg args)
 {
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     args.err_msg = &s_err_msg;
     const int done = call(&args);
     (void)mmgr_line_finish(&s_err_msg);
@@ -638,9 +638,9 @@ static int asked(int (*call)(const CliSessionsCfg *), CliSessionsCfg args)
 
 void test_each_join_or_leave_that_cannot_go_says_why(void)
 {
-    TEST_ASSERT_FALSE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = NULL}));
+    TEST_ASSERT_FALSE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = EMBED_NULL}));
     TEST_ASSERT_EQUAL_STRING("type the address of a host", s_error);
-    TEST_ASSERT_FALSE(asked(cli_sessions_join, (CliSessionsCfg){.address = NULL}));
+    TEST_ASSERT_FALSE(asked(cli_sessions_join, (CliSessionsCfg){.address = EMBED_NULL}));
     TEST_ASSERT_EQUAL_STRING("type the address of a host", s_error);
     TEST_ASSERT_FALSE(asked(cli_sessions_join, (CliSessionsCfg){.address = ""}));
     static const char *const s_other[1] = {"--other"};
@@ -648,17 +648,17 @@ void test_each_join_or_leave_that_cannot_go_says_why(void)
         asked(cli_sessions_join, (CliSessionsCfg){.address = "local:/x", .request = s_other, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("a session does not accept --other", s_error);
     static const char *const s_git[1] = {"--git"};
-    TEST_ASSERT_FALSE(
-        asked(cli_sessions_join, (CliSessionsCfg){.address = "local:/x", .request = s_git, .count = 1u, .root = NULL}));
+    TEST_ASSERT_FALSE(asked(
+        cli_sessions_join, (CliSessionsCfg){.address = "local:/x", .request = s_git, .count = 1u, .root = EMBED_NULL}));
     TEST_ASSERT_EQUAL_STRING("no project is open here to serve", s_error);
     static char s_long[PATH_MAX_LEN * 2u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
-    static const char *const s_true[2] = {"true", NULL};
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = EMBED_SIZEOF(s_long) - 1u});
+    static const char *const s_true[2] = {"true", EMBED_NULL};
     TEST_ASSERT_FALSE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = s_long, .words = s_true}));
     TEST_ASSERT_EQUAL_STRING("the address does not fit a session's", s_error);
     // a folder of quotes, each of which the far end's line quotes in four bytes, past the line's room
     static char s_quoted[PATH_MAX_LEN];
-    VerbaLinea quotes = {s_quoted, sizeof(s_quoted), 0ULL};
+    VerbaLinea quotes = {s_quoted, EMBED_SIZEOF(s_quoted), 0ULL};
     mmgr_line_put(&quotes, "docker:web:");
     while (quotes.at < (PATH_MAX_LEN - 2u))
     {
@@ -669,17 +669,17 @@ void test_each_join_or_leave_that_cannot_go_says_why(void)
     TEST_ASSERT_EQUAL_STRING("the address does not fit the relay's line", s_error);
     // a far end whose start the system refuses
     s_spawn_refused = 1;
-    static const char *const s_nowhere[2] = {"orior-far-end", NULL};
+    static const char *const s_nowhere[2] = {"orior-far-end", EMBED_NULL};
     TEST_ASSERT_FALSE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = "nowhere", .words = s_nowhere}));
     TEST_ASSERT_EQUAL_STRING("no process", s_error);
     s_spawn_refused = 0;
-    TEST_ASSERT_FALSE(asked(cli_sessions_leave, (CliSessionsCfg){.address = NULL}));
+    TEST_ASSERT_FALSE(asked(cli_sessions_leave, (CliSessionsCfg){.address = EMBED_NULL}));
     TEST_ASSERT_EQUAL_STRING("type the address of a host", s_error);
     TEST_ASSERT_FALSE(asked(cli_sessions_leave, (CliSessionsCfg){.address = "nowhere"}));
     TEST_ASSERT_EQUAL_STRING("no session is open on nowhere", s_error);
     // nothing waits, and the step gives nothing
     int done = 1;
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_sessions.step, CliSessionsCfg, .out = &line, .done = &done));
 }
 
@@ -691,13 +691,13 @@ void test_an_answer_that_waits_holds_back_each_other_ask(void)
     char folder[PATH_MAX_LEN];
     cli_unity_folder("sessions_local_second", folder);
     char address[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {address, sizeof(address), 0ULL};
+    VerbaLinea line = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&line, "local:");
     mmgr_line_put(&line, folder);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(asked(cli_sessions_join, (CliSessionsCfg){.address = address}));
     TEST_ASSERT_TRUE(cli_sessions_pending());
-    static const char *const s_true[2] = {"true", NULL};
+    static const char *const s_true[2] = {"true", EMBED_NULL};
     TEST_ASSERT_FALSE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = "third", .words = s_true}));
     TEST_ASSERT_EQUAL_STRING("an answer is still gathered", s_error);
     TEST_ASSERT_FALSE(asked(cli_sessions_leave, (CliSessionsCfg){.address = address}));
@@ -709,18 +709,18 @@ void test_an_answer_that_waits_holds_back_each_other_ask(void)
     // a second join of an address open, a send of no command, and one too large for a frame
     TEST_ASSERT_FALSE(asked(cli_sessions_join, (CliSessionsCfg){.address = address}));
     CLI_TEST_ASSERT_CONTAINS("a session is open on local:", s_error);
-    TEST_ASSERT_FALSE(asked(cli_sessions_send, (CliSessionsCfg){.menu = NULL, .command = "about"}));
+    TEST_ASSERT_FALSE(asked(cli_sessions_send, (CliSessionsCfg){.menu = EMBED_NULL, .command = "about"}));
     TEST_ASSERT_EQUAL_STRING("a menu and a command are needed", s_error);
-    TEST_ASSERT_FALSE(asked(cli_sessions_send, (CliSessionsCfg){.menu = "help", .command = NULL}));
+    TEST_ASSERT_FALSE(asked(cli_sessions_send, (CliSessionsCfg){.menu = "help", .command = EMBED_NULL}));
     TEST_ASSERT_EQUAL_STRING("a menu and a command are needed", s_error);
     static char s_huge[CLI_SESSIONS_FRAME + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_huge, .val = 'w', .bytes = sizeof(s_huge) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_huge, .val = 'w', .bytes = EMBED_SIZEOF(s_huge) - 1u});
     const char *const huge[1] = {s_huge};
     TEST_ASSERT_FALSE(
         asked(cli_sessions_send, (CliSessionsCfg){.menu = "help", .command = "about", .request = huge, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("the command does not fit a frame", s_error);
     // a listing as the answer, through a step, and a leave of the session on the other folder
-    EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = NULL);
+    EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = EMBED_NULL);
     TEST_ASSERT_TRUE(stepped(&done));
     CLI_TEST_ASSERT_CONTAINS(address, s_text);
     TEST_ASSERT_TRUE(asked(cli_sessions_leave, (CliSessionsCfg){.address = address}));
@@ -731,7 +731,7 @@ void test_an_answer_that_waits_holds_back_each_other_ask(void)
 void test_a_refusal_is_the_answer_that_the_step_gives(void)
 {
     char why[32];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     mmgr_line_put(&reason, "no such host");
     cli_sessions_refused(&(CliSessionsCfg){.err_msg = &reason});
     int done = 1;
@@ -747,13 +747,13 @@ void test_this_machine_holds_so_many_sessions_and_no_more(void)
     for (unsigned int at = 0u; at <= SESSIONS_LOCAL_MAX; at += 1u)
     {
         char name[32];
-        VerbaLinea named = {name, sizeof(name), 0ULL};
+        VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&named, "sessions_many_");
         mmgr_line_decimal(&named, at, 1u);
         (void)mmgr_line_finish(&named);
         char folder[PATH_MAX_LEN];
         cli_unity_folder(name, folder);
-        VerbaLinea line = {address[at], sizeof(address[at]), 0ULL};
+        VerbaLinea line = {address[at], EMBED_SIZEOF(address[at]), 0ULL};
         mmgr_line_put(&line, "local:");
         mmgr_line_put(&line, folder);
         (void)mmgr_line_finish(&line);
@@ -776,12 +776,12 @@ void test_this_machine_holds_so_many_sessions_and_no_more(void)
 static void far_end_joined(const char *address, const char *frame)
 {
     char line[256];
-    VerbaLinea script = {line, sizeof(line), 0ULL};
+    VerbaLinea script = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&script, "head -c 4 >/dev/null; printf '");
     mmgr_line_put(&script, frame);
     mmgr_line_ch(&script, '\'');
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&script));
-    const char *const words[4] = {"sh", "-c", line, NULL};
+    const char *const words[4] = {"sh", "-c", line, EMBED_NULL};
     TEST_ASSERT_TRUE_MESSAGE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = address, .words = words}),
                              s_error);
     int done = 0;
@@ -861,7 +861,7 @@ static char answer_mark(unsigned int which)
     const unsigned long long size = s_relay_out[at] | ((unsigned long long)s_relay_out[at + 1u] << 8u);
     const char *const body = (const char *)s_relay_out + at + 4u;
     const unsigned long long id = CLI_UNITY_LENGTH(body);
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
     mmgr_line_put_n(&line, body + id + 2u, size - id - 2u);
     (void)mmgr_line_finish(&line);
     return body[id + 1u];
@@ -872,9 +872,9 @@ void test_the_relay_answers_each_request_until_its_input_ends(void)
     home_own();
     static const char s_about[] = "1\0help\0about";
     static const char s_short[] = "2\0x";
-    frame_given(s_about, sizeof(s_about));
-    frame_given(s_short, sizeof(s_short));
-    TEST_ASSERT_TRUE(relayed(NULL, NULL));
+    frame_given(s_about, EMBED_SIZEOF(s_about));
+    frame_given(s_short, EMBED_SIZEOF(s_short));
+    TEST_ASSERT_TRUE(relayed(EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_CHAR(REACH_DONE, answer_mark(0u));
     CLI_TEST_ASSERT_CONTAINS("imp ", s_text);
     TEST_ASSERT_EQUAL_CHAR(REACH_REFUSED, answer_mark(1u));
@@ -884,13 +884,13 @@ void test_the_relay_answers_each_request_until_its_input_ends(void)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         s_relay_in_size = 0ULL;
-        frame_given(s_about, sizeof(s_about));
+        frame_given(s_about, EMBED_SIZEOF(s_about));
         for (unsigned int byte = 0u; byte < 4u; byte += 1u)
         {
             s_relay_in[s_relay_in_size + byte] = (unsigned char)((s_ends[at] >> (8u * byte)) & 0xffULL);
         }
         s_relay_in_size += 4u + ((at == 2u) ? 3u : 0u);
-        TEST_ASSERT_TRUE(relayed(NULL, NULL));
+        TEST_ASSERT_TRUE(relayed(EMBED_NULL, EMBED_NULL));
         TEST_ASSERT_EQUAL_CHAR(REACH_DONE, answer_mark(0u));
     }
 }
@@ -899,13 +899,13 @@ void test_a_relay_whose_cells_the_pool_refuses(void)
 {
     home_own();
     static const char s_about[] = "1\0help\0about";
-    frame_given(s_about, sizeof(s_about));
+    frame_given(s_about, EMBED_SIZEOF(s_about));
     s_refused = 1u;
-    TEST_ASSERT_FALSE(relayed(NULL, NULL));
+    TEST_ASSERT_FALSE(relayed(EMBED_NULL, EMBED_NULL));
     // the cell of an answer: the request gets none
     s_taken = 0u;
     s_refused = 2u;
-    TEST_ASSERT_TRUE(relayed(NULL, NULL));
+    TEST_ASSERT_TRUE(relayed(EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_relay_out_size);
 }
 
@@ -917,15 +917,15 @@ void test_a_relay_clones_the_served_tree_then_pulls_its_states(void)
     cli_unity_folder("sessions_relay_tree", s_tree);
     repository_made(s_tree, "one.txt", "one\n", first);
     cli_unity_folder("sessions_relay_clone", s_clone);
-    VerbaLinea clone = {s_clone, sizeof(s_clone), CLI_UNITY_LENGTH(s_clone)};
+    VerbaLinea clone = {s_clone, EMBED_SIZEOF(s_clone), CLI_UNITY_LENGTH(s_clone)};
     mmgr_line_put(&clone, "/clone");
     (void)mmgr_line_finish(&clone);
     // the first far end clones the tree, and a second finds the clone and names its remote again
     TEST_ASSERT_TRUE_MESSAGE(relayed(s_tree, s_clone), s_error);
     TEST_ASSERT_TRUE_MESSAGE(relayed(s_tree, s_clone), s_error);
     char head[NAME_MAX_LEN];
-    VerbaLinea out = {head, sizeof(head), 0ULL};
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {head, EMBED_SIZEOF(head), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(cli_sessions_pull(&(CliSessionsCfg){.root = s_clone, .out = &out, .err_msg = &s_err_msg}),
                              s_error);
     (void)mmgr_line_finish(&out);
@@ -941,7 +941,7 @@ void test_a_relay_clones_the_served_tree_then_pulls_its_states(void)
     // a tree that is not there clones nothing
     static char s_gone[PATH_MAX_LEN];
     cli_unity_folder("sessions_relay_gone", s_gone);
-    VerbaLinea gone = {s_gone, sizeof(s_gone), CLI_UNITY_LENGTH(s_gone)};
+    VerbaLinea gone = {s_gone, EMBED_SIZEOF(s_gone), CLI_UNITY_LENGTH(s_gone)};
     mmgr_line_put(&gone, "/clone");
     (void)mmgr_line_finish(&gone);
     TEST_ASSERT_FALSE(relayed("/nonexistent/orior-tree", s_gone));
@@ -956,15 +956,15 @@ void test_a_window_serves_one_tree_at_a_time_and_names_a_containers_host(void)
     repository_made(s_tree, "one.txt", "one\n", first);
     cli_unity_folder("sessions_served_other", s_other);
     char url[PATH_MAX_LEN + 64u];
-    VerbaLinea out = {url, sizeof(url), 0ULL};
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {url, EMBED_SIZEOF(url), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = s_tree,
                                         .address = "docker:web:/srv", .out = &out, .err_msg = &s_err_msg),
                              s_error);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_CONTAINS("git://host.docker.internal:", url);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = s_other, .address = NULL, .out = &out,
-                                 .err_msg = &s_err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = s_other, .address = EMBED_NULL,
+                                 .out = &out, .err_msg = &s_err_msg));
     (void)mmgr_line_finish(&s_err_msg);
     CLI_TEST_ASSERT_CONTAINS("this window serves ", s_error);
 }
@@ -980,13 +980,13 @@ void test_a_join_or_a_send_whose_cells_the_pool_refuses(void)
     char folder[PATH_MAX_LEN];
     cli_unity_folder("sessions_refused", folder);
     char address[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {address, sizeof(address), 0ULL};
+    VerbaLinea line = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&line, "local:");
     mmgr_line_put(&line, folder);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_FALSE(asked(cli_sessions_join, (CliSessionsCfg){.address = address}));
     TEST_ASSERT_EQUAL_STRING("not enough memory for another session", s_error);
-    static const char *const s_cat[2] = {"cat", NULL};
+    static const char *const s_cat[2] = {"cat", EMBED_NULL};
     TEST_ASSERT_FALSE(asked(cli_sessions_join_words, (CliSessionsCfg){.address = "far", .words = s_cat}));
     TEST_ASSERT_EQUAL_STRING("not enough memory for another session", s_error);
     // the send's cell, then the request's cell of a session on this machine, which then gets no answer
@@ -1033,11 +1033,11 @@ void test_a_session_left_moves_the_ones_after_it_down(void)
     home_own();
     local_joined();
     char first[PATH_MAX_LEN + 8u];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = first, .src = s_local_address, .cap = sizeof(first)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = first, .src = s_local_address, .cap = EMBED_SIZEOF(first)});
     char folder[PATH_MAX_LEN];
     cli_unity_folder("sessions_after", folder);
     char second[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {second, sizeof(second), 0ULL};
+    VerbaLinea line = {second, EMBED_SIZEOF(second), 0ULL};
     mmgr_line_put(&line, "local:");
     mmgr_line_put(&line, folder);
     (void)mmgr_line_finish(&line);
@@ -1064,7 +1064,7 @@ void test_a_session_that_takes_the_tree_with_it_serves_it(void)
     static const char *const s_git[1] = {"--git"};
     // over a container, with the tree served first, the far end's start refused
     char url[PATH_MAX_LEN + 64u];
-    VerbaLinea out = {url, sizeof(url), 0ULL};
+    VerbaLinea out = {url, EMBED_SIZEOF(url), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(asked(cli_sessions_served, (CliSessionsCfg){.root = s_tree, .out = &out}), s_error);
     s_spawn_refused = 1;
     TEST_ASSERT_FALSE(
@@ -1075,11 +1075,11 @@ void test_a_session_that_takes_the_tree_with_it_serves_it(void)
     // on this machine, the code clones the served tree into the session's folder
     static char s_clone[PATH_MAX_LEN];
     cli_unity_folder("sessions_git_clone", s_clone);
-    VerbaLinea clone = {s_clone, sizeof(s_clone), CLI_UNITY_LENGTH(s_clone)};
+    VerbaLinea clone = {s_clone, EMBED_SIZEOF(s_clone), CLI_UNITY_LENGTH(s_clone)};
     mmgr_line_put(&clone, "/clone");
     (void)mmgr_line_finish(&clone);
     char address[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {address, sizeof(address), 0ULL};
+    VerbaLinea line = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&line, "local:");
     mmgr_line_put(&line, s_clone);
     (void)mmgr_line_finish(&line);
@@ -1095,16 +1095,16 @@ void test_a_command_that_acts_in_a_window_is_refused_by_the_relay(void)
 {
     home_own();
     static const char s_window[] = "1\0view\0side-bar";
-    frame_given(s_window, sizeof(s_window));
-    TEST_ASSERT_TRUE(relayed(NULL, NULL));
+    frame_given(s_window, EMBED_SIZEOF(s_window));
+    TEST_ASSERT_TRUE(relayed(EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_CHAR(REACH_REFUSED, answer_mark(0u));
     TEST_ASSERT_EQUAL_STRING("the command acts in a window, and no window is open on the tree", s_text);
     // a text put on a reply loses the white at both of its ends
     char reply[32];
-    VerbaLinea out = {reply, sizeof(reply), 0ULL};
+    VerbaLinea out = {reply, EMBED_SIZEOF(reply), 0ULL};
     static const char s_padded[] = " \t text \r\n";
     EMBED_CALL(relay_text_put, SessionsOpCtx, .out = &out, .bytes_read = (const unsigned char *)s_padded,
-               .size = sizeof(s_padded) - 1u);
+               .size = EMBED_SIZEOF(s_padded) - 1u);
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("text", reply);
 }
@@ -1116,7 +1116,7 @@ void test_a_server_that_cannot_start_or_ended_says_why_or_starts_again(void)
     cli_unity_folder("sessions_server_tree", s_tree);
     repository_made(s_tree, "one.txt", "one\n", hash);
     char url[PATH_MAX_LEN + 64u];
-    VerbaLinea out = {url, sizeof(url), 0ULL};
+    VerbaLinea out = {url, EMBED_SIZEOF(url), 0ULL};
     // no free port, a start the system refuses, then a server that ends before it serves
     s_ports_refused = 1;
     TEST_ASSERT_FALSE(asked(cli_sessions_served, (CliSessionsCfg){.root = s_tree, .out = &out}));
@@ -1151,7 +1151,7 @@ void test_a_server_that_never_serves_is_ended_after_its_wait(void)
     cli_unity_folder("sessions_server_hangs", s_tree);
     repository_made(s_tree, "one.txt", "one\n", hash);
     char url[PATH_MAX_LEN + 64u];
-    VerbaLinea out = {url, sizeof(url), 0ULL};
+    VerbaLinea out = {url, EMBED_SIZEOF(url), 0ULL};
     s_daemon_hangs = 1;
     TEST_ASSERT_FALSE(asked(cli_sessions_served, (CliSessionsCfg){.root = s_tree, .out = &out}));
     CLI_TEST_ASSERT_CONTAINS("git daemon serves nothing: ", s_error);
@@ -1164,11 +1164,11 @@ void test_a_stranger_on_the_port_is_not_the_server(void)
     cli_unity_folder("sessions_server_stranger", s_tree);
     repository_made(s_tree, "one.txt", "one\n", hash);
     char url[PATH_MAX_LEN + 64u];
-    VerbaLinea out = {url, sizeof(url), 0ULL};
+    VerbaLinea out = {url, EMBED_SIZEOF(url), 0ULL};
     // another program takes the port between the look for it and the start, and takes each connection
     Socket stranger = {0ULL};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea refused = {why, sizeof(why), 0ULL};
+    VerbaLinea refused = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(err_msg_port_internal.socket_listening, ErrMsgPortCtx, .port_pointer = &s_port_held,
                                 .listener = &stranger, .err_msg = &refused));
     s_daemon_hangs = 1;
@@ -1186,7 +1186,7 @@ void test_a_tree_named_from_its_path(void)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         char folder[PATH_MAX_LEN];
-        VerbaLinea line = {folder, sizeof(folder), 0ULL};
+        VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
         const char *const name = EMBED_CALL(sessions_tree_name, SessionsOpCtx, .root = s_roots[at], .out = &line);
         (void)mmgr_line_finish(&line);
         TEST_ASSERT_EQUAL_STRING("tree", name);
@@ -1201,16 +1201,16 @@ void test_a_text_on_a_reply_is_trimmed_and_cut_to_its_room(void)
     static const char *const s_put[3] = {"", "text", "a longe"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        VerbaLinea out = {reply, sizeof(reply), 0ULL};
+        VerbaLinea out = {reply, EMBED_SIZEOF(reply), 0ULL};
         EMBED_CALL(relay_text_put, SessionsOpCtx, .out = &out, .bytes_read = (const unsigned char *)s_texts[at],
                    .size = CLI_UNITY_LENGTH(s_texts[at]));
         (void)mmgr_line_finish(&out);
         TEST_ASSERT_EQUAL_STRING(s_put[at], reply);
     }
     // a reply already full takes nothing
-    VerbaLinea full = {reply, sizeof(reply), sizeof(reply)};
+    VerbaLinea full = {reply, EMBED_SIZEOF(reply), EMBED_SIZEOF(reply)};
     EMBED_CALL(relay_text_put, SessionsOpCtx, .out = &full, .bytes_read = (const unsigned char *)"x", .size = 1u);
-    TEST_ASSERT_EQUAL_UINT64(sizeof(reply), full.at);
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(reply), full.at);
 }
 
 void test_the_relay_reads_each_shape_of_request(void)
@@ -1218,7 +1218,7 @@ void test_the_relay_reads_each_shape_of_request(void)
     home_own();
     // a request with no 0 at its end, one of more fields than a run takes, and one whose id passes a reply's room
     static const char s_open[] = "1\0help\0about";
-    frame_given(s_open, sizeof(s_open) - 1u);
+    frame_given(s_open, EMBED_SIZEOF(s_open) - 1u);
     static char s_many[(WORDS_MAX + 8u) * 2u];
     unsigned long long many = 0ULL;
     for (unsigned int at = 0u; at < WORDS_MAX + 8u; at += 1u)
@@ -1232,7 +1232,7 @@ void test_the_relay_reads_each_shape_of_request(void)
     memor.set(&(MemoriaCfg){.dst = s_long_id, .val = '7', .bytes = SESSIONS_ANSWER + 8u});
     memor.cpy(&(MemoriaCfg){.dst = s_long_id + SESSIONS_ANSWER + 8u, .src = "\0help\0about", .bytes = 12u});
     frame_given(s_long_id, SESSIONS_ANSWER + 20u);
-    TEST_ASSERT_TRUE(relayed(NULL, NULL));
+    TEST_ASSERT_TRUE(relayed(EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_CHAR(REACH_REFUSED, answer_mark(0u));
     TEST_ASSERT_EQUAL_STRING("the request's fields are not whole", s_text);
     TEST_ASSERT_EQUAL_CHAR(REACH_REFUSED, answer_mark(1u));
@@ -1243,7 +1243,7 @@ void test_the_relay_reads_each_shape_of_request(void)
     TEST_ASSERT_EQUAL_UINT64(second + 4u, s_relay_out_size);
     // a far end given an address and no tree takes no tree
     s_relay_in_size = 0ULL;
-    TEST_ASSERT_TRUE(relayed("/nowhere", NULL));
+    TEST_ASSERT_TRUE(relayed("/nowhere", EMBED_NULL));
 }
 
 void test_the_runs_of_git_that_fail_say_why(void)
@@ -1254,12 +1254,12 @@ void test_the_runs_of_git_that_fail_say_why(void)
     cli_unity_folder("sessions_runs_tree", s_tree);
     repository_made(s_tree, "one.txt", "one\n", hash);
     cli_unity_folder("sessions_runs_clone", s_clone);
-    VerbaLinea clone = {s_clone, sizeof(s_clone), CLI_UNITY_LENGTH(s_clone)};
+    VerbaLinea clone = {s_clone, EMBED_SIZEOF(s_clone), CLI_UNITY_LENGTH(s_clone)};
     mmgr_line_put(&clone, "/clone");
     (void)mmgr_line_finish(&clone);
     TEST_ASSERT_TRUE_MESSAGE(relayed(s_tree, s_clone), s_error);
     char head[NAME_MAX_LEN];
-    VerbaLinea out = {head, sizeof(head), 0ULL};
+    VerbaLinea out = {head, EMBED_SIZEOF(head), 0ULL};
     // a run that does not start, and one that fails with output and no errors
     s_run_refused = 1;
     TEST_ASSERT_FALSE(asked(cli_sessions_pull, (CliSessionsCfg){.root = s_clone, .out = &out}));
@@ -1271,7 +1271,7 @@ void test_the_runs_of_git_that_fail_say_why(void)
     s_run_quiet = 0;
     // a checkout that git refuses, as a lock of the index holds it
     char lock[PATH_MAX_LEN];
-    VerbaLinea locked = {lock, sizeof(lock), 0ULL};
+    VerbaLinea locked = {lock, EMBED_SIZEOF(lock), 0ULL};
     mmgr_line_put(&locked, s_clone);
     mmgr_line_put(&locked, "/.git");
     (void)mmgr_line_finish(&locked);
@@ -1296,7 +1296,7 @@ void test_a_session_that_takes_the_tree_says_why_it_cannot(void)
     s_ports_refused = 0;
     // over ssh, the code leads the server's port to the far host, and the stand-in refuses the far end's start here
     char url[PATH_MAX_LEN + 64u];
-    VerbaLinea out = {url, sizeof(url), 0ULL};
+    VerbaLinea out = {url, EMBED_SIZEOF(url), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(asked(cli_sessions_served, (CliSessionsCfg){.root = s_tree, .out = &out}), s_error);
     s_spawn_refused = 1;
     TEST_ASSERT_FALSE(asked(
@@ -1309,14 +1309,14 @@ void test_a_session_that_takes_the_tree_says_why_it_cannot(void)
     EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("GIT_CEILING_DIRECTORIES", temporary));
     char taken[PATH_MAX_LEN];
-    VerbaLinea named = {taken, sizeof(taken), 0ULL};
+    VerbaLinea named = {taken, EMBED_SIZEOF(taken), 0ULL};
     mmgr_line_put(&named, temporary);
     mmgr_line_put(&named, "/orior-sessions-taken");
     (void)mmgr_line_finish(&named);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = taken));
     cli_unity_file(taken, "kept.txt", "kept\n");
     char address[PATH_MAX_LEN + 8u];
-    VerbaLinea line = {address, sizeof(address), 0ULL};
+    VerbaLinea line = {address, EMBED_SIZEOF(address), 0ULL};
     mmgr_line_put(&line, "local:");
     mmgr_line_put(&line, taken);
     (void)mmgr_line_finish(&line);

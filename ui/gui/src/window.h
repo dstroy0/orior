@@ -59,7 +59,7 @@ typedef struct GuiWindowPointerCfg GuiWindowPointerCfg;
 typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
 
 // The window. It holds its frame, and its two framebuffers: the raster the frame draws into, and the one on display.
-// They flip as a frame goes up, and the one on display is NULL before any. Then the palette.
+// They flip as a frame goes up, and the one on display is EMBED_NULL before any. Then the palette.
 //
 // Then when the caret's blink begins, as each frame of the view puts it an input rest later. Then the caret's ink in
 // the last frame drawn, and whether its ink alone changed. A draw of the caret again over the frame pays for that,
@@ -178,11 +178,13 @@ static const char *const gui_window_wake_names[GUI_WINDOW_WAKES] = {
 #define TOP_MENU_TOOL_DEFINITIONS 3u
 // the status bar's items, each by its number, and how many. The window gives them to the status that the bar draws
 static const WindowStatusItem gui_status_items[] = {
-    {NULL, WINDOW_STATUS_ITEM_LOCK},      {NULL, WINDOW_STATUS_ITEM_INDENTATION}, {NULL, WINDOW_STATUS_ITEM_ENCODING},
-    {NULL, WINDOW_STATUS_ITEM_LINE_ENDS}, {NULL, WINDOW_STATUS_ITEM_SELECTION},   {NULL, WINDOW_STATUS_ITEM_CURSOR},
-    {NULL, WINDOW_STATUS_ITEM_FOCUS},     {NULL, WINDOW_STATUS_ITEM_MEMORY},      {NULL, WINDOW_STATUS_ITEM_PLUGINS},
+    {EMBED_NULL, WINDOW_STATUS_ITEM_LOCK},      {EMBED_NULL, WINDOW_STATUS_ITEM_INDENTATION},
+    {EMBED_NULL, WINDOW_STATUS_ITEM_ENCODING},  {EMBED_NULL, WINDOW_STATUS_ITEM_LINE_ENDS},
+    {EMBED_NULL, WINDOW_STATUS_ITEM_SELECTION}, {EMBED_NULL, WINDOW_STATUS_ITEM_CURSOR},
+    {EMBED_NULL, WINDOW_STATUS_ITEM_FOCUS},     {EMBED_NULL, WINDOW_STATUS_ITEM_MEMORY},
+    {EMBED_NULL, WINDOW_STATUS_ITEM_PLUGINS},
 };
-static const unsigned int gui_status_items_count = sizeof(gui_status_items) / sizeof(gui_status_items[0]);
+static const unsigned int gui_status_items_count = EMBED_SIZEOF(gui_status_items) / EMBED_SIZEOF(gui_status_items[0]);
 unsigned int gui_window_timeout_source(void);
 // The frame laid out for the claim's movement at `time_ms`. While a slide runs, it takes the stage of that moment, and
 // the stages come anew where a slide started since they came. At rest it is the frame the slides rest at

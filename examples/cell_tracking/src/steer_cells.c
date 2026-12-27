@@ -47,7 +47,7 @@ int program_main(int argc, char **argv)
     }
 
     PlatformFile *handle = platform_file_open(argv[1], "r");
-    if (handle == NULL)
+    if (handle == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -74,14 +74,14 @@ int program_main(int argc, char **argv)
     }
     const embed_word capacity = (rows != 0u) ? rows : 1u;
     unsigned int *const levels =
-        platform_cell_taken(capacity * sizeof(*levels), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken(capacity * EMBED_SIZEOF(*levels), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const zs =
-        platform_cell_taken(capacity * sizeof(*zs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken(capacity * EMBED_SIZEOF(*zs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const ys =
-        platform_cell_taken(capacity * sizeof(*ys), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken(capacity * EMBED_SIZEOF(*ys), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const xs =
-        platform_cell_taken(capacity * sizeof(*xs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((levels == NULL) || (zs == NULL) || (ys == NULL) || (xs == NULL) ||
+        platform_cell_taken(capacity * EMBED_SIZEOF(*xs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((levels == EMBED_NULL) || (zs == EMBED_NULL) || (ys == EMBED_NULL) || (xs == EMBED_NULL) ||
         (platform_file_seek(handle, 0LL, PLATFORM_FILE_FROM_START) != 0))
     {
         platform_file_close(handle);
@@ -101,7 +101,7 @@ int program_main(int argc, char **argv)
     platform_file_close(handle);
 
     embed_u8 *const field = platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (field == NULL)
+    if (field == EMBED_NULL)
     {
         return 1;
     }
@@ -122,20 +122,21 @@ int program_main(int argc, char **argv)
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(ORIOR_STEER_SYMBOLS) * (sizeof(ranked[0])),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
+        void *const sort_scratch =
+            platform_cell_taken((unsigned long long)(ORIOR_STEER_SYMBOLS) * (EMBED_SIZEOF(ranked[0])),
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == EMBED_NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = sizeof(*ranked), .scratch = sort_scratch,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = EMBED_SIZEOF(*ranked), .scratch = sort_scratch,
                          .count = ORIOR_STEER_SYMBOLS, .order = steer_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
 
     const unsigned long share =
-        (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = NULL, .base = 10);
+        (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = EMBED_NULL, .base = 10);
     const embed_u64 budget = (census.total * (embed_u64)share) / 1000u;
 
     {
@@ -161,7 +162,7 @@ int program_main(int argc, char **argv)
 
     embed_u64 spent = 0u;
     unsigned char admitted[ORIOR_STEER_SYMBOLS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = admitted, .bytes = sizeof(admitted), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = admitted, .bytes = EMBED_SIZEOF(admitted), .val = 0);
     unsigned int taken = 0u;
     // the levels taken by count, until one occurs nowhere or the budget has no room for it
     for (unsigned int at = 0u;
@@ -176,7 +177,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)(taken), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 5u);
@@ -184,7 +185,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)(ranked[at].level), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 6u);
@@ -192,7 +193,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)ranked[at].occurrences), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -220,7 +221,7 @@ int program_main(int argc, char **argv)
     }
 
     PlatformFile *out = platform_file_open("steered.txt", "w");
-    if (out != NULL)
+    if (out != EMBED_NULL)
     {
         for (embed_word at = 0u; at < count; at++)
         {

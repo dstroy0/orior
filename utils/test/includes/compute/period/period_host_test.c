@@ -112,14 +112,14 @@ static void period_host_volume(const char *name, const unsigned short *volume, u
     }
     const unsigned long long entries = period_agreement_entries(rank, extent);
     unsigned long long *const counts = (unsigned long long *)platform_cell_cleared(
-        entries, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        entries, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const reference = (unsigned long long *)platform_cell_cleared(
-        entries, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        entries, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMeasurement measurement;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0u);
     PeriodRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0u);
     request.lanes = volume;
     request.rank = rank;
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
@@ -132,15 +132,15 @@ static void period_host_volume(const char *name, const unsigned short *volume, u
     request.agreement_capacity = entries;
     request.measurement = &measurement;
     request.error = &error;
-    const int read = (counts != NULL) && (reference != NULL) && (period_read(&request) == 0L);
+    const int read = (counts != EMBED_NULL) && (reference != EMBED_NULL) && (period_read(&request) == 0L);
     period_host_check(read, name);
     if (read != 0)
     {
         period_host_reference(volume, rank, extent, reference);
         period_host_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = counts, .other = reference,
-                                     .bytes = (embed_word)entries * sizeof(unsigned long long)) == 0,
+                                     .bytes = (embed_word)entries * EMBED_SIZEOF(unsigned long long)) == 0,
                           "the agreement of each lag equals the direct count");
-        for (unsigned int axis = 0u; (expected != NULL) && (axis < rank); axis += 1u)
+        for (unsigned int axis = 0u; (expected != EMBED_NULL) && (axis < rank); axis += 1u)
         {
             period_host_check(measurement.axis[axis].period == expected[axis], "the planted period comes back");
         }
@@ -161,7 +161,7 @@ int program_main(int count, char **arguments)
     (void)arguments;
     // the cells of the body, taken once for the largest volume, as the device test takes them
     EngineError reserve_error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0u);
     period_host_check(period_reserve(24ULL * 64ULL * 64ULL, 0ULL, &reserve_error),
                       "the test reserves the cells once, at its largest volume");
     static unsigned short line_volume[4096];
@@ -204,13 +204,13 @@ int program_main(int count, char **arguments)
         }
     }
     const unsigned long long smooth_extent[3] = {24ULL, 64ULL, 64ULL};
-    period_host_volume("a smooth ramp and noise", smooth_volume, 3u, smooth_extent, NULL);
+    period_host_volume("a smooth ramp and noise", smooth_volume, 3u, smooth_extent, EMBED_NULL);
 
     PeriodMeasurement measurement;
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0u);
     PeriodRequest request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = EMBED_SIZEOF(request), .val = 0u);
     request.rank = 1u;
     request.extent[0] = 16ULL;
     request.draws = 1ULL;

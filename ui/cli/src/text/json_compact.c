@@ -57,7 +57,7 @@ EMBED_INLINE void cli_compact_character(const JsonCompactCtx *args)
     VerbaLinea *out = args->out;
     unsigned int character = args->character;
     char bytes[8];
-    VerbaLinea line = {bytes, sizeof(bytes), 0ULL};
+    VerbaLinea line = {bytes, EMBED_SIZEOF(bytes), 0ULL};
     EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
     EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)bytes, .length = line.at);
@@ -151,11 +151,11 @@ static int cli_compact_string(const JsonCompactCtx *args)
             break;
         }
         default: {
-            plain = NULL;
+            plain = EMBED_NULL;
             break;
         }
         }
-        if (plain != NULL)
+        if (plain != EMBED_NULL)
         {
             EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = out,
                        .text_bytes = (const unsigned char *)plain, .length = 1ULL);
@@ -280,7 +280,7 @@ EMBED_INLINE int cli_compact_number(const JsonCompactCtx *args)
     }
     char copy[1024];
     const unsigned long long length = args->read->at - start;
-    if (length >= sizeof(copy))
+    if (length >= EMBED_SIZEOF(copy))
     {
         return 0;
     }
@@ -288,7 +288,7 @@ EMBED_INLINE int cli_compact_number(const JsonCompactCtx *args)
     copy[length] = '\0';
     const double number = cellul.to_double(&(TransfiguroCfg){.src = copy});
     unsigned long long bits = 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = &bits, .src = &number, .bytes = sizeof(bits)});
+    memor.cpy(&(MemoriaCfg){.dst = &bits, .src = &number, .bytes = EMBED_SIZEOF(bits)});
     if (((bits >> 52u) & 0x7ffULL) == 0x7ffULL)
     {
         return 0;
@@ -409,7 +409,7 @@ int json_tree_json_compact(const JsonTreeTextCfg *args)
 unsigned long long json_tree_json_value_end(const JsonTreeTextSizeCfg *args)
 {
     CliCompact read = {args->text, args->size, args->at, 0u};
-    VerbaLinea none = {NULL, 0ULL, 0ULL};
+    VerbaLinea none = {EMBED_NULL, 0ULL, 0ULL};
     EMBED_CALL(cli_compact_white, JsonCompactCtx, .read = &read);
     return EMBED_CALL(cli_compact_value, JsonCompactCtx, .read = &read, .out = &none) ? read.at : args->at;
 }

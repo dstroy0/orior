@@ -54,10 +54,10 @@ static const DigestKey s_demo[] = {
 static const DigestKey s_lights[] = {{20u, "A", 1u}, {40u, "A", 0u}, {50u, "D", 1u}, {51u, "D", 0u}};
 
 static const DigestPlay s_plays[] = {
-    {"demo", "../../examples/reddo2d/demo.game", s_demo, sizeof(s_demo) / sizeof(s_demo[0]), 640u, 2u,
+    {"demo", "../../examples/reddo2d/demo.game", s_demo, EMBED_SIZEOF(s_demo) / EMBED_SIZEOF(s_demo[0]), 640u, 2u,
      5325773730990988012ULL},
-    {"lights", "../../examples/reddo2d/lights.game", s_lights, sizeof(s_lights) / sizeof(s_lights[0]), 400u, 1u,
-     11350100629646309345ULL},
+    {"lights", "../../examples/reddo2d/lights.game", s_lights, EMBED_SIZEOF(s_lights) / EMBED_SIZEOF(s_lights[0]), 400u,
+     1u, 11350100629646309345ULL},
 };
 
 // `hash` with the digest of the world of the runner after its step
@@ -76,7 +76,7 @@ static unsigned long long digest_folded(unsigned long long hash)
 static void digest_said(const DigestPlay *play, unsigned long long hash)
 {
     char text[128];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  the hash of ");
     mmgr_line_put(&line, play->name);
     mmgr_line_put(&line, " is ");
@@ -133,7 +133,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    for (unsigned int at = 0u; at < (sizeof(s_plays) / sizeof(s_plays[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_plays) / EMBED_SIZEOF(s_plays[0])); at += 1u)
     {
         play_checked(&s_plays[at]);
     }

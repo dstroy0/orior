@@ -69,7 +69,7 @@ int query_stick_change(const QueryLoopsCuCfg *args)
     unsigned long long new_size = 0ULL;
     const unsigned char *const before = platform_file_mapped(args->cu, &old_size);
     const unsigned char *const after = platform_file_mapped(args->fresh, &new_size);
-    const int same = (before != NULL) && (after != NULL) && (old_size == new_size) &&
+    const int same = (before != EMBED_NULL) && (after != EMBED_NULL) && (old_size == new_size) &&
                      ((old_size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = before, .other = after, .bytes = (embed_word)old_size}) == 0));
     platform_file_unmapped(before, old_size);
@@ -91,7 +91,7 @@ EMBED_INLINE int query_blob_file(const StickCtx *args)
     const char *name = args->name;
     const char *path = args->path_read;
     VerbaLinea *err_msg = args->err_msg;
-    const unsigned char *bytes = NULL;
+    const unsigned char *bytes = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                     .name = name, .bytes_u8s = &bytes, .size_pointer = &size))
@@ -111,12 +111,12 @@ EMBED_INLINE int query_blob_file(const StickCtx *args)
 EMBED_INLINE int query_stick_compile(const StickCtx *args)
 {
     static QueryWords s_compile;
-    memor.set(&(MemoriaCfg){.dst = &s_compile, .val = 0, .bytes = sizeof(s_compile)});
+    memor.set(&(MemoriaCfg){.dst = &s_compile, .val = 0, .bytes = EMBED_SIZEOF(s_compile)});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
                .word_text = args->path_read);
     EMBED_CALL(query_nvcc_host, QueryNvccCtx, .words = &s_compile, .programs = args->context->programs);
-    static const char *const s_flags[7] = {"-cubin", "-arch=sm_86", "-O3", "-diag-suppress", "177", "-o", NULL};
-    for (unsigned int at = 0u; s_flags[at] != NULL; at += 1u)
+    static const char *const s_flags[7] = {"-cubin", "-arch=sm_86", "-O3", "-diag-suppress", "177", "-o", EMBED_NULL};
+    for (unsigned int at = 0u; s_flags[at] != EMBED_NULL; at += 1u)
     {
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
                    .word_text = s_flags[at]);
@@ -169,7 +169,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     char generator[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                .under = QUERY_NVIDIA "/measuring_stick.py", .path_out = generator);
-    const char *const generate[5] = {s_python, generator, s_paths.cu_new, s_paths.tsv, NULL};
+    const char *const generate[5] = {s_python, generator, s_paths.cu_new, s_paths.tsv, EMBED_NULL};
     long long code = -1LL;
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "measuring_stick", .words = generate, .code = &code,
@@ -215,7 +215,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     {
         return 0;
     }
-    const char *const listing[4] = {s_cuobjdump, "-sass", s_paths.cubin, NULL};
+    const char *const listing[4] = {s_cuobjdump, "-sass", s_paths.cubin, EMBED_NULL};
     if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                     .context = context, .run = run, .name = "measuring_stick_nvcc.sass", .words = listing,
                     .code = &code, .err_msg = err_msg))
@@ -262,7 +262,7 @@ EMBED_INLINE int query_stick_vendor(const StickCtx *args)
         const char *const left[1] = {record};
         EMBED_CALL(query_count_err_msg_internal.run_leave, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = left,
                    .count = 1u);
-        const char *const words[6] = {s_reader, s_paths.sass, s_paths.tsv, krs, record, NULL};
+        const char *const words[6] = {s_reader, s_paths.sass, s_paths.tsv, krs, record, EMBED_NULL};
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "orior_measuring_stick_read", .words = words,
                            .code = &code, .err_msg = err_msg);
@@ -285,7 +285,7 @@ static void query_engine_clear(const EachNameIsFolderCfg *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
-    for (unsigned int at = 0u; !args->is_folder && (dot != NULL) && (at < 4u); at += 1u)
+    for (unsigned int at = 0u; !args->is_folder && (dot != EMBED_NULL) && (at < 4u); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = s_types[at], .cap = POOL_BYTES}))
         {
@@ -358,7 +358,7 @@ EMBED_INLINE int query_stick_engine(const StickCtx *args)
     long long code = -1LL;
     if (whole)
     {
-        const char *const words[5] = {s_engine, s_paths.cu, s_paths.sass, out, NULL};
+        const char *const words[5] = {s_engine, s_paths.cu, s_paths.sass, out, EMBED_NULL};
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "assembler.log", .words = words, .code = &code,
                            .err_msg = err_msg);
@@ -379,7 +379,8 @@ EMBED_INLINE int query_stick_engine(const StickCtx *args)
                             .architecture = "SM86", .folder = out, .err_msg = err_msg);
     if (whole)
     {
-        const char *const words[8] = {s_reader, s_paths.sass, s_paths.tsv, sass_krs, record, engine_tsv, out, NULL};
+        const char *const words[8] = {s_reader, s_paths.sass, s_paths.tsv, sass_krs,
+                                      record,   engine_tsv,   out,         EMBED_NULL};
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "orior_measuring_stick_read", .words = words,
                            .code = &code, .err_msg = err_msg);
@@ -410,7 +411,7 @@ EMBED_INLINE int query_stick_read(const StickCtx *args)
         return -1;
     }
     static QueryWords s_words;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = s_reader);
     for (unsigned int at = 0u; at < args->count; at += 1u)

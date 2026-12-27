@@ -15,7 +15,7 @@ int executables_vsenv(void)
 {
     char include[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "INCLUDE",
-                   .value_out = include, .capacity = sizeof(include)))
+                   .value_out = include, .capacity = EMBED_SIZEOF(include)))
     {
         return 0;
     }
@@ -29,7 +29,7 @@ unsigned int executables_dotnet_installed(const ExecutablesSystemPositionsCtx *a
 {
     char files[PATH_MAX_LEN];
     return (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ProgramFiles",
-                       .value_out = files, .capacity = sizeof(files)) &&
+                       .value_out = files, .capacity = EMBED_SIZEOF(files)) &&
             EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = files,
                        .name = "dotnet", .out = args->positions[0]))
                ? 1u
@@ -52,6 +52,6 @@ const char *executables_unstarted(const ExecutablesRootCfg *args)
     {
         return command_line_message("executables.dll-entry-missing");
     }
-    return NULL;
+    return EMBED_NULL;
 }
 #endif

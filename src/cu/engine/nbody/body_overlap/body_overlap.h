@@ -37,7 +37,7 @@ extern "C"
         const unsigned int *lag_peaks;
         const int *lag_steps;
         unsigned int lag_count;
-        // where not NULL, the runs that the device sweep counted. They are the stretches of voxels of each chunk
+        // where not EMBED_NULL, the runs that the device sweep counted. They are the stretches of voxels of each chunk
         // whose two labels stay the same, which body_overlap_run stores on the device as pairs and lengths
         unsigned long long *runs;
     } BodyOverlapRequest;

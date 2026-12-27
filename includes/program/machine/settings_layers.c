@@ -59,7 +59,7 @@ unsigned int settings_text_store(const SettingsTextLengthCtx *args)
     {
         platform_text_begun(&args->layers->grown, SETTINGS_TEXT, platform_place_g_settings_owner,
                             PLATFORM_TIER_TEMPORARY);
-        if (args->layers->grown.cell == NULL)
+        if (args->layers->grown.cell == EMBED_NULL)
         {
             // Every place a store gives is 0, and the readers compare the text there. Thus it reads empty, and the
             // read stores nothing after it
@@ -150,7 +150,7 @@ static int layers_look(const EachNameLengthOutCfg *args)
     }
     else if ((args->length > 4ULL) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "env:", .bytes = 4u}) == 0))
     {
-        VerbaLinea line = {variable, sizeof(variable), 0ULL};
+        VerbaLinea line = {variable, EMBED_SIZEOF(variable), 0ULL};
         mmgr_line_put_n(&line, name + 4, args->length - 4ULL);
         mmgr_line_finish(&line);
         found = EMBED_CALL(query_name_out_internal.environment_write, QueryNameOutCtx, .name = variable, .out = out);
@@ -194,7 +194,7 @@ EMBED_INLINE void value_write(const SettingsLayersCtx *args)
     const char *const text =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->chain->json,
                    .node = args->value, .length_pointer = &length);
-    if (text != NULL)
+    if (text != EMBED_NULL)
     {
         EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = layers_look,
                    .context = args->names, .out_verba_linea_pointer = args->out);
@@ -253,7 +253,7 @@ EMBED_INLINE void missing_report(const SettingsLayersCtx *args)
     for (unsigned int at = 0u; at < args->names->missings; at += 1u)
     {
         char problem[PATH_MAX_LEN * 2u];
-        VerbaLinea line = {problem, sizeof(problem), 0ULL};
+        VerbaLinea line = {problem, EMBED_SIZEOF(problem), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = "settings-layers.variable-undefined",
                           .out = &line,
@@ -323,12 +323,12 @@ EMBED_INLINE void source_append(const SettingsLayersCtx *args)
             EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
                        .text = args->file,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES})),
-            (args->part != NULL)
+            (args->part != EMBED_NULL)
                 ? EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
                              .text = args->part,
                              .length = cellul.len(&(CatenaFinitaCfg){.src = args->part, .cap = POOL_BYTES}))
                 : 0u,
-            args->part != NULL, text};
+            args->part != EMBED_NULL, text};
         layers->froms += 1u;
     }
 }
@@ -354,7 +354,7 @@ EMBED_INLINE unsigned int layer_read_store(const SettingsLayersCtx *args)
 EMBED_INLINE void layers_begun(const SettingsLayersCtx *args)
 {
     Layers *const layers = args->layers;
-    memor.set(&(MemoriaCfg){.dst = layers, .val = 0, .bytes = sizeof(*layers)});
+    memor.set(&(MemoriaCfg){.dst = layers, .val = 0, .bytes = EMBED_SIZEOF(*layers)});
     (void)EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers, .text = "",
                      .length = 0ULL);
     layers->system = settings_system();
@@ -402,11 +402,12 @@ EMBED_INLINE void value_ranked(const SettingsLayersCtx *args)
     const Part *const part = args->part_at;
     // a value of the reader's own that names another is over the files it takes
     char raw[LAYER_VALUE];
-    VerbaLinea back = {raw, sizeof(raw), 0ULL};
+    VerbaLinea back = {raw, EMBED_SIZEOF(raw), 0ULL};
     EMBED_CALL(state_json.read_back, StateJsonCfg, .json = &part->chain->json, .value = args->value, .out = &back);
     mmgr_line_finish(&back);
     const int named =
-        cellul.find(&(CatenaFinitaCfg){.src = raw, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) != NULL;
+        cellul.find(&(CatenaFinitaCfg){.src = raw, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) !=
+        EMBED_NULL;
     if ((part->rank == RANK_OVER) || ((part->rank == RANK_OWN) && named))
     {
         EMBED_CALL(layer_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
@@ -463,7 +464,7 @@ EMBED_INLINE void type_member_read(const SettingsLayersCtx *args)
         (!cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "theme.light", .cap = POOL_BYTES})))
     {
         char problem[PATH_MAX_LEN * 2u];
-        VerbaLinea line = {problem, sizeof(problem), 0ULL};
+        VerbaLinea line = {problem, EMBED_SIZEOF(problem), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "settings-layers.theme-per-language",
                                                .out = &line,
                                                .names = (const char *const[]){"file", "part", "key"},
@@ -498,13 +499,13 @@ EMBED_INLINE void type_member_read(const SettingsLayersCtx *args)
         layers->types += 1u;
     }
     char from[NAME_MAX_LEN * 2u];
-    VerbaLinea named = {from, sizeof(from), 0ULL};
+    VerbaLinea named = {from, EMBED_SIZEOF(from), 0ULL};
     mmgr_line_put(&named, set->key);
     mmgr_line_ch(&named, ' ');
     mmgr_line_put(&named, key);
     mmgr_line_finish(&named);
     EMBED_CALL(source_append, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
-               .key = from, .file = file, .part = NULL, .text = text);
+               .key = from, .file = file, .part = EMBED_NULL, .text = text);
 }
 
 // each member of the settings object a type of file's key sets in `set` read
@@ -512,7 +513,7 @@ EMBED_INLINE void type_set_read(const SettingsLayersCtx *args)
 {
     const TypeSet *const set = args->set;
     const Json *const json = &set->chain->json;
-    const char *type = NULL;
+    const char *type = EMBED_NULL;
     unsigned long long type_length = 0ULL;
     EMBED_CALL(settings_key_internal.type_get, SettingsKeyCtx, .key = set->key, .type = &type,
                .length_pointer = &type_length);
@@ -529,8 +530,8 @@ void settings_layers(const SettingsRootCfg *args)
     // the names that the read expands and its lists, records of this call
     Names names_read;
     LayerLists lists_read;
-    memor.set(&(MemoriaCfg){.dst = &names_read, .val = 0, .bytes = sizeof(names_read)});
-    memor.set(&(MemoriaCfg){.dst = &lists_read, .val = 0, .bytes = sizeof(lists_read)});
+    memor.set(&(MemoriaCfg){.dst = &names_read, .val = 0, .bytes = EMBED_SIZEOF(names_read)});
+    memor.set(&(MemoriaCfg){.dst = &lists_read, .val = 0, .bytes = EMBED_SIZEOF(lists_read)});
     Names *const names = &names_read;
     LayerLists *const lists = &lists_read;
     EMBED_CALL(layers_begun, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
@@ -546,14 +547,14 @@ void settings_layers(const SettingsRootCfg *args)
             EMBED_CALL(settings_layers_internal.file_members, MachineSettingsLayersCtx, .layers = args->layers,
                        .chain = of_tree ? args->tree : args->reader, .file = of_tree ? (at - args->reader->files) : at);
     }
-    const unsigned long long parts_bytes = (unsigned long long)files * LAYER_FILE_PARTS * sizeof(Part);
-    const unsigned long long values_bytes = (unsigned long long)members * sizeof(PartValue);
-    const unsigned long long types_bytes = (unsigned long long)members * sizeof(TypeSet);
-    const unsigned long long raws_bytes = (unsigned long long)members * sizeof(LayerRaw);
+    const unsigned long long parts_bytes = (unsigned long long)files * LAYER_FILE_PARTS * EMBED_SIZEOF(Part);
+    const unsigned long long values_bytes = (unsigned long long)members * EMBED_SIZEOF(PartValue);
+    const unsigned long long types_bytes = (unsigned long long)members * EMBED_SIZEOF(TypeSet);
+    const unsigned long long raws_bytes = (unsigned long long)members * EMBED_SIZEOF(LayerRaw);
     const unsigned long long texts_bytes = ((unsigned long long)SETTINGS_NAMES_DEEP + 2ULL) * LAYER_VALUE;
     char *const cell = g_platform_guard->temporary_buf_alloc(
         parts_bytes + values_bytes + types_bytes + raws_bytes + texts_bytes, g_settings_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return;
     }

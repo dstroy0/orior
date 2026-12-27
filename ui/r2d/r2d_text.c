@@ -38,7 +38,7 @@ typedef struct
     Position before;
     Position after;
 } TextStep;
-_Static_assert(sizeof(TextStep) <= (UNDO_RECORD_WORDS * sizeof(unsigned long long)),
+_Static_assert(EMBED_SIZEOF(TextStep) <= (UNDO_RECORD_WORDS * EMBED_SIZEOF(unsigned long long)),
                "r2d_text.c: the record of a step passes the words of undo_steps.h");
 
 // A text: whether it is open, its key, its pages, its save, and its steps of undo. Then its cursor and its serial. Last
@@ -64,21 +64,22 @@ static char s_next[TEXT_ENDING];
 // the last serial that a text has. No two states of a text have the same serial
 static unsigned long long s_serial;
 
-// the open text of the key `key`, or a place with no text for NULL. NULL where there is none
+// the open text of the key `key`, or a place with no text for EMBED_NULL. EMBED_NULL where there is none
 static TextFile *text_found(const char *key)
 {
     for (unsigned int at = 0u; at < TEXTS_MOST; at += 1u)
     {
         TextFile *const file = &s_texts[at];
-        const int found = (key == NULL) ? !file->open
-                                        : (file->open && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = file->key,
-                                                                    .other = key, .cap = sizeof(file->key)));
+        const int found = (key == EMBED_NULL)
+                              ? !file->open
+                              : (file->open && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = file->key, .other = key,
+                                                          .cap = EMBED_SIZEOF(file->key)));
         if (found)
         {
             return file;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static void text_changed(TextFile *file)
@@ -96,7 +97,7 @@ static unsigned long long text_total(TextFile *file)
 
 static void text_reason_put(VerbaLinea *err_msg, const char *message)
 {
-    if (err_msg != NULL)
+    if (err_msg != EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message(message));
     }
@@ -124,7 +125,7 @@ static void text_shadow_left(void *context, const char *name, int is_folder)
         return;
     }
     char path[PATH_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -145,7 +146,7 @@ static int text_shadow_named(const TextFile *file, char *shadow)
     {
         return 0;
     }
-    VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+    VerbaLinea line = mmgr_line_over(folder, EMBED_SIZEOF(folder));
     mmgr_line_put(&line, home);
     mmgr_line_put(&line, TEXT_SHADOWS);
     if ((mmgr_line_finish(&line) == 0ULL) || !platform_folders_made(folder, 0700u))
@@ -195,7 +196,8 @@ static FilePageAnswer text_read_in(TextFile *file, const char *path)
     }
     file->open = 1;
     file->warned = 0ULL;
-    EMBED_CALL(undo_steps.begin, UndoStepsCfg, .steps = &file->steps, .size = sizeof(TextStep), .owner = g_r2d_owner);
+    EMBED_CALL(undo_steps.begin, UndoStepsCfg, .steps = &file->steps, .size = EMBED_SIZEOF(TextStep),
+               .owner = g_r2d_owner);
     text_changed(file);
     int done = 0;
     EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &file->paged);
@@ -216,7 +218,7 @@ static void text_let_go(TextFile *file)
 static int text_read_again(TextFile *file)
 {
     char path[PATH_MAX_LEN];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = file->saving.file, .cap = sizeof(path));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = file->saving.file, .cap = EMBED_SIZEOF(path));
     text_let_go(file);
     if (text_read_in(file, path) != FILE_PAGE_DONE)
     {
@@ -259,18 +261,18 @@ int r2d_text_opened(const R2dTextCfg *args)
     {
         return 0;
     }
-    if (text_found(args->key_out) != NULL)
+    if (text_found(args->key_out) != EMBED_NULL)
     {
         return 1;
     }
-    TextFile *const file = text_found(NULL);
-    if (file == NULL)
+    TextFile *const file = text_found(EMBED_NULL);
+    if (file == EMBED_NULL)
     {
         text_reason_put(args->err_msg, "pages.not-enough-memory-paged");
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = sizeof(*file));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = file->key, .src = args->key_out, .cap = sizeof(file->key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = EMBED_SIZEOF(*file));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = file->key, .src = args->key_out, .cap = EMBED_SIZEOF(file->key));
     const FilePageAnswer read = text_read_in(file, path);
     if (read == FILE_PAGE_DONE)
     {
@@ -292,7 +294,7 @@ int r2d_text_opened(const R2dTextCfg *args)
 void r2d_text_closed(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    if (file != NULL)
+    if (file != EMBED_NULL)
     {
         text_let_go(file);
     }
@@ -316,9 +318,9 @@ int r2d_text_refreshed(void)
 int r2d_text_marks(const char *key, R2dTextMarks *marks)
 {
     TextFile *const file = text_found(key);
-    *marks = (R2dTextMarks){.lines = (file != NULL) ? text_total(file) : 0ULL,
-                            .serial = (file != NULL) ? file->serial : 0ULL};
-    return file != NULL;
+    *marks = (R2dTextMarks){.lines = (file != EMBED_NULL) ? text_total(file) : 0ULL,
+                            .serial = (file != EMBED_NULL) ? file->serial : 0ULL};
+    return file != EMBED_NULL;
 }
 
 // The lines of `file` from `first` to before `to` onto `out`, with a line end after each one, and after the last one
@@ -360,7 +362,7 @@ int r2d_text_read(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
     unsigned long long last = 0ULL;
-    return (file != NULL) && text_lines_put(file, args->first, args->last + 1ULL, 0, args->out, &last);
+    return (file != EMBED_NULL) && text_lines_put(file, args->first, args->last + 1ULL, 0, args->out, &last);
 }
 
 // the lines of `file` from `first` to before `to` given to the call of `args`, in a cell for that call alone
@@ -370,7 +372,7 @@ static int text_given(const R2dTextCfg *args, TextFile *file, unsigned long long
     const unsigned long long bytes =
         EMBED_CALL(file_paging_reach, FilePagingReadCfg, .paged = &file->paged, .from = first, .to = to) + 2ULL;
     char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_r2d_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -390,13 +392,13 @@ static int text_given(const R2dTextCfg *args, TextFile *file, unsigned long long
 int r2d_text_spanned(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    return (file != NULL) && text_given(args, file, args->first, args->last + 1ULL);
+    return (file != EMBED_NULL) && text_given(args, file, args->first, args->last + 1ULL);
 }
 
 int r2d_text_whole(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    return (file != NULL) && text_given(args, file, 0ULL, text_total(file));
+    return (file != EMBED_NULL) && text_given(args, file, 0ULL, text_total(file));
 }
 
 Position r2d_text_end(const R2dTextCfg *args)
@@ -448,8 +450,8 @@ static int text_taken_read(TextFile *file, const FilePageEdit *edits, unsigned l
                            unsigned long long *ends)
 {
     FilePageRange *const ranges =
-        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(FilePageRange), g_r2d_owner);
-    if (ranges == NULL)
+        g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(FilePageRange), g_r2d_owner);
+    if (ranges == EMBED_NULL)
     {
         return 0;
     }
@@ -503,17 +505,17 @@ static unsigned int text_step_type(unsigned int drag)
 static int text_edits_put(TextFile *file, const FilePageEdit *edits, unsigned long long count, unsigned int drag)
 {
     unsigned long long *const ends =
-        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(unsigned long long), g_r2d_owner);
-    if (ends == NULL)
+        g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(unsigned long long), g_r2d_owner);
+    if (ends == EMBED_NULL)
     {
         return 0;
     }
     PlatformText taken;
     platform_text_begun(&taken, FILE_PAGE_PUT, platform_owner_place(g_r2d_owner), PLATFORM_TIER_MOVABLE);
     int whole = text_taken_read(file, edits, count, &taken, ends);
-    const char *const out = whole ? platform_text_bytes(&taken) : NULL;
-    whole = (out != NULL) && (EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = &file->paged,
-                                         .edit = edits, .count = count) == FILE_PAGE_DONE);
+    const char *const out = whole ? platform_text_bytes(&taken) : EMBED_NULL;
+    whole = (out != EMBED_NULL) && (EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = &file->paged,
+                                               .edit = edits, .count = count) == FILE_PAGE_DONE);
     if (whole)
     {
         text_changed(file);
@@ -547,7 +549,7 @@ static int text_lined(TextFile *file, Position from, Position to, const char *te
 }
 
 // The `length` bytes at `text` put over the span from `*from` to `*to` of `file`. A place past the end of a line or of
-// the text goes to that end first. The bytes that went out go onto `taken`, which can be NULL. 1, or 0
+// the text goes to that end first. The bytes that went out go onto `taken`, which can be EMBED_NULL. 1, or 0
 static int text_span_put(TextFile *file, Position *from, Position *to, const char *text, unsigned long long length,
                          PlatformText *taken)
 {
@@ -563,8 +565,8 @@ static int text_span_put(TextFile *file, Position *from, Position *to, const cha
     unsigned long long last = 0ULL;
     const int reads = text_lines_put(file, from->line, to->line + 1ULL, 1, &lines.line, &last);
     const unsigned long long bytes = platform_text_size(&lines);
-    const char *const old = reads ? platform_text_bytes(&lines) : NULL;
-    int whole = old != NULL;
+    const char *const old = reads ? platform_text_bytes(&lines) : EMBED_NULL;
+    int whole = old != EMBED_NULL;
     unsigned long long head = 0ULL;
     unsigned long long tail = 0ULL;
     if (whole)
@@ -581,8 +583,8 @@ static int text_span_put(TextFile *file, Position *from, Position *to, const cha
         whole = head <= tail;
     }
     const unsigned long long size = whole ? (head + length + (bytes - tail)) : 0ULL;
-    char *const cell = whole ? g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner) : NULL;
-    if (cell != NULL)
+    char *const cell = whole ? g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner) : EMBED_NULL;
+    if (cell != EMBED_NULL)
     {
         VerbaLinea out = mmgr_line_over(cell, size + 1ULL);
         mmgr_line_put_n(&out, old, head);
@@ -593,21 +595,21 @@ static int text_span_put(TextFile *file, Position *from, Position *to, const cha
                             .to = to->line + 1ULL, .text = cell, .size = size) == FILE_PAGE_DONE);
         g_platform_guard->buf_release(cell, g_r2d_owner);
     }
-    if ((cell != NULL) && whole && (taken != NULL))
+    if ((cell != EMBED_NULL) && whole && (taken != EMBED_NULL))
     {
         mmgr_line_put_n(&taken->line, old + head, tail - head);
         whole = mmgr_line_ok(&taken->line);
     }
     platform_text_ended(&lines);
-    return (cell != NULL) && whole;
+    return (cell != EMBED_NULL) && whole;
 }
 
 int r2d_text_lined(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    if ((file == NULL) || (args->count == 0ULL))
+    if ((file == EMBED_NULL) || (args->count == 0ULL))
     {
-        return file != NULL;
+        return file != EMBED_NULL;
     }
     if (!text_edit_begun(file))
     {
@@ -640,7 +642,7 @@ int r2d_text_lined(const R2dTextCfg *args)
 int r2d_text_replaced(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    if ((file == NULL) || !text_edit_begun(file))
+    if ((file == EMBED_NULL) || !text_edit_begun(file))
     {
         return 0;
     }
@@ -658,15 +660,15 @@ int r2d_text_replaced(const R2dTextCfg *args)
     {
         text_changed(file);
     }
-    const char *const out = whole ? platform_text_bytes(&taken) : NULL;
-    whole = (out != NULL) && text_step_added(file, &(UndoStepsCfg){.from = from,
-                                                                   .to = to,
-                                                                   .put = args->text,
-                                                                   .put_length = args->length,
-                                                                   .taken = out,
-                                                                   .taken_length = platform_text_size(&taken),
-                                                                   .type = text_step_type(args->drag),
-                                                                   .now_ms = clock_milliseconds()});
+    const char *const out = whole ? platform_text_bytes(&taken) : EMBED_NULL;
+    whole = (out != EMBED_NULL) && text_step_added(file, &(UndoStepsCfg){.from = from,
+                                                                         .to = to,
+                                                                         .put = args->text,
+                                                                         .put_length = args->length,
+                                                                         .taken = out,
+                                                                         .taken_length = platform_text_size(&taken),
+                                                                         .type = text_step_type(args->drag),
+                                                                         .now_ms = clock_milliseconds()});
     platform_text_ended(&taken);
     return whole;
 }
@@ -674,17 +676,17 @@ int r2d_text_replaced(const R2dTextCfg *args)
 int r2d_text_cursor(const R2dTextCfg *args)
 {
     const TextFile *const file = text_found(args->key);
-    if (file != NULL)
+    if (file != EMBED_NULL)
     {
         *args->cursor = file->cursor;
     }
-    return file != NULL;
+    return file != EMBED_NULL;
 }
 
 int r2d_text_placed(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -726,8 +728,8 @@ static int text_step_put(const UndoWriteCfg *write)
     const int lined = text_lined(file, from, to, write->text, write->length);
     const int whole = lined ? (EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &file->paged, .from = from.line,
                                           .to = to.line, .text = write->text, .size = write->length) == FILE_PAGE_DONE)
-                            : text_span_put(file, &from, &to, write->text, write->length, NULL);
-    if (whole && (walk->args->wrote != NULL))
+                            : text_span_put(file, &from, &to, write->text, write->length, EMBED_NULL);
+    if (whole && (walk->args->wrote != EMBED_NULL))
     {
         walk->args->wrote(
             &(R2dTextCfg){.key = file->key, .from = from, .to = to, .text = write->text, .length = write->length},
@@ -739,7 +741,7 @@ static int text_step_put(const UndoWriteCfg *write)
 int r2d_text_stepped(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -749,7 +751,7 @@ int r2d_text_stepped(const R2dTextCfg *args)
         return 0;
     }
     const int undoes =
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "undo", .cap = sizeof("undo"));
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "undo", .cap = EMBED_SIZEOF("undo"));
     TextStep step;
     TextWalk walked = {.file = file, .args = args};
     const UndoStepsCfg walk = {.steps = &file->steps, .record = &step, .write = text_step_put, .context = &walked};
@@ -772,7 +774,7 @@ int r2d_text_stepped(const R2dTextCfg *args)
 int r2d_text_saved(const R2dTextCfg *args)
 {
     TextFile *const file = text_found(args->key);
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -797,5 +799,5 @@ int r2d_text_saved(const R2dTextCfg *args)
 int r2d_text_modified(const R2dTextCfg *args)
 {
     const TextFile *const file = text_found(args->key);
-    return (file != NULL) && undo_steps_changed(&file->steps);
+    return (file != EMBED_NULL) && undo_steps_changed(&file->steps);
 }

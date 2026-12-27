@@ -66,9 +66,9 @@ static embed_word archive_made(unsigned char *bytes)
     }
     bytes[at] = (unsigned char)left;
     at += 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + at, .src = s_head, .bytes = sizeof(s_head) - 1u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes + at + sizeof(s_head) - 1u,
-               .bytes = literals - (sizeof(s_head) - 1u), .val = '.');
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + at, .src = s_head, .bytes = EMBED_SIZEOF(s_head) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes + at + EMBED_SIZEOF(s_head) - 1u,
+               .bytes = literals - (EMBED_SIZEOF(s_head) - 1u), .val = '.');
     at += literals;
     word_put(bytes + 8u, TABLES_BLOCK);
     word_put(bytes + 12u, (unsigned long long)(at - 16u));
@@ -132,11 +132,11 @@ int program_main(int argc, char **argv)
     word_put(other + 8u, 100ULL);
     check_that(!tables_archive(other, 32u), "archive: a first block of another size is no archive");
 
-    TablesText text = {NULL, 0u, 0u};
+    TablesText text = {EMBED_NULL, 0u, 0u};
     check_that(tables_unpacked(s_archive, archive, &text), "unpacked: the three blocks unpack");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_expected, .src = s_head, .bytes = sizeof(s_head) - 1u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_expected + sizeof(s_head) - 1u,
-               .bytes = TABLES_BLOCK - (sizeof(s_head) - 1u), .val = '.');
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_expected, .src = s_head, .bytes = EMBED_SIZEOF(s_head) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_expected + EMBED_SIZEOF(s_head) - 1u,
+               .bytes = TABLES_BLOCK - (EMBED_SIZEOF(s_head) - 1u), .val = '.');
     embed_word expected = TABLES_BLOCK;
     for (unsigned int times = 0u; times < 3u; times += 1u)
     {
@@ -156,11 +156,11 @@ int program_main(int argc, char **argv)
     const unsigned char middle[] = "no table here";
     const unsigned char last[] = "A,B};\n";
     embed_word at = 0u;
-    at = record_put(s_capture, at, 0x2000ULL, 0x1000ULL, first, sizeof(first) - 1u);
-    at = record_put(s_capture, at, 0x3000ULL, 0x4000ULL, middle, sizeof(middle) - 1u);
+    at = record_put(s_capture, at, 0x2000ULL, 0x1000ULL, first, EMBED_SIZEOF(first) - 1u);
+    at = record_put(s_capture, at, 0x3000ULL, 0x4000ULL, middle, EMBED_SIZEOF(middle) - 1u);
     at = record_put(s_capture, at, 0x5000ULL, 0x5000ULL, s_archive, archive);
-    at = record_put(s_capture, at, 0x1000ULL, 0x1000ULL, first, sizeof(first) - 1u);
-    at = record_put(s_capture, at, 0x2100ULL, 0x1000ULL, last, sizeof(last) - 1u);
+    at = record_put(s_capture, at, 0x1000ULL, 0x1000ULL, first, EMBED_SIZEOF(first) - 1u);
+    at = record_put(s_capture, at, 0x2100ULL, 0x1000ULL, last, EMBED_SIZEOF(last) - 1u);
     embed_word read_at = 0u;
     TablesRecord record;
     unsigned int records = 0u;
@@ -170,15 +170,15 @@ int program_main(int argc, char **argv)
         if (records == 1u)
         {
             check_that(
-                (record.to == 0x2000ULL) && (record.from == 0x1000ULL) && (record.size == sizeof(first) - 1u) &&
+                (record.to == 0x2000ULL) && (record.from == 0x1000ULL) && (record.size == EMBED_SIZEOF(first) - 1u) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record.bytes, .other = first, .bytes = record.size) == 0),
                 "records: the first record's addresses and bytes");
         }
     }
     check_that((records == 5u) && (read_at == at), "records: five records read to the capture's end");
 
-    TablesText instructions = {NULL, 0u, 0u};
-    TablesText latencies = {NULL, 0u, 0u};
+    TablesText instructions = {EMBED_NULL, 0u, 0u};
+    TablesText latencies = {EMBED_NULL, 0u, 0u};
     check_that(tables_funnelled(s_capture, at, &instructions, &latencies) == 2u, "tables: both tables found");
     check_that((instructions.length == expected) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = instructions.bytes,
                                                                 .other = s_expected, .bytes = expected) == 0),

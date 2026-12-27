@@ -125,21 +125,23 @@ static embed_word relation_word(const char **text, char *word, embed_word room)
     return length;
 }
 
-// the line that `lines` starts with, read into `read`. The return is the start of the next line, NULL where none is
+// the line that `lines` starts with, read into `read`. The return is the start of the next line, EMBED_NULL where none
+// is
 static const char *relation_line_read(const char *lines, SassRelationLine *read)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = sizeof(*read), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = EMBED_SIZEOF(*read), .val = 0);
     const char *walk = lines;
-    (void)relation_word(&walk, read->relation, sizeof(read->relation));
+    (void)relation_word(&walk, read->relation, EMBED_SIZEOF(read->relation));
     if (read->relation[0] == '@')
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->guard, .src = read->relation, .bytes = sizeof(read->guard));
-        (void)relation_word(&walk, read->relation, sizeof(read->relation));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->guard, .src = read->relation,
+                   .bytes = EMBED_SIZEOF(read->guard));
+        (void)relation_word(&walk, read->relation, EMBED_SIZEOF(read->relation));
     }
     char *const ending =
         (char *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = RELATION_SIGNED, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (ending != NULL)
+    if (ending != EMBED_NULL)
     {
         *ending = '\0';
         read->signed_read = 1;
@@ -149,7 +151,7 @@ static const char *relation_line_read(const char *lines, SassRelationLine *read)
     {
         read->places += 1u;
     }
-    return (*walk == '\n') ? (walk + 1) : NULL;
+    return (*walk == '\n') ? (walk + 1) : EMBED_NULL;
 }
 
 // 1 where `form` answers the relation of `line` and holds a run for each of its places, and for no other
@@ -207,7 +209,7 @@ static unsigned int relation_form(const SassMachine *machine, const SassRelation
 static int relation_line_put(const SassForm *form, const SassRelationLine *line, VerbaLinea *text)
 {
     char placed[SASS_MACHINE_TEXT];
-    if (!sass_text_placed(form, placed, sizeof(placed)))
+    if (!sass_text_placed(form, placed, EMBED_SIZEOF(placed)))
     {
         return 0;
     }
@@ -222,7 +224,7 @@ static int relation_line_put(const SassForm *form, const SassRelationLine *line,
         walk += length;
         if (*walk == '{')
         {
-            const char *after = NULL;
+            const char *after = EMBED_NULL;
             const unsigned long place =
                 EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk + 1, .end = &after, .base = 10);
             if ((place >= line->places) || (*after != '}'))
@@ -245,7 +247,7 @@ static int relation_text(const SassMachine *machine, const char *lines, unsigned
     VerbaLinea written = mmgr_line_over(text, room);
     *count = 0u;
     int learned = 1;
-    for (const char *walk = lines; learned && (walk != NULL);)
+    for (const char *walk = lines; learned && (walk != EMBED_NULL);)
     {
         SassRelationLine line;
         walk = relation_line_read(walk, &line);
@@ -255,11 +257,12 @@ static int relation_text(const SassMachine *machine, const char *lines, unsigned
         learned = (at != machine->forms) && relation_line_put(&machine->form[at], &line, &written);
         if (!learned)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = absent, .src = line.relation, .bytes = sizeof(line.relation));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = absent, .src = line.relation,
+                       .bytes = EMBED_SIZEOF(line.relation));
             break;
         }
         put[at] = 1u;
-        mmgr_line_put(&written, (walk != NULL) ? "\n" : "");
+        mmgr_line_put(&written, (walk != EMBED_NULL) ? "\n" : "");
     }
     const int fits_room = mmgr_line_ok(&written) != 0;
     (void)mmgr_line_finish(&written);
@@ -317,10 +320,10 @@ int sass_cubin_related(const SassProbe *probe, const SassMachine *machine, const
     for (unsigned int number = 0u; number < listing->count; number += 1u)
     {
         const SassInstruction *const instruction = &listing->instructions[number];
-        if (!put && (question != NULL) && relation_add_seen(machine, instruction))
+        if (!put && (question != EMBED_NULL) && relation_add_seen(machine, instruction))
         {
             const unsigned int asked =
-                sass_assemble_lines(machine, question, SASS_CONTROL_SAFE, &s_code[size], sizeof(s_code) - size);
+                sass_assemble_lines(machine, question, SASS_CONTROL_SAFE, &s_code[size], EMBED_SIZEOF(s_code) - size);
             if (asked == 0u)
             {
                 return 0;
@@ -329,7 +332,7 @@ int sass_cubin_related(const SassProbe *probe, const SassMachine *machine, const
             size += (unsigned long long)asked * RELATION_INSTRUCTION;
             continue;
         }
-        if ((size + RELATION_INSTRUCTION) > sizeof(s_code))
+        if ((size + RELATION_INSTRUCTION) > EMBED_SIZEOF(s_code))
         {
             return 0;
         }
@@ -338,8 +341,8 @@ int sass_cubin_related(const SassProbe *probe, const SassMachine *machine, const
         char text[SASS_MACHINE_TEXT];
         SassInstructionParts parts;
         // nothing reaches the code after an exit that every thread takes, and it stays as the toolchain wrote it
-        const int read = !ended && relation_named(machine, instruction, text, sizeof(text), &parts);
-        if (read && (question == NULL))
+        const int read = !ended && relation_named(machine, instruction, text, EMBED_SIZEOF(text), &parts);
+        if (read && (question == EMBED_NULL))
         {
             if (!sass_assemble(machine, text, instruction->address, 0ULL, SASS_CONTROL_SAFE, &low, &high))
             {
@@ -355,7 +358,7 @@ int sass_cubin_related(const SassProbe *probe, const SassMachine *machine, const
                          .width = MMGR_ENDIAN_64);
         size += RELATION_INSTRUCTION;
     }
-    if ((question != NULL) && !put)
+    if ((question != EMBED_NULL) && !put)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  cubin: ");
@@ -386,12 +389,12 @@ static int relation_answered(const SassProbe *probe, const SassMachine *machine,
         return 0;
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/queried.cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!sass_cubin_answer(probe, path, answered, sizeof(answered)))
+    if (!sass_cubin_answer(probe, path, answered, EMBED_SIZEOF(answered)))
     {
         sass_class_take(SASS_CHANNEL_RUN, SASS_CLASS_ILLEGAL, text, 0u);
         VerbaLinea *const output_line = platform_line_out();
@@ -402,12 +405,12 @@ static int relation_answered(const SassProbe *probe, const SassMachine *machine,
         return 0;
     }
     // the answer's first word, which the run prints after "answered "
-    const unsigned int word =
-        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answered + 9, .end = NULL, .base = 16);
+    const unsigned int word = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answered + 9,
+                                                       .end = EMBED_NULL, .base = 16);
     const int same = (word == answer);
     sass_class_take(SASS_CHANNEL_RUN, same ? SASS_CLASS_ANSWERS : SASS_CLASS_NOTHING, text, word);
     char shown[SASS_TEXT];
-    sass_query_named(text, shown, sizeof(shown));
+    sass_query_named(text, shown, EMBED_SIZEOF(shown));
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "  query ");
     mmgr_line_put_columns(output_line, same ? shown : text, 52u);
@@ -427,14 +430,14 @@ unsigned int sass_cubin_relations(const SassProbe *probe, const SassMachine *mac
     static char s_text[SASS_MACHINE_TEXT * SASS_MACHINE_OPERANDS];
     static unsigned char s_put[SASS_MACHINE_FORMS];
     unsigned int right = 0u;
-    for (unsigned int number = 0u; number < (sizeof(s_related) / sizeof(s_related[0])); number += 1u)
+    for (unsigned int number = 0u; number < (EMBED_SIZEOF(s_related) / EMBED_SIZEOF(s_related[0])); number += 1u)
     {
         const SassRelated *const related = &s_related[number];
         unsigned int count = 1u;
         for (unsigned int form = 0u; form < count; form += 1u)
         {
             char absent[SASS_MACHINE_TOKEN];
-            if (!relation_text(machine, related->lines, form, s_text, sizeof(s_text), &count, s_put, absent))
+            if (!relation_text(machine, related->lines, form, s_text, EMBED_SIZEOF(s_text), &count, s_put, absent))
             {
                 // the machine file holds no form that writes the line, and the question stays out until it does
                 VerbaLinea *const output_line = platform_line_out();

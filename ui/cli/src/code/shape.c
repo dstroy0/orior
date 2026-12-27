@@ -210,7 +210,7 @@ EMBED_INLINE void shape_leaves_append(const ShapeCtx *args)
         const unsigned long long from = (leaf < read->count) ? read->leaf[leaf].from : args->size + 1ULL;
         const unsigned long long to = (leaf < read->count) ? read->leaf[leaf].to : args->size + 1ULL;
         for (;
-             (args->holes != NULL) && (hole < args->holes->count) &&
+             (args->holes != EMBED_NULL) && (hole < args->holes->count) &&
              ((args->positions_read[hole].start < from) || ((args->positions_read[hole].start == from) && (to > from)));
              hole += 1u)
         {
@@ -257,13 +257,14 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args)
     args->tokens->full = 0;
     CliShapeHolePosition positions[CLI_SHAPE_HOLES];
     // the pattern's copy, its placeholders blank, which its grammar reads
-    char *const blank =
-        (args->holes != NULL) ? g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_shape_owner) : NULL;
-    if ((args->holes != NULL) && (blank == NULL))
+    char *const blank = (args->holes != EMBED_NULL)
+                            ? g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_shape_owner)
+                            : EMBED_NULL;
+    if ((args->holes != EMBED_NULL) && (blank == EMBED_NULL))
     {
         return 0;
     }
-    if (blank != NULL)
+    if (blank != EMBED_NULL)
     {
         // a pattern's bytes fit an embed_word
         memor.cpy(&(MemoriaCfg){.dst = blank, .src = src, .bytes = (embed_word)args->size});
@@ -274,14 +275,14 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args)
     CliLeafRead read;
     const int leaved =
         EMBED_CALL(cli_symbols_text_internal.language_leaves_save, CliSymbolsTextCtx, .id = args->language,
-                   .text = (blank != NULL) ? blank : src, .size = args->size, .read = &read);
+                   .text = (blank != EMBED_NULL) ? blank : src, .size = args->size, .read = &read);
     if (leaved)
     {
         EMBED_CALL(shape_leaves_append, ShapeCtx, .tokens = args->tokens, .src = src, .size = args->size, .read = &read,
                    .holes = args->holes, .positions_read = positions);
     }
     g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-    read.leaf = NULL;
+    read.leaf = EMBED_NULL;
     read.count = 0u;
     read.capacity = 0u;
     g_platform_guard->buf_release(blank, g_shape_owner);

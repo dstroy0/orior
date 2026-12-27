@@ -61,7 +61,7 @@ typedef struct
 // turn it
 void cli_vim_begin(const CliVimCfg *args);
 // Vim's keys turned on or off for the view under `key`, with the mode normal and the prompt closed either way. Where
-// `key` is NULL, the call turns them for every view, and turns the setting itself
+// `key` is EMBED_NULL, the call turns them for every view, and turns the setting itself
 void cli_vim_set(const CliVimCfg *args);
 // the view under `key` closed, with its record and its texts let go
 void cli_vim_close(const CliVimCfg *args);
@@ -109,8 +109,8 @@ EMBED_TABLE_STORAGE CliVimNs cli_vim_view EMBED_UNUSED = {
 //
 // how many lines its text has
 unsigned long long cli_view_vim_lines(const CliViewVimCfg *args);
-// the units of its line `line`, copied into a temporary cell, and their count into `count`. NULL past the last line, or
-// where the call could not take the cell
+// the units of its line `line`, copied into a temporary cell, and their count into `count`. EMBED_NULL past the last
+// line, or where the call could not take the cell
 const unsigned short *cli_view_vim_line(const CliViewVimCfg *args);
 // the copy that cli_view_vim_line made, given back as `units`
 void cli_view_vim_line_end(const CliViewVimCfg *args);

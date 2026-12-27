@@ -45,7 +45,7 @@ __device__ const embed_word mmgr_owner_table_count_device = (embed_word)platform
 // platform_device_storage_taken takes them from the system, and the storage kernel writes them here. The regions of the
 // temporary tier come off its top beside the bytes that the program declares, as they do on the host
 #if defined(__CUDACC__)
-static __device__ uint8_t *s_device_storage;
+static __device__ embed_u8 *s_device_storage;
 static __device__ unsigned long long s_device_storage_bytes;
 #endif
 
@@ -104,7 +104,7 @@ static __device__ void platform_device_arrived(const PlatformDeviceArrival *arri
 #endif
 
 // One thread: the memory of the pool written where the device reads it, and the arrival
-PLATFORM_DEVICE_KERNEL(platform_device_storage_kernel, uint8_t *storage, unsigned long long bytes,
+PLATFORM_DEVICE_KERNEL(platform_device_storage_kernel, embed_u8 *storage, unsigned long long bytes,
                        PlatformDeviceNote *note, PlatformDeviceArrival arrival)
 #if defined(__CUDACC__)
 {
@@ -130,7 +130,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_taken_kernel, unsigned long long bytes, u
 #if defined(__CUDACC__)
 {
     const int opened = platform_device_open();
-    answer->cell = (opened != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
+    answer->cell = (opened != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : EMBED_NULL;
     answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
 }
@@ -195,7 +195,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_available_kernel, PlatformDeviceAnswer *a
 #if defined(__CUDACC__)
 {
     const int opened = platform_device_open();
-    answer->cell = NULL;
+    answer->cell = EMBED_NULL;
     answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
 }
@@ -429,7 +429,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_digits_counted_u64_kernel, const unsigned
 
 // The scatter of a pass (`placeAt`). Thread t places the keys of its run in order. Each key goes at the first free
 // place of its digit for its run, which the prefix sum of the counts gives. A value goes with its key where `values`
-// is not NULL
+// is not EMBED_NULL
 #if defined(__CUDACC__)
 template <typename Key>
 static __device__ void platform_device_digits_placed(const Key *keys, const unsigned int *values, Key *keys_out,
@@ -451,7 +451,7 @@ static __device__ void platform_device_digits_placed(const Key *keys, const unsi
         const unsigned int place = *slot;
         *slot = place + 1u;
         keys_out[place] = keys[at];
-        if (values != NULL)
+        if (values != EMBED_NULL)
         {
             values_out[place] = values[at];
         }
@@ -579,7 +579,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_movable_taken_kernel, unsigned long long 
 #if defined(__CUDACC__)
 {
     const int opened = platform_device_open();
-    answer->cell = (opened != 0) ? platform_device_movable_taken(bytes, place) : NULL;
+    answer->cell = (opened != 0) ? platform_device_movable_taken(bytes, place) : EMBED_NULL;
     answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
 }
@@ -597,9 +597,9 @@ PLATFORM_DEVICE_KERNEL(platform_device_movable_given_kernel, const void *cell, u
 #define PLATFORM_DEVICE_MOVABLE_FILL 256u
 
 // The grid of a crossing of a movable cell. Thread k takes the span from k * chunk, as the span kernel does. Where
-// `out` is not NULL, it reads the span of the cell at `offset` into `out`. Else it writes the span of `in` into the
-// cell, or the span filled with `value` where `in` is NULL. A thread whose read or write the cell refuses stores 1
-// into `refused`. Each block then arrives
+// `out` is not EMBED_NULL, it reads the span of the cell at `offset` into `out`. Else it writes the span of `in` into
+// the cell, or the span filled with `value` where `in` is EMBED_NULL. A thread whose read or write the cell refuses
+// stores 1 into `refused`. Each block then arrives
 PLATFORM_DEVICE_KERNEL(platform_device_movable_span_kernel, const void *cell, unsigned long long offset,
                        unsigned char *out, const unsigned char *in, unsigned char value, unsigned long long count,
                        unsigned long long chunk, unsigned int *refused, PlatformDeviceArrival arrival)
@@ -612,18 +612,18 @@ PLATFORM_DEVICE_KERNEL(platform_device_movable_span_kernel, const void *cell, un
         const unsigned long long left = count - start;
         const unsigned long long bytes = (left < chunk) ? left : chunk;
         int done = 1;
-        if (out != NULL)
+        if (out != EMBED_NULL)
         {
             done = platform_device_movable_read(cell, offset + start, out + start, bytes);
         }
-        else if (in != NULL)
+        else if (in != EMBED_NULL)
         {
             done = platform_device_movable_written(cell, offset + start, in + start, bytes);
         }
         else
         {
             unsigned char fill[PLATFORM_DEVICE_MOVABLE_FILL];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = fill, .bytes = sizeof(fill), .val = value);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = fill, .bytes = EMBED_SIZEOF(fill), .val = value);
             for (unsigned long long at = 0ULL; (done != 0) && (at < bytes); at += PLATFORM_DEVICE_MOVABLE_FILL)
             {
                 const unsigned long long piece =
@@ -642,7 +642,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_movable_span_kernel, const void *cell, un
 
 // The grid of a crossing (Crossing/Span.lean). Thread k takes the span from k * chunk, min(chunk, count - k * chunk)
 // bytes of it. It copies the span from `from` with memor.cpy, or it fills the span with `value` through memor.set where
-// `from` is NULL. Each block then arrives
+// `from` is EMBED_NULL. Each block then arrives
 PLATFORM_DEVICE_KERNEL(platform_device_span_kernel, unsigned char *into, const unsigned char *from, unsigned char value,
                        unsigned long long count, unsigned long long chunk, PlatformDeviceArrival arrival)
 #if defined(__CUDACC__)
@@ -654,7 +654,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_span_kernel, unsigned char *into, const u
         const unsigned long long left = count - start;
         // Explicit cast takes the bytes of one span, at max `chunk`, which an embed_word counts
         const embed_word bytes = (embed_word)((left < chunk) ? left : chunk);
-        if (from != NULL)
+        if (from != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + start, .src = from + start, .bytes = bytes);
         }
@@ -690,14 +690,14 @@ PLATFORM_DEVICE_KERNEL(platform_device_stamp_kernel, unsigned long long *stamp, 
 // bytes. The head holds the done word and the answer of a take. A page aligns its start, as the system maps it for the
 // device by whole pages. The record of the note and the round come past the body
 #define PLATFORM_DEVICE_STAGE_HEAD 64u
-#define PLATFORM_DEVICE_STAGE_BYTES ((((unsigned long long)sizeof(PlatformDeviceProbe) + 63ULL) / 64ULL) * 64ULL)
+#define PLATFORM_DEVICE_STAGE_BYTES ((((unsigned long long)EMBED_SIZEOF(PlatformDeviceProbe) + 63ULL) / 64ULL) * 64ULL)
 #define PLATFORM_DEVICE_PAGE_BYTES 4096ULL
 
 // The round of the staging region: its place, on a line of 64 bytes past the record of the note, and its bytes. Each
 // crossing goes through it in pieces. The copy engines thus read and write only pages that the platform registered
 #define PLATFORM_DEVICE_ROUND_PLACE                                                                                    \
-    (((PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote) +     \
-       63ULL) /                                                                                                        \
+    (((PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES +                                                      \
+       (unsigned long long)EMBED_SIZEOF(PlatformDeviceNote) + 63ULL) /                                                 \
       64ULL) *                                                                                                         \
      64ULL)
 #define PLATFORM_DEVICE_ROUND_BYTES (1ULL << 20u)
@@ -705,15 +705,16 @@ PLATFORM_DEVICE_KERNEL(platform_device_stamp_kernel, unsigned long long *stamp, 
 
 // The place in the head of the two stamps of a bounded launch, past the done word and the answer of a take
 #define PLATFORM_DEVICE_STAMP_PLACE 32u
-static_assert(PLATFORM_DEVICE_STAMP_PLACE + (2u * sizeof(unsigned long long)) <= PLATFORM_DEVICE_STAGE_HEAD,
+static_assert(PLATFORM_DEVICE_STAMP_PLACE + (2u * EMBED_SIZEOF(unsigned long long)) <= PLATFORM_DEVICE_STAGE_HEAD,
               "platform: the two stamps of a bounded launch fit in the head of the staging region");
 
 // The place in the head of the word that a refused span of a crossing of a movable cell sets. It is past the answer of
 // a take and before the two stamps
 #define PLATFORM_DEVICE_REFUSED_PLACE 24u
-static_assert((sizeof(embed_atomic_word) + sizeof(PlatformDeviceAnswer) <= PLATFORM_DEVICE_REFUSED_PLACE) &&
-                  (sizeof(embed_atomic_word) + sizeof(PlatformDeviceMovableAnswer) <= PLATFORM_DEVICE_REFUSED_PLACE) &&
-                  (PLATFORM_DEVICE_REFUSED_PLACE + sizeof(unsigned int) <= PLATFORM_DEVICE_STAMP_PLACE),
+static_assert((EMBED_SIZEOF(embed_atomic_word) + EMBED_SIZEOF(PlatformDeviceAnswer) <= PLATFORM_DEVICE_REFUSED_PLACE) &&
+                  (EMBED_SIZEOF(embed_atomic_word) + EMBED_SIZEOF(PlatformDeviceMovableAnswer) <=
+                   PLATFORM_DEVICE_REFUSED_PLACE) &&
+                  (PLATFORM_DEVICE_REFUSED_PLACE + EMBED_SIZEOF(unsigned int) <= PLATFORM_DEVICE_STAMP_PLACE),
               "platform: the refused word lies between the answer of a take and the two stamps");
 
 // the nanoseconds that a wait for the device lasts at max where the program declares none
@@ -732,8 +733,9 @@ static unsigned long long s_epoch;
 // 1 once the host took the memory of the pool of the device
 static int s_device_storage_taken;
 
-// The memory of the pool of the device, NULL before the take. A storage kernel that did not arrive can still write
-// it. Thus the memory stays, and the next take places it again. The close of the device sets it back to NULL
+// The memory of the pool of the device, EMBED_NULL before the take. A storage kernel that did not arrive can still
+// write it. Thus the memory stays, and the next take places it again. The close of the device sets it back to
+// EMBED_NULL
 static void *s_device_pool_memory;
 
 // the bytes of the pool that the process declared through platform_device_pool_declared, 0 for none
@@ -742,7 +744,7 @@ static unsigned long long s_device_declared_bytes;
 extern "C" int platform_device_pool_declared(unsigned long long bytes)
 {
     // a pool that the system gave keeps its bytes. Thus a declaration after it does not apply
-    if ((s_device_storage_taken != 0) || (s_device_pool_memory != NULL))
+    if ((s_device_storage_taken != 0) || (s_device_pool_memory != EMBED_NULL))
     {
         return 0;
     }
@@ -778,7 +780,7 @@ static unsigned long long s_device_pool_bytes;
 static void platform_device_noted(const char *what, unsigned long long count, const char *after)
 {
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[256];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  platform: ");
     mmgr_line_put(&line, what);
     mmgr_line_decimal(&line, count, 1u);
@@ -795,7 +797,7 @@ static void platform_device_refused(unsigned long long bytes, unsigned int place
     static const char *const s_tier_names[3] = {" bytes on the persistent tier", " bytes on the temporary tier",
                                                 " bytes as a movable cell"};
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[512];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "  platform: the pool of the device of ");
     mmgr_line_decimal(&line, s_device_pool_bytes, 1u);
     mmgr_line_put(&line, " bytes cannot meet a cell of ");
@@ -815,7 +817,7 @@ static void platform_device_refused(unsigned long long bytes, unsigned int place
 // last
 static void platform_device_note_drained(void)
 {
-    if (s_stage == NULL)
+    if (s_stage == EMBED_NULL)
     {
         return;
     }
@@ -825,7 +827,8 @@ static void platform_device_note_drained(void)
     {
         return;
     }
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note->text, .cap = sizeof(note->text));
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note->text, .cap = EMBED_SIZEOF(note->text));
     platform_terminal_write(1, note->text, (unsigned long long)length);
     const embed_word dropped = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &note->dropped);
     if (dropped != (embed_word)0u)
@@ -833,7 +836,7 @@ static void platform_device_note_drained(void)
         platform_device_noted("the device found the record of its note taken for ", (unsigned long long)dropped,
                               " notes after it\n");
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = note->text, .bytes = sizeof(note->text), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = note->text, .bytes = EMBED_SIZEOF(note->text), .val = 0);
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->dropped, (embed_word)0u);
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->ready, (embed_word)0u);
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->claim, (embed_word)0u);
@@ -920,7 +923,7 @@ static int platform_device_probed(void)
     }
     // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page. A probe
     // that did not arrive keeps the region, because the probe can still write it. The next call then uses it again
-    if (s_stage_device == NULL)
+    if (s_stage_device == EMBED_NULL)
     {
         // the record of the note of the device comes past the probe, and the round of the crossings past the record
         const unsigned long long stage_bytes = PLATFORM_DEVICE_STAGE_WHOLE;
@@ -931,14 +934,14 @@ static int platform_device_probed(void)
         // Explicit casts take the address of the cell as a word, and the word of the first page in it as an address
         const embed_word page = ((embed_word)s_stage_cell + (embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u)) &
                                 ~(embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u);
-        void *stage_device = NULL;
-        const int taken =
-            (s_stage_cell != NULL) && platform_device_host_mapped((unsigned char *)page, stage_bytes, &stage_device);
+        void *stage_device = EMBED_NULL;
+        const int taken = (s_stage_cell != EMBED_NULL) &&
+                          platform_device_host_mapped((unsigned char *)page, stage_bytes, &stage_device);
         if (!taken)
         {
             // the device has no map of the cell. Thus the cell goes back to the pool
             platform_cell_released(s_stage_cell, platform_place_g_program_owner);
-            s_stage_cell = NULL;
+            s_stage_cell = EMBED_NULL;
             platform_device_noted("the host cannot map a staging region of ", stage_bytes,
                                   " bytes for the device from its pool; a program that needs it defines more "
                                   "program_pool_bytes\n");
@@ -951,7 +954,7 @@ static int platform_device_probed(void)
     // The cell can hold the bytes of an earlier cell of the pool. The record of the note starts at 0, or the drain
     // writes those bytes out as a note
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
-               .bytes = sizeof(PlatformDeviceNote), .val = 0);
+               .bytes = EMBED_SIZEOF(PlatformDeviceNote), .val = 0);
     // The facts of the device. The probe writes them into the body of the staging region, which the host maps. Each
     // limit of a processor then comes from the table
     PlatformDeviceProbe *const probe_host = (PlatformDeviceProbe *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD);
@@ -988,7 +991,7 @@ extern "C" int platform_device_storage_taken(void)
         return 0;
     }
     // A pool that an earlier call took stays. That call's kernel can still write it
-    if (s_device_pool_memory == NULL)
+    if (s_device_pool_memory == EMBED_NULL)
     {
         // the bytes that the process declared, else the bytes that the program defines, else the default
         const unsigned long long declared = (s_device_declared_bytes != 0ULL) ? s_device_declared_bytes
@@ -1003,7 +1006,7 @@ extern "C" int platform_device_storage_taken(void)
             platform_device_stack_read(&stack) &&
             ((stack >= platform_device_stack_bytes()) || platform_device_stack_set(platform_device_stack_bytes()));
         // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
-        void *storage = NULL;
+        void *storage = EMBED_NULL;
         const int taken = stacked && platform_device_memory_taken(bytes, &storage);
         if (!taken)
         {
@@ -1020,7 +1023,7 @@ extern "C" int platform_device_storage_taken(void)
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PlatformDeviceNote *const note_device =
         (PlatformDeviceNote *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
-    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (uint8_t *)s_device_pool_memory,
+    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (embed_u8 *)s_device_pool_memory,
                            s_device_pool_bytes, note_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
@@ -1063,15 +1066,15 @@ static int platform_device_spans_ran(unsigned char *into, const unsigned char *f
 // the pool cannot meet the bytes, which the call notes
 static int platform_device_room_held(unsigned long long bytes, unsigned int place, int ephemeral, void **cell)
 {
-    *cell = NULL;
+    *cell = EMBED_NULL;
     if (!platform_device_storage_taken())
     {
         return 0;
     }
     const PlatformDeviceAnswer *const answer_host =
-        (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+        (const PlatformDeviceAnswer *)(const void *)(s_stage + EMBED_SIZEOF(embed_atomic_word));
     PlatformDeviceAnswer *const answer_device =
-        (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
+        (PlatformDeviceAnswer *)(void *)(s_stage_device + EMBED_SIZEOF(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PLATFORM_DEVICE_LAUNCH(platform_device_taken_kernel, 1, 1, 0u, bytes, place, ephemeral, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
@@ -1079,7 +1082,7 @@ static int platform_device_room_held(unsigned long long bytes, unsigned int plac
         return 0;
     }
     *cell = answer_host->cell;
-    if ((*cell == NULL) && (bytes != 0ULL))
+    if ((*cell == EMBED_NULL) && (bytes != 0ULL))
     {
         platform_device_refused(bytes, place, (ephemeral != 0) ? PLATFORM_TIER_TEMPORARY : PLATFORM_TIER_PERSISTENT,
                                 answer_host->available);
@@ -1091,20 +1094,20 @@ static int platform_device_room_held(unsigned long long bytes, unsigned int plac
 extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int place, int ephemeral, void **cell)
 {
     return platform_device_room_held(bytes, place, ephemeral, cell) &&
-           ((*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes));
+           ((*cell == EMBED_NULL) || platform_device_spans_ran((unsigned char *)*cell, EMBED_NULL, 0u, bytes));
 }
 
 extern "C" void platform_device_given(void *cell, unsigned int place)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         PLATFORM_DEVICE_LAUNCH(platform_device_given_kernel, 1, 1, 0u, cell, place);
     }
 }
 
 // The grid of a crossing of `count` bytes of a movable cell at `offset`, and the wait for it. It reads the bytes into
-// `out` where `out` is not NULL. Else it writes them from `in`, or fills them with `value` where `in` is NULL. 1, or 0
-// where the cell refuses a span or the wait passes its bound
+// `out` where `out` is not EMBED_NULL. Else it writes them from `in`, or fills them with `value` where `in` is
+// EMBED_NULL. 1, or 0 where the cell refuses a span or the wait passes its bound
 static int platform_device_movable_spans_ran(const void *cell, unsigned long long offset, unsigned char *out,
                                              const unsigned char *in, unsigned char value, unsigned long long count)
 {
@@ -1126,15 +1129,15 @@ static int platform_device_movable_spans_ran(const void *cell, unsigned long lon
 // the pool left them. 1, or 0 where the pool cannot meet the cell, which the note of a refusal reports
 static int platform_device_movable_room(unsigned long long bytes, unsigned int place, const void **cell)
 {
-    *cell = NULL;
+    *cell = EMBED_NULL;
     if (!platform_device_storage_taken())
     {
         return 0;
     }
     const PlatformDeviceMovableAnswer *const answer_host =
-        (const PlatformDeviceMovableAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+        (const PlatformDeviceMovableAnswer *)(const void *)(s_stage + EMBED_SIZEOF(embed_atomic_word));
     PlatformDeviceMovableAnswer *const answer_device =
-        (PlatformDeviceMovableAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
+        (PlatformDeviceMovableAnswer *)(void *)(s_stage_device + EMBED_SIZEOF(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PLATFORM_DEVICE_LAUNCH(platform_device_movable_taken_kernel, 1, 1, 0u, bytes, place, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
@@ -1142,7 +1145,7 @@ static int platform_device_movable_room(unsigned long long bytes, unsigned int p
         return 0;
     }
     *cell = answer_host->cell;
-    if ((*cell == NULL) && (bytes != 0ULL))
+    if ((*cell == EMBED_NULL) && (bytes != 0ULL))
     {
         platform_device_refused(bytes, place, PLATFORM_TIER_MOVABLE, answer_host->available);
         return 0;
@@ -1153,12 +1156,12 @@ static int platform_device_movable_room(unsigned long long bytes, unsigned int p
 extern "C" int platform_device_movable_room_taken(unsigned long long bytes, unsigned int place, const void **cell)
 {
     return platform_device_movable_room(bytes, place, cell) &&
-           ((*cell == NULL) || platform_device_movable_spans_ran(*cell, 0ULL, NULL, NULL, 0u, bytes));
+           ((*cell == EMBED_NULL) || platform_device_movable_spans_ran(*cell, 0ULL, EMBED_NULL, EMBED_NULL, 0u, bytes));
 }
 
 extern "C" void platform_device_movable_given(const void *cell, unsigned int place)
 {
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         PLATFORM_DEVICE_LAUNCH(platform_device_movable_given_kernel, 1, 1, 0u, cell, place);
     }
@@ -1167,24 +1170,25 @@ extern "C" void platform_device_movable_given(const void *cell, unsigned int pla
 extern "C" const void *platform_device_movable_grown(const void *cell, unsigned long long held,
                                                      unsigned long long bytes, unsigned int place)
 {
-    const void *grown = NULL;
-    if ((bytes == 0ULL) || !platform_device_movable_room(bytes, place, &grown) || (grown == NULL))
+    const void *grown = EMBED_NULL;
+    if ((bytes == 0ULL) || !platform_device_movable_room(bytes, place, &grown) || (grown == EMBED_NULL))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned long long kept = (held < bytes) ? held : bytes;
     // The kept bytes stay on the device. The span grid reads them out of the old cell into a temporary cell of `kept`
     // bytes. It then writes them from there into the new cell. The temporary cell goes back before the call returns
-    void *working = NULL;
-    const int moved = (kept == 0ULL) ||
-                      (platform_device_room_held(kept, place, 1, &working) &&
-                       platform_device_movable_spans_ran(cell, 0ULL, (unsigned char *)working, NULL, 0u, kept) &&
-                       platform_device_movable_spans_ran(grown, 0ULL, NULL, (const unsigned char *)working, 0u, kept));
+    void *working = EMBED_NULL;
+    const int moved =
+        (kept == 0ULL) ||
+        (platform_device_room_held(kept, place, 1, &working) &&
+         platform_device_movable_spans_ran(cell, 0ULL, (unsigned char *)working, EMBED_NULL, 0u, kept) &&
+         platform_device_movable_spans_ran(grown, 0ULL, EMBED_NULL, (const unsigned char *)working, 0u, kept));
     platform_device_given(working, place);
-    if ((moved == 0) || !platform_device_movable_spans_ran(grown, kept, NULL, NULL, 0u, bytes - kept))
+    if ((moved == 0) || !platform_device_movable_spans_ran(grown, kept, EMBED_NULL, EMBED_NULL, 0u, bytes - kept))
     {
         platform_device_movable_given(grown, place);
-        return NULL;
+        return EMBED_NULL;
     }
     platform_device_movable_given(cell, place);
     return grown;
@@ -1196,13 +1200,13 @@ extern "C" const void *platform_device_movable_grown(const void *cell, unsigned 
 extern "C" int platform_device_movable_crossed_into(const void *cell, unsigned long long offset, const void *bytes,
                                                     unsigned long long count, unsigned int place)
 {
-    void *working = NULL;
+    void *working = EMBED_NULL;
     // Explicit cast takes the bytes of the host as the source of the carry, which the carry only reads
     const int crossed =
         platform_device_room_held(count, place, 1, &working) &&
         ((count == 0ULL) ||
          (platform_device_crossing_carried(1, (void *)bytes, working, count) &&
-          platform_device_movable_spans_ran(cell, offset, NULL, (const unsigned char *)working, 0u, count)));
+          platform_device_movable_spans_ran(cell, offset, EMBED_NULL, (const unsigned char *)working, 0u, count)));
     platform_device_given(working, place);
     return crossed;
 }
@@ -1210,12 +1214,12 @@ extern "C" int platform_device_movable_crossed_into(const void *cell, unsigned l
 extern "C" int platform_device_movable_crossed_out(void *bytes, const void *cell, unsigned long long offset,
                                                    unsigned long long count, unsigned int place)
 {
-    void *working = NULL;
+    void *working = EMBED_NULL;
     // Explicit cast takes the address of the device as its bytes
     const int crossed = platform_device_room_held(count, place, 1, &working) &&
-                        ((count == 0ULL) ||
-                         (platform_device_movable_spans_ran(cell, offset, (unsigned char *)working, NULL, 0u, count) &&
-                          platform_device_crossing_carried(0, bytes, working, count)));
+                        ((count == 0ULL) || (platform_device_movable_spans_ran(cell, offset, (unsigned char *)working,
+                                                                               EMBED_NULL, 0u, count) &&
+                                             platform_device_crossing_carried(0, bytes, working, count)));
     platform_device_given(working, place);
     return crossed;
 }
@@ -1225,7 +1229,7 @@ extern "C" int platform_device_movable_copied_out(void *into, const void *cell, 
 {
     // Explicit cast takes the address of the device as its bytes
     return platform_device_storage_taken() &&
-           platform_device_movable_spans_ran(cell, offset, (unsigned char *)into, NULL, 0u, count);
+           platform_device_movable_spans_ran(cell, offset, (unsigned char *)into, EMBED_NULL, 0u, count);
 }
 
 extern "C" int platform_device_movable_copied_in(const void *cell, unsigned long long offset, const void *from,
@@ -1233,13 +1237,14 @@ extern "C" int platform_device_movable_copied_in(const void *cell, unsigned long
 {
     // Explicit cast takes the address of the device as its bytes
     return platform_device_storage_taken() &&
-           platform_device_movable_spans_ran(cell, offset, NULL, (const unsigned char *)from, 0u, count);
+           platform_device_movable_spans_ran(cell, offset, EMBED_NULL, (const unsigned char *)from, 0u, count);
 }
 
 extern "C" int platform_device_movable_filled(const void *cell, unsigned long long offset, unsigned char value,
                                               unsigned long long count)
 {
-    return platform_device_storage_taken() && platform_device_movable_spans_ran(cell, offset, NULL, NULL, value, count);
+    return platform_device_storage_taken() &&
+           platform_device_movable_spans_ran(cell, offset, EMBED_NULL, EMBED_NULL, value, count);
 }
 
 // The crossings of the host and the device go on the copy engines (platform_device_crossing_carried)
@@ -1257,7 +1262,8 @@ extern "C" int platform_device_crossed_out(void *bytes, const void *from, unsign
 
 extern "C" int platform_device_filled(void *into, unsigned char value, unsigned long long count)
 {
-    return platform_device_storage_taken() && platform_device_spans_ran((unsigned char *)into, NULL, value, count);
+    return platform_device_storage_taken() &&
+           platform_device_spans_ran((unsigned char *)into, EMBED_NULL, value, count);
 }
 
 extern "C" int platform_device_copied(void *into, const void *from, unsigned long long count)
@@ -1279,7 +1285,7 @@ extern "C" int platform_device_waited(void)
         return 0;
     }
     // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Protocol.lean orders
-    return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
+    return platform_device_storage_taken() && platform_device_spans_ran(EMBED_NULL, EMBED_NULL, 0u, 0ULL);
 }
 
 extern "C" unsigned int platform_device_job_blocks(unsigned int threads)
@@ -1337,14 +1343,14 @@ static int platform_device_scanned(const Word *in, Word *out, unsigned long long
     const unsigned long long wanted = (count + (PLATFORM_DEVICE_SCAN_THREADS - 1u)) / PLATFORM_DEVICE_SCAN_THREADS;
     const unsigned long long tiles = (wanted < PLATFORM_DEVICE_SCAN_TILES) ? wanted : PLATFORM_DEVICE_SCAN_TILES;
     const unsigned long long tile = (count + (tiles - 1u)) / tiles;
-    void *sums = NULL;
-    if (!platform_device_room_taken(tiles * sizeof(Word), platform_place_g_program_owner, 1, &sums))
+    void *sums = EMBED_NULL;
+    if (!platform_device_room_taken(tiles * EMBED_SIZEOF(Word), platform_place_g_program_owner, 1, &sums))
     {
         return 0;
     }
     // Explicit casts take a count of tiles at max PLATFORM_DEVICE_SCAN_TILES, which an unsigned int holds
     // the kernels of the width of the word
-    if constexpr (sizeof(Word) == sizeof(unsigned int))
+    if constexpr (EMBED_SIZEOF(Word) == EMBED_SIZEOF(unsigned int))
     {
         PLATFORM_DEVICE_LAUNCH(platform_device_tiles_summed_u32_kernel, (unsigned int)tiles,
                                PLATFORM_DEVICE_SCAN_THREADS, 0u, in, (Word *)sums, count, tile);
@@ -1397,8 +1403,8 @@ extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned 
     {
         return 0;
     }
-    void *places = NULL;
-    if (!platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1, &places))
+    void *places = EMBED_NULL;
+    if (!platform_device_room_taken(count * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1, &places))
     {
         return 0;
     }
@@ -1408,20 +1414,20 @@ extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned 
     unsigned int last_flag = 0u;
     unsigned int last_place = 0u;
     // the flag of the last byte, before the prefix sum writes its place over it (count_split)
-    int ok = platform_device_crossed_out(&last_flag, &place_words[count - 1ULL], sizeof(last_flag)) &&
+    int ok = platform_device_crossed_out(&last_flag, &place_words[count - 1ULL], EMBED_SIZEOF(last_flag)) &&
              platform_device_scanned_u32(place_words, place_words, count, 0);
     if (ok)
     {
         PLATFORM_DEVICE_LAUNCH(platform_device_selected_kernel, platform_device_walk_blocks(count),
                                PLATFORM_DEVICE_SPAN_THREADS, 0u, in, place_words, out, count);
-        ok = platform_device_crossed_out(&last_place, &place_words[count - 1ULL], sizeof(last_place));
+        ok = platform_device_crossed_out(&last_place, &place_words[count - 1ULL], EMBED_SIZEOF(last_place));
     }
     platform_device_given(places, platform_place_g_program_owner);
     *retained = (ok != 0) ? ((unsigned long long)last_place + last_flag) : 0ULL;
     return ok;
 }
 
-// The radix sort of `count` keys of the device at `keys`, with a value of each at `values` where it is not NULL
+// The radix sort of `count` keys of the device at `keys`, with a value of each at `values` where it is not EMBED_NULL
 // (Crossing/Sort.lean, `placed_order`). Each pass of 8 bits places the keys in the second cells of the caller, and the
 // next pass places them back. A key of 32 or 64 bits takes an even count of passes. The sorted keys are thus at `keys`
 // at the end. 1, or 0 where the pool or the wait refuses, or where `count` passes 2^32 - 1
@@ -1437,9 +1443,9 @@ static int platform_device_sorted(Key *keys, Key *keys_other, unsigned int *valu
     {
         return 0;
     }
-    void *counts = NULL;
+    void *counts = EMBED_NULL;
     int ok = platform_device_room_taken((unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS *
-                                            sizeof(unsigned int),
+                                            EMBED_SIZEOF(unsigned int),
                                         platform_place_g_program_owner, 1, &counts);
     const unsigned long long run = (count + (PLATFORM_DEVICE_SORT_RUNS - 1u)) / PLATFORM_DEVICE_SORT_RUNS;
     const unsigned int blocks = PLATFORM_DEVICE_SORT_RUNS / PLATFORM_DEVICE_SPAN_THREADS;
@@ -1447,10 +1453,10 @@ static int platform_device_sorted(Key *keys, Key *keys_other, unsigned int *valu
     Key *to_keys = keys_other;
     unsigned int *from_values = values;
     unsigned int *to_values = values_other;
-    for (unsigned int shift = 0u; (ok != 0) && (shift < (8u * sizeof(Key))); shift += 8u)
+    for (unsigned int shift = 0u; (ok != 0) && (shift < (8u * EMBED_SIZEOF(Key))); shift += 8u)
     {
         // the kernels of the width of the key
-        if constexpr (sizeof(Key) == sizeof(unsigned int))
+        if constexpr (EMBED_SIZEOF(Key) == EMBED_SIZEOF(unsigned int))
         {
             PLATFORM_DEVICE_LAUNCH(platform_device_digits_counted_u32_kernel, blocks, PLATFORM_DEVICE_SPAN_THREADS, 0u,
                                    from_keys, count, run, shift, (unsigned int *)counts);
@@ -1465,7 +1471,7 @@ static int platform_device_sorted(Key *keys, Key *keys_other, unsigned int *valu
                                         (unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS, 0);
         if (ok != 0)
         {
-            if constexpr (sizeof(Key) == sizeof(unsigned int))
+            if constexpr (EMBED_SIZEOF(Key) == EMBED_SIZEOF(unsigned int))
             {
                 PLATFORM_DEVICE_LAUNCH(platform_device_digits_placed_u32_kernel, blocks, PLATFORM_DEVICE_SPAN_THREADS,
                                        0u, from_keys, from_values, to_keys, to_values, count, run, shift,
@@ -1499,7 +1505,7 @@ extern "C" int platform_device_pairs_sorted_u32(unsigned int *keys, unsigned int
 extern "C" int platform_device_keys_sorted_u64(unsigned long long *keys, unsigned long long *keys_other,
                                                unsigned long long count)
 {
-    return platform_device_sorted<unsigned long long>(keys, keys_other, NULL, NULL, count);
+    return platform_device_sorted<unsigned long long>(keys, keys_other, EMBED_NULL, EMBED_NULL, count);
 }
 
 extern "C" int platform_device_most_i32(const int *in, int *out, unsigned long long count)
@@ -1511,8 +1517,8 @@ extern "C" int platform_device_most_i32(const int *in, int *out, unsigned long l
     const unsigned long long wanted = (count + (PLATFORM_DEVICE_MOST_THREADS - 1u)) / PLATFORM_DEVICE_MOST_THREADS;
     const unsigned long long tiles = (wanted < PLATFORM_DEVICE_MOST_TILES) ? wanted : PLATFORM_DEVICE_MOST_TILES;
     const unsigned long long tile = (count + (tiles - 1u)) / tiles;
-    void *most = NULL;
-    if (!platform_device_room_taken(tiles * sizeof(unsigned int), platform_place_g_program_owner, 1, &most))
+    void *most = EMBED_NULL;
+    if (!platform_device_room_taken(tiles * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1, &most))
     {
         return 0;
     }
@@ -1544,9 +1550,10 @@ extern "C" unsigned long long platform_device_scanned_bytes(unsigned long long c
 extern "C" unsigned long long platform_device_selected_bytes(unsigned long long count)
 {
     // the cell of the places of the bytes, and the prefix sum of the places that runs while the call holds it
-    return ((count == 0ULL) || (count > 0xFFFFFFFFULL)) ? 0ULL
-                                                        : (platform_cell_bytes(count * sizeof(unsigned int)) +
-                                                           platform_device_scanned_bytes(count, sizeof(unsigned int)));
+    return ((count == 0ULL) || (count > 0xFFFFFFFFULL))
+               ? 0ULL
+               : (platform_cell_bytes(count * EMBED_SIZEOF(unsigned int)) +
+                  platform_device_scanned_bytes(count, EMBED_SIZEOF(unsigned int)));
 }
 
 extern "C" unsigned long long platform_device_sorted_bytes(unsigned long long count)
@@ -1554,9 +1561,10 @@ extern "C" unsigned long long platform_device_sorted_bytes(unsigned long long co
     // the cell of the counts of each digit in each run, and the prefix sum of the counts that runs while the call
     // holds it
     const unsigned long long counts = (unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS;
-    return ((count < 2ULL) || (count > 0xFFFFFFFFULL)) ? 0ULL
-                                                       : (platform_cell_bytes(counts * sizeof(unsigned int)) +
-                                                          platform_device_scanned_bytes(counts, sizeof(unsigned int)));
+    return ((count < 2ULL) || (count > 0xFFFFFFFFULL))
+               ? 0ULL
+               : (platform_cell_bytes(counts * EMBED_SIZEOF(unsigned int)) +
+                  platform_device_scanned_bytes(counts, EMBED_SIZEOF(unsigned int)));
 }
 
 extern "C" unsigned long long platform_device_most_bytes(unsigned long long count)
@@ -1564,7 +1572,7 @@ extern "C" unsigned long long platform_device_most_bytes(unsigned long long coun
     // the cell of the maximum of each tile
     const unsigned long long tiles =
         platform_device_tiles(count, PLATFORM_DEVICE_MOST_THREADS, PLATFORM_DEVICE_MOST_TILES);
-    return (count == 0ULL) ? 0ULL : platform_cell_bytes(tiles * sizeof(unsigned int));
+    return (count == 0ULL) ? 0ULL : platform_cell_bytes(tiles * EMBED_SIZEOF(unsigned int));
 }
 
 extern "C" int platform_device_counted(int *count)
@@ -1597,9 +1605,9 @@ extern "C" int platform_device_free_read(unsigned long long *bytes)
         return 0;
     }
     const PlatformDeviceAnswer *const answer_host =
-        (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+        (const PlatformDeviceAnswer *)(const void *)(s_stage + EMBED_SIZEOF(embed_atomic_word));
     PlatformDeviceAnswer *const answer_device =
-        (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
+        (PlatformDeviceAnswer *)(void *)(s_stage_device + EMBED_SIZEOF(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PLATFORM_DEVICE_LAUNCH(platform_device_available_kernel, 1, 1, 0u, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
@@ -1673,7 +1681,7 @@ static int s_driver_open;
 // the last status other than 0 that the driver gave a call of a library, or 0
 static int s_driver_status;
 
-// the address of the entry point `name` of the driver, or NULL
+// the address of the entry point `name` of the driver, or EMBED_NULL
 static void *platform_device_entry(void *library, const char *name)
 {
     return platform_library_symbol(library, name);
@@ -1694,7 +1702,7 @@ static int platform_device_driver_opened(void)
 #else
         void *const library = platform_library_opened("libcuda.so.1");
 #endif
-        if (library == NULL)
+        if (library == EMBED_NULL)
         {
             return 0;
         }
@@ -1734,20 +1742,23 @@ static int platform_device_driver_opened(void)
         *(void **)&s_driver.stream_event_waited = platform_device_entry(library, "cuStreamWaitEvent");
         *(void **)&s_driver.copied_into_async = platform_device_entry(library, "cuMemcpyHtoDAsync_v2");
         *(void **)&s_driver.copied_out_async = platform_device_entry(library, "cuMemcpyDtoHAsync_v2");
-        const int taken =
-            (s_driver.init != NULL) & (s_driver.device_get != NULL) & (s_driver.context_retain != NULL) &
-            (s_driver.context_released != NULL) & (s_driver.context_set != NULL) & (s_driver.module_load != NULL) &
-            (s_driver.function_get != NULL) & (s_driver.module_unload != NULL) & (s_driver.launch != NULL) &
-            (s_driver.function_attribute_set != NULL) & (s_driver.function_attribute_get != NULL) &
-            (s_driver.blocks_each != NULL) & (s_driver.device_attribute != NULL) & (s_driver.uuid != NULL) &
-            (s_driver.luid != NULL) & (s_driver.memory_total != NULL) & (s_driver.context_synchronize != NULL) &
-            (s_driver.error_name != NULL) & (s_driver.stream_query != NULL) & (s_driver.limit_get != NULL) &
-            (s_driver.limit_set != NULL) & (s_driver.memory_allocated != NULL) & (s_driver.host_registered != NULL) &
-            (s_driver.host_device_pointer != NULL) & (s_driver.host_unregistered != NULL) &
-            (s_driver.stream_created != NULL) & (s_driver.event_created != NULL) & (s_driver.event_destroyed != NULL) &
-            (s_driver.event_recorded != NULL) & (s_driver.event_synchronized != NULL) &
-            (s_driver.event_queried != NULL) & (s_driver.stream_event_waited != NULL) &
-            (s_driver.copied_into_async != NULL) & (s_driver.copied_out_async != NULL);
+        const int taken = (s_driver.init != EMBED_NULL) & (s_driver.device_get != EMBED_NULL) &
+                          (s_driver.context_retain != EMBED_NULL) & (s_driver.context_released != EMBED_NULL) &
+                          (s_driver.context_set != EMBED_NULL) & (s_driver.module_load != EMBED_NULL) &
+                          (s_driver.function_get != EMBED_NULL) & (s_driver.module_unload != EMBED_NULL) &
+                          (s_driver.launch != EMBED_NULL) & (s_driver.function_attribute_set != EMBED_NULL) &
+                          (s_driver.function_attribute_get != EMBED_NULL) & (s_driver.blocks_each != EMBED_NULL) &
+                          (s_driver.device_attribute != EMBED_NULL) & (s_driver.uuid != EMBED_NULL) &
+                          (s_driver.luid != EMBED_NULL) & (s_driver.memory_total != EMBED_NULL) &
+                          (s_driver.context_synchronize != EMBED_NULL) & (s_driver.error_name != EMBED_NULL) &
+                          (s_driver.stream_query != EMBED_NULL) & (s_driver.limit_get != EMBED_NULL) &
+                          (s_driver.limit_set != EMBED_NULL) & (s_driver.memory_allocated != EMBED_NULL) &
+                          (s_driver.host_registered != EMBED_NULL) & (s_driver.host_device_pointer != EMBED_NULL) &
+                          (s_driver.host_unregistered != EMBED_NULL) & (s_driver.stream_created != EMBED_NULL) &
+                          (s_driver.event_created != EMBED_NULL) & (s_driver.event_destroyed != EMBED_NULL) &
+                          (s_driver.event_recorded != EMBED_NULL) & (s_driver.event_synchronized != EMBED_NULL) &
+                          (s_driver.event_queried != EMBED_NULL) & (s_driver.stream_event_waited != EMBED_NULL) &
+                          (s_driver.copied_into_async != EMBED_NULL) & (s_driver.copied_out_async != EMBED_NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
@@ -1760,7 +1771,7 @@ static int platform_device_driver_opened(void)
         if (!platform_at_close(platform_device_closed))
         {
             (void)s_driver.context_released(s_driver_device);
-            s_driver_context = NULL;
+            s_driver_context = EMBED_NULL;
             platform_device_noted("the close has no room for the hook of the device, which stays closed: ",
                                   (unsigned long long)PLATFORM_CLOSE_HOOKS, " hooks\n");
             return 0;
@@ -1788,35 +1799,35 @@ static int platform_device_program_loaded(void)
     {
         s_program_tried = 1;
         char path[PLATFORM_PATH_BYTES];
-        const embed_word length = platform_module_path(path, sizeof(path) - 8u);
+        const embed_word length = platform_module_path(path, EMBED_SIZEOF(path) - 8u);
         const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
         const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
         const char *const folder = (back > slash) ? back : slash;
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '.');
         // Explicit cast takes the place of the extension, past the folder, as the end of the stem
         const embed_word stem =
-            ((dot != NULL) && ((folder == NULL) || (dot > folder))) ? (embed_word)(dot - path) : length;
+            ((dot != EMBED_NULL) && ((folder == EMBED_NULL) || (dot > folder))) ? (embed_word)(dot - path) : length;
         int major = 0;
         int minor = 0;
         const int known = (s_driver.device_attribute(&major, PLATFORM_DEVICE_ATTRIBUTE_MAJOR, s_driver_device) == 0) &&
                           (s_driver.device_attribute(&minor, PLATFORM_DEVICE_ATTRIBUTE_MINOR, s_driver_device) == 0);
-        VerbaLinea line = mmgr_line_over(path + stem, sizeof(path) - stem);
+        VerbaLinea line = mmgr_line_over(path + stem, EMBED_SIZEOF(path) - stem);
         mmgr_line_put(&line, ".sm_");
         mmgr_line_decimal_signed(&line, major);
         mmgr_line_decimal_signed(&line, minor);
         mmgr_line_put(&line, ".cubin");
         const int named = known && (mmgr_line_finish(&line) != 0u) && mmgr_line_ok(&line);
-        PlatformFile *const file = ((length != 0u) && named) ? platform_file_open(path, "rb") : NULL;
-        const long long size = ((file != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0))
+        PlatformFile *const file = ((length != 0u) && named) ? platform_file_open(path, "rb") : EMBED_NULL;
+        const long long size = ((file != EMBED_NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0))
                                    ? platform_file_tell(file)
                                    : -1LL;
         // Explicit casts take the size of the file, which a cell counts
         void *const image = (size > 0LL) ? platform_cell_taken((unsigned long long)size, platform_place_g_program_owner,
                                                                PLATFORM_TIER_TEMPORARY)
-                                         : NULL;
-        const int read = (image != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+                                         : EMBED_NULL;
+        const int read = (image != EMBED_NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
                          (platform_file_read_items(image, 1u, (embed_word)size, file) == (embed_word)size);
-        if (file != NULL)
+        if (file != EMBED_NULL)
         {
             (void)platform_file_close(file);
         }
@@ -1824,12 +1835,12 @@ static int platform_device_program_loaded(void)
         platform_cell_released(image, platform_place_g_program_owner);
         if (!loaded)
         {
-            s_program_module = NULL;
+            s_program_module = EMBED_NULL;
             platform_device_noted("the cubin beside the program is not there, or the driver refused it, status ",
                                   (unsigned long long)s_driver_status, "\n");
         }
     }
-    return s_program_module != NULL;
+    return s_program_module != EMBED_NULL;
 }
 
 extern "C" int platform_device_kernel_launched(PlatformDeviceKernelHandle *handle, PlatformDeviceDims blocks,
@@ -1840,16 +1851,17 @@ extern "C" int platform_device_kernel_launched(PlatformDeviceKernelHandle *handl
         s_launch_refused = 1;
         return 0;
     }
-    if (((handle->kernel == NULL) || (handle->opening != s_program_opening)) &&
+    if (((handle->kernel == EMBED_NULL) || (handle->opening != s_program_opening)) &&
         !platform_device_status_recorded(s_driver.function_get(&handle->kernel, s_program_module, handle->name)))
     {
-        handle->kernel = NULL;
+        handle->kernel = EMBED_NULL;
         s_launch_refused = 1;
         return 0;
     }
     handle->opening = s_program_opening;
-    const int launched = platform_device_status_recorded(s_driver.launch(
-        handle->kernel, blocks.x, blocks.y, blocks.z, threads.x, threads.y, threads.z, shared_bytes, NULL, args, NULL));
+    const int launched = platform_device_status_recorded(s_driver.launch(handle->kernel, blocks.x, blocks.y, blocks.z,
+                                                                         threads.x, threads.y, threads.z, shared_bytes,
+                                                                         EMBED_NULL, args, EMBED_NULL));
     s_launch_refused = s_launch_refused || !launched;
     return launched;
 }
@@ -1884,7 +1896,7 @@ static int platform_device_memory_taken(unsigned long long bytes, void **memory)
     // Explicit casts take the count of bytes in memory, which an embed_word counts. They take the address of the device
     // as an address of the program, which the unified address space shares
     const int taken = s_driver.memory_allocated(&address, (embed_word)bytes) == 0;
-    *memory = taken ? (void *)address : NULL;
+    *memory = taken ? (void *)address : EMBED_NULL;
     return taken;
 }
 
@@ -1907,7 +1919,7 @@ static int platform_device_host_mapped(void *host, unsigned long long bytes, voi
     }
     // Explicit cast takes the address of the device as an address of the program, which the unified address space
     // shares
-    *device = mapped ? (void *)address : NULL;
+    *device = mapped ? (void *)address : EMBED_NULL;
     return mapped;
 }
 
@@ -1994,72 +2006,72 @@ static void platform_device_closed(void)
     if (s_driver_open != 0)
     {
         (void)s_driver.context_set(s_driver_context);
-        if (s_stage != NULL)
+        if (s_stage != EMBED_NULL)
         {
             (void)platform_device_host_let_go(s_stage);
         }
         (void)s_driver.context_released(s_driver_device);
     }
     s_driver_open = 0;
-    s_driver_context = NULL;
+    s_driver_context = EMBED_NULL;
     // the next open maps a new staging region, which the probe does
     s_device_probed = 0;
     s_device_storage_taken = 0;
-    s_device_pool_memory = NULL;
+    s_device_pool_memory = EMBED_NULL;
     s_device_pool_bytes = 0ULL;
-    s_stage_cell = NULL;
-    s_stage = NULL;
-    s_stage_device = NULL;
+    s_stage_cell = EMBED_NULL;
+    s_stage = EMBED_NULL;
+    s_stage_device = EMBED_NULL;
     s_arrivals = 0ULL;
     s_epoch = 0ULL;
     s_program_tried = 0;
-    s_program_module = NULL;
+    s_program_module = EMBED_NULL;
     s_program_opening += 1ULL;
     s_launch_refused = 0;
-    s_carry_stream = NULL;
+    s_carry_stream = EMBED_NULL;
     s_carry_stream_state = 0;
-    s_crossing_after.event = NULL;
-    s_crossing_done.event = NULL;
+    s_crossing_after.event = EMBED_NULL;
+    s_crossing_done.event = EMBED_NULL;
 }
 
 extern "C" int platform_device_mark_begun(PlatformDeviceMark *mark)
 {
-    mark->event = NULL;
+    mark->event = EMBED_NULL;
     return platform_device_storage_taken() &&
            (s_driver.event_created(&mark->event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0);
 }
 
 extern "C" void platform_device_mark_ended(PlatformDeviceMark *mark)
 {
-    if (mark->event != NULL)
+    if (mark->event != EMBED_NULL)
     {
         (void)s_driver.event_destroyed(mark->event);
-        mark->event = NULL;
+        mark->event = EMBED_NULL;
     }
 }
 
 extern "C" int platform_device_marked(PlatformDeviceMark *mark)
 {
-    return (mark->event != NULL) && (s_driver.event_recorded(mark->event, NULL) == 0);
+    return (mark->event != EMBED_NULL) && (s_driver.event_recorded(mark->event, EMBED_NULL) == 0);
 }
 
 extern "C" int platform_device_mark_ordered(const PlatformDeviceMark *mark)
 {
-    return (mark->event != NULL) && (s_driver.stream_event_waited(NULL, mark->event, 0u) == 0);
+    return (mark->event != EMBED_NULL) && (s_driver.stream_event_waited(EMBED_NULL, mark->event, 0u) == 0);
 }
 
 extern "C" int platform_device_mark_waited(const PlatformDeviceMark *mark)
 {
-    return (mark->event != NULL) && (s_driver.event_synchronized(mark->event) == 0);
+    return (mark->event != EMBED_NULL) && (s_driver.event_synchronized(mark->event) == 0);
 }
 
-// The stream of the copy engines waits for `after` where it is not NULL. `done` marks the end of the copy that the
-// caller puts on the stream next
+// The stream of the copy engines waits for `after` where it is not EMBED_NULL. `done` marks the end of the copy that
+// the caller puts on the stream next
 static int platform_device_carry_ordered(const PlatformDeviceMark *after)
 {
     return platform_device_carry_stream_made() &&
-           ((after == NULL) ||
-            ((after->event != NULL) && (s_driver.stream_event_waited(s_carry_stream, after->event, 0u) == 0)));
+           ((after == EMBED_NULL) ||
+            ((after->event != EMBED_NULL) && (s_driver.stream_event_waited(s_carry_stream, after->event, 0u) == 0)));
 }
 
 extern "C" int platform_device_carried_into(void *into, const void *bytes, unsigned long long count,
@@ -2067,7 +2079,7 @@ extern "C" int platform_device_carried_into(void *into, const void *bytes, unsig
 {
     // Explicit casts take the address of the device as an integer of the driver, which the unified address space
     // shares. They take the count of bytes as an embed_word
-    return platform_device_carry_ordered(after) && (done->event != NULL) &&
+    return platform_device_carry_ordered(after) && (done->event != EMBED_NULL) &&
            (s_driver.copied_into_async((unsigned long long)into, bytes, (embed_word)count, s_carry_stream) == 0) &&
            (s_driver.event_recorded(done->event, s_carry_stream) == 0);
 }
@@ -2077,7 +2089,7 @@ extern "C" int platform_device_carried_out(void *bytes, const void *from, unsign
 {
     // Explicit casts take the address of the device as an integer of the driver, which the unified address space
     // shares. They take the count of bytes as an embed_word
-    return platform_device_carry_ordered(after) && (done->event != NULL) &&
+    return platform_device_carry_ordered(after) && (done->event != EMBED_NULL) &&
            (s_driver.copied_out_async(bytes, (unsigned long long)from, (embed_word)count, s_carry_stream) == 0) &&
            (s_driver.event_recorded(done->event, s_carry_stream) == 0);
 }
@@ -2187,11 +2199,11 @@ static int s_linker_tried;
 static int s_linker_open;
 
 // The library `stem` of the toolkit of the build opened by name: <stem>64_<major>0_0.dll on Windows, else
-// lib<stem>.so.<major>, then lib<stem>.so. The handle, or NULL
+// lib<stem>.so.<major>, then lib<stem>.so. The handle, or EMBED_NULL
 static void *platform_device_toolkit_opened(const char *windows_stem, const char *stem)
 {
     char name[64];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
 #if defined(_WIN32)
     mmgr_line_put(&line, windows_stem);
     mmgr_line_decimal_signed(&line, PLATFORM_DEVICE_TOOLKIT_MAJOR);
@@ -2206,11 +2218,11 @@ static void *platform_device_toolkit_opened(const char *windows_stem, const char
     mmgr_line_decimal_signed(&line, PLATFORM_DEVICE_TOOLKIT_MAJOR);
     (void)mmgr_line_finish(&line);
     void *const library = platform_library_opened(name);
-    if (library != NULL)
+    if (library != EMBED_NULL)
     {
         return library;
     }
-    VerbaLinea bare = mmgr_line_over(name, sizeof(name));
+    VerbaLinea bare = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&bare, "lib");
     mmgr_line_put(&bare, stem);
     mmgr_line_put(&bare, ".so");
@@ -2225,12 +2237,12 @@ extern "C" const PlatformDeviceCompiler *platform_device_compiler_opened(void)
     {
         s_compiler_tried = 1;
         void *const library = platform_device_toolkit_opened("nvrtc64_", "nvrtc");
-        if (library == NULL)
+        if (library == EMBED_NULL)
         {
             platform_device_noted("the compiler of the device, NVRTC, is not there ", 0ULL, "\n");
-            return NULL;
+            return EMBED_NULL;
         }
-        int (*version)(int *, int *) = NULL;
+        int (*version)(int *, int *) = EMBED_NULL;
         // the address of each entry point is the function that NVRTC exports under that name, which takes what its
         // member allows. The platform turns an object pointer into a function pointer here and nowhere else
         *(void **)&version = platform_device_entry(library, "nvrtcVersion");
@@ -2245,21 +2257,22 @@ extern "C" const PlatformDeviceCompiler *platform_device_compiler_opened(void)
         *(void **)&s_compiler.log_size = platform_device_entry(library, "nvrtcGetProgramLogSize");
         *(void **)&s_compiler.log = platform_device_entry(library, "nvrtcGetProgramLog");
         *(void **)&s_compiler.destroy = platform_device_entry(library, "nvrtcDestroyProgram");
-        s_compiler_open = (version != NULL) && (s_compiler.create != NULL) && (s_compiler.compile != NULL) &&
-                          (s_compiler.cubin_size != NULL) && (s_compiler.cubin != NULL) &&
-                          (s_compiler.ltoir_size != NULL) && (s_compiler.ltoir != NULL) &&
-                          (s_compiler.log_size != NULL) && (s_compiler.log != NULL) && (s_compiler.destroy != NULL) &&
+        s_compiler_open = (version != EMBED_NULL) && (s_compiler.create != EMBED_NULL) &&
+                          (s_compiler.compile != EMBED_NULL) && (s_compiler.cubin_size != EMBED_NULL) &&
+                          (s_compiler.cubin != EMBED_NULL) && (s_compiler.ltoir_size != EMBED_NULL) &&
+                          (s_compiler.ltoir != EMBED_NULL) && (s_compiler.log_size != EMBED_NULL) &&
+                          (s_compiler.log != EMBED_NULL) && (s_compiler.destroy != EMBED_NULL) &&
                           (version(&s_compiler.major, &s_compiler.minor) == PLATFORM_DEVICE_COMPILER_DONE);
     }
-    return (s_compiler_open != 0) ? &s_compiler : NULL;
+    return (s_compiler_open != 0) ? &s_compiler : EMBED_NULL;
 }
 
 // the address of one call of nvJitLink by its versioned name, __nvJitLink<call>_<major>_<minor> of the toolkit of the
-// build, or NULL
+// build, or EMBED_NULL
 static void *platform_device_linker_entry(void *library, const char *call)
 {
     char name[64];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&line, "__nvJitLink");
     mmgr_line_put(&line, call);
     mmgr_line_put(&line, "_");
@@ -2276,10 +2289,10 @@ extern "C" const PlatformDeviceLinker *platform_device_linker_opened(void)
     {
         s_linker_tried = 1;
         void *const library = platform_device_toolkit_opened("nvJitLink_", "nvJitLink");
-        if (library == NULL)
+        if (library == EMBED_NULL)
         {
             platform_device_noted("the linker of the device, nvJitLink, is not there ", 0ULL, "\n");
-            return NULL;
+            return EMBED_NULL;
         }
         // the address of each entry point is the function that nvJitLink exports under that name, which takes what
         // its member allows. The platform turns an object pointer into a function pointer here and nowhere else
@@ -2291,11 +2304,12 @@ extern "C" const PlatformDeviceLinker *platform_device_linker_opened(void)
         *(void **)&s_linker.log_size = platform_device_linker_entry(library, "GetErrorLogSize");
         *(void **)&s_linker.log = platform_device_linker_entry(library, "GetErrorLog");
         *(void **)&s_linker.destroy = platform_device_linker_entry(library, "Destroy");
-        s_linker_open = (s_linker.create != NULL) && (s_linker.add != NULL) && (s_linker.complete != NULL) &&
-                        (s_linker.cubin_size != NULL) && (s_linker.cubin != NULL) && (s_linker.log_size != NULL) &&
-                        (s_linker.log != NULL) && (s_linker.destroy != NULL);
+        s_linker_open = (s_linker.create != EMBED_NULL) && (s_linker.add != EMBED_NULL) &&
+                        (s_linker.complete != EMBED_NULL) && (s_linker.cubin_size != EMBED_NULL) &&
+                        (s_linker.cubin != EMBED_NULL) && (s_linker.log_size != EMBED_NULL) &&
+                        (s_linker.log != EMBED_NULL) && (s_linker.destroy != EMBED_NULL);
     }
-    return (s_linker_open != 0) ? &s_linker : NULL;
+    return (s_linker_open != 0) ? &s_linker : EMBED_NULL;
 }
 
 // the `parts` texts at `part` end to end into `folder` of `bytes`: 1, or 0 where they do not fit
@@ -2312,14 +2326,14 @@ static int platform_device_folder_joined(char *folder, embed_word bytes, const c
 extern "C" int platform_device_cache_folder(char *folder, embed_word bytes)
 {
     char named[PLATFORM_ENVIRONMENT_BYTES];
-    if ((platform_environment("CYCLE_CACHE", named, sizeof(named)) != 0ULL) && (named[0] != '\0'))
+    if ((platform_environment("CYCLE_CACHE", named, EMBED_SIZEOF(named)) != 0ULL) && (named[0] != '\0'))
     {
         const char *const parts[1] = {named};
         return platform_device_folder_joined(folder, bytes, parts, 1u);
     }
 #if defined(_WIN32)
     char local[PLATFORM_ENVIRONMENT_BYTES];
-    if (platform_environment("LOCALAPPDATA", local, sizeof(local)) == 0ULL)
+    if (platform_environment("LOCALAPPDATA", local, EMBED_SIZEOF(local)) == 0ULL)
     {
         return 0;
     }
@@ -2327,13 +2341,13 @@ extern "C" int platform_device_cache_folder(char *folder, embed_word bytes)
     return platform_device_folder_joined(folder, bytes, parts, 2u);
 #else
     char cache[PLATFORM_ENVIRONMENT_BYTES];
-    if ((platform_environment("XDG_CACHE_HOME", cache, sizeof(cache)) != 0ULL) && (cache[0] != '\0'))
+    if ((platform_environment("XDG_CACHE_HOME", cache, EMBED_SIZEOF(cache)) != 0ULL) && (cache[0] != '\0'))
     {
         const char *const parts[2] = {cache, "/cycle"};
         return platform_device_folder_joined(folder, bytes, parts, 2u);
     }
     char home[PLATFORM_ENVIRONMENT_BYTES];
-    if (platform_environment("HOME", home, sizeof(home)) == 0ULL)
+    if (platform_environment("HOME", home, EMBED_SIZEOF(home)) == 0ULL)
     {
         return 0;
     }
@@ -2372,38 +2386,38 @@ static void platform_device_image_path(const char *folder, const char *source, u
 extern "C" int platform_device_image_found(const char *source, unsigned long long length, unsigned char **image,
                                            unsigned long long *count)
 {
-    *image = NULL;
+    *image = EMBED_NULL;
     *count = 0ULL;
     char folder[PLATFORM_PATH_BYTES];
     char path[PLATFORM_PATH_BYTES];
-    if (platform_device_cache_folder(folder, sizeof(folder)) == 0)
+    if (platform_device_cache_folder(folder, EMBED_SIZEOF(folder)) == 0)
     {
         return 0;
     }
-    platform_device_image_path(folder, source, length, path, sizeof(path));
+    platform_device_image_path(folder, source, length, path, EMBED_SIZEOF(path));
     // the file read whole into a cell of the temporary tier, as platform_device_program_loaded reads the cubin
     PlatformFile *const file = platform_file_open(path, "rb");
-    const long long size = ((file != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0))
+    const long long size = ((file != EMBED_NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0))
                                ? platform_file_tell(file)
                                : -1LL;
     // Explicit casts take the size of the file, which a cell counts
     unsigned char *const bytes =
         (size > 0LL) ? (unsigned char *)platform_cell_taken((unsigned long long)size + 1ULL,
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                     : NULL;
-    const int read = (bytes != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+                     : EMBED_NULL;
+    const int read = (bytes != EMBED_NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
                      (platform_file_read_items(bytes, 1u, (embed_word)size, file) == (embed_word)size);
-    if (file != NULL)
+    if (file != EMBED_NULL)
     {
         (void)platform_file_close(file);
     }
     const unsigned long long whole = read ? (unsigned long long)size : 0ULL;
-    const unsigned long long magic = sizeof(s_platform_device_cache_magic) - 1u;
-    const unsigned long long head = magic + sizeof(unsigned long long);
+    const unsigned long long magic = EMBED_SIZEOF(s_platform_device_cache_magic) - 1u;
+    const unsigned long long head = magic + EMBED_SIZEOF(unsigned long long);
     unsigned long long stored = 0ULL;
     if (whole >= head)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &stored, .src = bytes + magic, .bytes = sizeof(stored));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &stored, .src = bytes + magic, .bytes = EMBED_SIZEOF(stored));
     }
     const int same =
         (whole >= head) &&
@@ -2431,17 +2445,17 @@ extern "C" void platform_device_image_kept(const char *source, unsigned long lon
 {
     char folder[PLATFORM_PATH_BYTES];
     char path[PLATFORM_PATH_BYTES];
-    if (platform_device_cache_folder(folder, sizeof(folder)) == 0)
+    if (platform_device_cache_folder(folder, EMBED_SIZEOF(folder)) == 0)
     {
         return;
     }
     (void)platform_folder_made(folder);
-    platform_device_image_path(folder, source, length, path, sizeof(path));
+    platform_device_image_path(folder, source, length, path, EMBED_SIZEOF(path));
     // a process id of the system is positive and fits an int
     const int process = (int)platform_process_id();
     char partial[PLATFORM_PATH_BYTES];
     {
-        VerbaLinea buffer_line = mmgr_line_over(partial, sizeof(partial));
+        VerbaLinea buffer_line = mmgr_line_over(partial, EMBED_SIZEOF(partial));
         mmgr_line_put(&buffer_line, path);
         mmgr_line_put(&buffer_line, ".");
         mmgr_line_decimal_signed(&buffer_line, process);
@@ -2449,13 +2463,13 @@ extern "C" void platform_device_image_kept(const char *source, unsigned long lon
         (void)mmgr_line_finish(&buffer_line);
     }
     PlatformFile *const file = platform_file_open(partial, "wb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return;
     }
-    const embed_word magic = sizeof(s_platform_device_cache_magic) - 1u;
+    const embed_word magic = EMBED_SIZEOF(s_platform_device_cache_magic) - 1u;
     const int written = (platform_file_write_items(s_platform_device_cache_magic, 1u, magic, file) == magic) &&
-                        (platform_file_write_items(&length, sizeof(length), 1u, file) == 1u) &&
+                        (platform_file_write_items(&length, EMBED_SIZEOF(length), 1u, file) == 1u) &&
                         (platform_file_write_items(source, 1u, (embed_word)length, file) == length) &&
                         (platform_file_write_items(image, 1u, (embed_word)count, file) == count);
     const int closed = platform_file_close(file) == 0;
@@ -2479,7 +2493,7 @@ extern "C" int platform_device_status_last(void)
 
 extern "C" int platform_device_status_named(int status, const char **name)
 {
-    *name = NULL;
+    *name = EMBED_NULL;
     return (status != 0) && platform_device_driver() && (s_driver.error_name(status, name) == 0);
 }
 
@@ -2488,7 +2502,7 @@ extern "C" int platform_device_bounded_launched(void *kernel, unsigned int block
 {
     bounded->epoch = 0ULL;
     bounded->status = 0;
-    if (!platform_device_driver() || (kernel == NULL))
+    if (!platform_device_driver() || (kernel == EMBED_NULL))
     {
         return 0;
     }
@@ -2496,7 +2510,8 @@ extern "C" int platform_device_bounded_launched(void *kernel, unsigned int block
     // the three on stream 0 in order, which H3 of Crossing/Protocol.lean orders (Crossing/Fence.lean)
     const PlatformDeviceArrival first = platform_device_arrival_next(1u);
     PLATFORM_DEVICE_LAUNCH(platform_device_stamp_kernel, 1, 1, 0u, &stamps[0], first);
-    bounded->status = s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL);
+    bounded->status =
+        s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, EMBED_NULL, args, EMBED_NULL);
     if (!platform_device_status_recorded(bounded->status))
     {
         return 0;
@@ -2516,7 +2531,7 @@ extern "C" int platform_device_bounded_reached(PlatformDeviceBounded *bounded)
         return 1;
     }
     // the stream answers PLATFORM_DEVICE_STATUS_NOT_READY while the part runs, else the error that the context holds
-    bounded->status = (bounded->epoch != 0ULL) ? s_driver.stream_query(NULL) : bounded->status;
+    bounded->status = (bounded->epoch != 0ULL) ? s_driver.stream_query(EMBED_NULL) : bounded->status;
     return 0;
 }
 
@@ -2534,13 +2549,13 @@ static int platform_device_context_error(void)
     {
         return 0;
     }
-    const int status = s_driver.stream_query(NULL);
+    const int status = s_driver.stream_query(EMBED_NULL);
     return (status != PLATFORM_DEVICE_STATUS_NOT_READY) ? status : 0;
 }
 
 extern "C" int platform_device_failure_read(int *status, const char **name)
 {
-    *name = NULL;
+    *name = EMBED_NULL;
     *status = 0;
     if (s_driver_open == 0)
     {
@@ -2559,20 +2574,20 @@ extern "C" int platform_device_failure_named(const char **name)
 
 extern "C" int platform_device_library_loaded(const void *image, void **library)
 {
-    *library = NULL;
+    *library = EMBED_NULL;
     return platform_device_driver() && platform_device_status_recorded(s_driver.module_load(library, image));
 }
 
 extern "C" int platform_device_library_kernel(void *library, const char *name, void **kernel)
 {
-    *kernel = NULL;
-    return platform_device_driver() && (library != NULL) &&
+    *kernel = EMBED_NULL;
+    return platform_device_driver() && (library != EMBED_NULL) &&
            platform_device_status_recorded(s_driver.function_get(kernel, library, name));
 }
 
 extern "C" void platform_device_library_unloaded(void *library)
 {
-    if ((library != NULL) && platform_device_driver())
+    if ((library != EMBED_NULL) && platform_device_driver())
     {
         (void)s_driver.module_unload(library);
     }
@@ -2582,15 +2597,15 @@ extern "C" int platform_device_library_launched(void *kernel, unsigned int block
                                                 unsigned int shared_bytes, void **args)
 {
     // the stream 0 of the driver is the stream of every launch of the runtime. H3 thus orders the two alike
-    return platform_device_driver() && (kernel != NULL) &&
+    return platform_device_driver() && (kernel != EMBED_NULL) &&
            platform_device_status_recorded(
-               s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL));
+               s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, EMBED_NULL, args, EMBED_NULL));
 }
 
 extern "C" int platform_device_kernel_shared_set(void *kernel, unsigned int shared_bytes)
 {
     // Explicit cast takes a count of shared bytes below 2^31, which an int holds
-    return platform_device_driver() && (kernel != NULL) &&
+    return platform_device_driver() && (kernel != EMBED_NULL) &&
            (s_driver.function_attribute_set(kernel, PLATFORM_DEVICE_FUNCTION_SHARED_DYNAMIC, (int)shared_bytes) == 0) &&
            (s_driver.function_attribute_set(kernel, PLATFORM_DEVICE_FUNCTION_CARVEOUT,
                                             PLATFORM_DEVICE_CARVEOUT_SHARED_MOST) == 0);
@@ -2602,7 +2617,7 @@ extern "C" int platform_device_kernel_facts_read(void *kernel, PlatformDeviceKer
     int threads_most = 0;
     int local_bytes = 0;
     int shared_bytes = 0;
-    if (!platform_device_driver() || (kernel == NULL) ||
+    if (!platform_device_driver() || (kernel == EMBED_NULL) ||
         (s_driver.function_attribute_get(&registers, PLATFORM_DEVICE_FUNCTION_REGISTERS, kernel) != 0) ||
         (s_driver.function_attribute_get(&threads_most, PLATFORM_DEVICE_FUNCTION_THREADS_MOST, kernel) != 0) ||
         (s_driver.function_attribute_get(&local_bytes, PLATFORM_DEVICE_FUNCTION_LOCAL, kernel) != 0) ||
@@ -2624,7 +2639,7 @@ extern "C" int platform_device_kernel_blocks_each(void *kernel, unsigned int thr
     int each = 0;
     *blocks = 0u;
     // Explicit casts take a count of threads below 2^31, which an int holds, and the shared bytes as a size
-    if (!platform_device_driver() || (kernel == NULL) ||
+    if (!platform_device_driver() || (kernel == EMBED_NULL) ||
         (s_driver.blocks_each(&each, kernel, (int)threads, (embed_word)shared_bytes) != 0))
     {
         return 0;
@@ -2654,7 +2669,7 @@ extern "C" int platform_device_shared_most(unsigned int *bytes)
 
 extern "C" int platform_device_identity_read(PlatformDeviceIdentity *identity)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = identity, .bytes = sizeof(*identity), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = identity, .bytes = EMBED_SIZEOF(*identity), .val = 0);
     embed_word memory_bytes = 0u;
     if (!platform_device_driver() || (s_driver.uuid(identity->uuid, s_driver_device) != 0) ||
         (s_driver.memory_total(&memory_bytes, s_driver_device) != 0))
@@ -2665,7 +2680,7 @@ extern "C" int platform_device_identity_read(PlatformDeviceIdentity *identity)
     // a driver of a system with no LUID, as on Linux, answers no LUID, and the call keeps it at 0
     if (s_driver.luid(identity->luid, &identity->node_mask, s_driver_device) != 0)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = identity->luid, .bytes = sizeof(identity->luid), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = identity->luid, .bytes = EMBED_SIZEOF(identity->luid), .val = 0);
         identity->node_mask = 0u;
     }
     return 1;
@@ -2701,7 +2716,7 @@ extern "C" int platform_device_chosen(int *count, char **words, int *on_host)
     if (!*on_host && !platform_device_driver_opened())
     {
         static const char s_none[] = "no device on this machine: run with --host to run the job on the host\n";
-        platform_terminal_write(1, s_none, sizeof(s_none) - 1u);
+        platform_terminal_write(1, s_none, EMBED_SIZEOF(s_none) - 1u);
         return 0;
     }
     return 1;
@@ -2713,13 +2728,13 @@ extern "C" int platform_device_required(int *count, char **words)
     if (platform_device_word_read(count, words))
     {
         static const char s_device[] = "this program measures the device: run it with --device\n";
-        platform_terminal_write(1, s_device, sizeof(s_device) - 1u);
+        platform_terminal_write(1, s_device, EMBED_SIZEOF(s_device) - 1u);
         return 0;
     }
     if (!platform_device_driver_opened())
     {
         static const char s_none[] = "no device on this machine: this program runs on the device alone\n";
-        platform_terminal_write(1, s_none, sizeof(s_none) - 1u);
+        platform_terminal_write(1, s_none, EMBED_SIZEOF(s_none) - 1u);
         return 0;
     }
     return 1;
@@ -2755,19 +2770,19 @@ extern "C" __device__ int platform_device_open(void)
         return 1;
     }
     // Explicit cast takes the count of bytes in memory, which an embed_word counts
-    if ((s_device_storage == NULL) ||
+    if ((s_device_storage == EMBED_NULL) ||
         !mmgr_series_cellularum_placed(&platform_device_site_platform_device_pool_ctx, s_device_storage,
                                        (embed_word)s_device_storage_bytes))
     {
         return 0;
     }
-    // a refusal leaves the pool with no movable option, and its movable takes then answer NULL
+    // a refusal leaves the pool with no movable option, and its movable takes then answer EMBED_NULL
     (void)EMBED_CALL(platform_device_site.platform_device_pool.movable_init, CarcerMovableInitCfg,
                      .storage = mmgr_pars_storage_platform_device_movable,
                      .storage_bytes = platform_device_movable_bytes, .cells = PLATFORM_DEVICE_MOVABLE,
-                     .width = PLATFORM_DEVICE_WIDTH, .rows = PLATFORM_DEVICE_TOUCH_ROWS, .thread_started = NULL,
-                     .thread_id = platform_device_thread_id, .thread_wait = NULL, .thread_yield = NULL,
-                     .thread_moving = NULL);
+                     .width = PLATFORM_DEVICE_WIDTH, .rows = PLATFORM_DEVICE_TOUCH_ROWS, .thread_started = EMBED_NULL,
+                     .thread_id = platform_device_thread_id, .thread_wait = EMBED_NULL, .thread_yield = EMBED_NULL,
+                     .thread_moving = EMBED_NULL);
     s_device_placed = 1;
     return 1;
 }
@@ -2776,7 +2791,7 @@ extern "C" __device__ void *platform_device_cell_taken(unsigned long long bytes,
 {
     if ((s_device_placed == 0) || (place >= (unsigned int)platform_device_owners_positioned))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const CellOwner *const owner = &mmgr_owner_table_device[place];
     // Explicit casts take the count of bytes in memory, which an embed_word counts
@@ -2787,7 +2802,7 @@ extern "C" __device__ void *platform_device_cell_taken(unsigned long long bytes,
 extern "C" __device__ void *platform_device_cell_cleared(unsigned long long bytes, unsigned int place, int ephemeral)
 {
     void *const cell = platform_device_cell_taken(bytes, place, ephemeral);
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         // Explicit cast takes the count of bytes in memory, which an embed_word counts
         EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = (embed_word)bytes, .val = 0u);
@@ -2797,7 +2812,7 @@ extern "C" __device__ void *platform_device_cell_cleared(unsigned long long byte
 
 extern "C" __device__ void platform_device_cell_released(void *cell, unsigned int place)
 {
-    if ((cell != NULL) && (s_device_placed != 0) && (place < (unsigned int)platform_device_owners_positioned))
+    if ((cell != EMBED_NULL) && (s_device_placed != 0) && (place < (unsigned int)platform_device_owners_positioned))
     {
         (void)platform_device_site.platform_device_pool.buf_release(cell, &mmgr_owner_table_device[place]);
     }
@@ -2807,7 +2822,7 @@ extern "C" __device__ const void *platform_device_movable_taken(unsigned long lo
 {
     if ((s_device_placed == 0) || (place >= (unsigned int)platform_device_owners_positioned))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast takes the count of bytes in memory, which an embed_word counts
     return platform_device_site.platform_device_pool.movable_buf_alloc((embed_word)bytes,
@@ -2818,23 +2833,23 @@ extern "C" __device__ int platform_device_movable_written(const void *cell, unsi
                                                           unsigned long long count)
 {
     // Explicit casts read the handle as the entry of the pool that it is, and the counts as sizes in memory
-    return (cell != NULL) && EMBED_CALL(platform_device_site.platform_device_pool.movable_buf_write, CarcerMovableCfg,
-                                        .cell = (const CarcerMovableEntry *)cell, .offset = (embed_word)offset,
-                                        .src = from, .bytes = (embed_word)count);
+    return (cell != EMBED_NULL) && EMBED_CALL(platform_device_site.platform_device_pool.movable_buf_write,
+                                              CarcerMovableCfg, .cell = (const CarcerMovableEntry *)cell,
+                                              .offset = (embed_word)offset, .src = from, .bytes = (embed_word)count);
 }
 
 extern "C" __device__ int platform_device_movable_read(const void *cell, unsigned long long offset, void *into,
                                                        unsigned long long count)
 {
     // Explicit casts read the handle as the entry of the pool that it is, and the counts as sizes in memory
-    return (cell != NULL) && EMBED_CALL(platform_device_site.platform_device_pool.movable_buf_read, CarcerMovableCfg,
-                                        .cell = (const CarcerMovableEntry *)cell, .offset = (embed_word)offset,
-                                        .dst = into, .bytes = (embed_word)count);
+    return (cell != EMBED_NULL) && EMBED_CALL(platform_device_site.platform_device_pool.movable_buf_read,
+                                              CarcerMovableCfg, .cell = (const CarcerMovableEntry *)cell,
+                                              .offset = (embed_word)offset, .dst = into, .bytes = (embed_word)count);
 }
 
 extern "C" __device__ void platform_device_movable_released(const void *cell, unsigned int place)
 {
-    if ((cell != NULL) && (s_device_placed != 0) && (place < (unsigned int)platform_device_owners_positioned))
+    if ((cell != EMBED_NULL) && (s_device_placed != 0) && (place < (unsigned int)platform_device_owners_positioned))
     {
         // Explicit cast reads the handle as the entry of the pool that it is
         (void)platform_device_site.platform_device_pool.movable_buf_release((const CarcerMovableEntry *)cell,
@@ -2884,9 +2899,9 @@ EMBED_HOST_DEVICE embed_u32 embed_thread_place(void)
 }
 
 // the clock that badges a take of a cell, the clock of the device, as the host's badges a take on the host
-EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void)
+EMBED_HOST_DEVICE embed_u64 mmgr_carcer_hw_clock_ns(void)
 {
-    return (uint64_t)embed_clock_ns();
+    return (embed_u64)embed_clock_ns();
 }
 
 // The note that platform_pool.c writes on the host for a give that names an owner other than the cell's, written by
@@ -2894,7 +2909,7 @@ EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void)
 EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
 {
     PlatformDeviceNote *const note = s_device_note;
-    if (note == NULL)
+    if (note == EMBED_NULL)
     {
         return;
     }
@@ -2905,13 +2920,13 @@ EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const 
         (void)EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &note->dropped, (embed_word)1u);
         return;
     }
-    VerbaLinea line = mmgr_line_over(note->text, sizeof(note->text));
+    VerbaLinea line = mmgr_line_over(note->text, EMBED_SIZEOF(note->text));
     mmgr_line_put(&line, "  platform: a cell of ");
     mmgr_line_decimal(&line, bytes, 1u);
     mmgr_line_put(&line, " bytes went back on the device as a cell of ");
-    mmgr_line_put(&line, (named != NULL) ? named->name : "no owner");
+    mmgr_line_put(&line, (named != EMBED_NULL) ? named->name : "no owner");
     mmgr_line_put(&line, ", and it counts to ");
-    mmgr_line_put(&line, (cell_owner != NULL) ? cell_owner->name : "no owner");
+    mmgr_line_put(&line, (cell_owner != EMBED_NULL) ? cell_owner->name : "no owner");
     mmgr_line_ch(&line, '\n');
     (void)mmgr_line_finish(&line);
     // the text reaches the host before the word that marks it ready (H2 of Crossing/Protocol.lean)

@@ -72,7 +72,7 @@ static const char *truth(int value)
  */
 static void *spherical_memory(void *block)
 {
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         zeta_stop("out of memory");
     }
@@ -89,11 +89,11 @@ static void put(PlatformFile *handle, const OriorExactInteger *value)
 {
     const embed_i64 bits = z_bit_length(value);
     const embed_i64 count = (bits > 0) ? ((bits + 31) / 32) : 1;
-    platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
+    platform_file_write_items(&count, EMBED_SIZEOF(embed_i64), 1u, handle);
     // The limb count is at least one, and within the width.
-    platform_file_write_items(value->limb, sizeof(embed_u32), (embed_word)count, handle);
+    platform_file_write_items(value->limb, EMBED_SIZEOF(embed_u32), (embed_word)count, handle);
     const embed_i64 sign = value->sign;
-    platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
+    platform_file_write_items(&sign, EMBED_SIZEOF(embed_i64), 1u, handle);
 }
 
 /**
@@ -421,7 +421,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     const char *const given = "build/spherical_in.bin";
     const char *const taken = "build/spherical_out.txt";
     PlatformFile *const input = platform_file_open(given, "wb");
-    if (input == NULL)
+    if (input == EMBED_NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
@@ -433,7 +433,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
                                  run->bounds.first,
                                  run->bounds.second,
                                  NEWTON_STEPS};
-    platform_file_write_items(header, sizeof(embed_i64), 8u, input);
+    platform_file_write_items(header, EMBED_SIZEOF(embed_i64), 8u, input);
     OriorExactInteger step;
     z_two_to(SCALE_BITS - u_bits, &step);
     put(input, &step);
@@ -452,14 +452,14 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
 
     // the device program keeps the PTX of each record that it compiles
     (void)platform_environment_set("CYCLE_RECORD_RETAIN_PTX", "1");
-    const char *const device_run[4] = {binary, given, taken, NULL};
+    const char *const device_run[4] = {binary, given, taken, EMBED_NULL};
     if ((int)platform_program_run(device_run, "build/spherical_device.txt") != 0)
     {
         PlatformFile *const log = platform_file_open("build/spherical_device.txt", "r");
-        if (log != NULL)
+        if (log != EMBED_NULL)
         {
             static char text[4096];
-            const embed_word length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
+            const embed_word length = platform_file_read_items(text, 1u, EMBED_SIZEOF(text) - 1u, log);
             platform_file_close(log);
             text[length] = '\0';
             {
@@ -473,7 +473,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     }
 
     PlatformFile *const output = platform_file_open(taken, "r");
-    if (output == NULL)
+    if (output == EMBED_NULL)
     {
         zeta_stop("the device wrote no output");
     }
@@ -483,12 +483,12 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     // The values last past this call until program_main gives them back. No call below the caller holds that life:
     // the persistent tier
     run->values = (OriorExactInteger(*)[3])spherical_memory(platform_cell_cleared(
-        run->lanes + 1u, sizeof(OriorExactInteger[3]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        run->lanes + 1u, EMBED_SIZEOF(OriorExactInteger[3]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     embed_word row = 0u;
     run->host = 0;
     run->steps[0] = '\0';
     static char line[65536];
-    while (platform_file_text_read(line, sizeof(line), output) != NULL)
+    while (platform_file_text_read(line, EMBED_SIZEOF(line), output) != EMBED_NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -503,8 +503,8 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         {
             long long offset = 0;
             long long width = 0;
-            if ((platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
-                 platform_field_word(&scanned, NULL, 0u) && platform_field_i64(&scanned, &offset) &&
+            if ((platform_fields_text(&scanned, line) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
+                 platform_field_word(&scanned, EMBED_NULL, 0u) && platform_field_i64(&scanned, &offset) &&
                  platform_field_i64(&scanned, &width)) &&
                 (place_count < 3u))
             {
@@ -518,7 +518,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
                        .ci = EMBED_FALSE))
         {
             char flag[16] = {0};
-            run->host = (platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+            run->host = (platform_fields_text(&scanned, line) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
                          platform_field_word(&scanned, flag, 16u)) &&
                         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "1", .ci = EMBED_FALSE));
@@ -527,7 +527,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "steps",
                        .ci = EMBED_FALSE))
         {
-            (void)(platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+            (void)(platform_fields_text(&scanned, line) && platform_field_word(&scanned, EMBED_NULL, 0u) &&
                    platform_field_word(&scanned, run->steps, 64u));
             continue;
         }
@@ -611,10 +611,12 @@ int program_main(int argument_count, char **arguments)
         zeta_stop("usage: exact_zeta_spherical <binary> [r_bits] [u_bits]");
     }
     const char *const binary = arguments[1];
-    const int r_bits =
-        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 3;
-    const int u_bits =
-        (argument_count > 3) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL) : 7;
+    const int r_bits = (argument_count > 2)
+                           ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = EMBED_NULL)
+                           : 3;
+    const int u_bits = (argument_count > 3)
+                           ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = EMBED_NULL)
+                           : 7;
     SphericalRun run;
     run_device(binary, r_bits, u_bits, &run);
     const RouteBounds *const route = &run.bounds;
@@ -757,8 +759,8 @@ int program_main(int argument_count, char **arguments)
         control = control && within;
         char r_text[128];
         char u_text[128];
-        rational_text(&r, r_text, sizeof(r_text));
-        rational_text(&u, u_text, sizeof(u_text));
+        rational_text(&r, r_text, EMBED_SIZEOF(r_text));
+        rational_text(&u, u_text, EMBED_SIZEOF(u_text));
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "    r = ");

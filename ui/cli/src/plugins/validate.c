@@ -12,16 +12,16 @@
 CliValidateWorkState *cli_validate_work_taken(void)
 {
     // the work lives within one validation: a cell of the temporary tier
-    CliValidateWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_plugins_owner);
-    if (work == NULL)
+    CliValidateWorkState *const work = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work), g_plugins_owner);
+    if (work == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &work->json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &work->json,
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &work->manifest,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    work->output = NULL;
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    work->output = EMBED_NULL;
     work->output_size = 0ULL;
     return work;
 }
@@ -106,7 +106,7 @@ EMBED_INLINE int validate_project_get(const ValidateCtx *args)
                            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                          .json_read = json, .array = marks, .index = index),
-                                      .length_pointer = NULL),
+                                      .length_pointer = EMBED_NULL),
                        .joined = marked);
             if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = marked))
             {
@@ -218,9 +218,10 @@ EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
         }
         char name[NAME_MAX_LEN];
         const char *const equal = cellul.chr(&(CatenaFinitaCfg){.src = lift + 2, .cap = POOL_BYTES, .byte = '='});
-        const embed_word length = (equal != NULL) ? (embed_word)(equal - lift - 2)
-                                                  : cellul.len(&(CatenaFinitaCfg){.src = lift + 2, .cap = POOL_BYTES});
-        if (length >= sizeof(name))
+        const embed_word length = (equal != EMBED_NULL)
+                                      ? (embed_word)(equal - lift - 2)
+                                      : cellul.len(&(CatenaFinitaCfg){.src = lift + 2, .cap = POOL_BYTES});
+        if (length >= EMBED_SIZEOF(name))
         {
             continue;
         }
@@ -237,10 +238,10 @@ EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
         {
             memor.move_up(&(MemoriaCfg){.dst = args->names[place + 1u],
                                         .src = args->names[place],
-                                        .bytes = (count - place) * sizeof(args->names[0])});
+                                        .bytes = (count - place) * EMBED_SIZEOF(args->names[0])});
             memor.move_up(&(MemoriaCfg){.dst = &args->values[place + 1u],
                                         .src = &args->values[place],
-                                        .bytes = (count - place) * sizeof(args->values[0])});
+                                        .bytes = (count - place) * EMBED_SIZEOF(args->values[0])});
             memor.cpy(&(MemoriaCfg){.dst = args->names[place], .src = name, .bytes = length + 1u});
             count += 1u;
         }
@@ -302,8 +303,8 @@ EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
                    .output = args->work->output, .size = args->work->output_size, .messages = &args->work->last);
         if (!args->work->run_result)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = &args->work->first, .src = &args->work->last, .bytes = sizeof(args->work->first)});
+            memor.cpy(&(MemoriaCfg){
+                .dst = &args->work->first, .src = &args->work->last, .bytes = EMBED_SIZEOF(args->work->first)});
             args->work->run_result = 1;
         }
         unsigned int hits = 0u;
@@ -342,8 +343,8 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     const Tool *const tool = &args->work->tool;
     Json *const json = &args->work->manifest;
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = json, .nodes_more = 0u, .text_more = 0ULL);
     unsigned int chain = JSON_NONE;
@@ -357,11 +358,11 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
         const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = json, .object = one, .name = "id"),
-                                          .length_pointer = NULL);
-        chain =
-            ((id != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = tool->toolchain, .cap = POOL_BYTES})))
-                ? one
-                : JSON_NONE;
+                                          .length_pointer = EMBED_NULL);
+        chain = ((id != EMBED_NULL) &&
+                 (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = tool->toolchain, .cap = POOL_BYTES})))
+                    ? one
+                    : JSON_NONE;
     }
     if (chain == JSON_NONE)
     {
@@ -382,12 +383,13 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
         const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = json, .object = chain, .name = "name"),
-                                            .length_pointer = NULL);
-        command_line_message_put(&(MessageCfg){.id = "validate.not-found-use-file",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"toolchain"},
-                                               .values = (const char *const[]){(name != NULL) ? name : tool->toolchain},
-                                               .count = 1u});
+                                            .length_pointer = EMBED_NULL);
+        command_line_message_put(
+            &(MessageCfg){.id = "validate.not-found-use-file",
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"toolchain"},
+                          .values = (const char *const[]){(name != EMBED_NULL) ? name : tool->toolchain},
+                          .count = 1u});
         return 0;
     }
     char project[PATH_MAX_LEN];
@@ -422,10 +424,10 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = base,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}), .byte = '.');
-    const embed_word stem = ((dot != NULL) && (dot > base))
+    const embed_word stem = ((dot != EMBED_NULL) && (dot > base))
                                 ? (embed_word)(dot - base)
                                 : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES});
-    VerbaLinea copy_line = {copy_name, sizeof(copy_name), 0ULL};
+    VerbaLinea copy_line = {copy_name, EMBED_SIZEOF(copy_name), 0ULL};
     mmgr_line_ch(&copy_line, '.');
     mmgr_line_put_n(&copy_line, base, stem);
     mmgr_line_put(&copy_line, ".validate.");
@@ -438,32 +440,32 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     }
     else
     {
-        memor.cpy(&(MemoriaCfg){.dst = copy, .src = copy_name, .bytes = sizeof(copy)});
+        memor.cpy(&(MemoriaCfg){.dst = copy, .src = copy_name, .bytes = EMBED_SIZEOF(copy)});
     }
     const int run_result = EMBED_CALL(validate_checks_run, ValidateCtx, .work = args->work, .text = text, .size = size,
                                       .program = args->work->found.program, .copy = copy,
-                                      .project_read = has_project ? project : NULL, .err_msg = args->err_msg);
+                                      .project_read = has_project ? project : EMBED_NULL, .err_msg = args->err_msg);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = copy);
     if (!run_result)
     {
         return 0;
     }
     EMBED_CALL(cli_validate_project_internal.report, CliValidateProjectCtx, .work = args->work, .path = path,
-               .project = has_project ? project : NULL, .report = report);
+               .project = has_project ? project : EMBED_NULL, .report = report);
     return 1;
 }
 
 int cli_on_validate(const CliValidatePathCfg *args)
 {
     CliValidateWorkState *const work = cli_validate_work_taken();
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("validate.not-enough-memory-validate"));
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = work->has_grown, .val = 0, .bytes = sizeof(work->has_grown)});
-    memor.set(&(MemoriaCfg){.dst = work->stuck, .val = 0, .bytes = sizeof(work->stuck)});
-    memor.set(&(MemoriaCfg){.dst = work->lifted, .val = 0, .bytes = sizeof(work->lifted)});
+    memor.set(&(MemoriaCfg){.dst = work->has_grown, .val = 0, .bytes = EMBED_SIZEOF(work->has_grown)});
+    memor.set(&(MemoriaCfg){.dst = work->stuck, .val = 0, .bytes = EMBED_SIZEOF(work->stuck)});
+    memor.set(&(MemoriaCfg){.dst = work->lifted, .val = 0, .bytes = EMBED_SIZEOF(work->lifted)});
     work->checks_size = 0ULL;
     work->own_size = 0ULL;
     work->finding_count = 0u;
@@ -486,7 +488,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
                                                       .size_pointer = &size, .owner = g_plugins_owner);
-        if ((bytes == NULL) ||
+        if ((bytes == EMBED_NULL) ||
             !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
         {
             command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
@@ -505,10 +507,10 @@ int cli_on_validate(const CliValidatePathCfg *args)
     }
     g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->manifest.node, mmgr_owner_of_buf(platform_pool_series(), work->manifest.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->manifest),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->output, g_plugins_owner);
     g_platform_guard->buf_release(work, g_plugins_owner);
     return validated;

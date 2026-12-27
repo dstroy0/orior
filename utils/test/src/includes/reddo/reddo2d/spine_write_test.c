@@ -68,14 +68,14 @@ static int s_essential;
 static unsigned int exported(const char *text, unsigned int size, PlatformText *json, unsigned int *line)
 {
     Reddo2dSkeleton skeleton;
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int answer = skeleton_read_back(text, size, &skeleton, &cell, line);
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_spine_write.written, Reddo2dSpineWriteCfg, .skeleton_read = &skeleton,
                               .rules_read = &s_rules, .text_out = json, .owner = g_view_owner, .line_out = line,
                               .data_format = s_data_format, .essential = s_essential)
                  : answer;
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
@@ -106,7 +106,7 @@ static void formats_checked(void)
          0,
          {"{\"skeleton\":{\"spine\":\"4.2\"", "\"images\":\"./images/\"", "\"color\":\"ff0000ff\"", "\"edges\":[",
           "\"width\":4"},
-         {NULL},
+         {EMBED_NULL},
          "the standard JSON has each name and each text in quotes"},
         {REDDO2D_DATA_JSON,
          1,
@@ -125,7 +125,7 @@ static void formats_checked(void)
           "color:ff0000ff"},
          {"\"name\"", "\"root\""},
          "Minimal has quotes round the texts that need them"}};
-    for (unsigned int at = 0u; at < (sizeof(s_formats) / sizeof(s_formats[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_formats) / EMBED_SIZEOF(s_formats[0])); at += 1u)
     {
         const CheckFormat *const format = &s_formats[at];
         PlatformText json;
@@ -133,7 +133,7 @@ static void formats_checked(void)
         s_data_format = format->data_format;
         s_essential = format->essential;
         unsigned int line = 0u;
-        const unsigned int answer = exported(s_quoted, sizeof(s_quoted) - 1u, &json, &line);
+        const unsigned int answer = exported(s_quoted, EMBED_SIZEOF(s_quoted) - 1u, &json, &line);
         s_data_format = REDDO2D_DATA_JSON;
         s_essential = 0;
         const char *const bytes = platform_text_bytes(&json);
@@ -143,10 +143,10 @@ static void formats_checked(void)
         {
             const char *const text = (part < 5u) ? format->held[part] : format->left_out[part - 5u];
             const embed_word length =
-                (text != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 512u) : 0u;
-            const int has = (text != NULL) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size,
-                                                         .other = text, .other_len = length);
-            whole = (text == NULL) || (has == (part < 5u));
+                (text != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 512u) : 0u;
+            const int has = (text != EMBED_NULL) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size,
+                                                               .other = text, .other_len = length);
+            whole = (text == EMBED_NULL) || (has == (part < 5u));
         }
         cli_check(whole, format->what);
         platform_text_ended(&json);
@@ -195,7 +195,7 @@ static int form_tripped(unsigned int data_format, PlatformText *text)
     platform_text_begun(&json, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     unsigned int line = 0u;
     s_data_format = data_format;
-    unsigned int answer = exported(s_skeleton, sizeof(s_skeleton) - 1u, &json, &line);
+    unsigned int answer = exported(s_skeleton, EMBED_SIZEOF(s_skeleton) - 1u, &json, &line);
     s_data_format = REDDO2D_DATA_JSON;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = platform_text_bytes(&json),
@@ -240,7 +240,7 @@ static unsigned int lines_counted(PlatformText *text)
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + at, .cap = size - at, .byte = '\n');
         lines += 1u;
         // the line end lies inside the text
-        at = (end != NULL) ? ((embed_word)(end - bytes) + 1u) : size;
+        at = (end != EMBED_NULL) ? ((embed_word)(end - bytes) + 1u) : size;
     }
     return lines;
 }
@@ -258,7 +258,7 @@ static void trips_checked(PlatformText *from, const char *name, PlatformText *js
     trip = (trip.step == 0u) ? tripped(&texts[0], &again, &texts[1], name, 3u, "-again") : trip;
     const int whole = trip.step == 0u;
     char message[256];
-    VerbaLinea shown = mmgr_line_over(message, sizeof(message));
+    VerbaLinea shown = mmgr_line_over(message, EMBED_SIZEOF(message));
     mmgr_line_put(&shown, name);
     mmgr_line_put(&shown, " goes out and comes back twice: step ");
     mmgr_line_decimal(&shown, trip.step, 1u);
@@ -316,14 +316,14 @@ static void samples_checked(const CheckSample *samples, unsigned int count)
     {
         const CheckSample *const sample = &samples[at];
         char path[PATH_MAX_LEN];
-        VerbaLinea line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&line, "../spine_samples/");
         mmgr_line_put(&line, sample->folder);
         mmgr_line_put(&line, "/");
         mmgr_line_put(&line, sample->json);
         (void)mmgr_line_finish(&line);
         unsigned long long size = 0ULL;
-        if (!platform_file_read(path, s_file, sizeof(s_file) - 1u, &size))
+        if (!platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size))
         {
             continue;
         }
@@ -364,7 +364,7 @@ static void refusals_checked(void)
         {"skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b region\ndot 0 0 color ff0000ff stroke "
          "2\nend\nend\n",
          REDDO2D_UNKNOWN, 5u, "a region that draws shapes is a refusal at its line"}};
-    for (unsigned int at = 0u; at < (sizeof(s_refusals) / sizeof(s_refusals[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_refusals) / EMBED_SIZEOF(s_refusals[0])); at += 1u)
     {
         const CheckRefusal *const refusal = &s_refusals[at];
         PlatformText json;
@@ -404,7 +404,7 @@ static void paths_checked(void)
          "0 "
          "1\nend\nend\n",
          "\"lengths\":[30,30]", "a path with weights takes its lengths from the places of its bones"}};
-    for (unsigned int at = 0u; at < (sizeof(s_paths) / sizeof(s_paths[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_paths) / EMBED_SIZEOF(s_paths[0])); at += 1u)
     {
         const CheckPath *const path = &s_paths[at];
         PlatformText json;
@@ -430,15 +430,15 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     cli_check_folder("spine_write", s_root);
     rules_begun(CHECK_SPINE);
-    whole_checked(s_skeleton, "whole", s_parts, sizeof(s_parts) / sizeof(s_parts[0]));
+    whole_checked(s_skeleton, "whole", s_parts, EMBED_SIZEOF(s_parts) / EMBED_SIZEOF(s_parts[0]));
     formats_checked();
     forms_checked();
-    samples_checked(s_samples, sizeof(s_samples) / sizeof(s_samples[0]));
+    samples_checked(s_samples, EMBED_SIZEOF(s_samples) / EMBED_SIZEOF(s_samples[0]));
     refusals_checked();
     paths_checked();
     rules_begun(CHECK_SPINE_LATE);
-    whole_checked(s_skeleton, "whole43", NULL, 0u);
-    whole_checked(s_late, "late", s_late_parts, sizeof(s_late_parts) / sizeof(s_late_parts[0]));
-    samples_checked(s_late_samples, sizeof(s_late_samples) / sizeof(s_late_samples[0]));
+    whole_checked(s_skeleton, "whole43", EMBED_NULL, 0u);
+    whole_checked(s_late, "late", s_late_parts, EMBED_SIZEOF(s_late_parts) / EMBED_SIZEOF(s_late_parts[0]));
+    samples_checked(s_late_samples, EMBED_SIZEOF(s_late_samples) / EMBED_SIZEOF(s_late_samples[0]));
     return cli_on_check();
 }

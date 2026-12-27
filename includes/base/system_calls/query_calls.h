@@ -199,7 +199,7 @@ typedef struct
 
 #define QUERY_OUTPUT_PIPED_ALONE 3
 
-// a process started with `words`, the program first and NULL after the last, in `folder`. Its standard input is
+// a process started with `words`, the program first and EMBED_NULL after the last, in `folder`. Its standard input is
 // nothing, and its output and errors go where `output` says (query_calls.c)
 int query_process_start(const QueryStartedCtx *args);
 // a piece of its output, read, 0 at its end (query_calls.c)
@@ -254,9 +254,9 @@ unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args);
 // The `length` bytes of `text` written to the standard output, or to its errors. Where this thread has a sink, the
 // bytes go to the sink in place of them (windows_query.c, posix_query.c)
 void query_terminal_write(const QueryErrorsCtx *args);
-// The sink of this thread's writes to the terminal set to `sink`, or taken away where `sink` is NULL. The output goes
-// into `sink`, and the errors go into `errors_sink`, or into `sink` where that is NULL. A line that ends goes to the
-// flush of its line (query_calls.c)
+// The sink of this thread's writes to the terminal set to `sink`, or taken away where `sink` is EMBED_NULL. The output
+// goes into `sink`, and the errors go into `errors_sink`, or into `sink` where that is EMBED_NULL. A line that ends
+// goes to the flush of its line (query_calls.c)
 void query_terminal_sink(const QueryErrorsCtx *args);
 // 1 where this thread has a sink and the bytes of `text` went into it, else 0 (query_calls.c)
 int query_terminal_sunk(const QueryErrorsCtx *args);
@@ -282,7 +282,7 @@ int query_writer_records_import(const QueryCountNameCtx *args);
 int query_writer_records_import_list(const QueryFromWriterCtx *args);
 int query_writer_read(const QueryCountNameCtx *args);
 // every record of `name` joined, as query_writer_read joins them, in a cell of their size with a 0 after, with their
-// size into `size`. Returns the cell, or NULL where none was there or the code could not take the cell
+// size into `size`. Returns the cell, or EMBED_NULL where none was there or the code could not take the cell
 // (writer_records.c)
 char *query_writer_read_alloc(const QueryCountNameCtx *args);
 int query_writer_current(const QueryCountNameCtx *args);
@@ -707,7 +707,7 @@ typedef struct QueryLoopsWordsWordsCfg QueryLoopsWordsWordsCfg;
 typedef struct QueryLoopsWordsWordsTextCfg QueryLoopsWordsWordsTextCfg;
 typedef struct QueryLoopsCfg QueryLoopsCfg;
 
-// A list of words for a program: the words, NULL after the last
+// A list of words for a program: the words, EMBED_NULL after the last
 typedef struct
 {
     const char *word_text[QUERY_WORDS_MAX + 1u];
@@ -780,10 +780,10 @@ EMBED_TABLE_STORAGE QueryLoopsWordsWordsTextNs query_loops_words_words_text EMBE
 // Then the words that the linker gets after the objects, with the C++ compiler as the linker where any C++ source is
 // there. Then the folders whose .h files make the binary stale when newer, beyond the sources' own folders.
 //
-// Last, the .cu files of a program that reaches the device through platform_device.h, or NULL. nvcc compiles each in
-// two passes, as exact_types_device_program does. The host pass gives an object that the link takes. The device link
+// Last, the .cu files of a program that reaches the device through platform_device.h, or EMBED_NULL. nvcc compiles each
+// in two passes, as exact_types_device_program does. The host pass gives an object that the link takes. The device link
 // takes the device pass of these files, of MMgr's line and of the cellblock. It writes <stem>.sm_<arch>.cubin beside
-// the binary. Every list ends at NULL
+// the binary. Every list ends at EMBED_NULL
 typedef struct
 {
     const char *name;

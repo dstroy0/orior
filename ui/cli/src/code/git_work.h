@@ -11,7 +11,7 @@
 //
 // - `run` with `context`: what the worker runs. It reads and writes the record at `context` alone, and no claim that
 //   the owner can hold while it waits
-// - `woken`: what the worker calls at the end, NULL for nothing
+// - `woken`: what the worker calls at the end, EMBED_NULL for nothing
 // - `going`: 1 from the begin until the owner takes the end. The owner alone reads and writes it
 // - `ran`: 1 as the run ended
 // - `ticket`: the place of the work in the ring

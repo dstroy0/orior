@@ -26,11 +26,8 @@ int khw_learn_words_read(int count, char **word, KhwLearnWords *read)
         return 0;
     }
     read->split = split;
-    read->writer = (KhwVendorWriter){.part = word[1],
-                                     .path = word[2],
-                                     .layout = word[3],
-                                     .mnemonics = word[4],
-                                     .machine_writer = word[6]};
+    read->writer = (KhwVendorWriter){
+        .part = word[1], .path = word[2], .layout = word[3], .mnemonics = word[4], .machine_writer = word[6]};
     read->fields = word[5];
     for (int at = 7; at < split; at += 1)
     {
@@ -39,7 +36,7 @@ int khw_learn_words_read(int count, char **word, KhwLearnWords *read)
             ((at + 1) < split))
         {
             read->enumerate = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word[at + 1],
-                                                       .end = NULL, .base = 10);
+                                                       .end = EMBED_NULL, .base = 10);
             at += 1;
         }
         else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -106,8 +103,8 @@ int khw_learn_words_read(int count, char **word, KhwLearnWords *read)
         }
         else
         {
-            read->rounds =
-                (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word[at], .end = NULL, .base = 10);
+            read->rounds = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word[at],
+                                                    .end = EMBED_NULL, .base = 10);
         }
     }
     return 1;

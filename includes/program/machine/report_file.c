@@ -53,14 +53,15 @@ EMBED_INLINE int machine_gh(const ReportFileCtx *args)
     {
         words[at + 1u] = args->request[at];
     }
-    words[((count < 18u) ? count : 18u) + 1u] = NULL;
+    words[((count < 18u) ? count : 18u) + 1u] = EMBED_NULL;
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
-    VerbaLinea unstarted = {why, sizeof(why), 0ULL};
+    VerbaLinea unstarted = {why, EMBED_SIZEOF(why), 0ULL};
     const int run_result_well =
-        EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                   .count = 0u, .input = input,
-                   .length = (input != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = input, .cap = POOL_BYTES}) : 0ULL,
+        EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = EMBED_NULL,
+                   .settings = EMBED_NULL, .count = 0u, .input = input,
+                   .length =
+                       (input != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = input, .cap = POOL_BYTES}) : 0ULL,
                    .run_result = run_result, .err_msg = &unstarted) &&
         (run_result->code == 0LL);
     if (run_result_well)
@@ -82,7 +83,7 @@ EMBED_INLINE int machine_gh(const ReportFileCtx *args)
 int report_open_page(const ReportErrMsgCfg *args)
 {
     static const char s_home[] = "https://github.com/" REPORT_REPOSITORY;
-    const unsigned long long length = sizeof(s_home) - 1u;
+    const unsigned long long length = EMBED_SIZEOF(s_home) - 1u;
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->url, .other = s_home, .cap = POOL_BYTES})) &&
         !(EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->url, .other_pointer = s_home, .size = length) &&
           (args->url[length] == '/')))
@@ -101,8 +102,8 @@ int report_open_url(const ReportErrMsgCfg *args)
 {
     // the reader's own opener, its word where it takes one, and the address
     const char *const word = system_facts()->opener_word;
-    const char *const words[4] = {system_facts()->opener, (word != NULL) ? word : args->url,
-                                  (word != NULL) ? args->url : NULL, NULL};
+    const char *const words[4] = {system_facts()->opener, (word != EMBED_NULL) ? word : args->url,
+                                  (word != EMBED_NULL) ? args->url : EMBED_NULL, EMBED_NULL};
     // the browser is the reader's, and stays as the program ends
     unsigned int id = 0u;
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))
@@ -125,7 +126,7 @@ EMBED_INLINE const char *on_strike(const ReportFileCtx *args)
     const char *root = args->root;
     PlatformText *into = args->into;
     platform_text_begun(into, REPORT_FIELD_CAPACITY, platform_place_g_machine_owner, PLATFORM_TIER_TEMPORARY);
-    if (into->cell == NULL)
+    if (into->cell == EMBED_NULL)
     {
         return "";
     }
@@ -142,18 +143,18 @@ EMBED_INLINE int file_by_gh(const ReportFileCtx *args)
     const char *root = args->root;
     const char *print = args->print;
     char why[PATH_MAX_LEN];
-    VerbaLinea gh_err = {why, sizeof(why), 0ULL};
+    VerbaLinea gh_err = {why, EMBED_SIZEOF(why), 0ULL};
     static const char *const s_auth[2] = {"auth", "status"};
     char unused[PATH_MAX_LEN];
     if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = "https://github.com/" REPORT_REPOSITORY,
                     .purpose = command_line_message("report-file.error-report"), .err_msg = &gh_err) ||
-        !EMBED_CALL(machine_gh, ReportFileCtx, .request = s_auth, .count = 2u, .input = NULL, .out = unused,
-                    .capacity = sizeof(unused)))
+        !EMBED_CALL(machine_gh, ReportFileCtx, .request = s_auth, .count = 2u, .input = EMBED_NULL, .out = unused,
+                    .capacity = EMBED_SIZEOF(unused)))
     {
         return 0;
     }
     char search[64];
-    VerbaLinea searched = {search, sizeof(search), 0ULL};
+    VerbaLinea searched = {search, EMBED_SIZEOF(search), 0ULL};
     mmgr_line_put(&searched, "\"orior-report ");
     mmgr_line_put(&searched, print);
     mmgr_line_put(&searched, "\" in:body");
@@ -161,8 +162,8 @@ EMBED_INLINE int file_by_gh(const ReportFileCtx *args)
     const char *const list_entries[12] = {"issue",   "list", "--repo",   REPORT_REPOSITORY,
                                           "--state", "open", "--search", search,
                                           "--json",  "url",  "--jq",     ".[0].url"};
-    if (EMBED_CALL(machine_gh, ReportFileCtx, .request = list_entries, .count = 12u, .input = NULL,
-                   .out = args->filed->url, .capacity = sizeof(args->filed->url)) &&
+    if (EMBED_CALL(machine_gh, ReportFileCtx, .request = list_entries, .count = 12u, .input = EMBED_NULL,
+                   .out = args->filed->url, .capacity = EMBED_SIZEOF(args->filed->url)) &&
         (args->filed->url[0] != '\0'))
     {
         args->filed->type = FILED_KNOWN;
@@ -171,14 +172,14 @@ EMBED_INLINE int file_by_gh(const ReportFileCtx *args)
     const unsigned long long body_capacity = 5ULL * REPORT_FIELD_CAPACITY;
     char *const body_cell = g_platform_guard->temporary_buf_alloc(body_capacity, g_machine_owner);
     VerbaLinea body = mmgr_line_over(body_cell, body_capacity);
-    if (body.out == NULL)
+    if (body.out == EMBED_NULL)
     {
         return 0;
     }
     EMBED_CALL(report_internal.body, MachineReportCtx, .report = report, .root = root, .print = print, .out = &body);
     const char *const written = (mmgr_line_finish(&body) != 0ULL) ? body.out : "";
     char title[REPORT_URL];
-    VerbaLinea titled = {title, sizeof(title), 0ULL};
+    VerbaLinea titled = {title, EMBED_SIZEOF(title), 0ULL};
     mmgr_line_put(&titled, "[bug] ");
     mmgr_line_put(&titled, report->title);
     mmgr_line_finish(&titled);
@@ -187,9 +188,9 @@ EMBED_INLINE int file_by_gh(const ReportFileCtx *args)
                                       "--label", "bug",    "--label",     report->category};
     // a repository without a category's label still takes the issue, unlabelled
     const int made = EMBED_CALL(machine_gh, ReportFileCtx, .request = labelled, .count = 12u, .input = written,
-                                .out = args->filed->url, .capacity = sizeof(args->filed->url)) ||
+                                .out = args->filed->url, .capacity = EMBED_SIZEOF(args->filed->url)) ||
                      EMBED_CALL(machine_gh, ReportFileCtx, .request = labelled, .count = 8u, .input = written,
-                                .out = args->filed->url, .capacity = sizeof(args->filed->url));
+                                .out = args->filed->url, .capacity = EMBED_SIZEOF(args->filed->url));
     g_platform_guard->buf_release(body.out, g_machine_owner);
     if (made)
     {
@@ -197,7 +198,7 @@ EMBED_INLINE int file_by_gh(const ReportFileCtx *args)
         const char *const last = EMBED_CALL(
             text_byte.last, TextByteCfg, .text = args->filed->url,
             .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->filed->url, .cap = POOL_BYTES}), .byte = '\n');
-        if (last != NULL)
+        if (last != EMBED_NULL)
         {
             char url_buf[REPORT_URL];
             memor.cpy(&(MemoriaCfg){.dst = url_buf,
@@ -228,7 +229,7 @@ static void file_as(const ReportFileCtx *args)
     char print[17];
     PlatformText joined;
     platform_text_begun(&joined, 2ULL * REPORT_FIELD_CAPACITY, platform_place_g_machine_owner, PLATFORM_TIER_TEMPORARY);
-    if (joined.cell != NULL)
+    if (joined.cell != EMBED_NULL)
     {
         mmgr_line_put(&joined.line, report.title);
         mmgr_line_ch(&joined.line, '\n');
@@ -246,7 +247,7 @@ static void file_as(const ReportFileCtx *args)
         EMBED_CALL(file_by_gh, ReportFileCtx, .report = &report, .root = root, .print = print, .filed = args->filed);
     if (!by_gh)
     {
-        VerbaLinea page = {args->filed->url, sizeof(args->filed->url), 0ULL};
+        VerbaLinea page = {args->filed->url, EMBED_SIZEOF(args->filed->url), 0ULL};
         EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &report, .root = root, .out = &page);
         mmgr_line_finish(&page);
         args->filed->type = FILED_PAGE;
@@ -258,7 +259,7 @@ static void file_as(const ReportFileCtx *args)
     if (!by_gh && args->open)
     {
         char unopened[PATH_MAX_LEN];
-        VerbaLinea refused = {unopened, sizeof(unopened), 0ULL};
+        VerbaLinea refused = {unopened, EMBED_SIZEOF(unopened), 0ULL};
         EMBED_CALL(report_err_msg.open_page, ReportErrMsgCfg, .url = args->filed->url, .err_msg = &refused);
     }
 }
@@ -317,7 +318,7 @@ static int report_error_run(const ReportCategoryCfg *args)
     end = first + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = first,
                              .at = (unsigned long long)(end - first), .set = TEXT_WHITE);
     char full[NAME_MAX_LEN * 2u];
-    VerbaLinea titled = {full, sizeof(full), 0ULL};
+    VerbaLinea titled = {full, EMBED_SIZEOF(full), 0ULL};
     mmgr_line_put(&titled, args->category);
     mmgr_line_put(&titled, ": ");
     if (args->message[0] == '\0')
@@ -341,10 +342,10 @@ static int report_error_run(const ReportCategoryCfg *args)
         }
         characters += starts ? 1ULL : 0ULL;
     }
-    VerbaLinea cut = {title, sizeof(title), 0ULL};
+    VerbaLinea cut = {title, EMBED_SIZEOF(title), 0ULL};
     mmgr_line_put_n(&cut, full, at);
     mmgr_line_finish(&cut);
-    VerbaLinea scrubbed = {scrubbed_read, sizeof(scrubbed_read), 0ULL};
+    VerbaLinea scrubbed = {scrubbed_read, EMBED_SIZEOF(scrubbed_read), 0ULL};
     EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = title, .root = args->root, .out = &scrubbed);
     mmgr_line_finish(&scrubbed);
     char print[17];
@@ -372,7 +373,7 @@ static int report_error_run(const ReportCategoryCfg *args)
     PlatformText what;
     platform_text_begun(&what, REPORT_FIELD_CAPACITY, platform_place_g_machine_owner, PLATFORM_TIER_TEMPORARY);
     const char *err_text = "";
-    if (what.cell != NULL)
+    if (what.cell != EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "report-file.reported-error-own",
                                                .out = &what.line,

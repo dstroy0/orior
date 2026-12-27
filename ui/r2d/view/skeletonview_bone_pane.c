@@ -251,7 +251,7 @@ unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_bone_pane_moved(const SkeletonviewCtx *args)
 {
-    if (!EMBED_CALL(r2d_skeleton_bone_color.held, R2dSkeletonEditorCfg, .key = NULL))
+    if (!EMBED_CALL(r2d_skeleton_bone_color.held, R2dSkeletonEditorCfg, .key = EMBED_NULL))
     {
         return WORK_PASSED;
     }
@@ -289,17 +289,17 @@ void skeletonview_bone_icon_draw(const SkeletonviewCtx *args)
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int side = (unsigned int)((args->pixels > 0) ? args->pixels : own_side);
     char name[REDDO2D_CHAIN_BYTES + 8u];
-    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    VerbaLinea line = mmgr_line_over(name, EMBED_SIZEOF(name));
     mmgr_line_put(&line, "bone_");
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
     const float stroke = ICON_STROKE * (float)side / ICON_UNITS;
     const RasterMask *const own = EMBED_CALL(window_icons.icon, IconsCfg, .name = name, .size = side, .stroke = stroke);
     // a name with no shape shows the shape of a bone, and the text keeps the name
-    const RasterMask *const mask =
-        (own != NULL) ? own
-                      : EMBED_CALL(window_icons.icon, IconsCfg, .name = "bone_bone", .size = side, .stroke = stroke);
-    if (mask != NULL)
+    const RasterMask *const mask = (own != EMBED_NULL) ? own
+                                                       : EMBED_CALL(window_icons.icon, IconsCfg, .name = "bone_bone",
+                                                                    .size = side, .stroke = stroke);
+    if (mask != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask,
                    .x = args->rect.x + ((args->rect.width - (int)side) / 2),

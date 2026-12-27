@@ -82,11 +82,11 @@ typedef struct
     mmgr_ring ring;
     CommsStoredMsg *last;
 } CommsStored;
-#define COMMS_STORED_BYTES ((unsigned long long)COMMS_STORED_RING * sizeof(CommsStoredMsg))
+#define COMMS_STORED_BYTES ((unsigned long long)COMMS_STORED_RING * EMBED_SIZEOF(CommsStoredMsg))
 #define COMMS_RING_BYTES ((unsigned long long)COMMS_CHANNELS * COMMS_STORED_BYTES)
 
 // The comms layer: its parts, listeners and channels, the three tables in one movable cell of `*_capacity` places at
-// their max. The cell is NULL until the first use. Also each channel's stored ring, COMMS_CHANNELS of them fixed
+// their max. The cell is EMBED_NULL until the first use. Also each channel's stored ring, COMMS_CHANNELS of them fixed
 // outside the pool and emptied with the tables. The code lays out a ring as it makes its channel's traffic. Also the
 // change stamp, which every register, bind, leave, listen, unlisten, send and transfer moves on. The view compares it
 // with the stamp it last read, and lists the layer again only where the layer moved
@@ -104,8 +104,8 @@ typedef struct
 // where each table starts in the tables' movable cell, and the cell's bytes: the parts, the listeners, then each
 // channel's traffic. The code reads and writes a record at its place through the guard
 #define COMMS_PARTS_AT 0ULL
-#define COMMS_LISTENERS_AT (COMMS_PARTS_AT + ((unsigned long long)COMMS_PARTS * sizeof(CommsPart)))
-#define COMMS_TRAFFIC_AT (COMMS_LISTENERS_AT + ((unsigned long long)COMMS_LISTENERS * sizeof(CommsListener)))
-#define COMMS_TABLES_BYTES (COMMS_TRAFFIC_AT + ((unsigned long long)COMMS_CHANNELS * sizeof(CommsTraffic)))
+#define COMMS_LISTENERS_AT (COMMS_PARTS_AT + ((unsigned long long)COMMS_PARTS * EMBED_SIZEOF(CommsPart)))
+#define COMMS_TRAFFIC_AT (COMMS_LISTENERS_AT + ((unsigned long long)COMMS_LISTENERS * EMBED_SIZEOF(CommsListener)))
+#define COMMS_TABLES_BYTES (COMMS_TRAFFIC_AT + ((unsigned long long)COMMS_CHANNELS * EMBED_SIZEOF(CommsTraffic)))
 
 #endif

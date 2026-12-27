@@ -156,7 +156,7 @@ static int view_pair_within(const ViewCtx *args)
     state[0] = '\0';
     ViewPairLines lines = {args->read, state, first, line, {{0u, 0u}, {0u, 0u}}, 0};
     if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->read->key, .first = first, .last = last,
-                    .state = state, .capacity = sizeof(state), .each = view_pair_lines, .context = &lines))
+                    .state = state, .capacity = EMBED_SIZEOF(state), .each = view_pair_lines, .context = &lines))
     {
         return 0;
     }
@@ -176,8 +176,8 @@ void view_pair_read(const ViewCtx *args)
 {
     static const unsigned long long s_reaches[] = {0ULL, 64ULL, 512ULL, CLI_VIEW_PAIR_LINES};
     int bracket = 1;
-    for (unsigned int at = 0u; bracket && !args->read->found && (at < (sizeof(s_reaches) / sizeof(s_reaches[0])));
-         at += 1u)
+    for (unsigned int at = 0u;
+         bracket && !args->read->found && (at < (EMBED_SIZEOF(s_reaches) / EMBED_SIZEOF(s_reaches[0]))); at += 1u)
     {
         bracket = EMBED_CALL(view_pair_within, ViewCtx, .read = args->read, .reach = s_reaches[at]);
     }
@@ -186,9 +186,11 @@ void view_pair_read(const ViewCtx *args)
 // the request of `view` at its cursor, with the text's serial and its state count, into `read`
 void view_pair_request(const ViewCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->read, .val = 0, .bytes = sizeof(*args->read)});
-    memor.cpy(&(MemoriaCfg){.dst = args->read->key, .src = args->view_read->key, .bytes = sizeof(args->read->key)});
-    memor.cpy(&(MemoriaCfg){.dst = args->read->path, .src = args->view_read->path, .bytes = sizeof(args->read->path)});
+    memor.set(&(MemoriaCfg){.dst = args->read, .val = 0, .bytes = EMBED_SIZEOF(*args->read)});
+    memor.cpy(
+        &(MemoriaCfg){.dst = args->read->key, .src = args->view_read->key, .bytes = EMBED_SIZEOF(args->read->key)});
+    memor.cpy(
+        &(MemoriaCfg){.dst = args->read->path, .src = args->view_read->path, .bytes = EMBED_SIZEOF(args->read->path)});
     args->read->serial = args->serial;
     args->read->states = args->states;
     args->read->cursor = args->view_read->cursor;

@@ -66,7 +66,7 @@ static embed_u32 filled(embed_u32 layer, embed_i32 x, embed_i32 y, embed_i32 wid
 // the dirty tiles of `surface` made into `pixels`
 static embed_u32 composed(embed_u32 surface, embed_u32 *pixels)
 {
-    Raster raster = {TEST_WIDTH, TEST_HEIGHT, pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {TEST_WIDTH, TEST_HEIGHT, pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     return EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor,
                       .surface = surface, .raster = &raster);
 }
@@ -138,14 +138,14 @@ static embed_u32 baked(embed_u32 face, embed_u32 glyph, embed_u32 phase, const u
 // the atlas's range, hash, runs and contrast bands, on surface 0 over its backdrop
 static void glyphs_checked(void)
 {
-    for (embed_u32 at = 0u; at < sizeof(s_letter); at += 1u)
+    for (embed_u32 at = 0u; at < EMBED_SIZEOF(s_letter); at += 1u)
     {
         s_letter[at] = 255u;
     }
     s_half[0] = 128u;
     const CompositorGlyphFindCfg first = {&s_compositor, 0u, 12u, 'A', 0u};
-    cli_check(EMBED_CALL(compositor_atlas.range, CompositorGlyphRangeCfg, .compositor = &s_compositor,
-                         .face = 0u, .size = 12u, .first = 'A', .count = 4u) &&
+    cli_check(EMBED_CALL(compositor_atlas.range, CompositorGlyphRangeCfg, .compositor = &s_compositor, .face = 0u,
+                         .size = 12u, .first = 'A', .count = 4u) &&
                   (compositor_atlas.find(&first) == COMPOSITOR_NO_GLYPH),
               "a range is reserved, and a glyph of it not yet baked is found as none");
     const embed_u32 letter = baked(0u, 'A', 0u, s_letter, 4u, 5u);
@@ -173,17 +173,17 @@ static void glyphs_checked(void)
     (void)baked(1u, 1000u, 0u, s_half, 1u, 1u);
 
     const CompositorGlyph run[2] = {{COMPOSITOR_FIXED(10), COMPOSITOR_FIXED(40), letter},
-                                       {COMPOSITOR_FIXED(16), COMPOSITOR_FIXED(40), second}};
+                                    {COMPOSITOR_FIXED(16), COMPOSITOR_FIXED(40), second}};
     cli_check((ran(run, 2u, TEST_CURSOR) == 1u) && (composed(0u, s_first) == 1u) &&
                   (pixel(s_first, 11u, 35u) == TEST_CURSOR) && (pixel(s_first, 14u, 39u) == TEST_CURSOR) &&
                   (pixel(s_first, 17u, 35u) == TEST_CURSOR) && (pixel(s_first, 10u, 35u) == TEST_BACKDROP) &&
                   (pixel(s_first, 11u, 40u) == TEST_BACKDROP),
               "a run draws each glyph's box from its pen: left of it by its left, up from the baseline by its top");
     const CompositorGlyph other[2] = {{COMPOSITOR_FIXED(10), COMPOSITOR_FIXED(40), letter},
-                                         {COMPOSITOR_FIXED(16), COMPOSITOR_FIXED(40), letter}};
+                                      {COMPOSITOR_FIXED(16), COMPOSITOR_FIXED(40), letter}};
     cli_check((ran(run, 2u, TEST_CURSOR) == 0u) && (ran(other, 2u, TEST_CURSOR) == 1u),
               "a run recorded again marks nothing, and a run with another glyph in it marks its tile");
-    Raster made_into = {TEST_WIDTH, TEST_HEIGHT, s_first, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster made_into = {TEST_WIDTH, TEST_HEIGHT, s_first, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     CompositorRect made = {0, 0, 0, 0};
     damaged(130, 70, 2, 2);
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
@@ -198,25 +198,25 @@ static void glyphs_checked(void)
     {
         s_straight[at] = TEST_BACKDROP;
     }
-    Raster straight = {TEST_WIDTH, TEST_HEIGHT, s_straight, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster straight = {TEST_WIDTH, TEST_HEIGHT, s_straight, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const CompositorRect all = {0, 0, TEST_WIDTH, TEST_HEIGHT};
-    cli_check(EMBED_CALL(compositor_atlas.over, CompositorGlyphsCfg, .compositor = &s_compositor,
-                         .color = TEST_CURSOR, .glyphs = other, .count = 2u, .raster = &straight, .clip = all) &&
+    cli_check(EMBED_CALL(compositor_atlas.over, CompositorGlyphsCfg, .compositor = &s_compositor, .color = TEST_CURSOR,
+                         .glyphs = other, .count = 2u, .raster = &straight, .clip = all) &&
                   (pixel(s_straight, 11u, 35u) == pixel(s_first, 11u, 35u)) &&
                   (pixel(s_straight, 17u, 35u) == pixel(s_first, 17u, 35u)) &&
                   (pixel(s_straight, 10u, 35u) == TEST_BACKDROP),
               "a run drawn straight over a raster gives the pixels of the compose");
     s_straight[(35u * TEST_WIDTH) + 11u] = TEST_BACKDROP;
     s_straight[(35u * TEST_WIDTH) + 17u] = TEST_BACKDROP;
-    cli_check(EMBED_CALL(compositor_atlas.over, CompositorGlyphsCfg, .compositor = &s_compositor,
-                         .color = TEST_CURSOR, .glyphs = other, .count = 2u, .raster = &straight,
+    cli_check(EMBED_CALL(compositor_atlas.over, CompositorGlyphsCfg, .compositor = &s_compositor, .color = TEST_CURSOR,
+                         .glyphs = other, .count = 2u, .raster = &straight,
                          .clip = (CompositorRect){0, 0, 16, TEST_HEIGHT}) &&
                   (pixel(s_straight, 11u, 35u) == pixel(s_first, 11u, 35u)) &&
                   (pixel(s_straight, 17u, 35u) == TEST_BACKDROP),
               "a run drawn straight puts nothing outside its clip");
     const CompositorGlyph unknown[1] = {{0, 0, s_compositor.limits.glyphs_max}};
-    cli_check(!EMBED_CALL(compositor_atlas.over, CompositorGlyphsCfg, .compositor = &s_compositor,
-                          .color = TEST_CURSOR, .glyphs = unknown, .count = 1u, .raster = &straight, .clip = all),
+    cli_check(!EMBED_CALL(compositor_atlas.over, CompositorGlyphsCfg, .compositor = &s_compositor, .color = TEST_CURSOR,
+                          .glyphs = unknown, .count = 1u, .raster = &straight, .clip = all),
               "a run drawn straight refuses an entry that the atlas does not hold");
 
     const CompositorGlyph half_run[1] = {{COMPOSITOR_FIXED(30), COMPOSITOR_FIXED(40), hashed}};
@@ -299,8 +299,8 @@ static void fragmented_checked(void)
         total += skyline->segment_width[at];
         highest = (skyline->segment_y[at] > highest) ? skyline->segment_y[at] : highest;
     }
-    cli_check((entry != COMPOSITOR_NO_GLYPH) && (s_compositor.entry[entry].page == 0u) &&
-                  (skyline->segments < side) && contiguous && (total == side) && (highest <= 13u) &&
+    cli_check((entry != COMPOSITOR_NO_GLYPH) && (s_compositor.entry[entry].page == 0u) && (skyline->segments < side) &&
+                  contiguous && (total == side) && (highest <= 13u) &&
                   (s_compositor.page[1].skyline.segment_x[0] == next_page_x),
               "a glyph put on a page of as many segments as pixels keeps its skyline whole and writes past no array");
 }
@@ -308,7 +308,7 @@ static void fragmented_checked(void)
 // a full atlas: a glyph that fits no page lets the page drawn from least recently go, and never the page a range holds
 static void evictions_checked(void)
 {
-    for (embed_u32 at = 0u; at < sizeof(s_large); at += 1u)
+    for (embed_u32 at = 0u; at < EMBED_SIZEOF(s_large); at += 1u)
     {
         s_large[at] = 200u;
     }
@@ -319,9 +319,8 @@ static void evictions_checked(void)
     const CompositorGlyphFindCfg letter_find = {&s_compositor, 0u, 12u, 'A', 0u};
     cli_check(
         (one != COMPOSITOR_NO_GLYPH) && (two != COMPOSITOR_NO_GLYPH) &&
-            (compositor_atlas.find(&one_find) == COMPOSITOR_NO_GLYPH) &&
-            (compositor_atlas.find(&two_find) == two) && (compositor_atlas.find(&letter_find) == 0u) &&
-            s_compositor.page[0].pinned,
+            (compositor_atlas.find(&one_find) == COMPOSITOR_NO_GLYPH) && (compositor_atlas.find(&two_find) == two) &&
+            (compositor_atlas.find(&letter_find) == 0u) && s_compositor.page[0].pinned,
         "a glyph too large for the room left lets the other page go, its glyphs with it, and the range's page stays");
 }
 
@@ -335,7 +334,7 @@ static void single_checked(void)
     CompositorLimitsCfg past = all;
     past.surfaces = COMPOSITOR_SURFACES + 1u;
     const embed_u64 bytes = compositor_compositor.bytes(&one);
-    const embed_u64 commands = 64ULL * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorCommand);
+    const embed_u64 commands = 64ULL * COMPOSITOR_LAYERS * 2ULL * EMBED_SIZEOF(CompositorCommand);
     cli_check((bytes != 0ULL) &&
                   ((bytes + ((COMPOSITOR_SURFACES - 1ULL) * commands)) <= compositor_compositor.bytes(&all)) &&
                   (compositor_compositor.bytes(&past) == compositor_compositor.bytes(&all)),
@@ -361,24 +360,23 @@ int program_main(int word_count, char **words)
     none.tiles_max = 0u;
     CompositorLimitsCfg uneven = limits;
     uneven.atlas_side = 100u;
-    cli_check((bytes != 0ULL) && (bytes <= sizeof(s_block)) && (compositor_compositor.bytes(&none) == 0ULL) &&
+    cli_check((bytes != 0ULL) && (bytes <= EMBED_SIZEOF(s_block)) && (compositor_compositor.bytes(&none) == 0ULL) &&
                   (compositor_compositor.bytes(&uneven) == 0ULL),
               "a block is sized for its limits, and a limit of 0 or a page side not a power of 2 sizes none");
     // each bit of the block is on, as a block that comes back from the pool can have them
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_block, .val = 0xff, .bytes = sizeof(s_block));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_block, .val = 0xff, .bytes = EMBED_SIZEOF(s_block));
     cli_check(!EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                           .block = s_block, .bytes = bytes - 1ULL) &&
                   EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
-                             .limits = limits, .block = s_block, .bytes = sizeof(s_block)),
+                             .limits = limits, .block = s_block, .bytes = EMBED_SIZEOF(s_block)),
               "a block a byte short places nothing, and one of the size places the compositor");
 
     const embed_u32 retained = 1u << COMPOSITOR_BACKDROP;
-    cli_check(EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
-                         .surface = 0u, .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR,
-                         .retained = retained) &&
+    cli_check(EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                         .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR, .retained = retained) &&
                   (s_compositor.surface[0].columns == 4u) && (s_compositor.surface[0].rows == 3u) &&
-                  !EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
-                              .surface = 1u, .width = 257u, .height = 10u, .clear = TEST_CLEAR),
+                  !EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 1u,
+                              .width = 257u, .height = 10u, .clear = TEST_CLEAR),
               "a surface opens over a grid of 64-pixel tiles, and one wider than the limits does not");
     cli_check(s_compositor.surface[0].dirty[0] == 0xfffULL,
               "a surface that opens in a block with old bytes has its own twelve tiles dirty, and no tile past them");
@@ -395,14 +393,14 @@ int program_main(int word_count, char **words)
     cli_check((composed(0u, s_first) == 12u) && (pixel(s_first, 5u, 5u) == TEST_BACKDROP) &&
                   (s_compositor.free_count == (32u - 12u)),
               "the backdrop is composed, and its retained layer takes a tile from the pool for each cell");
-    cli_check((filled(COMPOSITOR_BACKDROP, 0, 0, COMPOSITOR_FIXED(TEST_WIDTH),
-                      COMPOSITOR_FIXED(TEST_HEIGHT), TEST_BACKDROP) == 0u) &&
+    cli_check((filled(COMPOSITOR_BACKDROP, 0, 0, COMPOSITOR_FIXED(TEST_WIDTH), COMPOSITOR_FIXED(TEST_HEIGHT),
+                      TEST_BACKDROP) == 0u) &&
                   (composed(0u, s_first) == 0u),
               "the same commands recorded again mark nothing, and the compose makes nothing");
 
     // a fill from 70.5 to 90.5 across and 10 to 20 down: its left pixel half covered, all of it inside tile 1, 0
-    cli_check(filled(COMPOSITOR_CONTENT, COMPOSITOR_FIXED(70) + 32768, COMPOSITOR_FIXED(10),
-                     COMPOSITOR_FIXED(20), COMPOSITOR_FIXED(10), TEST_CONTENT) == 1u,
+    cli_check(filled(COMPOSITOR_CONTENT, COMPOSITOR_FIXED(70) + 32768, COMPOSITOR_FIXED(10), COMPOSITOR_FIXED(20),
+                     COMPOSITOR_FIXED(10), TEST_CONTENT) == 1u,
               "a fill inside one tile marks that tile alone");
     s_first[(12u * TEST_WIDTH) + 10u] = TEST_SENTINEL;
     const embed_u32 half = ((TEST_CONTENT & 0x00ff00ffu) >> 1u) & 0x00ff00ffu;
@@ -412,8 +410,8 @@ int program_main(int word_count, char **words)
                   (pixel(s_first, 10u, 12u) == TEST_SENTINEL),
               "the content's tile alone is composed: a full pixel its color, the half-covered edge half of it");
 
-    cli_check((filled(COMPOSITOR_CURSOR, COMPOSITOR_FIXED(75), COMPOSITOR_FIXED(12),
-                      COMPOSITOR_FIXED(2), COMPOSITOR_FIXED(2), TEST_CURSOR) == 1u) &&
+    cli_check((filled(COMPOSITOR_CURSOR, COMPOSITOR_FIXED(75), COMPOSITOR_FIXED(12), COMPOSITOR_FIXED(2),
+                      COMPOSITOR_FIXED(2), TEST_CURSOR) == 1u) &&
                   (composed(0u, s_first) == 1u) && (pixel(s_first, 75u, 12u) == TEST_CURSOR),
               "the cursor's layer is composed over the content's");
     EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
@@ -443,8 +441,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
                .layer = COMPOSITOR_OVERLAY);
     (void)EMBED_CALL(compositor_compositor_record.put, CompositorPutCfg, .compositor = &s_compositor, .surface = 0u,
-                     .layer = COMPOSITOR_OVERLAY, .x = COMPOSITOR_FIXED(100) + 40000,
-                     .y = COMPOSITOR_FIXED(100), .image = 0u);
+                     .layer = COMPOSITOR_OVERLAY, .x = COMPOSITOR_FIXED(100) + 40000, .y = COMPOSITOR_FIXED(100),
+                     .image = 0u);
     (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
                      .layer = COMPOSITOR_OVERLAY);
     cli_check((composed(0u, s_first) == 1u) && (pixel(s_first, 100u, 100u) == s_image[0]) &&

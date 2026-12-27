@@ -44,7 +44,7 @@ static int plot_bounds_found(const R2dSkeletonEditorShown *shown, float *bounds)
             found[3] = (selected && (key->value > found[3])) ? key->value : found[3];
         }
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bounds, .src = found, .bytes = sizeof(found));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bounds, .src = found, .bytes = EMBED_SIZEOF(found));
     return found[1] > found[0];
 }
 
@@ -158,7 +158,7 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
     }
     if (index == R2D_SKELETONVIEW_PLOT_BEFORE)
     {
-        EMBED_CALL(r2d_skeleton_graph.before, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_graph.before, R2dSkeletonEditorCfg, .key = EMBED_NULL);
         return WORK_TAKEN;
     }
     if ((index == R2D_SKELETONVIEW_PLOT_EDGES) || (index == R2D_SKELETONVIEW_PLOT_EDGES + 1u))

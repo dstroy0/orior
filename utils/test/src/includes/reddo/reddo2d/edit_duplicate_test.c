@@ -252,7 +252,7 @@ static int text_read(const char *text, unsigned int length)
     unsigned int line = 0u;
     if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return 0;
     }
@@ -268,7 +268,7 @@ static embed_word line_byte(const char *text, embed_word length, unsigned int li
     for (unsigned int step = 1u; step < line; step += 1u)
     {
         const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
-        at = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
+        at = (end != EMBED_NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return at;
 }
@@ -281,7 +281,7 @@ static int duplicated(const char *text, embed_word length, unsigned int skin, un
 {
     static char s_put[CHECK_TEXT];
     static char s_new[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
     char made[REDDO2D_CHAIN_BYTES];
     unsigned int line = 0u;
@@ -294,14 +294,14 @@ static int duplicated(const char *text, embed_word length, unsigned int skin, un
     {
         return 0;
     }
-    VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
+    VerbaLinea joined = mmgr_line_over(s_new, EMBED_SIZEOF(s_new));
     const embed_word after = line_byte(text, length, places[1]);
     (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
     (void)mmgr_line_put_n(&joined, text + after, length - after);
     (void)mmgr_line_finish(&joined);
     static char s_expected[CHECK_TEXT];
-    VerbaLinea expected = mmgr_line_over(s_expected, sizeof(s_expected));
+    VerbaLinea expected = mmgr_line_over(s_expected, EMBED_SIZEOF(s_expected));
     const embed_word rest = line_byte(text, length, to);
     (void)mmgr_line_put_n(&expected, text, line_byte(text, length, from));
     mmgr_line_put(&expected, run);
@@ -321,9 +321,9 @@ static int duplicated(const char *text, embed_word length, unsigned int skin, un
     const unsigned int found =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name);
     return ((s_into != REDDO2D_NONE) ||
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = name, .cap = sizeof(made))) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = s_expected, .cap = sizeof(s_new)) && reads &&
-           (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SKIN) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = name, .cap = EMBED_SIZEOF(made))) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = s_expected, .cap = EMBED_SIZEOF(s_new)) &&
+           reads && (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SKIN) &&
            (s_skeleton.skins[REDDO2D_SKELETON_INDEX(found)].line == line);
 }
 
@@ -340,7 +340,7 @@ static unsigned int skin_of(const char *text, embed_word length, const char *nam
 // the drops of the skin red on the skin blue, before it and after it in the text
 static void merges_checked(void)
 {
-    const embed_word length = sizeof(s_two) - 1u;
+    const embed_word length = EMBED_SIZEOF(s_two) - 1u;
     unsigned int red = skin_of(s_two, length, "red");
     s_into = skin_of(s_two, length, "blue");
     cli_check(duplicated(s_two, length, red, 0u, s_two_made, 22u, 22u, "blue"),
@@ -363,12 +363,12 @@ static void merges_checked(void)
         duplicated(s_two, length, red, 0u, "attachment root.line.dot region width 4 height 4\n", 22u, 22u, "blue"),
         "a drop of one attachment takes that one alone");
     s_alone = REDDO2D_NONE;
-    red = skin_of(s_back, sizeof(s_back) - 1u, "red");
-    s_into = skin_of(s_back, sizeof(s_back) - 1u, "blue");
-    cli_check(duplicated(s_back, sizeof(s_back) - 1u, red, 0u, s_two_made, 10u, 10u, "blue"),
+    red = skin_of(s_back, EMBED_SIZEOF(s_back) - 1u, "red");
+    s_into = skin_of(s_back, EMBED_SIZEOF(s_back) - 1u, "blue");
+    cli_check(duplicated(s_back, EMBED_SIZEOF(s_back) - 1u, red, 0u, s_two_made, 10u, 10u, "blue"),
               "the skin that takes the drop can stand before the other one");
     char put[CHECK_TEXT];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
     cli_check(text_read(s_two, (unsigned int)length) &&
@@ -384,7 +384,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    const embed_word length = sizeof(s_text) - 1u;
+    const embed_word length = EMBED_SIZEOF(s_text) - 1u;
     cli_check(duplicated(s_text, length, 1u, 0u, s_whole, 24u, 24u, "red2"),
               "a duplicate has each line of the skin, after the last skin, with the first free number from 2");
     cli_check(duplicated(s_text, length, 1u, REDDO2D_DUPLICATE_INHERIT, s_whole, 24u, 24u, "red2"),
@@ -397,12 +397,14 @@ int program_main(int word_count, char **words)
                          REDDO2D_DUPLICATE_LINKED | REDDO2D_DUPLICATE_KEYS | REDDO2D_DUPLICATE_RENAME, s_owns, 24u, 35u,
                          "red2"),
               "a linked mesh with its own keys takes a copy of each, and each image is in the folder of the skin");
-    cli_check(duplicated(s_open, sizeof(s_open) - 1u, 0u, REDDO2D_DUPLICATE_KEYS, s_open_made, 8u, 0u, "goblin girl 3"),
-              "a name with blanks stands in quotes, and a number at its end gives way to the next");
-    cli_check(duplicated(s_played, sizeof(s_played) - 1u, 0u, REDDO2D_DUPLICATE_KEYS, s_played_made, 7u, 10u, "red2"),
-              "a duplicate takes a copy of the keys of a sequence");
+    cli_check(
+        duplicated(s_open, EMBED_SIZEOF(s_open) - 1u, 0u, REDDO2D_DUPLICATE_KEYS, s_open_made, 8u, 0u, "goblin girl 3"),
+        "a name with blanks stands in quotes, and a number at its end gives way to the next");
+    cli_check(
+        duplicated(s_played, EMBED_SIZEOF(s_played) - 1u, 0u, REDDO2D_DUPLICATE_KEYS, s_played_made, 7u, 10u, "red2"),
+        "a duplicate takes a copy of the keys of a sequence");
     char put[16];
-    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    VerbaLinea out = mmgr_line_over(put, EMBED_SIZEOF(put));
     unsigned int places[2] = {0u, 0u};
     char made[REDDO2D_CHAIN_BYTES];
     unsigned int line = 0u;

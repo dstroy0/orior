@@ -49,13 +49,13 @@ static int backup_named(const char *path, char *out)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const embed_word first = (slash != NULL) ? ((embed_word)(slash - path) + 1u) : 0u;
-    const embed_word other = (back != NULL) ? ((embed_word)(back - path) + 1u) : 0u;
+    const embed_word first = (slash != EMBED_NULL) ? ((embed_word)(slash - path) + 1u) : 0u;
+    const embed_word other = (back != EMBED_NULL) ? ((embed_word)(back - path) + 1u) : 0u;
     const char *const name = path + ((first > other) ? first : other);
     const embed_word name_length = length - (embed_word)(name - path);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = name_length, .byte = '.');
     // the dot lies inside the name
-    const embed_word stem = (dot != NULL) ? (embed_word)(dot - name) : name_length;
+    const embed_word stem = (dot != EMBED_NULL) ? (embed_word)(dot - name) : name_length;
     VerbaLinea line = mmgr_line_over(out, PATH_MAX_LEN);
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
@@ -86,7 +86,7 @@ int r2d_backup_copied(const R2dBackupCfg *args)
     }
     // a file of r2d is far smaller than a size counts
     char *const bytes = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         return 0;
     }

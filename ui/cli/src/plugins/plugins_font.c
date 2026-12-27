@@ -76,7 +76,7 @@ typedef struct
 // The refusal of the font `id` for the answer `reason` put on `err_msg`, with the line `line` where it is not 0
 EMBED_INLINE void font_refused(const PluginsFontCtx *args)
 {
-    const int named = (args->reason <= FONT_EDGE_ALONE) && (s_font_reasons[args->reason] != NULL);
+    const int named = (args->reason <= FONT_EDGE_ALONE) && (s_font_reasons[args->reason] != EMBED_NULL);
     const char *const reason = named ? s_font_reasons[args->reason] : "";
     const unsigned long long line = args->line;
     command_line_message_put(
@@ -135,7 +135,7 @@ unsigned int plugins_font_width(const PluginsFontCfg *args)
     {
         const FontCategory *const category = font_program_category(&s_fonts[at], args->code);
         // a category that no link of its chain gives a width takes the default
-        if (category != NULL)
+        if (category != EMBED_NULL)
         {
             return (category->width != FONT_WIDTH_NONE) ? category->width : 1u;
         }
@@ -153,11 +153,11 @@ unsigned int plugins_font_step(const PluginsFontCfg *args)
     {
         const FontCategory *const category = font_program_category(&s_fonts[at], args->code);
         // a category that no link of its chain gives a step takes the step of its font
-        if ((category != NULL) && (category->step != FONT_DIRECTION_NONE))
+        if ((category != EMBED_NULL) && (category->step != FONT_DIRECTION_NONE))
         {
             return category->step;
         }
-        if ((category != NULL) || (font_program_coded(&s_fonts[at], args->code) != FONT_BASE))
+        if ((category != EMBED_NULL) || (font_program_coded(&s_fonts[at], args->code) != FONT_BASE))
         {
             return s_fonts[at].step;
         }
@@ -197,13 +197,13 @@ static void font_ids_each(const EachPluginCfg *args)
     PluginsFontIds *const ids = (PluginsFontIds *)args->context;
     const Plugin *const plugin = args->plugin;
     const char *const type =
-        (plugin->json != NULL)
+        (plugin->json != EMBED_NULL)
             ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = plugin->json,
                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = plugin->json,
                                             .object = plugin->root, .name = "type"),
-                         .length_pointer = NULL)
-            : NULL;
-    if ((type == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN}))
+                         .length_pointer = EMBED_NULL)
+            : EMBED_NULL;
+    if ((type == EMBED_NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN}))
     {
         return;
     }
@@ -239,7 +239,7 @@ EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
         return 0;
     }
     char *const code = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_plugins_owner);
-    if (code == NULL)
+    if (code == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-font.not-enough-memory",
                                                .out = args->err_msg,
@@ -261,7 +261,7 @@ EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
         return 0;
     }
     char part[NAME_MAX_LEN + 8u];
-    VerbaLinea named = {part, sizeof(part), 0ULL};
+    VerbaLinea named = {part, EMBED_SIZEOF(part), 0ULL};
     mmgr_line_put(&named, "font/");
     mmgr_line_put(&named, args->id);
     // a font sends the macros of text entry alone, and listens on nothing
@@ -288,23 +288,23 @@ void plugins_fonts_load(const PluginsFontCfg *args)
     s_input_on = 0;
     // the part that takes the fonts' macros of text entry opens before the first font that sends them
     char entry_why[ERR_MSG_MAX_LEN];
-    VerbaLinea entry_err = {entry_why, sizeof(entry_why), 0ULL};
+    VerbaLinea entry_err = {entry_why, EMBED_SIZEOF(entry_why), 0ULL};
     if (!EMBED_CALL(cli_entry.open, CliEntryCfg, .err_msg = &entry_err) && (mmgr_line_finish(&entry_err) != 0ULL))
     {
         notice_post(&(NoticesCfg){.text = entry_why, .failed = 1});
     }
     PluginsFontIds *const ids =
-        (PluginsFontIds *)g_platform_guard->temporary_buf_alloc(sizeof(PluginsFontIds), g_plugins_owner);
-    if (ids != NULL)
+        (PluginsFontIds *)g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(PluginsFontIds), g_plugins_owner);
+    if (ids != EMBED_NULL)
     {
-        memor.set(&(MemoriaCfg){.dst = ids, .val = 0, .bytes = sizeof(PluginsFontIds)});
+        memor.set(&(MemoriaCfg){.dst = ids, .val = 0, .bytes = EMBED_SIZEOF(PluginsFontIds)});
         EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = font_ids_each, .context = ids);
     }
-    const unsigned int count = (ids != NULL) ? ids->count : 0u;
+    const unsigned int count = (ids != EMBED_NULL) ? ids->count : 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (EMBED_CALL(font_loaded, PluginsFontCtx, .id = ids->id[at], .place = s_fonts_loaded, .err_msg = &err_msg))
         {
             args->programs_out[s_fonts_loaded] = &s_fonts[s_fonts_loaded];
@@ -316,10 +316,10 @@ void plugins_fonts_load(const PluginsFontCfg *args)
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
     }
-    if ((ids != NULL) && (ids->past != 0u))
+    if ((ids != EMBED_NULL) && (ids->past != 0u))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const unsigned long long past = ids->past;
         const unsigned long long bound = PLUGINS_FONTS;
         command_line_message_put(&(MessageCfg){.id = "plugins-font.past-bound",
@@ -340,7 +340,7 @@ void plugins_fonts_load(const PluginsFontCfg *args)
 EMBED_INLINE void font_macro_sent(const PluginsFontCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned long long delivered = 0ULL;
     const int sent = mmgr_line_ok(args->body) &&
                      EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_font_keys[s_input_font],
@@ -356,7 +356,7 @@ EMBED_INLINE void font_macro_sent(const PluginsFontCtx *args)
 EMBED_INLINE void font_text_sent(const char *channel, const char *text, unsigned long long length)
 {
     char body[PLUGINS_FONT_BODY];
-    VerbaLinea out = {body, sizeof(body), 0ULL};
+    VerbaLinea out = {body, EMBED_SIZEOF(body), 0ULL};
     mmgr_line_put(&out, "{\"text\":");
     json_tree_json_quote(&(JsonTreeTextLengthCfg){.text = text, .length = length, .out = &out});
     mmgr_line_ch(&out, '}');
@@ -380,7 +380,7 @@ EMBED_INLINE void font_input_sent(const PluginsFontCtx *args)
     if ((answer & FONT_INPUT_CANCELLED) != 0u)
     {
         char body[PLUGINS_FONT_BODY];
-        VerbaLinea out = {body, sizeof(body), 0ULL};
+        VerbaLinea out = {body, EMBED_SIZEOF(body), 0ULL};
         mmgr_line_put(&out, "{}");
         EMBED_CALL(font_macro_sent, PluginsFontCtx, .channel = "input/cancel", .body = &out);
     }

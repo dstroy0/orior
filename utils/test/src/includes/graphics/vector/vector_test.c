@@ -44,7 +44,7 @@ static unsigned int path_of(VectorOutline *outline, const char *text)
 // the cover of the check cleared, then `outline` filled on it by `rule`
 static void filled(const VectorOutline *outline, unsigned int rule)
 {
-    memor.set(&(MemoriaCfg){.dst = s_cover, .val = 0, .bytes = sizeof(s_cover)});
+    memor.set(&(MemoriaCfg){.dst = s_cover, .val = 0, .bytes = EMBED_SIZEOF(s_cover)});
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = outline, .rule = rule, .cover = s_cover,
                .width = CHECK_SIDE, .height = CHECK_SIDE, .counts = s_counts, .work = s_work, .scratch = s_scratch);
 }
@@ -97,7 +97,7 @@ static void vertices_checked(void)
     unsigned int count = 0u;
     VectorOutline outline = outline_of(CHECK_POINTS);
     const unsigned int answer =
-        EMBED_CALL(vector_path.read, VectorCfg, .text = s_path, .length = sizeof(s_path) - 1u, .pixels = 1.0f,
+        EMBED_CALL(vector_path.read, VectorCfg, .text = s_path, .length = EMBED_SIZEOF(s_path) - 1u, .pixels = 1.0f,
                    .outline = &outline, .vertices = vertices, .vertices_room = 8u, .vertices_out = &count);
     const unsigned int curve_end = (count >= 3u) ? vertices[2] : 0u;
     cli_check((answer == VECTOR_READ) && (count == 6u) && (vertices[0] == 0u) && (vertices[1] == 1u) &&
@@ -107,8 +107,8 @@ static void vertices_checked(void)
                   (s_points[vertices[5]].x == 5.0f),
               "each command puts one vertex at its end, and a lone move gives its vertex to the next move");
     outline = outline_of(CHECK_POINTS);
-    cli_check(EMBED_CALL(vector_path.read, VectorCfg, .text = s_path, .length = sizeof(s_path) - 1u, .pixels = 1.0f,
-                         .outline = &outline, .vertices = vertices, .vertices_room = 2u,
+    cli_check(EMBED_CALL(vector_path.read, VectorCfg, .text = s_path, .length = EMBED_SIZEOF(s_path) - 1u,
+                         .pixels = 1.0f, .outline = &outline, .vertices = vertices, .vertices_room = 2u,
                          .vertices_out = &count) == VECTOR_FULL,
               "vertices past their room are a refusal");
 }
@@ -179,20 +179,20 @@ static void fills_checked(void)
 // the strokes, with their caps, joins and dashes, and the round pen
 static void strokes_checked(void)
 {
-    cli_check(stroked("M2 4 L8 4", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_MITER, NULL, 0u) == VECTOR_READ,
+    cli_check(stroked("M2 4 L8 4", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_MITER, EMBED_NULL, 0u) == VECTOR_READ,
               "a line strokes");
     cli_check((at(4u, 3u) == 1.0f) && (at(4u, 4u) == 1.0f) && (at(4u, 2u) == 0.0f) && (at(1u, 3u) == 0.0f),
               "a butt cap ends at the end of the line, and the line is its width");
-    (void)stroked("M2 4 L8 4", 2.0f, VECTOR_CAP_SQUARE, VECTOR_JOIN_MITER, NULL, 0u);
+    (void)stroked("M2 4 L8 4", 2.0f, VECTOR_CAP_SQUARE, VECTOR_JOIN_MITER, EMBED_NULL, 0u);
     cli_check((at(1u, 3u) == 1.0f) && (at(8u, 4u) == 1.0f) && (at(0u, 3u) == 0.0f),
               "a square cap reaches the half width past each end");
-    (void)stroked("M2 4 L8 4", 2.0f, VECTOR_CAP_ROUND, VECTOR_JOIN_MITER, NULL, 0u);
+    (void)stroked("M2 4 L8 4", 2.0f, VECTOR_CAP_ROUND, VECTOR_JOIN_MITER, EMBED_NULL, 0u);
     cli_check((at(1u, 3u) > 0.3f) && (at(1u, 3u) < 1.0f), "a round cap covers a part of the pixel past the end");
-    (void)stroked("M2 2 L8 2 L8 8", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_MITER, NULL, 0u);
+    (void)stroked("M2 2 L8 2 L8 8", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_MITER, EMBED_NULL, 0u);
     cli_check(at(8u, 1u) == 1.0f, "a miter join fills the outer corner");
-    (void)stroked("M2 2 L8 2 L8 8", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_BEVEL, NULL, 0u);
+    (void)stroked("M2 2 L8 2 L8 8", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_BEVEL, EMBED_NULL, 0u);
     cli_check((at(8u, 1u) > 0.3f) && (at(8u, 1u) < 0.7f), "a bevel join cuts the outer corner in half");
-    (void)stroked("M2 2 L8 2 L8 8", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_ROUND, NULL, 0u);
+    (void)stroked("M2 2 L8 2 L8 8", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_ROUND, EMBED_NULL, 0u);
     cli_check((at(8u, 1u) > 0.6f) && (at(8u, 1u) < 1.0f), "a round join rounds the outer corner");
     static const float s_dashes[1] = {2.0f};
     (void)stroked("M0 4 L16 4", 2.0f, VECTOR_CAP_BUTT, VECTOR_JOIN_MITER, s_dashes, 1u);
@@ -205,7 +205,7 @@ static void strokes_checked(void)
     cli_check(EMBED_CALL(vector_outline.stroke, VectorCfg, .outline_read = &outline, .outline = &small,
                          .line_width = 2.0f, .join = VECTOR_JOIN_ROUND, .pixels = 1.0f) == VECTOR_FULL,
               "a stroke past the room of its outline is a refusal");
-    memor.set(&(MemoriaCfg){.dst = s_cover, .val = 0, .bytes = sizeof(s_cover)});
+    memor.set(&(MemoriaCfg){.dst = s_cover, .val = 0, .bytes = EMBED_SIZEOF(s_cover)});
     EMBED_CALL(vector_cover.capsule, VectorCfg, .cover = s_cover, .width = CHECK_SIDE, .height = CHECK_SIDE, .x0 = 8.0f,
                .y0 = 8.0f, .x1 = 8.0f, .y1 = 8.0f, .radius = 2.0f);
     cli_check((at(7u, 7u) == 1.0f) && (at(8u, 11u) == 0.0f) && (at(4u, 8u) == 0.0f),

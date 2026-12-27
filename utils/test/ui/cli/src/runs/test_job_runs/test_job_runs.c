@@ -30,7 +30,8 @@ static void catalog_positioned(const char *script)
 {
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u,
                .params = s_params, .params_max = 32u, .steps = s_steps, .steps_max = 16u, .request = s_args,
-               .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
+               .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
                      .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
@@ -58,7 +59,7 @@ static void catalog_positioned(const char *script)
 static void store_read(void)
 {
     catalog_positioned("job.sh");
-    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = NULL, .catalog = &s_catalog);
+    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = EMBED_NULL, .catalog = &s_catalog);
 }
 
 static unsigned int rows(void)
@@ -102,8 +103,9 @@ static unsigned int row_of(unsigned int type, unsigned int from)
 static void reported(unsigned int type, unsigned long long run, const char *job, const char *stream, const char *text,
                      long long code, int stopped)
 {
-    const RunEvent event = {type, run, job, stream, text, type == JOB_RUNS_ENDED, code, stopped, NULL, 0u, NULL, 0.0};
-    EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = NULL, .event = &event);
+    const RunEvent event = {type, run,     job,        stream, text,       type == JOB_RUNS_ENDED,
+                            code, stopped, EMBED_NULL, 0u,     EMBED_NULL, 0.0};
+    EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = EMBED_NULL, .event = &event);
 }
 
 // the first job, its group opened and the job chosen: the row of its first param
@@ -121,7 +123,7 @@ static int run_ended(void)
     const unsigned long long until = clock_milliseconds() + 30000ULL;
     while (clock_milliseconds() < until)
     {
-        (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+        (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
         if (!EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = s_root) && (row_of(JOB_RUN_END, 0u) < rows()))
         {
             return 1;
@@ -134,12 +136,12 @@ static int run_ended(void)
 void setUp(void)
 {
     cli_unity_begun();
-    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = EMBED_NULL);
 }
 
 void test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence(void)
@@ -151,7 +153,7 @@ void test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sent
     const char *const refusal = EMBED_CALL(job_runs_run.refusal, JobRunsRunCfg, .length_out = &length);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, length);
     CLI_TEST_ASSERT_CONTAINS("name", refusal);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(before, rows());
     TEST_ASSERT_FALSE(EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = "."));
     TEST_ASSERT_FALSE(EMBED_CALL(job_runs_run.stop, JobRunsRunCfg, .root = "."));
@@ -208,7 +210,7 @@ void test_a_live_run_stopped_ends_stopped(void)
         unsigned long long length = 0ULL;
         TEST_IGNORE_MESSAGE(EMBED_CALL(job_runs_run.refusal, JobRunsRunCfg, .length_out = &length));
     }
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
     TEST_ASSERT_TRUE(EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = s_root));
     TEST_ASSERT_TRUE(EMBED_CALL(job_runs_run.stop, JobRunsRunCfg, .root = s_root));
     TEST_ASSERT_TRUE(run_ended());
@@ -222,11 +224,11 @@ void test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends(voi
     (void)alpha_chosen();
     (void)pressed(5u);
     typed("someone");
-    reported(JOB_RUNS_STARTED, 905ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    reported(JOB_RUNS_LINE, 905ULL, NULL, "stdout", "\x1b[1mbold\x1b[0m", 0LL, 0);
-    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
-    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = NULL, .catalog = NULL);
+    reported(JOB_RUNS_STARTED, 905ULL, "build/alpha", EMBED_NULL, EMBED_NULL, 0LL, 0);
+    reported(JOB_RUNS_LINE, 905ULL, EMBED_NULL, "stdout", "\x1b[1mbold\x1b[0m", 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = EMBED_NULL);
+    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = EMBED_NULL, .catalog = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, rows());
-    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_job_runs_owner));
 }

@@ -48,34 +48,34 @@ typedef struct
  * @brief Reads a whole file into a buffer, with a zero at the end.
  *
  * @param[in] path The file [BORROWS].
- * @return         The text, or NULL where the read fails [OWNS].
+ * @return         The text, or EMBED_NULL where the read fails [OWNS].
  */
 static char *file_read(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (platform_file_seek(file, 0, PLATFORM_FILE_FROM_END) != 0)
     {
         platform_file_close(file);
-        return NULL;
+        return EMBED_NULL;
     }
     const long size = platform_file_tell(file);
     if ((size < 0) || (platform_file_seek(file, 0, PLATFORM_FILE_FROM_START) != 0))
     {
         platform_file_close(file);
-        return NULL;
+        return EMBED_NULL;
     }
     // A long that ftell returns non-negative fits an embed_word on every target of this tree. The text lasts past this
     // call until the caller gives it back. No call below the caller holds that life: the persistent tier
     char *const text =
         (char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         platform_file_close(file);
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word got = platform_file_read_items(text, 1u, (embed_word)size, file);
     platform_file_close(file);
@@ -173,7 +173,7 @@ static int json_string_field(const char *line, const char *name, const char **st
 {
     char key[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
+        VerbaLinea buffer_line = mmgr_line_over(key, EMBED_SIZEOF(key));
         mmgr_line_put(&buffer_line, "\"");
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, "\"");
@@ -181,25 +181,25 @@ static int json_string_field(const char *line, const char *name, const char **st
     }
     const char *at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = key, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0;
     }
     at = EMBED_CALL(cellul.chr, CatenaFinitaCfg,
                     .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ':');
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0;
     }
     at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0;
     }
     const char *const end =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
-    if (end == NULL)
+    if (end == EMBED_NULL)
     {
         return 0;
     }
@@ -221,7 +221,7 @@ static int json_number_field(const char *line, const char *name, unsigned long *
 {
     char key[64];
     {
-        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
+        VerbaLinea buffer_line = mmgr_line_over(key, EMBED_SIZEOF(key));
         mmgr_line_put(&buffer_line, "\"");
         mmgr_line_put(&buffer_line, name);
         mmgr_line_put(&buffer_line, "\"");
@@ -229,18 +229,19 @@ static int json_number_field(const char *line, const char *name, unsigned long *
     }
     const char *at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = key, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0;
     }
     at = EMBED_CALL(cellul.chr, CatenaFinitaCfg,
                     .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ':');
-    if (at == NULL)
+    if (at == EMBED_NULL)
     {
         return 0;
     }
-    *value = (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at + 1, .end = NULL, .base = 10);
+    *value =
+        (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at + 1, .end = EMBED_NULL, .base = 10);
     return 1;
 }
 
@@ -248,20 +249,20 @@ static int json_number_field(const char *line, const char *name, unsigned long *
  * @brief Gives the next line of a text, and moves the cursor past it.
  *
  * @param[in,out] cursor The position in the text, moved past the line [BORROWS].
- * @return               The line with its end replaced by a zero, or NULL at the end of the text.
+ * @return               The line with its end replaced by a zero, or EMBED_NULL at the end of the text.
  */
 static char *next_line(char **cursor)
 {
     char *const line = *cursor;
     if (*line == '\0')
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // the line end reached through the line itself, which the call writes
     const char *const end_found =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
-    char *const end = (end_found != NULL) ? &line[end_found - line] : NULL;
-    if (end == NULL)
+    char *const end = (end_found != EMBED_NULL) ? &line[end_found - line] : EMBED_NULL;
+    if (end == EMBED_NULL)
     {
         *cursor = line + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         return line;
@@ -309,7 +310,7 @@ static void rfc4231_case_check(Tally *tally, const RfcCase *test, unsigned numbe
     hmac_sha512(test->key, test->key_bytes, test->data, test->data_bytes, tag);
     char label[32];
     {
-        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+        VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
         mmgr_line_put(&buffer_line, "test case ");
         mmgr_line_decimal(&buffer_line, number, 1u);
         (void)mmgr_line_finish(&buffer_line);
@@ -338,12 +339,12 @@ static unsigned rfc4231_check(Tally *tally, char *text)
     RfcField field = RFC_FIELD_NONE;
     char *cursor = text;
     char *line;
-    while ((line = next_line(&cursor)) != NULL)
+    while ((line = next_line(&cursor)) != EMBED_NULL)
     {
         unsigned case_number = 0u;
         PlatformFields scanned;
         if ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "4.") &&
-             platform_field_u32(&scanned, NULL) && platform_field_text(&scanned, ".  Test Case ") &&
+             platform_field_u32(&scanned, EMBED_NULL) && platform_field_text(&scanned, ".  Test Case ") &&
              platform_field_u32(&scanned, &case_number)))
         {
             if (number != 0u)
@@ -351,7 +352,7 @@ static unsigned rfc4231_check(Tally *tally, char *text)
                 rfc4231_case_check(tally, &test, number);
                 found += 1u;
             }
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &test, .bytes = sizeof(test), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &test, .bytes = EMBED_SIZEOF(test), .val = 0);
             number = case_number;
             field = RFC_FIELD_NONE;
             continue;
@@ -366,7 +367,7 @@ static unsigned rfc4231_check(Tally *tally, char *text)
             break;
         }
 
-        const char *hex = NULL;
+        const char *hex = EMBED_NULL;
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "   Key", .ci = EMBED_FALSE))
         {
@@ -400,7 +401,7 @@ static unsigned rfc4231_check(Tally *tally, char *text)
         {
             field = RFC_FIELD_NONE;
         }
-        if ((hex == NULL) || (field == RFC_FIELD_NONE))
+        if ((hex == EMBED_NULL) || (field == RFC_FIELD_NONE))
         {
             continue;
         }
@@ -454,9 +455,9 @@ static unsigned wycheproof_hmac_check(Tally *tally, char *text)
 
     char *cursor = text;
     char *line;
-    while ((line = next_line(&cursor)) != NULL)
+    while ((line = next_line(&cursor)) != EMBED_NULL)
     {
-        const char *value = NULL;
+        const char *value = EMBED_NULL;
         embed_word length = 0u;
         unsigned long number = 0u;
         if (json_number_field(line, "tagSize", &number))
@@ -496,7 +497,7 @@ static unsigned wycheproof_hmac_check(Tally *tally, char *text)
                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "valid", .ci = EMBED_FALSE));
             char label[48];
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "tcId ");
                 mmgr_line_decimal(&buffer_line, case_id, 1u);
                 mmgr_line_put(&buffer_line, " (");
@@ -535,9 +536,9 @@ static unsigned wycheproof_pbkdf2_check(Tally *tally, char *text)
 
     char *cursor = text;
     char *line;
-    while ((line = next_line(&cursor)) != NULL)
+    while ((line = next_line(&cursor)) != EMBED_NULL)
     {
-        const char *value = NULL;
+        const char *value = EMBED_NULL;
         embed_word length = 0u;
         unsigned long number = 0u;
         if (json_number_field(line, "tcId", &number))
@@ -581,7 +582,7 @@ static unsigned wycheproof_pbkdf2_check(Tally *tally, char *text)
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = derived, .other = expected, .bytes = expected_bytes) == 0);
             char label[48];
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "tcId ");
                 mmgr_line_decimal(&buffer_line, case_id, 1u);
                 mmgr_line_put(&buffer_line, " (");
@@ -616,10 +617,11 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
 
     char *cursor = text;
     char *line;
-    while ((line = next_line(&cursor)) != NULL)
+    while ((line = next_line(&cursor)) != EMBED_NULL)
     {
         if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "\"english\"", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                       .other = "\"english\"", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .ci = EMBED_FALSE) != EMBED_NULL)
         {
             inside = 1;
             position = 0u;
@@ -631,21 +633,22 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
         }
         // The next language key ends the english vectors.
         if ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ':') !=
-             NULL) &&
+             EMBED_NULL) &&
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "\"english\"", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL))
+                        .other = "\"english\"", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .ci = EMBED_FALSE) == EMBED_NULL))
         {
             break;
         }
         const char *const open =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
-        if (open == NULL)
+        if (open == EMBED_NULL)
         {
             continue;
         }
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
-        if (close == NULL)
+        if (close == EMBED_NULL)
         {
             continue;
         }
@@ -654,7 +657,8 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
 
         if (position == 1u)
         {
-            const embed_word retained = (length < (sizeof(mnemonic) - 1u)) ? length : (sizeof(mnemonic) - 1u);
+            const embed_word retained =
+                (length < (EMBED_SIZEOF(mnemonic) - 1u)) ? length : (EMBED_SIZEOF(mnemonic) - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mnemonic, .src = open + 1, .bytes = retained);
             mnemonic[retained] = '\0';
         }
@@ -666,13 +670,13 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
             const int made = pbkdf2_hmac_sha512(
                 mnemonic, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                 salt, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = salt, .cap = PLATFORM_TEXT_TO_TERMINATOR),
-                BIP39_ITERATIONS, seed, sizeof(seed));
+                BIP39_ITERATIONS, seed, EMBED_SIZEOF(seed));
             const int same =
-                decoded && made && (expected_bytes == sizeof(seed)) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seed, .other = expected, .bytes = sizeof(seed)) == 0);
+                decoded && made && (expected_bytes == EMBED_SIZEOF(seed)) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seed, .other = expected, .bytes = EMBED_SIZEOF(seed)) == 0);
             char label[48];
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "english vector ");
                 mmgr_line_decimal(&buffer_line, found + 1u, 1u);
                 (void)mmgr_line_finish(&buffer_line);
@@ -702,7 +706,7 @@ int program_main(int argument_count, char **arguments)
     for (int which = 0; which < 4; which += 1)
     {
         texts[which] = file_read(arguments[which + 1]);
-        if (texts[which] == NULL)
+        if (texts[which] == EMBED_NULL)
         {
             {
                 VerbaLinea *const output_line = platform_line_out();

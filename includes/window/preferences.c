@@ -86,7 +86,7 @@ EMBED_INLINE int preferences_key(const PreferencesCtx *args)
 
 void window_preferences_init(const WindowPreferencesSizeCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->preferences, .val = 0, .bytes = sizeof(*args->preferences)});
+    memor.set(&(MemoriaCfg){.dst = args->preferences, .val = 0, .bytes = EMBED_SIZEOF(*args->preferences)});
     args->preferences->pointer_x = -1;
     args->preferences->pointer_y = -1;
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_buttons);
@@ -164,7 +164,7 @@ EMBED_INLINE void preferences_color_name(const PreferencesCtx *args)
 {
     char name[WINDOW_PREFERENCES_TEXT];
     EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = args->palette,
-               .at = args->preferences->color_first + args->at, .name = name, .size = sizeof(name));
+               .at = args->preferences->color_first + args->at, .name = name, .size = EMBED_SIZEOF(name));
     unsigned long long from = 0ULL;
     if (args->preferences->color_first != 0u)
     {
@@ -900,7 +900,7 @@ EMBED_INLINE void preferences_capturing_key(const PreferencesCtx *args)
         return;
     }
     const unsigned long long length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(preferences->entered) - 1u});
+        cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = EMBED_SIZEOF(preferences->entered) - 1u});
     memor.cpy(&(MemoriaCfg){.dst = preferences->entered, .src = args->name, .bytes = length});
     // a key's name is fewer bytes than the typed text holds, far inside an unsigned int
     preferences->entered_length = (unsigned int)length;
@@ -1697,9 +1697,9 @@ EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
     char name[WINDOW_PREFERENCES_TEXT];
     char value[WINDOW_PREFERENCES_TEXT];
     EMBED_CALL(preferences_color_name, PreferencesCtx, .preferences = preferences, .palette = palette, .at = at,
-               .name_out = name, .size = sizeof(name));
+               .name_out = name, .size = EMBED_SIZEOF(name));
     EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = color, .text = value,
-               .size = sizeof(value));
+               .size = EMBED_SIZEOF(value));
     // a size in pixels is not negative
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)WINDOW_PREFERENCES_CODE, .scale = scale);
@@ -1748,11 +1748,11 @@ EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
     unsigned int tenths = 0u;
     char under[WINDOW_PREFERENCES_TEXT];
     if (EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = palette, .at = preferences->color_first + at,
-                   .tenths = &tenths, .under = under, .size = sizeof(under)))
+                   .tenths = &tenths, .under = under, .size = EMBED_SIZEOF(under)))
     {
         char ratio[WINDOW_PREFERENCES_TEXT];
         EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = tenths, .text = ratio,
-                   .size = sizeof(ratio));
+                   .size = EMBED_SIZEOF(ratio));
         const int mark_left = (int)value_left + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = WINDOW_PREFERENCES_VALUE_WIDTH, .scale = scale);
         const Rect mark_clip =
@@ -1818,9 +1818,9 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
                                  .scale = args->preferences->scale);
     char min[WINDOW_PREFERENCES_TEXT];
     EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = PALETTE_CONTRAST_MIN, .text = min,
-               .size = sizeof(min));
+               .size = EMBED_SIZEOF(min));
     char output[WINDOW_PREFERENCES_CONTRASTS];
-    VerbaLinea line = {output, sizeof(output), 0ULL};
+    VerbaLinea line = {output, EMBED_SIZEOF(output), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "preferences.under-contrast-wcag-2",
                                            .out = &line,
                                            .names = (const char *const[]){"min"},
@@ -1835,14 +1835,14 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
         char under[WINDOW_PREFERENCES_TEXT];
         if (EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = palette,
                        .at = args->preferences->color_first + at, .tenths = &tenths, .under = under,
-                       .size = sizeof(under)))
+                       .size = EMBED_SIZEOF(under)))
         {
             char name[WINDOW_PREFERENCES_TEXT];
             char ratio[WINDOW_PREFERENCES_TEXT];
             EMBED_CALL(preferences_color_name, PreferencesCtx, .preferences = args->preferences, .palette = palette,
-                       .at = at, .name_out = name, .size = sizeof(name));
+                       .at = at, .name_out = name, .size = EMBED_SIZEOF(name));
             EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = tenths, .text = ratio,
-                       .size = sizeof(ratio));
+                       .size = EMBED_SIZEOF(ratio));
             const unsigned long long before = line.at;
             mmgr_line_put(&line, (before == head) ? "" : "; ");
             mmgr_line_put(&line, name);
@@ -1957,7 +1957,7 @@ void window_preferences_draw(const WindowPreferencesPaletteValuesCfg *args)
     // the same lattice with no tint and no grain
     const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = args->ground, .color = palette->deep,
                                    .glass = palette->glass, .grain = palette->grain);
-    const Under clear = {args->ground, 0u, NULL, 0u, palette->deep};
+    const Under clear = {args->ground, 0u, EMBED_NULL, 0u, palette->deep};
     // a rounding in pixels is not negative
     const unsigned int pane_radius = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                               .pixels = WORK_RADIUS, .scale = tabs->scale);
@@ -1986,7 +1986,8 @@ void window_preferences_draw(const WindowPreferencesPaletteValuesCfg *args)
                          sheet.width - outline.left_width - outline.right_width,
                          sheet.height - outline.top_width - outline.bottom_width};
     EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = raster, .work = sheet, .inside = inside,
-               .radius = pane_radius, .lines = &outline, .holes = NULL, .count = 0u, .table = table, .clear = clear);
+               .radius = pane_radius, .lines = &outline, .holes = EMBED_NULL, .count = 0u, .table = table,
+               .clear = clear);
     // a size in pixels is not negative; the names in the editor's tabs' face and size
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)WINDOW_TAB_SIZE, .scale = tabs->scale);

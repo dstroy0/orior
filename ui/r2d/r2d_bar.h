@@ -114,7 +114,7 @@ unsigned int r2d_toolbar_hit(const R2d *r2d, const Input *input);
 int r2d_toolbar_holds(const R2dReadCfg *args);
 
 // The label of the button at the place of `input`, with its rectangle in `rects_out` and its command in `command_out`.
-// NULL where no button is there
+// EMBED_NULL where no button is there
 const char *r2d_toolbar_tip(const R2dReadCfg *args);
 
 // The tools of the strip: those of the game editor where the file of `r2d` is a .game, and else those of the skeleton
@@ -128,7 +128,7 @@ unsigned int r2d_tool_of(const R2dReadCfg *args);
 void r2d_tools_skeleton_used(unsigned int at);
 
 // The tip of a place in the window. This is its label, its keys and the rectangle that it stands by. `beside` is 1
-// where the tip stands beside a tool of the strip. The label is NULL where the place has no tip
+// where the tip stands beside a tool of the strip. The label is EMBED_NULL where the place has no tip
 typedef struct
 {
     const char *label;

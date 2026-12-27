@@ -30,7 +30,7 @@ typedef struct
 } AudioOutput;
 
 // The device: the mixer that it plays, the thread of the device, and the word that stops the thread. `output` is the
-// output unit of macOS from the open to the close, and NULL on the other systems. `open` is 1 from an open that
+// output unit of macOS from the open to the close, and EMBED_NULL on the other systems. `open` is 1 from an open that
 // succeeds to the close. `playing` is 1 while the output of the system plays. `given` counts the frames that the device
 // gave to the output, and the count wraps at 32 bits. An open sets both to 0.
 //
@@ -48,8 +48,8 @@ typedef struct
 } AudioDevice;
 
 // The device `device` opened on the mixer `mixer`. The output is that of the id `id`. The
-// default one opens for NULL, for an empty id, or where the system has the id no more. The answer is AUDIO_READ, or
-// AUDIO_NO_DEVICE where the system has no body, starts no thread, or gives no output unit. A thread that the system
+// default one opens for EMBED_NULL, for an empty id, or where the system has the id no more. The answer is AUDIO_READ,
+// or AUDIO_NO_DEVICE where the system has no body, starts no thread, or gives no output unit. A thread that the system
 // then gives no output ends, and the game has no sound
 unsigned int audio_device_opened(const AudioDeviceCfg *args);
 // The device `device` closed: its thread stops, and the call waits for its end. A device that is not open changes
@@ -71,7 +71,7 @@ struct AudioDeviceCfg
 EMBED_INLINE void audio_device_named(const AudioDeviceCfg *args)
 {
     args->device->id[0] = '\0';
-    if (args->id != NULL)
+    if (args->id != EMBED_NULL)
     {
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = args->device->id, .src = args->id,
                          .cap = AUDIO_OUTPUT_BYTES);

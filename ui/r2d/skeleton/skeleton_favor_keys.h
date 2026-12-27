@@ -38,8 +38,8 @@ typedef struct
 typedef struct R2dSkeletonFavorKeysCfg R2dSkeletonFavorKeysCfg;
 
 // The selected keys of each curve on show put into `keys_out` at their values now, with their ends for the mode `mode`,
-// one of R2D_SKELETON_FAVOR_*. `store` has the curves of the mode Store, NULL for none. A deform has no value to set,
-// and stays out. The answer is their count, at most R2D_SKELETON_GRAPH_KEYS
+// one of R2D_SKELETON_FAVOR_*. `store` has the curves of the mode Store, EMBED_NULL for none. A deform has no value to
+// set, and stays out. The answer is their count, at most R2D_SKELETON_GRAPH_KEYS
 unsigned int r2d_skeleton_favor_keys_keyed(const R2dSkeletonFavorKeysCfg *args);
 // 1 where the selected keys of the curves on show are the `count` keys at `favor_read`, each at its value of the place
 // `place`. The text keeps a value to its places, and a value within half of the last place matches

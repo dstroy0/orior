@@ -81,7 +81,7 @@ static int check_round_trip(const char *text)
     unsigned long long high = 0ULL;
     char back[256];
     return sass_assemble(&s_machine, text, 0ULL, 0ULL, SASS_CONTROL_SAFE, &low, &high) &&
-           sass_encoding_read(&s_machine, low, high, 0ULL, back, sizeof(back)) &&
+           sass_encoding_read(&s_machine, low, high, 0ULL, back, EMBED_SIZEOF(back)) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = back, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = text,
                       .ci = EMBED_FALSE);
 }
@@ -129,10 +129,10 @@ static int part_reads(const SassMachine *part, const char *text, unsigned long l
 static void pair_answered(SassMachine *machine, const char *writer, const char *reader, unsigned int stall)
 {
     SassSoonest *const pair = &machine->soonest[machine->soonests];
-    VerbaLinea writer_line = mmgr_line_over(pair->operation, sizeof(pair->operation));
+    VerbaLinea writer_line = mmgr_line_over(pair->operation, EMBED_SIZEOF(pair->operation));
     mmgr_line_put(&writer_line, writer);
     (void)mmgr_line_finish(&writer_line);
-    VerbaLinea reader_line = mmgr_line_over(pair->reader, sizeof(pair->reader));
+    VerbaLinea reader_line = mmgr_line_over(pair->reader, EMBED_SIZEOF(pair->reader));
     mmgr_line_put(&reader_line, reader);
     (void)mmgr_line_finish(&reader_line);
     pair->stall = stall;
@@ -143,11 +143,11 @@ static void pair_answered(SassMachine *machine, const char *writer, const char *
 static int stalls_are(const SassMachine *machine, const char *text, const unsigned int *stalls, unsigned int count)
 {
     static unsigned char s_code[16u * 8u];
-    int same = sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, sizeof(s_code)) == count;
+    int same = sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, EMBED_SIZEOF(s_code)) == count;
     for (unsigned int at = 0u; same && (at < count); at += 1u)
     {
-        const unsigned long long high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_code[(at * 16u) + 8u],
-                                                   .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_code[(at * 16u) + 8u], .width = MMGR_ENDIAN_64);
         same = ((high >> (SASS_STALL_FIRST - 64u)) & 0xfULL) == stalls[at];
     }
     return same;
@@ -212,7 +212,7 @@ static void part_checked(const char *path)
 int program_main(int count, char **words)
 {
     const int read = sass_machine_bytes_read(&s_machine, (const unsigned char *)s_machine_text,
-                                             (unsigned long long)(sizeof(s_machine_text) - 1u), "assemble_check");
+                                             (unsigned long long)(EMBED_SIZEOF(s_machine_text) - 1u), "assemble_check");
     check_that(read, "the machine of two learned forms is read");
     // the part answers no last register here: every number is one that the code can name
     s_machine.register_last = SASS_MACHINE_UNANSWERED;
@@ -223,8 +223,9 @@ int program_main(int count, char **words)
         check_that(check_refused("S2R R10, R37"), "fits: R10 does not fit the one bit of the destination run");
     }
     part_checked((count >= 2) ? words[1] : "");
-    const int special = sass_machine_bytes_read(&s_special, (const unsigned char *)s_special_text,
-                                                (unsigned long long)(sizeof(s_special_text) - 1u), "assemble_check");
+    const int special =
+        sass_machine_bytes_read(&s_special, (const unsigned char *)s_special_text,
+                                (unsigned long long)(EMBED_SIZEOF(s_special_text) - 1u), "assemble_check");
     check_that(special, "the machine of the two special register reads is read");
     s_special.register_last = SASS_MACHINE_UNANSWERED;
     if (special)

@@ -23,7 +23,7 @@ typedef struct
     VorbisSetup setup;
     unsigned char packet[VORBIS_PACKET + VORBIS_PAST];
 } OggState;
-_Static_assert(sizeof(OggState) <= OGG_COUNT_BYTES, "ogg.c: the cell of a count holds the state");
+_Static_assert(EMBED_SIZEOF(OggState) <= OGG_COUNT_BYTES, "ogg.c: the cell of a count holds the state");
 
 // The walk over the packets of a stream. First come the number of the stream, with 1 where it has one, and the byte of
 // the next page. Then come the page at hand: its table, its segments, the next one, and the byte of that segment. Last
@@ -107,7 +107,7 @@ static int ogg_page_next(const OggCfg *args, OggWalk *walk)
         const unsigned char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = page + 1u, .val = 'O', .bytes = args->length - at - 1u);
         // the byte lies inside the file, whose length is an unsigned int
-        at = (next != NULL) ? (unsigned int)(next - args->text) : args->length;
+        at = (next != EMBED_NULL) ? (unsigned int)(next - args->text) : args->length;
     }
     return 0;
 }
@@ -232,7 +232,7 @@ unsigned int ogg_counted(const OggCfg *args)
         return answer;
     }
     const OggSpan span = ogg_span(args, state, walk);
-    const unsigned long long cell = sizeof(OggState) + sizeof(VorbisWork) + state->setup.tables;
+    const unsigned long long cell = EMBED_SIZEOF(OggState) + EMBED_SIZEOF(VorbisWork) + state->setup.tables;
     if ((cell > OGG_READ_BYTES) || (span.count > 0xffffffffULL))
     {
         return OGG_LARGE;
@@ -268,7 +268,7 @@ unsigned int ogg_read(const OggCfg *args)
         return answer;
     }
     VorbisWork *const work = (VorbisWork *)(state + 1);
-    if ((sizeof(OggState) + sizeof(VorbisWork) + setup->tables) > args->cell_bytes)
+    if ((EMBED_SIZEOF(OggState) + EMBED_SIZEOF(VorbisWork) + setup->tables) > args->cell_bytes)
     {
         return OGG_LARGE;
     }
@@ -279,7 +279,7 @@ unsigned int ogg_read(const OggCfg *args)
     vorbis_work_begun(setup, work);
     const unsigned long long before = ogg_span(args, state, walk).before;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->samples, .val = 0,
-               .bytes = (embed_word)args->count * setup->channels * sizeof(embed_i16));
+               .bytes = (embed_word)args->count * setup->channels * EMBED_SIZEOF(embed_i16));
     unsigned long long at = 0ULL;
     OggPacket packet;
     while (((at < before) || ((at - before) < args->count)) && ogg_packet_next(args, &walk, state, &packet))

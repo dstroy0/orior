@@ -10,7 +10,7 @@ static long long hdf5_decode(const Hdf5File *file, EngineCodec codec, const unsi
                              unsigned char *out, embed_word capacity)
 {
     const EngineBytesDecode decode = file->tools->decode[codec];
-    if (decode == NULL)
+    if (decode == EMBED_NULL)
     {
         return -1LL;
     }
@@ -145,7 +145,7 @@ static void hdf5_chunk_copy(const Hdf5Gather *gather, const unsigned char *chunk
     const unsigned long long element = gather->object->element_bytes;
     const embed_word run = (embed_word)((high[rank - 1u] - low[rank - 1u]) * element);
     unsigned long long position[ENGINE_ARRAY_RANK];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = position, .src = low, .bytes = rank * sizeof(position[0u]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = position, .src = low, .bytes = rank * EMBED_SIZEOF(position[0u]));
     int more = 1;
     while (more)
     {
@@ -217,8 +217,8 @@ int hdf5_chunk_place(Hdf5Gather *gather, const unsigned long long *origin, unsig
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *spare = filtered ? (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner,
                                                                            PLATFORM_TIER_TEMPORARY)
-                                    : NULL;
-    int ok = (data != NULL) && (!filtered || (spare != NULL));
+                                    : EMBED_NULL;
+    int ok = (data != EMBED_NULL) && (!filtered || (spare != EMBED_NULL));
     ok = ok ? hdf5_fetch(file, address, stored, data) : hdf5_error(file, "no memory for a chunk");
     embed_word length = (embed_word)stored;
     ok = ok && (!filtered || hdf5_unfilter(gather, &data, &spare, &length, capacity, mask));
@@ -262,7 +262,7 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
         return root ? 1 : hdf5_error(file, "an empty chunk B-tree node below the root");
     }
     unsigned char *const node = hdf5_load(file, address, head + (entries * (key_bytes + pointer_bytes)) + key_bytes);
-    if (node == NULL)
+    if (node == EMBED_NULL)
     {
         return 0;
     }
@@ -291,7 +291,7 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
             }
             ok = (after > 0) ? 1 : hdf5_error(file, "chunk B-tree keys that repeat or run out of order");
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gather->last_key, .src = origin,
-                       .bytes = dimensions * sizeof(origin[0u]));
+                       .bytes = dimensions * EMBED_SIZEOF(origin[0u]));
             gather->keyed = 1;
             ok = ok && hdf5_chunk_place(gather, origin, child_address,
                                         EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = key, .width = MMGR_ENDIAN_32),
@@ -315,15 +315,15 @@ void hdf5_fixed_close(Hdf5Fixed *fixed)
 {
     platform_cell_released(fixed->prefix, platform_place_g_program_owner);
     platform_cell_released(fixed->page, platform_place_g_program_owner);
-    fixed->prefix = NULL;
-    fixed->page = NULL;
+    fixed->prefix = EMBED_NULL;
+    fixed->page = EMBED_NULL;
 }
 
 int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *gather, Hdf5Fixed *fixed)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed, .bytes = sizeof(*fixed), .val = 0);
-    fixed->prefix = NULL;
-    fixed->page = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = fixed, .bytes = EMBED_SIZEOF(*fixed), .val = 0);
+    fixed->prefix = EMBED_NULL;
+    fixed->page = EMBED_NULL;
     if (hdf5_undefined(file, object->data_address))
     {
         return 1;
@@ -331,7 +331,7 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
     const unsigned int offset_bytes = file->offset_bytes;
     const embed_word header_bytes = 8u + (embed_word)file->length_bytes + offset_bytes + HDF5_SEAL_BYTES;
     unsigned char *const header = hdf5_load(file, object->data_address, header_bytes);
-    if (header == NULL)
+    if (header == EMBED_NULL)
     {
         return 0;
     }
@@ -377,7 +377,7 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
                                           ? (fixed->head_bytes + (fixed->count * fixed->entry_bytes) + HDF5_SEAL_BYTES)
                                           : fixed->prefix_bytes;
     fixed->prefix = hdf5_load(file, fixed->block, loaded);
-    if (fixed->prefix == NULL)
+    if (fixed->prefix == EMBED_NULL)
     {
         return 0;
     }
@@ -399,7 +399,7 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
                      unsigned long long *stored, unsigned int *mask)
 {
     *address = hdf5_all_ones(file->offset_bytes);
-    if (fixed->prefix == NULL)
+    if (fixed->prefix == EMBED_NULL)
     {
         return 1;
     }
@@ -407,7 +407,7 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
     {
         return hdf5_error(file, "a chunk outside the fixed array");
     }
-    const unsigned char *entry = NULL;
+    const unsigned char *entry = EMBED_NULL;
     if (fixed->page_count == 0ULL)
     {
         entry = &fixed->prefix[fixed->head_bytes + (embed_word)(linear * fixed->entry_bytes)];
@@ -421,24 +421,24 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
         {
             return 1;
         }
-        if ((fixed->page == NULL) || (fixed->page_loaded != (page + 1ULL)))
+        if ((fixed->page == EMBED_NULL) || (fixed->page_loaded != (page + 1ULL)))
         {
             platform_cell_released(fixed->page, platform_place_g_program_owner);
-            fixed->page = NULL;
+            fixed->page = EMBED_NULL;
             const unsigned long long elements = ((page + 1ULL) == fixed->page_count)
                                                     ? (fixed->count - (page * fixed->page_elements))
                                                     : fixed->page_elements;
             const unsigned long long page_bytes = (elements * fixed->entry_bytes) + HDF5_SEAL_BYTES;
             const unsigned long long stride = (fixed->page_elements * fixed->entry_bytes) + HDF5_SEAL_BYTES;
             fixed->page = hdf5_load(file, fixed->block + fixed->prefix_bytes + (page * stride), page_bytes);
-            if (fixed->page == NULL)
+            if (fixed->page == EMBED_NULL)
             {
                 return 0;
             }
             if (!hdf5_sealed(fixed->page, (embed_word)page_bytes))
             {
                 platform_cell_released(fixed->page, platform_place_g_program_owner);
-                fixed->page = NULL;
+                fixed->page = EMBED_NULL;
                 return hdf5_error(file, "a fixed array page whose checksum does not match");
             }
             fixed->page_loaded = page + 1ULL;

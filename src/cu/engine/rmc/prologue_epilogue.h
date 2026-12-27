@@ -95,7 +95,7 @@ CODEGEN_CORE void codegen_open(MachineFunction *function, const unsigned int *er
     const MachineOperand wide = codegen_register(REGCLASS_WIDE, 0u);
     // the launch's offsets are a few dozen bytes
     codegen_instr0(function, OPCODE_LAUNCH_OPEN);
-    codegen_launch(function, record, (unsigned int)offsetof(CycleCompiledLaunch, out));
+    codegen_launch(function, record, (unsigned int)EMBED_OFFSETOF(CycleCompiledLaunch, out));
     codegen_instr1(function, OPCODE_CAST_GLOBAL, record);
     codegen_instr3(function, OPCODE_WIDE_MUL, wide, lane_number, codegen_immediate(4u * program->out_limbs));
     codegen_instr3(function, OPCODE_WIDE_ADD, record, record, wide);
@@ -108,14 +108,14 @@ CODEGEN_CORE void codegen_open(MachineFunction *function, const unsigned int *er
             codegen_instr2(function, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), zero);
         }
     }
-    codegen_launch(function, index, (unsigned int)offsetof(CycleCompiledLaunch, index));
+    codegen_launch(function, index, (unsigned int)EMBED_OFFSETOF(CycleCompiledLaunch, index));
     codegen_instr2(function, OPCODE_TEST_WIDE_NONZERO, indexed, index);
     codegen_instr1(function, OPCODE_CAST_GLOBAL, index);
     for (unsigned int member = 0u; member < program->members; member += 1u)
     {
         const MachineOperand address = codegen_register(REGCLASS_MEMBER, member);
         // with no index, lane i reads record i of a member, or its one record where it has one
-        codegen_launch(function, bodies, (unsigned int)offsetof(CycleCompiledLaunch, bodies) + (8u * member));
+        codegen_launch(function, bodies, (unsigned int)EMBED_OFFSETOF(CycleCompiledLaunch, bodies) + (8u * member));
         codegen_instr3(function, OPCODE_TEST_WIDE_EQ, one, bodies, codegen_number(1u));
         codegen_instr4(function, OPCODE_WIDE_SELECT, body, codegen_number(0u), lane_number, one);
         codegen_instr3(function, OPCODE_WIDE_MUL, wide, lane_number, codegen_immediate(program->members));
@@ -134,7 +134,7 @@ CODEGEN_CORE void codegen_open(MachineFunction *function, const unsigned int *er
             codegen_instr4(function, OPCODE_TEST_WIDE_LT_AND, ok, body, bodies, ok);
         }
         codegen_instr4(function, OPCODE_WIDE_SELECT, body, body, codegen_number(0u), ok);
-        codegen_launch(function, address, (unsigned int)offsetof(CycleCompiledLaunch, in) + (8u * member));
+        codegen_launch(function, address, (unsigned int)EMBED_OFFSETOF(CycleCompiledLaunch, in) + (8u * member));
         codegen_instr1(function, OPCODE_CAST_GLOBAL, address);
         codegen_instr3(function, OPCODE_WIDE_MUL, wide, body, codegen_immediate(4u * program->in_limbs[member]));
         codegen_instr3(function, OPCODE_WIDE_ADD, address, address, wide);
@@ -157,7 +157,7 @@ CODEGEN_CORE void codegen_open(MachineFunction *function, const unsigned int *er
     if (tables != 0u)
     {
         const MachineOperand table_address = codegen_physreg(PHYSREG_TABLES);
-        codegen_launch(function, table_address, (unsigned int)offsetof(CycleCompiledLaunch, tables));
+        codegen_launch(function, table_address, (unsigned int)EMBED_OFFSETOF(CycleCompiledLaunch, tables));
         codegen_instr1(function, OPCODE_CAST_GLOBAL, table_address);
     }
     if (places != 0u)
@@ -175,7 +175,7 @@ CODEGEN_CORE void codegen_open(MachineFunction *function, const unsigned int *er
 CODEGEN_CORE void codegen_count_error(MachineFunction *function)
 {
     const MachineOperand wide = codegen_register(REGCLASS_WIDE, 0u);
-    codegen_launch(function, wide, (unsigned int)offsetof(CycleCompiledLaunch, error));
+    codegen_launch(function, wide, (unsigned int)EMBED_OFFSETOF(CycleCompiledLaunch, error));
     codegen_instr1(function, OPCODE_CAST_GLOBAL, wide);
     codegen_instr1(function, OPCODE_GLOBAL_ATOMIC, wide);
     codegen_instr1(function, OPCODE_GLOBAL_ADD_ATOMIC_WORD, wide);

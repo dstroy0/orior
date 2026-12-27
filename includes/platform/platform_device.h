@@ -56,7 +56,7 @@ extern "C"
                                                           void **cell);
 
     // A cell given back to the pool of the device by the owner at `place`. The give runs after every launch before it.
-    // Nothing goes back where the cell is NULL [TAKES OWNERSHIP]
+    // Nothing goes back where the cell is EMBED_NULL [TAKES OWNERSHIP]
     PLATFORM_DEVICE_EXPORT void platform_device_given(void *cell, unsigned int place);
 
     // A movable cell of `bytes` from the pool of the device, every byte 0, counted to the owner at `place`. A move of
@@ -67,14 +67,14 @@ extern "C"
                                                                   const void **cell);
 
     // A movable cell given back to the pool of the device by the owner at `place`. The give runs after every launch
-    // before it. Nothing goes back where the cell is NULL [TAKES OWNERSHIP]
+    // before it. Nothing goes back where the cell is EMBED_NULL [TAKES OWNERSHIP]
     PLATFORM_DEVICE_EXPORT void platform_device_movable_given(const void *cell, unsigned int place);
 
     // A movable cell grown to `bytes`. A new movable cell takes the first `held` bytes of the old cell, and the bytes
     // past them are 0. The first `held` bytes go through a temporary cell of `held` bytes on the device, which the call
-    // gives back. The old cell then goes back. The return is the handle of the new cell, or NULL. NULL comes where
-    // `bytes` is 0, or where the pool cannot meet a cell, and the old cell then stays [TAKES OWNERSHIP] [RETURNS
-    // OWNERSHIP]
+    // gives back. The old cell then goes back. The return is the handle of the new cell, or EMBED_NULL. EMBED_NULL
+    // comes where `bytes` is 0, or where the pool cannot meet a cell, and the old cell then stays [TAKES OWNERSHIP]
+    // [RETURNS OWNERSHIP]
     PLATFORM_DEVICE_EXPORT const void *platform_device_movable_grown(const void *cell, unsigned long long held,
                                                                      unsigned long long bytes, unsigned int place);
 
@@ -157,9 +157,9 @@ extern "C"
     PLATFORM_DEVICE_EXPORT int platform_device_mark_waited(const PlatformDeviceMark *mark);
 
     // `count` bytes carried by the copy engines, into the device at `into` from `bytes` of the host, or out of the
-    // device at `from` into `bytes`. The copy starts after `after` where it is not NULL, and after each carry before
-    // it. The driver reaches `done` when the copy ends. The host does not wait. Bytes of the host that the driver does
-    // not pin make the copy wait for the host
+    // device at `from` into `bytes`. The copy starts after `after` where it is not EMBED_NULL, and after each carry
+    // before it. The driver reaches `done` when the copy ends. The host does not wait. Bytes of the host that the
+    // driver does not pin make the copy wait for the host
     PLATFORM_DEVICE_EXPORT int platform_device_carried_into(void *into, const void *bytes, unsigned long long count,
                                                             const PlatformDeviceMark *after, PlatformDeviceMark *done);
     PLATFORM_DEVICE_EXPORT int platform_device_carried_out(void *bytes, const void *from, unsigned long long count,
@@ -264,7 +264,7 @@ extern "C"
     // the kernel `name` of the library, its handle in `*kernel`
     PLATFORM_DEVICE_EXPORT int platform_device_library_kernel(void *library, const char *name, void **kernel);
 
-    // the library given back to the driver. Nothing goes back where it is NULL
+    // the library given back to the driver. Nothing goes back where it is EMBED_NULL
     PLATFORM_DEVICE_EXPORT void platform_device_library_unloaded(void *library);
 
     // The kernel of a library launched on `blocks` blocks of `threads` threads, with `shared_bytes` shared bytes a
@@ -414,7 +414,7 @@ extern "C"
 #define PLATFORM_DEVICE_LINKER_LTOIR 3
 
     // The compiler of the device, NVRTC, opened by name once in a process, and its version. Each call answers
-    // PLATFORM_DEVICE_COMPILER_DONE where it did its work. The PTX calls are NULL where this NVRTC has none
+    // PLATFORM_DEVICE_COMPILER_DONE where it did its work. The PTX calls are EMBED_NULL where this NVRTC has none
     typedef struct PlatformDeviceCompiler
     {
         int major;
@@ -447,10 +447,12 @@ extern "C"
         int (*destroy)(void **handle);
     } PlatformDeviceLinker;
 
-    // The compiler of the device, opened at the first call of a process. NULL where the library or a call is not there
+    // The compiler of the device, opened at the first call of a process. EMBED_NULL where the library or a call is not
+    // there
     PLATFORM_DEVICE_EXPORT const PlatformDeviceCompiler *platform_device_compiler_opened(void);
 
-    // The linker of the device, opened at the first call of a process. NULL where the library or a call is not there
+    // The linker of the device, opened at the first call of a process. EMBED_NULL where the library or a call is not
+    // there
     PLATFORM_DEVICE_EXPORT const PlatformDeviceLinker *platform_device_linker_opened(void);
 
     // The folder of the images that the compilers built, which each process of the machine reads, into `folder` of
@@ -460,7 +462,7 @@ extern "C"
 
     // The image that the cache holds for the `length` bytes of `source`, in a cell of the temporary tier with a byte 0
     // after it. The caller gives the cell back. A file of the cache holds its source, and the call uses it only where
-    // that source is this source, byte for byte. 1, or 0 and `*image` NULL where the cache holds none [RETURNS
+    // that source is this source, byte for byte. 1, or 0 and `*image` EMBED_NULL where the cache holds none [RETURNS
     // OWNERSHIP]
     PLATFORM_DEVICE_EXPORT int platform_device_image_found(const char *source, unsigned long long length,
                                                            unsigned char **image, unsigned long long *count);
@@ -521,8 +523,9 @@ extern "C"
         unsigned int z;
     } PlatformDeviceDims;
 
-    // A kernel of the cubin of the program by its name, and its handle of the driver, NULL until its first launch.
-    // `opening` is the opening of the device that found the handle. The close of the device destroys every handle
+    // A kernel of the cubin of the program by its name, and its handle of the driver, EMBED_NULL until its first
+    // launch. `opening` is the opening of the device that found the handle. The close of the device destroys every
+    // handle
     typedef struct PlatformDeviceKernelHandle
     {
         const char *name;
@@ -554,20 +557,20 @@ extern "C"
     __device__ int platform_device_open(void);
 
     // A cell of `bytes` from the pool of the device, counted to the owner at `place`. An ephemeral cell is on the
-    // temporary tier and goes back before the job that took it ends. Any other cell is on the persistent tier. NULL
-    // where the pool cannot meet the bytes [RETURNS OWNERSHIP]
+    // temporary tier and goes back before the job that took it ends. Any other cell is on the persistent tier.
+    // EMBED_NULL where the pool cannot meet the bytes [RETURNS OWNERSHIP]
     __device__ void *platform_device_cell_taken(unsigned long long bytes, unsigned int place, int ephemeral);
 
     // a cell of `bytes` from the pool of the device, every byte 0, as platform_device_cell_taken takes it
     __device__ void *platform_device_cell_cleared(unsigned long long bytes, unsigned int place, int ephemeral);
 
-    // a cell given back to the pool of the device by the owner that took it. Nothing goes back where the cell is NULL
-    // [TAKES OWNERSHIP]
+    // a cell given back to the pool of the device by the owner that took it. Nothing goes back where the cell is
+    // EMBED_NULL [TAKES OWNERSHIP]
     __device__ void platform_device_cell_released(void *cell, unsigned int place);
 
     // A movable cell of `bytes` from the pool of the device, counted to the owner at `place`. A move of the pool can
-    // move it, and the job reads and writes it through the calls below by its handle alone. NULL where the pool cannot
-    // meet the bytes [RETURNS OWNERSHIP]
+    // move it, and the job reads and writes it through the calls below by its handle alone. EMBED_NULL where the pool
+    // cannot meet the bytes [RETURNS OWNERSHIP]
     __device__ const void *platform_device_movable_taken(unsigned long long bytes, unsigned int place);
 
     // `count` bytes of `from` written into the movable cell at `offset`: 1, or 0 where the span passes the cell
@@ -578,7 +581,8 @@ extern "C"
     __device__ int platform_device_movable_read(const void *cell, unsigned long long offset, void *into,
                                                 unsigned long long count);
 
-    // a movable cell given back by the owner that took it. Nothing goes back where the cell is NULL [TAKES OWNERSHIP]
+    // a movable cell given back by the owner that took it. Nothing goes back where the cell is EMBED_NULL [TAKES
+    // OWNERSHIP]
     __device__ void platform_device_movable_released(const void *cell, unsigned int place);
 
     // the bytes that the persistent tier of the pool of the device can still give a cell
@@ -657,7 +661,8 @@ static inline PlatformDeviceDims platform_device_dims(PlatformDeviceDims dims)
     return dims;
 }
 
-// 1 for a pointer type, and for an integer type the type that NULL has, else 0, with the type that a reference names
+// 1 for a pointer type, and for an integer type the type that EMBED_NULL has, else 0, with the type that a reference
+// names
 template <typename Type> struct PlatformDeviceIsPointer
 {
     static const int value = 0;
@@ -700,7 +705,7 @@ template <typename Type> struct PlatformDevicePlain<const Type &>
 };
 
 // A parameter of a kernel from the argument of its launch, as the call of a function converts it. An integer for a
-// pointer is NULL, the null pointer
+// pointer is EMBED_NULL, the null pointer
 template <typename Parameter, typename Argument> static inline Parameter platform_device_parameter(Argument &&argument)
 {
     if constexpr ((PlatformDeviceIsPointer<Parameter>::value != 0) &&
@@ -721,7 +726,7 @@ static inline int platform_device_parameters_launched(PlatformDeviceKernelHandle
                                                       PlatformDeviceDims threads, unsigned int shared_bytes,
                                                       Parameters... parameters)
 {
-    void *slots[sizeof...(Parameters) + 1u] = {((void *)&parameters)...};
+    void *slots[EMBED_SIZEOF...(Parameters) + 1u] = {((void *)&parameters)...};
     return platform_device_kernel_launched(handle, blocks, threads, shared_bytes, slots);
 }
 
@@ -734,7 +739,7 @@ template <typename... Parameters> struct PlatformDeviceKernelLaunch<void (*)(Par
     static int launched(PlatformDeviceKernelHandle *handle, Blocks blocks, Threads threads, unsigned int shared_bytes,
                         Arguments &&...arguments)
     {
-        static_assert(sizeof...(Parameters) == sizeof...(Arguments),
+        static_assert(EMBED_SIZEOF...(Parameters) == EMBED_SIZEOF...(Arguments),
                       "platform_device.h: a launch gives each parameter of its kernel one argument");
         return platform_device_parameters_launched<Parameters...>(
             handle, platform_device_dims(blocks), platform_device_dims(threads), shared_bytes,
@@ -750,7 +755,7 @@ template <typename... Parameters> struct PlatformDeviceKernelLaunch<void (*)(Par
 #else
 #define PLATFORM_DEVICE_LAUNCH(kernel_, blocks_, threads_, shared_bytes_, ...)                                         \
     ([&]() -> int {                                                                                                    \
-        static PlatformDeviceKernelHandle s_kernel_handle = {#kernel_, NULL, 0ULL};                                    \
+        static PlatformDeviceKernelHandle s_kernel_handle = {#kernel_, EMBED_NULL, 0ULL};                              \
         return PlatformDeviceKernelLaunch<decltype(&kernel_)>::launched(&s_kernel_handle, (blocks_), (threads_),       \
                                                                         (shared_bytes_)__VA_OPT__(, ) __VA_ARGS__);    \
     }())

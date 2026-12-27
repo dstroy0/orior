@@ -57,7 +57,7 @@ int tessera_readable(const TesseraClient *client, unsigned long long deadline)
 
 void tessera_frame_start(const TesseraClient *client, TesseraFrame *frame, unsigned int type)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = EMBED_SIZEOF(*frame), .val = 0);
     frame->magic = TESSERA_MAGIC;
     frame->version = TESSERA_VERSION;
     frame->type = type;

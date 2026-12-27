@@ -20,7 +20,7 @@ static unsigned int spine_line_ends(const SpineImport *import, embed_word from, 
         // the loop holds at below end, and so the distance between them is above zero
         const char *const next =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(end - at), .val = '\n');
-        if (next == NULL)
+        if (next == EMBED_NULL)
         {
             break;
         }
@@ -55,7 +55,7 @@ static void spine_note_line_put(const SpineImport *import, unsigned int number, 
 
 void spine_note_put(const SpineImport *import, unsigned int node, const char *text, unsigned int word)
 {
-    if (import->notes != NULL)
+    if (import->notes != EMBED_NULL)
     {
         spine_note_line_put(import, spine_line(import, node), text, word);
     }
@@ -112,7 +112,7 @@ void spine_members_walked(SpineImport *import, unsigned int table, unsigned int 
         const CfgJsonToken *const token = &import->tokens[key];
         if (!spine_member_known(import, token, known))
         {
-            if (import->unknown != NULL)
+            if (import->unknown != EMBED_NULL)
             {
                 // the bytes of a name are inside the file, whose length is an unsigned int
                 import->unknown[import->unknown_count] =
@@ -162,7 +162,7 @@ static void spine_members_all(SpineImport *import)
 {
     static const char *const s_records[] = {"head",    "bone",   "slot", "ik",    "transform", "path",
                                             "physics", "slider", "skin", "event", "animation"};
-    SpineMembers file = {{NULL, 0u}, {NULL}, 0u};
+    SpineMembers file = {{EMBED_NULL, 0u}, {EMBED_NULL}, 0u};
     spine_members_gathered(import, s_records, SPINE_ROWS(s_records), &file);
     import->unknown_count = 0u;
     spine_members_walked(import, SPINE_MEMBERS_FILE, 0u, &file);
@@ -173,7 +173,7 @@ static void spine_members_all(SpineImport *import)
 
 unsigned int spine_unknown_noted(SpineImport *import)
 {
-    if (import->notes == NULL)
+    if (import->notes == EMBED_NULL)
     {
         return REDDO2D_READ;
     }
@@ -184,18 +184,18 @@ unsigned int spine_unknown_noted(SpineImport *import)
         return REDDO2D_READ;
     }
     // each unknown member is a token of the JSON and smaller than its token, whose cell fits a size
-    import->unknown =
-        (SpineUnknown *)g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(SpineUnknown), import->owner);
-    if (import->unknown == NULL)
+    import->unknown = (SpineUnknown *)g_platform_guard->temporary_buf_alloc(
+        (embed_word)count * EMBED_SIZEOF(SpineUnknown), import->owner);
+    if (import->unknown == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
     spine_members_all(import);
     SpineUnknown *const unknown = import->unknown;
-    unsigned int answer =
-        (statement_sorted(unknown, count, sizeof(SpineUnknown), spine_unknown_order, import->owner) == REDDO2D_NONE)
-            ? REDDO2D_NO_CELL
-            : REDDO2D_READ;
+    unsigned int answer = (statement_sorted(unknown, count, EMBED_SIZEOF(SpineUnknown), spine_unknown_order,
+                                            import->owner) == REDDO2D_NONE)
+                              ? REDDO2D_NO_CELL
+                              : REDDO2D_READ;
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -209,7 +209,7 @@ unsigned int spine_unknown_noted(SpineImport *import)
             kept += 1u;
         }
     }
-    answer = ((answer == REDDO2D_READ) && (statement_sorted(unknown, kept, sizeof(SpineUnknown),
+    answer = ((answer == REDDO2D_READ) && (statement_sorted(unknown, kept, EMBED_SIZEOF(SpineUnknown),
                                                             spine_unknown_place_order, import->owner) == REDDO2D_NONE))
                  ? REDDO2D_NO_CELL
                  : answer;
@@ -224,6 +224,6 @@ unsigned int spine_unknown_noted(SpineImport *import)
         spine_note_line_put(import, line, "a member that the import does not know", unknown[at].node);
     }
     g_platform_guard->buf_release(import->unknown, import->owner);
-    import->unknown = NULL;
+    import->unknown = EMBED_NULL;
     return answer;
 }

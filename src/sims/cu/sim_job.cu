@@ -24,10 +24,10 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
                    unsigned long long declared)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     PlatformDeviceIdentity properties;
     TesseraJobSubmit submit;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = EMBED_SIZEOF(submit), .val = 0);
     // the request is the sim's name and every argument, each ended by a zero byte
     unsigned long long bytes =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
@@ -42,8 +42,8 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     // requests. The daemon measures them with the process. The process thus holds all that the job needs as it requests
     const int sized = (declared != 0ULL) && platform_device_pool_declared(declared);
     sim_check(results, sized, "the device's pool is sized from the sim's declaration before its first take");
-    int ok =
-        (request != NULL) && sized && platform_device_identity_read(&properties) && (platform_device_storage_taken());
+    int ok = (request != EMBED_NULL) && sized && platform_device_identity_read(&properties) &&
+             (platform_device_storage_taken());
     if (ok)
     {
         unsigned long long at_byte = 0ULL;
@@ -62,7 +62,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
                 1ULL;
         }
         const ObsignatioSignumRequest signum = {
-            request, bytes, NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
+            request, bytes, EMBED_NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
         ok = obsignatio_signum(&signum) == 0L;
     }
     platform_cell_released(request, (unsigned int)platform_place_g_program_owner);
@@ -73,7 +73,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = EMBED_SIZEOF(submit.luid));
 #endif
     // the process already holds its pool. The job thus asks for no bytes past what the daemon measures
     submit.declared = 0ULL;
@@ -81,7 +81,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     submit.sweep_microseconds = SIM_JOB_SWEEP_MICROSECONDS;
     submit.error = &error;
     TesseraTicket ticket;
-    TesseraClient *client = NULL;
+    TesseraClient *client = EMBED_NULL;
     ok = tessera_job_submit(&submit, &client, &ticket) == 0L;
     sim_check(results, ok, "tessera: the device's daemon admits the sim's job");
     if (!ok)
@@ -121,16 +121,16 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
 
 void sim_job_release(SimResults *results)
 {
-    if (results->job == NULL)
+    if (results->job == EMBED_NULL)
     {
         return;
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     TesseraTicket ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = EMBED_SIZEOF(ticket), .val = 0);
     const int released = tessera_job_release(results->job, &ticket, &error) == 0L;
-    results->job = NULL;
+    results->job = EMBED_NULL;
     sim_check(results, released, "tessera: the sim's job releases");
     if (released)
     {

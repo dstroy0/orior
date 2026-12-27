@@ -42,50 +42,51 @@ typedef struct
 EMBED_INLINE void processes_utf8(const WindowsProcessesCtx *args)
 {
     const int written = (args->count > 0) ? WideCharToMultiByte(CP_UTF8, 0u, args->text, args->count, args->out,
-                                                                args->capacity - 1, NULL, NULL)
+                                                                args->capacity - 1, EMBED_NULL, EMBED_NULL)
                                           : 0;
     args->out[(written > 0) ? written : 0] = '\0';
 }
 
 // the line that process `pid` started with. It is a counted string: its length in bytes first, the address of its
 // text after, and the text after that in the same capacity. The call reads it into a cell of the bytes that the
-// system reports. The return is the line as UTF-8 in a cell of its own, or NULL where the call cannot read it. The
-// caller gives the cell back with g_platform_guard->buf_release
+// system reports. The return is the line as UTF-8 in a cell of its own, or EMBED_NULL where the call cannot read it.
+// The caller gives the cell back with g_platform_guard->buf_release
 EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
 {
     const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, args->pid);
-    if ((process == NULL) || (args->query == NULL))
+    if ((process == EMBED_NULL) || (args->query == EMBED_NULL))
     {
-        if (process != NULL)
+        if (process != EMBED_NULL)
         {
             CloseHandle(process);
         }
-        return NULL;
+        return EMBED_NULL;
     }
-    char *command = NULL;
+    char *command = EMBED_NULL;
     ULONG needed = 0u;
-    (void)args->query(process, PROCESS_COMMAND_LINE, NULL, 0u, &needed);
+    (void)args->query(process, PROCESS_COMMAND_LINE, EMBED_NULL, 0u, &needed);
     const ULONG capacity = needed;
     // the capacity taken on a cell's boundary, aligned for the string's header
-    unsigned char *const base = ((capacity > 2u * sizeof(void *)) && (capacity < PROCESS_COMMAND_MAX))
+    unsigned char *const base = ((capacity > 2u * EMBED_SIZEOF(void *)) && (capacity < PROCESS_COMMAND_MAX))
                                     ? g_platform_guard->temporary_buf_alloc(capacity, g_platform_owner)
-                                    : NULL;
-    if ((base != NULL) && (args->query(process, PROCESS_COMMAND_LINE, base, capacity, &needed) >= 0))
+                                    : EMBED_NULL;
+    if ((base != EMBED_NULL) && (args->query(process, PROCESS_COMMAND_LINE, base, capacity, &needed) >= 0))
     {
         unsigned short bytes = 0u;
-        const wchar_t *start = NULL;
-        memor.cpy(&(MemoriaCfg){.dst = &bytes, .src = base, .bytes = sizeof(bytes)});
-        memor.cpy(&(MemoriaCfg){.dst = (void *)&start, .src = base + sizeof(void *), .bytes = sizeof(start)});
+        const wchar_t *start = EMBED_NULL;
+        memor.cpy(&(MemoriaCfg){.dst = &bytes, .src = base, .bytes = EMBED_SIZEOF(bytes)});
+        memor.cpy(
+            &(MemoriaCfg){.dst = (void *)&start, .src = base + EMBED_SIZEOF(void *), .bytes = EMBED_SIZEOF(start)});
         const embed_word length = (embed_word)bytes / 2u;
         const unsigned char *const end = base + capacity;
         // the text read lies within the capacity, where the system wrote it. Each of its units is three bytes of UTF-8
         // at max, below the reach of an int, as the capacity is
-        if ((start != NULL) && ((const unsigned char *)start >= base) &&
+        if ((start != EMBED_NULL) && ((const unsigned char *)start >= base) &&
             ((const unsigned char *)(start + length) <= end))
         {
             command = g_platform_guard->temporary_buf_alloc((3ULL * length) + 1ULL, g_platform_owner);
         }
-        if (command != NULL)
+        if (command != EMBED_NULL)
         {
             EMBED_CALL(processes_utf8, WindowsProcessesCtx, .text = start, .count = (int)length, .out = command,
                        .capacity = (int)((3u * length) + 1u));
@@ -100,16 +101,17 @@ void command_line_processes_each(const ContextCtx *args)
 {
     const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     // the function's address taken as the type it has, as GetProcAddress gives every function's
-    const QueryProcess query =
-        (ntdll != NULL) ? (QueryProcess)(void (*)(void))GetProcAddress(ntdll, "NtQueryInformationProcess") : NULL;
+    const QueryProcess query = (ntdll != EMBED_NULL)
+                                   ? (QueryProcess)(void (*)(void))GetProcAddress(ntdll, "NtQueryInformationProcess")
+                                   : EMBED_NULL;
     const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0u);
     if (snapshot == INVALID_HANDLE_VALUE)
     {
         return;
     }
     PROCESSENTRY32W entry;
-    memor.set(&(MemoriaCfg){.dst = &entry, .val = 0, .bytes = sizeof(entry)});
-    entry.dwSize = sizeof(entry);
+    memor.set(&(MemoriaCfg){.dst = &entry, .val = 0, .bytes = EMBED_SIZEOF(entry)});
+    entry.dwSize = EMBED_SIZEOF(entry);
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry))
     {
         int end = 0;
@@ -118,12 +120,12 @@ void command_line_processes_each(const ContextCtx *args)
             end += 1;
         }
         EMBED_CALL(processes_utf8, WindowsProcessesCtx, .text = entry.szExeFile, .count = end, .out = s_name,
-                   .capacity = (int)sizeof(s_name));
+                   .capacity = (int)EMBED_SIZEOF(s_name));
         char *const command =
             EMBED_CALL(processes_command_get, WindowsProcessesCtx, .query = query, .pid = entry.th32ProcessID);
         EMBED_CALL(args->each_callback, EachPidNameCommandCfg, .context = args->context,
                    .pid = (unsigned int)entry.th32ProcessID, .name = s_name,
-                   .command = (command != NULL) ? command : "");
+                   .command = (command != EMBED_NULL) ? command : "");
         g_platform_guard->buf_release(command, g_platform_owner);
     }
     CloseHandle(snapshot);
@@ -132,7 +134,7 @@ void command_line_processes_each(const ContextCtx *args)
 int command_line_process_running(const PidCtx *args)
 {
     const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
-    if (process == NULL)
+    if (process == EMBED_NULL)
     {
         return 0;
     }
@@ -145,13 +147,13 @@ int command_line_process_running(const PidCtx *args)
 int command_line_process_memory(const PidCtx *args)
 {
     const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
-    if (process == NULL)
+    if (process == EMBED_NULL)
     {
         return 0;
     }
     PROCESS_MEMORY_COUNTERS_EX2 counters;
-    memor.set(&(MemoriaCfg){.dst = &counters, .val = 0, .bytes = sizeof(counters)});
-    counters.cb = sizeof(counters);
+    memor.set(&(MemoriaCfg){.dst = &counters, .val = 0, .bytes = EMBED_SIZEOF(counters)});
+    counters.cb = EMBED_SIZEOF(counters);
     // the first part of the counters is the structure that the declaration of the call fills, and `cb` says how much
     // more it holds
     const BOOL read = K32GetProcessMemoryInfo(process, (PROCESS_MEMORY_COUNTERS *)&counters, counters.cb);
@@ -178,7 +180,7 @@ int command_line_process_memory(const PidCtx *args)
 int command_line_process_by_name(const CapacityPidCtx *args)
 {
     const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
-    if (process == NULL)
+    if (process == EMBED_NULL)
     {
         return 0;
     }

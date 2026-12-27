@@ -34,16 +34,16 @@ EMBED_INLINE void framebuffer_raster_layout(const FramebufferCtx *args)
 unsigned long long framebuffer_bytes(const FramebufferCfg *args)
 {
     return (unsigned long long)EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = args->width) *
-           args->height * sizeof(Color);
+           args->height * EMBED_SIZEOF(Color);
 }
 
 int framebuffer_init(const FramebufferRingsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_framebuffer, .val = 0, .bytes = sizeof(s_framebuffer)});
+    memor.set(&(MemoriaCfg){.dst = &s_framebuffer, .val = 0, .bytes = EMBED_SIZEOF(s_framebuffer)});
     const unsigned long long window =
         EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height);
-    if ((window == 0ULL) || (args->capacity == 0ULL) || (window > args->capacity) || (args->frames == NULL) ||
-        (args->background == NULL))
+    if ((window == 0ULL) || (args->capacity == 0ULL) || (window > args->capacity) || (args->frames == EMBED_NULL) ||
+        (args->background == EMBED_NULL))
     {
         return 0;
     }
@@ -71,7 +71,7 @@ int framebuffer_init(const FramebufferRingsCfg *args)
 
 int framebuffer_fits(const FramebufferCfg *args)
 {
-    return (s_framebuffer.pages != NULL) &&
+    return (s_framebuffer.pages != EMBED_NULL) &&
            (EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height) <=
             s_framebuffer.capacity);
 }
@@ -110,13 +110,13 @@ void framebuffer_free(const FramebufferRingsCfg *args)
 {
     (void)args;
     // the rings and their pages are the caller's, given back by it
-    memor.set(&(MemoriaCfg){.dst = &s_framebuffer, .val = 0, .bytes = sizeof(s_framebuffer)});
+    memor.set(&(MemoriaCfg){.dst = &s_framebuffer, .val = 0, .bytes = EMBED_SIZEOF(s_framebuffer)});
 }
 
 int framebuffer_ready(const FramebufferCfg *args)
 {
     (void)args;
-    return s_framebuffer.pages != NULL;
+    return s_framebuffer.pages != EMBED_NULL;
 }
 
 Raster *framebuffer_raster(const FramebufferCfg *args)

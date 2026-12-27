@@ -66,7 +66,7 @@ void test_the_explorer_lists_the_tree_builds_a_rows_menu_and_reports_a_stale_mar
     bytes_written(s_explorer_root, "a.txt", "x", 1ULL);
     bytes_written(s_explorer_root, "sub/b.txt", "y", 1ULL);
     tree_forgotten();
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     cli_files_explorer_show(&(CliFilesExplorerCfg){.root = s_explorer_root});
     TEST_ASSERT_EQUAL_UINT(2u, cli_files_explorer_rows());

@@ -7,16 +7,17 @@ unsigned int skeleton_read_bone_tipped(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int tooled = (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (args->state->tools->tool <= REDDO2D_TOOL_SCALE);
-    return EMBED_CALL(
-        r2d_skeleton_reach.tip, R2dSkeletonReachCfg, .bones_read = args->state->viewport->bones,
-        .count = (tooled && args->state->viewport->framed) ? editor->head.bones : 0u, .viewed_read = args->state->tree->bones_viewed,
-        .picks_read = skeleton_read_picks_held(args) ? args->state->picks->bone_picks : NULL, .lines_read = editor->head.bone_lines,
-        .line = skeleton_read_cursor_line(args), .x = args->args->x, .y = args->args->y, .grip = args->args->grip);
+    return EMBED_CALL(r2d_skeleton_reach.tip, R2dSkeletonReachCfg, .bones_read = args->state->viewport->bones,
+                      .count = (tooled && args->state->viewport->framed) ? editor->head.bones : 0u,
+                      .viewed_read = args->state->tree->bones_viewed,
+                      .picks_read = skeleton_read_picks_held(args) ? args->state->picks->bone_picks : EMBED_NULL,
+                      .lines_read = editor->head.bone_lines, .line = skeleton_read_cursor_line(args),
+                      .x = args->args->x, .y = args->args->y, .grip = args->args->grip);
 }
 
 const R2dSkeletonEditorCfg *skeleton_read_bone_pointer(const SkeletonReadCfg *args)
 {
-    return (args->state->bone->pointer.at != 0u) ? &args->state->bone->pointer : NULL;
+    return (args->state->bone->pointer.at != 0u) ? &args->state->bone->pointer : EMBED_NULL;
 }
 
 int skeleton_read_bone_pointing(const SkeletonReadCfg *args)
@@ -57,7 +58,7 @@ void skeleton_read_color_digits(const SkeletonReadCfg *args)
 
 const char *skeleton_read_bone_color_text(const SkeletonReadCfg *args)
 {
-    return skeleton_read_color_picking(args) ? args->state->color_text : NULL;
+    return skeleton_read_color_picking(args) ? args->state->color_text : EMBED_NULL;
 }
 
 unsigned int skeleton_read_bone_color_digits(const SkeletonReadCfg *args)
@@ -108,8 +109,9 @@ int skeleton_read_bone_parents(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const unsigned int lead = skeleton_read_bone_lead(args);
-    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !args->state->picked->skin_adding && !skeleton_read_parent_shown(args) &&
-           (lead != REDDO2D_NONE) && !skeleton_read_bone_rooted(&(SkeletonReadCfg){.state = args->state, .bone = lead});
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !args->state->picked->skin_adding &&
+           !skeleton_read_parent_shown(args) && (lead != REDDO2D_NONE) &&
+           !skeleton_read_bone_rooted(&(SkeletonReadCfg){.state = args->state, .bone = lead});
 }
 
 int skeleton_read_bone_parenting(const SkeletonReadCfg *args)
@@ -121,7 +123,7 @@ int skeleton_read_split_offered(const SkeletonReadCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_split_number.picked, R2dSkeletonSplitCfg, .facts_read = args->state->bone_keys,
                       .facts = (*args->state->bone_keys_count), .lead = skeleton_read_bone_lead(args),
-                      .picks_read = skeleton_read_picks_held(args) ? args->state->picks->bone_picks : NULL,
+                      .picks_read = skeleton_read_picks_held(args) ? args->state->picks->bone_picks : EMBED_NULL,
                       .picks_out = args->picks_out) &&
            (args->state->picked->slot_picked == REDDO2D_NONE) && skeleton_read_new_offered(args);
 }
@@ -252,7 +254,7 @@ const Reddo2dEditDrag *skeleton_read_values_drag(const SkeletonReadCfg *args)
                        (VALUES_VERTICES == R2D_SKELETON_HANDLE_VERTICES),
                    "skeleton_editor.c: the kinds are the attachments of the handles");
     *args->attached = args->state->values->kind;
-    return args->state->values->present ? &args->state->values->drag : NULL;
+    return args->state->values->present ? &args->state->values->drag : EMBED_NULL;
 }
 
 int skeleton_read_values_showing(const SkeletonReadCfg *args)
@@ -277,7 +279,7 @@ void skeleton_read_values_shown(const SkeletonReadCfg *args)
                 ? args->state->values->numbers
                       .text[scales ? skeleton_read_values_axes(&(SkeletonReadCfg){.state = args->state, .at = at})
                                    : args->state->tools->axes][at]
-                : NULL;
+                : EMBED_NULL;
     }
 }
 
@@ -286,5 +288,5 @@ const char *skeleton_read_value_text(const SkeletonReadCfg *args)
     return skeleton_read_values_showing(&(SkeletonReadCfg){.state = args->state, .at = args->at})
                ? args->state->values->numbers.text[skeleton_read_values_axes(
                      &(SkeletonReadCfg){.state = args->state, .at = args->at})][args->at]
-               : NULL;
+               : EMBED_NULL;
 }

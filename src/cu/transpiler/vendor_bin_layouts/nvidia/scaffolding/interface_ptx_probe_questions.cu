@@ -11,7 +11,7 @@ static const unsigned int s_probe_edges[PROBE_EDGES] = {
 static ProbeName probe_register(ProbeWriter *writer, const char *bank, unsigned int number)
 {
     ProbeName name;
-    VerbaLinea line = mmgr_line_over(name.text, sizeof(name.text));
+    VerbaLinea line = mmgr_line_over(name.text, EMBED_SIZEOF(name.text));
     const int named = ruleset_register_written(writer->rules, bank, number, &line);
     (void)mmgr_line_finish(&line);
     name.text[0] = (named != 0) ? name.text[0] : '\0';
@@ -39,7 +39,7 @@ static ProbeName probe_predicate(ProbeWriter *writer, unsigned int number)
 static int probe_scratch(void *context, const char *bank, VerbaLinea *name)
 {
     ProbeWriter *const writer = (ProbeWriter *)context;
-    unsigned int *next = NULL;
+    unsigned int *next = EMBED_NULL;
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bank, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "temporary",
                    .ci = EMBED_FALSE))
     {
@@ -55,7 +55,7 @@ static int probe_scratch(void *context, const char *bank, VerbaLinea *name)
     {
         next = &writer->scratch_predicate;
     }
-    if ((next == NULL) || (*next >= PROBE_DECLARED))
+    if ((next == EMBED_NULL) || (*next >= PROBE_DECLARED))
     {
         return 0;
     }
@@ -131,7 +131,7 @@ struct ProbeAsking
 // the next body begun over the bodies' bytes after those used
 static void ask_body_begun(ProbeAsking *asking)
 {
-    asking->body = mmgr_line_over(&s_probe_bodies[asking->used], sizeof(s_probe_bodies) - asking->used);
+    asking->body = mmgr_line_over(&s_probe_bodies[asking->used], EMBED_SIZEOF(s_probe_bodies) - asking->used);
 }
 
 // The question of the body written so far, `outputs` words of it under `rule`, kept and the next body begun. The

@@ -28,7 +28,7 @@ void tearDown(void)
 void test_a_location_is_read_from_where_it_was_sent(void)
 {
     char joined[256];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
     EMBED_CALL(cli_requests_out_base_internal.join, CliRequestsOutBaseCtx, .base_text = "http://h:1/a/b?c",
                .location = "d", .out = &line);
     CLI_TEST_ASSERT_TEXT("http://h:1/a/d", joined, line.at);
@@ -37,7 +37,7 @@ void test_a_location_is_read_from_where_it_was_sent(void)
 void test_a_location_with_its_own_host_is_read_as_it_exists(void)
 {
     char joined[256];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
     EMBED_CALL(cli_requests_out_base_internal.join, CliRequestsOutBaseCtx, .base_text = "https://h/a/b",
                .location = "//o/p", .out = &line);
     CLI_TEST_ASSERT_TEXT("https://o/p", joined, line.at);

@@ -34,8 +34,8 @@ void window_terminal_take(const GuiWindowCtx *args)
     for (unsigned int view = 0u; view < 2u; view += 1u)
     {
         const int displayed = terminal_tabs_view(&(TerminalTabsCfg){.view = view, .out = &terminal.view[view]});
-        const char *const key = displayed ? terminal.view[view].key : NULL;
-        terminal.framed[view] = (key != NULL) && (view_frame_build(&(ViewAtCfg){.key = key}) != 0ULL);
+        const char *const key = displayed ? terminal.view[view].key : EMBED_NULL;
+        terminal.framed[view] = (key != EMBED_NULL) && (view_frame_build(&(ViewAtCfg){.key = key}) != 0ULL);
     }
     EMBED_CALL(gui_terminal.set, GuiTerminalCfg, .terminal_read = &terminal);
     EMBED_CALL(gui_frames.terminal, GuiFramesCfg, .at = 0u);
@@ -77,7 +77,8 @@ static void window_terminal_resize(const GuiWindowCtx *args)
 void window_map_span(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || (window->frame.map_whole.height <= 0))
+    if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == EMBED_NULL) ||
+        (window->frame.map_whole.height <= 0))
     {
         return;
     }
@@ -92,10 +93,10 @@ void window_map_span(const GuiWindowCtx *args)
         return;
     }
     const char *const key = gui_frames.displayed_key();
-    const int placed = (key != NULL) && view_map_place(&(ViewMapCfg){.key = key, .first = first, .last = last});
+    const int placed = (key != EMBED_NULL) && view_map_place(&(ViewMapCfg){.key = key, .first = first, .last = last});
     if (!placed)
     {
-        view_map_release(&(ViewMapCfg){.key = NULL});
+        view_map_release(&(ViewMapCfg){.key = EMBED_NULL});
     }
     EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = placed);
     // the map's column alone draws again, as a change of the frame, and not a whole frame
@@ -111,14 +112,14 @@ static void window_beside_take(const GuiWindowCtx *args)
     const char *const shown = gui_frames.displayed_key();
     char displayed_key[NAME_MAX_LEN];
     displayed_key[0] = '\0';
-    if (shown != NULL)
+    if (shown != EMBED_NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = displayed_key,
                                 .src = shown,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = shown, .cap = NAME_MAX_LEN - 1u}) + 1u});
     }
-    const char *const key = (window->frame.split.width > 0) ? gui_frames.beside_key() : NULL;
-    if (key == NULL)
+    const char *const key = (window->frame.split.width > 0) ? gui_frames.beside_key() : EMBED_NULL;
+    if (key == EMBED_NULL)
     {
         (void)EMBED_CALL(gui_given.beside, GuiGivenCfg, .view = -1);
         EMBED_CALL(gui_frames.beside, GuiFramesCfg, .split = window->frame.split.width > 0);
@@ -141,7 +142,7 @@ static void window_beside_take(const GuiWindowCtx *args)
                    .columns = column_count))
     {
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const ViewInput sized = {.type = VIEW_SIZE, .rows = row_count, .columns = column_count};
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
     }
@@ -188,15 +189,15 @@ void window_view_take(const GuiWindowCtx *args)
         gui_scroll.stale();
         EMBED_CALL(gui_minimap.clear, GuiMinimapCfg);
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         const ViewInput sized = {
             .type = VIEW_SIZE, .rows = gui_given.state()->rows, .columns = gui_given.state()->columns};
-        if (key != NULL)
+        if (key != EMBED_NULL)
         {
             (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
         }
     }
-    if (key != NULL)
+    if (key != EMBED_NULL)
     {
         (void)view_frame_build(&(ViewAtCfg){.key = key});
     }
@@ -204,21 +205,21 @@ void window_view_take(const GuiWindowCtx *args)
     // The names and the map's colors move only as the text's colors move. The window reads them again where the text
     // or its colors serial moved since the last read. They stay as they are where only the frame moved
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    const int recolored = EMBED_CALL(gui_given.colors, GuiGivenCfg, .key = (frame != NULL) ? key : NULL,
-                                     .serial = (frame != NULL) ? frame->colors_serial : 0u);
+    const int recolored = EMBED_CALL(gui_given.colors, GuiGivenCfg, .key = (frame != EMBED_NULL) ? key : EMBED_NULL,
+                                     .serial = (frame != EMBED_NULL) ? frame->colors_serial : 0u);
     if (recolored)
     {
         EMBED_CALL(gui_editor_set.names, GuiEditorSetCfg, .key = key);
     }
-    if (args->edited || recolored || !EMBED_CALL(gui_minimap.state, GuiMinimapCfg)->lines || (key == NULL))
+    if (args->edited || recolored || !EMBED_CALL(gui_minimap.state, GuiMinimapCfg)->lines || (key == EMBED_NULL))
     {
         // the map goes again into the cell the view keeps, and the cell goes back only where no text shows
-        const int placed = (key != NULL) && gui_given.state()->map &&
+        const int placed = (key != EMBED_NULL) && gui_given.state()->map &&
                            view_map_place(&(ViewMapCfg){
                                .key = key, .first = gui_given.state()->map_first, .last = gui_given.state()->map_last});
         if (!placed)
         {
-            view_map_release(&(ViewMapCfg){.key = NULL});
+            view_map_release(&(ViewMapCfg){.key = EMBED_NULL});
         }
         EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = placed);
     }
@@ -264,9 +265,9 @@ void window_view_resize(const GuiWindowCtx *args)
     }
     const char *const key = gui_frames.displayed_key();
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = columns};
-    if ((key != NULL) &&
+    if ((key != EMBED_NULL) &&
         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window, .edited = 0, .on = 1);

@@ -17,12 +17,13 @@ struct RulesetCellPlan
     unsigned long long used;
 };
 
-// `count` elements of `size` bytes each, at the next offset of `plan` that 16 divides. NULL on a pass with no base
+// `count` elements of `size` bytes each, at the next offset of `plan` that 16 divides. EMBED_NULL on a pass with no
+// base
 static inline void *ruleset_cell_place(RulesetCellPlan *plan, unsigned long long count, unsigned long long size)
 {
     const unsigned long long at = (plan->used + 15ULL) & ~15ULL;
     plan->used = at + (count * size);
-    return (plan->base != NULL) ? (void *)(plan->base + at) : NULL;
+    return (plan->base != EMBED_NULL) ? (void *)(plan->base + at) : EMBED_NULL;
 }
 
 // the schema as the core reads it, in one cell of host memory. The cell holds the characters of each name end to end.
@@ -71,8 +72,8 @@ struct RulesetRelationMemory
 };
 
 // the files at `paths`, `count` of them, read into `memory`. The check ruleset_core_relations reads them against each
-// other, and against `schema` where it is not NULL, into `relations`, which points into `memory`. The result is 1, or
-// 0 with the path of a file that did not open on `error`
+// other, and against `schema` where it is not EMBED_NULL, into `relations`, which points into `memory`. The result is
+// 1, or 0 with the path of a file that did not open on `error`
 int ruleset_relations_read(const char (*paths)[PLATFORM_PATH_BYTES], unsigned int count,
                            const RulesetCoreSchema *schema, RulesetRelationMemory *memory,
                            RulesetCoreRelations *relations, VerbaLinea *error);

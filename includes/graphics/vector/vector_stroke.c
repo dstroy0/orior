@@ -333,7 +333,7 @@ EMBED_INLINE void stroke_dashed(const StrokeCtx *args)
 unsigned int vector_outline_stroke(const VectorCfg *args)
 {
     StrokeLine line;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &line, .val = 0, .bytes = sizeof(line));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &line, .val = 0, .bytes = EMBED_SIZEOF(line));
     line.stroke = args;
     line.outline = args->outline;
     line.half = args->line_width / 2.0f;

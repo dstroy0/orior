@@ -108,7 +108,7 @@ static unsigned int world_begun(void)
 {
     return EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_play.game,
                       .sprites = s_play.scene.sprites, .sprites_count = s_play.scene.sprites_count,
-                      .maps = (s_play.game.count.maps != 0u) ? s_play.map_list : NULL);
+                      .maps = (s_play.game.count.maps != 0u) ? s_play.map_list : EMBED_NULL);
 }
 
 // The overlap in 16.16 of the pushboxes of the rows `one` and `other` across, where their masks overlap down, else 0
@@ -130,7 +130,7 @@ static embed_i32 over_of(unsigned int one, unsigned int other)
 static void step_said(unsigned int step, unsigned int one, unsigned int other, embed_i32 over)
 {
     char text[512];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "    step ");
     mmgr_line_decimal(&line, step, 1u);
     const unsigned int rows[2] = {one, other};
@@ -164,7 +164,7 @@ static embed_i32 past_wall_of(unsigned int row)
     embed_i32 past = ((s_world.x[row] < DEMO_WALL) || (s_world.x[row] > high)) ? s_world.x[row] : 0;
     const unsigned int at = s_world.ragdoll[row];
     const unsigned int points =
-        ((at != REDDO2D_NONE) && (s_world.ragdoll_live[at] != NULL)) ? s_world.ragdolls[at].count : 0u;
+        ((at != REDDO2D_NONE) && (s_world.ragdoll_live[at] != EMBED_NULL)) ? s_world.ragdolls[at].count : 0u;
     for (unsigned int point = 0u; (past == 0) && (point < points); point += 1u)
     {
         const embed_i32 x = s_world.ragdolls[at].x[point];
@@ -177,7 +177,7 @@ static embed_i32 past_wall_of(unsigned int row)
 static void past_said(unsigned int step, unsigned int row, embed_i32 x)
 {
     char text[256];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "    step ");
     mmgr_line_decimal(&line, step, 1u);
     mmgr_line_put(&line, " row ");
@@ -243,7 +243,7 @@ static unsigned int demo_made(void)
     const unsigned int made = EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &s_play, .path = DEMO_PATH,
                                          .owner = g_view_owner, .scale = 1u);
     char text[REDDO2D_MAP_PATH_BYTES + 256u];
-    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    VerbaLinea said = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&said, "the play of the demo reads");
     if (made != REDDO2D_READ)
     {
@@ -266,21 +266,22 @@ static void rounds_checked(void)
         return;
     }
     cli_check(world_begun() == REDDO2D_READ, "the world of the demo begins");
-    cli_check(round_played(s_replay, sizeof(s_replay) / sizeof(s_replay[0]), 640u) <= DEMO_OVER_STEPS,
+    cli_check(round_played(s_replay, EMBED_SIZEOF(s_replay) / EMBED_SIZEOF(s_replay[0]), 640u) <= DEMO_OVER_STEPS,
               "in the replay of the demo window, the pushboxes of the fighters do not stay over each other");
-    cli_check(round_played(s_walks, sizeof(s_walks) / sizeof(s_walks[0]), 360u) <= DEMO_OVER_STEPS,
+    cli_check(round_played(s_walks, EMBED_SIZEOF(s_walks) / EMBED_SIZEOF(s_walks[0]), 360u) <= DEMO_OVER_STEPS,
               "two fighters that walk into each other do not stay over each other");
-    cli_check(round_played(s_jumps, sizeof(s_jumps) / sizeof(s_jumps[0]), 400u) <= DEMO_OVER_STEPS,
+    cli_check(round_played(s_jumps, EMBED_SIZEOF(s_jumps) / EMBED_SIZEOF(s_jumps[0]), 400u) <= DEMO_OVER_STEPS,
               "a fighter that jumps onto the other does not stay over it");
-    cli_check(round_played(s_dashes, sizeof(s_dashes) / sizeof(s_dashes[0]), 400u) <= DEMO_OVER_STEPS,
+    cli_check(round_played(s_dashes, EMBED_SIZEOF(s_dashes) / EMBED_SIZEOF(s_dashes[0]), 400u) <= DEMO_OVER_STEPS,
               "a fighter that dashes or dodges into the other does not stay over it");
-    cli_check(round_played(s_exchanges, sizeof(s_exchanges) / sizeof(s_exchanges[0]), 700u) <= DEMO_OVER_STEPS,
+    cli_check(round_played(s_exchanges, EMBED_SIZEOF(s_exchanges) / EMBED_SIZEOF(s_exchanges[0]), 700u) <=
+                  DEMO_OVER_STEPS,
               "two fighters that trade each attack at close range do not stay over each other");
     s_past_walls = 0u;
-    (void)round_played(s_corner_right, sizeof(s_corner_right) / sizeof(s_corner_right[0]), 1000u);
+    (void)round_played(s_corner_right, EMBED_SIZEOF(s_corner_right) / EMBED_SIZEOF(s_corner_right[0]), 1000u);
     cli_check(s_past_walls == 0u, "a fighter hit again and again at the right wall stays inside the walls");
     s_past_walls = 0u;
-    (void)round_played(s_corner_left, sizeof(s_corner_left) / sizeof(s_corner_left[0]), 1000u);
+    (void)round_played(s_corner_left, EMBED_SIZEOF(s_corner_left) / EMBED_SIZEOF(s_corner_left[0]), 1000u);
     cli_check(s_past_walls == 0u, "a fighter hit again and again at the left wall stays inside the walls");
 }
 

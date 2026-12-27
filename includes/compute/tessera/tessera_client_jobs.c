@@ -86,7 +86,7 @@ static void tessera_self_end(TesseraClient *client)
 
 static void tessera_client_end(TesseraClient *client)
 {
-    if (client == NULL)
+    if (client == EMBED_NULL)
     {
         return;
     }
@@ -102,7 +102,7 @@ static long tessera_decided(TesseraClient *client, TesseraTicket *ticket, unsign
     for (;;)
     {
         TesseraFrame frame;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &frame, .bytes = sizeof(frame), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &frame, .bytes = EMBED_SIZEOF(frame), .val = 0);
         if (!TESSERA_CHECK((tessera_readable(client, deadline) == 1) && tessera_receive(client, &frame), client, error,
                            ENGINE_ERROR_RESOURCE))
         {
@@ -145,7 +145,7 @@ static long tessera_decided(TesseraClient *client, TesseraTicket *ticket, unsign
             // The job saves its work in the user's own folder of tessera, which the daemon never writes. The client
             // makes it, open to the user alone
             char root[ENGINE_PATH_CAPACITY];
-            const int named = tessera_path_root(root, sizeof(root)) &&
+            const int named = tessera_path_root(root, EMBED_SIZEOF(root)) &&
                               tessera_path_lost(root, client->device, frame.identity, &client->signum,
                                                 ticket->lost_path, ENGINE_PATH_CAPACITY) &&
                               platform_folders_made(ticket->lost_path, 0700u);
@@ -158,8 +158,8 @@ static long tessera_decided(TesseraClient *client, TesseraTicket *ticket, unsign
 
 long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, TesseraTicket *ticket)
 {
-    *client = NULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ticket, .bytes = sizeof(*ticket), .val = 0);
+    *client = EMBED_NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ticket, .bytes = EMBED_SIZEOF(*ticket), .val = 0);
     // a declaration of 0 is a job whose process already holds all that it needs
     if (!TESSERA_CHECK((submit->sweep_microseconds != 0ULL) && (submit->override_budget <= 1u), submit, submit->error,
                        ENGINE_ERROR_REQUEST))
@@ -169,8 +169,8 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     // The client lasts past this call until the caller closes it. No call below the caller holds that life: the
     // persistent tier
     TesseraClient *const made = (TesseraClient *)platform_cell_cleared(
-        1u, sizeof(TesseraClient), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!TESSERA_CHECK(made != NULL, submit, submit->error, ENGINE_ERROR_RESOURCE))
+        1u, EMBED_SIZEOF(TesseraClient), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (!TESSERA_CHECK(made != EMBED_NULL, submit, submit->error, ENGINE_ERROR_RESOURCE))
     {
         return TESSERA_ERROR;
     }
@@ -200,9 +200,9 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     tessera_frame_start(made, &frame, TESSERA_REQUEST_SUBMIT);
     // a submit's identity names the job that this process runs inside, which tessera_run passes down, 0 for none
     char parent_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *parent_end = NULL;
+    const char *parent_end = EMBED_NULL;
     frame.identity =
-        (platform_environment(TESSERA_JOB_VARIABLE, parent_text, sizeof(parent_text)) != 0ULL)
+        (platform_environment(TESSERA_JOB_VARIABLE, parent_text, EMBED_SIZEOF(parent_text)) != 0ULL)
             ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = parent_text, .end = &parent_end, .base = 10)
             : 0ULL;
     frame.override_budget = submit->override_budget;

@@ -90,7 +90,7 @@ unsigned int game_inspector_span(const GameInspectorWriteCfg *args)
         // Explicit cast reads the byte before the key as the unsigned byte that chr seeks
         const int gap = (row->from > row->line_at) &&
                         (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_write_gaps, .cap = 2u,
-                                    .byte = (uint8_t)args->line[row->from - row->line_at - 1u]) != NULL);
+                                    .byte = (embed_u8)args->line[row->from - row->line_at - 1u]) != EMBED_NULL);
         *args->from_out = (unsigned long long)(row->from - row->line_at) - (gap ? 1ULL : 0ULL);
         *args->to_out = (unsigned long long)(row->past - row->line_at);
         return REDDO2D_READ;
@@ -108,8 +108,9 @@ unsigned int game_inspector_span(const GameInspectorWriteCfg *args)
         mmgr_line_ch(args->put, ' ');
     }
     // a word with a gap goes in quotes
-    const int parted = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->field, .cap = args->field_length,
-                                  .other = s_write_gaps, .other_cap = sizeof(s_write_gaps) - 1u) != args->field_length;
+    const int parted =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->field, .cap = args->field_length,
+                   .other = s_write_gaps, .other_cap = EMBED_SIZEOF(s_write_gaps) - 1u) != args->field_length;
     mmgr_line_put(args->put, parted ? "\"" : "");
     mmgr_line_put_n(args->put, args->field, args->field_length);
     mmgr_line_put(args->put, parted ? "\"" : "");
@@ -129,7 +130,7 @@ static void inspector_entry_read(const EachTextLengthCfg *args)
     const char *const line = args->text + row->line_at;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    VerbaLinea put = mmgr_line_over(entry->put, sizeof(entry->put));
+    VerbaLinea put = mmgr_line_over(entry->put, EMBED_SIZEOF(entry->put));
     GameInspectorWriteCfg span = *entry->args;
     span.line = line;
     span.put = &put;

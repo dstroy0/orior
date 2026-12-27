@@ -7,12 +7,12 @@
 
 int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
     file->path = path;
     file->tools = tools;
     file->budget = HDF5_BUDGET;
     file->offset_bytes = 8u;
-    if ((path == NULL) || (tools == NULL) || (tools->read == NULL) || (tools->size == NULL))
+    if ((path == EMBED_NULL) || (tools == EMBED_NULL) || (tools->read == EMBED_NULL) || (tools->size == EMBED_NULL))
     {
         return hdf5_error(file, "no path or no file reader");
     }
@@ -28,11 +28,12 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
     while (!found && (file->file_bytes >= 16ULL) && (place <= (file->file_bytes - 16ULL)))
     {
         unsigned char probe[8u];
-        if (!hdf5_fetch(file, place, sizeof(probe), probe))
+        if (!hdf5_fetch(file, place, EMBED_SIZEOF(probe), probe))
         {
             return 0;
         }
-        found = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = probe, .other = signature, .bytes = sizeof(probe)) == 0);
+        found =
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = probe, .other = signature, .bytes = EMBED_SIZEOF(probe)) == 0);
         place = found ? place : ((place == 0ULL) ? 512ULL : (place * 2ULL));
     }
     if (!found)
@@ -40,7 +41,7 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
         return hdf5_error(file, "no HDF5 signature at byte 0, 512 or any doubling of 512");
     }
     unsigned char head[16u];
-    if (!hdf5_fetch(file, place, sizeof(head), head))
+    if (!hdf5_fetch(file, place, EMBED_SIZEOF(head), head))
     {
         return 0;
     }
@@ -65,7 +66,7 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
     const unsigned long long total = old ? (fixed + (5ULL * file->offset_bytes) + file->length_bytes + 24ULL)
                                          : (fixed + (4ULL * file->offset_bytes) + 4ULL);
     unsigned char *const block = hdf5_load(file, place, total);
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         return 0;
     }
@@ -113,7 +114,7 @@ static Hdf5Walk hdf5_header_region(Hdf5File *file, const unsigned char *bytes, e
         const unsigned int flags = (unsigned int)hdf5_take(&cursor, 1u);
         (void)hdf5_span(&cursor, head - cursor.at);
         const unsigned char *const body = hdf5_span(&cursor, size);
-        if (body == NULL)
+        if (body == EMBED_NULL)
         {
             return hdf5_walk_error(file, "an object header message that runs past its block");
         }
@@ -147,7 +148,7 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
 {
     unsigned char prefix[40u];
     const unsigned long long capacity = hdf5_bytes_remaining(file, address);
-    const unsigned long long probe = (capacity < sizeof(prefix)) ? capacity : sizeof(prefix);
+    const unsigned long long probe = (capacity < EMBED_SIZEOF(prefix)) ? capacity : EMBED_SIZEOF(prefix);
     if ((probe < 12ULL) || !hdf5_fetch(file, address, probe, prefix))
     {
         return hdf5_walk_error(file, "an object header past the end of the file");
@@ -176,7 +177,7 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
         return hdf5_walk_error(file, "an object header larger than the file");
     }
     unsigned char *const first = hdf5_load(file, address, total);
-    if (first == NULL)
+    if (first == EMBED_NULL)
     {
         return HDF5_WALK_FAILED;
     }
@@ -195,7 +196,7 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
         unsigned char *const block = hdf5_load(file, chain[next].address, chain[next].length);
         const embed_word length = (embed_word)chain[next].length;
         const int sound =
-            (block != NULL) &&
+            (block != EMBED_NULL) &&
             (!modern ||
              ((length >= 8u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = block, .other = "OCHK", .bytes = 4u) == 0) &&
               hdf5_sealed(block, length)));
@@ -213,7 +214,7 @@ void hdf5_object_unsupported(Hdf5Object *object, const char *reason, unsigned lo
 {
     if (object->unsupported[0u] == '\0')
     {
-        VerbaLinea formed_line_1 = mmgr_line_over(object->unsupported, sizeof(object->unsupported));
+        VerbaLinea formed_line_1 = mmgr_line_over(object->unsupported, EMBED_SIZEOF(object->unsupported));
         mmgr_line_put(&formed_line_1, reason);
         mmgr_line_put(&formed_line_1, " ");
         mmgr_line_decimal(&formed_line_1, number, 1u);
@@ -321,7 +322,7 @@ Hdf5Walk hdf5_object_fill(Hdf5File *file, Hdf5Object *object, Hdf5Cursor *cursor
     }
     const unsigned long long size = defined ? hdf5_take(cursor, 4u) : 0ULL;
     const unsigned char *const value = hdf5_span(cursor, size);
-    if (cursor->broken || (value == NULL))
+    if (cursor->broken || (value == EMBED_NULL))
     {
         return hdf5_walk_error(file, "a malformed fill value message");
     }

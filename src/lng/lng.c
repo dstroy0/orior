@@ -94,7 +94,7 @@ static const char *const s_punctuators[] = {"<<=", ">>=", "&&", "||", "<<", ">>"
                                             "/",   "%",   "&",  "|",  "^",  "<",  ">",  "=",  "!",  "~",  "?",  ":",
                                             "(",   ")",   "[",  "]",  "{",  "}",  ";",  ",",  "."};
 // the count of the punctuators, from the table, which holds no empty entry
-#define LNG_PUNCTUATORS ((unsigned int)(sizeof(s_punctuators) / sizeof(s_punctuators[0])))
+#define LNG_PUNCTUATORS ((unsigned int)(EMBED_SIZEOF(s_punctuators) / EMBED_SIZEOF(s_punctuators[0])))
 
 // the characters Python's split takes as space
 static const char s_space[] = " \t\n\r\v\f\x1c\x1d\x1e\x1f";
@@ -120,7 +120,7 @@ void lng_refused(const char *reason)
 // `cell`, or the run ended where the pool gave no cell
 void *lng_taken(void *cell)
 {
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         lng_refused("the pool gave no cell");
     }
@@ -131,7 +131,7 @@ void *lng_taken(void *cell)
 
 void lng_word_set(LngWord *to, const char *from, embed_word length)
 {
-    if (length >= sizeof(to->text))
+    if (length >= EMBED_SIZEOF(to->text))
     {
         lng_refused("a word passes LNG_WORD_BYTES");
     }
@@ -192,7 +192,7 @@ static void lng_sorted(void *elements, unsigned long long count, embed_word size
 // answer is the count kept
 unsigned long long lng_words_settled(LngWord *words, unsigned long long count)
 {
-    lng_sorted(words, count, sizeof(LngWord), lng_word_order);
+    lng_sorted(words, count, EMBED_SIZEOF(LngWord), lng_word_order);
     unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
@@ -216,8 +216,8 @@ static void lng_few_settled(LngFew *few)
 int lng_words_has(const LngWord *words, unsigned long long count, const char *text)
 {
     // a set is at most the pool's bytes, which an embed_word counts
-    return (count != 0ULL) &&
-           (platform_sorted_found(text, words, (embed_word)count, sizeof(LngWord), lng_word_key_order) != NULL);
+    return (count != 0ULL) && (platform_sorted_found(text, words, (embed_word)count, EMBED_SIZEOF(LngWord),
+                                                     lng_word_key_order) != EMBED_NULL);
 }
 
 // 1 where the two arrays hold the same words in the same order
@@ -244,14 +244,14 @@ void lng_words_put(VerbaLinea *line, const LngWord *words, unsigned long long co
 // a cell of the temporary tier for `count` words, which the caller gives back
 LngWord *lng_words_taken(unsigned long long count)
 {
-    return (LngWord *)lng_taken(
-        platform_cell_taken((count + 1ULL) * sizeof(LngWord), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    return (LngWord *)lng_taken(platform_cell_taken((count + 1ULL) * EMBED_SIZEOF(LngWord),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
 }
 
 void lng_words_ended(LngWords *words)
 {
     platform_cell_released(words->word, platform_place_g_program_owner);
-    words->word = NULL;
+    words->word = EMBED_NULL;
     words->count = 0ULL;
 }
 
@@ -269,7 +269,7 @@ static int lng_keyed_order(const void *left, const void *right)
 // the `count` keyed rows at `keyed` in the order of their keys, and then of their rows
 static void lng_keyed_sorted(LngKeyed *keyed, unsigned long long count)
 {
-    lng_sorted(keyed, count, sizeof(LngKeyed), lng_keyed_order);
+    lng_sorted(keyed, count, EMBED_SIZEOF(LngKeyed), lng_keyed_order);
 }
 
 // The run of `key` in the `count` sorted keyed rows at `keyed`: its first entry into `first`, and its length. 0 where
@@ -313,7 +313,7 @@ static int lng_pair_order(const void *left, const void *right)
 // count kept
 static unsigned long long lng_pairs_settled(LngPair *pairs, unsigned long long count)
 {
-    lng_sorted(pairs, count, sizeof(LngPair), lng_pair_order);
+    lng_sorted(pairs, count, EMBED_SIZEOF(LngPair), lng_pair_order);
     unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
@@ -380,7 +380,7 @@ const char *lng_notes_bytes(LngNotes *notes, unsigned long long *size)
         return "";
     }
     const char *const bytes = platform_text_bytes(&notes->text);
-    if (bytes == NULL)
+    if (bytes == EMBED_NULL)
     {
         lng_refused("the pool gave no cell for the notes");
     }
@@ -402,7 +402,7 @@ void lng_notes_ended(LngNotes *notes)
 
 void lng_uses_put(LngUses *used, const char *word, embed_word length, const char *where)
 {
-    if (used->use == NULL)
+    if (used->use == EMBED_NULL)
     {
         used->count += 1ULL;
         return;
@@ -415,7 +415,7 @@ void lng_uses_put(LngUses *used, const char *word, embed_word length, const char
     lng_word_set(&use->word, word, length);
     const embed_word where_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = where, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if (where_length >= sizeof(use->where))
+    if (where_length >= EMBED_SIZEOF(use->where))
     {
         lng_refused("the place of a use passes LNG_WHERE_BYTES");
     }
@@ -426,7 +426,7 @@ void lng_uses_put(LngUses *used, const char *word, embed_word length, const char
 void lng_uses_taken(LngUses *used)
 {
     used->room = used->count;
-    used->use = (LngUse *)lng_taken(platform_cell_taken((used->room + 1ULL) * sizeof(LngUse),
+    used->use = (LngUse *)lng_taken(platform_cell_taken((used->room + 1ULL) * EMBED_SIZEOF(LngUse),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     used->count = 0ULL;
 }
@@ -440,7 +440,7 @@ static int lng_use_order(const void *left, const void *right)
 
 void lng_uses_settled(LngUses *used)
 {
-    lng_sorted(used->use, used->count, sizeof(LngUse), lng_use_order);
+    lng_sorted(used->use, used->count, EMBED_SIZEOF(LngUse), lng_use_order);
     unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < used->count; at += 1ULL)
     {
@@ -456,7 +456,7 @@ void lng_uses_settled(LngUses *used)
 void lng_uses_ended(LngUses *used)
 {
     platform_cell_released(used->use, platform_place_g_program_owner);
-    used->use = NULL;
+    used->use = EMBED_NULL;
     used->count = 0ULL;
     used->room = 0ULL;
 }
@@ -465,15 +465,15 @@ void lng_lines_ended(LngLines *lines)
 {
     platform_cell_released(lines->text, platform_place_g_program_owner);
     platform_cell_released((void *)lines->line, platform_place_g_program_owner);
-    lines->text = NULL;
-    lines->line = NULL;
+    lines->text = EMBED_NULL;
+    lines->line = EMBED_NULL;
     lines->count = 0u;
 }
 
 void lng_paths_ended(LngPaths *paths)
 {
     platform_cell_released(paths->path, platform_place_g_program_owner);
-    paths->path = NULL;
+    paths->path = EMBED_NULL;
     paths->count = 0ULL;
 }
 
@@ -501,7 +501,7 @@ static unsigned int lng_cells_counted(const char *line)
     unsigned int cells = 1u;
     const char *tab =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-    while (tab != NULL)
+    while (tab != EMBED_NULL)
     {
         cells += 1u;
         tab = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = tab + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
@@ -519,7 +519,7 @@ static embed_word lng_cells_split(const char *line, char *text, embed_word writt
     unsigned int at = 0u;
     cell[at] = copy;
     char *tab = (char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = copy, .bytes = length, .val = '\t');
-    while (tab != NULL)
+    while (tab != EMBED_NULL)
     {
         *tab = '\0';
         at += 1u;
@@ -536,13 +536,13 @@ static void lng_table_indexed(LngTable *table)
 {
     const unsigned int most = (table->rows > table->columns) ? table->rows : table->columns;
     LngPlace *const places = (LngPlace *)lng_taken(platform_cell_taken(
-        ((embed_word)most + 1u) * sizeof(LngPlace), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)most + 1u) * EMBED_SIZEOF(LngPlace), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (unsigned int column = 0u; column < table->columns; column += 1u)
     {
         places[column].text = table->cell[column];
         places[column].place = column;
     }
-    lng_sorted(places, table->columns, sizeof(LngPlace), lng_place_order);
+    lng_sorted(places, table->columns, EMBED_SIZEOF(LngPlace), lng_place_order);
     for (unsigned int column = 0u; column < table->columns; column += 1u)
     {
         table->heads[column] = places[column].place;
@@ -554,7 +554,7 @@ static void lng_table_indexed(LngTable *table)
             places[row].text = table->cell[(((embed_word)row + 1u) * table->columns) + column];
             places[row].place = row;
         }
-        lng_sorted(places, table->rows, sizeof(LngPlace), lng_place_order);
+        lng_sorted(places, table->rows, EMBED_SIZEOF(LngPlace), lng_place_order);
         for (unsigned int row = 0u; row < table->rows; row += 1u)
         {
             table->order[((embed_word)column * table->rows) + row] = places[row].place;
@@ -608,12 +608,12 @@ void lng_table_read(const char *const *line, unsigned int lines, LngTable *table
     table->text =
         (char *)lng_taken(platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     table->cell =
-        (const char **)lng_taken(platform_cell_taken((((embed_word)rows + 1u) * columns) * sizeof(const char *),
+        (const char **)lng_taken(platform_cell_taken((((embed_word)rows + 1u) * columns) * EMBED_SIZEOF(const char *),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     table->heads = (unsigned int *)lng_taken(platform_cell_taken(
-        (embed_word)columns * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (embed_word)columns * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     table->order =
-        (unsigned int *)lng_taken(platform_cell_taken((((embed_word)rows * columns) + 1u) * sizeof(unsigned int),
+        (unsigned int *)lng_taken(platform_cell_taken((((embed_word)rows * columns) + 1u) * EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     table->columns = columns;
     table->rows = rows;
@@ -637,7 +637,7 @@ void lng_table_free(LngTable *table)
     platform_cell_released((void *)table->cell, platform_place_g_program_owner);
     platform_cell_released(table->heads, platform_place_g_program_owner);
     platform_cell_released(table->order, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = table, .bytes = sizeof(*table), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = table, .bytes = EMBED_SIZEOF(*table), .val = 0);
 }
 
 // The run of the columns of `table` named `column`, in the order of their places: its first entry of the head's order
@@ -674,7 +674,7 @@ const char *lng_cell(const LngTable *table, unsigned int row, const char *column
     const unsigned int named = lng_column_run(table, column, &first);
     if (named == 0u)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return table->cell[(((embed_word)row + 1u) * table->columns) + table->heads[first + named - 1u]];
 }
@@ -683,11 +683,11 @@ const char *lng_cell(const LngTable *table, unsigned int row, const char *column
 const char *lng_cell_or_none(const LngTable *table, unsigned int row, const char *column)
 {
     const char *const cell = lng_cell(table, row, column);
-    return (cell != NULL) ? cell : "";
+    return (cell != EMBED_NULL) ? cell : "";
 }
 
 // The rows of `table` whose cell under the last column named `column` is `value`, in their order, with their count
-// into `count` [BORROWS]. NULL where none is
+// into `count` [BORROWS]. EMBED_NULL where none is
 const unsigned int *lng_rows_of(const LngTable *table, const char *column, const char *value, unsigned int *count)
 {
     *count = 0u;
@@ -695,7 +695,7 @@ const unsigned int *lng_rows_of(const LngTable *table, const char *column, const
     const unsigned int named = lng_column_run(table, column, &first);
     if (named == 0u)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned int place = table->heads[first + named - 1u];
     const unsigned int *const rows = &table->order[(embed_word)place * table->rows];
@@ -721,7 +721,7 @@ const unsigned int *lng_rows_of(const LngTable *table, const char *column, const
         end += 1u;
     }
     *count = end - low;
-    return (end > low) ? &rows[low] : NULL;
+    return (end > low) ? &rows[low] : EMBED_NULL;
 }
 
 // 1 where the row `row` names a target, a ruleset's own word, and 0 where the word is the transpiler's
@@ -806,8 +806,8 @@ static int lng_run_order(const void *left, const void *right)
 // a cell of the temporary tier for `count` keyed rows, which the caller gives back
 static LngKeyed *lng_keyed_taken(unsigned long long count)
 {
-    return (LngKeyed *)lng_taken(platform_cell_taken((count + 1ULL) * sizeof(LngKeyed), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY));
+    return (LngKeyed *)lng_taken(platform_cell_taken((count + 1ULL) * EMBED_SIZEOF(LngKeyed),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
 }
 
 // The complements of `table`, each word with a complement in the order of its first row. A complement that does not
@@ -830,7 +830,7 @@ static void lng_complements_check(const LngTable *table, LngKeyed *keyed, LngNot
     }
     lng_keyed_sorted(keyed, complemented);
     LngRun *const runs = (LngRun *)lng_taken(platform_cell_taken(
-        (complemented + 1ULL) * sizeof(LngRun), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (complemented + 1ULL) * EMBED_SIZEOF(LngRun), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned long long run_count = 0ULL;
     for (unsigned long long at = 0ULL; at < complemented; at += 1ULL)
     {
@@ -842,7 +842,7 @@ static void lng_complements_check(const LngTable *table, LngKeyed *keyed, LngNot
         }
         runs[run_count - 1ULL].last = keyed[at].row;
     }
-    lng_sorted(runs, run_count, sizeof(LngRun), lng_run_order);
+    lng_sorted(runs, run_count, EMBED_SIZEOF(LngRun), lng_run_order);
     for (unsigned long long at = 0ULL; at < run_count; at += 1ULL)
     {
         const char *const word = lng_cell_or_none(table, runs[at].first, "word");
@@ -916,7 +916,7 @@ void lng_table_check(const LngTable *table, LngLanguage language, LngNotes *defe
         (embed_word)table->rows + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (unsigned int row = 0u; row < table->rows; row += 1u)
     {
-        VerbaLinea key_line = mmgr_line_over(keyed[row].key.text, sizeof(keyed[row].key.text));
+        VerbaLinea key_line = mmgr_line_over(keyed[row].key.text, EMBED_SIZEOF(keyed[row].key.text));
         mmgr_line_put(&key_line, lng_cell_or_none(table, row, "word"));
         mmgr_line_put(&key_line, "\x1f");
         mmgr_line_put(&key_line, lng_cell_or_none(table, row, "type"));
@@ -1014,7 +1014,7 @@ static void lng_synonyms_found(const LngTable *table, LngKeyed *keyed, LngNotes 
         {
             continue;
         }
-        VerbaLinea key_line = mmgr_line_over(keyed[grouped].key.text, sizeof(keyed[grouped].key.text));
+        VerbaLinea key_line = mmgr_line_over(keyed[grouped].key.text, EMBED_SIZEOF(keyed[grouped].key.text));
         mmgr_line_put(&key_line, lng_cell_or_none(table, row, "type"));
         mmgr_line_put(&key_line, "\x1f");
         lng_words_put(&key_line, operators.word, operators.count, "\x1e");
@@ -1030,7 +1030,7 @@ static void lng_synonyms_found(const LngTable *table, LngKeyed *keyed, LngNotes 
     }
     lng_keyed_sorted(keyed, grouped);
     LngGroup *const groups = (LngGroup *)lng_taken(platform_cell_taken(
-        (grouped + 1ULL) * sizeof(LngGroup), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (grouped + 1ULL) * EMBED_SIZEOF(LngGroup), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned long long group_count = 0ULL;
     for (unsigned long long at = 0ULL; at < grouped;)
     {
@@ -1041,7 +1041,7 @@ static void lng_synonyms_found(const LngTable *table, LngKeyed *keyed, LngNotes 
             end += 1ULL;
         }
         LngGroup *const group = &groups[group_count];
-        VerbaLinea words_line = mmgr_line_over(group->words, sizeof(group->words));
+        VerbaLinea words_line = mmgr_line_over(group->words, EMBED_SIZEOF(group->words));
         for (unsigned long long one = at; one < end; one += 1ULL)
         {
             mmgr_line_put(&words_line, (one == at) ? "" : "\x01");
@@ -1054,7 +1054,7 @@ static void lng_synonyms_found(const LngTable *table, LngKeyed *keyed, LngNotes 
         group_count += 1ULL;
         at = end;
     }
-    lng_sorted(groups, group_count, sizeof(LngGroup), lng_group_order);
+    lng_sorted(groups, group_count, EMBED_SIZEOF(LngGroup), lng_group_order);
     for (unsigned long long at = 0ULL; at < group_count; at += 1ULL)
     {
         if (groups[at].length <= 1ULL)
@@ -1086,7 +1086,7 @@ void lng_table_findings(const LngTable *table, LngNotes *findings)
     // its target, and a run of one word and target holds its rows in their order
     for (unsigned int row = 0u; row < table->rows; row += 1u)
     {
-        VerbaLinea key_line = mmgr_line_over(keyed[row].key.text, sizeof(keyed[row].key.text));
+        VerbaLinea key_line = mmgr_line_over(keyed[row].key.text, EMBED_SIZEOF(keyed[row].key.text));
         mmgr_line_put(&key_line, lng_cell_or_none(table, row, "word"));
         mmgr_line_put(&key_line, "\x1f");
         mmgr_line_put(&key_line, lng_cell_or_none(table, row, "target"));
@@ -1139,9 +1139,9 @@ unsigned long long lng_schema_forms(const char *text, LngWord *names)
     unsigned long long count = 0ULL;
     const char *at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = s_form, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
-        const char *const upper = at + (sizeof(s_form) - 1u);
+        const char *const upper = at + (EMBED_SIZEOF(s_form) - 1u);
         const embed_word uppers =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = upper, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_");
@@ -1154,7 +1154,7 @@ unsigned long long lng_schema_forms(const char *text, LngWord *names)
                            .other = "abcdefghijklmnopqrstuvwxyz0123456789_");
             if ((length != 0u) && (name[length] == '"'))
             {
-                if (names != NULL)
+                if (names != EMBED_NULL)
                 {
                     lng_word_set(&names[count], name, length);
                 }
@@ -1212,7 +1212,7 @@ static void lng_braced_names(const char *token, LngFew *names)
     }
     const char *brace =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = token, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '{');
-    while (brace != NULL)
+    while (brace != EMBED_NULL)
     {
         embed_word name = 0u;
         embed_word length = 0u;
@@ -1262,7 +1262,7 @@ static void lng_use(LngUses *used, const char *name, const char *where)
     for (unsigned int at = 0u; at < words.count; at += 1u)
     {
         lng_uses_put(used, words.word[at].text,
-                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = words.word[at].text, .cap = sizeof(LngWord)),
+                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = words.word[at].text, .cap = EMBED_SIZEOF(LngWord)),
                      where);
     }
 }
@@ -1305,7 +1305,7 @@ static void lng_ruleset_walk(const char *path, const char *const *line, unsigned
                                 .other = "=");
         }
         char where[LNG_WHERE_BYTES];
-        lng_where(path, number, where, sizeof(where));
+        lng_where(path, number, where, EMBED_SIZEOF(where));
         if (inside && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first.text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "end", .ci = EMBED_FALSE)))
         {
@@ -1356,8 +1356,9 @@ static void lng_lines_taken(LngLines *lines, unsigned int count, embed_word byte
 {
     lines->text =
         (char *)lng_taken(platform_cell_taken(bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    lines->line = (const char **)lng_taken(platform_cell_taken(
-        ((embed_word)count + 1u) * sizeof(const char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    lines->line =
+        (const char **)lng_taken(platform_cell_taken(((embed_word)count + 1u) * EMBED_SIZEOF(const char *),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     lines->count = count;
 }
 
@@ -1370,33 +1371,34 @@ static void lng_part_put(LngLines *lines, embed_word capacity, embed_word *at, c
 
 // Each line of `file` cut at the blocks of the ruleset's language (klang.h). The part of a line in the text of a
 // block goes into `inside`. The part outside every block goes into `outside`, and a block's opener and closer are
-// part of the block. Each of the two that is not NULL gets one text for each line, and "" where the line has no such
-// part. The two give back their cells through lng_lines_ended
+// part of the block. Each of the two that is not EMBED_NULL gets one text for each line, and "" where the line has no
+// such part. The two give back their cells through lng_lines_ended
 static void lng_block_parts(KfileLines *file, LngLines *inside, LngLines *outside)
 {
     // the lines joined, each ended by a newline, and where each starts. The entry past the last line is where the
     // text ends
     static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
     embed_word length = 0u;
-    embed_word *const starts = (embed_word *)lng_taken(platform_cell_cleared(
-        (embed_word)file->lines + 1u, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_word *const starts =
+        (embed_word *)lng_taken(platform_cell_cleared((embed_word)file->lines + 1u, EMBED_SIZEOF(embed_word),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
-        if (line == NULL)
+        if (line == EMBED_NULL)
         {
             lng_refused("a line of the file passes KFILE_LINE_BYTES");
         }
         starts[at] = length;
         length = verba_textus.put(
-            &(VerbaTextusCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = length, .text = line});
+            &(VerbaTextusCfg){.out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = length, .text = line});
         length = verba_littera.ch(
-            &(VerbaLitteraCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = length, .ch = '\n'});
+            &(VerbaLitteraCfg){.out = s_text_bytes, .cap = EMBED_SIZEOF(s_text_bytes), .at = length, .ch = '\n'});
     }
     kfile_lines_walk_end(&walk);
     starts[file->lines] = length;
-    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_text_bytes), .at = length}))
+    if (!verba_finis.ok(&(VerbaFinisCfg){.cap = EMBED_SIZEOF(s_text_bytes), .at = length}))
     {
         lng_refused("the lines of the file pass the bytes of its join");
     }
@@ -1410,7 +1412,7 @@ static void lng_block_parts(KfileLines *file, LngLines *inside, LngLines *outsid
         from = found.closed;
     }
     KlangBlock *const block = (KlangBlock *)lng_taken(platform_cell_taken(
-        ((embed_word)blocks + 1u) * sizeof(KlangBlock), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ((embed_word)blocks + 1u) * EMBED_SIZEOF(KlangBlock), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     from = 0u;
     for (unsigned int at = 0u; (at < blocks) && klang_block_find(s_text_bytes, length, from, "krs", &block[at]);
          at += 1u)
@@ -1419,11 +1421,11 @@ static void lng_block_parts(KfileLines *file, LngLines *inside, LngLines *outsid
     }
     // each part is at most its line, and each line ends in one terminator
     const embed_word capacity = length + 1u;
-    if (inside != NULL)
+    if (inside != EMBED_NULL)
     {
         lng_lines_taken(inside, file->lines, capacity);
     }
-    if (outside != NULL)
+    if (outside != EMBED_NULL)
     {
         lng_lines_taken(outside, file->lines, capacity);
     }
@@ -1441,7 +1443,7 @@ static void lng_block_parts(KfileLines *file, LngLines *inside, LngLines *outsid
         {
             const embed_word low = (block[one].text > start) ? block[one].text : start;
             const embed_word high = (block[one].text_end < end) ? block[one].text_end : end;
-            if ((inside != NULL) && (low < high))
+            if ((inside != EMBED_NULL) && (low < high))
             {
                 lng_part_put(inside, capacity, &in, &s_text_bytes[low], high - low);
             }
@@ -1449,23 +1451,23 @@ static void lng_block_parts(KfileLines *file, LngLines *inside, LngLines *outsid
             {
                 continue;
             }
-            if ((outside != NULL) && (block[one].opened > cursor))
+            if ((outside != EMBED_NULL) && (block[one].opened > cursor))
             {
                 lng_part_put(outside, capacity, &out, &s_text_bytes[cursor], block[one].opened - cursor);
             }
             cursor = (block[one].closed < end) ? block[one].closed : end;
         }
-        if ((outside != NULL) && (cursor < end))
+        if ((outside != EMBED_NULL) && (cursor < end))
         {
             lng_part_put(outside, capacity, &out, &s_text_bytes[cursor], end - cursor);
         }
-        if (inside != NULL)
+        if (inside != EMBED_NULL)
         {
             inside->text[in] = '\0';
             inside->line[at] = &inside->text[in_start];
             in += 1u;
         }
-        if (outside != NULL)
+        if (outside != EMBED_NULL)
         {
             outside->text[out] = '\0';
             outside->line[at] = &outside->text[out_start];
@@ -1478,7 +1480,7 @@ static void lng_block_parts(KfileLines *file, LngLines *inside, LngLines *outsid
 
 void lng_ruleset_lines(KfileLines *file, LngLines *lines)
 {
-    lng_block_parts(file, lines, NULL);
+    lng_block_parts(file, lines, EMBED_NULL);
 }
 
 // every match of "folds the <fold> put for <put>" in `line`, the two put after the words of `folds` and `puts`
@@ -1488,15 +1490,16 @@ static void lng_folds(const char *line, LngFew *folds, LngFew *puts)
     static const char s_put[] = " put for ";
     const char *at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = s_folds, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
-        const char *const fold = at + (sizeof(s_folds) - 1u);
+        const char *const fold = at + (EMBED_SIZEOF(s_folds) - 1u);
         const embed_word fold_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = fold,
                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_space);
         const char *next = at + 1;
-        if ((fold_length != 0u) && (lng_text_order(&fold[fold_length], s_put, (embed_word)(sizeof(s_put) - 1u)) == 0))
+        if ((fold_length != 0u) &&
+            (lng_text_order(&fold[fold_length], s_put, (embed_word)(EMBED_SIZEOF(s_put) - 1u)) == 0))
         {
-            const char *const put = &fold[fold_length + (sizeof(s_put) - 1u)];
+            const char *const put = &fold[fold_length + (EMBED_SIZEOF(s_put) - 1u)];
             const embed_word put_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = put,
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_space);
             if (put_length != 0u)
@@ -1538,7 +1541,7 @@ static void lng_ksc_walk(const char *path, const LngLines *outside, LngUses *use
             continue;
         }
         char where[LNG_WHERE_BYTES];
-        lng_where(path, at + 1u, where, sizeof(where));
+        lng_where(path, at + 1u, where, EMBED_SIZEOF(where));
         lng_use(used, token[0].text, where);
         static const char *const s_naming[4] = {"channel", "class", "count", "compile"};
         if (lng_one_of(token[0].text, s_naming, 4u) && (tokens > 1u))
@@ -1550,7 +1553,8 @@ static void lng_ksc_walk(const char *path, const LngLines *outside, LngUses *use
             (tokens > 2u))
         {
             lng_uses_put(used, token[2].text,
-                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token[2].text, .cap = sizeof(LngWord)), where);
+                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token[2].text, .cap = EMBED_SIZEOF(LngWord)),
+                         where);
         }
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = token[0].text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "compile", .ci = EMBED_FALSE)) &&
@@ -1563,7 +1567,7 @@ static void lng_ksc_walk(const char *path, const LngLines *outside, LngUses *use
             lng_folds(line, &folds, &puts);
             // the fourth word, its colons at its end cut
             char *const named = token[3].text;
-            embed_word count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(LngWord));
+            embed_word count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(LngWord));
             while ((count != 0u) && (named[count - 1u] == ':'))
             {
                 count -= 1u;
@@ -1581,8 +1585,8 @@ static void lng_ksc_walk(const char *path, const LngLines *outside, LngUses *use
 
 void lng_ksc_words(const char *path, KfileLines *file, LngUses *used)
 {
-    LngLines outside = {NULL, NULL, 0u};
-    lng_block_parts(file, NULL, &outside);
+    LngLines outside = {EMBED_NULL, EMBED_NULL, 0u};
+    lng_block_parts(file, EMBED_NULL, &outside);
     lng_ksc_walk(path, &outside, used);
     lng_uses_taken(used);
     lng_ksc_walk(path, &outside, used);
@@ -1590,8 +1594,8 @@ void lng_ksc_words(const char *path, KfileLines *file, LngUses *used)
     lng_lines_ended(&outside);
 }
 
-// Every name in backticks, `[a-z_]+`, of the `length` characters at `text`, put into `words` where it is not NULL.
-// The walk jumps from one backtick to the next. The answer is the count of names
+// Every name in backticks, `[a-z_]+`, of the `length` characters at `text`, put into `words` where it is not
+// EMBED_NULL. The walk jumps from one backtick to the next. The answer is the count of names
 static unsigned long long lng_ticked(const char *text, embed_word length, LngWord *words)
 {
     unsigned long long count = 0ULL;
@@ -1600,7 +1604,7 @@ static unsigned long long lng_ticked(const char *text, embed_word length, LngWor
     {
         const char *const tick =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .bytes = length - at, .val = '`');
-        if (tick == NULL)
+        if (tick == EMBED_NULL)
         {
             return count;
         }
@@ -1612,7 +1616,7 @@ static unsigned long long lng_ticked(const char *text, embed_word length, LngWor
                                           : 0u;
         if ((characters != 0u) && ((place + 1u + characters) < length) && (text[place + 1u + characters] == '`'))
         {
-            if (words != NULL)
+            if (words != EMBED_NULL)
             {
                 lng_word_set(&words[count], &text[place + 1u], characters);
             }
@@ -1636,8 +1640,8 @@ static int lng_field(const char *text, embed_word length, char mark, unsigned in
     for (unsigned int passed = 0u; passed < field; passed += 1u)
     {
         const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at],
-                                                           .bytes = length - at, .val = (uint8_t)mark);
-        if (found == NULL)
+                                                           .bytes = length - at, .val = (embed_u8)mark);
+        if (found == EMBED_NULL)
         {
             return 0;
         }
@@ -1645,15 +1649,15 @@ static int lng_field(const char *text, embed_word length, char mark, unsigned in
         at = (embed_word)(found - text) + 1u;
     }
     const char *const next =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .bytes = length - at, .val = (uint8_t)mark);
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .bytes = length - at, .val = (embed_u8)mark);
     *start = at;
     // the next mark lies inside the text, at or above `at`
-    *size = (next != NULL) ? (embed_word)(next - &text[at]) : (length - at);
+    *size = (next != EMBED_NULL) ? (embed_word)(next - &text[at]) : (length - at);
     return 1;
 }
 
-// The words gnascor's word map, `text`, lists under one type, put into `words` where it is not NULL. `type` is 0 for
-// the things, 1 for the `doing` words and 2 for the `gluing` words. The answer is their count
+// The words gnascor's word map, `text`, lists under one type, put into `words` where it is not EMBED_NULL. `type` is 0
+// for the things, 1 for the `doing` words and 2 for the `gluing` words. The answer is their count
 static unsigned long long lng_gnascor_walk(const char *text, unsigned int type, LngWord *words)
 {
     const char *const things =
@@ -1665,7 +1669,7 @@ static unsigned long long lng_gnascor_walk(const char *text, unsigned int type, 
     const char *const gluings =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "**Gluing words.**", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    if ((things == NULL) || (doings == NULL) || (gluings == NULL))
+    if ((things == EMBED_NULL) || (doings == EMBED_NULL) || (gluings == EMBED_NULL))
     {
         return 0ULL;
     }
@@ -1680,16 +1684,16 @@ static unsigned long long lng_gnascor_walk(const char *text, unsigned int type, 
             // the section lies before the `doing` words, and each line inside it
             const embed_word rest = (embed_word)(doings - line);
             const char *const newline = EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = rest, .val = '\n');
-            const embed_word length = (newline != NULL) ? (embed_word)(newline - line) : rest;
+            const embed_word length = (newline != EMBED_NULL) ? (embed_word)(newline - line) : rest;
             if ((EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = length, .other = "| ",
                             .ci = EMBED_FALSE)) &&
                 (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = length, .other = "---",
-                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL) &&
+                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == EMBED_NULL) &&
                 (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = length, .other = "| type |",
-                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL) &&
+                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == EMBED_NULL) &&
                 lng_field(line, length, '|', 2u, &start, &size))
             {
-                count += lng_ticked(&line[start], size, (words != NULL) ? &words[count] : NULL);
+                count += lng_ticked(&line[start], size, (words != EMBED_NULL) ? &words[count] : EMBED_NULL);
             }
             line += length + 1u;
         }
@@ -1704,7 +1708,7 @@ static unsigned long long lng_gnascor_walk(const char *text, unsigned int type, 
         // the `gluing` words come after the `doing` words
         const embed_word rest = (embed_word)(gluings - doings);
         const char *const newline = EMBED_CALL(memor.chr, MemoriaCfg, .src = doings, .bytes = rest, .val = '\n');
-        return lng_ticked(doings, (newline != NULL) ? (embed_word)(newline - doings) : rest, words);
+        return lng_ticked(doings, (newline != EMBED_NULL) ? (embed_word)(newline - doings) : rest, words);
     }
     const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = gluings, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
@@ -1716,7 +1720,7 @@ void lng_gnascor_lists(const char *text, LngWords *thing, LngWords *doing, LngWo
     LngWords *const sets[3] = {thing, doing, gluing};
     for (unsigned int type = 0u; type < 3u; type += 1u)
     {
-        const unsigned long long count = lng_gnascor_walk(text, type, NULL);
+        const unsigned long long count = lng_gnascor_walk(text, type, EMBED_NULL);
         sets[type]->word = lng_words_taken(count);
         (void)lng_gnascor_walk(text, type, sets[type]->word);
         sets[type]->count = lng_words_settled(sets[type]->word, count);
@@ -1737,7 +1741,7 @@ static embed_word lng_literal_at(const char *text)
     static const char s_name_start[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_";
     // Explicit cast reads the character as the byte that the search takes
     if ((text[0] != '\0') && (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_name_start,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)text[0]) != NULL))
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)text[0]) != EMBED_NULL))
     {
         return 1u + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789");
@@ -1795,7 +1799,7 @@ void lng_c_operators(const char *text, LngFew *operators)
         const char *const slash =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .bytes = length - at, .val = '\\');
         // the backslash lies inside the text, at or above `at`
-        const embed_word plain = (slash != NULL) ? (embed_word)(slash - &text[at]) : (length - at);
+        const embed_word plain = (slash != EMBED_NULL) ? (embed_word)(slash - &text[at]) : (length - at);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &unescaped[size], .src = &text[at], .bytes = plain);
         size += plain;
         at += plain;
@@ -1816,7 +1820,7 @@ void lng_c_operators(const char *text, LngFew *operators)
         const char *const note = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &unescaped[at], .cap = size - at,
                                             .other = "//", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         // the note lies inside the text, at or above `at`
-        const embed_word plain = (note != NULL) ? (embed_word)(note - &unescaped[at]) : (size - at);
+        const embed_word plain = (note != EMBED_NULL) ? (embed_word)(note - &unescaped[at]) : (size - at);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &unnoted[copied], .src = &unescaped[at], .bytes = plain);
         copied += plain;
         at += plain;
@@ -1870,8 +1874,9 @@ void lng_c_operators(const char *text, LngFew *operators)
         lng_punctuator_operator(s_punctuators[which], &operator_word);
         if ((seen[which] != 0u) && lng_one_of(operator_word.text, s_lng_checked, LNG_CHECKED))
         {
-            lng_few_add(operators, operator_word.text,
-                        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operator_word.text, .cap = sizeof(LngWord)));
+            lng_few_add(
+                operators, operator_word.text,
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operator_word.text, .cap = EMBED_SIZEOF(LngWord)));
         }
     }
     lng_few_settled(operators);
@@ -1927,8 +1932,8 @@ static unsigned long long lng_pairs_end(const LngPair *pairs, unsigned long long
 // a cell of the temporary tier for `count` pairs, which the caller gives back
 static LngPair *lng_pairs_taken(unsigned long long count)
 {
-    return (LngPair *)lng_taken(
-        platform_cell_taken((count + 1ULL) * sizeof(LngPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    return (LngPair *)lng_taken(platform_cell_taken((count + 1ULL) * EMBED_SIZEOF(LngPair),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
 }
 
 // the pair at `pair` made `key` and `member`
@@ -2130,7 +2135,7 @@ static void lng_own_words(const LngTable *table, LngWord *words, unsigned long l
 }
 
 // The operators each row of `table` marks, as a pair of the operator and the row's word, into `pairs` where it is not
-// NULL. Where `core` is 1, a row whose type is not `core op` gives none. The answer is the count of pairs
+// EMBED_NULL. Where `core` is 1, a row whose type is not `core op` gives none. The answer is the count of pairs
 static unsigned long long lng_meanings(const LngTable *table, int core, LngPair *pairs)
 {
     unsigned long long count = 0ULL;
@@ -2142,7 +2147,7 @@ static unsigned long long lng_meanings(const LngTable *table, int core, LngPair 
         }
         LngFew operators;
         lng_operators_of(table, row, &operators);
-        for (unsigned int at = 0u; (pairs != NULL) && (at < operators.count); at += 1u)
+        for (unsigned int at = 0u; (pairs != EMBED_NULL) && (at < operators.count); at += 1u)
         {
             lng_pair_set(&pairs[count + at], operators.word[at].text, lng_cell_or_none(table, row, "word"));
         }
@@ -2154,7 +2159,7 @@ static unsigned long long lng_meanings(const LngTable *table, int core, LngPair 
 // the pairs of `table` that lng_meanings gives, counted, taken once, filled and settled, with their count into `count`
 static LngPair *lng_meanings_settled(const LngTable *table, int core, unsigned long long *count)
 {
-    LngPair *const pairs = lng_pairs_taken(lng_meanings(table, core, NULL));
+    LngPair *const pairs = lng_pairs_taken(lng_meanings(table, core, EMBED_NULL));
     *count = lng_pairs_settled(pairs, lng_meanings(table, core, pairs));
     return pairs;
 }
@@ -2212,7 +2217,7 @@ void lng_hol_check(const LngTable *transpiler, const LngTable *hol, LngNotes *de
     {
         if (lng_same(lng_cell_or_none(hol, row, "type"), "type"))
         {
-            VerbaLinea width_line = mmgr_line_over(found[found_count].text, sizeof(found[found_count].text));
+            VerbaLinea width_line = mmgr_line_over(found[found_count].text, EMBED_SIZEOF(found[found_count].text));
             mmgr_line_put(&width_line, lng_cell_or_none(hol, row, "bits"));
             mmgr_line_put(&width_line, "\x1f");
             mmgr_line_put(&width_line, lng_cell_or_none(hol, row, "signed"));
@@ -2227,7 +2232,7 @@ void lng_hol_check(const LngTable *transpiler, const LngTable *hol, LngNotes *de
         const char *const bits = lng_cell_or_none(transpiler, row, "bits");
         const char *const sign = lng_cell_or_none(transpiler, row, "signed");
         LngWord width;
-        VerbaLinea width_line = mmgr_line_over(width.text, sizeof(width.text));
+        VerbaLinea width_line = mmgr_line_over(width.text, EMBED_SIZEOF(width.text));
         mmgr_line_put(&width_line, bits);
         mmgr_line_put(&width_line, "\x1f");
         mmgr_line_put(&width_line, sign);
@@ -2364,7 +2369,7 @@ static void lng_arrows_check(const LngTable *table, LngNotes *defects)
     {
         const char *const arrow = lng_arrow_of(table, row);
         const char *const written = lng_cell(table, row, "arrow");
-        const char *const given = (written != NULL) ? written : arrow;
+        const char *const given = (written != EMBED_NULL) ? written : arrow;
         if (!lng_same(given, arrow))
         {
             VerbaLinea *const note = lng_note_line(defects);
@@ -2416,14 +2421,14 @@ static void lng_states_check(const LngTable *table, LngNotes *findings)
     platform_cell_released(states, platform_place_g_program_owner);
 }
 
-// a key of the fields `first`, `second` and `third` apart by \x1f into `to`, the third left out where it is NULL
+// a key of the fields `first`, `second` and `third` apart by \x1f into `to`, the third left out where it is EMBED_NULL
 static void lng_key_made(LngWord *to, const char *first, const char *second, const char *third)
 {
-    VerbaLinea key_line = mmgr_line_over(to->text, sizeof(to->text));
+    VerbaLinea key_line = mmgr_line_over(to->text, EMBED_SIZEOF(to->text));
     mmgr_line_put(&key_line, first);
     mmgr_line_put(&key_line, "\x1f");
     mmgr_line_put(&key_line, second);
-    if (third != NULL)
+    if (third != EMBED_NULL)
     {
         mmgr_line_put(&key_line, "\x1f");
         mmgr_line_put(&key_line, third);
@@ -2453,7 +2458,7 @@ static void lng_across_check(const LngPair *named, unsigned long long named_coun
         lng_key_field(named[at].key.text, 2u, &present);
         if (lng_same(table_name.text, s_lng_matrix) || lng_same(table_name.text, s_lng_high_energy_matrix))
         {
-            lng_key_made(&across[filled].key, past.text, present.text, NULL);
+            lng_key_made(&across[filled].key, past.text, present.text, EMBED_NULL);
             lng_word_set(&across[filled].member, table_name.text, lng_length(table_name.text));
             filled += 1ULL;
         }
@@ -2572,7 +2577,7 @@ void lng_asm_check(const LngTable *table, LngNotes *defects, LngNotes *findings)
         if (!lng_same(left, "-") && !lng_same(right, "-"))
         {
             lng_word_set(&doing[doing_count].key, mnemonic, lng_length(mnemonic));
-            lng_key_made(&doing[doing_count].member, left, right, NULL);
+            lng_key_made(&doing[doing_count].member, left, right, EMBED_NULL);
             doing_count += 1ULL;
         }
     }
@@ -2653,7 +2658,7 @@ static void lng_entry_taken(const char *folder, const char *name, int folder_exi
         return;
     }
     LngPath path;
-    VerbaLinea path_line = mmgr_line_over(path.text, sizeof(path.text));
+    VerbaLinea path_line = mmgr_line_over(path.text, EMBED_SIZEOF(path.text));
     mmgr_line_put(&path_line, folder);
     mmgr_line_put(&path_line, "/");
     mmgr_line_put(&path_line, name);
@@ -2724,7 +2729,7 @@ void lng_files_ending(const char *const *suffixes, unsigned int count, LngPaths 
     LngWalk walk = {suffixes, count, found, room, 0};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        found[at].path = NULL;
+        found[at].path = EMBED_NULL;
         found[at].count = 0ULL;
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
@@ -2737,7 +2742,7 @@ void lng_files_ending(const char *const *suffixes, unsigned int count, LngPaths 
     {
         room[at] = found[at].count;
         found[at].path = (LngPath *)lng_taken(platform_cell_taken(
-            (room[at] + 1ULL) * sizeof(LngPath), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+            (room[at] + 1ULL) * EMBED_SIZEOF(LngPath), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         found[at].count = 0ULL;
     }
     walk.filling = 1;
@@ -2747,7 +2752,7 @@ void lng_files_ending(const char *const *suffixes, unsigned int count, LngPaths 
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        lng_sorted(found[at].path, found[at].count, sizeof(LngPath), lng_path_order);
+        lng_sorted(found[at].path, found[at].count, EMBED_SIZEOF(LngPath), lng_path_order);
     }
 }
 
@@ -2758,11 +2763,11 @@ void lng_target_of(const char *path, char *target, embed_word capacity)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
-    const char *const separator = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const char *const name = (separator != NULL) ? (separator + 1) : path;
+    const char *const separator = ((back != EMBED_NULL) && ((slash == EMBED_NULL) || (back > slash))) ? back : slash;
+    const char *const name = (separator != EMBED_NULL) ? (separator + 1) : path;
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const embed_word length = (dot != NULL) ? (embed_word)(dot - name) : lng_length(name);
+    const embed_word length = (dot != EMBED_NULL) ? (embed_word)(dot - name) : lng_length(name);
     const embed_word retained = (length < capacity) ? length : (capacity - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = name, .bytes = retained);
     target[retained] = '\0';
@@ -2771,7 +2776,7 @@ void lng_target_of(const char *path, char *target, embed_word capacity)
 void lng_used_check(const LngTable *table, const char *path, const LngUses *used, LngNotes *defects)
 {
     char target[256];
-    lng_target_of(path, target, sizeof(target));
+    lng_target_of(path, target, EMBED_SIZEOF(target));
     for (unsigned long long at = 0ULL; at < used->count; at += 1ULL)
     {
         unsigned int count = 0u;
@@ -2834,8 +2839,9 @@ void lng_target_check(const LngTable *transpiler, const LngTable *target, const 
 {
     // each row whose bridge word the transpiler has, with that word as its key; a row of a run after its first
     // bridges twice
-    LngKeyed *const keyed = (LngKeyed *)lng_taken(platform_cell_taken(
-        ((embed_word)target->rows + 1u) * sizeof(LngKeyed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    LngKeyed *const keyed =
+        (LngKeyed *)lng_taken(platform_cell_taken(((embed_word)target->rows + 1u) * EMBED_SIZEOF(LngKeyed),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned char *const twice = (unsigned char *)lng_taken(platform_cell_cleared(
         (embed_word)target->rows + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned long long reached = 0ULL;
@@ -3000,7 +3006,7 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
         }
     }
     LngKeyed *const given = (LngKeyed *)lng_taken(platform_cell_taken(
-        (given_count + 1ULL) * sizeof(LngKeyed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (given_count + 1ULL) * EMBED_SIZEOF(LngKeyed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned long long filled = 0ULL;
     for (unsigned int table = 0u; table < count; table += 1u)
     {
@@ -3025,8 +3031,8 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
         }
         const char *const bridge = given[at].key.text;
         const char *const giver = names[given[at].row];
-        const char *first_expected = NULL;
-        const char *first_name = NULL;
+        const char *first_expected = EMBED_NULL;
+        const char *first_name = EMBED_NULL;
         for (unsigned int table = 0u; table < count; table += 1u)
         {
             const unsigned int row = lng_bridged_row(targets[table], bridge);
@@ -3044,7 +3050,7 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
             }
             // one bridge word, one output for every target's probe
             const char *const expected = lng_cell_or_none(targets[table], row, "expected");
-            if ((first_expected != NULL) && !lng_same(first_expected, expected))
+            if ((first_expected != EMBED_NULL) && !lng_same(first_expected, expected))
             {
                 VerbaLinea *const note = lng_note_line(defects);
                 mmgr_line_put(note, first_name);
@@ -3058,8 +3064,8 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
                 mmgr_line_put(note, expected);
                 lng_note_ended(defects);
             }
-            first_expected = (first_expected == NULL) ? expected : first_expected;
-            first_name = (first_name == NULL) ? names[table] : first_name;
+            first_expected = (first_expected == EMBED_NULL) ? expected : first_expected;
+            first_name = (first_name == EMBED_NULL) ? names[table] : first_name;
         }
         at = end;
     }
@@ -3070,12 +3076,12 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
 static int lng_theorem_name(const char *text, LngWord *name)
 {
     static const char s_theorem[] = "theorem ";
-    if (lng_text_order(text, s_theorem, (embed_word)(sizeof(s_theorem) - 1u)) != 0)
+    if (lng_text_order(text, s_theorem, (embed_word)(EMBED_SIZEOF(s_theorem) - 1u)) != 0)
     {
         return 0;
     }
     // a name that Lean keeps for itself goes in guillemets, as «not»
-    const char *start = text + sizeof(s_theorem) - 1u;
+    const char *start = text + EMBED_SIZEOF(s_theorem) - 1u;
     const int guarded = (lng_text_order(start, "\xc2\xab", (embed_word)(2u)) == 0);
     start += guarded ? 2u : 0u;
     // the name up to a space, a colon or the close of its guillemets. Each lead byte 0xc2 reached is the close where
@@ -3091,7 +3097,7 @@ static int lng_theorem_name(const char *text, LngWord *name)
         }
         length += 1u;
     }
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         lng_word_set(name, start, length);
     }
@@ -3103,7 +3109,7 @@ void lng_theorem_names(const char *const *line, unsigned int lines, LngWords *na
     unsigned long long count = 0ULL;
     for (unsigned int at = 0u; at < lines; at += 1u)
     {
-        count += (unsigned long long)lng_theorem_name(line[at], NULL);
+        count += (unsigned long long)lng_theorem_name(line[at], EMBED_NULL);
     }
     names->word = lng_words_taken(count);
     unsigned long long filled = 0ULL;
@@ -3117,7 +3123,7 @@ void lng_theorem_names(const char *const *line, unsigned int lines, LngWords *na
 void lng_target_proofs(const LngTable *target, const char *name, const char *path, const LngWords *theorems,
                        LngNotes *findings)
 {
-    if (theorems == NULL)
+    if (theorems == EMBED_NULL)
     {
         VerbaLinea *const note = lng_note_line(findings);
         mmgr_line_put(note, name);
@@ -3151,27 +3157,27 @@ const char *lng_side_anchor(const char *operation)
 {
     if ((operation[0] == '\0') || lng_same(operation, "-"))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // a side that keeps its bit copies it, and a side that reaches the other bit inverts it
     return lng_same(operation, "=") ? "copy" : "invert";
 }
 
-// the transpiler's own word whose anchor is `anchor`, or NULL where no word or two words have it
+// the transpiler's own word whose anchor is `anchor`, or EMBED_NULL where no word or two words have it
 static const char *lng_anchor_word(const LngTable *transpiler, const char *anchor)
 {
     unsigned int count = 0u;
     const unsigned int *const rows = lng_rows_of(transpiler, "anchor", anchor, &count);
-    const char *found = NULL;
+    const char *found = EMBED_NULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (lng_row_targeted(transpiler, rows[at]))
         {
             continue;
         }
-        if (found != NULL)
+        if (found != EMBED_NULL)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         found = lng_cell_or_none(transpiler, rows[at], "word");
     }
@@ -3183,13 +3189,13 @@ int lng_asm_form(const LngTable *transpiler, const LngTable *table, unsigned int
 {
     const char *const left_anchor = lng_side_anchor(lng_cell_or_none(table, row, "left"));
     const char *const right_anchor = lng_side_anchor(lng_cell_or_none(table, row, "right"));
-    if ((left_anchor == NULL) || (right_anchor == NULL))
+    if ((left_anchor == EMBED_NULL) || (right_anchor == EMBED_NULL))
     {
         return 0;
     }
     *left = lng_anchor_word(transpiler, left_anchor);
     *right = lng_anchor_word(transpiler, right_anchor);
-    return (*left != NULL) && (*right != NULL);
+    return (*left != EMBED_NULL) && (*right != EMBED_NULL);
 }
 
 unsigned int lng_asm_forms(const LngTable *transpiler, const LngTable *table, LngNotes *defects, LngNotes *findings)
@@ -3204,7 +3210,7 @@ unsigned int lng_asm_forms(const LngTable *transpiler, const LngTable *table, Ln
         const char *const sides[2] = {left, right};
         for (unsigned int side = 0u; side < 2u; side += 1u)
         {
-            if ((sides[side] != NULL) && (lng_anchor_word(transpiler, sides[side]) == NULL))
+            if ((sides[side] != EMBED_NULL) && (lng_anchor_word(transpiler, sides[side]) == EMBED_NULL))
             {
                 VerbaLinea *const note = lng_note_line(defects);
                 lng_transition_put(note, table, row);
@@ -3224,8 +3230,8 @@ unsigned int lng_asm_forms(const LngTable *transpiler, const LngTable *table, Ln
         unsigned int given = 0u;
         for (unsigned int one = 0u; one < count; one += 1u)
         {
-            const char *left = NULL;
-            const char *right = NULL;
+            const char *left = EMBED_NULL;
+            const char *right = EMBED_NULL;
             given += lng_asm_form(transpiler, table, rows[one], &left, &right) ? 1u : 0u;
         }
         if (given == 0u)
@@ -3258,16 +3264,16 @@ const char *lng_g_anchor(const LngTable *hol, const LngTable *transpiler, const 
         const unsigned int bridge = lng_bridge_word_row(transpiler, (crossed[0] != '\0') ? crossed : *word);
         if (bridge == transpiler->rows)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         const char *const anchor = lng_cell_or_none(transpiler, bridge, "anchor");
-        return (anchor[0] != '\0') ? anchor : NULL;
+        return (anchor[0] != '\0') ? anchor : EMBED_NULL;
     }
-    *word = NULL;
-    return NULL;
+    *word = EMBED_NULL;
+    return EMBED_NULL;
 }
 
-// The operators each row of `hol` that is no type marks, into `symbols` where it is not NULL. The answer is their
+// The operators each row of `hol` that is no type marks, into `symbols` where it is not EMBED_NULL. The answer is their
 // count
 static unsigned long long lng_symbols(const LngTable *hol, LngWord *symbols)
 {
@@ -3280,7 +3286,7 @@ static unsigned long long lng_symbols(const LngTable *hol, LngWord *symbols)
         }
         LngFew operators;
         lng_operators_of(hol, row, &operators);
-        for (unsigned int at = 0u; (symbols != NULL) && (at < operators.count); at += 1u)
+        for (unsigned int at = 0u; (symbols != EMBED_NULL) && (at < operators.count); at += 1u)
         {
             symbols[count + at] = operators.word[at];
         }
@@ -3291,13 +3297,13 @@ static unsigned long long lng_symbols(const LngTable *hol, LngWord *symbols)
 
 unsigned int lng_g_bindings(const LngTable *hol, const LngTable *transpiler, LngNotes *findings)
 {
-    LngWord *const symbols = lng_words_taken(lng_symbols(hol, NULL));
+    LngWord *const symbols = lng_words_taken(lng_symbols(hol, EMBED_NULL));
     const unsigned long long symbol_count = lng_words_settled(symbols, lng_symbols(hol, symbols));
     unsigned int bound = 0u;
     for (unsigned long long at = 0ULL; at < symbol_count; at += 1ULL)
     {
-        const char *word = NULL;
-        if (lng_g_anchor(hol, transpiler, symbols[at].text, &word) != NULL)
+        const char *word = EMBED_NULL;
+        if (lng_g_anchor(hol, transpiler, symbols[at].text, &word) != EMBED_NULL)
         {
             bound += 1u;
             continue;
@@ -3305,7 +3311,7 @@ unsigned int lng_g_bindings(const LngTable *hol, const LngTable *transpiler, Lng
         VerbaLinea *const note = lng_note_line(findings);
         mmgr_line_put(note, "the .g operator ");
         mmgr_line_put(note, symbols[at].text);
-        if (word == NULL)
+        if (word == EMBED_NULL)
         {
             mmgr_line_put(note, " has no core op, and no gsm cases");
         }

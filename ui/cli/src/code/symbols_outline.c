@@ -55,7 +55,7 @@ static JobRing s_outline_jobs = JOB_RING_INIT(s_outline_jobs);
 static void outline_released(void)
 {
     (void)g_platform_guard->movable_buf_release(s_outline_cell, g_code_owner);
-    s_outline_cell = NULL;
+    s_outline_cell = EMBED_NULL;
     s_outline_count = 0u;
     s_outline_text_at = 0ULL;
     s_outline_key[0] = '\0';
@@ -66,13 +66,13 @@ static void outline_released(void)
 static void outline_published(void)
 {
     outline_released();
-    const embed_word rows_bytes = (embed_word)s_outline->count * sizeof(OutlineRow);
+    const embed_word rows_bytes = (embed_word)s_outline->count * EMBED_SIZEOF(OutlineRow);
     if (s_outline->count == 0u)
     {
         return;
     }
     s_outline_cell = g_platform_guard->movable_buf_alloc(rows_bytes + s_outline->used, g_code_owner);
-    if (s_outline_cell == NULL)
+    if (s_outline_cell == EMBED_NULL)
     {
         return;
     }
@@ -178,8 +178,8 @@ static void outline_text_read(const EachTextLengthCfg *args)
 static int cli_outline_read_run(const OutlineCfg *args)
 {
     DocumentMarks marks;
-    const int stored = (args->key != NULL) && document_marks(args->key, &marks);
-    if (!stored || (args->path == NULL))
+    const int stored = (args->key != EMBED_NULL) && document_marks(args->key, &marks);
+    if (!stored || (args->path == EMBED_NULL))
     {
         outline_released();
         return 0;
@@ -187,7 +187,7 @@ static int cli_outline_read_run(const OutlineCfg *args)
     // the kept outline is of this text at this serial, and it stays
     const int same_text =
         (s_outline_key[0] != '\0') &&
-        cellul.eq(&(CatenaFinitaCfg){.src = s_outline_key, .other = args->key, .cap = sizeof(s_outline_key)});
+        cellul.eq(&(CatenaFinitaCfg){.src = s_outline_key, .other = args->key, .cap = EMBED_SIZEOF(s_outline_key)});
     if (same_text && (marks.serial == s_outline_serial))
     {
         return 0;
@@ -200,8 +200,8 @@ static int cli_outline_read_run(const OutlineCfg *args)
         return 0;
     }
     // the outline built in a cell of this read, then published sized to its rows
-    s_outline = g_platform_guard->temporary_buf_alloc(sizeof(Outline), g_code_owner);
-    if (s_outline == NULL)
+    s_outline = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(Outline), g_code_owner);
+    if (s_outline == EMBED_NULL)
     {
         outline_released();
         return 0;
@@ -217,13 +217,13 @@ static int cli_outline_read_run(const OutlineCfg *args)
     else
     {
         outline_published();
-        VerbaLinea key = {s_outline_key, sizeof(s_outline_key), 0ULL};
+        VerbaLinea key = {s_outline_key, EMBED_SIZEOF(s_outline_key), 0ULL};
         mmgr_line_put(&key, args->key);
         (void)mmgr_line_finish(&key);
         s_outline_serial = marks.serial;
     }
     g_platform_guard->buf_release(s_outline, g_code_owner);
-    s_outline = NULL;
+    s_outline = EMBED_NULL;
     return 1;
 }
 
@@ -280,11 +280,14 @@ static int cli_outline_row_run(const OutlineCfg *args)
         return 0;
     }
     OutlineRow row;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_outline_cell, .offset = (embed_word)args->at * sizeof(row), .dst = &row, .bytes = sizeof(row)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_outline_cell,
+                                                                 .offset = (embed_word)args->at * EMBED_SIZEOF(row),
+                                                                 .dst = &row,
+                                                                 .bytes = EMBED_SIZEOF(row)});
     {
-        const unsigned long long text_read =
-            (row.length < ((sizeof(args->row->name)) - 1ULL)) ? row.length : ((sizeof(args->row->name)) - 1ULL);
+        const unsigned long long text_read = (row.length < ((EMBED_SIZEOF(args->row->name)) - 1ULL))
+                                                 ? row.length
+                                                 : ((EMBED_SIZEOF(args->row->name)) - 1ULL);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_outline_cell,
                                 .offset = (embed_word)(s_outline_text_at + row.name),
@@ -296,8 +299,9 @@ static int cli_outline_row_run(const OutlineCfg *args)
     const embed_word type_length = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = s_outline_cell, .offset = (embed_word)(s_outline_text_at + row.type)});
     {
-        const unsigned long long text_read =
-            (type_length < ((sizeof(args->row->type)) - 1ULL)) ? type_length : ((sizeof(args->row->type)) - 1ULL);
+        const unsigned long long text_read = (type_length < ((EMBED_SIZEOF(args->row->type)) - 1ULL))
+                                                 ? type_length
+                                                 : ((EMBED_SIZEOF(args->row->type)) - 1ULL);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_outline_cell,
                                 .offset = (embed_word)(s_outline_text_at + row.type),

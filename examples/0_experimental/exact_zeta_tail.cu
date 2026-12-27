@@ -68,10 +68,10 @@ static unsigned int tail_step(TailProgram *program, EngineRecordOperation operat
     return program->count - 1u;
 }
 
-// a cell of `count` words, on the temporary tier where `ephemeral` is 1, NULL where the pool cannot meet it
+// a cell of `count` words, on the temporary tier where `ephemeral` is 1, EMBED_NULL where the pool cannot meet it
 static unsigned int *tail_words_taken(unsigned long long count, int ephemeral)
 {
-    return (unsigned int *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(unsigned int),
+    return (unsigned int *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * EMBED_SIZEOF(unsigned int),
                                                platform_place_g_program_owner, ephemeral);
 }
 
@@ -167,7 +167,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     PlatformFile *in = platform_file_open(arguments[1], "r");
-    if (in == NULL)
+    if (in == EMBED_NULL)
     {
         {
             EngineNote engine_note;
@@ -192,7 +192,7 @@ int program_main(int count, char **arguments)
     // its input once and keeps it to its end
     unsigned int *const field_bits = tail_words_taken(fields, PLATFORM_TIER_PERSISTENT);
     unsigned int *const field_offset = tail_words_taken(fields, PLATFORM_TIER_PERSISTENT);
-    read = read && (field_bits != NULL) && (field_offset != NULL);
+    read = read && (field_bits != EMBED_NULL) && (field_offset != EMBED_NULL);
     for (unsigned int at = 0u; read && (at < fields); at += 1u)
     {
         read = (platform_fields_file(&scanned, in) && platform_field_u32(&scanned, &field_bits[at]) &&
@@ -209,7 +209,7 @@ int program_main(int count, char **arguments)
     const unsigned long long shared_words = read ? in_limbs[1] : 0ULL;
     unsigned int *const point_records = tail_words_taken(point_words, PLATFORM_TIER_PERSISTENT);
     unsigned int *const shared = tail_words_taken(shared_words, PLATFORM_TIER_PERSISTENT);
-    read = read && (point_records != NULL) && (shared != NULL);
+    read = read && (point_records != EMBED_NULL) && (shared != EMBED_NULL);
     for (unsigned long long at = 0ULL; read && (at < points); at += 1ULL)
     {
         read = tail_words(in, &point_records[(embed_word)(at * in_limbs[0])], in_limbs[0]);
@@ -230,30 +230,32 @@ int program_main(int count, char **arguments)
         return 2;
     }
 
-    TailProgram program = {NULL, 0u, tail_steps(terms), 0};
-    program.steps = (EngineRecordStep *)platform_cell_taken((unsigned long long)program.room * sizeof(EngineRecordStep),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    program.room = (program.steps != NULL) ? program.room : 0u;
+    TailProgram program = {EMBED_NULL, 0u, tail_steps(terms), 0};
+    program.steps =
+        (EngineRecordStep *)platform_cell_taken((unsigned long long)program.room * EMBED_SIZEOF(EngineRecordStep),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    program.room = (program.steps != EMBED_NULL) ? program.room : 0u;
     unsigned int outputs[2];
     tail_build(&program, terms, width, outputs);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineRecordKey key;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .bytes = sizeof(key), .val = 0);
-    const KeymathRecordRequest encode = {program.steps, program.count, field_bits, fields, 2u, outputs, 2u, NULL, 0u,
-                                         &key,          &error};
-    int ok = !program.full && (program.steps != NULL) && (keymath_record_encode(&encode) != KEYMATH_ERROR);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .bytes = EMBED_SIZEOF(key), .val = 0);
+    const KeymathRecordRequest encode = {
+        program.steps, program.count, field_bits, fields, 2u, outputs, 2u, EMBED_NULL, 0u, &key, &error};
+    int ok = !program.full && (program.steps != EMBED_NULL) && (keymath_record_encode(&encode) != KEYMATH_ERROR);
     sim_check(&job, ok, "keymath imprints the tail program");
     EngineRecordLayout layout;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = EMBED_SIZEOF(layout), .val = 0);
     const KeyScheduleRecordRequest position = {&key, field_offset, fields, in_limbs, 1, &layout, &error};
     ok = ok && (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR);
     sim_check(&job, ok, "the scheduler positions the tail program out");
     const unsigned int out_limbs = ok ? layout.out_limbs : 0u;
-    const unsigned long long declared = points * (2ULL * in_limbs[0] + 2ULL + 2ULL * out_limbs) * sizeof(unsigned int) +
-                                        in_limbs[1] * sizeof(unsigned int) + layout.steps * sizeof(DeviceRecordStep);
+    const unsigned long long declared =
+        points * (2ULL * in_limbs[0] + 2ULL + 2ULL * out_limbs) * EMBED_SIZEOF(unsigned int) +
+        in_limbs[1] * EMBED_SIZEOF(unsigned int) + layout.steps * EMBED_SIZEOF(DeviceRecordStep);
     ok = ok && sim_job_submit(&job, "exact_zeta_tail", count, arguments, declared);
-    CycleRecord *record = NULL;
+    CycleRecord *record = EMBED_NULL;
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
     sim_check(&job, ok, "the tail program loads onto the device");
 
@@ -262,46 +264,50 @@ int program_main(int count, char **arguments)
     unsigned int *const index = tail_words_taken(points * 2ULL, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = tail_words_taken(out_words, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = tail_words_taken(out_words, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (index != NULL) && (device_out != NULL) && (host_out != NULL);
+    ok = ok && (index != EMBED_NULL) && (device_out != EMBED_NULL) && (host_out != EMBED_NULL);
     for (unsigned long long lane = 0ULL; ok && (lane < points); lane += 1ULL)
     {
         index[(embed_word)(2ULL * lane)] = (unsigned int)lane;
         index[(embed_word)(2ULL * lane + 1ULL)] = 0u;
     }
-    unsigned int *device_points = NULL;
-    unsigned int *device_shared = NULL;
-    unsigned int *device_index = NULL;
-    unsigned int *device_record = NULL;
+    unsigned int *device_points = EMBED_NULL;
+    unsigned int *device_shared = EMBED_NULL;
+    unsigned int *device_index = EMBED_NULL;
+    unsigned int *device_record = EMBED_NULL;
     ok = ok &&
-         (platform_device_room_taken(point_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(point_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_points)) &&
-         (platform_device_room_taken(shared_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(shared_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_shared)) &&
-         (platform_device_room_taken(points * 2ULL * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(points * 2ULL * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_index)) &&
-         (platform_device_room_taken(out_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken(out_words * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_record)) &&
-         (platform_device_crossed_into(device_points, point_records, point_words * sizeof(unsigned int))) &&
-         (platform_device_crossed_into(device_shared, shared, shared_words * sizeof(unsigned int))) &&
-         (platform_device_crossed_into(device_index, index, points * 2ULL * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_points, point_records, point_words * EMBED_SIZEOF(unsigned int))) &&
+         (platform_device_crossed_into(device_shared, shared, shared_words * EMBED_SIZEOF(unsigned int))) &&
+         (platform_device_crossed_into(device_index, index, points * 2ULL * EMBED_SIZEOF(unsigned int)));
     if (ok)
     {
-        const CycleRecordRunRequest run = {
-            record, {device_points, device_shared, NULL}, {points, 1ULL, 0ULL}, device_index, points, device_record,
-            &error};
+        const CycleRecordRunRequest run = {record,
+                                           {device_points, device_shared, EMBED_NULL},
+                                           {points, 1ULL, 0ULL},
+                                           device_index,
+                                           points,
+                                           device_record,
+                                           &error};
         ok = (cycle_record_run(&run) == (long)points) &&
-             (platform_device_crossed_out(device_out, device_record, out_words * sizeof(unsigned int)));
+             (platform_device_crossed_out(device_out, device_record, out_words * EMBED_SIZEOF(unsigned int)));
     }
     sim_check(&job, ok, "the tail program sweeps every point on the device");
     const CycleRecordHostRequest host = {
-        &layout, {point_records, shared, NULL}, {points, 1ULL, 0ULL}, index, points, host_out, &error};
+        &layout, {point_records, shared, EMBED_NULL}, {points, 1ULL, 0ULL}, index, points, host_out, &error};
     const int host_ran = ok && (cycle_record_run_host(&host) == (long)points);
     const int same = host_ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                             .bytes = out_words * sizeof(unsigned int)) == 0);
+                                             .bytes = out_words * EMBED_SIZEOF(unsigned int)) == 0);
     sim_check(&job, same, "the device's records equal the host's word for word");
 
-    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
-    if (out != NULL)
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : EMBED_NULL;
+    if (out != EMBED_NULL)
     {
         {
             mmgr_line_put(platform_file_line(out), "out_limbs ");
@@ -341,18 +347,19 @@ int program_main(int count, char **arguments)
             mmgr_line_put(platform_file_line(out), " file_limbs ");
             mmgr_line_decimal(platform_file_line(out), layout.file_limbs, 1u);
             mmgr_line_put(platform_file_line(out), " compiled ");
-            mmgr_line_decimal_signed(platform_file_line(out), (record != NULL) ? cycle_record_compiled(record) : 0);
+            mmgr_line_decimal_signed(platform_file_line(out),
+                                     (record != EMBED_NULL) ? cycle_record_compiled(record) : 0);
             mmgr_line_put(platform_file_line(out), "\n");
         }
         platform_file_close(out);
     }
-    sim_check(&job, out != NULL, "the records are written out");
+    sim_check(&job, out != EMBED_NULL, "the records are written out");
 
     platform_device_given(device_points, platform_place_g_program_owner);
     platform_device_given(device_shared, platform_place_g_program_owner);
     platform_device_given(device_index, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
-    if (record != NULL)
+    if (record != EMBED_NULL)
     {
         cycle_record_release(record);
     }

@@ -100,7 +100,7 @@ CODEGEN_CORE MachineOperandRange codegen_limbs(unsigned int place, unsigned int 
 CODEGEN_CORE void codegen_instr(MachineFunction *function, unsigned int form, unsigned int count, MachineOperand first,
                                 MachineOperand second, MachineOperand third, MachineOperand fourth)
 {
-    if ((function->items != NULL) && (function->count < function->capacity))
+    if ((function->items != EMBED_NULL) && (function->count < function->capacity))
     {
         MachineInstr *const item = &function->items[function->count];
         item->form = form;
@@ -159,7 +159,7 @@ CODEGEN_CORE void codegen_instr4(MachineFunction *function, unsigned int form, M
 // a form decided before, into the sink of the lane as it was, with its scratch where it took it
 CODEGEN_CORE void codegen_take(MachineFunction *function, const MachineInstr *item)
 {
-    if ((function->items != NULL) && (function->count < function->capacity))
+    if ((function->items != EMBED_NULL) && (function->count < function->capacity))
     {
         function->items[function->count] = *item;
     }
@@ -307,26 +307,26 @@ CODEGEN_CORE unsigned int codegen_loops(const IrProgram *program, unsigned int a
 // - the commands and states that it reads and writes
 CODEGEN_CORE unsigned long long codegen_unit(unsigned int at)
 {
-    const unsigned long long values[PROGRAM_UNIT_PARAMETERS] = {sizeof(CycleCompiledLaunch),
-                                                                offsetof(CycleCompiledLaunch, count),
-                                                                offsetof(CycleCompiledLaunch, hot),
-                                                                offsetof(CycleCompiledLaunch, block),
-                                                                offsetof(CycleCompiledLaunch, launch_number),
-                                                                offsetof(CycleCompiledLaunch, ttl),
-                                                                offsetof(CycleCompiledLaunch, checkin_every),
-                                                                offsetof(CycleHot, next_lane),
-                                                                offsetof(CycleHot, launch_start),
-                                                                offsetof(CycleHot, finished),
-                                                                offsetof(CycleHot, checkins),
-                                                                offsetof(EngineProgramBlock, owner),
-                                                                offsetof(EngineProgramBlock, command),
-                                                                offsetof(EngineProgramBlock, state),
-                                                                offsetof(EngineProgramBlock, offset),
-                                                                offsetof(EngineProgramBlock, step),
-                                                                offsetof(EngineProgramBlock, launch_time),
-                                                                offsetof(EngineProgramBlock, exectime),
-                                                                offsetof(EngineProgramBlock, checkin),
-                                                                offsetof(EngineProgramBlock, checkin_time),
+    const unsigned long long values[PROGRAM_UNIT_PARAMETERS] = {EMBED_SIZEOF(CycleCompiledLaunch),
+                                                                EMBED_OFFSETOF(CycleCompiledLaunch, count),
+                                                                EMBED_OFFSETOF(CycleCompiledLaunch, hot),
+                                                                EMBED_OFFSETOF(CycleCompiledLaunch, block),
+                                                                EMBED_OFFSETOF(CycleCompiledLaunch, launch_number),
+                                                                EMBED_OFFSETOF(CycleCompiledLaunch, ttl),
+                                                                EMBED_OFFSETOF(CycleCompiledLaunch, checkin_every),
+                                                                EMBED_OFFSETOF(CycleHot, next_lane),
+                                                                EMBED_OFFSETOF(CycleHot, launch_start),
+                                                                EMBED_OFFSETOF(CycleHot, finished),
+                                                                EMBED_OFFSETOF(CycleHot, checkins),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, owner),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, command),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, state),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, offset),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, step),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, launch_time),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, exectime),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, checkin),
+                                                                EMBED_OFFSETOF(EngineProgramBlock, checkin_time),
                                                                 (unsigned long long)ENGINE_PROGRAM_RUN,
                                                                 (unsigned long long)ENGINE_PROGRAM_STOP,
                                                                 (unsigned long long)ENGINE_PROGRAM_DONE,

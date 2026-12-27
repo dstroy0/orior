@@ -88,7 +88,7 @@ static void folder_watch_entry(const EachNameIsFolderCfg *args)
 {
     FolderWatchWalk *const walk = (FolderWatchWalk *)args->context;
     const unsigned long long at = walk->length;
-    VerbaLinea line = {walk->path, sizeof(walk->path), at};
+    VerbaLinea line = {walk->path, EMBED_SIZEOF(walk->path), at};
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     const unsigned long long length = mmgr_line_finish(&line);
@@ -112,7 +112,7 @@ static void folder_watch_entry(const EachNameIsFolderCfg *args)
 unsigned long long folder_watch_walked(FolderWatch *watch)
 {
     FolderWatchWalk walk = {.watch = watch, .depth = 0u, .stamp = 1469598103934665603ULL};
-    VerbaLinea line = {walk.path, sizeof(walk.path), 0ULL};
+    VerbaLinea line = {walk.path, EMBED_SIZEOF(walk.path), 0ULL};
     mmgr_line_put(&line, watch->folder);
     walk.length = mmgr_line_finish(&line);
     folder_watch_folder_put(watch, walk.path);
@@ -140,7 +140,7 @@ int folder_watch_start(const FolderWatchCtx *args)
         return 0;
     }
     FolderWatch *const watch = &s_watches[at];
-    VerbaLinea line = {watch->folder, sizeof(watch->folder), 0ULL};
+    VerbaLinea line = {watch->folder, EMBED_SIZEOF(watch->folder), 0ULL};
     mmgr_line_put(&line, args->folder);
     if ((mmgr_line_finish(&line) == 0ULL) || !folder_watch_opened(watch))
     {

@@ -47,7 +47,7 @@ embed_bool spine_binary_truth(SpineBinary *binary)
 unsigned int spine_binary_word(SpineBinary *binary)
 {
     unsigned int value = 0u;
-    for (unsigned int at = 0u; at < sizeof(value); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(value); at += 1u)
     {
         value = (value << 8u) | spine_binary_byte(binary);
     }
@@ -64,7 +64,7 @@ double spine_binary_float(SpineBinary *binary)
         return 0.0;
     }
     float value = 0.0f;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &value, .src = &bits, .bytes = sizeof(value));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &value, .src = &bits, .bytes = EMBED_SIZEOF(value));
     return (double)value;
 }
 
@@ -149,11 +149,11 @@ static void binary_parted(SpineBinary *binary)
     binary->first = EMBED_FALSE;
 }
 
-// the start of the member `name`, or of an element where `name` is NULL
+// the start of the member `name`, or of an element where `name` is EMBED_NULL
 static void binary_member(SpineBinary *binary, const char *name)
 {
     binary_parted(binary);
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         mmgr_line_ch(binary->out, '"');
         mmgr_line_put(binary->out, name);
@@ -285,7 +285,7 @@ void spine_binary_floats_put(SpineBinary *binary, const char *name, unsigned int
     spine_binary_opened(binary, name, '[');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_number_put(binary, NULL, spine_binary_float(binary));
+        spine_binary_number_put(binary, EMBED_NULL, spine_binary_float(binary));
     }
     spine_binary_closed(binary, ']');
 }
@@ -461,9 +461,9 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
     // a version after the last one takes the shape of the last one, and the read of its JSON puts the note
     const unsigned int version = (given > SPINE_VERSION_LAST) ? SPINE_VERSION_LAST : given;
     // a file is below REDDO2D_FILE_BYTES, and so the bytes of a list of its length fit a size
-    const embed_word room = (embed_word)args->length * sizeof(unsigned int);
+    const embed_word room = (embed_word)args->length * EMBED_SIZEOF(unsigned int);
     unsigned int *const places = g_platform_guard->temporary_buf_alloc(room, args->owner);
-    if (places == NULL)
+    if (places == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -476,7 +476,7 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
     {
         platform_text_cut(json, 0ULL);
         SpineBinary binary;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &binary, .val = 0u, .bytes = sizeof(binary));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &binary, .val = 0u, .bytes = EMBED_SIZEOF(binary));
         binary.bytes = bytes;
         binary.length = args->length;
         binary.version = version;
@@ -485,7 +485,7 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
         binary.places = places;
         binary.driven = driven;
         binary.answer = REDDO2D_READ;
-        spine_binary_opened(&binary, NULL, '{');
+        spine_binary_opened(&binary, EMBED_NULL, '{');
         binary_head_put(&binary);
         spine_binary_records_put(&binary);
         spine_binary_skins_put(&binary);
@@ -494,11 +494,11 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
         spine_binary_closed(&binary, '}');
         driven = binary.starts[SPINE_LIST_DRIVEN];
         answer = binary.answer;
-        if ((answer != REDDO2D_READ) && (args->byte_out != NULL))
+        if ((answer != REDDO2D_READ) && (args->byte_out != EMBED_NULL))
         {
             *args->byte_out = binary.refused_at;
         }
-        if ((answer != REDDO2D_READ) && (args->images_out != NULL))
+        if ((answer != REDDO2D_READ) && (args->images_out != EMBED_NULL))
         {
             binary_images_kept(args, &binary);
         }

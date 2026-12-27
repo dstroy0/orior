@@ -77,7 +77,7 @@ static const char *rate_line_put(const DopesheetRate *rate, StatementLine line, 
     unsigned int count = 0u;
     const char *const close =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ')');
-    if (close != NULL)
+    if (close != EMBED_NULL)
     {
         // The words after the brackets of a key are its curve. The first and the third number of each four are times.
         // The brackets lie inside the line, far inside an unsigned int

@@ -92,8 +92,8 @@ int program_main(int argc, char **argv)
         (unsigned char *)platform_cell_taken(BOUND_TEST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const expected =
         (unsigned char *)platform_cell_taken(BOUND_TEST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    void *device = NULL;
-    const int taken = (back != NULL) && (expected != NULL) &&
+    void *device = EMBED_NULL;
+    const int taken = (back != EMBED_NULL) && (expected != EMBED_NULL) &&
                       platform_device_room_taken(BOUND_TEST_BYTES, BOUND_TEST_PLACE, 1, &device);
     unsigned int failed = bound_test_check(taken, "the host and the device give the cells of the crossing");
     if (taken)

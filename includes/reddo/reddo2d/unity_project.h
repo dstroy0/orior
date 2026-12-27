@@ -44,8 +44,8 @@ typedef struct
 } UnityProject;
 
 // The call for each thing that an import leaves out, with `context`. `reason` is an answer of reddo2d.h. The
-// read of a texture gives the path of its texture, and the name of a region or NULL as `other` (unity_internal.h). The
-// begin of a project gives these, with `other` NULL but for REDDO2D_TWICE:
+// read of a texture gives the path of its texture, and the name of a region or EMBED_NULL as `other`
+// (unity_internal.h). The begin of a project gives these, with `other` EMBED_NULL but for REDDO2D_TWICE:
 // - REDDO2D_NAME_UNKNOWN for the top `path` where no folder is a project.
 // - REDDO2D_TWICE for the asset `other`, which has the guid of the asset `path`. The table keeps `path`.
 // - REDDO2D_MARKUP for a `.meta` with no guid, and REDDO2D_UNREAD for a file or a folder that does not read.
@@ -61,13 +61,14 @@ typedef void (*UnityProjectNoted)(void *context, unsigned int reason, const char
 // Where no folder is a project, the top is `path`, or the folder of the file `path`. The walk then reads that folder
 // and each one below it, UNITY_PROJECT_LOOSE of them at the most. At the top of a disk it reads that folder alone.
 //
-// `noted` can be NULL. After any answer, the end gives the project back. The answer is REDDO2D_READ, or one of these:
+// `noted` can be EMBED_NULL. After any answer, the end gives the project back. The answer is REDDO2D_READ, or one of
+// these:
 // - REDDO2D_TEXT_LONG for a `path` past REDDO2D_ART_PATH, and REDDO2D_TOO_LARGE for paths past 32 bits together.
 // - REDDO2D_NO_CELL.
 unsigned int unity_project_begun(const UnityProjectCfg *args);
 // the cell of `project` given back
 void unity_project_ended(const UnityProjectCfg *args);
-// The path of the asset of `project_read` with the guid `guid`, NULL where it has none [BORROWS]
+// The path of the asset of `project_read` with the guid `guid`, EMBED_NULL where it has none [BORROWS]
 const char *unity_project_found(const UnityProjectCfg *args);
 // Whether the asset with the guid `guid` is inside Unity, and thus has no `.meta`: 1, or 0
 int unity_project_inside(const UnityProjectCfg *args);

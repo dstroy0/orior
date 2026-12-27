@@ -14,7 +14,7 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
 {
     char wanted[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(wanted, sizeof(wanted));
+        VerbaLinea buffer_line = mmgr_line_over(wanted, EMBED_SIZEOF(wanted));
         mmgr_line_put(&buffer_line, ".text.");
         mmgr_line_put(&buffer_line, kernel);
         mmgr_line_put(&buffer_line, ",");
@@ -23,12 +23,12 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
     unsigned int at = 0u;
     int inside = 0;
     const char *walk = output;
-    while ((walk != NULL) && (*walk != '\0'))
+    while ((walk != EMBED_NULL) && (*walk != '\0'))
     {
         const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
         char line[SASS_TEXT * 2u];
-        const embed_word taken = (length < (sizeof(line) - 1u)) ? length : (sizeof(line) - 1u);
+        const embed_word taken = (length < (EMBED_SIZEOF(line) - 1u)) ? length : (EMBED_SIZEOF(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = walk, .bytes = taken);
         line[taken] = '\0';
         // the disassembler's output ends its lines the way the host does, and a carriage return is none of the text
@@ -40,12 +40,13 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
         const char *const section =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = ".section", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        if ((section != NULL) && ((section[8] == ' ') || (section[8] == '\t')))
+        if ((section != EMBED_NULL) && ((section[8] == ' ') || (section[8] == '\t')))
         {
-            inside = (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                 .other = wanted, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
-                         ? 1
-                         : 0;
+            inside =
+                (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = wanted, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
+                    ? 1
+                    : 0;
             continue;
         }
         if (inside == 0)
@@ -55,9 +56,9 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
         const char *const address =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/*",
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-        const char *chosen = NULL;
+        const char *chosen = EMBED_NULL;
         embed_word copied = 0u;
-        if ((address != NULL) &&
+        if ((address != EMBED_NULL) &&
             (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = address, .cap = PLATFORM_TEXT_TO_TERMINATOR) > 8u) &&
             (address[6] == '*') && (address[7] == '/'))
         {
@@ -67,7 +68,7 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
             const char *const encoding =
                 EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = chosen, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "/*", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-            copied = (encoding != NULL)
+            copied = (encoding != EMBED_NULL)
                          ? (embed_word)(encoding - chosen)
                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chosen, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         }
@@ -78,7 +79,7 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
             chosen = line;
             copied = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         }
-        if (chosen == NULL)
+        if (chosen == EMBED_NULL)
         {
             continue;
         }
@@ -203,7 +204,7 @@ unsigned int sass_machine_check(const SassMachine *machine, const SassListing *l
         {
             char path[1024];
             {
-                VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+                VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
                 mmgr_line_put(&buffer_line, folder);
                 mmgr_line_put(&buffer_line, "/written");
                 (void)mmgr_line_finish(&buffer_line);
@@ -217,8 +218,8 @@ unsigned int sass_machine_check(const SassMachine *machine, const SassListing *l
             {
                 char query_text[SASS_TEXT];
                 char read[SASS_TEXT];
-                sass_reuse_cut(s_check_queried[at], query_text, sizeof(query_text));
-                sass_reuse_cut(s_check_texts[at], read, sizeof(read));
+                sass_reuse_cut(s_check_queried[at], query_text, EMBED_SIZEOF(query_text));
+                sass_reuse_cut(s_check_texts[at], read, EMBED_SIZEOF(read));
                 const int same = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = query_text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = read, .ci = EMBED_FALSE));
                 tally->same_text += same ? 1u : 0u;

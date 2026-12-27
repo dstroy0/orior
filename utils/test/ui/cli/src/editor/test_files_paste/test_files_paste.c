@@ -49,13 +49,12 @@ void test_a_free_name_is_numbered_a_file_is_written_in_parts_and_a_save_goes_bes
 {
     char path[PATH_MAX_LEN];
     char full[PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     cli_unity_folder("files_free", s_root);
     bytes_written(s_root, "a.txt", "x", 1ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_err_msg.free_in, FilesRootErrMsgCfg, .root = s_root, .into = "",
                                 .name = "a.txt", .path_out = path, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = path, .other = "a", .cap = PATH_MAX_LEN}),
-                             path);
+    TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = path, .other = "a", .cap = PATH_MAX_LEN}), path);
     TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "a.txt", .cap = PATH_MAX_LEN}));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_err_msg.free_in, FilesRootErrMsgCfg, .root = s_root, .into = "",
                                 .name = "new.txt", .path_out = path, .err_msg = &err_msg));
@@ -67,12 +66,11 @@ void test_a_free_name_is_numbered_a_file_is_written_in_parts_and_a_save_goes_bes
     TEST_ASSERT_TRUE(EMBED_CALL(files_root_path.write_part, FilesRootPathCfg, .root = s_root, .path = "p.txt",
                                 .at = 3ULL, .data = "lo", .size = 2ULL, .last = 1, .err_msg = &err_msg));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "p.txt", .joined = full);
-    const unsigned long long size = qry_member_file_read(full, s_read, sizeof(s_read) - 1u);
+    const unsigned long long size = qry_member_file_read(full, s_read, EMBED_SIZEOF(s_read) - 1u);
     TEST_ASSERT_EQUAL_UINT64(5ULL, size);
     TEST_ASSERT_EQUAL_MEMORY("hello", s_read, 5u);
     char adjacent[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg,
-                                .path = "D:/trees/t/x.txt", .file = "x.txt", .adjacent = adjacent,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg, .path = "D:/trees/t/x.txt",
+                                .file = "x.txt", .adjacent = adjacent, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("D:/trees/t/.x.txt.saving", adjacent);
 }

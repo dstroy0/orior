@@ -81,8 +81,8 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
         return;
     }
     Reddo2dTreeRow *const rows =
-        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
-    if (rows == NULL)
+        g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(Reddo2dTreeRow), g_skeleton_owner);
+    if (rows == EMBED_NULL)
     {
         // a larger cell holds no row yet
         args->owns->tree->rows = 0u;
@@ -93,8 +93,8 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
     args->owns->tree->rows = EMBED_CALL(
         reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows, .room = count,
         .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active, .opened = args->owns->tree->skins_opened,
-        .bones_shown = hidden ? args->owns->tree->bones_shown : NULL,
-        .constraints_shown = hidden ? args->owns->tree->constraints_shown : NULL,
+        .bones_shown = hidden ? args->owns->tree->bones_shown : EMBED_NULL,
+        .constraints_shown = hidden ? args->owns->tree->constraints_shown : EMBED_NULL,
         .every_skin = (unsigned int)(every_skin != 0), .skins_read = &listed,
         .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO],
         .order_read = skeleton_work_drawn_order(

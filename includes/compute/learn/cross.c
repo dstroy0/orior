@@ -11,7 +11,7 @@
 int query_base_get(const QueryLoopsErrMsgWordsCfg *args)
 {
     const char **base = args->base_pointer;
-    *base = NULL;
+    *base = EMBED_NULL;
     if (args->count == 0u)
     {
         return 1;
@@ -56,9 +56,9 @@ EMBED_INLINE void query_list_by_name(const CrossCtx *args)
     {
         const unsigned char *const newline = (const unsigned char *)memor.chr(
             &(MemoriaCfg){.src = args->list + at, .val = '\n', .bytes = (embed_word)(size - at)});
-        const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->list) : size;
+        const unsigned long long end = (newline != EMBED_NULL) ? (unsigned long long)(newline - args->list) : size;
         // the line's words: its code first and its cases third
-        const char *word_text[3] = {NULL, NULL, NULL};
+        const char *word_text[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
         unsigned long long length[3] = {0ULL, 0ULL, 0ULL};
         unsigned int words = 0u;
         unsigned long long walk = at;
@@ -94,7 +94,7 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
     static QueryWriter s_other;
     s_other = s_here.writer;
     s_other.member = 0;
-    const unsigned char *list = NULL;
+    const unsigned char *list = EMBED_NULL;
     unsigned long long size = 0ULL;
     memor.cpy(&(MemoriaCfg){.dst = s_other.qry,
                             .src = args->latest,
@@ -112,15 +112,15 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
     // the names that a list writes, two of each line's words with a line ended after each, take less than the line.
     // Thus a cell of the list's size and the first name's line fits them
     static const char s_first[] = "questions.txt\n";
-    char *const names_text = g_platform_guard->temporary_buf_alloc(size + sizeof(s_first), g_query_owner);
-    int whole = names_text != NULL;
+    char *const names_text = g_platform_guard->temporary_buf_alloc(size + EMBED_SIZEOF(s_first), g_query_owner);
+    int whole = names_text != EMBED_NULL;
     if (whole)
     {
-        VerbaLinea names = {names_text, size + sizeof(s_first), 0ULL};
+        VerbaLinea names = {names_text, size + EMBED_SIZEOF(s_first), 0ULL};
         EMBED_CALL(query_list_by_name, CrossCtx, .list = list, .size = size, .names = &names);
         mmgr_line_finish(&names);
         char carried[QUERY_LINE_MAX_LEN];
-        VerbaLinea transferred_line = {carried, sizeof(carried), 0ULL};
+        VerbaLinea transferred_line = {carried, EMBED_SIZEOF(carried), 0ULL};
         mmgr_line_put(&transferred_line, "  ");
         whole = EMBED_CALL(query_from_writer_internal.writer_records_import_list, QueryFromWriterCtx,
                            .writer = &s_here.writer, .from = args->latest, .list_entries = names_text,
@@ -148,11 +148,11 @@ EMBED_INLINE int query_forms_carried(const CrossCtx *args)
     char forms[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = args->context,
                .under = QUERY_LEARN_WORK, .path_out = work);
-    VerbaLinea forms_work_line = {forms_work, sizeof(forms_work), 0ULL};
+    VerbaLinea forms_work_line = {forms_work, EMBED_SIZEOF(forms_work), 0ULL};
     mmgr_line_put(&forms_work_line, work);
     mmgr_line_put(&forms_work_line, "/forms_work.txt");
     mmgr_line_finish(&forms_work_line);
-    VerbaLinea forms_line = {forms, sizeof(forms), 0ULL};
+    VerbaLinea forms_line = {forms, EMBED_SIZEOF(forms), 0ULL};
     mmgr_line_put(&forms_line, work);
     mmgr_line_put(&forms_line, "/forms.txt");
     mmgr_line_finish(&forms_line);
@@ -170,7 +170,7 @@ EMBED_INLINE int query_cross_steps(const CrossCtx *args)
     // the carrier writes the code of each question alone for the cross, and no dry record that nothing here reads
     const char *const carried[9] = {s_transport,     "--dry",        "--diff-output-against-vendor",
                                     s_files.machine, s_files.layout, "--list",
-                                    "questions.txt", NULL,           NULL};
+                                    "questions.txt", EMBED_NULL,     EMBED_NULL};
     int whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                            .context = args->context, .run = &s_here, .name = "cubin_run.txt", .words = carried,
                            .code = args->code, .err_msg = args->err_msg);
@@ -179,15 +179,15 @@ EMBED_INLINE int query_cross_steps(const CrossCtx *args)
         mmgr_line_put(args->err_msg, command_line_message("cross.carrier-did-not-read"));
         whole = 0;
     }
-    if (whole && (args->base != NULL))
+    if (whole && (args->base != EMBED_NULL))
     {
         whole = EMBED_CALL(query_loops_context_err_msg.base_compile, QueryLoopsContextErrMsgCfg,
                            .context = args->context, .run = &s_here, .base = args->base, .err_msg = args->err_msg);
     }
     if (whole)
     {
-        const char *const crossed[8] = {
-            s_cross, "questions.txt", s_nvdisasm, "SM86", "measuring_stick_query.md", "gated.txt", NULL, NULL};
+        const char *const crossed[8] = {s_cross,     "questions.txt", s_nvdisasm, "SM86", "measuring_stick_query.md",
+                                        "gated.txt", EMBED_NULL,      EMBED_NULL};
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = args->context, .run = &s_here, .name = "orior_measuring_stick_query",
                            .words = crossed, .code = args->code, .err_msg = args->err_msg);
@@ -195,7 +195,7 @@ EMBED_INLINE int query_cross_steps(const CrossCtx *args)
     if (whole)
     {
         char line[QUERY_PATH_MAX_LEN + 160u];
-        VerbaLinea print_line = {line, sizeof(line), 0ULL};
+        VerbaLinea print_line = {line, EMBED_SIZEOF(line), 0ULL};
         mmgr_line_put(&print_line, "  the report is the blob measuring_stick_query.md of ");
         mmgr_line_put(&print_line, s_here.writer.qry);
         mmgr_line_put(&print_line, "; the vendor's feedback is its blob gated.txt");
@@ -216,7 +216,7 @@ int query_cross_run(const QueryLoopCfg *args)
     const char *const *words = args->words;
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    const char *base = NULL;
+    const char *base = EMBED_NULL;
     if (!EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = words, .count = count,
                     .base_pointer = &base, .err_msg = err_msg))
     {
@@ -240,15 +240,16 @@ int query_cross_run(const QueryLoopCfg *args)
                .under = QUERY_LEARN_FOLDER, .path_out = folder);
     char crystal[QUERY_PATH_MAX_LEN];
     const int has_crystal = EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx,
-                                       .root = context->root, .program = crystal, .capacity = sizeof(crystal));
+                                       .root = context->root, .program = crystal, .capacity = EMBED_SIZEOF(crystal));
     int whole = 1;
     if (!s_here.joined)
     {
         // the latest listed questions carried in, with every code and cases the list names
         char latest[QUERY_PATH_MAX_LEN];
         if (!EMBED_CALL(query_loops_folder.latest_run, QueryLoopsFolderCfg, .folder = folder, .name = "questions.txt",
-                        .own = s_here.writer.qry, .writer = &s_here.writer, .crystal = has_crystal ? crystal : NULL,
-                        .found = latest, .capacity = sizeof(latest)))
+                        .own = s_here.writer.qry, .writer = &s_here.writer,
+                        .crystal = has_crystal ? crystal : EMBED_NULL, .found = latest,
+                        .capacity = EMBED_SIZEOF(latest)))
         {
             command_line_message_put(&(MessageCfg){.id = "cross.no-run-contains-questions",
                                                    .out = err_msg,
@@ -260,9 +261,9 @@ int query_cross_run(const QueryLoopCfg *args)
         whole =
             whole && EMBED_CALL(query_list_carried, CrossCtx, .latest = latest, .context = context, .err_msg = err_msg);
         whole = whole && EMBED_CALL(query_forms_carried, CrossCtx, .context = context, .folder = folder,
-                                    .crystal = has_crystal ? crystal : NULL, .err_msg = err_msg);
+                                    .crystal = has_crystal ? crystal : EMBED_NULL, .err_msg = err_msg);
     }
-    const unsigned char *questions_blob = NULL;
+    const unsigned char *questions_blob = EMBED_NULL;
     unsigned long long questions_size = 0ULL;
     if (whole && !EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_here.writer,
                              .name = "questions.txt", .bytes_u8s = &questions_blob, .size_pointer = &questions_size))
@@ -272,7 +273,7 @@ int query_cross_run(const QueryLoopCfg *args)
     }
     const char *const read[3] = {s_files.machine, s_files.layout, base};
     whole = whole && EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_here,
-                                .paths_characters = read, .count = (base != NULL) ? 3u : 2u, .err_msg = err_msg);
+                                .paths_characters = read, .count = (base != EMBED_NULL) ? 3u : 2u, .err_msg = err_msg);
     long long code = -1LL;
     whole = whole && EMBED_CALL(query_cross_steps, CrossCtx, .context = context, .base = base, .code = &code,
                                 .err_msg = err_msg);

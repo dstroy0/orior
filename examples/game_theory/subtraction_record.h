@@ -189,7 +189,7 @@ static inline void subtraction_close(SubtractionGames *set)
     platform_device_given(set->out, platform_place_g_program_owner);
     platform_cell_released(set->host_index, platform_place_g_program_owner);
     platform_cell_released(set->sums, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
 }
 
 /**
@@ -210,9 +210,9 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
                                    unsigned int games, unsigned int largest, unsigned int most, unsigned int positions,
                                    unsigned long long room)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = EMBED_SIZEOF(*set), .val = 0);
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     set->games = games;
     set->positions = positions;
     set->largest = largest;
@@ -259,7 +259,7 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned int *const places = (unsigned int *)platform_cell_taken(
         (embed_word)(positions * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (set->host_index != NULL) && (set->sums != NULL) && (places != NULL);
+    ok = ok && (set->host_index != EMBED_NULL) && (set->sums != EMBED_NULL) && (places != EMBED_NULL);
     for (unsigned int place = 0u; ok && (place < positions); place += 1u)
     {
         places[place] = place;
@@ -319,14 +319,14 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
 static inline int subtraction_periods(SimResults *results, SubtractionGames *set, unsigned int *periods)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned int games = set->games;
     const unsigned int length = set->positions;
     const unsigned long long records = (unsigned long long)length * games;
     unsigned int *const open = (unsigned int *)platform_cell_taken(
-        (games + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = open != NULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = periods, .bytes = games * sizeof(unsigned int), .val = 0);
+        (games + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = open != EMBED_NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = periods, .bytes = games * EMBED_SIZEOF(unsigned int), .val = 0);
     unsigned int settled = 0u;
     for (unsigned int shift = 1u; ok && (settled < games) && (shift <= (length / 4u)); shift += 1u)
     {
@@ -366,7 +366,7 @@ static inline int subtraction_periods(SimResults *results, SubtractionGames *set
         }
         ok = subtraction_send(results, set, lane * 2ULL);
         const CycleRecordRunRequest run = {set->differ.record,
-                                           {set->history, set->history, NULL},
+                                           {set->history, set->history, EMBED_NULL},
                                            {records, records, 0ULL},
                                            set->index,
                                            lane,
@@ -403,12 +403,12 @@ static inline int subtraction_write(SimResults *results, SubtractionGames *set, 
                                     unsigned long long count, int pairs, unsigned int *to)
 {
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     const unsigned long long records = (unsigned long long)set->positions * set->games;
     const unsigned long long entries = count * (pairs ? 2ULL : 1ULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->host_index, .src = from, .bytes = (embed_word)(entries * 4ULL));
     const CycleRecordRunRequest run = {pairs ? set->exclusive.record : set->gather.record,
-                                       {set->history, pairs ? set->history : NULL, NULL},
+                                       {set->history, pairs ? set->history : EMBED_NULL, EMBED_NULL},
                                        {records, pairs ? records : 0ULL, 0ULL},
                                        set->index,
                                        count,

@@ -63,7 +63,7 @@ static void file_read(const char *name)
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = path);
-    const int filled = platform_file_read(path, s_file, sizeof(s_file) - 1u, &size);
+    const int filled = platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size);
     s_file[filled ? size : 0ULL] = '\0';
 }
 
@@ -71,7 +71,7 @@ static void file_read(const char *name)
 static int imported(const char *name)
 {
     const char *const words[1u] = {name};
-    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
+    s_shown_line = mmgr_line_over(s_shown, EMBED_SIZEOF(s_shown));
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const int answer =
         EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &s_r2d, .text = "import-spine", .words = words, .count = 1u);
@@ -104,7 +104,7 @@ static void page_made(const char *name, Color color)
     const Raster page = {.width = 2u, .height = 1u, .pixels = pixels};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 2u, .height = 1u, .raster = &page, .out = s_png,
-                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_png), .size_out = &size, .owner = g_view_owner);
     file_made(name, s_png, size);
 }
 
@@ -124,9 +124,9 @@ static void atlases_checked(void)
     unsigned long long size = 0ULL;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "hero", .joined = path);
     cli_check(platform_folder_made(path), "the folder of the atlases");
-    file_made("hero/hero-ess.json", s_hero, sizeof(s_hero) - 1u);
-    file_made("hero/hero.atlas", s_straight, sizeof(s_straight) - 1u);
-    file_made("hero/hero-pma.atlas", s_pma, sizeof(s_pma) - 1u);
+    file_made("hero/hero-ess.json", s_hero, EMBED_SIZEOF(s_hero) - 1u);
+    file_made("hero/hero.atlas", s_straight, EMBED_SIZEOF(s_straight) - 1u);
+    file_made("hero/hero-pma.atlas", s_pma, EMBED_SIZEOF(s_pma) - 1u);
     page_made("hero/hero.png", 0xffff0000u);
     page_made("hero/hero-pma.png", 0xff0000ffu);
     cli_check((imported("hero/hero-ess.json") == 1) && !text_has(s_shown, "note: "),
@@ -170,7 +170,7 @@ static void psd_made(const char *name, const char *low, const char *high)
         call.layer = layer;
         call.name = names[layer];
         call.out = s_psd + start + channels;
-        call.room = sizeof(s_psd) - start - channels;
+        call.room = EMBED_SIZEOF(s_psd) - start - channels;
         whole = whole && (formats_psd.layer(&call) == PSD_WRITTEN);
         channels += size;
         call.out = s_psd + formats_psd.place(&call);
@@ -189,7 +189,7 @@ static void psd_made(const char *name, const char *low, const char *high)
 // the `count` words at `words` as those of Import PSD
 static int psds_imported(const char *const *words, unsigned int count)
 {
-    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
+    s_shown_line = mmgr_line_over(s_shown, EMBED_SIZEOF(s_shown));
     const int answer =
         EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &s_r2d, .text = "import-psd", .words = words, .count = count);
     (void)mmgr_line_finish(&s_shown_line);
@@ -200,7 +200,7 @@ static int psds_imported(const char *const *words, unsigned int count)
 static void package_viewed(const char *name, const char *text)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     file_made(name, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_FILE_BYTES));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = s_r2d.path);
     s_r2d.viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_r2d.root, .path = name, .key_out = s_r2d.view_key,
@@ -277,7 +277,7 @@ static void psds_checked(void)
     cli_check(text_has(s_file, "attachment root.body.body region x 0 y 0 width 6 height 6\n"),
               "with Replace, the attachment is that of the PSD");
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     (void)EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_r2d.view_key, .name = "undo", .err_msg = &why);
     (void)EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_r2d.view_key, .name = "undo", .err_msg = &why);
     view_read();
@@ -300,7 +300,7 @@ static void psds_checked(void)
 static int filed(const char *command, const char *path, int asking)
 {
     const char *const words[1u] = {path};
-    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
+    s_shown_line = mmgr_line_over(s_shown, EMBED_SIZEOF(s_shown));
     const int answer = EMBED_CALL(r2d_files_run, R2dCfg, .r2d = &s_r2d, .text = command, .words = words, .count = 1u,
                                   .asking = asking);
     (void)mmgr_line_finish(&s_shown_line);
@@ -335,7 +335,7 @@ static void files_checked(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "fresh.skeleton",
                .joined = s_r2d.path);
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    VerbaLinea why = mmgr_line_over(why_text, EMBED_SIZEOF(why_text));
     s_r2d.viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_r2d.root, .path = "fresh.skeleton",
                               .key_out = s_r2d.view_key, .err_msg = &why);
     cli_check(
@@ -370,7 +370,7 @@ static int zip_has(const unsigned char *zip, unsigned long long length, const ch
 {
     static const char s_mark[4] = {'P', 'K', 1, 2};
     const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
-    unsigned long long at = zip_place(zip, length, s_mark, sizeof(s_mark));
+    unsigned long long at = zip_place(zip, length, s_mark, EMBED_SIZEOF(s_mark));
     int found = 0;
     while (!found && ((at + 46u) < length))
     {
@@ -378,7 +378,7 @@ static int zip_has(const unsigned char *zip, unsigned long long length, const ch
         found = (own == named) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + at + 46u, .other = name, .bytes = own) == 0);
         const unsigned long long next = at + 46u + own;
-        at = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + next, .other = s_mark, .bytes = sizeof(s_mark)) == 0)
+        at = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + next, .other = s_mark, .bytes = EMBED_SIZEOF(s_mark)) == 0)
                  ? next
                  : length;
     }
@@ -411,7 +411,7 @@ static void packages_checked(void)
                   (filed("package-project", "pack/near", 0) == 1) && text_has(s_shown, "near.zip, files: 4\n"),
               "Package Project writes a ZIP file and says its files");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "pack/near.zip", .joined = path);
-    cli_check(platform_file_read(path, s_zip, sizeof(s_zip), &size) && zip_has(s_zip, size, "near.skeleton") &&
+    cli_check(platform_file_read(path, s_zip, EMBED_SIZEOF(s_zip), &size) && zip_has(s_zip, size, "near.skeleton") &&
                   zip_has(s_zip, size, "images/head.png") && zip_has(s_zip, size, "images/arm/hand.png") &&
                   zip_has(s_zip, size, "sounds/step.wav") && !zip_has(s_zip, size, "images/notes.txt"),
               "the package has the skeleton, its images and its sounds, each at its path");
@@ -425,8 +425,8 @@ static void packages_checked(void)
     package_viewed("pack/up/up.skeleton", s_up);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "pack/up.zip", .joined = path);
     cli_check((filed("package-project", "pack/up.zip", 0) == 1) &&
-                  platform_file_read(path, s_zip, sizeof(s_zip), &size) && zip_has(s_zip, size, "up/up.skeleton") &&
-                  zip_has(s_zip, size, "art/leg.png"),
+                  platform_file_read(path, s_zip, EMBED_SIZEOF(s_zip), &size) &&
+                  zip_has(s_zip, size, "up/up.skeleton") && zip_has(s_zip, size, "art/leg.png"),
               "images beside the folder of the skeleton move the top of the package up");
     EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
     package_viewed("pack/up/drive.skeleton", "skeleton drive\nimages C:/art/\nbone root\n");
@@ -455,7 +455,7 @@ int program_main(int word_count, char **words)
     }
     (void)pool_made(POOL_BYTES);
     cli_check_folder("import_tree", s_r2d.root);
-    file_made("late.json", s_late, sizeof(s_late) - 1u);
+    file_made("late.json", s_late, EMBED_SIZEOF(s_late) - 1u);
     cli_check(imported("late.json") == 1, "a JSON of a version after 4.3 imports");
     file_read("late.skeleton");
     cli_check(text_has(s_file, "bone root.arm\n"), "the skeleton of the JSON is beside it");
@@ -466,31 +466,31 @@ int program_main(int word_count, char **words)
                                 "late.json:2: note: a member that the import does not know: glow\n") &&
                   !text_has(s_shown, "refused"),
               "a member that the import does not know gives one note, in the order of the file");
-    const R2dConsoleRow *row = NULL;
+    const R2dConsoleRow *row = EMBED_NULL;
     cli_check(text_has(s_shown, "late.json: note: no atlas is beside the export\n"),
               "an export with no atlas beside it gives a note");
     cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 5u) &&
                   EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
                   (row->type == R2D_CONSOLE_LOG) && text_has(row->text, "late.json:1: note: "),
               "each note is a log of the Console, and so is the name of the skeleton");
-    file_made("both.skel", s_head, sizeof(s_head));
-    file_made("both.json", s_late, sizeof(s_late) - 1u);
+    file_made("both.skel", s_head, EMBED_SIZEOF(s_head));
+    file_made("both.json", s_late, EMBED_SIZEOF(s_late) - 1u);
     cli_check(imported("both.skel") == 1,
               "a binary of a version after 4.3 that does not read takes the JSON beside it");
     file_read("both.skeleton");
     cli_check(text_has(s_file, "skeleton both\n") && text_has(s_file, "bone root.arm\n") &&
                   text_has(s_shown, "both.skel: note: ") && text_has(s_shown, "both.json:2: note: "),
               "the skeleton is that of the JSON, and a note names both files");
-    file_made("one.skel", s_head, sizeof(s_head));
+    file_made("one.skel", s_head, EMBED_SIZEOF(s_head));
     cli_check((imported("one.skel") == 0) && text_has(s_shown, "refused one.skel: "),
               "a binary that does not read with no JSON beside it is a refusal");
     file_read("one.skeleton");
     cli_check(s_file[0] == '\0', "a refusal writes no skeleton");
-    file_made("odd.skel", s_head, sizeof(s_head));
-    file_made("odd.json", s_odd, sizeof(s_odd) - 1u);
+    file_made("odd.skel", s_head, EMBED_SIZEOF(s_head));
+    file_made("odd.json", s_odd, EMBED_SIZEOF(s_odd) - 1u);
     cli_check((imported("odd.skel") == 0) && text_has(s_shown, "refused odd.json:2: "),
               "a JSON beside a binary that does not read either is a refusal at its own line");
-    file_made("early.json", s_early, sizeof(s_early) - 1u);
+    file_made("early.json", s_early, EMBED_SIZEOF(s_early) - 1u);
     cli_check(imported("early.json") == 1, "a JSON of version 3.7 imports");
     file_read("early.skeleton");
     cli_check(text_has(s_file, "skeleton early\nsize 4 4\n") && text_has(s_file, "\nx -10\ny -100\nsize 40 100\n"),

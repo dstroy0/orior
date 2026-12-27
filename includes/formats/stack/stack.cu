@@ -17,14 +17,14 @@ extern "C" int stack_upload(const char *path, unsigned long long extent[4], unsi
     const embed_word lanes = (embed_word)(extent[0] * extent[1] * extent[2] * extent[3]);
     // the volume ends with this call, once it crosses into the device: a cell of the temporary tier
     unsigned short *const volume = (unsigned short *)platform_cell_taken(
-        (lanes + 1u) * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    *device_lanes = NULL;
-    const int ok = (stack != NULL) && (volume != NULL) &&
-                   (platform_file_read_items(volume, sizeof(unsigned short), lanes, stack) == lanes) &&
-                   (platform_device_room_taken(lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
+        (lanes + 1u) * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    *device_lanes = EMBED_NULL;
+    const int ok = (stack != EMBED_NULL) && (volume != EMBED_NULL) &&
+                   (platform_file_read_items(volume, EMBED_SIZEOF(unsigned short), lanes, stack) == lanes) &&
+                   (platform_device_room_taken(lanes * EMBED_SIZEOF(unsigned short), platform_place_g_program_owner, 1,
                                                (void **)(device_lanes))) &&
-                   (platform_device_crossed_into(*device_lanes, volume, lanes * sizeof(unsigned short)));
-    if (stack != NULL)
+                   (platform_device_crossed_into(*device_lanes, volume, lanes * EMBED_SIZEOF(unsigned short)));
+    if (stack != EMBED_NULL)
     {
         platform_file_close(stack);
     }

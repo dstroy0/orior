@@ -27,16 +27,16 @@ static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
 #define FILE_BLACK 0xff000000u
 
 // The frame `frame` of the file of the check drawn into s_pixels, row after row at the width of the sprite. The answer
-// is that of the read or of the draw, with the place of its byte into `at` where that is not NULL
+// is that of the read or of the draw, with the place of its byte into `at` where that is not EMBED_NULL
 static unsigned int drawn(unsigned int frame, unsigned int *at)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_pixels, .val = 0u, .bytes = sizeof(s_pixels));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_pixels, .val = 0u, .bytes = EMBED_SIZEOF(s_pixels));
     AseDraw draw = {0};
     unsigned int answer = file_read(s_file, s_size);
     answer = (answer == REDDO2D_READ) ? aseprite_draw_begun(&draw, &s_ase, g_view_owner) : answer;
     Raster raster = {.width = s_ase.width, .height = s_ase.height, .pixels = s_pixels};
     answer = (answer == REDDO2D_READ) ? aseprite_frame_drawn(&draw, frame, &raster) : answer;
-    if (at != NULL)
+    if (at != EMBED_NULL)
     {
         *at = s_ase.at;
     }
@@ -48,7 +48,8 @@ static unsigned int drawn(unsigned int frame, unsigned int *at)
 // whether the first `count` pixels of the last draw are `colors`
 static int pixels_are(const Color *colors, unsigned int count)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_pixels, .other = colors, .bytes = count * sizeof(Color)) == 0;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_pixels, .other = colors, .bytes = count * EMBED_SIZEOF(Color)) ==
+           0;
 }
 
 static void tiny_put(void)
@@ -62,9 +63,9 @@ static void tiny_checked(void)
     static const Color s_first[4] = {0xffc86432u, 0xff8b5923u, 0xffc86432u, 0xffc86432u};
     static const Color s_second[4] = {0xffc86432u, 0xffc86432u, 0xffc86432u, 0xffc86432u};
     tiny_put();
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_first, 4u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_first, 4u),
               "a zlib cel goes over a raw cel with the blend mode of its layer and its alpha");
-    cli_check((drawn(1u, NULL) == REDDO2D_READ) && pixels_are(s_second, 4u),
+    cli_check((drawn(1u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_second, 4u),
               "a linked cel draws the image of its link");
     unsigned int at = 0u;
     cli_check((imported(TINY_BYTES, &at) == REDDO2D_READ) && (at == 0u) && (s_page.pages == 1u) &&
@@ -100,13 +101,13 @@ static void large_checked(void)
     const unsigned int cel = cel_begun(0u, 0, 0, 255u, ASE_CEL_ZLIB, 0);
     put(2u, 20u);
     put(2u, 1u);
-    for (unsigned int at = 0u; at < sizeof(s_run); at += 1u)
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_run); at += 1u)
     {
         put(1u, s_run[at]);
     }
     part_ended(cel);
     part_ended(frame);
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_noted_at == cel) &&
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_noted_at == cel) &&
                   (s_pixels[0] == 0xff010203u) && (s_pixels[1] == 0xff010203u) && (s_pixels[19] == 0xff010203u),
               "zlib data with more bytes than its cel fills the cel to its last pixel");
 }
@@ -118,7 +119,7 @@ static void damage_checked(void)
     tiny_put();
     s_file[TINY_LINKED - 17u] ^= 1u;
     static const Color s_whole[4] = {0xffc86432u, 0xff8b5923u, 0xffc86432u, 0xffc86432u};
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_whole, 4u) && (s_noted == 1u) &&
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_whole, 4u) && (s_noted == 1u) &&
                   (s_reason == REDDO2D_UNREAD) && (s_noted_at == TINY_ZLIB),
               "zlib data with another sum keeps its pixels, and the caller gets the place of its cel");
     cli_check((imported(TINY_BYTES, &at) == REDDO2D_READ) && (at == 0u) && (s_noted == 1u) &&
@@ -126,27 +127,27 @@ static void damage_checked(void)
               "an import gives the place of such a cel one time");
     tiny_put();
     s_file[TINY_ZLIB + 24u] = 2u;
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_whole, 4u) && (s_noted == 1u) &&
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_whole, 4u) && (s_noted == 1u) &&
                   (s_noted_at == TINY_ZLIB),
               "zlib data with fewer bytes than its cel draws the pixels that it has");
     tiny_put();
     s_file[TINY_ZLIB + 22u] = 0u;
-    cli_check(drawn(0u, NULL) == REDDO2D_READ, "a cel with a side of 0 draws nothing");
+    cli_check(drawn(0u, EMBED_NULL) == REDDO2D_READ, "a cel with a side of 0 draws nothing");
     tiny_put();
     s_file[TINY_RAW + 22u] = 1u;
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_reason == REDDO2D_UNREAD) &&
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_reason == REDDO2D_UNREAD) &&
                   (s_noted_at == TINY_RAW) && (s_pixels[0] == 0xffc86432u) && (s_pixels[2] == 0xffc86432u),
               "a raw cel with more bytes than those of its size draws its size");
     tiny_put();
     s_file[TINY_RAW + 22u] = 3u;
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_pixels[0] == 0xffc86432u) &&
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_pixels[0] == 0xffc86432u) &&
                   (s_pixels[2] == 0xffc86432u) && (s_pixels[3] == 0u),
               "a raw cel with fewer bytes than those of its size draws the pixels that it has");
     const unsigned int cel = zlib_put(65535u, 65535u, 10u);
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_noted_at == cel) && (s_pixels[0] == 0u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_noted_at == cel) && (s_pixels[0] == 0u),
               "a cel far larger than its data takes no room for the pixels that it lacks");
     (void)zlib_put(1u, 1u, 0u);
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_pixels[0] == 0u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_pixels[0] == 0u),
               "a zlib cel with no data draws nothing");
     large_checked();
     file_begun(1u, 0u, 1u, 32u, 1u);
@@ -200,11 +201,11 @@ static void indexes_checked(void)
         part_ended(palette);
     }
     part_ended(frame);
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(colors[0], 2u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(colors[0], 2u),
               "the clear index is clear on a layer, and it has its color on the background");
     // 0x70 * 128 / 255 + 0x10 * 127 / 255, and the same for green and blue
     static const Color s_second[2] = {0xff102030u, 0xff405060u};
-    cli_check((drawn(1u, NULL) == REDDO2D_READ) && pixels_are(s_second, 2u),
+    cli_check((drawn(1u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_second, 2u),
               "a linked cel takes the palette of the frame that shows it");
 }
 
@@ -229,7 +230,7 @@ static Color opacity_drawn(unsigned int file, unsigned int flags, unsigned int o
     put(4u, FILE_RED);
     part_ended(cel);
     part_ended(frame);
-    return (drawn(0u, NULL) == REDDO2D_READ) ? s_pixels[0] : 1u;
+    return (drawn(0u, EMBED_NULL) == REDDO2D_READ) ? s_pixels[0] : 1u;
 }
 
 static void layers_checked(void)
@@ -245,7 +246,7 @@ static void layers_checked(void)
     layer_put(1u, ASE_LAYER_IMAGE, 0u, 0u, 255u, "a");
     pixel_put(0u, 0, 0, 2u, 0x8040u);
     part_ended(frame);
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_pixels[0] == 0x80404040u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_pixels[0] == 0x80404040u),
               "a pixel of 16 bits is its value and its alpha");
     file_begun(1u, 2u, 2u, 32u, 1u);
     frame = frame_begun(3u, 0u);
@@ -264,7 +265,7 @@ static void layers_checked(void)
     }
     part_ended(frame);
     static const Color s_cut[4] = {0xffffffffu, 0u, 0u, 0xffff0000u};
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_cut, 4u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_cut, 4u),
               "the part of a cel outside the sprite does not draw");
     // the alpha 1 times the opacity 100 of 255 is below half a step of a byte
     file_begun(1u, 2u, 1u, 32u, 1u);
@@ -278,7 +279,7 @@ static void layers_checked(void)
     part_ended(faint);
     part_ended(frame);
     unsigned int at = 0u;
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_pixels[0] == 0xffff0000u) && (s_pixels[1] == 0u) &&
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_pixels[0] == 0xffff0000u) && (s_pixels[1] == 0u) &&
                   (imported(s_size, &at) == REDDO2D_READ) && (s_page.width == 1u) && (s_page.height == 1u),
               "a pixel with no alpha after the round is clear, and the trim leaves it out");
 }
@@ -296,7 +297,7 @@ static Color group_drawn(unsigned int file, unsigned int blend, unsigned int ins
     pixel_put(2u, 0, 0, 4u, FILE_RED);
     pixel_put(0u, 0, 0, 4u, FILE_GREEN);
     part_ended(frame);
-    return (drawn(0u, NULL) == REDDO2D_READ) ? s_pixels[0] : 1u;
+    return (drawn(0u, EMBED_NULL) == REDDO2D_READ) ? s_pixels[0] : 1u;
 }
 
 // A sprite of 2 by 1 with a layer `a`, a group `g` of the layers `b` and `c`, and a layer `d`. The z-index of `a` is
@@ -314,7 +315,7 @@ static Color place_drawn(unsigned int file, embed_i32 z)
     pixel_put(3u, 0, 0, 4u, FILE_BLUE);
     pixel_put(4u, 0, 0, 4u, FILE_WHITE);
     part_ended(frame);
-    return (drawn(0u, NULL) == REDDO2D_READ) ? s_pixels[0] : 1u;
+    return (drawn(0u, EMBED_NULL) == REDDO2D_READ) ? s_pixels[0] : 1u;
 }
 
 static void groups_checked(void)
@@ -339,7 +340,7 @@ static void groups_checked(void)
     pixel_put(0u, 0, 0, 4u, FILE_BLACK);
     pixel_put(3u, 0, 0, 4u, FILE_WHITE);
     part_ended(frame);
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_pixels[0] == 0xff404040u),
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && (s_pixels[0] == 0xff404040u),
               "a group in a group has the opacity of both");
     // a layer, a group of one layer, a group with no layer, and a layer over the second pixel
     frame = sprite_begun(2u, 3u, 10u);
@@ -355,7 +356,8 @@ static void groups_checked(void)
     pixel_put(4u, 1, 0, 4u, FILE_GREEN);
     part_ended(frame);
     static const Color s_order[2] = {0xff0000ffu, 0xff00ff00u};
-    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_order, 2u), "a group draws in the place of its layer");
+    cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_order, 2u),
+              "a group draws in the place of its layer");
     cli_check((place_drawn(3u, 0) == 0xffffffffu) && (place_drawn(3u, 1) == 0xffffffffu) &&
                   (place_drawn(3u, 2) == 0xffff0000u),
               "a z-index passes a group as one layer where the groups count");
@@ -367,7 +369,7 @@ static void groups_checked(void)
 // the pixel x, y of the frame `frame` of the sample in the file of the check, whose width is `width`
 static Color sample_pixel(unsigned int frame, unsigned int width, unsigned int x, unsigned int y)
 {
-    return (drawn(frame, NULL) == REDDO2D_READ) ? s_pixels[(y * width) + x] : 1u;
+    return (drawn(frame, EMBED_NULL) == REDDO2D_READ) ? s_pixels[(y * width) + x] : 1u;
 }
 
 static void samples_checked(void)
@@ -377,7 +379,7 @@ static void samples_checked(void)
         static const Color s_rows[16] = {0u,          0xff9bbc0fu, 0xff9bbc0fu, 0u,          0xff306230u, 0xff306230u,
                                          0xff8bac0fu, 0xff8bac0fu, 0xff306230u, 0xff306230u, 0xff8bac0fu, 0xff8bac0fu,
                                          0u,          0xff9bbc0fu, 0xff9bbc0fu, 0u};
-        cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_rows, 16u),
+        cli_check((drawn(0u, EMBED_NULL) == REDDO2D_READ) && pixels_are(s_rows, 16u),
                   "the sample with the clear index 3 has its 16 pixels");
     }
     if (sample_read("groups3abc.aseprite"))

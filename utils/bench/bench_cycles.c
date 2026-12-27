@@ -49,7 +49,7 @@ static void fill_uniform(embed_u8 *corpus, embed_word length, embed_u32 seed)
             counter[at] = (embed_u8)((seed >> (8u * at)) & 0xFFu);
             counter[at + 4u] = (embed_u8)((step >> (8u * at)) & 0xFFu);
         }
-        sha256(counter, sizeof counter, digest);
+        sha256(counter, EMBED_SIZEOF(counter), digest);
 
         embed_word taking = length - written;
         if (taking > SHA256_BYTES)
@@ -68,23 +68,23 @@ static void fill_skewed(embed_u8 *corpus, embed_word length)
     embed_word filled = 0u;
     embed_u8 symbol = 0u;
 
-    while ((filled < sizeof table) && (symbol < 27u))
+    while ((filled < EMBED_SIZEOF(table)) && (symbol < 27u))
     {
-        embed_word width = (sizeof table - filled) / 2u;
+        embed_word width = (EMBED_SIZEOF(table) - filled) / 2u;
         if (width == 0u)
         {
             width = 1u;
         }
-        if ((filled + width) > sizeof table)
+        if ((filled + width) > EMBED_SIZEOF(table))
         {
-            width = sizeof table - filled;
+            width = EMBED_SIZEOF(table) - filled;
         }
         // Explicit cast takes the symbol, a letter, as the byte that the fill writes
         EMBED_CALL(memor.set, MemoriaCfg, .dst = table + filled, .bytes = width, .val = (embed_u8)('a' + symbol));
         filled += width;
         symbol += 1u;
     }
-    while (filled < sizeof table)
+    while (filled < EMBED_SIZEOF(table))
     {
         table[filled] = (embed_u8)' ';
         filled += 1u;
@@ -169,10 +169,10 @@ int program_main(int argc, char **argv)
         {"uniform", corpus_uniform},
         {"periodic16", corpus_periodic},
     };
-    const embed_word arm_count = sizeof ARMS / sizeof ARMS[0];
-    const embed_word corpus_count = sizeof CORPORA / sizeof CORPORA[0];
-    const embed_word length_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
-    double timed[sizeof ARMS / sizeof ARMS[0]];
+    const embed_word arm_count = EMBED_SIZEOF(ARMS) / EMBED_SIZEOF(ARMS[0]);
+    const embed_word corpus_count = EMBED_SIZEOF(CORPORA) / EMBED_SIZEOF(CORPORA[0]);
+    const embed_word length_count = EMBED_SIZEOF(NEEDLE_LENGTHS) / EMBED_SIZEOF(NEEDLE_LENGTHS[0]);
+    double timed[EMBED_SIZEOF(ARMS) / EMBED_SIZEOF(ARMS[0])];
     int disagreed = 0;
 
     {

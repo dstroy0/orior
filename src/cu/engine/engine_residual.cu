@@ -17,29 +17,29 @@ static int engine_residual_key(const EngineResidualRequest *request, unsigned in
 {
     EngineResidualResident *const resident = &s_residual_resident;
     EngineError *const error = request->error;
-    if ((resident->key != NULL) &&
+    if ((resident->key != EMBED_NULL) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->smooth_orders, .other = request->smooth_orders,
-                    .bytes = sizeof(resident->smooth_orders)) == 0) &&
+                    .bytes = EMBED_SIZEOF(resident->smooth_orders)) == 0) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->background_orders, .other = request->background_orders,
-                    .bytes = sizeof(resident->background_orders)) == 0) &&
+                    .bytes = EMBED_SIZEOF(resident->background_orders)) == 0) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->comb, .other = request->comb,
-                    .bytes = sizeof(resident->comb)) == 0) &&
+                    .bytes = EMBED_SIZEOF(resident->comb)) == 0) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->smooth_spaced, .other = request->smooth_spaced,
-                    .bytes = sizeof(resident->smooth_spaced)) == 0) &&
+                    .bytes = EMBED_SIZEOF(resident->smooth_spaced)) == 0) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->background_spaced, .other = request->background_spaced,
-                    .bytes = sizeof(resident->background_spaced)) == 0))
+                    .bytes = EMBED_SIZEOF(resident->background_spaced)) == 0))
     {
         return 1;
     }
     cycle_key_release(resident->key);
-    resident->key = NULL;
+    resident->key = EMBED_NULL;
     EngineStep program[RESIDUAL_STEPS];
     if (!ENGINE_CHECK(residual_program(request, program) != RESIDUAL_ERROR, request->smooth_orders, error,
                       ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
-    CycleKey *key = NULL;
+    CycleKey *key = EMBED_NULL;
     const long bits = engine_key_encode(program, RESIDUAL_STEPS, &key, error);
     // The call checks that bits is not negative before it re-signs to unsigned long
     const int imprinted =
@@ -52,27 +52,28 @@ static int engine_residual_key(const EngineResidualRequest *request, unsigned in
     }
     resident->key = key;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->smooth_orders, .src = request->smooth_orders,
-               .bytes = sizeof(resident->smooth_orders));
+               .bytes = EMBED_SIZEOF(resident->smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->background_orders, .src = request->background_orders,
-               .bytes = sizeof(resident->background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->comb, .src = request->comb, .bytes = sizeof(resident->comb));
+               .bytes = EMBED_SIZEOF(resident->background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->comb, .src = request->comb,
+               .bytes = EMBED_SIZEOF(resident->comb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->smooth_spaced, .src = request->smooth_spaced,
-               .bytes = sizeof(resident->smooth_spaced));
+               .bytes = EMBED_SIZEOF(resident->smooth_spaced));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->background_spaced, .src = request->background_spaced,
-               .bytes = sizeof(resident->background_spaced));
+               .bytes = EMBED_SIZEOF(resident->background_spaced));
     return 1;
 }
 
 static void engine_residual_free(void)
 {
     EngineResidualResident *const resident = &s_residual_resident;
-    // the cells go back newest first, and tessera_job_given passes over a NULL cell
+    // the cells go back newest first, and tessera_job_given passes over an EMBED_NULL cell
     tessera_job_given(resident->check, platform_place_g_engine_owner);
     tessera_job_given(resident->residual, platform_place_g_engine_owner);
     tessera_job_given(resident->volume, platform_place_g_engine_owner);
-    resident->volume = NULL;
-    resident->residual = NULL;
-    resident->check = NULL;
+    resident->volume = EMBED_NULL;
+    resident->residual = EMBED_NULL;
+    resident->check = EMBED_NULL;
     resident->volume_voxels = 0u;
     resident->residual_words = 0u;
     resident->check_words = 0u;
@@ -106,29 +107,29 @@ static int engine_residual_cells_reserve(embed_word voxels, unsigned int limbs, 
     EngineResidualResident *const resident = &s_residual_resident;
     const embed_word words = voxels * limbs;
     return engine_residual_cell_reserve((void **)&resident->volume, &resident->volume_voxels, voxels,
-                                        sizeof(unsigned short), error) &&
+                                        EMBED_SIZEOF(unsigned short), error) &&
            engine_residual_cell_reserve((void **)&resident->residual, &resident->residual_words, words,
-                                        sizeof(unsigned int), error) &&
+                                        EMBED_SIZEOF(unsigned int), error) &&
            ((proving == 0) || engine_residual_cell_reserve((void **)&resident->check, &resident->check_words, words,
-                                                           sizeof(unsigned int), error));
+                                                           EMBED_SIZEOF(unsigned int), error));
 }
 
 // the unit sweep's request for a residual request, its lanes not yet on the device
 static void engine_residual_sweep_of(const EngineResidualRequest *request, UnitSweepRequest *sweep)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sweep, .bytes = sizeof(*sweep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sweep, .bytes = EMBED_SIZEOF(*sweep), .val = 0);
     sweep->depth = request->depth;
     sweep->height = request->height;
     sweep->width = request->width;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->smooth_orders, .src = request->smooth_orders,
-               .bytes = sizeof(sweep->smooth_orders));
+               .bytes = EMBED_SIZEOF(sweep->smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->background_orders, .src = request->background_orders,
-               .bytes = sizeof(sweep->background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->comb, .src = request->comb, .bytes = sizeof(sweep->comb));
+               .bytes = EMBED_SIZEOF(sweep->background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->comb, .src = request->comb, .bytes = EMBED_SIZEOF(sweep->comb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->smooth_spaced, .src = request->smooth_spaced,
-               .bytes = sizeof(sweep->smooth_spaced));
+               .bytes = EMBED_SIZEOF(sweep->smooth_spaced));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->background_spaced, .src = request->background_spaced,
-               .bytes = sizeof(sweep->background_spaced));
+               .bytes = EMBED_SIZEOF(sweep->background_spaced));
 }
 
 extern "C" unsigned long long engine_residual_limbs(const EngineResidualRequest *request)
@@ -143,8 +144,8 @@ extern "C" unsigned long long engine_residual_bytes(const EngineResidualRequest 
     const unsigned long long voxels = (unsigned long long)request->depth * request->height * request->width;
     const unsigned long long limbs = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
     // each a cell of the device pool
-    const unsigned long long lanes = platform_cell_bytes(voxels * sizeof(unsigned short));
-    const unsigned long long residual = platform_cell_bytes(voxels * limbs * sizeof(unsigned int));
+    const unsigned long long lanes = platform_cell_bytes(voxels * EMBED_SIZEOF(unsigned short));
+    const unsigned long long residual = platform_cell_bytes(voxels * limbs * EMBED_SIZEOF(unsigned int));
     UnitSweepRequest sweep;
     engine_residual_sweep_of(request, &sweep);
     const int proving = (request->unit_sweep == ENGINE_RESIDUAL_BOTH_PROVED) ? 1 : 0;
@@ -155,7 +156,7 @@ extern "C" unsigned long long engine_residual_bytes(const EngineResidualRequest 
 
 extern "C" long engine_residual_reserve(const EngineResidualRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
@@ -176,11 +177,11 @@ extern "C" void engine_resident_release(void)
     EngineResidualResident *const resident = &s_residual_resident;
     engine_residual_free();
     cycle_key_release(resident->key);
-    resident->key = NULL;
+    resident->key = EMBED_NULL;
     EngineResidualPlanesResident *const planes = &s_residual_planes_resident;
     tessera_job_given(planes->residual, platform_place_g_engine_owner);
     tessera_job_given(planes->planes, platform_place_g_engine_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = planes, .bytes = sizeof(*planes), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = planes, .bytes = EMBED_SIZEOF(*planes), .val = 0);
     unit_sweep_release();
     max_tree_resident_release();
     tower_resident_release();
@@ -216,14 +217,14 @@ static int engine_residual_placed(const unsigned int smooth_orders[ENGINE_AXES],
     {
         odd |= engine_residual_half(smooth_orders, comb, axis);
     }
-    return ENGINE_CHECK((odd == 0u) || (*offset_halves != NULL), offset_halves, error, ENGINE_ERROR_REQUEST);
+    return ENGINE_CHECK((odd == 0u) || (*offset_halves != EMBED_NULL), offset_halves, error, ENGINE_ERROR_REQUEST);
 }
 
 // the place of the residual on each axis in half voxels, which the call writes after it makes the residual
 static void engine_residual_offset(const unsigned int smooth_orders[ENGINE_AXES], const unsigned int comb[ENGINE_AXES],
                                    int *offset_halves)
 {
-    for (unsigned int axis = 0u; (offset_halves != NULL) && (axis < ENGINE_AXES); axis += 1u)
+    for (unsigned int axis = 0u; (offset_halves != EMBED_NULL) && (axis < ENGINE_AXES); axis += 1u)
     {
         // a parity is 0 or 1, which re-signs to int exactly
         offset_halves[axis] = -(int)engine_residual_half(smooth_orders, comb, axis);
@@ -232,17 +233,17 @@ static void engine_residual_offset(const unsigned int smooth_orders[ENGINE_AXES]
 
 extern "C" long engine_residual(const EngineResidualRequest *request, const unsigned int **device_residual)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!ENGINE_CHECK(device_residual != NULL, &device_residual, error, ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK(device_residual != EMBED_NULL, &device_residual, error, ENGINE_ERROR_REQUEST))
     {
         return ENGINE_ERROR;
     }
-    *device_residual = NULL;
-    const int valid = ENGINE_CHECK(request->volume != NULL, &request->volume, error, ENGINE_ERROR_REQUEST) &&
+    *device_residual = EMBED_NULL;
+    const int valid = ENGINE_CHECK(request->volume != EMBED_NULL, &request->volume, error, ENGINE_ERROR_REQUEST) &&
                       ENGINE_CHECK((request->depth != 0u) && (request->height != 0u) && (request->width != 0u),
                                    &request->depth, error, ENGINE_ERROR_REQUEST) &&
                       engine_residual_placed(request->smooth_orders, request->comb, &request->offset_halves, error);
@@ -265,16 +266,16 @@ extern "C" long engine_residual(const EngineResidualRequest *request, const unsi
     EngineResidualResident *const resident = &s_residual_resident;
     int steps_succeeded =
         engine_residual_cells_reserve((embed_word)voxels, limbs, proving, error) &&
-        ENGINE_CHECK(tessera_job_crossed_into(resident->volume, request->volume, voxels * sizeof(unsigned short)),
+        ENGINE_CHECK(tessera_job_crossed_into(resident->volume, request->volume, voxels * EMBED_SIZEOF(unsigned short)),
                      resident->volume, error, ENGINE_ERROR_RESOURCE);
     Atom atom;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &atom, .bytes = sizeof(atom), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &atom, .bytes = EMBED_SIZEOF(atom), .val = 0);
     atom.lanes = resident->volume;
     atom.depth = request->depth;
     atom.height = request->height;
     atom.width = request->width;
     CycleRunRequest cycle_request;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cycle_request, .bytes = sizeof(cycle_request), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cycle_request, .bytes = EMBED_SIZEOF(cycle_request), .val = 0);
     cycle_request.key = resident->key;
     cycle_request.atoms = &atom;
     cycle_request.count = 1ULL;
@@ -333,7 +334,7 @@ static int engine_residual_planes_grow(unsigned int **words, embed_word *capacit
                                        EngineError *error)
 {
     void *cell = *words;
-    const int ok = engine_residual_cell_reserve(&cell, capacity, wanted, sizeof(unsigned int), error);
+    const int ok = engine_residual_cell_reserve(&cell, capacity, wanted, EMBED_SIZEOF(unsigned int), error);
     // Explicit cast reads the cell as the words that it holds
     *words = (unsigned int *)cell;
     return ok;
@@ -360,21 +361,21 @@ static unsigned long long engine_residual_planes_bits(const EngineResidualPlanes
 static void engine_residual_planes_sweep_of(const EngineResidualPlanesRequest *request, const unsigned int *planes,
                                             UnitSweepRequest *sweep)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sweep, .bytes = sizeof(*sweep), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sweep, .bytes = EMBED_SIZEOF(*sweep), .val = 0);
     sweep->device_planes = planes;
     sweep->input_bits = request->input_bits;
     sweep->depth = request->depth;
     sweep->height = request->height;
     sweep->width = request->width;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->smooth_orders, .src = request->smooth_orders,
-               .bytes = sizeof(sweep->smooth_orders));
+               .bytes = EMBED_SIZEOF(sweep->smooth_orders));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->background_orders, .src = request->background_orders,
-               .bytes = sizeof(sweep->background_orders));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->comb, .src = request->comb, .bytes = sizeof(sweep->comb));
+               .bytes = EMBED_SIZEOF(sweep->background_orders));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->comb, .src = request->comb, .bytes = EMBED_SIZEOF(sweep->comb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->smooth_spaced, .src = request->smooth_spaced,
-               .bytes = sizeof(sweep->smooth_spaced));
+               .bytes = EMBED_SIZEOF(sweep->smooth_spaced));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sweep->background_spaced, .src = request->background_spaced,
-               .bytes = sizeof(sweep->background_spaced));
+               .bytes = EMBED_SIZEOF(sweep->background_spaced));
 }
 
 extern "C" unsigned long long engine_residual_planes_bytes(const EngineResidualPlanesRequest *request)
@@ -390,23 +391,24 @@ extern "C" unsigned long long engine_residual_planes_bytes(const EngineResidualP
     const unsigned int named = 0u;
     UnitSweepRequest sweep;
     engine_residual_planes_sweep_of(request, &named, &sweep);
-    return platform_cell_bytes(voxels * input_limbs * sizeof(unsigned int)) +
-           platform_cell_bytes(voxels * residual_limbs * sizeof(unsigned int)) + unit_sweep_bytes(&sweep);
+    return platform_cell_bytes(voxels * input_limbs * EMBED_SIZEOF(unsigned int)) +
+           platform_cell_bytes(voxels * residual_limbs * EMBED_SIZEOF(unsigned int)) + unit_sweep_bytes(&sweep);
 }
 
 extern "C" long engine_residual_planes(const EngineResidualPlanesRequest *request, const unsigned int **device_residual,
                                        unsigned int *limbs)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     EngineError *const error = request->error;
-    if (!ENGINE_CHECK((device_residual != NULL) && (limbs != NULL), &device_residual, error, ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK((device_residual != EMBED_NULL) && (limbs != EMBED_NULL), &device_residual, error,
+                      ENGINE_ERROR_REQUEST))
     {
         return ENGINE_ERROR;
     }
-    *device_residual = NULL;
+    *device_residual = EMBED_NULL;
     *limbs = 0u;
     const unsigned long long residual_bits = engine_residual_planes_bits(request);
     const unsigned long long plane_voxels = (unsigned long long)request->height * request->width;
@@ -414,21 +416,22 @@ extern "C" long engine_residual_planes(const EngineResidualPlanesRequest *reques
     const unsigned long long residual_limbs = (residual_bits + 31ULL) / 32ULL;
     const unsigned long long input_limbs = ((unsigned long long)request->input_bits + 31ULL) / 32ULL;
     const int valid =
-        ENGINE_CHECK(request->planes != NULL, &request->planes, error, ENGINE_ERROR_REQUEST) &&
+        ENGINE_CHECK(request->planes != EMBED_NULL, &request->planes, error, ENGINE_ERROR_REQUEST) &&
         ENGINE_CHECK(request->input_bits != 0u, &request->input_bits, error, ENGINE_ERROR_REQUEST) &&
         ENGINE_CHECK((voxels != 0ULL) && (voxels <= 0xFFFFFFFFULL), &request->depth, error, ENGINE_ERROR_REQUEST) &&
         ENGINE_CHECK(residual_limbs <= (0xFFFFFFFFULL / 32ULL), request->background_orders, error,
                      ENGINE_ERROR_REQUEST) &&
         engine_residual_placed(request->smooth_orders, request->comb, &request->offset_halves, error);
     EngineResidualPlanesResident *const resident = &s_residual_planes_resident;
-    int ok = valid &&
-             engine_residual_planes_grow(&resident->planes, &resident->plane_words, (embed_word)(voxels * input_limbs),
-                                         error) &&
-             engine_residual_planes_grow(&resident->residual, &resident->residual_words,
-                                         (embed_word)(voxels * residual_limbs), error) &&
-             ENGINE_CHECK(tessera_job_crossed_into(resident->planes, request->planes,
-                                                   (unsigned long long)voxels * input_limbs * sizeof(unsigned int)),
-                          resident->planes, error, ENGINE_ERROR_RESOURCE);
+    int ok =
+        valid &&
+        engine_residual_planes_grow(&resident->planes, &resident->plane_words, (embed_word)(voxels * input_limbs),
+                                    error) &&
+        engine_residual_planes_grow(&resident->residual, &resident->residual_words,
+                                    (embed_word)(voxels * residual_limbs), error) &&
+        ENGINE_CHECK(tessera_job_crossed_into(resident->planes, request->planes,
+                                              (unsigned long long)voxels * input_limbs * EMBED_SIZEOF(unsigned int)),
+                     resident->planes, error, ENGINE_ERROR_RESOURCE);
     UnitSweepRequest sweep_request;
     engine_residual_planes_sweep_of(request, resident->planes, &sweep_request);
     // The check above holds the limbs at or below 2^32 / 32. They narrow to unsigned int exactly
@@ -456,19 +459,19 @@ static EngineBodiesResults s_bodies_results;
 
 extern "C" long engine_frame_bodies(const EngineBodiesRequest *request, EngineLeaves *leaves)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return ENGINE_ERROR;
     }
     EngineError *const error = request->error;
-    if (ENGINE_CHECK(leaves != NULL, &leaves, error, ENGINE_ERROR_REQUEST) == 0)
+    if (ENGINE_CHECK(leaves != EMBED_NULL, &leaves, error, ENGINE_ERROR_REQUEST) == 0)
     {
         engine_error_frame(error);
         engine_error_latch(error);
         return ENGINE_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = leaves, .bytes = sizeof(*leaves), .val = 0);
-    const unsigned int *device_residual = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = leaves, .bytes = EMBED_SIZEOF(*leaves), .val = 0);
+    const unsigned int *device_residual = EMBED_NULL;
     EngineResidualRequest residual = request->residual;
     residual.error = error;
     if (ENGINE_CHECK(engine_residual(&residual, &device_residual) == 0L, &request->residual, error,
@@ -481,7 +484,7 @@ extern "C" long engine_frame_bodies(const EngineBodiesRequest *request, EngineLe
     unsigned int level_code = 0u;
     unsigned int proven = 0u;
     MaxTreeObjectsRequest objects;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &objects, .bytes = sizeof(objects), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &objects, .bytes = EMBED_SIZEOF(objects), .val = 0);
     objects.error = error;
     objects.device_residual = device_residual;
     objects.depth = request->residual.depth;

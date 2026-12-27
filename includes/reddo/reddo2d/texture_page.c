@@ -70,7 +70,7 @@ static void texture_edges_put(const Reddo2dPackSettings *settings, const Reddo2d
         }
     }
     const unsigned int from = image->x - before;
-    const embed_word bytes = (embed_word)(right + after - from) * sizeof(Color);
+    const embed_word bytes = (embed_word)(right + after - from) * EMBED_SIZEOF(Color);
     const Color *const first = page->pixels + ((embed_word)image->y * page->width) + from;
     const Color *const last = page->pixels + ((embed_word)(foot - 1u) * page->width) + from;
     for (unsigned int line = image->y - above; line < image->y; line += 1u)
@@ -112,7 +112,7 @@ static void texture_masked_put(const Reddo2dTextureImage *image, const Raster *c
 void texture_image_put(const Reddo2dPackSettings *settings, const Reddo2dTextureImage *image, const Raster *canvas,
                        const embed_u64 *mask, const Raster *page)
 {
-    if (mask != NULL)
+    if (mask != EMBED_NULL)
     {
         texture_masked_put(image, canvas, mask, page);
         return;
@@ -124,7 +124,7 @@ void texture_image_put(const Reddo2dPackSettings *settings, const Reddo2dTexture
         {
             EMBED_CALL(memor.cpy, MemoriaCfg,
                        .dst = page->pixels + ((embed_word)(image->y + line) * page->width) + image->x, .src = from,
-                       .bytes = (embed_word)image->trim_width * sizeof(Color));
+                       .bytes = (embed_word)image->trim_width * EMBED_SIZEOF(Color));
             continue;
         }
         Color *out = page->pixels + ((embed_word)(image->y + image->trim_width - 1u) * page->width) + image->x + line;
@@ -175,7 +175,7 @@ static unsigned int texture_bled(const Raster *raster, unsigned int steps, const
     // the sides of a page are REDDO2D_PNG_SIDE at most, and its pixels fit a size
     const embed_word pixels = (embed_word)raster->width * raster->height;
     unsigned char *const rings = g_platform_guard->temporary_buf_alloc(pixels, owner);
-    if (rings == NULL)
+    if (rings == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }

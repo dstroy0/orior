@@ -70,16 +70,17 @@ void r2d_skeleton_pins_moved(const R2dSkeletonPinsCfg *args)
     R2dSkeletonPins *const pins = args->pins;
     const unsigned int place = pins->places[args->from];
     char name[REDDO2D_CHAIN_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = pins->names[args->from], .bytes = sizeof(name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = pins->names[args->from], .bytes = EMBED_SIZEOF(name));
     unsigned int at = args->from;
     while (at != args->to)
     {
         const unsigned int next = (args->to > at) ? (at + 1u) : (at - 1u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pins->names[at], .src = pins->names[next], .bytes = sizeof(name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pins->names[at], .src = pins->names[next],
+                   .bytes = EMBED_SIZEOF(name));
         pins->places[at] = pins->places[next];
         at = next;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pins->names[at], .src = name, .bytes = sizeof(name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pins->names[at], .src = name, .bytes = EMBED_SIZEOF(name));
     pins->places[at] = place;
 }
 

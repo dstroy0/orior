@@ -15,7 +15,7 @@ int install_default_folder(const InstallCfg *args)
 {
     VerbaLinea folder = {args->folder_out, PATH_MAX_LEN, 0ULL};
     const char *const base = args->home;
-    if ((base == NULL) || (base[0] == '\0'))
+    if ((base == EMBED_NULL) || (base[0] == '\0'))
     {
         args->folder_out[0] = '\0';
         return 0;
@@ -30,7 +30,7 @@ int install_default_found(const InstallCfg *args)
     char base[PATH_MAX_LEN];
     base[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = base,
-                     .capacity = sizeof(base));
+                     .capacity = EMBED_SIZEOF(base));
     return EMBED_CALL(install_default_folder, InstallCfg, .home = base, .folder_out = args->folder_out);
 }
 
@@ -44,12 +44,12 @@ int install_runnable(const InstallCtx *args)
 int install_place(InstallCtx *args)
 {
     char target[PATH_MAX_LEN];
-    VerbaLinea target_line = {target, sizeof(target), 0ULL};
+    VerbaLinea target_line = {target, EMBED_SIZEOF(target), 0ULL};
     EMBED_CALL(install_shared.joined, InstallCtx, .line = &target_line, .folder = args->into, .name = args->name);
     if (args->cfg->options->aliases)
     {
         char alias[PATH_MAX_LEN + 64u];
-        VerbaLinea alias_line = {alias, sizeof(alias), 0ULL};
+        VerbaLinea alias_line = {alias, EMBED_SIZEOF(alias), 0ULL};
         mmgr_line_put(&alias_line, "alias ");
         mmgr_line_put(&alias_line, args->name);
         mmgr_line_put(&alias_line, "='");
@@ -69,8 +69,8 @@ int install_place(InstallCtx *args)
     }
     char links[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    VerbaLinea links_line = {links, sizeof(links), 0ULL};
-    VerbaLinea path_line = {path, sizeof(path), 0ULL};
+    VerbaLinea links_line = {links, EMBED_SIZEOF(links), 0ULL};
+    VerbaLinea path_line = {path, EMBED_SIZEOF(path), 0ULL};
     EMBED_CALL(install_shared.joined, InstallCtx, .line = &links_line, .folder = args->folder, .name = INSTALL_LINKS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = links))
     {
@@ -109,7 +109,7 @@ void install_home(const InstallCtx *args)
     char home[PATH_MAX_LEN];
     home[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
-                     .capacity = sizeof(home));
+                     .capacity = EMBED_SIZEOF(home));
     mmgr_line_put(args->line, home);
     (void)mmgr_line_finish(args->line);
 }

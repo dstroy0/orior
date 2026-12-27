@@ -20,7 +20,7 @@ unsigned long long omega_count(const OmegaCounts *counts, unsigned int length, u
 
 void omega_count_all(OmegaCounts *counts)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts->count, .bytes = sizeof(counts->count), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts->count, .bytes = EMBED_SIZEOF(counts->count), .val = 0);
     for (unsigned int length = 2u; length <= counts->length; length += 1u)
     {
         for (unsigned int depth = 0u; depth < length; depth += 1u)
@@ -77,7 +77,7 @@ void omega_unrank(const OmegaCounts *counts, unsigned int length, unsigned int d
 void omega_refused(const char *why)
 {
     static const char s_head[] = "chaitin_omega: ";
-    platform_terminal_write(1, s_head, (unsigned long long)(sizeof(s_head) - 1u));
+    platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));
     platform_terminal_write(
         1, why,
         (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = why, .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -90,7 +90,7 @@ void omega_refused(const char *why)
 void *omega_taken(unsigned long long count, unsigned long long size, int ephemeral)
 {
     void *const cell = platform_cell_taken(count * size, (unsigned int)platform_place_g_program_owner, ephemeral);
-    if ((cell == NULL) && ((count * size) != 0ULL))
+    if ((cell == EMBED_NULL) && ((count * size) != 0ULL))
     {
         omega_refused("the pool gave no cell");
     }
@@ -126,7 +126,7 @@ embed_word omega_rewrite_room(unsigned int tokens)
 
 static void omega_tokens_taken(OmegaTokens *term, embed_word room, int ephemeral)
 {
-    term->token = (int *)omega_taken(room, sizeof(int), ephemeral);
+    term->token = (int *)omega_taken(room, EMBED_SIZEOF(int), ephemeral);
     term->count = 0u;
     term->room = room;
 }
@@ -137,8 +137,8 @@ void omega_rewrite_taken(OmegaRewrite *rewrite, embed_word room, int ephemeral)
     omega_tokens_taken(&rewrite->term, room, ephemeral);
     omega_tokens_taken(&rewrite->next, room, ephemeral);
     omega_tokens_taken(&rewrite->stored, room, ephemeral);
-    rewrite->ends = (embed_word *)omega_taken(room + 1u, sizeof(embed_word), ephemeral);
-    rewrite->stored_ends = (embed_word *)omega_taken(room + 1u, sizeof(embed_word), ephemeral);
+    rewrite->ends = (embed_word *)omega_taken(room + 1u, EMBED_SIZEOF(embed_word), ephemeral);
+    rewrite->stored_ends = (embed_word *)omega_taken(room + 1u, EMBED_SIZEOF(embed_word), ephemeral);
 }
 
 // the tables of a rewrite given back [TAKES OWNERSHIP]
@@ -252,7 +252,8 @@ static void omega_appended(OmegaTokens *term, const int *from, embed_word count)
     {
         omega_refused("a term passes its room");
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &term->token[term->count], .src = from, .bytes = count * sizeof(int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &term->token[term->count], .src = from,
+               .bytes = count * EMBED_SIZEOF(int));
     term->count += count;
 }
 
@@ -333,8 +334,9 @@ static int omega_grows_forever(const OmegaTokens *stored, const embed_word *stor
         const embed_word size = stored_ends[from] - from;
         for (unsigned int to = from + 1u; to <= range; to += 1u)
         {
-            if (((ends[to] - to) == size) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stored->token[from],
-                                                         .other = &term->token[to], .bytes = size * sizeof(int)) == 0))
+            if (((ends[to] - to) == size) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stored->token[from], .other = &term->token[to],
+                            .bytes = size * EMBED_SIZEOF(int)) == 0))
             {
                 return 1;
             }
@@ -348,7 +350,7 @@ static int omega_same(const OmegaTokens *left, const OmegaTokens *right)
 {
     return (left->count == right->count) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->token, .other = right->token,
-                       .bytes = left->count * sizeof(int)) == 0);
+                       .bytes = left->count * EMBED_SIZEOF(int)) == 0);
 }
 
 // Normal order under a step and a size budget, watched by Brent's cycle finder and the growth proof above. The call
@@ -425,15 +427,15 @@ OmegaFate omega_run(OmegaRewrite *rewrite, unsigned int steps, unsigned int toke
 // The text of the ledger at `path`, read once through the run where the run holds it (qry_member_file_blob), and its
 // length into `length`. The text lives as long as the process, and the caller does not give it back. A stop in a write
 // can cut the last line short. Then the call adds a line end to the ledger, and the next line starts a line of its own.
-// NULL where the ledger is neither the run's nor the disk's
+// EMBED_NULL where the ledger is neither the run's nor the disk's
 const char *omega_text_read(const char *path, embed_word *length)
 {
     *length = 0u;
-    const unsigned char *text = NULL;
+    const unsigned char *text = EMBED_NULL;
     unsigned long long size = 0ULL;
     if (!qry_member_file_blob(path, &text, &size))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if ((size != 0ULL) && (text[size - 1ULL] != '\n'))
     {
@@ -452,7 +454,7 @@ embed_word omega_text_lines(const char *text, embed_word length)
     embed_word lines = 0u;
     embed_word at = 0u;
     const char *newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '\n');
-    while (newline != NULL)
+    while (newline != EMBED_NULL)
     {
         lines += 1u;
         at = (embed_word)(newline - text) + 1u;
@@ -473,7 +475,7 @@ int omega_text_line(const char *text, embed_word length, embed_word *at, char *l
     }
     const char *const newline =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[*at], .cap = length - *at, .byte = '\n');
-    if (newline == NULL)
+    if (newline == EMBED_NULL)
     {
         return 0;
     }

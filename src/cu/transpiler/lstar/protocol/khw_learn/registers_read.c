@@ -35,13 +35,14 @@ void khw_predicate_runs_read(KhwAnswered *form)
         unsigned int bits = 0u;
         form->place[run] = KHW_PLACE_NONE;
         form->type[run] = KHW_TYPE_REGISTER;
-        if (!khw_field_covering(form->first[run], form->last[run], field, sizeof(field), &first, &bits))
+        if (!khw_field_covering(form->first[run], form->last[run], field, EMBED_SIZEOF(field), &first, &bits))
         {
             continue;
         }
         const unsigned long long value = khw_run_read(form->low, form->high, first, first + bits - 1u);
         int predicate = 0;
-        for (unsigned int each = 0u; each < (sizeof(s_predicate_fields) / sizeof(s_predicate_fields[0])); each += 1u)
+        for (unsigned int each = 0u; each < (EMBED_SIZEOF(s_predicate_fields) / EMBED_SIZEOF(s_predicate_fields[0]));
+             each += 1u)
         {
             predicate =
                 predicate || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR,

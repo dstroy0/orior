@@ -47,7 +47,7 @@ static int asm_printer_program_layout(AsmPrinterProgram *program, VerbaLinea *er
 int asm_printer_ruleset_build(const Ruleset *rules, const TargetInfo *target, const char *header,
                               AsmPrinterRuleset *text_rules, VerbaLinea *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = sizeof(*text_rules), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = EMBED_SIZEOF(*text_rules), .val = 0);
     if ((rules->schema->form_count != OPCODE_COUNT) || (rules->schema->bank_count != REGCLASS_COUNT) ||
         (rules->schema->fixed_count != PHYSREG_COUNT))
     {
@@ -56,16 +56,16 @@ int asm_printer_ruleset_build(const Ruleset *rules, const TargetInfo *target, co
     }
     const unsigned int scratch_banks[3] = {REGCLASS_TEMPORARY, REGCLASS_WIDE, REGCLASS_PREDICATE};
     text_rules->scratch.words = ruleset_scratch(rules, scratch_banks);
-    text_rules->scratch.count = (text_rules->scratch.words != NULL) ? (4ULL * OPCODE_COUNT) : 0ULL;
+    text_rules->scratch.count = (text_rules->scratch.words != EMBED_NULL) ? (4ULL * OPCODE_COUNT) : 0ULL;
     text_rules->scalars = ruleset_scalars(rules);
     AsmPrinterFlat flat;
-    if ((text_rules->scratch.words == NULL) || (asm_printer_flatten(rules, target, header, &flat) == 0))
+    if ((text_rules->scratch.words == EMBED_NULL) || (asm_printer_flatten(rules, target, header, &flat) == 0))
     {
         mmgr_line_put(error, "the pool cannot meet the assembly printer");
         return 0;
     }
     AsmPrinterMemory memory;
-    memory.cell = NULL;
+    memory.cell = EMBED_NULL;
     AsmPrinterCoreBuild build{};
     build.rules = flat.rules;
     unsigned int step_capacity = ASM_PRINTER_STEP_CAPACITY;
@@ -118,10 +118,10 @@ void asm_printer_ruleset_release(AsmPrinterRuleset *text_rules)
     for (unsigned int table = 0u; table < ASM_PRINTER_TABLES; table += 1u)
     {
         asm_printer_words_ended(&text_rules->program.values[table]);
-        text_rules->program.tables[table].values = NULL;
+        text_rules->program.tables[table].values = EMBED_NULL;
     }
     platform_cell_released(text_rules->program.steps, platform_place_g_program_owner);
-    text_rules->program.steps = NULL;
+    text_rules->program.steps = EMBED_NULL;
     text_rules->program.step_count = 0u;
 }
 
@@ -186,8 +186,8 @@ static int asm_printer_host_records(const AsmPrinterLists *forms, const MachineI
                                     AsmPrinterHostRun *run, unsigned long long *record_count, unsigned long long *lanes,
                                     VerbaLinea *error_message)
 {
-    run->record_first = (unsigned long long *)asm_printer_host_cell(count, sizeof(unsigned long long));
-    if (run->record_first == NULL)
+    run->record_first = (unsigned long long *)asm_printer_host_cell(count, EMBED_SIZEOF(unsigned long long));
+    if (run->record_first == EMBED_NULL)
     {
         mmgr_line_put(error_message, "the pool cannot meet the host oracle");
         return 0;
@@ -211,9 +211,9 @@ static int asm_printer_host_records(const AsmPrinterLists *forms, const MachineI
         return 0;
     }
     run->records =
-        (unsigned int *)asm_printer_host_cell(*record_count * ASM_PRINTER_RECORD_LIMBS, sizeof(unsigned int));
-    run->record_lanes = (unsigned long long *)asm_printer_host_cell(*record_count, sizeof(unsigned long long));
-    if ((run->records == NULL) || (run->record_lanes == NULL))
+        (unsigned int *)asm_printer_host_cell(*record_count * ASM_PRINTER_RECORD_LIMBS, EMBED_SIZEOF(unsigned int));
+    run->record_lanes = (unsigned long long *)asm_printer_host_cell(*record_count, EMBED_SIZEOF(unsigned long long));
+    if ((run->records == EMBED_NULL) || (run->record_lanes == EMBED_NULL))
     {
         mmgr_line_put(error_message, "the pool cannot meet the host oracle");
         asm_printer_host_ended(run);
@@ -242,7 +242,7 @@ int asm_printer_counted(const AsmPrinterRuleset *text_rules, const MachineInstr 
 {
     const AsmPrinterLists forms = asm_printer_lists(text_rules);
     AsmPrinterHostRun run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     if (asm_printer_host_records(&forms, items, count, &run, records, lanes, error_message) == 0)
     {
         return 0;
@@ -261,7 +261,7 @@ int asm_printer_host(const AsmPrinterRuleset *text_rules, const MachineInstr *it
 {
     const AsmPrinterLists forms = asm_printer_lists(text_rules);
     AsmPrinterHostRun run;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
     unsigned long long record_count = 0ULL;
     unsigned long long lanes = 0ULL;
     if (asm_printer_host_records(&forms, items, count, &run, &record_count, &lanes, error_message) == 0)
@@ -269,9 +269,9 @@ int asm_printer_host(const AsmPrinterRuleset *text_rules, const MachineInstr *it
         return 0;
     }
     const unsigned int out_limbs = text_rules->program.layout.out_limbs;
-    run.index = (unsigned int *)asm_printer_host_cell(lanes, sizeof(unsigned int));
-    run.out = (unsigned int *)asm_printer_host_cell(lanes * out_limbs, sizeof(unsigned int));
-    if ((run.index == NULL) || (run.out == NULL))
+    run.index = (unsigned int *)asm_printer_host_cell(lanes, EMBED_SIZEOF(unsigned int));
+    run.out = (unsigned int *)asm_printer_host_cell(lanes * out_limbs, EMBED_SIZEOF(unsigned int));
+    if ((run.index == EMBED_NULL) || (run.out == EMBED_NULL))
     {
         mmgr_line_put(error_message, "the pool cannot meet the host oracle");
         asm_printer_host_ended(&run);

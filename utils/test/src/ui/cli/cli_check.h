@@ -36,7 +36,7 @@ const Json *cli_check_parsed(const char *text, unsigned long long size, unsigned
 // a string member of a node of the shared tree, the empty text where it has none
 const char *cli_check_member_text(unsigned int node, const char *name);
 // The first finding of the shared tree's array `found`, a build file's diagnostics. Its code is `code` and its message
-// contains `part`, each where it is not NULL. Returns its node, JSON_NONE where none is
+// contains `part`, each where it is not EMBED_NULL. Returns its node, JSON_NONE where none is
 unsigned int cli_check_finding(unsigned int found, const char *code, const char *part);
 // whether one of the completion items shows `label`
 int cli_check_completes(const Completions *items, const char *label);
@@ -47,7 +47,7 @@ const Completions *cli_check_build_completed(const char *root, const char *path,
 void cli_check_server(const char *name, unsigned int port, char *host, unsigned int *at);
 // the checks' count and their failures printed: the code to exit with, 1 where one failed
 int cli_on_check(void);
-// The frame of the view under `key`, built and read into the checks' own buffer, NULL for none. The next read
+// The frame of the view under `key`, built and read into the checks' own buffer, EMBED_NULL for none. The next read
 // replaces it. The kept read reads the frame the view built last, and builds none
 const ViewFrame *cli_check_frame(const char *key);
 const ViewFrame *cli_check_frame_last(const char *key);

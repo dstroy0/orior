@@ -16,20 +16,20 @@ int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_b
         const embed_word capacity = (embed_word)tree->leaf_count + 1u;
         // The bodies last in the tree until its frames go back. No call below the caller holds that life: the
         // persistent tier
-        tree->body_id = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+        tree->body_id = (unsigned int *)platform_cell_taken(capacity * EMBED_SIZEOF(unsigned int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         tree->body_parent = (unsigned int *)platform_cell_taken(
-            capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         tree->body_state = (unsigned int *)platform_cell_cleared(
-            capacity, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        ok = (tree->body_id != NULL) && (tree->body_parent != NULL) && (tree->body_state != NULL);
+            capacity, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        ok = (tree->body_id != EMBED_NULL) && (tree->body_parent != EMBED_NULL) && (tree->body_state != EMBED_NULL);
         widest = (tree->leaf_count > widest) ? tree->leaf_count : widest;
     }
-    int *const heaviest = (int *)platform_cell_taken((embed_word)widest * sizeof(int), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY);
+    int *const heaviest = (int *)platform_cell_taken((embed_word)widest * EMBED_SIZEOF(int),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const arrivals = (unsigned int *)platform_cell_taken(
-        (embed_word)widest * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (heaviest != NULL) && (arrivals != NULL);
+        (embed_word)widest * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (heaviest != EMBED_NULL) && (arrivals != EMBED_NULL);
     unsigned int next_id = 0u;
     for (unsigned int body = 0u; ok && (frame_count != 0u) && (body < frames[0].leaf_count); body += 1u)
     {
@@ -41,7 +41,7 @@ int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_b
     for (unsigned int frame = 0u; ok && (frame < frame_count); frame += 1u)
     {
         TreeFrame *const tree = &frames[frame];
-        const int follows = (tree->step_next != 0u) && ((frame + 1u) < frame_count) && (tree->forward != NULL);
+        const int follows = (tree->step_next != 0u) && ((frame + 1u) < frame_count) && (tree->forward != EMBED_NULL);
         if (follows == 0)
         {
             for (unsigned int body = 0u; body < tree->leaf_count; body += 1u)
@@ -73,7 +73,8 @@ int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_b
         }
         for (unsigned int body = 0u; body < later->leaf_count; body += 1u)
         {
-            const unsigned int at_face = (later->touches != NULL) ? (unsigned int)(later->touches[body] != 0u) : 0u;
+            const unsigned int at_face =
+                (later->touches != EMBED_NULL) ? (unsigned int)(later->touches[body] != 0u) : 0u;
             if (arrivals[body] != 0u)
             {
                 later->body_id[body] = tree->body_id[(unsigned int)heaviest[body]];
@@ -81,7 +82,7 @@ int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_b
                 later->body_state[body] = (arrivals[body] > 1u) ? BODY_MERGED : 0u;
                 continue;
             }
-            const int source = (later->backward != NULL) ? later->backward[body] : -1;
+            const int source = (later->backward != EMBED_NULL) ? later->backward[body] : -1;
             const unsigned int split = (unsigned int)((source >= 0) && (tree->forward[(unsigned int)source] >= 0));
             later->body_id[body] = next_id;
             next_id += 1u;
@@ -93,7 +94,7 @@ int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_b
             const int onto = tree->forward[body];
             const unsigned int carried =
                 (unsigned int)((onto >= 0) && (heaviest[(unsigned int)(onto * (onto >= 0))] == (int)body));
-            const unsigned int at_face = (tree->touches != NULL) ? (unsigned int)(tree->touches[body] != 0u) : 0u;
+            const unsigned int at_face = (tree->touches != EMBED_NULL) ? (unsigned int)(tree->touches[body] != 0u) : 0u;
             const unsigned int ended = (onto >= 0) ? BODY_ABSORBED : ((at_face != 0u) ? BODY_LEFT : BODY_VANISHED);
             tree->body_state[body] |= (carried != 0u) ? 0u : ended;
         }

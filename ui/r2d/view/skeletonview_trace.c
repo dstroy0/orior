@@ -52,7 +52,7 @@ void skeletonview_trace_draw(const SkeletonviewCtx *args)
             continue;
         }
         char text[48];
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
         mmgr_line_put(&line, s_trace_words[at]);
         mmgr_line_put(&line, " ");
         mmgr_line_decimal(&line, mesh->trace[at], 1u);

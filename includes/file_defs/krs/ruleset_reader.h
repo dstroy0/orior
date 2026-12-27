@@ -21,7 +21,7 @@ struct RulesetName
 #define PHYSREG_WRITTEN(name_, text_) {text_, 0u},
 
 // what a code generator needs from its ruleset. That is the file of the read, and the toolchain and header of its path.
-// Each is NULL where it takes the one that the file names. It is also the forms, banks and fixed registers
+// Each is EMBED_NULL where it takes the one that the file names. It is also the forms, banks and fixed registers
 // that the code generator names
 struct RulesetSchema
 {
@@ -168,13 +168,13 @@ unsigned int ruleset_parameter_place(const Ruleset *rules, const char *form, con
 
 // Form `name` of `rules` written onto `text`, its `count` arguments in the order of its parameters. The scratch of a
 // construct comes from `scratch`. Where the arguments are not as many as the form takes, the call sets `broken` and
-// writes nothing. A `scratch` of NULL is a writer with no scratch to give: a construct that takes scratch breaks the
-// writing
+// writes nothing. A `scratch` of EMBED_NULL is a writer with no scratch to give: a construct that takes scratch breaks
+// the writing
 void ruleset_write_taking(const Ruleset *rules, VerbaLinea *text, unsigned int name, const char *const *arguments,
                           unsigned int count, const ScratchRegisters *scratch, int *broken);
 
 // The scratch that each form of `rules` takes in one write, four words a form, by its place in the schema. The caller
-// gives the cell back. NULL where the pool cannot meet the cell. The words are the registers that it takes of
+// gives the cell back. EMBED_NULL where the pool cannot meet the cell. The words are the registers that it takes of
 // the banks at places banks[0], banks[1] and banks[2]. The fourth is 1 where it takes one of any other bank.
 //
 // A form that the ruleset gives as its text takes none. A construct takes each scratch register that it names once,

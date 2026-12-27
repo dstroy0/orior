@@ -23,7 +23,7 @@ unsigned int skeleton_step_mesh_linked_called(const SkeletonStepCfg *args)
     {
         // the rows take their new lines before the next bake. The linked mesh is the pick of the tree and the selection
         // of the viewport
-        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
         const unsigned int row = skeleton_call_tree_row_lined(&(SkeletonCallCfg){
             .state = args->state, .kinds = R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT), .line_u64 = line});
         job_ring_run(args->state->jobs->ring, args->state->jobs->tree_picked, &(R2dSkeletonEditorCfg){.at = row});
@@ -70,7 +70,7 @@ unsigned int skeleton_step_mesh_turned_called(const SkeletonStepCfg *args)
     {
         // The rows take their new lines and Mesh its new state before the next bake. A new mesh is the selection of the
         // viewport, and a region is not
-        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
         skeleton_act_vertices_shaped_called(
             &(SkeletonActCfg){.state = args->state,
                               .owns = args->owns,
@@ -83,15 +83,15 @@ void skeleton_step_mesh_reviewed(const SkeletonStepCfg *args)
 {
     skeleton_work_mesh_places_put(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     // the pose bake reads the text again as the viewport now shows it, or goes where the store has the frame
-    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
 }
 
 void skeleton_step_mesh_ended(const SkeletonStepCfg *args)
 {
     skeleton_work_mesh_dropped(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, EMBED_NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, EMBED_NULL);
 }
 
 int skeleton_step_mesh_left(const SkeletonStepCfg *args)
@@ -137,7 +137,7 @@ void skeleton_step_mesh_edited_called(const SkeletonStepCfg *args)
     edit->on = 1;
     edit->own = 0;
     edit->tool = R2D_SKELETON_MESH_MODIFY;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = edit->picks, .val = 0, .bytes = sizeof(edit->picks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = edit->picks, .val = 0, .bytes = EMBED_SIZEOF(edit->picks));
     // the bits of the viewport can name vertices that an edit deletes
     (void)skeleton_edit_vertices_emptied_called(
         &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .args = args->args});
@@ -214,7 +214,7 @@ int skeleton_step_mesh_picked_called(const SkeletonStepCfg *args)
     {
         return skeleton_step_mesh_trace_turned(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
     }
-    const Reddo2dEditCfg none = {.mesh_read = NULL};
+    const Reddo2dEditCfg none = {.mesh_read = EMBED_NULL};
     const int changed = skeleton_act_mesh_changed(
         &(SkeletonActCfg){.state = args->state,
                           .owns = args->owns,
@@ -267,7 +267,7 @@ unsigned int skeleton_step_mesh_drawn_pressed(const SkeletonStepCfg *args)
     }
     if ((found != REDDO2D_NONE) && (args->args->at >= 2u))
     {
-        const embed_word rest = 2u * (embed_word)(edit->drawn_count - found - 1u) * sizeof(float);
+        const embed_word rest = 2u * (embed_word)(edit->drawn_count - found - 1u) * EMBED_SIZEOF(float);
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &edit->drawn[2u * found], .src = &edit->drawn[2u * (found + 1u)],
                    .bytes = rest);
         edit->drawn_count -= 1u;
@@ -388,7 +388,7 @@ unsigned int skeleton_step_mesh_pressed_called(const SkeletonStepCfg *args)
             skeleton_call_toasted(
                 &(SkeletonCallCfg){.state = args->state,
                                    .owns = args->owns,
-                                   .toast = &(R2dSkeletonToast){.action = "Delete", .things = {"Edges", NULL}}});
+                                   .toast = &(R2dSkeletonToast){.action = "Delete", .things = {"Edges", EMBED_NULL}}});
         }
         return goes ? R2D_SKELETON_PATH_EDITED : R2D_SKELETON_PATH_REFUSED;
     }
@@ -594,7 +594,7 @@ int skeleton_step_paths_boxed(const SkeletonStepCfg *args)
     for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
-        unsigned long long *own = (args->owns->shape->shape == (outline->slot + 1u)) ? picks : NULL;
+        unsigned long long *own = (args->owns->shape->shape == (outline->slot + 1u)) ? picks : EMBED_NULL;
         // the Weights tool selects vertices of each attachment of the selection
         for (unsigned int other = 0u; weighs && (other < args->state->weights_others->count); other += 1u)
         {
@@ -603,7 +603,7 @@ int skeleton_step_paths_boxed(const SkeletonStepCfg *args)
                             &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = outline->slot})
                       : own;
         }
-        if ((outline->attachment == REDDO2D_NONE) || (own == NULL))
+        if ((outline->attachment == REDDO2D_NONE) || (own == EMBED_NULL))
         {
             continue;
         }
@@ -667,10 +667,10 @@ void skeleton_step_shape_followed(const SkeletonStepCfg *args)
     }
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
-    const unsigned int at = (pose != NULL) ? skeleton_read_vertices_shown(&(SkeletonReadCfg){
-                                                 .state = args->state, .skeleton = args->skeleton, .pose = pose})
-                                           : REDDO2D_NONE;
-    if (pose != NULL)
+    const unsigned int at = (pose != EMBED_NULL) ? skeleton_read_vertices_shown(&(SkeletonReadCfg){
+                                                       .state = args->state, .skeleton = args->skeleton, .pose = pose})
+                                                 : REDDO2D_NONE;
+    if (pose != EMBED_NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
     }
@@ -775,7 +775,7 @@ int skeleton_step_vertices_pasted(const SkeletonStepCfg *args)
     // the paste gives the places, and a place off the press makes the move
     const int taken = skeleton_step_vertices_dragged(&(SkeletonStepCfg){
         .state = args->state, .owns = args->owns, .key = args->key, .x = 1.0f, .y = 0.0f, .keep = 0u});
-    args->owns->vertex_drag->paste = NULL;
+    args->owns->vertex_drag->paste = EMBED_NULL;
     skeleton_edit_vertices_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
     return taken;
 }

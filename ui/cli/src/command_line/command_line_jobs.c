@@ -30,7 +30,7 @@ static void jobs_test_print(const CliTestEachCfg *args)
 {
     unsigned int *const count = args->context;
     char line[PATH_MAX_LEN * 2u];
-    VerbaLinea out = {line, sizeof(line), 0ULL};
+    VerbaLinea out = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&out, args->test->id);
     mmgr_line_put(&out, "  line ");
     mmgr_line_decimal(&out, args->test->line + 1u, 1u);
@@ -60,29 +60,29 @@ int command_line_tests_list(const CommandLineRootCtx *args)
             Json json;
         } CliTestsListWorkState;
         CliTestsListWorkState *const work_state =
-            g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_command_line_owner);
-        if (work_state == NULL)
+            g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*work_state), g_command_line_owner);
+        if (work_state == EMBED_NULL)
         {
             EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                        .text = command_line_message("command-line-jobs.not-enough-memory-list"));
             return NO_CODE;
         }
-        VerbaLinea found = {work_state->found, sizeof(work_state->found), 0ULL};
+        VerbaLinea found = {work_state->found, EMBED_SIZEOF(work_state->found), 0ULL};
         mmgr_line_ch(&found, '[');
         EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = root, .each = jobs_test_write,
                    .context = &found);
         mmgr_line_ch(&found, ']');
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &work_state->json,
                    .node_json_node_pointer = work_state->node,
-                   .nodes_max = sizeof(work_state->node) / sizeof(work_state->node[0]), .text_out = work_state->text,
-                   .text_max = sizeof(work_state->text));
+                   .nodes_max = EMBED_SIZEOF(work_state->node) / EMBED_SIZEOF(work_state->node[0]),
+                   .text_out = work_state->text, .text_max = EMBED_SIZEOF(work_state->text));
         char quiet[256];
-        VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
-        const unsigned int tree =
-            EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &work_state->json,
-                       .text = work_state->found, .size = found.at, .tokens = work_state->token,
-                       .tokens_max = sizeof(work_state->token) / sizeof(work_state->token[0]), .err_msg = &ignored);
-        VerbaLinea pretty = {work_state->pretty, sizeof(work_state->pretty), 0ULL};
+        VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
+        const unsigned int tree = EMBED_CALL(
+            json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &work_state->json,
+            .text = work_state->found, .size = found.at, .tokens = work_state->token,
+            .tokens_max = EMBED_SIZEOF(work_state->token) / EMBED_SIZEOF(work_state->token[0]), .err_msg = &ignored);
+        VerbaLinea pretty = {work_state->pretty, EMBED_SIZEOF(work_state->pretty), 0ULL};
         if (tree != JSON_NONE)
         {
             EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &work_state->json, .node = tree,
@@ -125,7 +125,7 @@ static int cli_jobs_list_with(const CommandLineWordCtx *args, CliJobsListCell *c
         const CatalogJob *const job = &catalog->job[at];
         const char *const id =
             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = job->id);
-        if ((args->word_text != NULL) &&
+        if ((args->word_text != EMBED_NULL) &&
             !EMBED_CALL(command_line_internal.contains_word, CommandLineCommandLineCtx, .text = id,
                         .word_text = args->word_text) &&
             !EMBED_CALL(command_line_internal.contains_word, CommandLineCommandLineCtx,
@@ -165,7 +165,7 @@ static int cli_jobs_list_with(const CommandLineWordCtx *args, CliJobsListCell *c
         const char *const about =
             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = job->about);
         char line_text[1u << 16u];
-        VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+        VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
         mmgr_line_put(&line, id);
         for (unsigned long long characters =
                  EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = id,
@@ -194,13 +194,13 @@ static int cli_jobs_list_with(const CommandLineWordCtx *args, CliJobsListCell *c
 
 int command_line_jobs_list(const CommandLineWordCtx *args)
 {
-    CliJobsListCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
-    if (cell == NULL)
+    CliJobsListCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_command_line_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_jobs_list_with(args, cell);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return done;
@@ -217,7 +217,7 @@ static void jobs_line_out(const EachLineSizeCfg *args)
 static void jobs_show(const EachDisplayedCfg *args)
 {
     char line[1u << 16u];
-    VerbaLinea out = {line, sizeof(line), 0ULL};
+    VerbaLinea out = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&out, "  $ ");
     mmgr_line_put(&out, args->displayed);
     EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = line,
@@ -232,7 +232,7 @@ void command_line_job_show(const CommandLineRootCtx *args)
     char line_text[1u << 16u];
     EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx,
                .text = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = one->id));
-    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+    VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
     mmgr_line_put(&line, "  title  ");
     mmgr_line_put(&line,
                   EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = one->title));
@@ -249,7 +249,7 @@ void command_line_job_show(const CommandLineRootCtx *args)
         EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = "");
         EMBED_CALL(command_line_text_internal.wrap, CommandLineTextCtx, .text = about,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = about, .cap = POOL_BYTES}), .lead = "  ", .max = max,
-                   .each = jobs_line_out, .context = NULL);
+                   .each = jobs_line_out, .context = EMBED_NULL);
     }
     if (one->params > 0u)
     {
@@ -279,7 +279,7 @@ void command_line_job_show(const CommandLineRootCtx *args)
                 continue;
             }
             char choices_text[1u << 16u];
-            VerbaLinea choices = {choices_text, sizeof(choices_text), 0ULL};
+            VerbaLinea choices = {choices_text, EMBED_SIZEOF(choices_text), 0ULL};
             for (unsigned int choice = 0u; choice < param->choices; choice += 1u)
             {
                 mmgr_line_put(&choices, (choice > 0u) ? ", " : "");
@@ -288,24 +288,24 @@ void command_line_job_show(const CommandLineRootCtx *args)
             }
             EMBED_CALL(command_line_text_internal.wrap, CommandLineTextCtx, .text = choices_text,
                        .size = mmgr_line_ok(&choices) ? choices.at : 0ULL, .lead = "      ", .max = max,
-                       .each = jobs_line_out, .context = NULL);
+                       .each = jobs_line_out, .context = EMBED_NULL);
         }
     }
     EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = "");
     EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = "runs");
     char why[4096];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Values *const values = g_platform_guard->temporary_buf_alloc(sizeof(*values), g_command_line_owner);
-    if (values == NULL)
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Values *const values = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*values), g_command_line_owner);
+    if (values == EMBED_NULL)
     {
         mmgr_line_put(&err_msg, command_line_message("command-line-jobs.cells-cannot-meet-values"));
     }
     const int displayed =
-        (values != NULL) &&
+        (values != EMBED_NULL) &&
         EMBED_CALL(command_line_catalog_internal.job_values, CommandLineCatalogCtx, .catalog = catalog,
-                   .job = args->job, .words = NULL, .count = 0u, .values = values, .err_msg = &err_msg) &&
+                   .job = args->job, .words = EMBED_NULL, .count = 0u, .values = values, .err_msg = &err_msg) &&
         EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = args->root, .catalog = catalog,
-                   .job = args->job, .values = values, .each = jobs_show, .context = NULL, .err_msg = &err_msg);
+                   .job = args->job, .values = values, .each = jobs_show, .context = EMBED_NULL, .err_msg = &err_msg);
     g_platform_guard->buf_release(values, g_command_line_owner);
     if (!displayed)
     {
@@ -336,7 +336,7 @@ EMBED_INLINE void jobs_err_prefix(const CommandLineJobsCtx *args)
 {
     const char *text = args->text;
     char line_text[1u << 16u];
-    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
+    VerbaLinea line = {line_text, EMBED_SIZEOF(line_text), 0ULL};
     mmgr_line_put(&line, args->lead);
     mmgr_line_put(&line, text);
     EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = line_text,
@@ -371,7 +371,7 @@ static void jobs_run_event(const EachEventCfg *args)
     {
         EMBED_CALL(jobs_err_prefix, CommandLineJobsCtx, .lead = "page ", .text = args->event->views[at]);
     }
-    if (args->event->made != NULL)
+    if (args->event->made != EMBED_NULL)
     {
         EMBED_CALL(jobs_err_prefix, CommandLineJobsCtx, .lead = "made ", .text = args->event->made);
     }
@@ -387,14 +387,15 @@ int command_line_job_run(const CommandLineRootCtx *args)
     const Catalog *catalog = args->catalog;
     unsigned int job = args->job;
     char why[4096];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Values *const values = g_platform_guard->temporary_buf_alloc(sizeof(*values), g_command_line_owner);
-    if ((values == NULL) ||
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Values *const values = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*values), g_command_line_owner);
+    if ((values == EMBED_NULL) ||
         !EMBED_CALL(command_line_catalog_internal.job_values, CommandLineCatalogCtx, .catalog = catalog, .job = job,
                     .words = args->words, .count = args->count, .values = values, .err_msg = &err_msg))
     {
-        mmgr_line_put(&err_msg,
-                      (values == NULL) ? command_line_message("command-line-jobs.cells-cannot-meet-values-2") : "");
+        mmgr_line_put(&err_msg, (values == EMBED_NULL)
+                                    ? command_line_message("command-line-jobs.cells-cannot-meet-values-2")
+                                    : "");
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         g_platform_guard->buf_release(values, g_command_line_owner);

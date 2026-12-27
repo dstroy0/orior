@@ -19,7 +19,7 @@
 static int bone_change_begun(R2dSkeletonRun *run, embed_word room, VerbaLinea *out)
 {
     run->cell = g_platform_guard->temporary_buf_alloc(room, run->owner);
-    if (run->cell == NULL)
+    if (run->cell == EMBED_NULL)
     {
         return 0;
     }
@@ -80,8 +80,8 @@ static int bone_change_parented(const R2dSkeletonBoneChangeCfg *args, int (*edit
 }
 
 // The slots with a bit in `slot_picks_read` with new chains by the call `edit` of the tree. The bone that each `slot`
-// had goes into `rode_out`. The chain after those of the slots goes into `name_out`, NULL for none. 1, or 0 for no
-// change
+// had goes into `rode_out`. The chain after those of the slots goes into `name_out`, EMBED_NULL for none. 1, or 0 for
+// no change
 static int bone_change_slots_moved(const R2dSkeletonBoneChangeCfg *args, int (*edit)(const Reddo2dEditTreeCfg *own))
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -90,8 +90,8 @@ static int bone_change_slots_moved(const R2dSkeletonBoneChangeCfg *args, int (*e
         (args->slot < skeleton->count.slots)
             ? g_platform_guard->temporary_buf_alloc((embed_word)(REDDO2D_SLOTS + 1u) * REDDO2D_CHAIN_BYTES,
                                                     args->run->owner)
-            : NULL;
-    if (chains == NULL)
+            : EMBED_NULL;
+    if (chains == EMBED_NULL)
     {
         return 0;
     }
@@ -107,7 +107,7 @@ static int bone_change_slots_moved(const R2dSkeletonBoneChangeCfg *args, int (*e
         own.count += (((args->slot_picks_read[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL) ? 1u : 0u;
     }
     const int made = bone_change_parented(&own, edit, REDDO2D_PIECES_RENAME);
-    if (made && (args->name_out != NULL))
+    if (made && (args->name_out != EMBED_NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->name_out, .src = chains[own.count],
                    .bytes = REDDO2D_CHAIN_BYTES);
@@ -232,8 +232,8 @@ static void bone_change_bones_parented(const R2dSkeletonBoneChangeCfg *args, int
     // an order gives no new chain, and the names of the bones stay for the move after it
     char (*const chains)[REDDO2D_CHAIN_BYTES] =
         found ? g_platform_guard->temporary_buf_alloc((embed_word)args->count * REDDO2D_CHAIN_BYTES, args->run->owner)
-              : NULL;
-    if (chains == NULL)
+              : EMBED_NULL;
+    if (chains == EMBED_NULL)
     {
         return;
     }

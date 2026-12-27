@@ -43,13 +43,14 @@ static int raster_cells_taken(TesseraJobCells *list, embed_word cells, unsigned 
                               const DeviceProbe *staged, embed_word probe_count, const unsigned long long *occurrences,
                               RasterCells *taken)
 {
-    void *cell[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
-    int ok = tessera_job_cells_room(list, (unsigned long long)cells * sizeof(unsigned int), &cell[0]) &&
-             tessera_job_cells_room(list, sizeof(int), &cell[1]) &&
-             tessera_job_cells_in(list, corpus, corpus_len, &cell[2]) &&
-             tessera_job_cells_in(list, needle, needle_len, &cell[3]) &&
-             tessera_job_cells_in(list, staged, (unsigned long long)probe_count * sizeof(DeviceProbe), &cell[4]) &&
-             tessera_job_cells_in(list, occurrences, 256ULL * sizeof(unsigned long long), &cell[5]);
+    void *cell[6] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    int ok =
+        tessera_job_cells_room(list, (unsigned long long)cells * EMBED_SIZEOF(unsigned int), &cell[0]) &&
+        tessera_job_cells_room(list, EMBED_SIZEOF(int), &cell[1]) &&
+        tessera_job_cells_in(list, corpus, corpus_len, &cell[2]) &&
+        tessera_job_cells_in(list, needle, needle_len, &cell[3]) &&
+        tessera_job_cells_in(list, staged, (unsigned long long)probe_count * EMBED_SIZEOF(DeviceProbe), &cell[4]) &&
+        tessera_job_cells_in(list, occurrences, 256ULL * EMBED_SIZEOF(unsigned long long), &cell[5]);
     // Explicit casts read each cell as the words, the bytes and the records that it holds
     taken->staging = (unsigned int *)cell[0];
     taken->error = (int *)cell[1];
@@ -72,10 +73,10 @@ static int raster_cells_taken(TesseraJobCells *list, embed_word cells, unsigned 
 // where the host cell or the crossing errors
 static int raster_cells_narrowed(const unsigned int *staging, embed_word cells, unsigned int identity, embed_u8 *out)
 {
-    unsigned int *const result = (unsigned int *)platform_cell_taken((unsigned long long)(cells * sizeof(unsigned int)),
-                                                                     RASTER_PLACE, PLATFORM_TIER_TEMPORARY);
-    const int ok =
-        (result != NULL) && tessera_job_crossed_out(result, staging, (unsigned long long)cells * sizeof(unsigned int));
+    unsigned int *const result = (unsigned int *)platform_cell_taken(
+        (unsigned long long)(cells * EMBED_SIZEOF(unsigned int)), RASTER_PLACE, PLATFORM_TIER_TEMPORARY);
+    const int ok = (result != EMBED_NULL) &&
+                   tessera_job_crossed_out(result, staging, (unsigned long long)cells * EMBED_SIZEOF(unsigned int));
     for (embed_word cell = 0u; (ok != 0) && (cell < cells); cell += 1u)
     {
         out[cell] = (result[cell] == identity) ? (embed_u8)ORIOR_RASTER_EMPTY : (embed_u8)result[cell];
@@ -102,12 +103,13 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
     // agree on rarity, and both discard a census that a caller gives.
     (void)census;
 
-    if ((voxels == NULL) || (config == NULL) || (corpus == NULL) || (needle == NULL) || (config->width == 0u) ||
-        (config->height == 0u) || (config->depth == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
+    if ((voxels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
+        (config->width == 0u) || (config->height == 0u) || (config->depth == 0u) || (needle_len == 0u) ||
+        (needle_len > corpus_len))
     {
         return 0;
     }
-    if ((probes == NULL) && (probe_count != 0u))
+    if ((probes == EMBED_NULL) && (probe_count != 0u))
     {
         return 0;
     }
@@ -167,7 +169,7 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
                                (unsigned long long)corpus_len, taken.needle, (unsigned long long)needle_len,
                                taken.probes, (unsigned long long)probe_count, taken.occurrences,
                                (unsigned long long)corpus_len);
-        ok = (platform_device_waited()) && tessera_job_crossed_out(&error, taken.error, sizeof(int));
+        ok = (platform_device_waited()) && tessera_job_crossed_out(&error, taken.error, EMBED_SIZEOF(int));
     }
     // The layout errored on this configuration, exactly as the host returns 0 without writing a volume
     ok = ok && (error == 0) && raster_cells_narrowed(taken.staging, cells, identity, voxels);
@@ -179,12 +181,12 @@ extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *co
                                    embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
                                    const OriorRasterProbe *probes, embed_word probe_count)
 {
-    if ((pixels == NULL) || (config == NULL) || (corpus == NULL) || (needle == NULL) || (config->width == 0u) ||
-        (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
+    if ((pixels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
+        (config->width == 0u) || (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0;
     }
-    if ((probes == NULL) && (probe_count != 0u))
+    if ((probes == EMBED_NULL) && (probe_count != 0u))
     {
         return 0;
     }

@@ -50,7 +50,7 @@ typedef struct
     unsigned int root;
     const char *file;
 } JupyterDebugCtx;
-// the string a path of members names under `node`, NULL where it names none or no string
+// the string a path of members names under `node`, EMBED_NULL where it names none or no string
 EMBED_INLINE const char *jupyter_string_at(const JupyterDebugCtx *args)
 {
     const Json *json = args->json;
@@ -58,23 +58,23 @@ EMBED_INLINE const char *jupyter_string_at(const JupyterDebugCtx *args)
     const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = node, .name = args->first);
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                      .node = (args->second != NULL)
+                      .node = (args->second != EMBED_NULL)
                                   ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                                .object = member, .name = args->second)
                                   : member,
-                      .length_pointer = NULL);
+                      .length_pointer = EMBED_NULL);
 }
 
 // an error a reply gives written as `ename: evalue`
 EMBED_INLINE void jupyter_fail(const JupyterDebugCtx *args)
 {
     const char *const name = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = args->json, .node = args->node,
-                                        .first = "ename", .second = NULL);
+                                        .first = "ename", .second = EMBED_NULL);
     const char *const value = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = args->json, .node = args->node,
-                                         .first = "evalue", .second = NULL);
-    mmgr_line_put(args->err_msg, (name != NULL) ? name : command_line_message("jupyter-debug.error"));
+                                         .first = "evalue", .second = EMBED_NULL);
+    mmgr_line_put(args->err_msg, (name != EMBED_NULL) ? name : command_line_message("jupyter-debug.error"));
     mmgr_line_put(args->err_msg, ": ");
-    mmgr_line_put(args->err_msg, (value != NULL) ? value : "");
+    mmgr_line_put(args->err_msg, (value != EMBED_NULL) ? value : "");
 }
 
 // a whole text read as a port, a + before it as Rust takes one: 1, or 0 where it reads as none
@@ -118,8 +118,8 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
     const unsigned int content = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = args->root, .name = "content");
     const char *const status = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = &json, .node = content,
-                                          .first = "status", .second = NULL);
-    if ((status == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = status, .other = "ok", .cap = POOL_BYTES})))
+                                          .first = "status", .second = EMBED_NULL);
+    if ((status == EMBED_NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = status, .other = "ok", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "jupyter-debug.cannot-name-cell-s",
                                                .out = args->err_msg,
@@ -140,13 +140,13 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
                                         .object = content, .name = "user_expressions"),
                    .name = "port");
     const char *const listened_status = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = &json, .node = listened,
-                                                   .first = "status", .second = NULL);
-    if ((listened_status == NULL) ||
+                                                   .first = "status", .second = EMBED_NULL);
+    if ((listened_status == EMBED_NULL) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = listened_status, .other = "ok", .cap = POOL_BYTES})))
     {
         const char *const name = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = &json, .node = listened,
-                                            .first = "ename", .second = NULL);
-        if ((name != NULL) &&
+                                            .first = "ename", .second = EMBED_NULL);
+        if ((name != EMBED_NULL) &&
             (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "ModuleNotFoundError", .cap = POOL_BYTES})))
         {
             const char *const python = (kernel->spec.argv_count > 0u)
@@ -171,7 +171,7 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
     const char *const plain = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = &json, .node = listened,
                                          .first = "data", .second = "text/plain");
     unsigned int listening = 0u;
-    if ((plain == NULL) || !EMBED_CALL(jupyter_port_read, JupyterDebugCtx, .text = plain, .port = &listening))
+    if ((plain == EMBED_NULL) || !EMBED_CALL(jupyter_port_read, JupyterDebugCtx, .text = plain, .port = &listening))
     {
         mmgr_line_put(args->err_msg, command_line_message("jupyter-debug.debugpy-did-not-give"));
         return 0;
@@ -189,14 +189,14 @@ EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     char text[16384];
     char content[32768];
-    VerbaLinea code = {text, sizeof(text), 0ULL};
+    VerbaLinea code = {text, EMBED_SIZEOF(text), 0ULL};
     const char *const mark = cellul.find(
         &(CatenaFinitaCfg){.src = s_debug_next, .cap = POOL_BYTES, .other = "{file}", .other_cap = POOL_BYTES});
     mmgr_line_put_n(&code, s_debug_next, (unsigned long long)(mark - s_debug_next));
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &code, .text = args->file,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
     mmgr_line_put(&code, mark + 6);
-    VerbaLinea content_line = {content, sizeof(content), 0ULL};
+    VerbaLinea content_line = {content, EMBED_SIZEOF(content), 0ULL};
     mmgr_line_put(&content_line, "{\"code\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &content_line, .text = code.out,
                .length = code.at);
@@ -226,15 +226,15 @@ EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
     // the reply read into a tree taken to its size and given back
     Json json = {0};
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
+    VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = reply.out, .size = reply.at, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &unread, .owner = g_notebook_owner);
     const int read = EMBED_CALL(jupyter_reply_read, JupyterDebugCtx, .kernel = kernel, .reply_json = &json,
                                 .root = root, .port = args->port, .err_msg = err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return read;
 }
 

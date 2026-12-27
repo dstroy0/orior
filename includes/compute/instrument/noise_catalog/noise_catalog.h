@@ -115,7 +115,7 @@ typedef struct
 const NoiseCategory *noise_catalog_rows(void);
 
 // The names that Catalog.lean gives each value of a column, for the check against the Lean. `column` is 0 for the law,
-// then the support, the memory, the reading, the strip and the shape. A value past its column has no name: NULL
+// then the support, the memory, the reading, the strip and the shape. A value past its column has no name: EMBED_NULL
 const char *noise_catalog_value_name(unsigned int column, unsigned int value);
 
 // A set in the 16-bit lane: frame, then row, then column. The caller owns the samples

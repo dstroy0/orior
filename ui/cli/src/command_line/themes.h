@@ -116,7 +116,7 @@ void cli_theme_icon_remove(const CliThemesAtIconCfg *args);
 // the image of the theme `at` set to the path `image`, empty for none, with the share `share` in percent
 void cli_theme_image_set(const CliThemesAtImageCfg *args);
 // the first icon of `theme` whose pattern covers the file name `name`, `length` bytes, characters compared without
-// case: the icon, or NULL where none does
+// case: the icon, or EMBED_NULL where none does
 const CliThemeIcon *cli_theme_icon_match(const CliThemeNameCfg *args);
 // `theme` written into `out` as text to share, one member a line
 void cli_theme_text(const CliThemeOutCfg *args);

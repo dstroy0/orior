@@ -40,10 +40,10 @@ static const char *words_joined(unsigned int from, char *out, unsigned long long
 static const char *targets_of(const char *mode, const char *const *words, unsigned int count)
 {
     QueryContext context;
-    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = sizeof(context)});
+    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = EMBED_SIZEOF(context)});
     context.root = "T";
     QueryPairsMode read;
-    memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = sizeof(read)});
+    memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = EMBED_SIZEOF(read)});
     read.mode = mode;
     read.part = "sm_86";
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -51,10 +51,10 @@ static const char *targets_of(const char *mode, const char *const *words, unsign
         read.words[at] = words[at];
     }
     read.word_count = count;
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_pairs_words_internal.targets, QueryPairsWordsCtx, .context_read = &context, .mode = &read,
                .words = &s_words);
-    return words_joined(0u, s_out, sizeof(s_out));
+    return words_joined(0u, s_out, EMBED_SIZEOF(s_out));
 }
 
 void setUp(void)
@@ -69,30 +69,32 @@ void tearDown(void)
 
 void test_the_queues_target_is_the_stick(void)
 {
-    TEST_ASSERT_EQUAL_STRING("T/build/measuring_stick/measuring_stick.tsv", targets_of("queue", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("T/build/measuring_stick/measuring_stick.tsv", targets_of("queue", EMBED_NULL, 0u));
 }
 
 void test_the_pairs_targets_are_the_bridge_and_the_machine_file(void)
 {
-    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/Lstar.klq T/" QUERY_TABLE "/sm_86.khw", targets_of("pair", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/Lstar.klq T/" QUERY_TABLE "/sm_86.khw",
+                             targets_of("pair", EMBED_NULL, 0u));
 }
 
 void test_targets_use_forward_slashes_on_every_platform(void)
 {
     TEST_ASSERT_NULL(
-        cellul.chr(&(CatenaFinitaCfg){.src = targets_of("pair", NULL, 0u), .cap = POOL_BYTES, .byte = '\\'}));
+        cellul.chr(&(CatenaFinitaCfg){.src = targets_of("pair", EMBED_NULL, 0u), .cap = POOL_BYTES, .byte = '\\'}));
 }
 
 void test_the_stalls_target_is_the_machine_file(void)
 {
-    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.khw", targets_of("stall", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.khw", targets_of("stall", EMBED_NULL, 0u));
 }
 
 void test_the_costs_targets(void)
 {
-    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.kdm T/" QUERY_TABLE "/sm_86.khw", targets_of("cost", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.kdm T/" QUERY_TABLE "/sm_86.khw",
-                             targets_of("writings", NULL, 0u));
+                             targets_of("cost", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.kdm T/" QUERY_TABLE "/sm_86.khw",
+                             targets_of("writings", EMBED_NULL, 0u));
 }
 
 void test_the_curves_targets_are_its_own_words(void)
@@ -103,16 +105,16 @@ void test_the_curves_targets_are_its_own_words(void)
 
 void test_the_register_frame_and_fixed_modes_have_no_targets(void)
 {
-    TEST_ASSERT_EQUAL_STRING("", targets_of("register", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("", targets_of("frame", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("", targets_of("fixed", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("", targets_of("register", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("", targets_of("frame", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("", targets_of("fixed", EMBED_NULL, 0u));
 }
 
 void test_the_kernels_words(void)
 {
     static QueryFiles s_files;
     EMBED_CALL(query_loops_root.files_get, QueryLoopsRootCfg, .root = "T", .part = "sm_86", .files = &s_files);
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = EMBED_SIZEOF(s_words)});
     EMBED_CALL(query_pairs_part_internal.kernel_words, QueryPairsPartCtx, .words = &s_words, .part = "sm_86",
                .files = &s_files);
     TEST_ASSERT_EQUAL_UINT(6u, s_words.count);
@@ -149,7 +151,7 @@ static char s_calls[4096];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -158,13 +160,14 @@ static void called(const char *word)
 // whether `word` is among the steps taken
 static int called_any(const char *word)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_calls, .cap = sizeof(s_calls), .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) !=
-           NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_calls,
+                                          .cap = EMBED_SIZEOF(s_calls),
+                                          .other = word,
+                                          .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != EMBED_NULL;
 }
 
-// The step that fails, NULL for none. Then the step that ends with a code and that code. Last, whether the tree has a
-// crystal
+// The step that fails, EMBED_NULL for none. Then the step that ends with a code and that code. Last, whether the tree
+// has a crystal
 static const char *s_refused;
 static const char *s_coded;
 static long long s_code;
@@ -177,8 +180,9 @@ static char s_teed_words[4096];
 static int refused(const char *step, VerbaLinea *err_msg)
 {
     called(step);
-    const int fails = (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
-    if (fails && (err_msg != NULL))
+    const int fails =
+        (s_refused != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+    if (fails && (err_msg != EMBED_NULL))
     {
         mmgr_line_put(err_msg, "no ");
         mmgr_line_put(err_msg, step);
@@ -189,15 +193,16 @@ static int refused(const char *step, VerbaLinea *err_msg)
 // the code that the step `step` ends with
 static long long code_of(const char *step)
 {
-    return ((s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_coded, .cap = 64u})) ? s_code
-                                                                                                           : 0LL;
+    return ((s_coded != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_coded, .cap = 64u}))
+               ? s_code
+               : 0LL;
 }
 
-// `count` words into `out` with a space between each. Where `count` is 0, the words up to a NULL
+// `count` words into `out` with a space between each. Where `count` is 0, the words up to an EMBED_NULL
 static void joined(const char *const *words, unsigned int count, char *out, unsigned long long capacity)
 {
     VerbaLinea line = {out, capacity, 0ULL};
-    for (unsigned int at = 0u; (count != 0u) ? (at < count) : (words[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (count != 0u) ? (at < count) : (words[at] != EMBED_NULL); at += 1u)
     {
         mmgr_line_put(&line, (at == 0u) ? "" : " ");
         mmgr_line_put(&line, words[at]);
@@ -222,7 +227,7 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->binary, .src = args->name, .cap = QUERY_PATH_MAX_LEN});
     char step[64];
-    VerbaLinea line = {step, sizeof(step), 0ULL};
+    VerbaLinea line = {step, EMBED_SIZEOF(step), 0ULL};
     mmgr_line_put(&line, "tool:");
     mmgr_line_put(&line, args->name);
     (void)mmgr_line_finish(&line);
@@ -233,9 +238,9 @@ static int tool_given(const QueryLoopsErrMsgContextCfg *args)
 // decoder's step is "decoder"
 static int teed(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
-    joined(args->words, 0u, s_teed_words, sizeof(s_teed_words));
+    joined(args->words, 0u, s_teed_words, EMBED_SIZEOF(s_teed_words));
     unsigned int last = 0u;
-    while (args->words[last + 1u] != NULL)
+    while (args->words[last + 1u] != EMBED_NULL)
     {
         last += 1u;
     }
@@ -253,7 +258,7 @@ static int crystal_given(const QueryCapacityRootCtx *args)
 
 static int relay_given(const QueryCountFolderCtx *args)
 {
-    called((args->crystal != NULL) ? "with-crystal" : "no-crystal");
+    called((args->crystal != EMBED_NULL) ? "with-crystal" : "no-crystal");
     return !refused("relay", args->err_msg);
 }
 
@@ -262,7 +267,7 @@ static int latest_given(const QueryCountNameCtx *args)
     static const unsigned char s_blob[1] = {'x'};
     *args->bytes_u8s = s_blob;
     *args->size_pointer = 1ULL;
-    return !refused(args->name, NULL);
+    return !refused(args->name, EMBED_NULL);
 }
 
 static int configs_given(const QueryPairsPartContextCtx *args)
@@ -285,7 +290,7 @@ static int tools_given(const QueryPairsPartContextDryCtx *args)
 // a run of the identity: its step is its first word
 static int identity_given(const QueryPairsContextErrMsgRunCtx *args)
 {
-    joined(args->words_characters, args->count, s_identity_words, sizeof(s_identity_words));
+    joined(args->words_characters, args->count, s_identity_words, EMBED_SIZEOF(s_identity_words));
     *args->code = code_of(args->words_characters[0]);
     return !refused(args->words_characters[0], args->err_msg);
 }
@@ -337,7 +342,7 @@ static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryPairsMode s_mode;
 static char s_why[ERR_MSG_MAX_LEN];
-static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+static VerbaLinea s_err = {s_why, EMBED_SIZEOF(s_why), 0ULL};
 
 static const char *why_read(void)
 {
@@ -348,16 +353,16 @@ static const char *why_read(void)
 static void judged_set_up(void)
 {
     s_calls[0] = '\0';
-    s_refused = NULL;
-    s_coded = NULL;
+    s_refused = EMBED_NULL;
+    s_coded = EMBED_NULL;
     s_code = 0LL;
     s_crystal = 1;
     s_identity_words[0] = '\0';
     s_teed_words[0] = '\0';
     cli_unity_folder("pairs_judged", s_root);
-    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
+    memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = EMBED_SIZEOF(s_context)});
     s_context.root = s_root;
-    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = sizeof(s_mode)});
+    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = EMBED_SIZEOF(s_mode)});
     s_mode.part = "sm_86";
     s_mode.to = "sass";
     s_err.at = 0ULL;
@@ -411,7 +416,7 @@ static const char *identity_words_of(const char *mode, const char *rest)
 {
     static char s_expected[4096];
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {s_expected, sizeof(s_expected), 0ULL};
+    VerbaLinea line = {s_expected, EMBED_SIZEOF(s_expected), 0ULL};
     mmgr_line_put(&line, mode);
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_STICK "/engine", path));
@@ -515,7 +520,7 @@ void test_a_cost_and_the_writings_place_the_forms_and_hand_them_to_the_identity(
     char kdm[QUERY_PATH_MAX_LEN];
     char khw[QUERY_PATH_MAX_LEN];
     char rest[3 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {rest, sizeof(rest), 0ULL};
+    VerbaLinea line = {rest, EMBED_SIZEOF(rest), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, in_tree(QUERY_TABLE "/sm_86.kdm", kdm));
     mmgr_line_ch(&line, ' ');
@@ -570,7 +575,7 @@ void test_a_pairs_log_goes_through_the_decoder_into_the_bridge(void)
     char engine[QUERY_PATH_MAX_LEN];
     char klq[QUERY_PATH_MAX_LEN];
     char expected[3 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "orior_klq_decoder runs/pairs.qry ");
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_STICK "/engine", engine));
     mmgr_line_ch(&line, ' ');
@@ -595,7 +600,7 @@ void test_the_stick_is_sliced_answered_read_and_permuted(void)
     char work[QUERY_PATH_MAX_LEN];
     char klq[QUERY_PATH_MAX_LEN];
     char expected[3 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "permute ");
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_STICK "/measuring_stick_nvcc.sass", klq));
     mmgr_line_ch(&line, ' ');
@@ -611,7 +616,7 @@ void test_the_sticks_read_takes_the_sass_ruleset_or_the_given_ones(void)
     char work[QUERY_PATH_MAX_LEN];
     char klq[QUERY_PATH_MAX_LEN];
     char expected[3 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "read ");
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_WORK, work));
     mmgr_line_ch(&line, ' ');
@@ -693,7 +698,7 @@ void test_an_engines_read_back_listing_is_known_then_broken_over_the_read_rulese
     TEST_ASSERT_TRUE(called_any(" permute known broken end"));
     char path[QUERY_PATH_MAX_LEN];
     char expected[5 * QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    VerbaLinea line = {expected, EMBED_SIZEOF(expected), 0ULL};
     mmgr_line_put(&line, "broken ");
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_STICK "/measuring_stick_nvcc.sass", path));
     mmgr_line_ch(&line, ' ');

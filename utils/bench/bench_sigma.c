@@ -44,9 +44,9 @@ static int bench_table_once(const embed_u32 *corpus, embed_word corpus_len, cons
                             embed_word *order_out)
 {
     embed_u32 *const counts = (embed_u32 *)platform_cell_cleared(
-        sigma, sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        sigma, EMBED_SIZEOF(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
-    if (counts == NULL)
+    if (counts == EMBED_NULL)
     {
         return 0;
     }
@@ -57,7 +57,7 @@ static int bench_table_once(const embed_u32 *corpus, embed_word corpus_len, cons
 
     int taken[BENCH_CANDIDATES];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof taken, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = EMBED_SIZEOF(taken), .val = 0);
     for (embed_word place = 0u; place < BENCH_CANDIDATES; place += 1u)
     {
         embed_word rarest = BENCH_CANDIDATES;
@@ -162,14 +162,14 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const embed_word corpus_cap = 1u << 17;
-    embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(corpus_cap * sizeof(embed_u32),
+    embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(corpus_cap * EMBED_SIZEOF(embed_u32),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(corpus_cap, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 needle[BENCH_NEEDLE_LEN];
     embed_word order[BENCH_CANDIDATES];
 
-    if ((corpus == NULL) || (survivors == NULL))
+    if ((corpus == EMBED_NULL) || (survivors == EMBED_NULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -230,7 +230,7 @@ int program_main(int argc, char **argv)
 
     static const unsigned int shifts[] = {8u, 12u, 16u, 20u, 22u, 24u};
 
-    for (embed_word which = 0u; which < sizeof shifts / sizeof shifts[0]; which += 1u)
+    for (embed_word which = 0u; which < EMBED_SIZEOF(shifts) / EMBED_SIZEOF(shifts[0]); which += 1u)
     {
         const embed_word sigma = (embed_word)1u << shifts[which];
 
@@ -245,15 +245,15 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, "  2^");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(shifts[which]), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(shifts[which]), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 8u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(table_ms), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -261,15 +261,15 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(sigma * sizeof(embed_u32)), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(sigma * EMBED_SIZEOF(embed_u32)), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 14u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(oracle_ms), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -277,8 +277,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((corpus_cap - BENCH_NEEDLE_LEN) + 1u), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((corpus_cap - BENCH_NEEDLE_LEN) + 1u), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 14u);
             }
@@ -338,7 +338,7 @@ int program_main(int argc, char **argv)
     static const embed_word lengths[] = {4096u, 16384u, 65536u, 131072u};
     const embed_word sigma_fixed = 1u << 16;
 
-    for (embed_word which = 0u; which < sizeof lengths / sizeof lengths[0]; which += 1u)
+    for (embed_word which = 0u; which < EMBED_SIZEOF(lengths) / EMBED_SIZEOF(lengths[0]); which += 1u)
     {
         const embed_word corpus_len = lengths[which];
 
@@ -353,15 +353,15 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, "  ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(corpus_len), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(corpus_len), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 10u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(table_ms), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -369,15 +369,15 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(sigma_fixed * sizeof(embed_u32)), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(sigma_fixed * EMBED_SIZEOF(embed_u32)), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 14u);
             }
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[48];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_fixed(&linea_piece_line, (double)(oracle_ms), 3u, 0u, EMBED_FALSE);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -385,8 +385,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((corpus_len - BENCH_NEEDLE_LEN) + 1u), 1u);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((corpus_len - BENCH_NEEDLE_LEN) + 1u), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 14u);
             }

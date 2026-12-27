@@ -67,12 +67,12 @@ EMBED_INLINE void file_problem(const SettingsPartsCtx *args)
     Layers *layers = args->layers;
     // `first` is the catalog ID of the problem, with the file as `{file}`, `second` as `{key}` and `third` as `{part}`
     char problem[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {problem, sizeof(problem), 0ULL};
+    VerbaLinea line = {problem, EMBED_SIZEOF(problem), 0ULL};
     command_line_message_put(&(MessageCfg){
         .id = args->first,
         .out = &line,
         .names = (const char *const[]){"file", "key", "part"},
-        .values = (const char *const[]){args->file, args->second, (args->third != NULL) ? args->third : ""},
+        .values = (const char *const[]){args->file, args->second, (args->third != EMBED_NULL) ? args->third : ""},
         .count = 3u});
     mmgr_line_finish(&line);
     EMBED_CALL(settings_layers_problem_internal.problem, SettingsLayersProblemCtx, .layers = layers,
@@ -116,7 +116,7 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
     for (unsigned int member = json->node[object].first; member != JSON_NONE; member = json->node[member].next)
     {
         const char *const key = json->text + json->node[member].key;
-        const char *type = NULL;
+        const char *type = EMBED_NULL;
         unsigned long long length = 0ULL;
         if (EMBED_CALL(settings_key_internal.type_get, SettingsKeyCtx, .key = key, .type = &type,
                        .length_pointer = &length))
@@ -160,7 +160,7 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
         rank = RANK_UNDER;
     }
     parts = EMBED_CALL(part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts, .chain = args->chain,
-                       .file_u32 = args->file, .part = NULL, .first_u32 = first, .values = *values, .rank = rank);
+                       .file_u32 = args->file, .part = EMBED_NULL, .first_u32 = first, .values = *values, .rank = rank);
     const unsigned int set = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = object, .name = args->layers->system);
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = set,

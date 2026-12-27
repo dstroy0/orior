@@ -27,12 +27,12 @@ int executables_signing(const ExecutablesSignCtx *args)
     // settings.json read into a tree sized to it. The tree goes back after the setting's copy
     Json json = {0};
     char why[NAME_MAX_LEN];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json, .path = path, .nodes_more = 0u,
                    .text_more = 0ULL, .err_msg = &reason, .owner = g_programs_owner);
     char named[NAME_MAX_LEN];
-    VerbaLinea line = {named, sizeof(named), 0ULL};
+    VerbaLinea line = {named, EMBED_SIZEOF(named), 0ULL};
     mmgr_line_put(&line, "signing.");
     mmgr_line_put(&line, args->key);
     mmgr_line_finish(&line);
@@ -41,7 +41,7 @@ int executables_signing(const ExecutablesSignCtx *args)
                                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                       .json_read = &json, .object = root, .name = named),
                                    .length_pointer = &length);
-    if (value != NULL)
+    if (value != EMBED_NULL)
     {
         EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &value,
                    .length_pointer = &length);
@@ -49,7 +49,7 @@ int executables_signing(const ExecutablesSignCtx *args)
                    .length = length, .out = out, .capacity = PATH_MAX_LEN);
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return (value != NULL) && (length != 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    return (value != EMBED_NULL) && (length != 0ULL);
 }

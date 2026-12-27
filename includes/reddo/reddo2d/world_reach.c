@@ -80,8 +80,8 @@ void world_ragdoll_reach_set(Reddo2dWorld *world, unsigned int row, const char *
     const unsigned int at = world->ragdoll[row];
     const unsigned int sprite = world->sprite[row];
     const Reddo2dLive *const live =
-        ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
-    const unsigned int reaches = (live != NULL) ? live->rig->reaches : 0u;
+        ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : EMBED_NULL;
+    const unsigned int reaches = (live != EMBED_NULL) ? live->rig->reaches : 0u;
     // each step of this search compares the chain of one reach, and a rig holds REDDO2D_LIVE_REACHES at most
     for (unsigned int reach = 0u; reach < reaches; reach += 1u)
     {
@@ -98,8 +98,9 @@ int world_ragdoll_end(const Reddo2dWorld *world, unsigned int row, const char *b
     const unsigned int at = world->ragdoll[row];
     const unsigned int sprite = world->sprite[row];
     const Reddo2dLive *const live =
-        ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
-    const unsigned int reaches = ((live != NULL) && (world->ragdoll_live[at] != NULL)) ? live->rig->reaches : 0u;
+        ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : EMBED_NULL;
+    const unsigned int reaches =
+        ((live != EMBED_NULL) && (world->ragdoll_live[at] != EMBED_NULL)) ? live->rig->reaches : 0u;
     int found = 0;
     // each step of this search compares the chain of one reach, and a rig holds REDDO2D_LIVE_REACHES at most
     for (unsigned int reach = 0u; reach < reaches; reach += 1u)

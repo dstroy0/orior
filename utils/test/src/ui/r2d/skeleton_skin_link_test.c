@@ -33,9 +33,10 @@ static char s_put[1024];
 static unsigned int pressed(R2dSkeletonSkinLink *read, unsigned int line)
 {
     read->run = (R2dSkeletonRun){.key = s_text, .lines = text_lines, .owner = g_view_owner};
-    const int made = EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
-                                .use = r2d_skeleton_skin_link_made, .context = read, .owner = g_view_owner);
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    const int made =
+        EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
+                   .use = r2d_skeleton_skin_link_made, .context = read, .owner = g_view_owner);
+    VerbaLinea out = mmgr_line_over(s_put, EMBED_SIZEOF(s_put));
     const unsigned int count = (made && (read->run.line == line)) ? (unsigned int)read->run.pieces.count : 0u;
     if (count != 0u)
     {
@@ -46,7 +47,7 @@ static unsigned int pressed(R2dSkeletonSkinLink *read, unsigned int line)
     {
         EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read->run);
     }
-    if (read->run.cell != NULL)
+    if (read->run.cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(read->run.cell, g_view_owner);
     }
@@ -56,7 +57,8 @@ static unsigned int pressed(R2dSkeletonSkinLink *read, unsigned int line)
 // whether the text after the last press is `text`
 static int gives(const char *text)
 {
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_put, .other = text, .cap = sizeof(s_put)) != EMBED_FALSE;
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_put, .other = text, .cap = EMBED_SIZEOF(s_put)) !=
+           EMBED_FALSE;
 }
 
 int program_main(int word_count, char **words)

@@ -86,7 +86,7 @@ static unsigned long long file_read(const char *relative)
     char path[PATH_MAX_LEN];
     path_of(relative, path);
     s_size = 0ULL;
-    s_size = platform_file_read(path, s_file, sizeof(s_file), &s_size) ? s_size : 0ULL;
+    s_size = platform_file_read(path, s_file, EMBED_SIZEOF(s_file), &s_size) ? s_size : 0ULL;
     return s_size;
 }
 
@@ -117,7 +117,7 @@ static unsigned int counted(const char *part, embed_word bytes)
         // a file holds bytes of 0, and so the find goes from one first byte to the next
         const unsigned char *const found =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = (unsigned char)part[0], .bytes = left - bytes + 1u);
-        if (found == NULL)
+        if (found == EMBED_NULL)
         {
             break;
         }
@@ -186,16 +186,17 @@ static Reddo2dExportPreview s_preview;
 static unsigned int previewed(unsigned int frame)
 {
     PlatformText pixels;
-    platform_text_begun(&pixels, sizeof(s_pixels), platform_owner_place(g_view_owner), PLATFORM_TIER_MOVABLE);
-    const unsigned int answer = EMBED_CALL(
-        reddo2d_export.previewed, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u, .folder = s_root,
-        .settings_read = &s_settings, .animation = 0u, .skin = REDDO2D_NONE, .sheet = &s_sheet, .owner = g_view_owner,
-        .line_out = &s_line, .step_out = &s_step, .frame = frame, .preview_out = &s_preview, .pixels_out = &pixels);
+    platform_text_begun(&pixels, EMBED_SIZEOF(s_pixels), platform_owner_place(g_view_owner), PLATFORM_TIER_MOVABLE);
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_export.previewed, Reddo2dExportCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
+                   .folder = s_root, .settings_read = &s_settings, .animation = 0u, .skin = REDDO2D_NONE,
+                   .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step, .frame = frame,
+                   .preview_out = &s_preview, .pixels_out = &pixels);
     s_raster.width = s_preview.shown[0];
     s_raster.height = s_preview.shown[1];
     const int whole = (answer == REDDO2D_READ) &&
                       platform_text_read(&pixels, 0ULL, s_pixels,
-                                         (unsigned long long)s_raster.width * s_raster.height * sizeof(Color));
+                                         (unsigned long long)s_raster.width * s_raster.height * EMBED_SIZEOF(Color));
     platform_text_ended(&pixels);
     return whole ? REDDO2D_READ : ((answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer);
 }
@@ -216,7 +217,7 @@ static void previewed_checked(void)
     {
         char name[] = "preview/move_0.png";
         // the number of a frame is one digit
-        name[sizeof("preview/move_") - 1u] = (char)('0' + (int)at);
+        name[EMBED_SIZEOF("preview/move_") - 1u] = (char)('0' + (int)at);
         bytes += file_read(name);
     }
     cli_check(drew && (s_preview.bytes >= (bytes - (bytes / 5ULL))) && (s_preview.bytes <= (bytes + (bytes / 5ULL))),
@@ -318,7 +319,7 @@ static void overlay_checked(void)
     char path[PATH_MAX_LEN];
     path_of("bones.png", path);
     Reddo2dExportCfg rig = {.text = s_bones,
-                            .length = sizeof(s_bones) - 1u,
+                            .length = EMBED_SIZEOF(s_bones) - 1u,
                             .folder = s_root,
                             .out = path,
                             .settings_read = &s_settings,
@@ -401,7 +402,7 @@ static void moving_checked(void)
     s_settings.pack = 1u;
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.extension, .src = ".txt",
                      .cap = REDDO2D_SETTING_BYTES);
-    cli_check((EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+    cli_check((EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                           .folder = s_root, .out = path, .settings_read = &s_settings, .skin = REDDO2D_NONE,
                           .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line,
                           .step_out = &s_step) == REDDO2D_READ) &&
@@ -494,7 +495,7 @@ static void smoothing_checked(void)
     path_of("pair/pair.png", path);
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 2u, .height = 1u, .raster = &pair, .out = s_file,
-                     .room = sizeof(s_file), .size_out = &size, .owner = g_view_owner);
+                     .room = EMBED_SIZEOF(s_file), .size_out = &size, .owner = g_view_owner);
     (void)platform_file_written(path, s_file, size);
     const int sharp = smoothed(s_region, 0.0, 0.0) && (pixel(3u, 4u) == 0xff000000u) && (pixel(4u, 4u) == 0xffffffffu);
     const int half = smoothed(s_region, 5.0, 0.0) && (RED_OF(pixel(3u, 4u)) == 48u);
@@ -555,7 +556,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("export_render", s_root);
-    for (unsigned int at = 0u; at < (sizeof(s_folders) / sizeof(s_folders[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_folders) / EMBED_SIZEOF(s_folders[0])); at += 1u)
     {
         char path[PATH_MAX_LEN];
         path_of(s_folders[at], path);

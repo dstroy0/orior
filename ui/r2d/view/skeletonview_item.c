@@ -48,7 +48,7 @@ int skeletonview_item_dragged(const SkeletonviewCtx *args)
 
 void skeletonview_item_released(const SkeletonviewCtx *args)
 {
-    const unsigned int line = EMBED_CALL(r2d_skeleton_rows.dropped, R2dSkeletonEditorCfg, .key = NULL);
+    const unsigned int line = EMBED_CALL(r2d_skeleton_rows.dropped, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     if (line == 0u)
     {
         return;

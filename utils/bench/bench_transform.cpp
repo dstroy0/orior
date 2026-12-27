@@ -576,7 +576,8 @@ void check_instrument()
         sha256_block_compress(&full, block);
         sha256_block_compress_partial(&partial, block, 64u);
 
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = full.word, .other = partial.word, .bytes = sizeof(full.word)) != 0)
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = full.word, .other = partial.word,
+                       .bytes = EMBED_SIZEOF(full.word)) != 0)
         {
             all_matched = false;
         }

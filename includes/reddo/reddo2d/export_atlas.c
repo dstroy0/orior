@@ -34,11 +34,11 @@ static unsigned int export_scaled_drawn(const Reddo2dExportCfg *args, const Expo
         return export_image_drawn(args, image, scale, raster);
     }
     // a PNG of the art is in the pool, and thus its bytes fit a size
-    const embed_word bytes = (embed_word)image->width * image->height * sizeof(Color);
+    const embed_word bytes = (embed_word)image->width * image->height * EMBED_SIZEOF(Color);
     Raster whole = {.width = image->width,
                     .height = image->height,
                     .pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner)};
-    if (whole.pixels == NULL)
+    if (whole.pixels == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -57,7 +57,7 @@ static unsigned int export_scaled_drawn(const Reddo2dExportCfg *args, const Expo
 // after them
 static const ExportImage *export_atlas_image(const ExportAtlas *atlas, unsigned int at)
 {
-    if (atlas->folder.cell == NULL)
+    if (atlas->folder.cell == EMBED_NULL)
     {
         return &atlas->found->images[at];
     }
@@ -93,7 +93,7 @@ static Reddo2dAtlasImage export_atlas_of(const ExportImage *image)
                               .meshed = image->meshed,
                               .whole = image->covered};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made.name, .src = image->name, .bytes = REDDO2D_CHAIN_BYTES);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made.uvs, .src = image->uvs, .bytes = sizeof(made.uvs));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made.uvs, .src = image->uvs, .bytes = EMBED_SIZEOF(made.uvs));
     return made;
 }
 
@@ -118,7 +118,7 @@ static void export_boxes_put(const ExportImages *found, Reddo2dAtlasImage *image
             image->covered = own->covered;
             image->whole = own->covered;
             image->meshed = own->meshed;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->uvs, .src = own->uvs, .bytes = sizeof(image->uvs));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->uvs, .src = own->uvs, .bytes = EMBED_SIZEOF(image->uvs));
             return;
         }
     }
@@ -127,7 +127,7 @@ static void export_boxes_put(const ExportImages *found, Reddo2dAtlasImage *image
 // the settings of the packer of `args`, and those that Spine starts from into `defaults` where it gives none
 static const Reddo2dPackSettings *export_packer(const Reddo2dExportCfg *args, Reddo2dExportSettings *defaults)
 {
-    if (args->packer_read != NULL)
+    if (args->packer_read != EMBED_NULL)
     {
         return args->packer_read;
     }
@@ -183,8 +183,8 @@ static unsigned int export_attachments_packed(ExportAtlas *atlas, const Reddo2dP
 {
     const unsigned int count = atlas->found->count;
     Reddo2dAtlasImage *const images =
-        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dAtlasImage), atlas->args->owner);
-    if (images == NULL)
+        g_platform_guard->temporary_buf_alloc((embed_word)count * EMBED_SIZEOF(Reddo2dAtlasImage), atlas->args->owner);
+    if (images == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -232,7 +232,7 @@ static unsigned int export_folder_packed(ExportAtlas *atlas, const Reddo2dPackSe
     Reddo2dFolderImages *const images = &atlas->folder;
     char folder[REDDO2D_ART_PATH];
     char refused[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+    VerbaLinea line = mmgr_line_over(folder, EMBED_SIZEOF(folder));
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->sheet->skeleton.images);
@@ -243,8 +243,8 @@ static unsigned int export_folder_packed(ExportAtlas *atlas, const Reddo2dPackSe
     unsigned int answer =
         EMBED_CALL(reddo2d_folder_images.read, Reddo2dFolderImagesCfg, .folder = folder, .settings_read = settings,
                    .spare = atlas->found->count, .chained = 1, .images = images,
-                   .refused_out = (args->refused_out != NULL) ? args->refused_out : refused, .line_out = args->line_out,
-                   .owner = args->owner);
+                   .refused_out = (args->refused_out != EMBED_NULL) ? args->refused_out : refused,
+                   .line_out = args->line_out, .owner = args->owner);
     if (answer != REDDO2D_READ)
     {
         // a line of a `pack.json` is no line of the skeleton
@@ -314,9 +314,9 @@ static unsigned int export_skins_packed(ExportAtlas *atlas, const Reddo2dPackSet
     const ExportImages *const found = atlas->found;
     const char *const base = atlas->name;
     char name[REDDO2D_ART_PATH];
-    ExportImages own = {
-        .images = g_platform_guard->temporary_buf_alloc((embed_word)found->count * sizeof(ExportImage), args->owner)};
-    if (own.images == NULL)
+    ExportImages own = {.images = g_platform_guard->temporary_buf_alloc(
+                            (embed_word)found->count * EMBED_SIZEOF(ExportImage), args->owner)};
+    if (own.images == EMBED_NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -348,8 +348,9 @@ unsigned int export_packed(const Reddo2dExportCfg *args, const ExportImages *fou
     }
     Reddo2dExportSettings defaults;
     const Reddo2dPackSettings *const settings = export_packer(args, &defaults);
-    ExportAtlas atlas = {
-        .args = args, .name = (args->project != NULL) ? args->project : args->sheet->skeleton.name, .found = found};
+    ExportAtlas atlas = {.args = args,
+                         .name = (args->project != EMBED_NULL) ? args->project : args->sheet->skeleton.name,
+                         .found = found};
     // an SVG file is no folder of images, and its groups are the images of the attachments
     const int folders = (args->pack_source == REDDO2D_PACK_FOLDERS) && (args->sheet->art.kind == REDDO2D_ART_PNG);
     if (folders)

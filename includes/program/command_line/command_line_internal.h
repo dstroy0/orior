@@ -59,8 +59,8 @@ int command_line_contains_word(const CommandLineCommandLineCtx *args);
 // the tree's jobs read into the catalog's cell, stored until the next read
 Catalog *command_line_catalog(const CommandLineWordCtx *args);
 // the job that a word names among the jobs of `catalog` at `among`, `among_count` of them, or among every one where
-// `among` is NULL. The word names the job whose id it is. Else it names the only job whose id ends in it after a slash,
-// or whose title it is. Returns its place, or CATALOG_NONE with why given
+// `among` is EMBED_NULL. The word names the job whose id it is. Else it names the only job whose id ends in it after a
+// slash, or whose title it is. Returns its place, or CATALOG_NONE with why given
 unsigned int command_line_job_by_name(const CommandLineCatalogAmongCtx *args);
 // the values that a run's `count` words give the job at `job`: `key=value` for each, with both kept where a key comes
 // twice. The words after `--` are the job's free words, quoted. Every param that no word gives takes its default.
@@ -85,7 +85,7 @@ int command_line_job_run(const CommandLineRootCtx *args);
 // their count (command_line_menus.c)
 unsigned int command_line_menu_jobs(const CommandLineCatalogMenuCtx *args);
 // a menu's commands, and the jobs of a menu of jobs, listed as `<menu>` alone shows them. Its jobs come from the
-// tree at `root`, NULL where there is none. Returns the code to exit with (command_line_menus.c)
+// tree at `root`, EMBED_NULL where there is none. Returns the code to exit with (command_line_menus.c)
 int command_line_menu_lines(const CommandLineWordCtx *args);
 // a job of a menu of jobs, displayed as the window shows it when a person chooses it. Returns the code to exit with
 // (command_line_menus.c)

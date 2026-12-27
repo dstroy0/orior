@@ -32,14 +32,14 @@ int platform_narrow(const wchar_t *wide, char *text, unsigned int capacity)
     const int room = (capacity < 0x7FFFFFFFu) ? (int)capacity : 0x7FFFFFFF;
     // A conversion that finds no room can write a part of the text first. The call thus measures the text with its
     // terminator, and writes it only where it fits
-    const int needed = WideCharToMultiByte(CP_UTF8, 0u, wide, -1, NULL, 0, NULL, NULL);
+    const int needed = WideCharToMultiByte(CP_UTF8, 0u, wide, -1, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
     return (needed > 0) && (needed <= room) &&
-           (WideCharToMultiByte(CP_UTF8, 0u, wide, -1, text, room, NULL, NULL) != 0);
+           (WideCharToMultiByte(CP_UTF8, 0u, wide, -1, text, room, EMBED_NULL, EMBED_NULL) != 0);
 }
 
 void *platform_pages_mapped(unsigned long long bytes)
 {
-    return VirtualAlloc(NULL, (SIZE_T)bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    return VirtualAlloc(EMBED_NULL, (SIZE_T)bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 }
 
 void platform_pages_released(void *at, unsigned long long bytes)
@@ -59,12 +59,12 @@ unsigned long long platform_page_bytes(void)
 
 void *platform_pages_reserved(unsigned long long bytes)
 {
-    return VirtualAlloc(NULL, (SIZE_T)bytes, MEM_RESERVE, PAGE_NOACCESS);
+    return VirtualAlloc(EMBED_NULL, (SIZE_T)bytes, MEM_RESERVE, PAGE_NOACCESS);
 }
 
 int platform_pages_committed(void *at, unsigned long long bytes)
 {
-    return VirtualAlloc(at, (SIZE_T)bytes, MEM_COMMIT, PAGE_READWRITE) != NULL;
+    return VirtualAlloc(at, (SIZE_T)bytes, MEM_COMMIT, PAGE_READWRITE) != EMBED_NULL;
 }
 
 void platform_pages_decommitted(void *at, unsigned long long bytes)
@@ -95,8 +95,8 @@ static DWORD WINAPI platform_thread_entered(LPVOID supplied)
 
 int platform_thread_let_go(PlatformThread *thread)
 {
-    const HANDLE started = CreateThread(NULL, 0u, platform_thread_entered, thread, 0u, NULL);
-    if (started == NULL)
+    const HANDLE started = CreateThread(EMBED_NULL, 0u, platform_thread_entered, thread, 0u, EMBED_NULL);
+    if (started == EMBED_NULL)
     {
         return 0;
     }
@@ -135,13 +135,13 @@ int platform_worker_started(PlatformWorker *worker, void (*run)(void *context), 
     worker->run = run;
     worker->context = context;
     worker->running = 0;
-    const HANDLE started = CreateThread(NULL, 0u, platform_worker_entered, worker, 0u, NULL);
-    if (started == NULL)
+    const HANDLE started = CreateThread(EMBED_NULL, 0u, platform_worker_entered, worker, 0u, EMBED_NULL);
+    if (started == EMBED_NULL)
     {
         return 0;
     }
-    _Static_assert(sizeof(HANDLE) <= PLATFORM_WORKER_HANDLE_BYTES, "a HANDLE fits the handle of a worker");
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = worker->handle, .src = &started, .bytes = sizeof(started));
+    _Static_assert(EMBED_SIZEOF(HANDLE) <= PLATFORM_WORKER_HANDLE_BYTES, "a HANDLE fits the handle of a worker");
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = worker->handle, .src = &started, .bytes = EMBED_SIZEOF(started));
     worker->running = 1;
     return 1;
 }
@@ -152,8 +152,8 @@ void platform_worker_joined(PlatformWorker *worker)
     {
         return;
     }
-    HANDLE started = NULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &started, .src = worker->handle, .bytes = sizeof(started));
+    HANDLE started = EMBED_NULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &started, .src = worker->handle, .bytes = EMBED_SIZEOF(started));
     (void)WaitForSingleObject(started, INFINITE);
     (void)CloseHandle(started);
     worker->running = 0;
@@ -181,14 +181,14 @@ void platform_paused(unsigned long long milliseconds)
 void platform_stack_put(VerbaLinea *line)
 {
     void *frames[PLATFORM_STACK_FRAMES];
-    const USHORT count = RtlCaptureStackBackTrace(1u, PLATFORM_STACK_FRAMES, frames, NULL);
+    const USHORT count = RtlCaptureStackBackTrace(1u, PLATFORM_STACK_FRAMES, frames, EMBED_NULL);
     // Explicit casts read the image's start and each frame as the addresses that they are
-    const uintptr_t base = (uintptr_t)GetModuleHandleW(NULL);
+    const embed_address base = (embed_address)GetModuleHandleW(EMBED_NULL);
     for (USHORT at = 0u; at < count; at += 1u)
     {
-        const uintptr_t address = (uintptr_t)frames[at];
+        const embed_address address = (embed_address)frames[at];
         mmgr_line_put(line, " +0x");
-        mmgr_line_hex(line, (uint64_t)((address >= base) ? (address - base) : address), 1u);
+        mmgr_line_hex(line, (embed_u64)((address >= base) ? (address - base) : address), 1u);
     }
 }
 
@@ -202,14 +202,14 @@ unsigned int platform_processor_cores(unsigned long long *cores, unsigned int ca
 {
     unsigned int count = 0u;
     DWORD length = 0u;
-    GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &length);
+    GetLogicalProcessorInformationEx(RelationProcessorCore, EMBED_NULL, &length);
     unsigned char *const bytes =
         (length != 0u)
             ? (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+            : EMBED_NULL;
     // the call walks the buffer as the records that filled it, each its own Size long
-    if ((bytes == NULL) || !GetLogicalProcessorInformationEx(RelationProcessorCore,
-                                                             (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)bytes, &length))
+    if ((bytes == EMBED_NULL) || !GetLogicalProcessorInformationEx(
+                                     RelationProcessorCore, (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)bytes, &length))
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
         return 0u;
@@ -251,15 +251,15 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
     const DWORD waited = (nanoseconds == EMBED_WAIT_INFINITE) ? INFINITE
                          : (milliseconds < 0xfffffffeULL)     ? (DWORD)milliseconds
                                                               : (DWORD)0xfffffffeULL;
-    (void)WaitOnAddress(&word->value, &compare_value, sizeof(compare_value), waited);
+    (void)WaitOnAddress(&word->value, &compare_value, EMBED_SIZEOF(compare_value), waited);
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = word) != old_value;
 }
 
 void embed_word_wake(const EmbedWordWakeCfg *args)
 {
-    // WakeByAddressAll takes the address of the word as a plain pointer. The address goes through uintptr_t, and so no
-    // cast removes the qualifier of the atomic value
-    WakeByAddressAll((void *)(uintptr_t)&args->word->value);
+    // WakeByAddressAll takes the address of the word as a plain pointer. The address goes through embed_address, and so
+    // no cast removes the qualifier of the atomic value
+    WakeByAddressAll((void *)(embed_address)&args->word->value);
 }
 
 embed_word embed_clock_ns(void)
@@ -286,7 +286,7 @@ void platform_terminal_write(int errors, const char *text, unsigned long long le
         // a piece is a gibibyte at max, which a DWORD counts
         const DWORD piece = (DWORD)(((length - put) < (1ULL << 30u)) ? (length - put) : (1ULL << 30u));
         DWORD wrote = 0u;
-        if (!WriteFile(output, text + put, piece, &wrote, NULL) || (wrote == 0u))
+        if (!WriteFile(output, text + put, piece, &wrote, EMBED_NULL) || (wrote == 0u))
         {
             return;
         }
@@ -391,8 +391,8 @@ static HANDLE platform_file_opened(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     return platform_wide(path, wide, PLATFORM_WIDE_PATH)
-               ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+               ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
+                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                : INVALID_HANDLE_VALUE;
 }
 
@@ -415,7 +415,7 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
         // a piece is a gibibyte at max, which a DWORD counts
         const DWORD piece = (DWORD)(((whole - *bytes) < (1ULL << 30u)) ? (whole - *bytes) : (1ULL << 30u));
         DWORD got = 0u;
-        ok = (ReadFile(file, into + *bytes, piece, &got, NULL) != 0) && (got != 0u);
+        ok = (ReadFile(file, into + *bytes, piece, &got, EMBED_NULL) != 0) && (got != 0u);
         *bytes += got;
     }
     (void)CloseHandle(file);
@@ -437,7 +437,7 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
     while (read_state && (*got < count))
     {
         OVERLAPPED at;
-        memor.set(&(MemoriaCfg){.dst = &at, .val = 0, .bytes = sizeof(at)});
+        memor.set(&(MemoriaCfg){.dst = &at, .val = 0, .bytes = EMBED_SIZEOF(at)});
         // the offset's low and high words, each what a DWORD stores
         at.Offset = (DWORD)((from + *got) & 0xffffffffULL);
         at.OffsetHigh = (DWORD)((from + *got) >> 32u);
@@ -458,10 +458,11 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
 {
     *got = 0ULL;
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                          NULL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, NULL)
-                            : INVALID_HANDLE_VALUE;
+    const HANDLE file =
+        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
+                          OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, EMBED_NULL)
+            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -476,12 +477,12 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     // Explicit cast reads the pages and the destination as their bytes
     unsigned char *const pages = (unsigned char *)platform_pages_mapped(block);
     unsigned char *const into = (unsigned char *)out;
-    int read_state = (pages != NULL);
+    int read_state = (pages != EMBED_NULL);
     int ended = 0;
     for (unsigned long long at = start; read_state && (ended == 0) && (at < last); at += block)
     {
         OVERLAPPED place;
-        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = sizeof(place)});
+        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = EMBED_SIZEOF(place)});
         // the offset's low and high words, each what a DWORD stores
         place.Offset = (DWORD)(at & 0xffffffffULL);
         place.OffsetHigh = (DWORD)(at >> 32u);
@@ -501,7 +502,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
             *got += end - first;
         }
     }
-    if (pages != NULL)
+    if (pages != EMBED_NULL)
     {
         platform_pages_released(pages, block);
     }
@@ -512,10 +513,10 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
 long long platform_file_made(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file =
-        platform_wide(path, wide, PLATFORM_WIDE_PATH)
-            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
-            : INVALID_HANDLE_VALUE;
+    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, EMBED_NULL, CREATE_ALWAYS,
+                                          FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+                            : INVALID_HANDLE_VALUE;
     return (file == INVALID_HANDLE_VALUE) ? -1 : (long long)(intptr_t)file;
 }
 
@@ -531,7 +532,7 @@ int platform_file_put(long long file, const unsigned char *bytes, unsigned long 
         const DWORD piece =
             (DWORD)(((size - done) < PLATFORM_FILE_PIECE_BYTES) ? (size - done) : PLATFORM_FILE_PIECE_BYTES);
         DWORD wrote = 0u;
-        if (!WriteFile((HANDLE)(intptr_t)file, bytes + done, piece, &wrote, NULL) || (wrote == 0u))
+        if (!WriteFile((HANDLE)(intptr_t)file, bytes + done, piece, &wrote, EMBED_NULL) || (wrote == 0u))
         {
             return 0;
         }
@@ -607,7 +608,7 @@ static int platform_path_put(const char *path, const void *data, unsigned long l
     const HANDLE file =
         platform_wide(path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, (fresh != 0) ? GENERIC_WRITE : FILE_APPEND_DATA, (fresh != 0) ? 0u : FILE_SHARE_READ,
-                          NULL, (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                          EMBED_NULL, (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
@@ -628,8 +629,8 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
     static const unsigned char s_none[1] = {0u};
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
-                                          FILE_ATTRIBUTE_NORMAL, NULL)
+                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
+                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;
     LARGE_INTEGER length;
     if ((file == INVALID_HANDLE_VALUE) || !GetFileSizeEx(file, &length))
@@ -638,7 +639,7 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
         {
             CloseHandle(file);
         }
-        return NULL;
+        return EMBED_NULL;
     }
     // a file's length is not negative
     *size = (unsigned long long)length.QuadPart;
@@ -647,11 +648,11 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
         CloseHandle(file);
         return s_none;
     }
-    const HANDLE section = CreateFileMappingA(file, NULL, PAGE_READONLY, 0u, 0u, NULL);
+    const HANDLE section = CreateFileMappingA(file, EMBED_NULL, PAGE_READONLY, 0u, 0u, EMBED_NULL);
     CloseHandle(file);
-    if (section == NULL)
+    if (section == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const unsigned char *const view = (const unsigned char *)MapViewOfFile(section, FILE_MAP_READ, 0u, 0u, 0u);
     CloseHandle(section);
@@ -660,7 +661,7 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
 
 void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)
 {
-    if ((bytes != NULL) && (size != 0ULL))
+    if ((bytes != EMBED_NULL) && (size != 0ULL))
     {
         UnmapViewOfFile(bytes);
     }
@@ -669,9 +670,10 @@ void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)
 int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, GENERIC_WRITE, 0u, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
-                            : INVALID_HANDLE_VALUE;
+    const HANDLE file =
+        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, GENERIC_WRITE, 0u, EMBED_NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -683,7 +685,7 @@ int platform_file_written_at(const char *path, unsigned long long at, const void
     while (ok && (put < count))
     {
         OVERLAPPED place;
-        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = sizeof(place)});
+        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = EMBED_SIZEOF(place)});
         // the offset's low and high words, each what a DWORD stores
         place.Offset = (DWORD)((at + put) & 0xffffffffULL);
         place.OffsetHigh = (DWORD)((at + put) >> 32u);
@@ -714,17 +716,17 @@ unsigned long long platform_stream_opened(const char *path, int type)
     // that another handle holds open to write. A handle that shares no write keeps the refusal it asks for
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, disposition,
-                                          FILE_ATTRIBUTE_NORMAL, NULL)
+                            ? CreateFileW(wide, access, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL, disposition,
+                                          FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;
     // Explicit cast carries the handle as the integer that platform_file.c holds, and a handle is never 0
-    return (file == INVALID_HANDLE_VALUE) ? 0ULL : (unsigned long long)(uintptr_t)file;
+    return (file == INVALID_HANDLE_VALUE) ? 0ULL : (unsigned long long)(embed_address)file;
 }
 
 unsigned long long platform_stream_put(unsigned long long handle, const void *bytes, unsigned long long count)
 {
     // Explicit casts read the integer back as the handle and the source as its bytes
-    const HANDLE file = (HANDLE)(uintptr_t)handle;
+    const HANDLE file = (HANDLE)(embed_address)handle;
     const char *const from = (const char *)bytes;
     unsigned long long put = 0ULL;
     while (put < count)
@@ -732,7 +734,7 @@ unsigned long long platform_stream_put(unsigned long long handle, const void *by
         // a piece is a gibibyte at max, which a DWORD counts
         const DWORD piece = (DWORD)(((count - put) < (1ULL << 30u)) ? (count - put) : (1ULL << 30u));
         DWORD wrote = 0u;
-        if ((WriteFile(file, from + put, piece, &wrote, NULL) == 0) || (wrote == 0u))
+        if ((WriteFile(file, from + put, piece, &wrote, EMBED_NULL) == 0) || (wrote == 0u))
         {
             return put;
         }
@@ -745,23 +747,23 @@ unsigned long long platform_stream_input(void)
 {
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     // Explicit cast carries the handle as the integer that platform_file.c holds
-    return ((input == INVALID_HANDLE_VALUE) || (input == NULL)) ? 0ULL : (unsigned long long)(uintptr_t)input;
+    return ((input == INVALID_HANDLE_VALUE) || (input == EMBED_NULL)) ? 0ULL : (unsigned long long)(embed_address)input;
 }
 
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity)
 {
     // Explicit cast reads the integer back as the handle
-    const HANDLE file = (HANDLE)(uintptr_t)handle;
+    const HANDLE file = (HANDLE)(embed_address)handle;
     // a piece is a gibibyte at max, which a DWORD counts
     const DWORD piece = (DWORD)((capacity < (1ULL << 30u)) ? capacity : (1ULL << 30u));
     DWORD read = 0u;
-    return (ReadFile(file, out, piece, &read, NULL) != 0) ? (unsigned long long)read : 0ULL;
+    return (ReadFile(file, out, piece, &read, EMBED_NULL) != 0) ? (unsigned long long)read : 0ULL;
 }
 
 long long platform_stream_placed(unsigned long long handle, long long offset, int whence)
 {
     // Explicit cast reads the integer back as the handle
-    const HANDLE file = (HANDLE)(uintptr_t)handle;
+    const HANDLE file = (HANDLE)(embed_address)handle;
     LARGE_INTEGER distance;
     LARGE_INTEGER placed;
     distance.QuadPart = offset;
@@ -772,7 +774,7 @@ long long platform_stream_placed(unsigned long long handle, long long offset, in
 int platform_stream_shut(unsigned long long handle)
 {
     // Explicit cast reads the integer back as the handle
-    return CloseHandle((HANDLE)(uintptr_t)handle) != 0;
+    return CloseHandle((HANDLE)(embed_address)handle) != 0;
 }
 
 int platform_file_relocated(const char *from, const char *to)
@@ -850,13 +852,13 @@ int platform_folder_made_as(const char *path, unsigned int mode)
     (void)mode;
     wchar_t wide[PLATFORM_WIDE_PATH];
     return platform_wide(path, wide, PLATFORM_WIDE_PATH) &&
-           ((CreateDirectoryW(wide, NULL) != 0) || platform_folder_is_wide(wide));
+           ((CreateDirectoryW(wide, EMBED_NULL) != 0) || platform_folder_is_wide(wide));
 }
 
 int platform_folder_listed(const char *path, PlatformFolderEntry each, void *context)
 {
     char pattern[PLATFORM_PATH_BYTES];
-    VerbaLinea line = mmgr_line_over(pattern, sizeof(pattern));
+    VerbaLinea line = mmgr_line_over(pattern, EMBED_SIZEOF(pattern));
     mmgr_line_put(&line, path);
     const embed_word length = mmgr_line_finish(&line);
     // the top of a disk ends in a slash, and two slashes at the start of a path name a computer of the network
@@ -871,8 +873,8 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
         return 0;
     }
     WIN32_FIND_DATAW entry;
-    const HANDLE search =
-        FindFirstFileExW(wide_pattern, FindExInfoBasic, &entry, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+    const HANDLE search = FindFirstFileExW(wide_pattern, FindExInfoBasic, &entry, FindExSearchNameMatch, EMBED_NULL,
+                                           FIND_FIRST_EX_LARGE_FETCH);
     if (search == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -881,7 +883,7 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
     {
         // a name of a file is at max MAX_PATH units, and each unit is at max three bytes of UTF-8
         char name[(3u * MAX_PATH) + 1u];
-        const int named = platform_narrow(entry.cFileName, name, sizeof(name));
+        const int named = platform_narrow(entry.cFileName, name, EMBED_SIZEOF(name));
         const int dot = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = ".", .ci = EMBED_FALSE) ||
                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -913,15 +915,15 @@ unsigned long long platform_epoch_microseconds(void)
     return (ticks > PLATFORM_EPOCH_TICKS) ? ((ticks - PLATFORM_EPOCH_TICKS) / 10ULL) : 0ULL;
 }
 
-// the handler of the interrupt of the console, or NULL where the system ends the process on it
-static PlatformSignalHandler volatile s_interrupt_handler = NULL;
+// the handler of the interrupt of the console, or EMBED_NULL where the system ends the process on it
+static PlatformSignalHandler volatile s_interrupt_handler = EMBED_NULL;
 
 // One event of control of the console heard: an interrupt or a break goes to the handler of the interrupt where the
 // platform holds one. TRUE where the handler took it, FALSE where the system takes it
 static BOOL WINAPI platform_console_heard(DWORD event)
 {
     const PlatformSignalHandler handler = s_interrupt_handler;
-    if (((event != CTRL_C_EVENT) && (event != CTRL_BREAK_EVENT)) || (handler == NULL))
+    if (((event != CTRL_C_EVENT) && (event != CTRL_BREAK_EVENT)) || (handler == EMBED_NULL))
     {
         return FALSE;
     }
@@ -934,7 +936,7 @@ PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler 
     // the console of Windows gives the interrupt alone of the signals
     if (number != PLATFORM_SIGNAL_INTERRUPT)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     static LONG registered = 0;
     if (InterlockedExchange(&registered, 1) == 0)
@@ -951,8 +953,9 @@ PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler 
 #define PLATFORM_ARGUMENT_BYTES (4u * PLATFORM_COMMAND_LINE_UNITS)
 #define PLATFORM_ARGUMENT_WORDS ((PLATFORM_COMMAND_LINE_UNITS / 2u) + 1u)
 
-// The words of the command line, and the array of them that ends with NULL. They last as long as the process, outside
-// the pool, as the words that the entry of a POSIX system gives. Thus the pool empties for a request with no cell out
+// The words of the command line, and the array of them that ends with EMBED_NULL. They last as long as the process,
+// outside the pool, as the words that the entry of a POSIX system gives. Thus the pool empties for a request with no
+// cell out
 static char s_argument_text[PLATFORM_ARGUMENT_BYTES];
 static char *s_arguments[PLATFORM_ARGUMENT_WORDS + 1u];
 
@@ -961,9 +964,9 @@ char **platform_arguments_read(int *count)
     int wide_count = 0;
     LPWSTR *const wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
     *count = 0;
-    if (wide == NULL)
+    if (wide == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // The bounds hold each command line that Windows starts a process with. A word that does not fit ends the read
     unsigned int used = 0u;
@@ -973,7 +976,7 @@ char **platform_arguments_read(int *count)
         // Explicit cast narrows the room left, PLATFORM_ARGUMENT_BYTES at most, to the int that the call takes. The
         // bytes of the word as UTF-8 go in with their terminator
         const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, s_argument_text + used,
-                                              (int)(PLATFORM_ARGUMENT_BYTES - used), NULL, NULL);
+                                              (int)(PLATFORM_ARGUMENT_BYTES - used), EMBED_NULL, EMBED_NULL);
         if (bytes <= 0)
         {
             break;
@@ -984,7 +987,7 @@ char **platform_arguments_read(int *count)
         made += 1;
     }
     (void)LocalFree(wide);
-    s_arguments[made] = NULL;
+    s_arguments[made] = EMBED_NULL;
     *count = made;
     return s_arguments;
 }
@@ -999,7 +1002,7 @@ void *platform_library_opened(const char *name)
 {
     // the call keeps a module handle as a plain pointer, as the other systems keep theirs. The name goes as UTF-16
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(name, wide, PLATFORM_WIDE_PATH) ? (void *)LoadLibraryW(wide) : NULL;
+    return platform_wide(name, wide, PLATFORM_WIDE_PATH) ? (void *)LoadLibraryW(wide) : EMBED_NULL;
 }
 
 void *platform_library_symbol(void *library, const char *name)
@@ -1041,7 +1044,7 @@ int platform_calendar_read(PlatformCalendar *calendar)
 
 embed_word platform_module_path(char *path, embed_word room)
 {
-    HMODULE module = NULL;
+    HMODULE module = EMBED_NULL;
     // the address of this function names the module that holds it, and the count of its loads stays as it is
     if ((room == 0u) ||
         !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1064,7 +1067,7 @@ embed_word platform_program_path(char *path, embed_word room)
 {
     // the path comes as UTF-16 and goes to the caller as UTF-8
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const DWORD length = (room == 0u) ? 0u : GetModuleFileNameW(NULL, wide, PLATFORM_WIDE_PATH);
+    const DWORD length = (room == 0u) ? 0u : GetModuleFileNameW(EMBED_NULL, wide, PLATFORM_WIDE_PATH);
     // Explicit cast takes the room, below 2^31, as the count of the conversion
     if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(wide, path, (unsigned int)room))
     {
@@ -1075,18 +1078,18 @@ embed_word platform_program_path(char *path, embed_word room)
 
 long platform_program_run(const char *const *arguments, const char *log)
 {
-    return platform_program_run_in(arguments, NULL, log, NULL, 0);
+    return platform_program_run_in(arguments, EMBED_NULL, log, EMBED_NULL, 0);
 }
 
 // a file of the output of a program, open for the program to write and to pass on. The call makes or replaces it, or
 // writes after its end where `append` is 1
 static HANDLE platform_run_file(const char *path, int append)
 {
-    SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
+    SECURITY_ATTRIBUTES inherited = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, TRUE};
     wchar_t wide[PLATFORM_WIDE_PATH];
     return platform_wide(path, wide, PLATFORM_WIDE_PATH)
                ? CreateFileW(wide, (append != 0) ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, &inherited,
-                             (append != 0) ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
+                             (append != 0) ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                : INVALID_HANDLE_VALUE;
 }
 
@@ -1108,8 +1111,8 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     // the command line: each argument in quotes, a space between them. The line has the bound that Windows sets on a
     // command line, and a line past it does not start
     char line[PLATFORM_COMMAND_LINE_BYTES];
-    VerbaLinea command = mmgr_line_over(line, sizeof(line));
-    for (unsigned long long at = 0ULL; arguments[at] != NULL; at += 1ULL)
+    VerbaLinea command = mmgr_line_over(line, EMBED_SIZEOF(line));
+    for (unsigned long long at = 0ULL; arguments[at] != EMBED_NULL; at += 1ULL)
     {
         mmgr_line_put(&command, (at == 0ULL) ? "\"" : " \"");
         mmgr_line_put(&command, arguments[at]);
@@ -1122,40 +1125,41 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     }
     // the line and the folder go as UTF-16 (platform_windows.h)
     PlatformRunCell *const cell = (PlatformRunCell *)platform_cell_taken(
-        sizeof(PlatformRunCell), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((cell == NULL) || !platform_wide(line, cell->line, PLATFORM_COMMAND_LINE_BYTES) ||
-        ((folder != NULL) && !platform_wide(folder, cell->folder, PLATFORM_WIDE_PATH)))
+        EMBED_SIZEOF(PlatformRunCell), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((cell == EMBED_NULL) || !platform_wide(line, cell->line, PLATFORM_COMMAND_LINE_BYTES) ||
+        ((folder != EMBED_NULL) && !platform_wide(folder, cell->folder, PLATFORM_WIDE_PATH)))
     {
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
         }
         return -1L;
     }
     const HANDLE out_file = platform_run_file(output, append);
-    const HANDLE error_file = (errors != NULL) ? platform_run_file(errors, append) : out_file;
+    const HANDLE error_file = (errors != EMBED_NULL) ? platform_run_file(errors, append) : out_file;
     if ((out_file == INVALID_HANDLE_VALUE) || (error_file == INVALID_HANDLE_VALUE))
     {
         if (out_file != INVALID_HANDLE_VALUE)
         {
             (void)CloseHandle(out_file);
         }
-        if ((errors != NULL) && (error_file != INVALID_HANDLE_VALUE))
+        if ((errors != EMBED_NULL) && (error_file != INVALID_HANDLE_VALUE))
         {
             (void)CloseHandle(error_file);
         }
         platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
         return -1L;
     }
-    STARTUPINFOW startup = {.cb = sizeof(STARTUPINFOW)};
+    STARTUPINFOW startup = {.cb = EMBED_SIZEOF(STARTUPINFOW)};
     startup.dwFlags = STARTF_USESTDHANDLES;
     startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     startup.hStdOutput = out_file;
     startup.hStdError = error_file;
-    PROCESS_INFORMATION process = {NULL, NULL, 0u, 0u};
+    PROCESS_INFORMATION process = {EMBED_NULL, EMBED_NULL, 0u, 0u};
     DWORD status = 1u;
-    const BOOL started = CreateProcessW(NULL, cell->line, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL,
-                                        (folder != NULL) ? cell->folder : NULL, &startup, &process);
+    const BOOL started =
+        CreateProcessW(EMBED_NULL, cell->line, EMBED_NULL, EMBED_NULL, TRUE, CREATE_NO_WINDOW, EMBED_NULL,
+                       (folder != EMBED_NULL) ? cell->folder : EMBED_NULL, &startup, &process);
     if (started)
     {
         (void)WaitForSingleObject(process.hProcess, INFINITE);
@@ -1164,7 +1168,7 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
         (void)CloseHandle(process.hProcess);
     }
     (void)CloseHandle(out_file);
-    if (errors != NULL)
+    if (errors != EMBED_NULL)
     {
         (void)CloseHandle(error_file);
     }

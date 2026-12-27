@@ -69,7 +69,7 @@ static unsigned int game_of(const char *text, unsigned int *line)
     Reddo2dGameCounts counts;
     if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
                     .counts_out = &counts) != REDDO2D_READ) ||
-        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > EMBED_SIZEOF(s_cell)))
     {
         return REDDO2D_NO_CELL;
     }
@@ -92,7 +92,7 @@ static unsigned int baked(embed_u32 glyphs, unsigned int *line)
 {
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, glyphs, 64u};
     unsigned int answer = EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
-                                     .limits = limits, .block = s_block, .bytes = sizeof(s_block))
+                                     .limits = limits, .block = s_block, .bytes = EMBED_SIZEOF(s_block))
                               ? REDDO2D_READ
                               : REDDO2D_NO_CELL;
     answer = ((answer == REDDO2D_READ) &&
@@ -122,7 +122,7 @@ static unsigned int drawn(unsigned int scale, CompositorRect *box)
     }
     // a scale of the check is 2 at most, far inside an int
     const CompositorRect clip = {0, 0, (embed_i32)(CHECK_WIDTH * scale), (embed_i32)(CHECK_HEIGHT * scale)};
-    Raster raster = {CHECK_WIDTH * scale, CHECK_HEIGHT * scale, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster raster = {CHECK_WIDTH * scale, CHECK_HEIGHT * scale, s_pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     refused_count += EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
                                 .world_read = &s_world, .compositor = &s_compositor, .scale = scale, .left = 0,
                                 .top = 0, .clip = clip, .box_out = box);
@@ -301,7 +301,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     unsigned int line = 0u;
     const unsigned int read =
-        EMBED_CALL(font_program.read, FontProgramCfg, .text = s_font_text, .size = sizeof(s_font_text) - 1u,
+        EMBED_CALL(font_program.read, FontProgramCfg, .text = s_font_text, .size = EMBED_SIZEOF(s_font_text) - 1u,
                    .owner = g_view_owner, .program_out = &s_program, .line_out = &line);
     cli_check(read == FONT_READ, "the font of the check reads");
     read_checked();

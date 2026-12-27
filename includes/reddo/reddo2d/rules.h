@@ -254,7 +254,7 @@ void reddo2d_rules_laid(const Reddo2dRulesCfg *args);
 // - REDDO2D_NAME_UNKNOWN for a `from` that names no row before it, and REDDO2D_TABLE_FULL
 unsigned int reddo2d_rules_read(const Reddo2dRulesCfg *args);
 // The place of the record `name` of `rules_read` at the member `at` with the type `type`, REDDO2D_NONE for none. An
-// `at` or a `type` of NULL takes each
+// `at` or a `type` of EMBED_NULL takes each
 unsigned int reddo2d_rules_record(const Reddo2dRulesCfg *args);
 // The place of the rule of the key `key` in the record `record` of `rules_read`, REDDO2D_NONE for none. The rows of
 // the timelines of a record are no part of it. The caller refuses a key with no rule, as the ruleset leaves it open

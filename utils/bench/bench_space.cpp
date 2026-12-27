@@ -338,7 +338,7 @@ int program_main(int argc, char **argv)
 
         char terms[32];
         {
-            VerbaLinea text_line = mmgr_line_over(terms, sizeof(terms));
+            VerbaLinea text_line = mmgr_line_over(terms, EMBED_SIZEOF(terms));
             mmgr_line_put(&text_line, "ROTR");
             mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(mixer.first), 1u);
             mmgr_line_put(&text_line, "^ROTR");
@@ -351,7 +351,7 @@ int program_main(int argc, char **argv)
 
         char image[16];
         {
-            VerbaLinea text_line = mmgr_line_over(image, sizeof(image));
+            VerbaLinea text_line = mmgr_line_over(image, EMBED_SIZEOF(image));
             mmgr_line_put(&text_line, "2^");
             mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(rank), 1u);
             (void)mmgr_line_finish(&text_line);
@@ -425,7 +425,7 @@ int program_main(int argc, char **argv)
 
             char cell[24];
             {
-                VerbaLinea text_line = mmgr_line_over(cell, sizeof(cell));
+                VerbaLinea text_line = mmgr_line_over(cell, EMBED_SIZEOF(cell));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(rank), 1u);
                 mmgr_line_put(&text_line, " of ");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(width), 1u);
@@ -634,7 +634,7 @@ int program_main(int argc, char **argv)
 
             char text[16];
             {
-                VerbaLinea text_line = mmgr_line_over(text, sizeof(text));
+                VerbaLinea text_line = mmgr_line_over(text, EMBED_SIZEOF(text));
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(amounts[0]), 1u);
                 mmgr_line_put(&text_line, ",");
                 mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(amounts[1]), 1u);

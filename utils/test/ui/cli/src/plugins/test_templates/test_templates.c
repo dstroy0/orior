@@ -77,7 +77,7 @@ static int saved(const char *name)
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = s_names[at], .joined = path);
         TEST_ASSERT_TRUE(platform_file_written(path, "x\n", 2ULL));
     }
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(cli_templates_name.save, CliTemplatesNameCfg, .name = name, .root = s_tree, .made = s_created,
                       .err_msg = &err_msg);
 }
@@ -93,7 +93,7 @@ static int saved_has(const char *name)
 // a project created from `template_name` as `name`: whether it was
 static int created(const char *template_name, const char *name)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
     return EMBED_CALL(cli_templates_template_name.create, CliTemplatesTemplateNameCfg, .template_name = template_name,
                       .parent = s_parent, .name = name, .made = s_created, .err_msg = &err_msg);
 }
@@ -134,7 +134,7 @@ void test_a_project_has_its_name_substituted_everywhere(void)
     char path[PATH_MAX_LEN];
     char text[64];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_created, .relative = "counter/main.py", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, sizeof(text));
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     CLI_TEST_ASSERT_TEXT("\"\"\"counter.\"\"\"\ncounter()\n", text, size);
 }
@@ -145,7 +145,7 @@ void test_a_binary_file_copies_unchanged(void)
     char path[PATH_MAX_LEN];
     char text[64];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_created, .relative = "logo.bin", .joined = path);
-    TEST_ASSERT_EQUAL_UINT64(3ULL, qry_member_file_read(path, (unsigned char *)text, sizeof(text)));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text)));
     TEST_ASSERT_EQUAL_MEMORY("\xff\xfe\x00", text, 3u);
 }
 
@@ -170,8 +170,8 @@ void test_a_project_that_cannot_copy_leaves_no_folder(void)
     // the name of the project goes eight times into the name of a file, which is then longer than a path
     char name[151];
     char path[PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = name, .val = 'n', .bytes = sizeof(name) - 1u});
-    name[sizeof(name) - 1u] = '\0';
+    memor.set(&(MemoriaCfg){.dst = name, .val = 'n', .bytes = EMBED_SIZEOF(name) - 1u});
+    name[EMBED_SIZEOF(name) - 1u] = '\0';
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home,
                .relative = "templates/app/{{name}}{{name}}{{name}}{{name}}{{name}}{{name}}{{name}}{{name}}",
                .joined = path);

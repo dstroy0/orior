@@ -79,7 +79,7 @@ static void assert_hits(const char *required, const char *query, const char *tex
                                 .score = &score, .hits = s_hits, .count_pointer = &count,
                                 .owner = g_files_views_owner));
     char hits[256];
-    VerbaLinea line = {hits, sizeof(hits), 0ULL};
+    VerbaLinea line = {hits, EMBED_SIZEOF(hits), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "," : "");
@@ -105,15 +105,15 @@ static void assert_no_fuzzy_match(const char *query, const char *text, unsigned 
 {
     double score = 0.0;
     unsigned int count = 0u;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_query.fuzzy, FilesQueryCfg, .query = query, .text = text,
-                                 .from_u64 = from, .score = &score, .hits = s_hits, .count_pointer = &count,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_query.fuzzy, FilesQueryCfg, .query = query, .text = text, .from_u64 = from,
+                                 .score = &score, .hits = s_hits, .count_pointer = &count,
                                  .owner = g_files_views_owner));
 }
 
 static void files_rank_set_up(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
 }
 
 static void files_rank_tear_down(void)
@@ -154,19 +154,19 @@ void test_a_query_torn_into_too_many_pieces_is_no_match(void)
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_files[] = {"test_a_fuzzy_match_scores_the_querys_characters_found_in_their_order",
-                                              NULL};
+                                              EMBED_NULL};
 static const char *const s_fixture_files_rank[] = {"test_a_typed_name_matches_its_characters_in_the_name",
                                                    "test_a_name_without_the_characters_does_not_match",
                                                    "test_an_empty_query_matches_with_no_hits",
                                                    "test_each_score_is_the_palettes_own",
                                                    "test_a_match_too_torn_is_no_match",
                                                    "test_a_query_torn_into_too_many_pieces_is_no_match",
-                                                   NULL};
+                                                   EMBED_NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)
 {
-    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; cases[at] != EMBED_NULL; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {

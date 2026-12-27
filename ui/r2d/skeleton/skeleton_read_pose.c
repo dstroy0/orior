@@ -133,15 +133,15 @@ unsigned int skeleton_read_pose_outlined(const SkeletonReadCfg *args)
         // the images of the last bake give the size of a region that leaves out its own
         const unsigned int images = editor->head.images;
         Reddo2dBakeImage *const cell =
-            (images != 0u)
-                ? g_platform_guard->temporary_buf_alloc((embed_word)images * sizeof(Reddo2dBakeImage), g_skeleton_owner)
-                : NULL;
-        const int held = (cell != NULL) && EMBED_CALL(r2d_sheets.images, CliServersSheetsCfg, .path = editor->path,
-                                                      .images_out = cell, .count = images);
+            (images != 0u) ? g_platform_guard->temporary_buf_alloc((embed_word)images * EMBED_SIZEOF(Reddo2dBakeImage),
+                                                                   g_skeleton_owner)
+                           : EMBED_NULL;
+        const int held = (cell != EMBED_NULL) && EMBED_CALL(r2d_sheets.images, CliServersSheetsCfg,
+                                                            .path = editor->path, .images_out = cell, .count = images);
         EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = args->skeleton, .pose_read = args->pose,
-                   .scale = 1u, .images_read = held ? cell : NULL, .images = held ? images : 0u,
+                   .scale = 1u, .images_read = held ? cell : EMBED_NULL, .images = held ? images : 0u,
                    .outlines_out = args->outlines, .places_out = args->places_out);
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             g_platform_guard->buf_release(cell, g_skeleton_owner);
         }
@@ -271,13 +271,13 @@ R2dSkeletonGhostsShown skeleton_read_ghosts_shown(const SkeletonReadCfg *args)
                                     .lines = args->state->ghosts->lines,
                                     .line_count = args->state->ghosts->line_count};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.checks, .src = args->state->ghosts->settings.checks,
-               .bytes = sizeof(shown.checks));
+               .bytes = EMBED_SIZEOF(shown.checks));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.colors, .src = args->state->ghosts->settings.colors,
-               .bytes = sizeof(shown.colors));
+               .bytes = EMBED_SIZEOF(shown.colors));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.looks, .src = args->state->ghosts->settings.looks,
-               .bytes = sizeof(shown.looks));
+               .bytes = EMBED_SIZEOF(shown.looks));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.sliders, .src = args->state->ghosts->settings.sliders,
-               .bytes = sizeof(shown.sliders));
+               .bytes = EMBED_SIZEOF(shown.sliders));
     return shown;
 }
 

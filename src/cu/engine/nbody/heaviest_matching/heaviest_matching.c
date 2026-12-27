@@ -4,7 +4,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
-_Static_assert(sizeof(long long) == 8u, "heaviest_matching: long long must be 64 bits, a path cost");
+_Static_assert(EMBED_SIZEOF(long long) == 8u, "heaviest_matching: long long must be 64 bits, a path cost");
 
 #define MATCHING_UNREACHED 0x7FFFFFFFFFFFFFFFLL
 
@@ -147,39 +147,40 @@ static long matching_component(const HeaviestMatchingRequest *args, const unsign
     const int edge_capacity = 2 * (befores + afters + (int)member_count);
 
     MatchingGraph graph;
-    graph.head = (int *)platform_cell_taken((embed_word)nodes * sizeof(int), platform_place_g_program_owner,
+    graph.head = (int *)platform_cell_taken((embed_word)nodes * EMBED_SIZEOF(int), platform_place_g_program_owner,
                                             PLATFORM_TIER_TEMPORARY);
-    graph.next = (int *)platform_cell_taken((embed_word)edge_capacity * sizeof(int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_TEMPORARY);
-    graph.target = (int *)platform_cell_taken((embed_word)edge_capacity * sizeof(int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    graph.capacity = (int *)platform_cell_taken((embed_word)edge_capacity * sizeof(int), platform_place_g_program_owner,
-                                                PLATFORM_TIER_TEMPORARY);
-    graph.cost = (long long *)platform_cell_taken((embed_word)edge_capacity * sizeof(long long),
+    graph.next = (int *)platform_cell_taken((embed_word)edge_capacity * EMBED_SIZEOF(int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph.target = (int *)platform_cell_taken((embed_word)edge_capacity * EMBED_SIZEOF(int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph.capacity = (int *)platform_cell_taken((embed_word)edge_capacity * EMBED_SIZEOF(int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph.cost = (long long *)platform_cell_taken((embed_word)edge_capacity * EMBED_SIZEOF(long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     graph.edges = 0;
     long long *const potential =
-        (long long *)platform_cell_taken((unsigned long long)((embed_word)nodes * sizeof(long long)),
+        (long long *)platform_cell_taken((unsigned long long)((embed_word)nodes * EMBED_SIZEOF(long long)),
                                          (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     long long *const distance =
-        (long long *)platform_cell_taken((unsigned long long)((embed_word)nodes * sizeof(long long)),
+        (long long *)platform_cell_taken((unsigned long long)((embed_word)nodes * EMBED_SIZEOF(long long)),
                                          (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     int *const arrived =
-        (int *)platform_cell_taken((unsigned long long)((embed_word)nodes * sizeof(int)),
+        (int *)platform_cell_taken((unsigned long long)((embed_word)nodes * EMBED_SIZEOF(int)),
                                    (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const settled = (unsigned char *)platform_cell_taken(
         (unsigned long long)((embed_word)nodes), (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     MatchingHeap heap;
-    heap.distance = (long long *)platform_cell_taken(((embed_word)edge_capacity + 1u) * sizeof(long long),
+    heap.distance = (long long *)platform_cell_taken(((embed_word)edge_capacity + 1u) * EMBED_SIZEOF(long long),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    heap.node = (int *)platform_cell_taken(((embed_word)edge_capacity + 1u) * sizeof(int),
+    heap.node = (int *)platform_cell_taken(((embed_word)edge_capacity + 1u) * EMBED_SIZEOF(int),
                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     heap.size = 0;
 
     long answer = -1;
-    if ((graph.head != NULL) && (graph.next != NULL) && (graph.target != NULL) && (graph.capacity != NULL) &&
-        (graph.cost != NULL) && (potential != NULL) && (distance != NULL) && (arrived != NULL) && (settled != NULL) &&
-        (heap.distance != NULL) && (heap.node != NULL))
+    if ((graph.head != EMBED_NULL) && (graph.next != EMBED_NULL) && (graph.target != EMBED_NULL) &&
+        (graph.capacity != EMBED_NULL) && (graph.cost != EMBED_NULL) && (potential != EMBED_NULL) &&
+        (distance != EMBED_NULL) && (arrived != EMBED_NULL) && (settled != EMBED_NULL) &&
+        (heap.distance != EMBED_NULL) && (heap.node != EMBED_NULL))
     {
         for (int node = 0; node < nodes; node += 1)
         {
@@ -304,9 +305,9 @@ static long matching_component(const HeaviestMatchingRequest *args, const unsign
 
 long heaviest_matching_run(const HeaviestMatchingRequest *args)
 {
-    if ((args == NULL) ||
-        ((args->pairs != 0u) &&
-         ((args->before == NULL) || (args->after == NULL) || (args->counts == NULL) || (args->chosen == NULL))) ||
+    if ((args == EMBED_NULL) ||
+        ((args->pairs != 0u) && ((args->before == EMBED_NULL) || (args->after == EMBED_NULL) ||
+                                 (args->counts == EMBED_NULL) || (args->chosen == EMBED_NULL))) ||
         (args->before_count > 0x3FFFFFFFu) || (args->after_count > 0x3FFFFFFFu) || (args->pairs > 0x3FFFFFFFu))
     {
         return HEAVIEST_MATCHING_ERROR;
@@ -321,25 +322,25 @@ long heaviest_matching_run(const HeaviestMatchingRequest *args)
     }
     const embed_word objects = (embed_word)args->before_count + (embed_word)args->after_count;
     unsigned int *const parent =
-        (unsigned int *)platform_cell_taken((unsigned long long)((objects + 1u) * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((objects + 1u) * EMBED_SIZEOF(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const component_of =
-        (unsigned int *)platform_cell_taken((unsigned long long)(((embed_word)args->pairs + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const starts = (unsigned int *)platform_cell_cleared(
-        (unsigned long long)(objects + 2u), (unsigned long long)(sizeof(unsigned int)),
+    unsigned int *const component_of = (unsigned int *)platform_cell_taken(
+        (unsigned long long)(((embed_word)args->pairs + 1u) * EMBED_SIZEOF(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const members =
-        (unsigned int *)platform_cell_taken((unsigned long long)(((embed_word)args->pairs + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    int *const local = (int *)platform_cell_taken((unsigned long long)((objects + 1u) * sizeof(int)),
+    unsigned int *const starts = (unsigned int *)platform_cell_cleared(
+        (unsigned long long)(objects + 2u), (unsigned long long)(EMBED_SIZEOF(unsigned int)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const members = (unsigned int *)platform_cell_taken(
+        (unsigned long long)(((embed_word)args->pairs + 1u) * EMBED_SIZEOF(unsigned int)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    int *const local = (int *)platform_cell_taken((unsigned long long)((objects + 1u) * EMBED_SIZEOF(int)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const staged = (unsigned char *)platform_cell_cleared(
         (unsigned long long)((embed_word)args->pairs + 1u), (unsigned long long)(1u),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     long answer = HEAVIEST_MATCHING_ERROR;
-    if ((parent != NULL) && (component_of != NULL) && (starts != NULL) && (members != NULL) && (local != NULL) &&
-        (staged != NULL))
+    if ((parent != EMBED_NULL) && (component_of != EMBED_NULL) && (starts != EMBED_NULL) && (members != EMBED_NULL) &&
+        (local != EMBED_NULL) && (staged != EMBED_NULL))
     {
         for (embed_word object = 0u; object < objects; object += 1u)
         {
@@ -365,12 +366,12 @@ long heaviest_matching_run(const HeaviestMatchingRequest *args)
             starts[object + 1u] += starts[object];
         }
         unsigned int *const filled =
-            (unsigned int *)platform_cell_taken((unsigned long long)((objects + 1u) * sizeof(unsigned int)),
+            (unsigned int *)platform_cell_taken((unsigned long long)((objects + 1u) * EMBED_SIZEOF(unsigned int)),
                                                 (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-        if (filled != NULL)
+        if (filled != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filled, .src = starts,
-                       .bytes = (objects + 1u) * sizeof(unsigned int));
+                       .bytes = (objects + 1u) * EMBED_SIZEOF(unsigned int));
             for (unsigned int pair = 0u; pair < args->pairs; pair += 1u)
             {
                 members[filled[component_of[pair]]] = pair;

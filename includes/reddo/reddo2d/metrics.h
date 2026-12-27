@@ -43,9 +43,9 @@ typedef struct Reddo2dMetricsCfg Reddo2dMetricsCfg;
 // `counts_out`. `outlines_read` has the `outlines` outlines of the pose, and `places_read` their vertices, as
 // reddo2d_bake_outlined gives them at the scale 1. The animation is `animation`, REDDO2D_NONE for none.
 //
-// `slots_read` has a bit for each `slot`, NULL for none. The metrics from VISIBLE to AREA of these slots alone go into
-// `picked_out`, which has the same room. The sort of the keys takes a cell from `owner` and gives it back. The answer
-// is 1, or 0 where the pool gives no cell and the metrics of the animation stay 0
+// `slots_read` has a bit for each `slot`, EMBED_NULL for none. The metrics from VISIBLE to AREA of these slots alone go
+// into `picked_out`, which has the same room. The sort of the keys takes a cell from `owner` and gives it back. The
+// answer is 1, or 0 where the pool gives no cell and the metrics of the animation stay 0
 int reddo2d_metrics_counted(const Reddo2dMetricsCfg *args);
 
 struct Reddo2dMetricsCfg

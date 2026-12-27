@@ -46,7 +46,7 @@ typedef struct
 } ScriptsMarksCtx;
 
 // the place in a set's cell of the mark `at_`
-#define CLI_SCRIPTS_MARK_AT(at_) ((unsigned long long)(at_) * sizeof(CliScriptsMark))
+#define CLI_SCRIPTS_MARK_AT(at_) ((unsigned long long)(at_) * EMBED_SIZEOF(CliScriptsMark))
 
 // two marks in the order of their lines
 static int marks_order(const void *one, const void *other)
@@ -70,8 +70,10 @@ EMBED_INLINE unsigned int marks_first(const ScriptsMarksCtx *args)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         unsigned long long line = 0ULL;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->marked->cell, .offset = CLI_SCRIPTS_MARK_AT(middle), .dst = &line, .bytes = sizeof(line)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->marked->cell,
+                                                                     .offset = CLI_SCRIPTS_MARK_AT(middle),
+                                                                     .dst = &line,
+                                                                     .bytes = EMBED_SIZEOF(line)});
         if (line < args->line)
         {
             low = middle + 1u;
@@ -84,13 +86,13 @@ EMBED_INLINE unsigned int marks_first(const ScriptsMarksCtx *args)
     return low;
 }
 
-// whether the set `at` is of the file at `path`, and of the plugin `id` where `id` is not NULL
+// whether the set `at` is of the file at `path`, and of the plugin `id` where `id` is not EMBED_NULL
 EMBED_INLINE int marks_set_is(const ScriptsMarksJob *job, unsigned int at)
 {
     const int same_path =
         cellul.eq(&(CatenaFinitaCfg){.src = s_marked[at].path, .other = job->args->path, .cap = PATH_MAX_LEN});
     return same_path &&
-           ((job->args->id == NULL) ||
+           ((job->args->id == EMBED_NULL) ||
             cellul.eq(&(CatenaFinitaCfg){.src = s_marked[at].id, .other = job->args->id, .cap = NAME_MAX_LEN}));
 }
 
@@ -137,10 +139,10 @@ static void marks_set_job(void *context)
         return;
     }
     ScriptsMarked *const marked = &s_marked[s_marked_count];
-    VerbaLinea id = {marked->id, sizeof(marked->id), 0ULL};
+    VerbaLinea id = {marked->id, EMBED_SIZEOF(marked->id), 0ULL};
     mmgr_line_put(&id, job->args->id);
     (void)mmgr_line_finish(&id);
-    VerbaLinea path = {marked->path, sizeof(marked->path), 0ULL};
+    VerbaLinea path = {marked->path, EMBED_SIZEOF(marked->path), 0ULL};
     mmgr_line_put(&path, job->args->path);
     (void)mmgr_line_finish(&path);
     marked->cell = job->cell;
@@ -151,22 +153,22 @@ static void marks_set_job(void *context)
 
 int cli_scripts_marks_set(const CliScriptsMarksCfg *args)
 {
-    ScriptsMarksJob job = {args, NULL, NULL, 0u};
+    ScriptsMarksJob job = {args, EMBED_NULL, EMBED_NULL, 0u};
     if (args->count != 0u)
     {
         job.cell = g_platform_guard->movable_buf_alloc(CLI_SCRIPTS_MARK_AT(args->count), g_scripts_owner);
-        if (job.cell == NULL)
+        if (job.cell == EMBED_NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
         }
         EMBED_CALL(sort_records, SortRecordsCfg, .base = args->marks, .count = args->count,
-                   .size = sizeof(CliScriptsMark), .order = marks_order);
+                   .size = EMBED_SIZEOF(CliScriptsMark), .order = marks_order);
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = job.cell, .offset = 0ULL, .src = args->marks, .bytes = CLI_SCRIPTS_MARK_AT(args->count)});
     }
     job_ring_run(&s_marks_jobs, marks_set_job, &job);
-    if (job.released != NULL)
+    if (job.released != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(job.released, g_scripts_owner);
     }
@@ -178,13 +180,13 @@ int cli_scripts_marks_set(const CliScriptsMarksCfg *args)
 }
 
 // The job of a count or a read: the marks of every set on the file at `path`, on the lines from `line` for `lines`.
-// A read copies them into `marks_out` up to `capacity`, where `marks_out` is not NULL. The result is their count
+// A read copies them into `marks_out` up to `capacity`, where `marks_out` is not EMBED_NULL. The result is their count
 static void marks_lines_job(void *context)
 {
     ScriptsMarksJob *const job = context;
     const CliScriptsMarksCfg *const args = job->args;
     job->result = 0u;
-    for (unsigned int at = 0u; (args->path != NULL) && (at < s_marked_count); at += 1u)
+    for (unsigned int at = 0u; (args->path != EMBED_NULL) && (at < s_marked_count); at += 1u)
     {
         if (!marks_set_is(job, at))
         {
@@ -196,7 +198,7 @@ static void marks_lines_job(void *context)
             EMBED_CALL(marks_first, ScriptsMarksCtx, .marked = &s_marked[at], .line = args->line + args->lines);
         for (unsigned int mark = first; mark < end; mark += 1u)
         {
-            if (args->marks_out != NULL)
+            if (args->marks_out != EMBED_NULL)
             {
                 if (job->result == args->capacity)
                 {
@@ -205,7 +207,7 @@ static void marks_lines_job(void *context)
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_marked[at].cell,
                                                                              .offset = CLI_SCRIPTS_MARK_AT(mark),
                                                                              .dst = &args->marks_out[job->result],
-                                                                             .bytes = sizeof(CliScriptsMark)});
+                                                                             .bytes = EMBED_SIZEOF(CliScriptsMark)});
             }
             job->result += 1u;
         }
@@ -215,7 +217,7 @@ static void marks_lines_job(void *context)
 unsigned int cli_scripts_marks_counted(const CliScriptsMarksCfg *args)
 {
     const CliScriptsMarksCfg asked = {.path = args->path, .line = args->line, .lines = args->lines};
-    ScriptsMarksJob job = {&asked, NULL, NULL, 0u};
+    ScriptsMarksJob job = {&asked, EMBED_NULL, EMBED_NULL, 0u};
     job_ring_run(&s_marks_jobs, marks_lines_job, &job);
     return job.result;
 }
@@ -227,10 +229,10 @@ unsigned int cli_scripts_marks_read(const CliScriptsMarksCfg *args)
                                       .lines = args->lines,
                                       .marks_out = args->marks_out,
                                       .capacity = args->capacity};
-    ScriptsMarksJob job = {&asked, NULL, NULL, 0u};
+    ScriptsMarksJob job = {&asked, EMBED_NULL, EMBED_NULL, 0u};
     job_ring_run(&s_marks_jobs, marks_lines_job, &job);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = args->marks_out, .count = job.result,
-               .size = sizeof(CliScriptsMark), .order = marks_order);
+               .size = EMBED_SIZEOF(CliScriptsMark), .order = marks_order);
     return job.result;
 }
 
@@ -244,7 +246,7 @@ static void marks_step_job(void *context)
 
 int cli_scripts_marks_step(void)
 {
-    ScriptsMarksJob job = {NULL, NULL, NULL, 0u};
+    ScriptsMarksJob job = {EMBED_NULL, EMBED_NULL, EMBED_NULL, 0u};
     job_ring_run(&s_marks_jobs, marks_step_job, &job);
     return (int)job.result;
 }

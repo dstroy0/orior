@@ -35,13 +35,13 @@ typedef struct
     char *displayed_out;
 } RunnerCommandCtx;
 
-// the first value of `key` that is not empty, NULL where it has none
+// the first value of `key` that is not empty, EMBED_NULL where it has none
 EMBED_INLINE const char *cli_runner_first(const RunnerCommandCtx *args)
 {
     const Values *values = args->values;
     const char *key = args->key;
     const char *const first = EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = values, .key = key);
-    return ((first != NULL) && (first[0] != '\0')) ? first : NULL;
+    return ((first != EMBED_NULL) && (first[0] != '\0')) ? first : EMBED_NULL;
 }
 
 // A path given to a bash script, written with forward slashes, into `out`, sized for PATH_MAX_LEN * 4. Git's bash
@@ -100,8 +100,8 @@ EMBED_INLINE int cli_arg_words_with(const RunnerCommandCtx *args, CliArgWordsCel
     cell->split.used = 0u;
     cell->split.full = 0;
     const char *const text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = args->values, .key = args->key);
-    if (!EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = (text != NULL) ? text : "", .words = &cell->split,
-                    .err_msg = args->err_msg))
+    if (!EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = (text != EMBED_NULL) ? text : "",
+                    .words = &cell->split, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -122,13 +122,13 @@ EMBED_INLINE int cli_arg_words_with(const RunnerCommandCtx *args, CliArgWordsCel
 // `--` goes before them. 1, or 0 with why given where the value does not split
 EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
 {
-    CliArgWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    CliArgWordsCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_arg_words_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
     return done;
@@ -138,7 +138,7 @@ EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
 EMBED_INLINE void cli_arg_when(const RunnerCommandCtx *args)
 {
     const char *const given = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = args->values, .key = args->key);
-    if ((given == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = given, .other = args->value, .cap = POOL_BYTES}))
+    if ((given == EMBED_NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = given, .other = args->value, .cap = POOL_BYTES}))
     {
         return;
     }
@@ -163,8 +163,8 @@ EMBED_INLINE void cli_arg_format_with(const RunnerCommandCtx *args, CliArgFormat
     unsigned int now = 0u;
     // the catalog's file gives the format, and a format past a fill's room makes words that the step refuses
     const unsigned long long length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = sizeof(cell->filled[now])});
-    if (length == sizeof(cell->filled[now]))
+        cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = EMBED_SIZEOF(cell->filled[now])});
+    if (length == EMBED_SIZEOF(cell->filled[now]))
     {
         args->words->full = 1;
         return;
@@ -173,7 +173,7 @@ EMBED_INLINE void cli_arg_format_with(const RunnerCommandCtx *args, CliArgFormat
     for (unsigned int key = 0u; key < values->keys; key += 1u)
     {
         char marker[NAME_MAX_LEN + 2u];
-        VerbaLinea named = {marker, sizeof(marker), 0ULL};
+        VerbaLinea named = {marker, EMBED_SIZEOF(marker), 0ULL};
         mmgr_line_ch(&named, '{');
         mmgr_line_put(&named, values->key[key]);
         mmgr_line_ch(&named, '}');
@@ -186,8 +186,8 @@ EMBED_INLINE void cli_arg_format_with(const RunnerCommandCtx *args, CliArgFormat
         const char *rest = cell->filled[now];
         for (const char *found = cellul.find(
                  &(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = marker, .other_cap = POOL_BYTES});
-             found != NULL; found = cellul.find(&(CatenaFinitaCfg){
-                                .src = rest, .cap = POOL_BYTES, .other = marker, .other_cap = POOL_BYTES}))
+             found != EMBED_NULL; found = cellul.find(&(CatenaFinitaCfg){
+                                      .src = rest, .cap = POOL_BYTES, .other = marker, .other_cap = POOL_BYTES}))
         {
             mmgr_line_put_n(&next, rest, (unsigned long long)(found - rest));
             mmgr_line_put(&next, supplied);
@@ -205,13 +205,13 @@ EMBED_INLINE void cli_arg_format_with(const RunnerCommandCtx *args, CliArgFormat
 // in turn
 EMBED_INLINE void cli_arg_format(const RunnerCommandCtx *args)
 {
-    CliArgFormatCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    CliArgFormatCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_arg_format_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
 }
@@ -238,14 +238,14 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = a);
             break;
         case ARG_VALUE:
-            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a) != NULL)
+            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a) != EMBED_NULL)
             {
                 EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                            .word_text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a));
             }
             break;
         case ARG_FLAG:
-            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL)
+            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != EMBED_NULL)
             {
                 EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                            .word_text = a);
@@ -264,10 +264,10 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
             }
             break;
         case ARG_AROUND:
-            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL)
+            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != EMBED_NULL)
             {
                 char word_text[PATH_MAX_LEN * 4u];
-                VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
+                VerbaLinea line = {word_text, EMBED_SIZEOF(word_text), 0ULL};
                 mmgr_line_put(&line, a);
                 mmgr_line_put(&line, EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b));
                 mmgr_line_put(&line, c);
@@ -284,7 +284,7 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
             EMBED_CALL(cli_arg_format, RunnerCommandCtx, .values = values, .words = words, .value = a);
             break;
         case ARG_FLAG_BUT:
-            if ((EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL) &&
+            if ((EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != EMBED_NULL) &&
                 (!cellul.eq(&(CatenaFinitaCfg){
                     .src = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b),
                     .other = c,
@@ -341,13 +341,13 @@ EMBED_INLINE void cli_source_date(const RunnerCommandCtx *args)
     long long when = 0LL;
     int clean = 0;
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SOURCE_DATE_EPOCH",
-                   .value_out = epoch, .capacity = sizeof(epoch)) ||
+                   .value_out = epoch, .capacity = EMBED_SIZEOF(epoch)) ||
         !EMBED_CALL(cli_git_root_commit.head, CliGitRootCommitCfg, .root = args->root, .commit = commit, .when = &when,
                     .clean = &clean))
     {
         return;
     }
-    VerbaLinea line = {epoch, sizeof(epoch), 0ULL};
+    VerbaLinea line = {epoch, EMBED_SIZEOF(epoch), 0ULL};
     mmgr_line_decimal_signed(&line, when);
     mmgr_line_finish(&line);
     EMBED_CALL(cli_setting, RunnerCommandCtx, .command = args->command, .set = args->set, .name = "SOURCE_DATE_EPOCH",
@@ -362,7 +362,7 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
     // text. It goes in a cell of the temporary tier for the call
     const ToolchainsFolders folders = toolchains_run_folders();
     char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_runs_owner);
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         return;
     }
@@ -418,7 +418,7 @@ EMBED_INLINE void machine_settings(const RunnerCommandCtx *args)
         const char *const input_a = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a);
         const char *const input_b = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b);
         const char *const raw_a = EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = values, .key = a);
-        if ((arg->type == ARG_ENV) && (input_a != NULL))
+        if ((arg->type == ARG_ENV) && (input_a != EMBED_NULL))
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = a,
                        .value = (args->step->program == PROGRAM_BASH)
@@ -430,17 +430,17 @@ EMBED_INLINE void machine_settings(const RunnerCommandCtx *args)
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = a, .value = b);
         }
-        else if ((arg->type == ARG_SET_FROM) && (input_b != NULL))
+        else if ((arg->type == ARG_SET_FROM) && (input_b != EMBED_NULL))
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = a,
                        .value = input_b);
         }
-        else if ((arg->type == ARG_SET_WHEN) && (raw_a != NULL) &&
+        else if ((arg->type == ARG_SET_WHEN) && (raw_a != EMBED_NULL) &&
                  (cellul.eq(&(CatenaFinitaCfg){.src = raw_a, .other = b, .cap = POOL_BYTES})))
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = c, .value = d);
         }
-        else if ((arg->type == ARG_ENV_BUT) && (input_a != NULL) &&
+        else if ((arg->type == ARG_ENV_BUT) && (input_a != EMBED_NULL) &&
                  (!cellul.eq(&(CatenaFinitaCfg){.src = input_a, .other = b, .cap = POOL_BYTES})))
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = a,
@@ -581,7 +581,7 @@ EMBED_INLINE void cli_tools_displayed_with(const RunnerCommandCtx *args, CliTool
         return;
     }
     char line[PATH_MAX_LEN * 4u];
-    VerbaLinea tools_line = {line, sizeof(line), 0ULL};
+    VerbaLinea tools_line = {line, EMBED_SIZEOF(line), 0ULL};
     mmgr_line_put(&tools_line, "PATH=");
     for (unsigned int at = 0u; at < tools; at += 1u)
     {
@@ -600,13 +600,13 @@ EMBED_INLINE void cli_tools_displayed_with(const RunnerCommandCtx *args, CliTool
 // the tree's own tools, which come first on the PATH every step runs with, displayed leading the line where it has any
 EMBED_INLINE void cli_tools_displayed(const RunnerCommandCtx *args)
 {
-    CliToolsDisplayedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    CliToolsDisplayedCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_tools_displayed_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
 }
@@ -640,7 +640,7 @@ static int cli_runner_command_with(const RunnerCommandCfg *args, CliRunnerComman
     cell->args.count = 0u;
     cell->args.used = 0u;
     cell->args.full = 0;
-    cell->args.word_text[0] = NULL;
+    cell->args.word_text[0] = EMBED_NULL;
     if (!EMBED_CALL(cli_step_arguments, RunnerCommandCtx, .catalog = args->catalog, .step = args->step,
                     .values = args->values, .words = &cell->args, .err_msg = args->err_msg))
     {
@@ -680,9 +680,9 @@ static int cli_runner_command_with(const RunnerCommandCfg *args, CliRunnerComman
                .folder = args->root);
     // the settings' lines in a cell of the temporary tier for the call
     char *const set_text = g_platform_guard->temporary_buf_alloc(COMMAND_TEXT, g_runs_owner);
-    VerbaLinea set = {set_text, (set_text != NULL) ? COMMAND_TEXT : 0ULL, 0ULL};
+    VerbaLinea set = {set_text, (set_text != EMBED_NULL) ? COMMAND_TEXT : 0ULL, 0ULL};
     char moved_text[PATH_MAX_LEN + 8u];
-    VerbaLinea moved = {moved_text, sizeof(moved_text), 0ULL};
+    VerbaLinea moved = {moved_text, EMBED_SIZEOF(moved_text), 0ULL};
     EMBED_CALL(machine_settings, RunnerCommandCtx, .root = args->root, .catalog = args->catalog, .step = args->step,
                .values = args->values, .command = args->command, .set = &set, .moved = &moved);
     int first = 1;
@@ -726,13 +726,13 @@ static int cli_runner_command_with(const RunnerCommandCfg *args, CliRunnerComman
 
 int runner_command(const RunnerCommandCfg *args)
 {
-    CliRunnerCommandCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
-    if (cell == NULL)
+    CliRunnerCommandCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_runs_owner);
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     const int done = cli_runner_command_with(args, cell);
     g_platform_guard->buf_release(cell, g_runs_owner);
     return done;
@@ -745,8 +745,8 @@ int runner_show(const RunnerErrMsgRootCfg *args)
     const Values *values = args->values;
     VerbaLinea *err_msg = args->err_msg;
     // the command built and the line it displays, in one cell of the temporary tier for the call
-    Command *const command = g_platform_guard->temporary_buf_alloc(sizeof(*command) + COMMAND_TEXT, g_runs_owner);
-    if (command == NULL)
+    Command *const command = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*command) + COMMAND_TEXT, g_runs_owner);
+    if (command == EMBED_NULL)
     {
         mmgr_line_put(err_msg, command_line_message("runner-command.not-enough-memory-command"));
         return 0;

@@ -21,12 +21,11 @@ static Json s_json;
 // a string member of a node, the empty string where it has none
 static const char *text_of(unsigned int node, const char *name)
 {
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                      .object = node, .name = name),
-                   .length_pointer = NULL);
-    return (text != NULL) ? text : "";
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &s_json, .object = node, .name = name),
+                                        .length_pointer = EMBED_NULL);
+    return (text != EMBED_NULL) ? text : "";
 }
 
 // whether the string `whole` ends in `end`
@@ -56,7 +55,7 @@ static unsigned int first_pair(unsigned int read)
 static unsigned int klq_read(void)
 {
     return EMBED_CALL(cli_bridge_path.klq, CliBridgePathCfg, .json = &s_json, .path = "Lstar.klq", .text = s_klq,
-                      .size = sizeof(s_klq) - 1u);
+                      .size = EMBED_SIZEOF(s_klq) - 1u);
 }
 
 // the sample's map's names: their node
@@ -64,7 +63,7 @@ static unsigned int map_names(void)
 {
     return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                       .object = EMBED_CALL(cli_bridge_path.klm, CliBridgePathCfg, .json = &s_json, .path = "cu.klm",
-                                           .text = s_klm, .size = sizeof(s_klm) - 1u),
+                                           .text = s_klm, .size = EMBED_SIZEOF(s_klm) - 1u),
                       .name = "names");
 }
 
@@ -78,7 +77,7 @@ static unsigned int tree_bridge(void)
     }
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_bridge.read, CliBridgeCfg, .json = &s_json, .root = root);
 }
 
@@ -93,7 +92,7 @@ void tearDown(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
 }
 
 void test_a_pair_reads_its_two_names(void)
@@ -105,8 +104,8 @@ void test_a_pair_reads_its_two_names(void)
 
 void test_a_pair_reads_its_verdict(void)
 {
-    const unsigned int verdict = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = &s_json, .object = first_pair(klq_read()), .name = "verdict");
+    const unsigned int verdict = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                            .object = first_pair(klq_read()), .name = "verdict");
     TEST_ASSERT_EQUAL_STRING("open", text_of(verdict, "word"));
     TEST_ASSERT_EQUAL_STRING("3", text_of(verdict, "rest"));
 }
@@ -115,8 +114,8 @@ void test_every_other_line_under_a_pair_is_a_note(void)
 {
     const unsigned int notes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                           .object = first_pair(klq_read()), .name = "notes");
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
-                                .node = notes, .type = CFG_JSON_ARRAY));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json, .node = notes,
+                                .type = CFG_JSON_ARRAY));
     TEST_ASSERT_EQUAL_UINT(2u, s_json.node[notes].count);
     TEST_ASSERT_EQUAL_STRING("qualifier_coherence",
                              text_of(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -137,8 +136,8 @@ void test_a_key_with_no_pair_has_none(void)
                    .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                         .object = keys, .name = "word_set"),
                    .name = "pairs");
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
-                                .node = pairs, .type = CFG_JSON_ARRAY));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json, .node = pairs,
+                                .type = CFG_JSON_ARRAY));
     TEST_ASSERT_EQUAL_UINT(0u, s_json.node[pairs].count);
 }
 
@@ -154,16 +153,17 @@ void test_a_line_under_no_pair_belongs_to_the_key(void)
 
 void test_a_map_names_its_language(void)
 {
-    TEST_ASSERT_EQUAL_STRING("cu", text_of(EMBED_CALL(cli_bridge_path.klm, CliBridgePathCfg, .json = &s_json,
-                                                      .path = "cu.klm", .text = s_klm, .size = sizeof(s_klm) - 1u),
-                                           "language"));
+    TEST_ASSERT_EQUAL_STRING("cu",
+                             text_of(EMBED_CALL(cli_bridge_path.klm, CliBridgePathCfg, .json = &s_json,
+                                                .path = "cu.klm", .text = s_klm, .size = EMBED_SIZEOF(s_klm) - 1u),
+                                     "language"));
 }
 
 void test_a_name_and_its_key_are_read_separately(void)
 {
     TEST_ASSERT_EQUAL_STRING("lane_core",
-                             text_of(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = &s_json, .object = map_names(), .name = "lane_body"),
+                             text_of(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                                .object = map_names(), .name = "lane_body"),
                                      "key"));
 }
 
@@ -204,29 +204,28 @@ void test_the_trees_cu_map_names_lane_open(void)
     const unsigned int maps = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                          .object = tree_bridge(), .name = "maps");
     int mapped = 0;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = maps, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = maps, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int map = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = &s_json, .array = maps, .index = at);
-        mapped |=
-            cellul.eq(&(CatenaFinitaCfg){.src = text_of(map, "language"), .other = "cu", .cap = POOL_BYTES}) &&
-            (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                        .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = &s_json, .object = map, .name = "names"),
-                        .name = "lane_open") != JSON_NONE);
+        mapped |= cellul.eq(&(CatenaFinitaCfg){.src = text_of(map, "language"), .other = "cu", .cap = POOL_BYTES}) &&
+                  (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                              .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                   .json_read = &s_json, .object = map, .name = "names"),
+                              .name = "lane_open") != JSON_NONE);
     }
     TEST_ASSERT_TRUE(mapped);
 }
 
 void test_the_trees_cu_ruleset_writes_lane_open(void)
 {
-    const unsigned int rulesets = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = &s_json, .object = tree_bridge(), .name = "rulesets");
+    const unsigned int rulesets = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                             .object = tree_bridge(), .name = "rulesets");
     int written = 0;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = rulesets, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = rulesets, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int ruleset = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,

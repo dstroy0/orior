@@ -56,7 +56,7 @@ static Thread *s_waiting;
 
 static int thread_start_given(const ThreadCtx *args)
 {
-    s_waiting = s_thread_starts ? args->thread : NULL;
+    s_waiting = s_thread_starts ? args->thread : EMBED_NULL;
     return s_thread_starts;
 }
 
@@ -76,7 +76,7 @@ static void wake_wait_seen_given(const WakeCtx *args)
     (void)args;
     Thread *const thread = s_waiting;
     TEST_ASSERT_NOT_NULL(thread);
-    s_waiting = NULL;
+    s_waiting = EMBED_NULL;
     thread->run(thread->context);
 }
 
@@ -124,7 +124,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CapacityPipeHandleNs s_test_pipes = {.spawn_read = spawn_read_given};
@@ -182,7 +182,7 @@ static void event_recorded(const EachEventCfg *args)
     {
         return;
     }
-    VerbaLinea line = {s_events, sizeof(s_events), CLI_UNITY_LENGTH(s_events)};
+    VerbaLinea line = {s_events, EMBED_SIZEOF(s_events), CLI_UNITY_LENGTH(s_events)};
     mmgr_line_ch(&line, '|');
     mmgr_line_put(&line, args->event->stream);
     mmgr_line_ch(&line, ':');
@@ -212,11 +212,11 @@ void setUp(void)
         s_piece_times[at] = 0u;
     }
     s_thread_starts = 1;
-    s_waiting = NULL;
+    s_waiting = EMBED_NULL;
     s_stored_count = 0u;
     s_appended = 0u;
     s_run.run = 3ULL;
-    s_run.sink = (RunSink){event_recorded, NULL};
+    s_run.sink = (RunSink){event_recorded, EMBED_NULL};
     s_run.has_first = 0;
     s_run.first = 0.0;
     s_spawned.out = 1ULL;
@@ -266,9 +266,9 @@ void test_the_errors_go_before_the_output_where_their_thread_does_not_start(void
 void test_a_line_with_no_end_goes_in_pieces_of_its_max(void)
 {
     static char s_x[4096];
-    memor.set(&(MemoriaCfg){.dst = s_x, .val = 'x', .bytes = sizeof(s_x)});
+    memor.set(&(MemoriaCfg){.dst = s_x, .val = 'x', .bytes = EMBED_SIZEOF(s_x)});
     // 65 pieces of 4096 bytes, 64 to the max of a line and one after it
-    static const Piece s_out[2] = {{s_x, sizeof(s_x), 65u}, {"", 0ULL, 1u}};
+    static const Piece s_out[2] = {{s_x, EMBED_SIZEOF(s_x), 65u}, {"", 0ULL, 1u}};
     relayed(s_out, s_none);
     TEST_ASSERT_EQUAL_UINT(2u, s_event_count);
     TEST_ASSERT_EQUAL_UINT64(CLI_TRANSFERRED_LINE, s_longest_event);
@@ -298,7 +298,7 @@ void test_a_byte_that_starts_no_character_becomes_the_replacement(void)
     static const char s_bytes[] = "\x41\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80\xe0\xa0\x80\xed\x9f\xbf\xf4\x8f\xbf\xbf"
                                   "|\x80|\xc0\x80|\xf5|\xc3\x41|\xe0\x80\x80|\xed\xa0\x80|\xf0\x80\x80\x80|"
                                   "\xf4\x90\x80\x80|\xe2\x82\n";
-    const Piece out[2] = {{s_bytes, sizeof(s_bytes) - 1u, 1u}, {"", 0ULL, 1u}};
+    const Piece out[2] = {{s_bytes, EMBED_SIZEOF(s_bytes) - 1u, 1u}, {"", 0ULL, 1u}};
     relayed(out, s_none);
     TEST_ASSERT_EQUAL_STRING(
         "|stdout:A\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80\xe0\xa0\x80\xed\x9f\xbf\xf4\x8f\xbf\xbf"
@@ -330,7 +330,7 @@ static void page(const char *name)
 
 static unsigned int pages(void)
 {
-    return EMBED_CALL(cli_run_pages, CliRunnerRootCtx, .root = s_root, .view_out = s_view, .lines = NULL,
+    return EMBED_CALL(cli_run_pages, CliRunnerRootCtx, .root = s_root, .view_out = s_view, .lines = EMBED_NULL,
                       .views = s_views);
 }
 
@@ -353,7 +353,7 @@ void test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_ord
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = dir));
     page("out/c.html");
     static char s_whole[PATH_MAX_LEN + 64u];
-    VerbaLinea line = {s_whole, sizeof(s_whole), 0ULL};
+    VerbaLinea line = {s_whole, EMBED_SIZEOF(s_whole), 0ULL};
     mmgr_line_put(&line, "wrote \"");
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/out/c.html\", and 'view/a.html': gone.html x.htm .html");
@@ -371,14 +371,14 @@ void test_a_page_outside_the_tree_is_not_found(void)
 {
     tree_made();
     char beside[PATH_MAX_LEN];
-    VerbaLinea line = {beside, sizeof(beside), 0ULL};
+    VerbaLinea line = {beside, EMBED_SIZEOF(beside), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "2");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = beside));
     cli_unity_file(beside, "p.html", "<html></html>");
     static char s_named[PATH_MAX_LEN + 16u];
-    VerbaLinea named = {s_named, sizeof(s_named), 0ULL};
+    VerbaLinea named = {s_named, EMBED_SIZEOF(s_named), 0ULL};
     mmgr_line_put(&named, beside);
     mmgr_line_put(&named, "/p.html ../runner_lines2/p.html");
     TEST_ASSERT_TRUE(mmgr_line_finish(&named));
@@ -395,7 +395,7 @@ void test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found(v
     tree_made();
     // a file beside the tree, named as the tree's folder and a backslash, which POSIX reads as a byte of its name
     char beside[PATH_MAX_LEN];
-    VerbaLinea line = {beside, sizeof(beside), 0ULL};
+    VerbaLinea line = {beside, EMBED_SIZEOF(beside), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "\\p.html");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line));
@@ -417,7 +417,7 @@ void test_a_page_outside_the_trees_folder_is_not_found(void)
     TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_root, .out = parent));
     cli_unity_file(parent, "zz_page.html", "<html></html>");
     static char s_named[PATH_MAX_LEN + 16u];
-    VerbaLinea named = {s_named, sizeof(s_named), 0ULL};
+    VerbaLinea named = {s_named, EMBED_SIZEOF(s_named), 0ULL};
     mmgr_line_put(&named, parent);
     mmgr_line_put(&named, "/zz_page.html");
     TEST_ASSERT_TRUE(mmgr_line_finish(&named));
@@ -435,7 +435,7 @@ void test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found(void)
 #else
     tree_made();
     char deep[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {deep, sizeof(deep), 0ULL};
+    VerbaLinea line = {deep, EMBED_SIZEOF(deep), 0ULL};
     mmgr_line_put(&line, "runner_lines/view/deep");
     while (line.at < (PATH_MAX_LEN + 32u))
     {
@@ -448,7 +448,7 @@ void test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found(void)
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
     char target[PATH_MAX_LEN * 2u];
-    VerbaLinea to = {target, sizeof(target), 0ULL};
+    VerbaLinea to = {target, EMBED_SIZEOF(target), 0ULL};
     mmgr_line_put(&to, deep);
     mmgr_line_put(&to, "/p.html");
     (void)mmgr_line_finish(&to);
@@ -486,7 +486,7 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
 {
     tree_made();
     char deep[PATH_MAX_LEN * 2u];
-    VerbaLinea line = {deep, sizeof(deep), 0ULL};
+    VerbaLinea line = {deep, EMBED_SIZEOF(deep), 0ULL};
     mmgr_line_put(&line, "runner_lines/view");
     while ((CLI_UNITY_LENGTH(s_root) + line.at) < (PATH_MAX_LEN - 200u))
     {
@@ -499,7 +499,7 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
     char page_path[PATH_MAX_LEN * 2u];
-    VerbaLinea named = {page_path, sizeof(page_path), 0ULL};
+    VerbaLinea named = {page_path, EMBED_SIZEOF(page_path), 0ULL};
     mmgr_line_put(&named, deep);
     mmgr_line_ch(&named, '/');
     for (unsigned int at = 0u; at < 240u; at += 1u)
@@ -510,7 +510,7 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
     PlatformFile *const written = platform_file_open(page_path, "wb");
     // macOS makes no path this long
-    if (written == NULL)
+    if (written == EMBED_NULL)
     {
         TEST_IGNORE_MESSAGE("the system makes no file at a path this long");
     }
@@ -518,9 +518,9 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
     // the deep folder as the view folder, by its full path
     char view[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = deep,
-                                .full = view, .capacity = sizeof(view)));
-    const unsigned int found =
-        EMBED_CALL(cli_run_pages, CliRunnerRootCtx, .root = s_root, .view_out = view, .lines = NULL, .views = s_views);
+                                .full = view, .capacity = EMBED_SIZEOF(view)));
+    const unsigned int found = EMBED_CALL(cli_run_pages, CliRunnerRootCtx, .root = s_root, .view_out = view,
+                                          .lines = EMBED_NULL, .views = s_views);
     (void)platform_file_removed(page_path);
     const unsigned long long top = CLI_UNITY_LENGTH("runner_lines/view");
     unsigned long long length = CLI_UNITY_LENGTH(deep);
@@ -567,7 +567,7 @@ void test_the_pages_stop_at_their_max(void)
     for (unsigned int at = 0u; at < VIEWS_MAX + 1u; at += 1u)
     {
         char name[32];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
+        VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&line, "view/p");
         mmgr_line_decimal(&line, at, 3u);
         mmgr_line_put(&line, ".html");

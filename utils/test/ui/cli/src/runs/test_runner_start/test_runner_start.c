@@ -31,10 +31,10 @@ static Values s_values;
 // the catalog emptied
 static Catalog *catalog_emptied(void)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = 256u, .params = s_params, .params_max = 1024u, .steps = s_steps, .steps_max = 256u,
-               .request = s_args, .args_max = 2048u, .lists = s_lists, .lists_max = 4096u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 256u,
+               .params = s_params, .params_max = 1024u, .steps = s_steps, .steps_max = 256u, .request = s_args,
+               .args_max = 2048u, .lists = s_lists, .lists_max = 4096u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     return &s_catalog;
 }
 
@@ -49,7 +49,7 @@ static void bash_required(void)
 {
     char bash[PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("the machine has no bash");
@@ -71,7 +71,7 @@ void test_stop_ends_a_build_at_once(void)
     char root[PATH_MAX_LEN];
     char src[PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)container_init();
     cli_unity_folder("runner_stop", root);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "src", .joined = src);
@@ -82,12 +82,12 @@ void test_stop_ends_a_build_at_once(void)
         EMBED_CALL(catalog_id.find, CatalogIdCfg, .catalog_read = &s_catalog, .id = "build/src/build_slow.sh");
     TEST_ASSERT_NOT_EQUAL(CATALOG_NONE, job);
     EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
-    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values,
-               .key = "arguments", .value = "");
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "arguments",
+               .value = "");
     EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "trace",
                .value = "quiet");
     unsigned long long run = 0ULL;
-    const RunSink sink = {run_ended, NULL};
+    const RunSink sink = {run_ended, EMBED_NULL};
     TEST_ASSERT_TRUE(EMBED_CALL(runner_err_msg.runs_start, RunnerErrMsgCfg, .sink = sink, .root = root,
                                 .catalog = &s_catalog, .job = job, .values = &s_values, .run_number_pointer = &run,
                                 .err_msg = &err_msg));

@@ -57,7 +57,7 @@ typedef struct
 
 unsigned long long cli_review_compared_bytes(void)
 {
-    return sizeof(CliCompare);
+    return EMBED_SIZEOF(CliCompare);
 }
 
 typedef struct
@@ -98,7 +98,7 @@ EMBED_INLINE unsigned int runner_lines_count(const ReviewCompareCtx *args)
     {
         const char *const newline =
             memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at});
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             break;
         }
@@ -120,13 +120,15 @@ EMBED_INLINE void *cli_side_part(const ReviewCompareCtx *args)
 EMBED_INLINE void cli_side_set(const ReviewCompareCtx *args)
 {
     const unsigned int decls = (args->lines < CLI_REVIEW_DECLS) ? args->lines : CLI_REVIEW_DECLS;
-    args->side->start = EMBED_CALL(cli_side_part, ReviewCompareCtx, .review = args->review, .compare = args->compare,
-                                   .at = args->at, .bytes = (unsigned long long)args->lines * sizeof(unsigned int));
-    args->side->length = EMBED_CALL(cli_side_part, ReviewCompareCtx, .review = args->review, .compare = args->compare,
-                                    .at = args->at, .bytes = (unsigned long long)args->lines * sizeof(unsigned int));
+    args->side->start =
+        EMBED_CALL(cli_side_part, ReviewCompareCtx, .review = args->review, .compare = args->compare, .at = args->at,
+                   .bytes = (unsigned long long)args->lines * EMBED_SIZEOF(unsigned int));
+    args->side->length =
+        EMBED_CALL(cli_side_part, ReviewCompareCtx, .review = args->review, .compare = args->compare, .at = args->at,
+                   .bytes = (unsigned long long)args->lines * EMBED_SIZEOF(unsigned int));
     args->side->lines_max = args->lines;
     args->side->decl = EMBED_CALL(cli_side_part, ReviewCompareCtx, .review = args->review, .compare = args->compare,
-                                  .at = args->at, .bytes = (unsigned long long)decls * sizeof(CliDecl));
+                                  .at = args->at, .bytes = (unsigned long long)decls * EMBED_SIZEOF(CliDecl));
     args->side->decls_max = decls;
     args->side->matched = EMBED_CALL(cli_side_part, ReviewCompareCtx, .review = args->review, .compare = args->compare,
                                      .at = args->at, .bytes = decls);
@@ -136,8 +138,8 @@ EMBED_INLINE void cli_side_set(const ReviewCompareCtx *args)
 EMBED_INLINE unsigned long long cli_side_bytes(const ReviewCompareCtx *args)
 {
     const unsigned int decls = (args->lines < CLI_REVIEW_DECLS) ? args->lines : CLI_REVIEW_DECLS;
-    return ((unsigned long long)args->lines * 2ULL * sizeof(unsigned int)) +
-           ((unsigned long long)decls * sizeof(CliDecl)) + decls + (4ULL * 8ULL);
+    return ((unsigned long long)args->lines * 2ULL * EMBED_SIZEOF(unsigned int)) +
+           ((unsigned long long)decls * EMBED_SIZEOF(CliDecl)) + decls + (4ULL * 8ULL);
 }
 
 unsigned int cli_review_piece_text_append(const CliReviewTextLengthCtx *args)
@@ -372,7 +374,7 @@ EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
                                                   EMBED_CALL(cli_side_bytes, ReviewCompareCtx, .review = args->review,
                                                              .compare = args->compare, .lines = now_lines),
                                               g_code_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         EMBED_CALL(cli_other_append, ReviewCompareCtx, .review = args->review, .compare = args->compare,
                    .path = args->file->path);
@@ -502,7 +504,7 @@ static void cli_pieces_sort(CliReview *review)
     }
     if (from != review->piece)
     {
-        memor.cpy(&(MemoriaCfg){.dst = review->piece, .src = from, .bytes = count * sizeof(CliReviewPiece)});
+        memor.cpy(&(MemoriaCfg){.dst = review->piece, .src = from, .bytes = count * EMBED_SIZEOF(CliReviewPiece)});
     }
 }
 
@@ -639,7 +641,7 @@ void cli_review_compare(CliReview *review)
     {
         EMBED_CALL(cli_file_compare, ReviewCompareCtx, .review = review, .compare = compare, .file = &review->file[at]);
     }
-    memor.set(&(MemoriaCfg){.dst = compare->reserved, .val = 0, .bytes = sizeof(compare->reserved)});
+    memor.set(&(MemoriaCfg){.dst = compare->reserved, .val = 0, .bytes = EMBED_SIZEOF(compare->reserved)});
     cli_moves(review);
     cli_pieces_sort(review);
     for (unsigned int at = 0u; at < review->pieces; at += 1u)
@@ -647,7 +649,7 @@ void cli_review_compare(CliReview *review)
         CliReviewPiece *const piece = &review->piece[at];
         const char *const text = review->texts + ((review->texts[piece->now] != '\0') ? piece->now : piece->was);
         const char *const newline = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .byte = '\n'});
-        const char *const body = (newline != NULL) ? (newline + 1) : "";
+        const char *const body = (newline != EMBED_NULL) ? (newline + 1) : "";
         piece->first = review->calls;
         for (unsigned int other = 0u; other < review->pieces; other += 1u)
         {

@@ -43,10 +43,10 @@ EMBED_INLINE int cli_is(const EnvsCtx *args)
 void cli_required_alloc(const CliEnvsCtx *args)
 {
     CliRequired *required = args->required;
-    const unsigned long long name_bytes = (unsigned long long)CLI_ENVS_NAMES * sizeof(CliRequiredName);
+    const unsigned long long name_bytes = (unsigned long long)CLI_ENVS_NAMES * EMBED_SIZEOF(CliRequiredName);
     char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_ENVS_TEXT, g_envs_owner);
-    *required = (CliRequired){NULL, 0u, 0u, NULL, 0u, 0u};
-    if (cell != NULL)
+    *required = (CliRequired){EMBED_NULL, 0u, 0u, EMBED_NULL, 0u, 0u};
+    if (cell != EMBED_NULL)
     {
         *required =
             (CliRequired){(CliRequiredName *)(void *)cell, 0u, CLI_ENVS_NAMES, cell + name_bytes, 0u, CLI_ENVS_TEXT};
@@ -115,7 +115,7 @@ static void cli_add(const EnvsCtx *args)
     args->required->count += 1u;
 }
 
-// the file `name` in `folder` mapped, where it is UTF-8 whole: its bytes, or NULL
+// the file `name` in `folder` mapped, where it is UTF-8 whole: its bytes, or EMBED_NULL
 EMBED_INLINE const unsigned char *cli_text_map(const EnvsCtx *args)
 {
     unsigned long long *size = args->size_pointer;
@@ -228,8 +228,8 @@ EMBED_INLINE void cli_pipfile_read(const EnvsCtx *args)
             continue;
         }
         const char *const equals =
-            packages ? memor.chr(&(MemoriaCfg){.src = trimmed.at, .val = '=', .bytes = trimmed.length}) : NULL;
-        if (equals != NULL)
+            packages ? memor.chr(&(MemoriaCfg){.src = trimmed.at, .val = '=', .bytes = trimmed.length}) : EMBED_NULL;
+        if (equals != EMBED_NULL)
         {
             // the name before the equals sign, trimmed and with its quotes left off
             CliSpan name = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
@@ -269,7 +269,7 @@ void cli_required_in(const CliEnvsCtx *args)
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = EMBED_CALL(cli_text_map, EnvsCtx, .folder = args->folder,
                                                       .name_text = s_files[file], .size_pointer = &size);
-        if (bytes == NULL)
+        if (bytes == EMBED_NULL)
         {
             continue;
         }

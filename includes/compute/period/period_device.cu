@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// period_device.cu: the body of the period on the device. It holds the histogram, agreement and shuffle kernels, and the
-// cells of the pool of the device that the reads keep
+// period_device.cu: the body of the period on the device. It holds the histogram, agreement and shuffle kernels, and
+// the cells of the pool of the device that the reads keep
 #include "../../platform/platform_device.h"
 #include "period_internal.h"
 
@@ -111,9 +111,9 @@ static PeriodResident s_period_resident;
 static void period_slices(unsigned long long voxels, unsigned long long entries,
                           unsigned long long bytes[PERIOD_SLICES])
 {
-    bytes[0] = PERIOD_VALUES * sizeof(unsigned int);
-    bytes[1] = entries * sizeof(unsigned long long);
-    bytes[2] = voxels * sizeof(unsigned short);
+    bytes[0] = PERIOD_VALUES * EMBED_SIZEOF(unsigned int);
+    bytes[1] = entries * EMBED_SIZEOF(unsigned long long);
+    bytes[2] = voxels * EMBED_SIZEOF(unsigned short);
 }
 
 // The cells taken once to contain `voxels` and `entries`. Cells that already contain both stay as they are. Cells that
@@ -190,8 +190,9 @@ extern "C" int period_count(const PeriodPass *pass, const PeriodLattice *lattice
                             unsigned long long end, EngineError *error)
 {
     const PeriodResident *const resident = &s_period_resident;
-    const unsigned long long histogram_bytes = PERIOD_VALUES * sizeof(unsigned int);
-    const unsigned long long agreement_bytes = (unsigned long long)pass->agreement_entries * sizeof(unsigned long long);
+    const unsigned long long histogram_bytes = PERIOD_VALUES * EMBED_SIZEOF(unsigned int);
+    const unsigned long long agreement_bytes =
+        (unsigned long long)pass->agreement_entries * EMBED_SIZEOF(unsigned long long);
     int ok = PERIOD_CHECK(platform_device_filled(resident->histogram, 0u, histogram_bytes) &&
                               platform_device_filled(resident->agreement, 0u, agreement_bytes),
                           resident->histogram, error, ENGINE_ERROR_RESOURCE);
@@ -224,8 +225,8 @@ extern "C" int period_shuffled(const PeriodRequest *request, const PeriodLattice
                                unsigned int axis, EngineError *error)
 {
     unsigned short *const shuffled = s_period_resident.shuffled;
-    if (!PERIOD_CHECK(platform_device_copied(shuffled, request->lanes, lattice->voxels * sizeof(unsigned short)), shuffled,
-                      error, ENGINE_ERROR_RESOURCE))
+    if (!PERIOD_CHECK(platform_device_copied(shuffled, request->lanes, lattice->voxels * EMBED_SIZEOF(unsigned short)),
+                      shuffled, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -247,24 +248,24 @@ extern "C" const unsigned short *period_shuffled_lanes(void)
 extern "C" int period_lanes_crossed(const unsigned short *host_lanes, unsigned long long voxels,
                                     const unsigned short **lanes, EngineError *error)
 {
-    void *cell = NULL;
-    const unsigned long long bytes = voxels * sizeof(unsigned short);
-    const int ok = PERIOD_CHECK((host_lanes != NULL) && (voxels != 0ULL) &&
+    void *cell = EMBED_NULL;
+    const unsigned long long bytes = voxels * EMBED_SIZEOF(unsigned short);
+    const int ok = PERIOD_CHECK((host_lanes != EMBED_NULL) && (voxels != 0ULL) &&
                                     platform_device_room_taken(bytes, PERIOD_PLACE, 1, &cell) &&
                                     platform_device_crossed_into(cell, host_lanes, bytes),
                                 &cell, error, ENGINE_ERROR_RESOURCE);
-    if ((ok == 0) && (cell != NULL))
+    if ((ok == 0) && (cell != EMBED_NULL))
     {
         platform_device_given(cell, PERIOD_PLACE);
     }
     // the cell holds the lanes that crossed in, and the request reads it as lanes
-    *lanes = (ok != 0) ? (const unsigned short *)cell : NULL;
+    *lanes = (ok != 0) ? (const unsigned short *)cell : EMBED_NULL;
     return ok;
 }
 
 extern "C" void period_lanes_released(const unsigned short *lanes)
 {
-    if (lanes != NULL)
+    if (lanes != EMBED_NULL)
     {
         // the cell came from period_lanes_crossed, which took it writable
         platform_device_given((void *)lanes, PERIOD_PLACE);

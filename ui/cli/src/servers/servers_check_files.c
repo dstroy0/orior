@@ -63,13 +63,13 @@ EMBED_INLINE unsigned int check_files_language(const ServersCheckFilesCtx *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}) + 1u});
     one->reported = 0;
     char quiet[1024];
-    VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
+    VerbaLinea err_msg = {quiet, EMBED_SIZEOF(quiet), 0ULL};
     one->server =
         EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = args->id, .spec = &one->spec)
             ? EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = root, .language = args->id,
                          .sink = sink, .spec = &one->spec, .err_msg = &err_msg)
-            : NULL;
-    one->served = (one->server != NULL);
+            : EMBED_NULL;
+    one->served = (one->server != EMBED_NULL);
     args->batch->languages += 1u;
     return args->batch->languages - 1u;
 }
@@ -84,13 +84,13 @@ unsigned int servers_check_files(const ServersServersFilesCtx *args)
     {
         text_bytes += root_length + cellul.len(&(CatenaFinitaCfg){.src = args->files[file], .cap = POOL_BYTES}) + 2ULL;
     }
-    CliServersBatch *const batch = g_platform_guard->temporary_buf_alloc(sizeof(*batch), g_servers_check_owner);
+    CliServersBatch *const batch = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*batch), g_servers_check_owner);
     char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_servers_check_owner);
-    const char **const paths =
-        g_platform_guard->temporary_buf_alloc(((unsigned long long)max + 1ULL) * sizeof(*paths), g_servers_check_owner);
+    const char **const paths = g_platform_guard->temporary_buf_alloc(
+        ((unsigned long long)max + 1ULL) * EMBED_SIZEOF(*paths), g_servers_check_owner);
     ServersWaiting *const waiting_on = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)max + 1ULL) * sizeof(*waiting_on), g_servers_check_owner);
-    if ((batch == NULL) || (text == NULL) || (paths == NULL) || (waiting_on == NULL))
+        ((unsigned long long)max + 1ULL) * EMBED_SIZEOF(*waiting_on), g_servers_check_owner);
+    if ((batch == EMBED_NULL) || (text == EMBED_NULL) || (paths == EMBED_NULL) || (waiting_on == EMBED_NULL))
     {
         g_platform_guard->buf_release(waiting_on, g_servers_check_owner);
         g_platform_guard->buf_release(paths, g_servers_check_owner);
@@ -124,10 +124,10 @@ unsigned int servers_check_files(const ServersServersFilesCtx *args)
             {
                 static const char s_params[] = "{\"textDocument\":null}";
                 char quiet[256];
-                VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
+                VerbaLinea ignored = {quiet, EMBED_SIZEOF(quiet), 0ULL};
                 (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = language->server,
-                                 .method = language->spec.checks, .params = s_params, .length = sizeof(s_params) - 1u,
-                                 .err_msg = &ignored);
+                                 .method = language->spec.checks, .params = s_params,
+                                 .length = EMBED_SIZEOF(s_params) - 1u, .err_msg = &ignored);
                 language->reported = 1;
             }
             continue;

@@ -39,7 +39,7 @@ static unsigned int pairs_filled(const void *context, const Reddo2dSkeleton *ske
     const PairsUse *const use = (const PairsUse *)context;
     unsigned int nodes[2];
     unsigned int count = 0u;
-    for (unsigned int at = 0u; (at < 2u) && (use->onto[at] != NULL); at += 1u)
+    for (unsigned int at = 0u; (at < 2u) && (use->onto[at] != EMBED_NULL); at += 1u)
     {
         unsigned int node =
             EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = use->onto[at]);
@@ -87,7 +87,7 @@ static int pairs(PairsUse use, unsigned int made, const char *body)
     unsigned int line = 0u;
     const unsigned int count = copied ? pairs_pasted(&use, &line) : REDDO2D_NONE;
     const int right =
-        (count == made) && view_holds(s_key, body) && ((made == 0u) || (skeleton_text_kept(s_key) != NULL));
+        (count == made) && view_holds(s_key, body) && ((made == 0u) || (skeleton_text_kept(s_key) != EMBED_NULL));
     if (count != 0u)
     {
         text_undone(s_key);

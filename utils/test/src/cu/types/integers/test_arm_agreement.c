@@ -86,7 +86,7 @@ static void grade(const char *what, embed_word measured, embed_word expected)
         mmgr_line_put(output_line, " measured ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             mmgr_line_decimal(&linea_piece_line, (embed_u64)(measured), 1u);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -94,7 +94,7 @@ static void grade(const char *what, embed_word measured, embed_word expected)
         mmgr_line_put(output_line, " expected ");
         {
             char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
             mmgr_line_decimal(&linea_piece_line, (embed_u64)(expected), 1u);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 12u);
@@ -113,7 +113,7 @@ int program_main(int argc, char **argv)
     embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(AGREEMENT_CORPUS_BYTES, platform_place_g_program_owner,
                                                              PLATFORM_TIER_TEMPORARY);
 
-    if (corpus == NULL)
+    if (corpus == EMBED_NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -133,7 +133,8 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (embed_word which = 0u; which < (sizeof AGREEMENT_LENGTHS / sizeof AGREEMENT_LENGTHS[0]); which += 1u)
+    for (embed_word which = 0u; which < (EMBED_SIZEOF(AGREEMENT_LENGTHS) / EMBED_SIZEOF(AGREEMENT_LENGTHS[0]));
+         which += 1u)
     {
         const embed_word needle_len = AGREEMENT_LENGTHS[which];
         const embed_u8 *const needle = corpus + AGREEMENT_NEEDLE_AT;
@@ -149,14 +150,14 @@ int program_main(int argc, char **argv)
         }
 
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "orior_inorder");
             (void)mmgr_line_finish(&buffer_line);
         }
         grade(label, orior_inorder(corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len), expected);
 
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "orior_free");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -170,7 +171,7 @@ int program_main(int argc, char **argv)
         const OriorPlan plan = {.census = &census, .period = 0u};
 
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "orior_run");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -184,14 +185,14 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    grade("orior_choose is naive", (embed_word)(orior_choose(NULL) == orior_naive), 1u);
-    grade("orior_anchors_for", orior_anchors_for(NULL), (embed_word)ORIOR_ANCHORS);
+    grade("orior_choose is naive", (embed_word)(orior_choose(EMBED_NULL) == orior_naive), 1u);
+    grade("orior_anchors_for", orior_anchors_for(EMBED_NULL), (embed_word)ORIOR_ANCHORS);
 
     {
         const embed_u8 *const needle = corpus + AGREEMENT_NEEDLE_AT;
         const embed_word expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, 16u);
 
-        grade("orior_run on a null plan", orior_run(NULL, corpus, AGREEMENT_CORPUS_BYTES, needle, 16u), expected);
+        grade("orior_run on a null plan", orior_run(EMBED_NULL, corpus, AGREEMENT_CORPUS_BYTES, needle, 16u), expected);
     }
 
     platform_cell_released(corpus, platform_place_g_program_owner);

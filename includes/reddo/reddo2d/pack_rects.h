@@ -23,9 +23,9 @@ typedef struct Reddo2dPackRectsCfg Reddo2dPackRectsCfg;
 #define REDDO2D_PACK_PADDING_MOST 1024u
 
 // A box: its size, and 1 in `upright` where it does not turn. `mask` has the pixels that its image takes, and
-// `turned_mask` has them for the turned box (pack_ground.h). Both are NULL for an image that takes each pixel. Then
-// come the page of the box and its place there. `turned` is 1 where the box stands turned by 90 degrees, and it then
-// takes `height` pixels across and `width` pixels down
+// `turned_mask` has them for the turned box (pack_ground.h). Both are EMBED_NULL for an image that takes each pixel.
+// Then come the page of the box and its place there. `turned` is 1 where the box stands turned by 90 degrees, and it
+// then takes `height` pixels across and `width` pixels down
 typedef struct
 {
     unsigned int width;

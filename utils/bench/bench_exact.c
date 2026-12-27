@@ -69,7 +69,7 @@ static const char *const SUBJECTS[] = {
     "1(0)",
 };
 
-#define SUBJECT_COUNT (sizeof(SUBJECTS) / sizeof(SUBJECTS[0]))
+#define SUBJECT_COUNT (EMBED_SIZEOF(SUBJECTS) / EMBED_SIZEOF(SUBJECTS[0]))
 
 #define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 5ULL) * 30102ULL) / 100000ULL)
 
@@ -189,7 +189,7 @@ static void read_subject(embed_word index, const char *text, OriorExactInteger *
             mmgr_line_decimal(output_line, (unsigned)index, 1u);
             mmgr_line_put(output_line, " ");
             mmgr_line_decimal_signed(output_line, (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &value, .other = &sentinel,
-                                                              .bytes = sizeof(value)) == 0)
+                                                              .bytes = EMBED_SIZEOF(value)) == 0)
                                                       ? 1
                                                       : 0);
             mmgr_line_ch(output_line, '\n');
@@ -232,11 +232,11 @@ static void read_subject(embed_word index, const char *text, OriorExactInteger *
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        const int unchanged =
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &measured, .other = &sentinel, .bytes = sizeof(measured)) == 0) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &uncertainty, .other = &sentinel, .bytes = sizeof(uncertainty)) ==
-             0) &&
-            (carried == 7);
+        const int unchanged = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &measured, .other = &sentinel,
+                                          .bytes = EMBED_SIZEOF(measured)) == 0) &&
+                              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &uncertainty, .other = &sentinel,
+                                          .bytes = EMBED_SIZEOF(uncertainty)) == 0) &&
+                              (carried == 7);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "same meas ");
@@ -288,7 +288,7 @@ static void run_arithmetic(void)
             static OriorExactInteger result;
 
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "add ");
                 mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
                 mmgr_line_put(&buffer_line, " ");
@@ -306,7 +306,7 @@ static void run_arithmetic(void)
             }
 
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "sub ");
                 mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
                 mmgr_line_put(&buffer_line, " ");
@@ -324,7 +324,7 @@ static void run_arithmetic(void)
             }
 
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "mul ");
                 mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
                 mmgr_line_put(&buffer_line, " ");
@@ -342,7 +342,7 @@ static void run_arithmetic(void)
             }
 
             {
-                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
                 mmgr_line_put(&buffer_line, "cmp ");
                 mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
                 mmgr_line_put(&buffer_line, " ");
@@ -377,7 +377,7 @@ static void run_errors(void)
         mmgr_line_put(output_line, " ");
         mmgr_line_decimal_signed(output_line, ((scale_status != ORIOR_EXACT_OK) &&
                                                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &scaled, .other = &seven,
-                                                           .bytes = sizeof(scaled)) == 0))
+                                                           .bytes = EMBED_SIZEOF(scaled)) == 0))
                                                   ? 1
                                                   : 0);
         mmgr_line_ch(output_line, '\n');
@@ -385,7 +385,7 @@ static void run_errors(void)
     }
 
     static OriorExactInteger largest;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = largest.limb, .bytes = sizeof(largest.limb), .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = largest.limb, .bytes = EMBED_SIZEOF(largest.limb), .val = 0xFF);
     largest.sign = 1;
 
     static OriorExactInteger sentinel;
@@ -400,7 +400,7 @@ static void run_errors(void)
         mmgr_line_put(output_line, " ");
         mmgr_line_decimal_signed(output_line, ((add_status != ORIOR_EXACT_OK) &&
                                                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &result, .other = &sentinel,
-                                                           .bytes = sizeof(result)) == 0))
+                                                           .bytes = EMBED_SIZEOF(result)) == 0))
                                                   ? 1
                                                   : 0);
         mmgr_line_ch(output_line, '\n');
@@ -416,7 +416,7 @@ static void run_errors(void)
         mmgr_line_put(output_line, " ");
         mmgr_line_decimal_signed(output_line, ((multiply_status != ORIOR_EXACT_OK) &&
                                                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &result, .other = &sentinel,
-                                                           .bytes = sizeof(result)) == 0))
+                                                           .bytes = EMBED_SIZEOF(result)) == 0))
                                                   ? 1
                                                   : 0);
         mmgr_line_ch(output_line, '\n');
@@ -438,7 +438,7 @@ static void run_agreement(void)
     {
         char text[64];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_decimal(&buffer_line, (unsigned)(at / 4u), 1u);
             mmgr_line_put(&buffer_line, ".");
             mmgr_line_decimal(&buffer_line, (unsigned)((at % 4u) * 25u), 2u);
@@ -466,7 +466,7 @@ static void run_agreement(void)
         char text[64];
         static OriorExactInteger lag;
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_decimal(&buffer_line, step / 4u, 1u);
             mmgr_line_put(&buffer_line, ".");
             mmgr_line_decimal(&buffer_line, (step % 4u) * 25u, 2u);
@@ -480,7 +480,7 @@ static void run_agreement(void)
         }
         const embed_word agreed = orior_exact_agreement(positions, values, (embed_word)PLACES_IN_RUN, &lag);
         {
-            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            VerbaLinea buffer_line = mmgr_line_over(label, EMBED_SIZEOF(label));
             mmgr_line_put(&buffer_line, "agree ");
             mmgr_line_put(&buffer_line, text);
             (void)mmgr_line_finish(&buffer_line);
@@ -506,7 +506,7 @@ static void run_repeated_agreement(void)
 {
     enum
     {
-        ENTRIES = sizeof(REPEATED_POSITIONS) / sizeof(REPEATED_POSITIONS[0])
+        ENTRIES = EMBED_SIZEOF(REPEATED_POSITIONS) / EMBED_SIZEOF(REPEATED_POSITIONS[0])
     };
     static OriorExactInteger positions[ENTRIES];
     for (embed_word at = 0u; at < (embed_word)ENTRIES; at++)
@@ -532,7 +532,7 @@ static void run_repeated_agreement(void)
         char text[64];
         static OriorExactInteger lag;
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_decimal(&buffer_line, step / 4u, 1u);
             mmgr_line_put(&buffer_line, ".");
             mmgr_line_decimal(&buffer_line, (step % 4u) * 25u, 2u);

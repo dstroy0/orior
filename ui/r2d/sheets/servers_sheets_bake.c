@@ -21,7 +21,7 @@ typedef struct
     Reddo2dSheet sheet;
     R2dSheetMade made;
     int lost;
-    // the call that stops the bake, NULL for none, and the count of the bake that it takes
+    // the call that stops the bake, EMBED_NULL for none, and the count of the bake that it takes
     int (*stopped)(unsigned long long run);
     unsigned long long run;
 } SheetsBake;
@@ -30,10 +30,10 @@ typedef struct
 static void bake_page_put(void *context, unsigned int page, const Raster *raster)
 {
     SheetsBake *const bake = (SheetsBake *)context;
-    const embed_word bytes = (embed_word)raster->width * raster->height * sizeof(Color);
+    const embed_word bytes = (embed_word)raster->width * raster->height * EMBED_SIZEOF(Color);
     const CarcerMovableEntry *const cell =
-        (page < REDDO2D_PAGES) ? g_platform_guard->movable_buf_alloc(bytes, g_servers_owner) : NULL;
-    if (cell == NULL)
+        (page < REDDO2D_PAGES) ? g_platform_guard->movable_buf_alloc(bytes, g_servers_owner) : EMBED_NULL;
+    if (cell == EMBED_NULL)
     {
         bake->lost = 1;
         return;
@@ -52,7 +52,7 @@ static R2dSheetSpan bake_span(const Reddo2dSheet *sheet, unsigned int at)
 {
     const Reddo2dAnimation *const animation = &sheet->skeleton.animations[at];
     char name[2u * REDDO2D_CHAIN_BYTES];
-    VerbaLinea named = {name, sizeof(name), 0ULL};
+    VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
     mmgr_line_put(&named, sheet->skeleton.name);
     mmgr_line_ch(&named, '.');
     mmgr_line_put(&named, animation->name);
@@ -64,7 +64,7 @@ static R2dSheetSpan bake_span(const Reddo2dSheet *sheet, unsigned int at)
                          .end_line = animation->end_line,
                          .first = first,
                          .frames = (first != REDDO2D_NONE) ? count : 0u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = span.name, .src = animation->name, .bytes = sizeof(span.name));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = span.name, .src = animation->name, .bytes = EMBED_SIZEOF(span.name));
     return span;
 }
 
@@ -76,31 +76,32 @@ static int bake_kept(SheetsBake *bake)
     const Reddo2dSheet *const sheet = &bake->sheet;
     const Reddo2dAtlas *const atlas = &sheet->atlas;
     R2dSheetMade *const made = &bake->made;
-    const unsigned int bones_count = (sheet->bones != NULL) ? sheet->skeleton.count.bones : 0u;
-    const embed_word frames_bytes = (embed_word)atlas->regions_count * sizeof(R2dSheetFrame);
-    const embed_word spans_bytes = (embed_word)sheet->skeleton.count.animations * sizeof(R2dSheetSpan);
-    const embed_word bones_bytes = (embed_word)atlas->regions_count * bones_count * sizeof(Reddo2dBakeBone);
-    const int outlined = sheet->outlines != NULL;
-    const embed_word records = outlined ? (embed_word)sheet->outline_count * sizeof(Reddo2dBakeOutline) : 0u;
-    const embed_word places = outlined ? (embed_word)sheet->outline_room * 2u * sizeof(float) : 0u;
+    const unsigned int bones_count = (sheet->bones != EMBED_NULL) ? sheet->skeleton.count.bones : 0u;
+    const embed_word frames_bytes = (embed_word)atlas->regions_count * EMBED_SIZEOF(R2dSheetFrame);
+    const embed_word spans_bytes = (embed_word)sheet->skeleton.count.animations * EMBED_SIZEOF(R2dSheetSpan);
+    const embed_word bones_bytes = (embed_word)atlas->regions_count * bones_count * EMBED_SIZEOF(Reddo2dBakeBone);
+    const int outlined = sheet->outlines != EMBED_NULL;
+    const embed_word records = outlined ? (embed_word)sheet->outline_count * EMBED_SIZEOF(Reddo2dBakeOutline) : 0u;
+    const embed_word places = outlined ? (embed_word)sheet->outline_room * 2u * EMBED_SIZEOF(float) : 0u;
     const embed_word outlines_bytes = (embed_word)atlas->regions_count * (records + places);
     unsigned char *const laid = g_platform_guard->temporary_buf_alloc(
         frames_bytes + spans_bytes + bones_bytes + outlines_bytes + 8u, g_servers_owner);
-    made->frames = (frames_bytes != 0u) ? g_platform_guard->movable_buf_alloc(frames_bytes, g_servers_owner) : NULL;
-    made->spans = (spans_bytes != 0u) ? g_platform_guard->movable_buf_alloc(spans_bytes, g_servers_owner) : NULL;
-    made->bones = (bones_bytes != 0u) ? g_platform_guard->movable_buf_alloc(bones_bytes, g_servers_owner) : NULL;
+    made->frames =
+        (frames_bytes != 0u) ? g_platform_guard->movable_buf_alloc(frames_bytes, g_servers_owner) : EMBED_NULL;
+    made->spans = (spans_bytes != 0u) ? g_platform_guard->movable_buf_alloc(spans_bytes, g_servers_owner) : EMBED_NULL;
+    made->bones = (bones_bytes != 0u) ? g_platform_guard->movable_buf_alloc(bones_bytes, g_servers_owner) : EMBED_NULL;
     made->outlines =
-        (outlines_bytes != 0u) ? g_platform_guard->movable_buf_alloc(outlines_bytes, g_servers_owner) : NULL;
-    if ((laid == NULL) || ((frames_bytes != 0u) && (made->frames == NULL)) ||
-        ((spans_bytes != 0u) && (made->spans == NULL)) || ((bones_bytes != 0u) && (made->bones == NULL)) ||
-        ((outlines_bytes != 0u) && (made->outlines == NULL)))
+        (outlines_bytes != 0u) ? g_platform_guard->movable_buf_alloc(outlines_bytes, g_servers_owner) : EMBED_NULL;
+    if ((laid == EMBED_NULL) || ((frames_bytes != 0u) && (made->frames == EMBED_NULL)) ||
+        ((spans_bytes != 0u) && (made->spans == EMBED_NULL)) || ((bones_bytes != 0u) && (made->bones == EMBED_NULL)) ||
+        ((outlines_bytes != 0u) && (made->outlines == EMBED_NULL)))
     {
         g_platform_guard->buf_release(laid, g_servers_owner);
         return 0;
     }
     R2dSheetFrame *const frames = (R2dSheetFrame *)(void *)laid;
     Reddo2dBakeBone *const bones = (Reddo2dBakeBone *)(void *)(laid + frames_bytes + spans_bytes);
-    const embed_word frame_bones = (embed_word)bones_count * sizeof(Reddo2dBakeBone);
+    const embed_word frame_bones = (embed_word)bones_count * EMBED_SIZEOF(Reddo2dBakeBone);
     unsigned char *const outlines = laid + frames_bytes + spans_bytes + bones_bytes;
     for (unsigned int at = 0u; at < atlas->regions_count; at += 1u)
     {
@@ -148,10 +149,11 @@ static int bake_kept(SheetsBake *bake)
     }
     g_platform_guard->buf_release(laid, g_servers_owner);
     // the sheet holds the images in a cell of its own, which goes whole into the movable cell
-    const embed_word images =
-        (sheet->images != NULL) ? (embed_word)sheet->skeleton.count.attachments * sizeof(Reddo2dBakeImage) : 0u;
-    made->images = (images != 0u) ? g_platform_guard->movable_buf_alloc(images, g_servers_owner) : NULL;
-    if ((images != 0u) && (made->images == NULL))
+    const embed_word images = (sheet->images != EMBED_NULL)
+                                  ? (embed_word)sheet->skeleton.count.attachments * EMBED_SIZEOF(Reddo2dBakeImage)
+                                  : 0u;
+    made->images = (images != 0u) ? g_platform_guard->movable_buf_alloc(images, g_servers_owner) : EMBED_NULL;
+    if ((images != 0u) && (made->images == EMBED_NULL))
     {
         return 0;
     }
@@ -182,10 +184,10 @@ static int bake_kept(SheetsBake *bake)
 }
 
 // The path `path` from the top of the tree `root`, after the slash that follows the root. The whole path where it is
-// not inside the root, or where the root is NULL
+// not inside the root, or where the root is EMBED_NULL
 static const char *bake_relative(const char *root, const char *path)
 {
-    if (root == NULL)
+    if (root == EMBED_NULL)
     {
         return path;
     }
@@ -201,7 +203,7 @@ static int bake_stopped(void *context)
 {
     // Explicit cast reads the context as the work that the bake gave
     const SheetsBake *const bake = (const SheetsBake *)context;
-    return (bake->stopped != NULL) && (bake->stopped(bake->run) != 0);
+    return (bake->stopped != EMBED_NULL) && (bake->stopped(bake->run) != 0);
 }
 
 // The sheet of the text made into the work `bake`, from the folder of the skeleton, with its mark and its head. The
@@ -214,7 +216,7 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     unsigned int step = REDDO2D_SHEET_SKELETON;
     // the size is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
     unsigned int answer =
-        ((args->skeleton_read != NULL) || (args->size < R2D_SHEETS_TEXT)) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
+        ((args->skeleton_read != EMBED_NULL) || (args->size < R2D_SHEETS_TEXT)) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
     answer =
         (answer == REDDO2D_READ)
             ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
@@ -246,7 +248,7 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     {
         r2d_sheets_released(made);
         made->head.pages = 0u;
-        VerbaLinea refusal = {made->head.refusal, sizeof(made->head.refusal), 0ULL};
+        VerbaLinea refusal = {made->head.refusal, EMBED_SIZEOF(made->head.refusal), 0ULL};
         EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &bake->sheet,
                    .path = bake_relative(args->root, args->path), .answer = answer, .line = line, .step = step,
                    .text_out = &refusal);
@@ -286,24 +288,24 @@ void r2d_sheets_baked(const CliServersSheetsCfg *args)
     {
         return;
     }
-    SheetsBake *const bake = g_platform_guard->temporary_buf_alloc(sizeof(SheetsBake), g_servers_owner);
-    if (bake == NULL)
+    SheetsBake *const bake = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(SheetsBake), g_servers_owner);
+    if (bake == EMBED_NULL)
     {
         return;
     }
     // A file with no sheet gets the setup pose first, as one frame draws far sooner than all of them. Its mark holds no
     // digest, and so the whole bake follows. A refusal of that frame puts nothing, as the whole bake gives it again
-    if (!kept && (args->stopped != NULL))
+    if (!kept && (args->stopped != EMBED_NULL))
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake, .val = 0u, .bytes = sizeof(SheetsBake));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake, .val = 0u, .bytes = EMBED_SIZEOF(SheetsBake));
         bake_made(args, bake, folder, REDDO2D_BAKE_SETUP_ALONE);
         if ((bake->made.mark.answer == REDDO2D_READ) && r2d_sheets_put(key, args->run, &bake->made) &&
-            (args->put != NULL))
+            (args->put != EMBED_NULL))
         {
             args->put();
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake, .val = 0u, .bytes = sizeof(SheetsBake));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake, .val = 0u, .bytes = EMBED_SIZEOF(SheetsBake));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bake->made.mark.digest, .src = digest, .bytes = BLAKE3_BYTES);
     bake->stopped = args->stopped;
     bake->run = args->run;

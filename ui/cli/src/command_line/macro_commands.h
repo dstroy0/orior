@@ -23,7 +23,7 @@ void cli_macro_commands_taken(const ViewInput *input);
 int cli_macro_commands_records(void);
 // the macro recorded last, a line for each input, empty where there is none
 const char *cli_macro_commands_text(void);
-// the retained macro that the keys `keys` play, or NULL where there is none
+// the retained macro that the keys `keys` play, or EMBED_NULL where there is none
 const char *cli_macro_commands_keyed(const char *keys);
 // the retained macros as rows of a menu: a row that plays each, then a line, then a row that forgets each
 void cli_macro_commands_rows(void);

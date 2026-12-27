@@ -24,21 +24,21 @@ typedef struct
     unsigned long long from;
 } SiftCtx;
 
-// the next start at or after `from` that holds the anchor's byte, NULL where none stays before the last start
+// the next start at or after `from` that holds the anchor's byte, EMBED_NULL where none stays before the last start
 EMBED_INLINE const unsigned char *sift_anchor_next(const SiftCtx *args)
 {
     SiftAnchor *const anchor = args->anchor;
     if (anchor->none)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    if ((anchor->next != NULL) && (anchor->next >= args->text + args->from))
+    if ((anchor->next != EMBED_NULL) && (anchor->next >= args->text + args->from))
     {
         return anchor->next;
     }
     anchor->next = (const unsigned char *)memor.chr(
         &(MemoriaCfg){.src = args->text + args->from, .val = anchor->val, .bytes = args->starts - args->from});
-    anchor->none = (anchor->next == NULL);
+    anchor->none = (anchor->next == EMBED_NULL);
     return anchor->next;
 }
 
@@ -76,10 +76,10 @@ unsigned long long sift_find_all(const SiftLengthCfg *args)
             EMBED_CALL(sift_anchor_next, SiftCtx, .text = text, .starts = starts, .anchor = &one, .from = at);
         const unsigned char *const other =
             cased ? EMBED_CALL(sift_anchor_next, SiftCtx, .text = text, .starts = starts, .anchor = &two, .from = at)
-                  : NULL;
+                  : EMBED_NULL;
         const unsigned char *const hit =
-            (first == NULL) ? other : (((other == NULL) || (first < other)) ? first : other);
-        if (hit == NULL)
+            (first == EMBED_NULL) ? other : (((other == EMBED_NULL) || (first < other)) ? first : other);
+        if (hit == EMBED_NULL)
         {
             break;
         }

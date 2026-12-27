@@ -36,7 +36,7 @@ typedef struct
     unsigned int capacity;
 } CliPaths;
 
-// the files of `folder` whose names pass `filter`, or its folders where `filter` is NULL and `folders` is 1, into
+// the files of `folder` whose names pass `filter`, or its folders where `filter` is EMBED_NULL and `folders` is 1, into
 // `entries`, sorted by name. They go in a cell the size of the folder's count of them, with the old cell of `entries`
 // given back first
 void cli_catalog_entries(const CliCatalogFolderCtx *args);
@@ -47,19 +47,19 @@ int cli_catalog_names_capacity(const CliCatalogNamesCtx *args);
 // where they do not or the pool refuses the cell
 int cli_catalog_paths_capacity(const CliCatalogMaxCtx *args);
 // what a file declares of itself, as catalog_about reads it, in a cell the size of the lines that the code reads it
-// from. NULL where the code could not read the file or the pool refuses the cell
+// from. EMBED_NULL where the code could not read the file or the pool refuses the cell
 char *cli_catalog_about_alloc(const CliCatalogPathCtx *args);
 // the first paragraph of a README that is prose and not a heading. It goes in a cell the size of the lines that the
-// code reads it from. NULL where the code could not read the file or the pool refuses the cell
+// code reads it from. EMBED_NULL where the code could not read the file or the pool refuses the cell
 char *cli_catalog_markdown_alloc(const CliCatalogPathOutCtx *args);
 // `name` joined onto `folder` into `path`, sized for PATH_MAX_LEN
 void cli_catalog_join(const CliCatalogFolderNameCtx *args);
 // the names that a `case` in a script accepts on the line after `case "$<variable>" in`, each into `names`, sized for
-// `capacity`. Their count. Or, where `names` is NULL, the count of names that it gives, the max that it would put
+// `capacity`. Their count. Or, where `names` is EMBED_NULL, the count of names that it gives, the max that it would put
 unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args);
 // the parts that the track driver runs, read from its usage text. That is the list after "in the order given:" across
 // however many string literals the source splits it into. Each goes into `parts`, sized for `capacity`. Their count.
-// Or, where `parts` is NULL, the count of parts that it gives, the max that it would put
+// Or, where `parts` is EMBED_NULL, the count of parts that it gives, the max that it would put
 unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args);
 // a path's name without its extension into `out`, sized for NAME_MAX_LEN
 void cli_catalog_stem(const CliCatalogPathOutCtx *args);
@@ -71,7 +71,7 @@ void cli_catalog_short(const CliCatalogOutCtx *args);
 void cli_catalog_script_job(const CliCatalogPathCtx *args);
 // a bash script that takes free words as its job, traced where it is a build
 void cli_catalog_bash_alone(const CliCatalogPathCtx *args);
-// a script's text in a cell of its size with a 0 after, given back by buf_release. NULL where the code could
+// a script's text in a cell of its size with a 0 after, given back by buf_release. EMBED_NULL where the code could
 // not read it or the pool refuses the cell
 char *cli_catalog_script_alloc(const CliCatalogPathOutCtx *args);
 // the files of a folder whose names pass `filter`, each by its path in the tree, into `list` from `at`, with its

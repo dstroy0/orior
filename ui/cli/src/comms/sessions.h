@@ -35,9 +35,9 @@ typedef struct CliSessionsCfg CliSessionsCfg;
 // `request` words come after it. A `--git` among them serves the tree at `root` to the host, and the folder takes its
 // clone. 1, or 0 with why given.
 //
-// The second call takes the program and the `words` that run the far end, and a NULL ends them. Its `address` is the
-// name that the reports give the host. A session on this machine has no far end and no words. Its `local` is its place
-// among the sessions on this machine plus one, which the caller took
+// The second call takes the program and the `words` that run the far end, and an EMBED_NULL ends them. Its `address` is
+// the name that the reports give the host. A session on this machine has no far end and no words. Its `local` is its
+// place among the sessions on this machine plus one, which the caller took
 int cli_sessions_join(const CliSessionsCfg *args);
 int cli_sessions_join_words(const CliSessionsCfg *args);
 // The tree at `root` served from this machine. The call starts the file server where it is not up. The address by

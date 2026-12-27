@@ -17,7 +17,8 @@
 
 #define DECIMAL_DOUBLE_SLACK_LIMBS 3ULL
 
-_Static_assert(sizeof(embed_u32) * 8u == DECIMAL_DOUBLE_LIMB_BITS, "a work limb is the 32 bits an exact limb contains");
+_Static_assert(EMBED_SIZEOF(embed_u32) * 8u == DECIMAL_DOUBLE_LIMB_BITS,
+               "a work limb is the 32 bits an exact limb contains");
 _Static_assert(10ULL <= (1ULL << DECIMAL_DOUBLE_DIGIT_BITS), "a decimal digit multiplies a value by at max 2^4");
 _Static_assert(5ULL < (1ULL << DECIMAL_DOUBLE_FIVE_BITS), "a five multiplies a value by less than 2^3");
 
@@ -259,7 +260,7 @@ static int decimal_double_expand_work(const DecimalDoubleRequest *request, Decim
         {
             return 0;
         }
-        // the digit is 0 to 9 after the test above. It converts to uint32_t exactly
+        // the digit is 0 to 9 after the test above. It converts to embed_u32 exactly
         if (!DECIMAL_DOUBLE_CHECK(decimal_double_multiply(work, 10u, (embed_u32)(digit - '0')), work->limb, error,
                                   ENGINE_ERROR_LOGIC))
         {
@@ -334,13 +335,13 @@ static int decimal_double_expand_work(const DecimalDoubleRequest *request, Decim
 
 int decimal_double_expand(const DecimalDoubleRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
+    if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return 0;
     }
     EngineError *const error = request->error;
-    if (!DECIMAL_DOUBLE_CHECK((request->digits != NULL) && (request->digit_count > 0u) &&
-                                  (request->candidate != NULL) && (request->result != NULL),
+    if (!DECIMAL_DOUBLE_CHECK((request->digits != EMBED_NULL) && (request->digit_count > 0u) &&
+                                  (request->candidate != EMBED_NULL) && (request->result != EMBED_NULL),
                               request, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
@@ -358,19 +359,19 @@ int decimal_double_expand(const DecimalDoubleRequest *request)
     const unsigned long long capacity_bits =
         (DECIMAL_DOUBLE_DIGIT_BITS * (unsigned long long)request->digit_count) + tail_bits;
     const unsigned long long capacity_limbs = capacity_bits / DECIMAL_DOUBLE_LIMB_BITS;
-    if (!DECIMAL_DOUBLE_CHECK(capacity_limbs <= ((~(embed_word)0) / sizeof(embed_u32)), request, error,
+    if (!DECIMAL_DOUBLE_CHECK(capacity_limbs <= ((~(embed_word)0) / EMBED_SIZEOF(embed_u32)), request, error,
                               ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
     // the code above bounded the capacity below MMGR_WORD_MAX over the limb size. It narrows to embed_word exactly
     // the limbs end with this call: a cell of the temporary tier
-    DecimalDoubleWork work = {.limb = (embed_u32 *)platform_cell_taken((embed_word)capacity_limbs * sizeof(embed_u32),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY),
-                              .capacity = (embed_word)capacity_limbs,
-                              .used = 0u};
-    if (!DECIMAL_DOUBLE_CHECK(work.limb != NULL, &work, error, ENGINE_ERROR_RESOURCE))
+    DecimalDoubleWork work = {
+        .limb = (embed_u32 *)platform_cell_taken((embed_word)capacity_limbs * EMBED_SIZEOF(embed_u32),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        .capacity = (embed_word)capacity_limbs,
+        .used = 0u};
+    if (!DECIMAL_DOUBLE_CHECK(work.limb != EMBED_NULL, &work, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }

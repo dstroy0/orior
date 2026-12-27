@@ -61,8 +61,8 @@ _Static_assert(((REDDO2D_SPRITES % 32u) == 0u) && ((REDDO2D_MAPS % 32u) == 0u),
 
 // What an editor hides in its own view. It has a byte for each layer of the map `room`, 1 for a hidden one. Then it
 // has a byte for each light of the game, 1 for a hidden global light. Last is a byte for each placement of the game,
-// with the bits REDDO2D_HIDES_*. A table that is NULL hides nothing. An instance that the play made has no placement,
-// and it always shows.
+// with the bits REDDO2D_HIDES_*. A table that is EMBED_NULL hides nothing. An instance that the play made has no
+// placement, and it always shows.
 //
 // Where `unlit` is 1, no light and no shadow goes on the view, and each thing has its own colors
 typedef struct
@@ -76,7 +76,7 @@ typedef struct
 
 // The view of an editor, its top left and its size in 16.16 of the room. A draw shows it in place of the view of the
 // world. Each thing stands where the view of the world has it. Thus a layer with a parallax goes with the view of
-// the world, and the two views show the same place of it. Last is what the editor hides, NULL for nothing
+// the world, and the two views show the same place of it. Last is what the editor hides, EMBED_NULL for nothing
 typedef struct
 {
     embed_i32 x;
@@ -138,8 +138,8 @@ typedef struct
 // holds the frames. It holds the root of each frame and of the next, from the `root` of its region. The sprites of
 // the world point to them.
 //
-// It holds the live limbs of each sprite, NULL for a sprite of pixels. Then it holds the place of each frame among the
-// frames of its live limbs.
+// It holds the live limbs of each sprite, EMBED_NULL for a sprite of pixels. Then it holds the place of each frame
+// among the frames of its live limbs.
 //
 // Then it holds the images with the handle of each page, tileset and image layer. It holds the filter of each image for
 // a sprite, a code of COMPOSITOR_FILTER_*. It holds the layer of the compositor for each layer of each map. It holds
@@ -269,9 +269,9 @@ typedef struct
 } Reddo2dScene;
 
 // The scene of `game_read` made into `scene`, from `atlases`, the atlas of each `atlas` line, and `maps`, the finished
-// map of each `map` line. `lives` holds the live limbs of each atlas, and NULL gives no sprite live limbs. The sort of
-// the sprites and of the images takes cells from `owner`, which it gives back.
-// The answer is REDDO2D_READ, or one of these refusals at the line of the `atlas` or `map` statement in `line_out`:
+// map of each `map` line. `lives` holds the live limbs of each atlas, and EMBED_NULL gives no sprite live limbs. The
+// sort of the sprites and of the images takes cells from `owner`, which it gives back. The answer is REDDO2D_READ, or
+// one of these refusals at the line of the `atlas` or `map` statement in `line_out`:
 // - REDDO2D_TEXT_LONG for the name of a sprite past REDDO2D_CHAIN_BYTES, or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TABLE_FULL for more sprites, frames or images than the scene holds, or an atlas past REDDO2D_PAGES pages.
 // - REDDO2D_RANGE for a turned region, or for a hexagonal map with a turned tile.
@@ -311,8 +311,8 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
 // record (scene_light.c). They take their cell from `owner` at their counts. A region on a layer that a lamp lights
 // then reads its normal map and its mask, where its image has them. The draw shows the view `seen`, or the view of the
-// world where it is NULL. The view of the world shows `margin_x` and `margin_y` more whole pixels of the room past each
-// side. Each thing stands where the view of the world has it.
+// world where it is EMBED_NULL. The view of the world shows `margin_x` and `margin_y` more whole pixels of the room
+// past each side. Each thing stands where the view of the world has it.
 //
 // The answer is the count of the commands that the compositor refused, 0 for a whole draw. It also counts each lamp and
 // edge that the compositor refused. Where the pool has no cell for them, it counts each lamp and edge of the draw, and

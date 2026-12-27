@@ -61,13 +61,13 @@ EMBED_INLINE int match_end_capacity(const RegexpMatchCtxState *args)
     }
     // the caller's storage full, the stack goes once into a cell of the max it is at
     unsigned int *const cell =
-        args->run->ends_reserved ? NULL : regexp_cell_taken(REGEXP_ENDS_MAX * sizeof(unsigned int));
-    if (cell == NULL)
+        args->run->ends_reserved ? EMBED_NULL : regexp_cell_taken(REGEXP_ENDS_MAX * EMBED_SIZEOF(unsigned int));
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
     memor.cpy(&(MemoriaCfg){
-        .dst = cell, .src = args->run->ends, .bytes = (embed_word)(args->run->ends_top * sizeof(unsigned int))});
+        .dst = cell, .src = args->run->ends, .bytes = (embed_word)(args->run->ends_top * EMBED_SIZEOF(unsigned int))});
     args->run->ends = cell;
     args->run->ends_capacity = REGEXP_ENDS_MAX;
     args->run->ends_reserved = 1;
@@ -85,7 +85,7 @@ int regexp_space(const RegexpMatchCtx *args)
 {
     static const unsigned int s_spaces[] = {'\t',    '\n',    0x0bu,   0x0cu,   '\r',    ' ',     0xa0u,
                                             0x1680u, 0x2028u, 0x2029u, 0x202fu, 0x205fu, 0x3000u, 0xfeffu};
-    for (unsigned int at = 0u; at < (sizeof(s_spaces) / sizeof(s_spaces[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_spaces) / EMBED_SIZEOF(s_spaces[0])); at += 1u)
     {
         if (args->character == s_spaces[at])
         {

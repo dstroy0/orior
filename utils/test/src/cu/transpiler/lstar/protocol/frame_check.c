@@ -48,7 +48,7 @@ static const char *line_of(KfileLines *file, unsigned int at)
     static KfileLinesWalk s_walk;
     const char *const line = kfile_lines_line(file, &s_walk, at);
     kfile_lines_walk_end(&s_walk);
-    return (line != NULL) ? line : "";
+    return (line != EMBED_NULL) ? line : "";
 }
 
 static void check_that(int passed, const char *what)
@@ -106,7 +106,7 @@ int program_main(int count, char **words)
     // a .ksc written through the run's writer with both rows, with the container's row alone and with none
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_both.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -117,9 +117,9 @@ int program_main(int count, char **words)
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = both, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with both rows is written");
     static char s_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea head = {s_head_bytes, sizeof(s_head_bytes), 0ULL};
+    VerbaLinea head = {s_head_bytes, EMBED_SIZEOF(s_head_bytes), 0ULL};
     char missing[128];
-    check_that(krs_head_written(head.out, head.capacity, &head.at, path, missing, sizeof(missing)) == 2u,
+    check_that(krs_head_written(head.out, head.capacity, &head.at, path, missing, EMBED_SIZEOF(missing)) == 2u,
                "both head lines come from both rows");
     check_that((mmgr_line_finish(&head) != 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = head.out, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -127,7 +127,7 @@ int program_main(int count, char **words)
                "as toolchain cubin_write then header container");
     check_that(missing[0] == '\0', "and nothing is missing");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_one.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -138,8 +138,9 @@ int program_main(int count, char **words)
             path, one, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
         "a .ksc with the container's row alone is written");
     static char s_one_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea one_head = {s_one_head_bytes, sizeof(s_one_head_bytes), 0ULL};
-    check_that(krs_head_written(one_head.out, one_head.capacity, &one_head.at, path, missing, sizeof(missing)) == 1u,
+    VerbaLinea one_head = {s_one_head_bytes, EMBED_SIZEOF(s_one_head_bytes), 0ULL};
+    check_that(krs_head_written(one_head.out, one_head.capacity, &one_head.at, path, missing, EMBED_SIZEOF(missing)) ==
+                   1u,
                "one line comes from one row");
     check_that((mmgr_line_finish(&one_head) != 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one_head.out, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -149,7 +150,7 @@ int program_main(int count, char **words)
                           .other = "header", .ci = EMBED_FALSE),
                "and the header is named missing");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_none.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -160,30 +161,31 @@ int program_main(int count, char **words)
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with no row is written");
     static char s_none_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea none_head = {s_none_head_bytes, sizeof(s_none_head_bytes), 0ULL};
-    check_that(krs_head_written(none_head.out, none_head.capacity, &none_head.at, path, missing, sizeof(missing)) == 0u,
-               "no line comes from no row");
+    VerbaLinea none_head = {s_none_head_bytes, EMBED_SIZEOF(s_none_head_bytes), 0ULL};
+    check_that(
+        krs_head_written(none_head.out, none_head.capacity, &none_head.at, path, missing, EMBED_SIZEOF(missing)) == 0u,
+        "no line comes from no row");
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = missing, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "toolchain, header", .ci = EMBED_FALSE),
                "and both are named missing");
 
     // the place the least opening begins at, read from the same three files
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_both.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
     check_that(khw_opening_read(path) == 1u, "the place the least opening begins at is the row's word");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_one.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
     check_that(khw_opening_read(path) == 0u, "and 0 where the .ksc contains no such row");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_absent.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -192,7 +194,7 @@ int program_main(int count, char **words)
 
     // the probe place, read from the .ksc's row where one is
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_probe.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -204,14 +206,14 @@ int program_main(int count, char **words)
                "a .ksc with the probe place's row is written");
     check_that(khw_probe_place_read(path) == 16u, "the probe place is the row's word");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_both.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
     check_that(khw_probe_place_read(path) == KHW_PROBE_PLACE_NONE, "and none where the .ksc contains no such row");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_absent.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -220,7 +222,7 @@ int program_main(int count, char **words)
 
     // the narrowest field that covers a run, read from the field rows of the .ksc
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_fields.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -242,7 +244,7 @@ int program_main(int count, char **words)
     check_that(!khw_field_covering_read(path, 90u, 91u, &field_first, &field_bits),
                "and none where no field covers the run");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_absent.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -309,7 +311,7 @@ int program_main(int count, char **words)
     // orior_krs_write's fixed lines from a .ksc with the four rows and the field, with the zero row alone and no field,
     // and with none
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_fixed.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -321,9 +323,9 @@ int program_main(int count, char **words)
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = four, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with the four fixed rows is written");
     static char s_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea fixed_head = {s_fixed_head_bytes, sizeof(s_fixed_head_bytes), 0ULL};
-    check_that(krs_fixed_written(fixed_head.out, fixed_head.capacity, &fixed_head.at, path, NULL, missing,
-                                 sizeof(missing)) == 4u,
+    VerbaLinea fixed_head = {s_fixed_head_bytes, EMBED_SIZEOF(s_fixed_head_bytes), 0ULL};
+    check_that(krs_fixed_written(fixed_head.out, fixed_head.capacity, &fixed_head.at, path, EMBED_NULL, missing,
+                                 EMBED_SIZEOF(missing)) == 4u,
                "four fixed lines come from four rows");
     check_that(
         (mmgr_line_finish(&fixed_head) != 0u) &&
@@ -333,7 +335,7 @@ int program_main(int count, char **words)
         "zero as RZ, the field's top, then lane_number, record and index as R<n>");
     check_that(missing[0] == '\0', "and nothing is missing");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_fixed_one.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -344,9 +346,9 @@ int program_main(int count, char **words)
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with the zero row alone and no field row is written");
     static char s_one_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea one_fixed_head = {s_one_fixed_head_bytes, sizeof(s_one_fixed_head_bytes), 0ULL};
-    check_that(krs_fixed_written(one_fixed_head.out, one_fixed_head.capacity, &one_fixed_head.at, path, NULL, missing,
-                                 sizeof(missing)) == 1u,
+    VerbaLinea one_fixed_head = {s_one_fixed_head_bytes, EMBED_SIZEOF(s_one_fixed_head_bytes), 0ULL};
+    check_that(krs_fixed_written(one_fixed_head.out, one_fixed_head.capacity, &one_fixed_head.at, path, EMBED_NULL,
+                                 missing, EMBED_SIZEOF(missing)) == 1u,
                "one fixed line comes from one row");
     check_that((mmgr_line_finish(&one_fixed_head) != 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one_fixed_head.out,
@@ -356,15 +358,15 @@ int program_main(int count, char **words)
                           .other = "lane_number, record, index", .ci = EMBED_FALSE),
                "and the other three are named missing");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_none.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
     static char s_none_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea none_fixed_head = {s_none_fixed_head_bytes, sizeof(s_none_fixed_head_bytes), 0ULL};
-    check_that(krs_fixed_written(none_fixed_head.out, none_fixed_head.capacity, &none_fixed_head.at, path, NULL,
-                                 missing, sizeof(missing)) == 0u,
+    VerbaLinea none_fixed_head = {s_none_fixed_head_bytes, EMBED_SIZEOF(s_none_fixed_head_bytes), 0ULL};
+    check_that(krs_fixed_written(none_fixed_head.out, none_fixed_head.capacity, &none_fixed_head.at, path, EMBED_NULL,
+                                 missing, EMBED_SIZEOF(missing)) == 0u,
                "no fixed line comes from no row");
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = missing, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "zero, lane_number, record, index", .ci = EMBED_FALSE),
@@ -374,7 +376,7 @@ int program_main(int count, char **words)
     // their order, and the rest as the ruleset gave them
     char ruleset_path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(ruleset_path, sizeof(ruleset_path));
+        VerbaLinea buffer_line = mmgr_line_over(ruleset_path, EMBED_SIZEOF(ruleset_path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_fixed.krs");
         (void)mmgr_line_finish(&buffer_line);
@@ -386,7 +388,7 @@ int program_main(int count, char **words)
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = given, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a ruleset with five fixed lines given before is written");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_fixed_record.ksc");
         (void)mmgr_line_finish(&buffer_line);
@@ -398,7 +400,7 @@ int program_main(int count, char **words)
                "and a .ksc with the record's row alone");
     char removals[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(removals, sizeof(removals));
+        VerbaLinea buffer_line = mmgr_line_over(removals, EMBED_SIZEOF(removals));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_fixed_record.krf");
         (void)mmgr_line_finish(&buffer_line);
@@ -409,9 +411,9 @@ int program_main(int count, char **words)
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fresh, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "and the .krf beside it, its head alone");
     static char s_head_line_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea head_line = {s_head_line_bytes, sizeof(s_head_line_bytes), 0ULL};
+    VerbaLinea head_line = {s_head_line_bytes, EMBED_SIZEOF(s_head_line_bytes), 0ULL};
     check_that(krs_fixed_written(head_line.out, head_line.capacity, &head_line.at, path, ruleset_path, missing,
-                                 sizeof(missing)) == 5u,
+                                 EMBED_SIZEOF(missing)) == 5u,
                "five fixed lines come from one row and four given lines");
     check_that((mmgr_line_finish(&head_line) != 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = head_line.out, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -438,7 +440,7 @@ int program_main(int count, char **words)
 
     // The table holds 64 rows at most. The module reads a table of 64 rows whole, and it refuses a 65th row
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_rows.tsv");
         (void)mmgr_line_finish(&buffer_line);
@@ -446,7 +448,7 @@ int program_main(int count, char **words)
     static char s_rows_bytes[4096];
     for (unsigned int rows = 64u; rows <= 65u; rows += 1u)
     {
-        VerbaLinea table = {s_rows_bytes, sizeof(s_rows_bytes), 0ULL};
+        VerbaLinea table = {s_rows_bytes, EMBED_SIZEOF(s_rows_bytes), 0ULL};
         mmgr_line_put(&table, "relation\tform\tqualifiers\tplaces\n");
         for (unsigned int each = 0u; each < rows; each += 1u)
         {
@@ -462,7 +464,7 @@ int program_main(int count, char **words)
     // The frame forms: the rows of the table. There are ten rows of frame relations, ten of the predicate relations
     // of the ladder and eight of their mirrors. There is one of the wide product added, and three of the wide frame
     // relations. The line of a form is the form of the schema, through a ruleset that names those forms
-    check_that(krs_frame_read(NULL) == 32u,
+    check_that(krs_frame_read(EMBED_NULL) == 32u,
                "the table of frame forms beside its source contains thirty-two rows, the frame's ten, the tests' ten, "
                "their mirrors' eight, the wide product added's one and the wide frame's three");
     check_that(krs_frame_relation("frame.load") && krs_frame_relation("wide.product_add") &&
@@ -470,7 +472,7 @@ int program_main(int count, char **words)
                "a frame relation and a wide relation go out as the schema's forms, and a ladder relation does not");
     char named[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_named.krs");
         (void)mmgr_line_finish(&buffer_line);
@@ -495,12 +497,12 @@ int program_main(int count, char **words)
                "a ruleset naming the schema's fourteen forms is written");
     const KrsFrameForm lane = {"frame.lane", "S2R {0}"};
     char line[1024];
-    check_that(krs_frame_named(&lane, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&lane, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form thread_idx_x to = S2R {to}\\n\n", .ci = EMBED_FALSE)),
                "a lane form is named thread_idx_x, its destination as to");
     const KrsFrameForm load = {"frame.load", "LD.E.CONSTANT {2}, [{0}.64], {1}"};
-    check_that(krs_frame_named(&load, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&load, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form global_load_constant_word to address offset = LD.E.CONSTANT {to}, "
                                         "[{address}.64], {offset}\\n\n",
@@ -508,79 +510,80 @@ int program_main(int count, char **words)
                "a load of the qualifiers E and CONSTANT is named global_load_constant_word, its places as to, "
                "address and offset");
     const KrsFrameForm word = {"frame.load", "LD.E {2}, [{0}.64], {1}"};
-    check_that(krs_frame_named(&word, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&word, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form global_load_word to address offset = LD.E {to}, [{address}.64], "
                                         "{offset}\\n\n",
                                .ci = EMBED_FALSE)),
                "a load of the qualifier E alone is named global_load_word");
     const KrsFrameForm bare_load = {"frame.load", "LD {2}, [{0}.64], {1}"};
-    check_that(!krs_frame_named(&bare_load, named, line, sizeof(line)),
+    check_that(!krs_frame_named(&bare_load, named, line, EMBED_SIZEOF(line)),
                "a load with no qualifier is named by no row, as each load row gives its qualifiers");
     const KrsFrameForm wide_load = {"wide.load", "LD.E.64 {2}, [{0}.64], {1}"};
-    check_that(krs_frame_named(&wide_load, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&wide_load, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form global_load_wide to address offset = LD.E.64 {to}, [{address}.64], "
                                         "{offset}\\n\n",
                                .ci = EMBED_FALSE)),
                "a wide load is named global_load_wide, its places as to, address and offset");
     const KrsFrameForm wide_store = {"wide.store", "ST.E.64 [{2}.64], {1}, {0}"};
-    check_that(krs_frame_named(&wide_store, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&wide_store, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form global_store_wide address offset from = ST.E.64 [{address}.64], "
                                         "{from}, {offset}\\n\n",
                                .ci = EMBED_FALSE)),
                "a wide store is named global_store_wide, its places as address, offset and from");
     const KrsFrameForm wide_parameter = {"wide.parameter", "LD.64 {1}, c[0x0][0x160+{0}]"};
-    check_that(krs_frame_named(&wide_parameter, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&wide_parameter, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form parameter_load_wide to offset = LD.64 {to}, c[0x0][0x160+{offset}]\\n\n",
                                .ci = EMBED_FALSE)),
                "a wide parameter is named parameter_load_wide, its places as to and offset");
     const KrsFrameForm number = {"frame.number", "MOV {1}, {0}"};
-    check_that(krs_frame_named(&number, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&number, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form word_set to value = MOV {to}, {value}\\n\n", .ci = EMBED_FALSE)),
                "a number form is named word_set, its destination as to and its number as value");
     const KrsFrameForm dim = {"frame.dim", "MOV {0}, c[0x0][0x0]"};
-    check_that(krs_frame_named(&dim, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&dim, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form block_dim_x to = MOV {to}, c[0x0][0x0]\\n\n", .ci = EMBED_FALSE)),
                "a dim form is named block_dim_x, its destination as to and the constant bank's operand as it is");
     const KrsFrameForm guarded = {"frame.exit", "@{0} EXIT"};
-    check_that(krs_frame_named(&guarded, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&guarded, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form exit_if where = @{where} EXIT\\n\n", .ci = EMBED_FALSE)),
                "a guarded exit is named exit_if, its guard as where");
     const KrsFrameForm plain = {"frame.exit", "EXIT"};
-    check_that(krs_frame_named(&plain, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&plain, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form return = EXIT\\n\n", .ci = EMBED_FALSE)),
                "and an exit with no guard is named return");
     const KrsFrameForm parameter = {"frame.parameter", "MOV {1}, c[0x0][0x160+{0}]"};
-    check_that(krs_frame_named(&parameter, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&parameter, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form parameter_load_word to offset = MOV {to}, c[0x0][0x160+{offset}]\\n\n",
                                .ci = EMBED_FALSE)),
                "a parameter form is named parameter_load_word, its destination as to and its place among the "
                "parameters as offset");
     const KrsFrameForm wide = {"wide.product_add", "IMAD.WIDE.U32 {2}, {0}, {1}, {3}"};
-    check_that(krs_frame_named(&wide, named, line, sizeof(line)) &&
+    check_that(krs_frame_named(&wide, named, line, EMBED_SIZEOF(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form wide_mul_word_add to left right added = IMAD.WIDE.U32 {to}, {left}, "
                                         "{right}, {added}\\n\n",
                                .ci = EMBED_FALSE)),
                "a wide product added to the pair is named wide_mul_word_add, its places as to, left, right and added");
     const KrsFrameForm stray = {"frame.load", "LD.E.CONSTANT {2}, [{0}.64], {3}"};
-    check_that(!krs_frame_named(&stray, named, line, sizeof(line)),
+    check_that(!krs_frame_named(&stray, named, line, EMBED_SIZEOF(line)),
                "a text containing a place no parameter takes is not named");
     const KrsFrameForm unknown = {"frame.bank", "BANK {0}"};
-    check_that(!krs_frame_named(&unknown, named, line, sizeof(line)), "and nor is a relation the table maps none of");
+    check_that(!krs_frame_named(&unknown, named, line, EMBED_SIZEOF(line)),
+               "and nor is a relation the table maps none of");
 
     // the frame lines written, in the order of the table. Two loads of one text write one line. The line of a lane
     // replaces the given one, and the given one goes to the .krf. A row with no form from the run keeps its given line
     {
-        VerbaLinea buffer_line = mmgr_line_over(ruleset_path, sizeof(ruleset_path));
+        VerbaLinea buffer_line = mmgr_line_over(ruleset_path, EMBED_SIZEOF(ruleset_path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_frame.krs");
         (void)mmgr_line_finish(&buffer_line);
@@ -592,13 +595,13 @@ int program_main(int count, char **words)
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a part's ruleset with two frame lines given before is written");
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_frame.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
     {
-        VerbaLinea buffer_line = mmgr_line_over(removals, sizeof(removals));
+        VerbaLinea buffer_line = mmgr_line_over(removals, EMBED_SIZEOF(removals));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_frame.krf");
         (void)mmgr_line_finish(&buffer_line);
@@ -610,7 +613,7 @@ int program_main(int count, char **words)
                "and the .krf beside its .ksc, its head alone");
     const KrsFrameForm passed[4] = {load, {"frame.load", "LD.E.CONSTANT {2}, [{0}.64], {1}"}, lane, guarded};
     static char s_frame_forms_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea frame_forms = {s_frame_forms_bytes, sizeof(s_frame_forms_bytes), 0ULL};
+    VerbaLinea frame_forms = {s_frame_forms_bytes, EMBED_SIZEOF(s_frame_forms_bytes), 0ULL};
     check_that(krs_frame_written(frame_forms.out, frame_forms.capacity, &frame_forms.at, passed, 4u, named,
                                  ruleset_path, path) == 5u,
                "five lines come from two loads of one text, a lane, a guarded exit and the block's given line");
@@ -639,7 +642,7 @@ int program_main(int count, char **words)
     // the mirror rows. An at-max form writes its own test, and the greater-or-equal test with its words changed over.
     // A test that two rows write is one line. It comes from the form of its own relation where the run passes one
     {
-        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        VerbaLinea buffer_line = mmgr_line_over(named, EMBED_SIZEOF(named));
         mmgr_line_put(&buffer_line, words[1]);
         mmgr_line_put(&buffer_line, "/frame_check_tests.krs");
         (void)mmgr_line_finish(&buffer_line);
@@ -652,8 +655,9 @@ int program_main(int count, char **words)
                "a ruleset naming the two tests of at max and at least is written");
     const KrsFrameForm at_max = {"ladder.at_max", "ISETP.LE.U32.AND {2}, PT, {0}, {1}, PT"};
     static char s_mirrored_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea mirrored = {s_mirrored_bytes, sizeof(s_mirrored_bytes), 0ULL};
-    check_that(krs_frame_written(mirrored.out, mirrored.capacity, &mirrored.at, &at_max, 1u, named, NULL, path) == 2u,
+    VerbaLinea mirrored = {s_mirrored_bytes, EMBED_SIZEOF(s_mirrored_bytes), 0ULL};
+    check_that(krs_frame_written(mirrored.out, mirrored.capacity, &mirrored.at, &at_max, 1u, named, EMBED_NULL, path) ==
+                   2u,
                "two lines come from one at-max form");
     check_that((mmgr_line_finish(&mirrored) != 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mirrored.out, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -664,8 +668,8 @@ int program_main(int count, char **words)
                "its own test, and the greater-or-equal test with left and right changed over");
     const KrsFrameForm both_tests[2] = {at_max, {"ladder.at_least", "ISETP.GE.U32.AND {2}, PT, {0}, {1}, PT"}};
     static char s_own_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea own = {s_own_bytes, sizeof(s_own_bytes), 0ULL};
-    check_that(krs_frame_written(own.out, own.capacity, &own.at, both_tests, 2u, named, NULL, path) == 2u,
+    VerbaLinea own = {s_own_bytes, EMBED_SIZEOF(s_own_bytes), 0ULL};
+    check_that(krs_frame_written(own.out, own.capacity, &own.at, both_tests, 2u, named, EMBED_NULL, path) == 2u,
                "an at-max and an at-least form write two lines, each test once");
     check_that(
         (mmgr_line_finish(&own) != 0u) &&

@@ -58,16 +58,18 @@ void debug_session_bytecode_fail(const DebugBytecodeCtx *args)
     unsigned long long start = 0ULL;
     unsigned long long end = args->run_result->err_size;
     // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->run_result->err[start]}) != NULL))
+    while (
+        (start < end) &&
+        (cellul.chr(&(CatenaFinitaCfg){
+             .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (embed_u8)args->run_result->err[start]}) != EMBED_NULL))
     {
         start += 1ULL;
     }
     // Explicit cast reads the character as the byte that the search takes
     while ((end > start) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->run_result->err[end - 1ULL]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v",
+                                          .cap = POOL_BYTES,
+                                          .byte = (embed_u8)args->run_result->err[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
@@ -102,28 +104,30 @@ void debug_session_bytecode_instruction(const DebugBytecodeCtx *args)
                                       .object = args->one, .name = "argument"),
                    .length_pointer = &argument_size);
     char text[NAME_MAX_LEN * 4u];
-    VerbaLinea joined = {text, sizeof(text), 0ULL};
-    mmgr_line_put_n(&joined, (name != NULL) ? name : "", name_size);
+    VerbaLinea joined = {text, EMBED_SIZEOF(text), 0ULL};
+    mmgr_line_put_n(&joined, (name != EMBED_NULL) ? name : "", name_size);
     mmgr_line_ch(&joined, ' ');
-    mmgr_line_put_n(&joined, (argument != NULL) ? argument : "", argument_size);
+    mmgr_line_put_n(&joined, (argument != EMBED_NULL) ? argument : "", argument_size);
     unsigned long long start = 0ULL;
     unsigned long long end = joined.at;
     // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)text[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (embed_u8)text[start]}) !=
+            EMBED_NULL))
     {
         start += 1ULL;
     }
     // Explicit cast reads the character as the byte that the search takes
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)text[end - 1ULL]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (embed_u8)text[end - 1ULL]}) != EMBED_NULL))
     {
         end -= 1ULL;
     }
     mmgr_line_put(out, "{\"address\":");
     // the offset as JSON writes it, quoted as the window reads an address
     char offset[64];
-    VerbaLinea offset_line = {offset, sizeof(offset), 0ULL};
+    VerbaLinea offset_line = {offset, EMBED_SIZEOF(offset), 0ULL};
     const unsigned int offset_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                                 .object = args->one, .name = "offset");
     if (offset_node != JSON_NONE)
@@ -227,7 +231,7 @@ void debug_session_processes_sort(const DebugProcessesCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = &process[args->from],
                             .src = &args->listing->sorted[args->from],
-                            .bytes = (embed_word)(args->to - args->from) * sizeof(process[0])});
+                            .bytes = (embed_word)(args->to - args->from) * EMBED_SIZEOF(process[0])});
 }
 
 // both sessions marked with the step across of the native one, which their next stop ends, as a job of the sessions
@@ -249,14 +253,14 @@ int debug_session_watch_number(const DebugWatchCtx *args)
     unsigned long long size = args->size;
     unsigned int *number = args->number;
     static const char s_mark[] = "Watchpoint ";
-    const unsigned long long mark = sizeof(s_mark) - 1u;
+    const unsigned long long mark = EMBED_SIZEOF(s_mark) - 1u;
     // each piece of the text between the marks, the first before any, read to its first colon
     for (unsigned long long start = 0ULL; start <= size;)
     {
         // the next mark from `start`, or the text's end where none stays
         const char *const found = cellul.find(
             &(CatenaFinitaCfg){.src = text + start, .cap = size - start, .other = s_mark, .other_cap = mark});
-        const unsigned long long end = (found != NULL) ? (unsigned long long)(found - text) : size;
+        const unsigned long long end = (found != EMBED_NULL) ? (unsigned long long)(found - text) : size;
         const unsigned long long colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                                     .at = start, .size = end, .set = ":");
         // the piece before the colon, the spaces at either end left off

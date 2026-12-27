@@ -1,5 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "embed_types.h"
 #include "double_fields.h"
 
 #include <stddef.h>
@@ -32,7 +33,8 @@ static const EngineRecordStep s_double_fields_steps[] = {
     {ENGINE_RECORD_FIELD, 2u, 0u, 1u},
     {ENGINE_RECORD_CONSTANT, (unsigned int)ENGINE_DOUBLE_SIGN_ONE, 0u, 0u},
     {ENGINE_RECORD_AND, 13u, 14u, 0u},
-    {ENGINE_RECORD_CONSTANT, DOUBLE_FIELDS_LOW(ENGINE_DOUBLE_SIGN_MASK), DOUBLE_FIELDS_HIGH(ENGINE_DOUBLE_SIGN_MASK), 0u},
+    {ENGINE_RECORD_CONSTANT, DOUBLE_FIELDS_LOW(ENGINE_DOUBLE_SIGN_MASK), DOUBLE_FIELDS_HIGH(ENGINE_DOUBLE_SIGN_MASK),
+     0u},
     {ENGINE_RECORD_PRODUCT, 15u, 16u, 0u},
     {ENGINE_RECORD_FIELD, 3u, 0u, 1u},
     {ENGINE_RECORD_AND, 18u, 6u, 0u},
@@ -55,21 +57,22 @@ static const unsigned int s_double_fields_outputs[DOUBLE_FIELDS_RECORD_OUTPUTS] 
 
 extern "C" long double_fields_record(EngineRecordRequest *request)
 {
-    if (request == NULL)
+    if (request == EMBED_NULL)
     {
         return -1L;
     }
     request->steps = s_double_fields_steps;
-    request->count = (unsigned int)(sizeof(s_double_fields_steps) / sizeof(s_double_fields_steps[0]));
+    request->count = (unsigned int)(EMBED_SIZEOF(s_double_fields_steps) / EMBED_SIZEOF(s_double_fields_steps[0]));
     request->field_bits = s_double_fields_field_bits;
     request->field_offset = s_double_fields_field_offset;
-    request->fields = (unsigned int)(sizeof(s_double_fields_field_bits) / sizeof(s_double_fields_field_bits[0]));
+    request->fields =
+        (unsigned int)(EMBED_SIZEOF(s_double_fields_field_bits) / EMBED_SIZEOF(s_double_fields_field_bits[0]));
     request->in_limbs[0] = 2u;
     request->in_limbs[1] = 4u;
     request->members = 2u;
     request->outputs = s_double_fields_outputs;
     request->output_count = DOUBLE_FIELDS_RECORD_OUTPUTS;
-    request->tables = NULL;
+    request->tables = EMBED_NULL;
     request->table_count = 0u;
     return 0L;
 }

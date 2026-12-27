@@ -57,7 +57,7 @@ static int message_write_given(const JupyterOutCtx *args)
 }
 
 static const JupyterOutNsTable s_test_write = {.kernel_now_write = jupyter_kernel_now_write,
-                                                  .kernel_message_write = message_write_given};
+                                               .kernel_message_write = message_write_given};
 
 static void shell_answer_given(const JupyterKernelParentCtx *args)
 {
@@ -131,7 +131,7 @@ static unsigned int s_receipts;
 
 static void received(const KernelRecvCfg *args)
 {
-    VerbaLinea line = {s_received, sizeof(s_received), CLI_UNITY_LENGTH(s_received)};
+    VerbaLinea line = {s_received, EMBED_SIZEOF(s_received), CLI_UNITY_LENGTH(s_received)};
     mmgr_line_put_n(&line, args->message, (args->size < 200ULL) ? args->size : 200ULL);
     mmgr_line_ch(&line, '|');
     (void)mmgr_line_finish(&line);
@@ -141,7 +141,7 @@ static void received(const KernelRecvCfg *args)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = &s_kernel, .val = 0, .bytes = sizeof(s_kernel)});
+    memor.set(&(MemoriaCfg){.dst = &s_kernel, .val = 0, .bytes = EMBED_SIZEOF(s_kernel)});
     s_kernel.wake = (Wake)WAKE_INIT;
     s_kernel.recv = received;
     s_message_count = 0u;
@@ -178,7 +178,7 @@ void test_a_shells_messages_end_its_request_and_go_to_their_waiter_or_to_whoever
 {
     // a waiter on the request p1, which takes its reply
     char reply_text[256];
-    VerbaLinea reply = {reply_text, sizeof(reply_text), 0ULL};
+    VerbaLinea reply = {reply_text, EMBED_SIZEOF(reply_text), 0ULL};
     s_kernel.waiters[3].waiting = 1;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[3].id, .src = "p1", .cap = KERNEL_ID});
     s_kernel.waiters[3].reply = &reply;
@@ -193,7 +193,7 @@ void test_a_shells_messages_end_its_request_and_go_to_their_waiter_or_to_whoever
     s_messages[3] = (ScriptMessage){1, "", "no parent"};
     s_message_count = 4u;
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_kernel.read_state, 1u);
-    jupyter_socket_read(reader_at(0u, &s_kernel.shell, 1, sizeof(s_capacity)));
+    jupyter_socket_read(reader_at(0u, &s_kernel.shell, 1, EMBED_SIZEOF(s_capacity)));
     (void)mmgr_line_finish(&reply);
     TEST_ASSERT_EQUAL_STRING("reply one", reply_text);
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_ADD_32(&s_kernel.waiters[3].answered, 0u));
@@ -209,7 +209,7 @@ void test_another_sockets_messages_go_to_whoever_started_the_kernel_and_a_refuse
     s_messages[1] = (ScriptMessage){1, "p1", "never read"};
     s_message_count = 2u;
     s_passes = 1u;
-    jupyter_socket_read(reader_at(1u, &s_kernel.iopub, 0, sizeof(s_capacity)));
+    jupyter_socket_read(reader_at(1u, &s_kernel.iopub, 0, EMBED_SIZEOF(s_capacity)));
     TEST_ASSERT_EQUAL_STRING("iopub one|", s_received);
     TEST_ASSERT_EQUAL_UINT(0u, s_shell_answers);
 }
@@ -230,22 +230,24 @@ void test_the_process_lines_go_to_the_log_whole_and_a_long_one_in_pieces(void)
     // An empty line, a line ended with a return and a line feed, and a plain one. Then a line longer than a line
     // holds, and a last with no end
     piece_put("\na\r\nb\n", 6u);
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = sizeof(s_long)});
-    piece_put(s_long, sizeof(s_long));
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = EMBED_SIZEOF(s_long)});
+    piece_put(s_long, EMBED_SIZEOF(s_long));
     piece_put("\ntail", 5u);
-    jupyter_log_read(reader_at(3u, NULL, 0, sizeof(s_capacity)));
+    jupyter_log_read(reader_at(3u, EMBED_NULL, 0, EMBED_SIZEOF(s_capacity)));
     TEST_ASSERT_EQUAL_UINT(6u, s_receipts);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_received, .cap = sizeof(s_received), .other = "\"content\":\"a\"}", .other_cap = POOL_BYTES}));
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_received, .cap = sizeof(s_received), .other = "\"content\":\"tail\"}", .other_cap = POOL_BYTES}));
+        .src = s_received, .cap = EMBED_SIZEOF(s_received), .other = "\"content\":\"a\"}", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_received,
+                                                        .cap = EMBED_SIZEOF(s_received),
+                                                        .other = "\"content\":\"tail\"}",
+                                                        .other_cap = POOL_BYTES}));
 }
 
 void test_a_line_past_the_logs_room_or_a_refused_pass_gives_nothing_more(void)
 {
     // a reader whose room past its line holds no line's message
     piece_put("a line of more bytes than the room past the line\n", 49u);
-    jupyter_log_read(reader_at(3u, NULL, 0, KERNEL_LINE + 32u));
+    jupyter_log_read(reader_at(3u, EMBED_NULL, 0, KERNEL_LINE + 32u));
     TEST_ASSERT_EQUAL_UINT(0u, s_receipts);
     // the pass refused in the read: the part of a line that waits goes nowhere
     s_piece_at = 0u;
@@ -253,13 +255,13 @@ void test_a_line_past_the_logs_room_or_a_refused_pass_gives_nothing_more(void)
     s_piece_count = 0u;
     piece_put("part", 4u);
     s_passes = 0u;
-    jupyter_log_read(reader_at(3u, NULL, 0, sizeof(s_capacity)));
+    jupyter_log_read(reader_at(3u, EMBED_NULL, 0, EMBED_SIZEOF(s_capacity)));
     TEST_ASSERT_EQUAL_UINT(0u, s_receipts);
     // the pass refused for the last line alone
     s_piece_at = 0u;
     s_piece_from = 0ULL;
     s_passes = 1u;
-    jupyter_log_read(reader_at(3u, NULL, 0, sizeof(s_capacity)));
+    jupyter_log_read(reader_at(3u, EMBED_NULL, 0, EMBED_SIZEOF(s_capacity)));
     TEST_ASSERT_EQUAL_UINT(0u, s_receipts);
 }
 

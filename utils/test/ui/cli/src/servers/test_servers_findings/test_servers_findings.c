@@ -21,10 +21,10 @@ static unsigned int s_temporary_refused;
 
 static void emit_given(const ServersSinkKeyCtx *args)
 {
-    VerbaLinea line = {s_emitted, sizeof(s_emitted), CLI_UNITY_LENGTH(s_emitted)};
+    VerbaLinea line = {s_emitted, EMBED_SIZEOF(s_emitted), CLI_UNITY_LENGTH(s_emitted)};
     mmgr_line_put(&line, (line.at != 0ULL) ? " " : "");
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->uri, .cap = POOL_BYTES, .byte = '/'});
-    mmgr_line_put(&line, (slash != NULL) ? slash + 1 : args->uri);
+    mmgr_line_put(&line, (slash != EMBED_NULL) ? slash + 1 : args->uri);
     (void)mmgr_line_finish(&line);
     s_emits += 1u;
 }
@@ -43,7 +43,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_temporaries += 1u;
-    return (s_temporaries == s_temporary_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_temporaries == s_temporary_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 // A stand-in of a function of the source has the name of that function. The macro gives the function of the
@@ -120,9 +120,9 @@ static const char *entry_of(const char *path)
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_servers_checked.page[place / KEYED_PAGE],
-                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
+                            .offset = (embed_word)(place % KEYED_PAGE) * EMBED_SIZEOF(one),
                             .dst = &one,
-                            .bytes = sizeof(one)});
+                            .bytes = EMBED_SIZEOF(one)});
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = one.cell, .offset = (embed_word)one.text_at, .dst = s_entry, .bytes = (embed_word)one.text_size});
     s_entry[one.text_size] = '\0';
@@ -163,7 +163,7 @@ void test_findings_that_name_no_file_or_no_list_or_are_no_list_are_passed_over(v
 {
     // a pair whose findings are no list, a pair with no path, and a path past a path's room
     static char s_found[PATH_MAX_LEN + 256u];
-    VerbaLinea line = {s_found, sizeof(s_found), 0ULL};
+    VerbaLinea line = {s_found, EMBED_SIZEOF(s_found), 0ULL};
     mmgr_line_put(&line, "[[\"c.c\",5],[7,[]],[\"");
     for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {

@@ -96,7 +96,7 @@ unsigned int skeletonview_ruled_press(const SkeletonviewCtx *args)
     }
     else if (part == R2D_SKELETONVIEW_TIMELINE_KEYS)
     {
-        EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     }
     else
     {
@@ -255,7 +255,7 @@ static void timeline_position_draw(const SkeletonviewCtx *args)
         return;
     }
     char number[TIMELINE_BYTES];
-    VerbaLinea line = mmgr_line_over(number, sizeof(number));
+    VerbaLinea line = mmgr_line_over(number, EMBED_SIZEOF(number));
     r2d_skeleton_frames_put(&line, args->shown->at, args->shown->part);
     (void)mmgr_line_finish(&line);
     // the width of a word has a pad at each side
@@ -286,7 +286,7 @@ void skeletonview_ruled_draw(const SkeletonviewCtx *args)
     }
     const SkeletonviewSlider slider = {.rect = parts[R2D_SKELETONVIEW_TIMELINE_SLIDER],
                                        .text = s_timeline_zoom,
-                                       .length = sizeof(s_timeline_zoom) - 1u,
+                                       .length = EMBED_SIZEOF(s_timeline_zoom) - 1u,
                                        .share = shown->timeline.share,
                                        .held = slides};
     skeletonview_slider_draw(work, &slider);

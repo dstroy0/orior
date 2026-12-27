@@ -57,7 +57,7 @@ static int send_given(const CliMysqlFailureCtx *args)
     s_sends_left -= (s_sends_left != ~0u) ? 1u : 0u;
     s_sent_first[s_sent % SCRIPT_MAX] = (args->size > 0u) ? args->payload[0] : 0u;
     s_sent += 1u;
-    s_last_size = (args->size < sizeof(s_last)) ? args->size : sizeof(s_last);
+    s_last_size = (args->size < EMBED_SIZEOF(s_last)) ? args->size : EMBED_SIZEOF(s_last);
     memor.cpy(&(MemoriaCfg){.dst = s_last, .src = args->payload, .bytes = (embed_word)s_last_size});
     return 1;
 }
@@ -121,7 +121,7 @@ static const CliMysqlFailureNsTable s_test_wire = {
 static const CliMysqlSizeNs s_test_seal = {.rsa_seal = rsa_seal_given};
 static const NetAddressNs s_test_reach = {.reach = reach_given};
 static const ErrMsgNs s_test_socket = {.socket_close = socket_close_given,
-                                          .socket_connected_within = connected_within_given};
+                                       .socket_connected_within = connected_within_given};
 static const SockNs s_test_wait = {.socket_wait = socket_wait_given};
 
 // the source compiled here, with the case's server, seal, reach and socket
@@ -154,8 +154,8 @@ void setUp(void)
     s_reaches = 1;
     s_connects = 1;
     s_closed = 0u;
-    memor.set(&(MemoriaCfg){.dst = &s_failure, .val = 0, .bytes = sizeof(s_failure)});
-    memor.set(&(MemoriaCfg){.dst = &s_mysql, .val = 0, .bytes = sizeof(s_mysql)});
+    memor.set(&(MemoriaCfg){.dst = &s_failure, .val = 0, .bytes = EMBED_SIZEOF(s_failure)});
+    memor.set(&(MemoriaCfg){.dst = &s_mysql, .val = 0, .bytes = EMBED_SIZEOF(s_mysql)});
 }
 
 void tearDown(void)
@@ -180,8 +180,8 @@ static void greets(unsigned int capabilities, unsigned char length, const char *
     unsigned long long at = 0ULL;
     static const unsigned char s_head[] = {10u, '8', '.', '0', '.', '3', '6', 0u,  7u,  0u, 0u,
                                            0u,  'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 0u};
-    memor.cpy(&(MemoriaCfg){.dst = hello, .src = s_head, .bytes = sizeof(s_head)});
-    at += sizeof(s_head);
+    memor.cpy(&(MemoriaCfg){.dst = hello, .src = s_head, .bytes = EMBED_SIZEOF(s_head)});
+    at += EMBED_SIZEOF(s_head);
     hello[at++] = (unsigned char)(capabilities & 0xffu);
     hello[at++] = (unsigned char)((capabilities >> 8u) & 0xffu);
     hello[at++] = 45u;
@@ -211,7 +211,7 @@ static void greets_caching(void)
 }
 
 // the server's packet of `size` bytes, written as a C string
-#define SENDS(text_) sends((const unsigned char *)(text_), sizeof(text_) - 1u)
+#define SENDS(text_) sends((const unsigned char *)(text_), EMBED_SIZEOF(text_) - 1u)
 
 // the sign-in of `user` with `password` to `database`: what it returns
 static int signed_in(const char *user, const char *password, const char *database)
@@ -321,7 +321,7 @@ void test_a_greeting_that_is_an_error_no_protocol_10_or_cut_short_signs_nothing_
 void test_an_answer_past_its_room_or_one_that_does_not_send_signs_nothing_in(void)
 {
     static char s_user[NAME_MAX_LEN * 4u];
-    memor.set(&(MemoriaCfg){.dst = s_user, .val = 'u', .bytes = sizeof(s_user) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_user, .val = 'u', .bytes = EMBED_SIZEOF(s_user) - 1u});
     greets_caching();
     TEST_ASSERT_FALSE(signed_in(s_user, "secret", ""));
     TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.user-s-database-s"), s_failure.message);
@@ -405,7 +405,7 @@ void test_a_switch_to_another_plugin_answers_as_that_plugin_requires(void)
         setUp();
         greets_caching();
         unsigned char change[128];
-        VerbaLinea line = {(char *)change, sizeof(change), 0ULL};
+        VerbaLinea line = {(char *)change, EMBED_SIZEOF(change), 0ULL};
         mmgr_line_ch(&line, (char)0xfe);
         mmgr_line_put(&line, s_plugins[at]);
         mmgr_line_ch(&line, '\0');
@@ -448,7 +448,7 @@ void test_a_switch_with_no_data_a_scramble_past_64_bytes_or_a_plugin_unknown_rea
 
 // ---- a connection ----
 
-// a connection made: the link, or NULL with the failure in s_failure
+// a connection made: the link, or EMBED_NULL with the failure in s_failure
 static CliMysql *connected(void)
 {
     return cli_mysql_connect(&(CliMysqlHostCfg){.host = "db",

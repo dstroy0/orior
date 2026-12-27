@@ -64,8 +64,9 @@ extern "C"
         unsigned long long end;
         unsigned char *out;
         unsigned long long out_capacity;
-        // A box of the array, or NULL. Where not NULL, `low` and `high` give the first place of the box and its end on
-        // each axis, and the read ignores `first` and `end`. The box's elements fill `out` in the array's order
+        // A box of the array, or EMBED_NULL. Where not EMBED_NULL, `low` and `high` give the first place of the box and
+        // its end on each axis, and the read ignores `first` and `end`. The box's elements fill `out` in the array's
+        // order
         const unsigned long long *low;
         const unsigned long long *high;
     } ZarrReadRequest;
@@ -220,8 +221,8 @@ extern "C"
         unsigned long long opened;
     } ZarrShardWriter;
 
-    // The writer begun over `side` with `sink` and its `context`, or NULL where the writer only checks. 0, or -1 with
-    // the error set
+    // The writer begun over `side` with `sink` and its `context`, or EMBED_NULL where the writer only checks. 0, or -1
+    // with the error set
     long zarr_shard_begun(ZarrShardWriter *writer, const EngineSideBytes *side, ZarrShardSink sink, void *context,
                           EngineError *error);
 

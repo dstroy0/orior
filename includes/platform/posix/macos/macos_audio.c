@@ -13,7 +13,7 @@
 #include <CoreAudio/CoreAudio.h>
 
 // The bytes of one frame of the mixer
-#define MACOS_AUDIO_FRAME_BYTES (AUDIO_CHANNELS * (unsigned int)sizeof(embed_i16))
+#define MACOS_AUDIO_FRAME_BYTES (AUDIO_CHANNELS * (unsigned int)EMBED_SIZEOF(embed_i16))
 // the devices that a list reads at most
 #define MACOS_AUDIO_DEVICES 64u
 
@@ -22,9 +22,9 @@
 static int macos_audio_text(AudioObjectID object, AudioObjectPropertySelector selector, char *text)
 {
     const AudioObjectPropertyAddress address = {selector, kAudioObjectPropertyScopeGlobal, 0u};
-    CFStringRef read = NULL;
-    UInt32 bytes = (UInt32)sizeof(read);
-    if ((AudioObjectGetPropertyData(object, &address, 0u, NULL, &bytes, &read) != noErr) || (read == NULL))
+    CFStringRef read = EMBED_NULL;
+    UInt32 bytes = (UInt32)EMBED_SIZEOF(read);
+    if ((AudioObjectGetPropertyData(object, &address, 0u, EMBED_NULL, &bytes, &read) != noErr) || (read == EMBED_NULL))
     {
         return 0;
     }
@@ -37,9 +37,10 @@ static int macos_audio_text(AudioObjectID object, AudioObjectPropertySelector se
 static unsigned int macos_audio_devices(AudioObjectID *devices)
 {
     const AudioObjectPropertyAddress address = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, 0u};
-    UInt32 bytes = MACOS_AUDIO_DEVICES * (UInt32)sizeof(AudioObjectID);
-    const int read = AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0u, NULL, &bytes, devices) == noErr;
-    return read ? (bytes / (UInt32)sizeof(AudioObjectID)) : 0u;
+    UInt32 bytes = MACOS_AUDIO_DEVICES * (UInt32)EMBED_SIZEOF(AudioObjectID);
+    const int read =
+        AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0u, EMBED_NULL, &bytes, devices) == noErr;
+    return read ? (bytes / (UInt32)EMBED_SIZEOF(AudioObjectID)) : 0u;
 }
 
 // The device whose id is `id`, or kAudioObjectUnknown
@@ -70,7 +71,7 @@ unsigned int audio_device_listed(const AudioDeviceCfg *args)
         UInt32 bytes = 0u;
         AudioOutput *const output = &args->outputs_out[count];
         const int plays =
-            (AudioObjectGetPropertyDataSize(devices[at], &streams, 0u, NULL, &bytes) == noErr) && (bytes != 0u);
+            (AudioObjectGetPropertyDataSize(devices[at], &streams, 0u, EMBED_NULL, &bytes) == noErr) && (bytes != 0u);
         const int whole = plays && macos_audio_text(devices[at], kAudioDevicePropertyDeviceUID, output->id) &&
                           macos_audio_text(devices[at], kAudioObjectPropertyName, output->name);
         count += whole ? 1u : 0u;
@@ -110,7 +111,7 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
     // the unit of one output is another kind of unit than that of the default one
     const AudioObjectID own = macos_audio_found(device->id);
     const int named = own != kAudioObjectUnknown;
-    device->output = NULL;
+    device->output = EMBED_NULL;
     device->open = 0u;
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->given, 0u);
@@ -120,9 +121,9 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
         .componentSubType = named ? kAudioUnitSubType_HALOutput : kAudioUnitSubType_DefaultOutput,
         .componentManufacturer = kAudioUnitManufacturer_Apple,
     };
-    const AudioComponent component = AudioComponentFindNext(NULL, &description);
-    AudioComponentInstance unit = NULL;
-    if ((component == NULL) || (AudioComponentInstanceNew(component, &unit) != noErr))
+    const AudioComponent component = AudioComponentFindNext(EMBED_NULL, &description);
+    AudioComponentInstance unit = EMBED_NULL;
+    if ((component == EMBED_NULL) || (AudioComponentInstanceNew(component, &unit) != noErr))
     {
         return AUDIO_NO_DEVICE;
     }
@@ -139,11 +140,11 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
     const AURenderCallbackStruct callback = {.inputProc = macos_audio_rendered, .inputProcRefCon = device};
     const int started =
         (!named || (AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0u, &own,
-                                         (UInt32)sizeof(own)) == noErr)) &&
+                                         (UInt32)EMBED_SIZEOF(own)) == noErr)) &&
         (AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0u, &format,
-                              (UInt32)sizeof(format)) == noErr) &&
+                              (UInt32)EMBED_SIZEOF(format)) == noErr) &&
         (AudioUnitSetProperty(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0u, &callback,
-                              (UInt32)sizeof(callback)) == noErr) &&
+                              (UInt32)EMBED_SIZEOF(callback)) == noErr) &&
         (AudioUnitInitialize(unit) == noErr) && (AudioOutputUnitStart(unit) == noErr);
     if (!started)
     {
@@ -166,7 +167,7 @@ void audio_device_closed(const AudioDeviceCfg *args)
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 1u);
     macos_audio_ended((AudioComponentInstance)device->output);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 0u);
-    device->output = NULL;
+    device->output = EMBED_NULL;
     device->open = 0u;
 }
 #endif

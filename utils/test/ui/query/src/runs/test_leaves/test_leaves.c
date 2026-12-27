@@ -17,7 +17,7 @@ static char s_displayed[1u << 16u];
 // `tree` against `stored` displayed as the run's file `path`, into s_displayed
 static const char *displayed(const char *path, const char *tree, const char *stored)
 {
-    VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ULL};
+    VerbaLinea line = {s_displayed, EMBED_SIZEOF(s_displayed), 0ULL};
     EMBED_CALL(query_path_tree_internal.leaf_show, QueryPathTreeCtx, .path = path, .tree = (const unsigned char *)tree,
                .tree_size = CLI_UNITY_LENGTH(tree), .stored = (const unsigned char *)stored,
                .stored_size = CLI_UNITY_LENGTH(stored), .displayed = &line);
@@ -35,7 +35,7 @@ static unsigned int lines_led_by(char lead, unsigned int *all)
         count += (line[0] == lead) ? 1u : 0u;
         *all += 1u;
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .byte = '\n'});
-        line = (end != NULL) ? (end + 1) : (line + CLI_UNITY_LENGTH(line));
+        line = (end != EMBED_NULL) ? (end + 1) : (line + CLI_UNITY_LENGTH(line));
     }
     return count;
 }
@@ -45,8 +45,8 @@ static void one_line_changed_displayed(void)
 {
     char before[256];
     char after[256];
-    VerbaLinea one = {before, sizeof(before), 0ULL};
-    VerbaLinea two = {after, sizeof(after), 0ULL};
+    VerbaLinea one = {before, EMBED_SIZEOF(before), 0ULL};
+    VerbaLinea two = {after, EMBED_SIZEOF(after), 0ULL};
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
         mmgr_line_put(&one, "same\n");

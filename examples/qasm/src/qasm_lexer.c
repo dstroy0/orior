@@ -41,9 +41,9 @@ int qasm_lex(QasmParser *parser)
     // tokens. The tokens last past this call until the parser goes back. No call below the caller holds that life:
     // the persistent tier
     const embed_word capacity = length + 1u;
-    parser->tokens = (QasmToken *)platform_cell_taken(capacity * sizeof(QasmToken), platform_place_g_program_owner,
-                                                      PLATFORM_TIER_PERSISTENT);
-    if (!QASM_CHECK(parser->tokens != NULL, parser, parser->error))
+    parser->tokens = (QasmToken *)platform_cell_taken(capacity * EMBED_SIZEOF(QasmToken),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (!QASM_CHECK(parser->tokens != EMBED_NULL, parser, parser->error))
     {
         parser->failed = 1;
         return 0;
@@ -81,13 +81,13 @@ int qasm_lex(QasmParser *parser)
                 // the body ends at the close, or at the end of the text where no close follows
                 const char *const close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[at], .cap = length - at,
                                                      .other = "*/", .other_len = 2u);
-                const embed_word body_end = (close != NULL) ? (embed_word)(close - text) : length;
+                const embed_word body_end = (close != EMBED_NULL) ? (embed_word)(close - text) : length;
                 // each line end of the body, reached from the one before it, and the column past the last
                 embed_word from = at;
                 for (const void *ended =
                          EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[from], .bytes = body_end - from, .val = '\n');
-                     ended != NULL; ended = EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[from],
-                                                       .bytes = body_end - from, .val = '\n'))
+                     ended != EMBED_NULL; ended = EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[from],
+                                                             .bytes = body_end - from, .val = '\n'))
                 {
                     line += 1u;
                     column = 1u;
@@ -167,7 +167,7 @@ int qasm_lex(QasmParser *parser)
         }
         // Explicit cast takes the character as the byte that the search compares against
         else if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ";,()[]{}+-*/^", .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .byte = (embed_u8)c) != NULL)
+                            .byte = (embed_u8)c) != EMBED_NULL)
         {
             token->type = QASM_TOKEN_SYMBOL;
         }
@@ -178,7 +178,7 @@ int qasm_lex(QasmParser *parser)
             parser->token_count += 1u;
             {
                 char formed[QASM_REASON_CAPACITY];
-                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
                 mmgr_line_put(&formed_line, "'");
                 mmgr_line_ch(&formed_line, (char)(c));
                 mmgr_line_put(&formed_line, "' is not part of OpenQASM 2.0");
@@ -235,7 +235,7 @@ int qasm_expect(QasmParser *parser, const char *text)
     }
     {
         char formed[QASM_REASON_CAPACITY];
-        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
         mmgr_line_put(&formed_line, "'");
         mmgr_line_put(&formed_line, text);
         mmgr_line_put(&formed_line, "' was expected here");
@@ -264,7 +264,7 @@ int qasm_expect_ident(QasmParser *parser, char *name, unsigned int *token_at)
     {
         {
             char formed[QASM_REASON_CAPACITY];
-            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            VerbaLinea formed_line = mmgr_line_over(formed, EMBED_SIZEOF(formed));
             mmgr_line_put(&formed_line, "a name past ");
             mmgr_line_decimal(&formed_line, QASM_NAME_CAPACITY - 1u, 1u);
             mmgr_line_put(&formed_line, " characters is not read");
@@ -273,11 +273,11 @@ int qasm_expect_ident(QasmParser *parser, char *name, unsigned int *token_at)
         }
         return 0;
     }
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         qasm_token_name(parser, token, name);
     }
-    if (token_at != NULL)
+    if (token_at != EMBED_NULL)
     {
         *token_at = parser->at;
     }
@@ -317,7 +317,8 @@ int qasm_number(QasmParser *parser, const QasmToken *token, QasmAngle *value)
     const unsigned int mantissa_end =
         (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = token->length, .other = "eE");
     const void *const point = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = mantissa_end, .val = '.');
-    const unsigned int places = (point != NULL) ? (mantissa_end - (unsigned int)((const char *)point - text) - 1u) : 0u;
+    const unsigned int places =
+        (point != EMBED_NULL) ? (mantissa_end - (unsigned int)((const char *)point - text) - 1u) : 0u;
     if (places > 200u)
     {
         qasm_error(parser, token, "a number past 200 places is not read");
@@ -326,7 +327,8 @@ int qasm_number(QasmParser *parser, const QasmToken *token, QasmAngle *value)
     long long exponent = 0;
     if (mantissa_end < token->length)
     {
-        exponent = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text + mantissa_end + 1u, .end = NULL);
+        exponent =
+            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text + mantissa_end + 1u, .end = EMBED_NULL);
         if ((exponent > 300) || (exponent < -300))
         {
             qasm_error(parser, token, "an exponent past 300 is not read");

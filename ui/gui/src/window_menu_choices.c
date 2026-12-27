@@ -49,7 +49,7 @@ void window_menu_chosen(const GuiWindowCtx *args)
         const char *const own_word = menus_own_word(&(MenusCfg){.item_args = args->item->args});
         char copied[PATH_MAX_LEN];
         const char *words[GUI_WINDOW_WORDS];
-        const unsigned int count = (own_word != NULL)
+        const unsigned int count = (own_word != EMBED_NULL)
                                        ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = own_word,
                                                     .value_out = copied, .words_out = words, .byte = '\t')
                                        : 0u;
@@ -68,7 +68,7 @@ void window_quick_chosen(const GuiWindowCtx *args)
     if (choice->type == CLI_QUICK_CHOSE_PATH)
     {
         EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = choice->path,
-                   .place = choice->placed ? &choice->place : NULL);
+                   .place = choice->placed ? &choice->place : EMBED_NULL);
     }
     else if (choice->type == CLI_QUICK_CHOSE_COMMAND)
     {

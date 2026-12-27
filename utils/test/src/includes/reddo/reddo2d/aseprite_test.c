@@ -231,7 +231,7 @@ static void orders_checked(void)
     };
     unsigned int right = 0u;
     // the orders are a few rows, and so their count fits an unsigned int
-    const unsigned int count = (unsigned int)(sizeof(s_orders) / sizeof(s_orders[0]));
+    const unsigned int count = (unsigned int)(EMBED_SIZEOF(s_orders) / EMBED_SIZEOF(s_orders[0]));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         right += order_is(s_orders[at].z, s_orders[at].present, s_orders[at].names) ? 1u : 0u;
@@ -239,15 +239,15 @@ static void orders_checked(void)
     cli_check(right == count, "the cels of a frame stand in the order of their layers with the z-index added");
 }
 
-// one entry of a new palette, with the name `name` where it is not NULL
+// one entry of a new palette, with the name `name` where it is not EMBED_NULL
 static void entry_put(Color color, const char *name)
 {
-    put(2u, (name != NULL) ? 1u : 0u);
+    put(2u, (name != EMBED_NULL) ? 1u : 0u);
     put(1u, RED_OF(color));
     put(1u, GREEN_OF(color));
     put(1u, BLUE_OF(color));
     put(1u, ALPHA_OF(color));
-    if (name != NULL)
+    if (name != EMBED_NULL)
     {
         text_put(name);
     }
@@ -280,7 +280,7 @@ static void palettes_checked(void)
     put(4u, 2u);
     zeros_put(8u);
     entry_put(0x80112233u, "blue");
-    entry_put(0xff445566u, NULL);
+    entry_put(0xff445566u, EMBED_NULL);
     part_ended(chunk);
     part_ended(frame);
     frame = frame_begun(0u, 0u);
@@ -291,8 +291,8 @@ static void palettes_checked(void)
     put(4u, 255u);
     put(4u, 256u);
     zeros_put(8u);
-    entry_put(0xff778899u, NULL);
-    entry_put(0xffaabbccu, NULL);
+    entry_put(0xff778899u, EMBED_NULL);
+    entry_put(0xffaabbccu, EMBED_NULL);
     part_ended(chunk);
     part_ended(frame);
     cli_check((file_read(s_file, s_size) == REDDO2D_READ) && (s_ase.count.palettes == 2u),
@@ -332,7 +332,7 @@ static void palettes_checked(void)
     put(4u, 0u);
     put(4u, 0xffffffffu);
     zeros_put(8u);
-    entry_put(0xff778899u, NULL);
+    entry_put(0xff778899u, EMBED_NULL);
     part_ended(chunk);
     part_ended(frame);
     unsigned int at = 0u;
@@ -445,7 +445,7 @@ static const CheckSample s_samples[] = {
 static void samples_checked(void)
 {
     // the samples are a few rows, and so their count fits an unsigned int
-    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_samples) / sizeof(s_samples[0])); at += 1u)
+    for (unsigned int at = 0u; at < (unsigned int)(EMBED_SIZEOF(s_samples) / EMBED_SIZEOF(s_samples[0])); at += 1u)
     {
         const CheckSample *const sample = &s_samples[at];
         if (!sample_read(sample->file))

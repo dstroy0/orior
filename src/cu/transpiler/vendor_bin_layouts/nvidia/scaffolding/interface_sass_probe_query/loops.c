@@ -70,13 +70,13 @@ static void sass_loop_operand(const char *base, unsigned int type, unsigned int 
     {
     case SASS_OPERAND_REGISTER:
     case SASS_OPERAND_ADDRESS:
-        sass_loop_rename(base, "R", filled, sizeof(filled));
+        sass_loop_rename(base, "R", filled, EMBED_SIZEOF(filled));
         break;
     case SASS_OPERAND_UNIFORM:
-        sass_loop_rename(base, "UR", filled, sizeof(filled));
+        sass_loop_rename(base, "UR", filled, EMBED_SIZEOF(filled));
         break;
     case SASS_OPERAND_PREDICATE: {
-        VerbaLinea formed_line_11 = mmgr_line_over(filled, sizeof(filled));
+        VerbaLinea formed_line_11 = mmgr_line_over(filled, EMBED_SIZEOF(filled));
         mmgr_line_put(&formed_line_11,
                       (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "PT", .ci = EMBED_FALSE))
@@ -87,21 +87,21 @@ static void sass_loop_operand(const char *base, unsigned int type, unsigned int 
     }
     break;
     case SASS_OPERAND_LABEL: {
-        VerbaLinea formed_line_12 = mmgr_line_over(filled, sizeof(filled));
+        VerbaLinea formed_line_12 = mmgr_line_over(filled, EMBED_SIZEOF(filled));
         mmgr_line_put(&formed_line_12, SASS_LOOP_LABEL);
         (void)mmgr_line_finish(&formed_line_12);
         (void)formed_line_12.at;
     }
     break;
     case SASS_OPERAND_IMMEDIATE: {
-        VerbaLinea formed_line_13 = mmgr_line_over(filled, sizeof(filled));
+        VerbaLinea formed_line_13 = mmgr_line_over(filled, EMBED_SIZEOF(filled));
         mmgr_line_put(&formed_line_13, SASS_LOOP_BACK);
         (void)mmgr_line_finish(&formed_line_13);
         (void)formed_line_13.at;
     }
     break;
     default: {
-        VerbaLinea formed_line_14 = mmgr_line_over(filled, sizeof(filled));
+        VerbaLinea formed_line_14 = mmgr_line_over(filled, EMBED_SIZEOF(filled));
         mmgr_line_put(&formed_line_14, base);
         (void)mmgr_line_finish(&formed_line_14);
         (void)formed_line_14.at;
@@ -134,7 +134,7 @@ static int sass_loop_candidate(const SassForm *form, char *text, embed_word room
             return 0;
         }
         char operand[SASS_OPERAND_TEXT];
-        sass_loop_operand(base.operand[place], form->type[place], form->mark[place], operand, sizeof(operand));
+        sass_loop_operand(base.operand[place], form->type[place], form->mark[place], operand, EMBED_SIZEOF(operand));
         VerbaLinea formed_line_2 = mmgr_line_over(text + at, room - at);
         mmgr_line_put(&formed_line_2, (place == 0u) ? " " : ", ");
         mmgr_line_put(&formed_line_2, operand);
@@ -150,18 +150,19 @@ static int sass_loop_answer(const SassProbe *probe, unsigned int count, unsigned
 {
     char path[1024];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&buffer_line, probe->folder);
         mmgr_line_put(&buffer_line, "/queried.cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
     char answered[256];
-    if (!sass_cubin_answer_first(probe, path, count, answered, sizeof(answered)))
+    if (!sass_cubin_answer_first(probe, path, count, answered, EMBED_SIZEOF(answered)))
     {
         return 0;
     }
     // the answer's first word, which the run prints after "answered "
-    *word = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answered + 9, .end = NULL, .base = 16);
+    *word = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answered + 9, .end = EMBED_NULL,
+                                     .base = 16);
     return 1;
 }
 
@@ -171,12 +172,12 @@ static int sass_loop_written(const SassProbe *probe, const SassMachine *machine,
     static char s_body[4096];
     static char s_query_text[65536];
     {
-        VerbaLinea buffer_line = mmgr_line_over(s_body, sizeof(s_body));
+        VerbaLinea buffer_line = mmgr_line_over(s_body, EMBED_SIZEOF(s_body));
         mmgr_line_put(&buffer_line, SASS_LOOP_BODY);
         mmgr_line_put(&buffer_line, candidate);
         (void)mmgr_line_finish(&buffer_line);
     }
-    return sass_query_text(was, s_body, s_query_text, sizeof(s_query_text)) &&
+    return sass_query_text(was, s_body, s_query_text, EMBED_SIZEOF(s_query_text)) &&
            sass_cubin_from_text(machine, probe->folder, "form_0", s_query_text, "queried");
 }
 
@@ -184,7 +185,7 @@ unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine
 {
     static char s_was[65536];
     static char s_retained[SASS_LOOPS_MAX][SASS_TEXT];
-    if (sass_cubin_text(probe->folder, "form_0", s_was, sizeof(s_was)) == 0u)
+    if (sass_cubin_text(probe->folder, "form_0", s_was, EMBED_SIZEOF(s_was)) == 0u)
     {
         return 0u;
     }
@@ -195,7 +196,7 @@ unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine
     {
         char candidate[SASS_TEXT];
         *queried += 1u;
-        if (!sass_loop_candidate(&machine->form[number], candidate, sizeof(candidate)) ||
+        if (!sass_loop_candidate(&machine->form[number], candidate, EMBED_SIZEOF(candidate)) ||
             !sass_loop_written(probe, machine, s_was, candidate))
         {
             // the program could not write the candidate as the own code of the part, a refusal before the part
@@ -212,8 +213,8 @@ unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine
         }
         through += (word == 1u) ? 1u : 0u;
         unsigned int missed = (word == s_loop_counts[0]) ? 0u : s_loop_counts[0];
-        for (unsigned int index = 1u; (missed == 0u) && (index < (sizeof(s_loop_counts) / sizeof(s_loop_counts[0])));
-             index += 1u)
+        for (unsigned int index = 1u;
+             (missed == 0u) && (index < (EMBED_SIZEOF(s_loop_counts) / EMBED_SIZEOF(s_loop_counts[0]))); index += 1u)
         {
             const int ran = sass_loop_answer(probe, s_loop_counts[index], &word);
             missed = (ran && (word == s_loop_counts[index])) ? 0u : s_loop_counts[index];
@@ -297,7 +298,7 @@ unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
         const SassLoopWalk walk = {SASS_LOOP_AT, SASS_LOOP_TARGET, SASS_LOOP_FLAG, s_loop_live,
-                                   (unsigned int)(sizeof(s_loop_live) / sizeof(s_loop_live[0]))};
+                                   (unsigned int)(EMBED_SIZEOF(s_loop_live) / EMBED_SIZEOF(s_loop_live[0]))};
         unsigned int step = 0u;
         const int walked =
             sass_assemble(machine, s_retained[index], SASS_LOOP_AT, SASS_LOOP_TARGET, SASS_CONTROL_BASE, &low, &high) &&

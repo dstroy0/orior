@@ -205,14 +205,14 @@ typedef struct
 static void output_check_unloaded(OutputCheckFile *file)
 {
     platform_cell_released(file->bytes, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
 }
 
 // The file at `path`, read whole into one cell on `tier`, taken at its size and one byte more. The byte past the end
 // is 0. 0 where the file does not open or does not read whole
 static int output_check_loaded(const char *path, int tier, OutputCheckFile *file)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
     unsigned long long size = 0ULL;
     if (!platform_file_size(path, &size))
     {
@@ -220,7 +220,7 @@ static int output_check_loaded(const char *path, int tier, OutputCheckFile *file
     }
     file->bytes = (unsigned char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, tier);
     unsigned long long got = 0ULL;
-    if ((file->bytes == NULL) ||
+    if ((file->bytes == EMBED_NULL) ||
         ((size != 0ULL) && (!platform_file_read(path, file->bytes, size, &got) || (got != size))))
     {
         output_check_unloaded(file);
@@ -249,12 +249,12 @@ static int output_check_read(OutputCheckFile *file, void *words, embed_word byte
 // `count` records of `words` 32-bit words each, passed over; 0 where the file holds fewer
 static int output_check_passed(OutputCheckFile *file, unsigned long long count, unsigned long long words)
 {
-    const unsigned long long left = (file->size - file->at) / sizeof(unsigned int);
+    const unsigned long long left = (file->size - file->at) / EMBED_SIZEOF(unsigned int);
     if ((words != 0ULL) && (count > (left / words)))
     {
         return 0;
     }
-    file->at += count * words * sizeof(unsigned int);
+    file->at += count * words * EMBED_SIZEOF(unsigned int);
     return 1;
 }
 
@@ -282,8 +282,8 @@ static int output_check_path(char *path, embed_word capacity, const char *set, c
 static int output_check_sample_loaded(const char *set, const char *sample, const char *suffix, OutputCheckFile *file)
 {
     char path[OUTPUT_CHECK_PATH];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
-    return output_check_path(path, sizeof(path), set, sample, suffix) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = EMBED_SIZEOF(*file), .val = 0);
+    return output_check_path(path, EMBED_SIZEOF(path), set, sample, suffix) &&
            output_check_loaded(path, PLATFORM_TIER_TEMPORARY, file);
 }
 
@@ -297,9 +297,9 @@ static unsigned long long output_check_counted(const OutputCheckFile *file, int 
         // Explicit cast reads the found place as the bytes of the file
         const unsigned char *const place = (const unsigned char *)EMBED_CALL(
             memor.chr, MemoriaCfg, .src = &file->bytes[at], .bytes = (embed_word)(file->size - at), .val = byte);
-        found += (place != NULL) ? 1ULL : 0ULL;
+        found += (place != EMBED_NULL) ? 1ULL : 0ULL;
         // a found place lies at or past `at`
-        at = (place != NULL) ? ((unsigned long long)(place - file->bytes) + 1ULL) : file->size;
+        at = (place != EMBED_NULL) ? ((unsigned long long)(place - file->bytes) + 1ULL) : file->size;
     }
     return found;
 }
@@ -317,18 +317,18 @@ static int output_check_next(OutputCheckText *text)
     const char *const feed = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = start,
                                                       .bytes = (embed_word)(file->size - file->at), .val = '\n');
     // a line feed lies at or past the start of its line
-    const embed_word length = (feed != NULL) ? (embed_word)(feed - start) : (embed_word)(file->size - file->at);
+    const embed_word length = (feed != EMBED_NULL) ? (embed_word)(feed - start) : (embed_word)(file->size - file->at);
     start[length] = '\0';
     text->line = start;
     text->length = length;
-    file->at += length + ((feed != NULL) ? 1u : 0u);
+    file->at += length + ((feed != EMBED_NULL) ? 1u : 0u);
     text->lines += 1ULL;
     return 1;
 }
 
 static int output_check_open(OutputCheckText *text, const char *name)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .bytes = sizeof(*text), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .bytes = EMBED_SIZEOF(*text), .val = 0);
     text->name = name;
     // The text lasts past this call until the caller closes it. No call below the caller holds that life: the
     // persistent tier
@@ -345,7 +345,7 @@ static int output_check_open(OutputCheckText *text, const char *name)
 static void output_check_close(OutputCheckText *text)
 {
     output_check_unloaded(&text->file);
-    text->line = NULL;
+    text->line = EMBED_NULL;
 }
 
 // the file's next row against the rebuilt one; `number` is the row's line in the file, counting from 1
@@ -384,33 +384,33 @@ static void output_check_row(OutputCheckText *text, const char *expected, embed_
 // 1, or 0 where the pool cannot meet a table
 static int output_check_taken(OutputCheckGraph *graph, unsigned long long points, unsigned int frames)
 {
-    if (points > ((~(embed_word)0) / sizeof(unsigned long long)))
+    if (points > ((~(embed_word)0) / EMBED_SIZEOF(unsigned long long)))
     {
         return 0;
     }
     const embed_word capacity = (embed_word)points;
     const embed_word first_capacity = (embed_word)frames + 2u;
-    graph->first = (unsigned long long *)platform_cell_taken(first_capacity * sizeof(unsigned long long),
+    graph->first = (unsigned long long *)platform_cell_taken(first_capacity * EMBED_SIZEOF(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->voxels = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->voxels = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->forward = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->forward = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->second = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->second = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->backward = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->backward = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->cost = (unsigned long long *)platform_cell_taken((capacity + 1u) * sizeof(unsigned long long),
+    graph->cost = (unsigned long long *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned long long),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->ahead = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->ahead = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->outside = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->outside = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->faces = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
+    graph->faces = (unsigned int *)platform_cell_taken((capacity + 1u) * EMBED_SIZEOF(unsigned int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int ok = (graph->first != NULL) && (graph->voxels != NULL) && (graph->forward != NULL) &&
-                   (graph->second != NULL) && (graph->backward != NULL) && (graph->cost != NULL) &&
-                   (graph->ahead != NULL) && (graph->outside != NULL) && (graph->faces != NULL);
+    const int ok = (graph->first != EMBED_NULL) && (graph->voxels != EMBED_NULL) && (graph->forward != EMBED_NULL) &&
+                   (graph->second != EMBED_NULL) && (graph->backward != EMBED_NULL) && (graph->cost != EMBED_NULL) &&
+                   (graph->ahead != EMBED_NULL) && (graph->outside != EMBED_NULL) && (graph->faces != EMBED_NULL);
     graph->capacity = ok ? capacity : 0u;
     graph->first_capacity = ok ? first_capacity : 0u;
     return ok;
@@ -448,12 +448,12 @@ static int output_check_points_counted(const char *set, const char *sample, unsi
     *points = 0ULL;
     *frames = 0u;
     int ok = output_check_sample_loaded(set, sample, ".points", &file) &&
-             output_check_read(&file, head, sizeof(head)) &&
+             output_check_read(&file, head, EMBED_SIZEOF(head)) &&
              output_check_passed(&file, 1ULL + OUTPUT_CHECK_READINGS, 2ULL);
     for (unsigned int frame = 0u; ok && (frame < head[0]); frame += 1u)
     {
         unsigned int count = 0u;
-        ok = output_check_read(&file, &count, sizeof(count)) && output_check_passed(&file, count, 1ULL + head[4]);
+        ok = output_check_read(&file, &count, EMBED_SIZEOF(count)) && output_check_passed(&file, count, 1ULL + head[4]);
         *points += ok ? count : 0u;
     }
     *frames = ok ? head[0] : 0u;
@@ -490,10 +490,10 @@ static unsigned int output_check_crossed(unsigned int axis, long long place, lon
 static int output_check_points(const char *set, const char *sample, OutputCheckGraph *graph)
 {
     OutputCheckFile file;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = graph->head, .bytes = sizeof(graph->head), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = graph->head, .bytes = EMBED_SIZEOF(graph->head), .val = 0);
     // the readings and C, 64-bit words, passed over
     int ok = output_check_sample_loaded(set, sample, ".points", &file) &&
-             output_check_read(&file, graph->head, sizeof(graph->head)) &&
+             output_check_read(&file, graph->head, EMBED_SIZEOF(graph->head)) &&
              output_check_passed(&file, 1ULL + OUTPUT_CHECK_READINGS, 2ULL);
     const unsigned long long view = (unsigned long long)graph->head[1] * graph->head[2] * graph->head[3];
     const unsigned long long frames_at = file.at;
@@ -501,7 +501,7 @@ static int output_check_points(const char *set, const char *sample, OutputCheckG
     for (unsigned int frame = 0u; ok && (frame < graph->head[0]); frame += 1u)
     {
         unsigned int count = 0u;
-        ok = output_check_read(&file, &count, sizeof(count)) && ((unsigned long long)count <= view) &&
+        ok = output_check_read(&file, &count, EMBED_SIZEOF(count)) && ((unsigned long long)count <= view) &&
              output_check_passed(&file, count, 1ULL + graph->head[4]);
         total += ok ? count : 0u;
     }
@@ -512,8 +512,8 @@ static int output_check_points(const char *set, const char *sample, OutputCheckG
     {
         unsigned int count = 0u;
         graph->first[frame] = graph->points;
-        ok = output_check_read(&file, &count, sizeof(count)) &&
-             output_check_read(&file, &graph->voxels[graph->points], (embed_word)count * sizeof(unsigned int)) &&
+        ok = output_check_read(&file, &count, EMBED_SIZEOF(count)) &&
+             output_check_read(&file, &graph->voxels[graph->points], (embed_word)count * EMBED_SIZEOF(unsigned int)) &&
              output_check_passed(&file, count, graph->head[4]);
         for (unsigned int point = 0u; ok && (point < count); point += 1u)
         {
@@ -557,9 +557,10 @@ static int output_check_links(const char *set, const char *sample, OutputCheckGr
 {
     OutputCheckFile file;
     unsigned int head[OUTPUT_CHECK_LINKS_HEAD];
-    int ok = output_check_sample_loaded(set, sample, ".links", &file) && output_check_read(&file, head, sizeof(head));
-    if (ok &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head, .bytes = 4u * sizeof(unsigned int)) != 0))
+    int ok =
+        output_check_sample_loaded(set, sample, ".links", &file) && output_check_read(&file, head, EMBED_SIZEOF(head));
+    if (ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head,
+                          .bytes = 4u * EMBED_SIZEOF(unsigned int)) != 0))
     {
         output_check_fault(graph, sample, "the .links' frames or view are not the .points'", 0u);
         ok = 0;
@@ -572,7 +573,7 @@ static int output_check_links(const char *set, const char *sample, OutputCheckGr
         const unsigned long long sources = next - now;
         const unsigned long long targets = graph->first[frame + 2u] - next;
         unsigned int record[OUTPUT_CHECK_PAIR_WORDS];
-        ok = output_check_read(&file, record, sizeof(record));
+        ok = output_check_read(&file, record, EMBED_SIZEOF(record));
         if (ok && ((record[0] != sources) || (record[1] != targets)))
         {
             output_check_fault(graph, sample, "the pair record's sources or targets are not the frames' points", frame);
@@ -580,7 +581,7 @@ static int output_check_links(const char *set, const char *sample, OutputCheckGr
         }
         for (unsigned int source = 0u; ok && (source < record[0]); source += 1u)
         {
-            ok = output_check_read(&file, words, OUTPUT_CHECK_SOURCE_WORDS * sizeof(unsigned int));
+            ok = output_check_read(&file, words, OUTPUT_CHECK_SOURCE_WORDS * EMBED_SIZEOF(unsigned int));
             unsigned int ahead = 0u;
             for (unsigned int axis = 0u; ok && (axis < OUTPUT_CHECK_AXES); axis += 1u)
             {
@@ -593,7 +594,7 @@ static int output_check_links(const char *set, const char *sample, OutputCheckGr
         unsigned int chosen = 0u;
         for (unsigned int pair = 0u; ok && (pair < record[2]); pair += 1u)
         {
-            ok = output_check_read(&file, words, OUTPUT_CHECK_GATE_WORDS * sizeof(unsigned int));
+            ok = output_check_read(&file, words, OUTPUT_CHECK_GATE_WORDS * EMBED_SIZEOF(unsigned int));
             if ((ok == 0) || ((words[6] & OUTPUT_CHECK_CHOSEN) == 0u))
             {
                 continue;
@@ -673,7 +674,7 @@ static int output_check_links_crc(const char *set, const char *sample, OutputChe
     {
         char path[OUTPUT_CHECK_PATH];
         const int complete =
-            output_check_path(path, sizeof(path), set, sample, ".links") && output_check_crc(path, &graph->crc);
+            output_check_path(path, EMBED_SIZEOF(path), set, sample, ".links") && output_check_crc(path, &graph->crc);
         graph->summed = complete ? 1 : -1;
     }
     return graph->summed == 1;
@@ -685,9 +686,10 @@ static int output_check_drift(const char *set, const char *sample, OutputCheckGr
 {
     OutputCheckFile file;
     unsigned int head[OUTPUT_CHECK_DRIFT_HEAD];
-    int ok = output_check_sample_loaded(set, sample, ".drift", &file) && output_check_read(&file, head, sizeof(head));
-    if (ok &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head, .bytes = 4u * sizeof(unsigned int)) != 0))
+    int ok =
+        output_check_sample_loaded(set, sample, ".drift", &file) && output_check_read(&file, head, EMBED_SIZEOF(head));
+    if (ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head,
+                          .bytes = 4u * EMBED_SIZEOF(unsigned int)) != 0))
     {
         output_check_fault(graph, sample, "the .drift's frames or view are not the .points'", 0u);
         ok = 0;
@@ -697,10 +699,10 @@ static int output_check_drift(const char *set, const char *sample, OutputCheckGr
         unsigned int positives = 0u;
         unsigned int agreement = 0u;
         int *const lag = &lags[OUTPUT_CHECK_AXES * (embed_word)frame];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = lag, .bytes = OUTPUT_CHECK_AXES * sizeof(int), .val = 0);
-        ok = output_check_read(&file, &positives, sizeof(positives)) &&
-             ((frame == 0u) || (output_check_read(&file, lag, OUTPUT_CHECK_AXES * sizeof(int)) &&
-                                output_check_read(&file, &agreement, sizeof(agreement))));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = lag, .bytes = OUTPUT_CHECK_AXES * EMBED_SIZEOF(int), .val = 0);
+        ok = output_check_read(&file, &positives, EMBED_SIZEOF(positives)) &&
+             ((frame == 0u) || (output_check_read(&file, lag, OUTPUT_CHECK_AXES * EMBED_SIZEOF(int)) &&
+                                output_check_read(&file, &agreement, EMBED_SIZEOF(agreement))));
     }
     ok = ok && output_check_ended(&file);
     output_check_unloaded(&file);
@@ -725,10 +727,11 @@ static int output_check_hessian(const char *set, const char *sample, OutputCheck
 {
     OutputCheckFile file;
     unsigned int head[OUTPUT_CHECK_HESSIAN_HEAD];
-    int ok = output_check_sample_loaded(set, sample, ".shape", &file) && output_check_read(&file, head, sizeof(head));
+    int ok =
+        output_check_sample_loaded(set, sample, ".shape", &file) && output_check_read(&file, head, EMBED_SIZEOF(head));
     if (ok &&
-        ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head, .bytes = 4u * sizeof(unsigned int)) !=
-          0) ||
+        ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head,
+                     .bytes = 4u * EMBED_SIZEOF(unsigned int)) != 0) ||
          (head[4] != graph->head[4]) || ((unsigned long long)head[5] != ((unsigned long long)graph->head[4] + 1ULL))))
     {
         output_check_fault(graph, sample, "the .shape's frames, view or limbs are not the .points'", 0u);
@@ -741,13 +744,13 @@ static int output_check_hessian(const char *set, const char *sample, OutputCheck
         const unsigned long long now = graph->first[frame];
         const unsigned long long points = graph->first[frame + 1u] - now;
         unsigned int count = 0u;
-        ok = output_check_read(&file, &count, sizeof(count));
+        ok = output_check_read(&file, &count, EMBED_SIZEOF(count));
         if (ok && (count != points))
         {
             output_check_fault(graph, sample, "the .shape's count is not the frame's points", frame);
             ok = 0;
         }
-        ok = ok && output_check_read(&file, &graph->faces[now], (embed_word)count * sizeof(unsigned int)) &&
+        ok = ok && output_check_read(&file, &graph->faces[now], (embed_word)count * EMBED_SIZEOF(unsigned int)) &&
              output_check_passed(&file, count, differences);
         for (unsigned long long point = now; ok && (point < (now + count)); point += 1ULL)
         {
@@ -855,16 +858,17 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
     char path[OUTPUT_CHECK_PATH];
     unsigned long long size = 0ULL;
     graph->faced = 0;
-    if (!output_check_path(path, sizeof(path), set, sample, ".faces") || !platform_file_size(path, &size))
+    if (!output_check_path(path, EMBED_SIZEOF(path), set, sample, ".faces") || !platform_file_size(path, &size))
     {
         return 1;
     }
     graph->faced = 1;
     OutputCheckFile file;
     unsigned int head[OUTPUT_CHECK_FACES_HEAD];
-    int ok = output_check_loaded(path, PLATFORM_TIER_TEMPORARY, &file) && output_check_read(&file, head, sizeof(head));
-    if (ok &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head, .bytes = 4u * sizeof(unsigned int)) != 0))
+    int ok =
+        output_check_loaded(path, PLATFORM_TIER_TEMPORARY, &file) && output_check_read(&file, head, EMBED_SIZEOF(head));
+    if (ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head,
+                          .bytes = 4u * EMBED_SIZEOF(unsigned int)) != 0))
     {
         output_check_fault(graph, sample, "the .faces' frames or view are not the .points'", 0u);
         ok = 0;
@@ -875,19 +879,20 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
         output_check_fault(graph, sample, "the .faces was not made from the .links beside it: the CRC-64 differs", 0u);
         ok = 0;
     }
-    int *const lags = (int *)platform_cell_taken(((embed_word)graph->head[0] + 1u) * OUTPUT_CHECK_AXES * sizeof(int),
-                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const lags =
+        (int *)platform_cell_taken(((embed_word)graph->head[0] + 1u) * OUTPUT_CHECK_AXES * EMBED_SIZEOF(int),
+                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const rebuilt = (unsigned int *)platform_cell_taken(
-        ((embed_word)graph->points + 1u) * OUTPUT_CHECK_FACES_WORDS * sizeof(unsigned int),
+        ((embed_word)graph->points + 1u) * OUTPUT_CHECK_FACES_WORDS * EMBED_SIZEOF(unsigned int),
         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (lags != NULL) && (rebuilt != NULL) && output_check_drift(set, sample, graph, lags) &&
+    ok = ok && (lags != EMBED_NULL) && (rebuilt != EMBED_NULL) && output_check_drift(set, sample, graph, lags) &&
          output_check_hessian(set, sample, graph) && output_check_rebuild(sample, graph, lags, rebuilt);
     for (unsigned int frame = 0u; ok && (frame < graph->head[0]); frame += 1u)
     {
         const unsigned long long now = graph->first[frame];
         const unsigned long long points = graph->first[frame + 1u] - now;
         unsigned int count = 0u;
-        ok = output_check_read(&file, &count, sizeof(count));
+        ok = output_check_read(&file, &count, EMBED_SIZEOF(count));
         if (ok && (count != points))
         {
             output_check_fault(graph, sample, "the .faces' count is not the frame's points", frame);
@@ -896,9 +901,10 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
         for (unsigned long long point = now; ok && (point < (now + count)); point += 1ULL)
         {
             unsigned int words[OUTPUT_CHECK_FACES_WORDS];
-            ok = output_check_read(&file, words, sizeof(words));
+            ok = output_check_read(&file, words, EMBED_SIZEOF(words));
             const unsigned int *const expected = &rebuilt[OUTPUT_CHECK_FACES_WORDS * point];
-            if (ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = words, .other = expected, .bytes = sizeof(words)) != 0))
+            if (ok &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = words, .other = expected, .bytes = EMBED_SIZEOF(words)) != 0))
             {
                 {
                     VerbaLinea *const output_line = platform_line_out();
@@ -917,7 +923,7 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
                     mmgr_line_put(output_line, ") ");
                     {
                         char linea_piece[24u];
-                        VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                        VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                         mmgr_line_hex(&linea_piece_line, (embed_u64)(words[3]), 8u);
                         const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
                         for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
@@ -938,7 +944,7 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
                     mmgr_line_put(output_line, ") ");
                     {
                         char linea_piece[24u];
-                        VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                        VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                         mmgr_line_hex(&linea_piece_line, (embed_u64)(expected[3]), 8u);
                         const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
                         for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
@@ -955,7 +961,7 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
                 }
                 output_check_fault(graph, sample,
                                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = words, .other = expected,
-                                               .bytes = 3u * sizeof(unsigned int)) != 0)
+                                               .bytes = 3u * EMBED_SIZEOF(unsigned int)) != 0)
                                        ? "a point's back-prediction is not the one rebuilt"
                                        : "a point's flags are not the ones rebuilt",
                                    frame);
@@ -990,15 +996,16 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
     unsigned long long size = 0ULL;
     graph->divisions = 0ULL;
     graph->moved = 0ULL;
-    if (!output_check_path(path, sizeof(path), set, sample, ".divide") || !platform_file_size(path, &size))
+    if (!output_check_path(path, EMBED_SIZEOF(path), set, sample, ".divide") || !platform_file_size(path, &size))
     {
         return 1;
     }
     OutputCheckFile file;
     unsigned int head[OUTPUT_CHECK_DIVIDE_HEAD];
-    int ok = output_check_loaded(path, PLATFORM_TIER_TEMPORARY, &file) && output_check_read(&file, head, sizeof(head));
-    if (ok &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head, .bytes = 4u * sizeof(unsigned int)) != 0))
+    int ok =
+        output_check_loaded(path, PLATFORM_TIER_TEMPORARY, &file) && output_check_read(&file, head, EMBED_SIZEOF(head));
+    if (ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head,
+                          .bytes = 4u * EMBED_SIZEOF(unsigned int)) != 0))
     {
         output_check_fault(graph, sample, "the .divide's frames or view are not the .points'", 0u);
         ok = 0;
@@ -1016,12 +1023,12 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
         const unsigned long long sources = next - now;
         const unsigned long long targets = graph->first[frame + 2u] - next;
         unsigned int count = 0u;
-        ok = output_check_read(&file, &count, sizeof(count)) && ((unsigned long long)count <= sources);
+        ok = output_check_read(&file, &count, EMBED_SIZEOF(count)) && ((unsigned long long)count <= sources);
         long long previous = -1LL;
         for (unsigned int at = 0u; ok && (at < count); at += 1u)
         {
             unsigned int words[OUTPUT_CHECK_DIVISION_WORDS];
-            ok = output_check_read(&file, words, sizeof(words));
+            ok = output_check_read(&file, words, EMBED_SIZEOF(words));
             if (ok == 0)
             {
                 continue;
@@ -1030,7 +1037,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             const unsigned int one = words[1];
             const unsigned int two = words[2];
             const unsigned int left = words[3];
-            const char *fault = NULL;
+            const char *fault = EMBED_NULL;
             if (((unsigned long long)parent >= sources) || ((long long)parent <= previous))
             {
                 fault = "a division's parent lies past the frame's points or out of order";
@@ -1051,7 +1058,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             {
                 fault = "a division takes daughter two from a point that divides";
             }
-            if (fault != NULL)
+            if (fault != EMBED_NULL)
             {
                 output_check_fault(graph, sample, fault, frame);
                 ok = 0;
@@ -1124,7 +1131,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
                                                                                             : 0u) |
                 ((end && (((faces >> OUTPUT_CHECK_AHEAD_SHIFT) & OUTPUT_CHECK_SIX) != 0u)) ? OUTPUT_CHECK_STATE_LEFT
                                                                                            : 0u);
-            VerbaLinea formed_line_2 = mmgr_line_over(expected, sizeof(expected));
+            VerbaLinea formed_line_2 = mmgr_line_over(expected, EMBED_SIZEOF(expected));
             mmgr_line_put(&formed_line_2, sample);
             mmgr_line_put(&formed_line_2, "\t");
             mmgr_line_decimal(&formed_line_2, frame, 1u);
@@ -1157,7 +1164,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             (void)mmgr_line_finish(&formed_line_2);
             int length = (int)formed_line_2.at;
             output_check_row(nodes, expected, (length > 0) ? (embed_word)length : 0u);
-            VerbaLinea formed_line_3 = mmgr_line_over(expected, sizeof(expected));
+            VerbaLinea formed_line_3 = mmgr_line_over(expected, EMBED_SIZEOF(expected));
             mmgr_line_decimal(&formed_line_3, *row, 1u);
             mmgr_line_put(&formed_line_3, ",");
             mmgr_line_put(&formed_line_3, sample);
@@ -1189,7 +1196,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
                 {
                     continue;
                 }
-                VerbaLinea formed_line_4 = mmgr_line_over(expected, sizeof(expected));
+                VerbaLinea formed_line_4 = mmgr_line_over(expected, EMBED_SIZEOF(expected));
                 mmgr_line_decimal(&formed_line_4, *row, 1u);
                 mmgr_line_put(&formed_line_4, ",");
                 mmgr_line_put(&formed_line_4, sample);
@@ -1283,10 +1290,10 @@ int program_main(int count, char **arguments)
         output_check_close(&submission);
         return 1;
     }
-    output_check_row(&nodes, OUTPUT_CHECK_NODES_HEADER, sizeof(OUTPUT_CHECK_NODES_HEADER) - 1u);
-    output_check_row(&submission, OUTPUT_CHECK_SUBMISSION_HEADER, sizeof(OUTPUT_CHECK_SUBMISSION_HEADER) - 1u);
+    output_check_row(&nodes, OUTPUT_CHECK_NODES_HEADER, EMBED_SIZEOF(OUTPUT_CHECK_NODES_HEADER) - 1u);
+    output_check_row(&submission, OUTPUT_CHECK_SUBMISSION_HEADER, EMBED_SIZEOF(OUTPUT_CHECK_SUBMISSION_HEADER) - 1u);
     OutputCheckGraph graph;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &graph, .bytes = sizeof(graph), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &graph, .bytes = EMBED_SIZEOF(graph), .val = 0);
     // The count pass finds the most points and frames of any sample. The tables of the graph then take one cell each
     unsigned long long most_points = 0ULL;
     unsigned int most_frames = 0u;

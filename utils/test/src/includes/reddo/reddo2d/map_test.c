@@ -133,13 +133,14 @@ static int animations_read(const Reddo2dMap *map)
     static const Reddo2dMapAnimation animation = {0u, 0u, 2u, 150u};
     static const Reddo2dMapFrame frames[2] = {{0u, 100u}, {1u, 50u}};
     static const embed_u32 gids[7] = {0u, 1u, 0u, 0u, 0u, 1u, 0u};
-    int read = (map->tilesets_count == 2u) && (map->gid_end == 7u) && same(map->gid_animation, gids, sizeof(gids));
+    int read =
+        (map->tilesets_count == 2u) && (map->gid_end == 7u) && same(map->gid_animation, gids, EMBED_SIZEOF(gids));
     for (unsigned int at = 0u; read && (at < map->tilesets_count); at += 1u)
     {
         const Reddo2dMapTileset *const tileset = &map->tilesets[at];
         read = (tileset->animations_count == 1u) && (tileset->frames_count == 2u) &&
-               same(tileset->animations, &animation, sizeof(animation)) &&
-               same(tileset->frames, frames, sizeof(frames));
+               same(tileset->animations, &animation, EMBED_SIZEOF(animation)) &&
+               same(tileset->frames, frames, EMBED_SIZEOF(frames));
     }
     return read;
 }
@@ -158,7 +159,7 @@ static void tmx_checked(void)
                   same(map->tilesets[0].image, "ground.png", 11u) && (map->tilesets[1].read == 0u) &&
                   (map->tilesets[1].first_gid == 5u) && same(map->tilesets[1].source, "props.tsx", 10u),
               "a tileset keeps its image and the bool properties that are true, and a tileset of its own file waits");
-    cli_check((map->gids[0] == 2u) && (map->gids[11] == 1u) && same(map->gids + 12u, s_front, sizeof(s_front)),
+    cli_check((map->gids[0] == 2u) && (map->gids[11] == 1u) && same(map->gids + 12u, s_front, EMBED_SIZEOF(s_front)),
               "the CSV data and the base64 data give the gids, with their flips");
     const Reddo2dMapLayer *const front = &map->layers[1];
     cli_check(same(front->name, "front", 6u) && (front->offset_x == REDDO2D_FIXED(8)) &&
@@ -235,9 +236,9 @@ static void tmj_checked(void)
                   (one->width == two->width) && (one->gid == two->gid);
     }
     cli_check(layers && objects, "the layers and the objects of TMJ are those of TMX");
-    cli_check(same(twin->gids, s_map.gids, sizeof(embed_u32) * 24u) &&
-                  same(twin->bits, s_map.bits, sizeof(embed_u32) * 12u) && same(twin->solid, s_map.solid, 12u) &&
-                  same(twin->names, s_map.names, sizeof(twin->names)),
+    cli_check(same(twin->gids, s_map.gids, EMBED_SIZEOF(embed_u32) * 24u) &&
+                  same(twin->bits, s_map.bits, EMBED_SIZEOF(embed_u32) * 12u) && same(twin->solid, s_map.solid, 12u) &&
+                  same(twin->names, s_map.names, EMBED_SIZEOF(twin->names)),
               "the gids, the bits and the solid tiles of TMJ are those of TMX");
     cli_check(animations_read(twin), "an animated tile of TMJ and of TSJ has its frames, and its gid the animation");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_twin, .owner = g_view_owner);
@@ -263,7 +264,7 @@ static int base64_read(const char *compression, const char *data)
     }
     text[at] = '\0';
     unsigned int line = 0u;
-    const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) && same(s_map.gids, s_front, sizeof(s_front));
+    const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) && same(s_map.gids, s_front, EMBED_SIZEOF(s_front));
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return read;
 }
@@ -426,8 +427,8 @@ static void animations_checked(void)
                       (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
                                   .line_out = &line) == REDDO2D_READ) &&
                       (s_map.tilesets[0].animations_count == 3u) && (s_map.tilesets[0].frames_count == 6u) &&
-                      same(s_map.tilesets[0].animations, animations, sizeof(animations)) &&
-                      same(s_map.gid_animation, gids, sizeof(gids)),
+                      same(s_map.tilesets[0].animations, animations, EMBED_SIZEOF(animations)) &&
+                      same(s_map.gid_animation, gids, EMBED_SIZEOF(gids)),
                   "each animation has its place, its frames and its time, and one with no frame is none");
         EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     }
@@ -459,7 +460,7 @@ static int refused(const char *text, unsigned int answer, unsigned int line)
 {
     unsigned int at = 0u;
     const unsigned int read = read_of(&s_map, text, &at);
-    return (read == answer) && (at == line) && (s_map.cells[0] == NULL);
+    return (read == answer) && (at == line) && (s_map.cells[0] == EMBED_NULL);
 }
 
 // a map whose tileset of 2 tiles has an animation of the tile `id`, with the frames `frames` at the line 3
@@ -633,7 +634,7 @@ static void numbers_checked(void)
 static void groups_checked(void)
 {
     static char text[CHECK_GROUPS_BYTES];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    VerbaLinea line = mmgr_line_over(text, EMBED_SIZEOF(text));
     mmgr_line_put(&line, "{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"layers\": [");
     for (unsigned int group = 0u; group < CHECK_GROUPS; group += 1u)
     {

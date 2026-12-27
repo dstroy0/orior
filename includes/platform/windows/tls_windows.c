@@ -86,7 +86,7 @@ EMBED_INLINE void status_err_write(const TlsWindowsCtx *args)
         break;
     }
     char hex[16];
-    VerbaLinea hex_line = {hex, sizeof(hex), 0ULL};
+    VerbaLinea hex_line = {hex, EMBED_SIZEOF(hex), 0ULL};
     mmgr_line_hex(&hex_line, code, 8u);
     const char *const value = (mmgr_line_finish(&hex_line) != 0ULL) ? hex : "";
     command_line_message_put(&(MessageCfg){
@@ -130,16 +130,16 @@ EMBED_INLINE int handshake(const TlsWindowsCtx *args)
     for (;;)
     {
         SecBuffer input[2] = {{args->tls->sealed_size, SECBUFFER_TOKEN, args->tls->sealed},
-                              {0UL, SECBUFFER_EMPTY, NULL}};
-        SecBuffer output[1] = {{0UL, SECBUFFER_TOKEN, NULL}};
+                              {0UL, SECBUFFER_EMPTY, EMBED_NULL}};
+        SecBuffer output[1] = {{0UL, SECBUFFER_TOKEN, EMBED_NULL}};
         SecBufferDesc input_list = {SECBUFFER_VERSION, 2UL, input};
         SecBufferDesc output_list = {SECBUFFER_VERSION, 1UL, output};
         unsigned long given = 0UL;
         const SECURITY_STATUS status = InitializeSecurityContextW(
-            &args->tls->credential, first ? NULL : &args->tls->context, target, wanted, 0UL, 0UL,
-            first ? NULL : &input_list, 0UL, &args->tls->context, &output_list, &given, NULL);
+            &args->tls->credential, first ? EMBED_NULL : &args->tls->context, target, wanted, 0UL, 0UL,
+            first ? EMBED_NULL : &input_list, 0UL, &args->tls->context, &output_list, &given, EMBED_NULL);
         first = 0;
-        if (output[0].pvBuffer != NULL)
+        if (output[0].pvBuffer != EMBED_NULL)
         {
             const int sent = (output[0].cbBuffer == 0UL) ||
                              EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->tls->socket,
@@ -190,10 +190,10 @@ EMBED_INLINE int records_reserve(const TlsWindowsCtx *args)
     // The cells last until the session ends, past this call: the persistent tier
     unsigned char *const sealed = g_platform_guard->persistent_buf_alloc(sealed_capacity, g_tls_owner);
     args->tls->plain = g_platform_guard->persistent_buf_alloc(args->tls->sizes.cbMaximumMessage, g_tls_owner);
-    args->tls->plain_capacity = (args->tls->plain != NULL) ? args->tls->sizes.cbMaximumMessage : 0ULL;
+    args->tls->plain_capacity = (args->tls->plain != EMBED_NULL) ? args->tls->sizes.cbMaximumMessage : 0ULL;
     args->tls->message = g_platform_guard->persistent_buf_alloc(record, g_tls_owner);
-    args->tls->message_capacity = (args->tls->message != NULL) ? record : 0ULL;
-    if (sealed == NULL)
+    args->tls->message_capacity = (args->tls->message != EMBED_NULL) ? record : 0ULL;
+    if (sealed == EMBED_NULL)
     {
         return 0;
     }
@@ -201,61 +201,62 @@ EMBED_INLINE int records_reserve(const TlsWindowsCtx *args)
     g_platform_guard->buf_release(args->tls->sealed, g_tls_owner);
     args->tls->sealed = sealed;
     args->tls->sealed_capacity = sealed_capacity;
-    return (args->tls->plain != NULL) && (args->tls->message != NULL);
+    return (args->tls->plain != EMBED_NULL) && (args->tls->message != EMBED_NULL);
 }
 
 Tls *tls_connect(const TlsCfg *args)
 {
     const unsigned int place = EMBED_CALL(tls_place.taken, TlsPlaceCfg, .records = (unsigned char *)s_sessions,
-                                          .record_bytes = sizeof(s_sessions[0]));
+                                          .record_bytes = EMBED_SIZEOF(s_sessions[0]));
     if (place >= TLS_MAX)
     {
         mmgr_line_put(args->err_msg, command_line_message("tls.too-many-sessions"));
-        return NULL;
+        return EMBED_NULL;
     }
     Tls *const tls = &s_sessions[place];
-    memor.set(&(MemoriaCfg){.dst = tls, .val = 0, .bytes = sizeof(*tls)});
+    memor.set(&(MemoriaCfg){.dst = tls, .val = 0, .bytes = EMBED_SIZEOF(*tls)});
     tls->place = place;
     tls->socket = args->socket;
     SCHANNEL_CRED credentials;
-    memor.set(&(MemoriaCfg){.dst = &credentials, .val = 0, .bytes = sizeof(credentials)});
+    memor.set(&(MemoriaCfg){.dst = &credentials, .val = 0, .bytes = EMBED_SIZEOF(credentials)});
     credentials.dwVersion = SCHANNEL_CRED_VERSION;
     credentials.dwFlags = SCH_CRED_NO_DEFAULT_CREDS | SCH_USE_STRONG_CRYPTO |
                           (args->verify ? SCH_CRED_AUTO_CRED_VALIDATION : SCH_CRED_MANUAL_CRED_VALIDATION);
-    SECURITY_STATUS status = AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_OUTBOUND, NULL,
-                                                       &credentials, NULL, NULL, &tls->credential, NULL);
+    SECURITY_STATUS status =
+        AcquireCredentialsHandleW(EMBED_NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_OUTBOUND, EMBED_NULL, &credentials,
+                                  EMBED_NULL, EMBED_NULL, &tls->credential, EMBED_NULL);
     if (status != SEC_E_OK)
     {
         EMBED_CALL(status_err_write, TlsWindowsCtx, .err_msg = args->err_msg, .status = status);
         EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = place);
-        return NULL;
+        return EMBED_NULL;
     }
     // The cell lasts until the session ends, past this call: the persistent tier
     tls->sealed = g_platform_guard->persistent_buf_alloc(SEALED_BYTES, g_tls_owner);
-    if (tls->sealed == NULL)
+    if (tls->sealed == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("tls.handshake-not-stored"));
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
     tls->sealed_capacity = SEALED_BYTES;
     if (!EMBED_CALL(handshake, TlsWindowsCtx, .tls = tls, .host = args->host, .err_msg = args->err_msg))
     {
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
     status = QueryContextAttributesW(&tls->context, SECPKG_ATTR_STREAM_SIZES, &tls->sizes);
     if (status != SEC_E_OK)
     {
         EMBED_CALL(status_err_write, TlsWindowsCtx, .err_msg = args->err_msg, .status = status);
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(records_reserve, TlsWindowsCtx, .tls = tls))
     {
         mmgr_line_put(args->err_msg, command_line_message("tls.records-not-stored"));
         EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
-        return NULL;
+        return EMBED_NULL;
     }
     return tls;
 }
@@ -299,11 +300,11 @@ long long tls_read(const TlsOutCfg *args)
             }
         }
         SecBuffer buffers[4] = {{args->tls->sealed_size, SECBUFFER_DATA, args->tls->sealed},
-                                {0UL, SECBUFFER_EMPTY, NULL},
-                                {0UL, SECBUFFER_EMPTY, NULL},
-                                {0UL, SECBUFFER_EMPTY, NULL}};
+                                {0UL, SECBUFFER_EMPTY, EMBED_NULL},
+                                {0UL, SECBUFFER_EMPTY, EMBED_NULL},
+                                {0UL, SECBUFFER_EMPTY, EMBED_NULL}};
         SecBufferDesc list = {SECBUFFER_VERSION, 4UL, buffers};
-        const SECURITY_STATUS status = DecryptMessage(&args->tls->context, &list, 0UL, NULL);
+        const SECURITY_STATUS status = DecryptMessage(&args->tls->context, &list, 0UL, EMBED_NULL);
         if ((status == SEC_E_OK) || (status == SEC_I_RENEGOTIATE))
         {
             EMBED_CALL(opened_kept, TlsWindowsCtx, .tls = args->tls, .buffers = buffers);
@@ -360,7 +361,7 @@ long long tls_write(const TlsDataCfg *args)
     SecBuffer buffers[4] = {{header, SECBUFFER_STREAM_HEADER, message},
                             {part, SECBUFFER_DATA, message + header},
                             {trailer, SECBUFFER_STREAM_TRAILER, message + header + part},
-                            {0UL, SECBUFFER_EMPTY, NULL}};
+                            {0UL, SECBUFFER_EMPTY, EMBED_NULL}};
     SecBufferDesc list = {SECBUFFER_VERSION, 4UL, buffers};
     const SECURITY_STATUS status = EncryptMessage(&args->tls->context, 0UL, &list, 0UL);
     const int sent =
@@ -385,20 +386,20 @@ void tls_close(const TlsOutCfg *args)
     DeleteSecurityContext(&args->tls->context);
     FreeCredentialsHandle(&args->tls->credential);
     // what came and went in the clear, which the pool would leave as it is
-    if (args->tls->plain != NULL)
+    if (args->tls->plain != EMBED_NULL)
     {
         mmgr_buf_zero(args->tls->plain, args->tls->plain_capacity);
     }
-    if (args->tls->message != NULL)
+    if (args->tls->message != EMBED_NULL)
     {
         mmgr_buf_zero(args->tls->message, args->tls->message_capacity);
     }
     g_platform_guard->buf_release(args->tls->sealed, g_tls_owner);
     g_platform_guard->buf_release(args->tls->plain, g_tls_owner);
     g_platform_guard->buf_release(args->tls->message, g_tls_owner);
-    args->tls->sealed = NULL;
-    args->tls->plain = NULL;
-    args->tls->message = NULL;
+    args->tls->sealed = EMBED_NULL;
+    args->tls->plain = EMBED_NULL;
+    args->tls->message = EMBED_NULL;
     EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = args->tls->place);
 }
 #endif

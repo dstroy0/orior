@@ -27,7 +27,7 @@ static int s_essential;
 static unsigned int exported(const char *text, unsigned int size, int binary, PlatformText *out, unsigned int *line)
 {
     Reddo2dSkeleton skeleton;
-    void *cell = NULL;
+    void *cell = EMBED_NULL;
     unsigned int answer = skeleton_read_back(text, size, &skeleton, &cell, line);
     if (answer == REDDO2D_READ)
     {
@@ -39,7 +39,7 @@ static unsigned int exported(const char *text, unsigned int size, int binary, Pl
                                             .line_out = line};
         answer = binary ? reddo2d_spine_write.packed(&write) : reddo2d_spine_write.written(&write);
     }
-    if (cell != NULL)
+    if (cell != EMBED_NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
@@ -74,7 +74,7 @@ static unsigned int tripped(PlatformText *from, int binary, PlatformText *file, 
 static void trip_checked(int held, const char *name, const char *what, const unsigned int *answers)
 {
     char message[256];
-    VerbaLinea shown = mmgr_line_over(message, sizeof(message));
+    VerbaLinea shown = mmgr_line_over(message, EMBED_SIZEOF(message));
     mmgr_line_put(&shown, name);
     mmgr_line_put(&shown, what);
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -158,14 +158,14 @@ static void samples_checked(const CheckSample *samples, unsigned int count)
     {
         const CheckSample *const sample = &samples[at];
         char path[PATH_MAX_LEN];
-        VerbaLinea line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&line, "../spine_samples/");
         mmgr_line_put(&line, sample->folder);
         mmgr_line_put(&line, "/");
         mmgr_line_put(&line, sample->json);
         (void)mmgr_line_finish(&line);
         unsigned long long size = 0ULL;
-        if (!platform_file_read(path, s_file, sizeof(s_file) - 1u, &size))
+        if (!platform_file_read(path, s_file, EMBED_SIZEOF(s_file) - 1u, &size))
         {
             continue;
         }
@@ -200,7 +200,7 @@ static int line_order(const void *left, const void *right)
     return (one->length == other->length) ? 0 : ((one->length < other->length) ? -1 : 1);
 }
 
-// The lines of `text` into `lines`, or their count alone where `lines` is NULL. The answer is their count
+// The lines of `text` into `lines`, or their count alone where `lines` is EMBED_NULL. The answer is their count
 static unsigned int lines_taken(PlatformText *text, StatementLine *lines)
 {
     const char *const bytes = platform_text_bytes(text);
@@ -211,7 +211,7 @@ static unsigned int lines_taken(PlatformText *text, StatementLine *lines)
     while (at < size)
     {
         const StatementLine line = statement_line(bytes, size, at);
-        if (lines != NULL)
+        if (lines != EMBED_NULL)
         {
             lines[count] = line;
         }
@@ -224,23 +224,23 @@ static unsigned int lines_taken(PlatformText *text, StatementLine *lines)
 // whether two texts hold the same lines in any order
 static int lines_held(PlatformText *one, PlatformText *other)
 {
-    const unsigned int count = lines_taken(one, NULL);
-    if ((count == 0u) || (lines_taken(other, NULL) != count))
+    const unsigned int count = lines_taken(one, EMBED_NULL);
+    if ((count == 0u) || (lines_taken(other, EMBED_NULL) != count))
     {
         return 0;
     }
     // the lines of a text of the check are far below the bytes of a size
     StatementLine *const lines =
-        g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * sizeof(StatementLine), g_view_owner);
-    if (lines == NULL)
+        g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * EMBED_SIZEOF(StatementLine), g_view_owner);
+    if (lines == EMBED_NULL)
     {
         return 0;
     }
     (void)lines_taken(one, lines);
     (void)lines_taken(other, lines + count);
     int same =
-        (statement_sorted(lines, count, sizeof(StatementLine), line_order, g_view_owner) != REDDO2D_NONE) &&
-        (statement_sorted(lines + count, count, sizeof(StatementLine), line_order, g_view_owner) != REDDO2D_NONE);
+        (statement_sorted(lines, count, EMBED_SIZEOF(StatementLine), line_order, g_view_owner) != REDDO2D_NONE) &&
+        (statement_sorted(lines + count, count, EMBED_SIZEOF(StatementLine), line_order, g_view_owner) != REDDO2D_NONE);
     for (unsigned int at = 0u; same && (at < count); at += 1u)
     {
         same = line_order(&lines[at], &lines[count + at]) == 0;
@@ -286,7 +286,7 @@ static void binaries_checked(const CheckBinary *binaries, unsigned int count)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         unsigned long long size = 0ULL;
-        if (!platform_file_read(binaries[at].path, s_file, sizeof(s_file) - 1u, &size))
+        if (!platform_file_read(binaries[at].path, s_file, EMBED_SIZEOF(s_file) - 1u, &size))
         {
             continue;
         }
@@ -343,7 +343,7 @@ static int apart_held(const Reddo2dRuleRecord *rows, unsigned int held, const Re
                                 (s_rules.rules[at].kind == REDDO2D_FIELD_GATHERED));
     }
     const unsigned int one = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &s_rules,
-                                        .name = "constraint", .at = NULL, .type = NULL);
+                                        .name = "constraint", .at = EMBED_NULL, .type = EMBED_NULL);
     const int listed = (one != REDDO2D_NONE) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->at,
                                                            .other = s_rules.records[one].at, .cap = REDDO2D_RULE_BYTES);
     const int driven =
@@ -367,7 +367,7 @@ static void rows_checked(void)
         // the walks of the draw order, of its folders and of the maps of a transform take their members themselves
         static const char *const s_walked[] = {"draworder", "folder", "properties", "map"};
         int order = 0;
-        for (unsigned int at = 0u; at < (sizeof(s_walked) / sizeof(s_walked[0])); at += 1u)
+        for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_walked) / EMBED_SIZEOF(s_walked[0])); at += 1u)
         {
             order = order ||
                     EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->type, .other = s_walked[at],
@@ -393,7 +393,7 @@ static void rows_checked(void)
             missed = whole ? missed : rule->member;
         }
         char message[256];
-        VerbaLinea shown = mmgr_line_over(message, sizeof(message));
+        VerbaLinea shown = mmgr_line_over(message, EMBED_SIZEOF(message));
         mmgr_line_put(&shown, "each row has its bytes: ");
         mmgr_line_put(&shown, rows->name);
         mmgr_line_put(&shown, " ");
@@ -435,7 +435,7 @@ static int file_has(embed_word size, const char *bytes, embed_word length)
     {
         const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_file + at,
                                                            .val = (unsigned char)bytes[0], .bytes = size - at);
-        if ((found == NULL) || (((embed_word)(found - s_file) + length) > size))
+        if ((found == EMBED_NULL) || (((embed_word)(found - s_file) + length) > size))
         {
             return 0;
         }
@@ -463,9 +463,9 @@ static void sequence_checked(void)
     const unsigned int answer = packed(s_sequence, &size);
     const unsigned int answers[3] = {answer, (unsigned int)size, s_line};
     trip_checked(answer == REDDO2D_READ, "sequence", " goes out, with its answer, its bytes and its line", answers);
-    cli_check((answer == REDDO2D_READ) && file_has(size, s_images, sizeof(s_images)),
+    cli_check((answer == REDDO2D_READ) && file_has(size, s_images, EMBED_SIZEOF(s_images)),
               "the images of a sequence are in the bytes of its region");
-    cli_check((answer == REDDO2D_READ) && file_has(size, s_key, sizeof(s_key)),
+    cli_check((answer == REDDO2D_READ) && file_has(size, s_key, EMBED_SIZEOF(s_key)),
               "a key of a sequence holds its mode, its place and its seconds");
 }
 
@@ -479,13 +479,15 @@ static void essential_checked(void)
     static const char s_images[] = "./images/";
     static const char s_color[] = {0x10, 0x20, 0x30, 0x40};
     embed_word whole = 0u;
-    const int full = (packed(s_colored, &whole) == REDDO2D_READ) && file_has(whole, s_images, sizeof(s_images) - 1u) &&
-                     file_has(whole, s_color, sizeof(s_color));
+    const int full = (packed(s_colored, &whole) == REDDO2D_READ) &&
+                     file_has(whole, s_images, EMBED_SIZEOF(s_images) - 1u) &&
+                     file_has(whole, s_color, EMBED_SIZEOF(s_color));
     cli_check(full, "a binary with the nonessential values has the path of the images and the color of a box");
     s_essential = 1;
     embed_word size = 0u;
     const int fewer = (packed(s_colored, &size) == REDDO2D_READ) && (size != 0u) && (size < whole);
-    cli_check(fewer && !file_has(size, s_images, sizeof(s_images) - 1u) && !file_has(size, s_color, sizeof(s_color)),
+    cli_check(fewer && !file_has(size, s_images, EMBED_SIZEOF(s_images) - 1u) &&
+                  !file_has(size, s_color, EMBED_SIZEOF(s_color)),
               "a binary with no nonessential values has neither");
     PlatformText from;
     platform_text_begun(&from, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
@@ -521,8 +523,8 @@ int program_main(int word_count, char **words)
     sequence_checked();
     refusals_checked();
     essential_checked();
-    samples_checked(s_samples, sizeof(s_samples) / sizeof(s_samples[0]));
-    binaries_checked(s_binaries, sizeof(s_binaries) / sizeof(s_binaries[0]));
+    samples_checked(s_samples, EMBED_SIZEOF(s_samples) / EMBED_SIZEOF(s_samples[0]));
+    binaries_checked(s_binaries, EMBED_SIZEOF(s_binaries) / EMBED_SIZEOF(s_binaries[0]));
     rules_begun(CHECK_SPINE_LATE);
     rows_checked();
     whole_checked(s_skeleton, "whole43");
@@ -530,8 +532,8 @@ int program_main(int word_count, char **words)
     sequence_checked();
     refusals_checked();
     essential_checked();
-    samples_checked(s_late_samples, sizeof(s_late_samples) / sizeof(s_late_samples[0]));
-    binaries_checked(s_binaries, sizeof(s_binaries) / sizeof(s_binaries[0]));
-    binaries_checked(s_late_binaries, sizeof(s_late_binaries) / sizeof(s_late_binaries[0]));
+    samples_checked(s_late_samples, EMBED_SIZEOF(s_late_samples) / EMBED_SIZEOF(s_late_samples[0]));
+    binaries_checked(s_binaries, EMBED_SIZEOF(s_binaries) / EMBED_SIZEOF(s_binaries[0]));
+    binaries_checked(s_late_binaries, EMBED_SIZEOF(s_late_binaries) / EMBED_SIZEOF(s_late_binaries[0]));
     return cli_on_check();
 }

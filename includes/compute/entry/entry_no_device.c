@@ -18,7 +18,7 @@ CompressionFloorsJob entry_compression_floors(void)
 
 const CompressionFloorsSlots *entry_compression_slots(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 int entry_device_room(unsigned long long bytes)

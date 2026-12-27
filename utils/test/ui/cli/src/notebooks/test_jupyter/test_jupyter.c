@@ -18,7 +18,7 @@ static char s_calls[2048];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    VerbaLinea line = {s_calls, EMBED_SIZEOF(s_calls), CLI_UNITY_LENGTH(s_calls)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -79,15 +79,15 @@ static char s_connection[PATH_MAX_LEN];
 
 static int spawn_given(const WordsErrMsgCtx *args)
 {
-    VerbaLinea line = {s_words, sizeof(s_words), 0ULL};
-    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    VerbaLinea line = {s_words, EMBED_SIZEOF(s_words), 0ULL};
+    for (unsigned int at = 0u; args->words[at] != EMBED_NULL; at += 1u)
     {
         mmgr_line_ch(&line, '|');
         mmgr_line_put(&line, args->words[at]);
         if (cellul.find(&(CatenaFinitaCfg){.src = args->words[at],
                                            .cap = CLI_UNITY_LENGTH(args->words[at]),
                                            .other = "orior-kernel-",
-                                           .other_cap = sizeof("orior-kernel-")}) != NULL)
+                                           .other_cap = EMBED_SIZEOF("orior-kernel-")}) != EMBED_NULL)
         {
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_connection, .src = args->words[at], .cap = PATH_MAX_LEN});
         }
@@ -174,7 +174,7 @@ static JupyterKernel *s_waited;
 
 static int wake_waited_given(const WakeCtx *args)
 {
-    if (s_wait_ends_readers && (s_waited != NULL))
+    if (s_wait_ends_readers && (s_waited != EMBED_NULL))
     {
         EMBED_ATOMIC_STORE(&s_waited->read_state, 0u);
     }
@@ -243,7 +243,8 @@ static embed_word s_refused_size;
 
 static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? EMBED_NULL
+                                                                : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const ZmtpSocketHostNs s_test_connect = {.connect = connect_given};
@@ -316,7 +317,7 @@ static unsigned int spec_text(const char *text)
 // a spec of the name `name`, its words the `count` at `words`, read from the folder `folder`
 static void spec_made(const char *name, const char *const *words, unsigned int count, const char *folder)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_spec, .val = 0, .bytes = sizeof(s_spec)});
+    memor.set(&(MemoriaCfg){.dst = &s_spec, .val = 0, .bytes = EMBED_SIZEOF(s_spec)});
     s_spec.name = spec_text(name);
     s_spec.display_name = spec_text("Python 3");
     s_spec.language = spec_text("python");
@@ -332,12 +333,12 @@ static void spec_made(const char *name, const char *const *words, unsigned int c
     s_spec.install = KERNEL_NONE;
 }
 
-// the kernel of the spec started: the kernel, or NULL with why in s_why
+// the kernel of the spec started: the kernel, or EMBED_NULL with why in s_why
 static JupyterKernel *started(void)
 {
-    s_err = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_err = (VerbaLinea){s_why, EMBED_SIZEOF(s_why), 0ULL};
     JupyterKernel *const kernel = jupyter_start(&(JupyterSpecCfg){
-        .spec_read = &s_spec, .folder = s_spec_folder, .recv = NULL, .context = NULL, .err_msg = &s_err});
+        .spec_read = &s_spec, .folder = s_spec_folder, .recv = EMBED_NULL, .context = EMBED_NULL, .err_msg = &s_err});
     (void)mmgr_line_finish(&s_err);
     return kernel;
 }
@@ -347,7 +348,7 @@ static int holds(const char *text, const char *part)
 {
     // find takes the needle's length from other_cap. With no other_cap, the needle is empty and matches at once
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = POOL_BYTES}) != NULL;
+               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = POOL_BYTES}) != EMBED_NULL;
 }
 
 static const char s_all_ports[] =
@@ -374,7 +375,7 @@ void setUp(void)
     s_ports_text = s_all_ports;
     s_readers_hold = 0;
     s_wait_ends_readers = 0;
-    s_waited = NULL;
+    s_waited = EMBED_NULL;
     s_requests_failing = 0u;
     cli_unity_folder("jupyter_temporary", s_temporary);
     cli_unity_folder("jupyter_spec", s_spec_folder);
@@ -449,7 +450,7 @@ void test_a_process_that_does_not_start_lets_the_place_go(void)
 
 void test_a_spec_with_no_words_has_no_program(void)
 {
-    spec_made("python3", NULL, 0u, s_spec_folder);
+    spec_made("python3", EMBED_NULL, 0u, s_spec_folder);
     TEST_ASSERT_NULL(started());
     TEST_ASSERT_EQUAL_STRING("the kernel spec has no program", s_why);
 }
@@ -466,7 +467,7 @@ void test_a_connection_file_that_cannot_be_written_names_itself(void)
 void test_a_kernel_name_past_the_connection_files_room_cannot_be_written(void)
 {
     static char s_name[1100];
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = EMBED_SIZEOF(s_name) - 1u});
     const char *const words[1] = {"ipykernel"};
     spec_made(s_name, words, 1u, s_spec_folder);
     TEST_ASSERT_NULL(started());
@@ -475,7 +476,7 @@ void test_a_kernel_name_past_the_connection_files_room_cannot_be_written(void)
 
 void test_a_refused_cell_of_the_start_starts_nothing(void)
 {
-    s_refused_size = sizeof(CliJupyterProcessStartCell);
+    s_refused_size = EMBED_SIZEOF(CliJupyterProcessStartCell);
     TEST_ASSERT_NULL(started());
     TEST_ASSERT_EQUAL_STRING("", s_words);
 }

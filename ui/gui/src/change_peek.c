@@ -68,7 +68,7 @@ EMBED_INLINE void peek_control_draw(const ChangePeekCtx *args)
     const RasterMask *const mask_bits =
         EMBED_CALL(window_icons.icon, IconsCfg, .name = (args->which == GUI_CHANGE_PEEK_REVERT) ? "undo" : "close",
                    .size = side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
-    if (mask_bits != NULL)
+    if (mask_bits != EMBED_NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = peek->raster, .mask_bits = mask_bits,
                    .x = square.x + ((square.width - (int)side) / 2), .y = square.y + ((square.height - (int)side) / 2),
@@ -133,7 +133,7 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     const Rect head_rect = {box.x, box.y, box.width, head};
     const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = box, .other = args->bounds);
     char title[64];
-    VerbaLinea title_line = {title, sizeof(title), 0ULL};
+    VerbaLinea title_line = {title, EMBED_SIZEOF(title), 0ULL};
     mmgr_line_put(&title_line, "Change ");
     mmgr_line_decimal(&title_line, shown->at + 1u, 1u);
     mmgr_line_put(&title_line, " of ");
@@ -189,7 +189,7 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
                        .size = code_size, .x_f32 = (float)(box.x + pad), .y = baseline, .text = is_removed ? "-" : "+",
                        .length = 1ULL, .color = color, .clip = clip);
         char text[GUI_CHANGE_PEEK_LINE_BYTES];
-        VerbaLinea out = {text, sizeof(text), 0ULL};
+        VerbaLinea out = {text, EMBED_SIZEOF(text), 0ULL};
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units,
                    .count = (units_count < GUI_CHANGE_PEEK_LINE_UNITS) ? units_count : GUI_CHANGE_PEEK_LINE_UNITS,
                    .out = &out);

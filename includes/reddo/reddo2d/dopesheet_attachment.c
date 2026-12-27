@@ -52,7 +52,7 @@ int reddo2d_dopesheet_attached(const Reddo2dDopesheetCfg *args)
     }
     Reddo2dDopesheetEntry *const entry =
         dopesheet_key_placed(args, dopesheet_attachment_hit, dopesheet_attachment_put, REDDO2D_TIMELINE_ATTACHMENT);
-    if (entry == NULL)
+    if (entry == EMBED_NULL)
     {
         return 0;
     }

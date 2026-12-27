@@ -147,14 +147,14 @@ static int results_row(const CliDbRowCfg *args)
     // the row written where the pending bytes end, with the pending bytes written out first where it does not fit after
     // them. Where it does not fit the capacity at all, the call buffers it as its values' nulls. Thus the rows after
     // keep their places
-    VerbaLinea line = {results->pending + results->pending_size, sizeof(results->pending) - results->pending_size,
+    VerbaLinea line = {results->pending + results->pending_size, EMBED_SIZEOF(results->pending) - results->pending_size,
                        0ULL};
     EMBED_CALL(results_row_write, DbResultsCtx, .values = values, .count = count, .out = &line);
     mmgr_line_ch(&line, '\n');
     if (!mmgr_line_ok(&line) && (results->pending_size > 0u))
     {
         (void)EMBED_CALL(results_flush, DbResultsCtx, .results = results);
-        line = (VerbaLinea){results->pending, sizeof(results->pending), 0ULL};
+        line = (VerbaLinea){results->pending, EMBED_SIZEOF(results->pending), 0ULL};
         EMBED_CALL(results_row_write, DbResultsCtx, .values = values, .count = count, .out = &line);
         mmgr_line_ch(&line, '\n');
     }
@@ -179,7 +179,7 @@ static int results_row(const CliDbRowCfg *args)
     const char *const row = results->pending + results->pending_size;
     results->pending_size += line.at;
     results->rows += 1ULL;
-    if (reader->out != NULL)
+    if (reader->out != EMBED_NULL)
     {
         mmgr_line_put(reader->out, (reader->written > 0u) ? "," : "");
         mmgr_line_put_n(reader->out, row, line.at - 1u);
@@ -212,8 +212,9 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
     const CliDbHead *const head = EMBED_CALL(cli_db_internal.link_head, CliDbCtx, .link_read = args->link);
     results->has_columns = 1;
     results->column_count = head->column_count;
-    memor.cpy(&(MemoriaCfg){
-        .dst = results->columns, .src = head->columns, .bytes = sizeof(results->columns[0]) * head->column_count});
+    memor.cpy(&(MemoriaCfg){.dst = results->columns,
+                            .src = head->columns,
+                            .bytes = EMBED_SIZEOF(results->columns[0]) * head->column_count});
     results->rows = 0ULL;
     results->size = 0ULL;
     results->pending_size = 0ULL;
@@ -223,7 +224,7 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
     {
         char temporary[PATH_MAX_LEN];
         char name[64];
-        VerbaLinea named = {name, sizeof(name), 0ULL};
+        VerbaLinea named = {name, EMBED_SIZEOF(name), 0ULL};
         mmgr_line_put(&named, "orior-db-");
         mmgr_line_decimal(&named, process_own(), 1u);
         mmgr_line_ch(&named, '-');
@@ -266,7 +267,7 @@ static int results_read_on(const CliEachLinkFailureCfg *args)
     CliDbLink *link = args->link;
     CliDbFailure *failure = args->failure;
     CliDbReadOn *const read_state = (CliDbReadOn *)context;
-    CliDbResultsReader reader = {read_state->open, NULL, 0ULL, 0, {0}};
+    CliDbResultsReader reader = {read_state->open, EMBED_NULL, 0ULL, 0, {0}};
     return EMBED_CALL(cli_db_link_failure_internal.link_rows, CliDbLinkFailureCtx, .link = link,
                       .count = read_state->want, .each_row = results_row, .context = &reader, .done = &read_state->done,
                       .tag = read_state->tag, .failure = failure);
@@ -282,8 +283,8 @@ void cli_db_results_lines(const CliDbContextCtx *args)
     const unsigned char *const bytes =
         (args->start < args->end) ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = results->path,
                                                .size_pointer = &size, .owner = g_db_owner)
-                                  : NULL;
-    if (bytes == NULL)
+                                  : EMBED_NULL;
+    if (bytes == EMBED_NULL)
     {
         return;
     }
@@ -333,7 +334,7 @@ int cli_db_rows(const CliDbOutFailureOpenCfg *args)
         memor.cpy(&(MemoriaCfg){
             .dst = results->done,
             .src = done_tag,
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = sizeof(read_state.tag) - 1u}) + 1u});
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = EMBED_SIZEOF(read_state.tag) - 1u}) + 1u});
         if (!read_state.done && (results->rows < args->from + args->count_u64) && (read_state.want > 0u))
         {
             // a run that gave fewer rows than requested and did not end gives no more now

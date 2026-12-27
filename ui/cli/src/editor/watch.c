@@ -107,7 +107,7 @@ EMBED_INLINE int cli_change_append(const WatchCtx *args)
         return 0;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1ULL;
-    if ((args->changes->change == NULL) || ((args->changes->used + length) > args->changes->bytes))
+    if ((args->changes->change == EMBED_NULL) || ((args->changes->used + length) > args->changes->bytes))
     {
         return 0;
     }
@@ -243,8 +243,8 @@ EMBED_INLINE void cli_waiting_alloc(const WatchCtx *args)
 EMBED_INLINE void watch_batch_take(const WatchCtx *args)
 {
     CliBatch *const batch = args->batch;
-    Picked folders = {NULL, 0u, 0ULL};
-    Picked files = {NULL, 0u, 0ULL};
+    Picked folders = {EMBED_NULL, 0u, 0ULL};
+    Picked files = {EMBED_NULL, 0u, 0ULL};
     const int put = EMBED_CALL(cli_files_picked_internal.picked_put, CliFilesPickedCtx, .picked = &folders,
                                .files_read = &batch->folders) &&
                     EMBED_CALL(cli_files_picked_internal.picked_put, CliFilesPickedCtx, .picked = &files,
@@ -280,7 +280,7 @@ static int cli_gather(const WatchCtx *args)
     int relist = args->batch->lost;
     // the paths that came and went, which the round mirrors to their closest parents as it ends
     const char **const moved =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(const char *), g_watch_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * EMBED_SIZEOF(const char *), g_watch_owner);
     unsigned int moves = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -313,7 +313,7 @@ static int cli_gather(const WatchCtx *args)
         const int dir = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full);
         const int tracked =
             (path[0] != '\0') && EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = root, .path = path);
-        if (tracked && (moved != NULL) && ((type == CHANGE_ADDED) || (type == CHANGE_REMOVED)))
+        if (tracked && (moved != EMBED_NULL) && ((type == CHANGE_ADDED) || (type == CHANGE_REMOVED)))
         {
             moved[moves] = path;
             moves += 1u;
@@ -322,7 +322,7 @@ static int cli_gather(const WatchCtx *args)
             EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = length, .byte = '/');
         // the slash lies in the path, at or past its start; the folder's path ends before it, the tree's top where
         // the path holds none
-        const unsigned long long folder_length = (slash != NULL) ? (unsigned long long)(slash - path) : 0ULL;
+        const unsigned long long folder_length = (slash != EMBED_NULL) ? (unsigned long long)(slash - path) : 0ULL;
         const int hidden = EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = &args->batch->patterns,
                                       .path = path, .dir = dir);
         if ((path[0] != '\0') && hidden && ((type == CHANGE_ADDED) || (type == CHANGE_REMOVED)))
@@ -363,7 +363,8 @@ static int cli_gather(const WatchCtx *args)
     // listing changed, or the watch lost changes
     if (relist)
     {
-        EMBED_CALL(symbols_context.tree_relist, SymbolsContextCfg, .root = root, .emit = NULL, .context = NULL);
+        EMBED_CALL(symbols_context.tree_relist, SymbolsContextCfg, .root = root, .emit = EMBED_NULL,
+                   .context = EMBED_NULL);
     }
     else
     {
@@ -383,8 +384,9 @@ static void cli_batch(void *context)
     (void)context;
     // the bundle is the batcher's own for as long as it runs, past any one call
     CliBatch *const batch = &s_batch;
-    memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = sizeof(*batch)});
-    batch->changes = (CliChanges){s_batch_change, 0u, sizeof(s_batch_change), s_batch_text, 0ULL, sizeof(s_batch_text)};
+    memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = EMBED_SIZEOF(*batch)});
+    batch->changes =
+        (CliChanges){s_batch_change, 0u, EMBED_SIZEOF(s_batch_change), s_batch_text, 0ULL, EMBED_SIZEOF(s_batch_text)};
     int going = 1;
     while (going)
     {
@@ -461,7 +463,7 @@ static void cli_batch(void *context)
             continue;
         }
     }
-    cli_watch_run(watch_emptied_job, NULL);
+    cli_watch_run(watch_emptied_job, EMBED_NULL);
     (void)EMBED_ATOMIC_ADD_32(&s_watching.ended, 1u);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_watching.wake);
     EMBED_CALL(cli_changes_clear, WatchCtx, .changes = &batch->changes);
@@ -506,7 +508,7 @@ static int cli_watch_folder(const PathRootCtx *args)
     }
     // a folder that the tree does not contain: an empty one, one made after the list, or one that git ignores
     char inside[PATH_MAX_LEN];
-    VerbaLinea line = {inside, sizeof(inside), 0ULL};
+    VerbaLinea line = {inside, EMBED_SIZEOF(inside), 0ULL};
     mmgr_line_put(&line, args->path);
     mmgr_line_put(&line, "/.");
     return (mmgr_line_finish(&line) != 0ULL) &&
@@ -523,22 +525,22 @@ void cli_watch_start(const CliWatchCfg *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     s_watching.take = take;
     s_watching.context = context;
-    s_watching.waiting =
-        (CliChanges){s_waiting_change, 0u, sizeof(s_waiting_change), s_waiting_text, 0ULL, sizeof(s_waiting_text)};
-    cli_watch_run(watch_emptied_job, NULL);
+    s_watching.waiting = (CliChanges){s_waiting_change, 0u,   EMBED_SIZEOF(s_waiting_change),
+                                      s_waiting_text,   0ULL, EMBED_SIZEOF(s_waiting_text)};
+    cli_watch_run(watch_emptied_job, EMBED_NULL);
     EMBED_ATOMIC_STORE(&s_watching.stop, 0u);
     EMBED_ATOMIC_STORE(&s_watching.ended, 0u);
     EMBED_ATOMIC_STORE(&s_watching.polling, 0u);
     EMBED_ATOMIC_STORE(&s_watching.running, 1u);
     if (!EMBED_CALL(root_context_internal.watch_system_start, RootContextCtx, .root = args->root,
-                    .emit = cli_watch_change, .folder_watched = cli_watch_folder, .context = NULL))
+                    .emit = cli_watch_change, .folder_watched = cli_watch_folder, .context = EMBED_NULL))
     {
         s_watching.poller = (Thread){cli_watch_poll, s_watching.root};
         const int polling = EMBED_CALL(cli_watch_internal.first_read_state, CliWatchCtx, .root = args->root) &&
                             EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_watching.poller);
         EMBED_ATOMIC_STORE(&s_watching.polling, (embed_u32)polling);
     }
-    s_watching.batcher = (Thread){cli_batch, NULL};
+    s_watching.batcher = (Thread){cli_batch, EMBED_NULL};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_watching.batcher))
     {
         (void)EMBED_ATOMIC_ADD_32(&s_watching.ended, 1u);
@@ -557,19 +559,19 @@ int cli_watch_gathered_get(const CliWatchPathsCtx *args)
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     // the bundle, its changes and their paths are the call's own
-    CliBatch *const batch = g_platform_guard->temporary_buf_alloc(sizeof(CliBatch), g_watch_owner);
+    CliBatch *const batch = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(CliBatch), g_watch_owner);
     CliChange *const change = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_WATCH_GATHERED * sizeof(CliChange), g_watch_owner);
+        (unsigned long long)CLI_WATCH_GATHERED * EMBED_SIZEOF(CliChange), g_watch_owner);
     char *const text = g_platform_guard->temporary_buf_alloc(CLI_WATCH_TEXT_CAPACITY, g_watch_owner);
-    if ((batch == NULL) || (change == NULL) || (text == NULL))
+    if ((batch == EMBED_NULL) || (change == EMBED_NULL) || (text == EMBED_NULL))
     {
         g_platform_guard->buf_release(text, g_watch_owner);
         g_platform_guard->buf_release(change, g_watch_owner);
         g_platform_guard->buf_release(batch, g_watch_owner);
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = sizeof(*batch)});
-    batch->changes = (CliChanges){change, 0u,   (unsigned long long)CLI_WATCH_GATHERED * sizeof(CliChange),
+    memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = EMBED_SIZEOF(*batch)});
+    batch->changes = (CliChanges){change, 0u,   (unsigned long long)CLI_WATCH_GATHERED * EMBED_SIZEOF(CliChange),
                                   text,   0ULL, CLI_WATCH_TEXT_CAPACITY};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {

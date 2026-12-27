@@ -94,14 +94,14 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     // The arguments are small whole numbers.
-    const unsigned int largest = (argc > 1)
-                                     ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                               .src = argv[1], .end = NULL, .base = 10)
-                                     : 10u;
-    const unsigned int most = (argc > 2)
-                                  ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                            .src = argv[2], .end = NULL, .base = 10)
-                                  : 4u;
+    const unsigned int largest =
+        (argc > 1) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[1],
+                                                             .end = EMBED_NULL, .base = 10)
+                   : 10u;
+    const unsigned int most =
+        (argc > 2) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2],
+                                                             .end = EMBED_NULL, .base = 10)
+                   : 4u;
     sim_check(&results, (largest >= 1u) && (largest <= 32u) && (most >= 1u) && (most <= largest),
               "the largest move and the max moves name a sweep");
     if (results.failures != 0ULL)
@@ -125,8 +125,8 @@ int program_main(int argc, char **argv)
         } while (grundy_next(chosen, size, largest));
     }
     unsigned int *const masks = (unsigned int *)platform_cell_taken(
-        ((embed_word)sets + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (masks == NULL)
+        ((embed_word)sets + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (masks == EMBED_NULL)
     {
         return sim_close(&results, "grundy period");
     }
@@ -149,7 +149,7 @@ int program_main(int argc, char **argv)
         } while (grundy_next(chosen, size, largest));
     }
     EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     GameProgram lag;
     unsigned int lag_steps[DETECTOR_SUMS];
     int ok = detector_make_lag(width, &lag, lag_steps, &error);
@@ -163,7 +163,7 @@ int program_main(int argc, char **argv)
                                         twister_bytes(GRUNDY_DRAWS);
     ok = ok && sim_job_submit(&results, "grundy_period", argc, argv, declared);
     GrundyDevice device;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = EMBED_SIZEOF(device), .val = 0);
     ok = ok &&
          sim_status_check(&results,
                           !platform_device_room_taken(lag_lanes * 2ULL * 4ULL, platform_place_g_program_owner, 1,
@@ -183,14 +183,14 @@ int program_main(int argc, char **argv)
     unsigned int *const host_index = (unsigned int *)platform_cell_taken(
         (embed_word)(lag_lanes * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const period = (unsigned int *)platform_cell_cleared(
-        games + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        games + 1u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const sums =
         (unsigned int *)platform_cell_taken((embed_word)((series_max + 1ULL) * (GRUNDY_LAGS + 1ULL) * 2ULL * 4ULL),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the Grundy sequence of every game and its exact period, on the record machine
     SubtractionGames heaps;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = sizeof(heaps), .val = 0);
-    ok = ok && (host_index != NULL) && (period != NULL) && (sums != NULL) &&
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = EMBED_SIZEOF(heaps), .val = 0);
+    ok = ok && (host_index != EMBED_NULL) && (period != EMBED_NULL) && (sums != EMBED_NULL) &&
          subtraction_open(&results, &heaps, masks, games, largest, most, GRUNDY_POSITIONS, lag_lanes) &&
          subtraction_periods(&results, &heaps, period);
     unsigned int settled = 0u;
@@ -199,7 +199,7 @@ int program_main(int argc, char **argv)
         settled += (period[game] != 0u) ? 1u : 0u;
     }
     unsigned char present[(GRUNDY_POSITIONS / 4u) + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = present, .bytes = sizeof(present), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = present, .bytes = EMBED_SIZEOF(present), .val = 0);
     for (unsigned int game = 0u; ok && (game < games); game += 1u)
     {
         present[period[game]] = 1u;
@@ -227,8 +227,8 @@ int program_main(int argc, char **argv)
     const unsigned int widest = GRUNDY_WINDOWS[GRUNDY_WINDOW_COUNT - 1u];
     unsigned int rows = 0u;
     unsigned int *const row_game = (unsigned int *)platform_cell_taken(
-        (games + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (row_game != NULL);
+        (games + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (row_game != EMBED_NULL);
     for (unsigned int game = 0u; ok && (game < games); game += 1u)
     {
         if ((period[game] != 0u) && (period[game] <= (widest / 2u)))
@@ -247,16 +247,16 @@ int program_main(int argc, char **argv)
         seeds[draw] = draw;
     }
     unsigned int *const orders =
-        (unsigned int *)platform_cell_taken((embed_word)(GRUNDY_DRAWS * whole * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((embed_word)(GRUNDY_DRAWS * whole * EMBED_SIZEOF(unsigned int)),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet twister;
-    ok = ok && (orders != NULL) && twister_open(&results, &twister, seeds, GRUNDY_DRAWS) &&
+    ok = ok && (orders != EMBED_NULL) && twister_open(&results, &twister, seeds, GRUNDY_DRAWS) &&
          twister_shuffle(&results, &twister, GRUNDY_POSITIONS, orders);
     twister_close(&twister);
     // the twister of the host, as a second route: every order of the device equals its order
     unsigned int *const order = (unsigned int *)platform_cell_taken(
-        whole * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (order != NULL);
+        whole * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (order != EMBED_NULL);
     unsigned long long mismatches = 0ULL;
     for (unsigned int draw = 0u; ok && (draw < GRUNDY_DRAWS); draw += 1u)
     {
@@ -308,19 +308,19 @@ int program_main(int argc, char **argv)
     }
     sim_check(&results, ok, "the gather writes every series and shuffle");
     // the lag sums of every series at lags 0 to 64
-    DetectorLagSums *const lag_sums =
-        (DetectorLagSums *)platform_cell_cleared((embed_word)(series * (GRUNDY_LAGS + 1ULL)), sizeof(DetectorLagSums),
-                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (lag_sums != NULL);
+    DetectorLagSums *const lag_sums = (DetectorLagSums *)platform_cell_cleared(
+        (embed_word)(series * (GRUNDY_LAGS + 1ULL)), EMBED_SIZEOF(DetectorLagSums), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    ok = ok && (lag_sums != EMBED_NULL);
     const DetectorSweep sweep = {&lag,        lag_steps,  device.values, series,     whole,
                                  GRUNDY_LAGS, host_index, device.index,  device.out, sums};
     ok = ok && detector_sweep(&results, &sweep, lag_sums);
     sim_check(&results, ok, "the lag program sweeps and sums every series on the device");
     // the detector at every window on every row in range, and its floor from the shuffles at the widest
     DetectorReading *const readings =
-        (DetectorReading *)platform_cell_cleared((embed_word)games * GRUNDY_WINDOW_COUNT, sizeof(DetectorReading),
+        (DetectorReading *)platform_cell_cleared((embed_word)games * GRUNDY_WINDOW_COUNT, EMBED_SIZEOF(DetectorReading),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (readings != NULL);
+    ok = ok && (readings != EMBED_NULL);
     unsigned long long undecided = 0ULL;
     if (ok)
     {
@@ -346,10 +346,10 @@ int program_main(int argc, char **argv)
         }
         char text[96];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             {
                 char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, EMBED_SIZEOF(linea_piece));
                 mmgr_line_decimal(&linea_piece_line, (embed_u64)(reach), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(&buffer_line, linea_piece, 8u);
@@ -366,12 +366,12 @@ int program_main(int argc, char **argv)
         mmgr_line_put(line, text);
     }
     GameInterval *const live = (GameInterval *)platform_cell_cleared(
-        rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        rows + 1u, EMBED_SIZEOF(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     GameInterval *const floors = (GameInterval *)platform_cell_cleared(
-        rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        rows + 1u, EMBED_SIZEOF(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     GameInterval *const ratios = (GameInterval *)platform_cell_cleared(
-        rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ok = ok && (live != NULL) && (floors != NULL) && (ratios != NULL);
+        rows + 1u, EMBED_SIZEOF(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ok = ok && (live != EMBED_NULL) && (floors != EMBED_NULL) && (ratios != EMBED_NULL);
     unsigned long long ratio_count = 0ULL;
     unsigned long long uncleared = 0ULL;
     unsigned long long unclear_orders = 0ULL;
@@ -430,7 +430,7 @@ int program_main(int argc, char **argv)
     {
         char text[96];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "\nat window ");
             mmgr_line_decimal(&buffer_line, widest, 1u);
             mmgr_line_put(&buffer_line, ", ");
@@ -459,7 +459,7 @@ int program_main(int argc, char **argv)
             mmgr_line_ch(line, '\n');
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "  rows where the live margin did not clear its own floor: ");
             mmgr_line_decimal(&buffer_line, uncleared, 1u);
             mmgr_line_put(&buffer_line, "\n");
@@ -488,7 +488,7 @@ int program_main(int argc, char **argv)
     {
         char text[192];
         {
-            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            VerbaLinea buffer_line = mmgr_line_over(text, EMBED_SIZEOF(text));
             mmgr_line_put(&buffer_line, "\nrows with a period readable at every window: ");
             mmgr_line_decimal(&buffer_line, short_rows, 1u);
             mmgr_line_put(&buffer_line, ", of which the answer was the same number at all ");

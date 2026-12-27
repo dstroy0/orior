@@ -163,7 +163,7 @@ int reddo2d_edit_mesh_generated(const Reddo2dEditCfg *args)
         generate_grid_put(generate_begun(args), cells);
         return edit_mesh_triangled(to) && edit_mesh_renewed(args, to);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditMesh));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = EMBED_SIZEOF(Reddo2dEditMesh));
     const unsigned int added = 1u + (from->triangles / GENERATE_SHARE);
     int put = ((from->set.vertices + added) <= REDDO2D_EDIT_VERTICES) && edit_mesh_triangled(to);
     for (unsigned int at = 0u; put && (at < added); at += 1u)

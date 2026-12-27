@@ -336,15 +336,15 @@ int program_main(int argc, char **argv)
         mmgr_line_put(output_line, " symbols a digit, ");
         mmgr_line_decimal(output_line, TREE_PLACES, 1u);
         mmgr_line_put(output_line, " places to an unsigned long long: ");
-        mmgr_line_decimal(output_line, (unsigned int)(listed * sizeof(PreceptNode)), 1u);
+        mmgr_line_decimal(output_line, (unsigned int)(listed * EMBED_SIZEOF(PreceptNode)), 1u);
         mmgr_line_put(output_line, " bytes of node list carry what ");
-        mmgr_line_decimal(output_line, (unsigned int)(numbers * sizeof(unsigned long long)), 1u);
+        mmgr_line_decimal(output_line, (unsigned int)(numbers * EMBED_SIZEOF(unsigned long long)), 1u);
         mmgr_line_put(output_line, " bytes of number do");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
     // the multiply is a word of one precept, and its tree answers the product's cases as the ladder puts them
-    const Word *multiply = NULL;
+    const Word *multiply = EMBED_NULL;
     for (unsigned int at = 0u; at < WORD_WEB_COUNT; at += 1u)
     {
         multiply = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_word_web[at].name,
@@ -354,10 +354,10 @@ int program_main(int argc, char **argv)
     }
     static const unsigned int s_products[3][3] = {{3u, 3u, 9u}, {6u, 7u, 42u}, {11u, 13u, 143u}};
     unsigned int answered = 0u;
-    for (unsigned int at = 0u; (multiply != NULL) && (at < 3u); at += 1u)
+    for (unsigned int at = 0u; (multiply != EMBED_NULL) && (at < 3u); at += 1u)
     {
         PreceptCase given;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = sizeof(given), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &given, .bytes = EMBED_SIZEOF(given), .val = 0);
         given.operands = 2u;
         given.operand[0] = s_products[at][0];
         given.operand[1] = s_products[at][1];
@@ -365,7 +365,7 @@ int program_main(int argc, char **argv)
         answered +=
             (precept_value(multiply->node, multiply->nodes, &given, &value) && (value == s_products[at][2])) ? 1u : 0u;
     }
-    const int multiplies = (multiply != NULL) && (multiply->reads == 2u) && (multiply->nodes == 1u) &&
+    const int multiplies = (multiply != EMBED_NULL) && (multiply->reads == 2u) && (multiply->nodes == 1u) &&
                            (multiply->node[0].precept == PRECEPT_MUL) && (answered == 3u);
     if (!multiplies)
     {

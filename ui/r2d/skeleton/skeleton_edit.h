@@ -148,10 +148,10 @@ int skeleton_edit_bone_picked(const SkeletonEditCfg *args);
 // a `slot` that is alone in the selection kept as the first of it
 void skeleton_edit_picks_first_kept(const SkeletonEditCfg *args);
 // The word of the selection for the row `row` of the tree, with its bit into `bit`. A row of a bone has one, and so has
-// a row of an attachment that its `slot` shows. NULL for each other row
+// a row of an attachment that its `slot` shows. EMBED_NULL for each other row
 unsigned long long *skeleton_edit_picks_row(const SkeletonEditCfg *args);
 // The word of the selection for the bone or the attachment whose statement is at the line `line` from 1, with its bit
-// into `bit`. NULL where the line has neither
+// into `bit`. EMBED_NULL where the line has neither
 unsigned long long *skeleton_edit_picks_line(const SkeletonEditCfg *args);
 // each row out of the selection that the rows keep
 void skeleton_edit_rows_emptied(const SkeletonEditCfg *args);

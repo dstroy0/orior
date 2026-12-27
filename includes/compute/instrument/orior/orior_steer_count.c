@@ -28,8 +28,9 @@ static embed_word steer_sweep_probes(OriorProbe *probes, embed_word wanted, cons
                                      embed_word max_length, embed_u8 *survivors, embed_word survivors_length,
                                      embed_word sample_stride)
 {
-    if ((probes == NULL) || (corpus == NULL) || (needle == NULL) || (survivors == NULL) || (wanted == 0u) ||
-        (wanted > ORIOR_STEER_ANCHORS) || (needle_len == 0u) || (needle_len > corpus_len) || (max_length == 0u))
+    if ((probes == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) || (survivors == EMBED_NULL) ||
+        (wanted == 0u) || (wanted > ORIOR_STEER_ANCHORS) || (needle_len == 0u) || (needle_len > corpus_len) ||
+        (max_length == 0u))
     {
         return 0u;
     }
@@ -106,7 +107,7 @@ static embed_word steer_sweep_probes(OriorProbe *probes, embed_word wanted, cons
 
 embed_word orior_steer_sweep_probes(const OriorSteerSweep *args)
 {
-    if (args == NULL)
+    if (args == EMBED_NULL)
     {
         return 0u;
     }
@@ -133,7 +134,7 @@ void orior_steer_probes_reset(void)
 embed_word orior_steer_count_with_probes(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                                          embed_word needle_len, const OriorProbe *probes, embed_word count)
 {
-    if ((corpus == NULL) || (needle == NULL) || (needle_len > corpus_len))
+    if ((corpus == EMBED_NULL) || (needle == EMBED_NULL) || (needle_len > corpus_len))
     {
         return 0u;
     }
@@ -145,7 +146,7 @@ embed_word orior_steer_count_with_probes(const embed_u8 *corpus, embed_word corp
     {
         return corpus_len + 1u;
     }
-    if ((probes == NULL) && (count != 0u))
+    if ((probes == EMBED_NULL) && (count != 0u))
     {
         return 0u;
     }
@@ -200,7 +201,7 @@ embed_word orior_steer_count_with_probes(const embed_u8 *corpus, embed_word corp
 embed_word orior_steer_count(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
                              embed_word needle_len, int steered)
 {
-    if ((corpus == NULL) || (needle == NULL) || (needle_len > corpus_len))
+    if ((corpus == EMBED_NULL) || (needle == EMBED_NULL) || (needle_len > corpus_len))
     {
         return 0u;
     }
@@ -280,12 +281,12 @@ const OriorSteerEngine *orior_steer_best_engine(void)
 {
     // Widest first, and each arm queries the processor before the call takes it. Build macros that
     // exclude each other gate the x86 arms and the ARM arms. At max the ladder of one architecture
-    // compiles in, and the rest fold away. A present arm that returns NULL means that the build
+    // compiles in, and the rest fold away. A present arm that returns EMBED_NULL means that the build
     // carried it but the part that runs does not. The call then tries the next arm down.
 #if defined(ORIOR_STEER_HAVE_AVX512) && ORIOR_STEER_HAVE_AVX512
     {
         const OriorSteerEngine *wide = orior_steer_avx512_engine();
-        if (wide != NULL)
+        if (wide != EMBED_NULL)
         {
             return wide;
         }
@@ -294,7 +295,7 @@ const OriorSteerEngine *orior_steer_best_engine(void)
 #if defined(ORIOR_STEER_HAVE_AVX2) && ORIOR_STEER_HAVE_AVX2
     {
         const OriorSteerEngine *wide = orior_steer_avx2_engine();
-        if (wide != NULL)
+        if (wide != EMBED_NULL)
         {
             return wide;
         }
@@ -303,7 +304,7 @@ const OriorSteerEngine *orior_steer_best_engine(void)
 #if defined(ORIOR_STEER_HAVE_SVE) && ORIOR_STEER_HAVE_SVE
     {
         const OriorSteerEngine *wide = orior_steer_sve_engine();
-        if (wide != NULL)
+        if (wide != EMBED_NULL)
         {
             return wide;
         }
@@ -312,7 +313,7 @@ const OriorSteerEngine *orior_steer_best_engine(void)
 #if defined(ORIOR_STEER_HAVE_NEON) && ORIOR_STEER_HAVE_NEON
     {
         const OriorSteerEngine *wide = orior_steer_neon_engine();
-        if (wide != NULL)
+        if (wide != EMBED_NULL)
         {
             return wide;
         }

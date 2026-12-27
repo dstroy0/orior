@@ -143,18 +143,18 @@ unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machi
     };
     static char s_was[65536];
     static char s_query_text[65536];
-    if (sass_cubin_text(probe->folder, "form_0", s_was, sizeof(s_was)) == 0u)
+    if (sass_cubin_text(probe->folder, "form_0", s_was, EMBED_SIZEOF(s_was)) == 0u)
     {
         return 0u;
     }
     unsigned int right = 0u;
-    for (unsigned int number = 0u; number < (sizeof(s_queries) / sizeof(s_queries[0])); number += 1u)
+    for (unsigned int number = 0u; number < (EMBED_SIZEOF(s_queries) / EMBED_SIZEOF(s_queries[0])); number += 1u)
     {
         *queried += 1u;
         char answered[256];
         char path[1024];
         unsigned int word = 0u;
-        if (!sass_query_text(s_was, s_queries[number].instruction, s_query_text, sizeof(s_query_text)) ||
+        if (!sass_query_text(s_was, s_queries[number].instruction, s_query_text, EMBED_SIZEOF(s_query_text)) ||
             !sass_cubin_from_text(machine, probe->folder, "form_0", s_query_text, "queried"))
         {
             // the call could not write the question as the own code of the part, which is a refusal before the part
@@ -171,20 +171,20 @@ unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machi
             continue;
         }
         {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
             mmgr_line_put(&buffer_line, probe->folder);
             mmgr_line_put(&buffer_line, "/queried.cubin");
             (void)mmgr_line_finish(&buffer_line);
         }
-        if (!sass_cubin_answer(probe, path, answered, sizeof(answered)))
+        if (!sass_cubin_answer(probe, path, answered, EMBED_SIZEOF(answered)))
         {
             // the part got the question and did not run it: illegal on its own, however it assembled
             sass_class_take(SASS_CHANNEL_RUN, SASS_CLASS_ILLEGAL, s_queries[number].instruction, 0u);
             continue;
         }
         // the answer's first word, which the run prints after "answered "
-        word =
-            (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answered + 9, .end = NULL, .base = 16);
+        word = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = answered + 9, .end = EMBED_NULL,
+                                        .base = 16);
         const int same = (word == s_queries[number].answer);
         right += same ? 1u : 0u;
         // it ran and answered. Where the answer is what the question specifies, the part satisfies the question. Where
@@ -193,7 +193,7 @@ unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machi
         sass_class_take(SASS_CHANNEL_RUN, same ? SASS_CLASS_ANSWERS : SASS_CLASS_NOTHING, s_queries[number].instruction,
                         word);
         char named[SASS_TEXT];
-        sass_query_named(s_queries[number].instruction, named, sizeof(named));
+        sass_query_named(s_queries[number].instruction, named, EMBED_SIZEOF(named));
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  query ");

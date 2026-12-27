@@ -18,7 +18,7 @@ int system_calls_file_begin(const PathFileCtx *args)
     static embed_atomic_u64 s_count;
     const unsigned long long count = EMBED_ATOMIC_ADD_64(&s_count, 1ULL) + 1ULL;
     char adjacent[WRITING_MAX_LEN];
-    VerbaLinea named = {adjacent, sizeof(adjacent), 0u, NULL, NULL, 0u};
+    VerbaLinea named = {adjacent, EMBED_SIZEOF(adjacent), 0u, EMBED_NULL, EMBED_NULL, 0u};
     mmgr_line_ch(&named, '.');
     mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '.');
@@ -85,9 +85,10 @@ static int file_put_write_with(const FileWritingCtx *args)
 
 int command_line_file_put_write(const PathPutCtx *args)
 {
-    FileWritingScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    FileWritingScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scratch), g_command_line_owner);
     // where the cells cannot meet the call, the write fails and changes no file
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return 0;
     }
@@ -109,14 +110,14 @@ static int file_pieces_write_with(const FileWritingCtx *args)
         EMBED_CALL(file_stage_internal.file_line, FileStageCtx, .file = file, .stage = args->scratch->stage);
     for (unsigned int at = 0u; at < args->pieces->count; at += 1u)
     {
-        if (args->pieces->pieces[at].bytes != NULL)
+        if (args->pieces->pieces[at].bytes != EMBED_NULL)
         {
             mmgr_line_put_n(&line, (const char *)args->pieces->pieces[at].bytes, args->pieces->pieces[at].size);
             continue;
         }
         for (unsigned long long left = args->pieces->pieces[at].size; left > 0ULL;)
         {
-            const unsigned long long piece = (left < sizeof(s_zeros)) ? left : sizeof(s_zeros);
+            const unsigned long long piece = (left < EMBED_SIZEOF(s_zeros)) ? left : EMBED_SIZEOF(s_zeros);
             mmgr_line_put_n(&line, s_zeros, piece);
             left -= piece;
         }
@@ -126,9 +127,10 @@ static int file_pieces_write_with(const FileWritingCtx *args)
 
 int system_calls_file_pieces_write(const PathCountCtx *args)
 {
-    FileWritingScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    FileWritingScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*scratch), g_command_line_owner);
     // where the cells cannot meet the call, the write fails and changes no file
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return 0;
     }

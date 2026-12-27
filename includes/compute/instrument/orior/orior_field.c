@@ -154,17 +154,18 @@ static embed_u8 field_rank_from_place(embed_u32 place)
 
 int orior_field_project(const OriorFieldProjection *args)
 {
-    if (args == NULL)
+    if (args == EMBED_NULL)
     {
         return 0;
     }
-    if ((args->same_in_field == NULL) || (args->ranks == NULL) || (args->length == 0u) ||
-        (args->class_of_position == NULL) || (args->members_in_class == NULL) || (args->rarity_place_of_class == NULL))
+    if ((args->same_in_field == EMBED_NULL) || (args->ranks == EMBED_NULL) || (args->length == 0u) ||
+        (args->class_of_position == EMBED_NULL) || (args->members_in_class == EMBED_NULL) ||
+        (args->rarity_place_of_class == EMBED_NULL))
     {
         return 0;
     }
 
-    // The class labels are uint32_t positions. A field wider than that would alias two positions
+    // The class labels are embed_u32 positions. A field wider than that would alias two positions
     // onto one label, and merge classes that the oracle never joined. It gives an error. The cast
     // widens a 32 bit constant into embed_word, which holds it on every target that this builds for.
     if (args->length > (embed_word)0xFFFFFFFFu)
@@ -192,7 +193,7 @@ int orior_field_project(const OriorFieldProjection *args)
         args->ranks[at] = field_rank_from_place(args->rarity_place_of_class[args->class_of_position[at]]);
     }
 
-    if (args->distinct != NULL)
+    if (args->distinct != EMBED_NULL)
     {
         // CLASSES, NOT ALL THE ENTRIES THAT THE CALL OPENED. The count is the classes that stay
         // after the merges, and not the labels that the search opened. A chained field whose every
@@ -206,14 +207,14 @@ int orior_field_project(const OriorFieldProjection *args)
 
 int orior_field_pair_project(const OriorFieldPairProjection *args)
 {
-    if (args == NULL)
+    if (args == EMBED_NULL)
     {
         return 0;
     }
-    if ((args->same_in_field == NULL) || (args->corpus_ranks == NULL) || (args->needle_ranks == NULL) ||
-        (args->class_of_position == NULL) || (args->members_in_class == NULL) ||
-        (args->rarity_place_of_class == NULL) || (args->corpus_length == 0u) || (args->needle_length == 0u) ||
-        (args->needle_length > args->corpus_length))
+    if ((args->same_in_field == EMBED_NULL) || (args->corpus_ranks == EMBED_NULL) ||
+        (args->needle_ranks == EMBED_NULL) || (args->class_of_position == EMBED_NULL) ||
+        (args->members_in_class == EMBED_NULL) || (args->rarity_place_of_class == EMBED_NULL) ||
+        (args->corpus_length == 0u) || (args->needle_length == 0u) || (args->needle_length > args->corpus_length))
     {
         return 0;
     }
@@ -227,7 +228,7 @@ int orior_field_pair_project(const OriorFieldPairProjection *args)
     }
     const embed_word length = args->corpus_length + args->needle_length;
 
-    // The class labels are uint32_t positions. A joint field wider than that would alias two
+    // The class labels are embed_u32 positions. A joint field wider than that would alias two
     // positions onto one label, and merge classes that the oracle never joined. It gives an error.
     // The cast widens a 32 bit constant into embed_word, which holds it on every target that this
     // builds for.
@@ -258,7 +259,7 @@ int orior_field_pair_project(const OriorFieldPairProjection *args)
         args->needle_ranks[at] = field_rank_from_place(args->rarity_place_of_class[args->class_of_position[joint]]);
     }
 
-    if (args->distinct != NULL)
+    if (args->distinct != EMBED_NULL)
     {
         *args->distinct = classes;
     }

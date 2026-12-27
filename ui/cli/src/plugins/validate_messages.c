@@ -148,7 +148,7 @@ typedef struct
 // cli_validate_messages_get, working in `cell`
 static void cli_validate_messages_get_with(const CliValidateSizeCtx *args, CliValidateMessagesGetCell *cell)
 {
-    VerbaLinea loose = {cell->loose, sizeof(cell->loose), 0ULL};
+    VerbaLinea loose = {cell->loose, EMBED_SIZEOF(cell->loose), 0ULL};
     args->messages->count = 0u;
     args->messages->used = 0ULL;
     Json json;
@@ -162,7 +162,7 @@ static void cli_validate_messages_get_with(const CliValidateSizeCtx *args, CliVa
                    .node_json_node_pointer = args->work->line_nodes, .nodes_max = CLI_VALIDATE_LINE_NODES,
                    .text_out = args->work->line_text, .text_max = CLI_VALIDATE_LINE_TEXT);
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea unread = {why, sizeof(why), 0ULL};
+        VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
         const unsigned int value =
             EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json,
                        .text = args->output + start, .size = length, .tokens = args->work->line_tokens,
@@ -207,8 +207,8 @@ static void cli_validate_messages_get_with(const CliValidateSizeCtx *args, CliVa
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = value, .name = "severity"),
-                       .length_pointer = NULL);
-        if (severity == NULL)
+                       .length_pointer = EMBED_NULL);
+        if (severity == EMBED_NULL)
         {
             message.severity = 3u;
         }
@@ -237,8 +237,8 @@ static void cli_validate_messages_get_with(const CliValidateSizeCtx *args, CliVa
                                           .object = value, .name = "type"),
                        .length_pointer = &type_size);
         EMBED_CALL(messages_append, ValidateMessagesCtx, .work = args->work, .messages = args->messages,
-                   .message = &message, .text = (text != NULL) ? text : "", .text_size = text_size,
-                   .type = (type != NULL) ? type : "", .type_size = type_size);
+                   .message = &message, .text = (text != EMBED_NULL) ? text : "", .text_size = text_size,
+                   .type = (type != EMBED_NULL) ? type : "", .type_size = type_size);
     }
     if (loose.at > 0ULL)
     {
@@ -250,13 +250,14 @@ static void cli_validate_messages_get_with(const CliValidateSizeCtx *args, CliVa
 
 void cli_validate_messages_get(const CliValidateSizeCtx *args)
 {
-    CliValidateMessagesGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_plugins_owner);
-    if (cell == NULL)
+    CliValidateMessagesGetCell *const cell =
+        g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_plugins_owner);
+    if (cell == EMBED_NULL)
     {
         return;
     }
     // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = EMBED_SIZEOF(*cell)});
     cli_validate_messages_get_with(args, cell);
     g_platform_guard->buf_release(cell, g_plugins_owner);
 }
@@ -275,9 +276,9 @@ EMBED_INLINE int messages_any_in(const ValidateMessagesCtx *args)
         const char *const part = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                                .json_read = json, .array = array, .index = index),
-                                            .length_pointer = NULL);
-        if ((part != NULL) && EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx,
-                                         .work = args->work, .text = text, .length = length, .part = part))
+                                            .length_pointer = EMBED_NULL);
+        if ((part != EMBED_NULL) && EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx,
+                                               .work = args->work, .text = text, .length = length, .part = part))
         {
             return 1;
         }
@@ -320,7 +321,7 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
     }
     const char *const closed = memor.chr(&(MemoriaCfg){.src = args->text + 1, .val = '\'', .bytes = args->size - 1ULL});
     *name = 1ULL;
-    *name_size = ((closed != NULL) ? (unsigned long long)(closed - args->text) : args->size) - 1ULL;
+    *name_size = ((closed != EMBED_NULL) ? (unsigned long long)(closed - args->text) : args->size) - 1ULL;
     *list = 0ULL;
     *list_size = 0ULL;
     if (EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx, .work = args->work,
@@ -330,13 +331,13 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
     }
     static const char s_mark[] = "depends on axioms:";
     const char *const marked = cellul.find(
-        &(CatenaFinitaCfg){.src = args->text, .cap = args->size, .other = s_mark, .other_cap = sizeof(s_mark)});
-    if (marked == NULL)
+        &(CatenaFinitaCfg){.src = args->text, .cap = args->size, .other = s_mark, .other_cap = EMBED_SIZEOF(s_mark)});
+    if (marked == EMBED_NULL)
     {
         return 0;
     }
     // a mark that find finds lies inside the text
-    unsigned long long start = (unsigned long long)(marked - args->text) + sizeof(s_mark) - 1ULL;
+    unsigned long long start = (unsigned long long)(marked - args->text) + EMBED_SIZEOF(s_mark) - 1ULL;
     unsigned long long length = args->size - start;
     EMBED_CALL(messages_trim, ValidateMessagesCtx, .work = args->work, .text = args->text, .start = &start,
                .length_pointer = &length);
@@ -357,7 +358,7 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
 EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
 {
     char line_buf[8192];
-    VerbaLinea work_line = {line_buf, sizeof(line_buf), 0ULL};
+    VerbaLinea work_line = {line_buf, EMBED_SIZEOF(line_buf), 0ULL};
     mmgr_line_put_n(&work_line, args->line, args->length);
     if (!mmgr_line_ok(&work_line))
     {
@@ -368,7 +369,7 @@ EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
     for (unsigned int option = 0u; option < args->count; option += 1u)
     {
         char set[512];
-        VerbaLinea set_line = {set, sizeof(set), 0ULL};
+        VerbaLinea set_line = {set, EMBED_SIZEOF(set), 0ULL};
         mmgr_line_put(&set_line, "set_option ");
         mmgr_line_put(&set_line, args->names[option]);
         mmgr_line_ch(&set_line, ' ');
@@ -397,9 +398,9 @@ EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
             continue;
         }
         char value[24];
-        VerbaLinea value_line = {value, sizeof(value), 0ULL};
+        VerbaLinea value_line = {value, EMBED_SIZEOF(value), 0ULL};
         mmgr_line_decimal(&value_line, args->values[option], 1u);
-        if (work_line.at - digits + value_line.at > sizeof(line_buf))
+        if (work_line.at - digits + value_line.at > EMBED_SIZEOF(line_buf))
         {
             continue;
         }

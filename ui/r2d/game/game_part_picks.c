@@ -13,7 +13,8 @@ GameLens game_editor_lens(const GamePart *part)
 
 GameShapeCfg game_editor_shape(const GamePart *part, const char *key)
 {
-    return (GameShapeCfg){.game = (part->owns->editor->running != 0u) ? &part->owns->editor->runner.play.game : NULL,
+    return (GameShapeCfg){.game =
+                              (part->owns->editor->running != 0u) ? &part->owns->editor->runner.play.game : EMBED_NULL,
                           .lens = game_editor_lens(part),
                           .selected = part->owns->editor->selected,
                           .key = key};
@@ -38,10 +39,10 @@ R2dGameTreeRow game_editor_picked(const GamePart *part)
 
 void game_editor_selection_ended(const GamePart *part)
 {
-    game_tool_released(part, &(GameToolCfg){.runner = NULL});
-    game_region_cleared(part, &(R2dGameRegionCfg){.runner = NULL});
-    game_shape_cleared(part, &(GameShapeCfg){.game = NULL});
-    game_inspector_cleared(part, &(GameInspectorCfg){.game = NULL});
+    game_tool_released(part, &(GameToolCfg){.runner = EMBED_NULL});
+    game_region_cleared(part, &(R2dGameRegionCfg){.runner = EMBED_NULL});
+    game_shape_cleared(part, &(GameShapeCfg){.game = EMBED_NULL});
+    game_inspector_cleared(part, &(GameInspectorCfg){.game = EMBED_NULL});
 }
 
 unsigned int game_editor_room(unsigned int pixels)
@@ -74,8 +75,8 @@ CompositorRect game_editor_framed(const GameLens *lens, long long x, long long y
 
 int game_editor_listed(const GamePart *part)
 {
-    return game_batch_open(part, &(GameBatchCfg){.runner = NULL}) ||
-           game_profile_open(part, &(GameProfileCfg){.runner = NULL});
+    return game_batch_open(part, &(GameBatchCfg){.runner = EMBED_NULL}) ||
+           game_profile_open(part, &(GameProfileCfg){.runner = EMBED_NULL});
 }
 
 int game_editor_snap_picks(unsigned int command)
@@ -92,8 +93,9 @@ int game_editor_snaps(const GamePart *part)
 
 GameNestCfg game_editor_nest(const GamePart *part, const char *name)
 {
-    const int still = (part->owns->editor->running != 0u) && !game_live_plays(part, &(GameLiveCfg){.runner = NULL});
-    return (GameNestCfg){.game = still ? &part->owns->editor->runner.play.game : NULL,
+    const int still =
+        (part->owns->editor->running != 0u) && !game_live_plays(part, &(GameLiveCfg){.runner = EMBED_NULL});
+    return (GameNestCfg){.game = still ? &part->owns->editor->runner.play.game : EMBED_NULL,
                          .key = part->owns->editor->key,
                          .name = name,
                          .index = part->owns->editor->selected,
@@ -123,7 +125,7 @@ int game_editor_isolates(const char *name)
 
 GameAlignCfg game_editor_align(const GamePart *part, const char *name)
 {
-    return (GameAlignCfg){.runner = (part->owns->editor->running != 0u) ? &part->owns->editor->runner : NULL,
+    return (GameAlignCfg){.runner = (part->owns->editor->running != 0u) ? &part->owns->editor->runner : EMBED_NULL,
                           .key = part->owns->editor->key,
                           .name = name,
                           .index = part->owns->editor->selected};
@@ -137,17 +139,17 @@ int game_editor_key_is(const char *name, const char *key)
 int game_picks_instance(const GamePart *part, unsigned int row)
 {
     const R2dGameTreeRow *const read = game_tree_at(part, row);
-    return (read != NULL) && (read->kind == R2D_GAME_TREE_INSTANCE);
+    return (read != EMBED_NULL) && (read->kind == R2D_GAME_TREE_INSTANCE);
 }
 
 void game_picks_first_activated(const GamePart *part)
 {
     unsigned int first = 0u;
-    while ((game_tree_at(part, first) != NULL) && (game_tree_at(part, first)->chosen == 0u))
+    while ((game_tree_at(part, first) != EMBED_NULL) && (game_tree_at(part, first)->chosen == 0u))
     {
         first += 1u;
     }
-    game_tree_activated(part, (game_tree_at(part, first) != NULL) ? first : 0u);
+    game_tree_activated(part, (game_tree_at(part, first) != EMBED_NULL) ? first : 0u);
 }
 
 void game_picks_turned(const GamePart *part, unsigned int row)
@@ -188,7 +190,7 @@ static int picks_joined(const GamePart *part, unsigned int row, unsigned int how
 void game_editor_chosen(const GamePart *part, unsigned int kind, unsigned int index)
 {
     game_part_tree_chosen(part, &(R2dGameTreeCfg){.kind = kind, .index = index});
-    job_ring_run(part->jobs->ring, part->jobs->followed, NULL);
+    job_ring_run(part->jobs->ring, part->jobs->followed, EMBED_NULL);
 }
 
 void game_editor_inspected(const GamePart *part, const char *text, unsigned long long length)
@@ -232,7 +234,7 @@ static void editor_rows_read(const EachTextLengthCfg *given)
 static void editor_rows_again(const GamePart *part)
 {
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = part->state->editor->key, .each = editor_rows_read,
-                     .context = &(GamePartUse){part, (void *)NULL});
+                     .context = &(GamePartUse){part, (void *)EMBED_NULL});
 }
 
 void game_editor_room_followed(const GamePart *part)
@@ -245,7 +247,7 @@ void game_editor_room_followed(const GamePart *part)
     {
         game_editor_unselected(part);
     }
-    job_ring_run(part->jobs->ring, part->jobs->tree_read, NULL);
+    job_ring_run(part->jobs->ring, part->jobs->tree_read, EMBED_NULL);
     editor_rows_again(part);
 }
 
@@ -254,24 +256,24 @@ void game_editor_let_go(const GamePart *part)
     (void)game_inspector_keyed(part, &(GameInspectorCfg){.game = &part->owns->editor->runner.play.game,
                                                          .key = part->owns->editor->key,
                                                          .name = "Escape"});
-    game_part_editor_released(part, &(R2dGameEditorCfg){.key = NULL});
+    game_part_editor_released(part, &(R2dGameEditorCfg){.key = EMBED_NULL});
 }
 
 void game_part_editor_profiled(const GamePart *part, const R2dGameEditorCfg *args)
 {
     game_editor_let_go(part);
-    if (game_batch_open(part, &(GameBatchCfg){.runner = NULL}))
+    if (game_batch_open(part, &(GameBatchCfg){.runner = EMBED_NULL}))
     {
-        game_batch_turned(part, &(GameBatchCfg){.runner = NULL});
+        game_batch_turned(part, &(GameBatchCfg){.runner = EMBED_NULL});
     }
-    game_profile_turned(part, &(GameProfileCfg){.runner = NULL});
+    game_profile_turned(part, &(GameProfileCfg){.runner = EMBED_NULL});
     game_play_profiled(part, &(GamePlayCfg){.on = game_part_editor_profiling(part, args)});
 }
 
 int game_part_editor_profiling(const GamePart *part, const R2dGameEditorCfg *args)
 {
     (void)args;
-    return game_profile_open(part, &(GameProfileCfg){.runner = NULL});
+    return game_profile_open(part, &(GameProfileCfg){.runner = EMBED_NULL});
 }
 
 static void editor_handle_pressed(const GamePart *part, const R2dGameEditorCfg *args, GameToolCfg *tool,
@@ -281,7 +283,7 @@ static void editor_handle_pressed(const GamePart *part, const R2dGameEditorCfg *
     const int kept = alone && game_part_picks_has(part, &(R2dGamePicksCfg){.index = nearest});
     (void)game_part_picks_pressed(part,
                                   &(R2dGamePicksCfg){.index = nearest, .how = kept ? R2D_GAME_PICK_ADDED : args->how});
-    job_ring_run(part->jobs->ring, part->jobs->followed, NULL);
+    job_ring_run(part->jobs->ring, part->jobs->followed, EMBED_NULL);
     if (kept)
     {
         game_region_waits(part, &(R2dGameRegionCfg){.index = nearest, .how = args->how, .x = args->x, .y = args->y});
@@ -304,13 +306,13 @@ int game_part_editor_pressed(const GamePart *part, const R2dGameEditorCfg *args)
     GameShapeCfg shape = game_editor_shape(part, part->owns->editor->key);
     shape.x = args->x;
     shape.y = args->y;
-    game_tool_released(part, &(GameToolCfg){.runner = NULL});
-    game_region_cleared(part, &(R2dGameRegionCfg){.runner = NULL});
+    game_tool_released(part, &(GameToolCfg){.runner = EMBED_NULL});
+    game_region_cleared(part, &(R2dGameRegionCfg){.runner = EMBED_NULL});
     // the Scene changes no row whose hand is off, and a gizmo that does not show takes no press
     const int handed = (game_editor_picked(part).off == 0u) &&
                        game_part_scene_options_on(part, &(R2dSceneOptionsCfg){.at = R2D_OPTION_GIZMOS});
     // the points of a shape are of the text, and a play shows none of them
-    const int shaped = handed && !game_live_plays(part, &(GameLiveCfg){.runner = NULL}) &&
+    const int shaped = handed && !game_live_plays(part, &(GameLiveCfg){.runner = EMBED_NULL}) &&
                        game_part_scene_options_on(part, &(R2dSceneOptionsCfg){.at = R2D_OPTION_SHAPES});
     GameToolCfg tool = game_editor_tool(part, part->owns->editor->key, args->size);
     tool.x = args->x;
@@ -338,7 +340,7 @@ int game_part_editor_pressed(const GamePart *part, const R2dGameEditorCfg *args)
     }
     if (shaped && game_shape_pressed(part, &shape))
     {
-        game_inspector_cleared(part, &(GameInspectorCfg){.game = NULL});
+        game_inspector_cleared(part, &(GameInspectorCfg){.game = EMBED_NULL});
         editor_rows_again(part);
         return 1;
     }
@@ -356,7 +358,7 @@ int game_part_editor_pressed(const GamePart *part, const R2dGameEditorCfg *args)
         game_region_begun(part, &(R2dGameRegionCfg){.how = args->how, .x = args->x, .y = args->y});
     }
     // a press that leaves the shapes takes the selected point back, and so the rows read again
-    game_inspector_cleared(part, &(GameInspectorCfg){.game = NULL});
+    game_inspector_cleared(part, &(GameInspectorCfg){.game = EMBED_NULL});
     editor_rows_again(part);
     return (part->owns->editor->selected != before) ||
            ((args->how != R2D_GAME_PICK_ALONE) && (nearest != R2D_GAME_EDITOR_NONE));
@@ -365,13 +367,14 @@ int game_part_editor_pressed(const GamePart *part, const R2dGameEditorCfg *args)
 void game_editor_selection_begun(const GamePart *part)
 {
     game_editor_selection_ended(part);
-    job_ring_run(part->jobs->ring, part->jobs->followed, NULL);
+    job_ring_run(part->jobs->ring, part->jobs->followed, EMBED_NULL);
     editor_rows_again(part);
 }
 
 GameCreateCfg game_editor_create(const GamePart *part, const char *name)
 {
-    const Reddo2dGame *const game = (part->owns->editor->running != 0u) ? &part->owns->editor->runner.play.game : NULL;
+    const Reddo2dGame *const game =
+        (part->owns->editor->running != 0u) ? &part->owns->editor->runner.play.game : EMBED_NULL;
     const Reddo2dWorld *const world = &part->owns->editor->runner.world;
     GameCreateCfg create = {.game = game,
                             .key = part->owns->editor->key,
@@ -386,9 +389,9 @@ GameCreateCfg game_editor_create(const GamePart *part, const char *name)
 
 int game_editor_taken(const GamePart *part, int taken)
 {
-    if (taken && game_live_plays(part, &(GameLiveCfg){.runner = NULL}))
+    if (taken && game_live_plays(part, &(GameLiveCfg){.runner = EMBED_NULL}))
     {
-        job_ring_run(part->jobs->ring, part->jobs->owed, NULL);
+        job_ring_run(part->jobs->ring, part->jobs->owed, EMBED_NULL);
     }
     return taken;
 }
@@ -430,10 +433,10 @@ int game_part_editor_commanded(const GamePart *part, const R2dGameEditorCfg *arg
     }
     if (game_editor_renames(args->name))
     {
-        return (nest.game != NULL) && game_inspector_renamed(part, &(GameInspectorCfg){.game = nest.game});
+        return (nest.game != EMBED_NULL) && game_inspector_renamed(part, &(GameInspectorCfg){.game = nest.game});
     }
     return game_camera_commanded(
-        part, &(GameCameraCfg){.runner = (part->owns->editor->running != 0u) ? &part->owns->editor->runner : NULL,
+        part, &(GameCameraCfg){.runner = (part->owns->editor->running != 0u) ? &part->owns->editor->runner : EMBED_NULL,
                                .name = args->name,
                                .kind = row.kind,
                                .index = row.index});
@@ -469,7 +472,7 @@ int game_part_editor_barred(const GamePart *part, const R2dGameEditorCfg *args)
     }
     if (game_editor_renames(args->name))
     {
-        return (nest.game == NULL) || (nest.index >= nest.game->count.placements);
+        return (nest.game == EMBED_NULL) || (nest.index >= nest.game->count.placements);
     }
     const GameCreateCfg create = game_editor_create(part, args->name);
     const int camera = game_camera_named(&(GameCameraCfg){.name = args->name});
@@ -486,8 +489,8 @@ static void editor_joined(const GamePart *part, int changed)
 {
     if (changed)
     {
-        job_ring_run(part->jobs->ring, part->jobs->followed, NULL);
-        game_inspector_cleared(part, &(GameInspectorCfg){.game = NULL});
+        job_ring_run(part->jobs->ring, part->jobs->followed, EMBED_NULL);
+        game_inspector_cleared(part, &(GameInspectorCfg){.game = EMBED_NULL});
         editor_rows_again(part);
     }
 }
@@ -497,7 +500,7 @@ int game_part_editor_moved(const GamePart *part, const R2dGameEditorCfg *args)
     GameShapeCfg shape = game_editor_shape(part, part->owns->editor->key);
     shape.x = args->x;
     shape.y = args->y;
-    if (!game_live_plays(part, &(GameLiveCfg){.runner = NULL}) && game_shape_moved(part, &shape))
+    if (!game_live_plays(part, &(GameLiveCfg){.runner = EMBED_NULL}) && game_shape_moved(part, &shape))
     {
         return 1;
     }
@@ -519,22 +522,22 @@ int game_part_editor_moved(const GamePart *part, const R2dGameEditorCfg *args)
 void game_part_editor_released(const GamePart *part, const R2dGameEditorCfg *args)
 {
     (void)args;
-    game_tool_released(part, &(GameToolCfg){.runner = NULL});
-    game_shape_released(part, &(GameShapeCfg){.game = NULL});
-    editor_joined(part, game_region_released(part, &(R2dGameRegionCfg){.runner = NULL}));
+    game_tool_released(part, &(GameToolCfg){.runner = EMBED_NULL});
+    game_shape_released(part, &(GameShapeCfg){.game = EMBED_NULL});
+    editor_joined(part, game_region_released(part, &(R2dGameRegionCfg){.runner = EMBED_NULL}));
 }
 
 void game_part_editor_eyed(const GamePart *part, const R2dGameEditorCfg *args)
 {
     game_part_tree_eyed(part, &(R2dGameTreeCfg){.at = args->index, .every = args->every});
-    job_ring_run(part->jobs->ring, part->jobs->owed, NULL);
+    job_ring_run(part->jobs->ring, part->jobs->owed, EMBED_NULL);
 }
 
 void game_part_editor_isolated(const GamePart *part, const R2dGameEditorCfg *args)
 {
     (void)args;
     (void)game_part_tree_isolated(part, &(R2dGameTreeCfg){.at = 0u});
-    job_ring_run(part->jobs->ring, part->jobs->owed, NULL);
+    job_ring_run(part->jobs->ring, part->jobs->owed, EMBED_NULL);
 }
 
 int game_part_editor_keyed(const GamePart *part, const R2dGameEditorCfg *args)
@@ -563,8 +566,8 @@ int game_part_editor_keyed(const GamePart *part, const R2dGameEditorCfg *args)
     }
     GameShapeCfg shape = game_editor_shape(part, args->key);
     shape.name = args->name;
-    return game_live_plays(part, &(GameLiveCfg){.runner = NULL}) ? R2D_GAME_EDITOR_PASSED
-                                                                 : game_shape_keyed(part, &shape);
+    return game_live_plays(part, &(GameLiveCfg){.runner = EMBED_NULL}) ? R2D_GAME_EDITOR_PASSED
+                                                                       : game_shape_keyed(part, &shape);
 }
 
 int game_part_editor_edge(const GamePart *part, const R2dGameEditorCfg *args)
@@ -616,8 +619,8 @@ void game_part_editor_zoomed(const GamePart *part, const R2dGameEditorCfg *args)
 int game_part_editor_row(const GamePart *part, const WindowImageRowCfg *args)
 {
     const Raster *const frame =
-        (part->owns->mean->raster.pixels != NULL) ? &part->owns->mean->raster : &part->owns->frame->raster;
-    const int inside = (frame->pixels != NULL) && (args->y < frame->height) && (args->x <= frame->width) &&
+        (part->owns->mean->raster.pixels != EMBED_NULL) ? &part->owns->mean->raster : &part->owns->frame->raster;
+    const int inside = (frame->pixels != EMBED_NULL) && (args->y < frame->height) && (args->x <= frame->width) &&
                        (args->width <= frame->width - args->x);
     if (!inside)
     {
@@ -625,7 +628,7 @@ int game_part_editor_row(const GamePart *part, const WindowImageRowCfg *args)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
                .src = frame->pixels + ((unsigned long long)args->y * frame->width) + args->x,
-               .bytes = (unsigned long long)args->width * sizeof(Color));
+               .bytes = (unsigned long long)args->width * EMBED_SIZEOF(Color));
     return 1;
 }
 
@@ -671,7 +674,7 @@ int game_part_editor_typed(const GamePart *part, const R2dGameEditorCfg *args)
         (game_inspector_row(part, part->owns->inspector->editing, &row) && (row.spaced != 0u)) ? 1u : 0u;
     const int parted = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text, .cap = args->length,
                                   .other = s_inspector_gaps + blank,
-                                  .other_cap = sizeof(s_inspector_gaps) - 1u - blank) != args->length;
+                                  .other_cap = EMBED_SIZEOF(s_inspector_gaps) - 1u - blank) != args->length;
     part->owns->inspector->refused =
         (args->length > room) ? REDDO2D_TEXT_LONG : (parted ? REDDO2D_WORD_COUNT : REDDO2D_READ);
     if (part->owns->inspector->refused != REDDO2D_READ)
@@ -692,7 +695,7 @@ static void picks_through(const GamePart *part, unsigned int row)
     const unsigned int active = game_tree_active(part);
     const unsigned int first = (active < row) ? active : row;
     const unsigned int last = (active < row) ? row : active;
-    for (unsigned int at = 0u; game_tree_at(part, at) != NULL; at += 1u)
+    for (unsigned int at = 0u; game_tree_at(part, at) != EMBED_NULL; at += 1u)
     {
         game_tree_chosen_put(part, at, 0u);
     }
@@ -758,7 +761,7 @@ void game_part_picks_marked(const GamePart *part, const R2dGamePicksCfg *args)
 int game_part_picks_given(const GamePart *part, const R2dGamePicksCfg *args)
 {
     unsigned int changed = 0u;
-    for (unsigned int at = 0u; game_tree_at(part, at) != NULL; at += 1u)
+    for (unsigned int at = 0u; game_tree_at(part, at) != EMBED_NULL; at += 1u)
     {
         const R2dGameTreeRow *const row = game_tree_at(part, at);
         const int is = game_picks_instance(part, at) && (row->index < args->count) && (args->marks[row->index] != 0u);
@@ -781,7 +784,7 @@ unsigned int game_part_picks_count(const GamePart *part, const R2dGamePicksCfg *
 int game_part_picks_has(const GamePart *part, const R2dGamePicksCfg *args)
 {
     const R2dGameTreeRow *const read = game_tree_at(part, game_part_picks_row(part, args->index));
-    return (read != NULL) && (read->chosen != 0u);
+    return (read != EMBED_NULL) && (read->chosen != 0u);
 }
 
 void game_part_picks_tops(const GamePart *part, const R2dGamePicksCfg *args)
@@ -806,7 +809,7 @@ int game_part_picks_offered(const GamePart *part, const R2dGamePicksCfg *args)
     const unsigned int command = game_picks_command(args->name);
     if (command == PICKS_NONE)
     {
-        return (game_tree_at(part, 0u) != NULL) && (game_tree_active(part) != 0u);
+        return (game_tree_at(part, 0u) != EMBED_NULL) && (game_tree_active(part) != 0u);
     }
     if (command == PICKS_CHILDREN)
     {
@@ -824,7 +827,7 @@ int game_part_picks_commanded(const GamePart *part, const R2dGamePicksCfg *args)
     }
     const unsigned int command = game_picks_command(args->name);
     unsigned int top = REDDO2D_NONE;
-    for (unsigned int at = 0u; game_tree_at(part, at) != NULL; at += 1u)
+    for (unsigned int at = 0u; game_tree_at(part, at) != EMBED_NULL; at += 1u)
     {
         const R2dGameTreeRow *const row = game_tree_at(part, at);
         const int before = row->chosen != 0u;
@@ -833,7 +836,7 @@ int game_part_picks_commanded(const GamePart *part, const R2dGamePicksCfg *args)
         game_tree_chosen_put(part, at, (game_picks_instance(part, at) && ((command == PICKS_ALL) || left)) ? 1u : 0u);
     }
     const R2dGameTreeRow *const active = game_tree_at(part, game_tree_active(part));
-    if ((active == NULL) || (active->chosen == 0u))
+    if ((active == EMBED_NULL) || (active->chosen == 0u))
     {
         game_picks_first_activated(part);
     }

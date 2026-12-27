@@ -63,7 +63,7 @@ unsigned long long web_count(const TreeFrame *earlier, unsigned int object, cons
 static unsigned int arm_landing(const TreeFrame *tree, unsigned int object, const TreeFrame *beyond,
                                 unsigned int by_band)
 {
-    if ((tree->arm_forward == NULL) || (tree->arm_count == 0u) || (beyond == NULL))
+    if ((tree->arm_forward == EMBED_NULL) || (tree->arm_count == 0u) || (beyond == EMBED_NULL))
     {
         return 0xFFFFFFFFu;
     }
@@ -82,7 +82,7 @@ static unsigned int arm_landing(const TreeFrame *tree, unsigned int object, cons
 
 static unsigned int onward_of(const TreeFrame *later, unsigned int target)
 {
-    if ((later->link_start == NULL) || (later->link_start[target + 1u] <= later->link_start[target]))
+    if ((later->link_start == EMBED_NULL) || (later->link_start[target + 1u] <= later->link_start[target]))
     {
         return 0xFFFFFFFFu;
     }
@@ -101,7 +101,8 @@ unsigned int focus_links(TreeFrame *frames, unsigned int frame_count, unsigned i
             TreeFrame *const tree = &frames[frame];
             const TreeFrame *const later = &frames[frame + 1u];
             const TreeFrame *const beyond = &frames[frame + 2u];
-            if ((tree->pool_start == NULL) || (tree->link_start == NULL) || (tree->arm_forward == NULL))
+            if ((tree->pool_start == EMBED_NULL) || (tree->link_start == EMBED_NULL) ||
+                (tree->arm_forward == EMBED_NULL))
             {
                 continue;
             }
@@ -157,21 +158,22 @@ unsigned int focus_links(TreeFrame *frames, unsigned int frame_count, unsigned i
 static int settle_links(TreeFrame *earlier, const TreeFrame *later)
 {
     const unsigned int objects = earlier->object_count;
-    if ((earlier->pool_start == NULL) || (earlier->link_start == NULL))
+    if ((earlier->pool_start == EMBED_NULL) || (earlier->link_start == EMBED_NULL))
     {
         return 1;
     }
-    unsigned int *const object_entry = (unsigned int *)platform_cell_taken(
-        ((embed_word)objects + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const object_entry =
+        (unsigned int *)platform_cell_taken(((embed_word)objects + 1u) * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const turned = (unsigned char *)platform_cell_cleared(
         (embed_word)earlier->pool_start[objects] + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const survivor =
-        (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const located =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((object_entry == NULL) || (turned == NULL) || (survivor == NULL) || (located == NULL))
+    unsigned long long *const located = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    if ((object_entry == EMBED_NULL) || (turned == EMBED_NULL) || (survivor == EMBED_NULL) || (located == EMBED_NULL))
     {
         platform_cell_released(object_entry, platform_place_g_program_owner);
         platform_cell_released(turned, platform_place_g_program_owner);
@@ -273,69 +275,70 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
     const unsigned int objects = earlier->object_count;
     const embed_word capacity = (embed_word)earlier->triple_count + (embed_word)earlier->leaf_count + 1u;
     unsigned int *const pool =
-        (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const cost =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const weight =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const under =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const cost = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const weight = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const under = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const stamp =
-        (unsigned int *)platform_cell_cleared((embed_word)later->object_count + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)later->object_count + 1u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const place =
-        (unsigned int *)platform_cell_cleared((embed_word)later->object_count + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)later->object_count + 1u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const votes = (rules->vote != 0)
-                                          ? (unsigned long long *)platform_cell_taken(
-                                                ((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                          : NULL;
-    unsigned long long *const target_voxels =
-        (unsigned long long *)platform_cell_cleared((embed_word)later->object_count + 1u, sizeof(unsigned long long),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned int leaf = 0u; (target_voxels != NULL) && (leaf < later->leaf_count); leaf += 1u)
+    unsigned long long *const votes =
+        (rules->vote != 0) ? (unsigned long long *)platform_cell_taken(
+                                 ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long),
+                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                           : EMBED_NULL;
+    unsigned long long *const target_voxels = (unsigned long long *)platform_cell_cleared(
+        (embed_word)later->object_count + 1u, EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    for (unsigned int leaf = 0u; (target_voxels != EMBED_NULL) && (leaf < later->leaf_count); leaf += 1u)
     {
         target_voxels[later->object_of[leaf]] += (unsigned long long)later->sizes[leaf];
     }
-    unsigned int *near_start = NULL;
-    unsigned int *nearby = NULL;
-    unsigned int *later_near_start = NULL;
-    unsigned int *later_nearby = NULL;
-    unsigned int *seen = NULL;
+    unsigned int *near_start = EMBED_NULL;
+    unsigned int *nearby = EMBED_NULL;
+    unsigned int *later_near_start = EMBED_NULL;
+    unsigned int *later_nearby = EMBED_NULL;
+    unsigned int *seen = EMBED_NULL;
     unsigned int mark = 0u;
     if (rules->web != 0)
     {
         const int joined = (frame_contacts(earlier, &near_start, &nearby) != 0) &&
                            (frame_contacts(later, &later_near_start, &later_nearby) != 0);
-        seen = (unsigned int *)platform_cell_cleared((embed_word)earlier->leaf_count + 2u, sizeof(unsigned int),
+        seen = (unsigned int *)platform_cell_cleared((embed_word)earlier->leaf_count + 2u, EMBED_SIZEOF(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((joined == 0) || (seen == NULL))
+        if ((joined == 0) || (seen == EMBED_NULL))
         {
             platform_cell_released(near_start, platform_place_g_program_owner);
             platform_cell_released(nearby, platform_place_g_program_owner);
             platform_cell_released(later_near_start, platform_place_g_program_owner);
             platform_cell_released(later_nearby, platform_place_g_program_owner);
             platform_cell_released(seen, platform_place_g_program_owner);
-            near_start = NULL;
-            nearby = NULL;
-            later_near_start = NULL;
-            later_nearby = NULL;
-            seen = NULL;
+            near_start = EMBED_NULL;
+            nearby = EMBED_NULL;
+            later_near_start = EMBED_NULL;
+            later_nearby = EMBED_NULL;
+            seen = EMBED_NULL;
         }
     }
     // The links and the pool last past this call with the frame, until the frame goes back. No call below the caller
     // holds that life: the persistent tier
     earlier->link_start = (unsigned int *)platform_cell_cleared(
-        (embed_word)objects + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_word)objects + 2u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     earlier->link_target = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((pool == NULL) || (cost == NULL) || (weight == NULL) || (under == NULL) || (stamp == NULL) || (place == NULL) ||
-        (target_voxels == NULL) || (earlier->link_start == NULL) || (earlier->link_target == NULL))
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if ((pool == EMBED_NULL) || (cost == EMBED_NULL) || (weight == EMBED_NULL) || (under == EMBED_NULL) ||
+        (stamp == EMBED_NULL) || (place == EMBED_NULL) || (target_voxels == EMBED_NULL) ||
+        (earlier->link_start == EMBED_NULL) || (earlier->link_target == EMBED_NULL))
     {
         platform_cell_released(pool, platform_place_g_program_owner);
         platform_cell_released(cost, platform_place_g_program_owner);
@@ -353,42 +356,42 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         return 0;
     }
     earlier->pool_start = (unsigned int *)platform_cell_cleared(
-        (embed_word)objects + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_word)objects + 2u, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     earlier->pool_target = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     earlier->pool_weight = (unsigned int *)platform_cell_taken(
-        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        capacity * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     earlier->pool_cost = (unsigned long long *)platform_cell_taken(
-        capacity * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if ((earlier->pool_start == NULL) || (earlier->pool_target == NULL) || (earlier->pool_weight == NULL) ||
-        (earlier->pool_cost == NULL))
+        capacity * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if ((earlier->pool_start == EMBED_NULL) || (earlier->pool_target == EMBED_NULL) ||
+        (earlier->pool_weight == EMBED_NULL) || (earlier->pool_cost == EMBED_NULL))
     {
         platform_cell_released(earlier->pool_start, platform_place_g_program_owner);
         platform_cell_released(earlier->pool_target, platform_place_g_program_owner);
         platform_cell_released(earlier->pool_weight, platform_place_g_program_owner);
         platform_cell_released(earlier->pool_cost, platform_place_g_program_owner);
-        earlier->pool_start = NULL;
-        earlier->pool_target = NULL;
-        earlier->pool_weight = NULL;
-        earlier->pool_cost = NULL;
+        earlier->pool_start = EMBED_NULL;
+        earlier->pool_target = EMBED_NULL;
+        earlier->pool_weight = EMBED_NULL;
+        earlier->pool_cost = EMBED_NULL;
     }
-    unsigned int *level = NULL;
-    if ((rules->damp != 0) && (earlier->forward_lag != NULL) && (earlier->leaf_count != 0u))
+    unsigned int *level = EMBED_NULL;
+    if ((rules->damp != 0) && (earlier->forward_lag != EMBED_NULL) && (earlier->leaf_count != 0u))
     {
-        level = (unsigned int *)platform_cell_cleared((embed_word)earlier->leaf_count + 2u, sizeof(unsigned int),
+        level = (unsigned int *)platform_cell_cleared((embed_word)earlier->leaf_count + 2u, EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     }
-    unsigned int *spectrum =
-        (level != NULL)
-            ? (unsigned int *)platform_cell_cleared((embed_word)DAMP_DIMENSIONS * DAMP_BANDS, sizeof(unsigned int),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
-    unsigned int *gain = (spectrum != NULL)
+    unsigned int *spectrum = (level != EMBED_NULL)
+                                 ? (unsigned int *)platform_cell_cleared(
+                                       (embed_word)DAMP_DIMENSIONS * DAMP_BANDS, EMBED_SIZEOF(unsigned int),
+                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                 : EMBED_NULL;
+    unsigned int *gain = (spectrum != EMBED_NULL)
                              ? (unsigned int *)platform_cell_cleared(
-                                   ((embed_word)earlier->leaf_count + 2u) * DAMP_DIMENSIONS, sizeof(unsigned int),
+                                   ((embed_word)earlier->leaf_count + 2u) * DAMP_DIMENSIONS, EMBED_SIZEOF(unsigned int),
                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                             : NULL;
-    if (gain != NULL)
+                             : EMBED_NULL;
+    if (gain != EMBED_NULL)
     {
         unsigned long long spread[DAMP_DIMENSIONS] = {0ULL, 0ULL, 0ULL};
         const unsigned long long counted = (unsigned long long)earlier->leaf_count;
@@ -429,14 +432,14 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
              member += 1u)
         {
             const unsigned int leaf = earlier->members[member];
-            const unsigned int first = (earlier->triple_start != NULL) ? earlier->triple_start[leaf] : 0u;
-            const unsigned int last = (earlier->triple_start != NULL) ? earlier->triple_start[leaf + 1u] : 0u;
+            const unsigned int first = (earlier->triple_start != EMBED_NULL) ? earlier->triple_start[leaf] : 0u;
+            const unsigned int last = (earlier->triple_start != EMBED_NULL) ? earlier->triple_start[leaf + 1u] : 0u;
             for (unsigned int pair = first; pair <= last; pair += 1u)
             {
-                const unsigned int quieter = (level != NULL) ? level[leaf] : 0u;
-                const int landing = ((earlier->forward != NULL) && (quieter == 0u)) ? earlier->forward[leaf] : -1;
+                const unsigned int quieter = (level != EMBED_NULL) ? level[leaf] : 0u;
+                const int landing = ((earlier->forward != EMBED_NULL) && (quieter == 0u)) ? earlier->forward[leaf] : -1;
                 s_link_counts.damp_landings +=
-                    (unsigned long long)((pair == last) && (quieter != 0u) && (earlier->forward != NULL) &&
+                    (unsigned long long)((pair == last) && (quieter != 0u) && (earlier->forward != EMBED_NULL) &&
                                          (earlier->forward[leaf] >= 0));
                 const int met = (pair < last) ? (int)earlier->triple_after[pair] : landing;
                 if (met < 0)
@@ -453,10 +456,11 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                 weight[place[target]] = (fresh != 0u) ? 0ULL : weight[place[target]];
                 cost[place[target]] = (fresh != 0u) ? 0xFFFFFFFFFFFFFFFFULL : cost[place[target]];
                 const unsigned int *const meeting =
-                    (earlier->triple_still != NULL) ? earlier->triple_still : earlier->triple_shared;
+                    (earlier->triple_still != EMBED_NULL) ? earlier->triple_still : earlier->triple_shared;
                 weight[place[target]] += (pair < last) ? ((unsigned long long)meeting[pair] >> quieter) : 0ULL;
-                const unsigned long long apart = leaf_disagreement(
-                    earlier, leaf, later, other, (gain != NULL) ? &gain[(embed_word)leaf * DAMP_DIMENSIONS] : NULL);
+                const unsigned long long apart =
+                    leaf_disagreement(earlier, leaf, later, other,
+                                      (gain != EMBED_NULL) ? &gain[(embed_word)leaf * DAMP_DIMENSIONS] : EMBED_NULL);
                 cost[place[target]] = (apart < cost[place[target]]) ? apart : cost[place[target]];
             }
         }
@@ -470,15 +474,15 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         {
             under[entry] = (source_voxels + target_voxels[pool[entry]]) - weight[entry];
         }
-        for (unsigned int entry = 0u; (votes != NULL) && (entry < filled); entry += 1u)
+        for (unsigned int entry = 0u; (votes != EMBED_NULL) && (entry < filled); entry += 1u)
         {
             votes[entry] = 0ULL;
         }
         for (unsigned int member = earlier->member_start[object];
-             (votes != NULL) && (member < earlier->member_start[object + 1u]); member += 1u)
+             (votes != EMBED_NULL) && (member < earlier->member_start[object + 1u]); member += 1u)
         {
             const unsigned int leaf = earlier->members[member];
-            const int landing = (earlier->forward != NULL) ? earlier->forward[leaf] : -1;
+            const int landing = (earlier->forward != EMBED_NULL) ? earlier->forward[leaf] : -1;
             const unsigned int target = (landing >= 0) ? later->object_of[(unsigned int)landing] : 0u;
             const unsigned int known = (unsigned int)((landing >= 0) && (stamp[target] == (object + 1u)));
             votes[place[target]] += (known != 0u) ? 1ULL : 0ULL;
@@ -489,23 +493,23 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             const int carried = (rules->share != 0)
                                     ? ((weight[entry] * under[leader]) > (weight[leader] * under[entry]))
                                     : (weight[entry] > weight[leader]);
-            const int ahead = (votes != NULL) ? ((votes[entry] > votes[leader]) ||
-                                                 ((votes[entry] == votes[leader]) && (carried != 0)))
-                                              : carried;
+            const int ahead = (votes != EMBED_NULL) ? ((votes[entry] > votes[leader]) ||
+                                                       ((votes[entry] == votes[leader]) && (carried != 0)))
+                                                    : carried;
             leader = (ahead != 0) ? entry : leader;
         }
         unsigned int company = 0u;
-        for (unsigned int entry = 0u; (near_start != NULL) && (entry < filled); entry += 1u)
+        for (unsigned int entry = 0u; (near_start != EMBED_NULL) && (entry < filled); entry += 1u)
         {
             const int same = ((cost[entry] >> LINK_MAGNITUDE_BITS) == (cost[leader] >> LINK_MAGNITUDE_BITS));
             const int close = ((weight[entry] * 2ULL) >= weight[leader]);
             company += (unsigned int)((same != 0) && (close != 0) && (entry != leader));
         }
         const unsigned int members = earlier->member_start[object + 1u] - earlier->member_start[object];
-        const int queries_web = (near_start != NULL) && (company != 0u) && (members <= WEB_MEMBERS);
+        const int queries_web = (near_start != EMBED_NULL) && (company != 0u) && (members <= WEB_MEMBERS);
         s_link_counts.web_queried += (unsigned long long)(queries_web != 0);
         s_link_counts.web_capped +=
-            (unsigned long long)((near_start != NULL) && (company != 0u) && (members > WEB_MEMBERS));
+            (unsigned long long)((near_start != EMBED_NULL) && (company != 0u) && (members > WEB_MEMBERS));
         unsigned int followed = leader;
         unsigned long long max = 0ULL;
         if (queries_web != 0)
@@ -595,31 +599,31 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         }
         earlier->link_start[object + 1u] = web_found;
         written += web_found;
-        for (unsigned int entry = 0u; (earlier->pool_target != NULL) && (entry < filled); entry += 1u)
+        for (unsigned int entry = 0u; (earlier->pool_target != EMBED_NULL) && (entry < filled); entry += 1u)
         {
             earlier->pool_target[gathered + entry] = pool[entry];
             earlier->pool_weight[gathered + entry] = (unsigned int)weight[entry];
             earlier->pool_cost[gathered + entry] = cost[entry];
         }
-        gathered += (earlier->pool_target != NULL) ? filled : 0u;
+        gathered += (earlier->pool_target != EMBED_NULL) ? filled : 0u;
         earlier->pool_start[object + 1u] = gathered;
     }
     for (unsigned int object = 0u; object < objects; object += 1u)
     {
         earlier->link_start[object + 1u] += earlier->link_start[object];
     }
-    if ((rules->mutual != 0) && (earlier->pool_start != NULL) && (later->backward != NULL) &&
-        (later->member_start != NULL))
+    if ((rules->mutual != 0) && (earlier->pool_start != EMBED_NULL) && (later->backward != EMBED_NULL) &&
+        (later->member_start != EMBED_NULL))
     {
         unsigned int *const chooses =
-            (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned int),
+            (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned int),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned long long *const reached =
-            (unsigned long long *)platform_cell_cleared((embed_word)objects + 2u, sizeof(unsigned long long),
+            (unsigned long long *)platform_cell_cleared((embed_word)objects + 2u, EMBED_SIZEOF(unsigned long long),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned char *const claimed = (unsigned char *)platform_cell_cleared(
             (embed_word)later->object_count + 2u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((chooses != NULL) && (reached != NULL) && (claimed != NULL))
+        if ((chooses != EMBED_NULL) && (reached != EMBED_NULL) && (claimed != EMBED_NULL))
         {
             for (unsigned int target = 0u; target < later->object_count; target += 1u)
             {
@@ -694,17 +698,17 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         platform_cell_released(reached, platform_place_g_program_owner);
         platform_cell_released(claimed, platform_place_g_program_owner);
     }
-    if ((rules->forest != 0) && (earlier->pool_start != NULL) && (earlier->link_start != NULL))
+    if ((rules->forest != 0) && (earlier->pool_start != EMBED_NULL) && (earlier->link_start != EMBED_NULL))
     {
         const unsigned int capacity = earlier->pool_start[objects];
         unsigned long long *const order =
-            (unsigned long long *)platform_cell_taken(((embed_word)capacity + 1u) * sizeof(unsigned long long),
+            (unsigned long long *)platform_cell_taken(((embed_word)capacity + 1u) * EMBED_SIZEOF(unsigned long long),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned char *const taken = (unsigned char *)platform_cell_cleared(
             (embed_word)later->object_count + 2u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned char *const settled = (unsigned char *)platform_cell_cleared(
             (embed_word)objects + 2u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((order != NULL) && (taken != NULL) && (settled != NULL))
+        if ((order != EMBED_NULL) && (taken != EMBED_NULL) && (settled != EMBED_NULL))
         {
             unsigned int order_count = 0u;
             for (unsigned int own = 0u; own < objects; own += 1u)
@@ -772,34 +776,35 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
 
 int link_objects(TreeFrame *earlier, const TreeFrame *later, const TreeRules *rules)
 {
-    unsigned long long *const candidate =
-        (unsigned long long *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const confirmed =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->leaf_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const candidate = (unsigned long long *)platform_cell_taken(
+        ((embed_word)earlier->leaf_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const confirmed = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->leaf_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const incoming =
-        (unsigned int *)platform_cell_cleared((embed_word)later->object_count + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)later->object_count + 1u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // The links last past this call with the frame, until the frame goes back. No call below the caller holds that
     // life: the persistent tier
     earlier->link_start =
-        (unsigned int *)platform_cell_cleared((embed_word)earlier->object_count + 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)earlier->object_count + 2u, EMBED_SIZEOF(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     earlier->link_target =
-        (unsigned int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned int *const mutual =
-        (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const weight =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const under =
-        (unsigned long long *)platform_cell_taken(((embed_word)later->object_count + 1u) * sizeof(unsigned long long),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((candidate == NULL) || (confirmed == NULL) || (incoming == NULL) || (earlier->link_start == NULL) ||
-        (earlier->link_target == NULL) || (mutual == NULL) || (weight == NULL) || (under == NULL))
+    unsigned long long *const weight = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const under = (unsigned long long *)platform_cell_taken(
+        ((embed_word)later->object_count + 1u) * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    if ((candidate == EMBED_NULL) || (confirmed == EMBED_NULL) || (incoming == EMBED_NULL) ||
+        (earlier->link_start == EMBED_NULL) || (earlier->link_target == EMBED_NULL) || (mutual == EMBED_NULL) ||
+        (weight == EMBED_NULL) || (under == EMBED_NULL))
     {
         platform_cell_released(candidate, platform_place_g_program_owner);
         platform_cell_released(confirmed, platform_place_g_program_owner);
@@ -855,8 +860,8 @@ int link_objects(TreeFrame *earlier, const TreeFrame *later, const TreeRules *ru
             {
                 const unsigned long long sought = ((unsigned long long)target << 32u) | source;
                 const void *const found = platform_sorted_found(&sought, confirmed, confirmations,
-                                                                sizeof(unsigned long long), engine_order_keys);
-                retain = (found != NULL);
+                                                                EMBED_SIZEOF(unsigned long long), engine_order_keys);
+                retain = (found != EMBED_NULL);
                 if ((retain == 0) && (rules->merge_target != 0))
                 {
                     retain = (incoming[target] >= 2u);

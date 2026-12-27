@@ -22,7 +22,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_refused) ? EMBED_NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 #define g_platform_guard s_test_guard
@@ -55,7 +55,7 @@ static void reported(const EachEventCfg *args)
     const RunEvent *const event = args->event;
     if (event->type == RUN_EVENT_LINE)
     {
-        VerbaLinea line = {s_lines, sizeof(s_lines), s_lines_at};
+        VerbaLinea line = {s_lines, EMBED_SIZEOF(s_lines), s_lines_at};
         mmgr_line_ch(&line, '\n');
         mmgr_line_put(&line, event->text);
         if (mmgr_line_finish(&line) != 0ULL)
@@ -71,9 +71,9 @@ static void reported(const EachEventCfg *args)
         s_stopped = event->stopped;
         s_views = event->view_count;
         s_made[0] = '\0';
-        if (event->made != NULL)
+        if (event->made != EMBED_NULL)
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_made, .src = event->made, .cap = sizeof(s_made)});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_made, .src = event->made, .cap = EMBED_SIZEOF(s_made)});
         }
     }
 }
@@ -83,18 +83,20 @@ static void job_begun(const char *id, const char *opens)
 {
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 8u,
                .params = s_params, .params_max = 8u, .steps = s_steps, .steps_max = 8u, .request = s_args,
-               .args_max = 8u, .lists = s_lists, .lists_max = 16u, .text_out = s_text, .text_max = sizeof(s_text));
+               .args_max = 8u, .lists = s_lists, .lists_max = 16u, .text_out = s_text,
+               .text_max = EMBED_SIZEOF(s_text));
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = id, .group = "check",
                      .title = id, .file = "", .about = "", .opens = opens);
     EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
 }
 
-// a step of the job: the bash script `script` of the tree, or the program the build made where `script` is NULL
+// a step of the job: the bash script `script` of the tree, or the program the build made where `script` is EMBED_NULL
 static void step_put(const char *script)
 {
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog,
-               .text = (script != NULL) ? script : "", .program = (script != NULL) ? PROGRAM_BASH : PROGRAM_CREATED,
-               .tool_program = NULL, .system = 0);
+               .text = (script != EMBED_NULL) ? script : "",
+               .program = (script != EMBED_NULL) ? PROGRAM_BASH : PROGRAM_CREATED, .tool_program = EMBED_NULL,
+               .system = 0);
 }
 
 // the job started in the tree and waited for: 1 where it started
@@ -106,9 +108,9 @@ static int started(void)
     s_lines_at = 0ULL;
     s_ended = 0;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     if (!EMBED_CALL(runner_err_msg.runs_start, RunnerErrMsgCfg, .err_msg = &err_msg, .root = s_root,
-                    .catalog = &s_catalog, .job = 0u, .values = &s_values, .sink = (RunSink){reported, NULL},
+                    .catalog = &s_catalog, .job = 0u, .values = &s_values, .sink = (RunSink){reported, EMBED_NULL},
                     .run_number_pointer = &s_run))
     {
         return 0;
@@ -147,7 +149,7 @@ void test_a_step_that_fails_ends_the_run_with_its_code_and_the_steps_after_it_do
     TEST_ASSERT_EQUAL_INT64(3LL, s_code);
     CLI_TEST_ASSERT_CONTAINS("first", s_lines);
     TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_lines, .cap = sizeof(s_lines), .other = "second", .other_cap = POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_lines, .cap = EMBED_SIZEOF(s_lines), .other = "second", .other_cap = POOL_BYTES}));
 }
 
 void test_a_job_that_opens_views_ends_with_the_pages_its_steps_wrote(void)
@@ -169,7 +171,7 @@ static void hello_tree(const char *line, int fails)
 {
     cli_unity_file(s_root, "package.json", "{}\n");
     char script[512];
-    VerbaLinea text = {script, sizeof(script), 0ULL};
+    VerbaLinea text = {script, EMBED_SIZEOF(script), 0ULL};
     if (fails)
     {
         mmgr_line_put(&text, "echo no build\nexit 1\n");
@@ -192,7 +194,7 @@ void test_a_job_that_builds_a_program_runs_it_and_ends_with_its_path(void)
     hello_tree("hi there", 0);
     job_begun("executable/package.json:hello", "program");
     step_put("make.sh");
-    step_put(NULL);
+    step_put(EMBED_NULL);
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_EQUAL_INT64_MESSAGE(0LL, s_code, s_lines);
     CLI_TEST_ASSERT_CONTAINS("hi there", s_lines);
@@ -207,7 +209,7 @@ void test_a_build_that_fails_makes_no_program_and_says_what_to_look_at(void)
     hello_tree("", 1);
     job_begun("executable/package.json:hello", "program");
     step_put("make.sh");
-    step_put(NULL);
+    step_put(EMBED_NULL);
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_NOT_EQUAL_INT64(0LL, s_code);
     TEST_ASSERT_EQUAL_STRING("", s_made);
@@ -221,12 +223,12 @@ void test_a_program_the_build_did_not_make_is_not_run(void)
     hello_tree("hi", 0);
     job_begun("executable/package.json:missing", "program");
     step_put("make.sh");
-    step_put(NULL);
+    step_put(EMBED_NULL);
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_FALSE(s_has_code);
     // a job whose id names no build script finds no program either
     job_begun("check/plain", "program");
-    step_put(NULL);
+    step_put(EMBED_NULL);
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_FALSE(s_has_code);
 }
@@ -241,10 +243,10 @@ void test_a_run_stopped_ends_stopped(void)
     step_put("long.sh");
     s_ended = 0;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(runner_err_msg.runs_start, RunnerErrMsgCfg, .err_msg = &err_msg, .root = s_root,
                                 .catalog = &s_catalog, .job = 0u, .values = &s_values,
-                                .sink = (RunSink){reported, NULL}, .run_number_pointer = &s_run));
+                                .sink = (RunSink){reported, EMBED_NULL}, .run_number_pointer = &s_run));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
     TEST_ASSERT_TRUE(EMBED_CALL(runner_err_msg_run_number.runs_stop, RunnerErrMsgRunNumberCfg, .run_number = s_run,
                                 .err_msg = &err_msg));
@@ -295,9 +297,9 @@ void test_a_job_whose_step_passes_its_room_does_not_start(void)
     step_put("x.sh");
     // one literal word past the room of the words' text
     static char s_long[WORDS_TEXT + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = EMBED_SIZEOF(s_long) - 1u});
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_LIT, .a = s_long,
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+               .b = EMBED_NULL, .c = EMBED_NULL, .d = EMBED_NULL, .separated = 0);
     // the runner checks each step's command before the run starts
     TEST_ASSERT_FALSE(started());
 }

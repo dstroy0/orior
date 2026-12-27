@@ -29,10 +29,10 @@ static unsigned int names_open(const R2dSkeletonEditorShown *shown)
     return (exported && (names_list(row) != REDDO2D_NONE)) ? row : REDDO2D_NONE;
 }
 
-// the name of the row `row` of the tree, NULL past its rows
+// the name of the row `row` of the tree, EMBED_NULL past its rows
 static const char *names_named(const R2dSkeletonEditorShown *shown, unsigned int row)
 {
-    return (row < shown->rows) ? shown->tree[row].name : NULL;
+    return (row < shown->rows) ? shown->tree[row].name : EMBED_NULL;
 }
 
 // `name` put into the row `row` of the settings
@@ -67,7 +67,7 @@ void skeletonview_export_names_laid(const SkeletonviewCtx *args)
     {
         // the entries of a list on show are a few, far inside an int
         const int down = (int)(entry + 1u) * field.height;
-        parts[R2D_SKELETONVIEW_EXPORT_NAME + entry] = (names_named(shown, shown->lists.rows[list][entry]) != NULL)
+        parts[R2D_SKELETONVIEW_EXPORT_NAME + entry] = (names_named(shown, shown->lists.rows[list][entry]) != EMBED_NULL)
                                                           ? (Rect){field.x, field.y + down, field.width, field.height}
                                                           : (Rect){0, 0, 0, 0};
     }
@@ -79,7 +79,7 @@ unsigned int skeletonview_export_names_press(const SkeletonviewCtx *args)
     if ((open != REDDO2D_NONE) && (args->at < R2D_SKELETON_LIST_ROWS))
     {
         const char *const name = names_named(args->shown, args->shown->lists.rows[names_list(open)][args->at]);
-        if (name != NULL)
+        if (name != EMBED_NULL)
         {
             names_put(open, name);
         }
@@ -119,8 +119,8 @@ void skeletonview_export_names_started(const SkeletonviewCtx *args)
         }
         const char *const text = EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = rows[at]);
         const char *const active = names_named(shown, shown->lists.active[list - R2D_SKELETON_LIST_ANIMATION_NAMES]);
-        const char *const name = (active != NULL) ? active : names_named(shown, shown->lists.rows[list][0]);
-        if ((text != NULL) && (text[0] == '\0') && (name != NULL))
+        const char *const name = (active != EMBED_NULL) ? active : names_named(shown, shown->lists.rows[list][0]);
+        if ((text != EMBED_NULL) && (text[0] == '\0') && (name != EMBED_NULL))
         {
             names_put(rows[at], name);
         }

@@ -54,7 +54,7 @@ unsigned int window_hands_named(const WindowHandsCfg *args)
         return 0u;
     }
     WindowHand *const hand = &s_hands.hands[free_hand - 1u];
-    VerbaLinea name = {hand->name, sizeof(hand->name), 0ULL};
+    VerbaLinea name = {hand->name, EMBED_SIZEOF(hand->name), 0ULL};
     mmgr_line_put(&name, args->name);
     if (mmgr_line_finish(&name) == 0ULL)
     {
@@ -117,16 +117,16 @@ int window_hands_drive(const WindowHandsCfg *args)
     const PointerDrive *const pointed = args->pointed;
     const unsigned int hand = args->hand;
     // the pointer is where the last input on the queue puts it, as the view's thread has not taken it yet
-    const Input *last = NULL;
-    for (unsigned int at = s_hands.driven_count; (at > 0u) && (last == NULL); at -= 1u)
+    const Input *last = EMBED_NULL;
+    for (unsigned int at = s_hands.driven_count; (at > 0u) && (last == EMBED_NULL); at -= 1u)
     {
-        last = (s_hands.driven[at - 1u].hand == hand) ? &s_hands.driven[at - 1u] : NULL;
+        last = (s_hands.driven[at - 1u].hand == hand) ? &s_hands.driven[at - 1u] : EMBED_NULL;
     }
     // the place a hand is at where nothing drove it yet: the pointer's for the first hand, the hand's own for the rest
     const int resting_x = (hand == 0u) ? args->x : s_hands.hands[hand - 1u].x;
     const int resting_y = (hand == 0u) ? args->y : s_hands.hands[hand - 1u].y;
-    const int x = (last != NULL) ? last->x : resting_x;
-    const int y = (last != NULL) ? last->y : resting_y;
+    const int x = (last != EMBED_NULL) ? last->x : resting_x;
+    const int y = (last != EMBED_NULL) ? last->y : resting_y;
     if (pointed->verb == POINTER_DRIVE_TO)
     {
         if (pointed->speed == 0u)

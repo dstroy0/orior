@@ -41,7 +41,7 @@ EMBED_INLINE void cli_extension(const NotebookCtx *args)
         EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
     out[0] = '\0';
-    if ((dot == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = dot + 1, .cap = POOL_BYTES}) >= 16u))
+    if ((dot == EMBED_NULL) || (cellul.len(&(CatenaFinitaCfg){.src = dot + 1, .cap = POOL_BYTES}) >= 16u))
     {
         return;
     }
@@ -57,14 +57,14 @@ const char *cli_notebook_comment(const CliNotebookCtx *args)
     static const char *const s_dashes[] = {"lua", "sql", "hs"};
     char extension[16];
     EMBED_CALL(cli_extension, NotebookCtx, .path = args->path, .out = extension);
-    for (unsigned int at = 0u; at < (sizeof(s_slashes) / sizeof(s_slashes[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_slashes) / EMBED_SIZEOF(s_slashes[0])); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = s_slashes[at], .cap = POOL_BYTES}))
         {
             return "//";
         }
     }
-    for (unsigned int at = 0u; at < (sizeof(s_dashes) / sizeof(s_dashes[0])); at += 1u)
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_dashes) / EMBED_SIZEOF(s_dashes[0])); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = s_dashes[at], .cap = POOL_BYTES}))
         {
@@ -86,7 +86,8 @@ const char *cli_notebook_line(const CliNotebookAtCtx *args)
     return (next < args->end) ? (next + 1) : next;
 }
 
-// whether the line from `from` to `to`, its spaces before it left off, starts with `mark`: where after it, else NULL
+// whether the line from `from` to `to`, its spaces before it left off, starts with `mark`: where after it, else
+// EMBED_NULL
 EMBED_INLINE const char *cli_on_mark(const NotebookCtx *args)
 {
     // the line's place lies at or before its end
@@ -97,7 +98,7 @@ EMBED_INLINE const char *cli_on_mark(const NotebookCtx *args)
     return (((unsigned long long)(args->to - from) >= length) &&
             (memor.cmp(&(MemoriaCfg){.src = from, .other = args->mark, .bytes = length}) == 0))
                ? (from + length)
-               : NULL;
+               : EMBED_NULL;
 }
 
 int cli_notebook_is(const CliNotebookPathCfg *args)
@@ -109,7 +110,7 @@ int cli_notebook_is(const CliNotebookPathCfg *args)
         return 1;
     }
     char mark[8];
-    VerbaLinea line = {mark, sizeof(mark), 0ULL};
+    VerbaLinea line = {mark, EMBED_SIZEOF(mark), 0ULL};
     mmgr_line_put(&line, EMBED_CALL(cli_notebook_internal.comment, CliNotebookCtx, .path = args->path));
     mmgr_line_put(&line, " %%");
     mmgr_line_finish(&line);
@@ -117,10 +118,10 @@ int cli_notebook_is(const CliNotebookPathCfg *args)
     const char *at = args->text;
     while (at < end)
     {
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const char *const next =
             EMBED_CALL(cli_notebook_at_internal.line, CliNotebookAtCtx, .at = at, .end = end, .stop = &stop);
-        if (EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = mark) != NULL)
+        if (EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = mark) != EMBED_NULL)
         {
             return 1;
         }
@@ -200,7 +201,7 @@ const char *cli_notebook_source(const CliNotebookJsonCellCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_read,
                                       .object = args->cell, .name = "source"),
                    .length_pointer = length);
-    if (source == NULL)
+    if (source == EMBED_NULL)
     {
         *length = 0ULL;
         return "";
@@ -285,7 +286,7 @@ static void cli_cell_finish(const NotebookCtx *args)
     const char *at = args->from;
     while (at < args->to)
     {
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const char *const next =
             EMBED_CALL(cli_notebook_at_internal.line, CliNotebookAtCtx, .at = at, .end = args->to, .stop = &stop);
         const char *line = at;
@@ -335,12 +336,12 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     // the rest lies at or before its end
     rest += cellul.span(&(CatenaFinitaCfg){.src = rest, .cap = (embed_word)(end - rest), .other = TEXT_WHITE});
     end -= cellul.span_last(&(CatenaFinitaCfg){.src = rest, .cap = (embed_word)(end - rest), .other = TEXT_WHITE});
-    const char *word_text = NULL;
+    const char *word_text = EMBED_NULL;
     const char *after = end;
-    const char *found = NULL;
+    const char *found = EMBED_NULL;
     {
         const char *at = rest;
-        while ((found == NULL) && (at < end))
+        while ((found == EMBED_NULL) && (at < end))
         {
             const unsigned long long left = (unsigned long long)(end - at);
             if (((left >= 10u) && (memor.cmp(&(MemoriaCfg){.src = at, .other = "[markdown]", .bytes = 10u}) == 0)) ||
@@ -358,7 +359,7 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     }
     {
         const char *at = rest;
-        while ((found == NULL) && (at + 5 <= end))
+        while ((found == EMBED_NULL) && (at + 5 <= end))
         {
             if (memor.cmp(&(MemoriaCfg){.src = at, .other = "[raw]", .bytes = 5u}) == 0)
             {
@@ -369,12 +370,12 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
             at += 1;
         }
     }
-    const char *const named = (word_text != NULL) ? word_text : "code";
+    const char *const named = (word_text != EMBED_NULL) ? word_text : "code";
     *type = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
                        .text = named, .length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}));
     const unsigned long long start = json->used;
     EMBED_CALL(cli_piece, NotebookCtx, .json = json, .text = rest,
-               .length = (unsigned long long)(((found != NULL) ? found : end) - rest));
+               .length = (unsigned long long)(((found != EMBED_NULL) ? found : end) - rest));
     EMBED_CALL(cli_piece, NotebookCtx, .json = json, .text = after, .length = (unsigned long long)(end - after));
     // the call trims the title where it makes it, before it puts anything else after it
     const unsigned long long from =
@@ -396,7 +397,7 @@ EMBED_INLINE unsigned int executables_script_read(const NotebookCtx *args)
     const char *text = args->text;
     const char *const comment = EMBED_CALL(cli_notebook_internal.comment, CliNotebookCtx, .path = path);
     char mark[8];
-    VerbaLinea line = {mark, sizeof(mark), 0ULL};
+    VerbaLinea line = {mark, EMBED_SIZEOF(mark), 0ULL};
     mmgr_line_put(&line, comment);
     mmgr_line_put(&line, " %%");
     mmgr_line_finish(&line);
@@ -408,16 +409,16 @@ EMBED_INLINE unsigned int executables_script_read(const NotebookCtx *args)
     unsigned int type = JSON_NONE;
     unsigned int title = JSON_NONE;
     const char *header_end = end;
-    const char *body = NULL;
-    const char *body_end = NULL;
+    const char *body = EMBED_NULL;
+    const char *body_end = EMBED_NULL;
     const char *at = text;
     while (at < end)
     {
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const char *const next =
             EMBED_CALL(cli_notebook_at_internal.line, CliNotebookAtCtx, .at = at, .end = end, .stop = &stop);
         const char *const rest = EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = mark);
-        if (rest != NULL)
+        if (rest != EMBED_NULL)
         {
             if (type != JSON_NONE)
             {
@@ -433,7 +434,7 @@ EMBED_INLINE unsigned int executables_script_read(const NotebookCtx *args)
         else if ((type == JSON_NONE) &&
                  (cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(stop - at), .other = TEXT_WHITE}) <
                   (embed_word)(stop - at)) &&
-                 (EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = comment) == NULL))
+                 (EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = comment) == EMBED_NULL))
         {
             // the first line of code before any mark begins a code cell with no title, and the header ends before it
             header_end = at;
@@ -462,7 +463,7 @@ EMBED_INLINE unsigned int executables_script_read(const NotebookCtx *args)
     at = text;
     while (at < header_end)
     {
-        const char *stop = NULL;
+        const char *stop = EMBED_NULL;
         const char *const next =
             EMBED_CALL(cli_notebook_at_internal.line, CliNotebookAtCtx, .at = at, .end = header_end, .stop = &stop);
         EMBED_CALL(cli_piece, NotebookCtx, .json = json, .text = at, .length = (unsigned long long)(stop - at));
@@ -525,7 +526,7 @@ unsigned int cli_notebook_read(const CliNotebookPathCfg *args)
         return book;
     }
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea reason = {why, sizeof(why), 0ULL};
+    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int book = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
                                          .json = args->json, .text = args->text, .size = args->size,
                                          .tokens = args->tokens, .tokens_max = args->tokens_max, .err_msg = &reason);

@@ -32,19 +32,19 @@ static unsigned int next_of(unsigned int most)
 // 1 where the mask of `width` pixels has the pixel `x`, `y`
 static int mask_has(const PackMask *mask, unsigned int x, unsigned int y)
 {
-    return (mask->bits == NULL) ||
+    return (mask->bits == EMBED_NULL) ||
            (((mask->bits[(y * PACK_GROUND_WORDS(mask->width)) + (x / 64u)] >> (x % 64u)) & 1ULL) != 0ULL);
 }
 
 // a mask with one or two runs in each row, or a whole one
 static PackMask mask_made(void)
 {
-    PackMask mask = {1u + next_of(CHECK_MASK_WIDE), 1u + next_of(CHECK_MASK_HIGH), NULL};
+    PackMask mask = {1u + next_of(CHECK_MASK_WIDE), 1u + next_of(CHECK_MASK_HIGH), EMBED_NULL};
     if (next_of(4u) == 0u)
     {
         return mask;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_mask, .val = 0u, .bytes = sizeof(s_mask));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_mask, .val = 0u, .bytes = EMBED_SIZEOF(s_mask));
     for (unsigned int run = 0u; run < (2u * mask.height); run += 1u)
     {
         const unsigned int from = next_of(mask.width);
@@ -177,7 +177,7 @@ static unsigned int half_page_put(void *context, unsigned int page, const Raster
         return REDDO2D_TOO_LARGE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-               .bytes = (embed_word)raster->width * raster->height * sizeof(Color));
+               .bytes = (embed_word)raster->width * raster->height * EMBED_SIZEOF(Color));
     s_raster = (Raster){.width = raster->width, .height = raster->height, .pixels = s_page};
     return REDDO2D_READ;
 }

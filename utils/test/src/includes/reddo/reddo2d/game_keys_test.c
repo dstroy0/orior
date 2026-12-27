@@ -33,8 +33,8 @@ static unsigned int line_at(unsigned int line)
     unsigned int at = 0u;
     for (unsigned int seen = 1u; seen < line; seen += 1u)
     {
-        const char *const end =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_text + at, .cap = sizeof(s_text) - 1u - at, .byte = '\n');
+        const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_text + at,
+                                           .cap = EMBED_SIZEOF(s_text) - 1u - at, .byte = '\n');
         // the line end lies inside the text
         at = (unsigned int)(end - s_text) + 1u;
     }
@@ -44,11 +44,12 @@ static unsigned int line_at(unsigned int line)
 // the keys of the line `line` read into the table of the check, and the answer of the read
 static unsigned int keys_read(unsigned int line)
 {
-    return EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
-                      .at = line_at(line), .keys_out = s_keys, .keys_count_out = &s_count);
+    return EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = s_text,
+                      .length = (unsigned int)(EMBED_SIZEOF(s_text) - 1u), .at = line_at(line), .keys_out = s_keys,
+                      .keys_count_out = &s_count);
 }
 
-// the row of the key `key`, NULL where none
+// the row of the key `key`, EMBED_NULL where none
 static const Reddo2dGameKey *row_of(const char *key)
 {
     for (unsigned int at = 0u; at < s_count; at += 1u)
@@ -58,7 +59,7 @@ static const Reddo2dGameKey *row_of(const char *key)
             return &s_keys[at];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // whether the row of `key` holds the value `value`, keyed as `keyed`
@@ -67,7 +68,7 @@ static int row_holds(const char *key, const char *value, unsigned int keyed)
     const Reddo2dGameKey *const row = row_of(key);
     // a value of the check is below 64 bytes
     const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 64u);
-    return (row != NULL) && (row->at != REDDO2D_NONE) && (row->length == length) && (row->keyed == keyed) &&
+    return (row != EMBED_NULL) && (row->at != REDDO2D_NONE) && (row->length == length) && (row->keyed == keyed) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_text + row->at, .other = value, .bytes = (embed_word)length) ==
             0);
 }
@@ -76,7 +77,7 @@ static int row_holds(const char *key, const char *value, unsigned int keyed)
 static int row_empty(const char *key)
 {
     const Reddo2dGameKey *const row = row_of(key);
-    return (row != NULL) && (row->at == REDDO2D_NONE) && (row->from == REDDO2D_NONE);
+    return (row != EMBED_NULL) && (row->at == REDDO2D_NONE) && (row->from == REDDO2D_NONE);
 }
 
 int program_main(int word_count, char **words)

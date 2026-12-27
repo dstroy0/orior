@@ -63,8 +63,8 @@ extern "C"
     } DeflateZlibRecipe;
 
     // The bytes `in` as a zlib stream (RFC 1950) into `out`, as zlib 1.3.1 writes them under `recipe` with the input
-    // whole. `against`, where not NULL, holds the stream the writer must give, and bytes past it may follow. The writer
-    // then stops at the first byte that differs, and `out` may be NULL
+    // whole. `against`, where not EMBED_NULL, holds the stream the writer must give, and bytes past it may follow. The
+    // writer then stops at the first byte that differs, and `out` may be EMBED_NULL
     typedef struct
     {
         const unsigned char *in;

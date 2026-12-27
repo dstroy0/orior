@@ -142,16 +142,16 @@ typedef struct
 // the cells of the review `open` given back, and no review open there
 static void review_released(ReviewOpen *open)
 {
-    if (open->rows_cell != NULL)
+    if (open->rows_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(open->rows_cell, g_review_owner);
     }
-    if (open->texts_cell != NULL)
+    if (open->texts_cell != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(open->texts_cell, g_review_owner);
     }
-    open->rows_cell = NULL;
-    open->texts_cell = NULL;
+    open->rows_cell = EMBED_NULL;
+    open->texts_cell = EMBED_NULL;
     open->texts_bytes = 0ULL;
     open->rows = 0u;
     open->open = 0;
@@ -167,17 +167,18 @@ EMBED_INLINE unsigned int files_put(const ReviewCtx *args)
     return place;
 }
 
-// a file of the change put after the files: its path now and before, each after `at`. NULL where the files are full
+// a file of the change put after the files: its path now and before, each after `at`. EMBED_NULL where the files are
+// full
 EMBED_INLINE CliReviewFile *file_begun(const ReviewCtx *args)
 {
     CliReview *const review = &args->work->review;
     if (review->files >= CLI_REVIEW_FILES)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char joined[PATH_MAX_LEN];
     CliReviewFile *const file = &review->file[review->files];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
+    VerbaLinea line = {joined, EMBED_SIZEOF(joined), 0ULL};
     mmgr_line_put(&line, args->at);
     mmgr_line_put(&line, args->path);
     (void)mmgr_line_finish(&line);
@@ -201,7 +202,7 @@ EMBED_INLINE int git_text_put(const ReviewCtx *args)
     PlatformText text;
     platform_text_begun(&text, CLI_REVIEW_TEXT_CAPACITY, platform_place_g_review_owner, PLATFORM_TIER_TEMPORARY);
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea quiet = {why, sizeof(why), 0ULL};
+    VerbaLinea quiet = {why, EMBED_SIZEOF(why), 0ULL};
     int read = 0;
     if (args->type == 0u)
     {
@@ -236,15 +237,15 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
     ReviewWork *const work = args->work;
     EMBED_CALL(cli_git_root_found_repositories.repositories, CliGitRootFoundRepositoriesCfg, .root = args->root,
                .found_repositories_pointer = &work->repositories);
-    const char *repo = NULL;
+    const char *repo = EMBED_NULL;
     char folder[PATH_MAX_LEN];
-    for (unsigned int at = 0u; (repo == NULL) && (at < work->repositories.count); at += 1u)
+    for (unsigned int at = 0u; (repo == EMBED_NULL) && (at < work->repositories.count); at += 1u)
     {
         const char *const path =
             EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &work->repositories.text,
                        .at = work->repositories.item[at].path);
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea unread = {why, sizeof(why), 0ULL};
+        VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = path, .joined = folder);
         EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->touched.text);
         work->touched.count = 0u;
@@ -255,7 +256,7 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
             repo = path;
         }
     }
-    if (repo == NULL)
+    if (repo == EMBED_NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
                                                .out = args->err_msg,
@@ -265,7 +266,7 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
         return 0;
     }
     char prefix[PATH_MAX_LEN];
-    VerbaLinea before = {prefix, sizeof(prefix), 0ULL};
+    VerbaLinea before = {prefix, EMBED_SIZEOF(prefix), 0ULL};
     if (repo[0] != '\0')
     {
         mmgr_line_put(&before, repo);
@@ -282,7 +283,7 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
                                              : path;
         CliReviewFile *const file = EMBED_CALL(file_begun, ReviewCtx, .work = work, .files = args->files, .at = prefix,
                                                .path = path, .was_path = was);
-        if (file == NULL)
+        if (file == EMBED_NULL)
         {
             break;
         }
@@ -301,7 +302,7 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
 EMBED_INLINE void tree_read(const ReviewCtx *args)
 {
     ReviewWork *const work = args->work;
-    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = args->root, .repos = NULL, .count = 0u,
+    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = args->root, .repos = EMBED_NULL, .count = 0u,
                .named = 0, .found_changed_list_pointer = &work->changed);
     for (unsigned int index = 0u; index < work->changed.count; index += 1u)
     {
@@ -314,7 +315,7 @@ EMBED_INLINE void tree_read(const ReviewCtx *args)
         }
         CliReviewFile *const file = EMBED_CALL(file_begun, ReviewCtx, .work = work, .files = args->files, .at = "",
                                                .path = path, .was_path = path);
-        if (file == NULL)
+        if (file == EMBED_NULL)
         {
             break;
         }
@@ -322,11 +323,11 @@ EMBED_INLINE void tree_read(const ReviewCtx *args)
                                    .type = 0u, .at_out = &file->was, .size_out = &file->was_size);
         char full[PATH_MAX_LEN];
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = path, .joined = full);
-        Reply mapped = {NULL, 0ULL};
+        Reply mapped = {EMBED_NULL, 0ULL};
         if (EMBED_CALL(reply_path.read, ReplyPathCfg, .path = full, .reply_out = &mapped))
         {
             if ((mapped.size == 0ULL) ||
-                (memor.chr(&(MemoriaCfg){.src = mapped.text, .val = '\0', .bytes = mapped.size}) == NULL))
+                (memor.chr(&(MemoriaCfg){.src = mapped.text, .val = '\0', .bytes = mapped.size}) == EMBED_NULL))
             {
                 file->now =
                     EMBED_CALL(files_put, ReviewCtx, .files = args->files, .text = mapped.text, .size = mapped.size);
@@ -347,7 +348,7 @@ EMBED_INLINE void pieces_ordered(const ReviewCtx *args)
     const CliReview *const review = &work->review;
     const unsigned int count = review->pieces;
     const CliReviewPiece *const piece = review->piece;
-    memor.set(&(MemoriaCfg){.dst = work->caller_count, .val = 0, .bytes = count * sizeof(unsigned int)});
+    memor.set(&(MemoriaCfg){.dst = work->caller_count, .val = 0, .bytes = count * EMBED_SIZEOF(unsigned int)});
     for (unsigned int at = 0u; at < review->calls; at += 1u)
     {
         work->caller_count[review->call[at]] += 1u;
@@ -369,7 +370,7 @@ EMBED_INLINE void pieces_ordered(const ReviewCtx *args)
         }
     }
     // each piece's group by a breadth first walk of the calls either way, the groups in the order of their first pieces
-    memor.set(&(MemoriaCfg){.dst = work->group, .val = 0xff, .bytes = count * sizeof(unsigned int)});
+    memor.set(&(MemoriaCfg){.dst = work->group, .val = 0xff, .bytes = count * EMBED_SIZEOF(unsigned int)});
     work->groups = 0u;
     for (unsigned int start = 0u; start < count; start += 1u)
     {
@@ -404,7 +405,8 @@ EMBED_INLINE void pieces_ordered(const ReviewCtx *args)
         work->groups += 1u;
     }
     // each group's members in the order of their places, by a count of each group
-    memor.set(&(MemoriaCfg){.dst = work->group_first, .val = 0, .bytes = (work->groups + 1u) * sizeof(unsigned int)});
+    memor.set(
+        &(MemoriaCfg){.dst = work->group_first, .val = 0, .bytes = (work->groups + 1u) * EMBED_SIZEOF(unsigned int)});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         work->group_first[work->group[at] + 1u] += 1u;
@@ -413,7 +415,7 @@ EMBED_INLINE void pieces_ordered(const ReviewCtx *args)
     {
         work->group_first[group + 1u] += work->group_first[group];
     }
-    memor.set(&(MemoriaCfg){.dst = work->queue, .val = 0, .bytes = (work->groups + 1u) * sizeof(unsigned int)});
+    memor.set(&(MemoriaCfg){.dst = work->queue, .val = 0, .bytes = (work->groups + 1u) * EMBED_SIZEOF(unsigned int)});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int group = work->group[at];
@@ -469,7 +471,7 @@ EMBED_INLINE unsigned int lines_counted(const ReviewCtx *args)
     {
         const char *const newline =
             memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at});
-        if (newline == NULL)
+        if (newline == EMBED_NULL)
         {
             break;
         }
@@ -556,7 +558,7 @@ EMBED_INLINE int lines_positioned(const ReviewCtx *args)
     unsigned char *const cell =
         g_platform_guard->temporary_buf_alloc((16ULL * count) + (2ULL * args->size) + 2ULL, g_review_owner);
     *args->cell_out = cell;
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -571,8 +573,8 @@ EMBED_INLINE int lines_positioned(const ReviewCtx *args)
     return !lines->full;
 }
 
-// The next line of `side` put as a row of `type` after the rows where `kept` is not NULL, and counted. Its line in the
-// file is `line`, and its file's path is at `path_at`. A carriage return at its end stays out of its text
+// The next line of `side` put as a row of `type` after the rows where `kept` is not EMBED_NULL, and counted. Its line
+// in the file is `line`, and its file's path is at `path_at`. A carriage return at its end stays out of its text
 EMBED_INLINE void line_row(const ReviewCtx *args)
 {
     ReviewSide *const side = args->side;
@@ -580,21 +582,21 @@ EMBED_INLINE void line_row(const ReviewCtx *args)
     const unsigned long long left = side->size - side->at;
     const char *const newline = memor.chr(&(MemoriaCfg){.src = from, .val = '\n', .bytes = left});
     // the newline lies in the side's text, at or past its start
-    const unsigned long long whole = (newline != NULL) ? (unsigned long long)(newline - from) : left;
+    const unsigned long long whole = (newline != EMBED_NULL) ? (unsigned long long)(newline - from) : left;
     const unsigned long long length = ((whole != 0ULL) && (from[whole - 1ULL] == '\r')) ? (whole - 1ULL) : whole;
-    if (args->kept != NULL)
+    if (args->kept != EMBED_NULL)
     {
         // a line's place and bytes lie inside the texts, which an unsigned int counts
         args->kept[*args->count] = (ReviewKept){
             args->type, 0u, args->line, args->path_at, side->place + (unsigned int)side->at, (unsigned int)length};
     }
     *args->count += 1u;
-    side->at += whole + ((newline != NULL) ? 1ULL : 0ULL);
+    side->at += whole + ((newline != EMBED_NULL) ? 1ULL : 0ULL);
     side->line += 1u;
 }
 
-// The rows of the piece `piece`, put after the rows where `kept` is not NULL, and counted, with the bytes of its head
-// into `texts_used`. Its head row comes first, then its lines. The lines of a piece added or taken out come alone.
+// The rows of the piece `piece`, put after the rows where `kept` is not EMBED_NULL, and counted, with the bytes of its
+// head into `texts_used`. Its head row comes first, then its lines. The lines of a piece added or taken out come alone.
 // Those of another come as the shortest edit of its two texts. Texts too far apart show each line as taken out and put
 // in. 1, or 0 where the cells cannot meet the edit
 EMBED_INLINE int piece_rows(const ReviewCtx *args)
@@ -603,10 +605,10 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
     const CliReviewPiece *const piece = &review->piece[args->piece];
     const unsigned int how = EMBED_CALL(how_of, ReviewCtx, .work = args->work, .piece = args->piece);
     char head[REVIEW_HEAD_MAX];
-    VerbaLinea written = {head, sizeof(head), 0ULL};
+    VerbaLinea written = {head, EMBED_SIZEOF(head), 0ULL};
     EMBED_CALL(head_written, ReviewCtx, .work = args->work, .piece = args->piece, .out = &written);
     const unsigned long long length = mmgr_line_ok(&written) ? written.at : 0ULL;
-    if (args->kept != NULL)
+    if (args->kept != EMBED_NULL)
     {
         // the texts cell holds the pieces' texts and then the heads, below what an unsigned int counts
         args->kept[*args->count] = (ReviewKept){
@@ -640,8 +642,8 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
         return 1;
     }
     Lines lines[2];
-    unsigned char *cells[2] = {NULL, NULL};
-    ReviewHunks found = {NULL, 0u, 0u};
+    unsigned char *cells[2] = {EMBED_NULL, EMBED_NULL};
+    ReviewHunks found = {EMBED_NULL, 0u, 0u};
     const unsigned long long capacity = (unsigned long long)was_lines + now_lines + 1ULL;
     int ready = EMBED_CALL(lines_positioned, ReviewCtx, .text = was.text, .size = was.size, .lines = &lines[0],
                            .cell_out = &cells[0]) &&
@@ -650,7 +652,7 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
     if (ready)
     {
         found.hunk = g_platform_guard->temporary_buf_alloc(16ULL * capacity, g_review_owner);
-        ready = found.hunk != NULL;
+        ready = found.hunk != EMBED_NULL;
     }
     // a piece's lines are far fewer than an unsigned int counts
     found.capacity = (unsigned int)capacity;
@@ -666,8 +668,8 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
     }
     for (unsigned int at = 0u; ready && (at <= found.hunks); at += 1u)
     {
-        const unsigned int *const hunk = (at < found.hunks) ? (found.hunk + (4u * at)) : NULL;
-        const unsigned int now_from = (hunk != NULL) ? hunk[0] : now_lines;
+        const unsigned int *const hunk = (at < found.hunks) ? (found.hunk + (4u * at)) : EMBED_NULL;
+        const unsigned int now_from = (hunk != EMBED_NULL) ? hunk[0] : now_lines;
         while ((now.line < now_from) && (now.line < now_lines))
         {
             // a line both texts share moves the older side on with it
@@ -676,10 +678,10 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
             const char *const newline =
                 memor.chr(&(MemoriaCfg){.src = was.text + was.at, .val = '\n', .bytes = was.size - was.at});
             // the newline lies in the older text, at or past its start
-            was.at = (newline != NULL) ? ((unsigned long long)(newline - was.text) + 1ULL) : was.size;
+            was.at = (newline != EMBED_NULL) ? ((unsigned long long)(newline - was.text) + 1ULL) : was.size;
             was.line += 1u;
         }
-        if (hunk == NULL)
+        if (hunk == EMBED_NULL)
         {
             break;
         }
@@ -700,19 +702,19 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
     return ready;
 }
 
-// a gap row put after the rows where `kept` is not NULL, and counted
+// a gap row put after the rows where `kept` is not EMBED_NULL, and counted
 EMBED_INLINE void gap_row(const ReviewCtx *args)
 {
-    if (args->kept != NULL)
+    if (args->kept != EMBED_NULL)
     {
         args->kept[*args->count] = (ReviewKept){CLI_REVIEW_ROW_GAP, 0u, CLI_REVIEW_NONE, 0u, 0u, 0u};
     }
     *args->count += 1u;
 }
 
-// Every row put after the rows where `kept` is not NULL, and counted, with the bytes of their texts into `texts_used`.
-// The pieces come in their order, with a gap row before each group past the first. Then come the files named apart. 1,
-// or 0 where the cells cannot meet a piece's edit
+// Every row put after the rows where `kept` is not EMBED_NULL, and counted, with the bytes of their texts into
+// `texts_used`. The pieces come in their order, with a gap row before each group past the first. Then come the files
+// named apart. 1, or 0 where the cells cannot meet a piece's edit
 EMBED_INLINE int rows_laid(const ReviewCtx *args)
 {
     ReviewWork *const work = args->work;
@@ -742,7 +744,7 @@ EMBED_INLINE int rows_laid(const ReviewCtx *args)
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         // the texts cell holds the paths after the heads, below what an unsigned int counts
         const unsigned int place = (unsigned int)*args->texts_used;
-        if (args->kept != NULL)
+        if (args->kept != EMBED_NULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = args->texts + place, .src = path, .bytes = length});
             args->texts[place + length] = '\0';
@@ -754,12 +756,12 @@ EMBED_INLINE int rows_laid(const ReviewCtx *args)
     return 1;
 }
 
-// the bar's two sentences written into `open` for the change of the tree, or of commit `id` where it is not NULL
+// the bar's two sentences written into `open` for the change of the tree, or of commit `id` where it is not EMBED_NULL
 EMBED_INLINE void sentences_written(const ReviewCtx *args)
 {
-    VerbaLinea sides = {args->open->sides, sizeof(args->open->sides), 0ULL};
-    VerbaLinea empty = {args->open->empty, sizeof(args->open->empty), 0ULL};
-    if (args->id == NULL)
+    VerbaLinea sides = {args->open->sides, EMBED_SIZEOF(args->open->sides), 0ULL};
+    VerbaLinea empty = {args->open->empty, EMBED_SIZEOF(args->open->empty), 0ULL};
+    if (args->id == EMBED_NULL)
     {
         mmgr_line_put(&sides, command_line_message("diff-view-open.last-commit-then-working"));
         mmgr_line_put(&empty, command_line_message("diff-view-open.no-changes-since-commit"));
@@ -788,15 +790,15 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
     const CliReview *const review = &work->review;
     unsigned int count = 0u;
     unsigned long long texts_used = 0ULL;
-    if (!EMBED_CALL(rows_laid, ReviewCtx, .work = work, .kept = NULL, .count = &count, .texts_used = &texts_used))
+    if (!EMBED_CALL(rows_laid, ReviewCtx, .work = work, .kept = EMBED_NULL, .count = &count, .texts_used = &texts_used))
     {
         return 0;
     }
-    const unsigned long long rows_bytes = ((unsigned long long)count * sizeof(ReviewKept)) + 1ULL;
+    const unsigned long long rows_bytes = ((unsigned long long)count * EMBED_SIZEOF(ReviewKept)) + 1ULL;
     const unsigned long long texts_bytes = texts_used + 1ULL;
     ReviewKept *const kept = g_platform_guard->temporary_buf_alloc(rows_bytes, g_review_owner);
     char *const texts = g_platform_guard->temporary_buf_alloc(texts_bytes, g_review_owner);
-    int laid = (kept != NULL) && (texts != NULL);
+    int laid = (kept != EMBED_NULL) && (texts != EMBED_NULL);
     if (laid)
     {
         memor.cpy(&(MemoriaCfg){.dst = texts, .src = review->texts, .bytes = review->texts_used});
@@ -808,7 +810,7 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
     {
         args->open->rows_cell = g_platform_guard->movable_buf_alloc(rows_bytes, g_review_owner);
         args->open->texts_cell = g_platform_guard->movable_buf_alloc(texts_bytes, g_review_owner);
-        laid = (args->open->rows_cell != NULL) && (args->open->texts_cell != NULL);
+        laid = (args->open->rows_cell != EMBED_NULL) && (args->open->texts_cell != EMBED_NULL);
     }
     if (laid)
     {
@@ -845,11 +847,12 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
     unsigned int *const calls =
         (texts_bytes <= CLI_REVIEW_TEXTS_MAX)
             ? g_platform_guard->temporary_buf_alloc(
-                  ((unsigned long long)CLI_REVIEW_CALLS * sizeof(unsigned int)) + texts_bytes, g_review_owner)
-            : NULL;
-    void *const compared =
-        (calls != NULL) ? g_platform_guard->temporary_buf_alloc(cli_review_compared_bytes(), g_review_owner) : NULL;
-    int compared_whole = compared != NULL;
+                  ((unsigned long long)CLI_REVIEW_CALLS * EMBED_SIZEOF(unsigned int)) + texts_bytes, g_review_owner)
+            : EMBED_NULL;
+    void *const compared = (calls != EMBED_NULL)
+                               ? g_platform_guard->temporary_buf_alloc(cli_review_compared_bytes(), g_review_owner)
+                               : EMBED_NULL;
+    int compared_whole = compared != EMBED_NULL;
     if (compared_whole)
     {
         review->call = calls;
@@ -875,18 +878,18 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
 // `err_msg`, and `open` then has no review
 static int review_read(const ReviewCtx *args)
 {
-    ReviewWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(ReviewWork), g_review_owner);
-    if (work == NULL)
+    ReviewWork *const work = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(ReviewWork), g_review_owner);
+    if (work == EMBED_NULL)
     {
         EMBED_CALL(memory_refused, ReviewCtx, .err_msg = args->err_msg);
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(ReviewWork)});
+    memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = EMBED_SIZEOF(ReviewWork)});
     CliReview *const review = &work->review;
     PlatformText files;
     platform_text_begun(&files, CLI_REVIEW_TEXT, platform_place_g_review_owner, PLATFORM_TIER_MOVABLE);
     int opened = 1;
-    if (args->id != NULL)
+    if (args->id != EMBED_NULL)
     {
         opened = EMBED_CALL(commit_read, ReviewCtx, .work = work, .files = &files, .root = args->root, .id = args->id,
                             .err_msg = args->err_msg);
@@ -896,7 +899,7 @@ static int review_read(const ReviewCtx *args)
         EMBED_CALL(tree_read, ReviewCtx, .work = work, .files = &files, .root = args->root);
     }
     // the files' texts past CLI_REVIEW_TEXT bytes, or a copy that the pool cannot meet, refuse the review
-    const int whole = mmgr_line_ok(&files.line) && (platform_text_bytes(&files) != NULL);
+    const int whole = mmgr_line_ok(&files.line) && (platform_text_bytes(&files) != EMBED_NULL);
     if (opened && !whole)
     {
         EMBED_CALL(memory_refused, ReviewCtx, .err_msg = args->err_msg);
@@ -925,9 +928,9 @@ static void review_gathered(void *context)
 {
     // Explicit cast reads the context as the read that the work names
     ReviewRead *const read = (ReviewRead *)context;
-    VerbaLinea why = {read->why, sizeof(read->why), 0ULL};
+    VerbaLinea why = {read->why, EMBED_SIZEOF(read->why), 0ULL};
     (void)EMBED_CALL(review_read, ReviewCtx, .open = &read->built, .root = read->ask.root,
-                     .id = read->ask.named ? read->ask.commit : NULL, .err_msg = &why);
+                     .id = read->ask.named ? read->ask.commit : EMBED_NULL, .err_msg = &why);
     read->why_length = mmgr_line_finish(&why);
 }
 
@@ -947,9 +950,9 @@ static void review_begun(void)
 
 int cli_review_begin(const CliReviewOpenCfg *args)
 {
-    s_read.next.named = args->commit != NULL;
-    VerbaLinea root = {s_read.next.root, sizeof(s_read.next.root), 0ULL};
-    VerbaLinea commit = {s_read.next.commit, sizeof(s_read.next.commit), 0ULL};
+    s_read.next.named = args->commit != EMBED_NULL;
+    VerbaLinea root = {s_read.next.root, EMBED_SIZEOF(s_read.next.root), 0ULL};
+    VerbaLinea commit = {s_read.next.commit, EMBED_SIZEOF(s_read.next.commit), 0ULL};
     mmgr_line_put(&root, args->root);
     mmgr_line_put(&commit, s_read.next.named ? args->commit : "");
     const int fits = mmgr_line_ok(&root) && mmgr_line_ok(&commit);
@@ -986,7 +989,7 @@ int cli_review_ended(const CliReviewOpenCfg *args)
         review_begun();
         return 0;
     }
-    if ((args->root == NULL) ||
+    if ((args->root == EMBED_NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = s_read.ask.root, .other = args->root, .cap = PATH_MAX_LEN}))
     {
         // the window opened another tree since
@@ -1041,9 +1044,9 @@ int cli_review_row(const CliReviewRowCfg *args)
     ReviewKept kept;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_open.rows_cell,
-                            .offset = (unsigned long long)args->at * sizeof(ReviewKept),
+                            .offset = (unsigned long long)args->at * EMBED_SIZEOF(ReviewKept),
                             .dst = &kept,
-                            .bytes = sizeof(kept)});
+                            .bytes = EMBED_SIZEOF(kept)});
     row->type = kept.type;
     row->how = kept.how;
     row->line = kept.line;

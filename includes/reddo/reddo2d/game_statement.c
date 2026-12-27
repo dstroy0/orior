@@ -40,7 +40,7 @@ const StatementWords *game_statements(void)
 
 // the words that the name of an object must not begin with
 static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game", "layer", "draw_text"};
-static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
+static const StatementWords s_kept_words = {s_kept, (unsigned int)(EMBED_SIZEOF(s_kept) / EMBED_SIZEOF(s_kept[0]))};
 
 // The tables of words of the keys of an object. First come the sources of the shape of a caster, in the order of
 // REDDO2D_CASTER_*. Then come the casting options, in the order of REDDO2D_CASTING_*, and the materials, in the order
@@ -49,9 +49,9 @@ static const char *const s_casters[] = {"none", "shape_editor", "sprite_renderer
 static const char *const s_castings[] = {"self_shadow", "cast_shadow", "cast_and_self_shadow", "none"};
 static const char *const s_materials[] = {"lit", "unlit"};
 static const StatementWords s_object_tables[3] = {
-    {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))},
-    {s_castings, (unsigned int)(sizeof(s_castings) / sizeof(s_castings[0]))},
-    {s_materials, (unsigned int)(sizeof(s_materials) / sizeof(s_materials[0]))}};
+    {s_casters, (unsigned int)(EMBED_SIZEOF(s_casters) / EMBED_SIZEOF(s_casters[0]))},
+    {s_castings, (unsigned int)(EMBED_SIZEOF(s_castings) / EMBED_SIZEOF(s_castings[0]))},
+    {s_materials, (unsigned int)(EMBED_SIZEOF(s_materials) / EMBED_SIZEOF(s_materials[0]))}};
 
 // The words of the statements of the camera. First come the crops, in the order of REDDO2D_CROP_*. Then come the snaps,
 // in the order of REDDO2D_SNAPPING_*, and the filters, in the order of REDDO2D_FILTER_*
@@ -59,9 +59,9 @@ static const char *const s_crops[] = {"none", "pillarbox", "letterbox", "windowb
 static const char *const s_snappings[] = {"none", "pixel_snapping", "upscale_render_texture"};
 static const char *const s_filters[] = {"retro_aa", "point"};
 static const StatementWords s_camera_words[3] = {
-    {s_crops, (unsigned int)(sizeof(s_crops) / sizeof(s_crops[0]))},
-    {s_snappings, (unsigned int)(sizeof(s_snappings) / sizeof(s_snappings[0]))},
-    {s_filters, (unsigned int)(sizeof(s_filters) / sizeof(s_filters[0]))}};
+    {s_crops, (unsigned int)(EMBED_SIZEOF(s_crops) / EMBED_SIZEOF(s_crops[0]))},
+    {s_snappings, (unsigned int)(EMBED_SIZEOF(s_snappings) / EMBED_SIZEOF(s_snappings[0]))},
+    {s_filters, (unsigned int)(EMBED_SIZEOF(s_filters) / EMBED_SIZEOF(s_filters[0]))}};
 
 // The keys of an object. The sprite, the mask, the light, the caster layers and the rendering layers are texts. Each
 // other key is a value of REDDO2D_OBJECT_*
@@ -109,7 +109,7 @@ static const StatementKey s_object_keys[] = {
 
 const StatementKey *game_object_keys(unsigned int *count)
 {
-    *count = (unsigned int)(sizeof(s_object_keys) / sizeof(s_object_keys[0]));
+    *count = (unsigned int)(EMBED_SIZEOF(s_object_keys) / EMBED_SIZEOF(s_object_keys[0]));
     return s_object_keys;
 }
 
@@ -189,7 +189,7 @@ static unsigned int game_file_read(const GameRead *read, const StatementWord *wo
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dGameFile *const file = &files[*files_count];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = sizeof(*file));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .val = 0, .bytes = EMBED_SIZEOF(*file));
     if ((statement_name_set(file->name, words[1]) != REDDO2D_READ) || (words[2].length >= REDDO2D_PATH_BYTES))
     {
         return REDDO2D_TEXT_LONG;
@@ -274,7 +274,7 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
         return REDDO2D_TABLE_FULL;
     }
     Reddo2dObject *const object = &game->objects[game->count.objects];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = object, .val = 0, .bytes = sizeof(*object));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = object, .val = 0, .bytes = EMBED_SIZEOF(*object));
     unsigned int answer = statement_named(words, count, object->name);
     if (answer != REDDO2D_READ)
     {
@@ -284,7 +284,8 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = words[1].text, .cap = words[1].length, .byte = '.');
     // the dot, where found, lies inside the word
-    const StatementWord first = {words[1].text, (dot != NULL) ? (unsigned int)(dot - words[1].text) : words[1].length};
+    const StatementWord first = {words[1].text,
+                                 (dot != EMBED_NULL) ? (unsigned int)(dot - words[1].text) : words[1].length};
     unsigned int kept = 0u;
     if (statement_code(first, &s_kept_words, &kept) == REDDO2D_READ)
     {
@@ -532,7 +533,7 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
     {
         object->value[value] = game_given(object, value) ? object->value[value] : from[value];
     }
-    game_caster_parented(object, parented ? &game->objects[object->parent] : NULL);
+    game_caster_parented(object, parented ? &game->objects[object->parent] : EMBED_NULL);
     // an object that names no rendering layers takes those of its parent, or else the Default layer
     const unsigned int inherited = parented ? game->objects[object->parent].rendering : REDDO2D_RENDERING_DEFAULT;
     object->rendering = (object->rendering != 0u) ? object->rendering : inherited;
@@ -547,7 +548,7 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->light, .src = light, .bytes = REDDO2D_CHAIN_BYTES);
         object->variables = parent->variables;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->variable, .src = parent->variable,
-                   .bytes = sizeof(object->variable));
+                   .bytes = EMBED_SIZEOF(object->variable));
     }
     if (object->light[0] == '\0')
     {
@@ -648,8 +649,8 @@ unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned
     {
         return answer;
     }
-    if (statement_sorted(game->variables, game->count.variables, sizeof(Reddo2dVariable), game_variable_order, owner) ==
-        REDDO2D_NONE)
+    if (statement_sorted(game->variables, game->count.variables, EMBED_SIZEOF(Reddo2dVariable), game_variable_order,
+                         owner) == REDDO2D_NONE)
     {
         *line_out = 0u;
         return REDDO2D_NO_CELL;

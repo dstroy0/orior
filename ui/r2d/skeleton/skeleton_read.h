@@ -116,7 +116,7 @@ unsigned int skeleton_read_skeleton_tab_at(const SkeletonReadCfg *args);
 int skeleton_read_new_offered(const SkeletonReadCfg *args);
 // The bone whose tip the place of `args` reaches, among the selected bones on show. REDDO2D_NONE for none
 unsigned int skeleton_read_bone_tipped(const SkeletonReadCfg *args);
-// the place and the grip of the pointer on the viewport, or NULL while it is off
+// the place and the grip of the pointer on the viewport, or EMBED_NULL while it is off
 const R2dSkeletonEditorCfg *skeleton_read_bone_pointer(const SkeletonReadCfg *args);
 // 1 while the pointer is on the viewport
 int skeleton_read_bone_pointing(const SkeletonReadCfg *args);
@@ -131,7 +131,7 @@ int skeleton_read_color_picking(const SkeletonReadCfg *args);
 // The digits of the color 0xRRGGBB and the alpha `alpha` into `text`, R2D_SKELETON_FIELD_BYTES bytes. A picker with no
 // alpha gives six digits
 void skeleton_read_color_digits(const SkeletonReadCfg *args);
-// the typed digits of the color of the open picker, NULL where no picker is open
+// the typed digits of the color of the open picker, EMBED_NULL where no picker is open
 const char *skeleton_read_bone_color_text(const SkeletonReadCfg *args);
 // the count of the digits of that color: 8 with an alpha, and else 6
 unsigned int skeleton_read_bone_color_digits(const SkeletonReadCfg *args);
@@ -201,7 +201,7 @@ unsigned int skeleton_read_constraint_state(const SkeletonReadCfg *args);
 unsigned int skeleton_read_files_kind(const SkeletonReadCfg *args);
 // 1 where the group Images or Audio is the pick, whose properties are Limit and the path
 int skeleton_read_files_offered(const SkeletonReadCfg *args);
-// the path of the picked group, NULL for the row of the check
+// the path of the picked group, EMBED_NULL for the row of the check
 const char *skeleton_read_files_text(const SkeletonReadCfg *args);
 // the rows of the group Images or Audio into `shown_out`: Limit and the path
 void skeleton_read_files_shown(const SkeletonReadCfg *args);
@@ -220,7 +220,7 @@ int skeleton_read_deform_held(const SkeletonReadCfg *args);
 // The keys of the deforms that wait for the put into the take `take`, and 1 into `any` where there is one. 1, or 0
 // where the take has no room
 int skeleton_read_deform_put(const SkeletonReadCfg *args);
-// A bit for each selected vertex that stands off its setup pose. NULL in setup mode and while the animation plays
+// A bit for each selected vertex that stands off its setup pose. EMBED_NULL in setup mode and while the animation plays
 const unsigned long long *skeleton_read_deform_marks(const SkeletonReadCfg *args);
 // The place of the last key of the draw order up to the place on show, REDDO2D_NONE for none
 unsigned int skeleton_read_drawn_key_frame(const SkeletonReadCfg *args);
@@ -265,7 +265,7 @@ int skeleton_read_folder_picked(const SkeletonReadCfg *args);
 // The nodes of the records of the picked folder into `nodes`, with their count as the answer. A folder can show several
 // times, under several bones or parted by the order. It is one folder, and its path finds each record
 unsigned int skeleton_read_folder_nodes(const SkeletonReadCfg *args);
-// the typed name of the open pane Rename, NULL where it is not open
+// the typed name of the open pane Rename, EMBED_NULL where it is not open
 const char *skeleton_read_tree_name_text(const SkeletonReadCfg *args);
 // The path of the folder of the row `row`, and the path that a record takes in the gap of a drag
 void skeleton_read_folder_path(const SkeletonReadCfg *args);
@@ -294,7 +294,7 @@ float skeleton_read_favor_place(const SkeletonReadCfg *args);
 unsigned int skeleton_read_field_number(const SkeletonReadCfg *args);
 // the field `field` for the calls of skeleton_field.h
 R2dSkeletonFieldCfg skeleton_read_field_read(const SkeletonReadCfg *args);
-// The text of the field `at` of the Export pane. A text that has no room in a field gives NULL
+// The text of the field `at` of the Export pane. A text that has no room in a field gives EMBED_NULL
 const char *skeleton_read_field_export_text(const SkeletonReadCfg *args);
 // the typed text of the open field put into the settings of the Export pane
 void skeleton_read_field_export_put(const SkeletonReadCfg *args);
@@ -334,7 +334,7 @@ int skeleton_read_slots_hidden(const SkeletonReadCfg *args);
 void skeleton_read_hidden_posed(const SkeletonReadCfg *args);
 // 1 in animate mode with an animation on show
 int skeleton_read_inherit_animates(const SkeletonReadCfg *args);
-// the last key of the bone `bone` up to the frame on show in animate mode, or NULL
+// the last key of the bone `bone` up to the frame on show in animate mode, or EMBED_NULL
 const R2dSkeletonTimelineKey *skeleton_read_inherit_key(const SkeletonReadCfg *args);
 // The code of `inherit` of the bone `bone` at the frame on show, with its change. `setup` is the code of its setup pose
 unsigned int skeleton_read_inherit_shown(const SkeletonReadCfg *args);
@@ -393,10 +393,10 @@ unsigned int skeleton_read_options(const SkeletonReadCfg *args);
 int skeleton_read_option_on(const SkeletonReadCfg *args);
 // 1 where a drag moved the origin of the selection on show
 int skeleton_read_origin_kept(const SkeletonReadCfg *args);
-// The places of the vertices of the selection on show, with their count into `count`. NULL where the viewport shows no
-// attachment as the selection
+// The places of the vertices of the selection on show, with their count into `count`. EMBED_NULL where the viewport
+// shows no attachment as the selection
 const float *skeleton_read_origin_vertices(const SkeletonReadCfg *args);
-// the origin that a drag of the crosshair gave the selection, or NULL for the centroid
+// the origin that a drag of the crosshair gave the selection, or EMBED_NULL for the centroid
 const float *skeleton_read_origin_given(const SkeletonReadCfg *args);
 // 1 where the pointer is on the crosshair or a press holds it
 int skeleton_read_origin_circled(const SkeletonReadCfg *args);
@@ -450,7 +450,7 @@ int skeleton_read_rows_taken(const SkeletonReadCfg *args);
 int skeleton_read_row_constrains(const SkeletonReadCfg *args);
 // the pane of Find and replace as the view shows it
 R2dSkeletonReplaceShown skeleton_read_replace_shown(const SkeletonReadCfg *args);
-// the text of the field Find or Replace of the open pane, NULL where it is not open
+// the text of the field Find or Replace of the open pane, EMBED_NULL where it is not open
 const char *skeleton_read_replace_text(const SkeletonReadCfg *args);
 // The image preview of the tree, as in Spine. A rest of the pointer on a `slot`, a region or a mesh opens the pose bake
 // of the text. The viewport then shows the attachment of the row in its `slot`, and the pose bake draws its image
@@ -564,7 +564,7 @@ void skeleton_read_region_snapped(const SkeletonReadCfg *args);
 unsigned int skeleton_read_image_found(const SkeletonReadCfg *args);
 // 1 where the image of the mesh `attachment` is larger than the size of its statement, with its size in `size_out`
 int skeleton_read_resize_larger(const SkeletonReadCfg *args);
-// The name of the mesh that the pane of the image resize asks for, NULL while it does not show
+// The name of the mesh that the pane of the image resize asks for, EMBED_NULL while it does not show
 //
 const char *skeleton_read_resize_shown(const SkeletonReadCfg *args);
 // the view on show at the foot, R2D_SKELETON_EDITOR_DOPESHEET or R2D_SKELETON_EDITOR_GRAPH
@@ -595,7 +595,7 @@ int skeleton_read_sequence_put(const SkeletonReadCfg *args);
 int skeleton_read_sequence_locked(const SkeletonReadCfg *args);
 // the rows of the sequence of the selected attachment into `shown_out`
 void skeleton_read_sequence_shown(const SkeletonReadCfg *args);
-// the text of the number field in the row `at` of the sequence, NULL for a row that takes no text now
+// the text of the number field in the row `at` of the sequence, EMBED_NULL for a row that takes no text now
 const char *skeleton_read_sequence_text(const SkeletonReadCfg *args);
 // the number of the row `row` on show, FPS or Frame
 double skeleton_read_sequence_number_held(const SkeletonReadCfg *args);
@@ -656,14 +656,14 @@ int skeleton_read_transforms_asking(const SkeletonReadCfg *args);
 int skeleton_read_bone_shown(const SkeletonReadCfg *args);
 // the axes of the number of the field `at` that a change works on
 unsigned int skeleton_read_values_axes(const SkeletonReadCfg *args);
-// The matrices of the selection that the number fields show, NULL for none. `attached` takes 0 for a bone, and one of
-// R2D_SKELETON_HANDLE_* for an attachment
+// The matrices of the selection that the number fields show, EMBED_NULL for none. `attached` takes 0 for a bone, and
+// one of R2D_SKELETON_HANDLE_* for an attachment
 const Reddo2dEditDrag *skeleton_read_values_drag(const SkeletonReadCfg *args);
 // 1 where the toolbar shows the field `at`. An attachment has no shear
 int skeleton_read_values_showing(const SkeletonReadCfg *args);
-// the text of each number field in the picked axes into `texts`, NULL for each where no bone is the selection
+// the text of each number field in the picked axes into `texts`, EMBED_NULL for each where no bone is the selection
 void skeleton_read_values_shown(const SkeletonReadCfg *args);
-// the text of the number that a change of the field `at` works on, NULL where the toolbar does not show the field
+// the text of the number that a change of the field `at` works on, EMBED_NULL where the toolbar does not show the field
 const char *skeleton_read_value_text(const SkeletonReadCfg *args);
 // the attachment of a path, a `boundingbox`, a clip, a mesh, a linked mesh or a region
 int skeleton_read_vertices_typed(const SkeletonReadCfg *args);
@@ -676,7 +676,7 @@ int skeleton_read_vertices_held(const SkeletonReadCfg *args);
 const float *skeleton_read_vertices_shares(const SkeletonReadCfg *args);
 // the attachment `name` of the `slot` `slot` in the active skin, or else in the skin `default`. REDDO2D_NONE for none
 unsigned int skeleton_read_visible_found(const SkeletonReadCfg *args);
-// the last key of the `slot` `slot` up to the frame on show in animate mode, or NULL
+// the last key of the `slot` `slot` up to the frame on show in animate mode, or EMBED_NULL
 const R2dSkeletonTimelineKey *skeleton_read_visible_key(const SkeletonReadCfg *args);
 // the attachment that the `slot` `slot` shows at the frame on show, with its change
 unsigned int skeleton_read_visible_shown(const SkeletonReadCfg *args);
@@ -690,9 +690,9 @@ void skeleton_read_visible_posed(const SkeletonReadCfg *args);
 int skeleton_read_visible_put(const SkeletonReadCfg *args);
 // the folder of the file of the editor, or `.`, put into the PATH_MAX_LEN bytes at `folder`
 void skeleton_read_folder(const SkeletonReadCfg *args);
-// The selected vertices for the engine, NULL where none is, and it then takes each vertex
+// The selected vertices for the engine, EMBED_NULL where none is, and it then takes each vertex
 const unsigned long long *skeleton_read_weights_vertices(const SkeletonReadCfg *args);
-// the selected vertices of the other attachment `other` while the Weights tool works, NULL where none is
+// the selected vertices of the other attachment `other` while the Weights tool works, EMBED_NULL where none is
 const unsigned long long *skeleton_read_weights_other_vertices(const SkeletonReadCfg *args);
 // 1 where an attachment of the selection has a selected vertex. A change then works on the selected vertices alone
 int skeleton_read_weights_vertexed(const SkeletonReadCfg *args);
@@ -720,7 +720,7 @@ int skeleton_read_weights_counts(const SkeletonReadCfg *args);
 float skeleton_read_slider_number(const SkeletonReadCfg *args);
 // the count of the bones of the list: those that each attachment of the selection has
 unsigned int skeleton_read_weights_listed(const SkeletonReadCfg *args);
-// a bit for each bone that Bind holds, NULL while Bind takes no bones
+// a bit for each bone that Bind holds, EMBED_NULL while Bind takes no bones
 const unsigned long long *skeleton_read_weights_bound(const SkeletonReadCfg *args);
 
 #endif

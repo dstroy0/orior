@@ -24,7 +24,7 @@ void tearDown(void)
 void test_a_span_is_trimmed_at_its_start_and_both_ends_and_its_start_read(void)
 {
     const char text[] = "  ab \t";
-    const CliSpan span = {text, sizeof(text) - 1u};
+    const CliSpan span = {text, EMBED_SIZEOF(text) - 1u};
     const CliSpan start =
         EMBED_CALL(cli_purpose_lines_span.purpose_trimmed_start, CliPurposeLinesSpanCfg, .span = span);
     TEST_ASSERT_EQUAL_PTR(text + 2, start.at);
@@ -53,9 +53,10 @@ void test_comment_lines_lose_their_marks_and_are_joined_by_newlines(void)
     const char one[] = "  // one  ";
     const char two[] = "/// two";
     const char three[] = "# three";
-    const CliSpan lines[3] = {{one, sizeof(one) - 1u}, {two, sizeof(two) - 1u}, {three, sizeof(three) - 1u}};
+    const CliSpan lines[3] = {
+        {one, EMBED_SIZEOF(one) - 1u}, {two, EMBED_SIZEOF(two) - 1u}, {three, EMBED_SIZEOF(three) - 1u}};
     char joined[64];
-    VerbaLinea out = mmgr_line_over(joined, sizeof(joined));
+    VerbaLinea out = mmgr_line_over(joined, EMBED_SIZEOF(joined));
     EMBED_CALL(cli_purpose_lines_count.purpose_uncommented, CliPurposeLinesCountCfg, .lines = lines, .count = 3u,
                .mark = "//", .out = &out);
     CLI_TEST_ASSERT_TEXT("one\ntwo\nthree", joined, out.at);

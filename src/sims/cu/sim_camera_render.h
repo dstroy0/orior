@@ -186,37 +186,38 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
     const unsigned long long lanes = scene->frames * sim_scene_voxels(scene);
     const unsigned long long truth_words = scene->frames * scene->bodies * SIM_TRUTH_FIELDS;
     SimScene launch = *scene;
-    SimBody *device_body = NULL;
-    unsigned long long *device_truth = NULL;
-    unsigned long long *device_clipped = NULL;
+    SimBody *device_body = EMBED_NULL;
+    unsigned long long *device_truth = EMBED_NULL;
+    unsigned long long *device_clipped = EMBED_NULL;
     int ok = sim_status_check(results,
-                              !platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
-                                                          (void **)&device_clipped),
+                              !platform_device_room_taken(EMBED_SIZEOF(unsigned long long),
+                                                          platform_place_g_program_owner, 1, (void **)&device_clipped),
                               "render: clip count");
-    ok = ok && sim_status_check(results,
-                                !platform_device_filled(device_clipped, (unsigned char)(0), sizeof(unsigned long long)),
-                                "render: clip zero");
+    ok = ok &&
+         sim_status_check(results,
+                          !platform_device_filled(device_clipped, (unsigned char)(0), EMBED_SIZEOF(unsigned long long)),
+                          "render: clip zero");
     if (ok && (scene->bodies != 0u))
     {
         ok = sim_status_check(results,
-                              !platform_device_room_taken(scene->bodies * sizeof(SimBody),
+                              !platform_device_room_taken(scene->bodies * EMBED_SIZEOF(SimBody),
                                                           platform_place_g_program_owner, 1, (void **)&device_body),
                               "render: bodies");
-        ok = ok &&
-             sim_status_check(results,
-                              !platform_device_crossed_into(device_body, scene->body, scene->bodies * sizeof(SimBody)),
-                              "render: bodies copy");
+        ok = ok && sim_status_check(
+                       results,
+                       !platform_device_crossed_into(device_body, scene->body, scene->bodies * EMBED_SIZEOF(SimBody)),
+                       "render: bodies copy");
         launch.body = device_body;
     }
-    if (ok && (host_truth != NULL) && (truth_words != 0ULL))
+    if (ok && (host_truth != EMBED_NULL) && (truth_words != 0ULL))
     {
         ok = sim_status_check(results,
-                              !platform_device_room_taken(truth_words * sizeof(unsigned long long),
+                              !platform_device_room_taken(truth_words * EMBED_SIZEOF(unsigned long long),
                                                           platform_place_g_program_owner, 1, (void **)&device_truth),
                               "render: truth");
         ok = ok && sim_status_check(results,
                                     !platform_device_filled(device_truth, (unsigned char)(0),
-                                                            truth_words * sizeof(unsigned long long)),
+                                                            truth_words * EMBED_SIZEOF(unsigned long long)),
                                     "render: truth zero");
     }
     if (ok)
@@ -230,14 +231,15 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
     }
     if (ok)
     {
-        ok =
-            sim_status_check(results, !platform_device_crossed_out(clipped, device_clipped, sizeof(unsigned long long)),
-                             "render: clip read");
+        ok = sim_status_check(results,
+                              !platform_device_crossed_out(clipped, device_clipped, EMBED_SIZEOF(unsigned long long)),
+                              "render: clip read");
     }
-    if (ok && (device_truth != NULL))
+    if (ok && (device_truth != EMBED_NULL))
     {
         ok = sim_status_check(
-            results, !platform_device_crossed_out(host_truth, device_truth, truth_words * sizeof(unsigned long long)),
+            results,
+            !platform_device_crossed_out(host_truth, device_truth, truth_words * EMBED_SIZEOF(unsigned long long)),
             "render: truth read");
     }
     platform_device_given(device_truth, platform_place_g_program_owner);
@@ -251,17 +253,18 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
 static inline unsigned long long sim_render_bytes(const SimScene *scene, int truth)
 {
     const unsigned long long truth_words = scene->frames * scene->bodies * SIM_TRUTH_FIELDS;
-    unsigned long long bytes = platform_cell_bytes(sizeof(unsigned long long));
-    bytes += (scene->bodies != 0u) ? platform_cell_bytes(scene->bodies * sizeof(SimBody)) : 0ULL;
-    bytes += ((truth != 0) && (truth_words != 0ULL)) ? platform_cell_bytes(truth_words * sizeof(unsigned long long))
-                                                     : 0ULL;
+    unsigned long long bytes = platform_cell_bytes(EMBED_SIZEOF(unsigned long long));
+    bytes += (scene->bodies != 0u) ? platform_cell_bytes(scene->bodies * EMBED_SIZEOF(SimBody)) : 0ULL;
+    bytes += ((truth != 0) && (truth_words != 0ULL))
+                 ? platform_cell_bytes(truth_words * EMBED_SIZEOF(unsigned long long))
+                 : 0ULL;
     return bytes;
 }
 
 static inline void sim_truth_host(const SimScene *scene, unsigned long long *truth)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = truth,
-               .bytes = scene->frames * scene->bodies * SIM_TRUTH_FIELDS * sizeof(unsigned long long), .val = 0);
+               .bytes = scene->frames * scene->bodies * SIM_TRUTH_FIELDS * EMBED_SIZEOF(unsigned long long), .val = 0);
     for (unsigned long long frame = 0ULL; frame < scene->frames; frame += 1ULL)
     {
         for (unsigned int index = 0u; index < scene->bodies; index += 1u)

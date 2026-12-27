@@ -46,7 +46,7 @@ int transfer_region_made(unsigned long long size, VerbaLinea *err_msg)
 int platform_region_with(const TransferRegionBytesCfg *args)
 {
     const void *bytes = args->bytes;
-    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
+    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = EMBED_SIZEOF(*args->region)});
     if (args->size > TRANSFER_MAX)
     {
         const unsigned long long asked = args->size;
@@ -64,7 +64,7 @@ int platform_region_with(const TransferRegionBytesCfg *args)
         return 0;
     }
     void *view =
-        kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, fd, 0);
+        kernel_mmap(EMBED_NULL, (embed_word)capacity, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, fd, 0);
     if (view == KERNEL_MAP_FAILED)
     {
         transfer_failed(args->err_msg, command_line_message("transfer.not-mapped"));
@@ -73,7 +73,7 @@ int platform_region_with(const TransferRegionBytesCfg *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = view, .src = bytes, .bytes = (embed_word)args->size});
     view = transfer_region_sealed(fd, view, capacity, args->err_msg);
-    if (view == NULL)
+    if (view == EMBED_NULL)
     {
         kernel_close(fd);
         return 0;
@@ -88,7 +88,7 @@ int platform_region_with(const TransferRegionBytesCfg *args)
 int platform_region_receive(const TransferRegionCfg *args)
 {
     unsigned long long length = args->length;
-    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
+    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = EMBED_SIZEOF(*args->region)});
     // the descriptor is the region's from now on, and closed on each path that fails
     const int fd = (int)args->handle;
     const kernel_offset size = kernel_lseek(fd, 0, KERNEL_SEEK_END);
@@ -118,7 +118,7 @@ int platform_region_receive(const TransferRegionCfg *args)
     }
     int section = -1;
     const void *const view = transfer_region_taken(fd, length, capacity, args->err_msg, &section);
-    if (view == NULL)
+    if (view == EMBED_NULL)
     {
         kernel_close(fd);
         return 0;
@@ -140,7 +140,7 @@ void platform_region_close(const TransferRegionBytesCfg *args)
                       (embed_word)((args->region->length > 0ULL) ? args->region->length : 1ULL));
         kernel_close((int)args->region->section);
     }
-    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
+    memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = EMBED_SIZEOF(*args->region)});
 }
 
 int socket_sent_with(const TransferSizeCfg *args)

@@ -42,10 +42,10 @@ static unsigned long long msq_access_size(const char *operation, embed_word leng
         const char *part;
         unsigned long long bytes;
     } s_sizes[] = {{".128", 16ULL}, {".64", 8ULL}, {".U16", 2ULL}, {".S16", 2ULL}, {".U8", 1ULL}, {".S8", 1ULL}};
-    for (embed_word each = 0u; each < (sizeof(s_sizes) / sizeof(s_sizes[0])); each += 1u)
+    for (embed_word each = 0u; each < (EMBED_SIZEOF(s_sizes) / EMBED_SIZEOF(s_sizes[0])); each += 1u)
     {
         if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = length, .other = s_sizes[each].part,
-                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != EMBED_NULL)
         {
             return s_sizes[each].bytes;
         }
@@ -75,7 +75,7 @@ static int msq_address_read(const char *operands, unsigned long long *number, un
     {
         return 0;
     }
-    const char *after = NULL;
+    const char *after = EMBED_NULL;
     *number = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = &text[2], .end = &after);
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = after, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".64",
                     .ci = EMBED_FALSE))
@@ -94,7 +94,7 @@ static int msq_address_read(const char *operands, unsigned long long *number, un
         {
             return 0;
         }
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         *offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex + 2, .end = &end, .base = 16u);
         if (end == hex + 2)
         {
@@ -186,7 +186,7 @@ static int msq_register_named(const char *operand, unsigned long long *number)
     {
         return 0;
     }
-    const char *after = NULL;
+    const char *after = EMBED_NULL;
     *number = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = &operand[1], .end = &after);
     return ((after[0] == '\0') ||
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = after, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".reuse",
@@ -212,7 +212,7 @@ static MsqValue msq_value_read(const MsqValue *values, const char *operand)
     else if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "0x", .ci = EMBED_FALSE))
     {
-        const char *end = NULL;
+        const char *end = EMBED_NULL;
         const unsigned long long constant =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = operand + 2, .end = &end, .base = 16u);
         value = ((end != operand + 2) && (end[0] == '\0'))
@@ -246,7 +246,7 @@ static unsigned int msq_values_given(const MsqQuestion *question, const MsqValue
     const embed_word length = msq_first_word(body, &start);
     char operation[48];
     char operand[4][48];
-    if ((length >= sizeof(operation)) || !msq_operand_read(body, 0u, operand[0], sizeof(operand[0])) ||
+    if ((length >= EMBED_SIZEOF(operation)) || !msq_operand_read(body, 0u, operand[0], EMBED_SIZEOF(operand[0])) ||
         !msq_register_named(operand[0], to) || ((*to + 1ULL) >= MSQ_VALUED))
     {
         return 0u;
@@ -254,31 +254,31 @@ static unsigned int msq_values_given(const MsqQuestion *question, const MsqValue
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = operation, .src = body + start, .bytes = length);
     operation[length] = '\0';
     unsigned int operands = 1u;
-    while ((operands < 4u) && msq_operand_read(body, operands, operand[operands], sizeof(operand[operands])))
+    while ((operands < 4u) && msq_operand_read(body, operands, operand[operands], EMBED_SIZEOF(operand[operands])))
     {
         operands += 1u;
     }
     const MsqValue unknown = {MSQ_VALUE_UNKNOWN, 0ULL, 0ULL, 0ULL};
     given[0] = unknown;
     given[1] = unknown;
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = sizeof(operation), .other = "S2R",
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = EMBED_SIZEOF(operation), .other = "S2R",
                    .ci = EMBED_FALSE) &&
         (operands == 2u))
     {
-        const int block = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operand[1], .cap = sizeof(operand[1]),
+        const int block = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operand[1], .cap = EMBED_SIZEOF(operand[1]),
                                      .other = "SR_CTAID.X", .ci = EMBED_FALSE);
-        const int thread = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operand[1], .cap = sizeof(operand[1]),
+        const int thread = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operand[1], .cap = EMBED_SIZEOF(operand[1]),
                                       .other = "SR_TID.X", .ci = EMBED_FALSE);
         given[0] = block ? msq_index_range(question->blocks) : (thread ? msq_index_range(question->threads) : unknown);
     }
-    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = sizeof(operation), .other = "MOV",
+    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = EMBED_SIZEOF(operation), .other = "MOV",
                         .ci = EMBED_FALSE) &&
              (operands == 2u))
     {
         const MsqValue value = msq_value_read(values, operand[1]);
         given[0] = (value.kind == MSQ_VALUE_RANGE) ? value : unknown;
     }
-    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = sizeof(operation), .other = "IADD3",
+    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = EMBED_SIZEOF(operation), .other = "IADD3",
                         .ci = EMBED_FALSE) &&
              (operands == 4u))
     {
@@ -305,17 +305,17 @@ static unsigned int msq_values_given(const MsqQuestion *question, const MsqValue
         sum.high = inside ? (unsigned long long)most : 0ULL;
         given[0] = inside ? sum : unknown;
     }
-    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = sizeof(operation), .other = "LDC.64",
+    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = EMBED_SIZEOF(operation), .other = "LDC.64",
                         .ci = EMBED_FALSE) &&
              (operands == 2u) &&
-             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operand[1], .cap = sizeof(operand[1]),
+             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operand[1], .cap = EMBED_SIZEOF(operand[1]),
                         .other = s_shared_place, .ci = EMBED_FALSE))
     {
         given[0] = (MsqValue){MSQ_VALUE_SHARED, 0ULL, 0ULL, MSQ_ALIGN_MOST};
         given[1] = (MsqValue){MSQ_VALUE_SHARED_HIGH, *to, *to, 0ULL};
         return 2u;
     }
-    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = sizeof(operation),
+    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = EMBED_SIZEOF(operation),
                         .other = "IMAD.WIDE.U32", .ci = EMBED_FALSE) &&
              (operands == 4u))
     {
@@ -346,7 +346,7 @@ static unsigned int msq_values_given(const MsqQuestion *question, const MsqValue
 static int msq_registers_held(const MsqRegisters *needed, const MsqRegisters *set)
 {
     int held = 1;
-    for (embed_word word = 0u; word < (sizeof(set->bits) / sizeof(set->bits[0])); word += 1u)
+    for (embed_word word = 0u; word < (EMBED_SIZEOF(set->bits) / EMBED_SIZEOF(set->bits[0])); word += 1u)
     {
         held = held && ((needed->bits[word] & ~set->bits[word]) == 0ULL);
     }
@@ -390,10 +390,10 @@ int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *que
     const unsigned long long size = msq_access_size(body + start, operation);
     MsqRegisters set;
     MsqRegisters described;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = sizeof(set), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &described, .bytes = sizeof(described), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = EMBED_SIZEOF(set), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &described, .bytes = EMBED_SIZEOF(described), .val = 0);
     MsqValue values[MSQ_VALUED];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = sizeof(values), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = EMBED_SIZEOF(values), .val = 0);
     for (embed_word place = 0u; (place < listing->count) && (listing->lines[place].offset < at); place += 1u)
     {
         const MsqLine *const line = &listing->lines[place];
@@ -430,7 +430,7 @@ int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *que
         const unsigned int given_count = guarded ? 0u : msq_values_given(question, values, text, &to, given);
         MsqRegisters written;
         msq_registers_encoded(tables, low, high, text, &written);
-        for (embed_word word = 0u; word < (sizeof(set.bits) / sizeof(set.bits[0])); word += 1u)
+        for (embed_word word = 0u; word < (EMBED_SIZEOF(set.bits) / EMBED_SIZEOF(set.bits[0])); word += 1u)
         {
             set.bits[word] &= ~written.bits[word];
             described.bits[word] &= ~written.bits[word];
@@ -446,7 +446,7 @@ int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *que
         }
     }
     MsqRegisters needed;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &needed, .bytes = sizeof(needed), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &needed, .bytes = EMBED_SIZEOF(needed), .val = 0);
     const MsqBytes access = {(at == probe_at) ? question->word : (question->code.bytes + at), 16ULL};
     msq_descriptors_encoded(tables, &access, &needed);
     const int descriptor_held = msq_registers_held(&needed, &described);

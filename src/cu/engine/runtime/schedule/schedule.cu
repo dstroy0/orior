@@ -65,7 +65,7 @@ int schedule_program(const char *path, const char *set, char *const *names, unsi
     {
         unsigned long long head[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
         if (engine_iapx_head(set, names[at], head, &error) != 0L)
         {
             {
@@ -83,9 +83,9 @@ int schedule_program(const char *path, const char *set, char *const *names, unsi
         }
         const unsigned long long frames = head[0];
         const unsigned long long voxels = head[1] * head[2] * head[3];
-        const unsigned long long each = (voxels * 2ULL) + (voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)) +
-                                        (voxels * sizeof(unsigned int)) +
-                                        ((voxels + 63ULL) / 64ULL * sizeof(unsigned long long));
+        const unsigned long long each =
+            (voxels * 2ULL) + (voxels * ENGINE_RESIDUAL_LIMBS * EMBED_SIZEOF(unsigned int)) +
+            (voxels * EMBED_SIZEOF(unsigned int)) + ((voxels + 63ULL) / 64ULL * EMBED_SIZEOF(unsigned long long));
         unsigned long long chunk_frames = (each != 0ULL) ? (cap / each) : 0ULL;
         chunk_frames = (chunk_frames < 2ULL) ? 2ULL : chunk_frames;
         chunk_frames = (chunk_frames > frames) ? frames : chunk_frames;
@@ -133,7 +133,7 @@ int schedule_program(const char *path, const char *set, char *const *names, unsi
         mmgr_line_put(out, "\n  ]\n}\n");
     }
     const char *const bytes = platform_text_bytes(&program);
-    const int filed = (mmgr_line_ok(out) != 0) && (bytes != NULL) &&
+    const int filed = (mmgr_line_ok(out) != 0) && (bytes != EMBED_NULL) &&
                       (qry_member_written(path, bytes, platform_text_size(&program)) != 0ULL);
     platform_text_ended(&program);
     if (!filed)

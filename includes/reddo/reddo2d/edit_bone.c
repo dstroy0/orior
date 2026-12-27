@@ -43,7 +43,7 @@ unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent
 static int bone_named(const Reddo2dSkeleton *skeleton, unsigned int parent, char *name)
 {
     char stem[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(stem, sizeof(stem));
+    VerbaLinea line = mmgr_line_over(stem, EMBED_SIZEOF(stem));
     const int first = parent == REDDO2D_NONE;
     mmgr_line_put(&line, first ? BONE_ROOT : skeleton->bones[parent].name);
     mmgr_line_put(&line, first ? "" : "." BONE_STEM);
@@ -63,7 +63,7 @@ int reddo2d_edit_bone_made(const Reddo2dEditCfg *args)
         return 0;
     }
     // the place of the press in the axes of the parent. The first bone takes the axes of the pose
-    const Reddo2dPoseBone *const parent = first ? NULL : &pose->bones[args->bone];
+    const Reddo2dPoseBone *const parent = first ? EMBED_NULL : &pose->bones[args->bone];
     const float across = args->x - (first ? pose->x : parent->world_x);
     const float down = args->y - (first ? pose->y : parent->world_y);
     const float whole = first ? 1.0f : ((parent->a * parent->d) - (parent->b * parent->c));
@@ -242,7 +242,7 @@ int reddo2d_edit_bone_stretched(const Reddo2dEditCfg *args)
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     const Reddo2dPoseBone *const bone = &pose->bones[args->bone];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->changed_out, .val = 0,
-               .bytes = REDDO2D_BONES * sizeof(unsigned int));
+               .bytes = REDDO2D_BONES * EMBED_SIZEOF(unsigned int));
     const float whole = (bone->a * bone->d) - (bone->b * bone->c);
     if (arith_abs_f32(whole) <= BONE_SMALL)
     {
@@ -365,5 +365,5 @@ unsigned int reddo2d_edit_bone_coded(const Reddo2dEditCfg *args)
 const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args)
 {
     const unsigned int code = reddo2d_edit_bone_coded(args);
-    return (code != REDDO2D_INHERIT_NORMAL) ? skeleton_words()[SKELETON_WORDS_INHERIT].words[code] : NULL;
+    return (code != REDDO2D_INHERIT_NORMAL) ? skeleton_words()[SKELETON_WORDS_INHERIT].words[code] : EMBED_NULL;
 }

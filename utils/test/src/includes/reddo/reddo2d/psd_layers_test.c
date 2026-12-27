@@ -25,7 +25,7 @@ static unsigned int s_refused;
 // the file of the `count` names at `names` read. The answer of the read
 static unsigned int file_read(const char *const *names, unsigned int count, unsigned int hidden)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_layers, .val = 0, .bytes = sizeof(s_layers));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_layers, .val = 0, .bytes = EMBED_SIZEOF(s_layers));
     s_count = count;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -37,14 +37,15 @@ static unsigned int file_read(const char *const *names, unsigned int count, unsi
         layer->shown = (mark != '-') ? 1u : 0u;
         layer->clipped = (mark == '^') ? 1u : 0u;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = layer->name, .src = names[at] + (marked ? 1u : 0u),
-                   .cap = sizeof(layer->name));
+                   .cap = EMBED_SIZEOF(layer->name));
     }
     return EMBED_CALL(reddo2d_psd_layers.read, Reddo2dPsdLayersCfg, .layers = s_layers, .count = count,
                       .hidden = hidden, .records = s_records, .set = &s_set, .images_most = CHECK_IMAGES,
                       .bones_most = CHECK_BONES, .record_out = &s_refused);
 }
 #define FILE_READ(...)                                                                                                 \
-    file_read((const char *const[]){__VA_ARGS__}, sizeof((const char *const[]){__VA_ARGS__}) / sizeof(char *), 1u)
+    file_read((const char *const[]){__VA_ARGS__},                                                                      \
+              EMBED_SIZEOF(((const char *const[]){__VA_ARGS__})) / EMBED_SIZEOF(char *), 1u)
 
 static int same(const char *one, const char *other)
 {

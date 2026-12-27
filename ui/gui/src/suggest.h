@@ -38,7 +38,7 @@ void gui_suggest_init(const GuiSuggestCfg *args);
 int gui_suggest_take(const GuiSuggestCfg *args);
 // the panel shown goes, and the rows that the panels gave last stay
 void gui_suggest_end(const GuiSuggestCfg *args);
-// the panel shown, NULL for none
+// the panel shown, EMBED_NULL for none
 const CompletionPanel *gui_suggest_shown(const GuiSuggestCfg *args);
 // the list's rectangles cleared before a frame draws the panels
 void gui_suggest_box_clear(const GuiSuggestCfg *args);

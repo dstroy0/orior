@@ -49,10 +49,11 @@ EMBED_INLINE unsigned int save_requests_recent(const ServersSaveCtx *args);
 // a server stopped and its reference given back, on a thread of the servers'
 static void running_stop(const ServersJobCfg *args)
 {
-    CliServersStopping stopping = {NULL};
+    CliServersStopping stopping = {EMBED_NULL};
     memor.cpy(&(MemoriaCfg){.dst = &stopping,
                             .src = args->job,
-                            .bytes = (sizeof(stopping) <= args->size) ? sizeof(stopping) : (embed_word)args->size});
+                            .bytes = (EMBED_SIZEOF(stopping) <= args->size) ? EMBED_SIZEOF(stopping)
+                                                                            : (embed_word)args->size});
     EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = stopping.server);
     EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = stopping.server);
 }
@@ -61,9 +62,9 @@ void servers_stop_later(const ServersPathLspCtx *args)
 {
     const CliServersStopping stopping = {args->lsp};
     if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = running_stop, .job = &stopping,
-                    .size = sizeof(stopping)))
+                    .size = EMBED_SIZEOF(stopping)))
     {
-        EMBED_CALL(running_stop, ServersJobCfg, .job = &stopping, .size = sizeof(stopping));
+        EMBED_CALL(running_stop, ServersJobCfg, .job = &stopping, .size = EMBED_SIZEOF(stopping));
     }
 }
 
@@ -112,7 +113,7 @@ void servers_stores_cleared_job(void *context)
 
 void servers_report_release(const ServersReportCfg *args)
 {
-    if (args->report != NULL)
+    if (args->report != EMBED_NULL)
     {
         (void)g_platform_guard->movable_buf_release(args->report, g_servers_owner);
     }

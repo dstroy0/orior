@@ -16,16 +16,16 @@
 
 static char s_seen[512];
 
-static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
+static VerbaLinea s_seen_line = {s_seen, EMBED_SIZEOF(s_seen), 0ULL};
 
 // the values of frame `serial` as step `at` was about to run, `name=value` joined by `|`, are `required`
 static void assert_values(const char *required, unsigned int serial, unsigned int at)
 {
-    CliRecordedValue *values = NULL;
+    CliRecordedValue *values = EMBED_NULL;
     const unsigned int count = EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = serial,
                                           .at = at, .reserved = &values, .max = 8u, .owner = g_checks_owner);
     char text[256];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         mmgr_line_put(&line, (each > 0u) ? "|" : "");
@@ -44,7 +44,7 @@ static void assert_stack(const char *required, unsigned int at)
     const unsigned int count = EMBED_CALL(cli_recording_at_frames_internal.stack, CliRecordingAtFramesCtx, .at = at,
                                           .frames = frames, .capacity = 8u);
     char text[128];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         mmgr_line_put(&line, (each > 0u) ? "|" : "");
@@ -63,7 +63,7 @@ static void name_changed(const EachStepLineValueCfg *args)
     mmgr_line_ch(&s_seen_line, ':');
     mmgr_line_decimal(&s_seen_line, args->line, 1u);
     mmgr_line_ch(&s_seen_line, ':');
-    mmgr_line_put(&s_seen_line, (args->value != NULL) ? args->value : "");
+    mmgr_line_put(&s_seen_line, (args->value != EMBED_NULL) ? args->value : "");
 }
 
 // the history of `name` in frame `serial` is `required`
@@ -71,7 +71,7 @@ static void assert_history(const char *required, unsigned int serial, const char
 {
     s_seen_line.at = 0ULL;
     EMBED_CALL(cli_recording_serial_internal.history, CliRecordingSerialCtx, .serial = serial, .name = name,
-               .each = name_changed, .context = NULL);
+               .each = name_changed, .context = EMBED_NULL);
     CLI_TEST_ASSERT_TEXT(required, s_seen, s_seen_line.at);
 }
 
@@ -137,7 +137,7 @@ void test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_valu
 {
     // a step that changes a name past its room, and the name v to a value past its room
     static char s_lines[PATH_MAX_LEN * 4u];
-    VerbaLinea line = {s_lines, sizeof(s_lines), 0ULL};
+    VerbaLinea line = {s_lines, EMBED_SIZEOF(s_lines), 0ULL};
     mmgr_line_put(
         &line,
         "[\"thread\",1,\"MainThread\"]\n[\"file\",0,\"a.py\"]\n[\"call\",1,0,0,\"<module>\",1]\n[\"line\",1,1,{\"");
@@ -159,12 +159,13 @@ void test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_valu
     cli_unity_file(dir, "r.jsonl", s_lines);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
-    CliRecordedValue *values = NULL;
+    CliRecordedValue *values = EMBED_NULL;
     const unsigned int count = EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = 1u, .at = 0u,
                                           .reserved = &values, .max = 8u, .owner = g_checks_owner);
     TEST_ASSERT_EQUAL_UINT(1u, count);
     TEST_ASSERT_EQUAL_STRING("v", values[0].name);
-    TEST_ASSERT_EQUAL_UINT64(sizeof(values[0].value) - 1u,
-                             cellul.len(&(CatenaFinitaCfg){.src = values[0].value, .cap = sizeof(values[0].value)}));
+    TEST_ASSERT_EQUAL_UINT64(
+        EMBED_SIZEOF(values[0].value) - 1u,
+        cellul.len(&(CatenaFinitaCfg){.src = values[0].value, .cap = EMBED_SIZEOF(values[0].value)}));
     g_platform_guard->buf_release(values, g_checks_owner);
 }

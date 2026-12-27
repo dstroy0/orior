@@ -89,25 +89,25 @@ unsigned long long krep_row_passed(KrepFile *file, unsigned long long key, const
                                    const void *bytes, unsigned long long size, unsigned int priority)
 {
     const unsigned long long opening[KREP_ROW_OPENING] = {key, who[0], who[1], change};
-    const unsigned long long numbered = (unsigned long long)count * sizeof(unsigned long long);
-    const unsigned long long length = sizeof(opening) + numbered + ((size + 7ULL) & ~7ULL);
+    const unsigned long long numbered = (unsigned long long)count * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long length = EMBED_SIZEOF(opening) + numbered + ((size + 7ULL) & ~7ULL);
     char *const row_bytes =
         (length <= (QRY_WRITER_RING_BYTES / 2ULL))
             ? (char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
-    if (row_bytes == NULL)
+            : EMBED_NULL;
+    if (row_bytes == EMBED_NULL)
     {
         file->key = 0ULL;
         return 0ULL;
     }
     // a row is at max half a ring, which an embed_word counts. Its last word starts as zeros, the fill after the bytes
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row_bytes, .src = opening, .bytes = sizeof(opening));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row_bytes + sizeof(opening), .src = numbers,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row_bytes, .src = opening, .bytes = EMBED_SIZEOF(opening));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row_bytes + EMBED_SIZEOF(opening), .src = numbers,
                .bytes = (embed_word)numbered);
     if (size != 0ULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row_bytes + (length - 8ULL), .bytes = 8u, .val = 0);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row_bytes + sizeof(opening) + numbered, .src = bytes,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row_bytes + EMBED_SIZEOF(opening) + numbered, .src = bytes,
                    .bytes = (embed_word)size);
     }
     const unsigned long long sequence = qry_member_append(file->table, row_bytes, length, priority);
@@ -144,7 +144,7 @@ void krep_record_row(KrepFile *file, unsigned int at, unsigned int code, const u
 {
     const unsigned long long numbers[3] = {at, code, count};
     krep_row_passed(file, file->key, who, KREP_ROW_PUT, numbers, 3u, words,
-                    (unsigned long long)count * sizeof(unsigned long long), QRY_ORDINARY);
+                    (unsigned long long)count * EMBED_SIZEOF(unsigned long long), QRY_ORDINARY);
 }
 
 // The three written texts of `file` begun on the movable tier, where the file has none yet. They are the words and the
@@ -178,8 +178,8 @@ int krep_text_span(const KrepFile *file, unsigned long long number, KrepTextSpan
         *span = file->base_text[number - 1ULL];
         return 1;
     }
-    return platform_text_read(&file->written_text, (number - file->base_texts - 1ULL) * sizeof(KrepTextSpan), span,
-                              sizeof(KrepTextSpan));
+    return platform_text_read(&file->written_text, (number - file->base_texts - 1ULL) * EMBED_SIZEOF(KrepTextSpan),
+                              span, EMBED_SIZEOF(KrepTextSpan));
 }
 
 // The row of the text of the number `number` of `file`, of no who, passed to its table. A text of the bytes read goes
@@ -197,10 +197,10 @@ int krep_text_row(KrepFile *file, unsigned int number)
     char *const copied =
         (written && (span.length != 0ULL))
             ? (char *)platform_cell_taken(span.length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+            : EMBED_NULL;
     const char *const bytes = written ? copied : (const char *)(file->base + span.at);
     if (written && (span.length != 0ULL) &&
-        ((copied == NULL) || !platform_text_read(&file->written, span.at, copied, span.length)))
+        ((copied == EMBED_NULL) || !platform_text_read(&file->written, span.at, copied, span.length)))
     {
         platform_cell_released(copied, platform_place_g_program_owner);
         return 0;
@@ -265,8 +265,8 @@ unsigned int krep_text_found(const KrepFile *file, const char *bytes, unsigned l
     {
         const unsigned int count =
             ((file->written_texts - first) < KREP_SPANS_READ) ? (file->written_texts - first) : KREP_SPANS_READ;
-        if (!platform_text_read(&file->written_text, (unsigned long long)first * sizeof(KrepTextSpan), batch,
-                                (unsigned long long)count * sizeof(KrepTextSpan)))
+        if (!platform_text_read(&file->written_text, (unsigned long long)first * EMBED_SIZEOF(KrepTextSpan), batch,
+                                (unsigned long long)count * EMBED_SIZEOF(KrepTextSpan)))
         {
             return 0u;
         }
@@ -293,7 +293,7 @@ unsigned long long krep_text_taken(KrepFile *file, const char *bytes, unsigned l
     // a text is at max the bytes of a file, which an embed_word counts
     const KrepTextSpan span = {platform_text_size(&file->written), length, krep_hash(bytes, length)};
     if (((length != 0ULL) && (mmgr_line_put_n(&file->written.line, bytes, (embed_word)length) != (embed_word)length)) ||
-        (mmgr_line_put_n(&file->written_text.line, (const char *)&span, sizeof(span)) != sizeof(span)))
+        (mmgr_line_put_n(&file->written_text.line, (const char *)&span, EMBED_SIZEOF(span)) != EMBED_SIZEOF(span)))
     {
         return 0ULL;
     }

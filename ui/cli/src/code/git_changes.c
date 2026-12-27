@@ -45,7 +45,7 @@
 #define CHANGES_PARTS_MAX 64u
 #define CHANGES_LEFT_MAX 256u
 // the bytes that a key goes into, and the bytes that the call zeroes at a time as it clears a part's line bytes
-#define CHANGES_KEY_MAX (PATH_MAX_LEN + sizeof(CHANGES_KEY))
+#define CHANGES_KEY_MAX (PATH_MAX_LEN + EMBED_SIZEOF(CHANGES_KEY))
 #define CHANGES_ZERO_STEP 4096ULL
 
 // the list, located between the window's frames until the next read
@@ -170,11 +170,11 @@ typedef struct
 // A cell taken once at its max, `bytes`, where none is: 1, or 0 where the call could not take it
 static int cell_taken(const CarcerMovableEntry **cell, unsigned long long bytes)
 {
-    if (*cell == NULL)
+    if (*cell == EMBED_NULL)
     {
         *cell = g_platform_guard->movable_buf_alloc(bytes, g_git_owner);
     }
-    return *cell != NULL;
+    return *cell != EMBED_NULL;
 }
 
 // `size` bytes at `offset` of `cell` zeroed, CHANGES_ZERO_STEP at a time
@@ -210,7 +210,7 @@ EMBED_INLINE void left_put(const ChangesCtx *args)
 EMBED_INLINE int left_has(const ChangesCtx *args)
 {
     char one[PATH_MAX_LEN];
-    for (unsigned int at = 0u; (s_changes.left != NULL) && (at < s_changes.lefts); at += 1u)
+    for (unsigned int at = 0u; (s_changes.left != EMBED_NULL) && (at < s_changes.lefts); at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.left,
                                                                      .offset = (unsigned long long)at * PATH_MAX_LEN,
@@ -297,9 +297,9 @@ static void changes_filled(const EachHunkCfg *args)
     const unsigned int hunk[4] = {args->now_from, args->now_to, args->then_from, args->then_to};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = part->cell,
-                            .offset = part->hunk_at + ((unsigned long long)part->hunks * sizeof(hunk)),
+                            .offset = part->hunk_at + ((unsigned long long)part->hunks * EMBED_SIZEOF(hunk)),
                             .src = hunk,
-                            .bytes = sizeof(hunk)});
+                            .bytes = EMBED_SIZEOF(hunk)});
     part->hunks += 1u;
 }
 
@@ -310,7 +310,7 @@ static void changes_filled(const EachHunkCfg *args)
 EMBED_INLINE int head_stored(const ChangesCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_TEXT_MAX, g_git_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return 0;
     }
@@ -340,10 +340,10 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
         cellul.len(&(CatenaFinitaCfg){.src = args->key_text, .cap = CHANGES_KEY_MAX - 1ULL}) + 1ULL;
     const unsigned long long texts = (path_bytes + key_bytes + 7ULL) & ~7ULL;
     const unsigned long long numbers =
-        ((4ULL * count->hunks) + (count->hunks + 1ULL) + count->hunks) * sizeof(unsigned int);
+        ((4ULL * count->hunks) + (count->hunks + 1ULL) + count->hunks) * EMBED_SIZEOF(unsigned int);
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc(texts + numbers + count->keys + 1ULL, g_git_owner);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return 0;
     }
@@ -358,8 +358,8 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
     part->key_at = path_bytes;
     part->key_bytes = key_bytes;
     part->hunk_at = texts;
-    part->hunk_row_at = texts + (4ULL * count->hunks * sizeof(unsigned int));
-    part->hunk_out_at = part->hunk_row_at + ((count->hunks + 1ULL) * sizeof(unsigned int));
+    part->hunk_row_at = texts + (4ULL * count->hunks * EMBED_SIZEOF(unsigned int));
+    part->hunk_out_at = part->hunk_row_at + ((count->hunks + 1ULL) * EMBED_SIZEOF(unsigned int));
     part->out_at = texts + numbers;
     part->hunks = 0u;
     (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = args->key_text,
@@ -369,34 +369,34 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
         const unsigned int value = row;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell,
-                                .offset = part->hunk_row_at + ((unsigned long long)0u * sizeof(value)),
+                                .offset = part->hunk_row_at + ((unsigned long long)0u * EMBED_SIZEOF(value)),
                                 .src = &value,
-                                .bytes = sizeof(value)});
+                                .bytes = EMBED_SIZEOF(value)});
     }
     for (unsigned int at = 0u; at < part->hunks; at += 1u)
     {
         unsigned int hunk[4];
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = part->cell,
-                                .offset = part->hunk_at + ((unsigned long long)at * 4ULL * sizeof(unsigned int)),
+                                .offset = part->hunk_at + ((unsigned long long)at * 4ULL * EMBED_SIZEOF(unsigned int)),
                                 .dst = hunk,
-                                .bytes = 4ULL * sizeof(unsigned int)});
+                                .bytes = 4ULL * EMBED_SIZEOF(unsigned int)});
         row += 1u + (hunk[1] - hunk[0]) + (hunk[3] - hunk[2]);
         {
             const unsigned int value = row;
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = cell,
-                                    .offset = part->hunk_row_at + ((unsigned long long)(at + 1u) * sizeof(value)),
+                                    .offset = part->hunk_row_at + ((unsigned long long)(at + 1u) * EMBED_SIZEOF(value)),
                                     .src = &value,
-                                    .bytes = sizeof(value)});
+                                    .bytes = EMBED_SIZEOF(value)});
         }
         {
             const unsigned int value = 0u;
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = part->cell,
-                                    .offset = part->hunk_out_at + ((unsigned long long)at * sizeof(value)),
+                                    .offset = part->hunk_out_at + ((unsigned long long)at * EMBED_SIZEOF(value)),
                                     .src = &value,
-                                    .bytes = sizeof(value)});
+                                    .bytes = EMBED_SIZEOF(value)});
         }
     }
     EMBED_CALL(cell_zeroed, ChangesCtx, .cell = cell, .offset = part->out_at, .size = count->keys);
@@ -411,10 +411,11 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
 EMBED_INLINE void part_closed(const ChangesCtx *args)
 {
     ChangesPart part = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.part,
-                                                                 .offset = (unsigned long long)args->at * sizeof(part),
-                                                                 .dst = &part,
-                                                                 .bytes = sizeof(part)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_changes.part,
+                            .offset = (unsigned long long)args->at * EMBED_SIZEOF(part),
+                            .dst = &part,
+                            .bytes = EMBED_SIZEOF(part)});
     if (part.own)
     {
         char key[CHANGES_KEY_MAX];
@@ -426,15 +427,16 @@ EMBED_INLINE void part_closed(const ChangesCtx *args)
     for (unsigned int from = args->at + 1u; from < s_changes.parts; from += 1u)
     {
         ChangesPart moved = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.part,
-                                                                     .offset = (unsigned long long)from * sizeof(moved),
-                                                                     .dst = &moved,
-                                                                     .bytes = sizeof(moved)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_changes.part,
+                                .offset = (unsigned long long)from * EMBED_SIZEOF(moved),
+                                .dst = &moved,
+                                .bytes = EMBED_SIZEOF(moved)});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_changes.part,
-                                .offset = (unsigned long long)(from - 1u) * sizeof(ChangesPart),
+                                .offset = (unsigned long long)(from - 1u) * EMBED_SIZEOF(ChangesPart),
                                 .src = &moved,
-                                .bytes = sizeof(ChangesPart)});
+                                .bytes = EMBED_SIZEOF(ChangesPart)});
     }
     s_changes.parts -= 1u;
 }
@@ -444,8 +446,8 @@ EMBED_INLINE void part_closed(const ChangesCtx *args)
 EMBED_INLINE void rows_settled(const ChangesCtx *args)
 {
     (void)args;
-    s_changes.rows_located = cell_taken(&s_changes.first_row, (CLI_GIT_CHANGED + 1ULL) * sizeof(unsigned int)) &&
-                             cell_taken(&s_changes.file_part, CLI_GIT_CHANGED * sizeof(unsigned int));
+    s_changes.rows_located = cell_taken(&s_changes.first_row, (CLI_GIT_CHANGED + 1ULL) * EMBED_SIZEOF(unsigned int)) &&
+                             cell_taken(&s_changes.file_part, CLI_GIT_CHANGED * EMBED_SIZEOF(unsigned int));
     if (!s_changes.rows_located)
     {
         return;
@@ -456,25 +458,26 @@ EMBED_INLINE void rows_settled(const ChangesCtx *args)
             const unsigned int value = CHANGES_NONE_AT;
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = s_changes.file_part,
-                                    .offset = 0ULL + ((unsigned long long)at * sizeof(value)),
+                                    .offset = 0ULL + ((unsigned long long)at * EMBED_SIZEOF(value)),
                                     .src = &value,
-                                    .bytes = sizeof(value)});
+                                    .bytes = EMBED_SIZEOF(value)});
         }
     }
     for (unsigned int at = 0u; at < s_changes.parts; at += 1u)
     {
         ChangesPart part = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.part,
-                                                                     .offset = (unsigned long long)at * sizeof(part),
-                                                                     .dst = &part,
-                                                                     .bytes = sizeof(part)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_changes.part,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(part),
+                                .dst = &part,
+                                .bytes = EMBED_SIZEOF(part)});
         {
             const unsigned int value = at;
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = s_changes.file_part,
-                                    .offset = 0ULL + ((unsigned long long)part.file * sizeof(value)),
+                                    .offset = 0ULL + ((unsigned long long)part.file * EMBED_SIZEOF(value)),
                                     .src = &value,
-                                    .bytes = sizeof(value)});
+                                    .bytes = EMBED_SIZEOF(value)});
         }
     }
     unsigned int row = 0u;
@@ -482,34 +485,35 @@ EMBED_INLINE void rows_settled(const ChangesCtx *args)
         const unsigned int value = row;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_changes.first_row,
-                                .offset = 0ULL + ((unsigned long long)0u * sizeof(value)),
+                                .offset = 0ULL + ((unsigned long long)0u * EMBED_SIZEOF(value)),
                                 .src = &value,
-                                .bytes = sizeof(value)});
+                                .bytes = EMBED_SIZEOF(value)});
     }
     for (unsigned int at = 0u; at < s_changed.count; at += 1u)
     {
         unsigned int part = CHANGES_NONE_AT;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.file_part,
-                                                                     .offset = (unsigned long long)(at) * sizeof(part),
-                                                                     .dst = &part,
-                                                                     .bytes = sizeof(part)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_changes.file_part,
+                                .offset = (unsigned long long)(at)*EMBED_SIZEOF(part),
+                                .dst = &part,
+                                .bytes = EMBED_SIZEOF(part)});
         ChangesPart opened = {0};
         if (part != CHANGES_NONE_AT)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_changes.part,
-                                    .offset = (unsigned long long)part * sizeof(opened),
+                                    .offset = (unsigned long long)part * EMBED_SIZEOF(opened),
                                     .dst = &opened,
-                                    .bytes = sizeof(opened)});
+                                    .bytes = EMBED_SIZEOF(opened)});
         }
         row += 1u + opened.rows;
         {
             const unsigned int value = row;
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = s_changes.first_row,
-                                    .offset = 0ULL + ((unsigned long long)(at + 1u) * sizeof(value)),
+                                    .offset = 0ULL + ((unsigned long long)(at + 1u) * EMBED_SIZEOF(value)),
                                     .src = &value,
-                                    .bytes = sizeof(value)});
+                                    .bytes = EMBED_SIZEOF(value)});
         }
     }
 }
@@ -522,10 +526,11 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
     for (unsigned int at = 0u; at < s_changes.parts;)
     {
         ChangesPart part = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.part,
-                                                                     .offset = (unsigned long long)at * sizeof(part),
-                                                                     .dst = &part,
-                                                                     .bytes = sizeof(part)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_changes.part,
+                                .offset = (unsigned long long)at * EMBED_SIZEOF(part),
+                                .dst = &part,
+                                .bytes = EMBED_SIZEOF(part)});
         char part_path_text[PATH_MAX_LEN];
         char part_key_text[CHANGES_KEY_MAX];
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -552,13 +557,13 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
         }
         part.file = file;
         // the changes as they were, for the choices to be where they are the same: a cell of the temporary tier
-        const unsigned long long was_hunk_bytes = 4ULL * part.hunks * sizeof(unsigned int);
+        const unsigned long long was_hunk_bytes = 4ULL * part.hunks * EMBED_SIZEOF(unsigned int);
         unsigned char *const was =
             g_platform_guard->temporary_buf_alloc(was_hunk_bytes + part.outs + 1ULL, g_git_owner);
         const unsigned int was_hunks = part.hunks;
         const unsigned int was_outs = part.outs;
         const unsigned int was_out_count = part.out_count;
-        if (was != NULL)
+        if (was != EMBED_NULL)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = part.cell, .offset = part.hunk_at, .dst = was, .bytes = was_hunk_bytes});
@@ -566,13 +571,13 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                 .cell = part.cell, .offset = part.out_at, .dst = was + was_hunk_bytes, .bytes = was_outs});
         }
         ChangesPart positioned = part;
-        positioned.cell = NULL;
+        positioned.cell = EMBED_NULL;
         const int relaid = EMBED_CALL(part_positioned, ChangesCtx, .part = &positioned, .path = part_path_text,
                                       .key_text = part_key_text, .count = &count);
         if (relaid)
         {
             const int same =
-                (was != NULL) && (was_hunks == positioned.hunks) && (was_outs == positioned.outs) &&
+                (was != EMBED_NULL) && (was_hunks == positioned.hunks) && (was_outs == positioned.outs) &&
                 (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
                      .cell = positioned.cell, .offset = positioned.hunk_at, .src = was, .bytes = was_hunk_bytes}) == 0);
             if (same && (was_outs != 0u))
@@ -587,17 +592,18 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                     unsigned int hunk_row_8 = 0u;
                     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                         .cell = (&positioned)->cell,
-                        .offset = (&positioned)->hunk_row_at + ((unsigned long long)hunk * sizeof(hunk_row_8)),
+                        .offset = (&positioned)->hunk_row_at + ((unsigned long long)hunk * EMBED_SIZEOF(hunk_row_8)),
                         .dst = &hunk_row_8,
-                        .bytes = sizeof(hunk_row_8)});
+                        .bytes = EMBED_SIZEOF(hunk_row_8)});
 
                     const unsigned int first = hunk_row_8 - hunk;
                     unsigned int hunk_row_9 = 0u;
-                    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                        .cell = (&positioned)->cell,
-                        .offset = (&positioned)->hunk_row_at + ((unsigned long long)(hunk + 1u) * sizeof(hunk_row_9)),
-                        .dst = &hunk_row_9,
-                        .bytes = sizeof(hunk_row_9)});
+                    (void)g_platform_guard->movable_buf_read(
+                        &(CarcerMovableCfg){.cell = (&positioned)->cell,
+                                            .offset = (&positioned)->hunk_row_at +
+                                                      ((unsigned long long)(hunk + 1u) * EMBED_SIZEOF(hunk_row_9)),
+                                            .dst = &hunk_row_9,
+                                            .bytes = EMBED_SIZEOF(hunk_row_9)});
 
                     const unsigned int last = hunk_row_9 - hunk - 1u;
                     unsigned int out = 0u;
@@ -609,18 +615,18 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                         const unsigned int value = out;
                         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                             .cell = (&positioned)->cell,
-                            .offset = (&positioned)->hunk_out_at + ((unsigned long long)hunk * sizeof(value)),
+                            .offset = (&positioned)->hunk_out_at + ((unsigned long long)hunk * EMBED_SIZEOF(value)),
                             .src = &value,
-                            .bytes = sizeof(value)});
+                            .bytes = EMBED_SIZEOF(value)});
                     }
                 }
             }
             (void)g_platform_guard->movable_buf_release(part.cell, g_git_owner);
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = s_changes.part,
-                                    .offset = (unsigned long long)at * sizeof(ChangesPart),
+                                    .offset = (unsigned long long)at * EMBED_SIZEOF(ChangesPart),
                                     .src = &positioned,
-                                    .bytes = sizeof(ChangesPart)});
+                                    .bytes = EMBED_SIZEOF(ChangesPart)});
         }
         g_platform_guard->buf_release(was, g_git_owner);
         if (!relaid)
@@ -644,9 +650,9 @@ EMBED_INLINE unsigned int place_under(const ChangesCtx *args)
         unsigned int value_5 = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->cell,
-                                .offset = args->offset + ((unsigned long long)middle * sizeof(value_5)),
+                                .offset = args->offset + ((unsigned long long)middle * EMBED_SIZEOF(value_5)),
                                 .dst = &value_5,
-                                .bytes = sizeof(value_5)});
+                                .bytes = EMBED_SIZEOF(value_5)});
 
         if (value_5 <= args->key)
         {
@@ -684,18 +690,18 @@ EMBED_INLINE void key_set(const ChangesCtx *args)
     unsigned int hunk_out_11 = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = part->cell,
-                            .offset = part->hunk_out_at + ((unsigned long long)args->hunk * sizeof(hunk_out_11)),
+                            .offset = part->hunk_out_at + ((unsigned long long)args->hunk * EMBED_SIZEOF(hunk_out_11)),
                             .dst = &hunk_out_11,
-                            .bytes = sizeof(hunk_out_11)});
+                            .bytes = EMBED_SIZEOF(hunk_out_11)});
 
     const unsigned int out = hunk_out_11 + (now ? 1u : 0u) - (was ? 1u : 0u);
     {
         const unsigned int value = out;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = part->cell,
-                                .offset = part->hunk_out_at + ((unsigned long long)args->hunk * sizeof(value)),
+                                .offset = part->hunk_out_at + ((unsigned long long)args->hunk * EMBED_SIZEOF(value)),
                                 .src = &value,
-                                .bytes = sizeof(value)});
+                                .bytes = EMBED_SIZEOF(value)});
     }
 }
 
@@ -723,9 +729,9 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
                 const unsigned int value = 0u;
                 (void)g_platform_guard->movable_buf_write(
                     &(CarcerMovableCfg){.cell = part->cell,
-                                        .offset = part->hunk_out_at + ((unsigned long long)at * sizeof(value)),
+                                        .offset = part->hunk_out_at + ((unsigned long long)at * EMBED_SIZEOF(value)),
                                         .src = &value,
-                                        .bytes = sizeof(value)});
+                                        .bytes = EMBED_SIZEOF(value)});
             }
         }
     }
@@ -743,12 +749,12 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
 // whether the part has lines out and lines in. Thus the commit takes its file in part
 EMBED_INLINE int part_partial(const ChangesCtx *args)
 {
-    return (args->part != NULL) && (args->part->out_count != 0u) && (args->part->out_count < args->part->outs);
+    return (args->part != EMBED_NULL) && (args->part->out_count != 0u) && (args->part->out_count < args->part->outs);
 }
 
 // a line of the part's texts put after the lines written so far: the older text's line `at` where `on`, else the
-// newer's. It goes as UTF-8, after a line end where a line is before it. Where `written` is not NULL, it goes into
-// `written` as a line of `size` bytes. The call returns the units that the line takes, for the bytes it may take.
+// newer's. It goes as UTF-8, after a line end where a line is before it. Where `written` is not EMBED_NULL, it goes
+// into `written` as a line of `size` bytes. The call returns the units that the line takes, for the bytes it may take.
 // `key_text` is the part's key
 EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
 {
@@ -757,29 +763,30 @@ EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
     unsigned long long (*const units_read)(const DocumentLineUnitsCfg *) =
         args->on ? read->head_line_units : read->line_units;
     (void)EMBED_CALL(units_read, DocumentLineUnitsCfg, .key = args->key_text, .line = args->at, .count = &count);
-    if (args->written != NULL)
+    if (args->written != EMBED_NULL)
     {
         VerbaLinea *const line = (VerbaLinea *)(void *)args->written;
         mmgr_line_put(line, (args->key != 0u) ? (args->state ? "\r\n" : "\n") : "");
         // the line's units copied out into a cell of the temporary tier and written as UTF-8
         unsigned short *const units =
-            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_git_owner) : NULL;
-        if (units != NULL)
+            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * EMBED_SIZEOF(*units), g_git_owner)
+                            : EMBED_NULL;
+        if (units != EMBED_NULL)
         {
             (void)EMBED_CALL(units_read, DocumentLineUnitsCfg, .key = args->key_text, .line = args->at, .count = &count,
                              .dst = units, .capacity = count);
         }
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = line, .units = units,
-                   .count = (units != NULL) ? count : 0ULL);
+                   .count = (units != EMBED_NULL) ? count : 0ULL);
         g_platform_guard->buf_release(units, g_git_owner);
     }
     return count;
 }
 
 // the text that the commit takes for the part. It is the older text's lines, with each line taken out that is out kept,
-// and each line put in that goes in added. The stored text's line ends join them. Where `written` is not NULL, the call
-// writes it into the line `written`. It returns the units that its lines take, which bound its bytes at three a unit
-// with two a line end
+// and each line put in that goes in added. The stored text's line ends join them. Where `written` is not EMBED_NULL,
+// the call writes it into the line `written`. It returns the units that its lines take, which bound its bytes at three
+// a unit with two a line end
 EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
 {
     const ChangesPart *const part = args->part;
@@ -796,11 +803,11 @@ EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
         const int last = hunk == part->hunks;
         if (!last)
         {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = part->cell,
-                                    .offset = part->hunk_at + ((unsigned long long)hunk * 4ULL * sizeof(unsigned int)),
-                                    .dst = one,
-                                    .bytes = 4ULL * sizeof(unsigned int)});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = part->cell,
+                .offset = part->hunk_at + ((unsigned long long)hunk * 4ULL * EMBED_SIZEOF(unsigned int)),
+                .dst = one,
+                .bytes = 4ULL * EMBED_SIZEOF(unsigned int)});
         }
         unsigned long long count = 0ULL;
         // the older text's lines before the change, or after the last change to its end
@@ -819,9 +826,9 @@ EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
         unsigned int hunk_row_10 = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = part->cell,
-                                .offset = part->hunk_row_at + ((unsigned long long)hunk * sizeof(hunk_row_10)),
+                                .offset = part->hunk_row_at + ((unsigned long long)hunk * EMBED_SIZEOF(hunk_row_10)),
                                 .dst = &hunk_row_10,
-                                .bytes = sizeof(hunk_row_10)});
+                                .bytes = EMBED_SIZEOF(hunk_row_10)});
 
         const unsigned int key_first = hunk_row_10 - hunk;
         const unsigned int outs = one[3] - one[2];
@@ -865,7 +872,7 @@ void cli_changes_stale(const CliGitChangesCfg *args)
 {
     (void)args;
     EMBED_ATOMIC_STORE(&s_stale, 1u);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
@@ -895,7 +902,7 @@ static void changes_gathered(void *context)
 // the read made ready for the tree at `root`
 static void changes_prepared(const char *root)
 {
-    VerbaLinea line = {s_read.root, sizeof(s_read.root), 0ULL};
+    VerbaLinea line = {s_read.root, EMBED_SIZEOF(s_read.root), 0ULL};
     mmgr_line_put(&line, root);
     (void)mmgr_line_finish(&line);
     s_read.asked = 0;
@@ -910,7 +917,7 @@ static void changes_placed(void)
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_changed.text);
     memor.cpy(&(MemoriaCfg){.dst = s_changed.item,
                             .src = s_read.found.item,
-                            .bytes = (unsigned long long)s_read.found.count * sizeof(s_changed.item[0])});
+                            .bytes = (unsigned long long)s_read.found.count * EMBED_SIZEOF(s_changed.item[0])});
     s_changed.count = s_read.found.count;
     s_changed.text = s_read.found.text;
     s_read.found.text = (CliGitText){.located = 1};
@@ -944,7 +951,7 @@ static int cli_changes_step_run(const CliGitChangesCfg *args)
     int placed = 0;
     if (cli_git_work_ended(&s_read.work))
     {
-        placed = (args->root != NULL) &&
+        placed = (args->root != EMBED_NULL) &&
                  cellul.eq(&(CatenaFinitaCfg){.src = args->root, .other = s_read.root, .cap = PATH_MAX_LEN});
         if (placed)
         {
@@ -961,7 +968,7 @@ static int cli_changes_step_run(const CliGitChangesCfg *args)
         return placed;
     }
     const int stale = (EMBED_ATOMIC_EXCHANGE_32(&s_stale, 0u) != 0u) && s_changes.listed;
-    if ((stale || s_read.asked) && (args->root != NULL))
+    if ((stale || s_read.asked) && (args->root != EMBED_NULL))
     {
         changes_prepared(args->root);
         if (!cli_git_work_begin(&s_read.work))
@@ -1000,7 +1007,7 @@ static void cli_changes_read_run(const CliGitChangesCfg *args)
     {
         changes_dropped(&s_read);
     }
-    if (args->root != NULL)
+    if (args->root != EMBED_NULL)
     {
         changes_prepared(args->root);
         changes_gathered(&s_read);
@@ -1044,7 +1051,7 @@ void cli_changes_read(const CliGitChangesCfg *args)
 static void cli_changes_ask_job(void *context)
 {
     const CliChangesReadJob *const job = context;
-    if (job->args->root == NULL)
+    if (job->args->root == EMBED_NULL)
     {
         cli_changes_read_run(job->args);
         return;
@@ -1056,7 +1063,7 @@ void cli_changes_ask(const CliGitChangesCfg *args)
 {
     CliChangesReadJob job = {args};
     job_ring_run(&s_changes_jobs, cli_changes_ask_job, &job);
-    if (s_woken != NULL)
+    if (s_woken != EMBED_NULL)
     {
         s_woken();
     }
@@ -1083,9 +1090,9 @@ static unsigned int cli_changes_rows_run(const CliGitChangesCfg *args)
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.first_row,
-                            .offset = (unsigned long long)(s_changed.count) * sizeof(first_row),
+                            .offset = (unsigned long long)(s_changed.count) * EMBED_SIZEOF(first_row),
                             .dst = &first_row,
-                            .bytes = sizeof(first_row)});
+                            .bytes = EMBED_SIZEOF(first_row)});
     return s_changes.rows_located ? first_row : s_changed.count;
 }
 
@@ -1140,9 +1147,9 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
     unsigned int rows = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.first_row,
-                            .offset = (unsigned long long)(s_changed.count) * sizeof(rows),
+                            .offset = (unsigned long long)(s_changed.count) * EMBED_SIZEOF(rows),
                             .dst = &rows,
-                            .bytes = sizeof(rows)});
+                            .bytes = EMBED_SIZEOF(rows)});
     if (!s_changes.rows_located || (args->at >= rows))
     {
         return 0;
@@ -1154,15 +1161,15 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
     unsigned int part_place = CHANGES_NONE_AT;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.file_part,
-                            .offset = (unsigned long long)(file) * sizeof(part_place),
+                            .offset = (unsigned long long)(file)*EMBED_SIZEOF(part_place),
                             .dst = &part_place,
-                            .bytes = sizeof(part_place)});
+                            .bytes = EMBED_SIZEOF(part_place)});
     unsigned int file_first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.first_row,
-                            .offset = (unsigned long long)(file) * sizeof(file_first_row),
+                            .offset = (unsigned long long)(file)*EMBED_SIZEOF(file_first_row),
                             .dst = &file_first_row,
-                            .bytes = sizeof(file_first_row)});
+                            .bytes = EMBED_SIZEOF(file_first_row)});
     const unsigned int inner = args->at - file_first_row;
     unsigned char out = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -1180,9 +1187,9 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_changes.part,
-                                    .offset = (unsigned long long)part_place * sizeof(part),
+                                    .offset = (unsigned long long)part_place * EMBED_SIZEOF(part),
                                     .dst = &part,
-                                    .bytes = sizeof(part)});
+                                    .bytes = EMBED_SIZEOF(part)});
         }
         row->type = CLI_CHANGES_ROW_FILE;
         row->name = row->path + changed->name;
@@ -1196,30 +1203,30 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
     ChangesPart part = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.part,
-                            .offset = (unsigned long long)part_place * sizeof(part),
+                            .offset = (unsigned long long)part_place * EMBED_SIZEOF(part),
                             .dst = &part,
-                            .bytes = sizeof(part)});
+                            .bytes = EMBED_SIZEOF(part)});
     const unsigned int under = inner - 1u;
     const unsigned int hunk = EMBED_CALL(place_under, ChangesCtx, .cell = part.cell, .offset = part.hunk_row_at,
                                          .at = part.hunks, .key = under);
     unsigned int one[4];
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = (&part)->cell,
-                            .offset = (&part)->hunk_at + ((unsigned long long)hunk * 4ULL * sizeof(unsigned int)),
+                            .offset = (&part)->hunk_at + ((unsigned long long)hunk * 4ULL * EMBED_SIZEOF(unsigned int)),
                             .dst = one,
-                            .bytes = 4ULL * sizeof(unsigned int)});
+                            .bytes = 4ULL * EMBED_SIZEOF(unsigned int)});
     unsigned int hunk_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = (&part)->cell,
-                            .offset = (&part)->hunk_row_at + ((unsigned long long)hunk * sizeof(hunk_row)),
+                            .offset = (&part)->hunk_row_at + ((unsigned long long)hunk * EMBED_SIZEOF(hunk_row)),
                             .dst = &hunk_row,
-                            .bytes = sizeof(hunk_row)});
+                            .bytes = EMBED_SIZEOF(hunk_row)});
     unsigned int hunk_out = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = (&part)->cell,
-                            .offset = (&part)->hunk_out_at + ((unsigned long long)hunk * sizeof(hunk_out)),
+                            .offset = (&part)->hunk_out_at + ((unsigned long long)hunk * EMBED_SIZEOF(hunk_out)),
                             .dst = &hunk_out,
-                            .bytes = sizeof(hunk_out)});
+                            .bytes = EMBED_SIZEOF(hunk_out)});
     const unsigned int offset = under - hunk_row;
     const unsigned int outs = one[3] - one[2];
     const unsigned int lines = outs + (one[1] - one[0]);
@@ -1293,19 +1300,19 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
     unsigned int part_place = CHANGES_NONE_AT;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.file_part,
-                            .offset = (unsigned long long)(row.file) * sizeof(part_place),
+                            .offset = (unsigned long long)(row.file) * EMBED_SIZEOF(part_place),
                             .dst = &part_place,
-                            .bytes = sizeof(part_place)});
+                            .bytes = EMBED_SIZEOF(part_place)});
     const int open = part_place != CHANGES_NONE_AT;
     ChangesPart part;
-    memor.set(&(MemoriaCfg){.dst = &part, .val = 0, .bytes = sizeof(part)});
+    memor.set(&(MemoriaCfg){.dst = &part, .val = 0, .bytes = EMBED_SIZEOF(part)});
     if (open)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_changes.part,
-                                .offset = (unsigned long long)part_place * sizeof(part),
+                                .offset = (unsigned long long)part_place * EMBED_SIZEOF(part),
                                 .dst = &part,
-                                .bytes = sizeof(part)});
+                                .bytes = EMBED_SIZEOF(part)});
     }
     unsigned char out = 0u;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -1326,18 +1333,18 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
             {
                 {
                     const unsigned int value = 0u;
-                    (void)g_platform_guard->movable_buf_write(
-                        &(CarcerMovableCfg){.cell = (&part)->cell,
-                                            .offset = (&part)->hunk_out_at + ((unsigned long long)at * sizeof(value)),
-                                            .src = &value,
-                                            .bytes = sizeof(value)});
+                    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                        .cell = (&part)->cell,
+                        .offset = (&part)->hunk_out_at + ((unsigned long long)at * EMBED_SIZEOF(value)),
+                        .src = &value,
+                        .bytes = EMBED_SIZEOF(value)});
                 }
             }
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = s_changes.part,
-                                    .offset = (unsigned long long)part_place * sizeof(ChangesPart),
+                                    .offset = (unsigned long long)part_place * EMBED_SIZEOF(ChangesPart),
                                     .src = &part,
-                                    .bytes = sizeof(ChangesPart)});
+                                    .bytes = EMBED_SIZEOF(ChangesPart)});
         }
         EMBED_CALL(choice_settled, ChangesCtx, .size = 0ULL);
         return;
@@ -1349,17 +1356,17 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
         return; // GCOVR_EXCL_LINE
     }
     unsigned int one[4];
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = (&part)->cell,
-                            .offset = (&part)->hunk_at + ((unsigned long long)row.hunk * 4ULL * sizeof(unsigned int)),
-                            .dst = one,
-                            .bytes = 4ULL * sizeof(unsigned int)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = (&part)->cell,
+        .offset = (&part)->hunk_at + ((unsigned long long)row.hunk * 4ULL * EMBED_SIZEOF(unsigned int)),
+        .dst = one,
+        .bytes = 4ULL * EMBED_SIZEOF(unsigned int)});
     unsigned int hunk_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = (&part)->cell,
-                            .offset = (&part)->hunk_row_at + ((unsigned long long)row.hunk * sizeof(hunk_row)),
+                            .offset = (&part)->hunk_row_at + ((unsigned long long)row.hunk * EMBED_SIZEOF(hunk_row)),
                             .dst = &hunk_row,
-                            .bytes = sizeof(hunk_row)});
+                            .bytes = EMBED_SIZEOF(hunk_row)});
     const unsigned int key_first = hunk_row - row.hunk;
     const unsigned int lines = (one[1] - one[0]) + (one[3] - one[2]);
     if (row.type == CLI_CHANGES_ROW_HUNK)
@@ -1368,9 +1375,9 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
         unsigned int hunk_out = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = part.cell,
-                                .offset = part.hunk_out_at + ((unsigned long long)row.hunk * sizeof(hunk_out)),
+                                .offset = part.hunk_out_at + ((unsigned long long)row.hunk * EMBED_SIZEOF(hunk_out)),
                                 .dst = &hunk_out,
-                                .bytes = sizeof(hunk_out)});
+                                .bytes = EMBED_SIZEOF(hunk_out)});
         const int on = out || (hunk_out != 0u);
         for (unsigned int line = 0u; line < lines; line += 1u)
         {
@@ -1379,17 +1386,17 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
         EMBED_CALL(part_followed, ChangesCtx, .part = &part, .on = on);
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_changes.part,
-                                .offset = (unsigned long long)part_place * sizeof(ChangesPart),
+                                .offset = (unsigned long long)part_place * EMBED_SIZEOF(ChangesPart),
                                 .src = &part,
-                                .bytes = sizeof(ChangesPart)});
+                                .bytes = EMBED_SIZEOF(ChangesPart)});
         return;
     }
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_changes.first_row,
-                            .offset = (unsigned long long)(row.file) * sizeof(first_row),
+                            .offset = (unsigned long long)(row.file) * EMBED_SIZEOF(first_row),
                             .dst = &first_row,
-                            .bytes = sizeof(first_row)});
+                            .bytes = EMBED_SIZEOF(first_row)});
     const unsigned int under = args->at - first_row - 1u;
     const unsigned int key = key_first + (under - hunk_row - 1u);
     unsigned char out_byte_13 = 0u;
@@ -1401,9 +1408,9 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
     EMBED_CALL(part_followed, ChangesCtx, .part = &part, .on = on);
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_changes.part,
-                            .offset = (unsigned long long)part_place * sizeof(ChangesPart),
+                            .offset = (unsigned long long)part_place * EMBED_SIZEOF(ChangesPart),
                             .src = &part,
-                            .bytes = sizeof(ChangesPart)});
+                            .bytes = EMBED_SIZEOF(ChangesPart)});
 }
 
 // One cli_changes_toggle as a job: what the caller asks
@@ -1437,42 +1444,42 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
         unsigned int part_at = CHANGES_NONE_AT;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_changes.file_part,
-                                .offset = (unsigned long long)(row.file) * sizeof(part_at),
+                                .offset = (unsigned long long)(row.file) * EMBED_SIZEOF(part_at),
                                 .dst = &part_at,
-                                .bytes = sizeof(part_at)});
+                                .bytes = EMBED_SIZEOF(part_at)});
         EMBED_CALL(part_closed, ChangesCtx, .at = part_at);
         EMBED_CALL(rows_settled, ChangesCtx, .size = 0ULL);
         return 1;
     }
     // the parts are at their max
     if ((s_changes.parts >= CHANGES_PARTS_MAX) ||
-        !cell_taken(&s_changes.part, (unsigned long long)CHANGES_PARTS_MAX * sizeof(ChangesPart)))
+        !cell_taken(&s_changes.part, (unsigned long long)CHANGES_PARTS_MAX * EMBED_SIZEOF(ChangesPart)))
     {
         return 0;
     }
     // the text's key: the view's where one is open on the file, else the file stored for the changes alone
-    const char *key = NULL;
+    const char *key = EMBED_NULL;
     const unsigned int views = editor_view_count();
     char open[PATH_MAX_LEN];
     char opened_key[NAME_MAX_LEN];
-    for (unsigned int at = 0u; (key == NULL) && (at < views); at += 1u)
+    for (unsigned int at = 0u; (key == EMBED_NULL) && (at < views); at += 1u)
     {
         key = (view_path_at(&(ViewAtCfg){.at = at, .path_out = open}) &&
                cellul.eq(&(CatenaFinitaCfg){.src = open, .other = row.path, .cap = PATH_MAX_LEN}) &&
                editor_view_key(&(ViewAtCfg){.at = at, .key_out = opened_key}))
                   ? opened_key
-                  : NULL;
+                  : EMBED_NULL;
     }
     char keyed[CHANGES_KEY_MAX];
-    const int own = key == NULL;
+    const int own = key == EMBED_NULL;
     if (own)
     {
-        VerbaLinea keyed_line = {keyed, sizeof(keyed), 0ULL};
+        VerbaLinea keyed_line = {keyed, EMBED_SIZEOF(keyed), 0ULL};
         mmgr_line_put(&keyed_line, CHANGES_KEY);
         mmgr_line_put(&keyed_line, row.path);
         (void)mmgr_line_finish(&keyed_line);
         char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         if (EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = args->root, .file = row.path, .key = keyed,
                        .err_msg = &err_msg) != CLI_FILES_OPEN_WHOLE)
         {
@@ -1491,7 +1498,7 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
         return 0;
     }
     ChangesPart part;
-    memor.set(&(MemoriaCfg){.dst = &part, .val = 0, .bytes = sizeof(part)});
+    memor.set(&(MemoriaCfg){.dst = &part, .val = 0, .bytes = EMBED_SIZEOF(part)});
     part.file = row.file;
     part.own = own;
     if (!EMBED_CALL(part_positioned, ChangesCtx, .part = &part, .path = row.path, .key_text = key, .count = &count))
@@ -1504,9 +1511,9 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_changes.part,
-                            .offset = (unsigned long long)s_changes.parts * sizeof(ChangesPart),
+                            .offset = (unsigned long long)s_changes.parts * EMBED_SIZEOF(ChangesPart),
                             .src = &part,
-                            .bytes = sizeof(ChangesPart)});
+                            .bytes = EMBED_SIZEOF(ChangesPart)});
     s_changes.parts += 1u;
     EMBED_CALL(rows_settled, ChangesCtx, .size = 0ULL);
     return 1;
@@ -1737,18 +1744,18 @@ static int commit_begun(const CliGitChangesCfg *args)
         unsigned int part_place = CHANGES_NONE_AT;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_changes.file_part,
-                                .offset = (unsigned long long)(at) * sizeof(part_place),
+                                .offset = (unsigned long long)(at)*EMBED_SIZEOF(part_place),
                                 .dst = &part_place,
-                                .bytes = sizeof(part_place)});
+                                .bytes = EMBED_SIZEOF(part_place)});
         ChangesPart part;
         const int open = part_place != CHANGES_NONE_AT;
         if (open)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_changes.part,
-                                    .offset = (unsigned long long)part_place * sizeof(part),
+                                    .offset = (unsigned long long)part_place * EMBED_SIZEOF(part),
                                     .dst = &part,
-                                    .bytes = sizeof(part)});
+                                    .bytes = EMBED_SIZEOF(part)});
         }
         const int in_part = open && EMBED_CALL(part_partial, ChangesCtx, .part = &part);
         partial += in_part ? 1u : 0u;
@@ -1759,11 +1766,11 @@ static int commit_begun(const CliGitChangesCfg *args)
         path_bytes += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     }
     // the paths taken whole with their texts, and the parts with their paths and texts, for this call alone
-    const unsigned long long paths_bytes = (unsigned long long)whole * sizeof(const char *);
-    const unsigned long long parts_bytes = (unsigned long long)partial * sizeof(CliGitPart);
+    const unsigned long long paths_bytes = (unsigned long long)whole * EMBED_SIZEOF(const char *);
+    const unsigned long long parts_bytes = (unsigned long long)partial * EMBED_SIZEOF(CliGitPart);
     char *const scratch =
         g_platform_guard->temporary_buf_alloc(paths_bytes + parts_bytes + texts + path_bytes, g_git_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return act_refused(command_line_message("git-run.git-not-enough-memory"));
     }
@@ -1791,18 +1798,18 @@ static int commit_begun(const CliGitChangesCfg *args)
         unsigned int part_place = CHANGES_NONE_AT;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_changes.file_part,
-                                .offset = (unsigned long long)(at) * sizeof(part_place),
+                                .offset = (unsigned long long)(at)*EMBED_SIZEOF(part_place),
                                 .dst = &part_place,
-                                .bytes = sizeof(part_place)});
+                                .bytes = EMBED_SIZEOF(part_place)});
         ChangesPart part;
         const int open = part_place != CHANGES_NONE_AT;
         if (open)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_changes.part,
-                                    .offset = (unsigned long long)part_place * sizeof(part),
+                                    .offset = (unsigned long long)part_place * EMBED_SIZEOF(part),
                                     .dst = &part,
-                                    .bytes = sizeof(part)});
+                                    .bytes = EMBED_SIZEOF(part)});
         }
         if (open && EMBED_CALL(part_partial, ChangesCtx, .part = &part))
         {
@@ -1821,7 +1828,7 @@ static int commit_begun(const CliGitChangesCfg *args)
     // the message copied out of the typed text's cell for git
     char message[CLI_CHANGES_MESSAGE_MAX];
     (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_changes.message, .dst = message,
-                     .capacity = sizeof(message));
+                     .capacity = EMBED_SIZEOF(message));
     const int answer = act_begun(&(CliGitActCfg){.root = args->root,
                                                  .which = args->which,
                                                  .message = message,
@@ -1836,7 +1843,7 @@ static int commit_begun(const CliGitChangesCfg *args)
 
 static unsigned long long cli_changes_refusal_run(const CliGitChangesCfg *args)
 {
-    if (args->text_out != NULL)
+    if (args->text_out != EMBED_NULL)
     {
         if (s_changes.refusal_length != 0ULL)
         {
@@ -1910,10 +1917,10 @@ static int rollback_begun(const CliGitChangesCfg *args)
         return CLI_CHANGES_ACT_REFUSED;
     }
     // the paths of the files taken, for this call alone
-    const unsigned long long array_bytes = (unsigned long long)s_changes.taken * sizeof(const char *);
+    const unsigned long long array_bytes = (unsigned long long)s_changes.taken * EMBED_SIZEOF(const char *);
     char *const scratch = g_platform_guard->temporary_buf_alloc(
         array_bytes + ((unsigned long long)s_changes.taken * PATH_MAX_LEN), g_git_owner);
-    if (scratch == NULL)
+    if (scratch == EMBED_NULL)
     {
         return act_refused(command_line_message("git-run.git-not-enough-memory"));
     }
@@ -1943,7 +1950,7 @@ static int rollback_begun(const CliGitChangesCfg *args)
 static int cli_changes_act_run(const CliGitChangesCfg *args)
 {
     s_changes.refusal_length = 0ULL;
-    if (args->root == NULL)
+    if (args->root == EMBED_NULL)
     {
         return act_refused(command_line_message("root.no-folder-open"));
     }
@@ -1979,7 +1986,7 @@ static int cli_changes_acted_run(const CliGitChangesCfg *args)
         // a message that the reader typed on in the course of the commit stays
         char message[CLI_CHANGES_MESSAGE_MAX];
         (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_changes.message, .dst = message,
-                         .capacity = sizeof(message));
+                         .capacity = EMBED_SIZEOF(message));
         if (cli_git_act_message_is(message))
         {
             EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_changes.message, .owner = g_git_owner);

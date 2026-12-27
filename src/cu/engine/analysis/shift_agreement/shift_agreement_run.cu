@@ -16,7 +16,7 @@ static int agreement_axis(unsigned int *values, AgreementLayout layout, unsigned
     const unsigned int stride = layout.padded_strides[axis];
     const unsigned int blocks = (layout.total + SHIFT_AGREEMENT_BLOCK - 1u) / SHIFT_AGREEMENT_BLOCK;
     const AxisTables *const tables = axis_tables(length);
-    int ok = (tables != NULL) ? 1 : 0;
+    int ok = (tables != EMBED_NULL) ? 1 : 0;
     unsigned int logarithm = 0u;
     while ((1u << logarithm) < length)
     {
@@ -46,14 +46,14 @@ static int agreement_axis(unsigned int *values, AgreementLayout layout, unsigned
     return ok;
 }
 
-// The layout for `axes` extents, `weights` NULL for none. The layout pads each axis to the power of two at or above
-// 2e - 1. That is the length that a cyclic transform needs to hold every lag without wrap. The answer is 0 for extents
-// that the run errors. Those are an extent of 0 or past half the longest axis, a voxel count at the prime or past it,
-// or a padded total past 2^31 - 1.
+// The layout for `axes` extents, `weights` EMBED_NULL for none. The layout pads each axis to the power of two at or
+// above 2e - 1. That is the length that a cyclic transform needs to hold every lag without wrap. The answer is 0 for
+// extents that the run errors. Those are an extent of 0 or past half the longest axis, a voxel count at the prime or
+// past it, or a padded total past 2^31 - 1.
 static int agreement_layout(unsigned int axes, const unsigned int *extents, const unsigned int *weights,
                             AgreementLayout *layout)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
     layout->axes = axes;
     unsigned long long voxels = 1ULL;
     unsigned long long padded_total = 1ULL;
@@ -64,7 +64,7 @@ static int agreement_layout(unsigned int axes, const unsigned int *extents, cons
             return 0;
         }
         layout->extents[axis] = extents[axis];
-        layout->weights[axis] = (weights != NULL) ? weights[axis] : 0u;
+        layout->weights[axis] = (weights != EMBED_NULL) ? weights[axis] : 0u;
         voxels *= (unsigned long long)extents[axis];
         unsigned long long power = 1ULL;
         while (power < ((2ULL * (unsigned long long)extents[axis]) - 1ULL))
@@ -105,9 +105,12 @@ static VolumesResident s_volumes_resident;
 static unsigned long long volumes_bytes(embed_word total, embed_word words)
 {
     const unsigned long long bytes[SHIFT_AGREEMENT_SLICES] = {
-        (unsigned long long)words * sizeof(unsigned long long), (unsigned long long)words * sizeof(unsigned long long),
-        (unsigned long long)total * sizeof(unsigned int),       (unsigned long long)total * sizeof(unsigned int),
-        (unsigned long long)total * sizeof(unsigned int),       (unsigned long long)total * sizeof(unsigned int)};
+        (unsigned long long)words * EMBED_SIZEOF(unsigned long long),
+        (unsigned long long)words * EMBED_SIZEOF(unsigned long long),
+        (unsigned long long)total * EMBED_SIZEOF(unsigned int),
+        (unsigned long long)total * EMBED_SIZEOF(unsigned int),
+        (unsigned long long)total * EMBED_SIZEOF(unsigned int),
+        (unsigned long long)total * EMBED_SIZEOF(unsigned int)};
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < SHIFT_AGREEMENT_SLICES; at += 1u)
     {
@@ -126,7 +129,7 @@ static void release_volumes(VolumesResident *resident)
     agreement_cell_given((void **)&resident->after);
     agreement_cell_given((void **)&resident->before);
     platform_cell_released(resident->cached_words, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
     resident->cached = SHIFT_AGREEMENT_NONE_CACHED;
 }
 
@@ -139,8 +142,8 @@ static int reserve_volumes(embed_word total, embed_word words)
     }
     release_volumes(resident);
     // the words and the volumes, persistent cells of the pool of the device until the next size of the run
-    const unsigned long long word_bytes = (unsigned long long)words * sizeof(unsigned long long);
-    const unsigned long long volume_bytes = (unsigned long long)total * sizeof(unsigned int);
+    const unsigned long long word_bytes = (unsigned long long)words * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long volume_bytes = (unsigned long long)total * EMBED_SIZEOF(unsigned int);
     int ok = agreement_cell_taken((void **)&resident->before, word_bytes) &&
              agreement_cell_taken((void **)&resident->after, word_bytes);
     for (unsigned int at = 0u; (ok != 0) && (at < SHIFT_AGREEMENT_VOLUMES); at += 1u)
@@ -150,8 +153,8 @@ static int reserve_volumes(embed_word total, embed_word words)
     // The cached words last past this call until release_volumes. No call below the caller holds that life: the
     // persistent tier
     resident->cached_words = (unsigned long long *)platform_cell_taken(
-        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    ok = ok && (resident->cached_words != NULL);
+        words * EMBED_SIZEOF(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    ok = ok && (resident->cached_words != EMBED_NULL);
     if (ok == 0)
     {
         release_volumes(resident);
@@ -167,23 +170,23 @@ static NegationResident s_negation_resident;
 static int reserve_negation(const AgreementLayout *layout)
 {
     NegationResident *const resident = &s_negation_resident;
-    if ((resident->negation != NULL) && (resident->axes == layout->axes) &&
+    if ((resident->negation != EMBED_NULL) && (resident->axes == layout->axes) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->padded, .other = layout->padded,
-                    .bytes = sizeof(resident->padded)) == 0))
+                    .bytes = EMBED_SIZEOF(resident->padded)) == 0))
     {
         return 1;
     }
     s_volumes_resident.cached = SHIFT_AGREEMENT_NONE_CACHED;
     agreement_cell_given((void **)&resident->negation);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
     embed_word entries = 0u;
     for (unsigned int axis = 0u; axis < layout->axes; axis += 1u)
     {
         entries += (embed_word)layout->padded[axis];
     }
     unsigned int *const host = (unsigned int *)platform_cell_taken(
-        (entries + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (host != NULL) ? 1 : 0;
+        (entries + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (host != EMBED_NULL) ? 1 : 0;
     for (unsigned int axis = 0u; (ok != 0) && (axis < layout->axes); axis += 1u)
     {
         if (layout->padded[axis] < 2u)
@@ -192,35 +195,35 @@ static int reserve_negation(const AgreementLayout *layout)
             continue;
         }
         const AxisTables *const tables = axis_tables(layout->padded[axis]);
-        ok = (tables != NULL) ? 1 : 0;
+        ok = (tables != EMBED_NULL) ? 1 : 0;
         if (ok != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &host[layout->table_offsets[axis]], .src = tables->negation,
-                       .bytes = (embed_word)layout->padded[axis] * sizeof(unsigned int));
+                       .bytes = (embed_word)layout->padded[axis] * EMBED_SIZEOF(unsigned int));
         }
     }
     ok = ok &&
          agreement_cell_taken((void **)&resident->negation,
-                              ((unsigned long long)entries + 1ULL) * sizeof(unsigned int)) &&
-         tessera_job_crossed_into(resident->negation, host, (unsigned long long)entries * sizeof(unsigned int));
+                              ((unsigned long long)entries + 1ULL) * EMBED_SIZEOF(unsigned int)) &&
+         tessera_job_crossed_into(resident->negation, host, (unsigned long long)entries * EMBED_SIZEOF(unsigned int));
     platform_cell_released(host, platform_place_g_program_owner);
     if (ok == 0)
     {
         agreement_cell_given((void **)&resident->negation);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = EMBED_SIZEOF(*resident), .val = 0);
         return 0;
     }
     resident->axes = layout->axes;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->padded, .src = layout->padded,
-               .bytes = sizeof(resident->padded));
+               .bytes = EMBED_SIZEOF(resident->padded));
     return 1;
 }
 
 extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, const unsigned int *extents)
 {
     AgreementLayout layout;
-    if ((extents == NULL) || (axes == 0u) || (axes > SHIFT_AGREEMENT_AXES) ||
-        (agreement_layout(axes, extents, NULL, &layout) == 0))
+    if ((extents == EMBED_NULL) || (axes == 0u) || (axes > SHIFT_AGREEMENT_AXES) ||
+        (agreement_layout(axes, extents, EMBED_NULL, &layout) == 0))
     {
         return 0ULL;
     }
@@ -237,11 +240,12 @@ extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, c
         {
             earlier += 1u;
         }
-        tables += ((earlier == axis) && (layout.padded[axis] >= 2u))
-                      ? (2ULL * platform_cell_bytes((unsigned long long)layout.padded[axis] * sizeof(unsigned int)))
-                      : 0ULL;
+        tables +=
+            ((earlier == axis) && (layout.padded[axis] >= 2u))
+                ? (2ULL * platform_cell_bytes((unsigned long long)layout.padded[axis] * EMBED_SIZEOF(unsigned int)))
+                : 0ULL;
     }
-    return volumes + tables + platform_cell_bytes(entries * sizeof(unsigned int));
+    return volumes + tables + platform_cell_bytes(entries * EMBED_SIZEOF(unsigned int));
 }
 
 extern "C" void shift_agreement_release(void)
@@ -251,7 +255,7 @@ extern "C" void shift_agreement_release(void)
 
 extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
 {
-    if ((args == NULL) || (args->before == NULL) || (args->after == NULL) || (args->axes == 0u) ||
+    if ((args == EMBED_NULL) || (args->before == EMBED_NULL) || (args->after == EMBED_NULL) || (args->axes == 0u) ||
         (args->axes > SHIFT_AGREEMENT_AXES))
     {
         return SHIFT_AGREEMENT_ERROR;
@@ -270,11 +274,11 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     const embed_word total = (embed_word)layout.total;
     const embed_word words = ((embed_word)layout.voxels + 63u) / 64u;
     unsigned int *const host_counts =
-        (args->counts != NULL)
-            ? (unsigned int *)platform_cell_taken(total * sizeof(unsigned int), platform_place_g_program_owner,
+        (args->counts != EMBED_NULL)
+            ? (unsigned int *)platform_cell_taken(total * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner,
                                                   PLATFORM_TIER_TEMPORARY)
-            : NULL;
-    int ok = ((args->counts == NULL) || (host_counts != NULL)) ? 1 : 0;
+            : EMBED_NULL;
+    int ok = ((args->counts == EMBED_NULL) || (host_counts != EMBED_NULL)) ? 1 : 0;
     ok = ok && reserve_volumes(total, words);
     ok = ok && reserve_negation(&layout);
     VolumesResident *const resident = &s_volumes_resident;
@@ -284,10 +288,10 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     const int reuse = (ok != 0) && (resident->cached != SHIFT_AGREEMENT_NONE_CACHED) &&
                       (resident->cached_axes == layout.axes) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->cached_extents, .other = layout.extents,
-                                  .bytes = sizeof(resident->cached_extents)) == 0) &&
+                                  .bytes = EMBED_SIZEOF(resident->cached_extents)) == 0) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = resident->cached_words, .other = args->before,
-                                  .bytes = words * sizeof(unsigned long long)) == 0);
-    unsigned int *roles[SHIFT_AGREEMENT_VOLUMES - 1u] = {NULL, NULL, NULL};
+                                  .bytes = words * EMBED_SIZEOF(unsigned long long)) == 0);
+    unsigned int *roles[SHIFT_AGREEMENT_VOLUMES - 1u] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     unsigned int filled = 0u;
     for (unsigned int at = 0u; (ok != 0) && (at < SHIFT_AGREEMENT_VOLUMES); at += 1u)
     {
@@ -302,8 +306,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     unsigned int *moved = roles[1];
     unsigned int *spare = roles[2];
     const unsigned int blocks = (layout.total + SHIFT_AGREEMENT_BLOCK - 1u) / SHIFT_AGREEMENT_BLOCK;
-    const unsigned long long word_bytes = (unsigned long long)words * sizeof(unsigned long long);
-    const unsigned long long volume_bytes = (unsigned long long)total * sizeof(unsigned int);
+    const unsigned long long word_bytes = (unsigned long long)words * EMBED_SIZEOF(unsigned long long);
+    const unsigned long long volume_bytes = (unsigned long long)total * EMBED_SIZEOF(unsigned int);
     ok = ok && ((reuse != 0) || tessera_job_crossed_into(device_before, args->before, word_bytes));
     ok = ok && tessera_job_crossed_into(device_after, args->after, word_bytes);
     ok = ok && ((reuse != 0) || tessera_job_cleared(reflected, volume_bytes));
@@ -337,7 +341,7 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     {
         ok = agreement_axis(reflected, layout, axis, 1);
     }
-    if ((ok != 0) && (host_counts != NULL))
+    if ((ok != 0) && (host_counts != EMBED_NULL))
     {
         ok = tessera_job_crossed_out(host_counts, reflected, volume_bytes);
     }
@@ -357,8 +361,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     }
     unsigned int winner = 0u;
     unsigned int winner_count = 0u;
-    ok = ok && tessera_job_crossed_out(&winner, spare, sizeof(unsigned int));
-    ok = ok && tessera_job_crossed_out(&winner_count, &reflected[winner], sizeof(unsigned int));
+    ok = ok && tessera_job_crossed_out(&winner, spare, EMBED_SIZEOF(unsigned int));
+    ok = ok && tessera_job_crossed_out(&winner_count, &reflected[winner], EMBED_SIZEOF(unsigned int));
 
     long answer = SHIFT_AGREEMENT_ERROR;
     if (ok != 0)
@@ -382,10 +386,10 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
             }
         }
         args->agreement = winner_count;
-        if (args->counts != NULL)
+        if (args->counts != EMBED_NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->counts, .src = host_counts,
-                       .bytes = total * sizeof(unsigned int));
+                       .bytes = total * EMBED_SIZEOF(unsigned int));
         }
         answer = 0L;
     }
@@ -396,10 +400,10 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
         {
             resident->cached = at;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->cached_words, .src = args->after,
-                       .bytes = words * sizeof(unsigned long long));
+                       .bytes = words * EMBED_SIZEOF(unsigned long long));
             resident->cached_axes = layout.axes;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resident->cached_extents, .src = layout.extents,
-                       .bytes = sizeof(resident->cached_extents));
+                       .bytes = EMBED_SIZEOF(resident->cached_extents));
         }
     }
     platform_cell_released(host_counts, platform_place_g_program_owner);
